@@ -11,6 +11,10 @@ var effects: Dictionary = {}   # id -> EffectDef
 var abilities: Dictionary = {} # id -> AbilityDef
 var characters: Dictionary = {} # id -> CharacterDef, the first registered is the default
 var projectiles: Dictionary = {} # id -> ProjectileDef
+var level_pieces: Dictionary = {} # id -> LevelPieceDef
+## Far scenery models the client places beyond the world edge: {"path", "min_distance", "max_distance", "count_min", "count_max"}.
+var level_vista: Array[Dictionary] = []
+var level_scatter: Dictionary = {} # kind ("grass", "flower", "bush", "pebble", "debris") -> Array of model paths
 
 
 func register_stat(def: StatDef) -> void:
@@ -65,6 +69,34 @@ func register_projectile(def: ProjectileDef) -> void:
 	projectiles[def.id] = def
 
 
+func register_level_vista(entry: Dictionary) -> void:
+	level_vista.append(entry)
+
+
+## Models (.glb paths) the client scatters over the terrain, per kind; a later call adds to the kind.
+func register_level_scatter(kind: String, paths: Array) -> void:
+	var list: Array = level_scatter.get(kind, [])
+	for p: Variant in paths:
+		if str(p) not in list:
+			list.append(str(p))
+	level_scatter[kind] = list
+
+
+func register_level_piece(def: LevelPieceDef) -> void:
+	_note_replaced("level piece", level_pieces.get(def.id), def)
+	level_pieces[def.id] = def
+
+
+## The level pieces in a stable order (sorted by id), the same wherever the same mods are loaded.
+func level_piece_list() -> Array[LevelPieceDef]:
+	var ids: Array = level_pieces.keys()
+	ids.sort()
+	var out: Array[LevelPieceDef] = []
+	for id: String in ids:
+		out.append(level_pieces[id])
+	return out
+
+
 func items_of_rarity(rarity: String) -> Array:
 	var out: Array = []
 	for def: ItemDef in items.values():
@@ -87,3 +119,6 @@ func clear() -> void:
 	abilities.clear()
 	characters.clear()
 	projectiles.clear()
+	level_pieces.clear()
+	level_scatter.clear()
+	level_vista.clear()

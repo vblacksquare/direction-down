@@ -3,6 +3,9 @@ extends RefCounted
 ## What a mod uses to plug into the game. Thin and stable on purpose:
 ## content goes through Content, behaviour through Hooks.
 
+## The keys of a level piece (see LevelPieceDef).
+const PIECE_KEYS := ["id", "size", "weight", "tags", "glb", "heights", "boxes", "water_level"]
+
 var mod: ModInfo
 
 
@@ -66,6 +69,94 @@ func projectile(d: Dictionary) -> ProjectileDef:
 	_check_fields("projectile", def, d)
 	Content.register_projectile(def)
 	return def
+
+
+## A piece of the level (docs/level-blocks.md): `id`, `size` ([w, d] in blocks), `weight`, `tags`, `glb`,
+## `heights`, `boxes`. A piece that breaks the rules is reported and left out.
+func level_piece(d: Dictionary) -> LevelPieceDef:
+	var def := LevelPieceDef.new(d, mod.id)
+	_check_fields("level piece", def, d)
+	var problems := def.problems()
+	for text in problems:
+		Mods.report("%s: level piece %s: %s" % [mod.id, def.id, text])
+	if problems.is_empty():
+		if def.glb != "" and not "://" in def.glb:
+			def.glb = mod.dir.path_join(def.glb)
+		Content.register_level_piece(def)
+	return def
+
+
+## Registers every piece of a blocks.json (the format of docs/level-blocks.md) found in `folder`, a folder
+## of the mod; the .glb models named in it are looked for there too. Returns how many pieces it added.
+func level_blocks(folder: String) -> int:
+	var dir := folder if "://" in folder else mod.dir.path_join(folder)
+	var path := dir.path_join("blocks.json")
+	if not FileAccess.file_exists(path):
+		return 0
+	var data: Variant = JSON.parse_string(FileAccess.get_file_as_string(path))
+	if typeof(data) != TYPE_DICTIONARY or typeof(data.get("pieces")) != TYPE_ARRAY:
+		Mods.report("%s: %s is not a blocks.json" % [mod.id, path])
+		return 0
+	var added := 0
+	for entry: Variant in data.pieces:
+		if typeof(entry) != TYPE_DICTIONARY:
+			continue
+		# The file may carry more than the game reads (names, notes): only the known keys are passed on.
+		var d: Dictionary = {}
+		for key: String in PIECE_KEYS:
+			if entry.has(key):
+				d[key] = entry[key]
+		if str(d.get("glb", "")) != "":
+			d["glb"] = dir.path_join(str(d.glb))
+		if level_piece(d).problems().is_empty():
+			added += 1
+	return added
+
+
+## Registers the scatter models of a `scatter.json` ({"grass": ["a.glb"], "flower": [...], "bush": [...],
+## "pebble": [...], "debris": [...]}) found in `folder` of the mod. Returns how many models it added.
+func level_scatter(folder: String) -> int:
+	var dir := folder if "://" in folder else mod.dir.path_join(folder)
+	var path := dir.path_join("scatter.json")
+	if not FileAccess.file_exists(path):
+		return 0
+	var data: Variant = JSON.parse_string(FileAccess.get_file_as_string(path))
+	if typeof(data) != TYPE_DICTIONARY:
+		Mods.report("%s: %s is not a scatter.json" % [mod.id, path])
+		return 0
+	var added := 0
+	for kind: String in data:
+		if typeof(data[kind]) != TYPE_ARRAY:
+			continue
+		var paths: Array = []
+		for f: Variant in data[kind]:
+			paths.append(dir.path_join(str(f)))
+		Content.register_level_scatter(kind, paths)
+		added += paths.size()
+	return added
+
+
+## Registers the far scenery of a `vista.json` ({"models": [{"file", "min_distance", "max_distance", "count": [a, b]}]})
+## found in `folder` of the mod. Returns how many entries it added.
+func level_vista(folder: String) -> int:
+	var dir := folder if "://" in folder else mod.dir.path_join(folder)
+	var path := dir.path_join("vista.json")
+	if not FileAccess.file_exists(path):
+		return 0
+	var data: Variant = JSON.parse_string(FileAccess.get_file_as_string(path))
+	if typeof(data) != TYPE_DICTIONARY or typeof(data.get("models")) != TYPE_ARRAY:
+		Mods.report("%s: %s is not a vista.json" % [mod.id, path])
+		return 0
+	var added := 0
+	for m: Variant in data.models:
+		if typeof(m) != TYPE_DICTIONARY or not m.has("file"):
+			continue
+		var count: Array = m.get("count", [1, 1]) if typeof(m.get("count", [1, 1])) == TYPE_ARRAY else [1, 1]
+		Content.register_level_vista({"path": dir.path_join(str(m.file)),
+			"min_distance": float(m.get("min_distance", 800.0)), "max_distance": float(m.get("max_distance", 3000.0)),
+			"count_min": int(count[0]) if count.size() > 0 else 1, "count_max": int(count[count.size() - 1]) if count.size() > 0 else 1})
+		added += 1
+	return added
 
 
 ## Subscribes to a game hook. See docs/modding.md for the list of hooks and their context keys.

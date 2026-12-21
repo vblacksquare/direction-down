@@ -78,6 +78,8 @@ var barrier_time := PackedFloat32Array()
 var has_barrier := PackedByteArray()
 var _free: Array[int] = []
 var _grid_w := 0
+## Half the side of the world the grid covers (the map and the ring round it), metres.
+var _half := 0.0
 ## Neighbour grid as linked lists: _head[cell] -> first enemy, _next[enemy] -> next in that cell.
 var _head := PackedInt32Array()
 var _next := PackedInt32Array()
@@ -89,7 +91,8 @@ func _init(p_world: World) -> void:
 	defs = EnemyWorld.type_table()
 	for i in defs.size():
 		type_of[defs[i].id] = i
-	_grid_w = int(Level.HALF * 2.0 / CELL) + 1
+	_half = world.level.outer_half
+	_grid_w = int(_half * 2.0 / CELL) + 1
 	_head.resize(_grid_w * _grid_w)
 	_fx_n = Effects.defs().size()
 
@@ -264,15 +267,16 @@ func step(dt: float) -> void:
 			continue
 
 		# Walls: a step higher than STEP_UP blocks; try sliding along one axis.
+		# Water stops them too (unless they are in it already): they walk round the river and the ponds.
 		var h := level.height_at(np.x, np.z)
-		if h - p.y > STEP_UP:
+		if _blocked(level, p, np.x, np.z, h):
 			var hx := level.height_at(np.x, p.z)
 			var hz := level.height_at(p.x, np.z)
-			if hx - p.y <= STEP_UP:
+			if not _blocked(level, p, np.x, p.z, hx):
 				np.z = p.z
 				hv.y = 0.0
 				h = hx
-			elif hz - p.y <= STEP_UP:
+			elif not _blocked(level, p, p.x, np.z, hz):
 				np.x = p.x
 				hv.x = 0.0
 				h = hz
@@ -302,6 +306,13 @@ func step(dt: float) -> void:
 
 ## Ranged AI: keeps its distance, circles the target and fires when it has a shot.
 ## Returns the wanted move direction (length up to ~1).
+## True when a ground enemy at `p` cannot step to (x, z): too high a step, or into water from dry land.
+func _blocked(level: Level, p: Vector3, x: float, z: float, h: float) -> bool:
+	if h - p.y > STEP_UP:
+		return true
+	return level.is_wet(x, z) and not level.is_wet(p.x, p.z)
+
+
 func _ranged(i: int, def: EnemyDef, to: Vector3, dist: float, target_pos: Vector3) -> Vector3:
 	var keep := def.preferred_range if def.preferred_range > 0.0 else def.attack_range * 0.7
 	var dir := to / maxf(dist, 0.001)
@@ -585,15 +596,15 @@ func _rebuild_grid() -> void:
 
 
 func _cell(p: Vector3) -> int:
-	var cx := clampi(floori((p.x + Level.HALF) / CELL), 0, _grid_w - 1)
-	var cz := clampi(floori((p.z + Level.HALF) / CELL), 0, _grid_w - 1)
+	var cx := clampi(floori((p.x + _half) / CELL), 0, _grid_w - 1)
+	var cz := clampi(floori((p.z + _half) / CELL), 0, _grid_w - 1)
 	return cz * _grid_w + cx
 
 
 func _separation(i: int, p: Vector3, radius: float) -> Vector3:
 	var push := Vector3.ZERO
-	var cx := clampi(floori((p.x + Level.HALF) / CELL), 0, _grid_w - 1)
-	var cz := clampi(floori((p.z + Level.HALF) / CELL), 0, _grid_w - 1)
+	var cx := clampi(floori((p.x + _half) / CELL), 0, _grid_w - 1)
+	var cz := clampi(floori((p.z + _half) / CELL), 0, _grid_w - 1)
 	var checked := 0
 	for z in range(maxi(cz - 1, 0), mini(cz + 2, _grid_w)):
 		for x in range(maxi(cx - 1, 0), mini(cx + 2, _grid_w)):

@@ -25,6 +25,10 @@ var hp := 100.0
 var mana := 50.0
 var gold := 0.0
 var alive := true
+## Seconds spent outside the playable map (the server counts, clients get it in the snapshot); 0 inside.
+var out_time := 0.0
+## Client: why the player died ("" when killed in a fight, "desertion" after leaving the map for too long).
+var death_cause := ""
 var yaw := 0.0
 var pitch := 0.0
 var motor := PlayerMotor.new_state()
@@ -129,7 +133,7 @@ func teleport(pos: Vector3) -> void:
 ## What a player who reconnects gets back.
 func save_state() -> Dictionary:
 	return {"character": character, "items": items.duplicate(), "gold": gold, "hp": hp, "mana": mana,
-		"alive": alive, "position": position, "velocity": velocity, "yaw": yaw, "pitch": pitch,
+		"alive": alive, "out_time": out_time, "position": position, "velocity": velocity, "yaw": yaw, "pitch": pitch,
 		"motor": motor.duplicate(), "barrier": barrier.duplicate(), "barrier_time": barrier_time.duplicate()}
 
 
@@ -139,6 +143,7 @@ func restore_state(state: Dictionary) -> void:
 	recompute_stats()
 	gold = state.gold
 	alive = state.alive
+	out_time = state.out_time
 	hp = minf(state.hp, stats["max_health"])
 	mana = minf(state.mana, stats["max_mana"])
 	teleport(state.position)
@@ -246,7 +251,7 @@ func snapshot() -> Array:
 	for e in effects:
 		fx.append([e, effects[e][1], effects[e][0]])
 	return [peer_id, position, velocity, yaw, pitch, PlayerMotor.pack_state(motor), abilities,
-		last_processed_seq, hp, mana, gold, alive, fx, barrier]
+		last_processed_seq, hp, mana, gold, alive, fx, barrier, out_time]
 
 
 # --- Status effects (server) -------------------------------------------------
@@ -358,6 +363,7 @@ func on_snapshot(s: Array, now: float) -> void:
 	for entry: Array in s[12]:
 		effects[entry[0]] = [entry[2], entry[1], 0.0, 0]
 	barrier.assign(s[13])
+	out_time = s[14]
 	if is_local:
 		pending_state = s
 	else:
@@ -670,6 +676,7 @@ func _build_camera() -> void:
 	camera_rig.add_excluded_object(get_rid())
 	camera = Camera3D.new()
 	camera.fov = 80.0
-	camera.far = 400.0
+	# Far enough for the vista beyond the world (kilometres); the haze hides the rest.
+	camera.far = Level.CAMERA_FAR
 	camera_rig.add_child(camera)
 	camera.current = true
