@@ -84,6 +84,7 @@ func launch_local_server(port: int) -> bool:
 	if OS.has_feature("editor"):
 		a.append_array(["--path", ProjectSettings.globalize_path("res://")])
 	a.append_array(["--headless", "--", "--server", "--local", "--port=%d" % port])
+	a.append("--invulnerable")  # TEMP: players don't die in local games while enemies are being tuned.
 	for key in ["mods-dir", "mods-cfg", "mod-set", "config"]:
 		if has_arg(key):
 			a.append("--%s=%s" % [key, arg(key)])
