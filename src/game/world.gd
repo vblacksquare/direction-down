@@ -23,6 +23,8 @@ const LOCAL_IDLE_EXIT := 30.0
 
 var is_server := false
 var is_bot := false
+## Test switch (--autoplay): a client with visuals that plays by itself, for recordings.
+var autoplay := false
 var run_seed := 0
 var rng := RandomNumberGenerator.new()
 var level: Level
@@ -42,10 +44,15 @@ var events: Array = []
 var ready_peers: Dictionary = {}
 ## Server: items and currency of players who left, by name, restored when they come back.
 var saved_players: Dictionary = {}
-var counters := {"kills": 0, "chests": 0, "shots": 0, "player_damage_taken": 0.0, "enemy_items_procs": 0}
+var counters := {"kills": 0, "chests": 0, "shots": 0, "player_damage_taken": 0.0, "enemy_items_procs": 0,
+	"effects": {}, "abilities": {}, "arcs": 0}
 ## Test switch (--invulnerable): players never die.
 var invulnerable := false
 var _reset_timer := 0.0
+var _dot_numbers := 0
+var _sent_enemy_effects := false
+var _test_effects := false
+var _test_effect_timer := 0.0
 var _idle_timer := 0.0
 var _players_root: Node3D
 var _fx_root: Node3D
@@ -69,6 +76,8 @@ func setup_server(p_seed: int) -> void:
 	run_seed = p_seed
 	rng.seed = p_seed
 	level.build(p_seed, false)
+	_test_effects = Net.has_arg("test-effects")
+	Effects.build_table()
 	enemies = EnemyWorld.new(self)
 	director = Director.new(self)
 	_spawn_chests()
@@ -77,8 +86,10 @@ func setup_server(p_seed: int) -> void:
 
 func setup_client(info: Dictionary, p_bot: bool) -> void:
 	is_bot = p_bot
+	autoplay = Net.has_arg("autoplay")
 	run_seed = int(info.get("seed", 0))
 	level.build(run_seed, not is_bot)
+	Effects.build_table()
 	enemy_view = EnemyView.new()
 	enemy_view.name = "Enemies"
 	add_child(enemy_view)
@@ -101,6 +112,7 @@ func _physics_process(delta: float) -> void:
 
 func _server_tick(delta: float) -> void:
 	tick += 1
+	_dot_numbers = 0
 	if run_over:
 		_reset_timer -= delta
 		if _reset_timer <= 0.0:
@@ -108,6 +120,8 @@ func _server_tick(delta: float) -> void:
 	else:
 		run_time += delta
 		difficulty = _compute_difficulty()
+		if _test_effects:
+			_apply_test_effects(delta)
 		var t := Perf.begin()
 		for p: Player in players.values():
 			p.server_tick(delta)
@@ -155,6 +169,12 @@ func _broadcast_snapshot() -> void:
 	for p: Player in players.values():
 		pl.append(p.snapshot())
 	var eb := enemies.encode()
+	# Tints of enemies under effects travel as an event, 10 times a second.
+	if tick % (NetConst.SNAPSHOT_EVERY * 3) == 0:
+		var fx := enemies.encode_effects()
+		if not fx.is_empty() or _sent_enemy_effects:
+			events.append(["efx", fx])
+		_sent_enemy_effects = not fx.is_empty()
 	Perf.value("snapshot_bytes", eb.size())
 	for peer in ready_peers:
 		_s_snapshot.rpc_id(peer, tick, run_time, difficulty, pl, eb, events)
@@ -240,10 +260,72 @@ func pick_enemy_spawn_point() -> Variant:
 	return p
 
 
+## Test switch (--test-effects): every effect in turn, on players and on enemies near them.
+func _apply_test_effects(delta: float) -> void:
+	_test_effect_timer -= delta
+	var defs := Effects.defs()
+	if _test_effect_timer > 0.0 or defs.is_empty():
+		return
+	_test_effect_timer = 1.0
+	var turn := int(run_time)
+	# --test-effects=all: the worst case for performance, every enemy burning and slowed.
+	if Net.arg("test-effects") == "all":
+		for i in enemies.size:
+			for id in ["burn", "slow"]:
+				Effects.apply(self, {"kind": "none", "id": 0}, {"kind": "enemy", "id": i}, id)
+	for p: Player in players.values():
+		var me := {"kind": "player", "id": p.peer_id}
+		Effects.apply(self, {"kind": "none", "id": 0}, me, defs[turn % defs.size()].id)
+		var near := enemies.nearest(p.position, 40.0, defs.size())
+		for k in near.size():
+			Effects.apply(self, me, {"kind": "enemy", "id": near[k]}, defs[(turn + k) % defs.size()].id)
+
+
 # --- References to bodies (see Combat) ---------------------------------------
 
+## A body reference as one int, to remember who caused an effect.
+func encode_ref(r: Dictionary) -> int:
+	match r.get("kind", "none"):
+		"player":
+			return r.id
+		"enemy":
+			return -(int(r.id) + enemies.gen[r.id] * 65536 + 1)
+	return 0
+
+
+func decode_ref(code: int) -> Dictionary:
+	if code > 0:
+		return {"kind": "player", "id": code}
+	if code < 0:
+		var v := -code - 1
+		var slot := v % 65536
+		# The slot may hold another enemy by now.
+		if slot < enemies.size and enemies.gen[slot] == v / 65536:
+			return {"kind": "enemy", "id": slot}
+	return {"kind": "none", "id": 0}
+
+
+func ref_invulnerable(r: Dictionary) -> bool:
+	if r.kind != "player":
+		return false
+	var p: Player = players.get(r.id)
+	return p != null and float(p.motor["invuln_time"]) > 0.0
+
+
+## Armor added (or removed) by status effects.
+func ref_effect_armor(r: Dictionary) -> float:
+	if r.kind == "player":
+		return (players[r.id] as Player).armor_from_effects()
+	return enemies.fx_armor[r.id]
+
+
+func take_dot_number() -> bool:
+	_dot_numbers += 1
+	return _dot_numbers <= Effects.MAX_DOT_NUMBERS
+
+
 func ref_alive(r: Dictionary) -> bool:
-	if r.is_empty():
+	if r.is_empty() or r.kind == "none":
 		return false
 	if r.kind == "player":
 		var p: Player = players.get(r.id)
@@ -252,7 +334,7 @@ func ref_alive(r: Dictionary) -> bool:
 
 
 func ref_stats(r: Dictionary) -> Dictionary:
-	if r.is_empty():
+	if r.is_empty() or r.kind == "none":
 		return {}
 	if r.kind == "player":
 		var p: Player = players.get(r.id)
@@ -269,7 +351,7 @@ func ref_pos(r: Dictionary) -> Vector3:
 
 ## Item copies held by a body: what item effects use to scale themselves.
 func ref_stacks(r: Dictionary, item_id: String) -> int:
-	if r.is_empty():
+	if r.is_empty() or r.kind == "none":
 		return 0
 	if r.kind == "player":
 		var p: Player = players.get(r.id)
@@ -318,6 +400,7 @@ func on_killed(attacker: Dictionary, target: Dictionary, ctx: Dictionary) -> voi
 		var p: Player = players[target.id]
 		p.alive = false
 		p.hp = 0.0
+		p.effects.clear()
 		Hooks.emit("player.died", {"world": self, "player": target, "attacker": attacker})
 		push_event(["died", p.player_name])
 		print("[server] %s died" % p.player_name)
@@ -431,6 +514,7 @@ func _reset_run() -> void:
 	_spawn_chests()
 	for p: Player in players.values():
 		p.items.clear()
+		p.reset_status()
 		p.recompute_stats()
 		p.alive = true
 		p.gold = 0.0
@@ -469,6 +553,11 @@ func _c_ready() -> void:
 	for rp in ready_peers:
 		_s_spawn_player.rpc_id(rp, np.peer_id, np.player_name, np.items, np.position)
 	print("[server] %s entered the world (%d players)" % [pname, players.size()])
+	# Test switch (--test-items=id:count,id): starting items.
+	for entry in Net.arg("test-items", "").split(",", false):
+		var item_id := entry.get_slice(":", 0)
+		if Content.items.has(item_id):
+			give_item(np, item_id, maxi(int(entry.get_slice(":", 1)), 1))
 
 
 @rpc("any_peer", "unreliable_ordered")
@@ -582,7 +671,8 @@ func _client_event(e: Array) -> void:
 	var me := multiplayer.get_unique_id()
 	match e[0]:
 		"dmg":
-			if e[5] >= 0:
+			# Damage over time keeps the effect tint instead of flashing.
+			if e[5] >= 0 and e[6] != "dot":
 				enemy_view.flash(e[5])
 			if not is_bot and (e[4] == me or e[5] < 0):
 				Fx.damage_number(_fx_root, e[1], e[2], e[3], e[5] < 0, e[6])
@@ -602,6 +692,15 @@ func _client_event(e: Array) -> void:
 		"died":
 			if hud:
 				hud.toast(tr("HUD_PLAYER_DIED") % e[1], Palette.DANGER)
+		"efx":
+			enemy_view.set_effects(e[1])
+		"arcs":
+			if not is_bot:
+				Fx.arcs(_fx_root, e[1], e[2])
+		"ability":
+			if not is_bot:
+				var defs := Abilities.table()
+				Fx.ability(_fx_root, e[3] + Vector3(0.0, 0.9, 0.0), defs[e[2]].color)
 		"fx":
 			if not is_bot:
 				Fx.burst(_fx_root, e[2], e[1])

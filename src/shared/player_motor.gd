@@ -9,15 +9,62 @@ const AIR_ACCEL := 18.0
 const SPRINT_MULT := 1.5
 
 
-## state: {"grounded": bool, "air_jumps": int}, replicated along with position and velocity.
+## Fresh movement state. Everything movement depends on besides position, velocity and stats lives
+## here and is replicated, so the owning client predicts stuns, slows and ability moves exactly.
+static func new_state() -> Dictionary:
+	return {
+		"grounded": false, "air_jumps": 0,
+		"stun_time": 0.0,
+		"slow_mult": 1.0, "slow_time": 0.0,
+		"burst_time": 0.0, "burst_vel": Vector3.ZERO, "burst_hover": false,
+		"invuln_time": 0.0,
+	}
+
+
+const _REPLICATED := ["grounded", "air_jumps", "stun_time", "slow_mult", "slow_time",
+	"burst_time", "burst_vel", "burst_hover", "invuln_time"]
+
+
+static func pack_state(state: Dictionary) -> Array:
+	return _REPLICATED.map(func(k: String) -> Variant: return state[k])
+
+
+static func unpack_state(state: Dictionary, packed: Array) -> void:
+	for i in _REPLICATED.size():
+		state[_REPLICATED[i]] = packed[i]
+
+
+## Forced horizontal movement at `speed` for `time` seconds (dash, slide...); `hover` also
+## holds the height. For AbilityDef.predict.
+static func burst(state: Dictionary, direction: Vector3, speed: float, time: float, hover: bool = false) -> void:
+	state["burst_vel"] = Vector3(direction.x, 0.0, direction.z).normalized() * speed
+	state["burst_time"] = time
+	state["burst_hover"] = hover
+
+
+## Where the frame's movement keys point, or forward when none are pressed.
+static func move_direction(frame: Array) -> Vector3:
+	var move := Vector2(float(frame[1]), float(frame[2]))
+	if move.length_squared() < 0.01:
+		move = Vector2(0.0, -1.0)
+	return Basis(Vector3.UP, float(frame[3])) * Vector3(move.x, 0.0, move.y).normalized()
+
+
+## state: see new_state().
 static func step(body: CharacterBody3D, frame: Array, stats: Dictionary, state: Dictionary, delta: float) -> void:
 	var buttons := int(frame[5])
 	var yaw := float(frame[3])
 	var move := Vector2(float(frame[1]), float(frame[2])).limit_length(1.0)
+	if float(state["stun_time"]) > 0.0:
+		move = Vector2.ZERO
+		buttons = 0
+		state["burst_time"] = 0.0
 	var wish := Basis(Vector3.UP, yaw) * Vector3(move.x, 0.0, move.y)
 	var speed := float(stats.get("move_speed", 5.0)) * (1.0 + float(stats.get("move_speed_pct", 0.0)) / 100.0)
 	if buttons & NetConst.BTN_SPRINT and float(stats.get("sprint", 0.0)) > 0.0:
 		speed *= SPRINT_MULT
+	if float(state["slow_time"]) > 0.0:
+		speed *= float(state["slow_mult"])
 
 	var grounded: bool = state.get("grounded", false)
 	var v := body.velocity
@@ -35,8 +82,20 @@ static func step(body: CharacterBody3D, frame: Array, stats: Dictionary, state: 
 		elif int(state.get("air_jumps", 0)) < int(stats.get("extra_jumps", 0.0)):
 			v.y = JUMP_VELOCITY
 			state["air_jumps"] = int(state.get("air_jumps", 0)) + 1
+	var bursting := float(state["burst_time"]) > 0.0
+	if bursting:
+		var burst_vel: Vector3 = state["burst_vel"]
+		v.x = burst_vel.x
+		v.z = burst_vel.z
+		if state["burst_hover"]:
+			v.y = 0.0
 	body.velocity = v
 	body.move_and_slide()
+	for timer in ["stun_time", "slow_time", "burst_time", "invuln_time"]:
+		state[timer] = maxf(float(state[timer]) - delta, 0.0)
+	if bursting and float(state["burst_time"]) <= 0.0:
+		var after := Vector2(body.velocity.x, body.velocity.z).limit_length(speed)
+		body.velocity = Vector3(after.x, body.velocity.y, after.y)
 	state["grounded"] = body.is_on_floor()
 
 

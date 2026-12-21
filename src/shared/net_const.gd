@@ -1,7 +1,10 @@
 class_name NetConst
 ## Shared network constants.
 
-## Input frame: [seq, move_x, move_y, yaw, pitch, buttons]
+## Input frame: [seq, move_x, move_y, yaw, pitch, buttons, abilities]
+## `abilities` lists the indices (Abilities.table()) pressed this frame.
+const F_ABILITIES := 6
+const FRAME_SIZE := 7
 const BTN_JUMP := 1
 const BTN_SPRINT := 2
 const BTN_FIRE := 4

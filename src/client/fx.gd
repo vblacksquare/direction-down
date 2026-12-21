@@ -103,3 +103,48 @@ static func update_chest_cost(node: Node3D, cost: int) -> void:
 	var label: Label3D = node.get_node("Cost")
 	if label.visible:
 		label.text = "$%d" % cost
+
+
+## Jagged lightning from one point to each of the targets, raised so the bodies don't hide it.
+static func arcs(parent: Node3D, from: Vector3, targets: Array) -> void:
+	var mesh := ImmediateMesh.new()
+	var material := Palette.glow(Color(0.65, 0.8, 1.0), 4.0)
+	material.cull_mode = BaseMaterial3D.CULL_DISABLED  # flat strips, seen from both sides
+	mesh.surface_begin(Mesh.PRIMITIVE_TRIANGLES, material)
+	var lift := Vector3(0.0, 0.45, 0.0)
+	for to: Vector3 in targets:
+		var last := from + lift
+		var steps := 6
+		for i in range(1, steps + 1):
+			var p := (from + lift).lerp(to + lift, float(i) / steps)
+			if i < steps:
+				p += Vector3(randf_range(-0.3, 0.3), randf_range(-0.2, 0.4), randf_range(-0.3, 0.3))
+			# Two crossed strips, so the bolt has width from any angle.
+			var along := (p - last).normalized()
+			var side := along.cross(Vector3.UP).normalized() * 0.04
+			for w: Vector3 in [side, along.cross(side)]:
+				for v: Vector3 in [last - w, last + w, p + w, last - w, p + w, p - w]:
+					mesh.surface_add_vertex(v)
+			last = p
+	mesh.surface_end()
+	var mi := MeshInstance3D.new()
+	mi.mesh = mesh
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	parent.add_child(mi)
+	parent.get_tree().create_timer(0.15).timeout.connect(mi.queue_free)
+
+
+## Expanding ring where an ability was used.
+static func ability(parent: Node3D, pos: Vector3, color: Color) -> void:
+	var mi := MeshInstance3D.new()
+	var ring := TorusMesh.new()
+	ring.inner_radius = 0.55
+	ring.outer_radius = 0.7
+	mi.mesh = ring
+	mi.material_override = Palette.glow(color, 3.0)
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	parent.add_child(mi)
+	mi.position = pos
+	var tw := mi.create_tween()
+	tw.tween_property(mi, "scale", Vector3.ONE * 2.2, 0.25)
+	tw.tween_callback(mi.queue_free)

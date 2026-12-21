@@ -6,7 +6,7 @@ extends Node
 ##   --server --port=27015 --max-players=8 --seed=123 --max-enemies=300 --local
 ##   --connect=127.0.0.1:27015 --name=Denis --bot --quit-after-sec=60 --mods-dir=/path
 
-const PROTOCOL := 1
+const PROTOCOL := 2
 const DEFAULT_PORT := 27015
 
 signal welcomed(info: Dictionary)
