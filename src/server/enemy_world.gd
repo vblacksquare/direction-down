@@ -5,9 +5,20 @@ extends RefCounted
 ## The hot loop is kept inside this class so it can move to Rust (gdext) later
 ## without touching the rest of the game.
 ##
-## Not yet: swarms with shared pathfinding, level-of-detail AI, wall avoidance.
+## Movement uses the level height map instead of physics rays: low ledges are climbed,
+## walls block and the enemy slides along them. Enemies far from every player think less often.
+## Not yet: swarms with shared pathfinding (flow fields), so enemies can still get stuck in corners.
 
-const CELL := 2.0
+## Neighbour grid cell, metres.
+const CELL := 1.0
+## Highest ledge a ground enemy steps onto.
+const STEP_UP := 0.7
+const GRAVITY := 20.0
+## Beyond this distance from the nearest player an enemy updates every LOD_EVERY ticks.
+const FAR := 45.0
+const LOD_EVERY := 3
+## Separation looks at no more than this many neighbours (keeps dense crowds linear).
+const MAX_NEIGHBORS := 8
 ## Network position precision: 1 / 20 m.
 const NET_SCALE := 20.0
 const BYTES_PER_ENEMY := 12
@@ -26,11 +37,19 @@ var yaw := PackedFloat32Array()
 var hp := PackedFloat32Array()
 var max_hp := PackedFloat32Array()
 var attack_cd := PackedFloat32Array()
+## Cached from stats at spawn so the hot loop doesn't read dictionaries.
+var speed := PackedFloat32Array()
+var regen := PackedFloat32Array()
+## Time skipped by level-of-detail, applied on the next update.
+var lod_dt := PackedFloat32Array()
 var stats: Array[Dictionary] = []
 var items: Array[Dictionary] = []
 var _free: Array[int] = []
-var _grid: Dictionary = {}
-var _ray := PhysicsRayQueryParameters3D.new()
+var _grid_w := 0
+## Neighbour grid as linked lists: _head[cell] -> first enemy, _next[enemy] -> next in that cell.
+var _head := PackedInt32Array()
+var _next := PackedInt32Array()
+var _step_count := 0
 
 
 func _init(p_world: World) -> void:
@@ -38,7 +57,8 @@ func _init(p_world: World) -> void:
 	defs = EnemyWorld.type_table()
 	for i in defs.size():
 		type_of[defs[i].id] = i
-	_ray.collision_mask = 1
+	_grid_w = int(Level.HALF * 2.0 / CELL) + 1
+	_head.resize(_grid_w * _grid_w)
 
 
 ## Enemy types in a stable order, identical wherever the same mods are loaded.
@@ -68,6 +88,9 @@ func spawn(def_id: String, at: Vector3, item_stacks: Dictionary, hp_mult: float)
 		hp.append(0.0)
 		max_hp.append(0.0)
 		attack_cd.append(0.0)
+		speed.append(0.0)
+		regen.append(0.0)
+		lod_dt.append(0.0)
 		stats.append({})
 		items.append({})
 	else:
@@ -75,6 +98,7 @@ func spawn(def_id: String, at: Vector3, item_stacks: Dictionary, hp_mult: float)
 	alive[i] = 1
 	gen[i] = (gen[i] + 1) % 256
 	etype[i] = t
+	at.y = world.level.height_at(at.x, at.z)
 	pos[i] = at
 	vel[i] = Vector3.ZERO
 	yaw[i] = 0.0
@@ -90,6 +114,9 @@ func spawn(def_id: String, at: Vector3, item_stacks: Dictionary, hp_mult: float)
 	stats[i] = s
 	max_hp[i] = s["max_health"]
 	hp[i] = max_hp[i]
+	speed[i] = float(s["move_speed"]) * (1.0 + float(s["move_speed_pct"]) / 100.0)
+	regen[i] = float(s["health_regen"])
+	lod_dt[i] = 0.0
 	alive_count += 1
 	Hooks.emit("enemy.spawned", {"world": world, "enemy": i, "def_id": def_id, "items": item_stacks})
 	return i
@@ -110,18 +137,15 @@ func clear() -> void:
 
 
 func step(dt: float) -> void:
+	_step_count += 1
 	_rebuild_grid()
 	var targets := world.alive_player_targets()
-	var space := world.get_world_3d().direct_space_state
+	var level := world.level
+	var far2 := FAR * FAR
 	for i in size:
 		if alive[i] == 0:
 			continue
-		var def := defs[etype[i]]
 		var p := pos[i]
-		var s := stats[i]
-		var regen := float(s["health_regen"])
-		if regen != 0.0:
-			hp[i] = minf(hp[i] + regen * dt, max_hp[i])
 
 		var best_peer := -1
 		var best_d2 := INF
@@ -133,8 +157,19 @@ func step(dt: float) -> void:
 				best_peer = t[0]
 				target_pos = t[1]
 
+		# Level of detail: far enemies update every LOD_EVERY ticks with the accumulated time.
+		if best_d2 > far2 and (i + _step_count) % LOD_EVERY != 0:
+			lod_dt[i] += dt
+			continue
+		var edt := dt + lod_dt[i]
+		lod_dt[i] = 0.0
+
+		var def := defs[etype[i]]
+		if regen[i] != 0.0:
+			hp[i] = minf(hp[i] + regen[i] * edt, max_hp[i])
+
 		var desired := Vector3.ZERO
-		attack_cd[i] -= dt
+		attack_cd[i] -= edt
 		if best_peer >= 0:
 			var to := target_pos - p
 			to.y = 0.0
@@ -147,28 +182,44 @@ func step(dt: float) -> void:
 				if alive[i] == 0:
 					continue
 
-		var speed := float(s["move_speed"]) * (1.0 + float(s["move_speed_pct"]) / 100.0)
-		var target_v := (desired + _separation(i, p, def.radius) * 1.5).limit_length(1.0) * speed
-		var v := vel[i].lerp(target_v, clampf(dt * 8.0, 0.0, 1.0))
-		v.y = 0.0
-		p += v * dt
+		var steer := (desired + _separation(i, p, def.radius) * 1.5).limit_length(1.0) * speed[i]
+		var v := vel[i]
+		var hv := Vector2(v.x, v.z).lerp(Vector2(steer.x, steer.z), clampf(edt * 8.0, 0.0, 1.0))
+		var np := Vector3(p.x + hv.x * edt, p.y, p.z + hv.y * edt)
 
-		# Follow the ground: one short ray down. Low obstacles are climbed, tall ones passed through
-		# (proper navigation comes with swarms).
-		_ray.from = p + Vector3(0.0, 1.5, 0.0)
-		_ray.to = p + Vector3(0.0, -6.0, 0.0)
-		var hit := space.intersect_ray(_ray)
-		if hit.is_empty():
-			p.y -= 10.0 * dt
-			if p.y < -30.0:
-				kill(i)
-				continue
+		# Walls: a step higher than STEP_UP blocks; try sliding along one axis.
+		var h := level.height_at(np.x, np.z)
+		if h - p.y > STEP_UP:
+			var hx := level.height_at(np.x, p.z)
+			var hz := level.height_at(p.x, np.z)
+			if hx - p.y <= STEP_UP:
+				np.z = p.z
+				hv.y = 0.0
+				h = hx
+			elif hz - p.y <= STEP_UP:
+				np.x = p.x
+				hv.x = 0.0
+				h = hz
+			else:
+				np.x = p.x
+				np.z = p.z
+				hv = Vector2.ZERO
+				h = level.height_at(p.x, p.z)
+
+		# Ground: step up instantly, fall with gravity.
+		var vy := v.y
+		if np.y > h + 0.01:
+			vy -= GRAVITY * edt
+			np.y = maxf(np.y + vy * edt, h)
+			if np.y <= h:
+				vy = 0.0
 		else:
-			p.y = hit.position.y
-		pos[i] = p
-		vel[i] = v
-		if v.length_squared() > 0.01:
-			yaw[i] = atan2(-v.x, -v.z)
+			np.y = h
+			vy = 0.0
+		pos[i] = np
+		vel[i] = Vector3(hv.x, vy, hv.y)
+		if hv.length_squared() > 0.01:
+			yaw[i] = atan2(-hv.x, -hv.y)
 
 
 func center_of(i: int) -> Vector3:
@@ -270,34 +321,42 @@ static func decode(b: PackedByteArray) -> Dictionary:
 
 
 func _rebuild_grid() -> void:
-	_grid.clear()
+	_head.fill(-1)
+	if _next.size() < size:
+		_next.resize(size)
 	for i in size:
 		if alive[i] == 0:
 			continue
-		var c := Vector2i(floori(pos[i].x / CELL), floori(pos[i].z / CELL))
-		if _grid.has(c):
-			_grid[c].append(i)
-		else:
-			_grid[c] = [i]
+		var c := _cell(pos[i])
+		_next[i] = _head[c]
+		_head[c] = i
+
+
+func _cell(p: Vector3) -> int:
+	var cx := clampi(floori((p.x + Level.HALF) / CELL), 0, _grid_w - 1)
+	var cz := clampi(floori((p.z + Level.HALF) / CELL), 0, _grid_w - 1)
+	return cz * _grid_w + cx
 
 
 func _separation(i: int, p: Vector3, radius: float) -> Vector3:
 	var push := Vector3.ZERO
-	var cx := floori(p.x / CELL)
-	var cz := floori(p.z / CELL)
-	for dx in range(-1, 2):
-		for dz in range(-1, 2):
-			var cell: Variant = _grid.get(Vector2i(cx + dx, cz + dz))
-			if cell == null:
-				continue
-			for j: int in cell:
-				if j == i:
-					continue
-				var d := p - pos[j]
-				d.y = 0.0
-				var l2 := d.length_squared()
-				var min_d := radius + defs[etype[j]].radius
-				if l2 < min_d * min_d and l2 > 0.0001:
-					var l := sqrt(l2)
-					push += d / l * (min_d - l) / min_d
+	var cx := clampi(floori((p.x + Level.HALF) / CELL), 0, _grid_w - 1)
+	var cz := clampi(floori((p.z + Level.HALF) / CELL), 0, _grid_w - 1)
+	var checked := 0
+	for z in range(maxi(cz - 1, 0), mini(cz + 2, _grid_w)):
+		for x in range(maxi(cx - 1, 0), mini(cx + 2, _grid_w)):
+			var j := _head[z * _grid_w + x]
+			while j >= 0:
+				if j != i:
+					var d := p - pos[j]
+					d.y = 0.0
+					var l2 := d.length_squared()
+					var min_d := radius + defs[etype[j]].radius
+					if l2 < min_d * min_d and l2 > 0.0001:
+						var l := sqrt(l2)
+						push += d / l * (min_d - l) / min_d
+					checked += 1
+					if checked >= MAX_NEIGHBORS:
+						return push
+				j = _next[j]
 	return push

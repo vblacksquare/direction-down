@@ -15,6 +15,9 @@ var _attempts := 0
 
 func _ready() -> void:
 	TranslationServer.set_locale("ru")
+	Perf.enabled = Net.has_arg("perf")
+	if Perf.enabled and not Net.has_arg("server"):
+		DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
 	if Net.has_arg("quit-after-sec"):
 		get_tree().create_timer(float(Net.arg("quit-after-sec"))).timeout.connect(_quit_with_report)
 	if Net.has_arg("server"):
@@ -36,6 +39,15 @@ func _ready() -> void:
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_WM_CLOSE_REQUEST:
 		Net.stop_local_server()
+
+
+func _process(_delta: float) -> void:
+	if Perf.enabled and world and not world.is_server:
+		Perf.value("fps", Performance.get_monitor(Performance.TIME_FPS))
+		Perf.maybe_report("client", "enemies=%d process=%.2fms draw_calls=%d | " % [
+			world.enemy_view.cur.size(),
+			Performance.get_monitor(Performance.TIME_PROCESS) * 1000.0,
+			Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME)])
 
 
 # --- Server ------------------------------------------------------------------

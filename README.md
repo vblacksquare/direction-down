@@ -24,6 +24,15 @@ godot --headless --path . -- --connect=127.0.0.1:27015 --bot
 Other arguments (after `--`): `--seed=N`, `--max-players=N`, `--max-enemies=N`, `--quit-after-sec=N`
 (prints a `[report]` line and exits), `--mods-dir=PATH`, `--test-enemy-item=ITEM_ID` (every enemy gets this item).
 
+Benchmark: `--perf` prints timings every 5 s (server: enemy update, snapshot size; client: FPS, enemy decode/render);
+`--bench-enemies=N` keeps exactly N enemies alive; `--invulnerable` keeps players alive.
+
+```bash
+godot --headless --path . -- --server --bench-enemies=300 --invulnerable --perf
+godot --headless --path . -- --connect=127.0.0.1:27015 --bot
+godot --path . -- --connect=127.0.0.1:27015 --perf
+```
+
 Controls: WASD, mouse, Space jump, Shift sprint (needs an item), LMB pistol, RMB knife, E open chest, Esc release mouse.
 
 ## Layout

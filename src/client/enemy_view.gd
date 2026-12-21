@@ -27,9 +27,11 @@ func setup(with_visuals: bool) -> void:
 		_shader = Shader.new()
 		_shader.code = """
 shader_type spatial;
-uniform float glow = 1.6;
+// Kept low on purpose: hundreds of enemies on screen must not wash the picture out with bloom.
+// Hit flash passes a colour above 1.0, so it still stands out.
+uniform float glow = 0.35;
 void fragment() {
-	ALBEDO = COLOR.rgb * 0.3;
+	ALBEDO = COLOR.rgb * 0.25;
 	EMISSION = COLOR.rgb * glow;
 }
 """
@@ -50,8 +52,10 @@ void fragment() {
 
 
 func push(b: PackedByteArray, now: float) -> void:
+	var t := Perf.begin()
 	prev = cur
 	cur = EnemyWorld.decode(b)
+	Perf.end("enemy_decode", t)
 	_interval = clampf(now - _cur_time, 0.01, 0.2)
 	_cur_time = now
 
@@ -63,6 +67,7 @@ func flash(slot: int) -> void:
 func _process(delta: float) -> void:
 	if not _visuals:
 		return
+	var t0 := Perf.begin()
 	var a := clampf((Time.get_ticks_msec() / 1000.0 - _cur_time) / _interval, 0.0, 1.0)
 	var counts: Array[int] = []
 	counts.resize(_layers.size())
@@ -91,6 +96,7 @@ func _process(delta: float) -> void:
 		counts[t] = n + 1
 	for t in _layers.size():
 		_layers[t].multimesh.visible_instance_count = counts[t]
+	Perf.end("enemy_render", t0)
 
 
 func _mesh_for(def: EnemyDef) -> Mesh:

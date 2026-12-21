@@ -5,9 +5,15 @@ extends Node3D
 
 const HALF := 80.0
 const WALL_HEIGHT := 8.0
+## Height map resolution, metres per cell.
+const HCELL := 0.5
+const HSIZE := int(HALF * 2.0 / HCELL)
 
 ## [center: Vector3, size: Vector3] of every top surface chests can stand on.
 var platforms: Array = []
+## Top surface height per HCELL x HCELL cell (no overhangs: the level is boxes standing on the ground).
+## Ground enemies use it instead of physics rays; outside the level it reads as wall.
+var heights := PackedFloat32Array()
 var _visuals := true
 
 
@@ -15,6 +21,8 @@ func build(run_seed: int, with_visuals: bool) -> void:
 	_visuals = with_visuals
 	var r := RandomNumberGenerator.new()
 	r.seed = run_seed
+	heights.resize(HSIZE * HSIZE)
+	heights.fill(0.0)
 	_box(Vector3(0.0, -0.5, 0.0), Vector3(HALF * 2.0, 1.0, HALF * 2.0), Palette.GROUND)
 	for side in [-1.0, 1.0]:
 		_box(Vector3(side * (HALF + 0.5), WALL_HEIGHT * 0.5, 0.0), Vector3(1.0, WALL_HEIGHT, HALF * 2.0), Palette.ROCK)
@@ -47,11 +55,21 @@ func chest_point(r: RandomNumberGenerator) -> Vector3:
 	return Vector3(r.randf_range(-HALF + 5.0, HALF - 5.0), 0.0, r.randf_range(-HALF + 5.0, HALF - 5.0))
 
 
+## Surface height under (x, z); WALL_HEIGHT outside the level.
+func height_at(x: float, z: float) -> float:
+	var cx := floori((x + HALF) / HCELL)
+	var cz := floori((z + HALF) / HCELL)
+	if cx < 0 or cz < 0 or cx >= HSIZE or cz >= HSIZE:
+		return WALL_HEIGHT
+	return heights[cz * HSIZE + cx]
+
+
 func clamp_inside(p: Vector3, margin: float = 3.0) -> Vector3:
 	return Vector3(clampf(p.x, -HALF + margin, HALF - margin), p.y, clampf(p.z, -HALF + margin, HALF - margin))
 
 
 func _box(center: Vector3, size: Vector3, color: Color) -> void:
+	_rasterize(center, size)
 	var body := StaticBody3D.new()
 	body.position = center
 	body.collision_layer = 1
@@ -69,6 +87,19 @@ func _box(center: Vector3, size: Vector3, color: Color) -> void:
 		mesh.material_override = Palette.solid(color)
 		body.add_child(mesh)
 	add_child(body)
+
+
+## Writes the box top into every height cell whose centre lies inside the box footprint.
+func _rasterize(center: Vector3, size: Vector3) -> void:
+	var top := center.y + size.y * 0.5
+	var x0 := maxi(ceili((center.x - size.x * 0.5 + HALF) / HCELL - 0.5), 0)
+	var x1 := mini(floori((center.x + size.x * 0.5 + HALF) / HCELL - 0.5), HSIZE - 1)
+	var z0 := maxi(ceili((center.z - size.z * 0.5 + HALF) / HCELL - 0.5), 0)
+	var z1 := mini(floori((center.z + size.z * 0.5 + HALF) / HCELL - 0.5), HSIZE - 1)
+	for z in range(z0, z1 + 1):
+		for x in range(x0, x1 + 1):
+			var k := z * HSIZE + x
+			heights[k] = maxf(heights[k], top)
 
 
 func _glow_pillar(center: Vector3, size: Vector3, color: Color) -> void:

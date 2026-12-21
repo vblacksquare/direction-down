@@ -10,12 +10,17 @@ var credits := 0.0
 var max_enemies := 300
 ## Test switch (--test-enemy-item=<id>): every enemy spawns with this item.
 var forced_item := ""
+## Benchmark switch (--bench-enemies=N): keep exactly N enemies alive, ignoring credits.
+var bench_enemies := 0
 
 
 func _init(p_world: World) -> void:
 	world = p_world
 	max_enemies = int(Net.arg("max-enemies", "300"))
 	forced_item = Net.arg("test-enemy-item", "")
+	bench_enemies = int(Net.arg("bench-enemies", "0"))
+	if bench_enemies > 0:
+		max_enemies = maxi(max_enemies, bench_enemies)
 
 
 func step(dt: float) -> void:
@@ -25,7 +30,9 @@ func step(dt: float) -> void:
 	var ctx := {"world": world, "rate": (1.5 + world.difficulty * 1.5) * (1.0 + 0.5 * (n_players - 1))}
 	Hooks.emit("director.rate", ctx)
 	credits += dt * float(ctx.rate)
-	for attempt in 8:
+	if bench_enemies > 0:
+		credits = INF if world.enemies.alive_count < bench_enemies else 0.0
+	for attempt in (40 if bench_enemies > 0 else 8):
 		if world.enemies.alive_count >= max_enemies:
 			break
 		var def := _pick_affordable()
@@ -35,6 +42,8 @@ func step(dt: float) -> void:
 		if spawn_pos == null:
 			break
 		credits -= def.cost
+		if bench_enemies > 0 and world.enemies.alive_count >= bench_enemies:
+			break
 		var spawn := {
 			"world": world, "enemy": def.id, "position": spawn_pos, "items": _roll_items(),
 			"hp_mult": 1.0 + (world.difficulty - 1.0) * 0.4, "cancel": false,

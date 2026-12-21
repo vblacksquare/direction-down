@@ -43,6 +43,8 @@ var ready_peers: Dictionary = {}
 ## Server: items and currency of players who left, by name, restored when they come back.
 var saved_players: Dictionary = {}
 var counters := {"kills": 0, "chests": 0, "shots": 0, "player_damage_taken": 0.0, "enemy_items_procs": 0}
+## Test switch (--invulnerable): players never die.
+var invulnerable := false
 var _reset_timer := 0.0
 var _idle_timer := 0.0
 var _players_root: Node3D
@@ -63,6 +65,7 @@ func _ready() -> void:
 
 func setup_server(p_seed: int) -> void:
 	is_server = true
+	invulnerable = Net.has_arg("invulnerable")
 	run_seed = p_seed
 	rng.seed = p_seed
 	level.build(p_seed, false)
@@ -105,14 +108,24 @@ func _server_tick(delta: float) -> void:
 	else:
 		run_time += delta
 		difficulty = _compute_difficulty()
+		var t := Perf.begin()
 		for p: Player in players.values():
 			p.server_tick(delta)
+		Perf.end("players", t)
 		if tick % NetConst.ENEMY_TICK_EVERY == 0:
 			var dt := delta * NetConst.ENEMY_TICK_EVERY
+			t = Perf.begin()
 			enemies.step(dt)
+			Perf.end("enemies", t)
+			t = Perf.begin()
 			director.step(dt)
+			Perf.end("director", t)
 	if tick % NetConst.SNAPSHOT_EVERY == 0:
+		var t := Perf.begin()
 		_broadcast_snapshot()
+		Perf.end("snapshot", t)
+	Perf.maybe_report("server", "enemies=%d physics_tick=%.2fms | " % [
+		enemies.alive_count, Performance.get_monitor(Performance.TIME_PHYSICS_PROCESS) * 1000.0])
 	if Net.has_arg("local"):
 		_idle_timer = 0.0 if not ready_peers.is_empty() else _idle_timer + delta
 		if _idle_timer > LOCAL_IDLE_EXIT:
@@ -142,6 +155,7 @@ func _broadcast_snapshot() -> void:
 	for p: Player in players.values():
 		pl.append(p.snapshot())
 	var eb := enemies.encode()
+	Perf.value("snapshot_bytes", eb.size())
 	for peer in ready_peers:
 		_s_snapshot.rpc_id(peer, tick, run_time, difficulty, pl, eb, events)
 	events.clear()
@@ -269,6 +283,8 @@ func ref_apply_damage(r: Dictionary, amount: float) -> bool:
 		var p: Player = players[r.id]
 		p.hp -= amount
 		counters.player_damage_taken += amount
+		if invulnerable:
+			p.hp = maxf(p.hp, 1.0)
 		return p.hp <= 0.0
 	enemies.hp[r.id] -= amount
 	return enemies.hp[r.id] <= 0.0
