@@ -29,12 +29,20 @@ const TARGET_COLOR := Color(1.0, 0.72, 0.15)
 ## The camera sees this far (the vista stands kilometres away); the haze hides most of it.
 const CAMERA_FAR := 6000.0
 ## Haze of the first planet: depth fog, from FOG_BEGIN to FOG_END metres, growing as distance^FOG_CURVE up to
-## FOG_MAX of the colour, so 300 m away things are already pale and the far vista is a silhouette.
+## FOG_MAX of the colour: about a quarter at 50 m, half at 300 m, and the far vista is a silhouette.
 const FOG_COLOR := Color(0.46, 0.53, 0.6)
-const FOG_BEGIN := 30.0
-const FOG_END := 3500.0
-const FOG_CURVE := 0.42
-const FOG_MAX := 0.9
+const FOG_BEGIN := 5.0
+const FOG_END := 1600.0
+const FOG_CURVE := 0.4
+const FOG_MAX := 0.93
+## Ground mist (volumetric fog, a setting): a patchy layer over the whole world, densest at the ground and
+## thinning out by MIST_HEIGHT metres up; past the border the whole air fills with it.
+const MIST_COLOR := Color(0.62, 0.68, 0.74)
+const MIST_DENSITY := 0.05
+const MIST_HEIGHT := 28.0
+const MIST_FALLOFF := 0.2
+const MIST_AIR := 0.002
+const MIST_AIR_LOST := 0.09
 ## Past the border the haze closes in: the fog ends this close, in this colour, when fully lost.
 const FOG_LOST_END := 55.0
 const FOG_LOST_BEGIN := 2.0
@@ -175,6 +183,8 @@ func update_outside(outside: float, delta: float) -> void:
 	_env.fog_density = lerpf(FOG_MAX, 1.0, _fog_amount)
 	_env.fog_light_color = FOG_COLOR.lerp(FOG_COLOR_LOST, _fog_amount)
 	_env.fog_sky_affect = lerpf(0.5, 1.0, _fog_amount)
+	if _env.volumetric_fog_enabled:
+		_env.volumetric_fog_density = lerpf(MIST_AIR, MIST_AIR_LOST, _fog_amount)
 
 
 ## Client, for tests and screenshots: builds all the scatter round a point at once, instead of over frames.
@@ -480,15 +490,45 @@ func _environment() -> void:
 		_env.ssao_intensity = 2.2
 		_env.ssao_power = 1.6
 		_env.ssao_light_affect = 0.25
-	if bool(Settings.values.get("volumetric_fog", false)):
+	if bool(Settings.values.get("volumetric_fog", true)) and DisplayServer.get_name() != "headless":
 		_env.volumetric_fog_enabled = true
-		_env.volumetric_fog_density = 0.004
-		_env.volumetric_fog_albedo = Color(0.55, 0.62, 0.7)
-		_env.volumetric_fog_length = 120.0
+		_env.volumetric_fog_density = MIST_AIR
+		_env.volumetric_fog_albedo = MIST_COLOR
+		_env.volumetric_fog_length = 140.0
+		_env.volumetric_fog_detail_spread = 1.5
+		_env.volumetric_fog_sky_affect = 0.0
+		add_child(_ground_mist())
 	var we := WorldEnvironment.new()
 	we.environment = _env
 	add_child(we)
 	add_child(sun)
+
+
+## The patchy mist lying on the ground: one fog volume over the whole generated square, its density broken up
+## by 3D noise and falling off with height.
+func _ground_mist() -> FogVolume:
+	var noise := FastNoiseLite.new()
+	noise.seed = 7
+	noise.frequency = 0.08
+	noise.fractal_octaves = 3
+	var tex := NoiseTexture3D.new()
+	tex.width = 64
+	tex.height = 16
+	tex.depth = 64
+	tex.seamless = true
+	tex.noise = noise
+	var mat := FogMaterial.new()
+	mat.density = MIST_DENSITY
+	mat.albedo = MIST_COLOR
+	mat.height_falloff = MIST_FALLOFF
+	mat.edge_fade = 0.05
+	mat.density_texture = tex
+	var vol := FogVolume.new()
+	vol.shape = RenderingServer.FOG_VOLUME_SHAPE_BOX
+	vol.size = Vector3(outer_half * 2.0, MIST_HEIGHT, outer_half * 2.0)
+	vol.position = Vector3(0.0, MIST_HEIGHT * 0.5 - 6.0, 0.0)
+	vol.material = mat
+	return vol
 
 
 ## A colour ramp that cools the picture a little: red a bit down, blue a bit up.
