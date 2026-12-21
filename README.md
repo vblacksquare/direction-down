@@ -27,7 +27,9 @@ Other arguments (after `--`): `--seed=N`, `--max-players=N`, `--max-enemies=N`, 
 `--accept-mods` (bot downloads the server's mods), `--mods-api=URL` (instead of the GitHub API),
 `--menu=mods` (open the mods menu).
 
-Tests: `tools/test_mod_download.sh` (modpack download and join, against a local mock of GitHub).
+Tests: `tools/tests/run_all.sh` runs every headless check in `tools/tests/` (one of them:
+`godot --headless --path . --script res://tools/tests/run.gd -- res://tools/tests/<name>.gd`);
+`tools/test_mod_download.sh` checks the modpack download and join, against a local mock of GitHub.
 
 Network testing (client): `--sim-lag=MS` adds that much round-trip time and `--sim-loss=PCT` drops that share of
 packets, both only for unreliable traffic (snapshots and input; reliable messages are not affected).
