@@ -22,7 +22,12 @@ var enabled := true
 
 
 static func from_file(path: String) -> ModInfo:
-	var data: Variant = JSON.parse_string(FileAccess.get_file_as_string(path))
+	return from_json(FileAccess.get_file_as_string(path), path)
+
+
+## path is the mod.json location inside res://.
+static func from_json(text: String, path: String) -> ModInfo:
+	var data: Variant = JSON.parse_string(text)
 	if typeof(data) != TYPE_DICTIONARY:
 		push_error("[mods] invalid mod.json: %s" % path)
 		return null

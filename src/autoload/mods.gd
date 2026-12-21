@@ -3,7 +3,8 @@ extends Node
 ##
 ## Every mod lives at res://mods/<id>/ with a mod.json. Built-in mods (the base game, "core")
 ## ship inside the game; external mods are <id>.pck files in the mods folder, mounted over res://
-## (a pack may also replace any game file: the mod lower in the order wins).
+## (a pack may also replace any game file: the mod lower in the order wins). Only the mods that are
+## going to run get mounted, in load order.
 
 const BUILTIN_ROOT := "res://mods"
 const ORDER_FILE := "user://mods.cfg"
@@ -34,12 +35,13 @@ func load_all(p_side: String) -> void:
 	var by_id: Dictionary = {}
 	for info in _discover_builtin():
 		by_id[info.id] = info
-	for info in _mount_packs():
+	for info in _discover_packs():
 		by_id[info.id] = info
 	discovered = _ordered(by_id)
-	for info in discovered:
-		if info.enabled and _side_matches(info):
-			_activate(info)
+	# Mount every pack before activating any mod: a pack may replace files of a mod above it.
+	var running := discovered.filter(func(m: ModInfo) -> bool: return m.enabled and _side_matches(m) and _mount(m))
+	for info: ModInfo in running:
+		_activate(info)
 	print("[mods] side=%s loaded: %s" % [side, ", ".join(loaded.map(func(m: ModInfo) -> String: return m.signature()))])
 
 
@@ -77,8 +79,8 @@ func _discover_builtin() -> Array[ModInfo]:
 	return out
 
 
-## Mounts <id>.pck files. A pack must contain res://mods/<id>/mod.json.
-func _mount_packs() -> Array[ModInfo]:
+## Reads <id>.pck files without mounting them. A pack must contain res://mods/<id>/mod.json.
+func _discover_packs() -> Array[ModInfo]:
 	var out: Array[ModInfo] = []
 	var dir := external_dir()
 	var d := DirAccess.open(dir)
@@ -91,18 +93,24 @@ func _mount_packs() -> Array[ModInfo]:
 			continue
 		var pack_path := dir.path_join(f)
 		var id := f.get_basename()
-		if not ProjectSettings.load_resource_pack(pack_path, true):
-			push_error("[mods] failed to mount %s" % pack_path)
+		var reader := PckReader.open(pack_path)
+		if reader == null:
+			push_error("[mods] cannot read %s" % pack_path)
 			continue
-		var json_path := BUILTIN_ROOT.path_join(id).path_join("mod.json")
-		if not FileAccess.file_exists(json_path):
-			push_error("[mods] %s has no %s (pack file name must be <mod id>.pck)" % [f, json_path])
+		var info := reader.mod_info(id)
+		if info == null:
+			push_error("[mods] %s has no valid res://mods/%s/mod.json (pack file name must be <mod id>.pck)" % [f, id])
 			continue
-		var info := ModInfo.from_file(json_path)
-		if info:
-			info.pack_path = pack_path
-			out.append(info)
+		info.pack_path = pack_path
+		out.append(info)
 	return out
+
+
+func _mount(info: ModInfo) -> bool:
+	if info.pack_path == "" or ProjectSettings.load_resource_pack(info.pack_path, true):
+		return true
+	push_error("[mods] failed to mount %s" % info.pack_path)
+	return false
 
 
 ## core first, then the user's saved order, then the rest alphabetically.
