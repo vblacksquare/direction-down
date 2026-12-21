@@ -15,6 +15,8 @@ var stats: Dictionary = {}
 var ability := ""
 ## Whether the director may give this item to enemies.
 var enemy_allowed := true
+## Whether chests may give it. Off for a character's own weapons (CharacterDef.items).
+var chest_allowed := true
 var mod_id := ""
 
 
@@ -27,5 +29,6 @@ func _init(d: Dictionary = {}, p_mod_id: String = "") -> void:
 	rarity = str(d.get("rarity", "white"))
 	stats = d.get("stats", {})
 	enemy_allowed = bool(d.get("enemy_allowed", true))
+	chest_allowed = bool(d.get("chest_allowed", true))
 	ability = str(d.get("ability", ""))
 	mod_id = p_mod_id

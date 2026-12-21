@@ -48,6 +48,12 @@ func ability(d: Dictionary) -> AbilityDef:
 	return def
 
 
+func character(d: Dictionary) -> CharacterDef:
+	var def := CharacterDef.new(d, mod.id)
+	Content.register_character(def)
+	return def
+
+
 ## Subscribes to a game hook. See docs/modding.md for the list of hooks and their context keys.
 func on(event: String, handler: Callable, priority: int = 0) -> void:
 	Hooks.on(event, handler, priority)

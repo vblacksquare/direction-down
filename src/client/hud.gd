@@ -195,12 +195,12 @@ func _update_abilities(p: Player) -> void:
 		if s == null:
 			continue
 		var def: AbilityDef = Content.abilities[id]
-		var text := tr("HUD_ABILITY_COST") % roundi(def.mana_cost)
+		var text := tr("HUD_ABILITY_COST") % roundi(def.mana_cost) if def.mana_cost > 0.0 else ""
 		if s[2] > 1:
 			text += "  ×%d" % s[0]
-		if s[1] > 0.0:
+		if s[1] > 0.0 and not def.attack:  # a weapon's swing-to-swing time would only flicker
 			text += "  " + tr("HUD_ABILITY_COOLDOWN") % s[1]
-		_slots[id].state.text = text
+		_slots[id].state.text = text.strip_edges()
 		var ready: bool = s[0] > 0 and p.mana >= def.mana_cost
 		_slots[id].panel.modulate = Color.WHITE if ready else Color(0.5, 0.5, 0.5)
 

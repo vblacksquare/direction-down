@@ -1,6 +1,6 @@
 class_name MainMenu
 extends Control
-## Main menu: Play (local server + lobby), Connect (IP:port), Mods, Settings, Quit.
+## Main menu: name, character, Play (local server + lobby), Connect (IP:port), Mods, Settings, Quit.
 ## Lobby with "ready" and server settings comes later; for now Play starts the run directly.
 
 signal play_requested(player_name: String)
@@ -36,6 +36,8 @@ func _ready() -> void:
 	_name.placeholder_text = tr("MENU_NAME")
 	_name.text = Net.player_name
 	box.add_child(_name)
+
+	box.add_child(_character_picker())
 
 	box.add_child(_button("MENU_PLAY", func() -> void: play_requested.emit(_name.text)))
 
@@ -73,6 +75,29 @@ func open_join_dialog(plan: Dictionary) -> JoinModsDialog:
 
 func set_status(text: String) -> void:
 	_status.text = text
+
+
+## Which character to play: Net's "character" argument, which the server gets when joining.
+func _character_picker() -> Control:
+	var row := HBoxContainer.new()
+	var label := Label.new()
+	label.text = tr("MENU_CHARACTER")
+	row.add_child(label)
+	var pick := OptionButton.new()
+	pick.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var ids: Array = Content.characters.keys()
+	var chosen := Content.character(Net.arg("character"))
+	for i in ids.size():
+		var def: CharacterDef = Content.characters[ids[i]]
+		pick.add_item(tr(def.name_key), i)
+		pick.set_item_tooltip(i, tr(def.desc_key))
+		if def == chosen:
+			pick.select(i)
+	if chosen:
+		Net.args["character"] = chosen.id
+	pick.item_selected.connect(func(i: int) -> void: Net.args["character"] = ids[i])
+	row.add_child(pick)
+	return row
 
 
 func _button(key: String, action: Callable) -> Button:

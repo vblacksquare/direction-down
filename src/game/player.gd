@@ -6,8 +6,6 @@ extends CharacterBody3D
 ##   rewind to the server state and replay the inputs the server has not processed yet.
 ## - Other clients: drawn between two received snapshots (interpolation).
 
-const FIRE_COOLDOWN := 0.2
-const KNIFE_COOLDOWN := 0.45
 const MOUSE_SENSITIVITY := 0.0025
 ## Each input packet repeats the last N frames, so a lost packet loses nothing.
 const SEND_REDUNDANCY := 4
@@ -15,6 +13,8 @@ const MAX_INPUT_QUEUE := 10
 
 var peer_id := 0
 var player_name := ""
+## CharacterDef id.
+var character := ""
 var world: World
 var is_local := false
 var items: Dictionary = {}
@@ -37,15 +37,11 @@ var input_queue: Array = []
 var last_received_seq := 0
 var last_processed_seq := 0
 var last_frame: Array = [0, 0.0, 0.0, 0.0, 0.0, 0, []]
-var fire_cd := 0.0
-var knife_cd := 0.0
 
 # Owning client.
 var seq := 0
 var history: Array = []
 var pending_state: Array = []
-var local_fire_cd := 0.0
-var local_knife_cd := 0.0
 var render_prev := Vector3.ZERO
 var render_cur := Vector3.ZERO
 ## How far server corrections moved the predicted player (test report).
@@ -59,6 +55,9 @@ var visual: Node3D
 ## Plays the model's animations (client only; null without the model).
 var animator: PlayerAnimator
 var camera_rig: SpringArm3D
+var _skeleton: Skeleton3D
+## Ghost arm presence last set on the model (it follows the mana, see _show_mana_on_arm).
+var _arm_shown := -1.0
 var camera: Camera3D
 
 var _bot_timer := 0.0
@@ -121,11 +120,12 @@ func teleport(pos: Vector3) -> void:
 
 ## What a player who reconnects gets back.
 func save_state() -> Dictionary:
-	return {"items": items.duplicate(), "gold": gold, "hp": hp, "mana": mana, "alive": alive,
+	return {"character": character, "items": items.duplicate(), "gold": gold, "hp": hp, "mana": mana, "alive": alive,
 		"position": position, "velocity": velocity, "yaw": yaw, "pitch": pitch, "motor": motor.duplicate()}
 
 
 func restore_state(state: Dictionary) -> void:
+	character = state.character
 	items = state.items.duplicate()
 	recompute_stats()
 	gold = state.gold
@@ -208,25 +208,13 @@ func _apply_frame(frame: Array, delta: float) -> void:
 			def.use.call(world, {"kind": "player", "id": peer_id}, int(Abilities.owned(items).get(id, 1)))
 		world.counters.abilities[id] = int(world.counters.abilities.get(id, 0)) + 1
 		world.push_event(["ability", peer_id, Abilities.index_of(id), position])
-	var attack := _attack_speed()
-	fire_cd -= delta * attack
-	knife_cd -= delta * attack
-	if stunned:
-		return
-	var buttons := int(frame[5])
-	if buttons & NetConst.BTN_FIRE and fire_cd <= 0.0:
-		fire_cd = FIRE_COOLDOWN
-		world.player_shoot(self)
-	if buttons & NetConst.BTN_KNIFE and knife_cd <= 0.0:
-		knife_cd = KNIFE_COOLDOWN
-		world.player_knife(self)
-	if buttons & NetConst.BTN_INTERACT:
+	if not stunned and int(frame[5]) & NetConst.BTN_INTERACT:
 		world.player_interact(self)
 
 
 ## The part of a frame both the server and the predicting client run.
 func _simulate(frame: Array, delta: float) -> Array[String]:
-	Abilities.recharge(ability_state, delta)
+	Abilities.recharge(ability_state, delta, _attack_speed())
 	var used := Abilities.activate(self, frame)
 	PlayerMotor.step(self, frame, stats, motor, delta)
 	return used
@@ -354,10 +342,11 @@ func client_tick(delta: float) -> void:
 		history.pop_front()
 	world.send_input(history.slice(maxi(0, history.size() - SEND_REDUNDANCY)))
 	if alive:
-		var stunned := float(motor["stun_time"]) > 0.0
-		_predict(frame, delta)
-		if not stunned:
-			_local_fx(frame, delta)
+		# Only this first run of the frame shows anything: replays after a correction stay silent.
+		for id in _predict(frame, delta):
+			var def: AbilityDef = Content.abilities[id]
+			if def.play.is_valid():
+				def.play.call(self)
 	render_prev = shown
 	render_cur = position
 
@@ -386,20 +375,11 @@ func _reconcile(s: Array) -> void:
 	Perf.value("prediction_error_cm", predicted.distance_to(position) * 100.0)
 
 
-func _predict(frame: Array, delta: float) -> void:
-	_simulate(frame, delta)
+## Returns the abilities used.
+func _predict(frame: Array, delta: float) -> Array[String]:
+	var used := _simulate(frame, delta)
 	mana = minf(mana + float(stats["mana_regen"]) * delta, stats["max_mana"])
-
-
-func _local_fx(frame: Array, delta: float) -> void:
-	local_fire_cd -= delta
-	if int(frame[5]) & NetConst.BTN_FIRE and local_fire_cd <= 0.0:
-		local_fire_cd = FIRE_COOLDOWN
-		world.fx_shot(PlayerMotor.aim_origin(position, yaw), PlayerMotor.aim_dir(yaw, pitch))
-	local_knife_cd -= delta
-	if int(frame[5]) & NetConst.BTN_KNIFE and local_knife_cd <= 0.0:
-		local_knife_cd = KNIFE_COOLDOWN
-		play_attack(false)
+	return used
 
 
 func _sample_input(delta: float) -> Array:
@@ -415,19 +395,16 @@ func _sample_input(delta: float) -> Array:
 			buttons |= NetConst.BTN_JUMP
 		if Input.is_action_pressed("sprint"):
 			buttons |= NetConst.BTN_SPRINT
-		if Input.is_action_pressed("fire"):
-			buttons |= NetConst.BTN_FIRE
-		if Input.is_action_pressed("knife"):
-			buttons |= NetConst.BTN_KNIFE
 		if Input.is_action_just_pressed("interact"):
 			buttons |= NetConst.BTN_INTERACT
-		for id in ability_state:
-			if AbilityBinds.just_pressed(id):
+		for id: String in ability_state:
+			var def: AbilityDef = Content.abilities[id]
+			if (AbilityBinds.pressed(id) if def.hold else AbilityBinds.just_pressed(id)):
 				pressed.append(Abilities.index_of(id))
 	return [seq, mv.x, mv.y, yaw, pitch, buttons, pressed]
 
 
-## Test bot: walks to affordable chests, otherwise shoots the nearest enemy.
+## Test bot: walks to affordable chests, otherwise attacks the nearest enemy with whatever reaches it.
 func _bot_input(delta: float) -> Array:
 	var buttons := NetConst.BTN_SPRINT
 	var mv := Vector2.ZERO
@@ -440,6 +417,7 @@ func _bot_input(delta: float) -> Array:
 		_bot_move = Vector2(randf_range(-1.0, 1.0), randf_range(-1.0, 1.0))
 	var chest: Variant = world.bot_find_chest(self)
 	var target: Variant = world.bot_find_enemy(position)
+	var pressed: Array = []
 	if chest != null:
 		b_yaw = PlayerMotor.yaw_to(position, chest)
 		mv = Vector2(0.0, -1.0)
@@ -452,18 +430,19 @@ func _bot_input(delta: float) -> Array:
 		b_yaw = PlayerMotor.yaw_to(aim_from, aim_at)
 		var d := aim_at - aim_from
 		b_pitch = atan2(d.y, Vector2(d.x, d.z).length())
-		buttons |= NetConst.BTN_FIRE
-		if position.distance_to(target) < 2.5:
-			buttons |= NetConst.BTN_KNIFE
+		var dist := position.distance_to(target)
+		for id: String in ability_state:
+			var def: AbilityDef = Content.abilities[id]
+			if def.reach > 0.0 and dist <= def.reach:
+				pressed.append(Abilities.index_of(id))
 		mv = _bot_move * 0.6
 	else:
 		mv = _bot_move
 		b_yaw += delta
 	if randf() < 0.01:
 		buttons |= NetConst.BTN_JUMP
-	var pressed: Array = []
-	for id in ability_state:
-		if randf() < 0.02:
+	for id: String in ability_state:
+		if (Content.abilities[id] as AbilityDef).reach <= 0.0 and randf() < 0.02:
 			pressed.append(Abilities.index_of(id))
 	return [seq, mv.x, mv.y, wrapf(b_yaw, -PI, PI), b_pitch, buttons, pressed]
 
@@ -485,6 +464,7 @@ func _process(_delta: float) -> void:
 	if world == null or world.is_server or visual == null:
 		return
 	visual.visible = alive
+	_show_mana_on_arm()
 	if is_local:
 		# Draw between the last two physics positions so motion is smooth at any frame rate.
 		var p := render_prev.lerp(render_cur, Engine.get_physics_interpolation_fraction())
@@ -512,7 +492,7 @@ func _pose() -> void:
 		animator.update(get_process_delta_time(), t.origin, -t.basis.z, bool(motor["grounded"]), burst)
 
 
-## Plays an attack on the model (the light one is the melee button's).
+## Plays a polearm attack on the model.
 func play_attack(heavy: bool) -> void:
 	if animator:
 		animator.attack(heavy)
@@ -527,6 +507,24 @@ func play_cast() -> bool:
 func set_arm_presence(presence: float) -> void:
 	if visual:
 		Models.set_arm_presence(visual, presence)
+
+
+## The ghost arm is as solid as the mana is full (in percent of max mana).
+func _show_mana_on_arm() -> void:
+	var full := float(stats.get("max_mana", 0.0))
+	var presence := clampf(mana / full, 0.0, 1.0) if full > 0.0 else 0.0
+	if absf(presence - _arm_shown) >= 0.005:
+		_arm_shown = presence
+		set_arm_presence(presence)
+
+
+## Where the right palm is on the model now, or `fallback` without the model.
+func hand_position(fallback: Vector3) -> Vector3:
+	var bone := _skeleton.find_bone("hand.R") if _skeleton else -1
+	if bone < 0:
+		return fallback
+	var hand := _skeleton.get_bone_global_pose(bone)
+	return _skeleton.global_transform * (hand.origin + hand.basis.y.normalized() * CastLayer.PALM)
 
 
 func _interpolate_remote() -> void:
@@ -553,6 +551,8 @@ func _build_visual() -> void:
 	var model := Models.player(Palette.solid(Palette.PLAYER_BODY), Palette.glow(Palette.PLAYER_NEON, 2.5))
 	if model:
 		visual.add_child(model)
+		var skeletons := model.find_children("*", "Skeleton3D", true, false)
+		_skeleton = skeletons[0] as Skeleton3D if not skeletons.is_empty() else null
 		var anim := Models.animation_player(model)
 		if anim:
 			animator = PlayerAnimator.new(anim)

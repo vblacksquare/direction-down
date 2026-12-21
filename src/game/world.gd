@@ -13,10 +13,6 @@ const CHEST_TIERS := {
 }
 const CHEST_COUNT := 16
 const CHEST_BASE_COST := 25.0
-const PISTOL_DAMAGE := 12.0
-const PISTOL_RANGE := 120.0
-const KNIFE_DAMAGE := 30.0
-const KNIFE_REACH := 2.6
 const RESET_DELAY := 8.0
 ## Seconds between "unpause" and the match running again.
 const RESUME_COUNTDOWN := 3.0
@@ -76,6 +72,8 @@ var _idle_timer := 0.0
 var _bot_clock := 0.0
 var _bot_paused_for := 0.0
 var _players_root: Node3D
+## Server: [seconds left, Callable] run by after().
+var _delayed: Array = []
 var _fx_root: Node3D
 
 
@@ -121,7 +119,7 @@ func setup_client(info: Dictionary, p_bot: bool) -> void:
 		hud = Hud.new()
 		add_child(hud)
 		hud.world = self
-	_c_ready.rpc_id(1)
+	_c_ready.rpc_id(1, Net.arg("character"))
 
 
 func _physics_process(delta: float) -> void:
@@ -154,6 +152,7 @@ func _server_tick(delta: float) -> void:
 		var t := Perf.begin()
 		for p: Player in players.values():
 			p.server_tick(delta)
+		_run_delayed(delta)
 		Perf.end("players", t)
 		if tick % NetConst.ENEMY_TICK_EVERY == 0:
 			var dt := delta * NetConst.ENEMY_TICK_EVERY
@@ -508,6 +507,19 @@ func _share_gold(amount: float) -> void:
 		p.gold += amount / alive_players.size()
 
 
+## Server: the player becomes `character_id` (an unknown id: the default character) with its starting
+## items and nothing else.
+func set_character(p: Player, character_id: String) -> void:
+	var def := Content.character(character_id)
+	p.character = def.id if def else ""
+	p.items.clear()
+	if def:
+		for item_id: String in def.items:
+			if Content.items.has(item_id):
+				p.items[item_id] = int(def.items[item_id])
+	p.recompute_stats()
+
+
 func give_item(p: Player, item_id: String, count: int = 1) -> void:
 	p.items[item_id] = int(p.items.get(item_id, 0)) + count
 	p.recompute_stats()
@@ -517,26 +529,42 @@ func give_item(p: Player, item_id: String, count: int = 1) -> void:
 	push_event(["pickup", p.peer_id, item_id])
 
 
-func player_shoot(p: Player) -> void:
-	counters.shots += 1
+## Server: what the player's aim hits within `reach` metres: {"origin", "end", "enemy": index or -1}.
+## Walls stop it.
+func aim_hit(p: Player, reach: float) -> Dictionary:
 	var origin := PlayerMotor.aim_origin(p.position, p.yaw)
 	var dir := PlayerMotor.aim_dir(p.yaw, p.pitch)
-	var query := PhysicsRayQueryParameters3D.create(origin, origin + dir * PISTOL_RANGE, 1)
+	var query := PhysicsRayQueryParameters3D.create(origin, origin + dir * reach, 1)
 	var hit := get_world_3d().direct_space_state.intersect_ray(query)
-	var max_dist := PISTOL_RANGE if hit.is_empty() else origin.distance_to(hit.position)
+	var max_dist := reach if hit.is_empty() else origin.distance_to(hit.position)
 	var e := enemies.raycast(origin, dir, max_dist)
-	var end: Vector3 = origin + dir * (float(e[1]) if not e.is_empty() else max_dist)
-	push_event(["shot", p.peer_id, origin, end])
-	if not e.is_empty():
-		Combat.deal(self, {"kind": "player", "id": p.peer_id}, {"kind": "enemy", "id": e[0]}, PISTOL_DAMAGE, "physical")
+	var dist := float(e[1]) if not e.is_empty() else max_dist
+	return {"origin": origin, "end": origin + dir * dist, "enemy": int(e[0]) if not e.is_empty() else -1}
 
 
-func player_knife(p: Player) -> void:
+## Server: enemies in front of the player (where it looks, level) within `reach` metres and
+## `half_angle` degrees to either side.
+func melee_targets(p: Player, reach: float, half_angle: float) -> Array:
 	var origin := p.position + Vector3(0.0, 0.9, 0.0)
-	var forward := PlayerMotor.aim_dir(p.yaw, 0.0)
-	push_event(["knife", p.peer_id])
-	for i in enemies.in_cone(origin, forward, KNIFE_REACH, cos(deg_to_rad(60.0))):
-		Combat.deal(self, {"kind": "player", "id": p.peer_id}, {"kind": "enemy", "id": i}, KNIFE_DAMAGE, "physical", 1.0, {"knife": true})
+	return enemies.in_cone(origin, PlayerMotor.aim_dir(p.yaw, 0.0), reach, cos(deg_to_rad(half_angle)))
+
+
+## Server: runs `fn` after `seconds` of match time. Waits while paused; a new run drops it.
+func after(seconds: float, fn: Callable) -> void:
+	_delayed.append([seconds, fn])
+
+
+func _run_delayed(delta: float) -> void:
+	if _delayed.is_empty():
+		return
+	var due: Array[Callable] = []
+	for i in range(_delayed.size() - 1, -1, -1):
+		_delayed[i][0] -= delta
+		if _delayed[i][0] <= 0.0:
+			due.push_front(_delayed[i][1])
+			_delayed.remove_at(i)
+	for fn in due:
+		fn.call()
 
 
 func player_interact(p: Player) -> void:
@@ -581,9 +609,10 @@ func _roll_chest_item(tier: String) -> String:
 		if roll <= 0.0:
 			rarity = r
 			break
-	var pool := Content.items_of_rarity(rarity)
+	var in_chests := func(d: ItemDef) -> bool: return d.chest_allowed
+	var pool := Content.items_of_rarity(rarity).filter(in_chests)
 	if pool.is_empty():
-		pool = Content.items.values()
+		pool = Content.items.values().filter(in_chests)
 	if pool.is_empty():
 		return ""
 	var def: ItemDef = pool[rng.randi() % pool.size()]
@@ -607,10 +636,10 @@ func _reset_run() -> void:
 	saved_players.clear()
 	director.credits = 0.0
 	_spawn_chests()
+	_delayed.clear()
 	for p: Player in players.values():
-		p.items.clear()
 		p.reset_status()
-		p.recompute_stats()
+		set_character(p, p.character)
 		p.alive = true
 		p.gold = 0.0
 		p.hp = p.stats["max_health"]
@@ -625,8 +654,9 @@ func _reset_run() -> void:
 
 # === RPC: client -> server ===================================================
 
+## character: the CharacterDef id the player picked.
 @rpc("any_peer", "reliable")
-func _c_ready() -> void:
+func _c_ready(character: String) -> void:
 	if not is_server:
 		return
 	var peer := multiplayer.get_remote_sender_id()
@@ -640,6 +670,9 @@ func _c_ready() -> void:
 	_s_chests.rpc_id(peer, _chest_list())
 	ready_peers[peer] = true
 	var np := _create_player(peer, pname, false, level.player_spawn_point(rng))
+	set_character(np, character)
+	np.hp = np.stats["max_health"]
+	np.mana = np.stats["max_mana"]
 	if saved_players.has(pname):
 		np.restore_state(saved_players[pname])
 		saved_players.erase(pname)
@@ -827,13 +860,13 @@ func _client_event(e: Array) -> void:
 				enemy_view.flash(e[5])
 			if not is_bot and (e[4] == me or e[5] < 0):
 				Fx.damage_number(_fx_root, e[1], e[2], e[3], e[5] < 0, e[6])
-		"knife":
-			# The owning client already played it when the button was pressed.
-			if e[1] != me and players.has(e[1]):
-				(players[e[1]] as Player).play_attack(false)
 		"shot":
 			if e[1] != me and not is_bot:
 				Fx.tracer(_fx_root, e[2], e[3])
+		"bolt":
+			# The owner drew its own when its hand let go (see the hand bolt in mods/core).
+			if e[1] != me and not is_bot and players.has(e[1]):
+				Fx.bolt(_fx_root, (players[e[1]] as Player).hand_position(e[2]), e[3])
 		"pickup":
 			if e[1] == me and hud:
 				var def: ItemDef = Content.items.get(e[2])
@@ -854,8 +887,12 @@ func _client_event(e: Array) -> void:
 				Fx.arcs(_fx_root, e[1], e[2])
 		"ability":
 			if not is_bot:
-				var defs := Abilities.table()
-				Fx.ability(_fx_root, e[3] + Vector3(0.0, 0.9, 0.0), defs[e[2]].color)
+				var def: AbilityDef = Abilities.table()[e[2]]
+				if not def.play.is_valid():
+					Fx.ability(_fx_root, e[3] + Vector3(0.0, 0.9, 0.0), def.color)
+				elif e[1] != me and players.has(e[1]):
+					# The owning client played it already, when it predicted it.
+					def.play.call(players[e[1]])
 		"fx":
 			if not is_bot:
 				Fx.burst(_fx_root, e[2], e[1])
@@ -893,14 +930,26 @@ func _bot_pause(delta: float) -> void:
 
 
 
-## Local shot: tracer drawn immediately, before the server confirms.
-func fx_shot(origin: Vector3, dir: Vector3) -> void:
-	if is_bot:
-		return
-	var query := PhysicsRayQueryParameters3D.create(origin, origin + dir * PISTOL_RANGE, 1)
+## Client: where the local player's aim ends within `reach` metres, as far as this client knows (walls
+## and the enemies it draws). For effects drawn before the server confirms.
+func fx_aim_end(p: Player, reach: float) -> Vector3:
+	var origin := PlayerMotor.aim_origin(p.position, p.yaw)
+	var dir := PlayerMotor.aim_dir(p.yaw, p.pitch)
+	var query := PhysicsRayQueryParameters3D.create(origin, origin + dir * reach, 1)
 	var hit := get_world_3d().direct_space_state.intersect_ray(query)
-	var end: Vector3 = origin + dir * PISTOL_RANGE if hit.is_empty() else hit.position
-	Fx.tracer(_fx_root, origin, end)
+	return origin + dir * reach if hit.is_empty() else hit.position
+
+
+## Client: the local player's shot, drawn at once, before the server confirms.
+func fx_shot(p: Player, reach: float) -> void:
+	if not is_bot:
+		Fx.tracer(_fx_root, PlayerMotor.aim_origin(p.position, p.yaw), fx_aim_end(p, reach))
+
+
+## Client: a bolt from the player's hand to where its aim ends, drawn at once.
+func fx_bolt(p: Player, reach: float) -> void:
+	if not is_bot:
+		Fx.bolt(_fx_root, p.hand_position(PlayerMotor.aim_origin(p.position, p.yaw)), fx_aim_end(p, reach))
 
 
 func nearest_closed_chest(pos: Vector3, max_dist: float) -> Dictionary:

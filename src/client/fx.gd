@@ -2,6 +2,8 @@ class_name Fx
 ## Small client-side visual effects: damage numbers, tracers, chests, bursts.
 
 const MAX_NUMBERS := 60
+## How fast a hand bolt flies, m/s (only the look: the server hits at once).
+const BOLT_SPEED := 70.0
 
 static var _numbers := 0
 
@@ -166,3 +168,27 @@ static func ability(parent: Node3D, pos: Vector3, color: Color) -> void:
 	var tw := mi.create_tween()
 	tw.tween_property(mi, "scale", Vector3.ONE * 2.2, 0.25)
 	tw.tween_callback(mi.queue_free)
+
+
+## A bolt of ghost light thrown from a hand: a glowing streak flies from `from` to `to`, then flares.
+static func bolt(parent: Node3D, from: Vector3, to: Vector3) -> void:
+	var length := from.distance_to(to)
+	if length < 0.05:
+		return
+	var mi := MeshInstance3D.new()
+	var streak := CapsuleMesh.new()
+	streak.radius = 0.07
+	streak.height = 0.9
+	mi.mesh = streak
+	mi.material_override = Palette.glow(Palette.PLAYER_NEON, 6.0)
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	parent.add_child(mi)
+	# The capsule's long axis (Y) along the flight.
+	var dir := (to - from) / length
+	var side := dir.cross(Vector3.UP) if absf(dir.y) < 0.99 else dir.cross(Vector3.RIGHT)
+	mi.global_transform = Transform3D(Basis(side.normalized(), dir, side.cross(dir).normalized()), from)
+	var tw := mi.create_tween()
+	tw.tween_property(mi, "global_position", to, length / BOLT_SPEED)
+	tw.tween_callback(func() -> void:
+		burst(parent, to, "bolt")
+		mi.queue_free())

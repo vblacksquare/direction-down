@@ -3,6 +3,26 @@ extends ModBase
 
 const KNIFE_KILL_MANA := 5.0
 
+# Weapons. Placeholders until balancing.
+const PISTOL_DAMAGE := 12.0
+const PISTOL_RANGE := 120.0
+const PISTOL_COOLDOWN := 0.2
+const KNIFE_DAMAGE := 30.0
+const KNIFE_REACH := 2.6
+const KNIFE_ANGLE := 60.0
+const KNIFE_COOLDOWN := 0.45
+const SPEAR_DAMAGE := 15.0
+const SPEAR_REACH := 3.2
+const SPEAR_ANGLE := 35.0
+## The light polearm attack's length (hero_anim attack_light): one thrust each.
+const SPEAR_COOLDOWN := 0.42
+## Each enemy a thrust hits gives back this much mana: the polearm feeds the ghost arm.
+const SPEAR_HIT_MANA := 2.0
+const BOLT_DAMAGE := 25.0
+const BOLT_RANGE := 80.0
+const BOLT_MANA := 8.0
+const BOLT_COOLDOWN := 0.5
+
 const DASH_SPEED := 30.0
 const DASH_TIME := 0.18
 const DASH_WINDUP := 0.12  # the push off the right leg before the hero takes off
@@ -24,6 +44,7 @@ func _mod_init() -> void:
 	_register_effects()
 	_register_abilities()
 	_register_items()
+	_register_characters()
 	_register_enemies()
 	# Character passive: knife kills restore a bit of mana.
 	api.on("enemy.killed", _on_enemy_killed)
@@ -71,7 +92,20 @@ func _register_effects() -> void:
 
 
 func _register_abilities() -> void:
-	api.ability({"id": "dash", "mana_cost": 10.0, "cooldown": 3.0, "charges_per_extra_copy": 1,
+	# Weapons: abilities like any other, given by the characters' starting items.
+	api.ability({"id": "spear_thrust", "attack": true, "hold": true, "bind": "mouse_left",
+		"cooldown": SPEAR_COOLDOWN, "reach": SPEAR_REACH, "color": Color(0.95, 0.75, 0.3),
+		"use": _use_spear, "play": _play_polearm})
+	api.ability({"id": "hand_bolt", "hold": true, "bind": "mouse_right", "mana_cost": BOLT_MANA,
+		"cooldown": BOLT_COOLDOWN, "reach": BOLT_RANGE, "color": Color(0.2, 0.95, 1.0),
+		"use": _use_bolt, "play": _play_bolt})
+	api.ability({"id": "pistol_shot", "attack": true, "hold": true, "bind": "mouse_left",
+		"cooldown": PISTOL_COOLDOWN, "reach": PISTOL_RANGE, "color": Color(0.2, 0.95, 1.0),
+		"use": _use_pistol, "play": _play_pistol})
+	api.ability({"id": "knife_combo", "attack": true, "hold": true, "bind": "mouse_right",
+		"cooldown": KNIFE_COOLDOWN, "reach": KNIFE_REACH, "color": Color(0.2, 0.95, 1.0),
+		"use": _use_knives, "play": _play_polearm})
+	api.ability({"id": "dash", "mana_cost": 10.0, "cooldown": 3.0, "charges_per_extra_copy": 1, "bind": "Q",
 		"color": Color(0.2, 0.95, 1.0), "predict": _predict_dash})
 	api.ability({"id": "slide", "mana_cost": 8.0, "cooldown": 5.0,
 		"color": Color(0.7, 0.5, 1.0), "predict": _predict_slide})
@@ -85,6 +119,12 @@ func _register_rarities() -> void:
 
 
 func _register_items() -> void:
+	# The characters' own weapons: they start with them, chests and enemies never get them.
+	var weapon := {"rarity": "white", "chest_allowed": false, "enemy_allowed": false}
+	api.item(_with(weapon, {"id": "spear", "ability": "spear_thrust"}))
+	api.item(_with(weapon, {"id": "ghost_hand", "ability": "hand_bolt"}))
+	api.item(_with(weapon, {"id": "pistol", "ability": "pistol_shot"}))
+	api.item(_with(weapon, {"id": "arm_knives", "ability": "knife_combo"}))
 	api.item({"id": "leg_servos", "rarity": "white", "stats": {"sprint": 1.0, "move_speed_pct": 15.0}})
 	api.item({"id": "jump_implant", "rarity": "white", "stats": {"extra_jumps": 1.0}})
 	api.item({"id": "armor_plate", "rarity": "white", "stats": {"armor": 10.0}})
@@ -96,6 +136,18 @@ func _register_items() -> void:
 	api.item({"id": "incendiary_rounds", "rarity": "green"})
 	api.item({"id": "chain_discharger", "rarity": "red"})
 	api.item({"id": "blood_circuit", "rarity": "red", "stats": {"lifesteal": 10.0}})
+
+
+## The first one is the default.
+func _register_characters() -> void:
+	api.character({"id": "spearman", "items": {"spear": 1, "ghost_hand": 1, "dash_accelerator": 1}})
+	api.character({"id": "cyborg", "items": {"pistol": 1, "arm_knives": 1}})
+
+
+func _with(base: Dictionary, extra: Dictionary) -> Dictionary:
+	var d := base.duplicate()
+	d.merge(extra, true)
+	return d
 
 
 func _register_enemies() -> void:
@@ -122,6 +174,70 @@ func _on_enemy_killed(ctx: Dictionary) -> void:
 	if attacker.kind == "player":
 		var world: World = ctx.world
 		world.restore_mana(attacker, KNIFE_KILL_MANA)
+
+
+# --- Weapons -----------------------------------------------------------------
+# use: server only (damage). play: clients only (animation, effects), see AbilityDef.play.
+
+func _use_spear(world: World, caster: Dictionary, _stacks: int) -> void:
+	var p: Player = world.players.get(caster.id)
+	if p == null:
+		return
+	for i in world.melee_targets(p, SPEAR_REACH, SPEAR_ANGLE):
+		var hit := Combat.deal(world, caster, {"kind": "enemy", "id": i}, SPEAR_DAMAGE, "physical", 1.0,
+			{"melee": true, "spear": true})
+		if not hit.is_empty() and not hit.evaded:
+			world.restore_mana(caster, SPEAR_HIT_MANA)
+
+
+func _use_knives(world: World, caster: Dictionary, _stacks: int) -> void:
+	var p: Player = world.players.get(caster.id)
+	if p == null:
+		return
+	for i in world.melee_targets(p, KNIFE_REACH, KNIFE_ANGLE):
+		Combat.deal(world, caster, {"kind": "enemy", "id": i}, KNIFE_DAMAGE, "physical", 1.0,
+			{"melee": true, "knife": true})
+
+
+func _use_pistol(world: World, caster: Dictionary, _stacks: int) -> void:
+	var p: Player = world.players.get(caster.id)
+	if p == null:
+		return
+	world.counters.shots += 1
+	var hit := world.aim_hit(p, PISTOL_RANGE)
+	world.push_event(["shot", p.peer_id, hit.origin, hit.end])
+	if hit.enemy >= 0:
+		Combat.deal(world, caster, {"kind": "enemy", "id": hit.enemy}, PISTOL_DAMAGE, "physical")
+
+
+## The bolt leaves the hand at the cast's release, aimed where the player looks at that moment.
+func _use_bolt(world: World, caster: Dictionary, _stacks: int) -> void:
+	world.after(CastLayer.RELEASE, func() -> void:
+		var p: Player = world.players.get(caster.id)
+		if p == null or not p.alive:
+			return
+		world.counters.shots += 1
+		var hit := world.aim_hit(p, BOLT_RANGE)
+		world.push_event(["bolt", p.peer_id, hit.origin, hit.end])
+		if hit.enemy >= 0:
+			Combat.deal(world, caster, {"kind": "enemy", "id": hit.enemy}, BOLT_DAMAGE, "magical"))
+
+
+func _play_polearm(p: Player) -> void:
+	p.play_attack(false)
+
+
+func _play_pistol(p: Player) -> void:
+	if p.is_local:  # the others draw the server's "shot"
+		p.world.fx_shot(p, PISTOL_RANGE)
+
+
+func _play_bolt(p: Player) -> void:
+	p.play_cast()
+	if p.is_local:  # the others draw the server's "bolt"
+		p.get_tree().create_timer(CastLayer.RELEASE).timeout.connect(func() -> void:
+			if is_instance_valid(p) and p.alive:
+				p.world.fx_bolt(p, BOLT_RANGE))
 
 
 func _predict_dash(motor: Dictionary, frame: Array, _stats: Dictionary, _stacks: int) -> void:
