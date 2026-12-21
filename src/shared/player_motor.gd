@@ -3,11 +3,18 @@ class_name PlayerMotor
 ## so it must depend only on the body state, the input frame and stats.
 
 const GRAVITY := 24.0
-const JUMP_VELOCITY := 8.5
 const GROUND_ACCEL := 70.0
 const AIR_ACCEL := 18.0
 const SPRINT_MULT := 1.5
 const FLOOR_SNAP := 0.3
+## Used when no mod registers the "jump_height" stat.
+const DEFAULT_JUMP_HEIGHT := 1.5
+## A jump still starts from the ground this long after walking off a ledge.
+const COYOTE_TIME := 0.12
+## A jump pressed this long before landing happens on landing.
+const JUMP_BUFFER := 0.12
+
+const _TIMERS := ["stun_time", "slow_time", "burst_time", "invuln_time", "coyote_time", "jump_buffer"]
 
 
 ## Fresh movement state. Everything movement depends on besides position, velocity and stats lives
@@ -15,6 +22,7 @@ const FLOOR_SNAP := 0.3
 static func new_state() -> Dictionary:
 	return {
 		"grounded": false, "air_jumps": 0,
+		"coyote_time": 0.0, "jump_buffer": 0.0,
 		"stun_time": 0.0,
 		"slow_mult": 1.0, "slow_time": 0.0,
 		"burst_time": 0.0, "burst_vel": Vector3.ZERO, "burst_hover": false,
@@ -22,8 +30,8 @@ static func new_state() -> Dictionary:
 	}
 
 
-const _REPLICATED := ["grounded", "air_jumps", "stun_time", "slow_mult", "slow_time",
-	"burst_time", "burst_vel", "burst_hover", "invuln_time"]
+const _REPLICATED := ["grounded", "air_jumps", "coyote_time", "jump_buffer", "stun_time", "slow_mult",
+	"slow_time", "burst_time", "burst_vel", "burst_hover", "invuln_time"]
 
 
 static func pack_state(state: Dictionary) -> Array:
@@ -51,6 +59,11 @@ static func move_direction(frame: Array) -> Vector3:
 	return Basis(Vector3.UP, float(frame[3])) * Vector3(move.x, 0.0, move.y).normalized()
 
 
+## Take-off speed for the "jump_height" stat (metres the feet rise); 0 when jumping is taken away.
+static func jump_velocity(stats: Dictionary) -> float:
+	return sqrt(2.0 * GRAVITY * maxf(float(stats.get("jump_height", DEFAULT_JUMP_HEIGHT)), 0.0))
+
+
 ## state: see new_state().
 static func step(body: CharacterBody3D, frame: Array, stats: Dictionary, state: Dictionary, delta: float) -> void:
 	var buttons := int(frame[5])
@@ -60,6 +73,7 @@ static func step(body: CharacterBody3D, frame: Array, stats: Dictionary, state: 
 		move = Vector2.ZERO
 		buttons = 0
 		state["burst_time"] = 0.0
+		state["jump_buffer"] = 0.0
 	var wish := Basis(Vector3.UP, yaw) * Vector3(move.x, 0.0, move.y)
 	var speed := float(stats.get("move_speed", 5.0)) * (1.0 + float(stats.get("move_speed_pct", 0.0)) / 100.0)
 	if buttons & NetConst.BTN_SPRINT and float(stats.get("sprint", 0.0)) > 0.0:
@@ -68,6 +82,7 @@ static func step(body: CharacterBody3D, frame: Array, stats: Dictionary, state: 
 		speed *= float(state["slow_mult"])
 
 	var grounded: bool = state.get("grounded", false)
+	var bursting := float(state["burst_time"]) > 0.0
 	var v := body.velocity
 	var horizontal := Vector2(v.x, v.z).move_toward(
 		Vector2(wish.x, wish.z) * speed, (GROUND_ACCEL if grounded else AIR_ACCEL) * delta)
@@ -75,15 +90,15 @@ static func step(body: CharacterBody3D, frame: Array, stats: Dictionary, state: 
 	v.z = horizontal.y
 	if grounded:
 		state["air_jumps"] = 0
+		state["coyote_time"] = COYOTE_TIME
 	else:
 		v.y -= GRAVITY * delta
-	if buttons & NetConst.BTN_JUMP:
-		if grounded:
-			v.y = JUMP_VELOCITY
-		elif int(state.get("air_jumps", 0)) < int(stats.get("extra_jumps", 0.0)):
-			v.y = JUMP_VELOCITY
-			state["air_jumps"] = int(state.get("air_jumps", 0)) + 1
-	var bursting := float(state["burst_time"]) > 0.0
+	var pressed := buttons & NetConst.BTN_JUMP != 0
+	if pressed:
+		state["jump_buffer"] = JUMP_BUFFER
+	# A hovering burst (dash) holds the height: a jump pressed during it waits in the buffer.
+	if (pressed or float(state["jump_buffer"]) > 0.0) and not (bursting and state["burst_hover"]):
+		v = _jump(v, pressed, stats, state, grounded)
 	if bursting:
 		var burst_vel: Vector3 = state["burst_vel"]
 		v.x = burst_vel.x
@@ -98,12 +113,29 @@ static func step(body: CharacterBody3D, frame: Array, stats: Dictionary, state: 
 	body.move_and_slide()
 	if grounded and body.velocity.y <= 0.0 and not body.is_on_floor():
 		body.apply_floor_snap()
-	for timer in ["stun_time", "slow_time", "burst_time", "invuln_time"]:
+	for timer: String in _TIMERS:
 		state[timer] = maxf(float(state[timer]) - delta, 0.0)
 	if bursting and float(state["burst_time"]) <= 0.0:
 		var after := Vector2(body.velocity.x, body.velocity.z).limit_length(speed)
 		body.velocity = Vector3(after.x, body.velocity.y, after.y)
 	state["grounded"] = body.is_on_floor()
+
+
+## Jumps from the ground (or just after leaving it) for a press or a buffered one. Air jumps happen
+## only on the press itself: a press that finds no jump left waits in the buffer for the ground.
+static func _jump(v: Vector3, pressed: bool, stats: Dictionary, state: Dictionary, grounded: bool) -> Vector3:
+	var up := jump_velocity(stats)
+	if up <= 0.0:
+		state["jump_buffer"] = 0.0
+	elif grounded or float(state["coyote_time"]) > 0.0:
+		v.y = up
+		state["coyote_time"] = 0.0
+		state["jump_buffer"] = 0.0
+	elif pressed and int(state["air_jumps"]) < int(stats.get("extra_jumps", 0.0)):
+		v.y = up
+		state["air_jumps"] = int(state["air_jumps"]) + 1
+		state["jump_buffer"] = 0.0
+	return v
 
 
 ## Shoulder point the camera orbits and shots start from (same on server and client).

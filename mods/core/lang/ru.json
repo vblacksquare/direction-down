@@ -66,6 +66,7 @@
 	"ITEM_JUMP_IMPLANT_NAME": "Прыжковый имплант",
 	"ITEM_JUMP_IMPLANT_DESC": "+1 прыжок в воздухе за копию.",
 	"ITEM_JUMP_IMPLANT_LORE": "Гравитация здесь слабее, чем обещали брифинги.",
+	"STAT_JUMP_HEIGHT": "Высота прыжка",
 	"ITEM_ARMOR_PLATE_NAME": "Бронепластина",
 	"ITEM_ARMOR_PLATE_DESC": "+10 брони за копию.",
 	"ITEM_ARMOR_PLATE_LORE": "Царапины на ней — следы местных зубов.",
