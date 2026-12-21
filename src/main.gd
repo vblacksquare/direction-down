@@ -134,7 +134,8 @@ func _on_welcomed(info: Dictionary) -> void:
 	world.name = "World"
 	add_child(world)
 	world.setup_client(info, Net.has_arg("bot"))
-	if not Net.has_arg("bot"):
+	# Not while recording frames for a test: the window must not take the user's mouse.
+	if not Net.has_arg("bot") and not OS.has_feature("movie"):
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 	print("[client] joined as %s" % Net.player_name)
 

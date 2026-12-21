@@ -5,11 +5,18 @@ extends Node3D
 
 const FLASH_TIME := 0.08
 
-## slot -> [gen, type, position, yaw, health fraction]
+## Extrapolate this far past the last update when the next one is late.
+const MAX_OVERSHOOT := 1.25
+## Longest time one step is spread over.
+const MAX_STEP_TIME := 0.25
+
+## slot -> [gen, type, position, yaw, health, from position, from yaw, start time, duration, tick]
+## Enemies are updated at different rates, so each one moves from where it is drawn now to its
+## newest position over the time between its last two updates.
 var cur: Dictionary = {}
-var prev: Dictionary = {}
-var _cur_time := 0.0
-var _interval := 1.0 / 30.0
+var _level: Level
+var _mask_tick := -1
+var _paused := false
 var _visuals := true
 var _defs: Array[EnemyDef] = []
 var _layers: Array[MultiMeshInstance3D] = []
@@ -18,7 +25,8 @@ var _flash: Dictionary = {}  # slot -> seconds left
 static var _shader: Shader
 
 
-func setup(with_visuals: bool) -> void:
+func setup(with_visuals: bool, level: Level) -> void:
+	_level = level
 	_visuals = with_visuals
 	_defs = EnemyWorld.type_table()
 	if not _visuals:
@@ -51,13 +59,40 @@ void fragment() {
 		_layers.append(mmi)
 
 
-func push(b: PackedByteArray, now: float) -> void:
+## One enemy packet (see EnemyCodec). Packets may arrive late, out of order or not at all.
+func push(b: PackedByteArray, tick: int, now: float) -> void:
 	var t := Perf.begin()
-	prev = cur
-	cur = EnemyWorld.decode(b)
+	var packet := EnemyCodec.decode(_level, b)
+	if packet.has_mask and tick > _mask_tick:
+		_mask_tick = tick
+		var mask: PackedByteArray = packet.mask
+		for slot: int in cur.keys():
+			if cur[slot][9] < tick and ((slot >> 3) >= mask.size() or not mask[slot >> 3] & (1 << (slot & 7))):
+				cur.erase(slot)
+	for r: Array in packet.records:
+		var slot: int = r[0]
+		var old: Variant = cur.get(slot)
+		if old == null:
+			if tick >= _mask_tick:
+				cur[slot] = [r[1], r[2], r[3], r[4], r[5], r[3], r[4], now, 1.0 / 30.0, tick]
+		elif tick > old[9]:
+			if old[0] != r[1]:
+				cur[slot] = [r[1], r[2], r[3], r[4], r[5], r[3], r[4], now, 1.0 / 30.0, tick]
+				continue
+			var a := _progress(old, now)
+			var from: Vector3 = (old[5] as Vector3).lerp(old[2], a)
+			var from_yaw := lerp_angle(old[6], old[3], a)
+			var duration := clampf((tick - int(old[9])) * NetConst.PHYS_DT, 1.0 / 30.0, MAX_STEP_TIME)
+			cur[slot] = [r[1], r[2], r[3], r[4], r[5], from, from_yaw, now, duration, tick]
 	Perf.end("enemy_decode", t)
-	_interval = clampf(now - _cur_time, 0.01, 0.2)
-	_cur_time = now
+
+
+func set_paused(value: bool) -> void:
+	_paused = value
+
+
+func _progress(c: Array, now: float) -> float:
+	return clampf((now - float(c[7])) / float(c[8]), 0.0, 1.0 if _paused else MAX_OVERSHOOT)
 
 
 func flash(slot: int) -> void:
@@ -68,24 +103,21 @@ func _process(delta: float) -> void:
 	if not _visuals:
 		return
 	var t0 := Perf.begin()
-	var a := clampf((Time.get_ticks_msec() / 1000.0 - _cur_time) / _interval, 0.0, 1.0)
 	var counts: Array[int] = []
 	counts.resize(_layers.size())
 	for slot in _flash.keys():
 		_flash[slot] -= delta
 		if _flash[slot] <= 0.0:
 			_flash.erase(slot)
+	var now := Time.get_ticks_msec() / 1000.0
 	for slot in cur:
 		var c: Array = cur[slot]
 		var t: int = c[1]
 		if t >= _layers.size():
 			continue
-		var p: Vector3 = c[2]
-		var y: float = c[3]
-		var old: Variant = prev.get(slot)
-		if old != null and old[0] == c[0]:
-			p = (old[2] as Vector3).lerp(p, a)
-			y = lerp_angle(old[3], y, a)
+		var a := _progress(c, now)
+		var p: Vector3 = (c[5] as Vector3).lerp(c[2], a)
+		var y := lerp_angle(c[6], c[3], a)
 		var mm := _layers[t].multimesh
 		var n := counts[t]
 		if n >= mm.instance_count:

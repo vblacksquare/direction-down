@@ -18,6 +18,14 @@ const PISTOL_RANGE := 120.0
 const KNIFE_DAMAGE := 30.0
 const KNIFE_REACH := 2.6
 const RESET_DELAY := 8.0
+## Seconds between "unpause" and the match running again.
+const RESUME_COUNTDOWN := 3.0
+## ENet drops a silent peer after 3-8 s (default is up to 30): a crashed client should pause the
+## match soon, and free its name before the player reconnects.
+const PEER_TIMEOUT_MIN_MS := 3000
+const PEER_TIMEOUT_MAX_MS := 8000
+const PLAYERS_PER_PACKET := 8
+const EVENTS_PER_PACKET := 16
 ## Local server: exit when nobody is connected for this long.
 const LOCAL_IDLE_EXIT := 30.0
 
@@ -36,17 +44,30 @@ var chests: Dictionary = {}  # id -> {id, pos, tier, opened, node}
 var run_time := 0.0
 var difficulty := 1.0
 var run_over := false
+## The whole match is frozen: run timer, players, enemies, director. Stays true during the countdown.
+var paused := false
+## Name of who paused (or is unpausing), and whether it was a disconnect.
+var pause_by := ""
+var pause_disconnect := false
+## Countdown to resume, seconds left; 0 = not counting.
+var resume_in := 0.0
 var tick := 0
 ## Server: events collected during the tick, sent with the next snapshot.
 var events: Array = []
+var replicator: EnemyReplicator
+## Client: test latency and loss (--sim-lag, --sim-loss).
+var net_sim: NetSim
 var ready_peers: Dictionary = {}
-## Server: items and currency of players who left, by name, restored when they come back.
+## Server: state of players who left (Player.save_state), by name, restored when they come back.
 var saved_players: Dictionary = {}
 var counters := {"kills": 0, "chests": 0, "shots": 0, "player_damage_taken": 0.0, "enemy_items_procs": 0}
 ## Test switch (--invulnerable): players never die.
 var invulnerable := false
 var _reset_timer := 0.0
 var _idle_timer := 0.0
+## Test bot (--bot-pause-at=SEC): when it joined, and how long the current pause lasts.
+var _bot_clock := 0.0
+var _bot_paused_for := 0.0
 var _players_root: Node3D
 var _fx_root: Node3D
 
@@ -71,6 +92,7 @@ func setup_server(p_seed: int) -> void:
 	level.build(p_seed, false)
 	enemies = EnemyWorld.new(self)
 	director = Director.new(self)
+	replicator = EnemyReplicator.new(self)
 	_spawn_chests()
 	Net.peer_left.connect(_on_peer_left)
 
@@ -82,7 +104,8 @@ func setup_client(info: Dictionary, p_bot: bool) -> void:
 	enemy_view = EnemyView.new()
 	enemy_view.name = "Enemies"
 	add_child(enemy_view)
-	enemy_view.setup(not is_bot)
+	enemy_view.setup(not is_bot, level)
+	net_sim = NetSim.new()
 	if not is_bot:
 		hud = Hud.new()
 		add_child(hud)
@@ -93,15 +116,21 @@ func setup_client(info: Dictionary, p_bot: bool) -> void:
 func _physics_process(delta: float) -> void:
 	if is_server:
 		_server_tick(delta)
-	elif local_player:
-		local_player.client_tick(delta)
+	else:
+		net_sim.pump()
+		if is_bot:
+			_bot_pause(delta)
+		if local_player:
+			local_player.client_tick(delta)
 
 
 # === Server ================================================================
 
 func _server_tick(delta: float) -> void:
 	tick += 1
-	if run_over:
+	if paused:
+		_tick_paused(delta)
+	elif run_over:
 		_reset_timer -= delta
 		if _reset_timer <= 0.0:
 			_reset_run()
@@ -133,6 +162,48 @@ func _server_tick(delta: float) -> void:
 			get_tree().quit()
 
 
+func _tick_paused(delta: float) -> void:
+	for p: Player in players.values():
+		p.discard_input()
+	if resume_in <= 0.0:
+		return
+	resume_in -= delta
+	if resume_in > 0.0:
+		return
+	resume_in = 0.0
+	paused = false
+	_send_pause(ready_peers.keys())
+	print("[server] resumed")
+	_end_run_if_nobody_alive()
+
+
+func _pause(by: String, disconnect: bool) -> void:
+	paused = true
+	pause_by = by
+	pause_disconnect = disconnect
+	resume_in = 0.0
+	_send_pause(ready_peers.keys())
+	print("[server] paused (%s%s)" % [by, " disconnected" if disconnect else ""])
+
+
+func _send_pause(peers: Array) -> void:
+	for rp: int in peers:
+		if _reachable(rp):
+			_s_pause.rpc_id(rp, paused, pause_by, pause_disconnect, resume_in)
+
+
+## False for a peer ENet has already dropped but Godot has not reported yet.
+func _reachable(peer: int) -> bool:
+	var enet := multiplayer.multiplayer_peer as ENetMultiplayerPeer
+	return peer in multiplayer.get_peers() and enet.get_peer(peer).get_state() == ENetPacketPeer.STATE_CONNECTED
+
+
+## A player who left or came back dead can leave a run with no one to carry it on.
+func _end_run_if_nobody_alive() -> void:
+	if not run_over and not players.is_empty() and alive_player_count() == 0:
+		_end_run(false)
+
+
 ## Grows with time; more players make it grow faster. Mods may change it ("difficulty.compute").
 func _compute_difficulty() -> float:
 	var n := maxi(players.size(), 1)
@@ -154,11 +225,31 @@ func _broadcast_snapshot() -> void:
 	var pl: Array = []
 	for p: Player in players.values():
 		pl.append(p.snapshot())
-	var eb := enemies.encode()
-	Perf.value("snapshot_bytes", eb.size())
+	replicator.prepare()
+	var bytes := 0
 	for peer in ready_peers:
-		_s_snapshot.rpc_id(peer, tick, run_time, difficulty, pl, eb, events)
+		if not _reachable(peer):
+			continue
+		# Split so that no packet exceeds the MTU: a fragmented one is lost whole.
+		for i in range(0, pl.size(), PLAYERS_PER_PACKET):
+			_s_snapshot.rpc_id(peer, tick, run_time, difficulty, pl.slice(i, i + PLAYERS_PER_PACKET))
+		for packet in replicator.packets_for(peer, players[peer], tick):
+			_s_enemies.rpc_id(peer, tick, packet)
+			bytes += packet.size()
+		for i in range(0, events.size(), EVENTS_PER_PACKET):
+			_s_events.rpc_id(peer, events.slice(i, i + EVENTS_PER_PACKET))
+	Perf.value("enemy_bytes_per_client", float(bytes) / ready_peers.size())
 	events.clear()
+	_measure_wire()
+
+
+## Bytes ENet really sent (protocol overhead included, UDP/IP headers not), per client.
+func _measure_wire() -> void:
+	if not Perf.enabled:
+		return
+	var peer := multiplayer.multiplayer_peer as ENetMultiplayerPeer
+	var sent := peer.host.pop_statistic(ENetConnection.HOST_TOTAL_SENT_DATA)
+	Perf.value("wire_kB_per_s_per_client", sent / 1000.0 / ready_peers.size() * 60.0 / NetConst.SNAPSHOT_EVERY)
 
 
 func push_event(e: Array) -> void:
@@ -168,14 +259,16 @@ func push_event(e: Array) -> void:
 
 func _on_peer_left(peer_id: int, pname: String) -> void:
 	ready_peers.erase(peer_id)
+	replicator.forget(peer_id)
 	var p: Player = players.get(peer_id)
 	if p:
-		saved_players[pname] = {"items": p.items.duplicate(), "gold": p.gold}
+		saved_players[pname] = p.save_state()
 		players.erase(peer_id)
 		p.queue_free()
 		for rp in ready_peers:
-			if rp in multiplayer.get_peers():
+			if _reachable(rp):
 				_s_despawn_player.rpc_id(rp, peer_id, pname)
+		_pause(pname, true)
 	print("[server] %s left (%d players)" % [pname, players.size()])
 
 
@@ -427,6 +520,8 @@ func _reset_run() -> void:
 	run_time = 0.0
 	difficulty = 1.0
 	enemies.clear()
+	# State saved from the previous run must not come back into this one.
+	saved_players.clear()
 	director.credits = 0.0
 	_spawn_chests()
 	for p: Player in players.values():
@@ -454,21 +549,44 @@ func _c_ready() -> void:
 	if not Net.accepted_peers.has(peer) or players.has(peer):
 		return
 	var pname: String = Net.accepted_peers[peer]
+	var enet := multiplayer.multiplayer_peer as ENetMultiplayerPeer
+	enet.get_peer(peer).set_timeout(32, PEER_TIMEOUT_MIN_MS, PEER_TIMEOUT_MAX_MS)
 	for p: Player in players.values():
-		_s_spawn_player.rpc_id(peer, p.peer_id, p.player_name, p.items, p.position)
+		_s_spawn_player.rpc_id(peer, p.peer_id, p.player_name, p.items, p.position, p.yaw, p.pitch)
 	_s_chests.rpc_id(peer, _chest_list())
 	ready_peers[peer] = true
 	var np := _create_player(peer, pname, false, level.player_spawn_point(rng))
 	if saved_players.has(pname):
-		var saved: Dictionary = saved_players[pname]
-		np.items = saved.items
-		np.gold = saved.gold
-		np.recompute_stats()
-		np.hp = np.stats["max_health"]
+		np.restore_state(saved_players[pname])
 		saved_players.erase(pname)
+		print("[server] restored %s: hp=%.0f mana=%.0f gold=%.0f items=%s at %s" % [
+			pname, np.hp, np.mana, np.gold, np.items, np.position])
 	for rp in ready_peers:
-		_s_spawn_player.rpc_id(rp, np.peer_id, np.player_name, np.items, np.position)
+		if _reachable(rp):
+			_s_spawn_player.rpc_id(rp, np.peer_id, np.player_name, np.items, np.position, np.yaw, np.pitch)
 	print("[server] %s entered the world (%d players)" % [pname, players.size()])
+	if paused:
+		_send_pause([peer])
+	else:
+		_end_run_if_nobody_alive()
+
+
+@rpc("any_peer", "reliable")
+func _c_pause(want_paused: bool) -> void:
+	if not is_server:
+		return
+	var p: Player = players.get(multiplayer.get_remote_sender_id())
+	if p == null:
+		return
+	# The wanted state rather than a toggle: two players pressing at once do not cancel out.
+	if want_paused:
+		if not paused or resume_in > 0.0:
+			_pause(p.player_name, false)
+	elif paused and resume_in <= 0.0:
+		resume_in = RESUME_COUNTDOWN
+		pause_by = p.player_name
+		_send_pause(ready_peers.keys())
+		print("[server] %s unpaused, resuming in %ds" % [p.player_name, RESUME_COUNTDOWN])
 
 
 @rpc("any_peer", "unreliable_ordered")
@@ -481,19 +599,25 @@ func _c_input(frames: Array) -> void:
 
 
 func send_input(frames: Array) -> void:
-	_c_input.rpc_id(1, frames)
+	net_sim.send(func() -> void:
+		if multiplayer.multiplayer_peer:
+			_c_input.rpc_id(1, frames))
 
 
 # === RPC: server -> client ===================================================
 
 @rpc("authority", "reliable")
-func _s_spawn_player(peer_id: int, pname: String, p_items: Dictionary, pos: Vector3) -> void:
+func _s_spawn_player(peer_id: int, pname: String, p_items: Dictionary, pos: Vector3,
+		p_yaw: float, p_pitch: float) -> void:
 	if players.has(peer_id):
 		return
 	var local := peer_id == multiplayer.get_unique_id()
 	var p := _create_player(peer_id, pname, local, pos)
 	p.items = p_items
 	p.recompute_stats()
+	# The owner sends its own view direction, so it has to start from the restored one.
+	p.yaw = p_yaw
+	p.pitch = p_pitch
 	if local:
 		local_player = p
 		if hud:
@@ -557,8 +681,38 @@ func _s_run_over(won: bool, delay: float) -> void:
 		hud.show_run_over(won, delay)
 
 
+@rpc("authority", "reliable")
+func _s_pause(p_paused: bool, by: String, disconnect: bool, countdown: float) -> void:
+	paused = p_paused
+	pause_by = by
+	pause_disconnect = disconnect
+	resume_in = countdown
+	enemy_view.set_paused(paused)
+	if paused and local_player:
+		local_player.stop_prediction()
+	print("[client] %s" % ("resumed" if not paused else "resuming in %ds (%s)" % [countdown, by] if countdown > 0.0
+		else "paused (%s%s)" % [by, " disconnected" if disconnect else ""]))
+
+
 @rpc("authority", "unreliable_ordered")
-func _s_snapshot(_tick: int, p_run_time: float, p_difficulty: float, pl: Array, eb: PackedByteArray, ev: Array) -> void:
+func _s_snapshot(_tick: int, p_run_time: float, p_difficulty: float, pl: Array) -> void:
+	net_sim.send(_apply_snapshot.bind(p_run_time, p_difficulty, pl))
+
+
+## Unordered: EnemyView sorts out late packets itself, slot by slot.
+@rpc("authority", "unreliable")
+func _s_enemies(snapshot_tick: int, packet: PackedByteArray) -> void:
+	net_sim.send(func() -> void: enemy_view.push(packet, snapshot_tick, Time.get_ticks_msec() / 1000.0))
+
+
+@rpc("authority", "unreliable")
+func _s_events(ev: Array) -> void:
+	net_sim.send(func() -> void:
+		for e: Array in ev:
+			_client_event(e))
+
+
+func _apply_snapshot(p_run_time: float, p_difficulty: float, pl: Array) -> void:
 	var now := Time.get_ticks_msec() / 1000.0
 	if run_over and p_run_time < run_time:
 		run_over = false
@@ -573,9 +727,6 @@ func _s_snapshot(_tick: int, p_run_time: float, p_difficulty: float, pl: Array, 
 			p.on_snapshot(s, now)
 			if not was_alive and p.alive:
 				p.teleport(s[1])
-	enemy_view.push(eb, now)
-	for e: Array in ev:
-		_client_event(e)
 
 
 func _client_event(e: Array) -> void:
@@ -608,6 +759,36 @@ func _client_event(e: Array) -> void:
 
 
 # === Client helpers ==========================================================
+
+## Asks the server to pause, or to start the countdown if the match is paused.
+func request_pause_toggle() -> void:
+	_c_pause.rpc_id(1, not paused or resume_in > 0.0)
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if not is_server and not is_bot and local_player and event.is_action_pressed("pause"):
+		request_pause_toggle()
+
+
+func _process(delta: float) -> void:
+	# The server only announces the countdown; clients count it down for the HUD.
+	if not is_server and resume_in > 0.0:
+		resume_in = maxf(resume_in - delta, 0.01)
+
+
+## Test bot: pauses at --bot-pause-at seconds and unpauses anything that lasts 3 s.
+func _bot_pause(delta: float) -> void:
+	var before := _bot_clock
+	_bot_clock += delta
+	var at := float(Net.arg("bot-pause-at", "0"))
+	if at > 0.0 and before < at and _bot_clock >= at:
+		_c_pause.rpc_id(1, true)
+	_bot_paused_for = _bot_paused_for + delta if paused and resume_in <= 0.0 else 0.0
+	if _bot_paused_for >= 3.0:
+		_bot_paused_for = 0.0
+		_c_pause.rpc_id(1, false)
+
+
 
 ## Local shot: tracer drawn immediately, before the server confirms.
 func fx_shot(origin: Vector3, dir: Vector3) -> void:
