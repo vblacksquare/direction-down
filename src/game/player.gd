@@ -179,7 +179,6 @@ func server_tick(delta: float) -> void:
 			_apply_frame(frame, delta)
 	if alive:
 		hp = minf(hp + float(stats["health_regen"]) * delta, stats["max_health"])
-		mana = minf(mana + float(stats["mana_regen"]) * delta, stats["max_mana"])
 
 
 func _next_frame() -> Array:
@@ -221,11 +220,14 @@ func _apply_frame(frame: Array, delta: float) -> void:
 		world.player_interact(self)
 
 
-## The part of a frame both the server and the predicting client run.
+## The part of a frame both the server and the predicting client run. Mana comes back here, per input
+## frame like cooldowns: the server sometimes runs two frames in one tick to catch up, and per tick the
+## client would count more mana than the server and predict abilities the server then refuses.
 func _simulate(frame: Array, delta: float) -> Array[String]:
 	Abilities.recharge(ability_state, delta)
 	var used := Abilities.activate(self, frame)
 	PlayerMotor.step(self, frame, stats, motor, delta)
+	mana = minf(mana + float(stats["mana_regen"]) * delta, stats["max_mana"])
 	return used
 
 
@@ -385,7 +387,6 @@ func _reconcile(s: Array) -> void:
 
 func _predict(frame: Array, delta: float) -> void:
 	_simulate(frame, delta)
-	mana = minf(mana + float(stats["mana_regen"]) * delta, stats["max_mana"])
 
 
 func _local_fx(frame: Array, delta: float) -> void:
