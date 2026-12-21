@@ -37,8 +37,10 @@ var level: Level
 var players: Dictionary = {}  # peer id -> Player
 var local_player: Player
 var enemies: EnemyWorld
+var projectiles: ProjectileWorld
 var director: Director
 var enemy_view: EnemyView
+var projectile_view: ProjectileView
 var hud: Hud
 var chests: Dictionary = {}  # id -> {id, pos, tier, opened, node}
 var run_time := 0.0
@@ -61,7 +63,7 @@ var ready_peers: Dictionary = {}
 ## Server: state of players who left (Player.save_state), by name, restored when they come back.
 var saved_players: Dictionary = {}
 var counters := {"kills": 0, "chests": 0, "shots": 0, "player_damage_taken": 0.0, "enemy_items_procs": 0,
-	"effects": {}, "abilities": {}, "arcs": 0}
+	"effects": {}, "abilities": {}, "arcs": 0, "projectiles": 0, "projectile_hits": 0}
 ## Test switch (--invulnerable): players never die.
 var invulnerable := false
 var _reset_timer := 0.0
@@ -107,6 +109,7 @@ func setup_server(p_seed: int) -> void:
 	_revive_after = float(Net.arg("revive-after", "0"))
 	Effects.build_table()
 	enemies = EnemyWorld.new(self)
+	projectiles = ProjectileWorld.new(self)
 	director = Director.new(self)
 	replicator = EnemyReplicator.new(self)
 	_spawn_chests()
@@ -123,6 +126,11 @@ func setup_client(info: Dictionary, p_bot: bool) -> void:
 	enemy_view.name = "Enemies"
 	add_child(enemy_view)
 	enemy_view.setup(not is_bot, level)
+	if not is_bot:
+		projectile_view = ProjectileView.new()
+		projectile_view.name = "Projectiles"
+		add_child(projectile_view)
+		projectile_view.setup(level)
 	net_sim = NetSim.new()
 	if not is_bot:
 		hud = Hud.new()
@@ -171,6 +179,9 @@ func _server_tick(delta: float) -> void:
 			t = Perf.begin()
 			enemies.step(dt)
 			Perf.end("enemies", t)
+			t = Perf.begin()
+			projectiles.step(dt)
+			Perf.end("projectiles", t)
 			t = Perf.begin()
 			director.step(dt)
 			Perf.end("director", t)
@@ -710,6 +721,7 @@ func _reset_run() -> void:
 	run_time = 0.0
 	difficulty = 1.0
 	enemies.clear()
+	projectiles.clear()
 	# State saved from the previous run must not come back into this one.
 	saved_players.clear()
 	director.credits = 0.0
@@ -889,6 +901,8 @@ func _s_pause(p_paused: bool, by: String, disconnect: bool, countdown: float) ->
 	pause_disconnect = disconnect
 	resume_in = countdown
 	enemy_view.set_paused(paused)
+	if projectile_view:
+		projectile_view.paused = paused
 	if paused and local_player:
 		local_player.stop_prediction()
 	print("[client] %s" % ("resumed" if not paused else "resuming in %ds (%s)" % [countdown, by] if countdown > 0.0
@@ -983,6 +997,12 @@ func _client_event(e: Array) -> void:
 		"fx":
 			if not is_bot and _fx_roll():
 				Fx.burst(_fx_root, e[2], e[1])
+		"proj":
+			if projectile_view:
+				projectile_view.launch(e[1], e[2], e[3], e[4])
+		"pend":
+			if projectile_view:
+				projectile_view.stop(e[1], e[2], e[3])
 
 
 ## Whether to show one more decorative effect: the "effects intensity" setting thins them out

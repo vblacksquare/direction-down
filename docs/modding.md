@@ -101,7 +101,8 @@ never checked. Private repositories are not supported.
 | `api.stat({...})` | Stat: `id`, `default`, `min`, `max`, `percent`, `unit`, `flag` |
 | `api.rarity({...})` | Rarity: `id`, `color`, `weight` |
 | `api.item({...})` | Item: `id`, `rarity`, `stats` (value per copy), `values` (numbers of its behaviour), `enemy_allowed`, `chest_allowed`, `ability` (id of the ability it grants) |
-| `api.enemy({...})` | Enemy: `id`, `health`, `speed`, `damage`, `attack_range`, `attack_cooldown`, `radius`, `height`, `cost`, `gold`, `min_difficulty`, `weight`, `color`, `control_resist` |
+| `api.enemy({...})` | Enemy: `id`, `health`, `speed`, `damage`, `attack_range`, `attack_cooldown`, `radius`, `height`, `cost`, `gold`, `min_difficulty`, `weight`, `color`, `control_resist`; ranged: `projectile`, `preferred_range`, `spread` (degrees); flying: `fly_height` |
+| `api.projectile({...})` | Projectile, see below |
 | `api.effect({...})` | Status effect, see below |
 | `api.ability({...})` | Active ability, see below |
 | `api.character({...})` | Playable character, see below |
@@ -174,6 +175,32 @@ Barriers.amount(world, target)                       # all pools; or pass a type
 
 `damage.after` reports `absorbed` (the barriers' part); `amount` is still the whole hit. `barrier.add`
 can change or cancel a barrier before it is given.
+
+## Projectiles
+
+A projectile flies instead of hitting at once. The server simulates it; clients get only the launch and fly
+it themselves, so a projectile costs one network event, not a stream of positions.
+
+```gdscript
+api.projectile({"id": "acid", "speed": 15.0, "gravity": 14.0, "radius": 0.25, "life": 4.0,
+	"damage_type": "physical", "splash_radius": 1.6, "effect": "poison", "effect_stacks": 2,
+	"color": Color(0.6, 1.0, 0.15)})
+```
+
+Fields: `speed` (m/s), `gravity` (0 = straight; above 0 the shooter lobs it), `radius`, `life` (s),
+`damage_type`, `effect` / `effect_stacks` / `effect_duration` (applied on hit), `splash_radius`
+(> 0: bursts on landing and hurts everyone in range), `color`.
+
+An enemy with `"projectile": "<id>"` becomes ranged: it keeps `preferred_range` from its target, circles it, and
+fires when the target is within `attack_range` and in sight; `damage` is the projectile's damage. Projectiles
+fired by enemies hit players; sliding (invulnerable) players are flown through.
+
+Items and mods can fire their own from the server; a projectile fired by a player hits enemies:
+
+```gdscript
+world.projectiles.spawn("acid", {"kind": "player", "id": peer_id}, from, velocity, damage)
+# ProjectileMotion.aim(from, to, speed, gravity) gives the launch velocity, Vector3.ZERO if out of reach.
+```
 
 ## Status effects
 
@@ -334,6 +361,7 @@ handlers, so one of them can still revive.
 | `effect.tick` | `world, target, effect, stacks, damage, cancel` (damage over time) |
 | `effect.expire` | `world, target, effect`; not emitted when the body dies |
 | `barrier.add` | `world, target, type ("physical"/"magical"/"any"), amount, duration, cancel` |
+| `projectile.hit` | `world, projectile` (id), `owner, target` (body or `{kind: "none"}` for the ground), `position, damage, splash, cancel` |
 <!-- hooks:end -->
 
 `proc > 0` marks a real attack (can crit and trigger on-hit items). Deal extra damage from item effects with

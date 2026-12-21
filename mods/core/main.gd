@@ -39,6 +39,7 @@ func _mod_init() -> void:
 	_register_abilities()
 	_register_items()
 	_register_characters()
+	_register_projectiles()
 	_register_enemies()
 	# Character passive: knife kills restore a bit of mana.
 	api.on("enemy.killed", _on_enemy_killed)
@@ -154,6 +155,17 @@ func _with(base: Dictionary, extra: Dictionary) -> Dictionary:
 	return d
 
 
+## Enemy shots. Strengths are placeholders until balancing.
+func _register_projectiles() -> void:
+	# Lobbed acid: bursts where it lands and poisons everyone in the puddle.
+	api.projectile({"id": "acid", "speed": 15.0, "gravity": 14.0, "radius": 0.25, "life": 4.0,
+		"damage_type": "physical", "splash_radius": 1.6, "effect": "poison", "effect_stacks": 2,
+		"color": Color(0.6, 1.0, 0.15)})
+	# Straight energy bolt: fast, single target, magical.
+	api.projectile({"id": "energy_bolt", "speed": 24.0, "radius": 0.18, "life": 2.5,
+		"damage_type": "magical", "color": Color(1.0, 0.5, 0.15)})
+
+
 func _register_enemies() -> void:
 	api.enemy({
 		"id": "crawler",
@@ -168,6 +180,44 @@ func _register_enemies() -> void:
 		"gold": 5.0,
 		"color": Color(0.45, 1.0, 0.2),
 		"model": "models/crawler.glb",
+	})
+	# Fauna, ranged: slow, keeps its distance and lobs poisonous acid.
+	api.enemy({
+		"id": "spitter",
+		"health": 60.0,
+		"speed": 3.0,
+		"damage": 9.0,
+		"attack_range": 20.0,
+		"preferred_range": 13.0,
+		"attack_cooldown": 2.4,
+		"projectile": "acid",
+		"spread": 3.0,
+		"radius": 0.6,
+		"height": 0.9,
+		"cost": 12.0,
+		"gold": 9.0,
+		"weight": 0.6,
+		"color": Color(0.95, 0.9, 0.2),
+	})
+	# Native army, flying: shows up as difficulty grows, hovers out of knife reach and shoots.
+	api.enemy({
+		"id": "drone",
+		"health": 45.0,
+		"speed": 5.5,
+		"damage": 7.0,
+		"attack_range": 26.0,
+		"preferred_range": 15.0,
+		"attack_cooldown": 1.6,
+		"projectile": "energy_bolt",
+		"spread": 2.0,
+		"fly_height": 4.5,
+		"radius": 0.5,
+		"height": 0.5,
+		"cost": 16.0,
+		"gold": 12.0,
+		"min_difficulty": 2.0,
+		"weight": 0.5,
+		"color": Color(1.0, 0.5, 0.15),
 	})
 
 

@@ -25,6 +25,14 @@ var color := Color(0.4, 1.0, 0.3)
 var model := ""
 ## Percent cut from the duration of control effects (bosses, elites). Damage over time is unaffected.
 var control_resist := 0.0
+## Ranged attack: id of a ProjectileDef fired instead of hitting in melee ("" = melee).
+var projectile := ""
+## A ranged enemy tries to stay this far from its target, metres (0 = 70% of attack_range).
+var preferred_range := 0.0
+## Aim error, degrees.
+var spread := 0.0
+## > 0: flies this high above the ground and over walls.
+var fly_height := 0.0
 var mod_id := ""
 
 
@@ -45,4 +53,8 @@ func _init(d: Dictionary = {}, p_mod_id: String = "") -> void:
 	color = d.get("color", color)
 	model = str(d.get("model", model))
 	control_resist = float(d.get("control_resist", control_resist))
+	projectile = str(d.get("projectile", projectile))
+	preferred_range = float(d.get("preferred_range", preferred_range))
+	spread = float(d.get("spread", spread))
+	fly_height = float(d.get("fly_height", fly_height))
 	mod_id = p_mod_id

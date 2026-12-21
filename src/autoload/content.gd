@@ -10,6 +10,7 @@ var enemies: Dictionary = {}   # id -> EnemyDef
 var effects: Dictionary = {}   # id -> EffectDef
 var abilities: Dictionary = {} # id -> AbilityDef
 var characters: Dictionary = {} # id -> CharacterDef, the first registered is the default
+var projectiles: Dictionary = {} # id -> ProjectileDef
 
 
 func register_stat(def: StatDef) -> void:
@@ -59,6 +60,9 @@ func character(id: String) -> CharacterDef:
 func _note_replaced(kind: String, old: Variant, def: Variant) -> void:
 	if old != null and old.mod_id != def.mod_id:
 		print("[content] %s %s from %s replaced by %s" % [kind, def.id, old.mod_id, def.mod_id])
+func register_projectile(def: ProjectileDef) -> void:
+	_note_replaced("projectile", projectiles.get(def.id), def)
+	projectiles[def.id] = def
 
 
 func items_of_rarity(rarity: String) -> Array:
@@ -82,3 +86,4 @@ func clear() -> void:
 	effects.clear()
 	abilities.clear()
 	characters.clear()
+	projectiles.clear()

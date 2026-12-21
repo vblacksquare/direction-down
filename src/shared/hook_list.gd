@@ -26,3 +26,4 @@ static func declare_all() -> void:
 	Hooks.declare("effect.tick", "`world, target, effect, stacks, damage, cancel` (damage over time)")
 	Hooks.declare("effect.expire", "`world, target, effect`; not emitted when the body dies")
 	Hooks.declare("barrier.add", '`world, target, type ("physical"/"magical"/"any"), amount, duration, cancel`')
+	Hooks.declare("projectile.hit", "`world, projectile` (id), `owner, target` (body or `{kind: \"none\"}` for the ground), `position, damage, splash, cancel`")
