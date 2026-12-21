@@ -21,6 +21,7 @@ Net="*res://src/autoload/net.gd"
 Hooks="*res://src/autoload/hooks.gd"
 Content="*res://src/autoload/content.gd"
 Mods="*res://src/autoload/mods.gd"
+Sfx="*res://src/autoload/sfx.gd"
 
 [display]
 

@@ -32,6 +32,8 @@ var use := Callable()
 ## moment it predicts the ability (not again when it replays input) and on the others when the server says
 ## it was used. Without it every client shows a ring where it was used.
 var play := Callable()
+## Sound id (SoundDef) played where it is used, at the same moments as `play`; "" for none.
+var sound := ""
 var mod_id := ""
 
 
@@ -51,6 +53,7 @@ func _init(d: Dictionary = {}, p_mod_id: String = "") -> void:
 	predict = d.get("predict", predict)
 	use = d.get("use", use)
 	play = d.get("play", play)
+	sound = str(d.get("sound", sound))
 	mod_id = p_mod_id
 
 

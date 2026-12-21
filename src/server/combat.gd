@@ -60,7 +60,8 @@ static func deal(world: World, attacker: Dictionary, target: Dictionary, amount:
 	var dot: bool = ctx.tags.get("dot", false)
 	if not dot or world.take_dot_number():
 		world.push_event(["dmg", world.ref_pos(target), ctx.amount, ctx.crits, attacker_peer,
-			target.id if target.kind == "enemy" else -1, "dot" if dot else ctx.type])
+			target.id if target.kind == "enemy" else -1, "dot" if dot else ctx.type,
+			target.id if target.kind == "player" else 0])
 
 	var lifesteal := float(a_stats.get("lifesteal" if proc > 0.0 else "spell_lifesteal", 0.0))
 	if lifesteal > 0.0 and world.ref_alive(attacker):

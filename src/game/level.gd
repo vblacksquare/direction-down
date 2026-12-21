@@ -110,6 +110,7 @@ func _glow_pillar(center: Vector3, size: Vector3, color: Color) -> void:
 	mesh.position = center
 	mesh.material_override = Palette.glow(color, 2.5)
 	add_child(mesh)
+	Sfx.loop("amb_pillar", mesh)
 
 
 func _environment() -> void:

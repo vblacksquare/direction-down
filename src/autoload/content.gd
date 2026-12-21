@@ -11,6 +11,7 @@ var effects: Dictionary = {}   # id -> EffectDef
 var abilities: Dictionary = {} # id -> AbilityDef
 var characters: Dictionary = {} # id -> CharacterDef, the first registered is the default
 var projectiles: Dictionary = {} # id -> ProjectileDef
+var sounds: Dictionary = {}    # id -> SoundDef
 
 
 func register_stat(def: StatDef) -> void:
@@ -65,6 +66,11 @@ func register_projectile(def: ProjectileDef) -> void:
 	projectiles[def.id] = def
 
 
+func register_sound(def: SoundDef) -> void:
+	_note_replaced("sound", sounds.get(def.id), def)
+	sounds[def.id] = def
+
+
 func items_of_rarity(rarity: String) -> Array:
 	var out: Array = []
 	for def: ItemDef in items.values():
@@ -87,3 +93,4 @@ func clear() -> void:
 	abilities.clear()
 	characters.clear()
 	projectiles.clear()
+	sounds.clear()
