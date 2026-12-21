@@ -1,0 +1,52 @@
+class_name ModCheck
+## Checks what the mods registered, once all of them are loaded, so that a typo shows up in the log
+## instead of an effect that silently never happens: hooks nobody declared, items that name a stat,
+## rarity or ability nobody registered, damage types that don't exist, and names without a text.
+## Fields a definition doesn't have are caught as it is registered (ModApi).
+## Each problem is one line that starts with the id of the mod at fault.
+
+const DAMAGE_TYPES := ["physical", "magical", "pure"]
+## A name is suggested when it is at least this similar (String.similarity) to the wrong one.
+const SUGGEST := 0.5
+
+
+## subscriptions: [mod id, event] of every api.on().
+static func run(subscriptions: Array) -> Array[String]:
+	var out: Array[String] = []
+	for s: Array in subscriptions:
+		if not Hooks.declared.has(s[1]):
+			out.append("%s: api.on(\"%s\"): no such hook%s" % [s[0], s[1], hint(s[1], Hooks.declared.keys())])
+	for def: ItemDef in Content.items.values():
+		var what := "item " + def.id
+		if not Content.rarities.has(def.rarity):
+			out.append(_unknown(def.mod_id, what, "rarity", def.rarity, Content.rarities.keys()))
+		for stat: String in def.stats:
+			if not Content.stats.has(stat):
+				out.append(_unknown(def.mod_id, what, "stat", stat, Content.stats.keys()))
+		if def.ability != "" and not Content.abilities.has(def.ability):
+			out.append(_unknown(def.mod_id, what, "ability", def.ability, Content.abilities.keys()))
+	for def: EffectDef in Content.effects.values():
+		if def.damage_type not in DAMAGE_TYPES:
+			out.append(_unknown(def.mod_id, "effect " + def.id, "damage type", def.damage_type, DAMAGE_TYPES))
+	# The names the game shows; descriptions may be left out.
+	for group: Array in [["item", Content.items], ["ability", Content.abilities], ["effect", Content.effects]]:
+		for def in (group[1] as Dictionary).values():
+			if String(TranslationServer.translate(def.name_key)) == def.name_key:
+				out.append("%s: %s %s has no text %s" % [def.mod_id, group[0], def.id, def.name_key])
+	return out
+
+
+## ` (did you mean "x"?)` with the name most similar to the wrong one, or "" if none is close.
+static func hint(wrong: String, names: Array) -> String:
+	var best := ""
+	var best_score := SUGGEST
+	for n: Variant in names:
+		var score := wrong.similarity(str(n))
+		if score >= best_score:
+			best = str(n)
+			best_score = score
+	return " (did you mean \"%s\"?)" % best if best != "" else ""
+
+
+static func _unknown(mod_id: String, what: String, kind: String, id: String, names: Array) -> String:
+	return "%s: %s: unknown %s \"%s\"%s" % [mod_id, what, kind, id, hint(id, names)]
