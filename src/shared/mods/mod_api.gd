@@ -71,6 +71,22 @@ func projectile(d: Dictionary) -> ProjectileDef:
 	return def
 
 
+## Files are relative to the mod's folder (or res:// paths). A file that doesn't exist is reported.
+func sound(d: Dictionary) -> SoundDef:
+	var def := SoundDef.new(d, mod.id)
+	_check_fields("sound", def, d)
+	var paths := PackedStringArray()
+	for f in def.files:
+		var path := f if f.begins_with("res://") else mod.dir.path_join(f)
+		if not ResourceLoader.exists(path):
+			Mods.report("%s: sound %s: no file %s" % [mod.id, def.id, path])
+			continue
+		paths.append(path)
+	def.files = paths
+	Content.register_sound(def)
+	return def
+
+
 ## A piece of the level (docs/level-blocks.md): `id`, `size` ([w, d] in blocks), `weight`, `tags`, `glb`,
 ## `heights`, `boxes`. A piece that breaks the rules is reported and left out.
 func level_piece(d: Dictionary) -> LevelPieceDef:

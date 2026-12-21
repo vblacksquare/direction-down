@@ -99,13 +99,14 @@ never checked. Private repositories are not supported.
 | Call | Registers |
 | --- | --- |
 | `api.stat({...})` | Stat: `id`, `default`, `min`, `max`, `percent`, `unit`, `flag` |
-| `api.rarity({...})` | Rarity: `id`, `color`, `weight` |
+| `api.rarity({...})` | Rarity: `id`, `color`, `weight`, `pickup_sound` |
 | `api.item({...})` | Item: `id`, `rarity`, `stats` (value per copy), `values` (numbers of its behaviour), `enemy_allowed`, `chest_allowed`, `ability` (id of the ability it grants) |
-| `api.enemy({...})` | Enemy: `id`, `health`, `speed`, `damage`, `attack_range`, `attack_cooldown`, `radius`, `height`, `cost`, `gold`, `min_difficulty`, `weight`, `color`, `control_resist`, `model` (.glb; an animated one times the attack, see `tools/blender/ANIMATION.md`); ranged: `projectile`, `preferred_range`, `spread` (degrees); flying: `fly_height`; climbing walls of any height: `climbs` |
+| `api.enemy({...})` | Enemy: `id`, `health`, `speed`, `damage`, `attack_range`, `attack_cooldown`, `radius`, `height`, `cost`, `gold`, `min_difficulty`, `weight`, `color`, `control_resist`, `model` (.glb; an animated one times the attack, see `tools/blender/ANIMATION.md`); ranged: `projectile`, `preferred_range`, `spread` (degrees); flying: `fly_height`; climbing walls of any height: `climbs`; sounds: `attack_sound`, `death_sound` |
 | `api.projectile({...})` | Projectile, see below |
 | `api.effect({...})` | Status effect, see below |
 | `api.ability({...})` | Active ability, see below |
 | `api.character({...})` | Playable character, see below |
+| `api.sound({...})` | Sound, see below |
 | `api.on(event, callable, priority)` | Hook handler; lower priority runs first |
 | `api.off(event, callable)` | Removes a handler |
 | `api.declare(event, description)` | A hook of your own for other mods to subscribe to; emit it with `Hooks.emit(event, ctx)` |
@@ -118,7 +119,8 @@ behaviour, prefer a hook, so that several mods can change the same thing.
 Once every mod is loaded, the game checks what they registered and warns in the log, starting with the
 mod's id (`[mods] my_mod: item my_item: unknown field "rarty" (did you mean "rarity"?)`): fields a
 definition doesn't have, an item's stat, rarity or ability nobody registered, an effect's damage type,
-a hook nobody declared, and items, abilities and effects without a name text.
+a sound file that doesn't exist, a sound id nobody registered, a hook nobody declared, and items,
+abilities and effects without a name text.
 
 ## Stats and item texts
 
@@ -189,7 +191,7 @@ api.projectile({"id": "acid", "speed": 15.0, "gravity": 14.0, "radius": 0.25, "l
 
 Fields: `speed` (m/s), `gravity` (0 = straight; above 0 the shooter lobs it), `radius`, `life` (s),
 `damage_type`, `effect` / `effect_stacks` / `effect_duration` (applied on hit), `splash_radius`
-(> 0: bursts on landing and hurts everyone in range), `color`.
+(> 0: bursts on landing and hurts everyone in range), `color`, `hit_sound` (played where it hits).
 
 An enemy with `"projectile": "<id>"` becomes ranged: it keeps `preferred_range` from its target, circles it, and
 fires when the target is within `attack_range` and in sight; `damage` is the projectile's damage. With an
@@ -269,6 +271,7 @@ func _use_leap(world: World, caster: Dictionary, _stacks: int) -> void:
 | `bind` | Default key: `"mouse_left"`, `"mouse_right"`, `"mouse_middle"` or a key name (`"Q"`) |
 | `reach` | Metres it reaches; 0 = not aimed. The test bot uses it |
 | `color` | HUD frame and use effect |
+| `sound` | Sound id played when it is used, at the same moments as `play` |
 
 `motor` offers `PlayerMotor.burst(motor, direction, speed, time, hover, windup)` for forced movement (`windup`
 seconds of a slow step come first, for a push-off) and
@@ -314,6 +317,55 @@ so cancelling there would snap the player back. To block abilities, take the cha
 Weapons aim the same way; for melee there is `world.melee_targets(player, reach, half_angle)`, and
 `world.after(seconds, callable)` runs something later in match time (it waits while paused), e.g. when
 an animation lets a projectile go.
+
+## Sounds
+
+A sound is one or more files; each time it plays, one of them is picked at random, with a little random
+pitch and volume. Files are relative to the mod's folder; WAV for short sounds, OGG for long ones.
+
+```gdscript
+api.sound({"id": "spike_hit", "files": ["sounds/spike_01.wav", "sounds/spike_02.wav"], "volume_db": -4.0})
+api.enemy({"id": "spiker", ..., "attack_sound": "spike_hit", "death_sound": "crawler_death"})
+```
+
+| Field | Meaning |
+| --- | --- |
+| `files` | Paths in the mod's folder (or `res://` paths); one is picked each time |
+| `volume_db` | Volume, dB |
+| `pitch_random`, `volume_random_db` | Random change per play: pitch by up to this fraction (0.06 = ±6%), volume by up to this many dB |
+| `max_voices` | Copies sounding at once at most; a new one stops the oldest (default 4) |
+| `min_interval` | Seconds: a play this soon after the last one is dropped (default 0.03) |
+| `bus` | `"SFX"` (default) or `"Music"`, so the player's volume sliders reach it |
+| `loop` | Plays until stopped (only through `Sfx.loop`) |
+| `max_distance` | Metres a sound played at a point carries (default 40) |
+| `priority` | Above 0 it plays even when the game is short of voices (48 at once) |
+
+Definitions name their sounds: `AbilityDef.sound`, `EnemyDef.attack_sound` and `death_sound`,
+`ProjectileDef.hit_sound`, `RarityDef.pickup_sound`. The game plays these ids by itself, so registering one
+again replaces that sound everywhere:
+
+| Id | When |
+| --- | --- |
+| `hit`, `hit_crit` | The local player's attack hits an enemy (crit: the second) |
+| `hurt` | The local player takes damage (not damage over time) |
+| `player_died`, `ally_died`, `player_revived` | The local player / another player dies; a player comes back |
+| `hud_message` | A message for the local player (not enough gold) |
+| `chain_arc` | Lightning between enemies |
+| `chest_open` | A chest opens, where it stands |
+| `run_won`, `run_lost`, `pause` | End of the run; the match pauses or resumes |
+| `step`, `land` | The local player's footsteps and landings |
+| `amb_planet`, `amb_pillar` | Ambience loops: the level, the glowing crystals |
+| `ui_hover`, `ui_click`, `ui_slider` | Every button and slider in menus and the HUD |
+
+Client code plays sounds through `Sfx` (it does nothing on a server or a headless client):
+
+```gdscript
+Sfx.play("ui_click")                    # no position: UI, the local player's own sounds
+Sfx.play_at("drone_death", position)    # from a point in the world
+var hum := Sfx.loop("amb_pillar", node) # loops until freed; positional under a Node3D
+```
+
+A control with the meta `silent` (`button.set_meta("silent", true)` before adding it) gets no menu sounds.
 
 ## Characters
 
@@ -387,9 +439,9 @@ and may be lost, so use them for effects, not for game state.
 
 | `kind` | `args` |
 | --- | --- |
-| `dmg` | position, amount, crits, attacker's peer id (0: not a player), enemy slot (-1: a player was hit), damage type or `"dot"` |
+| `dmg` | position, amount, crits, attacker's peer id (0: not a player), enemy slot (-1: a player was hit), damage type or `"dot"`, peer id of the player hit (0: an enemy) |
 | `evade` | position |
-| `kill` | position of the enemy |
+| `kill` | position of the enemy, enemy id |
 | `died` | player name |
 | `pickup` | peer id, item id |
 | `shot` | peer id, from, to (every player's shots, the local player's too) |
@@ -439,11 +491,7 @@ The tables are generated from the `Hooks.declare(...)` calls (`src/shared/hook_l
 
 Client code can follow the player's settings in `Settings.values`: `damage_numbers`, `hit_flash` and
 `camera_shake` are booleans, `effects_intensity` goes from 0 to 1 (skip a decorative effect when
-`randf() >= intensity`). Play sounds on the `SFX` or `Music` bus, so the volume sliders reach them:
-
-```gdscript
-var sound := AudioStreamPlayer.new()
-sound.bus = "SFX"
-```
+`randf() >= intensity`). Play sounds through `Sfx` (see Sounds): they go to the `SFX` or `Music` bus, so the
+volume sliders reach them.
 
 Abilities need nothing: each one is listed on the settings page, with its key, once the player has met it.

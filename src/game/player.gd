@@ -12,6 +12,10 @@ const MOUSE_SENSITIVITY := 0.0025
 ## Each input packet repeats the last N frames, so a lost packet loses nothing.
 const SEND_REDUNDANCY := 4
 const MAX_INPUT_QUEUE := 10
+## Metres the local player walks per footstep sound.
+const STEP_LENGTH := 1.7
+## Seconds in the air after which touching the ground plays a landing.
+const LAND_AIR_TIME := 0.35
 
 var peer_id := 0
 var player_name := ""
@@ -70,6 +74,9 @@ var _arm_shown := -1.0
 var camera: Camera3D
 ## Owning client: camera shake, 0..1. Damage taken adds to it; it fades out.
 var shake := 0.0
+var _step_left := 0.0
+var _air_time := 0.0
+var _last_step_pos := Vector3.ZERO
 
 var _bot_timer := 0.0
 var _bot_move := Vector2.ZERO
@@ -405,6 +412,8 @@ func client_tick(delta: float) -> void:
 			var def: AbilityDef = Content.abilities[id]
 			if def.play.is_valid():
 				def.play.call(self)
+			if def.sound != "":
+				Sfx.play(def.sound)
 	render_prev = shown
 	render_cur = position
 
@@ -527,12 +536,33 @@ func _process(delta: float) -> void:
 		var p := render_prev.lerp(render_cur, Engine.get_physics_interpolation_fraction())
 		visual.global_transform = Transform3D(Basis(Vector3.UP, yaw), p)
 		_pose()
+		_footsteps(p, delta)
 		if camera_rig:
 			camera_rig.global_transform = Transform3D(Basis.from_euler(Vector3(pitch, yaw, 0.0)), PlayerMotor.aim_origin(p, yaw))
 			_update_camera(delta)
 	else:
 		_interpolate_remote()
 		_pose()
+
+
+## The local player's steps and landings, from how far the drawn body moved on the ground.
+func _footsteps(p: Vector3, delta: float) -> void:
+	var grounded := bool(motor["grounded"]) and alive and not world.paused
+	if grounded:
+		if _air_time > LAND_AIR_TIME:
+			Sfx.play("land")
+			_step_left = STEP_LENGTH * 0.5
+		var moved := Vector2(p.x - _last_step_pos.x, p.z - _last_step_pos.z).length()
+		# A teleport or a dash is not walking.
+		if moved < 1.0 and float(motor["burst_time"]) <= 0.0:
+			_step_left -= moved
+			if _step_left <= 0.0:
+				_step_left += STEP_LENGTH
+				Sfx.play("step")
+		_air_time = 0.0
+	else:
+		_air_time += delta
+	_last_step_pos = p
 
 
 ## Field of view and shake from the settings.

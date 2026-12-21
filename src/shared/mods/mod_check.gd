@@ -2,7 +2,7 @@ class_name ModCheck
 ## Checks what the mods registered, once all of them are loaded, so that a typo shows up in the log
 ## instead of an effect that silently never happens: hooks nobody declared, items that name a stat,
 ## rarity or ability nobody registered, characters that start with such items, damage types that don't
-## exist, and names without a text.
+## exist, sounds nobody registered, and names without a text.
 ## Fields a definition doesn't have are caught as it is registered (ModApi).
 ## Each problem is one line that starts with the id of the mod at fault.
 
@@ -33,6 +33,13 @@ static func run(subscriptions: Array) -> Array[String]:
 	for def: EffectDef in Content.effects.values():
 		if def.damage_type not in DAMAGE_TYPES:
 			out.append(_unknown(def.mod_id, "effect " + def.id, "damage type", def.damage_type, DAMAGE_TYPES))
+	for group: Array in [["ability", Content.abilities, ["sound"]], ["enemy", Content.enemies, ["attack_sound", "death_sound"]],
+			["projectile", Content.projectiles, ["hit_sound"]], ["rarity", Content.rarities, ["pickup_sound"]]]:
+		for def in (group[1] as Dictionary).values():
+			for field: String in group[2]:
+				var sound := str(def.get(field))
+				if sound != "" and not Content.sounds.has(sound):
+					out.append(_unknown(def.mod_id, "%s %s" % [group[0], def.id], "sound", sound, Content.sounds.keys()))
 	# The names the game shows; descriptions may be left out.
 	for group: Array in [["item", Content.items], ["ability", Content.abilities], ["effect", Content.effects],
 			["character", Content.characters]]:

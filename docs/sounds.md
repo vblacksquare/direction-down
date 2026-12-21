@@ -12,6 +12,29 @@ P2 — the game reads clearly without it, add after P1; P3 — content that is n
 **Var.:** how many variants to find; play them through an `AudioStreamRandomizer` with a small random pitch
 (±5–10 %) so repeated sounds don't machine-gun.
 
+## Status (2026-12-22)
+
+A first set of 90 placeholder files is in `mods/core/sounds/`, picked from six Kenney CC0 packs (see
+`mods/core/sounds/LICENSES.md` for the source and processing of each file). `mods/core/main.gd` registers
+them (`api.sound`) and the game plays them through `Sfx` (docs/modding.md, Sounds).
+
+Hooked: weapons and dash, hits and crits, hurt, deaths and revives, enemy attacks and deaths, projectile
+hits, chain lightning, chests, pickups by rarity, HUD messages, pause, end of run, the local player's steps
+and landings, menu buttons and sliders, the planet ambience and the crystals' hum. Registered but not played
+yet (no client event for them): `ability_denied`, the barrier sounds, `freeze`, `armor_break`,
+`jump_double`, `gold`, `drone_hover`, `toast`, `countdown_tick`, `ui_back`, `ui_error`.
+
+Covered: every P1 sound except music, plus barrier, chain arc, freeze, armor break, land, double jump,
+drone hover, gold, chest denied, HUD and UI sounds, pillar hum. The planet ambience is generated noise over
+a Kenney engine rumble, cross-faded to loop.
+
+Still missing: all music (menu, layers, boss; the two end-of-run stingers are short Kenney jingles for now),
+burn / poison / bleed / slow / stun / lifesteal, sprint steps, jump, slide, low health, crawler move,
+enemy spawn, the boss set, crate break, boss point, run start, difficulty up, fauna calls, steam, and
+separate chest sounds per tier. The creature sounds (crawler, spitter) are built from impacts and slime,
+since the Kenney packs have no creatures: real creature recordings (Sonniss, Freesound) are the first
+upgrade to make.
+
 ## Sources (short names used below)
 
 | Name | Where | Licence |

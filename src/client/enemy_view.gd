@@ -181,6 +181,8 @@ func push(b: PackedByteArray, tick: int, now: float) -> void:
 			var from_yaw := lerp_angle(old[6], old[3], a)
 			var elapsed := (tick - int(old[9])) * NetConst.PHYS_DT
 			var duration := clampf(elapsed, 1.0 / 30.0, MAX_STEP_TIME)
+			if r[6] != old[10] and _visuals:
+				_attack_sound(r[2], r[3])
 			var moved: Vector3 = r[3] - old[2]
 			# A climber on a wall walks up and down it.
 			var climbs: bool = r[2] < _climbs.size() and _climbs[r[2]]
@@ -188,6 +190,12 @@ func push(b: PackedByteArray, tick: int, now: float) -> void:
 			var speed := lerpf(old[11], step / elapsed, 1.0 - exp(-elapsed / SPEED_SMOOTHING))
 			cur[slot] = [r[1], r[2], r[3], r[4], r[5], from, from_yaw, now, duration, tick, r[6], speed]
 	Perf.end("enemy_decode", t)
+
+
+## A new attack the server counted: its sound where the enemy is.
+func _attack_sound(type: int, at: Vector3) -> void:
+	if type < _defs.size() and _defs[type].attack_sound != "":
+		Sfx.play_at(_defs[type].attack_sound, at)
 
 
 func set_paused(value: bool) -> void:

@@ -48,8 +48,11 @@ func stop(id: int, at: Vector3, splash: float) -> void:
 	var f: Variant = _flying.get(id)
 	var color := Color.WHITE
 	if f != null:
-		color = _defs[f[0]].color
+		var def := _defs[f[0]]
+		color = def.color
 		_flying.erase(id)
+		if def.hit_sound != "":
+			Sfx.play_at(def.hit_sound, at)
 	_impact(at, color, splash)
 
 

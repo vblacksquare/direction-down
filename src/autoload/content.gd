@@ -11,6 +11,7 @@ var effects: Dictionary = {}   # id -> EffectDef
 var abilities: Dictionary = {} # id -> AbilityDef
 var characters: Dictionary = {} # id -> CharacterDef, the first registered is the default
 var projectiles: Dictionary = {} # id -> ProjectileDef
+var sounds: Dictionary = {}    # id -> SoundDef
 var level_pieces: Dictionary = {} # id -> LevelPieceDef
 ## Far scenery models the client places beyond the world edge: {"path", "min_distance", "max_distance", "count_min", "count_max"}.
 var level_vista: Array[Dictionary] = []
@@ -69,6 +70,11 @@ func register_projectile(def: ProjectileDef) -> void:
 	projectiles[def.id] = def
 
 
+func register_sound(def: SoundDef) -> void:
+	_note_replaced("sound", sounds.get(def.id), def)
+	sounds[def.id] = def
+
+
 func register_level_vista(entry: Dictionary) -> void:
 	level_vista.append(entry)
 
@@ -119,6 +125,7 @@ func clear() -> void:
 	abilities.clear()
 	characters.clear()
 	projectiles.clear()
+	sounds.clear()
 	level_pieces.clear()
 	level_scatter.clear()
 	level_vista.clear()

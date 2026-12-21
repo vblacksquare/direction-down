@@ -35,6 +35,9 @@ var preferred_range := 0.0
 var spread := 0.0
 ## > 0: flies this high above the ground and over walls.
 var fly_height := 0.0
+## Sound ids (SoundDef) played where it attacks (melee or a shot) and where it dies; "" for none.
+var attack_sound := ""
+var death_sound := ""
 ## Walks up and down walls of any height instead of being blocked by them (spiders).
 var climbs := false
 var mod_id := ""
@@ -61,5 +64,7 @@ func _init(d: Dictionary = {}, p_mod_id: String = "") -> void:
 	preferred_range = float(d.get("preferred_range", preferred_range))
 	spread = float(d.get("spread", spread))
 	fly_height = float(d.get("fly_height", fly_height))
+	attack_sound = str(d.get("attack_sound", attack_sound))
+	death_sound = str(d.get("death_sound", death_sound))
 	climbs = bool(d.get("climbs", climbs))
 	mod_id = p_mod_id

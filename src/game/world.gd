@@ -135,6 +135,7 @@ func setup_client(info: Dictionary, p_bot: bool) -> void:
 		projectile_view.setup(level)
 	net_sim = NetSim.new()
 	if not is_bot:
+		Sfx.loop("amb_planet", self)
 		hud = Hud.new()
 		add_child(hud)
 		hud.world = self
@@ -585,7 +586,7 @@ func on_killed(attacker: Dictionary, target: Dictionary, ctx: Dictionary) -> voi
 		Hooks.emit("enemy.killed", {"world": self, "attacker": attacker, "enemy": target.id,
 			"def_id": def.id, "tags": ctx.get("tags", {}), "position": at})
 		enemies.kill(target.id)
-		push_event(["kill", at])
+		push_event(["kill", at, def.id])
 	else:
 		var p: Player = players[target.id]
 		p.alive = false
@@ -913,6 +914,7 @@ func _s_chest_opened(id: int) -> void:
 	c.opened = true
 	if c.has("node"):
 		Fx.set_chest_opened(c.node, true)
+	Sfx.play_at("chest_open", c.pos)
 
 
 @rpc("authority", "reliable")
@@ -921,10 +923,13 @@ func _s_run_over(won: bool, delay: float) -> void:
 	print("[client] run over, won=%s" % won)
 	if hud:
 		hud.show_run_over(won, delay)
+	Sfx.play("run_won" if won else "run_lost")
 
 
 @rpc("authority", "reliable")
 func _s_pause(p_paused: bool, by: String, disconnect: bool, countdown: float) -> void:
+	if p_paused != paused:
+		Sfx.play("pause")
 	paused = p_paused
 	pause_by = by
 	pause_disconnect = disconnect
@@ -987,6 +992,15 @@ func _client_event(e: Array) -> void:
 				enemy_view.flash(e[5])
 			if not is_bot and (e[4] == me or e[5] < 0) and Settings.values.damage_numbers:
 				Fx.damage_number(_fx_root, e[1], e[2], e[3], e[5] < 0, e[6])
+			if e[6] != "dot":
+				if e[4] == me and e[5] >= 0:
+					Sfx.play("hit_crit" if e[3] > 0 else "hit")
+				elif e.size() > 7 and e[7] == me and e[2] > 0.0:
+					Sfx.play("hurt")
+		"kill":
+			var killed: EnemyDef = Content.enemies.get(e[2]) if e.size() > 2 else null
+			if killed and killed.death_sound != "":
+				Sfx.play_at(killed.death_sound, e[1])
 		"shot":
 			if e[1] != me and not is_bot and _fx_roll():
 				Fx.tracer(_fx_root, e[2], e[3])
@@ -999,11 +1013,15 @@ func _client_event(e: Array) -> void:
 				var def: ItemDef = Content.items.get(e[2])
 				if def:
 					hud.pickup(def)
+					var rarity: RarityDef = Content.rarities.get(def.rarity)
+					if rarity and rarity.pickup_sound != "":
+						Sfx.play(rarity.pickup_sound)
 			if e[1] == me:
 				print("[client] picked up %s" % e[2])
 		"msg":
 			if e[1] == me and hud:
 				hud.toast(tr(e[2]))
+				Sfx.play("hud_message")
 		"died":
 			var cause: String = e[2] if e.size() > 2 else ""
 			for dp: Player in players.values():
@@ -1011,14 +1029,17 @@ func _client_event(e: Array) -> void:
 					dp.death_cause = cause
 			if hud:
 				hud.toast(tr("HUD_PLAYER_DESERTED" if cause == CAUSE_DESERTION else "HUD_PLAYER_DIED") % e[1], Palette.DANGER)
+			Sfx.play("player_died" if local_player and e[1] == local_player.player_name else "ally_died")
 		"revived":
 			if hud:
 				hud.toast(tr("HUD_PLAYER_REVIVED") % e[1], Palette.PLAYER_NEON)
+			Sfx.play("player_revived")
 		"efx":
 			enemy_view.set_effects(e[1])
 		"arcs":
 			if not is_bot and _fx_roll():
 				Fx.arcs(_fx_root, e[1], e[2])
+			Sfx.play_at("chain_arc", e[1])
 		"ability":
 			if not is_bot:
 				var def: AbilityDef = Abilities.table()[e[2]]
@@ -1028,6 +1049,8 @@ func _client_event(e: Array) -> void:
 				elif e[1] != me and players.has(e[1]):
 					# The owning client played it already, when it predicted it.
 					def.play.call(players[e[1]])
+				if def.sound != "" and e[1] != me:
+					Sfx.play_at(def.sound, e[3] + Vector3(0.0, 0.9, 0.0))
 		"fx":
 			if not is_bot and _fx_roll():
 				Fx.burst(_fx_root, e[2], e[1])

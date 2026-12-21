@@ -20,6 +20,8 @@ var effect_duration := -1.0
 ## > 0: hitting the ground (or a body) bursts and hurts everything in this radius, metres.
 var splash_radius := 0.0
 var color := Color(1.0, 0.5, 0.15)
+## Sound id (SoundDef) played where it hits or bursts; "" for none.
+var hit_sound := ""
 var mod_id := ""
 
 
@@ -35,4 +37,5 @@ func _init(d: Dictionary = {}, p_mod_id: String = "") -> void:
 	effect_duration = float(d.get("effect_duration", effect_duration))
 	splash_radius = float(d.get("splash_radius", splash_radius))
 	color = d.get("color", color)
+	hit_sound = str(d.get("hit_sound", hit_sound))
 	mod_id = p_mod_id
