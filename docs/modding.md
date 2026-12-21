@@ -140,6 +140,14 @@ Effects.stacks(world, target, "frostbite")
 `power` multiplies damage over time. Base effects: `burn`, `poison`, `bleed`, `slow`, `freeze`,
 `stun`, `armor_break`. At most 63 effects can be registered.
 
+## Movement
+
+The player moves by stats, read every physics step: `move_speed`, `move_speed_pct`, `sprint` (> 0 unlocks
+sprinting), `jump_height` (metres the feet rise; 0 takes jumping away, e.g. for a difficulty modifier) and
+`extra_jumps`. The owning client predicts its own movement with the same stats, so a `stats.compute`
+handler that changes them belongs in a `both` mod: from a `server` mod the client would mispredict and
+keep getting pulled back.
+
 ## Abilities
 
 An ability comes from an item; players bind each one to a key (defaults: Q, F, C, V, 1–9).

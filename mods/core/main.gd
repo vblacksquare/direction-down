@@ -47,6 +47,8 @@ func _register_stats() -> void:
 	api.stat({"id": "move_speed_pct", "default": 0.0, "min": -90.0, "percent": true})
 	# > 0 unlocks sprinting; the base character can only walk.
 	api.stat({"id": "sprint", "default": 0.0, "min": 0.0})
+	# Metres the feet rise. 0 takes jumping away (a difficulty modifier can do that).
+	api.stat({"id": "jump_height", "default": PlayerMotor.DEFAULT_JUMP_HEIGHT, "min": 0.0, "unit": "UNIT_METRES"})
 	api.stat({"id": "extra_jumps", "default": 0.0, "min": 0.0})
 	api.stat({"id": "control_resist", "default": 0.0, "min": 0.0, "max": 100.0, "percent": true})
 
