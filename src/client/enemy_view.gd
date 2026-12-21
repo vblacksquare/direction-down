@@ -9,17 +9,47 @@ const FLASH_TIME := 0.08
 const MAX_OVERSHOOT := 1.25
 ## Longest time one step is spread over.
 const MAX_STEP_TIME := 0.25
+## Ground speed (m/s) that starts the walk cycle and the one below which it stops.
+const WALK_SPEED := 0.6
+const STOP_SPEED := 0.3
+## Positions are quantized, so the measured speed is smoothed over about this long.
+const SPEED_SMOOTHING := 0.2
+## Cross-fade between two clips of an animated enemy.
+const FADE_TIME := 0.15
 
-## slot -> [gen, type, position, yaw, health, from position, from yaw, start time, duration, tick]
+
+## Playback state of one animated enemy.
+class Pose:
+	var gen := -1
+	var clip: EnemyAnim.Clip
+	var time := 0.0
+	var attack := 0  # the server's attack counter last seen
+	var from := 0.0  # texture frame the cross-fade starts from
+	var fade := 1.0
+
+
+## slot -> [gen, type, position, yaw, health, from position, from yaw, start time, duration, tick,
+## attack counter, speed]
 ## Enemies are updated at different rates, so each one moves from where it is drawn now to its
 ## newest position over the time between its last two updates.
 var cur: Dictionary = {}
+var _poses: Dictionary = {}  # slot -> Pose
+## Per type: the baked animation, null for a static model.
+var _anims: Array[EnemyAnim] = []
 var _level: Level
 var _mask_tick := -1
 var _paused := false
 var _visuals := true
 var _defs: Array[EnemyDef] = []
 var _layers: Array[MultiMeshInstance3D] = []
+## Per type: uniform scale fitting the mesh to the definition's height, and how far its origin sits
+## above the enemy's feet (models stand on their origin, the fallback prism is centred).
+var _scales: PackedFloat32Array = []
+var _lifts: PackedFloat32Array = []
+## Per type: the colour its instances take when nothing tints them. The type's own colour for models
+## drawn in the game's body and neon materials; white for creatures painted in their own colours (stone,
+## chitin, fire), which the instance colour would otherwise dye.
+var _base_colors: PackedColorArray = []
 var _flash: Dictionary = {}  # slot -> seconds left
 var _effects: Dictionary = {}  # slot -> [gen, effect index]
 
@@ -36,28 +66,84 @@ func setup(with_visuals: bool, level: Level) -> void:
 		_shader = Shader.new()
 		_shader.code = """
 shader_type spatial;
+#include "res://src/client/toon_light.gdshaderinc"
+#include "res://src/client/vat.gdshaderinc"
+// Cel lit like the rest of the game, with a rim in the light's colour so the dark bodies keep an edge.
 // Kept low on purpose: hundreds of enemies on screen must not wash the picture out with bloom.
 // Hit flash passes a colour above 1.0, so it still stands out.
+uniform float albedo = 0.25;
 uniform float glow = 0.35;
+uniform bool use_vat = false;
+void vertex() {
+	if (use_vat) {
+		vec3 position;
+		vec3 normal;
+		vec3 outline_normal;
+		vat_sample(UV.x, INSTANCE_CUSTOM, position, normal, outline_normal);
+		VERTEX = position;
+		NORMAL = normal;
+	}
+}
 void fragment() {
-	ALBEDO = COLOR.rgb * 0.25;
+	ALBEDO = COLOR.rgb * albedo;
 	EMISSION = COLOR.rgb * glow;
+	ROUGHNESS = 1.0;
+	SPECULAR = 0.0;
 }
 """
+	# Models: dark body that only hints at the type colour, and bright "neon" parts.
+	var body := _material(0.06, 0.03)
+	var neon := _material(0.3, 1.0)
+	var plain := _material(0.25, 0.35)
 	for def in _defs:
 		var mm := MultiMesh.new()
 		mm.transform_format = MultiMesh.TRANSFORM_3D
 		mm.use_colors = true
-		mm.mesh = _mesh_for(def)
+		var mmi := MultiMeshInstance3D.new()
+		var model := Models.mesh(def.model) if not def.model.is_empty() else null
+		var anim := EnemyAnim.of(def.model) if model else null
+		var texture := Models.vat_texture(anim) if anim else null
+		if texture == null:
+			anim = null
+		_anims.append(anim)
+		if model:
+			if anim:
+				mm.use_custom_data = true
+				var outline := Palette.animated_outline()
+				Models.set_vat(outline, anim, texture)
+				mmi.material_overlay = outline
+				var own_body := _material(0.06, 0.03)
+				var own_neon := _material(0.3, 1.0)
+				own_body.set_shader_parameter("use_vat", true)
+				own_neon.set_shader_parameter("use_vat", true)
+				mm.mesh = Models.animated(model, anim, texture, own_body, own_neon)
+			else:
+				mm.mesh = Models.with_materials(Models.with_outline_normals(model), body, neon)
+				mmi.material_overlay = Palette.outline(true)
+			_scales.append(def.height / maxf(model.get_aabb().end.y, 0.01))
+			_lifts.append(0.0)
+			_base_colors.append(Color.WHITE if Models.has_own_colors(model) else def.color)
+		else:
+			mm.mesh = _mesh_for(def)
+			mmi.material_override = plain
+			mmi.material_overlay = Palette.outline(false)
+			_scales.append(1.0)
+			_lifts.append(def.height * 0.5)
+			_base_colors.append(def.color)
 		mm.instance_count = 64
 		mm.visible_instance_count = 0
-		var mmi := MultiMeshInstance3D.new()
 		mmi.multimesh = mm
-		var mat := ShaderMaterial.new()
-		mat.shader = _shader
-		mmi.material_override = mat
 		add_child(mmi)
 		_layers.append(mmi)
+
+
+func _material(albedo: float, glow: float) -> ShaderMaterial:
+	var mat := ShaderMaterial.new()
+	mat.shader = _shader
+	mat.set_shader_parameter("albedo", albedo)
+	mat.set_shader_parameter("glow", glow)
+	mat.set_shader_parameter("rim_light", 0.35)
+	return mat
 
 
 ## One enemy packet (see EnemyCodec). Packets may arrive late, out of order or not at all.
@@ -75,16 +161,20 @@ func push(b: PackedByteArray, tick: int, now: float) -> void:
 		var old: Variant = cur.get(slot)
 		if old == null:
 			if tick >= _mask_tick:
-				cur[slot] = [r[1], r[2], r[3], r[4], r[5], r[3], r[4], now, 1.0 / 30.0, tick]
+				cur[slot] = [r[1], r[2], r[3], r[4], r[5], r[3], r[4], now, 1.0 / 30.0, tick, r[6], 0.0]
 		elif tick > old[9]:
 			if old[0] != r[1]:
-				cur[slot] = [r[1], r[2], r[3], r[4], r[5], r[3], r[4], now, 1.0 / 30.0, tick]
+				cur[slot] = [r[1], r[2], r[3], r[4], r[5], r[3], r[4], now, 1.0 / 30.0, tick, r[6], 0.0]
 				continue
 			var a := _progress(old, now)
 			var from: Vector3 = (old[5] as Vector3).lerp(old[2], a)
 			var from_yaw := lerp_angle(old[6], old[3], a)
-			var duration := clampf((tick - int(old[9])) * NetConst.PHYS_DT, 1.0 / 30.0, MAX_STEP_TIME)
-			cur[slot] = [r[1], r[2], r[3], r[4], r[5], from, from_yaw, now, duration, tick]
+			var elapsed := (tick - int(old[9])) * NetConst.PHYS_DT
+			var duration := clampf(elapsed, 1.0 / 30.0, MAX_STEP_TIME)
+			var moved: Vector3 = r[3] - old[2]
+			var speed := lerpf(old[11], Vector2(moved.x, moved.z).length() / elapsed,
+				1.0 - exp(-elapsed / SPEED_SMOOTHING))
+			cur[slot] = [r[1], r[2], r[3], r[4], r[5], from, from_yaw, now, duration, tick, r[6], speed]
 	Perf.end("enemy_decode", t)
 
 
@@ -130,18 +220,66 @@ func _process(delta: float) -> void:
 		var n := counts[t]
 		if n >= mm.instance_count:
 			mm.instance_count = mm.instance_count * 2
-		var def := _defs[t]
-		mm.set_instance_transform(n, Transform3D(Basis(Vector3.UP, y), p + Vector3(0.0, def.height * 0.5, 0.0)))
-		var color := def.color
+		var basis := Basis(Vector3.UP, y).scaled(Vector3.ONE * _scales[t])
+		mm.set_instance_transform(n, Transform3D(basis, p + Vector3(0.0, _lifts[t], 0.0)))
+		var color := _base_colors[t]
 		var fx: Variant = _effects.get(slot)
 		if fx != null and fx[0] == c[0]:
 			# Brighter than the body so the tint reads through the glow, with a slow pulse.
 			color = Effects.defs()[fx[1]].color * (1.8 + 0.6 * sin(now * 12.0 + slot))
 		mm.set_instance_color(n, Color(4.0, 4.0, 4.0) if _flash.has(slot) else color)
+		if _anims[t]:
+			mm.set_instance_custom_data(n, _animate(slot, c, _anims[t], _scales[t], 0.0 if _paused else delta))
 		counts[t] = n + 1
 	for t in _layers.size():
 		_layers[t].multimesh.visible_instance_count = counts[t]
 	Perf.end("enemy_render", t0)
+
+
+## Advances an enemy's animation and returns its instance data: (frame a, frame b, blend). "attack" plays
+## once per new attack; otherwise "move" or "idle" by the enemy's speed.
+func _animate(slot: int, c: Array, anim: EnemyAnim, size: float, delta: float) -> Color:
+	var p: Pose = _poses.get(slot)
+	if p == null or p.gen != c[0]:
+		p = Pose.new()
+		p.gen = c[0]
+		p.attack = c[10]
+		p.clip = anim.idle
+		p.time = _phase(slot, anim.idle)
+		_poses[slot] = p
+	var speed: float = c[11]
+	if p.attack != c[10]:
+		p.attack = c[10]
+		_play(p, anim.attack, 0.0)
+	elif p.clip != anim.attack or p.time >= p.clip.duration():
+		var walking := speed > (STOP_SPEED if p.clip == anim.move else WALK_SPEED)
+		var next := anim.move if walking else anim.idle
+		if next != p.clip:
+			_play(p, next, _phase(slot, next))
+	# Feet keep pace with the ground: a slowed enemy walks slowly, a big one takes longer strides.
+	var rate := 1.0
+	if p.clip == anim.move and p.clip.speed > 0.0:
+		rate = clampf(speed / (p.clip.speed * size), 0.5, 2.0)
+	p.time += delta * rate
+	p.fade = minf(p.fade + delta / FADE_TIME, 1.0)
+	var f := p.clip.frames_at(p.time)
+	if p.fade < 1.0:
+		return Color(p.from, f.y if f.z > 0.5 else f.x, p.fade, 0.0)
+	return Color(f.x, f.y, f.z, 0.0)
+
+
+func _play(p: Pose, clip: EnemyAnim.Clip, time: float) -> void:
+	if p.fade > 0.5:  # otherwise the drawn pose is still mostly the one faded from
+		var f := p.clip.frames_at(p.time)
+		p.from = f.y if f.z > 0.5 else f.x
+	p.fade = 0.0
+	p.clip = clip
+	p.time = time
+
+
+## Spreads a looping clip over a crowd, so it doesn't step and breathe as one.
+func _phase(slot: int, clip: EnemyAnim.Clip) -> float:
+	return fposmod(slot * 0.618, 1.0) * clip.duration()
 
 
 func _mesh_for(def: EnemyDef) -> Mesh:

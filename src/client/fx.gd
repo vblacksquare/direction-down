@@ -66,36 +66,54 @@ static func burst(parent: Node3D, pos: Vector3, kind: String) -> void:
 
 static func make_chest(tier: String) -> Node3D:
 	var root := Node3D.new()
-	var body := MeshInstance3D.new()
-	var box := BoxMesh.new()
-	box.size = Vector3(1.2, 0.7, 0.8) * (1.25 if tier != "small" else 1.0)
-	body.mesh = box
-	body.position.y = box.size.y * 0.5
-	body.material_override = Palette.solid(Palette.CHEST)
-	root.add_child(body)
 	var rarity := {"small": "white", "large": "green", "rare": "red"}.get(tier, "white") as String
-	var strip := MeshInstance3D.new()
-	var strip_mesh := BoxMesh.new()
-	strip_mesh.size = Vector3(box.size.x + 0.04, 0.08, box.size.z + 0.04)
-	strip.mesh = strip_mesh
-	strip.position.y = box.size.y * 0.75
-	strip.material_override = Palette.glow(Content.rarity_color(rarity), 3.0)
-	strip.name = "Strip"
-	root.add_child(strip)
+	var size := 1.25 if tier != "small" else 1.0
+	var neon := Palette.glow(Content.rarity_color(rarity), 3.0)
+	var top := 0.0
+	var model := Models.instance(Models.CHEST, Palette.solid(Palette.CHEST), neon)
+	if model:
+		model.name = "Model"
+		model.scale = Vector3.ONE * size
+		root.add_child(model)
+		top = model.mesh.get_aabb().end.y * size
+	else:
+		var body := MeshInstance3D.new()
+		var box := BoxMesh.new()
+		box.size = Vector3(1.2, 0.7, 0.8) * size
+		body.mesh = box
+		body.position.y = box.size.y * 0.5
+		body.material_override = Palette.solid(Palette.CHEST)
+		root.add_child(body)
+		var strip := MeshInstance3D.new()
+		var strip_mesh := BoxMesh.new()
+		strip_mesh.size = Vector3(box.size.x + 0.04, 0.08, box.size.z + 0.04)
+		strip.mesh = strip_mesh
+		strip.position.y = box.size.y * 0.75
+		strip.material_override = neon
+		strip.name = "Strip"
+		root.add_child(strip)
+		top = box.size.y
 	var label := Label3D.new()
 	label.name = "Cost"
 	label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	label.pixel_size = 0.006
 	label.font_size = 48
 	label.outline_size = 8
-	label.position.y = box.size.y + 0.5
+	label.position.y = top + 0.5
 	root.add_child(label)
 	root.set_meta("tier", tier)
+	root.set_meta("neon", neon)
 	return root
 
 
+## An opened chest goes dark: its neon parts take the body colour.
 static func set_chest_opened(node: Node3D, opened: bool) -> void:
-	node.get_node("Strip").visible = not opened
+	var model := node.get_node_or_null("Model") as MeshInstance3D
+	if model:
+		var neon: Material = Palette.solid(Palette.CHEST.lightened(0.15)) if opened else node.get_meta("neon")
+		Models.set_materials(model, Palette.solid(Palette.CHEST), neon)
+	else:
+		node.get_node("Strip").visible = not opened
 	node.get_node("Cost").visible = not opened
 
 

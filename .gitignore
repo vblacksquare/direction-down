@@ -5,3 +5,6 @@
 # Local build output: packed mods, exports
 /build/*
 !/build/.gdignore
+
+# Python bytecode (tools/blender)
+__pycache__/

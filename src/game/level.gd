@@ -118,7 +118,7 @@ func _environment() -> void:
 	env.background_color = Palette.SKY
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	env.ambient_light_color = Palette.AMBIENT
-	env.ambient_light_energy = 1.4
+	env.ambient_light_energy = 0.55
 	env.tonemap_mode = Environment.TONE_MAPPER_ACES
 	env.glow_enabled = true
 	env.glow_intensity = 0.9
@@ -130,7 +130,14 @@ func _environment() -> void:
 	we.environment = env
 	add_child(we)
 	var moon := DirectionalLight3D.new()
-	moon.light_color = Color(0.45, 0.5, 0.9)
-	moon.light_energy = 0.8
+	moon.light_color = Color(0.3, 0.45, 1.0)
+	moon.light_energy = 2.0
 	moon.rotation = Vector3(deg_to_rad(-55.0), deg_to_rad(35.0), 0.0)
 	add_child(moon)
+	# A warm magenta light from the other side: with the cel shading, every form gets a cold lit side
+	# and a warm one, with a hard edge between them.
+	var back := DirectionalLight3D.new()
+	back.light_color = Color(1.0, 0.35, 0.45)
+	back.light_energy = 1.3
+	back.rotation = Vector3(deg_to_rad(-40.0), deg_to_rad(215.0), 0.0)
+	add_child(back)

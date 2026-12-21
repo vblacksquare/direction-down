@@ -827,6 +827,10 @@ func _client_event(e: Array) -> void:
 				enemy_view.flash(e[5])
 			if not is_bot and (e[4] == me or e[5] < 0):
 				Fx.damage_number(_fx_root, e[1], e[2], e[3], e[5] < 0, e[6])
+		"knife":
+			# The owning client already played it when the button was pressed.
+			if e[1] != me and players.has(e[1]):
+				(players[e[1]] as Player).play_attack(false)
 		"shot":
 			if e[1] != me and not is_bot:
 				Fx.tracer(_fx_root, e[2], e[3])

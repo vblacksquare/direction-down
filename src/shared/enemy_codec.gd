@@ -4,7 +4,9 @@ class_name EnemyCodec
 ## Every packet decodes on its own:
 ##   u8 flags, u16 record count,
 ##   [FLAG_MASK: u16 mask bytes, one bit per slot, set = the enemy in this slot is alive]
-##   records: u16 slot (top bit = has y), u8 generation, u8 type, s16 x, s16 z, u8 yaw, u8 health, [s16 y]
+##   records: u16 slot (top bit = has y), u8 generation, u8 type, s16 x, s16 z, u8 yaw, u8 state, [s16 y]
+## state: top 2 bits count the enemy's attacks (mod 4), so a client sees a new one even when it misses
+## snapshots; low 6 bits are health.
 ## y is sent only when it differs from the level height under (x, z): jumping or falling enemies,
 ## or a position that rounds into the neighbouring height cell.
 
@@ -16,13 +18,16 @@ const RECORD_SIZE_WITH_Y := 12
 ## Position precision: 1 / 20 m.
 const SCALE := 20.0
 const Y_TOLERANCE := 0.04
+const HEALTH_MAX := 63
+const ATTACK_SHIFT := 6
 
 
 static func quantize(v: float) -> int:
 	return clampi(roundi(v * SCALE), -32768, 32767)
 
 
-static func encode_record(level: Level, slot: int, gen: int, type: int, p: Vector3, yaw: float, health: float) -> PackedByteArray:
+static func encode_record(level: Level, slot: int, gen: int, type: int, p: Vector3, yaw: float, health: float,
+		attacks: int) -> PackedByteArray:
 	var qx := quantize(p.x)
 	var qz := quantize(p.z)
 	var has_y := absf(level.height_at(qx / SCALE, qz / SCALE) - p.y) > Y_TOLERANCE
@@ -34,14 +39,14 @@ static func encode_record(level: Level, slot: int, gen: int, type: int, p: Vecto
 	b.encode_s16(4, qx)
 	b.encode_s16(6, qz)
 	b[8] = int(fposmod(yaw, TAU) / TAU * 256.0) % 256
-	b[9] = int(clampf(health, 0.0, 1.0) * 255.0)
+	b[9] = (attacks & 3) << ATTACK_SHIFT | roundi(clampf(health, 0.0, 1.0) * HEALTH_MAX)
 	if has_y:
 		b.encode_s16(10, quantize(p.y))
 	return b
 
 
 ## Returns {"mask": PackedByteArray (empty if the packet has none), "has_mask": bool,
-## "records": [[slot, gen, type, position, yaw, health], ...]}.
+## "records": [[slot, gen, type, position, yaw, health, attacks], ...]}.
 static func decode(level: Level, b: PackedByteArray) -> Dictionary:
 	var out := {"has_mask": false, "mask": PackedByteArray(), "records": []}
 	if b.size() < HEADER_SIZE:
@@ -68,6 +73,7 @@ static func decode(level: Level, b: PackedByteArray) -> Dictionary:
 			size = RECORD_SIZE_WITH_Y
 		else:
 			y = level.height_at(x, z)
-		out.records.append([head & ~HAS_Y, b[o + 2], b[o + 3], Vector3(x, y, z), b[o + 8] / 256.0 * TAU, b[o + 9] / 255.0])
+		out.records.append([head & ~HAS_Y, b[o + 2], b[o + 3], Vector3(x, y, z), b[o + 8] / 256.0 * TAU,
+			float(b[o + 9] & HEALTH_MAX) / HEALTH_MAX, b[o + 9] >> ATTACK_SHIFT])
 		o += size
 	return out

@@ -5,6 +5,7 @@ const KNIFE_KILL_MANA := 5.0
 
 const DASH_SPEED := 30.0
 const DASH_TIME := 0.18
+const DASH_WINDUP := 0.12  # the push off the right leg before the hero takes off
 const SLIDE_SPEED := 12.0
 const SLIDE_TIME := 0.7
 const SLIDE_TIME_PER_COPY := 0.25
@@ -110,6 +111,7 @@ func _register_enemies() -> void:
 		"cost": 6.0,
 		"gold": 5.0,
 		"color": Color(0.45, 1.0, 0.2),
+		"model": "models/crawler.glb",
 	})
 
 
@@ -123,7 +125,7 @@ func _on_enemy_killed(ctx: Dictionary) -> void:
 
 
 func _predict_dash(motor: Dictionary, frame: Array, _stats: Dictionary, _stacks: int) -> void:
-	PlayerMotor.burst(motor, PlayerMotor.move_direction(frame), DASH_SPEED, DASH_TIME, true)
+	PlayerMotor.burst(motor, PlayerMotor.move_direction(frame), DASH_SPEED, DASH_TIME, true, DASH_WINDUP)
 
 
 func _predict_slide(motor: Dictionary, frame: Array, _stats: Dictionary, stacks: int) -> void:

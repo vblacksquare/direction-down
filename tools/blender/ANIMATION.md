@@ -1,0 +1,116 @@
+# Enemy animations: vertex animation textures (VAT)
+
+Enemies are drawn with one MultiMesh per type, so they have no skeletons or AnimationPlayers in the game.
+Instead every pose is baked in Blender and the vertex shader picks a frame per instance.
+
+## Adding an animation to a model
+
+1. Create `tools/blender/<model>_anim.py` (`<model>` is its key in `MODELS` of `build_models.py`) with:
+
+   ```python
+   from mathutils import Matrix, Vector
+
+   import vat  # tools/blender/vat.py
+
+
+   def animate(obj, out_dir):
+       """obj: the assembled static mesh in its rest pose (the same object build_models would export)."""
+       weights = [...]                      # per vertex: a bone name or {bone: weight}
+       armature = vat.rig(obj, weights)     # armature of unparented bones + Armature modifier
+
+       def idle(t):                         # pose the model at t seconds into the clip
+           vat.set_bone(armature, "body", Matrix.Translation((0, 0, 0.03)))
+
+       vat.bake_vat(obj, [
+           vat.Clip("idle", 3.0, idle),
+           vat.Clip("move", 1.2, move, speed=1.4),
+           vat.Clip("attack", 1.5, attack, loop=False),
+       ], out_dir, sockets=[
+           vat.Socket("throw", "attack", 0.9, lambda: Vector((0, 1.0, 2.0))),
+       ])
+   ```
+
+2. Build (from the project root), then let Godot import the new .glb:
+
+   ```bash
+   /Applications/Blender.app/Contents/MacOS/Blender --background --factory-startup \
+       --python tools/blender/build_models.py -- --only golem --out mods/core/models
+   /Applications/Godot.app/Contents/MacOS/Godot --headless --path . --import
+   ```
+
+`golem_anim.py` is a complete example. The game needs no code for a new animated model: it finds
+`<model>.anim.json` next to the `.glb` named in the enemy definition.
+
+## `vat.py`
+
+| Call | What it does |
+| --- | --- |
+| `bake_vat(obj, clips, out_dir, name=None, sockets=(), fps=30)` | Writes `<name>.glb`, `<name>.vat`, `<name>.anim.json` (name defaults to `obj.name`) |
+| `Clip(name, seconds, pose, loop=True, speed=0.0)` | `pose(t)` sets the whole pose for time `t`; a looping clip must have `pose(seconds) == pose(0)` |
+| `Socket(name, clip, time, point)` | `point()` returns a position in the mesh's Blender space, called after `pose(time)` |
+| `rig(obj, weights)` | Optional: armature with one unparented bone per name used in `weights` |
+| `set_bone(armature, bone, deform)` | `deform`: 4x4 Matrix in mesh space, rest pose -> posed (no shear) |
+| `islands(mesh)` | Connected parts as lists of vertex indices (to weight rigid chunks) |
+
+`pose` may do anything that keeps the topology: bones, shape keys, or writing `obj.data.vertices` directly
+(the rest `.glb` is exported before the first call; call `obj.data.update()` after moving vertices). Don't use modifiers that add or remove geometry.
+
+## Clips
+
+- Every animated enemy provides `idle` (loop), `move` (loop) and `attack` (plays once). `bake_vat` fails
+  without them.
+- The game cross-fades between clips (0.15 s), so clips needn't match exactly; still, start and end
+  `attack` near the idle pose.
+- `speed` of `move`: ground speed in m/s (model units) at which the feet don't slide. The game scales it
+  with the enemy and plays the cycle between 0.5x and 2x to match the real speed.
+- `attack` starts the moment the server starts the attack. A ranged attack releases its projectile at the
+  socket's `time` after that.
+- Baked at 30 fps and interpolated in the shader. All clips of a model: at most 2048 frames.
+- The rest pose decides the model's size in the game (its top is scaled to the definition's `height`) and
+  its origin is the enemy's feet.
+
+## File format (version 1)
+
+Three files side by side, e.g. in `mods/core/models/`:
+
+**`<model>.glb`** — the static rest pose. `UV.x` holds the vertex id (an integer stored as float; glTF and
+Godot may split and reorder vertices, each copy keeps its id). One id per (Blender vertex, normal), so hard
+edges stay hard. Materials and vertex colours as for any model.
+
+**`<model>.vat`** — gzip of raw little-endian RGBA half floats (`Image.FORMAT_RGBAH`), row by row.
+Size: `ids_per_row * 2` wide, `frames * rows_per_frame` high. Vertex `id` at frame `f` is the pair of texels
+at `x = (id % ids_per_row) * 2`, `y = f * rows_per_frame + id / ids_per_row`:
+
+| Texel | R, G, B, A |
+| --- | --- |
+| `x` | position x, y, z (Godot mesh space: Blender `(x, y, z)` -> `(x, z, -y)`), 1 |
+| `x + 1` | normal, octahedral (2 values); outline normal (smooth across hard edges), octahedral (2 values) |
+
+**`<model>.anim.json`**:
+
+```json
+{
+  "version": 1,
+  "vertices": 1534, "ids_per_row": 1534, "rows_per_frame": 1, "frames": 205,
+  "data": "golem.vat",
+  "bounds": {"position": [-2.03, -0.1, -2.32], "size": [4.07, 4.01, 3.88]},
+  "clips": {
+    "idle":   {"start": 0,  "frames": 96, "fps": 30.0, "loop": true,  "speed": 0.0},
+    "attack": {"start": 138, "frames": 67, "fps": 30.0, "loop": false, "speed": 0.0}
+  },
+  "sockets": {"throw": {"clip": "attack", "time": 1.3, "position": [0.0, 3.0, -1.3]}}
+}
+```
+
+- `clips.<name>.start` is the clip's first frame in the texture. A looping clip lasts `frames / fps`
+  seconds and wraps; a one-shot clip lasts `(frames - 1) / fps` and includes its last pose.
+- `bounds` covers every vertex at every frame (the game uses it for culling).
+- Socket positions are in Godot mesh space, before the enemy's scale.
+
+## In the game
+
+- `src/shared/enemy_anim.gd` reads the metadata (clips, sockets) on server and client.
+- `src/client/vat.gdshaderinc` samples the texture; the enemy shaders and the outline include it.
+  `INSTANCE_CUSTOM` of each instance is `(frame a, frame b, blend, 0)`, set by `src/client/enemy_view.gd`.
+- Mods: `pack_mod.gd` packs `.vat` and `.anim.json` with everything else. An exported game build must list
+  `*.vat, *.anim.json` in the preset's non-resource include filter.

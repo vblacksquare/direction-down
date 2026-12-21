@@ -20,6 +20,9 @@ var gold := 4.0
 var min_difficulty := 1.0
 var weight := 1.0
 var color := Color(0.4, 1.0, 0.3)
+## .glb built like tools/blender/build_models.py does (materials "body" and "neon"), scaled to height.
+## A path relative to the mod folder; empty draws a plain prism.
+var model := ""
 ## Percent cut from the duration of control effects (bosses, elites). Damage over time is unaffected.
 var control_resist := 0.0
 var mod_id := ""
@@ -40,5 +43,6 @@ func _init(d: Dictionary = {}, p_mod_id: String = "") -> void:
 	min_difficulty = float(d.get("min_difficulty", min_difficulty))
 	weight = float(d.get("weight", weight))
 	color = d.get("color", color)
+	model = str(d.get("model", model))
 	control_resist = float(d.get("control_resist", control_resist))
 	mod_id = p_mod_id

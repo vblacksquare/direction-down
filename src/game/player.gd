@@ -45,6 +45,7 @@ var seq := 0
 var history: Array = []
 var pending_state: Array = []
 var local_fire_cd := 0.0
+var local_knife_cd := 0.0
 var render_prev := Vector3.ZERO
 var render_cur := Vector3.ZERO
 ## How far server corrections moved the predicted player (test report).
@@ -55,6 +56,8 @@ var corrections := 0
 var snaps: Array = []
 
 var visual: Node3D
+## Plays the model's animations (client only; null without the model).
+var animator: PlayerAnimator
 var camera_rig: SpringArm3D
 var camera: Camera3D
 
@@ -393,6 +396,10 @@ func _local_fx(frame: Array, delta: float) -> void:
 	if int(frame[5]) & NetConst.BTN_FIRE and local_fire_cd <= 0.0:
 		local_fire_cd = FIRE_COOLDOWN
 		world.fx_shot(PlayerMotor.aim_origin(position, yaw), PlayerMotor.aim_dir(yaw, pitch))
+	local_knife_cd -= delta
+	if int(frame[5]) & NetConst.BTN_KNIFE and local_knife_cd <= 0.0:
+		local_knife_cd = KNIFE_COOLDOWN
+		play_attack(false)
 
 
 func _sample_input(delta: float) -> Array:
@@ -478,23 +485,48 @@ func _process(_delta: float) -> void:
 	if world == null or world.is_server or visual == null:
 		return
 	visual.visible = alive
-	var sliding := float(motor["invuln_time"]) > 0.0
 	if is_local:
 		# Draw between the last two physics positions so motion is smooth at any frame rate.
 		var p := render_prev.lerp(render_cur, Engine.get_physics_interpolation_fraction())
 		visual.global_transform = Transform3D(Basis(Vector3.UP, yaw), p)
-		_pose(sliding)
+		_pose()
 		if camera_rig:
 			camera_rig.global_transform = Transform3D(Basis.from_euler(Vector3(pitch, yaw, 0.0)), PlayerMotor.aim_origin(p, yaw))
 	else:
 		_interpolate_remote()
-		_pose(sliding)
+		_pose()
 
 
-## Leans back into a slide (placeholder until there are animations).
-func _pose(sliding: bool) -> void:
-	if sliding:
-		visual.global_transform = visual.global_transform.rotated_local(Vector3.RIGHT, deg_to_rad(65.0))
+## Animates the model from how it moves. In a dash or a slide it faces where the burst takes it.
+func _pose() -> void:
+	var burst := ""
+	if float(motor["invuln_time"]) > 0.0:
+		burst = "slide"
+	elif float(motor["burst_time"]) > 0.0 and bool(motor["burst_hover"]):
+		burst = "dash"
+	if burst != "":
+		var way: Vector3 = motor["burst_vel"]
+		visual.global_transform.basis = Basis(Vector3.UP, PlayerMotor.yaw_to(Vector3.ZERO, way))
+	if animator:
+		var t := visual.global_transform
+		animator.update(get_process_delta_time(), t.origin, -t.basis.z, bool(motor["grounded"]), burst)
+
+
+## Plays an attack on the model (the light one is the melee button's).
+func play_attack(heavy: bool) -> void:
+	if animator:
+		animator.attack(heavy)
+
+
+## Throws a bolt with the right hand (the animation only: animator.cast_released says when to spawn it).
+func play_cast() -> bool:
+	return animator != null and animator.cast()
+
+
+## How much of the ghost arm there is, 0 to 1: 1 solid and glowing, 0 barely visible.
+func set_arm_presence(presence: float) -> void:
+	if visual:
+		Models.set_arm_presence(visual, presence)
 
 
 func _interpolate_remote() -> void:
@@ -518,6 +550,28 @@ func _build_visual() -> void:
 	visual = Node3D.new()
 	visual.top_level = true
 	add_child(visual)
+	var model := Models.player(Palette.solid(Palette.PLAYER_BODY), Palette.glow(Palette.PLAYER_NEON, 2.5))
+	if model:
+		visual.add_child(model)
+		var anim := Models.animation_player(model)
+		if anim:
+			animator = PlayerAnimator.new(anim)
+	else:
+		_build_plain_body()
+	if not is_local:
+		var label := Label3D.new()
+		label.text = player_name
+		label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+		label.no_depth_test = true
+		label.pixel_size = 0.004
+		label.font_size = 48
+		label.outline_size = 8
+		label.position.y = 2.2
+		visual.add_child(label)
+
+
+## Primitive stand-in for when the player model is missing.
+func _build_plain_body() -> void:
 	var body := MeshInstance3D.new()
 	var capsule := CapsuleMesh.new()
 	capsule.radius = 0.32
@@ -540,16 +594,6 @@ func _build_visual() -> void:
 	stripe.position = Vector3(0.0, 0.95, 0.31)
 	stripe.material_override = Palette.glow(Palette.PLAYER_NEON, 2.0)
 	visual.add_child(stripe)
-	if not is_local:
-		var label := Label3D.new()
-		label.text = player_name
-		label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-		label.no_depth_test = true
-		label.pixel_size = 0.004
-		label.font_size = 48
-		label.outline_size = 8
-		label.position.y = 2.2
-		visual.add_child(label)
 
 
 func _build_camera() -> void:

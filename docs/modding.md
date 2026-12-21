@@ -156,7 +156,8 @@ func _use_leap(world: World, caster: Dictionary, _stacks: int) -> void:
 | `use` | `func(world, caster, stacks)`, server only |
 | `color` | HUD frame and use effect |
 
-`motor` offers `PlayerMotor.burst(motor, direction, speed, time, hover)` for forced movement and
+`motor` offers `PlayerMotor.burst(motor, direction, speed, time, hover, windup)` for forced movement (`windup`
+seconds of a slow step come first, for a push-off) and
 `motor["invuln_time"]` for invulnerability. Texts: `ABILITY_<ID>_NAME`, `ABILITY_<ID>_DESC`.
 
 ## Hooks

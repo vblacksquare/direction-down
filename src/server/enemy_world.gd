@@ -33,6 +33,8 @@ var yaw := PackedFloat32Array()
 var hp := PackedFloat32Array()
 var max_hp := PackedFloat32Array()
 var attack_cd := PackedFloat32Array()
+## Counts attacks as they start, so clients know when to play the animation (EnemyCodec sends it mod 4).
+var attack_count := PackedByteArray()
 ## Cached from stats at spawn so the hot loop doesn't read dictionaries.
 var speed := PackedFloat32Array()
 var regen := PackedFloat32Array()
@@ -98,6 +100,7 @@ func spawn(def_id: String, at: Vector3, item_stacks: Dictionary, hp_mult: float)
 		hp.append(0.0)
 		max_hp.append(0.0)
 		attack_cd.append(0.0)
+		attack_count.append(0)
 		speed.append(0.0)
 		regen.append(0.0)
 		lod_dt.append(0.0)
@@ -207,6 +210,7 @@ func step(dt: float) -> void:
 				desired = to / maxf(dist, 0.001)
 			if dist <= def.attack_range and absf(target_pos.y - p.y) < 2.0 and attack_cd[i] <= 0.0:
 				attack_cd[i] = def.attack_cooldown
+				attack_count[i] = (attack_count[i] + 1) % 256
 				Combat.deal(world, {"kind": "enemy", "id": i}, {"kind": "player", "id": best_peer}, def.damage, "physical")
 				if alive[i] == 0:
 					continue
