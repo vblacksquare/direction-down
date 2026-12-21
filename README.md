@@ -44,8 +44,11 @@ Benchmark: `--perf` prints timings every 5 s (server: enemy update, enemy bytes 
 `--bench-enemies=N` keeps exactly N enemies alive; `--invulnerable` keeps players alive;
 `--revive-after=SEC` brings dead players back while someone else is still alive.
 `--test-items=id:count,id` gives every joining player these items; `--test-effects` applies each status effect
-in turn to players and nearby enemies (`--test-effects=all` also keeps every enemy burning and slowed).
-`--autoplay` makes a normal (visible) client play like a bot, e.g. for `--write-movie` recordings.
+in turn to players and nearby enemies (`--test-effects=all` also keeps every enemy burning and slowed);
+`--test-barrier=AMOUNT[:physical|magical|any]` gives players (on joining) and enemies (on spawning) a
+barrier for a minute.
+`--autoplay` makes a normal (visible) client play like a bot, e.g. for `--write-movie` recordings;
+`--hold=action,action` keeps input actions pressed (`--hold=stat_sheet` shows the character sheet).
 
 ```bash
 godot --headless --path . -- --server --bench-enemies=300 --invulnerable --perf
@@ -53,7 +56,7 @@ godot --headless --path . -- --connect=127.0.0.1:27015 --bot
 godot --path . -- --connect=127.0.0.1:27015 --perf
 ```
 
-Controls: WASD, mouse, Space jump, Shift sprint (needs an item), LMB pistol, RMB knife, E open chest, P pause / unpause, Esc release mouse.
+Controls: WASD, mouse, Space jump, Shift sprint (needs an item), LMB pistol, RMB knife, E open chest, Tab (hold) character sheet, P pause / unpause, Esc release mouse.
 Abilities from items take Q, F, C, V, then 1–9.
 
 ## Pause and reconnect

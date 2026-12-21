@@ -166,6 +166,10 @@ func _on_welcomed(info: Dictionary) -> void:
 	# Not while recording frames for a test: the window must not take the user's mouse.
 	if not Net.has_arg("bot") and not OS.has_feature("movie"):
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+	# Test switch (--hold=action,action): keeps these actions pressed, e.g. to record held-key UI.
+	for action in Net.arg("hold", "").split(",", false):
+		if InputMap.has_action(action):
+			Input.action_press(action)
 	print("[client] joined as %s" % Net.player_name)
 
 

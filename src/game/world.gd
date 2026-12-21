@@ -99,6 +99,9 @@ func _ready() -> void:
 func setup_server(p_seed: int) -> void:
 	is_server = true
 	invulnerable = Net.has_arg("invulnerable")
+	if Net.has_arg("test-barrier"):
+		Hooks.on("enemy.spawned", func(ctx: Dictionary) -> void:
+			_give_test_barrier({"kind": "enemy", "id": ctx.enemy}))
 	run_seed = p_seed
 	rng.seed = p_seed
 	level.build(p_seed, false)
@@ -397,6 +400,15 @@ func _revive_dead(delta: float) -> void:
 		revive_player({"kind": "player", "id": p.peer_id}, by)
 
 
+## Test switch (--test-barrier=amount[:type]): players get this barrier when they join, enemies
+## when they spawn; it lasts a minute.
+func _give_test_barrier(body: Dictionary) -> void:
+	if not Net.has_arg("test-barrier"):
+		return
+	var spec := Net.arg("test-barrier")
+	Barriers.add(self, body, float(spec.get_slice(":", 0)), spec.get_slice(":", 1) if ":" in spec else "any", 60.0)
+
+
 # --- References to bodies (see Combat) ---------------------------------------
 
 ## A body reference as one int, to remember who caused an effect.
@@ -544,6 +556,7 @@ func on_killed(attacker: Dictionary, target: Dictionary, ctx: Dictionary) -> voi
 		p.alive = false
 		p.hp = 0.0
 		p.effects.clear()
+		p.clear_barriers()
 		# Announced before the hook: a handler may revive the player at once.
 		push_event(["died", p.player_name])
 		print("[server] %s died" % p.player_name)
@@ -728,6 +741,7 @@ func _c_ready() -> void:
 		var item_id := entry.get_slice(":", 0)
 		if Content.items.has(item_id):
 			give_item(np, item_id, maxi(int(entry.get_slice(":", 1)), 1))
+	_give_test_barrier({"kind": "player", "id": np.peer_id})
 	if paused:
 		_send_pause([peer])
 	else:

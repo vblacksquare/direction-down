@@ -46,7 +46,8 @@ func _on_damage_after(ctx: Dictionary) -> void:
 ```
 
 Texts are translation keys. An item `my_item` uses `ITEM_MY_ITEM_NAME`, `ITEM_MY_ITEM_DESC`,
-`ITEM_MY_ITEM_LORE`; put them into `lang/ru.json`.
+`ITEM_MY_ITEM_LORE`; put them into `lang/ru.json`. Its stat bonuses describe themselves (see
+[Stats and item texts](#stats-and-item-texts)), so `DESC` only explains behaviour and may be left out.
 
 ## Build and install
 
@@ -92,9 +93,9 @@ never checked. Private repositories are not supported.
 
 | Call | Registers |
 | --- | --- |
-| `api.stat({...})` | Stat: `id`, `default`, `min`, `max`, `percent` |
+| `api.stat({...})` | Stat: `id`, `default`, `min`, `max`, `percent`, `unit`, `flag` |
 | `api.rarity({...})` | Rarity: `id`, `color`, `weight` |
-| `api.item({...})` | Item: `id`, `rarity`, `stats` (value per copy), `enemy_allowed`, `ability` (id of the ability it grants) |
+| `api.item({...})` | Item: `id`, `rarity`, `stats` (value per copy), `values` (numbers of its behaviour), `enemy_allowed`, `ability` (id of the ability it grants) |
 | `api.enemy({...})` | Enemy: `id`, `health`, `speed`, `damage`, `attack_range`, `attack_cooldown`, `radius`, `height`, `cost`, `gold`, `min_difficulty`, `weight`, `color`, `control_resist` |
 | `api.effect({...})` | Status effect, see below |
 | `api.ability({...})` | Active ability, see below |
@@ -111,6 +112,62 @@ Once every mod is loaded, the game checks what they registered and warns in the 
 mod's id (`[mods] my_mod: item my_item: unknown field "rarty" (did you mean "rarity"?)`): fields a
 definition doesn't have, an item's stat, rarity or ability nobody registered, an effect's damage type,
 a hook nobody declared, and items, abilities and effects without a name text.
+
+## Stats and item texts
+
+A body's stats are the stat defaults, then its own values (enemy definition), then the bonus of every
+item copy, then `stats.compute` handlers, then each stat's `min`/`max`. Players and enemies use the same
+stats. The base ones: `max_health`, `health_regen`, `max_mana`, `mana_regen`, `armor`, `magic_resist`,
+`evasion`, `damage_pct`, `attack_speed_pct`, `crit_chance`, `crit_mult`, `lifesteal` (from attacks),
+`spell_lifesteal` (from everything else), `move_speed`, `move_speed_pct`, `sprint`, `extra_jumps`,
+`control_resist`.
+
+A stat is named by `STAT_<ID>`. `percent: true` shows it with `%`; `unit` puts another suffix after the
+number (a translation key such as `UNIT_PER_SECOND`, `UNIT_METRES_PER_SECOND`, `UNIT_SECONDS`, or plain
+text); `flag: true` shows "yes" / "no" instead of a number and leaves the stat out of item texts.
+
+Hold Tab in the game for the character sheet: every stat, every item with its full description for the
+copies held, every ability. Item descriptions are built from data:
+
+- each entry of `stats` becomes a line "Armor +30 (+10 per copy)";
+- `DESC` explains behaviour, with `{name}` for each entry of `values`;
+- `LORE` follows in italics.
+
+`values` maps a name to `[first copy, each further copy, unit]`. The item's code reads the same numbers,
+so the text and the behaviour cannot drift apart:
+
+```gdscript
+api.item({"id": "my_spikes", "rarity": "green", "values": {"chance": [10.0, 5.0, "%"], "damage": [8.0, 0.0]}})
+# lang/ru.json: "ITEM_MY_SPIKES_DESC": "С шансом {chance} попадание наносит ещё {damage} урона."
+# Two copies read: "С шансом 15% (+5% за копию) попадание наносит ещё 8 урона."
+
+func _on_damage_after(ctx: Dictionary) -> void:
+	var world: World = ctx.world
+	var stacks := world.ref_stacks(ctx.attacker, "my_spikes")
+	var def: ItemDef = Content.items["my_spikes"]
+	if stacks > 0 and world.rng.randf() * 100.0 < def.value("chance", stacks):
+		Combat.deal(world, ctx.attacker, ctx.target, def.value("damage", stacks), "physical", 0.0)
+```
+
+## Damage and barriers
+
+`Combat.deal(world, attacker, target, amount, type, proc, tags)` runs every hit in this order:
+`damage_pct` and crits (attacks only), `damage.before`, evasion (physical attacks only), armor or
+`magic_resist` (`pure` ignores both), barriers, health, lifesteal (`lifesteal` for attacks,
+`spell_lifesteal` for any other damage), `damage.after`.
+
+A barrier soaks up damage before health. Each body has three pools: `physical` and `magical` take only
+their own type, `any` takes every type, pure included; a hit goes to its own pool first, then to `any`.
+Adding to a pool stacks the amount and keeps the longer time. Players see their barrier over the health bar.
+
+```gdscript
+Barriers.add(world, target, 50.0)                    # "any", 10 s
+Barriers.add(world, target, 30.0, "magical", 5.0)
+Barriers.amount(world, target)                       # all pools; or pass a type
+```
+
+`damage.after` reports `absorbed` (the barriers' part); `amount` is still the whole hit. `barrier.add`
+can change or cancel a barrier before it is given.
 
 ## Status effects
 
@@ -230,7 +287,7 @@ handlers, so one of them can still revive.
 | Event | Context |
 | --- | --- |
 | `damage.before` | `world, attacker, target, amount, type ("physical"/"magical"/"pure"), proc, tags, crits, cancel` |
-| `damage.after` | same, plus `killed`, `evaded`; `amount` is final |
+| `damage.after` | same, plus `killed`, `evaded`, `absorbed` (taken by barriers); `amount` is final, barriers' part included |
 | `enemy.spawned` | `world, enemy (slot), def_id, items` |
 | `enemy.killed` | `world, attacker, enemy, def_id, tags, position` |
 | `player.died` | `world, player, attacker` |
@@ -245,6 +302,7 @@ handlers, so one of them can still revive.
 | `effect.apply` | `world, source, target, effect, duration, power, stacks, cancel` |
 | `effect.tick` | `world, target, effect, stacks, damage, cancel` (damage over time) |
 | `effect.expire` | `world, target, effect`; not emitted when the body dies |
+| `barrier.add` | `world, target, type ("physical"/"magical"/"any"), amount, duration, cancel` |
 <!-- hooks:end -->
 
 `proc > 0` marks a real attack (can crit and trigger on-hit items). Deal extra damage from item effects with
