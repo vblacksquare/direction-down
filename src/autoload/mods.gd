@@ -19,6 +19,10 @@ var discovered: Array[ModInfo] = []
 var loaded: Array[ModInfo] = []
 ## .pck file table of each external mod, by id.
 var packs: Dictionary = {}
+## Problems found in the loaded mods, one line each, starting with the mod's id (see ModCheck).
+var problems: Array[String] = []
+## [mod id, event] of every api.on(), checked once all mods are loaded.
+var subscriptions: Array = []
 var side := ""
 var _instances: Array[ModBase] = []
 
@@ -37,6 +41,8 @@ func load_all(p_side: String) -> void:
 	side = p_side
 	discovered.clear()
 	packs.clear()
+	problems.clear()
+	subscriptions.clear()
 	var by_id: Dictionary = {}
 	for info in _discover_builtin():
 		by_id[info.id] = info
@@ -50,7 +56,25 @@ func load_all(p_side: String) -> void:
 	var running := discovered.filter(func(m: ModInfo) -> bool: return _should_run(m) and _mount(m))
 	for info: ModInfo in running:
 		_activate(info)
+	check()
 	print("[mods] side=%s loaded: %s" % [side, ", ".join(loaded.map(func(m: ModInfo) -> String: return m.signature()))])
+	if not problems.is_empty():
+		print("[mods] %d problem(s) in mods, see the warnings" % problems.size())
+
+
+## Checks everything the loaded mods registered (ModCheck); returns `problems`.
+func check() -> Array[String]:
+	for text in ModCheck.run(subscriptions):
+		report(text)
+	return problems
+
+
+## Records a problem of a mod and warns about it, once.
+func report(text: String) -> void:
+	if text in problems:
+		return
+	problems.append(text)
+	push_warning("[mods] " + text)
 
 
 func find(id: String) -> ModInfo:

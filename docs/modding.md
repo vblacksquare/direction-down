@@ -99,8 +99,18 @@ never checked. Private repositories are not supported.
 | `api.effect({...})` | Status effect, see below |
 | `api.ability({...})` | Active ability, see below |
 | `api.on(event, callable, priority)` | Hook handler; lower priority runs first |
+| `api.off(event, callable)` | Removes a handler |
+| `api.declare(event, description)` | A hook of your own for other mods to subscribe to; emit it with `Hooks.emit(event, ctx)` |
 
-Registering an existing id replaces it.
+Registering an existing id replaces it: that is how a mod changes base content, and the log says so
+(`[content] item knee_pads from core replaced by my_mod`). To change a single value, edit the definition,
+e.g. `Content.items["knee_pads"].stats["move_speed_pct"] = 10.0` (core is loaded before any mod); to change
+behaviour, prefer a hook, so that several mods can change the same thing.
+
+Once every mod is loaded, the game checks what they registered and warns in the log, starting with the
+mod's id (`[mods] my_mod: item my_item: unknown field "rarty" (did you mean "rarity"?)`): fields a
+definition doesn't have, an item's stat, rarity or ability nobody registered, an effect's damage type,
+a hook nobody declared, and items, abilities and effects without a name text.
 
 ## Status effects
 
