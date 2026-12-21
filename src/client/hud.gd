@@ -18,13 +18,12 @@ var _run_over_until := 0.0
 
 func _ready() -> void:
 	var root := Control.new()
-	root.set_anchors_preset(Control.PRESET_FULL_RECT)
 	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(root)
+	root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 
 	var bottom_left := VBoxContainer.new()
-	bottom_left.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
-	bottom_left.position = Vector2(24, -96)
+	UiUtil.place(bottom_left, Control.PRESET_BOTTOM_LEFT, Vector2(24, -96))
 	bottom_left.custom_minimum_size = Vector2(320, 0)
 	root.add_child(bottom_left)
 	_hp_bar = _bar(Color(0.85, 0.15, 0.2), 22)
@@ -38,14 +37,12 @@ func _ready() -> void:
 	bottom_left.add_child(_mana_bar)
 
 	_gold_label = _label(28)
-	_gold_label.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
-	_gold_label.position = Vector2(-160, -70)
+	UiUtil.place(_gold_label, Control.PRESET_BOTTOM_RIGHT, Vector2(-160, -70))
 	_gold_label.modulate = Color(1.0, 0.85, 0.3)
 	root.add_child(_gold_label)
 
 	var top_right := VBoxContainer.new()
-	top_right.set_anchors_preset(Control.PRESET_TOP_RIGHT)
-	top_right.position = Vector2(-260, 20)
+	UiUtil.place(top_right, Control.PRESET_TOP_RIGHT, Vector2(-260, 20))
 	top_right.custom_minimum_size = Vector2(240, 0)
 	root.add_child(top_right)
 	_timer_label = _label(30)
@@ -58,28 +55,24 @@ func _ready() -> void:
 	top_right.add_child(_items_box)
 
 	_toasts = VBoxContainer.new()
-	_toasts.set_anchors_preset(Control.PRESET_CENTER_TOP)
-	_toasts.position = Vector2(-300, 80)
+	UiUtil.place(_toasts, Control.PRESET_CENTER_TOP, Vector2(-300, 80))
 	_toasts.custom_minimum_size = Vector2(600, 0)
 	root.add_child(_toasts)
 
 	var crosshair := _label(22)
 	crosshair.text = "+"
-	crosshair.set_anchors_preset(Control.PRESET_CENTER)
-	crosshair.position = Vector2(-7, -16)
+	UiUtil.place(crosshair, Control.PRESET_CENTER, Vector2(-7, -16))
 	crosshair.modulate = Palette.PLAYER_NEON
 	root.add_child(crosshair)
 
 	_hint = _label(18)
-	_hint.set_anchors_preset(Control.PRESET_CENTER)
-	_hint.position = Vector2(-150, 40)
+	UiUtil.place(_hint, Control.PRESET_CENTER, Vector2(-150, 40))
 	_hint.custom_minimum_size = Vector2(300, 0)
 	_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	root.add_child(_hint)
 
 	_center = _label(40)
-	_center.set_anchors_preset(Control.PRESET_CENTER)
-	_center.position = Vector2(-400, -120)
+	UiUtil.place(_center, Control.PRESET_CENTER, Vector2(-400, -120))
 	_center.custom_minimum_size = Vector2(800, 0)
 	_center.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	root.add_child(_center)
