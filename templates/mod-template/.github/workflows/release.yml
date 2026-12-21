@@ -1,0 +1,44 @@
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+env:
+  GODOT_VERSION: 4.8-stable
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Check that the tag matches mod.json
+        run: |
+          version=$(jq -r .version mod.json)
+          if [ "v$version" != "$GITHUB_REF_NAME" ]; then
+            echo "::error::tag $GITHUB_REF_NAME does not match version $version in mod.json"
+            exit 1
+          fi
+          echo "MOD_ID=$(jq -r .id mod.json)" >> "$GITHUB_ENV"
+
+      - name: Download Godot
+        run: |
+          name="Godot_v${GODOT_VERSION}_linux.x86_64"
+          curl -fsSL -o "$RUNNER_TEMP/godot.zip" \
+            "https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}/${name}.zip"
+          unzip -q "$RUNNER_TEMP/godot.zip" -d "$RUNNER_TEMP"
+          echo "GODOT=$RUNNER_TEMP/$name" >> "$GITHUB_ENV"
+
+      - name: Build the pack
+        run: |
+          "$GODOT" --headless --script tools/pack_mod.gd -- "$PWD" "$RUNNER_TEMP/dist"
+          test -f "$RUNNER_TEMP/dist/$MOD_ID.pck"
+
+      - name: Publish the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "$GITHUB_REF_NAME" "$RUNNER_TEMP/dist/$MOD_ID.pck" --verify-tag --generate-notes

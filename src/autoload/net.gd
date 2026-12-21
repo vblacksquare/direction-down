@@ -5,12 +5,15 @@ extends Node
 ## Arguments go after "--", as --key=value or --flag:
 ##   --server --port=27015 --max-players=8 --seed=123 --max-enemies=300 --local
 ##   --connect=127.0.0.1:27015 --name=Denis --bot --quit-after-sec=60 --mods-dir=/path
+##   --config=/path/server.cfg --mods-cfg=/path/mods.cfg --mod-set=id,id --accept-mods
+##   --mods-api=http://127.0.0.1:8000 (instead of https://api.github.com) --menu=mods
 
-const PROTOCOL := 1
+const PROTOCOL := 2
 const DEFAULT_PORT := 27015
 
 signal welcomed(info: Dictionary)
-signal rejected(reason: String)
+## details is filled for REJECT_MODS: {"required": ["id@version"], "modpack": [entry]}.
+signal rejected(reason: String, details: Dictionary)
 signal connection_failed
 signal server_lost
 ## Server only: a peer passed the handshake / disconnected after passing it.
@@ -78,6 +81,9 @@ func launch_local_server(port: int) -> bool:
 	if OS.has_feature("editor"):
 		a.append_array(["--path", ProjectSettings.globalize_path("res://")])
 	a.append_array(["--headless", "--", "--server", "--local", "--port=%d" % port])
+	for key in ["mods-dir", "mods-cfg", "mod-set", "config"]:
+		if has_arg(key):
+			a.append("--%s=%s" % [key, arg(key)])
 	local_server_pid = OS.create_process(exe, a)
 	return local_server_pid > 0
 
@@ -86,6 +92,22 @@ func stop_local_server() -> void:
 	if local_server_pid > 0:
 		OS.kill(local_server_pid)
 		local_server_pid = -1
+
+
+## Starts a new client process with the same arguments plus `overrides`; the caller then quits.
+## Needed because mounted mod packs cannot be unmounted or reloaded.
+func restart_client(overrides: Dictionary) -> bool:
+	var a := PackedStringArray()
+	if OS.has_feature("editor"):
+		a.append_array(["--path", ProjectSettings.globalize_path("res://")])
+	if DisplayServer.get_name() == "headless":
+		a.append("--headless")
+	a.append("--")
+	var merged := args.duplicate()
+	merged.merge(overrides, true)
+	for key: String in merged:
+		a.append("--%s=%s" % [key, merged[key]])
+	return OS.create_process(OS.get_executable_path(), a) > 0
 
 
 # --- Handshake -------------------------------------------------------------
@@ -112,6 +134,7 @@ func _c_hello(protocol: int, p_name: String, mod_signature: Array) -> void:
 		return
 	var peer := multiplayer.get_remote_sender_id()
 	var reason := ""
+	var details := {}
 	if protocol != PROTOCOL:
 		reason = "REJECT_PROTOCOL"
 	else:
@@ -120,11 +143,12 @@ func _c_hello(protocol: int, p_name: String, mod_signature: Array) -> void:
 		var extra := mod_signature.filter(func(s: Variant) -> bool: return s not in ours)
 		if not missing.is_empty() or not extra.is_empty():
 			reason = "REJECT_MODS|%s|%s" % [", ".join(missing), ", ".join(extra)]
+			details = {"required": ours, "modpack": server_info.get("modpack", [])}
 	if reason != "":
 		print("[net] rejected peer %d: %s" % [peer, reason])
-		_s_reject.rpc_id(peer, reason)
+		_s_reject.rpc_id(peer, reason, details)
 		get_tree().create_timer(0.5).timeout.connect(func() -> void:
-			if multiplayer.multiplayer_peer:
+			if multiplayer.multiplayer_peer and peer in multiplayer.get_peers():
 				multiplayer.multiplayer_peer.disconnect_peer(peer))
 		return
 	var pname := _unique_name(p_name.strip_edges().left(24))
@@ -140,8 +164,8 @@ func _s_welcome(info: Dictionary) -> void:
 
 
 @rpc("authority", "reliable")
-func _s_reject(reason: String) -> void:
-	rejected.emit(reason)
+func _s_reject(reason: String, details: Dictionary) -> void:
+	rejected.emit(reason, details)
 
 
 func _unique_name(wanted: String) -> String:

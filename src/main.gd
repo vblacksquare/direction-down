@@ -55,6 +55,11 @@ func _process(_delta: float) -> void:
 func _run_server() -> void:
 	Engine.max_fps = 120
 	Mods.load_all("server")
+	var modpack := _load_modpack()
+	if modpack.error != "":
+		printerr("[server] %s" % modpack.error)
+		get_tree().quit(1)
+		return
 	var port := int(Net.arg("port", str(Net.DEFAULT_PORT)))
 	var run_seed := int(Net.arg("seed", str(randi())))
 	var err := Net.start_server(port, int(Net.arg("max-players", "8")))
@@ -62,12 +67,34 @@ func _run_server() -> void:
 		printerr("[server] cannot listen on port %d: %s" % [port, error_string(err)])
 		get_tree().quit(1)
 		return
-	Net.server_info = {"seed": run_seed}
+	Net.server_info = {"seed": run_seed, "modpack": modpack.mods}
 	world = World.new()
 	world.name = "World"
 	add_child(world)
 	world.setup_server(run_seed)
 	print("[server] listening on %d, seed %d" % [port, run_seed])
+
+
+## The modpack must describe what this server actually runs, or clients cannot match it.
+func _load_modpack() -> Dictionary:
+	var result := Modpack.load_config(Modpack.config_path())
+	if result.error != "":
+		return result
+	for entry: Dictionary in result.mods:
+		if entry.side == "client":
+			continue
+		var info := Mods.find(entry.id)
+		if info == null or not Mods.is_loaded(entry.id):
+			result.error = "modpack mod '%s' is not installed or is disabled; put %s.pck into %s" % [
+				entry.id, entry.id, Mods.external_dir()]
+		elif info.side != entry.side:
+			result.error = "modpack mod '%s': side is '%s' in server.cfg but '%s' in mod.json" % [
+				entry.id, entry.side, info.side]
+	var listed: Array = result.mods.map(func(e: Dictionary) -> String: return e.id)
+	for info in Mods.loaded:
+		if info.side == "both" and not info.builtin and info.id not in listed:
+			print("[server] warning: '%s' is not in the modpack, clients cannot download it" % info.id)
+	return result
 
 
 # --- Client ------------------------------------------------------------------
@@ -84,6 +111,8 @@ func _show_menu() -> void:
 		menu.connect_requested.connect(func(pname: String, address: String) -> void:
 			Net.player_name = pname
 			_connect(address))
+		if Net.arg("menu") == "mods":
+			menu.open_mods()
 	menu.get_parent().visible = true
 
 
@@ -139,16 +168,72 @@ func _on_welcomed(info: Dictionary) -> void:
 	print("[client] joined as %s" % Net.player_name)
 
 
-func _on_rejected(reason: String) -> void:
+func _on_rejected(reason: String, details: Dictionary) -> void:
+	# Leave now: the server kicks us shortly, which would look like a lost connection.
+	Net.disconnect_from_server.call_deferred()
 	var parts := reason.split("|")
 	var text := tr(parts[0])
 	if parts.size() == 3:
 		text = text % [parts[1], parts[2]]
 	print("[client] rejected: %s" % text)
-	if menu:
-		menu.set_status(tr("MENU_REJECTED") % text)
-	elif Net.has_arg("bot"):
+	if parts[0] == "REJECT_MODS" and _offer_mods(details):
+		return
+	if Net.has_arg("bot"):
 		get_tree().quit(2)
+		return
+	_show_menu()
+	menu.set_status(tr("MENU_REJECTED") % text)
+
+
+## Handles a mod mismatch. Returns false if there is nothing to offer.
+func _offer_mods(details: Dictionary) -> bool:
+	var plan := Modpack.plan(details.get("required", []), details.get("modpack", []))
+	var same_set := Net.has_arg("mod-set") and Net.arg("mod-set") == ",".join(plan.mod_set)
+	if plan.missing.is_empty() and plan.download.is_empty() and same_set:
+		return false  # Already restarted with this set: restarting again would loop.
+	if not Net.has_arg("bot"):
+		_show_menu()
+		menu.set_status("")
+		var dialog := menu.open_join_dialog(plan)
+		dialog.confirmed.connect(_apply_mods.bind(plan, dialog))
+		return true
+	for entry: Dictionary in plan.download:
+		print("[client] server needs %s@%s from %s" % [entry.id, entry.version, entry.repo])
+	if not plan.missing.is_empty():
+		print("[client] cannot get: %s" % ", ".join(plan.missing))
+		return false
+	if not Net.has_arg("accept-mods"):
+		print("[client] pass --accept-mods to download")
+		return false
+	_apply_mods(plan, null)
+	return true
+
+
+## Downloads what is missing, then restarts the client into the server's mod set.
+func _apply_mods(plan: Dictionary, dialog: JoinModsDialog) -> void:
+	if not plan.download.is_empty():
+		var downloader := ModDownloader.new()
+		add_child(downloader)
+		if dialog:
+			downloader.progress.connect(dialog.show_progress)
+		var errors := await downloader.download(plan.download)
+		downloader.queue_free()
+		if not errors.is_empty():
+			for line in errors:
+				print("[client] download failed: %s" % line)
+			if dialog:
+				dialog.show_failure(errors)
+			else:
+				get_tree().quit(2)
+			return
+	print("[client] restarting with mods: %s" % ",".join(plan.mod_set))
+	if not Net.restart_client({"connect": _address, "name": Net.player_name, "mod-set": ",".join(plan.mod_set)}):
+		if dialog:
+			dialog.show_failure(PackedStringArray([tr("JOIN_MODS_RESTART_FAILED")]))
+		else:
+			get_tree().quit(2)
+		return
+	get_tree().quit()
 
 
 func _on_server_lost() -> void:

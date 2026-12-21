@@ -1,5 +1,9 @@
 extends SceneTree
 ## Packs a mod folder into <id>.pck, mounted by the game at res://mods/<id>/.
+## Files under <mod folder>/overrides/ go to res://<path> instead and replace game files.
+## Repository files (tools/, build/, project.godot, *.md, LICENSE, hidden files) are left out.
+##
+## This file is copied to templates/mod-template/tools/; keep both copies identical.
 ##
 ## Usage:
 ##   godot --headless --path . --script res://tools/pack_mod.gd -- <mod folder> <output folder>
@@ -30,7 +34,10 @@ func _init() -> void:
 		return
 	var files := _list(src, "")
 	for rel in files:
-		packer.add_file("res://mods/%s/%s" % [id, rel], src.path_join(rel))
+		var target := "res://mods/%s/%s" % [id, rel]
+		if rel.begins_with("overrides/"):
+			target = "res://" + rel.trim_prefix("overrides/")
+		packer.add_file(target, src.path_join(rel))
 	packer.flush()
 	print("packed %d files into %s" % [files.size(), out])
 	quit(0)
@@ -46,9 +53,13 @@ func _list(root: String, rel: String) -> PackedStringArray:
 	var out := PackedStringArray()
 	var d := DirAccess.open(root.path_join(rel))
 	for f in d.get_files():
-		if not f.begins_with("."):
+		if not f.begins_with(".") and not _is_repo_file(rel, f):
 			out.append(rel.path_join(f) if rel != "" else f)
 	for sub in d.get_directories():
-		if not sub.begins_with("."):
+		if not sub.begins_with(".") and not (rel == "" and sub in ["tools", "build"]):
 			out.append_array(_list(root, rel.path_join(sub) if rel != "" else sub))
 	return out
+
+
+func _is_repo_file(rel: String, file: String) -> bool:
+	return rel == "" and (file in ["project.godot", "LICENSE"] or file.get_extension() == "md")

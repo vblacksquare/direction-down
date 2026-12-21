@@ -1,0 +1,17 @@
+class_name HookList
+## Every hook the game emits, with its context keys (markdown). After editing run:
+##   godot --headless --path . --script res://tools/gen_hook_docs.gd
+
+
+static func declare_all() -> void:
+	Hooks.declare("damage.before", '`world, attacker, target, amount, type ("physical"/"magical"/"pure"), proc, tags, crits, cancel`')
+	Hooks.declare("damage.after", "same, plus `killed`, `evaded`; `amount` is final")
+	Hooks.declare("enemy.spawned", "`world, enemy (slot), def_id, items`")
+	Hooks.declare("enemy.killed", "`world, attacker, enemy, def_id, tags, position`")
+	Hooks.declare("player.died", "`world, player, attacker`")
+	Hooks.declare("item.picked", "`world, player, item, count`")
+	Hooks.declare("stats.compute", "`stats` (mutable), `base`, `items`")
+	Hooks.declare("difficulty.compute", "`world, time, players, value`")
+	Hooks.declare("director.rate", "`world, rate`")
+	Hooks.declare("director.spawn", "`world, enemy, position, items, hp_mult, cancel`")
+	Hooks.declare("chest.roll", "`world, tier, rarities` (weights), `item` (set to force)")

@@ -1,7 +1,7 @@
 class_name PckReader
 extends RefCounted
 ## Reads the file table of a .pck without mounting it (Godot cannot unmount a pack).
-## Used to read mod.json before deciding whether and when to mount the pack.
+## Used to read mod.json, to find mods that replace the same file and to check downloads.
 
 const MAGIC := 0x43504447  # "GDPC"
 const DIR_ENCRYPTED := 1
@@ -62,3 +62,8 @@ func mod_info(id: String) -> ModInfo:
 		return null
 	return ModInfo.from_json(read_text(json_path), json_path)
 
+
+## Files whose replacement matters to other mods (engine export metadata does not).
+func content_paths() -> Array:
+	return files.keys().filter(func(p: String) -> bool:
+		return not p.begins_with("res://.godot/") and p != "res://project.binary")
