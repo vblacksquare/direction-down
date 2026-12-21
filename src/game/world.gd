@@ -926,7 +926,7 @@ func _client_event(e: Array) -> void:
 			if e[1] == me and hud:
 				var def: ItemDef = Content.items.get(e[2])
 				if def:
-					hud.toast(tr("HUD_PICKED") % tr(def.name_key), Content.rarity_color(def.rarity))
+					hud.pickup(def)
 			if e[1] == me:
 				print("[client] picked up %s" % e[2])
 		"msg":

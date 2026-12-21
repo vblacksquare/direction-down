@@ -10,7 +10,12 @@ my_mod/
   mod.json
   main.gd
   lang/ru.json
+  icons/          optional: <item or ability id>.svg (or .png)
 ```
+
+Icons are drawn white on a transparent background (an SVG with `stroke="#fff"` on a 24×24 view box
+works best): the HUD tints them in the item's rarity colour or the ability's colour. An item or ability
+without an icon shows the first letters of its name instead.
 
 `mod.json`:
 

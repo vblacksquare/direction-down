@@ -105,7 +105,7 @@ func _register_enemies() -> void:
 	api.enemy({
 		"id": "crawler",
 		"health": 40.0,
-		"speed": 6.0,
+		"speed": 4.0,
 		"damage": 6.0,
 		"attack_range": 1.5,
 		"attack_cooldown": 0.9,

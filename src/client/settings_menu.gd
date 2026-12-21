@@ -46,7 +46,7 @@ func _keys() -> void:
 	_status = add_text(tr("SETTINGS_KEYS_HINT"), Color(1.0, 1.0, 1.0, 0.6))
 	for action in InputSetup.rebindable():
 		body.add_child(_key_row(action))
-	_header("SETTINGS_ABILITIES", 18)
+	_header("SETTINGS_ABILITIES", 15)
 	if AbilityBinds.order.is_empty():
 		add_text(tr("SETTINGS_NO_ABILITIES"), Color(1.0, 1.0, 1.0, 0.6))
 	for action in AbilityBinds.actions():
@@ -151,12 +151,11 @@ func _reset() -> void:
 	_refresh()
 
 
-func _header(key: String, size: int = 22) -> void:
-	var label := Label.new()
-	label.text = tr(key)
-	label.add_theme_font_size_override("font_size", size)
-	label.modulate = Palette.PLAYER_NEON
-	body.add_child(label)
+func _header(key: String, size: int = 18) -> void:
+	var gap := Control.new()
+	gap.custom_minimum_size = Vector2(0, 10)
+	body.add_child(gap)
+	body.add_child(UiTheme.heading(tr(key), size))
 
 
 ## Room for the scroll bar at the end of a row.

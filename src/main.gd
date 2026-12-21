@@ -25,6 +25,7 @@ func _ready() -> void:
 	if Net.has_arg("server"):
 		_run_server()
 		return
+	UiTheme.install()
 	Settings.load_file()
 	Settings.apply()
 	InputSetup.apply()

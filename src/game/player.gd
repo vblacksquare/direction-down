@@ -604,12 +604,15 @@ func _build_visual() -> void:
 	visual.add_child(stripe)
 	if not is_local:
 		var label := Label3D.new()
-		label.text = player_name
+		label.text = player_name.to_upper()
 		label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 		label.no_depth_test = true
 		label.pixel_size = 0.004
-		label.font_size = 48
-		label.outline_size = 8
+		label.font = HudStyle.font(600)
+		label.font_size = 40
+		label.outline_size = 7
+		label.outline_modulate = Color(0.01, 0.02, 0.06, 0.85)
+		label.modulate = Palette.PLAYER_NEON.lightened(0.4)
 		label.position.y = 2.2
 		visual.add_child(label)
 
