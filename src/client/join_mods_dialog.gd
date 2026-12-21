@@ -1,0 +1,43 @@
+class_name JoinModsDialog
+extends Modal
+## Shown when the server's mods differ: lists what will be downloaded and from where,
+## and asks before doing anything.
+
+signal confirmed
+
+## Result of Modpack.plan().
+var plan: Dictionary
+
+
+func _ready() -> void:
+	build("JOIN_MODS_TITLE")
+	if not plan.missing.is_empty():
+		add_text(tr("JOIN_MODS_MISSING") % ", ".join(plan.missing), Palette.DANGER)
+		add_button("JOIN_MODS_CLOSE", queue_free)
+		return
+	if not plan.download.is_empty():
+		add_text(tr("JOIN_MODS_DOWNLOAD"))
+		for entry: Dictionary in plan.download:
+			add_text(tr("JOIN_MODS_ENTRY") % [entry.id, entry.version, entry.repo], Palette.PLAYER_NEON)
+	if not plan.enable.is_empty():
+		add_text(tr("JOIN_MODS_ENABLE") % ", ".join(plan.enable))
+	if not plan.disable.is_empty():
+		add_text(tr("JOIN_MODS_DISABLE") % ", ".join(plan.disable))
+	add_text(tr("JOIN_MODS_RESTART_NOTE"))
+	add_button("JOIN_MODS_RESTART" if plan.download.is_empty() else "JOIN_MODS_CONFIRM", func() -> void:
+		Modal.clear(buttons)
+		confirmed.emit())
+	add_button("JOIN_MODS_CANCEL", queue_free)
+
+
+func show_progress(text: String) -> void:
+	add_text(text)
+
+
+func show_failure(errors: PackedStringArray) -> void:
+	Modal.clear(body)
+	Modal.clear(buttons)
+	add_text(tr("JOIN_MODS_FAILED"), Palette.DANGER)
+	for line in errors:
+		add_text(line)
+	add_button("JOIN_MODS_CLOSE", queue_free)

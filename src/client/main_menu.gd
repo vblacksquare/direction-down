@@ -48,9 +48,7 @@ func _ready() -> void:
 	row.add_child(_button("MENU_CONNECT", func() -> void: connect_requested.emit(_name.text, _address.text)))
 	box.add_child(row)
 
-	var mods := _button("MENU_MODS", func() -> void: pass)
-	mods.disabled = true
-	box.add_child(mods)
+	box.add_child(_button("MENU_MODS", open_mods))
 	var settings := _button("MENU_SETTINGS", func() -> void: pass)
 	settings.disabled = true
 	box.add_child(settings)
@@ -60,6 +58,17 @@ func _ready() -> void:
 	_status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_status.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	box.add_child(_status)
+
+
+func open_mods() -> void:
+	add_child(ModsMenu.new())
+
+
+func open_join_dialog(plan: Dictionary) -> JoinModsDialog:
+	var dialog := JoinModsDialog.new()
+	dialog.plan = plan
+	add_child(dialog)
+	return dialog
 
 
 func set_status(text: String) -> void:

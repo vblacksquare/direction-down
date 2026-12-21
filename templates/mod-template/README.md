@@ -1,0 +1,33 @@
+# My Mod
+
+A mod for Direction Down. The API and the list of hooks are in the game's `docs/modding.md`.
+
+## Start
+
+1. Copy this folder into a new public GitHub repository (including `.github/`).
+2. In `mod.json` set your `id` (lowercase letters, digits, `_`), `name`, `author` and `side`
+   (`both` for gameplay, `server`, or `client` for visuals and UI).
+3. Write the mod in `main.gd`; texts go to `lang/ru.json`.
+
+## Try it locally
+
+```bash
+godot --headless --script tools/pack_mod.gd -- "$PWD" "$PWD/build"
+```
+
+Copy `build/<id>.pck` into the game's `mods/` folder and restart the game.
+
+## Release
+
+Set `version` in `mod.json`, commit, then push a tag with the same number:
+
+```bash
+git tag v1.0.0
+git push origin v1.0.0
+```
+
+The workflow builds `<id>.pck` and attaches it to the release. A server adds it to `server.cfg`:
+
+```json
+{"id": "my_mod", "repo": "owner/repo@v1.0.0", "side": "both"}
+```

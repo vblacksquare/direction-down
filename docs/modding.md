@@ -55,8 +55,38 @@ godot --headless --path . --script res://tools/pack_mod.gd -- mods_src/example_s
 ```
 
 Packs go into the `mods/` folder next to the game executable (`build/mods/` when running from the project).
-A pack can also replace any game file: the mod lower in the load order wins. Load order and disabled mods
-are stored in `user://mods.cfg` (`[mods] order=[...] disabled=[...]`); `core` always loads first.
+Files under `overrides/` in the mod folder replace game files (`overrides/src/x.gd` → `res://src/x.gd`).
+
+Load order and disabled mods are set in the "Моды" menu and stored in `user://mods.cfg`
+(`[mods] order=[...] disabled=[...]`); `core` always loads first, the mod lower in the order wins.
+Changes apply on restart. The menu warns when two enabled packs contain the same file: it reads each
+pack's file table without mounting it, so no manifest is needed.
+
+## Publish and share with a server
+
+Start from [`templates/mod-template/`](../templates/mod-template/README.md): pushing a tag builds
+`<id>.pck` and attaches it to a GitHub release.
+
+A server lists its modpack in `server.cfg`, next to the server executable (`build/server.cfg` when running
+from the project, or `--config=PATH`):
+
+```json
+{
+	"version": 1,
+	"modpack": [
+		{"id": "my_mod", "repo": "owner/repo@v1.0.0", "side": "both"}
+	]
+}
+```
+
+The server does not download anything itself: put the same packs into its `mods/` folder. It refuses to
+start if a listed `server` or `both` mod is not loaded.
+
+A joining client must run exactly the server's `both` mods (`id@version`). If it does not, the game lists
+the repositories and, after the player confirms, downloads `<id>.pck` from the release with that tag into
+the client's `mods/` folder (replacing another version of the same mod), then restarts the client and
+connects again. Other `both` mods are switched off for that session only (`--mod-set`). `client` mods are
+never checked. Private repositories are not supported.
 
 ## API (`api`)
 
@@ -135,6 +165,7 @@ All run on the server. Handlers receive one dictionary and may change it; `ctx.c
 Bodies are referenced as `{"kind": "player" | "enemy", "id": int}` (an attacker or effect source may also
 be `{"kind": "none"}`); use `World.ref_stats/ref_stacks/ref_pos/ref_heal`.
 
+<!-- hooks:begin -->
 | Event | Context |
 | --- | --- |
 | `damage.before` | `world, attacker, target, amount, type ("physical"/"magical"/"pure"), proc, tags, crits, cancel` |
@@ -151,12 +182,10 @@ be `{"kind": "none"}`); use `World.ref_stats/ref_stacks/ref_pos/ref_heal`.
 | `effect.apply` | `world, source, target, effect, duration, power, stacks, cancel` |
 | `effect.tick` | `world, target, effect, stacks, damage, cancel` (damage over time) |
 | `effect.expire` | `world, target, effect`; not emitted when the body dies |
+<!-- hooks:end -->
 
 `proc > 0` marks a real attack (can crit and trigger on-hit items). Deal extra damage from item effects with
 `Combat.deal(world, attacker, target, amount, type, 0.0)` so effects don't trigger each other forever.
 
-This table is maintained by hand for now; generating it from code is planned.
-
-## Not yet
-
-Downloading mods from GitHub Releases on join, the mods menu, conflict warnings, a template repository.
+The table is generated from the `Hooks.declare(...)` calls (`src/shared/hook_list.gd`):
+`godot --headless --path . --script res://tools/gen_hook_docs.gd`.

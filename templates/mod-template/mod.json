@@ -1,0 +1,9 @@
+{
+	"id": "my_mod",
+	"name": "My Mod",
+	"version": "1.0.0",
+	"author": "you",
+	"side": "both",
+	"entry": "main.gd",
+	"languages": ["ru"]
+}
