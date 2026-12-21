@@ -11,8 +11,13 @@ extends Node
 ## event name -> Array of [priority, order, Callable], kept sorted.
 var _handlers: Dictionary = {}
 var _order := 0
-## event name -> description, for generated docs (see tools/gen_hook_docs.gd later).
+## event name -> description of the context; docs/modding.md is generated from the declare() calls
+## by tools/gen_hook_docs.gd.
 var declared: Dictionary = {}
+
+
+func _ready() -> void:
+	HookList.declare_all()
 
 
 func declare(event: String, description: String) -> void:

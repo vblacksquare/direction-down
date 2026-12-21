@@ -2,7 +2,8 @@ class_name Combat
 ## Damage pipeline, the same for players and enemies (server only).
 ##
 ## A reference to a body is {"kind": "player" | "enemy", "id": int}
-## (peer id for players, slot index for enemies).
+## (peer id for players, slot index for enemies). The attacker may also be {"kind": "none"}
+## (damage left behind by a body that no longer exists).
 ##
 ## proc > 0 marks a real attack: it can crit, be evaded and trigger on-hit items.
 ## Item effects deal their extra damage with proc = 0 so they don't trigger each other endlessly.
@@ -10,7 +11,7 @@ class_name Combat
 
 static func deal(world: World, attacker: Dictionary, target: Dictionary, amount: float, dtype: String,
 		proc: float = 1.0, tags: Dictionary = {}) -> Dictionary:
-	if not world.ref_alive(target):
+	if not world.ref_alive(target) or world.ref_invulnerable(target):
 		return {}
 	var a_stats: Dictionary = world.ref_stats(attacker)
 	var t_stats: Dictionary = world.ref_stats(target)
@@ -40,7 +41,7 @@ static func deal(world: World, attacker: Dictionary, target: Dictionary, amount:
 
 	match ctx.type:
 		"physical":
-			ctx.amount *= 1.0 - StatBlock.armor_reduction(float(t_stats.get("armor", 0.0)))
+			ctx.amount *= 1.0 - StatBlock.armor_reduction(float(t_stats.get("armor", 0.0)) + world.ref_effect_armor(target))
 		"magical":
 			ctx.amount *= 1.0 - float(t_stats.get("magic_resist", 0.0)) / 100.0
 		_:
@@ -49,8 +50,11 @@ static func deal(world: World, attacker: Dictionary, target: Dictionary, amount:
 	ctx.killed = world.ref_apply_damage(target, ctx.amount)
 
 	var attacker_peer: int = attacker.id if attacker.kind == "player" else 0
-	world.push_event(["dmg", world.ref_pos(target), ctx.amount, ctx.crits, attacker_peer,
-		target.id if target.kind == "enemy" else -1, ctx.type])
+	# Damage over time ticks on many bodies at once: only a few of its numbers are sent.
+	var dot: bool = ctx.tags.get("dot", false)
+	if not dot or world.take_dot_number():
+		world.push_event(["dmg", world.ref_pos(target), ctx.amount, ctx.crits, attacker_peer,
+			target.id if target.kind == "enemy" else -1, "dot" if dot else ctx.type])
 
 	var lifesteal := float(a_stats.get("lifesteal", 0.0))
 	if lifesteal > 0.0 and world.ref_alive(attacker):

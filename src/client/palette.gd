@@ -22,24 +22,78 @@ const CHEST := Color(0.16, 0.16, 0.2)
 static var _cache: Dictionary = {}
 
 
-static func solid(color: Color) -> StandardMaterial3D:
-	var key := "s" + color.to_html()
+const TOON := preload("res://src/client/toon.gdshader")
+const GHOST := preload("res://src/client/ghost.gdshader")
+const BLADE := preload("res://src/client/blade.gdshader")
+const OUTLINE := preload("res://src/client/outline.gdshader")
+
+
+## A cel-shaded material (see toon.gdshader) of a flat colour; vertex_color multiplies it by the mesh's
+## vertex colours (baked occlusion, dirt).
+static func toon(color: Color, vertex_color: bool = false) -> ShaderMaterial:
+	var m := ShaderMaterial.new()
+	m.shader = TOON
+	m.set_shader_parameter("albedo", color)
+	m.set_shader_parameter("use_vertex_color", vertex_color)
+	return m
+
+
+## A see-through glowing material for ghostly body parts (see ghost.gdshader).
+static func ghost(color: Color) -> Material:
+	var key := "h" + color.to_html()
 	if not _cache.has(key):
-		var m := StandardMaterial3D.new()
-		m.albedo_color = color
-		m.roughness = 0.9
+		var m := ShaderMaterial.new()
+		m.shader = GHOST
+		m.set_shader_parameter("color", color)
 		_cache[key] = m
 	return _cache[key]
 
 
-static func glow(color: Color, energy: float = 2.0) -> StandardMaterial3D:
+## The self-lit energy metal of the hero's blade (see blade.gdshader), tinted by color.
+static func blade(color: Color) -> Material:
+	var key := "b" + color.to_html()
+	if not _cache.has(key):
+		var m := ShaderMaterial.new()
+		m.shader = BLADE
+		m.set_shader_parameter("color", color)
+		_cache[key] = m
+	return _cache[key]
+
+
+## The dark ink outline drawn round a model (see outline.gdshader), set as its material overlay.
+## smooth_normals: the mesh carries normals smoothed across hard edges (Models.with_outline_normals).
+static func outline(smooth_normals: bool) -> Material:
+	var key := "o%s" % smooth_normals
+	if not _cache.has(key):
+		var m := ShaderMaterial.new()
+		m.shader = OUTLINE
+		m.set_shader_parameter("use_custom_normals", smooth_normals)
+		_cache[key] = m
+	return _cache[key]
+
+
+## The outline of a model playing a vertex animation texture: a new material, as each model has its own
+## texture (Models.set_vat).
+static func animated_outline() -> ShaderMaterial:
+	var m := ShaderMaterial.new()
+	m.shader = OUTLINE
+	m.set_shader_parameter("use_vat", true)
+	return m
+
+
+static func solid(color: Color) -> Material:
+	var key := "s" + color.to_html()
+	if not _cache.has(key):
+		_cache[key] = toon(color)
+	return _cache[key]
+
+
+static func glow(color: Color, energy: float = 2.0) -> Material:
 	var key := "g%s%.2f" % [color.to_html(), energy]
 	if not _cache.has(key):
-		var m := StandardMaterial3D.new()
-		m.albedo_color = color
-		m.emission_enabled = true
-		m.emission = color
-		m.emission_energy_multiplier = energy
+		var m := toon(color)
+		m.set_shader_parameter("emission", color)
+		m.set_shader_parameter("emission_energy", energy)
 		_cache[key] = m
 	return _cache[key]
 

@@ -3,7 +3,10 @@ extends Node
 ##
 ## Every mod lives at res://mods/<id>/ with a mod.json. Built-in mods (the base game, "core")
 ## ship inside the game; external mods are <id>.pck files in the mods folder, mounted over res://
-## (a pack may also replace any game file: the mod lower in the order wins).
+## (a pack may also replace any game file: the mod lower in the order wins). Only the mods that are
+## activated get mounted, in load order.
+##
+## --mod-set=id,id overrides which "both" mods run, to match a server without touching the settings.
 
 const BUILTIN_ROOT := "res://mods"
 const ORDER_FILE := "user://mods.cfg"
@@ -14,6 +17,8 @@ const CORE_ID := "core"
 var discovered: Array[ModInfo] = []
 ## Activated mods, in load order.
 var loaded: Array[ModInfo] = []
+## .pck file table of each external mod, by id.
+var packs: Dictionary = {}
 var side := ""
 var _instances: Array[ModBase] = []
 
@@ -31,16 +36,64 @@ func external_dir() -> String:
 func load_all(p_side: String) -> void:
 	side = p_side
 	discovered.clear()
+	packs.clear()
 	var by_id: Dictionary = {}
 	for info in _discover_builtin():
 		by_id[info.id] = info
-	for info in _mount_packs():
+	for info in _discover_packs():
+		if by_id.has(info.id):
+			push_error("[mods] %s: a built-in mod cannot be replaced by a pack" % info.id)
+			continue
 		by_id[info.id] = info
 	discovered = _ordered(by_id)
-	for info in discovered:
-		if info.enabled and _side_matches(info):
-			_activate(info)
+	# Mount every pack before activating any mod: a pack may replace files of a mod above it.
+	var running := discovered.filter(func(m: ModInfo) -> bool: return _should_run(m) and _mount(m))
+	for info: ModInfo in running:
+		_activate(info)
 	print("[mods] side=%s loaded: %s" % [side, ", ".join(loaded.map(func(m: ModInfo) -> String: return m.signature()))])
+
+
+func find(id: String) -> ModInfo:
+	for info in discovered:
+		if info.id == id:
+			return info
+	return null
+
+
+## Saves the current order and enabled flags of `discovered`; applied on the next start.
+func save_config() -> void:
+	var cfg := ConfigFile.new()
+	cfg.load(config_path())
+	cfg.set_value("mods", "order", discovered.map(func(m: ModInfo) -> String: return m.id))
+	cfg.set_value("mods", "disabled", discovered.filter(func(m: ModInfo) -> bool: return not m.enabled)
+		.map(func(m: ModInfo) -> String: return m.id))
+	var err := cfg.save(config_path())
+	if err != OK:
+		push_error("[mods] cannot save %s: %s" % [config_path(), error_string(err)])
+
+
+func config_path() -> String:
+	return Net.arg("mods-cfg", ORDER_FILE)
+
+
+## Files that several enabled mods put at the same path: {"res://path": [id, ...]}, ids in load order.
+func file_conflicts() -> Dictionary:
+	var owners: Dictionary = {}
+	for info in discovered:
+		if not info.enabled or not packs.has(info.id):
+			continue
+		for path: String in packs[info.id].content_paths():
+			if not owners.has(path):
+				owners[path] = []
+			owners[path].append(info)
+	var out: Dictionary = {}
+	for path: String in owners:
+		var mods: Array = owners[path]
+		var sides := mods.map(func(m: ModInfo) -> String: return m.side)
+		# A server-only and a client-only mod are never loaded into the same process.
+		if mods.size() > 1 and ("both" in sides or sides.count("server") > 1 or sides.count("client") > 1):
+			out[path] = mods.map(func(m: ModInfo) -> String: return m.id)
+	return out
 
 
 func is_loaded(id: String) -> bool:
@@ -57,8 +110,12 @@ func network_signature() -> Array:
 	return out
 
 
-func _side_matches(info: ModInfo) -> bool:
-	return info.side == "both" or info.side == side
+func _should_run(info: ModInfo) -> bool:
+	if info.side != "both" and info.side != side:
+		return false
+	if info.side == "both" and info.id != CORE_ID and Net.has_arg("mod-set"):
+		return info.id in Net.arg("mod-set").split(",", false)
+	return info.enabled
 
 
 func _discover_builtin() -> Array[ModInfo]:
@@ -77,8 +134,8 @@ func _discover_builtin() -> Array[ModInfo]:
 	return out
 
 
-## Mounts <id>.pck files. A pack must contain res://mods/<id>/mod.json.
-func _mount_packs() -> Array[ModInfo]:
+## Reads <id>.pck files without mounting them. A pack must contain res://mods/<id>/mod.json.
+func _discover_packs() -> Array[ModInfo]:
 	var out: Array[ModInfo] = []
 	var dir := external_dir()
 	var d := DirAccess.open(dir)
@@ -91,24 +148,31 @@ func _mount_packs() -> Array[ModInfo]:
 			continue
 		var pack_path := dir.path_join(f)
 		var id := f.get_basename()
-		if not ProjectSettings.load_resource_pack(pack_path, true):
-			push_error("[mods] failed to mount %s" % pack_path)
+		var reader := PckReader.open(pack_path)
+		if reader == null:
+			push_error("[mods] cannot read %s" % pack_path)
 			continue
-		var json_path := BUILTIN_ROOT.path_join(id).path_join("mod.json")
-		if not FileAccess.file_exists(json_path):
-			push_error("[mods] %s has no %s (pack file name must be <mod id>.pck)" % [f, json_path])
+		var info := reader.mod_info(id)
+		if info == null:
+			push_error("[mods] %s has no valid res://mods/%s/mod.json (pack file name must be <mod id>.pck)" % [f, id])
 			continue
-		var info := ModInfo.from_file(json_path)
-		if info:
-			info.pack_path = pack_path
-			out.append(info)
+		info.pack_path = pack_path
+		packs[info.id] = reader
+		out.append(info)
 	return out
+
+
+func _mount(info: ModInfo) -> bool:
+	if info.pack_path == "" or ProjectSettings.load_resource_pack(info.pack_path, true):
+		return true
+	push_error("[mods] failed to mount %s" % info.pack_path)
+	return false
 
 
 ## core first, then the user's saved order, then the rest alphabetically.
 func _ordered(by_id: Dictionary) -> Array[ModInfo]:
 	var cfg := ConfigFile.new()
-	cfg.load(ORDER_FILE)
+	cfg.load(config_path())
 	var saved_order: Array = cfg.get_value("mods", "order", [])
 	var disabled: Array = cfg.get_value("mods", "disabled", [])
 	var ids: Array = by_id.keys()

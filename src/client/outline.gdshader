@@ -1,0 +1,38 @@
+shader_type spatial;
+// Anime-style ink outline: the back faces of the model, pushed out along the normal by a few pixels on
+// screen, drawn flat dark. Used as a material overlay, so it covers every surface of a mesh in one pass.
+// The width is in pixels, so the line stays crisp near and far; it thins with distance so a crowd far
+// away doesn't turn into black blobs.
+render_mode unshaded, cull_front, shadows_disabled, fog_disabled;
+
+uniform vec4 color : source_color = vec4(0.02, 0.012, 0.02, 1.0);
+uniform float width = 3.6;  // pixels, close up
+uniform float far_width = 1.4;  // pixels, far away
+uniform float far_distance = 45.0;  // metres from the camera where the line is thinnest
+// Push along the normals smoothed across hard edges (CUSTOM0, see Models.with_outline_normals); without
+// them the hull would split open at every sharp edge.
+uniform bool use_custom_normals = false;
+// Animated enemies: the hull follows the same pose as the model, pushed along the baked smooth normals.
+uniform bool use_vat = false;
+#include "res://src/client/vat.gdshaderinc"
+
+void vertex() {
+	vec3 position = VERTEX;
+	vec3 n = use_custom_normals ? CUSTOM0.xyz : NORMAL;
+	if (use_vat) {
+		vec3 surface_normal;
+		vat_sample(UV.x, INSTANCE_CUSTOM, position, surface_normal, n);
+	}
+	vec4 clip = PROJECTION_MATRIX * (MODELVIEW_MATRIX * vec4(position, 1.0));
+	vec3 view_normal = normalize(mat3(MODELVIEW_MATRIX) * n);
+	vec2 dir = (PROJECTION_MATRIX * vec4(view_normal, 0.0)).xy;
+	float len = length(dir);
+	dir = len > 1e-5 ? dir / len : vec2(0.0);
+	float px = mix(width, far_width, smoothstep(4.0, far_distance, clip.w));
+	clip.xy += dir * px * 2.0 / VIEWPORT_SIZE * clip.w;
+	POSITION = clip;
+}
+
+void fragment() {
+	ALBEDO = color.rgb;
+}

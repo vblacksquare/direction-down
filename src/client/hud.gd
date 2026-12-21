@@ -13,7 +13,11 @@ var _items_box: VBoxContainer
 var _toasts: VBoxContainer
 var _center: Label
 var _hint: Label
-var _run_over_until := 0.0
+var _run_over_left := 0.0
+var _abilities: HFlowContainer
+## ability id -> {name, state, panel}
+var _slots: Dictionary = {}
+var _effects_label: RichTextLabel
 
 
 func _ready() -> void:
@@ -23,9 +27,18 @@ func _ready() -> void:
 	root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 
 	var bottom_left := VBoxContainer.new()
-	UiUtil.place(bottom_left, Control.PRESET_BOTTOM_LEFT, Vector2(24, -96))
+	UiUtil.place(bottom_left, Control.PRESET_BOTTOM_LEFT, Vector2(24, -124))
 	bottom_left.custom_minimum_size = Vector2(320, 0)
 	root.add_child(bottom_left)
+	_effects_label = RichTextLabel.new()
+	_effects_label.bbcode_enabled = true
+	_effects_label.fit_content = true
+	_effects_label.scroll_active = false
+	_effects_label.autowrap_mode = TextServer.AUTOWRAP_OFF
+	_effects_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_effects_label.add_theme_constant_override("outline_size", 6)
+	_effects_label.add_theme_color_override("font_outline_color", Color.BLACK)
+	bottom_left.add_child(_effects_label)
 	_hp_bar = _bar(Color(0.85, 0.15, 0.2), 22)
 	bottom_left.add_child(_hp_bar)
 	_hp_label = Label.new()
@@ -40,6 +53,19 @@ func _ready() -> void:
 	UiUtil.place(_gold_label, Control.PRESET_BOTTOM_RIGHT, Vector2(-160, -70))
 	_gold_label.modulate = Color(1.0, 0.85, 0.3)
 	root.add_child(_gold_label)
+
+	# Bottom centre ability row; wraps into more rows that grow upwards.
+	_abilities = HFlowContainer.new()
+	_abilities.alignment = FlowContainer.ALIGNMENT_CENTER
+	_abilities.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_abilities.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
+	_abilities.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	_abilities.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	_abilities.offset_left = -260.0
+	_abilities.offset_right = 260.0
+	_abilities.offset_top = -20.0
+	_abilities.offset_bottom = -20.0
+	root.add_child(_abilities)
 
 	var top_right := VBoxContainer.new()
 	UiUtil.place(top_right, Control.PRESET_TOP_RIGHT, Vector2(-260, 20))
@@ -78,7 +104,7 @@ func _ready() -> void:
 	root.add_child(_center)
 
 
-func _process(_delta: float) -> void:
+func _process(delta: float) -> void:
 	if world == null:
 		return
 	var t := int(world.run_time)
@@ -96,11 +122,20 @@ func _process(_delta: float) -> void:
 	_mana_bar.max_value = maxf(p.stats["max_mana"], 1.0)
 	_mana_bar.value = p.mana
 	_gold_label.text = tr("HUD_GOLD") % int(p.gold)
+	_update_abilities(p)
+	_update_effects(p)
 	var chest := world.nearest_closed_chest(p.position, 2.5)
 	_hint.text = "" if chest.is_empty() or not p.alive else tr("HUD_OPEN_CHEST") % World.chest_cost(chest.tier, world.difficulty)
-	if world.run_over:
-		var left := maxi(0, ceili(_run_over_until - Time.get_ticks_msec() / 1000.0))
-		_center.text = tr("HUD_ALL_DEAD") % left
+	if world.run_over and not world.paused:
+		_run_over_left = maxf(_run_over_left - delta, 0.0)
+	if world.paused:
+		if world.resume_in > 0.0:
+			_center.text = tr("HUD_RESUMING") % [ceili(world.resume_in), world.pause_by]
+		else:
+			var key := "HUD_PAUSED_DISCONNECT" if world.pause_disconnect else "HUD_PAUSED_BY"
+			_center.text = "%s\n%s" % [tr(key) % world.pause_by, tr("HUD_PAUSE_HINT")]
+	elif world.run_over:
+		_center.text = tr("HUD_ALL_DEAD") % ceili(_run_over_left)
 	elif not p.alive:
 		_center.text = tr("HUD_YOU_DIED")
 	elif _center.text != "":
@@ -121,6 +156,66 @@ func refresh_items() -> void:
 		label.modulate = Content.rarity_color(def.rarity) if def else Color.GRAY
 		label.tooltip_text = tr(def.desc_key) if def else ""
 		_items_box.add_child(label)
+	_refresh_abilities(p)
+
+
+func _refresh_abilities(p: Player) -> void:
+	for c in _abilities.get_children():
+		c.queue_free()
+	_slots.clear()
+	for id: String in p.ability_state:
+		var def: AbilityDef = Content.abilities[id]
+		var panel := PanelContainer.new()
+		panel.custom_minimum_size = Vector2(124, 68)
+		panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		var style := StyleBoxFlat.new()
+		style.bg_color = Color(0.0, 0.0, 0.0, 0.6)
+		style.border_color = def.color
+		style.set_border_width_all(2)
+		style.set_content_margin_all(4)
+		panel.add_theme_stylebox_override("panel", style)
+		var box := VBoxContainer.new()
+		panel.add_child(box)
+		var title := _label(18)
+		title.text = "[%s]" % AbilityBinds.key_text(id)
+		var name_label := _label(12)
+		name_label.text = tr(def.name_key)
+		name_label.clip_text = true
+		var state := _label(12)
+		for label: Label in [title, name_label, state]:
+			label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+			box.add_child(label)
+		_abilities.add_child(panel)
+		_slots[id] = {"state": state, "panel": panel}
+
+
+func _update_abilities(p: Player) -> void:
+	for id: String in _slots:
+		var s: Variant = p.ability_state.get(id)
+		if s == null:
+			continue
+		var def: AbilityDef = Content.abilities[id]
+		var text := tr("HUD_ABILITY_COST") % roundi(def.mana_cost)
+		if s[2] > 1:
+			text += "  ×%d" % s[0]
+		if s[1] > 0.0:
+			text += "  " + tr("HUD_ABILITY_COOLDOWN") % s[1]
+		_slots[id].state.text = text
+		var ready: bool = s[0] > 0 and p.mana >= def.mana_cost
+		_slots[id].panel.modulate = Color.WHITE if ready else Color(0.5, 0.5, 0.5)
+
+
+func _update_effects(p: Player) -> void:
+	var parts: Array[String] = []
+	var defs := Effects.defs()
+	for e: int in p.effects:
+		var def := defs[e]
+		var stacks := int(p.effects[e][1])
+		parts.append("[color=#%s]%s%s[/color]" % [def.color.to_html(false), tr(def.name_key),
+			" ×%d" % stacks if stacks > 1 else ""])
+	var text := "  ".join(parts)
+	if _effects_label.text != text:
+		_effects_label.text = text
 
 
 func toast(text: String, color: Color = Color.WHITE) -> void:
@@ -136,7 +231,7 @@ func toast(text: String, color: Color = Color.WHITE) -> void:
 
 
 func show_run_over(_won: bool, delay: float) -> void:
-	_run_over_until = Time.get_ticks_msec() / 1000.0 + delay
+	_run_over_left = delay
 
 
 func hide_center() -> void:

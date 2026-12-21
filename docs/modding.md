@@ -55,8 +55,38 @@ godot --headless --path . --script res://tools/pack_mod.gd -- mods_src/example_s
 ```
 
 Packs go into the `mods/` folder next to the game executable (`build/mods/` when running from the project).
-A pack can also replace any game file: the mod lower in the load order wins. Load order and disabled mods
-are stored in `user://mods.cfg` (`[mods] order=[...] disabled=[...]`); `core` always loads first.
+Files under `overrides/` in the mod folder replace game files (`overrides/src/x.gd` → `res://src/x.gd`).
+
+Load order and disabled mods are set in the "Моды" menu and stored in `user://mods.cfg`
+(`[mods] order=[...] disabled=[...]`); `core` always loads first, the mod lower in the order wins.
+Changes apply on restart. The menu warns when two enabled packs contain the same file: it reads each
+pack's file table without mounting it, so no manifest is needed.
+
+## Publish and share with a server
+
+Start from [`templates/mod-template/`](../templates/mod-template/README.md): pushing a tag builds
+`<id>.pck` and attaches it to a GitHub release.
+
+A server lists its modpack in `server.cfg`, next to the server executable (`build/server.cfg` when running
+from the project, or `--config=PATH`):
+
+```json
+{
+	"version": 1,
+	"modpack": [
+		{"id": "my_mod", "repo": "owner/repo@v1.0.0", "side": "both"}
+	]
+}
+```
+
+The server does not download anything itself: put the same packs into its `mods/` folder. It refuses to
+start if a listed `server` or `both` mod is not loaded.
+
+A joining client must run exactly the server's `both` mods (`id@version`). If it does not, the game lists
+the repositories and, after the player confirms, downloads `<id>.pck` from the release with that tag into
+the client's `mods/` folder (replacing another version of the same mod), then restarts the client and
+connects again. Other `both` mods are switched off for that session only (`--mod-set`). `client` mods are
+never checked. Private repositories are not supported.
 
 ## API (`api`)
 
@@ -64,17 +94,79 @@ are stored in `user://mods.cfg` (`[mods] order=[...] disabled=[...]`); `core` al
 | --- | --- |
 | `api.stat({...})` | Stat: `id`, `default`, `min`, `max`, `percent` |
 | `api.rarity({...})` | Rarity: `id`, `color`, `weight` |
-| `api.item({...})` | Item: `id`, `rarity`, `stats` (value per copy), `enemy_allowed` |
-| `api.enemy({...})` | Enemy: `id`, `health`, `speed`, `damage`, `attack_range`, `attack_cooldown`, `radius`, `height`, `cost`, `gold`, `min_difficulty`, `weight`, `color` |
+| `api.item({...})` | Item: `id`, `rarity`, `stats` (value per copy), `enemy_allowed`, `ability` (id of the ability it grants) |
+| `api.enemy({...})` | Enemy: `id`, `health`, `speed`, `damage`, `attack_range`, `attack_cooldown`, `radius`, `height`, `cost`, `gold`, `min_difficulty`, `weight`, `color`, `control_resist` |
+| `api.effect({...})` | Status effect, see below |
+| `api.ability({...})` | Active ability, see below |
 | `api.on(event, callable, priority)` | Hook handler; lower priority runs first |
 
 Registering an existing id replaces it.
 
+## Status effects
+
+```gdscript
+api.effect({"id": "frostbite", "color": Color(0.6, 0.9, 1.0), "duration": 4.0, "max_stacks": 3,
+	"control": true, "move_speed_pct": -15.0, "damage_per_second": 1.0, "damage_type": "magical"})
+```
+
+| Field | Meaning (strengths are per stack) |
+| --- | --- |
+| `duration` | Default duration, seconds. Applying again adds a stack and refreshes the timer |
+| `max_stacks` | Stack cap, up to 255 |
+| `control` | Crowd control: the target's `control_resist` stat (percent) shortens it |
+| `damage_per_second`, `damage_type` | Damage over time, ticked twice a second |
+| `move_speed_pct`, `attack_speed_pct` | Negative slows down |
+| `armor` | Added armor; negative breaks it |
+| `stuns` | No movement, attacks or abilities |
+| `color`, `priority` | Tint of an affected enemy; the highest priority wins |
+
+The name is `EFFECT_<ID>_NAME`. Apply from a hook on the server:
+
+```gdscript
+Effects.apply(world, attacker, target, "frostbite")  # optional: duration, power, stacks
+Effects.stacks(world, target, "frostbite")
+```
+
+`power` multiplies damage over time. Base effects: `burn`, `poison`, `bleed`, `slow`, `freeze`,
+`stun`, `armor_break`. At most 63 effects can be registered.
+
+## Abilities
+
+An ability comes from an item; players bind each one to a key (defaults: Q, F, C, V, 1–9).
+Enemies don't use abilities yet, so give such items `"enemy_allowed": false`.
+
+```gdscript
+api.ability({"id": "leap", "mana_cost": 12.0, "cooldown": 6.0, "predict": _predict_leap, "use": _use_leap})
+api.item({"id": "leap_boots", "rarity": "green", "ability": "leap", "enemy_allowed": false})
+
+# Server and owning client: movement only.
+func _predict_leap(motor: Dictionary, frame: Array, _stats: Dictionary, _stacks: int) -> void:
+	PlayerMotor.burst(motor, PlayerMotor.move_direction(frame), 20.0, 0.3)
+
+# Server only: damage, effects, spawns.
+func _use_leap(world: World, caster: Dictionary, _stacks: int) -> void:
+	pass
+```
+
+| Field | Meaning |
+| --- | --- |
+| `mana_cost`, `cooldown` | Cooldown restores one charge |
+| `charges`, `charges_per_extra_copy` | Base charges and extra ones per item copy after the first |
+| `predict` | `func(motor, frame, stats, stacks)`. Runs on both sides, so it may only read its arguments and change `motor` |
+| `use` | `func(world, caster, stacks)`, server only |
+| `color` | HUD frame and use effect |
+
+`motor` offers `PlayerMotor.burst(motor, direction, speed, time, hover, windup)` for forced movement (`windup`
+seconds of a slow step come first, for a push-off) and
+`motor["invuln_time"]` for invulnerability. Texts: `ABILITY_<ID>_NAME`, `ABILITY_<ID>_DESC`.
+
 ## Hooks
 
 All run on the server. Handlers receive one dictionary and may change it; `ctx.cancel = true` stops `.before` events.
-Bodies are referenced as `{"kind": "player" | "enemy", "id": int}`; use `World.ref_stats/ref_stacks/ref_pos/ref_heal`.
+Bodies are referenced as `{"kind": "player" | "enemy", "id": int}` (an attacker or effect source may also
+be `{"kind": "none"}`); use `World.ref_stats/ref_stacks/ref_pos/ref_heal`.
 
+<!-- hooks:begin -->
 | Event | Context |
 | --- | --- |
 | `damage.before` | `world, attacker, target, amount, type ("physical"/"magical"/"pure"), proc, tags, crits, cancel` |
@@ -88,12 +180,13 @@ Bodies are referenced as `{"kind": "player" | "enemy", "id": int}`; use `World.r
 | `director.rate` | `world, rate` |
 | `director.spawn` | `world, enemy, position, items, hp_mult, cancel` |
 | `chest.roll` | `world, tier, rarities` (weights), `item` (set to force) |
+| `effect.apply` | `world, source, target, effect, duration, power, stacks, cancel` |
+| `effect.tick` | `world, target, effect, stacks, damage, cancel` (damage over time) |
+| `effect.expire` | `world, target, effect`; not emitted when the body dies |
+<!-- hooks:end -->
 
 `proc > 0` marks a real attack (can crit and trigger on-hit items). Deal extra damage from item effects with
 `Combat.deal(world, attacker, target, amount, type, 0.0)` so effects don't trigger each other forever.
 
-This table is maintained by hand for now; generating it from code is planned.
-
-## Not yet
-
-Downloading mods from GitHub Releases on join, the mods menu, conflict warnings, a template repository.
+The table is generated from the `Hooks.declare(...)` calls (`src/shared/hook_list.gd`):
+`godot --headless --path . --script res://tools/gen_hook_docs.gd`.

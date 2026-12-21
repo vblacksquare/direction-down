@@ -1,0 +1,88 @@
+class_name Abilities
+## Ability charges, cooldowns and activation. Used by the server and by the owning client
+## (prediction), so both must reach the same result from the same state and input frames.
+##
+## Frames name abilities by their index in table(), identical wherever the same mods are loaded.
+
+## Most activations accepted from one input frame.
+const MAX_PER_FRAME := 8
+
+
+static func table() -> Array[AbilityDef]:
+	var out: Array[AbilityDef] = []
+	for def: AbilityDef in Content.abilities.values():
+		out.append(def)
+	return out
+
+
+static func index_of(id: String) -> int:
+	return Content.abilities.keys().find(id)
+
+
+## Abilities granted by these items: ability id -> copies.
+static func owned(items: Dictionary) -> Dictionary:
+	var out: Dictionary = {}
+	for item_id in items:
+		var def: ItemDef = Content.items.get(item_id)
+		if def and def.ability != "" and Content.abilities.has(def.ability):
+			out[def.ability] = int(out.get(def.ability, 0)) + int(items[item_id])
+	return out
+
+
+## Brings `state` (ability id -> [charges, recharge time left, max charges]) in line with the items.
+## New abilities and new charges arrive ready to use.
+static func sync(state: Dictionary, items: Dictionary) -> void:
+	var have := owned(items)
+	for id in state.keys():
+		if not have.has(id):
+			state.erase(id)
+	for id in have:
+		var def: AbilityDef = Content.abilities[id]
+		var top := def.max_charges(have[id])
+		if not state.has(id):
+			state[id] = [top, 0.0, top]
+			continue
+		var s: Array = state[id]
+		s[0] = clampi(int(s[0]) + top - int(s[2]), 0, top)
+		s[2] = top
+
+
+static func recharge(state: Dictionary, delta: float) -> void:
+	for id in state:
+		var s: Array = state[id]
+		if s[0] >= s[2]:
+			s[1] = 0.0
+			continue
+		s[1] = float(s[1]) - delta
+		if s[1] <= 0.0:
+			s[0] += 1
+			var def: AbilityDef = Content.abilities[id]
+			s[1] = def.cooldown if s[0] < s[2] else 0.0
+
+
+## Handles the activations of one input frame for `p` and returns the used ability ids.
+## Only the predicted part runs here; the caller runs AbilityDef.use on the server.
+static func activate(p: Player, frame: Array) -> Array[String]:
+	var used: Array[String] = []
+	var wanted: Array = frame[NetConst.F_ABILITIES]
+	if wanted.is_empty() or float(p.motor.get("stun_time", 0.0)) > 0.0:
+		return used
+	var defs := table()
+	var have := owned(p.items)
+	for index: Variant in wanted:
+		if typeof(index) != TYPE_INT or index < 0 or index >= defs.size():
+			continue
+		var def := defs[index]
+		if not p.ability_state.has(def.id):
+			continue
+		var s: Array = p.ability_state[def.id]
+		if s[0] < 1 or p.mana < def.mana_cost:
+			continue
+		s[0] -= 1
+		if s[1] <= 0.0:
+			s[1] = def.cooldown
+		p.mana -= def.mana_cost
+		if def.predict.is_valid():
+			def.predict.call(p.motor, frame, p.stats, int(have.get(def.id, 1)))
+		used.append(def.id)
+	return used

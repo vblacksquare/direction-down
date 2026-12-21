@@ -5,13 +5,20 @@ extends RefCounted
 ## The hot loop is kept inside this class so it can move to Rust (gdext) later
 ## without touching the rest of the game.
 ##
-## Not yet: swarms with shared pathfinding, level-of-detail AI, wall avoidance.
+## Movement uses the level height map instead of physics rays: low ledges are climbed,
+## walls block and the enemy slides along them. Enemies far from every player think less often.
+## Not yet: swarms with shared pathfinding (flow fields), so enemies can still get stuck in corners.
 
-const CELL := 2.0
-## Network position precision: 1 / 20 m.
-const NET_SCALE := 20.0
-const BYTES_PER_ENEMY := 12
-
+## Neighbour grid cell, metres.
+const CELL := 1.0
+## Highest ledge a ground enemy steps onto.
+const STEP_UP := 0.7
+const GRAVITY := 20.0
+## Beyond this distance from the nearest player an enemy updates every LOD_EVERY ticks.
+const FAR := 45.0
+const LOD_EVERY := 3
+## Separation looks at no more than this many neighbours (keeps dense crowds linear).
+const MAX_NEIGHBORS := 8
 var world: World
 var defs: Array[EnemyDef] = []
 var type_of: Dictionary = {}  # def id -> type index (same order on server and clients)
@@ -26,11 +33,34 @@ var yaw := PackedFloat32Array()
 var hp := PackedFloat32Array()
 var max_hp := PackedFloat32Array()
 var attack_cd := PackedFloat32Array()
+## Counts attacks as they start, so clients know when to play the animation (EnemyCodec sends it mod 4).
+var attack_count := PackedByteArray()
+## Cached from stats at spawn so the hot loop doesn't read dictionaries.
+var speed := PackedFloat32Array()
+var regen := PackedFloat32Array()
+## Time skipped by level-of-detail, applied on the next update.
+var lod_dt := PackedFloat32Array()
 var stats: Array[Dictionary] = []
 var items: Array[Dictionary] = []
+## Status effects. fx_mask has bit e set while effect e is active on the enemy; the per-effect
+## arrays are indexed by i * _fx_n + e. The other fx_* arrays cache what the mask adds up to.
+var fx_mask := PackedInt64Array()
+var fx_time := PackedFloat32Array()
+var fx_power := PackedFloat32Array()
+var fx_stacks := PackedByteArray()
+var fx_source := PackedInt64Array()
+var fx_speed := PackedFloat32Array()
+var fx_attack := PackedFloat32Array()
+var fx_armor := PackedFloat32Array()
+var fx_stun := PackedByteArray()
+var fx_dot_timer := PackedFloat32Array()
+var _fx_n := 0
 var _free: Array[int] = []
-var _grid: Dictionary = {}
-var _ray := PhysicsRayQueryParameters3D.new()
+var _grid_w := 0
+## Neighbour grid as linked lists: _head[cell] -> first enemy, _next[enemy] -> next in that cell.
+var _head := PackedInt32Array()
+var _next := PackedInt32Array()
+var _step_count := 0
 
 
 func _init(p_world: World) -> void:
@@ -38,7 +68,9 @@ func _init(p_world: World) -> void:
 	defs = EnemyWorld.type_table()
 	for i in defs.size():
 		type_of[defs[i].id] = i
-	_ray.collision_mask = 1
+	_grid_w = int(Level.HALF * 2.0 / CELL) + 1
+	_head.resize(_grid_w * _grid_w)
+	_fx_n = Effects.defs().size()
 
 
 ## Enemy types in a stable order, identical wherever the same mods are loaded.
@@ -68,16 +100,32 @@ func spawn(def_id: String, at: Vector3, item_stacks: Dictionary, hp_mult: float)
 		hp.append(0.0)
 		max_hp.append(0.0)
 		attack_cd.append(0.0)
+		attack_count.append(0)
+		speed.append(0.0)
+		regen.append(0.0)
+		lod_dt.append(0.0)
 		stats.append({})
 		items.append({})
+		fx_mask.append(0)
+		fx_speed.append(1.0)
+		fx_attack.append(1.0)
+		fx_armor.append(0.0)
+		fx_stun.append(0)
+		fx_dot_timer.append(0.0)
+		fx_time.resize(size * _fx_n)
+		fx_power.resize(size * _fx_n)
+		fx_stacks.resize(size * _fx_n)
+		fx_source.resize(size * _fx_n)
 	else:
 		i = _free.pop_back()
 	alive[i] = 1
 	gen[i] = (gen[i] + 1) % 256
 	etype[i] = t
+	at.y = world.level.height_at(at.x, at.z)
 	pos[i] = at
 	vel[i] = Vector3.ZERO
 	yaw[i] = 0.0
+	_clear_effects(i)
 	attack_cd[i] = def.attack_cooldown
 	items[i] = item_stacks
 	var s := StatBlock.compute({
@@ -86,10 +134,14 @@ func spawn(def_id: String, at: Vector3, item_stacks: Dictionary, hp_mult: float)
 		"health_regen": 0.0,
 		"max_mana": 0.0,
 		"mana_regen": 0.0,
+		"control_resist": def.control_resist,
 	}, item_stacks)
 	stats[i] = s
 	max_hp[i] = s["max_health"]
 	hp[i] = max_hp[i]
+	speed[i] = float(s["move_speed"]) * (1.0 + float(s["move_speed_pct"]) / 100.0)
+	regen[i] = float(s["health_regen"])
+	lod_dt[i] = 0.0
 	alive_count += 1
 	Hooks.emit("enemy.spawned", {"world": world, "enemy": i, "def_id": def_id, "items": item_stacks})
 	return i
@@ -99,6 +151,7 @@ func kill(i: int) -> void:
 	if alive[i] == 0:
 		return
 	alive[i] = 0
+	_clear_effects(i)
 	alive_count -= 1
 	_free.append(i)
 
@@ -110,18 +163,15 @@ func clear() -> void:
 
 
 func step(dt: float) -> void:
+	_step_count += 1
 	_rebuild_grid()
 	var targets := world.alive_player_targets()
-	var space := world.get_world_3d().direct_space_state
+	var level := world.level
+	var far2 := FAR * FAR
 	for i in size:
 		if alive[i] == 0:
 			continue
-		var def := defs[etype[i]]
 		var p := pos[i]
-		var s := stats[i]
-		var regen := float(s["health_regen"])
-		if regen != 0.0:
-			hp[i] = minf(hp[i] + regen * dt, max_hp[i])
 
 		var best_peer := -1
 		var best_d2 := INF
@@ -133,9 +183,26 @@ func step(dt: float) -> void:
 				best_peer = t[0]
 				target_pos = t[1]
 
+		# Level of detail: far enemies update every LOD_EVERY ticks with the accumulated time.
+		if best_d2 > far2 and (i + _step_count) % LOD_EVERY != 0:
+			lod_dt[i] += dt
+			continue
+		var edt := dt + lod_dt[i]
+		lod_dt[i] = 0.0
+
+		if fx_mask[i] != 0:
+			_step_effects(i, edt)
+			if alive[i] == 0:
+				continue
+		var stunned := fx_stun[i] == 1
+
+		var def := defs[etype[i]]
+		if regen[i] != 0.0:
+			hp[i] = minf(hp[i] + regen[i] * edt, max_hp[i])
+
 		var desired := Vector3.ZERO
-		attack_cd[i] -= dt
-		if best_peer >= 0:
+		attack_cd[i] -= edt * fx_attack[i]
+		if best_peer >= 0 and not stunned:
 			var to := target_pos - p
 			to.y = 0.0
 			var dist := to.length()
@@ -143,32 +210,156 @@ func step(dt: float) -> void:
 				desired = to / maxf(dist, 0.001)
 			if dist <= def.attack_range and absf(target_pos.y - p.y) < 2.0 and attack_cd[i] <= 0.0:
 				attack_cd[i] = def.attack_cooldown
+				attack_count[i] = (attack_count[i] + 1) % 256
 				Combat.deal(world, {"kind": "enemy", "id": i}, {"kind": "player", "id": best_peer}, def.damage, "physical")
 				if alive[i] == 0:
 					continue
 
-		var speed := float(s["move_speed"]) * (1.0 + float(s["move_speed_pct"]) / 100.0)
-		var target_v := (desired + _separation(i, p, def.radius) * 1.5).limit_length(1.0) * speed
-		var v := vel[i].lerp(target_v, clampf(dt * 8.0, 0.0, 1.0))
-		v.y = 0.0
-		p += v * dt
-
-		# Follow the ground: one short ray down. Low obstacles are climbed, tall ones passed through
-		# (proper navigation comes with swarms).
-		_ray.from = p + Vector3(0.0, 1.5, 0.0)
-		_ray.to = p + Vector3(0.0, -6.0, 0.0)
-		var hit := space.intersect_ray(_ray)
-		if hit.is_empty():
-			p.y -= 10.0 * dt
-			if p.y < -30.0:
-				kill(i)
-				continue
+		var steer := Vector3.ZERO
+		var v := vel[i]
+		if stunned:
+			v = Vector3(0.0, v.y, 0.0)
 		else:
-			p.y = hit.position.y
-		pos[i] = p
-		vel[i] = v
-		if v.length_squared() > 0.01:
-			yaw[i] = atan2(-v.x, -v.z)
+			steer = (desired + _separation(i, p, def.radius) * 1.5).limit_length(1.0) * speed[i] * fx_speed[i]
+		var hv := Vector2(v.x, v.z).lerp(Vector2(steer.x, steer.z), clampf(edt * 8.0, 0.0, 1.0))
+		var np := Vector3(p.x + hv.x * edt, p.y, p.z + hv.y * edt)
+
+		# Walls: a step higher than STEP_UP blocks; try sliding along one axis.
+		var h := level.height_at(np.x, np.z)
+		if h - p.y > STEP_UP:
+			var hx := level.height_at(np.x, p.z)
+			var hz := level.height_at(p.x, np.z)
+			if hx - p.y <= STEP_UP:
+				np.z = p.z
+				hv.y = 0.0
+				h = hx
+			elif hz - p.y <= STEP_UP:
+				np.x = p.x
+				hv.x = 0.0
+				h = hz
+			else:
+				np.x = p.x
+				np.z = p.z
+				hv = Vector2.ZERO
+				h = level.height_at(p.x, p.z)
+
+		# Ground: step up instantly, fall with gravity.
+		var vy := v.y
+		if np.y > h + 0.01:
+			vy -= GRAVITY * edt
+			np.y = maxf(np.y + vy * edt, h)
+			if np.y <= h:
+				vy = 0.0
+		else:
+			np.y = h
+			vy = 0.0
+		pos[i] = np
+		vel[i] = Vector3(hv.x, vy, hv.y)
+		if hv.length_squared() > 0.01:
+			yaw[i] = atan2(-hv.x, -hv.y)
+
+
+func add_effect(i: int, e: int, time: float, stacks: int, power: float, source: int) -> void:
+	var def := Effects.defs()[e]
+	var k := i * _fx_n + e
+	var bit := 1 << e
+	if fx_mask[i] & bit == 0:
+		if def.damage_per_second > 0.0 and fx_dot_timer[i] <= 0.0:
+			fx_dot_timer[i] = Effects.TICK
+		fx_mask[i] |= bit
+		fx_stacks[k] = 0
+		fx_power[k] = 0.0
+		fx_time[k] = 0.0
+	var added := mini(stacks, def.max_stacks - fx_stacks[k])
+	fx_stacks[k] += added
+	# Power is the sum over stacks; at the cap a stronger application still counts.
+	fx_power[k] += power * added
+	fx_power[k] = maxf(fx_power[k], power * fx_stacks[k])
+	fx_time[k] = maxf(fx_time[k], time)
+	fx_source[k] = source
+	_refresh_effects(i)
+
+
+func effect_stacks(i: int, e: int) -> int:
+	return fx_stacks[i * _fx_n + e] if fx_mask[i] & (1 << e) != 0 else 0
+
+
+func _clear_effects(i: int) -> void:
+	fx_mask[i] = 0
+	fx_speed[i] = 1.0
+	fx_attack[i] = 1.0
+	fx_armor[i] = 0.0
+	fx_stun[i] = 0
+	fx_dot_timer[i] = 0.0
+
+
+func _step_effects(i: int, dt: float) -> void:
+	fx_dot_timer[i] -= dt
+	var tick := fx_dot_timer[i] <= 0.0
+	if tick:
+		fx_dot_timer[i] += Effects.TICK
+	var effect_defs := Effects.defs()
+	var changed := false
+	var mask := fx_mask[i]
+	var generation := gen[i]
+	for e in _fx_n:
+		if mask & (1 << e) == 0:
+			continue
+		var k := i * _fx_n + e
+		if tick and effect_defs[e].damage_per_second > 0.0:
+			Effects.tick_damage(world, fx_source[k], {"kind": "enemy", "id": i}, e, fx_stacks[k], fx_power[k], Effects.TICK)
+			if alive[i] == 0 or gen[i] != generation:
+				return
+		fx_time[k] -= dt
+		if fx_time[k] <= 0.0:
+			fx_mask[i] &= ~(1 << e)
+			changed = true
+			Effects.expired(world, {"kind": "enemy", "id": i}, e)
+	if changed:
+		_refresh_effects(i)
+
+
+func _refresh_effects(i: int) -> void:
+	var effect_defs := Effects.defs()
+	var move := 0.0
+	var attack := 0.0
+	var armor := 0.0
+	var stun := 0
+	for e in _fx_n:
+		if fx_mask[i] & (1 << e) == 0:
+			continue
+		var def := effect_defs[e]
+		var n := fx_stacks[i * _fx_n + e]
+		move += def.move_speed_pct * n
+		attack += def.attack_speed_pct * n
+		armor += def.armor * n
+		if def.stuns:
+			stun = 1
+	fx_speed[i] = clampf(1.0 + move / 100.0, 0.1, 3.0)
+	fx_attack[i] = 0.0 if stun == 1 else clampf(1.0 + attack / 100.0, 0.1, 3.0)
+	fx_armor[i] = armor
+	fx_stun[i] = stun
+
+
+## Tint of affected enemies for clients: u16 slot, u8 generation, u8 effect index.
+func encode_effects() -> PackedByteArray:
+	var b := PackedByteArray()
+	var effect_defs := Effects.defs()
+	var o := 0
+	for i in size:
+		var mask := fx_mask[i]
+		if mask == 0 or alive[i] == 0:
+			continue
+		var best := -1
+		for e in _fx_n:
+			if mask & (1 << e) != 0 and (best < 0 or effect_defs[e].priority > effect_defs[best].priority):
+				best = e
+		b.resize(o + 4)
+		b.encode_u16(o, i)
+		b[o + 2] = gen[i]
+		b[o + 3] = best
+		o += 4
+	return b
 
 
 func center_of(i: int) -> Vector3:
@@ -226,78 +417,43 @@ func nearest(p: Vector3, radius: float, count: int, exclude: Array = []) -> Arra
 	return out
 
 
-## Per enemy: u16 slot, u8 generation, u8 type, s16 x/y/z, u8 yaw, u8 health fraction.
-func encode() -> PackedByteArray:
-	var b := PackedByteArray()
-	b.resize(2 + alive_count * BYTES_PER_ENEMY)
-	b.encode_u16(0, alive_count)
-	var o := 2
-	for i in size:
-		if alive[i] == 0:
-			continue
-		var p := pos[i]
-		b.encode_u16(o, i)
-		b[o + 2] = gen[i]
-		b[o + 3] = etype[i]
-		b.encode_s16(o + 4, clampi(roundi(p.x * NET_SCALE), -32768, 32767))
-		b.encode_s16(o + 6, clampi(roundi(p.y * NET_SCALE), -32768, 32767))
-		b.encode_s16(o + 8, clampi(roundi(p.z * NET_SCALE), -32768, 32767))
-		b[o + 10] = int(fposmod(yaw[i], TAU) / TAU * 256.0) % 256
-		b[o + 11] = int(clampf(hp[i] / maxf(max_hp[i], 0.001), 0.0, 1.0) * 255.0)
-		o += BYTES_PER_ENEMY
-	return b
-
-
-## Inverse of encode(): slot -> [gen, type, position, yaw, health fraction].
-static func decode(b: PackedByteArray) -> Dictionary:
-	var out: Dictionary = {}
-	if b.size() < 2:
-		return out
-	var n := b.decode_u16(0)
-	var o := 2
-	for k in n:
-		if o + BYTES_PER_ENEMY > b.size():
-			break
-		out[b.decode_u16(o)] = [
-			b[o + 2],
-			b[o + 3],
-			Vector3(b.decode_s16(o + 4), b.decode_s16(o + 6), b.decode_s16(o + 8)) / NET_SCALE,
-			b[o + 10] / 256.0 * TAU,
-			b[o + 11] / 255.0,
-		]
-		o += BYTES_PER_ENEMY
-	return out
-
-
 func _rebuild_grid() -> void:
-	_grid.clear()
+	_head.fill(-1)
+	if _next.size() < size:
+		_next.resize(size)
 	for i in size:
 		if alive[i] == 0:
 			continue
-		var c := Vector2i(floori(pos[i].x / CELL), floori(pos[i].z / CELL))
-		if _grid.has(c):
-			_grid[c].append(i)
-		else:
-			_grid[c] = [i]
+		var c := _cell(pos[i])
+		_next[i] = _head[c]
+		_head[c] = i
+
+
+func _cell(p: Vector3) -> int:
+	var cx := clampi(floori((p.x + Level.HALF) / CELL), 0, _grid_w - 1)
+	var cz := clampi(floori((p.z + Level.HALF) / CELL), 0, _grid_w - 1)
+	return cz * _grid_w + cx
 
 
 func _separation(i: int, p: Vector3, radius: float) -> Vector3:
 	var push := Vector3.ZERO
-	var cx := floori(p.x / CELL)
-	var cz := floori(p.z / CELL)
-	for dx in range(-1, 2):
-		for dz in range(-1, 2):
-			var cell: Variant = _grid.get(Vector2i(cx + dx, cz + dz))
-			if cell == null:
-				continue
-			for j: int in cell:
-				if j == i:
-					continue
-				var d := p - pos[j]
-				d.y = 0.0
-				var l2 := d.length_squared()
-				var min_d := radius + defs[etype[j]].radius
-				if l2 < min_d * min_d and l2 > 0.0001:
-					var l := sqrt(l2)
-					push += d / l * (min_d - l) / min_d
+	var cx := clampi(floori((p.x + Level.HALF) / CELL), 0, _grid_w - 1)
+	var cz := clampi(floori((p.z + Level.HALF) / CELL), 0, _grid_w - 1)
+	var checked := 0
+	for z in range(maxi(cz - 1, 0), mini(cz + 2, _grid_w)):
+		for x in range(maxi(cx - 1, 0), mini(cx + 2, _grid_w)):
+			var j := _head[z * _grid_w + x]
+			while j >= 0:
+				if j != i:
+					var d := p - pos[j]
+					d.y = 0.0
+					var l2 := d.length_squared()
+					var min_d := radius + defs[etype[j]].radius
+					if l2 < min_d * min_d and l2 > 0.0001:
+						var l := sqrt(l2)
+						push += d / l * (min_d - l) / min_d
+					checked += 1
+					if checked >= MAX_NEIGHBORS:
+						return push
+				j = _next[j]
 	return push

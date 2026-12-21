@@ -1,0 +1,54 @@
+{
+	"version": 1,
+	"vertices": 1367,
+	"ids_per_row": 1367,
+	"rows_per_frame": 1,
+	"frames": 102,
+	"data": "wisp.vat",
+	"bounds": {
+		"position": [
+			-0.3755,
+			-0.0719,
+			-0.4692
+		],
+		"size": [
+			0.757,
+			1.3407,
+			1.1436
+		]
+	},
+	"clips": {
+		"idle": {
+			"start": 0,
+			"frames": 48,
+			"fps": 30.0,
+			"loop": true,
+			"speed": 0.0
+		},
+		"move": {
+			"start": 48,
+			"frames": 24,
+			"fps": 30.0,
+			"loop": true,
+			"speed": 0.0
+		},
+		"attack": {
+			"start": 72,
+			"frames": 30,
+			"fps": 30.0,
+			"loop": false,
+			"speed": 0.0
+		}
+	},
+	"sockets": {
+		"mouth": {
+			"clip": "attack",
+			"time": 0.4,
+			"position": [
+				0.0017,
+				0.4006,
+				-0.4506
+			]
+		}
+	}
+}

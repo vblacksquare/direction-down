@@ -1,0 +1,43 @@
+class_name EffectDef
+extends RefCounted
+## A status effect (burn, slow, stun...). Pure data: the server applies it the same way
+## to players and enemies. All strengths are per stack.
+
+var id := ""
+var name_key := ""
+## Tint of an affected enemy; the highest priority effect wins.
+var color := Color.WHITE
+var priority := 0
+## Default duration in seconds; applying again adds a stack and refreshes the timer.
+var duration := 3.0
+var max_stacks := 1
+## Crowd control: its duration is reduced by the target's "control_resist" stat.
+var control := false
+## Damage over time per stack, scaled by the applier's "power".
+var damage_per_second := 0.0
+var damage_type := "magical"
+## Change of movement and attack speed per stack, percent (negative slows down).
+var move_speed_pct := 0.0
+var attack_speed_pct := 0.0
+## Armor added per stack (negative breaks armor).
+var armor := 0.0
+## The target cannot move, attack or use abilities.
+var stuns := false
+var mod_id := ""
+
+
+func _init(d: Dictionary = {}, p_mod_id: String = "") -> void:
+	id = str(d.get("id", ""))
+	name_key = str(d.get("name_key", "EFFECT_" + id.to_upper() + "_NAME"))
+	color = d.get("color", color)
+	priority = int(d.get("priority", priority))
+	duration = float(d.get("duration", duration))
+	max_stacks = clampi(int(d.get("max_stacks", max_stacks)), 1, 255)
+	control = bool(d.get("control", control))
+	damage_per_second = float(d.get("damage_per_second", damage_per_second))
+	damage_type = str(d.get("damage_type", damage_type))
+	move_speed_pct = float(d.get("move_speed_pct", move_speed_pct))
+	attack_speed_pct = float(d.get("attack_speed_pct", attack_speed_pct))
+	armor = float(d.get("armor", armor))
+	stuns = bool(d.get("stuns", stuns))
+	mod_id = p_mod_id

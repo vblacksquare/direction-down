@@ -30,7 +30,21 @@ func item(d: Dictionary) -> ItemDef:
 
 func enemy(d: Dictionary) -> EnemyDef:
 	var def := EnemyDef.new(d, mod.id)
+	if not def.model.is_empty() and not def.model.begins_with("res://"):
+		def.model = mod.dir.path_join(def.model)
 	Content.register_enemy(def)
+	return def
+
+
+func effect(d: Dictionary) -> EffectDef:
+	var def := EffectDef.new(d, mod.id)
+	Content.register_effect(def)
+	return def
+
+
+func ability(d: Dictionary) -> AbilityDef:
+	var def := AbilityDef.new(d, mod.id)
+	Content.register_ability(def)
 	return def
 
 

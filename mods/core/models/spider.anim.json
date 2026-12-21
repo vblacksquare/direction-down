@@ -1,0 +1,54 @@
+{
+	"version": 1,
+	"vertices": 2871,
+	"ids_per_row": 2048,
+	"rows_per_frame": 2,
+	"frames": 126,
+	"data": "spider.vat",
+	"bounds": {
+		"position": [
+			-0.979,
+			-0.0098,
+			-1.2428
+		],
+		"size": [
+			1.9755,
+			1.1689,
+			2.225
+		]
+	},
+	"clips": {
+		"idle": {
+			"start": 0,
+			"frames": 90,
+			"fps": 30.0,
+			"loop": true,
+			"speed": 0.0
+		},
+		"move": {
+			"start": 90,
+			"frames": 10,
+			"fps": 30.0,
+			"loop": true,
+			"speed": 2.6
+		},
+		"attack": {
+			"start": 100,
+			"frames": 26,
+			"fps": 30.0,
+			"loop": false,
+			"speed": 0.0
+		}
+	},
+	"sockets": {
+		"bite": {
+			"clip": "attack",
+			"time": 0.43333333333333335,
+			"position": [
+				0.0,
+				0.0196,
+				-0.8346
+			]
+		}
+	}
+}

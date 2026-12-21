@@ -25,13 +25,18 @@ var gold := 0.0
 var alive := true
 var yaw := 0.0
 var pitch := 0.0
-var motor := {"grounded": false, "air_jumps": 0}
+var motor := PlayerMotor.new_state()
+## Ability id -> [charges, recharge time left, max charges]. See Abilities.
+var ability_state: Dictionary = {}
+## Status effects, effect index -> [time left, stacks, power, source code]. Owning client: a copy.
+var effects: Dictionary = {}
+var _dot_timer := 0.0
 
 # Server side.
 var input_queue: Array = []
 var last_received_seq := 0
 var last_processed_seq := 0
-var last_frame: Array = [0, 0.0, 0.0, 0.0, 0.0, 0]
+var last_frame: Array = [0, 0.0, 0.0, 0.0, 0.0, 0, []]
 var fire_cd := 0.0
 var knife_cd := 0.0
 
@@ -40,13 +45,19 @@ var seq := 0
 var history: Array = []
 var pending_state: Array = []
 var local_fire_cd := 0.0
+var local_knife_cd := 0.0
 var render_prev := Vector3.ZERO
 var render_cur := Vector3.ZERO
+## How far server corrections moved the predicted player (test report).
+var max_correction := 0.0
+var corrections := 0
 
 # Remote client: [time, position, yaw, pitch]
 var snaps: Array = []
 
 var visual: Node3D
+## Plays the model's animations (client only; null without the model).
+var animator: PlayerAnimator
 var camera_rig: SpringArm3D
 var camera: Camera3D
 
@@ -64,7 +75,6 @@ func setup(p_world: World, p_peer_id: int, p_name: String, p_local: bool, with_v
 	# Players collide with the level only (not with each other or enemies).
 	collision_layer = 2
 	collision_mask = 1
-	floor_snap_length = 0.3
 	var shape := CollisionShape3D.new()
 	var capsule := CapsuleShape3D.new()
 	capsule.radius = 0.4
@@ -88,6 +98,15 @@ func recompute_stats() -> void:
 	if old_max > 0.0:
 		hp = clampf(hp + stats["max_health"] - old_max, 1.0, stats["max_health"])
 	mana = minf(mana, stats["max_mana"])
+	Abilities.sync(ability_state, items)
+
+
+## Forgets effects, ability cooldowns and forced movement (new run, respawn).
+func reset_status() -> void:
+	effects.clear()
+	ability_state.clear()
+	motor = PlayerMotor.new_state()
+	_dot_timer = 0.0
 
 
 func teleport(pos: Vector3) -> void:
@@ -100,9 +119,37 @@ func teleport(pos: Vector3) -> void:
 
 # --- Server ----------------------------------------------------------------
 
+## What a player who reconnects gets back.
+func save_state() -> Dictionary:
+	return {"items": items.duplicate(), "gold": gold, "hp": hp, "mana": mana, "alive": alive,
+		"position": position, "velocity": velocity, "yaw": yaw, "pitch": pitch, "motor": motor.duplicate()}
+
+
+func restore_state(state: Dictionary) -> void:
+	items = state.items.duplicate()
+	recompute_stats()
+	gold = state.gold
+	alive = state.alive
+	hp = minf(state.hp, stats["max_health"])
+	mana = minf(state.mana, stats["max_mana"])
+	teleport(state.position)
+	velocity = state.velocity
+	yaw = state.yaw
+	pitch = state.pitch
+	motor = state.motor.duplicate()
+	last_frame = [0, 0.0, 0.0, yaw, pitch, 0]
+
+
+## While paused: input that arrives is dropped (and acknowledged), and nothing is held down on resume.
+func discard_input() -> void:
+	input_queue.clear()
+	last_processed_seq = last_received_seq
+	last_frame = [last_processed_seq, 0.0, 0.0, yaw, pitch, 0]
+
+
 func receive_input(frames: Array) -> void:
 	for f in frames:
-		if typeof(f) != TYPE_ARRAY or f.size() != 6:
+		if typeof(f) != TYPE_ARRAY or f.size() != NetConst.FRAME_SIZE or typeof(f[NetConst.F_ABILITIES]) != TYPE_ARRAY:
 			continue
 		var s := int(f[0])
 		if s <= last_received_seq:
@@ -113,15 +160,21 @@ func receive_input(frames: Array) -> void:
 		if not is_finite(yaw_in) or not is_finite(pitch_in):
 			continue
 		var mv := Vector2(float(f[1]), float(f[2])).limit_length(1.0)
-		input_queue.append([s, mv.x, mv.y, wrapf(yaw_in, -PI, PI), clampf(pitch_in, -1.5, 1.5), int(f[5])])
+		input_queue.append([s, mv.x, mv.y, wrapf(yaw_in, -PI, PI), clampf(pitch_in, -1.5, 1.5), int(f[5]),
+			(f[NetConst.F_ABILITIES] as Array).slice(0, Abilities.MAX_PER_FRAME)])
 	# Too far behind: drop the oldest frames but keep their "pressed" buttons.
 	while input_queue.size() > MAX_INPUT_QUEUE:
 		var dropped: Array = input_queue.pop_front()
 		input_queue[0][5] = int(input_queue[0][5]) | (int(dropped[5]) & NetConst.EDGE_BITS)
+		var pressed: Array = dropped[NetConst.F_ABILITIES] + input_queue[0][NetConst.F_ABILITIES]
+		input_queue[0][NetConst.F_ABILITIES] = pressed.slice(0, Abilities.MAX_PER_FRAME)
 
 
 func server_tick(delta: float) -> void:
 	# Catch up a little when input piles up (jitter, clock drift).
+	if alive:
+		_step_effects(delta)
+	_sync_motor_effects()
 	var steps := 2 if input_queue.size() > 4 else 1
 	for i in steps:
 		var frame := _next_frame()
@@ -136,6 +189,7 @@ func _next_frame() -> Array:
 	if input_queue.is_empty():
 		var repeat: Array = last_frame.duplicate()
 		repeat[5] = int(repeat[5]) & ~NetConst.EDGE_BITS
+		repeat[NetConst.F_ABILITIES] = []
 		return repeat
 	var f: Array = input_queue.pop_front()
 	last_processed_seq = int(f[0])
@@ -144,12 +198,22 @@ func _next_frame() -> Array:
 
 
 func _apply_frame(frame: Array, delta: float) -> void:
-	PlayerMotor.step(self, frame, stats, motor, delta)
+	var stunned := float(motor["stun_time"]) > 0.0
+	var used := _simulate(frame, delta)
 	yaw = float(frame[3])
 	pitch = float(frame[4])
+	for id in used:
+		var def: AbilityDef = Content.abilities[id]
+		if def.use.is_valid():
+			def.use.call(world, {"kind": "player", "id": peer_id}, int(Abilities.owned(items).get(id, 1)))
+		world.counters.abilities[id] = int(world.counters.abilities.get(id, 0)) + 1
+		world.push_event(["ability", peer_id, Abilities.index_of(id), position])
+	var attack := _attack_speed()
+	fire_cd -= delta * attack
+	knife_cd -= delta * attack
+	if stunned:
+		return
 	var buttons := int(frame[5])
-	fire_cd -= delta
-	knife_cd -= delta
 	if buttons & NetConst.BTN_FIRE and fire_cd <= 0.0:
 		fire_cd = FIRE_COOLDOWN
 		world.player_shoot(self)
@@ -160,25 +224,116 @@ func _apply_frame(frame: Array, delta: float) -> void:
 		world.player_interact(self)
 
 
+## The part of a frame both the server and the predicting client run.
+func _simulate(frame: Array, delta: float) -> Array[String]:
+	Abilities.recharge(ability_state, delta)
+	var used := Abilities.activate(self, frame)
+	PlayerMotor.step(self, frame, stats, motor, delta)
+	return used
+
+
 func snapshot() -> Array:
-	return [peer_id, position, velocity, yaw, pitch, motor["grounded"], motor["air_jumps"],
-		last_processed_seq, hp, mana, gold, alive]
+	var abilities: Array = []
+	for id in ability_state:
+		abilities.append([Abilities.index_of(id), ability_state[id][0], ability_state[id][1], ability_state[id][2]])
+	var fx: Array = []
+	for e in effects:
+		fx.append([e, effects[e][1], effects[e][0]])
+	return [peer_id, position, velocity, yaw, pitch, PlayerMotor.pack_state(motor), abilities,
+		last_processed_seq, hp, mana, gold, alive, fx]
+
+
+# --- Status effects (server) -------------------------------------------------
+
+func add_effect(e: int, time: float, stacks: int, power: float, source: int) -> void:
+	var def := Effects.defs()[e]
+	var s: Array = effects.get(e, [0.0, 0, 0.0, 0])
+	if def.damage_per_second > 0.0 and _dot_timer <= 0.0:
+		_dot_timer = Effects.TICK
+	var added := mini(stacks, def.max_stacks - int(s[1]))
+	s[1] += added
+	s[2] = maxf(s[2] + power * added, power * s[1])
+	s[0] = maxf(s[0], time)
+	s[3] = source
+	effects[e] = s
+	_sync_motor_effects()
+
+
+func _step_effects(delta: float) -> void:
+	if effects.is_empty():
+		return
+	_dot_timer -= delta
+	var tick := _dot_timer <= 0.0
+	if tick:
+		_dot_timer += Effects.TICK
+	for e: int in effects.keys():
+		if not alive or not effects.has(e):
+			return
+		var s: Array = effects[e]
+		if tick and Effects.defs()[e].damage_per_second > 0.0:
+			Effects.tick_damage(world, s[3], {"kind": "player", "id": peer_id}, e, s[1], s[2], Effects.TICK)
+		s[0] -= delta
+		if s[0] <= 0.0 and alive:
+			effects.erase(e)
+			Effects.expired(world, {"kind": "player", "id": peer_id}, e)
+
+
+## Turns the active effects into the movement state the client also predicts with.
+func _sync_motor_effects() -> void:
+	var stun := 0.0
+	var move := 0.0
+	var move_time := INF
+	for e in effects:
+		var def := Effects.defs()[e]
+		if def.stuns:
+			stun = maxf(stun, effects[e][0])
+		if def.move_speed_pct != 0.0:
+			move += def.move_speed_pct * int(effects[e][1])
+			move_time = minf(move_time, effects[e][0])
+	motor["stun_time"] = stun
+	motor["slow_mult"] = clampf(1.0 + move / 100.0, 0.1, 3.0)
+	motor["slow_time"] = 0.0 if move_time == INF else move_time
+
+
+func armor_from_effects() -> float:
+	var armor := 0.0
+	for e in effects:
+		armor += Effects.defs()[e].armor * int(effects[e][1])
+	return armor
+
+
+func _attack_speed() -> float:
+	var pct := 0.0
+	for e in effects:
+		pct += Effects.defs()[e].attack_speed_pct * int(effects[e][1])
+	return clampf(1.0 + pct / 100.0, 0.1, 3.0)
 
 
 # --- Client ----------------------------------------------------------------
 
 func on_snapshot(s: Array, now: float) -> void:
 	hp = s[8]
-	mana = s[9]
 	gold = s[10]
 	alive = s[11]
+	effects.clear()
+	for entry: Array in s[12]:
+		effects[entry[0]] = [entry[2], entry[1], 0.0, 0]
 	if is_local:
 		pending_state = s
 	else:
+		mana = s[9]
+		PlayerMotor.unpack_state(motor, s[5])
 		position = s[1]
 		snaps.append([now, s[1], s[3], s[4]])
 		if snaps.size() > 30:
 			snaps.pop_front()
+
+
+## Owning client: forget unacknowledged input, the server is not going to run it.
+func stop_prediction() -> void:
+	history.clear()
+	render_prev = position
+	render_cur = position
 
 
 ## Owning client, every physics tick.
@@ -187,6 +342,10 @@ func client_tick(delta: float) -> void:
 	if not pending_state.is_empty():
 		_reconcile(pending_state)
 		pending_state = []
+	if world.paused:
+		render_prev = position
+		render_cur = position
+		return
 	var frame := _sample_input(delta)
 	yaw = frame[3]
 	pitch = frame[4]
@@ -195,8 +354,10 @@ func client_tick(delta: float) -> void:
 		history.pop_front()
 	world.send_input(history.slice(maxi(0, history.size() - SEND_REDUNDANCY)))
 	if alive:
-		PlayerMotor.step(self, frame, stats, motor, delta)
-		_local_fx(frame, delta)
+		var stunned := float(motor["stun_time"]) > 0.0
+		_predict(frame, delta)
+		if not stunned:
+			_local_fx(frame, delta)
 	render_prev = shown
 	render_cur = position
 
@@ -205,13 +366,29 @@ func _reconcile(s: Array) -> void:
 	var acked := int(s[7])
 	while not history.is_empty() and int(history[0][0]) <= acked:
 		history.pop_front()
+	var predicted := position
 	position = s[1]
 	velocity = s[2]
-	motor["grounded"] = s[5]
-	motor["air_jumps"] = s[6]
+	PlayerMotor.unpack_state(motor, s[5])
+	mana = s[9]
+	var defs := Abilities.table()
+	ability_state.clear()
+	for entry: Array in s[6]:
+		ability_state[defs[entry[0]].id] = [entry[1], entry[2], entry[3]]
 	if alive:
 		for f in history:
-			PlayerMotor.step(self, f, stats, motor, NetConst.PHYS_DT)
+			_predict(f, NetConst.PHYS_DT)
+		var off := predicted.distance_to(position)
+		if off > 0.05 and acked > 0:
+			corrections += 1
+			max_correction = maxf(max_correction, off)
+	# How far the server's answer moved us from where we had predicted to be.
+	Perf.value("prediction_error_cm", predicted.distance_to(position) * 100.0)
+
+
+func _predict(frame: Array, delta: float) -> void:
+	_simulate(frame, delta)
+	mana = minf(mana + float(stats["mana_regen"]) * delta, stats["max_mana"])
 
 
 func _local_fx(frame: Array, delta: float) -> void:
@@ -219,14 +396,19 @@ func _local_fx(frame: Array, delta: float) -> void:
 	if int(frame[5]) & NetConst.BTN_FIRE and local_fire_cd <= 0.0:
 		local_fire_cd = FIRE_COOLDOWN
 		world.fx_shot(PlayerMotor.aim_origin(position, yaw), PlayerMotor.aim_dir(yaw, pitch))
+	local_knife_cd -= delta
+	if int(frame[5]) & NetConst.BTN_KNIFE and local_knife_cd <= 0.0:
+		local_knife_cd = KNIFE_COOLDOWN
+		play_attack(false)
 
 
 func _sample_input(delta: float) -> Array:
 	seq += 1
-	if world.is_bot:
+	if world.is_bot or world.autoplay:
 		return _bot_input(delta)
 	var mv := Vector2.ZERO
 	var buttons := 0
+	var pressed: Array = []
 	if Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
 		mv = Input.get_vector("move_left", "move_right", "move_forward", "move_back")
 		if Input.is_action_just_pressed("jump"):
@@ -239,7 +421,10 @@ func _sample_input(delta: float) -> Array:
 			buttons |= NetConst.BTN_KNIFE
 		if Input.is_action_just_pressed("interact"):
 			buttons |= NetConst.BTN_INTERACT
-	return [seq, mv.x, mv.y, yaw, pitch, buttons]
+		for id in ability_state:
+			if AbilityBinds.just_pressed(id):
+				pressed.append(Abilities.index_of(id))
+	return [seq, mv.x, mv.y, yaw, pitch, buttons, pressed]
 
 
 ## Test bot: walks to affordable chests, otherwise shoots the nearest enemy.
@@ -276,7 +461,11 @@ func _bot_input(delta: float) -> Array:
 		b_yaw += delta
 	if randf() < 0.01:
 		buttons |= NetConst.BTN_JUMP
-	return [seq, mv.x, mv.y, wrapf(b_yaw, -PI, PI), b_pitch, buttons]
+	var pressed: Array = []
+	for id in ability_state:
+		if randf() < 0.02:
+			pressed.append(Abilities.index_of(id))
+	return [seq, mv.x, mv.y, wrapf(b_yaw, -PI, PI), b_pitch, buttons, pressed]
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -300,10 +489,44 @@ func _process(_delta: float) -> void:
 		# Draw between the last two physics positions so motion is smooth at any frame rate.
 		var p := render_prev.lerp(render_cur, Engine.get_physics_interpolation_fraction())
 		visual.global_transform = Transform3D(Basis(Vector3.UP, yaw), p)
+		_pose()
 		if camera_rig:
 			camera_rig.global_transform = Transform3D(Basis.from_euler(Vector3(pitch, yaw, 0.0)), PlayerMotor.aim_origin(p, yaw))
 	else:
 		_interpolate_remote()
+		_pose()
+
+
+## Animates the model from how it moves. In a dash or a slide it faces where the burst takes it.
+func _pose() -> void:
+	var burst := ""
+	if float(motor["invuln_time"]) > 0.0:
+		burst = "slide"
+	elif float(motor["burst_time"]) > 0.0 and bool(motor["burst_hover"]):
+		burst = "dash"
+	if burst != "":
+		var way: Vector3 = motor["burst_vel"]
+		visual.global_transform.basis = Basis(Vector3.UP, PlayerMotor.yaw_to(Vector3.ZERO, way))
+	if animator:
+		var t := visual.global_transform
+		animator.update(get_process_delta_time(), t.origin, -t.basis.z, bool(motor["grounded"]), burst)
+
+
+## Plays an attack on the model (the light one is the melee button's).
+func play_attack(heavy: bool) -> void:
+	if animator:
+		animator.attack(heavy)
+
+
+## Throws a bolt with the right hand (the animation only: animator.cast_released says when to spawn it).
+func play_cast() -> bool:
+	return animator != null and animator.cast()
+
+
+## How much of the ghost arm there is, 0 to 1: 1 solid and glowing, 0 barely visible.
+func set_arm_presence(presence: float) -> void:
+	if visual:
+		Models.set_arm_presence(visual, presence)
 
 
 func _interpolate_remote() -> void:
@@ -327,6 +550,28 @@ func _build_visual() -> void:
 	visual = Node3D.new()
 	visual.top_level = true
 	add_child(visual)
+	var model := Models.player(Palette.solid(Palette.PLAYER_BODY), Palette.glow(Palette.PLAYER_NEON, 2.5))
+	if model:
+		visual.add_child(model)
+		var anim := Models.animation_player(model)
+		if anim:
+			animator = PlayerAnimator.new(anim)
+	else:
+		_build_plain_body()
+	if not is_local:
+		var label := Label3D.new()
+		label.text = player_name
+		label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+		label.no_depth_test = true
+		label.pixel_size = 0.004
+		label.font_size = 48
+		label.outline_size = 8
+		label.position.y = 2.2
+		visual.add_child(label)
+
+
+## Primitive stand-in for when the player model is missing.
+func _build_plain_body() -> void:
 	var body := MeshInstance3D.new()
 	var capsule := CapsuleMesh.new()
 	capsule.radius = 0.32
@@ -349,16 +594,6 @@ func _build_visual() -> void:
 	stripe.position = Vector3(0.0, 0.95, 0.31)
 	stripe.material_override = Palette.glow(Palette.PLAYER_NEON, 2.0)
 	visual.add_child(stripe)
-	if not is_local:
-		var label := Label3D.new()
-		label.text = player_name
-		label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-		label.no_depth_test = true
-		label.pixel_size = 0.004
-		label.font_size = 48
-		label.outline_size = 8
-		label.position.y = 2.2
-		visual.add_child(label)
 
 
 func _build_camera() -> void:

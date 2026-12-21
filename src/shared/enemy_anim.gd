@@ -1,0 +1,87 @@
+class_name EnemyAnim
+extends RefCounted
+## Metadata of a model animated by tools/blender/vat.py (format: tools/blender/ANIMATION.md): the clips and
+## the layout of its vertex animation texture, read by the client, and the sockets, for server and client.
+
+
+class Clip:
+	var start := 0
+	var frames := 1
+	var fps := 30.0
+	var loop := true
+	## Ground speed of a walk cycle, m/s in model units; 0 when the clip has none.
+	var speed := 0.0
+
+	func duration() -> float:
+		return (frames if loop else frames - 1) / fps
+
+	## The texture frames around time t and the weight of the second one.
+	func frames_at(t: float) -> Vector3:
+		var x := fposmod(t * fps, frames) if loop else clampf(t * fps, 0.0, frames - 1)
+		var a := int(x)
+		var b := (a + 1) % frames if loop else mini(a + 1, frames - 1)
+		return Vector3(start + a, start + b, x - a)
+
+
+var ids_per_row := 1
+var rows_per_frame := 1
+var frames := 0
+var data_path := ""
+## Holds every vertex at every frame.
+var bounds := AABB()
+var idle: Clip
+var move: Clip
+var attack: Clip
+var clips: Dictionary = {}  # name -> Clip
+## name -> {"clip": String, "time": float, "position": Vector3 in mesh space, before the enemy's scale}
+var sockets: Dictionary = {}
+
+static var _cache: Dictionary = {}
+
+
+## The animation of the model at model_path (a .glb), or null for a static model.
+static func of(model_path: String) -> EnemyAnim:
+	if _cache.has(model_path):
+		return _cache[model_path]
+	var anim: EnemyAnim = null
+	var path := model_path.get_basename() + ".anim.json"
+	if not model_path.is_empty() and FileAccess.file_exists(path):
+		anim = _parse(path)
+		if anim == null:
+			push_warning("[anim] bad metadata in %s" % path)
+	_cache[model_path] = anim
+	return anim
+
+
+static func _parse(path: String) -> EnemyAnim:
+	var d: Variant = JSON.parse_string(FileAccess.get_file_as_string(path))
+	if typeof(d) != TYPE_DICTIONARY or int(d.get("version", 0)) != 1:
+		return null
+	var anim := EnemyAnim.new()
+	anim.ids_per_row = int(d.ids_per_row)
+	anim.rows_per_frame = int(d.rows_per_frame)
+	anim.frames = int(d.frames)
+	anim.data_path = path.get_base_dir().path_join(str(d.data))
+	anim.bounds = AABB(_vector(d.bounds.position), _vector(d.bounds.size))
+	for name: String in d.clips:
+		var c: Dictionary = d.clips[name]
+		var clip := Clip.new()
+		clip.start = int(c.start)
+		clip.frames = maxi(int(c.frames), 1)
+		clip.fps = float(c.fps)
+		clip.loop = bool(c.loop)
+		clip.speed = float(c.get("speed", 0.0))
+		anim.clips[name] = clip
+	for name: String in d.get("sockets", {}):
+		var s: Dictionary = d.sockets[name]
+		anim.sockets[name] = {"clip": str(s.clip), "time": float(s.time), "position": _vector(s.position)}
+	anim.idle = anim.clips.get("idle")
+	if anim.idle == null:
+		return null
+	anim.move = anim.clips.get("move", anim.idle)
+	anim.attack = anim.clips.get("attack", anim.idle)
+	return anim
+
+
+static func _vector(a: Array) -> Vector3:
+	return Vector3(a[0], a[1], a[2])
