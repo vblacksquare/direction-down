@@ -1,0 +1,31 @@
+{
+  "grass": [
+    "grass_a.glb",
+    "grass_b.glb",
+    "grass_c.glb",
+    "grass_d.glb",
+    "grass_e.glb"
+  ],
+  "flower": [
+    "flower_pale.glb",
+    "flower_straw.glb",
+    "flower_mauve.glb",
+    "flower_ash.glb"
+  ],
+  "bush": [
+    "bush_a.glb",
+    "bush_b.glb",
+    "bush_c.glb"
+  ],
+  "pebble": [
+    "pebble_a.glb",
+    "pebble_b.glb",
+    "pebble_c.glb"
+  ],
+  "debris": [
+    "debris_chunk.glb",
+    "debris_plate.glb",
+    "debris_pipe.glb",
+    "debris_shards.glb"
+  ]
+}

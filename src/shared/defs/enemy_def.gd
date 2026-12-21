@@ -21,7 +21,9 @@ var min_difficulty := 1.0
 var weight := 1.0
 var color := Color(0.4, 1.0, 0.3)
 ## .glb built like tools/blender/build_models.py does (materials "body" and "neon"), scaled to height.
-## A path relative to the mod folder; empty draws a plain prism.
+## A path relative to the mod folder; empty draws a plain prism. An animated model (<model>.anim.json
+## beside it) also times the attack: the hit lands, or the projectile leaves from the attack clip's socket,
+## at the socket's time (tools/blender/ANIMATION.md).
 var model := ""
 ## Percent cut from the duration of control effects (bosses, elites). Damage over time is unaffected.
 var control_resist := 0.0
@@ -36,6 +38,8 @@ var fly_height := 0.0
 ## Sound ids (SoundDef) played where it attacks (melee or a shot) and where it dies; "" for none.
 var attack_sound := ""
 var death_sound := ""
+## Walks up and down walls of any height instead of being blocked by them (spiders).
+var climbs := false
 var mod_id := ""
 
 
@@ -62,4 +66,5 @@ func _init(d: Dictionary = {}, p_mod_id: String = "") -> void:
 	fly_height = float(d.get("fly_height", fly_height))
 	attack_sound = str(d.get("attack_sound", attack_sound))
 	death_sound = str(d.get("death_sound", death_sound))
+	climbs = bool(d.get("climbs", climbs))
 	mod_id = p_mod_id

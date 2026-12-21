@@ -101,7 +101,7 @@ never checked. Private repositories are not supported.
 | `api.stat({...})` | Stat: `id`, `default`, `min`, `max`, `percent`, `unit`, `flag` |
 | `api.rarity({...})` | Rarity: `id`, `color`, `weight`, `pickup_sound` |
 | `api.item({...})` | Item: `id`, `rarity`, `stats` (value per copy), `values` (numbers of its behaviour), `enemy_allowed`, `chest_allowed`, `ability` (id of the ability it grants) |
-| `api.enemy({...})` | Enemy: `id`, `health`, `speed`, `damage`, `attack_range`, `attack_cooldown`, `radius`, `height`, `cost`, `gold`, `min_difficulty`, `weight`, `color`, `control_resist`; ranged: `projectile`, `preferred_range`, `spread` (degrees); flying: `fly_height`; sounds: `attack_sound`, `death_sound` |
+| `api.enemy({...})` | Enemy: `id`, `health`, `speed`, `damage`, `attack_range`, `attack_cooldown`, `radius`, `height`, `cost`, `gold`, `min_difficulty`, `weight`, `color`, `control_resist`, `model` (.glb; an animated one times the attack, see `tools/blender/ANIMATION.md`); ranged: `projectile`, `preferred_range`, `spread` (degrees); flying: `fly_height`; climbing walls of any height: `climbs`; sounds: `attack_sound`, `death_sound` |
 | `api.projectile({...})` | Projectile, see below |
 | `api.effect({...})` | Status effect, see below |
 | `api.ability({...})` | Active ability, see below |
@@ -194,7 +194,8 @@ Fields: `speed` (m/s), `gravity` (0 = straight; above 0 the shooter lobs it), `r
 (> 0: bursts on landing and hurts everyone in range), `color`, `hit_sound` (played where it hits).
 
 An enemy with `"projectile": "<id>"` becomes ranged: it keeps `preferred_range` from its target, circles it, and
-fires when the target is within `attack_range` and in sight; `damage` is the projectile's damage. Projectiles
+fires when the target is within `attack_range` and in sight; `damage` is the projectile's damage. With an
+animated model the shot leaves from the attack's socket when the animation throws it. Projectiles
 fired by enemies hit players; sliding (invulnerable) players are flown through.
 
 Items and mods can fire their own from the server; a projectile fired by a player hits enemies:
@@ -400,7 +401,7 @@ handlers, so one of them can still revive.
 | `damage.after` | same, plus `killed`, `evaded`, `absorbed` (taken by barriers); `amount` is final, barriers' part included |
 | `enemy.spawned` | `world, enemy (slot), def_id, items` |
 | `enemy.killed` | `world, attacker, enemy, def_id, tags, position` |
-| `player.died` | `world, player, attacker` |
+| `player.died` | `world, player, attacker, cause` ("" killed in a fight, "desertion" left the map for too long) |
 | `player.revived` | `world, player, by` (the reviver, may be `none`) |
 | `item.picked` | `world, player, item, count` |
 | `ability.used` | `world, caster, ability` (id), `stacks`; after its `use`, aim: `world.ref_aim(caster)` |
@@ -413,6 +414,7 @@ handlers, so one of them can still revive.
 | `effect.tick` | `world, target, effect, stacks, damage, cancel` (damage over time) |
 | `effect.expire` | `world, target, effect`; not emitted when the body dies |
 | `barrier.add` | `world, target, type ("physical"/"magical"/"any"), amount, duration, cancel` |
+| `level.rules` | `rules`: the level's generation rules (see LevelGenerator.DEFAULT_RULES), change them before the level is built; emitted on the server and on every client, so the mod has to be `both` |
 | `projectile.hit` | `world, projectile` (id), `owner, target` (body or `{kind: "none"}` for the ground), `position, damage, splash, cancel` |
 <!-- hooks:end -->
 

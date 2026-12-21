@@ -16,6 +16,10 @@ const STOP_SPEED := 0.3
 const SPEED_SMOOTHING := 0.2
 ## Cross-fade between two clips of an animated enemy.
 const FADE_TIME := 0.15
+## Climbers: how high above the ground under them counts as being on a wall, and how fast they turn onto
+## it and back (1 / seconds).
+const ON_WALL := 0.1
+const TILT_RATE := 12.0
 
 
 ## Playback state of one animated enemy.
@@ -51,6 +55,9 @@ var _lifts: PackedFloat32Array = []
 ## chitin, fire), which the instance colour would otherwise dye.
 var _base_colors: PackedColorArray = []
 var _flash: Dictionary = {}  # slot -> seconds left
+## Per type: walks up walls (EnemyDef.climbs). Per climbing enemy: its pitch now, radians (+ nose up).
+var _climbs: Array[bool] = []
+var _tilts: Dictionary = {}  # slot -> float
 var _effects: Dictionary = {}  # slot -> [gen, effect index]
 
 static var _shader: Shader
@@ -60,6 +67,8 @@ func setup(with_visuals: bool, level: Level) -> void:
 	_level = level
 	_visuals = with_visuals
 	_defs = EnemyWorld.type_table()
+	for def in _defs:
+		_climbs.append(def.climbs)
 	if not _visuals:
 		return
 	if _shader == null:
@@ -156,6 +165,7 @@ func push(b: PackedByteArray, tick: int, now: float) -> void:
 		for slot: int in cur.keys():
 			if cur[slot][9] < tick and ((slot >> 3) >= mask.size() or not mask[slot >> 3] & (1 << (slot & 7))):
 				cur.erase(slot)
+				_tilts.erase(slot)
 	for r: Array in packet.records:
 		var slot: int = r[0]
 		var old: Variant = cur.get(slot)
@@ -174,8 +184,10 @@ func push(b: PackedByteArray, tick: int, now: float) -> void:
 			if r[6] != old[10] and _visuals:
 				_attack_sound(r[2], r[3])
 			var moved: Vector3 = r[3] - old[2]
-			var speed := lerpf(old[11], Vector2(moved.x, moved.z).length() / elapsed,
-				1.0 - exp(-elapsed / SPEED_SMOOTHING))
+			# A climber on a wall walks up and down it.
+			var climbs: bool = r[2] < _climbs.size() and _climbs[r[2]]
+			var step := moved.length() if climbs else Vector2(moved.x, moved.z).length()
+			var speed := lerpf(old[11], step / elapsed, 1.0 - exp(-elapsed / SPEED_SMOOTHING))
 			cur[slot] = [r[1], r[2], r[3], r[4], r[5], from, from_yaw, now, duration, tick, r[6], speed]
 	Perf.end("enemy_decode", t)
 
@@ -228,7 +240,10 @@ func _process(delta: float) -> void:
 		var n := counts[t]
 		if n >= mm.instance_count:
 			mm.instance_count = mm.instance_count * 2
-		var basis := Basis(Vector3.UP, y).scaled(Vector3.ONE * _scales[t])
+		var basis := Basis(Vector3.UP, y)
+		if _climbs[t]:
+			basis = basis * Basis(Vector3.RIGHT, _tilt(slot, p, y, delta))
+		basis = basis.scaled(Vector3.ONE * _scales[t])
 		mm.set_instance_transform(n, Transform3D(basis, p + Vector3(0.0, _lifts[t], 0.0)))
 		var color := _base_colors[t]
 		var fx: Variant = _effects.get(slot)
@@ -242,6 +257,20 @@ func _process(delta: float) -> void:
 	for t in _layers.size():
 		_layers[t].multimesh.visible_instance_count = counts[t]
 	Perf.end("enemy_render", t0)
+
+
+## A climber's pitch, eased towards the wall it is on. The server faces a climber to the wall going up and
+## away from it going down (EnemyWorld._climb), so the level's heights alone tell which: a wall ahead
+## higher than the enemy turns it nose up, belly to the wall; otherwise nose down.
+func _tilt(slot: int, p: Vector3, yaw: float, delta: float) -> float:
+	var target := 0.0
+	if p.y > _level.height_at(p.x, p.z) + ON_WALL:
+		var ahead := p + Vector3(-sin(yaw), 0.0, -cos(yaw)) * Level.HCELL
+		target = PI * 0.5 if _level.height_at(ahead.x, ahead.z) > p.y else -PI * 0.5
+	var tilt: float = _tilts.get(slot, target)
+	tilt = lerpf(tilt, target, 1.0 - exp(-delta * TILT_RATE))
+	_tilts[slot] = tilt
+	return tilt
 
 
 ## Advances an enemy's animation and returns its instance data: (frame a, frame b, blend). "attack" plays

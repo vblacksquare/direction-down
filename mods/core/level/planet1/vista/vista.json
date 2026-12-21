@@ -1,0 +1,85 @@
+{
+  "models": [
+    {
+      "file": "spire_a.glb",
+      "min_distance": 900,
+      "max_distance": 3200,
+      "count": [
+        2,
+        4
+      ]
+    },
+    {
+      "file": "spire_b.glb",
+      "min_distance": 1400,
+      "max_distance": 3800,
+      "count": [
+        1,
+        2
+      ]
+    },
+    {
+      "file": "spire_c.glb",
+      "min_distance": 700,
+      "max_distance": 2600,
+      "count": [
+        1,
+        3
+      ]
+    },
+    {
+      "file": "mountains_a.glb",
+      "min_distance": 1500,
+      "max_distance": 3800,
+      "count": [
+        2,
+        3
+      ]
+    },
+    {
+      "file": "mountains_b.glb",
+      "min_distance": 900,
+      "max_distance": 2800,
+      "count": [
+        2,
+        3
+      ]
+    },
+    {
+      "file": "ring_a.glb",
+      "min_distance": 2000,
+      "max_distance": 4000,
+      "count": [
+        1,
+        1
+      ]
+    },
+    {
+      "file": "cables_a.glb",
+      "min_distance": 1500,
+      "max_distance": 3600,
+      "count": [
+        1,
+        2
+      ]
+    },
+    {
+      "file": "cables_b.glb",
+      "min_distance": 1800,
+      "max_distance": 3800,
+      "count": [
+        1,
+        2
+      ]
+    },
+    {
+      "file": "hull_a.glb",
+      "min_distance": 1800,
+      "max_distance": 3800,
+      "count": [
+        1,
+        1
+      ]
+    }
+  ]
+}

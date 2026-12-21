@@ -23,6 +23,8 @@ const REVIVE_DISTANCE := 1.2
 const PEER_TIMEOUT_MIN_MS := 3000
 const PEER_TIMEOUT_MAX_MS := 8000
 const PLAYERS_PER_PACKET := 8
+## Why a player died besides a fight: left the playable map for too long (see _track_desertion).
+const CAUSE_DESERTION := "desertion"
 const EVENTS_PER_PACKET := 16
 ## Local server: exit when nobody is connected for this long.
 const LOCAL_IDLE_EXIT := 30.0
@@ -173,6 +175,7 @@ func _server_tick(delta: float) -> void:
 		var t := Perf.begin()
 		for p: Player in players.values():
 			p.server_tick(delta)
+		_track_desertion(delta)
 		_run_delayed(delta)
 		Perf.end("players", t)
 		if tick % NetConst.ENEMY_TICK_EVERY == 0:
@@ -197,6 +200,23 @@ func _server_tick(delta: float) -> void:
 		if _idle_timer > LOCAL_IDLE_EXIT:
 			print("[server] nobody connected for %ds, exiting" % LOCAL_IDLE_EXIT)
 			get_tree().quit()
+
+
+## Counts how long each living player has been outside the playable map; back inside, the count starts
+## over. Past the time limit, or far past the border, the player is recorded as a deserter and dies through
+## the normal death path (so reviving and spectating work as after a fight). Test switch --invulnerable
+## switches this off too.
+func _track_desertion(delta: float) -> void:
+	for p: Player in players.values():
+		var outside := level.distance_outside(p.position) if p.alive else 0.0
+		if outside <= 0.0:
+			p.out_time = 0.0
+			continue
+		p.out_time += delta
+		if invulnerable:
+			continue
+		if p.out_time >= float(level.rules.desertion_time) or outside >= float(level.rules.desertion_distance):
+			on_killed({"kind": "none", "id": 0}, {"kind": "player", "id": p.peer_id}, {"cause": CAUSE_DESERTION})
 
 
 func _tick_paused(delta: float) -> void:
@@ -369,10 +389,15 @@ func pick_enemy_spawn_point() -> Variant:
 	if targets.is_empty():
 		return null
 	var center: Vector3 = targets[rng.randi() % targets.size()][1]
-	var angle := rng.randf() * TAU
-	var dist := rng.randf_range(25.0, 40.0)
-	var p := level.clamp_inside(center + Vector3(cos(angle), 0.0, sin(angle)) * dist)
-	p.y = 3.0
+	var p := center
+	# Ground enemies must not appear in the water: look for another spot a few times.
+	for attempt in 8:
+		var angle := rng.randf() * TAU
+		var dist := rng.randf_range(25.0, 40.0)
+		p = level.clamp_inside(center + Vector3(cos(angle), 0.0, sin(angle)) * dist)
+		if not level.is_water(p.x, p.z, 0.6):
+			break
+	p.y = level.height_at(p.x, p.z) + 2.0
 	return p
 
 
@@ -568,10 +593,12 @@ func on_killed(attacker: Dictionary, target: Dictionary, ctx: Dictionary) -> voi
 		p.hp = 0.0
 		p.effects.clear()
 		p.clear_barriers()
+		p.out_time = 0.0
+		var cause: String = ctx.get("cause", "")
 		# Announced before the hook: a handler may revive the player at once.
-		push_event(["died", p.player_name])
-		print("[server] %s died" % p.player_name)
-		Hooks.emit("player.died", {"world": self, "player": target, "attacker": attacker})
+		push_event(["died", p.player_name, cause] if cause != "" else ["died", p.player_name])
+		print("[server] %s died%s" % [p.player_name, " (%s)" % cause if cause != "" else ""])
+		Hooks.emit("player.died", {"world": self, "player": target, "attacker": attacker, "cause": cause})
 		if alive_player_count() == 0:
 			_end_run(false)
 
@@ -586,6 +613,7 @@ func revive_player(target: Dictionary, by: Dictionary = {"kind": "none"}, health
 	if p == null or p.alive:
 		return false
 	p.alive = true
+	p.out_time = 0.0
 	p.reset_status()
 	# reset_status() forgot the abilities: this gives back the ones the items grant.
 	p.recompute_stats()
@@ -732,6 +760,7 @@ func _reset_run() -> void:
 		p.reset_status()
 		set_character(p, p.character)
 		p.alive = true
+		p.out_time = 0.0
 		p.gold = 0.0
 		p.hp = p.stats["max_health"]
 		p.mana = p.stats["max_mana"]
@@ -946,6 +975,7 @@ func _apply_snapshot(p_run_time: float, p_difficulty: float, pl: Array) -> void:
 			var was_alive := p.alive
 			p.on_snapshot(s, now)
 			if not was_alive and p.alive:
+				p.death_cause = ""
 				p.teleport(s[1])
 
 
@@ -993,8 +1023,12 @@ func _client_event(e: Array) -> void:
 				hud.toast(tr(e[2]))
 				Sfx.play("hud_message")
 		"died":
+			var cause: String = e[2] if e.size() > 2 else ""
+			for dp: Player in players.values():
+				if dp.player_name == e[1]:
+					dp.death_cause = cause
 			if hud:
-				hud.toast(tr("HUD_PLAYER_DIED") % e[1], Palette.DANGER)
+				hud.toast(tr("HUD_PLAYER_DESERTED" if cause == CAUSE_DESERTION else "HUD_PLAYER_DIED") % e[1], Palette.DANGER)
 			Sfx.play("player_died" if local_player and e[1] == local_player.player_name else "ally_died")
 		"revived":
 			if hud:
@@ -1050,6 +1084,9 @@ func _process(delta: float) -> void:
 	# The server only announces the countdown; clients count it down for the HUD.
 	if not is_server and resume_in > 0.0:
 		resume_in = maxf(resume_in - delta, 0.01)
+	# The fog thickens as the local player gets further past the border of the map.
+	if not is_server and local_player:
+		level.update_local(local_player.position, delta)
 
 
 ## Test bot: pauses at --bot-pause-at seconds and unpauses anything that lasts 3 s.

@@ -33,6 +33,9 @@ const SLIDE_TIME := 0.7
 const SLIDE_TIME_PER_COPY := 0.25
 const ARC_RANGE := 10.0
 
+## Where the first planet's pieces live, relative to this mod.
+const LEVEL_DIR := "level/planet1"
+
 
 func _mod_init() -> void:
 	_register_sounds()
@@ -44,6 +47,7 @@ func _mod_init() -> void:
 	_register_characters()
 	_register_projectiles()
 	_register_enemies()
+	_register_level()
 	# Character passive: knife kills restore a bit of mana.
 	api.on("enemy.killed", _on_enemy_killed)
 	api.on("damage.after", _on_hit)
@@ -118,6 +122,34 @@ func _register_sounds() -> void:
 	# Ambience (loops): the planet everywhere, a hum near each glowing crystal.
 	s.call("amb_planet", ["ambience/amb_planet_loop"], {"loop": true, "volume_db": -12.0, "pitch_random": 0.0, "volume_random_db": 0.0})
 	s.call("amb_pillar", ["ambience/amb_pillar_loop"], {"loop": true, "volume_db": -18.0, "max_distance": 10.0, "pitch_random": 0.15})
+
+
+## The pieces of the first planet: the ones built by tools/blender/level_blocks.py (level/planet1/blocks.json),
+## or, when there are none, the built-in procedural ones, so the game always has a level to run on. A planet
+## needs water, a structure and a megastructure: when blocks.json has none of a kind, the built-in one fills in.
+func _register_level() -> void:
+	api.level_scatter(LEVEL_DIR + "/scatter")
+	api.level_vista(LEVEL_DIR + "/vista")
+	if api.level_blocks(LEVEL_DIR) == 0:
+		api.log("no pieces in %s, using the built-in ones" % LEVEL_DIR)
+		for def in LevelBuiltinPieces.all():
+			Content.register_level_piece(def)
+		return
+	var has := {"water": false, "structure": false, "mega": false}
+	for def in Content.level_piece_list():
+		has.water = has.water or def.has_water() or def.has_tag(LevelPieceDef.TAG_WATER)
+		has.mega = has.mega or def.is_mega()
+		has.structure = has.structure or (def.is_structure() and not def.is_mega())
+	for def in LevelBuiltinPieces.all():
+		var kind := ""
+		if def.has_water():
+			kind = "water"
+		elif def.is_mega():
+			kind = "mega"
+		elif def.has_tag(LevelPieceDef.TAG_STRUCTURE):
+			kind = "structure"
+		if kind != "" and not has[kind]:
+			Content.register_level_piece(def)
 
 
 ## The order here is the order of the character sheet.
@@ -231,73 +263,80 @@ func _with(base: Dictionary, extra: Dictionary) -> Dictionary:
 
 ## Enemy shots. Strengths are placeholders until balancing.
 func _register_projectiles() -> void:
-	# Lobbed acid: bursts where it lands and poisons everyone in the puddle.
-	api.projectile({"id": "acid", "speed": 15.0, "gravity": 14.0, "radius": 0.25, "life": 4.0,
-		"damage_type": "physical", "splash_radius": 1.6, "effect": "poison", "effect_stacks": 2,
-		"color": Color(0.6, 1.0, 0.15), "hit_sound": "acid_splash"})
-	# Straight energy bolt: fast, single target, magical.
-	api.projectile({"id": "energy_bolt", "speed": 24.0, "radius": 0.18, "life": 2.5,
-		"damage_type": "magical", "color": Color(1.0, 0.5, 0.15), "hit_sound": "bolt_impact"})
+	# Thrown rock: lobbed, bursts where it lands and hurts everyone close by.
+	api.projectile({"id": "boulder", "speed": 17.0, "gravity": 14.0, "radius": 0.45, "life": 4.0,
+		"damage_type": "physical", "splash_radius": 2.2, "color": Color(0.55, 0.45, 0.35), "hit_sound": "acid_splash"})
+	# A ball of the wisp's own fire: straight, single target, sets it alight.
+	api.projectile({"id": "fireball", "speed": 18.0, "radius": 0.25, "life": 2.5,
+		"damage_type": "magical", "effect": "burn", "effect_stacks": 1, "color": Color(1.0, 0.45, 0.08), "hit_sound": "bolt_impact"})
 
 
+## Fauna of the worlds. Each model's animation times its attack (the bite, the throw, the spit), see
+## tools/blender/ANIMATION.md.
 func _register_enemies() -> void:
+	# Melee pack hunter. Climbs: walks up walls of any height, so a platform is no refuge from it.
 	api.enemy({
-		"id": "crawler",
+		"id": "spider",
 		"health": 40.0,
 		"speed": 4.0,
 		"damage": 6.0,
 		"attack_range": 1.5,
 		"attack_cooldown": 0.9,
-		"radius": 0.45,
-		"height": 0.6,
+		"radius": 0.55,
+		"height": 0.7,
 		"cost": 6.0,
 		"gold": 5.0,
-		"color": Color(0.45, 1.0, 0.2),
-		"model": "models/crawler.glb",
+		"color": Color(1.0, 0.45, 0.06),
+		"model": "models/spider.glb",
+		"climbs": true,
 		"attack_sound": "crawler_attack",
 		"death_sound": "crawler_death",
 	})
-	# Fauna, ranged: slow, keeps its distance and lobs poisonous acid.
+	# Flying, ranged: hovers out of reach and spits balls of its own fire.
 	api.enemy({
-		"id": "spitter",
-		"health": 60.0,
-		"speed": 3.0,
-		"damage": 9.0,
-		"attack_range": 20.0,
-		"preferred_range": 13.0,
-		"attack_cooldown": 2.4,
-		"projectile": "acid",
-		"spread": 3.0,
-		"radius": 0.6,
-		"height": 0.9,
-		"cost": 12.0,
-		"gold": 9.0,
-		"weight": 0.6,
-		"color": Color(0.95, 0.9, 0.2),
-		"attack_sound": "spitter_spit",
-		"death_sound": "spitter_death",
-	})
-	# Native army, flying: shows up as difficulty grows, hovers out of knife reach and shoots.
-	api.enemy({
-		"id": "drone",
+		"id": "wisp",
 		"health": 45.0,
-		"speed": 5.5,
+		"speed": 5.0,
 		"damage": 7.0,
-		"attack_range": 26.0,
-		"preferred_range": 15.0,
-		"attack_cooldown": 1.6,
-		"projectile": "energy_bolt",
+		"attack_range": 24.0,
+		"preferred_range": 14.0,
+		"attack_cooldown": 1.8,
+		"projectile": "fireball",
 		"spread": 2.0,
-		"fly_height": 4.5,
-		"radius": 0.5,
-		"height": 0.5,
-		"cost": 16.0,
-		"gold": 12.0,
-		"min_difficulty": 2.0,
-		"weight": 0.5,
-		"color": Color(1.0, 0.5, 0.15),
+		"fly_height": 3.5,
+		"radius": 0.45,
+		"height": 1.0,
+		"cost": 14.0,
+		"gold": 10.0,
+		"min_difficulty": 1.5,
+		"weight": 0.6,
+		"color": Color(1.0, 0.5, 0.1),
+		"model": "models/wisp.glb",
 		"attack_sound": "drone_shot",
 		"death_sound": "drone_death",
+	})
+	# Heavy, ranged: slow and tough, keeps its distance and throws boulders that burst on landing.
+	api.enemy({
+		"id": "golem",
+		"health": 220.0,
+		"speed": 2.2,
+		"damage": 16.0,
+		"attack_range": 20.0,
+		"preferred_range": 13.0,
+		"attack_cooldown": 3.2,
+		"projectile": "boulder",
+		"spread": 3.0,
+		"radius": 1.1,
+		"height": 2.4,
+		"cost": 24.0,
+		"gold": 18.0,
+		"min_difficulty": 2.0,
+		"weight": 0.35,
+		"control_resist": 50.0,
+		"color": Color(0.95, 0.6, 0.2),
+		"model": "models/golem.glb",
+		"attack_sound": "spitter_spit",
+		"death_sound": "spitter_death",
 	})
 
 

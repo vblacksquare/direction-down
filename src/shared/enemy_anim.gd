@@ -29,6 +29,9 @@ var frames := 0
 var data_path := ""
 ## Holds every vertex at every frame.
 var bounds := AABB()
+## Top of the rest pose, mesh units: the game scales the model so this meets the enemy's height.
+## 0 when the metadata predates it (the client then measures the mesh).
+var height := 0.0
 var idle: Clip
 var move: Clip
 var attack: Clip
@@ -63,6 +66,7 @@ static func _parse(path: String) -> EnemyAnim:
 	anim.frames = int(d.frames)
 	anim.data_path = path.get_base_dir().path_join(str(d.data))
 	anim.bounds = AABB(_vector(d.bounds.position), _vector(d.bounds.size))
+	anim.height = float(d.get("height", 0.0))
 	for name: String in d.clips:
 		var c: Dictionary = d.clips[name]
 		var clip := Clip.new()
@@ -81,6 +85,14 @@ static func _parse(path: String) -> EnemyAnim:
 	anim.move = anim.clips.get("move", anim.idle)
 	anim.attack = anim.clips.get("attack", anim.idle)
 	return anim
+
+
+## The socket the attack clip strikes or shoots from: the first one on "attack", or {} if there is none.
+func attack_socket() -> Dictionary:
+	for name: String in sockets:
+		if sockets[name].clip == "attack":
+			return sockets[name]
+	return {}
 
 
 static func _vector(a: Array) -> Vector3:
