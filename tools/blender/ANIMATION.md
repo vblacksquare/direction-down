@@ -63,8 +63,9 @@ Instead every pose is baked in Blender and the vertex shader picks a frame per i
   `attack` near the idle pose.
 - `speed` of `move`: ground speed in m/s (model units) at which the feet don't slide. The game scales it
   with the enemy and plays the cycle between 0.5x and 2x to match the real speed.
-- `attack` starts the moment the server starts the attack. A ranged attack releases its projectile at the
-  socket's `time` after that.
+- `attack` starts the moment the server starts the attack. It strikes at the `time` of the first socket on
+  `attack`: a melee hit lands then (if the target is still within reach), a ranged attack releases its
+  projectile from the socket then. Without a socket it strikes at once, from the enemy's centre.
 - Baked at 30 fps and interpolated in the shader. All clips of a model: at most 2048 frames.
 - The rest pose decides the model's size in the game (its top is scaled to the definition's `height`) and
   its origin is the enemy's feet.
@@ -94,6 +95,7 @@ at `x = (id % ids_per_row) * 2`, `y = f * rows_per_frame + id / ids_per_row`:
   "vertices": 1534, "ids_per_row": 1534, "rows_per_frame": 1, "frames": 205,
   "data": "golem.vat",
   "bounds": {"position": [-2.03, -0.1, -2.32], "size": [4.07, 4.01, 3.88]},
+  "height": 2.4988,
   "clips": {
     "idle":   {"start": 0,  "frames": 96, "fps": 30.0, "loop": true,  "speed": 0.0},
     "attack": {"start": 138, "frames": 67, "fps": 30.0, "loop": false, "speed": 0.0}
@@ -105,6 +107,8 @@ at `x = (id % ids_per_row) * 2`, `y = f * rows_per_frame + id / ids_per_row`:
 - `clips.<name>.start` is the clip's first frame in the texture. A looping clip lasts `frames / fps`
   seconds and wraps; a one-shot clip lasts `(frames - 1) / fps` and includes its last pose.
 - `bounds` covers every vertex at every frame (the game uses it for culling).
+- `height` is the top of the rest pose: the game scales the model by the definition's `height / height`,
+  sockets included.
 - Socket positions are in Godot mesh space, before the enemy's scale.
 
 ## In the game

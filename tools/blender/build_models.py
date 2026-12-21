@@ -5,7 +5,7 @@ Run without a window (from the project root):
     /Applications/Blender.app/Contents/MacOS/Blender --background --factory-startup \
         --python tools/blender/build_models.py -- --out mods/core/models
 
-Optional: `--only player,crawler` builds just these models.
+Optional: `--only player,spider` builds just these models.
 
 Conventions every model follows, so the game can colour them by meaning (src/client/palette.gd):
 - one mesh object per model, origin on the ground under its centre;
@@ -52,7 +52,8 @@ MATERIALS = {
     "wrap": ((0.72, 0.68, 0.6), 0.0),
     "ghost": ((0.3, 0.85, 1.0), 2.0),
     "ghost_arm": ((0.3, 0.85, 1.0), 2.0),  # its own, so the game can fade the arm alone
-    "mask": ((0.78, 0.76, 0.72), 0.0),
+    "ghost_hand": ((0.3, 0.85, 1.0), 2.0),  # the hand that flies off with the polearm: shown only then
+    "face_liquid": ((0.3, 0.85, 1.0), 2.0),  # the veil of ghostly liquid over the hero's blank face
     "blade": ((0.7, 0.88, 1.0), 2.0),
     "gold": ((0.95, 0.6, 0.18), 0.0),
     # Fauna of the worlds: natural colours, vertex paint darkens them into patterns. Warmer and more
@@ -798,66 +799,6 @@ def _scaled(elements, pivot, k):
             for kind, loc, radii, rot, half, neg in elements]
 
 
-def crawler():
-    """Fast pack hunter: low segmented body on six legs, glowing spines and eyes (fauna, bio-green)."""
-    m = Model("crawler")
-    m.blob((0.3, 0.4, 0.19), (0, -0.38, 0.36))  # abdomen
-    m.blob((0.23, 0.26, 0.17), (0, 0.08, 0.34))  # thorax
-    m.blob((0.16, 0.18, 0.12), (0, 0.4, 0.3))  # head
-    for y, h in ((-0.58, 0.52), (-0.38, 0.58), (-0.18, 0.53)):
-        m.cone(0.05, 0.0, 0.18, (0, y, h), rot=(-25, 0, 0), mat=NEON, segments=4)
-
-    def side(s):
-        m.blob((0.035, 0.035, 0.035), (s * 0.07, 0.56, 0.34), mat=NEON, detail=0)  # eye
-        m.blob((0.05, 0.07, 0.04), (s * 0.26, -0.4, 0.38), mat=NEON, detail=0)  # glow spot
-        m.limb((s * 0.06, 0.5, 0.24), (s * 0.1, 0.72, 0.14), 0.04, 0.01)  # mandible
-        for y in (0.2, 0.05, -0.1):
-            hip = (s * 0.18, y, 0.34)
-            knee = (s * 0.45, y + 0.08, 0.52)
-            foot = (s * 0.62, y + 0.12, 0.0)
-            m.limb(hip, knee, 0.045, 0.035)
-            m.limb(knee, foot, 0.035, 0.01)
-
-    m.mirror_x(side)
-    return m
-
-
-def spitter():
-    """Slow ranged fauna: heavy body on four stubby legs, glowing acid sac, spitting tube."""
-    m = Model("spitter")
-    m.blob((0.42, 0.5, 0.32), (0, 0, 0.58))  # body
-    m.blob((0.3, 0.32, 0.27), (0, -0.22, 0.9), mat=NEON)  # acid sac
-    m.limb((0, 0.38, 0.62), (0, 0.78, 0.74), 0.13, 0.07, segments=6)  # spitting tube
-    m.cone(0.08, 0.09, 0.04, (0, 0.79, 0.745), rot=(-73, 0, 0), mat=NEON)  # tube mouth
-
-    def side(s):
-        m.blob((0.04, 0.04, 0.04), (s * 0.14, 0.45, 0.78), mat=NEON, detail=0)
-        for y in (0.28, -0.28):
-            m.limb((s * 0.3, y, 0.45), (s * 0.45, y, 0.0), 0.1, 0.06)
-
-    m.mirror_x(side)
-    return m
-
-
-def drone():
-    """Native army guard drone: angular core, side fins, warm neon eye and thruster. Hovers."""
-    m = Model("drone")
-    m.cone(0.26, 0.0, 0.22, (0, 0, 0.56), segments=6, scale=(1, 1.2, 1))  # upper half
-    m.cone(0.0, 0.26, 0.22, (0, 0, 0.34), segments=6, scale=(1, 1.2, 1))  # lower half
-    m.box((0.2, 0.05, 0.07), (0, 0.29, 0.46), mat=NEON)  # eye
-    m.cone(0.09, 0.05, 0.06, (0, 0, 0.2), mat=NEON)  # thruster
-    for i in range(8):  # ring
-        a = math.radians(i * 45)
-        m.box((0.2, 0.04, 0.04), (math.sin(a) * 0.38, math.cos(a) * 0.38, 0.45), rot=(0, 0, -i * 45))
-
-    def fin(s):
-        m.box((0.3, 0.16, 0.025), (s * 0.5, -0.05, 0.47), rot=(0, s * 12, 0))
-        m.box((0.28, 0.02, 0.02), (s * 0.5, 0.03, 0.47), rot=(0, s * 12, 0), mat=NEON)
-
-    m.mirror_x(fin)
-    return m
-
-
 def chest():
     """Supply chest. The neon seam and lock take the rarity colour in the game."""
     m = Model("chest")
@@ -1017,9 +958,6 @@ def golem():
 
 MODELS = {
     "player": player,
-    "crawler": crawler,
-    "spitter": spitter,
-    "drone": drone,
     "chest": chest,
     "wisp": wisp,
     "spider": spider,

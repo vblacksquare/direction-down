@@ -476,7 +476,7 @@ func _check_enemies_and_water() -> void:
 	var b := pt + nrm * reach
 	_check("the test banks are dry", not level.is_wet(a.x, a.y) and not level.is_wet(b.x, b.y), true)
 	var target := _player(3, Vector3(b.x, level.height_at(b.x, b.y) + 0.1, b.y))
-	var i := _world.enemies.spawn("crawler", Vector3(a.x, level.height_at(a.x, a.y), a.y), {}, 1.0)
+	var i := _world.enemies.spawn("spider", Vector3(a.x, level.height_at(a.x, a.y), a.y), {}, 1.0)
 	var wet := 0
 	var moved := 0.0
 	for f in 900:

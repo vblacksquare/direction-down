@@ -101,7 +101,7 @@ never checked. Private repositories are not supported.
 | `api.stat({...})` | Stat: `id`, `default`, `min`, `max`, `percent`, `unit`, `flag` |
 | `api.rarity({...})` | Rarity: `id`, `color`, `weight` |
 | `api.item({...})` | Item: `id`, `rarity`, `stats` (value per copy), `values` (numbers of its behaviour), `enemy_allowed`, `chest_allowed`, `ability` (id of the ability it grants) |
-| `api.enemy({...})` | Enemy: `id`, `health`, `speed`, `damage`, `attack_range`, `attack_cooldown`, `radius`, `height`, `cost`, `gold`, `min_difficulty`, `weight`, `color`, `control_resist`; ranged: `projectile`, `preferred_range`, `spread` (degrees); flying: `fly_height` |
+| `api.enemy({...})` | Enemy: `id`, `health`, `speed`, `damage`, `attack_range`, `attack_cooldown`, `radius`, `height`, `cost`, `gold`, `min_difficulty`, `weight`, `color`, `control_resist`, `model` (.glb; an animated one times the attack, see `tools/blender/ANIMATION.md`); ranged: `projectile`, `preferred_range`, `spread` (degrees); flying: `fly_height`; climbing walls of any height: `climbs` |
 | `api.projectile({...})` | Projectile, see below |
 | `api.effect({...})` | Status effect, see below |
 | `api.ability({...})` | Active ability, see below |
@@ -192,7 +192,8 @@ Fields: `speed` (m/s), `gravity` (0 = straight; above 0 the shooter lobs it), `r
 (> 0: bursts on landing and hurts everyone in range), `color`.
 
 An enemy with `"projectile": "<id>"` becomes ranged: it keeps `preferred_range` from its target, circles it, and
-fires when the target is within `attack_range` and in sight; `damage` is the projectile's damage. Projectiles
+fires when the target is within `attack_range` and in sight; `damage` is the projectile's damage. With an
+animated model the shot leaves from the attack's socket when the animation throws it. Projectiles
 fired by enemies hit players; sliding (invulnerable) players are flown through.
 
 Items and mods can fire their own from the server; a projectile fired by a player hits enemies:

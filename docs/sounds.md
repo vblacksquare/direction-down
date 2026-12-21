@@ -1,0 +1,197 @@
+# Sound list
+
+Every sound the base game (`mods/core`) needs, with where it plays and where to look for it. Built from the
+code as of 2026-12-22 and from the spec (sections 7, 9, 10, 12). Mood: dark sci-fi, the players are the
+invaders; references are Perturbator / Carpenter Brut, DOOM 2016 and Ruiner.
+
+**Priority:** P1 — named in the spec's key sounds or needed for the first playable version;
+P2 — the game reads clearly without it, add after P1; P3 — content that is not in the code yet.
+
+**Bus:** `SFX` or `Music` (see `Settings.BUSES`); `UI` sounds go to `SFX` too until a bus of their own exists.
+
+**Var.:** how many variants to find; play them through an `AudioStreamRandomizer` with a small random pitch
+(±5–10 %) so repeated sounds don't machine-gun.
+
+## Sources (short names used below)
+
+| Name | Where | Licence |
+|---|---|---|
+| Kenney Impact | kenney.nl → Assets → *Impact Sounds* | CC0 |
+| Kenney Sci-Fi | kenney.nl → *Sci-Fi Sounds* | CC0 |
+| Kenney UI | kenney.nl → *Interface Sounds*, *UI Audio* | CC0 |
+| Kenney Digital | kenney.nl → *Digital Audio* | CC0 |
+| Sonniss | sonniss.com/gameaudiogdc, every year's bundle | Sonniss licence: commercial use, no credit needed |
+| FS "…" | freesound.org search, filter *License: Creative Commons 0* | CC0 (CC-BY only with a credit line; never NC) |
+| sfxr | jsfxr / ChipTone, then layered and processed | own work |
+| Logic | made in Logic Pro (synths, layering) | own work |
+
+Record every file in `mods/core/sounds/LICENSES.md`: file, source, licence, author.
+
+## 1. Player weapons and abilities
+
+Played from the ability's `play` callback (`mods/core/main.gd`), so the owner hears it at once (prediction)
+and others hear it from the `ability` client event.
+
+| Id | When | Should sound like | Where to look | Var. | P |
+|---|---|---|---|---|---|
+| `pistol_shot` | `_play_pistol` | short punchy energy pistol, not a real firearm | Kenney Sci-Fi (laser), FS "sci-fi pistol", Sonniss weapons | 4 | P1 |
+| `knife_swing` | `knife_combo`, `_play_polearm` | fast blade whoosh, metallic edge | Kenney Impact, FS "blade swoosh", "sword whoosh" | 4 | P1 |
+| `spear_swing` | `spear_thrust` sweep | heavier, longer whoosh than the knife | FS "staff swing", "spear whoosh" | 4 | P1 |
+| `bolt_cast` | `_play_bolt` (ghost hand) | ghostly charge + release, airy, cyan | FS "magic cast", "spectral whoosh"; Logic (filtered noise + synth) | 3 | P1 |
+| `dash` | `dash` (windup 0.12 s, then takeoff) | thruster burst / air push | FS "jet burst", "dash whoosh"; Kenney Sci-Fi | 3 | P1 |
+| `slide` | `slide`, loop while sliding | knee pads scraping the ground | FS "slide gravel", "metal scrape" | 1 loop | P2 |
+| `ability_denied` | ability on cooldown / not enough mana | dry short "nope" blip | Kenney UI, Kenney Digital | 1 | P2 |
+
+## 2. Hits and damage
+
+From the `dmg` client event (`World._client_event`). The spec asks for a different sound for crits.
+
+| Id | When | Should sound like | Where to look | Var. | P |
+|---|---|---|---|---|---|
+| `hit` | player's attack hits an enemy | flesh/chitin impact, short | Kenney Impact, FS "flesh hit", "bullet impact body" | 5 | P1 |
+| `hit_crit` | same, crit | the hit plus a bright metallic "ting" on top | FS "metal ping", layer with `hit` | 3 | P1 |
+| `hit_ability` | ability / item damage (not attack) | softer, energy-like | Kenney Sci-Fi | 3 | P2 |
+| `hurt` | the local player takes damage | dull thud + armour clank | Kenney Impact, FS "armor hit" | 4 | P1 |
+| `low_health` | health under ~25 % | heartbeat or warning pulse, loop | FS "heartbeat", Logic | 1 loop | P2 |
+| `barrier_hit` / `barrier_break` / `barrier_gain` | barrier absorbs / ends / is given | glassy energy shield | FS "energy shield", Kenney Sci-Fi | 2 each | P2 |
+| `player_died` | `died` event | heavy body fall + power-down | FS "power down", Sonniss foley | 1 | P1 |
+| `player_revived` | `revived` event | power-up rise | Kenney Sci-Fi, FS "power up" | 1 | P2 |
+
+## 3. Status effects and item procs
+
+Applied by `effects.gd` / `on_hit` in `mods/core/main.gd`. One short sound when an effect lands; loops only
+for the local player, and only one at a time.
+
+| Id | When | Should sound like | Where to look | Var. | P |
+|---|---|---|---|---|---|
+| `burn` | `burn` applied; `incendiary_rounds` proc | fire whoosh / ignite | FS "fire ignite", Sonniss fire | 2 | P2 |
+| `poison` | `poison` applied | wet acidic hiss | FS "acid sizzle" | 2 | P2 |
+| `bleed` | `bleed` applied | small wet slash | FS "blood splat" | 2 | P2 |
+| `slow` | `slow` applied | low "wub", time-stretch feel | Logic, FS "slow down whoosh" | 1 | P2 |
+| `freeze` | `freeze` applied | ice crackle | FS "ice crack", "freeze" | 2 | P2 |
+| `stun` | `stun` applied | electric jolt + ring | FS "stun", Kenney Sci-Fi | 1 | P2 |
+| `armor_break` | `armor_break` applied | metal plate cracking | FS "metal crack", Kenney Impact | 2 | P2 |
+| `chain_arc` | `chain_discharger`, `arcs` event | electric zap, crackle | FS "electric zap", Kenney Sci-Fi | 3 | P2 |
+| `lifesteal` | `blood_circuit` heals | very quiet soft suck; or none | FS "heal subtle" | 1 | P3 |
+
+## 4. Movement
+
+From the player animator / motor (`src/client/player_animator.gd`, `src/shared/player_motor.gd`).
+
+| Id | When | Should sound like | Where to look | Var. | P |
+|---|---|---|---|---|---|
+| `step` | foot contact while walking | heavy boot on rock/metal | Kenney Impact (*footstep_concrete*), Sonniss foley | 6 | P1 |
+| `step_sprint` | foot contact while sprinting (`leg_servos`) | the step + a servo whine | layer `step` with FS "servo short" | 6 | P2 |
+| `jump` / `jump_double` | jump; extra jump (`jump_implant`) | boot push; small thruster burst for the second | Kenney Impact; Kenney Sci-Fi | 2 each | P2 |
+| `land` | landing | heavy thud, louder from high falls | Kenney Impact | 3 | P2 |
+
+## 5. Enemies
+
+Enemy sounds are 3D (`AudioStreamPlayer3D`) and need a voice limit: with 300 enemies only the nearest few may
+sound at once (spec section 12: a limit on identical sounds; danger sounds always audible).
+
+| Id | When | Should sound like | Where to look | Var. | P |
+|---|---|---|---|---|---|
+| `crawler_move` | crawler pack moving (one loop per swarm, not per crawler) | chitin skittering | FS "insect skitter", "crab legs" | 1 loop | P2 |
+| `crawler_attack` | crawler bite | quick snap / click | FS "insect bite", "creature snap" | 3 | P1 |
+| `crawler_death` | crawler killed | crunch + squish | FS "bug squish", "crunch" | 4 | P1 |
+| `spitter_spit` | spitter fires `acid` | wet throaty spit | FS "spit", "creature spit" | 3 | P1 |
+| `acid_splash` | `acid` lands (`pend` event) | splash + sizzle | FS "acid splash", "liquid splat" | 3 | P1 |
+| `spitter_death` | spitter killed | heavier wet collapse | FS "creature death gurgle" | 2 | P1 |
+| `drone_hover` | drone alive, loop | electric hum with a slight wobble | FS "drone hum", Kenney Sci-Fi, Logic | 1 loop | P2 |
+| `drone_shot` | drone fires `energy_bolt` | alien energy shot, clearly different from the pistol | Kenney Sci-Fi, FS "plasma shot" | 3 | P1 |
+| `bolt_impact` | `energy_bolt` hits / ends | short energy pop | Kenney Sci-Fi | 3 | P1 |
+| `drone_death` | drone killed | sparks + small explosion + falling debris | FS "small explosion electric", Sonniss | 2 | P1 |
+| `enemy_spawn` | director spawns enemies (out of sight) | distant rumble / chittering, quiet | FS "creature distant" | 3 | P3 |
+
+The repo also has `golem`, `spider` and `wisp` models that aren't registered as enemies yet: they will need
+their own set (move, attack, death) when they are.
+
+## 6. Final boss (spec section 9, not in the code yet)
+
+| Id | When | Should sound like | Where to look | P |
+|---|---|---|---|---|
+| `boss_stomp` | phase 1 stomp / area hit | huge low impact, camera-shake size | Sonniss impacts, FS "giant footstep" | P3 |
+| `boss_warning` | before a strong attack (spec: always audible) | rising alarm / charge-up | Logic, FS "charge up" | P3 |
+| `boss_summon` | phase 2 calls crawlers and drones | roar + mechanical horn | FS "monster roar", "alarm horn" | P3 |
+| `boss_rage` | phase 3 starts | roar layered with machinery | Sonniss creatures | P3 |
+| `boss_beam` | phase 3 energy beams, loop | heavy energy beam | FS "laser beam loop" | P3 |
+| `boss_death` | boss killed | long collapse + power down | Sonniss | P3 |
+
+## 7. World, items and economy
+
+| Id | When | Should sound like | Where to look | Var. | P |
+|---|---|---|---|---|---|
+| `chest_open` | `_s_chest_opened` (one per chest tier later: white / green / red) | mechanical latch + hiss; bigger for higher tiers | FS "sci-fi crate open", "airlock" | 3 | P1 |
+| `chest_denied` | interact without enough gold | dull buzz | Kenney UI | 1 | P2 |
+| `pickup_white` / `_green` / `_red` / `_yellow` | `pickup` event, by item rarity (spec: one per rarity) | rising "reward" chimes, brighter and longer by rarity | Kenney Digital, Kenney UI, Logic | 1 each | P1 |
+| `gold` | gold shared after a kill (`_share_gold`) | tiny coin/credit tick; throttled | Kenney Digital, Kenney UI | 3 | P2 |
+| `crate_break` | barrels and crates with currency (spec 10) | wood/metal break | Kenney Impact | 3 | P3 |
+| `boss_point` | activating the boss point (spec 10) | deep activation + alarm | Logic, FS "activation sci-fi" | 1 | P3 |
+
+## 8. Run and HUD
+
+| Id | When | Should sound like | Where to look | P |
+|---|---|---|---|---|
+| `run_start` | match begins | landing / drop pod impact | Sonniss, FS "drop pod" | P2 |
+| `difficulty_up` | difficulty grows a level ("the planet raises the alarm") | distant siren swell | FS "distant siren", Logic | P2 |
+| `toast` | `hud.toast` (messages) | soft blip | Kenney UI | P2 |
+| `ally_died` | another player died (`died`) | alert tone | Kenney UI | P1 |
+| `pause` / `countdown_tick` | `_s_pause`, unpause countdown | low tone; ticks | Kenney UI | P2 |
+| `run_won` / `run_lost` | `_s_run_over` | short music stingers (see Music) | Logic | P1 |
+
+## 9. Menus
+
+Buttons in `main_menu.gd`, `settings_menu.gd`, `game_menu.gd`, `mods_menu.gd`, `stat_sheet.gd`. One set,
+hooked once in `ui_theme.gd` / `ui_util.gd` rather than per button.
+
+| Id | When | Where to look | P |
+|---|---|---|---|
+| `ui_hover` | mouse over a button | Kenney UI | P2 |
+| `ui_click` | button pressed | Kenney UI | P1 |
+| `ui_back` | close / back | Kenney UI | P2 |
+| `ui_slider` | slider step (volume preview) | Kenney UI | P2 |
+| `ui_error` | error dialog, failed connect / mod download | Kenney UI | P2 |
+
+## 10. Ambience
+
+| Id | What | Where to look | P |
+|---|---|---|---|
+| `amb_planet` | base loop: wind over rock, low alien drone | Sonniss ambiences, FS "alien planet ambience" | P1 |
+| `amb_fauna` | random distant creature calls, one-shots | FS "distant creature call" | P2 |
+| `amb_pillar` | hum near the glowing pillars (`level.gd` `_glow_pillar`), 3D | Logic, FS "electric hum" | P2 |
+| `amb_steam` | steam vents, if steam ends up on the level (`steam.gdshader`) | FS "steam hiss loop" | P3 |
+
+## 11. Music (spec section 12)
+
+Darksynth + industrial, adaptive in layers. Free CC music in this style is scarce: look on Pixabay Music and
+OpenGameArt ("darksynth", "synthwave dark", "industrial"), or make the stems in Logic — layers have to be the
+same tempo and length, which stock tracks rarely give.
+
+| Id | What | P |
+|---|---|---|
+| `music_menu` | main menu loop | P1 |
+| `music_layer_atmo` | exploration: pads, atmosphere (always on) | P1 |
+| `music_layer_rhythm` | bass and arpeggio, added with enemies nearby | P1 |
+| `music_layer_synth` | heavy synths, added as difficulty grows | P2 |
+| `music_layer_perc` | industrial percussion, top intensity | P2 |
+| `music_boss` | boss track | P3 |
+| `stinger_won` / `stinger_lost` | end of run | P1 |
+
+Layers play through `AudioStreamSynchronized` (all stems start together, volumes change); menu ↔ run ↔ boss
+switch through `AudioStreamInteractive`.
+
+## Formats and layout
+
+- Short effects: WAV 16-bit 44.1/48 kHz, mono for 3D sounds. Music and long loops: OGG, with loop enabled
+  in the import settings.
+- Files: `mods/core/sounds/<group>/<id>_01.wav` (groups as in this list: `weapons`, `hits`, `effects`,
+  `movement`, `enemies`, `boss`, `world`, `hud`, `ui`, `ambience`, `music`).
+- Nothing plays on the headless server or for bots: sounds hang off client events and `play` callbacks only.
+
+## Minimum set to start with (P1, about 30 files)
+
+Pistol, knife, spear, bolt, dash; hit, crit, hurt, player death; step; crawler attack/death, spitter
+spit/acid splash/death, drone shot/bolt impact/death; chest open; four rarity pickups; ally died; UI click;
+planet ambience; menu music, two first music layers, two stingers. Kenney Impact + Sci-Fi + UI and one
+Sonniss bundle cover most of it.

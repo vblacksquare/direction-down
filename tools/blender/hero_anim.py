@@ -327,9 +327,28 @@ class Poser:
         if p.get("cast.R") or p.get("board"):
             self._reach(mats, p, "R")
         elif p["hold.R"]:
-            self._rear_hand(mats, p)
+            release = p.get("release", 0.0)
+            if release <= 0.0:
+                self._rear_hand(mats, p)
+            elif release >= 1.0:
+                self._free_arm(mats, p)
+            else:  # letting go: from the hand on the shaft to the arm swinging free
+                held, free = dict(mats), dict(mats)
+                self._rear_hand(held, p)
+                self._free_arm(free, p)
+                for n in ("shoulder.R", "upper_arm.R", "forearm.R", "hand.R"):
+                    a, b = held[n], free[n]
+                    mats[n] = Matrix.LocRotScale(a.translation.lerp(b.translation, release),
+                                                 a.to_quaternion().slerp(b.to_quaternion(), release), None)
         else:
             self._free_arm(mats, p)
+        free = p.get("free", 0.0)
+        if free > 0.0 and not p.get("board"):  # thrown: the polearm leaves the hands and flies its own way
+            aim = p["free.aim"].normalized()
+            flying = _frame_at(p["free.grip"], aim, _basis_of(p["free.edge"], aim).col[0]) @ self.stance.polearm
+            held = mats["polearm"]
+            mats["polearm"] = Matrix.LocRotScale(held.translation.lerp(flying.translation, free),
+                                                 held.to_quaternion().slerp(flying.to_quaternion(), free), None)
         for side, s in SIDES:
             self._leg(mats, p, side, s)
         for name in self.order:
@@ -346,8 +365,10 @@ class Poser:
         edge = _basis_of(p["edge"], aim).col[0]
         held = -aim if p.get("reverse") else aim  # where the thumb points
         hang = p.get("hang")  # the arm let down from the shoulder, the polearm going where the hand is
+        swap = 0.0 if hang is not None else p.get("swap", 0.0)
+        back = aim * ((st.gap - p["slide"]) * swap)  # swapped: the left hand drops back along the shaft
         if hang is None:
-            grip = p["grip"] + p["hip"]
+            grip = p["grip"] + p["hip"] - back
             self._shoulder(mats, "L", (_frame_at(grip, held, edge) @ st.grip["L"]).translation)
         else:
             mats["shoulder.L"] = self._place(mats, "shoulder.L")
@@ -379,6 +400,9 @@ class Poser:
         self.pole = self.pole @ st.grip["L"].inverted()
         if p.get("reverse"):  # the hand's frame looks down the shaft: the polearm's own looks up it
             self.pole = _frame_at(self.pole.translation, aim, edge)
+        choke = 0.0 if hang is not None else p.get("choke", 0.0)
+        # the polearm sits by the leading hand; the hands taken toward the butt, it comes out the other way
+        self.pole.translation = self.pole.translation + back + aim * choke
         mats["polearm"] = self.pole @ st.polearm
 
     def _rear_hand(self, mats, p):
@@ -387,16 +411,20 @@ class Poser:
         st = self.stance
         aim = self.pole.col[1].xyz.normalized()
         edge = self.pole.col[0].xyz.normalized()
-        left = self.pole.translation
+        left = self.pole.translation - aim * p.get("choke", 0.0)  # the leading hand's grip
         wanted = st.gap - p["slide"]
-        self._shoulder(mats, "R", (_frame_at(left - aim * wanted, aim, edge) @ st.grip["R"]).translation)
+        swap = p.get("swap", 0.0)
+        behind = wanted * (1.0 - swap)  # swapped, the right hand is the leading one
+        over = UP - aim * UP.dot(aim)  # passing the other hand, it goes over the shaft
+        over = over.normalized() * (0.1 * math.sin(math.pi * swap)) if over.length > 1e-3 else Vector()
+        self._shoulder(mats, "R", (_frame_at(left - aim * behind + over, aim, edge) @ st.grip["R"]).translation)
         reach = self.length["upper_arm.R"] + self.length["forearm.R"]
         best = None
         for slip in (0.0, -0.03, 0.03, -0.06, 0.06, -0.09, -0.12):
-            gap = wanted + slip
+            gap = behind + slip
             for k in range(36):
                 roll = k * 10.0
-                hand = _frame_at(left - aim * gap, aim, Matrix.Rotation(math.radians(roll), 3, aim) @ edge) \
+                hand = _frame_at(left - aim * gap + over, aim, Matrix.Rotation(math.radians(roll), 3, aim) @ edge) \
                     @ st.grip["R"]
                 s, elbow, wrist, hinge = self._arm_joints(mats, "R", hand.translation, p["elbow.R"])
                 short = max(0.0, (hand.translation - s).length - reach + 0.004)
@@ -473,6 +501,11 @@ def neutral(stance):
         "edge": Vector((0.0, 0.6, -0.8)),  # where the blade's edge faces
         "roll_free": 40.0,  # how far the edge may turn from that for the wrist's sake (degrees)
         "slide": 0.0,  # the rear hand along the shaft, toward the blade +
+        "choke": 0.0,  # the hands slid this far (metres) toward the polearm's butt end
+        "free": 0.0,  # 1: the polearm flies by itself, as free.grip/aim/edge say (the frame at its grip point)
+        "free.grip": Vector(), "free.aim": Vector((0.0, 1.0, 0.0)), "free.edge": Vector((1.0, 0.0, 0.0)),
+        "swap": 0.0,  # 1: the hands have changed places, the right one leading (toward the blade)
+        "release": 0.0,  # 1: the right arm has let go of the shaft and swings free
         "hold.R": True,  # the rear hand on the shaft; else it swings free:
         "arm.R": (0.0, 10.0, 60.0),  # swing (forward +), held out, elbow bend
         "elbow.L": Vector((-1.0, -0.25, -0.65)),  # the way each elbow points
@@ -496,6 +529,10 @@ def mix(a, b, t):
     qb = _basis_of(b["edge"], b["aim"]).to_quaternion()
     m = qa.slerp(qb, t).to_matrix()
     out["edge"], out["aim"] = m.col[0].copy(), m.col[1].copy()
+    qa = _basis_of(a["free.edge"], a["free.aim"]).to_quaternion()
+    qb = _basis_of(b["free.edge"], b["free.aim"]).to_quaternion()
+    m = qa.slerp(qb, t).to_matrix()
+    out["free.edge"], out["free.aim"] = m.col[0].copy(), m.col[1].copy()
     return out
 
 
@@ -695,28 +732,146 @@ def fall(stance, t, length):
     return p
 
 
-def attack_light(stance, t, length):
-    """A quick cut: a short draw up and to the right, the blade snaps down across to the left, back to
-    guard."""
+SWING_TIME = 0.42  # one blow: the light attack's cooldown in the game (mods/core/main.gd)
+SWING_HIT = 0.14  # when the blade passes in front of the hero
+TOSS_TIME = 0.36  # the polearm thrown back to the carry when the combo ends
+SWING_CHOKE = 0.5  # both hands at the very end of the handle: nothing of it is left behind them
+SWING_SLIDE = 0.2  # the hands close together there
+
+
+def _sweep(twist, heading, elev, reach, height, lean=8.0, slide=SWING_SLIDE, moving=1.0, swap=0.0, roll=0.0,
+           choke=SWING_CHOKE):
+    """The polearm swept round the hero in a wide arc: the chest turned `twist` degrees (+ to the left), the
+    shaft pointing `heading` degrees off forward (+ to the left) and `elev` up, the leading hand `reach` in
+    front of the chest at `height`; the blade's edge leads toward where it moves (moving: +1 to the left),
+    turned about the shaft by `roll` degrees."""
+    tw, psi, e = math.radians(twist), math.radians(heading), math.radians(elev)
+    aim = Vector((-math.sin(psi) * math.cos(e), math.cos(psi) * math.cos(e), math.sin(e)))
+    edge = _basis_of(Vector((-math.cos(psi), -math.sin(psi), 0.0)) * moving, aim).col[0].copy()
+    if roll:
+        edge = Matrix.Rotation(math.radians(roll), 3, aim) @ edge
+    return {"grip": Vector((-reach * math.sin(tw), reach * math.cos(tw), height)),
+            "aim": aim, "edge": edge, "slide": slide, "swap": swap, "choke": choke,
+            "spine": (lean * 0.5, 0.4 * twist, 0.0), "chest": (lean * 0.5, 0.6 * twist, 0.0),
+            "neck": (-4.0, -0.4 * twist, 0.0), "head": (-6.0, -0.6 * twist, 0.0),
+            "elbow.R": Vector((0.75, -1.0, -0.35))}
+
+
+def _low(side, moving):
+    """The low ready position on a side (+1 left): both hands low at the hip, at the end of the handle, the
+    polearm trailing behind and pointing down at the ground."""
+    return _sweep(side * 60.0, side * 140.0, -16.0, 0.36, 0.8, lean=12.0, moving=moving)
+
+
+def _flying(pose, lift=Vector(), pitch=0.0, roll=0.0):
+    """The parameters of the polearm flying free, starting from where `pose` holds it: lifted, pitched about
+    the hero's side-to-side axis and rolled about its own shaft."""
+    aim = pose["aim"].normalized()
+    spun = Matrix.Rotation(math.radians(pitch), 3, "X") @ aim
+    edge = Matrix.Rotation(math.radians(roll), 3, spun) @ _basis_of(pose["edge"], spun).col[0]
+    return {"free.grip": pose["grip"] + aim * pose["choke"] + lift, "free.aim": spun, "free.edge": edge}
+
+
+def swing_a(stance, t, length):
+    """The first blow: from low at the left, both hands at the end of the handle, a wide sweep round the
+    front and up to the right, then the polearm thrown, turned over in the air and caught low at the right."""
+    m = -1.0  # the edge leads to the right
+    top = _sweep(-70.0, -135.0, 40.0, 0.40, 1.3, lean=12.0, moving=m)
+    catch = _low(-1, 1.0)  # turned over: the edge now leads to the left
+    ready = dict(catch, grip=catch["grip"] + Vector((0.0, 0.0, 0.25)))
+    flight = [(0.0, {}), (0.03, {"free": 1.0, **_flying(top, Vector((0.05, 0.1, 0.3)), 6.0, 120.0)}),
+              (0.07, {"free": 1.0, **_flying(top, Vector((0.1, 0.25, 0.6)), -10.0, 270.0)}),
+              (0.11, {"free": 1.0, **_flying(top, Vector((0.1, 0.2, 0.2)), -35.0, 420.0)})]
+    keys = [(0.0, _low(1, m)),
+            (0.07, _sweep(75.0, 155.0, -13.0, 0.32, 0.82, lean=6.0, slide=0.26, moving=m), "both"),
+            (0.105, _sweep(25.0, 60.0, -10.0, 0.52, 0.86, lean=16.0, moving=m), "in"),
+            (SWING_HIT, _sweep(0.0, -5.0, 6.0, 0.64, 0.98, lean=26.0, slide=0.04, moving=m), "line"),
+            (0.175, _sweep(-15.0, -25.0, 12.0, 0.62, 1.0, lean=29.0, slide=0.04, moving=m), "out"),
+            (0.22, _sweep(-55.0, -105.0, 32.0, 0.46, 1.22, lean=16.0, slide=0.15, moving=m), "both"),
+            (0.27, dict(top, **_flying(top)), "out")]
+    for dt, extra in flight[1:]:
+        keys.append((0.27 + dt + 0.01, dict(ready if dt < 0.1 else catch, **extra), "both"))
+    keys.append((SWING_TIME, dict(catch, **_flying(catch)), "both"))
+    return keyed(keys, t, neutral(stance))
+
+
+def swing_b(stance, t, length):
+    """The blow back: from low at the right, the edge forward, a sweep up across the front to high at the
+    left; the end is held for the next blow (the polearm goes to the ghost hand) or the toss."""
+    m = 1.0
+    keys = [(0.0, _low(-1, m)),
+            (0.07, _sweep(-75.0, -155.0, -12.0, 0.32, 0.84, lean=6.0, slide=0.26, moving=m), "both"),
+            (0.105, _sweep(-30.0, -75.0, -6.0, 0.52, 0.95, lean=16.0, moving=m), "in"),
+            (SWING_HIT, _sweep(0.0, 8.0, 18.0, 0.64, 1.1, lean=24.0, slide=0.04, moving=m), "line"),
+            (0.175, _sweep(20.0, 30.0, 32.0, 0.62, 1.22, lean=26.0, slide=0.04, moving=m), "out"),
+            (0.22, _sweep(50.0, 90.0, 48.0, 0.46, 1.4, lean=14.0, slide=0.15, moving=m), "both"),
+            (0.27, _sweep(65.0, 125.0, 58.0, 0.40, 1.5, lean=10.0, moving=m), "out"),
+            (SWING_TIME, _sweep(68.0, 128.0, 60.0, 0.40, 1.5, lean=9.0, moving=m), "out")]
+    return keyed(keys, t, neutral(stance))
+
+
+SWING_C_TIME = 0.6  # the third blow takes longer: the ghost hand has to take the polearm out and bring it back
+SWING_C_HIT = 0.2  # when its blade passes in front of the hero
+
+
+def _held_by_ghost(stance, hand, elev, yaw=0.0):
+    """The polearm flying free, gripped by the ghost hand at `hand` (the spot of the shaft where the rear hand
+    holds it): the shaft `elev` degrees up from forward and `yaw` to the left, the edge leading down the arc
+    of a chop (edge and shaft stay square in the vertical plane the blade swings through)."""
+    e = math.radians(elev)
+    turn = Matrix.Rotation(math.radians(yaw), 3, "Z")
+    aim = turn @ Vector((0.0, math.cos(e), math.sin(e)))
+    edge = turn @ Vector((0.0, math.sin(e), -math.cos(e)))
+    return {"free": 1.0, "free.grip": hand + aim * stance.gap, "free.aim": aim, "free.edge": edge}
+
+
+def swing_c(stance, t, length):
+    """The third blow: the polearm leaves the hands high at the left, as strike 2 ends; the ghost hand, a
+    copy of the right one, takes it a little way ahead of the hero, draws it back and chops down in front
+    of him, then brings it home to the right hand, which takes it up in the guard again."""
     base = neutral(stance)
-    windup = {"grip": Vector((0.17, 0.29, 1.25)), "aim": Vector((0.28, -0.22, 0.93)), "slide": 0.18,
-              "edge": Vector((-0.3, 0.95, -0.1)), "hip": Vector((0.0, -0.03, 0.0)),
-              "spine": (3.0, -13.0, 0.0), "chest": (1.0, -18.0, 0.0), "neck": (-3.0, 12.0, 0.0),
-              "head": (-4.0, 18.0, 0.0), "elbow.R": Vector((1.0, -0.6, -0.4))}
-    hit = {"grip": Vector((-0.02, 0.52, 0.99)), "aim": Vector((-0.5, 0.85, -0.14)),
-           "edge": Vector((-0.7, -0.1, -0.7)), "hip": Vector((-0.02, 0.09, -0.04)),
-           "spine": (13.0, 0.0, 0.0), "chest": (13.0, -1.0, 0.0), "neck": (-8.0, 0.0, 0.0),
-           "head": (-10.0, 1.0, 0.0), "slide": 0.04}
-    through = {"grip": Vector((-0.17, 0.43, 0.95)), "aim": Vector((-0.70, 0.64, -0.31)),
-               "edge": Vector((-0.4, -0.7, -0.6)), "hip": Vector((-0.03, 0.09, -0.05)),
-               "spine": (14.0, 6.0, 0.0), "chest": (13.0, 8.0, 0.0), "neck": (-8.0, -5.0, 0.0),
-               "head": (-10.0, -7.0, 0.0), "slide": 0.04, "elbow.L": Vector((-1.0, -0.6, -0.3))}
-    down = {"grip": Vector((0.09, 0.47, 1.17)), "aim": Vector((-0.14, 0.77, 0.62)), "edge": Vector((-0.5, 0.5, -0.7))}
-    down = dict(windup, **down, hip=Vector((0.0, 0.04, -0.02)), spine=(8.0, -7.0, 0.0), chest=(7.0, -9.0, 0.0),
-                neck=(-5.0, 6.0, 0.0), head=(-7.0, 9.0, 0.0))
-    keys = [(0.0, {}), (0.11, windup, "out"), (0.15, down, "in"), (0.19, hit, "line"), (0.27, through, "out"),
-            (length, {})]
+    start = _sweep(68.0, 128.0, 60.0, 0.40, 1.5, lean=9.0, moving=1.0)
+    hold = lambda *a, **k: dict(_sweep(*a, slide=0.0, choke=0.0, moving=1.0, **k), release=1.0)  # noqa: E731
+    cock = dict(hold(-22.0, -20.0, 28.0, 0.42, 1.28, lean=4.0), **{"arm.R": (72.0, 14.0, 30.0)})
+    cock.update(_held_by_ghost(stance, Vector((0.2, 0.45, 1.66)), 105.0, -22.0))
+    cut = dict(hold(8.0, 5.0, 14.0, 0.44, 1.18, lean=26.0), **{"arm.R": (62.0, 6.0, 12.0)})
+    cut.update(_held_by_ghost(stance, Vector((0.12, 0.6, 1.5)), -20.0, 4.0))
+    low = dict(hold(12.0, 10.0, 10.0, 0.44, 1.12, lean=30.0), **{"arm.R": (50.0, 4.0, 8.0)})
+    low.update(_held_by_ghost(stance, Vector((0.10, 0.62, 1.42)), -42.0, 6.0))
+    home = {"release": 0.35, "free": 1.0, "free.grip": base["grip"], "free.aim": base["aim"],
+            "free.edge": base["edge"]}
+    keys = [(0.0, dict(start, **_flying(start))),
+            (0.07, cock, "both"),
+            (0.12, dict(cock, **{"arm.R": (80.0, 14.0, 34.0)}), "both"),
+            (SWING_C_HIT, cut, "in"),
+            (0.27, low, "out"),
+            (0.33, low, "both"),
+            (0.50, home, "both"),
+            (length, {"release": 0.0, "free": 0.0}, "both")]
     return keyed(keys, t, base)
+
+
+def _toss(start, side):
+    """The end of the combo: from the end of a blow, on `side`, the polearm is thrown back across the front
+    to the carry, sliding through the hands (the right one lets go) to the carry's grip."""
+    keep = dict(moving=1.0)
+    lift = _sweep(side * 40.0, side * 90.0, 34.0, 0.36, 1.2, lean=10.0, slide=0.15, choke=SWING_CHOKE * 0.8, **keep)
+    throw = _sweep(side * 8.0, side * 15.0, 44.0, 0.44, 1.3, lean=6.0, slide=0.1, choke=SWING_CHOKE * 0.4, **keep)
+    throw["release"] = 0.7
+    catch = _sweep(0.0, 25.0, 36.0, 0.4, 1.2, lean=8.0, slide=0.0, choke=0.0, **keep)
+    catch["release"] = 1.0
+    return [(0.0, start), (0.1, lift, "both"), (0.17, throw, "in"), (0.26, catch, "out"),
+            (TOSS_TIME, {"release": 1.0}, "both")]
+
+
+def toss_a(stance, t, length):
+    """After swing_a: from low at the right."""
+    return keyed(_toss(_low(-1, 1.0), -1.0), t, neutral(stance))
+
+
+def toss_b(stance, t, length):
+    """After swing_b: from high at the left."""
+    return keyed(_toss(_sweep(68.0, 128.0, 60.0, 0.40, 1.5, lean=9.0, moving=1.0), 1.0), t, neutral(stance))
 
 
 def attack_heavy(stance, t, length):
@@ -847,6 +1002,19 @@ def slide(stance, t, length):
     return p
 
 
+def land(stance, t, length):
+    """Taking a landing from a fall: the knees give under the body's weight, the torso folds forward and
+    the polearm dips with the hands, then the body comes back up to the guard. The feet stay where the
+    stance has them. In the game it plays when the hero lands without running on."""
+    base = neutral(stance)
+    low = {"hip": Vector((0.0, 0.05, -0.21)), "hip_rot": (6.0, -3.0, 0.0), "spine": (22.0, -9.0, 0.0),
+           "chest": (19.0, -11.0, 0.0), "neck": (-12.0, 7.0, 0.0), "head": (-15.0, 11.0, 0.0),
+           "grip": Vector((0.05, 0.42, 1.0)), "aim": Vector((-0.5, 0.78, 0.38)), "elbow.L": Vector((-1.0, -0.4, -0.7)),
+           "arm.R": (0.0, 10.0, 60.0)}
+    keys = [(0.0, dict(low, hip=Vector((0.0, 0.04, -0.16)))), (0.09, low, "out"), (length, {}, "both")]
+    return keyed(keys, t, base)
+
+
 # name -> (length in seconds, loops, frame function)
 ANIMS = {
     "idle": (2.0, True, idle),
@@ -854,11 +1022,16 @@ ANIMS = {
     "run": (RUN_LENGTH, True, run),
     "jump": (0.35, False, jump),
     "fall": (0.8, True, fall),
-    "attack_light": (0.42, False, attack_light),
+    "swing_a": (SWING_TIME, False, swing_a),
+    "swing_b": (SWING_TIME, False, swing_b),
+    "swing_c": (SWING_C_TIME, False, swing_c),
+    "toss_a": (TOSS_TIME, False, toss_a),
+    "toss_b": (TOSS_TIME, False, toss_b),
     "attack_heavy": (0.95, False, attack_heavy),
     "cast": (0.6, False, cast),
     "dash": (0.45, False, dash),
     "slide": (0.6, True, slide),
+    "land": (0.4, False, land),
 }
 
 

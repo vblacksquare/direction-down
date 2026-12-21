@@ -359,7 +359,7 @@ func _piece_visual(piece: LevelPieceDef, pl: Dictionary) -> void:
 		var bm := BoxMesh.new()
 		bm.size = Vector3(b[3], b[4], b[5])
 		box.mesh = bm
-		box.material_override = Palette.solid(color)
+		box.material_override = Palette.level(color)
 		box.position = center + lift + Vector3(b[0], b[1], b[2])
 		add_child(box)
 

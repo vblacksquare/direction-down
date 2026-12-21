@@ -14,8 +14,10 @@ const KNIFE_COOLDOWN := 0.45
 const SPEAR_DAMAGE := 15.0
 const SPEAR_REACH := 3.2
 const SPEAR_ANGLE := 35.0
-## The light polearm attack's length (hero_anim attack_light): one thrust each.
+## The light polearm attack's length (hero_anim swing_a, swing_b): one sweep each, left and right in turn.
 const SPEAR_COOLDOWN := 0.42
+## The hero swings at a walk: this is how fast he may go for the length of a sweep.
+const SPEAR_MOVE_SPEED := 1.8
 ## Each enemy a thrust hits gives back this much mana: the polearm feeds the ghost arm.
 const SPEAR_HIT_MANA := 2.0
 const BOLT_DAMAGE := 25.0
@@ -128,7 +130,7 @@ func _register_abilities() -> void:
 	# Weapons: abilities like any other, given by the characters' starting items.
 	api.ability({"id": "spear_thrust", "attack": true, "hold": true, "bind": "mouse_left",
 		"cooldown": SPEAR_COOLDOWN, "reach": SPEAR_REACH, "color": Color(0.95, 0.75, 0.3),
-		"use": _use_spear, "play": _play_polearm})
+		"use": _use_spear, "play": _play_polearm, "predict": _predict_spear})
 	api.ability({"id": "hand_bolt", "hold": true, "bind": "mouse_right", "mana_cost": BOLT_MANA,
 		"cooldown": BOLT_COOLDOWN, "reach": BOLT_RANGE, "color": Color(0.2, 0.95, 1.0),
 		"use": _use_bolt, "play": _play_bolt})
@@ -189,67 +191,74 @@ func _with(base: Dictionary, extra: Dictionary) -> Dictionary:
 
 ## Enemy shots. Strengths are placeholders until balancing.
 func _register_projectiles() -> void:
-	# Lobbed acid: bursts where it lands and poisons everyone in the puddle.
-	api.projectile({"id": "acid", "speed": 15.0, "gravity": 14.0, "radius": 0.25, "life": 4.0,
-		"damage_type": "physical", "splash_radius": 1.6, "effect": "poison", "effect_stacks": 2,
-		"color": Color(0.6, 1.0, 0.15)})
-	# Straight energy bolt: fast, single target, magical.
-	api.projectile({"id": "energy_bolt", "speed": 24.0, "radius": 0.18, "life": 2.5,
-		"damage_type": "magical", "color": Color(1.0, 0.5, 0.15)})
+	# Thrown rock: lobbed, bursts where it lands and hurts everyone close by.
+	api.projectile({"id": "boulder", "speed": 17.0, "gravity": 14.0, "radius": 0.45, "life": 4.0,
+		"damage_type": "physical", "splash_radius": 2.2, "color": Color(0.55, 0.45, 0.35)})
+	# A ball of the wisp's own fire: straight, single target, sets it alight.
+	api.projectile({"id": "fireball", "speed": 18.0, "radius": 0.25, "life": 2.5,
+		"damage_type": "magical", "effect": "burn", "effect_stacks": 1, "color": Color(1.0, 0.45, 0.08)})
 
 
+## Fauna of the worlds. Each model's animation times its attack (the bite, the throw, the spit), see
+## tools/blender/ANIMATION.md.
 func _register_enemies() -> void:
+	# Melee pack hunter. Climbs: walks up walls of any height, so a platform is no refuge from it.
 	api.enemy({
-		"id": "crawler",
+		"id": "spider",
 		"health": 40.0,
 		"speed": 4.0,
 		"damage": 6.0,
 		"attack_range": 1.5,
 		"attack_cooldown": 0.9,
-		"radius": 0.45,
-		"height": 0.6,
+		"radius": 0.55,
+		"height": 0.7,
 		"cost": 6.0,
 		"gold": 5.0,
-		"color": Color(0.45, 1.0, 0.2),
-		"model": "models/crawler.glb",
+		"color": Color(1.0, 0.45, 0.06),
+		"model": "models/spider.glb",
+		"climbs": true,
 	})
-	# Fauna, ranged: slow, keeps its distance and lobs poisonous acid.
+	# Flying, ranged: hovers out of reach and spits balls of its own fire.
 	api.enemy({
-		"id": "spitter",
-		"health": 60.0,
-		"speed": 3.0,
-		"damage": 9.0,
+		"id": "wisp",
+		"health": 45.0,
+		"speed": 5.0,
+		"damage": 7.0,
+		"attack_range": 24.0,
+		"preferred_range": 14.0,
+		"attack_cooldown": 1.8,
+		"projectile": "fireball",
+		"spread": 2.0,
+		"fly_height": 3.5,
+		"radius": 0.45,
+		"height": 1.0,
+		"cost": 14.0,
+		"gold": 10.0,
+		"min_difficulty": 1.5,
+		"weight": 0.6,
+		"color": Color(1.0, 0.5, 0.1),
+		"model": "models/wisp.glb",
+	})
+	# Heavy, ranged: slow and tough, keeps its distance and throws boulders that burst on landing.
+	api.enemy({
+		"id": "golem",
+		"health": 220.0,
+		"speed": 2.2,
+		"damage": 16.0,
 		"attack_range": 20.0,
 		"preferred_range": 13.0,
-		"attack_cooldown": 2.4,
-		"projectile": "acid",
+		"attack_cooldown": 3.2,
+		"projectile": "boulder",
 		"spread": 3.0,
-		"radius": 0.6,
-		"height": 0.9,
-		"cost": 12.0,
-		"gold": 9.0,
-		"weight": 0.6,
-		"color": Color(0.95, 0.9, 0.2),
-	})
-	# Native army, flying: shows up as difficulty grows, hovers out of knife reach and shoots.
-	api.enemy({
-		"id": "drone",
-		"health": 45.0,
-		"speed": 5.5,
-		"damage": 7.0,
-		"attack_range": 26.0,
-		"preferred_range": 15.0,
-		"attack_cooldown": 1.6,
-		"projectile": "energy_bolt",
-		"spread": 2.0,
-		"fly_height": 4.5,
-		"radius": 0.5,
-		"height": 0.5,
-		"cost": 16.0,
-		"gold": 12.0,
+		"radius": 1.1,
+		"height": 2.4,
+		"cost": 24.0,
+		"gold": 18.0,
 		"min_difficulty": 2.0,
-		"weight": 0.5,
-		"color": Color(1.0, 0.5, 0.15),
+		"weight": 0.35,
+		"control_resist": 50.0,
+		"color": Color(0.95, 0.6, 0.2),
+		"model": "models/golem.glb",
 	})
 
 
@@ -327,6 +336,10 @@ func _play_bolt(p: Player) -> void:
 
 func _predict_dash(motor: Dictionary, frame: Array, _stats: Dictionary, _stacks: int) -> void:
 	PlayerMotor.burst(motor, PlayerMotor.move_direction(frame), DASH_SPEED, DASH_TIME, true, DASH_WINDUP)
+
+
+func _predict_spear(motor: Dictionary, _frame: Array, _stats: Dictionary, _stacks: int) -> void:
+	PlayerMotor.limit_speed(motor, SPEAR_MOVE_SPEED, SPEAR_COOLDOWN + 0.1)
 
 
 func _predict_slide(motor: Dictionary, frame: Array, _stats: Dictionary, stacks: int) -> void:
