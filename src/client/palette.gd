@@ -26,6 +26,9 @@ const TOON := preload("res://src/client/toon.gdshader")
 const GHOST := preload("res://src/client/ghost.gdshader")
 const BLADE := preload("res://src/client/blade.gdshader")
 const OUTLINE := preload("res://src/client/outline.gdshader")
+const HAIR := preload("res://src/client/hair.gdshader")
+const FACE_LIQUID := preload("res://src/client/face_liquid.gdshader")
+const STEAM := preload("res://src/client/steam.gdshader")
 
 
 ## A cel-shaded material (see toon.gdshader) of a flat colour; vertex_color multiplies it by the mesh's
@@ -47,6 +50,22 @@ static func ghost(color: Color) -> Material:
 		m.set_shader_parameter("color", color)
 		_cache[key] = m
 	return _cache[key]
+
+
+## The hero's hair: cel shaded like toon(), its roots ghost cyan (see hair.gdshader).
+static func hair(color: Color) -> ShaderMaterial:
+	var m := ShaderMaterial.new()
+	m.shader = HAIR
+	m.set_shader_parameter("albedo", color)
+	return m
+
+
+## The veil of ghostly liquid over the hero's blank face (see face_liquid.gdshader).
+static func face_liquid(color: Color) -> ShaderMaterial:
+	var m := ShaderMaterial.new()
+	m.shader = FACE_LIQUID
+	m.set_shader_parameter("color", color)
+	return m
 
 
 ## The self-lit energy metal of the hero's blade (see blade.gdshader), tinted by color.

@@ -7,6 +7,9 @@ const PLAYER := "res://mods/core/models/player.glb"
 ## Collision spheres keeping the swinging hair off the head, neck and shoulders: bone -> radius.
 const HAIR_COLLIDERS := {"hair_col_head": 0.105, "hair_col_neck": 0.075, "hair_col_shoulder_l": 0.06,
 		"hair_col_shoulder_r": 0.06}
+## How the hair swings: (stiffness, drag, gravity). Stiff and damped, so the locks keep their shape and
+## sway together instead of flying out one by one.
+const HAIR_FEEL := Vector3(3.0, 0.8, 0.2)
 ## The same for the torn strips of the jeans round the ghost leg: spheres down the shin.
 const RAG_COLLIDERS := {"rag_col_0": 0.062, "rag_col_1": 0.055, "rag_col_2": 0.046}
 const CHEST := "res://mods/core/models/chest.glb"
@@ -199,19 +202,29 @@ static func player(body: Material, neon: Material) -> Node3D:
 		for i in mi.mesh.get_surface_count():
 			var arm := mi.mesh.surface_get_material(i)
 			# each hero fades its own arm and surges its own leg (see set_arm_presence, set_leg_surge)
-			if arm and arm.resource_name in ["ghost_arm", "ghost"]:
-				mi.set_surface_override_material(i, arm.duplicate())
+			if arm and arm.resource_name in ["ghost_arm", "ghost", "ghost_hand", "face_liquid"]:
+				var own := arm.duplicate() as ShaderMaterial
+				mi.set_surface_override_material(i, own)
+				if own.resource_name == "ghost_hand":  # hidden until the third blow sends it out, then solid
+					own.set_shader_parameter("fade", 0.0)
+					own.set_shader_parameter("presence", 1.0)
+					own.set_shader_parameter("surge", 0.35)
 	var sk := skeletons[0] as Skeleton3D
 	sk.add_child(Tremor.new())  # the right arm shakes, whatever it does
-	_swing(sk, "hair", 2, 0.04, 0.012, Vector3(0.9, 0.45, 0.6), HAIR_COLLIDERS)
+	FaceSteam.attach(sk)  # steam off the blank face
+	# the hair swings relative to the chest, stiff enough to keep its shape, pushed back by the run
+	var wind := HairWind.new()
+	sk.add_child(wind)
+	wind.sim = _swing(sk, "hair", 2, 0.04, 0.012, HAIR_FEEL, HAIR_COLLIDERS, "chest")
 	_swing(sk, "rag", 1, 0.1, 0.012, Vector3(2.2, 0.25, 0.8), RAG_COLLIDERS)
 	return root
 
 
 ## Swings the chains "<prefix>_<k>_0" … "<prefix>_<k>_<last>" on a simulator of their own. The last bone
 ## is extended by tip metres; feel is (stiffness, drag, gravity); colliders is bone name -> sphere radius.
+## With a centre bone the chains swing relative to it instead of the world: its own motion does not count.
 static func _swing(sk: Skeleton3D, prefix: String, last: int, tip: float, radius: float, feel: Vector3,
-		colliders: Dictionary) -> void:
+		colliders: Dictionary, centre := "") -> SpringBoneSimulator3D:
 	var chains := 0
 	while sk.find_bone("%s_%d_0" % [prefix, chains]) >= 0:
 		chains += 1
@@ -226,6 +239,9 @@ static func _swing(sk: Skeleton3D, prefix: String, last: int, tip: float, radius
 		sim.set_stiffness(i, feel.x)
 		sim.set_drag(i, feel.y)
 		sim.set_gravity(i, feel.z)
+		if centre != "":
+			sim.set_center_from(i, SpringBoneSimulator3D.CENTER_FROM_BONE)
+			sim.set_center_bone_name(i, centre)
 	for bone: String in colliders:
 		if sk.find_bone(bone) < 0:
 			continue
@@ -234,16 +250,27 @@ static func _swing(sk: Skeleton3D, prefix: String, last: int, tip: float, radius
 		col.radius = colliders[bone]
 		sim.add_child(col)
 	sk.add_child(sim)
+	return sim
 
 
 ## How much of the hero's ghost arm there is, 0 to 1 (0 to 100%): 1 solid and glowing, 0 barely visible.
-## It starts at 0.5, see-through light like the leg. hero is what player() returned, or a parent of it.
+## The ghost leg follows it: both are always equally solid. They start at 0.5, see-through light.
+## hero is what player() returned, or a parent of it.
 static func set_arm_presence(hero: Node, presence: float) -> void:
 	for mi: MeshInstance3D in hero.find_children("*", "MeshInstance3D", true, false):
 		for i in mi.mesh.get_surface_count():
-			var arm := mi.get_surface_override_material(i) as ShaderMaterial
-			if arm and arm.resource_name == "ghost_arm":
-				arm.set_shader_parameter("presence", clampf(presence, 0.0, 1.0))
+			var part := mi.get_surface_override_material(i) as ShaderMaterial
+			if part and part.resource_name in ["ghost_arm", "ghost", "face_liquid"]:
+				part.set_shader_parameter("presence", clampf(presence, 0.0, 1.0))
+
+
+## How much of the ghost hand that flies off with the polearm is shown, 0 (not at all) to 1.
+static func set_ghost_hand(hero: Node, shown: float) -> void:
+	for mi: MeshInstance3D in hero.find_children("*", "MeshInstance3D", true, false):
+		for i in mi.mesh.get_surface_count():
+			var hand := mi.get_surface_override_material(i) as ShaderMaterial
+			if hand and hand.resource_name == "ghost_hand":
+				hand.set_shader_parameter("fade", clampf(shown, 0.0, 1.0))
 
 
 ## A burst of power through the hero's ghost leg, 0 to 1: at 1 it turns solid and blazes. For the dash.
@@ -269,6 +296,16 @@ static func _toon_surfaces(m: Mesh) -> void:
 	for i in m.get_surface_count():
 		var mat := m.surface_get_material(i) as BaseMaterial3D
 		if mat == null:
+			continue
+		if mat.resource_name.begins_with("face_liquid"):
+			var face := Palette.face_liquid(mat.albedo_color)
+			face.resource_name = mat.resource_name
+			(m as ArrayMesh).surface_set_material(i, face)
+			continue
+		if mat.resource_name == "hair":  # the roots take the ghost colour, the ends keep their own
+			var hair := Palette.hair(mat.albedo_color)
+			hair.resource_name = mat.resource_name
+			(m as ArrayMesh).surface_set_material(i, hair)
 			continue
 		if mat.resource_name.begins_with("ghost_arm"):
 			var arm := ShaderMaterial.new()

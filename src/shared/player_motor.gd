@@ -15,7 +15,7 @@ const COYOTE_TIME := 0.12
 ## A jump pressed this long before landing happens on landing.
 const JUMP_BUFFER := 0.12
 
-const _TIMERS := ["stun_time", "slow_time", "burst_time", "invuln_time", "coyote_time", "jump_buffer"]
+const _TIMERS := ["stun_time", "slow_time", "burst_time", "invuln_time", "coyote_time", "jump_buffer", "cap_time"]
 
 
 ## Fresh movement state. Everything movement depends on besides position, velocity and stats lives
@@ -27,12 +27,12 @@ static func new_state() -> Dictionary:
 		"stun_time": 0.0,
 		"slow_mult": 1.0, "slow_time": 0.0,
 		"burst_time": 0.0, "burst_vel": Vector3.ZERO, "burst_hover": false, "burst_wait": 0.0,
-		"invuln_time": 0.0,
+		"invuln_time": 0.0, "cap_speed": 0.0, "cap_time": 0.0,
 	}
 
 
 const _REPLICATED := ["grounded", "air_jumps", "coyote_time", "jump_buffer", "stun_time", "slow_mult",
-	"slow_time", "burst_time", "burst_vel", "burst_hover", "burst_wait", "invuln_time"]
+	"slow_time", "burst_time", "burst_vel", "burst_hover", "burst_wait", "invuln_time", "cap_speed", "cap_time"]
 
 
 static func pack_state(state: Dictionary) -> Array:
@@ -42,6 +42,13 @@ static func pack_state(state: Dictionary) -> Array:
 static func unpack_state(state: Dictionary, packed: Array) -> void:
 	for i in _REPLICATED.size():
 		state[_REPLICATED[i]] = packed[i]
+
+
+## Holds the walking speed down to at most `speed` for `time` seconds (a weapon swing is made at a walk).
+## For AbilityDef.predict.
+static func limit_speed(state: Dictionary, speed: float, time: float) -> void:
+	state["cap_speed"] = speed
+	state["cap_time"] = time
 
 
 ## Forced horizontal movement at `speed` for `time` seconds (dash, slide...); `hover` also
@@ -85,6 +92,8 @@ static func step(body: CharacterBody3D, frame: Array, stats: Dictionary, state: 
 		speed *= SPRINT_MULT
 	if float(state["slow_time"]) > 0.0:
 		speed *= float(state["slow_mult"])
+	if float(state["cap_time"]) > 0.0:
+		speed = minf(speed, float(state["cap_speed"]))
 
 	var grounded: bool = state.get("grounded", false)
 	var bursting := float(state["burst_time"]) > 0.0
