@@ -84,7 +84,7 @@ func _box(center: Vector3, size: Vector3, color: Color) -> void:
 		var bm := BoxMesh.new()
 		bm.size = size
 		mesh.mesh = bm
-		mesh.material_override = Palette.solid(color)
+		mesh.material_override = Palette.level(color)
 		body.add_child(mesh)
 	add_child(body)
 

@@ -88,6 +88,18 @@ static func solid(color: Color) -> Material:
 	return _cache[key]
 
 
+## Level geometry: cel shading without the silhouette rim. On a big flat surface the rim would light
+## everything seen at a grazing angle, i.e. all the floor past a fixed distance, leaving a dark circle
+## round the camera.
+static func level(color: Color) -> Material:
+	var key := "l" + color.to_html()
+	if not _cache.has(key):
+		var m := toon(color)
+		m.set_shader_parameter("rim_strength", 0.0)
+		_cache[key] = m
+	return _cache[key]
+
+
 static func glow(color: Color, energy: float = 2.0) -> Material:
 	var key := "g%s%.2f" % [color.to_html(), energy]
 	if not _cache.has(key):
