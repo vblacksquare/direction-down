@@ -49,9 +49,7 @@ func _ready() -> void:
 	box.add_child(row)
 
 	box.add_child(_button("MENU_MODS", open_mods))
-	var settings := _button("MENU_SETTINGS", func() -> void: pass)
-	settings.disabled = true
-	box.add_child(settings)
+	box.add_child(_button("MENU_SETTINGS", open_settings))
 	box.add_child(_button("MENU_QUIT", func() -> void: get_tree().quit()))
 
 	_status = Label.new()
@@ -63,6 +61,12 @@ func _ready() -> void:
 
 func open_mods() -> void:
 	add_child(ModsMenu.new())
+
+
+func open_settings() -> SettingsMenu:
+	var page := SettingsMenu.new()
+	add_child(page)
+	return page
 
 
 func open_join_dialog(plan: Dictionary) -> JoinModsDialog:

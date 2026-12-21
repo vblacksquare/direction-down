@@ -25,7 +25,9 @@ Other arguments (after `--`): `--seed=N`, `--max-players=N`, `--max-enemies=N`, 
 (prints a `[report]` line and exits), `--mods-dir=PATH`, `--test-enemy-item=ITEM_ID` (every enemy gets this item),
 `--config=PATH` (server modpack, see the modding guide), `--mods-cfg=PATH`, `--mod-set=id,id`,
 `--accept-mods` (bot downloads the server's mods), `--mods-api=URL` (instead of the GitHub API),
-`--menu=mods` (open the mods menu).
+`--menu=mods` or `--menu=settings` (open that page of the main menu), `--menu=game` or `--menu=game-settings`
+(open the in-game menu, or its settings page, on joining), `--settings=PATH` (another settings file; without it
+bots and `--write-movie` recordings use the default settings and save nothing).
 
 Tests: `tools/tests/run_all.sh` runs every headless check in `tools/tests/` (one of them:
 `godot --headless --path . --script res://tools/tests/run.gd -- res://tools/tests/<name>.gd`);
@@ -56,8 +58,17 @@ godot --headless --path . -- --connect=127.0.0.1:27015 --bot
 godot --path . -- --connect=127.0.0.1:27015 --perf
 ```
 
-Controls: WASD, mouse, Space jump, Shift sprint (needs an item), LMB pistol, RMB knife, E open chest, Tab (hold) character sheet, P pause / unpause, Esc release mouse.
+Controls: WASD, mouse, Space jump, Shift sprint (needs an item), LMB pistol, RMB knife, E open chest, Tab (hold) character sheet, P pause / unpause, Esc menu.
 Abilities from items take Q, F, C, V, then 1–9.
+
+## Settings
+
+Main menu → Settings, or Esc in a run (the run goes on meanwhile). Every key and every ability can be bound to
+any key or mouse button (taking a key another action has swaps the two); mouse sensitivity and inversion, field of
+view, fullscreen, vsync, frame limit, volumes (the `Master`, `Music` and `SFX` buses), damage numbers, enemy hit
+flash, camera shake when hurt and effects intensity (it thins out tracers, lightning and bursts). They are saved to
+`user://settings.cfg`, a readable ConfigFile with a `version` for migrations. An ability keeps the key it got the
+first time it was met.
 
 ## Pause and reconnect
 

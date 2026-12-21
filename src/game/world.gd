@@ -915,12 +915,12 @@ func _client_event(e: Array) -> void:
 	match e[0]:
 		"dmg":
 			# Damage over time keeps the effect tint instead of flashing.
-			if e[5] >= 0 and e[6] != "dot":
+			if e[5] >= 0 and e[6] != "dot" and Settings.values.hit_flash:
 				enemy_view.flash(e[5])
-			if not is_bot and (e[4] == me or e[5] < 0):
+			if not is_bot and (e[4] == me or e[5] < 0) and Settings.values.damage_numbers:
 				Fx.damage_number(_fx_root, e[1], e[2], e[3], e[5] < 0, e[6])
 		"shot":
-			if e[1] != me and not is_bot:
+			if e[1] != me and not is_bot and _fx_roll():
 				Fx.tracer(_fx_root, e[2], e[3])
 		"pickup":
 			if e[1] == me and hud:
@@ -941,15 +941,21 @@ func _client_event(e: Array) -> void:
 		"efx":
 			enemy_view.set_effects(e[1])
 		"arcs":
-			if not is_bot:
+			if not is_bot and _fx_roll():
 				Fx.arcs(_fx_root, e[1], e[2])
 		"ability":
-			if not is_bot:
+			if not is_bot and _fx_roll():
 				var defs := Abilities.table()
 				Fx.ability(_fx_root, e[3] + Vector3(0.0, 0.9, 0.0), defs[e[2]].color)
 		"fx":
-			if not is_bot:
+			if not is_bot and _fx_roll():
 				Fx.burst(_fx_root, e[2], e[1])
+
+
+## Whether to show one more decorative effect: the "effects intensity" setting thins them out
+## (the player's own shots always show).
+func _fx_roll() -> bool:
+	return randf() < float(Settings.values.effects_intensity)
 
 
 # === Client helpers ==========================================================

@@ -373,3 +373,16 @@ func _on_event(ctx: Dictionary) -> void:
 
 The tables are generated from the `Hooks.declare(...)` calls (`src/shared/hook_list.gd`):
 `godot --headless --path . --script res://tools/gen_hook_docs.gd`.
+
+## Player settings
+
+Client code can follow the player's settings in `Settings.values`: `damage_numbers`, `hit_flash` and
+`camera_shake` are booleans, `effects_intensity` goes from 0 to 1 (skip a decorative effect when
+`randf() >= intensity`). Play sounds on the `SFX` or `Music` bus, so the volume sliders reach them:
+
+```gdscript
+var sound := AudioStreamPlayer.new()
+sound.bus = "SFX"
+```
+
+Abilities need nothing: each one is listed on the settings page, with its key, once the player has met it.

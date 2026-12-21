@@ -1,0 +1,176 @@
+class_name SettingsMenu
+extends Modal
+## Settings page, opened from the main menu and from the in-game menu (Esc). A change applies at once;
+## the file is saved on the way out. "Defaults" puts everything back, key bindings included.
+## Rebinding: click an action's key, then press a key or mouse button (Esc cancels). If another
+## action had it, the two swap.
+
+signal closed
+
+const SECTIONS: Array[String] = ["controls", "keys", "screen", "sound", "effects"]
+
+## The action waiting for its new key, or "".
+var _listening := ""
+var _status: Label
+## action -> its key button.
+var _key_buttons: Dictionary = {}
+
+
+func _ready() -> void:
+	build("SETTINGS_TITLE")
+	add_button("SETTINGS_DEFAULTS", _reset)
+	add_button("SETTINGS_BACK", close)
+	_refresh()
+
+
+func close() -> void:
+	Settings.save()
+	closed.emit()
+	queue_free()
+
+
+func _refresh() -> void:
+	Modal.clear(body)
+	_key_buttons.clear()
+	for section in SECTIONS:
+		_header("SETTINGS_" + section.to_upper())
+		if section == "keys":
+			_keys()
+			continue
+		for name: String in Settings.SCHEMA:
+			if Settings.SCHEMA[name][0] == section:
+				body.add_child(_value_row(name))
+
+
+func _keys() -> void:
+	_status = add_text(tr("SETTINGS_KEYS_HINT"), Color(1.0, 1.0, 1.0, 0.6))
+	for action in InputSetup.rebindable():
+		body.add_child(_key_row(action))
+	_header("SETTINGS_ABILITIES", 18)
+	if AbilityBinds.order.is_empty():
+		add_text(tr("SETTINGS_NO_ABILITIES"), Color(1.0, 1.0, 1.0, 0.6))
+	for action in AbilityBinds.actions():
+		body.add_child(_key_row(action))
+
+
+func _value_row(name: String) -> Control:
+	var spec: Array = Settings.SCHEMA[name]
+	var row := _row(tr("SETTING_" + name.to_upper()))
+	if typeof(spec[1]) == TYPE_BOOL:
+		var check := CheckButton.new()
+		check.button_pressed = Settings.values[name]
+		check.toggled.connect(func(on: bool) -> void: Settings.set_value(name, on))
+		row.add_child(check)
+		_end(row)
+		return row
+	var slider := HSlider.new()
+	slider.min_value = spec[2]
+	slider.max_value = spec[3]
+	slider.step = spec[4]
+	slider.value = Settings.values[name]
+	slider.custom_minimum_size = Vector2(260, 0)
+	slider.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	var label := Label.new()
+	label.custom_minimum_size = Vector2(70, 0)
+	label.text = _format(name, Settings.values[name])
+	slider.value_changed.connect(func(v: float) -> void:
+		Settings.set_value(name, v)
+		label.text = _format(name, Settings.values[name]))
+	row.add_child(slider)
+	row.add_child(label)
+	_end(row)
+	return row
+
+
+func _format(name: String, v: Variant) -> String:
+	match name:
+		"fov":
+			return "%d°" % int(v)
+		"max_fps":
+			return tr("SETTING_NO_LIMIT") if int(v) == 0 else str(int(v))
+		"mouse_sensitivity":
+			return "%.2f×" % float(v)
+	return "%d%%" % roundi(float(v) * 100.0)
+
+
+func _key_row(action: String) -> Control:
+	var row := _row(Binds.action_name(action))
+	var b := Button.new()
+	b.custom_minimum_size = Vector2(200, 34)
+	b.text = Binds.text(Binds.event_of(action))
+	b.pressed.connect(func() -> void: _listen(action))
+	row.add_child(b)
+	_end(row)
+	_key_buttons[action] = b
+	return row
+
+
+func _listen(action: String) -> void:
+	_stop_listening()
+	_listening = action
+	(_key_buttons[action] as Button).text = tr("SETTINGS_PRESS_KEY")
+
+
+func _stop_listening() -> void:
+	if _listening != "" and _key_buttons.has(_listening):
+		(_key_buttons[_listening] as Button).text = Binds.text(Binds.event_of(_listening))
+	_listening = ""
+
+
+func _input(event: InputEvent) -> void:
+	var key := event as InputEventKey
+	if key and key.pressed and not key.echo and key.physical_keycode == KEY_ESCAPE:
+		# Esc cancels a rebinding, or else leaves the page.
+		get_viewport().set_input_as_handled()
+		if _listening != "":
+			_stop_listening()
+		else:
+			close()
+		return
+	if _listening == "" or not event.is_pressed() or event.is_echo() or not Binds.bindable(event):
+		return
+	get_viewport().set_input_as_handled()
+	# Only the key or button: no modifiers, so Shift as a key binds Shift alone.
+	var clean := Binds.decode(Binds.encode(event))
+	var action := _listening
+	_listening = ""
+	var other := Binds.rebind(action, clean)
+	for a: String in _key_buttons:
+		(_key_buttons[a] as Button).text = Binds.text(Binds.event_of(a))
+	_status.text = tr("SETTINGS_SWAPPED") % [Binds.action_name(other), Binds.text(Binds.event_of(other))] \
+		if other != "" else tr("SETTINGS_KEYS_HINT")
+
+
+func _reset() -> void:
+	_stop_listening()
+	Settings.values = Settings.defaults()
+	InputSetup.reset()
+	AbilityBinds.reset()
+	Settings.apply()
+	Settings.save()
+	_refresh()
+
+
+func _header(key: String, size: int = 22) -> void:
+	var label := Label.new()
+	label.text = tr(key)
+	label.add_theme_font_size_override("font_size", size)
+	label.modulate = Palette.PLAYER_NEON
+	body.add_child(label)
+
+
+## Room for the scroll bar at the end of a row.
+func _end(row: HBoxContainer) -> void:
+	var gap := Control.new()
+	gap.custom_minimum_size = Vector2(14, 0)
+	row.add_child(gap)
+
+
+func _row(text: String) -> HBoxContainer:
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 12)
+	var label := Label.new()
+	label.text = text
+	label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	row.add_child(label)
+	return row

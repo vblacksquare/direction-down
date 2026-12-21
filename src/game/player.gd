@@ -62,6 +62,8 @@ var snaps: Array = []
 var visual: Node3D
 var camera_rig: SpringArm3D
 var camera: Camera3D
+## Owning client: camera shake, 0..1. Damage taken adds to it; it fades out.
+var shake := 0.0
 
 var _bot_timer := 0.0
 var _bot_move := Vector2.ZERO
@@ -356,6 +358,8 @@ func _attack_speed() -> float:
 # --- Client ----------------------------------------------------------------
 
 func on_snapshot(s: Array, now: float) -> void:
+	if is_local and float(s[8]) < hp:
+		shake = minf(shake + (hp - float(s[8])) / maxf(float(stats["max_health"]), 1.0) * 4.0, 1.0)
 	hp = s[8]
 	gold = s[10]
 	alive = s[11]
@@ -513,15 +517,16 @@ func _unhandled_input(event: InputEvent) -> void:
 		return
 	if event is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
 		var motion: InputEventMouseMotion = event
-		yaw = wrapf(yaw - motion.relative.x * MOUSE_SENSITIVITY, -PI, PI)
-		pitch = clampf(pitch - motion.relative.y * MOUSE_SENSITIVITY, -1.4, 1.3)
-	elif event.is_action_pressed("toggle_mouse"):
-		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE if Input.mouse_mode == Input.MOUSE_MODE_CAPTURED else Input.MOUSE_MODE_CAPTURED
+		var sens := MOUSE_SENSITIVITY * float(Settings.values.mouse_sensitivity)
+		var up := -1.0 if Settings.values.invert_y else 1.0
+		yaw = wrapf(yaw - motion.relative.x * sens, -PI, PI)
+		pitch = clampf(pitch - motion.relative.y * sens * up, -1.4, 1.3)
+	# Esc (the in-game menu) is handled by main.gd.
 	elif event is InputEventMouseButton and event.pressed and Input.mouse_mode != Input.MOUSE_MODE_CAPTURED:
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 
 
-func _process(_delta: float) -> void:
+func _process(delta: float) -> void:
 	if world == null or world.is_server or visual == null:
 		return
 	visual.visible = alive
@@ -533,9 +538,19 @@ func _process(_delta: float) -> void:
 		_pose(sliding)
 		if camera_rig:
 			camera_rig.global_transform = Transform3D(Basis.from_euler(Vector3(pitch, yaw, 0.0)), PlayerMotor.aim_origin(p, yaw))
+			_update_camera(delta)
 	else:
 		_interpolate_remote()
 		_pose(sliding)
+
+
+## Field of view and shake from the settings.
+func _update_camera(delta: float) -> void:
+	camera.fov = float(Settings.values.fov)
+	shake = move_toward(shake, 0.0, delta * 2.5)
+	var amount := shake * shake * 0.25 if Settings.values.camera_shake else 0.0
+	camera.h_offset = randf_range(-amount, amount)
+	camera.v_offset = randf_range(-amount, amount)
 
 
 ## Leans back into a slide (placeholder until there are animations).
