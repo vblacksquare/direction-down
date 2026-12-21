@@ -53,6 +53,7 @@
 	"HUD_YOU_DIED": "Вы погибли",
 	"HUD_ALL_DEAD": "Все погибли. Новый забег через %d…",
 	"HUD_PLAYER_DIED": "%s погиб",
+	"HUD_PLAYER_REVIVED": "%s снова в строю",
 	"HUD_PLAYER_JOINED": "%s подключился",
 	"HUD_PLAYER_LEFT": "%s отключился",
 	"HUD_PAUSED_BY": "Пауза: %s",

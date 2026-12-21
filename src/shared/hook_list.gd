@@ -9,6 +9,7 @@ static func declare_all() -> void:
 	Hooks.declare("enemy.spawned", "`world, enemy (slot), def_id, items`")
 	Hooks.declare("enemy.killed", "`world, attacker, enemy, def_id, tags, position`")
 	Hooks.declare("player.died", "`world, player, attacker`")
+	Hooks.declare("player.revived", "`world, player, by` (the reviver, may be `none`)")
 	Hooks.declare("item.picked", "`world, player, item, count`")
 	Hooks.declare("stats.compute", "`stats` (mutable), `base`, `items`")
 	Hooks.declare("difficulty.compute", "`world, time, players, value`")

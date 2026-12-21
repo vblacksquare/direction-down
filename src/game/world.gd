@@ -20,6 +20,8 @@ const KNIFE_REACH := 2.6
 const RESET_DELAY := 8.0
 ## Seconds between "unpause" and the match running again.
 const RESUME_COUNTDOWN := 3.0
+## How far to the side of the reviver a revived player appears.
+const REVIVE_DISTANCE := 1.2
 ## ENet drops a silent peer after 3-8 s (default is up to 30): a crashed client should pause the
 ## match soon, and free its name before the player reconnects.
 const PEER_TIMEOUT_MIN_MS := 3000
@@ -71,6 +73,9 @@ var _dot_numbers := 0
 var _sent_enemy_effects := false
 var _test_effects := false
 var _test_effect_timer := 0.0
+## Test switch (--revive-after=SEC): dead players come back on their own. Peer id -> seconds dead.
+var _revive_after := 0.0
+var _dead_time: Dictionary = {}
 var _idle_timer := 0.0
 ## Test bot (--bot-pause-at=SEC): when it joined, and how long the current pause lasts.
 var _bot_clock := 0.0
@@ -98,6 +103,7 @@ func setup_server(p_seed: int) -> void:
 	rng.seed = p_seed
 	level.build(p_seed, false)
 	_test_effects = Net.has_arg("test-effects")
+	_revive_after = float(Net.arg("revive-after", "0"))
 	Effects.build_table()
 	enemies = EnemyWorld.new(self)
 	director = Director.new(self)
@@ -151,6 +157,8 @@ func _server_tick(delta: float) -> void:
 		difficulty = _compute_difficulty()
 		if _test_effects:
 			_apply_test_effects(delta)
+		if _revive_after > 0.0:
+			_revive_dead(delta)
 		var t := Perf.begin()
 		for p: Player in players.values():
 			p.server_tick(delta)
@@ -374,6 +382,20 @@ func _apply_test_effects(delta: float) -> void:
 			Effects.apply(self, me, {"kind": "enemy", "id": near[k]}, defs[(turn + k) % defs.size()].id)
 
 
+## Test switch (--revive-after): the first living player counts as the reviver.
+func _revive_dead(delta: float) -> void:
+	for p: Player in players.values():
+		if p.alive:
+			_dead_time.erase(p.peer_id)
+			continue
+		_dead_time[p.peer_id] = float(_dead_time.get(p.peer_id, 0.0)) + delta
+		if _dead_time[p.peer_id] < _revive_after:
+			continue
+		var targets := alive_player_targets()
+		var by := {"kind": "none"} if targets.is_empty() else {"kind": "player", "id": targets[0][0]}
+		revive_player({"kind": "player", "id": p.peer_id}, by)
+
+
 # --- References to bodies (see Combat) ---------------------------------------
 
 ## A body reference as one int, to remember who caused an effect.
@@ -494,11 +516,39 @@ func on_killed(attacker: Dictionary, target: Dictionary, ctx: Dictionary) -> voi
 		p.alive = false
 		p.hp = 0.0
 		p.effects.clear()
-		Hooks.emit("player.died", {"world": self, "player": target, "attacker": attacker})
+		# Announced before the hook: a handler may revive the player at once.
 		push_event(["died", p.player_name])
 		print("[server] %s died" % p.player_name)
+		Hooks.emit("player.died", {"world": self, "player": target, "attacker": attacker})
 		if alive_player_count() == 0:
 			_end_run(false)
+
+
+## Brings a dead player back into the running match: next to `by` if that is a player, otherwise at a
+## spawn point. `target` and `by` are body references. Returns false if there is nobody to revive or
+## the run is over.
+func revive_player(target: Dictionary, by: Dictionary = {"kind": "none"}, health_fraction := 0.5) -> bool:
+	if run_over or target.get("kind") != "player":
+		return false
+	var p: Player = players.get(target.id)
+	if p == null or p.alive:
+		return false
+	p.alive = true
+	p.reset_status()
+	# reset_status() forgot the abilities: this gives back the ones the items grant.
+	p.recompute_stats()
+	p.hp = clampf(p.stats["max_health"] * health_fraction, 1.0, p.stats["max_health"])
+	var reviver: Player = players.get(by.id) if by.get("kind") == "player" else null
+	if reviver:
+		p.teleport(reviver.position)
+		# A step to the side that stops at walls.
+		p.move_and_collide(Basis(Vector3.UP, reviver.yaw) * Vector3.RIGHT * REVIVE_DISTANCE)
+	else:
+		p.teleport(level.player_spawn_point(rng))
+	Hooks.emit("player.revived", {"world": self, "player": target, "by": by})
+	push_event(["revived", p.player_name])
+	print("[server] %s revived" % p.player_name)
+	return true
 
 
 ## Currency is personal but every kill pays all living players equally.
@@ -843,6 +893,9 @@ func _client_event(e: Array) -> void:
 		"died":
 			if hud:
 				hud.toast(tr("HUD_PLAYER_DIED") % e[1], Palette.DANGER)
+		"revived":
+			if hud:
+				hud.toast(tr("HUD_PLAYER_REVIVED") % e[1], Palette.PLAYER_NEON)
 		"efx":
 			enemy_view.set_effects(e[1])
 		"arcs":
