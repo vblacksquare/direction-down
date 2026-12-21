@@ -94,10 +94,11 @@ never checked. Private repositories are not supported.
 | --- | --- |
 | `api.stat({...})` | Stat: `id`, `default`, `min`, `max`, `percent` |
 | `api.rarity({...})` | Rarity: `id`, `color`, `weight` |
-| `api.item({...})` | Item: `id`, `rarity`, `stats` (value per copy), `enemy_allowed`, `ability` (id of the ability it grants) |
+| `api.item({...})` | Item: `id`, `rarity`, `stats` (value per copy), `enemy_allowed`, `chest_allowed`, `ability` (id of the ability it grants) |
 | `api.enemy({...})` | Enemy: `id`, `health`, `speed`, `damage`, `attack_range`, `attack_cooldown`, `radius`, `height`, `cost`, `gold`, `min_difficulty`, `weight`, `color`, `control_resist` |
 | `api.effect({...})` | Status effect, see below |
 | `api.ability({...})` | Active ability, see below |
+| `api.character({...})` | Playable character, see below |
 | `api.on(event, callable, priority)` | Hook handler; lower priority runs first |
 
 Registering an existing id replaces it.
@@ -154,11 +155,35 @@ func _use_leap(world: World, caster: Dictionary, _stacks: int) -> void:
 | `charges`, `charges_per_extra_copy` | Base charges and extra ones per item copy after the first |
 | `predict` | `func(motor, frame, stats, stacks)`. Runs on both sides, so it may only read its arguments and change `motor` |
 | `use` | `func(world, caster, stacks)`, server only |
+| `play` | `func(player)`, clients only, looks only (animation, effects). Runs on the owning client when it predicts the ability and on the others when the server reports it. Without it clients show a ring |
+| `hold` | Held down, it goes off again whenever it is ready (weapons); otherwise once per press |
+| `attack` | A weapon attack: attack speed shortens its cooldown |
+| `bind` | Default key: `"mouse_left"`, `"mouse_right"`, `"mouse_middle"` or a key name (`"Q"`) |
+| `reach` | Metres it reaches; 0 = not aimed. The test bot uses it |
 | `color` | HUD frame and use effect |
 
 `motor` offers `PlayerMotor.burst(motor, direction, speed, time, hover, windup)` for forced movement (`windup`
 seconds of a slow step come first, for a push-off) and
 `motor["invuln_time"]` for invulnerability. Texts: `ABILITY_<ID>_NAME`, `ABILITY_<ID>_DESC`.
+
+Server helpers for weapons: `world.aim_hit(player, reach)` (what the aim hits: `origin`, `end`, `enemy`),
+`world.melee_targets(player, reach, half_angle)`, `world.after(seconds, callable)` (match time, waits while
+paused).
+
+## Characters
+
+A character is only the items it starts every run with; its weapons are ordinary items whose abilities are
+attacks. The first character registered is the default; players pick one in the main menu
+(`--character=<id>` on the command line).
+
+```gdscript
+api.ability({"id": "axe_swing", "attack": true, "hold": true, "bind": "mouse_left", "cooldown": 0.6,
+	"reach": 2.5, "use": _use_axe_swing, "play": func(p: Player) -> void: p.play_attack(true)})
+api.item({"id": "axe", "ability": "axe_swing", "chest_allowed": false, "enemy_allowed": false})
+api.character({"id": "berserker", "items": {"axe": 1, "armor_plate": 2}})
+```
+
+Texts: `CHARACTER_<ID>_NAME`, `CHARACTER_<ID>_DESC`.
 
 ## Hooks
 

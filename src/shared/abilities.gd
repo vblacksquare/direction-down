@@ -47,16 +47,17 @@ static func sync(state: Dictionary, items: Dictionary) -> void:
 		s[2] = top
 
 
-static func recharge(state: Dictionary, delta: float) -> void:
+## attack_speed: multiplier of how fast weapon attacks (AbilityDef.attack) come back.
+static func recharge(state: Dictionary, delta: float, attack_speed: float = 1.0) -> void:
 	for id in state:
 		var s: Array = state[id]
 		if s[0] >= s[2]:
 			s[1] = 0.0
 			continue
-		s[1] = float(s[1]) - delta
+		var def: AbilityDef = Content.abilities[id]
+		s[1] = float(s[1]) - (delta * attack_speed if def.attack else delta)
 		if s[1] <= 0.0:
 			s[0] += 1
-			var def: AbilityDef = Content.abilities[id]
 			s[1] = def.cooldown if s[0] < s[2] else 0.0
 
 

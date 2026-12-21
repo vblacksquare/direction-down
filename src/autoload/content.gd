@@ -9,6 +9,7 @@ var items: Dictionary = {}     # id -> ItemDef
 var enemies: Dictionary = {}   # id -> EnemyDef
 var effects: Dictionary = {}   # id -> EffectDef
 var abilities: Dictionary = {} # id -> AbilityDef
+var characters: Dictionary = {} # id -> CharacterDef, the first registered is the default
 
 
 func register_stat(def: StatDef) -> void:
@@ -35,6 +36,17 @@ func register_ability(def: AbilityDef) -> void:
 	abilities[def.id] = def
 
 
+func register_character(def: CharacterDef) -> void:
+	characters[def.id] = def
+
+
+## The character with this id, or the default one (null when no mod registered any).
+func character(id: String) -> CharacterDef:
+	if characters.has(id):
+		return characters[id]
+	return characters.values()[0] if not characters.is_empty() else null
+
+
 func items_of_rarity(rarity: String) -> Array:
 	var out: Array = []
 	for def: ItemDef in items.values():
@@ -55,3 +67,4 @@ func clear() -> void:
 	enemies.clear()
 	effects.clear()
 	abilities.clear()
+	characters.clear()

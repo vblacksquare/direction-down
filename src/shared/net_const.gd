@@ -2,13 +2,12 @@ class_name NetConst
 ## Shared network constants.
 
 ## Input frame: [seq, move_x, move_y, yaw, pitch, buttons, abilities]
-## `abilities` lists the indices (Abilities.table()) pressed this frame.
+## `abilities` lists the indices (Abilities.table()) pressed this frame (held down, for AbilityDef.hold).
+## Weapons are abilities too.
 const F_ABILITIES := 6
 const FRAME_SIZE := 7
 const BTN_JUMP := 1
 const BTN_SPRINT := 2
-const BTN_FIRE := 4
-const BTN_KNIFE := 8
 const BTN_INTERACT := 16
 ## "Pressed this frame" bits: never repeated when the server reuses the last frame.
 const EDGE_BITS := BTN_JUMP | BTN_INTERACT
