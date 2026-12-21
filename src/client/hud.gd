@@ -4,6 +4,8 @@ extends CanvasLayer
 
 var world: World
 var _hp_bar: ProgressBar
+## Barrier drawn over the health bar, on the same scale.
+var _barrier_bar: ProgressBar
 var _hp_label: Label
 var _mana_bar: ProgressBar
 var _gold_label: Label
@@ -18,6 +20,7 @@ var _abilities: HFlowContainer
 ## ability id -> {name, state, panel}
 var _slots: Dictionary = {}
 var _effects_label: RichTextLabel
+var _sheet: StatSheet
 
 
 func _ready() -> void:
@@ -41,6 +44,10 @@ func _ready() -> void:
 	bottom_left.add_child(_effects_label)
 	_hp_bar = _bar(Color(0.85, 0.15, 0.2), 22)
 	bottom_left.add_child(_hp_bar)
+	_barrier_bar = _bar(Color(0.85, 0.95, 1.0, 0.55), 22)
+	_barrier_bar.add_theme_stylebox_override("background", StyleBoxEmpty.new())
+	_hp_bar.add_child(_barrier_bar)
+	_barrier_bar.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_hp_label = Label.new()
 	_hp_bar.add_child(_hp_label)
 	_hp_label.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -103,6 +110,9 @@ func _ready() -> void:
 	_center.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	root.add_child(_center)
 
+	_sheet = StatSheet.new()
+	root.add_child(_sheet)
+
 
 func _process(delta: float) -> void:
 	if world == null:
@@ -118,7 +128,16 @@ func _process(delta: float) -> void:
 		return
 	_hp_bar.max_value = p.stats["max_health"]
 	_hp_bar.value = p.hp
+	var barrier: float = p.barrier[0] + p.barrier[1] + p.barrier[2]
+	_barrier_bar.max_value = p.stats["max_health"]
+	_barrier_bar.value = barrier
 	_hp_label.text = "%d / %d" % [ceili(p.hp), roundi(p.stats["max_health"])]
+	if barrier >= 1.0:
+		_hp_label.text += "  " + tr("HUD_BARRIER") % roundi(barrier)
+	var sheet := Input.is_action_pressed("stat_sheet")
+	if sheet and not _sheet.visible:
+		_sheet.refresh(p)
+	_sheet.visible = sheet
 	_mana_bar.max_value = maxf(p.stats["max_mana"], 1.0)
 	_mana_bar.value = p.mana
 	_gold_label.text = tr("HUD_GOLD") % int(p.gold)
@@ -154,9 +173,10 @@ func refresh_items() -> void:
 		label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 		label.text = "%s ×%d" % [tr(def.name_key) if def else item_id, p.items[item_id]]
 		label.modulate = Content.rarity_color(def.rarity) if def else Color.GRAY
-		label.tooltip_text = tr(def.desc_key) if def else ""
 		_items_box.add_child(label)
 	_refresh_abilities(p)
+	if _sheet.visible:
+		_sheet.refresh(p)
 
 
 func _refresh_abilities(p: Player) -> void:

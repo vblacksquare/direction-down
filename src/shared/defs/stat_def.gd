@@ -10,6 +10,10 @@ var min_value := -INF
 var max_value := INF
 ## Shown with a "%" sign in descriptions.
 var percent := false
+## Suffix after the number in descriptions: a translation key ("UNIT_PER_SECOND") or plain text.
+var unit := ""
+## Only whether it is above 0 matters (sprint): descriptions say "yes" / "no" instead of a number.
+var flag := false
 var mod_id := ""
 
 
@@ -20,4 +24,6 @@ func _init(d: Dictionary = {}, p_mod_id: String = "") -> void:
 	min_value = float(d.get("min", -INF))
 	max_value = float(d.get("max", INF))
 	percent = bool(d.get("percent", false))
+	unit = str(d.get("unit", "%" if percent else ""))
+	flag = bool(d.get("flag", false))
 	mod_id = p_mod_id

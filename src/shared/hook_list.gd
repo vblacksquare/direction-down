@@ -5,7 +5,7 @@ class_name HookList
 
 static func declare_all() -> void:
 	Hooks.declare("damage.before", '`world, attacker, target, amount, type ("physical"/"magical"/"pure"), proc, tags, crits, cancel`')
-	Hooks.declare("damage.after", "same, plus `killed`, `evaded`; `amount` is final")
+	Hooks.declare("damage.after", "same, plus `killed`, `evaded`, `absorbed` (taken by barriers); `amount` is final, barriers' part included")
 	Hooks.declare("enemy.spawned", "`world, enemy (slot), def_id, items`")
 	Hooks.declare("enemy.killed", "`world, attacker, enemy, def_id, tags, position`")
 	Hooks.declare("player.died", "`world, player, attacker`")
@@ -18,3 +18,4 @@ static func declare_all() -> void:
 	Hooks.declare("effect.apply", "`world, source, target, effect, duration, power, stacks, cancel`")
 	Hooks.declare("effect.tick", "`world, target, effect, stacks, damage, cancel` (damage over time)")
 	Hooks.declare("effect.expire", "`world, target, effect`; not emitted when the body dies")
+	Hooks.declare("barrier.add", '`world, target, type ("physical"/"magical"/"any"), amount, duration, cancel`')

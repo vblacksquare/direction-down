@@ -53,6 +53,11 @@ var fx_armor := PackedFloat32Array()
 var fx_stun := PackedByteArray()
 var fx_dot_timer := PackedFloat32Array()
 var _fx_n := 0
+## Barriers (see Barriers): amount and seconds left per pool, at i * 3 + Barriers.TYPES index.
+## has_barrier[i] is 1 while any pool of enemy i holds something, so the hot loop skips the rest.
+var barrier := PackedFloat32Array()
+var barrier_time := PackedFloat32Array()
+var has_barrier := PackedByteArray()
 var _free: Array[int] = []
 var _grid_w := 0
 ## Neighbour grid as linked lists: _head[cell] -> first enemy, _next[enemy] -> next in that cell.
@@ -109,6 +114,9 @@ func spawn(def_id: String, at: Vector3, item_stacks: Dictionary, hp_mult: float)
 		fx_armor.append(0.0)
 		fx_stun.append(0)
 		fx_dot_timer.append(0.0)
+		has_barrier.append(0)
+		barrier.resize(size * 3)
+		barrier_time.resize(size * 3)
 		fx_time.resize(size * _fx_n)
 		fx_power.resize(size * _fx_n)
 		fx_stacks.resize(size * _fx_n)
@@ -123,6 +131,7 @@ func spawn(def_id: String, at: Vector3, item_stacks: Dictionary, hp_mult: float)
 	vel[i] = Vector3.ZERO
 	yaw[i] = 0.0
 	_clear_effects(i)
+	_clear_barriers(i)
 	attack_cd[i] = def.attack_cooldown
 	items[i] = item_stacks
 	var s := StatBlock.compute({
@@ -134,6 +143,7 @@ func spawn(def_id: String, at: Vector3, item_stacks: Dictionary, hp_mult: float)
 		"control_resist": def.control_resist,
 	}, item_stacks)
 	stats[i] = s
+	_refresh_effects(i)
 	max_hp[i] = s["max_health"]
 	hp[i] = max_hp[i]
 	speed[i] = float(s["move_speed"]) * (1.0 + float(s["move_speed_pct"]) / 100.0)
@@ -149,6 +159,7 @@ func kill(i: int) -> void:
 		return
 	alive[i] = 0
 	_clear_effects(i)
+	_clear_barriers(i)
 	alive_count -= 1
 	_free.append(i)
 
@@ -191,6 +202,8 @@ func step(dt: float) -> void:
 			_step_effects(i, edt)
 			if alive[i] == 0:
 				continue
+		if has_barrier[i] == 1:
+			_step_barriers(i, edt)
 		var stunned := fx_stun[i] == 1
 
 		var def := defs[etype[i]]
@@ -332,9 +345,54 @@ func _refresh_effects(i: int) -> void:
 		if def.stuns:
 			stun = 1
 	fx_speed[i] = clampf(1.0 + move / 100.0, 0.1, 3.0)
-	fx_attack[i] = 0.0 if stun == 1 else clampf(1.0 + attack / 100.0, 0.1, 3.0)
+	# The attack speed stat (items) and effects add up, as for players.
+	attack += float(stats[i].get("attack_speed_pct", 0.0))
+	fx_attack[i] = 0.0 if stun == 1 else clampf(1.0 + attack / 100.0, 0.1, Player.MAX_ATTACK_SPEED)
 	fx_armor[i] = armor
 	fx_stun[i] = stun
+
+
+func add_barrier(i: int, k: int, amount: float, duration: float) -> void:
+	barrier[i * 3 + k] += amount
+	barrier_time[i * 3 + k] = maxf(barrier_time[i * 3 + k], duration)
+	has_barrier[i] = 1
+
+
+## Takes `amount` out of enemy i's pools in `order`; returns how much they soaked up.
+func absorb_barrier(i: int, order: Array[int], amount: float) -> float:
+	if has_barrier[i] == 0:
+		return 0.0
+	var left := amount
+	for k in order:
+		var take := minf(barrier[i * 3 + k], left)
+		barrier[i * 3 + k] -= take
+		left -= take
+	return amount - left
+
+
+func barriers_of(i: int) -> Array[float]:
+	return [barrier[i * 3], barrier[i * 3 + 1], barrier[i * 3 + 2]]
+
+
+func _clear_barriers(i: int) -> void:
+	has_barrier[i] = 0
+	for k in 3:
+		barrier[i * 3 + k] = 0.0
+		barrier_time[i * 3 + k] = 0.0
+
+
+func _step_barriers(i: int, dt: float) -> void:
+	var left := 0
+	for k in 3:
+		var j := i * 3 + k
+		if barrier[j] <= 0.0:
+			continue
+		barrier_time[j] -= dt
+		if barrier_time[j] <= 0.0:
+			barrier[j] = 0.0
+		else:
+			left = 1
+	has_barrier[i] = left
 
 
 ## Tint of affected enemies for clients: u16 slot, u8 generation, u8 effect index.

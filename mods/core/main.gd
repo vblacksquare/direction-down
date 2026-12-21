@@ -8,12 +8,6 @@ const DASH_TIME := 0.18
 const SLIDE_SPEED := 12.0
 const SLIDE_TIME := 0.7
 const SLIDE_TIME_PER_COPY := 0.25
-const IGNITE_CHANCE_PER_COPY := 0.1
-const IGNITE_POWER_PER_COPY := 0.1
-const ARC_CHANCE := 0.15
-const ARC_TARGETS := 3
-const ARC_TARGETS_PER_COPY := 2
-const ARC_DAMAGE := 10.0
 const ARC_RANGE := 10.0
 
 
@@ -29,24 +23,28 @@ func _mod_init() -> void:
 	api.on("damage.after", _on_hit)
 
 
+## The order here is the order of the character sheet.
 func _register_stats() -> void:
 	api.stat({"id": "max_health", "default": 100.0, "min": 1.0})
-	api.stat({"id": "health_regen", "default": 1.0})
+	api.stat({"id": "health_regen", "default": 1.0, "unit": "UNIT_PER_SECOND"})
 	api.stat({"id": "max_mana", "default": 50.0, "min": 0.0})
-	api.stat({"id": "mana_regen", "default": 1.0})
+	api.stat({"id": "mana_regen", "default": 1.0, "unit": "UNIT_PER_SECOND"})
 	api.stat({"id": "armor", "default": 0.0})
 	api.stat({"id": "magic_resist", "default": 0.0, "max": 90.0, "percent": true})
 	# Defensive caps are placeholders until balancing (spec section 18).
 	api.stat({"id": "evasion", "default": 0.0, "min": 0.0, "max": 75.0, "percent": true})
+	api.stat({"id": "damage_pct", "default": 0.0, "min": -90.0, "percent": true})
+	api.stat({"id": "attack_speed_pct", "default": 0.0, "min": -90.0, "percent": true})
 	# No cap: above 100% the attack crits twice.
 	api.stat({"id": "crit_chance", "default": 0.0, "min": 0.0, "percent": true})
 	api.stat({"id": "crit_mult", "default": 2.0, "min": 1.0})
+	# Healing from attack damage / from all other damage (abilities, item effects, damage over time).
 	api.stat({"id": "lifesteal", "default": 0.0, "min": 0.0, "percent": true})
-	api.stat({"id": "damage_pct", "default": 0.0, "min": -90.0, "percent": true})
-	api.stat({"id": "move_speed", "default": 5.0, "min": 0.0})
+	api.stat({"id": "spell_lifesteal", "default": 0.0, "min": 0.0, "percent": true})
+	api.stat({"id": "move_speed", "default": 5.0, "min": 0.0, "unit": "UNIT_METRES_PER_SECOND"})
 	api.stat({"id": "move_speed_pct", "default": 0.0, "min": -90.0, "percent": true})
 	# > 0 unlocks sprinting; the base character can only walk.
-	api.stat({"id": "sprint", "default": 0.0, "min": 0.0})
+	api.stat({"id": "sprint", "default": 0.0, "min": 0.0, "flag": true})
 	api.stat({"id": "extra_jumps", "default": 0.0, "min": 0.0})
 	api.stat({"id": "control_resist", "default": 0.0, "min": 0.0, "max": 100.0, "percent": true})
 
@@ -83,6 +81,7 @@ func _register_rarities() -> void:
 	api.rarity({"id": "yellow", "color": Color(1.0, 0.85, 0.25), "weight": 0.0})
 
 
+## Stat bonuses describe themselves; texts only explain behaviour, with {name} for each of `values`.
 func _register_items() -> void:
 	api.item({"id": "leg_servos", "rarity": "white", "stats": {"sprint": 1.0, "move_speed_pct": 15.0}})
 	api.item({"id": "jump_implant", "rarity": "white", "stats": {"extra_jumps": 1.0}})
@@ -91,10 +90,13 @@ func _register_items() -> void:
 	api.item({"id": "targeting_module", "rarity": "white", "stats": {"crit_chance": 10.0}})
 	# Active abilities are for players only: enemies don't have the AI to use them yet.
 	api.item({"id": "dash_accelerator", "rarity": "green", "ability": "dash", "enemy_allowed": false})
-	api.item({"id": "knee_pads", "rarity": "green", "ability": "slide", "enemy_allowed": false})
-	api.item({"id": "incendiary_rounds", "rarity": "green"})
-	api.item({"id": "chain_discharger", "rarity": "red"})
-	api.item({"id": "blood_circuit", "rarity": "red", "stats": {"lifesteal": 10.0}})
+	api.item({"id": "knee_pads", "rarity": "green", "ability": "slide", "enemy_allowed": false,
+		"values": {"time": [SLIDE_TIME, SLIDE_TIME_PER_COPY, "UNIT_SECONDS"]}})
+	api.item({"id": "incendiary_rounds", "rarity": "green",
+		"values": {"chance": [10.0, 10.0, "%"], "power": [100.0, 10.0, "%"]}})
+	api.item({"id": "chain_discharger", "rarity": "red",
+		"values": {"chance": [15.0, 0.0, "%"], "targets": [3.0, 2.0], "damage": [10.0, 0.0]}})
+	api.item({"id": "blood_circuit", "rarity": "red", "stats": {"lifesteal": 10.0, "spell_lifesteal": 10.0}})
 
 
 func _register_enemies() -> void:
@@ -127,7 +129,8 @@ func _predict_dash(motor: Dictionary, frame: Array, _stats: Dictionary, _stacks:
 
 
 func _predict_slide(motor: Dictionary, frame: Array, _stats: Dictionary, stacks: int) -> void:
-	var time := SLIDE_TIME + SLIDE_TIME_PER_COPY * (stacks - 1)
+	# Read from the item, so a mod that changes its values changes the slide and its text together.
+	var time := (Content.items["knee_pads"] as ItemDef).value("time", stacks)
 	PlayerMotor.burst(motor, PlayerMotor.move_direction(frame), SLIDE_SPEED, time)
 	motor["invuln_time"] = time
 
@@ -141,16 +144,20 @@ func _on_hit(ctx: Dictionary) -> void:
 	var target: Dictionary = ctx.target
 
 	var rounds := world.ref_stacks(attacker, "incendiary_rounds")
-	if rounds > 0 and not ctx.killed and world.rng.randf() < IGNITE_CHANCE_PER_COPY * rounds * ctx.proc:
-		Effects.apply(world, attacker, target, "burn", -1.0, 1.0 + IGNITE_POWER_PER_COPY * (rounds - 1))
+	if rounds > 0 and not ctx.killed:
+		var def: ItemDef = Content.items["incendiary_rounds"]
+		if world.rng.randf() < def.value("chance", rounds) / 100.0 * ctx.proc:
+			Effects.apply(world, attacker, target, "burn", -1.0, def.value("power", rounds) / 100.0)
 
 	var coils := world.ref_stacks(attacker, "chain_discharger")
-	if coils > 0 and world.rng.randf() < ARC_CHANCE * ctx.proc:
-		_discharge(world, attacker, target, ARC_TARGETS + ARC_TARGETS_PER_COPY * (coils - 1))
+	if coils > 0:
+		var def: ItemDef = Content.items["chain_discharger"]
+		if world.rng.randf() < def.value("chance", coils) / 100.0 * ctx.proc:
+			_discharge(world, attacker, target, int(def.value("targets", coils)), def.value("damage", coils))
 
 
 ## Lightning from the body that was hit to the attacker's opponents nearest to it.
-func _discharge(world: World, attacker: Dictionary, target: Dictionary, count: int) -> void:
+func _discharge(world: World, attacker: Dictionary, target: Dictionary, count: int, damage: float) -> void:
 	var from := world.ref_pos(target)
 	var victims: Array[Dictionary] = []
 	if attacker.kind == "player":
@@ -170,4 +177,4 @@ func _discharge(world: World, attacker: Dictionary, target: Dictionary, count: i
 	world.counters.arcs += 1
 	world.push_event(["arcs", from, ends])
 	for v in victims:
-		Combat.deal(world, attacker, v, ARC_DAMAGE, "magical", 0.0)
+		Combat.deal(world, attacker, v, damage, "magical", 0.0)

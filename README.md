@@ -27,7 +27,9 @@ Other arguments (after `--`): `--seed=N`, `--max-players=N`, `--max-enemies=N`, 
 `--accept-mods` (bot downloads the server's mods), `--mods-api=URL` (instead of the GitHub API),
 `--menu=mods` (open the mods menu).
 
-Tests: `tools/test_mod_download.sh` (modpack download and join, against a local mock of GitHub).
+Tests: `tools/tests/run_all.sh` runs every headless check in `tools/tests/` (one of them:
+`godot --headless --path . --script res://tools/tests/run.gd -- res://tools/tests/<name>.gd`);
+`tools/test_mod_download.sh` checks the modpack download and join, against a local mock of GitHub.
 
 Network testing (client): `--sim-lag=MS` adds that much round-trip time and `--sim-loss=PCT` drops that share of
 packets, both only for unreliable traffic (snapshots and input; reliable messages are not affected).
@@ -41,8 +43,11 @@ godot --headless --path . -- --connect=127.0.0.1:27015 --bot --perf --sim-lag=10
 Benchmark: `--perf` prints timings every 5 s (server: enemy update, enemy bytes and real ENet traffic per client; client: FPS, enemy decode/render, prediction error);
 `--bench-enemies=N` keeps exactly N enemies alive; `--invulnerable` keeps players alive.
 `--test-items=id:count,id` gives every joining player these items; `--test-effects` applies each status effect
-in turn to players and nearby enemies (`--test-effects=all` also keeps every enemy burning and slowed).
-`--autoplay` makes a normal (visible) client play like a bot, e.g. for `--write-movie` recordings.
+in turn to players and nearby enemies (`--test-effects=all` also keeps every enemy burning and slowed);
+`--test-barrier=AMOUNT[:physical|magical|any]` gives players (on joining) and enemies (on spawning) a
+barrier for a minute.
+`--autoplay` makes a normal (visible) client play like a bot, e.g. for `--write-movie` recordings;
+`--hold=action,action` keeps input actions pressed (`--hold=stat_sheet` shows the character sheet).
 
 ```bash
 godot --headless --path . -- --server --bench-enemies=300 --invulnerable --perf
@@ -50,7 +55,7 @@ godot --headless --path . -- --connect=127.0.0.1:27015 --bot
 godot --path . -- --connect=127.0.0.1:27015 --perf
 ```
 
-Controls: WASD, mouse, Space jump, Shift sprint (needs an item), LMB pistol, RMB knife, E open chest, P pause / unpause, Esc release mouse.
+Controls: WASD, mouse, Space jump, Shift sprint (needs an item), LMB pistol, RMB knife, E open chest, Tab (hold) character sheet, P pause / unpause, Esc release mouse.
 Abilities from items take Q, F, C, V, then 1–9.
 
 ## Pause and reconnect
