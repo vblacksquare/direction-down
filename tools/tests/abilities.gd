@@ -92,7 +92,7 @@ func _check_aim() -> void:
 	# An enemy 12 m away in the crosshair.
 	_idle(p, 2.1)
 	var from := PlayerMotor.aim_origin(p.position, 0.0)
-	var slot := _world.enemies.spawn("crawler", from, {}, 25.0)
+	var slot := _world.enemies.spawn("spider", from, {}, 25.0)
 	# spawn() puts it on the ground; lift it up to the player.
 	_world.enemies.pos[slot] = from + Vector3(0.0, -0.5, -12.0)
 	var at := _world.enemies.center_of(slot)

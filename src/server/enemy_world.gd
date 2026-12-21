@@ -8,7 +8,9 @@ extends RefCounted
 ## Movement uses the level height map instead of physics rays: low ledges are climbed,
 ## walls block and the enemy slides along them. Enemies far from every player think less often.
 ## Ranged enemies keep their distance and fire projectiles (ProjectileWorld); flyers hold a height
-## above the ground and rise over walls.
+## above the ground and rise over walls; climbers walk up and down walls of any height.
+## An attack lands when its animation strikes: an animated model's socket says when, and where a
+## projectile leaves from (EnemyAnim.attack_socket).
 ## Not yet: swarms with shared pathfinding (flow fields), so enemies can still get stuck in corners.
 
 ## Neighbour grid cell, metres.
@@ -35,6 +37,8 @@ const FLY_CLEARANCE := 0.2
 const FLY_CLIMB_RATE := 3.0
 const FLY_MAX_CLIMB := 6.0
 const FLY_MAX_SINK := 4.0
+## A melee hit still lands if the target has stepped this much past the attack range while it swung.
+const MELEE_SLACK := 0.5
 var world: World
 var defs: Array[EnemyDef] = []
 var type_of: Dictionary = {}  # def id -> type index (same order on server and clients)
@@ -51,6 +55,10 @@ var max_hp := PackedFloat32Array()
 var attack_cd := PackedFloat32Array()
 ## Counts attacks as they start, so clients know when to play the animation (EnemyCodec sends it mod 4).
 var attack_count := PackedByteArray()
+## Seconds until the attack under way strikes (< 0: none), whom it is aimed at and where they last were.
+var strike_wait := PackedFloat32Array()
+var strike_peer := PackedInt32Array()
+var strike_at := PackedVector3Array()
 ## Cached from stats at spawn so the hot loop doesn't read dictionaries.
 var speed := PackedFloat32Array()
 var regen := PackedFloat32Array()
@@ -82,6 +90,10 @@ var _grid_w := 0
 var _head := PackedInt32Array()
 var _next := PackedInt32Array()
 var _step_count := 0
+## Per type: how long after its start an attack strikes, and the attack socket in the enemy's own space
+## (scaled; facing -Z), or a NAN x for none: then a projectile leaves from the enemy's centre.
+var _strike_delay := PackedFloat32Array()
+var _strike_offset := PackedVector3Array()
 
 
 func _init(p_world: World) -> void:
@@ -89,6 +101,16 @@ func _init(p_world: World) -> void:
 	defs = EnemyWorld.type_table()
 	for i in defs.size():
 		type_of[defs[i].id] = i
+		var delay := 0.0
+		var offset := Vector3(NAN, 0.0, 0.0)
+		var anim := EnemyAnim.of(defs[i].model)
+		var socket := anim.attack_socket() if anim else {}
+		if not socket.is_empty():
+			delay = socket.time
+			if anim.height > 0.0:
+				offset = socket.position * (defs[i].height / anim.height)
+		_strike_delay.append(delay)
+		_strike_offset.append(offset)
 	_grid_w = int(Level.HALF * 2.0 / CELL) + 1
 	_head.resize(_grid_w * _grid_w)
 	_fx_n = Effects.defs().size()
@@ -122,6 +144,9 @@ func spawn(def_id: String, at: Vector3, item_stacks: Dictionary, hp_mult: float)
 		max_hp.append(0.0)
 		attack_cd.append(0.0)
 		attack_count.append(0)
+		strike_wait.append(-1.0)
+		strike_peer.append(0)
+		strike_at.append(Vector3.ZERO)
 		speed.append(0.0)
 		regen.append(0.0)
 		lod_dt.append(0.0)
@@ -152,6 +177,7 @@ func spawn(def_id: String, at: Vector3, item_stacks: Dictionary, hp_mult: float)
 	_clear_effects(i)
 	_clear_barriers(i)
 	attack_cd[i] = def.attack_cooldown
+	strike_wait[i] = -1.0
 	items[i] = item_stacks
 	var s := StatBlock.compute({
 		"max_health": def.health * hp_mult,
@@ -232,20 +258,31 @@ func step(dt: float) -> void:
 		var desired := Vector3.ZERO
 		var facing := Vector3.ZERO
 		attack_cd[i] -= edt * fx_attack[i]
+		# The attack under way strikes when its animation does; a stun interrupts it.
+		if strike_wait[i] >= 0.0:
+			if stunned:
+				strike_wait[i] = -1.0
+			else:
+				strike_wait[i] -= edt
+				if strike_wait[i] < 0.0:
+					_strike(i, def, targets)
+					if alive[i] == 0:
+						continue
 		if best_peer >= 0 and not stunned:
 			var to := target_pos - p
 			to.y = 0.0
 			var dist := to.length()
 			if def.projectile != "":
-				desired = _ranged(i, def, to, dist, target_pos)
+				desired = _ranged(i, def, to, dist, best_peer, target_pos)
 				facing = to
 			else:
 				if dist > def.attack_range * 0.7:
 					desired = to / maxf(dist, 0.001)
-				if dist <= def.attack_range and absf(target_pos.y - p.y) < 2.0 and attack_cd[i] <= 0.0:
+				if dist <= def.attack_range and absf(target_pos.y - p.y) < 2.0 and attack_cd[i] <= 0.0 \
+						and strike_wait[i] < 0.0:
 					attack_cd[i] = def.attack_cooldown
-					attack_count[i] = (attack_count[i] + 1) % 256
-					Combat.deal(world, {"kind": "enemy", "id": i}, {"kind": "player", "id": best_peer}, def.damage, "physical")
+					_begin_attack(i, def, best_peer, target_pos, targets)
+					facing = to
 			if alive[i] == 0:
 				continue
 
@@ -261,6 +298,9 @@ func step(dt: float) -> void:
 			_fly(i, def, p, np, hv, edt)
 			if facing != Vector3.ZERO:
 				yaw[i] = atan2(-facing.x, -facing.z)
+			continue
+		if def.climbs:
+			_climb(i, p, np, hv, speed[i] * fx_speed[i] * (0.0 if stunned else 1.0), edt, facing)
 			continue
 
 		# Walls: a step higher than STEP_UP blocks; try sliding along one axis.
@@ -300,9 +340,9 @@ func step(dt: float) -> void:
 			yaw[i] = atan2(-hv.x, -hv.y)
 
 
-## Ranged AI: keeps its distance, circles the target and fires when it has a shot.
-## Returns the wanted move direction (length up to ~1).
-func _ranged(i: int, def: EnemyDef, to: Vector3, dist: float, target_pos: Vector3) -> Vector3:
+## Ranged AI: keeps its distance, circles the target and starts an attack when it has a shot; the
+## projectile leaves when the attack strikes (_strike). Returns the wanted move direction (length up to ~1).
+func _ranged(i: int, def: EnemyDef, to: Vector3, dist: float, peer: int, target_pos: Vector3) -> Vector3:
 	var keep := def.preferred_range if def.preferred_range > 0.0 else def.attack_range * 0.7
 	var dir := to / maxf(dist, 0.001)
 	var desired := Vector3.ZERO
@@ -313,29 +353,77 @@ func _ranged(i: int, def: EnemyDef, to: Vector3, dist: float, target_pos: Vector
 	# Circle the target; each enemy switches direction every few seconds.
 	var side := 1.0 if (i + _step_count / STRAFE_SWITCH_TICKS) % 2 == 0 else -1.0
 	desired += Vector3(-dir.z, 0.0, dir.x) * side * STRAFE
-	if attack_cd[i] > 0.0 or dist > def.attack_range:
+	if attack_cd[i] > 0.0 or dist > def.attack_range or strike_wait[i] >= 0.0:
 		return desired
 	var t: int = world.projectiles.type_of.get(def.projectile, -1)
 	if t < 0:
 		return desired
-	var pdef := world.projectiles.defs[t]
-	var muzzle := center_of(i)
-	# Lobbed shots splash at the feet; straight ones go for the chest.
-	var aim_at := target_pos + (Vector3(0.0, 0.1, 0.0) if pdef.gravity > 0.0 else Vector3(0.0, 1.1, 0.0))
-	var v := ProjectileMotion.aim(muzzle, aim_at, pdef.speed, pdef.gravity)
-	if v == Vector3.ZERO or (pdef.gravity <= 0.0 and not _line_clear(muzzle, aim_at)):
+	# Checked from the centre: where the shot will leave from is only known once the enemy faces the target.
+	if _shot(center_of(i), target_pos, world.projectiles.defs[t]) == Vector3.ZERO:
 		# No shot from here: look again soon and close in.
 		attack_cd[i] = NO_SHOT_RETRY
 		return dir + desired * 0.5
+	attack_cd[i] = def.attack_cooldown
+	_begin_attack(i, def, peer, target_pos, [])
+	return desired
+
+
+## Launch velocity of a shot from `from` at a body standing at `target_pos`, Vector3.ZERO if there is none.
+## Lobbed shots splash at the feet; straight ones go for the chest and need a clear line.
+func _shot(from: Vector3, target_pos: Vector3, pdef: ProjectileDef) -> Vector3:
+	var aim_at := target_pos + (Vector3(0.0, 0.1, 0.0) if pdef.gravity > 0.0 else Vector3(0.0, 1.1, 0.0))
+	var v := ProjectileMotion.aim(from, aim_at, pdef.speed, pdef.gravity)
+	if v == Vector3.ZERO or (pdef.gravity <= 0.0 and not _line_clear(from, aim_at)):
+		return Vector3.ZERO
+	return v
+
+
+## Starts an attack: clients play it from now on, and it strikes after the type's delay
+## (at once for a model without an attack socket).
+func _begin_attack(i: int, def: EnemyDef, peer: int, target_pos: Vector3, targets: Array) -> void:
+	attack_count[i] = (attack_count[i] + 1) % 256
+	strike_peer[i] = peer
+	strike_at[i] = target_pos
+	strike_wait[i] = _strike_delay[etype[i]]
+	if strike_wait[i] <= 0.0:
+		strike_wait[i] = -1.0
+		_strike(i, def, targets)
+
+
+## The moment an attack lands: a melee hit on its target if still in reach, or the projectile leaving the
+## socket towards where the target is now (where it was last seen if it is gone).
+func _strike(i: int, def: EnemyDef, targets: Array) -> void:
+	var peer := strike_peer[i]
+	var target_pos := strike_at[i]
+	var found := false
+	for t: Array in targets:
+		if t[0] == peer:
+			target_pos = t[1]
+			found = true
+			break
+	var p := pos[i]
+	var me := {"kind": "enemy", "id": i}
+	if def.projectile == "":
+		var flat := Vector2(target_pos.x - p.x, target_pos.z - p.z)
+		if found and flat.length() <= def.attack_range + MELEE_SLACK and absf(target_pos.y - p.y) < 2.0:
+			Combat.deal(world, me, {"kind": "player", "id": peer}, def.damage, "physical")
+		return
+	var t: int = world.projectiles.type_of.get(def.projectile, -1)
+	if t < 0:
+		return
+	var offset := _strike_offset[etype[i]]
+	var muzzle := center_of(i) if is_nan(offset.x) else p + Basis(Vector3.UP, yaw[i]) * offset
+	var v := _shot(muzzle, target_pos, world.projectiles.defs[t])
+	if v == Vector3.ZERO:
+		return
 	if def.spread > 0.0:
 		var rng := world.rng
 		var s := deg_to_rad(def.spread)
+		var side := Vector3(v.z, 0.0, -v.x).normalized()
 		v = v.rotated(Vector3.UP, rng.randf_range(-s, s))
-		v = v.rotated(Vector3(-dir.z, 0.0, dir.x), rng.randf_range(-s, s) * 0.5)
-	attack_cd[i] = def.attack_cooldown
-	attack_count[i] = (attack_count[i] + 1) % 256
-	world.projectiles.spawn(def.projectile, {"kind": "enemy", "id": i}, muzzle, v, def.damage)
-	return desired
+		if side != Vector3.ZERO:
+			v = v.rotated(side, rng.randf_range(-s, s) * 0.5)
+	world.projectiles.spawn(def.projectile, me, muzzle, v, def.damage)
 
 
 ## Nothing of the level between the two points (sampled every metre).
@@ -347,6 +435,56 @@ func _line_clear(a: Vector3, b: Vector3) -> bool:
 		if level.height_at(q.x, q.z) > q.y:
 			return false
 	return true
+
+
+## Climbing movement: a wall of any height is walked up, a drop of any depth walked down, at walking pace
+## and without falling; on a wall the enemy faces it going up and faces away from it going down
+## (EnemyView turns it onto the wall). The outer walls of the level still block.
+func _climb(i: int, p: Vector3, np: Vector3, hv: Vector2, pace: float, dt: float, facing: Vector3) -> void:
+	var level := world.level
+	if absf(np.x) > Level.HALF - 0.5 or absf(np.z) > Level.HALF - 0.5:
+		np.x = p.x
+		np.z = p.z
+		hv = Vector2.ZERO
+	var here := level.height_at(p.x, p.z)
+	var ahead := level.height_at(np.x, np.z)
+	var face := Vector2.ZERO  # where the enemy looks while on a wall
+	if ahead > p.y + STEP_UP:
+		# A wall: up it, staying where it met it.
+		face = _wall_dir(p, p.y)
+		np = Vector3(p.x, minf(p.y + pace * dt, ahead), p.z)
+	elif ahead >= p.y - STEP_UP:
+		# Ground within a step, also the top of a wall it has climbed.
+		np.y = ahead
+	elif p.y > here + STEP_UP:
+		# On a wall, going down it.
+		face = -_wall_dir(p, p.y)
+		np = Vector3(p.x, maxf(p.y - pace * dt, here), p.z)
+	else:
+		# Over an edge: onto the wall below, at the height it was.
+		np.y = p.y
+	pos[i] = np
+	vel[i] = Vector3(hv.x, (np.y - p.y) / maxf(dt, 0.001), hv.y)
+	if face != Vector2.ZERO:
+		yaw[i] = atan2(-face.x, -face.y)
+	elif facing != Vector3.ZERO:
+		yaw[i] = atan2(-facing.x, -facing.z)
+	elif hv.length_squared() > 0.01:
+		yaw[i] = atan2(-hv.x, -hv.y)
+
+
+## Direction (along x or z: walls are box sides) to the highest neighbouring height cell that rises above
+## `above`, or ZERO if none does.
+func _wall_dir(p: Vector3, above: float) -> Vector2:
+	var level := world.level
+	var best := Vector2.ZERO
+	var top := above
+	for d: Vector2 in [Vector2(1.0, 0.0), Vector2(-1.0, 0.0), Vector2(0.0, 1.0), Vector2(0.0, -1.0)]:
+		var h := level.height_at(p.x + d.x * Level.HCELL, p.z + d.y * Level.HCELL)
+		if h > top:
+			top = h
+			best = d
+	return best
 
 
 ## Flying movement: holds fly_height above the ground ahead, rises over walls, never falls.

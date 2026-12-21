@@ -157,67 +157,74 @@ func _with(base: Dictionary, extra: Dictionary) -> Dictionary:
 
 ## Enemy shots. Strengths are placeholders until balancing.
 func _register_projectiles() -> void:
-	# Lobbed acid: bursts where it lands and poisons everyone in the puddle.
-	api.projectile({"id": "acid", "speed": 15.0, "gravity": 14.0, "radius": 0.25, "life": 4.0,
-		"damage_type": "physical", "splash_radius": 1.6, "effect": "poison", "effect_stacks": 2,
-		"color": Color(0.6, 1.0, 0.15)})
-	# Straight energy bolt: fast, single target, magical.
-	api.projectile({"id": "energy_bolt", "speed": 24.0, "radius": 0.18, "life": 2.5,
-		"damage_type": "magical", "color": Color(1.0, 0.5, 0.15)})
+	# Thrown rock: lobbed, bursts where it lands and hurts everyone close by.
+	api.projectile({"id": "boulder", "speed": 17.0, "gravity": 14.0, "radius": 0.45, "life": 4.0,
+		"damage_type": "physical", "splash_radius": 2.2, "color": Color(0.55, 0.45, 0.35)})
+	# A ball of the wisp's own fire: straight, single target, sets it alight.
+	api.projectile({"id": "fireball", "speed": 18.0, "radius": 0.25, "life": 2.5,
+		"damage_type": "magical", "effect": "burn", "effect_stacks": 1, "color": Color(1.0, 0.45, 0.08)})
 
 
+## Fauna of the worlds. Each model's animation times its attack (the bite, the throw, the spit), see
+## tools/blender/ANIMATION.md.
 func _register_enemies() -> void:
+	# Melee pack hunter. Climbs: walks up walls of any height, so a platform is no refuge from it.
 	api.enemy({
-		"id": "crawler",
+		"id": "spider",
 		"health": 40.0,
 		"speed": 4.0,
 		"damage": 6.0,
 		"attack_range": 1.5,
 		"attack_cooldown": 0.9,
-		"radius": 0.45,
-		"height": 0.6,
+		"radius": 0.55,
+		"height": 0.7,
 		"cost": 6.0,
 		"gold": 5.0,
-		"color": Color(0.45, 1.0, 0.2),
-		"model": "models/crawler.glb",
+		"color": Color(1.0, 0.45, 0.06),
+		"model": "models/spider.glb",
+		"climbs": true,
 	})
-	# Fauna, ranged: slow, keeps its distance and lobs poisonous acid.
+	# Flying, ranged: hovers out of reach and spits balls of its own fire.
 	api.enemy({
-		"id": "spitter",
-		"health": 60.0,
-		"speed": 3.0,
-		"damage": 9.0,
+		"id": "wisp",
+		"health": 45.0,
+		"speed": 5.0,
+		"damage": 7.0,
+		"attack_range": 24.0,
+		"preferred_range": 14.0,
+		"attack_cooldown": 1.8,
+		"projectile": "fireball",
+		"spread": 2.0,
+		"fly_height": 3.5,
+		"radius": 0.45,
+		"height": 1.0,
+		"cost": 14.0,
+		"gold": 10.0,
+		"min_difficulty": 1.5,
+		"weight": 0.6,
+		"color": Color(1.0, 0.5, 0.1),
+		"model": "models/wisp.glb",
+	})
+	# Heavy, ranged: slow and tough, keeps its distance and throws boulders that burst on landing.
+	api.enemy({
+		"id": "golem",
+		"health": 220.0,
+		"speed": 2.2,
+		"damage": 16.0,
 		"attack_range": 20.0,
 		"preferred_range": 13.0,
-		"attack_cooldown": 2.4,
-		"projectile": "acid",
+		"attack_cooldown": 3.2,
+		"projectile": "boulder",
 		"spread": 3.0,
-		"radius": 0.6,
-		"height": 0.9,
-		"cost": 12.0,
-		"gold": 9.0,
-		"weight": 0.6,
-		"color": Color(0.95, 0.9, 0.2),
-	})
-	# Native army, flying: shows up as difficulty grows, hovers out of knife reach and shoots.
-	api.enemy({
-		"id": "drone",
-		"health": 45.0,
-		"speed": 5.5,
-		"damage": 7.0,
-		"attack_range": 26.0,
-		"preferred_range": 15.0,
-		"attack_cooldown": 1.6,
-		"projectile": "energy_bolt",
-		"spread": 2.0,
-		"fly_height": 4.5,
-		"radius": 0.5,
-		"height": 0.5,
-		"cost": 16.0,
-		"gold": 12.0,
+		"radius": 1.1,
+		"height": 2.4,
+		"cost": 24.0,
+		"gold": 18.0,
 		"min_difficulty": 2.0,
-		"weight": 0.5,
-		"color": Color(1.0, 0.5, 0.15),
+		"weight": 0.35,
+		"control_resist": 50.0,
+		"color": Color(0.95, 0.6, 0.2),
+		"model": "models/golem.glb",
 	})
 
 

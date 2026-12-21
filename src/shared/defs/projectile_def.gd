@@ -1,6 +1,6 @@
 class_name ProjectileDef
 extends RefCounted
-## A projectile: a shot that flies for a while instead of hitting at once (enemy acid, energy bolts).
+## A projectile: a shot that flies for a while instead of hitting at once (thrown boulders, fireballs).
 ## Pure data. The server simulates it and deals the damage; clients only draw it.
 
 var id := ""

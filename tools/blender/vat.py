@@ -142,6 +142,8 @@ def bake_vat(obj, clips, out_dir, name=None, sockets=(), fps=FPS):
     uvs[:, 0] = loop_id
     uv.data.foreach_set("uv", uvs.ravel())
     _export_rest(obj, name, out_dir)
+    # Top of the rest pose: the game scales the model so this meets the enemy's height.
+    rest_top = float(_read(mesh.vertices, "co", vert_count)[:, 2].max())
 
     ids_per_row = min(count, IDS_PER_ROW)
     rows = (count + ids_per_row - 1) // ids_per_row
@@ -193,6 +195,7 @@ def bake_vat(obj, clips, out_dir, name=None, sockets=(), fps=FPS):
         "frames": len(frames),
         "data": name + ".vat",
         "bounds": {"position": [round(float(v), 4) for v in low], "size": [round(float(v), 4) for v in high - low]},
+        "height": round(rest_top, 4),
         "clips": meta_clips,
         "sockets": meta_sockets,
     }

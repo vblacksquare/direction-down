@@ -21,7 +21,9 @@ var min_difficulty := 1.0
 var weight := 1.0
 var color := Color(0.4, 1.0, 0.3)
 ## .glb built like tools/blender/build_models.py does (materials "body" and "neon"), scaled to height.
-## A path relative to the mod folder; empty draws a plain prism.
+## A path relative to the mod folder; empty draws a plain prism. An animated model (<model>.anim.json
+## beside it) also times the attack: the hit lands, or the projectile leaves from the attack clip's socket,
+## at the socket's time (tools/blender/ANIMATION.md).
 var model := ""
 ## Percent cut from the duration of control effects (bosses, elites). Damage over time is unaffected.
 var control_resist := 0.0
@@ -33,6 +35,8 @@ var preferred_range := 0.0
 var spread := 0.0
 ## > 0: flies this high above the ground and over walls.
 var fly_height := 0.0
+## Walks up and down walls of any height instead of being blocked by them (spiders).
+var climbs := false
 var mod_id := ""
 
 
@@ -57,4 +61,5 @@ func _init(d: Dictionary = {}, p_mod_id: String = "") -> void:
 	preferred_range = float(d.get("preferred_range", preferred_range))
 	spread = float(d.get("spread", spread))
 	fly_height = float(d.get("fly_height", fly_height))
+	climbs = bool(d.get("climbs", climbs))
 	mod_id = p_mod_id
