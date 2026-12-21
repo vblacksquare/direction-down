@@ -1,0 +1,129 @@
+class_name Settings
+## The player's settings: controls, screen, sound and hit feedback, plus key bindings. Client only.
+## Saved to user://settings.cfg, a ConfigFile (readable text) with a version number for migrations.
+## SettingsMenu edits them; the game reads `values` where it needs them (mouse, camera, effects).
+##
+## Test switch: --settings=PATH reads and writes another file. Bots and --write-movie recordings
+## without it use the defaults and save nothing, so tests don't depend on the user's settings.
+
+const VERSION := 1
+const DEFAULT_PATH := "user://settings.cfg"
+## name -> [section, default, min, max, step]; min, max and step only for numbers.
+## The order is the order of the settings menu.
+const SCHEMA := {
+	"mouse_sensitivity": ["controls", 1.0, 0.1, 5.0, 0.05],
+	"invert_y": ["controls", false],
+	"fov": ["screen", 80.0, 60.0, 110.0, 1.0],
+	"fullscreen": ["screen", false],
+	"vsync": ["screen", true],
+	# 0: no limit.
+	"max_fps": ["screen", 0, 0, 300, 10],
+	"master_volume": ["sound", 1.0, 0.0, 1.0, 0.05],
+	"music_volume": ["sound", 1.0, 0.0, 1.0, 0.05],
+	"sfx_volume": ["sound", 1.0, 0.0, 1.0, 0.05],
+	"damage_numbers": ["effects", true],
+	"hit_flash": ["effects", true],
+	"camera_shake": ["effects", true],
+	"effects_intensity": ["effects", 1.0, 0.0, 1.0, 0.05],
+}
+## Sound buses the volumes control; sounds should play on "Music" or "SFX".
+const BUSES := {"master_volume": "Master", "music_volume": "Music", "sfx_volume": "SFX"}
+
+## name -> current value.
+static var values: Dictionary = defaults()
+## Input action -> saved binding (Binds.encode text, "" for none). Abilities are "ability_<id>".
+static var bindings: Dictionary = {}
+static var path := DEFAULT_PATH
+static var read_only := false
+
+
+static func defaults() -> Dictionary:
+	var out := {}
+	for name: String in SCHEMA:
+		out[name] = SCHEMA[name][1]
+	return out
+
+
+## Reads the settings file (`p`, or the default one); missing or broken values get their defaults.
+static func load_file(p: String = "") -> void:
+	read_only = p == "" and not Net.has_arg("settings") and (Net.has_arg("bot") or OS.has_feature("movie"))
+	path = p if p != "" else Net.arg("settings", DEFAULT_PATH)
+	values = defaults()
+	bindings = {}
+	if read_only:
+		return
+	var cfg := ConfigFile.new()
+	if cfg.load(path) != OK:
+		return
+	# Older files would be migrated here, by their "version", once VERSION grows.
+	for name: String in SCHEMA:
+		var section: String = SCHEMA[name][0]
+		if cfg.has_section_key(section, name):
+			values[name] = clean(name, cfg.get_value(section, name))
+	if cfg.has_section("keys"):
+		for action in cfg.get_section_keys("keys"):
+			bindings[action] = str(cfg.get_value("keys", action))
+
+
+static func save() -> void:
+	if read_only:
+		return
+	var cfg := ConfigFile.new()
+	cfg.set_value("meta", "version", VERSION)
+	for name: String in SCHEMA:
+		cfg.set_value(SCHEMA[name][0], name, values[name])
+	for action: String in bindings:
+		cfg.set_value("keys", action, bindings[action])
+	var err := cfg.save(path)
+	if err != OK:
+		push_warning("cannot save settings to %s: %s" % [path, error_string(err)])
+
+
+## A value of the right type and within its limits; the default if it can't be one.
+static func clean(name: String, v: Variant) -> Variant:
+	var spec: Array = SCHEMA[name]
+	var def: Variant = spec[1]
+	match typeof(def):
+		TYPE_BOOL:
+			return v if typeof(v) == TYPE_BOOL else def
+		TYPE_INT:
+			if typeof(v) != TYPE_INT and typeof(v) != TYPE_FLOAT:
+				return def
+			return clampi(int(v), spec[2], spec[3])
+		TYPE_FLOAT:
+			if (typeof(v) != TYPE_INT and typeof(v) != TYPE_FLOAT) or not is_finite(float(v)):
+				return def
+			return clampf(float(v), spec[2], spec[3])
+	return def
+
+
+static func set_value(name: String, v: Variant) -> void:
+	values[name] = clean(name, v)
+	apply()
+
+
+## Screen and sound. Bindings are applied by InputSetup and AbilityBinds.
+static func apply() -> void:
+	for name: String in BUSES:
+		_set_bus(BUSES[name], float(values[name]))
+	Engine.max_fps = int(values.max_fps)
+	# No window to change in headless runs, and recordings keep the size they were asked for.
+	if DisplayServer.get_name() == "headless" or OS.has_feature("movie"):
+		return
+	var fullscreen := DisplayServer.window_get_mode() == DisplayServer.WINDOW_MODE_FULLSCREEN
+	if bool(values.fullscreen) != fullscreen:
+		DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_FULLSCREEN if values.fullscreen else DisplayServer.WINDOW_MODE_WINDOWED)
+	# --perf measures frame times, so it keeps vsync off.
+	var vsync := bool(values.vsync) and not Perf.enabled
+	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_ENABLED if vsync else DisplayServer.VSYNC_DISABLED)
+
+
+static func _set_bus(bus: String, volume: float) -> void:
+	var i := AudioServer.get_bus_index(bus)
+	if i < 0:
+		AudioServer.add_bus()
+		i = AudioServer.bus_count - 1
+		AudioServer.set_bus_name(i, bus)
+		AudioServer.set_bus_send(i, "Master")
+	AudioServer.set_bus_volume_db(i, linear_to_db(maxf(volume, 0.0001)))
+	AudioServer.set_bus_mute(i, volume <= 0.0)
