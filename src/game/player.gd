@@ -64,7 +64,6 @@ func setup(p_world: World, p_peer_id: int, p_name: String, p_local: bool, with_v
 	# Players collide with the level only (not with each other or enemies).
 	collision_layer = 2
 	collision_mask = 1
-	floor_snap_length = 0.3
 	var shape := CollisionShape3D.new()
 	var capsule := CapsuleShape3D.new()
 	capsule.radius = 0.4

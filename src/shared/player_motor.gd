@@ -7,6 +7,7 @@ const JUMP_VELOCITY := 8.5
 const GROUND_ACCEL := 70.0
 const AIR_ACCEL := 18.0
 const SPRINT_MULT := 1.5
+const FLOOR_SNAP := 0.3
 
 
 ## state: {"grounded": bool, "air_jumps": int}, replicated along with position and velocity.
@@ -36,7 +37,13 @@ static func step(body: CharacterBody3D, frame: Array, stats: Dictionary, state: 
 			v.y = JUMP_VELOCITY
 			state["air_jumps"] = int(state.get("air_jumps", 0)) + 1
 	body.velocity = v
+	# move_and_slide snaps to the floor according to where its own previous call ended. A replay
+	# after a server correction starts from another state, so go by the replicated one instead:
+	# otherwise the first replayed step disagrees with the server and a jump right after it is lost.
+	body.floor_snap_length = FLOOR_SNAP if grounded else 0.0
 	body.move_and_slide()
+	if grounded and body.velocity.y <= 0.0 and not body.is_on_floor():
+		body.apply_floor_snap()
 	state["grounded"] = body.is_on_floor()
 
 
