@@ -199,12 +199,16 @@ func _apply_frame(frame: Array, delta: float) -> void:
 	var used := _simulate(frame, delta)
 	yaw = float(frame[3])
 	pitch = float(frame[4])
+	# yaw and pitch are this frame's now, so use() and the hook get the aim it was used with (World.ref_aim).
 	for id in used:
 		var def: AbilityDef = Content.abilities[id]
+		var me := {"kind": "player", "id": peer_id}
+		var stacks := int(Abilities.owned(items).get(id, 1))
 		if def.use.is_valid():
-			def.use.call(world, {"kind": "player", "id": peer_id}, int(Abilities.owned(items).get(id, 1)))
+			def.use.call(world, me, stacks)
 		world.counters.abilities[id] = int(world.counters.abilities.get(id, 0)) + 1
 		world.push_event(["ability", peer_id, Abilities.index_of(id), position])
+		Hooks.emit("ability.used", {"world": world, "caster": me, "ability": id, "stacks": stacks})
 	var attack := _attack_speed()
 	fire_cd -= delta * attack
 	knife_cd -= delta * attack

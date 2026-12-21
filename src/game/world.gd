@@ -442,6 +442,33 @@ func ref_pos(r: Dictionary) -> Vector3:
 	return enemies.center_of(r.id)
 
 
+## Where a body aims from and which way: {"origin": Vector3, "dir": Vector3 (unit length)}.
+## A player aims with the crosshair (during AbilityDef.use: as in the input frame that used it);
+## an enemy looks the way it faces.
+func ref_aim(r: Dictionary) -> Dictionary:
+	if r.kind == "player":
+		var p: Player = players.get(r.id)
+		if p:
+			return {"origin": PlayerMotor.aim_origin(p.position, p.yaw), "dir": PlayerMotor.aim_dir(p.yaw, p.pitch)}
+	elif r.kind == "enemy" and r.id < enemies.size:
+		return {"origin": enemies.center_of(r.id), "dir": PlayerMotor.aim_dir(enemies.yaw[r.id], 0.0)}
+	return {"origin": Vector3.ZERO, "dir": Vector3.FORWARD}
+
+
+## First thing along a ray, level or enemy, within `max_range`:
+## {"position": Vector3, "distance": float, "enemy": slot or -1, "hit": bool (false: nothing in range)}.
+func aim_ray(origin: Vector3, dir: Vector3, max_range: float) -> Dictionary:
+	dir = dir.normalized()
+	var query := PhysicsRayQueryParameters3D.create(origin, origin + dir * max_range, 1)
+	var hit := get_world_3d().direct_space_state.intersect_ray(query)
+	var dist := max_range if hit.is_empty() else origin.distance_to(hit.position)
+	var e := enemies.raycast(origin, dir, dist)
+	if not e.is_empty():
+		dist = float(e[1])
+	return {"position": origin + dir * dist, "distance": dist, "enemy": int(e[0]) if not e.is_empty() else -1,
+		"hit": not hit.is_empty() or not e.is_empty()}
+
+
 ## Item copies held by a body: what item effects use to scale themselves.
 func ref_stacks(r: Dictionary, item_id: String) -> int:
 	if r.is_empty() or r.kind == "none":
@@ -519,16 +546,12 @@ func give_item(p: Player, item_id: String, count: int = 1) -> void:
 
 func player_shoot(p: Player) -> void:
 	counters.shots += 1
-	var origin := PlayerMotor.aim_origin(p.position, p.yaw)
-	var dir := PlayerMotor.aim_dir(p.yaw, p.pitch)
-	var query := PhysicsRayQueryParameters3D.create(origin, origin + dir * PISTOL_RANGE, 1)
-	var hit := get_world_3d().direct_space_state.intersect_ray(query)
-	var max_dist := PISTOL_RANGE if hit.is_empty() else origin.distance_to(hit.position)
-	var e := enemies.raycast(origin, dir, max_dist)
-	var end: Vector3 = origin + dir * (float(e[1]) if not e.is_empty() else max_dist)
-	push_event(["shot", p.peer_id, origin, end])
-	if not e.is_empty():
-		Combat.deal(self, {"kind": "player", "id": p.peer_id}, {"kind": "enemy", "id": e[0]}, PISTOL_DAMAGE, "physical")
+	var me := {"kind": "player", "id": p.peer_id}
+	var aim := ref_aim(me)
+	var hit := aim_ray(aim.origin, aim.dir, PISTOL_RANGE)
+	push_event(["shot", p.peer_id, aim.origin, hit.position])
+	if hit.enemy >= 0:
+		Combat.deal(self, me, {"kind": "enemy", "id": hit.enemy}, PISTOL_DAMAGE, "physical")
 
 
 func player_knife(p: Player) -> void:
