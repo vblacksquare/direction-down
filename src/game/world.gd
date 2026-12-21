@@ -121,6 +121,7 @@ func setup_client(info: Dictionary, p_bot: bool) -> void:
 		hud = Hud.new()
 		add_child(hud)
 		hud.world = self
+		Hooks.emit("hud.ready", {"world": self, "hud": hud})
 	_c_ready.rpc_id(1)
 
 
@@ -819,6 +820,10 @@ func _apply_snapshot(p_run_time: float, p_difficulty: float, pl: Array) -> void:
 
 
 func _client_event(e: Array) -> void:
+	# Mods see every event, their own kinds too; checked first, as there can be hundreds a second.
+	if Hooks.has_handlers("client.event"):
+		if Hooks.emit("client.event", {"world": self, "kind": e[0], "args": e.slice(1), "cancel": false}).cancel:
+			return
 	var me := multiplayer.get_unique_id()
 	match e[0]:
 		"dmg":

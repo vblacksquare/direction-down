@@ -161,7 +161,7 @@ func _use_leap(world: World, caster: Dictionary, _stacks: int) -> void:
 
 ## Hooks
 
-All run on the server. Handlers receive one dictionary and may change it; `ctx.cancel = true` stops `.before` events.
+These run on the server (client hooks are further down). Handlers receive one dictionary and may change it; `ctx.cancel = true` stops `.before` events.
 Bodies are referenced as `{"kind": "player" | "enemy", "id": int}` (an attacker or effect source may also
 be `{"kind": "none"}`); use `World.ref_stats/ref_stacks/ref_pos/ref_heal`.
 
@@ -187,5 +187,68 @@ be `{"kind": "none"}`); use `World.ref_stats/ref_stacks/ref_pos/ref_heal`.
 `proc > 0` marks a real attack (can crit and trigger on-hit items). Deal extra damage from item effects with
 `Combat.deal(world, attacker, target, amount, type, 0.0)` so effects don't trigger each other forever.
 
-The table is generated from the `Hooks.declare(...)` calls (`src/shared/hook_list.gd`):
+### Client hooks
+
+They run on each client (never on a server), for the visuals, sounds and interface of `client` and `both`
+mods.
+
+<!-- client-hooks:begin -->
+| Event | Context |
+| --- | --- |
+| `menu.ready` | `menu, box` (the main menu's column of buttons: add your own) |
+| `hud.ready` | `world, hud` (a CanvasLayer: add your own Controls) |
+| `client.event` | `world, kind, args, cancel`: an event from the server, see below; `cancel` skips the game's own effect |
+<!-- client-hooks:end -->
+
+`client.event` gets everything the server shows players, as `kind` and `args`. Events are sent unreliably
+and may be lost, so use them for effects, not for game state.
+
+| `kind` | `args` |
+| --- | --- |
+| `dmg` | position, amount, crits, attacker's peer id (0: not a player), enemy slot (-1: a player was hit), damage type or `"dot"` |
+| `evade` | position |
+| `kill` | position of the enemy |
+| `died` | player name |
+| `pickup` | peer id, item id |
+| `shot` | peer id, from, to (every player's shots, the local player's too) |
+| `knife` | peer id |
+| `msg` | peer id, text key |
+| `ability` | peer id, ability index, position |
+| `arcs` | from, ends (lightning) |
+| `fx` | name, position |
+| `efx` | effect tints of enemies |
+
+A `both` mod can send its own: `world.push_event(["my_mod_boom", position])` on the server reaches
+`client.event` with `kind == "my_mod_boom"`.
+
+```gdscript
+extends ModBase
+## A client mod: shows the team's kills and turns damage numbers off.
+
+var _kills := 0
+var _label: Label
+
+
+func _mod_init() -> void:
+	api.on("hud.ready", _on_hud_ready)
+	api.on("client.event", _on_event)
+
+
+func _on_hud_ready(ctx: Dictionary) -> void:
+	_label = Label.new()
+	_label.position = Vector2(24, 140)
+	ctx.hud.add_child(_label)
+
+
+func _on_event(ctx: Dictionary) -> void:
+	match ctx.kind:
+		"kill":
+			_kills += 1
+			if _label:
+				_label.text = "Kills: %d" % _kills
+		"dmg":
+			ctx.cancel = true
+```
+
+The tables are generated from the `Hooks.declare(...)` calls (`src/shared/hook_list.gd`):
 `godot --headless --path . --script res://tools/gen_hook_docs.gd`.
