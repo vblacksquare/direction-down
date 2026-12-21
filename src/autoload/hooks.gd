@@ -14,14 +14,17 @@ var _order := 0
 ## event name -> description of the context; docs/modding.md is generated from the declare() calls
 ## by tools/gen_hook_docs.gd.
 var declared: Dictionary = {}
+## event name -> "server" or "client": where the game emits it.
+var sides: Dictionary = {}
 
 
 func _ready() -> void:
 	HookList.declare_all()
 
 
-func declare(event: String, description: String) -> void:
+func declare(event: String, description: String, side: String = "server") -> void:
 	declared[event] = description
+	sides[event] = side
 
 
 func on(event: String, handler: Callable, priority: int = 0) -> void:

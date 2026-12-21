@@ -10,8 +10,8 @@ var buttons: HBoxContainer
 
 func build(title_key: String) -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	var bg := ColorRect.new()
-	bg.color = Palette.SKY
+	# Smoked glass over whatever is behind: the game in a run, the main menu otherwise.
+	var bg := UiTheme.backdrop(0.72)
 	add_child(bg)
 	bg.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	var margin := MarginContainer.new()
@@ -25,12 +25,8 @@ func build(title_key: String) -> void:
 	column.add_theme_constant_override("separation", 12)
 	margin.add_child(column)
 
-	var title := Label.new()
-	title.text = tr(title_key)
-	title.add_theme_font_size_override("font_size", 32)
-	title.modulate = Palette.PLAYER_NEON
-	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	column.add_child(title)
+	column.add_child(UiTheme.heading(tr(title_key), 30))
+	column.add_child(UiTheme.rule())
 
 	var scroll := ScrollContainer.new()
 	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -41,8 +37,9 @@ func build(title_key: String) -> void:
 	body.add_theme_constant_override("separation", 8)
 	scroll.add_child(body)
 
+	column.add_child(UiTheme.rule())
 	buttons = HBoxContainer.new()
-	buttons.alignment = BoxContainer.ALIGNMENT_CENTER
+	buttons.alignment = BoxContainer.ALIGNMENT_END
 	buttons.add_theme_constant_override("separation", 12)
 	column.add_child(buttons)
 
@@ -59,7 +56,7 @@ func add_text(text: String, color: Color = Color.WHITE) -> Label:
 func add_button(key: String, action: Callable) -> Button:
 	var b := Button.new()
 	b.text = tr(key)
-	b.custom_minimum_size = Vector2(200, 40)
+	b.custom_minimum_size = Vector2(180, 42)
 	b.pressed.connect(action)
 	buttons.add_child(b)
 	return b

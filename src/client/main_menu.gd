@@ -25,12 +25,10 @@ func _ready() -> void:
 	box.add_theme_constant_override("separation", 10)
 	center.add_child(box)
 
-	var title := Label.new()
-	title.text = tr("MENU_TITLE")
-	title.add_theme_font_size_override("font_size", 44)
-	title.modulate = Palette.PLAYER_NEON
+	var title := UiTheme.heading(tr("MENU_TITLE"), 46)
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	box.add_child(title)
+	box.add_child(UiTheme.rule())
 
 	_name = LineEdit.new()
 	_name.placeholder_text = tr("MENU_NAME")
@@ -51,19 +49,24 @@ func _ready() -> void:
 	box.add_child(row)
 
 	box.add_child(_button("MENU_MODS", open_mods))
-	var settings := _button("MENU_SETTINGS", func() -> void: pass)
-	settings.disabled = true
-	box.add_child(settings)
+	box.add_child(_button("MENU_SETTINGS", open_settings))
 	box.add_child(_button("MENU_QUIT", func() -> void: get_tree().quit()))
 
 	_status = Label.new()
 	_status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_status.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	box.add_child(_status)
+	Hooks.emit("menu.ready", {"menu": self, "box": box})
 
 
 func open_mods() -> void:
 	add_child(ModsMenu.new())
+
+
+func open_settings() -> SettingsMenu:
+	var page := SettingsMenu.new()
+	add_child(page)
+	return page
 
 
 func open_join_dialog(plan: Dictionary) -> JoinModsDialog:

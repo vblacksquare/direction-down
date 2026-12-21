@@ -10,7 +10,12 @@ my_mod/
   mod.json
   main.gd
   lang/ru.json
+  icons/          optional: <item or ability id>.svg (or .png)
 ```
+
+Icons are drawn white on a transparent background (an SVG with `stroke="#fff"` on a 24×24 view box
+works best): the HUD tints them in the item's rarity colour or the ability's colour. An item or ability
+without an icon shows the first letters of its name instead.
 
 `mod.json`:
 
@@ -46,7 +51,8 @@ func _on_damage_after(ctx: Dictionary) -> void:
 ```
 
 Texts are translation keys. An item `my_item` uses `ITEM_MY_ITEM_NAME`, `ITEM_MY_ITEM_DESC`,
-`ITEM_MY_ITEM_LORE`; put them into `lang/ru.json`.
+`ITEM_MY_ITEM_LORE`; put them into `lang/ru.json`. Its stat bonuses describe themselves (see
+[Stats and item texts](#stats-and-item-texts)), so `DESC` only explains behaviour and may be left out.
 
 ## Build and install
 
@@ -92,16 +98,82 @@ never checked. Private repositories are not supported.
 
 | Call | Registers |
 | --- | --- |
-| `api.stat({...})` | Stat: `id`, `default`, `min`, `max`, `percent` |
+| `api.stat({...})` | Stat: `id`, `default`, `min`, `max`, `percent`, `unit`, `flag` |
 | `api.rarity({...})` | Rarity: `id`, `color`, `weight` |
-| `api.item({...})` | Item: `id`, `rarity`, `stats` (value per copy), `enemy_allowed`, `chest_allowed`, `ability` (id of the ability it grants) |
+| `api.item({...})` | Item: `id`, `rarity`, `stats` (value per copy), `values` (numbers of its behaviour), `enemy_allowed`, `chest_allowed`, `ability` (id of the ability it grants) |
 | `api.enemy({...})` | Enemy: `id`, `health`, `speed`, `damage`, `attack_range`, `attack_cooldown`, `radius`, `height`, `cost`, `gold`, `min_difficulty`, `weight`, `color`, `control_resist` |
 | `api.effect({...})` | Status effect, see below |
 | `api.ability({...})` | Active ability, see below |
 | `api.character({...})` | Playable character, see below |
 | `api.on(event, callable, priority)` | Hook handler; lower priority runs first |
+| `api.off(event, callable)` | Removes a handler |
+| `api.declare(event, description)` | A hook of your own for other mods to subscribe to; emit it with `Hooks.emit(event, ctx)` |
 
-Registering an existing id replaces it.
+Registering an existing id replaces it: that is how a mod changes base content, and the log says so
+(`[content] item knee_pads from core replaced by my_mod`). To change a single value, edit the definition,
+e.g. `Content.items["knee_pads"].stats["move_speed_pct"] = 10.0` (core is loaded before any mod); to change
+behaviour, prefer a hook, so that several mods can change the same thing.
+
+Once every mod is loaded, the game checks what they registered and warns in the log, starting with the
+mod's id (`[mods] my_mod: item my_item: unknown field "rarty" (did you mean "rarity"?)`): fields a
+definition doesn't have, an item's stat, rarity or ability nobody registered, an effect's damage type,
+a hook nobody declared, and items, abilities and effects without a name text.
+
+## Stats and item texts
+
+A body's stats are the stat defaults, then its own values (enemy definition), then the bonus of every
+item copy, then `stats.compute` handlers, then each stat's `min`/`max`. Players and enemies use the same
+stats. The base ones: `max_health`, `health_regen`, `max_mana`, `mana_regen`, `armor`, `magic_resist`,
+`evasion`, `damage_pct`, `attack_speed_pct`, `crit_chance`, `crit_mult`, `lifesteal` (from attacks),
+`spell_lifesteal` (from everything else), `move_speed`, `move_speed_pct`, `sprint`, `extra_jumps`,
+`control_resist`.
+
+A stat is named by `STAT_<ID>`. `percent: true` shows it with `%`; `unit` puts another suffix after the
+number (a translation key such as `UNIT_PER_SECOND`, `UNIT_METRES_PER_SECOND`, `UNIT_SECONDS`, or plain
+text); `flag: true` shows "yes" / "no" instead of a number and leaves the stat out of item texts.
+
+Hold Tab in the game for the character sheet: every stat, every item with its full description for the
+copies held, every ability. Item descriptions are built from data:
+
+- each entry of `stats` becomes a line "Armor +30 (+10 per copy)";
+- `DESC` explains behaviour, with `{name}` for each entry of `values`;
+- `LORE` follows in italics.
+
+`values` maps a name to `[first copy, each further copy, unit]`. The item's code reads the same numbers,
+so the text and the behaviour cannot drift apart:
+
+```gdscript
+api.item({"id": "my_spikes", "rarity": "green", "values": {"chance": [10.0, 5.0, "%"], "damage": [8.0, 0.0]}})
+# lang/ru.json: "ITEM_MY_SPIKES_DESC": "С шансом {chance} попадание наносит ещё {damage} урона."
+# Two copies read: "С шансом 15% (+5% за копию) попадание наносит ещё 8 урона."
+
+func _on_damage_after(ctx: Dictionary) -> void:
+	var world: World = ctx.world
+	var stacks := world.ref_stacks(ctx.attacker, "my_spikes")
+	var def: ItemDef = Content.items["my_spikes"]
+	if stacks > 0 and world.rng.randf() * 100.0 < def.value("chance", stacks):
+		Combat.deal(world, ctx.attacker, ctx.target, def.value("damage", stacks), "physical", 0.0)
+```
+
+## Damage and barriers
+
+`Combat.deal(world, attacker, target, amount, type, proc, tags)` runs every hit in this order:
+`damage_pct` and crits (attacks only), `damage.before`, evasion (physical attacks only), armor or
+`magic_resist` (`pure` ignores both), barriers, health, lifesteal (`lifesteal` for attacks,
+`spell_lifesteal` for any other damage), `damage.after`.
+
+A barrier soaks up damage before health. Each body has three pools: `physical` and `magical` take only
+their own type, `any` takes every type, pure included; a hit goes to its own pool first, then to `any`.
+Adding to a pool stacks the amount and keeps the longer time. Players see their barrier over the health bar.
+
+```gdscript
+Barriers.add(world, target, 50.0)                    # "any", 10 s
+Barriers.add(world, target, 30.0, "magical", 5.0)
+Barriers.amount(world, target)                       # all pools; or pass a type
+```
+
+`damage.after` reports `absorbed` (the barriers' part); `amount` is still the whole hit. `barrier.add`
+can change or cancel a barrier before it is given.
 
 ## Status effects
 
@@ -130,6 +202,14 @@ Effects.stacks(world, target, "frostbite")
 
 `power` multiplies damage over time. Base effects: `burn`, `poison`, `bleed`, `slow`, `freeze`,
 `stun`, `armor_break`. At most 63 effects can be registered.
+
+## Movement
+
+The player moves by stats, read every physics step: `move_speed`, `move_speed_pct`, `sprint` (> 0 unlocks
+sprinting), `jump_height` (metres the feet rise; 0 takes jumping away, e.g. for a difficulty modifier) and
+`extra_jumps`. The owning client predicts its own movement with the same stats, so a `stats.compute`
+handler that changes them belongs in a `both` mod: from a `server` mod the client would mispredict and
+keep getting pulled back.
 
 ## Abilities
 
@@ -166,9 +246,46 @@ func _use_leap(world: World, caster: Dictionary, _stacks: int) -> void:
 seconds of a slow step come first, for a push-off) and
 `motor["invuln_time"]` for invulnerability. Texts: `ABILITY_<ID>_NAME`, `ABILITY_<ID>_DESC`.
 
-Server helpers for weapons: `world.aim_hit(player, reach)` (what the aim hits: `origin`, `end`, `enemy`),
-`world.melee_targets(player, reach, half_angle)`, `world.after(seconds, callable)` (match time, waits while
-paused).
+The server checks charges and mana, spends them and runs `predict` in the same input frame as the
+owning client, so the client moves at once and the server agrees. Everything else goes into `use`.
+
+### Aiming
+
+During `use` the caster aims as in the input frame that used the ability:
+
+```gdscript
+api.ability({"id": "bolt", "mana_cost": 15.0, "cooldown": 4.0, "use": _use_bolt})
+
+func _use_bolt(world: World, caster: Dictionary, stacks: int) -> void:
+	var aim := world.ref_aim(caster)  # {"origin", "dir"}: the crosshair for players, facing for enemies
+	var hit := world.aim_ray(aim.origin, aim.dir, 60.0)  # {"position", "distance", "enemy" (slot or -1), "hit"}
+	world.push_event(["arcs", aim.origin, [hit.position]])  # lightning to the point hit, for every client
+	if hit.enemy >= 0:
+		Combat.deal(world, caster, {"kind": "enemy", "id": hit.enemy}, 40.0 * stacks, "magical", 0.0)
+```
+
+`aim_ray` stops at the level and at enemies, like a pistol shot. Deal ability damage with `proc = 0`
+so it doesn't crit or trigger on-hit items.
+
+### Reacting to abilities
+
+`ability.used` runs on the server after `use`, for any ability, e.g. for an item that rewards casting:
+
+```gdscript
+api.on("ability.used", func(ctx: Dictionary) -> void:
+	var world: World = ctx.world
+	var stacks := world.ref_stacks(ctx.caster, "my_focus_ring")
+	if stacks > 0:
+		world.ref_heal(ctx.caster, 5.0 * stacks))
+```
+
+There is no `ability.before`: the owning client has already moved by the time the server would ask,
+so cancelling there would snap the player back. To block abilities, take the charges or mana away
+(or stun the player) before the frame arrives.
+
+Weapons aim the same way; for melee there is `world.melee_targets(player, reach, half_angle)`, and
+`world.after(seconds, callable)` runs something later in match time (it waits while paused), e.g. when
+an animation lets a projectile go.
 
 ## Characters
 
@@ -187,19 +304,27 @@ Texts: `CHARACTER_<ID>_NAME`, `CHARACTER_<ID>_DESC`.
 
 ## Hooks
 
-All run on the server. Handlers receive one dictionary and may change it; `ctx.cancel = true` stops `.before` events.
+These run on the server (client hooks are further down). Handlers receive one dictionary and may change it; `ctx.cancel = true` stops `.before` events.
 Bodies are referenced as `{"kind": "player" | "enemy", "id": int}` (an attacker or effect source may also
 be `{"kind": "none"}`); use `World.ref_stats/ref_stacks/ref_pos/ref_heal`.
+
+A dead player spectates until the next run unless something revives them: `world.revive_player(target, by,
+health_fraction)` brings the player `target` back with that share of its health (half by default), next to
+`by` if that is a player, at a spawn point otherwise. It returns `false` if the target is alive or the run
+is over, and emits `player.revived`. The run ends when the last living player dies, after the `player.died`
+handlers, so one of them can still revive.
 
 <!-- hooks:begin -->
 | Event | Context |
 | --- | --- |
 | `damage.before` | `world, attacker, target, amount, type ("physical"/"magical"/"pure"), proc, tags, crits, cancel` |
-| `damage.after` | same, plus `killed`, `evaded`; `amount` is final |
+| `damage.after` | same, plus `killed`, `evaded`, `absorbed` (taken by barriers); `amount` is final, barriers' part included |
 | `enemy.spawned` | `world, enemy (slot), def_id, items` |
 | `enemy.killed` | `world, attacker, enemy, def_id, tags, position` |
 | `player.died` | `world, player, attacker` |
+| `player.revived` | `world, player, by` (the reviver, may be `none`) |
 | `item.picked` | `world, player, item, count` |
+| `ability.used` | `world, caster, ability` (id), `stacks`; after its `use`, aim: `world.ref_aim(caster)` |
 | `stats.compute` | `stats` (mutable), `base`, `items` |
 | `difficulty.compute` | `world, time, players, value` |
 | `director.rate` | `world, rate` |
@@ -208,10 +333,87 @@ be `{"kind": "none"}`); use `World.ref_stats/ref_stacks/ref_pos/ref_heal`.
 | `effect.apply` | `world, source, target, effect, duration, power, stacks, cancel` |
 | `effect.tick` | `world, target, effect, stacks, damage, cancel` (damage over time) |
 | `effect.expire` | `world, target, effect`; not emitted when the body dies |
+| `barrier.add` | `world, target, type ("physical"/"magical"/"any"), amount, duration, cancel` |
 <!-- hooks:end -->
 
 `proc > 0` marks a real attack (can crit and trigger on-hit items). Deal extra damage from item effects with
 `Combat.deal(world, attacker, target, amount, type, 0.0)` so effects don't trigger each other forever.
 
-The table is generated from the `Hooks.declare(...)` calls (`src/shared/hook_list.gd`):
+### Client hooks
+
+They run on each client (never on a server), for the visuals, sounds and interface of `client` and `both`
+mods.
+
+<!-- client-hooks:begin -->
+| Event | Context |
+| --- | --- |
+| `menu.ready` | `menu, box` (the main menu's column of buttons: add your own) |
+| `hud.ready` | `world, hud` (a CanvasLayer: add your own Controls) |
+| `client.event` | `world, kind, args, cancel`: an event from the server, see below; `cancel` skips the game's own effect |
+<!-- client-hooks:end -->
+
+`client.event` gets everything the server shows players, as `kind` and `args`. Events are sent unreliably
+and may be lost, so use them for effects, not for game state.
+
+| `kind` | `args` |
+| --- | --- |
+| `dmg` | position, amount, crits, attacker's peer id (0: not a player), enemy slot (-1: a player was hit), damage type or `"dot"` |
+| `evade` | position |
+| `kill` | position of the enemy |
+| `died` | player name |
+| `pickup` | peer id, item id |
+| `shot` | peer id, from, to (every player's shots, the local player's too) |
+| `knife` | peer id |
+| `msg` | peer id, text key |
+| `ability` | peer id, ability index, position |
+| `arcs` | from, ends (lightning) |
+| `fx` | name, position |
+| `efx` | effect tints of enemies |
+
+A `both` mod can send its own: `world.push_event(["my_mod_boom", position])` on the server reaches
+`client.event` with `kind == "my_mod_boom"`.
+
+```gdscript
+extends ModBase
+## A client mod: shows the team's kills and turns damage numbers off.
+
+var _kills := 0
+var _label: Label
+
+
+func _mod_init() -> void:
+	api.on("hud.ready", _on_hud_ready)
+	api.on("client.event", _on_event)
+
+
+func _on_hud_ready(ctx: Dictionary) -> void:
+	_label = Label.new()
+	_label.position = Vector2(24, 140)
+	ctx.hud.add_child(_label)
+
+
+func _on_event(ctx: Dictionary) -> void:
+	match ctx.kind:
+		"kill":
+			_kills += 1
+			if _label:
+				_label.text = "Kills: %d" % _kills
+		"dmg":
+			ctx.cancel = true
+```
+
+The tables are generated from the `Hooks.declare(...)` calls (`src/shared/hook_list.gd`):
 `godot --headless --path . --script res://tools/gen_hook_docs.gd`.
+
+## Player settings
+
+Client code can follow the player's settings in `Settings.values`: `damage_numbers`, `hit_flash` and
+`camera_shake` are booleans, `effects_intensity` goes from 0 to 1 (skip a decorative effect when
+`randf() >= intensity`). Play sounds on the `SFX` or `Music` bus, so the volume sliders reach them:
+
+```gdscript
+var sound := AudioStreamPlayer.new()
+sound.bus = "SFX"
+```
+
+Abilities need nothing: each one is listed on the settings page, with its key, once the player has met it.

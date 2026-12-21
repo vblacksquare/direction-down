@@ -6,6 +6,8 @@ extends CharacterBody3D
 ##   rewind to the server state and replay the inputs the server has not processed yet.
 ## - Other clients: drawn between two received snapshots (interpolation).
 
+## Attack rate multiplier cap (a shot needs at least one physics tick anyway).
+const MAX_ATTACK_SPEED := 10.0
 const MOUSE_SENSITIVITY := 0.0025
 ## Each input packet repeats the last N frames, so a lost packet loses nothing.
 const SEND_REDUNDANCY := 4
@@ -30,6 +32,9 @@ var motor := PlayerMotor.new_state()
 var ability_state: Dictionary = {}
 ## Status effects, effect index -> [time left, stacks, power, source code]. Owning client: a copy.
 var effects: Dictionary = {}
+## Barrier left per Barriers.TYPES entry (clients get the amounts), and seconds until each runs out.
+var barrier: Array[float] = [0.0, 0.0, 0.0]
+var barrier_time: Array[float] = [0.0, 0.0, 0.0]
 var _dot_timer := 0.0
 
 # Server side.
@@ -59,6 +64,8 @@ var _skeleton: Skeleton3D
 ## Ghost arm presence last set on the model (it follows the mana, see _show_mana_on_arm).
 var _arm_shown := -1.0
 var camera: Camera3D
+## Owning client: camera shake, 0..1. Damage taken adds to it; it fades out.
+var shake := 0.0
 
 var _bot_timer := 0.0
 var _bot_move := Vector2.ZERO
@@ -100,9 +107,10 @@ func recompute_stats() -> void:
 	Abilities.sync(ability_state, items)
 
 
-## Forgets effects, ability cooldowns and forced movement (new run, respawn).
+## Forgets effects, barriers, ability cooldowns and forced movement (new run, respawn).
 func reset_status() -> void:
 	effects.clear()
+	clear_barriers()
 	ability_state.clear()
 	motor = PlayerMotor.new_state()
 	_dot_timer = 0.0
@@ -120,8 +128,9 @@ func teleport(pos: Vector3) -> void:
 
 ## What a player who reconnects gets back.
 func save_state() -> Dictionary:
-	return {"character": character, "items": items.duplicate(), "gold": gold, "hp": hp, "mana": mana, "alive": alive,
-		"position": position, "velocity": velocity, "yaw": yaw, "pitch": pitch, "motor": motor.duplicate()}
+	return {"character": character, "items": items.duplicate(), "gold": gold, "hp": hp, "mana": mana,
+		"alive": alive, "position": position, "velocity": velocity, "yaw": yaw, "pitch": pitch,
+		"motor": motor.duplicate(), "barrier": barrier.duplicate(), "barrier_time": barrier_time.duplicate()}
 
 
 func restore_state(state: Dictionary) -> void:
@@ -137,6 +146,8 @@ func restore_state(state: Dictionary) -> void:
 	yaw = state.yaw
 	pitch = state.pitch
 	motor = state.motor.duplicate()
+	barrier = state.barrier.duplicate()
+	barrier_time = state.barrier_time.duplicate()
 	last_frame = [0, 0.0, 0.0, yaw, pitch, 0]
 
 
@@ -174,6 +185,7 @@ func server_tick(delta: float) -> void:
 	# Catch up a little when input piles up (jitter, clock drift).
 	if alive:
 		_step_effects(delta)
+		_step_barriers(delta)
 	_sync_motor_effects()
 	var steps := 2 if input_queue.size() > 4 else 1
 	for i in steps:
@@ -182,7 +194,6 @@ func server_tick(delta: float) -> void:
 			_apply_frame(frame, delta)
 	if alive:
 		hp = minf(hp + float(stats["health_regen"]) * delta, stats["max_health"])
-		mana = minf(mana + float(stats["mana_regen"]) * delta, stats["max_mana"])
 
 
 func _next_frame() -> Array:
@@ -202,21 +213,28 @@ func _apply_frame(frame: Array, delta: float) -> void:
 	var used := _simulate(frame, delta)
 	yaw = float(frame[3])
 	pitch = float(frame[4])
+	# yaw and pitch are this frame's now, so use() and the hook get the aim it was used with (World.ref_aim).
 	for id in used:
 		var def: AbilityDef = Content.abilities[id]
+		var me := {"kind": "player", "id": peer_id}
+		var stacks := int(Abilities.owned(items).get(id, 1))
 		if def.use.is_valid():
-			def.use.call(world, {"kind": "player", "id": peer_id}, int(Abilities.owned(items).get(id, 1)))
+			def.use.call(world, me, stacks)
 		world.counters.abilities[id] = int(world.counters.abilities.get(id, 0)) + 1
 		world.push_event(["ability", peer_id, Abilities.index_of(id), position])
+		Hooks.emit("ability.used", {"world": world, "caster": me, "ability": id, "stacks": stacks})
 	if not stunned and int(frame[5]) & NetConst.BTN_INTERACT:
 		world.player_interact(self)
 
 
-## The part of a frame both the server and the predicting client run.
+## The part of a frame both the server and the predicting client run. Mana comes back here, per input
+## frame like cooldowns: the server sometimes runs two frames in one tick to catch up, and per tick the
+## client would count more mana than the server and predict abilities the server then refuses.
 func _simulate(frame: Array, delta: float) -> Array[String]:
 	Abilities.recharge(ability_state, delta, _attack_speed())
 	var used := Abilities.activate(self, frame)
 	PlayerMotor.step(self, frame, stats, motor, delta)
+	mana = minf(mana + float(stats["mana_regen"]) * delta, stats["max_mana"])
 	return used
 
 
@@ -228,7 +246,7 @@ func snapshot() -> Array:
 	for e in effects:
 		fx.append([e, effects[e][1], effects[e][0]])
 	return [peer_id, position, velocity, yaw, pitch, PlayerMotor.pack_state(motor), abilities,
-		last_processed_seq, hp, mana, gold, alive, fx]
+		last_processed_seq, hp, mana, gold, alive, fx, barrier]
 
 
 # --- Status effects (server) -------------------------------------------------
@@ -283,6 +301,36 @@ func _sync_motor_effects() -> void:
 	motor["slow_time"] = 0.0 if move_time == INF else move_time
 
 
+# --- Barriers (server; see Barriers) ----------------------------------------------
+
+func add_barrier(k: int, amount: float, duration: float) -> void:
+	barrier[k] += amount
+	barrier_time[k] = maxf(barrier_time[k], duration)
+
+
+## Takes `amount` out of the pools in `order`; returns how much they soaked up.
+func absorb_barrier(order: Array[int], amount: float) -> float:
+	var left := amount
+	for k in order:
+		var take := minf(barrier[k], left)
+		barrier[k] -= take
+		left -= take
+	return amount - left
+
+
+func clear_barriers() -> void:
+	barrier = [0.0, 0.0, 0.0]
+	barrier_time = [0.0, 0.0, 0.0]
+
+
+func _step_barriers(delta: float) -> void:
+	for k in barrier.size():
+		if barrier[k] > 0.0:
+			barrier_time[k] -= delta
+			if barrier_time[k] <= 0.0:
+				barrier[k] = 0.0
+
+
 func armor_from_effects() -> float:
 	var armor := 0.0
 	for e in effects:
@@ -290,22 +338,26 @@ func armor_from_effects() -> float:
 	return armor
 
 
+## Attack rate multiplier from the stat and status effects. Owning client: the same from its copy.
 func _attack_speed() -> float:
-	var pct := 0.0
+	var pct := float(stats.get("attack_speed_pct", 0.0))
 	for e in effects:
 		pct += Effects.defs()[e].attack_speed_pct * int(effects[e][1])
-	return clampf(1.0 + pct / 100.0, 0.1, 3.0)
+	return clampf(1.0 + pct / 100.0, 0.1, MAX_ATTACK_SPEED)
 
 
 # --- Client ----------------------------------------------------------------
 
 func on_snapshot(s: Array, now: float) -> void:
+	if is_local and float(s[8]) < hp:
+		shake = minf(shake + (hp - float(s[8])) / maxf(float(stats["max_health"]), 1.0) * 4.0, 1.0)
 	hp = s[8]
 	gold = s[10]
 	alive = s[11]
 	effects.clear()
 	for entry: Array in s[12]:
 		effects[entry[0]] = [entry[2], entry[1], 0.0, 0]
+	barrier.assign(s[13])
 	if is_local:
 		pending_state = s
 	else:
@@ -377,9 +429,7 @@ func _reconcile(s: Array) -> void:
 
 ## Returns the abilities used.
 func _predict(frame: Array, delta: float) -> Array[String]:
-	var used := _simulate(frame, delta)
-	mana = minf(mana + float(stats["mana_regen"]) * delta, stats["max_mana"])
-	return used
+	return _simulate(frame, delta)
 
 
 func _sample_input(delta: float) -> Array:
@@ -452,15 +502,16 @@ func _unhandled_input(event: InputEvent) -> void:
 		return
 	if event is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
 		var motion: InputEventMouseMotion = event
-		yaw = wrapf(yaw - motion.relative.x * MOUSE_SENSITIVITY, -PI, PI)
-		pitch = clampf(pitch - motion.relative.y * MOUSE_SENSITIVITY, -1.4, 1.3)
-	elif event.is_action_pressed("toggle_mouse"):
-		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE if Input.mouse_mode == Input.MOUSE_MODE_CAPTURED else Input.MOUSE_MODE_CAPTURED
+		var sens := MOUSE_SENSITIVITY * float(Settings.values.mouse_sensitivity)
+		var up := -1.0 if Settings.values.invert_y else 1.0
+		yaw = wrapf(yaw - motion.relative.x * sens, -PI, PI)
+		pitch = clampf(pitch - motion.relative.y * sens * up, -1.4, 1.3)
+	# Esc (the in-game menu) is handled by main.gd.
 	elif event is InputEventMouseButton and event.pressed and Input.mouse_mode != Input.MOUSE_MODE_CAPTURED:
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 
 
-func _process(_delta: float) -> void:
+func _process(delta: float) -> void:
 	if world == null or world.is_server or visual == null:
 		return
 	visual.visible = alive
@@ -472,9 +523,19 @@ func _process(_delta: float) -> void:
 		_pose()
 		if camera_rig:
 			camera_rig.global_transform = Transform3D(Basis.from_euler(Vector3(pitch, yaw, 0.0)), PlayerMotor.aim_origin(p, yaw))
+			_update_camera(delta)
 	else:
 		_interpolate_remote()
 		_pose()
+
+
+## Field of view and shake from the settings.
+func _update_camera(delta: float) -> void:
+	camera.fov = float(Settings.values.fov)
+	shake = move_toward(shake, 0.0, delta * 2.5)
+	var amount := shake * shake * 0.25 if Settings.values.camera_shake else 0.0
+	camera.h_offset = randf_range(-amount, amount)
+	camera.v_offset = randf_range(-amount, amount)
 
 
 ## Animates the model from how it moves. In a dash or a slide it faces where the burst takes it.
@@ -560,12 +621,15 @@ func _build_visual() -> void:
 		_build_plain_body()
 	if not is_local:
 		var label := Label3D.new()
-		label.text = player_name
+		label.text = player_name.to_upper()
 		label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 		label.no_depth_test = true
 		label.pixel_size = 0.004
-		label.font_size = 48
-		label.outline_size = 8
+		label.font = HudStyle.font(600)
+		label.font_size = 40
+		label.outline_size = 7
+		label.outline_modulate = Color(0.01, 0.02, 0.06, 0.85)
+		label.modulate = Palette.PLAYER_NEON.lightened(0.4)
 		label.position.y = 2.2
 		visual.add_child(label)
 

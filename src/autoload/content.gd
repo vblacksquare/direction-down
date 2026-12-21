@@ -13,30 +13,37 @@ var characters: Dictionary = {} # id -> CharacterDef, the first registered is th
 
 
 func register_stat(def: StatDef) -> void:
+	_note_replaced("stat", stats.get(def.id), def)
 	stats[def.id] = def
 
 
 func register_rarity(def: RarityDef) -> void:
+	_note_replaced("rarity", rarities.get(def.id), def)
 	rarities[def.id] = def
 
 
 func register_item(def: ItemDef) -> void:
+	_note_replaced("item", items.get(def.id), def)
 	items[def.id] = def
 
 
 func register_enemy(def: EnemyDef) -> void:
+	_note_replaced("enemy", enemies.get(def.id), def)
 	enemies[def.id] = def
 
 
 func register_effect(def: EffectDef) -> void:
+	_note_replaced("effect", effects.get(def.id), def)
 	effects[def.id] = def
 
 
 func register_ability(def: AbilityDef) -> void:
+	_note_replaced("ability", abilities.get(def.id), def)
 	abilities[def.id] = def
 
 
 func register_character(def: CharacterDef) -> void:
+	_note_replaced("character", characters.get(def.id), def)
 	characters[def.id] = def
 
 
@@ -45,6 +52,13 @@ func character(id: String) -> CharacterDef:
 	if characters.has(id):
 		return characters[id]
 	return characters.values()[0] if not characters.is_empty() else null
+
+
+## Replacing another mod's definition is allowed (that is how mods change base content); the log says so,
+## which explains a lot when two mods disagree.
+func _note_replaced(kind: String, old: Variant, def: Variant) -> void:
+	if old != null and old.mod_id != def.mod_id:
+		print("[content] %s %s from %s replaced by %s" % [kind, def.id, old.mod_id, def.mod_id])
 
 
 func items_of_rarity(rarity: String) -> Array:

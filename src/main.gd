@@ -11,6 +11,8 @@ var world: World
 var menu: MainMenu
 var _address := ""
 var _attempts := 0
+## The in-game menu (Esc), while it is open.
+var _game_menu: GameMenu
 
 
 func _ready() -> void:
@@ -23,8 +25,12 @@ func _ready() -> void:
 	if Net.has_arg("server"):
 		_run_server()
 		return
+	UiTheme.install()
+	Settings.load_file()
+	Settings.apply()
 	InputSetup.apply()
 	Mods.load_all("client")
+	AbilityBinds.load_saved()
 	Net.welcomed.connect(_on_welcomed)
 	Net.rejected.connect(_on_rejected)
 	Net.connection_failed.connect(_on_connection_failed)
@@ -113,6 +119,8 @@ func _show_menu() -> void:
 			_connect(address))
 		if Net.arg("menu") == "mods":
 			menu.open_mods()
+		elif Net.arg("menu") == "settings":
+			menu.open_settings()
 	menu.get_parent().visible = true
 
 
@@ -166,7 +174,16 @@ func _on_welcomed(info: Dictionary) -> void:
 	# Not while recording frames for a test: the window must not take the user's mouse.
 	if not Net.has_arg("bot") and not OS.has_feature("movie"):
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+	# Test switch (--hold=action,action): keeps these actions pressed, e.g. to record held-key UI.
+	for action in Net.arg("hold", "").split(",", false):
+		if InputMap.has_action(action):
+			Input.action_press(action)
 	print("[client] joined as %s" % Net.player_name)
+	# Test switch (--menu=game, --menu=game-settings): opens the in-game menu at once, e.g. to record it.
+	if Net.arg("menu").begins_with("game"):
+		var game_menu := _open_game_menu()
+		if Net.arg("menu") == "game-settings":
+			game_menu.open_settings()
 
 
 func _on_rejected(reason: String, details: Dictionary) -> void:
@@ -238,6 +255,7 @@ func _apply_mods(plan: Dictionary, dialog: JoinModsDialog) -> void:
 
 
 func _on_server_lost() -> void:
+	_close_game_menu(false)
 	if world:
 		world.queue_free()
 		world = null
@@ -247,6 +265,59 @@ func _on_server_lost() -> void:
 		return
 	_show_menu()
 	menu.set_status(tr("MENU_SERVER_LOST"))
+
+
+# --- In-game menu (Esc) -------------------------------------------------------
+
+func _unhandled_input(event: InputEvent) -> void:
+	if world == null or world.is_server or world.is_bot or not event.is_action_pressed("toggle_mouse"):
+		return
+	get_viewport().set_input_as_handled()
+	if _game_menu:
+		_close_game_menu()
+	else:
+		_open_game_menu()
+
+
+func _open_game_menu() -> GameMenu:
+	var layer := CanvasLayer.new()
+	layer.name = "GameMenu"
+	layer.layer = 10
+	add_child(layer)
+	_game_menu = GameMenu.new()
+	layer.add_child(_game_menu)
+	_game_menu.resume_requested.connect(_close_game_menu)
+	_game_menu.leave_requested.connect(_leave_game)
+	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	return _game_menu
+
+
+func _close_game_menu(back_to_game: bool = true) -> void:
+	if _game_menu:
+		_game_menu.get_parent().queue_free()
+		_game_menu = null
+	if not back_to_game or world == null:
+		return
+	# Ability keys may have been rebound.
+	if world.hud:
+		world.hud.refresh_items()
+	if not OS.has_feature("movie"):
+		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+
+
+## Leaves the run for the main menu. A server this client started goes on while others play on it.
+func _leave_game() -> void:
+	_close_game_menu(false)
+	Net.server_lost.disconnect(_on_server_lost)
+	Net.disconnect_from_server()
+	Net.server_lost.connect(_on_server_lost)
+	if world:
+		world.queue_free()
+		world = null
+	_address = ""
+	print("[client] left the game")
+	_show_menu()
+	menu.set_status("")
 
 
 ## Used by tests: prints a one-line summary and exits.

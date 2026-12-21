@@ -1,0 +1,175 @@
+extends Node
+## Settings checks: the file (readable, with a version, bad values), rebinding with swaps, mouse
+## buttons, saved bindings of game actions and abilities, and the settings page itself.
+## Works on its own file in user://, deleted at the end. Exits with code 1 if a check fails.
+##
+## Usage: godot --headless --path . --script res://tools/tests/run.gd -- res://tools/tests/settings.gd
+
+const PATH := "user://test_settings.cfg"
+
+var _frames := 0
+var _failed := 0
+
+
+func _ready() -> void:
+	TranslationServer.set_locale("ru")
+	Mods.load_all("client")
+
+
+func _physics_process(_delta: float) -> void:
+	_frames += 1
+	if _frames != 3:
+		return
+	_remove_file()
+	_check_file()
+	_check_rebinding()
+	_check_abilities()
+	_check_page()
+	_remove_file()
+	print("[test] settings: %s" % ("ok" if _failed == 0 else "%d failed" % _failed))
+	get_tree().quit(1 if _failed > 0 else 0)
+
+
+func _check_file() -> void:
+	Settings.load_file(PATH)
+	_check("no file: the defaults", Settings.values, Settings.defaults())
+	Settings.set_value("fov", 95.0)
+	Settings.set_value("damage_numbers", false)
+	Settings.set_value("mouse_sensitivity", 99.0)
+	_check("values stay within their limits", Settings.values.mouse_sensitivity, 5.0)
+	Settings.bindings["jump"] = "key:J"
+	Settings.save()
+
+	var cfg := ConfigFile.new()
+	_check("the file is a readable ConfigFile", cfg.load(PATH), OK)
+	_check("... with its version", cfg.get_value("meta", "version", 0), Settings.VERSION)
+	_check("... and a section per menu part", cfg.get_value("screen", "fov", 0.0), 95.0)
+
+	Settings.values = Settings.defaults()
+	Settings.bindings = {}
+	Settings.load_file(PATH)
+	_check("values come back", [Settings.values.fov, Settings.values.damage_numbers], [95.0, false])
+	_check("bindings come back", Settings.bindings.get("jump", ""), "key:J")
+
+	cfg.set_value("screen", "fov", "wide")
+	cfg.set_value("effects", "hit_flash", 3)
+	cfg.set_value("screen", "max_fps", 144.7)
+	cfg.save(PATH)
+	Settings.load_file(PATH)
+	_check("a broken value gets its default", Settings.values.fov, 80.0)
+	_check("so does one of the wrong type", Settings.values.hit_flash, true)
+	_check("a fraction for a whole number is cut", Settings.values.max_fps, 144)
+
+
+func _check_rebinding() -> void:
+	# The file from _check_file has jump on J.
+	Settings.load_file(PATH)
+	InputSetup.apply()
+	_check("a saved binding replaces the default", _bound("jump"), "key:J")
+	_check("other actions keep theirs", _bound("interact"), "key:E")
+
+	var other := Binds.rebind("jump", _key(KEY_E))
+	_check("taking another action's key swaps them", other, "interact")
+	_check("... jump has E", _bound("jump"), "key:E")
+	_check("... interact got J", _bound("interact"), "key:J")
+	_check("... both are saved", [Settings.bindings.get("jump"), Settings.bindings.get("interact")], ["key:E", "key:J"])
+	_check("the key now triggers the action", _key(KEY_E, true).is_action("jump"), true)
+	_check("... and not the old one", _key(KEY_E, true).is_action("interact"), false)
+
+	Binds.rebind("interact", _mouse(MOUSE_BUTTON_XBUTTON1))
+	_check("mouse buttons can be bound", _bound("interact"), "mouse:8")
+	_check("... shown as players number them", Binds.text(Binds.event_of("interact")), "Мышь 4")
+	_check("the wheel can't be bound", Binds.bindable(_mouse(MOUSE_BUTTON_WHEEL_UP)), false)
+	_check("Esc can't be rebound", "toggle_mouse" in Binds.rebindable(), false)
+
+	InputSetup.reset()
+	_check("defaults restore every action", [_bound("jump"), _bound("interact")], ["key:Space", "key:E"])
+	_check("... and forget the saved ones", Settings.bindings.has("jump"), false)
+
+
+func _check_abilities() -> void:
+	_check("a weapon takes the button its definition asks for", AbilityBinds.key_text("spear_thrust"), "ЛКМ")
+	_check("... even one another weapon has", AbilityBinds.key_text("pistol_shot"), "ЛКМ")
+	AbilityBinds.order.clear()
+	for id in ["spear_thrust", "pistol_shot"]:
+		InputMap.erase_action(AbilityBinds.action(id))
+		Settings.bindings.erase(AbilityBinds.action(id))
+	# The dash asks for Q; with jump on Q it gets a default key instead.
+	Binds.rebind("jump", _key(KEY_Q))
+	_check("a new ability takes the first free default key", AbilityBinds.key_text("dash"), "F")
+	_check("... and keeps it", Settings.bindings.get("ability_dash", ""), "key:F")
+	_check("the next one the next free key", AbilityBinds.key_text("slide"), "C")
+	Binds.rebind("ability_slide", _mouse(MOUSE_BUTTON_XBUTTON2))
+	_check("abilities take mouse buttons too", AbilityBinds.key_text("slide"), "Мышь 5")
+	_check("... and the action follows", _mouse(MOUSE_BUTTON_XBUTTON2, true).is_action(AbilityBinds.action("slide")), true)
+
+	# As on the next start: the saved abilities are back before they are met again.
+	Settings.save()
+	for id in AbilityBinds.order:
+		InputMap.erase_action(AbilityBinds.action(id))
+	AbilityBinds.order.clear()
+	Settings.load_file(PATH)
+	AbilityBinds.load_saved()
+	_check("saved abilities are there at start", AbilityBinds.actions(), ["ability_dash", "ability_slide"])
+	_check("... with their keys", [AbilityBinds.key_text("dash"), AbilityBinds.key_text("slide")], ["F", "Мышь 5"])
+
+
+func _check_page() -> void:
+	var page := SettingsMenu.new()
+	add_child(page)
+	var sliders := page.find_children("*", "HSlider", true, false).size()
+	var switches := page.find_children("*", "CheckButton", true, false).size()
+	_check("a slider or a switch for every setting", sliders + switches, Settings.SCHEMA.size())
+	var keys := page.find_children("*", "Button", true, false).filter(func(b: Button) -> bool:
+		return not b is CheckButton and b.get_parent() is HBoxContainer and b.get_parent().get_parent() == page.body)
+	_check("a key button for every action and ability", keys.size(), Binds.rebindable().size())
+
+	page._listen("sprint")
+	var ctrl := _key(KEY_CTRL, true)
+	ctrl.ctrl_pressed = true
+	page._input(ctrl)
+	_check("the page binds the next key pressed", _bound("sprint"), "key:Ctrl")
+	page._listen("interact")
+	page._input(_key(KEY_ESCAPE, true))
+	_check("Esc cancels a rebinding", _bound("interact"), "key:E")
+	page._input(_key(KEY_ESCAPE, true))
+	_check("Esc again leaves the page", page.is_queued_for_deletion(), true)
+
+	page = SettingsMenu.new()
+	add_child(page)
+	page._reset()
+	_check("Defaults puts the values back", Settings.values, Settings.defaults())
+	_check("... and the keys", [_bound("sprint"), _bound("jump"), AbilityBinds.key_text("dash")], ["key:Shift", "key:Space", "Q"])
+	page.close()
+
+
+# --- Helpers -------------------------------------------------------------------
+
+func _bound(action: String) -> String:
+	return Binds.encode(Binds.event_of(action))
+
+
+func _key(code: Key, pressed: bool = false) -> InputEventKey:
+	var e := InputEventKey.new()
+	e.physical_keycode = code
+	e.pressed = pressed
+	return e
+
+
+func _mouse(button: MouseButton, pressed: bool = false) -> InputEventMouseButton:
+	var e := InputEventMouseButton.new()
+	e.button_index = button
+	e.pressed = pressed
+	return e
+
+
+func _remove_file() -> void:
+	if FileAccess.file_exists(PATH):
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(PATH))
+
+
+func _check(what: String, got: Variant, want: Variant) -> void:
+	var ok: bool = got == want
+	print("%s %s (got %s, want %s)" % ["  ok  " if ok else "FAILED", what, got, want])
+	if not ok:
+		_failed += 1

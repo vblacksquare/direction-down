@@ -11,6 +11,9 @@ var lore_key := ""
 var rarity := "white"
 ## stat id -> value added per copy.
 var stats: Dictionary = {}
+## Numbers of the item's behaviour: name -> [first copy, each further copy, unit]. The mod's code reads
+## them with value() and the description shows them through {name} in its text, so both always agree.
+var values: Dictionary = {}
 ## Id of the active ability this item grants, or "".
 var ability := ""
 ## Whether the director may give this item to enemies.
@@ -28,7 +31,20 @@ func _init(d: Dictionary = {}, p_mod_id: String = "") -> void:
 	lore_key = str(d.get("lore_key", key + "_LORE"))
 	rarity = str(d.get("rarity", "white"))
 	stats = d.get("stats", {})
+	var raw: Dictionary = d.get("values", {})
+	for name: String in raw:
+		var v: Variant = raw[name]
+		if v is Array and not v.is_empty():
+			values[name] = [float(v[0]), float(v[1]) if v.size() > 1 else 0.0, str(v[2]) if v.size() > 2 else ""]
+		else:
+			values[name] = [float(v), 0.0, ""]
 	enemy_allowed = bool(d.get("enemy_allowed", true))
 	chest_allowed = bool(d.get("chest_allowed", true))
 	ability = str(d.get("ability", ""))
 	mod_id = p_mod_id
+
+
+## A behaviour number for this many copies (linear: the first copy's value plus the per-copy step).
+func value(name: String, stacks: int) -> float:
+	var v: Array = values.get(name, [0.0, 0.0, ""])
+	return v[0] + v[1] * maxi(stacks - 1, 0)

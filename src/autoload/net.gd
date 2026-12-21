@@ -54,6 +54,9 @@ func start_server(port: int, max_players: int) -> Error:
 	var err := peer.create_server(port, max_players)
 	if err != OK:
 		return err
+	# Clients only talk to the server. With the relay on, Godot also tells every client about
+	# the others, and fails to send that to one that left in the same network poll.
+	(multiplayer as SceneMultiplayer).server_relay = false
 	multiplayer.multiplayer_peer = peer
 	return OK
 

@@ -7,6 +7,10 @@ class_name Combat
 ##
 ## proc > 0 marks a real attack: it can crit, be evaded and trigger on-hit items.
 ## Item effects deal their extra damage with proc = 0 so they don't trigger each other endlessly.
+##
+## Order: damage_pct and crits, "damage.before", evasion (physical attacks only), armor or magic
+## resist (pure ignores both), barriers, health, lifesteal ("lifesteal" for attacks, "spell_lifesteal"
+## for the rest: abilities, item effects, damage over time), "damage.after".
 
 
 static func deal(world: World, attacker: Dictionary, target: Dictionary, amount: float, dtype: String,
@@ -19,7 +23,7 @@ static func deal(world: World, attacker: Dictionary, target: Dictionary, amount:
 		"world": world, "attacker": attacker, "target": target,
 		"amount": amount * (1.0 + float(a_stats.get("damage_pct", 0.0)) / 100.0),
 		"type": dtype, "proc": proc, "tags": tags,
-		"crits": 0, "evaded": false, "killed": false, "cancel": false,
+		"crits": 0, "evaded": false, "absorbed": 0.0, "killed": false, "cancel": false,
 	}
 	if proc > 0.0:
 		var chance := float(a_stats.get("crit_chance", 0.0)) / 100.0
@@ -47,7 +51,9 @@ static func deal(world: World, attacker: Dictionary, target: Dictionary, amount:
 		_:
 			pass  # "pure" ignores defences
 	ctx.amount = maxf(ctx.amount, 0.0)
-	ctx.killed = world.ref_apply_damage(target, ctx.amount)
+	# Barriers take their share first; `amount` stays the whole hit, `absorbed` is the barriers' part.
+	ctx.absorbed = Barriers.absorb(world, target, ctx.type, ctx.amount)
+	ctx.killed = world.ref_apply_damage(target, ctx.amount - ctx.absorbed)
 
 	var attacker_peer: int = attacker.id if attacker.kind == "player" else 0
 	# Damage over time ticks on many bodies at once: only a few of its numbers are sent.
@@ -56,7 +62,7 @@ static func deal(world: World, attacker: Dictionary, target: Dictionary, amount:
 		world.push_event(["dmg", world.ref_pos(target), ctx.amount, ctx.crits, attacker_peer,
 			target.id if target.kind == "enemy" else -1, "dot" if dot else ctx.type])
 
-	var lifesteal := float(a_stats.get("lifesteal", 0.0))
+	var lifesteal := float(a_stats.get("lifesteal" if proc > 0.0 else "spell_lifesteal", 0.0))
 	if lifesteal > 0.0 and world.ref_alive(attacker):
 		world.ref_heal(attacker, ctx.amount * lifesteal / 100.0)
 

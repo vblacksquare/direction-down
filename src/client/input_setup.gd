@@ -1,6 +1,14 @@
 class_name InputSetup
-## Default key bindings, registered in code (abilities, weapons included: see AbilityBinds).
-## Rebinding UI and saving to user:// come later.
+## Game actions and their default bindings, registered in code; the player's own bindings from
+## Settings replace the defaults (abilities, weapons included: see AbilityBinds; the settings page:
+## SettingsMenu).
+
+## Actions the player can't rebind: Esc opens the menu where everything else is rebound.
+const FIXED: Array[String] = ["toggle_mouse"]
+
+## Actions in the order they were registered, and their default bindings.
+static var actions: Array[String] = []
+static var defaults: Dictionary = {}
 
 
 static func apply() -> void:
@@ -11,17 +19,39 @@ static func apply() -> void:
 	_key("jump", KEY_SPACE)
 	_key("sprint", KEY_SHIFT)
 	_key("interact", KEY_E)
+	_key("stat_sheet", KEY_TAB)
 	_key("pause", KEY_P)
 	_key("toggle_mouse", KEY_ESCAPE)
+	for action in rebindable():
+		if Settings.bindings.has(action):
+			Binds.set_event(action, Binds.decode(Settings.bindings[action]))
+
+
+static func rebindable() -> Array[String]:
+	var out: Array[String] = []
+	for action in actions:
+		if action not in FIXED:
+			out.append(action)
+	return out
+
+
+## Back to the default bindings; forgets the saved ones.
+static func reset() -> void:
+	for action in rebindable():
+		Binds.set_event(action, defaults[action])
+		Settings.bindings.erase(action)
 
 
 static func _ensure(action: String) -> void:
 	if not InputMap.has_action(action):
 		InputMap.add_action(action)
+	if action not in actions:
+		actions.append(action)
 
 
 static func _key(action: String, code: Key) -> void:
 	_ensure(action)
 	var e := InputEventKey.new()
 	e.physical_keycode = code
-	InputMap.action_add_event(action, e)
+	Binds.set_event(action, e)
+	defaults[action] = e

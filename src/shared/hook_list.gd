@@ -4,12 +4,19 @@ class_name HookList
 
 
 static func declare_all() -> void:
+	# On each client, for the visuals, sounds and interface of client and both mods.
+	Hooks.declare("menu.ready", "`menu, box` (the main menu's column of buttons: add your own)", "client")
+	Hooks.declare("hud.ready", "`world, hud` (a CanvasLayer: add your own Controls)", "client")
+	Hooks.declare("client.event", "`world, kind, args, cancel`: an event from the server, see below; `cancel` skips the game's own effect", "client")
+	# On the server.
 	Hooks.declare("damage.before", '`world, attacker, target, amount, type ("physical"/"magical"/"pure"), proc, tags, crits, cancel`')
-	Hooks.declare("damage.after", "same, plus `killed`, `evaded`; `amount` is final")
+	Hooks.declare("damage.after", "same, plus `killed`, `evaded`, `absorbed` (taken by barriers); `amount` is final, barriers' part included")
 	Hooks.declare("enemy.spawned", "`world, enemy (slot), def_id, items`")
 	Hooks.declare("enemy.killed", "`world, attacker, enemy, def_id, tags, position`")
 	Hooks.declare("player.died", "`world, player, attacker`")
+	Hooks.declare("player.revived", "`world, player, by` (the reviver, may be `none`)")
 	Hooks.declare("item.picked", "`world, player, item, count`")
+	Hooks.declare("ability.used", "`world, caster, ability` (id), `stacks`; after its `use`, aim: `world.ref_aim(caster)`")
 	Hooks.declare("stats.compute", "`stats` (mutable), `base`, `items`")
 	Hooks.declare("difficulty.compute", "`world, time, players, value`")
 	Hooks.declare("director.rate", "`world, rate`")
@@ -18,3 +25,4 @@ static func declare_all() -> void:
 	Hooks.declare("effect.apply", "`world, source, target, effect, duration, power, stacks, cancel`")
 	Hooks.declare("effect.tick", "`world, target, effect, stacks, damage, cancel` (damage over time)")
 	Hooks.declare("effect.expire", "`world, target, effect`; not emitted when the body dies")
+	Hooks.declare("barrier.add", '`world, target, type ("physical"/"magical"/"any"), amount, duration, cancel`')

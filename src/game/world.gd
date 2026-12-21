@@ -16,6 +16,8 @@ const CHEST_BASE_COST := 25.0
 const RESET_DELAY := 8.0
 ## Seconds between "unpause" and the match running again.
 const RESUME_COUNTDOWN := 3.0
+## How far to the side of the reviver a revived player appears.
+const REVIVE_DISTANCE := 1.2
 ## ENet drops a silent peer after 3-8 s (default is up to 30): a crashed client should pause the
 ## match soon, and free its name before the player reconnects.
 const PEER_TIMEOUT_MIN_MS := 3000
@@ -67,6 +69,9 @@ var _dot_numbers := 0
 var _sent_enemy_effects := false
 var _test_effects := false
 var _test_effect_timer := 0.0
+## Test switch (--revive-after=SEC): dead players come back on their own. Peer id -> seconds dead.
+var _revive_after := 0.0
+var _dead_time: Dictionary = {}
 var _idle_timer := 0.0
 ## Test bot (--bot-pause-at=SEC): when it joined, and how long the current pause lasts.
 var _bot_clock := 0.0
@@ -92,10 +97,14 @@ func _ready() -> void:
 func setup_server(p_seed: int) -> void:
 	is_server = true
 	invulnerable = Net.has_arg("invulnerable")
+	if Net.has_arg("test-barrier"):
+		Hooks.on("enemy.spawned", func(ctx: Dictionary) -> void:
+			_give_test_barrier({"kind": "enemy", "id": ctx.enemy}))
 	run_seed = p_seed
 	rng.seed = p_seed
 	level.build(p_seed, false)
 	_test_effects = Net.has_arg("test-effects")
+	_revive_after = float(Net.arg("revive-after", "0"))
 	Effects.build_table()
 	enemies = EnemyWorld.new(self)
 	director = Director.new(self)
@@ -119,6 +128,7 @@ func setup_client(info: Dictionary, p_bot: bool) -> void:
 		hud = Hud.new()
 		add_child(hud)
 		hud.world = self
+		Hooks.emit("hud.ready", {"world": self, "hud": hud})
 	_c_ready.rpc_id(1, Net.arg("character"))
 
 
@@ -149,6 +159,8 @@ func _server_tick(delta: float) -> void:
 		difficulty = _compute_difficulty()
 		if _test_effects:
 			_apply_test_effects(delta)
+		if _revive_after > 0.0:
+			_revive_dead(delta)
 		var t := Perf.begin()
 		for p: Player in players.values():
 			p.server_tick(delta)
@@ -373,6 +385,29 @@ func _apply_test_effects(delta: float) -> void:
 			Effects.apply(self, me, {"kind": "enemy", "id": near[k]}, defs[(turn + k) % defs.size()].id)
 
 
+## Test switch (--revive-after): the first living player counts as the reviver.
+func _revive_dead(delta: float) -> void:
+	for p: Player in players.values():
+		if p.alive:
+			_dead_time.erase(p.peer_id)
+			continue
+		_dead_time[p.peer_id] = float(_dead_time.get(p.peer_id, 0.0)) + delta
+		if _dead_time[p.peer_id] < _revive_after:
+			continue
+		var targets := alive_player_targets()
+		var by := {"kind": "none"} if targets.is_empty() else {"kind": "player", "id": targets[0][0]}
+		revive_player({"kind": "player", "id": p.peer_id}, by)
+
+
+## Test switch (--test-barrier=amount[:type]): players get this barrier when they join, enemies
+## when they spawn; it lasts a minute.
+func _give_test_barrier(body: Dictionary) -> void:
+	if not Net.has_arg("test-barrier"):
+		return
+	var spec := Net.arg("test-barrier")
+	Barriers.add(self, body, float(spec.get_slice(":", 0)), spec.get_slice(":", 1) if ":" in spec else "any", 60.0)
+
+
 # --- References to bodies (see Combat) ---------------------------------------
 
 ## A body reference as one int, to remember who caused an effect.
@@ -441,6 +476,33 @@ func ref_pos(r: Dictionary) -> Vector3:
 	return enemies.center_of(r.id)
 
 
+## Where a body aims from and which way: {"origin": Vector3, "dir": Vector3 (unit length)}.
+## A player aims with the crosshair (during AbilityDef.use: as in the input frame that used it);
+## an enemy looks the way it faces.
+func ref_aim(r: Dictionary) -> Dictionary:
+	if r.kind == "player":
+		var p: Player = players.get(r.id)
+		if p:
+			return {"origin": PlayerMotor.aim_origin(p.position, p.yaw), "dir": PlayerMotor.aim_dir(p.yaw, p.pitch)}
+	elif r.kind == "enemy" and r.id < enemies.size:
+		return {"origin": enemies.center_of(r.id), "dir": PlayerMotor.aim_dir(enemies.yaw[r.id], 0.0)}
+	return {"origin": Vector3.ZERO, "dir": Vector3.FORWARD}
+
+
+## First thing along a ray, level or enemy, within `max_range`:
+## {"position": Vector3, "distance": float, "enemy": slot or -1, "hit": bool (false: nothing in range)}.
+func aim_ray(origin: Vector3, dir: Vector3, max_range: float) -> Dictionary:
+	dir = dir.normalized()
+	var query := PhysicsRayQueryParameters3D.create(origin, origin + dir * max_range, 1)
+	var hit := get_world_3d().direct_space_state.intersect_ray(query)
+	var dist := max_range if hit.is_empty() else origin.distance_to(hit.position)
+	var e := enemies.raycast(origin, dir, dist)
+	if not e.is_empty():
+		dist = float(e[1])
+	return {"position": origin + dir * dist, "distance": dist, "enemy": int(e[0]) if not e.is_empty() else -1,
+		"hit": not hit.is_empty() or not e.is_empty()}
+
+
 ## Item copies held by a body: what item effects use to scale themselves.
 func ref_stacks(r: Dictionary, item_id: String) -> int:
 	if r.is_empty() or r.kind == "none":
@@ -493,11 +555,40 @@ func on_killed(attacker: Dictionary, target: Dictionary, ctx: Dictionary) -> voi
 		p.alive = false
 		p.hp = 0.0
 		p.effects.clear()
-		Hooks.emit("player.died", {"world": self, "player": target, "attacker": attacker})
+		p.clear_barriers()
+		# Announced before the hook: a handler may revive the player at once.
 		push_event(["died", p.player_name])
 		print("[server] %s died" % p.player_name)
+		Hooks.emit("player.died", {"world": self, "player": target, "attacker": attacker})
 		if alive_player_count() == 0:
 			_end_run(false)
+
+
+## Brings a dead player back into the running match: next to `by` if that is a player, otherwise at a
+## spawn point. `target` and `by` are body references. Returns false if there is nobody to revive or
+## the run is over.
+func revive_player(target: Dictionary, by: Dictionary = {"kind": "none"}, health_fraction := 0.5) -> bool:
+	if run_over or target.get("kind") != "player":
+		return false
+	var p: Player = players.get(target.id)
+	if p == null or p.alive:
+		return false
+	p.alive = true
+	p.reset_status()
+	# reset_status() forgot the abilities: this gives back the ones the items grant.
+	p.recompute_stats()
+	p.hp = clampf(p.stats["max_health"] * health_fraction, 1.0, p.stats["max_health"])
+	var reviver: Player = players.get(by.id) if by.get("kind") == "player" else null
+	if reviver:
+		p.teleport(reviver.position)
+		# A step to the side that stops at walls.
+		p.move_and_collide(Basis(Vector3.UP, reviver.yaw) * Vector3.RIGHT * REVIVE_DISTANCE)
+	else:
+		p.teleport(level.player_spawn_point(rng))
+	Hooks.emit("player.revived", {"world": self, "player": target, "by": by})
+	push_event(["revived", p.player_name])
+	print("[server] %s revived" % p.player_name)
+	return true
 
 
 ## Currency is personal but every kill pays all living players equally.
@@ -527,19 +618,6 @@ func give_item(p: Player, item_id: String, count: int = 1) -> void:
 	for rp in ready_peers:
 		_s_player_items.rpc_id(rp, p.peer_id, p.items)
 	push_event(["pickup", p.peer_id, item_id])
-
-
-## Server: what the player's aim hits within `reach` metres: {"origin", "end", "enemy": index or -1}.
-## Walls stop it.
-func aim_hit(p: Player, reach: float) -> Dictionary:
-	var origin := PlayerMotor.aim_origin(p.position, p.yaw)
-	var dir := PlayerMotor.aim_dir(p.yaw, p.pitch)
-	var query := PhysicsRayQueryParameters3D.create(origin, origin + dir * reach, 1)
-	var hit := get_world_3d().direct_space_state.intersect_ray(query)
-	var max_dist := reach if hit.is_empty() else origin.distance_to(hit.position)
-	var e := enemies.raycast(origin, dir, max_dist)
-	var dist := float(e[1]) if not e.is_empty() else max_dist
-	return {"origin": origin, "end": origin + dir * dist, "enemy": int(e[0]) if not e.is_empty() else -1}
 
 
 ## Server: enemies in front of the player (where it looks, level) within `reach` metres and
@@ -687,6 +765,7 @@ func _c_ready(character: String) -> void:
 		var item_id := entry.get_slice(":", 0)
 		if Content.items.has(item_id):
 			give_item(np, item_id, maxi(int(entry.get_slice(":", 1)), 1))
+	_give_test_barrier({"kind": "player", "id": np.peer_id})
 	if paused:
 		_send_pause([peer])
 	else:
@@ -852,26 +931,30 @@ func _apply_snapshot(p_run_time: float, p_difficulty: float, pl: Array) -> void:
 
 
 func _client_event(e: Array) -> void:
+	# Mods see every event, their own kinds too; checked first, as there can be hundreds a second.
+	if Hooks.has_handlers("client.event"):
+		if Hooks.emit("client.event", {"world": self, "kind": e[0], "args": e.slice(1), "cancel": false}).cancel:
+			return
 	var me := multiplayer.get_unique_id()
 	match e[0]:
 		"dmg":
 			# Damage over time keeps the effect tint instead of flashing.
-			if e[5] >= 0 and e[6] != "dot":
+			if e[5] >= 0 and e[6] != "dot" and Settings.values.hit_flash:
 				enemy_view.flash(e[5])
-			if not is_bot and (e[4] == me or e[5] < 0):
+			if not is_bot and (e[4] == me or e[5] < 0) and Settings.values.damage_numbers:
 				Fx.damage_number(_fx_root, e[1], e[2], e[3], e[5] < 0, e[6])
 		"shot":
-			if e[1] != me and not is_bot:
+			if e[1] != me and not is_bot and _fx_roll():
 				Fx.tracer(_fx_root, e[2], e[3])
 		"bolt":
 			# The owner drew its own when its hand let go (see the hand bolt in mods/core).
-			if e[1] != me and not is_bot and players.has(e[1]):
+			if e[1] != me and not is_bot and players.has(e[1]) and _fx_roll():
 				Fx.bolt(_fx_root, (players[e[1]] as Player).hand_position(e[2]), e[3])
 		"pickup":
 			if e[1] == me and hud:
 				var def: ItemDef = Content.items.get(e[2])
 				if def:
-					hud.toast(tr("HUD_PICKED") % tr(def.name_key), Content.rarity_color(def.rarity))
+					hud.pickup(def)
 			if e[1] == me:
 				print("[client] picked up %s" % e[2])
 		"msg":
@@ -880,22 +963,32 @@ func _client_event(e: Array) -> void:
 		"died":
 			if hud:
 				hud.toast(tr("HUD_PLAYER_DIED") % e[1], Palette.DANGER)
+		"revived":
+			if hud:
+				hud.toast(tr("HUD_PLAYER_REVIVED") % e[1], Palette.PLAYER_NEON)
 		"efx":
 			enemy_view.set_effects(e[1])
 		"arcs":
-			if not is_bot:
+			if not is_bot and _fx_roll():
 				Fx.arcs(_fx_root, e[1], e[2])
 		"ability":
 			if not is_bot:
 				var def: AbilityDef = Abilities.table()[e[2]]
 				if not def.play.is_valid():
-					Fx.ability(_fx_root, e[3] + Vector3(0.0, 0.9, 0.0), def.color)
+					if _fx_roll():
+						Fx.ability(_fx_root, e[3] + Vector3(0.0, 0.9, 0.0), def.color)
 				elif e[1] != me and players.has(e[1]):
 					# The owning client played it already, when it predicted it.
 					def.play.call(players[e[1]])
 		"fx":
-			if not is_bot:
+			if not is_bot and _fx_roll():
 				Fx.burst(_fx_root, e[2], e[1])
+
+
+## Whether to show one more decorative effect: the "effects intensity" setting thins them out
+## (the player's own shots always show).
+func _fx_roll() -> bool:
+	return randf() < float(Settings.values.effects_intensity)
 
 
 # === Client helpers ==========================================================
@@ -930,8 +1023,8 @@ func _bot_pause(delta: float) -> void:
 
 
 
-## Client: where the local player's aim ends within `reach` metres, as far as this client knows (walls
-## and the enemies it draws). For effects drawn before the server confirms.
+## Client: where the local player's aim ends within `reach` metres, walls only (enemies are the
+## server's). For effects drawn before the server confirms.
 func fx_aim_end(p: Player, reach: float) -> Vector3:
 	var origin := PlayerMotor.aim_origin(p.position, p.yaw)
 	var dir := PlayerMotor.aim_dir(p.yaw, p.pitch)

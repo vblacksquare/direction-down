@@ -1,54 +1,77 @@
 class_name AbilityBinds
-## Which key or mouse button activates which ability. Each ability has its own input action, so a
-## rebinding screen only has to call bind(). A new ability takes the key its definition asks for
-## (AbilityDef.bind), otherwise the first free default key.
+## Which key or mouse button activates which ability (weapons included). Each ability has its own input
+## action ("ability_<id>"), so the settings page rebinds it like any other action (Binds.rebind). An
+## ability met for the first time takes its saved binding, or else the key its definition asks for
+## (AbilityDef.bind), or else the first default key no other action uses, and keeps it.
 
 const DEFAULT_KEYS: Array[Key] = [KEY_Q, KEY_F, KEY_C, KEY_V,
 	KEY_1, KEY_2, KEY_3, KEY_4, KEY_5, KEY_6, KEY_7, KEY_8, KEY_9]
 const MOUSE_NAMES := {"mouse_left": MOUSE_BUTTON_LEFT, "mouse_right": MOUSE_BUTTON_RIGHT,
 	"mouse_middle": MOUSE_BUTTON_MIDDLE}
 
-## ability id -> physical keycode, or -button for a mouse button (KEY_NONE when nothing was free).
-static var keys: Dictionary = {}
+## Ability ids in the order they were met.
+static var order: Array[String] = []
 
 
 static func action(id: String) -> String:
-	return "ability_" + id
+	return Binds.ABILITY_PREFIX + id
+
+
+## Input actions of the abilities met so far.
+static func actions() -> Array[String]:
+	var out: Array[String] = []
+	for id in order:
+		out.append(action(id))
+	return out
+
+
+## Abilities with a saved binding (met in earlier runs) get their actions now, so the settings page
+## lists them before they are met again. Needs the mods loaded.
+static func load_saved() -> void:
+	for a: String in Settings.bindings:
+		if a.begins_with(Binds.ABILITY_PREFIX):
+			var id := a.substr(Binds.ABILITY_PREFIX.length())
+			if Content.abilities.has(id):
+				ensure(id)
 
 
 static func ensure(id: String) -> void:
-	if keys.has(id):
+	if id in order:
 		return
-	var def: AbilityDef = Content.abilities.get(id)
-	# The key the definition asks for is given even when another ability has it: characters' weapons
-	# share the mouse buttons (no one has two characters' weapons, unless a mod hands them out).
-	var wanted := _code(def.bind) if def else 0
-	if wanted != 0:
-		bind(id, wanted)
-		return
-	var free := KEY_NONE
-	for k in DEFAULT_KEYS:
-		if k not in keys.values():
-			free = k
-			break
-	bind(id, free)
-
-
-## code: a physical keycode, or -button for a mouse button.
-static func bind(id: String, code: int) -> void:
-	keys[id] = code
+	order.append(id)
 	var a := action(id)
-	if not InputMap.has_action(a):
-		InputMap.add_action(a)
-	InputMap.action_erase_events(a)
-	if code > 0:
-		var e := InputEventKey.new()
-		e.physical_keycode = code as Key
-		InputMap.action_add_event(a, e)
-	elif code < 0:
-		var m := InputEventMouseButton.new()
-		m.button_index = -code as MouseButton
-		InputMap.action_add_event(a, m)
+	if Settings.bindings.has(a):
+		Binds.set_event(a, Binds.decode(Settings.bindings[a]))
+		return
+	# The key the definition asks for is given even when another ability has it: characters' weapons
+	# share the mouse buttons (no one has two characters' weapons, unless a mod hands them out). A
+	# player who put a game action (jump...) on it keeps it there; the ability gets a default key.
+	var def: AbilityDef = Content.abilities.get(id)
+	var free: InputEvent = _event(def.bind) if def else null
+	if free and not Binds.action_with(free) in ["", a] and not Binds.action_with(free).begins_with(Binds.ABILITY_PREFIX):
+		free = null
+	if free == null:
+		for k in DEFAULT_KEYS:
+			var e := InputEventKey.new()
+			e.physical_keycode = k
+			if Binds.action_with(e) == "":
+				free = e
+				break
+	Binds.set_event(a, free)
+	# Saved at once, so the ability keeps this key whatever order abilities come in next time.
+	Settings.bindings[a] = Binds.encode(free)
+	Settings.save()
+
+
+## Default keys again for every ability met, in the order they were met.
+static func reset() -> void:
+	var ids := order.duplicate()
+	for id in ids:
+		Binds.set_event(action(id), null)
+		Settings.bindings.erase(action(id))
+	order.clear()
+	for id in ids:
+		ensure(id)
 
 
 static func just_pressed(id: String) -> bool:
@@ -63,22 +86,18 @@ static func pressed(id: String) -> bool:
 
 static func key_text(id: String) -> String:
 	ensure(id)
-	var code: int = keys[id]
-	if code < 0:
-		match -code:
-			MOUSE_BUTTON_LEFT:
-				return TranslationServer.translate("KEY_MOUSE_LEFT")
-			MOUSE_BUTTON_RIGHT:
-				return TranslationServer.translate("KEY_MOUSE_RIGHT")
-			_:
-				return TranslationServer.translate("KEY_MOUSE_MIDDLE")
-	return "—" if code == KEY_NONE else OS.get_keycode_string(code as Key)
+	return Binds.text(Binds.event_of(action(id)))
 
 
-## "mouse_left" -> -MOUSE_BUTTON_LEFT, "Q" -> KEY_Q, anything else -> 0.
-static func _code(text: String) -> int:
-	if text == "":
-		return 0
+## AbilityDef.bind as an input event: "mouse_left" -> the left button, "Q" -> the Q key, "" -> null.
+static func _event(text: String) -> InputEvent:
 	if MOUSE_NAMES.has(text):
-		return -int(MOUSE_NAMES[text])
-	return OS.find_keycode_from_string(text)
+		var m := InputEventMouseButton.new()
+		m.button_index = MOUSE_NAMES[text]
+		return m
+	var code := OS.find_keycode_from_string(text) if text != "" else KEY_NONE
+	if code == KEY_NONE:
+		return null
+	var e := InputEventKey.new()
+	e.physical_keycode = code
+	return e

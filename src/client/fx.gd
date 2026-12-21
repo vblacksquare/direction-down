@@ -18,12 +18,14 @@ static func damage_number(parent: Node3D, pos: Vector3, amount: float, crits: in
 	label.no_depth_test = true
 	label.fixed_size = true
 	label.pixel_size = 0.0012
-	label.font_size = 40 if crits == 0 else 60
-	label.outline_size = 10
+	label.font = HudStyle.font(700)
+	label.font_size = 40 if crits == 0 else 56
+	label.outline_size = 7
+	label.outline_modulate = Color(0.01, 0.02, 0.06, 0.85)
 	if on_player:
-		label.modulate = Palette.DANGER
+		label.modulate = HudStyle.HP
 	elif crits > 0:
-		label.modulate = Color(1.0, 0.85, 0.2)
+		label.modulate = HudStyle.GOLD
 	elif dtype == "magical":
 		label.modulate = Color(0.55, 0.7, 1.0)
 	else:
@@ -34,6 +36,10 @@ static func damage_number(parent: Node3D, pos: Vector3, amount: float, crits: in
 	tw.set_parallel(true)
 	tw.tween_property(label, "position", label.position + Vector3(0.0, 1.0, 0.0), 0.7)
 	tw.tween_property(label, "modulate:a", 0.0, 0.7).set_delay(0.25)
+	if crits > 0:
+		# Crits pop: start larger and settle.
+		label.scale = Vector3.ONE * 1.4
+		tw.tween_property(label, "scale", Vector3.ONE, 0.18)
 	tw.chain().tween_callback(func() -> void:
 		_numbers -= 1
 		label.queue_free())
@@ -99,8 +105,11 @@ static func make_chest(tier: String) -> Node3D:
 	label.name = "Cost"
 	label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	label.pixel_size = 0.006
+	label.font = HudStyle.font(700)
 	label.font_size = 48
-	label.outline_size = 8
+	label.outline_size = 7
+	label.outline_modulate = Color(0.01, 0.02, 0.06, 0.85)
+	label.modulate = HudStyle.GOLD
 	label.position.y = top + 0.5
 	root.add_child(label)
 	root.set_meta("tier", tier)
