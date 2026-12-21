@@ -14,8 +14,10 @@ const KNIFE_COOLDOWN := 0.45
 const SPEAR_DAMAGE := 15.0
 const SPEAR_REACH := 3.2
 const SPEAR_ANGLE := 35.0
-## The light polearm attack's length (hero_anim attack_light): one thrust each.
+## The light polearm attack's length (hero_anim swing_a, swing_b): one sweep each, left and right in turn.
 const SPEAR_COOLDOWN := 0.42
+## The hero swings at a walk: this is how fast he may go for the length of a sweep.
+const SPEAR_MOVE_SPEED := 1.8
 ## Each enemy a thrust hits gives back this much mana: the polearm feeds the ghost arm.
 const SPEAR_HIT_MANA := 2.0
 const BOLT_DAMAGE := 25.0
@@ -96,7 +98,7 @@ func _register_abilities() -> void:
 	# Weapons: abilities like any other, given by the characters' starting items.
 	api.ability({"id": "spear_thrust", "attack": true, "hold": true, "bind": "mouse_left",
 		"cooldown": SPEAR_COOLDOWN, "reach": SPEAR_REACH, "color": Color(0.95, 0.75, 0.3),
-		"use": _use_spear, "play": _play_polearm})
+		"use": _use_spear, "play": _play_polearm, "predict": _predict_spear})
 	api.ability({"id": "hand_bolt", "hold": true, "bind": "mouse_right", "mana_cost": BOLT_MANA,
 		"cooldown": BOLT_COOLDOWN, "reach": BOLT_RANGE, "color": Color(0.2, 0.95, 1.0),
 		"use": _use_bolt, "play": _play_bolt})
@@ -295,6 +297,10 @@ func _play_bolt(p: Player) -> void:
 
 func _predict_dash(motor: Dictionary, frame: Array, _stats: Dictionary, _stacks: int) -> void:
 	PlayerMotor.burst(motor, PlayerMotor.move_direction(frame), DASH_SPEED, DASH_TIME, true, DASH_WINDUP)
+
+
+func _predict_spear(motor: Dictionary, _frame: Array, _stats: Dictionary, _stacks: int) -> void:
+	PlayerMotor.limit_speed(motor, SPEAR_MOVE_SPEED, SPEAR_COOLDOWN + 0.1)
 
 
 func _predict_slide(motor: Dictionary, frame: Array, _stats: Dictionary, stacks: int) -> void:

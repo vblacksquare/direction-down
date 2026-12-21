@@ -597,6 +597,36 @@ def _weld(name, pieces, collection, material, voxel=0.0022, smooth=4, keep=0.45)
     return obj
 
 
+def _palm_pieces(side, s, joints):
+    """The hand without its fingers' tips, as solids tied to bones (verts, faces, bone): the palm, the ball
+    of the thumb, sleeves over the first finger joints, the thumb's root."""
+    wrist, down, across, palm = _hand_frame(s)
+    knuckle_line = sum((joints[f][0] for f in FINGERS), Vector()) / 4
+    hand_bone = "hand." + side
+    # a rounded block from inside the cuff to the knuckles, wider and flatter toward the fingers
+    start = -0.018
+    length = (knuckle_line - wrist).dot(down) + 0.002 - start
+    n = 14
+    pts = [wrist + down * (start + length * k / (n - 1)) + palm * (0.002 * k / (n - 1)) for k in range(n)]
+
+    def section(t):
+        w = 0.0265 + 0.0135 * _ss(0.15, 0.8, t)
+        h = 0.0215 - 0.005 * _ss(0.05, 0.4, t) - 0.003 * _ss(0.4, 1.0, t)  # the wrist end fills the cuff
+        end = math.sqrt(max(0.0, 1 - _ss(0.85, 1.0, t) ** 2)) * 0.6 + 0.4 if t > 0.85 else 1.0
+        return _superellipse(w, h * end)
+    pieces = [(*_sweep(pts, section, across), hand_bone)]
+    pieces.append((*_ellipsoid(wrist + down * 0.04 + across * -0.021 + palm * 0.011, (0.015, 0.022, 0.011), 14, 8),
+                   hand_bone))  # the ball of the thumb
+    for f in FINGERS:  # sleeves over the first joints
+        a, b = joints[f][0], joints[f][1]
+        axis = (b - a).normalized()
+        pieces.append((*_capsule(a - axis * 0.008, a.lerp(b, 0.45), FINGER_R[f] + 0.0017, FINGER_R[f] + 0.0015),
+                       "%s.01.%s" % (f, side)))
+    t = joints["thumb"]
+    pieces.append((*_capsule(t[0], t[1], 0.0125, 0.0112), "thumb.01." + side))
+    return pieces
+
+
 def hands(body, rig, mats):
     """Both hands, built in the rest pose on the finger bones: bare fingers (a capsule per bone) out of a
     fingerless glove: one smooth piece over the palm, the thumb's root, the first finger joints and the end
@@ -617,31 +647,9 @@ def hands(body, rig, mats):
     bm.free()
     tree = BVHTree.FromObject(body, bpy.context.evaluated_depsgraph_get())
     for side, s in (("L", -1), ("R", 1)):
-        wrist, down, across, palm = _hand_frame(s)
+        wrist = _hand_frame(s)[0]
         joints = hand_joints(None, s)
-        knuckle_line = sum((joints[f][0] for f in FINGERS), Vector()) / 4
-        hand_bone = "hand." + side
-        # palm: a rounded block from inside the cuff to the knuckles, wider and flatter toward the fingers
-        start = -0.018
-        length = (knuckle_line - wrist).dot(down) + 0.002 - start
-        n = 14
-        pts = [wrist + down * (start + length * k / (n - 1)) + palm * (0.002 * k / (n - 1)) for k in range(n)]
-
-        def section(t):
-            w = 0.0265 + 0.0135 * _ss(0.15, 0.8, t)
-            h = 0.0215 - 0.005 * _ss(0.05, 0.4, t) - 0.003 * _ss(0.4, 1.0, t)  # the wrist end fills the cuff
-            end = math.sqrt(max(0.0, 1 - _ss(0.85, 1.0, t) ** 2)) * 0.6 + 0.4 if t > 0.85 else 1.0
-            return _superellipse(w, h * end)
-        pieces = [(*_sweep(pts, section, across), hand_bone)]
-        pieces.append((*_ellipsoid(wrist + down * 0.04 + across * -0.021 + palm * 0.011, (0.015, 0.022, 0.011), 14, 8),
-                       hand_bone))  # the ball of the thumb
-        for f in FINGERS:  # sleeves over the first joints
-            a, b = joints[f][0], joints[f][1]
-            axis = (b - a).normalized()
-            pieces.append((*_capsule(a - axis * 0.008, a.lerp(b, 0.45), FINGER_R[f] + 0.0017, FINGER_R[f] + 0.0015),
-                           "%s.01.%s" % (f, side)))
-        t = joints["thumb"]
-        pieces.append((*_capsule(t[0], t[1], 0.0125, 0.0112), "thumb.01." + side))
+        pieces = _palm_pieces(side, s, joints)
         # cuff: a tube round the end of the forearm, measured off it, in the same piece; a glowing band at its top
         elbow = _mirror(ELBOW + ARM_OUT, s)
         up = (elbow - wrist).normalized()
@@ -1008,15 +1016,36 @@ def _scalp(tree, a, el, extra):
     return HEAD_C + d * (dist + extra)
 
 
+def _lock_frames(pts):
+    """For each point of a lock: its direction along the lock and the way its flat side faces (out from the
+    head). The facing is carried on from the point before and only drawn toward "out from the head" where
+    that is well defined, so the section never flips where a lock hangs straight under the skull's middle
+    (which crumpled such locks into folds)."""
+    n = len(pts) - 1
+    out, prev = [], None
+    for k, c in enumerate(pts):
+        tan = (pts[min(k + 1, n)] - pts[max(k - 1, 0)]).normalized()
+        radial = c - HEAD_C
+        radial = radial - tan * radial.dot(tan)
+        if prev is None:
+            nrm = radial.normalized() if radial.length > 1e-5 else tan.orthogonal().normalized()
+        else:
+            nrm = prev - tan * prev.dot(tan)
+            nrm = nrm.normalized() if nrm.length > 1e-5 else tan.orthogonal().normalized()
+            if radial.length > 1e-5:
+                pull = max(0.0, nrm.dot(radial.normalized())) * min(1.0, radial.length / 0.05) * 0.35
+                nrm = (nrm * (1.0 - pull) + radial.normalized() * pull).normalized()
+        out.append((tan, nrm))
+        prev = nrm
+    return out
+
+
 def _lock(pts, width, height, around=8):
     """A loft along pts: a flat-bottomed, rounded section, widest a third of the way, pointed at the end."""
     verts, faces = [], []
     n = len(pts) - 1
-    for k, c in enumerate(pts):
+    for k, (c, (tan, nrm)) in enumerate(zip(pts, _lock_frames(pts))):
         t = k / n
-        tan = (pts[min(k + 1, n)] - pts[max(k - 1, 0)]).normalized()
-        nrm = c - HEAD_C
-        nrm = (nrm - tan * nrm.dot(tan)).normalized()
         side = tan.cross(nrm).normalized()
         shape = math.sin(math.pi / 2 * min(1.0, t / 0.3 + 0.35)) * (1 - t) ** 0.75
         w, h = width * shape + 0.001, height * shape + 0.0008
@@ -1105,12 +1134,22 @@ def _hair_chains(tree):
         a = math.radians(deg)
         root = _scalp(tree, a, _hairline(a) + math.radians(12), 0.0)
         side = math.copysign(1.0, math.sin(a))
-        guide = _strand(tree, root, Vector((side * 0.25, -1.0, -0.45)), 0.02, _hair_end(a), deg, 0.0)
+        guide = _strand(tree, root, _comb(root, a, Vector((side * 0.25, -1.0, -0.45))), 0.02, _hair_end(a), deg, 0.0)
         free = [p for p in guide if p.z < HAIR_FREE_Z]
         if len(free) < 4:
             free = guide[-4:]
         chains.append(_resample([guide[max(0, len(guide) - len(free) - 1)]] + free, 3))
     return chains
+
+
+def _comb(root, a, swept):
+    """The way a lock from root at azimuth a is combed: `swept` (back over the head) on the front and top;
+    behind the ears straight out and down instead, so the locks at the back fall side by side rather than
+    all running back toward the middle of the nape and crossing there."""
+    out = Vector((root.x - HEAD_C.x, root.y - HEAD_C.y, 0.0))
+    out = out.normalized() if out.length > 1e-4 else Vector((0.0, -1.0, 0.0))
+    behind = _ss(math.radians(95), math.radians(140), abs(math.atan2(math.sin(a), math.cos(a))))
+    return swept.normalized().lerp((out * 0.35 + Vector((0.0, 0.0, -1.0))).normalized(), behind)
 
 
 def _hair_end(a):
@@ -1185,7 +1224,7 @@ def hair(body, rig, collection, mat):
         a += rng.uniform(-0.05, 0.05)
         root = _scalp(tree, a, el, 0.0)
         side = math.copysign(1.0, root.x) if abs(root.x) > 0.008 else rng.choice((-1.0, 1.0))
-        comb = Vector((side * rng.uniform(0.05, 0.3), -1.0, -0.45 + rng.uniform(-0.2, 0.2)))
+        comb = _comb(root, a, Vector((side * rng.uniform(0.05, 0.3), -1.0, -0.45 + rng.uniform(-0.2, 0.2))))
         front = (1 + math.cos(a)) / 2 * _ss(math.radians(85), math.radians(40), el)
         layer = 0.006 + 0.02 * front + rng.uniform(0.0, 0.006)
         end = _hair_end(math.atan2(math.sin(a), math.cos(a))) + rng.uniform(-0.03, 0.025)
@@ -1198,7 +1237,7 @@ def hair(body, rig, collection, mat):
         el = _hairline(a) + rng.uniform(0.15, 0.9)
         root = _scalp(tree, a, min(el, math.radians(80)), 0.0)
         side = math.copysign(1.0, root.x)
-        comb = Vector((side * rng.uniform(0.1, 0.5), -1.0, rng.uniform(-0.5, 0.0)))
+        comb = _comb(root, a, Vector((side * rng.uniform(0.1, 0.5), -1.0, rng.uniform(-0.5, 0.0))))
         end = _hair_end(a) + rng.uniform(-0.04, 0.01)
         pts = _strand(tree, root, comb, 0.02 + rng.uniform(0.0, 0.01), end, 50 + k * 1.3, rng.uniform(0.06, 0.11))
         parts.append(_lock(_flick(_resample(pts, 12), 0.03), 0.006, 0.003, around=5))
@@ -1223,6 +1262,7 @@ def hair(body, rig, collection, mat):
     cap_f.append(tuple(range(seg)))
     parts.append((cap_v, cap_f))
     obj = _mesh("hair", *_merge(parts), collection, [mat])
+    _root_gradient(obj, parts)
     bm = bmesh.new()
     bm.from_mesh(obj.data)
     bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
@@ -1279,99 +1319,64 @@ def _box(center, half, rot=None):
 
 
 def face_parts(rig, collection, mats):
-    """What sits on the head besides the hair and the mask: the earpiece; all on the head bone."""
+    """What sits on the head besides the hair and the face veil: the earpiece; all on the head bone."""
     out = headset(collection, mats)
     for o in out:
         _skin_rigid(o, rig, "head")
     return out
 
 
-# The mask hiding the face: its outline (top under the hairline, bottom under the chin rising along the
-# jaw, sides in front of the ears) and the glowing visor slit across the eyes.
-MASK_TOP = 1.70
-MASK_CHIN = 1.47
-MASK_SIDE = 0.03  # how far forward of the ears (in y) the mask's sides end
-VISOR_Z = 1.624  # the slit's middle height at the nose
-VISOR_HALF = 0.0095  # half its height
-VISOR_TILT = 0.12  # it rises this much per metre out to the sides: a slight frown
+# The hero has no face and his head is ghostly liquid: the skin where the face was is made blank and smooth,
+# and a veil of liquid (shaded in the game by face_liquid.gdshader) covers the whole head. Its UV is the
+# head's grid of angle x height (0..1 across the front, running on round the head, 0..1 up from FACE_Z0 to
+# FACE_Z1); the shader draws its dripping lower edge.
+FACE_AXIS_Y = -0.02  # the vertical axis the face is measured round
+FACE_Z0, FACE_Z1 = 1.40, 1.75  # the height the veil's grid spans (UV.y 0..1)
+FACE_A0 = math.radians(80)  # half the angle it spans (UV.x 0..1)
+FACE_FLAT = (1.605, 0.145, math.radians(66))  # the skin made blank: centre height, half height, half angle
+FACE_VEIL_OFFSET = 0.005  # how far the veil floats above the blank skin
+FACE_VEIL_Z = 1.36  # the veil covers the head's skin above this height
 
 
-def _mask_field(co):
-    """Positive inside the mask's outline, negative outside, roughly in metres."""
-    bottom = MASK_CHIN + 3.0 * co.x * co.x
-    jaw = 0.09 - 0.4 * max(0.0, 1.575 - co.z) - abs(co.x)  # narrowing along the jaw to the chin
-    return min(MASK_TOP - co.z, co.z - bottom, co.y - MASK_SIDE + 0.25 * max(0.0, co.z - 1.66), jaw)
+def _face_weight(co):
+    """1 where the skin is made blank, falling to 0 round that (a smooth oval on the front of the head)."""
+    d = co.y - FACE_AXIS_Y
+    if d <= 0.0:
+        return 0.0
+    zc, hz, ha = FACE_FLAT
+    e = math.hypot(math.atan2(co.x, d) / ha, (co.z - zc) / hz)
+    return 1.0 - _ss(0.92, 1.12, e)
 
 
-def _visor_field(co):
-    zc = VISOR_Z + VISOR_TILT * abs(co.x)
-    return min(VISOR_HALF - abs(co.z - zc), 0.082 - abs(co.x))
+def _grid_at(grid, a, z, columns, rows):
+    """The value of a grid of angle x height (the face's, FACE_A0 / FACE_Z0..FACE_Z1) at a and z, bilinear."""
+    x = (a + FACE_A0) / (2 * FACE_A0) * columns
+    y = (z - FACE_Z0) / (FACE_Z1 - FACE_Z0) * rows
+    i0, j0 = max(0, min(columns - 1, int(x))), max(0, min(rows - 1, int(y)))
+    fx, fy = max(0.0, min(1.0, x - i0)), max(0.0, min(1.0, y - j0))
+    top = grid[j0][i0] * (1 - fx) + grid[j0][i0 + 1] * fx
+    bottom = grid[j0 + 1][i0] * (1 - fx) + grid[j0 + 1][i0 + 1] * fx
+    return top * (1 - fy) + bottom * fy
 
 
-def _hull2d(pts):
-    """Convex hull of 2D points, counter-clockwise."""
-    pts = sorted(set(pts))
-    if len(pts) < 3:
-        return pts
-
-    def half(seq):
-        out = []
-        for p in seq:
-            while len(out) > 1 and ((out[-1][0] - out[-2][0]) * (p[1] - out[-2][1])
-                                    - (out[-1][1] - out[-2][1]) * (p[0] - out[-2][0])) <= 0:
-                out.pop()
-            out.append(p)
-        return out
-    lower, upper = half(pts), half(pts[::-1])
-    return lower[:-1] + upper[:-1]
-
-
-def _ray_hull(hull, o, u):
-    """How far along the ray o + t*u it leaves the convex polygon (o inside or on it)."""
-    best = 0.0
-    for k in range(len(hull)):
-        p, q = hull[k], hull[(k + 1) % len(hull)]
-        ex, ey = q[0] - p[0], q[1] - p[1]
-        den = u[0] * ey - u[1] * ex
-        if abs(den) < 1e-12:
-            continue
-        wx, wy = p[0] - o[0], p[1] - o[1]
-        t = (wx * ey - wy * ex) / den
-        s = (wx * u[1] - wy * u[0]) / den
-        if -1e-9 <= s <= 1 + 1e-9 and t > best:
-            best = t
-    return best
-
-
-def mask(body, rig, mats, columns=72, rows=56):
-    """A plain hard mask over the whole face, chin included, like the faceless heroes of the genre: the
-    face (rays from round the head find it on a grid of sideways angle x height) without its nose and lips,
-    hulled into a near-flat shell, cut to the mask's outline and given thickness; a glowing slit across
-    the eyes."""
+def face_liquid(body, rig, mats, columns=72, rows=56):
+    """Takes the face away: its relief (rays from the head's axis on a grid of angle x height) is blurred
+    away and the skin inside FACE_FLAT is moved onto that blank surface; then the head's skin is copied
+    FACE_VEIL_OFFSET higher as the liquid veil (skinned like the body). Returns the veil."""
     from mathutils.bvhtree import BVHTree
-    # the face under the mask is never seen: take it away, so the nose and lips cannot push the mask out
-    bm = bmesh.new()
-    bm.from_mesh(body.data)
-    gone = [f for f in bm.faces if all(_mask_field(v.co) > 0.012 and v.co.y > 0.0 for v in f.verts)]
-    bmesh.ops.delete(bm, geom=gone, context="FACES")
-    bm.to_mesh(body.data)
-    bm.free()
-    tree = BVHTree.FromObject(body, bpy.context.evaluated_depsgraph_get())
-    axis_y, z0, z1, a0 = -0.02, 1.44, 1.73, math.radians(95)
+    tree = BVHTree.FromPolygons([v.co for v in body.data.vertices], [p.vertices for p in body.data.polygons])
+    heights = [FACE_Z0 + (FACE_Z1 - FACE_Z0) * j / rows for j in range(rows + 1)]
+    angles = [-FACE_A0 + 2 * FACE_A0 * i / columns for i in range(columns + 1)]
     grid = []
-    for j in range(rows + 1):
-        z = z0 + (z1 - z0) * j / rows
+    for z in heights:
         row = []
-        for i in range(columns + 1):
-            a = -a0 + 2 * a0 * i / columns
+        for a in angles:
             d = Vector((math.sin(a), math.cos(a), 0.0))
-            d.normalize()
-            centre = Vector((0.0, axis_y, z))
-            hit, _n, _i, _dist = tree.ray_cast(centre + d * 0.3, -d)
-            row.append((centre - hit).length if hit else None)
+            centre = Vector((0.0, FACE_AXIS_Y, z))
+            hit = tree.ray_cast(centre + d * 0.3, -d)
+            row.append((centre - hit[0]).length if hit[0] else None)
         grid.append(row)
-    # fill misses from neighbours, then blur the distances away from the face's small features
-    for _ in range(50):
+    for _ in range(50):  # fill misses from neighbours
         for j in range(rows + 1):
             for i in range(columns + 1):
                 if grid[j][i] is None:
@@ -1379,57 +1384,107 @@ def mask(body, rig, mats, columns=72, rows=56):
                             if 0 <= jj <= rows and 0 <= ii <= columns and grid[jj][ii] is not None]
                     if near:
                         grid[j][i] = sum(near) / len(near)
-    # The mask is the face's convex hull, slice by slice: across (rows), then down (columns), twice. With
-    # the nose and lips gone that is a flat front stretched from cheekbone to cheekbone and from the brow to
-    # the chin, rounding off to the sides; then stood off the skin and smoothed.
-    heights = [z0 + (z1 - z0) * j / rows for j in range(rows + 1)]
-    angles = [-a0 + 2 * a0 * i / columns for i in range(columns + 1)]
-    for _ in range(2):
-        for j in range(rows + 1):
-            pts = [(grid[j][i] * math.sin(a), grid[j][i] * math.cos(a)) for i, a in enumerate(angles)]
-            hull = _hull2d(pts + [(0.0, 0.0)])
-            grid[j] = [_ray_hull(hull, (0.0, 0.0), (math.sin(a), math.cos(a))) for a in angles]
-        for i in range(columns + 1):
-            pts = [(grid[j][i], z) for j, z in enumerate(heights)] + [(0.0, z) for z in heights]
-            hull = _hull2d(pts)
-            for j, z in enumerate(heights):
-                grid[j][i] = _ray_hull(hull, (0.0, z), (1.0, 0.0))
-    floor = [[r + 0.006 for r in row] for row in grid]
-    grid = [row[:] for row in floor]
-    for _ in range(8):  # soften the hull's creases, never closer to the face
-        grid = [[max(floor[j][i], sum(grid[min(max(j + dj, 0), rows)][min(max(i + di, 0), columns)]
-                                      for dj, di in ((0, 0), (-1, 0), (1, 0), (0, -1), (0, 1))) / 5)
+    for _ in range(40):  # blur the nose, lips, brows and sockets into one smooth swell
+        grid = [[sum(grid[min(max(j + dj, 0), rows)][min(max(i + di, 0), columns)]
+                     for dj, di in ((0, 0), (-1, 0), (1, 0), (0, -1), (0, 1))) / 5
                  for i in range(columns + 1)] for j in range(rows + 1)]
-    verts = []
-    for j, z in enumerate(heights):
-        for i, a in enumerate(angles):
+
+    def radius(a, z):
+        return _grid_at(grid, a, z, columns, rows)
+
+    for v in body.data.vertices:  # the skin inside the oval onto the blank surface
+        w = _face_weight(v.co)
+        a = math.atan2(v.co.x, v.co.y - FACE_AXIS_Y)
+        if w > 0.0 and abs(a) < FACE_A0 and FACE_Z0 <= v.co.z <= FACE_Z1:
             d = Vector((math.sin(a), math.cos(a), 0.0))
-            d.normalize()
-            verts.append(Vector((0.0, axis_y, z)) + d * grid[j][i])
-    faces = [(j * (columns + 1) + i, j * (columns + 1) + i + 1, (j + 1) * (columns + 1) + i + 1,
-              (j + 1) * (columns + 1) + i) for j in range(rows) for i in range(columns)]
-    obj = _mesh("mask", verts, faces, body.users_collection[0], [mats["mask"], mats["neon"]])
+            target = Vector((0.0, FACE_AXIS_Y, v.co.z)) + d * radius(a, v.co.z)
+            v.co = v.co.lerp(target, w)
+    body.data.update()
+    # The whole head is liquid: a copy of the head's skin floats over it, from the crown down to the neck (the
+    # shader gives it a ragged, dripping lower edge). The face area is lifted along the radial direction, not
+    # along the normals the flattening left.
+    obj = _region_copy(body, "face_veil", [], lambda c: c.z > FACE_VEIL_Z, min_faces=200)
+    obj.data.materials.clear()
+    obj.data.materials.append(mats["face_liquid"])
     bm = bmesh.new()
     bm.from_mesh(obj.data)
-    side = _contour_cut(bm, _mask_field)
-    bmesh.ops.delete(bm, geom=[f for f, x in side.items() if x <= 0], context="FACES")
+
+    def radial(co):
+        r = Vector((co.x, co.y - FACE_AXIS_Y, 0.0))
+        return r.normalized() if r.length > 1e-5 else Vector((0.0, 1.0, 0.0))
+
+    # The face's own faces (flattened, but still with the folds of lids and lips folded onto them as second
+    # layers) are left out: a clean patch of the blurred surface takes their place.
+    bmesh.ops.delete(bm, geom=[f for f in bm.faces if _face_weight(f.calc_center_median()) > 0.6], context="FACES")
     bmesh.ops.delete(bm, geom=[v for v in bm.verts if not v.link_faces], context="VERTS")
-    _smooth_edges(bm, 8)
-    side = _contour_cut(bm, _visor_field)
-    for f, x in side.items():
-        f.material_index = 1 if x > 0 else 0
-    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
-    if sum(f.normal.y for f in bm.faces) < 0:
-        bmesh.ops.reverse_faces(bm, faces=bm.faces)
+    bm.normal_update()
+    for v in bm.verts:
+        w = _face_weight(v.co)
+        v.co += (v.normal * (1 - w) + radial(v.co) * w).normalized() * FACE_VEIL_OFFSET
+    corner = {}
+    for j in range(rows + 1):
+        for i in range(columns + 1):
+            a = angles[i]
+            d = Vector((math.sin(a), math.cos(a), 0.0))
+            corner[(i, j)] = Vector((0.0, FACE_AXIS_Y, heights[j])) + d * (grid[j][i] + FACE_VEIL_OFFSET)
+    made = {}
+    patch = []
+    for j in range(rows):
+        for i in range(columns):
+            ring = [(i, j), (i + 1, j), (i + 1, j + 1), (i, j + 1)]
+            centre = sum((corner[k] for k in ring), Vector()) / 4
+            if _face_weight(centre) > 0.3:
+                for k in ring:
+                    if k not in made:
+                        made[k] = bm.verts.new(corner[k])
+                patch.append(bm.faces.new([made[k] for k in ring]))
+    for f in patch:
+        f.normal_update()
+    bmesh.ops.reverse_faces(bm, faces=[f for f in patch if f.normal.dot(radial(f.calc_center_median())) < 0])
+    for layer in list(bm.loops.layers.uv):  # the skin's own UVs (the copy has them) are not wanted
+        bm.loops.layers.uv.remove(layer)
+    uv = bm.loops.layers.uv.new("UVMap")
+    for f in bm.faces:
+        mid = math.atan2(f.calc_center_median().x, f.calc_center_median().y - FACE_AXIS_Y)
+        for loop in f.loops:
+            a = math.atan2(loop.vert.co.x, loop.vert.co.y - FACE_AXIS_Y)
+            a += 2 * math.pi * round((mid - a) / (2 * math.pi))  # one side of the seam behind the head
+            loop[uv].uv = ((a + FACE_A0) / (2 * FACE_A0), (loop.vert.co.z - FACE_Z0) / (FACE_Z1 - FACE_Z0))
     bm.to_mesh(obj.data)
     bm.free()
     for p in obj.data.polygons:
+        p.material_index = 0
         p.use_smooth = True
-    solid = obj.modifiers.new("thickness", "SOLIDIFY")
-    solid.thickness = 0.005
-    solid.offset = -1.0
-    _skin_rigid(obj, rig, "head")
+    _proxy_normals(obj, lambda co: _ss(1.43, 1.53, co.z), FACE_SHELL, 1.0)  # one smooth egg: no trace of the old face's shading
+    _copy_weights(body, obj, smooth=4)
+    _skin_to(obj, rig)
     return obj
+
+
+def _root_gradient(obj, parts):
+    """UV.x of every hair vertex says how far down its lock it is, 0 at the scalp to 1 at the tip (the cap
+    under the locks stays near the scalp): the game's hair shader turns the roots ghostly with it. parts are
+    what hair() merged, each a lock (rings of `around` vertices) or the cap."""
+    ts = []
+    for verts, faces in parts:
+        ring = len(verts) - len(faces) + 1  # a loft of n + 1 rings has n * ring side faces and one end cap
+        if ring >= 3 and len(verts) % ring == 0:
+            n = max(len(verts) // ring - 1, 1)
+            k = 0.3 if ring > 16 else 1.0
+            ts += [k * (i // ring) / n for i in range(len(verts))]
+        else:
+            ts += [0.6] * len(verts)
+    if len(ts) != len(obj.data.vertices):
+        print("[hero] hair root gradient skipped: %d vertices for %d values" % (len(obj.data.vertices), len(ts)))
+        return
+    bm = bmesh.new()
+    bm.from_mesh(obj.data)
+    uv = bm.loops.layers.uv.new("UVMap")
+    for f in bm.faces:
+        for loop in f.loops:
+            loop[uv].uv = (ts[loop.vert.index], 0.0)
+    bm.to_mesh(obj.data)
+    bm.free()
 
 
 def headset(collection, mats):
@@ -2236,6 +2291,45 @@ def lochaber(rig, collection, mats):
     return out
 
 
+def ghost_hand(rig, collection, mats):
+    """The ghost hand of the third blow: the right hand without its glove, closed round the shaft as in the
+    stance, its wrist torn into tongues of ghost fire streaming back along the forearm. It is one more
+    piece of the polearm (it rides its bone) and the game shows it only while the hand is out."""
+    s = 1
+    joints = hand_joints(None, s)
+    pieces = _palm_pieces("R", s, joints)
+    for f in FINGERS + ("thumb",):
+        pts = joints[f]
+        r0 = FINGER_R.get(f, 0.0102)
+        radii = [r0, r0 * 0.93, r0 * 0.86, r0 * 0.78]
+        pieces += [(*_capsule(pts[i], pts[i + 1], radii[i], radii[i + 1]), "%s.%02d.R" % (f, i + 1))
+                   for i in (range(1, 3) if f == "thumb" else range(3))]
+    parts = []
+    for verts, faces, bone in pieces:  # the stance's fist: every solid carried to where its bone is posed
+        m = _bone_deform(rig, bone)
+        parts.append(([m @ v for v in verts], faces))
+    wrist = _hand_frame(s)[0]
+    up = (_mirror(ELBOW + ARM_OUT, s) - wrist).normalized()
+    root = _bone_deform(rig, "hand.R") @ wrist
+    along = (_bone_deform(rig, "forearm.R").to_3x3() @ up).normalized()  # up the forearm, as posed
+    u0 = along.orthogonal().normalized()
+    v0 = along.cross(u0)
+    lengths = (0.30, 0.17, 0.25, 0.13, 0.33, 0.2, 0.23, 0.15, 0.28)
+    for i, length in enumerate(lengths):  # the torn end: tongues of different heights, curling as they rise
+        a = 2 * math.pi * (i + 0.3 * math.sin(i * 2.1)) / len(lengths)
+        radial = u0 * math.cos(a) + v0 * math.sin(a)
+        swirl = along.cross(radial)
+        pts = []
+        for k in range(9):
+            t = k / 8
+            pts.append(root + radial * (0.019 + 0.03 * t * (1 - 0.35 * t)) + along * (-0.008 + length * t)
+                       + swirl * (0.045 * math.sin(2.4 * t + i) * t))
+        parts.append(_sweep(pts, lambda t: _circle(0.0105 * (1 - t) ** 0.85 + 0.0007, 6), along.orthogonal()))
+    obj = _solid("pole_ghost_hand", *_merge(parts), collection, [mats["ghost_hand"]], smooth=True)
+    _parent_to_bone(obj, rig, "hand.L")
+    return [obj]
+
+
 def make(bundle_path, mats):
     """The whole hero, step by step: base, style, skeleton, clothes and gear, head, stance, polearm.
     mats maps the part names (skin, jeans, tank, hair, eye, frame, lens, shoe, sole, belt, steel, grip,
@@ -2246,19 +2340,21 @@ def make(bundle_path, mats):
     rig = skeleton(body)
     coll = body.users_collection[0]
     parts = dress(body, rig, mats)
-    _proxy_normals(body, lambda co: _ss(1.5, 1.57, co.z), FACE_SHELL, 0.6)
+    veil = face_liquid(body, rig, mats)
+    _proxy_normals(body, lambda co: max(0.6 * _ss(1.5, 1.57, co.z), 0.95 * _face_weight(co)), FACE_SHELL, 1.0)
     parts.append(hair(body, rig, coll, mats["hair"]))
     parts += face_parts(rig, coll, mats)
-    parts.append(mask(body, rig, mats))
+    parts.append(veil)
     parts += hands(body, rig, mats)
     pose(rig)
     parts += lochaber(rig, coll, mats)
+    parts += ghost_hand(rig, coll, mats)
     return body, rig, parts
 
 
 # ---------------------------------------------------------------- export
 
-PARTS = ("skin", "ghost", "ghost_arm", "mask", "blade", "gold", "jeans", "tank", "hair", "eye", "frame", "lens", "shoe", "sole", "belt", "steel", "grip",
+PARTS = ("skin", "ghost", "ghost_arm", "ghost_hand", "face_liquid", "blade", "gold", "jeans", "tank", "hair", "eye", "frame", "lens", "shoe", "sole", "belt", "steel", "grip",
          "body", "neon")
 
 

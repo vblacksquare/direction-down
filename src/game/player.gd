@@ -556,7 +556,7 @@ func _pose() -> void:
 ## Plays a polearm attack on the model.
 func play_attack(heavy: bool) -> void:
 	if animator:
-		animator.attack(heavy)
+		animator.attack(heavy, _attack_speed())
 
 
 ## Throws a bolt with the right hand (the animation only: animator.cast_released says when to spawn it).

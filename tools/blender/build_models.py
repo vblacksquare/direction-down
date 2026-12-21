@@ -52,7 +52,8 @@ MATERIALS = {
     "wrap": ((0.72, 0.68, 0.6), 0.0),
     "ghost": ((0.3, 0.85, 1.0), 2.0),
     "ghost_arm": ((0.3, 0.85, 1.0), 2.0),  # its own, so the game can fade the arm alone
-    "mask": ((0.78, 0.76, 0.72), 0.0),
+    "ghost_hand": ((0.3, 0.85, 1.0), 2.0),  # the hand that flies off with the polearm: shown only then
+    "face_liquid": ((0.3, 0.85, 1.0), 2.0),  # the veil of ghostly liquid over the hero's blank face
     "blade": ((0.7, 0.88, 1.0), 2.0),
     "gold": ((0.95, 0.6, 0.18), 0.0),
     # Fauna of the worlds: natural colours, vertex paint darkens them into patterns. Warmer and more
