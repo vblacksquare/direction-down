@@ -1,0 +1,167 @@
+extends Node
+## Entry point. The same project runs as:
+## - dedicated server: --headless -- --server [--port=27015]
+## - client with menu: no arguments
+## - client that connects at once: -- --connect=host:port [--name=X]
+## - test bot (no window needed): --headless -- --connect=host:port --bot
+
+const CONNECT_RETRIES := 20
+
+var world: World
+var menu: MainMenu
+var _address := ""
+var _attempts := 0
+
+
+func _ready() -> void:
+	TranslationServer.set_locale("ru")
+	if Net.has_arg("quit-after-sec"):
+		get_tree().create_timer(float(Net.arg("quit-after-sec"))).timeout.connect(_quit_with_report)
+	if Net.has_arg("server"):
+		_run_server()
+		return
+	InputSetup.apply()
+	Mods.load_all("client")
+	Net.welcomed.connect(_on_welcomed)
+	Net.rejected.connect(_on_rejected)
+	Net.connection_failed.connect(_on_connection_failed)
+	Net.server_lost.connect(_on_server_lost)
+	Net.player_name = Net.arg("name", "Player%d" % (randi() % 1000))
+	if Net.has_arg("connect"):
+		_connect(Net.arg("connect"))
+	else:
+		_show_menu()
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_WM_CLOSE_REQUEST:
+		Net.stop_local_server()
+
+
+# --- Server ------------------------------------------------------------------
+
+func _run_server() -> void:
+	Engine.max_fps = 120
+	Mods.load_all("server")
+	var port := int(Net.arg("port", str(Net.DEFAULT_PORT)))
+	var run_seed := int(Net.arg("seed", str(randi())))
+	var err := Net.start_server(port, int(Net.arg("max-players", "8")))
+	if err != OK:
+		printerr("[server] cannot listen on port %d: %s" % [port, error_string(err)])
+		get_tree().quit(1)
+		return
+	Net.server_info = {"seed": run_seed}
+	world = World.new()
+	world.name = "World"
+	add_child(world)
+	world.setup_server(run_seed)
+	print("[server] listening on %d, seed %d" % [port, run_seed])
+
+
+# --- Client ------------------------------------------------------------------
+
+func _show_menu() -> void:
+	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	if menu == null:
+		menu = MainMenu.new()
+		var layer := CanvasLayer.new()
+		layer.name = "Menu"
+		add_child(layer)
+		layer.add_child(menu)
+		menu.play_requested.connect(_on_play)
+		menu.connect_requested.connect(func(pname: String, address: String) -> void:
+			Net.player_name = pname
+			_connect(address))
+	menu.get_parent().visible = true
+
+
+func _on_play(pname: String) -> void:
+	Net.player_name = pname
+	menu.set_status(tr("MENU_STARTING_SERVER"))
+	if not Net.launch_local_server(Net.DEFAULT_PORT):
+		menu.set_status(tr("MENU_CONNECT_FAILED") % "localhost")
+		return
+	await get_tree().create_timer(1.0).timeout
+	_connect("127.0.0.1:%d" % Net.DEFAULT_PORT)
+
+
+func _connect(address: String) -> void:
+	if address != _address:
+		_attempts = 0
+	_address = address
+	var host := address
+	var port := Net.DEFAULT_PORT
+	if ":" in address:
+		host = address.get_slice(":", 0)
+		port = int(address.get_slice(":", 1))
+	if menu:
+		menu.set_status(tr("MENU_CONNECTING") % address)
+	var err := Net.connect_to(host, port)
+	if err != OK:
+		_on_connection_failed()
+
+
+func _on_connection_failed() -> void:
+	_attempts += 1
+	if _attempts < CONNECT_RETRIES:
+		await get_tree().create_timer(0.5).timeout
+		_connect(_address)
+		return
+	print("[client] cannot connect to %s" % _address)
+	if menu:
+		menu.set_status(tr("MENU_CONNECT_FAILED") % _address)
+	elif Net.has_arg("bot"):
+		get_tree().quit(1)
+
+
+func _on_welcomed(info: Dictionary) -> void:
+	_attempts = 0
+	if menu:
+		menu.get_parent().visible = false
+	world = World.new()
+	world.name = "World"
+	add_child(world)
+	world.setup_client(info, Net.has_arg("bot"))
+	if not Net.has_arg("bot"):
+		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+	print("[client] joined as %s" % Net.player_name)
+
+
+func _on_rejected(reason: String) -> void:
+	var parts := reason.split("|")
+	var text := tr(parts[0])
+	if parts.size() == 3:
+		text = text % [parts[1], parts[2]]
+	print("[client] rejected: %s" % text)
+	if menu:
+		menu.set_status(tr("MENU_REJECTED") % text)
+	elif Net.has_arg("bot"):
+		get_tree().quit(2)
+
+
+func _on_server_lost() -> void:
+	if world:
+		world.queue_free()
+		world = null
+	print("[client] server lost")
+	if Net.has_arg("bot"):
+		get_tree().quit(3)
+		return
+	_show_menu()
+	menu.set_status(tr("MENU_SERVER_LOST"))
+
+
+## Used by tests: prints a one-line summary and exits.
+func _quit_with_report() -> void:
+	if world and world.is_server:
+		print("[report] server time=%.1f difficulty=%.2f players=%d enemies=%d kills=%d chests=%d shots=%d dmg_taken=%.0f enemy_mod_item_procs=%d" % [
+			world.run_time, world.difficulty, world.players.size(), world.enemies.alive_count,
+			world.counters.kills, world.counters.chests, world.counters.shots, world.counters.player_damage_taken, world.counters.enemy_items_procs])
+	elif world and world.local_player:
+		var p := world.local_player
+		print("[report] client %s hp=%.0f gold=%.0f items=%s enemies_seen=%d players_seen=%d" % [
+			p.player_name, p.hp, p.gold, p.items, world.enemy_view.cur.size(), world.players.size()])
+	else:
+		print("[report] no world")
+	Net.stop_local_server()
+	get_tree().quit()

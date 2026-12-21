@@ -1,0 +1,62 @@
+class_name Combat
+## Damage pipeline, the same for players and enemies (server only).
+##
+## A reference to a body is {"kind": "player" | "enemy", "id": int}
+## (peer id for players, slot index for enemies).
+##
+## proc > 0 marks a real attack: it can crit, be evaded and trigger on-hit items.
+## Item effects deal their extra damage with proc = 0 so they don't trigger each other endlessly.
+
+
+static func deal(world: World, attacker: Dictionary, target: Dictionary, amount: float, dtype: String,
+		proc: float = 1.0, tags: Dictionary = {}) -> Dictionary:
+	if not world.ref_alive(target):
+		return {}
+	var a_stats: Dictionary = world.ref_stats(attacker)
+	var t_stats: Dictionary = world.ref_stats(target)
+	var ctx := {
+		"world": world, "attacker": attacker, "target": target,
+		"amount": amount * (1.0 + float(a_stats.get("damage_pct", 0.0)) / 100.0),
+		"type": dtype, "proc": proc, "tags": tags,
+		"crits": 0, "evaded": false, "killed": false, "cancel": false,
+	}
+	if proc > 0.0:
+		var chance := float(a_stats.get("crit_chance", 0.0)) / 100.0
+		var crits := int(floor(chance))
+		if world.rng.randf() < chance - floor(chance):
+			crits += 1
+		if crits > 0:
+			ctx.crits = crits
+			ctx.amount *= 1.0 + (float(a_stats.get("crit_mult", 2.0)) - 1.0) * crits
+
+	Hooks.emit("damage.before", ctx)
+	if ctx.cancel:
+		return ctx
+
+	if ctx.type == "physical" and proc > 0.0 and world.rng.randf() * 100.0 < float(t_stats.get("evasion", 0.0)):
+		ctx.evaded = true
+		world.push_event(["evade", world.ref_pos(target)])
+		return ctx
+
+	match ctx.type:
+		"physical":
+			ctx.amount *= 1.0 - StatBlock.armor_reduction(float(t_stats.get("armor", 0.0)))
+		"magical":
+			ctx.amount *= 1.0 - float(t_stats.get("magic_resist", 0.0)) / 100.0
+		_:
+			pass  # "pure" ignores defences
+	ctx.amount = maxf(ctx.amount, 0.0)
+	ctx.killed = world.ref_apply_damage(target, ctx.amount)
+
+	var attacker_peer: int = attacker.id if attacker.kind == "player" else 0
+	world.push_event(["dmg", world.ref_pos(target), ctx.amount, ctx.crits, attacker_peer,
+		target.id if target.kind == "enemy" else -1, ctx.type])
+
+	var lifesteal := float(a_stats.get("lifesteal", 0.0))
+	if lifesteal > 0.0 and world.ref_alive(attacker):
+		world.ref_heal(attacker, ctx.amount * lifesteal / 100.0)
+
+	Hooks.emit("damage.after", ctx)
+	if ctx.killed:
+		world.on_killed(attacker, target, ctx)
+	return ctx

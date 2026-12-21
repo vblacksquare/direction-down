@@ -1,0 +1,9 @@
+{
+	"id": "core",
+	"name": "Direction Down",
+	"version": "0.1.0",
+	"author": "Direction Down",
+	"side": "both",
+	"entry": "main.gd",
+	"languages": ["ru"]
+}

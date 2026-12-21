@@ -1,0 +1,9 @@
+{
+	"id": "example_shock",
+	"name": "Example: Shock Tip",
+	"version": "1.0.0",
+	"author": "Direction Down",
+	"side": "both",
+	"entry": "main.gd",
+	"languages": ["ru"]
+}

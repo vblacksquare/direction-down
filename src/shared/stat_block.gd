@@ -1,0 +1,30 @@
+class_name StatBlock
+extends RefCounted
+## Computes final stats from defaults, per-body base values and item stacks.
+## Used for players and enemies alike.
+
+
+static func compute(base: Dictionary, items: Dictionary) -> Dictionary:
+	var out: Dictionary = {}
+	for def: StatDef in Content.stats.values():
+		out[def.id] = def.default_value
+	for id in base:
+		out[id] = float(base[id])
+	for item_id in items:
+		var def: ItemDef = Content.items.get(item_id)
+		if def == null:
+			continue
+		var stacks := int(items[item_id])
+		for stat_id in def.stats:
+			out[stat_id] = float(out.get(stat_id, 0.0)) + float(def.stats[stat_id]) * stacks
+	Hooks.emit("stats.compute", {"stats": out, "base": base, "items": items})
+	for id in out:
+		var def: StatDef = Content.stats.get(id)
+		if def:
+			out[id] = clampf(out[id], def.min_value, def.max_value)
+	return out
+
+
+## Fraction of physical damage blocked by armor (Dota 2 formula; negative armor amplifies).
+static func armor_reduction(armor: float) -> float:
+	return (0.06 * armor) / (1.0 + 0.06 * absf(armor))

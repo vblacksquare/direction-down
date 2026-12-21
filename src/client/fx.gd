@@ -1,0 +1,105 @@
+class_name Fx
+## Small client-side visual effects: damage numbers, tracers, chests, bursts.
+
+const MAX_NUMBERS := 60
+
+static var _numbers := 0
+
+
+static func damage_number(parent: Node3D, pos: Vector3, amount: float, crits: int, on_player: bool, dtype: String) -> void:
+	if _numbers >= MAX_NUMBERS or amount < 0.5:
+		return
+	_numbers += 1
+	var label := Label3D.new()
+	label.text = str(roundi(amount)) + ("!" if crits > 1 else "")
+	label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	label.no_depth_test = true
+	label.fixed_size = true
+	label.pixel_size = 0.0012
+	label.font_size = 40 if crits == 0 else 60
+	label.outline_size = 10
+	if on_player:
+		label.modulate = Palette.DANGER
+	elif crits > 0:
+		label.modulate = Color(1.0, 0.85, 0.2)
+	elif dtype == "magical":
+		label.modulate = Color(0.55, 0.7, 1.0)
+	else:
+		label.modulate = Color.WHITE
+	parent.add_child(label)
+	label.position = pos + Vector3(randf_range(-0.3, 0.3), 0.3, randf_range(-0.3, 0.3))
+	var tw := label.create_tween()
+	tw.set_parallel(true)
+	tw.tween_property(label, "position", label.position + Vector3(0.0, 1.0, 0.0), 0.7)
+	tw.tween_property(label, "modulate:a", 0.0, 0.7).set_delay(0.25)
+	tw.chain().tween_callback(func() -> void:
+		_numbers -= 1
+		label.queue_free())
+
+
+static func tracer(parent: Node3D, from: Vector3, to: Vector3) -> void:
+	var mesh := ImmediateMesh.new()
+	mesh.surface_begin(Mesh.PRIMITIVE_LINES, Palette.unshaded(Palette.PLAYER_NEON))
+	mesh.surface_add_vertex(from)
+	mesh.surface_add_vertex(to)
+	mesh.surface_end()
+	var mi := MeshInstance3D.new()
+	mi.mesh = mesh
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	parent.add_child(mi)
+	parent.get_tree().create_timer(0.05).timeout.connect(mi.queue_free)
+
+
+static func burst(parent: Node3D, pos: Vector3, kind: String) -> void:
+	var mi := MeshInstance3D.new()
+	var sphere := SphereMesh.new()
+	sphere.radius = 0.35
+	sphere.height = 0.7
+	mi.mesh = sphere
+	mi.material_override = Palette.glow(Color(0.5, 0.7, 1.0) if kind == "shock" else Palette.PLAYER_NEON, 4.0)
+	parent.add_child(mi)
+	mi.position = pos
+	var tw := mi.create_tween()
+	tw.tween_property(mi, "scale", Vector3.ONE * 2.0, 0.15)
+	tw.tween_callback(mi.queue_free)
+
+
+static func make_chest(tier: String) -> Node3D:
+	var root := Node3D.new()
+	var body := MeshInstance3D.new()
+	var box := BoxMesh.new()
+	box.size = Vector3(1.2, 0.7, 0.8) * (1.25 if tier != "small" else 1.0)
+	body.mesh = box
+	body.position.y = box.size.y * 0.5
+	body.material_override = Palette.solid(Palette.CHEST)
+	root.add_child(body)
+	var rarity := {"small": "white", "large": "green", "rare": "red"}.get(tier, "white") as String
+	var strip := MeshInstance3D.new()
+	var strip_mesh := BoxMesh.new()
+	strip_mesh.size = Vector3(box.size.x + 0.04, 0.08, box.size.z + 0.04)
+	strip.mesh = strip_mesh
+	strip.position.y = box.size.y * 0.75
+	strip.material_override = Palette.glow(Content.rarity_color(rarity), 3.0)
+	strip.name = "Strip"
+	root.add_child(strip)
+	var label := Label3D.new()
+	label.name = "Cost"
+	label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	label.pixel_size = 0.006
+	label.font_size = 48
+	label.outline_size = 8
+	label.position.y = box.size.y + 0.5
+	root.add_child(label)
+	root.set_meta("tier", tier)
+	return root
+
+
+static func set_chest_opened(node: Node3D, opened: bool) -> void:
+	node.get_node("Strip").visible = not opened
+	node.get_node("Cost").visible = not opened
+
+
+static func update_chest_cost(node: Node3D, cost: int) -> void:
+	var label: Label3D = node.get_node("Cost")
+	if label.visible:
+		label.text = "$%d" % cost

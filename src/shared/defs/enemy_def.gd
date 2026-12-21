@@ -1,0 +1,41 @@
+class_name EnemyDef
+extends RefCounted
+## An enemy body. Its abilities beyond the basic attack come from items, like for players.
+
+var id := ""
+var name_key := ""
+var health := 50.0
+var speed := 5.0
+var damage := 8.0
+var attack_range := 1.6
+var attack_cooldown := 1.0
+## Collision/hit radius and height, metres.
+var radius := 0.5
+var height := 0.8
+## Director credits needed to spawn one.
+var cost := 8.0
+## Currency dropped on death, before difficulty scaling.
+var gold := 4.0
+## Director won't spawn it below this difficulty.
+var min_difficulty := 1.0
+var weight := 1.0
+var color := Color(0.4, 1.0, 0.3)
+var mod_id := ""
+
+
+func _init(d: Dictionary = {}, p_mod_id: String = "") -> void:
+	id = str(d.get("id", ""))
+	name_key = str(d.get("name_key", "ENEMY_" + id.to_upper()))
+	health = float(d.get("health", health))
+	speed = float(d.get("speed", speed))
+	damage = float(d.get("damage", damage))
+	attack_range = float(d.get("attack_range", attack_range))
+	attack_cooldown = float(d.get("attack_cooldown", attack_cooldown))
+	radius = float(d.get("radius", radius))
+	height = float(d.get("height", height))
+	cost = float(d.get("cost", cost))
+	gold = float(d.get("gold", gold))
+	min_difficulty = float(d.get("min_difficulty", min_difficulty))
+	weight = float(d.get("weight", weight))
+	color = d.get("color", color)
+	mod_id = p_mod_id

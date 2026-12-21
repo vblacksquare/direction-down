@@ -1,0 +1,156 @@
+extends Node
+## Command-line arguments, ENet connection, the join handshake (protocol + modpack check)
+## and launching the local server process.
+##
+## Arguments go after "--", as --key=value or --flag:
+##   --server --port=27015 --max-players=8 --seed=123 --max-enemies=300 --local
+##   --connect=127.0.0.1:27015 --name=Denis --bot --quit-after-sec=60 --mods-dir=/path
+
+const PROTOCOL := 1
+const DEFAULT_PORT := 27015
+
+signal welcomed(info: Dictionary)
+signal rejected(reason: String)
+signal connection_failed
+signal server_lost
+## Server only: a peer passed the handshake / disconnected after passing it.
+signal peer_accepted(peer_id: int, player_name: String)
+signal peer_left(peer_id: int, player_name: String)
+
+var args: Dictionary = {}
+var player_name := "Player"
+var local_server_pid := -1
+## Server only: sent to every accepted client.
+var server_info: Dictionary = {}
+## Server only: peer id -> player name, for peers that passed the handshake.
+var accepted_peers: Dictionary = {}
+
+
+func _ready() -> void:
+	for a in OS.get_cmdline_user_args():
+		if not a.begins_with("--"):
+			continue
+		var kv := a.substr(2).split("=", true, 1)
+		args[kv[0]] = kv[1] if kv.size() > 1 else "true"
+	multiplayer.connected_to_server.connect(_on_connected_to_server)
+	multiplayer.connection_failed.connect(func() -> void: connection_failed.emit())
+	multiplayer.server_disconnected.connect(_on_server_disconnected)
+	multiplayer.peer_disconnected.connect(_on_peer_disconnected)
+
+
+func arg(key: String, default: String = "") -> String:
+	return args.get(key, default)
+
+
+func has_arg(key: String) -> bool:
+	return args.has(key)
+
+
+func start_server(port: int, max_players: int) -> Error:
+	var peer := ENetMultiplayerPeer.new()
+	var err := peer.create_server(port, max_players)
+	if err != OK:
+		return err
+	multiplayer.multiplayer_peer = peer
+	return OK
+
+
+func connect_to(host: String, port: int) -> Error:
+	var peer := ENetMultiplayerPeer.new()
+	var err := peer.create_client(host, port)
+	if err != OK:
+		return err
+	multiplayer.multiplayer_peer = peer
+	return OK
+
+
+func disconnect_from_server() -> void:
+	if multiplayer.multiplayer_peer:
+		multiplayer.multiplayer_peer.close()
+	multiplayer.multiplayer_peer = null
+
+
+## Starts the dedicated server as a separate headless process of the same executable.
+## It keeps running if this client crashes; it exits by itself once nobody is connected.
+func launch_local_server(port: int) -> bool:
+	var exe := OS.get_executable_path()
+	var a := PackedStringArray()
+	if OS.has_feature("editor"):
+		a.append_array(["--path", ProjectSettings.globalize_path("res://")])
+	a.append_array(["--headless", "--", "--server", "--local", "--port=%d" % port])
+	local_server_pid = OS.create_process(exe, a)
+	return local_server_pid > 0
+
+
+func stop_local_server() -> void:
+	if local_server_pid > 0:
+		OS.kill(local_server_pid)
+		local_server_pid = -1
+
+
+# --- Handshake -------------------------------------------------------------
+
+func _on_connected_to_server() -> void:
+	_c_hello.rpc_id(1, PROTOCOL, player_name, Mods.network_signature())
+
+
+func _on_server_disconnected() -> void:
+	multiplayer.multiplayer_peer = null
+	server_lost.emit()
+
+
+func _on_peer_disconnected(peer_id: int) -> void:
+	if accepted_peers.has(peer_id):
+		var pname: String = accepted_peers[peer_id]
+		accepted_peers.erase(peer_id)
+		peer_left.emit(peer_id, pname)
+
+
+@rpc("any_peer", "reliable")
+func _c_hello(protocol: int, p_name: String, mod_signature: Array) -> void:
+	if not multiplayer.is_server():
+		return
+	var peer := multiplayer.get_remote_sender_id()
+	var reason := ""
+	if protocol != PROTOCOL:
+		reason = "REJECT_PROTOCOL"
+	else:
+		var ours := Mods.network_signature()
+		var missing := ours.filter(func(s: String) -> bool: return s not in mod_signature)
+		var extra := mod_signature.filter(func(s: Variant) -> bool: return s not in ours)
+		if not missing.is_empty() or not extra.is_empty():
+			reason = "REJECT_MODS|%s|%s" % [", ".join(missing), ", ".join(extra)]
+	if reason != "":
+		print("[net] rejected peer %d: %s" % [peer, reason])
+		_s_reject.rpc_id(peer, reason)
+		get_tree().create_timer(0.5).timeout.connect(func() -> void:
+			if multiplayer.multiplayer_peer:
+				multiplayer.multiplayer_peer.disconnect_peer(peer))
+		return
+	var pname := _unique_name(p_name.strip_edges().left(24))
+	accepted_peers[peer] = pname
+	print("[net] peer %d joined as %s" % [peer, pname])
+	_s_welcome.rpc_id(peer, server_info)
+	peer_accepted.emit(peer, pname)
+
+
+@rpc("authority", "reliable")
+func _s_welcome(info: Dictionary) -> void:
+	welcomed.emit(info)
+
+
+@rpc("authority", "reliable")
+func _s_reject(reason: String) -> void:
+	rejected.emit(reason)
+
+
+func _unique_name(wanted: String) -> String:
+	if wanted == "":
+		wanted = "Player"
+	var taken: Array = accepted_peers.values()
+	var n := wanted
+	var i := 2
+	while n in taken:
+		n = "%s%d" % [wanted, i]
+		i += 1
+	return n

@@ -1,0 +1,19 @@
+class_name NetConst
+## Shared network constants.
+
+## Input frame: [seq, move_x, move_y, yaw, pitch, buttons]
+const BTN_JUMP := 1
+const BTN_SPRINT := 2
+const BTN_FIRE := 4
+const BTN_KNIFE := 8
+const BTN_INTERACT := 16
+## "Pressed this frame" bits: never repeated when the server reuses the last frame.
+const EDGE_BITS := BTN_JUMP | BTN_INTERACT
+
+const PHYS_DT := 1.0 / 60.0
+## Server sends a snapshot every N physics ticks (60 / 2 = 30 per second).
+const SNAPSHOT_EVERY := 2
+## Enemy AI runs every N physics ticks (30 per second).
+const ENEMY_TICK_EVERY := 2
+## Remote objects are drawn this far in the past, between two received snapshots.
+const INTERP_DELAY := 0.1

@@ -1,0 +1,641 @@
+class_name World
+extends Node3D
+## One running match. It sits at the same path on the server and on clients (/root/Main/World),
+## so it also carries the match RPCs.
+##
+## Server: owns all state (players, enemies, chests, run timer, difficulty) and sends a snapshot
+## to every client 30 times a second. Clients send input, predict their own player and draw the rest.
+
+const CHEST_TIERS := {
+	"small": {"cost_mult": 1.0, "weight": 70.0, "rarities": {"white": 80.0, "green": 18.0, "red": 2.0}},
+	"large": {"cost_mult": 2.0, "weight": 22.0, "rarities": {"green": 80.0, "red": 20.0}},
+	"rare": {"cost_mult": 4.0, "weight": 8.0, "rarities": {"red": 100.0}},
+}
+const CHEST_COUNT := 16
+const CHEST_BASE_COST := 25.0
+const PISTOL_DAMAGE := 12.0
+const PISTOL_RANGE := 120.0
+const KNIFE_DAMAGE := 30.0
+const KNIFE_REACH := 2.6
+const RESET_DELAY := 8.0
+## Local server: exit when nobody is connected for this long.
+const LOCAL_IDLE_EXIT := 30.0
+
+var is_server := false
+var is_bot := false
+var run_seed := 0
+var rng := RandomNumberGenerator.new()
+var level: Level
+var players: Dictionary = {}  # peer id -> Player
+var local_player: Player
+var enemies: EnemyWorld
+var director: Director
+var enemy_view: EnemyView
+var hud: Hud
+var chests: Dictionary = {}  # id -> {id, pos, tier, opened, node}
+var run_time := 0.0
+var difficulty := 1.0
+var run_over := false
+var tick := 0
+## Server: events collected during the tick, sent with the next snapshot.
+var events: Array = []
+var ready_peers: Dictionary = {}
+## Server: items and currency of players who left, by name, restored when they come back.
+var saved_players: Dictionary = {}
+var counters := {"kills": 0, "chests": 0, "shots": 0, "player_damage_taken": 0.0, "enemy_items_procs": 0}
+var _reset_timer := 0.0
+var _idle_timer := 0.0
+var _players_root: Node3D
+var _fx_root: Node3D
+
+
+func _ready() -> void:
+	_players_root = Node3D.new()
+	_players_root.name = "Players"
+	add_child(_players_root)
+	_fx_root = Node3D.new()
+	_fx_root.name = "Fx"
+	add_child(_fx_root)
+	level = Level.new()
+	level.name = "Level"
+	add_child(level)
+
+
+func setup_server(p_seed: int) -> void:
+	is_server = true
+	run_seed = p_seed
+	rng.seed = p_seed
+	level.build(p_seed, false)
+	enemies = EnemyWorld.new(self)
+	director = Director.new(self)
+	_spawn_chests()
+	Net.peer_left.connect(_on_peer_left)
+
+
+func setup_client(info: Dictionary, p_bot: bool) -> void:
+	is_bot = p_bot
+	run_seed = int(info.get("seed", 0))
+	level.build(run_seed, not is_bot)
+	enemy_view = EnemyView.new()
+	enemy_view.name = "Enemies"
+	add_child(enemy_view)
+	enemy_view.setup(not is_bot)
+	if not is_bot:
+		hud = Hud.new()
+		add_child(hud)
+		hud.world = self
+	_c_ready.rpc_id(1)
+
+
+func _physics_process(delta: float) -> void:
+	if is_server:
+		_server_tick(delta)
+	elif local_player:
+		local_player.client_tick(delta)
+
+
+# === Server ================================================================
+
+func _server_tick(delta: float) -> void:
+	tick += 1
+	if run_over:
+		_reset_timer -= delta
+		if _reset_timer <= 0.0:
+			_reset_run()
+	else:
+		run_time += delta
+		difficulty = _compute_difficulty()
+		for p: Player in players.values():
+			p.server_tick(delta)
+		if tick % NetConst.ENEMY_TICK_EVERY == 0:
+			var dt := delta * NetConst.ENEMY_TICK_EVERY
+			enemies.step(dt)
+			director.step(dt)
+	if tick % NetConst.SNAPSHOT_EVERY == 0:
+		_broadcast_snapshot()
+	if Net.has_arg("local"):
+		_idle_timer = 0.0 if not ready_peers.is_empty() else _idle_timer + delta
+		if _idle_timer > LOCAL_IDLE_EXIT:
+			print("[server] nobody connected for %ds, exiting" % LOCAL_IDLE_EXIT)
+			get_tree().quit()
+
+
+## Grows with time; more players make it grow faster. Mods may change it ("difficulty.compute").
+func _compute_difficulty() -> float:
+	var n := maxi(players.size(), 1)
+	var ctx := {"world": self, "time": run_time, "players": n,
+		"value": 1.0 + run_time / 60.0 * 0.15 * (1.0 + 0.3 * (n - 1))}
+	Hooks.emit("difficulty.compute", ctx)
+	return float(ctx.value)
+
+
+static func chest_cost(tier: String, p_difficulty: float) -> int:
+	var mult: float = CHEST_TIERS[tier]["cost_mult"]
+	return roundi(CHEST_BASE_COST * mult * pow(p_difficulty, 1.25))
+
+
+func _broadcast_snapshot() -> void:
+	if ready_peers.is_empty():
+		events.clear()
+		return
+	var pl: Array = []
+	for p: Player in players.values():
+		pl.append(p.snapshot())
+	var eb := enemies.encode()
+	for peer in ready_peers:
+		_s_snapshot.rpc_id(peer, tick, run_time, difficulty, pl, eb, events)
+	events.clear()
+
+
+func push_event(e: Array) -> void:
+	if not ready_peers.is_empty():
+		events.append(e)
+
+
+func _on_peer_left(peer_id: int, pname: String) -> void:
+	ready_peers.erase(peer_id)
+	var p: Player = players.get(peer_id)
+	if p:
+		saved_players[pname] = {"items": p.items.duplicate(), "gold": p.gold}
+		players.erase(peer_id)
+		p.queue_free()
+		for rp in ready_peers:
+			if rp in multiplayer.get_peers():
+				_s_despawn_player.rpc_id(rp, peer_id, pname)
+	print("[server] %s left (%d players)" % [pname, players.size()])
+
+
+func _create_player(peer_id: int, pname: String, local: bool, pos: Vector3) -> Player:
+	var p := Player.new()
+	p.setup(self, peer_id, pname, local, not is_server and not is_bot)
+	_players_root.add_child(p)
+	p.teleport(pos)
+	players[peer_id] = p
+	return p
+
+
+func _spawn_chests() -> void:
+	chests.clear()
+	var total := 0.0
+	for t in CHEST_TIERS:
+		total += CHEST_TIERS[t]["weight"]
+	for i in CHEST_COUNT:
+		var roll := rng.randf() * total
+		var tier := "small"
+		for t in CHEST_TIERS:
+			roll -= CHEST_TIERS[t]["weight"]
+			if roll <= 0.0:
+				tier = t
+				break
+		chests[i] = {"id": i, "pos": level.chest_point(rng), "tier": tier, "opened": false}
+
+
+func _chest_list() -> Array:
+	var out: Array = []
+	for c: Dictionary in chests.values():
+		out.append([c.id, c.pos, c.tier, c.opened])
+	return out
+
+
+func alive_player_targets() -> Array:
+	var out: Array = []
+	for p: Player in players.values():
+		if p.alive:
+			out.append([p.peer_id, p.position])
+	return out
+
+
+func alive_player_count() -> int:
+	var n := 0
+	for p: Player in players.values():
+		if p.alive:
+			n += 1
+	return n
+
+
+## Off to the side of a random living player, inside the level. (Out-of-view check: later.)
+func pick_enemy_spawn_point() -> Variant:
+	var targets := alive_player_targets()
+	if targets.is_empty():
+		return null
+	var center: Vector3 = targets[rng.randi() % targets.size()][1]
+	var angle := rng.randf() * TAU
+	var dist := rng.randf_range(25.0, 40.0)
+	var p := level.clamp_inside(center + Vector3(cos(angle), 0.0, sin(angle)) * dist)
+	p.y = 3.0
+	return p
+
+
+# --- References to bodies (see Combat) ---------------------------------------
+
+func ref_alive(r: Dictionary) -> bool:
+	if r.is_empty():
+		return false
+	if r.kind == "player":
+		var p: Player = players.get(r.id)
+		return p != null and p.alive
+	return r.id < enemies.size and enemies.alive[r.id] == 1
+
+
+func ref_stats(r: Dictionary) -> Dictionary:
+	if r.is_empty():
+		return {}
+	if r.kind == "player":
+		var p: Player = players.get(r.id)
+		return p.stats if p else {}
+	return enemies.stats[r.id] if r.id < enemies.size else {}
+
+
+func ref_pos(r: Dictionary) -> Vector3:
+	if r.kind == "player":
+		var p: Player = players.get(r.id)
+		return p.position + Vector3(0.0, 1.2, 0.0) if p else Vector3.ZERO
+	return enemies.center_of(r.id)
+
+
+## Item copies held by a body: what item effects use to scale themselves.
+func ref_stacks(r: Dictionary, item_id: String) -> int:
+	if r.is_empty():
+		return 0
+	if r.kind == "player":
+		var p: Player = players.get(r.id)
+		return int(p.items.get(item_id, 0)) if p else 0
+	return int(enemies.items[r.id].get(item_id, 0)) if r.id < enemies.size else 0
+
+
+## Returns true if this damage killed the target.
+func ref_apply_damage(r: Dictionary, amount: float) -> bool:
+	if r.kind == "player":
+		var p: Player = players[r.id]
+		p.hp -= amount
+		counters.player_damage_taken += amount
+		return p.hp <= 0.0
+	enemies.hp[r.id] -= amount
+	return enemies.hp[r.id] <= 0.0
+
+
+func ref_heal(r: Dictionary, amount: float) -> void:
+	if r.kind == "player":
+		var p: Player = players[r.id]
+		p.hp = minf(p.hp + amount, p.stats["max_health"])
+	else:
+		enemies.hp[r.id] = minf(enemies.hp[r.id] + amount, enemies.max_hp[r.id])
+
+
+func restore_mana(r: Dictionary, amount: float) -> void:
+	var p: Player = players.get(r.id)
+	if p:
+		p.mana = minf(p.mana + amount, p.stats["max_mana"])
+
+
+func on_killed(attacker: Dictionary, target: Dictionary, ctx: Dictionary) -> void:
+	if target.kind == "enemy":
+		var def: EnemyDef = enemies.defs[enemies.etype[target.id]]
+		var at := enemies.center_of(target.id)
+		counters.kills += 1
+		_share_gold(def.gold * difficulty)
+		Hooks.emit("enemy.killed", {"world": self, "attacker": attacker, "enemy": target.id,
+			"def_id": def.id, "tags": ctx.get("tags", {}), "position": at})
+		enemies.kill(target.id)
+		push_event(["kill", at])
+	else:
+		var p: Player = players[target.id]
+		p.alive = false
+		p.hp = 0.0
+		Hooks.emit("player.died", {"world": self, "player": target, "attacker": attacker})
+		push_event(["died", p.player_name])
+		print("[server] %s died" % p.player_name)
+		if alive_player_count() == 0:
+			_end_run(false)
+
+
+## Currency is personal but every kill pays all living players equally.
+func _share_gold(amount: float) -> void:
+	var alive_players: Array = players.values().filter(func(p: Player) -> bool: return p.alive)
+	for p: Player in alive_players:
+		p.gold += amount / alive_players.size()
+
+
+func give_item(p: Player, item_id: String, count: int = 1) -> void:
+	p.items[item_id] = int(p.items.get(item_id, 0)) + count
+	p.recompute_stats()
+	Hooks.emit("item.picked", {"world": self, "player": {"kind": "player", "id": p.peer_id}, "item": item_id, "count": count})
+	for rp in ready_peers:
+		_s_player_items.rpc_id(rp, p.peer_id, p.items)
+	push_event(["pickup", p.peer_id, item_id])
+
+
+func player_shoot(p: Player) -> void:
+	counters.shots += 1
+	var origin := PlayerMotor.aim_origin(p.position, p.yaw)
+	var dir := PlayerMotor.aim_dir(p.yaw, p.pitch)
+	var query := PhysicsRayQueryParameters3D.create(origin, origin + dir * PISTOL_RANGE, 1)
+	var hit := get_world_3d().direct_space_state.intersect_ray(query)
+	var max_dist := PISTOL_RANGE if hit.is_empty() else origin.distance_to(hit.position)
+	var e := enemies.raycast(origin, dir, max_dist)
+	var end: Vector3 = origin + dir * (float(e[1]) if not e.is_empty() else max_dist)
+	push_event(["shot", p.peer_id, origin, end])
+	if not e.is_empty():
+		Combat.deal(self, {"kind": "player", "id": p.peer_id}, {"kind": "enemy", "id": e[0]}, PISTOL_DAMAGE, "physical")
+
+
+func player_knife(p: Player) -> void:
+	var origin := p.position + Vector3(0.0, 0.9, 0.0)
+	var forward := PlayerMotor.aim_dir(p.yaw, 0.0)
+	push_event(["knife", p.peer_id])
+	for i in enemies.in_cone(origin, forward, KNIFE_REACH, cos(deg_to_rad(60.0))):
+		Combat.deal(self, {"kind": "player", "id": p.peer_id}, {"kind": "enemy", "id": i}, KNIFE_DAMAGE, "physical", 1.0, {"knife": true})
+
+
+func player_interact(p: Player) -> void:
+	var best: Dictionary = {}
+	var best_d2 := 2.5 * 2.5
+	for c: Dictionary in chests.values():
+		if c.opened:
+			continue
+		var d2 := p.position.distance_squared_to(c.pos)
+		if d2 < best_d2:
+			best_d2 = d2
+			best = c
+	if best.is_empty():
+		return
+	var cost := chest_cost(best.tier, difficulty)
+	if p.gold < cost:
+		push_event(["msg", p.peer_id, "HUD_NOT_ENOUGH_GOLD"])
+		return
+	p.gold -= cost
+	best.opened = true
+	counters.chests += 1
+	for rp in ready_peers:
+		_s_chest_opened.rpc_id(rp, best.id)
+	var item_id := _roll_chest_item(best.tier)
+	if item_id != "":
+		give_item(p, item_id)
+
+
+func _roll_chest_item(tier: String) -> String:
+	var weights: Dictionary = CHEST_TIERS[tier]["rarities"]
+	var ctx := {"world": self, "tier": tier, "rarities": weights.duplicate(), "item": ""}
+	Hooks.emit("chest.roll", ctx)
+	if ctx.item != "":
+		return ctx.item
+	var total := 0.0
+	for r in ctx.rarities:
+		total += float(ctx.rarities[r])
+	var roll := rng.randf() * total
+	var rarity := "white"
+	for r in ctx.rarities:
+		roll -= float(ctx.rarities[r])
+		if roll <= 0.0:
+			rarity = r
+			break
+	var pool := Content.items_of_rarity(rarity)
+	if pool.is_empty():
+		pool = Content.items.values()
+	if pool.is_empty():
+		return ""
+	var def: ItemDef = pool[rng.randi() % pool.size()]
+	return def.id
+
+
+func _end_run(won: bool) -> void:
+	run_over = true
+	_reset_timer = RESET_DELAY
+	print("[server] run over (won=%s) at %.0fs" % [won, run_time])
+	for rp in ready_peers:
+		_s_run_over.rpc_id(rp, won, RESET_DELAY)
+
+
+func _reset_run() -> void:
+	run_over = false
+	run_time = 0.0
+	difficulty = 1.0
+	enemies.clear()
+	director.credits = 0.0
+	_spawn_chests()
+	for p: Player in players.values():
+		p.items.clear()
+		p.recompute_stats()
+		p.alive = true
+		p.gold = 0.0
+		p.hp = p.stats["max_health"]
+		p.mana = p.stats["max_mana"]
+		p.teleport(level.player_spawn_point(rng))
+	for rp in ready_peers:
+		_s_chests.rpc_id(rp, _chest_list())
+		for p: Player in players.values():
+			_s_player_items.rpc_id(rp, p.peer_id, p.items)
+	print("[server] new run")
+
+
+# === RPC: client -> server ===================================================
+
+@rpc("any_peer", "reliable")
+func _c_ready() -> void:
+	if not is_server:
+		return
+	var peer := multiplayer.get_remote_sender_id()
+	if not Net.accepted_peers.has(peer) or players.has(peer):
+		return
+	var pname: String = Net.accepted_peers[peer]
+	for p: Player in players.values():
+		_s_spawn_player.rpc_id(peer, p.peer_id, p.player_name, p.items, p.position)
+	_s_chests.rpc_id(peer, _chest_list())
+	ready_peers[peer] = true
+	var np := _create_player(peer, pname, false, level.player_spawn_point(rng))
+	if saved_players.has(pname):
+		var saved: Dictionary = saved_players[pname]
+		np.items = saved.items
+		np.gold = saved.gold
+		np.recompute_stats()
+		np.hp = np.stats["max_health"]
+		saved_players.erase(pname)
+	for rp in ready_peers:
+		_s_spawn_player.rpc_id(rp, np.peer_id, np.player_name, np.items, np.position)
+	print("[server] %s entered the world (%d players)" % [pname, players.size()])
+
+
+@rpc("any_peer", "unreliable_ordered")
+func _c_input(frames: Array) -> void:
+	if not is_server:
+		return
+	var p: Player = players.get(multiplayer.get_remote_sender_id())
+	if p:
+		p.receive_input(frames)
+
+
+func send_input(frames: Array) -> void:
+	_c_input.rpc_id(1, frames)
+
+
+# === RPC: server -> client ===================================================
+
+@rpc("authority", "reliable")
+func _s_spawn_player(peer_id: int, pname: String, p_items: Dictionary, pos: Vector3) -> void:
+	if players.has(peer_id):
+		return
+	var local := peer_id == multiplayer.get_unique_id()
+	var p := _create_player(peer_id, pname, local, pos)
+	p.items = p_items
+	p.recompute_stats()
+	if local:
+		local_player = p
+		if hud:
+			hud.refresh_items()
+	elif hud:
+		hud.toast(tr("HUD_PLAYER_JOINED") % pname)
+
+
+@rpc("authority", "reliable")
+func _s_despawn_player(peer_id: int, pname: String) -> void:
+	var p: Player = players.get(peer_id)
+	if p:
+		players.erase(peer_id)
+		p.queue_free()
+	if hud:
+		hud.toast(tr("HUD_PLAYER_LEFT") % pname)
+
+
+@rpc("authority", "reliable")
+func _s_player_items(peer_id: int, p_items: Dictionary) -> void:
+	var p: Player = players.get(peer_id)
+	if p == null:
+		return
+	p.items = p_items
+	p.recompute_stats()
+	if p == local_player and hud:
+		hud.refresh_items()
+
+
+@rpc("authority", "reliable")
+func _s_chests(list: Array) -> void:
+	for c: Dictionary in chests.values():
+		if c.has("node"):
+			c.node.queue_free()
+	chests.clear()
+	for entry: Array in list:
+		var c := {"id": entry[0], "pos": entry[1], "tier": entry[2], "opened": entry[3]}
+		if not is_bot:
+			c["node"] = Fx.make_chest(c.tier)
+			add_child(c.node)
+			c.node.position = c.pos
+			Fx.set_chest_opened(c.node, c.opened)
+		chests[c.id] = c
+
+
+@rpc("authority", "reliable")
+func _s_chest_opened(id: int) -> void:
+	var c: Dictionary = chests.get(id, {})
+	if c.is_empty():
+		return
+	c.opened = true
+	if c.has("node"):
+		Fx.set_chest_opened(c.node, true)
+
+
+@rpc("authority", "reliable")
+func _s_run_over(won: bool, delay: float) -> void:
+	run_over = true
+	print("[client] run over, won=%s" % won)
+	if hud:
+		hud.show_run_over(won, delay)
+
+
+@rpc("authority", "unreliable_ordered")
+func _s_snapshot(_tick: int, p_run_time: float, p_difficulty: float, pl: Array, eb: PackedByteArray, ev: Array) -> void:
+	var now := Time.get_ticks_msec() / 1000.0
+	if run_over and p_run_time < run_time:
+		run_over = false
+		if hud:
+			hud.hide_center()
+	run_time = p_run_time
+	difficulty = p_difficulty
+	for s: Array in pl:
+		var p: Player = players.get(s[0])
+		if p:
+			var was_alive := p.alive
+			p.on_snapshot(s, now)
+			if not was_alive and p.alive:
+				p.teleport(s[1])
+	enemy_view.push(eb, now)
+	for e: Array in ev:
+		_client_event(e)
+
+
+func _client_event(e: Array) -> void:
+	var me := multiplayer.get_unique_id()
+	match e[0]:
+		"dmg":
+			if e[5] >= 0:
+				enemy_view.flash(e[5])
+			if not is_bot and (e[4] == me or e[5] < 0):
+				Fx.damage_number(_fx_root, e[1], e[2], e[3], e[5] < 0, e[6])
+		"shot":
+			if e[1] != me and not is_bot:
+				Fx.tracer(_fx_root, e[2], e[3])
+		"pickup":
+			if e[1] == me and hud:
+				var def: ItemDef = Content.items.get(e[2])
+				if def:
+					hud.toast(tr("HUD_PICKED") % tr(def.name_key), Content.rarity_color(def.rarity))
+			if e[1] == me:
+				print("[client] picked up %s" % e[2])
+		"msg":
+			if e[1] == me and hud:
+				hud.toast(tr(e[2]))
+		"died":
+			if hud:
+				hud.toast(tr("HUD_PLAYER_DIED") % e[1], Palette.DANGER)
+		"fx":
+			if not is_bot:
+				Fx.burst(_fx_root, e[2], e[1])
+
+
+# === Client helpers ==========================================================
+
+## Local shot: tracer drawn immediately, before the server confirms.
+func fx_shot(origin: Vector3, dir: Vector3) -> void:
+	if is_bot:
+		return
+	var query := PhysicsRayQueryParameters3D.create(origin, origin + dir * PISTOL_RANGE, 1)
+	var hit := get_world_3d().direct_space_state.intersect_ray(query)
+	var end: Vector3 = origin + dir * PISTOL_RANGE if hit.is_empty() else hit.position
+	Fx.tracer(_fx_root, origin, end)
+
+
+func nearest_closed_chest(pos: Vector3, max_dist: float) -> Dictionary:
+	var best: Dictionary = {}
+	var best_d2 := max_dist * max_dist
+	for c: Dictionary in chests.values():
+		if c.opened:
+			continue
+		var d2 := pos.distance_squared_to(c.pos)
+		if d2 < best_d2:
+			best_d2 = d2
+			best = c
+	return best
+
+
+func bot_find_chest(p: Player) -> Variant:
+	var best: Variant = null
+	var best_d2 := INF
+	for c: Dictionary in chests.values():
+		if c.opened or chest_cost(c.tier, difficulty) > p.gold:
+			continue
+		var d2 := p.position.distance_squared_to(c.pos)
+		if d2 < best_d2:
+			best_d2 = d2
+			best = c.pos
+	return best
+
+
+func bot_find_enemy(pos: Vector3) -> Variant:
+	var best: Variant = null
+	var best_d2 := 60.0 * 60.0
+	for id in enemy_view.cur:
+		var ep: Vector3 = enemy_view.cur[id][2]
+		var d2 := pos.distance_squared_to(ep)
+		if d2 < best_d2:
+			best_d2 = d2
+			best = ep
+	return best
