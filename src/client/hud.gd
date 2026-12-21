@@ -13,7 +13,7 @@ var _items_box: VBoxContainer
 var _toasts: VBoxContainer
 var _center: Label
 var _hint: Label
-var _run_over_until := 0.0
+var _run_over_left := 0.0
 
 
 func _ready() -> void:
@@ -78,7 +78,7 @@ func _ready() -> void:
 	root.add_child(_center)
 
 
-func _process(_delta: float) -> void:
+func _process(delta: float) -> void:
 	if world == null:
 		return
 	var t := int(world.run_time)
@@ -98,9 +98,16 @@ func _process(_delta: float) -> void:
 	_gold_label.text = tr("HUD_GOLD") % int(p.gold)
 	var chest := world.nearest_closed_chest(p.position, 2.5)
 	_hint.text = "" if chest.is_empty() or not p.alive else tr("HUD_OPEN_CHEST") % World.chest_cost(chest.tier, world.difficulty)
-	if world.run_over:
-		var left := maxi(0, ceili(_run_over_until - Time.get_ticks_msec() / 1000.0))
-		_center.text = tr("HUD_ALL_DEAD") % left
+	if world.run_over and not world.paused:
+		_run_over_left = maxf(_run_over_left - delta, 0.0)
+	if world.paused:
+		if world.resume_in > 0.0:
+			_center.text = tr("HUD_RESUMING") % [ceili(world.resume_in), world.pause_by]
+		else:
+			var key := "HUD_PAUSED_DISCONNECT" if world.pause_disconnect else "HUD_PAUSED_BY"
+			_center.text = "%s\n%s" % [tr(key) % world.pause_by, tr("HUD_PAUSE_HINT")]
+	elif world.run_over:
+		_center.text = tr("HUD_ALL_DEAD") % ceili(_run_over_left)
 	elif not p.alive:
 		_center.text = tr("HUD_YOU_DIED")
 	elif _center.text != "":
@@ -136,7 +143,7 @@ func toast(text: String, color: Color = Color.WHITE) -> void:
 
 
 func show_run_over(_won: bool, delay: float) -> void:
-	_run_over_until = Time.get_ticks_msec() / 1000.0 + delay
+	_run_over_left = delay
 
 
 func hide_center() -> void:

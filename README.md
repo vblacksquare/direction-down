@@ -27,6 +27,7 @@ Other arguments (after `--`): `--seed=N`, `--max-players=N`, `--max-enemies=N`, 
 Network testing (client): `--sim-lag=MS` adds that much round-trip time and `--sim-loss=PCT` drops that share of
 packets, both only for unreliable traffic (snapshots and input; reliable messages are not affected).
 `--enemy-budget=BYTES` (server, default 900) sets how much enemy data each client gets per snapshot.
+`--bot-pause-at=SEC` makes a test bot pause the match; bots unpause any pause after 3 s.
 
 ```bash
 godot --headless --path . -- --connect=127.0.0.1:27015 --bot --perf --sim-lag=100 --sim-loss=2
@@ -41,7 +42,14 @@ godot --headless --path . -- --connect=127.0.0.1:27015 --bot
 godot --path . -- --connect=127.0.0.1:27015 --perf
 ```
 
-Controls: WASD, mouse, Space jump, Shift sprint (needs an item), LMB pistol, RMB knife, E open chest, Esc release mouse.
+Controls: WASD, mouse, Space jump, Shift sprint (needs an item), LMB pistol, RMB knife, E open chest, P pause / unpause, Esc release mouse.
+
+## Pause and reconnect
+
+Any player can pause the whole server, and a disconnect pauses it automatically. Any player can unpause; the
+match resumes after a 3-2-1 countdown. There is no timeout. A player who comes back under the same name during
+the same run gets their items, gold, health, mana and position back. The server drops a silent client after
+3–8 s.
 
 ## Layout
 

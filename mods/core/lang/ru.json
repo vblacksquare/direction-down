@@ -25,6 +25,10 @@
 	"HUD_PLAYER_DIED": "%s погиб",
 	"HUD_PLAYER_JOINED": "%s подключился",
 	"HUD_PLAYER_LEFT": "%s отключился",
+	"HUD_PAUSED_BY": "Пауза: %s",
+	"HUD_PAUSED_DISCONNECT": "Пауза: %s отключился",
+	"HUD_PAUSE_HINT": "[P] — продолжить",
+	"HUD_RESUMING": "Продолжаем через %d (%s)",
 
 	"ITEM_LEG_SERVOS_NAME": "Сервоприводы ног",
 	"ITEM_LEG_SERVOS_DESC": "Открывает бег (Shift). +15% к скорости за копию.",

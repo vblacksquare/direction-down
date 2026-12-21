@@ -16,6 +16,7 @@ const MAX_STEP_TIME := 0.25
 var cur: Dictionary = {}
 var _level: Level
 var _mask_tick := -1
+var _paused := false
 var _visuals := true
 var _defs: Array[EnemyDef] = []
 var _layers: Array[MultiMeshInstance3D] = []
@@ -86,8 +87,12 @@ func push(b: PackedByteArray, tick: int, now: float) -> void:
 	Perf.end("enemy_decode", t)
 
 
+func set_paused(value: bool) -> void:
+	_paused = value
+
+
 func _progress(c: Array, now: float) -> float:
-	return clampf((now - float(c[7])) / float(c[8]), 0.0, MAX_OVERSHOOT)
+	return clampf((now - float(c[7])) / float(c[8]), 0.0, 1.0 if _paused else MAX_OVERSHOOT)
 
 
 func flash(slot: int) -> void:

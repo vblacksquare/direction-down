@@ -100,6 +100,34 @@ func teleport(pos: Vector3) -> void:
 
 # --- Server ----------------------------------------------------------------
 
+## What a player who reconnects gets back.
+func save_state() -> Dictionary:
+	return {"items": items.duplicate(), "gold": gold, "hp": hp, "mana": mana, "alive": alive,
+		"position": position, "velocity": velocity, "yaw": yaw, "pitch": pitch, "motor": motor.duplicate()}
+
+
+func restore_state(state: Dictionary) -> void:
+	items = state.items.duplicate()
+	recompute_stats()
+	gold = state.gold
+	alive = state.alive
+	hp = minf(state.hp, stats["max_health"])
+	mana = minf(state.mana, stats["max_mana"])
+	teleport(state.position)
+	velocity = state.velocity
+	yaw = state.yaw
+	pitch = state.pitch
+	motor = state.motor.duplicate()
+	last_frame = [0, 0.0, 0.0, yaw, pitch, 0]
+
+
+## While paused: input that arrives is dropped (and acknowledged), and nothing is held down on resume.
+func discard_input() -> void:
+	input_queue.clear()
+	last_processed_seq = last_received_seq
+	last_frame = [last_processed_seq, 0.0, 0.0, yaw, pitch, 0]
+
+
 func receive_input(frames: Array) -> void:
 	for f in frames:
 		if typeof(f) != TYPE_ARRAY or f.size() != 6:
@@ -181,12 +209,23 @@ func on_snapshot(s: Array, now: float) -> void:
 			snaps.pop_front()
 
 
+## Owning client: forget unacknowledged input, the server is not going to run it.
+func stop_prediction() -> void:
+	history.clear()
+	render_prev = position
+	render_cur = position
+
+
 ## Owning client, every physics tick.
 func client_tick(delta: float) -> void:
 	var shown := render_cur
 	if not pending_state.is_empty():
 		_reconcile(pending_state)
 		pending_state = []
+	if world.paused:
+		render_prev = position
+		render_cur = position
+		return
 	var frame := _sample_input(delta)
 	yaw = frame[3]
 	pitch = frame[4]
