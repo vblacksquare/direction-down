@@ -86,6 +86,8 @@ var barrier_time := PackedFloat32Array()
 var has_barrier := PackedByteArray()
 var _free: Array[int] = []
 var _grid_w := 0
+## Half the side of the world the grid covers (the map and the ring round it), metres.
+var _half := 0.0
 ## Neighbour grid as linked lists: _head[cell] -> first enemy, _next[enemy] -> next in that cell.
 var _head := PackedInt32Array()
 var _next := PackedInt32Array()
@@ -111,7 +113,8 @@ func _init(p_world: World) -> void:
 				offset = socket.position * (defs[i].height / anim.height)
 		_strike_delay.append(delay)
 		_strike_offset.append(offset)
-	_grid_w = int(Level.HALF * 2.0 / CELL) + 1
+	_half = world.level.outer_half
+	_grid_w = int(_half * 2.0 / CELL) + 1
 	_head.resize(_grid_w * _grid_w)
 	_fx_n = Effects.defs().size()
 
@@ -304,15 +307,16 @@ func step(dt: float) -> void:
 			continue
 
 		# Walls: a step higher than STEP_UP blocks; try sliding along one axis.
+		# Water stops them too (unless they are in it already): they walk round the river and the ponds.
 		var h := level.height_at(np.x, np.z)
-		if h - p.y > STEP_UP:
+		if _blocked(level, p, np.x, np.z, h):
 			var hx := level.height_at(np.x, p.z)
 			var hz := level.height_at(p.x, np.z)
-			if hx - p.y <= STEP_UP:
+			if not _blocked(level, p, np.x, p.z, hx):
 				np.z = p.z
 				hv.y = 0.0
 				h = hx
-			elif hz - p.y <= STEP_UP:
+			elif not _blocked(level, p, p.x, np.z, hz):
 				np.x = p.x
 				hv.x = 0.0
 				h = hz
@@ -338,6 +342,13 @@ func step(dt: float) -> void:
 			yaw[i] = atan2(-facing.x, -facing.z)
 		elif hv.length_squared() > 0.01:
 			yaw[i] = atan2(-hv.x, -hv.y)
+
+
+## True when a ground enemy at `p` cannot step to (x, z): too high a step, or into water from dry land.
+func _blocked(level: Level, p: Vector3, x: float, z: float, h: float) -> bool:
+	if h - p.y > STEP_UP:
+		return true
+	return level.is_wet(x, z) and not level.is_wet(p.x, p.z)
 
 
 ## Ranged AI: keeps its distance, circles the target and starts an attack when it has a shot; the
@@ -442,10 +453,22 @@ func _line_clear(a: Vector3, b: Vector3) -> bool:
 ## (EnemyView turns it onto the wall). The outer walls of the level still block.
 func _climb(i: int, p: Vector3, np: Vector3, hv: Vector2, pace: float, dt: float, facing: Vector3) -> void:
 	var level := world.level
-	if absf(np.x) > Level.HALF - 0.5 or absf(np.z) > Level.HALF - 0.5:
+	if absf(np.x) > _half - 0.5 or absf(np.z) > _half - 0.5:
 		np.x = p.x
 		np.z = p.z
 		hv = Vector2.ZERO
+	# Water stops climbers too (unless they are in it already): they slide along the bank as walkers do.
+	if level.is_wet(np.x, np.z) and not level.is_wet(p.x, p.z):
+		if not level.is_wet(np.x, p.z):
+			np.z = p.z
+			hv.y = 0.0
+		elif not level.is_wet(p.x, np.z):
+			np.x = p.x
+			hv.x = 0.0
+		else:
+			np.x = p.x
+			np.z = p.z
+			hv = Vector2.ZERO
 	var here := level.height_at(p.x, p.z)
 	var ahead := level.height_at(np.x, np.z)
 	var face := Vector2.ZERO  # where the enemy looks while on a wall
@@ -723,15 +746,15 @@ func _rebuild_grid() -> void:
 
 
 func _cell(p: Vector3) -> int:
-	var cx := clampi(floori((p.x + Level.HALF) / CELL), 0, _grid_w - 1)
-	var cz := clampi(floori((p.z + Level.HALF) / CELL), 0, _grid_w - 1)
+	var cx := clampi(floori((p.x + _half) / CELL), 0, _grid_w - 1)
+	var cz := clampi(floori((p.z + _half) / CELL), 0, _grid_w - 1)
 	return cz * _grid_w + cx
 
 
 func _separation(i: int, p: Vector3, radius: float) -> Vector3:
 	var push := Vector3.ZERO
-	var cx := clampi(floori((p.x + Level.HALF) / CELL), 0, _grid_w - 1)
-	var cz := clampi(floori((p.z + Level.HALF) / CELL), 0, _grid_w - 1)
+	var cx := clampi(floori((p.x + _half) / CELL), 0, _grid_w - 1)
+	var cz := clampi(floori((p.z + _half) / CELL), 0, _grid_w - 1)
 	var checked := 0
 	for z in range(maxi(cz - 1, 0), mini(cz + 2, _grid_w)):
 		for x in range(maxi(cx - 1, 0), mini(cx + 2, _grid_w)):

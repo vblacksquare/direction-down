@@ -1,0 +1,488 @@
+class_name LevelGenerator
+extends RefCounted
+## Lays out a level from the run seed: a square of blocks (the playable map) inside a ring of further
+## blocks (the world beyond the border), filled with pieces, and shapes the terrain from them. Pure data,
+## no nodes: the server and every client run it and must get the same layout, so it uses one seeded
+## RandomNumberGenerator and LevelNoise, and walks only arrays and sorted lists.
+##
+## 1. the spawn area (the middle of the map) is flat;
+## 2. the cannon target, a flat 3x3 site, goes inside the map, off its border and far from the spawn;
+## 3. water pieces (ponds, lakes) and structures (towers), a few each, spaced apart;
+## 4. pieces with more than one block, the largest first, until `fill_ratio` of the free cells is covered;
+## 5. every cell left gets a 1x1 piece.
+## Pieces are picked by weight and rotated by a random multiple of 90 degrees; no piece goes next to another
+## of the same id. LevelTerrain then turns the pieces into one continuous height field: macro relief, a river,
+## explosion craters, and a smooth flat spawn and target (the blocks leave no trace).
+
+## The target site is this many blocks on a side.
+const TARGET_BLOCKS := 3
+## Placement tries for each size of piece before the generator gives up on it.
+const TRIES_PER_TIER := 600
+## Tries to place one water piece or structure.
+const TRIES_PER_SPECIAL := 300
+## Water level value of a sample without water.
+const WATER_NONE := -1000.0
+## A megastructure this large (blocks) is placed at most once in a world.
+const GIANT_AREA := 16
+
+## Rules a mod may change in the "level.rules" hook before the level is built.
+const DEFAULT_RULES := {
+	## The playable map: this many blocks on a side (odd, so a block lies in the middle).
+	"map_blocks": 21,
+	## Blocks of world around the map; beyond them is the wall.
+	"ring_blocks": 6,
+	## Share of the cells that larger pieces cover before the 1x1 filler.
+	"fill_ratio": 0.5,
+	## Blocks kept flat around the middle one (1: the middle 3x3 blocks).
+	"spawn_clear_blocks": 1,
+	## Least distance from the spawn to the target's centre, metres.
+	"target_min_distance": 55.0,
+	## Blocks between the target and the border of the map.
+	"target_margin_blocks": 1,
+	## Water pieces and structures inside the map (the ring gets about half as many more), and the least
+	## distance between two of a kind, metres.
+	"water_min": 3,
+	"water_max": 5,
+	"water_spacing": 45.0,
+	"structure_min": 4,
+	"structure_max": 7,
+	"structure_spacing": 45.0,
+	## Megastructures (tag "mega"): this many in the map and one more in the ring, `mega_spacing` metres apart
+	## and from structures. Of the biggest ones (16 blocks or more) at most one is placed in the whole world.
+	"mega_min": 1,
+	"mega_max": 1,
+	"mega_spacing": 90.0,
+	## Giant natural forms and towers (monoliths, cliffs, the big alien tower): pieces whose id starts with one of
+	## these are placed like structures, `giant_min`..`giant_max` in the map (about half as many more in the
+	## ring) `giant_spacing` metres apart, and never as filler: a few dramatic ones, not a forest.
+	"giant_prefixes": ["monolith_", "cliff_", "tower_alien_3x3_b"],
+	"giant_min": 2,
+	"giant_max": 4,
+	"giant_spacing": 55.0,
+	## Relief that is continuous over the whole world: peak height (m) and wavelength (m) of the first layer.
+	"macro_amplitude": 3.2,
+	"macro_wavelength": 107.0,
+	## Around the spawn and the target the ground blends into flat over this many metres.
+	"flatten_distance": 24.0,
+	## The river: on or off, half width and depth of its channel (m), and the bank it slopes up over (m).
+	"river": true,
+	"river_half_width": 3.5,
+	"river_depth": 1.0,
+	"river_bank": 5.0,
+	## Explosion craters inside the map (the ring gets 60% more) and their radii, metres.
+	"crater_min": 8,
+	"crater_max": 15,
+	"crater_radius_min": 3.0,
+	"crater_radius_max": 12.0,
+	## Seconds outside the map before a player is recorded as a deserter, and the distance past the
+	## border at which that happens at once (metres).
+	"desertion_time": 10.0,
+	"desertion_distance": 50.0,
+}
+
+
+## The result of generate().
+class Layout:
+	extends RefCounted
+	## Blocks on a side of the whole generated square (map and ring).
+	var total := 0
+	## Blocks of the playable map and the ring around it.
+	var map_blocks := 0
+	var ring_blocks := 0
+	## Placed pieces in placement order: {"id", "cell" (Vector2i, the corner with the lowest x and z),
+	## "rot" (quarter turns), "size" (Vector2i, after the turn), "center" (Vector3, metres), "kind"
+	## ("piece", "spawn" or "target"), "lift" (the macro relief under the centre: props are lifted by it), "props" (false when the river or
+	## a crater took the piece's props)}.
+	var placements: Array[Dictionary] = []
+	## Terrain height on a 1 m grid of (total*10+1)^2 samples, row-major, x = -half + i, z = -half + j:
+	## pieces + macro relief + river + craters, spawn and target flattened.
+	var terrain := PackedFloat32Array()
+	## Water surface height per sample, WATER_NONE where there is none (a pond's core, the river's corridor).
+	## Water shows where the terrain is lower.
+	var water := PackedFloat32Array()
+	## Solid props in level coordinates, [cx, cy, cz, sx, sy, sz], lifted onto the relief; props in the way
+	## of the river or a crater are gone.
+	var boxes: Array = []
+	## Explosion craters, Vector4(x, z, radius, depth).
+	var craters: Array[Vector4] = []
+	## The river: its centre line every 2 m, half width and water surface height at each point; empty
+	## when there is none.
+	var river_points := PackedVector2Array()
+	var river_half := PackedFloat32Array()
+	var river_y := PackedFloat32Array()
+	## Macro relief parameters (see macro_offset).
+	var macro_seed := 0
+	var macro_amplitude := 0.0
+	var macro_wavelength := 83.0
+	## The cannon target site (x, z in metres) and its first cell.
+	var target_rect := Rect2()
+	var target_cell := Vector2i.ZERO
+	## The flat spawn area (x, z in metres).
+	var spawn_rect := Rect2()
+
+	## Half the side of the whole generated square, metres.
+	func outer_half() -> float:
+		return total * LevelPieceDef.BLOCK * 0.5
+
+	## Half the side of the playable map, metres.
+	func map_half() -> float:
+		return map_blocks * LevelPieceDef.BLOCK * 0.5
+
+	## Terrain samples on a side.
+	func samples() -> int:
+		return total * LevelPieceDef.STEPS + 1
+
+	## The continuous low-frequency relief at (x, z), metres: a few metres up and down, gentle slopes.
+	func macro_offset(x: float, z: float) -> float:
+		return macro_amplitude * (LevelNoise.fbm(x, z, macro_wavelength, 2, macro_seed) - 0.5) * 4.0
+
+	## Terrain height under (x, z): the surface of the triangles the collision and the mesh use
+	## (each metre square is cut along its (x0, z0) - (x1, z1) diagonal). 0 outside the square.
+	func terrain_at(x: float, z: float) -> float:
+		var n := samples()
+		var gx := x + outer_half()
+		var gz := z + outer_half()
+		if gx < 0.0 or gz < 0.0 or gx >= n - 1 or gz >= n - 1:
+			return 0.0
+		var i := int(gx)
+		var j := int(gz)
+		return LevelGenerator.triangle_height(terrain[j * n + i], terrain[j * n + i + 1], terrain[(j + 1) * n + i],
+			terrain[(j + 1) * n + i + 1], gx - i, gz - j)
+
+	## Water surface height at the sample nearest to (x, z), WATER_NONE where there is none.
+	func water_at(x: float, z: float) -> float:
+		var n := samples()
+		var i := roundi(x + outer_half())
+		var j := roundi(z + outer_half())
+		if i < 0 or j < 0 or i >= n or j >= n:
+			return LevelGenerator.WATER_NONE
+		return water[j * n + i]
+
+	## True where (x, z) is under water: water there, and the ground below its surface.
+	func is_water(x: float, z: float, margin: float = 0.0) -> bool:
+		var w := water_at(x, z)
+		return w > LevelGenerator.WATER_NONE and terrain_at(x, z) < w + margin - 0.03
+
+	## How deep the water is at (x, z), 0 on dry land.
+	func water_depth(x: float, z: float) -> float:
+		var w := water_at(x, z)
+		return maxf(w - terrain_at(x, z), 0.0) if w > LevelGenerator.WATER_NONE else 0.0
+
+
+## Height inside one metre square from its corner heights (h00 at the lowest x and z, h10 one step along
+## x, h01 along z) at fractions fx, fz of the square.
+static func triangle_height(h00: float, h10: float, h01: float, h11: float, fx: float, fz: float) -> float:
+	if fx >= fz:
+		return h00 + fx * (h10 - h00) + fz * (h11 - h10)
+	return h00 + fx * (h11 - h01) + fz * (h01 - h00)
+
+
+## The rules with the defaults filled in for whatever `rules` leaves out.
+static func complete_rules(rules: Dictionary) -> Dictionary:
+	var out := DEFAULT_RULES.duplicate()
+	for k: String in rules:
+		out[k] = rules[k]
+	return out
+
+
+## Builds the layout for `run_seed` from `pieces` (any order: they are sorted here) under `rules`.
+static func generate(run_seed: int, pieces: Array[LevelPieceDef], rules: Dictionary) -> Layout:
+	rules = complete_rules(rules)
+	var gen := _Run.new()
+	gen.start(run_seed, pieces, rules)
+	return gen.layout
+
+
+## The working state of one generate() call.
+class _Run:
+	extends RefCounted
+	var layout := Layout.new()
+	var rng := RandomNumberGenerator.new()
+	var rules: Dictionary
+	var flat: LevelPieceDef
+	## Filler pieces by footprint area, sorted by id; the areas, largest first; water pieces; structures.
+	var by_area: Dictionary = {}
+	var areas: Array[int] = []
+	var waters: Array = []
+	var structures: Array = []
+	var megas: Array = []
+	var giants_list: Array = []
+	## Placement index covering each cell, -1 when free.
+	var occupant := PackedInt32Array()
+	var total := 0
+	var pieces_by_id: Dictionary = {}
+	## Cells of the spawn area and the target site, for keeping special pieces off them.
+	var _reserved: Array[Rect2i] = []
+	## Centres (x, z) of what was placed per class, for spacing.
+	var _centers := {"water": [], "structure": [], "mega": [], "giant": []}
+	## Megastructures of 16 blocks or more placed so far (at most one).
+	var _biggest := 0
+
+	func start(run_seed: int, pieces: Array[LevelPieceDef], p_rules: Dictionary) -> void:
+		rules = p_rules
+		rng.seed = run_seed ^ 0x4C564C47
+		var map_blocks := int(rules.map_blocks)
+		var ring := int(rules.ring_blocks)
+		total = map_blocks + 2 * ring
+		layout.total = total
+		layout.map_blocks = map_blocks
+		layout.ring_blocks = ring
+		occupant.resize(total * total)
+		occupant.fill(-1)
+		_sort_pieces(pieces)
+		_place_spawn()
+		_place_target()
+		_place_specials(megas, "mega", int(rules.mega_min), int(rules.mega_max), float(rules.mega_spacing))
+		_place_specials(giants_list, "giant", int(rules.giant_min), int(rules.giant_max), float(rules.giant_spacing))
+		_place_specials(waters, "water", int(rules.water_min), int(rules.water_max), float(rules.water_spacing))
+		_place_specials(structures, "structure", int(rules.structure_min), int(rules.structure_max),
+			float(rules.structure_spacing))
+		_place_large()
+		_fill_small()
+		layout.macro_seed = (run_seed * 7 + 13) & 0x7FFFFFFF
+		layout.macro_amplitude = float(rules.macro_amplitude)
+		layout.macro_wavelength = float(rules.macro_wavelength)
+		LevelTerrain.compose(layout, pieces_by_id, rules, run_seed)
+
+	func _sort_pieces(pieces: Array[LevelPieceDef]) -> void:
+		flat = LevelBuiltinPieces.flat()
+		var sorted := pieces.duplicate()
+		sorted.sort_custom(func(a: LevelPieceDef, b: LevelPieceDef) -> bool: return a.id < b.id)
+		for p: LevelPieceDef in sorted:
+			pieces_by_id[p.id] = p
+			if p.weight <= 0.0:
+				continue
+			if p.has_water() or p.has_tag(LevelPieceDef.TAG_WATER):
+				waters.append(p)
+			elif p.is_mega():
+				megas.append(p)
+			elif _is_giant(p):
+				giants_list.append(p)
+			elif p.is_structure():
+				structures.append(p)
+			elif p.has_tag(LevelPieceDef.TAG_TERRAIN) or p.has_tag(LevelPieceDef.TAG_ROCKS):
+				if not by_area.has(p.area()):
+					by_area[p.area()] = []
+				by_area[p.area()].append(p)
+		if pieces_by_id.has("flat"):
+			flat = pieces_by_id["flat"]
+		else:
+			pieces_by_id["flat"] = flat
+		for a: int in by_area:
+			areas.append(a)
+		areas.sort()
+		areas.reverse()
+
+	func _is_giant(p: LevelPieceDef) -> bool:
+		for prefix: String in rules.giant_prefixes:
+			if p.id.begins_with(prefix):
+				return true
+		return false
+
+	func _cell_is_free(cx: int, cz: int, w: int, d: int) -> bool:
+		if cx < 0 or cz < 0 or cx + w > total or cz + d > total:
+			return false
+		for z in range(cz, cz + d):
+			for x in range(cx, cx + w):
+				if occupant[z * total + x] >= 0:
+					return false
+		return true
+
+	func _add(piece: LevelPieceDef, cx: int, cz: int, rot: int, kind: String, size: Vector2i = Vector2i.ZERO) -> void:
+		var sz := size if size != Vector2i.ZERO else (Vector2i(piece.size.y, piece.size.x) if rot % 2 == 1 else piece.size)
+		var k := layout.placements.size()
+		for z in range(cz, cz + sz.y):
+			for x in range(cx, cx + sz.x):
+				occupant[z * total + x] = k
+		var half := total * 0.5
+		layout.placements.append({"id": piece.id, "cell": Vector2i(cx, cz), "rot": rot, "size": sz,
+			"center": Vector3((cx + sz.x * 0.5 - half) * LevelPieceDef.BLOCK, 0.0,
+				(cz + sz.y * 0.5 - half) * LevelPieceDef.BLOCK), "kind": kind, "lift": 0.0, "props": true})
+		if kind != "piece":
+			_reserved.append(Rect2i(cx, cz, sz.x, sz.y))
+
+	## The middle of the map stays flat: players appear here and the first enemies come to them.
+	func _place_spawn() -> void:
+		var mid := total / 2
+		var r := int(rules.spawn_clear_blocks)
+		for z in range(mid - r, mid + r + 1):
+			for x in range(mid - r, mid + r + 1):
+				_add(flat, x, z, 0, "spawn")
+		var half := total * 0.5
+		var lo := (mid - r - half) * LevelPieceDef.BLOCK
+		layout.spawn_rect = Rect2(lo, lo, (2 * r + 1) * LevelPieceDef.BLOCK, (2 * r + 1) * LevelPieceDef.BLOCK)
+
+	## The cannon target: any 3x3 site inside the map with `target_margin_blocks` to spare, far enough
+	## from the spawn. If the map is too small for the distance, the farthest site wins.
+	func _place_target() -> void:
+		var ring := int(rules.ring_blocks)
+		var margin := int(rules.target_margin_blocks)
+		var lo := ring + margin
+		var hi := ring + int(rules.map_blocks) - margin - LevelGenerator.TARGET_BLOCKS
+		var half := total * 0.5
+		var candidates: Array[Vector2i] = []
+		var best := Vector2i(-1, -1)
+		var best_d := -1.0
+		for z in range(lo, hi + 1):
+			for x in range(lo, hi + 1):
+				if not _cell_is_free(x, z, LevelGenerator.TARGET_BLOCKS, LevelGenerator.TARGET_BLOCKS):
+					continue
+				var c := Vector2((x + LevelGenerator.TARGET_BLOCKS * 0.5 - half) * LevelPieceDef.BLOCK,
+					(z + LevelGenerator.TARGET_BLOCKS * 0.5 - half) * LevelPieceDef.BLOCK)
+				var dist := c.length()
+				if dist >= float(rules.target_min_distance):
+					candidates.append(Vector2i(x, z))
+				if dist > best_d:
+					best_d = dist
+					best = Vector2i(x, z)
+		var pick := best
+		if not candidates.is_empty():
+			pick = candidates[rng.randi() % candidates.size()]
+		if pick.x < 0:
+			return
+		_add(flat, pick.x, pick.y, 0, "target", Vector2i(LevelGenerator.TARGET_BLOCKS, LevelGenerator.TARGET_BLOCKS))
+		layout.target_cell = pick
+		layout.target_rect = Rect2((pick.x - half) * LevelPieceDef.BLOCK, (pick.y - half) * LevelPieceDef.BLOCK,
+			LevelGenerator.TARGET_BLOCKS * LevelPieceDef.BLOCK, LevelGenerator.TARGET_BLOCKS * LevelPieceDef.BLOCK)
+
+	## True when a footprint comes within `margin` cells of the spawn area or the target site.
+	func _near_reserved(cx: int, cz: int, w: int, d: int, margin: int) -> bool:
+		var r := Rect2i(cx - margin, cz - margin, w + 2 * margin, d + 2 * margin)
+		for res in _reserved:
+			if r.intersects(res):
+				return true
+		return false
+
+	## Water pieces or structures: between `lo` and `hi` inside the map, and half as many more in the ring,
+	## at random cells and rotations, `spacing` metres apart and away from the spawn and the target.
+	func _place_specials(list: Array, kind: String, lo: int, hi: int, spacing: float) -> void:
+		if list.is_empty():
+			return
+		var want_map := rng.randi_range(mini(lo, hi), maxi(lo, hi))
+		var want_ring := 1 if kind == "mega" else (want_map + 1) / 2
+		var margin := 3 if kind == "mega" else 2
+		for zone in 2:
+			var want := want_map if zone == 0 else want_ring
+			var placed := 0
+			var tries := 0
+			while placed < want and tries < LevelGenerator.TRIES_PER_SPECIAL * maxi(want, 1):
+				tries += 1
+				var piece := _pick(list)
+				if piece.area() >= LevelGenerator.GIANT_AREA and _biggest >= 1:
+					continue
+				var rot := rng.randi() % 4
+				var sz := Vector2i(piece.size.y, piece.size.x) if rot % 2 == 1 else piece.size
+				var cx := rng.randi() % maxi(total - sz.x + 1, 1)
+				var cz := rng.randi() % maxi(total - sz.y + 1, 1)
+				if not _cell_is_free(cx, cz, sz.x, sz.y) or _near_reserved(cx, cz, sz.x, sz.y, margin):
+					continue
+				if _in_map(cx, cz, sz) != (zone == 0):
+					continue
+				var half := total * 0.5
+				var c := Vector2((cx + sz.x * 0.5 - half) * LevelPieceDef.BLOCK, (cz + sz.y * 0.5 - half) * LevelPieceDef.BLOCK)
+				if _too_close(c, kind, spacing) or _too_close_others(c, kind):
+					continue
+				if piece.area() >= LevelGenerator.GIANT_AREA:
+					_biggest += 1
+				_add(piece, cx, cz, rot, "piece")
+				_centers[kind].append(c)
+				placed += 1
+
+	## True when a special piece of another kind is near: ponds and structures keep 20 m apart, megastructures 90.
+	func _too_close_others(c: Vector2, kind: String) -> bool:
+		for other: String in _centers:
+			if other == kind:
+				continue
+			var gap := float(rules.mega_spacing) if (kind == "mega" or other == "mega") else 20.0
+			if _too_close(c, other, gap):
+				return true
+		return false
+
+	func _in_map(cx: int, cz: int, sz: Vector2i) -> bool:
+		var ring := int(rules.ring_blocks)
+		var m := int(rules.map_blocks)
+		return cx >= ring and cz >= ring and cx + sz.x <= ring + m and cz + sz.y <= ring + m
+
+	func _too_close(c: Vector2, kind: String, spacing: float) -> bool:
+		for other: Vector2 in _centers[kind]:
+			if other.distance_to(c) < spacing:
+				return true
+		return false
+
+	## True when a cell next to the footprint holds a piece of this id.
+	func _same_neighbour(id: String, cx: int, cz: int, w: int, d: int) -> bool:
+		for z in range(cz - 1, cz + d + 1):
+			for x in range(cx - 1, cx + w + 1):
+				if x < 0 or z < 0 or x >= total or z >= total:
+					continue
+				if x >= cx and x < cx + w and z >= cz and z < cz + d:
+					continue
+				var k := occupant[z * total + x]
+				if k >= 0 and layout.placements[k].id == id:
+					return true
+		return false
+
+	## Pieces larger than one block, the largest first. Each size gets an equal share of what is left of
+	## the budget, and what it does not use passes to the smaller ones.
+	func _place_large() -> void:
+		var free := 0
+		for k in occupant:
+			if k < 0:
+				free += 1
+		var budget := int(float(rules.fill_ratio) * free)
+		var tiers: Array = areas.filter(func(a: int) -> bool: return a > 1)
+		for t in tiers.size():
+			var share := budget / (tiers.size() - t)
+			var covered := 0
+			var tries := 0
+			while covered < share and tries < LevelGenerator.TRIES_PER_TIER:
+				tries += 1
+				var piece := _pick(by_area[tiers[t]])
+				var rot := rng.randi() % 4
+				var sz := Vector2i(piece.size.y, piece.size.x) if rot % 2 == 1 else piece.size
+				var cx := rng.randi() % maxi(total - sz.x + 1, 1)
+				var cz := rng.randi() % maxi(total - sz.y + 1, 1)
+				if not _cell_is_free(cx, cz, sz.x, sz.y) or _same_neighbour(piece.id, cx, cz, sz.x, sz.y):
+					continue
+				if piece.needs_flat_offset() and _near_reserved(cx, cz, sz.x, sz.y, 2):
+					continue
+				_add(piece, cx, cz, rot, "piece")
+				covered += piece.area()
+			budget -= covered
+
+	## Every free cell gets a 1x1 piece, in row order, not the same as a neighbour when there is a choice.
+	func _fill_small() -> void:
+		var small: Array = by_area.get(1, [flat])
+		for z in total:
+			for x in total:
+				if occupant[z * total + x] >= 0:
+					continue
+				var piece := _pick(small)
+				for attempt in 12:
+					if _fits_small(piece, x, z):
+						break
+					piece = _pick(small)
+				if not _fits_small(piece, x, z):
+					# Nothing random fits: take the first piece that does, else flat ground.
+					piece = flat
+					for candidate: LevelPieceDef in small:
+						if _fits_small(candidate, x, z):
+							piece = candidate
+							break
+				_add(piece, x, z, rng.randi() % 4, "piece")
+
+	func _fits_small(piece: LevelPieceDef, x: int, z: int) -> bool:
+		if piece.needs_flat_offset() and _near_reserved(x, z, 1, 1, 2):
+			return false
+		return not _same_neighbour(piece.id, x, z, 1, 1)
+
+	func _pick(list: Array) -> LevelPieceDef:
+		var sum := 0.0
+		for p: LevelPieceDef in list:
+			sum += p.weight
+		var roll := rng.randf() * sum
+		for p: LevelPieceDef in list:
+			roll -= p.weight
+			if roll <= 0.0:
+				return p
+		return list[list.size() - 1]

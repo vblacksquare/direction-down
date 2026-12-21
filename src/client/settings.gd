@@ -16,6 +16,10 @@ const SCHEMA := {
 	"fov": ["screen", 80.0, 60.0, 110.0, 1.0],
 	"fullscreen": ["screen", false],
 	"vsync": ["screen", true],
+	# Level look: ambient occlusion, volumetric haze and the far scenery (planet, vista). Off for weak PCs.
+	"ssao": ["screen", true],
+	"volumetric_fog": ["screen", false],
+	"far_scenery": ["screen", true],
 	# 0: no limit.
 	"max_fps": ["screen", 0, 0, 300, 10],
 	"master_volume": ["sound", 1.0, 0.0, 1.0, 0.05],

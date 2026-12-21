@@ -43,6 +43,11 @@ var _pickup_tween: Tween
 var _hint: GlassPanel
 var _hint_label: Label
 var _center: Label
+## Outside the playable map: the warning band, its lines and the signal bar.
+var _signal_band: GlassPanel
+var _signal_title: Label
+var _signal_text: Label
+var _signal_bar: HudWidgets.ThinBar
 var _center_band: GlassPanel
 var _hit: HudWidgets.HitIndicator
 var _sheet: StatSheet
@@ -228,6 +233,25 @@ func _ready() -> void:
 	_center_band.add_child(_center)
 	_center_band.visible = false
 
+	# Outside the map: the connection to the ship fades.
+	_signal_band = GlassPanel.make(GlassPanel.Fade.BOTH, 0.6, Vector4(120, 10, 120, 12)).no_line()
+	_pin(_signal_band, Control.PRESET_CENTER_TOP, Vector2(0, 150), Control.GROW_DIRECTION_BOTH)
+	root.add_child(_signal_band)
+	var signal_box := VBoxContainer.new()
+	signal_box.add_theme_constant_override("separation", 5)
+	signal_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_signal_band.add_child(signal_box)
+	_signal_title = HudStyle.caption(22, Palette.DANGER, 700)
+	_signal_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	signal_box.add_child(_signal_title)
+	_signal_text = HudStyle.label(17, 600)
+	_signal_text.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	signal_box.add_child(_signal_text)
+	_signal_bar = HudWidgets.ThinBar.new(Palette.DANGER, 4)
+	_signal_bar.custom_minimum_size.x = 260
+	signal_box.add_child(_signal_bar)
+	_signal_band.visible = false
+
 	_sheet = StatSheet.new()
 	root.add_child(_sheet)
 
@@ -263,6 +287,7 @@ func _process(delta: float) -> void:
 	_update_abilities(p, delta)
 	_update_effects(p)
 	_update_combat(p, barrier, delta)
+	_update_signal(p)
 	var chest := world.nearest_closed_chest(p.position, 2.5)
 	_hint.visible = not chest.is_empty() and p.alive
 	if _hint.visible:
@@ -278,10 +303,27 @@ func _process(delta: float) -> void:
 	elif world.run_over:
 		_center.text = tr("HUD_ALL_DEAD") % ceili(_run_over_left)
 	elif not p.alive:
-		_center.text = tr("HUD_YOU_DIED")
+		_center.text = tr("HUD_YOU_DESERTED" if p.death_cause == World.CAUSE_DESERTION else "HUD_YOU_DIED")
 	elif _center.text != "":
 		_center.text = ""
 	_center_band.visible = _center.text != ""
+
+
+## Outside the map: "connection to the ship lost" with the seconds left before the player is recorded as
+## a deserter, and a signal bar that falls with both the time and the distance past the border.
+func _update_signal(p: Player) -> void:
+	var level := world.level
+	var outside := level.distance_outside(p.position)
+	_signal_band.visible = outside > 0.0 and p.alive and not world.run_over
+	if not _signal_band.visible:
+		return
+	var limit := float(level.rules.desertion_time)
+	var far := float(level.rules.desertion_distance)
+	var strength := clampf(1.0 - maxf(p.out_time / limit, outside / far), 0.0, 1.0)
+	_signal_title.text = tr("HUD_SIGNAL_LOST").to_upper()
+	_signal_text.text = "%s   %s" % [tr("HUD_SIGNAL_RETURN") % ceili(maxf(limit - p.out_time, 0.0)),
+		tr("HUD_SIGNAL_STRENGTH") % roundi(strength * 100.0)]
+	_signal_bar.set_ratio(strength)
 
 
 ## Combat mode: a hit taken (health or barrier lost), a shot or an ability keeps it on.

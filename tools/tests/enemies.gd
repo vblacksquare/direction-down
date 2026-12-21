@@ -129,10 +129,10 @@ func _flatten(wall: bool) -> void:
 	while z < AREA_Z1:
 		var x := -AREA_X
 		while x < AREA_X:
-			var cx := floori((x + Level.HALF) / Level.HCELL)
-			var cz := floori((z + Level.HALF) / Level.HCELL)
+			var cx := floori((x + level.outer_half) / Level.HCELL)
+			var cz := floori((z + level.outer_half) / Level.HCELL)
 			var h := WALL_TOP if wall and z >= WALL_Z0 and z < WALL_Z1 else 0.0
-			level.heights[cz * Level.HSIZE + cx] = h
+			level.heights[cz * level._hsize + cx] = h
 			x += Level.HCELL
 		z += Level.HCELL
 

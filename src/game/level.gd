@@ -1,75 +1,259 @@
 class_name Level
 extends Node3D
-## Prototype level built from the run seed, identically on server and clients.
-## Placeholder for the modular generator (hand-made pieces assembled by rules).
+## The level of a run, built from the run seed identically on the server and on clients (docs/level-blocks.md).
+##
+## A square map of blocks (chests, spawns and the cannon target stay inside it) lies in a ring of further
+## blocks: the world goes on past the border, but the connection to the ship fades there (the fog thickens,
+## the HUD warns, the server records a player who stays out too long as a deserter). An invisible wall
+## closes the ring. LevelGenerator lays the pieces out and LevelTerrain makes one continuous height field of
+## them (macro relief, river, craters); this node turns the result into collision (terrain in chunks, box
+## props), the height map enemies walk on, and, on clients, the visuals (TerrainView, LevelScatter).
 
-const HALF := 80.0
+const BLOCK := LevelPieceDef.BLOCK
+## What enemies and projectiles see beyond the generated square.
 const WALL_HEIGHT := 8.0
+## The invisible wall players run into at the very edge, and how far below y = 0 it reaches.
+const WALL_BODY_HEIGHT := 60.0
+const WALL_DEPTH := 12.0
 ## Height map resolution, metres per cell.
 const HCELL := 0.5
-const HSIZE := int(HALF * 2.0 / HCELL)
+## Terrain collision is built in chunks of this many metre squares per side.
+const CHUNK := 20
 
+## The cannon target site: how far in from the sides the marker is drawn, its line, and its beam.
+const TARGET_MARKER_INSET := 2.0
+const TARGET_LINE := 0.5
+const TARGET_BEAM_HEIGHT := 90.0
+const TARGET_COLOR := Color(1.0, 0.72, 0.15)
+
+## The camera sees this far (the vista stands kilometres away); the haze hides most of it.
+const CAMERA_FAR := 6000.0
+## Haze of the first planet: depth fog, from FOG_BEGIN to FOG_END metres, growing as distance^FOG_CURVE up to
+## FOG_MAX of the colour, so 300 m away things are already pale and the far vista is a silhouette.
+const FOG_COLOR := Color(0.46, 0.53, 0.6)
+const FOG_BEGIN := 30.0
+const FOG_END := 3500.0
+const FOG_CURVE := 0.42
+const FOG_MAX := 0.9
+## Past the border the haze closes in: the fog ends this close, in this colour, when fully lost.
+const FOG_LOST_END := 55.0
+const FOG_LOST_BEGIN := 2.0
+const FOG_COLOR_LOST := Color(0.2, 0.22, 0.28)
+const FOG_FADE_DISTANCE := 25.0
+## How fast the fog follows the player (per second).
+const FOG_FOLLOW := 2.5
+## The low cold sun: pitch and yaw (degrees), colour and strength.
+const SUN_PITCH := -26.0
+const SUN_YAW := 35.0
+const SUN_COLOR := Color(0.78, 0.86, 1.0)
+const SUN_ENERGY := 1.6
+
+const ROCK_COLOR := Color(0.36, 0.37, 0.4)
+## Props of pieces without a model: towers and ruins.
+const STRUCTURE_COLOR := Color(0.22, 0.23, 0.26)
+
+## The rules the level was built with (LevelGenerator.DEFAULT_RULES, changed by mods).
+var rules: Dictionary = {}
+var layout: LevelGenerator.Layout
+## Half the side of the playable map, and of the whole generated square, metres.
+var map_half := 0.0
+var outer_half := 0.0
+## The cannon target site on the ground (x, z in metres), and the flat spawn area.
+var target_rect := Rect2()
+var spawn_rect := Rect2()
 ## [center: Vector3, size: Vector3] of every top surface chests can stand on.
 var platforms: Array = []
-## Top surface height per HCELL x HCELL cell (no overhangs: the level is boxes standing on the ground).
-## Ground enemies use it instead of physics rays; outside the level it reads as wall.
+## Top surface height per HCELL x HCELL cell (terrain and box props; no overhangs). Ground enemies use it
+## instead of physics rays; outside the generated square it reads as wall.
 var heights := PackedFloat32Array()
+var _hsize := 0
 var _visuals := true
+var _env: Environment
+## 0 inside the map, 1 far outside: how thick the fog is, following the player smoothly.
+var _fog_amount := 0.0
+var _scenes: Dictionary = {}
+var _view: TerrainView
+var _scatter: LevelScatter
+var _vista: LevelVista
 
 
 func build(run_seed: int, with_visuals: bool) -> void:
 	_visuals = with_visuals
-	var r := RandomNumberGenerator.new()
-	r.seed = run_seed
-	heights.resize(HSIZE * HSIZE)
-	heights.fill(0.0)
-	_box(Vector3(0.0, -0.5, 0.0), Vector3(HALF * 2.0, 1.0, HALF * 2.0), Palette.GROUND)
-	for side in [-1.0, 1.0]:
-		_box(Vector3(side * (HALF + 0.5), WALL_HEIGHT * 0.5, 0.0), Vector3(1.0, WALL_HEIGHT, HALF * 2.0), Palette.ROCK)
-		_box(Vector3(0.0, WALL_HEIGHT * 0.5, side * (HALF + 0.5)), Vector3(HALF * 2.0, WALL_HEIGHT, 1.0), Palette.ROCK)
-	for i in 45:
-		var size := Vector3(r.randf_range(2.0, 9.0), r.randf_range(0.6, 4.5), r.randf_range(2.0, 9.0))
-		var c := Vector3(r.randf_range(-HALF + 6.0, HALF - 6.0), size.y * 0.5, r.randf_range(-HALF + 6.0, HALF - 6.0))
-		if Vector2(c.x, c.z).length() < 10.0:
-			continue
-		_box(c, size, Palette.ROCK if r.randf() < 0.7 else Palette.ROCK_DARK)
-		platforms.append([c + Vector3(0.0, size.y * 0.5, 0.0), size])
+	rules = LevelGenerator.complete_rules({})
+	Hooks.emit("level.rules", {"rules": rules})
+	rules = LevelGenerator.complete_rules(rules)
+	var pieces := Content.level_piece_list()
+	if pieces.is_empty():
+		pieces = LevelBuiltinPieces.all()
+	layout = LevelGenerator.generate(run_seed, pieces, rules)
+	map_half = layout.map_half()
+	outer_half = layout.outer_half()
+	target_rect = layout.target_rect
+	spawn_rect = layout.spawn_rect
+	_build_collision()
+	_build_height_map()
 	if _visuals:
-		# Bioluminescent crystals: light comes from emissive materials, not from real lights.
-		for i in 30:
-			var h := r.randf_range(1.0, 4.0)
-			var p := Vector3(r.randf_range(-HALF + 2.0, HALF - 2.0), h * 0.5, r.randf_range(-HALF + 2.0, HALF - 2.0))
-			_glow_pillar(p, Vector3(0.25, h, 0.25), Palette.FAUNA if r.randf() < 0.6 else Palette.FAUNA_ALT)
+		_build_visuals(pieces, run_seed)
 		_environment()
 
 
+## Centre of the target site on the ground.
+func target_center() -> Vector3:
+	var c := target_rect.get_center()
+	return Vector3(c.x, 0.0, c.y)
+
+
 func player_spawn_point(r: RandomNumberGenerator) -> Vector3:
+	# Test switch (--test-spawn=X,Z): players appear there (a place outside the map shows the warning).
+	if Net.has_arg("test-spawn"):
+		var at := Net.arg("test-spawn").split(",")
+		return Vector3(float(at[0]), height_at(float(at[0]), float(at[1])) + 0.1, float(at[1]))
 	return Vector3(r.randf_range(-4.0, 4.0), 0.1, r.randf_range(-4.0, 4.0))
 
 
-## Ground or platform top; a third of chests go up on platforms ("secrets on height").
+## Ground or platform top; a third of chests go up on platforms ("secrets on height"). Never in water, on a
+## prop or a steep slope, nor on the target site.
 func chest_point(r: RandomNumberGenerator) -> Vector3:
 	if not platforms.is_empty() and r.randf() < 0.35:
 		var pl: Array = platforms[r.randi() % platforms.size()]
-		return pl[0]
-	return Vector3(r.randf_range(-HALF + 5.0, HALF - 5.0), 0.0, r.randf_range(-HALF + 5.0, HALF - 5.0))
+		if not layout.is_water(pl[0].x, pl[0].z, 1.0):
+			return pl[0]
+	var p := Vector3.ZERO
+	for attempt in 40:
+		var x := r.randf_range(-map_half + 5.0, map_half - 5.0)
+		var z := r.randf_range(-map_half + 5.0, map_half - 5.0)
+		p = Vector3(x, layout.terrain_at(x, z), z)
+		if _chest_spot_ok(p):
+			break
+	return p
 
 
-## Surface height under (x, z); WALL_HEIGHT outside the level.
+## Surface height under (x, z); WALL_HEIGHT outside the generated square.
 func height_at(x: float, z: float) -> float:
-	var cx := floori((x + HALF) / HCELL)
-	var cz := floori((z + HALF) / HCELL)
-	if cx < 0 or cz < 0 or cx >= HSIZE or cz >= HSIZE:
+	var cx := floori((x + outer_half) / HCELL)
+	var cz := floori((z + outer_half) / HCELL)
+	if cx < 0 or cz < 0 or cx >= _hsize or cz >= _hsize:
 		return WALL_HEIGHT
-	return heights[cz * HSIZE + cx]
+	return heights[cz * _hsize + cx]
+
+
+## True where (x, z) is under water (a pond, the river). Ground enemies and chests are kept out of it.
+func is_water(x: float, z: float, margin: float = 0.0) -> bool:
+	return layout.is_water(x, z, margin)
+
+
+## True where the ground is under water, cheaply (ground enemies are kept out of it).
+func is_wet(x: float, z: float) -> bool:
+	return layout.is_water(x, z)
+
+
+## How far p is past the border of the playable map, metres; 0 inside it.
+func distance_outside(p: Vector3) -> float:
+	return Vector2(maxf(absf(p.x) - map_half, 0.0), maxf(absf(p.z) - map_half, 0.0)).length()
 
 
 func clamp_inside(p: Vector3, margin: float = 3.0) -> Vector3:
-	return Vector3(clampf(p.x, -HALF + margin, HALF - margin), p.y, clampf(p.z, -HALF + margin, HALF - margin))
+	return Vector3(clampf(p.x, -map_half + margin, map_half - margin), p.y, clampf(p.z, -map_half + margin, map_half - margin))
 
 
-func _box(center: Vector3, size: Vector3, color: Color) -> void:
-	_rasterize(center, size)
+## Client: follows the local player: thickens the fog the further it is past the border, and streams the
+## grass and the other scatter in round it.
+func update_local(p: Vector3, delta: float) -> void:
+	update_outside(distance_outside(p), delta)
+	if _scatter:
+		_scatter.follow(p)
+
+
+## Client: closes the haze in the further the local player is past the border (`outside` metres), smoothly.
+func update_outside(outside: float, delta: float) -> void:
+	if _env == null:
+		return
+	var want := LevelNoise.smooth(0.0, FOG_FADE_DISTANCE, outside)
+	_fog_amount = lerpf(_fog_amount, want, 1.0 - exp(-FOG_FOLLOW * delta))
+	_env.fog_depth_end = lerpf(FOG_END, FOG_LOST_END, sqrt(_fog_amount))
+	_env.fog_depth_begin = lerpf(FOG_BEGIN, FOG_LOST_BEGIN, _fog_amount)
+	_env.fog_density = lerpf(FOG_MAX, 1.0, _fog_amount)
+	_env.fog_light_color = FOG_COLOR.lerp(FOG_COLOR_LOST, _fog_amount)
+	_env.fog_sky_affect = lerpf(0.5, 1.0, _fog_amount)
+
+
+## Client, for tests and screenshots: builds all the scatter round a point at once, instead of over frames.
+func fill_scatter(p: Vector3) -> void:
+	if _scatter:
+		_scatter.fill(p)
+
+
+## Number of scatter instances alive (grass, flowers, bushes, pebbles, debris).
+func scatter_count() -> int:
+	return _scatter.instance_count() if _scatter else 0
+
+
+func _chest_spot_ok(p: Vector3) -> bool:
+	if target_rect.grow(3.0).has_point(Vector2(p.x, p.z)):
+		return false
+	if height_at(p.x, p.z) > p.y + 0.05 or layout.is_water(p.x, p.z, 1.0):
+		return false
+	return absf(layout.terrain_at(p.x + 1.0, p.z) - p.y) < 0.7 and absf(layout.terrain_at(p.x, p.z + 1.0) - p.y) < 0.7
+
+
+# --- Collision and height map -------------------------------------------------
+
+## The terrain as trimesh chunks, the box props, and the invisible wall round the generated square.
+func _build_collision() -> void:
+	var side := outer_half * 2.0
+	var wall_mid := (WALL_BODY_HEIGHT - WALL_DEPTH) * 0.5
+	var wall_h := WALL_BODY_HEIGHT + WALL_DEPTH
+	for side_sign in [-1.0, 1.0]:
+		_static_box(Vector3(side_sign * (outer_half + 1.0), wall_mid, 0.0), Vector3(2.0, wall_h, side + 4.0))
+		_static_box(Vector3(0.0, wall_mid, side_sign * (outer_half + 1.0)), Vector3(side + 4.0, wall_h, 2.0))
+	var n := layout.samples()
+	var quads := n - 1
+	for cz in range(0, quads, CHUNK):
+		for cx in range(0, quads, CHUNK):
+			add_child(_terrain_body(cx, cz, mini(CHUNK, quads - cx), mini(CHUNK, quads - cz), n))
+	for b: Array in layout.boxes:
+		var size := Vector3(b[3], b[4], b[5])
+		_static_box(Vector3(b[0], b[1], b[2]), size)
+		if absf(b[0]) < map_half and absf(b[2]) < map_half and size.x >= 2.5 and size.z >= 2.5 and size.y <= 8.0:
+			platforms.append([Vector3(b[0], b[1] + size.y * 0.5, b[2]), size])
+
+
+## A chunk of terrain (w x d metre squares from sample (gx0, gz0)) as a trimesh. The body sits at the chunk's
+## lowest corner. Each square is cut along its (x0, z0) - (x1, z1) diagonal, the same way the visuals, the
+## Blender models and the enemies' height map read it.
+func _terrain_body(gx0: int, gz0: int, w: int, d: int, n: int) -> StaticBody3D:
+	var t := layout.terrain
+	var faces := PackedVector3Array()
+	faces.resize(w * d * 6)
+	var f := 0
+	for j in d:
+		for i in w:
+			var k := (gz0 + j) * n + gx0 + i
+			var a := Vector3(i, t[k], j)
+			var b := Vector3(i + 1, t[k + 1], j)
+			var c := Vector3(i, t[k + n], j + 1)
+			var e := Vector3(i + 1, t[k + n + 1], j + 1)
+			faces[f] = a
+			faces[f + 1] = b
+			faces[f + 2] = e
+			faces[f + 3] = a
+			faces[f + 4] = e
+			faces[f + 5] = c
+			f += 6
+	var shape := ConcavePolygonShape3D.new()
+	shape.backface_collision = true
+	shape.set_faces(faces)
+	var body := StaticBody3D.new()
+	body.position = Vector3(-outer_half + gx0, 0.0, -outer_half + gz0)
+	body.collision_layer = 1
+	body.collision_mask = 0
+	var cs := CollisionShape3D.new()
+	cs.shape = shape
+	body.add_child(cs)
+	return body
+
+
+func _static_box(center: Vector3, size: Vector3) -> StaticBody3D:
 	var body := StaticBody3D.new()
 	body.position = center
 	body.collision_layer = 1
@@ -79,65 +263,244 @@ func _box(center: Vector3, size: Vector3, color: Color) -> void:
 	box.size = size
 	shape.shape = box
 	body.add_child(shape)
-	if _visuals:
-		var mesh := MeshInstance3D.new()
-		var bm := BoxMesh.new()
-		bm.size = size
-		mesh.mesh = bm
-		mesh.material_override = Palette.level(color)
-		body.add_child(mesh)
 	add_child(body)
+	return body
 
 
-## Writes the box top into every height cell whose centre lies inside the box footprint.
+## The enemies' height map: the terrain read exactly as the collision triangles, then the props on top.
+func _build_height_map() -> void:
+	_hsize = int(outer_half * 2.0 / HCELL)
+	heights.resize(_hsize * _hsize)
+	heights.fill(0.0)
+	var t := layout.terrain
+	var n := layout.samples()
+	var per := int(1.0 / HCELL)
+	for j in n - 1:
+		for i in n - 1:
+			var k := j * n + i
+			var h00 := t[k]
+			var h10 := t[k + 1]
+			var h01 := t[k + n]
+			var h11 := t[k + n + 1]
+			for dz in per:
+				var fz := (dz + 0.5) / per
+				var row := (j * per + dz) * _hsize + i * per
+				for dx in per:
+					heights[row + dx] = LevelGenerator.triangle_height(h00, h10, h01, h11, (dx + 0.5) / per, fz)
+	for b: Array in layout.boxes:
+		_rasterize(Vector3(b[0], b[1], b[2]), Vector3(b[3], b[4], b[5]))
+
+
+## Writes the box top into every height cell whose centre lies inside the box footprint (where it is higher).
 func _rasterize(center: Vector3, size: Vector3) -> void:
 	var top := center.y + size.y * 0.5
-	var x0 := maxi(ceili((center.x - size.x * 0.5 + HALF) / HCELL - 0.5), 0)
-	var x1 := mini(floori((center.x + size.x * 0.5 + HALF) / HCELL - 0.5), HSIZE - 1)
-	var z0 := maxi(ceili((center.z - size.z * 0.5 + HALF) / HCELL - 0.5), 0)
-	var z1 := mini(floori((center.z + size.z * 0.5 + HALF) / HCELL - 0.5), HSIZE - 1)
+	var x0 := maxi(ceili((center.x - size.x * 0.5 + outer_half) / HCELL - 0.5), 0)
+	var x1 := mini(floori((center.x + size.x * 0.5 + outer_half) / HCELL - 0.5), _hsize - 1)
+	var z0 := maxi(ceili((center.z - size.z * 0.5 + outer_half) / HCELL - 0.5), 0)
+	var z1 := mini(floori((center.z + size.z * 0.5 + outer_half) / HCELL - 0.5), _hsize - 1)
 	for z in range(z0, z1 + 1):
 		for x in range(x0, x1 + 1):
-			var k := z * HSIZE + x
+			var k := z * _hsize + x
 			heights[k] = maxf(heights[k], top)
 
 
-func _glow_pillar(center: Vector3, size: Vector3, color: Color) -> void:
-	var mesh := MeshInstance3D.new()
-	var prism := PrismMesh.new()
-	prism.size = size
-	mesh.mesh = prism
-	mesh.position = center
-	mesh.material_override = Palette.glow(color, 2.5)
-	add_child(mesh)
+# --- Visuals (clients) ------------------------------------------------------------
+
+func _build_visuals(pieces: Array[LevelPieceDef], run_seed: int) -> void:
+	_view = TerrainView.new()
+	_view.name = "Terrain"
+	add_child(_view)
+	_view.build(layout)
+	var by_id: Dictionary = {}
+	for p in pieces:
+		by_id[p.id] = p
+	for pl: Dictionary in layout.placements:
+		if pl.kind != "piece":
+			continue
+		var piece: LevelPieceDef = by_id.get(pl.id, LevelBuiltinPieces.flat())
+		_piece_visual(piece, pl)
+	_target_marker()
+	_scatter = LevelScatter.new()
+	_scatter.name = "Scatter"
+	add_child(_scatter)
+	_scatter.setup(layout, _view, run_seed)
+	if _far_scenery():
+		_vista = LevelVista.new()
+		_vista.name = "Vista"
+		add_child(_vista)
+		_vista.build(run_seed, outer_half)
 
 
+## What stands on a piece: its model, turned and lifted onto the relief (a `terrain` node in it is ignored);
+## without a model, its props drawn as plain boxes. When the river or a crater took the piece's props
+## (`props` false, and its boxes are gone) its props model is left out, so what is seen is what collides.
+func _piece_visual(piece: LevelPieceDef, pl: Dictionary) -> void:
+	var center: Vector3 = pl.center
+	var lift := Vector3(0.0, pl.lift, 0.0)
+	var scene := _scene_of(piece)
+	if scene:
+		var node := scene.instantiate() as Node3D
+		node.position = center + lift
+		node.rotation.y = int(pl.rot) * LevelPieceDef.QUARTER
+		add_child(node)
+		var ground := node.find_child("terrain", true, false)
+		if ground:
+			ground.free()
+		if not pl.props:
+			for child in node.get_children():
+				if not String(child.name).ends_with("_decor"):
+					child.free()
+		return
+	if not pl.props:
+		return
+	var color := STRUCTURE_COLOR if piece.has_tag(LevelPieceDef.TAG_STRUCTURE) else ROCK_COLOR
+	for b: Array in piece.rotated_boxes(pl.rot):
+		var box := MeshInstance3D.new()
+		var bm := BoxMesh.new()
+		bm.size = Vector3(b[3], b[4], b[5])
+		box.mesh = bm
+		box.material_override = Palette.level(color)
+		box.position = center + lift + Vector3(b[0], b[1], b[2])
+		add_child(box)
+
+
+## The piece's .glb as a scene, loaded once; null when it has none or the file cannot be loaded.
+func _scene_of(piece: LevelPieceDef) -> PackedScene:
+	if piece.glb == "":
+		return null
+	if not _scenes.has(piece.glb):
+		var scene: PackedScene = null
+		if ResourceLoader.exists(piece.glb):
+			scene = load(piece.glb) as PackedScene
+		if scene == null:
+			push_warning("[level] no model %s for piece %s" % [piece.glb, piece.id])
+		_scenes[piece.glb] = scene
+	return _scenes[piece.glb]
+
+
+## Placeholder of the cannon target: a glowing square outline and pad on the ground, and a beam of light.
+func _target_marker() -> void:
+	if target_rect.size == Vector2.ZERO:
+		return
+	var root := Node3D.new()
+	root.name = "TargetMarker"
+	root.position = target_center()
+	add_child(root)
+	var side := target_rect.size.x - TARGET_MARKER_INSET * 2.0
+	var pad := MeshInstance3D.new()
+	var plane := PlaneMesh.new()
+	plane.size = Vector2(side, side)
+	pad.mesh = plane
+	pad.material_override = _glass(Color(TARGET_COLOR, 0.12))
+	pad.position.y = 0.08
+	pad.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	root.add_child(pad)
+	var edge := Palette.glow(TARGET_COLOR, 3.0)
+	for dir in [Vector2.UP, Vector2.DOWN, Vector2.LEFT, Vector2.RIGHT]:
+		var strip := MeshInstance3D.new()
+		var bm := BoxMesh.new()
+		var along_x: bool = dir.y != 0.0
+		bm.size = Vector3(side if along_x else TARGET_LINE, 0.12, TARGET_LINE if along_x else side)
+		strip.mesh = bm
+		strip.material_override = edge
+		strip.position = Vector3(dir.x, 0.0, dir.y) * (side - TARGET_LINE) * 0.5 + Vector3(0.0, 0.1, 0.0)
+		strip.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		root.add_child(strip)
+	var beam := MeshInstance3D.new()
+	var cyl := CylinderMesh.new()
+	cyl.top_radius = 0.9
+	cyl.bottom_radius = 0.9
+	cyl.height = TARGET_BEAM_HEIGHT
+	cyl.radial_segments = 12
+	cyl.rings = 1
+	beam.mesh = cyl
+	beam.material_override = _glass(Color(TARGET_COLOR, 0.35))
+	beam.position.y = TARGET_BEAM_HEIGHT * 0.5
+	beam.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	root.add_child(beam)
+
+
+func _glass(color: Color) -> StandardMaterial3D:
+	var m := StandardMaterial3D.new()
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	m.cull_mode = BaseMaterial3D.CULL_DISABLED
+	m.albedo_color = color
+	return m
+
+
+## Planet 1: a pale hazy overcast sky with a world hanging in it, a low cold sun, depth haze, muted colour
+## grading, soft lighting (ambient occlusion unless switched off in the settings).
 func _environment() -> void:
-	var env := Environment.new()
-	env.background_mode = Environment.BG_COLOR
-	env.background_color = Palette.SKY
-	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	env.ambient_light_color = Palette.AMBIENT
-	env.ambient_light_energy = 0.55
-	env.tonemap_mode = Environment.TONE_MAPPER_ACES
-	env.glow_enabled = true
-	env.glow_intensity = 0.9
-	env.glow_bloom = 0.15
-	env.fog_enabled = true
-	env.fog_light_color = Palette.FOG
-	env.fog_density = 0.012
+	var sun := DirectionalLight3D.new()
+	sun.light_color = SUN_COLOR
+	sun.light_energy = SUN_ENERGY
+	sun.rotation = Vector3(deg_to_rad(SUN_PITCH), deg_to_rad(SUN_YAW), 0.0)
+	sun.shadow_enabled = true
+	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
+	sun.directional_shadow_max_distance = 140.0
+	var to_sun := sun.basis.z
+	var sky_mat := ShaderMaterial.new()
+	sky_mat.shader = preload("res://src/client/sky.gdshader")
+	sky_mat.set_shader_parameter("sun_dir", to_sun)
+	# The world in the sky stands opposite the sun's azimuth, a good way up, half lit.
+	var planet_dir := Vector3(-to_sun.z, 0.0, to_sun.x).normalized() * 0.86 + Vector3(0.0, 0.5, 0.0)
+	sky_mat.set_shader_parameter("planet_dir", planet_dir.normalized())
+	sky_mat.set_shader_parameter("planet_radius", 0.34 if _far_scenery() else 0.0)
+	var sky := Sky.new()
+	sky.sky_material = sky_mat
+	sky.radiance_size = Sky.RADIANCE_SIZE_64
+	_env = Environment.new()
+	_env.background_mode = Environment.BG_SKY
+	_env.sky = sky
+	_env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
+	_env.ambient_light_energy = 1.8
+	_env.tonemap_mode = Environment.TONE_MAPPER_AGX
+	_env.tonemap_exposure = 1.0
+	_env.fog_enabled = true
+	_env.fog_mode = Environment.FOG_MODE_DEPTH
+	_env.fog_light_color = FOG_COLOR
+	_env.fog_density = FOG_MAX
+	_env.fog_depth_begin = FOG_BEGIN
+	_env.fog_depth_end = FOG_END
+	_env.fog_depth_curve = FOG_CURVE
+	_env.fog_sky_affect = 0.5
+	_env.fog_height = 3.0
+	_env.fog_height_density = 0.012
+	_env.adjustment_enabled = true
+	_env.adjustment_saturation = 0.8
+	_env.adjustment_contrast = 0.96
+	_env.adjustment_color_correction = _cool_tint()
+	_env.glow_enabled = true
+	_env.glow_intensity = 0.7
+	_env.glow_hdr_threshold = 1.1
+	if bool(Settings.values.get("ssao", true)) and DisplayServer.get_name() != "headless":
+		_env.ssao_enabled = true
+		_env.ssao_radius = 2.5
+		_env.ssao_intensity = 2.2
+		_env.ssao_power = 1.6
+		_env.ssao_light_affect = 0.25
+	if bool(Settings.values.get("volumetric_fog", false)):
+		_env.volumetric_fog_enabled = true
+		_env.volumetric_fog_density = 0.004
+		_env.volumetric_fog_albedo = Color(0.55, 0.62, 0.7)
+		_env.volumetric_fog_length = 120.0
 	var we := WorldEnvironment.new()
-	we.environment = env
+	we.environment = _env
 	add_child(we)
-	var moon := DirectionalLight3D.new()
-	moon.light_color = Color(0.3, 0.45, 1.0)
-	moon.light_energy = 2.0
-	moon.rotation = Vector3(deg_to_rad(-55.0), deg_to_rad(35.0), 0.0)
-	add_child(moon)
-	# A warm magenta light from the other side: with the cel shading, every form gets a cold lit side
-	# and a warm one, with a hard edge between them.
-	var back := DirectionalLight3D.new()
-	back.light_color = Color(1.0, 0.35, 0.45)
-	back.light_energy = 1.3
-	back.rotation = Vector3(deg_to_rad(-40.0), deg_to_rad(215.0), 0.0)
-	add_child(back)
+	add_child(sun)
+
+
+## A colour ramp that cools the picture a little: red a bit down, blue a bit up.
+func _cool_tint() -> Texture:
+	var g := Gradient.new()
+	g.set_color(0, Color(0.0, 0.0, 0.0))
+	g.set_color(1, Color(0.93, 0.98, 1.04))
+	var t := GradientTexture1D.new()
+	t.gradient = g
+	t.width = 64
+	return t
+
+
+func _far_scenery() -> bool:
+	return bool(Settings.values.get("far_scenery", true))

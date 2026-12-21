@@ -33,6 +33,9 @@ const SLIDE_TIME := 0.7
 const SLIDE_TIME_PER_COPY := 0.25
 const ARC_RANGE := 10.0
 
+## Where the first planet's pieces live, relative to this mod.
+const LEVEL_DIR := "level/planet1"
+
 
 func _mod_init() -> void:
 	_register_stats()
@@ -43,9 +46,38 @@ func _mod_init() -> void:
 	_register_characters()
 	_register_projectiles()
 	_register_enemies()
+	_register_level()
 	# Character passive: knife kills restore a bit of mana.
 	api.on("enemy.killed", _on_enemy_killed)
 	api.on("damage.after", _on_hit)
+
+
+## The pieces of the first planet: the ones built by tools/blender/level_blocks.py (level/planet1/blocks.json),
+## or, when there are none, the built-in procedural ones, so the game always has a level to run on. A planet
+## needs water, a structure and a megastructure: when blocks.json has none of a kind, the built-in one fills in.
+func _register_level() -> void:
+	api.level_scatter(LEVEL_DIR + "/scatter")
+	api.level_vista(LEVEL_DIR + "/vista")
+	if api.level_blocks(LEVEL_DIR) == 0:
+		api.log("no pieces in %s, using the built-in ones" % LEVEL_DIR)
+		for def in LevelBuiltinPieces.all():
+			Content.register_level_piece(def)
+		return
+	var has := {"water": false, "structure": false, "mega": false}
+	for def in Content.level_piece_list():
+		has.water = has.water or def.has_water() or def.has_tag(LevelPieceDef.TAG_WATER)
+		has.mega = has.mega or def.is_mega()
+		has.structure = has.structure or (def.is_structure() and not def.is_mega())
+	for def in LevelBuiltinPieces.all():
+		var kind := ""
+		if def.has_water():
+			kind = "water"
+		elif def.is_mega():
+			kind = "mega"
+		elif def.has_tag(LevelPieceDef.TAG_STRUCTURE):
+			kind = "structure"
+		if kind != "" and not has[kind]:
+			Content.register_level_piece(def)
 
 
 ## The order here is the order of the character sheet.

@@ -349,7 +349,7 @@ handlers, so one of them can still revive.
 | `damage.after` | same, plus `killed`, `evaded`, `absorbed` (taken by barriers); `amount` is final, barriers' part included |
 | `enemy.spawned` | `world, enemy (slot), def_id, items` |
 | `enemy.killed` | `world, attacker, enemy, def_id, tags, position` |
-| `player.died` | `world, player, attacker` |
+| `player.died` | `world, player, attacker, cause` ("" killed in a fight, "desertion" left the map for too long) |
 | `player.revived` | `world, player, by` (the reviver, may be `none`) |
 | `item.picked` | `world, player, item, count` |
 | `ability.used` | `world, caster, ability` (id), `stacks`; after its `use`, aim: `world.ref_aim(caster)` |
@@ -362,6 +362,7 @@ handlers, so one of them can still revive.
 | `effect.tick` | `world, target, effect, stacks, damage, cancel` (damage over time) |
 | `effect.expire` | `world, target, effect`; not emitted when the body dies |
 | `barrier.add` | `world, target, type ("physical"/"magical"/"any"), amount, duration, cancel` |
+| `level.rules` | `rules`: the level's generation rules (see LevelGenerator.DEFAULT_RULES), change them before the level is built; emitted on the server and on every client, so the mod has to be `both` |
 | `projectile.hit` | `world, projectile` (id), `owner, target` (body or `{kind: "none"}` for the ground), `position, damage, splash, cancel` |
 <!-- hooks:end -->
 
