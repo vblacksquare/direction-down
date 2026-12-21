@@ -106,7 +106,13 @@ func _impact(at: Vector3, color: Color, splash: float) -> void:
 		ball.height = 0.6
 		mesh = ball
 	mi.mesh = mesh
-	var mat := Palette.glow(color, 3.0).duplicate() as StandardMaterial3D
+	# Its own material, since it fades out (the shared glow materials are cel-shaded and opaque).
+	var mat := StandardMaterial3D.new()
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mat.albedo_color = color
+	mat.emission_enabled = true
+	mat.emission = color
+	mat.emission_energy_multiplier = 3.0
 	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	mi.material_override = mat
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
