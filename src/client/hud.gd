@@ -15,7 +15,7 @@ var _center: Label
 var _hint: Label
 var _run_over_left := 0.0
 var _abilities: HFlowContainer
-## ability id -> {name, state, panel}
+## ability id -> {state, panel, fill}
 var _slots: Dictionary = {}
 var _effects_label: RichTextLabel
 
@@ -174,6 +174,16 @@ func _refresh_abilities(p: Player) -> void:
 		style.set_border_width_all(2)
 		style.set_content_margin_all(4)
 		panel.add_theme_stylebox_override("panel", style)
+		# Recharge fill behind the labels: rises from the bottom as the next charge comes back.
+		var holder := Control.new()
+		holder.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		panel.add_child(holder)
+		var fill := ColorRect.new()
+		fill.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		fill.color = Color(def.color, 0.3)
+		holder.add_child(fill)
+		fill.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		fill.anchor_top = 1.0
 		var box := VBoxContainer.new()
 		panel.add_child(box)
 		var title := _label(18)
@@ -186,7 +196,7 @@ func _refresh_abilities(p: Player) -> void:
 			label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 			box.add_child(label)
 		_abilities.add_child(panel)
-		_slots[id] = {"state": state, "panel": panel}
+		_slots[id] = {"state": state, "panel": panel, "fill": fill}
 
 
 func _update_abilities(p: Player) -> void:
@@ -201,8 +211,16 @@ func _update_abilities(p: Player) -> void:
 		if s[1] > 0.0:
 			text += "  " + tr("HUD_ABILITY_COOLDOWN") % s[1]
 		_slots[id].state.text = text
-		var ready: bool = s[0] > 0 and p.mana >= def.mana_cost
-		_slots[id].panel.modulate = Color.WHITE if ready else Color(0.5, 0.5, 0.5)
+		# Fill: how much of the next charge is back (none while all charges are there).
+		var done := 1.0 - clampf(float(s[1]) / def.cooldown, 0.0, 1.0) if s[0] < s[2] else 0.0
+		(_slots[id].fill as ColorRect).anchor_top = 1.0 - done
+		# Grey: no charges; blue: a charge but not enough mana.
+		var tint := Color.WHITE
+		if s[0] == 0:
+			tint = Color(0.5, 0.5, 0.5)
+		elif p.mana < def.mana_cost:
+			tint = Color(0.45, 0.6, 1.0)
+		_slots[id].panel.modulate = tint
 
 
 func _update_effects(p: Player) -> void:

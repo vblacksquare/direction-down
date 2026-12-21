@@ -159,6 +159,43 @@ func _use_leap(world: World, caster: Dictionary, _stacks: int) -> void:
 `motor` offers `PlayerMotor.burst(motor, direction, speed, time, hover)` for forced movement and
 `motor["invuln_time"]` for invulnerability. Texts: `ABILITY_<ID>_NAME`, `ABILITY_<ID>_DESC`.
 
+The server checks charges and mana, spends them and runs `predict` in the same input frame as the
+owning client, so the client moves at once and the server agrees. Everything else goes into `use`.
+
+### Aiming
+
+During `use` the caster aims as in the input frame that used the ability:
+
+```gdscript
+api.ability({"id": "bolt", "mana_cost": 15.0, "cooldown": 4.0, "use": _use_bolt})
+
+func _use_bolt(world: World, caster: Dictionary, stacks: int) -> void:
+	var aim := world.ref_aim(caster)  # {"origin", "dir"}: the crosshair for players, facing for enemies
+	var hit := world.aim_ray(aim.origin, aim.dir, 60.0)  # {"position", "distance", "enemy" (slot or -1), "hit"}
+	world.push_event(["arcs", aim.origin, [hit.position]])  # lightning to the point hit, for every client
+	if hit.enemy >= 0:
+		Combat.deal(world, caster, {"kind": "enemy", "id": hit.enemy}, 40.0 * stacks, "magical", 0.0)
+```
+
+`aim_ray` stops at the level and at enemies, like a pistol shot. Deal ability damage with `proc = 0`
+so it doesn't crit or trigger on-hit items.
+
+### Reacting to abilities
+
+`ability.used` runs on the server after `use`, for any ability, e.g. for an item that rewards casting:
+
+```gdscript
+api.on("ability.used", func(ctx: Dictionary) -> void:
+	var world: World = ctx.world
+	var stacks := world.ref_stacks(ctx.caster, "my_focus_ring")
+	if stacks > 0:
+		world.ref_heal(ctx.caster, 5.0 * stacks))
+```
+
+There is no `ability.before`: the owning client has already moved by the time the server would ask,
+so cancelling there would snap the player back. To block abilities, take the charges or mana away
+(or stun the player) before the frame arrives.
+
 ## Hooks
 
 All run on the server. Handlers receive one dictionary and may change it; `ctx.cancel = true` stops `.before` events.
@@ -174,6 +211,7 @@ be `{"kind": "none"}`); use `World.ref_stats/ref_stacks/ref_pos/ref_heal`.
 | `enemy.killed` | `world, attacker, enemy, def_id, tags, position` |
 | `player.died` | `world, player, attacker` |
 | `item.picked` | `world, player, item, count` |
+| `ability.used` | `world, caster, ability` (id), `stacks`; after its `use`, aim: `world.ref_aim(caster)` |
 | `stats.compute` | `stats` (mutable), `base`, `items` |
 | `difficulty.compute` | `world, time, players, value` |
 | `director.rate` | `world, rate` |
