@@ -7,6 +7,8 @@ extends RefCounted
 ##
 ## Movement uses the level height map instead of physics rays: low ledges are climbed,
 ## walls block and the enemy slides along them. Enemies far from every player think less often.
+## Ranged enemies keep their distance and fire projectiles (ProjectileWorld); flyers hold a height
+## above the ground and rise over walls.
 ## Not yet: swarms with shared pathfinding (flow fields), so enemies can still get stuck in corners.
 
 ## Neighbour grid cell, metres.
@@ -19,6 +21,20 @@ const FAR := 45.0
 const LOD_EVERY := 3
 ## Separation looks at no more than this many neighbours (keeps dense crowds linear).
 const MAX_NEIGHBORS := 8
+## Ranged enemies: how far off their preferred range they may drift, metres; how hard they circle
+## the target; how often they switch the circling direction; and how soon they look for a shot
+## again when they had none.
+const RANGE_SLACK := 1.5
+const STRAFE := 0.5
+const STRAFE_SWITCH_TICKS := 90
+const NO_SHOT_RETRY := 0.4
+## Flyers look this far ahead for walls, keep this clear of what is under them, and climb/sink
+## towards their height at these rates.
+const FLY_LOOKAHEAD := 1.5
+const FLY_CLEARANCE := 0.2
+const FLY_CLIMB_RATE := 3.0
+const FLY_MAX_CLIMB := 6.0
+const FLY_MAX_SINK := 4.0
 var world: World
 var defs: Array[EnemyDef] = []
 var type_of: Dictionary = {}  # def id -> type index (same order on server and clients)
@@ -118,7 +134,7 @@ func spawn(def_id: String, at: Vector3, item_stacks: Dictionary, hp_mult: float)
 	alive[i] = 1
 	gen[i] = (gen[i] + 1) % 256
 	etype[i] = t
-	at.y = world.level.height_at(at.x, at.z)
+	at.y = world.level.height_at(at.x, at.z) + def.fly_height
 	pos[i] = at
 	vel[i] = Vector3.ZERO
 	yaw[i] = 0.0
@@ -198,18 +214,23 @@ func step(dt: float) -> void:
 			hp[i] = minf(hp[i] + regen[i] * edt, max_hp[i])
 
 		var desired := Vector3.ZERO
+		var facing := Vector3.ZERO
 		attack_cd[i] -= edt * fx_attack[i]
 		if best_peer >= 0 and not stunned:
 			var to := target_pos - p
 			to.y = 0.0
 			var dist := to.length()
-			if dist > def.attack_range * 0.7:
-				desired = to / maxf(dist, 0.001)
-			if dist <= def.attack_range and absf(target_pos.y - p.y) < 2.0 and attack_cd[i] <= 0.0:
-				attack_cd[i] = def.attack_cooldown
-				Combat.deal(world, {"kind": "enemy", "id": i}, {"kind": "player", "id": best_peer}, def.damage, "physical")
-				if alive[i] == 0:
-					continue
+			if def.projectile != "":
+				desired = _ranged(i, def, to, dist, target_pos)
+				facing = to
+			else:
+				if dist > def.attack_range * 0.7:
+					desired = to / maxf(dist, 0.001)
+				if dist <= def.attack_range and absf(target_pos.y - p.y) < 2.0 and attack_cd[i] <= 0.0:
+					attack_cd[i] = def.attack_cooldown
+					Combat.deal(world, {"kind": "enemy", "id": i}, {"kind": "player", "id": best_peer}, def.damage, "physical")
+			if alive[i] == 0:
+				continue
 
 		var steer := Vector3.ZERO
 		var v := vel[i]
@@ -219,6 +240,11 @@ func step(dt: float) -> void:
 			steer = (desired + _separation(i, p, def.radius) * 1.5).limit_length(1.0) * speed[i] * fx_speed[i]
 		var hv := Vector2(v.x, v.z).lerp(Vector2(steer.x, steer.z), clampf(edt * 8.0, 0.0, 1.0))
 		var np := Vector3(p.x + hv.x * edt, p.y, p.z + hv.y * edt)
+		if def.fly_height > 0.0:
+			_fly(i, def, p, np, hv, edt)
+			if facing != Vector3.ZERO:
+				yaw[i] = atan2(-facing.x, -facing.z)
+			continue
 
 		# Walls: a step higher than STEP_UP blocks; try sliding along one axis.
 		var h := level.height_at(np.x, np.z)
@@ -251,8 +277,78 @@ func step(dt: float) -> void:
 			vy = 0.0
 		pos[i] = np
 		vel[i] = Vector3(hv.x, vy, hv.y)
-		if hv.length_squared() > 0.01:
+		if facing != Vector3.ZERO:
+			yaw[i] = atan2(-facing.x, -facing.z)
+		elif hv.length_squared() > 0.01:
 			yaw[i] = atan2(-hv.x, -hv.y)
+
+
+## Ranged AI: keeps its distance, circles the target and fires when it has a shot.
+## Returns the wanted move direction (length up to ~1).
+func _ranged(i: int, def: EnemyDef, to: Vector3, dist: float, target_pos: Vector3) -> Vector3:
+	var keep := def.preferred_range if def.preferred_range > 0.0 else def.attack_range * 0.7
+	var dir := to / maxf(dist, 0.001)
+	var desired := Vector3.ZERO
+	if dist > keep + RANGE_SLACK:
+		desired = dir
+	elif dist < keep - RANGE_SLACK:
+		desired = -dir
+	# Circle the target; each enemy switches direction every few seconds.
+	var side := 1.0 if (i + _step_count / STRAFE_SWITCH_TICKS) % 2 == 0 else -1.0
+	desired += Vector3(-dir.z, 0.0, dir.x) * side * STRAFE
+	if attack_cd[i] > 0.0 or dist > def.attack_range:
+		return desired
+	var t: int = world.projectiles.type_of.get(def.projectile, -1)
+	if t < 0:
+		return desired
+	var pdef := world.projectiles.defs[t]
+	var muzzle := center_of(i)
+	# Lobbed shots splash at the feet; straight ones go for the chest.
+	var aim_at := target_pos + (Vector3(0.0, 0.1, 0.0) if pdef.gravity > 0.0 else Vector3(0.0, 1.1, 0.0))
+	var v := ProjectileMotion.aim(muzzle, aim_at, pdef.speed, pdef.gravity)
+	if v == Vector3.ZERO or (pdef.gravity <= 0.0 and not _line_clear(muzzle, aim_at)):
+		# No shot from here: look again soon and close in.
+		attack_cd[i] = NO_SHOT_RETRY
+		return dir + desired * 0.5
+	if def.spread > 0.0:
+		var rng := world.rng
+		var s := deg_to_rad(def.spread)
+		v = v.rotated(Vector3.UP, rng.randf_range(-s, s))
+		v = v.rotated(Vector3(-dir.z, 0.0, dir.x), rng.randf_range(-s, s) * 0.5)
+	attack_cd[i] = def.attack_cooldown
+	world.projectiles.spawn(def.projectile, {"kind": "enemy", "id": i}, muzzle, v, def.damage)
+	return desired
+
+
+## Nothing of the level between the two points (sampled every metre).
+func _line_clear(a: Vector3, b: Vector3) -> bool:
+	var n := ceili(a.distance_to(b))
+	var level := world.level
+	for k in range(1, n):
+		var q := a.lerp(b, float(k) / n)
+		if level.height_at(q.x, q.z) > q.y:
+			return false
+	return true
+
+
+## Flying movement: holds fly_height above the ground ahead, rises over walls, never falls.
+func _fly(i: int, def: EnemyDef, p: Vector3, np: Vector3, hv: Vector2, dt: float) -> void:
+	var level := world.level
+	var ground := level.height_at(np.x, np.z)
+	if hv.length_squared() > 0.01:
+		var ahead := Vector2(np.x, np.z) + hv.normalized() * FLY_LOOKAHEAD
+		ground = maxf(ground, level.height_at(ahead.x, ahead.y))
+	# A wall higher than the flyer blocks it until it has climbed.
+	if level.height_at(np.x, np.z) > p.y - FLY_CLEARANCE:
+		np.x = p.x
+		np.z = p.z
+		hv = Vector2.ZERO
+	var vy := clampf((ground + def.fly_height - p.y) * FLY_CLIMB_RATE, -FLY_MAX_SINK, FLY_MAX_CLIMB)
+	np.y = p.y + vy * dt
+	pos[i] = np
+	vel[i] = Vector3(hv.x, vy, hv.y)
+	if hv.length_squared() > 0.01:
+		yaw[i] = atan2(-hv.x, -hv.y)
 
 
 func add_effect(i: int, e: int, time: float, stacks: int, power: float, source: int) -> void:

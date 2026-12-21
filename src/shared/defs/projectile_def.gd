@@ -1,0 +1,38 @@
+class_name ProjectileDef
+extends RefCounted
+## A projectile: a shot that flies for a while instead of hitting at once (enemy acid, energy bolts).
+## Pure data. The server simulates it and deals the damage; clients only draw it.
+
+var id := ""
+## Launch speed, m/s.
+var speed := 20.0
+## Downward acceleration, m/s². 0 flies straight; above 0 the shooter lobs it in an arc.
+var gravity := 0.0
+## Hit radius, metres (also the drawn size).
+var radius := 0.2
+## Seconds before it vanishes on its own.
+var life := 3.0
+var damage_type := "physical"
+## Status effect applied on hit ("" for none), its stacks and duration (< 0 = the effect's default).
+var effect := ""
+var effect_stacks := 1
+var effect_duration := -1.0
+## > 0: hitting the ground (or a body) bursts and hurts everything in this radius, metres.
+var splash_radius := 0.0
+var color := Color(1.0, 0.5, 0.15)
+var mod_id := ""
+
+
+func _init(d: Dictionary = {}, p_mod_id: String = "") -> void:
+	id = str(d.get("id", ""))
+	speed = float(d.get("speed", speed))
+	gravity = float(d.get("gravity", gravity))
+	radius = float(d.get("radius", radius))
+	life = float(d.get("life", life))
+	damage_type = str(d.get("damage_type", damage_type))
+	effect = str(d.get("effect", effect))
+	effect_stacks = int(d.get("effect_stacks", effect_stacks))
+	effect_duration = float(d.get("effect_duration", effect_duration))
+	splash_radius = float(d.get("splash_radius", splash_radius))
+	color = d.get("color", color)
+	mod_id = p_mod_id

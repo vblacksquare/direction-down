@@ -23,6 +23,7 @@ godot --headless --path . -- --connect=127.0.0.1:27015 --bot
 
 Other arguments (after `--`): `--seed=N`, `--max-players=N`, `--max-enemies=N`, `--quit-after-sec=N`
 (prints a `[report]` line and exits), `--mods-dir=PATH`, `--test-enemy-item=ITEM_ID` (every enemy gets this item),
+`--test-enemy=ID,ID` (the director spawns only these enemy types),
 `--config=PATH` (server modpack, see the modding guide), `--mods-cfg=PATH`, `--mod-set=id,id`,
 `--accept-mods` (bot downloads the server's mods), `--mods-api=URL` (instead of the GitHub API),
 `--menu=mods` (open the mods menu).
@@ -66,7 +67,7 @@ the same run gets their items, gold, health, mana and position back. The server 
 | --- | --- |
 | `src/autoload/` | `Net` (args, ENet, handshake), `Hooks` (event bus), `Content` (registry), `Mods` (loader) |
 | `src/shared/` | Code used by server and client: stat calculation, player movement, mod API, content definitions |
-| `src/server/` | Server-only: `EnemyWorld` (enemies in packed arrays), `Director` (spawns), `Combat` (damage pipeline), `Effects` (status effects) |
+| `src/server/` | Server-only: `EnemyWorld` (enemies in packed arrays), `ProjectileWorld` (enemy and item shots), `Director` (spawns), `Combat` (damage pipeline), `Effects` (status effects) |
 | `src/game/` | `World` (one match, carries the RPCs), `Player`, `Level` |
 | `src/client/` | Menu, HUD, enemy rendering (MultiMesh), effects, input bindings |
 | `mods/core/` | The base game, registered as a built-in mod |

@@ -9,6 +9,7 @@ var items: Dictionary = {}     # id -> ItemDef
 var enemies: Dictionary = {}   # id -> EnemyDef
 var effects: Dictionary = {}   # id -> EffectDef
 var abilities: Dictionary = {} # id -> AbilityDef
+var projectiles: Dictionary = {} # id -> ProjectileDef
 
 
 func register_stat(def: StatDef) -> void:
@@ -35,6 +36,10 @@ func register_ability(def: AbilityDef) -> void:
 	abilities[def.id] = def
 
 
+func register_projectile(def: ProjectileDef) -> void:
+	projectiles[def.id] = def
+
+
 func items_of_rarity(rarity: String) -> Array:
 	var out: Array = []
 	for def: ItemDef in items.values():
@@ -55,3 +60,4 @@ func clear() -> void:
 	enemies.clear()
 	effects.clear()
 	abilities.clear()
+	projectiles.clear()

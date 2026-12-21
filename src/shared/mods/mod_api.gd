@@ -46,6 +46,12 @@ func ability(d: Dictionary) -> AbilityDef:
 	return def
 
 
+func projectile(d: Dictionary) -> ProjectileDef:
+	var def := ProjectileDef.new(d, mod.id)
+	Content.register_projectile(def)
+	return def
+
+
 ## Subscribes to a game hook. See docs/modding.md for the list of hooks and their context keys.
 func on(event: String, handler: Callable, priority: int = 0) -> void:
 	Hooks.on(event, handler, priority)
