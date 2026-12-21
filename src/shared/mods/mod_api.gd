@@ -34,6 +34,18 @@ func enemy(d: Dictionary) -> EnemyDef:
 	return def
 
 
+func effect(d: Dictionary) -> EffectDef:
+	var def := EffectDef.new(d, mod.id)
+	Content.register_effect(def)
+	return def
+
+
+func ability(d: Dictionary) -> AbilityDef:
+	var def := AbilityDef.new(d, mod.id)
+	Content.register_ability(def)
+	return def
+
+
 ## Subscribes to a game hook. See docs/modding.md for the list of hooks and their context keys.
 func on(event: String, handler: Callable, priority: int = 0) -> void:
 	Hooks.on(event, handler, priority)

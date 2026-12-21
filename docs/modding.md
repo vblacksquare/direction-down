@@ -64,16 +64,76 @@ are stored in `user://mods.cfg` (`[mods] order=[...] disabled=[...]`); `core` al
 | --- | --- |
 | `api.stat({...})` | Stat: `id`, `default`, `min`, `max`, `percent` |
 | `api.rarity({...})` | Rarity: `id`, `color`, `weight` |
-| `api.item({...})` | Item: `id`, `rarity`, `stats` (value per copy), `enemy_allowed` |
-| `api.enemy({...})` | Enemy: `id`, `health`, `speed`, `damage`, `attack_range`, `attack_cooldown`, `radius`, `height`, `cost`, `gold`, `min_difficulty`, `weight`, `color` |
+| `api.item({...})` | Item: `id`, `rarity`, `stats` (value per copy), `enemy_allowed`, `ability` (id of the ability it grants) |
+| `api.enemy({...})` | Enemy: `id`, `health`, `speed`, `damage`, `attack_range`, `attack_cooldown`, `radius`, `height`, `cost`, `gold`, `min_difficulty`, `weight`, `color`, `control_resist` |
+| `api.effect({...})` | Status effect, see below |
+| `api.ability({...})` | Active ability, see below |
 | `api.on(event, callable, priority)` | Hook handler; lower priority runs first |
 
 Registering an existing id replaces it.
 
+## Status effects
+
+```gdscript
+api.effect({"id": "frostbite", "color": Color(0.6, 0.9, 1.0), "duration": 4.0, "max_stacks": 3,
+	"control": true, "move_speed_pct": -15.0, "damage_per_second": 1.0, "damage_type": "magical"})
+```
+
+| Field | Meaning (strengths are per stack) |
+| --- | --- |
+| `duration` | Default duration, seconds. Applying again adds a stack and refreshes the timer |
+| `max_stacks` | Stack cap, up to 255 |
+| `control` | Crowd control: the target's `control_resist` stat (percent) shortens it |
+| `damage_per_second`, `damage_type` | Damage over time, ticked twice a second |
+| `move_speed_pct`, `attack_speed_pct` | Negative slows down |
+| `armor` | Added armor; negative breaks it |
+| `stuns` | No movement, attacks or abilities |
+| `color`, `priority` | Tint of an affected enemy; the highest priority wins |
+
+The name is `EFFECT_<ID>_NAME`. Apply from a hook on the server:
+
+```gdscript
+Effects.apply(world, attacker, target, "frostbite")  # optional: duration, power, stacks
+Effects.stacks(world, target, "frostbite")
+```
+
+`power` multiplies damage over time. Base effects: `burn`, `poison`, `bleed`, `slow`, `freeze`,
+`stun`, `armor_break`. At most 63 effects can be registered.
+
+## Abilities
+
+An ability comes from an item; players bind each one to a key (defaults: Q, F, C, V, 1–9).
+Enemies don't use abilities yet, so give such items `"enemy_allowed": false`.
+
+```gdscript
+api.ability({"id": "leap", "mana_cost": 12.0, "cooldown": 6.0, "predict": _predict_leap, "use": _use_leap})
+api.item({"id": "leap_boots", "rarity": "green", "ability": "leap", "enemy_allowed": false})
+
+# Server and owning client: movement only.
+func _predict_leap(motor: Dictionary, frame: Array, _stats: Dictionary, _stacks: int) -> void:
+	PlayerMotor.burst(motor, PlayerMotor.move_direction(frame), 20.0, 0.3)
+
+# Server only: damage, effects, spawns.
+func _use_leap(world: World, caster: Dictionary, _stacks: int) -> void:
+	pass
+```
+
+| Field | Meaning |
+| --- | --- |
+| `mana_cost`, `cooldown` | Cooldown restores one charge |
+| `charges`, `charges_per_extra_copy` | Base charges and extra ones per item copy after the first |
+| `predict` | `func(motor, frame, stats, stacks)`. Runs on both sides, so it may only read its arguments and change `motor` |
+| `use` | `func(world, caster, stacks)`, server only |
+| `color` | HUD frame and use effect |
+
+`motor` offers `PlayerMotor.burst(motor, direction, speed, time, hover)` for forced movement and
+`motor["invuln_time"]` for invulnerability. Texts: `ABILITY_<ID>_NAME`, `ABILITY_<ID>_DESC`.
+
 ## Hooks
 
 All run on the server. Handlers receive one dictionary and may change it; `ctx.cancel = true` stops `.before` events.
-Bodies are referenced as `{"kind": "player" | "enemy", "id": int}`; use `World.ref_stats/ref_stacks/ref_pos/ref_heal`.
+Bodies are referenced as `{"kind": "player" | "enemy", "id": int}` (an attacker or effect source may also
+be `{"kind": "none"}`); use `World.ref_stats/ref_stacks/ref_pos/ref_heal`.
 
 | Event | Context |
 | --- | --- |
@@ -88,6 +148,9 @@ Bodies are referenced as `{"kind": "player" | "enemy", "id": int}`; use `World.r
 | `director.rate` | `world, rate` |
 | `director.spawn` | `world, enemy, position, items, hp_mult, cancel` |
 | `chest.roll` | `world, tier, rarities` (weights), `item` (set to force) |
+| `effect.apply` | `world, source, target, effect, duration, power, stacks, cancel` |
+| `effect.tick` | `world, target, effect, stacks, damage, cancel` (damage over time) |
+| `effect.expire` | `world, target, effect`; not emitted when the body dies |
 
 `proc > 0` marks a real attack (can crit and trigger on-hit items). Deal extra damage from item effects with
 `Combat.deal(world, attacker, target, amount, type, 0.0)` so effects don't trigger each other forever.

@@ -49,5 +49,34 @@
 	"ITEM_BLOOD_CIRCUIT_DESC": "+10% вампиризма от любого урона за копию.",
 	"ITEM_BLOOD_CIRCUIT_LORE": "Чужая кровь — тоже топливо.",
 
+	"ITEM_DASH_ACCELERATOR_NAME": "Рывковый ускоритель",
+	"ITEM_DASH_ACCELERATOR_DESC": "Активка: рывок за ману. +1 заряд за копию.",
+	"ITEM_DASH_ACCELERATOR_LORE": "Инструкция советует не включать его лицом к стене.",
+	"ITEM_KNEE_PADS_NAME": "Скользящие наколенники",
+	"ITEM_KNEE_PADS_DESC": "Активка: подкат с неуязвимостью. Каждая копия удлиняет его.",
+	"ITEM_KNEE_PADS_LORE": "Полируются о чужую планету до зеркального блеска.",
+	"ITEM_INCENDIARY_ROUNDS_NAME": "Зажигательные патроны",
+	"ITEM_INCENDIARY_ROUNDS_DESC": "10% шанс поджечь. +10% шанса и урона горения за копию.",
+	"ITEM_INCENDIARY_ROUNDS_LORE": "Местная фауна светится и без огня. С огнём — ярче.",
+	"ITEM_CHAIN_DISCHARGER_NAME": "Цепной разрядник",
+	"ITEM_CHAIN_DISCHARGER_DESC": "15% шанс при попадании ударить молнией по 3 ближайшим врагам. +2 цели за копию.",
+	"ITEM_CHAIN_DISCHARGER_LORE": "Заземление в комплект не входило.",
+
+	"ABILITY_DASH_NAME": "Рывок",
+	"ABILITY_DASH_DESC": "Мгновенный бросок в сторону движения.",
+	"ABILITY_SLIDE_NAME": "Подкат",
+	"ABILITY_SLIDE_DESC": "Скольжение, во время которого вас нельзя ранить.",
+
+	"EFFECT_BURN_NAME": "Горение",
+	"EFFECT_POISON_NAME": "Яд",
+	"EFFECT_BLEED_NAME": "Кровотечение",
+	"EFFECT_SLOW_NAME": "Замедление",
+	"EFFECT_FREEZE_NAME": "Заморозка",
+	"EFFECT_STUN_NAME": "Оглушение",
+	"EFFECT_ARMOR_BREAK_NAME": "Пробитая броня",
+
+	"HUD_ABILITY_COST": "%d маны",
+	"HUD_ABILITY_COOLDOWN": "%.1f с",
+
 	"ENEMY_CRAWLER": "Ползун"
 }

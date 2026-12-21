@@ -21,6 +21,7 @@ var _visuals := true
 var _defs: Array[EnemyDef] = []
 var _layers: Array[MultiMeshInstance3D] = []
 var _flash: Dictionary = {}  # slot -> seconds left
+var _effects: Dictionary = {}  # slot -> [gen, effect index]
 
 static var _shader: Shader
 
@@ -95,6 +96,13 @@ func _progress(c: Array, now: float) -> float:
 	return clampf((now - float(c[7])) / float(c[8]), 0.0, 1.0 if _paused else MAX_OVERSHOOT)
 
 
+## Replaces the tinted enemies (EnemyWorld.encode_effects).
+func set_effects(b: PackedByteArray) -> void:
+	_effects.clear()
+	for o in range(0, b.size() - 3, 4):
+		_effects[b.decode_u16(o)] = [b[o + 2], b[o + 3]]
+
+
 func flash(slot: int) -> void:
 	_flash[slot] = FLASH_TIME
 
@@ -124,7 +132,12 @@ func _process(delta: float) -> void:
 			mm.instance_count = mm.instance_count * 2
 		var def := _defs[t]
 		mm.set_instance_transform(n, Transform3D(Basis(Vector3.UP, y), p + Vector3(0.0, def.height * 0.5, 0.0)))
-		mm.set_instance_color(n, Color(4.0, 4.0, 4.0) if _flash.has(slot) else def.color)
+		var color := def.color
+		var fx: Variant = _effects.get(slot)
+		if fx != null and fx[0] == c[0]:
+			# Brighter than the body so the tint reads through the glow, with a slow pulse.
+			color = Effects.defs()[fx[1]].color * (1.8 + 0.6 * sin(now * 12.0 + slot))
+		mm.set_instance_color(n, Color(4.0, 4.0, 4.0) if _flash.has(slot) else color)
 		counts[t] = n + 1
 	for t in _layers.size():
 		_layers[t].multimesh.visible_instance_count = counts[t]

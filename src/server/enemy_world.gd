@@ -40,6 +40,19 @@ var regen := PackedFloat32Array()
 var lod_dt := PackedFloat32Array()
 var stats: Array[Dictionary] = []
 var items: Array[Dictionary] = []
+## Status effects. fx_mask has bit e set while effect e is active on the enemy; the per-effect
+## arrays are indexed by i * _fx_n + e. The other fx_* arrays cache what the mask adds up to.
+var fx_mask := PackedInt64Array()
+var fx_time := PackedFloat32Array()
+var fx_power := PackedFloat32Array()
+var fx_stacks := PackedByteArray()
+var fx_source := PackedInt64Array()
+var fx_speed := PackedFloat32Array()
+var fx_attack := PackedFloat32Array()
+var fx_armor := PackedFloat32Array()
+var fx_stun := PackedByteArray()
+var fx_dot_timer := PackedFloat32Array()
+var _fx_n := 0
 var _free: Array[int] = []
 var _grid_w := 0
 ## Neighbour grid as linked lists: _head[cell] -> first enemy, _next[enemy] -> next in that cell.
@@ -55,6 +68,7 @@ func _init(p_world: World) -> void:
 		type_of[defs[i].id] = i
 	_grid_w = int(Level.HALF * 2.0 / CELL) + 1
 	_head.resize(_grid_w * _grid_w)
+	_fx_n = Effects.defs().size()
 
 
 ## Enemy types in a stable order, identical wherever the same mods are loaded.
@@ -89,6 +103,16 @@ func spawn(def_id: String, at: Vector3, item_stacks: Dictionary, hp_mult: float)
 		lod_dt.append(0.0)
 		stats.append({})
 		items.append({})
+		fx_mask.append(0)
+		fx_speed.append(1.0)
+		fx_attack.append(1.0)
+		fx_armor.append(0.0)
+		fx_stun.append(0)
+		fx_dot_timer.append(0.0)
+		fx_time.resize(size * _fx_n)
+		fx_power.resize(size * _fx_n)
+		fx_stacks.resize(size * _fx_n)
+		fx_source.resize(size * _fx_n)
 	else:
 		i = _free.pop_back()
 	alive[i] = 1
@@ -98,6 +122,7 @@ func spawn(def_id: String, at: Vector3, item_stacks: Dictionary, hp_mult: float)
 	pos[i] = at
 	vel[i] = Vector3.ZERO
 	yaw[i] = 0.0
+	_clear_effects(i)
 	attack_cd[i] = def.attack_cooldown
 	items[i] = item_stacks
 	var s := StatBlock.compute({
@@ -106,6 +131,7 @@ func spawn(def_id: String, at: Vector3, item_stacks: Dictionary, hp_mult: float)
 		"health_regen": 0.0,
 		"max_mana": 0.0,
 		"mana_regen": 0.0,
+		"control_resist": def.control_resist,
 	}, item_stacks)
 	stats[i] = s
 	max_hp[i] = s["max_health"]
@@ -122,6 +148,7 @@ func kill(i: int) -> void:
 	if alive[i] == 0:
 		return
 	alive[i] = 0
+	_clear_effects(i)
 	alive_count -= 1
 	_free.append(i)
 
@@ -160,13 +187,19 @@ func step(dt: float) -> void:
 		var edt := dt + lod_dt[i]
 		lod_dt[i] = 0.0
 
+		if fx_mask[i] != 0:
+			_step_effects(i, edt)
+			if alive[i] == 0:
+				continue
+		var stunned := fx_stun[i] == 1
+
 		var def := defs[etype[i]]
 		if regen[i] != 0.0:
 			hp[i] = minf(hp[i] + regen[i] * edt, max_hp[i])
 
 		var desired := Vector3.ZERO
-		attack_cd[i] -= edt
-		if best_peer >= 0:
+		attack_cd[i] -= edt * fx_attack[i]
+		if best_peer >= 0 and not stunned:
 			var to := target_pos - p
 			to.y = 0.0
 			var dist := to.length()
@@ -178,8 +211,12 @@ func step(dt: float) -> void:
 				if alive[i] == 0:
 					continue
 
-		var steer := (desired + _separation(i, p, def.radius) * 1.5).limit_length(1.0) * speed[i]
+		var steer := Vector3.ZERO
 		var v := vel[i]
+		if stunned:
+			v = Vector3(0.0, v.y, 0.0)
+		else:
+			steer = (desired + _separation(i, p, def.radius) * 1.5).limit_length(1.0) * speed[i] * fx_speed[i]
 		var hv := Vector2(v.x, v.z).lerp(Vector2(steer.x, steer.z), clampf(edt * 8.0, 0.0, 1.0))
 		var np := Vector3(p.x + hv.x * edt, p.y, p.z + hv.y * edt)
 
@@ -216,6 +253,109 @@ func step(dt: float) -> void:
 		vel[i] = Vector3(hv.x, vy, hv.y)
 		if hv.length_squared() > 0.01:
 			yaw[i] = atan2(-hv.x, -hv.y)
+
+
+func add_effect(i: int, e: int, time: float, stacks: int, power: float, source: int) -> void:
+	var def := Effects.defs()[e]
+	var k := i * _fx_n + e
+	var bit := 1 << e
+	if fx_mask[i] & bit == 0:
+		if def.damage_per_second > 0.0 and fx_dot_timer[i] <= 0.0:
+			fx_dot_timer[i] = Effects.TICK
+		fx_mask[i] |= bit
+		fx_stacks[k] = 0
+		fx_power[k] = 0.0
+		fx_time[k] = 0.0
+	var added := mini(stacks, def.max_stacks - fx_stacks[k])
+	fx_stacks[k] += added
+	# Power is the sum over stacks; at the cap a stronger application still counts.
+	fx_power[k] += power * added
+	fx_power[k] = maxf(fx_power[k], power * fx_stacks[k])
+	fx_time[k] = maxf(fx_time[k], time)
+	fx_source[k] = source
+	_refresh_effects(i)
+
+
+func effect_stacks(i: int, e: int) -> int:
+	return fx_stacks[i * _fx_n + e] if fx_mask[i] & (1 << e) != 0 else 0
+
+
+func _clear_effects(i: int) -> void:
+	fx_mask[i] = 0
+	fx_speed[i] = 1.0
+	fx_attack[i] = 1.0
+	fx_armor[i] = 0.0
+	fx_stun[i] = 0
+	fx_dot_timer[i] = 0.0
+
+
+func _step_effects(i: int, dt: float) -> void:
+	fx_dot_timer[i] -= dt
+	var tick := fx_dot_timer[i] <= 0.0
+	if tick:
+		fx_dot_timer[i] += Effects.TICK
+	var effect_defs := Effects.defs()
+	var changed := false
+	var mask := fx_mask[i]
+	var generation := gen[i]
+	for e in _fx_n:
+		if mask & (1 << e) == 0:
+			continue
+		var k := i * _fx_n + e
+		if tick and effect_defs[e].damage_per_second > 0.0:
+			Effects.tick_damage(world, fx_source[k], {"kind": "enemy", "id": i}, e, fx_stacks[k], fx_power[k], Effects.TICK)
+			if alive[i] == 0 or gen[i] != generation:
+				return
+		fx_time[k] -= dt
+		if fx_time[k] <= 0.0:
+			fx_mask[i] &= ~(1 << e)
+			changed = true
+			Effects.expired(world, {"kind": "enemy", "id": i}, e)
+	if changed:
+		_refresh_effects(i)
+
+
+func _refresh_effects(i: int) -> void:
+	var effect_defs := Effects.defs()
+	var move := 0.0
+	var attack := 0.0
+	var armor := 0.0
+	var stun := 0
+	for e in _fx_n:
+		if fx_mask[i] & (1 << e) == 0:
+			continue
+		var def := effect_defs[e]
+		var n := fx_stacks[i * _fx_n + e]
+		move += def.move_speed_pct * n
+		attack += def.attack_speed_pct * n
+		armor += def.armor * n
+		if def.stuns:
+			stun = 1
+	fx_speed[i] = clampf(1.0 + move / 100.0, 0.1, 3.0)
+	fx_attack[i] = 0.0 if stun == 1 else clampf(1.0 + attack / 100.0, 0.1, 3.0)
+	fx_armor[i] = armor
+	fx_stun[i] = stun
+
+
+## Tint of affected enemies for clients: u16 slot, u8 generation, u8 effect index.
+func encode_effects() -> PackedByteArray:
+	var b := PackedByteArray()
+	var effect_defs := Effects.defs()
+	var o := 0
+	for i in size:
+		var mask := fx_mask[i]
+		if mask == 0 or alive[i] == 0:
+			continue
+		var best := -1
+		for e in _fx_n:
+			if mask & (1 << e) != 0 and (best < 0 or effect_defs[e].priority > effect_defs[best].priority):
+				best = e
+		b.resize(o + 4)
+		b.encode_u16(o, i)
+		b[o + 2] = gen[i]
+		b[o + 3] = best
+		o += 4
+	return b
 
 
 func center_of(i: int) -> Vector3:

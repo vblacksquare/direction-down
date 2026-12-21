@@ -35,6 +35,9 @@ godot --headless --path . -- --connect=127.0.0.1:27015 --bot --perf --sim-lag=10
 
 Benchmark: `--perf` prints timings every 5 s (server: enemy update, enemy bytes and real ENet traffic per client; client: FPS, enemy decode/render, prediction error);
 `--bench-enemies=N` keeps exactly N enemies alive; `--invulnerable` keeps players alive.
+`--test-items=id:count,id` gives every joining player these items; `--test-effects` applies each status effect
+in turn to players and nearby enemies (`--test-effects=all` also keeps every enemy burning and slowed).
+`--autoplay` makes a normal (visible) client play like a bot, e.g. for `--write-movie` recordings.
 
 ```bash
 godot --headless --path . -- --server --bench-enemies=300 --invulnerable --perf
@@ -43,6 +46,7 @@ godot --path . -- --connect=127.0.0.1:27015 --perf
 ```
 
 Controls: WASD, mouse, Space jump, Shift sprint (needs an item), LMB pistol, RMB knife, E open chest, P pause / unpause, Esc release mouse.
+Abilities from items take Q, F, C, V, then 1–9.
 
 ## Pause and reconnect
 
@@ -57,7 +61,7 @@ the same run gets their items, gold, health, mana and position back. The server 
 | --- | --- |
 | `src/autoload/` | `Net` (args, ENet, handshake), `Hooks` (event bus), `Content` (registry), `Mods` (loader) |
 | `src/shared/` | Code used by server and client: stat calculation, player movement, mod API, content definitions |
-| `src/server/` | Server-only: `EnemyWorld` (enemies in packed arrays), `Director` (spawns), `Combat` (damage pipeline) |
+| `src/server/` | Server-only: `EnemyWorld` (enemies in packed arrays), `Director` (spawns), `Combat` (damage pipeline), `Effects` (status effects) |
 | `src/game/` | `World` (one match, carries the RPCs), `Player`, `Level` |
 | `src/client/` | Menu, HUD, enemy rendering (MultiMesh), effects, input bindings |
 | `mods/core/` | The base game, registered as a built-in mod |

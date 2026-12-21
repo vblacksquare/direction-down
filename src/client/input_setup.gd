@@ -1,5 +1,6 @@
 class_name InputSetup
-## Default key bindings, registered in code. Rebinding UI and saving to user:// come later.
+## Default key bindings, registered in code (abilities: see AbilityBinds).
+## Rebinding UI and saving to user:// come later.
 
 
 static func apply() -> void:

@@ -1,0 +1,90 @@
+class_name Effects
+## Status effects, server side. Players keep theirs in Player.effects, enemies in the packed
+## arrays of EnemyWorld; this class is the one entry point for both, plus the hooks.
+##
+## Hooks: "effect.apply" (may change duration/power/stacks or cancel), "effect.tick"
+## (damage over time; may change damage or cancel), "effect.expire".
+
+## Seconds between damage-over-time ticks.
+const TICK := 0.5
+## Cap on floating numbers sent for damage over time, per physics tick.
+const MAX_DOT_NUMBERS := 6
+
+static var _defs: Array[EffectDef] = []
+static var _index: Dictionary = {}
+
+
+## Call once after mods are loaded.
+static func build_table() -> void:
+	_defs.clear()
+	_index.clear()
+	for def: EffectDef in Content.effects.values():
+		if _defs.size() >= 63:
+			push_error("[effects] too many effects, '%s' ignored" % def.id)
+			continue
+		_index[def.id] = _defs.size()
+		_defs.append(def)
+
+
+static func defs() -> Array[EffectDef]:
+	return _defs
+
+
+static func index_of(id: String) -> int:
+	return _index.get(id, -1)
+
+
+## Applies `stacks` of an effect. `power` scales damage over time; `duration` < 0 uses the default.
+## Returns false if nothing was applied.
+static func apply(world: World, source: Dictionary, target: Dictionary, id: String,
+		duration: float = -1.0, power: float = 1.0, stacks: int = 1) -> bool:
+	var e := index_of(id)
+	if e < 0 or not world.ref_alive(target) or world.ref_invulnerable(target):
+		return false
+	var def := _defs[e]
+	var ctx := {
+		"world": world, "source": source, "target": target, "effect": id,
+		"duration": def.duration if duration < 0.0 else duration,
+		"power": power, "stacks": stacks, "cancel": false,
+	}
+	Hooks.emit("effect.apply", ctx)
+	if ctx.cancel:
+		return false
+	var time := float(ctx.duration)
+	if def.control:
+		time *= 1.0 - float(world.ref_stats(target).get("control_resist", 0.0)) / 100.0
+	if time < 0.05 or int(ctx.stacks) <= 0:
+		return false
+	if target.kind == "player":
+		var p: Player = world.players[target.id]
+		p.add_effect(e, time, int(ctx.stacks), float(ctx.power), world.encode_ref(source))
+	else:
+		world.enemies.add_effect(target.id, e, time, int(ctx.stacks), float(ctx.power), world.encode_ref(source))
+	world.counters.effects[id] = int(world.counters.effects.get(id, 0)) + 1
+	return true
+
+
+static func stacks(world: World, body: Dictionary, id: String) -> int:
+	var e := index_of(id)
+	if e < 0 or not world.ref_alive(body):
+		return 0
+	if body.kind == "player":
+		var s: Variant = (world.players[body.id] as Player).effects.get(e)
+		return 0 if s == null else int(s[1])
+	return world.enemies.effect_stacks(body.id, e)
+
+
+static func expired(world: World, target: Dictionary, e: int) -> void:
+	Hooks.emit("effect.expire", {"world": world, "target": target, "effect": _defs[e].id})
+
+
+## One damage-over-time tick: `power` is the sum over all stacks, `dt` the covered time.
+static func tick_damage(world: World, source_code: int, target: Dictionary, e: int,
+		n_stacks: int, power: float, dt: float) -> void:
+	var def := _defs[e]
+	var ctx := {"world": world, "target": target, "effect": def.id, "stacks": n_stacks,
+		"damage": def.damage_per_second * power * dt, "cancel": false}
+	Hooks.emit("effect.tick", ctx)
+	if ctx.cancel or ctx.damage <= 0.0:
+		return
+	Combat.deal(world, world.decode_ref(source_code), target, ctx.damage, def.damage_type, 0.0, {"dot": true})
