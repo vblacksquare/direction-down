@@ -209,7 +209,7 @@
 	"HUD_ABILITY_COST": "%d маны",
 	"HUD_ABILITY_COOLDOWN": "%.1f с",
 
-	"ENEMY_CRAWLER": "Ползун",
-	"ENEMY_SPITTER": "Плевун",
-	"ENEMY_DRONE": "Страж-дрон"
+	"ENEMY_SPIDER": "Паук",
+	"ENEMY_WISP": "Огненный сгусток",
+	"ENEMY_GOLEM": "Голем"
 }

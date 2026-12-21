@@ -167,9 +167,9 @@ func _player(peer: int, items: Dictionary) -> Player:
 	return p
 
 
-## A crawler with a lot of health, so hits never kill it.
+## A spider with a lot of health, so hits never kill it.
 func _enemy(items: Dictionary) -> Dictionary:
-	var i := _world.enemies.spawn("crawler", Vector3(0.0, 0.0, 20.0), items, 25.0)
+	var i := _world.enemies.spawn("spider", Vector3(0.0, 0.0, 20.0), items, 25.0)
 	return {"kind": "enemy", "id": i}
 
 
