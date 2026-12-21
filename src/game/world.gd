@@ -18,6 +18,8 @@ const PISTOL_RANGE := 120.0
 const KNIFE_DAMAGE := 30.0
 const KNIFE_REACH := 2.6
 const RESET_DELAY := 8.0
+const PLAYERS_PER_PACKET := 8
+const EVENTS_PER_PACKET := 16
 ## Local server: exit when nobody is connected for this long.
 const LOCAL_IDLE_EXIT := 30.0
 
@@ -39,6 +41,9 @@ var run_over := false
 var tick := 0
 ## Server: events collected during the tick, sent with the next snapshot.
 var events: Array = []
+var replicator: EnemyReplicator
+## Client: test latency and loss (--sim-lag, --sim-loss).
+var net_sim: NetSim
 var ready_peers: Dictionary = {}
 ## Server: items and currency of players who left, by name, restored when they come back.
 var saved_players: Dictionary = {}
@@ -71,6 +76,7 @@ func setup_server(p_seed: int) -> void:
 	level.build(p_seed, false)
 	enemies = EnemyWorld.new(self)
 	director = Director.new(self)
+	replicator = EnemyReplicator.new(self)
 	_spawn_chests()
 	Net.peer_left.connect(_on_peer_left)
 
@@ -82,7 +88,8 @@ func setup_client(info: Dictionary, p_bot: bool) -> void:
 	enemy_view = EnemyView.new()
 	enemy_view.name = "Enemies"
 	add_child(enemy_view)
-	enemy_view.setup(not is_bot)
+	enemy_view.setup(not is_bot, level)
+	net_sim = NetSim.new()
 	if not is_bot:
 		hud = Hud.new()
 		add_child(hud)
@@ -93,8 +100,10 @@ func setup_client(info: Dictionary, p_bot: bool) -> void:
 func _physics_process(delta: float) -> void:
 	if is_server:
 		_server_tick(delta)
-	elif local_player:
-		local_player.client_tick(delta)
+	else:
+		net_sim.pump()
+		if local_player:
+			local_player.client_tick(delta)
 
 
 # === Server ================================================================
@@ -133,6 +142,12 @@ func _server_tick(delta: float) -> void:
 			get_tree().quit()
 
 
+## False for a peer ENet has already dropped but Godot has not reported yet.
+func _reachable(peer: int) -> bool:
+	var enet := multiplayer.multiplayer_peer as ENetMultiplayerPeer
+	return peer in multiplayer.get_peers() and enet.get_peer(peer).get_state() == ENetPacketPeer.STATE_CONNECTED
+
+
 ## Grows with time; more players make it grow faster. Mods may change it ("difficulty.compute").
 func _compute_difficulty() -> float:
 	var n := maxi(players.size(), 1)
@@ -154,11 +169,31 @@ func _broadcast_snapshot() -> void:
 	var pl: Array = []
 	for p: Player in players.values():
 		pl.append(p.snapshot())
-	var eb := enemies.encode()
-	Perf.value("snapshot_bytes", eb.size())
+	replicator.prepare()
+	var bytes := 0
 	for peer in ready_peers:
-		_s_snapshot.rpc_id(peer, tick, run_time, difficulty, pl, eb, events)
+		if not _reachable(peer):
+			continue
+		# Split so that no packet exceeds the MTU: a fragmented one is lost whole.
+		for i in range(0, pl.size(), PLAYERS_PER_PACKET):
+			_s_snapshot.rpc_id(peer, tick, run_time, difficulty, pl.slice(i, i + PLAYERS_PER_PACKET))
+		for packet in replicator.packets_for(peer, players[peer], tick):
+			_s_enemies.rpc_id(peer, tick, packet)
+			bytes += packet.size()
+		for i in range(0, events.size(), EVENTS_PER_PACKET):
+			_s_events.rpc_id(peer, events.slice(i, i + EVENTS_PER_PACKET))
+	Perf.value("enemy_bytes_per_client", float(bytes) / ready_peers.size())
 	events.clear()
+	_measure_wire()
+
+
+## Bytes ENet really sent (protocol overhead included, UDP/IP headers not), per client.
+func _measure_wire() -> void:
+	if not Perf.enabled:
+		return
+	var peer := multiplayer.multiplayer_peer as ENetMultiplayerPeer
+	var sent := peer.host.pop_statistic(ENetConnection.HOST_TOTAL_SENT_DATA)
+	Perf.value("wire_kB_per_s_per_client", sent / 1000.0 / ready_peers.size() * 60.0 / NetConst.SNAPSHOT_EVERY)
 
 
 func push_event(e: Array) -> void:
@@ -168,13 +203,14 @@ func push_event(e: Array) -> void:
 
 func _on_peer_left(peer_id: int, pname: String) -> void:
 	ready_peers.erase(peer_id)
+	replicator.forget(peer_id)
 	var p: Player = players.get(peer_id)
 	if p:
 		saved_players[pname] = {"items": p.items.duplicate(), "gold": p.gold}
 		players.erase(peer_id)
 		p.queue_free()
 		for rp in ready_peers:
-			if rp in multiplayer.get_peers():
+			if _reachable(rp):
 				_s_despawn_player.rpc_id(rp, peer_id, pname)
 	print("[server] %s left (%d players)" % [pname, players.size()])
 
@@ -481,7 +517,9 @@ func _c_input(frames: Array) -> void:
 
 
 func send_input(frames: Array) -> void:
-	_c_input.rpc_id(1, frames)
+	net_sim.send(func() -> void:
+		if multiplayer.multiplayer_peer:
+			_c_input.rpc_id(1, frames))
 
 
 # === RPC: server -> client ===================================================
@@ -558,7 +596,24 @@ func _s_run_over(won: bool, delay: float) -> void:
 
 
 @rpc("authority", "unreliable_ordered")
-func _s_snapshot(_tick: int, p_run_time: float, p_difficulty: float, pl: Array, eb: PackedByteArray, ev: Array) -> void:
+func _s_snapshot(_tick: int, p_run_time: float, p_difficulty: float, pl: Array) -> void:
+	net_sim.send(_apply_snapshot.bind(p_run_time, p_difficulty, pl))
+
+
+## Unordered: EnemyView sorts out late packets itself, slot by slot.
+@rpc("authority", "unreliable")
+func _s_enemies(snapshot_tick: int, packet: PackedByteArray) -> void:
+	net_sim.send(func() -> void: enemy_view.push(packet, snapshot_tick, Time.get_ticks_msec() / 1000.0))
+
+
+@rpc("authority", "unreliable")
+func _s_events(ev: Array) -> void:
+	net_sim.send(func() -> void:
+		for e: Array in ev:
+			_client_event(e))
+
+
+func _apply_snapshot(p_run_time: float, p_difficulty: float, pl: Array) -> void:
 	var now := Time.get_ticks_msec() / 1000.0
 	if run_over and p_run_time < run_time:
 		run_over = false
@@ -573,9 +628,6 @@ func _s_snapshot(_tick: int, p_run_time: float, p_difficulty: float, pl: Array, 
 			p.on_snapshot(s, now)
 			if not was_alive and p.alive:
 				p.teleport(s[1])
-	enemy_view.push(eb, now)
-	for e: Array in ev:
-		_client_event(e)
 
 
 func _client_event(e: Array) -> void:

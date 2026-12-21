@@ -24,7 +24,15 @@ godot --headless --path . -- --connect=127.0.0.1:27015 --bot
 Other arguments (after `--`): `--seed=N`, `--max-players=N`, `--max-enemies=N`, `--quit-after-sec=N`
 (prints a `[report]` line and exits), `--mods-dir=PATH`, `--test-enemy-item=ITEM_ID` (every enemy gets this item).
 
-Benchmark: `--perf` prints timings every 5 s (server: enemy update, snapshot size; client: FPS, enemy decode/render);
+Network testing (client): `--sim-lag=MS` adds that much round-trip time and `--sim-loss=PCT` drops that share of
+packets, both only for unreliable traffic (snapshots and input; reliable messages are not affected).
+`--enemy-budget=BYTES` (server, default 900) sets how much enemy data each client gets per snapshot.
+
+```bash
+godot --headless --path . -- --connect=127.0.0.1:27015 --bot --perf --sim-lag=100 --sim-loss=2
+```
+
+Benchmark: `--perf` prints timings every 5 s (server: enemy update, enemy bytes and real ENet traffic per client; client: FPS, enemy decode/render, prediction error);
 `--bench-enemies=N` keeps exactly N enemies alive; `--invulnerable` keeps players alive.
 
 ```bash
@@ -53,5 +61,8 @@ Controls: WASD, mouse, Space jump, Shift sprint (needs an item), LMB pistol, RMB
 - Server ticks physics at 60 Hz, runs enemy AI and sends snapshots at 30 Hz.
 - The owning client predicts its own movement with the same `PlayerMotor` and replays unacknowledged
   inputs when a snapshot arrives; other players and enemies are interpolated between snapshots.
-- Enemies travel as one byte buffer (12 bytes per enemy) per snapshot.
+- Enemies travel as byte packets under the MTU, 10 bytes per enemy (12 when off the ground; otherwise y comes
+  from the level height map). Each client gets its own selection (`EnemyReplicator`): near enemies in every
+  snapshot, far ones a few times a second, within a byte budget, plus a bit mask of the living ones. Each packet
+  decodes on its own, and the client moves every enemy from update to update at its own rate.
 - On join the client sends its list of `both`-side mods; the server rejects a mismatch.

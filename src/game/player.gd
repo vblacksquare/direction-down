@@ -205,6 +205,7 @@ func _reconcile(s: Array) -> void:
 	var acked := int(s[7])
 	while not history.is_empty() and int(history[0][0]) <= acked:
 		history.pop_front()
+	var predicted := position
 	position = s[1]
 	velocity = s[2]
 	motor["grounded"] = s[5]
@@ -212,6 +213,8 @@ func _reconcile(s: Array) -> void:
 	if alive:
 		for f in history:
 			PlayerMotor.step(self, f, stats, motor, NetConst.PHYS_DT)
+	# How far the server's answer moved us from where we had predicted to be.
+	Perf.value("prediction_error_cm", predicted.distance_to(position) * 100.0)
 
 
 func _local_fx(frame: Array, delta: float) -> void:

@@ -19,10 +19,6 @@ const FAR := 45.0
 const LOD_EVERY := 3
 ## Separation looks at no more than this many neighbours (keeps dense crowds linear).
 const MAX_NEIGHBORS := 8
-## Network position precision: 1 / 20 m.
-const NET_SCALE := 20.0
-const BYTES_PER_ENEMY := 12
-
 var world: World
 var defs: Array[EnemyDef] = []
 var type_of: Dictionary = {}  # def id -> type index (same order on server and clients)
@@ -274,49 +270,6 @@ func nearest(p: Vector3, radius: float, count: int, exclude: Array = []) -> Arra
 	var out: Array[int] = []
 	for k in mini(count, found.size()):
 		out.append(found[k][1])
-	return out
-
-
-## Per enemy: u16 slot, u8 generation, u8 type, s16 x/y/z, u8 yaw, u8 health fraction.
-func encode() -> PackedByteArray:
-	var b := PackedByteArray()
-	b.resize(2 + alive_count * BYTES_PER_ENEMY)
-	b.encode_u16(0, alive_count)
-	var o := 2
-	for i in size:
-		if alive[i] == 0:
-			continue
-		var p := pos[i]
-		b.encode_u16(o, i)
-		b[o + 2] = gen[i]
-		b[o + 3] = etype[i]
-		b.encode_s16(o + 4, clampi(roundi(p.x * NET_SCALE), -32768, 32767))
-		b.encode_s16(o + 6, clampi(roundi(p.y * NET_SCALE), -32768, 32767))
-		b.encode_s16(o + 8, clampi(roundi(p.z * NET_SCALE), -32768, 32767))
-		b[o + 10] = int(fposmod(yaw[i], TAU) / TAU * 256.0) % 256
-		b[o + 11] = int(clampf(hp[i] / maxf(max_hp[i], 0.001), 0.0, 1.0) * 255.0)
-		o += BYTES_PER_ENEMY
-	return b
-
-
-## Inverse of encode(): slot -> [gen, type, position, yaw, health fraction].
-static func decode(b: PackedByteArray) -> Dictionary:
-	var out: Dictionary = {}
-	if b.size() < 2:
-		return out
-	var n := b.decode_u16(0)
-	var o := 2
-	for k in n:
-		if o + BYTES_PER_ENEMY > b.size():
-			break
-		out[b.decode_u16(o)] = [
-			b[o + 2],
-			b[o + 3],
-			Vector3(b.decode_s16(o + 4), b.decode_s16(o + 6), b.decode_s16(o + 8)) / NET_SCALE,
-			b[o + 10] / 256.0 * TAU,
-			b[o + 11] / 255.0,
-		]
-		o += BYTES_PER_ENEMY
 	return out
 
 
