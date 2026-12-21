@@ -20,7 +20,7 @@ const PERIOD := 0.42
 ## While the polearm is in the ghost hand (swing_c, seconds of the clip) the hand shows: it is made
 ## (fades in), holds the polearm, and is taken back into the right hand (fades out).
 const GHOST_IN := Vector2(0.02, 0.09)
-const GHOST_OUT := Vector2(0.46, 0.54)
+const GHOST_OUT := Vector2(0.48, 0.56)
 const CANCEL := 0.1  # a dash or slide takes the body: how fast the swing lets go
 ## A swing that begins while the body is somewhere else (a toss under way, a fade) gets there this fast.
 const BLEND := 0.09
