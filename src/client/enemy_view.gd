@@ -97,6 +97,10 @@ var _jolts: Dictionary = {}  # slot -> [gen, seconds since the blow, direction, 
 static var _shader: Shader
 
 
+## Settings.graphics_revision the layers were last dressed for.
+var _graphics_revision := -1
+
+
 func setup(with_visuals: bool, level: Level) -> void:
 	_level = level
 	_visuals = with_visuals
@@ -173,11 +177,19 @@ void fragment() {
 			_scales.append(1.0)
 			_lifts.append(def.height * 0.5)
 			_base_colors.append(def.color)
+		mmi.set_meta("ink", mmi.material_overlay)
 		mm.instance_count = 64
 		mm.visible_instance_count = 0
 		mmi.multimesh = mm
 		add_child(mmi)
 		_layers.append(mmi)
+
+
+## The ink outline round every enemy, as the graphics settings have it.
+func apply_graphics() -> void:
+	_graphics_revision = Settings.graphics_revision
+	for layer in _layers:
+		layer.material_overlay = layer.get_meta("ink") if Settings.values.outlines else null
 
 
 func _material(albedo: float, glow: float) -> ShaderMaterial:
@@ -316,6 +328,8 @@ func hurt(slot: int) -> void:
 
 
 func _process(delta: float) -> void:
+	if _graphics_revision != Settings.graphics_revision:
+		apply_graphics()
 	if not _visuals:
 		return
 	var t0 := Perf.begin()

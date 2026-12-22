@@ -79,6 +79,7 @@ func _ready() -> void:
 func _follow() -> void:
 	if _bone < 0 or not is_inside_tree():  # the skeleton may update once more while its scene is taken away
 		return
+	amount_ratio = float(Settings.values.particle_amount) * EffectLoad.level
 	var rest := _skeleton.get_bone_global_rest(_bone)
 	var point := _skeleton.get_bone_global_pose(_bone) * rest.affine_inverse() * FACE_FRONT
 	global_position = _skeleton.global_transform * point

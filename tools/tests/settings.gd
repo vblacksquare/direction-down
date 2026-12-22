@@ -122,9 +122,11 @@ func _check_page() -> void:
 	add_child(page)
 	var sliders := page.find_children("*", "HSlider", true, false).size()
 	var switches := page.find_children("*", "CheckButton", true, false).size()
-	_check("a slider or a switch for every setting", sliders + switches, Settings.SCHEMA.size())
+	# The graphics preset is a list too, but no setting of its own.
+	var lists := page.find_children("*", "OptionButton", true, false).size() - 1
+	_check("a slider, a switch or a list for every setting", sliders + switches + lists, Settings.SCHEMA.size())
 	var keys := page.find_children("*", "Button", true, false).filter(func(b: Button) -> bool:
-		return not b is CheckButton and b.get_parent() is HBoxContainer and b.get_parent().get_parent() == page.body)
+		return not b is CheckButton and not b is OptionButton and b.get_parent() is HBoxContainer and b.get_parent().get_parent() == page.body)
 	_check("a key button for every action and ability", keys.size(), Binds.rebindable().size())
 
 	page._listen("sprint")

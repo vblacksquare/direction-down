@@ -187,7 +187,7 @@ static func _across(dir: Vector3) -> Vector3:
 ## Drops of the liquid, thrown once when `emitting` is set.
 func _drop_burst(count: int, dir: Vector3, spread: float, speed: Vector2) -> CPUParticles3D:
 	var p := CPUParticles3D.new()
-	var share := float(Settings.values.effects_intensity)
+	var share := float(Settings.values.effects_intensity) * float(Settings.values.particle_amount) * EffectLoad.level
 	p.emitting = false
 	p.one_shot = true
 	p.explosiveness = 1.0

@@ -74,6 +74,17 @@ vec2 flowing_small(vec2 p, vec2 vel, float cycle) {
 	return n0 * w0 + n1 * w1;
 }
 
+// The OpenGL renderer's depth buffer runs from -1 to 1, the others' from 0 to 1.
+vec3 view_space(vec2 uv, float depth, mat4 inv_projection) {
+#if CURRENT_RENDERER == RENDERER_COMPATIBILITY
+	vec3 ndc = vec3(uv, depth) * 2.0 - 1.0;
+#else
+	vec3 ndc = vec3(uv * 2.0 - 1.0, depth);
+#endif
+	vec4 view = inv_projection * vec4(ndc, 1.0);
+	return view.xyz / view.w;
+}
+
 void fragment() {
 	vec2 flow = flow_info.rg * 2.0 - 1.0;
 	float speed = flow_info.b;
@@ -91,16 +102,14 @@ void fragment() {
 	NORMAL = normalize((VIEW_MATRIX * vec4(wn, 0.0)).xyz);
 
 	float depth = texture(depth_tex, SCREEN_UV).r;
-	vec4 view_pos = INV_PROJECTION_MATRIX * vec4(SCREEN_UV * 2.0 - 1.0, depth, 1.0);
-	view_pos.xyz /= view_pos.w;
+	vec3 view_pos = view_space(SCREEN_UV, depth, INV_PROJECTION_MATRIX);
 	float thickness = max(-view_pos.z + VERTEX.z, 0.0);
 
 	// Refraction: bend where the bed is read, but never to something standing in front of the water.
 	vec2 ruv = SCREEN_UV + NORMAL.xy * refract_strength * clamp(thickness * 0.6, 0.0, 1.0);
 	ruv = clamp(ruv, vec2(0.002), vec2(0.998));
 	float depth2 = texture(depth_tex, ruv).r;
-	vec4 view_pos2 = INV_PROJECTION_MATRIX * vec4(ruv * 2.0 - 1.0, depth2, 1.0);
-	view_pos2.xyz /= view_pos2.w;
+	vec3 view_pos2 = view_space(ruv, depth2, INV_PROJECTION_MATRIX);
 	if (view_pos2.z > VERTEX.z) {
 		ruv = SCREEN_UV;
 	}

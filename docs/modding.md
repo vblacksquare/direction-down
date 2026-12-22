@@ -753,4 +753,12 @@ Client code can follow the player's settings in `Settings.values`: `damage_numbe
 `randf() >= intensity`). Play sounds through `Sfx` (see Sounds): they go to the `SFX` or `Music` bus, so the
 volume sliders reach them.
 
+Graphics settings (`grass_density`, `scatter_density`, `detail_distance`, `far_scenery`, `bloom`, ...) apply to a
+mod's scatter and vista models as to the core ones; nothing to do in the mod. A mod that draws its own
+particles can scale their number with `Graphics.particles(count)`. A mod's own decorative effect can join the
+thinning of crowded fights with `EffectLoad.roll([position], Settings.values.effects_intensity)` (true: show
+it) and `EffectLoad.shine([position])` (0.5 to 1); effects near the watched player always pass. Never use them
+for a danger warning. A shader that reads the depth or screen texture must also work in the Mobile renderer
+(no normal and roughness texture there).
+
 Abilities need nothing: each one is listed on the settings page, with its key, once the player has met it.
