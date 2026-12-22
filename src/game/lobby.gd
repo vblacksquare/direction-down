@@ -81,7 +81,13 @@ func join(peer: int, character: String, secret: String = "") -> void:
 
 
 func leave(peer: int, _player_name: String = "") -> void:
-	if members.erase(peer) and open:
+	if not members.erase(peer):
+		return
+	# Everybody gone between the countdown and the first one's entering: there is no run to come back to.
+	if members.is_empty() and not open and holds_run():
+		open = true
+		world.awaiting_players = false
+	if open:
 		_evaluate()
 
 

@@ -73,7 +73,7 @@ func _check_death() -> void:
 
 	# A dead player's input does nothing.
 	var at := b.position
-	b.receive_input([[1, 0.0, -1.0, 1.0, 0.0, NetConst.BTN_JUMP | NetConst.BTN_INTERACT, []]])
+	b.receive_input([[1, 0.0, -1.0, 1.0, 0.0, NetConst.BTN_JUMP | NetConst.BTN_INTERACT, [], 0]])
 	b.server_tick(DT)
 	_check("a dead player does not move", b.position, at)
 

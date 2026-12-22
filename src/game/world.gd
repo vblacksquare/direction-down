@@ -884,6 +884,7 @@ func _reset_run() -> void:
 	_record_wait = RECORD_EVERY
 	director.credits = 0.0
 	barrier_pulse.clear()
+	enemy_attacks.clear()
 	boss_fight.reset()
 	objects.spawn()
 	pickups.clear()

@@ -45,6 +45,7 @@ func _init(p_world: World) -> void:
 
 func clear() -> void:
 	_players.clear()
+	_names.clear()
 	_new_id()
 
 

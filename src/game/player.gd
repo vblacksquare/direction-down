@@ -205,19 +205,19 @@ func discard_input() -> void:
 
 
 func receive_input(frames: Array) -> void:
-	for f in frames:
-		if typeof(f) != TYPE_ARRAY or f.size() != NetConst.FRAME_SIZE or typeof(f[NetConst.F_ABILITIES]) != TYPE_ARRAY:
+	# The game repeats SEND_REDUNDANCY frames a packet. A far longer one would only cost time: trimming the
+	# queue below is quadratic.
+	if frames.size() > MAX_INPUT_QUEUE:
+		frames = frames.slice(-MAX_INPUT_QUEUE)
+	for f: Variant in frames:
+		if not _well_formed(f):
 			continue
 		var s := int(f[0])
 		if s <= last_received_seq:
 			continue
 		last_received_seq = s
-		var yaw_in := float(f[3])
-		var pitch_in := float(f[4])
-		if not is_finite(yaw_in) or not is_finite(pitch_in):
-			continue
 		var mv := Vector2(float(f[1]), float(f[2])).limit_length(1.0)
-		input_queue.append([s, mv.x, mv.y, wrapf(yaw_in, -PI, PI), clampf(pitch_in, -1.5, 1.5), int(f[5]),
+		input_queue.append([s, mv.x, mv.y, wrapf(float(f[3]), -PI, PI), clampf(float(f[4]), -1.5, 1.5), int(f[5]),
 			(f[NetConst.F_ABILITIES] as Array).slice(0, Abilities.MAX_PER_FRAME), int(f[NetConst.F_VIEW])])
 	# Too far behind: drop the oldest frames but keep their "pressed" buttons.
 	while input_queue.size() > MAX_INPUT_QUEUE:
@@ -225,6 +225,19 @@ func receive_input(frames: Array) -> void:
 		input_queue[0][5] = int(input_queue[0][5]) | (int(dropped[5]) & NetConst.EDGE_BITS)
 		var pressed: Array = dropped[NetConst.F_ABILITIES] + input_queue[0][NetConst.F_ABILITIES]
 		input_queue[0][NetConst.F_ABILITIES] = pressed.slice(0, Abilities.MAX_PER_FRAME)
+
+
+## Whether an input frame from the network is what a game sends: the types and only finite numbers.
+static func _well_formed(f: Variant) -> bool:
+	if typeof(f) != TYPE_ARRAY or f.size() != NetConst.FRAME_SIZE:
+		return false
+	for i in NetConst.FRAME_SIZE:
+		if i == NetConst.F_ABILITIES:
+			if typeof(f[i]) != TYPE_ARRAY:
+				return false
+		elif typeof(f[i]) not in [TYPE_INT, TYPE_FLOAT] or not is_finite(f[i]):
+			return false
+	return true
 
 
 func server_tick(delta: float) -> void:
@@ -507,7 +520,7 @@ func _predict(frame: Array, delta: float) -> Array[String]:
 func _sample_input(delta: float) -> Array:
 	seq += 1
 	if not alive:
-		return [seq, 0.0, 0.0, yaw, pitch, 0, []]
+		return [seq, 0.0, 0.0, yaw, pitch, 0, [], 0]
 	if world.is_bot or world.autoplay:
 		return _bot_input(delta)
 	var mv := Vector2.ZERO

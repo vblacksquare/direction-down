@@ -39,6 +39,7 @@ func _run() -> void:
 	_check_host()
 	_check_back_to_lobby()
 	_check_friendly_fire()
+	_check_start_deserted()
 	await _check_screen()
 	print("[test] lobby: %s" % ("ok" if _failed == 0 else "%d failed" % _failed))
 	get_tree().quit(1 if _failed > 0 else 0)
@@ -223,6 +224,28 @@ func _fireball(p: Player) -> void:
 		PlayerMotor.aim_dir(p.yaw, 0.0) * 20.0, 10.0)
 	for i in 20:
 		_world.projectiles.step(1.0 / 30.0)
+
+
+## Everybody disconnects between the countdown and the first one entering the match.
+func _check_start_deserted() -> void:
+	_lobby.enabled = true
+	for peer: int in _lobby.members.keys():
+		_lobby.leave(peer)
+	_world.remove_players()
+	_lobby.open = true
+	Net.accepted_peers[1] = "T1"
+	Net.accepted_peers[2] = "T2"
+	_lobby.join(1, "")
+	_lobby.set_ready(1, true)
+	_lobby._physics_process(Lobby.COUNTDOWN + 0.1)
+	_check("the run starts", [_lobby.open, _lobby.holds_run()], [false, true])
+	_lobby.leave(1)
+	_check("... and with nobody left to enter it, the lobby is back", [_lobby.open, _world.awaiting_players],
+		[true, false])
+	_lobby.join(2, "")
+	_lobby.set_ready(2, true)
+	_lobby._physics_process(Lobby.COUNTDOWN + 0.1)
+	_check("... for the next to start from", [_lobby.open, _lobby.holds_run()], [false, true])
 
 
 func _check_screen() -> void:

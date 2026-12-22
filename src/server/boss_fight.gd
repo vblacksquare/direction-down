@@ -124,7 +124,7 @@ func defeated(p_slot: int) -> void:
 	if stage != "fight" or p_slot != slot:
 		return
 	stage = "dead"
-	world.enemy_attacks.clear()
+	world.enemy_attacks.end_casts()
 	_send(world.ready_peers.keys())
 	print("[server] boss %s defeated" % def_id)
 	Hooks.emit("boss.killed", {"world": world, "enemy": p_slot, "def_id": def_id})
@@ -142,7 +142,7 @@ func reset() -> void:
 	def_id = ""
 	slot = -1
 	phase = 0
-	world.enemy_attacks.clear()
+	world.enemy_attacks.end_casts()
 	_send(world.ready_peers.keys())
 	if test and not world.ready_peers.is_empty():
 		activate.call_deferred({"kind": "none", "id": 0})

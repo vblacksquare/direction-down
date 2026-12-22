@@ -445,11 +445,11 @@ func _when_blade_lands(world: World, caster: Dictionary, period: float, blow: Ca
 		return
 	var step := int(p.motor["combo"])
 	world.after(SwingLayer.hit_delay(step, period, p.attack_speed()), func() -> void:
-		if not is_instance_valid(p) or not p.alive or world.players.get(caster.id) != p:
+		# Looked up again, not captured: the player may have left and its node be freed by then.
+		var now: Player = world.players.get(caster.id)
+		if now == null or not now.alive or float(now.motor["stun_time"]) > 0.0 or PlayerMotor.carried(now.motor):
 			return
-		if float(p.motor["stun_time"]) > 0.0 or PlayerMotor.carried(p.motor):
-			return
-		blow.call(p, step))
+		blow.call(now, step))
 
 
 ## Weapons are attacks (proc 1): they crit and trigger on-hit items, unlike ability damage.
@@ -495,8 +495,11 @@ func _play_pistol(p: Player) -> void:
 func _play_bolt(p: Player) -> void:
 	p.play_cast()
 	if p.is_local:  # the others draw the server's "bolt"
-		p.get_tree().create_timer(CastLayer.RELEASE).timeout.connect(func() -> void:
-			if is_instance_valid(p) and p.alive:
+		# A tween of the player's own, not a timer: it goes with the player when the world is left.
+		var release := p.create_tween()
+		release.tween_interval(CastLayer.RELEASE)
+		release.tween_callback(func() -> void:
+			if p.alive:
 				p.world.fx_bolt(p, BOLT_RANGE))
 
 
