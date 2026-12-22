@@ -590,7 +590,8 @@ projectile. It goes through whatever it kills and sticks in the first body that 
 wall. It stays there for the projectile's `stick_time` and flies back at `return_speed`, so a far throw leaves the
 player unarmed for longer; attack speed shortens both. Until it is back, abilities with `armed` are refused.
 
-- `play`: `p.play_throw()` throws the hero's polearm with the left hand. On the owning client also call
+- `play`: `p.play_throw()` throws the hero's polearm with the left hand, in one of five ways at random
+  (`ThrowLayer.THROWS`; `p.play_cast()` has five too, `CastLayer.CASTS`). On the owning client also call
   `p.world.fx_throw(p, "projectile_id")` after `ThrowLayer.RELEASE` seconds; the others get the server's event.
 - `use`: `world.after(ThrowLayer.RELEASE, ...)`, then
   `world.thrown.launch(player, "ability_id", "projectile_id", on_hit)`. `on_hit(body, dir)` deals the damage and

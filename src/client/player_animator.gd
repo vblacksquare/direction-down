@@ -131,15 +131,16 @@ func hold(seconds: float) -> void:
 
 
 ## Throws the polearm with the left hand while the legs go on: thrown fires when it leaves the hand. After that
-## set_empty() says whether the hands are empty. False if the body is busy.
-func throw_weapon() -> bool:
+## set_empty() says whether the hands are empty. False if the body is busy. which: one of ThrowLayer.THROWS, -1 for
+## any but the last.
+func throw_weapon(which: int = -1) -> bool:
 	if _throw == null or _bursting or _dead:
 		return false
 	if _cast:
 		_cast.stop()  # the torso is the throw's
 	if _swing:
 		_swing.cancel()
-	_throw.throw()
+	_throw.throw(which)
 	return true
 
 
@@ -161,11 +162,12 @@ func weapon_pose() -> Transform3D:
 
 
 ## Throws a bolt with the right hand while the legs go on: cast_released fires when it leaves the palm.
-## False during an attack, or while the last cast has not let its bolt go yet.
-func cast() -> bool:
+## False during an attack, or while the last cast has not let its bolt go yet. which: one of CastLayer.CASTS, -1 for
+## any but the last.
+func cast(which: int = -1) -> bool:
 	if _cast == null or _attack != "" or _bursting or _dead or (_swing != null and _swing.swinging()):
 		return false
-	if not _cast.start():
+	if not _cast.start(which):
 		return false
 	if _swing:
 		_swing.cancel()  # a toss in progress gives way to the bolt

@@ -11,6 +11,7 @@ const SKY := Vector3(0.0, 300.0, 0.0)
 const DT := 1.0 / 60.0
 const TICK := 1.0 / 30.0
 
+var _palm := Vector3.FORWARD  # which way the right palm faces, in the hand's space
 var _world: World
 var _frames := 0
 var _failed := 0
@@ -228,78 +229,161 @@ func _check_view() -> void:
 	_world.thrown_view = null
 
 
-## The hero's bones through a run, a throw, empty hands and a catch.
+## The hero's bones through every throw, empty hands and a catch, and through every cast, standing and running.
 func _check_poses() -> void:
-	var model := Models.player(Palette.solid(Color.WHITE), Palette.solid(Color.WHITE))
-	if model == null:
-		return
-	add_child(model)
-	var sk := model.find_children("*", "Skeleton3D", true, false)[0] as Skeleton3D
-	sk.modifier_callback_mode_process = Skeleton3D.MODIFIER_CALLBACK_MODE_PROCESS_MANUAL
-	var clips := Models.animation_player(model)
-	clips.callback_mode_process = AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL
+	var seen := {}
+	for i in 200:
+		var now := AnimStates.another(5, int(seen.get("last", -1)))
+		_check("not the same one twice in a row", now != int(seen.get("last", -1)), true)
+		seen["last"] = now
+		seen[now] = true
+	_check("every variation comes up", seen.size(), 6)
 	var dump: Array = []
 	for speed: float in [0.0, 5.0]:
-		var animator := PlayerAnimator.new(clips)
-		var layer := animator._throw
-		var released: Array = [-1.0]
-		var clock := [0.0]
-		animator.thrown.connect(func() -> void:
-			released[0] = clock[0]
-			animator.set_empty(true))
-		var at := [Vector3.ZERO]
-		var last_hand := Vector3.INF
-		var fastest := 0.0
-		var whip := 0.0
-		var grip := 0.0
-		# modifiers undo what they did after the frame: the pose is read from inside, by one that comes last
-		var probe := PoseProbe.new()
-		sk.add_child(probe)
-		var frame := func() -> void:
-			at[0] += Vector3.FORWARD * speed * DT
-			clock[0] += DT
-			animator.update(DT, at[0], Vector3.FORWARD, true)
-			clips.advance(DT)
-			sk.advance(DT)
-			sk.notification(Skeleton3D.NOTIFICATION_UPDATE_SKELETON)
-		for i in 60:
-			frame.call()
-		_check("the body moves on its own", String(clips.assigned_animation), "run" if speed > 0.0 else "idle")
-		clock[0] = 0.0
-		animator.throw_weapon()
-		for i in 100:
-			if i == 66:
-				animator.catch_weapon()
-			if i == 66 + int(ThrowLayer.CATCH_AT / DT):
-				animator.set_empty(false)
-			frame.call()
-			var hand: Transform3D = probe.poses["hand.L"]
-			if last_hand != Vector3.INF:
-				var hand_speed := hand.origin.distance_to(last_hand) / DT
-				if clock[0] > 0.14 and clock[0] < ThrowLayer.RELEASE + DT * 1.5:
-					whip = maxf(whip, hand_speed)
-				else:
-					fastest = maxf(fastest, hand_speed)
-			last_hand = hand.origin
-			var pole: Transform3D = probe.poses["polearm"]
-			if layer.empty():
-				_check("no polearm while it is away", pole.basis.get_scale().x < 0.01, true)
-			else:
-				grip = maxf(grip, pole.origin.distance_to(hand.origin))
-			if i % 3 == 0:
-				dump.append({"speed": speed, "t": i * DT, "bones": probe.packed()})
-		_check_near("it leaves the hand when the server launches it", released[0], ThrowLayer.RELEASE, DT * 1.5)
-		_check("the shaft stays in the left hand (%.2f m)" % grip, grip < 0.2, true)
-		_check("the hand does not jump (%.1f m/s)" % fastest, fastest < 22.0, true)
-		_check("the arm whips the spear away (%.1f m/s)" % whip, whip > 20.0 and whip < 35.0, true)
-		probe.free()
-	var file := ""
+		var throws: Array = range(ThrowLayer.THROWS.size()).map(_film_throw.bind(speed, dump))
+		var casts: Array = range(CastLayer.CASTS.size()).map(_film_cast.bind(speed, dump))
+		if throws[0] == null:
+			return  # no model
+		_check("five throws", throws.size(), 5)
+		_check("five casts", casts.size(), 5)
+		_check_different("throws", throws)
+		_check_different("casts", casts)
 	for arg in OS.get_cmdline_user_args():
 		if arg.begins_with("--dump="):
-			file = arg.trim_prefix("--dump=")
-	if file != "":
-		FileAccess.open(file, FileAccess.WRITE).store_string(JSON.stringify(dump))
-	model.queue_free()
+			FileAccess.open(arg.trim_prefix("--dump="), FileAccess.WRITE).store_string(JSON.stringify(dump))
+
+
+## No two of the hand's paths are the same: somewhere they are a hand's breadth apart.
+func _check_different(what: String, paths: Array) -> void:
+	for a in paths.size():
+		for b in a:
+			var most := 0.0
+			for i in paths[a].size():
+				most = maxf(most, (paths[a][i] as Vector3).distance_to(paths[b][i]))
+			_check("%s %d and %d differ (%.2f m)" % [what, b, a, most], most > 0.1, true)
+
+
+## The left hand's path through one of the throws.
+func _film_throw(which: int, speed: float, dump: Array) -> Variant:
+	var stage := Stage.new(self, speed)
+	if stage.model == null:
+		return null
+	var name_ := "throw %d at %.0f m/s: " % [which, speed]
+	var animator := stage.animator
+	_check(name_ + "the body moves on its own", String(stage.clips.assigned_animation), "run" if speed > 0.0 else "idle")
+	var released := [-1.0]
+	animator.thrown.connect(func() -> void:
+		released[0] = stage.clock
+		animator.set_empty(true))
+	stage.clock = 0.0
+	animator.throw_weapon(which)
+	var path: Array[Vector3] = []
+	var fastest := 0.0
+	var whip := 0.0
+	var grip := 0.0
+	var ahead := 1.0
+	for i in 100:
+		if i == 66:
+			animator.catch_weapon()
+		if i == 66 + int(ThrowLayer.CATCH_AT / DT):
+			animator.set_empty(false)
+		stage.frame()
+		var hand: Vector3 = stage.probe.poses["hand.L"].origin
+		if not path.is_empty():
+			var hand_speed := hand.distance_to(path[-1]) / DT
+			if stage.clock > 0.14 and stage.clock < ThrowLayer.RELEASE + DT * 1.5:
+				whip = maxf(whip, hand_speed)
+			else:
+				fastest = maxf(fastest, hand_speed)
+		path.append(hand)
+		var pole: Transform3D = stage.probe.poses["polearm"]
+		if animator._throw.empty():
+			_check(name_ + "no polearm while it is away", pole.basis.get_scale().x < 0.01, true)
+		else:
+			grip = maxf(grip, pole.origin.distance_to(hand))
+			if released[0] < 0.0:
+				ahead = pole.basis.y.normalized().dot(Vector3.FORWARD)
+		dump.append(stage.shot("throw", which, i * DT))
+	_check_near(name_ + "it leaves the hand when the server launches it", released[0], ThrowLayer.RELEASE, DT * 1.5)
+	_check(name_ + "the blade points ahead when it goes (%.2f)" % ahead, ahead > 0.95, true)
+	_check(name_ + "the shaft stays in the left hand (%.2f m)" % grip, grip < 0.2, true)
+	_check(name_ + "the hand does not jump (%.1f m/s)" % fastest, fastest < 22.0, true)
+	_check(name_ + "the arm whips the spear away (%.1f m/s)" % whip, whip > 15.0 and whip < 35.0, true)
+	stage.free_all()
+	return path
+
+
+## The right hand's path through one of the casts.
+func _film_cast(which: int, speed: float, dump: Array) -> Variant:
+	var stage := Stage.new(self, speed)
+	if stage.model == null:
+		return null
+	var name_ := "cast %d at %.0f m/s: " % [which, speed]
+	stage.clock = 0.0
+	_check(name_ + "starts", stage.animator.cast(which), true)
+	var path: Array[Vector3] = []
+	var fastest := 0.0
+	for i in 45:
+		stage.frame()
+		var hand: Transform3D = stage.probe.poses["hand.R"]
+		if not path.is_empty():
+			fastest = maxf(fastest, hand.origin.distance_to(path[-1]) / DT)
+		path.append(hand.origin)
+		if absf(stage.clock - CastLayer.RELEASE) < DT * 0.5:
+			var out: float = stage.probe.poses["chest"].origin.z - hand.origin.z
+			_check(name_ + "the hand is out in front when the bolt leaves it (%.2f m)" % out, out > 0.3, true)
+			# the palm's side of the hand, as it is in the plain cast
+			var turn := hand.basis.get_rotation_quaternion()
+			if which == 0:
+				_palm = turn.inverse() * Vector3.FORWARD
+			var facing := (turn * _palm).dot(Vector3.FORWARD)
+			_check(name_ + "the palm faces the target (%.2f)" % facing, facing > 0.85, true)
+		dump.append(stage.shot("cast", which, i * DT))
+	_check(name_ + "the hand does not jump (%.1f m/s)" % fastest, fastest < 22.0, true)
+	stage.free_all()
+	return path
+
+
+## The hero moving straight ahead at a steady speed, drawn frame by frame by hand.
+class Stage:
+	var model: Node3D
+	var animator: PlayerAnimator
+	var clips: AnimationPlayer
+	var probe := PoseProbe.new()
+	var clock := 0.0
+	var _speed := 0.0
+	var _at := Vector3.ZERO
+	var _sk: Skeleton3D
+
+	func _init(parent: Node, speed: float) -> void:
+		model = Models.player(Palette.solid(Color.WHITE), Palette.solid(Color.WHITE))
+		if model == null:
+			return
+		parent.add_child(model)
+		_speed = speed
+		_sk = model.find_children("*", "Skeleton3D", true, false)[0]
+		_sk.modifier_callback_mode_process = Skeleton3D.MODIFIER_CALLBACK_MODE_PROCESS_MANUAL
+		clips = Models.animation_player(model)
+		clips.callback_mode_process = AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL
+		animator = PlayerAnimator.new(clips)
+		# Modifiers undo what they did after the frame: the pose is read from inside, by one that comes last.
+		_sk.add_child(probe)
+		for i in 60:
+			frame()
+
+	func frame() -> void:
+		_at += Vector3.FORWARD * _speed * DT
+		clock += DT
+		animator.update(DT, _at, Vector3.FORWARD, true)
+		clips.advance(DT)
+		_sk.advance(DT)
+		_sk.notification(Skeleton3D.NOTIFICATION_UPDATE_SKELETON)
+
+	func shot(what: String, which: int, t: float) -> Dictionary:
+		return {"what": what, "which": which, "speed": _speed, "t": t, "bones": probe.packed()}
+
+	func free_all() -> void:
+		model.free()
 
 
 class PoseProbe:

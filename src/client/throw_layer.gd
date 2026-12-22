@@ -31,23 +31,73 @@ const FINGERS := ["thumb", "index", "middle", "ring", "pinky"]
 
 ## Poses: "L", "R": [upper arm, forearm] directions in the chest's space (-X left, +Y up, -Z forward); twist: the
 ## torso turned to the left, degrees; lean: forward; pole: which way the blade points in the model's space.
-const COCKED := {"L": [Vector3(-0.8, 0.1, 0.55), Vector3(-0.05, 0.95, 0.12)],
-	"R": [Vector3(0.35, -0.05, -0.9), Vector3(-0.1, 0.12, -1.0)], "twist": 34.0, "lean": -5.0,
-	"pole": Vector3(0.06, 0.08, -1.0)}
-const LET_GO := {"L": [Vector3(-0.5, 0.5, -0.7), Vector3(-0.02, 0.5, -0.9)],
-	"R": [Vector3(0.55, -0.75, 0.2), Vector3(0.0, -0.35, -0.9)], "twist": -22.0, "lean": 13.0,
-	"pole": Vector3(0.0, -0.02, -1.0)}
-const FOLLOWED := {"L": [Vector3(-0.15, -0.45, -0.85), Vector3(0.5, -0.75, -0.5)],
-	"R": [Vector3(0.6, -0.75, 0.4), Vector3(0.2, -0.5, -0.8)], "twist": -34.0, "lean": 18.0,
-	"pole": Vector3(0.0, -0.3, -1.0)}
+## The throws. All let go at the same moment with the blade forward; they differ in how the arm gets there and
+## where it goes after that. Each: cocked, let go, followed through.
+const THROWS := [
+	{  # over the shoulder
+		"cocked": {"L": [Vector3(-0.8, 0.1, 0.55), Vector3(-0.05, 0.95, 0.12)],
+			"R": [Vector3(0.35, -0.05, -0.9), Vector3(-0.1, 0.12, -1.0)], "twist": 34.0, "lean": -5.0,
+			"pole": Vector3(0.06, 0.08, -1.0)},
+		"let_go": {"L": [Vector3(-0.5, 0.5, -0.7), Vector3(-0.02, 0.5, -0.9)],
+			"R": [Vector3(0.55, -0.75, 0.2), Vector3(0.0, -0.35, -0.9)], "twist": -22.0, "lean": 13.0,
+			"pole": Vector3(0.0, -0.02, -1.0)},
+		"followed": {"L": [Vector3(-0.15, -0.45, -0.85), Vector3(0.5, -0.75, -0.5)],
+			"R": [Vector3(0.6, -0.75, 0.4), Vector3(0.2, -0.5, -0.8)], "twist": -34.0, "lean": 18.0,
+			"pole": Vector3(0.0, -0.3, -1.0)},
+	},
+	{  # from high overhead, straight down after it
+		"cocked": {"L": [Vector3(-0.6, 0.6, 0.45), Vector3(0.1, 0.95, 0.0)],
+			"R": [Vector3(0.4, -0.35, -0.8), Vector3(-0.05, 0.3, -1.0)], "twist": 24.0, "lean": -9.0,
+			"pole": Vector3(0.04, -0.06, -1.0)},
+		"let_go": {"L": [Vector3(-0.3, 0.8, -0.5), Vector3(0.02, 0.5, -0.9)],
+			"R": [Vector3(0.6, -0.8, 0.1), Vector3(0.1, -0.5, -0.8)], "twist": -14.0, "lean": 17.0,
+			"pole": Vector3(0.0, -0.05, -1.0)},
+		"followed": {"L": [Vector3(-0.25, -0.75, -0.6), Vector3(0.1, -0.95, -0.35)],
+			"R": [Vector3(0.65, -0.75, 0.3), Vector3(0.25, -0.6, -0.7)], "twist": -22.0, "lean": 26.0,
+			"pole": Vector3(0.0, -0.5, -1.0)},
+	},
+	{  # slung from the side, across the body
+		"cocked": {"L": [Vector3(-0.9, -0.2, 0.5), Vector3(-0.55, 0.7, 0.3)],
+			"R": [Vector3(0.45, -0.3, -0.8), Vector3(-0.35, 0.05, -0.95)], "twist": 42.0, "lean": 1.0,
+			"pole": Vector3(0.1, 0.05, -1.0)},
+		"let_go": {"L": [Vector3(-0.85, 0.12, -0.5), Vector3(-0.25, 0.2, -0.95)],
+			"R": [Vector3(0.65, -0.65, 0.3), Vector3(0.15, -0.3, -0.9)], "twist": -24.0, "lean": 8.0,
+			"pole": Vector3(0.0, 0.0, -1.0)},
+		"followed": {"L": [Vector3(-0.1, -0.2, -0.95), Vector3(0.85, -0.3, -0.4)],
+			"R": [Vector3(0.7, -0.6, 0.55), Vector3(0.35, -0.45, -0.7)], "twist": -44.0, "lean": 11.0,
+			"pole": Vector3(0.2, -0.1, -1.0)},
+	},
+	{  # a javelin's: the arm far back, the whole body behind it
+		"cocked": {"L": [Vector3(-0.7, 0.1, 0.68), Vector3(-0.3, 0.75, 0.42)],
+			"R": [Vector3(0.3, 0.2, -0.95), Vector3(0.0, 0.25, -1.0)], "twist": 41.0, "lean": -11.0,
+			"pole": Vector3(0.08, 0.2, -1.0)},
+		"let_go": {"L": [Vector3(-0.45, 0.65, -0.6), Vector3(0.0, 0.5, -0.9)],
+			"R": [Vector3(0.6, -0.7, 0.4), Vector3(0.15, -0.45, -0.75)], "twist": -26.0, "lean": 15.0,
+			"pole": Vector3(0.0, 0.02, -1.0)},
+		"followed": {"L": [Vector3(-0.1, -0.6, -0.75), Vector3(0.65, -0.7, -0.15)],
+			"R": [Vector3(0.65, -0.55, 0.65), Vector3(0.4, -0.65, -0.3)], "twist": -42.0, "lean": 23.0,
+			"pole": Vector3(0.1, -0.4, -1.0)},
+	},
+	{  # a short snap from the ear; the arm stays out after it, pointing
+		"cocked": {"L": [Vector3(-0.8, -0.25, 0.3), Vector3(0.05, 1.0, -0.15)],
+			"R": [Vector3(0.45, -0.6, -0.55), Vector3(-0.2, 0.2, -0.95)], "twist": 22.0, "lean": -2.0,
+			"pole": Vector3(0.05, 0.04, -1.0)},
+		"let_go": {"L": [Vector3(-0.5, 0.3, -0.8), Vector3(-0.05, 0.35, -0.95)],
+			"R": [Vector3(0.5, -0.8, 0.1), Vector3(0.0, -0.3, -0.9)], "twist": -16.0, "lean": 9.0,
+			"pole": Vector3(0.0, -0.02, -1.0)},
+		"followed": {"L": [Vector3(-0.35, 0.0, -0.95), Vector3(0.1, -0.15, -1.0)],
+			"R": [Vector3(0.55, -0.8, 0.3), Vector3(0.1, -0.45, -0.85)], "twist": -24.0, "lean": 12.0,
+			"pole": Vector3(0.0, -0.15, -1.0)},
+	},
+]
 const REACHED := {"L": [Vector3(-0.45, -0.1, -0.85), Vector3(-0.15, 0.45, -0.9)],
 	"R": [Vector3(0.4, -0.9, 0.05), Vector3(0.0, -0.5, -0.85)], "twist": 6.0, "lean": 2.0,
 	"pole": Vector3(-0.1, 0.45, -0.9)}
 const GIVEN := {"L": [Vector3(-0.55, -0.6, -0.4), Vector3(-0.05, 0.3, -0.95)],
 	"R": [Vector3(0.4, -0.9, 0.1), Vector3(0.0, -0.5, -0.85)], "twist": 16.0, "lean": 0.0,
 	"pole": Vector3(-0.2, 0.5, -0.85)}
-## [seconds, pose]: eased from one to the next.
-const THROW_KEYS := [[0.0, COCKED], [0.13, COCKED], [RELEASE, LET_GO], [0.32, FOLLOWED], [THROW_TIME, FOLLOWED]]
+## [seconds, pose]: eased from one to the next. Of a throw the pose is a name in THROWS.
+const THROW_KEYS := [[0.0, "cocked"], [0.13, "cocked"], [RELEASE, "let_go"], [0.32, "followed"], [THROW_TIME, "followed"]]
 const CATCH_KEYS := [[0.0, REACHED], [CATCH_AT, REACHED], [0.24, GIVEN], [CATCH_TIME, GIVEN]]
 
 ## Empty hands by the clip the body plays: arm -> [swing (forward +), held out, elbow bend (degrees), how much of
@@ -76,6 +126,8 @@ var _pole := -1
 var _fingers: PackedInt32Array = []  # the left hand's
 var _grip := {}  # "guard", "carry": the polearm in the left hand's space, thumb to the blade and to the butt
 var _keys: Array = []  # of what is being done, [] for nothing
+var _throwing := false
+var _which := -1  # of THROWS, the last one
 var _time := 0.0
 var _cancel := 0.0
 var _fired := false
@@ -111,25 +163,27 @@ func setup(sk: Skeleton3D, clips: AnimationPlayer) -> void:
 	_grip["carry"] = _held_in(sk, clips.get_animation("run"))
 
 
-## Starts a throw: released fires when the polearm leaves the hand.
-func throw() -> void:
-	_begin(THROW_KEYS)
+## Starts a throw: released fires when the polearm leaves the hand. which: one of THROWS, -1 for any but the last.
+func throw(which: int = -1) -> void:
+	_which = AnimStates.another(THROWS.size(), _which) if which < 0 else which
+	_begin(THROW_KEYS.map(func(key: Array) -> Array: return [key[0], THROWS[_which][key[1]]]), true)
 
 
 ## The left hand goes up for the polearm, which is there CATCH_AT seconds later.
 func catch_weapon() -> void:
-	_begin(CATCH_KEYS)
+	_begin(CATCH_KEYS, false)
 
 
-func _begin(keys: Array) -> void:
+func _begin(keys: Array, throws: bool) -> void:
 	_keys = keys
+	_throwing = throws
 	_time = 0.0
 	_cancel = 0.0
 	_fired = false
 
 
 func throwing() -> bool:
-	return _keys == THROW_KEYS
+	return _throwing and not _keys.is_empty()
 
 
 ## The polearm is out of the hands (or back in them).
