@@ -203,6 +203,9 @@ func _c_hello(protocol: int, p_name: String, mod_signature: Array) -> void:
 	if not multiplayer.is_server():
 		return
 	var peer := multiplayer.get_remote_sender_id()
+	# One hello a connection: another would rename a player who is already in, and names key saved state.
+	if accepted_peers.has(peer):
+		return
 	var reason := ""
 	var details := {}
 	if protocol != protocol_id():

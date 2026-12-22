@@ -53,6 +53,15 @@ func _run() -> void:
 	_lobby.send_join("", Net.host_secret_for(address))
 	await _until(func() -> bool: return not _lobby.own_row().is_empty())
 	_check("... and is the host", _lobby.own_row().slice(4), [true])
+	# A second hello, which the game never sends, must not rename anybody: names key what a player who
+	# left gets back.
+	var name_was: String = _lobby.own_row()[1]
+	var welcomes := _welcomed.size()
+	Net._c_hello.rpc_id(1, Net.protocol_id(), "Somebody else", Mods.network_signature())
+	await get_tree().create_timer(0.5).timeout
+	_lobby.send_character("cyborg")
+	await _until(func() -> bool: return _lobby.own_row()[2] == "cyborg")
+	_check("a second hello changes nothing", [_lobby.own_row()[1], _welcomed.size()], [name_was, welcomes])
 	_lobby.send_settings({"friendly_fire": true, "max_enemies": 75})
 	await _until(func() -> bool: return _lobby.state.settings.friendly_fire)
 	_check("... whose settings the server takes",
