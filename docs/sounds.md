@@ -142,19 +142,28 @@ fauna, lifesteal.
 
 ## Music (spec section 12)
 
-Dark synthwave crossed with industrial, adaptive in layers. The files in `mods/core/sounds/music/` are
-composed and synthesized by `tools/music/compose.py` (standard library plus ffmpeg's Vorbis encoder; the
-same files on every run). **Nobody has listened to them yet**: they are checked only by measurement, with
-`python3 tools/music/measure.py` (peak and RMS levels, the loop seam, lengths, spectrum per file).
+Melancholic progressive rock over synths, in the spirit of Risk of Rain, adaptive in layers: two distorted
+rhythm guitars left and right, a singing lead, clean guitars with echo, bass, a full drum kit, cellos, a choir
+and analog-like synths. E minor (the boss: E phrygian).
+
+The files in `mods/core/sounds/music/` are written by `uv run tools/music/compose.py`: the notes are in that
+file, `sampler.py` plays them on the sampled instruments of Logic Pro (so Logic and its sound content must be
+installed to make the music again; the game does not need them), and `effects.py` has the guitar amplifier,
+rooms and echo. The sound is the same on every run (the files are not, byte for byte:
+the Ogg stream number is random). `uv run tools/music/measure.py` checks peak and RMS
+levels, the loop seam, lengths and spectrum. Give both a folder to try things out without touching the game.
 
 | Id | Track | File | Tempo, length | Heard |
 |---|---|---|---|---|
-| `music_menu` | `menu` | `menu.ogg` | 96 bpm, 30 s | main menu |
-| `music_layer_atmo` | `run` | `run_atmo.ogg` | 120 bpm, 32 s | always in a run: pads, drone, wind |
-| `music_layer_rhythm` | `run` | `run_rhythm.ogg` | 120 bpm, 32 s | intensity ≥ 0.12: bass, arpeggio, soft kick |
-| `music_layer_synth` | `run` | `run_synth.ogg` | 120 bpm, 32 s | intensity ≥ 0.4: heavy chords and the motif |
-| `music_layer_perc` | `run` | `run_perc.ogg` | 120 bpm, 32 s | intensity ≥ 0.65: industrial percussion |
-| `music_boss` | `boss` | `boss.ogg` | 150 bpm, 25.6 s | while a boss fights |
+| `music_menu` | `menu` | `menu.ogg` | 84 bpm, 69 s | main menu: clean guitar, cellos, the theme from far away |
+| `music_layer_atmo` | `run` | `run_atmo.ogg` | 120 bpm, 128 s | always in a run: clean guitar, cellos, choir, pads |
+| `music_layer_rhythm` | `run` | `run_rhythm.ogg` | 120 bpm, 128 s | intensity ≥ 0.12: bass, a restrained beat, synth arpeggio |
+| `music_layer_guitar` | `run` | `run_guitar.ogg` | 120 bpm, 128 s | intensity ≥ 0.4: distorted riffs and the lead guitar |
+| `music_layer_perc` | `run` | `run_perc.ogg` | 120 bpm, 128 s | intensity ≥ 0.65: the drums at full force |
+| `music_boss` | `boss` | `boss.ogg` | 150 bpm, 102 s | while a boss fights |
+
+The run has four parts of 16 bars: a dark riff over a low E, the theme, a slow wide middle, and the theme again
+with two lead guitars. A layer of a mod stays in step if it is at 120 bpm and 16, 32 or 64 bars long.
 
 The stingers `run_won` / `run_lost` are sounds (HUD above), not music tracks.
 
@@ -164,7 +173,7 @@ four-beat cross-fade; a track starts from its beginning each time it comes in. I
 
 - **Intensity** (0..1) = `0.7 × enemies within 25 m / 30` + `0.5 × (difficulty − 1) / 3`, each part capped
   at its weight. So a few enemies bring in the rhythm, a horde brings everything, and a high difficulty
-  keeps the synths on even in a quiet moment.
+  keeps the guitars on even in a quiet moment.
 - A layer fades in over 2 s. It leaves only after the intensity has stayed 0.08 under its threshold for
   6 s, and then fades out over 5 s, so layers don't flicker.
 - **Pause:** the music goes on, 10 dB quieter. At the end of a run it drops 12 dB under the stinger.
@@ -175,7 +184,7 @@ How mods add and replace tracks and layers: docs/modding.md, Music.
 
 ## Formats and layout
 
-- Effects: WAV 16-bit 44.1 kHz mono (`amb_planet` stereo). Music: OGG, stereo 32 kHz (`Music` turns looping on
+- Effects: WAV 16-bit 44.1 kHz mono (`amb_planet` stereo). Music: OGG, stereo 44.1 kHz (`Music` turns looping on
   and sets the tempo, the import settings don't matter).
 - Files: `mods/core/sounds/<group>/<id>_01.wav`, loops `<id>_loop.wav`.
 - Nothing plays on the headless server or for bots.

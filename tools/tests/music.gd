@@ -7,7 +7,7 @@ extends Node
 ## Usage: godot --headless --path . --script res://tools/tests/run.gd -- res://tools/tests/music.gd
 
 const FRAME := 0.05
-const RUN_LAYERS := ["music_layer_atmo", "music_layer_rhythm", "music_layer_synth", "music_layer_perc"]
+const RUN_LAYERS := ["music_layer_atmo", "music_layer_rhythm", "music_layer_guitar", "music_layer_perc"]
 
 
 ## What Music reads of a World.
@@ -167,7 +167,7 @@ func _check_mods() -> void:
 	api.music({"id": "music_layer_rhythm", "track": "run", "file": "sounds/music/boss.ogg", "intensity": 0.2})
 	_check("a mod replaces a layer", Content.music["music_layer_rhythm"].file, "res://mods/core/sounds/music/boss.ogg")
 	api.music({"id": "test_choir", "track": "run", "file": "sounds/music/menu.ogg", "intensity": 0.5})
-	_check("... adds one, in its place", _ids("run"), ["music_layer_atmo", "music_layer_rhythm", "music_layer_synth", "test_choir", "music_layer_perc"])
+	_check("... adds one, in its place", _ids("run"), ["music_layer_atmo", "music_layer_rhythm", "music_layer_guitar", "test_choir", "music_layer_perc"])
 	api.music({"id": "test_choir", "file": ""})
 	api.music({"id": "music_layer_perc", "file": ""})
 	_check("... and removes", _ids("run"), RUN_LAYERS.slice(0, 3))
