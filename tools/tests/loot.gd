@@ -7,6 +7,7 @@ extends Node
 
 const SEEDS := [2, 4, 9]
 const JOIN_PORT := 27231
+const DRAWS := 20000
 
 var _world: World
 var _frames := 0
@@ -45,6 +46,7 @@ func _run() -> void:
 	_check_definitions()
 	_check_placement()
 	_check_chests()
+	_check_packs()
 	_check_barrels()
 	_check_drop()
 	_check_take()
@@ -125,6 +127,51 @@ func _check_chests() -> void:
 	_check("object.use can cancel", shut.used, false)
 	Hooks.off("object.use", cancel)
 	_remove_player(a)
+
+
+## The pack is drawn first, by its own chance, then the card inside it by the rarities of the chest.
+func _check_packs() -> void:
+	var mod := ModApi.new(_mod())
+	mod.pack({"id": "test_pack", "weight": 50.0, "name_key": "PACK_BASE"})
+	mod.item({"id": "test_white", "pack": "test_pack", "rarity": "white"})
+	mod.item({"id": "test_red", "pack": "test_pack", "rarity": "red"})
+	mod.pack({"id": "test_never", "weight": 0.0, "name_key": "PACK_BASE"})
+	mod.item({"id": "test_hidden_away", "pack": "test_never", "rarity": "white"})
+	var small: Dictionary = Content.map_objects.chest_small.rarities
+	var got := _draws(small)
+	_check("small chest: base pack", got.packs.get("base", 0.0), 100.0 / 160.0, 0.015)
+	_check("... a second pack by its weight", got.packs.get("test_pack", 0.0), 50.0 / 160.0, 0.015)
+	_check("... items in no pack", got.packs.get("", 0.0), 10.0 / 160.0, 0.01)
+	_check("... a pack of weight 0 never", got.packs.has("test_never"), false)
+	_check("... rarities inside the base pack", got.base_green, 0.18, 0.015)
+	_check("... a rarity a pack lacks is shared out", got.test_red, 2.0 / 82.0, 0.015)
+	got = _draws({"green": 100.0})
+	_check("a pack without the chest's rarity is left out", got.packs.has("test_pack"), false)
+	var only := func(ctx: Dictionary) -> void: ctx.packs = {"test_pack": 1.0}
+	Hooks.on("chest.roll", only)
+	_check("chest.roll can change the packs", _draws(small).packs.keys(), ["test_pack"])
+	Hooks.off("chest.roll", only)
+	_check("nothing to give: no item", _world.objects._roll_item("small", {"no_such": 1.0}), "")
+	for id: String in ["test_white", "test_red", "test_hidden_away"]:
+		Content.items.erase(id)
+	for id: String in ["test_pack", "test_never"]:
+		Content.packs.erase(id)
+
+
+## Shares of the packs in many draws, and of one rarity inside two of them.
+func _draws(rarities: Dictionary) -> Dictionary:
+	var packs := {}
+	var green := 0
+	var red := 0
+	for i in DRAWS:
+		var def: ItemDef = Content.items[_world.objects._roll_item("small", rarities)]
+		packs[def.pack] = int(packs.get(def.pack, 0)) + 1
+		green += int(def.pack == "base" and def.rarity == "green")
+		red += int(def.id == "test_red")
+	var out := {"base_green": float(green) / maxi(packs.get("base", 0), 1), "test_red": float(red) / maxi(packs.get("test_pack", 0), 1), "packs": {}}
+	for id: String in packs:
+		out.packs[id] = float(packs[id]) / DRAWS
+	return out
 
 
 func _check_barrels() -> void:

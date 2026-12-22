@@ -155,29 +155,36 @@ func use(p: Player, object: Dictionary) -> void:
 	Hooks.emit("object.used", ctx)
 
 
+## First the pack, by the chance of each (PackDef.weight), then an item inside it: its rarity by the weights of the
+## object, then any item of that rarity. Packs and rarities that have nothing to give are left out of the draw.
 func _roll_item(tier: String, weights: Dictionary) -> String:
-	var ctx := {"world": world, "tier": tier, "rarities": weights.duplicate(), "item": ""}
+	var ctx := {"world": world, "tier": tier, "packs": Content.pack_weights(), "rarities": weights.duplicate(), "item": ""}
 	Hooks.emit("chest.roll", ctx)
 	if ctx.item != "":
 		return ctx.item
-	var total := 0.0
-	for r in ctx.rarities:
-		total += float(ctx.rarities[r])
-	var roll := world.rng.randf() * total
-	var rarity := "white"
-	for r in ctx.rarities:
-		roll -= float(ctx.rarities[r])
-		if roll <= 0.0:
-			rarity = r
-			break
-	var in_chests := func(d: ItemDef) -> bool: return d.chest_allowed
-	var pool := Content.items_of_rarity(rarity).filter(in_chests)
-	if pool.is_empty():
-		pool = Content.items.values().filter(in_chests)
-	if pool.is_empty():
+	var cards := {}  # pack -> rarity -> [ItemDef]
+	for def: ItemDef in Content.items.values():
+		if def.chest_allowed and float(ctx.packs.get(def.pack, 0.0)) > 0.0 and float(ctx.rarities.get(def.rarity, 0.0)) > 0.0:
+			var of_pack: Dictionary = cards.get_or_add(def.pack, {})
+			(of_pack.get_or_add(def.rarity, []) as Array).append(def)
+	if cards.is_empty():
 		return ""
-	var def: ItemDef = pool[world.rng.randi() % pool.size()]
-	return def.id
+	var inside: Dictionary = cards[_draw(cards.keys(), ctx.packs)]
+	var pool: Array = inside[_draw(inside.keys(), ctx.rarities)]
+	return (pool[world.rng.randi() % pool.size()] as ItemDef).id
+
+
+## One of `ids`, by its weight in `weights`.
+func _draw(ids: Array, weights: Dictionary) -> String:
+	var total := 0.0
+	for id: String in ids:
+		total += float(weights[id])
+	var roll := world.rng.randf() * total
+	for id: String in ids:
+		roll -= float(weights[id])
+		if roll <= 0.0:
+			return id
+	return ids[-1]
 
 
 ## A blow sweeping the front of the player: breaks what is breakable in it.

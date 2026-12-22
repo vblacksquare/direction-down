@@ -3,6 +3,9 @@ extends Node
 ## Ids are plain Strings; a later registration with the same id replaces the earlier one,
 ## which is how a mod lower in the load order overrides content.
 
+## Items in no pack come out of chests as if they were a pack of this weight (PackDef.weight).
+const LOOSE_WEIGHT := 10.0
+
 var stats: Dictionary = {}     # id -> StatDef
 var rarities: Dictionary = {}  # id -> RarityDef
 var packs: Dictionary = {}     # id -> PackDef
@@ -152,6 +155,14 @@ func items_of_rarity(rarity: String) -> Array:
 	for def: ItemDef in items.values():
 		if def.rarity == rarity:
 			out.append(def)
+	return out
+
+
+## The chance of every pack against the others in a chest: pack id -> weight; "" stands for the items in no pack.
+func pack_weights() -> Dictionary:
+	var out := {"": LOOSE_WEIGHT}
+	for def: PackDef in packs.values():
+		out[def.id] = def.weight
 	return out
 
 
