@@ -542,9 +542,6 @@ func _draw_figures(counts: Array[int], burnt_counts: Array[int], delta: float) -
 		mm.set_instance_custom_data(n, data)
 		if burns:
 			burnt_counts[t] = n + 1
-			if burnt < EnemyBurn.FLAMES_UNTIL:
-				burning.append([Transform3D(upright, at), _defs[t].radius * size, _defs[t].height * size, figure.slot,
-					EnemyBurn.FLAMES])
 		else:
 			counts[t] = n + 1
 
