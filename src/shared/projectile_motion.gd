@@ -2,6 +2,10 @@ class_name ProjectileMotion
 ## Flight of projectiles, the same on server and clients: the server sends only the launch,
 ## and clients fly the projectile themselves with these functions.
 
+## Ground rising faster than this (metres per metre) is a wall to bounce off.
+const WALL_SLOPE := 2.0
+const NORMAL_STEP := 0.25
+
 
 ## Projectile types in a stable order, identical wherever the same mods are loaded.
 static func type_table() -> Array[ProjectileDef]:
@@ -20,6 +24,38 @@ static func advance(p: Vector3, v: Vector3, gravity: float, dt: float) -> Array:
 ## True when the point is inside the ground, a wall or outside the world (the map and the ring round it).
 static func blocked(level: Level, p: Vector3) -> bool:
 	return absf(p.x) > level.outer_half or absf(p.z) > level.outer_half or p.y <= level.height_at(p.x, p.z)
+
+
+## Velocity of a projectile on its way back to `to`.
+static func homeward(p: Vector3, to: Vector3, speed: float) -> Vector3:
+	return p.direction_to(to) * speed
+
+
+## Which way the level faces where a flight from the free point `from` to the blocked point `to` ran into it: level
+## for a wall, else the slope's normal. For `velocity.bounce(normal)`.
+static func surface_normal(level: Level, from: Vector3, to: Vector3) -> Vector3:
+	var wall := Vector3.ZERO
+	if _is_wall(level, from, Vector3(to.x, from.y, from.z)):
+		wall.x = -signf(to.x - from.x)
+	if _is_wall(level, from, Vector3(from.x, from.y, to.z)):
+		wall.z = -signf(to.z - from.z)
+	if wall != Vector3.ZERO:
+		return wall.normalized()
+	var x := from.x
+	var z := from.z
+	var e := NORMAL_STEP
+	var slope := Vector3(level.height_at(x - e, z) - level.height_at(x + e, z), 2.0 * e,
+		level.height_at(x, z - e) - level.height_at(x, z + e)).normalized()
+	# At the foot of a wall the samples straddle it: the ground there is flat enough.
+	return slope if slope.y > 0.45 else Vector3.UP
+
+
+static func _is_wall(level: Level, from: Vector3, to: Vector3) -> bool:
+	var run := maxf(absf(to.x - from.x), absf(to.z - from.z))
+	if run < 0.0001 or not blocked(level, to):
+		return false
+	return maxf(absf(to.x), absf(to.z)) > level.outer_half \
+		or level.height_at(to.x, to.z) - level.height_at(from.x, from.z) > run * WALL_SLOPE
 
 
 ## Launch velocity from `from` that reaches `to` at `speed` under `gravity`, on the low arc.

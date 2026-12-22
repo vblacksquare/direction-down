@@ -296,7 +296,8 @@ api.projectile({"id": "acid", "speed": 15.0, "gravity": 14.0, "radius": 0.25, "l
 Fields: `speed` (m/s), `gravity` (0 = straight; above 0 the shooter lobs it), `radius`, `life` (s),
 `damage_type`, `effect` / `effect_stacks` / `effect_duration` (applied on hit), `splash_radius`
 (> 0: bursts on landing and hurts everyone in range), `color`, `hit_sound` (played where it hits),
-`stick_time` / `return_speed` (thrown weapons only, see [Characters](#characters)).
+`comes_back` (turns back to its shooter at the end instead of vanishing) and `return_speed`,
+`stick_time` (thrown weapons only, see [Characters](#characters)).
 
 An enemy with `"projectile": "<id>"` becomes ranged: it keeps `preferred_range` from its target, circles it, and
 fires when the target is within `attack_range` and in sight; `damage` is the projectile's damage. With an
@@ -309,6 +310,54 @@ Items and mods can fire their own from the server; a projectile fired by a playe
 world.projectiles.spawn("acid", {"kind": "player", "id": peer_id}, from, velocity, damage)
 # ProjectileMotion.aim(from, to, speed, gravity) gives the launch velocity, Vector3.ZERO if out of reach.
 ```
+
+### Hooks along the flight
+
+Every projectile, the thrown spear too, goes through the same stages, each a hook (contexts in [Hooks](#hooks)):
+
+1. `projectile.launch`: change its speed, damage or life, fire more beside it, or cancel it.
+2. `projectile.fly`, every tick: bend the flight (homing, spirals, slowing down) or end it with `stop`.
+3. `projectile.hit`, at every contact: `fly_on = true` pierces a body, or bounces with a new `velocity`.
+4. `projectile.end`: it is about to vanish or turn back; `comes_back` decides which. The place for an explosion.
+5. `projectile.back`: its owner caught it.
+
+```gdscript
+func _mod_init() -> void:
+	api.on("projectile.end", _explode)
+	api.on("projectile.hit", _bounce)
+	api.on("projectile.fly", _spiral)   # what it hits
+	api.on("projectile.draw", _spiral)  # what the clients see
+
+
+func _explode(ctx: Dictionary) -> void:
+	var stacks: int = ctx.world.ref_stacks(ctx.owner, "my_warhead")
+	if stacks > 0 and ctx.reason != "lost":
+		ctx.world.projectiles.explode(ctx.owner, ctx.by_player, ctx.position, 3.0, 10.0 * stacks)
+
+
+func _bounce(ctx: Dictionary) -> void:
+	var left: int = ctx.data.get("bounces", 2)
+	if ctx.target.kind == "none" and left > 0:
+		ctx.data.bounces = left - 1
+		ctx.velocity = ctx.velocity.bounce(ctx.normal)
+		ctx.fly_on = true
+
+
+func _spiral(ctx: Dictionary) -> void:
+	if ctx.projectile == "acid":
+		ctx.velocity = ctx.velocity.rotated(Vector3.UP, 3.0 * ctx.dt)
+```
+
+- The server decides what is hit. Clients get events only (launched, hit, turned back, gone) and draw the flight
+  themselves; the path is never sent. A bend made in `projectile.fly` alone is not seen: register the handler for
+  `projectile.draw` too, in a `both` mod.
+- `data` belongs to one projectile (on a client, to its picture) and lives as long as it does: count bounces there. A
+  `projectile.launch` handler that fires more shots passes `{"split": true}` as the last argument of `spawn` and
+  skips shots that have it, or it would never end.
+- A projectile hurts each body once on the way out and once on the way back, when it flies through everything.
+- A thrown weapon has `id` -1 and `thrown` true. Its ability deals the damage, so `damage` is 0 there (use
+  `damage.before`), and it always comes back, whatever `comes_back` says. `returning` is only true in its
+  `projectile.back`. The thrower draws the throw at once, before a `projectile.launch` handler can change it.
 
 ## Status effects
 
@@ -808,7 +857,11 @@ during a run unless a handler lowers it.
 | `run.summary` | `world, won, lines` (for the team), `players` (`name, peer_id` (0: left), `lines`): add lines to the end screen; a line is a text or translation key, or `[key, values...]` for `{0}`, `{1}` |
 | `barrier.add` | `world, target, type ("physical"/"magical"/"any"), amount, duration, cancel` |
 | `level.rules` | `rules`: the level's generation rules (see LevelGenerator.DEFAULT_RULES), change them before the level is built; emitted on the server and on every client, so the mod has to be `both` |
-| `projectile.hit` | `world, projectile` (id), `owner, target` (body or `{kind: "none"}` for the ground), `position, damage, splash, cancel` |
+| `projectile.launch` | every projectile hook has `world, id` (-1: a thrown weapon), `projectile` (its type), `thrown, owner, by_player` (it hurts enemies), `data` (a dictionary of your own that stays with this projectile), `returning`; here also `position, velocity, damage, gravity, life` (all mutable), `cancel` |
+| `projectile.fly` | every tick of the flight, before the projectile moves: `position, velocity, damage, gravity, life` (all mutable), `age, dt, stop` (set it to end the flight here); clients are not told, see `projectile.draw` |
+| `projectile.hit` | at every contact, before the damage: `target` (body or `{kind: "none"}` for the ground), `position, velocity, normal, damage, splash, fly_on` (set it to go on with `velocity`: pierce or bounce), `cancel` (no damage) |
+| `projectile.end` | the flight out is over, after the damage; also when a returning one is lost: `reason` ("hit", "expired", "stopped", "lost"), `target, position, velocity, damage, comes_back` (mutable: turn back to the owner or vanish) |
+| `projectile.back` | a returning projectile reached its owner: `position, damage` |
 | `boss.activate` | `world, player, def_id, position, cancel`: a player activated the boss point; change `def_id` to bring another boss |
 | `boss.spawned` | `world, enemy (slot), def_id` |
 | `boss.phase` | `world, enemy, def_id, phase` (1 = the first), `items` (mutable: what the phase gives) |
@@ -837,6 +890,7 @@ mods.
 | `music.update` | `world` (null in the menu), `track, intensity` (0..1): both may be changed; every frame |
 | `profile.recorded` | `profile` (a copy), `run` (the record just credited): the local profile changed at a run's end or on leaving one |
 | `profile.page` | `screen, box, profile` (a copy): the statistics page; add your own Controls to `box` |
+| `projectile.draw` | `world` (the client's), `projectile` (its type), `thrown, owner, data, returning, age, dt, position, velocity` (the last two mutable): every frame of a drawn flight, looks only; to show what `projectile.fly` does on the server, register the same handler for both in a `both` mod |
 <!-- client-hooks:end -->
 
 `client.event` gets everything the server shows players, as `kind` and `args`. Events are sent unreliably
@@ -855,6 +909,12 @@ and may be lost, so use them for effects, not for game state.
 | `ability` | peer id, ability index, position |
 | `arcs` | from, ends (lightning) |
 | `fx` | name, position |
+| `proj` | id, type index, position, velocity, gravity, life, shooter (`World.encode_ref`): a projectile was fired |
+| `phit` | id, position, splash radius, new velocity: it hit something and flies on or turns back |
+| `pback` | id, position: it turned back to its shooter |
+| `pend` | id, position, splash radius: it ended there |
+| `pgone` | id: caught by its shooter, or lost on the way back |
+| `burst` | position, radius, color (`explode`) |
 | `efx` | effect tints of enemies: records, from slot, to slot (the range they replace); in a record's last byte 0x80 means the enemy burns |
 
 A `both` mod can send its own: `world.push_event(["my_mod_boom", position])` on the server reaches

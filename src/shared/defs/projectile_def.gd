@@ -19,9 +19,13 @@ var effect_stacks := 1
 var effect_duration := -1.0
 ## > 0: hitting the ground (or a body) bursts and hurts everything in this radius, metres.
 var splash_radius := 0.0
-## Thrown weapons only (ThrownWeapons): seconds it stays stuck where it landed, and how fast it comes back, m/s.
-var stick_time := 0.5
+## Turns back to whoever fired it when its flight ends (hit or life over) instead of vanishing, and hurts what it
+## meets on the way. Hooks can decide it per shot ("projectile.end"). Thrown weapons always come back.
+var comes_back := false
+## How fast it comes back, m/s.
 var return_speed := 45.0
+## Thrown weapons only (ThrownWeapons): seconds it stays stuck where it landed.
+var stick_time := 0.5
 var color := Color(1.0, 0.5, 0.15)
 ## Sound id (SoundDef) played where it hits or bursts; "" for none.
 var hit_sound := ""
@@ -39,6 +43,7 @@ func _init(d: Dictionary = {}, p_mod_id: String = "") -> void:
 	effect_stacks = int(d.get("effect_stacks", effect_stacks))
 	effect_duration = float(d.get("effect_duration", effect_duration))
 	splash_radius = float(d.get("splash_radius", splash_radius))
+	comes_back = bool(d.get("comes_back", comes_back))
 	stick_time = float(d.get("stick_time", stick_time))
 	return_speed = maxf(float(d.get("return_speed", return_speed)), 1.0)
 	color = d.get("color", color)

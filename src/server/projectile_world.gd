@@ -3,9 +3,12 @@ extends RefCounted
 ## Server-side projectiles, kept in packed arrays like EnemyWorld.
 ##
 ## Clients get one "proj" event at launch and fly the projectile themselves (ProjectileMotion),
-## then a "pend" event where it stopped. A projectile hits the opponents of whoever fired it:
+## then a "pend" event where it stopped. In between only what happens to it: "phit" (it hit and
+## flies on), "pback" (it turned back) and "pgone" (caught, or lost on the way back). The path itself is never sent:
+## a bend that should be seen is drawn by the clients ("projectile.draw"), and what is hit is decided here. A projectile hits the opponents of whoever fired it:
 ## players for enemies, enemies for players. Invulnerable players (sliding) are flown through.
 ##
+## Every stage of a flight has a hook, see ProjectileHooks.
 ## Mods and items can fire their own: world.projectiles.spawn("id", owner, from, velocity, damage).
 
 const MAX_COUNT := 512
@@ -15,6 +18,9 @@ const SUBSTEP := 0.5
 const PLAYER_RADIUS := 0.4
 const PLAYER_LOW := 0.4
 const PLAYER_HIGH := 1.4
+## A returning projectile is caught this near its shooter's middle, metres, and given up after this many seconds.
+const CATCH_RADIUS := 0.6
+const RETURN_TIME := 10.0
 
 var world: World
 var defs: Array[ProjectileDef] = []
@@ -30,6 +36,15 @@ var damage := PackedFloat32Array()
 var owner := PackedInt64Array()
 ## 1 = fired by a player (hits enemies), 0 = fired by an enemy (hits players).
 var by_player := PackedByteArray()
+## Of this shot: a "projectile.launch" or "projectile.fly" handler may have changed its type's.
+var gravity := PackedFloat32Array()
+var life := PackedFloat32Array()
+## 1 = on its way back to the shooter.
+var returning := PackedByteArray()
+## Hooks' own notes about each shot, `data` in their context.
+var data: Array[Dictionary] = []
+## World.encode_ref of the bodies each has hit: it goes through them if it flies on.
+var met: Array[Dictionary] = []
 var _next_id := 0
 
 
@@ -40,8 +55,10 @@ func _init(p_world: World) -> void:
 		type_of[defs[i].id] = i
 
 
-## Returns the projectile's network id, or -1 if the type is unknown or the cap is reached.
-func spawn(def_id: String, shooter: Dictionary, from: Vector3, velocity: Vector3, p_damage: float) -> int:
+## Returns the projectile's network id, or -1 if the type is unknown, the cap is reached or a hook cancelled it.
+## `data` is the projectile's own notes for hooks: a "projectile.launch" handler that fires more shots marks them there.
+func spawn(def_id: String, shooter: Dictionary, from: Vector3, velocity: Vector3, p_damage: float,
+		p_data: Dictionary = {}) -> int:
 	var t: int = type_of.get(def_id, -1)
 	if t < 0:
 		push_error("[projectiles] unknown projectile '%s'" % def_id)
@@ -50,65 +67,168 @@ func spawn(def_id: String, shooter: Dictionary, from: Vector3, velocity: Vector3
 		return -1
 	var id := _next_id
 	_next_id = (_next_id + 1) % 65536
+	var def := defs[t]
+	var fired_by_player: bool = shooter.get("kind", "") == "player"
+	var ctx := ProjectileHooks.context(world, id, def, shooter, fired_by_player, p_data)
+	ctx.merge({"position": from, "velocity": velocity, "damage": p_damage, "gravity": def.gravity, "life": def.life})
+	Hooks.emit("projectile.launch", ctx)
+	# The handlers may have fired others meanwhile.
+	if ctx.cancel or count >= MAX_COUNT:
+		return -1
 	ptype.append(t)
 	pid.append(id)
-	pos.append(from)
-	vel.append(velocity)
+	pos.append(ctx.position)
+	vel.append(ctx.velocity)
 	age.append(0.0)
-	damage.append(p_damage)
+	damage.append(ctx.damage)
+	gravity.append(ctx.gravity)
+	life.append(ctx.life)
 	owner.append(world.encode_ref(shooter))
-	by_player.append(1 if shooter.get("kind", "") == "player" else 0)
+	by_player.append(1 if fired_by_player else 0)
+	returning.append(0)
+	data.append(ctx.data)
+	met.append({})
 	count += 1
 	world.counters.projectiles += 1
-	world.push_event(["proj", id, t, from, velocity])
+	world.push_event(["proj", id, t, ctx.position, ctx.velocity, ctx.gravity, ctx.life, owner[count - 1]])
 	return id
 
 
+## Hurts everyone in `radius` whom a projectile of `shooter` could hurt and shows the burst. For hooks: pass
+## `ctx.owner` and `ctx.by_player`. With proc 0 it triggers no on-hit items. Returns the bodies it reached.
+func explode(shooter: Dictionary, hits_enemies: bool, at: Vector3, radius: float, p_damage: float,
+		damage_type: String = "physical", proc: float = 0.0, color: Color = Color(1.0, 0.5, 0.15)) -> Array[Dictionary]:
+	var victims := _in_radius(shooter, at, radius, hits_enemies)
+	world.push_event(["burst", at, radius, color])
+	for v in victims:
+		Combat.deal(world, shooter, v, p_damage, damage_type, proc, {"explosion": true})
+	return victims
+
+
 func clear() -> void:
-	ptype.clear()
-	pid.clear()
-	pos.clear()
-	vel.clear()
-	age.clear()
-	damage.clear()
-	owner.clear()
-	by_player.clear()
-	count = 0
+	_resize(0)
 
 
 func step(dt: float) -> void:
 	var targets := world.alive_player_targets()
-	var level := world.level
+	var steered := Hooks.has_handlers("projectile.fly")
 	var i := 0
 	while i < count:
-		var def := defs[ptype[i]]
-		age[i] += dt
-		var steps := maxi(1, ceili(vel[i].length() * dt / SUBSTEP))
-		var sdt := dt / steps
-		var p := pos[i]
-		var v := vel[i]
-		var hit := {}
-		var ground := false
-		for s in steps:
-			var m := ProjectileMotion.advance(p, v, def.gravity, sdt)
-			p = m[0]
-			v = m[1]
-			hit = _body_at(i, p, def.radius, targets)
-			if not hit.is_empty():
-				break
-			if ProjectileMotion.blocked(level, p):
-				ground = true
-				break
-		pos[i] = p
-		vel[i] = v
-		if not hit.is_empty() or ground:
-			_impact(i, def, p, hit)
-			_remove(i)
-		elif age[i] >= def.life:
-			world.push_event(["pend", pid[i], p, 0.0])
-			_remove(i)
-		else:
+		if _fly(i, dt, targets, steered):
 			i += 1
+
+
+## Whether index i no longer holds projectile `id`: a handler cleared them all.
+func _gone(i: int, id: int) -> bool:
+	return i >= count or pid[i] != id
+
+
+## One tick of one projectile. False if it was removed, so that another one took its index.
+func _fly(i: int, dt: float, targets: Array, steered: bool) -> bool:
+	var def := defs[ptype[i]]
+	var id := pid[i]
+	age[i] += dt
+	if returning[i] == 1:
+		var shooter := world.decode_ref(owner[i])
+		if not world.ref_alive(shooter):
+			return _finish(i, "lost")
+		var home := world.ref_pos(shooter)
+		if pos[i].distance_to(home) <= CATCH_RADIUS + def.return_speed * dt:
+			_catch(i, def)
+			return false
+		vel[i] = ProjectileMotion.homeward(pos[i], home, def.return_speed)
+	if steered:
+		var stopped := _steer(i, def, dt)
+		if _gone(i, id):
+			return true
+		if stopped:
+			return _finish(i, "stopped")
+	var steps := maxi(1, ceili(vel[i].length() * dt / SUBSTEP))
+	var sdt := dt / steps
+	for s in steps:
+		var from := pos[i]
+		var m := ProjectileMotion.advance(from, vel[i], gravity[i], sdt)
+		pos[i] = m[0]
+		vel[i] = m[1]
+		var hit := _body_at(i, pos[i], def.radius, targets)
+		# On the way back it flies through the level, as thrown weapons do.
+		if hit.is_empty() and (returning[i] == 1 or not ProjectileMotion.blocked(world.level, pos[i])):
+			continue
+		var at := pos[i]
+		var ctx := _impact(i, def, from, hit)
+		if _gone(i, id):
+			return true
+		if not ctx.fly_on:
+			pos[i] = at
+			return _finish(i, "hit", float(ctx.splash), hit)
+		world.push_event(["phit", id, pos[i], float(ctx.splash), vel[i]])
+	if age[i] >= life[i]:
+		return _finish(i, "lost" if returning[i] == 1 else "expired")
+	return true
+
+
+## "projectile.fly": handlers bend the flight. True if one of them ended it.
+func _steer(i: int, def: ProjectileDef, dt: float) -> bool:
+	var id := pid[i]
+	var ctx := _context(i, def)
+	ctx.merge({"position": pos[i], "velocity": vel[i], "damage": damage[i], "gravity": gravity[i], "life": life[i],
+		"age": age[i], "dt": dt, "stop": false})
+	Hooks.emit("projectile.fly", ctx)
+	if _gone(i, id):
+		return false
+	pos[i] = ctx.position
+	vel[i] = ctx.velocity
+	damage[i] = ctx.damage
+	gravity[i] = ctx.gravity
+	life[i] = ctx.life
+	return ctx.stop
+
+
+## The flight is over: it turns back or vanishes. True if it flies on (back), false if it was removed.
+func _finish(i: int, reason: String, splash: float = 0.0, hit: Dictionary = {}) -> bool:
+	var def := defs[ptype[i]]
+	var id := pid[i]
+	var at := pos[i]
+	var ctx := _context(i, def)
+	ctx.merge({"reason": reason, "target": hit if not hit.is_empty() else {"kind": "none", "id": 0},
+		"position": at, "velocity": vel[i], "damage": damage[i], "comes_back": def.comes_back and returning[i] == 0})
+	Hooks.emit("projectile.end", ctx)
+	if _gone(i, id):
+		return true
+	if ctx.comes_back and returning[i] == 0 and world.ref_alive(ctx.owner):
+		if reason == "hit":
+			world.push_event(["phit", id, at, splash, vel[i]])
+		returning[i] = 1
+		age[i] = 0.0
+		life[i] = RETURN_TIME
+		gravity[i] = 0.0
+		# It may hurt everyone again on the way back, except the one it is in now.
+		met[i] = {} if hit.is_empty() else {world.encode_ref(hit): true}
+		world.push_event(["pback", id, at])
+		return true
+	if reason == "lost":
+		world.push_event(["pgone", id])
+	else:
+		world.push_event(["pend", id, at, splash])
+	_remove(i)
+	return false
+
+
+## Back with whoever fired it.
+func _catch(i: int, def: ProjectileDef) -> void:
+	var id := pid[i]
+	var ctx := _context(i, def)
+	ctx.merge({"position": pos[i], "damage": damage[i]})
+	world.push_event(["pgone", id])
+	Hooks.emit("projectile.back", ctx)
+	if not _gone(i, id):
+		_remove(i)
+
+
+func _context(i: int, def: ProjectileDef) -> Dictionary:
+	var ctx := ProjectileHooks.context(world, pid[i], def, world.decode_ref(owner[i]), by_player[i] == 1, data[i])
+	ctx.returning = returning[i] == 1
+	return ctx
 
 
 func _body_at(i: int, p: Vector3, r: float, targets: Array) -> Dictionary:
@@ -119,11 +239,11 @@ func _body_at(i: int, p: Vector3, r: float, targets: Array) -> Dictionary:
 			var reach := r + PLAYER_RADIUS
 			if p.distance_squared_to(Vector3(feet.x, axis_y, feet.z)) <= reach * reach:
 				var body := {"kind": "player", "id": t[0]}
-				if not world.ref_invulnerable(body):
+				if not world.ref_invulnerable(body) and not _has_met(i, body):
 					return body
 		return {}
 	for body in FriendlyFire.around(world, world.decode_ref(owner[i]), p, r):
-		if not world.ref_invulnerable(body):
+		if not world.ref_invulnerable(body) and not _has_met(i, body):
 			return body
 	# Linear scan over enemies: fine while players fire few projectiles. Against each body's own size: the
 	# guardian's centre is metres above its feet.
@@ -134,26 +254,43 @@ func _body_at(i: int, p: Vector3, r: float, targets: Array) -> Dictionary:
 		if enemies.alive[e] == 0:
 			continue
 		var gap := enemies.center_of(e).distance_to(p) - r - enemies.defs[enemies.etype[e]].radius * 1.2
-		if gap <= best_gap:
+		if gap <= best_gap and not _has_met(i, {"kind": "enemy", "id": e}):
 			best = e
 			best_gap = gap
 	return {} if best < 0 else {"kind": "enemy", "id": best}
 
 
-func _impact(i: int, def: ProjectileDef, at: Vector3, hit: Dictionary) -> void:
+func _has_met(i: int, body: Dictionary) -> bool:
+	return not met[i].is_empty() and met[i].has(world.encode_ref(body))
+
+
+## It touched a body, or the level if `hit` is empty: "projectile.hit", then the damage. Returns the hook's context;
+## with `fly_on` the projectile is already where it goes on from.
+func _impact(i: int, def: ProjectileDef, from: Vector3, hit: Dictionary) -> Dictionary:
+	var id := pid[i]
+	var at := pos[i]
 	var shooter := world.decode_ref(owner[i])
-	var ctx := {"world": world, "projectile": def.id, "owner": shooter,
-		"target": hit if not hit.is_empty() else {"kind": "none", "id": 0},
-		"position": at, "damage": damage[i], "splash": def.splash_radius, "cancel": false}
+	var hits_enemies := by_player[i] == 1
+	if not hit.is_empty():
+		met[i][world.encode_ref(hit)] = true
+	var ctx := _context(i, def)
+	ctx.merge({"target": hit if not hit.is_empty() else {"kind": "none", "id": 0},
+		"position": at, "velocity": vel[i], "damage": damage[i], "splash": def.splash_radius,
+		"normal": ProjectileMotion.surface_normal(world.level, from, at) if hit.is_empty() \
+			else ProjectileHooks.body_normal(world, hit, at, vel[i]),
+		"fly_on": returning[i] == 1})
 	Hooks.emit("projectile.hit", ctx)
-	world.push_event(["pend", pid[i], at, float(ctx.splash)])
+	if _gone(i, id):
+		return ctx
+	vel[i] = ctx.velocity
+	# From the ground it goes on from the last free point, else it would be stuck in there.
+	pos[i] = from if hit.is_empty() and ctx.position == at else ctx.position
 	if ctx.cancel:
-		return
+		return ctx
+	at = ctx.position
 	var victims: Array[Dictionary] = []
 	if float(ctx.splash) > 0.0:
-		victims = _in_radius(at, float(ctx.splash), by_player[i] == 1)
-		if by_player[i] == 1:
-			victims.append_array(FriendlyFire.around(world, shooter, at, float(ctx.splash)))
+		victims = _in_radius(shooter, at, float(ctx.splash), hits_enemies)
 		# The body it flew into is hurt even if the splash, measured to its feet, would not reach it.
 		if not hit.is_empty() and hit not in victims:
 			victims.append(hit)
@@ -164,13 +301,15 @@ func _impact(i: int, def: ProjectileDef, at: Vector3, hit: Dictionary) -> void:
 		var res := Combat.deal(world, shooter, v, float(ctx.damage), def.damage_type, 1.0, {"projectile": def.id})
 		if def.effect != "" and not res.is_empty() and not res.evaded and not res.killed:
 			Effects.apply(world, shooter, v, def.effect, def.effect_duration, 1.0, def.effect_stacks)
+	return ctx
 
 
-func _in_radius(at: Vector3, radius: float, hits_enemies: bool) -> Array[Dictionary]:
+func _in_radius(shooter: Dictionary, at: Vector3, radius: float, hits_enemies: bool) -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
 	if hits_enemies:
 		for e in world.enemies.nearest(at, radius, 64):
 			out.append({"kind": "enemy", "id": e})
+		out.append_array(FriendlyFire.around(world, shooter, at, radius))
 		return out
 	for t: Array in world.alive_player_targets():
 		var feet: Vector3 = t[1]
@@ -184,20 +323,17 @@ func _in_radius(at: Vector3, radius: float, hits_enemies: bool) -> Array[Diction
 func _remove(i: int) -> void:
 	var last := count - 1
 	if i != last:
-		ptype[i] = ptype[last]
-		pid[i] = pid[last]
-		pos[i] = pos[last]
-		vel[i] = vel[last]
-		age[i] = age[last]
-		damage[i] = damage[last]
-		owner[i] = owner[last]
-		by_player[i] = by_player[last]
-	ptype.resize(last)
-	pid.resize(last)
-	pos.resize(last)
-	vel.resize(last)
-	age.resize(last)
-	damage.resize(last)
-	owner.resize(last)
-	by_player.resize(last)
-	count = last
+		for list: Variant in _columns():
+			list[i] = list[last]
+	_resize(last)
+
+
+func _resize(size: int) -> void:
+	for list: Variant in _columns():
+		list.resize(size)
+	count = size
+
+
+## Every per-projectile array (packed arrays are references inside a Variant: changing these changes the members).
+func _columns() -> Array:
+	return [ptype, pid, pos, vel, age, damage, gravity, life, owner, by_player, returning, data, met]
