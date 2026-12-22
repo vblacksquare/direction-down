@@ -28,6 +28,7 @@ const BLADE := preload("res://src/client/blade.gdshader")
 const OUTLINE := preload("res://src/client/outline.gdshader")
 const HAIR := preload("res://src/client/hair.gdshader")
 const FACE_SPACE := preload("res://src/client/face_space.gdshader")
+const NECK_SPACE := preload("res://src/client/neck_space.gdshader")
 const HERO_SKIN := preload("res://src/client/hero_skin.gdshader")
 const STEAM := preload("res://src/client/steam.gdshader")
 
@@ -42,15 +43,12 @@ static func toon(color: Color, vertex_color: bool = false) -> ShaderMaterial:
 	return m
 
 
-## A see-through glowing material for ghostly body parts (see ghost.gdshader).
-static func ghost(color: Color) -> Material:
-	var key := "h" + color.to_html()
-	if not _cache.has(key):
-		var m := ShaderMaterial.new()
-		m.shader = GHOST
-		m.set_shader_parameter("color", color)
-		_cache[key] = m
-	return _cache[key]
+## A ghostly body part: a see-through window into space (see ghost.gdshader). anchor: its middle, rest pose.
+static func ghost(anchor: Vector3) -> ShaderMaterial:
+	var m := ShaderMaterial.new()
+	m.shader = GHOST
+	m.set_shader_parameter("anchor", anchor)
+	return m
 
 
 ## The hero's hair: near-black with star dust, its tips ghost cyan (see hair.gdshader).
@@ -72,6 +70,8 @@ static func hero_skin(color: Color) -> ShaderMaterial:
 	var m := ShaderMaterial.new()
 	m.shader = HERO_SKIN
 	m.set_shader_parameter("albedo", color)
+	m.next_pass = ShaderMaterial.new()
+	(m.next_pass as ShaderMaterial).shader = NECK_SPACE
 	return m
 
 

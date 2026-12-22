@@ -42,7 +42,7 @@ func _ready() -> void:
 	hero = Models.player(Palette.solid(Palette.PLAYER_BODY), Palette.glow(Palette.PLAYER_NEON, 2.5))
 	if hero:
 		_pivot.add_child(hero)
-		Models.set_arm_presence(hero, 1.0)
+		Models.set_ghost_presence(hero, 1.0)
 		var anim := Models.animation_player(hero)
 		if anim:
 			animator = PlayerAnimator.new(anim)

@@ -1,9 +1,11 @@
 shader_type spatial;
 // The slick of ghostly liquid under a sliding hero's sneakers and the trail it leaves (see ghost_slick.gd): a flat
 // ribbon on the ground whose outline is made here. UV: metres along the way (fixed to the ground, so the liquid
-// stays where it was spilt) and metres across from the middle. UV2: how dried up it is, 0 to 1, and metres behind
+// stays where it was spilt) and metres across from the middle. Its surface shows the space the hero is made of. UV2: how dried up it is, 0 to 1, and metres behind
 // the slick's front.
 render_mode unshaded, cull_disabled, blend_mix, depth_draw_never, shadows_disabled;
+
+#include "res://src/client/hero_space.gdshaderinc"
 
 uniform vec4 color : source_color = vec4(0.3, 0.85, 1.0, 1.0);
 uniform float energy = 1.4;
@@ -47,13 +49,15 @@ void fragment() {
 	if (shape < 0.01) {
 		discard;
 	}
-	// Dark glassy liquid, cel streaks drawn out along the way, a glowing lip like the ghost leg's edge.
+	// The sky, wound round as the slick runs on; faint cel streaks drawn out along the way keep it liquid; a
+	// glowing lip like the ghost leg's edge.
 	float streak = vnoise(p * vec2(2.2, 17.0) + vec2(TIME * 2.5, 0.0)) * 0.6 + vnoise(p * vec2(6.0, 9.0) - vec2(0.0, TIME * 0.5)) * 0.4;
 	float lip = 1.0 - smoothstep(0.018, 0.05, inside);
 	float shine = cel(streak, 0.68) * smoothstep(0.05, 0.1, inside);
-	vec3 c = color.rgb * mix(0.16, 0.42, cel(streak, 0.47));
+	float turn = UV.x * 0.9;
+	vec3 c = hero_space(normalize(vec3(cos(turn), UV.y * 1.3, sin(turn)))) + color.rgb * 0.07 * cel(streak, 0.47);
 	c = mix(c, color.rgb * 1.1, lip);
-	c = mix(c, vec3(0.75, 0.97, 1.0) * 1.2, shine * 0.8);
+	c += color.rgb * shine * 0.25;
 	ALBEDO = c * energy * (1.0 - 0.4 * age);
 	ALPHA = shape * mix(0.92, 0.6, age);
 }
