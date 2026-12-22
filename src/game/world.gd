@@ -1589,6 +1589,10 @@ func _client_event(e: Array) -> void:
 				if not is_bot and _fx_roll([points[i]]):
 					GhostLightning.strike(_fx_root, points[i - 1], points[i], Callable(), 0.0, CHAIN_LOOK)
 			Sfx.play_at("chain_arc", points[1])
+		"grasp":
+			if not is_bot:
+				GhostGrasp.fall(_fx_root, e[1], e[2], e[3], view_player())
+			Sfx.play_at("ghost_grasp", e[1])
 		"pickup":
 			if e[1] == me and hud:
 				var def: ItemDef = Content.items.get(e[2])

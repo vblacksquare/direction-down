@@ -267,6 +267,8 @@ func cast(which: int = -1) -> bool:
 	_stop_getting_up()
 	if _cast == null or _attack != "" or _bursting or _dead or _stunned or (_swing != null and _swing.swinging()):
 		return false
+	if _throw and _throw.winding():
+		return false  # the torso is the throw's
 	if not _cast.start(which):
 		return false
 	if _swing:

@@ -31,6 +31,7 @@ func _physics_process(_delta: float) -> void:
 		return
 	_check_speed()
 	_check_lightning()
+	_check_fist()
 	_check_let_down()
 	_check_dash()
 	_check_prediction()
@@ -91,6 +92,31 @@ func _check_lightning() -> void:
 		_tick(p, [])
 	_check("one throw is one bolt, however many it goes through",
 		_world.events.filter(func(e: Array) -> bool: return e[0] == "skybolt").size(), 1)
+	_world.enemies.clear()
+	_world.thrown.clear()
+
+
+## The ghost grasp can be called with a throw held back, which then goes through everyone in the fist with one bolt.
+func _check_fist() -> void:
+	var p := _player()
+	p.stats["crit_chance"] = 0.0
+	var caught: Array[int] = []
+	for k in 6:
+		caught.append(_enemy(p, 12.0 + 0.5 * k, 100000.0))
+	_hold(p, 1.0)
+	_tick(p, ["spear_throw", "ghost_grasp"])
+	_check("the hand is called", int(_world.counters.abilities.get("ghost_grasp", 0)), 1)
+	_check("... and the throw still held back", Abilities.winding(p.ability_state), true)
+	for i in caught:
+		_world.enemies.hold(i, _world.enemies.pos[i], 5.0)
+		Effects.apply(_world, {"kind": "player", "id": p.peer_id}, {"kind": "enemy", "id": i}, "grasped", 5.0)
+	_world.events.clear()
+	for i in 40:
+		_tick(p, ["spear_throw"])
+	for i in 60:
+		_tick(p, [])
+	_check("it goes through all in the fist", caught.filter(func(i: int) -> bool: return _world.enemies.hp[i] < 100000.0 - 50.0).size(), 6)
+	_check("... with one bolt", _world.events.filter(func(e: Array) -> bool: return e[0] == "skybolt").size(), 1)
 	_world.enemies.clear()
 	_world.thrown.clear()
 
@@ -241,7 +267,7 @@ func _spear() -> WeaponDef:
 func _player() -> Player:
 	_peer += 1
 	var p := _world._create_player(_peer + 100, "T%d" % _peer, false, SKY)
-	p.items = {"spear": 3, "ghost_hand": 1, "skill_dash": 1}
+	p.items = {"spear": 3, "ghost_hand": 1, "ghost_grasp": 1, "skill_dash": 1}
 	p.recompute_stats()
 	p.mana = p.stats["max_mana"]
 	return p

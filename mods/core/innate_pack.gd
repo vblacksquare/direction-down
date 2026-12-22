@@ -22,6 +22,12 @@ const CHAIN_REACH := 8.0
 const CHAIN_DAMAGE := 0.5
 const CHAIN_EFFECT := 0.5
 
+## The ghost grasp: a giant ghost hand falls on a place within GRASP_RANGE and takes everyone within GRASP_RADIUS of it
+## (metres) into its fist, for GRASP_TIME seconds.
+const GRASP_RANGE := 40.0
+const GRASP_RADIUS := 6.0
+const GRASP_TIME := 5.0
+
 var api: ModApi
 
 
@@ -42,6 +48,8 @@ func register(dash_distance: float) -> void:
 	_weapon("spear", "spear_throw")
 	_weapon("ghost_hand", "hand_bolt", PACK, {"jumps": CHAIN_JUMPS, "reach": [CHAIN_REACH, 0.0, "UNIT_METRES"],
 		"share": [CHAIN_DAMAGE * 100.0, 0.0, "%"], "effect": [CHAIN_EFFECT * 100.0, 0.0, "%"]})
+	_weapon("ghost_grasp", "ghost_grasp", PACK, {"radius": [GRASP_RADIUS, 0.0, "UNIT_METRES"],
+		"time": [GRASP_TIME, 0.0, "UNIT_SECONDS"], "stacks": GHOSTLY_STACKS})
 	_passive({"id": "ghost_tide", "mana_neutral": TIDE_NEUTRAL,
 		"mana_stats": {"move_speed_pct": 25.0, "attack_speed_pct": 25.0, "crit_chance": 30.0},
 		"values": {"neutral": [TIDE_NEUTRAL * 100.0, 0.0, "%"]}})

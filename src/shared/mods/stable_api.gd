@@ -84,6 +84,7 @@ const LIST := {
 		"spawn": "Places one; returns its slot, -1 if there is no such enemy",
 		"kill": "Removes one: no reward and no `enemy.killed`", "add_items": "", "elite_of": "Its EliteDef, or null",
 		"center_of": "The middle of its body", "knock": "Shoves it, m/s",
+		"hold": "Lifts it to a place in the air and holds it there for a time; false for a boss",
 		"nearest": "Slots round a point, nearest first",
 	}],
 	"Level": ["res://src/game/level.gd", "`world.level`, on server and clients", {

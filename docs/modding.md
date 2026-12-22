@@ -844,7 +844,9 @@ full example):
 - `play`: `p.play_swing(cooldown, reach, half_angle, "hit_sound_id")` plays that blow. When the blade lands, the
   owner sees it bite: what it meets is jolted and sparks, the swing holds for a moment, the camera is thrown.
 - `use`: deal the damage in `world.after(SwingLayer.hit_delay(step, cooldown, p.attack_speed()), ...)`, the moment
-  the blade is seen to land, not at the click. `world.enemies.knock(slot, push)` shoves an enemy (m/s).
+  the blade is seen to land, not at the click. `world.enemies.knock(slot, push)` shoves an enemy (m/s);
+  `world.enemies.hold(slot, feet, seconds, pull)` lifts one to a place in the air and holds it there, then lets it fall
+  (the ghost grasp in `mods/core/main.gd`; not for bosses).
 
 A dash is `PlayerMotor.burst(motor, direction, speed, time, true, windup)` in `predict`: the hero plays `dash` by himself.
 `p.play_dash(color)` in `play` gives it the trail of the game's own dash (images of the hero, streaks, liquid kicked
@@ -1396,6 +1398,7 @@ and may be lost, so use them for effects, not for game state.
 | `ability` | peer id, ability index, position |
 | `arcs` | from, ends (lightning) |
 | `chain` | points: ghost lightning running from each to the next |
+| `grasp` | position, radius, seconds: the giant ghost hand falls there and holds whom it caught |
 | `fx` | name, position |
 | `proj` | id, type index, position, velocity, gravity, life, shooter (`World.encode_ref`): a projectile was fired |
 | `phit` | id, position, splash radius, new velocity: it hit something and flies on or turns back |

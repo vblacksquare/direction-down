@@ -8,7 +8,7 @@ extends Node
 
 ## Ids the engine plays by itself (src/), not named by any definition.
 const GAME_SOUNDS := ["hit", "hit_crit", "hurt", "player_died", "ally_died", "player_revived", "hud_message",
-	"chain_arc", "chest_open", "run_won", "run_lost", "pause", "step", "land", "amb_planet", "amb_pillar",
+	"chain_arc", "ghost_grasp", "chest_open", "run_won", "run_lost", "pause", "step", "land", "amb_planet", "amb_pillar",
 	"ui_hover", "ui_click", "ui_slider", "ui_back", "ui_error", "kill", "ability_denied", "countdown_tick", "gold",
 	"jump", "jump_double", "slide", "low_health", "barrier_gain", "barrier_hit", "barrier_break"]
 ## Registered, but only for mods.

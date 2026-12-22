@@ -132,6 +132,7 @@ another enemy after the first one's death: compare `gen` before using one you ke
 | `func elite_of(i: int) -> EliteDef` | Its EliteDef, or null |
 | `func center_of(i: int) -> Vector3` | The middle of its body |
 | `func knock(i: int, push: Vector3) -> void` | Shoves it, m/s |
+| `func hold(i: int, at: Vector3, seconds: float, pull: float = 0.0) -> bool` | Lifts it to a place in the air and holds it there for a time; false for a boss |
 | `func nearest(p: Vector3, radius: float, count: int, exclude: Array = []) -> Array[int]` | Slots round a point, nearest first |
 
 ### Level
