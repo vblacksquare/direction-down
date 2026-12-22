@@ -970,6 +970,7 @@ func _show_windup(delta: float) -> void:
 		if now <= 0.0 or world.is_bot or not visual.is_inside_tree():
 			return
 		_charge = ThrowCharge.new()
+		_charge.splashes = world.fx_root()
 		visual.add_child(_charge)
 	if _charge.advance(delta, weapon_pose(), now, weapon != null) and weapon.charged_sound != "":
 		if is_local:

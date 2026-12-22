@@ -1837,6 +1837,11 @@ func fx_throw(p: Player, projectile_id: String, speed_mult: float = 1.0, charge:
 	thrown_view.launch(p, def, origin, ThrownWeapons.launch_velocity(origin, end, def, def.speed * speed_mult), charge)
 
 
+## Client: what effects that live by themselves hang on.
+func fx_root() -> Node3D:
+	return _fx_root
+
+
 ## Client: ghostly liquid splashes off a body hit at `at` by something going along `dir`. Null if it is not shown.
 func fx_splash(at: Vector3, dir: Vector3) -> GhostSplash:
 	return null if is_bot or not _fx_roll([at]) else GhostSplash.burst(_fx_root, at, dir)
