@@ -409,7 +409,7 @@ func _use_pistol(world: World, caster: Dictionary, _stacks: int) -> void:
 		Combat.deal(world, caster, {"kind": "enemy", "id": hit.enemy}, PISTOL_DAMAGE, "physical")
 
 
-## The bolt leaves the hand at the cast's release, aimed where the player looks at that moment.
+## Ghost lightning: it leaves the hand at the cast's release, aimed where the player looks at that moment.
 func _use_bolt(world: World, caster: Dictionary, _stacks: int) -> void:
 	world.after(CastLayer.RELEASE, func() -> void:
 		if not world.ref_alive(caster):
