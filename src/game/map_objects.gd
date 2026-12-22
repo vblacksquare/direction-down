@@ -10,9 +10,13 @@ const RANGE := 2.5
 ## Objects are placed at least this far apart.
 const SPACING := 2.0
 const PLACE_ATTEMPTS := 8
+## Clear ground kept round the start of the map, metres from its middle: players appear there.
+const START_CLEAR := 7.0
+## A shot that stopped this close to an object's body hit it.
+const SKIN := 0.1
 
 var world: World
-var list: Dictionary = {}  # id -> {id, pos, kind, used, node (clients with visuals)}
+var list: Dictionary = {}  # id -> {id, pos, kind, used, body (if solid), node (clients with visuals)}
 
 
 func _init(p_world: World) -> void:
@@ -46,11 +50,47 @@ func nearest(pos: Vector3, max_dist: float = RANGE) -> Dictionary:
 	return best
 
 
+# --- Bodies (server, and clients: they predict their player against them) -----
+
+## Gives an object the box of its definition, on the layer of the level: it stops players, shots and the camera.
+func _make_solid(object: Dictionary) -> void:
+	var def := def_of(object)
+	if def == null or def.body_size == Vector3.ZERO:
+		return
+	var box := BoxShape3D.new()
+	box.size = def.body_size * def.scale
+	var shape := CollisionShape3D.new()
+	shape.shape = box
+	shape.position.y = box.size.y * 0.5
+	var body := StaticBody3D.new()
+	body.collision_layer = 1
+	body.collision_mask = 0
+	body.add_child(shape)
+	body.transform = _seat(object.pos)
+	world.add_child(body)
+	object["body"] = body
+
+
+## An object that is gone once used stops nobody any more.
+func _drop_body(object: Dictionary, def: MapObjectDef) -> void:
+	if def.remove_on_use and object.has("body"):
+		object.body.queue_free()
+		object.erase("body")
+
+
+func _clear() -> void:
+	for o: Dictionary in list.values():
+		for part: String in ["body", "node"]:
+			if o.has(part):
+				o[part].queue_free()
+	list.clear()
+
+
 # --- Server ------------------------------------------------------------------
 
 ## Fills the map anew: first the groups in the order of their registration, then the rest.
 func spawn() -> void:
-	list.clear()
+	_clear()
 	for group_id: String in Content.map_object_groups:
 		var members: Array[MapObjectDef] = []
 		var total := 0.0
@@ -80,6 +120,7 @@ func spawn() -> void:
 func add(kind: String, pos: Vector3) -> int:
 	var id := list.size()
 	list[id] = {"id": id, "pos": pos, "kind": kind, "used": false}
+	_make_solid(list[id])
 	return id
 
 
@@ -110,6 +151,8 @@ func _spot(def: MapObjectDef) -> Variant:
 
 
 func _free(pos: Vector3) -> bool:
+	if Vector2(pos.x, pos.z).length() < START_CLEAR:
+		return false
 	for o: Dictionary in list.values():
 		if pos.distance_squared_to(o.pos) < SPACING * SPACING:
 			return false
@@ -138,6 +181,7 @@ func use(p: Player, object: Dictionary) -> void:
 		return
 	p.gold -= ctx.cost
 	object.used = true
+	_drop_body(object, def)
 	if def.group == "chest":
 		world.counters.chests += 1
 	world.counters.objects_used += 1
@@ -216,8 +260,15 @@ func strike_ray(p: Player, from: Vector3, to: Vector3) -> void:
 	for o: Dictionary in _breakable():
 		var def := def_of(o)
 		var centre: Vector3 = o.pos + Vector3(0.0, def.hit_radius, 0.0)
-		if centre.distance_to(Geometry3D.get_closest_point_to_segment(centre, from, to)) <= def.hit_radius:
+		if centre.distance_to(Geometry3D.get_closest_point_to_segment(centre, from, to)) <= def.hit_radius or _stopped_at(o, to):
 			use(p, o)
+
+
+## Whether `point` lies on (or in) the body of an object.
+func _stopped_at(object: Dictionary, point: Vector3) -> bool:
+	var size := def_of(object).body_size * def_of(object).scale
+	var box := AABB(Vector3(-size.x * 0.5, 0.0, -size.z * 0.5), size).grow(SKIN)
+	return size != Vector3.ZERO and box.has_point(_seat(object.pos).affine_inverse() * point)
 
 
 func _breakable() -> Array:
@@ -228,10 +279,7 @@ func _breakable() -> Array:
 # --- Client ------------------------------------------------------------------
 
 func apply(entries: Array, visuals: bool) -> void:
-	for o: Dictionary in list.values():
-		if o.has("node"):
-			o.node.queue_free()
-	list.clear()
+	_clear()
 	for e: Array in entries:
 		var o := {"id": e[0], "pos": e[1], "kind": e[2], "used": e[3]}
 		var def := def_of(o)
@@ -243,6 +291,8 @@ func apply(entries: Array, visuals: bool) -> void:
 			o.node.transform = _seat(o.pos)
 			if o.used:
 				MapObjectView.set_used(o.node, def)
+		if not (o.used and def.remove_on_use):
+			_make_solid(o)
 		list[o.id] = o
 
 
@@ -264,6 +314,7 @@ func mark_used(id: int) -> void:
 		return
 	o.used = true
 	var def := def_of(o)
+	_drop_body(o, def)
 	if o.has("node"):
 		MapObjectView.open(o.node, def)
 	if def.sound != "":
