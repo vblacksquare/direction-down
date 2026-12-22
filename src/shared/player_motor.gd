@@ -52,12 +52,14 @@ static func new_state() -> Dictionary:
 		# Horizontal velocity of the slide under way, zero when not sliding; carry: in the air with a
 		# slide's speed (a jump out of it, or off a ledge).
 		"slide_vel": Vector3.ZERO, "carry": false,
+		# Crouched on the ground this frame (see crouching()): the others' clients draw it, weapons stay quiet.
+		"crouching": false,
 	}
 
 
 const _REPLICATED := ["grounded", "air_jumps", "coyote_time", "jump_buffer", "stun_time", "slow_mult",
 	"slow_time", "burst_time", "burst_vel", "burst_hover", "burst_wait", "invuln_time", "cap_speed", "cap_time",
-	"slide_vel", "carry"]
+	"slide_vel", "carry", "crouching"]
 
 
 static func pack_state(state: Dictionary) -> Array:
@@ -100,10 +102,18 @@ static func jump_velocity(stats: Dictionary) -> float:
 	return sqrt(2.0 * GRAVITY * maxf(float(stats.get("jump_height", DEFAULT_JUMP_HEIGHT)), 0.0))
 
 
+## Whether this frame crouches: crouch held on the ground, not stunned and not in a dash. Abilities.activate
+## asks it before step() runs the frame (weapon attacks are refused crouched), so both go by the same answer.
+static func crouching(state: Dictionary, frame: Array) -> bool:
+	return int(frame[5]) & NetConst.BTN_CROUCH != 0 and bool(state.get("grounded", false)) \
+		and float(state["stun_time"]) <= 0.0 and float(state["burst_time"]) <= 0.0
+
+
 ## state: see new_state(). `backs` returns the enemies' backs (BackField, or null); it is called only while
 ## the body is off the level's floor, so a crowd costs nothing to a player walking on the ground.
 static func step(body: CharacterBody3D, frame: Array, stats: Dictionary, state: Dictionary, delta: float,
 		backs: Callable = Callable()) -> void:
+	state["crouching"] = crouching(state, frame)
 	var buttons := int(frame[5])
 	var yaw := float(frame[3])
 	var move := Vector2(float(frame[1]), float(frame[2])).limit_length(1.0)
