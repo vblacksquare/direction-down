@@ -52,9 +52,10 @@ func _use_bolt(world: World, caster: Dictionary, _stacks: int) -> void:
 
 
 func _check_charges() -> void:
-	var p := _player(1, {"dash_accelerator": 3})
+	# The dash every character has (skill_dash) and two accelerators: three copies of it.
+	var p := _player(1, {"skill_dash": 1, "dash_accelerator": 2})
 	var dash: Array = p.ability_state["dash"]
-	_check("each copy of the dash item adds a charge", dash[2], 3)
+	_check("each item that gives the dash adds a charge", dash[2], 3)
 	for i in 4:
 		_press(p, "dash")
 	_check("three dashes in a row, the fourth has no charge", _world.counters.abilities.get("dash", 0), 3)

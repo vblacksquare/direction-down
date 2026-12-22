@@ -62,7 +62,7 @@ and others hear it from the `ability` client event.
 | `spear_swing` | `spear_thrust` sweep | heavier, longer whoosh than the knife | FS "staff swing", "spear whoosh" | 4 | P1 |
 | `bolt_cast` | `_play_bolt` (ghost hand) | ghostly charge + release, airy, cyan | FS "magic cast", "spectral whoosh"; Logic (filtered noise + synth) | 3 | P1 |
 | `dash` | `dash` (windup 0.12 s, then takeoff) | thruster burst / air push | FS "jet burst", "dash whoosh"; Kenney Sci-Fi | 3 | P1 |
-| `slide` | `slide`, loop while sliding | knee pads scraping the ground | FS "slide gravel", "metal scrape" | 1 loop | P2 |
+| `slide` | `slide`, loop while sliding | knees and boots scraping the ground | FS "slide gravel", "metal scrape" | 1 loop | P2 |
 | `ability_denied` | ability on cooldown / not enough mana | dry short "nope" blip | Kenney UI, Kenney Digital | 1 | P2 |
 
 ## 2. Hits and damage
@@ -104,7 +104,7 @@ From the player animator / motor (`src/client/player_animator.gd`, `src/shared/p
 | Id | When | Should sound like | Where to look | Var. | P |
 |---|---|---|---|---|---|
 | `step` | foot contact while walking | heavy boot on rock/metal | Kenney Impact (*footstep_concrete*), Sonniss foley | 6 | P1 |
-| `step_sprint` | foot contact while sprinting (`leg_servos`) | the step + a servo whine | layer `step` with FS "servo short" | 6 | P2 |
+| `step_sprint` | foot contact while sprinting | the step + a servo whine | layer `step` with FS "servo short" | 6 | P2 |
 | `jump` / `jump_double` | jump; extra jump (`jump_implant`) | boot push; small thruster burst for the second | Kenney Impact; Kenney Sci-Fi | 2 each | P2 |
 | `land` | landing | heavy thud, louder from high falls | Kenney Impact | 3 | P2 |
 

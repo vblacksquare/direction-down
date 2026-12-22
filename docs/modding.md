@@ -100,7 +100,7 @@ never checked. Private repositories are not supported.
 | --- | --- |
 | `api.stat({...})` | Stat: `id`, `default`, `min`, `max`, `percent`, `unit`, `flag` |
 | `api.rarity({...})` | Rarity: `id`, `color`, `weight`, `pickup_sound` |
-| `api.item({...})` | Item: `id`, `rarity`, `stats` (value per copy), `values` (numbers of its behaviour), `enemy_allowed`, `chest_allowed`, `ability` (id of the ability it grants) |
+| `api.item({...})` | Item: `id`, `rarity`, `stats` (value per copy), `values` (numbers of its behaviour), `enemy_allowed`, `chest_allowed`, `ability` (id of the ability it grants), `hidden`, `innate` (see Movement) |
 | `api.enemy({...})` | Enemy: `id`, `health`, `speed`, `damage`, `attack_range`, `attack_cooldown`, `radius`, `height`, `cost`, `gold`, `min_difficulty`, `weight`, `color`, `control_resist`, `model` (.glb; an animated one times the attack, see `tools/blender/ANIMATION.md`); ranged: `projectile`, `preferred_range`, `spread` (degrees); flying: `fly_height`; climbing walls of any height: `climbs`; sounds: `attack_sound`, `death_sound` |
 | `api.projectile({...})` | Projectile, see below |
 | `api.effect({...})` | Status effect, see below |
@@ -112,8 +112,8 @@ never checked. Private repositories are not supported.
 | `api.declare(event, description)` | A hook of your own for other mods to subscribe to; emit it with `Hooks.emit(event, ctx)` |
 
 Registering an existing id replaces it: that is how a mod changes base content, and the log says so
-(`[content] item knee_pads from core replaced by my_mod`). To change a single value, edit the definition,
-e.g. `Content.items["knee_pads"].stats["move_speed_pct"] = 10.0` (core is loaded before any mod); to change
+(`[content] item leg_servos from core replaced by my_mod`). To change a single value, edit the definition,
+e.g. `Content.items["leg_servos"].stats["move_speed_pct"] = 10.0` (core is loaded before any mod); to change
 behaviour, prefer a hook, so that several mods can change the same thing.
 
 Once every mod is loaded, the game checks what they registered and warns in the log, starting with the
@@ -128,8 +128,8 @@ A body's stats are the stat defaults, then its own values (enemy definition), th
 item copy, then `stats.compute` handlers, then each stat's `min`/`max`. Players and enemies use the same
 stats. The base ones: `max_health`, `health_regen`, `max_mana`, `mana_regen`, `armor`, `magic_resist`,
 `evasion`, `damage_pct`, `attack_speed_pct`, `crit_chance`, `crit_mult`, `lifesteal` (from attacks),
-`spell_lifesteal` (from everything else), `move_speed`, `move_speed_pct`, `sprint`, `extra_jumps`,
-`control_resist`.
+`spell_lifesteal` (from everything else), `move_speed`, `move_speed_pct`, `sprint`, `slide`, `jump_height`,
+`extra_jumps`, `control_resist`.
 
 A stat is named by `STAT_<ID>`. `percent: true` shows it with `%`; `unit` puts another suffix after the
 number (a translation key such as `UNIT_PER_SECOND`, `UNIT_METRES_PER_SECOND`, `UNIT_SECONDS`, or plain
@@ -236,10 +236,33 @@ Effects.stacks(world, target, "frostbite")
 ## Movement
 
 The player moves by stats, read every physics step: `move_speed`, `move_speed_pct`, `sprint` (> 0 unlocks
-sprinting), `jump_height` (metres the feet rise; 0 takes jumping away, e.g. for a difficulty modifier) and
-`extra_jumps`. The owning client predicts its own movement with the same stats, so a `stats.compute`
-handler that changes them belongs in a `both` mod: from a `server` mod the client would mispredict and
-keep getting pulled back.
+sprinting), `slide` (> 0: landing with crouch held slides), `jump_height` (metres the feet rise; 0 takes
+jumping away, e.g. for a difficulty modifier) and `extra_jumps`. The owning client predicts its own movement
+with the same stats, so a `stats.compute` handler that changes them belongs in a `both` mod: from a `server`
+mod the client would mispredict and keep getting pulled back.
+
+Without items a body can only walk. Sprint, jump, slide and the strafe (the `dash` ability) are movement
+skills the game gives every character as hidden items (`skill_sprint`, `skill_jump`, `skill_slide`,
+`skill_dash` in core):
+
+```gdscript
+api.item({"id": "skill_jump", "hidden": true, "innate": true, "stats": {"jump_height": 1.5}})
+```
+
+| Field | Meaning |
+| --- | --- |
+| `hidden` | Not shown as an item: not on the HUD's item strip, in the character sheet or as a pickup. Chests and enemies don't get it unless `chest_allowed` / `enemy_allowed` say so |
+| `innate` | Every character starts every run with one copy, besides its own starting items |
+
+To take a skill away from everyone, replace its item with one without the stat; to change it, edit the
+item's `stats` (`Content.items["skill_jump"].stats["jump_height"] = 2.0`).
+
+Crouch (Ctrl by default) halves the walking speed on the ground. Landing with it held (falling at least
+`PlayerMotor.SLIDE_MIN_FALL` m/s) turns into a slide if the body has the `slide` stat: the way it was
+going, as fast as it went plus part of the fall, between `SLIDE_MIN_SPEED` and `SLIDE_MAX_SPEED`. The slide
+lasts while crouch is held, turns a little with the movement keys and fades to the crouching walk; a jump
+out of it keeps its speed in the air, and the next landing can slide again. It has no cooldown and costs
+nothing. `motor["slide_vel"]` is the slide's velocity (zero when not sliding).
 
 ## Abilities
 
@@ -270,6 +293,7 @@ func _use_leap(world: World, caster: Dictionary, _stacks: int) -> void:
 | `attack` | A weapon attack: attack speed shortens its cooldown |
 | `bind` | Default key: `"mouse_left"`, `"mouse_right"`, `"mouse_middle"` or a key name (`"Q"`) |
 | `reach` | Metres it reaches; 0 = not aimed. The test bot uses it |
+| `movement` | A movement skill (the strafe): the HUD shows it on its own at the bottom centre, with a bar per charge, apart from the ability bar |
 | `color` | HUD frame and use effect |
 | `sound` | Sound id played when it is used, at the same moments as `play` |
 

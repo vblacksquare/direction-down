@@ -28,9 +28,6 @@ const BOLT_COOLDOWN := 0.5
 const DASH_SPEED := 30.0
 const DASH_TIME := 0.18
 const DASH_WINDUP := 0.12  # the push off the right leg before the hero takes off
-const SLIDE_SPEED := 12.0
-const SLIDE_TIME := 0.7
-const SLIDE_TIME_PER_COPY := 0.25
 const ARC_RANGE := 10.0
 
 ## Where the first planet's pieces live, relative to this mod.
@@ -172,10 +169,13 @@ func _register_stats() -> void:
 	api.stat({"id": "spell_lifesteal", "default": 0.0, "min": 0.0, "percent": true})
 	api.stat({"id": "move_speed", "default": 5.0, "min": 0.0, "unit": "UNIT_METRES_PER_SECOND"})
 	api.stat({"id": "move_speed_pct", "default": 0.0, "min": -90.0, "percent": true})
-	# > 0 unlocks sprinting; the base character can only walk.
+	# Movement the game gives every character through hidden items (_register_items): without them a body
+	# can only walk. > 0 unlocks sprinting.
 	api.stat({"id": "sprint", "default": 0.0, "min": 0.0, "flag": true})
+	# > 0: landing with crouch held turns into a slide (PlayerMotor).
+	api.stat({"id": "slide", "default": 0.0, "min": 0.0, "flag": true})
 	# Metres the feet rise. 0 takes jumping away (a difficulty modifier can do that).
-	api.stat({"id": "jump_height", "default": PlayerMotor.DEFAULT_JUMP_HEIGHT, "min": 0.0, "unit": "UNIT_METRES"})
+	api.stat({"id": "jump_height", "default": 0.0, "min": 0.0, "unit": "UNIT_METRES"})
 	api.stat({"id": "extra_jumps", "default": 0.0, "min": 0.0})
 	api.stat({"id": "control_resist", "default": 0.0, "min": 0.0, "max": 100.0, "percent": true})
 
@@ -212,10 +212,9 @@ func _register_abilities() -> void:
 	api.ability({"id": "knife_combo", "attack": true, "hold": true, "bind": "mouse_right",
 		"cooldown": KNIFE_COOLDOWN, "reach": KNIFE_REACH, "color": Color(0.2, 0.95, 1.0),
 		"use": _use_knives, "play": _play_polearm, "sound": "knife_swing"})
+	# The strafe: every character has it (skill_dash), each dash_accelerator adds a charge.
 	api.ability({"id": "dash", "mana_cost": 10.0, "cooldown": 3.0, "charges_per_extra_copy": 1, "bind": "Q",
-		"color": Color(0.2, 0.95, 1.0), "predict": _predict_dash, "sound": "dash"})
-	api.ability({"id": "slide", "mana_cost": 8.0, "cooldown": 5.0,
-		"color": Color(0.7, 0.5, 1.0), "predict": _predict_slide})
+		"movement": true, "color": Color(0.2, 0.95, 1.0), "predict": _predict_dash, "sound": "dash"})
 
 
 func _register_rarities() -> void:
@@ -227,21 +226,26 @@ func _register_rarities() -> void:
 
 ## Stat bonuses describe themselves; texts only explain behaviour, with {name} for each of `values`.
 func _register_items() -> void:
+	# Movement skills: the game gives one of each to every character and never shows them as items.
+	var skill := {"rarity": "white", "hidden": true, "innate": true}
+	api.item(_with(skill, {"id": "skill_sprint", "stats": {"sprint": 1.0}}))
+	api.item(_with(skill, {"id": "skill_jump", "stats": {"jump_height": PlayerMotor.DEFAULT_JUMP_HEIGHT}}))
+	api.item(_with(skill, {"id": "skill_slide", "stats": {"slide": 1.0}}))
+	api.item(_with(skill, {"id": "skill_dash", "ability": "dash"}))
 	# The characters' own weapons: they start with them, chests and enemies never get them.
 	var weapon := {"rarity": "white", "chest_allowed": false, "enemy_allowed": false}
 	api.item(_with(weapon, {"id": "spear", "ability": "spear_thrust"}))
 	api.item(_with(weapon, {"id": "ghost_hand", "ability": "hand_bolt"}))
 	api.item(_with(weapon, {"id": "pistol", "ability": "pistol_shot"}))
 	api.item(_with(weapon, {"id": "arm_knives", "ability": "knife_combo"}))
-	api.item({"id": "leg_servos", "rarity": "white", "stats": {"sprint": 1.0, "move_speed_pct": 15.0}})
+	api.item({"id": "leg_servos", "rarity": "white", "stats": {"move_speed_pct": 15.0}})
 	api.item({"id": "jump_implant", "rarity": "white", "stats": {"extra_jumps": 1.0}})
 	api.item({"id": "armor_plate", "rarity": "white", "stats": {"armor": 10.0}})
 	api.item({"id": "nanobots", "rarity": "white", "stats": {"health_regen": 1.0}})
 	api.item({"id": "targeting_module", "rarity": "white", "stats": {"crit_chance": 10.0}})
-	# Active abilities are for players only: enemies don't have the AI to use them yet.
+	# Active abilities are for players only: enemies don't have the AI to use them yet. Every character
+	# already has the dash (skill_dash): each accelerator is one more copy of it, so one more charge.
 	api.item({"id": "dash_accelerator", "rarity": "green", "ability": "dash", "enemy_allowed": false})
-	api.item({"id": "knee_pads", "rarity": "green", "ability": "slide", "enemy_allowed": false,
-		"values": {"time": [SLIDE_TIME, SLIDE_TIME_PER_COPY, "UNIT_SECONDS"]}})
 	api.item({"id": "incendiary_rounds", "rarity": "green",
 		"values": {"chance": [10.0, 10.0, "%"], "power": [100.0, 10.0, "%"]}})
 	api.item({"id": "chain_discharger", "rarity": "red",
@@ -251,7 +255,7 @@ func _register_items() -> void:
 
 ## The first one is the default.
 func _register_characters() -> void:
-	api.character({"id": "spearman", "items": {"spear": 1, "ghost_hand": 1, "dash_accelerator": 1}})
+	api.character({"id": "spearman", "items": {"spear": 1, "ghost_hand": 1}})
 	api.character({"id": "cyborg", "items": {"pistol": 1, "arm_knives": 1}})
 
 
@@ -419,12 +423,6 @@ func _predict_dash(motor: Dictionary, frame: Array, _stats: Dictionary, _stacks:
 func _predict_spear(motor: Dictionary, _frame: Array, _stats: Dictionary, _stacks: int) -> void:
 	PlayerMotor.limit_speed(motor, SPEAR_MOVE_SPEED, SPEAR_COOLDOWN + 0.1)
 
-
-func _predict_slide(motor: Dictionary, frame: Array, _stats: Dictionary, stacks: int) -> void:
-	# Read from the item, so a mod that changes its values changes the slide and its text together.
-	var time := (Content.items["knee_pads"] as ItemDef).value("time", stacks)
-	PlayerMotor.burst(motor, PlayerMotor.move_direction(frame), SLIDE_SPEED, time)
-	motor["invuln_time"] = time
 
 
 ## On-hit items. Only real attacks (proc > 0) trigger them.

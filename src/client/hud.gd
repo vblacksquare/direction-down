@@ -32,7 +32,9 @@ var _hp_bar: HudWidgets.VitalBar
 var _mana_bar: HudWidgets.ThinBar
 var _mana_label: Label
 var _abilities: HBoxContainer
-## ability id -> AbilitySlot
+## Movement skills (the strafe), apart from the ability bar.
+var _movement: HBoxContainer
+## ability id -> AbilitySlot, or MovementGauge for a movement skill
 var _slots: Dictionary = {}
 var _toasts: VBoxContainer
 var _pickup: GlassPanel
@@ -176,7 +178,14 @@ func _ready() -> void:
 	_pin(_abilities, Control.PRESET_BOTTOM_RIGHT, Vector2(-24, -22), Control.GROW_DIRECTION_BEGIN, Control.GROW_DIRECTION_BEGIN)
 	root.add_child(_abilities)
 
-	# Bottom centre: the item just picked up.
+	# Bottom centre: the movement skills (the strafe), on their own.
+	_movement = HBoxContainer.new()
+	_movement.add_theme_constant_override("separation", 18)
+	_movement.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_pin(_movement, Control.PRESET_CENTER_BOTTOM, Vector2(0, -26), Control.GROW_DIRECTION_BOTH, Control.GROW_DIRECTION_BEGIN)
+	root.add_child(_movement)
+
+	# Bottom centre, above: the item just picked up.
 	_pickup = GlassPanel.make(GlassPanel.Fade.BOTH, 0.62, Vector4(90, 8, 90, 8)).no_line()
 	_pin(_pickup, Control.PRESET_CENTER_BOTTOM, Vector2(0, -128), Control.GROW_DIRECTION_BOTH, Control.GROW_DIRECTION_BEGIN)
 	root.add_child(_pickup)
@@ -364,9 +373,10 @@ func refresh_items() -> void:
 	var p := world.local_player
 	if p == null:
 		return
-	for item_id in p.items:
-		_items_box.add_child(HudWidgets.ItemIcon.new(Content.items.get(item_id), p.items[item_id]))
-	_items_strip.visible = not p.items.is_empty()
+	var shown := Content.visible_items(p.items)
+	for item_id: String in shown:
+		_items_box.add_child(HudWidgets.ItemIcon.new(Content.items[item_id], shown[item_id]))
+	_items_strip.visible = not shown.is_empty()
 	_refresh_abilities(p)
 	if _sheet.visible:
 		_sheet.refresh(p)
@@ -398,12 +408,18 @@ func pickup(def: ItemDef) -> void:
 
 
 func _refresh_abilities(p: Player) -> void:
-	for c in _abilities.get_children():
+	for c in _abilities.get_children() + _movement.get_children():
 		c.queue_free()
 	_slots.clear()
 	for id: String in p.ability_state:
-		var slot := HudWidgets.AbilitySlot.new(Content.abilities[id], AbilityBinds.key_text(id))
-		_abilities.add_child(slot)
+		var def: AbilityDef = Content.abilities[id]
+		var slot: Control
+		if def.movement:
+			slot = HudWidgets.MovementGauge.new(def, AbilityBinds.key_text(id))
+			_movement.add_child(slot)
+		else:
+			slot = HudWidgets.AbilitySlot.new(def, AbilityBinds.key_text(id))
+			_abilities.add_child(slot)
 		_slots[id] = slot
 
 
@@ -411,7 +427,7 @@ func _update_abilities(p: Player, delta: float) -> void:
 	for id: String in _slots:
 		var s: Variant = p.ability_state.get(id)
 		if s != null:
-			(_slots[id] as HudWidgets.AbilitySlot).update(s, p.mana, delta)
+			_slots[id].update(s, p.mana, delta)
 
 
 func _update_effects(p: Player) -> void:

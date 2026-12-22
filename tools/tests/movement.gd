@@ -49,22 +49,34 @@ func _physics_process(_delta: float) -> void:
 
 
 func _run() -> void:
-	var base := StatBlock.compute({}, {})
+	# What every character has: the movement skills the game gives (hidden innate items).
+	var base := _stats_with({})
+	var bare := StatBlock.compute({}, {})
+
+	_check("the game gives four hidden movement skills", Content.innate_items().keys().filter(
+		func(id: String) -> bool: return (Content.items[id] as ItemDef).hidden).size(), 4, 0)
 
 	_reset(Vector3.ZERO, base)
 	_steps(60, FORWARD)
 	_check("walk speed is move_speed", _hspeed(), 5.0, 0.01)
 
+	_reset(Vector3.ZERO, bare)
+	_steps(60, FORWARD, NetConst.BTN_SPRINT)
+	_check("no sprint without the sprint skill", _hspeed(), 5.0, 0.01)
+
 	_reset(Vector3.ZERO, base)
 	_steps(60, FORWARD, NetConst.BTN_SPRINT)
-	_check("no sprint without the stat", _hspeed(), 5.0, 0.01)
+	_check("sprint with the sprint skill", _hspeed(), 5.0 * PlayerMotor.SPRINT_MULT, 0.01)
 
-	_reset(Vector3.ZERO, StatBlock.compute({}, {"leg_servos": 1}))
+	_reset(Vector3.ZERO, _stats_with({"leg_servos": 1}))
 	_steps(60, FORWARD, NetConst.BTN_SPRINT)
-	_check("sprint with leg servos", _hspeed(), 5.0 * 1.15 * PlayerMotor.SPRINT_MULT, 0.01)
+	_check("leg servos make the sprint faster", _hspeed(), 5.0 * 1.15 * PlayerMotor.SPRINT_MULT, 0.01)
 
 	_reset(Vector3.ZERO, base)
 	_check("jump reaches jump_height", _jump_apex(), PlayerMotor.DEFAULT_JUMP_HEIGHT, 0.1)
+
+	_reset(Vector3.ZERO, bare)
+	_check("no jump without the jump skill", _jump_apex(), 0.0, 0.01)
 
 	_reset(Vector3.ZERO, StatBlock.compute({"jump_height": 3.0}, {}))
 	_check("higher jump_height jumps higher", _jump_apex(), 3.0, 0.15)
@@ -93,11 +105,12 @@ func _run() -> void:
 	_check("hovering burst covers speed * time", -_body.position.z, 6.0, 0.05)
 	_check("hovering burst holds the height", _body.position.y, 0.0, 0.01)
 
+	_check_crouch_and_slide()
 	_check_replay()
 
 
 func _check_air_jumps() -> void:
-	_reset(Vector3.ZERO, StatBlock.compute({}, {"jump_implant": 2}))
+	_reset(Vector3.ZERO, _stats_with({"jump_implant": 2}))
 	var up := PlayerMotor.jump_velocity(_stats)
 	_steps(1, Vector2.ZERO, NetConst.BTN_JUMP)
 	var boosts := 0
@@ -112,7 +125,7 @@ func _check_air_jumps() -> void:
 ## Frames after walking off a ledge: [3 (50 ms): still jumps, 12 (200 ms): no longer].
 func _check_coyote_time() -> void:
 	for wait: int in [3, 12]:
-		_reset(Vector3(0.0, LEDGE_TOP, LEDGE_EDGE_Z + 1.0), StatBlock.compute({}, {}))
+		_reset(Vector3(0.0, LEDGE_TOP, LEDGE_EDGE_Z + 1.0), _stats_with({}))
 		var left := 0
 		while _state["grounded"] and left < 120:
 			_steps(1, FORWARD)
@@ -129,14 +142,14 @@ func _check_coyote_time() -> void:
 ## Frames before landing: [4 (67 ms): the press waits for the ground, 18 (300 ms): it is dropped].
 func _check_jump_buffer() -> void:
 	# Learn when a plain jump lands, then press again shortly / long before that frame.
-	_reset(Vector3.ZERO, StatBlock.compute({}, {}))
+	_reset(Vector3.ZERO, _stats_with({}))
 	_steps(1, Vector2.ZERO, NetConst.BTN_JUMP)
 	var air := 1
 	while not _state["grounded"] and air < 300:
 		_steps(1, Vector2.ZERO)
 		air += 1
 	for early: int in [4, 18]:
-		_reset(Vector3.ZERO, StatBlock.compute({}, {}))
+		_reset(Vector3.ZERO, _stats_with({}))
 		_steps(1, Vector2.ZERO, NetConst.BTN_JUMP)
 		_steps(air - 1 - early, Vector2.ZERO)
 		_steps(1, Vector2.ZERO, NetConst.BTN_JUMP)
@@ -150,25 +163,87 @@ func _check_jump_buffer() -> void:
 			_check("jump pressed 300 ms before landing is dropped", jumped, false, 0)
 
 
+## Crouch on the ground slows the walk; landing with it held slides, as long as it is held, with no
+## cooldown: every landing can start one.
+func _check_crouch_and_slide() -> void:
+	const CROUCH := NetConst.BTN_CROUCH
+	var base := _stats_with({})
+	var crouch_speed := 5.0 * PlayerMotor.CROUCH_MULT
+
+	_reset(Vector3.ZERO, base)
+	_steps(60, FORWARD, CROUCH | NetConst.BTN_SPRINT)
+	_check("crouching walks slower, sprint or not", _hspeed(), crouch_speed, 0.01)
+	_check("crouching on the ground is no slide", _sliding(), false, 0)
+
+	_reset(Vector3.ZERO, base)
+	_land(Vector2.ZERO, CROUCH)
+	_check("landing with crouch held slides", _sliding(), true, 0)
+	_check("... from a standstill at the least slide speed", _hspeed(), PlayerMotor.SLIDE_MIN_SPEED, 0.01)
+
+	_reset(Vector3.ZERO, base)
+	_steps(60, FORWARD, NetConst.BTN_SPRINT)
+	_land(FORWARD, CROUCH | NetConst.BTN_SPRINT)
+	var fast := _hspeed()
+	_check("a running landing slides faster: the fall adds to the run", fast > 5.0 * PlayerMotor.SPRINT_MULT + 2.0, true, 0)
+	_check("... the way it ran", Vector3(_body.velocity.x, 0.0, _body.velocity.z).normalized().dot(Vector3.FORWARD) > 0.99, true, 0)
+	_steps(30, FORWARD, CROUCH)
+	_check("the slide slows down", _sliding() and _hspeed() < fast - 2.0, true, 0)
+	_steps(180, FORWARD, CROUCH)
+	_check("it fades to the crouching walk", [_sliding(), snappedf(_hspeed(), 0.01)], [false, crouch_speed], 0)
+
+	_reset(Vector3.ZERO, base)
+	_land(Vector2.ZERO, CROUCH)
+	_steps(1, Vector2.ZERO)
+	_check("letting go of crouch ends the slide", _sliding(), false, 0)
+
+	_reset(Vector3.ZERO, base)
+	_land(Vector2.ZERO, 0)
+	_steps(1, Vector2.ZERO, CROUCH)
+	_check("crouch pressed only after landing does not slide", _sliding(), false, 0)
+
+	var skills := Content.innate_items()
+	skills.erase("skill_slide")
+	_reset(Vector3.ZERO, StatBlock.compute({}, skills))
+	_land(Vector2.ZERO, CROUCH)
+	_check("no slide without the slide skill", _sliding(), false, 0)
+
+	# A jump out of the slide keeps its speed in the air and the next landing slides again: no cooldown.
+	_reset(Vector3.ZERO, base)
+	_steps(60, FORWARD, NetConst.BTN_SPRINT)
+	_land(FORWARD, CROUCH)
+	_steps(1, FORWARD, CROUCH | NetConst.BTN_JUMP)
+	_steps(20, FORWARD, CROUCH)
+	_check("a jump out of a slide carries its speed", _hspeed() > 5.0 + 2.0, true, 0)
+	while not _state["grounded"]:
+		_steps(1, FORWARD, CROUCH)
+	_check("the next landing slides again, no cooldown", _sliding(), true, 0)
+
+
 ## The owning client replays its inputs from a server state: the replay must end where the
 ## uninterrupted run did, so everything movement depends on has to be in the packed state.
 ## Restarts from many points of one run, so a state that matters only now and then is caught too.
 func _check_replay() -> void:
-	var stats := StatBlock.compute({}, {"jump_implant": 1, "leg_servos": 1})
+	var stats := _stats_with({"jump_implant": 1, "leg_servos": 1})
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 7
 	var frames: Array = []
-	for i in 240:
+	for i in 360:
 		var buttons := NetConst.BTN_SPRINT if rng.randf() < 0.5 else 0
-		if rng.randf() < 0.15:
+		if rng.randf() < 0.06:
 			buttons |= NetConst.BTN_JUMP
+		# Crouch held in every other spell of 0.75 s, so landings turn into slides that last a while.
+		if (i / 45) % 2 == 1:
+			buttons |= NetConst.BTN_CROUCH
 		frames.append([i + 1, rng.randf_range(-1.0, 1.0), rng.randf_range(-1.0, 0.3), rng.randf_range(-PI, PI), 0.0, buttons, []])
 	_reset(Vector3.ZERO, stats)
 	var saved: Array = []
+	var slid := 0
 	for f: Array in frames:
 		saved.append([_body.position, _body.velocity, PlayerMotor.pack_state(_state)])
 		PlayerMotor.step(_body, f, _stats, _state, DT)
+		slid += 1 if _sliding() else 0
 	var straight := _body.position
+	_check("the replayed run slides at times", slid > 10, true, 0)
 	var worst := 0.0
 	for start in range(0, frames.size(), 2):
 		_reset(Vector3.ZERO, stats)
@@ -182,6 +257,27 @@ func _check_replay() -> void:
 
 
 # --- Helpers -------------------------------------------------------------------
+
+## Stats of a character with the movement skills the game gives everyone, plus `items`.
+func _stats_with(items: Dictionary) -> Dictionary:
+	var all := Content.innate_items()
+	for id: String in items:
+		all[id] = int(all.get(id, 0)) + int(items[id])
+	return StatBlock.compute({}, all)
+
+
+## Jumps and holds `buttons` until the step that lands.
+func _land(move: Vector2, buttons: int) -> void:
+	_steps(1, move, buttons | NetConst.BTN_JUMP)
+	var air := 0
+	while not _state["grounded"] and air < 300:
+		_steps(1, move, buttons)
+		air += 1
+
+
+func _sliding() -> bool:
+	return _state["slide_vel"] != Vector3.ZERO
+
 
 func _reset(pos: Vector3, stats: Dictionary) -> void:
 	_body.position = pos

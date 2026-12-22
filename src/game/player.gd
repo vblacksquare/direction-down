@@ -460,6 +460,8 @@ func _sample_input(delta: float) -> Array:
 			buttons |= NetConst.BTN_JUMP
 		if Input.is_action_pressed("sprint"):
 			buttons |= NetConst.BTN_SPRINT
+		if Input.is_action_pressed("crouch"):
+			buttons |= NetConst.BTN_CROUCH
 		if Input.is_action_just_pressed("interact"):
 			buttons |= NetConst.BTN_INTERACT
 		for id: String in ability_state:
@@ -506,6 +508,9 @@ func _bot_input(delta: float) -> Array:
 		b_yaw += delta
 	if randf() < 0.01:
 		buttons |= NetConst.BTN_JUMP
+	# In about half of its wandering spells it holds crouch in the air and through the slide that follows.
+	if _bot_move.x > 0.0 and (not bool(motor["grounded"]) or motor["slide_vel"] != Vector3.ZERO):
+		buttons |= NetConst.BTN_CROUCH
 	for id: String in ability_state:
 		if (Content.abilities[id] as AbilityDef).reach <= 0.0 and randf() < 0.02:
 			pressed.append(Abilities.index_of(id))
@@ -554,7 +559,7 @@ func _footsteps(p: Vector3, delta: float) -> void:
 			_step_left = STEP_LENGTH * 0.5
 		var moved := Vector2(p.x - _last_step_pos.x, p.z - _last_step_pos.z).length()
 		# A teleport or a dash is not walking.
-		if moved < 1.0 and float(motor["burst_time"]) <= 0.0:
+		if moved < 1.0 and float(motor["burst_time"]) <= 0.0 and motor["slide_vel"] == Vector3.ZERO:
 			_step_left -= moved
 			if _step_left <= 0.0:
 				_step_left += STEP_LENGTH
@@ -574,15 +579,17 @@ func _update_camera(delta: float) -> void:
 	camera.v_offset = randf_range(-amount, amount)
 
 
-## Animates the model from how it moves. In a dash or a slide it faces where the burst takes it.
+## Animates the model from how it moves. In a dash or a slide it faces where it is carried.
 func _pose() -> void:
 	var burst := ""
-	if float(motor["invuln_time"]) > 0.0:
-		burst = "slide"
-	elif float(motor["burst_time"]) > 0.0 and bool(motor["burst_hover"]):
+	var way := Vector3.ZERO
+	if float(motor["burst_time"]) > 0.0 and bool(motor["burst_hover"]):
 		burst = "dash"
+		way = motor["burst_vel"]
+	elif motor["slide_vel"] != Vector3.ZERO:
+		burst = "slide"
+		way = motor["slide_vel"]
 	if burst != "":
-		var way: Vector3 = motor["burst_vel"]
 		visual.global_transform.basis = Basis(Vector3.UP, PlayerMotor.yaw_to(Vector3.ZERO, way))
 	if animator:
 		var t := visual.global_transform

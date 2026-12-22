@@ -98,10 +98,12 @@ func _check_abilities() -> void:
 	Binds.rebind("jump", _key(KEY_Q))
 	_check("a new ability takes the first free default key", AbilityBinds.key_text("dash"), "F")
 	_check("... and keeps it", Settings.bindings.get("ability_dash", ""), "key:F")
-	_check("the next one the next free key", AbilityBinds.key_text("slide"), "C")
-	Binds.rebind("ability_slide", _mouse(MOUSE_BUTTON_XBUTTON2))
-	_check("abilities take mouse buttons too", AbilityBinds.key_text("slide"), "Мышь 5")
-	_check("... and the action follows", _mouse(MOUSE_BUTTON_XBUTTON2, true).is_action(AbilityBinds.action("slide")), true)
+	# An ability that asks for no key.
+	Content.register_ability(AbilityDef.new({"id": "test_roll"}, "test"))
+	_check("the next one the next free key", AbilityBinds.key_text("test_roll"), "C")
+	Binds.rebind("ability_test_roll", _mouse(MOUSE_BUTTON_XBUTTON2))
+	_check("abilities take mouse buttons too", AbilityBinds.key_text("test_roll"), "Мышь 5")
+	_check("... and the action follows", _mouse(MOUSE_BUTTON_XBUTTON2, true).is_action(AbilityBinds.action("test_roll")), true)
 
 	# As on the next start: the saved abilities are back before they are met again.
 	Settings.save()
@@ -110,8 +112,8 @@ func _check_abilities() -> void:
 	AbilityBinds.order.clear()
 	Settings.load_file(PATH)
 	AbilityBinds.load_saved()
-	_check("saved abilities are there at start", AbilityBinds.actions(), ["ability_dash", "ability_slide"])
-	_check("... with their keys", [AbilityBinds.key_text("dash"), AbilityBinds.key_text("slide")], ["F", "Мышь 5"])
+	_check("saved abilities are there at start", AbilityBinds.actions(), ["ability_dash", "ability_test_roll"])
+	_check("... with their keys", [AbilityBinds.key_text("dash"), AbilityBinds.key_text("test_roll")], ["F", "Мышь 5"])
 
 
 func _check_page() -> void:

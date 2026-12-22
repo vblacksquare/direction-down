@@ -639,15 +639,16 @@ func _share_gold(amount: float) -> void:
 
 
 ## Server: the player becomes `character_id` (an unknown id: the default character) with its starting
-## items and nothing else.
+## items and nothing else, besides the ones every character gets from the game (ItemDef.innate).
 func set_character(p: Player, character_id: String) -> void:
 	var def := Content.character(character_id)
 	p.character = def.id if def else ""
 	p.items.clear()
+	p.items.merge(Content.innate_items())
 	if def:
 		for item_id: String in def.items:
 			if Content.items.has(item_id):
-				p.items[item_id] = int(def.items[item_id])
+				p.items[item_id] = int(p.items.get(item_id, 0)) + int(def.items[item_id])
 	p.recompute_stats()
 
 
@@ -1011,7 +1012,7 @@ func _client_event(e: Array) -> void:
 		"pickup":
 			if e[1] == me and hud:
 				var def: ItemDef = Content.items.get(e[2])
-				if def:
+				if def and not def.hidden:
 					hud.pickup(def)
 					var rarity: RarityDef = Content.rarities.get(def.rarity)
 					if rarity and rarity.pickup_sound != "":
