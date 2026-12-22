@@ -2,7 +2,7 @@ class_name ThrownWeapons
 extends RefCounted
 ## Server: what players throw with a throwing weapon (WeaponDef). It flies like a projectile, goes through whatever
 ## it kills and sticks in the first body that survives it, or in the ground or a wall. It stays there until its
-## owner reloads: at the end of the reload everything thrown flies back into the hand, from the air as well.
+## owner reloads: toward the end of the reload (WeaponDef.recall_at) everything thrown flies back, from the air as well.
 ##
 ## Nothing here decides when the player can throw again: the magazine and its times are WeaponDef's, which the owning
 ## client runs too.
@@ -13,8 +13,6 @@ extends RefCounted
 
 ## How far along the aim a target is looked for, metres.
 const AIM_RANGE := 70.0
-## The last seconds of a reload, in which what was thrown flies back.
-const RECALL := 0.6
 ## A weapon that a hook sends on from a wall starts this far off it, metres.
 const OFF_WALL := 0.05
 ## From a player's middle to where a hit on them is shown, metres.
@@ -134,16 +132,17 @@ func _recall(peer: int, lists: Dictionary) -> void:
 			(lists[peer] as Array).erase(f)
 			continue
 		var s: Array = p.ability_state[f.ability]
-		var left := float(s[WeaponDef.RELOAD]) / p.attack_speed()
+		var left := float(s[WeaponDef.RELOAD])
+		var weapon := (Content.abilities[f.ability] as AbilityDef).weapon
 		# With the magazine full already only what lies somewhere is still missing.
-		if left > RECALL or (left <= 0.0 and (lists == flights or int(s[WeaponDef.ROUNDS]) < int(s[WeaponDef.TOP]))):
+		if left > weapon.recall_at() or (left <= 0.0 and (lists == flights or int(s[WeaponDef.ROUNDS]) < int(s[WeaponDef.TOP]))):
 			continue
 		if lists == flights:
 			_finish(p, f, f.pos, {}, "recalled")
 			if not _flying(peer, f):
 				return  # a handler cleared them
 		(lists[peer] as Array).erase(f)
-		_away.append([left, peer, f])
+		_away.append([left / p.attack_speed(), peer, f])
 	if lists.has(peer) and (lists[peer] as Array).is_empty():
 		lists.erase(peer)
 

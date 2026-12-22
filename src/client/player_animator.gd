@@ -82,6 +82,8 @@ const PACE := {"walk": WALK_SPEED, "run": RUN_SPEED, "crouch_walk": CROUCH_WALK_
 const WEAK := ["idle", "walk", "run"]
 ## Getting up gives way to a move, but not in its first moments: the teleport to the reviver looks like one.
 const GET_UP_HOLDS := 0.25
+## The shoulders of whoever has none that are known, metres.
+const STANDING_SHOULDERS := 1.45
 ## A jump in the air plays at least this long: the smoothed speed still says he is falling when it begins.
 const AIR_JUMP_HOLDS := 0.2
 
@@ -91,7 +93,7 @@ var weak := false
 var _cast: CastLayer
 var _swing: SwingLayer
 var _flinch: FlinchLayer
-var _throw: ThrowLayer  # the throw, the empty hands, the catch
+var _throw: ThrowLayer  # the throw, the empty hands, the next one drawn
 var _combo := 0  # which sweep comes next
 var _last_pos := Vector3.INF
 var _velocity := Vector3.ZERO
@@ -188,10 +190,37 @@ func throw_weapon(which: int = -1, release: float = ThrowLayer.RELEASE) -> bool:
 	return true
 
 
-## The left hand goes up for the polearm coming back, which is there ThrowLayer.CATCH_AT seconds later.
-func catch_weapon() -> void:
-	if _throw and not _bursting and not _dead:
-		_throw.catch_weapon()
+## The next thing to throw is taken out of the bundle at the waist and is ready in the hand `seconds` from now. On a
+## model without the hero's skeleton its own "draw" clip plays, if it has one.
+func draw_weapon(seconds: float) -> void:
+	if _bursting or _dead or _stunned:
+		return
+	if _throw:
+		_throw.draw(seconds)
+		return
+	var clip := _clip("draw")
+	if clip == "" or _attack != "":
+		return
+	_attack = clip
+	_play(clip)
+	player.seek(0.0, true)
+	player.speed_scale = player.get_animation(clip).length / maxf(seconds, 0.05)
+
+
+## How many things to throw are in the bundle at the waist (WeaponBundle); below 0: he throws none.
+func set_stock(count: int) -> void:
+	if _throw:
+		_throw.set_stock(count)
+
+
+## Where one goes that is put into the bundle after `ahead` more, in global space. The identity without the layers.
+func stow_pose(ahead: int = 0) -> Transform3D:
+	return _throw.get_skeleton().global_transform * _throw.stow_pose(ahead) if _throw else Transform3D.IDENTITY
+
+
+## How high his shoulders are now, metres.
+func shoulder_height() -> float:
+	return _throw.shoulder_height() if _throw else STANDING_SHOULDERS
 
 
 ## Whether the polearm is out of the hands: it is not drawn, and the arms swing free.
@@ -638,7 +667,7 @@ func _add_throw_layer(sk: Skeleton3D) -> void:
 	_throw = ThrowLayer.new()
 	sk.add_child(_throw)
 	sk.move_child(_throw, (_swing.get_index() if _swing else _fade.get_index()) + 1)
-	_throw.setup(sk, player)
+	_throw.setup(sk, player, func() -> Node3D: return Models.polearm(player.get_node(player.root_node)))
 	_throw.released.connect(func() -> void: thrown.emit())
 
 
@@ -657,7 +686,7 @@ func _go(anim_name: String, speed_scale: float) -> void:
 
 
 ## Hold of the polearm a clip has: "guard", "carry", "low" or "drag".
-func _hold(anim_name: String) -> String:
+static func hold_of(anim_name: String) -> String:
 	if anim_name in CARRY:
 		return "carry"
 	if anim_name in LOW:
@@ -672,7 +701,7 @@ func _play(anim_name: String) -> void:
 	if _fade == null or not _fade.ready() or from == "":
 		player.play(anim_name, BLEND)
 		return
-	var fade: Array = FADES.get("%s>%s" % [_hold(from), _hold(anim_name)], [BLEND, 0.0])
+	var fade: Array = FADES.get("%s>%s" % [hold_of(from), hold_of(anim_name)], [BLEND, 0.0])
 	_fade.start(fade[0], fade[1], SNAP.get(anim_name, fade[2]))
 	player.play(anim_name, 0.0)
 

@@ -19,6 +19,8 @@ const RELOAD := 1
 const TOP := 2
 const WAIT := 3
 const GAUGE := 4
+## Throwing: seconds what was thrown takes to come back and be put away (at attack speed 1).
+const RETURN_TIME := 1.2
 
 var kind := ""
 var damage := 10.0
@@ -161,6 +163,17 @@ func recharge(s: Array, time: float) -> void:
 			# The last one has left the hand: there is nothing to take, so the reload begins.
 			s[WAIT] = 0.0
 			s[RELOAD] = reload_time
+
+
+## Throwing: seconds before the end of the reload when everything is back in the bundle: the rest of it the hand
+## takes the first one out again.
+func stowed_at() -> float:
+	return minf(draw_time, reload_time * 0.5)
+
+
+## Throwing: seconds before the end of the reload when what was thrown sets off back.
+func recall_at() -> float:
+	return minf(stowed_at() + RETURN_TIME, reload_time)
 
 
 ## Throwing: whether one is in the hand, ready or on its way out of it.
