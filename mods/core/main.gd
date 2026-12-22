@@ -206,10 +206,10 @@ func _register_abilities() -> void:
 		"use": _use_spear, "play": _play_polearm, "predict": _predict_spear, "sound": "spear_swing"})
 	api.ability({"id": "hand_bolt", "hold": true, "bind": "mouse_right", "mana_cost": BOLT_MANA,
 		"cooldown": BOLT_COOLDOWN, "reach": BOLT_RANGE, "color": Color(0.2, 0.95, 1.0),
-		"use": _use_bolt, "play": _play_bolt, "sound": "bolt_cast"})
+		"use": _use_bolt, "play": _play_bolt, "preview": "cast", "sound": "bolt_cast"})
 	api.ability({"id": "pistol_shot", "attack": true, "hold": true, "bind": "mouse_left",
 		"cooldown": PISTOL_COOLDOWN, "reach": PISTOL_RANGE, "color": Color(0.2, 0.95, 1.0),
-		"use": _use_pistol, "play": _play_pistol, "sound": "pistol_shot"})
+		"use": _use_pistol, "play": _play_pistol, "preview": "", "sound": "pistol_shot"})
 	api.ability({"id": "knife_combo", "attack": true, "hold": true, "bind": "mouse_right",
 		"cooldown": KNIFE_COOLDOWN, "reach": KNIFE_REACH, "color": Color(0.2, 0.95, 1.0),
 		"use": _use_knives, "play": _play_polearm, "sound": "knife_swing"})
@@ -257,7 +257,7 @@ func _register_items() -> void:
 ## The first one is the default.
 func _register_characters() -> void:
 	api.character({"id": "spearman", "items": {"spear": 1, "ghost_hand": 1}})
-	api.character({"id": "cyborg", "items": {"pistol": 1, "arm_knives": 1}})
+	api.character({"id": "cyborg", "color": Color(0.6, 0.5, 1.0), "items": {"pistol": 1, "arm_knives": 1}})
 
 
 func _with(base: Dictionary, extra: Dictionary) -> Dictionary:

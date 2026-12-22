@@ -36,6 +36,9 @@ var use := Callable()
 var play := Callable()
 ## Sound id (SoundDef) played where it is used, at the same moments as `play`; "" for none.
 var sound := ""
+## What the hero does when the character selection shows the ability off: "attack" (the light polearm
+## combo), "heavy", "cast" or "" (nothing to show). A weapon attack shows "attack" unless told otherwise.
+var preview := ""
 var mod_id := ""
 
 
@@ -57,6 +60,7 @@ func _init(d: Dictionary = {}, p_mod_id: String = "") -> void:
 	use = d.get("use", use)
 	play = d.get("play", play)
 	sound = str(d.get("sound", sound))
+	preview = str(d.get("preview", "attack" if attack else ""))
 	mod_id = p_mod_id
 
 

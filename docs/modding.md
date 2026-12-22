@@ -404,7 +404,10 @@ api.item({"id": "axe", "ability": "axe_swing", "chest_allowed": false, "enemy_al
 api.character({"id": "berserker", "items": {"axe": 1, "armor_plate": 2}})
 ```
 
-Texts: `CHARACTER_<ID>_NAME`, `CHARACTER_<ID>_DESC`.
+Texts: `CHARACTER_<ID>_NAME`, `CHARACTER_<ID>_DESC`. The character selection shows them with the starting items
+(hidden ones left out). Optional `color` on the character tints its card, pedestal and backlight there; `preview`
+on an ability says what its "show" button makes the hero do: `"attack"` (the default for an attack), `"heavy"`,
+`"cast"` or `""` (no button).
 
 ## Hooks
 
