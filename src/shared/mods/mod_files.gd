@@ -1,11 +1,12 @@
 class_name ModFiles
 extends RefCounted
-## The model and picture files of the game and its mods. The game's own files are imported by Godot and loaded
+## The sound, model and picture files of the game and its mods. The game's own files are imported by Godot and loaded
 ## with load(). A pack built by tools/pack_mod.gd holds a mod's files as they are, which load() cannot read:
 ## those are read here at run time, once, and kept. Every loader gives null for a missing or broken file; the
 ## caller reports it.
 
 ## path -> what was read from the file as it is, null when it could not be.
+static var _audio: Dictionary = {}
 static var _textures: Dictionary = {}
 static var _scenes: Dictionary = {}
 
@@ -13,6 +14,15 @@ static var _scenes: Dictionary = {}
 ## True when there is something at `path`; whether it can be read shows when it is loaded.
 static func exists(path: String) -> bool:
 	return FileAccess.file_exists(path) or ResourceLoader.exists(path)
+
+
+## A sound or a piece of music (.wav, .ogg, .mp3). The caller makes it loop.
+static func audio(path: String) -> AudioStream:
+	if not _as_is(path):
+		return load(path) as AudioStream
+	if not _audio.has(path):
+		_audio[path] = _read_audio(path)
+	return _audio[path]
 
 
 ## A model (.glb or .gltf).
@@ -68,6 +78,17 @@ static func _as_is(path: String) -> bool:
 		if pack and pack.files.has(plain):
 			return true
 	return not ResourceLoader.exists(path)
+
+
+static func _read_audio(path: String) -> AudioStream:
+	var data := FileAccess.get_file_as_bytes(path)
+	if data.is_empty():
+		return null
+	match path.get_extension().to_lower():
+		"wav": return AudioStreamWAV.load_from_buffer(data)
+		"ogg": return AudioStreamOggVorbis.load_from_buffer(data)
+		"mp3": return AudioStreamMP3.load_from_buffer(data)
+	return null
 
 
 static func _read_scene(path: String) -> PackedScene:
