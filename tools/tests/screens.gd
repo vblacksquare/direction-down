@@ -41,6 +41,7 @@ func _run() -> void:
 	_check_packed_icon()
 	await _check_full_bars()
 	await _check_mod_warning()
+	_check_packed_model()
 	_remove(_path)
 	print("[test] screens: %s" % ("ok" if _failed == 0 else "%d failed" % _failed))
 	get_tree().quit(1 if _failed > 0 else 0)
@@ -271,6 +272,36 @@ func _check_mod_warning() -> void:
 
 func _says(node: Node, text: String) -> bool:
 	return node.find_children("*", "Label", true, false).any(func(l: Label) -> bool: return text in l.text)
+
+
+## Nor is its .glb model: read from the file, it keeps the surfaces the game gives its materials to.
+func _check_packed_model() -> void:
+	var pack := "user://screens_test_model_%d.pck" % OS.get_process_id()
+	var packer := PCKPacker.new()
+	packer.pck_start(pack)
+	packer.add_file("res://mods/screens_test/models/box.glb", ProjectSettings.globalize_path("res://mods/core/models/crate.glb"))
+	packer.flush()
+	ProjectSettings.load_resource_pack(pack)
+	var imported := Models.mesh("res://mods/core/models/crate.glb")
+	var packed := Models.mesh("res://mods/screens_test/models/box.glb")
+	_check("packed mod's glb model loads", packed != null, true)
+	if packed:
+		_check("... with the surfaces of the imported one", _surfaces(packed), _surfaces(imported))
+		_check("... of the same size", packed.get_aabb().is_equal_approx(imported.get_aabb()), true)
+		var body := StandardMaterial3D.new()
+		var mi := Models.instance("res://mods/screens_test/models/box.glb", body, body)
+		_check("... taking the game's materials", mi.get_surface_override_material(0), body)
+		mi.free()
+	_remove(pack)
+
+
+func _surfaces(m: Mesh) -> Array:
+	var out: Array = []
+	for i in m.get_surface_count():
+		var mat := m.surface_get_material(i)
+		out.append(mat.resource_name if mat else "")
+	out.sort()
+	return out
 
 
 func _check(what: String, got: Variant, want: Variant) -> void:
