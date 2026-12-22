@@ -167,6 +167,11 @@ var _delayed: Array = []
 var _fx_root: Node3D
 ## Client: the effects have been drawn once (EffectWarmup).
 var _warmed_up := false
+## Client: the way into the match, until the hero is there; null for bots.
+var _entrance: RunEntrance
+## Client: what the entrance has shown of the map's objects and pickups; the same list again changes nothing.
+var _shown_objects: Array = []
+var _shown_pickups: Array = []
 ## Client: until when (Time.get_ticks_msec) the server's word on the player's own hits makes no sound: the
 ## blade already made it when it landed (fx_melee).
 var _hits_heard_until := 0
@@ -281,7 +286,22 @@ func setup_client(info: Dictionary, p_bot: bool) -> void:
 		hud.world = self
 		Hooks.emit("hud.ready", {"world": self, "hud": hud})
 	Hooks.emit("client.run_started", {"world": self, "joined": true})
-	_c_ready.rpc_id(1, Net.arg("character"), _level_n)
+	if is_bot:
+		_c_ready.rpc_id(1, Net.arg("character"), _level_n)
+	else:
+		_enter()
+
+
+## Client: everything is loaded and the world left to itself for a moment before the server is asked for the hero.
+func _enter() -> void:
+	hud.visible = false
+	_c_look.rpc_id(1, _level_n)
+	var path := Models.path_of(Net.arg("character"))
+	var model := Models.player(Palette.solid(Palette.PLAYER_BODY), Palette.glow(Palette.PLAYER_NEON, 2.5), path)
+	_entrance = RunEntrance.new()
+	_entrance.setup(self, _warm_up(model))
+	add_child(_entrance)
+	_entrance.finished.connect(func() -> void: _c_ready.rpc_id(1, Net.arg("character"), _level_n))
 
 
 func _physics_process(delta: float) -> void:
@@ -1134,6 +1154,17 @@ func _reset_run(choose: bool = true) -> void:
 
 # === RPC: client -> server ===================================================
 
+## A client has built level `n` and looks at it before it enters: what stands there.
+@rpc("any_peer", "reliable")
+func _c_look(n: int) -> void:
+	if not is_server:
+		return
+	var peer := multiplayer.get_remote_sender_id()
+	if Net.accepted_peers.has(peer) and not players.has(peer) and n == int(stages.info.n):
+		_s_objects.rpc_id(peer, objects.pack())
+		_s_pickups.rpc_id(peer, pickups.pack())
+
+
 ## character: the CharacterDef id the player picked. n: the level it has built (Stages.info).
 @rpc("any_peer", "reliable")
 func _c_ready(character: String, n: int) -> void:
@@ -1291,21 +1322,26 @@ func _s_spawn_player(peer_id: int, pname: String, p_items: Dictionary, pos: Vect
 		p.arrive()
 	if local:
 		local_player = p
+		if _entrance:
+			_entrance.queue_free()  # his own camera is the current one now
+			_entrance = null
 		if hud:
+			hud.visible = true
 			hud.refresh_items()
-			_warm_up(p)
+			_warm_up(p.visual)
 	elif hud:
 		hud.toast(tr("HUD_PLAYER_JOINED") % pname)
 
 
-## Once a match, as soon as the hero is there: what would freeze the game at its first use.
-func _warm_up(hero: Player) -> void:
+## Once a match, before the hero is there: what would freeze the game at its first use. Null if it has been done.
+func _warm_up(hero: Node3D) -> EffectWarmup:
 	if _warmed_up:
-		return
+		return null
 	_warmed_up = true
 	var warmup := EffectWarmup.new()
 	warmup.setup(self, hero)
 	add_child(warmup)
+	return warmup
 
 
 @rpc("authority", "reliable")
@@ -1331,6 +1367,10 @@ func _s_player_items(peer_id: int, p_items: Dictionary) -> void:
 
 @rpc("authority", "reliable")
 func _s_objects(list: Array) -> void:
+	if not list.is_empty() and list == _shown_objects:
+		_shown_objects = []
+		return
+	_shown_objects = list if _entrance else []
 	objects.apply(list, not is_bot)
 
 
@@ -1341,6 +1381,10 @@ func _s_object_used(id: int) -> void:
 
 @rpc("authority", "reliable")
 func _s_pickups(list: Array) -> void:
+	if not list.is_empty() and list == _shown_pickups:
+		_shown_pickups = []
+		return
+	_shown_pickups = list if _entrance else []
 	pickups.apply(list, not is_bot)
 
 
@@ -1722,6 +1766,8 @@ func _process(delta: float) -> void:
 	# The fog thickens as the local player gets further past the border of the map.
 	if not is_server and local_player:
 		level.update_local(view_player().position, delta, run_time)
+	elif _entrance:
+		level.update_local(_entrance.place(), delta, run_time)
 	if not is_server and not is_bot:
 		EffectLoad.follow(self, delta)
 	if not is_server and Hooks.has_handlers("client.tick"):

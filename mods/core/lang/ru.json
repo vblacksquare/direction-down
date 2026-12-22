@@ -36,6 +36,7 @@
 	"STATS_NONE": "Пока никого",
 	"MENU_QUIT": "Выход",
 	"MENU_STARTING_SERVER": "Запускаю локальный сервер…",
+	"LOADING_WORLD": "Загрузка мира…",
 	"MENU_CONNECTING": "Подключаюсь к %s…",
 	"MENU_CONNECT_FAILED": "Не удалось подключиться к %s",
 	"MENU_SERVER_LOST": "Соединение с сервером потеряно",
