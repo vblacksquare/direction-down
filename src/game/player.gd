@@ -134,6 +134,7 @@ var accessories: Accessories
 ## Presence of the ghostly parts last set on the model (it follows the mana, see _show_mana_on_ghost).
 var _ghost_shown := -1.0
 var camera: Camera3D
+var underwater: UnderwaterView
 ## Owning client: camera shake, 0..1. Damage taken adds to it; it fades out.
 var shake := 0.0
 ## Owning client: the camera thrown off by the player's own blows, degrees (pitch, yaw, roll), on a spring.
@@ -844,6 +845,7 @@ func _process(delta: float) -> void:
 			_update_camera(delta)
 			# While paused too: the camera can be turned then.
 			camera_rig.update(world.level.layout if world.level else null)
+			underwater.update(world.level, camera)
 	else:
 		_interpolate_remote()
 		_pose()
@@ -1221,4 +1223,6 @@ func _build_camera() -> void:
 	camera.far = Level.CAMERA_FAR
 	camera_rig = CameraArm.new(camera, CAMERA_DISTANCE, [get_rid()])
 	add_child(camera_rig)
+	underwater = UnderwaterView.new()
+	camera.add_child(underwater)
 	camera.current = true

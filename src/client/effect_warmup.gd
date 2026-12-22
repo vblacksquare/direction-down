@@ -154,6 +154,7 @@ func _add_lasting() -> void:
 	_stage.add_child(ward)
 	ward.advance(SlideWard.FADE * 0.5, true)
 	GhostGrasp.sample(_stage, PLACE)
+	UnderwaterView.sample(_stage, PLACE)
 	_stage.add_child(BossView.sector(0.0, 1.0, PI, 0.3))
 	_charge = ThrowCharge.new()
 	_stage.add_child(_charge)

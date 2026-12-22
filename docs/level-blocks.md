@@ -308,6 +308,13 @@ the depth the view ray crosses with a per-channel absorption (red first: murky g
 the sky; foam on the shore from the depth buffer and on fast water from `foam` (or stripes). No SSR (too
 costly for the target hardware); the sky radiance gives the reflection.
 
+Seen from below the surface is a rippling mirror of the murk, with the world above showing through the steeper one
+looks up. `UnderwaterView` (child of the player's camera) draws the rest once the lens touches the water: two passes over
+the screen take the red out and add the murk by the metres each view ray runs through water (`underwater_dim`,
+`underwater_haze`), so the waterline crosses the picture as the eye goes under; the bed gets a moving net of light; and
+`underwater_lens` makes the finished picture sway under the HUD (held still when camera shake is off in the settings).
+The colour and the clarity are `water_color` and `water_clarity` of `LevelAtmosphere`: a planet or a weather can change them.
+
 #### Structures (`relic.gdshader`, `RelicMaterials`)
 
 `RelicMaterials.dress` swaps the flat materials of the piece models, by name, for the textured ones: stone (`hull`),
