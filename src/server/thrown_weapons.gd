@@ -34,6 +34,8 @@ class Flight:
 	var age := 0.0
 	var gravity := 0.0
 	var life := 0.0
+	## How many times as big as its type.
+	var size := 1.0
 	var data: Dictionary = {}
 	## World.encode_ref of every body it has already hit.
 	var met: Dictionary = {}
@@ -56,12 +58,15 @@ func launch(p: Player, ability_id: String, projectile_id: String, on_hit: Callab
 	f.pos = aim.origin
 	f.vel = launch_velocity(f.pos, world.shot_ray(me, aim.origin, aim.dir, AIM_RANGE).position, f.def,
 		f.def.speed * (Content.abilities[ability_id] as AbilityDef).weapon.speed_mult(charge))
-	f.gravity = f.def.gravity
+	f.gravity = f.def.gravity * Dials.of("gravity")
+	f.size = Dials.of("projectile_size")
 	f.life = f.def.life
 	var ctx := _context(p, f)
-	ctx.merge({"position": f.pos, "velocity": f.vel, "damage": 0.0, "gravity": f.gravity, "life": f.life})
+	ctx.merge({"position": f.pos, "velocity": f.vel, "damage": 0.0, "gravity": f.gravity, "life": f.life,
+		"size": f.size})
 	Hooks.emit("projectile.launch", ctx)
 	_bend(f, ctx)
+	f.size = maxf(float(ctx.size), 0.01)
 	if ctx.cancel:
 		# The owner has drawn the throw already: it is taken out of the air and is back in the magazine.
 		var state: Array = p.ability_state.get(ability_id, [])
@@ -71,14 +76,14 @@ func launch(p: Player, ability_id: String, projectile_id: String, on_hit: Callab
 		world.push_event(["unthrow", p.peer_id, f.pos])
 		return
 	_of(flights, p.peer_id).append(f)
-	world.push_event(["throw", p.peer_id, ProjectileMotion.type_table().find(f.def), f.pos, f.vel, charge])
+	world.push_event(["throw", p.peer_id, ProjectileMotion.type_table().find(f.def), f.pos, f.vel, charge, f.size])
 
 
 ## The low arc that reaches the target, or straight at it if it is out of reach.
 ## speed: 0 for the projectile's own.
 static func launch_velocity(from: Vector3, to: Vector3, def: ProjectileDef, speed: float = 0.0) -> Vector3:
 	speed = speed if speed > 0.0 else def.speed
-	var v := ProjectileMotion.aim(from, to, speed, def.gravity)
+	var v := ProjectileMotion.aim(from, to, speed, def.gravity * Dials.of("gravity"))
 	return v if v != Vector3.ZERO else from.direction_to(to) * speed
 
 
@@ -149,7 +154,7 @@ func _recall(peer: int, lists: Dictionary) -> void:
 			if not _flying(peer, f):
 				return  # a handler cleared them
 		(lists[peer] as Array).erase(f)
-		_away.append([left / p.attack_speed(), peer, f])
+		_away.append([left / p.attack_speed() / maxf(p.time_rate(), 0.01), peer, f])
 	if lists.has(peer) and (lists[peer] as Array).is_empty():
 		lists.erase(peer)
 
@@ -188,6 +193,9 @@ static func _dir(f: Flight) -> Vector3:
 
 
 func _fly(p: Player, f: Flight, dt: float) -> void:
+	dt *= Dials.of("projectile_time")
+	if dt <= 0.0:
+		return
 	f.age += dt
 	if Hooks.has_handlers("projectile.fly"):
 		var ctx := _context(p, f)
@@ -262,7 +270,8 @@ func _touch(p: Player, f: Flight, at: Vector3, body: Dictionary, normal: Vector3
 
 ## How far a body's surface is from its middle, metres.
 func _radius(body: Dictionary) -> float:
-	return world.enemies.defs[world.enemies.etype[body.id]].radius if body.kind == "enemy" else PLAYER_RADIUS
+	return world.enemies.radius_of(body.id) if body.kind == "enemy" \
+		else PLAYER_RADIUS * world.size_of_player(body.id)
 
 
 ## Sends the weapon on from a hit as the handlers wanted. True if they changed its way.
@@ -304,7 +313,7 @@ func _bodies(p: Player, f: Flight, from: Vector3, to: Vector3) -> Array:
 			continue
 		var centre := enemies.center_of(e)
 		var near := Geometry3D.get_closest_point_to_segment(centre, from, to)
-		if near.distance_to(centre) <= f.def.radius + enemies.defs[enemies.etype[e]].radius * 1.2:
+		if near.distance_to(centre) <= f.def.radius * f.size + enemies.radius_of(e) * 1.2:
 			var body := {"kind": "enemy", "id": e}
 			if not f.met.has(world.encode_ref(body)):
 				out.append([from.distance_to(near), body])

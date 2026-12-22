@@ -102,7 +102,7 @@ func _single_bar(slot: int, b: Array) -> Dictionary:
 		color = elite.color
 	return {"key": "%d/%d" % [slot, b[0]], "slots": [slot], "count": 1, "name": title, "color": color,
 		"share": b[3], "text": "", "effects": _sorted(view.debuffs_of(slot)),
-		"position": (b[2] as Vector3) + Vector3(0.0, view.height_of(b[1], b[5]) + ABOVE, 0.0), "wide": false}
+		"position": (b[2] as Vector3) + Vector3(0.0, view.height_of(b[1], b[5], b[6]) + ABOVE, 0.0), "wide": false}
 
 
 func _crowd_bar(crowd: EnemyCrowds.Crowd, bodies: Dictionary) -> Dictionary:
@@ -117,7 +117,7 @@ func _crowd_bar(crowd: EnemyCrowds.Crowd, bodies: Dictionary) -> Dictionary:
 		types[b[1]] = int(types.get(b[1], 0)) + 1
 		health += float(b[3]) * float(b[4])
 		full += b[4]
-		top = maxf(top, (b[2] as Vector3).y + view.height_of(b[1], b[5]))
+		top = maxf(top, (b[2] as Vector3).y + view.height_of(b[1], b[5], b[6]))
 		for e: int in view.debuffs_of(slot):
 			effects[e] = int(effects.get(e, 0)) + 1
 	var count := crowd.members.size()

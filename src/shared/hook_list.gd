@@ -29,6 +29,7 @@ static func declare_all() -> void:
 	Hooks.declare("move.before", "`body` (the Player), `frame, stats, motor, delta, cancel`: a player is about to make one step of movement; change `motor` or `body.velocity`, or set `cancel` and move the body yourself", "both")
 	Hooks.declare("move.velocity", "same without `cancel`, plus `velocity` (mutable): what the game made of the keys, gravity, jumps and slides, right before the body moves by it", "both")
 	Hooks.declare("move.after", "`body, frame, stats, motor, delta`: the step is made; `motor.grounded` is this step's", "both")
+	Hooks.declare("dials.changed", "`world`: a dial has been turned (`Dials.of(id)`), on the server and then on every client", "both")
 	Hooks.declare("weather.choose", "`seed, stage, planet, data, n` (how many came before it), `time` (of the run, when it sets in), `before`, `weather` (id, mutable), `seconds` (mutable): which weather comes next; go only by what is in here, or the players will have different weather", "both")
 	# On the server.
 	Hooks.declare("server.settings", "`max_players, friendly_fire, max_enemies` (all mutable): at the server's start and after every change by the host")
@@ -63,7 +64,7 @@ static func declare_all() -> void:
 	Hooks.declare("run.summary", "`world, won, lines` (for the team), `players` (`name, peer_id` (0: left), `lines`): add lines to the end screen; a line is a text or translation key, or `[key, values...]` for `{0}`, `{1}`")
 	Hooks.declare("barrier.add", '`world, target, type ("physical"/"magical"/"any"), amount, duration, cancel`')
 	Hooks.declare("level.rules", "`rules, seed, stage, planet, data, mode`: the level's generation rules (see LevelGenerator.DEFAULT_RULES), change them before the level is built, going only by what is in here; emitted on the server and on every client, so the mod has to be `both`")
-	Hooks.declare("projectile.launch", "every projectile hook has `world, id` (-1: a thrown weapon), `projectile` (its type), `thrown, owner, by_player` (it hurts enemies), `data` (a dictionary of your own that stays with this projectile), `returning`; here also `position, velocity, damage, gravity, life` (all mutable), `cancel`")
+	Hooks.declare("projectile.launch", "every projectile hook has `world, id` (-1: a thrown weapon), `projectile` (its type), `thrown, owner, by_player` (it hurts enemies), `data` (a dictionary of your own that stays with this projectile), `returning`; here also `position, velocity, damage, gravity, life, size` (1: as its type; all mutable), `cancel`")
 	Hooks.declare("projectile.fly", "every tick of the flight, before the projectile moves: `position, velocity, damage, gravity, life` (all mutable), `age, dt, stop` (set it to end the flight here); clients are not told, see `projectile.draw`")
 	Hooks.declare("projectile.hit", "at every contact, before the damage: `target` (body or `{kind: \"none\"}` for the ground), `position, velocity, normal, damage, splash, fly_on` (set it to go on with `velocity`: pierce or bounce), `cancel` (no damage)")
 	Hooks.declare("projectile.end", "the flight out is over, after the damage; also when a returning one is lost: `reason` (\"hit\", \"expired\", \"stopped\", \"lost\", \"recalled\": a thrown weapon called back in the air), `target, position, velocity, damage, comes_back` (mutable: turn back to the owner or vanish)")

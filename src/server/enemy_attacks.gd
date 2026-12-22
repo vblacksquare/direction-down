@@ -67,11 +67,11 @@ func abilities_of(slot: int) -> Dictionary:
 	return out
 
 
-## Enemy `slot` uses an ability at a player standing at `feet`.
-func use_ability(def: AbilityDef, slot: int, feet: Vector3) -> void:
+## Enemy `slot` uses an ability at a player standing at `feet`, `size` times as big as an ordinary one.
+func use_ability(def: AbilityDef, slot: int, feet: Vector3, size: float = 1.0) -> void:
 	var e := world.enemies
 	var from := e.center_of(slot)
-	var to := feet + Vector3(0.0, 1.1, 0.0) - from
+	var to := feet + Vector3(0.0, 1.1 * size, 0.0) - from
 	if Vector2(to.x, to.z).length_squared() > 0.0001:
 		e.yaw[slot] = atan2(-to.x, -to.z)
 	e.attack_count[slot] = (e.attack_count[slot] + 1) % 256  # clients play the attack animation
@@ -109,6 +109,14 @@ func clear() -> void:
 	carriers.clear()
 
 
+## The size of the target standing at `feet`.
+func _size_at(feet: Vector3, targets: Array) -> float:
+	for t: Array in targets:
+		if t[1] == feet:
+			return world.size_of_player(t[0])
+	return 1.0
+
+
 ## Calls off the attacks under way; the enemies keep theirs for later.
 func end_casts() -> void:
 	_end(casts.map(func(c: Dictionary) -> int: return c.telegraph.id))
@@ -124,21 +132,24 @@ func step(dt: float) -> void:
 		if e.alive[slot] == 0 or e.gen[slot] != c.gen:
 			carriers.erase(slot)
 			continue
+		var own_dt := dt * e.time_of(slot)
 		var rate := e.fx_attack[slot]
 		for id: String in c.cooldowns:
-			c.cooldowns[id] -= dt * rate
+			c.cooldowns[id] -= own_dt * rate
 		for id: String in c.abilities:
-			c.abilities[id] -= dt * rate
-		c.busy -= dt
-		c.wait -= dt * rate
-		if c.busy > 0.0 or c.wait > 0.0 or e.fx_stun[slot] == 1 or e.hold_time[slot] > 0.0 or targets.is_empty():
+			c.abilities[id] -= own_dt * rate
+		c.busy -= own_dt
+		c.wait -= own_dt * rate
+		if c.busy > 0.0 or c.wait > 0.0 or e.fx_stun[slot] == 1 or e.hold_time[slot] > 0.0 or targets.is_empty() \
+				or own_dt <= 0.0:
 			continue
 		var nearest := _nearest(e.pos[slot], targets)
 		var dist := Vector2(nearest.x - e.pos[slot].x, nearest.z - e.pos[slot].z).length()
 		var ready: Array[String] = []
 		for id: String in c.cooldowns:
 			var def: EnemyAttackDef = Content.enemy_attacks[id]
-			if c.cooldowns[id] <= 0.0 and dist >= def.min_range and dist <= def.max_range:
+			if c.cooldowns[id] <= 0.0 and dist >= def.min_range * _grown(def, slot) \
+					and dist <= def.max_range * _grown(def, slot):
 				ready.append(id)
 		var attacks := ready.size()
 		for id: String in c.abilities:
@@ -152,11 +163,24 @@ func step(dt: float) -> void:
 			var ability: AbilityDef = Content.abilities[pick]
 			c.abilities[pick] = ability.cooldown
 			c.wait = PAUSE
-			use_ability(ability, slot, nearest)
+			use_ability(ability, slot, nearest, _size_at(nearest, targets))
 			continue
 		var def: EnemyAttackDef = Content.enemy_attacks[pick]
 		c.cooldowns[pick] = def.cooldown
 		cast(def, slot, e.pos[slot])
+
+
+## How many times farther an attack reaches for the size of enemy `slot`: one struck out of its own body does, one
+## that comes down on the players does not.
+func _grown(def: EnemyAttackDef, slot: int) -> float:
+	if slot < 0 or def.shape in ["leap", "summon"] or def.at == "players":
+		return 1.0
+	return world.enemies.scale_of(slot)
+
+
+## How fast the attack of enemy `slot` (-1: nobody's) runs.
+func _rate(slot: int) -> float:
+	return world.enemies.time_of(slot) if slot >= 0 else Dials.of("enemy_time")
 
 
 ## Starts an attack of enemy `slot` (-1: nobody's) standing at `from`: shows the telegraph now and strikes
@@ -166,10 +190,11 @@ func cast(def: EnemyAttackDef, slot: int, from: Vector3) -> bool:
 	var nearest := _nearest(from, targets) if not targets.is_empty() else from + Vector3.FORWARD
 	var to := nearest - from
 	var yaw := atan2(-to.x, -to.z) if Vector2(to.x, to.z).length_squared() > 0.0001 else 0.0
+	var big := world.enemies.scale_of(slot) if slot >= 0 else 1.0
 	_next_id += 1
 	var t := {"id": _next_id, "attack": def.id, "enemy": slot, "shape": def.shape, "points": [_on_ground(from)],
-		"yaw": yaw, "radius": def.radius, "reach": def.reach, "angle": def.angle, "count": def.count,
-		"length": def.length, "width": def.width, "spin": deg_to_rad(def.spin), "beam_height": def.beam_height, "values": def.values.duplicate(true),
+		"yaw": yaw, "radius": def.radius * big, "reach": def.reach * big, "angle": def.angle, "count": def.count,
+		"length": def.length * big, "width": def.width * big, "spin": deg_to_rad(def.spin), "beam_height": def.beam_height, "values": def.values.duplicate(true),
 		"windup": def.windup, "active": 0.0, "sound": def.warn_sound}
 	var own: AttackShapeDef = Content.attack_shapes.get(def.shape)
 	match def.shape if own == null else "circle":
@@ -248,13 +273,14 @@ func _step_casts(dt: float) -> void:
 			casts.remove_at(i)
 			continue
 		var finished := false
+		var own_dt := dt * _rate(c.slot)
 		if c.time > 0.0:
-			c.time -= dt
+			c.time -= own_dt
 			if c.time <= 0.0:
 				finished = not _strike(c) or c.def.shape != "beams"
 		else:
-			c.left -= dt
-			_burn(c, dt)
+			c.left -= own_dt
+			_burn(c, own_dt)
 			finished = c.left <= 0.0
 		# A strike can end the run, and a new run clears the list.
 		if i >= casts.size() or casts[i] != c:
@@ -299,7 +325,7 @@ func _strike(c: Dictionary) -> bool:
 	if def.shape == "summon":
 		return true
 	for target: Array in world.alive_player_targets():
-		if _inside(def, t, target[1]):
+		if _inside(def, t, target[1], world.size_of_player(target[0])):
 			_hit(c, target[0])
 	var own: AttackShapeDef = Content.attack_shapes.get(def.shape)
 	if own and own.strike.is_valid():
@@ -308,7 +334,8 @@ func _strike(c: Dictionary) -> bool:
 
 
 ## Whether a player standing at `feet` is in a circle, a cone or a mod's shape.
-func _inside(def: EnemyAttackDef, t: Dictionary, feet: Vector3) -> bool:
+func _inside(def: EnemyAttackDef, t: Dictionary, feet: Vector3, size: float = 1.0) -> bool:
+	var radius := PLAYER_RADIUS * size
 	var own: AttackShapeDef = Content.attack_shapes.get(def.shape)
 	for point: Vector3 in t.points:
 		var rise := feet.y - point.y
@@ -316,15 +343,15 @@ func _inside(def: EnemyAttackDef, t: Dictionary, feet: Vector3) -> bool:
 			continue
 		var d := Vector2(feet.x - point.x, feet.z - point.z)
 		if own:
-			if own.touches(t, point, feet, PLAYER_RADIUS):
+			if own.touches(t, point, feet, radius):
 				return true
 		elif def.shape == "cone":
-			if d.length() > float(t.reach) + PLAYER_RADIUS:
+			if d.length() > float(t.reach) + radius:
 				continue
 			var ahead := Vector2(-sin(t.yaw), -cos(t.yaw))
 			if d.length() < 1.0 or absf(ahead.angle_to(d)) <= deg_to_rad(t.angle):
 				return true
-		elif d.length() <= float(t.radius) + PLAYER_RADIUS:
+		elif d.length() <= float(t.radius) + radius:
 			return true
 	return false
 
@@ -342,14 +369,15 @@ func _burn(c: Dictionary, dt: float) -> void:
 	var beam_y := origin.y + float(t.beam_height)
 	for target: Array in world.alive_player_targets():
 		var feet: Vector3 = target[1]
-		if c.hits.has(target[0]) or feet.y > beam_y + 0.2 or feet.y + PLAYER_HEIGHT < beam_y:
+		var body := world.size_of_player(target[0])
+		if c.hits.has(target[0]) or feet.y > beam_y + 0.2 or feet.y + PLAYER_HEIGHT * body < beam_y:
 			continue
 		var d := Vector2(feet.x - origin.x, feet.z - origin.z)
 		for k in int(t.count):
 			var a := turned + TAU * k / int(t.count)
 			var dir := Vector2(-sin(a), -cos(a))
 			var along := d.dot(dir)
-			if along >= 0.0 and along <= float(t.length) and absf(d.cross(dir)) <= float(t.width) * 0.5 + PLAYER_RADIUS:
+			if along >= 0.0 and along <= float(t.length) and absf(d.cross(dir)) <= float(t.width) * 0.5 + PLAYER_RADIUS * body:
 				c.hits[target[0]] = BEAM_REHIT
 				_hit(c, target[0])
 				break

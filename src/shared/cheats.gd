@@ -5,8 +5,6 @@ extends RefCounted
 
 var no_cooldowns := false
 var infinite_mana := false
-## How fast the match runs.
-var speed := 1.0
 ## WeatherDef id that stands all the time, or "" (WeatherClock.fixed).
 var weather := ""
 ## PlayerMotor.TUNING key -> value, over what the mods set (Content.movement).
@@ -18,7 +16,7 @@ var stats: Dictionary = {}
 ## Peer id -> CharacterDef id it has become during the match.
 var characters: Dictionary = {}
 
-const FIELDS: Array[String] = ["no_cooldowns", "infinite_mana", "speed", "weather", "movement", "flying", "stats", "characters"]
+const FIELDS: Array[String] = ["no_cooldowns", "infinite_mana", "weather", "movement", "flying", "stats", "characters"]
 ## Sprinting in flight.
 const FAST := 3.0
 
@@ -60,7 +58,6 @@ func apply(world: World) -> void:
 	Abilities.no_cooldowns = no_cooldowns
 	Abilities.infinite_mana = infinite_mana
 	Content.movement = (_before.movement as Dictionary).merged(movement, true)
-	MatchClock.set_speed(speed)
 	WeatherClock.fixed = weather
 	Hooks.off("move.before", _fly)
 	if not flying.is_empty():

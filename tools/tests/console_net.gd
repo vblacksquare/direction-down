@@ -66,6 +66,27 @@ func _run() -> void:
 	await get_tree().create_timer(3.0, true, false, true).timeout
 	var p := _world.local_player
 	_check("... and predicts right at double speed", _corrected(), true)
+	await _say("dial player_time 0.6")
+	await _say("dial player_size 1.5")
+	await _say("dial player_health 2")
+	await _until(func() -> bool: return Dials.of("player_health") == 2.0)
+	_check("dials come to the client", [Dials.of("player_time"), Dials.of("player_size"), Engine.time_scale], [0.6, 1.5, 2.0])
+	await _say("pace 1.5 me")
+	_world.autoplay = true  # it runs about: standing still is predicted right whatever the time
+	await _settle()
+	var from := p.position
+	var way := 0.0
+	for i in 30:
+		await get_tree().create_timer(0.1, true, false, true).timeout
+		way += p.position.distance_to(from)
+		from = p.position
+	_world.autoplay = false
+	_check("the player runs", way > 5.0, true)
+	_check("... and predicts right in its own time", _corrected(), true)
+	_check("... as big as the server has it", p.size_scale(), 1.5)
+	for id: String in ["player_time", "player_size", "player_health"]:
+		await _say("dial %s reset" % id)
+	await _say("pace 1 me")
 	await _say("fly 10")
 	_check("the flight too", p.fly_speed, 10.0)
 	await _settle()

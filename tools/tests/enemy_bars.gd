@@ -71,6 +71,11 @@ func _check_five_and_six() -> void:
 	var bars := _build()
 	_check("five have a bar each", bars.map(func(b: Dictionary) -> int: return b.count), [1, 1, 1, 1, 1])
 	_check("... with the name", bars[0].name, "ПАУК")
+	var low: float = bars[0].position.y
+	Dials.set_value("enemy_size", 3.0, "test")
+	var height := _world.enemy_view.height_of(_world.enemy_view.cur.values()[0][1], 0)
+	_check("... over the head of a bigger one too", is_equal_approx(_build()[0].position.y - low, 2.0 * height), true)
+	Dials.clear("test")
 	_spawn(1, "spider", Vector3(6.0, 0.0, 1.0))
 	bars = _build()
 	_check("six share one", bars.map(func(b: Dictionary) -> int: return b.count), [6])

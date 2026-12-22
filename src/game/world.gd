@@ -11,6 +11,9 @@ const MAX_IMPACTS := 6
 ## How hard ghost lightning throws an enemy's body back (EnemyView.jolt), and how far past the end the server gave
 ## one still counts, metres.
 const BOLT_JOLT := 1.1
+## What set_body takes: times the ordinary.
+const BODY_MIN := 0.1
+const BODY_MAX := 10.0
 const BOLT_PAST := 0.6
 ## How strong a chained bolt looks next to one from the hand, and of how many near enemies chain_targets looks for one
 ## in sight.
@@ -106,6 +109,10 @@ signal entered
 signal leave_requested
 ## The whole match is frozen: run timer, players, enemies, director. Stays true during the countdown.
 var paused := false
+## Dials.revision the bodies here and the clients were last told of.
+var _dials_sent := -1
+## Seconds the difficulty has grown for beyond the run's time (the dial "difficulty_growth").
+var _growth_ahead := 0.0
 ## Name of who paused (or is unpausing), and whether it was a disconnect.
 var pause_by := ""
 var pause_disconnect := false
@@ -238,6 +245,7 @@ func setup_server(p_seed: int) -> void:
 	spectators = Spectators.new(self)
 	revival = Revival.new(self)
 	Net.peer_left.connect(_on_peer_left)
+	_dials_sent = Dials.revision
 
 
 ## Await it: a client with a picture builds the level over many frames, behind the loading screen. A bot is done on return.
@@ -347,6 +355,7 @@ func _physics_process(delta: float) -> void:
 # === Server ================================================================
 
 func _server_tick(delta: float) -> void:
+	_send_dials()
 	if Net.has_arg("local"):
 		if _left_alone(delta):
 			print("[server] nobody connected for %ds, exiting" % _idle_limit)
@@ -378,6 +387,7 @@ func _server_tick(delta: float) -> void:
 			_run_begun = true
 			Hooks.emit("run.started", {"world": self, "seed": run_seed})
 		run_time += delta
+		_growth_ahead += delta * (Dials.of("difficulty_growth") - 1.0)
 		difficulty = _compute_difficulty()
 		if Hooks.has_handlers("run.tick"):
 			Hooks.emit("run.tick", {"world": self, "delta": delta, "time": run_time})
@@ -424,6 +434,59 @@ func _server_tick(delta: float) -> void:
 		Perf.end("snapshot", t)
 	Perf.maybe_report("server", "enemies=%d physics_tick=%.2fms | " % [
 		enemies.alive_count, Performance.get_monitor(Performance.TIME_PHYSICS_PROCESS) * 1000.0])
+
+
+## Server: turns a dial of the match (Dials) for one source: a mod's id, say. 1 takes it back. What is turned during a
+## run ends with it.
+func set_dial(id: String, value: float, source: String = "mod") -> bool:
+	return Dials.set_value(id, value, source)
+
+
+## Server: makes one body so many times as big, or its time run so many times as fast, for the rest of its life (a
+## player: of the run). `body` is {"size", "time"}; what is left out stays. False if there is no such body.
+func set_body(r: Dictionary, body: Dictionary) -> bool:
+	if not ref_alive(r):
+		return false
+	var p: Player = players.get(r.id) if r.kind == "player" else null
+	var was := Vector2(p.own_size, p.own_time) if p else Vector2(enemies.own_size[r.id], enemies.own_time[r.id])
+	var size := clampf(float(body.get("size", was.x)), BODY_MIN, BODY_MAX)
+	# An enemy's time can stand still; a player is always let move a little.
+	var time := clampf(float(body.get("time", was.y)), BODY_MIN if p else 0.0, BODY_MAX)
+	if p:
+		p.own_size = size
+		p.own_time = time
+	else:
+		enemies.set_body(r.id, size, time)
+	return true
+
+
+## How many times as big as an ordinary one a player is, 1 for one who is gone.
+func size_of_player(peer: int) -> float:
+	var p: Player = players.get(peer)
+	return p.size_scale() if p else 1.0
+
+
+## Server: the dials have been turned since the last tick: the bodies here take it over, and every client is told.
+func _send_dials() -> void:
+	if _dials_sent == Dials.revision:
+		return
+	_dials_changed()
+	for rp: int in ready_peers:
+		if _reachable(rp):
+			_s_dials.rpc_id(rp, Dials.state())
+
+
+func _dials_changed() -> void:
+	_dials_sent = Dials.revision
+	for p: Player in players.values():
+		var full := float(p.stats["max_health"])
+		var hp := p.hp
+		p.recompute_stats()
+		if is_server and p.alive and p.stats["max_health"] != full:
+			p.hp = hp / maxf(full, 0.001) * float(p.stats["max_health"])  # everybody keeps their share
+	if enemies:
+		enemies.dials_changed()
+	Hooks.emit("dials.changed", {"world": self})
 
 
 func _tick_paused(delta: float) -> void:
@@ -474,7 +537,7 @@ func _compute_difficulty() -> float:
 	if fixed_difficulty > 0.0:
 		return fixed_difficulty
 	var n := maxi(run_player_count(), 1)
-	_difficulty_floor = maxf(_difficulty_floor, 1.0 + run_time / 60.0 * 0.15 * (1.0 + 0.3 * (n - 1)))
+	_difficulty_floor = maxf(_difficulty_floor, 1.0 + (run_time + _growth_ahead) / 60.0 * 0.15 * (1.0 + 0.3 * (n - 1)))
 	var ctx := {"world": self, "time": run_time, "players": n, "value": _difficulty_floor}
 	Hooks.emit("difficulty.compute", ctx)
 	return float(ctx.value)
@@ -744,7 +807,7 @@ func ref_stats(r: Dictionary) -> Dictionary:
 func ref_pos(r: Dictionary) -> Vector3:
 	if r.kind == "player":
 		var p: Player = players.get(r.id)
-		return p.position + Vector3(0.0, 1.2, 0.0) if p else Vector3.ZERO
+		return p.position + Vector3(0.0, 1.2 * p.size_scale(), 0.0) if p else Vector3.ZERO
 	return enemies.center_of(r.id)
 
 
@@ -755,7 +818,7 @@ func ref_aim(r: Dictionary) -> Dictionary:
 	if r.kind == "player":
 		var p: Player = players.get(r.id)
 		if p:
-			return {"origin": PlayerMotor.aim_origin(p.position, p.yaw), "dir": PlayerMotor.aim_dir(p.yaw, p.pitch)}
+			return {"origin": PlayerMotor.aim_origin(p.position, p.yaw, p.size_scale()), "dir": PlayerMotor.aim_dir(p.yaw, p.pitch)}
 	elif r.kind == "enemy" and r.id < enemies.size:
 		return {"origin": enemies.center_of(r.id), "dir": enemy_attacks.aim_of(r.id)}
 	return {"origin": Vector3.ZERO, "dir": Vector3.FORWARD}
@@ -893,7 +956,7 @@ func revive_player(target: Dictionary, by: Dictionary = {"kind": "none"}, health
 func _share_gold(amount: float) -> void:
 	var alive_players: Array = players.values().filter(func(p: Player) -> bool: return p.alive)
 	for p: Player in alive_players:
-		p.gold += amount / alive_players.size()
+		p.gold += amount * Dials.of("gold") / alive_players.size()
 
 
 ## Server: the player becomes `character_id` (an unknown id: the default character) with its starting
@@ -922,7 +985,8 @@ func give_item(p: Player, item_id: String, count: int = 1) -> void:
 ## Server: enemies in front of the player (where it looks, level) within `reach` metres and
 ## `half_angle` degrees to either side, where that player sees them (LagCompensation).
 func melee_targets(p: Player, reach: float, half_angle: float) -> Array:
-	var origin := p.position + Vector3(0.0, 0.9, 0.0)
+	var origin := p.position + Vector3(0.0, 0.9 * p.size_scale(), 0.0)
+	reach *= p.size_scale()
 	# A blow that sweeps the front also breaks what can be broken there.
 	objects.strike_cone(p, reach, half_angle)
 	return enemies.in_cone(origin, PlayerMotor.aim_dir(p.yaw, 0.0), reach, cos(deg_to_rad(half_angle)),
@@ -935,7 +999,7 @@ func melee_bodies(p: Player, reach: float, half_angle: float) -> Array[Dictionar
 	var out: Array[Dictionary] = []
 	for i: int in melee_targets(p, reach, half_angle):
 		out.append({"kind": "enemy", "id": i})
-	out.append_array(FriendlyFire.in_cone(self, p, reach, half_angle))
+	out.append_array(FriendlyFire.in_cone(self, p, reach * p.size_scale(), half_angle))
 	return out
 
 
@@ -1157,6 +1221,8 @@ func _reset_run(choose: bool = true) -> void:
 	run_time = 0.0
 	difficulty = 1.0
 	_difficulty_floor = 1.0
+	_growth_ahead = 0.0
+	Dials.new_run()
 	_clear_level()
 	stages.forget_request()
 	# State saved from the previous run must not come back into this one.
@@ -1168,6 +1234,8 @@ func _reset_run(choose: bool = true) -> void:
 	objects.spawn()
 	for p: Player in players.values():
 		p.reset_status()
+		p.own_size = 1.0
+		p.own_time = 1.0
 		set_character(p, p.character)
 		p.alive = true
 		p.waiting = false
@@ -1200,6 +1268,7 @@ func _c_look(n: int) -> void:
 		return
 	var peer := multiplayer.get_remote_sender_id()
 	if Net.accepted_peers.has(peer) and not players.has(peer) and n == int(stages.info.n):
+		_s_dials.rpc_id(peer, Dials.state())
 		_s_objects.rpc_id(peer, objects.pack())
 		_s_pickups.rpc_id(peer, pickups.pack())
 
@@ -1225,6 +1294,7 @@ func _c_ready(character: String, n: int) -> void:
 	if lobby:
 		lobby.set_character(peer, character)
 	awaiting_players = false
+	_s_dials.rpc_id(peer, Dials.state())
 	for p: Player in players.values():
 		_s_spawn_player.rpc_id(peer, p.peer_id, p.player_name, p.items, p.position, p.yaw, p.pitch, p.character)
 	_s_objects.rpc_id(peer, objects.pack())
@@ -1475,6 +1545,7 @@ func _s_run_record(record: Dictionary) -> void:
 func _exit_tree() -> void:
 	if ModMessages.world == self:
 		ModMessages.world = null
+		Dials.restore()
 	# Left while the next level was being built: the last one is out of the tree.
 	if level and level.get_parent() == null:
 		level.queue_free()
@@ -1488,6 +1559,12 @@ func _exit_tree() -> void:
 func _s_restart_votes(ready: int, total: int, time_left: float) -> void:
 	if hud:
 		hud.set_restart_votes(ready, total, time_left)
+
+
+@rpc("authority", "reliable")
+func _s_dials(state: Dictionary) -> void:
+	Dials.take_state(state)
+	_dials_changed()
 
 
 @rpc("authority", "reliable")
@@ -1775,7 +1852,7 @@ func _client_event(e: Array) -> void:
 				Fx.burst(_fx_root, e[2], e[1], EffectLoad.shine([e[2]]))
 		"proj":
 			if projectile_view:
-				projectile_view.launch(e[1], e[2], e[3], e[4], e[5], e[6], e[7])
+				projectile_view.launch(e[1], e[2], e[3], e[4], e[5], e[6], e[7], e[8])
 		"pend":
 			if projectile_view:
 				projectile_view.stop(e[1], e[2], e[3])
@@ -1794,7 +1871,7 @@ func _client_event(e: Array) -> void:
 		"throw":
 			# The owner drew its own when the hand let go (fx_throw).
 			if e[1] != me and thrown_view and players.has(e[1]):
-				thrown_view.launch(players[e[1]], ProjectileMotion.type_table()[e[2]], e[3], e[4], e[5])
+				thrown_view.launch(players[e[1]], ProjectileMotion.type_table()[e[2]], e[3], e[4], e[5], e[6])
 		"stick":
 			if thrown_view:
 				thrown_view.stick(e[1], e[2], e[3], e[4], e[5])
@@ -1890,7 +1967,7 @@ func _bot_pause(delta: float) -> void:
 ## Client: where the local player's aim ends within `reach` metres, walls only (enemies are the
 ## server's). For effects drawn before the server confirms.
 func fx_aim_end(p: Player, reach: float) -> Vector3:
-	var origin := PlayerMotor.aim_origin(p.position, p.yaw)
+	var origin := PlayerMotor.aim_origin(p.position, p.yaw, p.size_scale())
 	return _level_ray_end(origin, PlayerMotor.aim_dir(p.yaw, p.pitch), reach)
 
 
@@ -1903,14 +1980,14 @@ func _level_ray_end(origin: Vector3, dir: Vector3, reach: float) -> Vector3:
 ## Client: the local player's shot, drawn at once, before the server confirms.
 func fx_shot(p: Player, reach: float) -> void:
 	if not is_bot:
-		Fx.tracer(_fx_root, PlayerMotor.aim_origin(p.position, p.yaw), fx_aim_end(p, reach), EffectLoad.shine())
+		Fx.tracer(_fx_root, PlayerMotor.aim_origin(p.position, p.yaw, p.size_scale()), fx_aim_end(p, reach), EffectLoad.shine())
 
 
 ## Client: the local player's pellets, drawn at once. The server scatters its own: these only look alike.
 func fx_pellets(p: Player, w: WeaponDef) -> void:
 	if is_bot:
 		return
-	var origin := PlayerMotor.aim_origin(p.position, p.yaw)
+	var origin := PlayerMotor.aim_origin(p.position, p.yaw, p.size_scale())
 	for dir in Weapons.cone(PlayerMotor.aim_dir(p.yaw, p.pitch), w.spread, w.pellets, randf() * TAU):
 		var end := _level_ray_end(origin, dir, w.reach)
 		Fx.tracer(_fx_root, origin, enemy_view.ray_end(origin, end) if enemy_view else end, EffectLoad.shine())
@@ -1919,7 +1996,7 @@ func fx_pellets(p: Player, w: WeaponDef) -> void:
 ## Client: where the local player's beam ends now.
 func fx_beam_end(p: Player, reach: float) -> Vector3:
 	var end := fx_aim_end(p, reach)
-	return enemy_view.ray_end(PlayerMotor.aim_origin(p.position, p.yaw), end) if enemy_view else end
+	return enemy_view.ray_end(PlayerMotor.aim_origin(p.position, p.yaw, p.size_scale()), end) if enemy_view else end
 
 
 ## Client: the local player's blade lands, before the server confirms: every enemy drawn within `reach` metres
@@ -1928,7 +2005,8 @@ func fx_beam_end(p: Player, reach: float) -> Vector3:
 func fx_melee(p: Player, reach: float, half_angle: float, dir: Vector3, power: float, sound: String) -> int:
 	if is_bot or enemy_view == null:
 		return 0
-	var origin := p.position + Vector3(0.0, 0.9, 0.0)
+	var origin := p.position + Vector3(0.0, 0.9 * p.size_scale(), 0.0)
+	reach *= p.size_scale()
 	var hits := enemy_view.in_cone(origin, PlayerMotor.aim_dir(p.yaw, 0.0), reach, cos(deg_to_rad(half_angle)))
 	var shown := 0
 	for slot: int in hits:
@@ -1957,7 +2035,7 @@ func fx_stamp(p: Player, radius: float) -> void:
 func fx_bolt(p: Player, reach: float, wide := 0.0) -> void:
 	if is_bot:
 		return
-	var origin := PlayerMotor.aim_origin(p.position, p.yaw)
+	var origin := PlayerMotor.aim_origin(p.position, p.yaw, p.size_scale())
 	var hit := _ghost_lightning(p, origin, fx_aim_end(p, reach), wide)
 	# It kicks back, and jars the view when it meets a body.
 	p.kick_camera(Vector3(24.0, -8.0, -10.0))
@@ -1971,9 +2049,10 @@ func fx_throw(p: Player, projectile_id: String, speed_mult: float = 1.0, charge:
 	if thrown_view == null:
 		return
 	var def: ProjectileDef = Content.projectiles[projectile_id]
-	var origin := PlayerMotor.aim_origin(p.position, p.yaw)
+	var origin := PlayerMotor.aim_origin(p.position, p.yaw, p.size_scale())
 	var end := enemy_view.ray_end(origin, fx_aim_end(p, ThrownWeapons.AIM_RANGE))
-	thrown_view.launch(p, def, origin, ThrownWeapons.launch_velocity(origin, end, def, def.speed * speed_mult), charge)
+	thrown_view.launch(p, def, origin, ThrownWeapons.launch_velocity(origin, end, def, def.speed * speed_mult), charge,
+		Dials.of("projectile_size"))
 
 
 ## Client: what effects that live by themselves hang on.

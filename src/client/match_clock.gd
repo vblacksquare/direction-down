@@ -6,7 +6,7 @@ extends RefCounted
 ## ignores the time scale.
 
 static var _stopped := false
-## How fast the match runs while it does (the console's "speed").
+## How fast the match runs while it does (the dial "time", see Dials).
 static var _speed := 1.0
 ## Microseconds: when it stopped, and how long it stood still before that.
 static var _stopped_at := 0

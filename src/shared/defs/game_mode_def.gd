@@ -19,6 +19,8 @@ var boss := true
 var director := true
 ## PlanetDef id its runs begin on, "" for the first planet.
 var planet := ""
+## Dial id -> value while this mode is played (Dials).
+var dials: Dictionary = {}
 ## Hook -> handler, as for ModApi.on.
 var hooks: Dictionary = {}
 var mod_id := ""
@@ -32,6 +34,7 @@ func _init(d: Dictionary = {}, p_mod_id: String = "") -> void:
 	boss = bool(d.get("boss", true))
 	director = bool(d.get("director", true))
 	planet = str(d.get("planet", ""))
+	dials = d.get("dials", {})
 	hooks = d.get("hooks", {})
 	mod_id = p_mod_id
 
@@ -41,6 +44,12 @@ static func select(mode_id: String) -> void:
 	current = Content.modes.get(mode_id, Content.modes.get(STORY))
 	if current == null:
 		current = GameModeDef.new()
+	var known := Dials.limits()
+	var own := {}
+	for id: String in current.dials:
+		if known.has(id):
+			own[id] = float(current.dials[id])
+	Dials.set_all(own, "mode")
 
 
 static func now() -> GameModeDef:

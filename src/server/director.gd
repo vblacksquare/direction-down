@@ -54,7 +54,8 @@ func step(dt: float) -> void:
 	if n_players == 0 or not enabled or not GameModeDef.now().director:
 		return
 	var ctx := {"world": world, "rate": (1.5 + world.difficulty * 1.5) * (1.0 + 0.5 * (n_players - 1))}
-	ctx.rate = float(ctx.rate) * world.boss_fight.director_scale() * world.load_control.spawn_scale
+	ctx.rate = float(ctx.rate) * world.boss_fight.director_scale() * world.load_control.spawn_scale \
+		* Dials.of("spawn_rate")
 	Hooks.emit("director.rate", ctx)
 	credits += dt * float(ctx.rate)
 	if bench_enemies > 0:

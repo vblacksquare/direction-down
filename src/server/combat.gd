@@ -21,7 +21,7 @@ static func deal(world: World, attacker: Dictionary, target: Dictionary, amount:
 	var t_stats: Dictionary = world.ref_stats(target)
 	var ctx := {
 		"world": world, "attacker": attacker, "target": target,
-		"amount": amount * (1.0 + float(a_stats.get("damage_pct", 0.0)) / 100.0),
+		"amount": amount * (1.0 + float(a_stats.get("damage_pct", 0.0)) / 100.0) * _dial(attacker.get("kind", "none")),
 		"type": dtype, "proc": proc, "tags": tags,
 		"crits": 0, "evaded": false, "absorbed": 0.0, "killed": false, "cancel": false,
 	}
@@ -72,6 +72,11 @@ static func deal(world: World, attacker: Dictionary, target: Dictionary, amount:
 	if ctx.killed:
 		world.on_killed(attacker, target, ctx)
 	return ctx
+
+
+## What the dials make of the damage of a side. That of nobody is the enemies': of one that is dead by now, mostly.
+static func _dial(kind: String) -> float:
+	return Dials.of("player_damage" if kind == "player" else "enemy_damage")
 
 
 ## Whether something of the attacker's with this chance (0..1) happens. Each point of its "luck" stat is one

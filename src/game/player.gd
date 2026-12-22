@@ -53,6 +53,9 @@ var god := false
 ## Above 0 it flies through everything at this speed, m/s, and these stats hold whatever its items say (Cheats).
 var fly_speed := 0.0
 var stat_overrides: Dictionary = {}
+## Multipliers of its size and of how fast its own time runs, set by World.set_body on top of its stats and the dials.
+var own_size := 1.0
+var own_time := 1.0
 ## Not alive because it joined a run under way (Spectators): there is no body.
 var waiting := false
 ## While dead: how far a teammate has come with reviving it, 0 to 1 (Revival).
@@ -129,6 +132,11 @@ var camera_rig: CameraArm
 ## The name and health over a teammate's head.
 var _tag: Label3D
 var _skeleton: Skeleton3D
+## The drawn body, as big as size_scale() says; what hangs round it (the name) stands beside it.
+var _figure: Node3D
+var _capsule: CapsuleShape3D
+var _capsule_node: CollisionShape3D
+var _fitted := 1.0
 ## The items it carries, shown on the model.
 var accessories: Accessories
 ## Presence of the ghostly parts last set on the model (it follows the mana, see _show_mana_on_ghost).
@@ -174,6 +182,8 @@ func setup(p_world: World, p_peer_id: int, p_name: String, p_local: bool, with_v
 	shape.shape = capsule
 	shape.position.y = 0.9
 	add_child(shape)
+	_capsule = capsule
+	_capsule_node = shape
 	set_physics_process(false)
 	recompute_stats()
 	hp = stats["max_health"]
@@ -190,6 +200,7 @@ func setup(p_world: World, p_peer_id: int, p_name: String, p_local: bool, with_v
 func recompute_stats() -> void:
 	var old_max := float(stats.get("max_health", 0.0))
 	stats = StatBlock.compute({}, items)
+	stats["max_health"] = float(stats["max_health"]) * Dials.of("player_health")
 	stats.merge(stat_overrides, true)
 	if old_max > 0.0:
 		hp = clampf(hp + stats["max_health"] - old_max, 1.0, stats["max_health"])
@@ -204,6 +215,27 @@ func recompute_stats() -> void:
 	Abilities.sync(ability_state, items)
 	if accessories:
 		accessories.show_items(items)
+
+
+## How many times as big as an ordinary body it is: its "size_pct" stat, World.set_body and the dial.
+func size_scale() -> float:
+	return EnemyCodec.fit(maxf(1.0 + float(stats.get("size_pct", 0.0)) / 100.0, 0.0) * own_size) * Dials.of("player_size")
+
+
+## How fast its own time runs next to the match's: its moves, abilities, effects and animations.
+func time_rate() -> float:
+	return EnemyCodec.fit(maxf(1.0 + float(stats.get("time_pct", 0.0)) / 100.0, 0.0) * own_time) * Dials.of("player_time")
+
+
+## Makes the body what it collides with as big as it is.
+func _fit_body() -> void:
+	var size := size_scale()
+	if size == _fitted or _capsule == null:
+		return
+	_fitted = size
+	_capsule.radius = 0.4 * size
+	_capsule.height = 1.8 * size
+	_capsule_node.position.y = 0.9 * size
 
 
 ## Brings the stats that depend on the mana (ItemDef.mana_stats) up to date with it. The server and the predicting
@@ -246,7 +278,8 @@ func teleport(pos: Vector3) -> void:
 func save_state() -> Dictionary:
 	return {"character": character, "items": items.duplicate(), "gold": gold, "hp": hp, "mana": mana,
 		"alive": alive, "waiting": waiting, "position": position, "velocity": velocity, "yaw": yaw, "pitch": pitch,
-		"motor": motor.duplicate(), "barrier": barrier.duplicate(), "barrier_time": barrier_time.duplicate()}
+		"motor": motor.duplicate(), "barrier": barrier.duplicate(), "barrier_time": barrier_time.duplicate(),
+		"own_size": own_size, "own_time": own_time}
 
 
 func restore_state(state: Dictionary) -> void:
@@ -263,6 +296,8 @@ func restore_state(state: Dictionary) -> void:
 	yaw = state.yaw
 	pitch = state.pitch
 	motor = state.motor.duplicate()
+	own_size = state.get("own_size", 1.0)
+	own_time = state.get("own_time", 1.0)
 	barrier = state.barrier.duplicate()
 	barrier_time = state.barrier_time.duplicate()
 	last_frame = [0, 0.0, 0.0, yaw, pitch, 0, [], 0]
@@ -313,9 +348,10 @@ static func _well_formed(f: Variant) -> bool:
 
 
 func server_tick(delta: float) -> void:
+	var own := delta * time_rate()
 	if alive:
-		_step_effects(delta)
-		_step_barriers(delta)
+		_step_effects(own)
+		_step_barriers(own)
 	_sync_motor_effects()
 	for i in _steps_due():
 		var frame := _next_frame()
@@ -324,11 +360,14 @@ func server_tick(delta: float) -> void:
 	if not alive and not waiting and not bool(motor["grounded"]):
 		_fall(delta)
 	if alive:
-		hp = minf(hp + float(stats["health_regen"]) * regen_from_effects() * delta, stats["max_health"])
+		hp = minf(hp + float(stats["health_regen"]) * regen_from_effects() * own, stats["max_health"])
 
 
 ## A body killed in the air comes down, or nobody could reach it to revive it.
 func _fall(delta: float) -> void:
+	_fit_body()
+	motor["time_rate"] = time_rate()
+	delta *= float(motor["time_rate"])
 	PlayerMotor.step(self, [0, 0.0, 0.0, yaw, pitch, 0, [], 0], stats, motor, delta, Callable(),
 		world.level.map_half, world.level.fog_depth())
 	if bool(motor["grounded"]):
@@ -412,6 +451,9 @@ func _count_crouch(frame: Array, delta: float) -> void:
 ## client would count more mana than the server and predict abilities the server then refuses.
 func _simulate(frame: Array, delta: float) -> Array[String]:
 	_follow_mana()
+	_fit_body()
+	motor["time_rate"] = time_rate()
+	delta *= float(motor["time_rate"])
 	Abilities.recharge(ability_state, delta, attack_speed())
 	var used := Abilities.activate(self, frame)
 	motor["aim_mult"] = Abilities.move_mult(ability_state)
@@ -428,7 +470,7 @@ func snapshot() -> Array:
 	for e in effects:
 		fx.append([e, effects[e][1], effects[e][0]])
 	return [peer_id, position, velocity, yaw, pitch, PlayerMotor.pack_state(motor), abilities,
-		last_processed_seq, hp, mana, gold, alive, fx, barrier, waiting, teleports, revive_progress]
+		last_processed_seq, hp, mana, gold, alive, fx, barrier, waiting, teleports, revive_progress, own_size, own_time]
 
 
 # --- Status effects (server) -------------------------------------------------
@@ -540,7 +582,7 @@ func attack_speed() -> float:
 	var pct := float(stats.get("attack_speed_pct", 0.0))
 	for e in effects:
 		pct += Effects.defs()[e].attack_speed_pct * int(effects[e][1])
-	return clampf(1.0 + pct / 100.0, 0.1, MAX_ATTACK_SPEED)
+	return clampf(1.0 + pct / 100.0, 0.1, MAX_ATTACK_SPEED) * Dials.of("player_attack_speed")
 
 
 # --- Client ----------------------------------------------------------------
@@ -553,6 +595,9 @@ func on_snapshot(s: Array, now: float) -> void:
 	alive = s[11]
 	waiting = s[14]
 	revive_progress = s[16]
+	if s.size() > 18:
+		own_size = s[17]
+		own_time = s[18]
 	effects.clear()
 	for entry: Array in s[12]:
 		effects[entry[0]] = [entry[2], entry[1], 0.0, 0]
@@ -748,7 +793,7 @@ func _bot_input(delta: float) -> Array:
 			buttons |= NetConst.BTN_INTERACT
 			_bot_interact_cd = 0.5
 	elif target != null:
-		var aim_from := PlayerMotor.aim_origin(position, yaw)
+		var aim_from := PlayerMotor.aim_origin(position, yaw, size_scale())
 		var aim_at: Vector3 = target + Vector3(0.0, 0.3, 0.0)
 		b_yaw = PlayerMotor.yaw_to(aim_from, aim_at)
 		var d := aim_at - aim_from
@@ -844,6 +889,7 @@ func _process(delta: float) -> void:
 			animator.die()
 	# The body stays for teammates to revive; one who joined late has none.
 	visual.visible = not _arriving if alive else not waiting
+	_figure.scale = Vector3.ONE * size_scale()
 	if _tag:
 		TeammateInfo.show_tag(_tag, self)
 	_show_mana_on_ghost()
@@ -858,7 +904,7 @@ func _process(delta: float) -> void:
 			_return_orbit(real_delta)
 			var cam_yaw := yaw + orbit.x
 			var own := Transform3D(Basis.from_euler(Vector3(pitch + orbit.y, cam_yaw, 0.0)),
-				PlayerMotor.aim_origin(p, cam_yaw))
+				PlayerMotor.aim_origin(p, cam_yaw, size_scale()))
 			if world.spectator:
 				world.spectator.place(camera_rig, own, real_delta)
 			else:
@@ -892,7 +938,8 @@ func _can_arrive(delta: float) -> bool:
 func _lie(delta: float) -> void:
 	var flat := not alive and not (animator != null and animator.shows_death())
 	if _tag:
-		var height := move_toward(_tag.position.length(), TAG_HEIGHT if alive else LYING_TAG_HEIGHT, delta * 1.5)
+		var height := move_toward(_tag.position.length(), (TAG_HEIGHT if alive else LYING_TAG_HEIGHT) * size_scale(),
+			delta * 1.5 * size_scale())
 		_tag.position = Vector3(0.0, 0.0, -height) if flat else Vector3(0.0, height, 0.0)
 	if alive or (not is_local and snaps.is_empty()):  # else it was not stood up this frame
 		_lying = false
@@ -910,6 +957,7 @@ func _update_camera(delta: float) -> void:
 	var fov := float(Settings.values.fov) + (RUSH_FOV * _rush if Settings.values.camera_shake else 0.0)
 	var followed := world.view_player() if _spectating() else self
 	var back := CAMERA_DISTANCE_SLIDE if followed.motor["slide_vel"] != Vector3.ZERO else CAMERA_DISTANCE
+	back *= followed.size_scale()
 	if Hooks.has_handlers("camera.update"):
 		var ctx := Hooks.emit("camera.update", {"world": world, "player": followed, "camera": camera, "distance": back,
 			"fov": fov, "delta": delta})
@@ -964,7 +1012,7 @@ func _pose(delta: float = get_process_delta_time()) -> void:
 		animator.set_stock(world.thrown_view.stock(self) if world.thrown_view else -1)
 		animator.weak = _is_weak(animator.weak)
 		_show_windup(delta)
-		animator.update(delta, t.origin, -t.basis.z, bool(motor["grounded"]), burst,
+		animator.update(delta * time_rate(), t.origin, -t.basis.z, bool(motor["grounded"]), burst,
 			bool(motor.get("crouching", false)), "stunned" if float(motor["stun_time"]) > 0.0 else stance)
 		var air_jumps := int(motor["air_jumps"])
 		if air_jumps > _air_jumps_shown:
@@ -983,7 +1031,7 @@ func _show_windup(delta: float) -> void:
 			now = w.charge_of(float(ability_state[id][WeaponDef.GAUGE]))
 	if weapon:
 		_unwound = 0.0
-		animator.wind_up(weapon.throw_time / attack_speed(), now)
+		animator.wind_up(weapon.throw_time / attack_speed() / maxf(time_rate(), 0.01), now)
 	else:
 		# Of another player the snapshot may come before the word that he has thrown.
 		_unwound += delta
@@ -1154,10 +1202,12 @@ func _build_visual() -> void:
 	visual = Node3D.new()
 	visual.top_level = true
 	add_child(visual)
+	_figure = Node3D.new()
+	visual.add_child(_figure)
 	var path := Models.path_of(character)
 	var model := Models.player(Palette.solid(Palette.PLAYER_BODY), Palette.glow(Palette.PLAYER_NEON, 2.5), path)
 	if model:
-		visual.add_child(model)
+		_figure.add_child(model)
 		var skeletons := model.find_children("*", "Skeleton3D", true, false)
 		_skeleton = skeletons[0] as Skeleton3D if not skeletons.is_empty() else null
 		if _skeleton:
@@ -1173,7 +1223,7 @@ func _build_visual() -> void:
 	else:
 		_build_plain_body()
 	_ward = SlideWard.new()
-	visual.add_child(_ward)
+	_figure.add_child(_ward)
 	if not is_local:
 		var label := Label3D.new()
 		_tag = label
@@ -1220,21 +1270,21 @@ func _build_plain_body() -> void:
 	body.mesh = capsule
 	body.position.y = 0.9
 	body.material_override = Palette.solid(Palette.PLAYER_BODY)
-	visual.add_child(body)
+	_figure.add_child(body)
 	var visor := MeshInstance3D.new()
 	var visor_mesh := BoxMesh.new()
 	visor_mesh.size = Vector3(0.42, 0.1, 0.12)
 	visor.mesh = visor_mesh
 	visor.position = Vector3(0.0, 1.55, -0.27)
 	visor.material_override = Palette.glow(Palette.PLAYER_NEON, 3.0)
-	visual.add_child(visor)
+	_figure.add_child(visor)
 	var stripe := MeshInstance3D.new()
 	var stripe_mesh := BoxMesh.new()
 	stripe_mesh.size = Vector3(0.05, 1.1, 0.05)
 	stripe.mesh = stripe_mesh
 	stripe.position = Vector3(0.0, 0.95, 0.31)
 	stripe.material_override = Palette.glow(Palette.PLAYER_NEON, 2.0)
-	visual.add_child(stripe)
+	_figure.add_child(stripe)
 
 
 func _build_camera() -> void:

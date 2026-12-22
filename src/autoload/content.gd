@@ -28,6 +28,8 @@ var actions: Dictionary = {}   # id -> ActionDef, keys of mods
 ## Ids of the actions that travel in the input frame, sorted (ActionDef.bit).
 var shared_actions: Array[String] = []
 var movement: Dictionary = {}  # PlayerMotor.TUNING key -> value
+var dials: Dictionary = {}     # id -> DialDef, the mods' own (the game's: Dials.GAME)
+var dial_base: Dictionary = {} # mod id -> {dial id: value}, what mods set as they load
 ## What mods add to the predicted movement state: name -> its value at first, and the names, sorted.
 var motor_state: Dictionary = {}
 var motor_fields: Array = []
@@ -303,6 +305,9 @@ func clear() -> void:
 	planet_dress.clear()
 	shared_actions.clear()
 	movement.clear()
+	dials.clear()
+	dial_base.clear()
+	Dials.refresh()
 	motor_state.clear()
 	motor_fields.clear()
 	level_pieces.clear()
