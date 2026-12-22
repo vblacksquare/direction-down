@@ -1,12 +1,14 @@
 class_name Cheats
 extends RefCounted
-## What console commands changed that clients predict with: the server and every client have to agree on it, so the server
+## What console commands changed that clients predict with or work out by themselves: the server and every client have to agree on it, so the server
 ## sends all of it whenever it changes and to every player who enters (Console).
 
 var no_cooldowns := false
 var infinite_mana := false
 ## How fast the match runs.
 var speed := 1.0
+## WeatherDef id that stands all the time, or "" (WeatherClock.fixed).
+var weather := ""
 ## PlayerMotor.TUNING key -> value, over what the mods set (Content.movement).
 var movement: Dictionary = {}
 ## Peer id -> speed of its flight, m/s.
@@ -16,7 +18,7 @@ var stats: Dictionary = {}
 ## Peer id -> CharacterDef id it has become during the match.
 var characters: Dictionary = {}
 
-const FIELDS: Array[String] = ["no_cooldowns", "infinite_mana", "speed", "movement", "flying", "stats", "characters"]
+const FIELDS: Array[String] = ["no_cooldowns", "infinite_mana", "speed", "weather", "movement", "flying", "stats", "characters"]
 ## Sprinting in flight.
 const FAST := 3.0
 
@@ -59,6 +61,7 @@ func apply(world: World) -> void:
 	Abilities.infinite_mana = infinite_mana
 	Content.movement = (_before.movement as Dictionary).merged(movement, true)
 	MatchClock.set_speed(speed)
+	WeatherClock.fixed = weather
 	Hooks.off("move.before", _fly)
 	if not flying.is_empty():
 		Hooks.on("move.before", _fly, -1000)
@@ -90,7 +93,9 @@ static func _fly(ctx: Dictionary) -> void:
 	ctx.cancel = true
 	var frame: Array = ctx.frame
 	var buttons := int(frame[5])
-	var way := Basis.from_euler(Vector3(float(frame[4]), float(frame[3]), 0.0)) * Vector3(float(frame[1]), 0.0, float(frame[2]))
+	# The server gets the keys cut to this length.
+	var move := Vector2(float(frame[1]), float(frame[2])).limit_length(1.0)
+	var way := Basis.from_euler(Vector3(float(frame[4]), float(frame[3]), 0.0)) * Vector3(move.x, 0.0, move.y)
 	if buttons & NetConst.BTN_CROUCH:
 		way.y -= 1.0
 	p.velocity = way * p.fly_speed * (FAST if buttons & NetConst.BTN_SPRINT else 1.0)

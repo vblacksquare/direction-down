@@ -74,6 +74,8 @@ func _run() -> void:
 	await _say("character archer")
 	await _until(func() -> bool: return p.items.has("bow"))
 	_check("another character", [p.character, p.items.has("bow")], ["archer", true])
+	await _say("weather storm")
+	_check("the same weather for the client", _world.level.weather.at(_world.run_time).weather, "storm")
 	await _say("spawn spider 5")
 	await _until(func() -> bool: return _world.enemy_view.cur.size() >= 5)
 	_check("spawned enemies come to the client", _world.enemy_view.cur.size() >= 5, true)

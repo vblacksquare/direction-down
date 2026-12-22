@@ -66,6 +66,7 @@ static func list() -> Array[CommandDef]:
 		["time", "seconds:amount", _time],
 		["difficulty", "value:word", _difficulty],
 		["speed", "factor:float=1", _speed],
+		["weather", "weather?:weather", _weather],
 		["pause", "", _pause],
 		["resume", "", _resume],
 		["win", "", _finish.bind(true)],
@@ -583,6 +584,14 @@ static func _speed(ctx: Dictionary) -> Array:
 	cheats.speed = clampf(ctx.args.factor, SPEED_MIN, SPEED_MAX)
 	ctx.console.share_cheats()
 	return _value("speed", _num(cheats.speed))
+
+
+static func _weather(ctx: Dictionary) -> Array:
+	if ctx.args.weather != null:
+		var cheats: Cheats = ctx.console.shared_cheats()
+		cheats.weather = WeatherClock.NONE if ctx.args.weather == "auto" else ctx.args.weather
+		ctx.console.share_cheats()
+	return _value("weather", ctx.world.level.weather.at(ctx.world.run_time).weather)
 
 
 static func _pause(ctx: Dictionary) -> Variant:

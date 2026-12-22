@@ -99,9 +99,11 @@ spawn golem 5; freeze on
 stat move_speed 12
 fly 20
 level - 42; time 600; speed 0.5
+weather storm
 ```
 
-`stat move_speed reset` gives a stat back to the items, `walk` ends the flight.
+`stat move_speed reset` gives a stat back to the items, `walk` ends the flight,
+`weather auto` lets the weather change again.
 
 Commands change the match on the server, so only the host of the lobby may use them. A server started with `--cheats`
 takes them from everybody, except `eval` (any expression, run on the server) and `kick`. `reset` takes back every

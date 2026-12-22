@@ -220,7 +220,7 @@ static func amount(text: String, now: float, top: float = INF) -> float:
 ## The kinds that name something registered -> its ids.
 static func ids() -> Dictionary:
 	return {"item": Content.items, "enemy": Content.enemies, "elite": Content.elites, "effect": Content.effects,
-		"stat": Content.stats, "object": Content.map_objects, "planet": Content.planets, "mode": Content.modes,
+		"stat": Content.stats, "object": Content.map_objects, "planet": Content.planets, "weather": Content.weathers, "mode": Content.modes,
 		"character": Content.characters, "movement": PlayerMotor.TUNING, "setting": Settings.SCHEMA, "command": all()}
 
 
@@ -242,6 +242,8 @@ static func options(kind: String, world: World) -> Array[String]:
 				out.append(p.player_name)
 		_:
 			out.assign((ids().get(kind, {}) as Dictionary).keys())
+			if kind == "weather":
+				out.append("auto")  # as the clock has it
 	return out
 
 

@@ -227,6 +227,7 @@
 	"COMMAND_TIME": "время забега: 600, +60, -60",
 	"COMMAND_DIFFICULTY": "закрепить сложность; auto — вернуть",
 	"COMMAND_SPEED": "скорость игры, 0.1–4",
+	"COMMAND_WEATHER": "погода: закрепить одну или auto",
 	"COMMAND_PAUSE": "пауза",
 	"COMMAND_RESUME": "снять паузу сразу",
 	"COMMAND_WIN": "победа",

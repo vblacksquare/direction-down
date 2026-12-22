@@ -49,6 +49,7 @@ func advance(time: float, delta: float, eye: Vector3) -> void:
 	if now.weather != _shown:
 		var before := _shown
 		_shown = now.weather
+		_blend = -1.0  # it may have changed at once (WeatherClock.fixed)
 		Hooks.emit("weather.changed", {"world": _world(), "weather": now.weather, "before": before, "seconds": now.to - time})
 	var here := _def(now.weather)
 	var last := _def(now.before)

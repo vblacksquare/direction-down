@@ -11,6 +11,9 @@ const NONE := ""
 const STRIKE_NEAR := 130.0
 const STRIKE_FAR := 900.0
 
+## Weather that stands all the time whatever the clock says (a console command, see Cheats); NONE: the clock's own.
+static var fixed := NONE
+
 var _seed := 0
 var _info: Dictionary = {}
 var _rng := RandomNumberGenerator.new()
@@ -36,6 +39,8 @@ func at(time: float) -> Dictionary:
 	while time >= _now.to:
 		_before = _now
 		_now = _next(_now, _now.to)
+	if Content.weathers.has(fixed):
+		return {"weather": fixed, "before": fixed, "blend": 1.0, "from": _now.from, "to": _now.to, "n": _now.n}
 	var first := _before.is_empty()
 	return {"weather": _now.weather, "before": _now.weather if first else _before.weather,
 		"blend": 1.0 if first else smoothstep(0.0, CHANGE, time - _now.from), "from": _now.from, "to": _now.to, "n": _now.n}
