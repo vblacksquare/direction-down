@@ -570,7 +570,7 @@ func _water_mat() -> Material:
 				if tex.has(key):
 					m.set_shader_parameter(key, tex[key])
 			m.set_shader_parameter("use_foam_map", tex.has("foam"))
-			m.set_shader_parameter("flip_green", 1.0 if bool(Content.level_textures.get("flip_green", false)) else -1.0)
+			m.set_shader_parameter("flip_green", 1.0 if bool(PlanetDef.dress("textures").get("flip_green", false)) else -1.0)
 			_water_material = m
 	return _water_material
 

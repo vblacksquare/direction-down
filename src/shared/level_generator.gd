@@ -125,6 +125,30 @@ class Layout:
 	var target_cell := Vector2i.ZERO
 	## The flat spawn area (x, z in metres).
 	var spawn_rect := Rect2()
+	## Of a generator of a mod: models without collision, {"path", "transform"}, and the boxes drawn as they are,
+	## [cx, cy, cz, sx, sy, sz, Color] (see add_box).
+	var models: Array[Dictionary] = []
+	var drawn_boxes: Array = []
+
+	## A solid box at `center`, metres: collision, a floor for everybody, and drawn in `color`.
+	func add_box(center: Vector3, size: Vector3, color: Color = Color(0.36, 0.37, 0.4)) -> void:
+		boxes.append([center.x, center.y, center.z, size.x, size.y, size.z])
+		drawn_boxes.append(boxes[-1] + [color])
+
+	## Sets the ground: height(x, z) in metres, asked for every metre.
+	func shape(height: Callable) -> void:
+		var n := samples()
+		for j in n:
+			for i in n:
+				terrain[j * n + i] = float(height.call(i - outer_half(), j - outer_half()))
+
+	## What is missing for a level to be built of it, "" if nothing.
+	func problem() -> String:
+		if total <= 0 or map_blocks <= 0 or total != map_blocks + 2 * ring_blocks:
+			return "no size (map_blocks + 2 * ring_blocks = total)"
+		if terrain.size() != samples() * samples() or water.size() != terrain.size():
+			return "a terrain or water of another size"
+		return ""
 
 	## Half the side of the whole generated square, metres.
 	func outer_half() -> float:
@@ -188,6 +212,24 @@ static func complete_rules(rules: Dictionary) -> Dictionary:
 	var out := DEFAULT_RULES.duplicate()
 	for k: String in rules:
 		out[k] = rules[k]
+	return out
+
+
+## Flat ground of this size with the spawn in the middle and the boss's site near the border: a start for a generator of a
+## mod's own.
+static func blank(map_blocks: int, ring_blocks: int) -> Layout:
+	var out := Layout.new()
+	out.map_blocks = map_blocks
+	out.ring_blocks = ring_blocks
+	out.total = map_blocks + 2 * ring_blocks
+	out.terrain.resize(out.samples() * out.samples())
+	out.water.resize(out.terrain.size())
+	out.water.fill(WATER_NONE)
+	var block := float(LevelPieceDef.BLOCK)
+	out.spawn_rect = Rect2(-1.5 * block, -1.5 * block, 3.0 * block, 3.0 * block)
+	var side := TARGET_BLOCKS * block
+	out.target_rect = Rect2(-side * 0.5, -out.map_half() + block, side, side)
+	out.target_cell = Vector2i(((out.target_rect.position + Vector2.ONE * out.outer_half()) / block).round())
 	return out
 
 

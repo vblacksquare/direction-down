@@ -7,7 +7,7 @@ extends RefCounted
 ## is added, the first when something a mod may use changes or goes; mod.json names it as "api" (ModRequirements).
 const VERSION := ModRequirements.API_VERSION
 ## The keys of a level piece (see LevelPieceDef).
-const PIECE_KEYS := ["id", "size", "weight", "tags", "glb", "heights", "boxes", "water_level"]
+const PIECE_KEYS := ["id", "size", "weight", "tags", "glb", "heights", "boxes", "water_level", "planets"]
 
 var mod: ModInfo
 
@@ -179,6 +179,31 @@ func motor_state(d: Dictionary) -> void:
 			Content.register_motor_field(field, d[field])
 
 
+## A planet of its own for levels to lie on (PlanetDef): air and light, pieces, textures, far scenery, rules, a generator.
+## A level goes there when the server names it: a mode's "planet", World.change_level({"planet": id}), or the hook
+## "level.choose". Belongs in a both-side mod.
+func planet(d: Dictionary) -> PlanetDef:
+	var def := PlanetDef.new(d, mod.id)
+	_check_fields("planet", def, d)
+	_check_values("planet %s: atmosphere" % def.id, def.atmosphere, LevelAtmosphere.DEFAULTS.keys())
+	for key: String in def.atmosphere:
+		if LevelAtmosphere.DEFAULTS.has(key) and not LevelAtmosphere.fits(key, def.atmosphere[key]):
+			Mods.report("%s: planet %s: atmosphere: %s has the wrong type" % [mod.id, def.id, key])
+	_check_values("planet %s: rules" % def.id, def.rules, LevelGenerator.DEFAULT_RULES.keys())
+	Content.register_planet(def)
+	for loader: Array in [[def.blocks, level_blocks], [def.textures, level_textures], [def.scatter, level_scatter],
+			[def.vista, level_vista]]:
+		if loader[0] != "" and (loader[1] as Callable).call(loader[0], def.id) == 0:
+			Mods.report("%s: planet %s: nothing found in %s" % [mod.id, def.id, loader[0]])
+	return def
+
+
+func _check_values(what: String, d: Dictionary, known: Array) -> void:
+	for key: Variant in d:
+		if str(key) not in known:
+			Mods.report("%s: %s: unknown field \"%s\"%s" % [mod.id, what, key, ModCheck.hint(str(key), known)])
+
+
 ## A game mode (GameModeDef), offered in the lobby. Its "hooks" run only while it is played. Belongs in a both-side mod.
 func mode(d: Dictionary) -> GameModeDef:
 	var def := GameModeDef.new(d, mod.id)
@@ -236,7 +261,7 @@ func level_piece(d: Dictionary) -> LevelPieceDef:
 
 ## Registers every piece of a blocks.json (the format of docs/level-blocks.md) found in `folder`, a folder
 ## of the mod; the .glb models named in it are looked for there too. Returns how many pieces it added.
-func level_blocks(folder: String) -> int:
+func level_blocks(folder: String, planet: String = "") -> int:
 	var dir := folder if "://" in folder else mod.dir.path_join(folder)
 	var path := dir.path_join("blocks.json")
 	if not FileAccess.file_exists(path):
@@ -256,6 +281,8 @@ func level_blocks(folder: String) -> int:
 				d[key] = entry[key]
 		if str(d.get("glb", "")) != "":
 			d["glb"] = dir.path_join(str(d.glb))
+		if planet != "":
+			d["planets"] = [planet]
 		if level_piece(d).problems().is_empty():
 			added += 1
 	return added
@@ -263,7 +290,7 @@ func level_blocks(folder: String) -> int:
 
 ## Registers the scatter models of a `scatter.json` ({"grass": ["a.glb"], "flower": [...], "bush": [...],
 ## "pebble": [...], "debris": [...]}) found in `folder` of the mod. Returns how many models it added.
-func level_scatter(folder: String) -> int:
+func level_scatter(folder: String, planet: String = "") -> int:
 	var dir := folder if "://" in folder else mod.dir.path_join(folder)
 	var path := dir.path_join("scatter.json")
 	if not FileAccess.file_exists(path):
@@ -279,7 +306,7 @@ func level_scatter(folder: String) -> int:
 		var paths: Array = []
 		for f: Variant in data[kind]:
 			paths.append(dir.path_join(str(f)))
-		Content.register_level_scatter(kind, paths)
+		Content.register_level_scatter(kind, paths, planet)
 		added += paths.size()
 	return added
 
@@ -288,7 +315,7 @@ func level_scatter(folder: String) -> int:
 ## {"convention": {"normal": "... OpenGL ..." or "... DirectX ..."}, "sets": {"grass": {"albedo": "a.png",
 ## "normal": "n.png", "orm": "o.png", "tile_m": 4.0}, ...}, "water": {"normal_large": {"file": "w.png", "tile_m": 24.0}, ...}}.
 ## Paths are relative to the folder. Returns how many sets and water textures it added.
-func level_textures(folder: String) -> int:
+func level_textures(folder: String, planet: String = "") -> int:
 	var dir := folder if "://" in folder else mod.dir.path_join(folder)
 	var path := dir.path_join("textures.json")
 	if not FileAccess.file_exists(path):
@@ -315,13 +342,13 @@ func level_textures(folder: String) -> int:
 			water[id] = {"file": dir.path_join(str(w.file)), "tile": float(w.get("tile_m", 8.0))}
 	var convention: Variant = data.get("convention", {})
 	var flip := typeof(convention) == TYPE_DICTIONARY and "directx" in str(convention.get("normal", "")).to_lower()
-	Content.register_level_textures({"terrain": terrain, "water": water, "flip_green": flip})
+	Content.register_level_textures({"terrain": terrain, "water": water, "flip_green": flip}, planet)
 	return terrain.size() + water.size()
 
 
 ## Registers the far scenery of a `vista.json` ({"models": [{"file", "min_distance", "max_distance", "count": [a, b]}]})
 ## found in `folder` of the mod. Returns how many entries it added.
-func level_vista(folder: String) -> int:
+func level_vista(folder: String, planet: String = "") -> int:
 	var dir := folder if "://" in folder else mod.dir.path_join(folder)
 	var path := dir.path_join("vista.json")
 	if not FileAccess.file_exists(path):
@@ -337,7 +364,7 @@ func level_vista(folder: String) -> int:
 		var count: Array = m.get("count", [1, 1]) if typeof(m.get("count", [1, 1])) == TYPE_ARRAY else [1, 1]
 		Content.register_level_vista({"path": dir.path_join(str(m.file)),
 			"min_distance": float(m.get("min_distance", 800.0)), "max_distance": float(m.get("max_distance", 3000.0)),
-			"count_min": int(count[0]) if count.size() > 0 else 1, "count_max": int(count[count.size() - 1]) if count.size() > 0 else 1})
+			"count_min": int(count[0]) if count.size() > 0 else 1, "count_max": int(count[count.size() - 1]) if count.size() > 0 else 1}, planet)
 		added += 1
 	return added
 

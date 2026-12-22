@@ -17,6 +17,9 @@ var enemy_attacks: Dictionary = {} # id -> EnemyAttackDef
 var attack_shapes: Dictionary = {} # id -> AttackShapeDef
 var elites: Dictionary = {}    # id -> EliteDef
 var music: Dictionary = {}     # id -> MusicDef, a layer of a track
+var planets: Dictionary = {}   # id -> PlanetDef
+## Planet id -> what only it is dressed with: "textures", "scatter", "vista", as below (PlanetDef.dress).
+var planet_dress: Dictionary = {}
 var modes: Dictionary = {}     # id -> GameModeDef
 var actions: Dictionary = {}   # id -> ActionDef, keys of mods
 ## Ids of the actions that travel in the input frame, sorted (ActionDef.bit).
@@ -125,25 +128,41 @@ func register_music(def: MusicDef) -> void:
 
 
 ## Merges a textures description into level_textures: sets and water textures of a later call replace earlier ones.
-func register_level_textures(data: Dictionary) -> void:
+## planet: only for that one.
+func register_level_textures(data: Dictionary, planet: String = "") -> void:
+	var into: Dictionary = level_textures if planet == "" else _dress_of(planet, "textures", {})
 	for group: String in ["terrain", "water"]:
-		var merged: Dictionary = level_textures.get(group, {})
+		var merged: Dictionary = into.get(group, {})
 		merged.merge(data.get(group, {}), true)
-		level_textures[group] = merged
-	level_textures["flip_green"] = bool(data.get("flip_green", level_textures.get("flip_green", false)))
+		into[group] = merged
+	into["flip_green"] = bool(data.get("flip_green", into.get("flip_green", false)))
 
 
-func register_level_vista(entry: Dictionary) -> void:
-	level_vista.append(entry)
+func _dress_of(planet: String, kind: String, empty: Variant) -> Variant:
+	var all: Dictionary = planet_dress.get_or_add(planet, {})
+	return all.get_or_add(kind, empty)
+
+
+func register_level_vista(entry: Dictionary, planet: String = "") -> void:
+	if planet == "":
+		level_vista.append(entry)
+	else:
+		_dress_of(planet, "vista", []).append(entry)
 
 
 ## Models (.glb paths) the client scatters over the terrain, per kind; a later call adds to the kind.
-func register_level_scatter(kind: String, paths: Array) -> void:
-	var list: Array = level_scatter.get(kind, [])
+func register_level_scatter(kind: String, paths: Array, planet: String = "") -> void:
+	var into: Dictionary = level_scatter if planet == "" else _dress_of(planet, "scatter", {})
+	var list: Array = into.get(kind, [])
 	for p: Variant in paths:
 		if str(p) not in list:
 			list.append(str(p))
-	level_scatter[kind] = list
+	into[kind] = list
+
+
+func register_planet(def: PlanetDef) -> void:
+	_note_replaced("planet", planets.get(def.id), def)
+	planets[def.id] = def
 
 
 func register_mode(def: GameModeDef) -> void:
@@ -244,6 +263,8 @@ func clear() -> void:
 	music.clear()
 	actions.clear()
 	modes.clear()
+	planets.clear()
+	planet_dress.clear()
 	shared_actions.clear()
 	movement.clear()
 	motor_state.clear()

@@ -170,6 +170,7 @@ never checked. Private repositories are not supported.
 | `api.character({...})` | Playable character, see below |
 | `api.sound({...})` | Sound, see below |
 | `api.music({...})` | A looping layer of a music track, see Music |
+| `api.planet({...})` | A planet for levels to lie on, see [Game modes and levels](#game-modes-and-levels) |
 | `api.mode({...})` | A game mode, see [Game modes and levels](#game-modes-and-levels) |
 | `api.action({...})`, `api.movement({...})`, `api.motor_state({...})` | A key, the numbers of the movement, state of a move of your own, see [Movement](#movement) |
 | `api.map_object({...})` | Something on the map that can be used once, see [Map objects](#map-objects) |
@@ -1100,6 +1101,7 @@ api.mode({"id": "journey", "hooks": {"finale.start": _go_on, "level.changed": _a
 | `lose_when_all_dead` | `true`: the run is lost once nobody is alive |
 | `boss` | `true`: the boss point stands on the target site |
 | `director` | `true`: enemies are spawned over time |
+| `planet` | Where its runs begin, see below |
 | `hooks` | Hook -> handler, like `api.on`, but they run only while this mode is played |
 
 `GameModeDef.now().id` is the mode being played, on the server and on clients. A mode has to be in a `both` mod.
@@ -1114,9 +1116,37 @@ stands still until everybody has built it, then `level.changed` comes. The dead 
 - `world.change_level({"seed": 5, "stage": 3, "data": {"planet": "ice"}})` names the level; by default it is the next
   `stage`, with a seed made of the last one. `data` (plain values) reaches every client.
 - `level.choose` decides which level a new run begins on (by default the same as before) and may change any other choice.
-- `level.rules` gets `seed`, `stage`, `data` and `mode`: build a different level by them. It runs on every computer, so go
+- `level.rules` gets `seed`, `stage`, `planet`, `data` and `mode`: build a different level by them. It runs on every computer, so go
   by nothing else, or the players will stand in different worlds.
 - `world.level` is a new node after a change: do not keep the old one.
+
+**Planets.** A level lies on a planet: `api.planet` describes one, and the server names it for each level: the mode's
+`planet` (where its runs begin), `world.change_level({"planet": "ice"})`, or `ctx.planet` in `level.choose`. The next
+level stays on the same planet unless told otherwise. Without a name it is the first planet, the game's own.
+
+```gdscript
+api.planet({"id": "ice", "atmosphere": {"sun_color": Color(1.0, 0.6, 0.5), "fog_end": 900.0},
+	"rules": {"river": false}, "textures": "level/textures", "generator": _lay_out})
+api.mode({"id": "expedition", "planet": "ice"})
+```
+
+| Field | Meaning |
+| --- | --- |
+| `atmosphere` | Air, light, sky and colours: the keys of `LevelAtmosphere.DEFAULTS`. The client hook `level.atmosphere` changes them level by level |
+| `rules` | The keys of `LevelGenerator.DEFAULT_RULES`, before `level.rules` |
+| `blocks`, `textures`, `scatter`, `vista` | Folders as for `api.level_blocks` and the others, for this planet only. What it lacks comes from the first planet |
+| `common_pieces` | `true`: it is also built of the pieces made for no planet in particular. A piece names its own in `planets` |
+| `generator` | `func(run_seed, pieces, rules) -> LevelGenerator.Layout` instead of the game's |
+
+A generator runs on the server and on every client and must make the same of the same arguments: take random numbers
+from a `RandomNumberGenerator` with that seed only. `LevelGenerator.blank(map_blocks, ring_blocks)` is flat ground to
+start from, with the spawn in the middle and the boss's site near the border (`spawn_rect`, `target_rect`; keep both
+level). `layout.shape(func(x, z) -> height)` makes the ground, `layout.add_box(center, size, color)` a solid thing to
+climb on, `layout.models` (`{"path", "transform"}`) what is only seen, `layout.water` the height of water. A map made by hand is a
+generator that ignores the seed. It may also call `LevelGenerator.generate` and change the result. One that returns
+something incomplete is reported, and the game's generator steps in.
+
+`mods_src/example_ice_planet` is a planet with all of this.
 
 `mods_src/example_journey` is a mode of three levels in a row.
 
@@ -1173,7 +1203,7 @@ during a run unless a handler lowers it.
 | `effect.expire` | `world, target, effect`; not emitted when the body dies |
 | `run.summary` | `world, won, lines` (for the team), `players` (`name, peer_id` (0: left), `lines`): add lines to the end screen; a line is a text or translation key, or `[key, values...]` for `{0}`, `{1}` |
 | `barrier.add` | `world, target, type ("physical"/"magical"/"any"), amount, duration, cancel` |
-| `level.rules` | `rules, seed, stage, data, mode`: the level's generation rules (see LevelGenerator.DEFAULT_RULES), change them before the level is built, going only by what is in here; emitted on the server and on every client, so the mod has to be `both` |
+| `level.rules` | `rules, seed, stage, planet, data, mode`: the level's generation rules (see LevelGenerator.DEFAULT_RULES), change them before the level is built, going only by what is in here; emitted on the server and on every client, so the mod has to be `both` |
 | `projectile.launch` | every projectile hook has `world, id` (-1: a thrown weapon), `projectile` (its type), `thrown, owner, by_player` (it hurts enemies), `data` (a dictionary of your own that stays with this projectile), `returning`; here also `position, velocity, damage, gravity, life` (all mutable), `cancel` |
 | `projectile.fly` | every tick of the flight, before the projectile moves: `position, velocity, damage, gravity, life` (all mutable), `age, dt, stop` (set it to end the flight here); clients are not told, see `projectile.draw` |
 | `projectile.hit` | at every contact, before the damage: `target` (body or `{kind: "none"}` for the ground), `position, velocity, normal, damage, splash, fly_on` (set it to go on with `velocity`: pierce or bounce), `cancel` (no damage) |
@@ -1189,8 +1219,8 @@ during a run unless a handler lowers it.
 | `run.started` | `world, seed`: the first tick of a run, its players and map objects are there: drop what you kept of the last run and start your timers (`world.after`) |
 | `run.tick` | `world, delta, time` (seconds of the run): 60 times a second while the run goes on, not while it is paused, over or in the lobby |
 | `run.ending` | `world, won, cancel`: the run is about to end; cancel and it goes on |
-| `level.choose` | `world, reason, stage, seed, data, mode`: which level comes, for a run (`reason` "run": by default the first one again) or after `world.change_level` ("next"); `stage`, `seed` and `data` are mutable, the clients get them too |
-| `level.changed` | `world, stage, seed, data`: everybody has built the next level of the run and it goes on: the place for its enemies, timers, and reviving the dead |
+| `level.choose` | `world, reason, stage, seed, planet, data, mode`: which level comes, for a run (`reason` "run": by default the first one again) or after `world.change_level` ("next"); `stage`, `seed`, `planet` and `data` are mutable, the clients get them too |
+| `level.changed` | `world, stage, seed, planet, data`: everybody has built the next level of the run and it goes on: the place for its enemies, timers, and reviving the dead |
 | `run.ended` | `world, won, time` (seconds) |
 <!-- hooks:end -->
 
@@ -1215,7 +1245,8 @@ mods.
 | `profile.recorded` | `profile` (a copy), `run` (the record just credited): the local profile changed at a run's end or on leaving one |
 | `profile.page` | `screen, box, profile` (a copy): the statistics page; add your own Controls to `box` |
 | `projectile.draw` | `world` (the client's), `projectile` (its type), `thrown, owner, data, returning, age, dt, position, velocity` (the last two mutable): every frame of a drawn flight, looks only; to show what `projectile.fly` does on the server, register the same handler for both in a `both` mod |
-| `client.level_changed` | `world, stage, data`: this client has built the next level (`world.level` is a new node): drop what you kept of the last one |
+| `client.level_changed` | `world, stage, planet, data`: this client has built the next level (`world.level` is a new node): drop what you kept of the last one |
+| `level.atmosphere` | `level, air, seed, stage, planet, data`: the air and light of the level being built (`air`, mutable: LevelAtmosphere.DEFAULTS) |
 | `camera.update` | `world, player` (the one the camera follows), `camera, distance, fov, delta`: every frame; `distance` (metres behind the shoulder, reached smoothly) and `fov` are mutable |
 <!-- client-hooks:end -->
 

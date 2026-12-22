@@ -1,0 +1,10 @@
+{
+	"id": "example_ice_planet",
+	"name": "Example: Ice Planet",
+	"version": "1.0.0",
+	"author": "Direction Down",
+	"api": "1.3",
+	"side": "both",
+	"entry": "main.gd",
+	"languages": ["ru"]
+}

@@ -916,7 +916,7 @@ func finish_run(won: bool) -> void:
 
 ## For mods: goes on to another level at the next tick, in the same run: players keep their items, gold and health, the
 ## clock and the difficulty go on, enemies, objects, pickups and World.after calls are gone. `wanted` may hold "seed",
-## "stage" and "data" (plain values, for "level.rules" and "level.changed"); by default it is the next stage.
+## "stage", "planet" (PlanetDef id) and "data" (plain values, for "level.rules" and "level.changed"); by default it is the next stage.
 func change_level(wanted: Dictionary = {}) -> void:
 	if is_server and not run_over:
 		stages.request(wanted)
@@ -1379,7 +1379,8 @@ func _build_next_level() -> void:
 	boss_view.level_changed()
 	if projectile_view:
 		projectile_view.level_changed(level)
-	Hooks.emit("client.level_changed", {"world": self, "stage": _next_level.stage, "data": _next_level.data})
+	Hooks.emit("client.level_changed", {"world": self, "stage": _next_level.stage, "planet": _next_level.planet,
+		"data": _next_level.data})
 	_c_ready.rpc_id(1, Net.arg("character"), _level_n)
 
 

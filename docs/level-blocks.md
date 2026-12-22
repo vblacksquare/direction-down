@@ -350,7 +350,7 @@ threads; scatter never touches the layout. The graphics settings scale the blade
 
 ### Look of planet 1 (Version 3)
 
-* **Light and haze** (`Level._environment`): a custom sky shader (`sky.gdshader`: pale overcast, a low cold sun
+* **Light and haze** (`Level._environment`; the numbers are `LevelAtmosphere.DEFAULTS`, and a mod's planet has its own): a custom sky shader (`sky.gdshader`: pale overcast, a low cold sun
   behind cloud, and a colossal half-lit world hanging over the horizon; static, no `TIME`, so it renders once and
   gives the ambient light), AgX tonemap, colour grading (saturation 0.9, contrast 1.04, a cool tint ramp), depth
   fog growing to 85% at 2.5 km (under 10% at 50 m, 20% at 200 m, 60% at 1 km: the playable map stays clear and the

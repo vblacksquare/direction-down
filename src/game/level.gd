@@ -31,55 +31,25 @@ const TARGET_COLOR := Color(1.0, 0.72, 0.15)
 
 ## The camera sees this far (the vista stands kilometres away); the haze hides most of it.
 const CAMERA_FAR := 6000.0
-## Haze of the first planet: depth fog. Godot computes it as smoothstep(FOG_BEGIN, FOG_END, distance)^FOG_CURVE
-## times FOG_MAX; the smoothstep is nearly 0 close by, so the low curve is what makes the near haze show:
-## under 10 % at 50 m, 20 % at 200 m, 40 % at 500 m, 60 % at 1 km, so only the far vista is a silhouette.
-const FOG_COLOR := Color(0.5, 0.56, 0.62)
-const FOG_BEGIN := 0.0
-const FOG_END := 2500.0
-const FOG_CURVE := 0.35
-const FOG_MAX := 0.85
-## Ground mist (volumetric fog, a setting): a patchy layer over the whole world, densest at the ground and
-## thinning out by MIST_HEIGHT metres up; past the border the whole air fills with it. The sky takes no mist, so
-## thick mist would cut the land off from it in a hard line: keep it light. MIST_EDGE_FADE 1 fades the layer
-## evenly to nothing at its top (near 0 it ends in a flat sheet).
-const MIST_COLOR := Color(0.78, 0.82, 0.86)
-const MIST_DENSITY := 0.01
-const MIST_HEIGHT := 28.0
-const MIST_FALLOFF := 0.2
-const MIST_EDGE_FADE := 1.0
-const MIST_AIR := 0.0005
-const MIST_AIR_LOST := 0.09
 ## The fog wall marking the border of the playable map: curtains standing BORDER_LAYERS metres past the border
 ## (each with its opacity), and, with volumetric fog on, a dense fog band BORDER_BAND metres deep just outside.
 const BORDER_LAYERS := [[-2.0, 0.35], [4.0, 0.5], [12.0, 0.65], [24.0, 0.8]]
-const BORDER_COLOR := Color(0.62, 0.67, 0.72)
 const BORDER_BASE := -12.0
 const BORDER_HEIGHT := 75.0
 const BORDER_BAND := 40.0
-const BORDER_DENSITY := 0.16
-## Past the border the haze closes in: the fog ends this close, in this colour, when fully lost.
+## Past the border the haze closes in: the fog ends this close when fully lost.
 const FOG_LOST_END := 55.0
 const FOG_LOST_BEGIN := 2.0
 const FOG_LOST_CURVE := 0.2
-const FOG_COLOR_LOST := Color(0.2, 0.22, 0.28)
 const FOG_FADE_DISTANCE := 25.0
 ## How fast the fog follows the player (per second).
 const FOG_FOLLOW := 2.5
 ## Metres from the camera the sun's shadows reach at full quality.
 const SUN_SHADOW_DISTANCE := 140.0
-## The low cold sun: pitch and yaw (degrees), colour and strength.
-const SUN_PITCH := -26.0
-const SUN_YAW := 35.0
-const SUN_COLOR := Color(0.78, 0.86, 1.0)
-const SUN_ENERGY := 1.6
-
-const ROCK_COLOR := Color(0.36, 0.37, 0.4)
-## Props of pieces without a model: towers and ruins.
-const STRUCTURE_COLOR := Color(0.22, 0.23, 0.26)
-
 ## The rules the level was built with (LevelGenerator.DEFAULT_RULES, changed by mods).
 var rules: Dictionary = {}
+## Its air and light: LevelAtmosphere.DEFAULTS, changed by the planet and by mods. Clients only.
+var air: Dictionary = LevelAtmosphere.DEFAULTS
 var layout: LevelGenerator.Layout
 ## Half the side of the playable map, and of the whole generated square, metres.
 var map_half := 0.0
@@ -110,17 +80,19 @@ var _run_seed := 0
 var _graphics_revision := -1
 
 
-## info: what the server chose (Stages.info): "stage", "data" and "mode" are for the mods.
+## info: what the server chose (Stages.info): "stage", "planet", "data" and "mode".
 func build(run_seed: int, with_visuals: bool, info: Dictionary = {}) -> void:
 	_visuals = with_visuals
-	rules = LevelGenerator.complete_rules({})
+	var planet: PlanetDef = Content.planets.get(info.get("planet", ""))
+	PlanetDef.current = planet
+	rules = LevelGenerator.complete_rules(planet.rules if planet else {})
 	Hooks.emit("level.rules", {"rules": rules, "seed": run_seed, "stage": info.get("stage", 0), "data": info.get("data", {}),
-		"mode": info.get("mode", GameModeDef.STORY)})
+		"planet": planet.id if planet else "", 		"mode": info.get("mode", GameModeDef.STORY)})
 	rules = LevelGenerator.complete_rules(rules)
-	var pieces := Content.level_piece_list()
-	if pieces.is_empty():
-		pieces = LevelBuiltinPieces.all()
-	layout = LevelGenerator.generate(run_seed, pieces, rules)
+	var pieces := PlanetDef.pieces_of(planet)
+	layout = _own_layout(planet, run_seed, pieces) if planet and planet.generator.is_valid() else null
+	if layout == null:
+		layout = LevelGenerator.generate(run_seed, pieces, rules)
 	map_half = layout.map_half()
 	outer_half = layout.outer_half()
 	target_rect = layout.target_rect
@@ -129,9 +101,23 @@ func build(run_seed: int, with_visuals: bool, info: Dictionary = {}) -> void:
 	_build_height_map()
 	if _visuals:
 		_run_seed = run_seed
+		air = LevelAtmosphere.complete(planet.atmosphere if planet else {})
+		air = LevelAtmosphere.complete(Hooks.emit("level.atmosphere", {"level": self, "air": air, "seed": run_seed,
+			"stage": info.get("stage", 0), "planet": planet.id if planet else "", "data": info.get("data", {})}).air)
+		LevelTextures.follow_planet()
 		_build_visuals(pieces, run_seed)
 		_environment()
 		apply_graphics()
+
+
+## What the planet's own generator makes of it; null, with a report, if that is no complete layout.
+func _own_layout(planet: PlanetDef, run_seed: int, pieces: Array[LevelPieceDef]) -> LevelGenerator.Layout:
+	var made: Variant = planet.generator.call(run_seed, pieces, rules)
+	if made is LevelGenerator.Layout and made.problem() == "":
+		return made
+	Mods.report("%s: planet %s: the generator %s" % [planet.mod_id, planet.id,
+		"made a layout with %s" % made.problem() if made is LevelGenerator.Layout else "did not return a Layout"])
+	return null
 
 
 ## Centre of the target site on the ground.
@@ -245,7 +231,7 @@ func apply_graphics() -> void:
 	_env.volumetric_fog_enabled = mist
 	_env.glow_enabled = bool(Settings.values.bloom)
 	Graphics.apply_sun(_sun, SUN_SHADOW_DISTANCE, DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS)
-	_sky_mat.set_shader_parameter("planet_radius", 0.34 if _far_scenery() else 0.0)
+	_sky_mat.set_shader_parameter("planet_radius", air.planet_radius if _far_scenery() else 0.0)
 	if _far_scenery() and _vista == null:
 		_vista = LevelVista.new()
 		_vista.name = "Vista"
@@ -262,14 +248,14 @@ func update_outside(outside: float, delta: float) -> void:
 		return
 	var want := LevelNoise.smooth(0.0, FOG_FADE_DISTANCE, outside)
 	_fog_amount = lerpf(_fog_amount, want, 1.0 - exp(-FOG_FOLLOW * delta))
-	_env.fog_depth_end = lerpf(FOG_END, FOG_LOST_END, sqrt(_fog_amount))
-	_env.fog_depth_begin = lerpf(FOG_BEGIN, FOG_LOST_BEGIN, _fog_amount)
-	_env.fog_depth_curve = lerpf(FOG_CURVE, FOG_LOST_CURVE, _fog_amount)
-	_env.fog_density = lerpf(FOG_MAX, 1.0, _fog_amount)
-	_env.fog_light_color = FOG_COLOR.lerp(FOG_COLOR_LOST, _fog_amount)
+	_env.fog_depth_end = lerpf(air.fog_end, minf(FOG_LOST_END, air.fog_end), sqrt(_fog_amount))
+	_env.fog_depth_begin = lerpf(air.fog_begin, FOG_LOST_BEGIN, _fog_amount)
+	_env.fog_depth_curve = lerpf(air.fog_curve, FOG_LOST_CURVE, _fog_amount)
+	_env.fog_density = lerpf(air.fog_max, 1.0, _fog_amount)
+	_env.fog_light_color = air.fog_color.lerp(air.fog_color_lost, _fog_amount)
 	_env.fog_sky_affect = lerpf(0.5, 1.0, _fog_amount)
 	if _env.volumetric_fog_enabled:
-		_env.volumetric_fog_density = lerpf(MIST_AIR, MIST_AIR_LOST, _fog_amount)
+		_env.volumetric_fog_density = lerpf(air.mist_air, air.mist_air_lost, _fog_amount)
 
 
 ## Client, for tests and screenshots: builds all the scatter round a point at once, instead of over frames.
@@ -415,6 +401,16 @@ func _build_visuals(pieces: Array[LevelPieceDef], run_seed: int) -> void:
 			continue
 		var piece: LevelPieceDef = by_id.get(pl.id, LevelBuiltinPieces.flat())
 		_piece_visual(piece, pl)
+	for m: Dictionary in layout.models:
+		var scene := ModFiles.scene(str(m.path))
+		if scene == null:
+			push_warning("[level] no model %s" % m.path)
+			continue
+		var node := scene.instantiate() as Node3D
+		node.transform = m.transform
+		add_child(node)
+	for d: Array in layout.drawn_boxes:
+		_draw_box(Vector3(d[0], d[1], d[2]), Vector3(d[3], d[4], d[5]), d[6])
 	_target_marker()
 	_scatter = LevelScatter.new()
 	_scatter.name = "Scatter"
@@ -454,15 +450,19 @@ func _piece_visual(piece: LevelPieceDef, pl: Dictionary) -> void:
 		return
 	if not pl.props:
 		return
-	var color := STRUCTURE_COLOR if piece.has_tag(LevelPieceDef.TAG_STRUCTURE) else ROCK_COLOR
+	var color: Color = air.structure_color if piece.has_tag(LevelPieceDef.TAG_STRUCTURE) else air.rock_color
 	for b: Array in piece.rotated_boxes(pl.rot):
-		var box := MeshInstance3D.new()
-		var bm := BoxMesh.new()
-		bm.size = Vector3(b[3], b[4], b[5])
-		box.mesh = bm
-		box.material_override = Palette.level(color)
-		box.position = center + lift + Vector3(b[0], b[1], b[2])
-		add_child(box)
+		_draw_box(center + lift + Vector3(b[0], b[1], b[2]), Vector3(b[3], b[4], b[5]), color)
+
+
+func _draw_box(at: Vector3, size: Vector3, color: Color) -> void:
+	var box := MeshInstance3D.new()
+	var bm := BoxMesh.new()
+	bm.size = size
+	box.mesh = bm
+	box.material_override = Palette.level(color)
+	box.position = at
+	add_child(box)
 
 
 ## The piece's .glb as a scene, loaded once; null when it has none or the file cannot be loaded.
@@ -528,18 +528,20 @@ func _glass(color: Color) -> StandardMaterial3D:
 	return m
 
 
-## Planet 1: a pale hazy overcast sky with a world hanging in it, a low cold sun, depth haze, muted colour
+## The air of the planet. The first one: a pale hazy overcast sky with a world hanging in it, a low cold sun, depth haze, muted colour
 ## grading, soft lighting (what the settings switch off is in apply_graphics).
 func _environment() -> void:
 	var sun := DirectionalLight3D.new()
-	sun.light_color = SUN_COLOR
-	sun.light_energy = SUN_ENERGY
-	sun.rotation = Vector3(deg_to_rad(SUN_PITCH), deg_to_rad(SUN_YAW), 0.0)
+	sun.light_color = air.sun_color
+	sun.light_energy = air.sun_energy
+	sun.rotation = Vector3(deg_to_rad(air.sun_pitch), deg_to_rad(air.sun_yaw), 0.0)
 	_sun = sun
 	var to_sun := sun.basis.z
 	var sky_mat := ShaderMaterial.new()
 	sky_mat.shader = preload("res://src/client/sky.gdshader")
 	sky_mat.set_shader_parameter("sun_dir", to_sun)
+	for p: String in LevelAtmosphere.SKY:
+		sky_mat.set_shader_parameter(p, air[LevelAtmosphere.SKY[p]])
 	# The world in the sky stands opposite the sun's azimuth, a good way up, half lit.
 	var planet_dir := Vector3(-to_sun.z, 0.0, to_sun.x).normalized() * 0.86 + Vector3(0.0, 0.5, 0.0)
 	sky_mat.set_shader_parameter("planet_dir", planet_dir.normalized())
@@ -551,22 +553,22 @@ func _environment() -> void:
 	_env.background_mode = Environment.BG_SKY
 	_env.sky = sky
 	_env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
-	_env.ambient_light_energy = 1.8
+	_env.ambient_light_energy = air.ambient_energy
 	_env.tonemap_mode = Environment.TONE_MAPPER_AGX
-	_env.tonemap_exposure = 1.0
+	_env.tonemap_exposure = air.exposure
 	_env.fog_enabled = true
 	_env.fog_mode = Environment.FOG_MODE_DEPTH
-	_env.fog_light_color = FOG_COLOR
-	_env.fog_density = FOG_MAX
-	_env.fog_depth_begin = FOG_BEGIN
-	_env.fog_depth_end = FOG_END
-	_env.fog_depth_curve = FOG_CURVE
+	_env.fog_light_color = air.fog_color
+	_env.fog_density = air.fog_max
+	_env.fog_depth_begin = air.fog_begin
+	_env.fog_depth_end = air.fog_end
+	_env.fog_depth_curve = air.fog_curve
 	_env.fog_sky_affect = 0.5
 	_env.fog_height = 3.0
 	_env.fog_height_density = 0.012
 	_env.adjustment_enabled = true
-	_env.adjustment_saturation = 0.9
-	_env.adjustment_contrast = 1.04
+	_env.adjustment_saturation = air.saturation
+	_env.adjustment_contrast = air.contrast
 	_env.adjustment_color_correction = _cool_tint()
 	_env.glow_intensity = 0.7
 	_env.glow_hdr_threshold = 1.1
@@ -574,8 +576,8 @@ func _environment() -> void:
 	_env.ssao_intensity = 2.2
 	_env.ssao_power = 1.6
 	_env.ssao_light_affect = 0.25
-	_env.volumetric_fog_density = MIST_AIR
-	_env.volumetric_fog_albedo = MIST_COLOR
+	_env.volumetric_fog_density = air.mist_air
+	_env.volumetric_fog_albedo = air.mist_color
 	_env.volumetric_fog_length = 140.0
 	_env.volumetric_fog_detail_spread = 1.5
 	# Lit by the sky as well as the sun, so the mist is a pale veil in the shade too, not a dark one.
@@ -598,7 +600,7 @@ func _border_fog_wall() -> void:
 		var d: float = map_half + float(layer[0])
 		var mat := ShaderMaterial.new()
 		mat.shader = shader
-		mat.set_shader_parameter("color", BORDER_COLOR)
+		mat.set_shader_parameter("color", air.border_color)
 		mat.set_shader_parameter("opacity", float(layer[1]))
 		mat.set_shader_parameter("base_y", BORDER_BASE)
 		mat.set_shader_parameter("height", BORDER_HEIGHT)
@@ -618,8 +620,8 @@ func _border_fog_wall() -> void:
 ## With volumetric fog on: a dense band of fog just outside the border, all round the map.
 func _border_fog_volumes() -> void:
 	var mat := FogMaterial.new()
-	mat.density = BORDER_DENSITY
-	mat.albedo = BORDER_COLOR
+	mat.density = air.border_density
+	mat.albedo = air.border_color
 	mat.height_falloff = 0.04
 	mat.edge_fade = 0.35
 	var length := map_half * 2.0 + BORDER_BAND * 2.0
@@ -648,24 +650,24 @@ func _ground_mist() -> FogVolume:
 	tex.depth = 128
 	tex.noise = noise
 	var mat := FogMaterial.new()
-	mat.density = MIST_DENSITY
-	mat.albedo = MIST_COLOR
-	mat.height_falloff = MIST_FALLOFF
-	mat.edge_fade = MIST_EDGE_FADE
+	mat.density = air.mist_density
+	mat.albedo = air.mist_color
+	mat.height_falloff = air.mist_falloff
+	mat.edge_fade = air.mist_edge_fade
 	mat.density_texture = tex
 	var vol := FogVolume.new()
 	vol.shape = RenderingServer.FOG_VOLUME_SHAPE_BOX
-	vol.size = Vector3(outer_half * 2.0, MIST_HEIGHT, outer_half * 2.0)
-	vol.position = Vector3(0.0, MIST_HEIGHT * 0.5 - 6.0, 0.0)
+	vol.size = Vector3(outer_half * 2.0, air.mist_height, outer_half * 2.0)
+	vol.position = Vector3(0.0, air.mist_height * 0.5 - 6.0, 0.0)
 	vol.material = mat
 	return vol
 
 
-## A colour ramp that cools the picture a little: red a bit down, blue a bit up.
+## The colour ramp of the picture. The first planet's cools it a little: red a bit down, blue a bit up.
 func _cool_tint() -> Texture:
 	var g := Gradient.new()
 	g.set_color(0, Color(0.0, 0.0, 0.0))
-	g.set_color(1, Color(0.93, 0.98, 1.04))
+	g.set_color(1, air.tint)
 	var t := GradientTexture1D.new()
 	t.gradient = g
 	t.width = 64
