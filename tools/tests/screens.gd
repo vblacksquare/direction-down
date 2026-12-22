@@ -1,7 +1,7 @@
 extends Node
 ## Where the client's screens meet: the character sheet under the in-game menu and the end screen, settings
 ## closed by the screen beneath them going away, a character only looked at in the lobby, damage numbers
-## left behind by a match. Exits with code 1 if a check fails.
+## left behind by a match, key hints after rebinding. Exits with code 1 if a check fails.
 ##
 ## Usage: godot --headless --path . --script res://tools/tests/run.gd -- res://tools/tests/screens.gd
 
@@ -35,6 +35,7 @@ func _run() -> void:
 	await _check_settings_saved()
 	await _check_looked_at_character()
 	await _check_damage_numbers()
+	_check_key_hints()
 	_remove(_path)
 	print("[test] screens: %s" % ("ok" if _failed == 0 else "%d failed" % _failed))
 	get_tree().quit(1 if _failed > 0 else 0)
@@ -136,9 +137,59 @@ func _check_damage_numbers() -> void:
 	_check("damage numbers left with a match are forgotten", Fx._numbers, before)
 
 
+## The hints name the key the action is bound to.
+func _check_key_hints() -> void:
+	var me := _world.local_player
+	_check("the default key", _hints(me), ["E", "E", "P", "P"])
+	Binds.set_event("interact", _key(KEY_T))
+	Binds.set_event("pause", _key(KEY_O))
+	_check("a rebound key", _hints(me), ["T", "T", "O", "O"])
+	InputSetup.reset()
+
+
+## The keys named by: the hint at a map object, at the boss point, on the pause screen, in the in-game menu.
+func _hints(me: Player) -> Array:
+	var object: Dictionary = _world.objects.list.values()[0]
+	me.position = object.pos
+	var out: Array = [_keys_in(InteractHint.text(_world, me))]
+	var view := BossView.new()
+	view.world = _world
+	me.position = view.point()
+	out.append(_keys_in(view.prompt(me)))
+	view.free()
+	var hud := Hud.new()
+	add_child(hud)
+	hud.world = _world
+	_world.paused = true
+	hud._process(0.016)
+	out.append(_keys_in(hud._center.text))
+	_world.paused = false
+	remove_child(hud)
+	hud.queue_free()
+	var menu := GameMenu.new()
+	add_child(menu)
+	var note: Array = menu.find_children("*", "Label", true, false).filter(
+		func(l: Label) -> bool: return l.text.contains("Пауза для всех"))
+	out.append((note[0] as Label).text.get_slice("—", 1).strip_edges().trim_suffix(".") if not note.is_empty() else "")
+	remove_child(menu)
+	menu.queue_free()
+	return out
+
+
+## "[E] ПОДОБРАТЬ" -> "E".
+func _keys_in(text: String) -> String:
+	return text.get_slice("[", 1).get_slice("]", 0) if "[" in text else ""
+
+
 func _remove(path: String) -> void:
 	if FileAccess.file_exists(path):
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
+
+
+func _key(code: Key) -> InputEventKey:
+	var e := InputEventKey.new()
+	e.physical_keycode = code
+	return e
 
 
 func _check(what: String, got: Variant, want: Variant) -> void:

@@ -316,7 +316,8 @@ func _process(delta: float) -> void:
 			_center.text = tr("HUD_RESUMING") % [ceili(world.resume_in), world.pause_by]
 		else:
 			var key := "HUD_PAUSED_DISCONNECT" if world.pause_disconnect else "HUD_PAUSED_BY"
-			_center.text = "%s\n%s" % [tr(key) % world.pause_by, tr("HUD_PAUSE_HINT")]
+			_center.text = "%s\n%s" % [tr(key) % world.pause_by,
+				tr("HUD_PAUSE_HINT") % Binds.text(Binds.event_of("pause"))]
 	elif _center.text != "":
 		_center.text = ""
 	_center.text = _center.text.to_upper()
