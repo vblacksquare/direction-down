@@ -158,7 +158,7 @@ never checked. Private repositories are not supported.
 
 | Call | Registers |
 | --- | --- |
-| `api.stat({...})` | Stat: `id`, `default`, `min`, `max`, `percent`, `unit`, `flag` |
+| `api.stat({...})` | Stat: `id`, `default`, `min`, `max`, `percent`, `unit`, `flag`, `group` |
 | `api.rarity({...})` | Rarity: `id` (its name is `RARITY_<ID>` in `lang/ru.json`), `color`, `weight` (how often enemies get its items; chests have their own weights), `pickup_sound` |
 | `api.pack({...})` | Pack of cards: `id`, `weight` (its chance against the other packs in a chest, default 100; 0: never), `color` (its accent in the item browser); its name is `PACK_<ID>` in `lang/ru.json`, a description `PACK_<ID>_DESC` is optional. Core has `base`, the cards that only raise stats (`mods/core/base_pack.gd`), and `innate`, what characters start with (`mods/core/innate_pack.gd`). Every pack with items gets a page in the item browser (hook `items.page`) |
 | `api.item({...})` | Item (a card): `id`, `pack` (id of the pack it belongs to; without one neither chests nor the director give it, which is right only for the own items of elites and bosses, made `hidden`), `rarity`, `stats` (value per copy), `values` (numbers of its behaviour), `enemy_allowed`, `chest_allowed`, `droppable` (see Passing items), `ability` (id of the ability it grants), `enemy_attacks` (attacks an enemy carrying it uses, see Bosses), `hidden`, `innate` (see Movement), `mounts`, `particles`, `particle_color` (see [Accessories](#accessories)) |
@@ -212,8 +212,11 @@ A stat is named by `STAT_<ID>`. `percent: true` shows it with `%`; `unit` puts a
 number (a translation key such as `UNIT_PER_SECOND`, `UNIT_METRES_PER_SECOND`, `UNIT_SECONDS`, or plain
 text); `flag: true` shows "yes" / "no" instead of a number and leaves the stat out of item texts.
 
-Hold Tab in the game for the character sheet: every stat, every item with its full description for the
-copies held, every ability. Item descriptions are built from data:
+`group` is the heading it stands under on the character sheet: `body`, `attack`, `movement`, `other` (the default) or
+your own, named by `STAT_GROUP_<GROUP>`. An optional `STAT_<ID>_DESC` says there what the stat is for.
+
+Hold Tab in the game for the character sheet: every stat, item, ability and effect, each told about in full when the
+cursor is on it (hook `sheet.tip` changes these texts). Item descriptions are built from data:
 
 - each entry of `stats` becomes a line "Armor +30 (+10 per copy)" (`flag` stats are left out: say what they do in
   `DESC`);
@@ -490,8 +493,9 @@ api.effect({"id": "frostbite", "color": Color(0.6, 0.9, 1.0), "duration": 4.0, "
 | `color`, `priority` | Tint of an affected enemy; the highest priority wins |
 | `mark` | What an affected body leaves on the ground as it goes, see [Marks on the ground](#marks-on-the-ground) |
 | `flames` | Little flames in `color` play on an affected enemy or player, whatever tints it |
+| `buff` | Whether the character sheet counts it as good. By default only what does not hurt, slow, stun or take armor away |
 
-The name is `EFFECT_<ID>_NAME`. Apply from a hook on the server:
+The name is `EFFECT_<ID>_NAME`; `EFFECT_<ID>_DESC` is optional and says what your code adds to the numbers. Apply from a hook on the server:
 
 ```gdscript
 Effects.apply(world, attacker, target, "frostbite")  # optional: duration, power, stacks, item
@@ -994,7 +998,7 @@ until anybody takes it with the interact key. That fires `item.picked`. A `hidde
 
 ## Passing items
 
-On the character sheet (Tab) the mouse wheel selects an item and G (`drop_item`) drops one copy. It lies in the
+On the character sheet (Tab) G (`drop_item`) drops one copy of the item under the cursor. It lies in the
 world in its rarity's colour, and anybody takes it with the interact key. Innate and hidden items, the weapons
 a character starts with and items with `"droppable": false` stay with their owner; `item.drop` can cancel a
 drop. A taken item fires `item.taken`, not `item.picked`, brings no health and no ready ability charges, so
@@ -1341,6 +1345,7 @@ mods.
 | `music.update` | `world` (null in the menu), `track, intensity` (0..1): both may be changed; every frame |
 | `profile.recorded` | `profile` (a copy), `run` (the record just credited): the local profile changed at a run's end or on leaving one |
 | `profile.page` | `screen, box, profile` (a copy): the statistics page; add your own Controls to `box` |
+| `sheet.tip` | `player, tip`: the character sheet (Tab) tells about what the cursor is on. Change `tip`: `title`, `color`, `level`, `kind` (the line under the title), `about` (BBCode), `upgrades` (lines), `foot` |
 | `items.page` | `screen, item` (its ItemDef), `known` (false: not found yet, don't give it away), `box`: the item browser shows an item; add your own Controls to `box` |
 | `projectile.draw` | `world` (the client's), `projectile` (its type), `thrown, owner, data, returning, age, dt, position, velocity` (the last two mutable): every frame of a drawn flight, looks only; to show what `projectile.fly` does on the server, register the same handler for both in a `both` mod |
 | `client.level_changed` | `world, stage, planet, data`: this client has built the next level (`world.level` is a new node): drop what you kept of the last one |

@@ -5,6 +5,8 @@ extends RefCounted
 
 var id := ""
 var name_key := ""
+## What it does beyond the numbers here, optional: the character sheet adds it to them.
+var desc_key := ""
 ## Tint of an affected enemy; the highest priority effect wins.
 var color := Color.WHITE
 var priority := 0
@@ -29,12 +31,15 @@ var flames := false
 var sound := ""
 ## What an affected body leaves on the ground as it goes (GroundMarkDef id).
 var mark := ""
+## Good for whoever has it. By default whatever does not hurt, slow, stun or strip armor is.
+var buff := true
 var mod_id := ""
 
 
 func _init(d: Dictionary = {}, p_mod_id: String = "") -> void:
 	id = str(d.get("id", ""))
 	name_key = str(d.get("name_key", "EFFECT_" + id.to_upper() + "_NAME"))
+	desc_key = str(d.get("desc_key", "EFFECT_" + id.to_upper() + "_DESC"))
 	color = d.get("color", color)
 	priority = int(d.get("priority", priority))
 	duration = float(d.get("duration", duration))
@@ -49,4 +54,5 @@ func _init(d: Dictionary = {}, p_mod_id: String = "") -> void:
 	flames = bool(d.get("flames", flames))
 	sound = str(d.get("sound", sound))
 	mark = str(d.get("mark", mark))
+	buff = bool(d.get("buff", not (stuns or damage_per_second > 0.0 or minf(minf(move_speed_pct, attack_speed_pct), armor) < 0.0)))
 	mod_id = p_mod_id

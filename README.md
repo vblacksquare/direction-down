@@ -82,7 +82,7 @@ godot --headless --path . -- --connect=127.0.0.1:27015 --bot
 godot --path . -- --connect=127.0.0.1:27015 --perf
 ```
 
-Controls: WASD, mouse, Space jump, Shift sprint, Ctrl crouch (land with it held to slide), Q strafe, LMB / RMB the character's weapons, R reload, E open chest, barrel or crate / take an item / wake the boss, Tab (hold) character sheet (mouse wheel selects an item, G drops one copy), P pause / unpause, Esc menu.
+Controls: WASD, mouse, Space jump, Shift sprint, Ctrl crouch (land with it held to slide), Q strafe, LMB / RMB the character's weapons, R reload, E open chest, barrel or crate / take an item / wake the boss, Tab (hold) character sheet (you keep running, the cursor is free: point at an item, ability, stat or effect for its details; G drops one copy of the item under it), P pause / unpause, Esc menu.
 Abilities from items take Q, F, C, V, then 1–9.
 
 ## Loot

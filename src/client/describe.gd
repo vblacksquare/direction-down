@@ -22,6 +22,67 @@ static func stat_value(def: StatDef, v: float) -> String:
 	return amount(v, def.unit)
 
 
+## Where a stat's value comes from, a line each: what it means, the base value, every item that changes it, what other
+## rules add, the effects on the body now (`effects`: Player.effects), its limit.
+static func stat_sources(def: StatDef, stats: Dictionary, items: Dictionary, effects: Dictionary) -> PackedStringArray:
+	var lines: PackedStringArray = []
+	var v := float(stats.get(def.id, def.default_value))
+	var desc := t(def.name_key + "_DESC")
+	if desc != def.name_key + "_DESC":
+		lines.append(desc)
+	if def.id == "armor":
+		lines.append(t("STAT_ARMOR_BLOCKS") % number(snappedf(StatBlock.armor_reduction(v) * 100.0, 0.1)))
+	if not def.flag:
+		lines.append("%s: %s" % [t("STAT_BASE"), amount(def.default_value, def.unit)])
+	var sum := def.default_value
+	for item_id: String in items:
+		var from: ItemDef = Content.items.get(item_id)
+		if from == null or not from.stats.has(def.id):
+			continue
+		var stacks := int(items[item_id])
+		var gain := float(from.stats[def.id]) * stacks
+		sum += gain
+		var text := label(from.name_key, item_id) + (" ×%d" % stacks if stacks > 1 else "")
+		if not def.flag:
+			text += ": " + amount(gain, def.unit, true)
+		lines.append("[color=#%s]%s[/color]" % [Content.rarity_color(from.rarity).to_html(false), text])
+	# Mods change stats in the hook "stats.compute" too. At a limit the difference is only what was cut off.
+	var limited := v <= def.min_value or v >= def.max_value
+	if not def.flag and not limited and not is_equal_approx(sum, v):
+		lines.append("%s: %s" % [t("STAT_FROM_OTHER"), amount(v - sum, def.unit, true)])
+	for e: int in effects:
+		var effect_def := Effects.defs()[e]
+		var change := 0.0
+		match def.id:
+			"armor": change = effect_def.armor
+			"move_speed_pct": change = effect_def.move_speed_pct
+			"attack_speed_pct": change = effect_def.attack_speed_pct
+		if change != 0.0:
+			lines.append("[color=#%s]%s: %s[/color]" % [effect_def.color.lightened(0.25).to_html(false),
+				label(effect_def.name_key, effect_def.id), amount(change * int(effects[e][1]), def.unit, true)])
+	if not def.flag and def.max_value != INF:
+		lines.append(t("STAT_LIMIT") % amount(def.max_value, def.unit))
+	return lines
+
+
+## What a status effect does to a body with this many stacks, a line each.
+static func effect(def: EffectDef, stacks: int) -> PackedStringArray:
+	var lines: PackedStringArray = []
+	var desc := t(def.desc_key)
+	if desc != def.desc_key:
+		lines.append(desc)
+	if def.stuns:
+		lines.append(t("EFFECT_STUNS"))
+	if def.damage_per_second > 0.0:
+		lines.append(t("EFFECT_DAMAGE") % [amount(def.damage_per_second * stacks, "UNIT_PER_SECOND"),
+			t("DAMAGE_TYPE_" + def.damage_type.to_upper())])
+	for part: Array in [["EFFECT_MOVE_SPEED", def.move_speed_pct, "%"], ["EFFECT_ATTACK_SPEED", def.attack_speed_pct, "%"],
+			["STAT_ARMOR", def.armor, ""]]:
+		if part[1] != 0.0:
+			lines.append("%s: %s" % [t(part[0]), amount(float(part[1]) * stacks, part[2], true)])
+	return lines
+
+
 ## Full item description (BBCode): stat bonuses for `stacks` copies, the behaviour text with its
 ## numbers, the lore in italics (unless `with_lore` is off). Parts without a translation are left out.
 static func item(def: ItemDef, stacks: int, with_lore: bool = true) -> String:
