@@ -57,7 +57,7 @@ func _attacks() -> void:
 
 
 func _items() -> void:
-	var own := {"rarity": "yellow", "chest_allowed": false, "enemy_allowed": false}
+	var own := {"rarity": "yellow", "hidden": true}
 	var item := func(d: Dictionary) -> void:
 		d.merge(own)
 		api.item(d)

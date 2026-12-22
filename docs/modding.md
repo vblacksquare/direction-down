@@ -127,7 +127,7 @@ never checked. Private repositories are not supported.
 | `api.stat({...})` | Stat: `id`, `default`, `min`, `max`, `percent`, `unit`, `flag` |
 | `api.rarity({...})` | Rarity: `id`, `color`, `weight` (how often enemies get its items; chests have their own weights), `pickup_sound` |
 | `api.pack({...})` | Pack of cards: `id`, `weight` (its chance against the other packs in a chest, default 100; 0: never); its name is `PACK_<ID>` in `lang/ru.json`. Core has `base`, the cards that only raise stats (`mods/core/base_pack.gd`) |
-| `api.item({...})` | Item (a card): `id`, `pack` (id of the pack it belongs to; without one neither chests nor the director give it, which is right only for weapons and the like), `rarity`, `stats` (value per copy), `values` (numbers of its behaviour), `enemy_allowed`, `chest_allowed`, `droppable` (see Passing items), `ability` (id of the ability it grants), `enemy_attacks` (attacks an enemy carrying it uses, see Bosses), `hidden`, `innate` (see Movement), `mounts`, `particles`, `particle_color` (see [Accessories](#accessories)) |
+| `api.item({...})` | Item (a card): `id`, `pack` (id of the pack it belongs to; without one neither chests nor the director give it, which is right only for weapons and the like, made `hidden`), `rarity`, `stats` (value per copy), `values` (numbers of its behaviour), `enemy_allowed`, `chest_allowed`, `droppable` (see Passing items), `ability` (id of the ability it grants), `enemy_attacks` (attacks an enemy carrying it uses, see Bosses), `hidden`, `innate` (see Movement), `mounts`, `particles`, `particle_color` (see [Accessories](#accessories)) |
 | `api.enemy({...})` | Enemy: `id`, `health`, `speed`, `damage`, `attack_range`, `attack_cooldown`, `radius`, `height`, `cost`, `gold`, `min_difficulty`, `weight`, `color`, `control_resist`, `model` (.glb; an animated one times the attack, see `tools/blender/ANIMATION.md`); ranged: `projectile`, `preferred_range`, `spread` (degrees); flying: `fly_height`; climbing walls of any height and over other enemies (a pressing horde piles up, riders move with what they stand on): `climbs`; leaping onto ledges and onto enemies in the way, then running over their backs: `jump_height` (metres); sounds: `attack_sound`, `death_sound`; a boss: `boss`, see Bosses |
 | `api.enemy_attack({...})` | Telegraphed attack of an enemy, see Bosses |
 | `api.elite({...})` | Elite modifier, see [Elites](#elites) |
@@ -619,7 +619,7 @@ player unarmed for longer; attack speed shortens both. Until it is back, abiliti
   returns what `Combat.deal` returned. Every use has to launch: the charge comes back only with the weapon.
 
 Texts: `CHARACTER_<ID>_NAME`, `CHARACTER_<ID>_DESC`. The character selection shows them with the starting items
-(hidden ones left out). Optional `color` on the character tints its card, pedestal and backlight there; `preview`
+(hidden ones only if they grant an ability: the weapons). Optional `color` on the character tints its card, pedestal and backlight there; `preview`
 on an ability says what its "show" button makes the hero do: `"attack"` (the default for an attack), `"heavy"`,
 `"throw"`, `"cast"` or `""` (no button).
 

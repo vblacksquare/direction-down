@@ -257,7 +257,8 @@ func summary(won: bool) -> Dictionary:
 		var best: Array = []
 		var sources: Dictionary = rec.get("sources", {})
 		for id: String in sources:
-			if best.is_empty() or sources[id] > best[1]:
+			var def: ItemDef = Content.items.get(id)
+			if (def == null or not def.hidden) and (best.is_empty() or sources[id] > best[1]):
 				best = [id, sources[id]]
 		if not best.is_empty():
 			best[1] = roundi(best[1])
