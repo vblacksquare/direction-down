@@ -1,7 +1,7 @@
 extends Node
 ## Where the client's screens meet: the character sheet under the in-game menu and the end screen, settings
-## closed by the screen beneath them going away, a character only looked at in the lobby. Exits with code 1
-## if a check fails.
+## closed by the screen beneath them going away, a character only looked at in the lobby, damage numbers
+## left behind by a match. Exits with code 1 if a check fails.
 ##
 ## Usage: godot --headless --path . --script res://tools/tests/run.gd -- res://tools/tests/screens.gd
 
@@ -34,6 +34,7 @@ func _run() -> void:
 	await _check_sheet()
 	await _check_settings_saved()
 	await _check_looked_at_character()
+	await _check_damage_numbers()
 	_remove(_path)
 	print("[test] screens: %s" % ("ok" if _failed == 0 else "%d failed" % _failed))
 	get_tree().quit(1 if _failed > 0 else 0)
@@ -119,6 +120,20 @@ func _check_looked_at_character() -> void:
 		_check("the run starts with the character %s" % ("locked in" if locked else "chosen before, not one looked at"),
 			Net.args["character"], ids[1] if locked else ids[0])
 	Net.args.erase("character")
+
+
+## Numbers in the air when a match is left must not count against the next one.
+func _check_damage_numbers() -> void:
+	var before: int = Fx._numbers
+	for i in 3:
+		var match_root := Node3D.new()
+		add_child(match_root)
+		for k in Fx.MAX_NUMBERS:
+			Fx.damage_number(match_root, Vector3.ZERO, 10.0, 0, false, "physical")
+		remove_child(match_root)
+		match_root.queue_free()
+		await get_tree().process_frame
+	_check("damage numbers left with a match are forgotten", Fx._numbers, before)
 
 
 func _remove(path: String) -> void:

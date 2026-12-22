@@ -28,6 +28,8 @@ static func damage_number(parent: Node3D, pos: Vector3, amount: float, crits: in
 		label.modulate = Ink.SPIRIT
 	else:
 		label.modulate = Ink.BONE
+	# Counted until it goes, also when the match it is in is left.
+	label.tree_exiting.connect(func() -> void: _numbers -= 1)
 	parent.add_child(label)
 	label.position = pos + Vector3(randf_range(-0.3, 0.3), 0.3, randf_range(-0.3, 0.3))
 	var tw := label.create_tween()
@@ -38,9 +40,7 @@ static func damage_number(parent: Node3D, pos: Vector3, amount: float, crits: in
 		# Crits pop: start larger and settle.
 		label.scale = Vector3.ONE * 1.4
 		tw.tween_property(label, "scale", Vector3.ONE, 0.18)
-	tw.chain().tween_callback(func() -> void:
-		_numbers -= 1
-		label.queue_free())
+	tw.chain().tween_callback(label.queue_free)
 
 
 ## `shine` here and below: how bright, 0.5 to 1 (EffectLoad.shine).
