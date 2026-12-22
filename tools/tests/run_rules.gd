@@ -31,6 +31,7 @@ func _run() -> void:
 	_check_difficulty()
 	_check_disconnect()
 	_check_empty_server()
+	_check_teleports()
 	print("[test] run_rules: %s" % ("ok" if _failed == 0 else "%d failed" % _failed))
 	get_tree().quit(1 if _failed > 0 else 0)
 
@@ -101,6 +102,38 @@ func _check_empty_server() -> void:
 	var hard := _world.difficulty
 	_tick(300)
 	_check("... and stands again when they are gone", [_world.run_time, _world.difficulty], [at, hard])
+
+
+## The owning client does not count the server's own teleports as mistakes of its prediction.
+func _check_teleports() -> void:
+	_fresh_run()
+	var server := _join(1, "A")
+	var client := Player.new()
+	client.setup(_world, 1, "A", true, false)
+	_world.add_child(client)
+	_reconcile(client, server)
+	server.position += Vector3(3.0, 0.0, 0.0)
+	_reconcile(client, server)
+	_check("a move the client did not foresee is a correction", [client.corrections, client.max_correction > 2.9],
+		[1, true])
+	_world._reset_run()
+	server.position += Vector3(20.0, 0.0, 0.0)
+	_reconcile(client, server)
+	_check("... a new run is not", [client.corrections, client.position], [1, server.position])
+	_kill(server)
+	_reconcile(client, server)
+	_world.revive_player({"kind": "player", "id": 1})
+	server.position += Vector3(20.0, 0.0, 0.0)
+	_reconcile(client, server)
+	_check("... nor is a revival", client.corrections, 1)
+	client.queue_free()
+
+
+func _reconcile(client: Player, server: Player) -> void:
+	var s := server.snapshot()
+	s[7] = 1  # acknowledged input: the first snapshot's placement is not counted anyway
+	client.alive = s[11]
+	client._reconcile(s)
 
 
 # --- Helpers -------------------------------------------------------------------

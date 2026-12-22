@@ -74,6 +74,10 @@ var render_cur := Vector3.ZERO
 ## How far server corrections moved the predicted player (test report).
 var max_correction := 0.0
 var corrections := 0
+## Server: how many times teleport() moved the player, sent with every snapshot.
+var teleports := 0
+## Owning client: the count of the last snapshot taken.
+var _teleports_seen := -1
 
 # Remote client: [time, position, yaw, pitch]
 var snaps: Array = []
@@ -162,6 +166,7 @@ func teleport(pos: Vector3) -> void:
 	render_prev = pos
 	render_cur = pos
 	snaps.clear()
+	teleports += 1
 
 
 # --- Server ----------------------------------------------------------------
@@ -305,7 +310,7 @@ func snapshot() -> Array:
 	for e in effects:
 		fx.append([e, effects[e][1], effects[e][0]])
 	return [peer_id, position, velocity, yaw, pitch, PlayerMotor.pack_state(motor), abilities,
-		last_processed_seq, hp, mana, gold, alive, fx, barrier, waiting]
+		last_processed_seq, hp, mana, gold, alive, fx, barrier, waiting, teleports]
 
 
 # --- Status effects (server) -------------------------------------------------
@@ -468,6 +473,9 @@ func client_tick(delta: float) -> void:
 
 func _reconcile(s: Array) -> void:
 	var acked := int(s[7])
+	# The server moved the player on purpose (a new run, a revival): no prediction could have known.
+	var teleported: bool = s[15] != _teleports_seen
+	_teleports_seen = s[15]
 	while not history.is_empty() and int(history[0][0]) <= acked:
 		history.pop_front()
 	var predicted := position
@@ -483,11 +491,12 @@ func _reconcile(s: Array) -> void:
 		for f in history:
 			_predict(f, NetConst.PHYS_DT)
 		var off := predicted.distance_to(position)
-		if off > 0.05 and acked > 0:
+		if off > 0.05 and acked > 0 and not teleported:
 			corrections += 1
 			max_correction = maxf(max_correction, off)
 	# How far the server's answer moved us from where we had predicted to be.
-	Perf.value("prediction_error_cm", predicted.distance_to(position) * 100.0)
+	if not teleported:
+		Perf.value("prediction_error_cm", predicted.distance_to(position) * 100.0)
 
 
 ## Returns the abilities used.
