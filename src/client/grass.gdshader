@@ -28,6 +28,7 @@ uniform float tip_light = 1.4;
 
 #include "res://src/client/meadow.gdshaderinc"
 #include "res://src/client/painted_light.gdshaderinc"
+#include "res://src/client/view_clearing.gdshaderinc"
 
 varying vec3 blade_color;
 varying vec3 ground_normal;
@@ -67,6 +68,9 @@ void vertex() {
 }
 
 void fragment() {
+	if (in_clearing(VERTEX, FRAGCOORD.xy)) {
+		discard;
+	}
 	ALBEDO = blade_color;
 	// Lit exactly as the ground it stands on, on both faces.
 	NORMAL = normalize((VIEW_MATRIX * vec4(ground_normal, 0.0)).xyz);
