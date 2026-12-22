@@ -131,11 +131,13 @@ func _show_menu() -> void:
 func _on_play(pname: String) -> void:
 	Net.player_name = pname
 	menu.set_status(tr("MENU_STARTING_SERVER"))
-	if not Net.launch_local_server(Net.DEFAULT_PORT):
+	# A port of our own: on the default one an older game's server may be listening, and we would join it.
+	var port := Net.find_free_port()
+	if port < 0 or not Net.launch_local_server(port):
 		menu.set_failure(tr("MENU_CONNECT_FAILED") % "localhost")
 		return
 	await get_tree().create_timer(1.0).timeout
-	_connect("127.0.0.1:%d" % Net.DEFAULT_PORT)
+	_connect("127.0.0.1:%d" % port)
 
 
 func _connect(address: String) -> void:
