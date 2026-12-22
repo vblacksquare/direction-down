@@ -72,6 +72,11 @@ func ready() -> bool:
 	return not _last.is_empty()
 
 
+## Where the polearm was drawn last, in the skeleton's space. Only when ready().
+func pole_pose() -> Transform3D:
+	return _last_global[_pole]
+
+
 func _prepare(sk: Skeleton3D) -> bool:
 	_chest = sk.find_bone("chest")
 	_pole = sk.find_bone("polearm")
