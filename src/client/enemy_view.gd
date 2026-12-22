@@ -226,7 +226,7 @@ func push(b: PackedByteArray, tick: int, now: float) -> void:
 func view_tick(now: float) -> int:
 	if _newest_tick == 0:
 		return 0
-	return _newest_tick + clampi(int((now - _newest_at) / NetConst.PHYS_DT), 0, LagCompensation.MAX_REWIND_TICKS)
+	return _newest_tick + clampi(roundi((now - _newest_at) / NetConst.PHYS_DT), 0, LagCompensation.MAX_REWIND_TICKS)
 
 
 ## A new attack the server counted: its sound where the enemy is.

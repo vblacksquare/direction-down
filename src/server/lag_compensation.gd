@@ -88,7 +88,11 @@ func seen_by(peer: int) -> PackedVector3Array:
 	var p: Player = world.players.get(peer)
 	if not enabled or p == null or p.view_tick <= 0 or _count == 0:
 		return PackedVector3Array()
-	var lag := clampi(world.tick - p.view_tick, 0, plausible_lag(peer, p.input_queue.size()))
+	var claimed := maxi(world.tick - p.view_tick, 0)
+	var lag := mini(claimed, plausible_lag(peer, p.input_queue.size()))
+	# --perf: how old the views are, and the share of them cut short.
+	Perf.value("view_age_ms", claimed / TICKS_PER_MS)
+	Perf.value("view_clamped", float(claimed > lag))
 	return rewind(world.tick - lag, world.tick, world.replicator.intervals(peer))
 
 

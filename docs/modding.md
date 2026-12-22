@@ -384,6 +384,20 @@ Weapons aim the same way; for melee there is `world.melee_targets(player, reach,
 `world.after(seconds, callable)` runs something later in match time (it waits while paused), e.g. when
 an animation lets a projectile go.
 
+### Lag compensation
+
+A player aims at enemies as their client draws them, a little in the past. `aim_ray` and `melee_targets`
+rewind enemies to what that player saw (at most 250 ms), so hit checks work at any ordinary ping with nothing
+for a mod to do:
+
+- in `use`, in `ability.used` and in a `world.after` scheduled from them, `aim_ray` uses the caster's view;
+- anywhere else (a timer of your own, a hook on something else) pass the player:
+  `world.aim_ray(origin, dir, range, {"kind": "player", "id": peer})`, or nothing is rewound;
+- `melee_targets(player, ...)` always uses that player's view.
+
+Only the choice of who was hit looks into the past: damage, death and effects apply to the enemy as it is
+now, and `ref_pos`, `enemies.nearest` (chain lightning, splashes) and projectiles use present positions.
+
 ## Sounds
 
 A sound is one or more files; each time it plays, one of them is picked at random, with a little random
@@ -624,7 +638,7 @@ and may be lost, so use them for effects, not for game state.
 | `ability` | peer id, ability index, position |
 | `arcs` | from, ends (lightning) |
 | `fx` | name, position |
-| `efx` | effect tints of enemies |
+| `efx` | effect tints of enemies: records, from slot, to slot (the range they replace) |
 
 A `both` mod can send its own: `world.push_event(["my_mod_boom", position])` on the server reaches
 `client.event` with `kind == "my_mod_boom"`.
