@@ -109,6 +109,7 @@ func _run() -> void:
 	_check("hovering burst holds the height", _body.position.y, 0.0, 0.01)
 
 	_check_crouch_and_slide()
+	_check_bunny_hop()
 	_check_replay()
 
 
@@ -240,6 +241,33 @@ func _check_crouch_and_slide() -> void:
 	_steps(int(PlayerMotor.SLIDE_REST / DT), Vector2.ZERO)
 	_land(Vector2.ZERO, CROUCH)
 	_check("after a rest a landing slides again", _sliding(), true, 0)
+
+
+## Jumping right on landing gains a little speed each time, up to a limit; a late or crouched jump gains none.
+func _check_bunny_hop() -> void:
+	const SPRINT := NetConst.BTN_SPRINT
+	var run := 5.0 * PlayerMotor.SPRINT_MULT
+	_reset(Vector3.ZERO, _stats_with({}))
+	_steps(60, FORWARD, SPRINT)
+	var speeds: Array = []
+	for i in 8:
+		_land(FORWARD, SPRINT)
+		speeds.append(snappedf(_hspeed(), 0.01))
+	print("         speed at each landing: ", speeds)
+	_check("the first jump gains nothing", speeds[0], run, 0.01)
+	_check("a jump right on landing gains speed", speeds[1] > run + 0.3, true, 0)
+	_check("... each next one more", speeds[2] > speeds[1] + 0.3, true, 0)
+	_check("... but not past the limit", speeds.max() <= run * PlayerMotor.HOP_MAX_MULT, true, 0)
+	_steps(60, FORWARD, SPRINT)
+	_check("staying on the ground goes back to the run", _hspeed(), run, 0.01)
+
+	for case: Array in [["late", 9, SPRINT], ["crouched", 0, SPRINT | NetConst.BTN_CROUCH]]:
+		_reset(Vector3.ZERO, _stats_with({}))
+		_steps(60, FORWARD, SPRINT)
+		_land(FORWARD, SPRINT)
+		_steps(case[1], FORWARD, SPRINT)
+		_steps(1, FORWARD, int(case[2]) | NetConst.BTN_JUMP)
+		_check("a %s jump gains nothing" % case[0], _hspeed() <= run + 0.01, true, 0)
 
 
 ## The owning client replays its inputs from a server state: the replay must end where the

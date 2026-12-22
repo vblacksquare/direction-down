@@ -41,11 +41,17 @@ const CARRY_DRAG := 1.5
 const CARRY_GROUND_DRAG := 12.0
 ## No landing starts a slide this long after the last one ended (two plain jumps in a row).
 const SLIDE_REST := 1.5
+# The bunny hop: a jump right on landing, moving on and not crouched, adds a little speed.
+## A jump this long after landing still counts (one pressed up to JUMP_BUFFER before it does too).
+const HOP_WINDOW := 0.1
+const HOP_GAIN := 1.8
+## Hops speed the body up to this many times its walking or sprinting speed; a faster one keeps its own.
+const HOP_MAX_MULT := 1.4
 ## An enemy's back this much higher than the feet is walked onto; a higher one takes a jump.
 const BACK_STEP := 0.3
 
 const _TIMERS := ["stun_time", "slow_time", "burst_time", "invuln_time", "coyote_time", "jump_buffer", "cap_time",
-	"slide_rest"]
+	"slide_rest", "hop_time"]
 
 
 ## Fresh movement state. Everything movement depends on besides position, velocity and stats lives
@@ -65,6 +71,8 @@ static func new_state() -> Dictionary:
 		"slide_vel": Vector3.ZERO, "slide_push": 0.0, "carry": false,
 		# Time until a landing can start a slide again.
 		"slide_rest": 0.0,
+		# Time left since the landing in which a jump is a bunny hop.
+		"hop_time": 0.0,
 		# Crouched on the ground this frame (see crouching()): the others' clients draw it, weapons stay quiet.
 		"crouching": false,
 	}
@@ -72,7 +80,7 @@ static func new_state() -> Dictionary:
 
 const _REPLICATED := ["grounded", "air_jumps", "coyote_time", "jump_buffer", "stun_time", "slow_mult",
 	"slow_time", "burst_time", "burst_vel", "burst_hover", "burst_wait", "invuln_time", "cap_speed", "cap_time",
-	"slide_vel", "slide_push", "slide_rest", "carry", "crouching", "combo"]
+	"slide_vel", "slide_push", "slide_rest", "hop_time", "carry", "crouching", "combo"]
 
 
 static func pack_state(state: Dictionary) -> Array:
@@ -203,6 +211,12 @@ static func step(body: CharacterBody3D, frame: Array, stats: Dictionary, state: 
 	# A hovering burst (dash) holds the height: a jump pressed during it waits in the buffer.
 	if (pressed or float(state["jump_buffer"]) > 0.0) and not (bursting and state["burst_hover"]):
 		v = _jump(v, pressed, stats, state, grounded)
+		if grounded and v.y > 0.0 and float(state["hop_time"]) > 0.0 and not crouch and slide == Vector3.ZERO \
+				and aim.dot(horizontal) > 0.0:
+			var hop := maxf(minf(horizontal.length() + HOP_GAIN, speed * HOP_MAX_MULT), horizontal.length())
+			v.x *= hop / horizontal.length()
+			v.z *= hop / horizontal.length()
+			state["carry"] = true
 	if bursting:
 		var burst_vel: Vector3 = state["burst_vel"]
 		if winding:
@@ -245,6 +259,7 @@ static func step(body: CharacterBody3D, frame: Array, stats: Dictionary, state: 
 		if slide.length() <= (0.1 if push > 0.0 else speed):
 			slide = Vector3.ZERO
 	if (body.is_on_floor() or on_back) and not grounded:
+		state["hop_time"] = HOP_WINDOW
 		if crouch and fall >= SLIDE_MIN_FALL and float(stats.get("slide", 0.0)) > 0.0 \
 				and float(state["burst_time"]) <= 0.0 and float(state["slide_rest"]) <= 0.0:
 			state["carry"] = false

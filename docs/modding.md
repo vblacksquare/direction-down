@@ -263,7 +263,12 @@ going, speeding up by `SLIDE_ACCEL` per second to the speed it had plus part of 
 `SLIDE_MIN_SPEED` and `SLIDE_MAX_SPEED`. The slide lasts while crouch is held, turns a little with the
 movement keys and fades to the crouching walk. Its speed outlives it: a jump out of it keeps it in the air,
 letting go of crouch runs it out along the ground. After a slide no landing starts another one for
-`SLIDE_REST` seconds (`motor["slide_rest"]` is what is left), so jumping from slide to slide does not pay. `motor["slide_vel"]` is the slide's velocity (zero when not sliding).
+`SLIDE_REST` seconds (`motor["slide_rest"]` is what is left), so jumping from slide to slide does not pay.
+
+A jump within `HOP_WINDOW` seconds of landing (or pressed just before it) while moving and not crouched is a
+bunny hop: it adds `HOP_GAIN` m/s, up to `HOP_MAX_MULT` times the walking or sprinting speed.
+
+`motor["slide_vel"]` is the slide's velocity (zero when not sliding).
 
 ## Abilities
 
