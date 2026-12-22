@@ -243,9 +243,11 @@ func _progress(c: Array, now: float) -> float:
 	return clampf((now - float(c[7])) / float(c[8]), 0.0, 1.0 if _paused else MAX_OVERSHOOT)
 
 
-## Replaces the tinted enemies (EnemyWorld.encode_effects).
-func set_effects(b: PackedByteArray) -> void:
-	_effects.clear()
+## Replaces the tinted enemies of slots [from, to) (EnemyWorld.effect_events).
+func set_effects(b: PackedByteArray, from: int, to: int) -> void:
+	for slot: int in _effects.keys():
+		if slot >= from and slot < to:
+			_effects.erase(slot)
 	for o in range(0, b.size() - 3, 4):
 		_effects[b.decode_u16(o)] = [b[o + 2], b[o + 3]]
 

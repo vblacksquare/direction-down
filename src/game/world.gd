@@ -313,21 +313,24 @@ func _broadcast_snapshot() -> void:
 	var bytes := 0
 	# Tints of enemies under effects travel as an event, 10 times a second.
 	if tick % (NetConst.SNAPSHOT_EVERY * 3) == 0:
-		var fx := enemies.encode_effects()
-		if not fx.is_empty() or _sent_enemy_effects:
-			events.append(["efx", fx])
-		_sent_enemy_effects = not fx.is_empty()
+		var fx := enemies.effect_events()
+		var any := not (fx[0][1] as PackedByteArray).is_empty()
+		if any or _sent_enemy_effects:
+			events.append_array(fx)
+		_sent_enemy_effects = any
+	# Split so that no packet exceeds the MTU: a fragmented one is lost whole.
+	var player_parts := PacketSplit.by_size(pl, PLAYERS_PER_PACKET)
+	var event_parts := PacketSplit.by_size(events, EVENTS_PER_PACKET)
 	for peer in ready_peers:
 		if not _reachable(peer):
 			continue
-		# Split so that no packet exceeds the MTU: a fragmented one is lost whole.
-		for i in range(0, pl.size(), PLAYERS_PER_PACKET):
-			_s_snapshot.rpc_id(peer, tick, run_time, difficulty, pl.slice(i, i + PLAYERS_PER_PACKET))
+		for part in player_parts:
+			_s_snapshot.rpc_id(peer, tick, run_time, difficulty, part)
 		for packet in replicator.packets_for(peer, players[peer], tick):
 			_s_enemies.rpc_id(peer, tick, packet)
 			bytes += packet.size()
-		for i in range(0, events.size(), EVENTS_PER_PACKET):
-			_s_events.rpc_id(peer, events.slice(i, i + EVENTS_PER_PACKET))
+		for part in event_parts:
+			_s_events.rpc_id(peer, part)
 	Perf.value("enemy_bytes_per_client", float(bytes) / ready_peers.size())
 	events.clear()
 	_measure_wire()
@@ -1166,7 +1169,7 @@ func _client_event(e: Array) -> void:
 				hud.toast(tr("HUD_PLAYER_REVIVED") % e[1], Palette.PLAYER_NEON)
 			Sfx.play("player_revived")
 		"efx":
-			enemy_view.set_effects(e[1])
+			enemy_view.set_effects(e[1], e[2], e[3])
 		"arcs":
 			if not is_bot and _fx_roll():
 				Fx.arcs(_fx_root, e[1], e[2])

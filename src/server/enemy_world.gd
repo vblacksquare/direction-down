@@ -65,6 +65,9 @@ const JUMP_SPEED := 2.5
 ## An enemy up to this radius takes a shove in full (knock()).
 const KNOCK_RADIUS := 0.55
 const SHOVED_TIME := 0.3
+## Tinted enemies per "efx" event (4 bytes each), and the slot no enemy reaches (slots are 15 bits).
+const EFFECTS_PER_EVENT := 240
+const MAX_SLOT := 0x8000
 
 var world: World
 var defs: Array[EnemyDef] = []
@@ -876,7 +879,7 @@ func _step_barriers(i: int, dt: float) -> void:
 	has_barrier[i] = left
 
 
-## Tint of affected enemies for clients: u16 slot, u8 generation, u8 effect index.
+## Tint of affected enemies for clients: u16 slot, u8 generation, u8 effect index, by slot.
 func encode_effects() -> PackedByteArray:
 	var b := PackedByteArray()
 	var effect_defs := Effects.defs()
@@ -895,6 +898,24 @@ func encode_effects() -> PackedByteArray:
 		b[o + 3] = best
 		o += 4
 	return b
+
+
+## encode_effects() as events small enough for a packet each: ["efx", records, from slot, to slot]; a client
+## replaces the tints of the slots in that range, so one lost packet keeps only its own range stale.
+func effect_events() -> Array:
+	var b := encode_effects()
+	var out: Array = []
+	var from := 0
+	var o := 0
+	while true:
+		var end := mini(o + EFFECTS_PER_EVENT * 4, b.size())
+		var to := MAX_SLOT if end == b.size() else b.decode_u16(end)
+		out.append(["efx", b.slice(o, end), from, to])
+		if end == b.size():
+			return out
+		o = end
+		from = to
+	return out
 
 
 ## Enemies' backs as one floor for players to stand on (BackField), built once a step when first asked for:
