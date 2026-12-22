@@ -34,8 +34,8 @@ var hidden := false
 var innate := false
 ## Whether a player can drop a copy for others (Pickups.can_drop also keeps back starting weapons).
 var droppable := true
-## Where a player wears it (MountPoints): point names, the first free one is taken; "knee" means both knees. An
-## item without any, or whose places are all taken, goes to the first free point of the body.
+## Where a player wears it (MountPoints): point names, the first free one is taken; "knee" means both knees.
+## An item without any, or whose places are all taken, is not shown on him.
 var mounts: Array = []
 ## Areas of the player's body and weapon it lets sparks rise from ("leg.L", "blade_edge"; see MountPoints), and
 ## their colour (transparent: the rarity's).

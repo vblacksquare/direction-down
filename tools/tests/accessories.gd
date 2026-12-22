@@ -1,13 +1,27 @@
 extends Node
-## The items a hero carries show at their mount points: the points are on the model's bones, each item gets its own
+## The items a hero carries that ask to be shown are at their mount points: the points are on the model's bones, each item gets its own
 ## place and keeps it, and what hangs on the polearm flies with it.
 ## Usage: godot --headless --path . --script res://tools/tests/run.gd -- res://tools/tests/accessories.gd
+
+## The base game shows none of its items, so the test brings its own.
+const SHOWN := {
+	"t_band": {"mounts": ["bracer.L", "forearm_ring.L"]},
+	"t_plate": {"mounts": ["cuirass", "chest"]},
+	"t_boots": {"mounts": ["boot", "heel"]},
+	"t_blade": {"mounts": ["blade_back", "blade_ring"]},
+	"t_sparks": {"particles": ["blade_edge"]},
+	"t_hidden": {"mounts": ["neck"], "hidden": true},
+}
 
 var _failed := 0
 
 
 func _ready() -> void:
 	Mods.load_all("client")
+	_check("no item of the base game is shown", Content.items.values().filter(Accessories.wearable).map(
+		func(d: ItemDef) -> String: return d.id), [])
+	for id: String in SHOWN:
+		Content.items[id] = ItemDef.new({"id": id}.merged(SHOWN[id]))
 	var hero := Models.player(Palette.solid(Color.RED), Palette.solid(Color.CYAN))
 	add_child(hero)
 	var sk := hero.find_children("*", "Skeleton3D", true, false)[0] as Skeleton3D
@@ -52,19 +66,13 @@ func _check_items(points: MountPoints) -> void:
 			_check("%s: %s is a point" % [def.id, name], points.choices(name).is_empty(), false)
 		for name: String in def.particles:
 			_check("%s: %s is an area" % [def.id, name], points.zones(name).is_empty(), false)
-	# All at once: nobody's place is taken by another, so each card has the first it asks for.
-	var cards := Content.items.values().filter(func(d: ItemDef) -> bool: return not d.mounts.is_empty())
-	var all := points.assign(cards.map(func(d: ItemDef) -> String: return d.id))
-	_check("the cards do not fight for places", cards.filter(func(d: ItemDef) -> bool:
-		return all[d.id] != points.choices(d.mounts[0])[0]).map(func(d: ItemDef) -> String: return d.id), [])
-	var first := points.assign(["nanobots", "armor_plate"])
-	_check("an item takes its place", first["nanobots"][0].id, "bracer.L")
-	var more := points.assign(["jump_implant", "nanobots", "armor_plate", "unknown"], first)
-	_check("a new item moves no other", more["armor_plate"], first["armor_plate"])
-	_check("a pair takes both", more["jump_implant"].map(func(p: MountPoints.Point) -> String: return p.id),
+	var first := points.assign(["t_band", "t_plate"])
+	_check("an item takes its place", first["t_band"][0].id, "bracer.L")
+	var more := points.assign(["t_boots", "t_band", "t_plate", "armor_plate", "unknown"], first)
+	_check("a new item moves no other", more["t_plate"], first["t_plate"])
+	_check("a pair takes both", more["t_boots"].map(func(p: MountPoints.Point) -> String: return p.id),
 		["boot.L", "boot.R"])
-	_check("one with no place of its own goes anywhere free", more["unknown"].size(), 1)
-	var many := range(400).map(func(i: int) -> String: return "x%d" % i)
+	_check("one with no place of its own is not shown", more.has("armor_plate") or more.has("unknown"), false)
 	_check("a row of rings on each thigh", points.choices("thigh_ring.L").size(), 15)
 	for i in 3:
 		Content.items["ring%d" % i] = ItemDef.new({"id": "ring%d" % i, "mounts": ["thigh_ring.L"]})
@@ -72,21 +80,23 @@ func _check_items(points: MountPoints) -> void:
 	_check("rings take the next place in the row", rings.values().map(func(at: Array) -> String: return at[0].id),
 		["thigh_ring_01.L", "thigh_ring_02.L", "thigh_ring_03.L"])
 	for i in 3:
+		(Content.items["ring%d" % i] as ItemDef).mounts = ["neck"]
+	_check("one whose place is taken is not shown", points.assign(["ring0", "ring1"]).keys(), ["ring0"])
+	for i in 3:
 		Content.items.erase("ring%d" % i)
-	_check("no more than there are points", points.assign(many).size(),
-		points.points.values().filter(func(p: MountPoints.Point) -> bool: return p.kind != MountPoints.SHELL).size())
 
 
 func _check_view(sk: Skeleton3D) -> void:
 	var worn := Accessories.attach(sk, Models.PLAYER)
-	worn.show_items({"nanobots": 2, "leech_filter": 1, "spear": 1, "skill_dash": 1})
-	_check("weapons and hidden items are not worn", worn.placed.keys(), ["nanobots", "leech_filter"])
+	worn.show_items({"t_band": 2, "t_blade": 1, "t_sparks": 1, "t_hidden": 1, "jump_implant": 1, "spear": 1})
+	_check("only items that ask for it are worn", worn.placed.keys(), ["t_band", "t_blade"])
+	_check("... or spark", worn.sparks.keys(), ["t_sparks"])
 	var copies := worn.weapon_copies()
 	_check("the thrown polearm takes its own along", copies.size(), 1)
 	for c in copies:
 		c.free()
-	worn.show_items({"nanobots": 1})
-	_check("a lost item is gone", worn.placed.keys(), ["nanobots"])
+	worn.show_items({"t_band": 1})
+	_check("a lost item is gone", worn.placed.keys(), ["t_band"])
 	_check("... from the polearm too", worn.weapon_copies().size(), 0)
 
 
@@ -159,9 +169,9 @@ func _check_player() -> void:
 	p.visible = false
 	world.add_child(p)
 	p._build_visual()
-	p.items = {"armor_plate": 1, "blood_circuit": 1}
+	p.items = {"t_plate": 1, "jump_implant": 1}
 	p.recompute_stats()
-	_check("a player wears his items", p.accessories.placed.keys(), ["armor_plate", "blood_circuit"])
+	_check("a player wears the item that shows", p.accessories.placed.keys(), ["t_plate"])
 
 
 func _check(what: String, got: Variant, want: Variant) -> void:

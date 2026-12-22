@@ -625,8 +625,9 @@ on an ability says what its "show" button makes the hero do: `"attack"` (the def
 
 ## Accessories
 
-The items a player carries are seen on the hero, as placeholders in the colour of their rarity: a band round a limb,
-a plate on the body or the polearm, or a piece of armour over the body. `mounts` on an item lists where it may go;
+An item shows on the hero only if it asks to, with `mounts` or `particles`; none of the base game's do. It is a
+placeholder in the colour of its rarity: a band round a limb, a plate on the body or the polearm, or a piece of
+armour over the body. `mounts` lists where it may go;
 the first free place is taken, and a name without its side takes both (`"knee_pad"` is `knee_pad.L` and
 `knee_pad.R`). `particles` lists the areas sparks rise from while it is carried:
 
@@ -637,9 +638,7 @@ api.item({"id": "my_fire", "rarity": "red", "mounts": ["guard"], "particles": ["
 	"particle_color": Color(1.0, 0.4, 0.1)})  # without a colour: the rarity's
 ```
 
-An item without `mounts`, or whose places are all taken, goes to the first free point (never to an armour slot).
-Hidden items are not shown, nor are items with `"chest_allowed": false` (weapons) unless they have `mounts`. Copies
-share one placeholder.
+An item whose places are all taken is not shown, nor are hidden items. Copies share one placeholder.
 
 Armour slots (`*`: also `.L` and `.R`): `helmet`, `mask`, `gorget`, `cuirass`, `cloak`, `belt`, `trousers`, `pauldron`*,
 `rerebrace`*, `elbow_pad`*, `bracer`*, `glove`*, `thigh_guard`*, `knee_pad`*, `greave`*, `boot`*.

@@ -43,7 +43,7 @@ class Zone:
 var areas: Dictionary = {}
 var _armor_path := ""
 var _armor: MeshLibrary
-## Point id -> Point, in the file's order, which is also the order accessories without a place of their own fill.
+## Point id -> Point, in the file's order.
 var points: Dictionary = {}
 
 static var _cache: Dictionary = {}
@@ -105,8 +105,8 @@ func armor_mesh(id: String) -> Mesh:
 
 
 ## Gives every item its points: item id -> Array[Point]. An item takes the first of its ItemDef.mounts that is
-## free, else the first free point of all but the armour slots; one that finds none is left out. Items that keep what they hold in
-## `before` (an earlier result) stay where they are, so a new item never moves the others.
+## free; one that names none, or finds none free, is left out. Items that keep what they hold in `before`
+## (an earlier result) stay where they are, so a new item never moves the others.
 func assign(item_ids: Array, before: Dictionary = {}) -> Dictionary:
 	var out := {}
 	var taken := {}
@@ -119,7 +119,6 @@ func assign(item_ids: Array, before: Dictionary = {}) -> Dictionary:
 	for item_id: String in item_ids:
 		if before.has(item_id):
 			take.call(item_id, before[item_id])
-	# Items with places of their own choose before the ones that go anywhere.
 	for item_id: String in item_ids:
 		var def: ItemDef = Content.items.get(item_id)
 		if out.has(item_id) or def == null:
@@ -130,14 +129,6 @@ func assign(item_ids: Array, before: Dictionary = {}) -> Dictionary:
 					take.call(item_id, places)
 					break
 			if out.has(item_id):
-				break
-	for item_id: String in item_ids:
-		if out.has(item_id):
-			continue
-		for id: String in points:
-			if not taken.has(id) and (points[id] as Point).kind != SHELL:
-				var one: Array[Point] = [points[id]]
-				take.call(item_id, one)
 				break
 	return out
 
