@@ -1,36 +1,29 @@
 class_name Minimap
 extends Control
-## The round map under the difficulty strip: the ground round the local player, turned so that the way he
-## looks is up. Players, closed chests, the cannon target and enemies are on it. A few enemies are dots;
-## where they crowd together the dots melt into one glowing zone (EnemyField). Players and the target are
-## kept on the rim when they are further away than the map reaches.
+## The square map glued under the difficulty plate, after the minimap mods of Risk of Rain 2: a see-through dark
+## panel without terrain, only marks on it. The local player is a white dot in the middle and the way he looks
+## is up. Other players, closed chests, the cannon target and enemies are marked. A few enemies are dots; where
+## they crowd together the dots melt into one glowing zone (EnemyField). Players and the target are kept at
+## the edge when they are further away than the map reaches.
 
-## Diameter on screen (HUD pixels) and the distance from the centre to the rim (metres).
-const DIAMETER := 200.0
+## Side on screen (HUD pixels; the difficulty plate is as wide) and the distance from the middle to an edge
+## (metres).
+const SIDE := 234.0
 const RANGE := 70.0
-const SCALE := DIAMETER * 0.5 / RANGE
+const SCALE := SIDE * 0.5 / RANGE
 ## The enemy layer is rebuilt this often; it still moves and turns with the player every frame.
 const ENEMY_INTERVAL := 1.0 / 15.0
-## Metres per pixel of the ground picture.
-const GROUND_STEP := 2
-## Points of the circle the ground and the zones are drawn on.
-const CIRCLE_POINTS := 64
 const DOT_SIZE := 5.0
 
 const ENEMY := Color(1.0, 0.27, 0.2)
-const BACK := Color(0.02, 0.03, 0.08, 0.72)
-const RIM := Color(1, 1, 1, 0.35)
-const LAND_LOW := Color(0.13, 0.17, 0.2)
-const LAND_HIGH := Color(0.36, 0.42, 0.45)
-const WATER := Color(0.12, 0.36, 0.6)
-const BUILDING := Color(0.58, 0.61, 0.66)
-const OUTSIDE := Color(0.05, 0.04, 0.07)
-const GROUND_ALPHA := 0.85
+const BACK := Color(0.02, 0.03, 0.09, 0.55)
+const MARK_EDGE := Color(0, 0, 0, 0.75)
+## A chest's silhouette round its middle: the lid, then the body with a notch for the lock.
+const CHEST_PARTS: Array[Rect2] = [
+	Rect2(-6, -5, 12, 3.5), Rect2(-6, -0.5, 4.5, 5), Rect2(1.5, -0.5, 4.5, 5), Rect2(-1.5, 1.5, 3, 3),
+]
 
 var world: World
-var _layout: LevelGenerator.Layout
-var _ground: ImageTexture
-var _ground_side := 0
 var _field := EnemyField.new()
 ## Enemies in reach, (x, z), as of the last rebuild.
 var _points := PackedVector2Array()
@@ -40,7 +33,6 @@ var _center := Vector2.ZERO
 var _yaw := 0.0
 var _dots: Control
 var _icons: Control
-var _circle := PackedVector2Array()
 
 static var _dot: ImageTexture
 
@@ -49,15 +41,15 @@ static var _dot: ImageTexture
 ## out between the four nearest cells and the grid is blurred, so the crowding changes smoothly as enemies
 ## and the player move and nothing on the map flickers.
 class EnemyField:
-	## Cell side, metres, and cells on a side: covers the map's range with room for the blur.
-	const CELL := 4.0
-	const SIDE := 44
+	## Cell side, metres, and cells on a side: covers the map's corners with room for the blur.
+	const CELL := 5.0
+	const SIDE := 46
 	## The zone picture has this many pixels per cell, so that zones are round, not boxy.
 	const SMOOTH := 3
-	## Crowding is about the number of enemies within a 10 x 10 m square. Below ZONE_FROM an enemy is a dot,
+	## Crowding is about the number of enemies within a 13 x 13 m square. Below ZONE_FROM an enemy is a dot,
 	## above ZONE_FULL only the zone is left, in between they cross-fade.
-	const ZONE_FROM := 3.0
-	const ZONE_FULL := 8.0
+	const ZONE_FROM := 4.0
+	const ZONE_FULL := 10.0
 	## The zone's opacity at ZONE_FULL and in a horde of ZONE_HORDE.
 	const ZONE_ALPHA := 0.45
 	const HORDE_ALPHA := 0.8
@@ -135,10 +127,9 @@ class EnemyField:
 
 func _init() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
-	custom_minimum_size = Vector2(DIAMETER, DIAMETER)
+	custom_minimum_size = Vector2(SIDE, SIDE)
+	clip_contents = true
 	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
-	for i in CIRCLE_POINTS:
-		_circle.append(Vector2.from_angle(TAU * i / CIRCLE_POINTS) * DIAMETER * 0.5)
 	# Drawn in world metres; its transform follows the player, so the dots need no redraw to move.
 	_dots = Control.new()
 	_dots.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -152,14 +143,9 @@ func _init() -> void:
 
 func _process(delta: float) -> void:
 	var p := world.local_player if world else null
-	visible = p != null and world.level.layout != null
+	visible = p != null
 	if not visible:
 		return
-	if _layout != world.level.layout:
-		_layout = world.level.layout
-		var img := ground_image(world.level)
-		_ground_side = img.get_width()
-		_ground = ImageTexture.create_from_image(img)
 	_center = Vector2(p.position.x, p.position.z)
 	_yaw = p.yaw
 	_enemy_wait -= delta
@@ -181,48 +167,16 @@ static func to_map(at: Vector2, center: Vector2, yaw: float) -> Vector2:
 	return (at - center).rotated(yaw) * SCALE
 
 
-## `offset` moved onto the rim (`margin` pixels inside it) if it lies further out.
-static func on_rim(offset: Vector2, margin: float) -> Vector2:
-	return offset.limit_length(DIAMETER * 0.5 - margin)
-
-
-## The whole generated world from above, north (-z) up, a pixel per GROUND_STEP metres: the ground lighter the
-## higher it is and shaded by its slope, water, buildings and rocks; dark past the border of the map.
-static func ground_image(level: Level) -> Image:
-	var layout := level.layout
-	var n := layout.samples()
-	var half := layout.outer_half()
-	var side := (n - 1) / GROUND_STEP + 1
-	var img := Image.create(side, side, false, Image.FORMAT_RGBA8)
-	var t := layout.terrain
-	for j in side:
-		var gz := j * GROUND_STEP
-		for i in side:
-			var gx := i * GROUND_STEP
-			var k := gz * n + gx
-			var x := gx - half
-			var z := gz - half
-			var h := t[k]
-			var c: Color
-			if layout.water[k] > LevelGenerator.WATER_NONE and h < layout.water[k] - 0.03:
-				c = WATER
-			elif gx < n - 1 and gz < n - 1 and level.height_at(x, z) > h + 1.2:
-				c = BUILDING
-			else:
-				c = LAND_LOW.lerp(LAND_HIGH, clampf(h / 16.0 + 0.5, 0.0, 1.0))
-				# Lit from the top left.
-				var slope := t[mini(gz + 1, n - 1) * n + gx] + t[gz * n + mini(gx + 1, n - 1)] - 2.0 * h
-				c = c.lightened(clampf(slope * 0.25, 0.0, 0.3)) if slope > 0.0 else c.darkened(clampf(-slope * 0.25, 0.0, 0.4))
-			if maxf(absf(x), absf(z)) > level.map_half:
-				c = c.lerp(OUTSIDE, 0.8)
-			img.set_pixel(i, j, Color(c, GROUND_ALPHA))
-	return img
+## `offset` brought back towards the middle until it is `margin` pixels inside the edge, if it lies further out.
+static func at_edge(offset: Vector2, margin: float) -> Vector2:
+	var most := SIDE * 0.5 - margin
+	return offset * minf(most / maxf(maxf(absf(offset.x), absf(offset.y)), 0.001), 1.0)
 
 
 func _update_enemies() -> void:
 	var points := PackedVector2Array()
 	if world.enemy_view:
-		var reach := RANGE + EnemyField.CELL * 2.0
+		var reach := RANGE * sqrt(2.0) + EnemyField.CELL * 2.0
 		for e: Array in world.enemy_view.cur.values():
 			var at := Vector2(e[2].x, e[2].z)
 			if at.distance_squared_to(_center) < reach * reach:
@@ -238,30 +192,22 @@ func _update_enemies() -> void:
 
 
 func _draw() -> void:
-	var middle := size * 0.5
-	var outline := PackedVector2Array()
-	var ground_uv := PackedVector2Array()
-	var zone_uv := PackedVector2Array()
-	var half := _layout.outer_half() if _layout else 0.0
-	for c in _circle:
-		outline.append(middle + c)
-		var at := _center + c.rotated(-_yaw) / SCALE
-		ground_uv.append(((at + Vector2(half, half)) / GROUND_STEP + Vector2(0.5, 0.5)) / maxf(_ground_side, 1.0))
-		zone_uv.append(((at - _field.origin) / EnemyField.CELL + Vector2(0.5, 0.5)) / EnemyField.SIDE)
-	draw_colored_polygon(outline, BACK)
-	if _ground:
-		draw_colored_polygon(outline, Color.WHITE, ground_uv, _ground)
-	if _zones:
-		draw_colored_polygon(outline, Color.WHITE, zone_uv, _zones)
+	var rect := Rect2(Vector2.ZERO, size)
+	draw_rect(rect, BACK)
+	if _zones == null:
+		return
+	var corners := PackedVector2Array([rect.position, Vector2(rect.end.x, 0), rect.end, Vector2(0, rect.end.y)])
+	var uv := PackedVector2Array()
+	for c in corners:
+		var at := _center + (c - size * 0.5).rotated(-_yaw) / SCALE
+		uv.append(((at - _field.origin) / EnemyField.CELL + Vector2(0.5, 0.5)) / EnemyField.SIDE)
+	draw_colored_polygon(corners, Color.WHITE, uv, _zones)
 
 
 func _draw_dots() -> void:
 	var tex := _dot_texture()
 	var s := Vector2.ONE * DOT_SIZE / SCALE
-	var reach := RANGE - DOT_SIZE * 0.5 / SCALE
 	for at in _points:
-		if at.distance_squared_to(_center) > reach * reach:
-			continue
 		var alpha := EnemyField.dot_alpha(_field.crowding(at))
 		if alpha > 0.02:
 			_dots.draw_texture_rect(tex, Rect2(at - s * 0.5, s), false, Color(ENEMY, alpha))
@@ -270,41 +216,38 @@ func _draw_dots() -> void:
 func _draw_icons() -> void:
 	if world == null or world.local_player == null:
 		return
-	var r := DIAMETER * 0.5
-	_icons.draw_arc(Vector2.ZERO, r, 0.0, TAU, CIRCLE_POINTS, RIM, 1.5, true)
 	for c: Dictionary in world.chests.values():
 		if c.opened:
 			continue
 		var at := to_map(Vector2(c.pos.x, c.pos.z), _center, _yaw)
-		if at.length() < r - 5.0:
+		if maxf(absf(at.x), absf(at.y)) < SIDE * 0.5 - 6.0:
 			_draw_chest(at)
 	if world.level.target_rect.has_area():
-		_draw_target(on_rim(to_map(world.level.target_rect.get_center(), _center, _yaw), 9.0))
+		_draw_target(at_edge(to_map(world.level.target_rect.get_center(), _center, _yaw), 9.0))
 	for p: Player in world.players.values():
 		if p != world.local_player:
-			var at := on_rim(to_map(Vector2(p.position.x, p.position.z), _center, _yaw), 7.0)
-			_draw_player(at, _yaw - p.yaw, Palette.PLAYER_NEON, p.alive)
+			var at := at_edge(to_map(Vector2(p.position.x, p.position.z), _center, _yaw), 7.0)
+			_draw_player(at, Palette.PLAYER_NEON, p.alive)
 	# The local player is always in the middle, looking up.
-	_draw_player(Vector2.ZERO, 0.0, Color.WHITE, world.local_player.alive)
+	_draw_player(Vector2.ZERO, Color.WHITE, world.local_player.alive)
 
 
-## An arrow the way the player looks; a cross where he lies dead.
-func _draw_player(at: Vector2, angle: float, color: Color, alive: bool) -> void:
+## A dot; a cross where he lies dead.
+func _draw_player(at: Vector2, color: Color, alive: bool) -> void:
 	if not alive:
 		for d: Vector2 in [Vector2(4, 4), Vector2(4, -4)]:
 			_icons.draw_line(at - d, at + d, Color(0, 0, 0, 0.6), 4.0)
 			_icons.draw_line(at - d, at + d, Color(color, 0.7), 2.0)
 		return
-	var shape := PackedVector2Array([Vector2(0, -7), Vector2(5, 5), Vector2(0, 2.5), Vector2(-5, 5)])
-	var points := Transform2D(angle, at) * shape
-	_icons.draw_colored_polygon(points, color)
-	points.append(points[0])
-	_icons.draw_polyline(points, Color(0, 0, 0, 0.7), 1.0, true)
+	_icons.draw_circle(at, 5.5, MARK_EDGE, true, -1.0, true)
+	_icons.draw_circle(at, 4.5, color, true, -1.0, true)
 
 
 func _draw_chest(at: Vector2) -> void:
-	_icons.draw_rect(Rect2(at - Vector2(4, 3), Vector2(8, 6)), Color(0, 0, 0, 0.7))
-	_icons.draw_rect(Rect2(at - Vector2(3, 2), Vector2(6, 4)), HudStyle.GOLD)
+	for part in CHEST_PARTS:
+		_icons.draw_rect(Rect2(at + part.position, part.size).grow(1.0), MARK_EDGE)
+	for part in CHEST_PARTS:
+		_icons.draw_rect(Rect2(at + part.position, part.size), HudStyle.GOLD)
 
 
 func _draw_target(at: Vector2) -> void:

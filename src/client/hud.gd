@@ -87,13 +87,13 @@ func _ready() -> void:
 	_items_strip.add_child(_items_box)
 	_items_strip.visible = false
 
-	# Top right: run time and difficulty, the minimap under them.
+	# Top right: run time and difficulty, the minimap glued under them, equally wide.
 	var right := VBoxContainer.new()
-	right.add_theme_constant_override("separation", 12)
+	right.add_theme_constant_override("separation", 2)
 	right.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_pin(right, Control.PRESET_TOP_RIGHT, Vector2(-20, 18), Control.GROW_DIRECTION_BEGIN)
 	root.add_child(right)
-	var timer_strip := GlassPanel.make(GlassPanel.Fade.LEFT, 0.7, Vector4(70, 6, 12, 10))
+	var timer_strip := GlassPanel.make(GlassPanel.Fade.NONE, 0.7, Vector4(12, 6, 12, 10))
 	right.add_child(timer_strip)
 	var timer_box := VBoxContainer.new()
 	timer_box.add_theme_constant_override("separation", 2)
@@ -109,7 +109,6 @@ func _ready() -> void:
 	_difficulty_bar.size_flags_horizontal = Control.SIZE_SHRINK_END
 	timer_box.add_child(_difficulty_bar)
 	_minimap = Minimap.new()
-	_minimap.size_flags_horizontal = Control.SIZE_SHRINK_END
 	right.add_child(_minimap)
 	_calm.assign([_gold_label, _items_strip, timer_strip])
 

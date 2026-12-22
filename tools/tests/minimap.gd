@@ -1,6 +1,5 @@
 extends Node
-## Minimap checks: which way things lie on it, when a crowd of enemies becomes a zone, the ground picture
-## of a real level, and that the HUD draws it all from a client-side World without script errors.
+## Minimap checks: which way things lie on it, when a crowd of enemies becomes a zone, and that the HUD draws it all from a client-side World without script errors.
 ## Exits with code 1 if a check fails.
 ##
 ## Usage: godot --headless --path . --script res://tools/tests/run.gd -- res://tools/tests/minimap.gd
@@ -25,7 +24,6 @@ func _ready() -> void:
 	_world.enemy_view = EnemyView.new()
 	_world.add_child(_world.enemy_view)
 	_world.enemy_view.setup(false, _world.level)
-	_check_ground()
 	_world.local_player = _player(1, Vector3(10.0, 0.0, 5.0))
 	_player(2, Vector3(300.0, 0.0, 0.0))
 	_player(3, Vector3(12.0, 0.0, 0.0)).alive = false
@@ -52,7 +50,9 @@ func _process(_delta: float) -> void:
 	var strip: Control = _world.hud._difficulty_bar
 	_check("the map is under the difficulty bar",
 		map.get_global_rect().position.y >= strip.get_global_rect().end.y, true)
-	_check("... at its full size", map.size, Vector2.ONE * Minimap.DIAMETER)
+	_check("... square", map.size, Vector2.ONE * Minimap.SIDE)
+	var plate: Control = strip.get_parent().get_parent()
+	_check("... as wide as the difficulty plate", [map.global_position.x, map.size.x], [plate.global_position.x, plate.size.x])
 	print("[test] minimap: %s" % ("ok" if _failed == 0 else "%d failed" % _failed))
 	get_tree().quit(1 if _failed > 0 else 0)
 
@@ -67,8 +67,9 @@ func _check_directions() -> void:
 		var side := Minimap.to_map(center + Vector2(right.x, right.z) * 10.0, center, yaw)
 		_check("ahead is up at yaw %.1f" % yaw, ahead.is_equal_approx(Vector2(0, -10.0 * Minimap.SCALE)), true)
 		_check("right is right at yaw %.1f" % yaw, side.is_equal_approx(Vector2(10.0 * Minimap.SCALE, 0)), true)
-	_check("something far away stays on the rim",
-		is_equal_approx(Minimap.on_rim(Vector2(900, 0), 7.0).x, Minimap.DIAMETER * 0.5 - 7.0), true)
+	_check("something far away stays at the edge",
+		Minimap.at_edge(Vector2(900, -450), 7.0).is_equal_approx(Vector2(110, -55)), true)
+	_check("something near stays where it is", Minimap.at_edge(Vector2(30, 40), 7.0), Vector2(30, 40))
 
 
 func _check_zones() -> void:
@@ -88,25 +89,6 @@ func _check_zones() -> void:
 	_check("the zone stays put when the player moves", is_equal_approx(field.crowding(Vector2(3, 2)), before), true)
 	field.build(PackedVector2Array([Vector2(5000, 0)]), Vector2.ZERO)
 	_check("an enemy off the grid is ignored", field.crowding(Vector2(5000, 0)), 0.0)
-
-
-func _check_ground() -> void:
-	var level := _world.level
-	var img := Minimap.ground_image(level)
-	_check("the ground picture covers the world", img.get_width(), int(level.outer_half * 2.0) / Minimap.GROUND_STEP + 1)
-	var wet := 0
-	var wrong := 0
-	for j in range(0, img.get_height(), 3):
-		for i in range(0, img.get_width(), 3):
-			var x := i * Minimap.GROUND_STEP - level.outer_half
-			var z := j * Minimap.GROUND_STEP - level.outer_half
-			if maxf(absf(x), absf(z)) < level.map_half and level.is_water(x, z):
-				wet += 1
-				var c := img.get_pixel(i, j)
-				if absf(c.b - Minimap.WATER.b) > 0.02:
-					wrong += 1
-	_check("the level has water to check", wet > 0, true)
-	_check("water is drawn where it is", wrong, 0)
 
 
 func _player(peer: int, at: Vector3) -> Player:
