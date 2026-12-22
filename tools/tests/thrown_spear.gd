@@ -39,7 +39,9 @@ func _physics_process(_delta: float) -> void:
 	_check_prediction()
 	_check_run()
 	_check_lost()
+	_check_pierce_events()
 	_check_view()
+	_check_liquid()
 	_check_poses()
 	print("[test] thrown_spear: %s" % ("ok" if _failed == 0 else "%d failed" % _failed))
 	get_tree().quit(1 if _failed > 0 else 0)
@@ -107,6 +109,61 @@ func _check_straight() -> void:
 			off < 0.1 and flown > 10.0, true)
 		_world.enemies.clear()
 		_world.thrown.clear()
+
+
+## Everybody is told of each body it goes through, at its near side, and of the one it stays in.
+func _check_pierce_events() -> void:
+	var p := _player(40)
+	p.position = SKY
+	_enemy(p, 6.0, 1.0)
+	_enemy(p, 9.0, 1.0)
+	var tough := _enemy(p, 12.0, 1000.0)
+	var told: Array = []
+	_world.ready_peers[1] = true  # nobody listening, nothing is told
+	_tick(p, ["spear_throw"])
+	for i in 60:
+		_world.events.clear()
+		_tick(p, [])
+		for e: Array in _world.events:
+			if e[0] in ["pierce", "stick"]:
+				told.append(e)
+	_world.ready_peers.clear()
+	_check("two are gone through, the third keeps it", told.map(func(e: Array) -> String: return e[0]),
+		["pierce", "pierce", "stick"])
+	if told.size() == 3:
+		var near: float = SKY.z - (told[0][2] as Vector3).z
+		_check("shown on the near side of the body (%.2f m)" % near, near < 6.0 and near > 4.5, true)
+		_check("it stays in the one that lives", told[2][4], _world.encode_ref({"kind": "enemy", "id": tough}))
+	_world.enemies.clear()
+	_world.thrown.clear()
+
+
+## The liquid it trails and what splashes off a body.
+func _check_liquid() -> void:
+	var trail := GhostTrail.new()
+	_world.add_child(trail)
+	for i in 30:
+		trail.follow(Transform3D(Basis.IDENTITY, SKY + Vector3.FORWARD * i * 38.0 * DT), 1.5)
+		trail.advance(DT)
+	var length: float = trail._points[-1][1] - trail._points[0][1]
+	_check("the trail is as long as it lives (%.1f m)" % length, absf(length - GhostTrail.LIFE * 38.0) < 1.0, true)
+	_check("it begins at the blade", (trail._points[-1][0] as Vector3).distance_to(SKY + Vector3(0.0, 1.5, -29 * 38.0 * DT)) < 0.01, true)
+	var over := false
+	var left := 0.0
+	while not over and left < 2.0:
+		over = trail.advance(DT)
+		left += DT
+	_check("soon after the flight it is gone (%.2f s)" % left, left < 0.4, true)
+	trail.free()
+	var splash := GhostSplash.burst(_world, SKY, Vector3.FORWARD)
+	var look := splash.material_override as ShaderMaterial
+	_check("nothing has splashed yet", float(look.get_shader_parameter("thrown")), 0.0)
+	splash._process(GhostSplash.RUN)
+	_check("then all of it has", float(look.get_shader_parameter("thrown")) > 0.99, true)
+	splash._process(GhostSplash.HOLD + GhostSplash.DRY)
+	_check("it dries up", float(look.get_shader_parameter("dry")) > 0.99, true)
+	splash._process(GhostLightning.DROPS_TIME)
+	_check("and is gone", splash.is_queued_for_deletion(), true)
 
 
 ## Into the ground, from where a player really stands.

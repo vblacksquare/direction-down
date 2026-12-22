@@ -7,8 +7,9 @@ extends RefCounted
 ## Nothing here decides when the player can throw again: the magazine and its times are WeaponDef's, which the owning
 ## client runs too.
 ##
-## Clients get a "throw" event at launch and a "stick" event where it landed (ThrownView); the way back they see from
-## the reload itself. The hooks are those of every projectile (ProjectileHooks).
+## Clients get a "throw" event at launch, a "pierce" event for every body it hits and flies on from, and a "stick"
+## event where it landed (ThrownView); the way back they see from the reload itself.
+## The hooks are those of every projectile (ProjectileHooks).
 
 ## How far along the aim a target is looked for, metres.
 const AIM_RANGE := 70.0
@@ -16,6 +17,8 @@ const AIM_RANGE := 70.0
 const RECALL := 0.6
 ## A weapon that a hook sends on from a wall starts this far off it, metres.
 const OFF_WALL := 0.05
+## From a player's middle to where a hit on them is shown, metres.
+const PLAYER_RADIUS := 0.35
 
 var world: World
 ## Peer id -> Array of Flight: in the air, and stuck somewhere.
@@ -218,9 +221,12 @@ func _move(p: Player, f: Flight, dt: float) -> void:
 		var ctx := _touch(p, f, at, body, ProjectileHooks.body_normal(world, body, at, f.vel))
 		if not _flying(p.peer_id, f):
 			return
+		var skin := at - dir * _radius(body)  # asked before the hit: a kill gives up the enemy's slot
 		var hit: Dictionary = {} if ctx.cancel else f.on_hit.call(body, dir)
 		if not _flying(p.peer_id, f):
 			return  # the hit ended the run
+		if not hit.is_empty() and not hit.evaded and (hit.killed or ctx.fly_on):
+			world.push_event(["pierce", p.peer_id, skin, dir])
 		if ctx.fly_on:
 			if _deflect(f, ctx, at):
 				return
@@ -246,6 +252,11 @@ func _touch(p: Player, f: Flight, at: Vector3, body: Dictionary, normal: Vector3
 	ctx.merge({"target": body if not body.is_empty() else {"kind": "none", "id": 0}, "position": at,
 		"velocity": f.vel, "damage": 0.0, "splash": 0.0, "normal": normal, "fly_on": false})
 	return Hooks.emit("projectile.hit", ctx)
+
+
+## How far a body's surface is from its middle, metres.
+func _radius(body: Dictionary) -> float:
+	return world.enemies.defs[world.enemies.etype[body.id]].radius if body.kind == "enemy" else PLAYER_RADIUS
 
 
 ## Sends the weapon on from a hit as the handlers wanted. True if they changed its way.

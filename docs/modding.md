@@ -1133,6 +1133,7 @@ and may be lost, so use them for effects, not for game state.
 | `pellets` | peer id, from, ends (a shotgun's shot) |
 | `beam` | peer id, ability index, end: one pulse of a beam |
 | `throw` | peer id, type index, position, velocity: a throwing weapon left the hand |
+| `pierce` | peer id, position, direction (a thrown weapon hit a body and flies on) |
 | `stick` | peer id, position, direction, body (`World.encode_ref`), whether it fell out of the air |
 | `unthrow` | peer id, position: a throw was cancelled |
 | `knife` | peer id |

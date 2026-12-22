@@ -1427,6 +1427,9 @@ func _client_event(e: Array) -> void:
 		"stick":
 			if thrown_view:
 				thrown_view.stick(e[1], e[2], e[3], e[4], e[5])
+		"pierce":
+			if thrown_view:
+				thrown_view.pierce(e[2], e[3])
 		"unthrow":
 			if thrown_view:
 				thrown_view.unthrow(e[1], e[2])
@@ -1595,6 +1598,11 @@ func fx_throw(p: Player, projectile_id: String) -> void:
 	var origin := PlayerMotor.aim_origin(p.position, p.yaw)
 	var end := enemy_view.ray_end(origin, fx_aim_end(p, ThrownWeapons.AIM_RANGE))
 	thrown_view.launch(p, def, origin, ThrownWeapons.launch_velocity(origin, end, def))
+
+
+## Client: ghostly liquid splashes off a body hit at `at` by something going along `dir`. Null if it is not shown.
+func fx_splash(at: Vector3, dir: Vector3) -> GhostSplash:
+	return null if is_bot or not _fx_roll([at]) else GhostSplash.burst(_fx_root, at, dir)
 
 
 ## fallback: where it leaves from if the player's model has no hand.
