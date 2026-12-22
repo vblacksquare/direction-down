@@ -216,6 +216,29 @@ api.on("run.summary", func(ctx: Dictionary) -> void:
 		p.lines.append("MY_MEDAL"))
 ```
 
+## Player profile
+
+The player's local statistics (`Profile`, see the README) are client only; use these from a `client` or `both`
+mod. On a server they are empty.
+
+- `api.profile()`: a copy of the whole profile: `name`, `character`, `totals`, `best`, `characters`,
+  `items_found`, `enemies_killed`, `bosses_beaten`, `unlocks`, `mods`.
+- `api.profile_data()` / `api.set_profile_data(dict)`: your mod's own data, kept under your mod's id. JSON
+  types only (numbers come back as floats after a restart), at most 64 KiB. `set_profile_data` returns false if
+  nothing was saved: not JSON, too large, or a run of the game that saves no profile (a bot, a test).
+- Hook `profile.recorded` (`profile, run`): the profile has been credited with more of a run.
+- Hook `profile.page` (`screen, box, profile`): the statistics page is open, add your Controls to `box`.
+
+The `unlocks` section is reserved: its keys are to be namespaced ids, `"<mod id>:<name>"`. The game has no
+unlock logic, and nothing in the profile may give power in a run.
+
+```gdscript
+api.on("profile.recorded", func(ctx: Dictionary) -> void:
+	var mine: Dictionary = api.profile_data()
+	mine["best_kills"] = maxi(int(mine.get("best_kills", 0)), int(ctx.run.kills))
+	api.set_profile_data(mine))
+```
+
 ## Projectiles
 
 A projectile flies instead of hitting at once. The server simulates it; clients get only the launch and fly
@@ -691,6 +714,8 @@ mods.
 | `lobby.ready` | `screen, box` (the lobby's column of server settings and mods: add your own) |
 | `client.event` | `world, kind, args, cancel`: an event from the server, see below; `cancel` skips the game's own effect |
 | `music.update` | `world` (null in the menu), `track, intensity` (0..1): both may be changed; every frame |
+| `profile.recorded` | `profile` (a copy), `run` (the record just credited): the local profile changed at a run's end or on leaving one |
+| `profile.page` | `screen, box, profile` (a copy): the statistics page; add your own Controls to `box` |
 <!-- client-hooks:end -->
 
 `client.event` gets everything the server shows players, as `kind` and `args`. Events are sent unreliably

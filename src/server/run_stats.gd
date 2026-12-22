@@ -19,12 +19,16 @@ const MAX_LINE_ARGS := 4
 const EARLY := -1000
 ## After other handlers: a cancelled effect.apply never reaches it.
 const LATE := 1000
+## Lists of a player's own record (record_for) are bounded too: it travels in one reliable RPC.
+const MAX_RECORD_IDS := 256
 
 var world: World
 ## name -> record, see _record().
 var _players: Dictionary = {}
 ## Peer id -> name: damage over time goes on after its caster has left.
 var _names: Dictionary = {}
+## Tells one run from another in the players' profiles.
+var run_id := ""
 
 
 func _init(p_world: World) -> void:
@@ -33,11 +37,56 @@ func _init(p_world: World) -> void:
 	Hooks.on("enemy.killed", _on_kill, EARLY)
 	Hooks.on("player.died", _on_died, EARLY)
 	Hooks.on("item.picked", _on_item, EARLY)
+	Hooks.on("item.taken", _on_item_taken, EARLY)
+	Hooks.on("boss.killed", _on_boss_killed, EARLY)
 	Hooks.on("effect.apply", _on_effect, LATE)
+	_new_id()
 
 
 func clear() -> void:
 	_players.clear()
+	_new_id()
+
+
+func _new_id() -> void:
+	run_id = Crypto.new().generate_random_bytes(8).hex_encode()
+
+
+## Time in the run, for everybody who has been more than a late joiner watching.
+func tick(delta: float) -> void:
+	for p: Player in world.players.values():
+		if p.waiting:
+			continue
+		var rec := _record(p.peer_id)
+		if not rec.is_empty():
+			rec.played = true
+			rec.play_time += delta
+
+
+## What the player of this peer adds to its profile (Profile.record_run), as the run stands. Empty if it
+## has not played: it only watched, or did nothing yet.
+func record_for(peer: int, over: bool, won: bool) -> Dictionary:
+	var p: Player = world.players.get(peer)
+	var rec: Dictionary = _players.get(p.player_name, {}) if p else {}
+	if not rec.get("played", false):
+		return {}
+	# What it holds counts as found too: a starting weapon is never picked up.
+	var found: Dictionary = rec.found.duplicate()
+	found.merge(Content.visible_items(p.items))
+	return {"run_id": run_id, "over": over, "won": won, "played": true, "time": world.run_time,
+		"difficulty": world.difficulty, "character": p.character, "play_time": rec.play_time,
+		"kills": rec.kills, "damage": roundi(rec.damage), "deaths": rec.deaths,
+		"items_found": found.keys().slice(0, MAX_RECORD_IDS),
+		"enemies_killed": _bounded(rec.enemies_killed), "bosses_beaten": _bounded(rec.bosses_beaten)}
+
+
+func _bounded(counts: Dictionary) -> Dictionary:
+	var out := {}
+	for id: String in counts:
+		if out.size() >= MAX_RECORD_IDS:
+			break
+		out[id] = counts[id]
+	return out
 
 
 ## The record of a player in the run, for tests and mods: empty if there is none.
@@ -54,7 +103,8 @@ func _record(peer: int) -> Dictionary:
 		return {}
 	if not _players.has(pname):
 		_players[pname] = {"kills": 0, "damage": 0.0, "taken": 0.0, "deaths": 0, "picked": 0,
-			"sources": {}, "dot_items": {}, "last_hit": {}, "killer": {}}
+			"sources": {}, "dot_items": {}, "last_hit": {}, "killer": {},
+			"played": false, "play_time": 0.0, "found": {}, "enemies_killed": {}, "bosses_beaten": {}}
 	return _players[pname]
 
 
@@ -114,6 +164,7 @@ func _on_kill(ctx: Dictionary) -> void:
 	var rec := _record(ctx.attacker.id)
 	if not rec.is_empty():
 		rec.kills += 1
+		rec.enemies_killed[ctx.def_id] = int(rec.enemies_killed.get(ctx.def_id, 0)) + 1
 
 
 func _on_died(ctx: Dictionary) -> void:
@@ -137,6 +188,29 @@ func _on_item(ctx: Dictionary) -> void:
 	var def: ItemDef = Content.items.get(ctx.item)
 	if not rec.is_empty() and def and not def.hidden:
 		rec.picked += int(ctx.count)
+		rec.found[ctx.item] = true
+
+
+## An item somebody dropped: not a new one for the run, but found by this player.
+func _on_item_taken(ctx: Dictionary) -> void:
+	if ctx.world != world:
+		return
+	var rec := _record(ctx.player.id)
+	var def: ItemDef = Content.items.get(ctx.item)
+	if not rec.is_empty() and def and not def.hidden:
+		rec.found[ctx.item] = true
+
+
+## A boss is the team's: everybody playing has beaten it, the fallen too.
+func _on_boss_killed(ctx: Dictionary) -> void:
+	if ctx.world != world:
+		return
+	for p: Player in world.players.values():
+		if p.waiting:
+			continue
+		var rec := _record(p.peer_id)
+		if not rec.is_empty():
+			rec.bosses_beaten[ctx.def_id] = int(rec.bosses_beaten.get(ctx.def_id, 0)) + 1
 
 
 func _on_effect(ctx: Dictionary) -> void:

@@ -36,6 +36,7 @@ func _ready() -> void:
 		return
 	UiTheme.install()
 	Settings.load_file()
+	Profile.load_file()
 	Settings.apply()
 	InputSetup.apply()
 	Mods.load_all("client")
@@ -44,7 +45,9 @@ func _ready() -> void:
 	Net.rejected.connect(_on_rejected)
 	Net.connection_failed.connect(_on_connection_failed)
 	Net.server_lost.connect(_on_server_lost)
-	Net.player_name = Net.arg("name", "Player%d" % (randi() % 1000))
+	Net.player_name = Net.arg("name", Profile.data.name if Profile.data.name != "" else "Player%d" % (randi() % 1000))
+	if not Net.has_arg("character") and Profile.data.character != "":
+		Net.args["character"] = Profile.data.character
 	if Net.has_arg("connect"):
 		_connect(Net.arg("connect"))
 	else:
@@ -148,18 +151,22 @@ func _show_menu() -> void:
 		layer.add_child(menu)
 		menu.play_requested.connect(_on_play)
 		menu.connect_requested.connect(func(pname: String, address: String) -> void:
+			Profile.set_choice(pname, Net.arg("character"))
 			Net.player_name = pname
 			_connect(address))
 		if Net.arg("menu") == "mods":
 			menu.open_mods()
 		elif Net.arg("menu") == "settings":
 			menu.open_settings()
+		elif Net.arg("menu") == "stats":
+			menu.open_stats()
 		elif Net.arg("menu") == "characters":
 			menu.show_select()
 	menu.get_parent().visible = true
 
 
 func _on_play(pname: String) -> void:
+	Profile.set_choice(pname, Net.arg("character"))
 	Net.player_name = pname
 	menu.set_status(tr("MENU_STARTING_SERVER"))
 	# A port of our own: on the default one an older game's server may be listening, and we would join it.
@@ -243,6 +250,7 @@ func _open_lobby_screen() -> void:
 	layer.add_child(_lobby_screen)
 	_lobby_screen.ready_toggled.connect(_lobby.send_ready)
 	_lobby_screen.character_chosen.connect(_lobby.send_character)
+	_lobby_screen.character_chosen.connect(func(id: String) -> void: Profile.set_choice("", id))
 	_lobby_screen.settings_changed.connect(_lobby.send_settings)
 	_lobby_screen.leave_requested.connect(_leave_game, CONNECT_DEFERRED)
 

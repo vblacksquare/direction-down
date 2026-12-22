@@ -30,7 +30,9 @@ every run; bots then fight it), `--config=PATH` (server modpack, see the modding
 `--accept-mods` (bot downloads the server's mods), `--mods-api=URL` (instead of the GitHub API),
 `--menu=mods`, `--menu=settings` or `--menu=characters` (open that page of the main menu), `--menu=game` or `--menu=game-settings`
 (open the in-game menu, or its settings page, on joining), `--settings=PATH` (another settings file; without it
-bots and `--write-movie` recordings use the default settings and save nothing).
+bots and `--write-movie` recordings use the default settings and save nothing), `--profile=PATH` (another profile
+file; without it bots, `--autoplay`, `--write-movie` recordings and headless runs record nothing), `--menu=stats`
+(the statistics page).
 
 Lobby and server settings: `--no-lobby` (server or menu game: joining players enter the match at once, e.g.
 for `--write-movie` recordings with `--connect`; `--autoplay` and bots get ready by themselves),
@@ -124,6 +126,23 @@ view, fullscreen, vsync, frame limit, volumes (the `Master`, `Music` and `SFX` b
 flash, camera shake (when hurt and from the player's own heavy blows) and effects intensity (it thins out tracers, lightning and bursts). They are saved to
 `user://settings.cfg`, a readable ConfigFile with a `version` for migrations. An ability keeps the key it got the
 first time it was met.
+
+## Profile and statistics
+
+Main menu → Статистика shows the player's local profile: totals (runs, wins, deaths, kills, damage, time
+played), best results (longest run, highest difficulty, fastest win), runs and wins per character, the items
+ever found (others as silhouettes), enemies killed by type and bosses beaten. It also keeps the last chosen
+name and character, which the menu starts with. Nothing in it affects play: there are no unlocks, only an empty
+`unlocks` section reserved for them, keyed by `<mod id>:<name>`.
+
+It is `user://profile.json`, readable JSON with a `version` for migrations (`src/client/profile.gd`). Writes go
+to a temporary file that is renamed over the profile, the state before stays in `profile.json.bak`, and a file
+that cannot be read is put aside as `profile.json.broken-<time>` in favour of the backup. A file from a newer
+version of the game is shown and never overwritten.
+
+The server sends every player its own record of the run every 5 s and at its end, so a run left early still
+counts (up to the last record; a run left in its first 5 s does not). A run is counted once, also after leaving
+and coming back to it. A player who only watched (joined too late) gets nothing.
 
 ## Spectating
 
