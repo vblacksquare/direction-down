@@ -473,36 +473,46 @@ func _near_prop(level: Level, x: float, z: float) -> bool:
 
 # --- Enemies and water ---------------------------------------------------------------------
 
-## A ground enemy on one bank, its target on the other: it stays out of the water.
+## Every kind of ground enemy on one bank, its target on the other: it wades through each river.
 func _check_enemies_and_water() -> void:
 	var level := _world.level
 	var layout := level.layout
-	if layout.river_points.is_empty():
+	if layout.rivers.is_empty():
 		_check("the level has a river for the enemy test", false, true)
 		return
-	var k := layout.river_points.size() / 2
-	var pt := layout.river_points[k]
-	var dir := (layout.river_points[k + 1] - pt).normalized()
-	var nrm := Vector2(-dir.y, dir.x)
-	var reach := layout.river_half[k] + 6.0
-	var a := pt - nrm * reach
-	var b := pt + nrm * reach
-	_check("the test banks are dry", not level.is_wet(a.x, a.y) and not level.is_wet(b.x, b.y), true)
-	var target := _player(3, Vector3(b.x, level.height_at(b.x, b.y) + 0.1, b.y))
-	var i := _world.enemies.spawn("spider", Vector3(a.x, level.height_at(a.x, a.y), a.y), {}, 1.0)
-	var wet := 0
-	var moved := 0.0
-	for f in 900:
-		_world.enemies.step(1.0 / 60.0)
-		var p: Vector3 = _world.enemies.pos[i]
-		if level.is_wet(p.x, p.z):
-			wet += 1
-		moved = maxf(moved, Vector2(p.x - a.x, p.z - a.y).length())
-	_check("a ground enemy walks towards its target", moved > 1.0, true)
-	_check("... and never into the water", wet, 0)
-	_world.enemies.kill(i)
-	_world.players.erase(3)
-	target.queue_free()
+	for r in layout.rivers.size():
+		var river: Dictionary = layout.rivers[r]
+		var k: int = river.points.size() / 2
+		var pt: Vector2 = river.points[k]
+		var dir: Vector2 = (river.points[k + 1] - pt).normalized()
+		var nrm := Vector2(-dir.y, dir.x)
+		var reach: float = river.half[k] + 6.0
+		var a := pt - nrm * reach
+		var b := pt + nrm * reach
+		_check("river %d: the test banks are dry" % r, not level.is_water(a.x, a.y) and not level.is_water(b.x, b.y), true)
+		var target := _player(3, Vector3.ZERO)
+		for def: EnemyDef in _world.enemies.defs:
+			if def.fly_height > 0.0:
+				continue
+			# A ranged enemy stops short of its target, so that stands further off.
+			var c := b + nrm * def.preferred_range
+			target.teleport(Vector3(c.x, level.height_at(c.x, c.y) + 0.1, c.y))
+			var i := _world.enemies.spawn(def.id, Vector3(a.x, level.height_at(a.x, a.y), a.y), {}, 1.0)
+			var waded := false
+			var crossed := false
+			for f in 1800:
+				_world.enemies.step(1.0 / 60.0)
+				var p: Vector3 = _world.enemies.pos[i]
+				var wet := level.is_water(p.x, p.z)
+				waded = waded or wet
+				if not wet and (Vector2(p.x, p.z) - pt).dot(nrm) > 0.0:
+					crossed = true
+					break
+			_check("river %d: %s wades into the water" % [r, def.id], waded, true)
+			_check("river %d: ... and comes out on the other bank" % r, crossed, true)
+			_world.enemies.kill(i)
+		_world.players.erase(3)
+		target.queue_free()
 
 
 # --- Desertion ----------------------------------------------------------------------------
