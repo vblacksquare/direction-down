@@ -48,6 +48,8 @@ var objects: MapObjects
 var pickups: Pickups
 var run_time := 0.0
 var difficulty := 1.0
+## Server: the highest difficulty of this run before the mods' say: it never falls, whoever leaves.
+var _difficulty_floor := 1.0
 var run_over := false
 ## Server: what players did this run, and who wants the next one.
 var stats: RunStats
@@ -310,11 +312,12 @@ func _end_run_if_nobody_alive() -> void:
 		_end_run(false)
 
 
-## Grows with time; more living players make it grow faster. Mods may change it ("difficulty.compute").
+## Grows with time; more players in the run make it grow faster, dead ones too, so that a death does not make
+## the run easier. Mods may change it ("difficulty.compute"), the only way for it to fall during a run.
 func _compute_difficulty() -> float:
-	var n := maxi(alive_player_count(), 1)
-	var ctx := {"world": self, "time": run_time, "players": n,
-		"value": 1.0 + run_time / 60.0 * 0.15 * (1.0 + 0.3 * (n - 1))}
+	var n := maxi(run_player_count(), 1)
+	_difficulty_floor = maxf(_difficulty_floor, 1.0 + run_time / 60.0 * 0.15 * (1.0 + 0.3 * (n - 1)))
+	var ctx := {"world": self, "time": run_time, "players": n, "value": _difficulty_floor}
 	Hooks.emit("difficulty.compute", ctx)
 	return float(ctx.value)
 
@@ -402,6 +405,16 @@ func alive_player_targets() -> Array:
 		if p.alive:
 			out.append([p.peer_id, p.position])
 	return out
+
+
+## Players taking part in the run, living or dead, but not late joiners who only watch: what the run's
+## difficulty and the boss fight scale with.
+func run_player_count() -> int:
+	var n := 0
+	for p: Player in players.values():
+		if not p.waiting:
+			n += 1
+	return n
 
 
 func alive_player_count() -> int:
@@ -829,6 +842,7 @@ func _reset_run() -> void:
 	run_over = false
 	run_time = 0.0
 	difficulty = 1.0
+	_difficulty_floor = 1.0
 	enemies.clear()
 	projectiles.clear()
 	# State saved from the previous run must not come back into this one.

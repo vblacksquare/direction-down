@@ -1,0 +1,97 @@
+extends Node
+## Rules of a run on a real World with the base game: what a death, a leaving player and an empty server do
+## to the difficulty, the pause and the clock. Exits with code 1 if a check fails.
+##
+## Usage: godot --headless --path . --script res://tools/tests/run.gd -- res://tools/tests/run_rules.gd
+
+const NOBODY := {"kind": "none"}
+
+var _world: World
+var _frames := 0
+var _failed := 0
+
+
+func _ready() -> void:
+	Mods.load_all("client")
+	_world = World.new()
+	add_child(_world)
+	_world.setup_server(1)
+	# Ticked by hand.
+	_world.set_physics_process(false)
+
+
+func _physics_process(_delta: float) -> void:
+	_frames += 1
+	if _frames == 3:
+		set_physics_process(false)
+		_run()
+
+
+func _run() -> void:
+	_check_difficulty()
+	print("[test] run_rules: %s" % ("ok" if _failed == 0 else "%d failed" % _failed))
+	get_tree().quit(1 if _failed > 0 else 0)
+
+
+func _check_difficulty() -> void:
+	_fresh_run()
+	var a := _join(1, "A")
+	var b := _join(2, "B")
+	_world.run_time = 240.0
+	var two := _world._compute_difficulty()
+	var chest: Dictionary = _world.objects.list.values().filter(
+		func(o: Dictionary) -> bool: return _world.objects.cost_of(o) > 0)[0]
+	_world.difficulty = two
+	var price: int = _world.objects.cost_of(chest)
+	_kill(b)
+	_world.difficulty = _world._compute_difficulty()
+	_check("a death keeps the difficulty", _world.difficulty, two)
+	_check("... and the price of a chest", _world.objects.cost_of(chest), price)
+	_world.run_time = 300.0
+	_check("... which grows as for the whole team", snappedf(_world._compute_difficulty(), 0.001), 1.975)
+
+	_leave(2)
+	var alone := _world._compute_difficulty()
+	_check("a player who left does not lower it", alone >= 1.975 - 0.001, true)
+
+	var lower := func(ctx: Dictionary) -> void: ctx.value = 1.0
+	Hooks.on("difficulty.compute", lower)
+	_check("a mod may", _world._compute_difficulty(), 1.0)
+	Hooks.off("difficulty.compute", lower)
+	_check("... for as long as it says", _world._compute_difficulty(), alone)
+
+	_world.run_time = 301.0
+	var late := _join(3, "Late")
+	_check("a late joiner who watches is not counted", [late.waiting, _world.run_player_count()], [true, 1])
+	_world._reset_run()
+	_check("the next run starts from the bottom", _world._compute_difficulty(), 1.0)
+	a.hp = a.stats["max_health"]
+
+
+# --- Helpers -------------------------------------------------------------------
+
+## A new run with nobody in it.
+func _fresh_run() -> void:
+	for id: int in _world.players.keys():
+		_leave(id)
+	_world.paused = false
+	_world._reset_run()
+
+
+func _join(peer: int, pname: String) -> Player:
+	return _world._join_player(peer, pname, "")
+
+
+func _leave(peer: int) -> void:
+	_world._on_peer_left(peer, _world.players[peer].player_name)
+
+
+func _kill(p: Player) -> void:
+	Combat.deal(_world, NOBODY, {"kind": "player", "id": p.peer_id}, 100000.0, "pure", 0.0)
+
+
+func _check(what: String, got: Variant, want: Variant) -> void:
+	var ok: bool = got == want
+	print("%s %s (got %s, want %s)" % ["  ok  " if ok else "FAILED", what, got, want])
+	if not ok:
+		_failed += 1

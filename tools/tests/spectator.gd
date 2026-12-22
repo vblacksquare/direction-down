@@ -54,7 +54,7 @@ func _check_death() -> void:
 	_kill(b)
 	_check("the dead do not count as living", _world.alive_player_count(), 2)
 	_check("... are no target", _world.alive_player_targets().map(func(t: Array) -> int: return t[0]), [1, 3])
-	_check("... make nothing harder", _world._compute_difficulty() < three, true)
+	_check("... but the run gets no easier", _world._compute_difficulty(), three)
 	_check("player.spectating fired", _spectating.map(func(x: Dictionary) -> Array: return [x.player.id, x.reason]),
 		[[2, "died"]])
 	var gold := [a.gold, b.gold, c.gold]

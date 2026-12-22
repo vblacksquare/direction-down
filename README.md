@@ -136,8 +136,11 @@ Someone new who joins more than 60 s into a run (`--late-join-grace=SEC` on the 
 body, until a revival or the next run; earlier joiners spawn alive, and so does the first player of a run on a
 server that has been waiting. A player who comes back under the same name gets their state back, alive or not.
 
-Spectators are no targets and do not count for the director, difficulty, boss health, gold sharing or the
-"everyone is dead" check. Each one receives enemies as seen from the player it watches.
+Spectators are no targets and do not count for the director, gold sharing or the "everyone is dead" check.
+The difficulty, chest prices and the boss fight count everyone taking part in the run, dead ones too (a late
+joiner who only watches is not one of them), so a death does not make the run easier; difficulty never falls
+during a run, unless a mod's `difficulty.compute` lowers it. Each spectator receives enemies as seen from the
+player it watches.
 
 ## The end of a run
 
