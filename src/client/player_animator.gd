@@ -56,6 +56,11 @@ const SNAP := {"dash": 0.07, "attack_heavy": 0.08, "jump": 0.15, "slide_in": 0.0
 	"stunned": 0.12, "death": 0.1, "death_2": 0.08}
 ## The ghost leg blazes in these clips, in the clip's own time: the push begins, then the leg lets go.
 const SURGES := {"dash": Vector2(0.09, 0.3), "air_jump": Vector2(0.03, 0.18), "takeoff": Vector2(0.06, 0.24)}
+## The last breath of the death clips, in the clip's own time: what is ghostly in him leaves as a gas from the first
+## moment to the second. It blazes up before and is gone soon after.
+const LAST_BREATH := {"death": Vector2(1.4, 2.2), "death_2": Vector2(1.45, 2.05)}
+const BLAZE_TIME := 0.45
+const GO_OUT_TIME := 0.5
 ## The blade's point in the polearm bone's own space (hero_anim.BLADE_TIP).
 const BLADE_TIP := Vector3(0.087, 1.537, 0.002)
 ## The light attack's three blows, one after the other: to the right, back to the left, then the ghost
@@ -100,6 +105,10 @@ var _dwell := 0.0  # how long the movement has asked for another clip
 var _raw_speed := 0.0  # the ground speed this frame, unsmoothed
 var _surge := 0.0  # how much the ghost leg blazes, 0 to 1
 var _dead := false
+var _breathed := false  # the last breath has left him
+var _blaze := 0.0  # how far the ghostly parts have flared up for it, 0 to 1
+var _spirit := 1.0  # how much of them is left, 0 to 1
+var _steam: FaceSteam
 var _stunned := false
 var _getting_up := false  # _attack is the "revive" clip: anything he does cuts it short
 var _clips: Dictionary = {}  # state -> the clip that plays it (AnimStates.resolve), "" for none
@@ -224,6 +233,7 @@ func die() -> void:
 	if _dead:
 		return
 	_dead = true
+	_breathed = false
 	_attack = ""
 	_getting_up = false
 	_stunned = false
@@ -246,6 +256,8 @@ func revive() -> void:
 	if not _dead:
 		return
 	_dead = false
+	_blaze = 0.0
+	_set_spirit(1.0)
 	_last_pos = Vector3.INF  # he may be somewhere else now
 	_velocity = Vector3.ZERO
 	_raw_speed = 0.0
@@ -315,6 +327,7 @@ func update(delta: float, pos: Vector3, forward: Vector3, grounded: bool, burst:
 	_leg_surge(delta)
 	_drag(delta, burst == "slide" and not _dead, pos, forward)
 	if _dead:
+		_breathe_last()
 		return
 	_stun(stance == "stunned")
 	var began := burst != "" and (not _bursting or burst != _burst_state)
@@ -410,6 +423,44 @@ func update(delta: float, pos: Vector3, forward: Vector3, grounded: bool, burst:
 		_go(clip, 1.0)
 
 
+## How solid the ghostly parts are drawn: as solid as `presence` says while he lives; dying they flare up and go out.
+func ghost_presence(presence: float) -> float:
+	return lerpf(presence, 1.0, _blaze) * _spirit
+
+
+## Dying: what is ghostly in him leaves the body.
+func _breathe_last() -> void:
+	var clip := String(player.assigned_animation)
+	if _fade == null or not LAST_BREATH.has(clip):
+		return
+	var breath: Vector2 = LAST_BREATH[clip]
+	var t := player.current_animation_position if player.is_playing() else player.get_animation(clip).length
+	_blaze = smoothstep(breath.x - BLAZE_TIME, breath.x, t)
+	_set_spirit(1.0 - smoothstep(breath.x, breath.y + GO_OUT_TIME, t))
+	if _breathed or t < breath.x:
+		return
+	_breathed = true
+	var sk := _fade.get_skeleton()
+	if t < breath.y and sk.is_inside_tree() and sk.is_visible_in_tree():
+		GhostGas.leave(sk, _chest, breath.y - t)
+
+
+func _set_spirit(left: float) -> void:
+	if left == _spirit:
+		return
+	_spirit = left
+	var root := player.get_node_or_null(player.root_node)
+	if root and _fade:
+		Models.set_neon(root, left)
+	if _steam:
+		_steam.strength = left
+
+
+func _chest() -> Variant:
+	var sk := _fade.get_skeleton()
+	return sk.global_transform * sk.get_bone_global_pose(sk.find_bone("chest")).origin if _dead else null
+
+
 ## Stunned, he lets go of whatever his arms were doing.
 func _stun(on: bool) -> void:
 	if on == _stunned:
@@ -466,6 +517,8 @@ func _add_skeleton_layers() -> void:
 	var sk := skeletons[0] as Skeleton3D
 	if not Models.is_hero(sk):
 		return
+	for steam: FaceSteam in sk.find_children("*", "FaceSteam", false, false):
+		_steam = steam
 	_cast = CastLayer.new()
 	sk.add_child(_cast)
 	sk.move_child(_cast, 0)  # before the hair and rags, which swing from the pose it makes

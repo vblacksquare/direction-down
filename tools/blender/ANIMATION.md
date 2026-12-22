@@ -80,7 +80,7 @@ has none. `src/shared/anim_states.gd` (`AnimStates.FALLBACKS`) holds the table:
 | `hover` | holding still in the air, soaring (loop) | `fly_up`, `fly_down` |
 | `attack` | the basic attack (once) | — |
 | `hurt` | taking a hit (once) | nothing: the clip playing goes on |
-| `death` | dying (once, holds its last pose) | — |
+| `death` | dying (once, holds its last pose); the hero's ghostly parts leave him in it as gas (`PlayerAnimator.LAST_BREATH` has the times, in the clip's own seconds) | — |
 | `revive` | getting up after it (once; players) | nothing |
 | `weak_idle` | standing, nearly dead (loop; players) | — |
 | `weak_walk`, `weak_run` | the same, moving (loop; players) | `walk` / `run`, then as those |

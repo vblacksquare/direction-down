@@ -880,10 +880,12 @@ func set_ghost_presence(presence: float) -> void:
 		Models.set_ghost_presence(visual, presence)
 
 
-## The ghostly parts of the body are as solid as the mana is full (in percent of max mana).
+## The ghostly parts of the body are as solid as the mana is full (in percent of max mana); they go out in death.
 func _show_mana_on_ghost() -> void:
 	var full := float(stats.get("max_mana", 0.0))
 	var presence := clampf(mana / full, 0.0, 1.0) if full > 0.0 else 0.0
+	if animator:
+		presence = animator.ghost_presence(presence)
 	if absf(presence - _ghost_shown) >= 0.005:
 		_ghost_shown = presence
 		set_ghost_presence(presence)

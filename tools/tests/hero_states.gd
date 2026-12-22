@@ -120,10 +120,13 @@ func _check_hurt() -> void:
 
 func _check_death() -> void:
 	_check("he has a death to show", _animator.shows_death(), true)
+	_check("alive his ghostly parts go by the mana", _animator.ghost_presence(0.3), 0.3, 0.001)
+	for clip: String in PlayerAnimator.LAST_BREATH:
+		_check_last_breath(clip)
 	_animator.die()
 	var clip := String(_animator.player.assigned_animation)
 	_check("he dies", clip in ["death", "death_2"], true)
-	_run(3.0)
+	_run(4.0)
 	_check("... and stays down", [String(_animator.player.assigned_animation), _hips() < 0.4], [clip, true])
 	_animator.hurt()
 	_check("the dead do not flinch", _animator._flinch.playing(), false)
@@ -136,6 +139,26 @@ func _check_death() -> void:
 	_run(0.3)
 	_check("walking off cuts it short", _run(0.4, 5.0), "run")
 	_run(0.5)
+
+
+## What is ghostly in him flares up, leaves as gas once, and is back when he is.
+func _check_last_breath(clip: String) -> void:
+	_animator.die()
+	_animator.player.play(clip, 0.0)
+	_animator.player.seek(0.0, true)
+	var breath: Vector2 = PlayerAnimator.LAST_BREATH[clip]
+	_run(breath.x - 0.02)
+	_check("%s: he flares up" % clip, _animator.ghost_presence(0.3) > 0.9, true)
+	_run(0.1)
+	_check("... the gas leaves him", _sk.find_children("*", "GhostGas", true, false).size(), 1)
+	_run(3.0)
+	_check("... once, and he goes out", [_sk.find_children("*", "GhostGas", true, false).size(),
+		_animator.ghost_presence(1.0), _animator._steam.strength], [1, 0.0, 0.0])
+	for gas in _sk.find_children("*", "GhostGas", true, false):
+		gas.free()
+	_animator.revive()
+	_check("... until he is back", [_animator.ghost_presence(0.3), _animator._steam.strength], [0.3, 1.0])
+	_run(1.5)
 
 
 ## In the match: the health decides, everyone sees a hit, a body that died in the air comes down.

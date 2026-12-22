@@ -7,6 +7,8 @@ extends GPUParticles3D
 ## A point on the face's front in the skeleton's rest pose (the model faces -Z).
 const FACE_FRONT := Vector3(0.0, 1.6, -0.1)
 
+## How much of it rises, 0 to 1: none off a dead face.
+var strength := 1.0
 var _skeleton: Skeleton3D
 var _bone := -1
 
@@ -79,7 +81,8 @@ func _ready() -> void:
 func _follow() -> void:
 	if _bone < 0 or not is_inside_tree():  # the skeleton may update once more while its scene is taken away
 		return
-	amount_ratio = float(Settings.values.particle_amount) * EffectLoad.level
+	amount_ratio = float(Settings.values.particle_amount) * EffectLoad.level * strength
+	emitting = strength > 0.0
 	var rest := _skeleton.get_bone_global_rest(_bone)
 	var point := _skeleton.get_bone_global_pose(_bone) * rest.affine_inverse() * FACE_FRONT
 	global_position = _skeleton.global_transform * point
