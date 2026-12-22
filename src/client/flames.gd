@@ -88,7 +88,7 @@ func _burning_players() -> Array:
 		var color: Variant = color_of(p.effects.keys())
 		if color != null:
 			var at := p.visual.global_transform if p.visual else Transform3D(Basis.IDENTITY, p.position)
-			out.append([at, PLAYER_RADIUS, PLAYER_HEIGHT, p.peer_id % 1000, color])
+			out.append([at, PLAYER_RADIUS * p.size_scale(), PLAYER_HEIGHT * p.size_scale(), p.peer_id % 1000, color])
 	return out
 
 

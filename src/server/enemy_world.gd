@@ -30,6 +30,8 @@ const LOD_EVERY := 3
 const LOOK_EVERY := 9
 ## Separation looks at no more than this many neighbours (keeps dense crowds linear).
 const MAX_NEIGHBORS := 8
+## Round giants neighbours are looked for this many grid cells away at most.
+const MAX_SPAN := 5
 ## Ranged enemies: how far off their preferred range they may drift, metres; how hard they circle
 ## the target; how often they switch the circling direction; and how soon they look for a shot
 ## again when they had none.
@@ -122,6 +124,14 @@ var rooted := PackedFloat32Array()
 var hold_time := PackedFloat32Array()
 var hold_at := PackedVector3Array()
 var hold_pull := PackedFloat32Array()
+## Multipliers of each one's size and of how fast its own time runs, set by World.set_body, on top of its stats
+## ("size_pct", "time_pct"); what the two add up to as clients get it (EnemyCodec.code); and that with the dials.
+var own_size := PackedFloat32Array()
+var own_time := PackedFloat32Array()
+var size_code := PackedByteArray()
+var time_code := PackedByteArray()
+var body_scale := PackedFloat32Array()
+var body_time := PackedFloat32Array()
 ## The health multiplier each was spawned with, to recompute its stats when it gains items.
 var hp_mults := PackedFloat32Array()
 ## Elite modifiers (EliteDef.table()) and, per enemy, its index in that list + 1 (0: an ordinary enemy).
@@ -156,6 +166,8 @@ var _half := 0.0
 var _head := PackedInt32Array()
 var _next := PackedInt32Array()
 var _step_count := 0
+## Radius of the widest body grown past its type's, 0 for none: neighbours are looked for as far as it reaches.
+var _widest := 0.0
 ## Per type: how long after its start an attack strikes, and the attack socket in the enemy's own space
 ## (scaled; facing -Z), or a NAN x for none: then a projectile leaves from the enemy's centre.
 var _strike_delay := PackedFloat32Array()
@@ -250,6 +262,12 @@ func spawn(def_id: String, at: Vector3, item_stacks: Dictionary, hp_mult: float,
 		hold_at.append(Vector3.ZERO)
 		hold_pull.append(0.0)
 		hp_mults.append(1.0)
+		own_size.append(1.0)
+		own_time.append(1.0)
+		size_code.append(EnemyCodec.CODE_ONE)
+		time_code.append(EnemyCodec.CODE_ONE)
+		body_scale.append(1.0)
+		body_time.append(1.0)
 		elite.append(0)
 		stats.append({})
 		items.append({})
@@ -294,6 +312,8 @@ func spawn(def_id: String, at: Vector3, item_stacks: Dictionary, hp_mult: float,
 			all[id] = int(all.get(id, 0)) + int(item_stacks[id])
 		item_stacks = all
 	hp_mults[i] = hp_mult
+	own_size[i] = 1.0
+	own_time[i] = 1.0
 	memories[i] = {}
 	_ready_at[i] = {}
 	rooted[i] = 0.0
@@ -353,9 +373,62 @@ func _set_items(i: int, item_stacks: Dictionary) -> void:
 	}, item_stacks)
 	stats[i] = s
 	_refresh_effects(i)
-	max_hp[i] = s["max_health"]
-	speed[i] = float(s["move_speed"]) * (1.0 + float(s["move_speed_pct"]) / 100.0)
 	regen[i] = float(s["health_regen"])
+	_refresh_body(i)
+
+
+## What the stats, World.set_body and the dials make of the body.
+func _refresh_body(i: int) -> void:
+	var s := stats[i]
+	max_hp[i] = float(s["max_health"]) * Dials.of("enemy_health")
+	speed[i] = float(s["move_speed"]) * (1.0 + float(s["move_speed_pct"]) / 100.0) * Dials.of("enemy_speed")
+	size_code[i] = EnemyCodec.code(maxf(1.0 + float(s.get("size_pct", 0.0)) / 100.0, 0.0) * own_size[i])
+	time_code[i] = EnemyCodec.code(maxf(1.0 + float(s.get("time_pct", 0.0)) / 100.0, 0.0) * own_time[i])
+	body_scale[i] = EnemyCodec.decode_code(size_code[i]) * Dials.of("enemy_size")
+	body_time[i] = EnemyCodec.decode_code(time_code[i]) * Dials.of("enemy_time")
+
+
+## Sets one enemy's own multipliers (World.set_body).
+func set_body(i: int, p_size: float, p_time: float) -> void:
+	own_size[i] = p_size
+	own_time[i] = p_time
+	_refresh_body(i)
+
+
+## The dials turned: everybody keeps their share of health.
+func dials_changed() -> void:
+	for i in size:
+		if alive[i] == 1:
+			var share := hp[i] / maxf(max_hp[i], 0.001)
+			_refresh_body(i)
+			hp[i] = max_hp[i] * share
+
+
+## How many times as big as its type enemy i is, and how fast its time runs next to the match's.
+func scale_of(i: int) -> float:
+	return body_scale[i]
+
+
+func time_of(i: int) -> float:
+	return body_time[i]
+
+
+func radius_of(i: int) -> float:
+	return defs[etype[i]].radius * body_scale[i]
+
+
+func height_of(i: int) -> float:
+	return defs[etype[i]].height * body_scale[i]
+
+
+## How far enemy i's basic attack reaches, and a melee one up and down: a blow grows with the body.
+func attack_range_of(i: int) -> float:
+	var def := defs[etype[i]]
+	return def.attack_range * (body_scale[i] if def.projectile == "" else 1.0)
+
+
+func _reach_y(i: int) -> float:
+	return MELEE_REACH_Y * maxf(body_scale[i], 1.0)
 
 
 func kill(i: int) -> void:
@@ -404,8 +477,11 @@ func step(dt: float) -> void:
 			moved[i] = Vector3.ZERO
 			continue
 		var start := p
-		var edt := dt + lod_dt[i]
+		var edt := (dt + lod_dt[i]) * body_time[i]
 		lod_dt[i] = 0.0
+		if edt <= 0.0:
+			moved[i] = Vector3.ZERO
+			continue  # its time stands still
 
 		if fx_mask[i] != 0:
 			_step_effects(i, edt)
@@ -461,13 +537,15 @@ func step(dt: float) -> void:
 				desired = _ranged(i, def, to, dist, best_peer, target_pos)
 				facing = to
 			else:
+				var reach := attack_range_of(i)
+				var reach_y := _reach_y(i)
 				# Closing in also while out of reach above or below (on a pile): it walks off the edge.
-				if dist > def.attack_range * 0.7 or absf(target_pos.y - p.y) >= MELEE_REACH_Y:
+				if dist > reach * 0.7 or absf(target_pos.y - p.y) >= reach_y:
 					desired = to / maxf(dist, 0.001)
-				if dist <= def.attack_range * 2.0:
-					max_top = target_pos.y + MELEE_REACH_Y
-					drop = dist <= def.attack_range and p.y - target_pos.y >= MELEE_REACH_Y
-				if dist <= def.attack_range and absf(target_pos.y - p.y) < MELEE_REACH_Y and attack_cd[i] <= 0.0 \
+				if dist <= reach * 2.0:
+					max_top = target_pos.y + reach_y
+					drop = dist <= reach and p.y - target_pos.y >= reach_y
+				if dist <= reach and absf(target_pos.y - p.y) < reach_y and attack_cd[i] <= 0.0 \
 						and strike_wait[i] < 0.0:
 					attack_cd[i] = def.attack_cooldown
 					_begin_attack(i, def, best_peer, target_pos, targets)
@@ -475,7 +553,7 @@ func step(dt: float) -> void:
 			if alive[i] == 0:
 				continue
 			# Something in the way: round it with the swarm (flyers just close in and rise over it).
-			if not own and _look(i, def, p, target_pos):
+			if not own and _look(i, def, p, target_pos, best_peer):
 				var way := to / maxf(dist, 0.001)
 				if def.fly_height <= 0.0:
 					way = nav.direction(etype[i], p, best_peer)
@@ -496,7 +574,7 @@ func step(dt: float) -> void:
 		if stunned or still:
 			v = Vector3(0.0, v.y, 0.0)
 		else:
-			sep = _separation(i, p, def.radius, def.height)
+			sep = _separation(i, p, def.radius * body_scale[i], def.height * body_scale[i])
 			steer = (desired + sep * 1.5).limit_length(1.0) * speed[i] * fx_speed[i]
 		var hv := Vector2(v.x, v.z).lerp(Vector2(steer.x, steer.z), clampf(edt * 8.0, 0.0, 1.0))
 		# A jumper in the air keeps the line of its leap.
@@ -547,7 +625,7 @@ func _behave(i: int, def: EnemyDef, edt: float, peer: int, target_pos: Vector3, 
 ## The way for enemy i to a player: straight, or round what is in the way (flyers rise over it).
 func way_to(i: int, peer: int, target_pos: Vector3) -> Vector3:
 	var def := defs[etype[i]]
-	if def.fly_height <= 0.0 and _look(i, def, pos[i], target_pos):
+	if def.fly_height <= 0.0 and _look(i, def, pos[i], target_pos, peer):
 		var round_it := nav.direction(etype[i], pos[i], peer)
 		if round_it != Vector3.ZERO:
 			return round_it
@@ -558,16 +636,16 @@ func way_to(i: int, peer: int, target_pos: Vector3) -> Vector3:
 ## Starts the basic attack of enemy i on a player `dist` metres away if it is ready and in reach.
 func try_attack(i: int, peer: int, target_pos: Vector3, dist: float, targets: Array) -> bool:
 	var def := defs[etype[i]]
-	if attack_cd[i] > 0.0 or strike_wait[i] >= 0.0 or rooted[i] > 0.0 or dist > def.attack_range:
+	if attack_cd[i] > 0.0 or strike_wait[i] >= 0.0 or rooted[i] > 0.0 or dist > attack_range_of(i):
 		return false
 	if def.projectile == "":
-		if absf(target_pos.y - pos[i].y) >= MELEE_REACH_Y:
+		if absf(target_pos.y - pos[i].y) >= _reach_y(i):
 			return false
 	else:
 		var t: int = world.projectiles.type_of.get(def.projectile, -1)
 		if t < 0:
 			return false
-		if _shot(center_of(i), target_pos, world.projectiles.defs[t]) == Vector3.ZERO:
+		if _shot(center_of(i), target_pos, world.projectiles.defs[t], world.size_of_player(peer)) == Vector3.ZERO:
 			attack_cd[i] = NO_SHOT_RETRY
 			return false
 	attack_cd[i] = def.attack_cooldown
@@ -580,22 +658,22 @@ func ready_for(i: int, what: String) -> bool:
 
 
 func cool_down(i: int, what: String, seconds: float) -> void:
-	_ready_at[i][what] = _clock + seconds / maxf(fx_attack[i], 0.01)
+	_ready_at[i][what] = _clock + seconds / maxf(fx_attack[i] * body_time[i], 0.01)
 
 
 ## Whether the straight way to the target is blocked, looked at anew every LOOK_EVERY steps.
-func _look(i: int, def: EnemyDef, p: Vector3, target_pos: Vector3) -> bool:
+func _look(i: int, def: EnemyDef, p: Vector3, target_pos: Vector3, peer: int) -> bool:
 	if _step_count >= look_at[i]:
 		look_at[i] = _step_count + LOOK_EVERY
-		follow[i] = 1 if _in_the_way(i, def, p, target_pos) else 0
+		follow[i] = 1 if _in_the_way(i, def, p, target_pos, peer) else 0
 	return follow[i] == 1
 
 
 ## True if heading straight for the target would not do: an enemy in range has no line to shoot along, or a
 ## ground enemy cannot walk the straight way there.
-func _in_the_way(i: int, def: EnemyDef, p: Vector3, target_pos: Vector3) -> bool:
+func _in_the_way(i: int, def: EnemyDef, p: Vector3, target_pos: Vector3, peer: int) -> bool:
 	if def.projectile != "" and Vector2(target_pos.x - p.x, target_pos.z - p.z).length() <= def.attack_range:
-		return not _line_clear(center_of(i), target_pos + Vector3(0.0, 1.1, 0.0))
+		return not _line_clear(center_of(i), target_pos + Vector3(0.0, 1.1 * world.size_of_player(peer), 0.0))
 	return def.fly_height <= 0.0 and nav.blocked(def, p, target_pos)
 
 
@@ -642,7 +720,7 @@ func _walk(i: int, def: EnemyDef, p: Vector3, np: Vector3, hv: Vector2, v: Vecto
 	if on_back:
 		h = _top(_foot)
 	if np.y > h + 0.01 or vy > 0.0:
-		vy -= GRAVITY * edt
+		vy -= GRAVITY * Dials.of("gravity") * edt
 		np.y = maxf(np.y + vy * edt, h)
 		if np.y <= h:
 			vy = 0.0
@@ -680,7 +758,7 @@ func _ranged(i: int, def: EnemyDef, to: Vector3, dist: float, peer: int, target_
 	if t < 0:
 		return desired
 	# Checked from the centre: where the shot will leave from is only known once the enemy faces the target.
-	if _shot(center_of(i), target_pos, world.projectiles.defs[t]) == Vector3.ZERO:
+	if _shot(center_of(i), target_pos, world.projectiles.defs[t], world.size_of_player(peer)) == Vector3.ZERO:
 		# No shot from here: look again soon and close in.
 		attack_cd[i] = NO_SHOT_RETRY
 		return dir + desired * 0.5
@@ -690,10 +768,10 @@ func _ranged(i: int, def: EnemyDef, to: Vector3, dist: float, peer: int, target_
 
 
 ## Launch velocity of a shot from `from` at a body standing at `target_pos`, Vector3.ZERO if there is none.
-## Lobbed shots splash at the feet; straight ones go for the chest and need a clear line.
-func _shot(from: Vector3, target_pos: Vector3, pdef: ProjectileDef) -> Vector3:
-	var aim_at := target_pos + (Vector3(0.0, 0.1, 0.0) if pdef.gravity > 0.0 else Vector3(0.0, 1.1, 0.0))
-	var v := ProjectileMotion.aim(from, aim_at, pdef.speed, pdef.gravity)
+## Lobbed shots splash at the feet; straight ones go for the chest and need a clear line. size: the target's.
+func _shot(from: Vector3, target_pos: Vector3, pdef: ProjectileDef, size: float) -> Vector3:
+	var aim_at := target_pos + (Vector3(0.0, 0.1, 0.0) if pdef.gravity > 0.0 else Vector3(0.0, 1.1 * size, 0.0))
+	var v := ProjectileMotion.aim(from, aim_at, pdef.speed, pdef.gravity * Dials.of("gravity"))
 	if v == Vector3.ZERO or (pdef.gravity <= 0.0 and not _line_clear(from, aim_at)):
 		return Vector3.ZERO
 	return v
@@ -726,15 +804,16 @@ func _strike(i: int, def: EnemyDef, targets: Array) -> void:
 	var me := {"kind": "enemy", "id": i}
 	if def.projectile == "":
 		var flat := Vector2(target_pos.x - p.x, target_pos.z - p.z)
-		if found and flat.length() <= def.attack_range + MELEE_SLACK and absf(target_pos.y - p.y) < MELEE_REACH_Y:
+		if found and flat.length() <= attack_range_of(i) + MELEE_SLACK \
+				and absf(target_pos.y - p.y) < _reach_y(i):
 			Combat.deal(world, me, {"kind": "player", "id": peer}, def.damage, "physical")
 		return
 	var t: int = world.projectiles.type_of.get(def.projectile, -1)
 	if t < 0:
 		return
 	var offset := _strike_offset[etype[i]]
-	var muzzle := center_of(i) if is_nan(offset.x) else p + Basis(Vector3.UP, yaw[i]) * offset
-	var v := _shot(muzzle, target_pos, world.projectiles.defs[t])
+	var muzzle := center_of(i) if is_nan(offset.x) else p + Basis(Vector3.UP, yaw[i]) * offset * body_scale[i]
+	var v := _shot(muzzle, target_pos, world.projectiles.defs[t], world.size_of_player(peer))
 	if v == Vector3.ZERO:
 		return
 	if def.spread > 0.0:
@@ -798,7 +877,7 @@ func _climb(i: int, p: Vector3, np: Vector3, hv: Vector2, pace: float, dt: float
 		np.y = p.y
 	else:
 		# Off an enemy's back, nothing to cling to: it drops onto what is below.
-		vy = minf(vel[i].y, 0.0) - GRAVITY * dt
+		vy = minf(vel[i].y, 0.0) - GRAVITY * Dials.of("gravity") * dt
 		np.y = maxf(p.y + vy * dt, floor_y)
 		if np.y <= floor_y:
 			vy = 0.0
@@ -828,26 +907,29 @@ func _scan_bodies(i: int, def: EnemyDef, p: Vector3, np: Vector3, heading: Vecto
 	var cz := clampi(floori((np.z + _half) / CELL), 0, _grid_w - 1)
 	var checked := 0
 	var hold := speed[i] * fx_speed[i] * HOLDING_UP
-	for z in range(maxi(cz - BODY_CELLS, 0), mini(cz + BODY_CELLS + 1, _grid_w)):
-		for x in range(maxi(cx - BODY_CELLS, 0), mini(cx + BODY_CELLS + 1, _grid_w)):
+	var radius := def.radius * body_scale[i]
+	var span := _span(radius, BODY_CELLS)
+	for z in range(maxi(cz - span, 0), mini(cz + span + 1, _grid_w)):
+		for x in range(maxi(cx - span, 0), mini(cx + span + 1, _grid_w)):
 			var j := _head[z * _grid_w + x]
 			while j >= 0:
 				if j != i and carrier[j] != i and vel[j].y <= 0.01:
 					var jd := defs[etype[j]]
 					if jd.fly_height <= 0.0:
 						var q := pos[j]
-						var top := q.y + jd.height
+						var top := q.y + jd.height * body_scale[j]
+						var wide := jd.radius * body_scale[j]
 						var dx := q.x - np.x
 						var dz := q.z - np.z
 						var d2 := dx * dx + dz * dz
-						var stand := jd.radius + def.radius * (1.0 if j == held else 0.5)
+						var stand := wide + radius * (1.0 if j == held else 0.5)
 						if top <= p.y + BODY_STEP:
 							if d2 < stand * stand and top > foot_top:
 								foot_top = top
 								_foot = j
 						elif heading != Vector3.ZERO and top > block_top and q.y <= p.y + STEP_UP \
 								and top - ground <= PILE_MAX and top <= max_top and vel[j].x * heading.x + vel[j].z * heading.z < hold:
-							var touch := jd.radius + def.radius
+							var touch := wide + radius
 							var fx := q.x - p.x
 							var fz := q.z - p.z
 							var fl := sqrt(fx * fx + fz * fz)
@@ -863,7 +945,7 @@ func _scan_bodies(i: int, def: EnemyDef, p: Vector3, np: Vector3, heading: Vecto
 
 ## Height of the back of enemy j.
 func _top(j: int) -> float:
-	return pos[j].y + defs[etype[j]].height
+	return pos[j].y + height_of(j)
 
 
 ## A jumper's leap, as a launch velocity (or ZERO for none): onto the back of the enemy in its way
@@ -877,7 +959,7 @@ func _leap(i: int, def: EnemyDef, p: Vector3, hv: Vector2) -> Vector3:
 		land = Vector2(pos[_block].x - p.x, pos[_block].z - p.z)
 	elif hv.length_squared() > 0.01:
 		var dir := hv.normalized()
-		var reach := def.radius + 0.8
+		var reach := radius_of(i) + 0.8
 		var level := world.level
 		var h := level.height_at(p.x + dir.x * reach, p.z + dir.y * reach)
 		if h - p.y > STEP_UP:
@@ -886,8 +968,9 @@ func _leap(i: int, def: EnemyDef, p: Vector3, hv: Vector2) -> Vector3:
 	var rise := top - p.y
 	if rise <= 0.0 or rise > def.jump_height:
 		return Vector3.ZERO
-	var up := sqrt(2.0 * GRAVITY * (rise + JUMP_CLEAR))
-	var air := up / GRAVITY + sqrt(2.0 * JUMP_CLEAR / GRAVITY)
+	var pull := GRAVITY * Dials.of("gravity")
+	var up := sqrt(2.0 * pull * (rise + JUMP_CLEAR))
+	var air := up / pull + sqrt(2.0 * JUMP_CLEAR / pull)
 	var flat := (land / air).limit_length(speed[i] * fx_speed[i] * JUMP_SPEED)
 	return Vector3(flat.x, up, flat.y)
 
@@ -1111,12 +1194,12 @@ func backs() -> BackField:
 			if alive[i] == 1:
 				var def := defs[etype[i]]
 				if def.fly_height <= 0.0:
-					_backs.add(pos[i], def.radius, def.height)
+					_backs.add(pos[i], radius_of(i), height_of(i))
 	return _backs
 
 
 func center_of(i: int) -> Vector3:
-	return pos[i] + Vector3(0.0, defs[etype[i]].height * 0.5, 0.0)
+	return pos[i] + Vector3(0.0, height_of(i) * 0.5, 0.0)
 
 
 ## Nearest enemy hit by a ray: [index, distance] or [].
@@ -1133,11 +1216,10 @@ func _raycast(origin: Vector3, dir: Vector3, max_dist: float, seen: PackedVector
 	for i in size:
 		if alive[i] == 0:
 			continue
-		var def := defs[etype[i]]
-		var r := def.radius * 1.2 + wide
+		var r := radius_of(i) * 1.2 + wide
 		if not seen.is_empty() and seen[i] == LagCompensation.UNSEEN:
 			continue
-		var oc := center_of(i) - origin if seen.is_empty() else seen[i] + Vector3(0.0, def.height * 0.5, 0.0) - origin
+		var oc := center_of(i) - origin if seen.is_empty() else seen[i] + Vector3(0.0, height_of(i) * 0.5, 0.0) - origin
 		var t := oc.dot(dir)
 		if t < 0.0 or t > best_t:
 			continue
@@ -1152,8 +1234,8 @@ func _raycast(origin: Vector3, dir: Vector3, max_dist: float, seen: PackedVector
 func knock(i: int, push: Vector3) -> void:
 	if alive[i] == 0:
 		return
-	var def := defs[etype[i]]
-	var light := minf(1.0, KNOCK_RADIUS / maxf(def.radius, 0.1))
+	push *= Dials.of("knockback")
+	var light := minf(1.0, KNOCK_RADIUS / maxf(radius_of(i), 0.1))
 	shoved[i] = SHOVED_TIME
 	vel[i] += Vector3(push.x, 0.0, push.z) * light * light * (1.0 - clampf(float(stats[i]["control_resist"]) / 100.0, 0.0, 1.0))
 
@@ -1190,9 +1272,9 @@ func in_cone(origin: Vector3, forward: Vector3, reach: float, cos_half_angle: fl
 		if not seen.is_empty() and seen[i] == LagCompensation.UNSEEN:
 			continue
 		var d := center_of(i) - origin if seen.is_empty() \
-			else seen[i] + Vector3(0.0, defs[etype[i]].height * 0.5, 0.0) - origin
+			else seen[i] + Vector3(0.0, height_of(i) * 0.5, 0.0) - origin
 		var dist := d.length()
-		if dist > reach + defs[etype[i]].radius:
+		if dist > reach + radius_of(i):
 			continue
 		var df := Vector3(d.x, 0.0, d.z)
 		if dist < 0.8 or df.normalized().dot(flat) >= cos_half_angle:
@@ -1220,9 +1302,12 @@ func _rebuild_grid() -> void:
 	_head.fill(-1)
 	if _next.size() < size:
 		_next.resize(size)
+	_widest = 0.0
 	for i in size:
 		if alive[i] == 0:
 			continue
+		if body_scale[i] > 1.0:
+			_widest = maxf(_widest, radius_of(i))
 		var c := _cell(pos[i])
 		_next[i] = _head[c]
 		_head[c] = i
@@ -1234,26 +1319,35 @@ func _cell(p: Vector3) -> int:
 	return cz * _grid_w + cx
 
 
+## How many grid cells round a body of this radius to look for others that touch it: `least`, or more among giants.
+func _span(radius: float, least: int) -> int:
+	return least if _widest == 0.0 else clampi(ceili((radius + _widest) / CELL), least, MAX_SPAN)
+
+
 ## Push away from overlapping neighbours. Bodies one above the other (a rider on a back, a flyer over
 ## the crowd) do not push each other.
 func _separation(i: int, p: Vector3, radius: float, height: float) -> Vector3:
 	var push := Vector3.ZERO
+	var span := _span(radius, 1)
 	var cx := clampi(floori((p.x + _half) / CELL), 0, _grid_w - 1)
 	var cz := clampi(floori((p.z + _half) / CELL), 0, _grid_w - 1)
 	var checked := 0
-	for z in range(maxi(cz - 1, 0), mini(cz + 2, _grid_w)):
-		for x in range(maxi(cx - 1, 0), mini(cx + 2, _grid_w)):
+	for z in range(maxi(cz - span, 0), mini(cz + span + 1, _grid_w)):
+		for x in range(maxi(cx - span, 0), mini(cx + span + 1, _grid_w)):
 			var j := _head[z * _grid_w + x]
 			while j >= 0:
 				var q := pos[j]
-				if j != i and q.y < p.y + height - 0.05 and p.y < q.y + defs[etype[j]].height - 0.05:
+				if j != i and q.y < p.y + height - 0.05 and p.y < q.y + defs[etype[j]].height * body_scale[j] - 0.05:
 					var d := p - q
 					d.y = 0.0
 					var l2 := d.length_squared()
-					var min_d := radius + defs[etype[j]].radius
+					var min_d := radius + defs[etype[j]].radius * body_scale[j]
 					if l2 < min_d * min_d and l2 > 0.0001:
 						var l := sqrt(l2)
 						push += d / l * (min_d - l) / min_d
+					elif span > 1:
+						j = _next[j]
+						continue  # among giants the search is wide: only those that touch count
 					checked += 1
 					if checked >= MAX_NEIGHBORS:
 						return push

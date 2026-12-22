@@ -48,6 +48,8 @@ static func list() -> Array[CommandDef]:
 		["cleareffects", "target:target=me", _clear_effects],
 		["barrier", "amount:float type:any|physical|magical=any seconds:float=60 target:target=me", _barrier],
 		["damage", "amount:float target:target=aim type:pure|physical|magical=pure", _damage],
+		["size", "factor:float target:target=aim", _body.bind("size")],
+		["pace", "factor:float target:target=aim", _body.bind("time")],
 		# Enemies
 		["spawn", "enemy:enemy count:int=1 elite?:elite health:float=1", _spawn],
 		["killall", "enemy?:enemy", _kill_all],
@@ -66,6 +68,8 @@ static func list() -> Array[CommandDef]:
 		["time", "seconds:amount", _time],
 		["difficulty", "value:word", _difficulty],
 		["speed", "factor:float=1", _speed],
+		["dial", "dial:dial value?:word", _dial],
+		["dials", "", _dials],
 		["weather", "weather?:weather", _weather],
 		["pause", "", _pause],
 		["resume", "", _resume],
@@ -438,7 +442,7 @@ static func _spawn(ctx: Dictionary) -> Variant:
 		return Commands.error("CONSOLE_NO_PLAYER")
 	var def: EnemyDef = Content.enemies[ctx.args.enemy]
 	var count := clampi(ctx.args.count, 1, MAX_SPAWN)
-	for at in _spots(world, _place(ctx), count, def.radius * 2.0 + 0.4):
+	for at in _spots(world, _place(ctx), count, def.radius * 2.0 * Dials.of("enemy_size") + 0.4):
 		world.enemies.spawn(def.id, at, {}, maxf(ctx.args.health, 0.01), ctx.args.elite if ctx.args.elite else "")
 	return ["CONSOLE_SPAWNED", def.id, count, world.enemies.alive_count]
 
@@ -565,6 +569,7 @@ static func _time(ctx: Dictionary) -> Array:
 	if world.run_time < before:
 		# What waits for a moment of the run would wait for it to come round again.
 		world._difficulty_floor = 1.0
+		world._growth_ahead = 0.0
 		world.pickups._last_drop.clear()
 		for entry: Dictionary in world.pickups.list.values():
 			entry.erase("lands_at")
@@ -580,10 +585,38 @@ static func _difficulty(ctx: Dictionary) -> Variant:
 
 
 static func _speed(ctx: Dictionary) -> Array:
-	var cheats: Cheats = ctx.console.shared_cheats()
-	cheats.speed = clampf(ctx.args.factor, SPEED_MIN, SPEED_MAX)
-	ctx.console.share_cheats()
-	return _value("speed", _num(cheats.speed))
+	var speed := clampf(ctx.args.factor, SPEED_MIN, SPEED_MAX)
+	Dials.set_value("time", speed, "console")
+	return _value("speed", _num(speed))
+
+
+## Without a value: what it is, everything that turns it multiplied. "reset": without what the console did.
+static func _dial(ctx: Dictionary) -> Variant:
+	var id: String = ctx.args.dial
+	var text: Variant = ctx.args.value
+	if text != null:
+		if text != "reset" and not (str(text).is_valid_float() and is_finite(float(text))):
+			return Commands.error("CONSOLE_NOT_NUMBER", [text])
+		var range: Array = Dials.limits()[id]
+		Dials.set_value(id, 1.0 if text == "reset" else clampf(float(text), range[0], range[1]), "console")
+	return _value(id, _num(Dials.of(id)))
+
+
+static func _dials(_ctx: Dictionary) -> String:
+	var lines := PackedStringArray()
+	var range := Dials.limits()
+	for id: String in range:
+		lines.append("%s %s  (%s-%s)" % [id, _num(Dials.of(id)), _num(range[id][0]), _num(range[id][1])])
+	return "\n".join(lines)
+
+
+## The size or the pace of time of single bodies (World.set_body).
+static func _body(ctx: Dictionary, what: String) -> Array:
+	var n := 0
+	for r: Dictionary in ctx.args.target:
+		if ctx.world.set_body(r, {what: ctx.args.factor}):
+			n += 1
+	return ["CONSOLE_AFFECTED", what, n]
 
 
 static func _weather(ctx: Dictionary) -> Array:
@@ -670,6 +703,8 @@ static func _reset(ctx: Dictionary) -> Array:
 	var world: World = ctx.world
 	for p: Player in world.players.values():
 		p.god = false
+		world.set_body(_ref(p), {"size": 1.0, "time": 1.0})
+	Dials.clear("console")
 	world.fixed_difficulty = 0.0
 	world.enemies_frozen = false
 	world.director.enabled = true

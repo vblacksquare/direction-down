@@ -61,6 +61,8 @@ func fly(from: Vector3) -> void:
 
 func _process(delta: float) -> void:
 	_time += delta
+	if _flight < 0.0:
+		scale = Vector3.ONE * Dials.of("pickup_size")
 	_body.rotation.y = _time * TURN
 	_body.position.y = HEIGHT + sin(_time * BOB_SPEED) * BOB
 	if _flight >= 0.0:
@@ -77,7 +79,7 @@ func _fly_on(delta: float) -> void:
 	visible = true
 	if t < 1.0:
 		position = _from.lerp(_to, t) + Vector3(0.0, ARC * 4.0 * t * (1.0 - t), 0.0)
-		scale = Vector3.ONE * lerpf(0.3, 1.0, minf(t * 2.5, 1.0))
+		scale = Vector3.ONE * lerpf(0.3, 1.0, minf(t * 2.5, 1.0)) * Dials.of("pickup_size")
 		return
 	_flight = -1.0
 	position = _to

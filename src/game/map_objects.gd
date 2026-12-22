@@ -247,7 +247,7 @@ func strike_cone(p: Player, reach: float, half_angle: float) -> void:
 		var def := def_of(o)
 		var to: Vector3 = o.pos - p.position
 		var flat := Vector3(to.x, 0.0, to.z)
-		if absf(to.y) > 2.0 or flat.length() > reach + def.hit_radius:
+		if absf(to.y) > 2.0 * maxf(p.size_scale(), 1.0) or flat.length() > reach + def.hit_radius:
 			continue
 		if flat.length() < def.hit_radius or flat.normalized().dot(ahead) >= min_cos:
 			use(p, o)

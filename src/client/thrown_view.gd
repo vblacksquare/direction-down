@@ -58,6 +58,8 @@ class Weapon:
 	var vel := Vector3.ZERO
 	var dir := Vector3.FORWARD
 	var age := 0.0
+	var size := 1.0
+	var flown := 0.0  # seconds of flight, at the pace of projectiles
 	var data: Dictionary = {}  # for "projectile.draw" handlers
 	var offset := Vector3.ZERO  # from the path to the hand it left
 	var since := 0.0  # seconds since it stuck
@@ -74,8 +76,10 @@ func _ready() -> void:
 
 
 ## charge: of the throw, 0 to 1: the more, the more liquid it tears along.
-func launch(p: Player, def: ProjectileDef, from: Vector3, velocity: Vector3, charge: float = 0.0) -> void:
+func launch(p: Player, def: ProjectileDef, from: Vector3, velocity: Vector3, charge: float = 0.0,
+		size: float = 1.0) -> void:
 	var w := Weapon.new()
+	w.size = size
 	w.player = p
 	w.def = def
 	w.pos = from
@@ -116,7 +120,7 @@ func stick(peer: int, at: Vector3, dir: Vector3, body: int, loose: bool) -> void
 			w.in_body = at - centre
 			w.splash = world.fx_splash(at + _to_skin(w), dir)
 	elif body > 0:
-		world.fx_splash(at - dir * ThrownWeapons.PLAYER_RADIUS, dir)
+		world.fx_splash(at - dir * ThrownWeapons.PLAYER_RADIUS * world.size_of_player(body), dir)
 	if not loose and w.def.hit_sound != "":
 		Sfx.play_at(w.def.hit_sound, at)
 
@@ -203,7 +207,7 @@ func _tend_hand(p: Player) -> void:
 		return
 	var weapon: WeaponDef = held[0]
 	var s: Array = held[1]
-	var speed := p.attack_speed()
+	var speed := p.attack_speed() * maxf(p.time_rate(), 0.01)
 	var reload := float(s[WeaponDef.RELOAD])
 	if reload <= 0.0:
 		_stowed.erase(p.peer_id)
@@ -285,6 +289,8 @@ func _advance(w: Weapon, delta: float) -> bool:
 
 
 func _fly(w: Weapon, delta: float) -> void:
+	delta *= Dials.of("projectile_time")
+	w.flown += delta
 	if Hooks.has_handlers("projectile.draw"):
 		var ctx := ProjectileView.draw_context(world, w.def, {"kind": "player", "id": w.player.peer_id}, w.data)
 		ctx.merge({"thrown": true, "position": w.pos, "velocity": w.vel, "age": w.age, "dt": delta}, true)
@@ -292,7 +298,7 @@ func _fly(w: Weapon, delta: float) -> void:
 		w.pos = ctx.position
 		w.vel = ctx.velocity
 	var from := w.pos
-	var moved := ProjectileMotion.advance(w.pos, w.vel, w.def.gravity, delta)
+	var moved := ProjectileMotion.advance(w.pos, w.vel, w.def.gravity * Dials.of("gravity"), delta)
 	w.pos = moved[0]
 	w.vel = moved[1]
 	if w.vel.length_squared() > 0.0001:
@@ -300,7 +306,7 @@ func _fly(w: Weapon, delta: float) -> void:
 	var stop: Variant = ThrownWeapons.wall(get_world_3d().direct_space_state, from, w.pos)
 	if stop != null:
 		w.pos = stop
-	if stop != null or w.age > w.def.life:
+	if stop != null or w.flown > w.def.life:
 		w.phase = Phase.LANDED  # the server's word comes in a moment
 
 
@@ -326,7 +332,7 @@ func _place(w: Weapon, shiver: float) -> Transform3D:
 	var b := facing(w.dir)
 	if shiver != 0.0:
 		b = Basis(b.x, shiver) * b
-	return Transform3D(b, w.pos - b.y * (TIP - (DEPTH if w.phase == Phase.STUCK else 0.0)))
+	return Transform3D(b.scaled(Vector3.ONE * w.size), w.pos - b.y * (TIP * w.size - (DEPTH if w.phase == Phase.STUCK else 0.0)))
 
 
 ## A basis whose Y, the shaft toward the blade, goes along dir.

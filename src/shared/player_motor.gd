@@ -104,6 +104,8 @@ static func new_state() -> Dictionary:
 		"crouching": false,
 		# The share of its speed a drawn weapon leaves (Abilities.move_mult). Set before every step, so never sent.
 		"aim_mult": 1.0,
+		# How fast this body's own time runs (Player.time_rate): `delta` is already that much. Set before every step too.
+		"time_rate": 1.0,
 	}
 	state.merge(Content.motor_state)
 	return state
@@ -122,7 +124,8 @@ static func _fields() -> Array:
 
 ## One of TUNING for a body with these stats.
 static func tuned(stats: Dictionary, key: String) -> float:
-	return float(stats.get(key, Content.movement.get(key, TUNING[key])))
+	var v := float(stats.get(key, Content.movement.get(key, TUNING[key])))
+	return v * Dials.of("gravity") if key == "gravity" else v
 
 
 ## Identifies the replicated layout, for the join handshake: builds that disagree on it would read each
@@ -218,7 +221,8 @@ static func step(body: CharacterBody3D, frame: Array, stats: Dictionary, state: 
 	var aim := Vector2(wish.x, wish.z)
 	var grounded: bool = state.get("grounded", false)
 	var crouch := buttons & NetConst.BTN_CROUCH != 0
-	var speed := float(stats.get("move_speed", 5.0)) * (1.0 + float(stats.get("move_speed_pct", 0.0)) / 100.0)
+	var speed := float(stats.get("move_speed", 5.0)) * (1.0 + float(stats.get("move_speed_pct", 0.0)) / 100.0) \
+		* Dials.of("player_speed")
 	if crouch and grounded:
 		speed *= tuned(stats, "crouch_mult")
 	elif buttons & NetConst.BTN_SPRINT and float(stats.get("sprint", 0.0)) > 0.0:
@@ -304,7 +308,13 @@ static func step(body: CharacterBody3D, frame: Array, stats: Dictionary, state: 
 	# otherwise the first replayed step disagrees with the server and a jump right after it is lost.
 	body.floor_snap_length = FLOOR_SNAP if grounded else 0.0
 	var start_y := body.position.y
+	# It moves by the engine's own step: a body whose time runs faster or slower covers as much more or less ground.
+	var pace := float(state.get("time_rate", 1.0))
+	if pace != 1.0:
+		body.velocity *= pace
 	body.move_and_slide()
+	if pace != 1.0:
+		body.velocity /= pace
 	if grounded and body.velocity.y <= 0.0 and not body.is_on_floor():
 		body.apply_floor_snap()
 	# Off the floor and not rising: onto a back the feet came down on (or stay on, within the snap).
@@ -426,9 +436,9 @@ static func fog_share(pos: Vector3, dir: Vector2, map_half: float, depth: float)
 	return lerpf(share, maxf(share, FOG_RETURN), back)
 
 
-## Shoulder point the camera orbits and shots start from (same on server and client).
-static func aim_origin(pos: Vector3, yaw: float) -> Vector3:
-	return pos + Vector3(0.0, 1.6, 0.0) + Basis(Vector3.UP, yaw) * Vector3(0.6, 0.0, 0.0)
+## Shoulder point the camera orbits and shots start from (same on server and client). size: Player.size_scale().
+static func aim_origin(pos: Vector3, yaw: float, size: float = 1.0) -> Vector3:
+	return pos + (Vector3(0.0, 1.6, 0.0) + Basis(Vector3.UP, yaw) * Vector3(0.6, 0.0, 0.0)) * size
 
 
 static func aim_dir(yaw: float, pitch: float) -> Vector3:

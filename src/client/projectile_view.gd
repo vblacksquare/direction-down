@@ -27,6 +27,7 @@ class Shot:
 	var vel := Vector3.ZERO
 	var gravity := 0.0
 	var life := 0.0
+	var size := 1.0
 	var age := 0.0
 	var owner: Dictionary = {}
 	var data: Dictionary = {}  # for "projectile.draw" handlers
@@ -61,7 +62,8 @@ func setup(level: Level) -> void:
 
 
 ## `shooter`: World.encode_ref of whoever fired it.
-func launch(id: int, type: int, from: Vector3, velocity: Vector3, gravity: float, life: float, shooter: int) -> void:
+func launch(id: int, type: int, from: Vector3, velocity: Vector3, gravity: float, life: float, shooter: int,
+		size: float = 1.0) -> void:
 	if type >= _defs.size():
 		return
 	var f := Shot.new()
@@ -70,6 +72,7 @@ func launch(id: int, type: int, from: Vector3, velocity: Vector3, gravity: float
 	f.vel = velocity
 	f.gravity = gravity
 	f.life = life
+	f.size = size
 	f.owner = {"kind": "player", "id": shooter} if shooter >= 0 else {"kind": "enemy", "id": (-shooter - 1) % 65536}
 	_flying[id] = f
 
@@ -130,6 +133,8 @@ static func draw_context(p_world: World, def: ProjectileDef, shooter: Dictionary
 ## Moves a shot on. False once it waited too long for the server's word.
 func _advance(f: Shot, delta: float) -> bool:
 	var ended := f.waited > 0.0
+	var real := delta
+	delta *= Dials.of("projectile_time")
 	if not ended:
 		if f.back:
 			var home: Variant = _home(f.owner)
@@ -150,7 +155,7 @@ func _advance(f: Shot, delta: float) -> bool:
 			f.pos = m[0]
 			f.vel = m[1]
 	if ended:
-		f.waited += delta
+		f.waited += real
 	return f.waited <= WAIT
 
 
@@ -161,7 +166,7 @@ func _home(shooter: Dictionary) -> Variant:
 	if shooter.kind == "enemy":
 		return world.enemy_view.centre_of(shooter.id)
 	var p: Player = world.players.get(shooter.id)
-	return p.position + Vector3(0.0, 1.2, 0.0) if p else null
+	return p.position + Vector3(0.0, 1.2 * p.size_scale(), 0.0) if p else null
 
 
 func _process(delta: float) -> void:
@@ -178,7 +183,7 @@ func _process(delta: float) -> void:
 		var n := counts[f.type]
 		if n >= mm.instance_count:
 			mm.instance_count *= 2
-		mm.set_instance_transform(n, Transform3D(_stretch(f.vel), f.pos))
+		mm.set_instance_transform(n, Transform3D(_stretch(f.vel).scaled(Vector3.ONE * f.size), f.pos))
 		counts[f.type] = n + 1
 	for t in _layers.size():
 		_layers[t].multimesh.visible_instance_count = counts[t]

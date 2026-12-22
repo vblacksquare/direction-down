@@ -46,6 +46,9 @@ another enemy after the first one's death: compare `gen` before using one you ke
 | `var boss_fight: BossFight` | Server: BossFight |
 | `var stages: Stages` | Server: Stages |
 | `var hud: Hud` | Client: the HUD, or null |
+| `func set_dial(id: String, value: float, source: String = "mod") -> bool` | Server: turns a dial (Dials) for one source until the run ends; 1 takes it back |
+| `func set_body(r: Dictionary, body: Dictionary) -> bool` | Server: the size and the pace of time of one body, as multipliers: `{"size": 2.0, "time": 0.5}` |
+| `func size_of_player(peer: int) -> float` | How many times as big as usual a player is |
 | `func after(seconds: float, fn: Callable) -> void` | Server: calls `fn` later in match time |
 | `func push_event(e: Array) -> void` | Server: an effect for every client; may be lost |
 | `func finish_run(won: bool) -> void` | Server: ends the run |
@@ -99,6 +102,8 @@ another enemy after the first one's death: compare `gen` before using one you ke
 | `var visual: Node3D` | Client: the node of the model, or null |
 | `func recompute_stats() -> void` | Computes the stats anew (`stats.compute`) |
 | `func attack_speed() -> float` | Attacks per second relative to normal |
+| `func size_scale() -> float` | How many times as big as usual it is |
+| `func time_rate() -> float` | ... and as fast its own time runs |
 | `func teleport(pos: Vector3) -> void` | Server: puts it elsewhere, without a glide |
 | `func play_attack(heavy: bool) -> void` | Client: animations of the hero |
 | `func play_swing(period: float, reach: float, half_angle: float, hit_sound: String) -> void` |  |
@@ -131,6 +136,10 @@ another enemy after the first one's death: compare `gen` before using one you ke
 | `func add_items(i: int, extra: Dictionary) -> void` |  |
 | `func elite_of(i: int) -> EliteDef` | Its EliteDef, or null |
 | `func center_of(i: int) -> Vector3` | The middle of its body |
+| `func scale_of(i: int) -> float` | How many times as big as its type it is |
+| `func time_of(i: int) -> float` | ... and as fast its own time runs |
+| `func radius_of(i: int) -> float` |  |
+| `func height_of(i: int) -> float` |  |
 | `func knock(i: int, push: Vector3) -> void` | Shoves it, m/s |
 | `func hold(i: int, at: Vector3, seconds: float, pull: float = 0.0) -> bool` | Lifts it to a place in the air and holds it there for a time; false for a boss |
 | `func nearest(p: Vector3, radius: float, count: int, exclude: Array = []) -> Array[int]` | Slots round a point, nearest first |
@@ -261,6 +270,16 @@ Static, on the server.
 | `static func add(world: World, target: Dictionary, amount: float, type: String = "any", duration: float = DURATION) -> bool` |  |
 | `static func amount(world: World, body: Dictionary, type: String = "") -> float` |  |
 
+### Dials
+
+Static, on both sides; the server turns them.
+
+| Member | |
+| --- | --- |
+| `static func of(id: String) -> float` | What a dial stands at: the product of all who turn it, 1 by default |
+| `static func set_value(id: String, value: float, source: String = "mod") -> bool` | Turns one for one source; `world.set_dial` is the same |
+| `static func limits() -> Dictionary` | Every dial -> [least, most] |
+
 ### PlayerMotor
 
 Static, on both sides.
@@ -273,7 +292,7 @@ Static, on both sides.
 | `static func next_blow(state: Dictionary, blows: int) -> void` | The next blow of a combo |
 | `static func carried(state: Dictionary) -> bool` | Whether speed of a slide or jump carries the body |
 | `static func move_direction(frame: Array) -> Vector3` | Where the keys of a frame lead |
-| `static func aim_origin(pos: Vector3, yaw: float) -> Vector3` | The eye of the crosshair |
+| `static func aim_origin(pos: Vector3, yaw: float, size: float = 1.0) -> Vector3` | The eye of the crosshair |
 | `static func aim_dir(yaw: float, pitch: float) -> Vector3` | Its direction |
 
 <!-- api:end -->

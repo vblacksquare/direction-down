@@ -51,7 +51,7 @@ class Pose:
 
 
 ## slot -> [gen, type, position, yaw, health, from position, from yaw, start time, duration, tick,
-## attack counter, speed, elite (EliteDef.table() index + 1, 0 for none)]
+## attack counter, speed, elite (EliteDef.table() index + 1, 0 for none), own size, own time]
 ## Enemies are updated at different rates, so each one moves from where it is drawn now to its
 ## newest position over the time between its last two updates.
 var cur: Dictionary = {}
@@ -253,6 +253,21 @@ func _elite_scale(elite: int) -> float:
 	return _elites[elite - 1].scale if elite > 0 and elite <= _elites.size() else 1.0
 
 
+## How many times as big as its type the body of an entry of `cur` is (EnemyWorld.scale_of): what is hit. An elite is
+## drawn bigger still (_drawn_scale).
+static func _size(c: Array) -> float:
+	return (float(c[13]) if c.size() > 13 else 1.0) * Dials.of("enemy_size")
+
+
+## How fast its time runs next to the match's.
+static func _time_rate(c: Array) -> float:
+	return (float(c[14]) if c.size() > 14 else 1.0) * Dials.of("enemy_time")
+
+
+func _drawn_scale(c: Array) -> float:
+	return _elite_scale(c[12]) * _size(c)
+
+
 ## The first enemy drawn on the way from `from` to `to`, if it is an elite: {"type", "elite"}, else {}.
 func elite_at(from: Vector3, to: Vector3) -> Dictionary:
 	var best := from.distance_to(to)
@@ -264,7 +279,7 @@ func elite_at(from: Vector3, to: Vector3) -> Dictionary:
 		if c[1] >= _defs.size():
 			continue
 		var def := _defs[c[1]]
-		var size := _elite_scale(c[12])
+		var size := _drawn_scale(c)
 		var d := (c[5] as Vector3).lerp(c[2], _progress(c, now)) + Vector3(0.0, def.height * size * 0.5, 0.0) - from
 		var t := d.dot(dir)
 		var r := def.radius * 1.2 * size
@@ -295,12 +310,12 @@ func push(b: PackedByteArray, tick: int, now: float) -> void:
 		if old == null:
 			if tick >= _mask_tick:
 				_tilts.erase(slot)
-				cur[slot] = [r[1], r[2], r[3], r[4], r[5], r[3], r[4], now, 1.0 / 30.0, tick, r[6], 0.0, r[7]]
+				cur[slot] = [r[1], r[2], r[3], r[4], r[5], r[3], r[4], now, 1.0 / 30.0, tick, r[6], 0.0, r[7], r[8], r[9]]
 		elif tick > old[9]:
 			if old[0] != r[1]:
 				_gone[slot] = old
 				_dead.erase(slot)
-				cur[slot] = [r[1], r[2], r[3], r[4], r[5], r[3], r[4], now, 1.0 / 30.0, tick, r[6], 0.0, r[7]]
+				cur[slot] = [r[1], r[2], r[3], r[4], r[5], r[3], r[4], now, 1.0 / 30.0, tick, r[6], 0.0, r[7], r[8], r[9]]
 				continue
 			var a := _progress(old, now)
 			var from: Vector3 = (old[5] as Vector3).lerp(old[2], a)
@@ -314,7 +329,7 @@ func push(b: PackedByteArray, tick: int, now: float) -> void:
 			var climbs: bool = r[2] < _climbs.size() and _climbs[r[2]]
 			var step := moved.length() if climbs else Vector2(moved.x, moved.z).length()
 			var speed := lerpf(old[11], step / elapsed, 1.0 - exp(-elapsed / SPEED_SMOOTHING))
-			cur[slot] = [r[1], r[2], r[3], r[4], r[5], from, from_yaw, now, duration, tick, r[6], speed, r[7]]
+			cur[slot] = [r[1], r[2], r[3], r[4], r[5], from, from_yaw, now, duration, tick, r[6], speed, r[7], r[8], r[9]]
 	Perf.end("enemy_decode", t)
 
 
@@ -387,9 +402,10 @@ func in_cone(origin: Vector3, forward: Vector3, reach: float, cos_half_angle: fl
 		if c[1] >= _defs.size():
 			continue
 		var def := _defs[c[1]]
-		var at := (c[5] as Vector3).lerp(c[2], _progress(c, now)) + Vector3(0.0, def.height * 0.5, 0.0)
+		var size := _size(c)
+		var at := (c[5] as Vector3).lerp(c[2], _progress(c, now)) + Vector3(0.0, def.height * size * 0.5, 0.0)
 		var d := at - origin
-		if d.length() > reach + def.radius:
+		if d.length() > reach + def.radius * size:
 			continue
 		if d.length() < 0.8 or Vector3(d.x, 0.0, d.z).normalized().dot(flat) >= cos_half_angle:
 			out[slot] = at
@@ -402,7 +418,7 @@ func centre_of(slot: int) -> Variant:
 	if c == null or c[1] >= _defs.size():
 		return null
 	return (c[5] as Vector3).lerp(c[2], _progress(c, Time.get_ticks_msec() / 1000.0)) \
-			+ Vector3(0.0, _defs[c[1]].height * 0.5, 0.0)
+			+ Vector3(0.0, _defs[c[1]].height * _size(c) * 0.5, 0.0)
 
 
 ## What GroundTracks needs of the enemy in a slot, as it is drawn now; {} if there is none.
@@ -411,7 +427,7 @@ func walk_of(slot: int) -> Dictionary:
 	if c == null or c[1] >= _defs.size() or _dead.get(slot, -1) == c[0]:
 		return {}
 	var fx: Variant = _effects.get(slot)
-	return {"gen": c[0], "def": _defs[c[1]], "scale": _elite_scale(c[12]),
+	return {"gen": c[0], "def": _defs[c[1]], "scale": _drawn_scale(c),
 		"position": (c[5] as Vector3).lerp(c[2], _progress(c, Time.get_ticks_msec() / 1000.0)),
 		"effect_mark": Effects.defs()[fx[1]].mark if fx != null and fx[0] == c[0] else ""}
 
@@ -439,9 +455,10 @@ func _ray_hit(from: Vector3, to: Vector3, wide: float) -> Array:
 		if c[1] >= _defs.size():
 			continue
 		var def := _defs[c[1]]
-		var d := (c[5] as Vector3).lerp(c[2], _progress(c, now)) + Vector3(0.0, def.height * 0.5, 0.0) - from
+		var size := _size(c)
+		var d := (c[5] as Vector3).lerp(c[2], _progress(c, now)) + Vector3(0.0, def.height * size * 0.5, 0.0) - from
 		var t := d.dot(dir)
-		var r := def.radius * 1.2 + wide
+		var r := def.radius * size * 1.2 + wide
 		if t >= 0.0 and t < best and d.length_squared() - t * t <= r * r:
 			best = t
 			met = slot
@@ -452,7 +469,7 @@ func _ray_hit(from: Vector3, to: Vector3, wide: float) -> Array:
 
 ## Half the width of the enemy in a slot, metres.
 func radius_of(slot: int) -> float:
-	return _defs[cur[slot][1]].radius
+	return _defs[cur[slot][1]].radius * _size(cur[slot])
 
 
 ## An enemy took a hit: its hurt clip plays, if its model has one (AnimStates.KEEP_IF_MISSING).
@@ -490,14 +507,14 @@ func _process(delta: float) -> void:
 			mm.instance_count = mm.instance_count * 2
 		var basis := Basis(Vector3.UP, y)
 		if _climbs[t]:
-			basis = basis * Basis(Vector3.RIGHT, _tilt(slot, t, p, y, delta))
+			basis = basis * Basis(Vector3.RIGHT, _tilt(slot, t, p, y, delta, _size(c)))
 		var frozen := false
 		if _jolts.has(slot):
-			var jolt := _jolted(slot, c[0], t, delta)
+			var jolt := _jolted(slot, c[0], t, delta, _size(c))
 			frozen = jolt[2]
 			p += jolt[0]
 			basis = (jolt[1] as Basis) * basis
-		var size := _elite_scale(c[12])
+		var size := _drawn_scale(c)
 		var upright := basis  # before scaling
 		basis = basis.scaled(Vector3.ONE * _scales[t] * size)
 		mm.set_instance_transform(n, Transform3D(basis, p + Vector3(0.0, _lifts[t] * size, 0.0)))
@@ -513,11 +530,12 @@ func _process(delta: float) -> void:
 		var data := Color(0.0, 0.0, 0.0, 0.0)
 		if _anims[t]:
 			data = _animate(slot, c, _anims[t], _scales[t] * size, _defs[t].fly_height > 0.0,
-					0.0 if _paused or frozen else delta)
+					0.0 if _paused or frozen else delta * _time_rate(c))
 		data.a = c[12]
 		mm.set_instance_custom_data(n, data)
 		counts[t] = n + 1
-	casts.step(0.0 if _paused else delta)
+	casts.step(0.0 if _paused else delta, func(slot: int) -> float:
+		return _time_rate(cur[slot]) if cur.has(slot) else Dials.of("enemy_time"))
 	var burnt_counts: Array[int] = []
 	burnt_counts.resize(_layers.size())
 	_draw_figures(counts, burnt_counts, delta)
@@ -555,10 +573,10 @@ func _draw_figures(counts: Array[int], burnt_counts: Array[int], delta: float) -
 		var at := figure.at
 		var upright := Basis(Vector3.UP, figure.yaw) * Basis(Vector3.RIGHT, figure.tilt)
 		if figure.corpse and _jolts.has(figure.slot) and _jolts[figure.slot][0] == figure.gen:
-			var jolt := _jolted(figure.slot, figure.gen, t, delta)
+			var jolt := _jolted(figure.slot, figure.gen, t, delta, figure.size)
 			at += jolt[0]
 			upright = (jolt[1] as Basis) * upright
-		var size := _elite_scale(figure.elite)
+		var size := _elite_scale(figure.elite) * figure.size
 		mm.set_instance_transform(n, Transform3D(upright.scaled(Vector3.ONE * _scales[t] * size),
 				at + Vector3(0.0, _lifts[t] * size, 0.0)))
 		# The blow that killed it still flashes.
@@ -571,14 +589,14 @@ func _draw_figures(counts: Array[int], burnt_counts: Array[int], delta: float) -
 
 
 ## What a blow does to an enemy's body now: [offset, turn, whether its animation stands still].
-func _jolted(slot: int, gen: int, type: int, delta: float) -> Array:
+func _jolted(slot: int, gen: int, type: int, delta: float, size: float) -> Array:
 	var j: Array = _jolts[slot]
 	j[1] += 0.0 if _paused else delta
 	if j[0] != gen or j[1] >= JOLT_TIME:
 		_jolts.erase(slot)
 		return [Vector3.ZERO, Basis.IDENTITY, false]
 	var dir: Vector3 = j[2]
-	var power: float = j[3] * minf(1.0, EnemyWorld.KNOCK_RADIUS / _defs[type].radius)
+	var power: float = j[3] * minf(1.0, EnemyWorld.KNOCK_RADIUS / maxf(_defs[type].radius * size, 0.1))
 	if j[1] < JOLT_HOLD:
 		return [dir * (0.06 * power * sin(j[1] * 190.0)), Basis.IDENTITY, true]
 	var t: float = (j[1] - JOLT_HOLD) / (JOLT_TIME - JOLT_HOLD)
@@ -600,7 +618,8 @@ func backs() -> BackField:
 			var c: Array = cur[slot]
 			var t: int = c[1]
 			if t < _defs.size() and _defs[t].fly_height <= 0.0:
-				_backs.add((c[5] as Vector3).lerp(c[2], _progress(c, now)), _defs[t].radius, _defs[t].height)
+				_backs.add((c[5] as Vector3).lerp(c[2], _progress(c, now)), _defs[t].radius * _size(c),
+					_defs[t].height * _size(c))
 	return _backs
 
 
@@ -608,11 +627,11 @@ func backs() -> BackField:
 ## away from it going down (EnemyWorld._climb), so heights alone tell which. Up off the level, it may be on
 ## another enemy: nose up, belly to it, while climbing its side; level on its back. Otherwise a level wall
 ## ahead higher than the enemy turns it nose up, one behind nose down; with neither it is dropping, level.
-func _tilt(slot: int, type: int, p: Vector3, yaw: float, delta: float) -> float:
+func _tilt(slot: int, type: int, p: Vector3, yaw: float, delta: float, size: float) -> float:
 	var target := 0.0
 	if p.y > _level.height_at(p.x, p.z) + ON_WALL:
 		var fwd := Vector3(-sin(yaw), 0.0, -cos(yaw))
-		var body := _on_body(slot, p, fwd, _defs[type].radius)
+		var body := _on_body(slot, p, fwd, _defs[type].radius * size)
 		if body > 0:
 			target = PI * 0.5
 		elif body < 0:
@@ -656,10 +675,10 @@ func _on_body(slot: int, p: Vector3, fwd: Vector3, radius: float) -> int:
 				var def := _defs[c[1]]
 				var q: Vector3 = c[2]
 				var d := Vector3(q.x - p.x, 0.0, q.z - p.z)
-				var touch := def.radius + radius
+				var touch := def.radius * _size(c) + radius
 				if d.length_squared() > touch * touch:
 					continue
-				var top := q.y + def.height
+				var top := q.y + def.height * _size(c)
 				if top > p.y + 0.15 and q.y < p.y + 0.5 and d.normalized().dot(fwd) > 0.3:
 					return 1
 				if absf(top - p.y) <= 0.15:
@@ -692,16 +711,17 @@ func die(slot: int, gen: int = -1) -> void:
 	figure.slot = slot
 	figure.gen = c[0]
 	figure.elite = c[12]
+	figure.size = _size(c)
 	casts.casts.erase(slot)
 	if def.death_view.is_valid() and def.death_view.call(get_parent(), {"def_id": def.id, "position": figure.at,
-			"yaw": figure.yaw, "scale": _elite_scale(figure.elite),
+			"yaw": figure.yaw, "scale": _drawn_scale(c),
 			"elite": _elites[figure.elite - 1].id if figure.elite in range(1, _elites.size() + 1) else ""}):
 		return
 	if def.death == "none":
 		return
 	var clip := _death_clip(def, _anims[t], slot)
 	figure.cast = EnemyCasts.make(clip, 0.0)
-	figure.burn_time = EnemyBurn.duration(def.height)
+	figure.burn_time = EnemyBurn.duration(def.height * figure.size)
 	if clip != "":
 		figure.burn_from = maxf(EnemyCasts.CORPSE_TIME, _anims[t].clips[clip].duration())
 	else:
@@ -712,7 +732,7 @@ func die(slot: int, gen: int = -1) -> void:
 	casts.add_corpse(figure)
 	var tracks: GroundTracks = (get_parent() as World).tracks if get_parent() is World else null
 	if tracks:
-		tracks.burnt_down(def, figure.at, _elite_scale(figure.elite), figure.burn_from)
+		tracks.burnt_down(def, figure.at, _drawn_scale(c), figure.burn_from)
 
 
 ## The clip an enemy dies with, "" for none: it burns.
@@ -737,6 +757,7 @@ func arrive(def_id: String, anim_name: String, at: Vector3, yaw: float, windup: 
 			figure.type = t
 			figure.at = at
 			figure.yaw = yaw
+			figure.size = Dials.of("enemy_size")
 			figure.cast = EnemyCasts.make(anim_name, windup)
 			casts.figures.append(figure)
 

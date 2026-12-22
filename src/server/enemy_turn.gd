@@ -56,5 +56,5 @@ func use_ability(ability_id: String) -> bool:
 	if def == null or not def.use.is_valid() or not world.enemies.ready_for(enemy, "ability " + ability_id):
 		return false
 	world.enemies.cool_down(enemy, "ability " + ability_id, def.cooldown)
-	world.enemy_attacks.use_ability(def, enemy, target_position)
+	world.enemy_attacks.use_ability(def, enemy, target_position, world.size_of_player(target))
 	return true

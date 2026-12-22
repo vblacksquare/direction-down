@@ -103,7 +103,7 @@ func aim_at(slot: int, feet: Vector3) -> Vector3:
 	if state.stage != "fight" or slot != state.slot:
 		return feet
 	var def: EnemyDef = Content.enemies.get(state.def_id)
-	return feet + Vector3(0.0, def.height * 0.35, 0.0) if def else feet
+	return feet + Vector3(0.0, def.height * 0.35 * Dials.of("enemy_size"), 0.0) if def else feet
 
 
 func add_telegraph(data: Dictionary) -> void:
@@ -237,7 +237,7 @@ func _process(delta: float) -> void:
 	for id: int in telegraphs:
 		var entry: Dictionary = telegraphs[id]
 		var before: float = entry.time
-		entry.time += delta
+		entry.time += delta * _rate(int(entry.data.get("enemy", -1)))
 		if before < data_windup(entry) and entry.time >= data_windup(entry) and world.tracks:
 			var def: EnemyAttackDef = Content.enemy_attacks.get(entry.data.get("attack", ""))
 			if def:
@@ -255,6 +255,12 @@ func _process(delta: float) -> void:
 			# Thin while it warns, full once it burns.
 			for beam: MeshInstance3D in beams.get_children():
 				beam.scale = Vector3(0.15, 0.5, 1.0) if burning < 0.0 else Vector3.ONE
+
+
+## How fast an attack of the enemy in `slot` (-1: nobody's) runs, as on the server (EnemyAttacks).
+func _rate(slot: int) -> float:
+	var c: Variant = world.enemy_view.cur.get(slot) if world.enemy_view else null
+	return Dials.of("enemy_time") if c == null else EnemyView._time_rate(c)
 
 
 static func data_windup(entry: Dictionary) -> float:

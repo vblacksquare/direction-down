@@ -166,6 +166,31 @@ func movement(d: Dictionary) -> void:
 			Mods.report("%s: movement: unknown field \"%s\"%s" % [mod.id, key, ModCheck.hint(key, PlayerMotor.TUNING.keys())])
 
 
+## Turns dials of the game (Dials): {"enemy_size": 2.0, "time": 0.8}. 1 is the ordinary game; what several mods set is
+## multiplied. During a match a server turns them with World.set_dial, a mode has its own (GameModeDef.dials).
+func dials(d: Dictionary) -> void:
+	var known := Dials.limits()
+	var own: Dictionary = Content.dial_base.get_or_add(mod.id, {})
+	for id: String in d:
+		if known.has(id):
+			own[id] = float(d[id])
+		else:
+			Mods.report("%s: dials: unknown dial \"%s\"%s" % [mod.id, id, ModCheck.hint(id, known.keys())])
+	Dials.refresh()
+
+
+## A dial of the mod's own (DialDef: "id", "min", "max"), to be turned like the game's, also from the console. Read it
+## with Dials.of(id). Belongs in a both-side mod if the clients read it.
+func dial(d: Dictionary) -> DialDef:
+	var def := DialDef.new(d, mod.id)
+	_check_fields("dial", def, d, ["min", "max"])
+	if Dials.GAME.has(def.id):
+		Mods.report("%s: dial %s: the game has one of this name" % [mod.id, def.id])
+		return def
+	Content.dials[def.id] = def
+	return def
+
+
 ## Adds fields to every player's predicted movement state, `motor`: name -> its value at first (a bool, a number or a
 ## vector). The server sends them to the clients, so a move of the mod's own, made in the "move." hooks or in
 ## AbilityDef.predict, stays right after a correction. Belongs in a both-side mod.
@@ -240,6 +265,9 @@ func _check_values(what: String, d: Dictionary, known: Array) -> void:
 func mode(d: Dictionary) -> GameModeDef:
 	var def := GameModeDef.new(d, mod.id)
 	_check_fields("mode", def, d)
+	for id: String in def.dials:
+		if not Dials.limits().has(id):
+			Mods.report("%s: mode %s: unknown dial \"%s\"%s" % [mod.id, def.id, id, ModCheck.hint(id, Dials.limits().keys())])
 	Content.register_mode(def)
 	for event: String in def.hooks:
 		var handler: Callable = def.hooks[event]

@@ -28,6 +28,7 @@ class Figure:
 	var gen := -1
 	var corpse := false
 	var elite := 0  # EliteDef.table() index + 1
+	var size := 1.0  # beside the elite's (EnemyView._size)
 	# A corpse: its turn beside the yaw (a climber's), and when it starts to burn and how long that takes.
 	var tilt := 0.0
 	var burn_from := 0.0
@@ -52,11 +53,12 @@ static func make(name: String, windup: float, active: float = 0.0, time: float =
 	return cast
 
 
-func step(dt: float) -> void:
+## rate: slot -> how fast the time of the enemy in it runs (-1: of enemies at large). The dead lie by the match's.
+func step(dt: float, rate := Callable()) -> void:
 	for slot: int in casts:
-		(casts[slot] as Cast).time += dt
+		(casts[slot] as Cast).time += dt * (float(rate.call(slot)) if rate.is_valid() else 1.0)
 	for figure in figures:
-		figure.cast.time += dt
+		figure.cast.time += dt * (float(rate.call(-1)) if rate.is_valid() and not figure.corpse else 1.0)
 	figures = figures.filter(func(f: Figure) -> bool: return not f.corpse or f.burnt() < 1.0)
 
 

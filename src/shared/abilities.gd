@@ -120,7 +120,7 @@ static func recharge(state: Dictionary, delta: float, attack_speed: float = 1.0)
 		if s[0] >= s[2]:
 			s[1] = 0.0
 			continue
-		s[1] = float(s[1]) - (delta * attack_speed if def.attack else delta)
+		s[1] = float(s[1]) - delta * (attack_speed if def.attack else Dials.of("cooldown_speed"))
 		if s[1] <= 0.0:
 			s[0] += 1
 			s[1] = def.cooldown if s[0] < s[2] else 0.0
@@ -193,7 +193,7 @@ static func _tend_weapons(p: Player, frame: Array, quiet: bool, used: Array[Stri
 			s[WeaponDef.GAUGE] = 0.0
 		elif wanted.has(index_of(id)):
 			if w.ready(s) and (drawn > 0.0 or p.mana >= def.mana_cost or infinite_mana):
-				s[WeaponDef.GAUGE] = minf(drawn + NetConst.PHYS_DT * p.attack_speed() / w.charge_time, 1.0)
+				s[WeaponDef.GAUGE] = minf(drawn + NetConst.PHYS_DT * MatchClock.speed() * p.time_rate() * p.attack_speed() / w.charge_time, 1.0)
 		elif drawn > 0.0:
 			s[WeaponDef.GAUGE] = 0.0
 			w.spend(s, drawn)

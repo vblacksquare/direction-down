@@ -28,7 +28,7 @@ func _pull(ctx: Dictionary) -> void:
 		motor.hooked = false
 		return
 	if not motor.hooked:
-		var from := PlayerMotor.aim_origin(body.position, ctx.frame[3])
+		var from := PlayerMotor.aim_origin(body.position, ctx.frame[3], body.size_scale())
 		var ray := PhysicsRayQueryParameters3D.create(from, from + PlayerMotor.aim_dir(ctx.frame[3], ctx.frame[4]) * REACH, 1)
 		var hit := body.get_world_3d().direct_space_state.intersect_ray(ray)
 		if hit.is_empty():

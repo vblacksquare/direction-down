@@ -176,6 +176,7 @@ never checked. Private repositories are not supported.
 | `api.planet({...})` | A planet for levels to lie on, see [Game modes and levels](#game-modes-and-levels) |
 | `api.ground_mark({...})` | A footprint, scorched earth, cracks, see [Marks on the ground](#marks-on-the-ground) |
 | `api.weather({...})` | A kind of weather, see [Weather](#weather) |
+| `api.dials({...})`, `api.dial({...})` | Turns time, sizes, damage and other multipliers of the game; adds one of your own, see [Dials](#dials) |
 | `api.mode({...})` | A game mode, see [Game modes and levels](#game-modes-and-levels) |
 | `api.action({...})`, `api.movement({...})`, `api.motor_state({...})` | A key, the numbers of the movement, state of a move of your own, see [Movement](#movement) |
 | `api.map_object({...})` | Something on the map that can be used once, see [Map objects](#map-objects) |
@@ -205,7 +206,8 @@ item copy, then `stats.compute` handlers, then each stat's `min`/`max`. Players 
 stats. The base ones: `max_health`, `health_regen`, `max_mana`, `mana_regen`, `armor`, `magic_resist`,
 `evasion`, `damage_pct`, `attack_speed_pct`, `crit_chance`, `crit_mult`, `luck` (see below), `lifesteal` (from attacks),
 `spell_lifesteal` (from everything else), `move_speed`, `move_speed_pct`, `sprint`, `slide`,
-`slide_duration_pct`, `slide_invulnerable`, `jump_height`, `extra_jumps`, `control_resist`.
+`slide_duration_pct`, `slide_invulnerable`, `jump_height`, `extra_jumps`, `control_resist`, `size_pct` and `time_pct`
+(how much bigger the body is and how much faster its own time runs, see [Dials](#dials)).
 
 `luck` helps every chance rolled with `Combat.roll(world, attacker, chance)`, crits included: each point is one
 more try (10% becomes 19%), a fraction counts in part. Roll the chances of your items with it.
@@ -440,7 +442,7 @@ world.projectiles.spawn("acid", {"kind": "player", "id": peer_id}, from, velocit
 
 Every projectile, the thrown spear too, goes through the same stages, each a hook (contexts in [Hooks](#hooks)):
 
-1. `projectile.launch`: change its speed, damage or life, fire more beside it, or cancel it.
+1. `projectile.launch`: change its speed, damage, `size` or life, fire more beside it, or cancel it.
 2. `projectile.fly`, every tick: bend the flight (homing, spirals, slowing down) or end it with `stop`.
 3. `projectile.hit`, at every contact: `fly_on = true` pierces a body, or bounces with a new `velocity`.
 4. `projectile.end`: it is about to vanish or turn back; `comes_back` decides which. The place for an explosion.
@@ -595,6 +597,7 @@ func _pull(ctx: Dictionary) -> void:
 | `move.before` | `body` (the Player), `frame, stats, motor, delta, cancel`: a player is about to make one step of movement; change `motor` or `body.velocity`, or set `cancel` and move the body yourself |
 | `move.velocity` | same without `cancel`, plus `velocity` (mutable): what the game made of the keys, gravity, jumps and slides, right before the body moves by it |
 | `move.after` | `body, frame, stats, motor, delta`: the step is made; `motor.grounded` is this step's |
+| `dials.changed` | `world`: a dial has been turned (`Dials.of(id)`), on the server and then on every client |
 | `weather.choose` | `seed, stage, planet, data, n` (how many came before it), `time` (of the run, when it sets in), `before`, `weather` (id, mutable), `seconds` (mutable): which weather comes next; go only by what is in here, or the players will have different weather |
 <!-- move-hooks:end -->
 
@@ -1149,6 +1152,53 @@ The paths are fields shared by all enemies of a kind of body and all players sta
 `src/server/swarm_nav.gd`), followed only while the straight way is blocked. Bosses use them too. When the
 server's ticks run over budget, the hook `server.load` says how much it eases off (`LoadControl.LEVELS`).
 
+## Dials
+
+A dial is a multiplier the whole match goes by, 1 in the ordinary game (since API 1.5). The server turns it; every client
+predicts and draws by the same value, also when the mod is on the server only.
+
+```gdscript
+api.dials({"enemy_size": 1.5, "gravity": 0.5})                       # as long as the mod is on
+api.mode({"id": "giants", "dials": {"enemy_size": 3.0, "enemy_time": 0.6}})  # while the mode is played
+ctx.world.set_dial("time", 0.3, "my_mod")                            # server, any moment; ends with the run
+ctx.world.set_dial("time", 1.0, "my_mod")                            # ... or with this
+```
+
+What several mods, the mode and the console set is multiplied and kept within the limits, so nobody undoes another's.
+
+| Dial | Limits | What it multiplies |
+| --- | --- | --- |
+| `time` | 0.1-4 | The pace of the whole match |
+| `player_time`, `enemy_time`, `projectile_time` | 0.1-4, the last two from 0 | ... of one part of it, on top: moves, attacks, cooldowns, effects, animations |
+| `player_size`, `enemy_size` | 0.2-5 | Bodies: what is hit, what is seen, how far a melee blow and an attack out of the body reach |
+| `projectile_size` | 0.1-10 | Shots, their splash too |
+| `pickup_size` | 0.2-5 | Items on the ground, looks only |
+| `player_damage`, `enemy_damage` | 0-100 | All damage of a side |
+| `player_health`, `enemy_health` | 0.01-100 | Max health; when it is turned everybody keeps their share |
+| `player_attack_speed` | 0.1-5 | |
+| `cooldown_speed` | 0-20 | How fast abilities that are not attacks recharge |
+| `player_speed`, `enemy_speed` | 0-5 | Walking and running |
+| `gravity` | 0.05-5 | For bodies, shots and throws |
+| `knockback` | 0-10 | Shoves of enemies |
+| `spawn_rate` | 0-20 | What the director earns |
+| `gold` | 0-100 | Gold for kills |
+| `difficulty_growth` | 0-20 | How fast the difficulty grows from now on |
+
+**One body.** The stats `size_pct` and `time_pct` work on players and enemies alike, so an item, an elite's item or a
+`stats.compute` handler can make a giant or slow somebody down. Without an item: `world.set_body(body, {"size": 2.0,
+"time": 0.5})`, for the rest of an enemy's life or of the player's run; an enemy with `"time": 0.0` stands still. All of it
+is multiplied with the dials. One shot: `size` in `projectile.launch`. A map object: `scale` of its definition.
+
+**Your own.** `api.dial({"id": "meteor_rate", "min": 0.0, "max": 10.0})` adds a dial that modes, other mods and the
+console turn like the rest; read it with `Dials.of("meteor_rate")`. Call it before anything sets it. The hook
+`dials.changed` comes after every change.
+
+**Limits.** Enemies find their way as their type does: a giant takes the gaps of its ordinary kin. How high they step,
+how high a flyer hangs and how far a shot is fired from do not grow with the body, nor does an enemy beyond about 16 times
+its size.
+
+In the console: `dials`, `dial enemy_size 2`, `dial enemy_size reset`, `size 3 aim`, `pace 0.5 enemies`, `speed 0.5`.
+
 ## Game modes and levels
 
 A match is played by a mode. The game has the story (`story`); a mod adds its own, and with more than one the host
@@ -1165,6 +1215,7 @@ api.mode({"id": "journey", "hooks": {"finale.start": _go_on, "level.changed": _a
 | `boss` | `true`: the boss point stands on the target site |
 | `director` | `true`: enemies are spawned over time |
 | `planet` | Where its runs begin, see below |
+| `dials` | Dial -> value while this mode is played, see [Dials](#dials) |
 | `hooks` | Hook -> handler, like `api.on`, but they run only while this mode is played |
 
 `GameModeDef.now().id` is the mode being played, on the server and on clients. A mode has to be in a `both` mod.
@@ -1325,7 +1376,7 @@ during a run unless a handler lowers it.
 | `run.summary` | `world, won, lines` (for the team), `players` (`name, peer_id` (0: left), `lines`): add lines to the end screen; a line is a text or translation key, or `[key, values...]` for `{0}`, `{1}` |
 | `barrier.add` | `world, target, type ("physical"/"magical"/"any"), amount, duration, cancel` |
 | `level.rules` | `rules, seed, stage, planet, data, mode`: the level's generation rules (see LevelGenerator.DEFAULT_RULES), change them before the level is built, going only by what is in here; emitted on the server and on every client, so the mod has to be `both` |
-| `projectile.launch` | every projectile hook has `world, id` (-1: a thrown weapon), `projectile` (its type), `thrown, owner, by_player` (it hurts enemies), `data` (a dictionary of your own that stays with this projectile), `returning`; here also `position, velocity, damage, gravity, life` (all mutable), `cancel` |
+| `projectile.launch` | every projectile hook has `world, id` (-1: a thrown weapon), `projectile` (its type), `thrown, owner, by_player` (it hurts enemies), `data` (a dictionary of your own that stays with this projectile), `returning`; here also `position, velocity, damage, gravity, life, size` (1: as its type; all mutable), `cancel` |
 | `projectile.fly` | every tick of the flight, before the projectile moves: `position, velocity, damage, gravity, life` (all mutable), `age, dt, stop` (set it to end the flight here); clients are not told, see `projectile.draw` |
 | `projectile.hit` | at every contact, before the damage: `target` (body or `{kind: "none"}` for the ground), `position, velocity, normal, damage, splash, fly_on` (set it to go on with `velocity`: pierce or bounce), `cancel` (no damage) |
 | `projectile.end` | the flight out is over, after the damage; also when a returning one is lost: `reason` ("hit", "expired", "stopped", "lost", "recalled": a thrown weapon called back in the air), `target, position, velocity, damage, comes_back` (mutable: turn back to the owner or vanish) |
