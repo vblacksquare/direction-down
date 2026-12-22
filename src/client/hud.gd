@@ -500,7 +500,7 @@ func toast(text: String, color: Color = Ink.BONE) -> void:
 	label.text = text.to_upper()
 	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_toasts.add_child(label)
-	var tw := label.create_tween()
+	var tw := label.create_tween().set_ignore_time_scale()  # news come in a pause too
 	tw.tween_interval(2.5)
 	tw.tween_property(label, "modulate:a", 0.0, 0.5)
 	tw.tween_callback(label.queue_free)

@@ -770,12 +770,13 @@ func _process(delta: float) -> void:
 		_pose()
 		_sounds.advance(p, delta)
 		if camera_rig:
-			_return_orbit(delta)
+			var real_delta := MatchClock.real_delta(delta)
+			_return_orbit(real_delta)
 			var cam_yaw := yaw + orbit.x
 			var own := Transform3D(Basis.from_euler(Vector3(pitch + orbit.y, cam_yaw, 0.0)),
 				PlayerMotor.aim_origin(p, cam_yaw))
 			if world.spectator:
-				world.spectator.place(camera_rig, own, delta)
+				world.spectator.place(camera_rig, own, real_delta)
 			else:
 				camera_rig.global_transform = own
 			_update_camera(delta)
@@ -829,6 +830,8 @@ func _update_camera(delta: float) -> void:
 		fov = ctx.fov
 	camera.fov = clampf(fov, 1.0, 179.0)
 	camera_rig.spring_length = lerpf(camera_rig.spring_length, back, 1.0 - exp(-CAMERA_FOLLOW * delta))
+	if delta <= 0.0:
+		return  # paused: a shake stands still too
 	shake = move_toward(shake, 0.0, delta * 2.5)
 	var amount := shake * shake * 0.25 if Settings.values.camera_shake else 0.0
 	camera.h_offset = randf_range(-amount, amount)

@@ -11,9 +11,6 @@ const TIME_PER_METRE := 0.25
 const MAX_TIME := 2.4
 ## BURN_SCALE in paper_burn.gdshaderinc.
 const DATA_SCALE := 0.49
-## The colour of the little flames on it (Flames), and the part of the burning during which they show.
-const FLAMES := Color(1.0, 0.42, 0.05)
-const FLAMES_UNTIL := 0.7
 
 
 static func duration(height: float) -> float:

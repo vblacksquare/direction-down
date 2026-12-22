@@ -481,7 +481,7 @@ func _process(delta: float) -> void:
 		var fx: Variant = _effects.get(slot)
 		if fx != null and fx[0] == c[0]:
 			# Brighter than the body so the tint reads through the glow, with a slow pulse.
-			color = Effects.defs()[fx[1]].color * (1.8 + 0.6 * sin(now * 12.0 + slot))
+			color = Effects.defs()[fx[1]].color * (1.8 + 0.6 * sin(MatchClock.now() * 12.0 + slot))
 			if fx[2]:
 				burning.append([Transform3D(upright, p), _defs[t].radius * size, _defs[t].height * size, slot,
 					_flame_color(fx[1])])
@@ -542,9 +542,6 @@ func _draw_figures(counts: Array[int], burnt_counts: Array[int], delta: float) -
 		mm.set_instance_custom_data(n, data)
 		if burns:
 			burnt_counts[t] = n + 1
-			if burnt < EnemyBurn.FLAMES_UNTIL:
-				burning.append([Transform3D(upright, at), _defs[t].radius * size, _defs[t].height * size, figure.slot,
-					EnemyBurn.FLAMES])
 		else:
 			counts[t] = n + 1
 
