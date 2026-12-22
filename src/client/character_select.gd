@@ -56,6 +56,9 @@ func pick(id: String) -> void:
 	if stage:
 		stage.set_accent(_chosen.color)
 		stage.show_model(Models.path_of(id))
+		stage.set_thrower(Abilities.owned(_chosen.items).keys().any(func(ability: String) -> bool:
+			var weapon := (Content.abilities[ability] as AbilityDef).weapon
+			return weapon != null and weapon.kind == "throwing"))
 	if changed:
 		_fill_info()
 

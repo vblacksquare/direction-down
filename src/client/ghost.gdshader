@@ -12,6 +12,10 @@ uniform float presence : hint_range(0.0, 1.0) = 0.5;  // see Models.set_ghost_pr
 uniform float surge : hint_range(0.0, 1.0) = 0.0;
 // How much of the part is shown at all, 0 to 1 (the ghost hand that flies off with the polearm is 0 until then).
 uniform float fade : hint_range(0.0, 1.0) = 1.0;
+// A part that ends in nothing (GhostHand's forearm): whole at the first point, rest pose, torn away toward the second.
+// The same point twice: it is whole.
+uniform vec3 torn_from = vec3(0.0);
+uniform vec3 torn_to = vec3(0.0);
 
 varying vec3 rest;
 varying vec3 to_eye;
@@ -30,7 +34,17 @@ void fragment() {
 	if (fade < 0.01) {
 		discard;
 	}
+	vec3 torn = torn_to - torn_from;
+	float lip = 0.0;
+	if (dot(torn, torn) > 0.0) {
+		float along = dot(rest - torn_from, torn) / dot(torn, torn);
+		float left = space_noise(rest * vec3(55.0, 16.0, 55.0) + vec3(0.0, TIME * 1.5, 0.0)) - along;
+		if (along > 0.0 && left < 0.0) {
+			discard;
+		}
+		lip = along > 0.0 ? 1.0 - smoothstep(0.0, 0.12, left) : 0.0;
+	}
 	vec4 part = space_part(space_direction(rest - anchor, to_eye), dot(NORMAL, VIEW), presence, surge) * fade;
-	ALBEDO = part.rgb + SPACE_GLOW * forming_edge(since) * fade;
+	ALBEDO = part.rgb + SPACE_GLOW * (forming_edge(since) + 0.6 * lip) * fade;
 	ALPHA = part.a;
 }

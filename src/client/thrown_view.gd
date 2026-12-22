@@ -2,11 +2,11 @@ class_name ThrownView
 extends Node3D
 ## Client side of ThrownWeapons: draws what each player has thrown from the moment it leaves the hand until the reload
 ## brings it back. It flies by itself (ProjectileMotion), stays where the server says it stuck, riding the enemy it
-## stuck in, and comes back butt first into the left hand, wherever that is by then. When it goes back it takes
+## stuck in, and is brought back by a ghost hand into the bundle at the waist (GhostReturn). When it goes back it takes
 ## from the thrower's magazine (WeaponDef), which the owner predicts and the others get with every snapshot.
 ## In flight it trails ghostly liquid (GhostTrail), which splashes (World.fx_splash) off every body it goes through and
 ## off the one it sticks in.
-## It also raises the hand for the next one (PlayerAnimator.catch_weapon), be it a fresh one or one coming back.
+## It also says when the hand takes the next one out of the bundle (PlayerAnimator.draw_weapon) and how many are in it.
 
 ## From the polearm's own origin (the left hand's grip) to the blade's point, metres.
 const TIP := 1.537
@@ -18,15 +18,15 @@ const JOIN := 0.18
 const LOST_AFTER := 0.5
 ## A weapon whose flight is over waits this long for the server's word where it stuck.
 const WAIT := 1.0
-## Several come back one after another, this many seconds apart.
-const STAGGER := 0.05
+## Several come back one after another, this many seconds apart, but the last not later than this share of the time.
+const STAGGER := 0.12
+const STAGGERED := 0.4
+## After a throw the arm follows through for this share of the time the next one takes to draw.
+const FOLLOW := 0.28
 ## The shaft shivers after it sticks: degrees, turns a second, how fast it dies down.
 const SHIVER := 5.0
 const SHIVER_RATE := 14.0
 const SHIVER_DECAY := 9.0
-## The way back rises in the middle by this part of its length, at most ARC_MAX metres.
-const ARC := 0.08
-const ARC_MAX := 1.0
 const FALL_SPEED := 9.0
 
 enum Phase { FLY, LANDED, STUCK, BACK }
@@ -35,8 +35,12 @@ var world: World
 var paused := false
 ## Everything thrown and not back yet.
 var _weapons: Array[Weapon] = []
-## Peer id -> true while the hand is up for the next one.
-var _catching: Dictionary = {}
+## Peer id -> true once the hand has gone for the next one.
+var _drawing: Dictionary = {}
+## Peer id -> how many this reload has put away so far.
+var _stowed: Dictionary = {}
+## The ghost hands at work, or fading after it.
+var _hands: Array[GhostReturn] = []
 ## The liquid behind what flies or has just stopped: a trail outlives its flight by a moment.
 var _trails: Array[GhostTrail] = []
 
@@ -56,13 +60,15 @@ class Weapon:
 	var offset := Vector3.ZERO  # from the path to the hand it left
 	var since := 0.0  # seconds since it stuck
 	var waited := 0.0  # for the server's word, where its flight ended
-	var left := 0.0  # until it is caught
-	var back := 0.0  # how long the way back takes
+	var back: GhostReturn
 	var slot := -1  # the enemy it stuck in
 	var gen := -1
 	var in_body := Vector3.ZERO  # where in that enemy
 	var fell := false  # that enemy is gone
-	var start := Transform3D()  # where the way back began
+
+
+func _ready() -> void:
+	GhostHand.prepare()
 
 
 func launch(p: Player, def: ProjectileDef, from: Vector3, velocity: Vector3) -> void:
@@ -150,6 +156,10 @@ func _process(delta: float) -> void:
 	for w: Weapon in _weapons.duplicate():
 		if not is_instance_valid(w.player) or not w.player.alive or _advance(w, delta):
 			_remove(w)
+	for hand: GhostReturn in _hands.duplicate():
+		if not is_instance_valid(hand.whose) or hand.advance(delta):
+			_hands.erase(hand)
+			hand.queue_free()
 	for trail: GhostTrail in _trails.duplicate():
 		if trail.advance(delta):
 			_trails.erase(trail)
@@ -165,36 +175,81 @@ static func _magazine(p: Player) -> Array:
 	return []
 
 
-## The left hand goes up a moment before the next one is in it, and what is out is called back as the reload ends.
+## How many of the player's throwing weapons are in the bundle, the one in the hand not counted; -1: the player has no
+## throwing weapon.
+func stock(p: Player) -> int:
+	var held := _magazine(p)
+	if held.is_empty():
+		return -1
+	var s: Array = held[1]
+	var count := int(s[WeaponDef.ROUNDS])
+	if count > 0 and float(s[WeaponDef.WAIT]) <= 0.0:
+		count -= 1
+	if float(s[WeaponDef.RELOAD]) > 0.0:
+		count += int(_stowed.get(p.peer_id, 0))
+	return count
+
+
+## The hand goes for the next one in time to have it ready, and what is out is called back as the reload ends.
 func _tend_hand(p: Player) -> void:
 	var held := _magazine(p)
 	if held.is_empty() or not p.alive:
-		_catching.erase(p.peer_id)
+		_drawing.erase(p.peer_id)
+		_stowed.erase(p.peer_id)
 		return
+	var weapon: WeaponDef = held[0]
 	var s: Array = held[1]
 	var speed := p.attack_speed()
-	var reload := float(s[WeaponDef.RELOAD]) / speed
+	var reload := float(s[WeaponDef.RELOAD])
+	if reload <= 0.0:
+		_stowed.erase(p.peer_id)
 	if not Abilities.hand_empty(p.ability_state):
-		_catching.erase(p.peer_id)
-	elif not _catching.has(p.peer_id) and p.animator:
-		var next := reload if reload > 0.0 else float(s[WeaponDef.WAIT]) / speed
-		if next > 0.0 and next <= ThrowLayer.CATCH_AT:
-			_catching[p.peer_id] = true
-			p.animator.catch_weapon()
-	if reload > 0.0 and reload <= ThrownWeapons.RECALL:
-		var n := 0
-		for w in _weapons:
-			if w.player != p:
-				continue
-			if w.phase != Phase.BACK:
-				w.phase = Phase.BACK
-				w.start = w.node.global_transform
-				w.left = maxf(reload - n * STAGGER, 0.05)
-				w.back = w.left
-			n += 1
+		_drawing.erase(p.peer_id)
+	elif not _drawing.has(p.peer_id) and p.animator:
+		var next := reload if reload > 0.0 else float(s[WeaponDef.WAIT])
+		if next > 0.0 and next <= (weapon.stowed_at() if reload > 0.0 else weapon.draw_time * (1.0 - FOLLOW)):
+			_drawing[p.peer_id] = true
+			p.animator.draw_weapon(next / speed)
+	if reload > 0.0 and reload <= weapon.recall_at():
+		_call_back(p, maxf(reload - weapon.stowed_at(), 0.05) / speed)
 
 
-## True when it is back in the hand.
+## Sends a ghost hand for everything of the player's that is still out: the last is put away `seconds` from now.
+func _call_back(p: Player, seconds: float) -> void:
+	var mine := _weapons.filter(func(w: Weapon) -> bool: return w.player == p)
+	var apart := minf(STAGGER, seconds * STAGGERED / maxi(mine.size() - 1, 1))
+	for i in mine.size():
+		var w: Weapon = mine[i]
+		if w.phase == Phase.BACK:
+			continue
+		w.phase = Phase.BACK
+		w.back = GhostReturn.new(p, w.node, seconds - (mine.size() - 1 - i) * apart,
+			func() -> Transform3D: return p.visual.global_transform if p.visual else p.global_transform,
+			func() -> float: return p.animator.shoulder_height() if p.animator else PlayerAnimator.STANDING_SHOULDERS,
+			_home_of.bind(p, w))
+		add_child(w.back)
+		_hands.append(w.back)
+
+
+## Where a weapon on its way back belongs: in the bundle, after those that get there first. Without a bundle, the hand.
+func _home_of(p: Player, w: Weapon) -> Transform3D:
+	var at := p.animator.stow_pose(_ahead_of(w)) if p.animator else Transform3D.IDENTITY
+	return p.weapon_pose() if at == Transform3D.IDENTITY else at
+
+
+func _ahead_of(w: Weapon) -> int:
+	if w not in _weapons:
+		return -1  # it is in there, the last one so far
+	var ahead := 0
+	for other in _weapons:
+		if other == w:
+			break
+		if other.player == w.player and other.phase == Phase.BACK:
+			ahead += 1
+	return ahead
+
+
+## True when it is not to be drawn any more: put away, or lost.
 func _advance(w: Weapon, delta: float) -> bool:
 	w.age += delta
 	if w.phase != Phase.BACK and w.age > LOST_AFTER:
@@ -212,10 +267,9 @@ func _advance(w: Weapon, delta: float) -> bool:
 			w.since += delta
 			_ride(w, delta)
 		Phase.BACK:
-			w.left -= delta
-			if w.left <= 0.0:
+			if w.back.stowed():
+				_stowed[w.player.peer_id] = int(_stowed.get(w.player.peer_id, 0)) + 1
 				return true
-			_come_back(w)
 			return false
 	var shiver := 0.0
 	if w.phase == Phase.STUCK:
@@ -263,29 +317,16 @@ func _ride(w: Weapon, delta: float) -> void:
 			w.pos.y = maxf(ground, w.pos.y - FALL_SPEED * delta)
 
 
-func _come_back(w: Weapon) -> void:
-	var t := 1.0 - w.left / maxf(w.back, 0.01)
-	var k := lerpf(t * t, smoothstep(0.0, 1.0, t), 0.4)  # torn out, then faster and faster
-	var hand := w.player.weapon_pose()
-	var way := w.start.origin - hand.origin
-	var to := _facing(way) if way.length() > 0.5 else hand.basis
-	# Butt first through the air; in the hand's own turn at the end.
-	var turned := w.start.basis.slerp(to, smoothstep(0.0, 0.35, t)).slerp(hand.basis, smoothstep(0.7, 1.0, t))
-	var at := w.start.origin.lerp(hand.origin, k)
-	at.y += minf(way.length() * ARC, ARC_MAX) * sin(PI * k)
-	w.node.global_transform = Transform3D(turned, at)
-
-
 ## The polearm's place with its point where the weapon is, shaken by `shiver` radians about the point.
 func _place(w: Weapon, shiver: float) -> Transform3D:
-	var b := _facing(w.dir)
+	var b := facing(w.dir)
 	if shiver != 0.0:
 		b = Basis(b.x, shiver) * b
 	return Transform3D(b, w.pos - b.y * (TIP - (DEPTH if w.phase == Phase.STUCK else 0.0)))
 
 
 ## A basis whose Y, the shaft toward the blade, goes along dir.
-static func _facing(dir: Vector3) -> Basis:
+static func facing(dir: Vector3) -> Basis:
 	var y := dir.normalized()
 	var x := y.cross(Vector3.UP)
 	x = x.normalized() if x.length() > 0.01 else Vector3.RIGHT
@@ -313,5 +354,8 @@ func _model(p: Player, def: ProjectileDef) -> Node3D:
 
 
 func _remove(w: Weapon) -> void:
+	if w.back and not w.back.stowed():
+		_hands.erase(w.back)
+		w.back.queue_free()
 	w.node.queue_free()
 	_weapons.erase(w)
