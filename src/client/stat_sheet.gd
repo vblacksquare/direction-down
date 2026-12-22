@@ -154,7 +154,7 @@ func refresh(p: Player) -> void:
 	var shown := Content.visible_items(p.items)
 	_shown = shown.keys()
 	_selected = clampi(_selected, 0, maxi(_shown.size() - 1, 0))
-	_drop_hint.visible = not shown.is_empty()
+	_drop_hint.visible = not shown.is_empty() and p.alive
 	_drop_hint.text = tr("SHEET_DROP_HINT") % Binds.text(_drop_event())
 	if shown.is_empty():
 		var none := HudStyle.label(16, 400, UiTheme.TEXT_DIM)
@@ -168,8 +168,10 @@ func refresh(p: Player) -> void:
 		if stacks > 1:
 			title += "  [color=#ffffffb3]×%d[/color]" % stacks
 		if item_id == selected_item():
-			title = "▶ " + title + "  [color=#ffffff80]%s[/color]" % (tr("SHEET_DROP") % Binds.text(_drop_event())
-				if Pickups.can_drop(p.character, item_id) else tr("SHEET_KEPT"))
+			title = "▶ " + title
+			if p.alive:
+				title += "  [color=#ffffff80]%s[/color]" % (tr("SHEET_DROP") % Binds.text(_drop_event())
+					if Pickups.can_drop(p.character, item_id) else tr("SHEET_KEPT"))
 		var body := Describe.item(def, stacks).replace("[i]", "[i][color=#ffffff80]").replace("[/i]", "[/color][/i]")
 		var entry := _entry(HudWidgets.ItemIcon.new(def, 1), title + "\n" + body)
 		_items.add_child(entry)

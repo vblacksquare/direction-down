@@ -289,7 +289,8 @@ func _process(delta: float) -> void:
 	_hp_max_label.text = "/ %d" % roundi(max_hp)
 	_barrier_label.visible = barrier >= 1.0
 	_barrier_label.text = "+%d" % roundi(barrier)
-	var sheet := Input.is_action_pressed("stat_sheet")
+	# Not under the in-game menu or the end screen: there G and the wheel belong to what is on top.
+	var sheet := Input.is_action_pressed("stat_sheet") and not menu_open and not world.run_over
 	if sheet and not _sheet.visible:
 		_sheet.refresh(p)
 	_sheet.visible = sheet

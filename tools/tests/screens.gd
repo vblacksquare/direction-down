@@ -1,0 +1,86 @@
+extends Node
+## Where the client's screens meet: the character sheet under the in-game menu and the end screen. Exits
+## with code 1 if a check fails.
+##
+## Usage: godot --headless --path . --script res://tools/tests/run.gd -- res://tools/tests/screens.gd
+
+var _world: World
+var _frames := 0
+var _failed := 0
+
+
+func _ready() -> void:
+	TranslationServer.set_locale("ru")
+	UiTheme.install()
+	InputSetup.apply()
+	Mods.load_all("client")
+	_world = World.new()
+	add_child(_world)
+	_world.setup_server(1)
+	# Ticked by hand.
+	_world.set_physics_process(false)
+
+
+func _physics_process(_delta: float) -> void:
+	_frames += 1
+	if _frames == 3:
+		set_physics_process(false)
+		_run()
+
+
+func _run() -> void:
+	await _check_sheet()
+	print("[test] screens: %s" % ("ok" if _failed == 0 else "%d failed" % _failed))
+	get_tree().quit(1 if _failed > 0 else 0)
+
+
+## The sheet is for the match: it neither shows nor takes input under the in-game menu or the end screen.
+func _check_sheet() -> void:
+	Net.accepted_peers[1] = "Me"
+	var me := _world._create_player(1, "Me", true, _world.level.player_spawn_point(_world.rng))
+	_world.set_character(me, "")
+	_world.give_item(me, "armor_plate")
+	me.hp = me.stats["max_health"]
+	_world.local_player = me
+	var hud := Hud.new()
+	add_child(hud)
+	hud.world = _world
+	var dropped: Array = []
+	hud._sheet.drop_requested.connect(func(id: String) -> void: dropped.append(id))
+	var drop := InputEventAction.new()
+	drop.action = "drop_item"
+	drop.pressed = true
+	Input.action_press("stat_sheet")
+	await get_tree().process_frame
+	hud._process(0.016)
+	_check("held Tab shows the sheet", hud._sheet.visible, true)
+	_check("... with the drop hint", hud._sheet._drop_hint.visible, true)
+	hud._sheet.select(hud._sheet._shown.find("armor_plate"))
+	hud._sheet._input(drop)
+	_check("... and G asks to drop", dropped, ["armor_plate"])
+	dropped.clear()
+	me.alive = false
+	hud._sheet.visible = false
+	hud._process(0.016)
+	_check("a spectator has nothing to drop", [hud._sheet.visible, hud._sheet._drop_hint.visible], [true, false])
+	me.alive = true
+	hud.menu_open = true
+	hud._process(0.016)
+	hud._sheet._input(drop)
+	_check("not under the in-game menu", [hud._sheet.visible, dropped], [false, []])
+	hud.menu_open = false
+	_world.run_over = true
+	hud._process(0.016)
+	hud._sheet._input(drop)
+	_check("not under the end screen", [hud._sheet.visible, dropped], [false, []])
+	_world.run_over = false
+	Input.action_release("stat_sheet")
+	remove_child(hud)
+	hud.queue_free()
+
+
+func _check(what: String, got: Variant, want: Variant) -> void:
+	var ok: bool = got == want
+	print("%s %s (got %s, want %s)" % ["  ok  " if ok else "FAILED", what, got, want])
+	if not ok:
+		_failed += 1
