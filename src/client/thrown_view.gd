@@ -118,7 +118,7 @@ func pierce(at: Vector3, dir: Vector3) -> void:
 
 ## From where the point is in the enemy to where it went in.
 func _to_skin(w: Weapon) -> Vector3:
-	return w.dir * -world.enemy_view.types()[world.enemy_view.cur[w.slot][1]].radius
+	return w.dir * -world.enemy_view.radius_of(w.slot)
 
 
 ## The server: a throw drawn already did not happen.

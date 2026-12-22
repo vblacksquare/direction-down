@@ -40,12 +40,17 @@ func _check_life() -> void:
 	var hand := Node3D.new()
 	add_child(hand)
 	hand.position = Vector3(1.0, 1.5, 0.0)
-	var bolt := GhostLightning.strike(root, hand.position, Vector3(0.0, 1.0, -20.0), hand.get_global_position)
+	var bolt := GhostLightning.strike(root, hand.position, Vector3(0.0, 1.0, -20.0), hand.get_global_position, 0.6)
 	var look := bolt.material_override as ShaderMaterial
 	_check("the shader compiles", look.shader.get_shader_uniform_list().size() >= 5, look.shader.get_shader_uniform_list().size())
 	_check("nothing is out before it strikes", float(look.get_shader_parameter("front")) <= 0.0)
 	hand.position.x += 0.5
 	bolt._process(GhostLightning.REACH_TIME)
+	var splashes := root.get_children().filter(func(n: Node) -> bool: return n is GhostSplash)
+	_check("it splashes at the hand and at the target", splashes.size() == 2, splashes.size())
+	if splashes.size() == 2:
+		_check("... on the skin of the body it hits",
+			absf(splashes[1].global_position.distance_to(Vector3(0.0, 1.0, -20.0)) - 0.6) < 0.01, splashes[1].global_position)
 	_check("it is at the target in REACH_TIME", float(look.get_shader_parameter("front")) >= 20.0)
 	_check("... charged", is_equal_approx(look.get_shader_parameter("charge"), 1.0))
 	_check("the near end stays on the hand", (look.get_shader_parameter("pull") as Vector3).is_equal_approx(Vector3(0.5, 0.0, 0.0)))
@@ -70,6 +75,7 @@ func _check_enemy() -> void:
 	# Standing still, see EnemyView.cur.
 	view.cur[3] = [0, 0, Vector3.ZERO, 0.0, 1.0, Vector3.ZERO, 0.0, 0.0, 1.0, 0, 0, 0.0, 0]
 	_check("it stops at an enemy", view.ray_end(from, to).is_equal_approx(middle), view.ray_end(from, to))
+	_check("... and knows which", view.ray_hit(from, to)[1] == 3 and view.ray_hit(to, to + Vector3.FORWARD)[1] == -1)
 	var aside := Vector3(def.radius * 1.2 + 0.1, 0.0, 0.0)
 	_check("... but not at one it misses", view.ray_end(from + aside, to + aside).is_equal_approx(to + aside))
 	view.free()

@@ -9,14 +9,14 @@ extends MeshInstance3D
 const SPEED := 260.0
 const REACH_TIME := 0.07
 ## Seconds it holds after reaching the target, and seconds it takes to dry up after that.
-const HOLD := 0.12
+const HOLD := 0.14
 const DRY := 0.3
 ## The drops outlive it by this much.
 const DROPS_TIME := 0.5
 
 ## Half the width of the bolt at the hand and at the target, metres.
-const HALF_WIDTH := 0.12
-const HALF_WIDTH_END := 0.09
+const HALF_WIDTH := 0.19
+const HALF_WIDTH_END := 0.24
 ## Metres between its kinks (more on a long bolt, so there are never more than MAX_KINKS) and how far a kink
 ## throws it aside.
 const KINK := 0.9
@@ -25,8 +25,15 @@ const KINK_ASIDE := 0.42
 ## Branches: one for this many metres of the bolt, up to MAX_BRANCHES.
 const BRANCH_EVERY := 3.0
 const MAX_BRANCHES := 7
-## Jets of the splash over what it hit.
-const JETS := 5
+## The splash where it hits and the one round the hand it leaves (GhostSplash.burst).
+const SPLASH := 1.25
+const HAND_SPLASH := 0.4
+## Its light on what is round the hand and the target: brightness, metres, seconds. Left out in a crowded fight, below
+## this EffectLoad.level.
+const LIGHT := 5.0
+const LIGHT_RANGE := 6.0
+const LIGHT_TIME := 0.22
+const LIGHT_LOAD := 0.6
 ## The near end follows the hand no further than this, metres: more is a teleport.
 const MAX_PULL := 2.5
 const COLOR := Color(0.3, 0.85, 1.0)  # of the drops
@@ -35,22 +42,26 @@ const SHADER := preload("res://src/client/ghost_lightning.gdshader")
 var _look: ShaderMaterial
 var _hand: Callable  # () -> Vector3, where the hand is now; may be invalid
 var _from := Vector3.ZERO
+var _way := Vector3.ZERO  # from there to the target
 var _length := 0.0
 var _time := 0.0
 var _reached := 0.0  # the moment it gets there
 var _start := randf() * 50.0  # of the shader's clock
-var _splash: CPUParticles3D
+var _skin := 0.0  # metres before its end where the body it hit begins
+var _hand_splash: GhostSplash
 var _drops: CPUParticles3D
 var _splashed := false
 var _dripped := false
 
 
 ## Strikes from `from` to `to` (global). hand: a Callable that tells where the hand is, for the bolt to stay on it.
-static func strike(parent: Node3D, from: Vector3, to: Vector3, hand := Callable()) -> GhostLightning:
+## skin: how far before `to`, the middle of the body it hits, that body begins.
+static func strike(parent: Node3D, from: Vector3, to: Vector3, hand := Callable(), skin: float = 0.0) -> GhostLightning:
 	if from.distance_to(to) < 0.05:
 		return null
 	var bolt := GhostLightning.new()
 	bolt._hand = hand
+	bolt._skin = skin
 	parent.add_child(bolt)
 	bolt._build(from, to)
 	return bolt
@@ -84,6 +95,7 @@ func _build(from: Vector3, to: Vector3) -> void:
 	global_transform = Transform3D(Basis.IDENTITY, from)
 	_from = from
 	var way := to - from
+	_way = way
 	_length = way.length()
 	_reached = minf(_length / SPEED, REACH_TIME)
 	_look = ShaderMaterial.new()
@@ -97,13 +109,12 @@ func _build(from: Vector3, to: Vector3) -> void:
 	var main := path(way)
 	ribbon(im, main, 0.0, HALF_WIDTH, HALF_WIDTH_END, _length)
 	_branches(im, main, way / _length)
-	_jets(im, way, way / _length)
 	im.surface_end()
 	# The shader widens and moves the ribbon.
 	extra_cull_margin = MAX_PULL + 1.0
 
-	_splash = drop_burst(self, 16, -way / _length + Vector3.UP * 0.6, 70.0, Vector2(2.0, 6.0))
-	_splash.position = way
+	_hand_splash = GhostSplash.burst(get_parent(), from, -way, HAND_SPLASH)
+	_light(Vector3.ZERO)
 	_drops = drop_burst(self, clampi(roundi(_length * 1.5), 6, 40), Vector3.DOWN, 180.0, Vector2(0.2, 1.1))
 	_drops.emission_shape = CPUParticles3D.EMISSION_SHAPE_POINTS
 	_drops.emission_points = main
@@ -117,18 +128,39 @@ func _process(delta: float) -> void:
 		queue_free()
 		return
 	_look.set_shader_parameter("clock", _start + _time)
-	# A metre more than its length once it is there: the jets run on from its end.
+	# A metre more than its length once it is there: the shader thins what is just behind the front.
 	_look.set_shader_parameter("front", (_length + 1.0) * minf(1.0, _time / _reached))
 	_look.set_shader_parameter("charge", 1.0 - smoothstep(_reached + HOLD * 0.4, _reached + HOLD + DRY * 0.4, _time))
 	_look.set_shader_parameter("dry", clampf(spent / DRY, 0.0, 1.0))
 	if spent <= 0.0 and _hand.is_valid():
-		_look.set_shader_parameter("pull", ((_hand.call() as Vector3) - _from).limit_length(MAX_PULL))
+		var pull := ((_hand.call() as Vector3) - _from).limit_length(MAX_PULL)
+		_look.set_shader_parameter("pull", pull)
+		if is_instance_valid(_hand_splash):
+			_hand_splash.global_position = _from + pull
 	if not _splashed and _time >= _reached:
 		_splashed = true
-		_splash.emitting = _splash.visible
+		var dir := _way / _length
+		var at := _way - dir * minf(_skin, _length * 0.5)
+		GhostSplash.burst(get_parent(), _from + at, dir, SPLASH)
+		_light(at - dir * 0.3)
 	if not _dripped and spent >= 0.0:
 		_dripped = true
 		_drops.emitting = _drops.visible
+
+
+## A flash of its light at `at` (from the hand).
+func _light(at: Vector3) -> void:
+	if EffectLoad.level < LIGHT_LOAD:
+		return
+	var lamp := OmniLight3D.new()
+	lamp.light_color = COLOR
+	lamp.omni_range = LIGHT_RANGE
+	lamp.light_energy = LIGHT * float(Settings.values.effects_intensity)
+	add_child(lamp)
+	lamp.position = at
+	var fade := lamp.create_tween()
+	fade.tween_property(lamp, "light_energy", 0.0, LIGHT_TIME).set_ease(Tween.EASE_IN)
+	fade.tween_callback(lamp.queue_free)
 
 
 ## Thin offshoots that leave the bolt forward and end in nothing.
@@ -144,18 +176,6 @@ func _branches(im: ImmediateMesh, main: PackedVector3Array, dir: Vector3) -> voi
 			var bend := out * (0.55 if k % 2 == 1 else 0.95)
 			points.append(points[-1] + (dir + bend).normalized() * reach * 0.25)
 		ribbon(im, points, root.dot(dir), HALF_WIDTH * 0.5, 0.0)
-
-
-## The liquid splashing back and aside from the point it hit.
-func _jets(im: ImmediateMesh, at: Vector3, dir: Vector3) -> void:
-	var side := across(dir)
-	for i in JETS:
-		var out := side.rotated(dir, (i + randf_range(-0.3, 0.3)) * TAU / JETS)
-		var reach := randf_range(0.3, 0.65)
-		var points := PackedVector3Array([at])
-		points.append(at + (out - dir * 0.25) * reach * 0.55)
-		points.append(at + (out - dir * 0.7) * reach)
-		ribbon(im, points, _length, HALF_WIDTH * 0.9, 0.0)
 
 
 ## A ribbon for ghost_lightning.gdshader along points, `along` metres from the hand at its start. distance: for the

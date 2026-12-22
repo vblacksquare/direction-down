@@ -13,7 +13,7 @@ const KNIFE_ANGLE := 60.0
 const KNIFE_COOLDOWN := 0.45
 ## Each enemy the spear hits gives back this much mana: it feeds the ghost arm.
 const SPEAR_HIT_MANA := 6.0
-const BOLT_DAMAGE := 25.0
+const BOLT_DAMAGE := 40.0
 const BOLT_RANGE := 80.0
 const BOLT_MANA := 8.0
 const BOLT_COOLDOWN := 0.5
