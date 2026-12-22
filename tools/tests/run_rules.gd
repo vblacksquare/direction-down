@@ -29,6 +29,7 @@ func _physics_process(_delta: float) -> void:
 
 func _run() -> void:
 	_check_difficulty()
+	_check_disconnect()
 	print("[test] run_rules: %s" % ("ok" if _failed == 0 else "%d failed" % _failed))
 	get_tree().quit(1 if _failed > 0 else 0)
 
@@ -66,6 +67,24 @@ func _check_difficulty() -> void:
 	_world._reset_run()
 	_check("the next run starts from the bottom", _world._compute_difficulty(), 1.0)
 	a.hp = a.stats["max_health"]
+
+
+func _check_disconnect() -> void:
+	_fresh_run()
+	_join(1, "A")
+	var b := _join(2, "B")
+	_world.run_time = 100.0
+	_join(3, "Late")
+	_leave(3)
+	_check("a late spectator leaving does not pause", _world.paused, false)
+	_kill(b)
+	_leave(2)
+	_check("a dead player of the run does", [_world.paused, _world.pause_by], [true, "B"])
+	_world.paused = false
+	_join(2, "B")
+	_leave(1)
+	_check("... and so does a living one", [_world.paused, _world.pause_by], [true, "A"])
+	_world.paused = false
 
 
 # --- Helpers -------------------------------------------------------------------

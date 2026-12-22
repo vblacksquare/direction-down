@@ -385,7 +385,8 @@ func _on_peer_left(peer_id: int, pname: String) -> void:
 		if run_over:
 			restart_vote.forget(peer_id)
 			_send_restart_votes()
-		else:
+		elif not p.waiting:
+			# Someone who only watched is missed by nobody: the others go on.
 			_pause(pname, true)
 	print("[server] %s left (%d players)" % [pname, players.size()])
 
