@@ -724,7 +724,8 @@ func on_killed(attacker: Dictionary, target: Dictionary, ctx: Dictionary) -> voi
 		Hooks.emit("enemy.killed", {"world": self, "attacker": attacker, "enemy": target.id,
 			"def_id": def.id, "tags": ctx.get("tags", {}), "position": at, "elite": elite.id if elite else ""})
 		enemies.kill(target.id)
-		push_event(["kill", at, def.id, attacker.id if attacker.kind == "player" else 0])
+		push_event(["kill", at, def.id, attacker.id if attacker.kind == "player" else 0, target.id,
+			enemies.gen[target.id]])
 		if was_boss:
 			boss_fight.defeated(target.id)
 	else:
@@ -1340,6 +1341,8 @@ func _client_event(e: Array) -> void:
 			var killed: EnemyDef = Content.enemies.get(e[2]) if e.size() > 2 else null
 			if killed and killed.death_sound != "":
 				Sfx.play_at(killed.death_sound, e[1])
+			if enemy_view and e.size() > 5:
+				enemy_view.die(e[4], e[5])
 			# Also a kill by the player's fire or other damage over time.
 			if hud and e.size() > 3 and e[3] == me:
 				hud.hit_marker.show_mark(HitMarker.Kind.KILL)

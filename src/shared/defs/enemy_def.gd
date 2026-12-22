@@ -38,6 +38,12 @@ var fly_height := 0.0
 ## Sound ids (SoundDef) played where it attacks (melee or a shot) and where it dies; "" for none.
 var attack_sound := ""
 var death_sound := ""
+## How its body goes when it dies: "" plays the model's own `death` clip, or without one burns it away like paper;
+## "burn" burns it even so; "none" removes it at once; anything else is the name of a clip to play instead.
+var death := ""
+## func(world: World, death: Dictionary) -> bool. Clients, looks only: draws the death itself. True: nothing else is
+## shown of the body. `death` holds "def_id", "position" (the feet), "yaw", "scale" and "elite" (id or empty).
+var death_view := Callable()
 ## Walks up and down walls of any height instead of being blocked by them (spiders). It also climbs over the
 ## enemies in its way, crowds and bigger bodies alike, and rides on their backs: a pressing horde piles up.
 var climbs := false
@@ -79,6 +85,8 @@ func _init(d: Dictionary = {}, p_mod_id: String = "") -> void:
 	fly_height = float(d.get("fly_height", fly_height))
 	attack_sound = str(d.get("attack_sound", attack_sound))
 	death_sound = str(d.get("death_sound", death_sound))
+	death = str(d.get("death", death))
+	death_view = d.get("death_view", death_view)
 	climbs = bool(d.get("climbs", climbs))
 	jump_height = float(d.get("jump_height", jump_height))
 	boss = d.get("boss", boss)

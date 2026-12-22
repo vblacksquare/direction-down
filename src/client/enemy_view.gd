@@ -63,6 +63,8 @@ var _poses: Dictionary = {}  # slot -> Pose
 var casts := EnemyCasts.new()
 ## slot -> the last entry of cur the server dropped from it.
 var _gone: Dictionary = {}
+## slot -> generation of an enemy known to be dead that the snapshots still carry: not drawn any more.
+var _dead: Dictionary = {}
 ## Per type: the baked animation, null for a static model.
 var _anims: Array[EnemyAnim] = []
 var _level: Level
@@ -73,6 +75,8 @@ var _defs: Array[EnemyDef] = []
 ## Elite modifiers: a record carries an index in this list + 1.
 var _elites: Array[EliteDef] = []
 var _layers: Array[MultiMeshInstance3D] = []
+## The same for the dead bodies burning away (EnemyBurn).
+var _burn_layers: Array[MultiMeshInstance3D] = []
 ## Per type: uniform scale fitting the mesh to the definition's height, and how far its origin sits
 ## above the enemy's feet (models stand on their origin, the fallback prism is centred).
 var _scales: PackedFloat32Array = []
@@ -199,12 +203,16 @@ void fragment() {
 		mmi.multimesh = mm
 		add_child(mmi)
 		_layers.append(mmi)
+		var burn := EnemyBurn.layer(mmi, def.height)
+		burn.set_meta("ink", burn.material_overlay)
+		add_child(burn)
+		_burn_layers.append(burn)
 
 
 ## The ink outline round every enemy, as the graphics settings have it.
 func apply_graphics() -> void:
 	_graphics_revision = Settings.graphics_revision
-	for layer in _layers:
+	for layer: MultiMeshInstance3D in _layers + _burn_layers:
 		layer.material_overlay = layer.get_meta("ink") if Settings.values.outlines else null
 
 
@@ -276,15 +284,18 @@ func push(b: PackedByteArray, tick: int, now: float) -> void:
 			if cur[slot][9] < tick and ((slot >> 3) >= mask.size() or not mask[slot >> 3] & (1 << (slot & 7))):
 				_gone[slot] = cur[slot]
 				cur.erase(slot)
-				_tilts.erase(slot)
+				_dead.erase(slot)
 	for r: Array in packet.records:
 		var slot: int = r[0]
 		var old: Variant = cur.get(slot)
 		if old == null:
 			if tick >= _mask_tick:
+				_tilts.erase(slot)
 				cur[slot] = [r[1], r[2], r[3], r[4], r[5], r[3], r[4], now, 1.0 / 30.0, tick, r[6], 0.0, r[7]]
 		elif tick > old[9]:
 			if old[0] != r[1]:
+				_gone[slot] = old
+				_dead.erase(slot)
 				cur[slot] = [r[1], r[2], r[3], r[4], r[5], r[3], r[4], now, 1.0 / 30.0, tick, r[6], 0.0, r[7]]
 				continue
 			var a := _progress(old, now)
@@ -432,7 +443,7 @@ func _process(delta: float) -> void:
 	for slot in cur:
 		var c: Array = cur[slot]
 		var t: int = c[1]
-		if t >= _layers.size() or casts.is_dead(slot, c[0]):
+		if t >= _layers.size() or _dead.get(slot, -1) == c[0]:
 			continue
 		var a := _progress(c, now)
 		var p: Vector3 = (c[5] as Vector3).lerp(c[2], a)
@@ -446,7 +457,7 @@ func _process(delta: float) -> void:
 			basis = basis * Basis(Vector3.RIGHT, _tilt(slot, t, p, y, delta))
 		var frozen := false
 		if _jolts.has(slot):
-			var jolt := _jolted(slot, c[0], delta)
+			var jolt := _jolted(slot, c[0], t, delta)
 			frozen = jolt[2]
 			p += jolt[0]
 			basis = (jolt[1] as Basis) * basis
@@ -471,14 +482,17 @@ func _process(delta: float) -> void:
 		mm.set_instance_custom_data(n, data)
 		counts[t] = n + 1
 	casts.step(0.0 if _paused else delta)
-	_draw_figures(counts)
+	var burnt_counts: Array[int] = []
+	burnt_counts.resize(_layers.size())
+	_draw_figures(counts, burnt_counts, delta)
 	for t in _layers.size():
 		_layers[t].multimesh.visible_instance_count = counts[t]
+		_burn_layers[t].multimesh.visible_instance_count = burnt_counts[t]
 	Perf.end("enemy_render", t0)
 
 
-## The arriving and dead figures, drawn with their type's enemies.
-func _draw_figures(counts: Array[int]) -> void:
+## The arriving and dead figures, drawn with their type's enemies; the ones burning away on a layer of their own.
+func _draw_figures(counts: Array[int], burnt_counts: Array[int], delta: float) -> void:
 	for figure: EnemyCasts.Figure in casts.figures.duplicate():
 		if not figure.corpse and cur.has(figure.slot):
 			# Arrived: the enemy goes on with the animation.
@@ -486,32 +500,52 @@ func _draw_figures(counts: Array[int]) -> void:
 			casts.figures.erase(figure)
 			continue
 		var t := figure.type
-		var anim := _anims[t]
-		var pose := CastAnim.at(anim, figure.cast.name, figure.cast.windup, 0.0, figure.cast.time)
-		if pose.is_empty():  # over: it holds its last pose
-			var clip: EnemyAnim.Clip = anim.clips[figure.cast.name]
-			pose = [clip, clip.duration()]
-		var f: Vector3 = (pose[0] as EnemyAnim.Clip).frames_at(pose[1])
-		var mm := _layers[t].multimesh
-		var n := counts[t]
+		var data := figure.frames
+		if figure.cast.name != "":
+			var anim := _anims[t]
+			var pose := CastAnim.at(anim, figure.cast.name, figure.cast.windup, 0.0, figure.cast.time)
+			if pose.is_empty():  # over: it holds its last pose
+				var clip: EnemyAnim.Clip = anim.clips[figure.cast.name]
+				pose = [clip, clip.duration()]
+			var f: Vector3 = (pose[0] as EnemyAnim.Clip).frames_at(pose[1])
+			data = Color(f.x, f.y, f.z)
+		var burnt := figure.burnt()
+		var burns := burnt > 0.0
+		data.a = EnemyBurn.data(figure.elite, burnt) if burns else float(figure.elite)
+		var mm := (_burn_layers if burns else _layers)[t].multimesh
+		var n := burnt_counts[t] if burns else counts[t]
 		if n >= mm.instance_count:
 			mm.instance_count = mm.instance_count * 2
-		var basis := Basis(Vector3.UP, figure.yaw).scaled(Vector3.ONE * _scales[t] * _elite_scale(figure.elite))
-		mm.set_instance_transform(n, Transform3D(basis, figure.at))
-		mm.set_instance_color(n, _base_colors[t])
-		mm.set_instance_custom_data(n, Color(f.x, f.y, f.z, figure.elite))
-		counts[t] = n + 1
+		var at := figure.at
+		var upright := Basis(Vector3.UP, figure.yaw) * Basis(Vector3.RIGHT, figure.tilt)
+		if figure.corpse and _jolts.has(figure.slot) and _jolts[figure.slot][0] == figure.gen:
+			var jolt := _jolted(figure.slot, figure.gen, t, delta)
+			at += jolt[0]
+			upright = (jolt[1] as Basis) * upright
+		var size := _elite_scale(figure.elite)
+		mm.set_instance_transform(n, Transform3D(upright.scaled(Vector3.ONE * _scales[t] * size),
+				at + Vector3(0.0, _lifts[t] * size, 0.0)))
+		# The blow that killed it still flashes.
+		mm.set_instance_color(n, Color(4.0, 4.0, 4.0) if figure.corpse and _flash.has(figure.slot) else _base_colors[t])
+		mm.set_instance_custom_data(n, data)
+		if burns:
+			burnt_counts[t] = n + 1
+			if burnt < EnemyBurn.FLAMES_UNTIL:
+				burning.append([Transform3D(upright, at), _defs[t].radius * size, _defs[t].height * size, figure.slot,
+					EnemyBurn.FLAMES])
+		else:
+			counts[t] = n + 1
 
 
 ## What a blow does to an enemy's body now: [offset, turn, whether its animation stands still].
-func _jolted(slot: int, gen: int, delta: float) -> Array:
+func _jolted(slot: int, gen: int, type: int, delta: float) -> Array:
 	var j: Array = _jolts[slot]
 	j[1] += 0.0 if _paused else delta
 	if j[0] != gen or j[1] >= JOLT_TIME:
 		_jolts.erase(slot)
 		return [Vector3.ZERO, Basis.IDENTITY, false]
 	var dir: Vector3 = j[2]
-	var power: float = j[3] * minf(1.0, EnemyWorld.KNOCK_RADIUS / _defs[cur[slot][1]].radius)
+	var power: float = j[3] * minf(1.0, EnemyWorld.KNOCK_RADIUS / _defs[type].radius)
 	if j[1] < JOLT_HOLD:
 		return [dir * (0.06 * power * sin(j[1] * 190.0)), Basis.IDENTITY, true]
 	var t: float = (j[1] - JOLT_HOLD) / (JOLT_TIME - JOLT_HOLD)
@@ -600,23 +634,62 @@ func _on_body(slot: int, p: Vector3, fwd: Vector3, radius: float) -> int:
 	return found
 
 
-## The enemy in `slot` died: a model with a death clip of its own stays and plays it.
-func die(slot: int) -> void:
-	var c: Variant = cur.get(slot, _gone.get(slot))
-	if c == null or not _visuals or c[1] >= _anims.size() or _anims[c[1]] == null \
-			or not _anims[c[1]].has_own("death") or casts.is_dead(slot, c[0]):
+## The enemy in `slot` died (`gen`: its generation, -1 for whichever was there last). It goes as EnemyDef.death
+## and death_view say; by default its model's own death clip plays, or without one it burns away (EnemyBurn).
+func die(slot: int, gen: int = -1) -> void:
+	var c: Variant = cur.get(slot)
+	if c == null or (gen >= 0 and c[0] != gen):
+		c = _gone.get(slot)
+		_gone.erase(slot)
+		if c == null or (gen >= 0 and c[0] != gen):
+			return
+	elif _dead.get(slot, -1) == c[0]:
 		return
+	else:
+		_dead[slot] = c[0]
+	var t: int = c[1]
+	if not _visuals or t >= _layers.size():
+		return
+	var def := _defs[t]
+	var a := _progress(c, Time.get_ticks_msec() / 1000.0)
 	var figure := EnemyCasts.Figure.new()
-	figure.type = c[1]
-	figure.at = (c[5] as Vector3).lerp(c[2], _progress(c, Time.get_ticks_msec() / 1000.0))
-	figure.yaw = c[3]
-	figure.cast = EnemyCasts.make(AnimStates.pick("death", _anims[c[1]].clips, slot), 0.0)
+	figure.type = t
+	figure.at = (c[5] as Vector3).lerp(c[2], a)
+	figure.yaw = lerp_angle(c[6], c[3], a)
 	figure.slot = slot
 	figure.gen = c[0]
-	figure.corpse = true
 	figure.elite = c[12]
 	casts.casts.erase(slot)
-	casts.figures.append(figure)
+	if def.death_view.is_valid() and def.death_view.call(get_parent(), {"def_id": def.id, "position": figure.at,
+			"yaw": figure.yaw, "scale": _elite_scale(figure.elite),
+			"elite": _elites[figure.elite - 1].id if figure.elite in range(1, _elites.size() + 1) else ""}):
+		return
+	if def.death == "none":
+		return
+	var clip := _death_clip(def, _anims[t], slot)
+	figure.cast = EnemyCasts.make(clip, 0.0)
+	figure.burn_time = EnemyBurn.duration(def.height)
+	if clip != "":
+		figure.burn_from = maxf(EnemyCasts.CORPSE_TIME, _anims[t].clips[clip].duration())
+	else:
+		figure.tilt = _tilts.get(slot, 0.0) if _climbs[t] else 0.0
+		var p: Pose = _poses.get(slot)
+		if _anims[t]:
+			figure.frames = _instance_data(p) if p and p.gen == c[0] else _still(_anims[t])
+	casts.add_corpse(figure)
+
+
+## The clip an enemy dies with, "" for none: it burns.
+func _death_clip(def: EnemyDef, anim: EnemyAnim, slot: int) -> String:
+	if anim == null or def.death == "burn":
+		return ""
+	var state := def.death if def.death != "" else "death"
+	return AnimStates.pick(state, anim.clips, slot) if anim.has_own(state) else ""
+
+
+func _still(anim: EnemyAnim) -> Color:
+	var f := anim.idle.frames_at(0.0)
+	return Color(f.x, f.y, f.z)
 
 
 ## An enemy of type `def_id` is on its way to `at`, there in `windup` seconds: shows it coming, if its model
