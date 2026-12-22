@@ -19,6 +19,14 @@ static func _others(world: World, shooter: Dictionary) -> Array[Player]:
 	return out
 
 
+static func _living(world: World) -> Array[Player]:
+	var out: Array[Player] = []
+	for p: Player in world.players.values():
+		if p.alive:
+			out.append(p)
+	return out
+
+
 ## Players in a cone in front of `p`, level: as EnemyWorld.in_cone.
 static func in_cone(world: World, p: Player, reach: float, half_angle: float) -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
@@ -35,11 +43,11 @@ static func in_cone(world: World, p: Player, reach: float, half_angle: float) ->
 	return out
 
 
-## The nearest player along a ray, closer than `max_range`: {"body", "distance"}, or an empty dictionary.
+## The nearest player along a ray (an enemy's ray reaches them with friendly fire off too), closer than `max_range`: {"body", "distance"}, or an empty dictionary.
 ## `dir` has unit length.
 static func on_ray(world: World, shooter: Dictionary, origin: Vector3, dir: Vector3, max_range: float) -> Dictionary:
 	var best := {}
-	for other in _others(world, shooter):
+	for other in _living(world) if shooter.get("kind") == "enemy" else _others(world, shooter):
 		var near := Geometry3D.get_closest_points_between_segments(origin, origin + dir * max_range,
 			other.position + Vector3(0.0, LOW, 0.0), other.position + Vector3(0.0, HIGH, 0.0))
 		var distance := origin.distance_to(near[0])

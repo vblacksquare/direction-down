@@ -128,8 +128,9 @@ never checked. Private repositories are not supported.
 | `api.rarity({...})` | Rarity: `id`, `color`, `weight` (how often enemies get its items; chests have their own weights), `pickup_sound` |
 | `api.pack({...})` | Pack of cards: `id`, `weight` (its chance against the other packs in a chest, default 100; 0: never); its name is `PACK_<ID>` in `lang/ru.json`. Core has `base`, the cards that only raise stats (`mods/core/base_pack.gd`) |
 | `api.item({...})` | Item (a card): `id`, `pack` (id of the pack it belongs to; without one neither chests nor the director give it, which is right only for weapons and the like, made `hidden`), `rarity`, `stats` (value per copy), `values` (numbers of its behaviour), `enemy_allowed`, `chest_allowed`, `droppable` (see Passing items), `ability` (id of the ability it grants), `enemy_attacks` (attacks an enemy carrying it uses, see Bosses), `hidden`, `innate` (see Movement), `mounts`, `particles`, `particle_color` (see [Accessories](#accessories)) |
-| `api.enemy({...})` | Enemy: `id`, `health`, `speed`, `damage`, `attack_range`, `attack_cooldown`, `radius`, `height`, `cost`, `gold`, `min_difficulty`, `weight`, `color`, `control_resist`, `model` (.glb; an animated one times the attack, see `tools/blender/ANIMATION.md`); ranged: `projectile`, `preferred_range`, `spread` (degrees); flying: `fly_height`; climbing walls of any height and over other enemies (a pressing horde piles up, riders move with what they stand on): `climbs`; leaping onto ledges and onto enemies in the way, then running over their backs: `jump_height` (metres); sounds: `attack_sound`, `death_sound`; a boss: `boss`, see Bosses |
+| `api.enemy({...})` | Enemy: `id`, `health`, `speed`, `damage`, `attack_range`, `attack_cooldown`, `radius`, `height`, `cost`, `gold`, `min_difficulty`, `weight`, `color`, `control_resist`, `model` (.glb; an animated one times the attack, see `tools/blender/ANIMATION.md`); ranged: `projectile`, `preferred_range`, `spread` (degrees); flying: `fly_height`; climbing walls of any height and over other enemies (a pressing horde piles up, riders move with what they stand on): `climbs`; leaping onto ledges and onto enemies in the way, then running over their backs: `jump_height` (metres); sounds: `attack_sound`, `death_sound`; a boss: `boss`, see Bosses; its own mind: `behavior`, see [Enemy behaviour](#enemy-behaviour) |
 | `api.enemy_attack({...})` | Telegraphed attack of an enemy, see Bosses |
+| `api.attack_shape({...})` | A new shape for them: `id`, `outline`, `aim`, `strike`, `draw`, see Bosses |
 | `api.elite({...})` | Elite modifier, see [Elites](#elites) |
 | `api.projectile({...})` | Projectile, see below |
 | `api.effect({...})` | Status effect, see below |
@@ -278,6 +279,42 @@ api.enemy({"id": "spiker", "health": 40.0, "speed": 6.0, "damage": 8.0, "attack_
 
 Without a `model` it is drawn as a plain shape of its `radius`, `height` and `color`.
 
+### Enemy behaviour
+
+By default an enemy closes in and strikes, or keeps its distance and shoots. `behavior` decides instead, on the server,
+each time the enemy is updated while a player lives:
+
+```gdscript
+api.enemy({"id": "stalker", "speed": 7.0, "attack_range": 1.8, "behavior": _stalk})
+
+# Circles at 8 m, rushes in every few seconds, and spits when hurt.
+func _stalk(turn: EnemyTurn) -> bool:
+	turn.memory.rest = float(turn.memory.get("rest", 3.0)) - turn.delta
+	if turn.memory.rest < 0.0:
+		turn.direction = turn.way()  # to the target, round walls
+		if turn.attack():
+			turn.memory.rest = 3.0
+		return true
+	var to := turn.to_target()
+	turn.facing = to
+	turn.direction = to.cross(Vector3.UP) + to * (turn.distance - 8.0) * 0.3
+	if turn.world.enemies.hp[turn.enemy] < turn.world.enemies.max_hp[turn.enemy] * 0.5:
+		turn.use_ability("acid_spit")
+	return true
+```
+
+It sets `direction` (1 long: full speed) and `facing`, and starts attacks with `attack()` (the basic one), `cast(id)` (a
+telegraphed one) and `use_ability(id)`; each returns whether it started, and keeps to its own cooldown. Returning `false`
+leaves the update to the game. The game still does the walking: walls, ledges, the crowd, stuns. `memory` is that
+enemy's own dictionary. An enemy far from everyone is updated less often, so count time with `turn.delta`. It runs for
+every such enemy, up to hundreds, 30 times a second: keep it short. An enemy of the game takes one too:
+`Content.enemies["spider"].behavior = _stalk`.
+
+**Abilities.** `"enemy_range": 15.0` on an ability lets any enemy that carries its item use it, on its cooldown, at the
+nearest player within that distance. `use` then gets `{"kind": "enemy", ...}` as the caster: `world.ref_aim(caster)`
+points at the target, and `world.shot_ray(caster, origin, dir, range).body` is the player it hits. `play`, `predict` and
+mana are for players only; clients see the enemy's attack animation and hear the ability's `sound`.
+
 ## Level pieces
 
 The level is assembled from pieces, and a mod adds its own with `api.level_piece` or, for a folder with a
@@ -399,7 +436,8 @@ Two stats change the slide, for any item (no item of the base game uses them now
 ## Abilities
 
 An ability comes from an item; players bind each one to a key (defaults: Q, F, C, V, 1–9).
-Enemies don't use abilities yet, so give such items `"enemy_allowed": false`.
+Enemies use only abilities with an `enemy_range` (see [Enemy behaviour](#enemy-behaviour)); give the items of the others
+`"enemy_allowed": false`.
 
 ```gdscript
 api.ability({"id": "leap", "mana_cost": 12.0, "cooldown": 6.0, "predict": _predict_leap, "use": _use_leap})
@@ -420,6 +458,7 @@ func _use_leap(world: World, caster: Dictionary, _stacks: int) -> void:
 | `charges`, `charges_per_extra_copy` | Base charges and extra ones per item copy after the first |
 | `predict` | `func(motor, frame, stats, stacks)`. Runs on both sides, so it may only read its arguments and change `motor` |
 | `use` | `func(world, caster, stacks)`, server only |
+| `enemy_range` | > 0: enemies carrying the item use it too, at a player within this many metres |
 | `play` | `func(player)`, clients only, looks only (animation, effects). Runs on the owning client when it predicts the ability and on the others when the server reports it. Without it clients show a ring |
 | `hold` | Held down, it goes off again whenever it is ready (weapons); otherwise once per press |
 | `attack` | A weapon attack: attack speed shortens its cooldown |
@@ -800,6 +839,24 @@ server decides who is still inside. `shape`:
 | `leap` | A circle where the nearest player stands; the enemy jumps there | `radius` |
 | `beams` | Beams turning round the enemy for `duration` seconds, to be jumped over | `count`, `length`, `width`, `spin` (°/s), `beam_height`, `duration` |
 | `summon` | Enemies appear round it | `summon` (id → number for one player), `per_player` |
+
+**Shapes of your own.** `outline` gives the area on the ground round each point of the attack, in metres: x to the right
+of the enemy, y ahead of it. The server hits who stands in it and the clients draw it, so the mod has to be `both`.
+Register the shape before its attacks:
+
+```gdscript
+api.attack_shape({"id": "cross", "outline": _cross})
+api.enemy_attack({"id": "cross_slam", "shape": "cross", "values": {"arm": 9.0}, "damage": 30.0, "windup": 1.0})
+
+func _cross(telegraph: Dictionary) -> Array:
+	var arm: float = telegraph.values.arm
+	return [PackedVector2Array([Vector2(-1, -arm), Vector2(1, -arm), Vector2(1, arm), Vector2(-1, arm)]),
+		PackedVector2Array([Vector2(-arm, -1), Vector2(arm, -1), Vector2(arm, 1), Vector2(-arm, 1)])]
+```
+
+Optional: `aim(world, telegraph)` moves its `points` or `yaw` before it is shown, `strike(world, telegraph, enemy)` adds
+to the blow (projectiles, effects), `draw(telegraph, node)` adds to what the clients see. `at`, `count` and `height`
+work as for `circle`.
 
 **Animations.** `"anim": "slam"` on an attack plays the caster's own clips of that name: `slam` (windup and
 recovery, a socket marking the strike), for beams also `slam_loop` and `slam_end`. It works for any enemy

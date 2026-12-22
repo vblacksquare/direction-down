@@ -50,6 +50,9 @@ var jump_height := 0.0
 ## "arrival": EnemyAttackDef id of the blow it arrives with, "director_rate": the director's pace meanwhile,
 ## "finale": the id passed to the "finale.start" hook when it dies}
 var boss: Dictionary = {}
+## func(turn: EnemyTurn) -> bool. Server only: decides where the enemy goes and what it does, at every update of it
+## while a player lives. False leaves this update to the game's own behaviour.
+var behavior := Callable()
 var mod_id := ""
 
 
@@ -79,4 +82,5 @@ func _init(d: Dictionary = {}, p_mod_id: String = "") -> void:
 	climbs = bool(d.get("climbs", climbs))
 	jump_height = float(d.get("jump_height", jump_height))
 	boss = d.get("boss", boss)
+	behavior = d.get("behavior", behavior)
 	mod_id = p_mod_id

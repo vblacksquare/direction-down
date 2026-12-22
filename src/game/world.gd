@@ -622,14 +622,14 @@ func ref_pos(r: Dictionary) -> Vector3:
 
 ## Where a body aims from and which way: {"origin": Vector3, "dir": Vector3 (unit length)}.
 ## A player aims with the crosshair (during AbilityDef.use: as in the input frame that used it);
-## an enemy looks the way it faces.
+## an enemy looks the way it faces (during AbilityDef.use: at its target).
 func ref_aim(r: Dictionary) -> Dictionary:
 	if r.kind == "player":
 		var p: Player = players.get(r.id)
 		if p:
 			return {"origin": PlayerMotor.aim_origin(p.position, p.yaw), "dir": PlayerMotor.aim_dir(p.yaw, p.pitch)}
 	elif r.kind == "enemy" and r.id < enemies.size:
-		return {"origin": enemies.center_of(r.id), "dir": PlayerMotor.aim_dir(enemies.yaw[r.id], 0.0)}
+		return {"origin": enemies.center_of(r.id), "dir": enemy_attacks.aim_of(r.id)}
 	return {"origin": Vector3.ZERO, "dir": Vector3.FORWARD}
 
 
@@ -643,7 +643,8 @@ func aim_ray(origin: Vector3, dir: Vector3, max_range: float, shooter: Dictionar
 	var hit := get_world_3d().direct_space_state.intersect_ray(query)
 	var dist := max_range if hit.is_empty() else origin.distance_to(hit.position)
 	var peer: int = shooter.id if shooter.get("kind") == "player" else lag_comp.shooter
-	var e := enemies.raycast(origin, dir, dist, lag_comp.seen_by(peer))
+	# An enemy shoots past the others, and out of its own body.
+	var e := [] if shooter.get("kind") == "enemy" else enemies.raycast(origin, dir, dist, lag_comp.seen_by(peer))
 	if not e.is_empty():
 		dist = float(e[1])
 	return {"position": origin + dir * dist, "distance": dist, "enemy": int(e[0]) if not e.is_empty() else -1,
@@ -796,10 +797,10 @@ func melee_bodies(p: Player, reach: float, half_angle: float) -> Array[Dictionar
 
 
 ## Server: aim_ray for the shot of `shooter`, with "body": what it hits (an enemy, with friendly fire another
-## player, or {"kind": "none"}).
+## player, or {"kind": "none"}). An enemy's shot hits players only.
 func shot_ray(shooter: Dictionary, origin: Vector3, dir: Vector3, max_range: float) -> Dictionary:
 	dir = dir.normalized()
-	var hit := aim_ray(origin, dir, max_range)
+	var hit := aim_ray(origin, dir, max_range, shooter if shooter.get("kind") == "enemy" else {})
 	var player := FriendlyFire.on_ray(self, shooter, origin, dir, hit.distance)
 	if not player.is_empty():
 		return {"position": origin + dir * float(player.distance), "distance": player.distance, "enemy": -1,

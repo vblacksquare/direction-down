@@ -32,6 +32,9 @@ var bind := ""
 var movement := false
 ## How far it reaches, metres; 0 = not aimed at anything. The test bot uses it to pick what to press.
 var reach := 0.0
+## > 0: an enemy that carries the item uses it on its cooldown, at the nearest player within this many metres
+## (EnemyAttacks). `use` then gets an enemy as its caster; the rest here is for players.
+var enemy_range := 0.0
 ## func(motor: Dictionary, frame: Array, stats: Dictionary, stacks: int)
 ## Movement part. Runs on the server AND on the owning client (prediction), so it may only
 ## read its arguments and change `motor` (see PlayerMotor.burst).
@@ -67,6 +70,7 @@ func _init(d: Dictionary = {}, p_mod_id: String = "") -> void:
 	bind = str(d.get("bind", bind))
 	movement = bool(d.get("movement", movement))
 	reach = float(d.get("reach", reach))
+	enemy_range = float(d.get("enemy_range", enemy_range))
 	predict = d.get("predict", predict)
 	use = d.get("use", use)
 	play = d.get("play", play)
