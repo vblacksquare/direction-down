@@ -13,6 +13,8 @@ const BTN_SPRINT := 2
 ## Held: crouch; landing with it held slides (PlayerMotor).
 const BTN_CROUCH := 4
 const BTN_INTERACT := 16
+## Held: the interact key is down, for what takes time (Revival).
+const BTN_INTERACT_HELD := 32
 ## "Pressed this frame" bits: never repeated when the server reuses the last frame.
 const EDGE_BITS := BTN_JUMP | BTN_INTERACT
 

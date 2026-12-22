@@ -24,6 +24,10 @@ const KICK_STIFFNESS := 420.0
 const KICK_DAMPING := 22.0
 ## The camera turned away during a pause swings back behind the player in the last seconds of the countdown.
 const ORBIT_RETURN_TIME := 0.5
+## The name over a teammate's head; a dead hero laid on its back: how high the body and the name over it are, metres.
+const TAG_HEIGHT := 2.2
+const LYING_HEIGHT := 0.25
+const LYING_TAG_HEIGHT := 0.9
 
 var peer_id := 0
 var player_name := ""
@@ -39,6 +43,8 @@ var gold := 0.0
 var alive := true
 ## Not alive because it joined a run under way (Spectators): there is no body.
 var waiting := false
+## While dead: how far a teammate has come with reviving it, 0 to 1 (Revival).
+var revive_progress := 0.0
 ## Server: peer id of the player this spectator watches (0: not said yet).
 var watching := 0
 var yaw := 0.0
@@ -249,8 +255,23 @@ func server_tick(delta: float) -> void:
 		var frame := _next_frame()
 		if alive:
 			_apply_frame(frame, delta)
+	if not alive and not waiting and not bool(motor["grounded"]):
+		_fall(delta)
 	if alive:
 		hp = minf(hp + float(stats["health_regen"]) * delta, stats["max_health"])
+
+
+## A body killed in the air comes down, or nobody could reach it to revive it.
+func _fall(delta: float) -> void:
+	PlayerMotor.step(self, [0, 0.0, 0.0, yaw, pitch, 0, [], 0], stats, motor, delta, Callable(),
+		world.level.map_half, world.level.fog_depth())
+	if bool(motor["grounded"]):
+		velocity = Vector3.ZERO
+
+
+## Server: the interact key is down and the player is able to do something with it.
+func holds_interact() -> bool:
+	return alive and int(last_frame[5]) & NetConst.BTN_INTERACT_HELD != 0 and float(motor["stun_time"]) <= 0.0
 
 
 ## On the end screen input only moves the body: what was under way when the run ended plays out the way the
@@ -335,7 +356,7 @@ func snapshot() -> Array:
 	for e in effects:
 		fx.append([e, effects[e][1], effects[e][0]])
 	return [peer_id, position, velocity, yaw, pitch, PlayerMotor.pack_state(motor), abilities,
-		last_processed_seq, hp, mana, gold, alive, fx, barrier, waiting, teleports]
+		last_processed_seq, hp, mana, gold, alive, fx, barrier, waiting, teleports, revive_progress]
 
 
 # --- Status effects (server) -------------------------------------------------
@@ -444,6 +465,7 @@ func on_snapshot(s: Array, now: float) -> void:
 	gold = s[10]
 	alive = s[11]
 	waiting = s[14]
+	revive_progress = s[16]
 	effects.clear()
 	for entry: Array in s[12]:
 		effects[entry[0]] = [entry[2], entry[1], 0.0, 0]
@@ -562,6 +584,8 @@ func _sample_input(delta: float) -> Array:
 			buttons |= NetConst.BTN_CROUCH
 		if Input.is_action_just_pressed("interact"):
 			buttons |= NetConst.BTN_INTERACT
+		if Input.is_action_pressed("interact"):
+			buttons |= NetConst.BTN_INTERACT_HELD
 		for id: String in ability_state:
 			var def: AbilityDef = Content.abilities[id]
 			var click := AbilityBinds.just_pressed(id)
@@ -600,7 +624,14 @@ func _bot_input(delta: float) -> Array:
 	var chest: Variant = world.bot_find_loot(self)
 	var target: Variant = world.bot_find_enemy(position)
 	var pressed: Array = []
-	if chest != null:
+	var fallen := world.bot_find_fallen(self)
+	if fallen:
+		b_yaw = PlayerMotor.yaw_to(position, fallen.position)
+		if Revival.in_reach(self, fallen):
+			buttons |= NetConst.BTN_INTERACT_HELD
+		else:
+			mv = Vector2(0.0, -1.0)
+	elif chest != null:
 		b_yaw = PlayerMotor.yaw_to(position, chest)
 		mv = Vector2(0.0, -1.0)
 		if position.distance_to(chest) < 2.5 and _bot_interact_cd <= 0.0:
@@ -693,8 +724,8 @@ func _process(delta: float) -> void:
 			animator.revive()
 		else:
 			animator.die()
-	# A dead hero stays on the ground only if its model has a death to play; one who joined late has no body.
-	visual.visible = alive or (not waiting and animator != null and animator.shows_death())
+	# The body stays for teammates to revive; one who joined late has none.
+	visual.visible = alive or not waiting
 	if _tag:
 		TeammateInfo.show_tag(_tag, self)
 	_show_mana_on_ghost()
@@ -717,6 +748,16 @@ func _process(delta: float) -> void:
 	else:
 		_interpolate_remote()
 		_pose()
+	_lay_down()
+
+
+## A dead hero whose model has no death to play lies on its back, the tag over it.
+func _lay_down() -> void:
+	var lying := not alive and not (animator != null and animator.shows_death())
+	if lying and (is_local or not snaps.is_empty()):  # else it was not stood up this frame
+		visual.global_transform *= Transform3D(Basis(Vector3.RIGHT, PI * 0.5), Vector3(0.0, LYING_HEIGHT, 0.0))
+	if _tag:
+		_tag.position = Vector3(0.0, 0.0, -LYING_TAG_HEIGHT) if lying else Vector3(0.0, TAG_HEIGHT, 0.0)
 
 
 ## Field of view and shake from the settings.
@@ -908,7 +949,7 @@ func _build_visual() -> void:
 		label.outline_size = 7
 		label.outline_modulate = Color(0.01, 0.02, 0.06, 0.85)
 		label.modulate = Palette.PLAYER_NEON.lightened(0.4)
-		label.position.y = 2.2
+		label.position.y = TAG_HEIGHT
 		visual.add_child(label)
 
 

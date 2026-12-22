@@ -26,6 +26,7 @@ func _ready() -> void:
 	_world.setup_server(1)
 	# Nothing moves on its own: no director, no enemy AI, no snapshots.
 	_world.set_physics_process(false)
+	_world.director.max_enemies = 0
 
 
 func _physics_process(_delta: float) -> void:
@@ -37,6 +38,7 @@ func _physics_process(_delta: float) -> void:
 	_check_next_to_reviver(a, b)
 	_check_spawn_point(b)
 	_check_refused(a, b)
+	_check_by_hand(a, b)
 	_check_from_died_hook(a, b)
 	_check_run_over(a, b)
 	print("[test] revive: %s" % ("ok" if _failed == 0 else "%d failed" % _failed))
@@ -91,6 +93,61 @@ func _check_refused(a: Player, b: Player) -> void:
 	_check("an unknown player cannot be revived", _world.revive_player({"kind": "player", "id": 99}), false)
 	_check("an enemy cannot be revived", _world.revive_player({"kind": "enemy", "id": 1}), false)
 	_check("no hook for refused calls", _revived.size(), 0)
+
+
+## Holding the interact key at a teammate's body (Revival).
+func _check_by_hand(a: Player, b: Player) -> void:
+	var c := _player(3, Vector3(20.0, 0.1, 20.0), {})
+	_revived.clear()
+	a.teleport(Vector3(0.0, 0.1, 0.0))
+	b.teleport(Vector3(1.5, 3.0, 0.0))
+	b.motor["grounded"] = false
+	_kill(b)
+	_hold(null, 1.5)
+	_check("a body killed in the air comes down", b.position.y, a.position.y, 0.1)
+	_check("standing by revives nobody", b.revive_progress, 0.0)
+	var body := b.position
+	_hold(a, Revival.TIME * 0.5)
+	_check("half the time: half way", b.revive_progress, 0.5, 0.02)
+	_check("... the snapshot tells clients", b.snapshot()[16], b.revive_progress)
+	_hold(c, 0.1)
+	_check("the key let go: from the start", b.revive_progress, 0.0)
+	_hold(a, Revival.TIME - 0.1)
+	_check("not before the time is up", b.alive, false)
+	_hold(a, 0.2)
+	_check("held long enough: revived", b.alive, true)
+	_check("... with half of the health", b.hp, b.stats.max_health * Revival.HEALTH, 1.0)
+	_check("... where the body lay", b.position.distance_to(body) < 0.1, true)
+	_check("... by the one who held the key", _revived[0].by if _revived.size() == 1 else {}, _ref(a))
+	_check("... progress is spent", b.revive_progress, 0.0)
+	_kill(b)
+	Effects.apply(_world, NOBODY, _ref(a), "stun")
+	_hold(a, 0.2)
+	_check("a stunned player revives nobody", b.revive_progress, 0.0)
+	a.effects.clear()
+	b.waiting = true
+	_hold(a, 0.2)
+	_check("one who joined late has no body to revive", b.revive_progress, 0.0)
+	b.waiting = false
+	_world.objects.list.clear()
+	var chest := _world.objects.add(Content.map_objects.keys()[0], a.position)
+	a.gold = 100000.0
+	_world.player_interact(a)
+	_check("at a body the key opens nothing", _world.objects.list[chest].used, false)
+	_world.revive_player(_ref(b), _ref(a))
+	_world.player_interact(a)
+	_check("... without one it does", _world.objects.list[chest].used, true)
+	_hold(null, 0.1)
+	_world.players.erase(3)
+	c.queue_free()
+
+
+## The match runs for `time` seconds while only `p` (or nobody) holds the interact key.
+func _hold(p: Player, time: float) -> void:
+	for other: Player in _world.players.values():
+		other.last_frame[5] = NetConst.BTN_INTERACT_HELD if other == p else 0
+	for i in roundi(time / NetConst.PHYS_DT):
+		_world._server_tick(NetConst.PHYS_DT)
 
 
 ## An "extra life": the last living player is revived by a player.died handler.

@@ -26,7 +26,7 @@ are unverified for everything here.
 | Requirement | Status | Proof |
 |---|---|---|
 | One level with a finale: combat, enemies, items, difficulty over time, boss | done † | `t/boss`, `tools/tests/smoke.sh` |
-| Death and revival | partly † | death, spectating and `world.revive_player` (`t/revive`); **the base game has no way to revive anybody** (only mods and `--test-revive-after`) |
+| Death and revival | done † | death, spectating; a teammate revives by holding the interact key at the body (`src/server/revival.gd`, `t/revive`) |
 | Co-op: dedicated server plus clients | done | `smoke.sh`, `t/lobby_net` |
 | `mods/`, hooks, load order, base game as a built-in mod | done | `src/autoload/mods.gd`, `t/modding` |
 | One example mod adding an item | done | `mods_src/example_shock`, `tools/test_mod_download.sh` |

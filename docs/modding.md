@@ -985,8 +985,9 @@ These run on the server (client hooks are further down). Handlers receive one di
 Bodies are referenced as `{"kind": "player" | "enemy", "id": int}` (an attacker or effect source may also
 be `{"kind": "none"}`); use `World.ref_stats/ref_stacks/ref_pos/ref_heal`.
 
-A dead player spectates until the next run unless something revives them: `world.revive_player(target, by,
-health_fraction)` brings the player `target` back with that share of its health (half by default), next to
+A dead player spectates until the next run unless something revives them. A living teammate does by standing next
+to the body and holding the interact key for 4 s (`src/server/revival.gd`; letting go starts over). From a mod,
+`world.revive_player(target, by, health_fraction)` brings the player `target` back with that share of its health (half by default), next to
 `by` if that is a player, at a spawn point otherwise. It returns `false` if the target is alive or the run
 is over, and emits `player.revived`. The run ends when the last living player dies, after the `player.died`
 handlers, so one of them can still revive.

@@ -68,6 +68,8 @@ var stats: RunStats
 var restart_vote := RestartVote.new()
 ## Server: players who watch instead of playing.
 var spectators: Spectators
+## Server: players reviving their fallen teammates.
+var revival: Revival
 ## Client: whom the local player watches while not alive.
 var spectator: Spectator
 ## The end of the run as sent to clients (RunStats.summary), while run_over.
@@ -187,6 +189,7 @@ func setup_server(p_seed: int) -> void:
 	load_control = LoadControl.new(self)
 	objects.spawn()
 	spectators = Spectators.new(self)
+	revival = Revival.new(self)
 	Net.peer_left.connect(_on_peer_left)
 
 
@@ -290,6 +293,7 @@ func _server_tick(delta: float) -> void:
 		var t := Perf.begin()
 		for p: Player in players.values():
 			p.server_tick(delta)
+		revival.step(delta)
 		_run_delayed(delta)
 		Perf.end("players", t)
 		if tick % NetConst.ENEMY_TICK_EVERY == 0:
@@ -735,9 +739,10 @@ func on_killed(attacker: Dictionary, target: Dictionary, ctx: Dictionary) -> voi
 
 
 ## Brings a dead player back into the running match: next to `by` if that is a player, otherwise at a
-## spawn point. `target` and `by` are body references. Returns false if there is nobody to revive or
+## spawn point; `in_place`: where its body lies. `target` and `by` are body references. Returns false if there is nobody to revive or
 ## the run is over.
-func revive_player(target: Dictionary, by: Dictionary = {"kind": "none"}, health_fraction := 0.5) -> bool:
+func revive_player(target: Dictionary, by: Dictionary = {"kind": "none"}, health_fraction := 0.5,
+		in_place := false) -> bool:
 	if run_over or target.get("kind") != "player":
 		return false
 	var p: Player = players.get(target.id)
@@ -745,12 +750,15 @@ func revive_player(target: Dictionary, by: Dictionary = {"kind": "none"}, health
 		return false
 	p.alive = true
 	p.waiting = false
+	p.revive_progress = 0.0
 	p.reset_status()
 	# reset_status() forgot the abilities: this gives back the ones the items grant.
 	p.recompute_stats()
 	p.hp = clampf(p.stats["max_health"] * health_fraction, 1.0, p.stats["max_health"])
 	var reviver: Player = players.get(by.id) if by.get("kind") == "player" else null
-	if reviver:
+	if in_place:
+		p.teleport(p.position)
+	elif reviver:
 		p.teleport(reviver.position)
 		# A step to the side that stops at walls.
 		p.move_and_collide(Basis(Vector3.UP, reviver.yaw) * Vector3.RIGHT * REVIVE_DISTANCE)
@@ -846,9 +854,9 @@ func _run_delayed(delta: float) -> void:
 	lag_comp.shooter = 0
 
 
-## The interact key: the boss point, or the nearer of a pickup and a map object.
+## The interact key: a fallen teammate in reach (held, see Revival), the boss point, or the nearer of a pickup and a map object.
 func player_interact(p: Player) -> void:
-	if boss_fight.try_activate(p):
+	if Revival.nearest(self, p) or boss_fight.try_activate(p):
 		return
 	var pickup := pickups.nearest(p.position)
 	var object := objects.nearest(p.position)
@@ -961,6 +969,7 @@ func _reset_run() -> void:
 		p.mana = p.stats["max_mana"]
 		p.teleport(level.player_spawn_point(rng))
 	spectators.reset()
+	revival.clear()
 	for rp in ready_peers:
 		if not _reachable(rp):
 			continue
@@ -1574,6 +1583,18 @@ func bot_find_loot(p: Player) -> Variant:
 		if d2 < minf(best_d2, 20.0 * 20.0):
 			best_d2 = d2
 			best = entry.pos
+	return best
+
+
+## The nearest fallen teammate a test bot goes to revive, or null.
+func bot_find_fallen(p: Player) -> Player:
+	var best: Player = null
+	var best_d2 := 20.0 * 20.0
+	for other: Player in players.values():
+		var d2 := p.position.distance_squared_to(other.position)
+		if not other.alive and not other.waiting and d2 < best_d2:
+			best_d2 = d2
+			best = other
 	return best
 
 
