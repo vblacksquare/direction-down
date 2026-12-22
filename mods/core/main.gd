@@ -445,11 +445,11 @@ func _when_blade_lands(world: World, caster: Dictionary, period: float, blow: Ca
 		return
 	var step := int(p.motor["combo"])
 	world.after(SwingLayer.hit_delay(step, period, p.attack_speed()), func() -> void:
-		if not is_instance_valid(p) or not p.alive or world.players.get(caster.id) != p:
+		# Looked up again, not captured: the player may have left and its node be freed by then.
+		var now: Player = world.players.get(caster.id)
+		if now == null or not now.alive or float(now.motor["stun_time"]) > 0.0 or PlayerMotor.carried(now.motor):
 			return
-		if float(p.motor["stun_time"]) > 0.0 or PlayerMotor.carried(p.motor):
-			return
-		blow.call(p, step))
+		blow.call(now, step))
 
 
 ## Weapons are attacks (proc 1): they crit and trigger on-hit items, unlike ability damage.
