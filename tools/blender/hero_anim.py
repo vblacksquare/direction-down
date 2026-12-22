@@ -324,13 +324,8 @@ class Poser:
                 @ Matrix.Rotation(math.radians(tilt), 4, "Z")
             mats[n] = self._place(mats, n, basis)
 
-        if p.get("board"):  # riding the polearm: it lies under the feet, both hands off it
-            self.pole = _frame_at(p["grip"], p["aim"].normalized(), _basis_of(p["edge"], p["aim"]).col[0])
-            mats["polearm"] = self.pole @ self.stance.polearm
-            self._reach(mats, p, "L")
-        else:
-            self._left_arm(mats, p)
-        if p.get("cast.R") or p.get("board"):
+        self._left_arm(mats, p)
+        if p.get("cast.R"):
             self._reach(mats, p, "R")
         elif p["hold.R"]:
             release = p.get("release", 0.0)
@@ -348,16 +343,16 @@ class Poser:
                                                  a.to_quaternion().slerp(b.to_quaternion(), release), None)
         else:
             self._free_arm(mats, p)
-        if p.get("ghost.on", 0.0) > 0.0 and not p.get("board"):
+        if p.get("ghost.on", 0.0) > 0.0:
             p = self._ghost_hand(mats, p)
         if p.get("brace.L", 0.0) > 0.5:
             p = self._on_chest(mats, p, "L")
         for side in ("L", "R"):  # an arm made to reach while the polearm is somewhere else
             k = p.get("point." + side, 0.0)
-            if k > 0.0 and not p.get("board") and not (side == "R" and p.get("cast.R")):
+            if k > 0.0 and not (side == "R" and p.get("cast.R")):
                 self._point(mats, p, side, k)
         free = p.get("free", 0.0)
-        if free > 0.0 and not p.get("board"):  # thrown: the polearm leaves the hands and flies its own way
+        if free > 0.0:  # thrown: the polearm leaves the hands and flies its own way
             aim = p["free.aim"].normalized()
             flying = _frame_at(p["free.grip"], aim, _basis_of(p["free.edge"], aim).col[0]) @ self.stance.polearm
             held = mats["polearm"]
@@ -1274,27 +1269,61 @@ def dash(stance, t, length):
     return keyed(keys, t, base)
 
 
-def slide(stance, t, length):
-    """Riding the polearm: it lies flat along the way, blade trailing; a foot on each half of the shaft,
-    sideways as on a board, crouched low, the arms out for balance."""
-    a = 2 * math.pi * t / length
-    st = stance.stance
-    wobble = math.sin(a)
-    p = neutral(stance)
-    p.update({
-        "board": True, "hold.R": False,
-        "grip": Vector((0.0, 0.62 - stance.butt_to_grip, 0.033)),  # the butt ahead of the front foot
-        "aim": Vector((0.0, -1.0, 0.0)), "edge": Vector((1.0, 0.0, 0.0)),
-        "foot.L": (Vector((-0.075, 0.3, st["ankle.L"][2] + 0.047)), 0.0, -66.0),
-        "foot.R": (Vector((-0.05, -0.32, st["ankle.R"][2] + 0.047)), 0.0, 68.0),
-        "hip": Vector((0.02, -0.04, -0.27 + 0.012 * wobble)), "hip_rot": (12.0, -46.0, 2.0 * wobble),
-        "spine": (19.0, 10.0, 0.0), "chest": (16.0, 17.0, -2.0 * wobble), "neck": (-17.0, 8.0, 0.0),
-        "head": (-22.0, 11.0, 0.0),
-        "wrist.L": Vector((-0.34, 0.6, 0.82 + 0.03 * wobble)), "fingers.L": Vector((-0.45, 0.9, -0.1)),
-        "palm.L": Vector((0.0, 0.1, -1.0)), "open.L": 0.75, "elbow.L": Vector((-1.0, -0.2, 0.1)),
-        "wrist.R": Vector((0.47, -0.3, 0.92 - 0.03 * wobble)), "fingers.R": Vector((0.65, -0.75, 0.05)),
-        "palm.R": Vector((0.0, 0.0, -1.0)), "open.R": 0.75, "elbow.R": Vector((0.4, -0.3, 0.85))})
+SLIDE_LENGTH = 0.8
+SLIDE_CAST = 0.1  # the hand meets the ground: the slick is there (GhostSlick.CAST in the game)
+
+
+def _sliding(stance):
+    """The slide's pose: down on the tucked left leg, leaning back, the ghost leg straight out in front, its sole
+    on the ghostly slick the game draws under the sneakers (src/client/ghost_slick.gd), the ghost arm out
+    behind for balance, the polearm in the left hand, trailing."""
+    p = _crouched(stance)
+    p["hip"] = Vector((0.0, -0.12, -0.54))
+    p["hip_rot"] = (-34.0, 14.0, -7.0)
+    p["spine"] = (8.0, 4.0, 0.0)
+    p["chest"] = (12.0, 4.0, 0.0)
+    p["neck"] = (4.0, -8.0, 0.0)
+    p["head"] = (6.0, -12.0, 0.0)
+    p["foot.R"] = (Vector((0.12, 0.72, 0.125)), 18.0, 4.0)
+    p["foot.L"] = (Vector((0.02, 0.2, 0.12)), -20.0, 74.0)
+    p["flat.R"] = 0.0
+    p["arm.R"] = (-46.0, 34.0, 22.0)
+    p["hang"] = Vector((-0.75, -0.15, -0.55))
+    p["straight"] = 0.95
+    p["aim"] = Vector((-0.2, -0.95, 0.2))
     return p
+
+
+def slide(stance, t, length):
+    """Sliding on the ghost leg: the slick carries him smoothly, the body gives a little, the arm balances."""
+    a = 2 * math.pi * t / length
+    p = _sliding(stance)
+    p["hip"] = p["hip"] + Vector((0.012 * math.sin(a), 0.0, 0.012 * math.sin(2 * a)))
+    p["hip_rot"] = (-34.0 + 1.5 * math.sin(2 * a), 14.0, -7.0 + 1.5 * math.sin(a))
+    p["chest"] = (12.0, 4.0 + 2.5 * math.sin(a), 0.0)
+    p["head"] = (6.0 - 1.5 * math.sin(2 * a), -12.0 - 2.5 * math.sin(a), 0.0)
+    p["foot.R"] = (p["foot.R"][0] + Vector((0.01 * math.sin(a), 0.0, 0.006 * math.sin(3 * a))), 18.0, 4.0)
+    p["arm.R"] = (-46.0 + 5.0 * math.sin(a), 34.0 + 3.0 * math.sin(2 * a), 22.0)
+    p["aim"] = _rot("X", 1.5 * math.sin(2 * a)) @ p["aim"]
+    return p
+
+
+def slide_in(stance, t, length):
+    """Into the slide, out of a landing: the ghost hand is slapped down, palm to the ground, and casts the slick
+    under the sneakers as the ghost leg shoots out over it; then the hand swings back. Ends where slide begins."""
+    base = dict(slide(stance, 0.0, SLIDE_LENGTH), **{
+        "fingers.R": Vector((0.1, 0.95, -0.25)), "palm.R": Vector((0.0, -0.25, -1.0)), "open.R": 0.95,
+        "elbow.R": Vector((0.9, -0.5, 0.3))})
+    drop = {"hip": Vector((0.0, -0.05, -0.27)), "hip_rot": (4.0, 6.0, 0.0), "spine": (14.0, 3.0, 0.0),
+            "chest": (12.0, 4.0, 0.0), "neck": (-8.0, -5.0, 0.0), "head": (-12.0, -7.0, 0.0),
+            "foot.R": (Vector((0.14, 0.3, 0.13)), 8.0, 6.0), "foot.L": (Vector((-0.1, 0.05, 0.12)), -20.0, 30.0),
+            "point.R": 1.0, "wrist.R": Vector((0.34, 0.3, 1.1))}
+    slap = {"hip": Vector((0.0, -0.09, -0.52)), "hip_rot": (-8.0, 4.0, -3.0), "spine": (20.0, -4.0, 0.0),
+            "chest": (20.0, -8.0, 0.0), "neck": (-10.0, 2.0, 0.0), "head": (-14.0, 0.0, 0.0),
+            "foot.R": (Vector((0.12, 0.62, 0.125)), 14.0, 4.0),
+            "point.R": 1.0, "wrist.R": Vector((0.36, 0.36, 0.3))}
+    keys = [(0.0, drop), (SLIDE_CAST, slap, "in"), (SLIDE_CAST + 0.05, slap, "line"), (length, {}, "both")]
+    return keyed(keys, t, base)
 
 
 def land(stance, t, length):
@@ -1325,7 +1354,8 @@ ANIMS = {
     "attack_heavy": (0.95, False, attack_heavy),
     "cast": (0.6, False, cast),
     "dash": (0.45, False, dash),
-    "slide": (0.6, True, slide),
+    "slide_in": (0.36, False, slide_in),
+    "slide": (SLIDE_LENGTH, True, slide),
     "land": (0.4, False, land),
     "crouch": (2.4, True, crouch),
     "crouch_walk": (CROUCH_WALK_LENGTH, True, crouch_walk),

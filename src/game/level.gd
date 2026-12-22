@@ -30,19 +30,22 @@ const TARGET_COLOR := Color(1.0, 0.72, 0.15)
 const CAMERA_FAR := 6000.0
 ## Haze of the first planet: depth fog. Godot computes it as smoothstep(FOG_BEGIN, FOG_END, distance)^FOG_CURVE
 ## times FOG_MAX; the smoothstep is nearly 0 close by, so the low curve is what makes the near haze show:
-## about a quarter at 50 m, 45 % at 200 m, 60 % at 500 m, 77 % at 1 km, so the far vista is a silhouette.
+## under 10 % at 50 m, 20 % at 200 m, 40 % at 500 m, 60 % at 1 km, so only the far vista is a silhouette.
 const FOG_COLOR := Color(0.5, 0.56, 0.62)
 const FOG_BEGIN := 0.0
 const FOG_END := 2500.0
-const FOG_CURVE := 0.2
-const FOG_MAX := 0.95
+const FOG_CURVE := 0.35
+const FOG_MAX := 0.85
 ## Ground mist (volumetric fog, a setting): a patchy layer over the whole world, densest at the ground and
-## thinning out by MIST_HEIGHT metres up; past the border the whole air fills with it.
+## thinning out by MIST_HEIGHT metres up; past the border the whole air fills with it. The sky takes no mist, so
+## thick mist would cut the land off from it in a hard line: keep it light. MIST_EDGE_FADE 1 fades the layer
+## evenly to nothing at its top (near 0 it ends in a flat sheet).
 const MIST_COLOR := Color(0.78, 0.82, 0.86)
-const MIST_DENSITY := 0.07
+const MIST_DENSITY := 0.01
 const MIST_HEIGHT := 28.0
 const MIST_FALLOFF := 0.2
-const MIST_AIR := 0.002
+const MIST_EDGE_FADE := 1.0
+const MIST_AIR := 0.0005
 const MIST_AIR_LOST := 0.09
 ## The fog wall marking the border of the playable map: curtains standing BORDER_LAYERS metres past the border
 ## (each with its opacity), and, with volumetric fog on, a dense fog band BORDER_BAND metres deep just outside.
@@ -55,6 +58,7 @@ const BORDER_DENSITY := 0.16
 ## Past the border the haze closes in: the fog ends this close, in this colour, when fully lost.
 const FOG_LOST_END := 55.0
 const FOG_LOST_BEGIN := 2.0
+const FOG_LOST_CURVE := 0.2
 const FOG_COLOR_LOST := Color(0.2, 0.22, 0.28)
 const FOG_FADE_DISTANCE := 25.0
 ## How fast the fog follows the player (per second).
@@ -154,14 +158,10 @@ func height_at(x: float, z: float) -> float:
 	return heights[cz * _hsize + cx]
 
 
-## True where (x, z) is under water (a pond, the river). Ground enemies and chests are kept out of it.
+## True where (x, z) is under water (a pond, the river). Chests and enemy spawns are kept out of it;
+## heroes and ground enemies wade.
 func is_water(x: float, z: float, margin: float = 0.0) -> bool:
 	return layout.is_water(x, z, margin)
-
-
-## True where the ground is under water, cheaply (ground enemies are kept out of it).
-func is_wet(x: float, z: float) -> bool:
-	return layout.is_water(x, z)
 
 
 ## How far p is past the border of the playable map, metres; 0 inside it.
@@ -189,6 +189,7 @@ func update_outside(outside: float, delta: float) -> void:
 	_fog_amount = lerpf(_fog_amount, want, 1.0 - exp(-FOG_FOLLOW * delta))
 	_env.fog_depth_end = lerpf(FOG_END, FOG_LOST_END, sqrt(_fog_amount))
 	_env.fog_depth_begin = lerpf(FOG_BEGIN, FOG_LOST_BEGIN, _fog_amount)
+	_env.fog_depth_curve = lerpf(FOG_CURVE, FOG_LOST_CURVE, _fog_amount)
 	_env.fog_density = lerpf(FOG_MAX, 1.0, _fog_amount)
 	_env.fog_light_color = FOG_COLOR.lerp(FOG_COLOR_LOST, _fog_amount)
 	_env.fog_sky_affect = lerpf(0.5, 1.0, _fog_amount)
@@ -580,7 +581,7 @@ func _ground_mist() -> FogVolume:
 	mat.density = MIST_DENSITY
 	mat.albedo = MIST_COLOR
 	mat.height_falloff = MIST_FALLOFF
-	mat.edge_fade = 0.05
+	mat.edge_fade = MIST_EDGE_FADE
 	mat.density_texture = tex
 	var vol := FogVolume.new()
 	vol.shape = RenderingServer.FOG_VOLUME_SHAPE_BOX

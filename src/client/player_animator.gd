@@ -31,28 +31,26 @@ const DWELL := 0.06
 ## A fall this long (seconds) ends in the landing clip, if the hero stands still after it.
 const LAND_FROM := 0.25
 ## How the polearm is held in each clip: both hands on it (the guard), carried by the left hand at the side
-## with the blade behind (run, dash; crouched: "low", the hand out from the raised knee), or ridden like a
-## board (slide). PoseFade carries the polearm and the hands across a change of holds, so these changes take
-## longer than the others.
-const CARRY := ["run", "dash"]
+## with the blade behind (run, dash, slide; crouched: "low", the hand out from the raised knee). PoseFade
+## carries the polearm and the hands across a change of holds, so these changes take longer than the others.
+const CARRY := ["run", "dash", "slide", "slide_in"]
 const LOW := ["crouch", "crouch_walk"]
-const BOARD := ["slide"]
 ## Seconds a change of clip takes, by hold: "from>to" -> [the arms and the polearm, how far the polearm
 ## swings out to the left on the way (metres), the rest of the body]. Anything not listed takes BLEND.
 const FADES := {
 	"guard>guard": [0.18, 0.0, 0.18], "guard>carry": [0.36, 0.12, 0.2], "carry>guard": [0.36, 0.12, 0.2],
-	"carry>carry": [0.2, 0.0, 0.15], "guard>board": [0.3, 0.15, 0.2], "carry>board": [0.26, 0.15, 0.2],
-	"board>guard": [0.3, 0.3, 0.26], "board>carry": [0.3, 0.3, 0.26],
+	"carry>carry": [0.2, 0.0, 0.15],
 	# Going down into the crouch the left knee comes up where the polearm's butt passes on its way to the front:
 	# the polearm goes over first, wide, and the legs bend after it.
 	"guard>low": [0.3, 0.2, 0.42], "low>guard": [0.36, 0.12, 0.2], "low>low": [0.2, 0.0, 0.15],
-	"carry>low": [0.24, 0.0, 0.15], "low>carry": [0.24, 0.0, 0.15], "board>low": [0.3, 0.3, 0.26],
-	"low>board": [0.26, 0.15, 0.2],
+	"carry>low": [0.24, 0.0, 0.15], "low>carry": [0.24, 0.0, 0.15],
 }
 ## Into these clips the body changes quickly: the clip itself is the blow, the leap.
-const SNAP := {"dash": 0.07, "attack_heavy": 0.08, "jump": 0.15}
+const SNAP := {"dash": 0.07, "attack_heavy": 0.08, "jump": 0.15, "slide_in": 0.1}
 const SURGE_FROM := 0.09  # in the dash's own time: the push begins, then the leg lets go
 const SURGE_TO := 0.3
+## How much the ghost leg blazes while it carries a slide.
+const SLIDE_SURGE := 0.4
 ## The light attack's three blows, one after the other: to the right, back to the left, then the ghost
 ## hand's chop (it takes the polearm out of the hero's hands and brings it back). If no next one comes
 ## after the first two, the polearm is thrown back to the carry: toss_a after swing_a, toss_b after swing_b.
@@ -71,7 +69,8 @@ var _velocity := Vector3.ZERO
 var _attack := ""
 var _burst := ""  # the dash or slide being played
 var _bursting := false
-var _fade: PoseFade  # for getting on and off the polearm
+var _slick: GhostSlick  # what the hero slides on
+var _fade: PoseFade
 var _was_grounded := true
 var _air_time := 0.0  # how long the hero has been in the air
 var _landing := false  # taking a landing: the "land" clip is playing
@@ -196,6 +195,8 @@ func update(delta: float, pos: Vector3, forward: Vector3, grounded: bool, burst:
 		_swing.plant(grounded and burst == "" and not _crouching and _raw_speed < MOVE_FROM)
 		_swing.advance(delta)
 	_leg_surge(delta)
+	if _slick:
+		_slick.advance(delta, burst == "slide" and not _dead, pos, forward)
 	if _dead:
 		return
 	var began := burst != "" and (not _bursting or burst != _burst)
@@ -206,8 +207,12 @@ func update(delta: float, pos: Vector3, forward: Vector3, grounded: bool, burst:
 		_burst = _clip(burst)
 		_attack = ""
 		player.speed_scale = 1.0
-		_play(_burst)
+		# The way into a slide casts the slick and ends where the slide's own cycle begins.
+		var cast_in := _burst == "slide" and player.has_animation("slide_in")
+		_play("slide_in" if cast_in else _burst)
 		player.seek(0.0, true)
+		if cast_in:
+			player.queue(_burst)
 	if _bursting:
 		return
 	if _burst == "dash" and player.current_animation == "dash" and grounded:
@@ -275,12 +280,14 @@ func update(delta: float, pos: Vector3, forward: Vector3, grounded: bool, burst:
 		_go(clip, 1.0)
 
 
-## The ghost leg blazes from the push to the end of the leap, and dies down after.
+## The ghost leg blazes from the push to the end of the leap, and dies down after; in a slide it glows steadily.
 func _leg_surge(delta: float) -> void:
 	var target := 0.0
 	if player.current_animation == "dash":
 		var t := player.current_animation_position
 		target = smoothstep(SURGE_FROM, SURGE_FROM + 0.05, t) * (1.0 - smoothstep(SURGE_TO, SURGE_TO + 0.12, t))
+	elif _bursting and _burst == "slide":
+		target = SLIDE_SURGE
 	if target == 0.0 and _surge == 0.0:
 		return
 	_surge = move_toward(_surge, target, delta * 14.0)
@@ -297,6 +304,8 @@ func _add_skeleton_layers() -> void:
 	if skeletons.is_empty():
 		return
 	var sk := skeletons[0] as Skeleton3D
+	_slick = GhostSlick.new()
+	sk.add_child(_slick)
 	_cast = CastLayer.new()
 	sk.add_child(_cast)
 	sk.move_child(_cast, 0)  # before the hair and rags, which swing from the pose it makes
@@ -331,13 +340,13 @@ func _go(anim_name: String, speed_scale: float) -> void:
 		_play(anim_name)
 
 
-## Hold of the polearm a clip has: "guard", "carry", "low" or "board".
+## Hold of the polearm a clip has: "guard", "carry" or "low".
 func _hold(anim_name: String) -> String:
 	if anim_name in CARRY:
 		return "carry"
 	if anim_name in LOW:
 		return "low"
-	return "board" if anim_name in BOARD else "guard"
+	return "guard"
 
 
 ## Plays a clip. The animation player cuts at once and PoseFade carries the pose across (or, without it,
@@ -348,8 +357,7 @@ func _play(anim_name: String) -> void:
 		player.play(anim_name, BLEND)
 		return
 	var fade: Array = FADES.get("%s>%s" % [_hold(from), _hold(anim_name)], [BLEND, 0.0])
-	var body: float = fade[2] if _hold(from) == "board" else SNAP.get(anim_name, fade[2])
-	_fade.start(fade[0], fade[1], body)
+	_fade.start(fade[0], fade[1], SNAP.get(anim_name, fade[2]))
 	player.play(anim_name, 0.0)
 
 

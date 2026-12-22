@@ -27,7 +27,8 @@ const GHOST := preload("res://src/client/ghost.gdshader")
 const BLADE := preload("res://src/client/blade.gdshader")
 const OUTLINE := preload("res://src/client/outline.gdshader")
 const HAIR := preload("res://src/client/hair.gdshader")
-const FACE_LIQUID := preload("res://src/client/face_liquid.gdshader")
+const FACE_SPACE := preload("res://src/client/face_space.gdshader")
+const HERO_SKIN := preload("res://src/client/hero_skin.gdshader")
 const STEAM := preload("res://src/client/steam.gdshader")
 
 
@@ -52,19 +53,25 @@ static func ghost(color: Color) -> Material:
 	return _cache[key]
 
 
-## The hero's hair: cel shaded like toon(), its roots ghost cyan (see hair.gdshader).
-static func hair(color: Color) -> ShaderMaterial:
+## The hero's hair: near-black with star dust, its tips ghost cyan (see hair.gdshader).
+static func hair() -> ShaderMaterial:
 	var m := ShaderMaterial.new()
 	m.shader = HAIR
-	m.set_shader_parameter("albedo", color)
 	return m
 
 
-## The veil of ghostly liquid over the hero's blank face (see face_liquid.gdshader).
-static func face_liquid(color: Color) -> ShaderMaterial:
+## The window into space that the hero has for a face (see face_space.gdshader).
+static func face_space() -> ShaderMaterial:
 	var m := ShaderMaterial.new()
-	m.shader = FACE_LIQUID
-	m.set_shader_parameter("color", color)
+	m.shader = FACE_SPACE
+	return m
+
+
+## The hero's skin, which turns into the space of his head at the neck (see hero_skin.gdshader).
+static func hero_skin(color: Color) -> ShaderMaterial:
+	var m := ShaderMaterial.new()
+	m.shader = HERO_SKIN
+	m.set_shader_parameter("albedo", color)
 	return m
 
 

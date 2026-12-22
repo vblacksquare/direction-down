@@ -17,26 +17,41 @@ const DEFAULT_JUMP_HEIGHT := 1.5
 const COYOTE_TIME := 0.12
 ## A jump pressed this long before landing happens on landing.
 const JUMP_BUFFER := 0.12
-# The slide ("slide" stat): landing with crouch held turns the fall into speed along the ground. It lasts
-# while crouch stays held and fades to the crouching walk; a jump out of it carries the speed into the air.
-# No cooldown: every landing can start one.
+# The slide ("slide" stat): landing with crouch held turns the fall into speed along the ground. It speeds up
+# first, then lasts while crouch stays held and fades to the crouching walk. Its speed outlives it ("carry"):
+# a jump takes it into the air, and letting go of crouch runs it out along the ground.
+# After a slide the next one has to wait SLIDE_REST, so hopping from slide to slide gains nothing.
 ## Falling at least this fast (m/s) when touching the ground counts as a landing (a 0.33 m drop).
 const SLIDE_MIN_FALL := 4.0
-## Speed of a slide from a standstill, and the most a landing can make of a fall (a faster run keeps its own).
+## Speed a slide from a standstill reaches, and the most a landing can make of a fall (a faster run keeps its own).
 const SLIDE_MIN_SPEED := 9.0
 const SLIDE_MAX_SPEED := 16.0
 ## How much of the fall's speed (m/s) goes into the slide.
-const SLIDE_FALL_GAIN := 0.35
-## Speed the slide loses per second.
-const SLIDE_FRICTION := 6.0
+const SLIDE_FALL_GAIN := 0.45
+## Speed a slide from a standstill starts with; it gains the rest at SLIDE_ACCEL per second.
+const SLIDE_START_SPEED := 3.0
+const SLIDE_ACCEL := 14.0
+## Speed the slide loses per second once it has sped up.
+const SLIDE_FRICTION := 3.5
 ## How fast the movement keys turn a slide, radians per second.
 const SLIDE_TURN := 1.6
-## Speed per second a jump out of a slide loses in the air while it is above the walking speed.
-const CARRY_DRAG := 3.0
+## Speed per second a slide's speed loses after the slide, while it is above the walking speed: in the air
+## and on the ground.
+const CARRY_DRAG := 1.5
+const CARRY_GROUND_DRAG := 12.0
+## No landing starts a slide this long after the last one ended (two plain jumps in a row).
+const SLIDE_REST := 1.5
+# The bunny hop: a jump right on landing, moving on and not crouched, adds a little speed.
+## A jump this long after landing still counts (one pressed up to JUMP_BUFFER before it does too).
+const HOP_WINDOW := 0.1
+const HOP_GAIN := 1.8
+## Hops speed the body up to this many times its walking or sprinting speed; a faster one keeps its own.
+const HOP_MAX_MULT := 1.4
 ## An enemy's back this much higher than the feet is walked onto; a higher one takes a jump.
 const BACK_STEP := 0.3
 
-const _TIMERS := ["stun_time", "slow_time", "burst_time", "invuln_time", "coyote_time", "jump_buffer", "cap_time"]
+const _TIMERS := ["stun_time", "slow_time", "burst_time", "invuln_time", "coyote_time", "jump_buffer", "cap_time",
+	"slide_rest", "hop_time"]
 
 
 ## Fresh movement state. Everything movement depends on besides position, velocity and stats lives
@@ -51,9 +66,13 @@ static func new_state() -> Dictionary:
 		"invuln_time": 0.0, "cap_speed": 0.0, "cap_time": 0.0,
 		# Which blow of the weapon's series was the last (next_blow()); -1 before the first.
 		"combo": -1,
-		# Horizontal velocity of the slide under way, zero when not sliding; carry: in the air with a
-		# slide's speed (a jump out of it, or off a ledge).
-		"slide_vel": Vector3.ZERO, "carry": false,
+		# Horizontal velocity of the slide under way, zero when not sliding; slide_push: speed it has yet to
+		# gain; carry: still going with a slide's speed after it (jumped out of it, or let go of crouch).
+		"slide_vel": Vector3.ZERO, "slide_push": 0.0, "carry": false,
+		# Time until a landing can start a slide again.
+		"slide_rest": 0.0,
+		# Time left since the landing in which a jump is a bunny hop.
+		"hop_time": 0.0,
 		# Crouched on the ground this frame (see crouching()): the others' clients draw it, weapons stay quiet.
 		"crouching": false,
 	}
@@ -61,7 +80,7 @@ static func new_state() -> Dictionary:
 
 const _REPLICATED := ["grounded", "air_jumps", "coyote_time", "jump_buffer", "stun_time", "slow_mult",
 	"slow_time", "burst_time", "burst_vel", "burst_hover", "burst_wait", "invuln_time", "cap_speed", "cap_time",
-	"slide_vel", "carry", "crouching", "combo"]
+	"slide_vel", "slide_push", "slide_rest", "hop_time", "carry", "crouching", "combo"]
 
 
 ## Identifies the replicated layout, for the join handshake: builds that disagree on it would read each
@@ -159,22 +178,31 @@ static func step(body: CharacterBody3D, frame: Array, stats: Dictionary, state: 
 	var bursting := float(state["burst_time"]) > 0.0
 	var winding := bursting and float(state["burst_wait"]) > 0.0
 	var slide: Vector3 = state["slide_vel"]
-	# Letting go of crouch ends a slide; a jump or a ledge takes its speed into the air, a dash takes over.
+	var push := float(state["slide_push"])
+	# Letting go of crouch or leaving the ground ends a slide but keeps its speed; a dash takes over.
 	if slide != Vector3.ZERO and (not crouch or not grounded or bursting):
-		state["carry"] = not grounded and not bursting
+		state["carry"] = not bursting
 		slide = Vector3.ZERO
+	# On the ground a stun stops the body at once, and a weapon swing holds it to a walk.
+	if grounded and (float(state["stun_time"]) > 0.0 or float(state["cap_time"]) > 0.0):
+		state["carry"] = false
 	var v := body.velocity
 	var horizontal := Vector2(v.x, v.z)
 	if slide != Vector3.ZERO:
-		horizontal = _slide(slide, aim, delta)
-		if horizontal.length() <= speed:
+		horizontal = _slide(slide, aim, push, delta)
+		push = maxf(push - SLIDE_ACCEL * delta, 0.0)
+		if push <= 0.0 and horizontal.length() <= speed:
 			slide = Vector3.ZERO  # down to the crouching walk
-	elif state["carry"] and not grounded and horizontal.length() > speed:
-		# The keys steer the carried speed, the air takes it away slowly.
+	elif state["carry"] and horizontal.length() > speed:
+		# The keys steer the carried speed; the air takes it away slowly, the ground faster.
 		var fast := horizontal.length()
 		var goal := aim * fast if aim.length_squared() > 0.0001 else horizontal
-		horizontal = horizontal.move_toward(goal, AIR_ACCEL * delta).limit_length(maxf(fast - CARRY_DRAG * delta, speed))
+		var drag := CARRY_GROUND_DRAG if grounded else CARRY_DRAG
+		horizontal = horizontal.move_toward(goal, (GROUND_ACCEL if grounded else AIR_ACCEL) * delta) \
+			.limit_length(maxf(fast - drag * delta, speed))
 	else:
+		if grounded:
+			state["carry"] = false
 		horizontal = horizontal.move_toward(aim * speed, (GROUND_ACCEL if grounded else AIR_ACCEL) * delta)
 	v.x = horizontal.x
 	v.z = horizontal.y
@@ -189,6 +217,12 @@ static func step(body: CharacterBody3D, frame: Array, stats: Dictionary, state: 
 	# A hovering burst (dash) holds the height: a jump pressed during it waits in the buffer.
 	if (pressed or float(state["jump_buffer"]) > 0.0) and not (bursting and state["burst_hover"]):
 		v = _jump(v, pressed, stats, state, grounded)
+		if grounded and v.y > 0.0 and float(state["hop_time"]) > 0.0 and not crouch and slide == Vector3.ZERO \
+				and aim.dot(horizontal) > 0.0:
+			var hop := maxf(minf(horizontal.length() + HOP_GAIN, speed * HOP_MAX_MULT), horizontal.length())
+			v.x *= hop / horizontal.length()
+			v.z *= hop / horizontal.length()
+			state["carry"] = true
 	if bursting:
 		var burst_vel: Vector3 = state["burst_vel"]
 		if winding:
@@ -228,38 +262,50 @@ static func step(body: CharacterBody3D, frame: Array, stats: Dictionary, state: 
 	if slide != Vector3.ZERO:
 		# A wall bends or stops it: the slide goes on with the speed it has left.
 		slide = Vector3(body.velocity.x, 0.0, body.velocity.z)
-		if slide.length() <= speed:
+		if slide.length() <= (0.1 if push > 0.0 else speed):
 			slide = Vector3.ZERO
 	if (body.is_on_floor() or on_back) and not grounded:
-		state["carry"] = false
+		state["hop_time"] = HOP_WINDOW
 		if crouch and fall >= SLIDE_MIN_FALL and float(stats.get("slide", 0.0)) > 0.0 \
-				and float(state["burst_time"]) <= 0.0:
-			slide = _slide_start(body.velocity, fall, aim, yaw)
+				and float(state["burst_time"]) <= 0.0 and float(state["slide_rest"]) <= 0.0:
+			state["carry"] = false
+			slide = _slide_start(body.velocity, aim, yaw)
+			push = _slide_push(body.velocity, slide.length(), fall)
 			body.velocity = Vector3(slide.x, body.velocity.y, slide.z)
+	if slide != Vector3.ZERO:
+		state["slide_rest"] = SLIDE_REST  # runs from the slide's last step
 	state["slide_vel"] = slide
+	state["slide_push"] = push if slide != Vector3.ZERO else 0.0
 	state["grounded"] = body.is_on_floor() or on_back
 
 
-## Velocity of a slide that starts on landing: the way the body was going (else where the keys or the
-## view point), as fast as it went plus part of the fall.
-static func _slide_start(velocity: Vector3, fall: float, aim: Vector2, yaw: float) -> Vector3:
+## Velocity a slide starts with on landing: the way the body was going (else where the keys or the view
+## point), at the speed it had.
+static func _slide_start(velocity: Vector3, aim: Vector2, yaw: float) -> Vector3:
 	var h := Vector2(velocity.x, velocity.z)
 	var dir := h.normalized()
 	if h.length() < 0.5:
 		var forward := Basis(Vector3.UP, yaw) * Vector3.FORWARD
 		dir = aim.normalized() if aim.length_squared() > 0.01 else Vector2(forward.x, forward.z)
-	var fast := clampf(h.length() + fall * SLIDE_FALL_GAIN, SLIDE_MIN_SPEED, maxf(SLIDE_MAX_SPEED, h.length()))
-	return Vector3(dir.x, 0.0, dir.y) * fast
+	return Vector3(dir.x, 0.0, dir.y) * maxf(h.length(), SLIDE_START_SPEED)
 
 
-## One step of a slide: it slows down, and the movement keys turn it a little.
-static func _slide(slide: Vector3, aim: Vector2, delta: float) -> Vector2:
+## Speed a slide that starts at `start` has yet to gain: up to the landing speed plus part of the fall.
+static func _slide_push(velocity: Vector3, start: float, fall: float) -> float:
+	var h := Vector2(velocity.x, velocity.z).length()
+	var top := clampf(h + fall * SLIDE_FALL_GAIN, SLIDE_MIN_SPEED, maxf(SLIDE_MAX_SPEED, h))
+	return maxf(top - start, 0.0)
+
+
+## One step of a slide: it speeds up while `push` is left, then slows down; the movement keys turn it a little.
+static func _slide(slide: Vector3, aim: Vector2, push: float, delta: float) -> Vector2:
 	var h := Vector2(slide.x, slide.z)
 	var dir := h.normalized()
 	if aim.length_squared() > 0.01:
 		var turn := SLIDE_TURN * delta
 		dir = dir.rotated(clampf(dir.angle_to(aim), -turn, turn))
-	return dir * maxf(h.length() - SLIDE_FRICTION * delta, 0.0)
+	var gain := minf(push, SLIDE_ACCEL * delta) if push > 0.0 else -SLIDE_FRICTION * delta
+	return dir * maxf(h.length() + gain, 0.0)
 
 
 ## Jumps from the ground (or just after leaving it) for a press or a buffered one. Air jumps happen
