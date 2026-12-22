@@ -185,16 +185,19 @@ func _check_crouch_and_slide() -> void:
 	_reset(Vector3.ZERO, base)
 	_land(Vector2.ZERO, CROUCH)
 	_check("landing with crouch held slides", _sliding(), true, 0)
-	_check("... from a standstill at the least slide speed", _hspeed(), PlayerMotor.SLIDE_MIN_SPEED, 0.01)
+	_check("... from a standstill it starts slow", _hspeed(), PlayerMotor.SLIDE_START_SPEED, 0.01)
+	_check("... and speeds up to the least slide speed", _slide_top(Vector2.ZERO), PlayerMotor.SLIDE_MIN_SPEED, 0.1)
 
 	_reset(Vector3.ZERO, base)
 	_steps(60, FORWARD, NetConst.BTN_SPRINT)
 	_land(FORWARD, CROUCH | NetConst.BTN_SPRINT)
-	var fast := _hspeed()
+	_check("a running landing starts the slide at the running speed", _hspeed(), 5.0 * PlayerMotor.SPRINT_MULT, 0.1)
+	var fast := _slide_top(FORWARD)
 	_check("a running landing slides faster: the fall adds to the run", fast > 5.0 * PlayerMotor.SPRINT_MULT + 2.0, true, 0)
 	_check("... the way it ran", Vector3(_body.velocity.x, 0.0, _body.velocity.z).normalized().dot(Vector3.FORWARD) > 0.99, true, 0)
-	_steps(30, FORWARD, CROUCH)
-	_check("the slide slows down", _sliding() and _hspeed() < fast - 2.0, true, 0)
+	_steps(60, FORWARD, CROUCH)
+	_check("a second later the slide has slowed down but is still fast",
+		_sliding() and _hspeed() < fast - 2.0 and _hspeed() > 5.0 * PlayerMotor.SPRINT_MULT, true, 0)
 	_steps(180, FORWARD, CROUCH)
 	_check("it fades to the crouching walk", [_sliding(), snappedf(_hspeed(), 0.01)], [false, crouch_speed], 0)
 
@@ -202,6 +205,15 @@ func _check_crouch_and_slide() -> void:
 	_land(Vector2.ZERO, CROUCH)
 	_steps(1, Vector2.ZERO)
 	_check("letting go of crouch ends the slide", _sliding(), false, 0)
+
+	_reset(Vector3.ZERO, base)
+	_steps(60, FORWARD, NetConst.BTN_SPRINT)
+	_land(FORWARD, CROUCH)
+	fast = _slide_top(FORWARD)
+	_steps(12, FORWARD)
+	_check("... but its speed runs out along the ground", not _sliding() and _hspeed() > fast - 3.0, true, 0)
+	_steps(60, FORWARD)
+	_check("... down to the walk", _hspeed(), 5.0, 0.01)
 
 	_reset(Vector3.ZERO, base)
 	_land(Vector2.ZERO, 0)
@@ -218,6 +230,7 @@ func _check_crouch_and_slide() -> void:
 	_reset(Vector3.ZERO, base)
 	_steps(60, FORWARD, NetConst.BTN_SPRINT)
 	_land(FORWARD, CROUCH)
+	_slide_top(FORWARD)
 	_steps(1, FORWARD, CROUCH | NetConst.BTN_JUMP)
 	_steps(20, FORWARD, CROUCH)
 	_check("a jump out of a slide carries its speed", _hspeed() > 5.0 + 2.0, true, 0)
@@ -280,6 +293,13 @@ func _land(move: Vector2, buttons: int) -> void:
 	while not _state["grounded"] and air < 300:
 		_steps(1, move, buttons)
 		air += 1
+
+
+## Slides on until the slide has sped up; returns the speed it reached.
+func _slide_top(move: Vector2) -> float:
+	while float(_state["slide_push"]) > 0.0:
+		_steps(1, move, NetConst.BTN_CROUCH)
+	return _hspeed()
 
 
 func _sliding() -> bool:
