@@ -190,7 +190,7 @@ func _card(entry: Dictionary, own: bool) -> Control:
 		var row := HBoxContainer.new()
 		row.add_theme_constant_override("separation", 8)
 		box.add_child(row)
-		row.add_child(HudWidgets.ItemIcon.new(def, 1))
+		row.add_child(HudWidgets.ItemIcon.new(def, 1, HudWidgets.ItemIcon.SMALL))
 		var text := VBoxContainer.new()
 		text.add_theme_constant_override("separation", -4)
 		text.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -255,7 +255,8 @@ func _icons(items: Array, more: int) -> HFlowContainer:
 	flow.add_theme_constant_override("h_separation", ICON_GAP)
 	flow.add_theme_constant_override("v_separation", ICON_GAP)
 	for item: Array in items:
-		var icon := HudWidgets.ItemIcon.new(Content.items.get(item[0]), item[1])
+		var icon := HudWidgets.ItemIcon.new(Content.items.get(item[0]), item[1],
+			HudWidgets.ItemIcon.SMALL)
 		flow.add_child(icon)
 	if more > 0:
 		var rest := HudStyle.caption(20, HudStyle.DIM)

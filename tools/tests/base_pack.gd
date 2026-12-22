@@ -1,0 +1,101 @@
+extends Node
+## The base pack: every card only raises stats, has its texts and icon, and comes from chests; luck; how often
+## the director gives enemies cards of each rarity. Exits with code 1 if a check fails.
+##
+## Usage: godot --headless --path . --script res://tools/tests/run.gd -- res://tools/tests/base_pack.gd
+
+const ROLLS := 20000
+
+var _world: World
+var _frames := 0
+var _failed := 0
+
+
+func _ready() -> void:
+	TranslationServer.set_locale("ru")
+	Mods.load_all("client")
+	_world = World.new()
+	add_child(_world)
+	_world.setup_server(1)
+	_world.set_physics_process(false)
+
+
+func _physics_process(_delta: float) -> void:
+	_frames += 1
+	if _frames != 3:
+		return
+	_check_cards()
+	_check_luck()
+	_check_enemy_rolls()
+	print("[test] base_pack: %s" % ("ok" if _failed == 0 else "%d failed" % _failed))
+	get_tree().quit(1 if _failed > 0 else 0)
+
+
+func _check_cards() -> void:
+	var cards := Content.items.values().filter(func(d: ItemDef) -> bool: return d.pack == "base")
+	var raised := {}
+	var per_rarity := {}
+	for def: ItemDef in cards:
+		per_rarity[def.rarity] = int(per_rarity.get(def.rarity, 0)) + 1
+		var wrong: Array = []
+		for key: String in [def.name_key, def.short_key, def.lore_key]:
+			if Describe.t(key) == key:
+				wrong.append(key)
+		if HudStyle.icon(def.mod_id, def.id) == null:
+			wrong.append("icon")
+		if def.stats.is_empty() or not def.values.is_empty() or def.ability != "":
+			wrong.append("not a plain stat card")
+		if not def.chest_allowed:
+			wrong.append("not in chests")
+		for stat: String in def.stats:
+			raised[stat] = true
+			if not Content.stats.has(stat) or float(def.stats[stat]) <= 0.0:
+				wrong.append(stat)
+		var text := Describe.item(def, 3)
+		for stat_id: String in def.stats:
+			var stat: StatDef = Content.stats[stat_id]
+			for amount: float in [def.stats[stat_id] * 3.0, float(def.stats[stat_id])]:
+				if not stat.flag and Describe.amount(amount, stat.unit, true) not in text:
+					wrong.append("the text lacks %s %s" % [stat_id, amount])
+		_check(def.id, wrong, [])
+	_check("cards per rarity", per_rarity, {"white": 11, "green": 7, "red": 5})
+	var loose := Content.items.values().filter(func(d: ItemDef) -> bool:
+		return d.pack == "" and (d.chest_allowed or d.enemy_allowed)).map(func(d: ItemDef) -> String: return d.id)
+	_check("no item to be found is outside a pack", loose, [])
+	for stat: String in ["max_health", "health_regen", "max_mana", "mana_regen", "armor", "magic_resist", "evasion",
+			"damage_pct", "attack_speed_pct", "crit_chance", "crit_mult", "luck", "lifesteal", "move_speed_pct"]:
+		_check("a card raises %s" % stat, raised.has(stat), true)
+	_check("the pack has a name", Content.pack_name(cards[0]), "Базовый пак")
+
+
+func _check_luck() -> void:
+	_check("no luck changes nothing", Combat.lucky_chance(0.1, 0.0), 0.1, 0.0001)
+	_check("1 luck is a second try", Combat.lucky_chance(0.1, 1.0), 0.19, 0.0001)
+	_check("a fraction counts in part", Combat.lucky_chance(0.1, 0.3), 0.128, 0.001)
+	_check("never above certain", Combat.lucky_chance(1.5, 3.0), 1.0)
+	_check("luck never makes the impossible happen", Combat.lucky_chance(0.0, 5.0), 0.0)
+	var p := _world._create_player(1, "T1", false, Vector3.ZERO)
+	p.items = {"fate_core": 1, "targeting_module": 5}
+	p.recompute_stats()
+	var target := {"kind": "enemy", "id": _world.enemies.spawn("golem", Vector3(0.0, 0.0, 20.0), {}, 100000.0)}
+	var crits := 0
+	for i in 2000:
+		crits += Combat.deal(_world, {"kind": "player", "id": 1}, target, 1.0, "physical").crits
+	_check("50% crit with 1 luck crits 3 times of 4", crits / 2000.0, 0.75, 0.05)
+
+
+func _check_enemy_rolls() -> void:
+	var pool := Content.items.values().filter(func(d: ItemDef) -> bool: return d.enemy_allowed)
+	var got := {"white": 0, "green": 0, "red": 0}
+	for i in ROLLS:
+		got[_world.director._roll_item(pool).rarity] += 1
+	for id: String in got:
+		_check("enemies get %s cards by its weight" % id, float(got[id]) / ROLLS,
+			(Content.rarities[id] as RarityDef).weight / 100.0, 0.015)
+
+
+func _check(what: String, got: Variant, want: Variant, tolerance: float = 0.0) -> void:
+	var ok: bool = absf(float(got) - float(want)) <= tolerance if tolerance > 0.0 else got == want
+	print("%s %s (got %s, want %s)" % ["  ok  " if ok else "FAILED", what, got, want])
+	if not ok:
+		_failed += 1

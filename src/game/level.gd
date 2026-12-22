@@ -404,6 +404,10 @@ func _build_visuals(pieces: Array[LevelPieceDef], run_seed: int) -> void:
 	for p in pieces:
 		by_id[p.id] = p
 	_view.build(layout, _structure_sites(by_id))
+	GroundBlend.use(layout, _view)
+	var land := FarGround.new()
+	land.build(layout)
+	add_child(land)
 	for pl: Dictionary in layout.placements:
 		if pl.kind != "piece":
 			continue

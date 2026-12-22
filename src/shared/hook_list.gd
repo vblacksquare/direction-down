@@ -28,7 +28,7 @@ static func declare_all() -> void:
 	Hooks.declare("director.rate", "`world, rate`")
 	Hooks.declare("server.load", "`level, spawn_scale, far, lod_every` (the last three mutable): the server's ticks run over budget (or no longer do) and it changes how much it eases off (see LoadControl.LEVELS)")
 	Hooks.declare("director.spawn", "`world, enemy, elite, position, items, hp_mult, cancel`: `elite` is the chosen EliteDef id (empty: ordinary); change it to change the choice (the price is already paid), its items and health come on top of `items` and `hp_mult`")
-	Hooks.declare("chest.roll", "`world, tier, rarities` (weights), `item` (set to force)")
+	Hooks.declare("chest.roll", "`world, tier, packs` and `rarities` (weights, mutable; the pack is drawn first), `item` (set to force)")
 	Hooks.declare("object.spawn", "`world, def_id, position, cancel`: a map object is about to be placed; change `def_id` or `position`")
 	Hooks.declare("object.use", "`world, player, id, def_id, position, cost, gold, rarities, cancel`: a player uses a map object; `cost`, `gold` and `rarities` are mutable")
 	Hooks.declare("object.used", "same, plus `item` (the id it gave, may be empty)")

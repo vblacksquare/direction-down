@@ -30,12 +30,12 @@ const BOLT_COOLDOWN := 0.5
 const DASH_SPEED := 30.0
 const DASH_TIME := 0.18
 const DASH_WINDUP := 0.12  # the push off the right leg before the hero takes off
-const ARC_RANGE := 10.0
 
 ## Where the first planet's pieces live, relative to this mod.
 const LEVEL_DIR := "level/planet1"
 const BossContent := preload("boss.gd")
 const EliteContent := preload("elites.gd")
+const BasePack := preload("base_pack.gd")
 ## Kept: its hook handlers live only as long as it does.
 var _elite_content: EliteContent
 
@@ -58,7 +58,6 @@ func _mod_init() -> void:
 	_register_level()
 	# Character passive: knife kills restore a bit of mana.
 	api.on("enemy.killed", _on_enemy_killed)
-	api.on("damage.after", _on_hit)
 
 
 ## The music, composed by tools/music/compose.py (which has the same tempos and lengths). The run's
@@ -89,53 +88,53 @@ func _register_sounds() -> void:
 		d.merge(extra)
 		api.sound(d)
 	# Weapons and abilities (AbilityDef.sound).
-	s.call("pistol_shot", "weapons", 5, -4.0, {"max_voices": 5})
-	s.call("knife_swing", "weapons", 4, -7.5)
-	s.call("spear_swing", "weapons", 4, -10.0)
+	s.call("pistol_shot", "weapons", 5, -3.0, {"max_voices": 5})
+	s.call("knife_swing", "weapons", 4, -8.5)
+	s.call("spear_swing", "weapons", 4, -11.0)
 	s.call("spear_hit", "weapons", 4, -3.0, {"max_voices": 3, "min_interval": 0.05, "priority": 1, "max_distance": 70.0})
-	s.call("bolt_cast", "weapons", 4, -9.5)
-	s.call("dash", "weapons", 3, -8.0)
+	s.call("bolt_cast", "weapons", 4, -4.0)
+	s.call("dash", "weapons", 3, -9.0)
 	s.call("ability_denied", "weapons", 1, -8.0, {"pitch_random": 0.0, "min_interval": 0.25})
 	s.call("slide", "weapons", 0, -13.0)
 	# Played by the game: the local player's hits and what happens to the players. The notes in hit_crit, kill
 	# and the pickups are in the music's key, so their pitch stays put.
-	s.call("hit", "hits", 6, -2.5, {"max_voices": 3, "min_interval": 0.05, "pitch_random": 0.1})
-	s.call("hit_crit", "hits", 4, -2.5, {"max_voices": 3, "min_interval": 0.05, "pitch_random": 0.0})
-	s.call("kill", "hits", 2, -8.5, {"max_voices": 2, "min_interval": 0.07, "pitch_random": 0.0, "priority": 1})
-	s.call("hurt", "hits", 4, -0.5, {"max_voices": 2, "min_interval": 0.15, "priority": 1})
+	s.call("hit", "hits", 6, -5.5, {"max_voices": 3, "min_interval": 0.05, "pitch_random": 0.1})
+	s.call("hit_crit", "hits", 4, -4.5, {"max_voices": 3, "min_interval": 0.05, "pitch_random": 0.0})
+	s.call("kill", "hits", 3, -5.5, {"max_voices": 2, "min_interval": 0.07, "pitch_random": 0.0, "priority": 1})
+	s.call("hurt", "hits", 4, -2.5, {"max_voices": 2, "min_interval": 0.15, "priority": 1})
 	s.call("low_health", "hits", 0, -3.5, {"pitch_random": 0.0})
-	s.call("player_died", "hits", 1, 0.0, {"priority": 1})
+	s.call("player_died", "hits", 1, -0.5, {"priority": 1})
 	s.call("player_revived", "hits", 1, -5.5, {"pitch_random": 0.0, "priority": 1})
 	s.call("barrier_gain", "hits", 1, -9.5)
-	s.call("barrier_hit", "hits", 3, -5.0, {"max_voices": 2, "min_interval": 0.08})
-	s.call("barrier_break", "hits", 1, -6.0, {"priority": 1})
+	s.call("barrier_hit", "hits", 3, -6.0, {"max_voices": 2, "min_interval": 0.08})
+	s.call("barrier_break", "hits", 1, -4.5, {"priority": 1})
 	# Status effects (EffectDef.sound) and item procs. Hordes: few voices each.
-	s.call("chain_arc", "effects", 4, -8.0, {"max_voices": 2, "min_interval": 0.08})
-	s.call("burn", "effects", 2, -13.0, {"max_voices": 2, "min_interval": 0.12, "max_distance": 25.0})
-	s.call("poison", "effects", 2, -15.0, {"max_voices": 2, "min_interval": 0.12, "max_distance": 25.0})
-	s.call("bleed", "effects", 2, -13.5, {"max_voices": 2, "min_interval": 0.12, "max_distance": 25.0})
+	s.call("chain_arc", "effects", 4, -5.0, {"max_voices": 2, "min_interval": 0.08})
+	s.call("burn", "effects", 2, -14.0, {"max_voices": 2, "min_interval": 0.12, "max_distance": 25.0})
+	s.call("poison", "effects", 2, -9.5, {"max_voices": 2, "min_interval": 0.12, "max_distance": 25.0})
+	s.call("bleed", "effects", 2, -12.0, {"max_voices": 2, "min_interval": 0.12, "max_distance": 25.0})
 	s.call("slow", "effects", 1, -11.5, {"max_voices": 2, "min_interval": 0.12, "max_distance": 25.0})
-	s.call("freeze", "effects", 2, -12.0, {"max_voices": 2, "min_interval": 0.12, "max_distance": 25.0})
-	s.call("stun", "effects", 1, -11.0, {"max_voices": 2, "min_interval": 0.12, "max_distance": 25.0})
-	s.call("armor_break", "effects", 2, -9.5, {"max_voices": 2, "min_interval": 0.12, "max_distance": 25.0})
+	s.call("freeze", "effects", 2, -3.5, {"max_voices": 2, "min_interval": 0.12, "max_distance": 25.0})
+	s.call("stun", "effects", 1, -6.5, {"max_voices": 2, "min_interval": 0.12, "max_distance": 25.0})
+	s.call("armor_break", "effects", 2, -5.0, {"max_voices": 2, "min_interval": 0.12, "max_distance": 25.0})
 	# The local player's movement.
-	s.call("step", "movement", 8, -17.0, {"pitch_random": 0.1, "min_interval": 0.1})
-	s.call("jump", "movement", 3, -15.5, {"min_interval": 0.15})
+	s.call("step", "movement", 8, -11.5, {"pitch_random": 0.1, "min_interval": 0.1})
+	s.call("jump", "movement", 3, -16.0, {"min_interval": 0.15})
 	s.call("jump_double", "movement", 2, -12.0)
-	s.call("land", "movement", 4, -10.5, {"min_interval": 0.2})
+	s.call("land", "movement", 4, -7.0, {"min_interval": 0.2})
 	# Enemies (EnemyDef.attack_sound, death_sound, ProjectileDef.hit_sound). Hordes: few voices each.
-	s.call("spider_attack", "enemies", 4, -4.5, {"max_voices": 3, "min_interval": 0.08, "max_distance": 25.0})
-	s.call("spider_death", "enemies", 5, -6.0, {"max_voices": 4, "min_interval": 0.05})
+	s.call("spider_attack", "enemies", 4, -5.5, {"max_voices": 3, "min_interval": 0.08, "max_distance": 25.0})
+	s.call("spider_death", "enemies", 5, -0.5, {"max_voices": 4, "min_interval": 0.05})
 	s.call("golem_throw", "enemies", 3, -4.0, {"max_voices": 3, "min_interval": 0.1, "max_distance": 50.0})
-	s.call("boulder_impact", "enemies", 4, -3.0, {"max_voices": 3, "min_interval": 0.08, "max_distance": 50.0})
-	s.call("golem_death", "enemies", 3, -3.0, {"max_voices": 3, "max_distance": 60.0})
-	s.call("wisp_shot", "enemies", 4, -8.0, {"max_voices": 3, "min_interval": 0.08, "max_distance": 50.0})
-	s.call("fireball_impact", "enemies", 4, -5.0, {"max_voices": 3, "min_interval": 0.08})
+	s.call("boulder_impact", "enemies", 4, -2.5, {"max_voices": 3, "min_interval": 0.08, "max_distance": 50.0})
+	s.call("golem_death", "enemies", 3, 1.0, {"max_voices": 3, "max_distance": 60.0})
+	s.call("wisp_shot", "enemies", 4, -4.5, {"max_voices": 3, "min_interval": 0.08, "max_distance": 50.0})
+	s.call("fireball_impact", "enemies", 4, -7.0, {"max_voices": 3, "min_interval": 0.08})
 	s.call("wisp_death", "enemies", 3, -4.0, {"max_voices": 3, "max_distance": 60.0})
 	# World, items, HUD.
-	s.call("chest_open", "world", 3, -4.0)
-	s.call("barrel_break", "world", 3, -2.5, {"min_interval": 0.08})
-	s.call("crate_break", "world", 3, -6.0, {"min_interval": 0.08})
+	s.call("chest_open", "world", 3, -5.0)
+	s.call("barrel_break", "world", 3, -4.5, {"min_interval": 0.08})
+	s.call("crate_break", "world", 3, -4.0, {"min_interval": 0.08})
 	s.call("item_drop", "world", 2, -8.0, {"min_interval": 0.1})
 	s.call("gold", "world", 4, -14.0, {"pitch_random": 0.0, "max_voices": 3, "min_interval": 0.12})
 	s.call("pickup_white", "world", 1, -6.0, {"pitch_random": 0.0, "priority": 1})
@@ -204,6 +203,8 @@ func _register_stats() -> void:
 	# No cap: above 100% the attack crits twice.
 	api.stat({"id": "crit_chance", "default": 0.0, "min": 0.0, "percent": true})
 	api.stat({"id": "crit_mult", "default": 2.0, "min": 1.0})
+	# How many more times a chance of the attacker is tried (Combat.roll); a fraction counts in part.
+	api.stat({"id": "luck", "default": 0.0, "min": 0.0})
 	# Healing from attack damage / from all other damage (abilities, item effects, damage over time).
 	api.stat({"id": "lifesteal", "default": 0.0, "min": 0.0, "percent": true})
 	api.stat({"id": "spell_lifesteal", "default": 0.0, "min": 0.0, "percent": true})
@@ -256,7 +257,7 @@ func _register_abilities() -> void:
 	api.ability({"id": "knife_combo", "attack": true, "swing": true, "hold": true, "bind": "mouse_right",
 		"cooldown": KNIFE_COOLDOWN, "reach": KNIFE_REACH, "color": Color(0.2, 0.95, 1.0),
 		"use": _use_knives, "play": _play_knives, "predict": _predict_knives, "sound": "knife_swing"})
-	# The strafe: every character has it (skill_dash), each dash_accelerator adds a charge.
+	# The strafe: every character has it (skill_dash), each more copy of an item with it adds a charge.
 	api.ability({"id": "dash", "mana_cost": 10.0, "cooldown": 3.0, "charges_per_extra_copy": 1, "bind": "Q",
 		"movement": true, "color": Color(0.2, 0.95, 1.0), "predict": _predict_dash, "sound": "dash"})
 
@@ -282,27 +283,7 @@ func _register_items() -> void:
 	api.item(_with(weapon, {"id": "ghost_hand", "ability": "hand_bolt"}))
 	api.item(_with(weapon, {"id": "pistol", "ability": "pistol_shot"}))
 	api.item(_with(weapon, {"id": "arm_knives", "ability": "knife_combo"}))
-	api.item({"id": "leg_servos", "rarity": "white", "mounts": ["greave", "thigh"], "stats": {"move_speed_pct": 15.0}})
-	# Enemies never jump by pressing a key, so an extra jump would do nothing for them.
-	api.item({"id": "jump_implant", "rarity": "white", "mounts": ["ankle", "heel"], "enemy_allowed": false, "stats": {"extra_jumps": 1.0}})
-	api.item({"id": "armor_plate", "rarity": "white", "mounts": ["cuirass", "chest"], "stats": {"armor": 10.0}})
-	api.item({"id": "nanobots", "rarity": "white", "mounts": ["back_of_head", "nape"], "stats": {"health_regen": 1.0}})
-	api.item({"id": "targeting_module", "rarity": "white", "mounts": ["temple.R", "temple.L"], "stats": {"crit_chance": 10.0}})
-	# Active abilities are for players only: enemies don't have the AI to use them yet. Every character
-	# already has the dash (skill_dash): each accelerator is one more copy of it, so one more charge.
-	api.item({"id": "dash_accelerator", "rarity": "green", "mounts": ["shoulder_blade", "lower_back"], "ability": "dash", "enemy_allowed": false,
-		"values": {"charges": [1.0, 1.0]}})
-	# Enemies don't slide. "rest" is only for the description: the pause PlayerMotor keeps between slides.
-	api.item({"id": "sliding_kneepads", "rarity": "green", "mounts": ["knee_pad", "knee"], "enemy_allowed": false,
-		"stats": {"slide_invulnerable": 1.0, "slide_duration_pct": 30.0},
-		"values": {"rest": [PlayerMotor.SLIDE_REST, 0.0, "UNIT_SECONDS"]}})
-	api.item({"id": "incendiary_rounds", "rarity": "green", "mounts": ["blade_flat", "blade_back"],
-		"particles": ["blade_edge"], "particle_color": Color(1.0, 0.42, 0.05),
-		"values": {"chance": [10.0, 10.0, "%"], "power": [100.0, 10.0, "%"]}})
-	api.item({"id": "chain_discharger", "rarity": "red", "mounts": ["socket", "shaft_upper"],
-		"particles": ["shaft"], "particle_color": Color(0.35, 0.8, 1.0),
-		"values": {"chance": [15.0, 0.0, "%"], "targets": [3.0, 2.0], "damage": [10.0, 0.0]}})
-	api.item({"id": "blood_circuit", "rarity": "red", "mounts": ["wrist.L", "forearm.L"], "stats": {"lifesteal": 10.0, "spell_lifesteal": 10.0}})
+	BasePack.new(api).register()
 
 
 ## The first one is the default.
@@ -315,17 +296,18 @@ func _register_characters() -> void:
 func _register_map_objects() -> void:
 	api.map_object_group({"id": "chest", "count": 36})
 	var chest := {"group": "chest", "placement": "mixed", "high_share": 0.35, "model": "models/chest.glb",
-		"mark": "chest", "sound": "chest_open"}
+		"mark": "chest", "sound": "chest_open", "color": Color(0.28, 0.285, 0.29), "trim": Color(0.43, 0.435, 0.43)}
 	api.map_object(_with(chest, {"id": "chest_small", "roll_tier": "small", "weight": 70.0, "cost": 25.0,
 		"rarity": "white", "rarities": {"white": 80.0, "green": 18.0, "red": 2.0}}))
 	api.map_object(_with(chest, {"id": "chest_large", "roll_tier": "large", "weight": 22.0, "cost": 50.0,
-		"rarity": "green", "scale": 1.25, "rarities": {"green": 80.0, "red": 20.0}}))
+		"rarity": "green", "scale": 1.25, "color": Color(0.15, 0.29, 0.22), "trim": Color(0.44, 0.43, 0.38), "rarities": {"green": 80.0, "red": 20.0}}))
 	api.map_object(_with(chest, {"id": "chest_rare", "roll_tier": "rare", "weight": 8.0, "cost": 100.0,
-		"rarity": "red", "scale": 1.25, "rarities": {"red": 100.0}}))
+		"rarity": "red", "scale": 1.25, "color": Color(0.36, 0.13, 0.13), "trim": Color(0.44, 0.43, 0.38), "rarities": {"red": 100.0}}))
 	api.map_object({"id": "barrel", "count": 30, "gold": 6.0, "breakable": true, "hit_radius": 0.55,
-		"remove_on_use": true, "model": "models/barrel.glb", "color": Color(0.3, 0.17, 0.12), "sound": "barrel_break"})
-	api.map_object({"id": "crate", "count": 24, "gold": 9.0, "remove_on_use": true, "model": "models/crate.glb",
-		"color": Color(0.17, 0.2, 0.19), "sound": "crate_break"})
+		"model": "models/barrel.glb", "color": Color(0.27, 0.285, 0.29), "trim": Color(0.42, 0.43, 0.42),
+		"lid_turn": Vector3(6.0, 25.0, -15.0), "lid_move": Vector3(0.21, 0.07, 0.05), "sound": "barrel_break"})
+	api.map_object({"id": "crate", "count": 24, "gold": 9.0, "model": "models/crate.glb",
+		"color": Color(0.3, 0.29, 0.28), "trim": Color(0.43, 0.43, 0.42), "sound": "crate_break"})
 
 
 func _with(base: Dictionary, extra: Dictionary) -> Dictionary:
@@ -528,55 +510,3 @@ func _predict_dash(motor: Dictionary, frame: Array, _stats: Dictionary, _stacks:
 
 func _predict_knives(motor: Dictionary, _frame: Array, _stats: Dictionary, _stacks: int) -> void:
 	PlayerMotor.next_blow(motor, 3)
-
-
-
-## On-hit items. Only real attacks (proc > 0) trigger them.
-func _on_hit(ctx: Dictionary) -> void:
-	if ctx.proc <= 0.0:
-		return
-	var world: World = ctx.world
-	var attacker: Dictionary = ctx.attacker
-	var target: Dictionary = ctx.target
-
-	var rounds := world.ref_stacks(attacker, "incendiary_rounds")
-	if rounds > 0 and not ctx.killed:
-		var def: ItemDef = Content.items["incendiary_rounds"]
-		if world.rng.randf() < def.value("chance", rounds) / 100.0 * ctx.proc:
-			Effects.apply(world, attacker, target, "burn", -1.0, def.value("power", rounds) / 100.0, 1, "incendiary_rounds")
-
-	var coils := world.ref_stacks(attacker, "chain_discharger")
-	if coils > 0:
-		var def: ItemDef = Content.items["chain_discharger"]
-		if world.rng.randf() < def.value("chance", coils) / 100.0 * ctx.proc:
-			_discharge(world, attacker, target, int(def.value("targets", coils)), def.value("damage", coils))
-
-
-## Lightning from the body that was hit to the attacker's opponents nearest to it.
-func _discharge(world: World, attacker: Dictionary, target: Dictionary, count: int, damage: float) -> void:
-	var from := world.ref_pos(target)
-	var victims: Array[Dictionary] = []
-	if attacker.kind == "player":
-		var exclude: Array = [target.id] if target.kind == "enemy" else []
-		for i in world.enemies.nearest(from, ARC_RANGE, count, exclude):
-			victims.append({"kind": "enemy", "id": i})
-		for body in FriendlyFire.around(world, attacker, from, ARC_RANGE):
-			if victims.size() < count and not (target.kind == "player" and target.id == body.id):
-				victims.append(body)
-	else:
-		var near := world.alive_player_targets()
-		near.sort_custom(func(a: Array, b: Array) -> bool:
-			return from.distance_squared_to(a[1]) < from.distance_squared_to(b[1]))
-		for t: Array in near:
-			if victims.size() >= count:
-				break
-			var player := {"kind": "player", "id": t[0]}
-			if not (target.kind == "player" and target.id == t[0]) and from.distance_to(world.ref_pos(player)) <= ARC_RANGE:
-				victims.append(player)
-	if victims.is_empty():
-		return
-	var ends: Array = victims.map(func(v: Dictionary) -> Vector3: return world.ref_pos(v))
-	world.counters.arcs += 1
-	world.push_event(["arcs", from, ends])
-	for v in victims:
-		Combat.deal(world, attacker, v, damage, "magical", 0.0, {"source": "chain_discharger"})

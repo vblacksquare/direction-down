@@ -190,18 +190,21 @@ by id first.
 3. The target: a 3x3 site anywhere in the map with a block to spare to the border and its centre at least
    `target_min_distance` (130 m) from the origin; one is picked at random among the fitting sites.
 4. Megastructures (tag `mega`; `mega_min`..`mega_max` fully inside the map, one more in the ring, `mega_spacing` 110 m
-   apart and from structures, 3 cells off the spawn and target; 3-4 in the map; of those with 16 blocks or more at
+   apart and from structures, 3 cells off the spawn and target; 1-2 in the map; of those with 16 blocks or more at
    most `biggest_max` (2) in the whole world). Then water pieces (`water_min`..`water_max` in the map, half as many more in the ring, `water_spacing` apart) and
    structures (`structure_min`..`structure_max`, `structure_spacing` apart); neither within two cells of the
    spawn or the target, a water piece 20 m off a structure. They are picked by the tags `water` and `structure`
    (or by `water_level`), not by `terrain`. A piece is a megastructure if it has the tag `mega` or its id starts
    with `mega_` (`LevelPieceDef.is_mega`), so a model tagged only `structure` still follows the mega rules.
-4b. Giants: pieces whose id starts with one of `giant_prefixes` (`monolith_`, `cliff_`, `tower_alien_3x3_b`) are not
-   filler. `giant_min`..`giant_max` (6..9) are placed in the map, about half as many more in the ring, at least
-   `giant_spacing` (60 m) apart, off the spawn and the target; the rest of the map gets the low pieces. This keeps
+4b. Giants: pieces whose id starts with one of `giant_prefixes` (`monolith_`, `cliff_`, `bones_`, `pipe_`, `tower_alien_3x3_b`) are not
+   filler. `giant_min`..`giant_max` (2..3) are placed in the map, about half as many more in the ring, at least
+   `giant_spacing` (90 m) apart, off the spawn and the target; the rest of the map gets the low pieces. This keeps
    the tall props (27-57 m) to a handful of dramatic landmarks. Craters keep off every piece of 4 blocks or more,
    so such a piece keeps its props. The built-in water, structure and mega pieces are registered only when
    blocks.json has none of that kind.
+4c. Few and never twice: structures, megastructures and giants are landmarks, about ten in the whole world. Variants
+   of one family (the id before its size: `tower_alien_2x2_a`, `tower_alien_3x3_b`) look alike, so a family is used
+   once (all pipes are one family, all obelisks another: `ONE_FAMILY`); only when every family of a list is in the world do they start over.
 5. Pieces tagged `terrain` or `rocks` larger than one block, the largest first, until `fill_ratio` of the free
    cells is covered. Each size gets an equal share of the budget and passes on what it does not use.
 6. Every cell left gets a 1x1 piece. No piece is put next to one with the same id (8 re-picks, then the first
@@ -366,6 +369,16 @@ threads; scatter never touches the layout. The graphics settings scale the blade
 * **Props follow their boxes**: a piece's props are one model, so when the river or a crater covers any of its
   boxes the whole piece loses its boxes and its placement gets `props = false`; the client then leaves the
   `*_props` node out (the `*_decor` node stays).
+* **Rocks stand on the ground** (`LevelTerrain._settle`, server and clients alike): where the relief, a river bank or a
+  crater took the ground from under the rocks of a piece, they sink with their boxes (at most `SETTLE_MAX`, 0.7 m);
+  beyond that the piece loses its props. Structures and ponds are left alone. `level_test.gd` checks that no rock hangs.
+* **The ground climbs what stands on it** (`ground_blend.gdshaderinc`, `GroundBlend`): the height and the texture weights
+  of the terrain are textures, so relics, rocks and containers take the colour of the ground at their foot, with a
+  ragged edge, and are grimy just above it. A new material for something that stands on the ground includes the file
+  and calls `GroundBlend.register`. On the other side `TerrainView._feet` heaps earth and grass against the walls.
+* **Land beyond the edge** (`FarGround`): rings of low hills from the edge of the terrain to the horizon, without
+  collision, so the vista stands on something.
+* **Undersides**: `loft` in `level_blocks.py` closes the bottom of every solid that hangs over the ground.
 * **Ground enemies** wade through rivers and ponds as the hero does (never deeper than `MAX_WADE`); they only do not
   spawn in the water.
 

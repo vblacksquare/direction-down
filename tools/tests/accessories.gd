@@ -52,12 +52,17 @@ func _check_items(points: MountPoints) -> void:
 			_check("%s: %s is a point" % [def.id, name], points.choices(name).is_empty(), false)
 		for name: String in def.particles:
 			_check("%s: %s is an area" % [def.id, name], points.zones(name).is_empty(), false)
+	# All at once: nobody's place is taken by another, so each card has the first it asks for.
+	var cards := Content.items.values().filter(func(d: ItemDef) -> bool: return not d.mounts.is_empty())
+	var all := points.assign(cards.map(func(d: ItemDef) -> String: return d.id))
+	_check("the cards do not fight for places", cards.filter(func(d: ItemDef) -> bool:
+		return all[d.id] != points.choices(d.mounts[0])[0]).map(func(d: ItemDef) -> String: return d.id), [])
 	var first := points.assign(["nanobots", "armor_plate"])
-	_check("an item takes its place", first["nanobots"][0].id, "back_of_head")
-	var more := points.assign(["sliding_kneepads", "nanobots", "armor_plate", "unknown"], first)
+	_check("an item takes its place", first["nanobots"][0].id, "bracer.L")
+	var more := points.assign(["jump_implant", "nanobots", "armor_plate", "unknown"], first)
 	_check("a new item moves no other", more["armor_plate"], first["armor_plate"])
-	_check("a pair takes both", more["sliding_kneepads"].map(func(p: MountPoints.Point) -> String: return p.id),
-		["knee_pad.L", "knee_pad.R"])
+	_check("a pair takes both", more["jump_implant"].map(func(p: MountPoints.Point) -> String: return p.id),
+		["boot.L", "boot.R"])
 	_check("one with no place of its own goes anywhere free", more["unknown"].size(), 1)
 	var many := range(400).map(func(i: int) -> String: return "x%d" % i)
 	_check("a row of rings on each thigh", points.choices("thigh_ring.L").size(), 15)
@@ -74,10 +79,10 @@ func _check_items(points: MountPoints) -> void:
 
 func _check_view(sk: Skeleton3D) -> void:
 	var worn := Accessories.attach(sk, Models.PLAYER)
-	worn.show_items({"nanobots": 2, "incendiary_rounds": 1, "spear": 1, "skill_dash": 1})
-	_check("weapons and hidden items are not worn", worn.placed.keys(), ["nanobots", "incendiary_rounds"])
+	worn.show_items({"nanobots": 2, "leech_filter": 1, "spear": 1, "skill_dash": 1})
+	_check("weapons and hidden items are not worn", worn.placed.keys(), ["nanobots", "leech_filter"])
 	var copies := worn.weapon_copies()
-	_check("the thrown polearm takes its own along", copies.size(), 2)
+	_check("the thrown polearm takes its own along", copies.size(), 1)
 	for c in copies:
 		c.free()
 	worn.show_items({"nanobots": 1})

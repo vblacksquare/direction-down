@@ -27,6 +27,14 @@ func rarity(d: Dictionary) -> RarityDef:
 	return def
 
 
+## A pack of cards: items join it with their `pack` field (PackDef).
+func pack(d: Dictionary) -> PackDef:
+	var def := PackDef.new(d, mod.id)
+	_check_fields("pack", def, d)
+	Content.register_pack(def)
+	return def
+
+
 func item(d: Dictionary) -> ItemDef:
 	var def := ItemDef.new(d, mod.id)
 	_check_fields("item", def, d)

@@ -85,9 +85,9 @@ func _ready() -> void:
 	root.add_child(gold)
 	_gold_label = HudStyle.caption(30)
 	gold.add_child(_gold_label)
-	# Five to a row: a longer one would run under the boss's health.
+	# Four to a row: a longer one would run under the boss's health.
 	_items_box = HFlowContainer.new()
-	_items_box.custom_minimum_size = Vector2(5 * HudWidgets.ItemIcon.SIDE + 4 * 5, 0)
+	_items_box.custom_minimum_size = Vector2(4 * HudWidgets.ItemIcon.SIDE + 3 * 5, 0)
 	_items_box.add_theme_constant_override("h_separation", 5)
 	_items_box.add_theme_constant_override("v_separation", 5)
 	_items_box.mouse_filter = Control.MOUSE_FILTER_IGNORE

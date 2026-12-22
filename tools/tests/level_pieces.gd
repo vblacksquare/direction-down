@@ -137,6 +137,9 @@ func _check_odd_pieces() -> void:
 	for pl: Dictionary in layout.placements:
 		if pl.id != "asym_1x2":
 			continue
+		# Props that lost the ground under them are gone (LevelTerrain._settle).
+		if not pl.props:
+			continue
 		if int(pl.rot) % 2 == 1:
 			turned += 1
 		var xf := Transform3D(Basis(Vector3.UP, int(pl.rot) * LevelPieceDef.QUARTER), pl.center + Vector3(0.0, pl.lift, 0.0))
@@ -152,7 +155,7 @@ func _check_odd_pieces() -> void:
 	_check("odd pieces: the 1x2 piece was placed, and turned", expected.size() > 0 and turned > 0, true)
 	_check("... its props stand where the node rotation puts them (lifted onto the relief)", props_ok, true)
 	_check("... and its footprint swapped", layout.placements.filter(func(p: Dictionary) -> bool:
-		return p.id == "asym_1x2" and p.size == (Vector2i(2, 1) if int(p.rot) % 2 == 1 else Vector2i(1, 2))).size(), expected.size())
+		return p.id == "asym_1x2" and p.props and p.size == (Vector2i(2, 1) if int(p.rot) % 2 == 1 else Vector2i(1, 2))).size(), expected.size())
 	# A pond piece: water over its core, the surface below the ground at the rim.
 	var pond := LevelBuiltinPieces.pond("test_pond", Vector2i(2, 2), -0.4, 1.3)
 	_check("a pond piece is valid", pond.problems(), [] as Array[String])

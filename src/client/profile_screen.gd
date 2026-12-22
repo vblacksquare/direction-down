@@ -78,6 +78,8 @@ func _items(data: Dictionary) -> void:
 		var icon: HudWidgets.ItemIcon = HudWidgets.ItemIcon.new(def, 1) if known else Silhouette.new(def)
 		icon.mouse_filter = Control.MOUSE_FILTER_PASS
 		icon.tooltip_text = Describe.label(def.name_key, def.id) if known else tr("STATS_UNKNOWN_ITEM")
+		if def.pack != "":
+			icon.tooltip_text += "\n" + Content.pack_name(def)
 		flow.add_child(icon)
 
 
@@ -134,3 +136,5 @@ class Silhouette:
 		super(def, 1)
 		color = Color(Ink.BONE, 0.16)
 		mono = "?"
+		if tex and HudStyle.is_picture(tex):
+			tex = HudStyle.shape_of(tex)

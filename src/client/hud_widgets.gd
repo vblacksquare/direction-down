@@ -124,21 +124,31 @@ class DifficultyBar:
 			at + Vector2(MARK.x, MARK.y), at + Vector2(0.0, MARK.y)]), color)
 
 
-## An item: its icon (or two letters) in the rarity colour on a scrap of ink, copy count in the corner.
+## An item: its picture over a glow and a line in the rarity colour, or its sign (or two letters) in that
+## colour, on a scrap of ink; copy count in the corner.
 class ItemIcon:
 	extends Control
 
-	const SIDE := 36.0
+	const SIDE := 44.0
+	## For crowded places: the end screen.
+	const SMALL := 36.0
+	## A sign's share of the side.
+	const SIGN := 0.66
+	## Height of the rarity line under a picture.
+	const LINE := 3.0
 
 	var tex: Texture2D
 	var mono := ""
 	var color := Color.WHITE
 	var count := 1
+	var side := SIDE
 	var _seed := 0
 
-	func _init(def: ItemDef, n: int) -> void:
+	func _init(def: ItemDef, n: int, p_side: float = SIDE) -> void:
+		side = p_side
 		mouse_filter = Control.MOUSE_FILTER_IGNORE
-		custom_minimum_size = Vector2(SIDE, SIDE)
+		custom_minimum_size = Vector2(side, side)
+		texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 		count = n
 		if def:
 			color = Content.rarity_color(def.rarity)
@@ -150,14 +160,28 @@ class ItemIcon:
 			mono = "?"
 
 	func _draw() -> void:
-		HudWidgets.paint_icon(self, Rect2(0, 0, SIDE, SIDE), tex, mono, color, 24.0, _seed)
+		if tex and HudStyle.is_picture(tex):
+			_draw_picture()
+		else:
+			HudWidgets.paint_icon(self, Rect2(0, 0, side, side), tex, mono, color, side * SIGN, _seed)
 		if count > 1:
 			var font := HudStyle.display()
 			var t := str(count)
 			var w := font.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, 18).x
-			var p := Vector2(SIDE - w - 1.0, SIDE - 1.0)
+			var p := Vector2(side - w - 1.0, side - 1.0)
 			draw_string_outline(font, p, t, HORIZONTAL_ALIGNMENT_LEFT, -1, 18, 6, Ink.INK)
 			draw_string(font, p, t, HORIZONTAL_ALIGNMENT_LEFT, -1, 18, Ink.BONE)
+
+	func _draw_picture() -> void:
+		var r := Rect2(0, 0, side, side)
+		Ink.paint_slab(get_canvas_item(), r, Ink.INK, Vector2(4, 4), 2.5, _seed)
+		# The glow rises from the line and fades out towards the top.
+		var low := Color(color, 0.5)
+		var high := Color(color, 0.06)
+		draw_polygon(PackedVector2Array([Vector2(5, 3), Vector2(side - 2, 3), Vector2(side - 5, side - 2), Vector2(2, side - 2)]),
+			PackedColorArray([high, high, low, low]))
+		draw_rect(Rect2(2, side - LINE - 1, side - 7, LINE), color)
+		draw_texture_rect(tex, Rect2(1, 0, side - 2, side - 2), false)
 
 
 ## A scrap of ink with an icon in its middle, or the letters `mono` when there is none.

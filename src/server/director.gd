@@ -129,17 +129,41 @@ func _pick_elite() -> EliteDef:
 	return options[-1]
 
 
-## Enemies get more items as difficulty grows.
+## Enemies get more items as difficulty grows, rare ones as seldom as their rarity weighs (RarityDef.weight).
 func _roll_items() -> Dictionary:
 	var out: Dictionary = {}
 	if forced_item != "" and Content.items.has(forced_item):
 		out[forced_item] = 1
-	var pool: Array = Content.items.values().filter(func(d: ItemDef) -> bool: return d.enemy_allowed)
+	var pool: Array = Content.items.values().filter(func(d: ItemDef) -> bool: return d.enemy_allowed and d.pack != "")
 	if pool.is_empty():
 		return out
 	var chance := clampf((world.difficulty - 1.0) * 0.15, 0.0, 0.8)
 	for roll in int(world.difficulty):
 		if world.rng.randf() < chance:
-			var def: ItemDef = pool[world.rng.randi() % pool.size()]
+			var def := _roll_item(pool)
+			if def == null:
+				break
 			out[def.id] = int(out.get(def.id, 0)) + 1
 	return out
+
+
+## First the rarity, by weight among those in the pool, then any item of it. Null if none weighs anything.
+func _roll_item(pool: Array) -> ItemDef:
+	var by_rarity: Dictionary = {}
+	var total := 0.0
+	for def: ItemDef in pool:
+		var rarity: RarityDef = Content.rarities.get(def.rarity)
+		if rarity == null or rarity.weight <= 0.0:
+			continue
+		if not by_rarity.has(def.rarity):
+			by_rarity[def.rarity] = []
+			total += rarity.weight
+		by_rarity[def.rarity].append(def)
+	var roll := world.rng.randf() * total
+	var chosen: Array = []
+	for id: String in by_rarity:
+		chosen = by_rarity[id]
+		roll -= (Content.rarities[id] as RarityDef).weight
+		if roll <= 0.0:
+			break
+	return null if chosen.is_empty() else chosen[world.rng.randi() % chosen.size()]

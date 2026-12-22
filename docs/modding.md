@@ -13,9 +13,15 @@ my_mod/
   icons/          optional: <item or ability id>.svg (or .png)
 ```
 
-Icons are drawn white on a transparent background (an SVG with `stroke="#fff"` on a 24×24 view box
-works best): the HUD tints them in the item's rarity colour or the ability's colour. An item or ability
-without an icon shows the first letters of its name instead.
+An icon is one of two kinds:
+
+- `.png`: a picture in its own colours on a transparent background (256×256 works well). It is shown as it is, over
+  a glow in the item's rarity colour. Items in a pack are drawn this way; the icons of one pack share a style.
+- `.svg`: a white sign (`stroke="#fff"` on a 24×24 view box works best), which the HUD tints in the item's rarity
+  colour or the ability's colour. It goes first when there are both.
+
+An item or ability without an icon shows the first letters of its name instead. The base pack's pictures are
+painted by `tools/icons/base_pack.py`: solid things with materials, an ink outline and a cold rim light.
 
 `mod.json`:
 
@@ -117,8 +123,9 @@ never checked. Private repositories are not supported.
 | Call | Registers |
 | --- | --- |
 | `api.stat({...})` | Stat: `id`, `default`, `min`, `max`, `percent`, `unit`, `flag` |
-| `api.rarity({...})` | Rarity: `id`, `color`, `weight`, `pickup_sound` |
-| `api.item({...})` | Item: `id`, `rarity`, `stats` (value per copy), `values` (numbers of its behaviour), `enemy_allowed`, `chest_allowed`, `droppable` (see Passing items), `ability` (id of the ability it grants), `enemy_attacks` (attacks an enemy carrying it uses, see Bosses), `hidden`, `innate` (see Movement), `mounts`, `particles`, `particle_color` (see [Accessories](#accessories)) |
+| `api.rarity({...})` | Rarity: `id`, `color`, `weight` (how often enemies get its items; chests have their own weights), `pickup_sound` |
+| `api.pack({...})` | Pack of cards: `id`, `weight` (its chance against the other packs in a chest, default 100; 0: never); its name is `PACK_<ID>` in `lang/ru.json`. Core has `base`, the cards that only raise stats (`mods/core/base_pack.gd`) |
+| `api.item({...})` | Item (a card): `id`, `pack` (id of the pack it belongs to; without one neither chests nor the director give it, which is right only for weapons and the like), `rarity`, `stats` (value per copy), `values` (numbers of its behaviour), `enemy_allowed`, `chest_allowed`, `droppable` (see Passing items), `ability` (id of the ability it grants), `enemy_attacks` (attacks an enemy carrying it uses, see Bosses), `hidden`, `innate` (see Movement), `mounts`, `particles`, `particle_color` (see [Accessories](#accessories)) |
 | `api.enemy({...})` | Enemy: `id`, `health`, `speed`, `damage`, `attack_range`, `attack_cooldown`, `radius`, `height`, `cost`, `gold`, `min_difficulty`, `weight`, `color`, `control_resist`, `model` (.glb; an animated one times the attack, see `tools/blender/ANIMATION.md`); ranged: `projectile`, `preferred_range`, `spread` (degrees); flying: `fly_height`; climbing walls of any height and over other enemies (a pressing horde piles up, riders move with what they stand on): `climbs`; leaping onto ledges and onto enemies in the way, then running over their backs: `jump_height` (metres); sounds: `attack_sound`, `death_sound`; a boss: `boss`, see Bosses |
 | `api.enemy_attack({...})` | Telegraphed attack of an enemy, see Bosses |
 | `api.elite({...})` | Elite modifier, see [Elites](#elites) |
@@ -152,9 +159,12 @@ abilities and effects without a name text.
 A body's stats are the stat defaults, then its own values (enemy definition), then the bonus of every
 item copy, then `stats.compute` handlers, then each stat's `min`/`max`. Players and enemies use the same
 stats. The base ones: `max_health`, `health_regen`, `max_mana`, `mana_regen`, `armor`, `magic_resist`,
-`evasion`, `damage_pct`, `attack_speed_pct`, `crit_chance`, `crit_mult`, `lifesteal` (from attacks),
+`evasion`, `damage_pct`, `attack_speed_pct`, `crit_chance`, `crit_mult`, `luck` (see below), `lifesteal` (from attacks),
 `spell_lifesteal` (from everything else), `move_speed`, `move_speed_pct`, `sprint`, `slide`,
 `slide_duration_pct`, `slide_invulnerable`, `jump_height`, `extra_jumps`, `control_resist`.
+
+`luck` helps every chance rolled with `Combat.roll(world, attacker, chance)`, crits included: each point is one
+more try (10% becomes 19%), a fraction counts in part. Roll the chances of your items with it.
 
 A stat is named by `STAT_<ID>`. `percent: true` shows it with `%`; `unit` puts another suffix after the
 number (a translation key such as `UNIT_PER_SECOND`, `UNIT_METRES_PER_SECOND`, `UNIT_SECONDS`, or plain
@@ -182,7 +192,7 @@ func _on_damage_after(ctx: Dictionary) -> void:
 	var world: World = ctx.world
 	var stacks := world.ref_stacks(ctx.attacker, "my_spikes")
 	var def: ItemDef = Content.items["my_spikes"]
-	if stacks > 0 and world.rng.randf() * 100.0 < def.value("chance", stacks):
+	if stacks > 0 and Combat.roll(world, ctx.attacker, def.value("chance", stacks) / 100.0):
 		Combat.deal(world, ctx.attacker, ctx.target, def.value("damage", stacks), "physical", 0.0)
 ```
 
@@ -376,7 +386,7 @@ letting go of crouch runs it out along the ground. After a slide no landing star
 A jump within `HOP_WINDOW` seconds of landing (or pressed just before it) while moving and not crouched is a
 bunny hop: it adds `HOP_GAIN` m/s, up to `HOP_MAX_MULT` times the walking or sprinting speed.
 
-Two stats change the slide, for any item (core's `sliding_kneepads` uses both):
+Two stats change the slide, for any item (no item of the base game uses them now):
 
 - `slide_duration_pct`: a slide takes that much longer to lose its speed after speeding up;
 - `slide_invulnerable` (> 0): the body is invulnerable for as long as it slides, and the next slide has to wait
@@ -671,7 +681,7 @@ Chests, barrels and crates are map objects (`_register_map_objects` in core): th
 run starts, a player uses one with the interact key, once.
 
 ```gdscript
-api.map_object({"id": "my_urn", "count": 10, "gold": 8.0, "breakable": true, "remove_on_use": true,
+api.map_object({"id": "my_urn", "count": 10, "gold": 8.0, "breakable": true,
 	"model": "models/urn.glb", "color": Color(0.4, 0.3, 0.2), "sound": "crate_break"})
 # Another kind of chest, rolled among the base game's 36:
 api.map_object({"id": "my_chest", "group": "chest", "weight": 10.0, "cost": 60.0, "rarity": "red",
@@ -688,15 +698,21 @@ api.map_object({"id": "my_chest", "group": "chest", "weight": 10.0, "cost": 60.0
 | `rarities`, `roll_tier` | Rarity weights of the item it gives, and the `tier` that `chest.roll` handlers see (default: the id; core chests: `small`, `large`, `rare`) |
 | `on_use` | `func(world, player, object)`, server only, for anything else it does |
 | `breakable`, `hit_radius` | Also used by hitting it: any blow through `world.melee_targets`, or `world.objects.strike_ray(player, from, to)` |
-| `remove_on_use` | Gone once used; otherwise it stays with its glow off |
+| `remove_on_use` | Gone once used; otherwise it stays, open and with its glow off |
 | `model`, `scale`, `color`, `rarity`, `glow` | A .glb with `body` and `neon` surfaces; `color` paints the body, the neon takes the colour of `rarity`, or `glow` without one. Without a model: a box |
+| `trim` | Colour of the surfaces named `plate` (plinths, cornices) |
+| surface `weeds` | Grass round the foot of the model: takes the colour of the ground it stands on. On open ground an object leans with the slope and stands 5 cm deep in worn earth, so let the model reach a little below y = 0 |
+| `lid_turn`, `lid_move` | A mesh node named `lid` in the .glb opens: from where it stood it turns by `lid_turn` (degrees, `Vector3`, about its own origin: put that on the hinge; default `(112, 0, 0)`, back over the rear edge) and moves by `lid_move` (metres). Light and sparks come by themselves |
 | `look` | `func(def) -> Node3D`, a look of your own (client) |
 | `mark` | On the minimap: `"chest"`, `"dot"` (default) or `""` |
 | `sound` | Played where it is used |
 
 The name is `OBJECT_<ID>_NAME`. Map objects need a `both` mod. The hooks `object.spawn`, `object.use` (price,
 gold and rarities can be changed, or the use cancelled) and `object.used` run on the server for every object,
-and `chest.roll` for every object that gives an item. `world.objects.add(id, position)` places one by hand.
+and `chest.roll` for every object that gives an item. An item is drawn in two
+steps: first the pack, by the `weight` of each (an item in no pack never comes out), then a card inside it: its rarity by the object's `rarities`, then any card of that
+rarity. A pack without a card of the object's rarities is left out; a rarity the pack lacks gives its share to
+the others. `world.objects.add(id, position)` places one by hand.
 
 ## Passing items
 
@@ -849,7 +865,7 @@ during a run unless a handler lowers it.
 | `director.rate` | `world, rate` |
 | `server.load` | `level, spawn_scale, far, lod_every` (the last three mutable): the server's ticks run over budget (or no longer do) and it changes how much it eases off (see LoadControl.LEVELS) |
 | `director.spawn` | `world, enemy, elite, position, items, hp_mult, cancel`: `elite` is the chosen EliteDef id (empty: ordinary); change it to change the choice (the price is already paid), its items and health come on top of `items` and `hp_mult` |
-| `chest.roll` | `world, tier, rarities` (weights), `item` (set to force) |
+| `chest.roll` | `world, tier, packs` and `rarities` (weights, mutable; the pack is drawn first), `item` (set to force) |
 | `object.spawn` | `world, def_id, position, cancel`: a map object is about to be placed; change `def_id` or `position` |
 | `object.use` | `world, player, id, def_id, position, cost, gold, rarities, cancel`: a player uses a map object; `cost`, `gold` and `rarities` are mutable |
 | `object.used` | same, plus `item` (the id it gave, may be empty) |
