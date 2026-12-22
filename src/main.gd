@@ -123,6 +123,8 @@ func _show_menu() -> void:
 			menu.open_mods()
 		elif Net.arg("menu") == "settings":
 			menu.open_settings()
+		elif Net.arg("menu") == "characters":
+			menu.show_select()
 	menu.get_parent().visible = true
 
 
@@ -130,7 +132,7 @@ func _on_play(pname: String) -> void:
 	Net.player_name = pname
 	menu.set_status(tr("MENU_STARTING_SERVER"))
 	if not Net.launch_local_server(Net.DEFAULT_PORT):
-		menu.set_status(tr("MENU_CONNECT_FAILED") % "localhost")
+		menu.set_failure(tr("MENU_CONNECT_FAILED") % "localhost")
 		return
 	await get_tree().create_timer(1.0).timeout
 	_connect("127.0.0.1:%d" % Net.DEFAULT_PORT)
@@ -160,7 +162,7 @@ func _on_connection_failed() -> void:
 		return
 	print("[client] cannot connect to %s" % _address)
 	if menu:
-		menu.set_status(tr("MENU_CONNECT_FAILED") % _address)
+		menu.set_failure(tr("MENU_CONNECT_FAILED") % _address)
 	elif Net.has_arg("bot"):
 		get_tree().quit(1)
 
@@ -202,7 +204,7 @@ func _on_rejected(reason: String, details: Dictionary) -> void:
 		get_tree().quit(2)
 		return
 	_show_menu()
-	menu.set_status(tr("MENU_REJECTED") % text)
+	menu.set_failure(tr("MENU_REJECTED") % text)
 
 
 ## Handles a mod mismatch. Returns false if there is nothing to offer.
@@ -213,7 +215,7 @@ func _offer_mods(details: Dictionary) -> bool:
 		return false  # Already restarted with this set: restarting again would loop.
 	if not Net.has_arg("bot"):
 		_show_menu()
-		menu.set_status("")
+		menu.set_failure("")
 		var dialog := menu.open_join_dialog(plan)
 		dialog.confirmed.connect(_apply_mods.bind(plan, dialog))
 		return true
@@ -266,7 +268,8 @@ func _on_server_lost() -> void:
 		get_tree().quit(3)
 		return
 	_show_menu()
-	menu.set_status(tr("MENU_SERVER_LOST"))
+	menu.show_home()
+	menu.set_failure(tr("MENU_SERVER_LOST"))
 
 
 # --- In-game menu (Esc) -------------------------------------------------------
@@ -319,7 +322,7 @@ func _leave_game() -> void:
 	_address = ""
 	print("[client] left the game")
 	_show_menu()
-	menu.set_status("")
+	menu.show_home()
 
 
 ## Used by tests: prints a one-line summary and exits.

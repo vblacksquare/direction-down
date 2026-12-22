@@ -1,0 +1,338 @@
+class_name CharacterSelect
+extends Control
+## Character selection over the MenuStage: the characters on the left, the hero in the middle (drag to turn
+## it, wheel to come closer, double click to put it back), what the picked one can do on the right. "Lock in"
+## fixes the choice: the hero strikes, and `locked` tells the menu to start.
+
+signal locked
+signal back_requested
+
+## Seconds between the click on "Lock in" and `locked`: the hero's strike is seen.
+const LOCK_TIME := 0.9
+const LIST_WIDTH := 236.0
+const INFO_WIDTH := 316.0
+const MARGIN := 40.0
+
+var stage: MenuStage
+var is_locked := false
+var _ids: Array = []
+var _chosen: CharacterDef
+var _cards: Dictionary = {}  # character id -> Button
+var _view: Control
+var _info: VBoxContainer
+var _hint: Label
+var _lock: Button
+var _back: Button
+var _dragging := false
+## Counts locks, so the timer of a cancelled one does nothing.
+var _lock_turn := 0
+
+
+func _ready() -> void:
+	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_build_view()
+	_build_list()
+	_build_info()
+	_build_bottom()
+	var def := Content.character(Net.arg("character"))
+	if def:
+		pick(def.id)
+	else:
+		_lock.disabled = true
+
+
+## Shows a character and makes it the one to play: Net's "character" argument, which the server gets when
+## joining.
+func pick(id: String) -> void:
+	if is_locked or not Content.characters.has(id):
+		return
+	var changed := _chosen == null or _chosen.id != id
+	_chosen = Content.characters[id]
+	Net.args["character"] = id
+	for card_id: String in _cards:
+		(_cards[card_id] as Button).set_pressed_no_signal(card_id == id)
+	if stage:
+		stage.set_accent(_chosen.color)
+	if changed:
+		_fill_info()
+
+
+func lock_in() -> void:
+	if is_locked or _chosen == null:
+		return
+	is_locked = true
+	_lock_turn += 1
+	var turn := _lock_turn
+	_dragging = false
+	_refresh_lock()
+	if stage:
+		stage.face_camera(true)
+		stage.preview("heavy")
+	await get_tree().create_timer(LOCK_TIME).timeout
+	if is_locked and turn == _lock_turn:
+		locked.emit()
+
+
+## Lets the player choose again: the game could not start, or the menu is shown anew.
+func unlock() -> void:
+	is_locked = false
+	_lock_turn += 1
+	_refresh_lock()
+	if stage:
+		stage.face_camera(false)
+
+
+func focus_first() -> void:
+	_lock.grab_focus()
+
+
+func _refresh_lock() -> void:
+	_lock.text = tr("SELECT_LOCKED" if is_locked else "SELECT_LOCK").to_upper()
+	_lock.disabled = is_locked
+	_back.disabled = is_locked
+	for card: Button in _cards.values():
+		card.disabled = is_locked
+	_hint.visible = not is_locked
+	_view.mouse_default_cursor_shape = Control.CURSOR_ARROW if is_locked else Control.CURSOR_DRAG
+
+
+## The whole screen turns the hero, except where the panels are.
+func _build_view() -> void:
+	_view = Control.new()
+	_view.name = "View"
+	_view.mouse_default_cursor_shape = Control.CURSOR_DRAG
+	_view.gui_input.connect(_on_view_input)
+	add_child(_view)
+	_view.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+
+
+func _on_view_input(event: InputEvent) -> void:
+	if is_locked or stage == null:
+		return
+	if event is InputEventMouseButton:
+		var button := event as InputEventMouseButton
+		match button.button_index:
+			MOUSE_BUTTON_LEFT:
+				_dragging = button.pressed
+				if not button.pressed:
+					stage.release()
+				elif button.double_click:
+					_dragging = false
+					stage.release(false)
+					stage.reset_view()
+				else:
+					stage.release(false)  # catches a hero that still spins
+			MOUSE_BUTTON_WHEEL_UP:
+				if button.pressed:
+					stage.zoom(1.0)
+			MOUSE_BUTTON_WHEEL_DOWN:
+				if button.pressed:
+					stage.zoom(-1.0)
+	elif event is InputEventMouseMotion and _dragging:
+		stage.turn((event as InputEventMouseMotion).relative.x, get_process_delta_time())
+
+
+func _build_list() -> void:
+	var column := VBoxContainer.new()
+	column.name = "List"
+	column.add_theme_constant_override("separation", 8)
+	add_child(column)
+	column.set_anchors_preset(Control.PRESET_LEFT_WIDE)
+	column.offset_left = MARGIN
+	column.offset_right = MARGIN + LIST_WIDTH
+	column.offset_top = MARGIN
+	column.offset_bottom = -120.0
+	column.add_child(UiTheme.heading(tr("SELECT_TITLE"), 22))
+	column.add_child(UiTheme.rule())
+	var scroll := ScrollContainer.new()
+	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	column.add_child(scroll)
+	var cards := VBoxContainer.new()
+	cards.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	cards.add_theme_constant_override("separation", 8)
+	scroll.add_child(cards)
+	_ids = Content.characters.keys()
+	for id: String in _ids:
+		var card := _card(Content.characters[id])
+		_cards[id] = card
+		cards.add_child(card)
+
+
+## A character in the list: its name and the icons of its weapons, with a bar of its colour.
+func _card(def: CharacterDef) -> Button:
+	var card := Button.new()
+	card.toggle_mode = true
+	card.custom_minimum_size = Vector2(0, 78)
+	card.clip_contents = true
+	card.pressed.connect(pick.bind(def.id))
+	var bar := ColorRect.new()
+	bar.color = def.color
+	bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	card.add_child(bar)
+	bar.set_anchors_and_offsets_preset(Control.PRESET_LEFT_WIDE)
+	bar.offset_right = 4
+	var box := VBoxContainer.new()
+	box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	box.alignment = BoxContainer.ALIGNMENT_CENTER
+	card.add_child(box)
+	box.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	box.offset_left = 18
+	box.offset_right = -10
+	var title := HudStyle.label(20, 700)
+	title.text = Describe.label(def.name_key, def.id)
+	title.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	box.add_child(title)
+	var icons := HBoxContainer.new()
+	icons.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	icons.add_theme_constant_override("separation", 8)
+	box.add_child(icons)
+	for item: ItemDef in _shown_items(def):
+		icons.add_child(_icon(item.mod_id, item.id, Describe.label(item.name_key, item.id), 24.0, UiTheme.TEXT_DIM))
+	return card
+
+
+func _build_info() -> void:
+	var panel := PanelContainer.new()
+	panel.name = "Info"
+	add_child(panel)
+	panel.set_anchors_preset(Control.PRESET_RIGHT_WIDE)
+	panel.offset_left = -MARGIN - INFO_WIDTH
+	panel.offset_right = -MARGIN
+	panel.offset_top = MARGIN
+	panel.offset_bottom = -MARGIN
+	var scroll := ScrollContainer.new()
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	panel.add_child(scroll)
+	_info = VBoxContainer.new()
+	_info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_info.add_theme_constant_override("separation", 10)
+	scroll.add_child(_info)
+
+
+func _fill_info() -> void:
+	Modal.clear(_info)
+	_info.add_child(UiTheme.heading(Describe.label(_chosen.name_key, _chosen.id), 28))
+	var desc := tr(_chosen.desc_key)
+	if desc != _chosen.desc_key:
+		_info.add_child(_text(desc, 16, UiTheme.TEXT))
+	_info.add_child(UiTheme.rule())
+	for item: ItemDef in _shown_items(_chosen):
+		_info.add_child(_item_row(item, int(_chosen.items[item.id])))
+
+
+## A starting item: icon, name, key and text. A click on one whose attack can be seen makes the hero do it.
+func _item_row(item: ItemDef, stacks: int) -> Control:
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 12)
+	var ability: AbilityDef = Content.abilities.get(item.ability)
+	var tint := ability.color if ability else Content.rarity_color(item.rarity)
+	var icon := _icon(item.mod_id, item.id, Describe.label(item.name_key, item.id), 40.0, tint)
+	icon.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+	row.add_child(icon)
+	var column := VBoxContainer.new()
+	column.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	column.add_theme_constant_override("separation", 3)
+	row.add_child(column)
+	var title := HudStyle.label(18, 700)
+	title.text = Describe.label(item.name_key, item.id)
+	if stacks > 1:
+		title.text += " ×%d" % stacks
+	title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	column.add_child(title)
+	if ability:
+		var facts: PackedStringArray = []
+		if ability.mana_cost > 0.0:
+			facts.append(tr("HUD_ABILITY_COST") % int(ability.mana_cost))
+		facts.append(tr("SELECT_COOLDOWN") % Describe.amount(ability.cooldown, "UNIT_SECONDS"))
+		if ability.reach > 0.0:
+			facts.append(tr("SELECT_REACH") % Describe.amount(ability.reach, "UNIT_METRES"))
+		column.add_child(_text(" · ".join(facts), 14, UiTheme.TEXT_DIM))
+	var desc := RichTextLabel.new()
+	desc.bbcode_enabled = true
+	desc.fit_content = true
+	desc.scroll_active = false
+	desc.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	desc.add_theme_font_size_override("normal_font_size", 15)
+	desc.add_theme_font_size_override("italics_font_size", 15)
+	desc.text = Describe.item(item, stacks)
+	column.add_child(desc)
+	if ability and ability.preview != "":
+		var show := Button.new()
+		show.text = tr("SELECT_PREVIEW")
+		show.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+		show.add_theme_font_size_override("font_size", 14)
+		show.pressed.connect(func() -> void:
+			if stage and not is_locked:
+				stage.preview(ability.preview))
+		column.add_child(show)
+	return row
+
+
+func _build_bottom() -> void:
+	_hint = HudStyle.label(15, 400, UiTheme.TEXT_DIM)
+	_hint.name = "Hint"
+	_hint.text = tr("SELECT_HINT")
+	_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	add_child(_hint)
+	_hint.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
+	_hint.offset_left = MARGIN + LIST_WIDTH
+	_hint.offset_right = -MARGIN - INFO_WIDTH
+	_hint.offset_top = -124.0
+	_hint.offset_bottom = -100.0
+	_lock = Button.new()
+	_lock.name = "Lock"
+	_lock.add_theme_font_override("font", HudStyle.font(700))
+	_lock.add_theme_font_size_override("font_size", 24)
+	UiTheme.primary(_lock)
+	_lock.pressed.connect(lock_in)
+	add_child(_lock)
+	_lock.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
+	_lock.offset_left = -150.0
+	_lock.offset_right = 150.0
+	_lock.offset_top = -92.0
+	_lock.offset_bottom = -36.0
+	_back = Button.new()
+	_back.name = "Back"
+	_back.text = tr("SETTINGS_BACK")
+	_back.pressed.connect(back_requested.emit)
+	add_child(_back)
+	_back.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
+	_back.offset_left = MARGIN
+	_back.offset_right = MARGIN + 150.0
+	_back.offset_top = -80.0
+	_back.offset_bottom = -36.0
+	_refresh_lock()
+
+
+## The items the character starts with that the player is told about.
+func _shown_items(def: CharacterDef) -> Array[ItemDef]:
+	var out: Array[ItemDef] = []
+	for id: String in Content.visible_items(def.items):
+		out.append(Content.items[id])
+	return out
+
+
+func _icon(mod_id: String, id: String, title: String, size_px: float, tint: Color) -> Control:
+	var tex := HudStyle.icon(mod_id, id)
+	if tex == null:
+		var letters := HudStyle.label(int(size_px * 0.6), 700, tint)
+		letters.text = HudStyle.monogram(title)
+		letters.custom_minimum_size = Vector2(size_px, size_px)
+		return letters
+	var rect := TextureRect.new()
+	rect.texture = tex
+	rect.modulate = tint
+	rect.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	rect.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	rect.custom_minimum_size = Vector2(size_px, size_px)
+	rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	return rect
+
+
+func _text(text: String, font_size: int, color: Color) -> Label:
+	var l := HudStyle.label(font_size, 400, color)
+	l.text = text
+	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	return l

@@ -119,6 +119,20 @@ static func heading(text: String, size: int = 20) -> Label:
 	return l
 
 
+## Makes a button the main one of its page: filled with the accent colour, dark text.
+static func primary(b: Button) -> void:
+	b.add_theme_stylebox_override("normal", _box(Color(ACCENT, 0.85), ACCENT))
+	b.add_theme_stylebox_override("hover", _box(ACCENT.lightened(0.35), Color.WHITE))
+	b.add_theme_stylebox_override("pressed", _box(ACCENT.darkened(0.2), Color.WHITE))
+	b.add_theme_stylebox_override("disabled", _box(Color(ACCENT, 0.25), Color(ACCENT, 0.6)))
+	var focus := _box(Color(0, 0, 0, 0), Color.WHITE)
+	focus.draw_center = false
+	b.add_theme_stylebox_override("focus", focus)
+	for state in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color"]:
+		b.add_theme_color_override(state, Color(0.01, 0.04, 0.08))
+	b.add_theme_color_override("font_disabled_color", Color.WHITE)
+
+
 ## A thin line under a heading.
 static func rule() -> ColorRect:
 	var r := ColorRect.new()

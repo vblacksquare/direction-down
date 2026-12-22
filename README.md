@@ -26,7 +26,7 @@ Other arguments (after `--`): `--seed=N`, `--max-players=N`, `--max-enemies=N`, 
 `--test-enemy=ID,ID` (the director spawns only these enemy types),
 `--config=PATH` (server modpack, see the modding guide), `--mods-cfg=PATH`, `--mod-set=id,id`,
 `--accept-mods` (bot downloads the server's mods), `--mods-api=URL` (instead of the GitHub API),
-`--menu=mods` or `--menu=settings` (open that page of the main menu), `--menu=game` or `--menu=game-settings`
+`--menu=mods`, `--menu=settings` or `--menu=characters` (open that page of the main menu), `--menu=game` or `--menu=game-settings`
 (open the in-game menu, or its settings page, on joining), `--settings=PATH` (another settings file; without it
 bots and `--write-movie` recordings use the default settings and save nothing).
 

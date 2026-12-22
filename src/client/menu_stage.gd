@@ -1,0 +1,223 @@
+class_name MenuStage
+extends Node3D
+## The 3D scene behind the main menu: the hero on a lit pedestal under the planet's sky at dusk. The hero
+## can be turned (turn(), with inertia after release()) and looked at closer (zoom()), and shows its
+## attacks (preview()). It lives in the main viewport, so it is only there while no match runs.
+
+## Turned a little away from the camera: the model faces -Z and the camera stands at +Z.
+const REST_YAW := PI - 0.45
+## Radians per pixel dragged.
+const TURN_SPEED := 0.009
+const MAX_SPIN := 12.0
+const DISTANCE := 5.6
+const MIN_DISTANCE := 2.6
+const MAX_DISTANCE := 6.4
+const FOV := 30.0
+const PEDESTAL_HEIGHT := 0.16
+
+var hero: Node3D
+var animator: PlayerAnimator
+var camera: Camera3D
+var _pivot: Node3D
+var _ring: MeshInstance3D
+var _accent_light: OmniLight3D
+var _yaw := REST_YAW
+var _spin := 0.0  # radians a second, left over from the last drag
+var _held := false
+## While true the hero turns itself back to face the camera and can't be turned.
+var _facing := false
+var _distance := DISTANCE
+var _target_distance := DISTANCE
+## How far to the right of the screen's centre the hero stands, metres.
+var _shift := 0.0
+var _target_shift := 0.0
+
+
+func _ready() -> void:
+	_build_world()
+	_build_pedestal()
+	_pivot = Node3D.new()
+	_pivot.position.y = PEDESTAL_HEIGHT
+	add_child(_pivot)
+	hero = Models.player(Palette.solid(Palette.PLAYER_BODY), Palette.glow(Palette.PLAYER_NEON, 2.5))
+	if hero:
+		_pivot.add_child(hero)
+		Models.set_arm_presence(hero, 1.0)
+		var anim := Models.animation_player(hero)
+		if anim:
+			animator = PlayerAnimator.new(anim)
+	camera = Camera3D.new()
+	camera.fov = FOV
+	camera.far = 400.0
+	add_child(camera)
+	camera.make_current()
+	_place()
+
+
+func _process(delta: float) -> void:
+	if _facing:
+		_yaw = lerp_angle(_yaw, REST_YAW, 1.0 - exp(-delta * 7.0))
+	elif _held:
+		_spin *= exp(-delta * 12.0)  # a pause before letting go leaves no spin
+	else:
+		_yaw += _spin * delta
+		_spin *= exp(-delta * 3.5)
+	var ease_by := 1.0 - exp(-delta * 6.0)
+	_distance = lerpf(_distance, _target_distance, ease_by)
+	_shift = lerpf(_shift, _target_shift, ease_by)
+	_place()
+	if animator:
+		animator.update(delta, _pivot.global_position, -_pivot.global_basis.z, true)
+
+
+## Drags the hero round by this many pixels in `delta` seconds.
+func turn(pixels: float, delta: float = 0.016) -> void:
+	if _facing:
+		return
+	_held = true
+	var by := pixels * TURN_SPEED
+	_yaw += by
+	_spin = clampf(lerpf(_spin, by / maxf(delta, 0.004), 0.5), -MAX_SPIN, MAX_SPIN)
+
+
+## The drag is over. `keep_spin`: the hero turns on for a moment.
+func release(keep_spin: bool = true) -> void:
+	_held = false
+	if not keep_spin:
+		_spin = 0.0
+
+
+## Closer (positive steps) or farther.
+func zoom(steps: float) -> void:
+	_target_distance = clampf(_target_distance - steps * 0.45, MIN_DISTANCE, MAX_DISTANCE)
+
+
+func reset_view() -> void:
+	_target_distance = DISTANCE
+	_spin = 0.0
+	_yaw = REST_YAW
+
+
+## Turns the hero to the camera and keeps it there (true), or lets it be turned again.
+func face_camera(on: bool) -> void:
+	_facing = on
+	_held = false
+	_spin = 0.0
+	if on:
+		_target_distance = DISTANCE
+
+
+func yaw() -> float:
+	return _yaw
+
+
+## Moves the hero this many metres to the right of the screen's centre.
+func set_shift(metres: float, at_once: bool = false) -> void:
+	_target_shift = metres
+	if at_once:
+		_shift = metres
+
+
+## Plays an attack: "attack", "heavy" or "cast" (AbilityDef.preview).
+func preview(what: String) -> void:
+	if animator == null:
+		return
+	match what:
+		"attack":
+			animator.attack(false)
+		"heavy":
+			animator.attack(true)
+		"cast":
+			animator.cast()
+
+
+## The pedestal's ring and the light behind the hero take the character's colour.
+func set_accent(color: Color) -> void:
+	_ring.material_override = Palette.glow(color, 2.5)
+	_accent_light.light_color = color
+
+
+func _place() -> void:
+	_pivot.rotation.y = _yaw
+	# From afar the whole figure is in the frame; up close the camera rises to the chest and the face.
+	var near := inverse_lerp(DISTANCE, MIN_DISTANCE, minf(_distance, DISTANCE))
+	var look := Vector3(0.0, lerpf(1.02, 1.42, near) + PEDESTAL_HEIGHT * 0.5, 0.0)
+	camera.position = look + Vector3(0.0, 0.18, 1.0).normalized() * _distance
+	camera.look_at(look)
+	# Shifts the picture sideways without turning the camera; closer up the same share of the screen.
+	camera.h_offset = -_shift * _distance / DISTANCE
+
+
+func _build_world() -> void:
+	var sun := DirectionalLight3D.new()
+	sun.light_color = Color(0.8, 0.88, 1.0)
+	sun.light_energy = 1.5
+	sun.rotation = Vector3(deg_to_rad(-38.0), deg_to_rad(38.0), 0.0)
+	sun.shadow_enabled = true
+	sun.directional_shadow_max_distance = 20.0
+	add_child(sun)
+	# From behind, so the silhouette gets an edge in the character's colour.
+	_accent_light = OmniLight3D.new()
+	_accent_light.position = Vector3(-1.6, 2.3, -1.8)
+	_accent_light.omni_range = 6.0
+	_accent_light.light_energy = 3.0
+	add_child(_accent_light)
+
+	var sky_mat := ShaderMaterial.new()
+	sky_mat.shader = preload("res://src/client/sky.gdshader")
+	sky_mat.set_shader_parameter("zenith_color", Color(0.035, 0.05, 0.12))
+	sky_mat.set_shader_parameter("horizon_color", Color(0.13, 0.17, 0.3))
+	sky_mat.set_shader_parameter("ground_color", Color(0.03, 0.04, 0.08))
+	sky_mat.set_shader_parameter("cloud_color", Color(0.12, 0.15, 0.26))
+	sky_mat.set_shader_parameter("sun_dir", Vector3(0.85, 0.35, -0.25).normalized())
+	sky_mat.set_shader_parameter("planet_dir", Vector3(0.12, 0.13, -1.0).normalized())
+	sky_mat.set_shader_parameter("planet_radius", 0.2)
+	var sky := Sky.new()
+	sky.sky_material = sky_mat
+	sky.radiance_size = Sky.RADIANCE_SIZE_64
+	var env := Environment.new()
+	env.background_mode = Environment.BG_SKY
+	env.sky = sky
+	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	env.ambient_light_color = Color(0.42, 0.5, 0.72)
+	env.ambient_light_energy = 0.7
+	env.tonemap_mode = Environment.TONE_MAPPER_AGX
+	env.glow_enabled = true
+	env.glow_intensity = 0.7
+	env.glow_hdr_threshold = 1.1
+	env.fog_enabled = true
+	env.fog_mode = Environment.FOG_MODE_DEPTH
+	env.fog_light_color = Color(0.1, 0.13, 0.24)
+	env.fog_density = 1.0
+	env.fog_depth_begin = 9.0
+	env.fog_depth_end = 60.0
+	env.fog_sky_affect = 0.0
+	var we := WorldEnvironment.new()
+	we.environment = env
+	add_child(we)
+
+
+func _build_pedestal() -> void:
+	var ground := PlaneMesh.new()
+	ground.size = Vector2(400.0, 400.0)
+	_mesh(ground, Palette.level(Color(0.07, 0.09, 0.14)), 0.0)
+	var base := CylinderMesh.new()
+	base.top_radius = 0.95
+	base.bottom_radius = 1.08
+	base.height = PEDESTAL_HEIGHT
+	base.radial_segments = 64
+	_mesh(base, Palette.level(Color(0.13, 0.15, 0.21)), PEDESTAL_HEIGHT * 0.5)
+	var ring := TorusMesh.new()
+	ring.inner_radius = 0.9
+	ring.outer_radius = 0.93
+	ring.rings = 64
+	_ring = _mesh(ring, Palette.glow(Palette.PLAYER_NEON, 2.5), PEDESTAL_HEIGHT)
+
+
+func _mesh(mesh: Mesh, material: Material, y: float) -> MeshInstance3D:
+	var mi := MeshInstance3D.new()
+	mi.mesh = mesh
+	mi.material_override = material
+	mi.position.y = y
+	add_child(mi)
+	return mi
