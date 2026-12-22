@@ -1,45 +1,45 @@
 {
   "size": 1024,
   "convention": {
-    "albedo": "sRGB colour",
+    "albedo": "sRGB colour; alpha: the height (0..1), for hull and alloy the glow of the engraving",
     "normal": "tangent space, OpenGL (+Y, green up the image; Godot's expected convention, no green flip); flat is (128,128,255)",
-    "orm": "linear data: R = ambient occlusion, G = roughness, B = metallic (0)"
+    "orm": "linear data: R = ambient occlusion, G = roughness, B = metallic"
   },
   "sets": {
     "grass": {
       "albedo": "grass_albedo.png",
       "normal": "grass_normal.png",
       "orm": "grass_orm.png",
-      "tile_m": 4.0,
-      "note": "muted olive meadow seen from above, blades and clumps"
+      "tile_m": 2.6,
+      "note": "black soil under the grass, matted dead and live blades"
     },
     "moss": {
       "albedo": "moss_albedo.png",
       "normal": "moss_normal.png",
       "orm": "moss_orm.png",
-      "tile_m": 3.0,
-      "note": "cushions of moss with pale lichen"
+      "tile_m": 2.6,
+      "note": "dark cushions of moss, stones"
     },
     "straw": {
       "albedo": "straw_albedo.png",
       "normal": "straw_normal.png",
       "orm": "straw_orm.png",
-      "tile_m": 4.0,
-      "note": "dry matted grass, straw"
+      "tile_m": 2.6,
+      "note": "dead grass beaten flat"
     },
     "mud": {
       "albedo": "mud_albedo.png",
       "normal": "mud_normal.png",
       "orm": "mud_orm.png",
       "tile_m": 3.0,
-      "note": "wet dark soil with glossy films and small stones"
+      "note": "wet black earth, stones, films of water"
     },
     "sand": {
       "albedo": "sand_albedo.png",
       "normal": "sand_normal.png",
       "orm": "sand_orm.png",
-      "tile_m": 4.0,
-      "note": "silt and sand with soft ripples (river beach)"
+      "tile_m": 2.4,
+      "note": "grey river gravel in silt"
     },
     "rock": {
       "albedo": "rock_albedo.png",
@@ -54,6 +54,34 @@
       "orm": "ash_orm.png",
       "tile_m": 4.0,
       "note": "scorched earth and ash for craters"
+    },
+    "relic": {
+      "albedo": "relic_albedo.png",
+      "normal": "relic_normal.png",
+      "orm": "relic_orm.png",
+      "tile_m": 6.0,
+      "note": "engraved slabs of the ancients showing through the soil"
+    },
+    "hull": {
+      "albedo": "hull_albedo.png",
+      "normal": "hull_normal.png",
+      "orm": "hull_orm.png",
+      "tile_m": 7.0,
+      "note": "structures: black fused stone plates with circuitry"
+    },
+    "alloy": {
+      "albedo": "alloy_albedo.png",
+      "normal": "alloy_normal.png",
+      "orm": "alloy_orm.png",
+      "tile_m": 4.0,
+      "note": "structures: corroded machine metal"
+    },
+    "bone": {
+      "albedo": "bone_albedo.png",
+      "normal": "bone_normal.png",
+      "orm": "bone_orm.png",
+      "tile_m": 4.0,
+      "note": "giant bones"
     }
   },
   "water": {

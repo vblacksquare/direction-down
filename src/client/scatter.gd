@@ -1,39 +1,43 @@
 class_name LevelScatter
 extends Node3D
-## Client: the small things that make the ground lush: grass tufts, short ground cover, tall clumps, flowers,
-## bushes, pebbles, and the debris round explosion craters. They are MultiMeshes built in chunks of CHUNK metres
-## round the local player (on worker threads, instanced a couple per frame) and dropped behind them, so the
-## cost stays flat however big the world is. Density comes from TerrainView.grass (dense meadows, sparse
-## elsewhere, nothing on rock, in water, in craters, on the target site or under props). Grass has levels of
-## detail: every tuft has a rank, and the chunk's grass is split into three MultiMeshes by it: the thin far layer
-## shows out to about 70 m, the middle one to 45 m, the dense near one to 25 m (a layer is hidden when its
-## chunk is out of range and shrinks away in the shader before that, so nothing pops). Models come from the
-## mods' scatter.json (Content.level_scatter) when present, else simple procedural meshes. Purely visual and
-## random per client: it never touches the layout.
+## Client: the small things that cover the ground: the carpet of grass, flowers, bushes, pebbles, and the debris
+## round explosion craters. They are MultiMeshes built in chunks of CHUNK metres round the local player (on worker
+## threads, instanced a couple per frame) and dropped behind them, so the cost stays flat however big the world is.
+##
+## The grass is one even carpet, not tufts: square patches of PATCH metres, sheared to the slope they lie on, full of
+## single blades spread evenly. The shader (grass.gdshader) decides blade by blade whether it grows, from the
+## density map of TerrainView (dense meadows, sparse elsewhere, nothing on rock, in water, in craters, on the target
+## site or under props), so patches have no visible edge. There are three layers of detail over each other (see
+## GRASS): many thin blades near the player, fewer and wider ones further out; blades end one by one with the
+## distance, so nothing pops.
+##
+## The other models come from the mods' scatter.json (Content.level_scatter) when present, else simple procedural
+## meshes. Purely visual and random per client: it never touches the layout.
 
 const CHUNK := 20.0
 ## Chunks within this many metres of the player are alive; the grass fades out before the edge.
-const RADIUS := 76.0
-const KEEP_RADIUS := 95.0
+const RADIUS := 82.0
+const KEEP_RADIUS := 100.0
 const CHUNKS_PER_FRAME := 2
 ## Chunks computed on the worker threads at the same time.
 const MAX_JOBS := 6
-## Grass: cell size of the jittered grid (metres).
-const GRASS_CELL := 0.45
-const COVER_CELL := 0.65
-const CLUMP_CELL := 2.2
-const FLOWER_CELL := 2.5
-const BUSH_CELL := 7.0
+## Side of a patch of grass, metres (a whole number of them fits a chunk).
+const PATCH := 1.25
+## The layers of the carpet, from the far one to the near one: blades per square metre, blade width (m), segments of
+## a blade, and the distances between which its blades end.
+const GRASS := [
+	{"blades": 13.0, "width": 0.05, "segments": 1, "from": 40.0, "to": 82.0},
+	{"blades": 34.0, "width": 0.026, "segments": 2, "from": 20.0, "to": 46.0},
+	{"blades": 85.0, "width": 0.016, "segments": 2, "from": 10.0, "to": 24.0},
+]
+## Different patches of every layer, so the same blades do not repeat side by side.
+const PATCH_VARIANTS := 3
+const FLOWER_CELL := 4.5
+const BUSH_CELL := 9.0
 const PEBBLE_CELL := 3.0
-## Grass levels of detail: the share of the tufts (by rank) in each layer, from the thin far layer to the dense
-## near one (cumulative), and how far each layer shows, metres.
-const GRASS_RANK := [0.15, 0.48, 1.0]
-const GRASS_RANGE := [72.0, 46.0, 27.0]
-const COVER_RANGE := 20.0
-const CLUMP_RANGE := 62.0
 ## Pale, sickly flower colours (fallback flowers only; models bring their own).
 const FLOWER_COLORS: Array[Color] = [Color(0.78, 0.78, 0.7), Color(0.68, 0.62, 0.34), Color(0.6, 0.48, 0.56), Color(0.48, 0.52, 0.66)]
-const KINDS := ["grass", "cover", "clump", "flower", "bush", "pebble", "debris"]
+const KINDS := ["flower", "bush", "pebble", "debris"]
 
 var _layout: LevelGenerator.Layout
 var _view: TerrainView
@@ -41,6 +45,9 @@ var _seed := 0
 ## Kind -> Array of Mesh (several variants, picked per instance group).
 var _meshes: Dictionary = {}
 var _materials: Dictionary = {}
+## What the grass shader reads of the terrain: how thickly it grows, and the kinds of ground.
+var _density_map: ImageTexture
+var _ground_map: ImageTexture
 ## Chunk key -> Array of [MultiMeshInstance3D, show range in metres].
 var _chunks: Dictionary = {}
 ## Chunk key -> {"task": worker task id, "out": Array the worker fills}, for chunks being computed.
@@ -176,8 +183,6 @@ func _compute_chunk(key: Vector2i) -> Dictionary:
 	var z0 := -_half + key.y * CHUNK
 	var groups := {}
 	_scatter_grass(x0, z0, groups)
-	_scatter_cover(x0, z0, groups)
-	_scatter_clumps(x0, z0, groups)
 	_scatter_flowers(x0, z0, groups)
 	_scatter_bushes(x0, z0, groups)
 	_scatter_pebbles(x0, z0, groups)
@@ -254,86 +259,48 @@ func _rand(ix: int, iz: int, salt: int) -> float:
 	return LevelNoise.hash2(ix, iz, _seed * 31 + salt)
 
 
-## Which detail layer a tuft with this rank (0..1) belongs to.
-func _grass_layer(rank: float) -> int:
-	for l in GRASS_RANK.size():
-		if rank < GRASS_RANK[l]:
-			return l
-	return GRASS_RANK.size() - 1
-
-
+## The carpet: every patch of the chunk where any grass grows, in all three layers. A patch is turned by a
+## multiple of 90 degrees and sheared along the slope under it, so its blades stand upright on the ground.
 func _scatter_grass(x0: float, z0: float, groups: Dictionary) -> void:
-	var cells := int(CHUNK / GRASS_CELL)
-	var variants: Array = _meshes["grass"]
-	var gi := floori(x0 / GRASS_CELL)
-	var gj := floori(z0 / GRASS_CELL)
+	var cells := roundi(CHUNK / PATCH)
 	for j in cells:
 		for i in cells:
-			var ci := gi + i
-			var cj := gj + j
-			var x := (ci + _rand(ci, cj, 1)) * GRASS_CELL
-			var z := (cj + _rand(ci, cj, 2)) * GRASS_CELL
-			var d := _density(x, z)
-			if d <= 0.02 or _rand(ci, cj, 3) > d or _blocked(x, z):
+			var x := x0 + (i + 0.5) * PATCH
+			var z := z0 + (j + 0.5) * PATCH
+			if not _any_grass(x, z):
 				continue
-			var variant := int(_rand(ci, cj, 4) * variants.size())
-			var layer := _grass_layer(_rand(ci, cj, 14))
-			var p := _point(x, z)
-			var tall := 0.5 + 0.45 * _rand(ci, cj, 5) * (0.6 + 0.6 * d)
-			var shade := 0.85 + 0.3 * _rand(ci, cj, 6)
-			_put(groups, "grass%d_%d" % [variant, layer], variants[variant], "grass_%d" % layer, p, _rand(ci, cj, 7) * TAU,
-				0.7 + 0.5 * _rand(ci, cj, 8), tall, Color(shade, shade, shade), GRASS_RANGE[layer])
-			if d > 0.45 and _rand(ci, cj, 9) < (d - 0.45) * 1.8:
-				var x2 := x + (_rand(ci, cj, 10) - 0.5) * GRASS_CELL
-				var z2 := z + (_rand(ci, cj, 11) - 0.5) * GRASS_CELL
-				if not _blocked(x2, z2):
-					_put(groups, "grass%d_%d" % [variant, layer], variants[variant], "grass_%d" % layer, _point(x2, z2),
-						_rand(ci, cj, 12) * TAU, 0.6 + 0.4 * _rand(ci, cj, 13), tall * 0.9, Color(shade, shade, shade),
-						GRASS_RANGE[layer])
+			var ci := floori(x / PATCH)
+			var cj := floori(z / PATCH)
+			var q := PATCH * 0.5
+			var hw := _layout.terrain_at(x - q, z)
+			var he := _layout.terrain_at(x + q, z)
+			var hn := _layout.terrain_at(x, z - q)
+			var hs := _layout.terrain_at(x, z + q)
+			var gx := (he - hw) / PATCH
+			var gz := (hs - hn) / PATCH
+			# Between the middle and the edges, sunk a little: no blade hangs over a dip.
+			var y := (hw + he + hn + hs) * 0.125 + _layout.terrain_at(x, z) * 0.5 - 0.015
+			for l in GRASS.size():
+				var turn := int(_rand(ci, cj, 1 + l) * 4.0)
+				var c: float = [1.0, 0.0, -1.0, 0.0][turn]
+				var s: float = [0.0, 1.0, 0.0, -1.0][turn]
+				var variant := int(_rand(ci, cj, 11 + l) * PATCH_VARIANTS)
+				var group := "grass%d_%d" % [l, variant]
+				if not groups.has(group):
+					groups[group] = [_meshes["grass%d" % l][variant], PackedFloat32Array(), "grass%d" % l, GRASS[l].to]
+				var buf: PackedFloat32Array = groups[group][1]
+				buf.append_array(PackedFloat32Array([c, 0.0, s, x, gx * c - gz * s, 1.0, gx * s + gz * c, y, -s, 0.0, c, z,
+					1.0, 1.0, 1.0, 1.0]))
+				groups[group][1] = buf
 
 
-## Short ground cover (grass patches, 40 cm): thick underfoot near the player, also on thin grass, never on
-## bare rock or in the water.
-func _scatter_cover(x0: float, z0: float, groups: Dictionary) -> void:
-	var cells := int(CHUNK / COVER_CELL)
-	var variants: Array = _meshes["cover"]
-	var gi := floori(x0 / COVER_CELL)
-	var gj := floori(z0 / COVER_CELL)
-	for j in cells:
-		for i in cells:
-			var ci := gi + i
-			var cj := gj + j
-			var x := (ci + _rand(ci, cj, 301)) * COVER_CELL
-			var z := (cj + _rand(ci, cj, 302)) * COVER_CELL
-			var d := _density(x, z)
-			if d <= 0.04 or _rand(ci, cj, 303) > 0.2 + 0.6 * d or _blocked(x, z):
-				continue
-			var variant := int(_rand(ci, cj, 304) * variants.size())
-			var shade := 0.8 + 0.35 * _rand(ci, cj, 305)
-			_put(groups, "cover%d" % variant, variants[variant], "cover", _point(x, z), _rand(ci, cj, 306) * TAU,
-				0.8 + 0.6 * _rand(ci, cj, 307), 0.7 + 0.6 * _rand(ci, cj, 308), Color(shade, shade, shade), COVER_RANGE)
-
-
-## Tall clumps of grass (1.5 m), scattered through the thick meadows.
-func _scatter_clumps(x0: float, z0: float, groups: Dictionary) -> void:
-	var cells := int(CHUNK / CLUMP_CELL)
-	var variants: Array = _meshes["clump"]
-	var gi := floori(x0 / CLUMP_CELL)
-	var gj := floori(z0 / CLUMP_CELL)
-	for j in cells:
-		for i in cells:
-			var ci := gi + i
-			var cj := gj + j
-			var x := (ci + _rand(ci, cj, 321)) * CLUMP_CELL
-			var z := (cj + _rand(ci, cj, 322)) * CLUMP_CELL
-			var d := _density(x, z)
-			if d < 0.5 or _rand(ci, cj, 323) > (d - 0.4) * 0.8 or _blocked(x, z):
-				continue
-			var variant := int(_rand(ci, cj, 324) * variants.size())
-			var shade := 0.8 + 0.3 * _rand(ci, cj, 325)
-			var s := 0.75 + 0.6 * _rand(ci, cj, 326)
-			_put(groups, "clump%d" % variant, variants[variant], "clump", _point(x, z), _rand(ci, cj, 327) * TAU,
-				s, s * (0.8 + 0.4 * _rand(ci, cj, 328)), Color(shade, shade, shade), CLUMP_RANGE)
+## True when grass may grow somewhere on the patch round (x, z).
+func _any_grass(x: float, z: float) -> bool:
+	for dz in [-0.6, 0.6]:
+		for dx in [-0.6, 0.6]:
+			if _density(x + dx, z + dz) > 0.02:
+				return true
+	return false
 
 
 func _scatter_flowers(x0: float, z0: float, groups: Dictionary) -> void:
@@ -348,14 +315,14 @@ func _scatter_flowers(x0: float, z0: float, groups: Dictionary) -> void:
 			var x := (ci + _rand(ci, cj, 21)) * FLOWER_CELL
 			var z := (cj + _rand(ci, cj, 22)) * FLOWER_CELL
 			var d := _density(x, z)
-			if d < 0.45 or _rand(ci, cj, 23) > d * d * 0.9 or _blocked(x, z):
+			if d < 0.6 or _rand(ci, cj, 23) > d * d * 0.55 or _blocked(x, z):
 				continue
 			# Flowers grow in small clumps of the same colour.
 			var variant := int(_rand(ci / 2, cj / 2, 24) * variants.size())
-			var count := 3 + int(_rand(ci, cj, 25) * 5.0)
+			var count := 2 + int(_rand(ci, cj, 25) * 4.0)
 			for k in count:
-				var fx := x + (_rand(ci, cj, 30 + k) - 0.5) * 1.6
-				var fz := z + (_rand(ci, cj, 50 + k) - 0.5) * 1.6
+				var fx := x + (_rand(ci, cj, 30 + k) - 0.5) * 3.2
+				var fz := z + (_rand(ci, cj, 50 + k) - 0.5) * 3.2
 				if _blocked(fx, fz):
 					continue
 				_put(groups, "flower%d" % variant, variants[variant], "flower", _point(fx, fz), _rand(ci, cj, 70 + k) * TAU,
@@ -439,41 +406,83 @@ func _scatter_debris(x0: float, z0: float, groups: Dictionary) -> void:
 
 # --- Meshes ------------------------------------------------------------------
 
-## Fills _meshes and _materials from the mods' models, falling back to procedural ones per kind. The "grass"
-## entries named grass_patch_* are short ground cover and grass_clump_* tall clumps (kinds "cover" and "clump"
-## of scatter.json work too).
+## Fills _meshes and _materials: the grass is made here, the other kinds come from the mods' models, or are
+## procedural when there are none.
 func _load_meshes() -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 424242
-	var found := {}
+	for l in GRASS.size():
+		var list: Array = []
+		for v in PATCH_VARIANTS:
+			list.append(_patch_mesh(rng, GRASS[l]))
+		_meshes["grass%d" % l] = list
+		_materials["grass%d" % l] = _grass_material(GRASS[l])
 	for kind: String in KINDS:
-		found[kind] = []
-	for kind: String in Content.level_scatter:
-		for path: String in Content.level_scatter[kind]:
-			var target := kind
-			var name := path.get_file()
-			if kind == "grass" and name.begins_with("grass_patch"):
-				target = "cover"
-			elif kind == "grass" and name.begins_with("grass_clump"):
-				target = "clump"
-			if not found.has(target):
-				continue
+		var found: Array = []
+		for path: String in Content.level_scatter.get(kind, []):
 			var mesh := _mesh_from_model(path)
 			if mesh:
-				found[target].append(mesh)
-	for kind: String in KINDS:
-		var list: Array = found[kind]
-		if list.is_empty():
-			list = _procedural(kind, rng)
-		_meshes[kind] = list
-	for layer in GRASS_RANGE.size():
-		_materials["grass_%d" % layer] = _grass_material(0.22, GRASS_RANGE[layer] - 12.0, GRASS_RANGE[layer])
-	_materials["cover"] = _grass_material(0.12, COVER_RANGE - 7.0, COVER_RANGE)
-	_materials["clump"] = _grass_material(0.2, CLUMP_RANGE - 12.0, CLUMP_RANGE)
-	_materials["flower"] = _grass_material(0.12, 52.0, 70.0)
-	_materials["bush"] = _grass_material(0.03, 52.0, 70.0)
+				found.append(mesh)
+		_meshes[kind] = _procedural(kind, rng) if found.is_empty() else found
+	_materials["flower"] = _plant_material(0.12, 40.0, 58.0)
+	_materials["bush"] = _plant_material(0.03, 58.0, 76.0)
 	_materials["pebble"] = _plain_material()
 	_materials["debris"] = _plain_material()
+
+
+## A square of the carpet: blades at evenly spread random points, each bent its own way. What the shader needs of a
+## blade is in the vertices: UV its root, UV2 its rank and the height along it, COLOR its tone and phase.
+func _patch_mesh(rng: RandomNumberGenerator, layer: Dictionary) -> ArrayMesh:
+	var side := ceili(sqrt(float(layer.blades)) * PATCH)
+	var cell := PATCH / side
+	var segments: int = layer.segments
+	var verts := PackedVector3Array()
+	var normals := PackedVector3Array()
+	var cols := PackedColorArray()
+	var roots := PackedVector2Array()
+	var marks := PackedVector2Array()
+	var index := PackedInt32Array()
+	for j in side:
+		for i in side:
+			var root := Vector3((i + rng.randf()) * cell - PATCH * 0.5, 0.0, (j + rng.randf()) * cell - PATCH * 0.5)
+			var yaw := rng.randf() * TAU
+			var lean := Vector3(cos(yaw), 0.0, sin(yaw))
+			var twist := yaw + PI * 0.5 + rng.randf_range(-0.7, 0.7)
+			var across := Vector3(cos(twist), 0.0, sin(twist)) * float(layer.width) * rng.randf_range(0.7, 1.25)
+			var height := rng.randf_range(0.34, 0.66)
+			var bend := height * rng.randf_range(0.15, 0.75)
+			var mark := rng.randf()
+			var tone := Color(rng.randf(), rng.randf(), 0.0)
+			var first := verts.size()
+			for k in segments + 1:
+				var t := float(k) / segments
+				var mid := root + lean * bend * t * t + Vector3(0.0, height * (t - 0.22 * t * t * bend / height), 0.0)
+				var half := across * 0.5 * (1.0 - t * 0.35)
+				var facing := across.cross(Vector3(0.0, 1.0, 0.0) + lean * bend * 2.0 * t).normalized()
+				var row := [mid - half, mid + half] if k < segments else [mid]
+				for p: Vector3 in row:
+					verts.append(p)
+					normals.append(facing)
+					cols.append(tone)
+					roots.append(Vector2(root.x, root.z))
+					marks.append(Vector2(mark, t))
+			for k in segments:
+				var a := first + k * 2
+				if k < segments - 1:
+					index.append_array(PackedInt32Array([a, a + 1, a + 3, a, a + 3, a + 2]))
+				else:
+					index.append_array(PackedInt32Array([a, a + 1, a + 2]))
+	var arrays := []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = verts
+	arrays[Mesh.ARRAY_NORMAL] = normals
+	arrays[Mesh.ARRAY_COLOR] = cols
+	arrays[Mesh.ARRAY_TEX_UV] = roots
+	arrays[Mesh.ARRAY_TEX_UV2] = marks
+	arrays[Mesh.ARRAY_INDEX] = index
+	var m := ArrayMesh.new()
+	m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	return m
 
 
 func _mesh_from_model(path: String) -> Mesh:
@@ -495,9 +504,24 @@ func _mesh_from_model(path: String) -> Mesh:
 	return found
 
 
-func _grass_material(sway: float, fade_start: float, fade_end: float) -> ShaderMaterial:
+func _grass_material(layer: Dictionary) -> ShaderMaterial:
+	if _density_map == null:
+		_density_map = _view.grass_texture()
+		_ground_map = _view.splat_texture(_view.splat_a)
 	var m := ShaderMaterial.new()
 	m.shader = preload("res://src/client/grass.gdshader")
+	m.set_shader_parameter("density_tex", _density_map)
+	m.set_shader_parameter("splat_a", _ground_map)
+	m.set_shader_parameter("splat_origin", _half + 0.5)
+	m.set_shader_parameter("splat_size", float(_layout.samples()))
+	m.set_shader_parameter("fade_start", layer.from)
+	m.set_shader_parameter("fade_end", layer.to)
+	return m
+
+
+func _plant_material(sway: float, fade_start: float, fade_end: float) -> ShaderMaterial:
+	var m := ShaderMaterial.new()
+	m.shader = preload("res://src/client/plant.gdshader")
 	m.set_shader_parameter("sway", sway)
 	m.set_shader_parameter("fade_start", fade_start)
 	m.set_shader_parameter("fade_end", fade_end)
@@ -516,15 +540,6 @@ func _plain_material() -> StandardMaterial3D:
 func _procedural(kind: String, rng: RandomNumberGenerator) -> Array:
 	var out: Array = []
 	match kind:
-		"grass":
-			for v in 3:
-				out.append(_tuft(rng, 4 + v, 0.8 + 0.2 * v))
-		"cover":
-			for v in 2:
-				out.append(_tuft(rng, 3, 0.16 + 0.04 * v))
-		"clump":
-			for v in 2:
-				out.append(_tuft(rng, 9, 1.3 + 0.3 * v))
 		"flower":
 			for c in FLOWER_COLORS:
 				out.append(_flower(c))
@@ -538,27 +553,6 @@ func _procedural(kind: String, rng: RandomNumberGenerator) -> Array:
 			for v in 3:
 				out.append(_blob(rng, Color(0.05, 0.045, 0.045), Color(0.2, 0.17, 0.15), 1.0, 1.0, true))
 	return out
-
-
-## A tuft: `blades` tapering blades round a point, bent outward, dark at the root and light at the tip.
-func _tuft(rng: RandomNumberGenerator, blades: int, height: float) -> ArrayMesh:
-	var st := _Builder.new()
-	var root := Color(0.07, 0.1, 0.05)
-	var tip := Color(0.33, 0.4, 0.17)
-	for b in blades:
-		var yaw := TAU * b / blades + rng.randf() * 0.6
-		var lean := 0.12 + 0.2 * rng.randf()
-		var h := height * (0.7 + 0.5 * rng.randf())
-		var dir := Vector3(cos(yaw), 0.0, sin(yaw))
-		var side := Vector3(-dir.z, 0.0, dir.x) * 0.035
-		var base := dir * 0.04
-		var mid := base + dir * lean * 0.4 + Vector3(0.0, h * 0.55, 0.0)
-		var top := base + dir * lean + Vector3(0.0, h, 0.0)
-		var cmid := root.lerp(tip, 0.5)
-		st.tri(base - side, base + side, mid - side * 0.7, root, root, cmid)
-		st.tri(base + side, mid + side * 0.7, mid - side * 0.7, root, cmid, cmid)
-		st.tri(mid - side * 0.7, mid + side * 0.7, top, cmid, cmid, tip)
-	return st.mesh()
 
 
 ## A flower: a thin stem and a head of four petals round a centre, in the given colour.

@@ -22,7 +22,7 @@ func _ready() -> void:
 func _run(level: Level) -> void:
 	# Shaders compile in the headless run too (the renderer exists, only the window does not): one that does not
 	# lists no uniforms and prints a SHADER ERROR, which run_all.sh does not treat as an error by itself.
-	for path: String in ["terrain", "water", "grass", "sky", "border_fog"]:
+	for path: String in ["terrain", "water", "grass", "plant", "relic", "relic_seam", "sky", "border_fog"]:
 		var shader := load("res://src/client/%s.gdshader" % path) as Shader
 		_check("%s.gdshader compiles" % path, shader != null and not shader.get_shader_uniform_list().is_empty(), true)
 	var curtains := 0
@@ -48,8 +48,8 @@ func _run(level: Level) -> void:
 	var textures := LevelTextures.terrain()
 	_check("the terrain textures were packed (the core mod brings them)", textures.is_empty(), false)
 	if not textures.is_empty():
-		_check("... seven layers of albedo, normal and ORM", [textures.albedo.get_layers(), textures.normal.get_layers(),
-			textures.orm.get_layers()], [7, 7, 7])
+		_check("... one layer of albedo, normal and ORM per set", [textures.albedo.get_layers(), textures.normal.get_layers(),
+			textures.orm.get_layers()], [LevelTextures.LAYERS.size(), LevelTextures.LAYERS.size(), LevelTextures.LAYERS.size()])
 		var chunk: MeshInstance3D = view.get_child(0)
 		_check("... and the terrain draws with the blending shader", chunk.material_override is ShaderMaterial, true)
 		_check("... that has a splat map of the world", view.splat_a.size(), view.get_n() * view.get_n() * 4)
@@ -72,13 +72,37 @@ func _run(level: Level) -> void:
 	level.update_outside(30.0, 0.1)
 	level.fill_scatter(Vector3(0.0, 0.0, 0.0))
 	_check("scatter near the spawn", level.scatter_count() > 1000, true)
+	_check_relics(level)
 	_check("grass has levels of detail: only part of the instances show at once",
 		level._scatter.visible_count(Vector3.ZERO) < level.scatter_count() * 0.6, true)
-	_check("... and the dense near layer is in range at the player", level._scatter.visible_count(Vector3.ZERO) > 2000, true)
+	_check("... and the dense near layer is in range at the player", level._scatter.visible_count(Vector3.ZERO) > 1000, true)
 	_check_without_textures()
 	print("[test] level_visuals: %d scatter instances at the spawn, %d fog volumes" % [level.scatter_count(), volumes])
 	print("[test] level_visuals: %s" % ("ok" if _failed == 0 else "%d failed" % _failed))
 	get_tree().quit(1 if _failed > 0 else 0)
+
+
+## The structures wear the textured materials of the ancients, and old paving shows in the ground round them.
+func _check_relics(level: Level) -> void:
+	var dressed := 0
+	var plain := 0
+	for mi: MeshInstance3D in level.find_children("*", "MeshInstance3D", true, false):
+		if not String(mi.name).ends_with("_props"):
+			continue
+		for i in mi.mesh.get_surface_count():
+			if mi.get_surface_override_material(i) is ShaderMaterial:
+				dressed += 1
+			else:
+				plain += 1
+	_check("props wear the relic materials", dressed > 50, true)
+	_check("... all of them", plain, 0)
+	var view: TerrainView = level.get_node("Terrain")
+	var paved := 0
+	for k in range(2, view.splat_b.size(), 4):
+		if view.splat_b[k] > 128:
+			paved += 1
+	_check("old paving shows in the ground", paved > 500, true)
+	_check("... and does not cover it", paved < view.get_n() * view.get_n() / 5, true)
 
 
 ## A mod list without textures: the terrain keeps its vertex colours and the water its procedural waves.

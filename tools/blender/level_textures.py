@@ -9,16 +9,19 @@ Optional: `--preview-dir DIR` also writes a shaded 3x3 tiled preview of every se
 the seams are checked by eye; the script also prints a numeric seam check (the jump across the wrap-around edge
 against the jump between two neighbouring pixels inside the image).
 
+The living ground (grass, moss, straw, mud, sand) is modelled and rendered from above (class Ground); rock, ash
+and the works of the ancients (relic, hull, alloy, bone) are computed as height fields. `--only grass,hull` rebuilds
+just these sets (`water` for the water), so several runs can share the work.
+
 The textures are procedural and periodic by construction (value noise on a wrapped lattice, wrapped Worley cells,
 strokes that wrap round the edges, sines with whole numbers of periods), so they tile exactly. Blender's own
-noise nodes are not periodic, which is why this does not go through a Cycles bake. Only numpy and the standard
-library are used (Blender's Python is the interpreter that has numpy).
+noise nodes are not periodic, which is why this does not go through a Cycles bake.
 
 Files per set (all 1024 x 1024, 8 bit):
-- <set>_albedo.png   sRGB colour.
+- <set>_albedo.png   sRGB colour; alpha = height (hull and alloy: the glow of the engraving).
 - <set>_normal.png   tangent-space normal map, OpenGL convention (+Y, green, points up the image; the same as
                      Godot expects, no green flip). Flat = (128, 128, 255).
-- <set>_orm.png      packed: R = ambient occlusion, G = roughness, B = metallic (always 0). Linear data.
+- <set>_orm.png      packed: R = ambient occlusion, G = roughness, B = metallic. Linear data.
 Water: water_normal_large.png, water_normal_small.png (same normal convention) and water_foam.png (grey, the foam
 mask is every channel).
 textures.json lists the sets, files and tile size in metres.
@@ -183,83 +186,290 @@ def finish(albedo, h, rough, normal_strength, ao_strength=2.5, ao_radius=7):
 # Terrain sets. Colours are sRGB, muted and desaturated.
 # ---------------------------------------------------------------------------------------------------------
 
+class Ground:
+    """A square of ground modelled for real (soil, matted blades, stones, litter) and seen from straight above, so
+    the maps have true depth instead of painted strokes. Units are tiles (0..1); whatever crosses an edge is
+    repeated on the other side, so the picture tiles. render() gives colour, normal and height."""
+
+    def __init__(self, height, colour, relief):
+        """`height` (N x N, 0..1) and `colour` (sRGB) of the soil; `relief` is the height of 1 in tiles."""
+        step, pad = 2, 4
+        n = N // step
+        index = (np.arange(-pad, n + pad + 1) * step) % N  # a few cells past the edges, so the normals join up
+        h = height[np.ix_(index, index)] * relief
+        c = colour[np.ix_(index, index)]
+        self.soil, self.relief = height, relief
+        m = n + 2 * pad + 1
+        jj, ii = np.meshgrid(np.arange(m), np.arange(m), indexing="ij")
+        v = np.stack([(ii - pad) / n, 1.0 - (jj - pad) / n, h], -1).reshape(-1, 3)
+        k = (jj[:-1, :-1] * m + ii[:-1, :-1]).ravel()
+        quads = np.stack([k, k + m, k + m + 1, k + 1], -1)
+        tris = np.concatenate([quads[:, [0, 1, 2]], quads[:, [0, 2, 3]]])
+        self.v, self.c, self.f = [v], [c.reshape(-1, 3)], [tris]
+        self.count = len(v)
+
+    def soil_at(self, x, y):
+        i = (np.floor(np.mod(x, 1.0) * N).astype(int)) % N
+        j = (np.floor(np.mod(1.0 - y, 1.0) * N).astype(int)) % N
+        return self.soil[j, i] * self.relief
+
+    def add(self, v, c, f):
+        """Many copies of one shape: v (n, k, 3), colours (n, k, 3), faces (m, 3) of the shape."""
+        k = v.shape[1]
+        lo, hi = v[..., :2].min(1), v[..., :2].max(1)
+        for ox in (-1, 0, 1):
+            for oy in (-1, 0, 1):
+                off = np.array([ox, oy], float)
+                keep = np.all((hi + off > 0) & (lo + off < 1), axis=1)
+                if not keep.any():
+                    continue
+                w = v[keep] + np.array([ox, oy, 0.0])
+                self.v.append(w.reshape(-1, 3))
+                self.c.append(c[keep].reshape(-1, 3))
+                self.f.append((f[None] + np.arange(len(w))[:, None, None] * k).reshape(-1, 3) + self.count)
+                self.count += w.shape[0] * k
+
+    def blades(self, count, seed, length, width, dark, light, rise=0.25, curl=1.2, lift=0.0, where=None):
+        """Bent blades lying on the soil, each a strip of five segments with a raised middle rib."""
+        rng = np.random.RandomState(seed)
+        x, y = rng.uniform(0, 1, count), rng.uniform(0, 1, count)
+        if where is not None:
+            keep = rng.uniform(0, 1, count) < where[(np.floor((1 - y) * N).astype(int)) % N, (np.floor(x * N).astype(int)) % N]
+            x, y = x[keep], y[keep]
+            count = len(x)
+        ang, bend = rng.uniform(0, 2 * math.pi, count), rng.uniform(-curl, curl, count)
+        ln, wd = rng.uniform(*length, count), rng.uniform(*width, count)
+        tone, up = rng.uniform(0, 1, count) ** 1.5, rng.uniform(0.15, 1.0, count) * rise
+        t = np.linspace(0, 1, 6)
+        a = ang[:, None] + bend[:, None] * t
+        px = x[:, None] + np.cumsum(np.cos(a), 1) * ln[:, None] / 6
+        py = y[:, None] + np.cumsum(np.sin(a), 1) * ln[:, None] / 6
+        z = self.soil_at(px, py) + ln[:, None] * up[:, None] * np.sin(math.pi * (0.15 + 0.85 * t)) + lift
+        half = wd[:, None] * 0.5 * np.minimum(1.0, (1.02 - t) * 2.2)
+        nx, ny = -np.sin(a) * half, np.cos(a) * half
+        rows = [np.stack([px + s * nx, py + s * ny, z + (0.45 * half if s == 0 else 0)], -1) for s in (-1, 0, 1)]
+        v = np.stack(rows, 2).reshape(count, 18, 3)
+        shade = np.clip(tone[:, None] * 0.75 + 0.35 * t, 0, 1)
+        col = lerp(np.asarray(dark), np.asarray(light), shade)
+        col = np.repeat(col[:, :, None], 3, 2) * np.array([0.82, 1.0, 0.9])[None, None, :, None]
+        f = []
+        for i in range(5):
+            for q in (0, 1):
+                p0 = i * 3 + q
+                f += [(p0, p0 + 3, p0 + 4), (p0, p0 + 4, p0 + 1)]
+        self.add(v, col.reshape(count, 18, 3), np.array(f))
+
+    def stones(self, count, seed, radius, dark, light, where=None, squash=(0.4, 0.8), sink=0.35):
+        rng = np.random.RandomState(seed)
+        x, y = rng.uniform(0, 1, count), rng.uniform(0, 1, count)
+        if where is not None:
+            keep = rng.uniform(0, 1, count) < where[(np.floor((1 - y) * N).astype(int)) % N, (np.floor(x * N).astype(int)) % N]
+            x, y = x[keep], y[keep]
+            count = len(x)
+        base, faces = _sphere()
+        r = radius[0] + (radius[1] - radius[0]) * rng.uniform(0, 1, count) ** 3
+        # a few planes cut from the sphere make it a broken stone, not a ball
+        v = np.repeat(base[None], count, 0)
+        for _ in range(7):
+            d = rng.normal(size=(count, 3))
+            d /= np.linalg.norm(d, axis=1, keepdims=True)
+            over = np.maximum(np.einsum("nvk,nk->nv", v, d) - rng.uniform(0.45, 0.85, count)[:, None], 0)
+            v = v - over[..., None] * d[:, None]
+        v = v * np.stack([np.ones(count), rng.uniform(0.6, 1.0, count), rng.uniform(*squash, count)], -1)[:, None]
+        a = rng.uniform(0, 2 * math.pi, count)
+        ca, sa = np.cos(a)[:, None], np.sin(a)[:, None]
+        v = np.stack([v[..., 0] * ca - v[..., 1] * sa, v[..., 0] * sa + v[..., 1] * ca, v[..., 2]], -1) * r[:, None, None]
+        v += np.stack([x, y, self.soil_at(x, y) + r * (0.5 - sink)], -1)[:, None]
+        tone = rng.uniform(0, 1, count)[:, None] * 0.7 + 0.3 * rng.uniform(0, 1, (count, len(base)))
+        self.add(v, lerp(np.asarray(dark), np.asarray(light), tone), faces)
+
+    def render(self):
+        """(colour sRGB, normal 0..1 with green up the image, height 0..1), each N x N, first row at the top."""
+        import bpy
+        v, c, f = np.concatenate(self.v), np.concatenate(self.c), np.concatenate(self.f)
+        for o in list(bpy.data.objects):
+            bpy.data.objects.remove(o, do_unlink=True)
+        me = bpy.data.meshes.new("ground")
+        me.vertices.add(len(v))
+        me.vertices.foreach_set("co", v.astype(np.float32).ravel())
+        me.loops.add(f.size)
+        me.loops.foreach_set("vertex_index", f.astype(np.int32).ravel())
+        me.polygons.add(len(f))
+        me.polygons.foreach_set("loop_start", np.arange(0, f.size, 3, dtype=np.int32))
+        me.polygons.foreach_set("use_smooth", np.ones(len(f), bool))
+        me.update()
+        layer = me.color_attributes.new("Col", "FLOAT_COLOR", "POINT")
+        layer.data.foreach_set("color", np.concatenate([c, np.ones((len(c), 1))], 1).astype(np.float32).ravel())
+        ob = bpy.data.objects.new("ground", me)
+        scene = bpy.context.scene
+        scene.collection.objects.link(ob)
+        cam = bpy.data.cameras.new("top")
+        cam.type, cam.ortho_scale, cam.clip_end = "ORTHO", 1.0, 20.0
+        eye = bpy.data.objects.new("top", cam)
+        eye.location = (0.5, 0.5, 5.0)
+        scene.collection.objects.link(eye)
+        scene.camera = eye
+        scene.render.engine = "BLENDER_EEVEE"
+        scene.eevee.taa_render_samples = 32
+        scene.render.resolution_x = scene.render.resolution_y = N
+        scene.render.resolution_percentage = 100
+        scene.view_settings.view_transform = "Raw"
+        scene.render.image_settings.file_format = "OPEN_EXR"
+        scene.render.image_settings.color_depth = "32"
+        top = float(v[:, 2].max())
+        out = []
+        for what in ("colour", "normal", "height"):
+            mat = bpy.data.materials.new(what)
+            mat.use_nodes = True
+            t = mat.node_tree
+            t.nodes.clear()
+            em, end = t.nodes.new("ShaderNodeEmission"), t.nodes.new("ShaderNodeOutputMaterial")
+            t.links.new(em.outputs[0], end.inputs[0])
+            if what == "colour":
+                src = t.nodes.new("ShaderNodeAttribute")
+                src.attribute_name = "Col"
+                t.links.new(src.outputs["Color"], em.inputs[0])
+            else:
+                geo = t.nodes.new("ShaderNodeNewGeometry")
+                mad = t.nodes.new("ShaderNodeVectorMath")
+                mad.operation = "MULTIPLY_ADD"
+                if what == "normal":  # blades are open strips: both sides face the camera
+                    side = t.nodes.new("ShaderNodeVectorMath")
+                    side.operation = "FACEFORWARD"
+                    side.inputs[1].default_value = side.inputs[2].default_value = (0, 0, -1)
+                    t.links.new(geo.outputs["Normal"], side.inputs[0])
+                    t.links.new(side.outputs[0], mad.inputs[0])
+                    mad.inputs[1].default_value = mad.inputs[2].default_value = (0.5, 0.5, 0.5)
+                    t.links.new(mad.outputs[0], em.inputs[0])
+                else:
+                    sep = t.nodes.new("ShaderNodeSeparateXYZ")
+                    t.links.new(geo.outputs["Position"], sep.inputs[0])
+                    t.links.new(sep.outputs[2], em.inputs[1])
+                    em.inputs[0].default_value = (1, 1, 1, 1)
+            me.materials.clear()
+            me.materials.append(mat)
+            path = os.path.join(bpy.app.tempdir, "ground_%s.exr" % what)
+            scene.render.filepath = path
+            bpy.ops.render.render(write_still=True)
+            img = bpy.data.images.load(path)
+            img.colorspace_settings.name = "Non-Color"
+            px = np.empty(N * N * 4, np.float32)
+            img.pixels.foreach_get(px)
+            bpy.data.images.remove(img)
+            out.append(px.reshape(N, N, 4)[::-1, :, :3].astype(float))
+        colour, normal, height = out[0], out[1], out[2][..., 0]
+        return np.clip(colour, 0, 1), normal, np.clip(height / top, 0, 1)
+
+
+def _sphere():
+    """An icosphere of 162 vertices."""
+    t = (1 + 5 ** 0.5) / 2
+    v = [(-1, t, 0), (1, t, 0), (-1, -t, 0), (1, -t, 0), (0, -1, t), (0, 1, t), (0, -1, -t), (0, 1, -t),
+         (t, 0, -1), (t, 0, 1), (-t, 0, -1), (-t, 0, 1)]
+    f = [(0, 11, 5), (0, 5, 1), (0, 1, 7), (0, 7, 10), (0, 10, 11), (1, 5, 9), (5, 11, 4), (11, 10, 2), (10, 7, 6),
+         (7, 1, 8), (3, 9, 4), (3, 4, 2), (3, 2, 6), (3, 6, 8), (3, 8, 9), (4, 9, 5), (2, 4, 11), (6, 2, 10), (8, 6, 7),
+         (9, 8, 1)]
+    v = [np.array(p) / np.linalg.norm(p) for p in v]
+    for _ in range(2):
+        mids, out = {}, []
+
+        def mid(a, b):
+            key = (min(a, b), max(a, b))
+            if key not in mids:
+                p = v[a] + v[b]
+                v.append(p / np.linalg.norm(p))
+                mids[key] = len(v) - 1
+            return mids[key]
+
+        for a, b, c in f:
+            ab, bc, ca = mid(a, b), mid(b, c), mid(c, a)
+            out += [(a, ab, ca), (b, bc, ab), (c, ca, bc), (ab, bc, ca)]
+        f = out
+    return np.array(v), np.array(f)
+
+
+def unit(a):
+    return (a - a.min()) / (a.max() - a.min())
+
+
+def from_ground(g, rough, cavity=0.55, gain=1.4):
+    """The maps of a rendered ground: hollows are darker in the colour too, or the soil looks like a print."""
+    colour, normal, h = g.render()
+    h = unit(h)
+    ao = np.clip(1.0 - np.clip(blur(h, 8) - h, 0, None) * 2.6, 0.3, 1.0)
+    colour = colour * (1 - cavity + cavity * ao)[..., None] * gain
+    rough = rough(h) if callable(rough) else rough
+    return {"albedo": np.clip(colour, 0, 1), "normal": normal, "height": h,
+            "orm": np.stack([ao, np.clip(np.broadcast_to(rough, h.shape), 0, 1), np.zeros_like(h)], axis=-1)}
+
+
+def soil(seed, dark, light, clods=26):
+    """Dark crumbly earth: height 0..1 and colour."""
+    f1, _, nid = worley(clods, seed)
+    crumbs, _, _ = worley(clods * 4, seed + 1)
+    h = unit(0.5 * fbm(5, 4, seed + 2) + 0.35 * (1 - np.clip(f1, 0, 1)) * (0.4 + nid) + 0.12 * (1 - np.clip(crumbs, 0, 1))
+             + 0.1 * fbm(90, 3, seed + 3))
+    c = lerp(np.asarray(dark), np.asarray(light), np.clip(h * 0.8 + 0.25 * fbm(9, 4, seed + 4), 0, 1))
+    return h, c
+
+
 def set_grass():
-    mid = fbm(12, 3, 102)
-    fine_tone = fbm(48, 2, 104)
-    base = lerp(col(0.17, 0.21, 0.09), col(0.27, 0.31, 0.13), 0.5 + 0.5 * mid)
-    h1, t1, c1 = strokes(16000, 11, (8, 22), (math.pi / 2, 1.2), 0.5, 2, (0.15, 0.55))
-    h2, t2, c2 = strokes(7000, 12, (24, 56), (math.pi / 2, 1.0), 0.6, 2, (0.5, 1.0))
-    dry = smoothstep(0.0, 0.7, fbm(6, 4, 101)) * 0.5  # faint drier patches, small enough not to read as a landmark
-    dark, light = col(0.17, 0.21, 0.09), col(0.50, 0.55, 0.26)
-    straw = col(0.52, 0.47, 0.27)
-
-    def blade_colour(t, h):
-        c = lerp(dark, light, (t ** 1.3) * (0.4 + 0.6 * h))
-        return lerp(c, straw * (0.6 + 0.4 * t[..., None]), dry)
-
-    albedo = base
-    albedo = np.where(c1[..., None] > 0, blade_colour(t1, h1), albedo)
-    albedo = np.where(c2[..., None] > 0, blade_colour(t2, h2), albedo)
-    h = np.maximum(h1 * 0.6, h2) + 0.08 * fbm(32, 2, 103)
-    h = blur(h, 1)
-    rough = 0.82 + 0.1 * mid + 0.06 * (c2 > 0)
-    return finish(albedo * (0.92 + 0.16 * fine_tone[..., None]), h, rough, 26.0, 3.0, 6)
+    """The floor of the meadow, seen between the blades of the grass: black soil, matted dead blades, live ones."""
+    h, c = soil(110, col(0.075, 0.068, 0.055), col(0.19, 0.17, 0.13))
+    g = Ground(h, c, 0.022)
+    g.stones(260, 111, (0.002, 0.011), col(0.13, 0.13, 0.13), col(0.33, 0.33, 0.32))
+    g.blades(11000, 112, (0.03, 0.08), (0.0022, 0.0042), col(0.13, 0.11, 0.075), col(0.40, 0.35, 0.23), 0.12)
+    g.blades(9000, 113, (0.025, 0.07), (0.0024, 0.0048), col(0.075, 0.09, 0.05), col(0.27, 0.31, 0.17), 0.3, lift=0.002)
+    return from_ground(g, 0.92, 0.7)
 
 
 def set_moss():
-    f1, f2, nid = worley(40, 201)
-    cushion = 1.0 - np.clip(f1 / 0.8, 0, 1)
-    bump = 0.55 * cushion + 0.3 * fbm(48, 3, 202) + 0.15 * fbm(16, 2, 203)
-    tone = 0.5 + 0.5 * fbm(8, 3, 204)
-    base = lerp(col(0.17, 0.22, 0.10), col(0.30, 0.35, 0.16), np.clip(tone * 0.6 + cushion * 0.5, 0, 1))
-    lichen = smoothstep(0.62, 0.72, fbm(96, 2, 205))
-    base = lerp(base, col(0.52, 0.54, 0.40), lichen * 0.5)
-    base = base * (0.85 + 0.3 * nid[..., None])
-    h = (bump - bump.min()) / (bump.max() - bump.min())
-    return finish(base, h, 0.93 - 0.08 * cushion, 18.0, 3.5, 8)
+    f1, f2, nid = worley(17, 201)
+    g1, _, gid = worley(60, 202)
+    cushion = np.clip(1.0 - f1, 0, 1) ** 0.6 * (0.45 + 0.55 * nid)
+    h = unit(0.62 * cushion + 0.16 * (1 - np.clip(g1, 0, 1)) + 0.25 * fbm(7, 4, 203) + 0.05 * fbm(170, 2, 206))
+    c = lerp(col(0.05, 0.062, 0.035), col(0.19, 0.225, 0.095), np.clip(h * 1.1 - 0.1 + 0.2 * fbm(9, 4, 204), 0, 1))
+    c = lerp(c, col(0.27, 0.25, 0.12), smoothstep(0.25, 0.7, fbm(12, 4, 205)) * 0.55)
+    g = Ground(h, c, 0.03)
+    g.blades(26000, 207, (0.006, 0.013), (0.0018, 0.003), col(0.07, 0.085, 0.04), col(0.33, 0.37, 0.16), 0.7, 0.5)
+    g.stones(90, 208, (0.004, 0.02), col(0.12, 0.125, 0.125), col(0.3, 0.3, 0.3), squash=(0.3, 0.6))
+    return from_ground(g, 0.88, 0.75)
 
 
 def set_straw():
-    h1, t1, c1 = strokes(7000, 301, (30, 90), (0.0, math.pi), 0.8, 2, (0.2, 1.0))
-    h2, t2, c2 = strokes(4000, 302, (40, 110), (0.0, math.pi), 0.9, 2, (0.2, 1.0))
-    under = lerp(col(0.26, 0.22, 0.12), col(0.36, 0.31, 0.17), 0.5 + 0.5 * fbm(10, 4, 303))
-    dark, light = col(0.34, 0.28, 0.15), col(0.70, 0.64, 0.40)
-    albedo = under
-    for h_, t_, c_ in ((h1, t1, c1), (h2, t2, c2)):
-        blade = lerp(dark, light, (t_ ** 1.1) * (0.5 + 0.5 * h_))
-        albedo = np.where(c_[..., None] > 0, blade, albedo)
-    h = np.maximum(h1, h2) * 0.8 + 0.1 * fbm(20, 2, 304)
-    h = blur(h, 1)
-    albedo = albedo * (0.92 + 0.16 * fbm(5, 3, 305)[..., None])
-    return finish(albedo, h, 0.85 + 0.1 * fbm(30, 2, 306), 22.0, 3.0, 6)
+    """Dead grass beaten flat, grey as old bone."""
+    h, c = soil(310, col(0.10, 0.085, 0.065), col(0.22, 0.19, 0.145))
+    g = Ground(h, c, 0.02)
+    g.blades(15000, 311, (0.05, 0.13), (0.0022, 0.0045), col(0.20, 0.175, 0.125), col(0.50, 0.455, 0.34), 0.1, 0.9)
+    g.blades(6000, 312, (0.06, 0.15), (0.0022, 0.0045), col(0.27, 0.24, 0.17), col(0.62, 0.575, 0.44), 0.16, 0.9, lift=0.003)
+    g.stones(120, 313, (0.002, 0.009), col(0.14, 0.14, 0.14), col(0.33, 0.33, 0.32))
+    return from_ground(g, 0.93, 0.75)
 
 
 def set_mud():
-    mound = 0.5 + 0.5 * fbm(7, 4, 401)
-    f1, f2, nid = worley(10, 402)
-    radius = 0.1 + 0.28 * (0.5 + 0.5 * fbm(40, 2, 406))  # irregular outlines
-    stones = (1.0 - smoothstep(radius * 0.6, radius, f1)) * (nid > 0.55)  # a few real stones, not speckle
-    wet = smoothstep(0.48, 0.78, 0.5 + 0.5 * fbm(9, 4, 403))  # puddle films: darker and smooth
-    h = 0.55 * mound + 0.25 * (0.5 + 0.5 * fbm(40, 3, 404)) + 0.35 * stones
-    h = (h - h.min()) / (h.max() - h.min())
-    base = lerp(col(0.15, 0.12, 0.09), col(0.27, 0.21, 0.15), np.clip(mound * 0.9, 0, 1))
-    base = lerp(base, col(0.09, 0.075, 0.06), wet * 0.7)
-    base = lerp(base, col(0.30, 0.28, 0.25) * (0.6 + 0.6 * nid[..., None]) * (0.7 + 0.5 * mound[..., None]), stones * 0.85)
-    rough = 0.78 - 0.5 * wet + 0.1 * fbm(25, 2, 405)
-    h = h * (1.0 - 0.5 * wet)  # puddles are flat
-    return finish(base, h, rough, 16.0, 2.5, 8)
+    """Wet black earth: clods and stones round flat films of water."""
+    h, c = soil(410, col(0.055, 0.047, 0.038), col(0.17, 0.142, 0.11), 18)
+    low = 0.5 + 0.5 * fbm(5, 4, 411)
+    wet = smoothstep(0.45, 0.3, low + 0.3 * h - 0.12)
+    h = np.maximum(h * (0.55 + 0.6 * low), 0.0)
+    level = np.where(wet > 0, np.maximum(0.2, h * (1 - wet)), h)
+    c = lerp(c, col(0.03, 0.028, 0.024), wet * 0.85)
+    g = Ground(level, c, 0.03)
+    g.stones(900, 412, (0.0025, 0.018), col(0.10, 0.10, 0.10), col(0.30, 0.29, 0.275), 1 - 0.8 * wet)
+    g.blades(900, 413, (0.02, 0.06), (0.002, 0.004), col(0.12, 0.10, 0.07), col(0.30, 0.26, 0.18), 0.08, where=1 - wet)
+    out = from_ground(g, 0.8, 0.7)
+    out["orm"][..., 1] = np.clip(0.74 - 0.62 * wet + 0.1 * fbm(30, 2, 414), 0.08, 1)
+    return out
 
 
 def set_sand():
-    warp = fbm(5, 3, 501)
-    ripple = np.sin(2 * math.pi * (26 * (np.arange(N)[:, None] / N) + 3 * (np.arange(N)[None, :] / N) + 1.6 * warp))
-    grain = fbm(256, 2, 502)
-    h = 0.5 + 0.28 * ripple + 0.12 * grain + 0.1 * fbm(10, 3, 503)
-    h = (h - h.min()) / (h.max() - h.min())
-    patch = 0.5 + 0.5 * fbm(8, 3, 504)
-    base = lerp(col(0.58, 0.53, 0.41), col(0.40, 0.36, 0.28), np.clip(patch * 0.8, 0, 1))
-    base = base * (0.93 + 0.07 * ripple[..., None]) * (0.95 + 0.1 * grain[..., None])
-    return finish(base, h, 0.93 + 0.05 * grain, 7.0, 1.5, 5)
+    """Grey river gravel in silt."""
+    h = unit(0.6 * fbm(6, 4, 510) + 0.2 * fbm(120, 2, 511))
+    c = lerp(col(0.17, 0.16, 0.14), col(0.33, 0.315, 0.28), np.clip(h + 0.25 * fbm(14, 3, 512), 0, 1))
+    where = smoothstep(0.3, 0.65, 0.5 + 0.5 * fbm(7, 3, 513)) * 0.85 + 0.15
+    g = Ground(h, c, 0.012)
+    g.stones(5200, 514, (0.002, 0.013), col(0.13, 0.132, 0.135), col(0.44, 0.43, 0.41), where)
+    return from_ground(g, 0.84, 0.75)
 
 
 def afbm(rows, cols, octaves, seed, gain=0.5):
@@ -369,15 +579,251 @@ def set_ash():
     return finish(base, h, 0.96 - 0.1 * ember, 14.0, 2.5, 8)
 
 
+def masonry(seed, courses, wide, split, least):
+    """Plates (x, y, w, h, in pixels) that cover the wrapped square: courses of uneven height, each cut into plates of
+    uneven width with its own offset (so no joint runs through), some of them cut again. `courses` are relative
+    heights, `wide` the range of widths in pixels, `split` the chance of a second cut, `least` the smallest side."""
+    rng = np.random.RandomState(seed)
+    ys = np.round(np.concatenate([[0], np.cumsum(courses)]) / np.sum(courses) * N).astype(int)
+    out = []
+
+    def cut(x, y, w, h, chance):
+        if rng.uniform() < chance and max(w, h) >= 2 * least:
+            t = rng.choice([0.25, 0.33, 0.5, 0.67, 0.75])
+            if w > h * 1.2 or (w >= h and rng.uniform() < 0.5):
+                k = int(np.clip(w * t, least, w - least))
+                cut(x, y, k, h, chance * 0.6)
+                cut(x + k, y, w - k, h, chance * 0.6)
+            elif h >= 2 * least:
+                k = int(np.clip(h * t, least, h - least))
+                cut(x, y, w, k, chance * 0.6)
+                cut(x, y + k, w, h - k, chance * 0.6)
+            else:
+                out.append((x, y, w, h))
+        else:
+            out.append((x, y, w, h))
+
+    for y0, y1 in zip(ys, ys[1:]):
+        x0, x = rng.randint(N), 0
+        while x < N:
+            w = rng.randint(*wide)
+            if N - x - w < wide[0]:
+                w = N - x
+            cut((x0 + x) % N, int(y0), int(w), int(y1 - y0), split)
+            x += w
+    return out
+
+
+class Plates:
+    """Paints a wall or a floor of plates into height, tone, glow and seam maps (wrapped)."""
+
+    def __init__(self, seed, *layout):
+        self.rng = np.random.RandomState(seed + 1)
+        self.h, self.tone, self.glow = np.zeros((N, N)), np.zeros((N, N)), np.zeros((N, N))
+        self.edge = np.zeros((N, N))  # distance to the edge of the plate, pixels
+        self.engraved = np.zeros((N, N))
+        self.list = masonry(seed, *layout)
+
+    def window(self, plate):
+        x, y, w, h = plate
+        ix = np.ix_((y + np.arange(h)) % N, (x + np.arange(w)) % N)
+        X, Y = np.meshgrid(np.arange(w) + 0.5, np.arange(h) + 0.5)
+        return ix, X, Y, w, h
+
+    def base(self, plate, gap, bevel, tilt=0.05, corner=0.0):
+        ix, X, Y, w, h = self.window(plate)
+        d = np.minimum(np.minimum(X, w - X), np.minimum(Y, h - Y))
+        if corner:  # cut corners
+            cx, cy = np.minimum(X, w - X), np.minimum(Y, h - Y)
+            d = np.minimum(d, (cx + cy - corner) / math.sqrt(2))
+        r = self.rng
+        lift = r.uniform(0.62, 0.8)
+        slope = tilt * (r.uniform(-1, 1) * (X / w - 0.5) + r.uniform(-1, 1) * (Y / h - 0.5))
+        self.h[ix] = smoothstep(gap, gap + bevel, d) * (lift + slope)
+        self.tone[ix] = r.uniform(0, 1)
+        self.edge[ix] = d
+        return ix, X, Y, w, h, d
+
+    def carve(self, ix, mask, depth, glow=0.0):
+        self.h[ix] = self.h[ix] - mask * depth
+        self.engraved[ix] = np.maximum(self.engraved[ix], mask)
+        if glow:
+            self.glow[ix] = np.maximum(self.glow[ix], mask * glow)
+
+    def traces(self, win, count, width=3.0, depth=0.22, glow=0.0, margin=16):
+        """Channels that run straight, turn by 45 degrees and end in a round socket: circuitry cut in stone."""
+        ix, X, Y, w, h, d = win
+        r = self.rng
+        grid = 14.0
+        along = h >= w
+        L, W = (h, w) if along else (w, h)
+        for n in range(count):
+            c = margin + grid * (n + 0.5) + (W - 2 * margin - grid * count) * 0.5
+            c2 = np.clip(c + grid * r.randint(-3, 4), margin, W - margin)
+            t0, t1 = sorted(r.uniform(margin, L - margin, 2))
+            if t1 - t0 < L * 0.3:
+                t0, t1 = margin, L * r.uniform(0.5, 0.95) - margin
+            tm = r.uniform(t0, t1)
+            te = min(tm + abs(c2 - c), t1)
+            pts = [(c, t0), (c, tm), (c2 if te - tm >= abs(c2 - c) - 1 else c, te), (c2 if te - tm >= abs(c2 - c) - 1 else c, t1)]
+            m = np.zeros_like(X)
+            A, B = (X, Y) if along else (Y, X)
+            for (ax, ay), (bx, by) in zip(pts, pts[1:]):
+                vx, vy = bx - ax, by - ay
+                q = np.clip(((A - ax) * vx + (B - ay) * vy) / max(vx * vx + vy * vy, 1e-6), 0, 1)
+                m = np.maximum(m, 1 - smoothstep(width * 0.5, width * 0.5 + 1.5, np.hypot(A - ax - q * vx, B - ay - q * vy)))
+            for px, py in (pts[0], pts[-1]):
+                rr = np.hypot(A - px, B - py)
+                m = np.maximum(m, (1 - smoothstep(5.0, 6.5, rr)) * smoothstep(1.5, 3.0, rr))
+            self.carve(ix, m, depth, glow if r.uniform() < 0.6 else 0.0)
+
+    def slots(self, win, pitch=13, depth=0.4, margin=20):
+        ix, X, Y, w, h, d = win
+        inside = smoothstep(margin, margin + 3, np.minimum(X, w - X)) * smoothstep(margin, margin + 3, np.minimum(Y, h - Y))
+        self.carve(ix, inside * smoothstep(0.35, 0.55, np.abs(np.mod(Y / pitch, 1.0) - 0.5) * 2), depth)
+
+    def ring(self, win, glow=0.0, depth=0.25):
+        ix, X, Y, w, h, d = win
+        rr = np.hypot(X - w / 2, Y - h / 2)
+        R = min(w, h) * 0.34
+        a = np.arctan2(Y - h / 2, X - w / 2)
+        for k, (frac, wd) in enumerate(((1.0, 5.0), (0.72, 3.0), (0.3, 4.0))):
+            m = 1 - smoothstep(wd * 0.5, wd * 0.5 + 1.5, np.abs(rr - R * frac))
+            m = m * (np.mod(a * 3 / math.pi + k * 0.7, 1.0) > 0.16)
+            self.carve(ix, m, depth, glow if k == 1 else 0.0)
+        spokes = (np.abs(np.mod(a * 6 / math.pi, 1.0) - 0.5) * rr * math.pi / 6 < 1.6) & (rr > R * 0.75) & (rr < R * 0.95)
+        self.carve(ix, spokes.astype(float), depth)
+
+    def inset(self, win, margin=18, depth=0.18):
+        ix, X, Y, w, h, d = win
+        self.carve(ix, smoothstep(margin, margin + 4, d), depth)
+        self.engraved[ix] *= 0.0
+
+
+def aged(p, seed, dark, light, stain, scratches, rough, metal=0.0, chip=0.45, streaks=1.0, crack=1.0, normal=9.0, dirt=None):
+    """Plates after ten thousand years: chipped edges, cracks, soot in the seams, streaks run down from them."""
+    chips = fbm(38, 4, seed)
+    worn = smoothstep(16, 3, p.edge) * smoothstep(-0.05, 0.4, chips)  # broken off along the edges
+    line = np.abs(fbm(5, 5, seed + 1))
+    cracks = (1 - smoothstep(0.004, 0.02, line)) * smoothstep(0.05, 0.35, fbm(4, 3, seed + 2)) * crack
+    pits = smoothstep(0.42, 0.7, fbm(75, 3, seed + 3))
+    h = p.h - chip * worn * 0.5 - 0.3 * cracks - 0.07 * pits + 0.05 * fbm(24, 4, seed + 4) + 0.02 * fbm(200, 2, seed + 5)
+    h = np.clip(unit(h), 0, 1)
+    seam = smoothstep(9, 1, p.edge)
+    soot = np.clip(blur(np.maximum(seam, np.maximum(p.engraved * 0.6, cracks)), 7) * 1.5, 0, 1)
+    # rain: whatever is under a seam is stained, fading downwards
+    run = np.zeros((N, N))
+    src = seam * (0.4 + 0.6 * smoothstep(0.0, 0.5, pnoise(4, seed + 6, px=90)))
+    for k in range(1, 90, 3):
+        run = np.maximum(run, np.roll(src, k, axis=0) * (1 - k / 90))
+    run *= smoothstep(-0.2, 0.5, afbm(3, 60, 3, seed + 7)) * streaks
+    tone = np.clip(0.55 * p.tone + 0.35 * (0.5 + 0.5 * fbm(6, 5, seed + 8)) + 0.15 * fbm(60, 3, seed + 9), 0, 1)
+    c = lerp(np.asarray(dark), np.asarray(light), tone)
+    c = lerp(c, np.asarray(light) * 1.45, np.clip(worn * 0.55 + scratches * smoothstep(0.35, 0.75, fbm(52, 4, seed + 10)), 0, 1) * 0.5)
+    patch = smoothstep(0.1, 0.55, fbm(7, 5, seed + 11))
+    c = lerp(c, np.asarray(stain), np.clip(patch * 0.45 + 0.4 * run, 0, 0.75))
+    c = c * (1 - 0.62 * soot - 0.3 * run * (1 - soot))[..., None]
+    if dirt is not None:
+        fill = smoothstep(0.5, 0.2, h + 0.35 * fbm(6, 4, seed + 12))
+        c = lerp(c, np.asarray(dirt) * (0.8 + 0.4 * unit(fbm(60, 3, seed + 13)))[..., None], fill * 0.9)
+        rough = rough + 0.2 * fill
+    out = finish(c, h, np.clip(rough + 0.18 * soot + 0.12 * patch - 0.1 * worn + 0.08 * fbm(40, 3, seed + 14), 0.12, 1), normal * 2.2, 3.0, 8)
+    out["orm"][..., 2] = np.clip(metal * (1 - 0.7 * patch - 0.6 * soot), 0, 1)
+    out["height"] = h
+    # most of the light has died: what is left flickers along a channel in pieces
+    out["glow"] = p.glow * smoothstep(-0.15, 0.25, fbm(6, 3, seed + 15))
+    return out
+
+
+def set_relic():
+    """Floor of the ancients under the soil: heavy slabs with worn engraving, earth in the joints."""
+    p = Plates(901, (3, 2, 3.4, 1, 2.6), (190, 430), 0.45, 80)
+    ringed = False
+    for plate in p.list:
+        w, h = plate[2:]
+        win = p.base(plate, 3.0, 8.0, 0.2, 20.0 if min(w, h) > 150 else 0.0)
+        if min(w, h) > 200 and not ringed:
+            p.ring(win)
+            ringed = True
+        elif min(w, h) > 90 and p.rng.uniform() < 0.6:
+            p.traces(win, int(min(w, h) / 45), 4.0, 0.2)
+        elif p.rng.uniform() < 0.4:
+            p.inset(win, 20, 0.12)
+    return aged(p, 910, col(0.15, 0.155, 0.158), col(0.32, 0.32, 0.31), col(0.2, 0.195, 0.13), 0.3, 0.72, streaks=0.0,
+                chip=1.0, dirt=col(0.16, 0.14, 0.105))
+
+
+def set_hull():
+    """The walls of the ancients: black fused stone in fitted plates, circuitry cut into it, a few veins alive."""
+    p = Plates(927, (5, 1.1, 3.2, 0.7, 4.2, 1.6), (150, 420), 0.5, 48)
+    for plate in p.list:
+        w, h = plate[2:]
+        win = p.base(plate, 1.2, 3.5, 0.08, 16.0 if min(w, h) > 130 and p.rng.uniform() < 0.4 else 0.0)
+        roll = p.rng.uniform()
+        if min(w, h) > 90:
+            if roll < 0.5:
+                p.traces(win, max(2, int(min(w, h) / 24)), 2.6, 0.24, 1.0)
+            elif roll < 0.72:
+                p.inset(win, 14, 0.16)
+        elif max(w, h) > 90:
+            if roll < 0.35:
+                p.slots(win, 11, 0.35, 12)
+            elif roll < 0.6:
+                p.traces(win, max(1, int(min(w, h) / 30)), 2.4, 0.22, 0.7)
+    return aged(p, 930, col(0.115, 0.12, 0.128), col(0.245, 0.248, 0.25), col(0.2, 0.17, 0.13), 0.35, 0.62)
+
+
+def set_alloy():
+    """Machine metal gone dull: long plates, ribs, rivets, brown corrosion."""
+    p = Plates(941, (4, 1, 2.6, 3.4, 0.8), (260, 620), 0.35, 60)
+    for plate in p.list:
+        win = p.base(plate, 1.6, 3.0, 0.04)
+        ix, X, Y, pw, ph, d = win
+        roll = p.rng.uniform()
+        if min(pw, ph) > 110 and roll < 0.35:
+            p.slots(win, 20, 0.28, 30)
+        elif min(pw, ph) > 110 and roll < 0.7:
+            p.inset(win, 28, 0.12)
+        # rivets along the edges
+        q = 28.0
+        gx, gy = np.mod(X, q) - q / 2, np.mod(Y, q) - q / 2
+        p.h[ix] += 0.12 * (1 - smoothstep(2.5, 4.0, np.hypot(gx, gy))) * (np.abs(d - q / 2) < 5)
+    return aged(p, 950, col(0.18, 0.175, 0.17), col(0.35, 0.34, 0.325), col(0.24, 0.155, 0.095), 0.5, 0.5, 0.7, 0.2, 1.3, 0.0, 7.0)
+
+
+def set_bone():
+    """Weathered bone: smooth swellings, fine cracks along the grain, pitted patches, soil in the hollows."""
+    grain = afbm(8, 34, 4, 960)
+    fiss = (1 - smoothstep(0.0, 0.03, np.abs(afbm(3, 9, 5, 961)))) * smoothstep(0.05, 0.4, fbm(5, 4, 962))
+    f1, _, nid = worley(70, 963)
+    pores = smoothstep(0.45, 0.2, f1) * (nid > 0.35) * smoothstep(0.05, 0.4, fbm(4, 4, 964))
+    h = unit(0.1 * grain + 0.45 * fbm(4, 5, 965) - 0.35 * fiss - 0.3 * pores)
+    c = lerp(col(0.30, 0.28, 0.235), col(0.56, 0.53, 0.46), np.clip(0.5 + 0.5 * fbm(4, 6, 966) + 0.1 * grain, 0, 1))
+    dirt = np.clip(blur(np.maximum(fiss, pores * 0.8), 3) * 1.4 + 0.6 * smoothstep(0.45, 0.2, h), 0, 1)
+    c = lerp(c, col(0.15, 0.13, 0.10), dirt * 0.75)
+    out = finish(c, h, 0.85 + 0.08 * grain, 14.0, 2.5, 6)
+    out["height"] = h
+    return out
+
+
 SETS = [
-    ("grass", set_grass, 4.0, "muted olive meadow seen from above, blades and clumps"),
-    ("moss", set_moss, 3.0, "cushions of moss with pale lichen"),
-    ("straw", set_straw, 4.0, "dry matted grass, straw"),
-    ("mud", set_mud, 3.0, "wet dark soil with glossy films and small stones"),
-    ("sand", set_sand, 4.0, "silt and sand with soft ripples (river beach)"),
+    ("grass", set_grass, 2.6, "black soil under the grass, matted dead and live blades"),
+    ("moss", set_moss, 2.6, "dark cushions of moss, stones"),
+    ("straw", set_straw, 2.6, "dead grass beaten flat"),
+    ("mud", set_mud, 3.0, "wet black earth, stones, films of water"),
+    ("sand", set_sand, 2.4, "grey river gravel in silt"),
     ("rock", set_rock, 8.0, "cold grey layered rock for steep slopes"),
     ("ash", set_ash, 4.0, "scorched earth and ash for craters"),
+    ("relic", set_relic, 6.0, "engraved slabs of the ancients showing through the soil"),
+    ("hull", set_hull, 7.0, "structures: black fused stone plates with circuitry"),
+    ("alloy", set_alloy, 4.0, "structures: corroded machine metal"),
+    ("bone", set_bone, 4.0, "giant bones"),
 ]
+
+
+# Sets whose albedo alpha is the light of the engraving; in the others it is the height, which decides what lies
+# on top where two sets meet.
+GLOWING = ("hull", "alloy")
 
 
 # ---------------------------------------------------------------------------------------------------------
@@ -430,7 +876,7 @@ def water_foam():
 # ---------------------------------------------------------------------------------------------------------
 
 def write_png(path, arr):
-    """8 bit PNG (grey or RGB) with the 'Sub' filter."""
+    """8 bit PNG (grey, RGB or RGBA) with the 'Sub' filter."""
     arr = np.asarray(arr)
     h, w = arr.shape[:2]
     ch = 1 if arr.ndim == 2 else arr.shape[2]
@@ -444,7 +890,7 @@ def write_png(path, arr):
         return c + struct.pack(">I", zlib.crc32(tag + data) & 0xFFFFFFFF)
 
     png = b"\x89PNG\r\n\x1a\n"
-    png += chunk(b"IHDR", struct.pack(">IIBBBBB", w, h, 8, 0 if ch == 1 else 2, 0, 0, 0))
+    png += chunk(b"IHDR", struct.pack(">IIBBBBB", w, h, 8, {1: 0, 3: 2, 4: 6}[ch], 0, 0, 0))
     png += chunk(b"IDAT", zlib.compress(raw, 9))
     png += chunk(b"IEND", b"")
     with open(path, "wb") as fh:
@@ -482,9 +928,12 @@ def main():
     argv = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
     out = "mods/core/level/planet1/textures"
     preview = None
+    only = None
     for i, a in enumerate(argv):
         if a == "--out":
             out = argv[i + 1]
+        elif a == "--only":
+            only = argv[i + 1].split(",")
         elif a == "--preview-dir":
             preview = argv[i + 1]
     os.makedirs(out, exist_ok=True)
@@ -493,17 +942,26 @@ def main():
     manifest = {
         "size": N,
         "convention": {
-            "albedo": "sRGB colour",
+            "albedo": "sRGB colour; alpha: the height (0..1), for hull and alloy the glow of the engraving",
             "normal": "tangent space, OpenGL (+Y, green up the image; Godot's expected convention, no green flip); flat is (128,128,255)",
-            "orm": "linear data: R = ambient occlusion, G = roughness, B = metallic (0)",
+            "orm": "linear data: R = ambient occlusion, G = roughness, B = metallic",
         },
         "sets": {},
         "water": {},
     }
     print("[tex] %-14s %-14s %-14s" % ("file", "seam (across)", "inside (neighbours)"))
     for name, make, tile_m, note in SETS:
+        if only and name not in only:  # keep the files, list the set
+            manifest["sets"][name] = dict({k: "%s_%s.png" % (name, k) for k in ("albedo", "normal", "orm")}, tile_m=tile_m, note=note)
+            continue
         maps = make()
         files = {}
+        extra = maps["glow"] if "glow" in maps and name in GLOWING else maps.get("height")
+        if extra is None:
+            lum = maps["albedo"].mean(axis=-1)
+            extra = unit(blur(lum, 2))
+        # never 0: Godot's importer repaints the colour of fully transparent pixels
+        maps["albedo"] = np.concatenate([maps["albedo"], np.clip(extra, 0.02, 1.0)[..., None]], -1)
         for key in ("albedo", "normal", "orm"):
             fname = "%s_%s.png" % (name, key)
             write_png(os.path.join(out, fname), to8(maps[key]))
@@ -513,30 +971,33 @@ def main():
         manifest["sets"][name] = dict(files, tile_m=tile_m, note=note)
         if preview:
             write_png(os.path.join(preview, "r4_%s.png" % name),
-                      to8(shaded_preview(maps["albedo"], maps["normal"], maps["orm"])))
+                      to8(shaded_preview(maps["albedo"][..., :3], maps["normal"], maps["orm"])))
     for key, periods, seed, strength, tile_m, note in (
             ("normal_large", (2, 9, 44), 811, 60.0, 24.0, "broad slow swell, for the first water normal scroll"),
             ("normal_small", (10, 48, 160), 821, 60.0, 5.0, "fine ripples, for the second scroll")):
-        nm = water_normal(*periods, seed, strength)
         fname = "water_%s.png" % key
+        manifest["water"][key] = {"file": fname, "tile_m": tile_m, "note": note}
+        if only and "water" not in only:
+            continue
+        nm = water_normal(*periods, seed, strength)
         write_png(os.path.join(out, fname), to8(nm))
         across, inside = seam_error(to8(nm) / 255.0)
         print("[tex] %-14s %.4f         %.4f" % (fname, across, inside))
-        manifest["water"][key] = {"file": fname, "tile_m": tile_m, "note": note}
         if preview:
             lit = np.clip(((nm * 2 - 1) * np.array([-0.4, 0.5, 0.77])).sum(axis=-1), 0, 1)
             sky = np.stack([0.16 + 0.6 * lit * 0.5, 0.2 + 0.6 * lit * 0.5, 0.26 + 0.6 * lit * 0.55], axis=-1)
             sky = sky.reshape(N // 2, 2, N // 2, 2, 3).mean(axis=(1, 3))
             write_png(os.path.join(preview, "r4_water_%s.png" % key), to8(np.tile(sky, (3, 3, 1))))
-    foam = water_foam()
-    write_png(os.path.join(out, "water_foam.png"), to8(foam))
-    across, inside = seam_error(to8(foam) / 255.0)
-    print("[tex] %-14s %.4f         %.4f" % ("water_foam.png", across, inside))
     manifest["water"]["foam"] = {"file": "water_foam.png", "tile_m": 6.0,
                                  "note": "grey foam mask (all channels equal), white = foam"}
-    if preview:
-        f = foam.reshape(N // 2, 2, N // 2, 2).mean(axis=(1, 3))
-        write_png(os.path.join(preview, "r4_water_foam.png"), to8(np.tile(f, (3, 3))))
+    if not only or "water" in only:
+        foam = water_foam()
+        write_png(os.path.join(out, "water_foam.png"), to8(foam))
+        across, inside = seam_error(to8(foam) / 255.0)
+        print("[tex] %-14s %.4f         %.4f" % ("water_foam.png", across, inside))
+        if preview:
+            f = foam.reshape(N // 2, 2, N // 2, 2).mean(axis=(1, 3))
+            write_png(os.path.join(preview, "r4_water_foam.png"), to8(np.tile(f, (3, 3))))
     with open(os.path.join(out, "textures.json"), "w") as fh:
         json.dump(manifest, fh, indent=2)
         fh.write("\n")
