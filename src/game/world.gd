@@ -8,6 +8,10 @@ extends Node3D
 
 ## Impacts drawn for one blow at most.
 const MAX_IMPACTS := 6
+## How hard ghost lightning throws an enemy's body back (EnemyView.jolt), and how far past the end the server gave
+## one still counts, metres.
+const BOLT_JOLT := 1.1
+const BOLT_PAST := 0.6
 ## Seconds between "unpause" and the match running again.
 const RESUME_COUNTDOWN := 3.0
 ## How far to the side of the reviver a revived player appears.
@@ -1353,7 +1357,8 @@ func _client_event(e: Array) -> void:
 		"bolt":
 			# The owner drew its own when its hand let go (see the hand bolt in mods/core).
 			if e[1] != me and not is_bot and players.has(e[1]) and _fx_roll([e[3]]):
-				_ghost_lightning(players[e[1]], e[2], e[3])
+				# A little further: the server's bolt ends in the middle of the enemy, who is drawn a bit behind.
+				_ghost_lightning(players[e[1]], e[2], e[3] + (e[2] as Vector3).direction_to(e[3]) * BOLT_PAST)
 		"pickup":
 			if e[1] == me and hud:
 				var def: ItemDef = Content.items.get(e[2])
@@ -1579,10 +1584,11 @@ func fx_bolt(p: Player, reach: float) -> void:
 	if is_bot:
 		return
 	var origin := PlayerMotor.aim_origin(p.position, p.yaw)
-	var end := fx_aim_end(p, reach)
-	if enemy_view:
-		end = enemy_view.ray_end(origin, end)
-	_ghost_lightning(p, origin, end)
+	var hit := _ghost_lightning(p, origin, fx_aim_end(p, reach))
+	# It kicks back, and jars the view when it meets a body.
+	p.kick_camera(Vector3(24.0, -8.0, -10.0))
+	if hit:
+		p.shake = maxf(p.shake, 0.4)
 
 
 ## Client: the local player's weapon leaves the hand, drawn at once, aimed as the server will aim it
@@ -1601,9 +1607,22 @@ func fx_splash(at: Vector3, dir: Vector3) -> GhostSplash:
 	return null if is_bot or not _fx_roll([at]) else GhostSplash.burst(_fx_root, at, dir)
 
 
-## fallback: where it leaves from if the player's model has no hand.
-func _ghost_lightning(p: Player, fallback: Vector3, to: Vector3) -> void:
-	GhostLightning.strike(_fx_root, p.hand_position(fallback), to, p.hand_position.bind(fallback))
+## From `origin`, the player's aim, to `to` or the first enemy drawn before it, which is thrown back. True if there is
+## one. It is drawn from the hand, or from the aim if the player's model has none.
+func _ghost_lightning(p: Player, origin: Vector3, to: Vector3) -> bool:
+	var slot := -1
+	if enemy_view:
+		var hit := enemy_view.ray_hit(origin, to)
+		slot = hit[1]
+		if slot >= 0:
+			to = hit[0]
+			var dir := origin.direction_to(to)
+			enemy_view.jolt(slot, Vector3(dir.x, 0.0, dir.z).normalized(), BOLT_JOLT)
+			if Settings.values.hit_flash:
+				enemy_view.flash(slot)
+	GhostLightning.strike(_fx_root, p.hand_position(origin), to, p.hand_position.bind(origin),
+		enemy_view.radius_of(slot) if slot >= 0 else 0.0)
+	return slot >= 0
 
 
 ## The player drops one copy of an item (from the character sheet).

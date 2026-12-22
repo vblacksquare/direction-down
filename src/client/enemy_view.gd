@@ -403,6 +403,12 @@ func centre_of(slot: int) -> Variant:
 
 ## Where a ray meets the first enemy drawn on it, like EnemyWorld.raycast; `to` if there is none.
 func ray_end(from: Vector3, to: Vector3) -> Vector3:
+	return ray_hit(from, to)[0]
+
+
+## The same with who it is: [where, slot], -1 for nobody.
+func ray_hit(from: Vector3, to: Vector3) -> Array:
+	var met := -1
 	var best := from.distance_to(to)
 	var dir := from.direction_to(to)
 	var now := Time.get_ticks_msec() / 1000.0
@@ -416,7 +422,13 @@ func ray_end(from: Vector3, to: Vector3) -> Vector3:
 		var r := def.radius * 1.2
 		if t >= 0.0 and t < best and d.length_squared() - t * t <= r * r:
 			best = t
-	return from + dir * best
+			met = slot
+	return [from + dir * best, met]
+
+
+## Half the width of the enemy in a slot, metres.
+func radius_of(slot: int) -> float:
+	return _defs[cur[slot][1]].radius
 
 
 ## An enemy took a hit: its hurt clip plays, if its model has one (AnimStates.KEEP_IF_MISSING).
