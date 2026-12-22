@@ -575,6 +575,12 @@ func _water_mat() -> Material:
 	return _water_material
 
 
+## The colour of the murk the surface mirrors from below.
+func show_water(color: Color) -> void:
+	if _water_material is ShaderMaterial:
+		(_water_material as ShaderMaterial).set_shader_parameter("under_color", color)
+
+
 ## True when the shader compiled. Without a renderer (headless) nothing is compiled and it counts as fine; a
 ## shader the real renderer rejected lists no uniforms.
 static func _shader_ok(shader: Shader) -> bool:

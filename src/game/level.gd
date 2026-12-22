@@ -662,6 +662,8 @@ func show_air(p_air: Dictionary, with_sky: bool = true) -> void:
 	if _ramp.gradient.get_color(1) != air.tint:
 		_ramp.gradient.set_color(1, air.tint)
 	_env.volumetric_fog_albedo = air.mist_color
+	if _view:
+		_view.show_water(air.water_color)
 	for m in _curtains:
 		m.set_shader_parameter("color", air.border_color)
 	if _mist_mat:

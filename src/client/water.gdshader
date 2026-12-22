@@ -1,5 +1,5 @@
 shader_type spatial;
-render_mode blend_mix, depth_draw_never, cull_back, diffuse_lambert, specular_schlick_ggx;
+render_mode blend_mix, depth_draw_never, cull_disabled, diffuse_lambert, specular_schlick_ggx;
 // The water of the level: one material for every pond and the river. A murky, bleak surface:
 //  * waves: two scrolling normal maps (broad swell and fine ripples) or, without textures, sine waves; on a
 //    river they run with the current (vertex colour: flow direction and speed), blended between two phases so
@@ -7,11 +7,15 @@ render_mode blend_mix, depth_draw_never, cull_back, diffuse_lambert, specular_sc
 //  * refraction: the bed is read from the screen, bent by the waves (not where something in front of the water
 //    would be picked up), and tinted by how much water the view ray crosses (absorption per colour channel);
 //  * the sky shows in it as a fresnel reflection, a dark mirror at a low angle;
-//  * foam on the shore (from the depth buffer) and on fast water, from a foam mask or stripes.
+//  * foam on the shore (from the depth buffer) and on fast water, from a foam mask or stripes;
+//  * from below (the camera under water, see UnderwaterView) it is a rippling mirror of the murk, and the world above
+//    shows through it, bent, the steeper one looks up.
 
 uniform vec3 shallow_color : source_color = vec3(0.11, 0.16, 0.15);
 uniform vec3 deep_color : source_color = vec3(0.02, 0.035, 0.05);
 uniform vec3 sky_color : source_color = vec3(0.45, 0.52, 0.6);
+// The murk mirrored in the surface from below; LevelAtmosphere's water_color.
+uniform vec3 under_color : source_color = vec3(0.16, 0.3, 0.34);
 uniform vec3 foam_color : source_color = vec3(0.55, 0.6, 0.62);
 // Absorption per metre of water for red, green, blue: the red goes first, the water turns murky green-grey.
 uniform vec3 absorb = vec3(0.7, 0.32, 0.22);
@@ -101,40 +105,57 @@ void fragment() {
 	}
 	NORMAL = normalize((VIEW_MATRIX * vec4(wn, 0.0)).xyz);
 
-	float depth = texture(depth_tex, SCREEN_UV).r;
-	vec3 view_pos = view_space(SCREEN_UV, depth, INV_PROJECTION_MATRIX);
-	float thickness = max(-view_pos.z + VERTEX.z, 0.0);
-
-	// Refraction: bend where the bed is read, but never to something standing in front of the water.
-	vec2 ruv = SCREEN_UV + NORMAL.xy * refract_strength * clamp(thickness * 0.6, 0.0, 1.0);
-	ruv = clamp(ruv, vec2(0.002), vec2(0.998));
-	float depth2 = texture(depth_tex, ruv).r;
-	vec3 view_pos2 = view_space(ruv, depth2, INV_PROJECTION_MATRIX);
-	if (view_pos2.z > VERTEX.z) {
-		ruv = SCREEN_UV;
-	}
-	vec3 scene = textureLod(screen_tex, ruv, 0.0).rgb;
-	vec3 body = mix(shallow_color, deep_color, 1.0 - exp(-thickness * 0.7));
-	vec3 trans = exp(-absorb * thickness);
-	vec3 under = mix(body, scene, trans);
-
-	// Foam at the shore, and a little on fast water.
-	float edge = 1.0 - smoothstep(0.0, foam_width, thickness);
-	float mask;
-	if (use_foam_map) {
-		float f0 = texture(tex_foam, (world_pos.xz - vel * 0.8) / tile_foam).r;
-		float f1 = texture(tex_foam, (world_pos.xz * 1.7 - vel * 1.3) / tile_foam + vec2(0.4, 0.2)).r;
-		mask = smoothstep(0.3, 0.75, f0 * f1 * 1.8);
+	if (!FRONT_FACING) {
+		vec3 ray = normalize(world_pos - CAMERA_POSITION_WORLD);
+		// Real water would mirror everything but a circle overhead; here what stands on the shore stays visible.
+		float window = smoothstep(0.08, 0.6, dot(ray, wn));
+		vec2 bent = clamp(SCREEN_UV + (VIEW_MATRIX * vec4(wn.x, 0.0, wn.z, 0.0)).xy * 0.12, vec2(0.002), vec2(0.998));
+		if (view_space(bent, texture(depth_tex, bent).r, INV_PROJECTION_MATRIX).z > VERTEX.z) {
+			bent = SCREEN_UV;
+		}
+		float glint = smoothstep(0.05, 0.35, length(wn.xz));
+		vec3 mirror = under_color * (0.8 + 1.2 * glint);
+		ALBEDO = vec3(0.0);
+		EMISSION = mix(mirror, textureLod(screen_tex, bent, 0.0).rgb, 0.3 + 0.65 * window);
+		ROUGHNESS = 1.0;
+		SPECULAR = 0.0;
+		ALPHA = 1.0;
 	} else {
-		mask = 0.6 + 0.4 * sin(world_pos.x * 5.0 + world_pos.z * 4.0 + TIME * 2.0 + thickness * 14.0);
-	}
-	float foam = clamp(edge * (0.35 + 0.8 * mask) + speed * 0.25 * mask, 0.0, 1.0);
+		float depth = texture(depth_tex, SCREEN_UV).r;
+		vec3 view_pos = view_space(SCREEN_UV, depth, INV_PROJECTION_MATRIX);
+		float thickness = max(-view_pos.z + VERTEX.z, 0.0);
 
-	float fresnel = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 3.0);
-	ALBEDO = foam_color * foam;
-	EMISSION = under * (1.0 - foam) * (1.0 - fresnel * 0.5) + sky_color * fresnel * 0.4;
-	ALPHA = clamp(max(smoothstep(0.0, 0.15, thickness), foam), 0.0, 1.0);
-	ROUGHNESS = mix(0.04, 0.5, foam);
-	METALLIC = 0.0;
-	SPECULAR = 0.6;
+		// Refraction: bend where the bed is read, but never to something standing in front of the water.
+		vec2 ruv = SCREEN_UV + NORMAL.xy * refract_strength * clamp(thickness * 0.6, 0.0, 1.0);
+		ruv = clamp(ruv, vec2(0.002), vec2(0.998));
+		float depth2 = texture(depth_tex, ruv).r;
+		vec3 view_pos2 = view_space(ruv, depth2, INV_PROJECTION_MATRIX);
+		if (view_pos2.z > VERTEX.z) {
+			ruv = SCREEN_UV;
+		}
+		vec3 scene = textureLod(screen_tex, ruv, 0.0).rgb;
+		vec3 body = mix(shallow_color, deep_color, 1.0 - exp(-thickness * 0.7));
+		vec3 trans = exp(-absorb * thickness);
+		vec3 under = mix(body, scene, trans);
+
+		// Foam at the shore, and a little on fast water.
+		float edge = 1.0 - smoothstep(0.0, foam_width, thickness);
+		float mask;
+		if (use_foam_map) {
+			float f0 = texture(tex_foam, (world_pos.xz - vel * 0.8) / tile_foam).r;
+			float f1 = texture(tex_foam, (world_pos.xz * 1.7 - vel * 1.3) / tile_foam + vec2(0.4, 0.2)).r;
+			mask = smoothstep(0.3, 0.75, f0 * f1 * 1.8);
+		} else {
+			mask = 0.6 + 0.4 * sin(world_pos.x * 5.0 + world_pos.z * 4.0 + TIME * 2.0 + thickness * 14.0);
+		}
+		float foam = clamp(edge * (0.35 + 0.8 * mask) + speed * 0.25 * mask, 0.0, 1.0);
+
+		float fresnel = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 3.0);
+		ALBEDO = foam_color * foam;
+		EMISSION = under * (1.0 - foam) * (1.0 - fresnel * 0.5) + sky_color * fresnel * 0.4;
+		ALPHA = clamp(max(smoothstep(0.0, 0.15, thickness), foam), 0.0, 1.0);
+		ROUGHNESS = mix(0.04, 0.5, foam);
+		METALLIC = 0.0;
+		SPECULAR = 0.6;
+	}
 }

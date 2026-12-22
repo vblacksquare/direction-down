@@ -50,6 +50,9 @@ const DEFAULTS := {
 	"planet_light": Color(0.62, 0.7, 0.78),
 	"planet_land": Color(0.5, 0.48, 0.4),
 	"planet_air": Color(0.5, 0.65, 0.9),
+	# The water seen from inside it: the colour of its murk, and how far one sees in it (2 is twice as far).
+	"water_color": Color(0.16, 0.3, 0.34),
+	"water_clarity": 1.0,
 	# Rocks and structures without a model.
 	"rock_color": Color(0.36, 0.37, 0.4),
 	"structure_color": Color(0.22, 0.23, 0.26),
