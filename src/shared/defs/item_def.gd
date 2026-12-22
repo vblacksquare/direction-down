@@ -16,6 +16,11 @@ var rarity := "white"
 var pack := ""
 ## stat id -> value added per copy.
 var stats: Dictionary = {}
+## Stat id -> value added per copy while the owner's mana is full. The bonus follows the mana in a straight line
+## (mana_share): nothing at `mana_neutral`, a penalty below it. Players only; not for max_health and max_mana.
+var mana_stats: Dictionary = {}
+## The share of max mana (0 to 1) at which `mana_stats` give nothing.
+var mana_neutral := 0.0
 ## Numbers of the item's behaviour: name -> [first copy, each further copy, unit]. The mod's code reads
 ## them with value() and the description shows them through {name} in its text, so both always agree.
 var values: Dictionary = {}
@@ -56,6 +61,8 @@ func _init(d: Dictionary = {}, p_mod_id: String = "") -> void:
 	rarity = str(d.get("rarity", "white"))
 	pack = str(d.get("pack", ""))
 	stats = d.get("stats", {})
+	mana_stats = d.get("mana_stats", {})
+	mana_neutral = clampf(float(d.get("mana_neutral", mana_neutral)), 0.0, 0.99)
 	values = read_values(d.get("values", {}))
 	hidden = bool(d.get("hidden", false))
 	innate = bool(d.get("innate", false))
@@ -68,6 +75,11 @@ func _init(d: Dictionary = {}, p_mod_id: String = "") -> void:
 	particle_color = d.get("particle_color", particle_color)
 	enemy_attacks = d.get("enemy_attacks", [])
 	mod_id = p_mod_id
+
+
+## What part of `mana_stats` the owner gets with this share of his mana left: 1 when full, below 0 under `mana_neutral`.
+func mana_share(full: float) -> float:
+	return (clampf(full, 0.0, 1.0) - mana_neutral) / (1.0 - mana_neutral)
 
 
 ## A behaviour number for this many copies (linear: the first copy's value plus the per-copy step).

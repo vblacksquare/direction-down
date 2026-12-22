@@ -135,6 +135,7 @@ var fx_source := PackedInt64Array()
 var fx_speed := PackedFloat32Array()
 var fx_attack := PackedFloat32Array()
 var fx_armor := PackedFloat32Array()
+var fx_resist := PackedFloat32Array()
 var fx_stun := PackedByteArray()
 var fx_dot_timer := PackedFloat32Array()
 var _fx_n := 0
@@ -251,6 +252,7 @@ func spawn(def_id: String, at: Vector3, item_stacks: Dictionary, hp_mult: float,
 		fx_speed.append(1.0)
 		fx_attack.append(1.0)
 		fx_armor.append(0.0)
+		fx_resist.append(0.0)
 		fx_stun.append(0)
 		fx_dot_timer.append(0.0)
 		has_barrier.append(0)
@@ -942,6 +944,7 @@ func _clear_effects(i: int) -> void:
 	fx_speed[i] = 1.0
 	fx_attack[i] = 1.0
 	fx_armor[i] = 0.0
+	fx_resist[i] = 0.0
 	fx_stun[i] = 0
 	fx_dot_timer[i] = 0.0
 
@@ -977,6 +980,7 @@ func _refresh_effects(i: int) -> void:
 	var move := 0.0
 	var attack := 0.0
 	var armor := 0.0
+	var resist := 0.0
 	var stun := 0
 	for e in _fx_n:
 		if fx_mask[i] & (1 << e) == 0:
@@ -986,6 +990,7 @@ func _refresh_effects(i: int) -> void:
 		move += def.move_speed_pct * n
 		attack += def.attack_speed_pct * n
 		armor += def.armor * n
+		resist += def.physical_resist * fx_power[i * _fx_n + e]
 		if def.stuns:
 			stun = 1
 	fx_speed[i] = clampf(1.0 + move / 100.0, 0.1, 3.0)
@@ -993,6 +998,7 @@ func _refresh_effects(i: int) -> void:
 	attack += float(stats[i].get("attack_speed_pct", 0.0))
 	fx_attack[i] = 0.0 if stun == 1 else clampf(1.0 + attack / 100.0, 0.1, Player.MAX_ATTACK_SPEED)
 	fx_armor[i] = armor
+	fx_resist[i] = resist
 	fx_stun[i] = stun
 
 
@@ -1103,14 +1109,20 @@ func center_of(i: int) -> Vector3:
 
 ## Nearest enemy hit by a ray: [index, distance] or [].
 ## seen: where a player sees each slot (LagCompensation.seen_by), empty for where the enemies are.
-func raycast(origin: Vector3, dir: Vector3, max_dist: float, seen := PackedVector3Array()) -> Array:
+## wide: with nobody right on the ray, one it passes this close to (metres from the body) is hit too.
+func raycast(origin: Vector3, dir: Vector3, max_dist: float, seen := PackedVector3Array(), wide := 0.0) -> Array:
+	var direct := _raycast(origin, dir, max_dist, seen, 0.0)
+	return direct if wide <= 0.0 or not direct.is_empty() else _raycast(origin, dir, max_dist, seen, wide)
+
+
+func _raycast(origin: Vector3, dir: Vector3, max_dist: float, seen: PackedVector3Array, wide: float) -> Array:
 	var best := -1
 	var best_t := max_dist
 	for i in size:
 		if alive[i] == 0:
 			continue
 		var def := defs[etype[i]]
-		var r := def.radius * 1.2
+		var r := def.radius * 1.2 + wide
 		if not seen.is_empty() and seen[i] == LagCompensation.UNSEEN:
 			continue
 		var oc := center_of(i) - origin if seen.is_empty() else seen[i] + Vector3(0.0, def.height * 0.5, 0.0) - origin

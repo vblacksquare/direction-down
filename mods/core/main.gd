@@ -16,7 +16,12 @@ const SPEAR_HIT_MANA := 6.0
 const BOLT_DAMAGE := 40.0
 const BOLT_RANGE := 80.0
 const BOLT_MANA := 8.0
+## Metres beside an enemy at which the bolt still catches it.
+const BOLT_WIDE := 0.4
 const BOLT_COOLDOWN := 0.5
+
+## A hit has to deal more than this to leave a stack of ghostliness.
+const GHOSTLY_MIN_DAMAGE := 1.0
 
 const DASH_SPEED := 30.0
 const DASH_TIME := 0.18
@@ -54,6 +59,7 @@ func _mod_init() -> void:
 	GroundMarkKinds.register(api)
 	# Knife kills restore a bit of mana.
 	api.on("enemy.killed", _on_enemy_killed)
+	api.on("damage.after", _on_damage_after)
 
 
 ## The music, composed by tools/music/compose.py (which has the same tempos and lengths). The run's
@@ -245,6 +251,9 @@ func _register_effects() -> void:
 		"control": true, "stuns": true})
 	api.effect({"id": "armor_break", "sound": "armor_break", "color": Color(0.55, 0.55, 0.65), "priority": 10, "duration": 4.0,
 		"max_stacks": 5, "armor": -4.0})
+	# Left by the spearman's damage (_on_damage_after). The lowest priority: it lasts long and must not hide the others.
+	api.effect({"id": "ghostly", "color": Color(0.35, 0.75, 0.85), "priority": 5, "duration": InnatePack.GHOSTLY_TIME,
+		"max_stacks": InnatePack.GHOSTLY_STACKS, "physical_resist": -InnatePack.GHOSTLY_RESIST})
 
 
 func _register_abilities() -> void:
@@ -301,7 +310,7 @@ func _register_items() -> void:
 
 ## The first one is the default.
 func _register_characters() -> void:
-	api.character({"id": "spearman", "items": {"spear": 1, "ghost_hand": 1}})
+	api.character({"id": "spearman", "items": {"spear": 1, "ghost_hand": 1, "ghost_tide": 1, "ghostliness": 1}})
 	api.character({"id": "cyborg", "color": Color(0.6, 0.5, 1.0), "items": {"shotgun": 1, "heat_ray": 1}})
 	api.character({"id": "archer", "color": Color(0.45, 0.85, 0.65), "items": {"bow": 1, "ghost_hand": 1}})
 
@@ -432,6 +441,16 @@ func _on_enemy_killed(ctx: Dictionary) -> void:
 		world.restore_mana(attacker, KNIFE_KILL_MANA)
 
 
+## The spearman's passives: ghost_tide lets any damage of his, over time too, leave stacks on enemies; ghostliness is
+## what they do, so without it there is nothing to leave.
+func _on_damage_after(ctx: Dictionary) -> void:
+	if ctx.killed or ctx.amount <= GHOSTLY_MIN_DAMAGE or ctx.target.kind != "enemy":
+		return
+	var world: World = ctx.world
+	if world.ref_stacks(ctx.attacker, "ghost_tide") > 0 and world.ref_stacks(ctx.attacker, "ghostliness") > 0:
+		Effects.apply(world, ctx.attacker, ctx.target, "ghostly", -1.0, float(ctx.tags.get("effect_power", 1.0)), 1, "ghostliness")
+
+
 # --- Weapons -----------------------------------------------------------------
 # use: server only (damage). play: clients only (animation, effects), see AbilityDef.play.
 
@@ -474,19 +493,39 @@ func _use_pistol(world: World, caster: Dictionary, _stacks: int) -> void:
 			{"source": "pistol"})
 
 
-## Ghost lightning: it leaves the hand at the cast's release, aimed where the player looks at that moment.
+## Ghost lightning: it leaves the hand at the cast's release, aimed where the player looks at that moment, and runs on
+## from the body it hits.
 func _use_bolt(world: World, caster: Dictionary, _stacks: int) -> void:
 	world.after(CastLayer.RELEASE, func() -> void:
 		if not world.ref_alive(caster):
 			return
 		world.counters.shots += 1
 		var aim := world.ref_aim(caster)
-		var hit := world.shot_ray(caster, aim.origin, aim.dir, BOLT_RANGE)
+		var hit := world.shot_ray(caster, aim.origin, aim.dir, BOLT_RANGE, BOLT_WIDE)
 		world.objects.strike_ray(world.players.get(caster.id), aim.origin, hit.position)
-		world.push_event(["bolt", caster.id, aim.origin, hit.position])
-		if hit.body.kind != "none":
-			Combat.deal(world, caster, hit.body, BOLT_DAMAGE, "magical", 1.0,
-				{"source": "ghost_hand"}))
+		# At the body: the bolt may have passed beside it.
+		var struck: Vector3 = hit.position if hit.body.kind == "none" else world.ref_pos(hit.body)
+		world.push_event(["bolt", caster.id, aim.origin, struck])
+		if hit.body.kind == "none":
+			return
+		var chain := world.chain_targets(struck, InnatePack.CHAIN_REACH, InnatePack.CHAIN_JUMPS,
+			[hit.enemy] if hit.enemy >= 0 else [])
+		Combat.deal(world, caster, hit.body, BOLT_DAMAGE, "magical", 1.0, {"source": "ghost_hand"})
+		_chain_bolt(world, caster, struck, chain))
+
+
+## The bolt on its way through `slots`: half the damage to each, and effects that fade along the chain.
+func _chain_bolt(world: World, caster: Dictionary, from: Vector3, slots: Array[int]) -> void:
+	if slots.is_empty():
+		return
+	var points: Array = [from]
+	for i in slots:
+		points.append(world.enemies.center_of(i))
+	world.push_event(["chain", points])
+	for k in slots.size():
+		Combat.deal(world, caster, {"kind": "enemy", "id": slots[k]}, BOLT_DAMAGE * InnatePack.CHAIN_DAMAGE, "magical", 1.0,
+			{"source": "ghost_hand", "chain": k + 1,
+				"effect_power": lerpf(1.0, InnatePack.CHAIN_EFFECT, float(k + 1) / InnatePack.CHAIN_JUMPS)})
 
 
 func _play_knives(p: Player) -> void:
@@ -506,7 +545,7 @@ func _play_bolt(p: Player) -> void:
 		release.tween_interval(CastLayer.RELEASE)
 		release.tween_callback(func() -> void:
 			if p.alive:
-				p.world.fx_bolt(p, BOLT_RANGE))
+				p.world.fx_bolt(p, BOLT_RANGE, BOLT_WIDE))
 
 
 func _predict_dash(motor: Dictionary, frame: Array, _stats: Dictionary, _stacks: int) -> void:

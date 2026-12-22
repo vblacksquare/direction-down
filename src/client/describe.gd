@@ -96,6 +96,11 @@ static func item(def: ItemDef, stacks: int, with_lore: bool = true) -> String:
 		if stacks > 1:
 			line += " " + t("DESC_PER_COPY") % amount(per_copy, stat.unit, true)
 		lines.append(line)
+	for stat_id: String in def.mana_stats:
+		var stat: StatDef = Content.stats.get(stat_id)
+		if stat:
+			lines.append(t("DESC_FULL_MANA") % [label(stat.name_key, stat_id),
+				amount(float(def.mana_stats[stat_id]) * stacks, stat.unit, true)])
 	var desc := t(def.desc_key)
 	if desc != def.desc_key:
 		lines.append(desc.format(_numbers(def, stacks)))
