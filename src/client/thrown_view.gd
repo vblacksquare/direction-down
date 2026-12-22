@@ -4,6 +4,8 @@ extends Node3D
 ## brings it back. It flies by itself (ProjectileMotion), stays where the server says it stuck, riding the enemy it
 ## stuck in, and comes back butt first into the left hand, wherever that is by then. When it goes back it takes
 ## from the thrower's magazine (WeaponDef), which the owner predicts and the others get with every snapshot.
+## In flight it trails ghostly liquid (GhostTrail), which splashes (World.fx_splash) off every body it goes through and
+## off the one it sticks in.
 ## It also raises the hand for the next one (PlayerAnimator.catch_weapon), be it a fresh one or one coming back.
 
 ## From the polearm's own origin (the left hand's grip) to the blade's point, metres.
@@ -35,12 +37,16 @@ var paused := false
 var _weapons: Array[Weapon] = []
 ## Peer id -> true while the hand is up for the next one.
 var _catching: Dictionary = {}
+## The liquid behind what flies or has just stopped: a trail outlives its flight by a moment.
+var _trails: Array[GhostTrail] = []
 
 
 class Weapon:
 	var player: Player
 	var def: ProjectileDef
 	var node: Node3D
+	var trail: GhostTrail
+	var splash: GhostSplash  # off the body it stuck in
 	var phase := Phase.FLY
 	var pos := Vector3.ZERO  # of the blade's point
 	var vel := Vector3.ZERO
@@ -70,6 +76,10 @@ func launch(p: Player, def: ProjectileDef, from: Vector3, velocity: Vector3) -> 
 	add_child(w.node)
 	w.offset = p.weapon_pose().origin - _place(w, 0.0).origin
 	w.node.global_transform = _place(w, 0.0).translated(w.offset)
+	if not world.is_bot and float(Settings.values.effects_intensity) > 0.0:
+		w.trail = GhostTrail.new()
+		add_child(w.trail)
+		_trails.append(w.trail)
 	_weapons.append(w)
 
 
@@ -94,8 +104,21 @@ func stick(peer: int, at: Vector3, dir: Vector3, body: int, loose: bool) -> void
 		else:
 			w.gen = world.enemy_view.cur[w.slot][0]
 			w.in_body = at - centre
+			w.splash = world.fx_splash(at + _to_skin(w), dir)
+	elif body > 0:
+		world.fx_splash(at - dir * ThrownWeapons.PLAYER_RADIUS, dir)
 	if not loose and w.def.hit_sound != "":
 		Sfx.play_at(w.def.hit_sound, at)
+
+
+## The server: this player's weapon hit a body at `at` (its skin) and flies on along `dir`.
+func pierce(at: Vector3, dir: Vector3) -> void:
+	world.fx_splash(at, dir)
+
+
+## From where the point is in the enemy to where it went in.
+func _to_skin(w: Weapon) -> Vector3:
+	return w.dir * -world.enemy_view.types()[world.enemy_view.cur[w.slot][1]].radius
 
 
 ## The server: a throw drawn already did not happen.
@@ -127,6 +150,10 @@ func _process(delta: float) -> void:
 	for w: Weapon in _weapons.duplicate():
 		if not is_instance_valid(w.player) or not w.player.alive or _advance(w, delta):
 			_remove(w)
+	for trail: GhostTrail in _trails.duplicate():
+		if trail.advance(delta):
+			_trails.erase(trail)
+			trail.queue_free()
 
 
 ## The state of the player's throwing weapon: [WeaponDef, entry of ability_state], or [].
@@ -194,6 +221,8 @@ func _advance(w: Weapon, delta: float) -> bool:
 	if w.phase == Phase.STUCK:
 		shiver = deg_to_rad(SHIVER) * exp(-SHIVER_DECAY * w.since) * sin(TAU * SHIVER_RATE * w.since)
 	w.node.global_transform = _place(w, shiver).translated(w.offset * (1.0 - smoothstep(0.0, JOIN, w.age)))
+	if w.trail and w.phase == Phase.FLY:
+		w.trail.follow(w.node.global_transform, TIP)
 	return false
 
 
@@ -223,6 +252,8 @@ func _ride(w: Weapon, delta: float) -> void:
 		var centre: Variant = world.enemy_view.centre_of(w.slot)
 		if centre != null and world.enemy_view.cur[w.slot][0] == w.gen:
 			w.pos = centre + w.in_body
+			if is_instance_valid(w.splash):
+				w.splash.global_position = w.pos + _to_skin(w)
 			return
 		w.slot = -1
 		w.fell = true

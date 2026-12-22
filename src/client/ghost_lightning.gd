@@ -60,7 +60,7 @@ static func strike(parent: Node3D, from: Vector3, to: Vector3, hand := Callable(
 static func path(to: Vector3) -> PackedVector3Array:
 	var length := to.length()
 	var dir := to / length
-	var side := _across(dir)
+	var side := across(dir)
 	var up := side.cross(dir)
 	var kinks := clampi(ceili(length / KINK), 3, MAX_KINKS)
 	var aside := minf(KINK_ASIDE * maxf(1.0, length / kinks / KINK), length * 0.08)
@@ -95,16 +95,16 @@ func _build(from: Vector3, to: Vector3) -> void:
 	mesh = im
 	im.surface_begin(Mesh.PRIMITIVE_TRIANGLES)
 	var main := path(way)
-	_ribbon(im, main, 0.0, HALF_WIDTH, HALF_WIDTH_END, true)
+	ribbon(im, main, 0.0, HALF_WIDTH, HALF_WIDTH_END, _length)
 	_branches(im, main, way / _length)
 	_jets(im, way, way / _length)
 	im.surface_end()
 	# The shader widens and moves the ribbon.
 	extra_cull_margin = MAX_PULL + 1.0
 
-	_splash = _drop_burst(16, -way / _length + Vector3.UP * 0.6, 70.0, Vector2(2.0, 6.0))
+	_splash = drop_burst(self, 16, -way / _length + Vector3.UP * 0.6, 70.0, Vector2(2.0, 6.0))
 	_splash.position = way
-	_drops = _drop_burst(clampi(roundi(_length * 1.5), 6, 40), Vector3.DOWN, 180.0, Vector2(0.2, 1.1))
+	_drops = drop_burst(self, clampi(roundi(_length * 1.5), 6, 40), Vector3.DOWN, 180.0, Vector2(0.2, 1.1))
 	_drops.emission_shape = CPUParticles3D.EMISSION_SHAPE_POINTS
 	_drops.emission_points = main
 	_process(0.0)
@@ -134,7 +134,7 @@ func _process(delta: float) -> void:
 ## Thin offshoots that leave the bolt forward and end in nothing.
 func _branches(im: ImmediateMesh, main: PackedVector3Array, dir: Vector3) -> void:
 	var count := clampi(roundi(_length / BRANCH_EVERY), 1, MAX_BRANCHES)
-	var side := _across(dir)
+	var side := across(dir)
 	for i in count:
 		var root := main[clampi(roundi((i + randf_range(0.3, 0.9)) / count * (main.size() - 1)), 1, main.size() - 2)]
 		var out := side.rotated(dir, randf() * TAU)
@@ -143,23 +143,25 @@ func _branches(im: ImmediateMesh, main: PackedVector3Array, dir: Vector3) -> voi
 		for k in range(1, 5):
 			var bend := out * (0.55 if k % 2 == 1 else 0.95)
 			points.append(points[-1] + (dir + bend).normalized() * reach * 0.25)
-		_ribbon(im, points, root.dot(dir), HALF_WIDTH * 0.5, 0.0, false)
+		ribbon(im, points, root.dot(dir), HALF_WIDTH * 0.5, 0.0)
 
 
 ## The liquid splashing back and aside from the point it hit.
 func _jets(im: ImmediateMesh, at: Vector3, dir: Vector3) -> void:
-	var side := _across(dir)
+	var side := across(dir)
 	for i in JETS:
 		var out := side.rotated(dir, (i + randf_range(-0.3, 0.3)) * TAU / JETS)
 		var reach := randf_range(0.3, 0.65)
 		var points := PackedVector3Array([at])
 		points.append(at + (out - dir * 0.25) * reach * 0.55)
 		points.append(at + (out - dir * 0.7) * reach)
-		_ribbon(im, points, _length, HALF_WIDTH * 0.9, 0.0, false)
+		ribbon(im, points, _length, HALF_WIDTH * 0.9, 0.0)
 
 
-## A ribbon along points, `along` metres from the hand at its start. main: both its ends are held in place.
-func _ribbon(im: ImmediateMesh, points: PackedVector3Array, along: float, width: float, width_end: float, main: bool) -> void:
+## A ribbon for ghost_lightning.gdshader along points, `along` metres from the hand at its start. distance: for the
+## bolt itself, how far apart its ends are; they are both held in place. 0: only the start is, the end writhes.
+static func ribbon(im: ImmediateMesh, points: PackedVector3Array, along: float, width: float, width_end: float,
+		distance: float = 0.0) -> void:
 	var last := points.size() - 1
 	var corners: Array[Array] = []  # [point, the way it runs, metres from the hand, half width, writhing]
 	for i in last + 1:
@@ -167,10 +169,10 @@ func _ribbon(im: ImmediateMesh, points: PackedVector3Array, along: float, width:
 			along += points[i].distance_to(points[i - 1])
 		var way := (points[mini(i + 1, last)] - points[maxi(i - 1, 0)]).normalized()
 		var t := float(i) / last
-		var free := minf(1.0, 8.0 * t * (1.0 - t)) if main else t
+		var free := minf(1.0, 8.0 * t * (1.0 - t)) if distance > 0.0 else t
 		corners.append([points[i], way, along, lerpf(width, width_end, t), free])
 	# The kinks make the way longer than the distance: measure it in metres of distance, as `front` is.
-	var stretch := _length / along if main else 1.0
+	var stretch := distance / along if distance > 0.0 else 1.0
 	for i in last:
 		for c: Array in [[i, -1.0], [i, 1.0], [i + 1, 1.0], [i, -1.0], [i + 1, 1.0], [i + 1, -1.0]]:
 			var v: Array = corners[c[0]]
@@ -180,12 +182,12 @@ func _ribbon(im: ImmediateMesh, points: PackedVector3Array, along: float, width:
 			im.surface_add_vertex(v[0])
 
 
-static func _across(dir: Vector3) -> Vector3:
+static func across(dir: Vector3) -> Vector3:
 	return dir.cross(Vector3.UP if absf(dir.y) < 0.99 else Vector3.RIGHT).normalized()
 
 
-## Drops of the liquid, thrown once when `emitting` is set.
-func _drop_burst(count: int, dir: Vector3, spread: float, speed: Vector2) -> CPUParticles3D:
+## Drops of the liquid under `parent`, thrown once when `emitting` is set.
+static func drop_burst(parent: Node3D, count: int, dir: Vector3, spread: float, speed: Vector2) -> CPUParticles3D:
 	var p := CPUParticles3D.new()
 	var share := float(Settings.values.effects_intensity) * float(Settings.values.particle_amount) * EffectLoad.level
 	p.emitting = false
@@ -213,5 +215,5 @@ func _drop_burst(count: int, dir: Vector3, spread: float, speed: Vector2) -> CPU
 	drop.material = Palette.unshaded(COLOR)
 	p.mesh = drop
 	p.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	add_child(p)
+	parent.add_child(p)
 	return p
