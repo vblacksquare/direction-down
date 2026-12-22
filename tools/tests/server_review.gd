@@ -1,0 +1,78 @@
+extends Node
+## Where the server's features meet each other and untrusted input, on a real server-side World with the
+## base game. Exits with code 1 if a check fails.
+##
+## Usage: godot --headless --path . --script res://tools/tests/run.gd -- res://tools/tests/server_review.gd
+
+const DT := 1.0 / 60.0
+
+var _world: World
+var _frames := 0
+var _failed := 0
+
+
+func _ready() -> void:
+	Mods.load_all("client")
+	Hooks.on("director.spawn", func(ctx: Dictionary) -> void: ctx.cancel = true)
+	_world = World.new()
+	add_child(_world)
+	_world.setup_server(1)
+	# Ticked by hand.
+	_world.set_physics_process(false)
+
+
+func _physics_process(_delta: float) -> void:
+	_frames += 1
+	if _frames == 3:
+		set_physics_process(false)
+		_run()
+
+
+func _run() -> void:
+	_check_bad_input()
+	print("[test] server_review: %s" % ("ok" if _failed == 0 else "%d failed" % _failed))
+	get_tree().quit(1 if _failed > 0 else 0)
+
+
+## Numbers no game sends must not reach the movement.
+func _check_bad_input() -> void:
+	_fresh_run()
+	var p := _join(1, "A")
+	_tick(30)
+	var bad := [[1, NAN, 0.0], [2, 0.0, INF], [3, -INF, 0.0], [4, [], 0.0], [5, "x", 0.0]]
+	for b: Array in bad:
+		p.receive_input([[b[0], b[1], b[2], 0.0, 0.0, 0, [], 0]])
+	p.receive_input([[6, 0.0, 0.0, NAN, 0.0, 0, [], 0], [7, 0.0, 0.0, 0.0, {}, 0, [], 0],
+		[8, 0.0, 0.0, 0.0, 0.0, NAN, [], 0], [NAN, 0.0, 0.0, 0.0, 0.0, 0, [], 0],
+		[9, 0.0, 0.0, 0.0, 0.0, 0, [], Vector3.ZERO], [10, 0.0, 0.0, 0.0, 0.0, 0, 5, 0], "frame", [11]])
+	_check("broken frames are dropped", p.input_queue.size(), 0)
+	_tick(10)
+	_check("... and the player stays on the map", p.position.is_finite() and p.velocity.is_finite(), true)
+	p.receive_input([[12, 0.0, -1.0, 0.0, 0.0, 0, [], 0]])
+	_check("a proper frame is taken", p.input_queue.size(), 1)
+
+
+# --- Helpers -------------------------------------------------------------------
+
+## A new run with nobody in it.
+func _fresh_run() -> void:
+	for id: int in _world.players.keys():
+		_world._on_peer_left(id, _world.players[id].player_name)
+	_world.paused = false
+	_world._reset_run()
+
+
+func _join(peer: int, pname: String) -> Player:
+	return _world._join_player(peer, pname, "")
+
+
+func _tick(count: int) -> void:
+	for i in count:
+		_world._server_tick(DT)
+
+
+func _check(what: String, got: Variant, want: Variant) -> void:
+	var ok: bool = got == want
+	print("%s %s (got %s, want %s)" % ["  ok  " if ok else "FAILED", what, got, want])
+	if not ok:
+		_failed += 1
