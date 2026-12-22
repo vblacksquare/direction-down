@@ -105,6 +105,10 @@ A dedicated server has no host: it takes them from `server.cfg` and its argument
 {"version": 1, "modpack": [], "settings": {"max_players": 8, "friendly_fire": false, "max_enemies": 300}}
 ```
 
+`"tick_budget_ms"` (default 12; `--tick-budget=MS`, 0 turns it off) is how long a server tick may take on
+average. Over it, the server eases off a level at a time: the director spawns less often and far enemies think
+less often; with room again, both come back. Only the server's start sets it, not the lobby.
+
 The local server listens on every network interface, so friends in the same network connect to the address the
 lobby shows (the system firewall may ask once). It exits after 30 s with nobody connected.
 
@@ -128,6 +132,15 @@ The guardian is half beast, half native machine, and each of its attacks has its
 (`tools/blender/guardian.py`, `guardian_anim.py`):
 
 ![The planet guardian](docs/images/boss.png)
+
+## How enemies find their way
+
+Ground enemies head straight for their player while the way is clear. When a wall, a drop they can't climb or a
+platform is in the way, they follow a path field shared by the whole swarm: one search for each group of nearby
+players and kind of body, not one per enemy. Spiders climb walls (and walk round very tall ones), golems and the
+boss keep to gaps wide enough for them, wisps fly over. `godot --headless --path . --script
+res://tools/tests/run.gd -- res://tools/measure_reach.gd` measures how many enemies reach a player in awkward
+places on real levels.
 
 ## Settings
 
