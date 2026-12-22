@@ -157,7 +157,7 @@ Some registered sounds are never played (barrier, double jump, countdown tick an
 | Join mid-run as a spectator | changed † | joiners in the first minute play, later ones watch (`t/spectator`) |
 | Dead players spectate; `player.died` and `player.revived` hooks | done † | `t/spectator`, `t/revive` |
 | Anyone pauses; auto pause on disconnect; return with items; 3-2-1 | done † | `t/run_rules`, `t/pause_camera` |
-| Host's game crashes: the server stays paused and the host returns | partly † | `t/host_return`; a local server with nobody left exits after 30 s |
+| Host's game crashes: the server stays paused and the host returns | done † | `t/host_return`, `t/local_idle`; a local server left alone exits after 30 s, after 10 min if the last player of a run was lost without a goodbye |
 | Difficulty from the number of players | done † | `t/run_rules` |
 
 ## 15. Mods

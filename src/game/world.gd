@@ -18,8 +18,10 @@ const PEER_TIMEOUT_MIN_MS := 3000
 const PEER_TIMEOUT_MAX_MS := 8000
 const PLAYERS_PER_PACKET := 8
 const EVENTS_PER_PACKET := 16
-## Local server: exit when nobody is connected for this long.
+## Local server: exit when nobody is connected for this long, or for LOCAL_LOST_WAIT if the last player of
+## a run was lost (a crash, a dead line) and may come back.
 const LOCAL_IDLE_EXIT := 30.0
+const LOCAL_LOST_WAIT := 600.0
 ## How often each player gets its own record of the run for its profile, seconds.
 const RECORD_EVERY := 5.0
 ## Enemies appear this far from a living player, metres, and this many spots are tried for one out of sight.
@@ -116,6 +118,7 @@ var _test_effect_timer := 0.0
 var _revive_after := 0.0
 var _dead_time: Dictionary = {}
 var _idle_timer := 0.0
+var _idle_limit := LOCAL_IDLE_EXIT
 ## Test bot (--bot-pause-at=SEC): when it joined, and how long the current pause lasts.
 var _bot_clock := 0.0
 var _bot_paused_for := 0.0
@@ -233,9 +236,8 @@ func _physics_process(delta: float) -> void:
 
 func _server_tick(delta: float) -> void:
 	if Net.has_arg("local"):
-		_idle_timer = 0.0 if not Net.accepted_peers.is_empty() else _idle_timer + delta
-		if _idle_timer > LOCAL_IDLE_EXIT:
-			print("[server] nobody connected for %ds, exiting" % LOCAL_IDLE_EXIT)
+		if _left_alone(delta):
+			print("[server] nobody connected for %ds, exiting" % _idle_limit)
 			get_tree().quit()
 	if lobby and lobby.holds_run():
 		return
@@ -395,10 +397,23 @@ func push_event(e: Array) -> void:
 		events.append(e)
 
 
+## A local server: whether it has been left alone long enough to exit, `delta` later.
+func _left_alone(delta: float) -> bool:
+	_idle_timer = 0.0 if not Net.accepted_peers.is_empty() else _idle_timer + delta
+	return _idle_timer > _idle_limit
+
+
 func _on_peer_left(peer_id: int, pname: String) -> void:
 	ready_peers.erase(peer_id)
 	replicator.forget(peer_id)
 	var p: Player = players.get(peer_id)
+	# How long a local server then waits alone: whoever goes last decides.
+	if Net.left_on_purpose:
+		_idle_limit = LOCAL_IDLE_EXIT
+	else:
+		print("[server] lost the connection to %s" % pname)
+		if p and not run_over:
+			_idle_limit = LOCAL_LOST_WAIT
 	if p:
 		saved_players[pname] = p.save_state()
 		players.erase(peer_id)
