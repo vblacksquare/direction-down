@@ -67,6 +67,8 @@ var effects: Dictionary = {}
 var barrier: Array[float] = [0.0, 0.0, 0.0]
 var barrier_time: Array[float] = [0.0, 0.0, 0.0]
 var _dot_timer := 0.0
+## The stats that follow the mana (ItemDef.mana_stats) as they are without its part: stat id -> value.
+var _mana_free: Dictionary = {}
 
 # Server side.
 var input_queue: Array = []
@@ -166,6 +168,7 @@ func setup(p_world: World, p_peer_id: int, p_name: String, p_local: bool, with_v
 	recompute_stats()
 	hp = stats["max_health"]
 	mana = stats["max_mana"]
+	_follow_mana()
 	if with_visuals:
 		_build_visual()
 		if is_local:
@@ -180,9 +183,32 @@ func recompute_stats() -> void:
 	if old_max > 0.0:
 		hp = clampf(hp + stats["max_health"] - old_max, 1.0, stats["max_health"])
 	mana = minf(mana, stats["max_mana"])
+	_mana_free.clear()
+	for id: String in items:
+		var def: ItemDef = Content.items.get(id)
+		if def:
+			for stat_id: String in def.mana_stats:
+				_mana_free[stat_id] = float(stats.get(stat_id, 0.0))
+	_follow_mana()
 	Abilities.sync(ability_state, items)
 	if accessories:
 		accessories.show_items(items)
+
+
+## Brings the stats that depend on the mana (ItemDef.mana_stats) up to date with it. The server and the predicting
+## client both do it at the start of every input frame, from the same mana.
+func _follow_mana() -> void:
+	if _mana_free.is_empty():
+		return
+	var full := mana / maxf(float(stats["max_mana"]), 0.001)
+	for stat_id: String in _mana_free:
+		var v: float = _mana_free[stat_id]
+		for id: String in items:
+			var def: ItemDef = Content.items.get(id)
+			if def and def.mana_stats.has(stat_id):
+				v += float(def.mana_stats[stat_id]) * int(items[id]) * def.mana_share(full)
+		var stat: StatDef = Content.stats.get(stat_id)
+		stats[stat_id] = clampf(v, stat.min_value, stat.max_value) if stat else v
 
 
 ## Forgets effects, barriers, ability cooldowns and forced movement (new run, respawn).
@@ -374,6 +400,7 @@ func _count_crouch(frame: Array, delta: float) -> void:
 ## frame like cooldowns: the server sometimes runs two frames in one tick to catch up, and per tick the
 ## client would count more mana than the server and predict abilities the server then refuses.
 func _simulate(frame: Array, delta: float) -> Array[String]:
+	_follow_mana()
 	Abilities.recharge(ability_state, delta, attack_speed())
 	var used := Abilities.activate(self, frame)
 	motor["aim_mult"] = Abilities.move_mult(ability_state)
@@ -482,6 +509,13 @@ func armor_from_effects() -> float:
 	return armor
 
 
+func resist_from_effects() -> float:
+	var resist := 0.0
+	for e in effects:
+		resist += Effects.defs()[e].physical_resist * int(effects[e][1])
+	return resist
+
+
 ## Attack rate multiplier from the stat and status effects. Owning client: the same from its copy.
 func attack_speed() -> float:
 	var pct := float(stats.get("attack_speed_pct", 0.0))
@@ -508,6 +542,7 @@ func on_snapshot(s: Array, now: float) -> void:
 		pending_state = s
 	else:
 		mana = s[9]
+		_follow_mana()
 		_take_abilities(s[6])
 		PlayerMotor.unpack_state(motor, s[5])
 		position = s[1]

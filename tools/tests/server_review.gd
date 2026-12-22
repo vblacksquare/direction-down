@@ -95,7 +95,9 @@ func _check_dead_input() -> void:
 ## Players' projectiles (mods) against bodies far bigger than a spider: the guardian and golems.
 func _check_shots_at_big_enemies() -> void:
 	_fresh_run()
-	_join(1, "A")
+	var p := _join(1, "A")
+	p.items.erase("ghost_tide")  # no crits: the damage is compared
+	p.recompute_stats()
 	var at := _world.boss_fight.point() + Vector3(10.0, 0.0, 0.0)
 	_check("a shot at the guardian's chest hits it", _shoot_at("planet_guardian", "fireball", 4.0, at) > 0.0, true)
 	_check("... one over its head does not", _shoot_at("planet_guardian", "fireball", 8.5, at), 0.0)

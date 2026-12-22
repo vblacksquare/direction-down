@@ -135,6 +135,7 @@ var fx_source := PackedInt64Array()
 var fx_speed := PackedFloat32Array()
 var fx_attack := PackedFloat32Array()
 var fx_armor := PackedFloat32Array()
+var fx_resist := PackedFloat32Array()
 var fx_stun := PackedByteArray()
 var fx_dot_timer := PackedFloat32Array()
 var _fx_n := 0
@@ -251,6 +252,7 @@ func spawn(def_id: String, at: Vector3, item_stacks: Dictionary, hp_mult: float,
 		fx_speed.append(1.0)
 		fx_attack.append(1.0)
 		fx_armor.append(0.0)
+		fx_resist.append(0.0)
 		fx_stun.append(0)
 		fx_dot_timer.append(0.0)
 		has_barrier.append(0)
@@ -942,6 +944,7 @@ func _clear_effects(i: int) -> void:
 	fx_speed[i] = 1.0
 	fx_attack[i] = 1.0
 	fx_armor[i] = 0.0
+	fx_resist[i] = 0.0
 	fx_stun[i] = 0
 	fx_dot_timer[i] = 0.0
 
@@ -977,6 +980,7 @@ func _refresh_effects(i: int) -> void:
 	var move := 0.0
 	var attack := 0.0
 	var armor := 0.0
+	var resist := 0.0
 	var stun := 0
 	for e in _fx_n:
 		if fx_mask[i] & (1 << e) == 0:
@@ -986,6 +990,7 @@ func _refresh_effects(i: int) -> void:
 		move += def.move_speed_pct * n
 		attack += def.attack_speed_pct * n
 		armor += def.armor * n
+		resist += def.physical_resist * n
 		if def.stuns:
 			stun = 1
 	fx_speed[i] = clampf(1.0 + move / 100.0, 0.1, 3.0)
@@ -993,6 +998,7 @@ func _refresh_effects(i: int) -> void:
 	attack += float(stats[i].get("attack_speed_pct", 0.0))
 	fx_attack[i] = 0.0 if stun == 1 else clampf(1.0 + attack / 100.0, 0.1, Player.MAX_ATTACK_SPEED)
 	fx_armor[i] = armor
+	fx_resist[i] = resist
 	fx_stun[i] = stun
 
 

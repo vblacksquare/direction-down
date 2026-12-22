@@ -18,6 +18,9 @@ const BOLT_RANGE := 80.0
 const BOLT_MANA := 8.0
 const BOLT_COOLDOWN := 0.5
 
+## A hit has to deal more than this to leave a stack of ghostliness.
+const GHOSTLY_MIN_DAMAGE := 1.0
+
 const DASH_SPEED := 30.0
 const DASH_TIME := 0.18
 const DASH_WINDUP := 0.12  # the push off the right leg before the hero takes off
@@ -50,6 +53,7 @@ func _mod_init() -> void:
 	_register_level()
 	# Knife kills restore a bit of mana.
 	api.on("enemy.killed", _on_enemy_killed)
+	api.on("damage.after", _on_damage_after)
 
 
 ## The music, composed by tools/music/compose.py (which has the same tempos and lengths). The run's
@@ -237,6 +241,9 @@ func _register_effects() -> void:
 		"control": true, "stuns": true})
 	api.effect({"id": "armor_break", "sound": "armor_break", "color": Color(0.55, 0.55, 0.65), "priority": 10, "duration": 4.0,
 		"max_stacks": 5, "armor": -4.0})
+	# Left by the spearman's damage (_on_damage_after). The lowest priority: it lasts long and must not hide the others.
+	api.effect({"id": "ghostly", "color": Color(0.35, 0.75, 0.85), "priority": 5, "duration": InnatePack.GHOSTLY_TIME,
+		"max_stacks": InnatePack.GHOSTLY_STACKS, "physical_resist": -InnatePack.GHOSTLY_RESIST})
 
 
 func _register_abilities() -> void:
@@ -293,7 +300,7 @@ func _register_items() -> void:
 
 ## The first one is the default.
 func _register_characters() -> void:
-	api.character({"id": "spearman", "items": {"spear": 1, "ghost_hand": 1}})
+	api.character({"id": "spearman", "items": {"spear": 1, "ghost_hand": 1, "ghost_tide": 1, "ghostliness": 1}})
 	api.character({"id": "cyborg", "color": Color(0.6, 0.5, 1.0), "items": {"shotgun": 1, "heat_ray": 1}})
 	api.character({"id": "archer", "color": Color(0.45, 0.85, 0.65), "items": {"bow": 1, "ghost_hand": 1}})
 
@@ -417,6 +424,16 @@ func _on_enemy_killed(ctx: Dictionary) -> void:
 	if attacker.kind == "player":
 		var world: World = ctx.world
 		world.restore_mana(attacker, KNIFE_KILL_MANA)
+
+
+## The spearman's passives: ghost_tide lets any damage of his, over time too, leave stacks on enemies; ghostliness is
+## what they do, so without it there is nothing to leave.
+func _on_damage_after(ctx: Dictionary) -> void:
+	if ctx.killed or ctx.amount <= GHOSTLY_MIN_DAMAGE or ctx.target.kind != "enemy":
+		return
+	var world: World = ctx.world
+	if world.ref_stacks(ctx.attacker, "ghost_tide") > 0 and world.ref_stacks(ctx.attacker, "ghostliness") > 0:
+		Effects.apply(world, ctx.attacker, ctx.target, "ghostly", -1.0, 1.0, 1, "ghostliness")
 
 
 # --- Weapons -----------------------------------------------------------------

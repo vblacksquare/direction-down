@@ -161,7 +161,7 @@ never checked. Private repositories are not supported.
 | `api.stat({...})` | Stat: `id`, `default`, `min`, `max`, `percent`, `unit`, `flag` |
 | `api.rarity({...})` | Rarity: `id` (its name is `RARITY_<ID>` in `lang/ru.json`), `color`, `weight` (how often enemies get its items; chests have their own weights), `pickup_sound` |
 | `api.pack({...})` | Pack of cards: `id`, `weight` (its chance against the other packs in a chest, default 100; 0: never), `color` (its accent in the item browser); its name is `PACK_<ID>` in `lang/ru.json`, a description `PACK_<ID>_DESC` is optional. Core has `base`, the cards that only raise stats (`mods/core/base_pack.gd`), and `innate`, what characters start with (`mods/core/innate_pack.gd`). Every pack with items gets a page in the item browser (hook `items.page`) |
-| `api.item({...})` | Item (a card): `id`, `pack` (id of the pack it belongs to; without one neither chests nor the director give it, which is right only for the own items of elites and bosses, made `hidden`), `rarity`, `stats` (value per copy), `values` (numbers of its behaviour), `enemy_allowed`, `chest_allowed`, `droppable` (see Passing items), `ability` (id of the ability it grants), `enemy_attacks` (attacks an enemy carrying it uses, see Bosses), `hidden`, `innate` (see Movement), `mounts`, `particles`, `particle_color` (see [Accessories](#accessories)) |
+| `api.item({...})` | Item (a card): `id`, `pack` (id of the pack it belongs to; without one neither chests nor the director give it, which is right only for the own items of elites and bosses, made `hidden`), `rarity`, `stats` (value per copy), `mana_stats` and `mana_neutral` (see [Stats and item texts](#stats-and-item-texts)), `values` (numbers of its behaviour), `enemy_allowed`, `chest_allowed`, `droppable` (see Passing items), `ability` (id of the ability it grants), `enemy_attacks` (attacks an enemy carrying it uses, see Bosses), `hidden`, `innate` (see Movement), `mounts`, `particles`, `particle_color` (see [Accessories](#accessories)) |
 | `api.enemy({...})` | Enemy: `id`, `health`, `speed`, `damage`, `attack_range`, `attack_cooldown`, `radius`, `height`, `cost`, `gold`, `min_difficulty`, `weight`, `color`, `control_resist`, `model` (.glb; an animated one times the attack, see `tools/blender/ANIMATION.md`); ranged: `projectile`, `preferred_range`, `spread` (degrees); flying: `fly_height`; climbing walls of any height and over other enemies (a pressing horde piles up, riders move with what they stand on): `climbs`; leaping onto ledges and onto enemies in the way, then running over their backs: `jump_height` (metres); sounds: `attack_sound`, `death_sound`; how its body goes: `death`, `death_view`, see [Enemy deaths](#enemy-deaths); a boss: `boss`, see Bosses; its own mind: `behavior`, see [Enemy behaviour](#enemy-behaviour) |
 | `api.enemy_attack({...})` | Telegraphed attack of an enemy, see Bosses |
 | `api.attack_shape({...})` | A new shape for them: `id`, `outline`, `aim`, `strike`, `draw`, see Bosses |
@@ -209,6 +209,15 @@ more try (10% becomes 19%), a fraction counts in part. Roll the chances of your 
 A stat is named by `STAT_<ID>`. `percent: true` shows it with `%`; `unit` puts another suffix after the
 number (a translation key such as `UNIT_PER_SECOND`, `UNIT_METRES_PER_SECOND`, `UNIT_SECONDS`, or plain
 text); `flag: true` shows "yes" / "no" instead of a number and leaves the stat out of item texts.
+
+An item's `mana_stats` add to a player's stats by how full the mana is: the whole value (per copy) when it is full,
+nothing at `mana_neutral` (a share of max mana, 0 by default), and below that a penalty on the same straight line. The
+client predicts with them. They are added after `stats.compute`; `max_health` and `max_mana` do not belong there.
+
+```gdscript
+api.item({"id": "my_focus", "rarity": "green", "mana_stats": {"move_speed_pct": 20.0}, "mana_neutral": 0.5})
+# full mana: +20%, half: 0, empty: -20%
+```
 
 Hold Tab in the game for the character sheet: every stat, every item with its full description for the
 copies held, every ability. Item descriptions are built from data:
@@ -483,6 +492,7 @@ api.effect({"id": "frostbite", "color": Color(0.6, 0.9, 1.0), "duration": 4.0, "
 | `damage_per_second`, `damage_type` | Damage over time, ticked twice a second |
 | `move_speed_pct`, `attack_speed_pct` | Negative slows down |
 | `armor` | Added armor; negative breaks it |
+| `physical_resist` | Percentage points of physical damage blocked on top of armor; negative makes even a body without armor take more |
 | `stuns` | No movement, attacks or abilities |
 | `sound` | Sound id played where the effect takes hold of a body |
 | `color`, `priority` | Tint of an affected enemy; the highest priority wins |
@@ -497,7 +507,7 @@ Effects.stacks(world, target, "frostbite")
 
 `power` multiplies damage over time; `item` is the id of the item behind the effect, which the end screen
 credits with that damage. Base effects: `burn`, `poison`, `bleed`, `slow`, `freeze`,
-`stun`, `armor_break`. At most 63 effects can be registered.
+`stun`, `armor_break`, `ghostly`. At most 63 effects can be registered.
 
 ## Movement
 

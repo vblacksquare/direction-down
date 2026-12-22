@@ -33,17 +33,24 @@ func _physics_process(_delta: float) -> void:
 	if _frames != 3:
 		return
 	_check_uneven_ticks()
+	_clear()
+	_check_uneven_ticks({"ghost_tide": 1})
+	_clear()
 	_check_end_screen()
 	print("[test] prediction: %s" % ("ok" if _failed == 0 else "%d failed" % _failed))
 	get_tree().quit(1 if _failed > 0 else 0)
 
 
-func _check_uneven_ticks() -> void:
+## extra: items on top of the usual ones; with ghost_tide the speed follows the mana (ItemDef.mana_stats).
+func _check_uneven_ticks(extra: Dictionary = {}) -> void:
 	var at := Vector3(10.0, 0.0, 10.0)
 	at.y = _world.level.height_at(at.x, at.z) + 0.1
 	# Players don't collide with each other, so both can stand on the same spot.
 	var server := _player(1, at)
 	var client := _player(2, at)
+	for p: Player in [server, client]:
+		p.items.merge(extra)
+		p.recompute_stats()
 	var frames := _make_frames()
 
 	var rng := RandomNumberGenerator.new()
@@ -73,6 +80,10 @@ func _check_uneven_ticks() -> void:
 	_check("both have the same charges", client.ability_state, server.ability_state)
 	_check("both are at the same place", client.position.distance_to(server.position), 0.0, 0.0001)
 	_check("both are in the same movement state", PlayerMotor.pack_state(client.motor), PlayerMotor.pack_state(server.motor))
+	if not extra.is_empty():
+		_check("the bonus followed the mana", is_equal_approx(server.stats.move_speed_pct, 25.0), false)
+		_check("... on both alike", client.stats.move_speed_pct, server.stats.move_speed_pct, 0.0001)
+		return
 	_check("the server slid in some frames", server_slid > 30, true)
 	print("         %d frames in %d ticks, %d of them double; %d dashes, %d frames sliding; mana %.3f" % [
 		FRAMES, ticks, double_ticks, _world.counters.abilities.get("dash", 0), server_slid, server.mana])
@@ -89,10 +100,13 @@ class ClientWorld extends World:
 		return null
 
 
-func _check_end_screen() -> void:
+func _clear() -> void:
 	for p: Player in _world.players.values():
-		p.queue_free()
+		p.free()
 	_world.players.clear()
+
+
+func _check_end_screen() -> void:
 	Hooks.on("director.spawn", func(ctx: Dictionary) -> void: ctx.cancel = true)
 	seed(5)
 	# Somebody who has not voted yet: the end screen lasts its whole timeout.

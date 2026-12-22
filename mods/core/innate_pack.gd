@@ -7,6 +7,14 @@ const PACK := "innate"
 const RARITY := "innate"
 const COLOR := Color(0.45, 0.7, 1.0)
 
+## The spearman's ghostliness: percentage points of physical resistance an enemy loses per stack, the most stacks,
+## and how long they last, seconds.
+const GHOSTLY_RESIST := 10.0
+const GHOSTLY_STACKS := 3
+const GHOSTLY_TIME := 20.0
+## The share of his mana below which ghost_tide turns into a penalty.
+const TIDE_NEUTRAL := 0.3
+
 var api: ModApi
 
 
@@ -26,6 +34,11 @@ func register(dash_distance: float) -> void:
 	_skill({"id": "skill_dash", "ability": "dash", "values": {"distance": [dash_distance, 0.0, "UNIT_METRES"]}})
 	_weapon("spear", "spear_throw")
 	_weapon("ghost_hand", "hand_bolt")
+	_passive({"id": "ghost_tide", "mana_neutral": TIDE_NEUTRAL,
+		"mana_stats": {"move_speed_pct": 25.0, "attack_speed_pct": 25.0, "crit_chance": 30.0},
+		"values": {"neutral": [TIDE_NEUTRAL * 100.0, 0.0, "%"]}})
+	_passive({"id": "ghostliness", "values": {"resist": [GHOSTLY_RESIST, 0.0, "%"], "stacks": GHOSTLY_STACKS,
+		"time": [GHOSTLY_TIME, 0.0, "UNIT_SECONDS"]}})
 	_weapon("shotgun", "shotgun_blast")
 	_weapon("bow", "bow_shot")
 	_weapon("heat_ray", "heat_beam")
@@ -36,6 +49,12 @@ func register(dash_distance: float) -> void:
 
 func _skill(d: Dictionary) -> void:
 	d.merge({"pack": PACK, "rarity": RARITY, "hidden": true, "innate": true})
+	api.item(d)
+
+
+## Works by itself, for the characters that name it.
+func _passive(d: Dictionary) -> void:
+	d.merge({"pack": PACK, "rarity": RARITY, "hidden": true})
 	api.item(d)
 
 
