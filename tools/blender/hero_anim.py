@@ -233,12 +233,13 @@ class Poser:
     def _rest_head(self, name):
         return self.rest[name].translation
 
-    def _bend(self, upper, lower, end, s, target, pole):
+    def _bend(self, upper, lower, end, s, target, pole, slack=0.002):
         """Two-bone IK: where the middle joint and the end are for a limb starting at s, reaching for
-        target, bent toward the direction pole. Returns (joint, end, hinge axis)."""
+        target, bent toward the direction pole. A limb asked for more than it reaches stops `slack` short
+        of straight. Returns (joint, end, hinge axis)."""
         a, b = self.length[upper], self.length[lower]
         n = target - s
-        dist = max(abs(a - b) + 0.01, min(a + b - 0.002, n.length))
+        dist = max(abs(a - b) + 0.01, min(a + b - slack, n.length))
         n.normalize()
         p = (pole - n * pole.dot(n)).normalized()
         x = (a * a - b * b + dist * dist) / (2 * dist)
@@ -267,9 +268,9 @@ class Poser:
             r = Matrix.Rotation(angle, 3, turn.axis) if angle > 1e-4 else Matrix.Identity(3)
             mats[name] = _at(r @ m.to_3x3(), m.translation)
 
-    def _arm_joints(self, mats, side, wrist, pole):
+    def _arm_joints(self, mats, side, wrist, pole, slack=0.002):
         s = self._place(mats, "upper_arm." + side).translation
-        return (s,) + self._bend("upper_arm." + side, "forearm." + side, "hand." + side, s, wrist, pole)
+        return (s,) + self._bend("upper_arm." + side, "forearm." + side, "hand." + side, s, wrist, pole, slack)
 
     def _set_arm(self, mats, side, s, elbow, wrist, hinge, hand_rot):
         """Poses upper arm, forearm and hand; the forearm takes half of the hand's twist, so the wrist
@@ -342,6 +343,10 @@ class Poser:
                                                  a.to_quaternion().slerp(b.to_quaternion(), release), None)
         else:
             self._free_arm(mats, p)
+        if p.get("ghost.on", 0.0) > 0.0 and not p.get("board"):
+            p = self._ghost_hand(mats, p)
+        if p.get("brace.L", 0.0) > 0.5:
+            p = self._on_chest(mats, p, "L")
         for side in ("L", "R"):  # an arm made to reach while the polearm is somewhere else
             k = p.get("point." + side, 0.0)
             if k > 0.0 and not p.get("board") and not (side == "R" and p.get("cast.R")):
@@ -457,6 +462,43 @@ class Poser:
         hinge = upper.cross(fore).normalized()
         self._set_arm(mats, "R", s, elbow, wrist, hinge, None)
 
+    def _on_chest(self, mats, p, side):
+        """The frame with the reach of `side`'s arm (wrist, fingers, palm) taken as given in the rest pose and
+        carried along with the chest, so a fist held at the hip stays there as the torso twists and leans."""
+        chest = mats["chest"]
+        turn = chest.to_3x3() @ self.rest["chest"].to_3x3().inverted()
+        pivot = self.rest["chest"].translation
+        return dict(p, **{"wrist." + side: chest.translation + turn @ (p["wrist." + side] - pivot),
+                          "fingers." + side: turn @ p["fingers." + side], "palm." + side: turn @ p["palm." + side]})
+
+    def _ghost_hand(self, mats, p):
+        """The ghost hand out on the line of the right arm: `ghost` says where, as (yaw degrees to the left
+        of forward, elevation, metres from the real shoulder). The real arm is held out along that line as
+        far as it goes, so it is straight (the hand pulled in closer than the arm reaches bends it), the
+        palm to the ghost hand as when the bolt is thrown; the polearm's rear-hand point is the ghost hand.
+        Taken from where the torso is, not from where the hero stood in the rest pose. `ghost.on` blends
+        what this decides with what the frame itself says (wrist.R, fingers.R, palm.R, free.grip). Returns
+        the frame with those replaced."""
+        on = min(1.0, p["ghost.on"])
+        yaw, elev, dist = math.radians(p["ghost"][0]), math.radians(p["ghost"][1]), p["ghost"][2]
+        toward = Vector((-math.sin(yaw) * math.cos(elev), math.cos(yaw) * math.cos(elev), math.sin(elev)))
+        reach = self.length["upper_arm.R"] + self.length["forearm.R"]
+        stretch = min(reach + 0.01, dist - 0.15)  # a little more than it reaches: straight, not just near
+        scratch = dict(mats)
+        scratch["shoulder.R"] = self._place(scratch, "shoulder.R")
+        for _ in range(4):  # the collarbone lifts toward what the arm stretches for: that moves the shoulder
+            s = self._place(scratch, "upper_arm.R").translation
+            self._shoulder(scratch, "R", s + toward * stretch)
+        s = self._place(scratch, "upper_arm.R").translation
+        hand = s + toward * dist
+        fingers = (toward + Vector((0.0, 0.0, 0.6))).normalized()
+        palm = (toward - fingers * toward.dot(fingers)).normalized()
+        aim = p["free.aim"].normalized()
+        return dict(p, **{"wrist.R": p["wrist.R"].lerp(s + toward * stretch, on),
+                          "fingers.R": p["fingers.R"].lerp(fingers, on), "palm.R": p["palm.R"].lerp(palm, on),
+                          "open.R": p["open.R"] + (0.8 - p["open.R"]) * on,
+                          "free.grip": p["free.grip"].lerp(hand + aim * self.stance.gap, on)})
+
     def _point(self, mats, p, side, k):
         """The arm `k` of the way from what it was doing (on the shaft, or swinging free) to reaching as
         _reach says; the fingers open by k of what the reach asks."""
@@ -477,7 +519,8 @@ class Poser:
         asked, the fist opening (open.L/R 1: the fingers straight)."""
         down, palm = self.stance.hand[side]
         self._shoulder(mats, side, p["wrist." + side])
-        s, elbow, wrist, hinge = self._arm_joints(mats, side, p["wrist." + side], p["elbow." + side])
+        slack = 0.000001 if p.get("ghost.on", 0.0) > 0.0 and side == "R" else 0.002  # dead straight for the ghost hand
+        s, elbow, wrist, hinge = self._arm_joints(mats, side, p["wrist." + side], p["elbow." + side], slack)
         turn = _basis_of(p["palm." + side], p["fingers." + side]) @ _basis_of(palm, down).transposed()
         self._set_arm(mats, side, s, elbow, wrist, hinge, turn @ self.rest["hand." + side].to_3x3())
         for name in self.order:
@@ -530,6 +573,9 @@ def neutral(stance):
         "open.L": 0.0,
         "wrist.R": Vector((0.3, 0.2, 1.2)), "fingers.R": Vector((0.0, 0.6, 0.8)), "palm.R": Vector((-1.0, 0.0, 0.0)),
         "open.R": 0.0,
+        "brace.L": 0.0,  # 1: wrist.L, fingers.L and palm.L are in the rest pose's space, carried by the chest
+        "ghost.on": 0.0,  # 1: the ghost hand holds the polearm out on the line of the straight right arm:
+        "ghost": (0.0, 0.0, 1.0),  # (yaw to the left, elevation, metres from the shoulder), see _ghost_hand
         "hold.R": True,  # the rear hand on the shaft; else it swings free:
         "arm.R": (0.0, 10.0, 60.0),  # swing (forward +), held out, elbow bend
         "elbow.L": Vector((-1.0, -0.25, -0.65)),  # the way each elbow points
@@ -584,6 +630,64 @@ def keyed(keys, t, base):
         if t <= t1:
             return mix(a, b, EASE[ease]((t - t0) / (t1 - t0)))
     return frames[-1][1]
+
+
+FLOW_ORIENTED = ("aim", "edge", "free.aim", "free.edge")
+FLOW_UNIT = ("free", "point.L", "point.R", "ghost.on", "brace.L", "release", "open.L", "open.R")
+
+
+def _hermite(v0, v1, m0, m1, u, h):
+    u2, u3 = u * u, u * u * u
+    return ((2 * u3 - 3 * u2 + 1) * v0 + (u3 - 2 * u2 + u) * h * m0 +
+            (-2 * u3 + 3 * u2) * v1 + (u3 - u2) * h * m1)
+
+
+def _comb(fn, *vals):
+    """fn applied to the numbers inside parameter values of one shape (a number, or a tuple or vector of them,
+    nested)."""
+    first = vals[0]
+    if isinstance(first, tuple):
+        return tuple(_comb(fn, *xs) for xs in zip(*vals))
+    if isinstance(first, Vector):
+        return Vector(tuple(_comb(fn, *xs) for xs in zip(*vals)))
+    return fn(*vals)
+
+
+def flowing(keys, t, base):
+    """Like keyed(), but one smooth curve through the keys instead of an ease between each pair: the speed
+    carries over a key (so nothing stops and starts at every key, as a thrown or swung weight does not),
+    except at a key marked "stop", and at the first and last, where it is zero. keys: [(time, {changes}) or
+    (time, {changes}, "stop")]."""
+    frames = [(k[0], dict(base, **k[1]), len(k) > 2 and k[2] == "stop") for k in keys]
+    if t <= frames[0][0]:
+        return frames[0][1]
+    if t >= frames[-1][0]:
+        return frames[-1][1]
+    i = next(j for j in range(len(frames) - 1) if t <= frames[j + 1][0])
+    (t0, a, _), (t1, b, _) = frames[i], frames[i + 1]
+    h = t1 - t0
+    u = (t - t0) / h
+
+    def slope(j, name):
+        """The curve's slope through key j (zero at a stop and at the ends)."""
+        if j <= 0 or j >= len(frames) - 1 or frames[j][2]:
+            return _comb(lambda x: 0.0, frames[j][1][name])
+        (ta, fa), (tb, fb) = frames[j - 1][:2], frames[j + 1][:2]
+        return _comb(lambda x, y: (y - x) / (tb - ta), fa[name], fb[name])
+
+    out = {}
+    for k, va in a.items():
+        if isinstance(va, bool):
+            out[k] = va if u < 0.5 else b[k]
+        else:
+            m0, m1 = slope(i, k), slope(i + 1, k)
+            out[k] = _comb(lambda v0, v1, s0, s1: _hermite(v0, v1, s0, s1, u, h), va, b[k], m0, m1)
+    for k in FLOW_UNIT:
+        out[k] = max(0.0, min(1.0, out[k]))
+    for aim, edge in (("aim", "edge"), ("free.aim", "free.edge")):  # turned vectors stay a frame
+        out[aim] = out[aim].normalized()
+        out[edge] = _basis_of(out[edge], out[aim]).col[0].copy()
+    return out
 
 
 # ---------------------------------------------------------------- steps
@@ -872,9 +976,11 @@ def swing_a(stance, t, length):
     top = _sweep(-70.0, -135.0, 40.0, 0.40, 1.3, lean=12.0, moving=m)
     catch = _low(-1, 1.0)  # turned over: the edge now leads to the left
     ready = dict(catch, grip=catch["grip"] + Vector((0.0, 0.0, 0.25)))
+    # thrown up from the top of the sweep, turning over, and coming down into the hands (no jump at the catch)
+    mid = mix(dict(top, **_flying(top)), dict(ready, **_flying(ready)), 0.5)
     flight = [(0.0, {}), (0.03, {"free": 1.0, **_flying(top, Vector((0.05, 0.1, 0.3)), 6.0, 120.0)}),
-              (0.07, {"free": 1.0, **_flying(top, Vector((0.1, 0.25, 0.6)), -10.0, 270.0)}),
-              (0.11, {"free": 1.0, **_flying(top, Vector((0.1, 0.2, 0.2)), -35.0, 420.0)})]
+              (0.07, {"free": 1.0, **_flying(mid, Vector((0.1, 0.2, 0.45)), -10.0, 270.0)}),
+              (0.11, {"free": 1.0, **_flying(catch, Vector((0.03, 0.05, 0.12)), -6.0, 380.0)})]
     keys = [(0.0, _low(1, m)),
             (0.07, _sweep(75.0, 155.0, -13.0, 0.32, 0.82, lean=6.0, slide=0.26, moving=m), "both"),
             (0.105, _sweep(25.0, 60.0, -10.0, 0.52, 0.86, lean=16.0, moving=m), "in"),
@@ -903,84 +1009,91 @@ def swing_b(stance, t, length):
     return keyed(keys, t, neutral(stance))
 
 
-SWING_C_TIME = 0.6  # the third blow takes longer: the ghost hand has to take the polearm out and bring it back
-SWING_C_HIT = 0.2  # when its blade passes in front of the hero
+SWING_C_TIME = 21 / FPS  # the third blow, 0.7 s: played at its own pace (SwingLayer does not speed it up)
+SWING_C_HIT = 9.5 / FPS  # when its blade crosses in front of the hero
+GHOST_FAR = 1.5  # the ghost hand's farthest from the real shoulder, metres: well over a metre ahead of the chest
 
 
-def _swept_by_ghost(stance, hand, yaw, elev, edge_forward=False):
-    """The polearm flying free, gripped by the ghost hand at `hand` (the spot of the shaft where the rear hand
-    holds it): the shaft `yaw` degrees to the left of forward and `elev` up, the edge leading to the left (or,
-    for a shaft lying across, facing forward)."""
+def _across(yaw, elev=0.0, roll=0.0):
+    """The polearm flying free, lying `yaw` degrees to the left of forward and `elev` up, the edge leading
+    toward where it is swept (to the right, forward while it still points left), turned about the shaft by
+    `roll` degrees: 180 is the edge where strike 2 leaves it, and it comes round as the polearm flies out.
+    Where it is held is the ghost hand's business (see Poser._ghost_hand)."""
     psi, e = math.radians(yaw), math.radians(elev)
     aim = Vector((-math.sin(psi) * math.cos(e), math.cos(psi) * math.cos(e), math.sin(e)))
-    edge = Vector((-math.cos(psi), -math.sin(psi), 0.0)) * (-1.0 if edge_forward else 1.0)
-    return {"free": 1.0, "free.grip": hand + aim * stance.gap, "free.aim": aim, "free.edge": edge}
+    edge = Matrix.Rotation(math.radians(roll), 3, aim) @ Vector((math.cos(psi), math.sin(psi), 0.0))
+    return {"free": 1.0, "free.aim": aim, "free.edge": edge}
 
 
-SHOULDER_R = Vector((0.235, -0.06, 1.35))
-ARM_REACH = 0.42  # the right arm straight: shoulder to wrist
-GHOST_FLIGHT = 0.6  # how far beyond the straight arm the ghost hand flies with the polearm, metres
+# The left hand's part in the third blow: a fist at the hip, held to the chest (it goes where the torso goes),
+# hauling against the ghost hand as on a rope: drawn back as the blow lands, then forward again to take the
+# polearm when it comes home. Given as where the wrist is in the rest pose.
+def _fist(x, y, z, point=1.0):
+    return {"point.L": point, "brace.L": 1.0, "wrist.L": Vector((x, y, z)), "fingers.L": Vector((0.0, 0.6, -0.8)),
+            "palm.L": Vector((1.0, 0.0, 0.0)), "open.L": 0.0}
 
 
-def _arm_hand(yaw, reach, lift=0.03):
-    """Where the ghost hand is when the right arm points `yaw` degrees to the left of forward and the hand
-    is `reach` metres from the shoulder: out in front of the real palm, which points at it from a straight arm
-    as when the bolt is thrown."""
-    psi = math.radians(yaw)
-    return SHOULDER_R + Vector((-math.sin(psi), math.cos(psi), lift)).normalized() * reach
-
-
-def _puppeteer(hand):
-    """The real right hand steers the ghost one, held out straight toward it as for the bolt: fingers
-    spread, the palm to it."""
-    v = hand - SHOULDER_R
-    toward = v.normalized()
-    fingers = (toward + Vector((0.0, 0.0, 0.6))).normalized()
-    palm = (v - fingers * v.dot(fingers)).normalized()
-    return {"point.R": 1.0, "wrist.R": SHOULDER_R + toward * min(ARM_REACH, v.length - 0.15), "fingers.R": fingers,
-            "palm.R": palm, "open.R": 0.8}
-
-
-# The left hand's part in the third blow: a fist pulled to the hip, as on a rope the right hand is hauling
-# against; it lets go as the polearm comes home and is there to take it.
-BRACE = {"point.L": 1.0, "wrist.L": Vector((-0.2, 0.12, 1.08)), "fingers.L": Vector((0.0, 0.6, -0.8)),
-         "palm.L": Vector((1.0, 0.0, 0.0)), "open.L": 0.0}
+FIST_HIP = (-0.20, 0.12, 1.08)
+FIST_HAULED = (-0.27, 0.0, 1.02)
+FIST_READY = (-0.03, 0.30, 1.13)  # just short of where the left hand holds the polearm in the guard
 
 
 def swing_c(stance, t, length):
-    """The third blow: the polearm leaves the hands high at the left, as strike 2 ends, and is thrown
-    forward by the ghost hand, a copy of the right one, which takes it a metre out in front of the hero; in
-    flight it straightens to lie across, turned 15 degrees to the right of square, and the hand sweeps it
-    from the left across the front to the right, a blow of middle width. The same hand then hauls it back to the guard, where the right hand
-    takes it up again. The hero steers
-    the ghost hand with his right, held out toward it, and braces with the left fist at the hip."""
+    """The third blow: the polearm leaves the hands high at the left, as strike 2 ends, and the ghost hand, a
+    copy of the right one, takes it out in front of the hero, held on the line of his right arm, which stays
+    straight as when the bolt is thrown. Leaving the hands, turning to lie across (15 degrees to the right of
+    square) and the sweep from the left to the right (about 110 degrees) all begin at once, in one movement.
+    The weight is in the coil of the torso before the blow, the acceleration of the whole body into it over four
+    frames, the blade stopped as it lands, a hold, the way it is hauled back. The same hand brings it home to
+    the guard, where the right hand takes it up again. The left fist is braced at the hip."""
     base = neutral(stance)
     start = _sweep(68.0, 128.0, 60.0, 0.40, 1.5, lean=9.0, moving=1.0)
-    hold = lambda *a, **k: dict(_sweep(*a, slide=0.0, choke=0.0, moving=1.0, **k), release=1.0)  # noqa: E731
-    across = 75.0  # the blade to the left, 15 degrees to the right of square to the hero
 
-    def blow(body, arm_yaw, reach, yaw=across):
-        hand = _arm_hand(arm_yaw, reach)
-        return dict(body, **_swept_by_ghost(stance, hand, yaw, 0.0, edge_forward=True), **_puppeteer(hand),
-                    **BRACE)
-    far = GHOST_FLIGHT + ARM_REACH  # from the shoulder: the polearm is a metre out in front of the hero
-    throw = blow(hold(4.0, 20.0, 4.0, 0.42, 1.28, lean=8.0), 8.0, far * 0.7)
-    wind = blow(hold(14.0, 30.0, 4.0, 0.42, 1.28, lean=6.0), 22.0, far, 88.0)
-    cut = blow(hold(-6.0, 5.0, 0.0, 0.46, 1.25, lean=22.0), 0.0, far, 15.0)
-    finish = blow(hold(-26.0, -30.0, 0.0, 0.46, 1.25, lean=18.0), -26.0, far, -40.0)
-    pull = blow(hold(-10.0, -10.0, 4.0, 0.40, 1.28, lean=6.0), -20.0, 0.4, -40.0)
-    home = {"release": 0.35, "free": 1.0, "free.grip": base["grip"], "free.aim": base["aim"],
-            "free.edge": base["edge"]}
-    keys = [(0.0, dict(start, **_flying(start))),
-            (0.1, throw, "out"),
-            (0.15, wind, "both"),
-            (SWING_C_HIT, cut, "in"),
-            (0.27, finish, "out"),
-            (0.31, finish, "both"),
-            (0.42, pull, "both"),
-            (0.52, home, "both"),
-            (length, {"release": 0.0, "free": 0.0}, "both")]
-    return keyed(keys, t, base)
+    def at(twist, lean, ghost, yaw, elev=0.0, roll=0.0, fist=FIST_HIP, point=1.0):
+        """The torso `twist` degrees to the left and leaning forward `lean`; the ghost hand (yaw, elevation,
+        metres from the shoulder) holding the polearm turned to `yaw`, `elev`."""
+        body = _sweep(twist, 0.0, 0.0, 0.46, 1.25, lean=lean, slide=0.0, choke=0.0, moving=1.0)
+        for k in ("grip", "aim", "edge"):  # the polearm in the hands stays where strike 2 left it until it flies
+            body[k] = start[k]
+        # free.grip: what the hand-over to the guard blends from
+        return dict(body, release=1.0, ghost=ghost, **{"ghost.on": 1.0, "point.R": 1.0, "free.grip": base["grip"]},
+                    **_across(yaw, elev, roll), **_fist(*fist, point))
+
+    def n(frame):
+        return frame / FPS
+
+    far = GHOST_FAR
+    # What the eye needs for a weight: a slow gathering (the polearm leaves the hands and turns across while the
+    # torso winds further left and back), a stillness at the top of the wind-up, then everything unwinding into
+    # the blow, the blade fastest as it crosses the front and stopped a few frames later, held, and hauled home.
+    # One smooth curve through the keys (flowing): the speeds carry over, nothing jerks or stops except where
+    # it should.
+    launch = at(78.0, 2.0, (50.0, 6.0, far * 0.6), 105.0, 35.0, -90.0, point=0.6)
+    cocked = at(80.0, -4.0, (55.0, 4.0, far * 0.88), 75.0)  # across, 15 degrees short of square
+    held = at(84.0, -6.0, (56.0, 3.0, far * 0.92), 75.0)  # the top of the wind-up: still for two frames
+    swing1 = at(62.0, 8.0, (47.0, 2.0, far * 0.96), 60.0, fist=(-0.21, 0.10, 1.07))
+    swing2 = at(-27.0, 30.0, (-21.0, -1.0, far), -31.0, fist=FIST_HAULED)  # the blade at its fastest
+    land = at(-33.0, 31.0, (-28.0, -2.0, far), -36.0, fist=FIST_HAULED)  # stopped
+    recoil = at(-30.0, 31.0, (-28.0, -2.0, far - 0.04), -38.0, fist=FIST_HAULED)
+    stay = at(-30.0, 30.0, (-28.0, -2.0, far), -36.0, fist=FIST_HAULED)
+    pull = at(-12.0, 10.0, (-12.0, -10.0, 0.62), 30.0, 25.0, fist=FIST_READY)
+    home = {**_fist(*FIST_READY, 0.0), "release": 0.35, "free": 1.0, "free.grip": base["grip"],
+            "free.aim": base["aim"], "free.edge": base["edge"]}
+    # brace.L is on from the first key: the solver switches the left fist to riding the chest at 0.5, so a blend
+    # through it would make the hand jump
+    keys = [(0.0, dict(start, **_flying(start), **{"brace.L": 1.0})),
+            (n(2.5), launch),
+            (n(6), cocked),
+            (n(8), held, "stop"),
+            (n(9), swing1),
+            (n(10), swing2),
+            (n(10.8), land, "stop"),
+            (n(12), recoil),
+            (n(14), stay, "stop"),
+            (n(17), pull),
+            (n(19), home),
+            (length, dict(home, release=0.0, free=0.0), "stop")]  # the polearm stays where it is: no dip
+    return flowing(keys, t, base)
 
 
 def _toss(start, side):
