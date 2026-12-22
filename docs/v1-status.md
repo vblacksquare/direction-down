@@ -165,7 +165,7 @@ Some registered sounds are never played (barrier, double jump, countdown tick an
 | Requirement | Status | Proof |
 |---|---|---|
 | Mods add items, abilities, stats, effects, rarities, enemies, characters, bosses, pieces, objects, director rules, difficulty, finales, UI, music | done † | `mod_api.gd`, `docs/modding.md`, `t/modding`, `t/boss`, `t/music` |
-| Mods add sounds, music and models from a `.pck` | partly † | enemy and map object `.glb` load (`t/screens`); **a pack made by `tools/pack_mod.gd` cannot load `.wav`, `.ogg`, level piece, scatter or scenery models, or level textures** |
+| Mods add sounds, music and models from a `.pck` | done † | `t/packed_mod` (a pack made by `tools/pack_mod.gd`: `.wav`, `.ogg`, `.mp3`, level piece, scatter and scenery `.glb`, textures, files replaced by `overrides/`), `t/screens` (enemy and map object `.glb`, icons); nobody has heard or seen them |
 | GDScript `.pck`, may replace any file; later mod wins | done | `src/autoload/mods.gd` |
 | Modpack of GitHub releases; client downloads after confirming; full match required | done | `tools/test_mod_download.sh` (local mock, never real GitHub) |
 | Client mods not checked; each mod marked server, client or both | done | `mod.json` `side` |

@@ -62,11 +62,16 @@ godot --headless --path . --script res://tools/pack_mod.gd -- mods_src/example_s
 ```
 
 Packs go into the `mods/` folder next to the game executable (`build/mods/` when running from the project).
-The packer copies files as they are. Scripts, `lang/*.json`, icons and the `.glb` models of enemies and map
-objects work from a pack. Sounds, music, the models of level pieces, scatter and far scenery, and level textures
-need Godot's imported form and do not load from such a pack yet (a sound is reported as "no file"). Point sounds
-and music at files of the game (`res://...`) for now.
-Files under `overrides/` in the mod folder replace game files (`overrides/src/x.gd` → `res://src/x.gd`).
+The packer copies files as they are, and the game reads them from the pack: scripts, `lang/*.json`, icons,
+sounds and music (`.wav`, `.ogg`, `.mp3`), `.glb` models (enemies, map objects, level pieces, scatter, far
+scenery) and level textures (`.png`, `.jpg`, `.webp`). No Godot project or import is needed to make a mod.
+Godot's import does not run on these files, so what it would have done does not happen: `.import` files are not
+read, models get no levels of detail and no handling of node name suffixes such as `-col`, and textures are
+not compressed in video memory (they do get mipmaps). Each file is read once, when the game first needs it.
+
+Files under `overrides/` in the mod folder replace game files (`overrides/src/x.gd` → `res://src/x.gd`). This
+works for the game's sounds, music, textures, icons and models too, except the hero's model
+(`mods/core/models/player.glb`).
 
 Load order and disabled mods are set in the "Моды" menu and stored in `user://mods.cfg`
 (`[mods] order=[...] disabled=[...]`); `core` always loads first, the mod lower in the order wins.
@@ -472,7 +477,9 @@ now, and `ref_pos`, `enemies.nearest` (chain lightning, splashes) and projectile
 ## Sounds
 
 A sound is one or more files; each time it plays, one of them is picked at random, with a little random
-pitch and volume. Files are relative to the mod's folder; WAV for short sounds, OGG for long ones.
+pitch and volume. Files are relative to the mod's folder; WAV for short sounds, OGG for long ones (MP3 works
+too). A file that doesn't exist is reported as "no file" when the mod loads, one that cannot be read as
+"cannot load" when it is first played.
 
 ```gdscript
 api.sound({"id": "spike_hit", "files": ["sounds/spike_01.wav", "sounds/spike_02.wav"], "volume_db": -4.0})
