@@ -7,9 +7,12 @@
   sold as sounds, and not used to train AI. Which recording is in which sound: the names at the top of
   `recorded.py`.
 - **Own work, CC0** (public domain, no credit required): all other effects, synthesized by
-  `tools/sounds/make_sounds.py`, and the music (`music/*.ogg`), composed and synthesized by
-  `tools/music/compose.py`.
+  `tools/sounds/make_sounds.py`.
+- **The music** (`music/*.ogg`): own compositions (`tools/music/compose.py`), played on the sampled instruments and
+  impulse responses that come with Apple's Logic Pro. Its licence (section 2C, Sample Content) lets them be used
+  royalty-free in one's own soundtracks, which may be distributed. **Not CC0**: single samples may not be taken
+  out of the music and passed on, and the samples may not be used to train AI. No sample is in this repository.
 
-Effects are mono 16-bit 44.1 kHz (`amb_planet` stereo), music is stereo 32 kHz Ogg Vorbis.
+Effects are mono 16-bit 44.1 kHz (`amb_planet` stereo), music is stereo 44.1 kHz Ogg Vorbis.
 
 A file that comes from anywhere else gets a line here: file, source, author, licence.

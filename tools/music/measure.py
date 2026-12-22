@@ -1,21 +1,23 @@
-#!/usr/bin/env python3
+# /// script
+# requires-python = ">=3.11,<3.14"
+# dependencies = ["numpy==2.4.6", "scipy==1.17.1", "soundfile==0.14.0"]
+# ///
 """Checks the composed music by measurement: peak and RMS levels, the loop seam, lengths and spectrum.
 
-    python3 tools/music/measure.py [music_dir]      # default: mods/core/sounds/music
+    uv run tools/music/measure.py [music_dir]      # default: mods/core/sounds/music
 
-Decodes each .ogg with ffmpeg and prints one line per file, plus the loudest mixes of the run layers
-as the game adds them up. Exits with 1 if a check fails. Standard library only.
+Prints one line per file, plus the mixes of the run layers as the game adds them up. Exits with 1 if a
+check fails.
 """
-import array
-import cmath
-import math
 import os
-import subprocess
 import sys
+
+import numpy as np
+import soundfile
 
 from compose import SR, TRACKS
 
-LAYERS = ["run_atmo", "run_rhythm", "run_synth", "run_perc"]
+LAYERS = ["run_atmo", "run_rhythm", "run_guitar", "run_perc"]
 BANDS = (("sub <80", 0, 80), ("bass 80-250", 80, 250), ("low mid 250-1k", 250, 1000),
     ("high mid 1k-4k", 1000, 4000), ("high >4k", 4000, SR / 2))
 WINDOW = 4096
@@ -28,99 +30,59 @@ def check(name, ok, detail):
         failed.append("%s: %s" % (name, detail))
 
 
-def decode(path):
-    raw = subprocess.run(["ffmpeg", "-v", "error", "-i", path, "-f", "s16le", "-ac", "2", "-ar", str(SR), "-"],
-        check=True, capture_output=True).stdout
-    data = array.array("h", raw)
-    if sys.byteorder == "big":
-        data.byteswap()
-    return [[v / 32768.0 for v in data[c::2]] for c in range(2)]
-
-
 def to_db(x):
-    return 20.0 * math.log10(max(x, 1e-9))
+    return 20.0 * np.log10(max(x, 1e-9))
 
 
-def levels(channels):
-    peak = max(max(abs(v) for v in c) for c in channels)
-    rms = math.sqrt(sum(v * v for c in channels for v in c) / (len(channels) * len(channels[0])))
-    return to_db(peak), to_db(rms)
+def levels(sound):
+    return to_db(np.abs(sound).max()), to_db(np.sqrt((sound ** 2).mean()))
 
 
-def seam(channels):
+def seam(sound):
     """The step from the last sample back to the first, against the steps inside the loop: a click
     would stand out above almost all of them."""
-    worst = 0.0
-    for c in channels:
-        steps = sorted(abs(c[i + 1] - c[i]) for i in range(0, len(c) - 1))
-        usual = steps[int(len(steps) * 0.999)]
-        worst = max(worst, abs(c[0] - c[-1]) / max(usual, 1e-6))
-    return worst
+    usual = np.quantile(np.abs(np.diff(sound, axis=1)), 0.999, axis=1)
+    return (np.abs(sound[:, 0] - sound[:, -1]) / np.maximum(usual, 1e-6)).max()
 
 
-def seam_level_jump(channels):
-    """Loudness (dB) of the last 50 ms against the first 50 ms: a tail cut off at the end would show."""
-    n = SR // 20
-    head = math.sqrt(sum(v * v for c in channels for v in c[:n]) / (2 * n))
-    tail = math.sqrt(sum(v * v for c in channels for v in c[-n:]) / (2 * n))
-    return to_db(head) - to_db(tail)
-
-
-def fft(x):
-    n = len(x)
-    if n == 1:
-        return x
-    even, odd = fft(x[0::2]), fft(x[1::2])
-    turned = [cmath.exp(-2j * math.pi * k / n) * odd[k] for k in range(n // 2)]
-    return [even[k] + turned[k] for k in range(n // 2)] + [even[k] - turned[k] for k in range(n // 2)]
-
-
-def spectrum(channels):
+def spectrum(sound):
     """Share of the energy in each band, percent, and the spectral centroid in Hz."""
-    mono = [(a + b) / 2 for a, b in zip(*channels)]
-    hann = [0.5 - 0.5 * math.cos(2 * math.pi * i / WINDOW) for i in range(WINDOW)]
-    power = [0.0] * (WINDOW // 2)
-    # 48 windows spread over the loop are enough to tell the layers apart.
-    for w in range(48):
-        at = (len(mono) - WINDOW) * w // 47
-        out = fft([complex(mono[at + i] * hann[i]) for i in range(WINDOW)])
-        for k in range(WINDOW // 2):
-            power[k] += abs(out[k]) ** 2
-    total = sum(power)
-    step = SR / WINDOW
-    shares = [100.0 * sum(p for k, p in enumerate(power) if low <= k * step < high) / total
-        for _, low, high in BANDS]
-    centroid = sum(k * step * p for k, p in enumerate(power)) / total
-    return shares, centroid
+    mono = sound.mean(axis=0)
+    frames = mono[:len(mono) // WINDOW * WINDOW].reshape(-1, WINDOW) * np.hanning(WINDOW)
+    power = (np.abs(np.fft.rfft(frames, axis=1)) ** 2).sum(axis=0)
+    freq = np.fft.rfftfreq(WINDOW, 1.0 / SR)
+    return [100.0 * power[(freq >= low) & (freq < high)].sum() / power.sum() for _, low, high in BANDS], \
+        (freq * power).sum() / power.sum()
 
 
 def main():
     root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
     folder = sys.argv[1] if len(sys.argv) > 1 else os.path.join(root, "mods", "core", "sounds", "music")
     audio = {}
-    print("%-11s %7s %7s %7s %6s %7s %7s  %s" % ("file", "seconds", "peak dB", "RMS dB", "seam", "jump dB",
-        "centre", " / ".join(b[0] for b in BANDS) + " (% of energy)"))
+    print("%-11s %7s %7s %7s %6s %8s  %s" % ("file", "seconds", "peak dB", "RMS dB", "seam", "centre",
+        " / ".join(b[0] for b in BANDS) + " (% of energy)"))
     for name, (bpm, bars, rms_target, _) in TRACKS.items():
-        channels = audio[name] = decode(os.path.join(folder, name + ".ogg"))
-        seconds = len(channels[0]) / SR
-        peak, rms = levels(channels)
-        step = seam(channels)
-        jump = seam_level_jump(channels)
-        shares, centroid = spectrum(channels)
-        print("%-11s %7.3f %7.2f %7.2f %6.2f %7.1f %5.0f Hz  %s" % (name, seconds, peak, rms, step, jump, centroid,
+        sound, rate = soundfile.read(os.path.join(folder, name + ".ogg"), always_2d=True)
+        sound = audio[name] = sound.T
+        peak, rms = levels(sound)
+        step = seam(sound)
+        shares, centroid = spectrum(sound)
+        print("%-11s %7.3f %7.2f %7.2f %6.2f %5.0f Hz  %s" % (name, sound.shape[1] / rate, peak, rms, step, centroid,
             " / ".join("%.1f" % s for s in shares)))
-        samples = bars * 4 * round(SR * 60 / bpm)
-        check(name, len(channels[0]) == samples, "%d samples, not %d (%d bars at %d bpm)" % (len(channels[0]),
+        samples = bars * 4 * (SR * 60 // bpm)
+        check(name, rate == SR and sound.shape[0] == 2, "%d Hz, %d channels" % (rate, sound.shape[0]))
+        check(name, sound.shape[1] == samples, "%d samples, not %d (%d bars at %d bpm)" % (sound.shape[1],
             samples, bars, bpm))
         check(name, peak <= -1.0, "peak %.2f dBFS" % peak)
         check(name, abs(rms - rms_target) <= 1.5, "RMS %.2f dBFS, meant to be %.1f" % (rms, rms_target))
         check(name, step <= 1.0, "the loop seam steps %.2f times as far as the signal usually does" % step)
-    check("run layers", len({len(audio[n][0]) for n in LAYERS}) == 1, "different lengths")
     # The mixes the game plays: the layers come in one after another, all at their own level.
     for count in range(1, len(LAYERS) + 1):
-        mix = [[sum(v) for v in zip(*(audio[n][c] for n in LAYERS[:count]))] for c in range(2)]
+        mix = sum(audio[n] for n in LAYERS[:count])
         peak, rms = levels(mix)
-        print("run x%d      %7.3f %7.2f %7.2f %6.2f" % (count, len(mix[0]) / SR, peak, rms, seam(mix)))
+        shares, centroid = spectrum(mix)
+        print("%-11s %7.3f %7.2f %7.2f %6.2f %5.0f Hz  %s" % ("run x%d" % count, mix.shape[1] / SR, peak, rms, seam(mix),
+            centroid, " / ".join("%.1f" % s for s in shares)))
         check("run, %d layers" % count, peak <= -1.0, "peak %.2f dBFS" % peak)
     for line in failed:
         print("FAILED %s" % line)

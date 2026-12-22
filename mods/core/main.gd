@@ -58,12 +58,12 @@ func _register_music() -> void:
 	var m := func(id: String, track: String, file: String, bpm: float, beats: int, intensity := 0.0) -> void:
 		api.music({"id": id, "track": track, "file": "sounds/music/%s.ogg" % file, "bpm": bpm, "beats": beats,
 			"intensity": intensity, "volume_db": -6.0})
-	m.call("music_menu", "menu", "menu", 96.0, 48)
-	m.call("music_layer_atmo", "run", "run_atmo", 120.0, 64)
-	m.call("music_layer_rhythm", "run", "run_rhythm", 120.0, 64, 0.12)
-	m.call("music_layer_synth", "run", "run_synth", 120.0, 64, 0.4)
-	m.call("music_layer_perc", "run", "run_perc", 120.0, 64, 0.65)
-	m.call("music_boss", "boss", "boss", 150.0, 64)
+	m.call("music_menu", "menu", "menu", 84.0, 96)
+	m.call("music_layer_atmo", "run", "run_atmo", 120.0, 256)
+	m.call("music_layer_rhythm", "run", "run_rhythm", 120.0, 256, 0.12)
+	m.call("music_layer_guitar", "run", "run_guitar", 120.0, 256, 0.4)
+	m.call("music_layer_perc", "run", "run_perc", 120.0, 256, 0.65)
+	m.call("music_boss", "boss", "boss", 150.0, 256)
 
 
 ## Every sound of the base game, made by tools/sounds/make_sounds.py: id, folder (or folder/name when the files
