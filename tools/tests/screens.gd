@@ -1,12 +1,13 @@
 extends Node
-## Where the client's screens meet: the character sheet under the in-game menu and the end screen. Exits
-## with code 1 if a check fails.
+## Where the client's screens meet: the character sheet under the in-game menu and the end screen, settings
+## closed by the screen beneath them going away. Exits with code 1 if a check fails.
 ##
 ## Usage: godot --headless --path . --script res://tools/tests/run.gd -- res://tools/tests/screens.gd
 
 var _world: World
 var _frames := 0
 var _failed := 0
+var _path := "user://screens_test_settings.cfg"
 
 
 func _ready() -> void:
@@ -30,6 +31,8 @@ func _physics_process(_delta: float) -> void:
 
 func _run() -> void:
 	await _check_sheet()
+	await _check_settings_saved()
+	_remove(_path)
 	print("[test] screens: %s" % ("ok" if _failed == 0 else "%d failed" % _failed))
 	get_tree().quit(1 if _failed > 0 else 0)
 
@@ -77,6 +80,29 @@ func _check_sheet() -> void:
 	Input.action_release("stat_sheet")
 	remove_child(hud)
 	hud.queue_free()
+
+
+## A run that starts, or a server that goes away, takes the settings page with it: what was changed stays.
+func _check_settings_saved() -> void:
+	_remove(_path)
+	Settings.load_file(_path)
+	var screen := Control.new()
+	add_child(screen)
+	var page := SettingsMenu.new()
+	screen.add_child(page)
+	page._change("fov", 95.0)
+	remove_child(screen)
+	screen.queue_free()
+	await get_tree().process_frame
+	var cfg := ConfigFile.new()
+	cfg.load(_path)
+	_check("closed with the screen beneath: saved", cfg.get_value("screen", "fov", 0.0), 95.0)
+	Settings.values = Settings.defaults()
+
+
+func _remove(path: String) -> void:
+	if FileAccess.file_exists(path):
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
 
 
 func _check(what: String, got: Variant, want: Variant) -> void:
