@@ -2,7 +2,7 @@ class_name Minimap
 extends Control
 ## The round map under the run time, after the minimap mods of Risk of Rain 2: a torn blot of ink without
 ## terrain, only marks on it. The local player is a white dot in the middle and the way he looks
-## is up. Other players, closed chests, the cannon target and enemies are marked. A few enemies are dots; where
+## is up. Other players, closed chests and other map objects, dropped items, the boss point, the boss and enemies are marked. A few enemies are dots; where
 ## they crowd together the dots melt into one glowing zone (EnemyField). Players and the target are kept at
 ## the edge when they are further away than the map reaches.
 
@@ -146,8 +146,9 @@ func _process(delta: float) -> void:
 	visible = p != null
 	if not visible:
 		return
-	_center = Vector2(p.position.x, p.position.z)
-	_yaw = p.yaw
+	var view := world.view_player()
+	_center = Vector2(view.position.x, view.position.z)
+	_yaw = world.spectator.yaw if world.spectator and world.spectator.active() else p.yaw
 	_enemy_wait -= delta
 	if _enemy_wait <= 0.0:
 		_enemy_wait = ENEMY_INTERVAL
@@ -231,20 +232,36 @@ func _draw_dots() -> void:
 func _draw_icons() -> void:
 	if world == null or world.local_player == null:
 		return
-	for c: Dictionary in world.chests.values():
-		if c.opened:
+	for o: Dictionary in world.objects.list.values():
+		if o.used:
 			continue
-		var at := to_map(Vector2(c.pos.x, c.pos.z), _center, _yaw)
-		if at.length() < SIDE * 0.5 - 10.0:
+		var def := MapObjects.def_of(o)
+		var at := to_map(Vector2(o.pos.x, o.pos.z), _center, _yaw)
+		if def.mark == "" or at.length() >= SIDE * 0.5 - 10.0:
+			continue
+		if def.mark == "chest":
 			_draw_chest(at)
+		else:
+			_draw_mark(at, def.glow, 2.5)
+	for entry: Dictionary in world.pickups.list.values():
+		var at := to_map(Vector2(entry.pos.x, entry.pos.z), _center, _yaw)
+		var item: ItemDef = Content.items.get(entry.item)
+		if item and at.length() < SIDE * 0.5 - 8.0:
+			_draw_mark(at, Content.rarity_color(item.rarity), 3.5)
 	if world.level.target_rect.has_area():
-		_draw_target(at_edge(to_map(world.level.target_rect.get_center(), _center, _yaw), 9.0))
+		_draw_target(at_edge(to_map(world.level.target_rect.get_center(), _center, _yaw), 9.0),
+			Level.TARGET_COLOR if world.boss_view == null or world.boss_view.state.stage == "idle" else Palette.DANGER)
+	if world.boss_view and world.boss_view.boss_position() != null:
+		var boss: Vector3 = world.boss_view.boss_position()
+		_draw_boss(at_edge(to_map(Vector2(boss.x, boss.z), _center, _yaw), 9.0))
+	var view := world.view_player()
 	for p: Player in world.players.values():
-		if p != world.local_player:
+		# A player who joined late is nowhere on the map.
+		if p != view and not p.waiting:
 			var at := at_edge(to_map(Vector2(p.position.x, p.position.z), _center, _yaw), 7.0)
-			_draw_player(at, Ink.SPIRIT, p.alive)
-	# The local player is always in the middle, looking up.
-	_draw_player(Vector2.ZERO, Ink.BONE, world.local_player.alive)
+			_draw_player(at, Ink.BONE if p == world.local_player else Ink.SPIRIT, p.alive)
+	# The local player, or the one it watches, is always in the middle, looking up.
+	_draw_player(Vector2.ZERO, Ink.BONE if view == world.local_player else Ink.SPIRIT, view.alive)
 
 
 ## A dot; a cross where he lies dead.
@@ -265,10 +282,23 @@ func _draw_chest(at: Vector2) -> void:
 		_icons.draw_rect(Rect2(at + part.position, part.size), Ink.BONE)
 
 
-func _draw_target(at: Vector2) -> void:
+## A small diamond.
+func _draw_mark(at: Vector2, color: Color, half: float) -> void:
+	for pass_: Array in [[half + 1.5, MARK_EDGE], [half, color]]:
+		var r: float = pass_[0]
+		_icons.draw_colored_polygon(PackedVector2Array([at + Vector2(0, -r), at + Vector2(r, 0), at + Vector2(0, r),
+			at + Vector2(-r, 0)]), pass_[1])
+
+
+func _draw_boss(at: Vector2) -> void:
+	_icons.draw_circle(at, 7.5, MARK_EDGE, true, -1.0, true)
+	_icons.draw_circle(at, 6.0, Palette.DANGER, true, -1.0, true)
+
+
+func _draw_target(at: Vector2, color: Color) -> void:
 	_icons.draw_arc(at, 5.0, 0.0, TAU, 20, Color(0, 0, 0, 0.6), 4.0, true)
-	_icons.draw_arc(at, 5.0, 0.0, TAU, 20, Level.TARGET_COLOR, 2.0, true)
-	_icons.draw_circle(at, 1.5, Level.TARGET_COLOR)
+	_icons.draw_arc(at, 5.0, 0.0, TAU, 20, color, 2.0, true)
+	_icons.draw_circle(at, 1.5, color)
 
 
 ## A soft white dot, tinted when drawn: all dots go out in one batch.

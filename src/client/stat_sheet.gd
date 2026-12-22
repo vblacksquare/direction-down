@@ -11,11 +11,20 @@ const STATS_WIDTH := 300.0
 const RIGHT_WIDTH := 600.0
 const HEIGHT := 520.0
 
+## The player wants to drop one copy of the selected item (mouse wheel selects, "drop_item" drops).
+signal drop_requested(item_id: String)
+
 var _stats: VBoxContainer
 var _abilities_title: Label
 var _abilities: VBoxContainer
 var _items_title: Label
 var _items: VBoxContainer
+var _scroll: ScrollContainer
+var _drop_hint: Label
+## The items listed, the selected one and whose sheet it is.
+var _shown: Array = []
+var _selected := 0
+var _player: Player
 
 
 func _ready() -> void:
@@ -52,6 +61,9 @@ func _ready() -> void:
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	scroll.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	right.add_child(scroll)
+	_scroll = scroll
+	_drop_hint = HudStyle.label(15, 400, UiTheme.TEXT_DIM)
+	right.add_child(_drop_hint)
 	var list := VBoxContainer.new()
 	list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	list.add_theme_constant_override("separation", 8)
@@ -75,7 +87,38 @@ func _ready() -> void:
 	list.add_child(_items)
 
 
+func _input(event: InputEvent) -> void:
+	if not is_visible_in_tree() or _shown.is_empty():
+		return
+	var wheel := event as InputEventMouseButton
+	if wheel and wheel.pressed and wheel.button_index in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN]:
+		select(_selected + (-1 if wheel.button_index == MOUSE_BUTTON_WHEEL_UP else 1))
+		get_viewport().set_input_as_handled()
+	elif event.is_action_pressed("drop_item"):
+		if Pickups.can_drop(_player.character, _shown[_selected]):
+			drop_requested.emit(_shown[_selected])
+		get_viewport().set_input_as_handled()
+
+
+## Selects the item at `index` of the list, wrapping round.
+func select(index: int) -> void:
+	_selected = posmod(index, maxi(_shown.size(), 1))
+	refresh(_player)
+
+
+## Scrolls to an entry, unless the list was rebuilt meanwhile.
+func _show_entry(entry: Variant) -> void:
+	if is_instance_valid(entry) and _items.is_ancestor_of(entry):
+		_scroll.ensure_control_visible(entry)
+
+
+## The id of the selected item, "" with no items.
+func selected_item() -> String:
+	return _shown[_selected] if _selected < _shown.size() else ""
+
+
 func refresh(p: Player) -> void:
+	_player = p
 	Modal.clear(_stats)
 	var innate := _innate_stats()
 	for def: StatDef in Content.stats.values():
@@ -109,6 +152,10 @@ func refresh(p: Player) -> void:
 
 	Modal.clear(_items)
 	var shown := Content.visible_items(p.items)
+	_shown = shown.keys()
+	_selected = clampi(_selected, 0, maxi(_shown.size() - 1, 0))
+	_drop_hint.visible = not shown.is_empty() and p.alive
+	_drop_hint.text = tr("SHEET_DROP_HINT") % Binds.text(_drop_event())
 	if shown.is_empty():
 		var none := HudStyle.label(16, 400, UiTheme.TEXT_DIM)
 		none.text = tr("SHEET_NO_ITEMS")
@@ -120,8 +167,22 @@ func refresh(p: Player) -> void:
 		var title := "[b][color=#%s]%s[/color][/b]" % [color.to_html(false), Describe.label(def.name_key, def.id).to_upper()]
 		if stacks > 1:
 			title += "  [color=#ffffffb3]×%d[/color]" % stacks
+		if item_id == selected_item():
+			title = "▶ " + title
+			if p.alive:
+				title += "  [color=#ffffff80]%s[/color]" % (tr("SHEET_DROP") % Binds.text(_drop_event())
+					if Pickups.can_drop(p.character, item_id) else tr("SHEET_KEPT"))
 		var body := Describe.item(def, stacks).replace("[i]", "[i][color=#ffffff80]").replace("[/i]", "[/color][/i]")
-		_items.add_child(_entry(HudWidgets.ItemIcon.new(def, 1), title + "\n" + body))
+		var entry := _entry(HudWidgets.ItemIcon.new(def, 1), title + "\n" + body)
+		_items.add_child(entry)
+		if item_id == selected_item():
+			# Once laid out, so that the list knows where the entry is.
+			_show_entry.call_deferred(entry)
+
+
+static func _drop_event() -> InputEvent:
+	var events := InputMap.action_get_events("drop_item") if InputMap.has_action("drop_item") else []
+	return events[0] if not events.is_empty() else null
 
 
 ## Stat id -> what the innate items (ItemDef.innate) add to it.

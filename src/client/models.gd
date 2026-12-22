@@ -25,15 +25,14 @@ static func mesh(path: String) -> Mesh:
 	if _meshes.has(path):
 		return _meshes[path]
 	var found: Mesh = null
-	if ResourceLoader.exists(path):
-		var scene := load(path) as PackedScene
-		if scene:
-			var root := scene.instantiate()
-			var mi := _first_mesh_instance(root)
-			if mi:
-				found = mi.mesh
-				_toon_surfaces(found)
-			root.free()
+	var scene := ModFiles.scene(path)
+	if scene:
+		var root := scene.instantiate()
+		var mi := _first_mesh_instance(root)
+		if mi:
+			found = mi.mesh
+			_toon_surfaces(found)
+		root.free()
 	if found == null:
 		push_warning("[models] no mesh in %s" % path)
 	_meshes[path] = found

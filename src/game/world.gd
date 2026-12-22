@@ -3,20 +3,11 @@ extends Node3D
 ## One running match. It sits at the same path on the server and on clients (/root/Main/World),
 ## so it also carries the match RPCs.
 ##
-## Server: owns all state (players, enemies, chests, run timer, difficulty) and sends a snapshot
+## Server: owns all state (players, enemies, map objects, pickups, run timer, difficulty) and sends a snapshot
 ## to every client 30 times a second. Clients send input, predict their own player and draw the rest.
 
 ## Impacts drawn for one blow at most.
 const MAX_IMPACTS := 6
-const CHEST_TIERS := {
-	"small": {"cost_mult": 1.0, "weight": 70.0, "rarities": {"white": 80.0, "green": 18.0, "red": 2.0}},
-	"large": {"cost_mult": 2.0, "weight": 22.0, "rarities": {"green": 80.0, "red": 20.0}},
-	"rare": {"cost_mult": 4.0, "weight": 8.0, "rarities": {"red": 100.0}},
-}
-## Chests on the map (the map is 410 m across: a chest every few hundred square metres).
-const CHEST_COUNT := 36
-const CHEST_BASE_COST := 25.0
-const RESET_DELAY := 8.0
 ## Seconds between "unpause" and the match running again.
 const RESUME_COUNTDOWN := 3.0
 ## How far to the side of the reviver a revived player appears.
@@ -27,8 +18,16 @@ const PEER_TIMEOUT_MIN_MS := 3000
 const PEER_TIMEOUT_MAX_MS := 8000
 const PLAYERS_PER_PACKET := 8
 const EVENTS_PER_PACKET := 16
-## Local server: exit when nobody is connected for this long.
+## Local server: exit when nobody is connected for this long, or for LOCAL_LOST_WAIT if the last player of
+## a run was lost (a crash, a dead line) and may come back.
 const LOCAL_IDLE_EXIT := 30.0
+const LOCAL_LOST_WAIT := 600.0
+## How often each player gets its own record of the run for its profile, seconds.
+const RECORD_EVERY := 5.0
+## Enemies appear this far from a living player, metres, and this many spots are tried for one out of sight.
+const SPAWN_NEAR := 25.0
+const SPAWN_FAR := 40.0
+const SPAWN_TRIES := 12
 
 var is_server := false
 var is_bot := false
@@ -40,15 +39,42 @@ var level: Level
 var players: Dictionary = {}  # peer id -> Player
 var local_player: Player
 var enemies: EnemyWorld
+## Server: rewinds enemies for players' hit checks.
+var lag_comp: LagCompensation
 var projectiles: ProjectileWorld
 var director: Director
+## Server: the boss point and the fight (BossFight); enemies' telegraphed attacks.
+var boss_fight: BossFight
+var enemy_attacks: EnemyAttacks
+var barrier_pulse: BarrierPulse
+## Client: the boss point, the telegraphs and what the HUD shows of the fight.
+var boss_view: BossView
 var enemy_view: EnemyView
 var projectile_view: ProjectileView
 var hud: Hud
-var chests: Dictionary = {}  # id -> {id, pos, tier, opened, node}
+## Chests, barrels and other map objects, and dropped items.
+var objects: MapObjects
+var pickups: Pickups
 var run_time := 0.0
 var difficulty := 1.0
+## Server: the highest difficulty of this run before the mods' say: it never falls, whoever leaves.
+var _difficulty_floor := 1.0
 var run_over := false
+## Server: what players did this run, and who wants the next one.
+var stats: RunStats
+var restart_vote := RestartVote.new()
+## Server: players who watch instead of playing.
+var spectators: Spectators
+## Client: whom the local player watches while not alive.
+var spectator: Spectator
+## The end of the run as sent to clients (RunStats.summary), while run_over.
+var run_summary: Dictionary = {}
+## Server: seconds until the next records for the players' profiles.
+var _record_wait := RECORD_EVERY
+## Client: the latest of them, credited at the run's end or on leaving.
+var run_record: Dictionary = {}
+## Client: the player chose to leave on the end screen.
+signal leave_requested
 ## The whole match is frozen: run timer, players, enemies, director. Stays true during the countdown.
 var paused := false
 ## Name of who paused (or is unpausing), and whether it was a disconnect.
@@ -60,17 +86,30 @@ var tick := 0
 ## Server: events collected during the tick, sent with the next snapshot.
 var events: Array = []
 var replicator: EnemyReplicator
+## Server: eases off while ticks run over budget.
+var load_control: LoadControl
 ## Client: test latency and loss (--sim-lag, --sim-loss).
 var net_sim: NetSim
 var ready_peers: Dictionary = {}
 ## Server: state of players who left (Player.save_state), by name, restored when they come back.
 var saved_players: Dictionary = {}
-var counters := {"kills": 0, "chests": 0, "shots": 0, "player_damage_taken": 0.0, "enemy_items_procs": 0,
+var counters := {"kills": 0, "chests": 0, "objects_used": 0, "drops": 0, "takes": 0, "shots": 0, "player_damage_taken": 0.0, "enemy_items_procs": 0,
 	"effects": {}, "abilities": {}, "arcs": 0, "projectiles": 0, "projectile_hits": 0,
 	"crouch_time": 0.0, "crouch_attack_presses": 0}
 ## Test switch (--invulnerable): players never die.
 var invulnerable := false
-var _reset_timer := 0.0
+## Server setting: players' attacks hurt other players too (see FriendlyFire).
+var friendly_fire := false
+## Server: the lobby, if main made one; while it is open the match stands still.
+var lobby: Lobby
+## Server: a run has started from the lobby and nobody has entered it yet.
+var awaiting_players := false
+## Client: the server has a lobby to go back to.
+var lobby_available := false
+## --restart-timeout=SEC
+var _restart_timeout := RestartVote.DEFAULT_TIMEOUT
+## --test-end-run=SEC[:won]: ends the run at that run time.
+var _test_end_run := 0.0
 var _dot_numbers := 0
 var _sent_enemy_effects := false
 var _test_effects := false
@@ -79,9 +118,12 @@ var _test_effect_timer := 0.0
 var _revive_after := 0.0
 var _dead_time: Dictionary = {}
 var _idle_timer := 0.0
+var _idle_limit := LOCAL_IDLE_EXIT
 ## Test bot (--bot-pause-at=SEC): when it joined, and how long the current pause lasts.
 var _bot_clock := 0.0
 var _bot_paused_for := 0.0
+## Test bot (--bot-drop=SEC): drops an item this often.
+var _bot_drop_in := 0.0
 var _players_root: Node3D
 ## Server: [seconds left, Callable] run by after().
 var _delayed: Array = []
@@ -92,6 +134,8 @@ var _hits_heard_until := 0
 
 
 func _ready() -> void:
+	objects = MapObjects.new(self)
+	pickups = Pickups.new(self)
 	_players_root = Node3D.new()
 	_players_root.name = "Players"
 	add_child(_players_root)
@@ -121,12 +165,21 @@ func setup_server(p_seed: int) -> void:
 	level.build(p_seed, false)
 	_test_effects = Net.has_arg("test-effects")
 	_revive_after = float(Net.arg("revive-after", "0"))
+	_restart_timeout = float(Net.arg("restart-timeout", str(RestartVote.DEFAULT_TIMEOUT)))
+	_test_end_run = float(Net.arg("test-end-run", "0").get_slice(":", 0))
+	stats = RunStats.new(self)
 	Effects.build_table()
+	enemy_attacks = EnemyAttacks.new(self)
 	enemies = EnemyWorld.new(self)
+	lag_comp = LagCompensation.new(self)
 	projectiles = ProjectileWorld.new(self)
 	director = Director.new(self)
 	replicator = EnemyReplicator.new(self)
-	_spawn_chests()
+	boss_fight = BossFight.new(self)
+	barrier_pulse = BarrierPulse.new(self)
+	load_control = LoadControl.new(self)
+	objects.spawn()
+	spectators = Spectators.new(self)
 	Net.peer_left.connect(_on_peer_left)
 
 
@@ -134,8 +187,10 @@ func setup_client(info: Dictionary, p_bot: bool) -> void:
 	is_bot = p_bot
 	autoplay = Net.has_arg("autoplay")
 	run_seed = int(info.get("seed", 0))
+	lobby_available = bool(info.get("lobby", false))
 	level.build(run_seed, not is_bot)
 	Effects.build_table()
+	EffectLoad.reset()
 	enemy_view = EnemyView.new()
 	enemy_view.name = "Enemies"
 	add_child(enemy_view)
@@ -145,9 +200,21 @@ func setup_client(info: Dictionary, p_bot: bool) -> void:
 		projectile_view.name = "Projectiles"
 		add_child(projectile_view)
 		projectile_view.setup(level)
+		# After the enemy view: it takes the bodies as this frame draws them.
+		var flames := Flames.new()
+		flames.name = "Flames"
+		flames.world = self
+		add_child(flames)
 	net_sim = NetSim.new()
+	spectator = Spectator.new(self)
+	spectator.target_changed.connect(func(id: int) -> void: _c_watch.rpc_id(1, id))
+	boss_view = BossView.new()
+	boss_view.name = "Boss"
+	add_child(boss_view)
+	boss_view.setup(self)
 	if not is_bot:
 		Sfx.loop("amb_planet", self)
+		Music.follow(self)
 		hud = Hud.new()
 		add_child(hud)
 		hud.world = self
@@ -157,27 +224,44 @@ func setup_client(info: Dictionary, p_bot: bool) -> void:
 
 func _physics_process(delta: float) -> void:
 	if is_server:
+		var started := Time.get_ticks_usec()
 		_server_tick(delta)
+		load_control.record(Time.get_ticks_usec() - started)
 	else:
 		net_sim.pump()
 		if is_bot:
 			_bot_pause(delta)
+			_bot_drop(delta)
 		if local_player:
 			local_player.client_tick(delta)
+			spectator.update()
 
 
 # === Server ================================================================
 
 func _server_tick(delta: float) -> void:
+	if Net.has_arg("local"):
+		if _left_alone(delta):
+			print("[server] nobody connected for %ds, exiting" % _idle_limit)
+			get_tree().quit()
+	if lobby and lobby.holds_run():
+		return
 	tick += 1
 	_dot_numbers = 0
 	if paused:
 		_tick_paused(delta)
 	elif run_over:
-		_reset_timer -= delta
-		if _reset_timer <= 0.0:
-			_reset_run()
-	else:
+		# The clients go on predicting, so their input has to go on being run.
+		for p: Player in players.values():
+			p.end_screen_tick(delta)
+		if restart_vote.step(delta, ready_peers.keys()):
+			# Somebody wants the lobby, or nobody is left: then the next players find it.
+			if lobby and lobby.enabled and (restart_vote.wants_lobby() or ready_peers.is_empty()):
+				lobby.reopen()
+			else:
+				_reset_run()
+	elif not players.is_empty():
+		# An empty server stands still: no clock, no growing difficulty, until a player is there.
 		run_time += delta
 		difficulty = _compute_difficulty()
 		if _test_effects:
@@ -193,24 +277,32 @@ func _server_tick(delta: float) -> void:
 			var dt := delta * NetConst.ENEMY_TICK_EVERY
 			t = Perf.begin()
 			enemies.step(dt)
+			boss_fight.step(dt)
+			enemy_attacks.step(dt)
+			barrier_pulse.step(dt)
 			Perf.end("enemies", t)
+			t = Perf.begin()
+			lag_comp.record(tick)
+			Perf.end("lag_history", t)
 			t = Perf.begin()
 			projectiles.step(dt)
 			Perf.end("projectiles", t)
 			t = Perf.begin()
 			director.step(dt)
 			Perf.end("director", t)
+		stats.tick(delta)
+		_record_wait -= delta
+		if _record_wait <= 0.0:
+			_record_wait = RECORD_EVERY
+			_send_run_records(false, false)
+		if _test_end_run > 0.0 and run_time >= _test_end_run and not players.is_empty():
+			_end_run(Net.arg("test-end-run").ends_with(":won"))
 	if tick % NetConst.SNAPSHOT_EVERY == 0:
 		var t := Perf.begin()
 		_broadcast_snapshot()
 		Perf.end("snapshot", t)
 	Perf.maybe_report("server", "enemies=%d physics_tick=%.2fms | " % [
 		enemies.alive_count, Performance.get_monitor(Performance.TIME_PHYSICS_PROCESS) * 1000.0])
-	if Net.has_arg("local"):
-		_idle_timer = 0.0 if not ready_peers.is_empty() else _idle_timer + delta
-		if _idle_timer > LOCAL_IDLE_EXIT:
-			print("[server] nobody connected for %ds, exiting" % LOCAL_IDLE_EXIT)
-			get_tree().quit()
 
 
 func _tick_paused(delta: float) -> void:
@@ -255,18 +347,14 @@ func _end_run_if_nobody_alive() -> void:
 		_end_run(false)
 
 
-## Grows with time; more players make it grow faster. Mods may change it ("difficulty.compute").
+## Grows with time; more players in the run make it grow faster, dead ones too, so that a death does not make
+## the run easier. Mods may change it ("difficulty.compute"), the only way for it to fall during a run.
 func _compute_difficulty() -> float:
-	var n := maxi(players.size(), 1)
-	var ctx := {"world": self, "time": run_time, "players": n,
-		"value": 1.0 + run_time / 60.0 * 0.15 * (1.0 + 0.3 * (n - 1))}
+	var n := maxi(run_player_count(), 1)
+	_difficulty_floor = maxf(_difficulty_floor, 1.0 + run_time / 60.0 * 0.15 * (1.0 + 0.3 * (n - 1)))
+	var ctx := {"world": self, "time": run_time, "players": n, "value": _difficulty_floor}
 	Hooks.emit("difficulty.compute", ctx)
 	return float(ctx.value)
-
-
-static func chest_cost(tier: String, p_difficulty: float) -> int:
-	var mult: float = CHEST_TIERS[tier]["cost_mult"]
-	return roundi(CHEST_BASE_COST * mult * pow(p_difficulty, 1.25))
 
 
 func _broadcast_snapshot() -> void:
@@ -280,21 +368,24 @@ func _broadcast_snapshot() -> void:
 	var bytes := 0
 	# Tints of enemies under effects travel as an event, 10 times a second.
 	if tick % (NetConst.SNAPSHOT_EVERY * 3) == 0:
-		var fx := enemies.encode_effects()
-		if not fx.is_empty() or _sent_enemy_effects:
-			events.append(["efx", fx])
-		_sent_enemy_effects = not fx.is_empty()
+		var fx := enemies.effect_events()
+		var any := not (fx[0][1] as PackedByteArray).is_empty()
+		if any or _sent_enemy_effects:
+			events.append_array(fx)
+		_sent_enemy_effects = any
+	# Split so that no packet exceeds the MTU: a fragmented one is lost whole.
+	var player_parts := PacketSplit.by_size(pl, PLAYERS_PER_PACKET)
+	var event_parts := PacketSplit.by_size(events, EVENTS_PER_PACKET)
 	for peer in ready_peers:
 		if not _reachable(peer):
 			continue
-		# Split so that no packet exceeds the MTU: a fragmented one is lost whole.
-		for i in range(0, pl.size(), PLAYERS_PER_PACKET):
-			_s_snapshot.rpc_id(peer, tick, run_time, difficulty, pl.slice(i, i + PLAYERS_PER_PACKET))
-		for packet in replicator.packets_for(peer, players[peer], tick):
+		for part in player_parts:
+			_s_snapshot.rpc_id(peer, tick, run_time, difficulty, part)
+		for packet in replicator.packets_for(peer, spectators.viewpoint(players[peer]), tick):
 			_s_enemies.rpc_id(peer, tick, packet)
 			bytes += packet.size()
-		for i in range(0, events.size(), EVENTS_PER_PACKET):
-			_s_events.rpc_id(peer, events.slice(i, i + EVENTS_PER_PACKET))
+		for part in event_parts:
+			_s_events.rpc_id(peer, part)
 	Perf.value("enemy_bytes_per_client", float(bytes) / ready_peers.size())
 	events.clear()
 	_measure_wire()
@@ -314,10 +405,23 @@ func push_event(e: Array) -> void:
 		events.append(e)
 
 
+## A local server: whether it has been left alone long enough to exit, `delta` later.
+func _left_alone(delta: float) -> bool:
+	_idle_timer = 0.0 if not Net.accepted_peers.is_empty() else _idle_timer + delta
+	return _idle_timer > _idle_limit
+
+
 func _on_peer_left(peer_id: int, pname: String) -> void:
 	ready_peers.erase(peer_id)
 	replicator.forget(peer_id)
 	var p: Player = players.get(peer_id)
+	# How long a local server then waits alone: whoever goes last decides.
+	if Net.left_on_purpose:
+		_idle_limit = LOCAL_IDLE_EXIT
+	else:
+		print("[server] lost the connection to %s" % pname)
+		if p and not run_over:
+			_idle_limit = LOCAL_LOST_WAIT
 	if p:
 		saved_players[pname] = p.save_state()
 		players.erase(peer_id)
@@ -325,7 +429,13 @@ func _on_peer_left(peer_id: int, pname: String) -> void:
 		for rp in ready_peers:
 			if _reachable(rp):
 				_s_despawn_player.rpc_id(rp, peer_id, pname)
-		_pause(pname, true)
+		# A finished run has nothing to hold: the others still choose what's next.
+		if run_over:
+			restart_vote.forget(peer_id)
+			_send_restart_votes()
+		elif not p.waiting:
+			# Someone who only watched is missed by nobody: the others go on.
+			_pause(pname, true)
 	print("[server] %s left (%d players)" % [pname, players.size()])
 
 
@@ -338,35 +448,22 @@ func _create_player(peer_id: int, pname: String, local: bool, pos: Vector3) -> P
 	return p
 
 
-func _spawn_chests() -> void:
-	chests.clear()
-	var total := 0.0
-	for t in CHEST_TIERS:
-		total += CHEST_TIERS[t]["weight"]
-	for i in CHEST_COUNT:
-		var roll := rng.randf() * total
-		var tier := "small"
-		for t in CHEST_TIERS:
-			roll -= CHEST_TIERS[t]["weight"]
-			if roll <= 0.0:
-				tier = t
-				break
-		chests[i] = {"id": i, "pos": level.chest_point(rng), "tier": tier, "opened": false}
-
-
-func _chest_list() -> Array:
-	var out: Array = []
-	for c: Dictionary in chests.values():
-		out.append([c.id, c.pos, c.tier, c.opened])
-	return out
-
-
 func alive_player_targets() -> Array:
 	var out: Array = []
 	for p: Player in players.values():
 		if p.alive:
 			out.append([p.peer_id, p.position])
 	return out
+
+
+## Players taking part in the run, living or dead, but not late joiners who only watch: what the run's
+## difficulty and the boss fight scale with.
+func run_player_count() -> int:
+	var n := 0
+	for p: Player in players.values():
+		if not p.waiting:
+			n += 1
+	return n
 
 
 func alive_player_count() -> int:
@@ -377,22 +474,29 @@ func alive_player_count() -> int:
 	return n
 
 
-## Off to the side of a random living player, inside the level. (Out-of-view check: later.)
+## SPAWN_NEAR..SPAWN_FAR metres off a random living player, inside the level and if possible where no living
+## player sees it (SpawnSight). After SPAWN_TRIES spots that would all be seen, the first dry one of them.
 func pick_enemy_spawn_point() -> Variant:
 	var targets := alive_player_targets()
 	if targets.is_empty():
 		return null
 	var center: Vector3 = targets[rng.randi() % targets.size()][1]
 	var p := center
-	# Ground enemies must not appear in the water: look for another spot a few times.
-	for attempt in 8:
+	var fallback: Variant = null
+	for attempt in SPAWN_TRIES:
 		var angle := rng.randf() * TAU
-		var dist := rng.randf_range(25.0, 40.0)
+		var dist := rng.randf_range(SPAWN_NEAR, SPAWN_FAR)
 		p = level.clamp_inside(center + Vector3(cos(angle), 0.0, sin(angle)) * dist)
-		if not level.is_water(p.x, p.z, 0.6):
-			break
-	p.y = level.height_at(p.x, p.z) + 2.0
-	return p
+		p.y = level.height_at(p.x, p.z) + 2.0
+		# Ground enemies must not appear in the water: another spot.
+		if level.is_water(p.x, p.z, 0.6):
+			continue
+		# A spot the level's edge pulled closer than SPAWN_NEAR is never preferred.
+		if SpawnSight.hidden(self, p, SPAWN_NEAR):
+			return p
+		if fallback == null:
+			fallback = p
+	return p if fallback == null else fallback
 
 
 ## Test switch (--test-effects): every effect in turn, on players and on enemies near them.
@@ -522,12 +626,15 @@ func ref_aim(r: Dictionary) -> Dictionary:
 
 ## First thing along a ray, level or enemy, within `max_range`:
 ## {"position": Vector3, "distance": float, "enemy": slot or -1, "hit": bool (false: nothing in range)}.
-func aim_ray(origin: Vector3, dir: Vector3, max_range: float) -> Dictionary:
+## Enemies count where the shooting player sees them (LagCompensation): `shooter`, a player reference, or by
+## default whoever's ability is running.
+func aim_ray(origin: Vector3, dir: Vector3, max_range: float, shooter: Dictionary = {}) -> Dictionary:
 	dir = dir.normalized()
 	var query := PhysicsRayQueryParameters3D.create(origin, origin + dir * max_range, 1)
 	var hit := get_world_3d().direct_space_state.intersect_ray(query)
 	var dist := max_range if hit.is_empty() else origin.distance_to(hit.position)
-	var e := enemies.raycast(origin, dir, dist)
+	var peer: int = shooter.id if shooter.get("kind") == "player" else lag_comp.shooter
+	var e := enemies.raycast(origin, dir, dist, lag_comp.seen_by(peer))
 	if not e.is_empty():
 		dist = float(e[1])
 	return {"position": origin + dir * dist, "distance": dist, "enemy": int(e[0]) if not e.is_empty() else -1,
@@ -576,11 +683,15 @@ func on_killed(attacker: Dictionary, target: Dictionary, ctx: Dictionary) -> voi
 		var def: EnemyDef = enemies.defs[enemies.etype[target.id]]
 		var at := enemies.center_of(target.id)
 		counters.kills += 1
-		_share_gold(def.gold * difficulty)
+		var was_boss := boss_fight.is_boss(target.id)
+		var elite := enemies.elite_of(target.id)
+		_share_gold(def.gold * difficulty * (elite.gold_mult if elite else 1.0))
 		Hooks.emit("enemy.killed", {"world": self, "attacker": attacker, "enemy": target.id,
-			"def_id": def.id, "tags": ctx.get("tags", {}), "position": at})
+			"def_id": def.id, "tags": ctx.get("tags", {}), "position": at, "elite": elite.id if elite else ""})
 		enemies.kill(target.id)
-		push_event(["kill", at, def.id])
+		push_event(["kill", at, def.id, attacker.id if attacker.kind == "player" else 0])
+		if was_boss:
+			boss_fight.defeated(target.id)
 	else:
 		var p: Player = players[target.id]
 		p.alive = false
@@ -593,6 +704,8 @@ func on_killed(attacker: Dictionary, target: Dictionary, ctx: Dictionary) -> voi
 		Hooks.emit("player.died", {"world": self, "player": target, "attacker": attacker})
 		if alive_player_count() == 0:
 			_end_run(false)
+		if not p.alive and not run_over:
+			spectators.started(p, "died")
 
 
 ## Brings a dead player back into the running match: next to `by` if that is a player, otherwise at a
@@ -605,6 +718,7 @@ func revive_player(target: Dictionary, by: Dictionary = {"kind": "none"}, health
 	if p == null or p.alive:
 		return false
 	p.alive = true
+	p.waiting = false
 	p.reset_status()
 	# reset_status() forgot the abilities: this gives back the ones the items grant.
 	p.recompute_stats()
@@ -653,111 +767,178 @@ func give_item(p: Player, item_id: String, count: int = 1) -> void:
 
 
 ## Server: enemies in front of the player (where it looks, level) within `reach` metres and
-## `half_angle` degrees to either side.
+## `half_angle` degrees to either side, where that player sees them (LagCompensation).
 func melee_targets(p: Player, reach: float, half_angle: float) -> Array:
 	var origin := p.position + Vector3(0.0, 0.9, 0.0)
-	return enemies.in_cone(origin, PlayerMotor.aim_dir(p.yaw, 0.0), reach, cos(deg_to_rad(half_angle)))
+	# A blow that sweeps the front also breaks what can be broken there.
+	objects.strike_cone(p, reach, half_angle)
+	return enemies.in_cone(origin, PlayerMotor.aim_dir(p.yaw, 0.0), reach, cos(deg_to_rad(half_angle)),
+		lag_comp.seen_by(p.peer_id))
+
+
+## Server: what a player's melee blow reaches, as body references: enemies (melee_targets), and with friendly
+## fire the other players.
+func melee_bodies(p: Player, reach: float, half_angle: float) -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	for i: int in melee_targets(p, reach, half_angle):
+		out.append({"kind": "enemy", "id": i})
+	out.append_array(FriendlyFire.in_cone(self, p, reach, half_angle))
+	return out
+
+
+## Server: aim_ray for the shot of `shooter`, with "body": what it hits (an enemy, with friendly fire another
+## player, or {"kind": "none"}).
+func shot_ray(shooter: Dictionary, origin: Vector3, dir: Vector3, max_range: float) -> Dictionary:
+	dir = dir.normalized()
+	var hit := aim_ray(origin, dir, max_range)
+	var player := FriendlyFire.on_ray(self, shooter, origin, dir, hit.distance)
+	if not player.is_empty():
+		return {"position": origin + dir * float(player.distance), "distance": player.distance, "enemy": -1,
+			"hit": true, "body": player.body}
+	hit["body"] = {"kind": "enemy", "id": hit.enemy} if hit.enemy >= 0 else {"kind": "none", "id": 0}
+	return hit
 
 
 ## Server: runs `fn` after `seconds` of match time. Waits while paused; a new run drops it.
 func after(seconds: float, fn: Callable) -> void:
-	_delayed.append([seconds, fn])
+	_delayed.append([seconds, fn, lag_comp.shooter if lag_comp else 0])
 
 
 func _run_delayed(delta: float) -> void:
 	if _delayed.is_empty():
 		return
-	var due: Array[Callable] = []
+	var due: Array[Array] = []
 	for i in range(_delayed.size() - 1, -1, -1):
 		_delayed[i][0] -= delta
 		if _delayed[i][0] <= 0.0:
-			due.push_front(_delayed[i][1])
+			due.push_front(_delayed[i])
 			_delayed.remove_at(i)
-	for fn in due:
-		fn.call()
+	for entry in due:
+		# A blow that lands later is still checked against what its player sees by then.
+		lag_comp.shooter = entry[2]
+		(entry[1] as Callable).call()
+	lag_comp.shooter = 0
 
 
+## The interact key: the boss point, or the nearer of a pickup and a map object.
 func player_interact(p: Player) -> void:
-	var best: Dictionary = {}
-	var best_d2 := 2.5 * 2.5
-	for c: Dictionary in chests.values():
-		if c.opened:
-			continue
-		var d2 := p.position.distance_squared_to(c.pos)
-		if d2 < best_d2:
-			best_d2 = d2
-			best = c
-	if best.is_empty():
+	if boss_fight.try_activate(p):
 		return
-	var cost := chest_cost(best.tier, difficulty)
-	if p.gold < cost:
-		push_event(["msg", p.peer_id, "HUD_NOT_ENOUGH_GOLD"])
-		return
-	p.gold -= cost
-	best.opened = true
-	counters.chests += 1
-	for rp in ready_peers:
-		_s_chest_opened.rpc_id(rp, best.id)
-	var item_id := _roll_chest_item(best.tier)
-	if item_id != "":
-		give_item(p, item_id)
+	var pickup := pickups.nearest(p.position)
+	var object := objects.nearest(p.position)
+	if not pickup.is_empty() and (object.is_empty()
+			or p.position.distance_squared_to(pickup.pos) <= p.position.distance_squared_to(object.pos)):
+		pickups.take(p, pickup)
+	elif not object.is_empty():
+		objects.use(p, object)
 
 
-func _roll_chest_item(tier: String) -> String:
-	var weights: Dictionary = CHEST_TIERS[tier]["rarities"]
-	var ctx := {"world": self, "tier": tier, "rarities": weights.duplicate(), "item": ""}
-	Hooks.emit("chest.roll", ctx)
-	if ctx.item != "":
-		return ctx.item
-	var total := 0.0
-	for r in ctx.rarities:
-		total += float(ctx.rarities[r])
-	var roll := rng.randf() * total
-	var rarity := "white"
-	for r in ctx.rarities:
-		roll -= float(ctx.rarities[r])
-		if roll <= 0.0:
-			rarity = r
-			break
-	var in_chests := func(d: ItemDef) -> bool: return d.chest_allowed
-	var pool := Content.items_of_rarity(rarity).filter(in_chests)
-	if pool.is_empty():
-		pool = Content.items.values().filter(in_chests)
-	if pool.is_empty():
-		return ""
-	var def: ItemDef = pool[rng.randi() % pool.size()]
-	return def.id
+## For mods: ends the run (a finale of their own, after cancelling "finale.start").
+func finish_run(won: bool) -> void:
+	if is_server and not run_over:
+		_end_run(won)
 
 
+## The run is won or lost: players get the summary and vote for the next one. Once per run.
 func _end_run(won: bool) -> void:
+	if run_over:
+		return
 	run_over = true
-	_reset_timer = RESET_DELAY
+	# A boss may die while the match is paused: the end screen is no place for a pause.
+	if paused:
+		paused = false
+		resume_in = 0.0
+		_send_pause(ready_peers.keys())
+	run_summary = stats.summary(won)
+	restart_vote.begin(_restart_timeout)
 	print("[server] run over (won=%s) at %.0fs" % [won, run_time])
+	_send_run_records(true, won)
 	for rp in ready_peers:
-		_s_run_over.rpc_id(rp, won, RESET_DELAY)
+		if _reachable(rp):
+			_s_run_over.rpc_id(rp, run_summary)
+	_send_restart_votes()
+	Hooks.emit("run.ended", {"world": self, "won": won, "time": run_time})
+
+
+## Each player's own part of the run, for its profile.
+func _send_run_records(over: bool, won: bool) -> void:
+	for rp: int in ready_peers:
+		var record := stats.record_for(rp, over, won)
+		if not record.is_empty() and _reachable(rp):
+			_s_run_record.rpc_id(rp, record)
+
+
+func _send_restart_votes() -> void:
+	var peers := ready_peers.keys()
+	for rp: int in peers:
+		if _reachable(rp):
+			_s_restart_votes.rpc_id(rp, restart_vote.count(peers), peers.size(), restart_vote.time_left)
+
+
+## A player wants the next run, or (`to_lobby`) the lobby before it.
+func restart_requested(peer: int, to_lobby: bool = false) -> void:
+	if not run_over or not ready_peers.has(peer):
+		return
+	restart_vote.add(peer, to_lobby)
+	_send_restart_votes()
+
+
+## Server settings from the lobby or the server's configuration.
+func apply_settings(settings: MatchSettings) -> void:
+	friendly_fire = settings.friendly_fire
+	director.max_enemies = maxi(settings.max_enemies, director.bench_enemies)
+
+
+## Server: the match is left for the lobby. Players go (they enter anew) and everything starts over.
+func remove_players() -> void:
+	for p: Player in players.values():
+		replicator.forget(p.peer_id)
+		p.queue_free()
+	players.clear()
+	ready_peers.clear()
+	events.clear()
+	_dead_time.clear()
+	paused = false
+	resume_in = 0.0
+	awaiting_players = false
+	_reset_run()
 
 
 func _reset_run() -> void:
 	run_over = false
 	run_time = 0.0
 	difficulty = 1.0
+	_difficulty_floor = 1.0
 	enemies.clear()
 	projectiles.clear()
 	# State saved from the previous run must not come back into this one.
 	saved_players.clear()
+	stats.clear()
+	run_summary = {}
+	_record_wait = RECORD_EVERY
 	director.credits = 0.0
-	_spawn_chests()
+	barrier_pulse.clear()
+	enemy_attacks.clear()
+	boss_fight.reset()
+	objects.spawn()
+	pickups.clear()
 	_delayed.clear()
 	for p: Player in players.values():
 		p.reset_status()
 		set_character(p, p.character)
 		p.alive = true
+		p.waiting = false
 		p.gold = 0.0
 		p.hp = p.stats["max_health"]
 		p.mana = p.stats["max_mana"]
 		p.teleport(level.player_spawn_point(rng))
+	spectators.reset()
 	for rp in ready_peers:
-		_s_chests.rpc_id(rp, _chest_list())
+		if not _reachable(rp):
+			continue
+		_s_new_run.rpc_id(rp)
+		_s_objects.rpc_id(rp, objects.pack())
+		_s_pickups.rpc_id(rp, pickups.pack())
 		for p: Player in players.values():
 			_s_player_items.rpc_id(rp, p.peer_id, p.items)
 	print("[server] new run")
@@ -771,24 +952,20 @@ func _c_ready(character: String) -> void:
 	if not is_server:
 		return
 	var peer := multiplayer.get_remote_sender_id()
-	if not Net.accepted_peers.has(peer) or players.has(peer):
+	if not Net.accepted_peers.has(peer) or players.has(peer) or (lobby and lobby.open):
 		return
 	var pname: String = Net.accepted_peers[peer]
-	var enet := multiplayer.multiplayer_peer as ENetMultiplayerPeer
-	enet.get_peer(peer).set_timeout(32, PEER_TIMEOUT_MIN_MS, PEER_TIMEOUT_MAX_MS)
+	limit_timeout(peer)
+	if lobby:
+		lobby.set_character(peer, character)
+	awaiting_players = false
 	for p: Player in players.values():
 		_s_spawn_player.rpc_id(peer, p.peer_id, p.player_name, p.items, p.position, p.yaw, p.pitch)
-	_s_chests.rpc_id(peer, _chest_list())
+	_s_objects.rpc_id(peer, objects.pack())
+	_s_pickups.rpc_id(peer, pickups.pack())
+	boss_fight.send_to(peer)
 	ready_peers[peer] = true
-	var np := _create_player(peer, pname, false, level.player_spawn_point(rng))
-	set_character(np, character)
-	np.hp = np.stats["max_health"]
-	np.mana = np.stats["max_mana"]
-	if saved_players.has(pname):
-		np.restore_state(saved_players[pname])
-		saved_players.erase(pname)
-		print("[server] restored %s: hp=%.0f mana=%.0f gold=%.0f items=%s at %s" % [
-			pname, np.hp, np.mana, np.gold, np.items, np.position])
+	var np := _join_player(peer, pname, character)
 	for rp in ready_peers:
 		if _reachable(rp):
 			_s_spawn_player.rpc_id(rp, np.peer_id, np.player_name, np.items, np.position, np.yaw, np.pitch)
@@ -799,10 +976,45 @@ func _c_ready(character: String) -> void:
 		if Content.items.has(item_id):
 			give_item(np, item_id, maxi(int(entry.get_slice(":", 1)), 1))
 	_give_test_barrier({"kind": "player", "id": np.peer_id})
-	if paused:
+	boss_fight.player_entered()
+	if run_over:
+		_s_run_over.rpc_id(peer, run_summary)
+		_send_restart_votes()
+	elif paused:
 		_send_pause([peer])
 	else:
 		_end_run_if_nobody_alive()
+
+
+func limit_timeout(peer: int) -> void:
+	var enet := multiplayer.multiplayer_peer as ENetMultiplayerPeer
+	enet.get_peer(peer).set_timeout(32, PEER_TIMEOUT_MIN_MS, PEER_TIMEOUT_MAX_MS)
+
+
+## The player of a peer that enters: new, or with what it left behind in this run. A new one who comes
+## late watches (Spectators).
+func _join_player(peer: int, pname: String, character: String) -> Player:
+	var np := _create_player(peer, pname, false, level.player_spawn_point(rng))
+	set_character(np, character)
+	np.hp = np.stats["max_health"]
+	np.mana = np.stats["max_mana"]
+	var returning := saved_players.has(pname)
+	if returning:
+		np.restore_state(saved_players[pname])
+		saved_players.erase(pname)
+		print("[server] restored %s: hp=%.0f mana=%.0f gold=%.0f items=%s at %s" % [
+			pname, np.hp, np.mana, np.gold, np.items, np.position])
+	spectators.entered(np, returning)
+	return np
+
+
+@rpc("any_peer", "reliable")
+func _c_watch(target: int) -> void:
+	if not is_server:
+		return
+	var p: Player = players.get(multiplayer.get_remote_sender_id())
+	if p:
+		spectators.watch(p, target)
 
 
 @rpc("any_peer", "reliable")
@@ -810,7 +1022,7 @@ func _c_pause(want_paused: bool) -> void:
 	if not is_server:
 		return
 	var p: Player = players.get(multiplayer.get_remote_sender_id())
-	if p == null:
+	if p == null or run_over:
 		return
 	# The wanted state rather than a toggle: two players pressing at once do not cancel out.
 	if want_paused:
@@ -821,6 +1033,18 @@ func _c_pause(want_paused: bool) -> void:
 		pause_by = p.player_name
 		_send_pause(ready_peers.keys())
 		print("[server] %s unpaused, resuming in %ds" % [p.player_name, RESUME_COUNTDOWN])
+
+
+@rpc("any_peer", "reliable")
+func _c_restart(to_lobby: bool) -> void:
+	if is_server:
+		restart_requested(multiplayer.get_remote_sender_id(), to_lobby)
+
+
+@rpc("any_peer", "reliable")
+func _c_drop(item_id: String) -> void:
+	if is_server:
+		pickups.drop(players.get(multiplayer.get_remote_sender_id()), item_id)
 
 
 @rpc("any_peer", "unreliable_ordered")
@@ -882,39 +1106,96 @@ func _s_player_items(peer_id: int, p_items: Dictionary) -> void:
 
 
 @rpc("authority", "reliable")
-func _s_chests(list: Array) -> void:
-	for c: Dictionary in chests.values():
-		if c.has("node"):
-			c.node.queue_free()
-	chests.clear()
-	for entry: Array in list:
-		var c := {"id": entry[0], "pos": entry[1], "tier": entry[2], "opened": entry[3]}
-		if not is_bot:
-			c["node"] = Fx.make_chest(c.tier)
-			add_child(c.node)
-			c.node.position = c.pos
-			Fx.set_chest_opened(c.node, c.opened)
-		chests[c.id] = c
+func _s_objects(list: Array) -> void:
+	objects.apply(list, not is_bot)
 
 
 @rpc("authority", "reliable")
-func _s_chest_opened(id: int) -> void:
-	var c: Dictionary = chests.get(id, {})
-	if c.is_empty():
-		return
-	c.opened = true
-	if c.has("node"):
-		Fx.set_chest_opened(c.node, true)
-	Sfx.play_at("chest_open", c.pos)
+func _s_object_used(id: int) -> void:
+	objects.mark_used(id)
 
 
 @rpc("authority", "reliable")
-func _s_run_over(won: bool, delay: float) -> void:
+func _s_pickups(list: Array) -> void:
+	pickups.apply(list, not is_bot)
+
+
+@rpc("authority", "reliable")
+func _s_pickup_added(id: int, item_id: String, pos: Vector3) -> void:
+	pickups.add(id, item_id, pos, not is_bot)
+	Sfx.play_at("item_drop", pos)
+
+
+@rpc("authority", "reliable")
+func _s_pickup_removed(id: int) -> void:
+	pickups.remove(id)
+
+
+@rpc("authority", "reliable")
+func _s_run_over(summary: Dictionary) -> void:
 	run_over = true
-	print("[client] run over, won=%s" % won)
+	run_summary = summary
+	print("[client] run over, won=%s players=%d" % [summary.won, summary.players.size()])
+	for entry: Dictionary in summary.players:
+		print("[client] summary %s: kills=%d damage=%d taken=%d deaths=%d items=%s best=%s killer=%s" % [entry.name,
+			entry.kills, entry.damage, entry.taken, entry.deaths, entry["items"], entry.best, entry.killer])
 	if hud:
-		hud.show_run_over(won, delay)
-	Sfx.play("run_won" if won else "run_lost")
+		hud.show_run_summary(summary)
+	if is_bot:
+		if Net.has_arg("bot-to-lobby"):
+			request_lobby()
+		else:
+			request_restart()
+	Sfx.play("run_won" if summary.won else "run_lost")
+
+
+## This player's own record of the run (RunStats.record_for).
+@rpc("authority", "reliable")
+func _s_run_record(record: Dictionary) -> void:
+	run_record = record
+	if record.get("over", false):
+		Profile.record_run(record)
+
+
+## Left before the end, or the server is gone: what is known of the run still counts.
+func _exit_tree() -> void:
+	if not is_server and not run_record.is_empty():
+		Profile.record_run(run_record)
+
+
+@rpc("authority", "reliable")
+func _s_restart_votes(ready: int, total: int, time_left: float) -> void:
+	if hud:
+		hud.set_restart_votes(ready, total, time_left)
+
+
+@rpc("authority", "reliable")
+func _s_new_run() -> void:
+	if not run_record.is_empty():
+		Profile.record_run(run_record)
+		run_record = {}
+	run_over = false
+	run_summary = {}
+	run_time = 0.0
+	print("[client] new run")
+	if hud:
+		hud.hide_run_summary()
+
+
+## The boss point and the fight (BossFight.state()); on join and on every change.
+@rpc("authority", "reliable")
+func _s_boss(state: Dictionary) -> void:
+	boss_view.apply(state)
+
+
+@rpc("authority", "reliable")
+func _s_telegraph(telegraph: Dictionary) -> void:
+	boss_view.add_telegraph(telegraph)
+
+
+@rpc("authority", "reliable")
+func _s_telegraph_end(ids: Array) -> void:
+	boss_view.end_telegraphs(ids)
 
 
 @rpc("authority", "reliable")
@@ -954,10 +1235,6 @@ func _s_events(ev: Array) -> void:
 
 func _apply_snapshot(p_run_time: float, p_difficulty: float, pl: Array) -> void:
 	var now := Time.get_ticks_msec() / 1000.0
-	if run_over and p_run_time < run_time:
-		run_over = false
-		if hud:
-			hud.hide_center()
 	run_time = p_run_time
 	difficulty = p_difficulty
 	for s: Array in pl:
@@ -976,6 +1253,10 @@ func _client_event(e: Array) -> void:
 			return
 	var me := multiplayer.get_unique_id()
 	match e[0]:
+		"bosshp":
+			boss_view.set_health(e[1], e[2])
+		"bosssfx":
+			Sfx.play_at(e[1], e[2])
 		"dmg":
 			# Damage over time keeps the effect tint instead of flashing.
 			if e[5] >= 0 and e[6] != "dot":
@@ -985,6 +1266,9 @@ func _client_event(e: Array) -> void:
 			if not is_bot and (e[4] == me or e[5] < 0) and Settings.values.damage_numbers:
 				Fx.damage_number(_fx_root, e[1], e[2], e[3], e[5] < 0, e[6])
 			if e[6] != "dot":
+				# The local player's own hit, on an enemy or (friendly fire) on a teammate.
+				if hud and e[4] == me and not (e.size() > 7 and e[7] == me):
+					hud.hit_marker.show_mark(HitMarker.Kind.CRIT if e[3] > 0 else HitMarker.Kind.HIT)
 				if e[4] == me and e[5] >= 0:
 					if e[3] > 0:
 						Sfx.play("hit_crit")
@@ -998,12 +1282,15 @@ func _client_event(e: Array) -> void:
 			var killed: EnemyDef = Content.enemies.get(e[2]) if e.size() > 2 else null
 			if killed and killed.death_sound != "":
 				Sfx.play_at(killed.death_sound, e[1])
+			# Also a kill by the player's fire or other damage over time.
+			if hud and e.size() > 3 and e[3] == me:
+				hud.hit_marker.show_mark(HitMarker.Kind.KILL)
 		"shot":
-			if e[1] != me and not is_bot and _fx_roll():
-				Fx.tracer(_fx_root, e[2], e[3])
+			if e[1] != me and not is_bot and _fx_roll([e[3]]):
+				Fx.tracer(_fx_root, e[2], e[3], EffectLoad.shine([e[3]]))
 		"bolt":
 			# The owner drew its own when its hand let go (see the hand bolt in mods/core).
-			if e[1] != me and not is_bot and players.has(e[1]) and _fx_roll():
+			if e[1] != me and not is_bot and players.has(e[1]) and _fx_roll([e[3]]):
 				_ghost_lightning(players[e[1]], e[2], e[3])
 		"pickup":
 			if e[1] == me and hud:
@@ -1028,17 +1315,18 @@ func _client_event(e: Array) -> void:
 				hud.toast(tr("HUD_PLAYER_REVIVED") % e[1], Palette.PLAYER_NEON)
 			Sfx.play("player_revived")
 		"efx":
-			enemy_view.set_effects(e[1])
+			enemy_view.set_effects(e[1], e[2], e[3])
 		"arcs":
-			if not is_bot and _fx_roll():
-				Fx.arcs(_fx_root, e[1], e[2])
+			if not is_bot and _fx_roll(e[2]):
+				Fx.arcs(_fx_root, e[1], e[2], EffectLoad.shine(e[2]))
 			Sfx.play_at("chain_arc", e[1])
 		"ability":
 			if not is_bot:
 				var def: AbilityDef = Abilities.table()[e[2]]
 				if not def.play.is_valid():
-					if _fx_roll():
-						Fx.ability(_fx_root, e[3] + Vector3(0.0, 0.9, 0.0), def.color)
+					var at: Vector3 = e[3] + Vector3(0.0, 0.9, 0.0)
+					if _fx_roll([at]):
+						Fx.ability(_fx_root, at, def.color, EffectLoad.shine([at]))
 				elif e[1] != me and players.has(e[1]):
 					# The owning client played it already, when it predicted it.
 					players[e[1]].motor["combo"] = e[4]  # the snapshot with it may come later than this
@@ -1046,8 +1334,8 @@ func _client_event(e: Array) -> void:
 				if def.sound != "" and e[1] != me:
 					Sfx.play_at(def.sound, e[3] + Vector3(0.0, 0.9, 0.0))
 		"fx":
-			if not is_bot and _fx_roll():
-				Fx.burst(_fx_root, e[2], e[1])
+			if not is_bot and _fx_roll([e[2]]):
+				Fx.burst(_fx_root, e[2], e[1], EffectLoad.shine([e[2]]))
 		"proj":
 			if projectile_view:
 				projectile_view.launch(e[1], e[2], e[3], e[4])
@@ -1056,13 +1344,30 @@ func _client_event(e: Array) -> void:
 				projectile_view.stop(e[1], e[2], e[3])
 
 
-## Whether to show one more decorative effect: the "effects intensity" setting thins them out
-## (the player's own shots always show).
-func _fx_roll() -> bool:
-	return randf() < float(Settings.values.effects_intensity)
+## Whether to show one more decorative effect touching `points`: the "effects intensity" setting and a busy
+## fight (EffectLoad) thin them out (the player's own shots always show).
+func _fx_roll(points: Array = []) -> bool:
+	return EffectLoad.roll(points, float(Settings.values.effects_intensity))
+
+
+## Client: the decorative effects alive now.
+func decorative_count() -> int:
+	return _fx_root.get_child_count() + (projectile_view.impact_count() if projectile_view else 0)
 
 
 # === Client helpers ==========================================================
+
+## The player is ready for the next run.
+func request_restart() -> void:
+	if run_over:
+		_c_restart.rpc_id(1, false)
+
+
+## The player asks for the lobby before the next run.
+func request_lobby() -> void:
+	if run_over:
+		_c_restart.rpc_id(1, true)
+
 
 ## Asks the server to pause, or to start the countdown if the match is paused.
 func request_pause_toggle() -> void:
@@ -1070,7 +1375,7 @@ func request_pause_toggle() -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if not is_server and not is_bot and local_player and event.is_action_pressed("pause"):
+	if not is_server and not is_bot and local_player and not run_over and event.is_action_pressed("pause"):
 		request_pause_toggle()
 
 
@@ -1080,7 +1385,15 @@ func _process(delta: float) -> void:
 		resume_in = maxf(resume_in - delta, 0.01)
 	# The fog thickens as the local player gets further past the border of the map.
 	if not is_server and local_player:
-		level.update_local(local_player.position, delta)
+		level.update_local(view_player().position, delta)
+	if not is_server and not is_bot:
+		EffectLoad.follow(self, delta)
+
+
+## Client: the player the camera is with: the watched one while spectating, else the local one.
+func view_player() -> Player:
+	var watched := spectator.target() if spectator else null
+	return watched if watched else local_player
 
 
 ## Test bot: pauses at --bot-pause-at seconds and unpauses anything that lasts 3 s.
@@ -1110,7 +1423,7 @@ func fx_aim_end(p: Player, reach: float) -> Vector3:
 ## Client: the local player's shot, drawn at once, before the server confirms.
 func fx_shot(p: Player, reach: float) -> void:
 	if not is_bot:
-		Fx.tracer(_fx_root, PlayerMotor.aim_origin(p.position, p.yaw), fx_aim_end(p, reach))
+		Fx.tracer(_fx_root, PlayerMotor.aim_origin(p.position, p.yaw), fx_aim_end(p, reach), EffectLoad.shine())
 
 
 ## Client: the local player's blade lands, before the server confirms: every enemy drawn within `reach` metres
@@ -1129,7 +1442,7 @@ func fx_melee(p: Player, reach: float, half_angle: float, dir: Vector3, power: f
 		if Settings.values.hit_flash:
 			enemy_view.flash(slot)
 		if shown < MAX_IMPACTS:  # a crowd: a few show it for all
-			Fx.impact(_fx_root, at - away * 0.2, dir, power, _fx_roll())
+			Fx.impact(_fx_root, at - away * 0.2, dir, power, _fx_roll(), EffectLoad.shine())
 			shown += 1
 	if not hits.is_empty() and sound != "":
 		Sfx.play(sound)
@@ -1140,7 +1453,7 @@ func fx_melee(p: Player, reach: float, half_angle: float, dir: Vector3, power: f
 ## Client: the ground shakes under a player's stamp.
 func fx_stamp(p: Player, radius: float) -> void:
 	if not is_bot and _fx_roll():
-		Fx.shockwave(_fx_root, p.visual.global_position - p.visual.global_basis.z * 0.5, radius)
+		Fx.shockwave(_fx_root, p.visual.global_position - p.visual.global_basis.z * 0.5, radius, EffectLoad.shine())
 
 
 ## Client: ghost lightning from the player's hand to the first wall or drawn enemy his aim meets, drawn at once.
@@ -1159,30 +1472,43 @@ func _ghost_lightning(p: Player, fallback: Vector3, to: Vector3) -> void:
 	GhostLightning.strike(_fx_root, p.hand_position(fallback), to, p.hand_position.bind(fallback))
 
 
-func nearest_closed_chest(pos: Vector3, max_dist: float) -> Dictionary:
-	var best: Dictionary = {}
-	var best_d2 := max_dist * max_dist
-	for c: Dictionary in chests.values():
-		if c.opened:
-			continue
-		var d2 := pos.distance_squared_to(c.pos)
-		if d2 < best_d2:
-			best_d2 = d2
-			best = c
-	return best
+## The player drops one copy of an item (from the character sheet).
+func request_drop(item_id: String) -> void:
+	_c_drop.rpc_id(1, item_id)
 
 
-func bot_find_chest(p: Player) -> Variant:
+## Test bot: the nearest thing to walk to and use: an affordable chest, or a barrel or pickup close by.
+func bot_find_loot(p: Player) -> Variant:
 	var best: Variant = null
 	var best_d2 := INF
-	for c: Dictionary in chests.values():
-		if c.opened or chest_cost(c.tier, difficulty) > p.gold:
+	for o: Dictionary in objects.list.values():
+		var d2 := p.position.distance_squared_to(o.pos)
+		var free := MapObjects.def_of(o).cost <= 0.0
+		if o.used or d2 >= best_d2 or objects.cost_of(o) > p.gold or (free and d2 > 20.0 * 20.0) \
+				or o.pos.y - p.position.y > 1.0:
 			continue
-		var d2 := p.position.distance_squared_to(c.pos)
-		if d2 < best_d2:
+		best_d2 = d2
+		best = o.pos
+	for entry: Dictionary in pickups.list.values():
+		var d2 := p.position.distance_squared_to(entry.pos)
+		if d2 < minf(best_d2, 20.0 * 20.0):
 			best_d2 = d2
-			best = c.pos
+			best = entry.pos
 	return best
+
+
+func _bot_drop(delta: float) -> void:
+	var every := float(Net.arg("bot-drop", "0"))
+	if every <= 0.0 or local_player == null:
+		return
+	_bot_drop_in -= delta
+	if _bot_drop_in > 0.0:
+		return
+	_bot_drop_in = every
+	for item_id: String in local_player.items:
+		if Pickups.can_drop(local_player.character, item_id):
+			request_drop(item_id)
+			return
 
 
 func bot_find_enemy(pos: Vector3) -> Variant:
@@ -1193,5 +1519,5 @@ func bot_find_enemy(pos: Vector3) -> Variant:
 		var d2 := pos.distance_squared_to(ep)
 		if d2 < best_d2:
 			best_d2 = d2
-			best = ep
+			best = boss_view.aim_at(id, ep)
 	return best

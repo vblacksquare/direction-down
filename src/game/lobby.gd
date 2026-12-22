@@ -1,0 +1,262 @@
+class_name Lobby
+extends Node
+## Where players wait before a run: who is connected, their characters, who is ready, and the server's
+## settings. It sits at /root/Main/Lobby on the server and on clients, so it carries the lobby's RPCs.
+##
+## While `open`, the server's World stands still. Once everybody is ready a short countdown runs, which a
+## player cancels by taking the ready back (or by joining); then the clients are told to enter the World.
+## Only the host may change the settings: the player whose game started this server, who proves it with a
+## secret the game handed to its own server process. A dedicated server has no host.
+##
+## A server without a lobby (--no-lobby), or one where a run is under way, sends a joining player straight
+## into the World.
+
+## Seconds between everybody being ready and the run (--lobby-countdown=SEC).
+const COUNTDOWN := 3.0
+
+## Client: the state below changed. See `state`.
+signal state_changed(state: Dictionary)
+## Client: enter the World.
+signal start_requested
+
+# --- Server ------------------------------------------------------------------
+
+var world: World
+var settings: MatchSettings
+## False: no lobby at all (--no-lobby).
+var enabled := true
+var open := false
+var host_secret := ""
+var countdown := 0.0
+var countdown_length := COUNTDOWN
+## Peer id -> {"character": String, "ready": bool, "host": bool}. Everybody who joined, lobby open or not.
+var members: Dictionary = {}
+
+# --- Client ------------------------------------------------------------------
+
+## The server's last word: {"open", "countdown", "settings", "host_known",
+## "members": [[peer, name, character, ready, host]]}.
+var state: Dictionary = {}
+
+
+func _init() -> void:
+	name = "Lobby"
+
+
+## `p_world` is the server's match, which this lobby holds back while it is open.
+func setup_server(p_world: World, p_settings: MatchSettings, p_enabled: bool, p_secret: String = "") -> void:
+	world = p_world
+	settings = p_settings
+	enabled = p_enabled
+	open = p_enabled
+	host_secret = p_secret
+	world.lobby = self
+	apply_settings()
+	Net.peer_left.connect(leave)
+
+
+func _physics_process(delta: float) -> void:
+	if world == null or not open or countdown <= 0.0:
+		return
+	countdown -= delta
+	if countdown <= 0.0:
+		start()
+
+
+## True while the match must not advance: the lobby is open, or nobody has entered the started run yet.
+func holds_run() -> bool:
+	return open or (enabled and world.awaiting_players and world.players.is_empty())
+
+
+## A connected player arrives. With the lobby closed they go straight into the World.
+func join(peer: int, character: String, secret: String = "") -> void:
+	if not Net.accepted_peers.has(peer) or members.has(peer):
+		return
+	members[peer] = {"character": _known_character(character), "ready": false,
+		"host": host_secret != "" and secret == host_secret}
+	if open:
+		_evaluate()
+	else:
+		_send_start(peer)
+
+
+func leave(peer: int, _player_name: String = "") -> void:
+	if not members.erase(peer):
+		return
+	# Everybody gone between the countdown and the first one's entering: there is no run to come back to.
+	if members.is_empty() and not open and holds_run():
+		open = true
+		world.awaiting_players = false
+	if open:
+		_evaluate()
+
+
+func set_ready(peer: int, ready: bool) -> void:
+	if not open or not members.has(peer) or members[peer].ready == ready:
+		return
+	members[peer].ready = ready
+	_evaluate()
+
+
+func set_character(peer: int, character: String) -> void:
+	if not members.has(peer):
+		return
+	members[peer].character = _known_character(character)
+	if open:
+		_broadcast()
+
+
+## The host changes settings. False: refused (not the host, or the lobby is closed).
+func change_settings(peer: int, values: Dictionary) -> bool:
+	if not open or not members.has(peer) or not members[peer].host:
+		print("[server] refused a change of settings by peer %d" % peer)
+		return false
+	settings.merge(values)
+	apply_settings()
+	_broadcast()
+	return true
+
+
+## Puts the settings, after the mods' say, into effect.
+func apply_settings() -> void:
+	settings.apply_hooks()
+	world.apply_settings(settings)
+	Net.player_limit = settings.max_players
+
+
+## Everybody was ready long enough: the run begins.
+func start() -> void:
+	open = false
+	countdown = 0.0
+	world.awaiting_players = true
+	print("[server] lobby: the run starts")
+	for peer: int in members:
+		members[peer].ready = false
+		_send_start(peer)
+
+
+## The match is over and someone asked for the lobby: everybody goes back to it.
+func reopen() -> void:
+	if not enabled:
+		return
+	for peer: int in members:
+		var p: Player = world.players.get(peer)
+		if p:
+			members[peer].character = p.character
+		members[peer].ready = false
+	world.remove_players()
+	open = true
+	countdown = 0.0
+	print("[server] back to the lobby")
+	_broadcast()
+
+
+## Starts or cancels the countdown as readiness demands, and tells everybody.
+func _evaluate() -> void:
+	var all_ready := not members.is_empty() and members.values().all(func(m: Dictionary) -> bool: return m.ready)
+	if not all_ready:
+		countdown = 0.0
+	elif countdown <= 0.0:
+		if countdown_length <= 0.0:
+			start()
+			return
+		countdown = countdown_length
+	_broadcast()
+
+
+func current_state() -> Dictionary:
+	var list: Array = []
+	for peer: int in members:
+		var m: Dictionary = members[peer]
+		list.append([peer, Net.accepted_peers.get(peer, "?"), m.character, m.ready, m.host])
+	return {"open": open, "countdown": countdown, "settings": settings.to_dict(),
+		"host_known": host_secret != "", "members": list}
+
+
+func _known_character(id: String) -> String:
+	var def := Content.character(id)
+	return def.id if def else ""
+
+
+## False for a peer that is gone (and in tests without a network).
+func _connected(peer: int) -> bool:
+	return multiplayer.multiplayer_peer != null and peer in multiplayer.get_peers()
+
+
+func _broadcast() -> void:
+	var now := current_state()
+	for peer: int in members:
+		if _connected(peer):
+			_s_state.rpc_id(peer, now)
+
+
+func _send_start(peer: int) -> void:
+	if _connected(peer):
+		_s_start.rpc_id(peer)
+
+
+# === RPC: client -> server ===================================================
+
+@rpc("any_peer", "reliable")
+func _c_join(character: String, secret: String) -> void:
+	if world == null:
+		return
+	var peer := multiplayer.get_remote_sender_id()
+	if Net.accepted_peers.has(peer):
+		world.limit_timeout(peer)
+		join(peer, character, secret)
+
+
+@rpc("any_peer", "reliable")
+func _c_set_ready(ready: bool) -> void:
+	if world:
+		set_ready(multiplayer.get_remote_sender_id(), ready)
+
+
+@rpc("any_peer", "reliable")
+func _c_set_character(character: String) -> void:
+	if world:
+		set_character(multiplayer.get_remote_sender_id(), character)
+
+
+@rpc("any_peer", "reliable")
+func _c_set_settings(values: Dictionary) -> void:
+	if world:
+		change_settings(multiplayer.get_remote_sender_id(), values)
+
+
+# === Client ==================================================================
+
+func send_join(character: String, secret: String) -> void:
+	_c_join.rpc_id(1, character, secret)
+
+
+func send_ready(ready: bool) -> void:
+	_c_set_ready.rpc_id(1, ready)
+
+
+func send_character(character: String) -> void:
+	_c_set_character.rpc_id(1, character)
+
+
+func send_settings(values: Dictionary) -> void:
+	_c_set_settings.rpc_id(1, values)
+
+
+## This player's row in `state`, or an empty array.
+func own_row() -> Array:
+	for row: Array in state.get("members", []):
+		if row[0] == multiplayer.get_unique_id():
+			return row
+	return []
+
+
+@rpc("authority", "reliable")
+func _s_state(p_state: Dictionary) -> void:
+	state = p_state
+	state_changed.emit(state)
+
+
+@rpc("authority", "reliable")
+func _s_start() -> void:
+	start_requested.emit()

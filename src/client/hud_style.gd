@@ -99,8 +99,8 @@ static func icon(mod_id: String, id: String) -> Texture2D:
 			tex = ImageTexture.create_from_image(img)
 	if tex == null:
 		for ext in [".svg", ".png"]:
-			if ResourceLoader.exists(base + ext):
-				tex = load(base + ext)
+			if ModFiles.exists(base + ext):
+				tex = ModFiles.texture(base + ext)
 				break
 	_icons[key] = tex
 	return tex

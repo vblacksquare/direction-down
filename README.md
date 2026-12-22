@@ -8,7 +8,8 @@ and draw; everything in the game — including the base content — is loaded as
 Godot binary on macOS: `/Applications/Godot.app/Contents/MacOS/Godot` (below: `godot`).
 
 ```bash
-# Client with menu ("Играть" starts its own local server process on a free port (27100-27999) and connects to it)
+# Client with menu ("Играть" starts its own local server process on a free port (27100-27999), connects to it
+# and opens the lobby)
 godot --path .
 
 # Dedicated server
@@ -24,20 +25,36 @@ godot --headless --path . -- --connect=127.0.0.1:27015 --bot
 Other arguments (after `--`): `--seed=N`, `--max-players=N`, `--max-enemies=N`, `--quit-after-sec=N`
 (prints a `[report]` line and exits), `--mods-dir=PATH`, `--test-enemy-item=ITEM_ID` (every enemy gets this item),
 `--test-enemy=ID,ID` (the director spawns only these enemy types),
-`--config=PATH` (server modpack, see the modding guide), `--mods-cfg=PATH`, `--mod-set=id,id`,
+`--test-elite=ID` (every enemy the director buys is that elite: `fiery`, `shielded`, `fast`),
+`--test-boss` or `--test-boss=HEALTH_MULT` (players appear by the boss point and the fight starts at once, in
+every run; bots then fight it), `--config=PATH` (server modpack, see the modding guide), `--mods-cfg=PATH`, `--mod-set=id,id`,
 `--accept-mods` (bot downloads the server's mods), `--mods-api=URL` (instead of the GitHub API),
 `--menu=mods`, `--menu=settings` or `--menu=characters` (open that page of the main menu), `--menu=game` or `--menu=game-settings`
 (open the in-game menu, or its settings page, on joining), `--settings=PATH` (another settings file; without it
-bots and `--write-movie` recordings use the default settings and save nothing).
+bots and `--write-movie` recordings use the default settings and save nothing), `--profile=PATH` (another profile
+file; without it bots, `--autoplay`, `--write-movie` recordings and headless runs record nothing), `--menu=stats`
+(the statistics page).
 
-Tests: `tools/tests/run_all.sh` runs every headless check in `tools/tests/` (one of them:
-`godot --headless --path . --script res://tools/tests/run.gd -- res://tools/tests/<name>.gd`);
-`tools/test_mod_download.sh` checks the modpack download and join, against a local mock of GitHub.
+Lobby and server settings: `--no-lobby` (server or menu game: joining players enter the match at once, e.g.
+for `--write-movie` recordings with `--connect`; `--autoplay` and bots get ready by themselves),
+`--lobby-countdown=SEC` (3), `--friendly-fire[=false]`, `--max-players=N` (8), `--max-enemies=N` (300),
+`--bot-to-lobby` (test bots ask for the lobby on the end screen instead of the next run).
+
+Tests: `tools/tests/run_all.sh` runs every headless check in `tools/tests/` in parallel (some of them:
+`tools/tests/run_all.sh movement level`); `tools/tests/smoke.sh` plays a match with two bots,
+`tools/tests/bench.sh` times the server with 300 enemies, and `tools/test_mod_download.sh` checks the modpack
+download and join, against a local mock of GitHub. CI, releases and exports: [docs/building.md](docs/building.md).
+
+What of the first version's spec is in, and what nobody has seen yet: [docs/v1-status.md](docs/v1-status.md).
 
 Network testing (client): `--sim-lag=MS` adds that much round-trip time and `--sim-loss=PCT` drops that share of
 packets, both only for unreliable traffic (snapshots and input; reliable messages are not affected).
 `--enemy-budget=BYTES` (server, default 900) sets how much enemy data each client gets per snapshot.
 `--bot-pause-at=SEC` makes a test bot pause the match; bots unpause any pause after 3 s.
+`--late-join-grace=SEC` (server, default 60) is how far into a run a new player still spawns alive.
+`--restart-timeout=SEC` (server, default 60) is how long the end screen waits for the players;
+`--test-end-run=SEC` ends every run at that run time (`SEC:won` as a victory). Test bots ask for the next
+run at once.
 
 ```bash
 godot --headless --path . -- --connect=127.0.0.1:27015 --bot --perf --sim-lag=100 --sim-loss=2
@@ -60,21 +77,173 @@ godot --headless --path . -- --connect=127.0.0.1:27015 --bot
 godot --path . -- --connect=127.0.0.1:27015 --perf
 ```
 
-Controls: WASD, mouse, Space jump, Shift sprint, Ctrl crouch (land with it held to slide), Q strafe, LMB / RMB the character's weapons, E open chest, Tab (hold) character sheet, P pause / unpause, Esc menu.
+Controls: WASD, mouse, Space jump, Shift sprint, Ctrl crouch (land with it held to slide), Q strafe, LMB / RMB the character's weapons, E open chest, barrel or crate / take a dropped item / wake the boss, Tab (hold) character sheet (mouse wheel selects an item, G drops one copy), P pause / unpause, Esc menu.
 Abilities from items take Q, F, C, V, then 1–9.
+
+## Loot
+
+Chests (common, large, rare) sell an item for currency; some stand up on platforms and tower stairs, within
+reach of the default jump. Barrels and crates are free and pay currency to the whole living team; barrels also
+break when hit. From the character sheet a player can drop items for the others to take (not innate ones, nor
+the starting weapons). All of it is data mods can add to ([docs/modding.md](docs/modding.md), Map objects).
+
+## The lobby
+
+Players who join wait in the lobby: the list of players with their characters and "Готов" marks, the address
+and port to give to friends, the server's mods (with a mark for one this game lacks) and its settings. The run
+starts when everyone is ready, after a 3 s countdown that a player cancels by taking the ready back; a newcomer
+cancels it too. "Персонаж" opens the character selection again.
+
+The settings are the player limit, friendly fire (players' weapons, projectiles and chain lightning hurt other
+players, through the usual damage pipeline; off by default) and the enemy limit. Only the host changes them:
+the player whose game started the local server, proven by a secret the game hands to that process (an
+environment variable), not by name or order of joining. A host whose game crashes is the host again: the game
+keeps a record of its server in `user://local_server/` (readable by its owner only), and after a restart
+"Играть" finds that server still running and joins it with the secret instead of starting a new one. With
+nobody else connected the server waits 10 minutes for a game lost in a run before it exits, after which
+"Играть" starts a new one.
+A dedicated server has no host: it takes them from `server.cfg` and its arguments, which win:
+
+```json
+{"version": 1, "modpack": [], "settings": {"max_players": 8, "friendly_fire": false, "max_enemies": 300}}
+```
+
+`"tick_budget_ms"` (default 12; `--tick-budget=MS`, 0 turns it off) is how long a server tick may take on
+average. Over it, the server eases off a level at a time: the director spawns less often and far enemies think
+less often; with room again, both come back. Only the server's start sets it, not the lobby.
+
+The local server listens on every network interface, so friends in the same network connect to the address the
+lobby shows (the system firewall may ask once). It exits after 30 s with nobody connected, or after 10 minutes
+if the last player of a run was lost without a goodbye (a crash, a dead connection) and may come back.
+
+A server with nobody in the match stands still: the run clock and difficulty wait for a player. A player who
+connects while a run is on goes straight into it, or watches if the run is over a minute old.
+
+## Elites
+
+As difficulty grows some enemies come as elites: bigger, tougher, outlined and glowing in their modifier's
+colour, with the name shown when aimed at. Fiery ones set you alight, shielded ones raise a barrier now and
+then, fast ones run and strike faster; what each does comes from an item chests never give. They pay more gold.
+
+## The finale
+
+In the middle of the target site (marked on the minimap) stands the boss point. Press E next to it: the planet
+guardian arrives. Its strong attacks are shown in red on the ground before they land — step out, jump over the
+shockwave and the beams, or dash through. Under 65% health it calls spiders and wisps, under 30% it rages and
+sweeps the arena with beams. Killing it wins the run.
+
+The guardian is half beast, half native machine, and each of its attacks has its own animation
+(`tools/blender/guardian.py`, `guardian_anim.py`):
+
+![The planet guardian](docs/images/boss.png)
+
+## How enemies find their way
+
+Ground enemies head straight for their player while the way is clear. When a wall, a drop they can't climb or a
+platform is in the way, they follow a path field shared by the whole swarm: one search for each group of nearby
+players and kind of body, not one per enemy. Spiders climb walls (and walk round very tall ones), golems and the
+boss keep to gaps wide enough for them, wisps fly over. `godot --headless --path . --script
+res://tools/tests/run.gd -- res://tools/measure_reach.gd` measures how many enemies reach a player in awkward
+places on real levels.
 
 ## Settings
 
 Main menu → Settings, or Esc in a run (the run goes on meanwhile). Every key and every ability can be bound to
 any key or mouse button (taking a key another action has swaps the two); mouse sensitivity and inversion, field of
-view, fullscreen, vsync, frame limit, volumes (the `Master`, `Music` and `SFX` buses), damage numbers, enemy hit
+view, fullscreen, vsync, frame limit, graphics quality (below), volumes (the `Master`, `Music` and `SFX` buses), damage numbers, enemy hit
 flash, camera shake (when hurt and from the player's own heavy blows) and effects intensity (it thins out tracers, lightning and bursts). They are saved to
 `user://settings.cfg`, a readable ConfigFile with a `version` for migrations. An ability keeps the key it got the
 first time it was met.
 
+### Graphics quality and weak PCs
+
+Three presets; "high" is the default and the game's full look. Changing any one of their settings shows the
+preset as "custom". All of them apply at once, in a run too.
+
+| Setting | Low | Medium | High |
+|---|---|---|---|
+| Grass blades | 30% | 60% | 100% |
+| Flowers, bushes, pebbles, debris | 35% | 70% | 100% |
+| Distance of grass and small things | 50% | 75% | 100% |
+| Far scenery (planet, vista) | off | on | on |
+| Shadows | off | simple (one split, 63 m, half the map size) | full (two splits, 140 m) |
+| Ambient occlusion, volumetric fog | off | off | on |
+| Bloom | off | on | on |
+| 3D render scale | 70% | 85% | 100% |
+| Ink outline round enemies | off | on | on |
+| Particles | 35% | 70% | 100% |
+
+What a preset draws round the spawn (seed 7, counted headless by `tools/tests/graphics.gd`; not a frame rate,
+which nobody has measured):
+
+| Preset | Grass patches | Other scatter | Triangles of scatter and vista | Scatter chunks | Fog volumes | Pixels |
+|---|---|---|---|---|---|---|
+| High | 23 134 | 3 175 | 2.83 M | 67 | 5 | 100% |
+| Medium | 15 113 | 1 490 | 1.19 M | 41 | 0 | 72% |
+| Low | 8 562 | 428 | 0.39 M | 20 | 0 | 49% |
+
+**Renderer** (needs a restart): Forward+ (default) or Mobile, which is lighter and has no ambient occlusion or
+volumetric fog. The choice is written to `user://override.cfg`, which Godot reads at start
+(`application/config/project_settings_override`), in exported builds too. If the game does not start with it,
+delete that file, or run once with `--rendering-method forward_plus`. Godot's Compatibility (OpenGL) renderer
+is not offered: the game's shaders have never been run by it.
+
+**Effects in a crowded fight** ("Убавлять эффекты в свалке", on by default): when many decorative effects are
+alive, or frames take longer than 60 FPS (or your frame limit) allows, fewer and dimmer ones are shown, sinking
+and recovering smoothly, down to a quarter. Danger telegraphs, area-shot rings and effects within 3 m of the
+watched player are never reduced. It multiplies with "effects intensity".
+
+## Profile and statistics
+
+Main menu → Статистика shows the player's local profile: totals (runs, wins, deaths, kills, damage, time
+played), best results (longest run, highest difficulty, fastest win), runs and wins per character, the items
+ever found (others as silhouettes), enemies killed by type and bosses beaten. It also keeps the last chosen
+name and character, which the menu starts with. Nothing in it affects play: there are no unlocks, only an empty
+`unlocks` section reserved for them, keyed by `<mod id>:<name>`.
+
+It is `user://profile.json`, readable JSON with a `version` for migrations (`src/client/profile.gd`). Writes go
+to a temporary file that is renamed over the profile, the state before stays in `profile.json.bak`, and a file
+that cannot be read is put aside as `profile.json.broken-<time>` in favour of the backup. A file from a newer
+version of the game is shown and never overwritten.
+
+The server sends every player its own record of the run every 5 s and at its end, so a run left early still
+counts (up to the last record; a run left in its first 5 s does not). A run is counted once, also after leaving
+and coming back to it. A player who only watched (joined too late) gets nothing.
+
+## Spectating
+
+A dead player watches the living ones until a revival or the next run: a third-person camera behind a
+teammate, the mouse turns it, LMB / RMB switch to another; the HUD shows who is watched and their health.
+Movement, abilities and interaction do nothing meanwhile. The team list and the tags over teammates' heads
+show health, "dead" or "watching".
+
+Someone new who joins more than 60 s into a run (`--late-join-grace=SEC` on the server) watches too, with no
+body, until a revival or the next run; earlier joiners spawn alive, and so does the first player of a run. A player who comes
+back under the same name gets their state back, alive or not.
+
+Spectators are no targets and do not count for the director, gold sharing or the "everyone is dead" check.
+The difficulty, chest prices and the boss fight count everyone taking part in the run, dead ones too (a late
+joiner who only watches is not one of them), so a death does not make the run easier; difficulty never falls
+during a run, unless a mod's `difficulty.compute` lowers it. Each spectator receives enemies as seen from the
+player it watches.
+
+## The end of a run
+
+A run ends when the last living player dies (or is won). Everyone gets the end screen: the result
+("Планета зачищена" or "Вы погибли"), the run time, the difficulty reached and a card per player with kills,
+damage dealt and taken, deaths, items, the most useful item and who killed them. The next run starts when
+every connected player has pressed "Ещё раз" or "В лобби", or after 60 s (`--restart-timeout`), so an absent
+player cannot hold the server; if anyone asked for the lobby, everyone goes back there instead, and so does
+a server left with nobody. "В меню" leaves the run. A run that is over can't be paused, and a player leaving it
+doesn't pause the server; with nobody left the next run starts at once.
+
+The server gathers the statistics (`src/server/run_stats.gd`) by player name, so they survive a reconnect,
+and clears them with each new run.
+
 ## Pause and reconnect
 
-Any player can pause the whole server, and a disconnect pauses it automatically. Any player can unpause; the
+Any player can pause the whole server, and a disconnect of someone taking part in the run (alive, or dead in
+it) pauses it automatically; a late joiner who only watches may come and go. Any player can unpause; the
 match resumes after a 3-2-1 countdown. While paused the mouse only turns the camera around the hero; it swings
 back to the aim as the countdown ends. There is no timeout. A player who comes back under the same name during
 the same run gets their items, gold, health, mana and position back. The server drops a silent client after
@@ -84,23 +253,32 @@ the same run gets their items, gold, health, mana and position back. The server 
 
 | Path | What |
 | --- | --- |
-| `src/autoload/` | `Net` (args, ENet, handshake), `Hooks` (event bus), `Content` (registry), `Mods` (loader) |
+| `src/autoload/` | `Net` (args, ENet, handshake), `Hooks` (event bus), `Content` (registry), `Mods` (loader), `Sfx` and `Music` (client audio) |
 | `src/shared/` | Code used by server and client: stat calculation, player movement, mod API, content definitions |
-| `src/server/` | Server-only: `EnemyWorld` (enemies in packed arrays), `ProjectileWorld` (enemy and item shots), `Director` (spawns), `Combat` (damage pipeline), `Effects` (status effects) |
-| `src/game/` | `World` (one match, carries the RPCs), `Player`, `Level` |
+| `src/server/` | Server-only: `BossFight` (the finale), `EnemyAttacks` (telegraphed attacks), `Spectators` (who watches instead of playing), `EnemyWorld` (enemies in packed arrays), `ProjectileWorld` (enemy and item shots), `Director` (spawns), `Combat` (damage pipeline), `Effects` (status effects), `RunStats` and `RestartVote` (end of a run) |
+| `src/game/` | `World` (one match, carries the RPCs), `Lobby` (before it, its own RPCs), `Player`, `Level` |
 | `src/client/` | Menu, HUD, enemy rendering (MultiMesh), effects, input bindings |
 | `mods/core/` | The base game, registered as a built-in mod |
 | `mods_src/` | Source of example mods (ignored by Godot, packed with `tools/pack_mod.gd`) |
 | `templates/mod-template/` | Starting point of a mod repository with a release workflow |
-| `tools/` | Pack builder, hook docs generator, tests |
-| `docs/` | Modding guide |
+| `tools/` | Pack builder, hook docs generator, music composer (`tools/music/`), tests, CI setup |
+| `addons/` | Editor plugin used by exports |
+| `docs/` | Modding guide, building and CI, level blocks, sounds |
 
 ## Network model
 
 - Server ticks physics at 60 Hz, runs enemy AI and sends snapshots at 30 Hz.
 - The owning client predicts its own movement with the same `PlayerMotor` and replays unacknowledged
   inputs when a snapshot arrives; other players and enemies are interpolated between snapshots.
-- Enemies travel as byte packets under the MTU, 10 bytes per enemy (12 when off the ground; otherwise y comes
+- Lag compensation (`src/server/lag_compensation.gd`): the server keeps the last 300 ms of enemy positions
+  and checks a player's aim rays and melee cones against what that player saw. Each input frame carries the
+  enemy time on screen; the server rewinds by it plus each enemy's own update interval, within what the
+  connection's round trip explains and never more than 250 ms, so above roughly 150 ms of ping, and for
+  rarely updated far enemies sooner, the last part is not made up. Damage applies to the present; enemy
+  attacks and projectiles are not rewound. `--no-lag-compensation` (server) turns it off; a server used with
+  the clients' `--sim-lag` needs the same `--sim-lag`, or it takes their added latency for a false claim
+  and cuts it. `--perf` shows `view_age_ms` and the share `view_clamped`.
+- Enemies travel as byte packets under the MTU, 10 bytes per enemy (12 when off the ground, one more for an elite; otherwise y comes
   from the level height map). Each client gets its own selection (`EnemyReplicator`): near enemies in every
   snapshot, far ones a few times a second, within a byte budget, plus a bit mask of the living ones. Each packet
   decodes on its own, and the client moves every enemy from update to update at its own rate.

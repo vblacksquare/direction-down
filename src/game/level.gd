@@ -15,6 +15,9 @@ const WALL_HEIGHT := 8.0
 ## The invisible wall players run into at the very edge, and how far below y = 0 it reaches.
 const WALL_BODY_HEIGHT := 60.0
 const WALL_DEPTH := 12.0
+## A prop's top this much above the ground counts as "on height", if it is at least HIGH_SIZE wide.
+const HIGH_MIN := 0.8
+const HIGH_SIZE := 1.4
 ## Height map resolution, metres per cell.
 const HCELL := 0.5
 ## Terrain collision is built in chunks of this many metre squares per side.
@@ -63,6 +66,8 @@ const FOG_COLOR_LOST := Color(0.2, 0.22, 0.28)
 const FOG_FADE_DISTANCE := 25.0
 ## How fast the fog follows the player (per second).
 const FOG_FOLLOW := 2.5
+## Metres from the camera the sun's shadows reach at full quality.
+const SUN_SHADOW_DISTANCE := 140.0
 ## The low cold sun: pitch and yaw (degrees), colour and strength.
 const SUN_PITCH := -26.0
 const SUN_YAW := 35.0
@@ -82,8 +87,8 @@ var outer_half := 0.0
 ## The cannon target site on the ground (x, z in metres), and the flat spawn area.
 var target_rect := Rect2()
 var spawn_rect := Rect2()
-## [center: Vector3, size: Vector3] of every top surface chests can stand on.
-var platforms: Array = []
+var _high: Array[Vector3] = []
+var _high_known := false
 ## Top surface height per HCELL x HCELL cell (terrain and box props; no overhangs). Ground enemies use it
 ## instead of physics rays; outside the generated square it reads as wall.
 var heights := PackedFloat32Array()
@@ -96,6 +101,13 @@ var _scenes: Dictionary = {}
 var _view: TerrainView
 var _scatter: LevelScatter
 var _vista: LevelVista
+var _sun: DirectionalLight3D
+var _sky_mat: ShaderMaterial
+## The volumetric fog's volumes, once built.
+var _mist: Array[Node] = []
+var _run_seed := 0
+## Settings.graphics_revision the level was last dressed for.
+var _graphics_revision := -1
 
 
 func build(run_seed: int, with_visuals: bool) -> void:
@@ -114,8 +126,10 @@ func build(run_seed: int, with_visuals: bool) -> void:
 	_build_collision()
 	_build_height_map()
 	if _visuals:
+		_run_seed = run_seed
 		_build_visuals(pieces, run_seed)
 		_environment()
+		apply_graphics()
 
 
 ## Centre of the target site on the ground.
@@ -132,13 +146,16 @@ func player_spawn_point(r: RandomNumberGenerator) -> Vector3:
 	return Vector3(r.randf_range(-4.0, 4.0), 0.1, r.randf_range(-4.0, 4.0))
 
 
-## Ground or platform top; a third of chests go up on platforms ("secrets on height"). Never in water, on a
-## prop or a steep slope, nor on the target site.
-func chest_point(r: RandomNumberGenerator) -> Vector3:
-	if not platforms.is_empty() and r.randf() < 0.35:
-		var pl: Array = platforms[r.randi() % platforms.size()]
-		if not layout.is_water(pl[0].x, pl[0].z, 1.0):
-			return pl[0]
+## Ground, or for `high_share` of the calls a platform top the default jump can reach ("secrets on
+## height"). Never in water, on a prop or a steep slope, nor on the target site.
+func chest_point(r: RandomNumberGenerator, high_share: float = 0.35) -> Vector3:
+	var high := high_points()
+	if not high.is_empty() and r.randf() < high_share:
+		return high[r.randi() % high.size()]
+	return ground_point(r)
+
+
+func ground_point(r: RandomNumberGenerator) -> Vector3:
 	var p := Vector3.ZERO
 	for attempt in 40:
 		var x := r.randf_range(-map_half + 5.0, map_half - 5.0)
@@ -147,6 +164,24 @@ func chest_point(r: RandomNumberGenerator) -> Vector3:
 		if _chest_spot_ok(p):
 			break
 	return p
+
+
+## Tops of props (platforms, stair steps, tower floors) well above the ground: dry, off the target site and
+## reachable from the ground with the default jump.
+func high_points() -> Array[Vector3]:
+	if _high_known:
+		return _high
+	_high_known = true
+	for box: Array in layout.boxes:
+		var top := Vector3(box[0], box[1] + box[4] * 0.5, box[2])
+		if box[3] < HIGH_SIZE or box[5] < HIGH_SIZE or absf(top.x) > map_half or absf(top.z) > map_half:
+			continue
+		if top.y - layout.terrain_at(top.x, top.z) < HIGH_MIN or layout.is_water(top.x, top.z, 1.0) \
+				or target_rect.grow(3.0).has_point(Vector2(top.x, top.z)):
+			continue
+		if Reachability.from_ground(self, top):
+			_high.append(top)
+	return _high
 
 
 ## Surface height under (x, z); WALL_HEIGHT outside the generated square.
@@ -182,9 +217,41 @@ func clamp_inside(p: Vector3, margin: float = 3.0) -> Vector3:
 ## Client: follows the local player: thickens the fog the further it is past the border, and streams the
 ## grass and the other scatter in round it.
 func update_local(p: Vector3, delta: float) -> void:
+	if _graphics_revision != Settings.graphics_revision:
+		apply_graphics()
 	update_outside(distance_outside(p), delta)
 	if _scatter:
 		_scatter.follow(p)
+
+
+## Client: dresses the level by the graphics settings, also when they change during a run.
+func apply_graphics() -> void:
+	if _env == null:
+		return
+	_graphics_revision = Settings.graphics_revision
+	var full := Graphics.has_renderer() and Graphics.full_renderer()
+	_env.ssao_enabled = full and bool(Settings.values.ssao)
+	var mist := full and bool(Settings.values.volumetric_fog)
+	if mist and _mist.is_empty():
+		var before := get_child_count()
+		add_child(_ground_mist())
+		_border_fog_volumes()
+		for i in range(before, get_child_count()):
+			_mist.append(get_child(i))
+	for volume in _mist:
+		(volume as FogVolume).visible = mist
+	_env.volumetric_fog_enabled = mist
+	_env.glow_enabled = bool(Settings.values.bloom)
+	Graphics.apply_sun(_sun, SUN_SHADOW_DISTANCE, DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS)
+	_sky_mat.set_shader_parameter("planet_radius", 0.34 if _far_scenery() else 0.0)
+	if _far_scenery() and _vista == null:
+		_vista = LevelVista.new()
+		_vista.name = "Vista"
+		add_child(_vista)
+		_vista.build(_run_seed, outer_half)
+	if _vista:
+		_vista.visible = _far_scenery()
+	_scatter.configure()
 
 
 ## Client: closes the haze in the further the local player is past the border (`outside` metres), smoothly.
@@ -238,10 +305,7 @@ func _build_collision() -> void:
 		for cx in range(0, quads, CHUNK):
 			add_child(_terrain_body(cx, cz, mini(CHUNK, quads - cx), mini(CHUNK, quads - cz), n))
 	for b: Array in layout.boxes:
-		var size := Vector3(b[3], b[4], b[5])
-		_static_box(Vector3(b[0], b[1], b[2]), size)
-		if absf(b[0]) < map_half and absf(b[2]) < map_half and size.x >= 2.5 and size.z >= 2.5 and size.y <= 8.0:
-			platforms.append([Vector3(b[0], b[1] + size.y * 0.5, b[2]), size])
+		_static_box(Vector3(b[0], b[1], b[2]), Vector3(b[3], b[4], b[5]))
 
 
 ## A chunk of terrain (w x d metre squares from sample (gx0, gz0)) as a trimesh. The body sits at the chunk's
@@ -350,11 +414,6 @@ func _build_visuals(pieces: Array[LevelPieceDef], run_seed: int) -> void:
 	_scatter.name = "Scatter"
 	add_child(_scatter)
 	_scatter.setup(layout, _view, run_seed)
-	if _far_scenery():
-		_vista = LevelVista.new()
-		_vista.name = "Vista"
-		add_child(_vista)
-		_vista.build(run_seed, outer_half)
 
 
 ## Where the structures stand, for the paving round them: Vector3(x, z, radius in metres).
@@ -405,9 +464,7 @@ func _scene_of(piece: LevelPieceDef) -> PackedScene:
 	if piece.glb == "":
 		return null
 	if not _scenes.has(piece.glb):
-		var scene: PackedScene = null
-		if ResourceLoader.exists(piece.glb):
-			scene = load(piece.glb) as PackedScene
+		var scene := ModFiles.scene(piece.glb)
 		if scene == null:
 			push_warning("[level] no model %s for piece %s" % [piece.glb, piece.id])
 		_scenes[piece.glb] = scene
@@ -466,15 +523,13 @@ func _glass(color: Color) -> StandardMaterial3D:
 
 
 ## Planet 1: a pale hazy overcast sky with a world hanging in it, a low cold sun, depth haze, muted colour
-## grading, soft lighting (ambient occlusion unless switched off in the settings).
+## grading, soft lighting (what the settings switch off is in apply_graphics).
 func _environment() -> void:
 	var sun := DirectionalLight3D.new()
 	sun.light_color = SUN_COLOR
 	sun.light_energy = SUN_ENERGY
 	sun.rotation = Vector3(deg_to_rad(SUN_PITCH), deg_to_rad(SUN_YAW), 0.0)
-	sun.shadow_enabled = true
-	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
-	sun.directional_shadow_max_distance = 140.0
+	_sun = sun
 	var to_sun := sun.basis.z
 	var sky_mat := ShaderMaterial.new()
 	sky_mat.shader = preload("res://src/client/sky.gdshader")
@@ -482,7 +537,7 @@ func _environment() -> void:
 	# The world in the sky stands opposite the sun's azimuth, a good way up, half lit.
 	var planet_dir := Vector3(-to_sun.z, 0.0, to_sun.x).normalized() * 0.86 + Vector3(0.0, 0.5, 0.0)
 	sky_mat.set_shader_parameter("planet_dir", planet_dir.normalized())
-	sky_mat.set_shader_parameter("planet_radius", 0.34 if _far_scenery() else 0.0)
+	_sky_mat = sky_mat
 	var sky := Sky.new()
 	sky.sky_material = sky_mat
 	sky.radiance_size = Sky.RADIANCE_SIZE_64
@@ -507,27 +562,20 @@ func _environment() -> void:
 	_env.adjustment_saturation = 0.8
 	_env.adjustment_contrast = 0.96
 	_env.adjustment_color_correction = _cool_tint()
-	_env.glow_enabled = true
 	_env.glow_intensity = 0.7
 	_env.glow_hdr_threshold = 1.1
-	if bool(Settings.values.get("ssao", true)) and DisplayServer.get_name() != "headless":
-		_env.ssao_enabled = true
-		_env.ssao_radius = 2.5
-		_env.ssao_intensity = 2.2
-		_env.ssao_power = 1.6
-		_env.ssao_light_affect = 0.25
-	if bool(Settings.values.get("volumetric_fog", true)) and DisplayServer.get_name() != "headless":
-		_env.volumetric_fog_enabled = true
-		_env.volumetric_fog_density = MIST_AIR
-		_env.volumetric_fog_albedo = MIST_COLOR
-		_env.volumetric_fog_length = 140.0
-		_env.volumetric_fog_detail_spread = 1.5
-		# Lit by the sky as well as the sun, so the mist is a pale veil in the shade too, not a dark one.
-		_env.volumetric_fog_ambient_inject = 1.0
-		_env.volumetric_fog_anisotropy = 0.3
-		_env.volumetric_fog_sky_affect = 0.0
-		add_child(_ground_mist())
-		_border_fog_volumes()
+	_env.ssao_radius = 2.5
+	_env.ssao_intensity = 2.2
+	_env.ssao_power = 1.6
+	_env.ssao_light_affect = 0.25
+	_env.volumetric_fog_density = MIST_AIR
+	_env.volumetric_fog_albedo = MIST_COLOR
+	_env.volumetric_fog_length = 140.0
+	_env.volumetric_fog_detail_spread = 1.5
+	# Lit by the sky as well as the sun, so the mist is a pale veil in the shade too, not a dark one.
+	_env.volumetric_fog_ambient_inject = 1.0
+	_env.volumetric_fog_anisotropy = 0.3
+	_env.volumetric_fog_sky_affect = 0.0
 	_border_fog_wall()
 	var we := WorldEnvironment.new()
 	we.environment = _env

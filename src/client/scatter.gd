@@ -55,6 +55,11 @@ var _pending: Dictionary = {}
 var _queue: Array[Vector2i] = []
 var _cells_per_side := 0
 var _half := 0.0
+## The graphics settings the scatter is built for (see configure): shares of the grass blades and of the other
+## things, and of the distance they reach.
+var _grass_share := 1.0
+var _other_share := 1.0
+var _reach := 1.0
 
 
 func setup(layout: LevelGenerator.Layout, view: TerrainView, run_seed: int) -> void:
@@ -63,7 +68,44 @@ func setup(layout: LevelGenerator.Layout, view: TerrainView, run_seed: int) -> v
 	_seed = run_seed & 0xFFFF
 	_half = layout.outer_half()
 	_cells_per_side = ceili(_half * 2.0 / CHUNK)
+	_read_settings()
 	_load_meshes()
+
+
+## Takes the graphics settings; if they changed, drops everything, to be built again over the next frames.
+func configure() -> void:
+	if [_grass_share, _other_share, _reach] == _wanted():
+		return
+	# Workers read the shares: none may run while they change.
+	_finish_jobs()
+	for key: Vector2i in _chunks:
+		for entry: Array in _chunks[key]:
+			(entry[0] as MultiMeshInstance3D).queue_free()
+	_chunks.clear()
+	_queue.clear()
+	_read_settings()
+	_load_meshes()
+
+
+func _wanted() -> Array:
+	return [float(Settings.values.grass_density), float(Settings.values.scatter_density),
+		float(Settings.values.detail_distance)]
+
+
+func _read_settings() -> void:
+	var wanted := _wanted()
+	_grass_share = wanted[0]
+	_other_share = wanted[1]
+	_reach = wanted[2]
+
+
+func _radius() -> float:
+	return RADIUS * _reach
+
+
+## Chunks further than this are dropped.
+func _keep_radius() -> float:
+	return _radius() + KEEP_RADIUS - RADIUS
 
 
 ## Moves the centre of the scatter to the player's position `p`: starts computing the chunks round it, builds
@@ -84,7 +126,7 @@ func follow(p: Vector3) -> void:
 			continue
 		WorkerThreadPool.wait_for_task_completion(job.task)
 		_pending.erase(key)
-		if _chunk_centre(key).distance_to(Vector2(p.x, p.z)) <= KEEP_RADIUS:
+		if _chunk_centre(key).distance_to(Vector2(p.x, p.z)) <= _keep_radius():
 			_instantiate(key, job.out[0])
 			built += 1
 	_update_detail(p)
@@ -152,12 +194,12 @@ func _update_detail(p: Vector3) -> void:
 
 func _refresh_queue(p: Vector3) -> void:
 	for key: Vector2i in _chunks.keys():
-		if _chunk_centre(key).distance_to(Vector2(p.x, p.z)) > KEEP_RADIUS:
+		if _chunk_centre(key).distance_to(Vector2(p.x, p.z)) > _keep_radius():
 			for entry: Array in _chunks[key]:
 				(entry[0] as MultiMeshInstance3D).queue_free()
 			_chunks.erase(key)
 	_queue.clear()
-	var reach := int(ceil(RADIUS / CHUNK)) + 1
+	var reach := int(ceil(_radius() / CHUNK)) + 1
 	var cx0 := floori((p.x + _half) / CHUNK)
 	var cz0 := floori((p.z + _half) / CHUNK)
 	var found: Array = []
@@ -168,7 +210,7 @@ func _refresh_queue(p: Vector3) -> void:
 					or _pending.has(key):
 				continue
 			var dist := _chunk_centre(key).distance_to(Vector2(p.x, p.z))
-			if dist <= RADIUS + CHUNK * 0.5:
+			if dist <= _radius() + CHUNK * 0.5:
 				found.append([dist, key])
 	found.sort_custom(func(a: Array, b: Array) -> bool: return a[0] < b[0])
 	for f: Array in found:
@@ -190,7 +232,25 @@ func _compute_chunk(key: Vector2i) -> Dictionary:
 	_scatter_bushes(x0, z0, groups)
 	_scatter_pebbles(x0, z0, groups)
 	_scatter_debris(x0, z0, groups)
+	_thin(groups)
 	return groups
+
+
+## Leaves the "scatter density" share of everything but the grass, spread evenly, and brings the ranges in.
+func _thin(groups: Dictionary) -> void:
+	for g: String in groups:
+		if g.begins_with("grass"):
+			continue
+		var data: Array = groups[g]
+		data[3] = float(data[3]) * _reach
+		if _other_share >= 1.0:
+			continue
+		var buf: PackedFloat32Array = data[1]
+		var kept := PackedFloat32Array()
+		for i in buf.size() / 16:
+			if floori((i + 1) * _other_share + 0.5) > floori(i * _other_share + 0.5):
+				kept.append_array(buf.slice(i * 16, i * 16 + 16))
+		data[1] = kept
 
 
 ## Turns the computed groups of a chunk into MultiMeshInstance3Ds.
@@ -265,6 +325,8 @@ func _rand(ix: int, iz: int, salt: int) -> float:
 ## The carpet: every patch of the chunk where any grass grows, in all three layers. A patch is turned by a
 ## multiple of 90 degrees and sheared along the slope under it, so its blades stand upright on the ground.
 func _scatter_grass(x0: float, z0: float, groups: Dictionary) -> void:
+	if _grass_share <= 0.0:
+		return
 	var cells := roundi(CHUNK / PATCH)
 	for j in cells:
 		for i in cells:
@@ -290,7 +352,7 @@ func _scatter_grass(x0: float, z0: float, groups: Dictionary) -> void:
 				var variant := int(_rand(ci, cj, 11 + l) * PATCH_VARIANTS)
 				var group := "grass%d_%d" % [l, variant]
 				if not groups.has(group):
-					groups[group] = [_meshes["grass%d" % l][variant], PackedFloat32Array(), "grass%d" % l, GRASS[l].to]
+					groups[group] = [_meshes["grass%d" % l][variant], PackedFloat32Array(), "grass%d" % l, float(GRASS[l].to) * _reach]
 				var buf: PackedFloat32Array = groups[group][1]
 				buf.append_array(PackedFloat32Array([c, 0.0, s, x, gx * c - gz * s, 1.0, gx * s + gz * c, y, -s, 0.0, c, z,
 					1.0, 1.0, 1.0, 1.0]))
@@ -427,8 +489,8 @@ func _load_meshes() -> void:
 			if mesh:
 				found.append(mesh)
 		_meshes[kind] = _procedural(kind, rng) if found.is_empty() else found
-	_materials["flower"] = _plant_material(0.12, 40.0, 58.0)
-	_materials["bush"] = _plant_material(0.03, 58.0, 76.0)
+	_materials["flower"] = _plant_material(0.12, 40.0 * _reach, 58.0 * _reach)
+	_materials["bush"] = _plant_material(0.03, 58.0 * _reach, 76.0 * _reach)
 	_materials["pebble"] = _plain_material()
 	_materials["debris"] = _plain_material()
 
@@ -436,7 +498,9 @@ func _load_meshes() -> void:
 ## A square of the carpet: blades at evenly spread random points, each bent its own way. What the shader needs of a
 ## blade is in the vertices: UV its root, UV2 its rank and the height along it, COLOR its tone and phase.
 func _patch_mesh(rng: RandomNumberGenerator, layer: Dictionary) -> ArrayMesh:
-	var side := ceili(sqrt(float(layer.blades)) * PATCH)
+	# Fewer blades are drawn wider, so the ground does not look bald.
+	var widen := clampf(1.0 / sqrt(maxf(_grass_share, 0.01)), 1.0, 1.8)
+	var side := maxi(1, ceili(sqrt(float(layer.blades) * _grass_share) * PATCH))
 	var cell := PATCH / side
 	var segments: int = layer.segments
 	var verts := PackedVector3Array()
@@ -451,7 +515,7 @@ func _patch_mesh(rng: RandomNumberGenerator, layer: Dictionary) -> ArrayMesh:
 			var yaw := rng.randf() * TAU
 			var lean := Vector3(cos(yaw), 0.0, sin(yaw))
 			var twist := yaw + PI * 0.5 + rng.randf_range(-0.7, 0.7)
-			var across := Vector3(cos(twist), 0.0, sin(twist)) * float(layer.width) * rng.randf_range(0.7, 1.25)
+			var across := Vector3(cos(twist), 0.0, sin(twist)) * float(layer.width) * widen * rng.randf_range(0.7, 1.25)
 			var height := rng.randf_range(0.34, 0.66)
 			var bend := height * rng.randf_range(0.15, 0.75)
 			var mark := rng.randf()
@@ -489,11 +553,9 @@ func _patch_mesh(rng: RandomNumberGenerator, layer: Dictionary) -> ArrayMesh:
 
 
 func _mesh_from_model(path: String) -> Mesh:
-	if not ResourceLoader.exists(path):
-		push_warning("[level] no scatter model %s" % path)
-		return null
-	var scene := load(path) as PackedScene
+	var scene := ModFiles.scene(path)
 	if scene == null:
+		push_warning("[level] no scatter model %s" % path)
 		return null
 	var root := scene.instantiate()
 	var found: Mesh = null
@@ -520,8 +582,8 @@ func _grass_material(layer: Dictionary) -> ShaderMaterial:
 	m.set_shader_parameter("press_tex", GroundMarks.texture())
 	m.set_shader_parameter("press_span", GroundMarks.SPAN)
 	m.set_shader_parameter("press_life", GroundMarks.LIFE)
-	m.set_shader_parameter("fade_start", layer.from)
-	m.set_shader_parameter("fade_end", layer.to)
+	m.set_shader_parameter("fade_start", float(layer.from) * _reach)
+	m.set_shader_parameter("fade_end", float(layer.to) * _reach)
 	return m
 
 

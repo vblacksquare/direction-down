@@ -92,8 +92,17 @@ func _stretch(v: Vector3) -> Basis:
 	return b * Basis().scaled(Vector3(DRAW_SCALE, DRAW_SCALE, DRAW_SCALE * maxf(1.0, speed * STRETCH_PER_SPEED)))
 
 
+## The impacts on screen now.
+func impact_count() -> int:
+	return get_child_count() - _layers.size()
+
+
 ## A flash where it hit; a flat ring the size of the splash for area shots.
 func _impact(at: Vector3, color: Color, splash: float) -> void:
+	# The ring of an area shot shows where it hurt: it is never left out.
+	if splash <= 0.0 and not EffectLoad.roll([at]):
+		return
+	var shine := EffectLoad.shine([at])
 	var mi := MeshInstance3D.new()
 	var mesh: PrimitiveMesh
 	if splash > 0.0:
@@ -115,7 +124,7 @@ func _impact(at: Vector3, color: Color, splash: float) -> void:
 	mat.albedo_color = color
 	mat.emission_enabled = true
 	mat.emission = color
-	mat.emission_energy_multiplier = 3.0
+	mat.emission_energy_multiplier = 3.0 * shine
 	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	mi.material_override = mat
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF

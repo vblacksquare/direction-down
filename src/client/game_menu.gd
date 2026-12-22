@@ -36,7 +36,7 @@ func _ready() -> void:
 	box.add_child(_button("GAME_MENU_SETTINGS", open_settings))
 	box.add_child(_button("GAME_MENU_LEAVE", leave_requested.emit))
 	var note := Label.new()
-	note.text = tr("GAME_MENU_NOTE")
+	note.text = tr("GAME_MENU_NOTE") % Binds.text(Binds.event_of("pause"))
 	note.add_theme_color_override("font_color", UiTheme.TEXT_DIM)
 	note.add_theme_font_size_override("font_size", 15)
 	note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART

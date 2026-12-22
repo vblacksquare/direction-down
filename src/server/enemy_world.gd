@@ -6,7 +6,8 @@ extends RefCounted
 ## without touching the rest of the game.
 ##
 ## Movement uses the level height map instead of physics rays: low ledges are climbed,
-## walls block and the enemy slides along them. Enemies far from every player think less often.
+## walls block and the enemy slides along them. Enemies far from every player think less often
+## (further in while the server is over its tick budget, LoadControl).
 ## Ranged enemies keep their distance and fire projectiles (ProjectileWorld); flyers hold a height
 ## above the ground and rise over walls; climbers walk up and down walls of any height.
 ## Bodies are ground too: in a pressing crowd a climber scrambles up the enemy in its way (a spider, a golem)
@@ -14,7 +15,8 @@ extends RefCounted
 ## runs on over the crowd. Whoever stands on (or clings to) another enemy moves along with it.
 ## An attack lands when its animation strikes: an animated model's socket says when, and where a
 ## projectile leaves from (EnemyAnim.attack_socket).
-## Not yet: swarms with shared pathfinding (flow fields), so enemies can still get stuck in corners.
+## While the straight way to its target is blocked, a ground enemy follows the swarm's shared path field
+## (SwarmNav) instead, and an enemy with no shot closes in; checked every LOOK_EVERY steps.
 
 ## Neighbour grid cell, metres.
 const CELL := 1.0
@@ -24,6 +26,8 @@ const GRAVITY := 20.0
 ## Beyond this distance from the nearest player an enemy updates every LOD_EVERY ticks.
 const FAR := 45.0
 const LOD_EVERY := 3
+## Enemy steps between looks at whether the straight way to the target is still blocked.
+const LOOK_EVERY := 9
 ## Separation looks at no more than this many neighbours (keeps dense crowds linear).
 const MAX_NEIGHBORS := 8
 ## Ranged enemies: how far off their preferred range they may drift, metres; how hard they circle
@@ -65,6 +69,11 @@ const JUMP_SPEED := 2.5
 ## An enemy up to this radius takes a shove in full (knock()).
 const KNOCK_RADIUS := 0.55
 const SHOVED_TIME := 0.3
+## Tinted enemies per "efx" event (4 bytes each), and the slot no enemy reaches (slots are 15 bits).
+const EFFECTS_PER_EVENT := 240
+const MAX_SLOT := 0x8000
+## Flag in the effect byte of those records (effect indices stay below 64, see Effects.build_table).
+const EFFECT_FLAMES := 0x80
 
 var world: World
 var defs: Array[EnemyDef] = []
@@ -94,11 +103,26 @@ var lod_dt := PackedFloat32Array()
 ## The enemy whose back each enemy stands on, or whose side it climbs (-1: none), and how far each one
 ## moved in its last update: riders move along with their carrier.
 var carrier := PackedInt32Array()
+## 1 while the straight way to the target is blocked, and the enemy step to look again at.
+var follow := PackedByteArray()
+var look_at := PackedInt32Array()
+## Level of detail: an enemy this far from every player thinks every lod_every steps (LoadControl lowers
+## the one and raises the other while the server is over its tick budget).
+var far := FAR
+var lod_every := LOD_EVERY
+var nav: SwarmNav
 var moved := PackedVector3Array()
 ## Seconds until a jumper may leap again.
 var jump_cd := PackedFloat32Array()
 ## Seconds an enemy still slides from a shove (knock()): it keeps facing the way it did.
 var shoved := PackedFloat32Array()
+## Seconds an enemy stands still and starts no basic attack (a telegraphed attack of its own, EnemyAttacks).
+var rooted := PackedFloat32Array()
+## The health multiplier each was spawned with, to recompute its stats when it gains items.
+var hp_mults := PackedFloat32Array()
+## Elite modifiers (EliteDef.table()) and, per enemy, its index in that list + 1 (0: an ordinary enemy).
+var elite_defs: Array[EliteDef] = []
+var elite := PackedByteArray()
 var stats: Array[Dictionary] = []
 var items: Array[Dictionary] = []
 ## Status effects. fx_mask has bit e set while effect e is active on the enemy; the per-effect
@@ -145,6 +169,8 @@ func _init(p_world: World) -> void:
 	defs = EnemyWorld.type_table()
 	for i in defs.size():
 		type_of[defs[i].id] = i
+	elite_defs = EliteDef.table()
+	for i in defs.size():
 		var delay := 0.0
 		var offset := Vector3(NAN, 0.0, 0.0)
 		var anim := EnemyAnim.of(defs[i].model)
@@ -159,6 +185,7 @@ func _init(p_world: World) -> void:
 	_grid_w = int(_half * 2.0 / CELL) + 1
 	_head.resize(_grid_w * _grid_w)
 	_fx_n = Effects.defs().size()
+	nav = SwarmNav.new(world.level, defs)
 
 
 ## Enemy types in a stable order, identical wherever the same mods are loaded.
@@ -169,7 +196,8 @@ static func type_table() -> Array[EnemyDef]:
 	return out
 
 
-func spawn(def_id: String, at: Vector3, item_stacks: Dictionary, hp_mult: float) -> int:
+## elite_id: an elite modifier (EliteDef) on top; bosses are never elite.
+func spawn(def_id: String, at: Vector3, item_stacks: Dictionary, hp_mult: float, elite_id: String = "") -> int:
 	var t: int = type_of.get(def_id, -1)
 	if t < 0:
 		push_error("[enemies] unknown enemy '%s'" % def_id)
@@ -196,9 +224,14 @@ func spawn(def_id: String, at: Vector3, item_stacks: Dictionary, hp_mult: float)
 		regen.append(0.0)
 		lod_dt.append(0.0)
 		carrier.append(-1)
+		follow.append(0)
+		look_at.append(0)
 		moved.append(Vector3.ZERO)
 		jump_cd.append(0.0)
 		shoved.append(0.0)
+		rooted.append(0.0)
+		hp_mults.append(1.0)
+		elite.append(0)
 		stats.append({})
 		items.append({})
 		fx_mask.append(0)
@@ -227,29 +260,77 @@ func spawn(def_id: String, at: Vector3, item_stacks: Dictionary, hp_mult: float)
 	_clear_barriers(i)
 	attack_cd[i] = def.attack_cooldown
 	strike_wait[i] = -1.0
-	items[i] = item_stacks
-	var s := StatBlock.compute({
-		"max_health": def.health * hp_mult,
-		"move_speed": def.speed,
-		"health_regen": 0.0,
-		"max_mana": 0.0,
-		"mana_regen": 0.0,
-		"control_resist": def.control_resist,
-	}, item_stacks)
-	stats[i] = s
-	_refresh_effects(i)
-	max_hp[i] = s["max_health"]
+	elite[i] = 0
+	var mod := _elite_index(elite_id) if def.boss.is_empty() else 0
+	if mod > 0:
+		elite[i] = mod
+		var m := elite_defs[mod - 1]
+		hp_mult *= m.health_mult
+		# The elite's own items first: lists cut to size (the end screen) keep them.
+		var all := m.items.duplicate()
+		for id: String in item_stacks:
+			all[id] = int(all.get(id, 0)) + int(item_stacks[id])
+		item_stacks = all
+	hp_mults[i] = hp_mult
+	rooted[i] = 0.0
+	_set_items(i, item_stacks)
 	hp[i] = max_hp[i]
-	speed[i] = float(s["move_speed"]) * (1.0 + float(s["move_speed_pct"]) / 100.0)
-	regen[i] = float(s["health_regen"])
 	lod_dt[i] = 0.0
 	carrier[i] = -1
+	follow[i] = 0
+	look_at[i] = 0
 	moved[i] = Vector3.ZERO
 	jump_cd[i] = 0.0
 	shoved[i] = 0.0
 	alive_count += 1
-	Hooks.emit("enemy.spawned", {"world": world, "enemy": i, "def_id": def_id, "items": item_stacks})
+	world.enemy_attacks.watch(i)
+	Hooks.emit("enemy.spawned", {"world": world, "enemy": i, "def_id": def_id, "items": item_stacks,
+		"elite": elite_id if mod > 0 else ""})
 	return i
+
+
+## The modifier of the enemy in slot i, null for an ordinary one.
+func elite_of(i: int) -> EliteDef:
+	return elite_defs[elite[i] - 1] if elite[i] > 0 else null
+
+
+func _elite_index(id: String) -> int:
+	if id == "":
+		return 0
+	for k in elite_defs.size():
+		if elite_defs[k].id == id:
+			return k + 1
+	push_error("[enemies] unknown elite '%s'" % id)
+	return 0
+
+
+## A living enemy gains items (a boss entering a phase); it keeps its share of health.
+func add_items(i: int, extra: Dictionary) -> void:
+	var share := hp[i] / maxf(max_hp[i], 0.001)
+	var all := items[i].duplicate()
+	for id: String in extra:
+		all[id] = int(all.get(id, 0)) + int(extra[id])
+	_set_items(i, all)
+	hp[i] = max_hp[i] * share
+	world.enemy_attacks.watch(i)
+
+
+func _set_items(i: int, item_stacks: Dictionary) -> void:
+	var def := defs[etype[i]]
+	items[i] = item_stacks
+	var s := StatBlock.compute({
+		"max_health": def.health * hp_mults[i],
+		"move_speed": def.speed,
+		"health_regen": 0.0,
+		"max_mana": 0.0,
+		"mana_regen": 0.0,
+		"control_resist": def.control_resist + (elite_defs[elite[i] - 1].control_resist if elite[i] > 0 else 0.0),
+	}, item_stacks)
+	stats[i] = s
+	_refresh_effects(i)
+	max_hp[i] = s["max_health"]
+	speed[i] = float(s["move_speed"]) * (1.0 + float(s["move_speed_pct"]) / 100.0)
+	regen[i] = float(s["health_regen"])
 
 
 func kill(i: int) -> void:
@@ -272,8 +353,9 @@ func step(dt: float) -> void:
 	_step_count += 1
 	_rebuild_grid()
 	var targets := world.alive_player_targets()
+	nav.step(targets)
 	var level := world.level
-	var far2 := FAR * FAR
+	var far2 := far * far
 	for i in size:
 		if alive[i] == 0:
 			continue
@@ -291,7 +373,7 @@ func step(dt: float) -> void:
 
 		# Level of detail: far enemies update every LOD_EVERY ticks with the accumulated time
 		# (riders every tick, so they keep up with what carries them).
-		if best_d2 > far2 and carrier[i] < 0 and (i + _step_count) % LOD_EVERY != 0:
+		if best_d2 > far2 and carrier[i] < 0 and (i + _step_count) % lod_every != 0:
 			lod_dt[i] += dt
 			moved[i] = Vector3.ZERO
 			continue
@@ -311,6 +393,9 @@ func step(dt: float) -> void:
 		if regen[i] != 0.0:
 			hp[i] = minf(hp[i] + regen[i] * edt, max_hp[i])
 
+		var held := rooted[i] > 0.0
+		if held:
+			rooted[i] -= edt
 		var desired := Vector3.ZERO
 		var facing := Vector3.ZERO
 		# Highest back a melee enemy near its target may climb (still in reach of it), and whether it is
@@ -328,7 +413,7 @@ func step(dt: float) -> void:
 					_strike(i, def, targets)
 					if alive[i] == 0:
 						continue
-		if best_peer >= 0 and not stunned:
+		if best_peer >= 0 and not stunned and not held:
 			var to := target_pos - p
 			to.y = 0.0
 			var dist := to.length()
@@ -349,6 +434,18 @@ func step(dt: float) -> void:
 					facing = to
 			if alive[i] == 0:
 				continue
+			# Something in the way: round it with the swarm (flyers just close in and rise over it).
+			if _step_count >= look_at[i]:
+				look_at[i] = _step_count + LOOK_EVERY
+				follow[i] = 1 if _in_the_way(i, def, p, target_pos) else 0
+			if follow[i] == 1:
+				var way := to / maxf(dist, 0.001)
+				if def.fly_height <= 0.0:
+					way = nav.direction(etype[i], p, best_peer)
+				if way != Vector3.ZERO:
+					desired = way
+					if strike_wait[i] < 0.0:
+						facing = Vector3.ZERO
 
 		# Riders move with the enemy they are on: it moved earlier this tick or at the end of the last one.
 		var c := carrier[i]
@@ -359,7 +456,7 @@ func step(dt: float) -> void:
 		var steer := Vector3.ZERO
 		var sep := Vector3.ZERO
 		var v := vel[i]
-		if stunned:
+		if stunned or held:
 			v = Vector3(0.0, v.y, 0.0)
 		else:
 			sep = _separation(i, p, def.radius, def.height)
@@ -392,6 +489,14 @@ func step(dt: float) -> void:
 			if facing == Vector3.ZERO:
 				yaw[i] = faced
 		moved[i] = pos[i] - start
+
+
+## True if heading straight for the target would not do: an enemy in range has no line to shoot along, or a
+## ground enemy cannot walk the straight way there.
+func _in_the_way(i: int, def: EnemyDef, p: Vector3, target_pos: Vector3) -> bool:
+	if def.projectile != "" and Vector2(target_pos.x - p.x, target_pos.z - p.z).length() <= def.attack_range:
+		return not _line_clear(center_of(i), target_pos + Vector3(0.0, 1.1, 0.0))
+	return def.fly_height <= 0.0 and nav.blocked(def, p, target_pos)
 
 
 ## Ground movement: a step higher than STEP_UP is a wall, water is waded through, and what is above
@@ -848,10 +953,15 @@ func _step_barriers(i: int, dt: float) -> void:
 	has_barrier[i] = left
 
 
-## Tint of affected enemies for clients: u16 slot, u8 generation, u8 effect index.
+## Tint of affected enemies for clients: u16 slot, u8 generation, u8 effect index, by slot. The index is the
+## effect that tints; EFFECT_FLAMES is added when any of the enemy's effects burns.
 func encode_effects() -> PackedByteArray:
 	var b := PackedByteArray()
 	var effect_defs := Effects.defs()
+	var burning := 0
+	for e in effect_defs.size():
+		if effect_defs[e].flames:
+			burning |= 1 << e
 	var o := 0
 	for i in size:
 		var mask := fx_mask[i]
@@ -864,9 +974,27 @@ func encode_effects() -> PackedByteArray:
 		b.resize(o + 4)
 		b.encode_u16(o, i)
 		b[o + 2] = gen[i]
-		b[o + 3] = best
+		b[o + 3] = best | (EFFECT_FLAMES if mask & burning else 0)
 		o += 4
 	return b
+
+
+## encode_effects() as events small enough for a packet each: ["efx", records, from slot, to slot]; a client
+## replaces the tints of the slots in that range, so one lost packet keeps only its own range stale.
+func effect_events() -> Array:
+	var b := encode_effects()
+	var out: Array = []
+	var from := 0
+	var o := 0
+	while true:
+		var end := mini(o + EFFECTS_PER_EVENT * 4, b.size())
+		var to := MAX_SLOT if end == b.size() else b.decode_u16(end)
+		out.append(["efx", b.slice(o, end), from, to])
+		if end == b.size():
+			return out
+		o = end
+		from = to
+	return out
 
 
 ## Enemies' backs as one floor for players to stand on (BackField), built once a step when first asked for:
@@ -888,7 +1016,8 @@ func center_of(i: int) -> Vector3:
 
 
 ## Nearest enemy hit by a ray: [index, distance] or [].
-func raycast(origin: Vector3, dir: Vector3, max_dist: float) -> Array:
+## seen: where a player sees each slot (LagCompensation.seen_by), empty for where the enemies are.
+func raycast(origin: Vector3, dir: Vector3, max_dist: float, seen := PackedVector3Array()) -> Array:
 	var best := -1
 	var best_t := max_dist
 	for i in size:
@@ -896,7 +1025,9 @@ func raycast(origin: Vector3, dir: Vector3, max_dist: float) -> Array:
 			continue
 		var def := defs[etype[i]]
 		var r := def.radius * 1.2
-		var oc := center_of(i) - origin
+		if not seen.is_empty() and seen[i] == LagCompensation.UNSEEN:
+			continue
+		var oc := center_of(i) - origin if seen.is_empty() else seen[i] + Vector3(0.0, def.height * 0.5, 0.0) - origin
 		var t := oc.dot(dir)
 		if t < 0.0 or t > best_t:
 			continue
@@ -914,16 +1045,21 @@ func knock(i: int, push: Vector3) -> void:
 	var def := defs[etype[i]]
 	var light := minf(1.0, KNOCK_RADIUS / maxf(def.radius, 0.1))
 	shoved[i] = SHOVED_TIME
-	vel[i] += Vector3(push.x, 0.0, push.z) * light * light * (1.0 - clampf(def.control_resist / 100.0, 0.0, 1.0))
+	vel[i] += Vector3(push.x, 0.0, push.z) * light * light * (1.0 - clampf(float(stats[i]["control_resist"]) / 100.0, 0.0, 1.0))
 
 
-func in_cone(origin: Vector3, forward: Vector3, reach: float, cos_half_angle: float) -> Array[int]:
+## seen: as in raycast().
+func in_cone(origin: Vector3, forward: Vector3, reach: float, cos_half_angle: float,
+		seen := PackedVector3Array()) -> Array[int]:
 	var out: Array[int] = []
 	var flat := Vector3(forward.x, 0.0, forward.z).normalized()
 	for i in size:
 		if alive[i] == 0:
 			continue
-		var d := center_of(i) - origin
+		if not seen.is_empty() and seen[i] == LagCompensation.UNSEEN:
+			continue
+		var d := center_of(i) - origin if seen.is_empty() \
+			else seen[i] + Vector3(0.0, defs[etype[i]].height * 0.5, 0.0) - origin
 		var dist := d.length()
 		if dist > reach + defs[etype[i]].radius:
 			continue

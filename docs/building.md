@@ -1,0 +1,91 @@
+# Building and CI
+
+## Checks
+
+```bash
+tools/tests/run_all.sh
+```
+
+| Script | What it checks |
+| --- | --- |
+| `tools/tests/run_all.sh [-j N] [name...]` | Every test in `tools/tests/`, `N` processes at a time (default 4, or `JOBS`). Names run a subset. |
+| `tools/tests/smoke.sh` | A headless server and two bots play for a minute: no script errors, both bots join, all `[report]` lines. |
+| `tools/tests/bench.sh` | 300 enemies and two bots: the median server tick must stay under `MAX_TICK_MS`. |
+| `tools/test_mod_download.sh` | The modpack download and join, against a local mock of GitHub. |
+
+All of them use `GODOT` if set, else the macOS app, else `godot` on the `PATH`. `smoke.sh` and `bench.sh`
+take `PORT` (27130) and `DURATION`; `TEST_LOGS=dir` keeps the logs of the three `tools/tests/` scripts.
+
+A test is `tools/tests/<name>.gd`; shared code goes to `tools/tests/lib/`, which is not run as tests. Tests
+run in parallel, so a test that writes to `user://` puts `OS.get_process_id()` into the file name.
+
+`bench.sh` measures the server only. Headless runs render nothing, so client FPS is not measured anywhere in
+CI: check it in a window with `--perf`.
+
+Lint: `gdlint src mods mods_src templates tools addons` (settings in `gdlintrc`,
+`pip install gdtoolkit==4.5.0`).
+
+## CI
+
+`.github/workflows/ci.yml` runs on every push and pull request: lint, tests, smoke match, benchmark and the
+mod download check, on Ubuntu with Godot 4.8 downloaded from its official release
+(`tools/ci/setup_godot.sh`). The lint job does not block yet. Logs of a failed run are kept as an artifact.
+
+## Release
+
+Push a tag:
+
+```bash
+git tag v0.1.0 && git push origin v0.1.0
+```
+
+`.github/workflows/release.yml` runs the CI checks, exports the four presets of `export_presets.cfg` and
+creates a GitHub release with:
+
+| File | Contents |
+| --- | --- |
+| `…-windows.zip` | Windows x86_64 client |
+| `…-linux.tar.gz` | Linux x86_64 client |
+| `…-macos.zip` | macOS universal client |
+| `…-linux-server.tar.gz` | Linux x86_64 dedicated server |
+
+Nothing is signed with a developer certificate: the macOS app has an ad-hoc signature only and is not
+notarised (after unzipping, `xattr -dr com.apple.quarantine "Direction Down.app"`), and Windows SmartScreen
+warns about the unknown publisher.
+
+The server is the same game, started with:
+
+```bash
+./direction-down-server.x86_64 --headless -- --server --port=27015
+```
+
+External mods (`<id>.pck`) go into a `mods/` folder next to the executable (on macOS:
+`Direction Down.app/Contents/MacOS/mods/`), `server.cfg` next to the server.
+
+## Exporting locally
+
+Needs the 4.8 export templates (editor: Editor → Manage Export Templates).
+
+```bash
+godot --headless --path . --export-release "Linux" build/export/linux/direction-down.x86_64
+```
+
+What goes into a build can be checked without templates:
+
+```bash
+godot --headless --path . --export-pack "Linux Server" build/game.pck
+```
+
+```bash
+godot --headless --main-pack "$PWD/build/game.pck" -- --server
+```
+
+The game reads some files itself, which an export does not include by default:
+
+- `*.json` (`mod.json`, texts, level and animation data) and `*.vat` (vertex animations) under `mods/` are
+  listed in every preset's `include_filter`, with the licence texts. A new kind of data file read with
+  `FileAccess` must be added there, in all four presets.
+- Mod icons are SVG files the HUD reads as text, while Godot would ship only their imported texture. The
+  editor plugin `addons/export_raw_files` adds the sources.
+
+`tools/` and `addons/` stay out of the builds; `mods_src/`, `templates/` and `build/` are ignored by Godot.

@@ -1,0 +1,58 @@
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: read
+
+env:
+  GODOT_VERSION: 4.8-stable
+
+jobs:
+  checks:
+    uses: ./.github/workflows/ci.yml
+
+  release:
+    needs: checks
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/godot-download/*.zip
+            ~/godot-download/*.tpz
+          key: godot-export-${{ env.GODOT_VERSION }}
+      - run: tools/ci/setup_godot.sh "$HOME/godot-download" templates
+      - name: Export
+        run: |
+          set -euo pipefail
+          "$GODOT" --headless --path . --import
+          export_preset() { # export_preset <preset> <output file>
+            mkdir -p "$(dirname "$2")"
+            "$GODOT" --headless --path . --export-release "$1" "$2"
+            # Godot can report a failed export and still exit with 0.
+            test -s "$2"
+          }
+          export_preset "Windows" build/export/windows/direction-down.exe
+          export_preset "Linux" build/export/linux/direction-down.x86_64
+          export_preset "macOS" build/export/macos/direction-down.zip
+          export_preset "Linux Server" build/export/server/direction-down-server.x86_64
+      - name: Pack
+        run: |
+          set -euo pipefail
+          mkdir -p build/release
+          out="$PWD/build/release"
+          (cd build/export/windows && zip -qr "$out/direction-down-$GITHUB_REF_NAME-windows.zip" .)
+          tar -C build/export/linux -czf "$out/direction-down-$GITHUB_REF_NAME-linux.tar.gz" .
+          cp build/export/macos/direction-down.zip "$out/direction-down-$GITHUB_REF_NAME-macos.zip"
+          tar -C build/export/server -czf "$out/direction-down-$GITHUB_REF_NAME-linux-server.tar.gz" .
+      - name: Publish the GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "$GITHUB_REF_NAME" build/release/* --title "$GITHUB_REF_NAME" --generate-notes

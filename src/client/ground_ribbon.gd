@@ -79,7 +79,8 @@ func _drop_dried() -> void:
 
 
 func _throw(drops: GPUParticles3D, at: Vector3) -> void:
-	drops.amount_ratio = float(Settings.values.effects_intensity)
+	drops.amount_ratio = float(Settings.values.effects_intensity) * float(Settings.values.particle_amount) \
+			* EffectLoad.level
 	if drops.is_inside_tree():
 		drops.global_position = at
 

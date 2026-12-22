@@ -1,5 +1,5 @@
 class_name Fx
-## Small client-side visual effects: damage numbers, tracers, chests, bursts.
+## Small client-side visual effects: damage numbers, tracers, bursts.
 
 const MAX_NUMBERS := 60
 
@@ -28,6 +28,8 @@ static func damage_number(parent: Node3D, pos: Vector3, amount: float, crits: in
 		label.modulate = Ink.SPIRIT
 	else:
 		label.modulate = Ink.BONE
+	# Counted until it goes, also when the match it is in is left.
+	label.tree_exiting.connect(func() -> void: _numbers -= 1)
 	parent.add_child(label)
 	label.position = pos + Vector3(randf_range(-0.3, 0.3), 0.3, randf_range(-0.3, 0.3))
 	var tw := label.create_tween()
@@ -38,14 +40,13 @@ static func damage_number(parent: Node3D, pos: Vector3, amount: float, crits: in
 		# Crits pop: start larger and settle.
 		label.scale = Vector3.ONE * 1.4
 		tw.tween_property(label, "scale", Vector3.ONE, 0.18)
-	tw.chain().tween_callback(func() -> void:
-		_numbers -= 1
-		label.queue_free())
+	tw.chain().tween_callback(label.queue_free)
 
 
-static func tracer(parent: Node3D, from: Vector3, to: Vector3) -> void:
+## `shine` here and below: how bright, 0.5 to 1 (EffectLoad.shine).
+static func tracer(parent: Node3D, from: Vector3, to: Vector3, shine: float = 1.0) -> void:
 	var mesh := ImmediateMesh.new()
-	mesh.surface_begin(Mesh.PRIMITIVE_LINES, Palette.unshaded(Palette.PLAYER_NEON))
+	mesh.surface_begin(Mesh.PRIMITIVE_LINES, Palette.unshaded(EffectLoad.dim(Palette.PLAYER_NEON, shine)))
 	mesh.surface_add_vertex(from)
 	mesh.surface_add_vertex(to)
 	mesh.surface_end()
@@ -56,13 +57,14 @@ static func tracer(parent: Node3D, from: Vector3, to: Vector3) -> void:
 	parent.get_tree().create_timer(0.05).timeout.connect(mi.queue_free)
 
 
-static func burst(parent: Node3D, pos: Vector3, kind: String) -> void:
+static func burst(parent: Node3D, pos: Vector3, kind: String, shine: float = 1.0) -> void:
 	var mi := MeshInstance3D.new()
 	var sphere := SphereMesh.new()
 	sphere.radius = 0.35
 	sphere.height = 0.7
 	mi.mesh = sphere
-	mi.material_override = Palette.glow(Color(0.5, 0.7, 1.0) if kind == "shock" else Palette.PLAYER_NEON, 4.0)
+	mi.material_override = Palette.glow(Color(0.5, 0.7, 1.0) if kind == "shock" else \
+		Color(0.25, 0.55, 1.0) if kind == "shield" else Palette.PLAYER_NEON, 4.0 * shine)
 	parent.add_child(mi)
 	mi.position = pos
 	var tw := mi.create_tween()
@@ -70,70 +72,8 @@ static func burst(parent: Node3D, pos: Vector3, kind: String) -> void:
 	tw.tween_callback(mi.queue_free)
 
 
-static func make_chest(tier: String) -> Node3D:
-	var root := Node3D.new()
-	var rarity := {"small": "white", "large": "green", "rare": "red"}.get(tier, "white") as String
-	var size := 1.25 if tier != "small" else 1.0
-	var neon := Palette.glow(Content.rarity_color(rarity), 3.0)
-	var top := 0.0
-	var model := Models.instance(Models.CHEST, Palette.solid(Palette.CHEST), neon)
-	if model:
-		model.name = "Model"
-		model.scale = Vector3.ONE * size
-		root.add_child(model)
-		top = model.mesh.get_aabb().end.y * size
-	else:
-		var body := MeshInstance3D.new()
-		var box := BoxMesh.new()
-		box.size = Vector3(1.2, 0.7, 0.8) * size
-		body.mesh = box
-		body.position.y = box.size.y * 0.5
-		body.material_override = Palette.solid(Palette.CHEST)
-		root.add_child(body)
-		var strip := MeshInstance3D.new()
-		var strip_mesh := BoxMesh.new()
-		strip_mesh.size = Vector3(box.size.x + 0.04, 0.08, box.size.z + 0.04)
-		strip.mesh = strip_mesh
-		strip.position.y = box.size.y * 0.75
-		strip.material_override = neon
-		strip.name = "Strip"
-		root.add_child(strip)
-		top = box.size.y
-	var label := Label3D.new()
-	label.name = "Cost"
-	label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-	label.pixel_size = 0.006
-	label.font = HudStyle.display()
-	label.font_size = 48
-	label.outline_size = 7
-	label.outline_modulate = Color(Ink.INK, 0.9)
-	label.modulate = HudStyle.GOLD
-	label.position.y = top + 0.5
-	root.add_child(label)
-	root.set_meta("tier", tier)
-	root.set_meta("neon", neon)
-	return root
-
-
-## An opened chest goes dark: its neon parts take the body colour.
-static func set_chest_opened(node: Node3D, opened: bool) -> void:
-	var model := node.get_node_or_null("Model") as MeshInstance3D
-	if model:
-		var neon: Material = Palette.solid(Palette.CHEST.lightened(0.15)) if opened else node.get_meta("neon")
-		Models.set_materials(model, Palette.solid(Palette.CHEST), neon)
-	else:
-		node.get_node("Strip").visible = not opened
-	node.get_node("Cost").visible = not opened
-
-
-static func update_chest_cost(node: Node3D, cost: int) -> void:
-	var label: Label3D = node.get_node("Cost")
-	if label.visible:
-		label.text = "$%d" % cost
-
-
 ## Jagged lightning from one point to each of the targets, raised so the bodies don't hide it.
-static func arcs(parent: Node3D, from: Vector3, targets: Array) -> void:
+static func arcs(parent: Node3D, from: Vector3, targets: Array, shine: float = 1.0) -> void:
 	var mesh := ImmediateMesh.new()
 	# Its own material: the shared glow materials are cel-shaded ShaderMaterials that cull back faces.
 	var color := Color(0.65, 0.8, 1.0)
@@ -142,7 +82,7 @@ static func arcs(parent: Node3D, from: Vector3, targets: Array) -> void:
 	material.albedo_color = color
 	material.emission_enabled = true
 	material.emission = color
-	material.emission_energy_multiplier = 4.0
+	material.emission_energy_multiplier = 4.0 * shine
 	material.cull_mode = BaseMaterial3D.CULL_DISABLED  # flat strips, seen from both sides
 	mesh.surface_begin(Mesh.PRIMITIVE_TRIANGLES, material)
 	var lift := Vector3(0.0, 0.45, 0.0)
@@ -170,7 +110,8 @@ static func arcs(parent: Node3D, from: Vector3, targets: Array) -> void:
 
 ## A heavy blade meeting a body: a white streak along the cut and sparks thrown on past it. dir: the way the
 ## blade moves; power 1 is an ordinary blow.
-static func impact(parent: Node3D, pos: Vector3, dir: Vector3, power: float, sparks: bool = true) -> void:
+static func impact(parent: Node3D, pos: Vector3, dir: Vector3, power: float, sparks: bool = true,
+		shine: float = 1.0) -> void:
 	var cut := MeshInstance3D.new()
 	var streak := SphereMesh.new()
 	streak.radius = 0.5
@@ -178,7 +119,7 @@ static func impact(parent: Node3D, pos: Vector3, dir: Vector3, power: float, spa
 	streak.radial_segments = 8
 	streak.rings = 4
 	cut.mesh = streak
-	cut.material_override = Palette.unshaded(Color(0.9, 0.98, 1.0))
+	cut.material_override = Palette.unshaded(EffectLoad.dim(Color(0.9, 0.98, 1.0), shine))
 	cut.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	parent.add_child(cut)
 	# Its long axis (X) along the cut, tipped a little, never twice the same.
@@ -196,11 +137,11 @@ static func impact(parent: Node3D, pos: Vector3, dir: Vector3, power: float, spa
 	p.emitting = false
 	p.one_shot = true
 	p.explosiveness = 1.0
-	p.amount = roundi(12 * power)
+	p.amount = Graphics.particles(roundi(12 * power))
 	p.lifetime = 0.35
 	var shard := BoxMesh.new()
 	shard.size = Vector3(0.025, 0.22, 0.025)
-	shard.material = Palette.unshaded(Color(0.6, 0.9, 1.0))
+	shard.material = Palette.unshaded(EffectLoad.dim(Color(0.6, 0.9, 1.0), shine))
 	p.mesh = shard
 	p.particle_flag_align_y = true
 	p.direction = (dir + Vector3(0.0, 0.45, 0.0)).normalized()
@@ -222,7 +163,7 @@ static func impact(parent: Node3D, pos: Vector3, dir: Vector3, power: float, spa
 
 
 ## The ground answering a stamp: a low ring running out from pos.
-static func shockwave(parent: Node3D, pos: Vector3, radius: float) -> void:
+static func shockwave(parent: Node3D, pos: Vector3, radius: float, shine: float = 1.0) -> void:
 	var mi := MeshInstance3D.new()
 	var ring := TorusMesh.new()
 	ring.inner_radius = 0.94
@@ -231,7 +172,7 @@ static func shockwave(parent: Node3D, pos: Vector3, radius: float) -> void:
 	var material := StandardMaterial3D.new()
 	material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	material.albedo_color = Color(0.7, 0.92, 1.0, 0.5)
+	material.albedo_color = Color(0.7, 0.92, 1.0, 0.5 * shine)
 	mi.material_override = material
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	parent.add_child(mi)
@@ -244,13 +185,13 @@ static func shockwave(parent: Node3D, pos: Vector3, radius: float) -> void:
 
 
 ## Expanding ring where an ability was used.
-static func ability(parent: Node3D, pos: Vector3, color: Color) -> void:
+static func ability(parent: Node3D, pos: Vector3, color: Color, shine: float = 1.0) -> void:
 	var mi := MeshInstance3D.new()
 	var ring := TorusMesh.new()
 	ring.inner_radius = 0.55
 	ring.outer_radius = 0.7
 	mi.mesh = ring
-	mi.material_override = Palette.glow(color, 3.0)
+	mi.material_override = Palette.glow(color, 3.0 * shine)
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	parent.add_child(mi)
 	mi.position = pos

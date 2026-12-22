@@ -43,6 +43,25 @@ func enemy(d: Dictionary) -> EnemyDef:
 	return def
 
 
+## An elite modifier (EliteDef) the director can give an ordinary enemy. A both-side mod has to bring it.
+func elite(d: Dictionary) -> EliteDef:
+	var def := EliteDef.new(d, mod.id)
+	_check_fields("elite", def, d)
+	Content.register_elite(def)
+	return def
+
+
+## A telegraphed attack an enemy gets from an item (ItemDef.enemy_attacks).
+func enemy_attack(d: Dictionary) -> EnemyAttackDef:
+	var def := EnemyAttackDef.new(d, mod.id)
+	_check_fields("enemy attack", def, d)
+	if def.shape not in EnemyAttackDef.SHAPES:
+		Mods.report("%s: enemy attack %s: unknown shape \"%s\"" % [mod.id, def.id, def.shape])
+		return def
+	Content.register_enemy_attack(def)
+	return def
+
+
 func effect(d: Dictionary) -> EffectDef:
 	var def := EffectDef.new(d, mod.id)
 	_check_fields("effect", def, d)
@@ -78,13 +97,45 @@ func sound(d: Dictionary) -> SoundDef:
 	var paths := PackedStringArray()
 	for f in def.files:
 		var path := f if f.begins_with("res://") else mod.dir.path_join(f)
-		if not ResourceLoader.exists(path):
+		if not ModFiles.exists(path):
 			Mods.report("%s: sound %s: no file %s" % [mod.id, def.id, path])
 			continue
 		paths.append(path)
 	def.files = paths
 	Content.register_sound(def)
 	return def
+
+
+## A looping layer of a music track (MusicDef). The file is relative to the mod's folder (or a res://
+## path); a missing one is reported. `"file": ""` removes the layer registered under this id.
+func music(d: Dictionary) -> MusicDef:
+	var def := MusicDef.new(d, mod.id)
+	_check_fields("music", def, d)
+	if def.file == "":
+		Content.music.erase(def.id)
+		return def
+	if not def.file.begins_with("res://"):
+		def.file = mod.dir.path_join(def.file)
+	if ModFiles.exists(def.file):
+		Content.register_music(def)
+	else:
+		Mods.report("%s: music %s: no file %s" % [mod.id, def.id, def.file])
+	return def
+
+
+## Something on the map that can be used once (MapObjectDef). The model is relative to the mod's folder.
+func map_object(d: Dictionary) -> MapObjectDef:
+	var def := MapObjectDef.new(d, mod.id)
+	_check_fields("map object", def, d)
+	if def.model != "" and not def.model.begins_with("res://"):
+		def.model = mod.dir.path_join(def.model)
+	Content.register_map_object(def)
+	return def
+
+
+## Map objects sharing one count, rolled by their weights: {"id", "count"}.
+func map_object_group(d: Dictionary) -> void:
+	Content.map_object_groups[str(d.get("id", ""))] = {"count": int(d.get("count", 0)), "mod_id": mod.id}
 
 
 ## A piece of the level (docs/level-blocks.md): `id`, `size` ([w, d] in blocks), `weight`, `tags`, `glb`,
@@ -225,6 +276,21 @@ func off(event: String, handler: Callable) -> void:
 ## Subscribing to a hook nobody declared is reported as a typo.
 func declare(event: String, description: String) -> void:
 	Hooks.declare(event, description)
+
+
+## Client: a copy of the player's local profile (see Profile; empty on a server).
+func profile() -> Dictionary:
+	return Profile.snapshot()
+
+
+## Client: this mod's own data in the profile, a copy.
+func profile_data() -> Dictionary:
+	return Profile.mod_data(mod.id)
+
+
+## Client: stores this mod's data in the profile (JSON types). False if it was not saved.
+func set_profile_data(value: Dictionary) -> bool:
+	return Profile.set_mod_data(mod.id, value)
 
 
 func log(text: String) -> void:

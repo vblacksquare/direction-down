@@ -30,11 +30,9 @@ func build(run_seed: int, outer_half: float) -> void:
 ## Places the copies of one vista.json entry; returns how many it placed.
 func _place_model(entry: Dictionary, outer_half: float) -> int:
 	var path: String = entry.path
-	if not ResourceLoader.exists(path):
-		push_warning("[level] no vista model %s" % path)
-		return 0
-	var scene := load(path) as PackedScene
+	var scene := ModFiles.scene(path)
 	if scene == null:
+		push_warning("[level] no vista model %s" % path)
 		return 0
 	var count := _rng.randi_range(int(entry.count_min), maxi(int(entry.count_min), int(entry.count_max)))
 	for k in count:

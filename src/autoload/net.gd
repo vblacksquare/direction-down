@@ -5,14 +5,19 @@ extends Node
 ## Arguments go after "--", as --key=value or --flag:
 ##   --server --port=27015 --max-players=8 --seed=123 --max-enemies=300 --local
 ##   --connect=127.0.0.1:27015 --name=Denis --bot --quit-after-sec=60 --mods-dir=/path
-##   --config=/path/server.cfg --mods-cfg=/path/mods.cfg --mod-set=id,id --accept-mods
+##   --config=/path/server.cfg --mods-cfg=/path/mods.cfg --profile=/path/profile.json --mod-set=id,id --accept-mods
 ##   --mods-api=http://127.0.0.1:8000 (instead of https://api.github.com) --menu=mods
+##   --no-lobby --lobby-countdown=3 --friendly-fire[=false] --bot-to-lobby
 
-const PROTOCOL := 2
+const PROTOCOL := 8
 const DEFAULT_PORT := 27015
 ## Range scanned for a free UDP port when the menu starts its own server.
 const LOCAL_PORT_FIRST := 27100
 const LOCAL_PORT_LAST := 27999
+## How the game hands its local server the host's secret. Not an argument: those are visible to other users.
+const HOST_SECRET_ENV := "DD_HOST_SECRET"
+## The longest a leaving game waits for its goodbye to reach the server.
+const GOODBYE_MSEC := 300
 
 signal welcomed(info: Dictionary)
 ## details is filled for REJECT_MODS: {"required": ["id@version"], "modpack": [entry]}.
@@ -26,10 +31,21 @@ signal peer_left(peer_id: int, player_name: String)
 var args: Dictionary = {}
 var player_name := "Player"
 var local_server_pid := -1
+var _local_server_port := 0
+var _local_secret := ""
+## Held while this game is the owner of its local server (see LocalServerRecord).
+var _owner_lock := TCPServer.new()
 ## Server only: sent to every accepted client.
 var server_info: Dictionary = {}
+## Server only: the handshake refuses more players than this (0: no limit but ENet's).
+var player_limit := 0
 ## Server only: peer id -> player name, for peers that passed the handshake.
 var accepted_peers: Dictionary = {}
+## Server only, while peer_left is emitted: that player said goodbye. False: its game crashed or the line
+## went dead.
+var left_on_purpose := false
+## Server only: peers that said goodbye and are still connected.
+var _leaving: Dictionary = {}
 
 
 func _ready() -> void:
@@ -74,9 +90,31 @@ func connect_to(host: String, port: int) -> Error:
 
 
 func disconnect_from_server() -> void:
+	_say_goodbye()
 	if multiplayer.multiplayer_peer:
 		multiplayer.multiplayer_peer.close()
 	multiplayer.multiplayer_peer = null
+
+
+## Tells the server that the connection about to close is closed on purpose.
+func _say_goodbye() -> void:
+	var peer := multiplayer.multiplayer_peer as ENetMultiplayerPeer
+	if peer == null or multiplayer.is_server() \
+			or peer.get_connection_status() != MultiplayerPeer.CONNECTION_CONNECTED:
+		return
+	_tell_goodbye.rpc_id(1)
+	# Closing at once would lose it: ENet drops what it has not handed over once the disconnect is in. So
+	# disconnect after it has arrived, and serve the connection until then, not for long.
+	var server := peer.get_peer(1)
+	server.peer_disconnect_later()
+	var deadline := Time.get_ticks_msec() + GOODBYE_MSEC
+	while server.get_state() != ENetPacketPeer.STATE_DISCONNECTED and Time.get_ticks_msec() < deadline:
+		peer.host.service(5)
+
+
+## A game that quits, by whichever way, is leaving on purpose too.
+func _exit_tree() -> void:
+	_say_goodbye()
 
 
 ## What the handshake compares: PROTOCOL plus a hash of the replicated layouts, so a build with a different
@@ -108,17 +146,51 @@ func launch_local_server(port: int) -> bool:
 		a.append_array(["--path", ProjectSettings.globalize_path("res://")])
 	a.append_array(["--headless", "--", "--server", "--local", "--port=%d" % port])
 	a.append("--invulnerable")  # TEMP: players don't die in local games while enemies are being tuned.
-	for key in ["mods-dir", "mods-cfg", "mod-set", "config"]:
+	for key in ["mods-dir", "mods-cfg", "mod-set", "config", "no-lobby", "lobby-countdown", "max-players",
+			"max-enemies", "friendly-fire"]:
 		if has_arg(key):
 			a.append("--%s=%s" % [key, arg(key)])
+	_local_secret = Crypto.new().generate_random_bytes(16).hex_encode()
+	_local_server_port = port
+	OS.set_environment(HOST_SECRET_ENV, _local_secret)
 	local_server_pid = OS.create_process(exe, a)
-	return local_server_pid > 0
+	OS.unset_environment(HOST_SECRET_ENV)
+	if local_server_pid <= 0:
+		return false
+	_record_local_server()
+	return true
+
+
+## The secret that makes this player the host of the server at `address`: only for the server this game
+## started itself, never sent anywhere else. That includes one started by an earlier run of the game that
+## crashed: `info`, what the server said on joining, must show it is that very server.
+func host_secret_for(address: String, info: Dictionary = {}) -> String:
+	if local_server_pid > 0 and address == "127.0.0.1:%d" % _local_server_port:
+		return _local_secret
+	if not address.begins_with("127.0.0.1:"):
+		return ""
+	var record := LocalServerRecord.orphan(int(address.get_slice(":", 1)))
+	if record.is_empty() or String(record.secret).sha256_text() != info.get("host_id", ""):
+		return ""
+	local_server_pid = record.server_pid
+	_local_server_port = record.port
+	_local_secret = record.secret
+	_record_local_server()
+	return _local_secret
 
 
 func stop_local_server() -> void:
 	if local_server_pid > 0:
 		OS.kill(local_server_pid)
 		local_server_pid = -1
+		LocalServerRecord.remove(_local_server_port)
+
+
+func _record_local_server() -> void:
+	if not _owner_lock.is_listening():
+		_owner_lock.listen(0, "127.0.0.1")
+	LocalServerRecord.save({"port": _local_server_port, "server_pid": local_server_pid,
+		"secret": _local_secret, "lock_port": _owner_lock.get_local_port()})
 
 
 ## Starts a new client process with the same arguments plus `overrides`; the caller then quits.
@@ -149,10 +221,20 @@ func _on_server_disconnected() -> void:
 
 
 func _on_peer_disconnected(peer_id: int) -> void:
+	var said_goodbye := _leaving.erase(peer_id)
 	if accepted_peers.has(peer_id):
+		left_on_purpose = said_goodbye
 		var pname: String = accepted_peers[peer_id]
 		accepted_peers.erase(peer_id)
 		peer_left.emit(peer_id, pname)
+
+
+## Named to sort after the handshake's RPCs: Godot numbers them by name, and a build of another protocol
+## must still be told so.
+@rpc("any_peer", "reliable")
+func _tell_goodbye() -> void:
+	if multiplayer.is_server():
+		_leaving[multiplayer.get_remote_sender_id()] = true
 
 
 @rpc("any_peer", "reliable")
@@ -160,10 +242,15 @@ func _c_hello(protocol: int, p_name: String, mod_signature: Array) -> void:
 	if not multiplayer.is_server():
 		return
 	var peer := multiplayer.get_remote_sender_id()
+	# One hello a connection: another would rename a player who is already in, and names key saved state.
+	if accepted_peers.has(peer):
+		return
 	var reason := ""
 	var details := {}
 	if protocol != protocol_id():
 		reason = "REJECT_PROTOCOL"
+	elif player_limit > 0 and accepted_peers.size() >= player_limit:
+		reason = "REJECT_FULL"
 	else:
 		var ours := Mods.network_signature()
 		var missing := ours.filter(func(s: String) -> bool: return s not in mod_signature)

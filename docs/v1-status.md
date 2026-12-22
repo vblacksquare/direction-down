@@ -1,0 +1,189 @@
+# First version against the spec
+
+Checked on 2026-12-22 on `fix/v1-spec-audit` (the merged `feature/v1-integration` plus the client fixes of the
+audit), by reading the code and running headless tests. Section numbers are the spec's.
+
+Status: **done**, **partly**, **missing**, **changed** (differs on purpose: a later decision in the code).
+
+**†** after a status: added by the fifteen merged branches or by this audit and only checked headless, so
+**nobody has seen or heard it in a window**. The audit itself opened no window: looks, sound, feel and client FPS
+are unverified for everything here.
+
+`t/x` means `tools/tests/x.gd`.
+
+## 3. Game loop
+
+| Requirement | Status | Proof |
+|---|---|---|
+| Explore, collect, activate the boss point, kill the boss, win | done † | `t/boss`, `t/loot` |
+| All players dead means defeat | done | `t/run_rules` |
+| Difficulty grows with time; items, events and mods add to it through a hook | done | `World._compute_difficulty`, `difficulty.compute` |
+| Finales given by content and mods; architecture allows looping levels | partly † | `finale.start` hook (`t/boss`); no next-map transition |
+| Only unlocks persist between runs | changed † | no unlocks yet, a profile with statistics (`t/profile`) |
+
+## 4. Scope of the first version
+
+| Requirement | Status | Proof |
+|---|---|---|
+| One level with a finale: combat, enemies, items, difficulty over time, boss | done † | `t/boss`, `tools/tests/smoke.sh` |
+| Death and revival | partly † | death, spectating and `world.revive_player` (`t/revive`); **the base game has no way to revive anybody** (only mods and `--test-revive-after`) |
+| Co-op: dedicated server plus clients | done | `smoke.sh`, `t/lobby_net` |
+| `mods/`, hooks, load order, base game as a built-in mod | done | `src/autoload/mods.gd`, `t/modding` |
+| One example mod adding an item | done | `mods_src/example_shock`, `tools/test_mod_download.sh` |
+| Simple or free graphics, minimal sound | done † | `mods/core/models`, `mods/core/sounds` (placeholders), `t/sounds` |
+| 1 character with two attacks and a dash | changed | spearman (default) and cyborg, `mods/core/main.gd` |
+| 3 enemy types: melee, ranged, flying | done | spider, golem, wisp; `t/enemies` |
+| 1 boss, 10 stacking items, 1 map with a finale | done † | planet guardian; the ten items of section 8 and more |
+| Not doing: PvP, consoles, payments, open world, HTML5, crafting | done | export presets: Windows, Linux, macOS, Linux server |
+
+## 5. World and story
+
+| Requirement | Status | Proof |
+|---|---|---|
+| Sci-fi setting, players are the invaders | done | item lore in `mods/core/lang/ru.json` |
+| Fauna first, the natives' army as difficulty grows | partly | enemies have `min_difficulty`; one army type (wisp), no "alarm" moment |
+| Short intro | missing | nothing in the menu or at a run's start |
+| Lore in item and enemy descriptions | partly | items have lore; enemies have no descriptions |
+| Unlockable records | missing | deferred with unlocks |
+
+## 6. Character
+
+| Requirement | Status | Proof |
+|---|---|---|
+| Cyborg with pistol and knives as the starting character | changed | the spearman starts; the cyborg is the second choice |
+| Knife kills restore mana | done | `_on_enemy_killed`, `KNIFE_KILL_MANA` (cyborg) |
+| Sprint, dash, slide and extra jumps only from items | changed | sprint, slide, dash and jump are innate (`skill_*` items) |
+
+## 7. Combat and movement
+
+| Requirement | Status | Proof |
+|---|---|---|
+| Free aim over the shoulder | done | `src/game/player.gd`, `t/pause_camera` |
+| Gamepad aim assist | missing | marked "later" |
+| Health, mana, regen, armor, magic resist, evasion, barriers, 3 damage types, lifesteal; mods add stats | done | `t/stats`, `api.stat` |
+| Crit chance without a cap (double crits), crit multiplier | done | `src/server/combat.gd`, `t/stats` |
+| Burn, poison, bleed, slow, freeze, stun, armor break; stacking; mods add effects | done | `mods/core/main.gd`, `t/stats` |
+| Bosses and elites resist control, not damage over time | done † | `control_resist`, `t/elites`, `t/boss` |
+| Friendly fire as a server setting, off by default | done † | `t/lobby` |
+| Damage numbers, white flash, hit and crit sounds, camera shake, each switchable | done | `src/client/settings.gd`, `src/client/fx.gd`, `t/settings` |
+
+## 8. Items and economy
+
+| Requirement | Status | Proof |
+|---|---|---|
+| Rarities as data; mods add their own | done | `api.rarity` |
+| Linear stacking, caps on defensive stats | done | `t/stats` |
+| Abilities come from items, any number, each bound to any key | done | `t/abilities`, `t/settings` |
+| Items only from chests; enemies drop only currency | done † | `t/loot` |
+| One currency, split between living players; prices grow with difficulty | done † | `World._share_gold`, `MapObjects.cost_of`, `t/loot` |
+| Opener gets the item; it can be dropped and taken by an ally | done † | `t/loot`, `t/screens` |
+| The first ten items | done † | `mods/core/main.gd`, `t/kneepads` |
+| No yellow items in the first version | changed † | yellow items belong to elites and the boss |
+
+## 9. Enemies and bosses
+
+| Requirement | Status | Proof |
+|---|---|---|
+| Crawler, spitter, guard drone | changed | spider, golem, wisp |
+| Enemies use the same items as players, mod items included; more over time | done † | `director.gd` `_roll_items`, `t/elites` |
+| Elites: modifiers that are items | done † | fiery, shielded, fast; `mods/core/elites.gd`, `t/elites` |
+| Adaptive limit: swarms with one path and boids, AI level of detail, load shedding | partly † | shared paths per player group (`t/swarm_paths`), separation only (no flocking), far enemies think less, `LoadControl`; **no merging into swarms** |
+| 300+ enemies on mid hardware, limit in server settings | partly † | default 300, `--max-enemies`; `tools/tests/bench.sh` times the server only |
+| Director: points over time, spawns out of sight | done † | `director.gd`; spawns 25-40 m from a player, preferring points outside every view cone or behind cover (`spawn_sight.gd`, `t/spawn_sight`); when 12 tries find none it spawns in sight |
+| Boss with 3 phases: melee and areas, waves, beams below 30% | done † | `mods/core/boss.gd`, `t/boss`, `t/boss_model` |
+
+## 10. Levels
+
+| Requirement | Status | Proof |
+|---|---|---|
+| One generated map from handmade pieces; mods add pieces and rules | done | `t/level_pieces`, `t/level_seeds`, `docs/level-blocks.md` |
+| About 5 minutes on foot from edge to edge | changed | 410 m, under 2 minutes (`map_blocks` 41) |
+| Passable with the default jump | done | `t/level`, `src/game/reachability.gd` |
+| Boss point activation wins the run | done † | `t/boss` |
+| 3 chest kinds, barrels, crates, secret chests up high | done † | `t/loot` |
+| Shrines and altars | missing | marked "later" |
+
+## 11. Graphics
+
+| Requirement | Status | Proof |
+|---|---|---|
+| Low-poly with neon; colours by meaning, red for danger | done † | `palette.gd`; needs eyes |
+| Volumetric fog, bloom, emissive light | done † | `level.gd`, `t/graphics`, `t/level_visuals`; shaders only compiled (`t/shaders`) |
+| Item effects visible (burn, lightning, aura) | done † | tints, flames on burning bodies (`flames.gd`, `t/flames`), chain arcs, elite glow |
+| Effects thin out in chaos; intensity slider | done † | `effect_load.gd`, `t/graphics` |
+| Simple animations | done † | `t/anim_states`, `t/boss_model` |
+| Items shown on the character | changed | not in the first version |
+
+## 12. Sound and music
+
+| Requirement | Status | Proof |
+|---|---|---|
+| Adaptive darksynth layers growing with difficulty and nearby enemies | done † | `src/autoload/music.gd`, `t/music`; composed by script, never heard in the game |
+| Separate boss track | done † | `music_boss`, `t/music` |
+| Pistol, knife, hit, crit, death, pickup per rarity, chest, hurt, boss warning | done † | `t/sounds`; placeholder files, never heard in the game |
+| Voice limit and priorities | done † | `src/autoload/sfx.gd`, `t/sounds` |
+| No voice acting | done | |
+
+Some registered sounds are never played (barrier, double jump, countdown tick and others): `docs/sounds.md`.
+
+## 13. Interface
+
+| Requirement | Status | Proof |
+|---|---|---|
+| Health with barrier and mana bottom left | done † | `hud.gd` |
+| Abilities with keys and cooldowns, wrapping | changed † | bottom right, movement skills bottom centre; wraps (`t/screens`) |
+| Currency bottom right, items on the right | changed † | both top left; items wrap (`t/screens`) |
+| Run time and difficulty top right, boss health top centre | done † | `hud.gd`, `boss_bar.gd`, `t/boss` |
+| Allies: names and health overhead and as a list | done † | `teammate_info.gd`, `t/spectator` |
+| Crosshair; hit marker, a separate one for crits | done † | `hud.gd`, `hit_marker.gd` (hit, crit, kill; a setting), `t/hit_marker` |
+| Menu: play, connect, mods, settings, quit | done † | `main_menu.gd`, `t/menu`; plus statistics |
+| Lobby: ready, character, host settings, server mods with missing ones marked | done † | `lobby_screen.gd`, `t/lobby`, `t/lobby_net` |
+| Mods menu: list, on/off, order, conflicts, open folder | done | `mods_menu.gd` |
+| Pickup: name and short phrase | done † | `Hud.pickup` |
+| Full description on hovering an icon (pause or Tab) | changed † | holding Tab lists every item with numbers, totals and lore; no hover |
+| End screen: result, time, difficulty, per player stats, killer with items, again / menu | done † | `run_summary_screen.gd`, `t/run_summary` |
+| Every key rebindable | done | `t/settings`; hints name the bound key (`t/screens`) |
+| Gamepad | missing | marked "later" |
+| Russian only, all text through translation keys; mods add languages | partly | mod translations load, but there is no language setting (a mod has to call `set_locale`) |
+
+## 14. Multiplayer
+
+| Requirement | Status | Proof |
+|---|---|---|
+| Player limit set by the host, mods can change it | done † | `server.settings`, `t/lobby`; default 8, at most 64 |
+| End screen with more than 8 players | done † | the summary holds up to 64 players and the cards scroll (`t/run_summary`) |
+| Single player is a local server; server always headless and authoritative | done | `t/local_server` |
+| Join by IP:port | done | `main_menu.gd` |
+| Join mid-run as a spectator | changed † | joiners in the first minute play, later ones watch (`t/spectator`) |
+| Dead players spectate; `player.died` and `player.revived` hooks | done † | `t/spectator`, `t/revive` |
+| Anyone pauses; auto pause on disconnect; return with items; 3-2-1 | done † | `t/run_rules`, `t/pause_camera` |
+| Host's game crashes: the server stays paused and the host returns | done † | `t/host_return`, `t/local_idle`; a local server left alone exits after 30 s, after 10 min if the last player of a run was lost without a goodbye |
+| Difficulty from the number of players | done † | `t/run_rules` |
+
+## 15. Mods
+
+| Requirement | Status | Proof |
+|---|---|---|
+| Mods add items, abilities, stats, effects, rarities, enemies, characters, bosses, pieces, objects, director rules, difficulty, finales, UI, music | done † | `mod_api.gd`, `docs/modding.md`, `t/modding`, `t/boss`, `t/music` |
+| Mods add sounds, music and models from a `.pck` | done † | `t/packed_mod` (a pack made by `tools/pack_mod.gd`: `.wav`, `.ogg`, `.mp3`, level piece, scatter and scenery `.glb`, textures, files replaced by `overrides/`), `t/screens` (enemy and map object `.glb`, icons); nobody has heard or seen them |
+| GDScript `.pck`, may replace any file; later mod wins | done | `src/autoload/mods.gd` |
+| Modpack of GitHub releases; client downloads after confirming; full match required | done | `tools/test_mod_download.sh` (local mock, never real GitHub) |
+| Client mods not checked; each mod marked server, client or both | done | `mod.json` `side` |
+| Template repository with an Action building the `.pck` | done † | `templates/mod-template`; the workflow has never run on GitHub |
+| Warning to install only trusted mods | done † | mods menu and download dialog (`t/screens`) |
+| Docs: structure, descriptor, generated hook list, item, enemy, level piece, file replacement; one example | done | `docs/modding.md`; its examples were run once as a mod during the audit |
+
+## 16. Technical
+
+| Requirement | Status | Proof |
+|---|---|---|
+| Godot 4, GDScript; client, server and shared code apart | done | Godot 4.8, `src/client`, `src/server`, `src/shared` |
+| Rust for heavy modules | missing | no Rust; GDScript with packed arrays so far |
+| Forward+ with a low-end renderer | done † | Mobile and presets, `t/graphics` |
+| 60 FPS on minimum hardware, 144+ on mid | missing | never measured; only `--perf` in a window can |
+| Prediction, lag compensation, interpolation; playable at 200 ms | done † | `t/prediction`, `t/lag_compensation`; feel at latency untested by hand |
+| Tick rate 30, configurable on a dedicated server | changed | physics 60 Hz, enemies and snapshots 30 Hz, fixed (`net_const.gd`) |
+| Profile and settings as versioned readable files; server config file | done † | `t/profile`, `t/settings`, `server.cfg` |
+| Monorepo, CI on push: lint, tests, headless server with 2 bots | partly † | `.github/workflows/ci.yml`; own test runner, lint does not block, **never run on GitHub** |
+| Tag: client builds for 3 platforms and a Linux server in Releases | partly † | `release.yml`, never run |
+| CI benchmark with 300 enemies, failing on FPS or tick time | partly † | `bench.sh` checks the server tick; no FPS |

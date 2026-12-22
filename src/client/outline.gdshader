@@ -15,6 +15,10 @@ uniform bool use_custom_normals = false;
 // Animated enemies: the hull follows the same pose as the model, pushed along the baked smooth normals.
 uniform bool use_vat = false;
 #include "res://src/client/vat.gdshaderinc"
+// Only enemies can be elite (EnemyView): a wider line in the modifier's colour.
+uniform bool use_elite = false;
+uniform float elite_width = 2.0;  // times the ordinary width
+#include "res://src/client/elite_glow.gdshaderinc"
 
 void vertex() {
 	vec3 position = VERTEX;
@@ -29,10 +33,14 @@ void vertex() {
 	float len = length(dir);
 	dir = len > 1e-5 ? dir / len : vec2(0.0);
 	float px = mix(width, far_width, smoothstep(4.0, far_distance, clip.w));
+	elite_kind = use_elite ? int(INSTANCE_CUSTOM.a + 0.5) : 0;
+	if (elite_kind > 0) {
+		px *= elite_width;
+	}
 	clip.xy += dir * px * 2.0 / VIEWPORT_SIZE * clip.w;
 	POSITION = clip;
 }
 
 void fragment() {
-	ALBEDO = color.rgb;
+	ALBEDO = elite_kind > 0 ? elite_colors[elite_kind].rgb : color.rgb;
 }

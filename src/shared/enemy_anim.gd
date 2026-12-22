@@ -109,12 +109,17 @@ func has_own(state: String) -> bool:
 	return AnimStates.has_own(state, clips)
 
 
-## The socket the attack clip strikes or shoots from: the first one on "attack", or {} if there is none.
-func attack_socket() -> Dictionary:
+## The first socket on the clip `clip_name`: the moment and place it strikes, or {} if there is none.
+func socket_of(clip_name: String) -> Dictionary:
 	for name: String in sockets:
-		if sockets[name].clip == "attack":
+		if sockets[name].clip == clip_name:
 			return sockets[name]
 	return {}
+
+
+## The socket the attack clip strikes or shoots from: the first one on "attack", or {} if there is none.
+func attack_socket() -> Dictionary:
+	return socket_of("attack")
 
 
 static func _vector(a: Array) -> Vector3:

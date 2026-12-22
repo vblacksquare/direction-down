@@ -1,0 +1,313 @@
+class_name RunStats
+extends RefCounted
+## Server: what each player did in the run, gathered from the game's hooks and turned into the summary
+## the end screen shows. Kept by player name, so it survives a reconnect; clear() starts a new run.
+##
+## Damage is attributed to an item through the "source" tag of Combat.deal (an item id, or the id of the
+## ability an item grants). Damage over time carries the item that applied its effect (Effects.apply).
+
+## The summary travels in one reliable RPC: every list in it is bounded. It holds as many players as a host
+## may let in, those in the run before those who left it.
+const MAX_PLAYERS := MatchSettings.MAX_PLAYERS
+const MAX_ITEMS := 24
+const MAX_KILLER_ITEMS := 8
+const MAX_PLAYER_LINES := 4
+const MAX_TEAM_LINES := 6
+const MAX_LINE_LENGTH := 120
+const MAX_LINE_ARGS := 4
+## Before other handlers of the same hook: a handler may end the run (a boss dying), and the last kill
+## has to be counted by then.
+const EARLY := -1000
+## After other handlers: a cancelled effect.apply never reaches it.
+const LATE := 1000
+## Lists of a player's own record (record_for) are bounded too: it travels in one reliable RPC.
+const MAX_RECORD_IDS := 256
+
+var world: World
+## name -> record, see _record().
+var _players: Dictionary = {}
+## Peer id -> name: damage over time goes on after its caster has left.
+var _names: Dictionary = {}
+## Tells one run from another in the players' profiles.
+var run_id := ""
+
+
+func _init(p_world: World) -> void:
+	world = p_world
+	Hooks.on("damage.after", _on_damage, EARLY)
+	Hooks.on("enemy.killed", _on_kill, EARLY)
+	Hooks.on("player.died", _on_died, EARLY)
+	Hooks.on("item.picked", _on_item, EARLY)
+	Hooks.on("item.taken", _on_item_taken, EARLY)
+	Hooks.on("boss.killed", _on_boss_killed, EARLY)
+	Hooks.on("effect.apply", _on_effect, LATE)
+	_new_id()
+
+
+func clear() -> void:
+	_players.clear()
+	_names.clear()
+	_new_id()
+
+
+func _new_id() -> void:
+	run_id = Crypto.new().generate_random_bytes(8).hex_encode()
+
+
+## Time in the run, for everybody who has been more than a late joiner watching.
+func tick(delta: float) -> void:
+	for p: Player in world.players.values():
+		if p.waiting:
+			continue
+		var rec := _record(p.peer_id)
+		if not rec.is_empty():
+			rec.played = true
+			rec.play_time += delta
+
+
+## What the player of this peer adds to its profile (Profile.record_run), as the run stands. Empty if it
+## has not played: it only watched, or did nothing yet.
+func record_for(peer: int, over: bool, won: bool) -> Dictionary:
+	var p: Player = world.players.get(peer)
+	var rec: Dictionary = _players.get(p.player_name, {}) if p else {}
+	if not rec.get("played", false):
+		return {}
+	# What it holds counts as found too: a starting weapon is never picked up.
+	var found: Dictionary = rec.found.duplicate()
+	found.merge(Content.visible_items(p.items))
+	return {"run_id": run_id, "over": over, "won": won, "played": true, "time": world.run_time,
+		"difficulty": world.difficulty, "character": p.character, "play_time": rec.play_time,
+		"kills": rec.kills, "damage": roundi(rec.damage), "deaths": rec.deaths,
+		"items_found": found.keys().slice(0, MAX_RECORD_IDS),
+		"enemies_killed": _bounded(rec.enemies_killed), "bosses_beaten": _bounded(rec.bosses_beaten)}
+
+
+func _bounded(counts: Dictionary) -> Dictionary:
+	var out := {}
+	for id: String in counts:
+		if out.size() >= MAX_RECORD_IDS:
+			break
+		out[id] = counts[id]
+	return out
+
+
+## The record of a player in the run, for tests and mods: empty if there is none.
+func record_of(player_name: String) -> Dictionary:
+	return _players.get(player_name, {})
+
+
+func _record(peer: int) -> Dictionary:
+	var p: Player = world.players.get(peer)
+	if p:
+		_names[peer] = p.player_name
+	var pname: String = _names.get(peer, "")
+	if pname == "":
+		return {}
+	if not _players.has(pname):
+		_players[pname] = {"kills": 0, "damage": 0.0, "taken": 0.0, "deaths": 0, "picked": 0,
+			"sources": {}, "dot_items": {}, "last_hit": {}, "killer": {},
+			"played": false, "play_time": 0.0, "found": {}, "enemies_killed": {}, "bosses_beaten": {}}
+	return _players[pname]
+
+
+func _enemy_info(slot: int) -> Dictionary:
+	if slot < 0 or slot >= world.enemies.size:
+		return {}
+	var info := {"enemy": world.enemies.defs[world.enemies.etype[slot]].id, "items": world.enemies.items[slot].duplicate()}
+	var elite := world.enemies.elite_of(slot)
+	if elite:
+		info["elite"] = elite.id
+	return info
+
+
+func _on_damage(ctx: Dictionary) -> void:
+	if ctx.world != world:
+		return
+	var attacker: Dictionary = ctx.attacker
+	var target: Dictionary = ctx.target
+	if target.kind == "enemy":
+		if attacker.kind != "player":
+			return
+		var rec := _record(attacker.id)
+		if rec.is_empty():
+			return
+		# What went past zero health hurt nobody.
+		var dealt := float(ctx.amount) - maxf(-world.enemies.hp[target.id], 0.0)
+		if dealt <= 0.0:
+			return
+		rec.damage += dealt
+		var source := ""
+		if ctx.tags.get("dot", false):
+			source = rec.dot_items.get(ctx.tags.get("effect", ""), "")
+		else:
+			source = str(ctx.tags.get("source", ""))
+		source = _source_item(source)
+		if source != "":
+			rec.sources[source] = float(rec.sources.get(source, 0.0)) + dealt
+	else:
+		var p: Player = world.players.get(target.id)
+		var rec := _record(target.id)
+		if p == null or rec.is_empty():
+			return
+		rec.taken += maxf(float(ctx.amount) - float(ctx.absorbed) - maxf(-p.hp, 0.0), 0.0)
+		if attacker.kind == "enemy":
+			rec.last_hit = _enemy_info(attacker.id)
+
+
+## An item id for a damage source: the id itself, or the item that grants the ability of that id.
+func _source_item(source: String) -> String:
+	if source == "" or Content.items.has(source):
+		return source
+	for def: ItemDef in Content.items.values():
+		if def.ability == source:
+			return def.id
+	return ""
+
+
+func _on_kill(ctx: Dictionary) -> void:
+	if ctx.world != world or ctx.attacker.kind != "player":
+		return
+	var rec := _record(ctx.attacker.id)
+	if not rec.is_empty():
+		rec.kills += 1
+		rec.enemies_killed[ctx.def_id] = int(rec.enemies_killed.get(ctx.def_id, 0)) + 1
+
+
+func _on_died(ctx: Dictionary) -> void:
+	if ctx.world != world:
+		return
+	var rec := _record(ctx.player.id)
+	if rec.is_empty():
+		return
+	rec.deaths += 1
+	var attacker: Dictionary = ctx.attacker
+	# An enemy that is gone by now (its fire still burning): whoever hit last.
+	rec.killer = _enemy_info(attacker.id) if attacker.kind == "enemy" else rec.last_hit
+	if attacker.kind == "player" and attacker.id != ctx.player.id:
+		rec.killer = {}  # friendly fire: no enemy to blame
+
+
+func _on_item(ctx: Dictionary) -> void:
+	if ctx.world != world:
+		return
+	var rec := _record(ctx.player.id)
+	var def: ItemDef = Content.items.get(ctx.item)
+	if not rec.is_empty() and def and not def.hidden:
+		rec.picked += int(ctx.count)
+		rec.found[ctx.item] = true
+
+
+## An item somebody dropped: not a new one for the run, but found by this player.
+func _on_item_taken(ctx: Dictionary) -> void:
+	if ctx.world != world:
+		return
+	var rec := _record(ctx.player.id)
+	var def: ItemDef = Content.items.get(ctx.item)
+	if not rec.is_empty() and def and not def.hidden:
+		rec.found[ctx.item] = true
+
+
+## A boss is the team's: everybody playing has beaten it, the fallen too.
+func _on_boss_killed(ctx: Dictionary) -> void:
+	if ctx.world != world:
+		return
+	for p: Player in world.players.values():
+		if p.waiting:
+			continue
+		var rec := _record(p.peer_id)
+		if not rec.is_empty():
+			rec.bosses_beaten[ctx.def_id] = int(rec.bosses_beaten.get(ctx.def_id, 0)) + 1
+
+
+func _on_effect(ctx: Dictionary) -> void:
+	if ctx.world != world or ctx.source.get("kind") != "player":
+		return
+	var rec := _record(ctx.source.id)
+	if not rec.is_empty():
+		rec.dot_items[ctx.effect] = str(ctx.get("item", ""))
+
+
+## The summary of the run as it stands, ready to send:
+## {won, time, difficulty, lines, players: [{name, kills, damage, taken, deaths, picked, items: [[id, n]],
+##  more_items, best: [item id, damage] or [], killer: [enemy id, [[item id, n]], (elite id)] or [], lines}]}.
+## Mods add lines through "run.summary".
+func summary(won: bool) -> Dictionary:
+	# name -> items, players in the run first, then those who left it.
+	var bodies: Dictionary = {}
+	var peers: Dictionary = {}
+	for p: Player in world.players.values():
+		_record(p.peer_id)
+		bodies[p.player_name] = p.items
+		peers[p.player_name] = p.peer_id
+	for pname: String in world.saved_players:
+		if not bodies.has(pname):
+			bodies[pname] = world.saved_players[pname].items
+	var names: Array = bodies.keys().slice(0, MAX_PLAYERS)
+
+	var ctx := {"world": world, "won": won, "lines": [], "players": []}
+	for pname: String in names:
+		ctx.players.append({"name": pname, "peer_id": int(peers.get(pname, 0)), "lines": []})
+	Hooks.emit("run.summary", ctx)
+
+	var out: Array = []
+	for i in names.size():
+		var pname: String = names[i]
+		var rec: Dictionary = _players.get(pname, {})
+		var items := _item_list(bodies[pname], MAX_ITEMS)
+		var best: Array = []
+		var sources: Dictionary = rec.get("sources", {})
+		for id: String in sources:
+			if best.is_empty() or sources[id] > best[1]:
+				best = [id, sources[id]]
+		if not best.is_empty():
+			best[1] = roundi(best[1])
+		var killer: Array = []
+		var by: Dictionary = rec.get("killer", {})
+		if not by.is_empty():
+			killer = [by.enemy, _item_list(by["items"], MAX_KILLER_ITEMS)[0]]
+			if by.has("elite"):
+				killer.append(by.elite)
+		out.append({"name": pname, "kills": int(rec.get("kills", 0)), "damage": roundi(rec.get("damage", 0.0)),
+			"taken": roundi(rec.get("taken", 0.0)), "deaths": int(rec.get("deaths", 0)),
+			"picked": int(rec.get("picked", 0)), "items": items[0], "more_items": items[1], "best": best,
+			"killer": killer, "lines": _clean_lines(_lines_of(ctx.players, pname), MAX_PLAYER_LINES)})
+	return {"won": won, "time": world.run_time, "difficulty": world.difficulty, "players": out,
+		"lines": _clean_lines(ctx.lines, MAX_TEAM_LINES)}
+
+
+## [[[id, count]] without hidden items, how many kinds did not fit].
+func _item_list(items: Dictionary, limit: int) -> Array:
+	var shown := Content.visible_items(items)
+	var out: Array = []
+	for id: String in shown:
+		if out.size() >= limit:
+			break
+		out.append([id, int(shown[id])])
+	return [out, shown.size() - out.size()]
+
+
+func _lines_of(players: Array, pname: String) -> Array:
+	for entry: Dictionary in players:
+		if entry.name == pname:
+			return entry.lines
+	return []
+
+
+## A mod's line is a text or a translation key, or [key, value, ...] for a text with {0}, {1}...
+## Anything else is dropped, and everything is cut to size.
+func _clean_lines(lines: Array, limit: int) -> Array:
+	var out: Array = []
+	for line: Variant in lines:
+		if out.size() >= limit:
+			break
+		if line is String:
+			out.append((line as String).left(MAX_LINE_LENGTH))
+		elif line is Array and not line.is_empty() and line[0] is String:
+			var clean: Array = [(line[0] as String).left(MAX_LINE_LENGTH)]
+			for value: Variant in line.slice(1, MAX_LINE_ARGS + 1):
+				if value is String:
+					clean.append((value as String).left(MAX_LINE_LENGTH))
+				elif value is int or value is float:
+					clean.append(value)
+			out.append(clean)
+	return out

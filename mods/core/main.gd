@@ -37,22 +37,45 @@ const ARC_RANGE := 10.0
 
 ## Where the first planet's pieces live, relative to this mod.
 const LEVEL_DIR := "level/planet1"
+const BossContent := preload("boss.gd")
+const EliteContent := preload("elites.gd")
+## Kept: its hook handlers live only as long as it does.
+var _elite_content: EliteContent
 
 
 func _mod_init() -> void:
 	_register_sounds()
+	_register_music()
 	_register_stats()
 	_register_rarities()
 	_register_effects()
 	_register_abilities()
 	_register_items()
 	_register_characters()
+	_register_map_objects()
 	_register_projectiles()
 	_register_enemies()
+	BossContent.new(api).register()
+	_elite_content = EliteContent.new(api)
+	_elite_content.register()
 	_register_level()
 	# Character passive: knife kills restore a bit of mana.
 	api.on("enemy.killed", _on_enemy_killed)
 	api.on("damage.after", _on_hit)
+
+
+## The music, composed by tools/music/compose.py (which has the same tempos and lengths). The run's
+## layers come in one by one as more goes on (Music.intensity).
+func _register_music() -> void:
+	var m := func(id: String, track: String, file: String, bpm: float, beats: int, intensity := 0.0) -> void:
+		api.music({"id": id, "track": track, "file": "sounds/music/%s.ogg" % file, "bpm": bpm, "beats": beats,
+			"intensity": intensity, "volume_db": -6.0})
+	m.call("music_menu", "menu", "menu", 96.0, 48)
+	m.call("music_layer_atmo", "run", "run_atmo", 120.0, 64)
+	m.call("music_layer_rhythm", "run", "run_rhythm", 120.0, 64, 0.12)
+	m.call("music_layer_synth", "run", "run_synth", 120.0, 64, 0.4)
+	m.call("music_layer_perc", "run", "run_perc", 120.0, 64, 0.65)
+	m.call("music_boss", "boss", "boss", 150.0, 64)
 
 
 ## Every sound of the base game: placeholders from Kenney's CC0 packs (sounds/LICENSES.md).
@@ -104,6 +127,9 @@ func _register_sounds() -> void:
 	s.call("drone_hover", ["enemies/drone_hover_loop"], {"loop": true, "max_distance": 20.0})
 	# World, items, HUD.
 	s.call("chest_open", n.call("world/chest_open", 3))
+	s.call("barrel_break", n.call("movement/land", 3), {"volume_db": -2.0, "min_interval": 0.08})
+	s.call("crate_break", n.call("movement/land", 3), {"volume_db": -4.0, "min_interval": 0.08})
+	s.call("item_drop", n.call("hud/toast", 1), {"volume_db": -8.0, "min_interval": 0.1})
 	s.call("gold", n.call("world/gold", 2), {"volume_db": -10.0, "min_interval": 0.2})
 	s.call("pickup_white", n.call("world/pickup_white", 1), {"priority": 1})
 	s.call("pickup_green", n.call("world/pickup_green", 1), {"priority": 1})
@@ -181,6 +207,10 @@ func _register_stats() -> void:
 	api.stat({"id": "sprint", "default": 0.0, "min": 0.0, "flag": true})
 	# > 0: landing with crouch held turns into a slide (PlayerMotor).
 	api.stat({"id": "slide", "default": 0.0, "min": 0.0, "flag": true})
+	# Makes a slide take this much longer to lose its speed.
+	api.stat({"id": "slide_duration_pct", "default": 0.0, "min": -90.0, "percent": true})
+	# > 0: invulnerable while sliding (PlayerMotor, which also spaces such slides out).
+	api.stat({"id": "slide_invulnerable", "default": 0.0, "min": 0.0, "flag": true})
 	# Metres the feet rise. 0 takes jumping away (a difficulty modifier can do that).
 	api.stat({"id": "jump_height", "default": 0.0, "min": 0.0, "unit": "UNIT_METRES"})
 	api.stat({"id": "extra_jumps", "default": 0.0, "min": 0.0})
@@ -190,7 +220,7 @@ func _register_stats() -> void:
 ## Strengths are per stack and are placeholders until balancing.
 func _register_effects() -> void:
 	api.effect({"id": "burn", "color": Color(1.0, 0.42, 0.05), "priority": 50, "duration": 3.0,
-		"max_stacks": 5, "damage_per_second": 4.0, "damage_type": "magical"})
+		"max_stacks": 5, "damage_per_second": 4.0, "damage_type": "magical", "flames": true})
 	api.effect({"id": "poison", "color": Color(0.75, 0.15, 0.9), "priority": 40, "duration": 5.0,
 		"max_stacks": 10, "damage_per_second": 2.0, "damage_type": "magical"})
 	api.effect({"id": "bleed", "color": Color(0.8, 0.02, 0.1), "priority": 30, "duration": 4.0,
@@ -246,13 +276,19 @@ func _register_items() -> void:
 	api.item(_with(weapon, {"id": "pistol", "ability": "pistol_shot"}))
 	api.item(_with(weapon, {"id": "arm_knives", "ability": "knife_combo"}))
 	api.item({"id": "leg_servos", "rarity": "white", "stats": {"move_speed_pct": 15.0}})
-	api.item({"id": "jump_implant", "rarity": "white", "stats": {"extra_jumps": 1.0}})
+	# Enemies never jump by pressing a key, so an extra jump would do nothing for them.
+	api.item({"id": "jump_implant", "rarity": "white", "enemy_allowed": false, "stats": {"extra_jumps": 1.0}})
 	api.item({"id": "armor_plate", "rarity": "white", "stats": {"armor": 10.0}})
 	api.item({"id": "nanobots", "rarity": "white", "stats": {"health_regen": 1.0}})
 	api.item({"id": "targeting_module", "rarity": "white", "stats": {"crit_chance": 10.0}})
 	# Active abilities are for players only: enemies don't have the AI to use them yet. Every character
 	# already has the dash (skill_dash): each accelerator is one more copy of it, so one more charge.
-	api.item({"id": "dash_accelerator", "rarity": "green", "ability": "dash", "enemy_allowed": false})
+	api.item({"id": "dash_accelerator", "rarity": "green", "ability": "dash", "enemy_allowed": false,
+		"values": {"charges": [1.0, 1.0]}})
+	# Enemies don't slide. "rest" is only for the description: the pause PlayerMotor keeps between slides.
+	api.item({"id": "sliding_kneepads", "rarity": "green", "enemy_allowed": false,
+		"stats": {"slide_invulnerable": 1.0, "slide_duration_pct": 30.0},
+		"values": {"rest": [PlayerMotor.SLIDE_REST, 0.0, "UNIT_SECONDS"]}})
 	api.item({"id": "incendiary_rounds", "rarity": "green",
 		"values": {"chance": [10.0, 10.0, "%"], "power": [100.0, 10.0, "%"]}})
 	api.item({"id": "chain_discharger", "rarity": "red",
@@ -264,6 +300,23 @@ func _register_items() -> void:
 func _register_characters() -> void:
 	api.character({"id": "spearman", "items": {"spear": 1, "ghost_hand": 1}})
 	api.character({"id": "cyborg", "color": Color(0.6, 0.5, 1.0), "items": {"pistol": 1, "arm_knives": 1}})
+
+
+## Chests, barrels and crates. Prices and currency are those at difficulty 1.
+func _register_map_objects() -> void:
+	api.map_object_group({"id": "chest", "count": 36})
+	var chest := {"group": "chest", "placement": "mixed", "high_share": 0.35, "model": "models/chest.glb",
+		"mark": "chest", "sound": "chest_open"}
+	api.map_object(_with(chest, {"id": "chest_small", "roll_tier": "small", "weight": 70.0, "cost": 25.0,
+		"rarity": "white", "rarities": {"white": 80.0, "green": 18.0, "red": 2.0}}))
+	api.map_object(_with(chest, {"id": "chest_large", "roll_tier": "large", "weight": 22.0, "cost": 50.0,
+		"rarity": "green", "scale": 1.25, "rarities": {"green": 80.0, "red": 20.0}}))
+	api.map_object(_with(chest, {"id": "chest_rare", "roll_tier": "rare", "weight": 8.0, "cost": 100.0,
+		"rarity": "red", "scale": 1.25, "rarities": {"red": 100.0}}))
+	api.map_object({"id": "barrel", "count": 30, "gold": 6.0, "breakable": true, "hit_radius": 0.55,
+		"remove_on_use": true, "model": "models/barrel.glb", "color": Color(0.3, 0.17, 0.12), "sound": "barrel_break"})
+	api.map_object({"id": "crate", "count": 24, "gold": 9.0, "remove_on_use": true, "model": "models/crate.glb",
+		"color": Color(0.24, 0.2, 0.13), "sound": "crate_break"})
 
 
 func _with(base: Dictionary, extra: Dictionary) -> Dictionary:
@@ -369,19 +422,19 @@ func _use_spear(world: World, caster: Dictionary, _stacks: int) -> void:
 		var power := SPEAR_FINISHER if step == 2 else 1.0
 		var ahead := PlayerMotor.aim_dir(p.yaw, 0.0)
 		var push := (ahead + p.blow_side(step) * 0.7).normalized() * SPEAR_KNOCK * power
-		for i in world.melee_targets(p, SPEAR_REACH, SPEAR_ANGLE):
-			var hit := Combat.deal(world, caster, {"kind": "enemy", "id": i}, SPEAR_DAMAGE * power, "physical", 1.0,
-				{"melee": true, "spear": true})
-			if not hit.is_empty() and not hit.evaded:
+		for body in world.melee_bodies(p, SPEAR_REACH, SPEAR_ANGLE):
+			var hit := Combat.deal(world, caster, body, SPEAR_DAMAGE * power, "physical", 1.0,
+				{"melee": true, "spear": true, "source": "spear"})
+			if body.kind == "enemy" and not hit.is_empty() and not hit.evaded:
 				world.restore_mana(caster, SPEAR_HIT_MANA)
-				world.enemies.knock(i, push))
+				world.enemies.knock(body.id, push))
 
 
 func _use_knives(world: World, caster: Dictionary, _stacks: int) -> void:
 	_when_blade_lands(world, caster, KNIFE_COOLDOWN, func(p: Player, _step: int) -> void:
-		for i in world.melee_targets(p, KNIFE_REACH, KNIFE_ANGLE):
-			Combat.deal(world, caster, {"kind": "enemy", "id": i}, KNIFE_DAMAGE, "physical", 1.0,
-				{"melee": true, "knife": true}))
+		for body in world.melee_bodies(p, KNIFE_REACH, KNIFE_ANGLE):
+			Combat.deal(world, caster, body, KNIFE_DAMAGE, "physical", 1.0,
+				{"melee": true, "knife": true, "source": "arm_knives"}))
 
 
 ## Runs blow(player, combo step) at the moment the blade is seen to land, unless the player has died or been
@@ -392,21 +445,23 @@ func _when_blade_lands(world: World, caster: Dictionary, period: float, blow: Ca
 		return
 	var step := int(p.motor["combo"])
 	world.after(SwingLayer.hit_delay(step, period, p.attack_speed()), func() -> void:
-		if not is_instance_valid(p) or not p.alive or world.players.get(caster.id) != p:
+		# Looked up again, not captured: the player may have left and its node be freed by then.
+		var now: Player = world.players.get(caster.id)
+		if now == null or not now.alive or float(now.motor["stun_time"]) > 0.0 or PlayerMotor.carried(now.motor):
 			return
-		if float(p.motor["stun_time"]) > 0.0 or PlayerMotor.carried(p.motor):
-			return
-		blow.call(p, step))
+		blow.call(now, step))
 
 
 ## Weapons are attacks (proc 1): they crit and trigger on-hit items, unlike ability damage.
 func _use_pistol(world: World, caster: Dictionary, _stacks: int) -> void:
 	world.counters.shots += 1
 	var aim := world.ref_aim(caster)
-	var hit := world.aim_ray(aim.origin, aim.dir, PISTOL_RANGE)
+	var hit := world.shot_ray(caster, aim.origin, aim.dir, PISTOL_RANGE)
+	world.objects.strike_ray(world.players.get(caster.id), aim.origin, hit.position)
 	world.push_event(["shot", caster.id, aim.origin, hit.position])
-	if hit.enemy >= 0:
-		Combat.deal(world, caster, {"kind": "enemy", "id": hit.enemy}, PISTOL_DAMAGE, "physical")
+	if hit.body.kind != "none":
+		Combat.deal(world, caster, hit.body, PISTOL_DAMAGE, "physical", 1.0,
+			{"source": "pistol"})
 
 
 ## Ghost lightning: it leaves the hand at the cast's release, aimed where the player looks at that moment.
@@ -416,10 +471,12 @@ func _use_bolt(world: World, caster: Dictionary, _stacks: int) -> void:
 			return
 		world.counters.shots += 1
 		var aim := world.ref_aim(caster)
-		var hit := world.aim_ray(aim.origin, aim.dir, BOLT_RANGE)
+		var hit := world.shot_ray(caster, aim.origin, aim.dir, BOLT_RANGE)
+		world.objects.strike_ray(world.players.get(caster.id), aim.origin, hit.position)
 		world.push_event(["bolt", caster.id, aim.origin, hit.position])
-		if hit.enemy >= 0:
-			Combat.deal(world, caster, {"kind": "enemy", "id": hit.enemy}, BOLT_DAMAGE, "magical"))
+		if hit.body.kind != "none":
+			Combat.deal(world, caster, hit.body, BOLT_DAMAGE, "magical", 1.0,
+				{"source": "ghost_hand"}))
 
 
 func _play_spear(p: Player) -> void:
@@ -438,8 +495,11 @@ func _play_pistol(p: Player) -> void:
 func _play_bolt(p: Player) -> void:
 	p.play_cast()
 	if p.is_local:  # the others draw the server's "bolt"
-		p.get_tree().create_timer(CastLayer.RELEASE).timeout.connect(func() -> void:
-			if is_instance_valid(p) and p.alive:
+		# A tween of the player's own, not a timer: it goes with the player when the world is left.
+		var release := p.create_tween()
+		release.tween_interval(CastLayer.RELEASE)
+		release.tween_callback(func() -> void:
+			if p.alive:
 				p.world.fx_bolt(p, BOLT_RANGE))
 
 
@@ -469,7 +529,7 @@ func _on_hit(ctx: Dictionary) -> void:
 	if rounds > 0 and not ctx.killed:
 		var def: ItemDef = Content.items["incendiary_rounds"]
 		if world.rng.randf() < def.value("chance", rounds) / 100.0 * ctx.proc:
-			Effects.apply(world, attacker, target, "burn", -1.0, def.value("power", rounds) / 100.0)
+			Effects.apply(world, attacker, target, "burn", -1.0, def.value("power", rounds) / 100.0, 1, "incendiary_rounds")
 
 	var coils := world.ref_stacks(attacker, "chain_discharger")
 	if coils > 0:
@@ -486,8 +546,14 @@ func _discharge(world: World, attacker: Dictionary, target: Dictionary, count: i
 		var exclude: Array = [target.id] if target.kind == "enemy" else []
 		for i in world.enemies.nearest(from, ARC_RANGE, count, exclude):
 			victims.append({"kind": "enemy", "id": i})
+		for body in FriendlyFire.around(world, attacker, from, ARC_RANGE):
+			if victims.size() < count and not (target.kind == "player" and target.id == body.id):
+				victims.append(body)
 	else:
-		for t: Array in world.alive_player_targets():
+		var near := world.alive_player_targets()
+		near.sort_custom(func(a: Array, b: Array) -> bool:
+			return from.distance_squared_to(a[1]) < from.distance_squared_to(b[1]))
+		for t: Array in near:
 			if victims.size() >= count:
 				break
 			var player := {"kind": "player", "id": t[0]}
@@ -499,4 +565,4 @@ func _discharge(world: World, attacker: Dictionary, target: Dictionary, count: i
 	world.counters.arcs += 1
 	world.push_event(["arcs", from, ends])
 	for v in victims:
-		Combat.deal(world, attacker, v, damage, "magical", 0.0)
+		Combat.deal(world, attacker, v, damage, "magical", 0.0, {"source": "chain_discharger"})

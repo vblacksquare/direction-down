@@ -5,7 +5,8 @@ extends Node
 ##
 ## Usage: godot --headless --path . --script res://tools/tests/run.gd -- res://tools/tests/settings.gd
 
-const PATH := "user://test_settings.cfg"
+## Per process, so that parallel runs do not share it.
+var _path := "user://test_settings_%d.cfg" % OS.get_process_id()
 
 var _frames := 0
 var _failed := 0
@@ -31,7 +32,7 @@ func _physics_process(_delta: float) -> void:
 
 
 func _check_file() -> void:
-	Settings.load_file(PATH)
+	Settings.load_file(_path)
 	_check("no file: the defaults", Settings.values, Settings.defaults())
 	Settings.set_value("fov", 95.0)
 	Settings.set_value("damage_numbers", false)
@@ -41,21 +42,21 @@ func _check_file() -> void:
 	Settings.save()
 
 	var cfg := ConfigFile.new()
-	_check("the file is a readable ConfigFile", cfg.load(PATH), OK)
+	_check("the file is a readable ConfigFile", cfg.load(_path), OK)
 	_check("... with its version", cfg.get_value("meta", "version", 0), Settings.VERSION)
 	_check("... and a section per menu part", cfg.get_value("screen", "fov", 0.0), 95.0)
 
 	Settings.values = Settings.defaults()
 	Settings.bindings = {}
-	Settings.load_file(PATH)
+	Settings.load_file(_path)
 	_check("values come back", [Settings.values.fov, Settings.values.damage_numbers], [95.0, false])
 	_check("bindings come back", Settings.bindings.get("jump", ""), "key:J")
 
 	cfg.set_value("screen", "fov", "wide")
 	cfg.set_value("effects", "hit_flash", 3)
 	cfg.set_value("screen", "max_fps", 144.7)
-	cfg.save(PATH)
-	Settings.load_file(PATH)
+	cfg.save(_path)
+	Settings.load_file(_path)
 	_check("a broken value gets its default", Settings.values.fov, 80.0)
 	_check("so does one of the wrong type", Settings.values.hit_flash, true)
 	_check("a fraction for a whole number is cut", Settings.values.max_fps, 144)
@@ -63,7 +64,7 @@ func _check_file() -> void:
 
 func _check_rebinding() -> void:
 	# The file from _check_file has jump on J.
-	Settings.load_file(PATH)
+	Settings.load_file(_path)
 	InputSetup.apply()
 	_check("a saved binding replaces the default", _bound("jump"), "key:J")
 	_check("other actions keep theirs", _bound("interact"), "key:E")
@@ -110,7 +111,7 @@ func _check_abilities() -> void:
 	for id in AbilityBinds.order:
 		InputMap.erase_action(AbilityBinds.action(id))
 	AbilityBinds.order.clear()
-	Settings.load_file(PATH)
+	Settings.load_file(_path)
 	AbilityBinds.load_saved()
 	_check("saved abilities are there at start", AbilityBinds.actions(), ["ability_dash", "ability_test_roll"])
 	_check("... with their keys", [AbilityBinds.key_text("dash"), AbilityBinds.key_text("test_roll")], ["F", "Мышь 5"])
@@ -121,9 +122,11 @@ func _check_page() -> void:
 	add_child(page)
 	var sliders := page.find_children("*", "HSlider", true, false).size()
 	var switches := page.find_children("*", "CheckButton", true, false).size()
-	_check("a slider or a switch for every setting", sliders + switches, Settings.SCHEMA.size())
+	# The graphics preset is a list too, but no setting of its own.
+	var lists := page.find_children("*", "OptionButton", true, false).size() - 1
+	_check("a slider, a switch or a list for every setting", sliders + switches + lists, Settings.SCHEMA.size())
 	var keys := page.find_children("*", "Button", true, false).filter(func(b: Button) -> bool:
-		return not b is CheckButton and b.get_parent() is HBoxContainer and b.get_parent().get_parent() == page.body)
+		return not b is CheckButton and not b is OptionButton and b.get_parent() is HBoxContainer and b.get_parent().get_parent() == page.body)
 	_check("a key button for every action and ability", keys.size(), Binds.rebindable().size())
 
 	page._listen("sprint")
@@ -166,8 +169,8 @@ func _mouse(button: MouseButton, pressed: bool = false) -> InputEventMouseButton
 
 
 func _remove_file() -> void:
-	if FileAccess.file_exists(PATH):
-		DirAccess.remove_absolute(ProjectSettings.globalize_path(PATH))
+	if FileAccess.file_exists(_path):
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(_path))
 
 
 func _check(what: String, got: Variant, want: Variant) -> void:

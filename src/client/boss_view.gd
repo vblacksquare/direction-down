@@ -1,0 +1,274 @@
+class_name BossView
+extends Node3D
+## Client: the boss point, the telegraphs of enemies' strong attacks, and what the HUD and the minimap show of
+## the boss fight. Everything comes from the server (BossFight.state(), EnemyAttacks); nothing here hits.
+## A test bot keeps the state and draws nothing.
+
+## Telegraphs are drawn this far above the ground.
+const LIFT := 0.15
+const POINT_COLOR := Color(1.0, 0.72, 0.15)
+const RING_WIDTH := 0.35
+const SEGMENTS := 48
+
+var world: World
+## As BossFight.state().
+var state := {"stage": "idle", "def_id": "", "slot": -1, "phase": 0, "phases": 0, "hp": 0.0, "max_hp": 1.0}
+## id -> {"data": the telegraph, "time": seconds since it appeared, "node": Node3D or null, "fill": Node3D,
+## "beams": Node3D}
+var telegraphs: Dictionary = {}
+var _marker: Node3D
+var _rune: Node3D
+
+
+func setup(p_world: World) -> void:
+	world = p_world
+	if world.is_bot:
+		return
+	_marker = Node3D.new()
+	_marker.name = "BossPoint"
+	add_child(_marker)
+	_marker.position = point()
+	var pillar := MeshInstance3D.new()
+	var box := CylinderMesh.new()
+	box.top_radius = 0.45
+	box.bottom_radius = 0.8
+	box.height = 1.4
+	box.radial_segments = 6
+	pillar.mesh = box
+	pillar.position.y = 0.7
+	pillar.material_override = Palette.solid(Color(0.16, 0.14, 0.18))
+	_marker.add_child(pillar)
+	_rune = MeshInstance3D.new()
+	var gem := PrismMesh.new()
+	gem.size = Vector3(0.7, 0.9, 0.7)
+	(_rune as MeshInstance3D).mesh = gem
+	(_rune as MeshInstance3D).material_override = Palette.glow(POINT_COLOR, 3.0)
+	_rune.position.y = 2.2
+	_marker.add_child(_rune)
+
+
+func point() -> Vector3:
+	var c := world.level.target_center()
+	c.y = world.level.height_at(c.x, c.z)
+	return c
+
+
+func apply(p_state: Dictionary) -> void:
+	var before := state
+	state = p_state
+	var stage: String = state.stage
+	if _marker:
+		_marker.visible = stage == "idle"
+	if stage != before.stage or state.phase != before.phase:
+		print("[client] boss %s, phase %d/%d" % [stage, state.phase, state.phases])
+		_announce(before)
+		_animate(before)
+	Music.set_boss(stage in ["arriving", "fight"])
+	if stage in ["idle", "dead"]:
+		end_telegraphs(telegraphs.keys())
+
+
+func set_health(hp: float, max_hp: float) -> void:
+	state.hp = hp
+	state.max_hp = max_hp
+
+
+## What the player near the boss point is told ("" for nothing).
+func prompt(p: Player) -> String:
+	if state.stage != "idle" or world.run_over or not p.alive:
+		return ""
+	var at := point()
+	if Vector2(p.position.x - at.x, p.position.z - at.z).length() > BossFight.ACTIVATE_RANGE \
+			or absf(p.position.y - at.y) > 3.0:
+		return ""
+	return tr("HUD_BOSS_ACTIVATE") % Binds.text(Binds.event_of("interact"))
+
+
+## Where the boss is drawn now, or null.
+func boss_position() -> Variant:
+	if state.stage != "fight" or world.enemy_view == null:
+		return null
+	var c: Variant = world.enemy_view.cur.get(state.slot)
+	return null if c == null else c[2]
+
+
+## Where a test bot should aim at the enemy in `slot` standing at `feet`: a boss is taller than the rest.
+func aim_at(slot: int, feet: Vector3) -> Vector3:
+	if state.stage != "fight" or slot != state.slot:
+		return feet
+	var def: EnemyDef = Content.enemies.get(state.def_id)
+	return feet + Vector3(0.0, def.height * 0.35, 0.0) if def else feet
+
+
+func add_telegraph(data: Dictionary) -> void:
+	var id: int = data.id
+	if telegraphs.has(id):
+		return
+	var entry := {"data": data, "time": 0.0, "node": null, "fill": null, "beams": null}
+	telegraphs[id] = entry
+	if world.is_bot:
+		return
+	var origin: Vector3 = data.points[0]
+	if data.sound != "":
+		Sfx.play_at(data.sound, origin)
+	var node := Node3D.new()
+	var fill := Node3D.new()
+	add_child(node)
+	node.add_child(fill)
+	entry.node = node
+	match data.shape:
+		"beams":
+			var beams := Node3D.new()
+			node.add_child(beams)
+			beams.position = origin + Vector3(0.0, data.beam_height, 0.0)
+			for k in int(data.count):
+				var beam := MeshInstance3D.new()
+				var box := BoxMesh.new()
+				box.size = Vector3(data.width, 0.12, data.length)
+				beam.mesh = box
+				beam.material_override = _glass(0.5)
+				beam.basis = Basis(Vector3.UP, TAU * k / int(data.count))
+				beam.position = beam.basis * Vector3(0.0, 0.0, -float(data.length) * 0.5)
+				beams.add_child(beam)
+			beams.rotation.y = data.yaw
+			entry.beams = beams
+		_:
+			var half := deg_to_rad(data.angle) if data.shape == "cone" else PI
+			var radius: float = data.reach if data.shape == "cone" else data.radius
+			for p: Vector3 in data.points:
+				var at := p + Vector3(0.0, LIFT, 0.0)
+				var edge := _sector(radius - RING_WIDTH, radius, half, 0.85)
+				edge.position = at
+				edge.rotation.y = data.yaw
+				node.add_child(edge)
+				var area := _sector(0.0, radius, half, 0.22)
+				area.position = at
+				area.rotation.y = data.yaw
+				node.add_child(area)
+				# Grows over the windup: when it reaches the rim, the blow lands.
+				var growing := _sector(0.0, radius, half, 0.3)
+				growing.position = at + Vector3(0.0, 0.02, 0.0)
+				growing.rotation.y = data.yaw
+				growing.scale = Vector3(0.01, 1.0, 0.01)
+				fill.add_child(growing)
+	entry.fill = fill
+	_animate_attack(data)
+
+
+func end_telegraphs(ids: Array) -> void:
+	for id: int in ids:
+		var entry: Dictionary = telegraphs.get(id, {})
+		if entry.is_empty():
+			continue
+		var def: EnemyAttackDef = Content.enemy_attacks.get(entry.data.get("attack", ""))
+		if world.enemy_view and def and int(entry.data.get("enemy", -1)) >= 0:
+			world.enemy_view.casts.stop(entry.data.enemy, def.anim)
+		if entry.node:
+			entry.node.queue_free()
+		telegraphs.erase(id)
+
+
+func _process(delta: float) -> void:
+	if world == null:
+		return
+	if _rune:
+		_rune.rotate_y(delta * 1.5)
+	if world.paused or world.run_over:
+		return
+	for id: int in telegraphs:
+		var entry: Dictionary = telegraphs[id]
+		entry.time += delta
+		if entry.node == null:
+			continue
+		var data: Dictionary = entry.data
+		var k := clampf(entry.time / maxf(data.windup, 0.01), 0.01, 1.0)
+		for growing: Node3D in (entry.fill as Node3D).get_children():
+			growing.scale = Vector3(k, 1.0, k)
+		if entry.beams:
+			var burning: float = entry.time - float(data.windup)
+			var beams: Node3D = entry.beams
+			beams.rotation.y = float(data.yaw) + float(data.spin) * maxf(burning, 0.0)
+			# Thin while it warns, full once it burns.
+			for beam: MeshInstance3D in beams.get_children():
+				beam.scale = Vector3(0.15, 0.5, 1.0) if burning < 0.0 else Vector3.ONE
+
+
+## The caster plays the attack's animation; the boss's arrival is played before there is a boss.
+func _animate_attack(data: Dictionary) -> void:
+	var def: EnemyAttackDef = Content.enemy_attacks.get(data.get("attack", ""))
+	if world.enemy_view == null or def == null or def.anim == "":
+		return
+	var slot := int(data.get("enemy", -1))
+	if slot >= 0:
+		world.enemy_view.casts.casts[slot] = EnemyCasts.make(def.anim, data.windup, data.active)
+	else:
+		_show_arrival(data)
+
+
+## The telegraph of the boss's arrival: it is seen coming down. The telegraph and the fight's state come in
+## either order, so both call this.
+func _show_arrival(data: Dictionary) -> void:
+	var boss: EnemyDef = Content.enemies.get(state.def_id)
+	var def: EnemyAttackDef = Content.enemy_attacks.get(data.get("attack", ""))
+	if state.stage == "arriving" and boss and def and def.id == str(boss.boss.get("arrival", "")):
+		world.enemy_view.arrive(boss.id, def.anim, data.points[0], data.yaw, data.windup)
+
+
+## What the fight's new state means for the boss's figure.
+func _animate(before: Dictionary) -> void:
+	var view := world.enemy_view
+	if view == null or world.is_bot:
+		return
+	match state.stage:
+		"idle":
+			view.casts.clear()
+		"arriving":
+			for entry: Dictionary in telegraphs.values():
+				_show_arrival(entry.data)
+		"fight":
+			view.land(state.slot)
+			if state.phase > 1 and state.phase != before.phase:
+				view.react(state.slot, "roar")
+		"dead":
+			view.die(state.slot)
+
+
+func _announce(before: Dictionary) -> void:
+	if world.hud == null:
+		return
+	var stage: String = state.stage
+	var def: EnemyDef = Content.enemies.get(state.def_id)
+	var boss_name := tr(def.name_key) if def else ""
+	if stage == "arriving":
+		world.hud.toast(tr("HUD_BOSS_ARRIVES") % boss_name, Palette.DANGER)
+		Sfx.play("boss_roar")
+	elif stage == "fight" and state.phase > 1 and state.phase != before.phase:
+		world.hud.toast(tr("HUD_BOSS_PHASE_UP") % boss_name, Palette.DANGER)
+		Sfx.play("boss_roar")
+	elif stage == "dead":
+		world.hud.toast(tr("HUD_BOSS_DEFEATED") % boss_name)
+
+
+## A flat ring sector round the node, facing -Z, `half` radians to either side (PI: a whole circle).
+func _sector(inner: float, outer: float, half: float, alpha: float) -> MeshInstance3D:
+	var mesh := ImmediateMesh.new()
+	mesh.surface_begin(Mesh.PRIMITIVE_TRIANGLE_STRIP, _glass(alpha))
+	for i in SEGMENTS + 1:
+		var a := -half + 2.0 * half * i / SEGMENTS
+		var dir := Vector3(-sin(a), 0.0, -cos(a))
+		mesh.surface_add_vertex(dir * maxf(inner, 0.0))
+		mesh.surface_add_vertex(dir * outer)
+	mesh.surface_end()
+	var mi := MeshInstance3D.new()
+	mi.mesh = mesh
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	return mi
+
+
+func _glass(alpha: float) -> StandardMaterial3D:
+	var m := StandardMaterial3D.new()
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	m.cull_mode = BaseMaterial3D.CULL_DISABLED
+	m.albedo_color = Color(Palette.DANGER, alpha)
+	return m

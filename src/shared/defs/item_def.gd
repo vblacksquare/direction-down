@@ -6,6 +6,8 @@ extends RefCounted
 
 var id := ""
 var name_key := ""
+## A short phrase shown when the item is picked up (the full description is on the character sheet).
+var short_key := ""
 var desc_key := ""
 var lore_key := ""
 var rarity := "white"
@@ -16,6 +18,8 @@ var stats: Dictionary = {}
 var values: Dictionary = {}
 ## Id of the active ability this item grants, or "".
 var ability := ""
+## Ids of the telegraphed attacks (EnemyAttackDef) an enemy carrying this item uses; players get nothing from it.
+var enemy_attacks: Array = []
 ## Whether the director may give this item to enemies.
 var enemy_allowed := true
 ## Whether chests may give it. Off for a character's own weapons (CharacterDef.items).
@@ -25,6 +29,8 @@ var chest_allowed := true
 var hidden := false
 ## Every character starts every run with one copy, whatever its own starting items (CharacterDef.items).
 var innate := false
+## Whether a player can drop a copy for others (Pickups.can_drop also keeps back starting weapons).
+var droppable := true
 var mod_id := ""
 
 
@@ -32,6 +38,7 @@ func _init(d: Dictionary = {}, p_mod_id: String = "") -> void:
 	id = str(d.get("id", ""))
 	var key := "ITEM_" + id.to_upper()
 	name_key = str(d.get("name_key", key + "_NAME"))
+	short_key = str(d.get("short_key", key + "_SHORT"))
 	desc_key = str(d.get("desc_key", key + "_DESC"))
 	lore_key = str(d.get("lore_key", key + "_LORE"))
 	rarity = str(d.get("rarity", "white"))
@@ -45,9 +52,11 @@ func _init(d: Dictionary = {}, p_mod_id: String = "") -> void:
 			values[name] = [float(v), 0.0, ""]
 	hidden = bool(d.get("hidden", false))
 	innate = bool(d.get("innate", false))
+	droppable = bool(d.get("droppable", true))
 	enemy_allowed = bool(d.get("enemy_allowed", not hidden))
 	chest_allowed = bool(d.get("chest_allowed", not hidden))
 	ability = str(d.get("ability", ""))
+	enemy_attacks = d.get("enemy_attacks", [])
 	mod_id = p_mod_id
 
 

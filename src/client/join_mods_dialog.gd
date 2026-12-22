@@ -19,6 +19,7 @@ func _ready() -> void:
 		add_text(tr("JOIN_MODS_DOWNLOAD"))
 		for entry: Dictionary in plan.download:
 			add_text(tr("JOIN_MODS_ENTRY") % [entry.id, entry.version, entry.repo], Ink.SPIRIT)
+		add_text(tr("MODS_TRUST"), Ink.BLOOD)
 	if not plan.enable.is_empty():
 		add_text(tr("JOIN_MODS_ENABLE") % ", ".join(plan.enable))
 	if not plan.disable.is_empty():

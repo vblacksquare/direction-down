@@ -30,11 +30,25 @@ static func run(subscriptions: Array) -> Array[String]:
 		for item_id: String in def.items:
 			if not Content.items.has(item_id):
 				out.append(_unknown(def.mod_id, "character " + def.id, "item", item_id, Content.items.keys()))
+	for def: EliteDef in Content.elites.values():
+		for item_id: String in def.items:
+			if not Content.items.has(item_id):
+				out.append(_unknown(def.mod_id, "elite " + def.id, "item", item_id, Content.items.keys()))
+	for def: MapObjectDef in Content.map_objects.values():
+		var what := "map object " + def.id
+		if def.group != "" and not Content.map_object_groups.has(def.group):
+			out.append(_unknown(def.mod_id, what, "group", def.group, Content.map_object_groups.keys()))
+		for rarity: String in def.rarities.keys() + ([def.rarity] if def.rarity != "" else []):
+			if not Content.rarities.has(rarity):
+				out.append(_unknown(def.mod_id, what, "rarity", rarity, Content.rarities.keys()))
+		if def.placement is String and def.placement not in ["ground", "high", "mixed"]:
+			out.append(_unknown(def.mod_id, what, "placement", def.placement, ["ground", "high", "mixed"]))
 	for def: EffectDef in Content.effects.values():
 		if def.damage_type not in DAMAGE_TYPES:
 			out.append(_unknown(def.mod_id, "effect " + def.id, "damage type", def.damage_type, DAMAGE_TYPES))
 	for group: Array in [["ability", Content.abilities, ["sound"]], ["enemy", Content.enemies, ["attack_sound", "death_sound"]],
-			["projectile", Content.projectiles, ["hit_sound"]], ["rarity", Content.rarities, ["pickup_sound"]]]:
+			["projectile", Content.projectiles, ["hit_sound"]], ["rarity", Content.rarities, ["pickup_sound"]],
+			["map object", Content.map_objects, ["sound"]]]:
 		for def in (group[1] as Dictionary).values():
 			for field: String in group[2]:
 				var sound := str(def.get(field))
@@ -42,7 +56,7 @@ static func run(subscriptions: Array) -> Array[String]:
 					out.append(_unknown(def.mod_id, "%s %s" % [group[0], def.id], "sound", sound, Content.sounds.keys()))
 	# The names the game shows; descriptions may be left out.
 	for group: Array in [["item", Content.items], ["ability", Content.abilities], ["effect", Content.effects],
-			["character", Content.characters]]:
+			["character", Content.characters], ["map object", Content.map_objects], ["elite", Content.elites]]:
 		for def in (group[1] as Dictionary).values():
 			if String(TranslationServer.translate(def.name_key)) == def.name_key:
 				out.append("%s: %s %s has no text %s" % [def.mod_id, group[0], def.id, def.name_key])

@@ -15,11 +15,13 @@ const HIT_RANGE := 12.0
 
 var world: World
 var _gold_label: Label
-var _items_box: HBoxContainer
+var _items_box: HFlowContainer
 var _timer_label: Label
 var _difficulty_label: Label
 var _difficulty_bar: HudWidgets.DifficultyBar
 var _minimap: Minimap
+var _boss_bar: BossBar
+var _elite_tag: EliteTag
 var _team_box: VBoxContainer
 ## peer id -> {box, name, bar}
 var _team: Dictionary = {}
@@ -30,7 +32,7 @@ var _effects_label: RichTextLabel
 var _hp_bar: HudWidgets.VitalBar
 var _mana_bar: HudWidgets.ThinBar
 var _mana_label: Label
-var _abilities: HBoxContainer
+var _abilities: HFlowContainer
 ## Movement skills (the strafe), apart from the ability bar.
 var _movement: HBoxContainer
 ## ability id -> AbilitySlot, or MovementGauge for a movement skill
@@ -46,8 +48,17 @@ var _hint_label: Label
 var _center: Label
 var _center_band: InkPanel
 var _hit: HudWidgets.HitIndicator
+## The mark round the crosshair when the local player's hit lands.
+var hit_marker: HitMarker
 var _sheet: StatSheet
-var _run_over_left := 0.0
+## What a player sees of the watched teammate while not alive, instead of their own vitals.
+var spectator_panel: SpectatorPanel
+## The parts that show the local player's own body, hidden while spectating.
+var _own: Array[Control] = []
+## The end of the run, over everything else of the HUD.
+var run_screen: RunSummaryScreen
+## The in-game menu is open (set by the entry point): the mouse stays free for it.
+var menu_open := false
 ## Parts that dim in combat.
 var _calm: Array[Control] = []
 var _combat_left := 0.0
@@ -74,8 +85,11 @@ func _ready() -> void:
 	root.add_child(gold)
 	_gold_label = HudStyle.caption(30)
 	gold.add_child(_gold_label)
-	_items_box = HBoxContainer.new()
-	_items_box.add_theme_constant_override("separation", 5)
+	# Five to a row: a longer one would run under the boss's health.
+	_items_box = HFlowContainer.new()
+	_items_box.custom_minimum_size = Vector2(5 * HudWidgets.ItemIcon.SIDE + 4 * 5, 0)
+	_items_box.add_theme_constant_override("h_separation", 5)
+	_items_box.add_theme_constant_override("v_separation", 5)
 	_items_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_pin(_items_box, Control.PRESET_TOP_LEFT, Vector2(26, 66))
 	root.add_child(_items_box)
@@ -160,9 +174,13 @@ func _ready() -> void:
 	_mana_label = HudStyle.caption(18, HudStyle.MANA)
 	mana_row.add_child(_mana_label)
 
-	# Bottom right: abilities.
-	_abilities = HBoxContainer.new()
-	_abilities.add_theme_constant_override("separation", 10)
+	# Bottom right: abilities, five to a row, further rows above (a mod may add any number).
+	_abilities = HFlowContainer.new()
+	_abilities.custom_minimum_size = Vector2(5 * HudWidgets.AbilitySlot.SIZE + 4 * 10, 0)
+	_abilities.alignment = FlowContainer.ALIGNMENT_END
+	_abilities.reverse_fill = true
+	_abilities.add_theme_constant_override("h_separation", 10)
+	_abilities.add_theme_constant_override("v_separation", 10)
 	_abilities.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_pin(_abilities, Control.PRESET_BOTTOM_RIGHT, Vector2(-24, -22), Control.GROW_DIRECTION_BEGIN, Control.GROW_DIRECTION_BEGIN)
 	root.add_child(_abilities)
@@ -197,6 +215,11 @@ func _ready() -> void:
 	pick_text.add_child(_pickup_text)
 	_pickup.visible = false
 
+	# Top centre: the boss's health.
+	_boss_bar = BossBar.new()
+	_pin(_boss_bar, Control.PRESET_CENTER_TOP, Vector2(0, 12), Control.GROW_DIRECTION_BOTH)
+	root.add_child(_boss_bar)
+
 	# Top centre: other messages.
 	_toasts = VBoxContainer.new()
 	_toasts.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -212,6 +235,11 @@ func _ready() -> void:
 			crosshair.draw_line(d * 6.0, d * 13.0, Ink.BONE, 2.0))
 	crosshair.set_anchors_preset(Control.PRESET_CENTER)
 	root.add_child(crosshair)
+	hit_marker = HitMarker.new()
+	crosshair.add_child(hit_marker)
+
+	_elite_tag = EliteTag.new()
+	root.add_child(_elite_tag)
 
 	_hint = InkPanel.make(Vector4(26, 2, 26, 4), Vector2(10, 10), 5)
 	_pin(_hint, Control.PRESET_CENTER, Vector2(0, 44), Control.GROW_DIRECTION_BOTH)
@@ -230,8 +258,20 @@ func _ready() -> void:
 	_center_band.add_child(_center)
 	_center_band.visible = false
 
+	spectator_panel = SpectatorPanel.new()
+	_pin(spectator_panel, Control.PRESET_CENTER_BOTTOM, Vector2(0, -24), Control.GROW_DIRECTION_BOTH, Control.GROW_DIRECTION_BEGIN)
+	root.add_child(spectator_panel)
+	_own.assign([vitals, _abilities, _movement, crosshair])
+
 	_sheet = StatSheet.new()
+	_sheet.drop_requested.connect(func(item_id: String) -> void: world.request_drop(item_id))
 	root.add_child(_sheet)
+
+	run_screen = RunSummaryScreen.new()
+	root.add_child(run_screen)
+	run_screen.restart_pressed.connect(func() -> void: world.request_restart())
+	run_screen.lobby_pressed.connect(func() -> void: world.request_lobby())
+	run_screen.menu_pressed.connect(func() -> void: world.leave_requested.emit())
 
 
 func _process(delta: float) -> void:
@@ -242,10 +282,13 @@ func _process(delta: float) -> void:
 	_timer_label.text = "%02d:%02d" % [t / 60, t % 60]
 	_difficulty_label.text = (tr("HUD_DIFFICULTY") % world.difficulty).to_upper()
 	_difficulty_bar.set_difficulty(world.difficulty)
-	for c: Dictionary in world.chests.values():
-		if c.has("node"):
-			Fx.update_chest_cost(c.node, World.chest_cost(c.tier, world.difficulty))
+	for o: Dictionary in world.objects.list.values():
+		if o.has("node"):
+			MapObjectView.update_cost(o.node, world.objects.cost_of(o))
 	_update_team()
+	_elite_tag.update(world)
+	if world.boss_view:
+		_boss_bar.update(world.boss_view.state)
 	var p := world.local_player
 	if p == null:
 		return
@@ -257,7 +300,8 @@ func _process(delta: float) -> void:
 	_hp_max_label.text = "/ %d" % roundi(max_hp)
 	_barrier_label.visible = barrier >= 1.0
 	_barrier_label.text = "+%d" % roundi(barrier)
-	var sheet := Input.is_action_pressed("stat_sheet")
+	# Not under the in-game menu or the end screen: there G and the wheel belong to what is on top.
+	var sheet := Input.is_action_pressed("stat_sheet") and not menu_open and not world.run_over
 	if sheet and not _sheet.visible:
 		_sheet.refresh(p)
 	_sheet.visible = sheet
@@ -267,22 +311,24 @@ func _process(delta: float) -> void:
 	_update_abilities(p, delta)
 	_update_effects(p)
 	_update_combat(p, barrier, delta)
-	var chest := world.nearest_closed_chest(p.position, 2.5)
-	_hint.visible = not chest.is_empty() and p.alive
+	spectator_panel.update(world)
+	for c in _own:
+		c.visible = p.alive
+	var use_text := InteractHint.text(world, p)
+	_hint.visible = use_text != "" and p.alive and not world.run_over
 	if _hint.visible:
-		_hint_label.text = (tr("HUD_OPEN_CHEST") % World.chest_cost(chest.tier, world.difficulty)).to_upper()
-	if world.run_over and not world.paused:
-		_run_over_left = maxf(_run_over_left - delta, 0.0)
+		_hint_label.text = use_text.to_upper()
+	var boss_prompt := world.boss_view.prompt(p) if world.boss_view else ""
+	if boss_prompt != "":
+		_hint.visible = true
+		_hint_label.text = boss_prompt.to_upper()
 	if world.paused:
 		if world.resume_in > 0.0:
 			_center.text = tr("HUD_RESUMING") % [ceili(world.resume_in), world.pause_by]
 		else:
 			var key := "HUD_PAUSED_DISCONNECT" if world.pause_disconnect else "HUD_PAUSED_BY"
-			_center.text = "%s\n%s" % [tr(key) % world.pause_by, tr("HUD_PAUSE_HINT")]
-	elif world.run_over:
-		_center.text = tr("HUD_ALL_DEAD") % ceili(_run_over_left)
-	elif not p.alive:
-		_center.text = tr("HUD_YOU_DIED")
+			_center.text = "%s\n%s" % [tr(key) % world.pause_by,
+				tr("HUD_PAUSE_HINT") % Binds.text(Binds.event_of("pause"))]
 	elif _center.text != "":
 		_center.text = ""
 	_center.text = _center.text.to_upper()
@@ -322,6 +368,8 @@ func in_combat() -> bool:
 
 
 func refresh_items() -> void:
+	if _sheet.visible and world.local_player:
+		_sheet.refresh(world.local_player)
 	for c in _items_box.get_children():
 		c.queue_free()
 	var p := world.local_player
@@ -335,8 +383,7 @@ func refresh_items() -> void:
 		_sheet.refresh(p)
 
 
-## The band at the bottom: the item's icon, name in its rarity colour and the first line of its
-## description.
+## The band at the bottom: the item's icon, name in its rarity colour and its short phrase.
 func pickup(def: ItemDef) -> void:
 	var p := world.local_player if world else null
 	var stacks: int = p.items.get(def.id, 1) if p else 1
@@ -347,8 +394,7 @@ func pickup(def: ItemDef) -> void:
 	_pickup_icon.add_child(icon)
 	_pickup_name.text = Describe.label(def.name_key, def.id).to_upper()
 	_pickup_name.add_theme_color_override("font_color", color)
-	var desc := Describe.item(def, stacks).split("\n")[0]
-	_pickup_text.text = RegEx.create_from_string("\\[[^\\]]*\\]").sub(desc, "", true)
+	_pickup_text.text = Describe.short(def, stacks)
 	_pickup_text.visible = _pickup_text.text != ""
 	_pickup.visible = true
 	_pickup.modulate.a = 1.0
@@ -414,10 +460,14 @@ func _update_team() -> void:
 			bar.custom_minimum_size.x = 120
 			bar.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 			box.add_child(bar)
+			var state := HudStyle.caption(14, HudStyle.DIM)
+			box.add_child(state)
 			_team_box.add_child(row)
-			_team[peer] = {"strip": row, "name": name_label, "bar": bar}
+			_team[peer] = {"strip": row, "name": name_label, "bar": bar, "state": state}
 		var t: Dictionary = _team[peer]
-		(t.name as Label).text = p.player_name.to_upper()
+		var watched := world.spectator != null and world.spectator.target() == p
+		(t.name as Label).text = ("▶ " if watched else "") + p.player_name.to_upper()
+		(t.state as Label).text = TeammateInfo.status(p).to_upper()
 		var share: float = p.hp / maxf(p.stats.get("max_health", 100.0), 1.0) if p.alive else 0.0
 		(t.bar as HudWidgets.ThinBar).set_ratio(share)
 		(t.bar as HudWidgets.ThinBar).set_color(Ink.BLOOD if share < HudStyle.LOW_HP else HudStyle.HP)
@@ -439,13 +489,27 @@ func toast(text: String, color: Color = Ink.BONE) -> void:
 	tw.tween_callback(label.queue_free)
 
 
-func show_run_over(_won: bool, delay: float) -> void:
-	_run_over_left = delay
-
-
-func hide_center() -> void:
+func show_run_summary(summary: Dictionary) -> void:
 	_center.text = ""
 	_center_band.visible = false
+	_pickup.visible = false
+	run_screen.lobby_button.visible = world.lobby_available
+	run_screen.show_summary(summary, world.local_player.player_name if world.local_player else "")
+	if not OS.has_feature("movie"):
+		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+
+
+func set_restart_votes(ready_count: int, total: int, time_left: float) -> void:
+	run_screen.set_votes(ready_count, total, time_left)
+
+
+## The next run has started.
+func hide_run_summary() -> void:
+	if not run_screen.visible:
+		return
+	run_screen.visible = false
+	if not menu_open and not OS.has_feature("movie"):
+		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 
 
 ## Pins `c` at `offset` from an anchor point; it grows from there in the given directions.

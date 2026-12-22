@@ -2,7 +2,7 @@ class_name MainMenu
 extends Control
 ## Main menu over a 3D stage with the hero: Play (local server), Connect (IP:port), Mods, Settings, Quit.
 ## Play and Connect lead to the character selection; the game starts once a character is locked in.
-## Lobby with "ready" and server settings comes later.
+## After joining comes the lobby (LobbyScreen).
 
 signal play_requested(player_name: String)
 signal connect_requested(player_name: String, address: String)
@@ -92,6 +92,12 @@ func open_mods() -> void:
 
 func open_settings() -> SettingsMenu:
 	var page := SettingsMenu.new()
+	add_child(page)
+	return page
+
+
+func open_stats() -> ProfileScreen:
+	var page := ProfileScreen.new()
 	add_child(page)
 	return page
 
@@ -224,6 +230,7 @@ func _build_home() -> VBoxContainer:
 	next.pressed.connect(_on_join)
 	_join_row.add_child(next)
 	box.add_child(_join_row)
+	box.add_child(_button("MENU_STATS", open_stats))
 	box.add_child(_button("MENU_MODS", open_mods))
 	box.add_child(_button("MENU_SETTINGS", open_settings))
 	box.add_child(_button("MENU_QUIT", func() -> void: get_tree().quit()))

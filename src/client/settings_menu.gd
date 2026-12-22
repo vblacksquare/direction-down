@@ -1,19 +1,24 @@
 class_name SettingsMenu
 extends Modal
 ## Settings page, opened from the main menu and from the in-game menu (Esc). A change applies at once;
-## the file is saved on the way out. "Defaults" puts everything back, key bindings included.
+## the file is saved on the way out, also when the screen under the page is closed. "Defaults" puts everything back, key bindings included.
 ## Rebinding: click an action's key, then press a key or mouse button (Esc cancels). If another
 ## action had it, the two swap.
 
 signal closed
 
-const SECTIONS: Array[String] = ["controls", "keys", "screen", "sound", "effects"]
+const SECTIONS: Array[String] = ["controls", "keys", "screen", "graphics", "sound", "effects"]
 
 ## The action waiting for its new key, or "".
 var _listening := ""
 var _status: Label
+## A value changed since the file was last saved (bindings save themselves).
+var _unsaved := false
 ## action -> its key button.
 var _key_buttons: Dictionary = {}
+## The graphics preset, and the note that the chosen renderer waits for a restart.
+var _preset: OptionButton
+var _restart_note: Label
 
 
 func _ready() -> void:
@@ -24,9 +29,20 @@ func _ready() -> void:
 
 
 func close() -> void:
-	Settings.save()
+	_save()
 	closed.emit()
 	queue_free()
+
+
+## A run that starts, or a server that goes away, frees the lobby or the in-game menu with the page on it.
+func _exit_tree() -> void:
+	if _unsaved:
+		_save()
+
+
+func _save() -> void:
+	_unsaved = false
+	Settings.save()
 
 
 func _refresh() -> void:
@@ -37,9 +53,60 @@ func _refresh() -> void:
 		if section == "keys":
 			_keys()
 			continue
+		if section == "graphics":
+			body.add_child(_preset_row())
 		for name: String in Settings.SCHEMA:
 			if Settings.SCHEMA[name][0] == section:
 				body.add_child(_value_row(name))
+		if section == "graphics":
+			_restart_note = add_text(tr("SETTINGS_RESTART_PENDING"), UiTheme.TEXT_DIM)
+			_restart_note.visible = Graphics.renderer_pending()
+
+
+## Choosing a preset sets all its settings; "custom" is only shown, when they match none.
+func _preset_row() -> Control:
+	var row := _row(tr("SETTING_PRESET"))
+	_preset = OptionButton.new()
+	_preset.custom_minimum_size = Vector2(260, 34)
+	for id in Graphics.PRESET_ORDER:
+		_preset.add_item(tr("SETTING_PRESET_" + id.to_upper()))
+	_preset.add_item(tr("SETTING_PRESET_CUSTOM"))
+	_preset.set_item_disabled(Graphics.PRESET_ORDER.size(), true)
+	_show_preset()
+	_preset.item_selected.connect(_on_preset)
+	row.add_child(_preset)
+	_end(row)
+	return row
+
+
+func _show_preset() -> void:
+	var at := Graphics.PRESET_ORDER.find(Graphics.preset_of(Settings.values))
+	_preset.select(at if at >= 0 else Graphics.PRESET_ORDER.size())
+
+
+func _on_preset(index: int) -> void:
+	if index >= Graphics.PRESET_ORDER.size():
+		return
+	Settings.set_preset(Graphics.PRESET_ORDER[index])
+	_unsaved = true
+	# The rows below show the new values; not rebuilt from inside the button's own signal.
+	_refresh_keeping_scroll.call_deferred()
+
+
+func _refresh_keeping_scroll() -> void:
+	var scroll := body.get_parent() as ScrollContainer
+	var at := scroll.scroll_vertical
+	_refresh()
+	await get_tree().process_frame
+	scroll.scroll_vertical = at
+
+
+func _change(name: String, v: Variant) -> void:
+	Settings.set_value(name, v)
+	_unsaved = true
+	if Settings.SCHEMA[name][0] == "graphics":
+		_show_preset()
+		_restart_note.visible = Graphics.renderer_pending()
 
 
 func _keys() -> void:
@@ -55,11 +122,24 @@ func _keys() -> void:
 
 func _value_row(name: String) -> Control:
 	var spec: Array = Settings.SCHEMA[name]
-	var row := _row(tr("SETTING_" + name.to_upper()))
+	var label_text := tr("SETTING_" + name.to_upper())
+	if name in Settings.RESTART:
+		label_text += " " + tr("SETTING_NEEDS_RESTART")
+	var row := _row(label_text)
+	if Settings.CHOICES.has(name):
+		var list := OptionButton.new()
+		list.custom_minimum_size = Vector2(260, 34)
+		for key: String in Settings.CHOICES[name]:
+			list.add_item(tr(key))
+		list.select(Settings.values[name])
+		list.item_selected.connect(func(i: int) -> void: _change(name, i))
+		row.add_child(list)
+		_end(row)
+		return row
 	if typeof(spec[1]) == TYPE_BOOL:
 		var check := CheckButton.new()
 		check.button_pressed = Settings.values[name]
-		check.toggled.connect(func(on: bool) -> void: Settings.set_value(name, on))
+		check.toggled.connect(func(on: bool) -> void: _change(name, on))
 		row.add_child(check)
 		_end(row)
 		return row
@@ -74,7 +154,7 @@ func _value_row(name: String) -> Control:
 	label.custom_minimum_size = Vector2(70, 0)
 	label.text = _format(name, Settings.values[name])
 	slider.value_changed.connect(func(v: float) -> void:
-		Settings.set_value(name, v)
+		_change(name, v)
 		label.text = _format(name, Settings.values[name]))
 	row.add_child(slider)
 	row.add_child(label)

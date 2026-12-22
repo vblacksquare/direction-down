@@ -18,6 +18,8 @@ const RUN_FROM := 1.6
 const FLY_CLIMB_FROM := 0.4
 ## Positions are quantized, so the measured speed is smoothed over about this long.
 const SPEED_SMOOTHING := 0.2
+## A reaction (react()) waits this long for the enemy to stand still.
+const REACT_WAIT := 3.0
 ## Cross-fade between two clips of an animated enemy.
 const FADE_TIME := 0.15
 ## Climbers: how high above the ground under them counts as being on a wall, and how fast they turn onto
@@ -44,14 +46,23 @@ class Pose:
 	var fade := 1.0
 	var hurt := false  # hit since the last frame: the hurt clip starts
 	var reaction: EnemyAnim.Clip  # the hurt clip being played, plays to its end
+	var wanted := ""  # a state to react with when it can
+	var wanted_time := 0.0
 
 
 ## slot -> [gen, type, position, yaw, health, from position, from yaw, start time, duration, tick,
-## attack counter, speed]
+## attack counter, speed, elite (EliteDef.table() index + 1, 0 for none)]
 ## Enemies are updated at different rates, so each one moves from where it is drawn now to its
 ## newest position over the time between its last two updates.
 var cur: Dictionary = {}
+## The newest server tick an enemy packet came from, and when it came.
+var _newest_tick := 0
+var _newest_at := 0.0
 var _poses: Dictionary = {}  # slot -> Pose
+## Telegraphed attacks being animated, and arriving or dead figures.
+var casts := EnemyCasts.new()
+## slot -> the last entry of cur the server dropped from it.
+var _gone: Dictionary = {}
 ## Per type: the baked animation, null for a static model.
 var _anims: Array[EnemyAnim] = []
 var _level: Level
@@ -59,6 +70,8 @@ var _mask_tick := -1
 var _paused := false
 var _visuals := true
 var _defs: Array[EnemyDef] = []
+## Elite modifiers: a record carries an index in this list + 1.
+var _elites: Array[EliteDef] = []
 var _layers: Array[MultiMeshInstance3D] = []
 ## Per type: uniform scale fitting the mesh to the definition's height, and how far its origin sits
 ## above the enemy's feet (models stand on their origin, the fallback prism is centred).
@@ -80,16 +93,24 @@ var _bodies_frame := -1
 ## first asked for (backs()).
 var _backs := BackField.new()
 var _backs_frame := -1
-var _effects: Dictionary = {}  # slot -> [gen, effect index]
+var _effects: Dictionary = {}  # slot -> [gen, effect index, burns]
+## The enemies drawn burning in the last frame, for Flames: [transform of the feet, radius, height, slot,
+## colour of the flames] each.
+var burning: Array = []
 var _jolts: Dictionary = {}  # slot -> [gen, seconds since the blow, direction, power]
 
 static var _shader: Shader
+
+
+## Settings.graphics_revision the layers were last dressed for.
+var _graphics_revision := -1
 
 
 func setup(with_visuals: bool, level: Level) -> void:
 	_level = level
 	_visuals = with_visuals
 	_defs = EnemyWorld.type_table()
+	_elites = EliteDef.table()
 	for def in _defs:
 		_climbs.append(def.climbs)
 	if not _visuals:
@@ -100,6 +121,7 @@ func setup(with_visuals: bool, level: Level) -> void:
 shader_type spatial;
 #include "res://src/client/toon_light.gdshaderinc"
 #include "res://src/client/vat.gdshaderinc"
+#include "res://src/client/elite_glow.gdshaderinc"
 // Cel lit like the rest of the game, with a rim in the light's colour so the dark bodies keep an edge.
 // Kept low on purpose: hundreds of enemies on screen must not wash the picture out with bloom.
 // Hit flash passes a colour above 1.0, so it still stands out.
@@ -107,6 +129,7 @@ uniform float albedo = 0.25;
 uniform float glow = 0.35;
 uniform bool use_vat = false;
 void vertex() {
+	elite_kind = int(INSTANCE_CUSTOM.a + 0.5);
 	if (use_vat) {
 		vec3 position;
 		vec3 normal;
@@ -119,6 +142,11 @@ void vertex() {
 void fragment() {
 	ALBEDO = COLOR.rgb * albedo;
 	EMISSION = COLOR.rgb * glow;
+	if (elite_kind > 0) {
+		// An elite glows in its colour, most along the edges.
+		float edge = 1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0);
+		EMISSION += elite_colors[elite_kind].rgb * (0.08 + 1.4 * edge * edge);
+	}
 	ROUGHNESS = 1.0;
 	SPECULAR = 0.0;
 }
@@ -131,6 +159,7 @@ void fragment() {
 		var mm := MultiMesh.new()
 		mm.transform_format = MultiMesh.TRANSFORM_3D
 		mm.use_colors = true
+		mm.use_custom_data = true  # the animation frames and the elite index
 		var mmi := MultiMeshInstance3D.new()
 		var model := Models.mesh(def.model) if not def.model.is_empty() else null
 		var anim := EnemyAnim.of(def.model) if model else null
@@ -140,33 +169,43 @@ void fragment() {
 		_anims.append(anim)
 		if model:
 			if anim:
-				mm.use_custom_data = true
 				var outline := Palette.animated_outline()
 				Models.set_vat(outline, anim, texture)
+				_set_elite(outline)
 				mmi.material_overlay = outline
 				var own_body := _material(0.06, 0.03)
 				var own_neon := _material(0.3, 1.0)
 				own_body.set_shader_parameter("use_vat", true)
 				own_neon.set_shader_parameter("use_vat", true)
+				_set_elite_colors(own_body)
+				_set_elite_colors(own_neon)
 				mm.mesh = Models.animated(model, anim, texture, own_body, own_neon)
 			else:
 				mm.mesh = Models.with_materials(Models.with_outline_normals(model), body, neon)
-				mmi.material_overlay = Palette.outline(true)
+				mmi.material_overlay = _set_elite(Palette.outline(true).duplicate())
 			_scales.append(def.height / maxf(model.get_aabb().end.y, 0.01))
 			_lifts.append(0.0)
 			_base_colors.append(Color.WHITE if Models.has_own_colors(model) else def.color)
 		else:
 			mm.mesh = _mesh_for(def)
 			mmi.material_override = plain
-			mmi.material_overlay = Palette.outline(false)
+			mmi.material_overlay = _set_elite(Palette.outline(false).duplicate())
 			_scales.append(1.0)
 			_lifts.append(def.height * 0.5)
 			_base_colors.append(def.color)
+		mmi.set_meta("ink", mmi.material_overlay)
 		mm.instance_count = 64
 		mm.visible_instance_count = 0
 		mmi.multimesh = mm
 		add_child(mmi)
 		_layers.append(mmi)
+
+
+## The ink outline round every enemy, as the graphics settings have it.
+func apply_graphics() -> void:
+	_graphics_revision = Settings.graphics_revision
+	for layer in _layers:
+		layer.material_overlay = layer.get_meta("ink") if Settings.values.outlines else null
 
 
 func _material(albedo: float, glow: float) -> ShaderMaterial:
@@ -175,18 +214,67 @@ func _material(albedo: float, glow: float) -> ShaderMaterial:
 	mat.set_shader_parameter("albedo", albedo)
 	mat.set_shader_parameter("glow", glow)
 	mat.set_shader_parameter("rim_light", 0.35)
+	_set_elite_colors(mat)
 	return mat
+
+
+func _set_elite(mat: ShaderMaterial) -> ShaderMaterial:
+	mat.set_shader_parameter("use_elite", true)
+	_set_elite_colors(mat)
+	return mat
+
+
+func _set_elite_colors(mat: ShaderMaterial) -> void:
+	var colors := PackedColorArray()
+	colors.resize(EliteDef.MAX + 1)
+	for k in _elites.size():
+		colors[k + 1] = _elites[k].color
+	mat.set_shader_parameter("elite_colors", colors)
+
+
+func types() -> Array[EnemyDef]:
+	return _defs
+
+
+## How much bigger than an ordinary one an enemy with this elite index is drawn.
+func _elite_scale(elite: int) -> float:
+	return _elites[elite - 1].scale if elite > 0 and elite <= _elites.size() else 1.0
+
+
+## The first enemy drawn on the way from `from` to `to`, if it is an elite: {"type", "elite"}, else {}.
+func elite_at(from: Vector3, to: Vector3) -> Dictionary:
+	var best := from.distance_to(to)
+	var dir := from.direction_to(to)
+	var now := Time.get_ticks_msec() / 1000.0
+	var out := {}
+	for slot: int in cur:
+		var c: Array = cur[slot]
+		if c[1] >= _defs.size():
+			continue
+		var def := _defs[c[1]]
+		var size := _elite_scale(c[12])
+		var d := (c[5] as Vector3).lerp(c[2], _progress(c, now)) + Vector3(0.0, def.height * size * 0.5, 0.0) - from
+		var t := d.dot(dir)
+		var r := def.radius * 1.2 * size
+		if t >= 0.0 and t < best and d.length_squared() - t * t <= r * r:
+			best = t
+			out = {"type": c[1], "elite": c[12]} if c[12] > 0 else {}
+	return out
 
 
 ## One enemy packet (see EnemyCodec). Packets may arrive late, out of order or not at all.
 func push(b: PackedByteArray, tick: int, now: float) -> void:
 	var t := Perf.begin()
 	var packet := EnemyCodec.decode(_level, b)
+	if tick > _newest_tick:
+		_newest_tick = tick
+		_newest_at = now
 	if packet.has_mask and tick > _mask_tick:
 		_mask_tick = tick
 		var mask: PackedByteArray = packet.mask
 		for slot: int in cur.keys():
 			if cur[slot][9] < tick and ((slot >> 3) >= mask.size() or not mask[slot >> 3] & (1 << (slot & 7))):
+				_gone[slot] = cur[slot]
 				cur.erase(slot)
 				_tilts.erase(slot)
 	for r: Array in packet.records:
@@ -194,10 +282,10 @@ func push(b: PackedByteArray, tick: int, now: float) -> void:
 		var old: Variant = cur.get(slot)
 		if old == null:
 			if tick >= _mask_tick:
-				cur[slot] = [r[1], r[2], r[3], r[4], r[5], r[3], r[4], now, 1.0 / 30.0, tick, r[6], 0.0]
+				cur[slot] = [r[1], r[2], r[3], r[4], r[5], r[3], r[4], now, 1.0 / 30.0, tick, r[6], 0.0, r[7]]
 		elif tick > old[9]:
 			if old[0] != r[1]:
-				cur[slot] = [r[1], r[2], r[3], r[4], r[5], r[3], r[4], now, 1.0 / 30.0, tick, r[6], 0.0]
+				cur[slot] = [r[1], r[2], r[3], r[4], r[5], r[3], r[4], now, 1.0 / 30.0, tick, r[6], 0.0, r[7]]
 				continue
 			var a := _progress(old, now)
 			var from: Vector3 = (old[5] as Vector3).lerp(old[2], a)
@@ -211,8 +299,16 @@ func push(b: PackedByteArray, tick: int, now: float) -> void:
 			var climbs: bool = r[2] < _climbs.size() and _climbs[r[2]]
 			var step := moved.length() if climbs else Vector2(moved.x, moved.z).length()
 			var speed := lerpf(old[11], step / elapsed, 1.0 - exp(-elapsed / SPEED_SMOOTHING))
-			cur[slot] = [r[1], r[2], r[3], r[4], r[5], from, from_yaw, now, duration, tick, r[6], speed]
+			cur[slot] = [r[1], r[2], r[3], r[4], r[5], from, from_yaw, now, duration, tick, r[6], speed, r[7]]
 	Perf.end("enemy_decode", t)
+
+
+## The view tick: the newest server tick heard of, moved on by the time since (0: nothing yet). Sent with
+## input; what it means for each enemy is told in LagCompensation.
+func view_tick(now: float) -> int:
+	if _newest_tick == 0:
+		return 0
+	return _newest_tick + clampi(roundi((now - _newest_at) / NetConst.PHYS_DT), 0, LagCompensation.MAX_REWIND_TICKS)
 
 
 ## A new attack the server counted: its sound where the enemy is.
@@ -229,11 +325,21 @@ func _progress(c: Array, now: float) -> float:
 	return clampf((now - float(c[7])) / float(c[8]), 0.0, 1.0 if _paused else MAX_OVERSHOOT)
 
 
-## Replaces the tinted enemies (EnemyWorld.encode_effects).
-func set_effects(b: PackedByteArray) -> void:
-	_effects.clear()
+## Replaces the tinted enemies of slots [from, to) (EnemyWorld.effect_events).
+func set_effects(b: PackedByteArray, from: int, to: int) -> void:
+	for slot: int in _effects.keys():
+		if slot >= from and slot < to:
+			_effects.erase(slot)
 	for o in range(0, b.size() - 3, 4):
-		_effects[b.decode_u16(o)] = [b[o + 2], b[o + 3]]
+		_effects[b.decode_u16(o)] = [b[o + 2], b[o + 3] & ~EnemyWorld.EFFECT_FLAMES,
+			b[o + 3] & EnemyWorld.EFFECT_FLAMES != 0]
+
+
+## The flames' colour of an enemy tinted by the effect `e`: that effect's if it burns, else the first
+## burning effect's (the records only tell that one of them burns).
+func _flame_color(e: int) -> Color:
+	var color: Variant = Flames.color_of([e])
+	return color if color != null else Flames.color_of(range(Effects.defs().size()))
 
 
 func flash(slot: int) -> void:
@@ -291,9 +397,12 @@ func hurt(slot: int) -> void:
 
 
 func _process(delta: float) -> void:
+	if _graphics_revision != Settings.graphics_revision:
+		apply_graphics()
 	if not _visuals:
 		return
 	var t0 := Perf.begin()
+	burning.clear()
 	var counts: Array[int] = []
 	counts.resize(_layers.size())
 	for slot in _flash.keys():
@@ -304,7 +413,7 @@ func _process(delta: float) -> void:
 	for slot in cur:
 		var c: Array = cur[slot]
 		var t: int = c[1]
-		if t >= _layers.size():
+		if t >= _layers.size() or casts.is_dead(slot, c[0]):
 			continue
 		var a := _progress(c, now)
 		var p: Vector3 = (c[5] as Vector3).lerp(c[2], a)
@@ -322,21 +431,57 @@ func _process(delta: float) -> void:
 			frozen = jolt[2]
 			p += jolt[0]
 			basis = (jolt[1] as Basis) * basis
-		basis = basis.scaled(Vector3.ONE * _scales[t])
-		mm.set_instance_transform(n, Transform3D(basis, p + Vector3(0.0, _lifts[t], 0.0)))
+		var size := _elite_scale(c[12])
+		var upright := basis  # before scaling
+		basis = basis.scaled(Vector3.ONE * _scales[t] * size)
+		mm.set_instance_transform(n, Transform3D(basis, p + Vector3(0.0, _lifts[t] * size, 0.0)))
 		var color := _base_colors[t]
 		var fx: Variant = _effects.get(slot)
 		if fx != null and fx[0] == c[0]:
 			# Brighter than the body so the tint reads through the glow, with a slow pulse.
 			color = Effects.defs()[fx[1]].color * (1.8 + 0.6 * sin(now * 12.0 + slot))
+			if fx[2]:
+				burning.append([Transform3D(upright, p), _defs[t].radius * size, _defs[t].height * size, slot,
+					_flame_color(fx[1])])
 		mm.set_instance_color(n, Color(4.0, 4.0, 4.0) if _flash.has(slot) else color)
+		var data := Color(0.0, 0.0, 0.0, 0.0)
 		if _anims[t]:
-			mm.set_instance_custom_data(n, _animate(slot, c, _anims[t], _scales[t], _defs[t].fly_height > 0.0,
-					0.0 if _paused or frozen else delta))
+			data = _animate(slot, c, _anims[t], _scales[t] * size, _defs[t].fly_height > 0.0,
+					0.0 if _paused or frozen else delta)
+		data.a = c[12]
+		mm.set_instance_custom_data(n, data)
 		counts[t] = n + 1
+	casts.step(0.0 if _paused else delta)
+	_draw_figures(counts)
 	for t in _layers.size():
 		_layers[t].multimesh.visible_instance_count = counts[t]
 	Perf.end("enemy_render", t0)
+
+
+## The arriving and dead figures, drawn with their type's enemies.
+func _draw_figures(counts: Array[int]) -> void:
+	for figure: EnemyCasts.Figure in casts.figures.duplicate():
+		if not figure.corpse and cur.has(figure.slot):
+			# Arrived: the enemy goes on with the animation.
+			casts.casts[figure.slot] = figure.cast
+			casts.figures.erase(figure)
+			continue
+		var t := figure.type
+		var anim := _anims[t]
+		var pose := CastAnim.at(anim, figure.cast.name, figure.cast.windup, 0.0, figure.cast.time)
+		if pose.is_empty():  # over: it holds its last pose
+			var clip: EnemyAnim.Clip = anim.clips[figure.cast.name]
+			pose = [clip, clip.duration()]
+		var f: Vector3 = (pose[0] as EnemyAnim.Clip).frames_at(pose[1])
+		var mm := _layers[t].multimesh
+		var n := counts[t]
+		if n >= mm.instance_count:
+			mm.instance_count = mm.instance_count * 2
+		var basis := Basis(Vector3.UP, figure.yaw).scaled(Vector3.ONE * _scales[t] * _elite_scale(figure.elite))
+		mm.set_instance_transform(n, Transform3D(basis, figure.at))
+		mm.set_instance_color(n, _base_colors[t])
+		mm.set_instance_custom_data(n, Color(f.x, f.y, f.z, figure.elite))
+		counts[t] = n + 1
 
 
 ## What a blow does to an enemy's body now: [offset, turn, whether its animation stands still].
@@ -436,6 +581,54 @@ func _on_body(slot: int, p: Vector3, fwd: Vector3, radius: float) -> int:
 	return found
 
 
+## The enemy in `slot` died: a model with a death clip of its own stays and plays it.
+func die(slot: int) -> void:
+	var c: Variant = cur.get(slot, _gone.get(slot))
+	if c == null or not _visuals or c[1] >= _anims.size() or _anims[c[1]] == null \
+			or not _anims[c[1]].has_own("death") or casts.is_dead(slot, c[0]):
+		return
+	var figure := EnemyCasts.Figure.new()
+	figure.type = c[1]
+	figure.at = (c[5] as Vector3).lerp(c[2], _progress(c, Time.get_ticks_msec() / 1000.0))
+	figure.yaw = c[3]
+	figure.cast = EnemyCasts.make(AnimStates.pick("death", _anims[c[1]].clips, slot), 0.0)
+	figure.slot = slot
+	figure.gen = c[0]
+	figure.corpse = true
+	figure.elite = c[12]
+	casts.casts.erase(slot)
+	casts.figures.append(figure)
+
+
+## An enemy of type `def_id` is on its way to `at`, there in `windup` seconds: shows it coming, if its model
+## has a clip `anim_name` for that. land() hands the animation on to the enemy.
+func arrive(def_id: String, anim_name: String, at: Vector3, yaw: float, windup: float) -> void:
+	for t in _anims.size():
+		if _defs[t].id == def_id and _anims[t] and _anims[t].clips.has(anim_name):
+			var figure := EnemyCasts.Figure.new()
+			figure.type = t
+			figure.at = at
+			figure.yaw = yaw
+			figure.cast = EnemyCasts.make(anim_name, windup)
+			casts.figures.append(figure)
+
+
+## The arriving figure is the enemy in `slot`.
+func land(slot: int) -> void:
+	for figure in casts.figures:
+		if not figure.corpse:
+			figure.slot = slot
+
+
+## A moment worth a reaction (a boss's new phase): plays the clip of `state` when the enemy next stands, if
+## its model has one of its own.
+func react(slot: int, state: String) -> void:
+	var p: Pose = _poses.get(slot)
+	if p:
+		p.wanted = state
+		p.wanted_time = REACT_WAIT
+
+
 ## Advances an enemy's animation and returns its instance data: (frame a, frame b, blend). The state goes
 ## to a clip through EnemyAnim.clip(), so a model without a clip plays its nearest stand-in (AnimStates).
 ## "attack" plays once per new attack and "hurt" once per hit; otherwise the movement picks the state:
@@ -451,6 +644,17 @@ func _animate(slot: int, c: Array, anim: EnemyAnim, size: float, flies: bool, de
 		p.time = _phase(slot, anim.idle)
 		_poses[slot] = p
 	var speed: float = c[11]
+	p.wanted_time -= delta
+	var cast := casts.pose(slot, c[0], anim)
+	if not cast.is_empty():
+		# The telegraphed attack is the whole show: the server counts it as an attack too.
+		p.attack = c[10]
+		p.hurt = false
+		if p.clip != cast[0]:
+			_play(p, cast[0], cast[1])
+		p.time = cast[1]
+		p.fade = minf(p.fade + delta / FADE_TIME, 1.0)
+		return _instance_data(p)
 	# A one-shot clip (the attack, a hurt) plays to its end before the movement takes over again.
 	var one_shot := (p.clip == anim.attack or p.clip == p.reaction) and not p.clip.loop \
 			and p.time < p.clip.duration()
@@ -467,6 +671,11 @@ func _animate(slot: int, c: Array, anim: EnemyAnim, size: float, flies: bool, de
 		if hurt:
 			p.reaction = hurt
 			_play(p, hurt, 0.0)
+	elif p.wanted != "" and p.wanted_time > 0.0 and not one_shot and speed < WALK_SPEED \
+			and anim.has_own(p.wanted):
+		p.reaction = anim.pick(p.wanted, slot + p.gen)
+		p.wanted = ""
+		_play(p, p.reaction, 0.0)
 	elif not one_shot:
 		var next := anim.clip(_moving_state(p, c, anim, size, flies))
 		if next != p.clip:
@@ -477,6 +686,11 @@ func _animate(slot: int, c: Array, anim: EnemyAnim, size: float, flies: bool, de
 		rate = clampf(speed / (p.clip.speed * size), 0.5, 2.0)
 	p.time += delta * rate
 	p.fade = minf(p.fade + delta / FADE_TIME, 1.0)
+	return _instance_data(p)
+
+
+## (frame a, frame b, blend) of a pose, cross-fading from the clip before.
+func _instance_data(p: Pose) -> Color:
 	var f := p.clip.frames_at(p.time)
 	if p.fade < 1.0:
 		return Color(p.from, f.y if f.z > 0.5 else f.x, p.fade, 0.0)

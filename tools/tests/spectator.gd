@@ -1,0 +1,296 @@
+extends Node
+## Spectating on a real World with the base game: who counts as playing once players die or join late, what
+## a reconnecting player gets, the player.spectating hook, and on the client side whom the camera watches,
+## what the camera, the HUD and the tags show. Exits with code 1 if a check fails.
+##
+## Usage: godot --headless --path . --script res://tools/tests/run.gd -- res://tools/tests/spectator.gd
+
+const NOBODY := {"kind": "none"}
+const DT := 1.0 / 60.0
+
+var _world: World
+var _frames := 0
+var _failed := 0
+## Contexts of player.spectating.
+var _spectating: Array[Dictionary] = []
+
+
+func _ready() -> void:
+	TranslationServer.set_locale("ru")
+	UiTheme.install()
+	InputSetup.apply()
+	Mods.load_all("client")
+	Hooks.on("player.spectating", func(ctx: Dictionary) -> void: _spectating.append(ctx.duplicate()))
+	_world = World.new()
+	add_child(_world)
+	_world.setup_server(1)
+	# Ticked by hand.
+	_world.set_physics_process(false)
+
+
+func _physics_process(_delta: float) -> void:
+	_frames += 1
+	if _frames == 3:
+		set_physics_process(false)
+		_run()
+
+
+func _run() -> void:
+	_check_death()
+	_check_late_join()
+	_check_reconnect()
+	_check_new_run()
+	await _check_client()
+	print("[test] spectator: %s" % ("ok" if _failed == 0 else "%d failed" % _failed))
+	get_tree().quit(1 if _failed > 0 else 0)
+
+
+func _check_death() -> void:
+	var a := _join(1, "A")
+	var b := _join(2, "B")
+	var c := _join(3, "C")
+	_world.run_time = 120.0
+	var three := _world._compute_difficulty()
+	_kill(b)
+	_check("the dead do not count as living", _world.alive_player_count(), 2)
+	_check("... are no target", _world.alive_player_targets().map(func(t: Array) -> int: return t[0]), [1, 3])
+	_check("... but the run gets no easier", _world._compute_difficulty(), three)
+	_check("player.spectating fired", _spectating.map(func(x: Dictionary) -> Array: return [x.player.id, x.reason]),
+		[[2, "died"]])
+	var gold := [a.gold, b.gold, c.gold]
+	_world._share_gold(30.0)
+	_check("gold goes to the living only", [a.gold - gold[0], b.gold - gold[1], c.gold - gold[2]], [15.0, 0.0, 15.0])
+
+	_check("a spectator sees the world around the lowest id at first", _world.spectators.viewpoint(b), a)
+	_world.spectators.watch(b, 3)
+	_check("... then around whom it watches", _world.spectators.viewpoint(b), c)
+	_world.spectators.watch(a, 3)
+	_check("a living player around itself", _world.spectators.viewpoint(a), a)
+	_world.spectators.watch(b, 99)
+	_check("an unknown target is ignored", _world.spectators.viewpoint(b), c)
+	_kill(c)
+	_check("the watched one dies: around the next", _world.spectators.viewpoint(b), a)
+
+	# A dead player's input does nothing.
+	var at := b.position
+	b.receive_input([[1, 0.0, -1.0, 1.0, 0.0, NetConst.BTN_JUMP | NetConst.BTN_INTERACT, [], 0]])
+	b.server_tick(DT)
+	_check("a dead player does not move", b.position, at)
+
+	_check("revive", _world.revive_player(_ref(b), _ref(a)), true)
+	_check("... back among the living", [b.alive, b.waiting, _world.alive_player_count()], [true, false, 2])
+	_check("... and sees the world around itself", _world.spectators.viewpoint(b), b)
+	_world.revive_player(_ref(c), _ref(a))
+
+	_spectating.clear()
+	var revive := func(ctx: Dictionary) -> void: _world.revive_player(ctx.player)
+	Hooks.on("player.died", revive)
+	_kill(b)
+	Hooks.off("player.died", revive)
+	_check("revived at once: never a spectator", _spectating.size(), 0)
+
+
+func _check_late_join() -> void:
+	_world._reset_run()
+	_world.run_time = Spectators.LATE_JOIN_GRACE
+	var early := _join(4, "Early")
+	_check("within the grace: spawns alive", [early.alive, early.waiting], [true, false])
+	_world.run_time = Spectators.LATE_JOIN_GRACE + 1.0
+	_spectating.clear()
+	var living := _world.alive_player_count()
+	var harder := _world._compute_difficulty()
+	var late := _join(5, "Late")
+	_check("after it: watches, with no body", [late.alive, late.waiting, late.hp], [false, true, 0.0])
+	_check("... not counted", [_world.alive_player_count(), _world._compute_difficulty()], [living, harder])
+	_check("... no target", _world.alive_player_targets().any(func(t: Array) -> bool: return t[0] == 5), false)
+	_check("... announced", _spectating.map(func(x: Dictionary) -> String: return x.reason), ["joined"])
+	_check("can be revived", _world.revive_player(_ref(late), _ref(early)), true)
+	_check("... with a body and abilities", [late.alive, late.waiting, late.ability_state.is_empty()], [true, false, false])
+
+	_world.spectators.late_join_grace = 1000.0
+	_check("the grace can be changed", _join(6, "Slow").alive, true)
+	_world.spectators.late_join_grace = Spectators.LATE_JOIN_GRACE
+	for id in [4, 5, 6]:
+		_leave(id)
+
+	# A server that has waited, empty, for long: whoever comes first plays.
+	for p: Player in _world.players.values():
+		_leave(p.peer_id)
+	_world._reset_run()
+	_world.run_time = 500.0
+	_check("the first of a run plays whatever the clock says", _join(7, "First").alive, true)
+	_world.run_time = 530.0
+	_check("... the grace counts from then", _join(8, "Second").alive, true)
+	_world.run_time = 561.0
+	_check("... and ends", _join(9, "Third").alive, false)
+
+
+func _check_reconnect() -> void:
+	var first: Player = _world.players[7]
+	var second: Player = _world.players[8]
+	first.gold = 77.0
+	_leave(7)
+	var back := _join(10, "First")
+	_check("a living player returns alive after the grace", [back.alive, back.gold], [true, 77.0])
+	_kill(second)
+	_leave(8)
+	_spectating.clear()
+	var dead := _join(11, "Second")
+	_check("a dead one returns dead", [dead.alive, dead.waiting], [false, false])
+	_check("... spectating again", _spectating.map(func(x: Dictionary) -> String: return x.reason), ["rejoined"])
+	_leave(9)
+	var third := _join(12, "Third")
+	_check("a late one returns still waiting", [third.alive, third.waiting], [false, true])
+
+
+func _check_new_run() -> void:
+	_world._reset_run()
+	_check("the next run: everybody plays", _world.players.values().all(
+		func(p: Player) -> bool: return p.alive and not p.waiting and p.hp > 0.0), true)
+	_world.run_time = 10.0
+	_check("... and its own grace runs from its start", _join(13, "Fourth").alive, true)
+	for p: Player in _world.players.values():
+		_leave(p.peer_id)
+	_world.paused = false
+
+
+## The client's side, on the same World: players with visuals, one of them local.
+func _check_client() -> void:
+	_world._reset_run()
+	_world.run_time = 0.0
+	var me := _visual_player(1, "Me", true, Vector3(0.0, 50.0, 0.0))
+	var a := _visual_player(2, "A", false, Vector3(20.0, 50.0, 0.0))
+	var b := _visual_player(3, "B", false, Vector3(0.0, 50.0, 30.0))
+	var c := _visual_player(4, "C", false, Vector3(-25.0, 50.0, 0.0))
+	_world.local_player = me
+	var view := Spectator.new(_world)
+	_world.spectator = view
+	var told: Array = []
+	view.target_changed.connect(func(id: int) -> void: told.append(id))
+	var hud := Hud.new()
+	add_child(hud)
+	hud.world = _world
+	_world.is_server = false  # players draw themselves on a client only
+
+	view.update()
+	me._process(DT)
+	var own := me.camera_rig.global_transform
+	_check("alive: watches nobody", [view.active(), told], [false, []])
+	_check("... and keeps the own view", _world.view_player(), me)
+
+	me.alive = false
+	me.hp = 0.0
+	view.update()
+	_check("dead: watches the first teammate", [view.target_id, _world.view_player()], [2, a])
+	me._process(DT)
+	_check("... the camera on its way there", me.camera_rig.global_position.distance_to(own.origin) < 5.0, true)
+	_settle(me)
+	_check("... and then behind them", me.camera_rig.global_position.distance_to(
+		PlayerMotor.aim_origin(a.visual.global_position, view.yaw)) < 0.01, true)
+	var turned := view.yaw
+	me.look(Vector2(100.0, 0.0))
+	_check("the mouse turns the camera, not the body", [view.yaw != turned, me.yaw], [true, 0.0])
+
+	view.cycle(1)
+	_check("to the next", view.target_id, 3)
+	view.cycle(1)
+	view.cycle(1)
+	_check("... round to the first", view.target_id, 2)
+	view.cycle(-1)
+	_check("... and back", view.target_id, 4)
+	view.cycle(-1)
+	_check("one back", view.target_id, 3)
+	b.alive = false
+	view.update()
+	_check("the watched one dies: the next", view.target_id, 4)
+	view.cycle(1)
+	_check("the dead are skipped", view.target_id, 2)
+	_world.players.erase(2)
+	view.update()
+	_check("the watched one leaves: the next", view.target_id, 4)
+	_check("the server hears each change", told, [2, 3, 4, 2, 4, 3, 4, 2, 4])
+	_world.players[2] = a
+
+	var frame := me._sample_input(DT)
+	_check("a spectator's input is empty", [frame[1], frame[2], frame[5], frame[6]], [0.0, 0.0, 0, []])
+
+	c.hp = 40.0
+	await get_tree().process_frame
+	hud._process(DT)
+	var panel := hud.spectator_panel
+	_check("the HUD says who is watched", panel.visible and panel._watched.text.ends_with("C"), true)
+	_check("... and their health", panel._health.text, "40 / %d" % roundi(c.stats.max_health))
+	_check("... without the own vitals", hud._own.any(func(x: Control) -> bool: return x.visible), false)
+	_check("the list shows who is dead", (hud._team[3].state as Label).text, "ПОГИБ")
+	_check("... and marks the watched one", (hud._team[4].name as Label).text, "▶ C")
+	b.waiting = true
+	hud._process(DT)
+	b._process(DT)
+	c._process(DT)
+	_check("... and who only watches", (hud._team[3].state as Label).text, "НАБЛЮДАЕТ")
+	_check("a late one has no body", b.visual.visible, false)
+	_check("the tag over a head has the name and health", c._tag.text, "C\n40 / %d" % roundi(c.stats.max_health))
+
+	var away := me.camera_rig.global_position
+	me.alive = true
+	me.hp = 50.0
+	view.update()
+	me._process(DT)
+	_check("revived: the camera does not jump back", me.camera_rig.global_position.distance_to(away) < 5.0, true)
+	_settle(me)
+	_check("... and ends at the hero",
+		me.camera_rig.global_position.distance_to(PlayerMotor.aim_origin(me.position, me.yaw)) < 0.01, true)
+	hud._process(DT)
+	_check("... with the own HUD back", [panel.visible, hud._own.all(func(x: Control) -> bool: return x.visible)],
+		[false, true])
+
+	me.alive = false
+	a.alive = false
+	c.alive = false
+	view.update()
+	_check("nobody to watch: the own view", [view.active(), _world.view_player()], [false, me])
+	_world.is_server = true
+
+
+# --- Helpers -------------------------------------------------------------------
+
+func _join(peer: int, pname: String) -> Player:
+	return _world._join_player(peer, pname, "")
+
+
+func _leave(peer: int) -> void:
+	_world._on_peer_left(peer, _world.players[peer].player_name)
+
+
+func _visual_player(peer: int, pname: String, local: bool, at: Vector3) -> Player:
+	var p := Player.new()
+	p.setup(_world, peer, pname, local, true)
+	_world.add_child(p)
+	_world.players[peer] = p
+	p.set_process(false)
+	p.teleport(at)
+	p.snaps.append([0.0, at, 0.0, 0.0])
+	if not local:
+		p.visual.global_position = at
+	return p
+
+
+## Draws the camera until it has arrived.
+func _settle(p: Player) -> void:
+	for i in 60:
+		p._process(DT)
+
+
+func _ref(p: Player) -> Dictionary:
+	return {"kind": "player", "id": p.peer_id}
+
+
+func _kill(p: Player) -> void:
+	Combat.deal(_world, NOBODY, _ref(p), 100000.0, "pure", 0.0)
+
+
+func _check(what: String, got: Variant, want: Variant) -> void:
+	var ok: bool = got == want
+	print("%s %s (got %s, want %s)" % ["  ok  " if ok else "FAILED", what, got, want])
+	if not ok:
+		_failed += 1

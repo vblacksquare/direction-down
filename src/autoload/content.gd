@@ -12,7 +12,12 @@ var abilities: Dictionary = {} # id -> AbilityDef
 var characters: Dictionary = {} # id -> CharacterDef, the first registered is the default
 var projectiles: Dictionary = {} # id -> ProjectileDef
 var sounds: Dictionary = {}    # id -> SoundDef
+var enemy_attacks: Dictionary = {} # id -> EnemyAttackDef
+var elites: Dictionary = {}    # id -> EliteDef
+var music: Dictionary = {}     # id -> MusicDef, a layer of a track
 var level_pieces: Dictionary = {} # id -> LevelPieceDef
+var map_objects: Dictionary = {} # id -> MapObjectDef
+var map_object_groups: Dictionary = {} # id -> {"count", "mod_id"}
 ## Far scenery models the client places beyond the world edge: {"path", "min_distance", "max_distance", "count_min", "count_max"}.
 var level_vista: Array[Dictionary] = []
 ## The tileable terrain and water textures of the level, from textures.json (see ModApi.level_textures):
@@ -42,6 +47,16 @@ func register_enemy(def: EnemyDef) -> void:
 	enemies[def.id] = def
 
 
+func register_enemy_attack(def: EnemyAttackDef) -> void:
+	_note_replaced("enemy attack", enemy_attacks.get(def.id), def)
+	enemy_attacks[def.id] = def
+
+
+func register_elite(def: EliteDef) -> void:
+	_note_replaced("elite", elites.get(def.id), def)
+	elites[def.id] = def
+
+
 func register_effect(def: EffectDef) -> void:
 	_note_replaced("effect", effects.get(def.id), def)
 	effects[def.id] = def
@@ -69,6 +84,11 @@ func character(id: String) -> CharacterDef:
 func _note_replaced(kind: String, old: Variant, def: Variant) -> void:
 	if old != null and old.mod_id != def.mod_id:
 		print("[content] %s %s from %s replaced by %s" % [kind, def.id, old.mod_id, def.mod_id])
+func register_map_object(def: MapObjectDef) -> void:
+	_note_replaced("map object", map_objects.get(def.id), def)
+	map_objects[def.id] = def
+
+
 func register_projectile(def: ProjectileDef) -> void:
 	_note_replaced("projectile", projectiles.get(def.id), def)
 	projectiles[def.id] = def
@@ -77,6 +97,11 @@ func register_projectile(def: ProjectileDef) -> void:
 func register_sound(def: SoundDef) -> void:
 	_note_replaced("sound", sounds.get(def.id), def)
 	sounds[def.id] = def
+
+
+func register_music(def: MusicDef) -> void:
+	_note_replaced("music", music.get(def.id), def)
+	music[def.id] = def
 
 
 ## Merges a textures description into level_textures: sets and water textures of a later call replace earlier ones.
@@ -158,7 +183,12 @@ func clear() -> void:
 	characters.clear()
 	projectiles.clear()
 	sounds.clear()
+	enemy_attacks.clear()
+	elites.clear()
+	music.clear()
 	level_pieces.clear()
+	map_objects.clear()
+	map_object_groups.clear()
 	level_scatter.clear()
 	level_vista.clear()
 	level_textures.clear()

@@ -51,7 +51,8 @@ func _on_damage_after(ctx: Dictionary) -> void:
 ```
 
 Texts are translation keys. An item `my_item` uses `ITEM_MY_ITEM_NAME`, `ITEM_MY_ITEM_DESC`,
-`ITEM_MY_ITEM_LORE`; put them into `lang/ru.json`. Its stat bonuses describe themselves (see
+`ITEM_MY_ITEM_LORE`, and `ITEM_MY_ITEM_SHORT`, the short phrase shown when it is picked up (without it, the
+first line of the description). Put them into `lang/ru.json`. Its stat bonuses describe themselves (see
 [Stats and item texts](#stats-and-item-texts)), so `DESC` only explains behaviour and may be left out.
 
 ## Build and install
@@ -61,7 +62,16 @@ godot --headless --path . --script res://tools/pack_mod.gd -- mods_src/example_s
 ```
 
 Packs go into the `mods/` folder next to the game executable (`build/mods/` when running from the project).
-Files under `overrides/` in the mod folder replace game files (`overrides/src/x.gd` → `res://src/x.gd`).
+The packer copies files as they are, and the game reads them from the pack: scripts, `lang/*.json`, icons,
+sounds and music (`.wav`, `.ogg`, `.mp3`), `.glb` models (enemies, map objects, level pieces, scatter, far
+scenery) and level textures (`.png`, `.jpg`, `.webp`). No Godot project or import is needed to make a mod.
+Godot's import does not run on these files, so what it would have done does not happen: `.import` files are not
+read, models get no levels of detail and no handling of node name suffixes such as `-col`, and textures are
+not compressed in video memory (they do get mipmaps). Each file is read once, when the game first needs it.
+
+Files under `overrides/` in the mod folder replace game files (`overrides/src/x.gd` → `res://src/x.gd`). This
+works for the game's sounds, music, textures, icons and models too, except the hero's model
+(`mods/core/models/player.glb`).
 
 Load order and disabled mods are set in the "Моды" menu and stored in `user://mods.cfg`
 (`[mods] order=[...] disabled=[...]`); `core` always loads first, the mod lower in the order wins.
@@ -85,6 +95,14 @@ from the project, or `--config=PATH`):
 }
 ```
 
+The same file may hold the server's settings, `"settings": {"max_players": 8, "friendly_fire": false,
+"max_enemies": 300}` (the command line wins over it). A mod changes them with the `server.settings` hook, and
+adds to the lobby screen with `lobby.ready`.
+
+Weapons of your own should hit what `world.melee_bodies(player, reach, half_angle)` and
+`world.shot_ray(caster, origin, dir, range).body` return (body references): enemies, and with friendly fire on
+other players. `melee_targets` and `aim_ray` see enemies only.
+
 The server does not download anything itself: put the same packs into its `mods/` folder. It refuses to
 start if a listed `server` or `both` mod is not loaded.
 
@@ -100,13 +118,20 @@ never checked. Private repositories are not supported.
 | --- | --- |
 | `api.stat({...})` | Stat: `id`, `default`, `min`, `max`, `percent`, `unit`, `flag` |
 | `api.rarity({...})` | Rarity: `id`, `color`, `weight`, `pickup_sound` |
-| `api.item({...})` | Item: `id`, `rarity`, `stats` (value per copy), `values` (numbers of its behaviour), `enemy_allowed`, `chest_allowed`, `ability` (id of the ability it grants), `hidden`, `innate` (see Movement) |
-| `api.enemy({...})` | Enemy: `id`, `health`, `speed`, `damage`, `attack_range`, `attack_cooldown`, `radius`, `height`, `cost`, `gold`, `min_difficulty`, `weight`, `color`, `control_resist`, `model` (.glb; an animated one times the attack, see `tools/blender/ANIMATION.md`); ranged: `projectile`, `preferred_range`, `spread` (degrees); flying: `fly_height`; climbing walls of any height and over other enemies (a pressing horde piles up, riders move with what they stand on): `climbs`; leaping onto ledges and onto enemies in the way, then running over their backs: `jump_height` (metres); sounds: `attack_sound`, `death_sound` |
+| `api.item({...})` | Item: `id`, `rarity`, `stats` (value per copy), `values` (numbers of its behaviour), `enemy_allowed`, `chest_allowed`, `droppable` (see Passing items), `ability` (id of the ability it grants), `enemy_attacks` (attacks an enemy carrying it uses, see Bosses), `hidden`, `innate` (see Movement) |
+| `api.enemy({...})` | Enemy: `id`, `health`, `speed`, `damage`, `attack_range`, `attack_cooldown`, `radius`, `height`, `cost`, `gold`, `min_difficulty`, `weight`, `color`, `control_resist`, `model` (.glb; an animated one times the attack, see `tools/blender/ANIMATION.md`); ranged: `projectile`, `preferred_range`, `spread` (degrees); flying: `fly_height`; climbing walls of any height and over other enemies (a pressing horde piles up, riders move with what they stand on): `climbs`; leaping onto ledges and onto enemies in the way, then running over their backs: `jump_height` (metres); sounds: `attack_sound`, `death_sound`; a boss: `boss`, see Bosses |
+| `api.enemy_attack({...})` | Telegraphed attack of an enemy, see Bosses |
+| `api.elite({...})` | Elite modifier, see [Elites](#elites) |
 | `api.projectile({...})` | Projectile, see below |
 | `api.effect({...})` | Status effect, see below |
 | `api.ability({...})` | Active ability, see below |
 | `api.character({...})` | Playable character, see below |
 | `api.sound({...})` | Sound, see below |
+| `api.music({...})` | A looping layer of a music track, see Music |
+| `api.map_object({...})` | Something on the map that can be used once, see [Map objects](#map-objects) |
+| `api.map_object_group({...})` | Map objects sharing one count: `id`, `count` |
+| `api.level_piece({...})`, `api.level_blocks(folder)` | Pieces of the level, see [Level pieces](#level-pieces) |
+| `api.level_scatter(folder)`, `api.level_textures(folder)`, `api.level_vista(folder)` | Small things on the ground, terrain and water textures, far scenery: see [level-blocks.md](level-blocks.md) |
 | `api.on(event, callable, priority)` | Hook handler; lower priority runs first |
 | `api.off(event, callable)` | Removes a handler |
 | `api.declare(event, description)` | A hook of your own for other mods to subscribe to; emit it with `Hooks.emit(event, ctx)` |
@@ -128,8 +153,8 @@ A body's stats are the stat defaults, then its own values (enemy definition), th
 item copy, then `stats.compute` handlers, then each stat's `min`/`max`. Players and enemies use the same
 stats. The base ones: `max_health`, `health_regen`, `max_mana`, `mana_regen`, `armor`, `magic_resist`,
 `evasion`, `damage_pct`, `attack_speed_pct`, `crit_chance`, `crit_mult`, `lifesteal` (from attacks),
-`spell_lifesteal` (from everything else), `move_speed`, `move_speed_pct`, `sprint`, `slide`, `jump_height`,
-`extra_jumps`, `control_resist`.
+`spell_lifesteal` (from everything else), `move_speed`, `move_speed_pct`, `sprint`, `slide`,
+`slide_duration_pct`, `slide_invulnerable`, `jump_height`, `extra_jumps`, `control_resist`.
 
 A stat is named by `STAT_<ID>`. `percent: true` shows it with `%`; `unit` puts another suffix after the
 number (a translation key such as `UNIT_PER_SECOND`, `UNIT_METRES_PER_SECOND`, `UNIT_SECONDS`, or plain
@@ -138,7 +163,8 @@ text); `flag: true` shows "yes" / "no" instead of a number and leaves the stat o
 Hold Tab in the game for the character sheet: every stat, every item with its full description for the
 copies held, every ability. Item descriptions are built from data:
 
-- each entry of `stats` becomes a line "Armor +30 (+10 per copy)";
+- each entry of `stats` becomes a line "Armor +30 (+10 per copy)" (`flag` stats are left out: say what they do in
+  `DESC`);
 - `DESC` explains behaviour, with `{name}` for each entry of `values`;
 - `LORE` follows in italics.
 
@@ -151,6 +177,8 @@ api.item({"id": "my_spikes", "rarity": "green", "values": {"chance": [10.0, 5.0,
 # Two copies read: "С шансом 15% (+5% за копию) попадание наносит ещё 8 урона."
 
 func _on_damage_after(ctx: Dictionary) -> void:
+	if ctx.proc <= 0.0:  # only real attacks: its own extra hit must not set it off again
+		return
 	var world: World = ctx.world
 	var stacks := world.ref_stacks(ctx.attacker, "my_spikes")
 	var def: ItemDef = Content.items["my_spikes"]
@@ -177,6 +205,82 @@ Barriers.amount(world, target)                       # all pools; or pass a type
 
 `damage.after` reports `absorbed` (the barriers' part); `amount` is still the whole hit. `barrier.add`
 can change or cancel a barrier before it is given.
+
+`tags` is a dictionary that travels with the hit. Set `source` to the id of the item (or of the ability it
+grants) behind your damage, so that the end screen can name the most useful item:
+
+```gdscript
+Combat.deal(world, attacker, target, 20.0, "magical", 0.0, {"source": "my_item"})
+```
+
+Damage over time carries the item given to `Effects.apply` (see [Status effects](#status-effects)) and has
+the tags `dot` and `effect`.
+
+## End screen
+
+`run.summary` runs on the server when a run ends, before the summary is sent: add lines for the whole team
+(`ctx.lines`) or for one player's card (`ctx.players[i].lines`). A line is a text, a translation key, or
+`[key, value, ...]` whose translation has `{0}`, `{1}`. Translation keys are looked up on the client, so
+they need a `both` or `client` mod. At most 6 team lines and 4 per player, 120 characters each, are shown.
+
+```gdscript
+api.on("run.summary", func(ctx: Dictionary) -> void:
+	ctx.lines.append(["MY_CHESTS", ctx.world.counters.chests])  # "MY_CHESTS": "Открыто сундуков: {0}"
+	for p: Dictionary in ctx.players:
+		p.lines.append("MY_MEDAL"))
+```
+
+## Player profile
+
+The player's local statistics (`Profile`, see the README) are client only; use these from a `client` or `both`
+mod. On a server they are empty.
+
+- `api.profile()`: a copy of the whole profile: `name`, `character`, `totals`, `best`, `characters`,
+  `items_found`, `enemies_killed`, `bosses_beaten`, `unlocks`, `mods`.
+- `api.profile_data()` / `api.set_profile_data(dict)`: your mod's own data, kept under your mod's id. JSON
+  types only (numbers come back as floats after a restart), at most 64 KiB. `set_profile_data` returns false if
+  nothing was saved: not JSON, too large, or a run of the game that saves no profile (a bot, a test).
+- Hook `profile.recorded` (`profile, run`): the profile has been credited with more of a run.
+- Hook `profile.page` (`screen, box, profile`): the statistics page is open, add your Controls to `box`.
+
+The `unlocks` section is reserved: its keys are to be namespaced ids, `"<mod id>:<name>"`. The game has no
+unlock logic, and nothing in the profile may give power in a run.
+
+```gdscript
+api.on("profile.recorded", func(ctx: Dictionary) -> void:
+	var mine: Dictionary = api.profile_data()
+	mine["best_kills"] = maxi(int(mine.get("best_kills", 0)), int(ctx.run.kills))
+	api.set_profile_data(mine))
+```
+
+## Enemies
+
+An enemy is a definition; the director starts buying it once `min_difficulty` is reached. It needs no code, and
+the name is `ENEMY_<ID>` in `lang/ru.json`. It can carry any item (see [Elites](#elites) and Bosses).
+
+```gdscript
+api.enemy({"id": "spiker", "health": 40.0, "speed": 6.0, "damage": 8.0, "attack_range": 1.8, "attack_cooldown": 1.2,
+	"radius": 0.5, "height": 1.0, "cost": 10.0, "gold": 3.0, "weight": 1.0, "min_difficulty": 1.0,
+	"color": Color(0.6, 1.0, 0.15), "attack_sound": "crawler_attack", "death_sound": "crawler_death"})
+```
+
+Without a `model` it is drawn as a plain shape of its `radius`, `height` and `color`.
+
+## Level pieces
+
+The level is assembled from pieces, and a mod adds its own with `api.level_piece` or, for a folder with a
+`blocks.json` and its models, `api.level_blocks`. The format and the rules are in
+[level-blocks.md](level-blocks.md); a mod with pieces has to be `both`, the server and the clients build the
+same level. The smallest piece is a height field:
+
+```gdscript
+var heights := PackedFloat32Array()
+heights.resize(11 * 11)  # a 1 m grid over one 10 m block; the border must stay 0
+for j in range(3, 8):
+	for i in range(3, 8):
+		heights[j * 11 + i] = 1.2  # a low mound in the middle
+api.level_piece({"id": "my_mound", "size": [1, 1], "weight": 2.0, "tags": ["terrain"], "heights": heights})
+```
 
 ## Projectiles
 
@@ -222,15 +326,17 @@ api.effect({"id": "frostbite", "color": Color(0.6, 0.9, 1.0), "duration": 4.0, "
 | `armor` | Added armor; negative breaks it |
 | `stuns` | No movement, attacks or abilities |
 | `color`, `priority` | Tint of an affected enemy; the highest priority wins |
+| `flames` | Little flames in `color` play on an affected enemy or player, whatever tints it |
 
 The name is `EFFECT_<ID>_NAME`. Apply from a hook on the server:
 
 ```gdscript
-Effects.apply(world, attacker, target, "frostbite")  # optional: duration, power, stacks
+Effects.apply(world, attacker, target, "frostbite")  # optional: duration, power, stacks, item
 Effects.stacks(world, target, "frostbite")
 ```
 
-`power` multiplies damage over time. Base effects: `burn`, `poison`, `bleed`, `slow`, `freeze`,
+`power` multiplies damage over time; `item` is the id of the item behind the effect, which the end screen
+credits with that damage. Base effects: `burn`, `poison`, `bleed`, `slow`, `freeze`,
 `stun`, `armor_break`. At most 63 effects can be registered.
 
 ## Movement
@@ -268,7 +374,13 @@ letting go of crouch runs it out along the ground. After a slide no landing star
 A jump within `HOP_WINDOW` seconds of landing (or pressed just before it) while moving and not crouched is a
 bunny hop: it adds `HOP_GAIN` m/s, up to `HOP_MAX_MULT` times the walking or sprinting speed.
 
-`motor["slide_vel"]` is the slide's velocity (zero when not sliding).
+Two stats change the slide, for any item (core's `sliding_kneepads` uses both):
+
+- `slide_duration_pct`: a slide takes that much longer to lose its speed after speeding up;
+- `slide_invulnerable` (> 0): the body is invulnerable for as long as it slides, and the next slide has to wait
+  as long as this one lasted, at least `SLIDE_REST`, so longer slides never cover more than half of the time.
+
+`motor["slide_vel"]` is the slide's velocity (zero when not sliding), `motor["slide_time"]` how long it has lasted.
 
 ## Abilities
 
@@ -349,14 +461,29 @@ Weapons aim the same way; for melee there is `world.melee_targets(player, reach,
 `world.after(seconds, callable)` runs something later in match time (it waits while paused), e.g. when
 an animation lets a projectile go.
 
+### Lag compensation
+
+A player aims at enemies as their client draws them, a little in the past. `aim_ray` and `melee_targets`
+rewind enemies to what that player saw (at most 250 ms), so hit checks work at any ordinary ping with nothing
+for a mod to do:
+
+- in `use`, in `ability.used` and in a `world.after` scheduled from them, `aim_ray` uses the caster's view;
+- anywhere else (a timer of your own, a hook on something else) pass the player:
+  `world.aim_ray(origin, dir, range, {"kind": "player", "id": peer})`, or nothing is rewound;
+- `melee_targets(player, ...)` always uses that player's view.
+
+Only the choice of who was hit looks into the past: damage, death and effects apply to the enemy as it is
+now, and `ref_pos`, `enemies.nearest` (chain lightning, splashes) and projectiles use present positions.
+
 ## Sounds
 
 A sound is one or more files; each time it plays, one of them is picked at random, with a little random
-pitch and volume. Files are relative to the mod's folder; WAV for short sounds, OGG for long ones.
+pitch and volume. Files are relative to the mod's folder; WAV for short sounds, OGG for long ones (MP3 works
+too). A file that doesn't exist is reported as "no file" when the mod loads, one that cannot be read as
+"cannot load" when it is first played.
 
 ```gdscript
 api.sound({"id": "spike_hit", "files": ["sounds/spike_01.wav", "sounds/spike_02.wav"], "volume_db": -4.0})
-api.enemy({"id": "spiker", ..., "attack_sound": "spike_hit", "death_sound": "crawler_death"})
 ```
 
 | Field | Meaning |
@@ -382,7 +509,8 @@ again replaces that sound everywhere:
 | `player_died`, `ally_died`, `player_revived` | The local player / another player dies; a player comes back |
 | `hud_message` | A message for the local player (not enough gold) |
 | `chain_arc` | Lightning between enemies |
-| `chest_open` | A chest opens, where it stands |
+| `chest_open` | A chest opens, where it stands (the core chests' `sound`) |
+| `item_drop` | An item is dropped, where it lands |
 | `run_won`, `run_lost`, `pause` | End of the run; the match pauses or resumes |
 | `step`, `land` | The local player's footsteps and landings |
 | `amb_planet`, `amb_pillar` | Ambience loops: the level, the glowing crystals |
@@ -397,6 +525,39 @@ var hum := Sfx.loop("amb_pillar", node) # loops until freed; positional under a 
 ```
 
 A control with the meta `silent` (`button.set_meta("silent", true)` before adding it) gets no menu sounds.
+
+## Music
+
+A music definition is one looping layer of a track. Layers with the same `track` play together, in step,
+so give them one tempo and length; how much is going on decides which are heard. The game plays the tracks
+`menu`, `run` and `boss` (docs/sounds.md, Music, lists the base layers and what raises the intensity).
+
+```gdscript
+# A new layer for the run, heard when a lot is going on:
+api.music({"id": "my_choir", "track": "run", "file": "sounds/choir.ogg", "bpm": 120, "beats": 64, "intensity": 0.8})
+# Another loop for the base game's drums:
+api.music({"id": "music_layer_perc", "track": "run", "file": "sounds/drums.ogg", "bpm": 120, "beats": 64, "intensity": 0.65})
+# Without the base game's arpeggio layer:
+api.music({"id": "music_layer_rhythm", "file": ""})
+```
+
+| Field | What |
+| --- | --- |
+| `id` | Registering an id again replaces that layer, a new id adds one |
+| `track` | `menu`, `run` (default) or `boss` |
+| `file` | OGG or WAV, relative to the mod's folder; `""` removes the layer |
+| `intensity` | 0..1: heard from this much going on; 0 (default) always |
+| `volume_db` | Its volume (the base layers use -6) |
+| `bpm`, `beats` | Tempo and length of the loop (default 120; 0 beats: from the file) |
+
+To replace a whole track, replace or remove each of its layers. A client hook, `music.update`, can change
+which track plays and how intense it is (a track of your own name plays when a hook asks for it):
+
+```gdscript
+api.on("music.update", func(ctx: Dictionary) -> void:
+	if ctx.track == "run" and ctx.world.run_time < 30.0:
+		ctx.intensity = 0.0)
+```
 
 ## Characters
 
@@ -426,6 +587,154 @@ Texts: `CHARACTER_<ID>_NAME`, `CHARACTER_<ID>_DESC`. The character selection sho
 on an ability says what its "show" button makes the hero do: `"attack"` (the default for an attack), `"heavy"`,
 `"cast"` or `""` (no button).
 
+## Map objects
+
+Chests, barrels and crates are map objects (`_register_map_objects` in core): the server places them when a
+run starts, a player uses one with the interact key, once.
+
+```gdscript
+api.map_object({"id": "my_urn", "count": 10, "gold": 8.0, "breakable": true, "remove_on_use": true,
+	"model": "models/urn.glb", "color": Color(0.4, 0.3, 0.2), "sound": "crate_break"})
+# Another kind of chest, rolled among the base game's 36:
+api.map_object({"id": "my_chest", "group": "chest", "weight": 10.0, "cost": 60.0, "rarity": "red",
+	"model": "models/my_chest.glb", "placement": "high", "mark": "chest", "rarities": {"red": 100.0}})
+```
+
+| Field | Meaning |
+| --- | --- |
+| `count` | How many on the map. Members of a group use the group's count instead |
+| `group`, `weight` | Objects of one group share its count and are rolled by weight (core: group `chest`) |
+| `placement` | `"ground"` (default), `"high"` (on a prop the default jump can reach: platforms, stair steps, tower floors), `"mixed"` (`high_share` of them high, the rest on the ground), or `func(level, rng) -> Variant` (a `Vector3`, or `null` to leave it out) |
+| `cost` | Price at difficulty 1; grows as `difficulty^1.25` |
+| `gold` | Currency it gives at difficulty 1, growing the same way, shared between the living players |
+| `rarities`, `roll_tier` | Rarity weights of the item it gives, and the `tier` that `chest.roll` handlers see (default: the id; core chests: `small`, `large`, `rare`) |
+| `on_use` | `func(world, player, object)`, server only, for anything else it does |
+| `breakable`, `hit_radius` | Also used by hitting it: any blow through `world.melee_targets`, or `world.objects.strike_ray(player, from, to)` |
+| `remove_on_use` | Gone once used; otherwise it stays with its glow off |
+| `model`, `scale`, `color`, `rarity`, `glow` | A .glb with `body` and `neon` surfaces; `color` paints the body, the neon takes the colour of `rarity`, or `glow` without one. Without a model: a box |
+| `look` | `func(def) -> Node3D`, a look of your own (client) |
+| `mark` | On the minimap: `"chest"`, `"dot"` (default) or `""` |
+| `sound` | Played where it is used |
+
+The name is `OBJECT_<ID>_NAME`. Map objects need a `both` mod. The hooks `object.spawn`, `object.use` (price,
+gold and rarities can be changed, or the use cancelled) and `object.used` run on the server for every object,
+and `chest.roll` for every object that gives an item. `world.objects.add(id, position)` places one by hand.
+
+## Passing items
+
+On the character sheet (Tab) the mouse wheel selects an item and G (`drop_item`) drops one copy. It lies in the
+world in its rarity's colour, and anybody takes it with the interact key. Innate and hidden items, the weapons
+a character starts with and items with `"droppable": false` stay with their owner; `item.drop` can cancel a
+drop. A taken item fires `item.taken`, not `item.picked`, brings no health and no ready ability charges, so
+handlers of `item.picked` can't be fed by passing one item back and forth. At most 48 items lie around.
+
+## Elites
+
+An elite is an ordinary enemy body with a modifier: items of its own, more health and reward, a colour. What it
+*does* is all in the items, so anything an item can do can make an elite. `mods/core/elites.gd` is the example:
+"fiery" (its attacks set alight), "shielded" (a barrier every 8 s) and "fast".
+
+```gdscript
+# An item only elites carry: not in chests, not in the director's ordinary roll.
+api.item({"id": "thorn_hide", "rarity": "yellow", "chest_allowed": false, "enemy_allowed": false,
+	"stats": {"armor": 30.0}})
+api.elite({"id": "armored", "items": {"thorn_hide": 1}, "color": Color(0.7, 0.45, 1.0),
+	"cost_mult": 2.5, "weight": 1.0, "min_difficulty": 2.0, "health_mult": 2.0, "gold_mult": 2.5,
+	"control_resist": 30.0, "scale": 1.2})
+# lang/ru.json: "ELITE_ARMORED_NAME": "Панцирник"
+```
+
+| Key | Meaning |
+| --- | --- |
+| `items` | item id → copies, on top of what the director rolls for the enemy |
+| `color` | Outline, glow and name. Keep away from bright red, which means danger |
+| `cost_mult` | The director pays the enemy's `cost` times this |
+| `weight`, `min_difficulty` | Which elite is picked, and from what difficulty (`weight` 0: never by the director) |
+| `health_mult`, `gold_mult` | Health and the gold it pays |
+| `control_resist` | Added to the enemy's, percent |
+| `scale` | How much bigger it is drawn; hits and movement are unchanged |
+
+The director makes a share of its enemies elite, from none at difficulty 1 by 10% a point up to 30%, and saves
+up for the price. `director.spawn` sees the choice (`elite`) and may change it. Bosses are never elite.
+`world.enemies.spawn(id, position, items, hp_mult, elite_id)` places one by hand, and `--test-elite=fiery` makes
+every enemy that elite. Players see the colour, the size and, aiming at one, its name; the end screen names it
+and its items. A mod with elites has to be `both` (the client draws them), and there is room for 31.
+
+The stat `barrier_pulse_pct` (share of maximum health as a barrier, 4 s every 8 s) works for any body.
+Give `"enemy_allowed": false` to an item that does nothing for an enemy (an extra jump, mana, sliding, an
+ability to press), or the director hands it out to no effect.
+
+## Bosses and finales
+
+In the middle of the level's target site stands the boss point. A player next to it presses "interact", the boss
+arrives, and killing it wins the run. Everything about it is data and hooks; `mods/core/boss.gd` is the full
+example.
+
+A boss is an enemy with a `boss` dictionary. The director never rolls it; the point picks one of the registered
+bosses (`boss.activate` can choose).
+
+```gdscript
+api.enemy_attack({"id": "frost_ring", "shape": "circle", "radius": 10.0, "height": 0.8, "damage": 25.0,
+	"windup": 1.5, "cooldown": 9.0, "warn_sound": "boss_warning", "hit_sound": "boss_slam"})
+api.item({"id": "frost_heart", "enemy_attacks": ["frost_ring"], "chest_allowed": false, "enemy_allowed": false})
+api.enemy({"id": "frost_queen", "health": 2500.0, "radius": 1.5, "height": 4.0, "weight": 0.0,
+	"control_resist": 80.0, "model": "models/queen.glb", "boss": {
+		"phases": [
+			{"below": 1.0, "items": {"frost_heart": 1}, "name_key": "PHASE_COLD"},
+			{"below": 0.4, "items": {"guardian_eye": 1}, "name_key": "PHASE_EYE"},  # the guardian's beams
+		],
+		"health_per_player": 0.8,      # share of health added per further player
+		"health_per_difficulty": 0.5,  # and per point of difficulty above 1
+		"arrival": "frost_ring",       # the blow it arrives with; its windup is the arrival time
+		"director_rate": 0.25,         # the director's pace during the fight
+		"finale": "victory",           # passed to "finale.start"
+	}})
+```
+
+**Phases are items.** Under `below` (share of health left) the boss gains that phase's items: their stats apply
+and their `enemy_attacks` join its attacks. Any enemy given such an item attacks the same way, so a mod can put
+a boss's attack on a golem (`--test-enemy-item=guardian_eye` to try).
+
+**Attacks** are telegraphed in the danger colour, warn with `warn_sound` and land `windup` seconds later; the
+server decides who is still inside. `shape`:
+
+| Shape | What it does | Keys besides `damage`, `damage_type`, `windup`, `cooldown`, `recover`, `min_range`, `max_range` |
+| --- | --- | --- |
+| `circle` | Round the enemy, or under each player with `"at": "players"` (up to `count`) | `radius`, `height` (> 0: can be jumped over), `at`, `count` |
+| `cone` | In front, towards the nearest player | `reach`, `angle` (half angle) |
+| `leap` | A circle where the nearest player stands; the enemy jumps there | `radius` |
+| `beams` | Beams turning round the enemy for `duration` seconds, to be jumped over | `count`, `length`, `width`, `spin` (°/s), `beam_height`, `duration` |
+| `summon` | Enemies appear round it | `summon` (id → number for one player), `per_player` |
+
+**Animations.** `"anim": "slam"` on an attack plays the caster's own clips of that name: `slam` (windup and
+recovery, a socket marking the strike), for beams also `slam_loop` and `slam_end`. It works for any enemy
+whose model is animated; a model without them plays its `attack` clip. The boss's `arrival` attack is seen
+during its telegraph the same way, and a boss model with `roar` and `death` clips bellows on a new phase and
+stays lying when killed. See `tools/blender/ANIMATION.md`.
+
+**Finales.** When the boss dies, `finale.start` runs; unless a handler cancels it, the run is won. To stage an
+ending of your own, cancel it and call `world.finish_run(true)` when it is over:
+
+```gdscript
+api.on("finale.start", func(ctx: Dictionary) -> void:
+	ctx.cancel = true
+	var world: World = ctx.world
+	world.after(20.0, world.finish_run.bind(true)))  # survive 20 more seconds
+```
+
+## Enemy movement
+
+An enemy's definition decides how it gets to players; nothing else needs setting:
+
+- `climbs: true` — goes up walls; its path leads over walls up to 6 m and round taller ones.
+- `fly_height > 0` — flies over what is in the way, with no path.
+- neither — walks: up ledges of 0.7 m (or its `jump_height`), down any drop. With `radius` 0.8 or more it
+  keeps one metre clear of walls, with 1.6 or more two, so it does not try gaps it can't use.
+
+The paths are fields shared by all enemies of a kind of body and all players standing together (`SwarmNav`,
+`src/server/swarm_nav.gd`), followed only while the straight way is blocked. Bosses use them too. When the
+server's ticks run over budget, the hook `server.load` says how much it eases off (`LoadControl.LEVELS`).
+
 ## Hooks
 
 These run on the server (client hooks are further down). Handlers receive one dictionary and may change it; `ctx.cancel = true` stops `.before` events.
@@ -438,28 +747,52 @@ health_fraction)` brings the player `target` back with that share of its health 
 is over, and emits `player.revived`. The run ends when the last living player dies, after the `player.died`
 handlers, so one of them can still revive.
 
+`player.spectating` tells when a player starts to watch. Someone who joins a run late spectates the same way
+(no body, `Player.waiting` is true) and `revive_player` brings them in too. Spectators are not counted as
+players by the director. The `players` of `difficulty.compute`, and boss health and summons, count everyone
+taking part in the run, dead ones included, but not late joiners who only watch; its `value` never falls
+during a run unless a handler lowers it.
+
 <!-- hooks:begin -->
 | Event | Context |
 | --- | --- |
+| `server.settings` | `max_players, friendly_fire, max_enemies` (all mutable): at the server's start and after every change by the host |
 | `damage.before` | `world, attacker, target, amount, type ("physical"/"magical"/"pure"), proc, tags, crits, cancel` |
 | `damage.after` | same, plus `killed`, `evaded`, `absorbed` (taken by barriers); `amount` is final, barriers' part included |
-| `enemy.spawned` | `world, enemy (slot), def_id, items` |
-| `enemy.killed` | `world, attacker, enemy, def_id, tags, position` |
+| `enemy.spawned` | `world, enemy (slot), def_id, items, elite` (id, empty for an ordinary one) |
+| `enemy.killed` | `world, attacker, enemy, def_id, tags, position, elite` (id or empty) |
 | `player.died` | `world, player, attacker` |
 | `player.revived` | `world, player, by` (the reviver, may be `none`) |
+| `player.spectating` | `world, player, reason` ("died", "joined": too late into the run, "rejoined": came back dead): the player starts to watch; not emitted when the death ends the run |
 | `item.picked` | `world, player, item, count` |
 | `ability.used` | `world, caster, ability` (id), `stacks`; after its `use`, aim: `world.ref_aim(caster)` |
 | `stats.compute` | `stats` (mutable), `base`, `items` |
 | `difficulty.compute` | `world, time, players, value` |
 | `director.rate` | `world, rate` |
-| `director.spawn` | `world, enemy, position, items, hp_mult, cancel` |
+| `server.load` | `level, spawn_scale, far, lod_every` (the last three mutable): the server's ticks run over budget (or no longer do) and it changes how much it eases off (see LoadControl.LEVELS) |
+| `director.spawn` | `world, enemy, elite, position, items, hp_mult, cancel`: `elite` is the chosen EliteDef id (empty: ordinary); change it to change the choice (the price is already paid), its items and health come on top of `items` and `hp_mult` |
 | `chest.roll` | `world, tier, rarities` (weights), `item` (set to force) |
-| `effect.apply` | `world, source, target, effect, duration, power, stacks, cancel` |
+| `object.spawn` | `world, def_id, position, cancel`: a map object is about to be placed; change `def_id` or `position` |
+| `object.use` | `world, player, id, def_id, position, cost, gold, rarities, cancel`: a player uses a map object; `cost`, `gold` and `rarities` are mutable |
+| `object.used` | same, plus `item` (the id it gave, may be empty) |
+| `item.drop` | `world, player, item, cancel`: a player is about to drop one copy |
+| `item.dropped` | `world, player, item, position` |
+| `item.taken` | `world, player, item`: a dropped item was picked up (not `item.picked`, which is for new items) |
+| `effect.apply` | `world, source, target, effect, duration, power, stacks, item` (the item behind it, may be empty), `cancel` |
 | `effect.tick` | `world, target, effect, stacks, damage, cancel` (damage over time) |
 | `effect.expire` | `world, target, effect`; not emitted when the body dies |
+| `run.summary` | `world, won, lines` (for the team), `players` (`name, peer_id` (0: left), `lines`): add lines to the end screen; a line is a text or translation key, or `[key, values...]` for `{0}`, `{1}` |
 | `barrier.add` | `world, target, type ("physical"/"magical"/"any"), amount, duration, cancel` |
 | `level.rules` | `rules`: the level's generation rules (see LevelGenerator.DEFAULT_RULES), change them before the level is built; emitted on the server and on every client, so the mod has to be `both` |
 | `projectile.hit` | `world, projectile` (id), `owner, target` (body or `{kind: "none"}` for the ground), `position, damage, splash, cancel` |
+| `boss.activate` | `world, player, def_id, position, cancel`: a player activated the boss point; change `def_id` to bring another boss |
+| `boss.spawned` | `world, enemy (slot), def_id` |
+| `boss.phase` | `world, enemy, def_id, phase` (1 = the first), `items` (mutable: what the phase gives) |
+| `boss.killed` | `world, enemy, def_id` |
+| `finale.start` | `world, finale` (the boss's, default `victory`), `def_id, cancel`: cancel to stage your own ending, and end the run yourself with `world.finish_run(true)` |
+| `enemy.telegraph` | `world, enemy` (slot, -1 for none), `attack` (id), `telegraph` (mutable: what the players are shown and what will be hit), `cancel` |
+| `enemy.strike` | `world, enemy, attack, telegraph, cancel`: a telegraphed attack lands |
+| `run.ended` | `world, won, time` (seconds) |
 <!-- hooks:end -->
 
 `proc > 0` marks a real attack (can crit and trigger on-hit items). Deal extra damage from item effects with
@@ -475,7 +808,11 @@ mods.
 | --- | --- |
 | `menu.ready` | `menu, box` (the main menu's column of buttons: add your own) |
 | `hud.ready` | `world, hud` (a CanvasLayer: add your own Controls) |
+| `lobby.ready` | `screen, box` (the lobby's column of server settings and mods: add your own) |
 | `client.event` | `world, kind, args, cancel`: an event from the server, see below; `cancel` skips the game's own effect |
+| `music.update` | `world` (null in the menu), `track, intensity` (0..1): both may be changed; every frame |
+| `profile.recorded` | `profile` (a copy), `run` (the record just credited): the local profile changed at a run's end or on leaving one |
+| `profile.page` | `screen, box, profile` (a copy): the statistics page; add your own Controls to `box` |
 <!-- client-hooks:end -->
 
 `client.event` gets everything the server shows players, as `kind` and `args`. Events are sent unreliably
@@ -485,7 +822,7 @@ and may be lost, so use them for effects, not for game state.
 | --- | --- |
 | `dmg` | position, amount, crits, attacker's peer id (0: not a player), enemy slot (-1: a player was hit), damage type or `"dot"`, peer id of the player hit (0: an enemy) |
 | `evade` | position |
-| `kill` | position of the enemy, enemy id |
+| `kill` | position of the enemy, enemy id, killer's peer id (0: not a player) |
 | `died` | player name |
 | `pickup` | peer id, item id |
 | `shot` | peer id, from, to (every player's shots, the local player's too) |
@@ -494,7 +831,7 @@ and may be lost, so use them for effects, not for game state.
 | `ability` | peer id, ability index, position |
 | `arcs` | from, ends (lightning) |
 | `fx` | name, position |
-| `efx` | effect tints of enemies |
+| `efx` | effect tints of enemies: records, from slot, to slot (the range they replace); in a record's last byte 0x80 means the enemy burns |
 
 A `both` mod can send its own: `world.push_event(["my_mod_boom", position])` on the server reaches
 `client.event` with `kind == "my_mod_boom"`.
@@ -533,9 +870,17 @@ The tables are generated from the `Hooks.declare(...)` calls (`src/shared/hook_l
 
 ## Player settings
 
-Client code can follow the player's settings in `Settings.values`: `damage_numbers`, `hit_flash` and
-`camera_shake` are booleans, `effects_intensity` goes from 0 to 1 (skip a decorative effect when
+Client code can follow the player's settings in `Settings.values`: `damage_numbers`, `hit_marker`,
+`hit_flash` and `camera_shake` are booleans, `effects_intensity` goes from 0 to 1 (skip a decorative effect when
 `randf() >= intensity`). Play sounds through `Sfx` (see Sounds): they go to the `SFX` or `Music` bus, so the
 volume sliders reach them.
+
+Graphics settings (`grass_density`, `scatter_density`, `detail_distance`, `far_scenery`, `bloom`, ...) apply to a
+mod's scatter and vista models as to the core ones; nothing to do in the mod. A mod that draws its own
+particles can scale their number with `Graphics.particles(count)`. A mod's own decorative effect can join the
+thinning of crowded fights with `EffectLoad.roll([position], Settings.values.effects_intensity)` (true: show
+it) and `EffectLoad.shine([position])` (0.5 to 1); effects near the watched player always pass. Never use them
+for a danger warning. A shader that reads the depth or screen texture must also work in the Mobile renderer
+(no normal and roughness texture there).
 
 Abilities need nothing: each one is listed on the settings page, with its key, once the player has met it.

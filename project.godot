@@ -12,6 +12,7 @@ config_version=5
 
 config/name="Direction Down"
 run/main_scene="res://src/main.tscn"
+config/project_settings_override="user://override.cfg"
 config/features=PackedStringArray("4.8", "Forward Plus")
 config/icon="res://icon.svg"
 
@@ -22,11 +23,16 @@ Hooks="*res://src/autoload/hooks.gd"
 Content="*res://src/autoload/content.gd"
 Mods="*res://src/autoload/mods.gd"
 Sfx="*res://src/autoload/sfx.gd"
+Music="*res://src/autoload/music.gd"
 
 [display]
 
 window/stretch/mode="canvas_items"
 window/stretch/aspect="expand"
+
+[editor_plugins]
+
+enabled=PackedStringArray("res://addons/export_raw_files/plugin.cfg")
 
 [gui]
 
@@ -45,3 +51,4 @@ common/physics_ticks_per_second=60
 
 rendering_device/driver.windows="d3d12"
 lights_and_shadows/multi_bounce_occlusion/enabled=true
+textures/vram_compression/import_etc2_astc=true

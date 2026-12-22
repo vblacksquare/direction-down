@@ -13,6 +13,7 @@ func _ready() -> void:
 func _refresh() -> void:
 	Modal.clear(body)
 	add_text(tr("MODS_HINT"))
+	add_text(tr("MODS_TRUST"), HudStyle.GOLD)
 	for i in Mods.discovered.size():
 		body.add_child(_row(i))
 	var conflicts := Mods.file_conflicts()

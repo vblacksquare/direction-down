@@ -65,12 +65,12 @@ static func _build_terrain() -> Dictionary:
 			return {}
 		var key: String = entry.albedo
 		if not cache.has(key):
-			var a := _load_image(entry.albedo)
+			var a := ModFiles.image(entry.albedo)
 			if a == null:
 				push_warning("[level] no terrain texture %s, the terrain keeps its vertex colours" % entry.albedo)
 				return {}
-			var n := _load_image(entry.normal) if entry.normal != "" else null
-			var o := _load_image(entry.orm) if entry.orm != "" else null
+			var n := _optional(entry.normal)
+			var o := _optional(entry.orm)
 			cache[key] = [_prepare(a, Image.FORMAT_RGBA8), _flat_normal() if n == null else _prepare(n, Image.FORMAT_RG8),
 				_default_orm() if o == null else _prepare(o, Image.FORMAT_RG8)]
 		var made: Array = cache[key]
@@ -108,32 +108,24 @@ static func _build_water() -> Dictionary:
 	for pair: Array in [["normal_large", "tile_large"], ["normal_small", "tile_small"], ["foam", "tile_foam"]]:
 		if not waters.has(pair[0]):
 			continue
-		var tex := _load_texture(waters[pair[0]].file)
-		if tex:
-			out[pair[0]] = tex
-			out[pair[1]] = float(waters[pair[0]].tile)
+		var file: String = waters[pair[0]].file
+		var tex := ModFiles.texture(file)
+		if tex == null:
+			push_warning("[level] no water texture %s" % file)
+			continue
+		out[pair[0]] = tex
+		out[pair[1]] = float(waters[pair[0]].tile)
 	return out
 
 
-static func _load_texture(path: String) -> Texture2D:
-	if ResourceLoader.exists(path):
-		return load(path) as Texture2D
-	var img := _load_image(path)
-	return ImageTexture.create_from_image(img) if img else null
-
-
-## The pixels of an imported picture or a plain image file; null when there is neither.
-static func _load_image(path: String) -> Image:
-	if ResourceLoader.exists(path):
-		var tex := load(path) as Texture2D
-		if tex:
-			var img := tex.get_image()
-			if img and img.is_compressed():
-				img.decompress()
-			return img
-	if FileAccess.file_exists(path):
-		return Image.load_from_file(path)
-	return null
+## A set's normal or ORM picture, null when the set names none or it cannot be loaded.
+static func _optional(path: String) -> Image:
+	if path == "":
+		return null
+	var img := ModFiles.image(path)
+	if img == null:
+		push_warning("[level] no terrain texture %s" % path)
+	return img
 
 
 ## A copy at the layer size in `format`, with mipmaps.

@@ -1,0 +1,173 @@
+class_name Pickups
+extends RefCounted
+## Items lying in the world: a player drops one copy from the character sheet and anybody may take it.
+## The server owns them; a client holds the same list, with a node each.
+
+## Most lying around at once: a drop past that is refused, so nobody can flood the network.
+const MAX_COUNT := 48
+## Seconds of match time between two drops of one player.
+const DROP_COOLDOWN := 0.25
+## How far ahead of the player a drop lands.
+const DROP_DISTANCE := 1.6
+## Drops keep this far apart where there is room.
+const SPACING := 0.6
+const DIRECTIONS := [0.0, 40.0, -40.0, 80.0, -80.0, 130.0, -130.0, 180.0]
+
+var world: World
+var list: Dictionary = {}  # id -> {id, item, pos, node (clients with visuals)}
+var _next_id := 0
+var _last_drop: Dictionary = {}  # peer id -> run time
+
+
+func _init(p_world: World) -> void:
+	world = p_world
+
+
+## Innate and hidden items and the weapons a character starts with stay with their owner.
+static func can_drop(character_id: String, item_id: String) -> bool:
+	var def: ItemDef = Content.items.get(item_id)
+	if def == null or def.hidden or def.innate or not def.droppable:
+		return false
+	var character := Content.character(character_id)
+	return not (character and character.items.has(item_id) and def.ability != "")
+
+
+## The nearest pickup within max_dist, or {}.
+func nearest(pos: Vector3, max_dist: float = MapObjects.RANGE) -> Dictionary:
+	var best: Dictionary = {}
+	var best_d2 := max_dist * max_dist
+	for p: Dictionary in list.values():
+		var d2 := pos.distance_squared_to(p.pos)
+		if d2 < best_d2:
+			best_d2 = d2
+			best = p
+	return best
+
+
+# --- Server ------------------------------------------------------------------
+
+func pack() -> Array:
+	var out: Array = []
+	for p: Dictionary in list.values():
+		out.append([p.id, p.item, p.pos])
+	return out
+
+
+func clear() -> void:
+	list.clear()
+	_last_drop.clear()
+
+
+func drop(p: Player, item_id: String) -> bool:
+	if p == null or not p.alive or world.paused or world.run_over:
+		return false
+	if int(p.items.get(item_id, 0)) < 1 or not can_drop(p.character, item_id):
+		return false
+	if world.run_time - float(_last_drop.get(p.peer_id, -DROP_COOLDOWN)) < DROP_COOLDOWN:
+		return false
+	if list.size() >= MAX_COUNT:
+		world.push_event(["msg", p.peer_id, "HUD_TOO_MANY_PICKUPS"])
+		return false
+	var me := {"kind": "player", "id": p.peer_id}
+	var ctx := {"world": world, "player": me, "item": item_id, "cancel": false}
+	Hooks.emit("item.drop", ctx)
+	if ctx.cancel:
+		return false
+	_last_drop[p.peer_id] = world.run_time
+	var health := p.hp
+	p.items[item_id] = int(p.items[item_id]) - 1
+	if p.items[item_id] <= 0:
+		p.items.erase(item_id)
+	p.recompute_stats()
+	# Parting with an item never heals or hurts more than the new maximum asks.
+	p.hp = minf(health, p.stats["max_health"])
+	_send_items(p)
+	var entry := {"id": _next_id, "item": item_id, "pos": _landing(p)}
+	_next_id += 1
+	list[entry.id] = entry
+	for rp: int in world.ready_peers:
+		world._s_pickup_added.rpc_id(rp, entry.id, entry.item, entry.pos)
+	world.counters.drops += 1
+	print("[server] %s dropped %s" % [p.player_name, item_id])
+	Hooks.emit("item.dropped", {"world": world, "player": me, "item": item_id, "position": entry.pos})
+	return true
+
+
+## Gone from the world before anybody else can reach for it: one item, one taker.
+func take(p: Player, entry: Dictionary) -> bool:
+	if not list.has(entry.id):
+		return false
+	list.erase(entry.id)
+	for rp: int in world.ready_peers:
+		world._s_pickup_removed.rpc_id(rp, entry.id)
+	var item_id: String = entry.item
+	var health := p.hp
+	var before := p.ability_state.duplicate(true)
+	p.items[item_id] = int(p.items.get(item_id, 0)) + 1
+	p.recompute_stats()
+	# A passed item brings no health and no ready charges, or passing it back and forth would refill both.
+	p.hp = minf(health, p.stats["max_health"])
+	for id: String in p.ability_state:
+		var state: Array = p.ability_state[id]
+		var had := int(before[id][0]) if before.has(id) else 0
+		if state[0] > had:
+			state[0] = had
+			if state[1] <= 0.0:
+				state[1] = (Content.abilities[id] as AbilityDef).cooldown
+	_send_items(p)
+	world.push_event(["pickup", p.peer_id, item_id])
+	world.counters.takes += 1
+	print("[server] %s took %s" % [p.player_name, item_id])
+	Hooks.emit("item.taken", {"world": world, "player": {"kind": "player", "id": p.peer_id}, "item": item_id})
+	return true
+
+
+func _send_items(p: Player) -> void:
+	for rp: int in world.ready_peers:
+		world._s_player_items.rpc_id(rp, p.peer_id, p.items)
+
+
+## A spot in front of the player, on this side of any wall, on the ground, clear of other pickups.
+func _landing(p: Player) -> Vector3:
+	var space := world.get_world_3d().direct_space_state
+	var from := p.position + Vector3(0.0, 1.0, 0.0)
+	var spot := p.position
+	for angle: float in DIRECTIONS:
+		var dir := PlayerMotor.aim_dir(p.yaw + deg_to_rad(angle), 0.0)
+		var to := from + dir * DROP_DISTANCE
+		var wall := space.intersect_ray(PhysicsRayQueryParameters3D.create(from, to, 1))
+		if not wall.is_empty():
+			to = (wall.position as Vector3) - dir * 0.3
+		var floor_hit := space.intersect_ray(PhysicsRayQueryParameters3D.create(to, to + Vector3.DOWN * 40.0, 1))
+		spot = floor_hit.position if not floor_hit.is_empty() else Vector3(to.x, p.position.y, to.z)
+		if nearest(spot, SPACING).is_empty():
+			break
+	return spot
+
+
+# --- Client ------------------------------------------------------------------
+
+func apply(entries: Array, visuals: bool) -> void:
+	for id: int in list.keys():
+		remove(id)
+	for e: Array in entries:
+		add(e[0], e[1], e[2], visuals)
+
+
+func add(id: int, item_id: String, pos: Vector3, visuals: bool) -> void:
+	remove(id)
+	var entry := {"id": id, "item": item_id, "pos": pos}
+	if visuals and Content.items.has(item_id):
+		var node := PickupView.new()
+		node.setup(world, Content.items[item_id])
+		world.add_child(node)
+		node.position = pos
+		entry["node"] = node
+	list[id] = entry
+
+
+func remove(id: int) -> void:
+	var entry: Dictionary = list.get(id, {})
+	if entry.has("node"):
+		entry.node.queue_free()
+	list.erase(id)
