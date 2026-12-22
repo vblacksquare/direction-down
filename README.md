@@ -100,7 +100,8 @@ the player whose game started the local server, proven by a secret the game hand
 environment variable), not by name or order of joining. A host whose game crashes is the host again: the game
 keeps a record of its server in `user://local_server/` (readable by its owner only), and after a restart
 "Играть" finds that server still running and joins it with the secret instead of starting a new one. With
-nobody else connected the server waits 30 s before it exits, after which "Играть" starts a new one.
+nobody else connected the server waits 10 minutes for a game lost in a run before it exits, after which
+"Играть" starts a new one.
 A dedicated server has no host: it takes them from `server.cfg` and its arguments, which win:
 
 ```json
@@ -112,7 +113,8 @@ average. Over it, the server eases off a level at a time: the director spawns le
 less often; with room again, both come back. Only the server's start sets it, not the lobby.
 
 The local server listens on every network interface, so friends in the same network connect to the address the
-lobby shows (the system firewall may ask once). It exits after 30 s with nobody connected.
+lobby shows (the system firewall may ask once). It exits after 30 s with nobody connected, or after 10 minutes
+if the last player of a run was lost without a goodbye (a crash, a dead connection) and may come back.
 
 A server with nobody in the match stands still: the run clock and difficulty wait for a player. A player who
 connects while a run is on goes straight into it, or watches if the run is over a minute old.

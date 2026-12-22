@@ -16,6 +16,8 @@ const LOCAL_PORT_FIRST := 27100
 const LOCAL_PORT_LAST := 27999
 ## How the game hands its local server the host's secret. Not an argument: those are visible to other users.
 const HOST_SECRET_ENV := "DD_HOST_SECRET"
+## The longest a leaving game waits for its goodbye to reach the server.
+const GOODBYE_MSEC := 300
 
 signal welcomed(info: Dictionary)
 ## details is filled for REJECT_MODS: {"required": ["id@version"], "modpack": [entry]}.
@@ -39,6 +41,11 @@ var server_info: Dictionary = {}
 var player_limit := 0
 ## Server only: peer id -> player name, for peers that passed the handshake.
 var accepted_peers: Dictionary = {}
+## Server only, while peer_left is emitted: that player said goodbye. False: its game crashed or the line
+## went dead.
+var left_on_purpose := false
+## Server only: peers that said goodbye and are still connected.
+var _leaving: Dictionary = {}
 
 
 func _ready() -> void:
@@ -83,9 +90,31 @@ func connect_to(host: String, port: int) -> Error:
 
 
 func disconnect_from_server() -> void:
+	_say_goodbye()
 	if multiplayer.multiplayer_peer:
 		multiplayer.multiplayer_peer.close()
 	multiplayer.multiplayer_peer = null
+
+
+## Tells the server that the connection about to close is closed on purpose.
+func _say_goodbye() -> void:
+	var peer := multiplayer.multiplayer_peer as ENetMultiplayerPeer
+	if peer == null or multiplayer.is_server() \
+			or peer.get_connection_status() != MultiplayerPeer.CONNECTION_CONNECTED:
+		return
+	_tell_goodbye.rpc_id(1)
+	# Closing at once would lose it: ENet drops what it has not handed over once the disconnect is in. So
+	# disconnect after it has arrived, and serve the connection until then, not for long.
+	var server := peer.get_peer(1)
+	server.peer_disconnect_later()
+	var deadline := Time.get_ticks_msec() + GOODBYE_MSEC
+	while server.get_state() != ENetPacketPeer.STATE_DISCONNECTED and Time.get_ticks_msec() < deadline:
+		peer.host.service(5)
+
+
+## A game that quits, by whichever way, is leaving on purpose too.
+func _exit_tree() -> void:
+	_say_goodbye()
 
 
 ## What the handshake compares: PROTOCOL plus a hash of the replicated layouts, so a build with a different
@@ -192,10 +221,20 @@ func _on_server_disconnected() -> void:
 
 
 func _on_peer_disconnected(peer_id: int) -> void:
+	var said_goodbye := _leaving.erase(peer_id)
 	if accepted_peers.has(peer_id):
+		left_on_purpose = said_goodbye
 		var pname: String = accepted_peers[peer_id]
 		accepted_peers.erase(peer_id)
 		peer_left.emit(peer_id, pname)
+
+
+## Named to sort after the handshake's RPCs: Godot numbers them by name, and a build of another protocol
+## must still be told so.
+@rpc("any_peer", "reliable")
+func _tell_goodbye() -> void:
+	if multiplayer.is_server():
+		_leaving[multiplayer.get_remote_sender_id()] = true
 
 
 @rpc("any_peer", "reliable")

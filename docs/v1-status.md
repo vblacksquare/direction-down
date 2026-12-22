@@ -89,7 +89,7 @@ are unverified for everything here.
 | Elites: modifiers that are items | done † | fiery, shielded, fast; `mods/core/elites.gd`, `t/elites` |
 | Adaptive limit: swarms with one path and boids, AI level of detail, load shedding | partly † | shared paths per player group (`t/swarm_paths`), separation only (no flocking), far enemies think less, `LoadControl`; **no merging into swarms** |
 | 300+ enemies on mid hardware, limit in server settings | partly † | default 300, `--max-enemies`; `tools/tests/bench.sh` times the server only |
-| Director: points over time, spawns out of sight | partly | `director.gd`; spawns 25-40 m from a player without a line-of-sight check |
+| Director: points over time, spawns out of sight | done † | `director.gd`; spawns 25-40 m from a player, preferring points outside every view cone or behind cover (`spawn_sight.gd`, `t/spawn_sight`); when 12 tries find none it spawns in sight |
 | Boss with 3 phases: melee and areas, waves, beams below 30% | done † | `mods/core/boss.gd`, `t/boss`, `t/boss_model` |
 
 ## 10. Levels
@@ -151,13 +151,13 @@ Some registered sounds are never played (barrier, double jump, countdown tick an
 | Requirement | Status | Proof |
 |---|---|---|
 | Player limit set by the host, mods can change it | done † | `server.settings`, `t/lobby`; default 8, at most 64 |
-| End screen with more than 8 players | partly † | `RunStats.MAX_PLAYERS` cuts the summary to 8 |
+| End screen with more than 8 players | done † | the summary holds up to 64 players and the cards scroll (`t/run_summary`) |
 | Single player is a local server; server always headless and authoritative | done | `t/local_server` |
 | Join by IP:port | done | `main_menu.gd` |
 | Join mid-run as a spectator | changed † | joiners in the first minute play, later ones watch (`t/spectator`) |
 | Dead players spectate; `player.died` and `player.revived` hooks | done † | `t/spectator`, `t/revive` |
 | Anyone pauses; auto pause on disconnect; return with items; 3-2-1 | done † | `t/run_rules`, `t/pause_camera` |
-| Host's game crashes: the server stays paused and the host returns | partly † | `t/host_return`; a local server with nobody left exits after 30 s |
+| Host's game crashes: the server stays paused and the host returns | done † | `t/host_return`, `t/local_idle`; a local server left alone exits after 30 s, after 10 min if the last player of a run was lost without a goodbye |
 | Difficulty from the number of players | done † | `t/run_rules` |
 
 ## 15. Mods
