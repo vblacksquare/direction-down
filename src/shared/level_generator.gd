@@ -29,8 +29,9 @@ const GIANT_AREA := 16
 const DEFAULT_RULES := {
 	## The playable map: this many blocks on a side (odd, so a block lies in the middle).
 	"map_blocks": 41,
-	## Blocks of world around the map; beyond them is the wall.
-	"ring_blocks": 6,
+	## Blocks of world around the map; beyond them is the wall. The fog there slows a player down block by block
+	## and stops him at the start of the last one (Level.fog_depth).
+	"ring_blocks": 10,
 	## Share of the cells that larger pieces cover before the 1x1 filler.
 	"fill_ratio": 0.5,
 	## Blocks kept flat around the middle one (1: the middle 3x3 blocks).
@@ -80,9 +81,9 @@ const DEFAULT_RULES := {
 	"crater_radius_min": 3.0,
 	"crater_radius_max": 12.0,
 	## Seconds outside the map before a player is recorded as a deserter, and the distance past the
-	## border at which that happens at once (metres).
+	## border at which that happens at once (metres; the fog stops a walking player short of it).
 	"desertion_time": 10.0,
-	"desertion_distance": 50.0,
+	"desertion_distance": 95.0,
 }
 
 

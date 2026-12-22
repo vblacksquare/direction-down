@@ -275,7 +275,7 @@ func _count_crouch(frame: Array, delta: float) -> void:
 func _simulate(frame: Array, delta: float) -> Array[String]:
 	Abilities.recharge(ability_state, delta, attack_speed())
 	var used := Abilities.activate(self, frame)
-	PlayerMotor.step(self, frame, stats, motor, delta, world.enemy_backs)
+	PlayerMotor.step(self, frame, stats, motor, delta, world.enemy_backs, world.level.map_half, world.level.fog_depth())
 	mana = minf(mana + float(stats["mana_regen"]) * delta, stats["max_mana"])
 	return used
 

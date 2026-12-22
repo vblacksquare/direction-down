@@ -14,7 +14,7 @@ const RIVER_FADE := 8.0
 ## River samples every this many metres.
 const RIVER_STEP := 2.0
 ## Candidate river lines tried, and how far a river keeps from the spawn, the target and special pieces, metres.
-const RIVER_TRIES := 300
+const RIVER_TRIES := 1200
 const RIVER_KEEP_OFF := 20.0
 ## Craters: tries per crater, the reach of a crater in radii, and the gap between two craters, metres.
 const CRATER_TRIES := 40
@@ -311,7 +311,7 @@ static func _river_candidates(layout: LevelGenerator.Layout, rng: RandomNumberGe
 			_mark_rect(forbidden, r.grow(RIVER_KEEP_OFF * 0.4 if pass_no == 0 else 1.0), half)
 		var best := PackedVector2Array()
 		var best_score := INF
-		for attempt in RIVER_TRIES * (1 if river_no == 0 else 4):
+		for attempt in RIVER_TRIES:
 			var along_z := rng.randi() % 2 == 0
 			if axis >= 0:
 				along_z = axis == 0

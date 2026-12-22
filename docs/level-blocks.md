@@ -5,7 +5,7 @@ A level is a square grid of **blocks**. One block is **10 x 10 metres**. The gen
 server and every client. A piece may be rotated by 90 degree steps, so a 1x2 piece also covers 2x1.
 
 Beyond the map border the world goes on (more pieces), but there the connection to the ship fades: the fog
-thickens, the HUD warns, and a player who stays out too long is recorded as a deserter and dies.
+thickens and slows players down to a stop, the HUD warns, and a player who stays out too long is recorded as a deserter and dies.
 
 ## Piece files
 
@@ -182,8 +182,8 @@ it must give the same result from the same seed and the same pieces, so it uses 
 `RandomNumberGenerator`, `LevelNoise` (integer hashing and `+ - * /` only, no `sin`/`exp`) and sorts the pieces
 by id first.
 
-1. The whole generated square is `map_blocks + 2 * ring_blocks` blocks on a side (41 + 2 * 6 = 53, so the map is
-   410 m across and the world 530 m, about a Risk of Rain 2 stage; the rules below were scaled for that), centred on the origin; the middle block lies on the origin.
+1. The whole generated square is `map_blocks + 2 * ring_blocks` blocks on a side (41 + 2 * 10 = 61, so the map is
+   410 m across and the world 610 m, about a Risk of Rain 2 stage; the rules below were scaled for that), centred on the origin; the middle block lies on the origin.
 2. The spawn area (the middle 3x3 blocks, `spawn_clear_blocks`) and the target site are reserved.
 3. The target: a 3x3 site anywhere in the map with a block to spare to the border and its centre at least
    `target_min_distance` (130 m) from the origin; one is picked at random among the fitting sites.
@@ -221,8 +221,8 @@ The pieces are only the starting point: their heights are written into one 1 m g
   for rocks and hills with a boulder: water planes stay level, stair steps stay 0.5 m, props are lifted by
   that offset (`placement.lift`), also in the model.
 * **Spawn and target** blend to y = 0 with a smooth falloff over `flatten_distance` (24 m).
-* **Rivers** (`river`, `river_count` 2): meandering lines edge to edge, each the best of 300 random lines (the
-  second of 1200, running the same way and at least `river_spacing` 45 m from the first; it is dropped when
+* **Rivers** (`river`, `river_count` 2): meandering lines edge to edge, each the best of 1200 random lines (the
+  second runs the same way and at least `river_spacing` 45 m from the first; it is dropped when
   nothing fits, so a map may have one) over the lowest ground, away from the spawn and target by 20 m, never
   through a structure, preferably not near a pond. The meander grows with the map. Half width 2.8-4.9 m
   (`river_half_width`), bed at most `river_depth` (1 m) under the surface, banks rising over `river_bank` (5 m),
@@ -333,10 +333,16 @@ shown at a time (about 55k alive); scatter never touches the layout.
 Outside the playable map the connection to the ship fades. The client closes the haze in (fog end 2.5 km down to 55 m, darker) with the distance past
 the border and the HUD shows "connection to the ship lost" with the seconds left and a signal bar. The server
 counts, per living player, `out_time` (reset on going back inside, on death, revive and a new run; sent in the
-snapshot): after `desertion_time` (10 s) outside, or at `desertion_distance` (50 m) past the border, the player
+snapshot): after `desertion_time` (10 s) outside, or at `desertion_distance` (95 m) past the border, the player
 dies with the cause `desertion` through the normal death path (`player.died` has `cause`). `--invulnerable`
 switches this off. Enemy spawns, chests and `Level.clamp_inside` stay inside the map; enemies and projectiles may
 enter the ring.
+
+The fog also slows players down (`PlayerMotor.fog_share`, run by the server and the predicting client alike): the
+speed falls evenly with the distance past the border, about 11% of it per block, to 0 at `Level.fog_depth()`, one
+block short of the edge of the world (90 m with the 10-block ring), so nobody reaches the edge. Dashes, slides and
+jumps are slowed too. Heading straight back a player keeps at least 40% (`FOG_RETURN`), so nobody gets stuck.
+`desertion_distance` lies past that depth: only a player put there some other way dies of the distance.
 
 The border itself shows as a **fog wall** (`Level._border_fog_wall`, `border_fog.gdshader`): four layers of vertical
 curtains standing 2 m inside and 4, 12 and 24 m past the border all round the map (opacity 0.35-0.8), dense at the

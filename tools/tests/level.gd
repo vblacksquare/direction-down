@@ -32,7 +32,7 @@ func _physics_process(_delta: float) -> void:
 	if _frames != 3:
 		return
 	_check("the server builds the 410 m level in a couple of seconds at most", _build_ms < 3000, true)
-	_check("the map is 41 blocks across and the ring 6", [_world.level.layout.map_blocks, _world.level.layout.ring_blocks], [41, 6])
+	_check("the map is 41 blocks across and the ring 10", [_world.level.layout.map_blocks, _world.level.layout.ring_blocks], [41, 10])
 	_check_registry()
 	_check_rotation()
 	_check_generator()
@@ -405,6 +405,7 @@ func _check_level_node() -> void:
 	_check("distance_outside is 0 inside the map", level.distance_outside(Vector3(level.map_half - 1.0, 0.0, 0.0)), 0.0)
 	_check("... and grows past the border", level.distance_outside(Vector3(level.map_half + 12.0, 0.0, 0.0)), 12.0, 0.001)
 	_check("... diagonally too", level.distance_outside(Vector3(level.map_half + 3.0, 0.0, level.map_half + 4.0)), 5.0, 0.001)
+	_check("the fog stops players a block short of the edge", level.map_half + level.fog_depth(), level.outer_half - Level.BLOCK, 0.001)
 	_check("clamp_inside keeps spawns in the map", level.clamp_inside(Vector3(1000.0, 5.0, -1000.0)).x < level.map_half, true)
 	_check("the target is exposed", level.target_rect.size, Vector2(30.0, 30.0))
 	_check("the spawn is flat and clear", level.height_at(0.0, 0.0), 0.0)
