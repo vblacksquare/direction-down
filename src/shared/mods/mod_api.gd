@@ -62,12 +62,26 @@ func elite(d: Dictionary) -> EliteDef:
 	return def
 
 
+## A new shape for enemy_attack (AttackShapeDef); register it before the attacks that use it. A both-side mod has to
+## bring it.
+func attack_shape(d: Dictionary) -> AttackShapeDef:
+	var def := AttackShapeDef.new(d, mod.id)
+	_check_fields("attack shape", def, d)
+	if def.id in EnemyAttackDef.SHAPES or not def.outline.is_valid():
+		Mods.report("%s: attack shape %s: %s" % [mod.id, def.id,
+			"the game has one of this name" if def.id in EnemyAttackDef.SHAPES else "no outline"])
+		return def
+	Content.register_attack_shape(def)
+	return def
+
+
 ## A telegraphed attack an enemy gets from an item (ItemDef.enemy_attacks).
 func enemy_attack(d: Dictionary) -> EnemyAttackDef:
 	var def := EnemyAttackDef.new(d, mod.id)
 	_check_fields("enemy attack", def, d)
-	if def.shape not in EnemyAttackDef.SHAPES:
-		Mods.report("%s: enemy attack %s: unknown shape \"%s\"" % [mod.id, def.id, def.shape])
+	var shapes: Array = EnemyAttackDef.SHAPES + Content.attack_shapes.keys()
+	if def.shape not in shapes:
+		Mods.report("%s: enemy attack %s: unknown shape \"%s\"%s" % [mod.id, def.id, def.shape, ModCheck.hint(def.shape, shapes)])
 		return def
 	Content.register_enemy_attack(def)
 	return def

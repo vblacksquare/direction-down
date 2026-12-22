@@ -1,0 +1,275 @@
+extends Node
+## What mods can teach enemies, on a real server-side World: a behaviour of their own (EnemyDef.behavior), abilities
+## (AbilityDef.enemy_range), and shapes of telegraphed attacks (AttackShapeDef) that hit what they show.
+## Exits with code 1 if a check fails.
+##
+## Usage: godot --headless --path . --script res://tools/tests/run.gd -- res://tools/tests/enemy_behaviours.gd
+
+const DT := 1.0 / 30.0
+const HOME := Vector3(0.0, 0.0, 20.0)
+
+var _world: World
+var _api: ModApi
+var _p: Player
+var _frames := 0
+var _failed := 0
+## What the test's behaviour does, and the turns it was given.
+var _mind := Callable()
+var _turns := 0
+var _used: Array = []
+var _hurt: Array = []
+var _struck: Array = []
+
+
+func _ready() -> void:
+	TranslationServer.set_locale("ru")
+	Mods.load_all("server")
+	var info := ModInfo.new()
+	info.id = "test"
+	_api = ModApi.new(info)
+	_register()
+	Hooks.on("director.spawn", func(ctx: Dictionary) -> void: ctx.cancel = true)
+	Hooks.on("damage.after", func(ctx: Dictionary) -> void:
+		if ctx.target.kind == "player":
+			_hurt.append(ctx.tags.get("enemy_attack", "")))
+	_world = World.new()
+	add_child(_world)
+	_world.setup_server(1)
+	_world.set_physics_process(false)
+
+
+func _physics_process(_delta: float) -> void:
+	_frames += 1
+	if _frames != 3:
+		return
+	_flatten()
+	_p = _world._create_player(1, "T1", false, HOME)
+	_check_moves()
+	_check_attacks()
+	_check_gone()
+	_check_abilities()
+	_check_shape()
+	_check_drawing()
+	_check_cost()
+	print("[test] enemy_behaviours: %s" % ("ok" if _failed == 0 else "%d failed" % _failed))
+	get_tree().quit(1 if _failed > 0 else 0)
+
+
+func _register() -> void:
+	var known := Mods.problems.size()
+	_api.enemy({"id": "t_mind", "speed": 5.0, "damage": 5.0, "attack_range": 2.0, "attack_cooldown": 1.0,
+		"behavior": func(turn: EnemyTurn) -> bool:
+			_turns += 1
+			return _mind.call(turn)})
+	_api.enemy({"id": "t_plain", "speed": 5.0, "damage": 5.0, "attack_range": 2.0})
+	_api.ability({"id": "t_zap", "cooldown": 2.0, "enemy_range": 12.0, "use": _zap})
+	_api.ability({"id": "t_players_only", "cooldown": 1.0, "use": _zap})
+	_api.item({"id": "t_wand", "ability": "t_zap"})
+	_api.item({"id": "t_staff", "ability": "t_players_only"})
+	_api.attack_shape({"id": "t_cross", "outline": _cross,
+		"aim": func(_w: World, t: Dictionary) -> void: t.yaw = 0.0,
+		"strike": func(_w: World, t: Dictionary, enemy: int) -> void: _struck.append([t.values.arm, enemy])})
+	_api.enemy_attack({"id": "t_slam", "shape": "t_cross", "values": {"arm": 6.0}, "windup": 0.5, "cooldown": 3.0,
+		"damage": 1.0})
+	_check("what the mod registers is fine", Mods.problems.size(), known)
+	_api.enemy_attack({"id": "t_typo", "shape": "t_cros"})
+	_check("a wrong shape is reported with a hint", Mods.problems[-1],
+		"test: enemy attack t_typo: unknown shape \"t_cros\" (did you mean \"t_cross\"?)")
+	_api.attack_shape({"id": "circle", "outline": _cross})
+	_check("... and so is a shape named like the game's", Content.attack_shapes.has("circle"), false)
+
+
+func _zap(world: World, caster: Dictionary, stacks: int) -> void:
+	var aim := world.ref_aim(caster)
+	var hit := world.shot_ray(caster, aim.origin, aim.dir, 20.0)
+	_used.append([caster.kind, stacks, hit.body])
+
+
+func _cross(t: Dictionary) -> Array:
+	var arm: float = t.values.arm
+	return [PackedVector2Array([Vector2(-1, -1), Vector2(1, -1), Vector2(1, arm), Vector2(-1, arm)]),
+		PackedVector2Array([Vector2(-1, -1), Vector2(arm, -1), Vector2(arm, 1), Vector2(-1, 1)])]
+
+
+func _check_moves() -> void:
+	_mind = func(turn: EnemyTurn) -> bool:
+		turn.memory.turns = int(turn.memory.get("turns", 0)) + 1
+		turn.direction = -turn.to_target()
+		turn.facing = turn.to_target()
+		return true
+	var i := _spawn("t_mind", 5.0)
+	_steps(1.0)
+	_check("it runs from the player", _away(i) > 7.5, true)
+	_check("... looking at them", absf(angle_difference(_world.enemies.yaw[i], 0.0)) < 0.05, true)
+	_check("it remembers", _world.enemies.memories[i].turns, 30)
+	_mind = func(turn: EnemyTurn) -> bool:
+		turn.direction = turn.way()
+		return true
+	_steps(1.0)
+	_check("the way leads back", _away(i) < 6.5, true)
+	_mind = func(_turn: EnemyTurn) -> bool: return false
+	_steps(2.0)
+	_check("undecided, it does what any enemy does", [_away(i) < 2.0, _hurt.size() > 0], [true, true])
+	_world.enemies.clear()
+	i = _spawn("t_mind", 5.0)
+	_check("the next in its place remembers nothing", _world.enemies.memories[i], {})
+	_turns = 0
+	_world.enemies.fx_stun[i] = 1
+	_steps(0.2)
+	_check("stunned, it is not asked", _turns, 0)
+
+
+func _check_attacks() -> void:
+	_mind = func(turn: EnemyTurn) -> bool:
+		turn.memory.hits = int(turn.memory.get("hits", 0)) + int(turn.attack())
+		return true
+	var i := _spawn("t_mind", 1.5)
+	_world.enemies.attack_cd[i] = 0.0
+	_hurt.clear()
+	_steps(1.5)
+	_check("it strikes at its own pace", [_world.enemies.memories[i].hits, _hurt.size()], [2, 2])
+	i = _spawn("t_mind", 5.0)
+	_world.enemies.attack_cd[i] = 0.0
+	_steps(0.5)
+	_check("... and only in reach", _world.enemies.memories[i].hits, 0)
+	_mind = func(turn: EnemyTurn) -> bool:
+		turn.memory.casts = int(turn.memory.get("casts", 0)) + int(turn.cast("t_slam"))
+		turn.direction = turn.to_target()
+		return true
+	i = _spawn("t_mind", 5.0)
+	_steps(0.5)
+	_check("casting, it stands", _away(i) > 4.9, true)
+	_steps(2.0)
+	_check("it casts once in its cooldown", _world.enemies.memories[i].casts, 1)
+	_steps(1.0)
+	_check("... and then again", _world.enemies.memories[i].casts, 2)
+
+
+## A behaviour may kill its enemy and spawn others, which take over the slot.
+func _check_gone() -> void:
+	_mind = func(turn: EnemyTurn) -> bool:
+		turn.world.enemies.kill(turn.enemy)
+		turn.world.enemies.spawn("t_plain", HOME + Vector3(9.0, 0.0, 0.0), {}, 1.0)
+		return true
+	var i := _spawn("t_mind", 4.0)
+	_world.enemies.step(DT)
+	_check("an enemy that splits leaves its heir alone", [_world.enemies.alive_count, _world.enemies.pos[i].x], [1, 9.0])
+
+
+func _check_abilities() -> void:
+	_mind = func(turn: EnemyTurn) -> bool:
+		turn.use_ability("t_players_only")
+		return true
+	_spawn("t_mind", 6.0)
+	_used.clear()
+	_steps(0.5)
+	_check("a behaviour uses an ability at the player", _used, [["enemy", 1, {"kind": "player", "id": 1}]])
+	var i := _spawn("t_plain", 10.0, {"t_wand": 2, "t_staff": 1})
+	_world.enemies.speed[i] = 0.0
+	_used.clear()
+	_steps(1.5)
+	_check("an item's ability made for enemies is used", _used, [["enemy", 2, {"kind": "player", "id": 1}]])
+	_steps(2.0)
+	_check("... again after its cooldown", _used.size(), 2)
+	i = _spawn("t_plain", 14.0, {"t_wand": 1})
+	_world.enemies.speed[i] = 0.0
+	_used.clear()
+	_steps(3.0)
+	_check("... not from too far", _used.size(), 0)
+	_spawn("t_plain", 6.0, {"t_staff": 1})
+	_check("an ability for players only makes no caster", _world.enemy_attacks.carriers.size(), 0)
+
+
+func _check_shape() -> void:
+	var i := _spawn("t_plain", 5.0)
+	var at := _world.enemies.pos[i]
+	var hit := func(offset: Vector3) -> bool:
+		_hurt.clear()
+		_world.enemy_attacks.end_casts()
+		_p.hp = 1000.0
+		_p.position = at + offset
+		_world.enemy_attacks.cast(Content.enemy_attacks["t_slam"], i, at)
+		for k in 20:
+			_world.enemy_attacks.step(DT)
+		return "t_slam" in _hurt
+	_check("ahead is hit", hit.call(Vector3(0.0, 0.0, -5.5)), true)
+	_check("the right arm too", hit.call(Vector3(5.5, 0.0, 0.0)), true)
+	_check("not behind, left or between", [hit.call(Vector3(0.0, 0.0, 3.0)), hit.call(Vector3(-3.0, 0.0, 0.0)),
+		hit.call(Vector3(3.0, 0.0, -3.0))], [false, false, false])
+	_check("a body on the edge is", hit.call(Vector3(1.3, 0.0, -4.0)), true)
+	_check("the shape's own strike ran", _struck[-1], [6.0, i])
+
+
+func _check_drawing() -> void:
+	var view := BossView.new()
+	view.world = _world
+	add_child(view)
+	_world.enemy_attacks.end_casts()
+	_world.enemy_attacks.cast(Content.enemy_attacks["t_slam"], -1, HOME)
+	var t: Dictionary = bytes_to_var(var_to_bytes(_world.enemy_attacks.casts[-1].telegraph))
+	view.add_telegraph(t)
+	var box := AABB()
+	for mi: MeshInstance3D in view.telegraphs[t.id].node.get_children().filter(
+			func(n: Node) -> bool: return n is MeshInstance3D):
+		box = box.merge(mi.mesh.get_aabb())
+	_check("clients draw the cross", [box.position.z < -5.9, box.end.x > 5.9, box.end.z < 1.2], [true, true, true])
+	_check("... growing to it", view.telegraphs[t.id].fill.get_child_count(), 2)
+	view.free()
+	_world.enemy_attacks.end_casts()
+
+
+## A horde with minds of their own against one without.
+func _check_cost() -> void:
+	_p.position = HOME
+	_mind = func(turn: EnemyTurn) -> bool:
+		turn.direction = turn.way()
+		turn.attack()
+		return true
+	var took := {}
+	for id: String in ["t_plain", "t_mind"]:
+		_world.enemies.clear()
+		for k in 300:
+			_world.enemies.spawn(id, HOME + Vector3(k % 20 - 10.0, 0.0, 3.0 + k / 20), {}, 1.0)
+		var from := Time.get_ticks_usec()
+		for k in 60:
+			_p.hp = 1000.0
+			_world.enemies.step(DT)
+		took[id] = (Time.get_ticks_usec() - from) / 60000.0
+	print("  300 enemies: %.2f ms a step, with behaviours %.2f ms" % [took.t_plain, took.t_mind])
+
+
+# --- Helpers -------------------------------------------------------------------
+
+## An enemy alone in the world, `away` metres behind the player, who is whole again.
+func _spawn(id: String, away: float, items: Dictionary = {}) -> int:
+	_world.enemies.clear()
+	_world.enemy_attacks.clear()
+	_p.position = HOME
+	_p.hp = 1000.0
+	return _world.enemies.spawn(id, HOME + Vector3(0.0, 0.0, away), items, 1.0)
+
+
+func _steps(seconds: float) -> void:
+	for k in roundi(seconds / DT):
+		_world.enemies.step(DT)
+		_world.enemy_attacks.step(DT)
+
+
+func _away(i: int) -> float:
+	return _world.enemies.pos[i].distance_to(_p.position)
+
+
+func _flatten() -> void:
+	var level := _world.level
+	for z in range(0, 50):
+		for x in range(-20, 21):
+			var cx := floori((x + level.outer_half) / Level.HCELL)
+			var cz := floori((z + level.outer_half) / Level.HCELL)
+			level.heights[cz * level._hsize + cx] = 0.0
+
+
+func _check(what: String, got: Variant, want: Variant) -> void:
+	var ok: bool = got == want
+	print("%s %s (got %s, want %s)" % ["  ok  " if ok else "FAILED", what, got, want])
+	if not ok:
+		_failed += 1

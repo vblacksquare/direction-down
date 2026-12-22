@@ -5,6 +5,9 @@ extends RefCounted
 ## still stands in it. Cooldowns run at the enemy's attack speed; a stun holds them, but an attack under way
 ## lands all the same.
 ##
+## An enemy also uses the abilities of its items that are made for it (AbilityDef.enemy_range), one or the other at a
+## time.
+##
 ## Hooks: "enemy.telegraph" (change or cancel what is shown and hit), "enemy.strike".
 
 ## Seconds between two attacks of one enemy, and before its first one.
@@ -19,12 +22,15 @@ const PLAYER_HEIGHT := 1.7
 const REACH_Y := 3.0
 
 var world: World
-## slot -> {"gen", "cooldowns": {attack id: seconds}, "wait": seconds, "busy": seconds}
+## slot -> {"gen", "cooldowns": {attack id: seconds}, "abilities": {ability id: seconds}, "wait": seconds, "busy": seconds}
 var carriers: Dictionary = {}
 ## Attacks under way: {"def", "slot" (-1: nobody's), "gen", "time": seconds to the strike, "left": seconds a
 ## beam still burns, "telegraph", "hits": {peer: seconds}}
 var casts: Array[Dictionary] = []
 var _next_id := 0
+## The enemy using an ability right now, and where it aims (World.ref_aim).
+var _aiming := -1
+var _aim := Vector3.FORWARD
 
 
 func _init(p_world: World) -> void:
@@ -34,17 +40,54 @@ func _init(p_world: World) -> void:
 ## Looks at a new enemy, or one that gained items: does it carry attacks?
 func watch(slot: int) -> void:
 	var ids := attacks_of(slot)
+	var abilities := abilities_of(slot)
 	var gen := int(world.enemies.gen[slot])
 	var c: Dictionary = carriers.get(slot, {})
 	if c.is_empty() or c.gen != gen:
-		if ids.is_empty():
+		if ids.is_empty() and abilities.is_empty():
 			carriers.erase(slot)
 			return
-		c = {"gen": gen, "cooldowns": {}, "wait": FIRST_DELAY, "busy": 0.0}
+		c = {"gen": gen, "cooldowns": {}, "abilities": {}, "wait": FIRST_DELAY, "busy": 0.0}
 		carriers[slot] = c
 	for id: String in ids:
 		if not c.cooldowns.has(id):
 			c.cooldowns[id] = 0.0
+	for id: String in abilities:
+		if not c.abilities.has(id):
+			c.abilities[id] = 0.0
+
+
+## The abilities the enemy's items give it that an enemy can use: id -> copies.
+func abilities_of(slot: int) -> Dictionary:
+	var out := Abilities.owned(world.enemies.items[slot])
+	for id: String in out.keys():
+		var def: AbilityDef = Content.abilities[id]
+		if def.enemy_range <= 0.0 or not def.use.is_valid():
+			out.erase(id)
+	return out
+
+
+## Enemy `slot` uses an ability at a player standing at `feet`.
+func use_ability(def: AbilityDef, slot: int, feet: Vector3) -> void:
+	var e := world.enemies
+	var from := e.center_of(slot)
+	var to := feet + Vector3(0.0, 1.1, 0.0) - from
+	if Vector2(to.x, to.z).length_squared() > 0.0001:
+		e.yaw[slot] = atan2(-to.x, -to.z)
+	e.attack_count[slot] = (e.attack_count[slot] + 1) % 256  # clients play the attack animation
+	var me := {"kind": "enemy", "id": slot}
+	var stacks := int(Abilities.owned(e.items[slot]).get(def.id, 1))
+	_aiming = slot
+	_aim = to.normalized() if to.length_squared() > 0.0001 else Vector3.FORWARD
+	def.use.call(world, me, stacks)
+	world.push_event(["ability", 0, Abilities.index_of(def.id), e.pos[slot], 0])
+	Hooks.emit("ability.used", {"world": world, "caster": me, "ability": def.id, "stacks": stacks})
+	_aiming = -1
+
+
+## Where an enemy aims: at its target while it uses an ability, the way it faces otherwise.
+func aim_of(slot: int) -> Vector3:
+	return _aim if slot == _aiming else PlayerMotor.aim_dir(world.enemies.yaw[slot], 0.0)
 
 
 ## The attacks the enemy's items give it.
@@ -84,6 +127,8 @@ func step(dt: float) -> void:
 		var rate := e.fx_attack[slot]
 		for id: String in c.cooldowns:
 			c.cooldowns[id] -= dt * rate
+		for id: String in c.abilities:
+			c.abilities[id] -= dt * rate
 		c.busy -= dt
 		c.wait -= dt * rate
 		if c.busy > 0.0 or c.wait > 0.0 or e.fx_stun[slot] == 1 or targets.is_empty():
@@ -95,9 +140,20 @@ func step(dt: float) -> void:
 			var def: EnemyAttackDef = Content.enemy_attacks[id]
 			if c.cooldowns[id] <= 0.0 and dist >= def.min_range and dist <= def.max_range:
 				ready.append(id)
+		var attacks := ready.size()
+		for id: String in c.abilities:
+			if c.abilities[id] <= 0.0 and dist <= (Content.abilities[id] as AbilityDef).enemy_range:
+				ready.append(id)
 		if ready.is_empty():
 			continue
-		var pick: String = ready[world.rng.randi() % ready.size()]
+		var at := world.rng.randi() % ready.size()
+		var pick: String = ready[at]
+		if at >= attacks:
+			var ability: AbilityDef = Content.abilities[pick]
+			c.abilities[pick] = ability.cooldown
+			c.wait = PAUSE
+			use_ability(ability, slot, nearest)
+			continue
 		var def: EnemyAttackDef = Content.enemy_attacks[pick]
 		c.cooldowns[pick] = def.cooldown
 		cast(def, slot, e.pos[slot])
@@ -113,9 +169,10 @@ func cast(def: EnemyAttackDef, slot: int, from: Vector3) -> bool:
 	_next_id += 1
 	var t := {"id": _next_id, "attack": def.id, "enemy": slot, "shape": def.shape, "points": [_on_ground(from)],
 		"yaw": yaw, "radius": def.radius, "reach": def.reach, "angle": def.angle, "count": def.count,
-		"length": def.length, "width": def.width, "spin": deg_to_rad(def.spin), "beam_height": def.beam_height,
+		"length": def.length, "width": def.width, "spin": deg_to_rad(def.spin), "beam_height": def.beam_height, "values": def.values.duplicate(true),
 		"windup": def.windup, "active": 0.0, "sound": def.warn_sound}
-	match def.shape:
+	var own: AttackShapeDef = Content.attack_shapes.get(def.shape)
+	match def.shape if own == null else "circle":
 		"circle":
 			if def.at == "players":
 				var points: Array = []
@@ -136,6 +193,8 @@ func cast(def: EnemyAttackDef, slot: int, from: Vector3) -> bool:
 				return false
 			t.points = t.summon.map(func(s: Array) -> Vector3: return s[1])
 			t.radius = 1.0
+	if own and own.aim.is_valid():
+		own.aim.call(world, t)
 	var ctx := {"world": world, "enemy": slot, "attack": def.id, "telegraph": t, "cancel": false}
 	Hooks.emit("enemy.telegraph", ctx)
 	if ctx.cancel:
@@ -152,7 +211,7 @@ func cast(def: EnemyAttackDef, slot: int, from: Vector3) -> bool:
 		e.rooted[slot] = busy
 		e.strike_wait[slot] = -1.0
 		e.attack_cd[slot] = maxf(e.attack_cd[slot], busy)
-		if def.shape in ["cone", "leap"]:
+		if own or def.shape in ["cone", "leap"]:
 			e.yaw[slot] = t.yaw
 		# Clients play the attack animation.
 		e.attack_count[slot] = (e.attack_count[slot] + 1) % 256
@@ -242,17 +301,24 @@ func _strike(c: Dictionary) -> bool:
 	for target: Array in world.alive_player_targets():
 		if _inside(def, t, target[1]):
 			_hit(c, target[0])
+	var own: AttackShapeDef = Content.attack_shapes.get(def.shape)
+	if own and own.strike.is_valid():
+		own.strike.call(world, t, c.slot if c.slot >= 0 and world.enemies.alive[c.slot] == 1 else -1)
 	return true
 
 
-## Whether a player standing at `feet` is in a circle or cone telegraph.
+## Whether a player standing at `feet` is in a circle, a cone or a mod's shape.
 func _inside(def: EnemyAttackDef, t: Dictionary, feet: Vector3) -> bool:
+	var own: AttackShapeDef = Content.attack_shapes.get(def.shape)
 	for point: Vector3 in t.points:
 		var rise := feet.y - point.y
 		if absf(rise) > REACH_Y or (def.height > 0.0 and rise > def.height):
 			continue
 		var d := Vector2(feet.x - point.x, feet.z - point.z)
-		if def.shape == "cone":
+		if own:
+			if own.touches(t, point, feet, PLAYER_RADIUS):
+				return true
+		elif def.shape == "cone":
 			if d.length() > float(t.reach) + PLAYER_RADIUS:
 				continue
 			var ahead := Vector2(-sin(t.yaw), -cos(t.yaw))

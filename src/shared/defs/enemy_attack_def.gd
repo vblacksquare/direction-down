@@ -7,13 +7,14 @@ extends RefCounted
 ##
 ## Shapes: "circle" (round the enemy, or under its targets with at = "players"), "cone" (in front, towards the
 ## nearest player), "leap" (a circle where the nearest player stands; the enemy jumps there), "beams"
-## (count beams from the enemy, turning while they are active) and "summon" (more enemies appear round it).
+## (count beams from the enemy, turning while they are active) and "summon" (more enemies appear round it), and those mods add
+## (AttackShapeDef).
 
 const SHAPES := ["circle", "cone", "leap", "beams", "summon"]
 
 var id := ""
 var shape := "circle"
-## circle only: "self" or "players" (one circle under each player, up to count).
+## circle and mods' shapes: "self" or "players" (one circle under each player, up to count).
 var at := "self"
 var damage := 20.0
 var damage_type := "physical"
@@ -49,6 +50,8 @@ var hit_sound := ""
 ## Animation of the caster: its model's clips <anim>, <anim>_loop, <anim>_end (CastAnim). "" or a model
 ## without them: the model's "attack" clip.
 var anim := ""
+## Numbers of its own for a mod's shape: the telegraph carries them. Only what an RPC can send.
+var values: Dictionary = {}
 var mod_id := ""
 
 
@@ -78,4 +81,5 @@ func _init(d: Dictionary = {}, p_mod_id: String = "") -> void:
 	warn_sound = str(d.get("warn_sound", warn_sound))
 	hit_sound = str(d.get("hit_sound", hit_sound))
 	anim = str(d.get("anim", anim))
+	values = d.get("values", {})
 	mod_id = p_mod_id

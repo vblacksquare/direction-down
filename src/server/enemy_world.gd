@@ -162,6 +162,12 @@ var _block := -1
 ## Backs as a floor for players, rebuilt at most once a step, when first asked for (backs()).
 var _backs := BackField.new()
 var _backs_step := -1
+## For behaviours of mods (EnemyDef.behavior): each enemy's notes, and when it may use an attack or ability again (id ->
+## _clock).
+var memories: Array[Dictionary] = []
+var _ready_at: Array[Dictionary] = []
+var _clock := 0.0
+var _turn := EnemyTurn.new()
 
 
 func _init(p_world: World) -> void:
@@ -234,6 +240,8 @@ func spawn(def_id: String, at: Vector3, item_stacks: Dictionary, hp_mult: float,
 		elite.append(0)
 		stats.append({})
 		items.append({})
+		memories.append({})
+		_ready_at.append({})
 		fx_mask.append(0)
 		fx_speed.append(1.0)
 		fx_attack.append(1.0)
@@ -272,6 +280,8 @@ func spawn(def_id: String, at: Vector3, item_stacks: Dictionary, hp_mult: float,
 			all[id] = int(all.get(id, 0)) + int(item_stacks[id])
 		item_stacks = all
 	hp_mults[i] = hp_mult
+	memories[i] = {}
+	_ready_at[i] = {}
 	rooted[i] = 0.0
 	_set_items(i, item_stacks)
 	hp[i] = max_hp[i]
@@ -351,6 +361,7 @@ func clear() -> void:
 
 func step(dt: float) -> void:
 	_step_count += 1
+	_clock += dt
 	_rebuild_grid()
 	var targets := world.alive_player_targets()
 	nav.step(targets)
@@ -417,7 +428,17 @@ func step(dt: float) -> void:
 			var to := target_pos - p
 			to.y = 0.0
 			var dist := to.length()
-			if def.projectile != "":
+			var own := false
+			if def.behavior.is_valid():
+				var life := gen[i]
+				own = _behave(i, def, edt, best_peer, target_pos, dist, targets)
+				if alive[i] == 0 or gen[i] != life:
+					continue  # it did away with itself; its slot may be another's by now
+			if own:
+				if rooted[i] <= 0.0:
+					desired = Vector3(_turn.direction.x, 0.0, _turn.direction.z).limit_length(1.0)
+					facing = Vector3(_turn.facing.x, 0.0, _turn.facing.z)
+			elif def.projectile != "":
 				desired = _ranged(i, def, to, dist, best_peer, target_pos)
 				facing = to
 			else:
@@ -435,10 +456,7 @@ func step(dt: float) -> void:
 			if alive[i] == 0:
 				continue
 			# Something in the way: round it with the swarm (flyers just close in and rise over it).
-			if _step_count >= look_at[i]:
-				look_at[i] = _step_count + LOOK_EVERY
-				follow[i] = 1 if _in_the_way(i, def, p, target_pos) else 0
-			if follow[i] == 1:
+			if not own and _look(i, def, p, target_pos):
 				var way := to / maxf(dist, 0.001)
 				if def.fly_height <= 0.0:
 					way = nav.direction(etype[i], p, best_peer)
@@ -489,6 +507,69 @@ func step(dt: float) -> void:
 			if facing == Vector3.ZERO:
 				yaw[i] = faced
 		moved[i] = pos[i] - start
+
+
+## The mod's behaviour takes its turn (_turn holds what it decided). False: the game's own acts.
+func _behave(i: int, def: EnemyDef, edt: float, peer: int, target_pos: Vector3, dist: float, targets: Array) -> bool:
+	_turn.world = world
+	_turn.enemy = i
+	_turn.delta = edt
+	_turn.target = peer
+	_turn.target_position = target_pos
+	_turn.distance = dist
+	_turn.memory = memories[i]
+	_turn.direction = Vector3.ZERO
+	_turn.facing = Vector3.ZERO
+	_turn._targets = targets
+	var decided: Variant = def.behavior.call(_turn)
+	return decided is bool and decided
+
+
+## The way for enemy i to a player: straight, or round what is in the way (flyers rise over it).
+func way_to(i: int, peer: int, target_pos: Vector3) -> Vector3:
+	var def := defs[etype[i]]
+	if def.fly_height <= 0.0 and _look(i, def, pos[i], target_pos):
+		var round_it := nav.direction(etype[i], pos[i], peer)
+		if round_it != Vector3.ZERO:
+			return round_it
+	var to := target_pos - pos[i]
+	return Vector3(to.x, 0.0, to.z).normalized()
+
+
+## Starts the basic attack of enemy i on a player `dist` metres away if it is ready and in reach.
+func try_attack(i: int, peer: int, target_pos: Vector3, dist: float, targets: Array) -> bool:
+	var def := defs[etype[i]]
+	if attack_cd[i] > 0.0 or strike_wait[i] >= 0.0 or rooted[i] > 0.0 or dist > def.attack_range:
+		return false
+	if def.projectile == "":
+		if absf(target_pos.y - pos[i].y) >= MELEE_REACH_Y:
+			return false
+	else:
+		var t: int = world.projectiles.type_of.get(def.projectile, -1)
+		if t < 0:
+			return false
+		if _shot(center_of(i), target_pos, world.projectiles.defs[t]) == Vector3.ZERO:
+			attack_cd[i] = NO_SHOT_RETRY
+			return false
+	attack_cd[i] = def.attack_cooldown
+	_begin_attack(i, def, peer, target_pos, targets)
+	return true
+
+
+func ready_for(i: int, what: String) -> bool:
+	return rooted[i] <= 0.0 and float(_ready_at[i].get(what, 0.0)) <= _clock
+
+
+func cool_down(i: int, what: String, seconds: float) -> void:
+	_ready_at[i][what] = _clock + seconds / maxf(fx_attack[i], 0.01)
+
+
+## Whether the straight way to the target is blocked, looked at anew every LOOK_EVERY steps.
+func _look(i: int, def: EnemyDef, p: Vector3, target_pos: Vector3) -> bool:
+	if _step_count >= look_at[i]:
+		look_at[i] = _step_count + LOOK_EVERY
+		follow[i] = 1 if _in_the_way(i, def, p, target_pos) else 0
+	return follow[i] == 1
 
 
 ## True if heading straight for the target would not do: an enemy in range has no line to shoot along, or a

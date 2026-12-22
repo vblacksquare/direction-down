@@ -116,7 +116,10 @@ func add_telegraph(data: Dictionary) -> void:
 	add_child(node)
 	node.add_child(fill)
 	entry.node = node
-	match data.shape:
+	var own: AttackShapeDef = Content.attack_shapes.get(data.shape)
+	match data.shape if own == null else "own":
+		"own":
+			_draw_own(own, data, node, fill)
 		"beams":
 			var beams := Node3D.new()
 			node.add_child(beams)
@@ -153,6 +156,56 @@ func add_telegraph(data: Dictionary) -> void:
 				fill.add_child(growing)
 	entry.fill = fill
 	_animate_attack(data)
+
+
+## A mod's shape: its outline round every point, and the same growing to it.
+func _draw_own(shape: AttackShapeDef, data: Dictionary, node: Node3D, fill: Node3D) -> void:
+	for polygon in shape.polygons(data):
+		for p: Vector3 in data.points:
+			var at := p + Vector3(0.0, LIFT, 0.0)
+			for part: Array in [[_edge(polygon, 0.85), node, 0.0], [_area(polygon, 0.22), node, 0.0],
+					[_area(polygon, 0.3), fill, 0.02]]:
+				var mi: MeshInstance3D = part[0]
+				mi.position = at + Vector3(0.0, part[2], 0.0)
+				mi.rotation.y = data.yaw
+				(part[1] as Node3D).add_child(mi)
+				if part[1] == fill:
+					mi.scale = Vector3(0.01, 1.0, 0.01)
+	if shape.draw.is_valid():
+		shape.draw.call(data, node)
+
+
+func _area(polygon: PackedVector2Array, alpha: float) -> MeshInstance3D:
+	var corners := PackedVector3Array()
+	for i in Geometry2D.triangulate_polygon(polygon):
+		corners.append(Vector3(polygon[i].x, 0.0, -polygon[i].y))
+	return _flat(corners, alpha)
+
+
+func _edge(polygon: PackedVector2Array, alpha: float) -> MeshInstance3D:
+	var corners := PackedVector3Array()
+	for i in polygon.size():
+		var a := polygon[i]
+		var b := polygon[(i + 1) % polygon.size()]
+		var side := (b - a).normalized().orthogonal() * RING_WIDTH * 0.5
+		for v: Vector2 in [a + side, b + side, b - side, a + side, b - side, a - side]:
+			corners.append(Vector3(v.x, 0.0, -v.y))
+	return _flat(corners, alpha)
+
+
+func _flat(corners: PackedVector3Array, alpha: float) -> MeshInstance3D:
+	var mi := MeshInstance3D.new()
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	if corners.is_empty():
+		return mi
+	var arrays := []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = corners
+	var mesh := ArrayMesh.new()
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	mesh.surface_set_material(0, _glass(alpha))
+	mi.mesh = mesh
+	return mi
 
 
 func end_telegraphs(ids: Array) -> void:
