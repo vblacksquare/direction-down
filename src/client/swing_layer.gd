@@ -15,12 +15,13 @@ extends SkeletonModifier3D
 const FADE_IN := 0.1
 const LINGER := 0.08  # the end pose is held this long waiting for the next swing
 const FADE_OUT := 0.2  # after the toss, or after the ghost hand's blow
-## The light attack's cooldown (mods/core/main.gd): a swing made longer than this is played faster to fit.
+## The light attack's cooldown (mods/core/main.gd): a swing made longer than this is played faster to fit
+## (the ghost hand's blow excepted, see start()).
 const PERIOD := 0.42
 ## While the polearm is in the ghost hand (swing_c, seconds of the clip) the hand shows: it is made
 ## (fades in), holds the polearm, and is taken back into the right hand (fades out).
-const GHOST_IN := Vector2(0.02, 0.09)
-const GHOST_OUT := Vector2(0.48, 0.56)
+const GHOST_IN := Vector2(0.0, 0.1)
+const GHOST_OUT := Vector2(0.58, 0.66)
 const CANCEL := 0.1  # a dash or slide takes the body: how fast the swing lets go
 ## A swing that begins while the body is somewhere else (a toss under way, a fade) gets there this fast.
 const BLEND := 0.09
@@ -109,7 +110,11 @@ func start(swing: String, speed: float) -> void:
 		_blend = 0.0 if _have_last else 1.0
 	_name = swing
 	_time = 0.0
-	_speed = speed * maxf(1.0, (_anims[swing]["anim"] as Animation).length / PERIOD)
+	# The ghost hand's blow is the finisher and keeps its own pace: squeezed into the light attack's cooldown it
+	# would lose the wind-up, the sharp strike and the hold at the hit, which is where its weight is.
+	_speed = speed
+	if swing != "swing_c":
+		_speed *= maxf(1.0, (_anims[swing]["anim"] as Animation).length / PERIOD)
 	_ended = 0.0
 	_cancel = 0.0
 
