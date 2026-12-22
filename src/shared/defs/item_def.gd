@@ -54,13 +54,7 @@ func _init(d: Dictionary = {}, p_mod_id: String = "") -> void:
 	rarity = str(d.get("rarity", "white"))
 	pack = str(d.get("pack", ""))
 	stats = d.get("stats", {})
-	var raw: Dictionary = d.get("values", {})
-	for name: String in raw:
-		var v: Variant = raw[name]
-		if v is Array and not v.is_empty():
-			values[name] = [float(v[0]), float(v[1]) if v.size() > 1 else 0.0, str(v[2]) if v.size() > 2 else ""]
-		else:
-			values[name] = [float(v), 0.0, ""]
+	values = read_values(d.get("values", {}))
 	hidden = bool(d.get("hidden", false))
 	innate = bool(d.get("innate", false))
 	droppable = bool(d.get("droppable", true))
@@ -76,5 +70,20 @@ func _init(d: Dictionary = {}, p_mod_id: String = "") -> void:
 
 ## A behaviour number for this many copies (linear: the first copy's value plus the per-copy step).
 func value(name: String, stacks: int) -> float:
-	var v: Array = values.get(name, [0.0, 0.0, ""])
+	return value_at(values.get(name, [0.0, 0.0, ""]), stacks)
+
+
+## A mod's {name: [first, each further, unit]} (or just a number) with every part filled in.
+static func read_values(raw: Dictionary) -> Dictionary:
+	var out: Dictionary = {}
+	for name: String in raw:
+		var v: Variant = raw[name]
+		if v is Array and not v.is_empty():
+			out[name] = [float(v[0]), float(v[1]) if v.size() > 1 else 0.0, str(v[2]) if v.size() > 2 else ""]
+		else:
+			out[name] = [float(v), 0.0, ""]
+	return out
+
+
+static func value_at(v: Array, stacks: int) -> float:
 	return v[0] + v[1] * maxi(stacks - 1, 0)

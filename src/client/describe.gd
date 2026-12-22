@@ -129,6 +129,47 @@ static func weapon(def: AbilityDef, stacks: int) -> String:
 	return " · ".join(parts)
 
 
+static func level(n: int) -> String:
+	return t("HUD_LEVEL") % n
+
+
+## What the next level of an ability improves and by how much, a line each: its `upgrades`, its charges and the
+## stats of the innate items that grant it. Empty when a level changes nothing.
+static func ability_upgrades(def: AbilityDef, items: Dictionary) -> PackedStringArray:
+	var now := maxi(int(Abilities.owned(items).get(def.id, 1)), 1)
+	var lines: PackedStringArray = []
+	for name: String in def.upgrades:
+		var v: Array = def.upgrades[name]
+		if v[1] != 0.0:
+			var own := "ABILITY_%s_%s" % [def.id.to_upper(), name.to_upper()]
+			lines.append(_upgrade(label(own, label("UPGRADE_" + name.to_upper(), name)), def.upgrade(name, now), v[1], v[2]))
+	var charges := def.max_charges(now)
+	if def.max_charges(now + 1) != charges:
+		lines.append(_upgrade(t("UPGRADE_CHARGES"), charges, def.max_charges(now + 1) - charges, ""))
+	for item_id: String in items:
+		var granting: ItemDef = Content.items.get(item_id)
+		if granting and granting.hidden and granting.ability == def.id:
+			lines.append_array(skill_upgrades(granting, int(items[item_id])))
+	return lines
+
+
+## The same for what works by itself (jump, slide): the stats each copy of its item adds.
+static func skill_upgrades(def: ItemDef, stacks: int) -> PackedStringArray:
+	var lines: PackedStringArray = []
+	for stat_id: String in def.stats:
+		var stat: StatDef = Content.stats.get(stat_id)
+		var step := float(def.stats[stat_id])
+		if stat and not stat.flag and step != 0.0:
+			lines.append(_upgrade(label(stat.name_key, stat_id), step * stacks, step, stat.unit))
+	return lines
+
+
+## "Урон: 50 → 55 (+5 за уровень)"
+static func _upgrade(what: String, now: float, step: float, unit: String) -> String:
+	return "%s: %s → %s %s" % [what, amount(now, unit), amount(now + step, unit),
+		t("DESC_PER_LEVEL") % amount(step, unit, true)]
+
+
 ## The translation of `key`, or `fallback` (an id) when there is none.
 static func label(key: String, fallback: String) -> String:
 	var text := t(key)

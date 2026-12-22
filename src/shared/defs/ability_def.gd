@@ -13,6 +13,10 @@ var mana_cost := 0.0
 var cooldown := 1.0
 var charges := 1
 var charges_per_extra_copy := 0
+## What its level improves: name -> [at level 1, each further level, unit]. The level is the number of copies of the
+## items that grant it (Abilities.owned, `stacks` below) and has no top. The mod's code reads the numbers with
+## upgrade() and the HUD's tip shows them, so both always agree.
+var upgrades: Dictionary = {}
 ## Held down, it goes off again as soon as it is ready (weapons). Otherwise once per press.
 var hold := false
 ## A weapon attack: attack speed shortens its cooldown.
@@ -79,6 +83,7 @@ func _init(d: Dictionary = {}, p_mod_id: String = "") -> void:
 	play = d.get("play", play)
 	sound = str(d.get("sound", sound))
 	preview = str(d.get("preview", "attack" if attack else ""))
+	upgrades = ItemDef.read_values(d.get("upgrades", {}))
 	mod_id = p_mod_id
 	if weapon:
 		# By id: a function that holds the definition itself would keep it alive for ever.
@@ -87,6 +92,11 @@ func _init(d: Dictionary = {}, p_mod_id: String = "") -> void:
 			use = func(world: World, caster: Dictionary, _stacks: int) -> void: Weapons.use(world, caster, Content.abilities[own])
 		if not play.is_valid():
 			play = func(p: Player) -> void: WeaponFx.play(p, Content.abilities[own])
+
+
+## A number of `upgrades` at this level.
+func upgrade(name: String, level: int) -> float:
+	return ItemDef.value_at(upgrades.get(name, [0.0, 0.0, ""]), level)
 
 
 func max_charges(stacks: int) -> int:

@@ -214,6 +214,7 @@ class AbilitySlot:
 	var _key: Label
 	var _tex: Texture2D
 	var _mono := ""
+	var _level := ""
 	var _charges := 0
 	var _max_charges := 1
 	var _cd := 0.0
@@ -222,8 +223,9 @@ class AbilitySlot:
 	var _flash := 0.0
 	var _gauge := 0.0  # of a weapon: how far a bow is drawn, how hot a beam is
 
-	func _init(p_def: AbilityDef, key_text: String) -> void:
+	func _init(p_def: AbilityDef, key_text: String, level: int = 1) -> void:
 		def = p_def
+		_level = Describe.level(level)
 		mouse_filter = Control.MOUSE_FILTER_IGNORE
 		alignment = BoxContainer.ALIGNMENT_CENTER
 		add_theme_constant_override("separation", 4)
@@ -283,31 +285,39 @@ class AbilitySlot:
 		elif usable:
 			var grow := _flash * 5.0 if not brief else 0.0
 			Ink.paint_stroke(item, line.grow_individual(0.0, grow * 0.5, 0.0, grow * 0.5), Ink.SPIRIT, 0.0, 1.0, false, 2)
+		var font := HudStyle.display()
+		_box.draw_string_outline(font, Vector2(4.0, 15.0), _level, HORIZONTAL_ALIGNMENT_LEFT, -1, 14, 5, Ink.INK)
+		_box.draw_string(font, Vector2(4.0, 15.0), _level, HORIZONTAL_ALIGNMENT_LEFT, -1, 14, HudStyle.DIM)
 		if _max_charges > 1:
 			HudWidgets.centered(_box, Rect2(SIZE - 22.0, 2.0, 18.0, 20.0), str(_charges), 18, Ink.SPIRIT)
 
 
 ## A movement skill (AbilityDef.movement: the strafe), apart from the ability bar: a stroke per charge that is
-## ghostly when the charge is ready and grows while it comes back, with the key under them.
+## ghostly when the charge is ready and grows while it comes back, with the key and the level under them.
 class MovementGauge:
 	extends Control
 
 	const PIP := Vector2(42, 8)
 	const GAP := 6.0
 	const HEIGHT := 34.0
+	const KEY_FONT := 19
+	const LEVEL_FONT := 14
+	const LEVEL_GAP := 8.0
 
 	var def: AbilityDef
 	var _key := ""
+	var _level := ""
 	var _charges := 0
 	var _max_charges := 1
 	var _cd := 0.0
 	var _no_mana := false
 	var _flash := 0.0
 
-	func _init(p_def: AbilityDef, key_text: String) -> void:
+	func _init(p_def: AbilityDef, key_text: String, level: int = 1) -> void:
 		def = p_def
 		mouse_filter = Control.MOUSE_FILTER_IGNORE
 		_key = key_text.to_upper()
+		_level = Describe.level(level)
 		_resize()
 
 	## state: [charges, seconds to the next charge, max charges] (the same as AbilitySlot.update).
@@ -325,7 +335,10 @@ class MovementGauge:
 		queue_redraw()
 
 	func _resize() -> void:
-		custom_minimum_size = Vector2(maxf(_pips_width(), 72.0), HEIGHT)
+		custom_minimum_size = Vector2(maxf(_pips_width(), _width(_key, KEY_FONT) + LEVEL_GAP + _width(_level, LEVEL_FONT)), HEIGHT)
+
+	func _width(text: String, font_size: int) -> float:
+		return HudStyle.display().get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x
 
 	func _pips_width() -> float:
 		return _max_charges * PIP.x + (_max_charges - 1) * GAP
@@ -345,10 +358,13 @@ class MovementGauge:
 				Ink.paint_stroke(item, r, HudStyle.DIM, 0.0,
 					1.0 - clampf(_cd / maxf(def.cooldown, 0.01), 0.0, 1.0), false, i)
 		var font := HudStyle.display()
-		var w := font.get_string_size(_key, HORIZONTAL_ALIGNMENT_LEFT, -1, 19).x
-		var p := Vector2((size.x - w) / 2.0, HEIGHT - 5.0)
-		draw_string_outline(font, p, _key, HORIZONTAL_ALIGNMENT_LEFT, -1, 19, 5, Color(Ink.INK, 0.7))
-		draw_string(font, p, _key, HORIZONTAL_ALIGNMENT_LEFT, -1, 19, Ink.BONE)
+		var w := _width(_key, KEY_FONT) + LEVEL_GAP
+		var p := Vector2((size.x - w - _width(_level, LEVEL_FONT)) / 2.0, HEIGHT - 5.0)
+		draw_string_outline(font, p, _key, HORIZONTAL_ALIGNMENT_LEFT, -1, KEY_FONT, 5, Color(Ink.INK, 0.7))
+		draw_string(font, p, _key, HORIZONTAL_ALIGNMENT_LEFT, -1, KEY_FONT, Ink.BONE)
+		p.x += w
+		draw_string_outline(font, p, _level, HORIZONTAL_ALIGNMENT_LEFT, -1, LEVEL_FONT, 5, Color(Ink.INK, 0.7))
+		draw_string(font, p, _level, HORIZONTAL_ALIGNMENT_LEFT, -1, LEVEL_FONT, HudStyle.DIM)
 
 
 ## A torn slash of blood round the middle of the screen, on the side a hit came from. Fades out.

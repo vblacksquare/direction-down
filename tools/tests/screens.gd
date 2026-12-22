@@ -34,6 +34,7 @@ func _physics_process(_delta: float) -> void:
 
 func _run() -> void:
 	await _check_sheet()
+	await _check_levels()
 	await _check_settings_saved()
 	await _check_looked_at_character()
 	await _check_damage_numbers()
@@ -88,6 +89,48 @@ func _check_sheet() -> void:
 	_check("not under the end screen", [hud._sheet.visible, dropped], [false, []])
 	_world.run_over = false
 	Input.action_release("stat_sheet")
+	remove_child(hud)
+	hud.queue_free()
+
+
+## Abilities show their level; with the sheet open the cursor finds what the next one improves.
+func _check_levels() -> void:
+	var me: Player = _world.players[1]
+	var spear: AbilityDef = Content.abilities["spear_throw"]
+	_world.set_character(me, "")
+	_world.give_item(me, "spear")
+	_world.local_player = me
+	var hud := Hud.new()
+	add_child(hud)
+	hud.world = _world
+	hud.refresh_items()
+	Input.action_press("stat_sheet")
+	hud._process(0.016)
+	for i in 3:
+		await get_tree().process_frame
+	_check("two copies are level 2 on the HUD", [hud._slots["spear_throw"]._level, hud._slots["dash"]._level], ["Ур. 2", "Ур. 1"])
+	_check("the hero knows the sheet has the mouse", me.sheet_open, true)
+	var titles: Array = hud._sheet._tips.values().map(func(t: Dictionary) -> String: return "%s %d" % [t.title, t.level])
+	titles.sort()
+	_check("the sheet lists every innate skill with its level", titles, ["Бег 1", "Бросок копья 2", "Призрачная молния 1",
+		"Прыжок 1", "Скольжение 1", "Стрейф 1"])
+	var over := func(id: String) -> Dictionary: return hud.tip_at(me, hud._slots[id].get_global_rect().get_center())
+	_check("over the strafe: one more charge", Array(over.call("dash").get("upgrades", [])), ["Зарядов: 1 → 2 (+1 за уровень)"])
+	var entry: Control = hud._sheet._tips.keys()[0]
+	_check("over an entry of the sheet: its tip", hud.tip_at(me, entry.get_global_rect().get_center()), hud._sheet._tips[entry])
+	_check("over nothing: none", hud.tip_at(me, Vector2(2, 2)), {})
+	hud._tip.point(AbilityTip.of_ability(spear, me.items), Vector2(5000, 5000))
+	_check("no upgrades yet: the tip says so", hud._tip._lines.text, "Улучшения пока не заданы.")
+	await get_tree().process_frame
+	_check("the tip stays on the screen", hud.get_viewport().get_visible_rect().grow(1.0).encloses(hud._tip.get_global_rect()), true)
+	spear.upgrades = ItemDef.read_values({"damage": [50, 5], "stun": [1.0, 0.1, "UNIT_SECONDS"]})
+	_check("upgrades show the numbers at this level and the next", Array(Describe.ability_upgrades(spear, me.items)),
+		["Урон: 55 → 60 (+5 за уровень)", "stun: 1.1 с → 1.2 с (+0.1 с за уровень)"])
+	_check("... the ones the ability reads", spear.upgrade("damage", 1000), 5045.0)
+	spear.upgrades = {}
+	Input.action_release("stat_sheet")
+	hud._process(0.016)
+	_check("closed: no tip, the mouse is the hero's", [hud._tip.visible, me.sheet_open], [false, false])
 	remove_child(hud)
 	hud.queue_free()
 
