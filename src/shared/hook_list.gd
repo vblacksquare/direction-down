@@ -20,6 +20,8 @@ static func declare_all() -> void:
 	Hooks.declare("damage.after", "same, plus `killed`, `evaded`, `absorbed` (taken by barriers); `amount` is final, barriers' part included")
 	Hooks.declare("enemy.spawned", "`world, enemy (slot), def_id, items, elite` (id, empty for an ordinary one)")
 	Hooks.declare("enemy.killed", "`world, attacker, enemy, def_id, tags, position, elite` (id or empty)")
+	Hooks.declare("player.joined", "`world, player, name, returning` (true: gets back what they left with): a player entered the match, its client is ready for `api.send_to_client(ctx.player.id, ...)`")
+	Hooks.declare("player.left", "`world, player, name, on_purpose` (false: the connection was lost): a player is about to go, its body is still there")
 	Hooks.declare("player.died", '`world, player, attacker`')
 	Hooks.declare("player.revived", "`world, player, by` (the reviver, may be `none`)")
 	Hooks.declare("player.spectating", '`world, player, reason` ("died", "joined": too late into the run, "rejoined": came back dead): the player starts to watch; not emitted when the death ends the run')

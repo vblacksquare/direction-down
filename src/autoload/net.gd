@@ -9,7 +9,7 @@ extends Node
 ##   --mods-api=http://127.0.0.1:8000 (instead of https://api.github.com) --menu=mods
 ##   --no-lobby --lobby-countdown=3 --friendly-fire[=false] --bot-to-lobby
 
-const PROTOCOL := 8
+const PROTOCOL := 9
 const DEFAULT_PORT := 27015
 ## Range scanned for a free UDP port when the menu starts its own server.
 const LOCAL_PORT_FIRST := 27100
@@ -226,6 +226,7 @@ func _on_peer_disconnected(peer_id: int) -> void:
 		left_on_purpose = said_goodbye
 		var pname: String = accepted_peers[peer_id]
 		accepted_peers.erase(peer_id)
+		ModMessages.forget(peer_id)
 		peer_left.emit(peer_id, pname)
 
 
@@ -235,6 +236,27 @@ func _on_peer_disconnected(peer_id: int) -> void:
 func _tell_goodbye() -> void:
 	if multiplayer.is_server():
 		_leaving[multiplayer.get_remote_sender_id()] = true
+
+
+## A message of a mod (ModMessages), either way. Sorts after the handshake's RPCs, like _tell_goodbye.
+@rpc("any_peer", "reliable")
+func _to_mod(mod_id: String, message: String, data: Variant) -> void:
+	var from := multiplayer.get_remote_sender_id()
+	if multiplayer.is_server():
+		if accepted_peers.has(from):
+			ModMessages.from_client(from, mod_id, message, data)
+	elif from == 1:
+		ModMessages.from_server(mod_id, message, data)
+
+
+## Sends a mod's message to `peer`, 1 for the server. False if there is no connection to it.
+func send_to_mod(peer: int, mod_id: String, message: String, data: Variant) -> bool:
+	var line := multiplayer.multiplayer_peer
+	if line == null or line is OfflineMultiplayerPeer \
+			or line.get_connection_status() != MultiplayerPeer.CONNECTION_CONNECTED or peer not in multiplayer.get_peers():
+		return false
+	_to_mod.rpc_id(peer, mod_id, message, data)
+	return true
 
 
 @rpc("any_peer", "reliable")

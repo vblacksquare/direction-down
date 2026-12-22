@@ -868,6 +868,8 @@ during a run unless a handler lowers it.
 | `damage.after` | same, plus `killed`, `evaded`, `absorbed` (taken by barriers); `amount` is final, barriers' part included |
 | `enemy.spawned` | `world, enemy (slot), def_id, items, elite` (id, empty for an ordinary one) |
 | `enemy.killed` | `world, attacker, enemy, def_id, tags, position, elite` (id or empty) |
+| `player.joined` | `world, player, name, returning` (true: gets back what they left with): a player entered the match, its client is ready for `api.send_to_client(ctx.player.id, ...)` |
+| `player.left` | `world, player, name, on_purpose` (false: the connection was lost): a player is about to go, its body is still there |
 | `player.died` | `world, player, attacker` |
 | `player.revived` | `world, player, by` (the reviver, may be `none`) |
 | `player.spectating` | `world, player, reason` ("died", "joined": too late into the run, "rejoined": came back dead): the player starts to watch; not emitted when the death ends the run |
@@ -999,6 +1001,41 @@ func _rain(world: World) -> void:
 ```
 
 `run.tick` runs 60 times a second: keep it cheap, and prefer `world.after` for anything rarer.
+
+## Messages between server and clients
+
+`world.push_event` is for effects: it goes from the server to everybody and may be lost. Game state of your mod and
+requests of its players go as messages, which always arrive, in the order they were sent. Both ends are your mod,
+so it has to be `both`:
+
+```gdscript
+func _mod_init() -> void:
+	api.receive_on_server("buy", _on_buy)
+	api.receive_on_client("points", func(ctx: Dictionary) -> void: _show_points(int(ctx.data)))
+	api.on("player.joined", func(ctx: Dictionary) -> void:
+		api.send_to_client(ctx.player.id, "points", _points.get(ctx.player.id, 0)))
+
+func _on_button() -> void:  # client
+	api.send_to_server("buy", {"item": "leg_servos"})
+
+func _on_buy(ctx: Dictionary) -> void:  # server; ctx.player is the sender's body reference
+	if ctx.world == null or typeof(ctx.data) != TYPE_DICTIONARY or not ctx.data.get("item") in PRICES:
+		return
+	# ... check the price, then ctx.world.give_item(ctx.world.players[ctx.player.id], ctx.data.item)
+	api.send_to_all("points", _points.get(ctx.player.id, 0))
+```
+
+| Call | Runs on | |
+| --- | --- | --- |
+| `api.send_to_server(name, data)` | client | false if it could not be sent |
+| `api.send_to_client(peer, name, data)` | server | to one player, also in the lobby |
+| `api.send_to_all(name, data)` | server | to everybody in the match; those who join later need it again (`player.joined`) |
+| `api.receive_on_server(name, handler)` | server | `ctx`: `world, player, data` |
+| `api.receive_on_client(name, handler)` | client | `ctx`: `world` (null in the lobby), `data` |
+
+`data` is any value without objects, up to 16 KiB; a client may send 60 messages a second. A player can change what
+their game sends, so the server's handler has to check the type of `data` and whether the player may do this: that the
+sender is alive and in the match (`ctx.world.players.has(ctx.player.id)`), has the money, is near enough.
 
 ## Player settings
 

@@ -161,6 +161,7 @@ func enemy_backs() -> BackField:
 
 func setup_server(p_seed: int) -> void:
 	is_server = true
+	ModMessages.world = self
 	invulnerable = Net.has_arg("invulnerable")
 	if Net.has_arg("test-barrier"):
 		Hooks.on("enemy.spawned", func(ctx: Dictionary) -> void:
@@ -191,6 +192,7 @@ func setup_server(p_seed: int) -> void:
 
 func setup_client(info: Dictionary, p_bot: bool) -> void:
 	is_bot = p_bot
+	ModMessages.world = self
 	autoplay = Net.has_arg("autoplay")
 	run_seed = int(info.get("seed", 0))
 	lobby_available = bool(info.get("lobby", false))
@@ -432,6 +434,9 @@ func _on_peer_left(peer_id: int, pname: String) -> void:
 	ready_peers.erase(peer_id)
 	replicator.forget(peer_id)
 	var p: Player = players.get(peer_id)
+	if p:
+		Hooks.emit("player.left", {"world": self, "player": {"kind": "player", "id": peer_id}, "name": pname,
+			"on_purpose": Net.left_on_purpose})
 	# How long a local server then waits alone: whoever goes last decides.
 	if Net.left_on_purpose:
 		_idle_limit = LOCAL_IDLE_EXIT
@@ -984,6 +989,7 @@ func _c_ready(character: String) -> void:
 	_s_pickups.rpc_id(peer, pickups.pack())
 	boss_fight.send_to(peer)
 	ready_peers[peer] = true
+	var returning := saved_players.has(pname)
 	var np := _join_player(peer, pname, character)
 	for rp in ready_peers:
 		if _reachable(rp):
@@ -996,6 +1002,8 @@ func _c_ready(character: String) -> void:
 			give_item(np, item_id, maxi(int(entry.get_slice(":", 1)), 1))
 	_give_test_barrier({"kind": "player", "id": np.peer_id})
 	boss_fight.player_entered()
+	Hooks.emit("player.joined", {"world": self, "player": {"kind": "player", "id": np.peer_id}, "name": pname,
+		"returning": returning})
 	if run_over:
 		_s_run_over.rpc_id(peer, run_summary)
 		_send_restart_votes()
@@ -1178,6 +1186,8 @@ func _s_run_record(record: Dictionary) -> void:
 
 ## Left before the end, or the server is gone: what is known of the run still counts.
 func _exit_tree() -> void:
+	if ModMessages.world == self:
+		ModMessages.world = null
 	if not is_server and not run_record.is_empty():
 		Profile.record_run(run_record)
 
