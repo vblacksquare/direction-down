@@ -76,7 +76,7 @@ func _check_split() -> void:
 		events.append(["dmg", Vector3(i, 1.0, 2.0), 12.0, 1, 1234567, i, "hit", 0])
 		if i % 20 == 0:
 			var tints := PackedByteArray()
-			tints.resize(EnemyWorld.EFFECTS_PER_EVENT * 4)
+			tints.resize(EnemyWorld.EFFECT_EVENT_BYTES)
 			events.append(["efx", tints, 0, EnemyWorld.MAX_SLOT])
 	_check_parts("events", events, World.EVENTS_PER_PACKET)
 	var players: Array = []

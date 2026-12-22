@@ -43,7 +43,8 @@ func _run() -> void:
 	var records := e.encode_effects()
 	_check("the record tells it burns under a stronger tint", [records[3] & 0x7F, records[3] & 0x80],
 		[Effects.index_of("freeze"), 0x80])
-	_check("... and not that others do", records[7], Effects.index_of("slow"))
+	# Its two effects make the first record longer.
+	_check("... and not that others do", records[EnemyWorld.EFFECT_HEADER + 4 + 3], Effects.index_of("slow"))
 
 	# The client side of the same two enemies.
 	var view := EnemyView.new()

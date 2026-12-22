@@ -97,7 +97,8 @@ var _bodies_frame := -1
 ## first asked for (backs()).
 var _backs := BackField.new()
 var _backs_frame := -1
-var _effects: Dictionary = {}  # slot -> [gen, effect index, burns]
+var _effects: Dictionary = {}  # slot -> [gen, effect index, burns, PackedByteArray of effect index, stacks, ...]
+var _full_health: Dictionary = {}  # slot -> [gen, full health]
 ## The enemies drawn burning in the last frame, for Flames: [transform of the feet, radius, height, slot,
 ## colour of the flames] each.
 var burning: Array = []
@@ -253,7 +254,7 @@ func _elite_scale(elite: int) -> float:
 	return _elites[elite - 1].scale if elite > 0 and elite <= _elites.size() else 1.0
 
 
-## The first enemy drawn on the way from `from` to `to`, if it is an elite: {"type", "elite"}, else {}.
+## The first enemy drawn on the way from `from` to `to`, if it is an elite: {"type", "elite", "slot"}, else {}.
 func elite_at(from: Vector3, to: Vector3) -> Dictionary:
 	var best := from.distance_to(to)
 	var dir := from.direction_to(to)
@@ -270,7 +271,7 @@ func elite_at(from: Vector3, to: Vector3) -> Dictionary:
 		var r := def.radius * 1.2 * size
 		if t >= 0.0 and t < best and d.length_squared() - t * t <= r * r:
 			best = t
-			out = {"type": c[1], "elite": c[12]} if c[12] > 0 else {}
+			out = {"type": c[1], "elite": c[12], "slot": slot} if c[12] > 0 else {}
 	return out
 
 
@@ -340,18 +341,78 @@ func _progress(c: Array, now: float) -> float:
 	return clampf((now - float(c[7])) / float(c[8]), 0.0, 1.0 if _paused else MAX_OVERSHOOT)
 
 
-## Replaces the tinted enemies of slots [from, to) (EnemyWorld.effect_events).
+## Replaces the effects of the enemies in slots [from, to) (EnemyWorld.effect_events).
 func set_effects(b: PackedByteArray, from: int, to: int) -> void:
 	var before := {}  # slot -> the effect it showed
 	for slot: int in _effects.keys():
 		if slot >= from and slot < to:
 			before[slot] = _effects[slot][0]
 			_effects.erase(slot)
-	for o in range(0, b.size() - 3, 4):
+	var o := 0
+	while o + EnemyWorld.EFFECT_HEADER <= b.size():
+		var end := o + EnemyWorld.EFFECT_HEADER + b[o + 4] * 2
 		_effects[b.decode_u16(o)] = [b[o + 2], b[o + 3] & ~EnemyWorld.EFFECT_FLAMES,
-			b[o + 3] & EnemyWorld.EFFECT_FLAMES != 0]
+			b[o + 3] & EnemyWorld.EFFECT_FLAMES != 0, b.slice(o + EnemyWorld.EFFECT_HEADER, end)]
 		if _visuals and before.get(b.decode_u16(o), -1) != b[o + 2]:
 			_effect_sound(b.decode_u16(o), b[o + 2])
+		o = end
+
+
+## Records of EnemyWorld.health_events().
+func set_full_health(b: PackedByteArray) -> void:
+	for o in range(0, b.size() - EnemyWorld.HEALTH_RECORD + 1, EnemyWorld.HEALTH_RECORD):
+		_full_health[b.decode_u16(o)] = [b[o + 2], float(b.decode_u32(o + 3))]
+
+
+## Whether the enemy of this generation is still in its slot and lives.
+func lives(slot: int, gen: int) -> bool:
+	return cur.has(slot) and cur[slot][0] == gen and _dead.get(slot, -1) != gen
+
+
+## The living enemies drawn within `reach` of a point, for EnemyBars: slot -> [generation, type, feet, share of
+## health left, full health, elite].
+func living(from: Vector3, reach: float) -> Dictionary:
+	var out := {}
+	var now := Time.get_ticks_msec() / 1000.0
+	for slot: int in cur:
+		var c: Array = cur[slot]
+		if c[1] >= _defs.size() or _dead.get(slot, -1) == c[0]:
+			continue
+		var feet := (c[5] as Vector3).lerp(c[2], _progress(c, now))
+		if from.distance_squared_to(feet) <= reach * reach:
+			out[slot] = [c[0], c[1], feet, c[4], _full_health_of(slot, c), c[12]]
+	return out
+
+
+## The full health the server told of; until it has, that of its type.
+func _full_health_of(slot: int, c: Array) -> float:
+	var told: Variant = _full_health.get(slot)
+	if told != null and told[0] == c[0]:
+		return told[1]
+	var elite: int = c[12]
+	return _defs[c[1]].health * (_elites[elite - 1].health_mult if elite > 0 and elite <= _elites.size() else 1.0)
+
+
+## The harmful effects an enemy is under: effect index -> stacks.
+func debuffs_of(slot: int) -> Dictionary:
+	var out := {}
+	var fx: Variant = _effects.get(slot)
+	if fx == null or not cur.has(slot) or fx[0] != cur[slot][0]:
+		return out
+	var list: PackedByteArray = fx[3]
+	for k in range(0, list.size() - 1, 2):
+		if list[k] < Effects.defs().size() and not Effects.defs()[list[k]].buff:
+			out[list[k]] = list[k + 1]
+	return out
+
+
+## Where the head of an enemy ends above its feet, metres.
+func height_of(type: int, elite: int) -> float:
+	return _defs[type].height * _elite_scale(elite)
+
+
+func elites() -> Array[EliteDef]:
+	return _elites
 
 
 ## Another effect took hold of the enemy in `slot`.

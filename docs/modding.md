@@ -506,7 +506,10 @@ api.effect({"id": "frostbite", "color": Color(0.6, 0.9, 1.0), "duration": 4.0, "
 | `color`, `priority` | Tint of an affected enemy; the highest priority wins |
 | `mark` | What an affected body leaves on the ground as it goes, see [Marks on the ground](#marks-on-the-ground) |
 | `flames` | Little flames in `color` play on an affected enemy or player, whatever tints it |
-| `buff` | Whether the character sheet counts it as good. By default only what does not hurt, slow, stun or take armor away |
+| `buff` | Whether the character sheet counts it as good. By default only what does not hurt, slow, stun or take armor or resistance away. The harmful ones show over enemies, see below |
+
+The bar over an enemy shows its harmful effects as signs in `color`: `icons/effect_<id>.svg` (white, like other icons) in your
+mod's folder, or without one the first letters of the name. The hook `enemy.bars` changes the bars themselves.
 
 The name is `EFFECT_<ID>_NAME`; `EFFECT_<ID>_DESC` is optional and says what your code adds to the numbers. Apply from a hook on the server:
 
@@ -1367,6 +1370,7 @@ mods.
 | `profile.page` | `screen, box, profile` (a copy): the statistics page; add your own Controls to `box` |
 | `sheet.tip` | `player, tip`: the character sheet (Tab) tells about what the cursor is on. Change `tip`: `title`, `color`, `level`, `kind` (the line under the title), `about` (BBCode), `upgrades` (lines), `foot` |
 | `items.page` | `screen, item` (its ItemDef), `known` (false: not found yet, don't give it away), `box`: the item browser shows an item; add your own Controls to `box` |
+| `enemy.bars` | `world, bars`: every frame, before the health bars over enemies are drawn. Change, add or remove entries of `bars`: `key` (tells one bar from the others), `slots` (one enemy, or a crowd), `count, name, color, share` (0..1), `text` (on the bar), `effects` ([effect index, number] each), `position` (above the head), `wide` |
 | `projectile.draw` | `world` (the client's), `projectile` (its type), `thrown, owner, data, returning, age, dt, position, velocity` (the last two mutable): every frame of a drawn flight, looks only; to show what `projectile.fly` does on the server, register the same handler for both in a `both` mod |
 | `client.level_changed` | `world, stage, planet, data`: this client has built the next level (`world.level` is a new node): drop what you kept of the last one |
 | `level.atmosphere` | `level, air, seed, stage, planet, data`: the air and light of the level being built (`air`, mutable: LevelAtmosphere.DEFAULTS) |
@@ -1406,7 +1410,8 @@ and may be lost, so use them for effects, not for game state.
 | `pend` | id, position, splash radius: it ended there |
 | `pgone` | id: caught by its shooter, or lost on the way back |
 | `burst` | position, radius, color (`explode`) |
-| `efx` | effect tints of enemies: records, from slot, to slot (the range they replace); in a record's last byte 0x80 means the enemy burns |
+| `efx` | effects of enemies: records, from slot, to slot (the range they replace), see `EnemyWorld.encode_effects` |
+| `ehp` | full health of enemies: records, see `EnemyWorld.health_events` |
 
 A `both` mod can send its own: `world.push_event(["my_mod_boom", position])` on the server reaches
 `client.event` with `kind == "my_mod_boom"`.

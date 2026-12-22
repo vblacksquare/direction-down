@@ -1,6 +1,7 @@
 class_name EliteTag
 extends Label
-## HUD: the name and modifier of the elite the player aims at, in the modifier's colour.
+## HUD: the name and modifier of the elite the player aims at, in the modifier's colour, unless
+## the bar over it says so (EnemyBars).
 
 ## How far an elite can be named, metres.
 const RANGE := 60.0
@@ -24,13 +25,13 @@ func _init() -> void:
 	visible = false
 
 
-func update(world: World) -> void:
+func update(world: World, bars: EnemyBars) -> void:
 	var p := world.view_player()
 	var found := {}
 	if p and not world.run_over and not world.paused and world.enemy_view:
 		var origin := PlayerMotor.aim_origin(p.position, p.yaw)
 		found = world.enemy_view.elite_at(origin, world.fx_aim_end(p, RANGE))
-	visible = not found.is_empty() and found.elite <= _defs.size() and found.type < world.enemy_view.types().size()
+	visible = not found.is_empty() and not bars.names(found.slot) and found.elite <= _defs.size() and found.type < world.enemy_view.types().size()
 	if not visible:
 		return
 	var enemy: EnemyDef = world.enemy_view.types()[found.type]

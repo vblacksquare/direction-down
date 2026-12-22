@@ -447,13 +447,14 @@ func _broadcast_snapshot() -> void:
 		pl.append(p.snapshot())
 	replicator.prepare()
 	var bytes := 0
-	# Tints of enemies under effects travel as an event, 10 times a second.
+	# The effects and the full health of enemies travel as events, 10 times a second.
 	if tick % (NetConst.SNAPSHOT_EVERY * 3) == 0:
 		var fx := enemies.effect_events()
 		var any := not (fx[0][1] as PackedByteArray).is_empty()
 		if any or _sent_enemy_effects:
 			events.append_array(fx)
 		_sent_enemy_effects = any
+		events.append_array(enemies.health_events())
 	# Split so that no packet exceeds the MTU: a fragmented one is lost whole.
 	var player_parts := PacketSplit.by_size(pl, PLAYERS_PER_PACKET)
 	var event_parts := PacketSplit.by_size(events, EVENTS_PER_PACKET)
@@ -1617,6 +1618,8 @@ func _client_event(e: Array) -> void:
 			Sfx.play("player_revived")
 		"efx":
 			enemy_view.set_effects(e[1], e[2], e[3])
+		"ehp":
+			enemy_view.set_full_health(e[1])
 		"arcs":
 			if not is_bot and _fx_roll(e[2]):
 				Fx.arcs(_fx_root, e[1], e[2], EffectLoad.shine(e[2]))
