@@ -66,6 +66,7 @@ up), one on `Music` that listens to `SFX` (the music steps back under loud blows
 | `pistol_shot` | the pistol | a revolver with an energy pulse in it | 5 |
 | `knife_swing` | the arm knives | a fast whoosh with a steel edge | 4 |
 | `spear_swing` | the spear's wind-up and throw (`spear_throw`) | a long heavy whoosh, loudest at 0.235 s | 4 |
+| `spear_charged` | a throw held back is fully charged (`WeaponDef.charged_sound`) | a struck glass fifth and voices rising out of it | 1 |
 | `spear_hit` | the thrown spear sticks, in an enemy or the ground (`hit_sound` of the `spear` projectile) | an axe in flesh, stone and ringing iron | 4 |
 | `shotgun_shot` | the shotgun | a cannon over a low revolver, a lever 0.3 s in | 4 |
 | `bow_shot` | an arrow leaves the bow | a string's snap and a short whoosh | 4 |

@@ -74,7 +74,7 @@ another enemy after the first one's death: compare `gen` before using one you ke
 | `func fx_shot(p: Player, reach: float) -> void` | Client: a shot from the crosshair |
 | `func fx_bolt(p: Player, reach: float, wide := 0.0) -> void` | Client: the ghost hand's bolt |
 | `func fx_melee(p: Player, reach: float, half_angle: float, dir: Vector3, power: float, sound: String) -> int` | Client: a blow and what it hits |
-| `func fx_throw(p: Player, projectile_id: String) -> void` | Client: throws a projectile's model |
+| `func fx_throw(p: Player, projectile_id: String, speed_mult: float = 1.0, charge: float = 0.0) -> void` | Client: throws a projectile's model |
 
 ### Player
 
@@ -211,7 +211,7 @@ another enemy after the first one's death: compare `gen` before using one you ke
 
 | Member | |
 | --- | --- |
-| `func launch(p: Player, ability_id: String, projectile_id: String, on_hit: Callable) -> void` | Throws a weapon that has to be fetched back |
+| `func launch(p: Player, ability_id: String, projectile_id: String, on_hit: Callable, charge: float = 0.0) -> void` | Throws a weapon that has to be fetched back |
 | `func out(peer: int) -> bool` | Whether something of a player's is out there |
 
 ### BossFight

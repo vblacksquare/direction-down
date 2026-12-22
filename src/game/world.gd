@@ -1578,6 +1578,11 @@ func _client_event(e: Array) -> void:
 			if e[1] != me and not is_bot and players.has(e[1]) and _fx_roll([e[3]]):
 				# A little further: the server's bolt ends in the middle of the enemy, who is drawn a bit behind.
 				_ghost_lightning(players[e[1]], e[2], e[3] + (e[2] as Vector3).direction_to(e[3]) * BOLT_PAST)
+		"skybolt":
+			# Lightning that comes from above, not out of anybody's hand.
+			if not is_bot and _fx_roll([e[2]]):
+				GhostLightning.strike(_fx_root, e[1], e[2])
+			Sfx.play_at("chain_arc", e[2])
 		"chain":
 			var points: Array = e[1]
 			for i in range(1, points.size()):
@@ -1649,7 +1654,7 @@ func _client_event(e: Array) -> void:
 		"throw":
 			# The owner drew its own when the hand let go (fx_throw).
 			if e[1] != me and thrown_view and players.has(e[1]):
-				thrown_view.launch(players[e[1]], ProjectileMotion.type_table()[e[2]], e[3], e[4])
+				thrown_view.launch(players[e[1]], ProjectileMotion.type_table()[e[2]], e[3], e[4], e[5])
 		"stick":
 			if thrown_view:
 				thrown_view.stick(e[1], e[2], e[3], e[4], e[5])
@@ -1818,14 +1823,14 @@ func fx_bolt(p: Player, reach: float, wide := 0.0) -> void:
 
 
 ## Client: the local player's weapon leaves the hand, drawn at once, aimed as the server will aim it
-## (ThrownWeapons.launch). Where it sticks is the server's word.
-func fx_throw(p: Player, projectile_id: String) -> void:
+## (ThrownWeapons.launch). Where it sticks is the server's word. speed_mult, charge: of a charged throw (WeaponDef).
+func fx_throw(p: Player, projectile_id: String, speed_mult: float = 1.0, charge: float = 0.0) -> void:
 	if thrown_view == null:
 		return
 	var def: ProjectileDef = Content.projectiles[projectile_id]
 	var origin := PlayerMotor.aim_origin(p.position, p.yaw)
 	var end := enemy_view.ray_end(origin, fx_aim_end(p, ThrownWeapons.AIM_RANGE))
-	thrown_view.launch(p, def, origin, ThrownWeapons.launch_velocity(origin, end, def))
+	thrown_view.launch(p, def, origin, ThrownWeapons.launch_velocity(origin, end, def, def.speed * speed_mult), charge)
 
 
 ## Client: ghostly liquid splashes off a body hit at `at` by something going along `dir`. Null if it is not shown.

@@ -142,9 +142,11 @@ func _check_crouch() -> void:
 	_press(p, "dash", 0.0, 0.0, NetConst.BTN_CROUCH)
 	_check("crouched: the dash still goes", int(_world.counters.abilities.get("dash", 0)), dashes + 1)
 	_press(p, "spear_throw")
+	_press(p, "")
 	_check("in the dash: the spear waits", int(_world.counters.abilities.get("spear_throw", 0)), before)
 	p.motor["burst_time"] = 0.0
 	_press(p, "spear_throw")
+	_press(p, "")  # it goes when the button is let go
 	_check("standing: the spear goes", int(_world.counters.abilities.get("spear_throw", 0)), before + 1)
 
 

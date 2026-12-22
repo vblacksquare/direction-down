@@ -864,7 +864,7 @@ api.ability({"id": "axe_throw", "bind": "mouse_left", "reach": 20.0, "swing": tr
 
 | Class | How it plays | Its keys |
 | --- | --- | --- |
-| `throwing` | A magazine of things to throw. After a throw the next one is taken out of the bundle at the waist. They go through what they kill, stick in the first body that lives or in the level, and the reload brings them all back into the bundle | `projectile` (how fast it flies is its `speed`), `magazine`, `draw_time` (taking the next one), `throw_time` (click to release), `reload_time` (all of them) |
+| `throwing` | A magazine of things to throw. After a throw the next one is taken out of the bundle at the waist. They go through what they kill, stick in the first body that lives or in the level, and the reload brings them all back into the bundle | `projectile` (how fast it flies is its `speed`), `magazine`, `draw_time` (taking the next one), `throw_time` (click to release), `reload_time` (all of them); a throw that can be held back: `charge_time` (press to full charge, more than `throw_time`), `charge_speed` (how many times its speed at full charge, 2 by default), `charge_move` (share of the walking speed meanwhile), `charged_sound` |
 | `shotgun` | A cone of pellets; those that meet one body are one hit. Shells go in one by one and a shot breaks the reload off | `pellets` (each deals `damage`), `spread` (half angle, degrees), `reach`, `recoil` (m/s, felt in the air), `magazine`, `interval`, `reload_time` (per shell), `reload_single` |
 | `bow` | Drawn while held, shoots when let go. Crouching, a stun or a pause lets it down | `projectile`, `charge_time`, `min_power` (share of damage and speed of the weakest shot), `pierce` (bodies a full draw goes through), `charge_move` (share of the walking speed while drawn), `interval` |
 | `beam` | Pulses while held, stronger the longer it stays on one body; overheats and then has to cool down fully | `reach`, `interval` (between pulses), `ramp_time`, `ramp_damage` (how many times the first pulse), `heat_time`, `cool_time`, `loop_sound`, `mark` (what its end leaves on the ground) |
@@ -877,7 +877,12 @@ the bow: its arrow is a projectile, use `projectile.hit`).
 - An empty magazine reloads by itself, the reload key (R) fills one that is not empty. `charges_per_extra_copy` on the
   ability adds rounds for more copies of its item.
 - `Player.ability_state[id]` of a weapon is `[rounds, reload left, rounds it holds, time to the next attack, gauge]`
-  (`WeaponDef.ROUNDS`, `RELOAD`, `TOP`, `WAIT`, `GAUGE`); the gauge is how far a bow is drawn or how hot a beam is, 0 to 1.
+  (`WeaponDef.ROUNDS`, `RELOAD`, `TOP`, `WAIT`, `GAUGE`); the gauge is how far a bow is drawn, how long a throw has been held back or how hot a beam is, 0 to 1.
+- A throwing weapon with a `charge_time` goes when the button is let go. Within `throw_time` it is an ordinary throw, as
+  quick as without a charge; held longer it gathers a charge from 0 to 1, shown on the shaft (`ThrowCharge`) and round
+  the crosshair. Crouching, a stun or a pause lets it down. `on_hit` gets `hit.charge`, `hit.nth` (which body of this
+  throw, from 0) and `hit.position`, so a full charge can do more: the spear's lightning is `_on_spear_hit` in
+  `mods/core/main.gd`. The damage is tagged with `charge`.
 - The damage is tagged with `source` (the ability) and `weapon` (the class).
 - Bring your own `use` or `play` to change a part and call `Weapons.use(world, caster, def)` or
   `WeaponFx.play(player, def)` for the rest.

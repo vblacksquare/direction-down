@@ -17,6 +17,13 @@ const RELEASE := 0.2
 const THROW_TIME := 0.52
 const THROW_IN := 0.13
 const THROW_OUT := 0.2
+## Held back (wind_up) the throw waits here, cocked; the longer it is held, the further the torso turns away and leans
+## back, degrees, and the arm trembles by up to this much.
+const COCKED := 0.13
+const STRAIN_TWIST := 12.0
+const STRAIN_LEAN := -6.0
+const STRAIN_TREMBLE := 0.8
+const STRAIN_OUT := 0.07  # gone by the time it lets go, seconds
 ## Taking the next one, at its own pace (draw() fits it to WeaponDef.draw_time): the hand has it at GRAB.
 const DRAW_TIME := 0.62
 const GRAB := 0.25
@@ -150,6 +157,8 @@ var _from := 0.0  # how far the body followed what this one broke off
 var _which := -1  # of THROWS, the last one
 var _time := 0.0
 var _speed := 1.0  # of the throw: WeaponDef.throw_time and attack speed
+var _held := false  # wound up, not let go yet
+var _strain := 0.0  # how far the charge of it has grown, 0 to 1
 var _cancel := 0.0
 var _fired := false
 var _empty := false  # by the game
@@ -190,10 +199,37 @@ func setup(sk: Skeleton3D, clips: AnimationPlayer, model: Callable) -> void:
 
 ## Starts a throw: released fires when the polearm leaves the hand, `release` seconds from now. which: one of
 ## THROWS, -1 for any but the last.
+## Wound up already, it goes on from there.
 func throw(which: int = -1, release: float = RELEASE) -> void:
+	if winding():
+		_held = false
+		_cancel = 0.0
+		_speed = (RELEASE - _time) / maxf(release, 0.01)
+		return
 	_which = AnimStates.another(THROWS.size(), _which) if which < 0 else which
 	_begin(THROW_KEYS.map(func(key: Array) -> Array: return [key[0], THROWS[_which][key[1]]]), true)
 	_speed = RELEASE / maxf(release, 0.01)
+
+
+## Draws the arm back for a throw and holds it there until throw() or let_down(). release: seconds an ordinary throw
+## takes from the click until it lets go. strain: how far the charge has grown, 0 to 1. Call it every frame.
+func wind_up(release: float, strain: float) -> void:
+	if not winding():
+		_which = AnimStates.another(THROWS.size(), _which)
+		_begin(THROW_KEYS.map(func(key: Array) -> Array: return [key[0], THROWS[_which][key[1]]]), true)
+		_speed = RELEASE / maxf(release, 0.01)
+		_held = true
+	_strain = strain
+
+
+## The arm comes back down without a throw.
+func let_down() -> void:
+	if winding() and _cancel == 0.0:
+		_cancel = 0.001
+
+
+func winding() -> bool:
+	return _held and throwing()
 
 
 ## Takes the next polearm out of the bundle: it is ready in the hand `seconds` from now.
@@ -215,6 +251,8 @@ func _begin(keys: Array, throws: bool) -> void:
 		_from = 0.0
 	_keys = keys
 	_throwing = throws
+	_held = false
+	_strain = 0.0
 	_time = 0.0
 	_speed = 1.0
 	_cancel = 0.0
@@ -265,6 +303,7 @@ func cancel() -> void:
 
 func stop() -> void:
 	_keys = []
+	_held = false
 	_from = 0.0
 
 
@@ -294,6 +333,10 @@ func _advance(delta: float) -> void:
 	if _keys.is_empty():
 		return
 	_time += delta * _speed
+	if _held:
+		_time = minf(_time, COCKED)
+	else:
+		_strain = move_toward(_strain, 0.0, delta / STRAIN_OUT)
 	if throwing() and not _fired and _time >= RELEASE:
 		_fired = true
 		released.emit()
@@ -301,7 +344,7 @@ func _advance(delta: float) -> void:
 		_taken = true
 	if _cancel > 0.0:
 		_cancel += delta / CANCEL
-	if _time >= _length() or (_cancel >= 1.0 and (_fired or not throwing())):
+	if _time >= _length() or (_cancel >= 1.0 and (_fired or _held or not throwing())):
 		stop()
 
 
@@ -385,6 +428,11 @@ func _act(sk: Skeleton3D, weight: float) -> void:
 	k = k * k if throwing() and i == 1 else smoothstep(0.0, 1.0, k)
 	var twist := deg_to_rad(lerpf(a["twist"], b["twist"], k))
 	var lean := deg_to_rad(lerpf(a["lean"], b["lean"], k))
+	if _strain > 0.0:
+		var far := smoothstep(0.0, 1.0, _strain)
+		var tremble := STRAIN_TREMBLE * _strain * _strain * sin(Time.get_ticks_msec() * 0.055)
+		twist += deg_to_rad(STRAIN_TWIST * far + tremble)
+		lean += deg_to_rad(STRAIN_LEAN * far + tremble * 0.5)
 	var held := sk.get_bone_pose(_pole)  # in the hand's space, before the arm moves
 	for part: Array in [[_spine, 0.5, 0.5], [_chest, 1.0, 1.0], [_neck, 0.5, 0.3], [_head, 0.1, 0.0]]:
 		_turn(sk, part[0], Basis(Vector3.UP, twist * part[1]) * Basis(Vector3.RIGHT, -lean * part[2])

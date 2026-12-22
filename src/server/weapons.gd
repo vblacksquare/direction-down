@@ -15,18 +15,24 @@ static func use(world: World, caster: Dictionary, def: AbilityDef) -> void:
 			_burn(world, caster, def)
 
 
-## It leaves the hand a moment after the click, aimed where the player looks then. A dash or a stun in between does
-## not stop it.
+## It leaves the hand a moment after the click (or after the button is let go, with a charge), aimed where the player
+## looks then. A dash or a stun in between does not stop it.
 static func _throw(world: World, caster: Dictionary, def: AbilityDef) -> void:
 	var p: Player = world.players.get(caster.id) if caster.kind == "player" else null
 	if p == null:
 		return
 	var w := def.weapon
-	world.after(w.throw_time / p.attack_speed(), func() -> void:
+	var charge := float(p.drawn.get(def.id, 0.0)) if w.charge_time > 0.0 else 0.0
+	var state: Array = p.ability_state.get(def.id, [])
+	var release := w.throw_time if state.is_empty() or w.charge_time <= 0.0 else w.leaves_in(state)
+	var met := [0]  # bodies hit so far; an array, for the function to count in
+	world.after(release / p.attack_speed(), func() -> void:
 		# Looked up again, not captured: the player may have left and its node be freed by then.
 		if world.ref_alive(caster):
 			world.thrown.launch(world.players[caster.id], def.id, w.projectile, func(body: Dictionary, dir: Vector3) -> Dictionary:
-				return hit(world, caster, def, body, w.damage, dir)))
+				var about := {"charge": charge, "nth": met[0], "position": world.ref_pos(body)}
+				met[0] += 1
+				return hit(world, caster, def, body, w.damage, dir, 1.0, about), charge))
 
 
 ## All pellets go at once. Those that meet the same body are one hit: one number, one roll for a crit.
@@ -96,13 +102,18 @@ static func _burn(world: World, caster: Dictionary, def: AbilityDef) -> void:
 		hit(world, caster, def, ray.body, w.damage * w.ramp(pulses), aim.dir)
 
 
-## Deals a weapon's damage and what comes with it. push: the share of the weapon's knock. Returns Combat.deal's result.
+## Deals a weapon's damage and what comes with it. push: the share of the weapon's knock. about: what WeaponDef.on_hit
+## is told besides Combat.deal's result, which this returns.
 static func hit(world: World, caster: Dictionary, def: AbilityDef, body: Dictionary, amount: float, dir: Vector3,
-		push: float = 1.0) -> Dictionary:
+		push: float = 1.0, about: Dictionary = {}) -> Dictionary:
 	var w := def.weapon
-	var res := Combat.deal(world, caster, body, amount, w.damage_type, w.proc, {"source": def.id, "weapon": w.kind})
+	var tags := {"source": def.id, "weapon": w.kind}
+	if about.has("charge"):
+		tags["charge"] = about.charge
+	var res := Combat.deal(world, caster, body, amount, w.damage_type, w.proc, tags)
 	if res.is_empty() or res.evaded:
 		return res
+	res.merge(about)
 	if w.knock > 0.0 and body.kind == "enemy" and not res.killed:
 		world.enemies.knock(body.id, dir * w.knock * push)
 	if w.on_hit.is_valid():

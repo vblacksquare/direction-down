@@ -195,6 +195,27 @@ func throw_weapon(which: int = -1, release: float = ThrowLayer.RELEASE) -> bool:
 	return true
 
 
+## The polearm is held back for a throw (ThrowLayer.wind_up): call it every frame while it is. throw_weapon() goes on
+## from there. False if the body is busy.
+func wind_up(release: float, strain: float) -> bool:
+	if _throw == null or _bursting or _dead or _stunned:
+		return false
+	if not _throw.winding():
+		_stop_getting_up()
+		if _cast:
+			_cast.stop()
+		if _swing:
+			_swing.cancel()
+	_throw.wind_up(release, strain)
+	return true
+
+
+## What is held back is let down without a throw.
+func let_down() -> void:
+	if _throw:
+		_throw.let_down()
+
+
 ## The next thing to throw is taken out of the bundle at the waist and is ready in the hand `seconds` from now. On a
 ## model without the hero's skeleton its own "draw" clip plays, if it has one.
 func draw_weapon(seconds: float) -> void:

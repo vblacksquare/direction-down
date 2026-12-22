@@ -28,6 +28,8 @@ const SHIVER := 5.0
 const SHIVER_RATE := 14.0
 const SHIVER_DECAY := 9.0
 const FALL_SPEED := 9.0
+## How much more a fully charged one trails.
+const CHARGED_TRAIL := 1.2
 
 enum Phase { FLY, LANDED, STUCK, BACK }
 
@@ -71,7 +73,8 @@ func _ready() -> void:
 	GhostHand.prepare()
 
 
-func launch(p: Player, def: ProjectileDef, from: Vector3, velocity: Vector3) -> void:
+## charge: of the throw, 0 to 1: the more, the more liquid it tears along.
+func launch(p: Player, def: ProjectileDef, from: Vector3, velocity: Vector3, charge: float = 0.0) -> void:
 	var w := Weapon.new()
 	w.player = p
 	w.def = def
@@ -84,6 +87,7 @@ func launch(p: Player, def: ProjectileDef, from: Vector3, velocity: Vector3) -> 
 	w.node.global_transform = _place(w, 0.0).translated(w.offset)
 	if not world.is_bot and float(Settings.values.effects_intensity) > 0.0:
 		w.trail = GhostTrail.new()
+		w.trail.power = 1.0 + CHARGED_TRAIL * charge
 		add_child(w.trail)
 		_trails.append(w.trail)
 	_weapons.append(w)

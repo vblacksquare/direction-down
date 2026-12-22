@@ -292,6 +292,43 @@ class AbilitySlot:
 			HudWidgets.centered(_box, Rect2(SIZE - 22.0, 2.0, 18.0, 20.0), str(_charges), 18, Ink.SPIRIT)
 
 
+## The charge of a throw round the crosshair: an arc on either side that grows from below; full, both flare up and
+## stay bright.
+class ChargeArc:
+	extends Control
+
+	const RADIUS := 23.0
+	const HALF_ARC := 0.95
+	const FLARE := 14.0
+	const FLARE_TIME := 0.25
+
+	var _charge := 0.0
+	var _flare := 0.0
+
+	func _init() -> void:
+		mouse_filter = Control.MOUSE_FILTER_IGNORE
+
+	## charge: 0 to 1; 0 shows nothing.
+	func show_charge(charge: float, delta: float) -> void:
+		if charge <= 0.0 and _charge <= 0.0:
+			return
+		_flare = 1.0 if charge >= 1.0 and _charge < 1.0 else maxf(_flare - delta / FLARE_TIME, 0.0)
+		_charge = charge
+		queue_redraw()
+
+	func _draw() -> void:
+		if _charge <= 0.0:
+			return
+		var full := _charge >= 1.0
+		var radius := RADIUS + FLARE * _flare
+		for side: float in [0.0, PI]:
+			var from := side + (HALF_ARC if side == 0.0 else -HALF_ARC)
+			var way := -1.0 if side == 0.0 else 1.0
+			draw_arc(Vector2.ZERO, radius, from, from + way * HALF_ARC * 2.0, 24, Color(Ink.INK, 0.55), 6.0, true)
+			draw_arc(Vector2.ZERO, radius, from, from + way * HALF_ARC * 2.0 * _charge, 24,
+				Ink.SPIRIT if full else Color(Ink.BONE, 0.85), 5.0 if full else 3.0, true)
+
+
 ## A movement skill (AbilityDef.movement: the strafe), apart from the ability bar: a stroke per charge that is
 ## ghostly when the charge is ready and grows while it comes back, with the key and the level under them.
 class MovementGauge:

@@ -13,6 +13,13 @@ const KNIFE_ANGLE := 60.0
 const KNIFE_COOLDOWN := 0.45
 ## Each enemy the spear hits gives back this much mana: it feeds the ghost arm.
 const SPEAR_HIT_MANA := 6.0
+## Holding the throw back for this many times its ordinary wind-up charges it fully: it flies this many times as fast,
+## and ghost lightning strikes the first body it hits.
+const SPEAR_THROW_TIME := 0.4
+const SPEAR_CHARGE := 3.0
+const SPEAR_CHARGE_SPEED := 2.0
+## Where that lightning comes from, metres above the body and back along the way of the spear.
+const SPEAR_BOLT_FROM := Vector2(7.0, 2.0)
 const BOLT_DAMAGE := 40.0
 const BOLT_RANGE := 80.0
 const BOLT_MANA := 8.0
@@ -93,6 +100,7 @@ func _register_sounds() -> void:
 	s.call("pistol_shot", "weapons", 5, -3.0, {"max_voices": 5})
 	s.call("knife_swing", "weapons", 4, -8.5)
 	s.call("spear_swing", "weapons", 4, -11.0)
+	s.call("spear_charged", "weapons", 1, -7.0, {"pitch_random": 0.0, "priority": 1})
 	s.call("spear_hit", "weapons", 4, -3.0, {"max_voices": 3, "min_interval": 0.05, "priority": 1, "max_distance": 70.0})
 	s.call("shotgun_shot", "weapons", 4, -2.0, {"max_voices": 3, "priority": 1})
 	s.call("bow_shot", "weapons", 4, -5.0)
@@ -260,11 +268,14 @@ func _register_abilities() -> void:
 	# Weapons: abilities like any other, given by the characters' starting items.
 	# The spear goes through what it kills and sticks in the first body that lives, or in the ground; the reload
 	# calls every one of them back (ThrownWeapons). He starts with one; every more copy of the item is one more spear.
+	# Held back it gathers a charge (_on_spear_hit has what a full one does).
 	api.ability({"id": "spear_throw", "swing": true, "bind": "mouse_left", "reach": 25.0,
 		"color": Color(0.95, 0.75, 0.3), "preview": "throw", "sound": "spear_swing",
 		"charges_per_extra_copy": 1,
 		"weapon": {"class": "throwing", "projectile": "spear", "damage": 60.0, "knock": 8.0, "magazine": 1,
-			"draw_time": 0.8, "throw_time": 0.4, "reload_time": 3.0, "on_hit": _on_spear_hit}})
+			"draw_time": 0.8, "throw_time": SPEAR_THROW_TIME, "reload_time": 3.0, "on_hit": _on_spear_hit,
+			"charge_time": SPEAR_THROW_TIME * SPEAR_CHARGE, "charge_speed": SPEAR_CHARGE_SPEED,
+			"charged_sound": "spear_charged"}})
 	api.ability({"id": "shotgun_blast", "bind": "mouse_left", "reach": 12.0, "color": Color(1.0, 0.55, 0.25),
 		"preview": "", "sound": "shotgun_shot",
 		"weapon": {"class": "shotgun", "damage": 9.0, "pellets": 10, "spread": 6.0, "reach": 30.0, "knock": 9.0,
@@ -454,9 +465,24 @@ func _on_damage_after(ctx: Dictionary) -> void:
 # --- Weapons -----------------------------------------------------------------
 # use: server only (damage). play: clients only (animation, effects), see AbilityDef.play.
 
-func _on_spear_hit(world: World, caster: Dictionary, body: Dictionary, _hit: Dictionary) -> void:
+func _on_spear_hit(world: World, caster: Dictionary, body: Dictionary, hit: Dictionary) -> void:
 	if body.kind == "enemy":
 		world.restore_mana(caster, SPEAR_HIT_MANA)
+	if float(hit.get("charge", 0.0)) >= 1.0 and int(hit.nth) == 0:
+		_strike_spear(world, caster, body, hit.position)
+
+
+## Ghost lightning strikes the body a fully charged spear has hit, and runs on from it like the hand's own. It does so
+## even if the spear has killed that one.
+func _strike_spear(world: World, caster: Dictionary, body: Dictionary, at: Vector3) -> void:
+	var back := (world.ref_pos(caster) - at) * Vector3(1.0, 0.0, 1.0)
+	var from := at + Vector3.UP * SPEAR_BOLT_FROM.x + back.normalized() * SPEAR_BOLT_FROM.y
+	var chain := world.chain_targets(at, InnatePack.CHAIN_REACH, InnatePack.CHAIN_JUMPS,
+		[body.id] if body.kind == "enemy" else [])
+	world.push_event(["skybolt", from, at])
+	if world.ref_alive(body):
+		Combat.deal(world, caster, body, BOLT_DAMAGE, "magical", 1.0, {"source": "spear_throw", "charged": true})
+	_chain_bolt(world, caster, at, chain, "spear_throw")
 
 
 func _use_knives(world: World, caster: Dictionary, _stacks: int) -> void:
@@ -515,7 +541,7 @@ func _use_bolt(world: World, caster: Dictionary, _stacks: int) -> void:
 
 
 ## The bolt on its way through `slots`: half the damage to each, and effects that fade along the chain.
-func _chain_bolt(world: World, caster: Dictionary, from: Vector3, slots: Array[int]) -> void:
+func _chain_bolt(world: World, caster: Dictionary, from: Vector3, slots: Array[int], source := "ghost_hand") -> void:
 	if slots.is_empty():
 		return
 	var points: Array = [from]
@@ -524,7 +550,7 @@ func _chain_bolt(world: World, caster: Dictionary, from: Vector3, slots: Array[i
 	world.push_event(["chain", points])
 	for k in slots.size():
 		Combat.deal(world, caster, {"kind": "enemy", "id": slots[k]}, BOLT_DAMAGE * InnatePack.CHAIN_DAMAGE, "magical", 1.0,
-			{"source": "ghost_hand", "chain": k + 1,
+			{"source": source, "chain": k + 1,
 				"effect_power": lerpf(1.0, InnatePack.CHAIN_EFFECT, float(k + 1) / InnatePack.CHAIN_JUMPS)})
 
 

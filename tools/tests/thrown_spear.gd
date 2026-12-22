@@ -71,7 +71,9 @@ func _check_throw() -> void:
 	var behind := _enemy(p, 15.0, 1000.0)
 	p.mana = 0.0
 	_tick(p, ["spear_throw"])
-	_check("a round is spent at the click", p.ability_state["spear_throw"][0], 2)
+	_check("held back it is still in the magazine", p.ability_state["spear_throw"][0], 3)
+	_tick(p, [])
+	_check("a round is spent when the button is let go", p.ability_state["spear_throw"][0], 2)
 	_check("it is still in the hand", Abilities.hand_empty(p.ability_state), false)
 	_check("nothing flies during the wind-up", _world.thrown.flights.is_empty(), true)
 	_run(p, _spear().throw_time + DT)
@@ -183,7 +185,7 @@ func _check_sticks() -> void:
 	_check("at the ground", absf(state.at.y - _world.level.height_at(state.at.x, state.at.z)) < 1.0, true)
 
 
-## Held down it throws the whole magazine, one by one, then reloads by itself.
+## Click after click it throws the whole magazine, one by one, then reloads by itself.
 func _check_magazine() -> void:
 	var w: WeaponDef = Content.abilities["spear_throw"].weapon
 	var p := _player(3)
@@ -192,7 +194,7 @@ func _check_magazine() -> void:
 	var clock := 0.0
 	var before := int(_world.counters.abilities.get("spear_throw", 0))
 	while times.size() < 4 and clock < 10.0:
-		_tick(p, ["spear_throw"])
+		_tick(p, ["spear_throw"] if roundi(clock / DT) % 2 == 0 else [])
 		if int(_world.counters.abilities["spear_throw"]) > before:
 			times.append(clock)
 		before = int(_world.counters.abilities["spear_throw"])
@@ -210,6 +212,7 @@ func _check_magazine() -> void:
 	_check("twice as fast out of the hand", _world.thrown.out(10), true)
 	_run(fast, w.draw_time * 0.5)
 	_tick(fast, ["spear_throw"])
+	_tick(fast, [])
 	_check("and the next one in it", fast.ability_state["spear_throw"][0], 1)
 	_world.thrown.clear()
 
@@ -217,6 +220,7 @@ func _check_magazine() -> void:
 func _check_refused() -> void:
 	var p := _player(4)
 	_tick(p, ["spear_throw"])
+	_tick(p, [])
 	var shots := int(_world.counters.abilities.get("hand_bolt", 0))
 	var throws := int(_world.counters.abilities.get("spear_throw", 0))
 	var dashes := int(_world.counters.abilities.get("dash", 0))

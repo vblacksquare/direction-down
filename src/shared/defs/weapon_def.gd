@@ -1,7 +1,8 @@
 class_name WeaponDef
 extends RefCounted
 ## How a weapon works (AbilityDef.weapon). Its class says what the player pays for the damage with:
-## - "throwing": a magazine of things to throw; each has to be taken in hand first, then thrown;
+## - "throwing": a magazine of things to throw; each has to be taken in hand first, then thrown; one with a
+##   `charge_time` is thrown when the button is let go, and flies the faster the longer it was held;
 ## - "shotgun": distance: a cone of pellets, a magazine filled one shell at a time;
 ## - "bow": time: held it is drawn, let go it shoots, the stronger the longer it was drawn;
 ## - "beam": heat instead of a magazine; the longer it stays on one body, the more it hurts.
@@ -21,6 +22,8 @@ const WAIT := 3
 const GAUGE := 4
 ## Throwing: seconds what was thrown takes to come back and be put away (at attack speed 1).
 const RETURN_TIME := 1.2
+## Throwing with a charge: the share of throw_time the arm still needs from cocked to letting go.
+const LET_GO := 0.35
 
 var kind := ""
 var damage := 10.0
@@ -51,7 +54,13 @@ var spread := 0.0
 var recoil := 0.0
 ## Bow: seconds to draw it fully (above 0 makes it a weapon that shoots when let go), the share of damage and of
 ## speed the weakest shot has, bodies a fully drawn one goes through, walking speed while drawing.
+## Throwing: seconds from the press to a full charge, longer than throw_time, or 0 for a weapon that is thrown at the
+## press. Let go within throw_time it is an ordinary throw, as quick as one without a charge.
 var charge_time := 0.0
+## Throwing: how many times its own speed a fully charged throw flies at; a part of the charge gives that part of it.
+var charge_speed := 1.0
+## Throwing: sound id heard when the charge is full; "" for none.
+var charged_sound := ""
 var min_power := 0.25
 var pierce := 0
 var charge_move := 1.0
@@ -66,7 +75,8 @@ var loop_sound := ""
 ## Beam: what its end leaves on the ground (GroundMarkDef id).
 var mark := ""
 ## func(world: World, caster: Dictionary, body: Dictionary, hit: Dictionary). Server: after each hit that was
-## not evaded; `hit` is Combat.deal's result.
+## not evaded; `hit` is Combat.deal's result. Of a throwing weapon it also has "charge" (0 to 1), "nth" (which body of
+## this throw it is, from 0) and "position" (the body's middle: a killed one can't be asked any more).
 var on_hit := Callable()
 
 
@@ -89,6 +99,12 @@ func _init(d: Dictionary = {}) -> void:
 			throw_time = maxf(float(d.get("throw_time", throw_time)), 0.05)
 			draw_time = maxf(float(d.get("draw_time", draw_time)), 0.0)
 			interval = throw_time + draw_time
+			charge_time = maxf(float(d.get("charge_time", charge_time)), 0.0)
+			if charge_time > 0.0:
+				charge_time = maxf(charge_time, throw_time + 0.05)
+			charge_speed = maxf(float(d.get("charge_speed", 2.0 if charge_time > 0.0 else 1.0)), 0.05)
+			charge_move = clampf(float(d.get("charge_move", charge_move)), 0.0, 1.0)
+			charged_sound = str(d.get("charged_sound", charged_sound))
 		"shotgun":
 			magazine = maxi(int(d.get("magazine", 4)), 1)
 			reload_single = bool(d.get("reload_single", true))
@@ -116,16 +132,42 @@ func top(extra: int) -> int:
 
 ## Held down it does not simply repeat: a click must not go on for longer than the button does.
 func follows_button() -> bool:
-	return charge_time > 0.0 or heat_time > 0.0
+	return (charge_time > 0.0 and kind != "throwing") or heat_time > 0.0
 
 
 func ready(s: Array) -> bool:
 	return int(s[ROUNDS]) > 0 and float(s[WAIT]) <= 0.0 and (float(s[RELOAD]) <= 0.0 or reload_single)
 
 
-## The attack is made: takes a round, or heats up.
-func spend(s: Array) -> void:
-	s[WAIT] = interval
+## Throwing: held back in the hand, on its way to a full charge.
+func winding(s: Array) -> bool:
+	return kind == "throwing" and charge_time > 0.0 and float(s[GAUGE]) > 0.0
+
+
+## Throwing: the charge (0 to 1) of one held for this share of charge_time. The wind-up of an ordinary throw gives none.
+func charge_of(gauge: float) -> float:
+	return clampf((gauge * charge_time - throw_time) / (charge_time - throw_time), 0.0, 1.0) if charge_time > 0.0 else 0.0
+
+
+## Throwing: seconds from letting go of the button to letting go of the weapon, when it was held for this share of
+## charge_time: what is left of the wind-up, and at least the swing of the arm.
+func let_go_time(gauge: float) -> float:
+	return maxf(throw_time - gauge * charge_time, throw_time * LET_GO)
+
+
+## Throwing: seconds until what is being thrown leaves the hand.
+func leaves_in(s: Array) -> float:
+	return maxf(float(s[WAIT]) - draw_time, 0.0)
+
+
+## Throwing: how many times its own speed it flies at with this charge (0 to 1).
+func speed_mult(charge: float) -> float:
+	return lerpf(1.0, charge_speed, charge)
+
+
+## The attack is made: takes a round, or heats up. gauge: how far a weapon with a charge was drawn.
+func spend(s: Array, gauge: float = 0.0) -> void:
+	s[WAIT] = draw_time + let_go_time(gauge) if kind == "throwing" and charge_time > 0.0 else interval
 	if magazine > 0:
 		s[ROUNDS] = int(s[ROUNDS]) - 1
 		s[RELOAD] = 0.0
@@ -139,7 +181,8 @@ func spend(s: Array) -> void:
 
 ## The player asks for a reload before the magazine is empty.
 func start_reload(s: Array) -> void:
-	if magazine > 0 and int(s[ROUNDS]) < int(s[TOP]) and float(s[RELOAD]) <= 0.0 and float(s[WAIT]) <= 0.0:
+	if magazine > 0 and int(s[ROUNDS]) < int(s[TOP]) and float(s[RELOAD]) <= 0.0 and float(s[WAIT]) <= 0.0 \
+			and not winding(s):
 		s[RELOAD] = reload_time
 
 

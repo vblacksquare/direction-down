@@ -144,6 +144,9 @@ func _add_lasting() -> void:
 	_stage.add_child(ward)
 	ward.advance(SlideWard.FADE * 0.5, true)
 	_stage.add_child(BossView.sector(0.0, 1.0, PI, 0.3))
+	var charge := ThrowCharge.new()
+	_stage.add_child(charge)
+	charge.advance(ThrowCharge.FADE, Transform3D(Basis.IDENTITY, PLACE), 1.0, true)
 	var weapon := Models.polearm(_hero.visual) if _hero and _hero.visual else null
 	if weapon:
 		_stage.add_child(weapon)

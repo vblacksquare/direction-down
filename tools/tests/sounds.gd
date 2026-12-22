@@ -64,6 +64,7 @@ func _named() -> Array:
 	for def: AbilityDef in Content.abilities.values():
 		if def.weapon:
 			out.append(def.weapon.loop_sound)
+			out.append(def.weapon.charged_sound)
 	return out
 
 

@@ -177,6 +177,8 @@ static func weapon(def: AbilityDef, stacks: int) -> String:
 		"throwing":
 			parts.append(t("WEAPON_DRAW") % sec.call(w.draw_time))
 			parts.append(t("WEAPON_THROW") % sec.call(w.throw_time))
+			if w.charge_time > 0.0:
+				parts.append(t("WEAPON_THROW_CHARGE") % [sec.call(w.charge_time), number(w.charge_speed)])
 		"bow":
 			parts.append(t("WEAPON_CHARGE") % sec.call(w.charge_time))
 			if w.pierce > 0:
