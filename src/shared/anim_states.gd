@@ -23,6 +23,7 @@ const FALLBACKS := {
 	"crouch": [],
 	"crouch_walk": ["crouch", "walk"],
 	"slide": ["crouch"],
+	"dash": ["run", "walk"],
 	# In the air.
 	"jump": ["takeoff", "fly_up"],
 	"fall": ["fly_down"],

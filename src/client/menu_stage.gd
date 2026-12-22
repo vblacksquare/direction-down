@@ -20,6 +20,7 @@ const THROW_AWAY := 0.7
 
 var _thrown: Tween
 var hero: Node3D
+var _model_path := ""
 var animator: PlayerAnimator
 var camera: Camera3D
 var _pivot: Node3D
@@ -47,23 +48,37 @@ func _ready() -> void:
 	_pivot = Node3D.new()
 	_pivot.position.y = PEDESTAL_HEIGHT
 	add_child(_pivot)
-	hero = Models.player(Palette.solid(Palette.PLAYER_BODY), Palette.glow(Palette.PLAYER_NEON, 2.5))
-	if hero:
-		_pivot.add_child(hero)
-		Models.set_ghost_presence(hero, 1.0)
-		if Accessories.showing_all():
-			var skeletons := hero.find_children("*", "Skeleton3D", true, false)
-			if not skeletons.is_empty():
-				Accessories.attach(skeletons[0], Models.PLAYER)
-		var anim := Models.animation_player(hero)
-		if anim:
-			animator = PlayerAnimator.new(anim)
+	show_model(Models.PLAYER)
 	camera = Camera3D.new()
 	camera.fov = FOV
 	camera.far = 400.0
 	add_child(camera)
 	camera.make_current()
 	_place()
+
+
+## Puts the character with this model (Models.path_of) on the pedestal.
+func show_model(path: String) -> void:
+	if path == _model_path:
+		return
+	_model_path = path
+	if _thrown:
+		_thrown.kill()
+	if hero:
+		hero.queue_free()
+	animator = null
+	hero = Models.player(Palette.solid(Palette.PLAYER_BODY), Palette.glow(Palette.PLAYER_NEON, 2.5), path)
+	if hero == null:
+		return
+	_pivot.add_child(hero)
+	Models.set_ghost_presence(hero, 1.0)
+	if Accessories.showing_all():
+		var skeletons := hero.find_children("*", "Skeleton3D", true, false)
+		if not skeletons.is_empty():
+			Accessories.attach(skeletons[0], path)
+	var anim := Models.animation_player(hero)
+	if anim:
+		animator = PlayerAnimator.new(anim)
 
 
 func _process(delta: float) -> void:

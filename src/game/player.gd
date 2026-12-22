@@ -879,13 +879,14 @@ func _build_visual() -> void:
 	visual = Node3D.new()
 	visual.top_level = true
 	add_child(visual)
-	var model := Models.player(Palette.solid(Palette.PLAYER_BODY), Palette.glow(Palette.PLAYER_NEON, 2.5))
+	var path := Models.path_of(character)
+	var model := Models.player(Palette.solid(Palette.PLAYER_BODY), Palette.glow(Palette.PLAYER_NEON, 2.5), path)
 	if model:
 		visual.add_child(model)
 		var skeletons := model.find_children("*", "Skeleton3D", true, false)
 		_skeleton = skeletons[0] as Skeleton3D if not skeletons.is_empty() else null
 		if _skeleton:
-			accessories = Accessories.attach(_skeleton, Models.PLAYER)
+			accessories = Accessories.attach(_skeleton, path)
 			accessories.show_items(items)
 		var anim := Models.animation_player(model)
 		if anim:

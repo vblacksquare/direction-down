@@ -91,7 +91,7 @@ not compressed in video memory (they do get mipmaps). Each file is read once, wh
 
 Files under `overrides/` in the mod folder replace game files (`overrides/src/x.gd` → `res://src/x.gd`). This
 works for the game's sounds, music, textures, icons and models too, except the hero's model
-(`mods/core/models/player.glb`).
+(`mods/core/models/player.glb`): give the characters another one instead, see [Characters](#characters).
 
 Load order and disabled mods are set in the "Моды" menu and stored in `user://mods.cfg`
 (`[mods] order=[...] disabled=[...]`); `core` always loads first, the mod lower in the order wins.
@@ -635,6 +635,21 @@ Texts: `CHARACTER_<ID>_NAME`, `CHARACTER_<ID>_DESC`. The character selection sho
 on an ability says what its "show" button makes the hero do: `"attack"` (the default for an attack), `"heavy"`,
 `"throw"`, `"cast"` or `""` (no button).
 
+**A model of its own.** `"model": "models/knight.glb"` on a character replaces the hero in the match, for every player,
+and in the character selection. It is drawn in metres as it was exported, standing on its origin and facing -Z; the body
+that is hit stays 1.8 m high and 0.8 m wide. A surface with a texture keeps its material; the others are cel shaded in
+their colour, and the ones named `body` and `neon` take the game's.
+
+- *Any figure* with an `AnimationPlayer` plays its clips by name: `idle` (without it nothing moves), `walk`, `run`,
+  `jump`, `fall`, `land`, `crouch`, `crouch_walk`, `dash`, `slide`, `attack`, `attack_heavy`, `hurt`, `death`. A
+  missing one is played by the nearest it has (`src/shared/anim_states.gd`). `walk` is made for 1 m/s, `run` for 5,
+  `crouch_walk` for 2.5. `play_swing` plays `attack`, and the blow still lands when the server deals it.
+- *On the hero's skeleton* (`Models.HERO_BONES`) with the clips of `player.glb`, it also gets his combo, throws and casts.
+- Items show on it if there is a `<model>.mounts.json` beside it (see [Accessories](#accessories)).
+
+To dress a character of the game: `Content.characters["spearman"].model = "res://mods/my_mod/models/knight.glb"`,
+also from a `client` mod: then only that player sees it.
+
 ## Accessories
 
 An item shows on the hero only if it asks to, with `mounts` or `particles`; none of the base game's do. It is a
@@ -684,7 +699,7 @@ A mod can also light an area by itself: `AreaParticles.attach(skeleton, MountPoi
 free what it returns to put it out.
 
 Everything is in `mods/core/models/player.mounts.json` and `player.armor.res`, written by `tools/gen_mounts.gd` from
-the model: run it again after rebuilding `player.glb`. All characters share the model, so they share the places.
+the model: run it again after rebuilding `player.glb`. Characters without a model of their own share it, so they share the places.
 Client switches show them in the menu and in a match: `--show-mounts` every point, `--show-armor` every piece of
 armour, `--show-areas=blade_edge,leg.L` sparks from these areas. Enemies do not show their items.
 

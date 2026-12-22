@@ -14,6 +14,11 @@ const HAIR_COLLIDERS := {"hair_col_head": 0.105, "hair_col_neck": 0.075, "hair_c
 const HAIR_FEEL := Vector3(3.0, 0.8, 0.2)
 ## The same for the torn strips of the jeans round the ghost leg: spheres down the shin.
 const RAG_COLLIDERS := {"rag_col_0": 0.062, "rag_col_1": 0.055, "rag_col_2": 0.046}
+## The bones the hero's layers (SwingLayer, ThrowLayer, CastLayer, PoseFade) turn. A model that has them all is a
+## hero: with the hero's clips it fights like him. Any other plays its own clips.
+const HERO_BONES: Array[String] = ["hips", "spine", "chest", "neck", "head", "polearm",
+		"shoulder.L", "upper_arm.L", "forearm.L", "hand.L", "shoulder.R", "upper_arm.R", "forearm.R", "hand.R",
+		"thigh.L", "shin.L", "foot.L", "toe.L", "thigh.R", "shin.R", "foot.R", "toe.R"]
 const TOON_VAT := preload("res://src/client/toon_vat.gdshader")
 
 static var _meshes: Dictionary = {}
@@ -235,7 +240,13 @@ static func _surface_name(m: Mesh, surface: int) -> String:
 ## animations (see PlayerAnimator), "body" and "neon" surfaces set to the given materials, and the bone
 ## chains of the hair and of the jeans' rags swinging on SpringBoneSimulator3D nodes, kept off the body by
 ## collision spheres. Null when the model is missing.
-static func player(body: Material, neon: Material) -> Node3D:
+## path: the character's own model (CharacterDef.model) instead; one that can't be used gives the hero.
+static func player(body: Material, neon: Material, path: String = PLAYER) -> Node3D:
+	if path != PLAYER and path != "":
+		var own := _character(path, body, neon)
+		if own:
+			return own
+		push_warning("[models] no character in %s: the hero stands in" % path)
 	if not ResourceLoader.exists(PLAYER):
 		return null
 	var scene := load(PLAYER) as PackedScene
@@ -275,6 +286,51 @@ static func player(body: Material, neon: Material) -> Node3D:
 	wind.sim = _swing(sk, "hair", 2, 0.04, 0.012, HAIR_FEEL, HAIR_COLLIDERS, "chest")
 	_swing(sk, "rag", 1, 0.1, 0.012, Vector3(2.2, 0.25, 0.8), RAG_COLLIDERS)
 	return root
+
+
+## The model of a character: its own (CharacterDef.model) or the hero's.
+static func path_of(character_id: String) -> String:
+	var def: CharacterDef = Content.characters.get(character_id)
+	return def.model if def and def.model != "" else PLAYER
+
+
+static func is_hero(sk: Skeleton3D) -> bool:
+	return HERO_BONES.all(func(bone: String) -> bool: return sk.find_bone(bone) >= 0)
+
+
+## A mod's character. Its "body" and "neon" surfaces take the given materials, a surface with a texture keeps the
+## material it came with, the others are cel shaded in their colour. Null when there is nothing to show.
+static func _character(path: String, body: Material, neon: Material) -> Node3D:
+	var scene := ModFiles.scene(path)
+	var root := scene.instantiate() as Node3D if scene else null
+	if root == null:
+		return null
+	var meshes := root.find_children("*", "MeshInstance3D", true, false)
+	if root is MeshInstance3D:
+		meshes.append(root)
+	meshes = meshes.filter(func(mi: MeshInstance3D) -> bool: return mi.mesh != null)
+	if meshes.is_empty():
+		root.free()
+		return null
+	for mi: MeshInstance3D in meshes:
+		if not mi.mesh.has_meta("toon"):
+			_toon_surfaces(mi.mesh, true)
+			mi.mesh.set_meta("toon", true)
+		if mi.skin and _has_ghostly(mi.mesh):
+			mi.mesh = with_rest_positions(mi.mesh)
+		set_materials(mi, body, neon)
+		for i in mi.mesh.get_surface_count():
+			var part := mi.mesh.surface_get_material(i) as ShaderMaterial
+			if part and part.resource_name in GHOSTLY:
+				mi.set_surface_override_material(i, part.duplicate())
+	return root
+
+
+static func _has_ghostly(m: Mesh) -> bool:
+	for i in m.get_surface_count():
+		if _surface_name(m, i) in GHOSTLY or _surface_name(m, i) == "hair":
+			return true
+	return false
 
 
 ## Swings the chains "<prefix>_<k>_0" … "<prefix>_<k>_<last>" on a simulator of their own. The last bone
@@ -426,10 +482,13 @@ static func _part_on(mi: MeshInstance3D, bind: int) -> ArrayMesh:
 	return out
 
 
-## The hero's AnimationPlayer, or null.
+## The hero's AnimationPlayer, or null; one without an idle, which stands in for every clip a model lacks, is of no
+## use.
 static func animation_player(hero: Node) -> AnimationPlayer:
-	var found := hero.find_children("*", "AnimationPlayer", true, false)
-	return found[0] as AnimationPlayer if not found.is_empty() else null
+	for player: AnimationPlayer in hero.find_children("*", "AnimationPlayer", true, false):
+		if player.has_animation(AnimStates.IDLE):
+			return player
+	return null
 
 
 ## The hero's skin turns into space at the neck, unlike any other model's "skin".
@@ -444,12 +503,13 @@ static func _hero_skin(m: Mesh) -> void:
 
 ## The materials the model was exported with (the hero's skin, clothes, hair) get the game's cel shading;
 ## a "ghost" surface (the hero's ghostly parts) is a window into space, a "blade" one is the self-lit energy metal.
-static func _toon_surfaces(m: Mesh) -> void:
+## keep_textured: a surface with a texture stays as it is (the cel shading has none).
+static func _toon_surfaces(m: Mesh, keep_textured: bool = false) -> void:
 	if not m is ArrayMesh:
 		return
 	for i in m.get_surface_count():
 		var mat := m.surface_get_material(i) as BaseMaterial3D
-		if mat == null:
+		if mat == null or (keep_textured and mat.albedo_texture):
 			continue
 		if mat.resource_name.begins_with("face_liquid"):
 			var face := Palette.face_space()

@@ -74,6 +74,7 @@ var _last_pos := Vector3.INF
 var _velocity := Vector3.ZERO
 var _attack := ""
 var _burst := ""  # the dash or slide being played
+var _burst_state := ""  # what update() was told then: a stand-in's clip has another name
 var _bursting := false
 var _cut: BladeCut  # what the blade does to the ground in a slide
 var _slick: GhostSlick  # the ghostly liquid under his sneakers in a slide
@@ -88,6 +89,7 @@ var _surge := 0.0  # how much the ghost leg blazes, 0 to 1
 var _dead := false
 var _clips: Dictionary = {}  # state -> the clip that plays it (AnimStates.resolve), "" for none
 var _crouching := false
+var _strike_in := -1.0  # a model without the sweeps: seconds until its blow lands, below 0: none
 
 
 func _init(p_player: AnimationPlayer) -> void:
@@ -115,9 +117,15 @@ func attack(heavy: bool, speed: float = 1.0, step: int = -1, period: float = 0.0
 		_swing.start(_combo, period, speed)
 		_combo = (_combo + 1) % SWINGS.size()
 		return
-	_attack = "attack_heavy"
+	if not heavy:  # a model without the sweeps: its own clip, and the blow lands when the server deals it
+		_combo = (step if step >= 0 else _combo) % SWINGS.size()
+		_strike_in = SwingLayer.hit_delay(_combo, period, speed)
+		_combo = (_combo + 1) % SWINGS.size()
+	var own := AnimStates.pick("attack", player.get_animation_list())
+	_attack = own if AnimStates.has_own("attack", player.get_animation_list()) and not heavy else "attack_heavy"
 	if not player.has_animation(_attack):
-		_attack = ""
+		_attack = own if own != AnimStates.IDLE else ""
+	if _attack == "":
 		return
 	player.speed_scale = 1.0
 	_play(_attack)
@@ -238,11 +246,15 @@ func update(delta: float, pos: Vector3, forward: Vector3, grounded: bool, burst:
 		_swing.advance(delta)
 	if _throw:
 		_throw.advance(delta)
+	if _strike_in >= 0.0:
+		_strike_in -= delta
+		if _strike_in < 0.0 and not _dead:
+			struck.emit()
 	_leg_surge(delta)
 	_drag(delta, burst == "slide" and not _dead, pos, forward)
 	if _dead:
 		return
-	var began := burst != "" and (not _bursting or burst != _burst)
+	var began := burst != "" and (not _bursting or burst != _burst_state)
 	_bursting = burst != ""
 	if began and _swing:
 		_swing.cancel()
@@ -250,6 +262,7 @@ func update(delta: float, pos: Vector3, forward: Vector3, grounded: bool, burst:
 		_throw.cancel()
 	if began:
 		_burst = _clip(burst)
+		_burst_state = burst
 		_attack = ""
 		player.speed_scale = 1.0
 		# The way into a slide drives the blade into the ground and ends where the slide's own cycle begins.
@@ -361,6 +374,8 @@ func _add_skeleton_layers() -> void:
 	if skeletons.is_empty():
 		return
 	var sk := skeletons[0] as Skeleton3D
+	if not Models.is_hero(sk):
+		return
 	_cast = CastLayer.new()
 	sk.add_child(_cast)
 	sk.move_child(_cast, 0)  # before the hair and rags, which swing from the pose it makes

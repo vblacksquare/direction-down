@@ -461,8 +461,10 @@ func _on_peer_left(peer_id: int, pname: String) -> void:
 	print("[server] %s left (%d players)" % [pname, players.size()])
 
 
-func _create_player(peer_id: int, pname: String, local: bool, pos: Vector3) -> Player:
+## character: on a client, whose model to show (the server sets it with set_character).
+func _create_player(peer_id: int, pname: String, local: bool, pos: Vector3, character: String = "") -> Player:
 	var p := Player.new()
+	p.character = character
 	p.setup(self, peer_id, pname, local, not is_server and not is_bot)
 	_players_root.add_child(p)
 	p.teleport(pos)
@@ -984,7 +986,7 @@ func _c_ready(character: String) -> void:
 		lobby.set_character(peer, character)
 	awaiting_players = false
 	for p: Player in players.values():
-		_s_spawn_player.rpc_id(peer, p.peer_id, p.player_name, p.items, p.position, p.yaw, p.pitch)
+		_s_spawn_player.rpc_id(peer, p.peer_id, p.player_name, p.items, p.position, p.yaw, p.pitch, p.character)
 	_s_objects.rpc_id(peer, objects.pack())
 	_s_pickups.rpc_id(peer, pickups.pack())
 	boss_fight.send_to(peer)
@@ -993,7 +995,8 @@ func _c_ready(character: String) -> void:
 	var np := _join_player(peer, pname, character)
 	for rp in ready_peers:
 		if _reachable(rp):
-			_s_spawn_player.rpc_id(rp, np.peer_id, np.player_name, np.items, np.position, np.yaw, np.pitch)
+			_s_spawn_player.rpc_id(rp, np.peer_id, np.player_name, np.items, np.position, np.yaw, np.pitch,
+				np.character)
 	print("[server] %s entered the world (%d players)" % [pname, players.size()])
 	# Test switch (--test-items=id:count,id): starting items.
 	for entry in Net.arg("test-items", "").split(",", false):
@@ -1093,11 +1096,11 @@ func send_input(frames: Array) -> void:
 
 @rpc("authority", "reliable")
 func _s_spawn_player(peer_id: int, pname: String, p_items: Dictionary, pos: Vector3,
-		p_yaw: float, p_pitch: float) -> void:
+		p_yaw: float, p_pitch: float, character: String) -> void:
 	if players.has(peer_id):
 		return
 	var local := peer_id == multiplayer.get_unique_id()
-	var p := _create_player(peer_id, pname, local, pos)
+	var p := _create_player(peer_id, pname, local, pos, character)
 	p.items = p_items
 	p.recompute_stats()
 	# The owner sends its own view direction, so it has to start from the restored one.
