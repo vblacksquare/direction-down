@@ -23,10 +23,10 @@ func _sounds() -> void:
 	var slams := ["sounds/boss/boss_slam_01.wav", "sounds/boss/boss_slam_02.wav", "sounds/boss/boss_slam_03.wav"]
 	api.sound({"id": "boss_warning", "files": ["sounds/boss/boss_warning_01.wav"], "volume_db": -2.5,
 		"pitch_random": 0.0, "max_voices": 3, "min_interval": 0.1, "priority": 1, "max_distance": 80.0})
-	api.sound({"id": "boss_roar", "files": roars, "volume_db": -0.5, "pitch_random": 0.05, "priority": 1})
-	api.sound({"id": "boss_slam", "files": slams, "volume_db": 0.5, "max_voices": 3,
+	api.sound({"id": "boss_roar", "files": roars, "volume_db": -1.0, "pitch_random": 0.05, "priority": 1})
+	api.sound({"id": "boss_slam", "files": slams, "volume_db": 1.0, "max_voices": 3,
 		"min_interval": 0.1, "priority": 1, "max_distance": 80.0})
-	api.sound({"id": "boss_death", "files": ["sounds/boss/boss_death_01.wav"], "volume_db": 1.0, "pitch_random": 0.0,
+	api.sound({"id": "boss_death", "files": ["sounds/boss/boss_death_01.wav"], "volume_db": 0.0, "pitch_random": 0.0,
 		"priority": 1, "max_distance": 150.0})
 
 

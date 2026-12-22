@@ -155,6 +155,14 @@ func items_of_rarity(rarity: String) -> Array:
 	return out
 
 
+## The chance of every pack against the others in a chest: pack id -> weight.
+func pack_weights() -> Dictionary:
+	var out := {}
+	for def: PackDef in packs.values():
+		out[def.id] = def.weight
+	return out
+
+
 ## The name of the pack an item belongs to, "" for none.
 func pack_name(def: ItemDef) -> String:
 	var pack: PackDef = packs.get(def.pack)

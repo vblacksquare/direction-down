@@ -87,6 +87,8 @@ var camera_rig: SpringArm3D
 ## The name and health over a teammate's head.
 var _tag: Label3D
 var _skeleton: Skeleton3D
+## The items it carries, shown on the model.
+var accessories: Accessories
 ## Presence of the ghostly parts last set on the model (it follows the mana, see _show_mana_on_ghost).
 var _ghost_shown := -1.0
 var camera: Camera3D
@@ -145,6 +147,8 @@ func recompute_stats() -> void:
 		hp = clampf(hp + stats["max_health"] - old_max, 1.0, stats["max_health"])
 	mana = minf(mana, stats["max_mana"])
 	Abilities.sync(ability_state, items)
+	if accessories:
+		accessories.show_items(items)
 
 
 ## Forgets effects, barriers, ability cooldowns and forced movement (new run, respawn).
@@ -880,6 +884,9 @@ func _build_visual() -> void:
 		visual.add_child(model)
 		var skeletons := model.find_children("*", "Skeleton3D", true, false)
 		_skeleton = skeletons[0] as Skeleton3D if not skeletons.is_empty() else null
+		if _skeleton:
+			accessories = Accessories.attach(_skeleton, Models.PLAYER)
+			accessories.show_items(items)
 		var anim := Models.animation_player(model)
 		if anim:
 			animator = PlayerAnimator.new(anim)

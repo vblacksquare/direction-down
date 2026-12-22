@@ -21,6 +21,8 @@ static func run(subscriptions: Array) -> Array[String]:
 		var what := "item " + def.id
 		if not Content.rarities.has(def.rarity):
 			out.append(_unknown(def.mod_id, what, "rarity", def.rarity, Content.rarities.keys()))
+		if def.pack == "" and (def.chest_allowed or def.enemy_allowed):
+			out.append("%s: %s is in no pack, so nobody will ever get it" % [def.mod_id, what])
 		if def.pack != "" and not Content.packs.has(def.pack):
 			out.append(_unknown(def.mod_id, what, "pack", def.pack, Content.packs.keys()))
 		for stat: String in def.stats:

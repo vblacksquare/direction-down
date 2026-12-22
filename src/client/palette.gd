@@ -24,6 +24,7 @@ static var _cache: Dictionary = {}
 
 const TOON := preload("res://src/client/toon.gdshader")
 const GHOST := preload("res://src/client/ghost.gdshader")
+const VESSEL := preload("res://src/client/vessel.gdshader")
 const BLADE := preload("res://src/client/blade.gdshader")
 const OUTLINE := preload("res://src/client/outline.gdshader")
 const HAIR := preload("res://src/client/hair.gdshader")
@@ -105,6 +106,32 @@ static func animated_outline() -> ShaderMaterial:
 	m.shader = OUTLINE
 	m.set_shader_parameter("use_vat", true)
 	return m
+
+
+## The stone of the containers of the ancients (see vessel.gdshader). height: of the model, metres; moss: 0 for a part
+## that lies hidden, or moves.
+static func vessel(color: Color, height: float, moss: float = 1.0) -> Material:
+	var key := "q%s%.2f%.1f" % [color.to_html(), height, moss]
+	if not _cache.has(key):
+		var m := ShaderMaterial.new()
+		m.shader = VESSEL
+		GroundBlend.register(m)
+		m.set_shader_parameter("albedo", color)
+		m.set_shader_parameter("height", height)
+		m.set_shader_parameter("moss", moss)
+		_cache[key] = m
+	return _cache[key]
+
+
+## The grass round the foot of a container, in the colour of the ground it grows on.
+static func weeds() -> Material:
+	if not _cache.has("weeds"):
+		var m := vessel(Color(0.27, 0.29, 0.185), 0.3).duplicate() as ShaderMaterial
+		m.set_shader_parameter("reach", 1.4)
+		m.set_shader_parameter("blades", 1.0)
+		GroundBlend.register(m)
+		_cache["weeds"] = m
+	return _cache["weeds"]
 
 
 static func solid(color: Color) -> Material:

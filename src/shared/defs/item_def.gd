@@ -11,7 +11,8 @@ var short_key := ""
 var desc_key := ""
 var lore_key := ""
 var rarity := "white"
-## Id of the pack of cards it belongs to (PackDef), or "".
+## Id of the pack of cards it belongs to (PackDef). Whatever chests or the director give is in one; "" is for
+## what belongs to someone from the start: weapons, movement skills, the items of elites and bosses.
 var pack := ""
 ## stat id -> value added per copy.
 var stats: Dictionary = {}
@@ -33,6 +34,13 @@ var hidden := false
 var innate := false
 ## Whether a player can drop a copy for others (Pickups.can_drop also keeps back starting weapons).
 var droppable := true
+## Where a player wears it (MountPoints): point names, the first free one is taken; "knee" means both knees. An
+## item without any, or whose places are all taken, goes to the first free point of the body.
+var mounts: Array = []
+## Areas of the player's body and weapon it lets sparks rise from ("leg.L", "blade_edge"; see MountPoints), and
+## their colour (transparent: the rarity's).
+var particles: Array = []
+var particle_color := Color(0, 0, 0, 0)
 var mod_id := ""
 
 
@@ -59,6 +67,9 @@ func _init(d: Dictionary = {}, p_mod_id: String = "") -> void:
 	enemy_allowed = bool(d.get("enemy_allowed", not hidden))
 	chest_allowed = bool(d.get("chest_allowed", not hidden))
 	ability = str(d.get("ability", ""))
+	mounts = d.get("mounts", [])
+	particles = d.get("particles", [])
+	particle_color = d.get("particle_color", particle_color)
 	enemy_attacks = d.get("enemy_attacks", [])
 	mod_id = p_mod_id
 

@@ -51,14 +51,13 @@ func _check_content() -> void:
 			def.color.b - Palette.DANGER.b)
 		_check("... its colour is not the danger red", red.length() > 0.3, true)
 	_check("enemies are not given the jump implant", (Content.items["jump_implant"] as ItemDef).enemy_allowed, false)
-	# What the director may hand out must do something for an enemy: a stat it reads, or behaviour of an attacker.
+	# What the director may hand out must do something for an enemy: a stat it reads.
 	var reads := ["max_health", "move_speed", "move_speed_pct", "health_regen", "control_resist", "armor",
 		"magic_resist", "evasion", "damage_pct", "attack_speed_pct", "crit_chance", "crit_mult", "lifesteal",
 		"spell_lifesteal", BarrierPulse.STAT]
-	var behaviour := ["incendiary_rounds", "chain_discharger"]
 	var useless: Array = []
 	for item: ItemDef in Content.items.values():
-		if item.enemy_allowed and item.id not in behaviour and item.enemy_attacks.is_empty() \
+		if item.enemy_allowed and item.enemy_attacks.is_empty() \
 				and not item.stats.keys().any(func(s: String) -> bool: return s in reads):
 			useless.append(item.id)
 	_check("no item enemies can get is useless to them", useless, [])

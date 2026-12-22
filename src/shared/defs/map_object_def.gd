@@ -27,13 +27,19 @@ var on_use: Callable
 ## Also opened by hitting it (weapons), within hit_radius metres of its centre.
 var breakable := false
 var hit_radius := 0.6
-## Gone once used; otherwise it stays, its glow switched off.
+## Gone once used; otherwise it stays, open if its model has a lid, its glow switched off.
 var remove_on_use := false
 # --- Looks and sound (clients) ----------------------------------------------
 ## A .glb with "body" and "neon" surfaces (relative to the mod's folder); without one, a box.
 var model := ""
 var scale := 1.0
 var color := Color(0.16, 0.17, 0.2)
+## Colour of the "plate" parts: plinths, cornices.
+var trim := Color(0.43, 0.435, 0.43)
+## How the node "lid" of the model lies once it is open, from where it was: turned by this (degrees) about its
+## origin, and moved (metres).
+var lid_turn := Vector3(112.0, 0.0, 0.0)
+var lid_move := Vector3.ZERO
 ## Colour of the "neon" parts: the rarity's colour when `rarity` is set.
 var rarity := ""
 var glow := Color(1.0, 0.75, 0.3)
@@ -65,6 +71,9 @@ func _init(d: Dictionary = {}, p_mod_id: String = "") -> void:
 	model = str(d.get("model", ""))
 	scale = float(d.get("scale", 1.0))
 	color = d.get("color", color)
+	trim = d.get("trim", trim)
+	lid_turn = d.get("lid_turn", lid_turn)
+	lid_move = d.get("lid_move", lid_move)
 	rarity = str(d.get("rarity", ""))
 	glow = d.get("glow", glow)
 	look = d.get("look", Callable())
