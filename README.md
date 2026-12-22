@@ -108,7 +108,7 @@ the same run gets their items, gold, health, mana and position back. The server 
 
 | Path | What |
 | --- | --- |
-| `src/autoload/` | `Net` (args, ENet, handshake), `Hooks` (event bus), `Content` (registry), `Mods` (loader) |
+| `src/autoload/` | `Net` (args, ENet, handshake), `Hooks` (event bus), `Content` (registry), `Mods` (loader), `Sfx` and `Music` (client audio) |
 | `src/shared/` | Code used by server and client: stat calculation, player movement, mod API, content definitions |
 | `src/server/` | Server-only: `BossFight` (the finale), `EnemyAttacks` (telegraphed attacks), `EnemyWorld` (enemies in packed arrays), `ProjectileWorld` (enemy and item shots), `Director` (spawns), `Combat` (damage pipeline), `Effects` (status effects), `RunStats` and `RestartVote` (end of a run) |
 | `src/game/` | `World` (one match, carries the RPCs), `Player`, `Level` |
@@ -116,7 +116,7 @@ the same run gets their items, gold, health, mana and position back. The server 
 | `mods/core/` | The base game, registered as a built-in mod |
 | `mods_src/` | Source of example mods (ignored by Godot, packed with `tools/pack_mod.gd`) |
 | `templates/mod-template/` | Starting point of a mod repository with a release workflow |
-| `tools/` | Pack builder, hook docs generator, tests, CI setup |
+| `tools/` | Pack builder, hook docs generator, music composer (`tools/music/`), tests, CI setup |
 | `addons/` | Editor plugin used by exports |
 | `docs/` | Modding guide, building and CI, level blocks, sounds |
 

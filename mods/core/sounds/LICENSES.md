@@ -2,6 +2,10 @@
 
 Every sound here is CC0 (public domain, no credit required) or made from CC0 sounds. Sources:
 
+- Music (`music/*.ogg`): own work, CC0. Composed and synthesized by `tools/music/compose.py` from
+  oscillators and noise; no samples, downloads or borrowed melodies. Stereo 32 kHz Ogg Vorbis. The
+  processing notes below (mono WAV) are not about these files.
+
 - Kenney (www.kenney.nl), packs *Impact Sounds*, *Sci-Fi Sounds*, *Digital Audio*, *Interface Sounds*,
   *RPG Audio*, *Music Jingles*, licence CC0 1.0 (https://creativecommons.org/publicdomain/zero/1.0/).
 - Generated noise and tones (ffmpeg `anoisesrc`, `aevalsrc`), own work, CC0.

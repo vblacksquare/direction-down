@@ -13,6 +13,7 @@ var characters: Dictionary = {} # id -> CharacterDef, the first registered is th
 var projectiles: Dictionary = {} # id -> ProjectileDef
 var sounds: Dictionary = {}    # id -> SoundDef
 var enemy_attacks: Dictionary = {} # id -> EnemyAttackDef
+var music: Dictionary = {}     # id -> MusicDef, a layer of a track
 var level_pieces: Dictionary = {} # id -> LevelPieceDef
 ## Far scenery models the client places beyond the world edge: {"path", "min_distance", "max_distance", "count_min", "count_max"}.
 var level_vista: Array[Dictionary] = []
@@ -83,6 +84,11 @@ func register_projectile(def: ProjectileDef) -> void:
 func register_sound(def: SoundDef) -> void:
 	_note_replaced("sound", sounds.get(def.id), def)
 	sounds[def.id] = def
+
+
+func register_music(def: MusicDef) -> void:
+	_note_replaced("music", music.get(def.id), def)
+	music[def.id] = def
 
 
 ## Merges a textures description into level_textures: sets and water textures of a later call replace earlier ones.
@@ -165,6 +171,7 @@ func clear() -> void:
 	projectiles.clear()
 	sounds.clear()
 	enemy_attacks.clear()
+	music.clear()
 	level_pieces.clear()
 	level_scatter.clear()
 	level_vista.clear()

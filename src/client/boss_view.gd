@@ -62,6 +62,7 @@ func apply(p_state: Dictionary) -> void:
 	if stage != before.stage or state.phase != before.phase:
 		print("[client] boss %s, phase %d/%d" % [stage, state.phase, state.phases])
 		_announce(before)
+	Music.set_boss(stage in ["arriving", "fight"])
 	if stage in ["idle", "dead"]:
 		end_telegraphs(telegraphs.keys())
 

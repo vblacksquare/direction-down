@@ -42,6 +42,7 @@ const BossContent := preload("boss.gd")
 
 func _mod_init() -> void:
 	_register_sounds()
+	_register_music()
 	_register_stats()
 	_register_rarities()
 	_register_effects()
@@ -55,6 +56,20 @@ func _mod_init() -> void:
 	# Character passive: knife kills restore a bit of mana.
 	api.on("enemy.killed", _on_enemy_killed)
 	api.on("damage.after", _on_hit)
+
+
+## The music, composed by tools/music/compose.py (which has the same tempos and lengths). The run's
+## layers come in one by one as more goes on (Music.intensity).
+func _register_music() -> void:
+	var m := func(id: String, track: String, file: String, bpm: float, beats: int, intensity := 0.0) -> void:
+		api.music({"id": id, "track": track, "file": "sounds/music/%s.ogg" % file, "bpm": bpm, "beats": beats,
+			"intensity": intensity, "volume_db": -6.0})
+	m.call("music_menu", "menu", "menu", 96.0, 48)
+	m.call("music_layer_atmo", "run", "run_atmo", 120.0, 64)
+	m.call("music_layer_rhythm", "run", "run_rhythm", 120.0, 64, 0.12)
+	m.call("music_layer_synth", "run", "run_synth", 120.0, 64, 0.4)
+	m.call("music_layer_perc", "run", "run_perc", 120.0, 64, 0.65)
+	m.call("music_boss", "boss", "boss", 150.0, 64)
 
 
 ## Every sound of the base game: placeholders from Kenney's CC0 packs (sounds/LICENSES.md).
