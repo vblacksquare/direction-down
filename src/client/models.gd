@@ -4,6 +4,8 @@ class_name Models
 ## so mods and rarities can recolour the same model.
 
 const PLAYER := "res://mods/core/models/player.glb"
+## The hero's surfaces that are ghostly, or turn ghostly at the neck: the skin.
+const GHOSTLY: Array[String] = ["ghost_arm", "ghost", "ghost_hand", "face_liquid", "skin"]
 ## Collision spheres keeping the swinging hair off the head, neck and shoulders: bone -> radius.
 const HAIR_COLLIDERS := {"hair_col_head": 0.105, "hair_col_neck": 0.075, "hair_col_shoulder_l": 0.06,
 		"hair_col_shoulder_r": 0.06}
@@ -239,13 +241,14 @@ static func player(body: Material, neon: Material) -> Node3D:
 		set_materials(mi, body, neon)
 		for i in mi.mesh.get_surface_count():
 			var arm := mi.mesh.surface_get_material(i)
-			# each hero fades its own arm and surges its own leg (see set_arm_presence, set_leg_surge)
-			if arm and arm.resource_name in ["ghost_arm", "ghost", "ghost_hand", "face_liquid"]:
+			# each hero fades its own ghostly parts and surges its own leg (see set_ghost_presence, set_leg_surge)
+			if arm and arm.resource_name in GHOSTLY:
 				var own := arm.duplicate() as ShaderMaterial
+				if own.next_pass:
+					own.next_pass = own.next_pass.duplicate()
 				mi.set_surface_override_material(i, own)
-				if own.resource_name == "ghost_hand":  # hidden until the third blow sends it out, then solid
+				if own.resource_name == "ghost_hand":  # hidden until the third blow sends it out, and never too faint then
 					own.set_shader_parameter("fade", 0.0)
-					own.set_shader_parameter("presence", 1.0)
 					own.set_shader_parameter("surge", 0.35)
 	var sk := skeletons[0] as Skeleton3D
 	sk.add_child(Tremor.new())  # the right arm shakes, whatever it does
@@ -291,14 +294,16 @@ static func _swing(sk: Skeleton3D, prefix: String, last: int, tip: float, radius
 	return sim
 
 
-## How much of the hero's ghost arm there is, 0 to 1 (0 to 100%): 1 solid and glowing, 0 barely visible.
-## The ghost leg follows it: both are always equally solid. They start at 0.5, see-through light.
+## How solid the hero's ghostly parts are, 0 to 1: 1 hides what is behind them, 0 is barely visible. All of
+## them, the head, the neck, the arm, the leg and the flying hand, are always equally solid. They start at 0.5.
 ## hero is what player() returned, or a parent of it.
-static func set_arm_presence(hero: Node, presence: float) -> void:
+static func set_ghost_presence(hero: Node, presence: float) -> void:
 	for mi: MeshInstance3D in hero.find_children("*", "MeshInstance3D", true, false):
 		for i in mi.mesh.get_surface_count():
 			var part := mi.get_surface_override_material(i) as ShaderMaterial
-			if part and part.resource_name in ["ghost_arm", "ghost", "face_liquid"]:
+			if part and part.resource_name in GHOSTLY:
+				if part.next_pass:  # the skin: its next pass is the neck turned into space
+					part = part.next_pass as ShaderMaterial
 				part.set_shader_parameter("presence", clampf(presence, 0.0, 1.0))
 
 
@@ -337,7 +342,7 @@ static func _hero_skin(m: Mesh) -> void:
 
 
 ## The materials the model was exported with (the hero's skin, clothes, hair) get the game's cel shading;
-## a "ghost" surface (the hero's ghostly leg) glows instead, a "blade" one is the self-lit energy metal.
+## a "ghost" surface (the hero's ghostly parts) is a window into space, a "blade" one is the self-lit energy metal.
 static func _toon_surfaces(m: Mesh) -> void:
 	if not m is ArrayMesh:
 		return
@@ -355,15 +360,8 @@ static func _toon_surfaces(m: Mesh) -> void:
 			hair.resource_name = mat.resource_name
 			(m as ArrayMesh).surface_set_material(i, hair)
 			continue
-		if mat.resource_name.begins_with("ghost_arm"):
-			var arm := ShaderMaterial.new()
-			arm.shader = Palette.GHOST
-			arm.set_shader_parameter("color", mat.albedo_color)
-			arm.resource_name = mat.resource_name
-			(m as ArrayMesh).surface_set_material(i, arm)
-			continue
 		if mat.resource_name.begins_with("ghost"):
-			var ghost := (Palette.ghost(mat.albedo_color) as ShaderMaterial).duplicate() as ShaderMaterial
+			var ghost := Palette.ghost(_middle(m, i))
 			ghost.resource_name = mat.resource_name  # the name tells the leg from the arm
 			(m as ArrayMesh).surface_set_material(i, ghost)
 			continue
@@ -376,6 +374,15 @@ static func _toon_surfaces(m: Mesh) -> void:
 			toon.set_shader_parameter("emission_energy", mat.emission_energy_multiplier)
 		toon.resource_name = mat.resource_name  # the name says which surfaces the game replaces
 		(m as ArrayMesh).surface_set_material(i, toon)
+
+
+## The middle of a surface's bounds.
+static func _middle(m: Mesh, surface: int) -> Vector3:
+	var box := AABB()
+	var verts: PackedVector3Array = m.surface_get_arrays(surface)[Mesh.ARRAY_VERTEX]
+	for v in verts.size():
+		box = AABB(verts[v], Vector3.ZERO) if v == 0 else box.expand(verts[v])
+	return box.get_center()
 
 
 static func _first_mesh_instance(node: Node) -> MeshInstance3D:
