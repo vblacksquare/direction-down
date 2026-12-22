@@ -37,6 +37,7 @@ func _run() -> void:
 	_check_stats()
 	_check_summary()
 	_check_vote()
+	_check_full_server()
 	await _check_hud()
 	await _check_layout()
 	print("[test] run_summary: %s" % ("ok" if _failed == 0 else "%d failed" % _failed))
@@ -172,6 +173,29 @@ func _check_vote() -> void:
 	_check("an empty server starts over at once", _world.run_over, false)
 
 
+## Everybody a host may let in is in the summary, and it stays small enough to send.
+func _check_full_server() -> void:
+	var most := MatchSettings.MAX_PLAYERS
+	for i in most:
+		var p := _player(100 + i, "Игрок с длинным именем %02d" % i, {})
+		for k in 30:
+			p.items["test_item_%d" % k] = 3
+	var handler := func(ctx: Dictionary) -> void:
+		for entry: Dictionary in ctx.players:
+			for i in RunStats.MAX_PLAYER_LINES:
+				entry.lines.append("x".repeat(500))
+	Hooks.on("run.summary", handler)
+	var s := _world.stats.summary(false)
+	Hooks.off("run.summary", handler)
+	_check("all %d players are in the summary" % most, s.players.size(), most)
+	var size := var_to_bytes(s).size()
+	print("  (summary of %d players, every list full: %d bytes)" % [most, size])
+	_check("... still bounded per player", size < most * 2048, true)
+	for i in most:
+		(_world.players[100 + i] as Player).free()
+		_world.players.erase(100 + i)
+
+
 func _check_hud() -> void:
 	var layer := CanvasLayer.new()
 	add_child(layer)
@@ -210,10 +234,33 @@ func _check_layout() -> void:
 			screen.set_votes(0, count, 60.0)
 			await _frames(4)
 			_check_screen("%d players %s" % [count, size], screen, count)
+	await _check_crowd(screen)
 	screen.again_button.pressed.emit()
 	_check("\"Ещё раз\" asks once", [pressed.size(), screen.again_button.disabled], [1, true])
 	screen.show_summary(_fake_summary(1, true))
 	_check("the next end of a run can ask again", screen.again_button.disabled, false)
+
+
+## A full server's cards: the page scrolls, by the mouse wheel over a card too, down to the last one.
+func _check_crowd(screen: RunSummaryScreen) -> void:
+	get_window().size = SIZES[0]
+	screen.show_summary(_fake_summary(MatchSettings.MAX_PLAYERS, false))
+	screen.set_votes(0, MatchSettings.MAX_PLAYERS, 60.0)
+	await _frames(4)
+	_check_screen("%d players %s" % [MatchSettings.MAX_PLAYERS, SIZES[0]], screen, MatchSettings.MAX_PLAYERS)
+	var scroll := screen._scroll
+	var wheel := InputEventMouseButton.new()
+	wheel.button_index = MOUSE_BUTTON_WHEEL_DOWN
+	wheel.pressed = true
+	wheel.position = (screen.cards.get_child(0) as Control).get_global_rect().get_center()
+	wheel.global_position = wheel.position
+	get_viewport().push_input(wheel, true)
+	await _frames(2)
+	_check("... the wheel over a card scrolls", scroll.scroll_vertical > 0, true)
+	scroll.scroll_vertical = int(scroll.get_v_scroll_bar().max_value)
+	await _frames(2)
+	var last := screen.cards.get_child(screen.cards.get_child_count() - 1) as Control
+	_check("... down to the last card", scroll.get_global_rect().grow(0.5).encloses(last.get_global_rect()), true)
 
 
 func _check_screen(what: String, screen: RunSummaryScreen, count: int) -> void:

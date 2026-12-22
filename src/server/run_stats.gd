@@ -6,8 +6,9 @@ extends RefCounted
 ## Damage is attributed to an item through the "source" tag of Combat.deal (an item id, or the id of the
 ## ability an item grants). Damage over time carries the item that applied its effect (Effects.apply).
 
-## The summary travels in one reliable RPC: every list in it is bounded.
-const MAX_PLAYERS := 8
+## The summary travels in one reliable RPC: every list in it is bounded. It holds as many players as a host
+## may let in, those in the run before those who left it.
+const MAX_PLAYERS := MatchSettings.MAX_PLAYERS
 const MAX_ITEMS := 24
 const MAX_KILLER_ITEMS := 8
 const MAX_PLAYER_LINES := 4

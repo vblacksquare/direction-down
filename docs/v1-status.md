@@ -151,7 +151,7 @@ Some registered sounds are never played (barrier, double jump, countdown tick an
 | Requirement | Status | Proof |
 |---|---|---|
 | Player limit set by the host, mods can change it | done † | `server.settings`, `t/lobby`; default 8, at most 64 |
-| End screen with more than 8 players | partly † | `RunStats.MAX_PLAYERS` cuts the summary to 8 |
+| End screen with more than 8 players | done † | the summary holds up to 64 players and the cards scroll (`t/run_summary`) |
 | Single player is a local server; server always headless and authoritative | done | `t/local_server` |
 | Join by IP:port | done | `main_menu.gd` |
 | Join mid-run as a spectator | changed † | joiners in the first minute play, later ones watch (`t/spectator`) |
