@@ -252,6 +252,7 @@ func apply_graphics() -> void:
 	if _vista:
 		_vista.visible = _far_scenery()
 	_scatter.configure()
+	_view.set_grass_reach(float(Settings.values.detail_distance))
 
 
 ## Client: closes the haze in the further the local player is past the border (`outside` metres), smoothly.
@@ -559,8 +560,8 @@ func _environment() -> void:
 	_env.fog_height = 3.0
 	_env.fog_height_density = 0.012
 	_env.adjustment_enabled = true
-	_env.adjustment_saturation = 0.8
-	_env.adjustment_contrast = 0.96
+	_env.adjustment_saturation = 0.9
+	_env.adjustment_contrast = 1.04
 	_env.adjustment_color_correction = _cool_tint()
 	_env.glow_intensity = 0.7
 	_env.glow_hdr_threshold = 1.1

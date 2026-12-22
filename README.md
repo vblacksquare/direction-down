@@ -170,6 +170,7 @@ preset as "custom". All of them apply at once, in a run too.
 | Ambient occlusion, volumetric fog | off | off | on |
 | Bloom | off | on | on |
 | 3D render scale | 70% | 85% | 100% |
+| Antialiasing (MSAA) | off | 2x | 4x |
 | Ink outline round enemies | off | on | on |
 | Particles | 35% | 70% | 100% |
 
@@ -178,9 +179,9 @@ which nobody has measured):
 
 | Preset | Grass patches | Other scatter | Triangles of scatter and vista | Scatter chunks | Fog volumes | Pixels |
 |---|---|---|---|---|---|---|
-| High | 23 134 | 3 175 | 2.83 M | 67 | 5 | 100% |
-| Medium | 15 113 | 1 490 | 1.19 M | 41 | 0 | 72% |
-| Low | 8 562 | 428 | 0.39 M | 20 | 0 | 49% |
+| High | 22 469 | 3 175 | 3.92 M | 67 | 5 | 100% |
+| Medium | 14 184 | 1 490 | 1.69 M | 41 | 0 | 72% |
+| Low | 8 081 | 428 | 0.55 M | 20 | 0 | 49% |
 
 **Renderer** (needs a restart): Forward+ (default) or Mobile, which is lighter and has no ambient occlusion or
 volumetric fog. The choice is written to `user://override.cfg`, which Godot reads at start

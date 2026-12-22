@@ -209,6 +209,37 @@ def flat_sample(k, s, bxy):
     return a[0], a[1], k.join(nx[0], nx[1], 0.0), o[0], o[1]
 
 
+MEANS = {}
+
+
+def mean_light(path):
+    """The mean of a picture's three channels, linear (the last mip level in the shaders)."""
+    if path not in MEANS:
+        img = bpy.data.images.load(path, check_existing=True)
+        px = np.empty(len(img.pixels), np.float32)
+        img.pixels.foreach_get(px)
+        MEANS[path] = float(srgb_linear(px.reshape(-1, 4)[::37, :3]).mean())
+    return MEANS[path]
+
+
+def meadow_colours():
+    u = uniforms("src/client/meadow.gdshaderinc")
+    return {name: srgb_linear(u[name]) for name in ("green_color", "moss_color", "dry_color")}
+
+
+def close_up(k, pos, nrm, rock, mean, tile, close, light, bumps):
+    """The close-up layer of terrain.gdshader and relic.gdshader: (factor of the colour, normal offset)."""
+    p, n = k.xyz(k.v("SCALE", pos, scale=1.0 / tile)), k.xyz(nrm)
+    up = k.m("GREATER_THAN", k.m("ABSOLUTE", n[2]), 0.6)
+    along = k.m("GREATER_THAN", k.m("ABSOLUTE", n[0]), k.m("ABSOLUTE", n[1]))
+    uv = k.mix(up, k.mix(along, k.join(p[0], p[2]), k.join(p[1], p[2])), k.join(p[0], p[1]))
+    lum = k.m("DIVIDE", k.v("DOT_PRODUCT", k.image(rock["albedo"], uv, True)[0], (0.333, 0.333, 0.333)), mean)
+    d = k.xyz(k.v("SUBTRACT", k.v("SCALE", k.image(rock["normal"], uv, False)[0], scale=2.0), (1, 1, 1)))
+    side = k.mix(along, k.join(d[0], 0.0, d[1]), k.join(0.0, d[0], d[1]))
+    bump = k.v("SCALE", k.mix(up, side, k.join(d[0], d[1], 0.0)), scale=k.m("MULTIPLY", close, bumps))
+    return k.lerp(k.m("MULTIPLY", close, light), 1.0, k.m("MINIMUM", k.m("MAXIMUM", lum, 0.3), 1.8)), bump
+
+
 def terrain_material():
     m, k = material("terrain")
     geo = k.new("ShaderNodeNewGeometry").outputs
@@ -234,7 +265,15 @@ def terrain_material():
     uv = k.v("SCALE", k.join(k.m("ADD", p[0], p[1]), p[2], 0.0), scale=1.0 / s["tile"])
     im = k.image(s["albedo"], uv, True)
     o = k.xyz(k.image(s["orm"], uv, False)[0])
-    samples.append((rock, (im[0], im[1], (0, 0, 0), o[0], o[1])))
+    third = (0.333, 0.333, 0.333)
+    mean = mean_light(s["albedo"])
+    big = k.v("SCALE", k.join(k.m("ADD", p[0], p[1]), p[2], 0.0), scale=1.0 / (s["tile"] * 5.3))
+    stain = k.m("DIVIDE", k.v("DOT_PRODUCT", k.image(s["albedo"], big, True)[0], third), mean)
+    stain = k.lerp(0.55, 1.0, k.m("MINIMUM", k.m("MAXIMUM", stain, 0.45), 1.6))
+    samples.append((rock, (k.v("SCALE", im[0], scale=stain), im[1], (0, 0, 0), o[0], o[1])))
+    shares = dict(zip(names, [w for w, _ in samples]))
+    hard = k.m("ADD", rock, k.m("ADD", shares["ash"], shares["relic"]), clamp=True)
+    bare = k.m("ADD", hard, k.m("ADD", shares["mud"], shares["sand"]), clamp=True)
     for w, (alb, high, n, ao, ro) in samples:
         w = k.m("MULTIPLY", w, k.m("POWER", 2.0, k.m("MULTIPLY", k.m("SUBTRACT", high, 0.5), 9.0)))
         share = k.m("ADD", share, w)
@@ -243,13 +282,31 @@ def terrain_material():
         rough = k.m("ADD", rough, k.m("MULTIPLY", ro, w))
         occl = k.m("ADD", occl, k.m("MULTIPLY", ao, w))
     inv = k.m("DIVIDE", 1.0, share)
+    col = k.v("SCALE", col, scale=inv)
+    off = k.v("SCALE", off, scale=inv)
+    # The close-up layer, from above or along the walls.
+    u = uniforms("src/client/terrain.gdshader")
+    dist = k.new("ShaderNodeCameraData").outputs["View Distance"]
+    close = k.m("MULTIPLY", k.m("SUBTRACT", 1.0, k.step(u["detail_end"] * 0.35, u["detail_end"], dist)),
+                k.m("MULTIPLY", k.lerp(bare, 0.3, 1.0), k.lerp(hard, 0.6, 1.0)))
+    grain, bump = close_up(k, pos, nrm, s, mean, u["detail_tile"], close, 0.7, 0.6)
+    col, off = k.v("SCALE", col, scale=grain), k.v("ADD", off, bump)
+    # The colour of the meadow where the blades end.
+    md = meadow_colours()
+    dry = k.m("ADD", k.m("MULTIPLY", ac[2], 1.1), k.m("SUBTRACT", k.m("MULTIPLY", 0.55, k.step(0.45, 0.75, k.noise(bxy, 0.06))), 0.05), clamp=True)
+    meadow = k.mix(dry, k.mix(ac[1], md["green_color"], md["moss_color"]), md["dry_color"])
+    eye = k.v("DOT_PRODUCT", k.new("ShaderNodeNewGeometry").outputs["Incoming"], nrm)
+    far = k.m("MULTIPLY", k.m("MULTIPLY", k.step(28.0, 74.0, dist), k.step(0.05, 0.55, k.attr("density")["Fac"])),
+              k.m("MULTIPLY", k.m("SUBTRACT", 1.0, bare), k.lerp(k.m("ABSOLUTE", eye), 0.95, 0.6)))
+    ripple = k.m("MULTIPLY", k.lerp(k.noise(bxy, 0.55), 0.62, 1.15), k.lerp(k.noise(bxy, 2.3), 0.75, 1.2))
+    col = k.mix(far, col, k.v("SCALE", meadow, scale=k.m("MULTIPLY", 0.95 * 0.9, ripple)))
     damp = k.m("MULTIPLY", k.step(0.5, 0.72, k.noise(k.v("ADD", bxy, (5, 5, 0)), 0.037)), level)
-    rough = k.m("MAXIMUM", k.m("SUBTRACT", k.m("MULTIPLY", rough, inv), k.m("MULTIPLY", 0.25, damp)), 0.06)
+    rough = k.m("MAXIMUM", k.m("SUBTRACT", k.m("MULTIPLY", rough, inv), k.m("MULTIPLY", k.m("MULTIPLY", 0.25, damp), bare)), 0.06)
     lit = k.m("ADD", 0.45, k.m("MULTIPLY", 0.55, k.m("MULTIPLY", occl, inv)))
     tone = k.attr("tone")["Color"]
-    col = k.v("SCALE", k.v("MULTIPLY", k.v("SCALE", col, scale=inv), tone),
+    col = k.v("SCALE", k.v("MULTIPLY", col, tone),
               scale=k.m("MULTIPLY", k.m("MULTIPLY", 1.5, lit), k.m("SUBTRACT", 1.0, k.m("MULTIPLY", 0.3, damp))))
-    fog_and_out(k, principled(k, col, rough, k.v("NORMALIZE", k.v("ADD", nrm, k.v("SCALE", off, scale=inv)))))
+    fog_and_out(k, principled(k, col, rough, k.v("NORMALIZE", k.v("ADD", nrm, off)), spec=k.lerp(bare, 0.08, 0.35)))
     return m
 
 
@@ -290,6 +347,7 @@ def add_terrain():
     b = raw("splat_b", np.uint8).reshape(-1, 4) / 255.0
     colour_attr(ob, "splat_b", b)
     colour_attr(ob, "tone", raw("colors").reshape(-1, 4))
+    colour_attr(ob, "density", np.repeat(raw("density").reshape(-1, 1), 4, 1))
     ob.data.materials.append(terrain_material())
     water = raw("water").reshape(N, N)
     ok = water > -900
@@ -356,15 +414,16 @@ def relic_material(name, look, glow):
         off = k.v("ADD", off, k.v("SCALE", k.v("ADD", k.v("SCALE", ax, scale=nn[0]), k.v("SCALE", ay, scale=nn[1])), scale=w))
         o = k.xyz(k.image(s["orm"], uv, False)[0])
         ao, rough = k.m("ADD", ao, k.m("MULTIPLY", o[0], w)), k.m("ADD", rough, k.m("MULTIPLY", o[1], w))
-    img = bpy.data.images.load(s["albedo"], check_existing=True)
-    px = np.empty(len(img.pixels), np.float32)
-    img.pixels.foreach_get(px)
-    mean = float(srgb_linear(px.reshape(-1, 4)[::37, :3]).mean())
+    mean = mean_light(s["albedo"])
     big = k.v("SCALE", k.join(k.m("ADD", p[0], p[1]), p[2]), scale=0.19)
     broad = k.v("DOT_PRODUCT", k.image(s["albedo"], big, True)[0], (0.333, 0.333, 0.333))
     stain = k.m("MINIMUM", k.m("MAXIMUM", k.m("DIVIDE", broad, mean), 0.45), 1.6)
     tone = k.m("MULTIPLY", 1.35, k.lerp(0.55, 1.0, stain))
     col = k.v("MULTIPLY", k.v("MULTIPLY", k.v("SCALE", col, scale=tone), tint), k.attr("Color")["Color"])
+    rock = texture_set("rock")
+    close = k.m("SUBTRACT", 1.0, k.step(5.0, 16.0, k.new("ShaderNodeCameraData").outputs["View Distance"]))
+    fine, bump = close_up(k, pos, nrm, rock, mean_light(rock["albedo"]), u["detail_tile"], close, 0.6, 0.5)
+    col, off = k.v("SCALE", col, scale=fine), k.v("ADD", off, bump)
     n2 = k.v("NORMALIZE", k.v("ADD", nrm, off))
     grain = k.m("ADD", k.m("MULTIPLY", 0.6, k.noise(pos, 0.8)), k.m("MULTIPLY", 0.4, k.noise(pos, 3.7)))
     lie = k.m("MULTIPLY", k.m("MULTIPLY", k.step(0.45, 0.9, k.xyz(n2)[2]), k.step(0.3, 0.7, grain)), moss)
@@ -466,7 +525,7 @@ def sample_map(img, xz):
 def grass_layer(n, g, basis, eye, mat):
     """grass.gdshader over one group of patches."""
     u = uniforms("src/client/grass.gdshader")
-    kind = {k: srgb_linear(u[k]) for k in ("root_color", "green_color", "moss_color", "dry_color")}
+    kind = meadow_colours()
     v = raw("g%d_v" % n).reshape(-1, 3)
     tone = raw("g%d_c" % n).reshape(-1, 4)
     uv, uv2 = raw("g%d_uv" % n).reshape(-1, 2), raw("g%d_uv2" % n).reshape(-1, 2)
@@ -501,14 +560,25 @@ def grass_layer(n, g, basis, eye, mat):
     alive = keep[:, blade]
     local = root[blade] + (v - root[blade]) * size[:, blade][..., None]
     t = uv2[:, 1]
+    swirl = (lattice(xz * 0.45 + 7.0) * 12.566)[:, blade]
+    local[..., 0] += np.cos(swirl) * 0.2 * t * t * size[:, blade]
+    local[..., 2] += np.sin(swirl) * 0.2 * t * t * size[:, blade]
     local[..., 0] += 0.8 * 0.5 * 0.16 * t * t * size[:, blade]
     world = np.einsum("nij,nvj->nvi", basis[:, :, :3], local) + basis[:, None, :, 3]
-    col = kind["root_color"] + (tip[:, blade] - kind["root_color"]) * ss(0, 0.85, t)[None, :, None]
+    shade = (0.75 + (u["root_shade"] - 0.75) * dn)[:, blade]
+    col = tip[:, blade] * (shade + (1 - shade) * ss(0, 0.75, t))[..., None]
+    col = col + (kind["dry_color"] - col) * (0.45 * ss(0.7, 1.0, t) * ph[blade])[None, :, None]
+    # What shines through the blades from behind, as brighter upper parts; the thick of the carpet is dim.
+    col = col * ((1 + 0.8 * u["glow_through"] * ss(0.1, 0.9, t)) * (0.8 + 0.2 * ss(0, 0.6, t)))[None, :, None]
+    # The rounded normals, upright and leaning to the side the blade faces.
+    n_ = np.einsum("nij,vj->nvi", basis[:, :, :3], raw("g%d_n" % n).reshape(-1, 3))
+    n_ = n_ * np.sign(n_[..., 1:2] + 1e-4) * 0.45 + np.array([0.0, 1.0, 0.0])
     number = np.cumsum(alive.ravel()) - 1
     tris = (idx[None] + np.arange(len(basis))[:, None, None] * len(v))[alive[:, idx[:, 0]]]
-    world, col = world[alive], col[alive]
+    world, col, n_ = world[alive], col[alive], n_[alive]
     ob = mesh_from("scatter_" + g["name"], np.stack([world[:, 0], -world[:, 2], world[:, 1]], -1), number[tris])
     colour_attr(ob, "Col", np.concatenate([col, np.ones((len(col), 1))], 1))
+    colour_attr(ob, "Facing", np.concatenate([np.stack([n_[:, 0], -n_[:, 2], n_[:, 1]], -1), np.ones((len(n_), 1))], 1))
     ob.data.materials.append(mat)
     ob.visible_shadow = False
     return len(tris)
@@ -517,6 +587,8 @@ def grass_layer(n, g, basis, eye, mat):
 def add_scatter(eye):
     m, k = material("grass")
     fog_and_out(k, principled(k, k.attr("Col")["Color"], 1.0, (0.0, 0.0, 1.0), spec=0.0))
+    blades, k = material("blades")
+    fog_and_out(k, principled(k, k.attr("Col")["Color"], 1.0, k.v("NORMALIZE", k.attr("Facing")["Vector"]), spec=0.0))
     solid, k = material("stone")
     fog_and_out(k, principled(k, k.attr("Col")["Color"], 1.0, spec=0.0))
     shown = 0
@@ -534,7 +606,7 @@ def add_scatter(eye):
         if not len(basis):
             continue
         if g["kind"].startswith("grass"):
-            shown += grass_layer(n, g, basis, eye, m)
+            shown += grass_layer(n, g, basis, eye, blades)
             continue
         start = g["params"].get("fade_start", end - 1.0)
         t = np.clip((dist - start) / max(end - start, 0.01), 0, 1)

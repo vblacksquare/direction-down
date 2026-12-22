@@ -281,10 +281,16 @@ The shader maps everything from world coordinates (the chunks leave no seams) an
   strata horizontal on walls; the rest of the sets are scaled by what the rock leaves;
 * **anti-tiling**: within 55 m each set is sampled twice, at two scales and 34 degrees apart, mixed by slow noise;
   beyond that one sample (and the normal maps fade out between 40 and 120 m), which also saves the fill rate;
+* a **close-up layer**: within 16 m the rock set, laid 0.9 m a tile, adds grain and small relief, full on bare hard
+  ground and faint under grass (`relic.gdshader` does the same), so 1024 px over 7 m stays sharp underfoot; rock also
+  has a sample 5.3 times larger as light and shade, against visible repeats;
+* the **far meadow**: from 28 to 74 m (times the detail distance) the ground takes the colour of the grass that grows
+  there, so the carpet has no far edge. Both shaders get that colour from `meadow.gdshaderinc`;
+* only bare ground can be glossy: damp stretches shine on mud, sand, ash, paving and rock, never on grass;
 * the vertex colour is a near-neutral tone variation (x1.5) giving the large-scale patchiness.
 
 Per fragment: at most the sets that have weight (usually 2-3) at 6 fetches each close up, 3 far away; rock
-adds 9. Without textures (no mod brings them, or the shader fails to compile in a real renderer) the same meshes
+adds 10, the close-up layer 2. Without textures (no mod brings them, or the shader fails to compile in a real renderer) the same meshes
 carry the old vertex colours in a plain material.
 
 #### Water (`water.gdshader`)
@@ -314,9 +320,11 @@ imitations of the game's shaders: a close look, not the game's own renderer.
 
 #### Grass (`LevelScatter`)
 
-A continuous carpet of single blades, not tufts. Each 20 m chunk is filled with 1.25 m patches in three layers: 13, 34
-and 85 blades per square metre, ending at 82, 46 and 24 m. `grass.gdshader` decides per blade, from the grass density
-texture, whether it grows, how tall it is and its colour; blades shrink away with the distance, so nothing pops.
+A continuous carpet of single blades, not tufts. Each 20 m chunk is filled with 1.25 m patches in three layers: 16, 42
+and 115 blades per square metre, ending at 82, 44 and 19 m. `grass.gdshader` decides per blade, from the grass density
+texture, whether it grows, how tall it is and its colour; blades shrink away with the distance, so nothing pops. Neighbouring blades lean the same way in swirls, are lit as rounded
+(the normals turn across the blade), let some of the light through and darken towards the soil where they stand thick.
+Thin blades crawl without antialiasing: the `antialiasing` setting is MSAA 4x on the high preset.
 Flowers, bushes, pebbles and debris are models (`scatter.json`, `plant.gdshader`). Chunks are computed on worker
 threads; scatter never touches the layout. The graphics settings scale the blades per square metre
 (`grass_density`, fewer blades drawn wider), the share of the other things (`scatter_density`) and every range
@@ -326,7 +334,7 @@ threads; scatter never touches the layout. The graphics settings scale the blade
 
 * **Light and haze** (`Level._environment`): a custom sky shader (`sky.gdshader`: pale overcast, a low cold sun
   behind cloud, and a colossal half-lit world hanging over the horizon; static, no `TIME`, so it renders once and
-  gives the ambient light), AgX tonemap, colour grading (saturation 0.8, contrast 0.96, a cool tint ramp), depth
+  gives the ambient light), AgX tonemap, colour grading (saturation 0.9, contrast 1.04, a cool tint ramp), depth
   fog growing to 85% at 2.5 km (under 10% at 50 m, 20% at 200 m, 60% at 1 km: the playable map stays clear and the
   vista is a silhouette) plus a light low-lying mist that fades out evenly upward, a low sun (pitch -26 degrees)
   with long shadows, glow for the orange seams.

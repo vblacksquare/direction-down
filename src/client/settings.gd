@@ -30,6 +30,8 @@ const SCHEMA := {
 	"volumetric_fog": ["graphics", true],
 	"bloom": ["graphics", true],
 	"render_scale": ["graphics", 1.0, 0.5, 1.0, 0.05],
+	# Graphics.MSAA: off, 2x, 4x.
+	"antialiasing": ["graphics", 2, 0, 2, 1],
 	"outlines": ["graphics", true],
 	"particle_amount": ["graphics", 1.0, 0.25, 1.0, 0.05],
 	# Graphics.RENDERERS; read by Godot at start.
@@ -48,6 +50,7 @@ const SCHEMA := {
 ## Numbers shown as a list to choose from: name -> translation keys, one per value from 0.
 const CHOICES := {
 	"shadows": ["SETTING_SHADOWS_OFF", "SETTING_SHADOWS_LOW", "SETTING_SHADOWS_HIGH"],
+	"antialiasing": ["SETTING_ANTIALIASING_OFF", "SETTING_ANTIALIASING_2X", "SETTING_ANTIALIASING_4X"],
 	"renderer": ["SETTING_RENDERER_FORWARD", "SETTING_RENDERER_MOBILE"],
 }
 ## Settings that take effect with the next start of the game.

@@ -9,8 +9,8 @@ extends RefCounted
 const LOOKS := {
 	"native_stone": ["hull", Color(1.0, 1.0, 1.0), 0.0, 0.55, 1.0],
 	"native_metal": ["alloy", Color(1.0, 1.0, 1.0), 0.75, 0.25, 0.0],
-	"rock": ["rock", Color(0.78, 0.79, 0.8), 0.0, 0.8, 0.0],
-	"rock_brown": ["rock", Color(0.8, 0.72, 0.64), 0.0, 0.8, 0.0],
+	"rock": ["rock", Color(0.93, 0.94, 0.95), 0.0, 0.8, 0.0],
+	"rock_brown": ["rock", Color(0.95, 0.86, 0.77), 0.0, 0.8, 0.0],
 	"bone": ["bone", Color(1.0, 1.0, 1.0), 0.0, 0.45, 0.0],
 }
 ## The dying light of the ancients, for the engraving and the seams.

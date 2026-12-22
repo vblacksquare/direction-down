@@ -3,7 +3,7 @@ shader_type spatial;
 // The models have no UVs: one layer of the level's texture arrays is projected from three sides in world space,
 // upright on walls. Over it: the baked vertex colour (grime and moss at the foot), a second, much larger sample
 // that hides the repeat on megastructures, moss and dust on whatever faces up, and the glow of the engraving
-// (alpha of the albedo), alive only in patches.
+// (alpha of the albedo), alive only in patches. Within a few metres the rock set, laid much smaller, adds grain.
 
 uniform sampler2DArray albedo_tex : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2DArray normal_tex : filter_linear_mipmap_anisotropic, repeat_enable;
@@ -12,6 +12,8 @@ uniform float layer = 8.0;
 uniform float tile = 7.0;
 // -1 for the OpenGL green channel (up the image), +1 for DirectX.
 uniform float flip_green = -1.0;
+// Metres per tile of the close-up layer.
+uniform float detail_tile = 0.9;
 uniform vec3 tint : source_color = vec3(1.0);
 uniform float metallic = 0.0;
 uniform float moss = 0.5;
@@ -72,6 +74,20 @@ void fragment() {
 
 	vec3 col = alb.rgb * tint * mix(1.0, stain, 0.55) * COLOR.rgb * 1.35;
 	float rough = orm.g;
+
+	// Close up, a much smaller sample of the rock set keeps the surface sharp.
+	float close = 1.0 - smoothstep(5.0, 16.0, length(world_pos - CAMERA_POSITION_WORLD));
+	vec2 duv = (b.y > 0.5 ? world_pos.xz : b.x > b.z ? vec2(world_pos.z, -world_pos.y) : vec2(world_pos.x, -world_pos.y)) / detail_tile;
+	vec2 ddx = dFdx(duv);
+	vec2 ddy = dFdy(duv);
+	if (close > 0.01) {
+		float dl = dot(textureGrad(albedo_tex, vec3(duv, 5.0), ddx, ddy).rgb, vec3(0.333));
+		float dm = dot(textureLod(albedo_tex, vec3(0.5, 0.5, 5.0), 10.0).rgb, vec3(0.333));
+		vec2 dn = textureGrad(normal_tex, vec3(duv, 5.0), ddx, ddy).rg * 2.0 - 1.0;
+		dn.y *= flip_green;
+		col *= mix(1.0, clamp(dl / max(dm, 0.001), 0.3, 1.8), 0.6 * close);
+		pert += (b.y > 0.5 ? vec3(dn.x, 0.0, dn.y) : b.x > b.z ? vec3(0.0, -dn.y, dn.x) : vec3(dn.x, -dn.y, 0.0)) * 0.5 * close;
+	}
 
 	// Moss and dust lie on what faces up, thicker in the hollows of the surface.
 	float lie = smoothstep(0.45, 0.9, normalize(nrm + pert * 0.6).y) * smoothstep(0.3, 0.7, vnoise(world_pos * 0.8) * 0.6 + vnoise(world_pos * 3.7) * 0.4)

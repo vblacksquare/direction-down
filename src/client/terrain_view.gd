@@ -493,9 +493,17 @@ func _textured_material() -> Material:
 	var side := float(_n)
 	m.set_shader_parameter("splat_a", splat_texture(splat_a))
 	m.set_shader_parameter("splat_b", splat_texture(splat_b))
+	m.set_shader_parameter("density_tex", grass_texture())
 	m.set_shader_parameter("splat_origin", _layout.outer_half() + 0.5)
 	m.set_shader_parameter("splat_size", side)
 	return m
+
+
+## The share of their full distance the blades of grass reach (Settings "detail_distance"): beyond it the ground
+## takes the colour of the meadow.
+func set_grass_reach(reach: float) -> void:
+	if _terrain_material is ShaderMaterial:
+		(_terrain_material as ShaderMaterial).set_shader_parameter("grass_reach", reach)
 
 
 ## One of the splat maps as a texture (the grass reads the ground it grows on from it too).

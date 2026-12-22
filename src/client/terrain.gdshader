@@ -6,6 +6,9 @@ shader_type spatial;
 //  * rock on steep slopes is projected from three sides, strata horizontal;
 //  * where sets meet, the higher surface wins (the height is in the alpha of the albedo): soil fills the joints of
 //    the slabs, stones stick out of the mud, no soft cross-fades;
+//  * close up, hard and bare ground gets a finer layer (the rock set, much smaller), so it stays sharp underfoot;
+//  * rock carries a second, much larger sample as light and shade, which hides the repeat on big slopes;
+//  * where the blades of the grass end with the distance, the ground takes their colour (meadow.gdshaderinc);
 //  * far away only one sample per set is taken and the normal maps fade out (cost and shimmer).
 // Vertex colour is a near-neutral tone variation (x1.5), the large-scale patchiness over the tiles.
 // Sets are Texture2DArrays: albedo (sRGB), normal (RG, OpenGL convention), orm (R occlusion, G roughness).
@@ -15,6 +18,9 @@ uniform sampler2DArray normal_tex : filter_linear_mipmap_anisotropic, repeat_ena
 uniform sampler2DArray orm_tex : filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D splat_a : filter_linear, repeat_disable;
 uniform sampler2D splat_b : filter_linear, repeat_disable;
+// How thickly grass grows, and the share of the distance its blades reach (the "detail distance" setting).
+uniform sampler2D density_tex : filter_linear, repeat_disable;
+uniform float grass_reach = 1.0;
 // Metres per tile of every layer (LevelTextures.LAYERS).
 uniform float tiles[11];
 uniform float splat_origin = 265.5;
@@ -25,6 +31,11 @@ uniform float normal_strength = 1.0;
 uniform float near_end = 55.0;
 uniform float normal_fade_start = 40.0;
 uniform float normal_fade_end = 120.0;
+// The close-up layer: metres per tile, and the distance it is gone at.
+uniform float detail_tile = 0.9;
+uniform float detail_end = 16.0;
+
+#include "res://src/client/meadow.gdshaderinc"
 
 varying vec3 world_pos;
 varying vec3 world_nrm;
@@ -32,23 +43,6 @@ varying vec3 world_nrm;
 void vertex() {
 	world_pos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	world_nrm = normalize((MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz);
-}
-
-float hash12(vec2 p) {
-	vec3 p3 = fract(vec3(p.xyx) * 0.1031);
-	p3 += dot(p3, p3.yzx + 33.33);
-	return fract((p3.x + p3.y) * p3.z);
-}
-
-float vnoise(vec2 p) {
-	vec2 i = floor(p);
-	vec2 f = fract(p);
-	f = f * f * (3.0 - 2.0 * f);
-	float a = hash12(i);
-	float b = hash12(i + vec2(1.0, 0.0));
-	float c = hash12(i + vec2(0.0, 1.0));
-	float d = hash12(i + vec2(1.0, 1.0));
-	return mix(mix(a, b, f.x), mix(c, d, f.x), f.y);
 }
 
 // What a surface of this height weighs where sets meet.
@@ -136,6 +130,12 @@ void add_rock(float w, vec3 pos, vec3 nrm, vec3 gx, vec3 gy,
 		vec2 nt = textureGrad(normal_tex, vec3(uv, l), dx, dy).rg * 2.0 - 1.0;
 		p += vec3(flip_green * nt.y, nt.x, 0.0) * b.z;
 	}
+	// The same picture several times larger, as light and shade only: broad stains.
+	vec2 side = b.x > b.z ? pos.zy : pos.xy;
+	vec2 big = (b.y > 0.6 ? pos.xz : side) / (tile * 5.3);
+	float mean = dot(textureLod(albedo_tex, vec3(0.5, 0.5, l), 10.0).rgb, vec3(0.333));
+	float stain = dot(texture(albedo_tex, vec3(big, l)).rgb, vec3(0.333)) / max(mean, 0.001);
+	alb.rgb *= mix(1.0, clamp(stain, 0.45, 1.6), 0.55);
 	w *= on_top(alb.a);
 	total += w;
 	col += alb.rgb * w;
@@ -194,15 +194,47 @@ void fragment() {
 	rough /= total;
 	occl /= total;
 
+	// How much of what is seen here is bare ground, and how much of that is hard.
+	float hard = clamp(rock + (w[6] + w[7]) * k, 0.0, 1.0);
+	float bare = clamp(hard + (w[3] + w[4]) * k, 0.0, 1.0);
+
+	// The close-up layer, along the axis the surface faces most.
+	float close = (1.0 - smoothstep(detail_end * 0.35, detail_end, dist)) * mix(0.3, 1.0, bare) * mix(0.6, 1.0, hard);
+	vec3 an = abs(nrm);
+	bool flat_side = an.y > 0.6;
+	bool x_side = an.x > an.z;
+	vec2 duv = (flat_side ? pos.xz : x_side ? pos.zy : pos.xy) / detail_tile;
+	vec2 ddx = dFdx(duv);
+	vec2 ddy = dFdy(duv);
+	if (close > 0.01) {
+		float dl = dot(textureGrad(albedo_tex, vec3(duv, 5.0), ddx, ddy).rgb, vec3(0.333));
+		float dm = dot(textureLod(albedo_tex, vec3(0.5, 0.5, 5.0), 10.0).rgb, vec3(0.333));
+		vec2 dn = textureGrad(normal_tex, vec3(duv, 5.0), ddx, ddy).rg * 2.0 - 1.0;
+		dn.y *= flip_green;
+		col *= mix(1.0, clamp(dl / max(dm, 0.001), 0.3, 1.8), 0.7 * close);
+		pert += (flat_side ? vec3(dn.x, 0.0, dn.y) : x_side ? vec3(0.0, dn.y, dn.x) : vec3(dn.x, dn.y, 0.0)) * 0.6 * close;
+	}
+
+	// The meadow seen from afar: the blades end here, their colour does not.
+	float density = texture(density_tex, suv).r;
+	float far_grass = smoothstep(28.0, 74.0, dist / max(grass_reach, 0.1)) * smoothstep(0.05, 0.55, density) * (1.0 - bare);
+	// Seen from above there is more soil between the blades than from the side.
+	vec3 to_eye = normalize(CAMERA_POSITION_WORLD - pos);
+	far_grass *= mix(0.95, 0.6, clamp(dot(to_eye, nrm), 0.0, 1.0));
+	float ripple = mix(0.62, 1.15, vnoise(xz * 0.55 + 31.0)) * mix(0.75, 1.2, vnoise(xz * 2.3));
+	col = mix(col, meadow_color(xz, a.g, a.b, 0.5) * 0.9 * ripple, far_grass);
+
 	float nfade = 1.0 - smoothstep(normal_fade_start, normal_fade_end, dist);
 	vec3 n = normalize(nrm + pert * normal_strength * nfade);
 	NORMAL = normalize((VIEW_MATRIX * vec4(n, 0.0)).xyz);
 
-	// Damp stretches: darker, and they catch the sky.
+	// Damp stretches: darker, and bare ground there catches the sky. Matted grass never shines.
 	float damp = smoothstep(0.5, 0.72, vnoise(xz * 0.037 + 5.0)) * level;
 	ALBEDO = col * COLOR.rgb * 1.5 * (1.0 - 0.3 * damp);
-	ROUGHNESS = clamp(rough - 0.25 * damp, 0.06, 1.0);
-	SPECULAR = 0.35;
+	// What the fading normal maps no longer scatter, the roughness does: no glassy plains in the distance.
+	rough = mix(max(rough, 0.75), rough, nfade);
+	ROUGHNESS = clamp(rough - 0.25 * damp * bare, 0.06, 1.0);
+	SPECULAR = mix(0.08, 0.35, bare);
 	AO = clamp(occl, 0.0, 1.0);
 	AO_LIGHT_AFFECT = 0.6;
 }

@@ -26,9 +26,9 @@ const PATCH := 1.25
 ## The layers of the carpet, from the far one to the near one: blades per square metre, blade width (m), segments of
 ## a blade, and the distances between which its blades end.
 const GRASS := [
-	{"blades": 13.0, "width": 0.05, "segments": 1, "from": 40.0, "to": 82.0},
-	{"blades": 34.0, "width": 0.026, "segments": 2, "from": 20.0, "to": 46.0},
-	{"blades": 85.0, "width": 0.016, "segments": 2, "from": 10.0, "to": 24.0},
+	{"blades": 16.0, "width": 0.042, "segments": 1, "from": 40.0, "to": 82.0},
+	{"blades": 42.0, "width": 0.021, "segments": 2, "from": 18.0, "to": 44.0},
+	{"blades": 115.0, "width": 0.012, "segments": 3, "from": 8.0, "to": 19.0},
 ]
 ## Different patches of every layer, so the same blades do not repeat side by side.
 const PATCH_VARIANTS := 3
@@ -526,10 +526,12 @@ func _patch_mesh(rng: RandomNumberGenerator, layer: Dictionary) -> ArrayMesh:
 				var mid := root + lean * bend * t * t + Vector3(0.0, height * (t - 0.22 * t * t * bend / height), 0.0)
 				var half := across * 0.5 * (1.0 - t * 0.35)
 				var facing := across.cross(Vector3(0.0, 1.0, 0.0) + lean * bend * 2.0 * t).normalized()
-				var row := [mid - half, mid + half] if k < segments else [mid]
-				for p: Vector3 in row:
-					verts.append(p)
-					normals.append(facing)
+				# The normal turns outwards at both edges: the shader lights the blade as rounded.
+				var out := across.normalized() * 0.7
+				var row := [[mid - half, facing - out], [mid + half, facing + out]] if k < segments else [[mid, facing]]
+				for p: Array in row:
+					verts.append(p[0])
+					normals.append((p[1] as Vector3).normalized())
 					cols.append(tone)
 					roots.append(Vector2(root.x, root.z))
 					marks.append(Vector2(mark, t))
