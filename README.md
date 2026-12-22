@@ -8,7 +8,8 @@ and draw; everything in the game — including the base content — is loaded as
 Godot binary on macOS: `/Applications/Godot.app/Contents/MacOS/Godot` (below: `godot`).
 
 ```bash
-# Client with menu ("Играть" starts its own local server process on a free port (27100-27999) and connects to it)
+# Client with menu ("Играть" starts its own local server process on a free port (27100-27999), connects to it
+# and opens the lobby)
 godot --path .
 
 # Dedicated server
@@ -30,6 +31,11 @@ every run; bots then fight it), `--config=PATH` (server modpack, see the modding
 `--menu=mods`, `--menu=settings` or `--menu=characters` (open that page of the main menu), `--menu=game` or `--menu=game-settings`
 (open the in-game menu, or its settings page, on joining), `--settings=PATH` (another settings file; without it
 bots and `--write-movie` recordings use the default settings and save nothing).
+
+Lobby and server settings: `--no-lobby` (server or menu game: joining players enter the match at once, e.g.
+for `--write-movie` recordings with `--connect`; `--autoplay` and bots get ready by themselves),
+`--lobby-countdown=SEC` (3), `--friendly-fire[=false]`, `--max-players=N` (8), `--max-enemies=N` (300),
+`--bot-to-lobby` (test bots ask for the lobby on the end screen instead of the next run).
 
 Tests: `tools/tests/run_all.sh` runs every headless check in `tools/tests/` in parallel (some of them:
 `tools/tests/run_all.sh movement level`); `tools/tests/smoke.sh` plays a match with two bots,
@@ -76,6 +82,28 @@ reach of the default jump. Barrels and crates are free and pay currency to the w
 break when hit. From the character sheet a player can drop items for the others to take (not innate ones, nor
 the starting weapons). All of it is data mods can add to ([docs/modding.md](docs/modding.md), Map objects).
 
+## The lobby
+
+Players who join wait in the lobby: the list of players with their characters and "Готов" marks, the address
+and port to give to friends, the server's mods (with a mark for one this game lacks) and its settings. The run
+starts when everyone is ready, after a 3 s countdown that a player cancels by taking the ready back; a newcomer
+cancels it too. "Персонаж" opens the character selection again.
+
+The settings are the player limit, friendly fire (players' weapons, projectiles and chain lightning hurt other
+players, through the usual damage pipeline; off by default) and the enemy limit. Only the host changes them:
+the player whose game started the local server, proven by a secret the game hands to that process (an
+environment variable), not by name or order of joining. A host whose game crashes is not the host after
+coming back. A dedicated server has no host: it takes them from `server.cfg` and its arguments, which win:
+
+```json
+{"version": 1, "modpack": [], "settings": {"max_players": 8, "friendly_fire": false, "max_enemies": 300}}
+```
+
+The local server listens on every network interface, so friends in the same network connect to the address the
+lobby shows (the system firewall may ask once). It exits after 30 s with nobody connected.
+
+A player who connects while a run is on goes straight into it, or watches if the run is over a minute old.
+
 ## The finale
 
 In the middle of the target site (marked on the minimap) stands the boss point. Press E next to it: the planet
@@ -116,8 +144,9 @@ Spectators are no targets and do not count for the director, difficulty, boss he
 A run ends when the last living player dies (or is won). Everyone gets the end screen: the result
 ("Планета зачищена" or "Вы погибли"), the run time, the difficulty reached and a card per player with kills,
 damage dealt and taken, deaths, items, the most useful item and who killed them. The next run starts when
-every connected player has pressed "Ещё раз", or after 60 s (`--restart-timeout`), so an absent player
-cannot hold the server; "В меню" leaves the run. A run that is over can't be paused, and a player leaving it
+every connected player has pressed "Ещё раз" or "В лобби", or after 60 s (`--restart-timeout`), so an absent
+player cannot hold the server; if anyone asked for the lobby, everyone goes back there instead, and so does
+a server left with nobody. "В меню" leaves the run. A run that is over can't be paused, and a player leaving it
 doesn't pause the server; with nobody left the next run starts at once.
 
 The server gathers the statistics (`src/server/run_stats.gd`) by player name, so they survive a reconnect,
@@ -138,7 +167,7 @@ the same run gets their items, gold, health, mana and position back. The server 
 | `src/autoload/` | `Net` (args, ENet, handshake), `Hooks` (event bus), `Content` (registry), `Mods` (loader), `Sfx` and `Music` (client audio) |
 | `src/shared/` | Code used by server and client: stat calculation, player movement, mod API, content definitions |
 | `src/server/` | Server-only: `BossFight` (the finale), `EnemyAttacks` (telegraphed attacks), `Spectators` (who watches instead of playing), `EnemyWorld` (enemies in packed arrays), `ProjectileWorld` (enemy and item shots), `Director` (spawns), `Combat` (damage pipeline), `Effects` (status effects), `RunStats` and `RestartVote` (end of a run) |
-| `src/game/` | `World` (one match, carries the RPCs), `Player`, `Level` |
+| `src/game/` | `World` (one match, carries the RPCs), `Lobby` (before it, its own RPCs), `Player`, `Level` |
 | `src/client/` | Menu, HUD, enemy rendering (MultiMesh), effects, input bindings |
 | `mods/core/` | The base game, registered as a built-in mod |
 | `mods_src/` | Source of example mods (ignored by Godot, packed with `tools/pack_mod.gd`) |

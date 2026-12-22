@@ -2,7 +2,7 @@ class_name MainMenu
 extends Control
 ## Main menu over a 3D stage with the hero: Play (local server), Connect (IP:port), Mods, Settings, Quit.
 ## Play and Connect lead to the character selection; the game starts once a character is locked in.
-## Lobby with "ready" and server settings comes later.
+## After joining comes the lobby (LobbyScreen).
 
 signal play_requested(player_name: String)
 signal connect_requested(player_name: String, address: String)

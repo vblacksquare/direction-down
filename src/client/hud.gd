@@ -255,6 +255,7 @@ func _ready() -> void:
 	run_screen = RunSummaryScreen.new()
 	root.add_child(run_screen)
 	run_screen.restart_pressed.connect(func() -> void: world.request_restart())
+	run_screen.lobby_pressed.connect(func() -> void: world.request_lobby())
 	run_screen.menu_pressed.connect(func() -> void: world.leave_requested.emit())
 
 
@@ -474,6 +475,7 @@ func show_run_summary(summary: Dictionary) -> void:
 	_center.text = ""
 	_center_band.visible = false
 	_pickup.visible = false
+	run_screen.lobby_button.visible = world.lobby_available
 	run_screen.show_summary(summary, world.local_player.player_name if world.local_player else "")
 	if not OS.has_feature("movie"):
 		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE

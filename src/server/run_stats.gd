@@ -126,6 +126,8 @@ func _on_died(ctx: Dictionary) -> void:
 	var attacker: Dictionary = ctx.attacker
 	# An enemy that is gone by now (its fire still burning): whoever hit last.
 	rec.killer = _enemy_info(attacker.id) if attacker.kind == "enemy" else rec.last_hit
+	if attacker.kind == "player" and attacker.id != ctx.player.id:
+		rec.killer = {}  # friendly fire: no enemy to blame
 
 
 func _on_item(ctx: Dictionary) -> void:

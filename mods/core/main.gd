@@ -416,18 +416,18 @@ func _use_spear(world: World, caster: Dictionary, _stacks: int) -> void:
 		var power := SPEAR_FINISHER if step == 2 else 1.0
 		var ahead := PlayerMotor.aim_dir(p.yaw, 0.0)
 		var push := (ahead + p.blow_side(step) * 0.7).normalized() * SPEAR_KNOCK * power
-		for i in world.melee_targets(p, SPEAR_REACH, SPEAR_ANGLE):
-			var hit := Combat.deal(world, caster, {"kind": "enemy", "id": i}, SPEAR_DAMAGE * power, "physical", 1.0,
+		for body in world.melee_bodies(p, SPEAR_REACH, SPEAR_ANGLE):
+			var hit := Combat.deal(world, caster, body, SPEAR_DAMAGE * power, "physical", 1.0,
 				{"melee": true, "spear": true, "source": "spear"})
-			if not hit.is_empty() and not hit.evaded:
+			if body.kind == "enemy" and not hit.is_empty() and not hit.evaded:
 				world.restore_mana(caster, SPEAR_HIT_MANA)
-				world.enemies.knock(i, push))
+				world.enemies.knock(body.id, push))
 
 
 func _use_knives(world: World, caster: Dictionary, _stacks: int) -> void:
 	_when_blade_lands(world, caster, KNIFE_COOLDOWN, func(p: Player, _step: int) -> void:
-		for i in world.melee_targets(p, KNIFE_REACH, KNIFE_ANGLE):
-			Combat.deal(world, caster, {"kind": "enemy", "id": i}, KNIFE_DAMAGE, "physical", 1.0,
+		for body in world.melee_bodies(p, KNIFE_REACH, KNIFE_ANGLE):
+			Combat.deal(world, caster, body, KNIFE_DAMAGE, "physical", 1.0,
 				{"melee": true, "knife": true, "source": "arm_knives"}))
 
 
@@ -450,11 +450,11 @@ func _when_blade_lands(world: World, caster: Dictionary, period: float, blow: Ca
 func _use_pistol(world: World, caster: Dictionary, _stacks: int) -> void:
 	world.counters.shots += 1
 	var aim := world.ref_aim(caster)
-	var hit := world.aim_ray(aim.origin, aim.dir, PISTOL_RANGE)
+	var hit := world.shot_ray(caster, aim.origin, aim.dir, PISTOL_RANGE)
 	world.objects.strike_ray(world.players.get(caster.id), aim.origin, hit.position)
 	world.push_event(["shot", caster.id, aim.origin, hit.position])
-	if hit.enemy >= 0:
-		Combat.deal(world, caster, {"kind": "enemy", "id": hit.enemy}, PISTOL_DAMAGE, "physical", 1.0,
+	if hit.body.kind != "none":
+		Combat.deal(world, caster, hit.body, PISTOL_DAMAGE, "physical", 1.0,
 			{"source": "pistol"})
 
 
@@ -465,11 +465,11 @@ func _use_bolt(world: World, caster: Dictionary, _stacks: int) -> void:
 			return
 		world.counters.shots += 1
 		var aim := world.ref_aim(caster)
-		var hit := world.aim_ray(aim.origin, aim.dir, BOLT_RANGE)
+		var hit := world.shot_ray(caster, aim.origin, aim.dir, BOLT_RANGE)
 		world.objects.strike_ray(world.players.get(caster.id), aim.origin, hit.position)
 		world.push_event(["bolt", caster.id, aim.origin, hit.position])
-		if hit.enemy >= 0:
-			Combat.deal(world, caster, {"kind": "enemy", "id": hit.enemy}, BOLT_DAMAGE, "magical", 1.0,
+		if hit.body.kind != "none":
+			Combat.deal(world, caster, hit.body, BOLT_DAMAGE, "magical", 1.0,
 				{"source": "ghost_hand"}))
 
 
@@ -537,6 +537,9 @@ func _discharge(world: World, attacker: Dictionary, target: Dictionary, count: i
 		var exclude: Array = [target.id] if target.kind == "enemy" else []
 		for i in world.enemies.nearest(from, ARC_RANGE, count, exclude):
 			victims.append({"kind": "enemy", "id": i})
+		for body in FriendlyFire.around(world, attacker, from, ARC_RANGE):
+			if victims.size() < count and not (target.kind == "player" and target.id == body.id):
+				victims.append(body)
 	else:
 		var near := world.alive_player_targets()
 		near.sort_custom(func(a: Array, b: Array) -> bool:

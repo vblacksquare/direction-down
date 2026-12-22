@@ -4,6 +4,8 @@ extends Node
 ## - client with menu: no arguments
 ## - client that connects at once: -- --connect=host:port [--name=X]
 ## - test bot (no window needed): --headless -- --connect=host:port --bot
+##
+## A joining client goes to the lobby (Lobby, LobbyScreen) and enters the World when a run starts.
 
 const CONNECT_RETRIES := 20
 
@@ -13,6 +15,11 @@ var _address := ""
 var _attempts := 0
 ## The in-game menu (Esc), while it is open.
 var _game_menu: GameMenu
+## Client: the connection's Lobby node, its screen while it is open, and what the server said on joining.
+var _lobby: Lobby
+var _lobby_screen: LobbyScreen
+var _in_lobby := false
+var _info: Dictionary = {}
 
 
 func _ready() -> void:
@@ -70,16 +77,28 @@ func _run_server() -> void:
 		return
 	var port := int(Net.arg("port", str(Net.DEFAULT_PORT)))
 	var run_seed := int(Net.arg("seed", str(randi())))
-	var err := Net.start_server(port, int(Net.arg("max-players", "8")))
+	var settings := MatchSettings.new()
+	settings.load_from(Modpack.config_path(), Net.args)
+	# More room than any limit, so that one too many is told why.
+	var err := Net.start_server(port, MatchSettings.MAX_PLAYERS + 4)
 	if err != OK:
 		printerr("[server] cannot listen on port %d: %s" % [port, error_string(err)])
 		get_tree().quit(1)
 		return
-	Net.server_info = {"seed": run_seed, "modpack": modpack.mods}
+	var with_lobby := not Net.has_arg("no-lobby")
+	Net.server_info = {"seed": run_seed, "modpack": modpack.mods, "lobby": with_lobby,
+		"mods": _mod_list(modpack.mods)}
 	world = World.new()
 	world.name = "World"
 	add_child(world)
 	world.setup_server(run_seed)
+	# Only the game's own local server has a host: the game handed it the secret.
+	var secret := OS.get_environment(Net.HOST_SECRET_ENV) if Net.has_arg("local") else ""
+	OS.unset_environment(Net.HOST_SECRET_ENV)
+	var lobby := Lobby.new()
+	add_child(lobby)
+	lobby.countdown_length = float(Net.arg("lobby-countdown", str(Lobby.COUNTDOWN)))
+	lobby.setup_server(world, settings, with_lobby, secret)
 	print("[server] listening on %d, seed %d" % [port, run_seed])
 
 
@@ -103,6 +122,18 @@ func _load_modpack() -> Dictionary:
 		if info.side == "both" and not info.builtin and info.id not in listed:
 			print("[server] warning: '%s' is not in the modpack, clients cannot download it" % info.id)
 	return result
+
+
+## What the lobby lists: the mods this server runs, and the modpack's client mods, which it does not load.
+func _mod_list(modpack: Array) -> Array:
+	var out: Array = []
+	for info in Mods.loaded:
+		out.append({"id": info.id, "name": info.name, "version": info.version, "side": info.side})
+	for entry: Dictionary in modpack:
+		if entry.side == "client":
+			out.append({"id": entry.id, "name": entry.id, "version": entry.repo.get_slice("@", 1),
+				"side": "client"})
+	return out
 
 
 # --- Client ------------------------------------------------------------------
@@ -171,12 +202,88 @@ func _on_connection_failed() -> void:
 
 func _on_welcomed(info: Dictionary) -> void:
 	_attempts = 0
+	_info = info
+	_remove_lobby()
+	_lobby = Lobby.new()
+	add_child(_lobby)
+	_lobby.state_changed.connect(_on_lobby_state)
+	_lobby.start_requested.connect(_enter_world)
+	print("[client] joined as %s" % Net.player_name)
+	# The server answers with the lobby's state, or tells to enter the match.
+	_lobby.send_join(Net.arg("character"), Net.host_secret_for(_address))
+
+
+func _on_lobby_state(state: Dictionary) -> void:
+	_leave_world()
+	if not _in_lobby:
+		_in_lobby = true
+		_open_lobby_screen()
+	if _lobby_screen:
+		_lobby_screen.show_state(state, multiplayer.get_unique_id())
+	# Test bots (and --autoplay recordings) are ready at once.
+	if (Net.has_arg("bot") or Net.has_arg("autoplay")):
+		var row := _lobby.own_row()
+		if not row.is_empty() and not row[3]:
+			_lobby.send_ready(true)
+
+
+func _open_lobby_screen() -> void:
+	if menu:
+		menu.get_parent().visible = false
+	print("[client] in the lobby")
+	if Net.has_arg("bot"):
+		return
+	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	var layer := CanvasLayer.new()
+	layer.name = "LobbyUI"
+	add_child(layer)
+	_lobby_screen = LobbyScreen.new()
+	_lobby_screen.server_mods = _info.get("mods", [])
+	_lobby_screen.addresses = LobbyScreen.friend_addresses(_address, IP.get_local_addresses())
+	layer.add_child(_lobby_screen)
+	_lobby_screen.ready_toggled.connect(_lobby.send_ready)
+	_lobby_screen.character_chosen.connect(_lobby.send_character)
+	_lobby_screen.settings_changed.connect(_lobby.send_settings)
+	_lobby_screen.leave_requested.connect(_leave_game, CONNECT_DEFERRED)
+
+
+func _close_lobby_screen() -> void:
+	_in_lobby = false
+	if _lobby_screen:
+		var layer := _lobby_screen.get_parent()
+		remove_child(layer)  # at once: its stage must not share the viewport with the match
+		layer.queue_free()
+		_lobby_screen = null
+
+
+func _remove_lobby() -> void:
+	_close_lobby_screen()
+	if _lobby:
+		remove_child(_lobby)  # at once: the next one takes the same name
+		_lobby.queue_free()
+		_lobby = null
+
+
+func _leave_world() -> void:
+	if world == null:
+		return
+	_close_game_menu(false)
+	remove_child(world)
+	world.queue_free()
+	world = null
+
+
+## The run starts (or is already going on): the match itself.
+func _enter_world() -> void:
+	if world:
+		return
+	_close_lobby_screen()
 	if menu:
 		menu.get_parent().visible = false
 	world = World.new()
 	world.name = "World"
 	add_child(world)
-	world.setup_client(info, Net.has_arg("bot"))
+	world.setup_client(_info, Net.has_arg("bot"))
 	world.leave_requested.connect(_leave_game, CONNECT_DEFERRED)
 	# Not while recording frames for a test: the window must not take the user's mouse.
 	if not Net.has_arg("bot") and not OS.has_feature("movie"):
@@ -185,7 +292,6 @@ func _on_welcomed(info: Dictionary) -> void:
 	for action in Net.arg("hold", "").split(",", false):
 		if InputMap.has_action(action):
 			Input.action_press(action)
-	print("[client] joined as %s" % Net.player_name)
 	# Test switch (--menu=game, --menu=game-settings): opens the in-game menu at once, e.g. to record it.
 	if Net.arg("menu").begins_with("game"):
 		var game_menu := _open_game_menu()
@@ -262,10 +368,8 @@ func _apply_mods(plan: Dictionary, dialog: JoinModsDialog) -> void:
 
 
 func _on_server_lost() -> void:
-	_close_game_menu(false)
-	if world:
-		world.queue_free()
-		world = null
+	_leave_world()
+	_remove_lobby()
 	print("[client] server lost")
 	if Net.has_arg("bot"):
 		get_tree().quit(3)
@@ -322,9 +426,8 @@ func _leave_game() -> void:
 	Net.server_lost.disconnect(_on_server_lost)
 	Net.disconnect_from_server()
 	Net.server_lost.connect(_on_server_lost)
-	if world:
-		world.queue_free()
-		world = null
+	_leave_world()
+	_remove_lobby()
 	_address = ""
 	print("[client] left the game")
 	_show_menu()

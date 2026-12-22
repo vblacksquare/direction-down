@@ -7,6 +7,7 @@ extends Control
 ## Cards sit side by side (four fit the smallest canvas, 1152 x 648), more wrap and the page scrolls.
 
 signal restart_pressed
+signal lobby_pressed
 signal menu_pressed
 
 const CARD_WIDTH := 268
@@ -17,6 +18,7 @@ const ICON_GAP := 5
 
 var again_button: Button
 var menu_button: Button
+var lobby_button: Button
 var cards: HFlowContainer
 
 var _title: Label
@@ -83,10 +85,16 @@ func _ready() -> void:
 	_status.clip_text = true
 	footer.add_child(_status)
 	again_button = _button("RUN_AGAIN", func() -> void:
-		again_button.disabled = true
+		_disable_votes()
 		restart_pressed.emit())
 	UiTheme.primary(again_button)
 	footer.add_child(again_button)
+	# Shown when the server has a lobby: a vote for it, before the next run.
+	lobby_button = _button("RUN_LOBBY", func() -> void:
+		_disable_votes()
+		lobby_pressed.emit())
+	lobby_button.visible = false
+	footer.add_child(lobby_button)
 	menu_button = _button("RUN_MENU", menu_pressed.emit)
 	footer.add_child(menu_button)
 
@@ -107,6 +115,7 @@ func show_summary(summary: Dictionary, local_name: String = "") -> void:
 		label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		_team_lines.add_child(label)
 	again_button.disabled = false
+	lobby_button.disabled = false
 	_status.text = ""
 	_total = 0
 	_scroll.scroll_vertical = 0
@@ -125,6 +134,11 @@ func _process(delta: float) -> void:
 	if visible and _total > 0:
 		_time_left = maxf(_time_left - delta, 0.0)
 		_show_status()
+
+
+func _disable_votes() -> void:
+	again_button.disabled = true
+	lobby_button.disabled = true
 
 
 func _show_status() -> void:

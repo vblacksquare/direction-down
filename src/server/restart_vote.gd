@@ -7,7 +7,7 @@ extends RefCounted
 const DEFAULT_TIMEOUT := 60.0
 
 var time_left := 0.0
-## Peer id -> true.
+## Peer id -> whether it asked for the lobby rather than just the next run.
 var _ready: Dictionary = {}
 
 
@@ -16,8 +16,13 @@ func begin(timeout: float) -> void:
 	_ready.clear()
 
 
-func add(peer: int) -> void:
-	_ready[peer] = true
+func add(peer: int, to_lobby: bool = false) -> void:
+	_ready[peer] = to_lobby
+
+
+## Somebody asked to go back to the lobby.
+func wants_lobby() -> bool:
+	return true in _ready.values()
 
 
 func forget(peer: int) -> void:
