@@ -345,8 +345,9 @@ class Poser:
             self._free_arm(mats, p)
         if p.get("ghost.on", 0.0) > 0.0:
             p = self._ghost_hand(mats, p)
-        if p.get("brace.L", 0.0) > 0.5:
-            p = self._on_chest(mats, p, "L")
+        for side in ("L", "R"):
+            if p.get("brace." + side, 0.0) > 0.5:
+                p = self._on_chest(mats, p, side)
         for side in ("L", "R"):  # an arm made to reach while the polearm is somewhere else
             k = p.get("point." + side, 0.0)
             if k > 0.0 and not (side == "R" and p.get("cast.R")):
@@ -534,7 +535,7 @@ class Poser:
         thigh, shin, foot, toe = ("%s.%s" % (n, side) for n in ("thigh", "shin", "foot", "toe"))
         s = self._place(mats, thigh).translation
         yaw = _rot("Z", -sign * turn)
-        knee, end, hinge = self._bend(thigh, shin, foot, s, ankle, yaw @ FWD)
+        knee, end, hinge = self._bend(thigh, shin, foot, s, ankle, yaw @ p["knee." + side])
         mats[thigh] = _at(self._limb_rotation(thigh, shin, knee - s, hinge, FWD), s)
         mats[shin] = _at(self._limb_rotation(shin, foot, end - knee, hinge, FWD), knee)
         mats[foot] = _at(yaw @ _rot("X", pitch) @ self.rest[foot].to_3x3(), end)
@@ -558,6 +559,7 @@ def neutral(stance):
         "foot.L": (Vector(st["ankle.L"]), 0.0, st["turn.L"]),  # ankle, toe pitch (up +), turn out
         "foot.R": (Vector(st["ankle.R"]), 0.0, st["turn.R"]),
         "flat.L": 0.0, "flat.R": 0.0,  # toes kept on the ground
+        "knee.L": FWD.copy(), "knee.R": FWD.copy(),  # the way each knee points (before the foot's turn out)
         "grip": Vector((0.05, 0.37, 1.14)),  # the left hand's grip (moves with the hips)
         "aim": Vector((-0.48, 0.70, 0.52)),  # up the shaft, toward the blade
         "edge": Vector((0.0, 0.6, -0.8)),  # where the blade's edge faces
@@ -574,6 +576,7 @@ def neutral(stance):
         "wrist.R": Vector((0.3, 0.2, 1.2)), "fingers.R": Vector((0.0, 0.6, 0.8)), "palm.R": Vector((-1.0, 0.0, 0.0)),
         "open.R": 0.0,
         "brace.L": 0.0,  # 1: wrist.L, fingers.L and palm.L are in the rest pose's space, carried by the chest
+        "brace.R": 0.0,
         "ghost.on": 0.0,  # 1: the ghost hand holds the polearm out on the line of the straight right arm:
         "ghost": (0.0, 0.0, 1.0),  # (yaw to the left, elevation, metres from the shoulder), see _ghost_hand
         "hold.R": True,  # the rear hand on the shaft; else it swings free:
@@ -1355,6 +1358,406 @@ def land(stance, t, length):
     return keyed(keys, t, base)
 
 
+# ---------------------------------------------------------------- flying
+
+def _carried(p, side=-0.17, tip=0.1):
+    """The polearm let down at the left side with the blade behind, as in the run; the right arm free."""
+    p["hold.R"] = False
+    p["hang"] = Vector((-0.2, -0.04, -1.0))
+    p["straight"] = 0.96
+    p["aim"] = Vector((side, -0.95, tip))
+    p["edge"] = Vector((0.0, 0.0, -1.0))
+    p["roll_free"] = 180.0
+    p["reverse"] = True
+    p["elbow.L"] = Vector((-0.3, -1.0, 0.0))
+    return p
+
+
+def hover(stance, t, length):
+    """Holding still in the air: upright, the legs hanging, the ghost knee drawn up a little, a slow bob."""
+    a = 2 * math.pi * t / length
+    bob = math.sin(a)
+    p = _carried(neutral(stance), tip=0.16)
+    p["hip"] = Vector((0.012 * math.sin(a + 0.8), 0.0, 0.12 + 0.03 * bob))
+    p["hip_rot"] = (4.0, -4.0, 1.5 * math.sin(a + 0.8))
+    p["spine"], p["chest"] = (3.0, -2.0, 0.0), (1.0 - 2.0 * bob, -3.0, 0.0)
+    p["neck"], p["head"] = (-2.0, 3.0, 0.0), (-3.0 + 1.5 * bob, 4.0, 0.0)
+    p["foot.L"] = (Vector((-0.12, -0.05, 0.19 + 0.05 * math.sin(a - 0.7))), -42.0 - 5.0 * bob, 8.0)
+    p["foot.R"] = (Vector((0.13, -0.2 - 0.03 * bob, 0.36 + 0.05 * math.sin(a - 1.0))), -56.0 - 5.0 * bob, 14.0)
+    p["arm.R"] = (6.0 + 4.0 * math.sin(a - 0.5), 30.0 + 4.0 * bob, 34.0)
+    return p
+
+
+def fly_up(stance, t, length):
+    """Climbing: the body stretched out along the way up, the face to the sky, the legs trailing together."""
+    a = 2 * math.pi * t / length
+    p = _carried(neutral(stance), side=-0.12, tip=-0.3)
+    p["hip"] = Vector((0.0, 0.0, 0.14 + 0.01 * math.sin(a)))
+    p["hip_rot"] = (12.0, -3.0, 0.0)
+    p["spine"], p["chest"] = (-1.0, -2.0, 0.0), (-6.0 + 1.0 * math.sin(a), -3.0, 0.0)
+    p["neck"], p["head"] = (-8.0, 2.0, 0.0), (-14.0, 3.0, 0.0)
+    p["foot.L"] = (Vector((-0.09, -0.2, 0.19 + 0.025 * math.sin(a))), -62.0, 4.0)
+    p["foot.R"] = (Vector((0.1, -0.3, 0.27 - 0.025 * math.sin(a))), -68.0, 6.0)
+    p["arm.R"] = (-24.0 + 3.0 * math.sin(a), 20.0, 14.0)
+    return p
+
+
+def fly_down(stance, t, length):
+    """Sinking: leaning over what is below, the knees bent and apart, the ghost arm held out for balance."""
+    a = 2 * math.pi * t / length
+    p = _carried(neutral(stance), side=-0.3, tip=0.45)
+    p["hang"] = Vector((-0.5, 0.0, -1.0))
+    p["hip"] = Vector((0.0, 0.0, 0.08 + 0.012 * math.sin(a)))
+    p["hip_rot"] = (14.0, -3.0, 2.0 * math.sin(a))
+    p["spine"], p["chest"] = (8.0, -2.0, 0.0), (6.0 + 2.0 * math.sin(a + 1.0), -3.0, 0.0)
+    p["neck"], p["head"] = (2.0, 2.0, 0.0), (4.0, 3.0, 0.0)
+    p["foot.L"] = (Vector((-0.17, 0.12, 0.3 + 0.03 * math.sin(a))), -20.0, 10.0)
+    p["foot.R"] = (Vector((0.18, -0.16, 0.36 - 0.03 * math.sin(a))), -46.0, 18.0)
+    p["arm.R"] = (4.0, 62.0 + 5.0 * math.sin(a + 0.6), 24.0)
+    return p
+
+
+FLY_LENGTH = 1.0
+
+
+def takeoff(stance, t, length):
+    """Starting to fly: down on bent knees, a push off the ghost leg, and out into the climb."""
+    base = fly_up(stance, 0.0, FLY_LENGTH)
+    st = stance.stance
+    down = {"hip": Vector((0.0, -0.02, -0.24)), "hip_rot": (16.0, -5.0, 0.0), "spine": (14.0, -3.0, 0.0),
+            "chest": (10.0, -4.0, 0.0), "neck": (-10.0, 4.0, 0.0), "head": (-16.0, 5.0, 0.0),
+            "foot.L": (Vector((-0.17, 0.14, 0.1)), 0.0, st["turn.L"]), "foot.R": (Vector((0.18, -0.14, 0.1)), 0.0, 18.0),
+            "arm.R": (-46.0, 22.0, 30.0), "hang": Vector((-0.42, 0.06, -1.0)), "aim": Vector((-0.12, -0.93, 0.3))}
+    push = {"hip": Vector((0.0, 0.03, 0.12)), "hip_rot": (4.0, -3.0, 0.0), "spine": (0.0, -2.0, 0.0),
+            "chest": (-8.0, -3.0, 0.0), "foot.L": (Vector((-0.12, 0.2, 0.46)), -14.0, 6.0),
+            "foot.R": (Vector((0.11, -0.12, 0.21)), -58.0, 8.0), "arm.R": (62.0, 18.0, 40.0)}
+    keys = [(0.0, dict(down, hip=Vector((0.0, -0.01, -0.12)))), (0.1, down, "out"), (0.2, push, "in"),
+            (length, {}, "both")]
+    return keyed(keys, t, base)
+
+
+def air_jump(stance, t, length):
+    """A jump off nothing: the ghost leg stamps down on the air with the left knee thrown up, then the knees
+    come up. Ends as the jump does."""
+    base = _air(stance, 1.0)
+    coil = {"hip": Vector((0.0, 0.0, -0.02)), "spine": (16.0, -8.0, 0.0), "chest": (15.0, -10.0, 0.0),
+            "neck": (-8.0, 6.0, 0.0), "head": (-12.0, 9.0, 0.0),
+            "foot.L": (Vector((-0.16, 0.16, 0.42)), -18.0, 8.0), "foot.R": (Vector((0.16, 0.02, 0.5)), -20.0, 12.0)}
+    stamp = {"hip": Vector((0.0, 0.03, 0.12)), "spine": (-2.0, -8.0, 0.0), "chest": (-8.0, -10.0, 0.0),
+             "neck": (-3.0, 6.0, 0.0), "head": (-3.0, 9.0, 0.0),
+             "foot.L": (Vector((-0.13, 0.3, 0.6)), -8.0, 6.0), "foot.R": (Vector((0.13, -0.14, 0.19)), -34.0, 12.0),
+             "grip": Vector((0.0, 0.33, 1.26)), "aim": Vector((-0.6, 0.4, 0.69))}
+    keys = [(0.0, coil), (0.1, stamp, "in"), (0.17, stamp, "line"), (length, {}, "both")]
+    return keyed(keys, t, base)
+
+
+# ---------------------------------------------------------------- hurt, worn out, stunned
+
+HURT_TIME = 0.4
+
+
+def _flinch(stance, t, length, spine, chest, neck, head):
+    """A blow taken: the torso thrown by it, the head a moment later, then back. In the game only the torso, neck
+    and head of it are used, as a difference from its first frame, over whatever the hero is doing (FlinchLayer)."""
+    base = neutral(stance)
+
+    def off(k, k_head):
+        out = {}
+        for name, by, share in (("spine", spine, k), ("chest", chest, k), ("neck", neck, k_head), ("head", head, k_head)):
+            out[name] = tuple(x + y * share for x, y in zip(base[name], by))
+        return out
+
+    keys = [(0.0, {}), (0.07, off(1.0, 0.55), "out"), (0.13, off(0.8, 1.0), "both"), (0.24, off(0.2, 0.3), "both"),
+            (length, {}, "both")]
+    return keyed(keys, t, base)
+
+
+def hurt(stance, t, length):
+    """Hit in the chest: thrown back, the chin going down."""
+    return _flinch(stance, t, length, (-9.0, 3.0, 0.0), (-15.0, 5.0, 2.0), (8.0, -2.0, 0.0), (15.0, -4.0, 3.0))
+
+
+def hurt_2(stance, t, length):
+    """Hit on the right: the shoulder knocked back, the head turned after it."""
+    return _flinch(stance, t, length, (-2.0, -9.0, 5.0), (-4.0, -17.0, 7.0), (2.0, 5.0, 4.0), (5.0, 11.0, 9.0))
+
+
+def hurt_3(stance, t, length):
+    """Hit in the belly: doubled over to the left."""
+    return _flinch(stance, t, length, (13.0, 6.0, -4.0), (12.0, 9.0, -6.0), (-3.0, -3.0, -3.0), (-9.0, -5.0, -5.0))
+
+
+def _clutching(p):
+    """The right hand pressed to the belly, going where the torso goes."""
+    p.update({"point.R": 1.0, "brace.R": 1.0, "hold.R": False, "wrist.R": Vector((0.12, 0.17, 1.13)),
+              "fingers.R": Vector((-1.0, 0.1, -0.12)), "palm.R": Vector((0.0, -1.0, 0.0)), "open.R": 0.55,
+              "elbow.R": Vector((1.0, -0.55, -0.5))})
+    return p
+
+
+BUTT_END = 0.912  # along the shaft from the left hand's grip in the guard to the very end of the butt
+
+
+def _on_staff(p, foot, height, lean=Vector()):
+    """The polearm stood on its butt at `foot` (x, y on the ground), the left hand holding it at `height`, its top
+    leaning by `lean`."""
+    aim = (UP + lean).normalized()
+    along = height / aim.z
+    p["aim"] = aim
+    p["edge"] = Vector((0.0, 1.0, 0.0))
+    p["roll_free"] = 90.0
+    p["choke"] = BUTT_END - along
+    p["grip"] = Vector((foot[0], foot[1], 0.0)) + aim * along - p["hip"]
+    p["elbow.L"] = Vector((-1.0, -0.4, -0.6))
+    return p
+
+
+def weak_idle(stance, t, length):
+    """Nearly dead: leaning on the polearm stood on the ground, the hand on the wound, breathing hard."""
+    a = 2 * math.pi * t / length
+    breath = (1 - math.cos(a)) / 2
+    p = _clutching(neutral(stance))
+    p["hip"] = Vector((-0.045 + 0.008 * math.sin(a), 0.02, -0.07 - 0.022 * breath))
+    p["hip_rot"] = (12.0, -4.0, 3.0)
+    p["spine"] = (15.0 - 2.0 * breath, -2.0, 0.0)
+    p["chest"] = (17.0 - 7.0 * breath, 0.0, 2.0)
+    p["neck"] = (2.0 + 2.0 * breath, 1.0, 0.0)
+    p["head"] = (3.0 - 5.0 * breath, 3.0, -4.0)
+    p["foot.L"] = (Vector((-0.2, 0.16, 0.1)), 0.0, 10.0)
+    p["foot.R"] = (Vector((0.19, -0.2, 0.1)), 0.0, 28.0)
+    return _on_staff(p, (-0.3, 0.42), 1.13, Vector((0.05, -0.12, 0.0)))
+
+
+# Worn out he still moves as fast as ever (the clips cover the same ground as walk and run); he limps on the left leg.
+WEAK_WALK_LENGTH = 1.1
+WEAK_WALK = {"duty": 0.66, "travel": WALK_SPEED * WEAK_WALK_LENGTH * 0.66, "front": 0.36, "pitch": (8.0, -24.0),
+             "swing": ((0.76, -0.2, 0.15, -24.0), (0.87, 0.06, 0.135, -6.0), (0.95, 0.24, 0.125, 5.0))}
+
+
+def _limp(phase, duty):
+    """1 as the left foot takes the weight, 0 through the right one's step."""
+    return max(0.0, math.cos(2 * math.pi * (phase - duty / 2))) ** 1.5
+
+
+def weak_walk(stance, t, length):
+    """Nearly dead, walking: bent over the hand on the wound, sinking onto the left leg at every step."""
+    phase = t / length
+    p = _clutching(_carried(neutral(stance), side=-0.17, tip=0.14))
+    for (side, sign), offset in zip(SIDES, (0.0, 0.5)):
+        ankle, pitch, flat = _step((phase + offset) % 1.0, 0.13 * sign, WEAK_WALK)
+        p["foot." + side] = (ankle, pitch, 8.0 if sign < 0 else 18.0)
+        p["flat." + side] = flat
+    swing = math.cos(2 * math.pi * phase)
+    lift = -math.cos(4 * math.pi * (phase - WEAK_WALK["duty"] / 2))
+    limp = _limp(phase, WEAK_WALK["duty"])
+    p["hip"] = Vector((-0.03 * math.sin(2 * math.pi * (phase - 0.05)), 0.0, -0.03 + 0.012 * lift - 0.05 * limp))
+    p["hip_rot"] = (11.0 + 3.0 * limp, -5.0 * swing, 4.0 * limp)
+    p["spine"] = (15.0 + 3.0 * limp, 3.0 * swing, -3.0 * limp)
+    p["chest"] = (14.0 + 3.0 * limp, 4.0 * swing, -3.0 * limp)
+    p["neck"] = (-4.0 + 2.0 * limp, -1.0 * swing, 0.0)
+    p["head"] = (-8.0 + 5.0 * limp, -2.0 * swing, 3.0 * limp)
+    p["hang"] = Vector((-0.2, 0.04 - 0.05 * swing, -1.0))
+    p["aim"] = _rot("X", 2.0 * lift) @ p["aim"]
+    return p
+
+
+def weak_run(stance, t, length):
+    """Nearly dead, running: the run bent low over the hand on the wound, heavy on the left leg."""
+    phase = t / length
+    p = run(stance, t, length)
+    swing = math.cos(2 * math.pi * (phase - 0.03))
+    lift = -math.cos(4 * math.pi * (phase - RUN["duty"] / 2))
+    limp = _limp(phase, RUN["duty"])
+    p["hip"] = p["hip"] + Vector((-0.015 * limp, 0.0, -0.035 - 0.045 * limp))
+    p["hip_rot"] = (15.0 + 3.0 * limp, -8.0 * swing, 4.0 * limp - 2.0)
+    p["spine"] = (15.0 - 1.5 * lift + 3.0 * limp, 3.0 * swing, -3.0 * limp)
+    p["chest"] = (12.0 - 1.5 * lift + 3.0 * limp, 6.0 * swing, -3.0 * limp)
+    p["neck"] = (-10.0 + 2.0 * limp, -2.0 * swing, 0.0)
+    p["head"] = (-14.0 + 6.0 * limp, -3.0 * swing, 4.0 * limp)
+    p["hang"] = Vector((-0.16, 0.06 - 0.08 * swing, -1.0))
+    p["aim"] = _rot("X", 3.0 * lift) @ _rot("Z", -3.0 * swing) @ Vector((-0.17, -0.95, 0.2))
+    return _clutching(p)
+
+
+def stunned(stance, t, length):
+    """Stunned: swaying on soft knees, the head rolling, the blade sunk toward the ground."""
+    a = 2 * math.pi * t / length
+    p = neutral(stance)
+    p["hip"] = Vector((0.045 * math.sin(a), 0.025 * math.cos(a), -0.1 + 0.015 * math.cos(2 * a)))
+    p["hip_rot"] = (5.0, -5.0, -3.0 * math.sin(a))
+    p["spine"] = (11.0 + 4.0 * math.cos(a - 0.5), -7.0, 4.0 * math.sin(a - 0.5))
+    p["chest"] = (13.0 + 4.0 * math.cos(a - 0.9), -8.0, 5.0 * math.sin(a - 0.9))
+    p["neck"] = (5.0 + 6.0 * math.cos(a - 1.5), 5.0, 6.0 * math.sin(a - 1.5))
+    p["head"] = (8.0 + 9.0 * math.cos(a - 1.9), 7.0, 11.0 * math.sin(a - 1.9))
+    p["grip"] = Vector((-0.12, 0.33, 0.98 + 0.015 * math.sin(a - 1.0)))
+    p["release"] = 1.0  # the right arm hangs
+    p["arm.R"] = (6.0 + 5.0 * math.sin(a - 1.4), 12.0 + 3.0 * math.sin(a - 0.9), 18.0)
+    p["aim"] = Vector((-0.42 + 0.05 * math.sin(a - 1.2), 0.86, -0.22 + 0.03 * math.cos(a - 1.2)))
+    p["edge"] = Vector((-0.1, -0.25, -0.95))
+    return p
+
+
+# ---------------------------------------------------------------- dying and getting up
+
+DEATH_TIME = 3.1
+DEATH_LETS_GO = 2.0  # the polearm slips out of the hand and topples
+DEATH_BUTT = (-0.3, 0.42)  # where it stands on its butt until then
+DEATH_LEAN = Vector((0.03, -0.1, 0.0))
+DEATH_2_TIME = 2.7
+
+
+def _toppling(p, t):
+    """The polearm left standing on its butt falls over to the left, faster and faster, and knocks on the ground."""
+    since = max(0.0, t - DEATH_LETS_GO)
+    fall = min(1.0, (since / 0.5) ** 2.2)
+    if since > 0.5:
+        fall -= 0.035 * math.sin(math.pi * min(1.0, (since - 0.5) / 0.16))
+    start = (UP + DEATH_LEAN).normalized()
+    flat = Vector((-0.93, 0.36, 0.0)).normalized()
+    aim = (start * math.cos(fall * math.pi / 2) + flat * math.sin(fall * math.pi / 2)).normalized()
+    p["free"] = _ss(0.0, 0.1, since)
+    p["free.aim"] = aim
+    p["free.grip"] = Vector((DEATH_BUTT[0], DEATH_BUTT[1], 0.035 * fall)) + aim * BUTT_END
+    p["free.edge"] = Vector((0.0, 1.0, 0.0)).lerp(Vector((0.36, 0.93, 0.0)), fall)
+    return p
+
+
+def death(stance, t, length):
+    """He will not fall: struck, he reels, catches himself on the polearm, goes down on one knee and lifts his face to
+    the sky for the last breath. Then everything goes out of him: both knees, the polearm topples, onto the face."""
+    base = neutral(stance)
+    st = stance.stance
+    hit = {"hip": Vector((0.0, -0.07, -0.03)), "hip_rot": (-6.0, -3.0, 0.0), "spine": (-10.0, -10.0, 2.0),
+           "chest": (-20.0, -13.0, 4.0), "neck": (12.0, 6.0, 0.0), "head": (24.0, 10.0, 4.0), "release": 0.7,
+           "arm.R": (40.0, 46.0, 30.0)}
+    reel = {"hip": Vector((-0.02, -0.16, -0.13)), "hip_rot": (14.0, -8.0, -5.0), "spine": (22.0, -6.0, -4.0),
+            "chest": (22.0, -8.0, -5.0), "neck": (4.0, 4.0, -3.0), "head": (12.0, 6.0, -8.0),
+            "foot.R": (Vector((0.22, -0.52, 0.12)), -12.0, 30.0), "release": 1.0, "arm.R": (30.0, 40.0, 30.0)}
+    propped = dict(base, **{"hip": Vector((0.0, -0.06, -0.13)), "hip_rot": (16.0, -5.0, 4.0), "spine": (20.0, -2.0, 2.0),
+                            "chest": (22.0, 0.0, 3.0), "neck": (4.0, 0.0, 0.0), "head": (14.0, 2.0, -6.0),
+                            "foot.L": (Vector((-0.2, 0.18, 0.1)), 0.0, 10.0),
+                            "foot.R": (Vector((0.2, -0.4, 0.12)), -14.0, 26.0)})
+    propped = _clutching(_on_staff(propped, DEATH_BUTT, 1.16, DEATH_LEAN))
+    sway = dict(propped, hip=Vector((-0.05, -0.05, -0.18)), hip_rot=(18.0, -3.0, -4.0), chest=(25.0, 3.0, -4.0),
+                head=(20.0, 0.0, 7.0))
+    sway = _on_staff(sway, DEATH_BUTT, 1.12, DEATH_LEAN)
+    knee = dict(propped, **{"hip": Vector((0.0, -0.08, -0.37)), "hip_rot": (12.0, -4.0, 0.0), "spine": (22.0, -3.0, 0.0),
+                            "chest": (24.0, -2.0, 0.0), "neck": (8.0, 1.0, 0.0), "head": (20.0, 2.0, 2.0),
+                            "foot.R": (Vector((0.18, -0.46, 0.178)), -68.0, 8.0), "knee.R": Vector((0.1, 1.0, -0.4)),
+                            "flat.R": 1.0})
+    knee = _on_staff(knee, DEATH_BUTT, 0.99, DEATH_LEAN)
+    # The last breath: the chest opens to the sky, the ghost arm falls away from the wound.
+    opened = {"hip": Vector((0.0, -0.05, -0.345)), "hip_rot": (-2.0, -3.0, 0.0), "spine": (-3.0, -4.0, 0.0),
+              "chest": (-16.0, -4.0, 0.0), "neck": (-18.0, 2.0, 0.0), "head": (-32.0, 3.0, 0.0),
+              "brace.R": 0.0, "point.R": 1.0, "hold.R": False, "wrist.R": Vector((0.52, 0.12, 0.78)),
+              "fingers.R": Vector((0.5, 0.25, -0.8)), "palm.R": Vector((-0.1, 1.0, 0.25)), "open.R": 0.9,
+              "elbow.R": Vector((0.8, -0.7, -0.2))}
+    sky = _on_staff(dict(knee, **opened), DEATH_BUTT, 0.95, DEATH_LEAN)
+    held = _on_staff(dict(sky, chest=(-19.0, -4.0, 0.0), head=(-35.0, 3.0, 2.0)), DEATH_BUTT, 0.93, DEATH_LEAN)
+    # Gone: from here on nothing in him holds.
+    limp = {"release": 1.0, "arm.R": (6.0, 12.0, 14.0), "point.L": 1.0, "open.L": 0.7}
+    empty = {"hip": Vector((0.0, -0.04, -0.36)), "hip_rot": (4.0, 0.0, 0.0), "spine": (16.0, 0.0, 0.0),
+             "chest": (24.0, 0.0, 3.0), "neck": (16.0, 0.0, 0.0), "head": (30.0, 0.0, 8.0),
+             "foot.L": (Vector((-0.17, -0.42, 0.125)), -140.0, 0.0), "foot.R": (Vector((0.17, -0.45, 0.125)), -140.0, 0.0),
+             "knee.L": Vector((-0.1, 1.0, -0.35)), "knee.R": Vector((0.1, 1.0, -0.35)), **limp,
+             "wrist.L": Vector((-0.34, 0.12, 0.44)), "fingers.L": Vector((-0.1, 0.2, -1.0)),
+             "palm.L": Vector((1.0, 0.0, 0.0)), "open.R": 0.7}
+    tipping = dict(empty, **{"hip": Vector((0.0, 0.14, -0.39)), "hip_rot": (40.0, 0.0, 3.0), "spine": (10.0, 0.0, 0.0),
+                             "chest": (10.0, 0.0, 0.0), "neck": (6.0, 5.0, 0.0), "head": (12.0, 14.0, 4.0),
+                             "point.R": 0.6, "wrist.R": Vector((0.36, 0.5, 0.3)), "wrist.L": Vector((-0.4, 0.42, 0.3)),
+                             "fingers.R": Vector((0.1, 0.5, -0.8)), "palm.R": Vector((-0.6, -0.5, -0.5))})
+    down = {"hip": Vector((0.0, 0.36, -0.63)), "hip_rot": (87.0, 0.0, 0.0), "spine": (2.0, 0.0, 0.0),
+            "chest": (0.0, 4.0, 0.0), "neck": (-4.0, 18.0, 0.0), "head": (-8.0, 42.0, 0.0),
+            "foot.L": (Vector((-0.17, -0.46, 0.105)), -140.0, 0.0), "foot.R": (Vector((0.2, -0.44, 0.105)), -140.0, 0.0),
+            "knee.L": Vector((-0.4, 0.2, -1.0)), "knee.R": Vector((0.5, 0.2, -1.0)), **limp, "point.R": 1.0,
+            "wrist.L": Vector((-0.46, 0.7, 0.07)), "fingers.L": Vector((-0.25, 1.0, 0.0)), "palm.L": Vector((0.0, 0.0, -1.0)),
+            "wrist.R": Vector((0.34, 1.02, 0.05)), "fingers.R": Vector((-0.1, 1.0, 0.0)), "palm.R": Vector((0.0, 0.0, -1.0)),
+            "elbow.L": Vector((-1.0, -0.2, 0.3)), "elbow.R": Vector((1.0, -0.2, 0.3)), "open.R": 0.7}
+    bounce = dict(down, hip=Vector((0.0, 0.36, -0.6)), spine=(-4.0, 0.0, 0.0))
+    keys = [(0.0, {}), (0.08, hit, "out"), (0.34, reel, "both"), (0.58, propped, "both"), (0.8, sway, "both"),
+            (1.0, knee, "in"), (1.12, dict(knee, hip=Vector((0.0, -0.08, -0.355))), "out"), (1.5, sky, "both"),
+            (1.9, held, "both"), (2.16, empty, "in"), (2.3, empty, "line"), (2.56, tipping, "in"), (2.72, down, "line"),
+            (2.8, bounce, "out"), (2.93, down, "in"), (length, down)]
+    p = keyed(keys, t, base)
+    ankle, pitch, turn = p["foot.L"]  # the front foot is lifted on its way back under him
+    p["foot.L"] = (ankle + UP * 0.13 * math.sin(math.pi * min(1.0, max(0.0, t - 1.9) / 0.26)), pitch, turn)
+    return _toppling(p, t)
+
+
+def death_2(stance, t, length):
+    """Blown off the feet: through the air, onto the back and up off it again, the polearm spinning away. Lying there
+    he reaches for the sky with the ghost hand, and it falls."""
+    base = neutral(stance)
+    limp = {"release": 1.0, "arm.R": (70.0, 40.0, 20.0), "point.L": 1.0, "point.R": 1.0, "open.L": 0.7, "open.R": 0.7}
+    hit = {"hip": Vector((0.0, -0.12, 0.02)), "hip_rot": (4.0, -2.0, 0.0), "spine": (18.0, -4.0, 0.0),
+           "chest": (20.0, -4.0, 0.0), "neck": (10.0, 3.0, 0.0), "head": (18.0, 4.0, 0.0), "release": 0.6}
+    thrown = {"hip": Vector((0.0, -0.4, 0.2)), "hip_rot": (-34.0, 0.0, 6.0), "spine": (12.0, 0.0, 0.0),
+              "chest": (14.0, 0.0, 0.0), "neck": (14.0, 0.0, 0.0), "head": (20.0, 0.0, 0.0),
+              "foot.L": (Vector((-0.2, 0.32, 0.72)), 10.0, 8.0), "foot.R": (Vector((0.16, 0.2, 0.55)), 4.0, 16.0),
+              "knee.L": Vector((-0.1, 0.7, 0.8)), "knee.R": Vector((0.1, 0.7, 0.8)), **limp,
+              "wrist.L": Vector((-0.5, 0.22, 1.42)), "fingers.L": Vector((-0.4, 0.9, 0.2)), "palm.L": Vector((0.3, 0.2, -0.9)),
+              "wrist.R": Vector((0.5, 0.2, 1.5)), "fingers.R": Vector((0.4, 0.9, 0.3)), "palm.R": Vector((-0.3, 0.2, -0.9)),
+              "elbow.L": Vector((-1.0, -0.3, -0.5)), "elbow.R": Vector((1.0, -0.3, -0.5))}
+    over = dict(thrown, **{"hip": Vector((0.0, -0.5, -0.12)), "hip_rot": (-70.0, 0.0, 3.0), "spine": (6.0, 0.0, 0.0),
+                           "chest": (4.0, 0.0, 0.0), "head": (24.0, 0.0, 0.0),
+                           "foot.L": (Vector((-0.19, 0.2, 0.86)), 40.0, 10.0), "foot.R": (Vector((0.17, 0.26, 0.7)), 36.0, 16.0),
+                           "wrist.L": Vector((-0.62, -0.5, 1.0)), "wrist.R": Vector((0.62, -0.45, 1.05))})
+    down = {"hip": Vector((0.0, -0.52, -0.69)), "hip_rot": (-88.0, 0.0, 0.0), "spine": (-1.0, 0.0, 0.0),
+            "chest": (-1.0, 0.0, 0.0), "neck": (4.0, -8.0, 0.0), "head": (12.0, -24.0, 0.0),
+            "foot.L": (Vector((-0.2, 0.17, 0.085)), 62.0, 30.0), "foot.R": (Vector((0.19, 0.24, 0.085)), 62.0, 34.0),
+            "knee.L": Vector((-0.35, 0.2, 1.0)), "knee.R": Vector((0.3, 0.2, 1.0)), **limp,
+            "wrist.L": Vector((-0.58, -1.12, 0.05)), "fingers.L": Vector((-0.8, -0.6, 0.0)), "palm.L": Vector((0.0, 0.0, 1.0)),
+            "wrist.R": Vector((0.62, -0.78, 0.05)), "fingers.R": Vector((1.0, 0.2, 0.0)), "palm.R": Vector((0.0, 0.0, 1.0)),
+            "elbow.L": Vector((-0.4, 1.0, 0.1)), "elbow.R": Vector((0.3, 1.0, 0.1))}
+    slam = dict(down, **{"foot.L": (Vector((-0.18, 0.1, 0.5)), 50.0, 14.0), "foot.R": (Vector((0.18, 0.2, 0.4)), 52.0, 20.0),
+                         "chest": (6.0, 0.0, 0.0), "head": (16.0, -4.0, 0.0)})
+    bounce = dict(down, **{"hip": Vector((0.0, -0.54, -0.57)), "chest": (-10.0, 0.0, 0.0), "head": (-6.0, -4.0, 0.0),
+                           "foot.L": (Vector((-0.19, 0.12, 0.26)), 55.0, 20.0), "foot.R": (Vector((0.18, 0.21, 0.2)), 56.0, 26.0)})
+    # The ghost hand goes up, the head and the shoulders after it, one knee drawn up with the effort.
+    reach = dict(down, **{"spine": (4.0, 2.0, 0.0), "chest": (10.0, 8.0, 0.0), "neck": (16.0, 0.0, 0.0), "head": (18.0, -2.0, 0.0),
+                          "wrist.R": Vector((0.16, -0.86, 0.72)), "fingers.R": Vector((-0.05, 0.12, 1.0)),
+                          "palm.R": Vector((-0.4, 0.9, 0.0)), "open.R": 1.0, "elbow.R": Vector((1.0, 0.3, -0.3)),
+                          "foot.L": (Vector((-0.2, -0.02, 0.1)), 8.0, 14.0), "knee.L": Vector((-0.15, 0.3, 1.0))})
+    strain = dict(reach, **{"wrist.R": Vector((0.12, -0.84, 0.77)), "chest": (13.0, 10.0, 0.0), "head": (21.0, -2.0, 0.0)})
+    slack = dict(reach, **{"wrist.R": Vector((0.24, -0.84, 0.6)), "fingers.R": Vector((0.2, 0.7, 0.6)), "open.R": 0.5,
+                           "chest": (6.0, 4.0, 0.0), "head": (15.0, -10.0, 0.0)})
+    keys = [(0.0, {}), (0.08, hit, "out"), (0.26, thrown, "out"), (0.42, over, "line"), (0.54, slam, "in"),
+            (0.66, bounce, "out"), (0.8, down, "in"), (1.05, down), (1.5, reach, "both"), (1.8, strain, "both"),
+            (1.96, slack, "both"), (2.2, down, "in"), (length, down)]
+    p = keyed(keys, t, base)
+    # The polearm: torn out of the hands, a turn and a half through the air, flat on the stones.
+    k = min(1.0, max(0.0, t - 0.1) / 0.72)
+    turn = 1.5 * 2 * math.pi * k - 0.3
+    height = 1.14 + (0.035 - 1.14) * k + 2.6 * k * (1.0 - k)
+    p["free"] = _ss(0.06, 0.16, t)
+    p["free.grip"] = Vector((0.05, 0.37, 0.0)).lerp(Vector((-1.15, -0.4, 0.0)), k ** 0.6) + UP * height
+    level = _ss(0.75, 1.0, k)
+    p["free.aim"] = Vector((-math.sin(turn), math.cos(turn), 0.5 * math.cos(turn * 0.7) * (1.0 - level))).normalized()
+    p["free.edge"] = Vector((math.cos(turn), math.sin(turn), -0.6 * (1.0 - level)))
+    return p
+
+
+def revive(stance, t, length):
+    """Back from the dead: on one knee, held up by the polearm, then the head comes up and he rises to the guard."""
+    base = neutral(stance)
+    st = stance.stance
+    knee = {"hip": Vector((0.0, -0.08, -0.36)), "hip_rot": (10.0, -4.0, 0.0), "spine": (20.0, -3.0, 0.0),
+            "chest": (20.0, -3.0, 0.0), "neck": (10.0, 1.0, 0.0), "head": (18.0, 2.0, 0.0),
+            "foot.L": (Vector((-0.2, 0.2, 0.1)), 0.0, 8.0), "foot.R": (Vector((0.18, -0.46, 0.178)), -68.0, 8.0),
+            "knee.R": Vector((0.1, 1.0, -0.4)), "flat.R": 1.0, "release": 1.0, "arm.R": (14.0, 14.0, 24.0)}
+    knee = _on_staff(dict(base, **knee), (-0.28, 0.42), 0.98, Vector((0.03, -0.1, 0.0)))
+    look = dict(knee, chest=(12.0, -4.0, 0.0), neck=(-6.0, 3.0, 0.0), head=(-14.0, 4.0, 0.0))
+    rise = {"hip": Vector((0.0, 0.02, -0.12)), "hip_rot": (8.0, -4.0, 0.0), "spine": (16.0, -5.0, 0.0),
+            "chest": (14.0, -6.0, 0.0), "neck": (-6.0, 5.0, 0.0), "head": (-10.0, 7.0, 0.0),
+            "foot.L": (Vector((-0.22, 0.2, 0.1)), 0.0, 10.0),
+            "foot.R": (_ankle_on_ball(0.25, -0.26, -34.0), -34.0, 20.0), "flat.R": 1.0, "release": 1.0,
+            "arm.R": (16.0, 14.0, 40.0)}
+    rise = _on_staff(dict(base, **rise), (-0.28, 0.42), 1.12, Vector((0.02, -0.06, 0.0)))
+    keys = [(0.0, knee), (0.3, dict(knee, hip=Vector((0.0, -0.08, -0.37)))), (0.55, look, "both"), (0.95, rise, "both"),
+            (length, {"foot.R": (Vector(st["ankle.R"]), 0.0, st["turn.R"])}, "both")]
+    return keyed(keys, t, base)
+
+
 # name -> (length in seconds, loops, frame function)
 ANIMS = {
     "idle": (2.0, True, idle),
@@ -1377,6 +1780,21 @@ ANIMS = {
     "land": (0.4, False, land),
     "crouch": (2.4, True, crouch),
     "crouch_walk": (CROUCH_WALK_LENGTH, True, crouch_walk),
+    "air_jump": (0.4, False, air_jump),
+    "takeoff": (0.44, False, takeoff),
+    "fly_up": (FLY_LENGTH, True, fly_up),
+    "fly_down": (FLY_LENGTH, True, fly_down),
+    "hover": (2.4, True, hover),
+    "hurt": (HURT_TIME, False, hurt),
+    "hurt_2": (HURT_TIME, False, hurt_2),
+    "hurt_3": (HURT_TIME, False, hurt_3),
+    "weak_idle": (1.6, True, weak_idle),
+    "weak_walk": (WEAK_WALK_LENGTH, True, weak_walk),
+    "weak_run": (RUN_LENGTH, True, weak_run),
+    "stunned": (2.0, True, stunned),
+    "death": (DEATH_TIME, False, death),
+    "death_2": (DEATH_2_TIME, False, death_2),
+    "revive": (1.3, False, revive),
 }
 
 

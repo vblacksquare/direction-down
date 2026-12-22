@@ -71,6 +71,7 @@ has none. `src/shared/anim_states.gd` (`AnimStates.FALLBACKS`) holds the table:
 | `crouch` | crouching (loop) | — |
 | `slide` | sliding (loop) | `crouch` |
 | `jump` | leaving the ground (once) | `takeoff`, `fly_up` |
+| `air_jump` | a jump off nothing, in the air (once; players) | `jump`, `takeoff`, `fly_up` |
 | `fall` | falling (loop) | `fly_down` |
 | `land` | landing (once) | nothing: the clip playing goes on |
 | `takeoff` | starting to fly (once) | `jump`, `fly_up`, `hover` |
@@ -79,10 +80,17 @@ has none. `src/shared/anim_states.gd` (`AnimStates.FALLBACKS`) holds the table:
 | `hover` | holding still in the air, soaring (loop) | `fly_up`, `fly_down` |
 | `attack` | the basic attack (once) | — |
 | `hurt` | taking a hit (once) | nothing: the clip playing goes on |
-| `death` | dying (once, holds its last pose) | — |
+| `death` | dying (once, holds its last pose); the hero's ghostly parts leave him in it as gas (`PlayerAnimator.LAST_BREATH` has the times, in the clip's own seconds) | — |
+| `revive` | getting up after it (once; players) | nothing |
+| `weak_idle` | standing, nearly dead (loop; players) | — |
+| `weak_walk`, `weak_run` | the same, moving (loop; players) | `walk` / `run`, then as those |
+| `stunned` | stunned (loop; players) | — |
 
 - Variants: several clips for one state are named `<state>`, `<state>_2`, `<state>_3`... (`death_2`); one of
   them is picked each time the state begins. A model with only `death_2` still has a death.
+- The hero's `hurt`, `hurt_2`, `hurt_3` are not played as they are: the game takes how far the spine, chest, neck and
+  head go from the first frame and lays that over whatever he is doing (`FlinchLayer`). His `weak_walk` and
+  `weak_run` must cover the ground as fast as `walk` and `run`, and `air_jump` must end in the last pose of `jump`.
 - The hero's `slide_in` (once, optional) leads into his `slide` and must end on its first frame: the blade is
   driven into the ground behind him. `slide_left` and `slide_right` (optional, as long as `slide`) are the same
   cycle leaning into a turn; the game blends them in (`SlideLean`). In all three the blade's point stays just

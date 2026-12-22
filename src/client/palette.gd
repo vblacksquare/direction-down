@@ -32,6 +32,7 @@ const FACE_SPACE := preload("res://src/client/face_space.gdshader")
 const NECK_SPACE := preload("res://src/client/neck_space.gdshader")
 const HERO_SKIN := preload("res://src/client/hero_skin.gdshader")
 const STEAM := preload("res://src/client/steam.gdshader")
+const GHOST_GAS := preload("res://src/client/ghost_gas.gdshader")
 
 
 ## A cel-shaded material (see toon.gdshader) of a flat colour; vertex_color multiplies it by the mesh's
@@ -74,6 +75,15 @@ static func hero_skin(color: Color) -> ShaderMaterial:
 	m.next_pass = ShaderMaterial.new()
 	(m.next_pass as ShaderMaterial).shader = NECK_SPACE
 	return m
+
+
+## The gas his ghostly parts are made of (see ghost_gas.gdshader).
+static func ghost_gas() -> Material:
+	if not _cache.has("ghost_gas"):
+		var m := ShaderMaterial.new()
+		m.shader = GHOST_GAS
+		_cache["ghost_gas"] = m
+	return _cache["ghost_gas"]
 
 
 ## The self-lit energy metal of the hero's blade (see blade.gdshader), tinted by color.

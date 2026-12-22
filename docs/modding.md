@@ -786,9 +786,12 @@ that is hit stays 1.8 m high and 0.8 m wide. A surface with a texture keeps its 
 their colour, and the ones named `body` and `neon` take the game's.
 
 - *Any figure* with an `AnimationPlayer` plays its clips by name: `idle` (without it nothing moves), `walk`, `run`,
-  `jump`, `fall`, `land`, `crouch`, `crouch_walk`, `dash`, `slide`, `attack`, `attack_heavy`, `hurt`, `death`. A
+  `jump`, `air_jump`, `fall`, `land`, `crouch`, `crouch_walk`, `dash`, `slide`, `attack`, `attack_heavy`, `hurt`,
+  `death`, `revive`, `stunned`, and `weak_idle`, `weak_walk`, `weak_run` under a quarter of the health. A
   missing one is played by the nearest it has (`src/shared/anim_states.gd`). `walk` is made for 1 m/s, `run` for 5,
   `crouch_walk` for 2.5. `play_swing` plays `attack`, and the blow still lands when the server deals it.
+- A mod that makes players fly sets `player.stance = "fly"` on the clients (`""` to stop): in the air the model then
+  plays `takeoff`, `fly_up`, `fly_down` and `hover` instead of jumping and falling. It changes the looks only.
 - *On the hero's skeleton* (`Models.HERO_BONES`) with the clips of `player.glb`, it also gets his combo, throws and casts.
 - Items show on it if there is a `<model>.mounts.json` beside it (see [Accessories](#accessories)).
 

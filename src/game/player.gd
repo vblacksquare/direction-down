@@ -91,6 +91,13 @@ var snaps: Array = []
 var visual: Node3D
 ## Plays the model's animations (client only; null without the model).
 var animator: PlayerAnimator
+## Client: how the body carries itself, for PlayerAnimator.update(): "" or, set by a mod, "fly" (in the air it takes
+## off, climbs, sinks and hovers instead of jumping and falling). Looks only.
+var stance := ""
+var _air_jumps_shown := 0
+## A dead body keeps the way it faced when the player died.
+var _lying := false
+var _lies_facing := Basis.IDENTITY
 ## The sign of invulnerability round the hero (client only).
 var _ward: SlideWard
 var camera_rig: SpringArm3D
@@ -758,16 +765,25 @@ func _process(delta: float) -> void:
 	else:
 		_interpolate_remote()
 		_pose()
-	_lay_down()
+	_lie(delta)
 
 
-## A dead hero whose model has no death to play lies on its back, the tag over it.
-func _lay_down() -> void:
-	var lying := not alive and not (animator != null and animator.shows_death())
-	if lying and (is_local or not snaps.is_empty()):  # else it was not stood up this frame
-		visual.global_transform *= Transform3D(Basis(Vector3.RIGHT, PI * 0.5), Vector3(0.0, LYING_HEIGHT, 0.0))
+## A dead body lies the way it fell, wherever its owner looks now; the server says where, and brings one that died in
+## the air down to the ground. A model with no death to play is laid on its back. The tag comes down over the body.
+func _lie(delta: float) -> void:
+	var flat := not alive and not (animator != null and animator.shows_death())
 	if _tag:
-		_tag.position = Vector3(0.0, 0.0, -LYING_TAG_HEIGHT) if lying else Vector3(0.0, TAG_HEIGHT, 0.0)
+		var height := move_toward(_tag.position.length(), TAG_HEIGHT if alive else LYING_TAG_HEIGHT, delta * 1.5)
+		_tag.position = Vector3(0.0, 0.0, -height) if flat else Vector3(0.0, height, 0.0)
+	if alive or (not is_local and snaps.is_empty()):  # else it was not stood up this frame
+		_lying = false
+		return
+	if not _lying:
+		_lying = true
+		_lies_facing = visual.global_transform.basis
+	visual.global_transform.basis = _lies_facing
+	if flat:
+		visual.global_transform *= Transform3D(Basis(Vector3.RIGHT, PI * 0.5), Vector3(0.0, LYING_HEIGHT, 0.0))
 
 
 ## Field of view and shake from the settings.
@@ -812,8 +828,18 @@ func _pose() -> void:
 	if animator:
 		var t := visual.global_transform
 		animator.set_empty(world.thrown_view != null and Abilities.hand_empty(ability_state))
+		animator.weak = _is_weak(animator.weak)
 		animator.update(get_process_delta_time(), t.origin, -t.basis.z, bool(motor["grounded"]), burst,
-			bool(motor.get("crouching", false)))
+			bool(motor.get("crouching", false)), "stunned" if float(motor["stun_time"]) > 0.0 else stance)
+		var air_jumps := int(motor["air_jumps"])
+		if air_jumps > _air_jumps_shown:
+			animator.air_jump()
+		_air_jumps_shown = air_jumps
+
+
+## Nearly dead: from the health the heartbeat starts at, until a little more than that is back.
+func _is_weak(was: bool) -> bool:
+	return alive and hp < float(stats.get("max_health", 100.0)) * (PlayerSounds.LOW_HEALTH + (0.05 if was else 0.0))
 
 
 ## Plays a polearm attack on the model.
@@ -874,10 +900,10 @@ func _on_struck() -> void:
 		shake = maxf(shake, 0.55 if finisher else 0.35)
 
 
-## Took a hit: the model's hurt clip, if it has one.
-func play_hurt() -> void:
+## Took a hit of this much damage: the body is jolted, the harder the more of its health that is.
+func play_hurt(damage: float = INF) -> void:
 	if animator:
-		animator.hurt()
+		animator.hurt(clampf(0.5 + 3.0 * damage / maxf(float(stats.get("max_health", 100.0)), 1.0), 0.5, 1.25))
 
 
 ## Throws a bolt with the right hand (the animation only: animator.cast_released says when to spawn it).
@@ -891,10 +917,12 @@ func set_ghost_presence(presence: float) -> void:
 		Models.set_ghost_presence(visual, presence)
 
 
-## The ghostly parts of the body are as solid as the mana is full (in percent of max mana).
+## The ghostly parts of the body are as solid as the mana is full (in percent of max mana); they go out in death.
 func _show_mana_on_ghost() -> void:
 	var full := float(stats.get("max_mana", 0.0))
 	var presence := clampf(mana / full, 0.0, 1.0) if full > 0.0 else 0.0
+	if animator:
+		presence = animator.ghost_presence(presence)
 	if absf(presence - _ghost_shown) >= 0.005:
 		_ghost_shown = presence
 		set_ghost_presence(presence)

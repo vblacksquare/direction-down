@@ -227,8 +227,16 @@ func _check_client() -> void:
 	b._process(DT)
 	b._process(DT)
 	_check("the dead one's body is there to be revived", b.visual.visible, true)
-	_check("... on its back", absf(b.visual.global_basis.y.y) < 0.01 and b.visual.global_basis.z.y < -0.99, true)
+	_check("... playing its death", String(b.animator.player.assigned_animation).begins_with("death")
+		and b.visual.global_basis.y.y > 0.99, true)
 	_check("... with the name over it", b._tag.global_position.y > 0.8, true)
+	var hero := b.animator
+	b.animator = null
+	b._process(DT)
+	_check("one with no death to play lies on its back", absf(b.visual.global_basis.y.y) < 0.01
+		and b.visual.global_basis.z.y < -0.99, true)
+	_check("... with the name over it", b._tag.global_position.y > 0.8, true)
+	b.animator = hero
 	b.revive_progress = 0.4
 	me.revive_progress = 0.25
 	hud._process(DT)

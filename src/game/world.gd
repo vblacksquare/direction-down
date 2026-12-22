@@ -1335,8 +1335,8 @@ func _client_event(e: Array) -> void:
 						Sfx.play("hit")
 				elif e.size() > 7 and e[7] == me and e[2] > 0.0:
 					Sfx.play("hurt")
-					if local_player:
-						local_player.play_hurt()
+				if e.size() > 7 and e[2] > 0.0 and players.has(e[7]):
+					(players[e[7]] as Player).play_hurt(e[2])
 		"kill":
 			var killed: EnemyDef = Content.enemies.get(e[2]) if e.size() > 2 else null
 			if killed and killed.death_sound != "":
