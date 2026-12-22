@@ -49,7 +49,7 @@ static func declare_all() -> void:
 	Hooks.declare("projectile.launch", "every projectile hook has `world, id` (-1: a thrown weapon), `projectile` (its type), `thrown, owner, by_player` (it hurts enemies), `data` (a dictionary of your own that stays with this projectile), `returning`; here also `position, velocity, damage, gravity, life` (all mutable), `cancel`")
 	Hooks.declare("projectile.fly", "every tick of the flight, before the projectile moves: `position, velocity, damage, gravity, life` (all mutable), `age, dt, stop` (set it to end the flight here); clients are not told, see `projectile.draw`")
 	Hooks.declare("projectile.hit", "at every contact, before the damage: `target` (body or `{kind: \"none\"}` for the ground), `position, velocity, normal, damage, splash, fly_on` (set it to go on with `velocity`: pierce or bounce), `cancel` (no damage)")
-	Hooks.declare("projectile.end", "the flight out is over, after the damage; also when a returning one is lost: `reason` (\"hit\", \"expired\", \"stopped\", \"lost\"), `target, position, velocity, damage, comes_back` (mutable: turn back to the owner or vanish)")
+	Hooks.declare("projectile.end", "the flight out is over, after the damage; also when a returning one is lost: `reason` (\"hit\", \"expired\", \"stopped\", \"lost\", \"recalled\": a thrown weapon called back in the air), `target, position, velocity, damage, comes_back` (mutable: turn back to the owner or vanish)")
 	Hooks.declare("projectile.back", "a returning projectile reached its owner: `position, damage`")
 	Hooks.declare("boss.activate", "`world, player, def_id, position, cancel`: a player activated the boss point; change `def_id` to bring another boss")
 	Hooks.declare("boss.spawned", "`world, enemy (slot), def_id`")

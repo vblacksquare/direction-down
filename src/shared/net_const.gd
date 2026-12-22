@@ -12,9 +12,11 @@ const BTN_JUMP := 1
 const BTN_SPRINT := 2
 ## Held: crouch; landing with it held slides (PlayerMotor).
 const BTN_CROUCH := 4
+## Reload the weapons that have a magazine (WeaponDef).
+const BTN_RELOAD := 8
 const BTN_INTERACT := 16
 ## "Pressed this frame" bits: never repeated when the server reuses the last frame.
-const EDGE_BITS := BTN_JUMP | BTN_INTERACT
+const EDGE_BITS := BTN_JUMP | BTN_INTERACT | BTN_RELOAD
 
 const PHYS_DT := 1.0 / 60.0
 ## Server sends a snapshot every N physics ticks (60 / 2 = 30 per second).

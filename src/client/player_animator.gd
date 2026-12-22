@@ -140,15 +140,15 @@ func hold(seconds: float) -> void:
 
 ## Throws the polearm with the left hand while the legs go on: thrown fires when it leaves the hand. After that
 ## set_empty() says whether the hands are empty. False if the body is busy. which: one of ThrowLayer.THROWS, -1 for
-## any but the last.
-func throw_weapon(which: int = -1) -> bool:
+## any but the last. release: seconds until it leaves the hand.
+func throw_weapon(which: int = -1, release: float = ThrowLayer.RELEASE) -> bool:
 	if _throw == null or _bursting or _dead:
 		return false
 	if _cast:
 		_cast.stop()  # the torso is the throw's
 	if _swing:
 		_swing.cancel()
-	_throw.throw(which)
+	_throw.throw(which, release)
 	return true
 
 

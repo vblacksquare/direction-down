@@ -97,6 +97,8 @@ func effect(d: Dictionary) -> EffectDef:
 func ability(d: Dictionary) -> AbilityDef:
 	var def := AbilityDef.new(d, mod.id)
 	_check_fields("ability", def, d)
+	if def.weapon:
+		_check_fields("weapon of", def.weapon, (d.weapon as Dictionary).merged({"id": def.id}), ["class", "id"])
 	Content.register_ability(def)
 	return def
 

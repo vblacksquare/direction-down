@@ -1,27 +1,27 @@
 class_name ThrownWeapons
 extends RefCounted
-## Server: weapons thrown out of the hand (AbilityDef.thrown), one per player. A weapon flies like a projectile,
-## goes through whatever it kills and sticks in the first body that survives it, or in the ground or a wall. It
-## stays there for ProjectileDef.stick_time and flies back; the farther from the player it stuck, the longer
-## that takes. Attack speed shortens both.
+## Server: what players throw with a throwing weapon (WeaponDef). It flies like a projectile, goes through whatever
+## it kills and sticks in the first body that survives it, or in the ground or a wall. It stays there until its
+## owner reloads: at the end of the reload everything thrown flies back into the hand, from the air as well.
 ##
-## The charge the throw spent comes back when the weapon does. From the moment it sticks that is an ordinary
-## recharge time (Abilities.recharge), so the owning client knows as well as the server when it can throw again.
+## Nothing here decides when the player can throw again: the magazine and its times are WeaponDef's, which the owning
+## client runs too.
 ##
-## Clients get a "throw" event at launch and a "stick" event where it landed (ThrownView). The hooks are those of every projectile (ProjectileHooks).
+## Clients get a "throw" event at launch and a "stick" event where it landed (ThrownView); the way back they see from
+## the reload itself. The hooks are those of every projectile (ProjectileHooks).
 
 ## How far along the aim a target is looked for, metres.
 const AIM_RANGE := 70.0
-## The shortest and longest way back, seconds.
-const RETURN_MIN := 0.15
-const RETURN_MAX := 1.2
+## The last seconds of a reload, in which what was thrown flies back.
+const RECALL := 0.6
 ## A weapon that a hook sends on from a wall starts this far off it, metres.
 const OFF_WALL := 0.05
 
 var world: World
-## Peer id -> Flight.
+## Peer id -> Array of Flight: in the air, and stuck somewhere.
 var flights: Dictionary = {}
-## Weapons that landed and are not back in the hand yet: [seconds left, peer id, Flight].
+var landed: Dictionary = {}
+## On the way back into the hand: [seconds left, peer id, Flight].
 var _away: Array[Array] = []
 
 
@@ -60,17 +60,24 @@ func launch(p: Player, ability_id: String, projectile_id: String, on_hit: Callab
 	ctx.merge({"position": f.pos, "velocity": f.vel, "damage": 0.0, "gravity": f.gravity, "life": f.life})
 	Hooks.emit("projectile.launch", ctx)
 	_bend(f, ctx)
-	flights[p.peer_id] = f
-	world.push_event(["throw", p.peer_id, ProjectileMotion.type_table().find(f.def), f.pos, f.vel])
 	if ctx.cancel:
-		# The charge is spent and the owner has drawn the throw: the weapon goes straight back.
-		_stick(p, f, f.pos, _dir(f), {"kind": "none", "id": 0}, 0.0)
+		# The owner has drawn the throw already: it is taken out of the air and is back in the magazine.
+		var state: Array = p.ability_state.get(ability_id, [])
+		if not state.is_empty():
+			state[WeaponDef.ROUNDS] = mini(int(state[WeaponDef.ROUNDS]) + 1, int(state[WeaponDef.TOP]))
+			state[WeaponDef.RELOAD] = 0.0
+		world.push_event(["unthrow", p.peer_id, f.pos])
+		return
+	_of(flights, p.peer_id).append(f)
+	world.push_event(["throw", p.peer_id, ProjectileMotion.type_table().find(f.def), f.pos, f.vel])
 
 
 ## The low arc that reaches the target, or straight at it if it is out of reach.
-static func launch_velocity(from: Vector3, to: Vector3, def: ProjectileDef) -> Vector3:
-	var v := ProjectileMotion.aim(from, to, def.speed, def.gravity)
-	return v if v != Vector3.ZERO else from.direction_to(to) * def.speed
+## speed: 0 for the projectile's own.
+static func launch_velocity(from: Vector3, to: Vector3, def: ProjectileDef, speed: float = 0.0) -> Vector3:
+	speed = speed if speed > 0.0 else def.speed
+	var v := ProjectileMotion.aim(from, to, speed, def.gravity)
+	return v if v != Vector3.ZERO else from.direction_to(to) * speed
 
 
 ## Where a flight from one point to the next runs into the level, or null.
@@ -85,19 +92,57 @@ static func _wall_hit(space: PhysicsDirectSpaceState3D, from: Vector3, to: Vecto
 
 func clear() -> void:
 	flights.clear()
+	landed.clear()
 	_away.clear()
+
+
+## Whether something this player threw is flying or stuck somewhere.
+func out(peer: int) -> bool:
+	return not (flights.get(peer, []) as Array).is_empty() or not (landed.get(peer, []) as Array).is_empty()
+
+
+static func _of(lists: Dictionary, peer: int) -> Array:
+	if not lists.has(peer):
+		lists[peer] = []
+	return lists[peer]
 
 
 func step(dt: float) -> void:
 	_bring_back(dt)
+	for peer: int in landed.keys():
+		_recall(peer, landed)
 	for peer: int in flights.keys():
-		var p: Player = world.players.get(peer)
-		var f: Flight = flights[peer]
+		_recall(peer, flights)
+		for f: Flight in (flights.get(peer, []) as Array).duplicate():
+			if _flying(peer, f):
+				_fly(world.players[peer], f, dt)
+
+
+func _flying(peer: int, f: Flight) -> bool:
+	return flights.has(peer) and f in flights[peer]
+
+
+## Sends what the player threw back if the reload is about to end.
+func _recall(peer: int, lists: Dictionary) -> void:
+	var p: Player = world.players.get(peer)
+	for f: Flight in (lists[peer] as Array).duplicate():
 		# The dead and those without the weapon any more have nothing to get back.
 		if p == null or not p.alive or not p.ability_state.has(f.ability):
-			flights.erase(peer)
-		else:
-			_fly(p, f, dt)
+			(lists[peer] as Array).erase(f)
+			continue
+		var s: Array = p.ability_state[f.ability]
+		var left := float(s[WeaponDef.RELOAD]) / p.attack_speed()
+		# With the magazine full already only what lies somewhere is still missing.
+		if left > RECALL or (left <= 0.0 and (lists == flights or int(s[WeaponDef.ROUNDS]) < int(s[WeaponDef.TOP]))):
+			continue
+		if lists == flights:
+			_finish(p, f, f.pos, {}, "recalled")
+			if not _flying(peer, f):
+				return  # a handler cleared them
+		(lists[peer] as Array).erase(f)
+		_away.append([left, peer, f])
+	if lists.has(peer) and (lists[peer] as Array).is_empty():
+		lists.erase(peer)
 
 
 ## "projectile.back" for the weapons that are in the hand again.
@@ -140,11 +185,11 @@ func _fly(p: Player, f: Flight, dt: float) -> void:
 		ctx.merge({"position": f.pos, "velocity": f.vel, "damage": 0.0, "gravity": f.gravity, "life": f.life,
 			"age": f.age, "dt": dt, "stop": false})
 		Hooks.emit("projectile.fly", ctx)
-		if flights.get(p.peer_id) != f:
+		if not _flying(p.peer_id, f):
 			return
 		_bend(f, ctx)
 		if ctx.stop:
-			_end(p, f, f.pos, _dir(f), {}, "stopped", 0.0)
+			_end(p, f, f.pos, _dir(f), {}, "stopped")
 			return
 	_move(p, f, dt)
 
@@ -171,10 +216,10 @@ func _move(p: Player, f: Flight, dt: float) -> void:
 		f.met[world.encode_ref(body)] = true
 		var at := from + dir * float(met[0])
 		var ctx := _touch(p, f, at, body, ProjectileHooks.body_normal(world, body, at, f.vel))
-		if flights.get(p.peer_id) != f:
+		if not _flying(p.peer_id, f):
 			return
 		var hit: Dictionary = {} if ctx.cancel else f.on_hit.call(body, dir)
-		if flights.get(p.peer_id) != f:
+		if not _flying(p.peer_id, f):
 			return  # the hit ended the run
 		if ctx.fly_on:
 			if _deflect(f, ctx, at):
@@ -184,7 +229,7 @@ func _move(p: Player, f: Flight, dt: float) -> void:
 			return
 	if stopped:
 		var ctx := _touch(p, f, f.pos, {}, normal)
-		if flights.get(p.peer_id) != f:
+		if not _flying(p.peer_id, f):
 			return
 		if not ctx.fly_on:
 			_end(p, f, f.pos, dir, {}, "hit")
@@ -192,7 +237,7 @@ func _move(p: Player, f: Flight, dt: float) -> void:
 		_deflect(f, ctx, f.pos)
 		f.pos += normal * OFF_WALL
 	if f.age >= f.life:
-		_end(p, f, f.pos, dir, {}, "expired", 0.0)  # nothing to stick in up there
+		_end(p, f, f.pos, dir, {}, "expired")
 
 
 ## "projectile.hit", before the damage: `body` is empty for the level. The ability deals the damage itself.
@@ -212,14 +257,25 @@ func _deflect(f: Flight, ctx: Dictionary, at: Vector3) -> bool:
 	return true
 
 
-## The flight is over: "projectile.end", then it sticks. A thrown weapon always comes back.
-func _end(p: Player, f: Flight, at: Vector3, dir: Vector3, body: Dictionary, reason: String, stay: float = -1.0) -> void:
+## The flight is over: "projectile.end", then it sticks, or falls to the ground if nothing stopped it.
+func _end(p: Player, f: Flight, at: Vector3, dir: Vector3, body: Dictionary, reason: String) -> void:
+	var target := _finish(p, f, at, body, reason)
+	if not _flying(p.peer_id, f):
+		return
+	(flights[p.peer_id] as Array).erase(f)
+	if (flights[p.peer_id] as Array).is_empty():
+		flights.erase(p.peer_id)
+	_of(landed, p.peer_id).append(f)
+	world.push_event(["stick", p.peer_id, at, dir, world.encode_ref(target), reason != "hit"])
+
+
+## "projectile.end". Returns the body it ended in as the hook got it.
+func _finish(p: Player, f: Flight, at: Vector3, body: Dictionary, reason: String) -> Dictionary:
 	var target := body if not body.is_empty() else {"kind": "none", "id": 0}
 	var ctx := _context(p, f)
 	ctx.merge({"reason": reason, "target": target, "position": at, "velocity": f.vel, "damage": 0.0, "comes_back": true})
 	Hooks.emit("projectile.end", ctx)
-	if flights.get(p.peer_id) == f:
-		_stick(p, f, at, dir, target, stay)
+	return target
 
 
 ## The bodies on the way from one point to the next not hit yet, nearest first: [metres along the way, body].
@@ -241,20 +297,3 @@ func _bodies(p: Player, f: Flight, from: Vector3, to: Vector3) -> Array:
 		out.append([ally.distance, ally.body])
 	out.sort_custom(func(a: Array, b: Array) -> bool: return a[0] < b[0])
 	return out
-
-
-func _stick(p: Player, f: Flight, at: Vector3, dir: Vector3, body: Dictionary, stay: float = -1.0) -> void:
-	flights.erase(p.peer_id)
-	var speed := p.attack_speed()
-	var stuck := (f.def.stick_time if stay < 0.0 else stay) / speed
-	var back := return_time(p.position.distance_to(at), f.def) / speed
-	var state: Array = p.ability_state[f.ability]
-	if state[0] < state[2]:
-		state[1] = stuck + back
-	_away.append([stuck + back, p.peer_id, f])
-	world.push_event(["stick", p.peer_id, at, dir, world.encode_ref(body), stuck, back])
-
-
-## Seconds the way back takes from this far, at attack speed 1.
-static func return_time(distance: float, def: ProjectileDef) -> float:
-	return clampf(distance / def.return_speed, RETURN_MIN, RETURN_MAX)

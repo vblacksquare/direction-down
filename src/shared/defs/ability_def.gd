@@ -20,10 +20,11 @@ var attack := false
 ## A blow made with the whole body (Player.play_swing). A dash or a slide has no room for one: it is refused until
 ## that is over, so a blow of the series is never spent unseen.
 var swing := false
-## A weapon that leaves the hand (ThrownWeapons): its charge does not come back with time but with the weapon,
-## when that has flown, stuck and returned. `cooldown` is then only what the descriptions show.
-var thrown := false
-## Needs the weapon in hand: refused while the player's thrown weapon is away. By default every `attack` does.
+## How it works if it is a weapon of one of the classes, else null. Such an ability is an attack that repeats while
+## held; the weapon has its own magazine, times and heat, and deals its damage and draws itself unless the
+## ability brings its own `use` and `play`. `cooldown` is then the time between attacks.
+var weapon: WeaponDef
+## Needs the weapon in hand: refused while the player has no throwing weapon in it. By default every `attack` does.
 var armed := false
 ## Key it gets when the player has not bound it: "mouse_left", "mouse_right", "mouse_middle" or a key
 ## name ("Q", "F"). Taken or empty: the first free key of AbilityBinds.DEFAULT_KEYS.
@@ -62,10 +63,12 @@ func _init(d: Dictionary = {}, p_mod_id: String = "") -> void:
 	cooldown = maxf(float(d.get("cooldown", cooldown)), 0.05)
 	charges = maxi(int(d.get("charges", charges)), 1)
 	charges_per_extra_copy = int(d.get("charges_per_extra_copy", charges_per_extra_copy))
-	hold = bool(d.get("hold", hold))
-	attack = bool(d.get("attack", attack))
+	if d.has("weapon"):
+		weapon = WeaponDef.new(d.weapon)
+		cooldown = weapon.interval
+	hold = bool(d.get("hold", weapon != null))
+	attack = bool(d.get("attack", weapon != null))
 	swing = bool(d.get("swing", swing))
-	thrown = bool(d.get("thrown", thrown))
 	armed = bool(d.get("armed", attack))
 	bind = str(d.get("bind", bind))
 	movement = bool(d.get("movement", movement))
@@ -77,7 +80,20 @@ func _init(d: Dictionary = {}, p_mod_id: String = "") -> void:
 	sound = str(d.get("sound", sound))
 	preview = str(d.get("preview", "attack" if attack else ""))
 	mod_id = p_mod_id
+	if weapon:
+		# By id: a function that holds the definition itself would keep it alive for ever.
+		var own := id
+		if not use.is_valid():
+			use = func(world: World, caster: Dictionary, _stacks: int) -> void: Weapons.use(world, caster, Content.abilities[own])
+		if not play.is_valid():
+			play = func(p: Player) -> void: WeaponFx.play(p, Content.abilities[own])
 
 
 func max_charges(stacks: int) -> int:
-	return charges + charges_per_extra_copy * maxi(stacks - 1, 0)
+	var extra := charges_per_extra_copy * maxi(stacks - 1, 0)
+	return weapon.top(extra) if weapon else charges + extra
+
+
+## Its entry in Player.ability_state when it is new, ready to use.
+func new_state(top: int) -> Array:
+	return [top, 0.0, top, 0.0, 0.0] if weapon else [top, 0.0, top]

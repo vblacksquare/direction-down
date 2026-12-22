@@ -44,8 +44,12 @@ var watching := 0
 var yaw := 0.0
 var pitch := 0.0
 var motor := PlayerMotor.new_state()
-## Ability id -> [charges, recharge time left, max charges]. See Abilities.
+## Ability id -> [charges, recharge time left, max charges], of a weapon two more (WeaponDef). See Abilities.
 var ability_state: Dictionary = {}
+## Ability id -> how far its bow was drawn for the last shot, 0 to 1.
+var drawn: Dictionary = {}
+## Server: what this player's beam is on: World.encode_ref of the body, pulses on it so far, World.run_time of the last.
+var beam_target: Array = [0, 0, -1.0]
 ## Status effects, effect index -> [time left, stacks, power, source code]. Owning client: a copy.
 var effects: Dictionary = {}
 ## Barrier left per Barriers.TYPES entry (clients get the amounts), and seconds until each runs out.
@@ -200,6 +204,7 @@ func restore_state(state: Dictionary) -> void:
 ## While paused: input that arrives is dropped (and acknowledged), and nothing is held down on resume.
 func discard_input() -> void:
 	input_queue.clear()
+	Abilities.let_down(ability_state)
 	last_processed_seq = last_received_seq
 	last_frame = [last_processed_seq, 0.0, 0.0, yaw, pitch, 0, [], 0]
 
@@ -274,7 +279,7 @@ func _next_frame() -> Array:
 			last_frame[NetConst.F_VIEW] += 1
 		var repeat: Array = last_frame.duplicate()
 		repeat[5] = int(repeat[5]) & ~NetConst.EDGE_BITS
-		repeat[NetConst.F_ABILITIES] = []
+		repeat[NetConst.F_ABILITIES] = Abilities.kept(repeat[NetConst.F_ABILITIES])
 		return repeat
 	var f: Array = input_queue.pop_front()
 	last_processed_seq = int(f[0])
@@ -322,6 +327,7 @@ func _count_crouch(frame: Array, delta: float) -> void:
 func _simulate(frame: Array, delta: float) -> Array[String]:
 	Abilities.recharge(ability_state, delta, attack_speed())
 	var used := Abilities.activate(self, frame)
+	motor["aim_mult"] = Abilities.move_mult(ability_state)
 	PlayerMotor.step(self, frame, stats, motor, delta, world.enemy_backs, world.level.map_half, world.level.fog_depth())
 	mana = minf(mana + float(stats["mana_regen"]) * delta, stats["max_mana"])
 	return used
@@ -330,7 +336,7 @@ func _simulate(frame: Array, delta: float) -> Array[String]:
 func snapshot() -> Array:
 	var abilities: Array = []
 	for id in ability_state:
-		abilities.append([Abilities.index_of(id), ability_state[id][0], ability_state[id][1], ability_state[id][2]])
+		abilities.append([Abilities.index_of(id)] + ability_state[id])
 	var fx: Array = []
 	for e in effects:
 		fx.append([e, effects[e][1], effects[e][0]])
@@ -526,7 +532,7 @@ func _take_abilities(entries: Array) -> void:
 	var defs := Abilities.table()
 	ability_state.clear()
 	for entry: Array in entries:
-		ability_state[defs[entry[0]].id] = [entry[1], entry[2], entry[3]]
+		ability_state[defs[entry[0]].id] = entry.slice(1)
 
 
 ## Returns the abilities used.
@@ -562,10 +568,12 @@ func _sample_input(delta: float) -> Array:
 			buttons |= NetConst.BTN_CROUCH
 		if Input.is_action_just_pressed("interact"):
 			buttons |= NetConst.BTN_INTERACT
+		if Input.is_action_just_pressed("reload"):
+			buttons |= NetConst.BTN_RELOAD
 		for id: String in ability_state:
 			var def: AbilityDef = Content.abilities[id]
 			var click := AbilityBinds.just_pressed(id)
-			if def.attack and click:
+			if def.attack and click and not (def.weapon and def.weapon.follows_button()):
 				_clicked[id] = CLICK_BUFFER
 			elif click and _refused(def):
 				Sfx.play("ability_denied")
@@ -615,7 +623,9 @@ func _bot_input(delta: float) -> Array:
 		var dist := position.distance_to(target)
 		for id: String in ability_state:
 			var def: AbilityDef = Content.abilities[id]
-			if def.reach > 0.0 and dist <= def.reach:
+			var full := def.weapon != null and def.weapon.charge_time > 0.0 \
+				and float(ability_state[id][WeaponDef.GAUGE]) >= 1.0
+			if def.reach > 0.0 and dist <= def.reach and not full:  # a drawn bow is let go
 				pressed.append(Abilities.index_of(id))
 		mv = _bot_move * 0.6
 	else:
@@ -760,7 +770,7 @@ func _pose() -> void:
 		_ward.advance(get_process_delta_time(), alive and float(motor["invuln_time"]) > 0.0)
 	if animator:
 		var t := visual.global_transform
-		animator.set_empty(world.thrown_view != null and world.thrown_view.out(peer_id))
+		animator.set_empty(world.thrown_view != null and Abilities.hand_empty(ability_state))
 		animator.update(get_process_delta_time(), t.origin, -t.basis.z, bool(motor["grounded"]), burst,
 			bool(motor.get("crouching", false)))
 
@@ -782,10 +792,10 @@ func play_swing(period: float, reach: float, half_angle: float, hit_sound: Strin
 	animator.attack(false, attack_speed(), _blow.step, period)
 
 
-## Throws the weapon from the left hand (the animation only; it leaves the hand ThrowLayer.RELEASE seconds later).
-func play_throw() -> void:
+## Throws the weapon from the left hand (the animation only). throw_time: seconds until it leaves the hand.
+func play_throw(throw_time: float = ThrowLayer.RELEASE) -> void:
 	if animator:
-		animator.throw_weapon()
+		animator.throw_weapon(-1, throw_time)
 	kick_camera(Vector3(-8.0, -8.0, -6.0))
 
 

@@ -54,6 +54,7 @@ var boss_view: BossView
 var enemy_view: EnemyView
 var projectile_view: ProjectileView
 var thrown_view: ThrownView
+var beam_view: BeamView
 var hud: Hud
 ## Chests, barrels and other map objects, and dropped items.
 var objects: MapObjects
@@ -213,6 +214,10 @@ func setup_client(info: Dictionary, p_bot: bool) -> void:
 		thrown_view.name = "Thrown"
 		thrown_view.world = self
 		add_child(thrown_view)
+		beam_view = BeamView.new()
+		beam_view.name = "Beams"
+		beam_view.world = self
+		add_child(beam_view)
 		# After the enemy view: it takes the bodies as this frame draws them.
 		var flames := Flames.new()
 		flames.name = "Flames"
@@ -1405,7 +1410,17 @@ func _client_event(e: Array) -> void:
 				thrown_view.launch(players[e[1]], ProjectileMotion.type_table()[e[2]], e[3], e[4])
 		"stick":
 			if thrown_view:
-				thrown_view.stick(e[1], e[2], e[3], e[4], e[5], e[6])
+				thrown_view.stick(e[1], e[2], e[3], e[4], e[5])
+		"unthrow":
+			if thrown_view:
+				thrown_view.unthrow(e[1], e[2])
+		"pellets":
+			if e[1] != me and not is_bot and _fx_roll([e[2]]):
+				for end: Vector3 in e[3]:
+					Fx.tracer(_fx_root, e[2], end, EffectLoad.shine([e[2]]))
+		"beam":
+			if e[1] != me and beam_view and players.has(e[1]):
+				beam_view.pulse(players[e[1]], Abilities.table()[e[2]], e[3])
 
 
 ## Whether to show one more decorative effect touching `points`: the "effects intensity" setting and a busy
@@ -1483,7 +1498,10 @@ func _bot_pause(delta: float) -> void:
 ## server's). For effects drawn before the server confirms.
 func fx_aim_end(p: Player, reach: float) -> Vector3:
 	var origin := PlayerMotor.aim_origin(p.position, p.yaw)
-	var dir := PlayerMotor.aim_dir(p.yaw, p.pitch)
+	return _level_ray_end(origin, PlayerMotor.aim_dir(p.yaw, p.pitch), reach)
+
+
+func _level_ray_end(origin: Vector3, dir: Vector3, reach: float) -> Vector3:
 	var query := PhysicsRayQueryParameters3D.create(origin, origin + dir * reach, 1)
 	var hit := get_world_3d().direct_space_state.intersect_ray(query)
 	return origin + dir * reach if hit.is_empty() else hit.position
@@ -1493,6 +1511,22 @@ func fx_aim_end(p: Player, reach: float) -> Vector3:
 func fx_shot(p: Player, reach: float) -> void:
 	if not is_bot:
 		Fx.tracer(_fx_root, PlayerMotor.aim_origin(p.position, p.yaw), fx_aim_end(p, reach), EffectLoad.shine())
+
+
+## Client: the local player's pellets, drawn at once. The server scatters its own: these only look alike.
+func fx_pellets(p: Player, w: WeaponDef) -> void:
+	if is_bot:
+		return
+	var origin := PlayerMotor.aim_origin(p.position, p.yaw)
+	for dir in Weapons.cone(PlayerMotor.aim_dir(p.yaw, p.pitch), w.spread, w.pellets, randf() * TAU):
+		var end := _level_ray_end(origin, dir, w.reach)
+		Fx.tracer(_fx_root, origin, enemy_view.ray_end(origin, end) if enemy_view else end, EffectLoad.shine())
+
+
+## Client: where the local player's beam ends now.
+func fx_beam_end(p: Player, reach: float) -> Vector3:
+	var end := fx_aim_end(p, reach)
+	return enemy_view.ray_end(PlayerMotor.aim_origin(p.position, p.yaw), end) if enemy_view else end
 
 
 ## Client: the local player's blade lands, before the server confirms: every enemy drawn within `reach` metres

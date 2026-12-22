@@ -20,6 +20,7 @@ static func apply() -> void:
 	_key("sprint", KEY_SHIFT)
 	_key("crouch", KEY_CTRL)
 	_key("interact", KEY_E)
+	_key("reload", KEY_R)
 	_key("stat_sheet", KEY_TAB)
 	_key("drop_item", KEY_G)
 	_key("pause", KEY_P)
