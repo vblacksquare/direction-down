@@ -7,7 +7,8 @@ extends Node
 const WAIT := 2.0
 ## By file name, in src/client. Enemies' own shader has no file: they are counted.
 const SHADERS := ["pickup_glow", "toon", "ghost_lightning", "blade_trail", "blade_cut", "ghost_slick", "slide_ward",
-	"flames", "area_particles", "enemy_burn", "outline_burn", "ghost_splash", "ghost_trail"]
+	"flames", "area_particles", "enemy_burn", "outline_burn", "ghost_splash", "ghost_trail",
+	"precipitation", "rain_splash", "lightning", "ground_mark"]
 
 var _failed := 0
 

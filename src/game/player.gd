@@ -1049,6 +1049,11 @@ func _interpolate_remote() -> void:
 	visual.global_transform = Transform3D(Basis(Vector3.UP, y), p)
 
 
+## Client: the bones of the drawn model, null without any.
+func skeleton() -> Skeleton3D:
+	return _skeleton
+
+
 func _build_visual() -> void:
 	visual = Node3D.new()
 	visual.top_level = true

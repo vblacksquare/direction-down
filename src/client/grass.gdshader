@@ -17,6 +17,10 @@ uniform sampler2D press_tex : filter_nearest, repeat_enable;
 uniform float press_span = 64.0;
 uniform float press_now = 0.0;
 uniform float press_life = 1.3;
+// The same for when fire took it; it takes burn_life seconds to grow back.
+uniform sampler2D burn_tex : filter_nearest, repeat_enable;
+uniform float burn_span = 192.0;
+uniform float burn_life = 50.0;
 uniform float sway = 0.16;
 uniform float wind_speed = 1.1;
 // Blades end between these distances, each at its own.
@@ -27,6 +31,7 @@ uniform float root_light = 0.8;
 uniform float tip_light = 1.4;
 
 #include "res://src/client/meadow.gdshaderinc"
+#include "res://src/client/weather_surface.gdshaderinc"
 #include "res://src/client/painted_light.gdshaderinc"
 #include "res://src/client/view_clearing.gdshaderinc"
 
@@ -50,6 +55,10 @@ void vertex() {
 	float pressed = 1.0 - smoothstep(press_life, press_life + 0.6, press_now - textureLod(press_tex, at.xz / press_span, 0.0).r);
 	pressed *= step(distance(at.xz, CAMERA_POSITION_WORLD.xz), press_span * 0.45);
 	size *= 1.0 - 0.88 * pressed;
+	float since = press_now - textureLod(burn_tex, (at.xz + 0.25 * vec2(sin(rank * 91.0), cos(rank * 57.0))) / burn_span, 0.0).r;
+	float burnt = smoothstep(0.0, 0.5, since) * (1.0 - smoothstep(burn_life * 0.5, burn_life, since + rank * 6.0));
+	burnt *= step(distance(at.xz, CAMERA_POSITION_WORLD.xz), burn_span * 0.45);
+	size *= 1.0 - 0.75 * burnt;
 
 	vec3 v = root + (VERTEX - root) * vec3(size, size, size);
 	// Neighbours lie the same way, in swirls of a metre or two, as rain and wind left them.
@@ -59,10 +68,13 @@ void vertex() {
 	float front = vnoise(at.xz * 0.07 - vec2(TIME * wind_speed * 0.35, TIME * wind_speed * 0.2));
 	float gust = 0.25 + 1.5 * front * front;
 	float shiver = sin(TIME * wind_speed * 3.1 + COLOR.g * 6.283 + at.x * 0.8);
-	v.xz += (vec2(0.8, 0.45) * gust + 0.25 * vec2(shiver, -shiver)) * sway * t * t * size;
+	v.xz += (vec2(0.8, 0.45) * gust + 0.25 * vec2(shiver, -shiver)) * sway * weather_wind * t * t * size;
 	VERTEX = v;
 
 	blade_color = meadow_color(at.xz, ground.g, ground.b) * mix(root_light, tip_light + 0.25 * (COLOR.r - 0.5), t);
+	// Ash gathers on the tips.
+	blade_color = mix(weathered(blade_color, at, 0.0), weather_cover_color.rgb, settled(at, 1.0) * (0.25 + 0.5 * t));
+	blade_color *= 1.0 - 0.8 * burnt;
 	// The patch is sheared along the slope: its axes lie on the ground.
 	ground_normal = normalize(cross(MODEL_MATRIX[2].xyz, MODEL_MATRIX[0].xyz));
 }

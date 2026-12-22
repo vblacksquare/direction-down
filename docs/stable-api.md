@@ -154,6 +154,24 @@ another enemy after the first one's death: compare `gen` before using one you ke
 | `func player_spawn_point(r: RandomNumberGenerator) -> Vector3` |  |
 | `func clamp_inside(p: Vector3, margin: float = 3.0) -> Vector3` |  |
 | `func distance_outside(p: Vector3) -> float` | Metres past the border |
+| `var weather: WeatherClock` | WeatherClock |
+
+### GroundTracks
+
+`world.tracks`, on clients that draw; null elsewhere.
+
+| Member | |
+| --- | --- |
+| `func leave(id: String, at: Vector3, size := Vector2.ZERO, yaw := 0.0, source := "", delay := 0.0, mirror := false) -> bool` | Leaves a mark (GroundMarkDef id) on the terrain; false if there is no ground near |
+
+### WeatherClock
+
+`world.level.weather`, on server and clients.
+
+| Member | |
+| --- | --- |
+| `func at(time: float) -> Dictionary` | The weather at a time of the run (`world.run_time`): `weather`, `before`, `blend`, `from`, `to`, `n` |
+| `func strikes(after: float, until: float) -> Array[Dictionary]` | The lightning between two times: `time`, `position`, `seed` |
 
 ### MapObjects
 

@@ -64,6 +64,8 @@ var enemy_view: EnemyView
 var projectile_view: ProjectileView
 var thrown_view: ThrownView
 var beam_view: BeamView
+## Client: the marks on the ground (null on the server and for bots).
+var tracks: GroundTracks
 var hud: Hud
 ## Chests, barrels and other map objects, and dropped items.
 var objects: MapObjects
@@ -251,6 +253,10 @@ func setup_client(info: Dictionary, p_bot: bool) -> void:
 		beam_view.name = "Beams"
 		beam_view.world = self
 		add_child(beam_view)
+		tracks = GroundTracks.new()
+		tracks.name = "Tracks"
+		add_child(tracks)
+		tracks.setup(self)
 		# After the enemy view: it takes the bodies as this frame draws them.
 		var flames := Flames.new()
 		flames.name = "Flames"
@@ -1402,6 +1408,8 @@ func _build_next_level() -> void:
 	boss_view.level_changed()
 	if projectile_view:
 		projectile_view.level_changed(level)
+	if tracks:
+		tracks.clear()
 	Hooks.emit("client.level_changed", {"world": self, "stage": _next_level.stage, "planet": _next_level.planet,
 		"data": _next_level.data})
 	_c_ready.rpc_id(1, Net.arg("character"), _level_n)
@@ -1668,7 +1676,7 @@ func _process(delta: float) -> void:
 			Sfx.play("countdown_tick")
 	# The fog thickens as the local player gets further past the border of the map.
 	if not is_server and local_player:
-		level.update_local(view_player().position, delta)
+		level.update_local(view_player().position, delta, run_time)
 	if not is_server and not is_bot:
 		EffectLoad.follow(self, delta)
 	if not is_server and Hooks.has_handlers("client.tick"):

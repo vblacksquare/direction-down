@@ -35,6 +35,7 @@ uniform float normal_fade_start = 40.0;
 uniform float normal_fade_end = 120.0;
 
 #include "res://src/client/meadow.gdshaderinc"
+#include "res://src/client/weather_surface.gdshaderinc"
 #include "res://src/client/painted_light.gdshaderinc"
 
 varying vec3 world_pos;
@@ -207,13 +208,19 @@ void fragment() {
 
 	float nfade = 1.0 - smoothstep(normal_fade_start, normal_fade_end, dist);
 	vec3 n = normalize(nrm + pert * normal_strength * nfade);
-	NORMAL = normalize((VIEW_MATRIX * vec4(n, 0.0)).xyz);
 
 	// Damp stretches of bare ground: darker, with a faint sheen of the sky.
 	float damp = smoothstep(0.5, 0.72, vnoise(xz * 0.037 + 5.0)) * level * bare;
-	ALBEDO = col * COLOR.rgb * 1.5 * (1.0 - 0.2 * damp);
-	ROUGHNESS = mix(1.0, 0.6, damp);
-	SPECULAR = 0.25 * damp;
+	// The weather: wet ground shines a little, puddles mirror the sky, ash lies over all of it.
+	float puddle = puddles(xz, nrm.y) * (0.35 + 0.65 * bare);
+	vec2 rings = puddle > 0.01 && dist < 30.0 ? rain_rings(xz) * 0.22 : vec2(0.0);
+	n = normalize(mix(n, vec3(rings.x, 1.0, rings.y), puddle));
+	NORMAL = normalize((VIEW_MATRIX * vec4(n, 0.0)).xyz);
+	damp = max(damp, weather_wet * (0.25 + 0.6 * bare));
+	float ash = settled(pos, nrm.y);
+	ALBEDO = weathered(col * COLOR.rgb * 1.5 * (1.0 - 0.2 * damp), pos, nrm.y) * (1.0 - 0.55 * puddle);
+	ROUGHNESS = mix(mix(1.0, 0.6, damp), 0.06, puddle);
+	SPECULAR = mix(0.25 * damp * (1.0 - ash), 0.7, puddle);
 	AO = mix(1.0, clamp(occl, 0.0, 1.0), 0.5);
 	AO_LIGHT_AFFECT = 0.3;
 }

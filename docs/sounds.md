@@ -133,6 +133,8 @@ Positional, with few voices each: with 300 enemies only the nearest few sound at
 | `ui_back`, `ui_error` | back, close and cancel buttons; a failed mod download | 1 each |
 | `amb_planet` | the level: wind, a drone on E, far groans (stereo) | loop |
 | `amb_pillar` | near a glowing crystal | loop |
+| `amb_rain`, `amb_storm`, `amb_ash` | the weather (`WeatherDef.sound`), over `amb_planet`: rain on leaves, a downpour with howling wind, an empty wind with ticking cinders (stereo, from recordings) | loop |
+| `thunder` | after a stroke of lightning, later and fainter the further it is (`WeatherDef.thunder_sound`) | 4 |
 
 ## Not made yet
 
@@ -184,7 +186,7 @@ How mods add and replace tracks and layers: docs/modding.md, Music.
 
 ## Formats and layout
 
-- Effects: WAV 16-bit 44.1 kHz mono (`amb_planet` stereo). Music: OGG, stereo 44.1 kHz (`Music` turns looping on
+- Effects: WAV 16-bit 44.1 kHz mono (`amb_planet` and the weather stereo). Music: OGG, stereo 44.1 kHz (`Music` turns looping on
   and sets the tempo, the import settings don't matter).
 - Files: `mods/core/sounds/<group>/<id>_01.wav`, loops `<id>_loop.wav`.
 - Nothing plays on the headless server or for bots.

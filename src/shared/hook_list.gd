@@ -18,11 +18,15 @@ static func declare_all() -> void:
 	Hooks.declare("projectile.draw", "`world` (the client's), `projectile` (its type), `thrown, owner, data, returning, age, dt, position, velocity` (the last two mutable): every frame of a drawn flight, looks only; to show what `projectile.fly` does on the server, register the same handler for both in a `both` mod", "client")
 	Hooks.declare("client.level_changed", "`world, stage, planet, data`: this client has built the next level (`world.level` is a new node): drop what you kept of the last one", "client")
 	Hooks.declare("level.atmosphere", "`level, air, seed, stage, planet, data`: the air and light of the level being built (`air`, mutable: LevelAtmosphere.DEFAULTS)", "client")
+	Hooks.declare("weather.changed", "`world, weather, before` (WeatherDef ids), `seconds` (until the next one): another weather sets in", "client")
+	Hooks.declare("weather.strike", "`world, position, seed, cancel`: lightning strikes (looks only; it is the same on every client, and the server can ask `world.level.weather.strikes(after, until)`)", "client")
+	Hooks.declare("ground.mark", "`world, mark` (GroundMarkDef id), `position, size` (metres, zero: the mark's own), `yaw`, all mutable, `source` (`step`, `projectile`, `burst`, `attack`, `effect`, `beam`, `remains` or a mod's own), `cancel`: something leaves a mark on the ground; looks only", "client")
 	Hooks.declare("camera.update", "`world, player` (the one the camera follows), `camera, distance, fov, delta`: every frame; `distance` (metres behind the shoulder, reached smoothly) and `fov` are mutable", "client")
 	# On both: the server and the owning client's prediction run the same steps.
 	Hooks.declare("move.before", "`body` (the Player), `frame, stats, motor, delta, cancel`: a player is about to make one step of movement; change `motor` or `body.velocity`, or set `cancel` and move the body yourself", "both")
 	Hooks.declare("move.velocity", "same without `cancel`, plus `velocity` (mutable): what the game made of the keys, gravity, jumps and slides, right before the body moves by it", "both")
 	Hooks.declare("move.after", "`body, frame, stats, motor, delta`: the step is made; `motor.grounded` is this step's", "both")
+	Hooks.declare("weather.choose", "`seed, stage, planet, data, n` (how many came before it), `time` (of the run, when it sets in), `before`, `weather` (id, mutable), `seconds` (mutable): which weather comes next; go only by what is in here, or the players will have different weather", "both")
 	# On the server.
 	Hooks.declare("server.settings", "`max_players, friendly_fire, max_enemies` (all mutable): at the server's start and after every change by the host")
 	Hooks.declare("damage.before", '`world, attacker, target, amount, type ("physical"/"magical"/"pure"), proc, tags, crits, cancel`')

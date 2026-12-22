@@ -58,3 +58,26 @@ rendering_device/driver.windows="d3d12"
 lights_and_shadows/multi_bounce_occlusion/enabled=true
 textures/vram_compression/import_etc2_astc=true
 textures/default_filters/anisotropic_filtering_level=3
+
+[shader_globals]
+
+weather_wet={
+"type": "float",
+"value": 0.0
+}
+weather_rain={
+"type": "float",
+"value": 0.0
+}
+weather_cover={
+"type": "float",
+"value": 0.0
+}
+weather_cover_color={
+"type": "color",
+"value": Color(0.3, 0.3, 0.32, 1)
+}
+weather_wind={
+"type": "float",
+"value": 1.0
+}

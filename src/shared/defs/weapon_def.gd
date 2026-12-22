@@ -63,6 +63,8 @@ var ramp_time := 2.0
 var ramp_damage := 1.0
 ## Sound id (SoundDef, looped) heard while a beam is held; "" for none.
 var loop_sound := ""
+## Beam: what its end leaves on the ground (GroundMarkDef id).
+var mark := ""
 ## func(world: World, caster: Dictionary, body: Dictionary, hit: Dictionary). Server: after each hit that was
 ## not evaded; `hit` is Combat.deal's result.
 var on_hit := Callable()
@@ -104,6 +106,7 @@ func _init(d: Dictionary = {}) -> void:
 			ramp_time = maxf(float(d.get("ramp_time", ramp_time)), 0.05)
 			ramp_damage = float(d.get("ramp_damage", 3.0))
 			loop_sound = str(d.get("loop_sound", loop_sound))
+			mark = str(d.get("mark", mark))
 
 
 ## Rounds it holds with `extra` charges from more copies of its item.

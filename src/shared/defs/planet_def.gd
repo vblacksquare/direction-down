@@ -22,6 +22,8 @@ var common_pieces := true
 ## func(run_seed: int, pieces: Array[LevelPieceDef], rules: Dictionary) -> LevelGenerator.Layout, instead of
 ## LevelGenerator.generate. The server and every client call it: the same arguments must give the same layout.
 var generator := Callable()
+## WeatherDef id -> its chance here; what is not named never comes. Empty: every weather by its own `weight`.
+var weather: Dictionary = {}
 var mod_id := ""
 
 
@@ -35,6 +37,7 @@ func _init(d: Dictionary = {}, p_mod_id: String = "") -> void:
 	vista = str(d.get("vista", ""))
 	common_pieces = bool(d.get("common_pieces", true))
 	generator = d.get("generator", Callable())
+	weather = d.get("weather", {})
 	mod_id = p_mod_id
 
 

@@ -61,6 +61,10 @@ RIP = "CottonRips74"
 FAST = "Pure SciFi-Whoosh Fast 03"
 FIZZY = "Watery-Whoosh FIzzy Fast 03"
 GUST = "Airy-Whoosh Wind Gust 11"
+RAIN_LEAVES = "RAINVege_Rain Mixed Forest"
+RAIN_HEAVY = "RAIN_Weather, Rain, Heavy with Distant Thunders"
+THUNDER = "RAIN_Distant Thunder and Rain Long Thunderstorm"
+HOWL = "WIND_Wind, Soft Wind Howling"
 
 
 # --- Cutting recordings ------------------------------------------------------
@@ -532,3 +536,61 @@ def crate_break(rng, i):
         (cut(CRASH, 0.01, 0.6, j + 4, 0.13), 0.9),
         (cut(SNAP, take(i, 0.36, 0.58, 1.42), 0.25, j - 4, 0.08), 0.8),
         (cut(SCRAP, take(i, 0.03, 0.25, 0.41), 0.4, j, 0.12), 0.45, 0.03)))
+
+
+# --- Weather -----------------------------------------------------------------
+
+def stretch(key, at, length, channels=2):
+    """A long piece from anywhere in a recording: one row per sample, its first `channels` channels."""
+    path = [p for p in _files() if key in os.path.basename(p)][0]
+    mix_ = "pan=stereo|c0=c0|c1=c1" if channels == 2 else "pan=mono|c0=0.5*c0+0.5*c1"
+    raw = subprocess.run(["ffmpeg", "-v", "error", "-ss", str(at), "-t", str(length), "-i", path, "-af", mix_, "-ar", str(SR),
+        "-f", "f32le", "-"], capture_output=True, check=True).stdout
+    return np.frombuffer(raw, "<f4").astype(float).reshape(-1, channels)
+
+
+def endless(key, at, length, low_cut, fade=3.0):
+    """A stereo stretch whose end is laid over its start, so it loops. Its bass (far thunder, handling) is taken out."""
+    x = stretch(key, at, length + fade + 0.5)
+    x = np.stack([highpass(x[:, c], low_cut) for c in range(2)], axis=1)[samples(0.4):]
+    n, f = samples(length), samples(fade)
+    out = x[:n].copy()
+    t = np.linspace(0.0, 1.0, f)[:, None]
+    out[:f] = out[:f] * np.sqrt(t) + x[n:n + f] * np.sqrt(1.0 - t)
+    return out / np.std(out) * 0.15
+
+
+@sound("ambience", loop=True)
+def amb_rain(rng, i):
+    # Rain on leaves and stones, and a softer, wider rain behind it.
+    s = 16.0
+    return endless(RAIN_LEAVES, 4.0, s, 180.0) + 0.5 * endless(RAIN_HEAVY, 408.0, s, 250.0)
+
+
+@sound("ambience", loop=True)
+def amb_storm(rng, i):
+    # A downpour, with gusts of wind that howl through it.
+    s = 16.0
+    gust = loop_drift(rng, s, 0.3, 1.0, 5)[:, None]
+    return endless(RAIN_HEAVY, 8.0, s, 160.0) + 0.35 * endless(RAIN_LEAVES, 24.0, s, 300.0) \
+        + 0.55 * gust * endless(HOWL, 38.0, s, 120.0)
+
+
+@sound("ambience", loop=True)
+def amb_ash(rng, i):
+    # Muffled: a low empty wind, and the dry tick of cinders coming down.
+    s = 16.0
+    wind = endless(HOWL, 38.0, s, 90.0)
+    wind = np.stack([lowpass(np.tile(wind[:, c], 2), 900.0)[len(wind):] for c in range(2)], axis=1)
+    ticks = np.stack([grains(rng, s, 9, 1800, 5200, 0.004, loop=True) for _ in range(2)], axis=1)
+    return wind / np.std(wind) * 0.15 + ticks / np.max(np.abs(ticks)) * 0.09
+
+
+@sound("world", 4)
+def thunder(rng, i):
+    # Real claps, their rain taken off, with weight put back under them.
+    at, length = take(i, (3.2, 6.5), (75.2, 6.0), (108.6, 7.5), (39.0, 5.5))
+    x = lowpass(highpass(stretch(THUNDER, at, length, 1)[:, 0], 32.0), 1500.0)
+    t = np.arange(len(x)) / SR
+    x = x / np.max(np.abs(x)) * np.minimum(t / 0.05, 1.0) * np.minimum((t[-1] - t) / (0.45 * length), 1.0)
+    return finish(room(rng, x, 2.5, 0.25, 60.0, 1200.0), 1.5, 30.0, bass=0.0, presence=0.0)
