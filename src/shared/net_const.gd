@@ -8,6 +8,8 @@ const F_ABILITIES := 6
 const FRAME_SIZE := 7
 const BTN_JUMP := 1
 const BTN_SPRINT := 2
+## Held: crouch; landing with it held slides (PlayerMotor).
+const BTN_CROUCH := 4
 const BTN_INTERACT := 16
 ## "Pressed this frame" bits: never repeated when the server reuses the last frame.
 const EDGE_BITS := BTN_JUMP | BTN_INTERACT

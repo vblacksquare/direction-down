@@ -11,7 +11,8 @@ const CHEST_TIERS := {
 	"large": {"cost_mult": 2.0, "weight": 22.0, "rarities": {"green": 80.0, "red": 20.0}},
 	"rare": {"cost_mult": 4.0, "weight": 8.0, "rarities": {"red": 100.0}},
 }
-const CHEST_COUNT := 16
+## Chests on the map (the map is 410 m across: a chest every few hundred square metres).
+const CHEST_COUNT := 36
 const CHEST_BASE_COST := 25.0
 const RESET_DELAY := 8.0
 ## Seconds between "unpause" and the match running again.
@@ -65,7 +66,8 @@ var ready_peers: Dictionary = {}
 ## Server: state of players who left (Player.save_state), by name, restored when they come back.
 var saved_players: Dictionary = {}
 var counters := {"kills": 0, "chests": 0, "shots": 0, "player_damage_taken": 0.0, "enemy_items_procs": 0,
-	"effects": {}, "abilities": {}, "arcs": 0, "projectiles": 0, "projectile_hits": 0}
+	"effects": {}, "abilities": {}, "arcs": 0, "projectiles": 0, "projectile_hits": 0,
+	"crouch_time": 0.0, "crouch_attack_presses": 0}
 ## Test switch (--invulnerable): players never die.
 var invulnerable := false
 var _reset_timer := 0.0
@@ -96,6 +98,13 @@ func _ready() -> void:
 	level = Level.new()
 	level.name = "Level"
 	add_child(level)
+
+
+## Enemies' backs as a floor for players (BackField): the server's enemies, or on a client the ones it draws.
+func enemy_backs() -> BackField:
+	if enemies:
+		return enemies.backs()
+	return enemy_view.backs() if enemy_view else null
 
 
 func setup_server(p_seed: int) -> void:
@@ -639,15 +648,16 @@ func _share_gold(amount: float) -> void:
 
 
 ## Server: the player becomes `character_id` (an unknown id: the default character) with its starting
-## items and nothing else.
+## items and nothing else, besides the ones every character gets from the game (ItemDef.innate).
 func set_character(p: Player, character_id: String) -> void:
 	var def := Content.character(character_id)
 	p.character = def.id if def else ""
 	p.items.clear()
+	p.items.merge(Content.innate_items())
 	if def:
 		for item_id: String in def.items:
 			if Content.items.has(item_id):
-				p.items[item_id] = int(def.items[item_id])
+				p.items[item_id] = int(p.items.get(item_id, 0)) + int(def.items[item_id])
 	p.recompute_stats()
 
 
@@ -1015,7 +1025,7 @@ func _client_event(e: Array) -> void:
 		"pickup":
 			if e[1] == me and hud:
 				var def: ItemDef = Content.items.get(e[2])
-				if def:
+				if def and not def.hidden:
 					hud.pickup(def)
 					var rarity: RarityDef = Content.rarities.get(def.rarity)
 					if rarity and rarity.pickup_sound != "":

@@ -1,10 +1,12 @@
 class_name TerrainView
 extends Node3D
 ## Client: draws the terrain of a level and its water. The terrain is one mesh per CHUNK metres square, cut
-## from the same height field as the collision (the same diagonal), and coloured per vertex from several
-## noise layers at different, unrelated scales (grass tones, lush meadow, dry patches), rock on steep
-## slopes, mud and sand at the water, scorch in craters. Nothing in the colouring knows the 10 m block grid.
-## Colours and meshes are computed on the worker threads (pure functions of the layout).
+## from the same height field as the collision (the same diagonal; vertices shared, normals smooth), and
+## coloured from several noise layers at different, unrelated scales (grass tones, lush meadow, dry patches),
+## rock on steep slopes, mud and sand at the water, scorch in craters. Nothing in the colouring knows the 10 m
+## block grid. With the mods' tileable textures (LevelTextures) the terrain shader blends them by a splat map
+## made of those same layers (terrain.gdshader); without them the vertex colours are the whole look.
+## Colours, weights and meshes are computed on the worker threads (pure functions of the layout).
 
 const CHUNK := 20
 ## Width of the sand beach round the water, metres.
@@ -37,20 +39,28 @@ var grass := PackedFloat32Array()
 var scorch := PackedFloat32Array()
 var shore := PackedFloat32Array()
 
+## Splat map of the terrain textures, one pixel per sample: (grass, moss, straw, mud) and (sand, ash), 8 bit.
+var splat_a := PackedByteArray()
+var splat_b := PackedByteArray()
+## Flow of the water per sample (x, z), a unit vector along a river towards its mouth, zero on still water.
+var flow := PackedVector2Array()
+
 var _layout: LevelGenerator.Layout
+var _textured := false
 var _n := 0
 var _rows: Array = []
 ## Smooth surface normal of every sample (soft lighting instead of one flat tone per triangle).
 var _normals := PackedVector3Array()
 var _chunks: Array = []
 var _chunks_per_side := 0
-static var _terrain_material: StandardMaterial3D
-static var _water_material: ShaderMaterial
+var _terrain_material: Material
+var _water_material: Material
 
 
 func build(layout: LevelGenerator.Layout) -> void:
 	_layout = layout
 	_n = layout.samples()
+	_textured = not LevelTextures.terrain().is_empty()
 	_scorch_from_craters()
 	_shore_from_water()
 	_rows.resize(_n)
@@ -58,10 +68,14 @@ func build(layout: LevelGenerator.Layout) -> void:
 	colors.clear()
 	grass.clear()
 	_normals.clear()
+	splat_a.clear()
+	splat_b.clear()
 	for row: Array in _rows:
 		colors.append_array(row[0])
 		grass.append_array(row[1])
 		_normals.append_array(row[2])
+		splat_a.append_array(row[3])
+		splat_b.append_array(row[4])
 	_rows.clear()
 	_clear_under_props()
 	_chunks_per_side = ceili(float(_n - 1) / CHUNK)
@@ -71,6 +85,11 @@ func build(layout: LevelGenerator.Layout) -> void:
 		_add_chunk(idx)
 	_chunks.clear()
 	_add_water()
+
+
+## Samples on a side (for tests).
+func get_n() -> int:
+	return _n
 
 
 ## Runs `fn(index)` for index in 0 until count on the worker threads, and waits for all of it.
@@ -119,7 +138,7 @@ func _shore_from_water() -> void:
 						shore[o] = q
 
 
-## One row of samples: their colours and grass density. Runs on a worker thread.
+## One row of samples: their colours, grass density, normals and texture weights. Runs on a worker thread.
 func _colour_row(j: int) -> void:
 	var n := _n
 	var half := _layout.outer_half()
@@ -131,14 +150,22 @@ func _colour_row(j: int) -> void:
 	out_g.resize(n)
 	var out_n := PackedVector3Array()
 	out_n.resize(n)
+	var out_a := PackedByteArray()
+	out_a.resize(n * 4)
+	var out_b := PackedByteArray()
+	out_b.resize(n * 4)
 	var z := -half + j
 	var target := _layout.target_rect
 	for i in n:
 		var x := -half + i
 		var k := j * n + i
 		var h := t[k]
-		var gx := (t[j * n + mini(i + 1, n - 1)] - t[j * n + maxi(i - 1, 0)]) * 0.5
-		var gz := (t[mini(j + 1, n - 1) * n + i] - t[maxi(j - 1, 0) * n + i]) * 0.5
+		var h_w := t[j * n + maxi(i - 1, 0)]
+		var h_e := t[j * n + mini(i + 1, n - 1)]
+		var h_n := t[maxi(j - 1, 0) * n + i]
+		var h_s := t[mini(j + 1, n - 1) * n + i]
+		var gx := (h_e - h_w) * 0.5
+		var gz := (h_s - h_n) * 0.5
 		var ny := 1.0 / sqrt(1.0 + gx * gx + gz * gz)
 		var tone := LevelNoise.fbm(x, z, 34.0, 3, SEED_TONE)
 		var fine := LevelNoise.value(x * 0.37 + 11.0, z * 0.37 - 5.0, SEED_FINE)
@@ -153,28 +180,58 @@ func _colour_row(j: int) -> void:
 		c = c.lerp(ROCK.lerp(ROCK_DARK, fine), rock)
 		var density := 0.1 + 0.9 * LevelNoise.smooth(0.5, 0.72, meadow)
 		density *= 0.55 + 0.45 * LevelNoise.smooth(0.25, 0.6, tone)
-		density *= 1.0 - LevelNoise.smooth(0.78, 0.9, 1.0 - ny) * 0.0
 		density *= LevelNoise.smooth(0.8, 0.92, ny)
 		# The ground under thick grass is darker, so the tufts do not stand on bright bare earth.
 		var dark := 1.0 - 0.3 * density
 		c = Color(c.r * dark, c.g * dark, c.b * dark)
+		# Texture weights: patches of moss and of straw on the grass, mud in hollows, sand and mud at the water,
+		# ash in craters; the grass takes what is left. Rock comes from the slope, in the shader.
+		var moss := LevelNoise.smooth(0.55, 0.72, LevelNoise.fbm(x + 120.0, z + 40.0, 52.0, 2, SEED_PATCH)) * 0.85
+		var straw := LevelNoise.smooth(0.62, 0.8, dry) * 0.9 * (1.0 - moss)
+		var hollow := (h_w + h_e + h_n + h_s) * 0.25 - h
+		var mud := LevelNoise.smooth(0.04, 0.22, hollow) * 0.7
+		var sand := 0.0
 		var sh := shore[k]
 		if sh > 0.0:
 			var w := water[k]
 			var under := w > LevelGenerator.WATER_NONE and h < w
-			var bed := MUD.lerp(SAND, LevelNoise.smooth(-0.9, 0.0, h - w + (fine - 0.5) * 0.3)) if under else SAND
-			c = c.lerp(bed, LevelNoise.smooth(0.0, 0.45, sh))
+			var beach := LevelNoise.smooth(-0.9, 0.0, h - w + (fine - 0.5) * 0.3) if under else 1.0
+			var wet := LevelNoise.smooth(0.0, 0.45, sh)
+			c = c.lerp(MUD.lerp(SAND, beach), wet)
+			moss *= 1.0 - wet
+			straw *= 1.0 - wet
+			mud = mud * (1.0 - wet) + wet * (1.0 - beach)
+			sand = wet * beach
 			density *= 1.0 - LevelNoise.smooth(0.05, 0.6, sh)
+		var ash := 0.0
 		var s := scorch[k]
 		if s > 0.0:
-			c = c.lerp(SCORCH.lerp(ASH, fine), minf(s * 1.2, 1.0))
+			ash = minf(s * 1.2, 1.0)
+			c = c.lerp(SCORCH.lerp(ASH, fine), ash)
 			density *= 1.0 - LevelNoise.smooth(0.05, 0.4, s)
+			moss *= 1.0 - ash
+			straw *= 1.0 - ash
+			mud *= 1.0 - ash
+			sand *= 1.0 - ash
 		if target.size != Vector2.ZERO and target.has_point(Vector2(x, z)):
 			density = 0.0
+		var grass_w := clampf(1.0 - moss - straw - mud - sand - ash, 0.0, 1.0)
+		var o := i * 4
+		out_a[o] = roundi(grass_w * 255.0)
+		out_a[o + 1] = roundi(moss * 255.0)
+		out_a[o + 2] = roundi(straw * 255.0)
+		out_a[o + 3] = roundi(clampf(mud, 0.0, 1.0) * 255.0)
+		out_b[o] = roundi(clampf(sand, 0.0, 1.0) * 255.0)
+		out_b[o + 1] = roundi(ash * 255.0)
+		if _textured:
+			# Near-neutral tone variation (1.0 = unchanged after the shader's x1.5): the textures bring the colour.
+			var v := (0.9 + 0.5 * (tone - 0.5)) * (0.94 + 0.12 * fine) * dark
+			var warm := 0.07 * (dry - 0.5)
+			c = Color(v * (1.0 + warm) / 1.5, v / 1.5, v * (1.0 - warm) / 1.5)
 		out_c[i] = c
 		out_g[i] = clampf(density, 0.0, 1.0)
 		out_n[i] = Vector3(-gx, 1.0, -gz).normalized()
-	_rows[j] = [out_c, out_g, out_n]
+	_rows[j] = [out_c, out_g, out_n, out_a, out_b]
 
 
 ## Props are solid: no grass inside their footprint.
@@ -192,7 +249,8 @@ func _clear_under_props() -> void:
 
 # --- Meshes ----------------------------------------------------------------------------
 
-## The arrays of one chunk of terrain: a triangle for each half of every metre square, faceted. Worker thread.
+## The arrays of one chunk of terrain: a grid of shared vertices (smooth normals), two triangles for every metre
+## square, cut along the same diagonal as the collision. Worker thread.
 func _build_chunk_arrays(idx: int) -> void:
 	var n := _n
 	var gx0 := (idx % _chunks_per_side) * CHUNK
@@ -200,53 +258,37 @@ func _build_chunk_arrays(idx: int) -> void:
 	var w := mini(CHUNK, n - 1 - gx0)
 	var d := mini(CHUNK, n - 1 - gz0)
 	var t := _layout.terrain
+	var cols_n := w + 1
 	var verts := PackedVector3Array()
 	var normals := PackedVector3Array()
 	var cols := PackedColorArray()
-	verts.resize(w * d * 6)
-	normals.resize(w * d * 6)
-	cols.resize(w * d * 6)
+	verts.resize(cols_n * (d + 1))
+	normals.resize(cols_n * (d + 1))
+	cols.resize(cols_n * (d + 1))
+	for j in d + 1:
+		for i in w + 1:
+			var k := (gz0 + j) * n + gx0 + i
+			var v := j * cols_n + i
+			verts[v] = Vector3(i, t[k], j)
+			normals[v] = _normals[k]
+			cols[v] = colors[k]
+	var indices := PackedInt32Array()
+	indices.resize(w * d * 6)
 	var f := 0
 	for j in d:
 		for i in w:
-			var k := (gz0 + j) * n + gx0 + i
-			var a := Vector3(i, t[k], j)
-			var b := Vector3(i + 1, t[k + 1], j)
-			var c := Vector3(i, t[k + n], j + 1)
-			var e := Vector3(i + 1, t[k + n + 1], j + 1)
-			var ca := colors[k]
-			var cb := colors[k + 1]
-			var cc := colors[k + n]
-			var ce := colors[k + n + 1]
-			var n1 := (e - a).cross(b - a).normalized()
-			var n2 := (c - a).cross(e - a).normalized()
-			var na := _normals[k]
-			var nb := _normals[k + 1]
-			var nc := _normals[k + n]
-			var ne := _normals[k + n + 1]
-			var rock := ROCK.lerp(ROCK_DARK, LevelNoise.hash2(gx0 + i, gz0 + j, 7))
-			var r1 := 1.0 - LevelNoise.smooth(0.62, 0.8, n1.y)
-			var r2 := 1.0 - LevelNoise.smooth(0.62, 0.8, n2.y)
-			verts[f] = a
-			verts[f + 1] = b
-			verts[f + 2] = e
-			verts[f + 3] = a
-			verts[f + 4] = e
-			verts[f + 5] = c
-			normals[f] = na
-			normals[f + 1] = nb
-			normals[f + 2] = ne
-			normals[f + 3] = na
-			normals[f + 4] = ne
-			normals[f + 5] = nc
-			cols[f] = ca.lerp(rock, r1)
-			cols[f + 1] = cb.lerp(rock, r1)
-			cols[f + 2] = ce.lerp(rock, r1)
-			cols[f + 3] = ca.lerp(rock, r2)
-			cols[f + 4] = ce.lerp(rock, r2)
-			cols[f + 5] = cc.lerp(rock, r2)
+			var a := j * cols_n + i
+			var b := a + 1
+			var c := a + cols_n
+			var e := c + 1
+			indices[f] = a
+			indices[f + 1] = b
+			indices[f + 2] = e
+			indices[f + 3] = a
+			indices[f + 4] = e
+			indices[f + 5] = c
 			f += 6
-	_chunks[idx] = [verts, normals, cols]
+	_chunks[idx] = [verts, normals, cols, indices]
 
 
 func _add_chunk(idx: int) -> void:
@@ -256,6 +298,7 @@ func _add_chunk(idx: int) -> void:
 	arrays[Mesh.ARRAY_VERTEX] = data[0]
 	arrays[Mesh.ARRAY_NORMAL] = data[1]
 	arrays[Mesh.ARRAY_COLOR] = data[2]
+	arrays[Mesh.ARRAY_INDEX] = data[3]
 	var mesh := ArrayMesh.new()
 	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
 	var mi := MeshInstance3D.new()
@@ -268,14 +311,17 @@ func _add_chunk(idx: int) -> void:
 
 
 ## The water: every metre square that has water on all four corners and ground below the surface on at least
-## one, flat at the surface height of its corners.
+## one, flat at the surface height of its corners. Vertex colour: the flow (x, z in red and green, 0.5 is
+## still) and how fast it runs (blue).
 func _add_water() -> void:
 	var n := _n
 	var half := _layout.outer_half()
 	var w := _layout.water
 	var t := _layout.terrain
 	var verts := PackedVector3Array()
+	var cols := PackedColorArray()
 	var none := LevelGenerator.WATER_NONE
+	_flow_field()
 	for j in n - 1:
 		for i in n - 1:
 			var k := j * n + i
@@ -291,6 +337,11 @@ func _add_water() -> void:
 			var z := -half + j
 			verts.append_array(PackedVector3Array([Vector3(x, wa, z), Vector3(x + 1, wb, z), Vector3(x + 1, we, z + 1),
 				Vector3(x, wa, z), Vector3(x + 1, we, z + 1), Vector3(x, wc, z + 1)]))
+			var ca := _flow_colour(k)
+			var cb := _flow_colour(k + 1)
+			var cc := _flow_colour(k + n)
+			var ce := _flow_colour(k + n + 1)
+			cols.append_array(PackedColorArray([ca, cb, ce, ca, ce, cc]))
 	if verts.is_empty():
 		return
 	var normals := PackedVector3Array()
@@ -300,6 +351,7 @@ func _add_water() -> void:
 	arrays.resize(Mesh.ARRAY_MAX)
 	arrays[Mesh.ARRAY_VERTEX] = verts
 	arrays[Mesh.ARRAY_NORMAL] = normals
+	arrays[Mesh.ARRAY_COLOR] = cols
 	var mesh := ArrayMesh.new()
 	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
 	var mi := MeshInstance3D.new()
@@ -310,20 +362,118 @@ func _add_water() -> void:
 	add_child(mi)
 
 
-## Plain lit vertex colours, like the models' own materials (the terrain is not cel shaded).
-static func _terrain_mat() -> StandardMaterial3D:
+func _flow_colour(k: int) -> Color:
+	var f := flow[k]
+	return Color(f.x * 0.5 + 0.5, f.y * 0.5 + 0.5, minf(f.length(), 1.0), 1.0)
+
+
+## Fills `flow`: along each river, towards its low end, over the water and its banks; fades towards the edges.
+func _flow_field() -> void:
+	flow.resize(_n * _n)
+	flow.fill(Vector2.ZERO)
+	var best := PackedFloat32Array()
+	best.resize(_n * _n)
+	best.fill(1.0e9)
+	var half := _layout.outer_half()
+	for river: Dictionary in _layout.rivers:
+		var pts: PackedVector2Array = river.points
+		var hw: PackedFloat32Array = river.half
+		var ys: PackedFloat32Array = river.y
+		if pts.size() < 3:
+			continue
+		# Downstream is the way the water surface falls.
+		var sign_ := 1.0 if ys[0] >= ys[ys.size() - 1] else -1.0
+		for k in pts.size() - 1:
+			var dir := (pts[k + 1] - pts[k]).normalized() * sign_
+			var reach := hw[k] + 2.5
+			var i0 := maxi(floori(pts[k].x - reach + half), 0)
+			var i1 := mini(ceili(pts[k].x + reach + half), _n - 1)
+			var j0 := maxi(floori(pts[k].y - reach + half), 0)
+			var j1 := mini(ceili(pts[k].y + reach + half), _n - 1)
+			for j in range(j0, j1 + 1):
+				for i in range(i0, i1 + 1):
+					var d := Vector2(-half + i, -half + j).distance_to(pts[k])
+					var idx := j * _n + i
+					if d < reach and d < best[idx]:
+						best[idx] = d
+						# Slower at the banks, full speed in the middle.
+						flow[idx] = dir * (1.0 - LevelNoise.smooth(0.5, 1.0, d / reach) * 0.7)
+
+
+## The terrain material: the texture-blending shader when the mods bring textures, else plain lit vertex colours
+## (like the models' own materials).
+func _terrain_mat() -> Material:
 	if _terrain_material == null:
-		_terrain_material = StandardMaterial3D.new()
-		_terrain_material.vertex_color_use_as_albedo = true
-		_terrain_material.vertex_color_is_srgb = true
-		_terrain_material.roughness = 1.0
-		_terrain_material.metallic_specular = 0.0
+		_terrain_material = _textured_material() if _textured else _plain_material()
 	return _terrain_material
 
 
+func _plain_material() -> StandardMaterial3D:
+	var m := StandardMaterial3D.new()
+	m.vertex_color_use_as_albedo = true
+	m.vertex_color_is_srgb = true
+	m.roughness = 1.0
+	m.metallic_specular = 0.0
+	return m
+
+
+func _textured_material() -> Material:
+	var tex := LevelTextures.terrain()
+	var shader := preload("res://src/client/terrain.gdshader")
+	if not _shader_ok(shader):
+		push_error("[level] terrain.gdshader does not compile, the terrain keeps its vertex colours")
+		return _plain_material()
+	var m := ShaderMaterial.new()
+	m.shader = shader
+	m.set_shader_parameter("albedo_tex", tex.albedo)
+	m.set_shader_parameter("normal_tex", tex.normal)
+	m.set_shader_parameter("orm_tex", tex.orm)
+	m.set_shader_parameter("tiles_a", tex.tiles_a)
+	m.set_shader_parameter("tiles_b", tex.tiles_b)
+	m.set_shader_parameter("flip_green", -1.0 if not tex.flip_green else 1.0)
+	var side := float(_n)
+	m.set_shader_parameter("splat_a", _splat_texture(splat_a))
+	m.set_shader_parameter("splat_b", _splat_texture(splat_b))
+	m.set_shader_parameter("splat_origin", _layout.outer_half() + 0.5)
+	m.set_shader_parameter("splat_size", side)
+	return m
+
+
+func _splat_texture(bytes: PackedByteArray) -> ImageTexture:
+	return ImageTexture.create_from_image(Image.create_from_data(_n, _n, false, Image.FORMAT_RGBA8, bytes))
+
+
 ## One water material for the whole level (see water.gdshader).
-static func _water_mat() -> ShaderMaterial:
+func _water_mat() -> Material:
 	if _water_material == null:
-		_water_material = ShaderMaterial.new()
-		_water_material.shader = preload("res://src/client/water.gdshader")
+		var shader := preload("res://src/client/water.gdshader")
+		if not _shader_ok(shader):
+			push_error("[level] water.gdshader does not compile, the water is a plain blue surface")
+			var plain := StandardMaterial3D.new()
+			plain.albedo_color = Color(0.05, 0.09, 0.11, 0.8)
+			plain.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+			plain.roughness = 0.1
+			_water_material = plain
+		else:
+			var m := ShaderMaterial.new()
+			m.shader = shader
+			var tex := LevelTextures.water()
+			m.set_shader_parameter("use_maps", tex.has("normal_large") and tex.has("normal_small"))
+			for key: String in ["normal_large", "normal_small", "foam"]:
+				if tex.has(key):
+					m.set_shader_parameter("tex_" + key, tex[key])
+			for key: String in ["tile_large", "tile_small", "tile_foam"]:
+				if tex.has(key):
+					m.set_shader_parameter(key, tex[key])
+			m.set_shader_parameter("use_foam_map", tex.has("foam"))
+			m.set_shader_parameter("flip_green", 1.0 if bool(Content.level_textures.get("flip_green", false)) else -1.0)
+			_water_material = m
 	return _water_material
+
+
+## True when the shader compiled. Without a renderer (headless) nothing is compiled and it counts as fine; a
+## shader the real renderer rejected lists no uniforms.
+static func _shader_ok(shader: Shader) -> bool:
+	if DisplayServer.get_name() == "headless":
+		return true
+	return not shader.get_shader_uniform_list().is_empty()

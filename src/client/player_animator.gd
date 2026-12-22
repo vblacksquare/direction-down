@@ -1,7 +1,7 @@
 class_name PlayerAnimator
 extends RefCounted
 ## Plays the hero's animations (built by tools/blender/hero_anim.py) from how the player moves: idle,
-## walk, run, crouch, jump, fall, flight (takeoff, fly_up, fly_down, hover), an ability's dash or slide,
+## walk, run, crouch and its walk, jump, fall, flight (takeoff, fly_up, fly_down, hover), an ability's dash or slide,
 ## hurt and death, and the light and heavy attacks on top when asked. It asks for states: a clip the model
 ## lacks is played by its nearest stand-in, idle at worst (AnimStates). A cast from the right hand is
 ## laid over the movement's upper body (CastLayer). Works the same for the local player and for others: it
@@ -15,6 +15,8 @@ signal cast_released(hand: Vector3)
 ## play faster or slower to match the real speed, so the feet don't slide.
 const WALK_SPEED := 1.0
 const RUN_SPEED := 5.0
+## The same for the crouched walk (hero_anim.CROUCH_WALK_SPEED).
+const CROUCH_WALK_SPEED := 2.5
 ## Below this the hero stands; above RUN_FROM it runs.
 const MOVE_FROM := 0.3
 const RUN_FROM := 2.0
@@ -27,9 +29,11 @@ const DWELL := 0.06
 ## A fall this long (seconds) ends in the landing clip, if the hero stands still after it.
 const LAND_FROM := 0.25
 ## How the polearm is held in each clip: both hands on it (the guard), carried by the left hand at the side
-## with the blade behind (run, dash), or ridden like a board (slide). PoseFade carries the polearm and the
-## hands across a change of holds, so these changes take longer than the others.
+## with the blade behind (run, dash; crouched: "low", the hand out from the raised knee), or ridden like a
+## board (slide). PoseFade carries the polearm and the hands across a change of holds, so these changes take
+## longer than the others.
 const CARRY := ["run", "dash"]
+const LOW := ["crouch", "crouch_walk"]
 const BOARD := ["slide"]
 ## Seconds a change of clip takes, by hold: "from>to" -> [the arms and the polearm, how far the polearm
 ## swings out to the left on the way (metres), the rest of the body]. Anything not listed takes BLEND.
@@ -37,6 +41,11 @@ const FADES := {
 	"guard>guard": [0.18, 0.0, 0.18], "guard>carry": [0.36, 0.12, 0.2], "carry>guard": [0.36, 0.12, 0.2],
 	"carry>carry": [0.2, 0.0, 0.15], "guard>board": [0.3, 0.15, 0.2], "carry>board": [0.26, 0.15, 0.2],
 	"board>guard": [0.3, 0.3, 0.26], "board>carry": [0.3, 0.3, 0.26],
+	# Going down into the crouch the left knee comes up where the polearm's butt passes on its way to the front:
+	# the polearm goes over first, wide, and the legs bend after it.
+	"guard>low": [0.3, 0.2, 0.42], "low>guard": [0.36, 0.12, 0.2], "low>low": [0.2, 0.0, 0.15],
+	"carry>low": [0.24, 0.0, 0.15], "low>carry": [0.24, 0.0, 0.15], "board>low": [0.3, 0.3, 0.26],
+	"low>board": [0.26, 0.15, 0.2],
 }
 ## Into these clips the body changes quickly: the clip itself is the blow, the leap.
 const SNAP := {"dash": 0.07, "attack_heavy": 0.08, "jump": 0.15}
@@ -47,9 +56,9 @@ const SURGE_TO := 0.3
 ## after the first two, the polearm is thrown back to the carry: toss_a after swing_a, toss_b after swing_b.
 const SWINGS := ["swing_a", "swing_b", "swing_c"]
 const TOSSES := ["toss_a", "toss_b"]
-const LOOPING := ["idle", "walk", "run", "fall", "slide", "crouch", "fly_up", "fly_down", "hover"]
+const LOOPING := ["idle", "walk", "run", "fall", "slide", "crouch", "crouch_walk", "fly_up", "fly_down", "hover"]
 ## What a clip was made to cover on the ground, m/s, so its pace can follow the real speed.
-const PACE := {"walk": WALK_SPEED, "run": RUN_SPEED}
+const PACE := {"walk": WALK_SPEED, "run": RUN_SPEED, "crouch_walk": CROUCH_WALK_SPEED}
 
 var player: AnimationPlayer
 var _cast: CastLayer
@@ -69,6 +78,7 @@ var _raw_speed := 0.0  # the ground speed this frame, unsmoothed
 var _surge := 0.0  # how much the ghost leg blazes, 0 to 1
 var _dead := false
 var _clips: Dictionary = {}  # state -> the clip that plays it (AnimStates.resolve), "" for none
+var _crouching := false
 
 
 func _init(p_player: AnimationPlayer) -> void:
@@ -85,8 +95,8 @@ func _init(p_player: AnimationPlayer) -> void:
 ## goes back the other way; after a pause the combo starts over. speed 1 is the sweep's own length.
 ## The heavy one still takes the whole body and plays to its end.
 func attack(heavy: bool, speed: float = 1.0) -> void:
-	if _bursting or _dead:
-		return  # the legs and both arms are busy
+	if _bursting or _dead or _crouching:
+		return  # the legs and both arms are busy; crouched, the hero does not attack
 	if _cast:
 		_cast.stop()  # both arms swing the polearm
 	if not heavy and _swing:
@@ -155,10 +165,12 @@ func shows_death() -> bool:
 
 
 ## Every frame: pos is where the model is drawn, facing its forward direction (-Z of its basis); burst
-## is the ability moving the hero right now, "dash", "slide" or ""; stance is how the hero carries itself
-## apart from that: "" (on its feet), "crouch", or "fly" (in the air it flies instead of falling).
+## is the ability moving the hero right now, "dash", "slide" or ""; crouching: the crouch button is held on the
+## ground (PlayerMotor's "crouching"); stance is how the hero carries itself apart from that: "" (on its
+## feet), "crouch", or "fly" (in the air it flies instead of falling).
 func update(delta: float, pos: Vector3, forward: Vector3, grounded: bool, burst: String = "",
-		stance: String = "") -> void:
+		crouching: bool = false, stance: String = "") -> void:
+	_crouching = (crouching or stance == "crouch") and grounded
 	if _last_pos != Vector3.INF and delta > 0.0:
 		var moved := (pos - _last_pos) / delta
 		_velocity = _velocity.lerp(moved, minf(1.0, delta * 15.0))
@@ -220,8 +232,8 @@ func update(delta: float, pos: Vector3, forward: Vector3, grounded: bool, burst:
 	# Which clip goes by the speed this frame, so a stop does not wait for the smoothed speed to fall
 	# through the walk; the pace of a cycle goes by the smoothed one.
 	var want := "idle"
-	if stance == "crouch":
-		want = "crouch"
+	if _crouching:
+		want = "crouch_walk" if _raw_speed >= MOVE_FROM else "crouch"
 	elif _raw_speed >= RUN_FROM:
 		want = "run"
 	elif _raw_speed >= MOVE_FROM:
@@ -230,7 +242,7 @@ func update(delta: float, pos: Vector3, forward: Vector3, grounded: bool, burst:
 		if player.current_animation == _clip("land") and want == "idle":
 			return  # the knees give, the body comes up
 		_landing = false
-	if landed and want == "idle" and air_for >= LAND_FROM and _clip("land") != "":
+	if landed and want == "idle" and not _crouching and air_for >= LAND_FROM and _clip("land") != "":
 		_landing = true
 		player.speed_scale = 1.0
 		_play(_clip("land"))
@@ -238,7 +250,7 @@ func update(delta: float, pos: Vector3, forward: Vector3, grounded: bool, burst:
 		return
 	var clip := _clip(want)
 	var now := String(player.assigned_animation)
-	var cycles := [_clip("idle"), _clip("walk"), _clip("run")]
+	var cycles := [_clip("idle"), _clip("walk"), _clip("run"), _clip("crouch"), _clip("crouch_walk")]
 	if clip != now and now in cycles and player.current_animation == now:
 		_dwell += delta
 		if _dwell < DWELL:
@@ -247,7 +259,8 @@ func update(delta: float, pos: Vector3, forward: Vector3, grounded: bool, burst:
 		_dwell = 0.0
 	var pace: float = PACE.get(clip, 0.0)
 	if pace > 0.0:
-		_go(clip, direction * clampf(speed / pace, 0.6, 2.0 if pace == WALK_SPEED else 1.8))
+		var fastest := 2.0 if pace == WALK_SPEED else (1.6 if pace == CROUCH_WALK_SPEED else 1.8)
+		_go(clip, direction * clampf(speed / pace, 0.6, fastest))
 	else:
 		_go(clip, 1.0)
 
@@ -307,10 +320,12 @@ func _go(anim_name: String, speed_scale: float) -> void:
 		_play(anim_name)
 
 
-## Hold of the polearm a clip has: "guard", "carry" or "board".
+## Hold of the polearm a clip has: "guard", "carry", "low" or "board".
 func _hold(anim_name: String) -> String:
 	if anim_name in CARRY:
 		return "carry"
+	if anim_name in LOW:
+		return "low"
 	return "board" if anim_name in BOARD else "guard"
 
 

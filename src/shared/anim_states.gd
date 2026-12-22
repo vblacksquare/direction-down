@@ -21,6 +21,7 @@ const FALLBACKS := {
 	"run": ["move", "walk"],
 	"move": ["walk", "run"],  # the older name of an enemy's walk; a walk or run stands in for it
 	"crouch": [],
+	"crouch_walk": ["crouch", "walk"],
 	"slide": ["crouch"],
 	# In the air.
 	"jump": ["takeoff", "fly_up"],

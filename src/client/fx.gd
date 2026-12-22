@@ -137,7 +137,14 @@ static func update_chest_cost(node: Node3D, cost: int) -> void:
 ## Jagged lightning from one point to each of the targets, raised so the bodies don't hide it.
 static func arcs(parent: Node3D, from: Vector3, targets: Array) -> void:
 	var mesh := ImmediateMesh.new()
-	var material := Palette.glow(Color(0.65, 0.8, 1.0), 4.0)
+	# Its own material: the shared glow materials are cel-shaded ShaderMaterials that cull back faces.
+	var color := Color(0.65, 0.8, 1.0)
+	var material := StandardMaterial3D.new()
+	material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	material.albedo_color = color
+	material.emission_enabled = true
+	material.emission = color
+	material.emission_energy_multiplier = 4.0
 	material.cull_mode = BaseMaterial3D.CULL_DISABLED  # flat strips, seen from both sides
 	mesh.surface_begin(Mesh.PRIMITIVE_TRIANGLES, material)
 	var lift := Vector3(0.0, 0.45, 0.0)

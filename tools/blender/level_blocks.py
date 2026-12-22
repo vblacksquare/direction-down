@@ -2279,6 +2279,11 @@ SCATTER = {
         ("grass_c", lambda: grass_tuft(3, 26, 0.25, 0.5, 0.11, 0.04, 0.7, (0.05, 0.075, 0.03), (0.28, 0.33, 0.12))),
         ("grass_d", lambda: grass_tuft(4, 34, 0.55, 1.0, 0.11, 0.03, 0.75, (0.04, 0.06, 0.03), (0.26, 0.3, 0.11), straw=0.1)),
         ("grass_e", lambda: grass_tuft(5, 32, 0.5, 1.0, 0.16, 0.03, 0.6, (0.07, 0.075, 0.03), (0.4, 0.38, 0.16), straw=0.35)),
+        # Round 4: short dense ground-cover patches (0.2-0.4 m, wide) and taller clumps.
+        ("grass_patch_a", lambda: grass_tuft(51, 54, 0.2, 0.4, 0.35, 0.03, 0.5, straw=0.1)),
+        ("grass_patch_b", lambda: grass_tuft(52, 54, 0.22, 0.42, 0.32, 0.03, 0.55, (0.06, 0.085, 0.035), (0.22, 0.28, 0.1), straw=0.05)),
+        ("grass_clump_a", lambda: grass_tuft(53, 38, 1.1, 1.7, 0.18, 0.03, 0.55, heads=4)),
+        ("grass_clump_b", lambda: grass_tuft(54, 40, 0.9, 1.5, 0.22, 0.03, 0.6, (0.07, 0.075, 0.03), (0.4, 0.38, 0.16), straw=0.4)),
     ],
     "flower": [
         ("flower_pale", lambda: flower_clump(11, (0.74, 0.74, 0.68), (0.6, 0.5, 0.2))),

@@ -81,6 +81,8 @@ var _last_step_pos := Vector3.ZERO
 var _bot_timer := 0.0
 var _bot_move := Vector2.ZERO
 var _bot_interact_cd := 0.0
+var _bot_crouched := false
+var _bot_crouch_left := 0.0  # seconds until it stands up or crouches again
 
 
 func setup(p_world: World, p_peer_id: int, p_name: String, p_local: bool, with_visuals: bool) -> void:
@@ -160,14 +162,14 @@ func restore_state(state: Dictionary) -> void:
 	motor = state.motor.duplicate()
 	barrier = state.barrier.duplicate()
 	barrier_time = state.barrier_time.duplicate()
-	last_frame = [0, 0.0, 0.0, yaw, pitch, 0]
+	last_frame = [0, 0.0, 0.0, yaw, pitch, 0, []]
 
 
 ## While paused: input that arrives is dropped (and acknowledged), and nothing is held down on resume.
 func discard_input() -> void:
 	input_queue.clear()
 	last_processed_seq = last_received_seq
-	last_frame = [last_processed_seq, 0.0, 0.0, yaw, pitch, 0]
+	last_frame = [last_processed_seq, 0.0, 0.0, yaw, pitch, 0, []]
 
 
 func receive_input(frames: Array) -> void:
@@ -222,6 +224,8 @@ func _next_frame() -> Array:
 
 func _apply_frame(frame: Array, delta: float) -> void:
 	var stunned := float(motor["stun_time"]) > 0.0
+	if PlayerMotor.crouching(motor, frame):
+		_count_crouch(frame, delta)
 	var used := _simulate(frame, delta)
 	yaw = float(frame[3])
 	pitch = float(frame[4])
@@ -239,13 +243,22 @@ func _apply_frame(frame: Array, delta: float) -> void:
 		world.player_interact(self)
 
 
+## Test report: time spent crouched and the weapon attacks pressed meanwhile (Abilities.activate refuses them).
+func _count_crouch(frame: Array, delta: float) -> void:
+	world.counters.crouch_time += delta
+	var defs := Abilities.table()
+	for index: Variant in frame[NetConst.F_ABILITIES]:
+		if typeof(index) == TYPE_INT and index >= 0 and index < defs.size() and defs[index].attack:
+			world.counters.crouch_attack_presses += 1
+
+
 ## The part of a frame both the server and the predicting client run. Mana comes back here, per input
 ## frame like cooldowns: the server sometimes runs two frames in one tick to catch up, and per tick the
 ## client would count more mana than the server and predict abilities the server then refuses.
 func _simulate(frame: Array, delta: float) -> Array[String]:
 	Abilities.recharge(ability_state, delta, _attack_speed())
 	var used := Abilities.activate(self, frame)
-	PlayerMotor.step(self, frame, stats, motor, delta)
+	PlayerMotor.step(self, frame, stats, motor, delta, world.enemy_backs)
 	mana = minf(mana + float(stats["mana_regen"]) * delta, stats["max_mana"])
 	return used
 
@@ -460,6 +473,8 @@ func _sample_input(delta: float) -> Array:
 			buttons |= NetConst.BTN_JUMP
 		if Input.is_action_pressed("sprint"):
 			buttons |= NetConst.BTN_SPRINT
+		if Input.is_action_pressed("crouch"):
+			buttons |= NetConst.BTN_CROUCH
 		if Input.is_action_just_pressed("interact"):
 			buttons |= NetConst.BTN_INTERACT
 		for id: String in ability_state:
@@ -506,6 +521,16 @@ func _bot_input(delta: float) -> Array:
 		b_yaw += delta
 	if randf() < 0.01:
 		buttons |= NetConst.BTN_JUMP
+	# In about half of its wandering spells it holds crouch in the air and through the slide that follows.
+	if _bot_move.x > 0.0 and (not bool(motor["grounded"]) or motor["slide_vel"] != Vector3.ZERO):
+		buttons |= NetConst.BTN_CROUCH
+	# Now and then it crouches on the ground for a while, whatever it is doing (its weapons are refused).
+	_bot_crouch_left -= delta
+	if _bot_crouch_left <= 0.0:
+		_bot_crouched = not _bot_crouched
+		_bot_crouch_left = randf_range(1.5, 3.0) if _bot_crouched else randf_range(3.0, 6.0)
+	if _bot_crouched and bool(motor["grounded"]):
+		buttons = (buttons & ~(NetConst.BTN_SPRINT | NetConst.BTN_JUMP)) | NetConst.BTN_CROUCH
 	for id: String in ability_state:
 		if (Content.abilities[id] as AbilityDef).reach <= 0.0 and randf() < 0.02:
 			pressed.append(Abilities.index_of(id))
@@ -560,7 +585,7 @@ func _footsteps(p: Vector3, delta: float) -> void:
 			_step_left = STEP_LENGTH * 0.5
 		var moved := Vector2(p.x - _last_step_pos.x, p.z - _last_step_pos.z).length()
 		# A teleport or a dash is not walking.
-		if moved < 1.0 and float(motor["burst_time"]) <= 0.0:
+		if moved < 1.0 and float(motor["burst_time"]) <= 0.0 and motor["slide_vel"] == Vector3.ZERO:
 			_step_left -= moved
 			if _step_left <= 0.0:
 				_step_left += STEP_LENGTH
@@ -580,19 +605,22 @@ func _update_camera(delta: float) -> void:
 	camera.v_offset = randf_range(-amount, amount)
 
 
-## Animates the model from how it moves. In a dash or a slide it faces where the burst takes it.
+## Animates the model from how it moves. In a dash or a slide it faces where it is carried.
 func _pose() -> void:
 	var burst := ""
-	if float(motor["invuln_time"]) > 0.0:
-		burst = "slide"
-	elif float(motor["burst_time"]) > 0.0 and bool(motor["burst_hover"]):
+	var way := Vector3.ZERO
+	if float(motor["burst_time"]) > 0.0 and bool(motor["burst_hover"]):
 		burst = "dash"
+		way = motor["burst_vel"]
+	elif motor["slide_vel"] != Vector3.ZERO:
+		burst = "slide"
+		way = motor["slide_vel"]
 	if burst != "":
-		var way: Vector3 = motor["burst_vel"]
 		visual.global_transform.basis = Basis(Vector3.UP, PlayerMotor.yaw_to(Vector3.ZERO, way))
 	if animator:
 		var t := visual.global_transform
-		animator.update(get_process_delta_time(), t.origin, -t.basis.z, bool(motor["grounded"]), burst)
+		animator.update(get_process_delta_time(), t.origin, -t.basis.z, bool(motor["grounded"]), burst,
+			bool(motor.get("crouching", false)))
 
 
 ## Plays a polearm attack on the model.

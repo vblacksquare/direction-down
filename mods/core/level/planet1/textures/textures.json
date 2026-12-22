@@ -1,0 +1,76 @@
+{
+  "size": 1024,
+  "convention": {
+    "albedo": "sRGB colour",
+    "normal": "tangent space, OpenGL (+Y, green up the image; Godot's expected convention, no green flip); flat is (128,128,255)",
+    "orm": "linear data: R = ambient occlusion, G = roughness, B = metallic (0)"
+  },
+  "sets": {
+    "grass": {
+      "albedo": "grass_albedo.png",
+      "normal": "grass_normal.png",
+      "orm": "grass_orm.png",
+      "tile_m": 4.0,
+      "note": "muted olive meadow seen from above, blades and clumps"
+    },
+    "moss": {
+      "albedo": "moss_albedo.png",
+      "normal": "moss_normal.png",
+      "orm": "moss_orm.png",
+      "tile_m": 3.0,
+      "note": "cushions of moss with pale lichen"
+    },
+    "straw": {
+      "albedo": "straw_albedo.png",
+      "normal": "straw_normal.png",
+      "orm": "straw_orm.png",
+      "tile_m": 4.0,
+      "note": "dry matted grass, straw"
+    },
+    "mud": {
+      "albedo": "mud_albedo.png",
+      "normal": "mud_normal.png",
+      "orm": "mud_orm.png",
+      "tile_m": 3.0,
+      "note": "wet dark soil with glossy films and small stones"
+    },
+    "sand": {
+      "albedo": "sand_albedo.png",
+      "normal": "sand_normal.png",
+      "orm": "sand_orm.png",
+      "tile_m": 4.0,
+      "note": "silt and sand with soft ripples (river beach)"
+    },
+    "rock": {
+      "albedo": "rock_albedo.png",
+      "normal": "rock_normal.png",
+      "orm": "rock_orm.png",
+      "tile_m": 8.0,
+      "note": "cold grey layered rock for steep slopes"
+    },
+    "ash": {
+      "albedo": "ash_albedo.png",
+      "normal": "ash_normal.png",
+      "orm": "ash_orm.png",
+      "tile_m": 4.0,
+      "note": "scorched earth and ash for craters"
+    }
+  },
+  "water": {
+    "normal_large": {
+      "file": "water_normal_large.png",
+      "tile_m": 24.0,
+      "note": "broad slow swell, for the first water normal scroll"
+    },
+    "normal_small": {
+      "file": "water_normal_small.png",
+      "tile_m": 5.0,
+      "note": "fine ripples, for the second scroll"
+    },
+    "foam": {
+      "file": "water_foam.png",
+      "tile_m": 6.0,
+      "note": "grey foam mask (all channels equal), white = foam"
+    }
+  }
+}

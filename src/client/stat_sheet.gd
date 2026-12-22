@@ -74,9 +74,11 @@ func _ready() -> void:
 
 func refresh(p: Player) -> void:
 	Modal.clear(_stats)
+	var innate := _innate_stats()
 	for def: StatDef in Content.stats.values():
 		var v := float(p.stats.get(def.id, def.default_value))
-		var changed := not is_equal_approx(v, def.default_value)
+		# What every character gets from the game (the movement skills) is not a change.
+		var changed := not is_equal_approx(v, def.default_value + float(innate.get(def.id, 0.0)))
 		var line := HBoxContainer.new()
 		line.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		var name_label := HudStyle.label(16, 400, Color.WHITE if changed else UiTheme.TEXT_DIM)
@@ -103,21 +105,30 @@ func refresh(p: Player) -> void:
 		_abilities.add_child(_entry(_ability_icon(def, AbilityBinds.key_text(id)), text))
 
 	Modal.clear(_items)
-	if p.items.is_empty():
+	var shown := Content.visible_items(p.items)
+	if shown.is_empty():
 		var none := HudStyle.label(16, 400, UiTheme.TEXT_DIM)
 		none.text = tr("SHEET_NO_ITEMS")
 		_items.add_child(none)
-	for item_id: String in p.items:
-		var def: ItemDef = Content.items.get(item_id)
-		if def == null:
-			continue
-		var stacks := int(p.items[item_id])
+	for item_id: String in shown:
+		var def: ItemDef = Content.items[item_id]
+		var stacks := int(shown[item_id])
 		var color := Content.rarity_color(def.rarity)
 		var title := "[b][color=#%s]%s[/color][/b]" % [color.to_html(false), Describe.label(def.name_key, def.id).to_upper()]
 		if stacks > 1:
 			title += "  [color=#ffffffb3]×%d[/color]" % stacks
 		var body := Describe.item(def, stacks).replace("[i]", "[i][color=#ffffff80]").replace("[/i]", "[/color][/i]")
 		_items.add_child(_entry(HudWidgets.ItemIcon.new(def, 1), title + "\n" + body))
+
+
+## Stat id -> what the innate items (ItemDef.innate) add to it.
+func _innate_stats() -> Dictionary:
+	var out: Dictionary = {}
+	for item_id: String in Content.innate_items():
+		var def: ItemDef = Content.items[item_id]
+		for stat_id: String in def.stats:
+			out[stat_id] = float(out.get(stat_id, 0.0)) + float(def.stats[stat_id])
+	return out
 
 
 ## An icon on the left, text on the right.
