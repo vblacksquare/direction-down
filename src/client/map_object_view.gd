@@ -1,11 +1,12 @@
 class_name MapObjectView
 ## The node of a map object: its model in the definition's colours, its price above it, and how it opens.
 
-const NEON_ENERGY := 3.0
+const NEON_ENERGY := 1.8
+const BURST_ENERGY := 5.0
 const IRON := Color(0.035, 0.035, 0.05)
-## Seconds: the crouch before it opens, the lid swinging, the light dying.
-const WINDUP := 0.1
-const SWING := 0.45
+## Seconds: the shudder before it opens, the lid falling open, the light dying.
+const WINDUP := 0.18
+const SWING := 0.75
 const FADE := 1.1
 
 
@@ -80,7 +81,7 @@ static func set_used(node: Node3D, def: MapObjectDef) -> void:
 		lid.quaternion = _turned(def, 1.0)
 
 
-## Used right now: it crouches, the lid flies open, light and sparks (or coins) burst out, the light dies.
+## Used right now: the stone shudders, the heavy lid falls open, light and sparks burst out, the light dies.
 static func open(node: Node3D, def: MapObjectDef) -> void:
 	var model := node.get_node_or_null("Model") as Node3D
 	if def.remove_on_use or model == null or not node.is_inside_tree():
@@ -94,10 +95,10 @@ static func open(node: Node3D, def: MapObjectDef) -> void:
 	for mi in _meshes(node):
 		_set_neon(mi, neon)
 	var full := Vector3.ONE * def.scale
-	var squash := model.create_tween()
-	squash.tween_property(model, "scale", full * Vector3(1.1, 0.8, 1.1), WINDUP).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_QUAD)
-	squash.tween_property(model, "scale", full * Vector3(0.92, 1.16, 0.92), 0.1).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_QUAD)
-	squash.tween_property(model, "scale", full, 0.5).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_ELASTIC)
+	var shudder := model.create_tween()
+	for k in 3:
+		shudder.tween_property(model, "scale", full * Vector3(1.025, 0.965, 1.025), WINDUP / 6.0)
+		shudder.tween_property(model, "scale", full, WINDUP / 6.0)
 	var lid := model.get_node_or_null("Lid") as Node3D
 	if lid:
 		var from := lid.position
@@ -106,17 +107,17 @@ static func open(node: Node3D, def: MapObjectDef) -> void:
 		swing.tween_method(func(t: float) -> void:
 			lid.quaternion = _turned(def, t)
 			# A lid that comes off hops over the rim on its way.
-			var hop := sin(clampf(t, 0.0, 1.0) * PI) * 0.45 if def.lid_move != Vector3.ZERO else 0.0
+			var hop := sin(clampf(t, 0.0, 1.0) * PI) * 0.12 if def.lid_move != Vector3.ZERO else 0.0
 			lid.position = from + def.lid_move * t + Vector3(0.0, hop, 0.0),
-			0.0, 1.0, SWING).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_BACK)
+			0.0, 1.0, SWING).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_BOUNCE)
 	var fade := node.create_tween()
 	fade.tween_interval(WINDUP)
 	fade.tween_callback(func() -> void:
-		Fx.treasure(node, Vector3(0.0, 0.55 * def.scale, 0.0), color, def.gold > 0.0, EffectLoad.shine([node.global_position])))
-	fade.tween_method(func(e: float) -> void: neon.set_shader_parameter("emission_energy", e), NEON_ENERGY, 7.0, 0.12)
+		Fx.treasure(node, Vector3(0.0, 0.55 * def.scale, 0.0), color, EffectLoad.shine([node.global_position])))
+	fade.tween_method(func(e: float) -> void: neon.set_shader_parameter("emission_energy", e), NEON_ENERGY, BURST_ENERGY, 0.15)
 	fade.tween_method(func(t: float) -> void:
-		neon.set_shader_parameter("emission_energy", 7.0 * (1.0 - t))
-		neon.set_shader_parameter("albedo", color.lerp(def.color.darkened(0.6), t)), 0.0, 1.0, FADE)
+		neon.set_shader_parameter("emission_energy", BURST_ENERGY * (1.0 - t))
+		neon.set_shader_parameter("albedo", color.lerp(def.color.darkened(0.35), t)), 0.0, 1.0, FADE)
 	fade.tween_callback(func() -> void:
 		for mi in _meshes(node):
 			_set_neon(mi, _spent(def)))
@@ -134,25 +135,27 @@ static func _glow_color(def: MapObjectDef) -> Color:
 
 ## What glowed, once it is used: the lining, a deep tone of the body.
 static func _spent(def: MapObjectDef) -> Material:
-	return Palette.lacquer(def.color.darkened(0.6), 1.0)
+	return Palette.vessel(def.color.darkened(0.35), 1.0, 0.0)
 
 
 static func _turned(def: MapObjectDef, t: float) -> Quaternion:
 	return Quaternion.from_euler(def.lid_turn * (PI / 180.0) * t)
 
 
-## The mesh with an ink outline and, by the names of its surfaces, the paint of the definition.
+## The mesh and, by the names of its surfaces, the stone of the definition. No ink outline: it belongs to the world, not
+## to those who walk in it.
 static func _dress(mi: MeshInstance3D, mesh: Mesh, def: MapObjectDef, neon: Material, height: float) -> void:
-	mi.mesh = Models.with_outline_normals(mesh)
-	mi.material_overlay = Palette.outline(true)
+	mi.mesh = mesh
+	# The lid is up in the air once open: nothing grows on it.
+	var moss := 0.0 if mi.name == "Lid" else 1.0
 	for i in mi.mesh.get_surface_count():
 		match _surface(mi, i):
 			"body":
-				mi.set_surface_override_material(i, Palette.lacquer(def.color, height))
+				mi.set_surface_override_material(i, Palette.vessel(def.color, height, moss))
 			"plate":
-				mi.set_surface_override_material(i, Palette.lacquer(def.trim, height, 1.0))
+				mi.set_surface_override_material(i, Palette.vessel(def.trim, height, moss))
 			"iron":
-				mi.set_surface_override_material(i, Palette.lacquer(IRON, height, 0.5))
+				mi.set_surface_override_material(i, Palette.vessel(IRON, height, 0.0))
 			"neon":
 				mi.set_surface_override_material(i, neon)
 

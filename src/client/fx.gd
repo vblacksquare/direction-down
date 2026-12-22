@@ -200,9 +200,9 @@ static func ability(parent: Node3D, pos: Vector3, color: Color, shine: float = 1
 	tw.tween_callback(mi.queue_free)
 
 
-## A container flying open: a flash that lights the ground, a short beam, and coins (or sparks of its colour)
+## A container falling open: a flash that lights the ground, a short beam, and splinters of light of its colour
 ## thrown up. parent: the container's node.
-static func treasure(parent: Node3D, pos: Vector3, color: Color, coins: bool, shine: float = 1.0) -> void:
+static func treasure(parent: Node3D, pos: Vector3, color: Color, shine: float = 1.0) -> void:
 	var lamp := OmniLight3D.new()
 	lamp.light_color = color
 	lamp.omni_range = 5.0
@@ -240,20 +240,11 @@ static func treasure(parent: Node3D, pos: Vector3, color: Color, coins: bool, sh
 	p.emitting = false
 	p.one_shot = true
 	p.explosiveness = 0.85
-	p.amount = Graphics.particles(18 if coins else 14)
+	p.amount = Graphics.particles(16)
 	p.lifetime = 0.9
-	if coins:
-		var coin := CylinderMesh.new()
-		coin.top_radius = 0.06
-		coin.bottom_radius = 0.06
-		coin.height = 0.02
-		coin.radial_segments = 8
-		coin.rings = 1
-		p.mesh = coin
-	else:
-		var spark := BoxMesh.new()
-		spark.size = Vector3(0.05, 0.05, 0.05)
-		p.mesh = spark
+	var splinter := BoxMesh.new()
+	splinter.size = Vector3(0.025, 0.12, 0.025)
+	p.mesh = splinter
 	p.material_override = Palette.glow(EffectLoad.dim(color, shine), 1.6)
 	p.particle_flag_rotate_y = true
 	p.direction = Vector3.UP

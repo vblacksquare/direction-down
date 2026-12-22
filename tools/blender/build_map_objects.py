@@ -1,11 +1,12 @@
-"""Builds the containers of the base game (barrel, crate, chest) and exports them as .glb: the body and, as a mesh
+"""Builds the containers of the base game (barrel, crate, chest) in the forms of the ancients' towers: a wide pale
+plinth, a dark shaft that narrows upwards, a pale cornice, light only in the slots, and exports them as .glb: the body and, as a mesh
 node of its own called "lid" with its origin on the hinge, the part that opens (src/client/map_object_view.gd).
 
     /Applications/Blender.app/Contents/MacOS/Blender --background --factory-startup \
         --python tools/blender/build_map_objects.py -- --out mods/core/models
 
-Materials by meaning, painted by the game (lacquer.gdshader): "body", "plate" (clamps, hoops, edges), "iron" (dark
-parts), "neon" (light). Every edge is bevelled, and the vertex colours say where the paint is worn: red = 1 - edge,
+Materials by meaning, painted by the game (vessel.gdshader): "body", "plate" (plinths, cornices), "iron" (dark
+insides), "neon" (light). Every edge is bevelled, and the vertex colours say where the paint is worn: red = 1 - edge,
 green = ambient occlusion.
 """
 
@@ -20,7 +21,7 @@ from mathutils import Vector
 sys.path.append(os.path.dirname(os.path.abspath(__file__)))
 import build_models as bm  # noqa: E402
 
-BEVEL = 0.014  # width of the worn edges, metres
+BEVEL = 0.016  # width of the worn edges, metres
 
 
 class Prop(bm.Model):
@@ -31,7 +32,7 @@ class Prop(bm.Model):
         self.edge = self.bm.faces.layers.int.new("edge")
         self.ao = 1.0
         self.ao_distance = 0.16
-        self.sharp_angle = 30.0
+        self.sharp_angle = 12.0
 
     def _tag(self, verts, mat):
         super()._tag(verts, mat)
@@ -61,120 +62,83 @@ class Prop(bm.Model):
         self.band([[(r * math.cos(a), r * math.sin(a), z) for a in (2 * math.pi * (k + 0.5) / segments for k in range(segments))]
                    for r, z in profile], mat)
 
-    def rim(self, storeys, chamfer, mat):
-        """A rectangular band with cut corners through (size x, size y, z)."""
-        rings = []
-        for sx, sy, z in storeys:
-            x, y, c = sx / 2, sy / 2, chamfer
-            rings.append([(px, py, z) for px, py in ((x, -y + c), (x, y - c), (x - c, y), (-x + c, y), (-x, y - c), (-x, -y + c),
-                                                     (-x + c, -y), (x - c, -y))])
-        self.band(rings, mat)
-
-    def stud(self, loc, r=0.032, mat="plate"):
-        self.blob((r, r, r), loc, mat=mat, detail=1)
-
-
-def shifted(outline, dy, dz):
-    return [(y - dy, z - dz) for y, z in outline]
-
 
 def chest():
-    """A fat treasure chest: flared lacquered hull, arched lid, broad polished clamps, a big glowing lock."""
+    """A reliquary: a small sarcophagus of dark stone, its hipped lid crowned by two broken horns round a shard."""
     m = Prop("chest")
-    m.block([(1.12, 0.72, 0.06), (1.28, 0.86, 0.5), (1.1, 0.68, 0.5), (1.02, 0.6, 0.16)], 0.06)
-    m.block([(1.2, 0.8, 0.0), (1.22, 0.82, 0.1), (1.14, 0.74, 0.14)], 0.08, mat="plate")
-    m.rim([(1.24, 0.82, 0.43), (1.34, 0.92, 0.45), (1.34, 0.92, 0.52), (1.1, 0.68, 0.52)], 0.08, "plate")
-    m.blob((0.46, 0.25, 0.17), (0, 0, 0.25), mat=bm.NEON, detail=2)  # what lies inside
+    m.block([(1.12, 0.7, 0.1), (0.98, 0.58, 0.5), (0.84, 0.44, 0.5), (0.84, 0.44, 0.2)], 0.09)
+    m.block([(1.3, 0.88, 0.0), (1.3, 0.88, 0.08), (1.2, 0.78, 0.13)], 0.11, mat="plate")
+    m.block([(0.82, 0.42, 0.2), (0.82, 0.42, 0.24)], 0.08, mat=bm.NEON)  # what lies inside
     for side in (-1, 1):
-        x = 0.38 * side
-        m.bar([(0.34, 0.08), (0.42, 0.08), (0.485, 0.46), (0.4, 0.46)], x - 0.1, x + 0.1, mat="plate")
-        m.bar([(-0.42, 0.08), (-0.34, 0.08), (-0.4, 0.46), (-0.485, 0.46)], x - 0.1, x + 0.1, mat="plate")
-        for z, y in ((0.17, 0.435), (0.38, 0.475)):
-            m.stud((x, y, z))
-        # a ring to carry it by
-        m.limb((0.6 * side, 0, 0.36), (0.7 * side, 0, 0.36), 0.05, 0.05, mat="plate", segments=6)
-        for k in range(6):
-            a, b = math.pi * k / 6, math.pi * (k + 1) / 6
-            m.limb((0.69 * side, -0.15 * math.cos(a), 0.34 - 0.15 * math.sin(a)), (0.69 * side, -0.15 * math.cos(b), 0.34 - 0.15 * math.sin(b)),
-                   0.025, 0.025, mat="iron", segments=5)
+        x = 0.33 * side
+        for front in (-1, 1):  # buttresses, as on the towers
+            outline = [(0.3, 0.11), (0.42, 0.11), (0.335, 0.48), (0.25, 0.48)]
+            if front < 0:
+                outline = [(-y, z) for y, z in reversed(outline)]
+            m.bar(outline, x - 0.075, x + 0.075, mat="plate")
+        end = [(0.52 * side, 0.12), (0.62 * side, 0.12), (0.52 * side, 0.48), (0.44 * side, 0.48)]
+        rings = [[m.bm.verts.new((px, y, z)) for px, z in (end if side > 0 else reversed(end))] for y in (0.09, -0.09)]
+        m._skin_rings(rings, "plate")
+    m.box((0.05, 0.03, 0.24), (0, 0.327, 0.31), rot=(9, 0, 0), mat=bm.NEON)
 
-    hinge = (0.0, -0.44, 0.53)
+    hinge = (0.0, -0.36, 0.5)
+    y0 = -hinge[1]
     lid = Prop("lid")
-
-    def arch(grow, z0=0.54):
-        pts = [(0.43 + grow, z0), (0.43 + grow, 0.66), (0.35 + grow * 0.8, 0.8 + grow * 0.6), (0.2 + grow * 0.4, 0.9 + grow),
-               (0.0, 0.94 + grow)]
-        full = pts + [(-y, z) for y, z in reversed(pts[:-1])]
-        return shifted(full, hinge[1], hinge[2])
-
-    lid.block([(1.2, 0.8, 0.0), (1.2, 0.8, 0.035)], 0.06, mat=bm.NEON, centre=(0.0, -hinge[1]))
-    lid.bar(arch(0.0), -0.6, 0.6)
-    for side in (-1, 1):
-        x = 0.38 * side
-        lid.bar(arch(0.05), x - 0.1, x + 0.1, mat="plate")
-        lid.bar(arch(0.035), 0.6 * side - 0.05, 0.6 * side + 0.05, mat="plate")
-        for y, z in ((0.49, 0.61), (0.3, 0.92), (0.0, 1.0)):
-            lid.stud((x, y - hinge[1], z - hinge[2]))
-    lid.bar(shifted([(0.4, 0.4), (0.5, 0.36), (0.53, 0.44), (0.53, 0.68), (0.48, 0.76), (0.4, 0.76)], *hinge[1:]), -0.15, 0.15, mat="plate")
-    lid.cone(0.1, 0.1, 0.05, (0, 0.535 - hinge[1], 0.57 - hinge[2]), rot=(90, 0, 0), mat="iron", segments=6)
-    lid.cone(0.075, 0.05, 0.05, (0, 0.565 - hinge[1], 0.57 - hinge[2]), rot=(-90, 0, 0), mat=bm.NEON, segments=6)
+    lid.block([(1.06, 0.66, 0.03), (1.18, 0.78, 0.08), (1.18, 0.78, 0.15), (1.08, 0.68, 0.17)], 0.1, mat="plate", centre=(0, y0))
+    lid.block([(0.96, 0.56, 0.0), (0.96, 0.56, 0.05)], 0.08, mat=bm.NEON, centre=(0, y0))
+    lid.block([(1.02, 0.62, 0.16), (0.8, 0.34, 0.33), (0.7, 0.26, 0.35)], 0.08, centre=(0, y0))
+    for side, tall in ((-1, 0.62), (1, 0.53)):  # one horn is broken shorter
+        lid.limb((0.26 * side, y0, 0.31), (0.23 * side, y0, 0.47), 0.1, 0.075, mat="plate")
+        lid.limb((0.23 * side, y0, 0.45), (0.13 * side, y0, tall), 0.075, 0.03, mat="plate")
+    lid.cone(0.07, 0.0, 0.17, (0, y0, 0.52), mat=bm.NEON, segments=4)
+    lid.cone(0.0, 0.07, 0.09, (0, y0, 0.39), mat=bm.NEON, segments=4)
     return m, lid, hinge
 
 
 def barrel():
-    """A round-bellied keg of twelve staves under two broad hoops, a belt of light round its middle."""
+    """An eight-sided urn between a pale foot and collar, a slot of light in every other side."""
     m = Prop("barrel")
-    m.lathe([(0.33, 0.03), (0.42, 0.26), (0.45, 0.5), (0.42, 0.74), (0.35, 0.95), (0.28, 0.95), (0.3, 0.6)], segments=12)
-    m.lathe([(0.36, 0.0), (0.38, 0.02), (0.38, 0.08), (0.34, 0.1)], segments=12, mat="plate")
-    for lo, hi, r0, r1 in ((0.17, 0.29, 0.41, 0.45), (0.71, 0.83, 0.45, 0.41)):
-        m.hoop([(r0, lo), (r1, hi), (r1 - 0.05, hi), (r0 - 0.05, lo)], "plate")
-        for k in range(6):
-            a = 2 * math.pi * k / 6
-            r = (r0 + r1) / 2
-            m.stud((r * math.cos(a), r * math.sin(a), (lo + hi) / 2), 0.028)
-    m.hoop([(0.455, 0.46), (0.462, 0.5), (0.455, 0.54), (0.43, 0.54), (0.43, 0.46)], bm.NEON)
-    m.blob((0.27, 0.27, 0.16), (0, 0, 0.7), mat=bm.NEON, detail=2)
+    m.lathe([(0.3, 0.07), (0.42, 0.4), (0.4, 0.56), (0.3, 0.84), (0.22, 0.84), (0.24, 0.5)])
+    m.lathe([(0.4, 0.0), (0.4, 0.07), (0.32, 0.12)], mat="plate")
+    m.hoop([(0.352, 0.74), (0.385, 0.77), (0.375, 0.85), (0.29, 0.86), (0.29, 0.74)], "plate", segments=8)
+    for k in range(4):
+        a = math.pi / 2 * k
+        m.box((0.05, 0.03, 0.2) if k % 2 == 0 else (0.03, 0.05, 0.2), (0.378 * math.sin(a), 0.378 * math.cos(a), 0.47), mat=bm.NEON)
+    m.lathe([(0.21, 0.52), (0.21, 0.56)], mat=bm.NEON)
 
-    hinge = (0.0, 0.0, 0.95)
+    hinge = (0.0, 0.0, 0.86)
     lid = Prop("lid")
-    lid.lathe([(0.36, 0.0), (0.37, 0.05), (0.27, 0.09), (0.1, 0.11)], segments=12)
-    lid.hoop([(0.385, -0.02), (0.395, 0.06), (0.33, 0.075), (0.33, -0.01)], "plate")
-    lid.lathe([(0.11, 0.08), (0.12, 0.13), (0.08, 0.17), (0.05, 0.17)], segments=8, mat="plate")
+    lid.lathe([(0.32, 0.0), (0.36, 0.03), (0.35, 0.08), (0.29, 0.1)], mat="plate")
+    lid.lathe([(0.27, 0.09), (0.14, 0.2), (0.1, 0.21)])
+    lid.lathe([(0.08, 0.19), (0.1, 0.25), (0.05, 0.3)], segments=4, mat="plate")
     return m, lid, hinge
 
 
 def crate():
-    """A stout crate of thick planks in a metal frame, light in the gap under its lid."""
+    """A squat ark: ribbed dark walls between four pale corner piers, a slab for a lid with a slot of light in it."""
     m = Prop("crate")
-    for k in range(4):
-        u = -0.285 + 0.19 * k
-        d = 0.43 + 0.008 * ((k * 7) % 3)  # no two planks quite in line
-        for s in (-1, 1):
-            m.box((0.182, 0.07, 0.56), (u, s * (d - 0.02), 0.36))
-            m.box((0.07, 0.182, 0.56), (s * (d - 0.02), u, 0.36))
-    m.block([(0.8, 0.8, 0.05), (0.8, 0.8, 0.66), (0.68, 0.68, 0.66), (0.68, 0.68, 0.14)], 0.02, mat="iron")
-    m.rim([(0.96, 0.96, 0.0), (0.98, 0.98, 0.03), (0.98, 0.98, 0.12), (0.8, 0.8, 0.12), (0.8, 0.8, 0.0)], 0.05, "plate")
-    m.rim([(0.8, 0.8, 0.57), (0.98, 0.98, 0.57), (0.98, 0.98, 0.65), (0.7, 0.7, 0.67)], 0.05, "plate")
+    m.block([(0.84, 0.84, 0.08), (0.74, 0.74, 0.6), (0.58, 0.58, 0.6), (0.58, 0.58, 0.2)], 0.05)
+    m.block([(1.0, 1.0, 0.0), (1.0, 1.0, 0.07), (0.92, 0.92, 0.11)], 0.12, mat="plate")
     for x in (-1, 1):
         for y in (-1, 1):
-            m.block([(0.15, 0.15, 0.08), (0.15, 0.15, 0.62)], 0.03, mat="plate", centre=(0.43 * x, 0.43 * y))
-            for z in (0.2, 0.36, 0.5):
-                m.stud((0.43 * x, 0.51 * y, z), 0.024, "iron")
-    m.blob((0.3, 0.3, 0.17), (0, 0, 0.33), mat=bm.NEON, detail=2)
+            rings = []
+            for half, z, r in ((0.41, 0.09, 0.1), (0.36, 0.6, 0.075)):
+                rings.append([m.bm.verts.new((half * x + r * px, half * y + r * py, z)) for px, py in ((1, -1), (1, 1), (-1, 1), (-1, -1))])
+            m._skin_rings(rings, "plate")
+    for k in (-1, 0, 1):  # ribs, leaning with the wall
+        for s in (-1, 1):
+            m.box((0.09, 0.05, 0.46), (0.16 * k, s * 0.4, 0.35), rot=(5.5 * s, 0, 0))
+            m.box((0.05, 0.09, 0.46), (s * 0.4, 0.16 * k, 0.35), rot=(0, -5.5 * s, 0))
+    m.block([(0.56, 0.56, 0.2), (0.56, 0.56, 0.24)], 0.04, mat=bm.NEON)
 
-    hinge = (0.0, -0.46, 0.68)
-    lid = Prop("lid")
+    hinge = (0.0, -0.42, 0.6)
     y0 = -hinge[1]
-    lid.block([(0.84, 0.84, 0.0), (0.84, 0.84, 0.04)], 0.03, mat=bm.NEON, centre=(0.0, y0))
-    lid.block([(0.94, 0.94, 0.035), (0.96, 0.96, 0.08), (0.9, 0.9, 0.1)], 0.05, mat="iron", centre=(0.0, y0))
-    for k in range(4):
-        lid.box((0.21, 0.92, 0.08), (-0.33 + 0.22 * k, y0, 0.12 + 0.006 * ((k * 5) % 3)))
-    for y in (-0.3, 0.3):
-        lid.block([(1.0, 0.13, 0.03), (1.0, 0.13, 0.17), (0.94, 0.1, 0.19)], 0.02, mat="plate", centre=(0.0, y0 + y))
-        for x in (-0.33, -0.11, 0.11, 0.33):
-            lid.stud((x, y0 + y, 0.19), 0.026, "iron")
-    lid.bar(shifted([(0.45, 0.54), (0.53, 0.54), (0.53, 0.79), (0.45, 0.82)], *hinge[1:]), -0.1, 0.1, mat="plate")
-    lid.box((0.09, 0.03, 0.09), (0, 0.535 - hinge[1], 0.66 - hinge[2]), rot=(0, 45, 0), mat=bm.NEON)
+    lid = Prop("lid")
+    lid.block([(0.82, 0.82, 0.03), (0.94, 0.94, 0.07), (0.94, 0.94, 0.15), (0.84, 0.84, 0.18)], 0.1, mat="plate", centre=(0, y0))
+    lid.block([(0.72, 0.72, 0.0), (0.72, 0.72, 0.05)], 0.06, mat=bm.NEON, centre=(0, y0))
+    lid.block([(0.76, 0.76, 0.17), (0.58, 0.58, 0.26)], 0.08, centre=(0, y0))
+    lid.box((0.36, 0.05, 0.03), (0, y0, 0.262), mat=bm.NEON)
+    lid.box((0.05, 0.36, 0.03), (0, y0, 0.262), mat=bm.NEON)
     return m, lid, hinge
 
 

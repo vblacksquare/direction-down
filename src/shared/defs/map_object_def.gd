@@ -34,8 +34,8 @@ var remove_on_use := false
 var model := ""
 var scale := 1.0
 var color := Color(0.16, 0.17, 0.2)
-## Colour of the "plate" parts: clamps, hoops, edges.
-var trim := Color(0.62, 0.4, 0.14)
+## Colour of the "plate" parts: plinths, cornices.
+var trim := Color(0.43, 0.435, 0.43)
 ## How the node "lid" of the model lies once it is open, from where it was: turned by this (degrees) about its
 ## origin, and moved (metres).
 var lid_turn := Vector3(112.0, 0.0, 0.0)

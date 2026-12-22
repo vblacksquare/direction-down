@@ -24,7 +24,7 @@ static var _cache: Dictionary = {}
 
 const TOON := preload("res://src/client/toon.gdshader")
 const GHOST := preload("res://src/client/ghost.gdshader")
-const LACQUER := preload("res://src/client/lacquer.gdshader")
+const VESSEL := preload("res://src/client/vessel.gdshader")
 const BLADE := preload("res://src/client/blade.gdshader")
 const OUTLINE := preload("res://src/client/outline.gdshader")
 const HAIR := preload("res://src/client/hair.gdshader")
@@ -108,15 +108,16 @@ static func animated_outline() -> ShaderMaterial:
 	return m
 
 
-## Glossy hand-painted wood or metal (see lacquer.gdshader). height: of the model, metres.
-static func lacquer(color: Color, height: float, metal: float = 0.0) -> Material:
-	var key := "q%s%.2f%.1f" % [color.to_html(), height, metal]
+## The stone of the containers of the ancients (see vessel.gdshader). height: of the model, metres; moss: 0 for a part
+## that lies hidden, or moves.
+static func vessel(color: Color, height: float, moss: float = 1.0) -> Material:
+	var key := "q%s%.2f%.1f" % [color.to_html(), height, moss]
 	if not _cache.has(key):
 		var m := ShaderMaterial.new()
-		m.shader = LACQUER
+		m.shader = VESSEL
 		m.set_shader_parameter("albedo", color)
 		m.set_shader_parameter("height", height)
-		m.set_shader_parameter("metal", metal)
+		m.set_shader_parameter("moss", moss)
 		_cache[key] = m
 	return _cache[key]
 
