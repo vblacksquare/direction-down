@@ -159,9 +159,9 @@ never checked. Private repositories are not supported.
 | Call | Registers |
 | --- | --- |
 | `api.stat({...})` | Stat: `id`, `default`, `min`, `max`, `percent`, `unit`, `flag` |
-| `api.rarity({...})` | Rarity: `id`, `color`, `weight` (how often enemies get its items; chests have their own weights), `pickup_sound` |
-| `api.pack({...})` | Pack of cards: `id`, `weight` (its chance against the other packs in a chest, default 100; 0: never); its name is `PACK_<ID>` in `lang/ru.json`. Core has `base`, the cards that only raise stats (`mods/core/base_pack.gd`) |
-| `api.item({...})` | Item (a card): `id`, `pack` (id of the pack it belongs to; without one neither chests nor the director give it, which is right only for weapons and the like, made `hidden`), `rarity`, `stats` (value per copy), `values` (numbers of its behaviour), `enemy_allowed`, `chest_allowed`, `droppable` (see Passing items), `ability` (id of the ability it grants), `enemy_attacks` (attacks an enemy carrying it uses, see Bosses), `hidden`, `innate` (see Movement), `mounts`, `particles`, `particle_color` (see [Accessories](#accessories)) |
+| `api.rarity({...})` | Rarity: `id` (its name is `RARITY_<ID>` in `lang/ru.json`), `color`, `weight` (how often enemies get its items; chests have their own weights), `pickup_sound` |
+| `api.pack({...})` | Pack of cards: `id`, `weight` (its chance against the other packs in a chest, default 100; 0: never), `color` (its accent in the item browser); its name is `PACK_<ID>` in `lang/ru.json`, a description `PACK_<ID>_DESC` is optional. Core has `base`, the cards that only raise stats (`mods/core/base_pack.gd`), and `innate`, what characters start with (`mods/core/innate_pack.gd`). Every pack with items gets a page in the item browser (hook `items.page`) |
+| `api.item({...})` | Item (a card): `id`, `pack` (id of the pack it belongs to; without one neither chests nor the director give it, which is right only for the own items of elites and bosses, made `hidden`), `rarity`, `stats` (value per copy), `values` (numbers of its behaviour), `enemy_allowed`, `chest_allowed`, `droppable` (see Passing items), `ability` (id of the ability it grants), `enemy_attacks` (attacks an enemy carrying it uses, see Bosses), `hidden`, `innate` (see Movement), `mounts`, `particles`, `particle_color` (see [Accessories](#accessories)) |
 | `api.enemy({...})` | Enemy: `id`, `health`, `speed`, `damage`, `attack_range`, `attack_cooldown`, `radius`, `height`, `cost`, `gold`, `min_difficulty`, `weight`, `color`, `control_resist`, `model` (.glb; an animated one times the attack, see `tools/blender/ANIMATION.md`); ranged: `projectile`, `preferred_range`, `spread` (degrees); flying: `fly_height`; climbing walls of any height and over other enemies (a pressing horde piles up, riders move with what they stand on): `climbs`; leaping onto ledges and onto enemies in the way, then running over their backs: `jump_height` (metres); sounds: `attack_sound`, `death_sound`; how its body goes: `death`, `death_view`, see [Enemy deaths](#enemy-deaths); a boss: `boss`, see Bosses; its own mind: `behavior`, see [Enemy behaviour](#enemy-behaviour) |
 | `api.enemy_attack({...})` | Telegraphed attack of an enemy, see Bosses |
 | `api.attack_shape({...})` | A new shape for them: `id`, `outline`, `aim`, `strike`, `draw`, see Bosses |
@@ -517,7 +517,7 @@ api.item({"id": "skill_jump", "hidden": true, "innate": true, "stats": {"jump_he
 
 | Field | Meaning |
 | --- | --- |
-| `hidden` | Not shown as an item: not on the HUD's item strip, in the character sheet or as a pickup. Chests and enemies don't get it unless `chest_allowed` / `enemy_allowed` say so |
+| `hidden` | Not shown as an item: not on the HUD's item strip, among the items of the character sheet or as a pickup. One that is in a pack still shows in the item browser and under "Врождённые способности" in the sheet: put what your characters start with into the pack `innate`, with the rarity `innate`. Chests and enemies don't get it unless `chest_allowed` / `enemy_allowed` say so |
 | `innate` | Every character starts every run with one copy, besides its own starting items |
 
 To take a skill away from everyone, replace its item with one without the stat; to change it, edit the
@@ -1252,6 +1252,7 @@ mods.
 | `music.update` | `world` (null in the menu), `track, intensity` (0..1): both may be changed; every frame |
 | `profile.recorded` | `profile` (a copy), `run` (the record just credited): the local profile changed at a run's end or on leaving one |
 | `profile.page` | `screen, box, profile` (a copy): the statistics page; add your own Controls to `box` |
+| `items.page` | `screen, item` (its ItemDef), `known` (false: not found yet, don't give it away), `box`: the item browser shows an item; add your own Controls to `box` |
 | `projectile.draw` | `world` (the client's), `projectile` (its type), `thrown, owner, data, returning, age, dt, position, velocity` (the last two mutable): every frame of a drawn flight, looks only; to show what `projectile.fly` does on the server, register the same handler for both in a `both` mod |
 | `client.level_changed` | `world, stage, planet, data`: this client has built the next level (`world.level` is a new node): drop what you kept of the last one |
 | `level.atmosphere` | `level, air, seed, stage, planet, data`: the air and light of the level being built (`air`, mutable: LevelAtmosphere.DEFAULTS) |

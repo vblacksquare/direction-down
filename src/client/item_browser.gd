@@ -1,0 +1,319 @@
+class_name ItemBrowser
+extends Modal
+## The item browser: the packs on the left, the chosen pack's cards by rarity in the middle, the chosen card in
+## full on the right. Built from the content definitions, so packs, rarities and items of mods show up by
+## themselves; mods add to a card's page through "items.page". Items the local profile has not found yet are
+## silhouettes, as on the statistics page; what characters have from the start is always known.
+
+const PAGE_WIDTH := 1060.0
+const PACKS_WIDTH := 236.0
+const DETAILS_WIDTH := 296.0
+const GAP := 22
+## Side of the picture on the card's own page.
+const PICTURE := 128.0
+
+var _found: Array = []
+var _pack := ""
+var _item := ""
+var _pack_cards: Dictionary = {}  # pack id -> PackCard
+var _item_cards: Dictionary = {}  # item id -> ItemCard, of the pack shown
+var _cards: VBoxContainer
+var _cards_scroll: ScrollContainer
+var _details: VBoxContainer
+var _details_scroll: ScrollContainer
+
+
+func _ready() -> void:
+	build("ITEMS_TITLE", PAGE_WIDTH, false)
+	add_button("ITEMS_BACK", queue_free)
+	_found = Profile.snapshot().items_found
+	var row := HBoxContainer.new()
+	row.name = "Columns"
+	row.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	row.add_theme_constant_override("separation", GAP)
+	body.add_child(row)
+	var packs := _column(row, "Packs", PACKS_WIDTH, 10)
+	_cards = _column(row, "Cards", 0.0, 10)
+	_cards_scroll = _cards.get_parent()
+	_details = _column(row, "Details", DETAILS_WIDTH, 8)
+	_details_scroll = _details.get_parent()
+	for pack: PackDef in Content.packs.values():
+		var items := items_of(pack.id)
+		if items.is_empty():
+			continue
+		var card := PackCard.new(pack, items, items.filter(is_known))
+		card.pressed.connect(show_pack.bind(pack.id))
+		_pack_cards[pack.id] = card
+		packs.add_child(card)
+	if not _pack_cards.is_empty():
+		show_pack(_pack_cards.keys()[0])
+		(_pack_cards[_pack] as Button).grab_focus.call_deferred()
+
+
+## The cards of a pack the player may see, the rarities in the order they were registered in.
+static func items_of(pack_id: String) -> Array:
+	var out: Array = []
+	for rarity: String in Content.rarities:
+		out.append_array(Content.items_of_rarity(rarity).filter(func(d: ItemDef) -> bool: return d.pack == pack_id))
+	return out
+
+
+func is_known(def: ItemDef) -> bool:
+	return def.hidden or def.innate or def.id in _found
+
+
+func show_pack(id: String) -> void:
+	_pack = id
+	for other: String in _pack_cards:
+		(_pack_cards[other] as PackCard).set_chosen(other == id)
+	Modal.clear(_cards)
+	_item_cards.clear()
+	_cards_scroll.scroll_vertical = 0
+	var pack: PackDef = Content.packs[id]
+	_cards.add_child(_wrapped(UiTheme.heading(Describe.label(pack.name_key, id), 32)))
+	var about := tr(pack.desc_key)
+	if about != pack.desc_key:
+		_cards.add_child(_text(about))
+	var flow: HFlowContainer
+	var rarity := ""
+	var items := items_of(id)
+	for def: ItemDef in items:
+		if flow == null or def.rarity != rarity:
+			rarity = def.rarity
+			_cards.add_child(_rarity_heading(rarity, items))
+			flow = HFlowContainer.new()
+			flow.add_theme_constant_override("h_separation", 10)
+			flow.add_theme_constant_override("v_separation", 10)
+			_cards.add_child(flow)
+		var card := ItemCard.new(def, is_known(def))
+		card.pressed.connect(show_item.bind(def.id))
+		card.focus_entered.connect(show_item.bind(def.id))
+		_item_cards[def.id] = card
+		flow.add_child(card)
+	# A known card first: the page opens on something to read.
+	var known := items.filter(is_known)
+	show_item(((known if not known.is_empty() else items)[0] as ItemDef).id)
+
+
+func show_item(id: String) -> void:
+	_item = id
+	for other: String in _item_cards:
+		(_item_cards[other] as ItemCard).set_chosen(other == id)
+	Modal.clear(_details)
+	_details_scroll.scroll_vertical = 0
+	var def: ItemDef = Content.items[id]
+	var known := is_known(def)
+	var color := Content.rarity_color(def.rarity)
+	var picture := CenterContainer.new()
+	picture.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	picture.add_child(_icon(def, known, PICTURE))
+	_details.add_child(picture)
+	_details.add_child(_wrapped(UiTheme.heading(Describe.label(def.name_key, id) if known else tr("ITEMS_UNKNOWN"), 34)))
+	var kind := HudStyle.label(15, 600, color)
+	kind.text = "%s · %s" % [Content.rarity_name(def.rarity), Content.pack_name(def)]
+	_details.add_child(_wrapped(kind))
+	var rule := UiTheme.rule()
+	rule.color = Color(color, 0.7)
+	_details.add_child(rule)
+	if known:
+		var ability: AbilityDef = Content.abilities.get(def.ability)
+		if ability:
+			_details.add_child(_text(Describe.ability(ability, 1), UiTheme.TEXT_DIM))
+		_details.add_child(_rich(Describe.item(def, 1)))
+	else:
+		_details.add_child(_text(tr("ITEMS_UNKNOWN_DESC")))
+	for line in sources(def):
+		_details.add_child(_text(line, UiTheme.TEXT_DIM))
+	Hooks.emit("items.page", {"screen": self, "item": def, "known": known, "box": _details})
+
+
+## Where the item comes from, a line for each way.
+static func sources(def: ItemDef) -> PackedStringArray:
+	var out: PackedStringArray = []
+	if def.innate:
+		out.append(Describe.t("ITEMS_FROM_EVERYONE"))
+	else:
+		var names: PackedStringArray = []
+		for c: CharacterDef in Content.characters.values():
+			if c.items.has(def.id):
+				names.append(Describe.label(c.name_key, c.id))
+		if not names.is_empty():
+			out.append(Describe.t("ITEMS_FROM_CHARACTERS").format([", ".join(names)]))
+	if def.chest_allowed and chance(def.pack) > 0.0:
+		out.append(Describe.t("ITEMS_FROM_CHESTS"))
+	if def.enemy_allowed:
+		out.append(Describe.t("ITEMS_FROM_ENEMIES"))
+	return out
+
+
+## How often a chest gives an item of this pack, percent.
+static func chance(pack_id: String) -> float:
+	var weights := Content.pack_weights()
+	var total := 0.0
+	for id: String in weights:
+		total += weights[id]
+	return 100.0 * float(weights.get(pack_id, 0.0)) / total if total > 0.0 else 0.0
+
+
+static func _icon(def: ItemDef, known: bool, side: float) -> HudWidgets.ItemIcon:
+	return HudWidgets.ItemIcon.new(def, 1, side) if known else ProfileScreen.Silhouette.new(def, side)
+
+
+## A scrolling column of the page; `width` 0 takes what the others leave.
+func _column(parent: Control, id: String, width: float, separation: int) -> VBoxContainer:
+	var scroll := ScrollContainer.new()
+	scroll.name = id
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	scroll.follow_focus = true
+	scroll.custom_minimum_size = Vector2(width, 0)
+	if width == 0.0:
+		scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	parent.add_child(scroll)
+	var box := VBoxContainer.new()
+	box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	box.add_theme_constant_override("separation", separation)
+	scroll.add_child(box)
+	return box
+
+
+func _rarity_heading(rarity: String, items: Array) -> Label:
+	var of_it := items.filter(func(d: ItemDef) -> bool: return d.rarity == rarity)
+	var label := HudStyle.caption(22, Content.rarity_color(rarity))
+	label.text = "%s  %d/%d" % [Content.rarity_name(rarity).to_upper(), of_it.filter(is_known).size(), of_it.size()]
+	return label
+
+
+func _text(text: String, color: Color = UiTheme.TEXT) -> Label:
+	var label := HudStyle.label(16, 400, color)
+	label.text = text
+	return _wrapped(label)
+
+
+func _wrapped(label: Label) -> Label:
+	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	return label
+
+
+func _rich(bbcode: String) -> RichTextLabel:
+	var text := RichTextLabel.new()
+	text.bbcode_enabled = true
+	text.fit_content = true
+	text.scroll_active = false
+	text.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	text.add_theme_font_size_override("normal_font_size", 17)
+	text.add_theme_font_size_override("italics_font_size", 16)
+	text.add_theme_constant_override("line_separation", 3)
+	text.text = bbcode.replace("[i]", "\n[i][color=#ffffff80]").replace("[/i]", "[/color][/i]").strip_edges()
+	return text
+
+
+## A pack: its name, how much of it is found and its chance, over three of its cards held like a hand.
+class PackCard:
+	extends Button
+
+	const HEIGHT := 172.0
+	const FAN := 58.0
+
+	var pack: PackDef
+	var _chosen := false
+
+	func _init(p_pack: PackDef, items: Array, known: Array) -> void:
+		pack = p_pack
+		UiTheme.card(self)
+		custom_minimum_size = Vector2(0, HEIGHT)
+		# The rarest known ones: the last in the pack's order. Silhouettes fill the hand up.
+		var hand: Array = known.slice(-3)
+		for def: ItemDef in items:
+			if hand.size() < 3 and def not in hand:
+				hand.push_front(def)
+		for i in hand.size():
+			var at := i - (hand.size() - 1) * 0.5
+			var icon := ItemBrowser._icon(hand[i], hand[i] in known, FAN)
+			icon.pivot_offset = Vector2(FAN * 0.5, FAN * 1.6)
+			icon.rotation = at * 0.2
+			icon.position = Vector2(PACKS_WIDTH * 0.5 - FAN * 0.5 + at * 40.0, 13.0)
+			add_child(icon)
+		var box := VBoxContainer.new()
+		box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		box.add_theme_constant_override("separation", -1)
+		box.alignment = BoxContainer.ALIGNMENT_END
+		add_child(box)
+		box.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		box.offset_left = 18.0
+		box.offset_right = -12.0
+		box.offset_bottom = -12.0
+		var title := HudStyle.caption(23, pack.color)
+		title.text = Describe.label(pack.name_key, pack.id).to_upper()
+		title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		title.max_lines_visible = 2
+		title.add_theme_constant_override("line_spacing", -8)
+		title.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+		box.add_child(title)
+		var count := HudStyle.label(14, 400, HudStyle.DIM)
+		var all_given := items.all(func(d: ItemDef) -> bool: return d.hidden or d.innate)
+		count.text = Describe.t("ITEMS_COUNT").format([items.size()]) if all_given \
+			else Describe.t("ITEMS_FOUND").format([known.size(), items.size()])
+		box.add_child(count)
+		var odds := HudStyle.label(14, 400, HudStyle.DIM)
+		var share := ItemBrowser.chance(pack.id)
+		odds.text = Describe.t("ITEMS_PACK_CHANCE").format([Describe.number(snappedf(share, 0.1))]) if share > 0.0 \
+			else Describe.t("ITEMS_PACK_NEVER")
+		box.add_child(odds)
+
+	func set_chosen(on: bool) -> void:
+		_chosen = on
+		queue_redraw()
+
+	func _draw() -> void:
+		if _chosen:
+			Ink.paint_slab(get_canvas_item(), Rect2(0, 10, 6, size.y - 20), pack.color, Vector2.ZERO, 1.5, 2)
+
+
+## A card of the grid: the picture over its name. Rises a little under the mouse.
+class ItemCard:
+	extends Button
+
+	const SIZE := Vector2(104, 126)
+	const SIDE := 72.0
+	const RISE := 1.06
+
+	var _color: Color
+	var _chosen := false
+	var _tween: Tween
+
+	func _init(def: ItemDef, known: bool) -> void:
+		UiTheme.card(self)
+		custom_minimum_size = SIZE
+		pivot_offset = SIZE * 0.5
+		_color = Content.rarity_color(def.rarity)
+		var icon := ItemBrowser._icon(def, known, SIDE)
+		icon.position = Vector2((SIZE.x - SIDE) * 0.5, 9.0)
+		add_child(icon)
+		var title := HudStyle.label(14, 600, Ink.BONE if known else HudStyle.DIM)
+		title.text = Describe.label(def.name_key, def.id) if known else "?"
+		title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		title.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		title.max_lines_visible = 2
+		title.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+		title.add_theme_constant_override("line_spacing", -2)
+		title.position = Vector2(5, 84)
+		title.size = Vector2(SIZE.x - 10, 38)
+		add_child(title)
+		mouse_entered.connect(_rise.bind(RISE))
+		mouse_exited.connect(_rise.bind(1.0))
+
+	func set_chosen(on: bool) -> void:
+		_chosen = on
+		queue_redraw()
+
+	func _rise(to: float) -> void:
+		z_index = 1 if to > 1.0 else 0
+		if _tween:
+			_tween.kill()
+		_tween = create_tween()
+		_tween.tween_property(self, "scale", Vector2(to, to), 0.12).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_CUBIC)
+
+	func _draw() -> void:
+		if _chosen:
+			Ink.paint_stroke(get_canvas_item(), Rect2(4, size.y - 5, size.x - 10, 6), _color)

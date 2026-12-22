@@ -8,7 +8,8 @@ var body: VBoxContainer
 var buttons: HBoxContainer
 
 
-func build(title_key: String) -> void:
+## `width`: of the page's content. Without `scrolls` the body is as high as the page, for pages that scroll in parts.
+func build(title_key: String, width: float = WIDTH, scrolls: bool = true) -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	var bg := UiTheme.backdrop(0.86)
 	add_child(bg)
@@ -21,8 +22,8 @@ func build(title_key: String) -> void:
 	slab.anchor_bottom = 1.0
 	slab.anchor_left = 0.5
 	slab.anchor_right = 0.5
-	slab.offset_left = -WIDTH * 0.5 - 110.0
-	slab.offset_right = WIDTH * 0.5 + 110.0
+	slab.offset_left = -width * 0.5 - 110.0
+	slab.offset_right = width * 0.5 + 110.0
 	slab.offset_top = 0.0
 	slab.offset_bottom = 0.0
 	var margin := MarginContainer.new()
@@ -31,7 +32,7 @@ func build(title_key: String) -> void:
 	add_child(margin)
 	margin.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	var column := VBoxContainer.new()
-	column.custom_minimum_size = Vector2(WIDTH, 0)
+	column.custom_minimum_size = Vector2(width, 0)
 	column.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	column.add_theme_constant_override("separation", 12)
 	margin.add_child(column)
@@ -39,14 +40,18 @@ func build(title_key: String) -> void:
 	column.add_child(UiTheme.heading(tr(title_key), 46))
 	column.add_child(UiTheme.rule())
 
-	var scroll := ScrollContainer.new()
-	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	column.add_child(scroll)
 	body = VBoxContainer.new()
 	body.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	body.add_theme_constant_override("separation", 8)
-	scroll.add_child(body)
+	if scrolls:
+		var scroll := ScrollContainer.new()
+		scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+		scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+		column.add_child(scroll)
+		scroll.add_child(body)
+	else:
+		body.size_flags_vertical = Control.SIZE_EXPAND_FILL
+		column.add_child(body)
 
 	column.add_child(UiTheme.rule())
 	buttons = HBoxContainer.new()

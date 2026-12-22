@@ -132,8 +132,8 @@ static func _time(seconds: float) -> String:
 class Silhouette:
 	extends HudWidgets.ItemIcon
 
-	func _init(def: ItemDef) -> void:
-		super(def, 1)
+	func _init(def: ItemDef, p_side: float = SIDE) -> void:
+		super(def, 1, p_side)
 		color = Color(Ink.BONE, 0.16)
 		mono = "?"
 		if tex and HudStyle.is_picture(tex):
