@@ -28,21 +28,30 @@ const TARGET_COLOR := Color(1.0, 0.72, 0.15)
 
 ## The camera sees this far (the vista stands kilometres away); the haze hides most of it.
 const CAMERA_FAR := 6000.0
-## Haze of the first planet: depth fog, from FOG_BEGIN to FOG_END metres, growing as distance^FOG_CURVE up to
-## FOG_MAX of the colour: about a quarter at 50 m, half at 300 m, and the far vista is a silhouette.
-const FOG_COLOR := Color(0.46, 0.53, 0.6)
-const FOG_BEGIN := 5.0
-const FOG_END := 1600.0
-const FOG_CURVE := 0.4
-const FOG_MAX := 0.93
+## Haze of the first planet: depth fog. Godot computes it as smoothstep(FOG_BEGIN, FOG_END, distance)^FOG_CURVE
+## times FOG_MAX; the smoothstep is nearly 0 close by, so the low curve is what makes the near haze show:
+## about a quarter at 50 m, 45 % at 200 m, 60 % at 500 m, 77 % at 1 km, so the far vista is a silhouette.
+const FOG_COLOR := Color(0.5, 0.56, 0.62)
+const FOG_BEGIN := 0.0
+const FOG_END := 2500.0
+const FOG_CURVE := 0.2
+const FOG_MAX := 0.95
 ## Ground mist (volumetric fog, a setting): a patchy layer over the whole world, densest at the ground and
 ## thinning out by MIST_HEIGHT metres up; past the border the whole air fills with it.
-const MIST_COLOR := Color(0.62, 0.68, 0.74)
-const MIST_DENSITY := 0.05
+const MIST_COLOR := Color(0.78, 0.82, 0.86)
+const MIST_DENSITY := 0.07
 const MIST_HEIGHT := 28.0
 const MIST_FALLOFF := 0.2
 const MIST_AIR := 0.002
 const MIST_AIR_LOST := 0.09
+## The fog wall marking the border of the playable map: curtains standing BORDER_LAYERS metres past the border
+## (each with its opacity), and, with volumetric fog on, a dense fog band BORDER_BAND metres deep just outside.
+const BORDER_LAYERS := [[-2.0, 0.35], [4.0, 0.5], [12.0, 0.65], [24.0, 0.8]]
+const BORDER_COLOR := Color(0.62, 0.67, 0.72)
+const BORDER_BASE := -12.0
+const BORDER_HEIGHT := 75.0
+const BORDER_BAND := 40.0
+const BORDER_DENSITY := 0.16
 ## Past the border the haze closes in: the fog ends this close, in this colour, when fully lost.
 const FOG_LOST_END := 55.0
 const FOG_LOST_BEGIN := 2.0
@@ -496,12 +505,62 @@ func _environment() -> void:
 		_env.volumetric_fog_albedo = MIST_COLOR
 		_env.volumetric_fog_length = 140.0
 		_env.volumetric_fog_detail_spread = 1.5
+		# Lit by the sky as well as the sun, so the mist is a pale veil in the shade too, not a dark one.
+		_env.volumetric_fog_ambient_inject = 1.0
+		_env.volumetric_fog_anisotropy = 0.3
 		_env.volumetric_fog_sky_affect = 0.0
 		add_child(_ground_mist())
+		_border_fog_volumes()
+	_border_fog_wall()
 	var we := WorldEnvironment.new()
 	we.environment = _env
 	add_child(we)
 	add_child(sun)
+
+
+## The curtains of fog round the playable map, so its border shows from inside: dense at the ground, thinning
+## upward, several layers deep.
+func _border_fog_wall() -> void:
+	var shader := preload("res://src/client/border_fog.gdshader")
+	for i in BORDER_LAYERS.size():
+		var layer: Array = BORDER_LAYERS[i]
+		var d: float = map_half + float(layer[0])
+		var mat := ShaderMaterial.new()
+		mat.shader = shader
+		mat.set_shader_parameter("color", BORDER_COLOR)
+		mat.set_shader_parameter("opacity", float(layer[1]))
+		mat.set_shader_parameter("base_y", BORDER_BASE)
+		mat.set_shader_parameter("height", BORDER_HEIGHT)
+		mat.set_shader_parameter("seed", float(i) * 3.1)
+		for side in 4:
+			var quad := QuadMesh.new()
+			quad.size = Vector2(d * 2.0, BORDER_HEIGHT)
+			var mi := MeshInstance3D.new()
+			mi.mesh = quad
+			mi.material_override = mat
+			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			mi.rotation.y = side * PI * 0.5
+			mi.position = Vector3(0.0, BORDER_BASE + BORDER_HEIGHT * 0.5, 0.0) + mi.basis * Vector3(0.0, 0.0, -d)
+			add_child(mi)
+
+
+## With volumetric fog on: a dense band of fog just outside the border, all round the map.
+func _border_fog_volumes() -> void:
+	var mat := FogMaterial.new()
+	mat.density = BORDER_DENSITY
+	mat.albedo = BORDER_COLOR
+	mat.height_falloff = 0.04
+	mat.edge_fade = 0.35
+	var length := map_half * 2.0 + BORDER_BAND * 2.0
+	for side in 4:
+		var vol := FogVolume.new()
+		vol.shape = RenderingServer.FOG_VOLUME_SHAPE_BOX
+		vol.material = mat
+		vol.rotation.y = side * PI * 0.5
+		vol.size = Vector3(length, BORDER_HEIGHT, BORDER_BAND)
+		vol.position = Vector3(0.0, BORDER_BASE + BORDER_HEIGHT * 0.5, 0.0) \
+				+ vol.basis * Vector3(0.0, 0.0, -(map_half + BORDER_BAND * 0.5))
+		add_child(vol)
 
 
 ## The patchy mist lying on the ground: one fog volume over the whole generated square, its density broken up
@@ -512,10 +571,10 @@ func _ground_mist() -> FogVolume:
 	noise.frequency = 0.08
 	noise.fractal_octaves = 3
 	var tex := NoiseTexture3D.new()
-	tex.width = 64
+	# About 4 m a texel over the whole world, so the patches stay the size they were on a smaller map.
+	tex.width = 128
 	tex.height = 16
-	tex.depth = 64
-	tex.seamless = true
+	tex.depth = 128
 	tex.noise = noise
 	var mat := FogMaterial.new()
 	mat.density = MIST_DENSITY

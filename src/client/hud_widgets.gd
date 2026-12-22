@@ -240,6 +240,82 @@ class AbilitySlot:
 			_box.draw_rect(r, Color(c, 0.35 * _flash))
 
 
+## A movement skill (AbilityDef.movement: the strafe), apart from the ability bar: its icon and key, and a
+## bar per charge that lights up when the charge is ready and fills while it comes back.
+class MovementGauge:
+	extends Control
+
+	const PIP := Vector2(30, 6)
+	const GAP := 4.0
+	const ICON := 22.0
+	const HEIGHT := 40.0
+
+	var def: AbilityDef
+	var _key := ""
+	var _tex: Texture2D
+	var _mono := ""
+	var _charges := 0
+	var _max_charges := 1
+	var _cd := 0.0
+	var _no_mana := false
+	var _flash := 0.0
+
+	func _init(p_def: AbilityDef, key_text: String) -> void:
+		def = p_def
+		mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_key = key_text.to_upper()
+		_tex = HudStyle.icon(def.mod_id, def.id)
+		_mono = HudStyle.monogram(Describe.label(def.name_key, def.id))
+		_resize()
+
+	## state: [charges, seconds to the next charge, max charges] (the same as AbilitySlot.update).
+	func update(state: Array, mana: float, delta: float) -> void:
+		var had := _charges
+		_charges = int(state[0])
+		_cd = float(state[1])
+		if int(state[2]) != _max_charges:
+			_max_charges = int(state[2])
+			_resize()
+		_no_mana = mana < def.mana_cost
+		if _charges > had and is_inside_tree():
+			_flash = 1.0
+		_flash = maxf(_flash - delta * 2.5, 0.0)
+		queue_redraw()
+
+	func _resize() -> void:
+		var pips := _max_charges * PIP.x + (_max_charges - 1) * GAP
+		custom_minimum_size = Vector2(maxf(pips, 72.0), HEIGHT)
+
+	func _draw() -> void:
+		var c := def.color
+		var usable := _charges > 0 and not _no_mana
+		var lit := Color(HudStyle.MANA_TEXT, 0.8) if _no_mana else c.lightened(0.25)
+		var font := HudStyle.font(700)
+		# Top line: the icon and the key, centred.
+		var key_w := font.get_string_size(_key, HORIZONTAL_ALIGNMENT_LEFT, -1, 14).x
+		var x := (size.x - ICON - 6.0 - key_w) / 2.0
+		var icon_color := Color(lit, 1.0 if usable else 0.45)
+		if _tex:
+			draw_texture_rect(_tex, Rect2(x, 0, ICON, ICON), false, icon_color)
+		else:
+			draw_string(font, Vector2(x, ICON - 5), _mono, HORIZONTAL_ALIGNMENT_LEFT, -1, 15, icon_color)
+		draw_string(font, Vector2(x + ICON + 6.0, ICON - 5), _key, HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color(1, 1, 1, 0.85))
+		# Bottom line: one bar per charge.
+		var pips := _max_charges * PIP.x + (_max_charges - 1) * GAP
+		var px := (size.x - pips) / 2.0
+		var y := HEIGHT - PIP.y - 4.0
+		for i in _max_charges:
+			var r := Rect2(px + i * (PIP.x + GAP), y, PIP.x, PIP.y)
+			draw_rect(r, HudStyle.TRACK)
+			if i < _charges:
+				draw_rect(r, lit)
+				if _flash > 0.0:
+					draw_rect(r.grow(1.0 + (1.0 - _flash) * 3.0), Color(c.lightened(0.5), _flash), false, 1.5)
+			elif i == _charges and _cd > 0.0:
+				var part := 1.0 - clampf(_cd / maxf(def.cooldown, 0.01), 0.0, 1.0)
+				draw_rect(Rect2(r.position, Vector2(r.size.x * part, r.size.y)), Color(c, 0.5))
+
+
 ## Red glow at the screen edge, on the side a hit came from. Fades out.
 class HitIndicator:
 	extends Control

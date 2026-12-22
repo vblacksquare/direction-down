@@ -169,7 +169,7 @@ slopes no steeper than about 35 degrees, vertical steps no higher than 1 m unles
 `ModApi.level_piece({...})` registers one piece (the keys are those of a `blocks.json` entry; pieces that break
 the rules, such as a raised border or a wrong number of heights, are reported and left out).
 `ModApi.level_blocks("level/planet1")` loads a `blocks.json` and its models from a folder of the mod. The base
-mod calls it for `mods/core/level/planet1` (and `ModApi.level_scatter` for `scatter/scatter.json`); when that adds
+mod calls it for `mods/core/level/planet1` (and `ModApi.level_scatter` for `scatter/scatter.json`, `ModApi.level_vista` for `vista/vista.json`, `ModApi.level_textures` for `textures/textures.json`); when that adds
 nothing it registers the built-in procedural pieces (`LevelBuiltinPieces`: flat, mound, rocks, hills, ponds, a
 tower) so the game always runs; ponds or the tower are added when blocks.json has no water or structure piece. A mod may add pieces, or
 replace one by registering the same id. The generator uses only pieces with a weight above 0,
@@ -182,21 +182,21 @@ it must give the same result from the same seed and the same pieces, so it uses 
 `RandomNumberGenerator`, `LevelNoise` (integer hashing and `+ - * /` only, no `sin`/`exp`) and sorts the pieces
 by id first.
 
-1. The whole generated square is `map_blocks + 2 * ring_blocks` blocks on a side (21 + 2 * 6 = 33, so the map is
-   210 m across and the world 330 m), centred on the origin; the middle block lies on the origin.
+1. The whole generated square is `map_blocks + 2 * ring_blocks` blocks on a side (41 + 2 * 6 = 53, so the map is
+   410 m across and the world 530 m, about a Risk of Rain 2 stage; the rules below were scaled for that), centred on the origin; the middle block lies on the origin.
 2. The spawn area (the middle 3x3 blocks, `spawn_clear_blocks`) and the target site are reserved.
 3. The target: a 3x3 site anywhere in the map with a block to spare to the border and its centre at least
-   `target_min_distance` (55 m) from the origin; one is picked at random among the fitting sites.
-4. Megastructures (tag `mega`; `mega_min`..`mega_max` fully inside the map, one more in the ring, `mega_spacing` 90 m
-   apart and from structures, 3 cells off the spawn and target; of those with 16 blocks or more at most one in
-   the whole world). Then water pieces (`water_min`..`water_max` in the map, half as many more in the ring, `water_spacing` apart) and
+   `target_min_distance` (130 m) from the origin; one is picked at random among the fitting sites.
+4. Megastructures (tag `mega`; `mega_min`..`mega_max` fully inside the map, one more in the ring, `mega_spacing` 110 m
+   apart and from structures, 3 cells off the spawn and target; 3-4 in the map; of those with 16 blocks or more at
+   most `biggest_max` (2) in the whole world). Then water pieces (`water_min`..`water_max` in the map, half as many more in the ring, `water_spacing` apart) and
    structures (`structure_min`..`structure_max`, `structure_spacing` apart); neither within two cells of the
    spawn or the target, a water piece 20 m off a structure. They are picked by the tags `water` and `structure`
    (or by `water_level`), not by `terrain`. A piece is a megastructure if it has the tag `mega` or its id starts
    with `mega_` (`LevelPieceDef.is_mega`), so a model tagged only `structure` still follows the mega rules.
 4b. Giants: pieces whose id starts with one of `giant_prefixes` (`monolith_`, `cliff_`, `tower_alien_3x3_b`) are not
-   filler. `giant_min`..`giant_max` (2..4) are placed in the map, about half as many more in the ring, at least
-   `giant_spacing` (55 m) apart, off the spawn and the target; the rest of the map gets the low pieces. This keeps
+   filler. `giant_min`..`giant_max` (6..9) are placed in the map, about half as many more in the ring, at least
+   `giant_spacing` (60 m) apart, off the spawn and the target; the rest of the map gets the low pieces. This keeps
    the tall props (27-57 m) to a handful of dramatic landmarks. Craters keep off every piece of 4 blocks or more,
    so such a piece keeps its props. The built-in water, structure and mega pieces are registered only when
    blocks.json has none of that kind.
@@ -213,7 +213,7 @@ rotated: the heights grid and the props are turned the same way, so the borders 
 
 The pieces are only the starting point: their heights are written into one 1 m grid, then
 
-* **Macro relief**: `macro_amplitude` (3.2) times two octaves of value noise, wavelength `macro_wavelength` (107 m,
+* **Macro relief**: `macro_amplitude` (4.0) times two octaves of value noise, wavelength `macro_wavelength` (150 m,
   not a multiple of the 10 m block): swells of several metres with slopes mostly under 0.25.
   It is added to everything, so block borders vanish. Pieces with water, props or the tag `structure` get one
   constant offset (the macro value at their centre) over the footprint, blended into the relief over 3 m for water
@@ -221,12 +221,14 @@ The pieces are only the starting point: their heights are written into one 1 m g
   for rocks and hills with a boulder: water planes stay level, stair steps stay 0.5 m, props are lifted by
   that offset (`placement.lift`), also in the model.
 * **Spawn and target** blend to y = 0 with a smooth falloff over `flatten_distance` (24 m).
-* **River** (`river`): a meandering line edge to edge, the best of 300 random lines (lowest ground, away from
-  the spawn and target by 20 m, never through a structure, preferably not near a pond). Half width 2.8-4.9 m
+* **Rivers** (`river`, `river_count` 2): meandering lines edge to edge, each the best of 300 random lines (the
+  second of 1200, running the same way and at least `river_spacing` 45 m from the first; it is dropped when
+  nothing fits, so a map may have one) over the lowest ground, away from the spawn and target by 20 m, never
+  through a structure, preferably not near a pond. The meander grows with the map. Half width 2.8-4.9 m
   (`river_half_width`), bed at most `river_depth` (1 m) under the surface, banks rising over `river_bank` (5 m),
-  the ground in the corridor follows the macro relief only. `Layout.river_points/river_half/river_y`; props in
+  the ground in the corridor follows the macro relief only. `Layout.rivers` (every river: points, half, y; `river_points/river_half/river_y` is the first); props in
   the river are removed.
-* **Craters**: `crater_min`..`crater_max` in the map (about 60% as many in the ring), radius
+* **Craters**: `crater_min`..`crater_max` (26..40) in the map (about 60% as many in the ring), radius
   `crater_radius_min`..`max` (3-12 m, small ones more likely), depth 0.28 R (0.9-3.2 m), a raised rim 0.4 of the
   depth; never on the spawn, the target, the river, a pond or a structure; props inside are removed.
   `Layout.craters` holds `Vector4(x, z, radius, depth)`.
@@ -248,15 +250,59 @@ reads as a wall. An invisible wall closes the generated square. Water is visual 
 
 ### Visuals (clients)
 
-`TerrainView` makes one mesh per 20 m chunk from the same height field, coloured per vertex from noise at
-unrelated scales (three grass tones, meadow, dry patches), rock on steep slopes, mud and sand 2.5 m round water,
-scorch in craters (nothing follows the block grid), plus the water mesh (`water.gdshader`: shallow colour to
-deep, wave normals, fresnel, depth-buffer foam on the shore). `LevelScatter` streams 20 m chunks of MultiMesh
-(grass, flowers in clumps, bushes, pebbles, crater debris) within 66 m of the local player, 2 chunks per frame;
-grass density comes from the meadow noise, and is zero on steep ground, in water, in craters, on the target and
-under props. It uses the models of `scatter.json` (`ModApi.level_scatter`, `Content.level_scatter`) and falls
-back to procedural meshes. `grass.gdshader`: sway grows with the vertex height, instances shrink away between
-42 and 62 m. Props of a piece's `.glb` are lifted by `lift`; meshes that fall in the river or a crater are freed.
+`TerrainView` makes one indexed mesh per 20 m chunk (shared vertices, smooth normals) from the same height field.
+Per sample it computes a colour from noise at unrelated scales (three grass tones, meadow, dry patches), rock on
+steep slopes, mud and sand 2.5 m round water, scorch in craters (nothing follows the block grid), and the
+**texture weights** for the terrain shader (below). `LevelScatter` streams 20 m chunks of MultiMesh round the
+local player (see Grass below). Props of a piece's `.glb` are lifted by `lift`; meshes that fall in the river or
+a crater are freed.
+
+#### Terrain textures (`terrain.gdshader`, `LevelTextures`)
+
+The core mod's `textures/textures.json` (`ModApi.level_textures`, `Content.level_textures`) lists seven tileable
+sets, each `albedo` (sRGB), `normal` (tangent space, OpenGL: green up the image, which is Godot's convention; a
+`convention.normal` that says "DirectX" flips it), `orm` (linear: R occlusion, G roughness) and `tile_m` (metres
+per tile): `grass`, `moss`, `straw` (alias `dry`), `mud`, `sand`, `rock`, `ash` (alias `scorch`); a missing set
+falls back to a similar one (moss, straw, mud to grass; sand to mud; ash to rock). The sets are read at level
+build, scaled to 1024 px, given mipmaps and packed into three `Texture2DArray`s (albedo RGBA8, normal RG8, ORM
+RG8, about 56 MB of video memory), so the shader has three samplers however many sets there are. Needs no import
+setting beyond the default lossless one (the pictures are read back as pixels).
+
+The shader maps everything from world coordinates (the chunks leave no seams) and blends by
+
+* a **splat map**, two RGBA8 textures one pixel per metre (`TerrainView.splat_a/splat_b`: grass, moss, straw,
+  mud / sand, ash) built from the same noise layers as the vertex colours: patches of moss and straw, mud in
+  hollows and at the water, sand on the beaches, ash in craters; edges between sets are broken up by noise;
+* the **slope**: rock where the surface is steeper than about 35 degrees, projected from three sides with the
+  strata horizontal on walls; the rest of the sets are scaled by what the rock leaves;
+* **anti-tiling**: within 55 m each set is sampled twice, at two scales and 34 degrees apart, mixed by slow noise;
+  beyond that one sample (and the normal maps fade out between 40 and 120 m), which also saves the fill rate;
+* the vertex colour is a near-neutral tone variation (x1.5) giving the large-scale patchiness.
+
+Per fragment: at most the sets that have weight (usually 2-3) at 6 fetches each close up, 3 far away; rock
+adds 9. Without textures (no mod brings them, or the shader fails to compile in a real renderer) the same meshes
+carry the old vertex colours in a plain material.
+
+#### Water (`water.gdshader`)
+
+One material for every pond and river. Waves are two scrolling normal maps (`normal_large` 24 m swell,
+`normal_small` 5 m ripples), or sine waves without them. On a river they run with the current: the water mesh
+carries a flow vector per vertex (`TerrainView.flow`, along the river towards its low end, slower at the banks)
+and the maps are advected in two half-cycle phases cross-faded, so the scroll never stretches. The bed is read
+from the screen texture and bent by the waves (never to something standing in front of the water), and tinted by
+the depth the view ray crosses with a per-channel absorption (red first: murky green-grey); a fresnel reflection of
+the sky; foam on the shore from the depth buffer and on fast water from `foam` (or stripes). No SSR (too
+costly for the target hardware); the sky radiance gives the reflection.
+
+#### Grass (`LevelScatter`)
+
+Chunks of 20 m within 76 m of the player are computed on worker threads and instanced two per frame. Grass tufts
+sit on a 0.45 m jittered grid (2.4x the old density) and have a rank, which splits them into three MultiMeshes per
+chunk: 15% (the thin far layer) show to 72 m, 48% to 46 m, all of them to 27 m; a layer's chunk is hidden when out
+of range and the shader shrinks instances away over the last 12 m, so nothing pops. On top of that: short
+ground cover (`grass_patch_*` models, 0.4 m, within 20 m, also on thin grass) and tall clumps (`grass_clump_*`,
+1.5 m, in thick meadows, to 62 m); kinds `cover` and `clump` in scatter.json work too. About 20-30k instances are
+shown at a time (about 55k alive); scatter never touches the layout.
 
 ### Look of planet 1 (Version 3)
 
@@ -290,3 +336,12 @@ snapshot): after `desertion_time` (10 s) outside, or at `desertion_distance` (50
 dies with the cause `desertion` through the normal death path (`player.died` has `cause`). `--invulnerable`
 switches this off. Enemy spawns, chests and `Level.clamp_inside` stay inside the map; enemies and projectiles may
 enter the ring.
+
+The border itself shows as a **fog wall** (`Level._border_fog_wall`, `border_fog.gdshader`): four layers of vertical
+curtains standing 2 m inside and 4, 12 and 24 m past the border all round the map (opacity 0.35-0.8), dense at the
+ground and thinning upward over 75 m, drifting slowly, soft where they meet the ground and fading out right in front
+of the camera so a player walks into the haze, not through a sheet. With volumetric fog on, four dense fog volumes
+(`_border_fog_volumes`, 40 m deep) sit just outside. Everything is placed from `map_half`, so it follows the map
+size; the ground mist volume spans the whole generated square. `tools/tests/level_visuals.gd` builds the client side
+headless and checks the curtains and volumes exist (scripts started with `--script` directly cannot name the game's
+classes and never quit: tests go through `tools/tests/run.gd`).

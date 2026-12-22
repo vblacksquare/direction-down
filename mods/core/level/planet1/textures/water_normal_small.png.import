@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://yis6x6hsvssk"
-path="res://.godot/imported/slide.svg-d241008746b180e66a04be9c1a698d21.ctex"
+uid="uid://1udkrmlx0wnb"
+path="res://.godot/imported/water_normal_small.png-bd788d24140afd57392e1635655d364d.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://mods/core/icons/slide.svg"
-dest_files=["res://.godot/imported/slide.svg-d241008746b180e66a04be9c1a698d21.ctex"]
+source_file="res://mods/core/level/planet1/textures/water_normal_small.png"
+dest_files=["res://.godot/imported/water_normal_small.png-bd788d24140afd57392e1635655d364d.ctex"]
 
 [params]
 
@@ -24,7 +24,7 @@ compress/rdo_quality_loss=0.0
 compress/hdr_compression=1
 compress/normal_map=0
 compress/channel_pack=0
-mipmaps/generate=false
+mipmaps/generate=true
 mipmaps/limit=-1
 mipmaps/preserve_alpha_test_coverage=false
 mipmaps/alpha_test_threshold=0.5
@@ -41,6 +41,3 @@ process/hdr_as_srgb=false
 process/hdr_clamp_exposure=false
 process/size_limit=0
 detect_3d/compress_to=1
-svg/scale=1.0
-editor/scale_with_editor_scale=false
-editor/convert_colors_with_editor_theme=false

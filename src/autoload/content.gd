@@ -15,6 +15,10 @@ var sounds: Dictionary = {}    # id -> SoundDef
 var level_pieces: Dictionary = {} # id -> LevelPieceDef
 ## Far scenery models the client places beyond the world edge: {"path", "min_distance", "max_distance", "count_min", "count_max"}.
 var level_vista: Array[Dictionary] = []
+## The tileable terrain and water textures of the level, from textures.json (see ModApi.level_textures):
+## {"terrain": {set id -> {"albedo", "normal", "orm" (paths), "tile" (metres)}}, "water": {id -> {"file", "tile"}},
+## "flip_green": bool}. Empty when no mod brings any: the terrain then keeps its vertex colours.
+var level_textures: Dictionary = {}
 var level_scatter: Dictionary = {} # kind ("grass", "flower", "bush", "pebble", "debris") -> Array of model paths
 
 
@@ -75,6 +79,15 @@ func register_sound(def: SoundDef) -> void:
 	sounds[def.id] = def
 
 
+## Merges a textures description into level_textures: sets and water textures of a later call replace earlier ones.
+func register_level_textures(data: Dictionary) -> void:
+	for group: String in ["terrain", "water"]:
+		var merged: Dictionary = level_textures.get(group, {})
+		merged.merge(data.get(group, {}), true)
+		level_textures[group] = merged
+	level_textures["flip_green"] = bool(data.get("flip_green", level_textures.get("flip_green", false)))
+
+
 func register_level_vista(entry: Dictionary) -> void:
 	level_vista.append(entry)
 
@@ -111,6 +124,25 @@ func items_of_rarity(rarity: String) -> Array:
 	return out
 
 
+## Items every character gets from the game (ItemDef.innate): item id -> 1.
+func innate_items() -> Dictionary:
+	var out: Dictionary = {}
+	for def: ItemDef in items.values():
+		if def.innate:
+			out[def.id] = 1
+	return out
+
+
+## Only the items the player is shown (ItemDef.hidden ones left out), in the same order.
+func visible_items(owned: Dictionary) -> Dictionary:
+	var out: Dictionary = {}
+	for item_id: String in owned:
+		var def: ItemDef = items.get(item_id)
+		if def and not def.hidden:
+			out[item_id] = owned[item_id]
+	return out
+
+
 func rarity_color(rarity: String) -> Color:
 	var def: RarityDef = rarities.get(rarity)
 	return def.color if def else Color.WHITE
@@ -129,3 +161,4 @@ func clear() -> void:
 	level_pieces.clear()
 	level_scatter.clear()
 	level_vista.clear()
+	level_textures.clear()

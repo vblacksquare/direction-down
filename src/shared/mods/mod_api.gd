@@ -152,6 +152,41 @@ func level_scatter(folder: String) -> int:
 	return added
 
 
+## Registers the terrain and water textures of a `textures.json` found in `folder` of the mod:
+## {"convention": {"normal": "... OpenGL ..." or "... DirectX ..."}, "sets": {"grass": {"albedo": "a.png",
+## "normal": "n.png", "orm": "o.png", "tile_m": 4.0}, ...}, "water": {"normal_large": {"file": "w.png", "tile_m": 24.0}, ...}}.
+## Paths are relative to the folder. Returns how many sets and water textures it added.
+func level_textures(folder: String) -> int:
+	var dir := folder if "://" in folder else mod.dir.path_join(folder)
+	var path := dir.path_join("textures.json")
+	if not FileAccess.file_exists(path):
+		return 0
+	var data: Variant = JSON.parse_string(FileAccess.get_file_as_string(path))
+	if typeof(data) != TYPE_DICTIONARY:
+		Mods.report("%s: %s is not a textures.json" % [mod.id, path])
+		return 0
+	var terrain := {}
+	var sets: Dictionary = data.get("sets", {}) if typeof(data.get("sets")) == TYPE_DICTIONARY else {}
+	for id: String in sets:
+		var s: Variant = sets[id]
+		if typeof(s) != TYPE_DICTIONARY or not s.has("albedo"):
+			continue
+		var entry := {"tile": float(s.get("tile_m", 4.0))}
+		for key: String in ["albedo", "normal", "orm"]:
+			entry[key] = dir.path_join(str(s[key])) if s.has(key) else ""
+		terrain[id] = entry
+	var water := {}
+	var waters: Dictionary = data.get("water", {}) if typeof(data.get("water")) == TYPE_DICTIONARY else {}
+	for id: String in waters:
+		var w: Variant = waters[id]
+		if typeof(w) == TYPE_DICTIONARY and w.has("file"):
+			water[id] = {"file": dir.path_join(str(w.file)), "tile": float(w.get("tile_m", 8.0))}
+	var convention: Variant = data.get("convention", {})
+	var flip := typeof(convention) == TYPE_DICTIONARY and "directx" in str(convention.get("normal", "")).to_lower()
+	Content.register_level_textures({"terrain": terrain, "water": water, "flip_green": flip})
+	return terrain.size() + water.size()
+
+
 ## Registers the far scenery of a `vista.json` ({"models": [{"file", "min_distance", "max_distance", "count": [a, b]}]})
 ## found in `folder` of the mod. Returns how many entries it added.
 func level_vista(folder: String) -> int:

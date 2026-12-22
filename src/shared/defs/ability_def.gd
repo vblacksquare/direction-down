@@ -20,6 +20,8 @@ var attack := false
 ## Key it gets when the player has not bound it: "mouse_left", "mouse_right", "mouse_middle" or a key
 ## name ("Q", "F"). Taken or empty: the first free key of AbilityBinds.DEFAULT_KEYS.
 var bind := ""
+## A movement skill (the dash): the HUD shows it on its own, apart from the weapons and other abilities.
+var movement := false
 ## How far it reaches, metres; 0 = not aimed at anything. The test bot uses it to pick what to press.
 var reach := 0.0
 ## func(motor: Dictionary, frame: Array, stats: Dictionary, stacks: int)
@@ -49,6 +51,7 @@ func _init(d: Dictionary = {}, p_mod_id: String = "") -> void:
 	hold = bool(d.get("hold", hold))
 	attack = bool(d.get("attack", attack))
 	bind = str(d.get("bind", bind))
+	movement = bool(d.get("movement", movement))
 	reach = float(d.get("reach", reach))
 	predict = d.get("predict", predict)
 	use = d.get("use", use)

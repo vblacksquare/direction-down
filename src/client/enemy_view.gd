@@ -58,6 +58,14 @@ var _flash: Dictionary = {}  # slot -> seconds left
 ## Per type: walks up walls (EnemyDef.climbs). Per climbing enemy: its pitch now, radians (+ nose up).
 var _climbs: Array[bool] = []
 var _tilts: Dictionary = {}  # slot -> float
+## Enemies that are ground for climbers (all but flyers) by 1 m cell, Vector2i -> slots; built once a frame,
+## when a climber is first found up off the level.
+var _bodies: Dictionary = {}
+var _bodies_frame := -1
+## Backs as a floor for the predicted player, from where the enemies are drawn; built once a frame when
+## first asked for (backs()).
+var _backs := BackField.new()
+var _backs_frame := -1
 var _effects: Dictionary = {}  # slot -> [gen, effect index]
 
 static var _shader: Shader
@@ -242,7 +250,7 @@ func _process(delta: float) -> void:
 			mm.instance_count = mm.instance_count * 2
 		var basis := Basis(Vector3.UP, y)
 		if _climbs[t]:
-			basis = basis * Basis(Vector3.RIGHT, _tilt(slot, p, y, delta))
+			basis = basis * Basis(Vector3.RIGHT, _tilt(slot, t, p, y, delta))
 		basis = basis.scaled(Vector3.ONE * _scales[t])
 		mm.set_instance_transform(n, Transform3D(basis, p + Vector3(0.0, _lifts[t], 0.0)))
 		var color := _base_colors[t]
@@ -259,18 +267,83 @@ func _process(delta: float) -> void:
 	Perf.end("enemy_render", t0)
 
 
+## Enemies' backs as one floor (BackField) for the predicted player, where they are drawn now: the player
+## lands on what he sees. Built once a frame when first asked for, also for the replays after a correction.
+func backs() -> BackField:
+	var frame := Engine.get_process_frames()
+	if _backs_frame != frame:
+		_backs_frame = frame
+		_backs.clear()
+		var now := Time.get_ticks_msec() / 1000.0
+		for slot: int in cur:
+			var c: Array = cur[slot]
+			var t: int = c[1]
+			if t < _defs.size() and _defs[t].fly_height <= 0.0:
+				_backs.add((c[5] as Vector3).lerp(c[2], _progress(c, now)), _defs[t].radius, _defs[t].height)
+	return _backs
+
+
 ## A climber's pitch, eased towards the wall it is on. The server faces a climber to the wall going up and
-## away from it going down (EnemyWorld._climb), so the level's heights alone tell which: a wall ahead
-## higher than the enemy turns it nose up, belly to the wall; otherwise nose down.
-func _tilt(slot: int, p: Vector3, yaw: float, delta: float) -> float:
+## away from it going down (EnemyWorld._climb), so heights alone tell which. Up off the level, it may be on
+## another enemy: nose up, belly to it, while climbing its side; level on its back. Otherwise a level wall
+## ahead higher than the enemy turns it nose up, one behind nose down; with neither it is dropping, level.
+func _tilt(slot: int, type: int, p: Vector3, yaw: float, delta: float) -> float:
 	var target := 0.0
 	if p.y > _level.height_at(p.x, p.z) + ON_WALL:
-		var ahead := p + Vector3(-sin(yaw), 0.0, -cos(yaw)) * Level.HCELL
-		target = PI * 0.5 if _level.height_at(ahead.x, ahead.z) > p.y else -PI * 0.5
+		var fwd := Vector3(-sin(yaw), 0.0, -cos(yaw))
+		var body := _on_body(slot, p, fwd, _defs[type].radius)
+		if body > 0:
+			target = PI * 0.5
+		elif body < 0:
+			var ahead := p + fwd * Level.HCELL
+			var behind := p - fwd * Level.HCELL
+			if _level.height_at(ahead.x, ahead.z) > p.y:
+				target = PI * 0.5
+			elif _level.height_at(behind.x, behind.z) > p.y - ON_WALL:
+				target = -PI * 0.5
 	var tilt: float = _tilts.get(slot, target)
 	tilt = lerpf(tilt, target, 1.0 - exp(-delta * TILT_RATE))
 	_tilts[slot] = tilt
 	return tilt
+
+
+## Whether a climber at `p` looking along `fwd` is on another enemy (positions as last received):
+## 1 climbing the side of one it touches ahead, whose back is above it; 0 standing on a back; -1 neither.
+func _on_body(slot: int, p: Vector3, fwd: Vector3, radius: float) -> int:
+	var frame := Engine.get_process_frames()
+	if _bodies_frame != frame:
+		_bodies_frame = frame
+		_bodies.clear()
+		for s: int in cur:
+			var t: int = cur[s][1]
+			if t < _defs.size() and _defs[t].fly_height <= 0.0:
+				var q: Vector3 = cur[s][2]
+				var key := Vector2i(floori(q.x), floori(q.z))
+				if _bodies.has(key):
+					_bodies[key].append(s)
+				else:
+					_bodies[key] = [s]
+	var found := -1
+	var cx := floori(p.x)
+	var cz := floori(p.z)
+	for z in range(cz - 2, cz + 3):
+		for x in range(cx - 2, cx + 3):
+			for s: int in _bodies.get(Vector2i(x, z), []):
+				if s == slot:
+					continue
+				var c: Array = cur[s]
+				var def := _defs[c[1]]
+				var q: Vector3 = c[2]
+				var d := Vector3(q.x - p.x, 0.0, q.z - p.z)
+				var touch := def.radius + radius
+				if d.length_squared() > touch * touch:
+					continue
+				var top := q.y + def.height
+				if top > p.y + 0.15 and q.y < p.y + 0.5 and d.normalized().dot(fwd) > 0.3:
+					return 1
+				if absf(top - p.y) <= 0.15:
+					found = 0
+	return found
 
 
 ## Advances an enemy's animation and returns its instance data: (frame a, frame b, blend). "attack" plays
