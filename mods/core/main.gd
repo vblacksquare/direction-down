@@ -130,6 +130,7 @@ func _register_sounds() -> void:
 func _register_level() -> void:
 	api.level_scatter(LEVEL_DIR + "/scatter")
 	api.level_vista(LEVEL_DIR + "/vista")
+	api.level_textures(LEVEL_DIR + "/textures")
 	if api.level_blocks(LEVEL_DIR) == 0:
 		api.log("no pieces in %s, using the built-in ones" % LEVEL_DIR)
 		for def in LevelBuiltinPieces.all():

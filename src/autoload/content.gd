@@ -15,6 +15,10 @@ var sounds: Dictionary = {}    # id -> SoundDef
 var level_pieces: Dictionary = {} # id -> LevelPieceDef
 ## Far scenery models the client places beyond the world edge: {"path", "min_distance", "max_distance", "count_min", "count_max"}.
 var level_vista: Array[Dictionary] = []
+## The tileable terrain and water textures of the level, from textures.json (see ModApi.level_textures):
+## {"terrain": {set id -> {"albedo", "normal", "orm" (paths), "tile" (metres)}}, "water": {id -> {"file", "tile"}},
+## "flip_green": bool}. Empty when no mod brings any: the terrain then keeps its vertex colours.
+var level_textures: Dictionary = {}
 var level_scatter: Dictionary = {} # kind ("grass", "flower", "bush", "pebble", "debris") -> Array of model paths
 
 
@@ -75,6 +79,15 @@ func register_sound(def: SoundDef) -> void:
 	sounds[def.id] = def
 
 
+## Merges a textures description into level_textures: sets and water textures of a later call replace earlier ones.
+func register_level_textures(data: Dictionary) -> void:
+	for group: String in ["terrain", "water"]:
+		var merged: Dictionary = level_textures.get(group, {})
+		merged.merge(data.get(group, {}), true)
+		level_textures[group] = merged
+	level_textures["flip_green"] = bool(data.get("flip_green", level_textures.get("flip_green", false)))
+
+
 func register_level_vista(entry: Dictionary) -> void:
 	level_vista.append(entry)
 
@@ -129,3 +142,4 @@ func clear() -> void:
 	level_pieces.clear()
 	level_scatter.clear()
 	level_vista.clear()
+	level_textures.clear()

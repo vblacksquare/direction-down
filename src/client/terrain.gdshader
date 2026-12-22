@@ -1,0 +1,194 @@
+shader_type spatial;
+// The terrain of the level, textured: seven tileable sets (grass, moss, straw, mud, sand, rock, ash) blended by
+// a splat map (two RGBA8 textures, one pixel per metre: grass, moss, straw, mud / sand, ash) and by the slope
+// (rock). Textures are mapped from world coordinates, so nothing knows the chunks of the mesh:
+//  * anti-tiling: close up every set is sampled twice, at two scales and orientations, mixed by slow noise;
+//  * rock on steep slopes is projected from three sides, strata horizontal;
+//  * edges between sets are broken up by noise;
+//  * far away only one sample per set is taken and the normal maps fade out (cost and shimmer).
+// Vertex colour is a near-neutral tone variation (x1.5), the large-scale patchiness over the tiles.
+// Sets are Texture2DArrays: albedo (sRGB), normal (RG, OpenGL convention), orm (R occlusion, G roughness).
+
+uniform sampler2DArray albedo_tex : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2DArray normal_tex : filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2DArray orm_tex : filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D splat_a : filter_linear, repeat_disable;
+uniform sampler2D splat_b : filter_linear, repeat_disable;
+uniform vec4 tiles_a = vec4(4.0, 3.0, 4.0, 3.0);
+uniform vec4 tiles_b = vec4(4.0, 8.0, 4.0, 1.0);
+uniform float splat_origin = 265.5;
+uniform float splat_size = 531.0;
+// -1 for the OpenGL green channel (up the image), +1 for DirectX.
+uniform float flip_green = -1.0;
+uniform float normal_strength = 1.0;
+uniform float near_end = 55.0;
+uniform float normal_fade_start = 40.0;
+uniform float normal_fade_end = 120.0;
+
+varying vec3 world_pos;
+varying vec3 world_nrm;
+
+void vertex() {
+	world_pos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	world_nrm = normalize((MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz);
+}
+
+float hash12(vec2 p) {
+	vec3 p3 = fract(vec3(p.xyx) * 0.1031);
+	p3 += dot(p3, p3.yzx + 33.33);
+	return fract((p3.x + p3.y) * p3.z);
+}
+
+float vnoise(vec2 p) {
+	vec2 i = floor(p);
+	vec2 f = fract(p);
+	f = f * f * (3.0 - 2.0 * f);
+	float a = hash12(i);
+	float b = hash12(i + vec2(1.0, 0.0));
+	float c = hash12(i + vec2(0.0, 1.0));
+	float d = hash12(i + vec2(1.0, 1.0));
+	return mix(mix(a, b, f.x), mix(c, d, f.x), f.y);
+}
+
+float tile_of(int idx) {
+	if (idx < 4) {
+		return tiles_a[idx];
+	}
+	return tiles_b[idx - 4];
+}
+
+// One set seen from above, added into the running sums with weight w.
+void add_flat(int idx, float w, vec2 xz, vec2 gx, vec2 gy, float second, float mask,
+		inout vec3 col, inout vec3 pert, inout float rough, inout float occl) {
+	if (w < 0.01) {
+		return;
+	}
+	float tile = tile_of(idx);
+	float l = float(idx);
+	vec2 uv = xz / tile;
+	vec2 dx = gx / tile;
+	vec2 dy = gy / tile;
+	vec3 alb = textureGrad(albedo_tex, vec3(uv, l), dx, dy).rgb;
+	vec2 nt = textureGrad(normal_tex, vec3(uv, l), dx, dy).rg * 2.0 - 1.0;
+	vec2 orm = textureGrad(orm_tex, vec3(uv, l), dx, dy).rg;
+	if (second > 0.0) {
+		mat2 r = mat2(vec2(0.8253, 0.5646), vec2(-0.5646, 0.8253));
+		float tile2 = tile * 1.73;
+		vec2 uv2 = (r * xz) / tile2 + vec2(0.37 * l, 0.61);
+		vec2 dx2 = (r * gx) / tile2;
+		vec2 dy2 = (r * gy) / tile2;
+		vec3 alb2 = textureGrad(albedo_tex, vec3(uv2, l), dx2, dy2).rgb;
+		vec2 nt2 = textureGrad(normal_tex, vec3(uv2, l), dx2, dy2).rg * 2.0 - 1.0;
+		vec2 orm2 = textureGrad(orm_tex, vec3(uv2, l), dx2, dy2).rg;
+		// The second sample is turned: turn its normal back to the world.
+		nt2 = transpose(r) * nt2;
+		float m = mask * second;
+		alb = mix(alb, alb2, m);
+		nt = mix(nt, nt2, m);
+		orm = mix(orm, orm2, m);
+	}
+	col += alb * w;
+	pert += vec3(nt.x, 0.0, flip_green * nt.y) * w;
+	rough += orm.g * w;
+	occl += orm.r * w;
+}
+
+// The rock set projected from three sides: strata run along the horizontal on the sides.
+void add_rock(float w, vec3 pos, vec3 nrm, vec3 gx, vec3 gy,
+		inout vec3 col, inout vec3 pert, inout float rough, inout float occl) {
+	if (w < 0.01) {
+		return;
+	}
+	float tile = tiles_b[1];
+	float l = 5.0;
+	vec3 b = pow(abs(nrm), vec3(4.0));
+	b /= (b.x + b.y + b.z + 0.0001);
+	vec3 alb = vec3(0.0);
+	vec2 orm = vec2(0.0);
+	vec3 p = vec3(0.0);
+	if (b.y > 0.01) {
+		vec2 uv = pos.xz / tile;
+		vec2 dx = gx.xz / tile;
+		vec2 dy = gy.xz / tile;
+		alb += textureGrad(albedo_tex, vec3(uv, l), dx, dy).rgb * b.y;
+		orm += textureGrad(orm_tex, vec3(uv, l), dx, dy).rg * b.y;
+		vec2 nt = textureGrad(normal_tex, vec3(uv, l), dx, dy).rg * 2.0 - 1.0;
+		p += vec3(nt.x, 0.0, flip_green * nt.y) * b.y;
+	}
+	if (b.x > 0.01) {
+		// Facing x: u up the wall (y), v along it (z).
+		vec2 uv = vec2(pos.y, pos.z) / tile;
+		vec2 dx = vec2(gx.y, gx.z) / tile;
+		vec2 dy = vec2(gy.y, gy.z) / tile;
+		alb += textureGrad(albedo_tex, vec3(uv, l), dx, dy).rgb * b.x;
+		orm += textureGrad(orm_tex, vec3(uv, l), dx, dy).rg * b.x;
+		vec2 nt = textureGrad(normal_tex, vec3(uv, l), dx, dy).rg * 2.0 - 1.0;
+		p += vec3(0.0, nt.x, flip_green * nt.y) * b.x;
+	}
+	if (b.z > 0.01) {
+		// Facing z: u up the wall (y), v along it (x).
+		vec2 uv = vec2(pos.y, pos.x) / tile;
+		vec2 dx = vec2(gx.y, gx.x) / tile;
+		vec2 dy = vec2(gy.y, gy.x) / tile;
+		alb += textureGrad(albedo_tex, vec3(uv, l), dx, dy).rgb * b.z;
+		orm += textureGrad(orm_tex, vec3(uv, l), dx, dy).rg * b.z;
+		vec2 nt = textureGrad(normal_tex, vec3(uv, l), dx, dy).rg * 2.0 - 1.0;
+		p += vec3(flip_green * nt.y, nt.x, 0.0) * b.z;
+	}
+	col += alb * w;
+	pert += p * w;
+	rough += orm.g * w;
+	occl += orm.r * w;
+}
+
+void fragment() {
+	vec3 pos = world_pos;
+	vec3 nrm = normalize(world_nrm);
+	vec2 xz = pos.xz;
+	vec2 suv = (xz + vec2(splat_origin)) / splat_size;
+	vec4 a = texture(splat_a, suv);
+	vec4 b = texture(splat_b, suv);
+	float dist = length(pos - CAMERA_POSITION_WORLD);
+
+	// Rock from the slope, its edge broken up by noise.
+	float slope_n = nrm.y + (vnoise(xz * 0.35) - 0.5) * 0.12;
+	float rock = 1.0 - smoothstep(0.62, 0.82, slope_n);
+	float level = 1.0 - rock;
+
+	// Weights of the flat sets, edges broken up by noise, normalised to share what the rock leaves.
+	float w0 = a.r * (0.7 + 0.6 * vnoise(xz * 1.3));
+	float w1 = a.g * (0.7 + 0.6 * vnoise(xz * 1.7 + 11.0));
+	float w2 = a.b * (0.7 + 0.6 * vnoise(xz * 1.5 + 23.0));
+	float w3 = a.a * (0.7 + 0.6 * vnoise(xz * 2.1 + 37.0));
+	float w4 = b.r * (0.7 + 0.6 * vnoise(xz * 1.9 + 51.0));
+	float w6 = b.g * (0.7 + 0.6 * vnoise(xz * 2.3 + 67.0));
+	float total = w0 + w1 + w2 + w3 + w4 + w6 + 0.0001;
+	float k = level / total;
+
+	vec2 gx = dFdx(xz);
+	vec2 gy = dFdy(xz);
+	float second = 1.0 - smoothstep(near_end * 0.7, near_end, dist);
+	float mask = smoothstep(0.35, 0.65, vnoise(xz * 0.045));
+
+	vec3 col = vec3(0.0);
+	vec3 pert = vec3(0.0);
+	float rough = 0.0;
+	float occl = 0.0;
+	add_flat(0, w0 * k, xz, gx, gy, second, mask, col, pert, rough, occl);
+	add_flat(1, w1 * k, xz, gx, gy, second, mask, col, pert, rough, occl);
+	add_flat(2, w2 * k, xz, gx, gy, second, mask, col, pert, rough, occl);
+	add_flat(3, w3 * k, xz, gx, gy, second, mask, col, pert, rough, occl);
+	add_flat(4, w4 * k, xz, gx, gy, second, mask, col, pert, rough, occl);
+	add_flat(6, w6 * k, xz, gx, gy, second, mask, col, pert, rough, occl);
+	add_rock(rock, pos, nrm, vec3(dFdx(pos)), vec3(dFdy(pos)), col, pert, rough, occl);
+
+	float nfade = 1.0 - smoothstep(normal_fade_start, normal_fade_end, dist);
+	vec3 n = normalize(nrm + pert * normal_strength * nfade);
+	NORMAL = normalize((VIEW_MATRIX * vec4(n, 0.0)).xyz);
+
+	ALBEDO = col * COLOR.rgb * 1.5;
+	ROUGHNESS = clamp(rough, 0.05, 1.0);
+	SPECULAR = 0.3;
+	AO = clamp(occl, 0.0, 1.0);
+	AO_LIGHT_AFFECT = 0.5;
+}
