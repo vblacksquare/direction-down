@@ -20,7 +20,7 @@ const JUMP_BUFFER := 0.12
 # The slide ("slide" stat): landing with crouch held turns the fall into speed along the ground. It speeds up
 # first, then lasts while crouch stays held and fades to the crouching walk. Its speed outlives it ("carry"):
 # a jump takes it into the air, and letting go of crouch runs it out along the ground.
-# No cooldown: every landing can start one.
+# After a slide the next one has to wait SLIDE_REST, so hopping from slide to slide gains nothing.
 ## Falling at least this fast (m/s) when touching the ground counts as a landing (a 0.33 m drop).
 const SLIDE_MIN_FALL := 4.0
 ## Speed a slide from a standstill reaches, and the most a landing can make of a fall (a faster run keeps its own).
@@ -39,10 +39,13 @@ const SLIDE_TURN := 1.6
 ## and on the ground.
 const CARRY_DRAG := 1.5
 const CARRY_GROUND_DRAG := 12.0
+## No landing starts a slide this long after the last one ended (two plain jumps in a row).
+const SLIDE_REST := 1.5
 ## An enemy's back this much higher than the feet is walked onto; a higher one takes a jump.
 const BACK_STEP := 0.3
 
-const _TIMERS := ["stun_time", "slow_time", "burst_time", "invuln_time", "coyote_time", "jump_buffer", "cap_time"]
+const _TIMERS := ["stun_time", "slow_time", "burst_time", "invuln_time", "coyote_time", "jump_buffer", "cap_time",
+	"slide_rest"]
 
 
 ## Fresh movement state. Everything movement depends on besides position, velocity and stats lives
@@ -60,6 +63,8 @@ static func new_state() -> Dictionary:
 		# Horizontal velocity of the slide under way, zero when not sliding; slide_push: speed it has yet to
 		# gain; carry: still going with a slide's speed after it (jumped out of it, or let go of crouch).
 		"slide_vel": Vector3.ZERO, "slide_push": 0.0, "carry": false,
+		# Time until a landing can start a slide again.
+		"slide_rest": 0.0,
 		# Crouched on the ground this frame (see crouching()): the others' clients draw it, weapons stay quiet.
 		"crouching": false,
 	}
@@ -67,7 +72,7 @@ static func new_state() -> Dictionary:
 
 const _REPLICATED := ["grounded", "air_jumps", "coyote_time", "jump_buffer", "stun_time", "slow_mult",
 	"slow_time", "burst_time", "burst_vel", "burst_hover", "burst_wait", "invuln_time", "cap_speed", "cap_time",
-	"slide_vel", "slide_push", "carry", "crouching", "combo"]
+	"slide_vel", "slide_push", "slide_rest", "carry", "crouching", "combo"]
 
 
 static func pack_state(state: Dictionary) -> Array:
@@ -241,11 +246,13 @@ static func step(body: CharacterBody3D, frame: Array, stats: Dictionary, state: 
 			slide = Vector3.ZERO
 	if (body.is_on_floor() or on_back) and not grounded:
 		if crouch and fall >= SLIDE_MIN_FALL and float(stats.get("slide", 0.0)) > 0.0 \
-				and float(state["burst_time"]) <= 0.0:
+				and float(state["burst_time"]) <= 0.0 and float(state["slide_rest"]) <= 0.0:
 			state["carry"] = false
 			slide = _slide_start(body.velocity, aim, yaw)
 			push = _slide_push(body.velocity, slide.length(), fall)
 			body.velocity = Vector3(slide.x, body.velocity.y, slide.z)
+	if slide != Vector3.ZERO:
+		state["slide_rest"] = SLIDE_REST  # runs from the slide's last step
 	state["slide_vel"] = slide
 	state["slide_push"] = push if slide != Vector3.ZERO else 0.0
 	state["grounded"] = body.is_on_floor() or on_back

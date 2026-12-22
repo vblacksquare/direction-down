@@ -166,8 +166,8 @@ func _check_jump_buffer() -> void:
 			_check("jump pressed 300 ms before landing is dropped", jumped, false, 0)
 
 
-## Crouch on the ground slows the walk; landing with it held slides, as long as it is held, with no
-## cooldown: every landing can start one.
+## Crouch on the ground slows the walk; landing with it held slides, as long as it is held; the
+## next slide has to wait SLIDE_REST.
 func _check_crouch_and_slide() -> void:
 	const CROUCH := NetConst.BTN_CROUCH
 	var base := _stats_with({})
@@ -226,7 +226,7 @@ func _check_crouch_and_slide() -> void:
 	_land(Vector2.ZERO, CROUCH)
 	_check("no slide without the slide skill", _sliding(), false, 0)
 
-	# A jump out of the slide keeps its speed in the air and the next landing slides again: no cooldown.
+	# A jump out of the slide keeps its speed in the air but the next landing is too early to slide again.
 	_reset(Vector3.ZERO, base)
 	_steps(60, FORWARD, NetConst.BTN_SPRINT)
 	_land(FORWARD, CROUCH)
@@ -236,7 +236,10 @@ func _check_crouch_and_slide() -> void:
 	_check("a jump out of a slide carries its speed", _hspeed() > 5.0 + 2.0, true, 0)
 	while not _state["grounded"]:
 		_steps(1, FORWARD, CROUCH)
-	_check("the next landing slides again, no cooldown", _sliding(), true, 0)
+	_check("the next landing does not slide again", _sliding(), false, 0)
+	_steps(int(PlayerMotor.SLIDE_REST / DT), Vector2.ZERO)
+	_land(Vector2.ZERO, CROUCH)
+	_check("after a rest a landing slides again", _sliding(), true, 0)
 
 
 ## The owning client replays its inputs from a server state: the replay must end where the
