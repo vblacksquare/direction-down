@@ -87,6 +87,9 @@ var animator: PlayerAnimator
 ## off, climbs, sinks and hovers instead of jumping and falling). Looks only.
 var stance := ""
 var _air_jumps_shown := 0
+## Client: he is about to come into being (arrive()), and for how long he has been.
+var _arriving := false
+var _arriving_for := 0.0
 ## A dead body lies where the player died: where it is drawn, the height it falls to and how fast it is falling.
 var _lying := false
 var _lies_at := Transform3D.IDENTITY
@@ -700,12 +703,18 @@ func _process(delta: float) -> void:
 	if world == null or world.is_server or visual == null:
 		return
 	if animator:
+		if _arriving and alive and _can_arrive(delta):
+			_arriving = false
+			animator.revive()
+			animator.appear()
+			if is_local:
+				Sfx.play("player_revived")
 		if alive:
 			animator.revive()
 		else:
 			animator.die()
 	# A dead hero stays on the ground only if its model has a death to play; one who joined late has no body.
-	visual.visible = alive or (not waiting and animator != null and animator.shows_death())
+	visual.visible = (alive and not _arriving) or (not alive and not waiting and animator != null and animator.shows_death())
 	if _tag:
 		TeammateInfo.show_tag(_tag, self)
 	_show_mana_on_ghost()
@@ -729,6 +738,20 @@ func _process(delta: float) -> void:
 		_interpolate_remote()
 		_pose()
 	_lie(delta)
+
+
+## Client: he enters the world, or a new run begins: he comes into being out of a cloud (PlayerAnimator.appear) as soon
+## as he is alive and known where.
+func arrive() -> void:
+	if animator:
+		_arriving = true
+		_arriving_for = 0.0
+
+
+## The first frames after loading are long ones: nobody would see it begin.
+func _can_arrive(delta: float) -> bool:
+	_arriving_for += delta
+	return (is_local or not snaps.is_empty()) and (delta < 0.1 or _arriving_for > 1.0)
 
 
 ## Keeps a dead body where it died; one that died in the air drops to the ground under it.

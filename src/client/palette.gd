@@ -23,6 +23,7 @@ static var _cache: Dictionary = {}
 
 
 const TOON := preload("res://src/client/toon.gdshader")
+const TOON_FORMING := preload("res://src/client/toon_forming.gdshader")
 const GHOST := preload("res://src/client/ghost.gdshader")
 const VESSEL := preload("res://src/client/vessel.gdshader")
 const BLADE := preload("res://src/client/blade.gdshader")

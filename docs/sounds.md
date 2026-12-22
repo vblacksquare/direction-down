@@ -84,7 +84,7 @@ up), one on `Music` that listens to `SFX` (the music steps back under loud blows
 | `hurt` | the player takes damage | a punch and armour plates | 4 |
 | `low_health` | health under 25% | a heartbeat | loop |
 | `barrier_gain`, `barrier_hit`, `barrier_break` | the barrier grows, shrinks, is gone | glass and energy | 1, 3, 1 |
-| `player_died`, `player_revived` | the player dies; anybody comes back | a fall and a power-down; a rising chord | 1 each |
+| `player_died`, `player_revived` | the player dies; anybody comes back, or the player appears as a run begins | a fall and a power-down; a rising chord | 1 each |
 | `step`, `jump`, `jump_double`, `land` | movement | boots on gravel; a thruster for the air jump | 8, 3, 2, 4 |
 
 ## Status effects and procs

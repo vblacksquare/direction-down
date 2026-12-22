@@ -61,6 +61,11 @@ const SURGES := {"dash": Vector2(0.09, 0.3), "air_jump": Vector2(0.03, 0.18), "t
 const LAST_BREATH := {"death": Vector2(1.4, 2.2), "death_2": Vector2(1.45, 2.05)}
 const BLAZE_TIME := 0.45
 const GO_OUT_TIME := 0.5
+## Coming into being, seconds: the cloud gathers alone until the first, the hero is whole at the second. "appear" opens
+## up then (hero_anim.appear). Getting up from the dead he forms the same way, only quicker.
+const FORMS := {"appear": Vector2(0.3, 1.25), "revive": Vector2(0.18, 0.75)}
+## Whoever moves off before that is whole in this time.
+const FORM_AT_ONCE := 0.2
 ## The blade's point in the polearm bone's own space (hero_anim.BLADE_TIP).
 const BLADE_TIP := Vector3(0.087, 1.537, 0.002)
 ## The light attack's three blows, one after the other: to the right, back to the left, then the ghost
@@ -109,6 +114,10 @@ var _breathed := false  # the last breath has left him
 var _blaze := 0.0  # how far the ghostly parts have flared up for it, 0 to 1
 var _spirit := 1.0  # how much of them is left, 0 to 1
 var _steam: FaceSteam
+var _formed := 1.0  # how much of him is there, 0 to 1
+var _forming := ""  # which of FORMS is under way
+var _form_time := 0.0
+var _gas: GhostGas
 var _stunned := false
 var _getting_up := false  # _attack is the "revive" clip: anything he does cuts it short
 var _clips: Dictionary = {}  # state -> the clip that plays it (AnimStates.resolve), "" for none
@@ -270,6 +279,65 @@ func revive() -> void:
 	player.speed_scale = 1.0
 	player.play(clip, 0.0)  # no fade: he does not rise from where he lay
 	player.seek(0.0, true)
+	_form("revive")
+
+
+## He comes into being: a cloud of ghostly gas gathers, he forms in it (the "appear" clip, if the model has one) and
+## drops to the ground. Whatever he does cuts it short.
+func appear() -> void:
+	if _dead:
+		return
+	var clip := _clip("appear")
+	if clip == "":
+		return
+	_attack = clip
+	_getting_up = true
+	_last_pos = Vector3.INF
+	_velocity = Vector3.ZERO
+	_raw_speed = 0.0
+	player.speed_scale = 1.0
+	player.play(clip, 0.0)
+	player.seek(0.0, true)
+	_form("appear")
+
+
+func _form(how: String) -> void:
+	if _fade == null:
+		return
+	var sk := _fade.get_skeleton()
+	_forming = how
+	_form_time = 0.0
+	_set_formed(0.0)
+	if is_instance_valid(_gas):
+		_gas.burst()
+	_gas = GhostGas.gather(sk, func() -> Variant: return sk.global_transform * sk.get_bone_global_pose(sk.find_bone("spine")).origin,
+		(FORMS[how] as Vector2).y, how == "revive")
+
+
+func _advance_forming(delta: float) -> void:
+	if _forming == "":
+		return
+	var span: Vector2 = FORMS[_forming]
+	if _getting_up and not _dead:
+		_form_time += delta
+		_set_formed(clampf((_form_time - span.x) / (span.y - span.x), 0.0, 1.0))
+	else:
+		if is_instance_valid(_gas):
+			_gas.burst()
+		_set_formed(minf(_formed + delta / FORM_AT_ONCE, 1.0))
+	# What is ghostly in him is at its brightest until he is whole, then settles.
+	_blaze = move_toward(_blaze, 1.0 if _formed < 1.0 else 0.0, delta * (8.0 if _formed < 1.0 else 2.0))
+	if _formed >= 1.0 and (_blaze == 0.0 or _dead):
+		_forming = ""
+
+
+func _set_formed(formed: float) -> void:
+	_formed = formed
+	var root := player.get_node_or_null(player.root_node)
+	if root:
+		Models.set_formed(root, formed)
+	if _steam:
+		_steam.strength = _spirit if formed >= 1.0 else 0.0
 
 
 func _stop_getting_up() -> void:
@@ -325,6 +393,7 @@ func update(delta: float, pos: Vector3, forward: Vector3, grounded: bool, burst:
 		_flinch.advance(delta)
 	_air_jump_left = 0.0 if grounded else maxf(_air_jump_left - delta, 0.0)
 	_leg_surge(delta)
+	_advance_forming(delta)
 	_drag(delta, burst == "slide" and not _dead, pos, forward)
 	if _dead:
 		_breathe_last()
@@ -574,7 +643,7 @@ func _add_throw_layer(sk: Skeleton3D) -> void:
 
 
 ## The clip that plays a state on this model (AnimStates.resolve): its own, a stand-in, idle at worst;
-## "" for a reaction (land, hurt, revive) the model has nothing like.
+## "" for a reaction (land, hurt, revive, appear) the model has nothing like.
 func _clip(state: String) -> String:
 	if not _clips.has(state):
 		_clips[state] = AnimStates.resolve(state, player.get_animation_list())

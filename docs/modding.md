@@ -742,7 +742,7 @@ their colour, and the ones named `body` and `neon` take the game's.
 
 - *Any figure* with an `AnimationPlayer` plays its clips by name: `idle` (without it nothing moves), `walk`, `run`,
   `jump`, `air_jump`, `fall`, `land`, `crouch`, `crouch_walk`, `dash`, `slide`, `attack`, `attack_heavy`, `hurt`,
-  `death`, `revive`, `stunned`, and `weak_idle`, `weak_walk`, `weak_run` under a quarter of the health. A
+  `death`, `revive`, `appear` (entering the world), `stunned`, and `weak_idle`, `weak_walk`, `weak_run` under a quarter of the health. A
   missing one is played by the nearest it has (`src/shared/anim_states.gd`). `walk` is made for 1 m/s, `run` for 5,
   `crouch_walk` for 2.5. `play_swing` plays `attack`, and the blow still lands when the server deals it.
 - A mod that makes players fly sets `player.stance = "fly"` on the clients (`""` to stop): in the air the model then

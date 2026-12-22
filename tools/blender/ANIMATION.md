@@ -82,6 +82,7 @@ has none. `src/shared/anim_states.gd` (`AnimStates.FALLBACKS`) holds the table:
 | `hurt` | taking a hit (once) | nothing: the clip playing goes on |
 | `death` | dying (once, holds its last pose); the hero's ghostly parts leave him in it as gas (`PlayerAnimator.LAST_BREATH` has the times, in the clip's own seconds) | — |
 | `revive` | getting up after it (once; players) | nothing |
+| `appear` | coming into being as a run begins (once; players): the hero hangs curled up while he forms out of a cloud of gas and is flung open when it bursts, `PlayerAnimator.FORMS` has the times | nothing |
 | `weak_idle` | standing, nearly dead (loop; players) | — |
 | `weak_walk`, `weak_run` | the same, moving (loop; players) | `walk` / `run`, then as those |
 | `stunned` | stunned (loop; players) | — |

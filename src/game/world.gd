@@ -1108,6 +1108,8 @@ func _s_spawn_player(peer_id: int, pname: String, p_items: Dictionary, pos: Vect
 	# The owner sends its own view direction, so it has to start from the restored one.
 	p.yaw = p_yaw
 	p.pitch = p_pitch
+	if local or local_player:  # those who were here before are just here
+		p.arrive()
 	if local:
 		local_player = p
 		if hud:
@@ -1218,6 +1220,8 @@ func _s_new_run() -> void:
 	run_summary = {}
 	run_time = 0.0
 	print("[client] new run")
+	for p: Player in players.values():
+		p.arrive()
 	if hud:
 		hud.hide_run_summary()
 	Hooks.emit("client.run_started", {"world": self, "joined": false})
