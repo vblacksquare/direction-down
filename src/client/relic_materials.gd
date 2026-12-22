@@ -5,13 +5,14 @@ extends RefCounted
 ## layer of the level's textures given here. Unknown names, and everything when the mods bring no textures, keep
 ## the exported look.
 
-## Material name -> [texture layer (LevelTextures.LAYERS), tint, metallic, moss on top, glow of the engraving].
+## Material name -> [texture layer (LevelTextures.LAYERS), tint, metallic, moss on top, glow of the engraving, share of
+## the drawing]. What the ancients built is drawn by its form: hardly any texture, and light only in the slots.
 const LOOKS := {
-	"native_stone": ["hull", Color(1.22, 1.24, 1.28), 0.0, 0.55, 1.0],
-	"native_metal": ["alloy", Color(1.18, 1.2, 1.24), 0.75, 0.25, 0.0],
-	"rock": ["rock", Color(0.93, 0.94, 0.95), 0.0, 0.8, 0.0],
-	"rock_brown": ["rock", Color(0.95, 0.86, 0.77), 0.0, 0.8, 0.0],
-	"bone": ["bone", Color(1.0, 1.0, 1.0), 0.0, 0.45, 0.0],
+	"native_stone": ["hull", Color(1.32, 1.35, 1.4), 0.0, 0.55, 0.0, 0.14],
+	"native_metal": ["alloy", Color(1.3, 1.34, 1.38), 0.75, 0.25, 0.0, 0.14],
+	"rock": ["rock", Color(0.93, 0.94, 0.95), 0.0, 0.8, 0.0, 0.3],
+	"rock_brown": ["rock", Color(0.95, 0.86, 0.77), 0.0, 0.8, 0.0, 0.3],
+	"bone": ["bone", Color(1.0, 1.0, 1.0), 0.0, 0.45, 0.0, 0.4],
 }
 ## The dying light of the ancients, for the engraving and the seams.
 const GLOW := Color(1.0, 0.42, 0.1)
@@ -58,6 +59,8 @@ static func _textured(look: Array) -> ShaderMaterial:
 	m.set_shader_parameter("tint", look[1])
 	m.set_shader_parameter("metallic", look[2])
 	m.set_shader_parameter("moss", look[3])
+	m.set_shader_parameter("detail", look[5])
+	m.set_shader_parameter("normal_strength", look[5])
 	m.set_shader_parameter("glow_color", GLOW)
 	m.set_shader_parameter("glow_energy", GLOW_ENERGY * float(look[4]) if tex.glow else 0.0)
 	return m

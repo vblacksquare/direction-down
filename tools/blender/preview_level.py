@@ -422,7 +422,7 @@ def plain_prop_material(src):
 
 
 def relic_looks():
-    """RelicMaterials.LOOKS: {material: (set, tint, metallic, moss, glow)}."""
+    """RelicMaterials.LOOKS: {material: (set, tint, metallic, moss, glow, detail)}."""
     text = open(os.path.join(ROOT, "src/client/relic_materials.gd")).read()
     out = {}
     for name, layer, tint, rest in re.findall(r'"(\w+)": \["(\w+)", Color\(([^)]+)\), ([^\]]+)\]', text):
@@ -433,8 +433,7 @@ def relic_looks():
 
 def relic_material(name, look, glow):
     """relic.gdshader."""
-    layer, tint, metal, moss, shine = look
-    u = uniforms("src/client/relic.gdshader")
+    layer, tint, metal, moss, shine, detail = look
     m, k = material("r_" + name)
     geo = k.new("ShaderNodeNewGeometry").outputs
     s = texture_set(layer)
@@ -459,9 +458,9 @@ def relic_material(name, look, glow):
     big = k.v("SCALE", k.join(k.m("ADD", p[0], p[1]), p[2]), scale=0.19)
     broad = k.v("DOT_PRODUCT", k.image(s["albedo"], big, True)[0], (0.333, 0.333, 0.333))
     stain = k.m("MINIMUM", k.m("MAXIMUM", k.m("DIVIDE", broad, mean), 0.45), 1.6)
-    col = calm(k, col, mean, base * tint * 1.35, u["detail"])
+    col = calm(k, col, mean, base * tint * 1.35, detail)
     col = k.v("MULTIPLY", k.v("SCALE", col, scale=k.lerp(0.4, 1.0, stain)), k.attr("Color")["Color"])
-    n2 = k.v("NORMALIZE", k.v("ADD", nrm, k.v("SCALE", off, scale=u["normal_strength"])))
+    n2 = k.v("NORMALIZE", k.v("ADD", nrm, k.v("SCALE", off, scale=detail)))
     ragged = k.m("SUBTRACT", k.m("ADD", k.m("MULTIPLY", 0.6, k.noise(pos, 0.7)), k.m("MULTIPLY", 0.4, k.noise(pos, 3.1))), 0.5)
     lie = k.m("MULTIPLY", k.step(0.5, 0.62, k.m("ADD", n[2], k.m("MULTIPLY", 0.7, ragged))), min(moss * 1.4, 1.0))
     top = meadow_color(np.zeros((1, 2)), np.array([0.5]), np.array([0.0]))[0]

@@ -310,11 +310,22 @@ costly for the target hardware); the sky radiance gives the reflection.
 `RelicMaterials.dress` swaps the flat materials of the piece models, by name, for the textured ones: stone (`hull`),
 machine metal (`alloy`), `rock` and `bone`, projected from three sides in world space (the models have no UVs), with
 a much larger second sample that hides the repeat, the colour of the meadow on what faces up (it ties the stones to
-the ground), calm surfaces as on the terrain (45% of the drawing), and glowing engraving that is alive only
-in a few places. `native_glow` gets `relic_seam.gdshader`: uneven, slowly breathing seams.
+the ground), and calm surfaces: 30% of the drawing on rocks, 14% on what the ancients built, which is drawn by its
+form alone. The glow of the engraving is off (`LOOKS`); light sits only in the slots of the models. `native_glow` gets `relic_seam.gdshader`: uneven, slowly breathing seams.
 
-The models are built from convex blocks cut by planes (`level_blocks.py`): courses with open joints, chipped corners,
-towers of broken slabs round a machine core (`shards`), arches of separate blocks (`segmented`), stepped buttresses.
+The models (`level_blocks.py`) follow one language of form: few, heavy, simple masses with a silhouette that reads from
+afar, never piles of small blocks. Three tones in the vertex colours draw them: a dark body (`TONE_DARK`), calm
+surfaces (`TONE_MID`) and pale bevelled edges (`TONE_EDGE`).
+
+- `box_part`: a low box is a bevelled slab; a taller one has a wide foot, a narrower dark shaft and a thick pale cap,
+  or, `worn`, no cap and a slanted break.
+- `ribbed_box`: plinth, cornice, corner posts, dark recessed walls with one slot of light on two sides.
+- `crown`: four broken horns closing over the lookout of a tower round a glowing splinter.
+- `shards`: great slabs round a dark core, swelling a little and leaning in, bound by collars, broken at their own height.
+- `segmented`: an arch or a ring is one thick beam with collars; a ring has lost one piece.
+
+The containers (`build_map_objects.py`, `chest` in `build_models.py`) speak the same language: a dark body in the
+colour of the map object, pale metal feet, clamps and shoulders (`plate`), light in one seam or slot.
 Looks have their own random streams (`look_rng`, `spend`), so changing them never moves a collision box.
 
 `tools/dump_level.gd` and `tools/blender/preview_level.py` render a generated level through headless Blender with
