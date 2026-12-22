@@ -6,7 +6,8 @@ Run without a window (from the project root):
         --python tools/blender/level_blocks.py -- --out mods/core/level/planet1
 
 Optional: `--only hill_2x2_a,pond_2x2_a` builds just these pieces (blocks.json then lists only them),
-`--no-verify` skips the re-import check, `--no-scatter` / `--no-vista` skip the scatter models / the vista.
+`--no-verify` skips the re-import check, `--no-pieces` / `--no-scatter` / `--no-vista` skip the pieces / the scatter
+models / the vista.
 
 The contract with the game code is docs/level-blocks.md (version 3). In short:
 - a piece covers w x d blocks of 10 m; its terrain is a height field sampled every metre, in Godot space
@@ -46,6 +47,7 @@ SAMPLE_STEP = 1.0
 MAX_FACE_GRADIENT = math.tan(math.radians(35.0))  # rise over run of the steepest allowed face
 MAX_STEP = 0.5  # highest stair step, metres
 COLOR_LAYER = "Col"
+MEGA_TRIS = 34000  # the most a mega piece may have
 TRIM_REACH = 0.05  # how far a decorative trim may stick out of the boxes, metres
 
 # Preview colours (linear RGB), emission strength, double sided. Exported as they are (planet colours).
@@ -218,77 +220,196 @@ class Mesh:
         return len(self.f)
 
 
+def spend(rng, n):
+    """Takes n draws from a piece's stream. The layout (rubble, broken walls) is drawn from the same stream as
+    the shades of the faces used to be; the looks now have their own streams, and these draws keep every
+    collision box where it was."""
+    if rng is not None:
+        rng.uniform(size=n)
+
+
+def look_rng(*key):
+    """A stream for the looks of one part, from where it stands: the same part always breaks the same way."""
+    return np.random.RandomState(zlib.crc32(repr([round(float(v), 2) for v in key]).encode()))
+
+
+# -- convex solids: a list of (corners, shade), cut by planes --------------------------------------------------
+
+def _oriented(poly, centre):
+    a, b, c = poly[0], poly[1], poly[2]
+    u = (b[0] - a[0], b[1] - a[1], b[2] - a[2])
+    v = (c[0] - a[0], c[1] - a[1], c[2] - a[2])
+    n = (u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0])
+    mid = [sum(p[i] for p in poly) / len(poly) - centre[i] for i in range(3)]
+    return poly if n[0] * mid[0] + n[1] * mid[1] + n[2] * mid[2] >= 0 else poly[::-1]
+
+
+def prism(rings, top_shade=1.1):
+    """The convex solid through a stack of rings (each a list of corners, the same number in all)."""
+    pts = [p for ring in rings for p in ring]
+    centre = [sum(p[i] for p in pts) / len(pts) for i in range(3)]
+    n = len(rings[0])
+    faces = []
+    for low, high in zip(rings[:-1], rings[1:]):
+        for k in range(n):
+            k2 = (k + 1) % n
+            faces.append((_oriented([low[k], low[k2], high[k2], high[k]], centre), 1.0))
+    faces.append((_oriented(list(rings[0]), centre), 0.8))
+    faces.append((_oriented(list(rings[-1]), centre), top_shade))
+    return faces
+
+
+def clip(faces, n, d, shade=1.15):
+    """Keeps the part of a convex solid with n . p <= d; the fresh cut gets its own shade."""
+    out, cap = [], []
+    for poly, tint in faces:
+        dist = [n[0] * p[0] + n[1] * p[1] + n[2] * p[2] - d for p in poly]
+        new = []
+        for i, p in enumerate(poly):
+            j = (i + 1) % len(poly)
+            if dist[i] <= 1e-7:
+                new.append(p)
+            if (dist[i] > 1e-7) != (dist[j] > 1e-7):
+                t = dist[i] / (dist[i] - dist[j])
+                q = tuple(p[a] + (poly[j][a] - p[a]) * t for a in range(3))
+                new.append(q)
+                cap.append(q)
+        if len(new) >= 3:
+            out.append((new, tint))
+    if len(cap) < 3 or not out:
+        return out or faces
+    c = [sum(p[a] for p in cap) / len(cap) for a in range(3)]
+    ref = (0.0, 1.0, 0.0) if abs(n[1]) < 0.9 else (1.0, 0.0, 0.0)
+    u = np.cross(n, ref)
+    u = u / np.linalg.norm(u)
+    v = np.cross(n, u)
+    ring = []
+    for ang, p in sorted((math.atan2(float(np.dot(np.subtract(p, c), v)), float(np.dot(np.subtract(p, c), u))), p) for p in cap):
+        if not ring or max(abs(p[a] - ring[-1][a]) for a in range(3)) > 1e-5:
+            ring.append(p)
+    if len(ring) >= 3:
+        inside = [c[a] - n[a] for a in range(3)]
+        out.append((_oriented(ring, inside), shade))
+    return out
+
+
+def chip(faces, rng, size, count=1, up=0.0):
+    """Knocks `count` corners off a convex solid, up to `size` deep; `up` > 0 prefers the upper corners."""
+    for _ in range(count):
+        pts = [p for poly, _ in faces for p in poly]
+        c = [sum(p[a] for p in pts) / len(pts) for a in range(3)]
+        half = [max(max(abs(p[a] - c[a]) for p in pts), 1e-6) for a in range(3)]
+        if up > 0:
+            high = [p for p in pts if p[1] > c[1] + half[1] * 0.5]
+            pts = high if high and rng.uniform() < up else pts
+        p = pts[int(rng.randint(len(pts)))]
+        n = np.array([(p[a] - c[a]) / half[a] * rng.uniform(0.35, 1.0) for a in range(3)])
+        n = n / max(np.linalg.norm(n), 1e-6)
+        faces = clip(faces, tuple(n), float(np.dot(n, p)) - size * rng.uniform(0.35, 1.0))
+    return faces
+
+
+def add_solid(m, faces, mat, rng, tint=1.0, col=(1.0, 1.0, 1.0), bottom=True):
+    """Adds a convex solid to a mesh; `bottom` False leaves out what faces straight down."""
+    for poly, shade in faces:
+        if not bottom:
+            low = max(p[1] for p in poly)
+            if low - min(p[1] for p in poly) < 1e-6 and shade == 0.8:
+                continue
+        t = tint * shade * (1.0 + 0.07 * rng.uniform(-1, 1))
+        ids = [m.vert(p, col) for p in poly]
+        for k in range(1, len(ids) - 1):
+            m.tri(ids[0], ids[k], ids[k + 1], mat, t)
+
+
+def cut_rect(x0, x1, z0, z1, c, y):
+    """A rectangle with its corners cut by c, at the height y."""
+    return [(x0 + c, y, z0), (x1 - c, y, z0), (x1, y, z0 + c), (x1, y, z1 - c), (x1 - c, y, z1), (x0 + c, y, z1),
+            (x0, y, z1 - c), (x0, y, z0 + c)]
+
+
+COURSE = 1.75  # height of a course of blocks, metres; the joints lie at the same heights in neighbouring blocks
+
+
+def courses(y0, y1, step):
+    """Cuts y0..y1 at the joints of the masonry (uneven, but the same everywhere); no sliver at the ends."""
+    cuts = [y0]
+    k = math.floor(y0 / step)
+    while True:
+        k += 1
+        y = (k + (0.22 if k % 2 else -0.12)) * step
+        if y > y1 - 0.4 * step:
+            break
+        if y > y0 + 0.4 * step:
+            cuts.append(y)
+    return cuts + [y1]
+
+
 def box_part(m, box, mat, bevel=0.0, rng=None, base_tint=1.0):
-    """A box with chamfered top edges (the solid mesh of a collision box); everything stays inside the box."""
+    """The solid mesh of a collision box: courses of old blocks with cut corners, open joints and broken edges.
+    Everything stays inside the box and the top is reached. Thin things (seams) stay plain."""
     cx, cy, cz, sx, sy, sz = box
     x0, x1, y0, y1, z0, z1 = cx - sx / 2, cx + sx / 2, cy - sy / 2, cy + sy / 2, cz - sz / 2, cz + sz / 2
-    c = min(bevel, sx * 0.3, sz * 0.3, sy * 0.4)
-    centre = (cx, cy, cz)
-    rings = [(y0, 0.0)]
-    if c > 0:
-        rings += [(y1 - c, 0.0), (y1, c)]
-    else:
-        rings += [(y1, 0.0)]
-    ids = []
-    for y, inset in rings:
-        ids.append([m.vert((x, y, z)) for x, z in ((x0 + inset, z0 + inset), (x1 - inset, z0 + inset),
-                                                   (x1 - inset, z1 - inset), (x0 + inset, z1 - inset))])
+    spend(rng, 9 if min(bevel, sx, sz, sy) > 0 else 5)
+    own = look_rng(*box)
+    side = min(sx, sz)
+    if mat == "native_glow" or min(side, sy) < 0.14:
+        add_solid(m, prism([[(x0, y, z0), (x1, y, z0), (x1, y, z1), (x0, y, z1)] for y in (y0, y1)]), mat, own, base_tint)
+        return
+    cuts = courses(y0, y1, max(COURSE, sy / 9.0))
+    for i, (a, b) in enumerate(zip(cuts[:-1], cuts[1:])):
+        last = i == len(cuts) - 2
+        inset = 0.0 if last else own.uniform(0.0, 0.035) * min(side, 2.0)
+        c = min(0.07 * side, 0.14) * own.uniform(0.7, 1.4)
+        j = min(0.03 * side, 0.05, (b - a) * 0.2)
+        jt = max(min(bevel, side * 0.2, (b - a) * 0.4), j)
 
-    def tint():
-        return base_tint * (1.0 + (0.08 * rng.uniform(-1, 1) if rng is not None else 0.0))
+        def ring(y, extra):
+            e = inset + extra
+            return cut_rect(x0 + e, x1 - e, z0 + e, z1 - e, c, y)
 
-    for r in range(len(ids) - 1):
-        for k in range(4):
-            k2 = (k + 1) % 4
-            m.quad(ids[r][k], ids[r][k2], ids[r + 1][k2], ids[r + 1][k], mat, tint(), centre)
-    top = ids[-1]
-    m.quad(top[0], top[1], top[2], top[3], mat, tint() * 1.08, centre)
+        faces = prism([ring(a, j), ring(a + j, 0.0), ring(b - jt, 0.0), ring(b, jt)], 1.08)
+        worn = own.uniform() < 0.55
+        if worn:
+            faces = chip(faces, own, min(0.24 * side, 0.32, (b - a) * 0.45), int(own.randint(1, 4)), 0.7 if last else 0.0)
+        add_solid(m, faces, mat, own, base_tint * own.uniform(0.9, 1.1), bottom=False)
 
 
 def rock_part(m, box, seed, mat="rock", layered=True):
-    """An angular, layered rock that stays inside its box and reaches its top: rings of 6-8 corners with
-    ledges (strata) between them."""
+    """A boulder broken along planes: one or two overlapping angular masses inside the box, the larger one
+    reaching its top."""
     cx, cy, cz, sx, sy, sz = box
     rng = np.random.RandomState(seed)
-    a, b = sx / 2, sz / 2
     y0, y1 = cy - sy / 2, cy + sy / 2
-    height = y1 - y0
-    count = 6 + seed % 3
-    if height < 1.0:  # a low stone: fewer strata
-        levels = [(0.0, 0.96), (0.45, 1.0), (0.8, 0.82), (1.0, 0.6)]
-    elif not layered:  # the foot of a monolith: a plain taper
-        levels = [(0.0, 0.97), (0.35, 1.0), (0.7, 0.86), (1.0, 0.7)]
-    else:
-        levels = [(0.0, 0.92), (0.3, 1.0), (0.36, 0.92), (0.64, 0.88), (0.7, 0.78), (1.0, 0.52)]
-    rings = []
-    for li, (frac, scale) in enumerate(levels):
-        ring = []
-        for k in range(count):
-            ang = (k + rng.uniform(-0.28, 0.28)) * 2 * math.pi / count
-            dx, dz = math.cos(ang), math.sin(ang)
-            s = 1.0 / max(abs(dx), abs(dz))  # onto the rectangle's boundary
-            r = scale * (1.0 - 0.14 * rng.uniform(0.0, 1.0)) if li > 0 else scale
-            y = y0 + height * frac
-            if li == len(levels) - 1:
-                y = y1 - height * 0.12 * rng.uniform(0.0, 1.0)
-            elif li > 0:
-                y += height * 0.03 * rng.uniform(-1.0, 1.0)
-            ring.append([cx + a * dx * s * r, y, cz + b * dz * s * r])
-        rings.append(ring)
-    rings[-1][int(rng.randint(count))][1] = y1  # the top ring touches the top of the box
-    centre = [cx + 0.08 * a * rng.uniform(-1, 1), y1, cz + 0.08 * b * rng.uniform(-1, 1)]
-    ids = [[m.vert(p) for p in ring] for ring in rings]
-    apex = m.vert(centre)
-    middle = (cx, cy, cz)
-    for li in range(len(ids) - 1):
-        for k in range(count):
-            k2 = (k + 1) % count
-            high = li >= len(ids) - 2
-            ledge = len(levels) > 4 and li in (1, 3) and layered  # the flat steps between strata are lighter
-            for tri in ((ids[li][k], ids[li][k2], ids[li + 1][k2]), (ids[li][k], ids[li + 1][k2], ids[li + 1][k])):
-                m.tri(*tri, mat, (1.25 if ledge else 1.1 if high else 0.9) + 0.12 * rng.uniform(-1, 1), middle)
-    for k in range(count):
-        m.tri(ids[-1][k], ids[-1][(k + 1) % count], apex, mat, 1.2 + 0.08 * rng.uniform(-1, 1), middle)
+    masses = [(cx, cz, sx, sz, y1)]
+    if min(sx, sz) > 1.1 and layered:  # a lower mass leaning on it
+        ax, az = rng.uniform(-0.2, 0.2), rng.uniform(-0.2, 0.2)
+        masses = [(cx + ax * sx, cz + az * sz, sx * (1 - 2 * abs(ax)), sz * (1 - 2 * abs(az)), y1),
+                  (cx - ax * 0.6 * sx, cz - az * 0.6 * sz, sx * (1 - 1.2 * abs(ax)), sz * (1 - 1.2 * abs(az)),
+                   y0 + sy * rng.uniform(0.45, 0.7))]
+    dip = np.array([rng.uniform(-0.35, 0.35), 1.0, rng.uniform(-0.35, 0.35)])  # the bedding all breaks follow
+    for mx, mz, wx, wz, top in masses:
+        half = np.array([wx / 2, (top - y0) / 2, wz / 2])
+        mid = np.array([mx, (y0 + top) / 2, mz])
+        faces = prism([[(mx - wx / 2, y, mz - wz / 2), (mx + wx / 2, y, mz - wz / 2), (mx + wx / 2, y, mz + wz / 2),
+                        (mx - wx / 2, y, mz + wz / 2)] for y in (y0, top)], 1.2)
+        for i in range(15):
+            if i < 3:
+                n = dip + rng.uniform(-0.12, 0.12, 3)
+                n[1] *= half[1] / max(half[0], half[2])
+                keep = rng.uniform(0.8, 0.97)
+            else:
+                ang = (i + rng.uniform(-0.4, 0.4)) * 2 * math.pi / 12 * 2
+                n = np.array([math.cos(ang), rng.uniform(-0.15, 0.95), math.sin(ang)])
+                keep = rng.uniform(0.62, 0.86)
+            n = n / half  # in the proportions of the box
+            n = n / np.linalg.norm(n)
+            reach = float(np.sum(np.abs(n) * half))
+            faces = clip(faces, tuple(n), float(np.dot(n, mid)) + reach * keep, rng.uniform(0.85, 1.2))
+        high = max(p[1] for poly, _ in faces for p in poly)
+        k = (top - y0) / max(high - y0, 1e-6)
+        faces = [([(p[0], y0 + (p[1] - y0) * k, p[2]) for p in poly], t) for poly, t in faces]
+        add_solid(m, faces, mat, rng, 1.0)
 
 
 def blade(m, base, height, width, yaw, lean, mat, col_base, col_tip):
@@ -340,43 +461,177 @@ SQ2 = math.sqrt(2.0)
 SIDE_NORMALS = ((1, 0), (0, 1), (-1, 0), (0, -1))
 
 
+def loft(m, rings, mat, rng, tint=1.0, cap=True, bottom=False, col=(1.0, 1.0, 1.0)):
+    """A skin over rings of corners in the order of growing angle (x towards z); the outline may have notches.
+    The caps fan out from the middle of the ring."""
+    ids = [[m.vert(p, col) for p in ring] for ring in rings]
+    n = len(rings[0])
+    for low, high in zip(ids[:-1], ids[1:]):
+        for k in range(n):
+            k2 = (k + 1) % n
+            t = tint * (1.0 + 0.08 * rng.uniform(-1, 1))
+            m.tri(low[k], high[k], high[k2], mat, t)
+            m.tri(low[k], high[k2], low[k2], mat, t)
+    for want, ring, idx, shade in ((cap, rings[-1], ids[-1], 1.12), (bottom, rings[0], ids[0], 0.75)):
+        if want:
+            c = m.vert([sum(p[a] for p in ring) / n for a in range(3)], col)
+            for k in range(n):
+                a, b = idx[k], idx[(k + 1) % n]
+                m.tri(*((a, c, b) if ring is rings[-1] else (a, b, c)), mat, tint * shade)
+
+
+def outline(sides, rot):
+    """A regular outline of radius 1; a square gets a deep channel down the middle of every face."""
+    pts = [(math.cos(rot + 2 * math.pi * k / sides), math.sin(rot + 2 * math.pi * k / sides)) for k in range(sides)]
+    if sides != 4:
+        return pts
+    out = []
+    for k in range(4):
+        (ax, az), (bx, bz) = pts[k], pts[(k + 1) % 4]
+        cut = 0.1
+        out += [(ax + (bx - ax) * 0.07, az + (bz - az) * 0.07)]
+        for t, deep in ((0.36, 1.0), (0.4, 1.0 - cut * 2), (0.6, 1.0 - cut * 2), (0.64, 1.0)):
+            out.append(((ax + (bx - ax) * t) * deep, (az + (bz - az) * t) * deep))
+        out += [(ax + (bx - ax) * 0.93, az + (bz - az) * 0.93)]
+    return out
+
+
 def frustum(m, cx, cz, y0, y1, r0, r1, sides, mat, rot=0.0, col0=(1.0, 1.0, 1.0), col1=(1.0, 1.0, 1.0), tint=1.0,
-            rng=None, jitter=0.0, bottom=False):
-    """A regular `sides`-gon prism tapering from the circumradius r0 (at y0) to r1 (at y1), capped on top
-    (r1 = 0 makes a point). Square frusta: sides=4, rot=pi/4, radius = half width * sqrt(2)."""
-    centre = (cx, (y0 + y1) / 2, cz)
-    ring0, ring1 = [], []
-    for k in range(sides):
-        a = rot + 2 * math.pi * k / sides
-        j0 = 1.0 + (jitter * rng.uniform(-1, 1) if jitter else 0.0)
-        j1 = 1.0 + (jitter * rng.uniform(-1, 1) if jitter else 0.0)
-        ring0.append(m.vert((cx + r0 * j0 * math.cos(a), y0, cz + r0 * j0 * math.sin(a)), col0))
-        if r1 > 1e-6:
-            ring1.append(m.vert((cx + r1 * j1 * math.cos(a), y1, cz + r1 * j1 * math.sin(a)), col1))
+            rng=None, bottom=False):
+    """A `sides`-gon shaft from the circumradius r0 (at y0) to r1 (at y1), built of drums with open joints, never
+    outside that taper. r1 = 0 does not make a point: the tip is broken off. Square shafts: sides=4, rot=pi/4,
+    radius = half width * sqrt(2)."""
+    spend(rng, sides)
+    own = look_rng(cx, cz, y0, y1, r0, r1)
+    shape = outline(sides, rot)
+    height, big = y1 - y0, max(r0, r1)
+    broken = r1 < 0.12 * r0
+    if broken:
+        r1 = 0.2 * r0
+    if mat == "native_glow":
+        loft(m, [[(cx + r * u, y, cz + r * v) for u, v in shape] for y, r in ((y0, r0), (y1, r1))], mat, own, tint, bottom=True)
+        return
+    step = min(max(big * 1.5, height / 9.0), height)
+    count = max(1, int(round(height / step)))
+    cuts = [y0] + [y0 + height * (i + own.uniform(-0.2, 0.2)) / count for i in range(1, count)] + [y1]
+    for i, (a, b) in enumerate(zip(cuts[:-1], cuts[1:])):
+        k = 1.0 - (own.uniform(0.0, 0.07) if 0 < i < count - 1 else 0.0)
+        j = min(0.05 * big, (b - a) * 0.12)
 
-    def face_tint():
-        return tint * (1.0 + (0.1 * rng.uniform(-1, 1) if rng is not None else 0.0))
+        def ring(y, inset, fall=0.0):
+            r = (r0 + (r1 - r0) * (y - y0) / height) * k - inset
+            lean = own.uniform(0, 2 * math.pi) if fall else 0.0
+            return [(cx + r * u, y - fall * (0.5 + 0.5 * math.cos(math.atan2(v, u) - lean)), cz + r * v) for u, v in shape]
 
-    if r1 > 1e-6:
-        for k in range(sides):
-            k2 = (k + 1) % sides
-            m.quad(ring0[k], ring0[k2], ring1[k2], ring1[k], mat, face_tint(), centre)
-        top = m.vert((cx, y1, cz), col1)
-        for k in range(sides):
-            m.tri(ring1[k], ring1[(k + 1) % sides], top, mat, tint * 1.12, centre)
-    else:
-        top = m.vert((cx, y1, cz), col1)
-        for k in range(sides):
-            m.tri(ring0[k], ring0[(k + 1) % sides], top, mat, face_tint(), centre)
-    if bottom:
-        low = m.vert((cx, y0, cz), col0)
-        for k in range(sides):
-            m.tri(ring0[k], ring0[(k + 1) % sides], low, mat, tint * 0.8, centre)
+        end = ring(b, j, min((b - a) * 0.6, big * 1.2)) if broken and i == count - 1 else ring(b, j)
+        neck = b - j if not (broken and i == count - 1) else a + (b - a) * 0.35
+        loft(m, [ring(a, j), ring(a + j, 0.0), ring(neck, 0.0), end], mat, own, tint * own.uniform(0.9, 1.1), bottom=bottom or i > 0, col=col0)
 
 
 def sq_frustum(m, cx, cz, y0, y1, h0, h1, mat, **kw):
     """A square frustum from half width h0 to h1 (sides facing +-x, +-z)."""
     frustum(m, cx, cz, y0, y1, h0 * SQ2, h1 * SQ2, 4, mat, rot=math.pi / 4, **kw)
+
+
+def plate(m, cx, cz, ang, r0, r1, w0, w1, y0, y1, mat, rng, lean=0.0, slope=None, chips=1, tint=1.0):
+    """A thick upright slab in the direction `ang` from an axis: from r0 to r1 outwards, w0 wide at the foot and
+    w1 at the top, its top shifted by `lean` along the direction. `slope` cuts the top at a slant (rise per metre
+    outwards, and across)."""
+    dx, dz = math.cos(ang), math.sin(ang)
+
+    def ring(y, w, shift):
+        c = min(0.18 * (r1 - r0), 0.12 * w)
+        spots = [(r0, -w / 2), (r1 - c, -w / 2), (r1, -w / 2 + c), (r1, w / 2 - c), (r1 - c, w / 2), (r0, w / 2)]
+        return [(cx + dx * (r + shift) - dz * t, y, cz + dz * (r + shift) + dx * t) for r, t in spots]
+
+    faces = prism([ring(y0, w0, 0.0), ring(y1, w1, lean)])
+    if slope is not None:
+        along, across = slope
+        n = np.array([-(dx * along - dz * across), 1.0, -(dz * along + dx * across)])
+        n = n / np.linalg.norm(n)
+        far = max(float(np.dot(n, p)) for poly, _ in faces for p in poly)
+        rise = (abs(along) * (r1 - r0) + abs(across) * w1) * n[1]
+        faces = clip(faces, tuple(n), far - rise, 1.2)
+    if chips:
+        faces = chip(faces, rng, min(r1 - r0, w1, (y1 - y0) * 0.4) * 0.45, chips)
+    add_solid(m, faces, mat, rng, tint)
+
+
+def shards(m, cx, cz, y0, y1, half0, half1, seed, count=4, glow=True, rot=0.0, mat="native_stone", gaps=0.1):
+    """What is left of a tower of the ancients: `count` tall slabs round a machine core, each broken off at its own
+    height, with blocks missing and light deep in the slits. half0 / half1: the half width at the foot and at
+    the very top."""
+    rng = np.random.RandomState(seed)
+    total = y1 - y0
+    core = 0.5
+    frustum(m, cx, cz, y0, y0 + total * 0.86, half0 * core, max(half1 * core * 0.8, half0 * core * 0.3), 8, "native_metal",
+            rot=rot + math.pi / 8, tint=0.8)
+    tallest = int(rng.randint(count))
+    for k in range(count):
+        ang = rot + 2 * math.pi * k / count
+        part = 1.0 if k == tallest else rng.uniform(0.52, 0.93)
+        top = y0 + total * part
+        step = max(half0 * 1.9, total / 9.0)
+        n = max(2, int(round((top - y0) / step)))
+        wide = 2.0 * math.tan(math.pi / max(count, 3)) * 0.78 if count > 2 else 1.5
+        off = rng.uniform(-0.04, 0.04)
+        for i in range(n):
+            a, b = y0 + (top - y0) * i / n, y0 + (top - y0) * (i + 1) / n
+            if 0 < i < n - 1 and rng.uniform() < gaps:
+                continue
+            ha, hb = (half0 + (half1 - half0) * (y - y0) / total for y in (a, b))
+            out = 1.0 + rng.uniform(-0.07, 0.04)
+            gap = min(0.035 * half0 + 0.02, (b - a) * 0.1)
+            last = i == n - 1
+            plate(m, cx, cz, ang + off * 0.3, ha * 0.42, ha * out, ha * wide, hb * wide, a, b - (0.0 if last else gap), mat, rng,
+                  lean=(hb - ha) * out, slope=(rng.uniform(-1.6, 0.2), rng.uniform(-1.1, 1.1)) if last else None,
+                  chips=int(rng.randint(1, 4)) if last else int(rng.uniform() < 0.6), tint=rng.uniform(0.88, 1.1))
+        if glow:  # a thin line down the slit beside the slab
+            side = ang + math.pi / count
+            lo = y0 + total * rng.uniform(0.03, 0.15)
+            hi = lo + total * rng.uniform(0.2, 0.5)
+            h = half0 + (half1 - half0) * (hi - y0) / total
+            plate(m, cx, cz, side, h * core * 0.7, max(h, half0 * 0.5) * core * 1.12, half0 * 0.05, half0 * 0.05, lo, hi, "native_glow", rng, chips=0)
+
+
+def cable(m, a, b, sag, radius, n=9, mat="native_metal"):
+    """A slack cable from a to b."""
+    pts = []
+    for t in np.linspace(0.0, 1.0, n):
+        p = [a[i] + (b[i] - a[i]) * t for i in range(3)]
+        p[1] -= sag * 4.0 * t * (1.0 - t)
+        pts.append(p)
+    sweep(m, pts, [radius] * n, 5, mat)
+
+
+def segmented(m, pts, radii, mat, seed, closed=False, missing=0.08, gap=0.05, core="native_metal"):
+    """An arch or a ring of heavy blocks threaded on a machine core; some of the blocks have fallen out."""
+    rng = np.random.RandomState(seed)
+    sweep(m, pts, [r * 0.55 for r in radii], 6, core, closed=closed, tint=0.8)
+    n = len(pts)
+    last = n if closed else n - 1
+    for i in range(last):
+        if rng.uniform() < missing:
+            continue
+        a, b = np.array(pts[i], float), np.array(pts[(i + 1) % n], float)
+        d = b - a
+        length = float(np.linalg.norm(d))
+        d = d / length
+        z = np.array([0.0, 0.0, 1.0])
+        side = np.cross(d, z)
+        ra, rb = radii[i], radii[(i + 1) % n]
+        grow = rng.uniform(0.9, 1.08) * (1.12 if i % 4 == 0 else 1.0)
+        rings = []
+        for t, r in ((gap, ra), (1.0 - gap, rb)):
+            c = a + (b - a) * t
+            r = r * grow
+            ring = []
+            for u, v in ((0.62, 1.0), (1.0, 0.62), (1.0, -0.62), (0.62, -1.0), (-0.62, -1.0), (-1.0, -0.62), (-1.0, 0.62), (-0.62, 1.0)):
+                stretch = length * 0.02 * u
+                ring.append(tuple(c + side * (u * r) + z * (v * r * 0.92) + d * stretch))
+            rings.append(ring)
+        faces = prism(rings, 0.8)
+        add_solid(m, chip(faces, rng, ra * 0.5, int(rng.randint(0, 3))), mat, rng, rng.uniform(0.88, 1.1))
 
 
 def sweep(m, pts, radii, sides, mat, col_fn=None, rot=0.0, caps=(True, True), closed=False, tint=1.0, rng=None):
@@ -430,24 +685,16 @@ def sweep(m, pts, radii, sides, mat, col_fn=None, rot=0.0, caps=(True, True), cl
 
 
 def fin(m, cx, cz, ang, y0, y1, r_in, r_out, thick, mat, tint=1.0):
-    """A buttress: a triangular plate standing on y0, from the shaft (r_in) out to r_out at the bottom,
-    rising to y1 against the shaft. `ang` is the direction in the x-z plane (radians)."""
-    dx, dz = math.cos(ang), math.sin(ang)
-    px, pz = -dz, dx
-    profile = ((r_in, y0), (r_out, y0), (r_in, y1))
-    ids = []
-    for side in (-1, 1):
-        ring = []
-        for r, y in profile:
-            ring.append(m.vert((cx + dx * r + px * side * thick / 2, y, cz + dz * r + pz * side * thick / 2)))
-        ids.append(ring)
-    centre = (cx + dx * (r_in * 2 + r_out) / 3, (2 * y0 + y1) / 3, cz + dz * (r_in * 2 + r_out) / 3)
-    a, b = ids
-    m.tri(a[0], a[1], a[2], mat, tint, centre)
-    m.tri(b[0], b[1], b[2], mat, tint, centre)
-    m.quad(a[1], b[1], b[2], a[2], mat, tint * 1.1, centre)  # the sloping edge
-    m.quad(a[0], b[0], b[2], a[2], mat, tint * 0.9, centre)  # against the shaft
-    m.quad(a[0], b[0], b[1], a[1], mat, tint * 0.8, centre)  # underneath
+    """A buttress: heavy steps against a shaft, from its foot at y0 (reaching from r_in out to r_out) up to y1.
+    `ang` is the direction in the x-z plane (radians)."""
+    rng = look_rng(cx, cz, ang, y0, y1, r_out)
+    height, reach = y1 - y0, r_out - r_in
+    inner = r_in - 0.15 * reach
+    for part, tall, wide in ((1.0, 0.34, 1.0), (0.66, 0.66, 0.82), (0.36, 1.0, 0.64)):
+        tall *= rng.uniform(0.92, 1.0)
+        plate(m, cx, cz, ang, inner, r_in + reach * part * rng.uniform(0.93, 1.0), thick * wide, thick * wide * 0.92, y0, y0 + height * tall,
+              mat, rng, lean=-0.06 * reach, slope=(-rng.uniform(0.7, 1.5), rng.uniform(-0.2, 0.2)), chips=1,
+              tint=tint * rng.uniform(0.9, 1.08))
 
 
 def seam_sq(m, cx, cz, yb, yt, hb, ht, side, u, width, y0, y1, mat="native_glow", push=0.05):
@@ -493,37 +740,38 @@ def gear(m, cx, cy, cz, radius, teeth, thick, depth, mat, axis="y", rng=None, hu
         m.tri(bot[k], bot[k2], c_bot, mat, 0.8, centre)
 
 
-def rock_mass(m, cx, cz, y0, y1, a0, b0, a1, b1, seed, mat="rock", lean=(0.0, 0.0), sides=7, strata=4.0):
-    """A tall angular rock mass (monolith, crag) from half sizes (a0, b0) at y0 to (a1, b1) at y1, with ledges,
-    a lean and uneven corners; pointed or broken at the top. No collision."""
+def rock_mass(m, cx, cz, y0, y1, a0, b0, a1, b1, seed, mat="rock", lean=(0.0, 0.0), columns=6):
+    """A tall crag (no collision): a bundle of split pillars, each broken off at a slant at its own height, the
+    middle one the tallest. From half sizes (a0, b0) at y0 to about (a1, b1) at y1."""
     rng = np.random.RandomState(seed)
-    count = max(4, int(round((y1 - y0) / strata)))
-    rings, centres = [], []
-    for i in range(count + 1):
-        t = i / count
-        shape = t ** 0.85
-        a = a0 + (a1 - a0) * shape
-        b = b0 + (b1 - b0) * shape
-        if i % 2 == 1 and i < count:
-            a, b = a * 1.12, b * 1.12  # a ledge
-        y = y0 + (y1 - y0) * t + (rng.uniform(-0.12, 0.12) * strata if 0 < i < count else 0.0)
-        c = (cx + lean[0] * t ** 1.6, cz + lean[1] * t ** 1.6)
-        ring = []
-        for k in range(sides):
-            ang = (k + rng.uniform(-0.3, 0.3)) * 2 * math.pi / sides
-            r = 1.0 + 0.16 * rng.uniform(-1, 1)
-            ring.append(m.vert((c[0] + a * r * math.cos(ang), y, c[1] + b * r * math.sin(ang))))
-        rings.append(ring)
-        centres.append((c[0], y, c[1]))
-    for i in range(count):
-        mid = (np.array(centres[i]) + np.array(centres[i + 1])) / 2
-        for k in range(sides):
-            k2 = (k + 1) % sides
-            m.quad(rings[i][k], rings[i][k2], rings[i + 1][k2], rings[i + 1][k], mat,
-                   (1.2 if i % 2 == 0 else 0.9) + 0.12 * rng.uniform(-1, 1), mid)
-    apex = m.vert((centres[-1][0] + rng.uniform(-0.3, 0.3), y1 + (y1 - y0) * 0.04, centres[-1][2]))
-    for k in range(sides):
-        m.tri(rings[-1][k], rings[-1][(k + 1) % sides], apex, mat, 1.25, np.array(centres[-1]) - np.array([0, 1.0, 0]))
+    height = y1 - y0
+    for c in range(columns + 1):
+        ang = 2 * math.pi * c / columns + rng.uniform(-0.3, 0.3)
+        out = 0.0 if c == columns else rng.uniform(0.42, 0.6)
+        part = 1.0 if c == columns else rng.uniform(0.3, 0.88)
+        size = 0.72 if c == columns else rng.uniform(0.42, 0.58)
+        sides = 6
+        turns = [(k + rng.uniform(-0.25, 0.25)) * 2 * math.pi / sides for k in range(sides)]
+        n = max(2, int(round(part * height / max(2.2 * max(a0, b0), height / 7.0))))
+        rings = []
+        for i in range(n + 1):
+            t = part * i / n
+            wide = 1.0 - 0.8 * t ** 1.2
+            mx = cx + lean[0] * t ** 1.6 + a0 * out * math.cos(ang) * (1.0 - 0.7 * t)
+            mz = cz + lean[1] * t ** 1.6 + b0 * out * math.sin(ang) * (1.0 - 0.7 * t)
+            step = rng.uniform(0.86, 1.06) if 0 < i else 1.0
+            rings.append([(mx + (a1 + (a0 - a1) * wide) * size * step * math.cos(a), y0 + height * t, mz + (b1 + (b0 - b1) * wide) * size * step * math.sin(a))
+                          for a in turns])
+        for i in range(n):
+            faces = prism([rings[i], [(p[0] + (q[0] - p[0]) * 0.97, p[1] + (q[1] - p[1]) * 0.985, p[2] + (q[2] - p[2]) * 0.97)
+                                      for p, q in zip(rings[i], rings[i + 1])]])
+            if i == n - 1:
+                w = max(a0, b0) * size
+                nrm = np.array([rng.uniform(-1.4, 1.4), 1.0, rng.uniform(-1.4, 1.4)])
+                nrm = nrm / np.linalg.norm(nrm)
+                far = max(float(np.dot(nrm, p)) for poly, _ in faces for p in poly)
+                faces = clip(faces, tuple(nrm), far - w * 0.5, 1.2)
+            add_solid(m, chip(faces, rng, max(a0, b0) * 0.3, int(rng.randint(1, 3))), mat, rng, rng.uniform(0.85, 1.1))
 
 
 # ---------------------------------------------------------------------------------------------------------
@@ -761,6 +1009,12 @@ def weather(m, ground, seed, moss=0.5):
 # Version 3: ancient alien engineering parts
 # ---------------------------------------------------------------------------------------------------------
 
+def rib_span(x, z, y0, y1):
+    """The height a rib still covers: most are whole, some have broken off at the top."""
+    rng = look_rng(x, z, y0, y1)
+    return (y0, y1) if y1 - y0 < 1.5 or rng.uniform() < 0.7 else (y0, y0 + (y1 - y0) * rng.uniform(0.35, 0.85))
+
+
 def ribbed_box(p, cx, cz, sx, sz, y0, y1, mat="native_stone", ribs=3, depth=0.24, rib_w=0.32, seams=True,
                collide=True):
     """A collision box whose mesh is a recessed core with full-size ribs on its four faces (all inside the box),
@@ -779,10 +1033,14 @@ def ribbed_box(p, cx, cz, sx, sz, y0, y1, mat="native_stone", ribs=3, depth=0.24
 
     for u in positions(sx):
         for sign in (-1, 1):
-            box_part(p.solid, [cx + u, (y0 + y1) / 2, cz + sign * (sz / 2 - d / 2), rib_w, y1 - y0, d], mat, 0.0, rng, 1.0)
+            spend(rng, 5)
+            lo, hi = rib_span(cx + u, cz + sign * sz, y0, y1)
+            box_part(p.solid, [cx + u, (lo + hi) / 2, cz + sign * (sz / 2 - d / 2), rib_w, hi - lo, d], mat, 0.0, None, 1.0)
     for u in positions(sz):
         for sign in (-1, 1):
-            box_part(p.solid, [cx + sign * (sx / 2 - d / 2), (y0 + y1) / 2, cz + u, d, y1 - y0, rib_w], mat, 0.0, rng, 1.0)
+            spend(rng, 5)
+            lo, hi = rib_span(cx + sign * sx, cz + u, y0, y1)
+            box_part(p.solid, [cx + sign * (sx / 2 - d / 2), (lo + hi) / 2, cz + u, d, hi - lo, rib_w], mat, 0.0, None, 1.0)
     if seams and y1 - y0 > 2.0:
         gap = (ribs - 1) // 2
         xs, zs = positions(sx), positions(sz)
@@ -809,21 +1067,24 @@ def stairs(p, edge_x, edge_z, out, n, g, width, base=0.0, mat="native_stone"):
 
 
 def crown(p, cx, cz, y0, half, height, rng, sides=8):
-    """A tapering mast over a platform with collars and fins (no collision), pale-ish orange seam at one collar."""
+    """What crowns a tower: broken slabs round a dead core (no collision). `half` is the half width of what carries
+    it; a thin one (you can walk under it) has its slabs hanging above head height on a bare mast."""
+    spend(rng, 5 * sides)
     m = p.aerial
-    rb = half
-    sections = [(0.0, 0.42, 1.0, 0.55), (0.42, 0.78, 0.55, 0.22), (0.78, 1.0, 0.22, 0.03)]
-    for t0, t1, r0, r1 in sections:
-        frustum(m, cx, cz, y0 + height * t0, y0 + height * t1, rb * r0, rb * r1, sides, "native_stone", rot=math.pi / sides,
-                rng=rng)
-    for t in (0.42, 0.78):
-        frustum(m, cx, cz, y0 + height * t - 0.15, y0 + height * t + 0.35, rb * 1.4 * (1.0 - 0.45 * t), rb * 1.05 * (1.0 - 0.45 * t),
-                sides, "native_metal", rot=math.pi / sides, rng=rng)
-    frustum(m, cx, cz, y0 + height * 0.78 + 0.6, y0 + height * 0.78 + 0.75, rb * 0.34, rb * 0.34, sides, "native_glow",
-            rot=math.pi / sides)
-    for k in range(4):
-        fin(m, cx, cz, k * math.pi / 2 + math.pi / 4, y0, y0 + height * 0.38, rb * 0.55, rb * 1.9, 0.18 * max(rb, 0.6),
-            "native_metal")
+    seed = zlib.crc32(("%s %.2f %.2f" % (p.seed, cx, cz)).encode()) % 100000
+    if half < 0.4:
+        frustum(m, cx, cz, y0, y0 + 2.6, 0.16, 0.12, 6, "native_metal")
+        shards(m, cx, cz, y0 + 2.2, y0 + 2.2 + height * 0.6, 0.6, 0.34, seed, count=3)
+        return
+    frustum(m, cx, cz, y0 - 0.1, y0 + 0.7, half * 1.2, half * 2.3, 8, "native_metal", rot=math.pi / 8, bottom=True)
+    shards(m, cx, cz, y0 + 0.7, y0 + 0.7 + height * 0.62, half * 2.5, half * 1.1, seed)
+    for k in range(3):  # cables that hang from it
+        ang = look_rng(cx, cz, k).uniform(0, 2 * math.pi)
+        r = half * 2.3
+        top = y0 + height * (0.2 + 0.1 * k)
+        cable(m, (cx + r * math.cos(ang), top, cz + r * math.sin(ang)),
+              (cx + r * math.cos(ang + 1.9), top - 1.5, cz + r * math.sin(ang + 1.9)), 1.6 + k, 0.05)
+
 
 # ---------------------------------------------------------------------------------------------------------
 # Terrain pieces
@@ -1182,9 +1443,8 @@ def make_obelisk(seed, cx, cz, fallen=False):
                     p.trim(cx + sign * 0.61, cz + off, 0.06, 0.12, 1.5, 4.6, "native_glow")
                     p.trim(cx + off, cz + sign * 0.61, 0.12, 0.06, 1.5, 4.6, "native_glow")
             p.trim(cx, cz, 1.28, 1.28, 5.0, 5.08, "native_glow")
-            sq_frustum(p.aerial, cx, cz, 5.6, 17.0, 0.6, 0.04, "native_stone", rng=rng)
-            seam_sq(p.aerial, cx, cz, 5.6, 17.0, 0.6, 0.04, 0, 0.0, 0.07, 6.2, 12.0)
-            frustum(p.aerial, cx, cz, 10.0, 10.5, 0.55, 0.55, 8, "native_metal", rng=rng)
+            spend(rng, 12)
+            shards(p.aerial, cx, cz, 5.55, 14.5, 0.62, 0.46, seed, count=2, gaps=0.0)
         else:
             p.solid_box(cx, cz, 1.2, 1.2, 1.0, 1.9, "native_stone", bevel=0.1)  # the broken stump
             p.trim(cx, cz, 1.28, 1.28, 1.75, 1.85, "native_glow")
@@ -1291,32 +1551,30 @@ def make_spire(seed, S, H):
         ribbed_box(p, 0.0, 0.0, 2 * sh, 2 * sh, 4.5, 10.0, ribs=3 + int(S), rib_w=0.4, depth=0.3)
         p.lookouts.append(((t2 + sh) / 2, zs, 4.5))
         m = p.aerial
-        # the shaft above the collision: a square taper with four buttress fins and seams
-        ya = 10.0 + 0.3 * (H - 10.0)
-        sq_frustum(m, 0, 0, 10.0, ya, sh, 1.7 * S, "native_stone", rng=rng)
+        # above the collision: a corbel and three tiers of broken slabs round a machine core, buttressed below
+        frustum(m, 0, 0, 9.9, 13.0, sh * 1.05, 4.3 * S, 8, "native_metal", rot=math.pi / 8, bottom=True)
+        rise = H * 0.86 - 13.0
+        tiers = ((0.0, 0.44, 4.3, 3.4), (0.36, 0.76, 2.9, 2.2), (0.7, 1.0, 1.7, 1.0))
+        for i, (t0, t1, h0, h1) in enumerate(tiers):
+            shards(m, 0, 0, 13.0 + rise * t0, 13.0 + rise * t1, h0 * S, h1 * S, seed * 10 + i, rot=i * math.pi / 4)
+            if i:
+                y = 13.0 + rise * t0
+                frustum(m, 0, 0, y - 0.6 * S, y + 0.9 * S, h0 * 1.25 * S, h0 * 1.1 * S, 8, "native_metal", rot=math.pi / 8, bottom=True)
         for k in range(4):
-            fin(m, 0, 0, k * math.pi / 2, 10.0, 10.0 + 0.24 * H, sh * 0.8, sh + 6.5 * S, 1.1 * S, "native_stone")
-        for side in (0, 2):
-            seam_sq(m, 0, 0, 10.0, ya, sh, 1.7 * S, side, 0.0, 0.14 * S, 12.0, ya - 3.0)
-        if S > 1.2:  # satellites: four lesser needles round the base
-            for sx_ in (-1, 1):
-                for sz_ in (-1, 1):
-                    x, z = sx_ * 18.0, sz_ * 18.0
-                    ribbed_box(p, x, z, 4.0, 4.0, -0.05, 8.0, ribs=3, rib_w=0.4, depth=0.28)
-                    sq_frustum(m, x, z, 8.0, 74.0, 1.9, 0.25, "native_stone", rng=rng)
-                    sq_frustum(m, x, z, 30.0, 32.0, 2.1, 1.8, "native_metal", rng=rng)
-                    frustum(m, x, z, 60.0, 60.8, 0.55, 0.55, 8, "native_glow", rot=math.pi / 8)
-                    fin(m, x, z, math.atan2(-sz_, -sx_), 8.0, 28.0, 1.6, 6.0, 0.8, "native_stone")
-        # transition collar and the octagonal needle
-        frustum(m, 0, 0, ya - 1.0, ya + 2.5 * S, 3.1 * S, 2.2 * S, 8, "native_metal", rot=math.pi / 8, rng=rng)
-        yb = 10.0 + 0.74 * (H - 10.0)
-        frustum(m, 0, 0, ya + 2.5 * S, yb, 1.9 * S, 0.8 * S, 8, "native_stone", rot=math.pi / 8, rng=rng)
-        for frac in (0.18, 0.4, 0.7):
-            y = ya + 2.5 * S + (yb - ya - 2.5 * S) * frac
-            frustum(m, 0, 0, y, y + 1.6 * S, 2.1 * S * (1 - 0.5 * frac), 1.5 * S * (1 - 0.5 * frac), 8, "native_metal",
-                    rot=math.pi / 8, rng=rng)
-        frustum(m, 0, 0, yb, H, 0.8 * S, 0.0, 8, "native_stone", rot=math.pi / 8, rng=rng)
-        frustum(m, 0, 0, yb - 3.0 * S, yb - 2.2 * S, 1.0 * S, 1.0 * S, 8, "native_glow", rot=math.pi / 8)
+            fin(m, 0, 0, k * math.pi / 2 + math.pi / 4, 13.0, 13.0 + 0.2 * H, 3.6 * S, 5.6 * S, 1.3 * S, "native_stone")
+        for k in range(5):  # cables torn from the upper tiers
+            a0 = rng.uniform(0, 2 * math.pi)
+            a1 = a0 + rng.uniform(0.8, 1.8)
+            hi, lo = 13.0 + rise * rng.uniform(0.45, 0.75), 13.0 + rise * rng.uniform(0.1, 0.35)
+            cable(m, (2.6 * S * math.cos(a0), hi, 2.6 * S * math.sin(a0)), (4.2 * S * math.cos(a1), lo, 4.2 * S * math.sin(a1)),
+                  rng.uniform(4.0, 12.0) * S, 0.16 * S)
+        if S > 1.2:  # satellites: four lesser monoliths round the base, no two the same height
+            for i, (sx_, sz_) in enumerate(((-1, -1), (-1, 1), (1, -1), (1, 1))):
+                x, z = sx_ * 18.0, sz_ * 18.0
+                ribbed_box(p, x, z, 4.0, 4.0, -0.05, 8.0, ribs=3, rib_w=0.4, depth=0.28)
+                top = (46.0, 62.0, 30.0, 54.0)[i]
+                shards(m, x, z, 7.9, top, 2.1, 1.3, seed * 10 + 5 + i)
+                cable(m, (x, top * 0.7, z), (sx_ * 3.0 * S, 13.0 + rise * 0.4, sz_ * 3.0 * S), 9.0, 0.22, 12)
         return 0.1 * f.noise(seed, 6.0, 2) * f.window(2.0)
     return build
 
@@ -1332,29 +1590,21 @@ def make_pylons(seed):
             ribbed_box(p, cx, 0.0, 8.0, 8.0, -0.05, 3.0, ribs=4, rib_w=0.4, depth=0.3)
             ribbed_box(p, cx, 0.0, 5.2, 5.2, 3.0, 9.0, ribs=3, rib_w=0.4, depth=0.3)
             m = p.aerial
-            sq_frustum(m, cx, 0, 9.0, 40.0, 2.6, 1.9, "native_stone", rng=rng)
-            sq_frustum(m, cx, 0, 40.0, 90.0, 1.9, 1.2, "native_stone", rng=rng)
-            sq_frustum(m, cx, 0, 90.0, top, 1.2, 0.45, "native_stone", rng=rng)
-            for y, hw in ((24.0, 2.35), (52.0, 1.7), (78.0, 1.4), (100.0, 1.0)):
-                sq_frustum(m, cx, 0, y, y + 2.2, hw + 0.45, hw + 0.2, "native_metal", rng=rng)
+            frustum(m, cx, 0, 8.9, 11.5, 2.7, 3.5, 8, "native_metal", rot=math.pi / 8, bottom=True)
+            shards(m, cx, 0, 11.5, 62.0, 3.4, 2.6, seed * 10 + sx)
+            shards(m, cx, 0, 56.0, 98.0, 2.3, 1.7, seed * 10 + sx + 3, rot=math.pi / 4)
+            shards(m, cx, 0, 92.0, top - (14.0 if sx > 0 else 0.0), 1.6, 0.9, seed * 10 + sx + 6)
+            for y, hw in ((56.0, 2.6), (90.5, 2.0)):
+                frustum(m, cx, 0, y, y + 2.2, hw * 1.25, hw * 1.1, 8, "native_metal", rot=math.pi / 8, bottom=True)
             for k in range(4):
-                fin(m, cx, 0, k * math.pi / 2, 9.0, 9.0 + 26.0, 2.2, 8.0, 1.0, "native_stone")
-            for side in (0, 2):
-                seam_sq(m, cx, 0, 9.0, 40.0, 2.6, 1.9, side, 0.0, 0.14, 14.0, 39.0)
-                seam_sq(m, cx, 0, 40.0, 90.0, 1.9, 1.2, side, 0.0, 0.12, 41.0, 88.0)
-            frustum(m, cx, 0, top, top + 9.0, 0.5, 0.0, 6, "native_metal", rot=0.0, rng=rng)
+                fin(m, cx, 0, k * math.pi / 2 + math.pi / 4, 11.5, 34.0, 2.8, 5.4, 1.2, "native_stone")
         stairs(p, -12.0, 4.0, (0, 1), 5, 1.1, 3.0)
         p.lookouts.append((-12.0, 3.3, 3.0))
         # the arch above, the cable below
         arch = [(-12.0 + 24.0 * t, 92.0 + 14.0 * math.sin(math.pi * t), 0.0) for t in np.linspace(0.0, 1.0, 20)]
-        sweep(p.aerial, arch, [2.0 - 0.8 * math.sin(math.pi * t) for t in np.linspace(0, 1, 20)], 6, "native_metal", rng=rng)
-        seam = []
-        for x in np.linspace(-9.0, 9.0, 10):
-            sn = math.sin(math.pi * (x + 12.0) / 24.0)
-            seam.append((x, 92.0 + 14.0 * sn + 0.9 * (2.0 - 0.8 * sn), 0.0))
-        sweep(p.aerial, seam, [0.22] * 10, 4, "native_glow", caps=(False, False))
-        cable = [(x, 62.0 - 9.0 * (1 - (x / 12.0) ** 2), 0.0) for x in np.linspace(-12.0, 12.0, 14)]
-        sweep(p.aerial, cable, [0.7] * 14, 5, "native_metal", rng=rng)
+        segmented(p.aerial, arch, [2.0 - 0.8 * math.sin(math.pi * t) for t in np.linspace(0, 1, 20)], "native_stone", seed)
+        for z, y, sag in ((-0.9, 66.0, 12.0), (0.2, 60.0, 9.0), (1.0, 71.0, 21.0), (0.6, 44.0, 6.0)):
+            cable(p.aerial, (-12.0, y, z), (12.0, y - 3.0, -z), sag, 0.28, 14)
         return 0.08 * f.noise(seed, 6.0, 2) * f.window(2.0)
     return build
 
@@ -1371,13 +1621,11 @@ def make_ring_gate(seed):
             cx = sx * px
             ribbed_box(p, cx, 0.0, 6.4, 6.4, -0.05, 4.0, ribs=3, rib_w=0.4, depth=0.3)
             ribbed_box(p, cx, 0.0, 4.4, 4.4, 4.0, 10.0, ribs=3, rib_w=0.4, depth=0.28)
-            sq_frustum(m, cx, 0, 10.0, 55.0, 2.2, 1.5, "native_stone", rng=rng)
-            sq_frustum(m, cx, 0, 55.0, top, 1.5, 0.5, "native_stone", rng=rng)
-            for y, hw in ((30.0, 1.9), (70.0, 1.2)):
-                sq_frustum(m, cx, 0, y, y + 2.0, hw + 0.4, hw + 0.2, "native_metal", rng=rng)
-            fin(m, cx, 0, 0.0 if sx < 0 else math.pi, 10.0, 34.0, 1.9, 7.0, 0.9, "native_stone")  # towards the gate
-            frustum(m, cx, 0, top, top + 8.0, 0.4, 0.0, 6, "native_metal", rng=rng)
-            seam_sq(m, cx, 0, 10.0, 55.0, 2.2, 1.5, 1, 0.0, 0.12, 14.0, 54.0)
+            frustum(m, cx, 0, 9.9, 12.5, 2.3, 3.1, 8, "native_metal", rot=math.pi / 8, bottom=True)
+            shards(m, cx, 0, 12.5, 60.0, 3.0, 2.2, seed * 10 + sx)
+            shards(m, cx, 0, 54.0, top - (0.0 if sx > 0 else 30.0), 1.9, 1.1, seed * 10 + sx + 3, rot=math.pi / 4)
+            frustum(m, cx, 0, 53.0, 55.0, 2.7, 2.4, 8, "native_metal", rot=math.pi / 8, bottom=True)
+            fin(m, cx, 0, 0.0 if sx < 0 else math.pi, 12.5, 36.0, 2.6, 6.0, 1.3, "native_stone")  # towards the gate
             # braces from the pylon to the ring, and a spoke at ring height
             ang = math.radians(60)
             sweep(m, [(cx - sx * 1.2, 52.0, 0.0), (sx * ring_r * math.sin(ang), ring_c + ring_r * math.cos(ang), 0.0)],
@@ -1385,9 +1633,12 @@ def make_ring_gate(seed):
             sweep(m, [(cx - sx * 1.2, ring_c, 0.0), (sx * (ring_r - 0.3), ring_c, 0.0)], [1.0, 1.0], 6, "native_metal",
                   rng=rng)
         pts = [(ring_r * math.sin(a), ring_c + ring_r * math.cos(a), 0.0) for a in np.linspace(0, 2 * math.pi, 36, endpoint=False)]
-        sweep(m, pts, [1.9] * 36, 8, "native_stone", rot=math.pi / 8, closed=True, rng=rng)
+        segmented(m, pts, [1.9] * 36, "native_stone", seed, closed=True, missing=0.12)
         inner = [(x * (ring_r - 1.9) / ring_r, ring_c + (y - ring_c) * (ring_r - 1.9) / ring_r, z) for x, y, z in pts]
-        sweep(m, inner, [0.22] * 36, 4, "native_glow", closed=True)
+        sweep(m, inner[5:14], [0.12] * 9, 4, "native_glow")  # one arc of it is still alive
+        for x0, x1, sag in ((-9.0, 4.0, 5.0), (-3.0, 10.5, 3.0)):  # cables hanging in the ring
+            y0_, y1_ = (ring_c + math.sqrt(ring_r ** 2 - x * x) for x in (x0, x1))
+            cable(m, (x0, y0_, 0.4), (x1, y1_, -0.4), sag, 0.14, 12)
         stairs(p, px, 3.2, (0, 1), 7, 1.1, 3.0)
         p.lookouts.append((px, 2.7, 4.0))
         p.solid_box(0.0, 0.0, 14.0, 5.0, -0.05, 0.45, "native_stone", bevel=0.1)
@@ -1413,13 +1664,14 @@ def make_machine(seed):
         frustum(m, -1.5, 1.0, 10.5, 24.0, 5.0, 7.0, 8, "native_stone", rng=rng)
         frustum(m, -1.5, 1.0, 24.0, 30.0, 7.0, 3.6, 8, "native_metal", rng=rng)
         frustum(m, -1.5, 1.0, 30.0, 52.0, 3.6, 1.8, 8, "native_stone", rng=rng)
-        frustum(m, -1.5, 1.0, 52.0, 68.0, 1.8, 0.0, 8, "native_metal", rng=rng)
+        shards(m, -1.5, 1.0, 50.0, 66.0, 2.4, 1.4, seed)
         gear(m, -1.5, 36.0, 1.0, 11.0, 18, 2.2, 1.6, "native_metal", "y", rng)
         gear(m, -1.5, 40.5, 1.0, 8.0, 14, 1.6, 1.2, "native_stone", "y", rng)
         frustum(m, 4.0, 3.5, 9.0, 34.0, 2.2, 1.9, 8, "native_metal", rng=rng)
         frustum(m, 4.0, 3.5, 34.0, 62.0, 1.9, 1.5, 8, "native_stone", rng=rng)
-        frustum(m, 4.0, 3.5, 62.0, 63.2, 2.2, 2.2, 8, "native_glow")
-        frustum(m, 4.0, 3.5, 63.2, 70.0, 1.5, 0.9, 8, "native_metal", rng=rng)
+        frustum(m, 4.0, 3.5, 62.0, 67.0, 2.1, 0.0, 8, "native_metal", rng=rng)
+        for y0_, y1_, sag in ((30.0, 48.0, 6.0), (56.0, 44.0, 9.0), (24.0, 26.0, 4.0)):
+            cable(m, (4.0, y0_, 3.5), (-1.5, y1_, 1.0), sag, 0.2, 10)
         for k in range(6):  # buttress fins round the drum
             fin(m, -1.5, 1.0, k * math.pi / 3 + 0.3, 10.5, 22.0, 5.0, 10.5, 1.0, "native_stone")
         for a_, (ox, oz) in enumerate(((-16.0, 6.0), (2.0, -16.0), (14.0, -6.0))):
@@ -1451,12 +1703,12 @@ def make_arch(seed):
             ang = math.pi * t
             path.append((-a * math.cos(ang), y0 + b * math.sin(ang) ** 0.9, 0.0))
         radii = [2.4 - 0.9 * math.sin(math.pi * t) for t in np.linspace(0, 1, 26)]
-        sweep(p.aerial, path, radii, 6, "native_stone", rot=math.pi / 6, rng=rng)
-        seam = [(x, y, 0.92 * radii[i]) for i, (x, y, z) in enumerate(path) if 2 <= i < len(path) - 2]
-        sweep(p.aerial, seam, [0.2] * len(seam), 4, "native_glow", caps=(False, False))
+        segmented(p.aerial, path, radii, "native_stone", seed)
+        for x0, x1, y_, sag in ((-9.0, 8.6, 34.0, 8.0), (-8.0, 7.4, 44.0, 14.0), (-8.8, 5.0, 40.0, 5.0)):
+            cable(p.aerial, (x0, y_, 0.5), (x1, y_ + 4.0, -0.5), sag, 0.17, 12)
         for sx in (-1, 1):
             for k in range(2):
-                fin(p.aerial, sx * 9.5, 0.0, (math.pi / 2 if k else -math.pi / 2), 10.0, 30.0, 2.0, 6.5, 0.9, "native_stone")
+                fin(p.aerial, sx * 9.5, 0.0, (math.pi / 2 if k else -math.pi / 2), 10.0, 27.0, 1.9, 4.6, 1.6, "native_stone")
         return 0.08 * f.noise(seed, 6.0, 2) * f.window(2.0)
     return build
 
@@ -2084,7 +2336,7 @@ def write_blocks_json(path, pieces):
 
 
 # ---------------------------------------------------------------------------------------------------------
-# Scatter models: grass, flowers, bushes, pebbles, debris (muted, thin, a little wild)
+# Scatter models: flowers, bushes, pebbles, debris (muted, thin, a little wild)
 # ---------------------------------------------------------------------------------------------------------
 
 def thin_blade(m, base, height, width, yaw, lean, mat, col_base, col_tip):
@@ -2098,41 +2350,6 @@ def thin_blade(m, base, height, width, yaw, lean, mat, col_base, col_tip):
     m.tri(a, b, t, mat)
 
 
-GRASS_BASE = (0.045, 0.065, 0.028)
-GRASS_TIP = (0.3, 0.34, 0.13)
-STRAW_BASE = (0.16, 0.14, 0.07)
-STRAW_TIP = (0.46, 0.4, 0.2)
-
-
-def grass_tuft(seed, blades, hmin, hmax, spread, width, lean, base=GRASS_BASE, tip=GRASS_TIP, heads=0, straw=0.15):
-    """Many thin blades in olive tones with yellowish-grey tips, a few straw-coloured; one in four is a
-    two-segment blade that bends, the rest single triangles."""
-    m = Mesh()
-    rng = np.random.RandomState(seed)
-    for n in range(blades):
-        ang, r = rng.uniform(0, 2 * math.pi), spread * math.sqrt(rng.uniform())
-        k = rng.uniform(0.8, 1.2)
-        tone = rng.uniform(0.85, 1.15)
-        dry = rng.uniform() < straw
-        cb, ct = (STRAW_BASE, STRAW_TIP) if dry else (base, tip)
-        h = rng.uniform(hmin, hmax) * (0.8 if dry else 1.0)
-        w = width * rng.uniform(0.7, 1.2)
-        yaw = ang + rng.uniform(-0.6, 0.6)
-        ln = lean * rng.uniform(0.4, 1.3)
-        cbase = tuple(c * tone * k for c in cb)
-        ctip = tuple(c * tone for c in ct)
-        if n % 4 == 0:
-            blade(m, (r * math.cos(ang), 0.0, r * math.sin(ang)), h, w * 1.2, yaw, ln, "scatter", cbase, ctip)
-        else:
-            thin_blade(m, (r * math.cos(ang), 0.0, r * math.sin(ang)), h, w, yaw, ln, "scatter", cbase, ctip)
-    for _ in range(heads):  # seed heads: pale, dry
-        ang, r = rng.uniform(0, 2 * math.pi), spread * 0.5 * rng.uniform()
-        y = rng.uniform(hmax * 0.85, hmax)
-        a = m.vert((r * math.cos(ang), y, r * math.sin(ang)), (0.34, 0.3, 0.16))
-        b = m.vert((r * math.cos(ang) + 0.025, y + 0.02, r * math.sin(ang)), (0.45, 0.4, 0.22))
-        c = m.vert((r * math.cos(ang), y + 0.13, r * math.sin(ang) + 0.01), (0.6, 0.55, 0.34))
-        m.tri(a, b, c, "scatter")
-    return m
 
 
 def flower_clump(seed, petal, centre, count=2, hmin=0.22, hmax=0.38, size=0.05):
@@ -2186,29 +2403,6 @@ def shrub(seed, twigs, height, spread, leaf_density, dark, light, bark=(0.07, 0.
             c_ = m.vert((px + math.cos(yaw + 2.2) * size * 0.8, py - tilt * size * 0.5 + size * 0.3,
                          pz + math.sin(yaw + 2.2) * size * 0.8), tuple(v * 1.12 for v in col))
             m.tri(a_, b_, c_, "scatter")
-    return m
-
-
-def scrub(seed, lumps, radius, dark, light, squash=0.7):
-    """A low, dense, ragged scrub: strongly distorted lumps with spikes sticking out of them."""
-    m = Mesh()
-    rng = np.random.RandomState(seed)
-
-    def colour(p, centre, r):
-        t = float(np.clip((p[1] - centre[1]) / r * 0.5 + 0.5, 0, 1))
-        return tuple(a + (b - a) * t * rng.uniform(0.6, 1.2) for a, b in zip(dark, light))
-
-    for n in range(lumps):
-        ang = n * 2 * math.pi / lumps + rng.uniform(-0.4, 0.4)
-        off = 0.0 if n == 0 else 0.5 * radius * rng.uniform(0.7, 1.3)
-        r = radius * rng.uniform(0.6, 1.0)
-        c = (off * math.cos(ang), r * squash * 0.7, off * math.sin(ang))
-        icosphere(m, c, r, "scatter", rng, squash, 0.38, colour)
-    for _ in range(10):
-        ang, rr = rng.uniform(0, 2 * math.pi), radius * rng.uniform(0.2, 0.9)
-        x, z = rr * math.cos(ang), rr * math.sin(ang)
-        blade(m, (x, radius * 0.3, z), radius * rng.uniform(0.8, 1.5), 0.05, ang, rng.uniform(0.2, 0.7), "scatter",
-              (0.08, 0.07, 0.05), (0.16, 0.15, 0.1))
     return m
 
 
@@ -2273,18 +2467,6 @@ def debris(seed, kind):
 
 
 SCATTER = {
-    "grass": [
-        ("grass_a", lambda: grass_tuft(1, 34, 0.45, 0.85, 0.13, 0.03, 0.5)),
-        ("grass_b", lambda: grass_tuft(2, 36, 0.7, 1.3, 0.15, 0.025, 0.4, heads=3)),
-        ("grass_c", lambda: grass_tuft(3, 26, 0.25, 0.5, 0.11, 0.04, 0.7, (0.05, 0.075, 0.03), (0.28, 0.33, 0.12))),
-        ("grass_d", lambda: grass_tuft(4, 34, 0.55, 1.0, 0.11, 0.03, 0.75, (0.04, 0.06, 0.03), (0.26, 0.3, 0.11), straw=0.1)),
-        ("grass_e", lambda: grass_tuft(5, 32, 0.5, 1.0, 0.16, 0.03, 0.6, (0.07, 0.075, 0.03), (0.4, 0.38, 0.16), straw=0.35)),
-        # Round 4: short dense ground-cover patches (0.2-0.4 m, wide) and taller clumps.
-        ("grass_patch_a", lambda: grass_tuft(51, 54, 0.2, 0.4, 0.35, 0.03, 0.5, straw=0.1)),
-        ("grass_patch_b", lambda: grass_tuft(52, 54, 0.22, 0.42, 0.32, 0.03, 0.55, (0.06, 0.085, 0.035), (0.22, 0.28, 0.1), straw=0.05)),
-        ("grass_clump_a", lambda: grass_tuft(53, 38, 1.1, 1.7, 0.18, 0.03, 0.55, heads=4)),
-        ("grass_clump_b", lambda: grass_tuft(54, 40, 0.9, 1.5, 0.22, 0.03, 0.6, (0.07, 0.075, 0.03), (0.4, 0.38, 0.16), straw=0.4)),
-    ],
     "flower": [
         ("flower_pale", lambda: flower_clump(11, (0.74, 0.74, 0.68), (0.6, 0.5, 0.2))),
         ("flower_straw", lambda: flower_clump(12, (0.66, 0.6, 0.34), (0.35, 0.25, 0.1))),
@@ -2292,8 +2474,8 @@ SCATTER = {
         ("flower_ash", lambda: flower_clump(14, (0.5, 0.56, 0.64), (0.6, 0.55, 0.3), size=0.045)),
     ],
     "bush": [
-        ("bush_a", lambda: shrub(21, 9, 1.0, 0.35, 5, (0.05, 0.065, 0.03), (0.14, 0.16, 0.07))),
-        ("bush_b", lambda: scrub(22, 4, 0.42, (0.03, 0.045, 0.02), (0.11, 0.13, 0.055))),
+        ("bush_a", lambda: shrub(21, 9, 1.0, 0.35, 5, (0.05, 0.06, 0.035), (0.12, 0.13, 0.075), leaf_size=(0.05, 0.11))),
+        ("bush_b", lambda: shrub(22, 16, 0.6, 0.5, 1, (0.05, 0.05, 0.04), (0.12, 0.11, 0.08), dead=0.7)),
         ("bush_c", lambda: shrub(23, 13, 0.9, 0.4, 2, (0.09, 0.08, 0.05), (0.19, 0.16, 0.09), dead=0.4)),
     ],
     "pebble": [
@@ -2315,18 +2497,16 @@ SCATTER = {
 # ---------------------------------------------------------------------------------------------------------
 
 def vista_spire_a():
+    """A colossal tower of slabs, setback over setback, its crown broken."""
     m = Mesh()
-    rng = np.random.RandomState(1)
-    H, W = 1100.0, 38.0
-    frustum(m, 0, 0, 0, 40, W * 2.2, W * 1.5, 8, "native_stone", rot=math.pi / 8, rng=rng)
-    sq_frustum(m, 0, 0, 40, 520, W * 1.25, W * 0.45, "native_stone", rng=rng)
+    H, W = 1100.0, 60.0
+    frustum(m, 0, 0, 0, 60, W * 1.9, W * 1.4, 8, "native_stone", rot=math.pi / 8)
+    for i, (y0, y1, h0, h1) in enumerate(((50, 520, 1.25, 0.95), (430, 830, 0.85, 0.62), (760, H, 0.5, 0.26))):
+        shards(m, 0, 0, y0, y1, h0 * W, h1 * W, 40 + i, rot=i * math.pi / 4, glow=False)
     for k in range(4):
-        fin(m, 0, 0, k * math.pi / 2, 40, 330, W, W * 3.4, W * 0.5, "native_stone")
-    for y, hw in ((210, W * 0.95), (380, W * 0.7)):
-        sq_frustum(m, 0, 0, y, y + 16, hw + W * 0.2, hw + W * 0.08, "native_stone", rng=rng)
-    frustum(m, 0, 0, 520, H * 0.85, W * 0.62, W * 0.2, 8, "native_stone", rot=math.pi / 8, rng=rng)
-    frustum(m, 0, 0, H * 0.85, H, W * 0.2, 0, 8, "native_stone", rot=math.pi / 8)
-    frustum(m, 0, 0, H * 0.8, H * 0.8 + 8, W * 0.3, W * 0.3, 8, "native_glow", rot=math.pi / 8)
+        fin(m, 0, 0, k * math.pi / 2 + math.pi / 4, 0, 330, W, W * 2.6, W * 0.5, "native_stone")
+    m.mat = ["native_stone"] * len(m.mat)
+    frustum(m, 0, 0, 752, 757, W * 0.62, W * 0.62, 8, "native_glow", rot=math.pi / 8)
     return m
 
 
@@ -2335,14 +2515,12 @@ def vista_spire_b():
     m = Mesh()
     rng = np.random.RandomState(2)
     frustum(m, 0, 0, 0, 50, 150, 100, 8, "native_stone", rot=math.pi / 8, rng=rng)
-    path = [(110 * math.sin(t * 2.4) * t, 40 + 1500 * t, 40 * math.sin(t * 5)) for t in np.linspace(0, 1, 18)]
-    sweep(m, path, [64 * (1 - t) ** 0.8 + 3 for t in np.linspace(0, 1, 18)], 6, "native_stone", rng=rng)
-    path2 = [(60 + 150 * t ** 1.6, 40 + 1050 * t, -50 * t) for t in np.linspace(0, 1, 12)]
-    sweep(m, path2, [40 * (1 - t) ** 0.8 + 3 for t in np.linspace(0, 1, 12)], 6, "native_stone", rng=rng)
-    for t in (0.35, 0.62):
-        i = int(t * 17)
-        x, y, z = path[i]
-        frustum(m, x, z, y - 5, y + 9, 70 * (1 - t) + 14, 60 * (1 - t) + 10, 8, "native_glow", rot=math.pi / 8)
+    for seed, path, r0 in ((4, [(110 * math.sin(t * 2.4) * t, 40 + 1500 * t, 40 * math.sin(t * 5)) for t in np.linspace(0, 1, 15)], 66),
+                           (5, [(60 + 150 * t ** 1.6, 40 + 1050 * t, -50 * t) for t in np.linspace(0, 1, 11)], 42)):
+        segmented(m, path, [r0 * (1 - 0.82 * k / (len(path) - 1)) for k in range(len(path))], "native_stone", seed, missing=0.1,
+                  core="native_stone")
+    x, y, z = 110 * math.sin(0.5 * 2.4) * 0.5, 40 + 1500 * 0.5, 40 * math.sin(2.5)
+    frustum(m, x, z, y - 3, y + 3, 46, 46, 8, "native_glow", rot=math.pi / 8)
     return m
 
 
@@ -2350,23 +2528,11 @@ def vista_spire_c():
     """A broken spire: a jagged stump, a toppled section leaning on it, rubble."""
     m = Mesh()
     rng = np.random.RandomState(3)
-    sides = 8
-    rings = []
-    for y, r in ((0, 95), (200, 76), (420, 58), (640, 46)):
-        ring = []
-        for k in range(sides):
-            a = 2 * math.pi * k / sides
-            yy = y + (rng.uniform(-60, 40) if y == 640 else 0.0)
-            ring.append(m.vert((r * math.cos(a), yy, r * math.sin(a))))
-        rings.append(ring)
-    for i in range(3):
-        for k in range(sides):
-            k2 = (k + 1) % sides
-            m.quad(rings[i][k], rings[i][k2], rings[i + 1][k2], rings[i + 1][k], "native_stone", 1.0 + 0.1 * rng.uniform(-1, 1),
-                   (0, 100 + 200 * i, 0))
-    crater = m.vert((0, 520, 0))
-    for k in range(sides):
-        m.tri(rings[3][k], rings[3][(k + 1) % sides], crater, "native_stone", 0.7, (0, 200, 0))
+    frustum(m, 0, 0, 0, 90, 130, 104, 8, "native_stone", rot=math.pi / 8)
+    shards(m, 0, 0, 80, 640, 96, 62, 61, count=5, glow=False, gaps=0.16)
+    for k in range(3):
+        fin(m, 0, 0, k * 2.1 + 0.4, 0, 260, 80, 170, 50, "native_stone")
+    m.mat = ["native_stone"] * len(m.mat)
     path = [(130 + 330 * t, 20 + 130 * t * (1 - t) * 2.0, 60 - 40 * t) for t in np.linspace(0, 1, 8)]
     sweep(m, path, [55 - 25 * t for t in np.linspace(0, 1, 8)], 8, "native_stone", rng=rng)
     for k in range(7):
@@ -2378,30 +2544,41 @@ def vista_spire_c():
     return m
 
 
-def vista_mountains(seed, length, hmax, depth, rows=2):
-    """A range as a strip of triangular sections: broad shoulders and a few peaks, two rows deep."""
+def ridge(px, pz, seed, base, octaves=6):
+    """Ridged noise in 0..1: sharp crests, gullies between them."""
+    out, amp, total = np.zeros_like(px), 1.0, 0.0
+    weight = np.ones_like(px)
+    for o in range(octaves):
+        n = 1.0 - np.abs(value_noise(seed + o * 17, px, pz, base / 2.05 ** o))
+        n = n * n * weight
+        weight = np.clip(n * 1.8, 0.0, 1.0)
+        out += amp * n
+        total += amp
+        amp *= 0.5
+    return out / total
+
+
+def vista_mountains(seed, length, hmax, depth):
+    """A broken range: ridged crests and gullies on a height field that sinks to the ground on all sides."""
     m = Mesh()
     rng = np.random.RandomState(seed)
-    N = 96
-    xs = np.linspace(-length / 2, length / 2, N + 1)
-    for row in range(rows):
-        ctrl = rng.uniform(0.2, 1.0, N // 8 + 2) * (1.0 - 0.35 * row)
-        hs = np.interp(np.arange(N + 1) / 8.0, np.arange(len(ctrl)), ctrl) * (0.9 + 0.1 * rng.uniform(0, 1, N + 1)) * hmax
-        zc = row * depth * 1.2
-        secs = []
-        for i, x in enumerate(xs):
-            D = depth * (0.5 + 0.5 * hs[i] / hmax)
-            lo = m.vert((x, 0.0, zc - D), (0.5, 0.52, 0.56))
-            apex = m.vert((x, hs[i], zc + rng.uniform(-0.1, 0.1) * depth), (0.85, 0.87, 0.9))
-            hi = m.vert((x, 0.0, zc + D), (0.5, 0.52, 0.56))
-            secs.append((lo, apex, hi, hs[i]))
-        for i in range(N):
-            a, b = secs[i], secs[i + 1]
-            centre = ((xs[i] + xs[i + 1]) / 2, (a[3] + b[3]) / 6, zc)
-            m.quad(a[0], a[1], b[1], b[0], "rock", 1.0 + 0.12 * rng.uniform(-1, 1), centre)
-            m.quad(a[1], a[2], b[2], b[1], "rock", 1.0 + 0.12 * rng.uniform(-1, 1), centre)
-        for sec, end in ((secs[0], xs[0] - 1), (secs[-1], xs[-1] + 1)):
-            m.tri(sec[0], sec[1], sec[2], "rock", 0.8, (end, 0, zc))
+    nx, nz = 110, 26
+    xs, zs = np.linspace(-length / 2, length / 2, nx + 1), np.linspace(-depth, depth, nz + 1)
+    X, Z = np.meshgrid(xs, zs)
+    X = X + rng.uniform(-0.3, 0.3, X.shape) * length / nx
+    Z = Z + rng.uniform(-0.3, 0.3, Z.shape) * 2 * depth / nz
+    along = np.clip((1.0 - np.abs(X) / (length / 2)) * 3.0, 0.0, 1.0)
+    across = np.clip(1.0 - np.abs(Z) / depth, 0.0, 1.0) ** 0.8
+    crest = 0.62 + 0.38 * value_noise(seed + 90, X, np.zeros_like(X), length / 7.0)
+    H = hmax * 1.25 * smoothstep(along) * across * crest * (0.18 + 0.95 * ridge(X, Z, seed, length / 7.0))
+    H[0, :] = H[-1, :] = H[:, 0] = H[:, -1] = 0.0
+    ids = [[m.vert((X[j, i], H[j, i], Z[j, i]), (0.5 + 0.4 * H[j, i] / hmax,) * 3) for i in range(nx + 1)] for j in range(nz + 1)]
+    for j in range(nz):
+        for i in range(nx):
+            a, b, c, d = ids[j][i], ids[j][i + 1], ids[j + 1][i + 1], ids[j + 1][i]
+            for tri in ((a, d, c), (a, c, b)):
+                if max(m.v[k][1] for k in tri) > 0.0:
+                    m.tri(*tri, "rock", 1.0 + 0.1 * rng.uniform(-1, 1))
     return m
 
 
@@ -2412,9 +2589,9 @@ def vista_ring():
     R, tube = 430.0, 26.0
     cy = R + tube - 8.0
     pts = [(R * math.sin(a), cy + R * math.cos(a), 0.0) for a in np.linspace(0, 2 * math.pi, 48, endpoint=False)]
-    sweep(m, pts, [tube] * 48, 8, "native_stone", rot=math.pi / 8, closed=True, rng=rng)
+    segmented(m, pts, [tube] * 48, "native_stone", 7, closed=True, missing=0.16, core="native_stone")
     inner = [(x * (R - tube) / R, cy + (y - cy) * (R - tube) / R, z) for x, y, z in pts]
-    sweep(m, inner, [3.5] * 48, 4, "native_glow", closed=True)
+    sweep(m, inner[30:41], [2.5] * 11, 4, "native_glow")
     for sx in (-1, 1):
         sq_frustum(m, sx * 120, 0, 0, 80, 70, 38, "native_stone", rng=rng)
     return m
@@ -2433,7 +2610,9 @@ def vista_cables_a():
     rng = np.random.RandomState(8)
     span = 2200.0
     for x in (0.0, span):
-        sq_frustum(m, x, 0, 0, 780, 50, 14, "native_stone", rng=rng)
+        shards(m, x, 0, 0, 780 * 0.62, 52, 34, int(x) + 3, glow=False)
+        shards(m, x, 0, 780 * 0.55, 780, 32, 20, int(x) + 4, rot=math.pi / 4, glow=False)
+        m.mat = ["native_stone"] * len(m.mat)
         for k in range(4):
             fin(m, x, 0, k * math.pi / 2, 0, 300, 40, 120, 18, "native_stone")
         sq_frustum(m, x, 0, 740, 780, 36, 28, "native_stone")
@@ -2450,7 +2629,9 @@ def vista_cables_b():
     xs = (0.0, 1500.0, 3000.0)
     hs = (620.0, 900.0, 560.0)
     for x, h in zip(xs, hs):
-        sq_frustum(m, x, 0, 0, h, 46, 12, "native_stone", rng=rng)
+        shards(m, x, 0, 0, h * 0.62, 52, 34, int(x) + 3, glow=False)
+        shards(m, x, 0, h * 0.55, h, 32, 20, int(x) + 4, rot=math.pi / 4, glow=False)
+        m.mat = ["native_stone"] * len(m.mat)
         sq_frustum(m, x, 0, h - 60, h, 30, 22, "native_stone")
     for (x0, h0), (x1, h1) in zip(zip(xs[:-1], hs[:-1]), zip(xs[1:], hs[1:])):
         for z in (-16.0, 16.0):
@@ -2500,12 +2681,17 @@ VISTA = [
 ]
 
 
+def remove_stale(folder, built):
+    """Models that are no longer built must not linger; the .import files of the others keep their uid."""
+    for name in os.listdir(folder):
+        if name.split(".")[0] not in built and (name.endswith(".glb") or name.endswith(".glb.import")):
+            os.remove(os.path.join(folder, name))
+
+
 def export_vista(out_dir, materials, verify):
     folder = os.path.join(out_dir, "vista")
     os.makedirs(folder, exist_ok=True)
-    for name in os.listdir(folder):
-        if name.endswith(".glb") or name.endswith(".glb.import"):
-            os.remove(os.path.join(folder, name))
+    remove_stale(folder, {name for name, _, _ in VISTA})
     entries = []
     print("[vista] %-12s %5s  %-26s %s" % ("id", "tris", "size (x y z) m", "materials"))
     for name, make, params in VISTA:
@@ -2513,7 +2699,7 @@ def export_vista(out_dir, materials, verify):
         ys = [v[1] for v in m.v]
         assert min(ys) > -30.0, "%s: %.1f m under the base" % (name, min(ys))
         assert len(set(m.mat)) <= 2, "%s: more than two materials" % name
-        assert m.tris() < 3000, "%s: %d triangles" % (name, m.tris())
+        assert m.tris() < 8000, "%s: %d triangles" % (name, m.tris())
         weather_far(m)
         _clear_scene()
         obj = mesh_object(name, m, materials)
@@ -2555,9 +2741,7 @@ def weather_far(m):
 def export_scatter(out_dir, materials, verify):
     folder = os.path.join(out_dir, "scatter")
     os.makedirs(folder, exist_ok=True)
-    for name in os.listdir(folder):  # models that are no longer built must not linger
-        if name.endswith(".glb") or name.endswith(".glb.import"):
-            os.remove(os.path.join(folder, name))
+    remove_stale(folder, {name for items in SCATTER.values() for name, _ in items})
     index = {}
     print("[scatter] %-16s %5s  %s" % ("id", "tris", "size (x y z)"))
     for kind, items in SCATTER.items():
@@ -2602,6 +2786,7 @@ def main():
     verify = True
     scatter = True
     vista = True
+    blocks = True
     for i, a in enumerate(argv):
         if a == "--out":
             out_dir = argv[i + 1]
@@ -2613,12 +2798,19 @@ def main():
             scatter = False
         elif a == "--no-vista":
             vista = False
+        elif a == "--no-pieces":
+            blocks = False
     os.makedirs(out_dir, exist_ok=True)
-    for name in os.listdir(out_dir):  # pieces that are no longer built must not linger
-        if only is None and (name.endswith(".glb") or name.endswith(".glb.import")):
-            os.remove(os.path.join(out_dir, name))
     materials = make_materials()
+    if not blocks:
+        if scatter:
+            export_scatter(out_dir, materials, verify)
+        if vista:
+            export_vista(out_dir, materials, verify)
+        return
     catalogue()
+    if only is None:
+        remove_stale(out_dir, {spec["id"] for spec in SPECS})
     pieces = []
     problems = []
     worst = [-1e9, 0.0, -1e9]
@@ -2630,8 +2822,8 @@ def main():
         gmax, edge = validate(spec, f, h, props, problems)
         has_glb = not (props.solid.empty() and props.decor.empty() and props.aerial.empty())
         tris = props.solid.tris() + props.aerial.tris() + props.decor.tris()
-        if "mega" in spec["tags"] and tris > 5000:
-            problems.append("%s: %d triangles (max 5000 for a mega piece)" % (spec["id"], tris))
+        if "mega" in spec["tags"] and tris > MEGA_TRIS:
+            problems.append("%s: %d triangles (max %d for a mega piece)" % (spec["id"], tris, MEGA_TRIS))
         tall = max([v[1] for v in props.aerial.v] + [cy + sy / 2 for cx, cy, cz, sx, sy, sz in props.boxes] + [0.0])
         line = "[level] %-22s %dx%d  %+6.2f %+6.2f %6.3f %6.3f %5d %s%s" % (
             spec["id"], spec["size"][0], spec["size"][1], h.min(), h.max(), gmax, edge, len(props.boxes),

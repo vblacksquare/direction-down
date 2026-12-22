@@ -336,10 +336,10 @@ func _build_visuals(pieces: Array[LevelPieceDef], run_seed: int) -> void:
 	_view = TerrainView.new()
 	_view.name = "Terrain"
 	add_child(_view)
-	_view.build(layout)
 	var by_id: Dictionary = {}
 	for p in pieces:
 		by_id[p.id] = p
+	_view.build(layout, _structure_sites(by_id))
 	for pl: Dictionary in layout.placements:
 		if pl.kind != "piece":
 			continue
@@ -357,6 +357,15 @@ func _build_visuals(pieces: Array[LevelPieceDef], run_seed: int) -> void:
 		_vista.build(run_seed, outer_half)
 
 
+## Where the structures stand, for the paving round them: Vector3(x, z, radius in metres).
+func _structure_sites(by_id: Dictionary) -> Array[Vector3]:
+	var out: Array[Vector3] = []
+	for pl: Dictionary in layout.placements:
+		if pl.kind == "piece" and pl.props and by_id.has(pl.id) and by_id[pl.id].has_tag(LevelPieceDef.TAG_STRUCTURE):
+			out.append(Vector3(pl.center.x, pl.center.z, maxi(pl.size.x, pl.size.y) * BLOCK * 0.4))
+	return out
+
+
 ## What stands on a piece: its model, turned and lifted onto the relief (a `terrain` node in it is ignored);
 ## without a model, its props drawn as plain boxes. When the river or a crater took the piece's props
 ## (`props` false, and its boxes are gone) its props model is left out, so what is seen is what collides.
@@ -368,6 +377,7 @@ func _piece_visual(piece: LevelPieceDef, pl: Dictionary) -> void:
 		var node := scene.instantiate() as Node3D
 		node.position = center + lift
 		node.rotation.y = int(pl.rot) * LevelPieceDef.QUARTER
+		RelicMaterials.dress(node)
 		add_child(node)
 		var ground := node.find_child("terrain", true, false)
 		if ground:

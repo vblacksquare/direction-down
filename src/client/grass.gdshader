@@ -1,30 +1,74 @@
 shader_type spatial;
-render_mode cull_disabled, diffuse_lambert, specular_disabled;
-// Grass, flowers and bushes of the level scatter: one mesh per kind in a MultiMesh. Vertex colour (dark at the
-// root, light at the tip) times the instance colour; wind sways the upper part more than the root (sway grows
-// with the vertex height); instances shrink away with distance so the edge of the scatter does not pop.
+render_mode cull_disabled, diffuse_lambert_wrap, specular_disabled;
+// The carpet of grass: square patches of evenly spread blades (LevelScatter._patch_mesh). Every blade decides for
+// itself at its own root: whether it grows (the density map), how tall it is and what colour (noise over the world
+// and the ground under it), and where it ends with the distance. So a patch has no edge and no centre, and the
+// layers of detail thin out blade by blade.
+// Mesh: UV the root in the patch (x, z), UV2.x the rank of the blade (0..1), UV2.y the height along it (0..1),
+// COLOR.r its tone, COLOR.g its phase.
 
-uniform float sway = 0.22;
-uniform float wind_speed = 1.7;
-uniform float fade_start = 55.0;
-uniform float fade_end = 75.0;
+uniform sampler2D density_tex : filter_linear, repeat_disable;
+uniform sampler2D splat_a : filter_linear, repeat_disable;
+uniform float splat_origin = 265.5;
+uniform float splat_size = 531.0;
+uniform float sway = 0.16;
+uniform float wind_speed = 1.1;
+// Blades end between these distances, each at its own.
+uniform float fade_start = 14.0;
+uniform float fade_end = 26.0;
+uniform vec3 root_color : source_color = vec3(0.07, 0.075, 0.045);
+uniform vec3 green_color : source_color = vec3(0.27, 0.3, 0.17);
+uniform vec3 moss_color : source_color = vec3(0.23, 0.3, 0.14);
+uniform vec3 dry_color : source_color = vec3(0.47, 0.42, 0.29);
+
+varying vec3 blade_color;
+
+float hash12(vec2 p) {
+	vec3 p3 = fract(vec3(p.xyx) * 0.1031);
+	p3 += dot(p3, p3.yzx + 33.33);
+	return fract((p3.x + p3.y) * p3.z);
+}
+
+float vnoise(vec2 p) {
+	vec2 i = floor(p);
+	vec2 f = fract(p);
+	f = f * f * (3.0 - 2.0 * f);
+	return mix(mix(hash12(i), hash12(i + vec2(1.0, 0.0)), f.x), mix(hash12(i + vec2(0.0, 1.0)), hash12(i + vec2(1.0, 1.0)), f.x), f.y);
+}
 
 void vertex() {
-	vec3 base = MODEL_MATRIX[3].xyz;
-	float d = distance(base, CAMERA_POSITION_WORLD);
-	float fade = 1.0 - smoothstep(fade_start, fade_end, d);
-	float h = max(VERTEX.y, 0.0);
-	float phase = base.x * 0.35 + base.z * 0.27;
-	float gust = sin(TIME * wind_speed + phase) + 0.5 * sin(TIME * wind_speed * 2.3 + phase * 1.7);
-	VERTEX.x += gust * sway * h * h;
-	VERTEX.z += cos(TIME * wind_speed * 0.8 + phase) * sway * 0.6 * h * h;
-	VERTEX *= fade;
+	vec3 root = vec3(UV.x, 0.0, UV.y);
+	vec3 at = (MODEL_MATRIX * vec4(root, 1.0)).xyz;
+	vec2 map = (at.xz + vec2(splat_origin)) / splat_size;
+	float density = textureLod(density_tex, map, 0.0).r;
+	vec4 ground = textureLod(splat_a, map, 0.0);
+	float rank = UV2.x;
+	float t = UV2.y;
+
+	float grows = smoothstep(rank * 0.9, rank * 0.9 + 0.12, density);
+	float mine = mix(fade_start, fade_end - 3.0, fract(rank * 7.31 + COLOR.g));
+	float near = 1.0 - smoothstep(mine, mine + 3.0, distance(at, CAMERA_POSITION_WORLD));
+	// Long waves of tall and short grass, and shorter ones inside them; thin grass is low.
+	float tall = mix(0.4, 1.25, vnoise(at.xz * 0.09)) * mix(0.65, 1.2, vnoise(at.xz * 0.55 + 31.0)) * mix(0.55, 1.0, density);
+	float size = grows * near * tall;
+
+	vec3 v = root + (VERTEX - root) * vec3(size, size, size);
+	// The wind comes in fronts that roll over the field.
+	float front = vnoise(at.xz * 0.07 - vec2(TIME * wind_speed * 0.35, TIME * wind_speed * 0.2));
+	float gust = 0.25 + 1.5 * front * front;
+	float shiver = sin(TIME * wind_speed * 3.1 + COLOR.g * 6.283 + at.x * 0.8);
+	v.xz += (vec2(0.8, 0.45) * gust + 0.25 * vec2(shiver, -shiver)) * sway * t * t * size;
+	VERTEX = v;
+
+	float dry = clamp(ground.b * 1.1 + 0.55 * smoothstep(0.45, 0.75, vnoise(at.xz * 0.06 + 71.0)) + 0.5 * (COLOR.r - 0.6), 0.0, 1.0);
+	vec3 tip = mix(mix(green_color, moss_color, ground.g), dry_color, dry) * (0.65 + 0.6 * COLOR.r);
+	blade_color = mix(root_color, tip, smoothstep(0.0, 0.85, t));
 }
 
 void fragment() {
-	// Vertex colours are linear (glTF). Both faces of a blade are lit like the ground under it (up-facing
-	// normal): the back of a blade would otherwise be lit from below and come out nearly black.
-	ALBEDO = COLOR.rgb;
-	NORMAL = normalize((VIEW_MATRIX * vec4(0.0, 1.0, 0.0, 0.0)).xyz);
+	ALBEDO = blade_color;
+	// Lit as the ground it stands on, leaning a little to the side the blade faces, on both faces alike.
+	vec3 up = (VIEW_MATRIX * vec4(0.0, 1.0, 0.0, 0.0)).xyz;
+	NORMAL = normalize(up + 0.3 * NORMAL * sign(dot(NORMAL, up) + 0.0001));
 	ROUGHNESS = 1.0;
 }

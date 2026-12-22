@@ -1,15 +1,4 @@
 {
-  "grass": [
-    "grass_a.glb",
-    "grass_b.glb",
-    "grass_c.glb",
-    "grass_d.glb",
-    "grass_e.glb",
-    "grass_patch_a.glb",
-    "grass_patch_b.glb",
-    "grass_clump_a.glb",
-    "grass_clump_b.glb"
-  ],
   "flower": [
     "flower_pale.glb",
     "flower_straw.glb",
