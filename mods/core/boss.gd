@@ -32,22 +32,22 @@ func _attacks() -> void:
 		d.merge(warn)
 		api.enemy_attack(d)
 	# The blow it arrives with.
-	attack.call({"id": "guardian_arrival", "shape": "circle", "radius": 6.0, "damage": 20.0, "windup": 2.5})
+	attack.call({"id": "guardian_arrival", "anim": "arrival", "shape": "circle", "radius": 6.0, "damage": 20.0, "windup": 2.5})
 	# Phase 1: a cone in front, a shockwave to jump over, rocks on every player, and a leap after those who
 	# keep away.
-	attack.call({"id": "guardian_slam", "shape": "cone", "reach": 9.0, "angle": 45.0, "damage": 35.0,
+	attack.call({"id": "guardian_slam", "anim": "slam", "shape": "cone", "reach": 9.0, "angle": 45.0, "damage": 35.0,
 		"windup": 1.1, "cooldown": 6.0, "max_range": 9.0})
-	attack.call({"id": "guardian_stomp", "shape": "circle", "radius": 9.0, "height": 0.8, "damage": 28.0,
+	attack.call({"id": "guardian_stomp", "anim": "stomp", "shape": "circle", "radius": 9.0, "height": 0.8, "damage": 28.0,
 		"windup": 1.3, "cooldown": 9.0, "max_range": 10.0})
-	attack.call({"id": "guardian_quake", "shape": "circle", "at": "players", "count": 8, "radius": 3.0,
+	attack.call({"id": "guardian_quake", "anim": "quake", "shape": "circle", "at": "players", "count": 8, "radius": 3.0,
 		"damage": 25.0, "windup": 1.4, "cooldown": 11.0, "max_range": 60.0})
-	attack.call({"id": "guardian_leap", "shape": "leap", "radius": 5.0, "damage": 30.0, "windup": 1.2,
+	attack.call({"id": "guardian_leap", "anim": "leap", "shape": "leap", "radius": 5.0, "damage": 30.0, "windup": 1.2,
 		"cooldown": 8.0, "min_range": 12.0, "max_range": 80.0})
 	# Phase 2: waves of spiders and wisps.
-	attack.call({"id": "guardian_brood", "shape": "summon", "summon": {"spider": 5, "wisp": 2},
+	attack.call({"id": "guardian_brood", "anim": "summon", "shape": "summon", "summon": {"spider": 5, "wisp": 2},
 		"windup": 2.0, "cooldown": 22.0, "max_range": 80.0})
 	# Phase 3: beams sweeping the arena, to be jumped over.
-	attack.call({"id": "guardian_beams", "shape": "beams", "count": 3, "length": 30.0, "width": 1.2,
+	attack.call({"id": "guardian_beams", "anim": "beams", "shape": "beams", "count": 3, "length": 30.0, "width": 1.2,
 		"spin": 35.0, "duration": 6.0, "damage": 22.0, "damage_type": "magical", "windup": 1.8,
 		"cooldown": 18.0, "max_range": 80.0})
 
@@ -79,8 +79,8 @@ func _guardian() -> void:
 		"gold": 200.0,
 		"control_resist": 80.0,
 		"color": Color(1.0, 0.35, 0.2),
-		# The golem, scaled up, until it has a model of its own.
-		"model": "models/golem.glb",
+		# tools/blender/guardian.py; it stands as tall as modelled.
+		"model": "models/guardian.glb",
 		"death_sound": "spitter_death",
 		"boss": {
 			"phases": [

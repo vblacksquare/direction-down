@@ -85,6 +85,7 @@ class Model:
         self.children = []  # sub-models with their own subdivision level
         self.skins = []  # organic parts: (verts, edges, radii, material, subsurf)
         self.sculpts = []  # metaball parts: (elements, material, faces, paint, regions, cuts)
+        self.sharp_angle = SHARP_ANGLE
         self.ao = 0.0  # strength of baked ambient occlusion in the vertex colours (0 = none)
         self.ao_distance = 0.12  # how far occlusion reaches, metres: larger for big creatures
         self.paint = None  # paint(position) -> (r, g, b) for the parts built from boxes, blobs, rocks...
@@ -253,13 +254,13 @@ class Model:
         self._tag([v for f in r["geom"] if isinstance(f, bmesh.types.BMFace) for v in f.verts] +
                   [v for f in faces for v in f.verts], mat)
 
-    def rounded_box(self, size, loc, radius, rot=(0, 0, 0), mat=BODY):
+    def rounded_box(self, size, loc, radius, rot=(0, 0, 0), mat=BODY, segments=3):
         """Box with rounded edges and flat sides (a hand, a shoe), unlike a subdivided box which turns
         into a blob."""
         existing = set(self.bm.verts)
         r = bmesh.ops.create_cube(self.bm, size=1.0, matrix=self._matrix(loc, rot, size))
         edges = list({e for v in r["verts"] for e in v.link_edges})
-        bmesh.ops.bevel(self.bm, geom=edges, offset=radius, segments=3, profile=0.5, affect="EDGES",
+        bmesh.ops.bevel(self.bm, geom=edges, offset=radius, segments=segments, profile=0.5, affect="EDGES",
                         clamp_overlap=True)
         self._tag([v for v in self.bm.verts if v not in existing], mat)
 
@@ -335,13 +336,13 @@ class Model:
             if name:
                 f.material_index = self._index(name, mat)
 
-    def rock_between(self, p0, p1, radius, mat="stone", seed=0, cuts=4, regions=None):
+    def rock_between(self, p0, p1, radius, mat="stone", seed=0, cuts=4, regions=None, detail=2):
         """A rock stretched from p0 to p1, `radius` thick: a chunky segment of a leg or an arm."""
         a, b = Vector(p0), Vector(p1)
         d = b - a
         hint = (0, 0, 1) if abs(d.normalized().z) < 0.9 else (1, 0, 0)
         m = frame((a + b) / 2, d, hint) @ Matrix.Diagonal(Vector((radius, radius, d.length / 2 * 1.08, 1.0)))
-        self.rock(None, None, mat=mat, seed=seed, cuts=cuts, regions=regions, matrix=m)
+        self.rock(None, None, mat=mat, seed=seed, cuts=cuts, regions=regions, matrix=m, detail=detail)
 
     def surface(self, point, nu, nv, thickness, mat=BODY, mat_at=None):
         """Thin curved sheet (a petal, a leaf, a wing): point(u, v) -> position for u in -1..1 across and
@@ -956,12 +957,26 @@ def golem():
     return m
 
 
+def guardian():
+    """The planet guardian, the first planet's boss: see tools/blender/guardian.py."""
+    tools = os.path.dirname(os.path.abspath(__file__))
+    if tools not in sys.path:
+        sys.path.append(tools)
+    import guardian as boss
+
+    MATERIALS.update(boss.MATERIALS)
+    m = Model("guardian")
+    boss.build(m)
+    return m
+
+
 MODELS = {
     "player": player,
     "chest": chest,
     "wisp": wisp,
     "spider": spider,
     "golem": golem,
+    "guardian": guardian,
 }
 
 # ---------------------------------------------------------------- export
@@ -1257,7 +1272,7 @@ def assemble(model):
     for f in bm.faces:
         f.smooth = True
     for e in bm.edges:
-        e.smooth = e.is_manifold and e.calc_face_angle(0.0) < math.radians(SHARP_ANGLE)
+        e.smooth = e.is_manifold and e.calc_face_angle(0.0) < math.radians(model.sharp_angle)
     bm.to_mesh(obj.data)
     bm.free()
     return obj

@@ -47,7 +47,7 @@ func _check_variants() -> void:
 
 func _check_enemy_models() -> void:
 	for path: String in ["res://mods/core/models/golem.glb", "res://mods/core/models/spider.glb",
-			"res://mods/core/models/wisp.glb"]:
+			"res://mods/core/models/wisp.glb", "res://mods/core/models/guardian.glb"]:
 		var anim := EnemyAnim.of(path)
 		if anim == null:
 			continue  # not built in this checkout
@@ -56,7 +56,8 @@ func _check_enemy_models() -> void:
 			if state in AnimStates.KEEP_IF_MISSING:
 				continue
 			_check("%s plays %s" % [path.get_file(), state], clip != null, true)
-		_check("%s walks with its own move" % path.get_file(), anim.move == anim.clips.get("move"), true)
+		_check("%s walks with its own walk" % path.get_file(),
+			anim.move == anim.clips.get("walk", anim.clips.get("move")), true)
 
 
 func _check(what: String, got: Variant, want: Variant) -> void:

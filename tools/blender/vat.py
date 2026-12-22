@@ -33,13 +33,16 @@ class Clip:
     """pose(t) poses the model for t seconds into the clip. It must set the whole pose, whatever was posed
     before. For a looping clip pose(seconds) must equal pose(0) (that last pose is not baked).
     speed: for a walk cycle, the ground speed in m/s (model units) at which the feet don't slide; the game
-    plays the clip faster or slower to match the enemy's real speed. 0 plays it as is."""
+    plays the clip faster or slower to match the enemy's real speed. 0 plays it as is.
+    fps: frames baked per second, 0 for the model's (bake_vat). The shader blends neighbouring frames, so slow
+    motion needs fewer: a big model's texture stays small."""
 
     name: str
     seconds: float
     pose: Callable[[float], None]
     loop: bool = True
     speed: float = 0.0
+    fps: float = 0.0
 
 
 @dataclass
@@ -112,10 +115,12 @@ def set_bone(armature, name, deform):
 # ---------------------------------------------------------------- baking
 
 
-def bake_vat(obj, clips, out_dir, name=None, sockets=(), fps=FPS):
+def bake_vat(obj, clips, out_dir, name=None, sockets=(), fps=FPS, drop_bits=(0, 0)):
     """Writes <name>.glb (the rest pose with a vertex id in UV.x), <name>.vat (gzipped RGBA half floats:
     position and normals of every id at every frame) and <name>.anim.json into out_dir.
-    obj is the mesh object in its rest pose, at the origin; its modifiers must only deform it."""
+    obj is the mesh object in its rest pose, at the origin; its modifiers must only deform it.
+    drop_bits: (positions, normals) low mantissa bits rounded away from the half floats, out of 10: the file
+    of a big model compresses far better. 2 bits are 1.6 cm at 4-8 m from the origin, half that at 2-4 m."""
     name = name or obj.name
     missing = [c for c in REQUIRED_CLIPS if c not in [clip.name for clip in clips]]
     if missing:
@@ -151,7 +156,7 @@ def bake_vat(obj, clips, out_dir, name=None, sockets=(), fps=FPS):
     frames = []  # (clip, time)
     meta_clips = {}
     for clip in clips:
-        steps = max(1, round(clip.seconds * fps))
+        steps = max(1, round(clip.seconds * (clip.fps or fps)))
         total = steps if clip.loop else steps + 1
         meta_clips[clip.name] = {"start": len(frames), "frames": total, "fps": steps / clip.seconds,
                                  "loop": clip.loop, "speed": clip.speed}
@@ -186,6 +191,8 @@ def bake_vat(obj, clips, out_dir, name=None, sockets=(), fps=FPS):
         meta_sockets[s.name] = {"clip": s.clip, "time": s.time,
                                 "position": [round(p[0], 4), round(p[2], 4), round(-p[1], 4)]}
 
+    _drop(data[:, :, 0, :3], drop_bits[0])
+    _drop(data[:, :, 1, :], drop_bits[1])
     with open(os.path.join(out_dir, name + ".vat"), "wb") as fh:
         fh.write(gzip.compress(data.astype("<f2").tobytes(), 9, mtime=0))
     meta = {
@@ -205,6 +212,14 @@ def bake_vat(obj, clips, out_dir, name=None, sockets=(), fps=FPS):
         fh.write("\n")
     print("[vat] %s: %d ids, %d frames, %.1f MB -> %s" % (
         name, count, len(frames), os.path.getsize(os.path.join(out_dir, name + ".vat")) / 1e6, out_dir))
+
+
+def _drop(values, bits):
+    """Rounds the half floats of a view to their nearest with the low `bits` of the mantissa zero."""
+    if bits:
+        raw = values.copy().view(np.uint16)
+        raw = (raw + (1 << (bits - 1))) & np.uint16((0xFFFF << bits) & 0xFFFF)
+        values[...] = raw.view(np.float16)
 
 
 def _read(items, attr, n):

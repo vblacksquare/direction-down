@@ -536,6 +536,12 @@ server decides who is still inside. `shape`:
 | `beams` | Beams turning round the enemy for `duration` seconds, to be jumped over | `count`, `length`, `width`, `spin` (°/s), `beam_height`, `duration` |
 | `summon` | Enemies appear round it | `summon` (id → number for one player), `per_player` |
 
+**Animations.** `"anim": "slam"` on an attack plays the caster's own clips of that name: `slam` (windup and
+recovery, a socket marking the strike), for beams also `slam_loop` and `slam_end`. It works for any enemy
+whose model is animated; a model without them plays its `attack` clip. The boss's `arrival` attack is seen
+during its telegraph the same way, and a boss model with `roar` and `death` clips bellows on a new phase and
+stays lying when killed. See `tools/blender/ANIMATION.md`.
+
 **Finales.** When the boss dies, `finale.start` runs; unless a handler cancels it, the run is won. To stage an
 ending of your own, cancel it and call `world.finish_run(true)` when it is over:
 

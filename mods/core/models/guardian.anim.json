@@ -1,0 +1,202 @@
+{
+	"version": 1,
+	"vertices": 4022,
+	"ids_per_row": 2048,
+	"rows_per_frame": 2,
+	"frames": 298,
+	"data": "guardian.vat",
+	"bounds": {
+		"position": [
+			-4.1608,
+			-0.2197,
+			-3.6579
+		],
+		"size": [
+			8.3758,
+			29.7069,
+			7.4452
+		]
+	},
+	"height": 5.5081,
+	"clips": {
+		"idle": {
+			"start": 0,
+			"frames": 18,
+			"fps": 5.0,
+			"loop": true,
+			"speed": 0.0
+		},
+		"walk": {
+			"start": 18,
+			"frames": 18,
+			"fps": 12.244897959183673,
+			"loop": true,
+			"speed": 2.194
+		},
+		"run": {
+			"start": 36,
+			"frames": 13,
+			"fps": 14.444444444444445,
+			"loop": true,
+			"speed": 4.215
+		},
+		"attack": {
+			"start": 49,
+			"frames": 24,
+			"fps": 12.105263157894738,
+			"loop": false,
+			"speed": 0.0
+		},
+		"arrival": {
+			"start": 73,
+			"frames": 30,
+			"fps": 10.0,
+			"loop": false,
+			"speed": 0.0
+		},
+		"slam": {
+			"start": 103,
+			"frames": 19,
+			"fps": 12.0,
+			"loop": false,
+			"speed": 0.0
+		},
+		"stomp": {
+			"start": 122,
+			"frames": 21,
+			"fps": 11.76470588235294,
+			"loop": false,
+			"speed": 0.0
+		},
+		"quake": {
+			"start": 143,
+			"frames": 19,
+			"fps": 10.000000000000002,
+			"loop": false,
+			"speed": 0.0
+		},
+		"leap": {
+			"start": 162,
+			"frames": 21,
+			"fps": 12.5,
+			"loop": false,
+			"speed": 0.0
+		},
+		"summon": {
+			"start": 183,
+			"frames": 25,
+			"fps": 10.0,
+			"loop": false,
+			"speed": 0.0
+		},
+		"beams": {
+			"start": 208,
+			"frames": 19,
+			"fps": 10.0,
+			"loop": false,
+			"speed": 0.0
+		},
+		"beams_loop": {
+			"start": 227,
+			"frames": 24,
+			"fps": 8.0,
+			"loop": true,
+			"speed": 0.0
+		},
+		"beams_end": {
+			"start": 251,
+			"frames": 5,
+			"fps": 10.0,
+			"loop": false,
+			"speed": 0.0
+		},
+		"roar": {
+			"start": 256,
+			"frames": 15,
+			"fps": 10.0,
+			"loop": false,
+			"speed": 0.0
+		},
+		"death": {
+			"start": 271,
+			"frames": 27,
+			"fps": 10.0,
+			"loop": false,
+			"speed": 0.0
+		}
+	},
+	"sockets": {
+		"swipe": {
+			"clip": "attack",
+			"time": 1.3,
+			"position": [
+				-0.1444,
+				1.5502,
+				-3.0791
+			]
+		},
+		"arrival": {
+			"clip": "arrival",
+			"time": 2.5,
+			"position": [
+				1.7666,
+				0.7109,
+				-1.9524
+			]
+		},
+		"slam": {
+			"clip": "slam",
+			"time": 1.1,
+			"position": [
+				0.6555,
+				0.7652,
+				-2.7942
+			]
+		},
+		"stomp": {
+			"clip": "stomp",
+			"time": 1.3,
+			"position": [
+				2.4125,
+				0.8496,
+				-0.6827
+			]
+		},
+		"quake": {
+			"clip": "quake",
+			"time": 1.4,
+			"position": [
+				1.8799,
+				2.1343,
+				-1.8548
+			]
+		},
+		"leap": {
+			"clip": "leap",
+			"time": 1.2,
+			"position": [
+				2.4172,
+				6.2439,
+				-1.1713
+			]
+		},
+		"summon": {
+			"clip": "summon",
+			"time": 2.0,
+			"position": [
+				3.4751,
+				4.2746,
+				-0.7754
+			]
+		},
+		"beams": {
+			"clip": "beams",
+			"time": 1.8,
+			"position": [
+				2.1317,
+				0.8523,
+				-1.8648
+			]
+		}
+	}
+}

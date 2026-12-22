@@ -18,6 +18,8 @@ const RUN_FROM := 1.6
 const FLY_CLIMB_FROM := 0.4
 ## Positions are quantized, so the measured speed is smoothed over about this long.
 const SPEED_SMOOTHING := 0.2
+## A reaction (react()) waits this long for the enemy to stand still.
+const REACT_WAIT := 3.0
 ## Cross-fade between two clips of an animated enemy.
 const FADE_TIME := 0.15
 ## Climbers: how high above the ground under them counts as being on a wall, and how fast they turn onto
@@ -44,6 +46,8 @@ class Pose:
 	var fade := 1.0
 	var hurt := false  # hit since the last frame: the hurt clip starts
 	var reaction: EnemyAnim.Clip  # the hurt clip being played, plays to its end
+	var wanted := ""  # a state to react with when it can
+	var wanted_time := 0.0
 
 
 ## slot -> [gen, type, position, yaw, health, from position, from yaw, start time, duration, tick,
@@ -52,6 +56,10 @@ class Pose:
 ## newest position over the time between its last two updates.
 var cur: Dictionary = {}
 var _poses: Dictionary = {}  # slot -> Pose
+## Telegraphed attacks being animated, and arriving or dead figures.
+var casts := EnemyCasts.new()
+## slot -> the last entry of cur the server dropped from it.
+var _gone: Dictionary = {}
 ## Per type: the baked animation, null for a static model.
 var _anims: Array[EnemyAnim] = []
 var _level: Level
@@ -187,6 +195,7 @@ func push(b: PackedByteArray, tick: int, now: float) -> void:
 		var mask: PackedByteArray = packet.mask
 		for slot: int in cur.keys():
 			if cur[slot][9] < tick and ((slot >> 3) >= mask.size() or not mask[slot >> 3] & (1 << (slot & 7))):
+				_gone[slot] = cur[slot]
 				cur.erase(slot)
 				_tilts.erase(slot)
 	for r: Array in packet.records:
@@ -304,7 +313,7 @@ func _process(delta: float) -> void:
 	for slot in cur:
 		var c: Array = cur[slot]
 		var t: int = c[1]
-		if t >= _layers.size():
+		if t >= _layers.size() or casts.is_dead(slot, c[0]):
 			continue
 		var a := _progress(c, now)
 		var p: Vector3 = (c[5] as Vector3).lerp(c[2], a)
@@ -334,9 +343,37 @@ func _process(delta: float) -> void:
 			mm.set_instance_custom_data(n, _animate(slot, c, _anims[t], _scales[t], _defs[t].fly_height > 0.0,
 					0.0 if _paused or frozen else delta))
 		counts[t] = n + 1
+	casts.step(0.0 if _paused else delta)
+	_draw_figures(counts)
 	for t in _layers.size():
 		_layers[t].multimesh.visible_instance_count = counts[t]
 	Perf.end("enemy_render", t0)
+
+
+## The arriving and dead figures, drawn with their type's enemies.
+func _draw_figures(counts: Array[int]) -> void:
+	for figure: EnemyCasts.Figure in casts.figures.duplicate():
+		if not figure.corpse and cur.has(figure.slot):
+			# Arrived: the enemy goes on with the animation.
+			casts.casts[figure.slot] = figure.cast
+			casts.figures.erase(figure)
+			continue
+		var t := figure.type
+		var anim := _anims[t]
+		var pose := CastAnim.at(anim, figure.cast.name, figure.cast.windup, 0.0, figure.cast.time)
+		if pose.is_empty():  # over: it holds its last pose
+			var clip: EnemyAnim.Clip = anim.clips[figure.cast.name]
+			pose = [clip, clip.duration()]
+		var f: Vector3 = (pose[0] as EnemyAnim.Clip).frames_at(pose[1])
+		var mm := _layers[t].multimesh
+		var n := counts[t]
+		if n >= mm.instance_count:
+			mm.instance_count = mm.instance_count * 2
+		var basis := Basis(Vector3.UP, figure.yaw).scaled(Vector3.ONE * _scales[t])
+		mm.set_instance_transform(n, Transform3D(basis, figure.at))
+		mm.set_instance_color(n, _base_colors[t])
+		mm.set_instance_custom_data(n, Color(f.x, f.y, f.z, 0.0))
+		counts[t] = n + 1
 
 
 ## What a blow does to an enemy's body now: [offset, turn, whether its animation stands still].
@@ -436,6 +473,53 @@ func _on_body(slot: int, p: Vector3, fwd: Vector3, radius: float) -> int:
 	return found
 
 
+## The enemy in `slot` died: a model with a death clip of its own stays and plays it.
+func die(slot: int) -> void:
+	var c: Variant = cur.get(slot, _gone.get(slot))
+	if c == null or not _visuals or c[1] >= _anims.size() or _anims[c[1]] == null \
+			or not _anims[c[1]].has_own("death") or casts.is_dead(slot, c[0]):
+		return
+	var figure := EnemyCasts.Figure.new()
+	figure.type = c[1]
+	figure.at = (c[5] as Vector3).lerp(c[2], _progress(c, Time.get_ticks_msec() / 1000.0))
+	figure.yaw = c[3]
+	figure.cast = EnemyCasts.make(AnimStates.pick("death", _anims[c[1]].clips, slot), 0.0)
+	figure.slot = slot
+	figure.gen = c[0]
+	figure.corpse = true
+	casts.casts.erase(slot)
+	casts.figures.append(figure)
+
+
+## An enemy of type `def_id` is on its way to `at`, there in `windup` seconds: shows it coming, if its model
+## has a clip `anim_name` for that. land() hands the animation on to the enemy.
+func arrive(def_id: String, anim_name: String, at: Vector3, yaw: float, windup: float) -> void:
+	for t in _anims.size():
+		if _defs[t].id == def_id and _anims[t] and _anims[t].clips.has(anim_name):
+			var figure := EnemyCasts.Figure.new()
+			figure.type = t
+			figure.at = at
+			figure.yaw = yaw
+			figure.cast = EnemyCasts.make(anim_name, windup)
+			casts.figures.append(figure)
+
+
+## The arriving figure is the enemy in `slot`.
+func land(slot: int) -> void:
+	for figure in casts.figures:
+		if not figure.corpse:
+			figure.slot = slot
+
+
+## A moment worth a reaction (a boss's new phase): plays the clip of `state` when the enemy next stands, if
+## its model has one of its own.
+func react(slot: int, state: String) -> void:
+	var p: Pose = _poses.get(slot)
+	if p:
+		p.wanted = state
+		p.wanted_time = REACT_WAIT
+
+
 ## Advances an enemy's animation and returns its instance data: (frame a, frame b, blend). The state goes
 ## to a clip through EnemyAnim.clip(), so a model without a clip plays its nearest stand-in (AnimStates).
 ## "attack" plays once per new attack and "hurt" once per hit; otherwise the movement picks the state:
@@ -451,6 +535,17 @@ func _animate(slot: int, c: Array, anim: EnemyAnim, size: float, flies: bool, de
 		p.time = _phase(slot, anim.idle)
 		_poses[slot] = p
 	var speed: float = c[11]
+	p.wanted_time -= delta
+	var cast := casts.pose(slot, c[0], anim)
+	if not cast.is_empty():
+		# The telegraphed attack is the whole show: the server counts it as an attack too.
+		p.attack = c[10]
+		p.hurt = false
+		if p.clip != cast[0]:
+			_play(p, cast[0], cast[1])
+		p.time = cast[1]
+		p.fade = minf(p.fade + delta / FADE_TIME, 1.0)
+		return _instance_data(p)
 	# A one-shot clip (the attack, a hurt) plays to its end before the movement takes over again.
 	var one_shot := (p.clip == anim.attack or p.clip == p.reaction) and not p.clip.loop \
 			and p.time < p.clip.duration()
@@ -467,6 +562,11 @@ func _animate(slot: int, c: Array, anim: EnemyAnim, size: float, flies: bool, de
 		if hurt:
 			p.reaction = hurt
 			_play(p, hurt, 0.0)
+	elif p.wanted != "" and p.wanted_time > 0.0 and not one_shot and speed < WALK_SPEED \
+			and anim.has_own(p.wanted):
+		p.reaction = anim.pick(p.wanted, slot + p.gen)
+		p.wanted = ""
+		_play(p, p.reaction, 0.0)
 	elif not one_shot:
 		var next := anim.clip(_moving_state(p, c, anim, size, flies))
 		if next != p.clip:
@@ -477,6 +577,11 @@ func _animate(slot: int, c: Array, anim: EnemyAnim, size: float, flies: bool, de
 		rate = clampf(speed / (p.clip.speed * size), 0.5, 2.0)
 	p.time += delta * rate
 	p.fade = minf(p.fade + delta / FADE_TIME, 1.0)
+	return _instance_data(p)
+
+
+## (frame a, frame b, blend) of a pose, cross-fading from the clip before.
+func _instance_data(p: Pose) -> Color:
 	var f := p.clip.frames_at(p.time)
 	if p.fade < 1.0:
 		return Color(p.from, f.y if f.z > 0.5 else f.x, p.fade, 0.0)
