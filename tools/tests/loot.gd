@@ -112,13 +112,18 @@ func _check_chests() -> void:
 	_rolls.clear()
 	_world.player_interact(a)
 	_check("opened for 25", [chest.used, a.gold], [true, 15.0])
-	_check("an item came out", _count(a.items), before + 1)
+	_check("an item flew out, nobody has it yet", [_count(a.items), _world.pickups.list.size()], [before, 1])
+	_world.player_interact(a)
+	_check("... it can't be taken in the air", _count(a.items), before)
+	_take_landed(a)
+	_check("... and is taken once it lies there", [_count(a.items), _world.pickups.list.size()], [before + 1, 0])
 	_check("chest.roll saw the tier", _rolls.map(func(c: Dictionary) -> String: return c.tier), ["small"])
 	var forced := func(ctx: Dictionary) -> void: ctx.item = "blood_circuit"
 	Hooks.on("chest.roll", forced)
 	_object("chest_rare", Vector3(0.0, 0.0, -1.0))
 	a.gold = 100.0
 	_world.player_interact(a)
+	_take_landed(a)
 	_check("chest.roll can force the item", a.items.get("blood_circuit", 0) > 0, true)
 	Hooks.off("chest.roll", forced)
 	var cancel := func(ctx: Dictionary) -> void: ctx.cancel = true
@@ -127,7 +132,58 @@ func _check_chests() -> void:
 	_world.player_interact(a)
 	_check("object.use can cancel", shut.used, false)
 	Hooks.off("object.use", cancel)
+	_check_throw(a)
 	_remove_player(a)
+
+
+## Where items land, and that one from a chest is a new item, unlike a dropped one.
+func _check_throw(a: Player) -> void:
+	var sides := {}
+	var bad := 0
+	for i in 40:
+		_world.pickups.launch("armor_plate", Vector3.ZERO, a)
+		var at: Vector3 = _world.pickups.list.values()[-1].pos
+		sides[Vector2(signf(at.x), signf(at.z))] = true
+		if Vector2(at.x, at.z).length() > Pickups.THROW_FAR + 0.01 or absf(at.y) > Pickups.THROW_STEP:
+			bad += 1
+		_world.pickups.list.clear()
+	_check("items land near the chest", bad, 0)
+	_check("... on every side of it", sides.size(), 4)
+	for i in Pickups.MAX_COUNT:
+		_world.pickups.launch("armor_plate", Vector3.ZERO, a)
+	a.items["armor_plate"] = 1
+	_check("chests' items leave room for a player's drop", _drop(a, "armor_plate"), true)
+	_world.pickups.clear()
+	var picked: Array[String] = []
+	var on_picked := func(ctx: Dictionary) -> void: picked.append(ctx.item)
+	Hooks.on("item.picked", on_picked)
+	a.items.erase("vitality_gel")
+	a.recompute_stats()
+	a.hp = 40.0
+	_world.pickups.launch("vitality_gel", a.position + Vector3(0.0, 0.0, -1.0), a)
+	_take_landed(a)
+	Hooks.off("item.picked", on_picked)
+	_check("it is a new item: item.picked, and its health counts", [picked, a.hp], [["vitality_gel"] as Array[String], 65.0])
+	_check_flight()
+
+
+## The picture of it: out of the chest, down on its spot, turning.
+func _check_flight() -> void:
+	var view := PickupView.new()
+	view.setup(_world, Content.items["armor_plate"])
+	add_child(view)
+	view.position = Vector3(2.0, 0.0, 1.0)
+	view.fly(Vector3.ZERO)
+	view._process(Pickups.LAUNCH_DELAY * 0.5)
+	_check("not seen before the lid opens", view.visible, false)
+	view._process(Pickups.LAUNCH_DELAY * 0.5 + Pickups.FLIGHT * 0.5)
+	_check("halfway it is up in the air", view.visible and view.position.y > 1.0 and absf(view.position.x - 1.0) < 0.05, true)
+	view._process(Pickups.FLIGHT)
+	_check("it ends on its spot", view.position, Vector3(2.0, 0.0, 1.0))
+	var turned := view._body.rotation.y
+	view._process(0.5)
+	_check("it turns slowly", view._body.rotation.y - turned, PickupView.TURN * 0.5, 0.001)
+	view.free()
 
 
 ## The pack is drawn first, by its own chance, then the card inside it by the rarities of the chest.
@@ -396,6 +452,11 @@ func _check_late_join() -> void:
 	host.player_interact(joined)
 	await _until(func() -> bool: return mirror.pickups.list.size() == 1)
 	_check("... and so does the take", mirror.pickups.list.size(), 1)
+	host.pickups.launch("power_cell", joined.position, joined)
+	await _until(func() -> bool: return mirror.pickups.list.size() == 2)
+	var thrown: Dictionary = mirror.pickups.list.values()[-1]
+	_check("a client sees what a chest threw out, not takeable yet",
+		[thrown.item, thrown.pos == host.pickups.list.values()[-1].pos, thrown.lands_at > mirror.run_time], ["power_cell", true, true])
 	Net.accepted_peers.erase(out.get_unique_id())
 	out.close()
 	peer.close()
@@ -448,6 +509,15 @@ func _object(kind: String, pos: Vector3) -> Dictionary:
 func _drop(p: Player, item_id: String) -> bool:
 	_world.run_time += 1.0
 	return _world.pickups.drop(p, item_id)
+
+
+## The item just thrown out lands, the player walks up to it and presses the key.
+func _take_landed(p: Player) -> void:
+	_world.run_time += Pickups.LAUNCH_DELAY + Pickups.FLIGHT + 0.01
+	var back := p.position
+	p.position = _world.pickups.list.values()[-1].pos
+	_world.player_interact(p)
+	p.position = back
 
 
 func _count(items: Dictionary) -> int:

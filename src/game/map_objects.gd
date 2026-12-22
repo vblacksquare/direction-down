@@ -149,7 +149,12 @@ func use(p: Player, object: Dictionary) -> void:
 	if not (ctx.rarities as Dictionary).is_empty():
 		item_id = _roll_item(def.roll_tier, ctx.rarities)
 		if item_id != "":
-			world.give_item(p, item_id)
+			var item: ItemDef = Content.items.get(item_id)
+			# A hidden item is never seen as a pickup: the player gets it at once.
+			if item == null or item.hidden:
+				world.give_item(p, item_id)
+			else:
+				world.pickups.launch(item_id, object.pos, p)
 	if def.on_use.is_valid():
 		def.on_use.call(world, p, object)
 	print("[server] %s used %s (gold %d, item %s)" % [p.player_name, def.id, ctx.gold, item_id if item_id else "-"])
