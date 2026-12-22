@@ -6,6 +6,8 @@ extends Node3D
 ## Server: owns all state (players, enemies, chests, run timer, difficulty) and sends a snapshot
 ## to every client 30 times a second. Clients send input, predict their own player and draw the rest.
 
+## Impacts drawn for one blow at most.
+const MAX_IMPACTS := 6
 const CHEST_TIERS := {
 	"small": {"cost_mult": 1.0, "weight": 70.0, "rarities": {"white": 80.0, "green": 18.0, "red": 2.0}},
 	"large": {"cost_mult": 2.0, "weight": 22.0, "rarities": {"green": 80.0, "red": 20.0}},
@@ -86,6 +88,9 @@ var _players_root: Node3D
 ## Server: [seconds left, Callable] run by after().
 var _delayed: Array = []
 var _fx_root: Node3D
+## Client: until when (Time.get_ticks_msec) the server's word on the player's own hits makes no sound: the
+## blade already made it when it landed (fx_melee).
+var _hits_heard_until := 0
 
 
 func _ready() -> void:
@@ -1006,7 +1011,10 @@ func _client_event(e: Array) -> void:
 				Fx.damage_number(_fx_root, e[1], e[2], e[3], e[5] < 0, e[6])
 			if e[6] != "dot":
 				if e[4] == me and e[5] >= 0:
-					Sfx.play("hit_crit" if e[3] > 0 else "hit")
+					if e[3] > 0:
+						Sfx.play("hit_crit")
+					elif Time.get_ticks_msec() >= _hits_heard_until:
+						Sfx.play("hit")
 				elif e.size() > 7 and e[7] == me and e[2] > 0.0:
 					Sfx.play("hurt")
 					if local_player:
@@ -1131,6 +1139,36 @@ func fx_aim_end(p: Player, reach: float) -> Vector3:
 func fx_shot(p: Player, reach: float) -> void:
 	if not is_bot:
 		Fx.tracer(_fx_root, PlayerMotor.aim_origin(p.position, p.yaw), fx_aim_end(p, reach))
+
+
+## Client: the local player's blade lands, before the server confirms: every enemy drawn within `reach` metres
+## and `half_angle` degrees flashes, is jolted along `dir` (the way the blade moves) and throws sparks.
+## Returns how many there were. Looks and sound only: the damage is the server's.
+func fx_melee(p: Player, reach: float, half_angle: float, dir: Vector3, power: float, sound: String) -> int:
+	if is_bot or enemy_view == null:
+		return 0
+	var origin := p.position + Vector3(0.0, 0.9, 0.0)
+	var hits := enemy_view.in_cone(origin, PlayerMotor.aim_dir(p.yaw, 0.0), reach, cos(deg_to_rad(half_angle)))
+	var shown := 0
+	for slot: int in hits:
+		var at: Vector3 = hits[slot]
+		var away := Vector3(at.x - origin.x, 0.0, at.z - origin.z).normalized()
+		enemy_view.jolt(slot, (away + dir).normalized(), power)
+		if Settings.values.hit_flash:
+			enemy_view.flash(slot)
+		if shown < MAX_IMPACTS:  # a crowd: a few show it for all
+			Fx.impact(_fx_root, at - away * 0.2, dir, power, _fx_roll())
+			shown += 1
+	if not hits.is_empty() and sound != "":
+		Sfx.play(sound)
+		_hits_heard_until = Time.get_ticks_msec() + 250
+	return hits.size()
+
+
+## Client: the ground shakes under a player's stamp.
+func fx_stamp(p: Player, radius: float) -> void:
+	if not is_bot and _fx_roll():
+		Fx.shockwave(_fx_root, p.visual.global_position - p.visual.global_basis.z * 0.5, radius)
 
 
 ## Client: a bolt from the player's hand to where its aim ends, drawn at once.

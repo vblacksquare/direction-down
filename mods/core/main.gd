@@ -11,15 +11,22 @@ const KNIFE_DAMAGE := 30.0
 const KNIFE_REACH := 2.6
 const KNIFE_ANGLE := 60.0
 const KNIFE_COOLDOWN := 0.45
-const SPEAR_DAMAGE := 15.0
+## A heavy weapon: slow blows that hit hard. The third of the combo hits harder still.
+const SPEAR_DAMAGE := 20.0
+const SPEAR_FINISHER := 1.5
 const SPEAR_REACH := 3.2
-const SPEAR_ANGLE := 35.0
+## The blade sweeps the whole front.
+const SPEAR_ANGLE := 60.0
 ## The light polearm attack's length (hero_anim swing_a, swing_b): one sweep each, left and right in turn.
-const SPEAR_COOLDOWN := 0.42
+const SPEAR_COOLDOWN := 0.6333
+## How hard a blow shoves what it hits, m/s (EnemyWorld.knock); the third one SPEAR_FINISHER times that.
+const SPEAR_KNOCK := 7.0
+## The next blow of a combo may come this long after the last could have, seconds.
+const COMBO_GRACE := 0.35
 ## The hero swings at a walk: this is how fast he may go for the length of a sweep.
 const SPEAR_MOVE_SPEED := 1.8
 ## Each enemy a thrust hits gives back this much mana: the polearm feeds the ghost arm.
-const SPEAR_HIT_MANA := 2.0
+const SPEAR_HIT_MANA := 3.0
 const BOLT_DAMAGE := 25.0
 const BOLT_RANGE := 80.0
 const BOLT_MANA := 8.0
@@ -66,6 +73,7 @@ func _register_sounds() -> void:
 	s.call("pistol_shot", n.call("weapons/pistol_shot", 4), {"volume_db": -4.0})
 	s.call("knife_swing", n.call("weapons/knife_swing", 2))
 	s.call("spear_swing", n.call("weapons/spear_swing", 2))
+	s.call("spear_hit", n.call("weapons/spear_hit", 3), {"max_voices": 3, "min_interval": 0.05, "priority": 1})
 	s.call("bolt_cast", n.call("weapons/bolt_cast", 3), {"volume_db": -3.0})
 	s.call("dash", n.call("weapons/dash", 2), {"volume_db": -3.0})
 	s.call("ability_denied", n.call("weapons/ability_denied", 1), {"min_interval": 0.25})
@@ -203,7 +211,7 @@ func _register_abilities() -> void:
 	# Weapons: abilities like any other, given by the characters' starting items.
 	api.ability({"id": "spear_thrust", "attack": true, "hold": true, "bind": "mouse_left",
 		"cooldown": SPEAR_COOLDOWN, "reach": SPEAR_REACH, "color": Color(0.95, 0.75, 0.3),
-		"use": _use_spear, "play": _play_polearm, "predict": _predict_spear, "sound": "spear_swing"})
+		"use": _use_spear, "play": _play_spear, "predict": _predict_spear, "sound": "spear_swing"})
 	api.ability({"id": "hand_bolt", "hold": true, "bind": "mouse_right", "mana_cost": BOLT_MANA,
 		"cooldown": BOLT_COOLDOWN, "reach": BOLT_RANGE, "color": Color(0.2, 0.95, 1.0),
 		"use": _use_bolt, "play": _play_bolt, "preview": "cast", "sound": "bolt_cast"})
@@ -212,7 +220,7 @@ func _register_abilities() -> void:
 		"use": _use_pistol, "play": _play_pistol, "preview": "", "sound": "pistol_shot"})
 	api.ability({"id": "knife_combo", "attack": true, "hold": true, "bind": "mouse_right",
 		"cooldown": KNIFE_COOLDOWN, "reach": KNIFE_REACH, "color": Color(0.2, 0.95, 1.0),
-		"use": _use_knives, "play": _play_polearm, "sound": "knife_swing"})
+		"use": _use_knives, "play": _play_knives, "predict": _predict_knives, "sound": "knife_swing"})
 	# The strafe: every character has it (skill_dash), each dash_accelerator adds a charge.
 	api.ability({"id": "dash", "mana_cost": 10.0, "cooldown": 3.0, "charges_per_extra_copy": 1, "bind": "Q",
 		"movement": true, "color": Color(0.2, 0.95, 1.0), "predict": _predict_dash, "sound": "dash"})
@@ -359,23 +367,38 @@ func _on_enemy_killed(ctx: Dictionary) -> void:
 # use: server only (damage). play: clients only (animation, effects), see AbilityDef.play.
 
 func _use_spear(world: World, caster: Dictionary, _stacks: int) -> void:
-	var p: Player = world.players.get(caster.id)
-	if p == null:
-		return
-	for i in world.melee_targets(p, SPEAR_REACH, SPEAR_ANGLE):
-		var hit := Combat.deal(world, caster, {"kind": "enemy", "id": i}, SPEAR_DAMAGE, "physical", 1.0,
-			{"melee": true, "spear": true})
-		if not hit.is_empty() and not hit.evaded:
-			world.restore_mana(caster, SPEAR_HIT_MANA)
+	_when_blade_lands(world, caster, SPEAR_COOLDOWN, func(p: Player, step: int) -> void:
+		var power := SPEAR_FINISHER if step == 2 else 1.0
+		var ahead := PlayerMotor.aim_dir(p.yaw, 0.0)
+		var push := (ahead + p.blow_side(step) * 0.7).normalized() * SPEAR_KNOCK * power
+		for i in world.melee_targets(p, SPEAR_REACH, SPEAR_ANGLE):
+			var hit := Combat.deal(world, caster, {"kind": "enemy", "id": i}, SPEAR_DAMAGE * power, "physical", 1.0,
+				{"melee": true, "spear": true})
+			if not hit.is_empty() and not hit.evaded:
+				world.restore_mana(caster, SPEAR_HIT_MANA)
+				world.enemies.knock(i, push))
 
 
 func _use_knives(world: World, caster: Dictionary, _stacks: int) -> void:
+	_when_blade_lands(world, caster, KNIFE_COOLDOWN, func(p: Player, _step: int) -> void:
+		for i in world.melee_targets(p, KNIFE_REACH, KNIFE_ANGLE):
+			Combat.deal(world, caster, {"kind": "enemy", "id": i}, KNIFE_DAMAGE, "physical", 1.0,
+				{"melee": true, "knife": true}))
+
+
+## Runs blow(player, combo step) at the moment the blade is seen to land, unless the player has died or been
+## stunned by then, or has dashed or slid out of the blow (his animation lets go of it too).
+func _when_blade_lands(world: World, caster: Dictionary, period: float, blow: Callable) -> void:
 	var p: Player = world.players.get(caster.id)
 	if p == null:
 		return
-	for i in world.melee_targets(p, KNIFE_REACH, KNIFE_ANGLE):
-		Combat.deal(world, caster, {"kind": "enemy", "id": i}, KNIFE_DAMAGE, "physical", 1.0,
-			{"melee": true, "knife": true})
+	var step := int(p.motor["combo"])
+	world.after(SwingLayer.hit_delay(step, period, p.attack_speed()), func() -> void:
+		if not is_instance_valid(p) or not p.alive or world.players.get(caster.id) != p:
+			return
+		if float(p.motor["stun_time"]) > 0.0 or float(p.motor["burst_time"]) > 0.0 or p.motor["slide_vel"] != Vector3.ZERO:
+			return
+		blow.call(p, step))
 
 
 ## Weapons are attacks (proc 1): they crit and trigger on-hit items, unlike ability damage.
@@ -401,8 +424,12 @@ func _use_bolt(world: World, caster: Dictionary, _stacks: int) -> void:
 			Combat.deal(world, caster, {"kind": "enemy", "id": hit.enemy}, BOLT_DAMAGE, "magical"))
 
 
-func _play_polearm(p: Player) -> void:
-	p.play_attack(false)
+func _play_spear(p: Player) -> void:
+	p.play_swing(SPEAR_COOLDOWN, SPEAR_REACH, SPEAR_ANGLE, "spear_hit")
+
+
+func _play_knives(p: Player) -> void:
+	p.play_swing(KNIFE_COOLDOWN, KNIFE_REACH, KNIFE_ANGLE, "hit")
 
 
 func _play_pistol(p: Player) -> void:
@@ -424,6 +451,11 @@ func _predict_dash(motor: Dictionary, frame: Array, _stats: Dictionary, _stacks:
 
 func _predict_spear(motor: Dictionary, _frame: Array, _stats: Dictionary, _stacks: int) -> void:
 	PlayerMotor.limit_speed(motor, SPEAR_MOVE_SPEED, SPEAR_COOLDOWN + 0.1)
+	PlayerMotor.next_blow(motor, 3, SPEAR_COOLDOWN + COMBO_GRACE)
+
+
+func _predict_knives(motor: Dictionary, _frame: Array, _stats: Dictionary, _stacks: int) -> void:
+	PlayerMotor.next_blow(motor, 3, KNIFE_COOLDOWN + COMBO_GRACE)
 
 
 

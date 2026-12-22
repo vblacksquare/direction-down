@@ -16,6 +16,9 @@ const MAX_INPUT_QUEUE := 10
 const STEP_LENGTH := 1.7
 ## Seconds in the air after which touching the ground plays a landing.
 const LAND_AIR_TIME := 0.35
+## The spring that brings the camera back after a kick, 1/s^2 and 1/s: over in about a third of a second.
+const KICK_STIFFNESS := 420.0
+const KICK_DAMPING := 22.0
 ## The camera turned away during a pause swings back behind the player in the last seconds of the countdown.
 const ORBIT_RETURN_TIME := 0.5
 
@@ -76,6 +79,11 @@ var _arm_shown := -1.0
 var camera: Camera3D
 ## Owning client: camera shake, 0..1. Damage taken adds to it; it fades out.
 var shake := 0.0
+## Owning client: the camera thrown off by the player's own blows, degrees (pitch, yaw, roll), on a spring.
+var _kick := Vector3.ZERO
+var _kick_speed := Vector3.ZERO
+## The combo blow under way: what play_swing was called with, for the moment it lands.
+var _blow: Dictionary = {}
 ## Owning client: how far the camera is turned away from the aim (yaw, pitch). Only a pause lets it.
 var orbit := Vector2.ZERO
 var _step_left := 0.0
@@ -260,7 +268,7 @@ func _count_crouch(frame: Array, delta: float) -> void:
 ## frame like cooldowns: the server sometimes runs two frames in one tick to catch up, and per tick the
 ## client would count more mana than the server and predict abilities the server then refuses.
 func _simulate(frame: Array, delta: float) -> Array[String]:
-	Abilities.recharge(ability_state, delta, _attack_speed())
+	Abilities.recharge(ability_state, delta, attack_speed())
 	var used := Abilities.activate(self, frame)
 	PlayerMotor.step(self, frame, stats, motor, delta, world.enemy_backs)
 	mana = minf(mana + float(stats["mana_regen"]) * delta, stats["max_mana"])
@@ -368,7 +376,7 @@ func armor_from_effects() -> float:
 
 
 ## Attack rate multiplier from the stat and status effects. Owning client: the same from its copy.
-func _attack_speed() -> float:
+func attack_speed() -> float:
 	var pct := float(stats.get("attack_speed_pct", 0.0))
 	for e in effects:
 		pct += Effects.defs()[e].attack_speed_pct * int(effects[e][1])
@@ -628,6 +636,19 @@ func _update_camera(delta: float) -> void:
 	var amount := shake * shake * 0.25 if Settings.values.camera_shake else 0.0
 	camera.h_offset = randf_range(-amount, amount)
 	camera.v_offset = randf_range(-amount, amount)
+	var left := minf(delta, 0.1)
+	while left > 0.0:  # small steps: the spring is stiff
+		var dt := minf(left, 1.0 / 120.0)
+		left -= dt
+		_kick_speed += (_kick * -KICK_STIFFNESS - _kick_speed * KICK_DAMPING) * dt
+		_kick += _kick_speed * dt
+	camera.rotation_degrees = _kick
+
+
+## Throws the camera off: degrees per second of pitch, yaw and roll; it swings back by itself.
+func kick_camera(speed: Vector3) -> void:
+	if is_local and Settings.values.camera_shake:
+		_kick_speed += speed
 
 
 ## Animates the model from how it moves. In a dash or a slide it faces where it is carried.
@@ -651,7 +672,43 @@ func _pose() -> void:
 ## Plays a polearm attack on the model.
 func play_attack(heavy: bool) -> void:
 	if animator:
-		animator.attack(heavy, _attack_speed())
+		animator.attack(heavy, attack_speed())
+
+
+## Plays the next blow of the polearm combo (PlayerMotor.next_blow counts it) and, on the owning client, makes
+## it felt when the blade lands: what it meets is jolted and sparks, the blade bites, the camera is thrown the
+## way it goes. period: the attack's cooldown; reach, half_angle: as in World.melee_targets; hit_sound: SoundDef
+## id. The server should deal the damage SwingLayer.hit_delay() seconds after the ability is used.
+func play_swing(period: float, reach: float, half_angle: float, hit_sound: String) -> void:
+	if animator == null:
+		return
+	_blow = {"step": int(motor["combo"]), "reach": reach, "angle": half_angle, "sound": hit_sound}
+	animator.attack(false, attack_speed(), _blow.step, period)
+
+
+## The way the blade of a combo blow moves in front of the player: right, left, right.
+func blow_side(step: int) -> Vector3:
+	return Basis(Vector3.UP, yaw) * (Vector3.LEFT if step == 1 else Vector3.RIGHT)
+
+
+func _on_struck() -> void:
+	if _blow.is_empty() or not alive:
+		return
+	var step: int = _blow.step
+	var finisher := step == 2
+	if finisher and bool(motor["grounded"]):
+		world.fx_stamp(self, 2.2)
+	if not is_local:
+		return
+	var way := -1.0 if step != 1 else 1.0  # yaw: + to the left
+	var power := 1.5 if finisher else 1.0
+	var hits := world.fx_melee(self, _blow.reach, _blow.angle, blow_side(step), power, _blow.sound)
+	# The weight of the swing itself pulls the view a little; meeting a body jars it.
+	kick_camera(Vector3(-8.0, 14.0 * way, 16.0 * way) * power)
+	if hits > 0:
+		animator.hold(0.11 if finisher else 0.065)
+		kick_camera(Vector3(-26.0, 22.0 * way, 30.0 * way) * power)
+		shake = maxf(shake, 0.55 if finisher else 0.35)
 
 
 ## Took a hit: the model's hurt clip, if it has one.
@@ -718,6 +775,7 @@ func _build_visual() -> void:
 		var anim := Models.animation_player(model)
 		if anim:
 			animator = PlayerAnimator.new(anim)
+			animator.struck.connect(_on_struck)
 	else:
 		_build_plain_body()
 	if not is_local:

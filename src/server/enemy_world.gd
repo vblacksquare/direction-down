@@ -62,6 +62,10 @@ const BODY_NEIGHBORS := 16
 const JUMP_CLEAR := 0.4
 const JUMP_COOLDOWN := 0.8
 const JUMP_SPEED := 2.5
+## An enemy up to this radius takes a shove in full (knock()).
+const KNOCK_RADIUS := 0.55
+const SHOVED_TIME := 0.3
+
 var world: World
 var defs: Array[EnemyDef] = []
 var type_of: Dictionary = {}  # def id -> type index (same order on server and clients)
@@ -93,6 +97,8 @@ var carrier := PackedInt32Array()
 var moved := PackedVector3Array()
 ## Seconds until a jumper may leap again.
 var jump_cd := PackedFloat32Array()
+## Seconds an enemy still slides from a shove (knock()): it keeps facing the way it did.
+var shoved := PackedFloat32Array()
 var stats: Array[Dictionary] = []
 var items: Array[Dictionary] = []
 ## Status effects. fx_mask has bit e set while effect e is active on the enemy; the per-effect
@@ -192,6 +198,7 @@ func spawn(def_id: String, at: Vector3, item_stacks: Dictionary, hp_mult: float)
 		carrier.append(-1)
 		moved.append(Vector3.ZERO)
 		jump_cd.append(0.0)
+		shoved.append(0.0)
 		stats.append({})
 		items.append({})
 		fx_mask.append(0)
@@ -239,6 +246,7 @@ func spawn(def_id: String, at: Vector3, item_stacks: Dictionary, hp_mult: float)
 	carrier[i] = -1
 	moved[i] = Vector3.ZERO
 	jump_cd[i] = 0.0
+	shoved[i] = 0.0
 	alive_count += 1
 	Hooks.emit("enemy.spawned", {"world": world, "enemy": i, "def_id": def_id, "items": item_stacks})
 	return i
@@ -370,6 +378,7 @@ func step(dt: float) -> void:
 			if not drop and (pressed or c >= 0 or p.y > ground + 0.05):
 				var heading := Vector3(desired.x, 0.0, desired.z).normalized()
 				_scan_bodies(i, def, p, np, heading, ground, c, max_top)
+		var faced := yaw[i]
 		if def.fly_height > 0.0:
 			_fly(i, def, p, np, hv, edt)
 			if facing != Vector3.ZERO:
@@ -378,6 +387,10 @@ func step(dt: float) -> void:
 			_climb(i, p, np, hv, speed[i] * fx_speed[i] * (0.0 if stunned else 1.0), edt, facing)
 		else:
 			_walk(i, def, p, np, hv, v, edt, facing, stunned)
+		if shoved[i] > 0.0:
+			shoved[i] -= edt
+			if facing == Vector3.ZERO:
+				yaw[i] = faced
 		moved[i] = pos[i] - start
 
 
@@ -911,6 +924,17 @@ func raycast(origin: Vector3, dir: Vector3, max_dist: float) -> Array:
 			best = i
 			best_t = t
 	return [] if best < 0 else [best, best_t]
+
+
+## Shoves an enemy (m/s): it slides about an eighth of that in metres before its own steering has it back.
+## Big bodies hardly budge, and what resists control resists this too.
+func knock(i: int, push: Vector3) -> void:
+	if alive[i] == 0:
+		return
+	var def := defs[etype[i]]
+	var light := minf(1.0, KNOCK_RADIUS / maxf(def.radius, 0.1))
+	shoved[i] = SHOVED_TIME
+	vel[i] += Vector3(push.x, 0.0, push.z) * light * light * (1.0 - clampf(def.control_resist / 100.0, 0.0, 1.0))
 
 
 func in_cone(origin: Vector3, forward: Vector3, reach: float, cos_half_angle: float) -> Array[int]:

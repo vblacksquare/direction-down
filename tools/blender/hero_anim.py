@@ -284,6 +284,11 @@ class Poser:
             q = (neutral_hand.inverted() @ hand_rot).to_quaternion()
             twist = 2 * math.atan2(q.y, q.w)
             twist = math.atan2(math.sin(twist), math.cos(twist))
+            # Counted on from the last frame: wrapping from 180 to -180 degrees would flip the forearm between two
+            # keys, and the polearm in the hand would loop over the hero's head on its way from one to the other.
+            last = self.prev.get("twist." + side, 0.0)
+            twist += 2 * math.pi * round((last - twist) / (2 * math.pi))
+            self.prev["twist." + side] = twist
             axis = (wrist - elbow).normalized()
             rot = Matrix.Rotation(twist * 0.5, 3, axis) @ rot
         else:
@@ -633,7 +638,7 @@ def keyed(keys, t, base):
 
 
 FLOW_ORIENTED = ("aim", "edge", "free.aim", "free.edge")
-FLOW_UNIT = ("free", "point.L", "point.R", "ghost.on", "brace.L", "release", "open.L", "open.R")
+FLOW_UNIT = ("free", "point.L", "point.R", "ghost.on", "brace.L", "release", "open.L", "open.R", "flat.L", "flat.R")
 
 
 def _hermite(v0, v1, m0, m1, u, h):
@@ -929,8 +934,8 @@ def fall(stance, t, length):
     return p
 
 
-SWING_TIME = 0.42  # one blow: the light attack's cooldown in the game (mods/core/main.gd)
-SWING_HIT = 0.14  # when the blade passes in front of the hero
+SWING_TIME = 19 / FPS  # one blow: the light attack's cooldown in the game (mods/core/main.gd)
+SWING_HIT = 7.5 / FPS  # when the blade crosses in front of the hero (SwingLayer.HITS in the game)
 TOSS_TIME = 0.36  # the polearm thrown back to the carry when the combo ends
 SWING_CHOKE = 0.5  # both hands at the very end of the handle: nothing of it is left behind them
 SWING_SLIDE = 0.2  # the hands close together there
@@ -969,44 +974,77 @@ def _flying(pose, lift=Vector(), pitch=0.0, roll=0.0):
     return {"free.grip": pose["grip"] + aim * pose["choke"] + lift, "free.aim": spun, "free.edge": edge}
 
 
+def _body(pose, stance, hip=(0.0, 0.0, 0.0), turn=0.0, heel=0.0, front=(0.0, 0.0), toe=0.0):
+    """`pose` with the hips and legs in it: the hips moved by `hip` and turned `turn` degrees to the left (the
+    spine makes up the rest, so the chest stays where the pose has it), the rear heel up by `heel` degrees with
+    the ball of the foot planted, the front foot moved by `front` (forward, up), its toes up by `toe` degrees."""
+    st = stance.stance
+    out = dict(pose)
+    out["hip"], out["hip_rot"] = Vector(hip), (0.0, turn, 0.0)
+    for name, share in (("spine", 0.4), ("chest", 0.6)):
+        lean, twist, tilt = out[name]
+        out[name] = (lean, twist - turn * share, tilt)
+    left, right = Vector(st["ankle.L"]), Vector(st["ankle.R"])
+    out["foot.L"] = (left + Vector((0.0, front[0], front[1])), toe, st["turn.L"])
+    if heel > 0.0:
+        planted = _ankle_on_ball(right.x, right.y + BALL.y, -heel)
+        out["foot.R"] = (planted, -heel, st["turn.R"])
+        out["flat.R"] = 1.0
+    return out
+
+
+# The first two blows swing a weight. The hips start, the chest follows and the blade comes last: it trails
+# behind the turning body, then whips past it, fastest as it crosses the front. Nothing stops it there: it
+# carries on round the hero, pulls the torso after it past the end of the blow and only then sinks back.
+# One smooth curve through the keys (flowing), so no speed is lost at a key.
+
 def swing_a(stance, t, length):
-    """The first blow: from low at the left, both hands at the end of the handle, a wide sweep round the
-    front and up to the right, then the polearm thrown, turned over in the air and caught low at the right."""
+    """The first blow: wound up low at the left, a level sweep round the front to the right. The weight runs on
+    behind the hero, where the blade is turned over in the hands as it falls, and lands low at the right."""
     m = -1.0  # the edge leads to the right
-    top = _sweep(-70.0, -135.0, 40.0, 0.40, 1.3, lean=12.0, moving=m)
-    catch = _low(-1, 1.0)  # turned over: the edge now leads to the left
-    ready = dict(catch, grip=catch["grip"] + Vector((0.0, 0.0, 0.25)))
-    # thrown up from the top of the sweep, turning over, and coming down into the hands (no jump at the catch)
-    mid = mix(dict(top, **_flying(top)), dict(ready, **_flying(ready)), 0.5)
-    flight = [(0.0, {}), (0.03, {"free": 1.0, **_flying(top, Vector((0.05, 0.1, 0.3)), 6.0, 120.0)}),
-              (0.07, {"free": 1.0, **_flying(mid, Vector((0.1, 0.2, 0.45)), -10.0, 270.0)}),
-              (0.11, {"free": 1.0, **_flying(catch, Vector((0.03, 0.05, 0.12)), -6.0, 380.0)})]
+
+    def at(frame, twist, heading, elev, reach, height, lean, hip=(0.0, 0.0, 0.0), turn=0.0, heel=0.0, roll=0.0,
+           slide=SWING_SLIDE, *flags):
+        pose = _sweep(twist, heading, elev, reach, height, lean=lean, slide=slide, moving=m, roll=roll)
+        return (frame / FPS, _body(pose, stance, hip, turn, heel), *flags)
+
     keys = [(0.0, _low(1, m)),
-            (0.07, _sweep(75.0, 155.0, -13.0, 0.32, 0.82, lean=6.0, slide=0.26, moving=m), "both"),
-            (0.105, _sweep(25.0, 60.0, -10.0, 0.52, 0.86, lean=16.0, moving=m), "in"),
-            (SWING_HIT, _sweep(0.0, -5.0, 6.0, 0.64, 0.98, lean=26.0, slide=0.04, moving=m), "line"),
-            (0.175, _sweep(-15.0, -25.0, 12.0, 0.62, 1.0, lean=29.0, slide=0.04, moving=m), "out"),
-            (0.22, _sweep(-55.0, -105.0, 32.0, 0.46, 1.22, lean=16.0, slide=0.15, moving=m), "both"),
-            (0.27, dict(top, **_flying(top)), "out")]
-    for dt, extra in flight[1:]:
-        keys.append((0.27 + dt + 0.01, dict(ready if dt < 0.1 else catch, **extra), "both"))
-    keys.append((SWING_TIME, dict(catch, **_flying(catch)), "both"))
-    return keyed(keys, t, neutral(stance))
+            at(3.5, 80.0, 164.0, -18.0, 0.30, 0.86, 10.0, (-0.05, -0.08, -0.05), 26.0),  # loaded
+            at(5.0, 72.0, 158.0, -17.5, 0.33, 0.86, 13.0, (-0.03, -0.02, -0.09), 10.0, 6.0),  # the hips go first
+            at(6.0, 46.0, 122.0, -14.0, 0.44, 0.88, 18.0, (0.0, 0.07, -0.11), -8.0, 16.0),
+            at(7.0, 14.0, 44.0, -4.0, 0.58, 0.95, 25.0, (0.03, 0.13, -0.12), -20.0, 24.0, slide=0.1),
+            at(8.0, -14.0, -36.0, 4.0, 0.62, 1.0, 29.0, (0.05, 0.15, -0.11), -28.0, 28.0, slide=0.06),
+            at(9.0, -42.0, -88.0, 14.0, 0.52, 1.06, 25.0, (0.06, 0.13, -0.09), -32.0, 28.0, 20.0, 0.12),
+            at(10.5, -72.0, -134.0, 20.0, 0.42, 1.12, 17.0, (0.07, 0.09, -0.05), -34.0, 24.0, 80.0),
+            at(12.5, -82.0, -160.0, 6.0, 0.36, 1.0, 14.0, (0.06, 0.04, -0.04), -30.0, 16.0, 150.0),  # its farthest
+            at(15.0, -70.0, -149.0, -16.0, 0.35, 0.77, 17.0, (0.04, 0.0, -0.09), -14.0, 6.0, 180.0),  # it lands
+            (length, _low(-1, 1.0))]
+    return flowing(keys, t, neutral(stance))
 
 
 def swing_b(stance, t, length):
-    """The blow back: from low at the right, the edge forward, a sweep up across the front to high at the
-    left; the end is held for the next blow (the polearm goes to the ghost hand) or the toss."""
+    """The blow back: wound up low at the right, the blade heaved up across the front to high at the left. Its
+    weight lifts the hero out of his crouch and draws him after it; the end is held for the next blow (the
+    polearm goes to the ghost hand) or the toss."""
     m = 1.0
+
+    def at(frame, twist, heading, elev, reach, height, lean, hip=(0.0, 0.0, 0.0), turn=0.0, heel=0.0,
+           slide=SWING_SLIDE):
+        pose = _sweep(twist, heading, elev, reach, height, lean=lean, slide=slide, moving=m)
+        return (frame / FPS, _body(pose, stance, hip, turn, heel))
+
     keys = [(0.0, _low(-1, m)),
-            (0.07, _sweep(-75.0, -155.0, -12.0, 0.32, 0.84, lean=6.0, slide=0.26, moving=m), "both"),
-            (0.105, _sweep(-30.0, -75.0, -6.0, 0.52, 0.95, lean=16.0, moving=m), "in"),
-            (SWING_HIT, _sweep(0.0, 8.0, 18.0, 0.64, 1.1, lean=24.0, slide=0.04, moving=m), "line"),
-            (0.175, _sweep(20.0, 30.0, 32.0, 0.62, 1.22, lean=26.0, slide=0.04, moving=m), "out"),
-            (0.22, _sweep(50.0, 90.0, 48.0, 0.46, 1.4, lean=14.0, slide=0.15, moving=m), "both"),
-            (0.27, _sweep(65.0, 125.0, 58.0, 0.40, 1.5, lean=10.0, moving=m), "out"),
-            (SWING_TIME, _sweep(68.0, 128.0, 60.0, 0.40, 1.5, lean=9.0, moving=m), "out")]
-    return keyed(keys, t, neutral(stance))
+            at(3.5, -80.0, -164.0, -15.5, 0.30, 0.80, 16.0, (0.06, -0.07, -0.11), -26.0),  # loaded, crouched under it
+            at(5.0, -72.0, -158.0, -15.0, 0.33, 0.80, 19.0, (0.05, -0.02, -0.13), -10.0, 4.0),
+            at(6.0, -46.0, -122.0, -12.0, 0.44, 0.86, 22.0, (0.03, 0.05, -0.12), 6.0, 12.0),
+            at(7.0, -14.0, -44.0, 4.0, 0.58, 1.0, 25.0, (0.0, 0.11, -0.09), 18.0, 20.0, 0.1),
+            at(8.0, 14.0, 34.0, 22.0, 0.62, 1.16, 22.0, (-0.03, 0.13, -0.05), 26.0, 26.0, 0.06),
+            at(9.0, 40.0, 82.0, 40.0, 0.52, 1.32, 14.0, (-0.04, 0.10, -0.01), 30.0, 28.0, 0.12),
+            at(10.5, 66.0, 122.0, 58.0, 0.42, 1.48, 6.0, (-0.05, 0.05, 0.01), 30.0, 24.0),
+            at(12.5, 80.0, 146.0, 62.0, 0.38, 1.54, 1.0, (-0.05, 0.0, 0.01), 26.0, 14.0),  # its farthest
+            at(15.5, 70.0, 132.0, 56.0, 0.39, 1.46, 11.0, (-0.03, -0.01, -0.05), 10.0, 4.0),  # the weight comes down
+            (length, _sweep(68.0, 128.0, 60.0, 0.40, 1.5, lean=9.0, moving=m))]
+    return flowing(keys, t, neutral(stance))
 
 
 SWING_C_TIME = 21 / FPS  # the third blow, 0.7 s: played at its own pace (SwingLayer does not speed it up)
@@ -1044,18 +1082,21 @@ def swing_c(stance, t, length):
     straight as when the bolt is thrown. Leaving the hands, turning to lie across (15 degrees to the right of
     square) and the sweep from the left to the right (about 110 degrees) all begin at once, in one movement.
     The weight is in the coil of the torso before the blow, the acceleration of the whole body into it over four
-    frames, the blade stopped as it lands, a hold, the way it is hauled back. The same hand brings it home to
-    the guard, where the right hand takes it up again. The left fist is braced at the hip."""
+    frames, the front foot raised in the wind-up and stamped down with it, the blade stopped as it lands, a hold,
+    the way it is hauled back. The same hand brings it home to the guard, where the right hand takes it up again.
+    The left fist is braced at the hip."""
     base = neutral(stance)
     start = _sweep(68.0, 128.0, 60.0, 0.40, 1.5, lean=9.0, moving=1.0)
 
-    def at(twist, lean, ghost, yaw, elev=0.0, roll=0.0, fist=FIST_HIP, point=1.0):
+    def at(twist, lean, ghost, yaw, elev=0.0, roll=0.0, fist=FIST_HIP, point=1.0, **legs):
         """The torso `twist` degrees to the left and leaning forward `lean`; the ghost hand (yaw, elevation,
-        metres from the shoulder) holding the polearm turned to `yaw`, `elev`."""
+        metres from the shoulder) holding the polearm turned to `yaw`, `elev`; the hips and legs as `legs` say
+        (see _body)."""
         body = _sweep(twist, 0.0, 0.0, 0.46, 1.25, lean=lean, slide=0.0, choke=0.0, moving=1.0)
         for k in ("grip", "aim", "edge"):  # the polearm in the hands stays where strike 2 left it until it flies
             body[k] = start[k]
         # free.grip: what the hand-over to the guard blends from
+        body = _body(body, stance, **legs)
         return dict(body, release=1.0, ghost=ghost, **{"ghost.on": 1.0, "point.R": 1.0, "free.grip": base["grip"]},
                     **_across(yaw, elev, roll), **_fist(*fist, point))
 
@@ -1068,15 +1109,24 @@ def swing_c(stance, t, length):
     # the blow, the blade fastest as it crosses the front and stopped a few frames later, held, and hauled home.
     # One smooth curve through the keys (flowing): the speeds carry over, nothing jerks or stops except where
     # it should.
-    launch = at(78.0, 2.0, (50.0, 6.0, far * 0.6), 105.0, 35.0, -90.0, point=0.6)
-    cocked = at(80.0, -4.0, (55.0, 4.0, far * 0.88), 75.0)  # across, 15 degrees short of square
-    held = at(84.0, -6.0, (56.0, 3.0, far * 0.92), 75.0)  # the top of the wind-up: still for two frames
-    swing1 = at(62.0, 8.0, (47.0, 2.0, far * 0.96), 60.0, fist=(-0.21, 0.10, 1.07))
-    swing2 = at(-27.0, 30.0, (-21.0, -1.0, far), -31.0, fist=FIST_HAULED)  # the blade at its fastest
-    land = at(-33.0, 31.0, (-28.0, -2.0, far), -36.0, fist=FIST_HAULED)  # stopped
-    recoil = at(-30.0, 31.0, (-28.0, -2.0, far - 0.04), -38.0, fist=FIST_HAULED)
-    stay = at(-30.0, 30.0, (-28.0, -2.0, far), -36.0, fist=FIST_HAULED)
-    pull = at(-12.0, 10.0, (-12.0, -10.0, 0.62), 30.0, 25.0, fist=FIST_READY)
+    launch = at(78.0, 2.0, (50.0, 6.0, far * 0.6), 105.0, 35.0, -90.0, point=0.6, hip=(-0.02, -0.04, -0.03),
+                turn=12.0)
+    cocked = at(80.0, -4.0, (55.0, 4.0, far * 0.88), 75.0, hip=(-0.03, -0.09, -0.05), turn=22.0,
+                front=(0.04, 0.12), toe=10.0)  # across, 15 degrees short of square
+    held = at(84.0, -6.0, (56.0, 3.0, far * 0.92), 75.0, hip=(-0.03, -0.10, -0.05), turn=24.0,
+              front=(0.08, 0.17), toe=14.0)  # the front foot up; the top of the wind-up: still for two frames
+    swing1 = at(62.0, 8.0, (47.0, 2.0, far * 0.96), 60.0, fist=(-0.21, 0.10, 1.07), hip=(-0.02, 0.03, -0.06),
+                turn=8.0, heel=10.0, front=(0.18, 0.09), toe=8.0)
+    swing2 = at(-27.0, 30.0, (-21.0, -1.0, far), -31.0, fist=FIST_HAULED, hip=(0.03, 0.17, -0.14),
+                turn=-16.0, heel=26.0, front=(0.22, 0.0))  # the blade at its fastest
+    land = at(-33.0, 31.0, (-28.0, -2.0, far), -36.0, fist=FIST_HAULED, hip=(0.03, 0.20, -0.18),
+              turn=-18.0, heel=30.0, front=(0.22, 0.0))  # stopped, the foot stamped down with it
+    recoil = at(-30.0, 31.0, (-28.0, -2.0, far - 0.04), -38.0, fist=FIST_HAULED, hip=(0.03, 0.19, -0.15),
+                turn=-17.0, heel=29.0, front=(0.22, 0.0))
+    stay = at(-30.0, 30.0, (-28.0, -2.0, far), -36.0, fist=FIST_HAULED, hip=(0.03, 0.18, -0.15), turn=-17.0,
+              heel=28.0, front=(0.22, 0.0))
+    pull = at(-12.0, 10.0, (-12.0, -10.0, 0.62), 30.0, 25.0, fist=FIST_READY, hip=(0.01, 0.06, -0.05), turn=-5.0,
+              heel=8.0, front=(0.11, 0.05))
     home = {**_fist(*FIST_READY, 0.0), "release": 0.35, "free": 1.0, "free.grip": base["grip"],
             "free.aim": base["aim"], "free.edge": base["edge"]}
     # brace.L is on from the first key: the solver switches the left fist to riding the chest at 0.5, so a blend

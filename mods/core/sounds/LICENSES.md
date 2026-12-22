@@ -4,7 +4,7 @@ Every sound here is CC0 (public domain, no credit required) or made from CC0 sou
 
 - Kenney (www.kenney.nl), packs *Impact Sounds*, *Sci-Fi Sounds*, *Digital Audio*, *Interface Sounds*,
   *RPG Audio*, *Music Jingles*, licence CC0 1.0 (https://creativecommons.org/publicdomain/zero/1.0/).
-- Generated noise (ffmpeg `anoisesrc`), own work, CC0.
+- Generated noise and tones (ffmpeg `anoisesrc`, `aevalsrc`), own work, CC0.
 
 All files were converted to mono 16-bit 44.1 kHz WAV, trailing silence trimmed and peak-normalised.
 "Processing" names anything beyond that (pitch shift, echo, trim, mix of two sounds).
@@ -17,8 +17,11 @@ All files were converted to mono 16-bit 44.1 kHz WAV, trailing silence trimmed a
 | `weapons/pistol_shot_04.wav` | sci-fi-sounds/laserSmall_003.ogg | — |
 | `weapons/knife_swing_01.wav` | rpg-audio/knifeSlice.ogg | — |
 | `weapons/knife_swing_02.wav` | rpg-audio/knifeSlice2.ogg | — |
-| `weapons/spear_swing_01.wav` | rpg-audio/knifeSlice.ogg | aresample=44100,asetrate=34398,aresample=44100 |
-| `weapons/spear_swing_02.wav` | rpg-audio/knifeSlice2.ogg | aresample=44100,asetrate=32634,aresample=44100 |
+| `weapons/spear_swing_01.wav` | noise + rpg-audio/knifeSlice.ogg | pink noise, band-pass 520 Hz, swelling to 0.235 s (the blade's hit); the slice pitched down, delayed 0.17 s; mix |
+| `weapons/spear_swing_02.wav` | noise + rpg-audio/knifeSlice2.ogg | pink noise, band-pass 430 Hz, swelling to 0.235 s (the blade's hit); the slice pitched down, delayed 0.17 s; mix |
+| `weapons/spear_hit_01.wav` | sine sweep 105 to 42 Hz + noise + hits/hit_01.wav + hits/hit_crit_01.wav | the two hits pitched down (asetrate 30000, 36000), mix |
+| `weapons/spear_hit_02.wav` | sine sweep 92 to 42 Hz + noise + hits/hit_02.wav + hits/hit_crit_02.wav | the two hits pitched down (asetrate 30000, 36000), mix |
+| `weapons/spear_hit_03.wav` | sine sweep 118 to 42 Hz + noise + hits/hit_03.wav + hits/hit_crit_03.wav | the two hits pitched down (asetrate 30000, 36000), mix |
 | `weapons/bolt_cast_01.wav` | digital-audio/phaseJump1.ogg | aecho=0.8:0.5:70\|140:0.35\|0.2 |
 | `weapons/bolt_cast_02.wav` | digital-audio/phaseJump2.ogg | aecho=0.8:0.5:70\|140:0.35\|0.2 |
 | `weapons/bolt_cast_03.wav` | digital-audio/phaseJump4.ogg | aecho=0.8:0.5:70\|140:0.35\|0.2 |

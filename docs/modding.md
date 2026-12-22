@@ -404,6 +404,15 @@ api.item({"id": "axe", "ability": "axe_swing", "chest_allowed": false, "enemy_al
 api.character({"id": "berserker", "items": {"axe": 1, "armor_plate": 2}})
 ```
 
+A weapon swung with the hero's polearm combo gets its weight from three calls (the spear in `mods/core/main.gd`
+is the full example):
+
+- `predict`: `PlayerMotor.next_blow(motor, 3, window)` counts the blows; `motor["combo"]` is 0, 1 or 2.
+- `play`: `p.play_swing(cooldown, reach, half_angle, "hit_sound_id")` plays that blow. When the blade lands, the
+  owner sees it bite: what it meets is jolted and sparks, the swing holds for a moment, the camera is thrown.
+- `use`: deal the damage in `world.after(SwingLayer.hit_delay(step, cooldown, p.attack_speed()), ...)`, the moment
+  the blade is seen to land, not at the click. `world.enemies.knock(slot, push)` shoves an enemy (m/s).
+
 Texts: `CHARACTER_<ID>_NAME`, `CHARACTER_<ID>_DESC`. The character selection shows them with the starting items
 (hidden ones left out). Optional `color` on the character tints its card, pedestal and backlight there; `preview`
 on an ability says what its "show" button makes the hero do: `"attack"` (the default for an attack), `"heavy"`,

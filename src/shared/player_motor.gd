@@ -36,7 +36,8 @@ const CARRY_DRAG := 3.0
 ## An enemy's back this much higher than the feet is walked onto; a higher one takes a jump.
 const BACK_STEP := 0.3
 
-const _TIMERS := ["stun_time", "slow_time", "burst_time", "invuln_time", "coyote_time", "jump_buffer", "cap_time"]
+const _TIMERS := ["stun_time", "slow_time", "burst_time", "invuln_time", "coyote_time", "jump_buffer", "cap_time",
+	"combo_time"]
 
 
 ## Fresh movement state. Everything movement depends on besides position, velocity and stats lives
@@ -49,6 +50,8 @@ static func new_state() -> Dictionary:
 		"slow_mult": 1.0, "slow_time": 0.0,
 		"burst_time": 0.0, "burst_vel": Vector3.ZERO, "burst_hover": false, "burst_wait": 0.0,
 		"invuln_time": 0.0, "cap_speed": 0.0, "cap_time": 0.0,
+		# Which blow of a weapon's combo was the last, and how long the next one still follows on it.
+		"combo": 0, "combo_time": 0.0,
 		# Horizontal velocity of the slide under way, zero when not sliding; carry: in the air with a
 		# slide's speed (a jump out of it, or off a ledge).
 		"slide_vel": Vector3.ZERO, "carry": false,
@@ -59,7 +62,7 @@ static func new_state() -> Dictionary:
 
 const _REPLICATED := ["grounded", "air_jumps", "coyote_time", "jump_buffer", "stun_time", "slow_mult",
 	"slow_time", "burst_time", "burst_vel", "burst_hover", "burst_wait", "invuln_time", "cap_speed", "cap_time",
-	"slide_vel", "carry", "crouching"]
+	"slide_vel", "carry", "crouching", "combo", "combo_time"]
 
 
 static func pack_state(state: Dictionary) -> Array:
@@ -76,6 +79,13 @@ static func unpack_state(state: Dictionary, packed: Array) -> void:
 static func limit_speed(state: Dictionary, speed: float, time: float) -> void:
 	state["cap_speed"] = speed
 	state["cap_time"] = time
+
+
+## Counts a weapon's combo: "combo" becomes the number of this blow (0 to `blows` - 1), starting over when the
+## last one was more than `window` seconds ago. For AbilityDef.predict.
+static func next_blow(state: Dictionary, blows: int, window: float) -> void:
+	state["combo"] = (int(state["combo"]) + 1) % blows if float(state["combo_time"]) > 0.0 else 0
+	state["combo_time"] = window
 
 
 ## Forced horizontal movement at `speed` for `time` seconds (dash, slide...); `hover` also

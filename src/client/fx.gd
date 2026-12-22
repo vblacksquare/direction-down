@@ -170,6 +170,81 @@ static func arcs(parent: Node3D, from: Vector3, targets: Array) -> void:
 	parent.get_tree().create_timer(0.15).timeout.connect(mi.queue_free)
 
 
+## A heavy blade meeting a body: a white streak along the cut and sparks thrown on past it. dir: the way the
+## blade moves; power 1 is an ordinary blow.
+static func impact(parent: Node3D, pos: Vector3, dir: Vector3, power: float, sparks: bool = true) -> void:
+	var cut := MeshInstance3D.new()
+	var streak := SphereMesh.new()
+	streak.radius = 0.5
+	streak.height = 1.0
+	streak.radial_segments = 8
+	streak.rings = 4
+	cut.mesh = streak
+	cut.material_override = Palette.unshaded(Color(0.9, 0.98, 1.0))
+	cut.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	parent.add_child(cut)
+	# Its long axis (X) along the cut, tipped a little, never twice the same.
+	var along := (dir + Vector3(0.0, randf_range(-0.25, 0.35), 0.0)).normalized()
+	var side := along.cross(Vector3.UP).normalized()
+	cut.basis = Basis(along, side.cross(along), side) * Basis.from_scale(Vector3(1.9, 0.16, 0.16) * power)
+	cut.position = pos
+	var tw := cut.create_tween()
+	tw.tween_interval(0.04)
+	tw.tween_property(cut, "scale", Vector3(2.6 * power, 0.005, 0.005), 0.12).set_ease(Tween.EASE_IN)
+	tw.tween_callback(cut.queue_free)
+	if not sparks:
+		return
+	var p := CPUParticles3D.new()
+	p.emitting = false
+	p.one_shot = true
+	p.explosiveness = 1.0
+	p.amount = roundi(12 * power)
+	p.lifetime = 0.35
+	var shard := BoxMesh.new()
+	shard.size = Vector3(0.025, 0.22, 0.025)
+	shard.material = Palette.unshaded(Color(0.6, 0.9, 1.0))
+	p.mesh = shard
+	p.particle_flag_align_y = true
+	p.direction = (dir + Vector3(0.0, 0.45, 0.0)).normalized()
+	p.spread = 38.0
+	p.initial_velocity_min = 5.0 * power
+	p.initial_velocity_max = 12.0 * power
+	p.damping_min = 12.0
+	p.damping_max = 20.0
+	p.gravity = Vector3(0.0, -14.0, 0.0)
+	var shrink := Curve.new()
+	shrink.add_point(Vector2(0.0, 1.0))
+	shrink.add_point(Vector2(1.0, 0.0))
+	p.scale_amount_curve = shrink
+	p.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	parent.add_child(p)
+	p.position = pos
+	p.finished.connect(p.queue_free)
+	p.emitting = true
+
+
+## The ground answering a stamp: a low ring running out from pos.
+static func shockwave(parent: Node3D, pos: Vector3, radius: float) -> void:
+	var mi := MeshInstance3D.new()
+	var ring := TorusMesh.new()
+	ring.inner_radius = 0.94
+	ring.outer_radius = 1.0
+	mi.mesh = ring
+	var material := StandardMaterial3D.new()
+	material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	material.albedo_color = Color(0.7, 0.92, 1.0, 0.5)
+	mi.material_override = material
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	parent.add_child(mi)
+	mi.position = pos + Vector3(0.0, 0.05, 0.0)
+	mi.scale = Vector3(0.3, 0.3, 0.3)
+	var tw := mi.create_tween().set_parallel().set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_CUBIC)
+	tw.tween_property(mi, "scale", Vector3(radius, 0.3, radius), 0.32)
+	tw.tween_property(material, "albedo_color:a", 0.0, 0.32)
+	tw.chain().tween_callback(mi.queue_free)
+
+
 ## Expanding ring where an ability was used.
 static func ability(parent: Node3D, pos: Vector3, color: Color) -> void:
 	var mi := MeshInstance3D.new()
