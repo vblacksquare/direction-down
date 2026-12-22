@@ -160,14 +160,14 @@ func restore_state(state: Dictionary) -> void:
 	motor = state.motor.duplicate()
 	barrier = state.barrier.duplicate()
 	barrier_time = state.barrier_time.duplicate()
-	last_frame = [0, 0.0, 0.0, yaw, pitch, 0]
+	last_frame = [0, 0.0, 0.0, yaw, pitch, 0, []]
 
 
 ## While paused: input that arrives is dropped (and acknowledged), and nothing is held down on resume.
 func discard_input() -> void:
 	input_queue.clear()
 	last_processed_seq = last_received_seq
-	last_frame = [last_processed_seq, 0.0, 0.0, yaw, pitch, 0]
+	last_frame = [last_processed_seq, 0.0, 0.0, yaw, pitch, 0, []]
 
 
 func receive_input(frames: Array) -> void:
