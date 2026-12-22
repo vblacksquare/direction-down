@@ -297,7 +297,7 @@ func _register_characters() -> void:
 func _register_map_objects() -> void:
 	api.map_object_group({"id": "chest", "count": 36})
 	var chest := {"group": "chest", "placement": "mixed", "high_share": 0.35, "model": "models/chest.glb",
-		"mark": "chest", "sound": "chest_open", "color": Color(0.28, 0.285, 0.29), "trim": Color(0.43, 0.435, 0.43)}
+		"mark": "chest", "sound": "chest_open", "body_size": Vector3(1.3, 1.05, 0.9), "color": Color(0.28, 0.285, 0.29), "trim": Color(0.43, 0.435, 0.43)}
 	api.map_object(_with(chest, {"id": "chest_small", "roll_tier": "small", "weight": 70.0, "cost": 25.0,
 		"rarity": "white", "rarities": {"white": 80.0, "green": 18.0, "red": 2.0}}))
 	api.map_object(_with(chest, {"id": "chest_large", "roll_tier": "large", "weight": 22.0, "cost": 50.0,
@@ -305,9 +305,10 @@ func _register_map_objects() -> void:
 	api.map_object(_with(chest, {"id": "chest_rare", "roll_tier": "rare", "weight": 8.0, "cost": 100.0,
 		"rarity": "red", "scale": 1.25, "color": Color(0.36, 0.13, 0.13), "trim": Color(0.44, 0.43, 0.38), "rarities": {"red": 100.0}}))
 	api.map_object({"id": "barrel", "count": 30, "gold": 6.0, "breakable": true, "hit_radius": 0.55,
-		"model": "models/barrel.glb", "color": Color(0.27, 0.285, 0.29), "trim": Color(0.42, 0.43, 0.42),
+		"body_size": Vector3(0.8, 1.05, 0.8), "model": "models/barrel.glb", "color": Color(0.27, 0.285, 0.29), "trim": Color(0.42, 0.43, 0.42),
 		"lid_turn": Vector3(6.0, 25.0, -15.0), "lid_move": Vector3(0.21, 0.07, 0.05), "sound": "barrel_break"})
-	api.map_object({"id": "crate", "count": 24, "gold": 9.0, "model": "models/crate.glb",
+	api.map_object({"id": "crate", "count": 24, "gold": 9.0, "body_size": Vector3(1.0, 0.85, 1.0),
+		"model": "models/crate.glb",
 		"color": Color(0.3, 0.29, 0.28), "trim": Color(0.43, 0.43, 0.42), "sound": "crate_break"})
 
 

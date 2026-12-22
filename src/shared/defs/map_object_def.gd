@@ -29,6 +29,9 @@ var breakable := false
 var hit_radius := 0.6
 ## Gone once used; otherwise it stays, open if its model has a lid, its glow switched off.
 var remove_on_use := false
+## The solid box players and shots run into, metres before `scale`, standing on the object's origin (used or not);
+## Vector3.ZERO for something to walk through. The same on server and clients: it never comes from the model.
+var body_size := Vector3(1.2, 0.7, 0.8)
 # --- Looks and sound (clients) ----------------------------------------------
 ## A .glb with "body" and "neon" surfaces (relative to the mod's folder); without one, a box.
 var model := ""
@@ -68,6 +71,7 @@ func _init(d: Dictionary = {}, p_mod_id: String = "") -> void:
 	breakable = bool(d.get("breakable", false))
 	hit_radius = float(d.get("hit_radius", 0.6))
 	remove_on_use = bool(d.get("remove_on_use", false))
+	body_size = d.get("body_size", body_size)
 	model = str(d.get("model", ""))
 	scale = float(d.get("scale", 1.0))
 	color = d.get("color", color)
