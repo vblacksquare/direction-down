@@ -90,6 +90,8 @@ static func new_state() -> Dictionary:
 		"hop_time": 0.0,
 		# Crouched on the ground this frame (see crouching()): the others' clients draw it, weapons stay quiet.
 		"crouching": false,
+		# The share of its speed a drawn weapon leaves (Abilities.move_mult). Set before every step, so never sent.
+		"aim_mult": 1.0,
 	}
 
 
@@ -188,6 +190,7 @@ static func step(body: CharacterBody3D, frame: Array, stats: Dictionary, state: 
 		speed *= SPRINT_MULT
 	if float(state["slow_time"]) > 0.0:
 		speed *= float(state["slow_mult"])
+	speed *= float(state.get("aim_mult", 1.0))
 	if float(state["cap_time"]) > 0.0:
 		speed = minf(speed, float(state["cap_speed"]))
 	speed *= fog_share(body.position, aim, map_half, fog_depth)

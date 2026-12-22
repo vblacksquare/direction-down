@@ -26,7 +26,7 @@ are unverified for everything here.
 | Requirement | Status | Proof |
 |---|---|---|
 | One level with a finale: combat, enemies, items, difficulty over time, boss | done † | `t/boss`, `tools/tests/smoke.sh` |
-| Death and revival | partly † | death, spectating and `world.revive_player` (`t/revive`); **the base game has no way to revive anybody** (only mods and `--test-revive-after`) |
+| Death and revival | done † | death, spectating; a teammate revives by holding the interact key at the body (`src/server/revival.gd`, `t/revive`) |
 | Co-op: dedicated server plus clients | done | `smoke.sh`, `t/lobby_net` |
 | `mods/`, hooks, load order, base game as a built-in mod | done | `src/autoload/mods.gd`, `t/modding` |
 | One example mod adding an item | done | `mods_src/example_shock`, `tools/test_mod_download.sh` |
@@ -50,8 +50,8 @@ are unverified for everything here.
 
 | Requirement | Status | Proof |
 |---|---|---|
-| Cyborg with pistol and knives as the starting character | changed | the spearman starts; the cyborg is the second choice |
-| Knife kills restore mana | done | `_on_enemy_killed`, `KNIFE_KILL_MANA` (cyborg) |
+| Cyborg with pistol and knives as the starting character | changed | the spearman starts; the cyborg (now shotgun and heat ray) and the archer are the other choices |
+| Knife kills restore mana | done | `_on_enemy_killed`, `KNIFE_KILL_MANA`; no character starts with the knives any more |
 | Sprint, dash, slide and extra jumps only from items | changed | sprint, slide, dash and jump are innate (`skill_*` items) |
 
 ## 7. Combat and movement

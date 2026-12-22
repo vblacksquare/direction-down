@@ -24,6 +24,10 @@ const KICK_STIFFNESS := 420.0
 const KICK_DAMPING := 22.0
 ## The camera turned away during a pause swings back behind the player in the last seconds of the countdown.
 const ORBIT_RETURN_TIME := 0.5
+## The name over a teammate's head; a dead hero laid on its back: how high the body and the name over it are, metres.
+const TAG_HEIGHT := 2.2
+const LYING_HEIGHT := 0.25
+const LYING_TAG_HEIGHT := 0.9
 
 var peer_id := 0
 var player_name := ""
@@ -39,13 +43,19 @@ var gold := 0.0
 var alive := true
 ## Not alive because it joined a run under way (Spectators): there is no body.
 var waiting := false
+## While dead: how far a teammate has come with reviving it, 0 to 1 (Revival).
+var revive_progress := 0.0
 ## Server: peer id of the player this spectator watches (0: not said yet).
 var watching := 0
 var yaw := 0.0
 var pitch := 0.0
 var motor := PlayerMotor.new_state()
-## Ability id -> [charges, recharge time left, max charges]. See Abilities.
+## Ability id -> [charges, recharge time left, max charges], of a weapon two more (WeaponDef). See Abilities.
 var ability_state: Dictionary = {}
+## Ability id -> how far its bow was drawn for the last shot, 0 to 1.
+var drawn: Dictionary = {}
+## Server: what this player's beam is on: World.encode_ref of the body, pulses on it so far, World.run_time of the last.
+var beam_target: Array = [0, 0, -1.0]
 ## Status effects, effect index -> [time left, stacks, power, source code]. Owning client: a copy.
 var effects: Dictionary = {}
 ## Barrier left per Barriers.TYPES entry (clients get the amounts), and seconds until each runs out.
@@ -81,9 +91,19 @@ var snaps: Array = []
 var visual: Node3D
 ## Plays the model's animations (client only; null without the model).
 var animator: PlayerAnimator
+## Client: how the body carries itself, for PlayerAnimator.update(): "" or, set by a mod, "fly" (in the air it takes
+## off, climbs, sinks and hovers instead of jumping and falling). Looks only.
+var stance := ""
+var _air_jumps_shown := 0
+## Client: he is about to come into being (arrive()), and for how long he has been.
+var _arriving := false
+var _arriving_for := 0.0
+## A dead body keeps the way it faced when the player died.
+var _lying := false
+var _lies_facing := Basis.IDENTITY
 ## The sign of invulnerability round the hero (client only).
 var _ward: SlideWard
-var camera_rig: SpringArm3D
+var camera_rig: CameraArm
 ## The name and health over a teammate's head.
 var _tag: Label3D
 var _skeleton: Skeleton3D
@@ -200,6 +220,7 @@ func restore_state(state: Dictionary) -> void:
 ## While paused: input that arrives is dropped (and acknowledged), and nothing is held down on resume.
 func discard_input() -> void:
 	input_queue.clear()
+	Abilities.let_down(ability_state)
 	last_processed_seq = last_received_seq
 	last_frame = [last_processed_seq, 0.0, 0.0, yaw, pitch, 0, [], 0]
 
@@ -249,8 +270,23 @@ func server_tick(delta: float) -> void:
 		var frame := _next_frame()
 		if alive:
 			_apply_frame(frame, delta)
+	if not alive and not waiting and not bool(motor["grounded"]):
+		_fall(delta)
 	if alive:
 		hp = minf(hp + float(stats["health_regen"]) * delta, stats["max_health"])
+
+
+## A body killed in the air comes down, or nobody could reach it to revive it.
+func _fall(delta: float) -> void:
+	PlayerMotor.step(self, [0, 0.0, 0.0, yaw, pitch, 0, [], 0], stats, motor, delta, Callable(),
+		world.level.map_half, world.level.fog_depth())
+	if bool(motor["grounded"]):
+		velocity = Vector3.ZERO
+
+
+## Server: the interact key is down and the player is able to do something with it.
+func holds_interact() -> bool:
+	return alive and int(last_frame[5]) & NetConst.BTN_INTERACT_HELD != 0 and float(motor["stun_time"]) <= 0.0
 
 
 ## On the end screen input only moves the body: what was under way when the run ended plays out the way the
@@ -274,7 +310,7 @@ func _next_frame() -> Array:
 			last_frame[NetConst.F_VIEW] += 1
 		var repeat: Array = last_frame.duplicate()
 		repeat[5] = int(repeat[5]) & ~NetConst.EDGE_BITS
-		repeat[NetConst.F_ABILITIES] = []
+		repeat[NetConst.F_ABILITIES] = Abilities.kept(repeat[NetConst.F_ABILITIES])
 		return repeat
 	var f: Array = input_queue.pop_front()
 	last_processed_seq = int(f[0])
@@ -322,6 +358,7 @@ func _count_crouch(frame: Array, delta: float) -> void:
 func _simulate(frame: Array, delta: float) -> Array[String]:
 	Abilities.recharge(ability_state, delta, attack_speed())
 	var used := Abilities.activate(self, frame)
+	motor["aim_mult"] = Abilities.move_mult(ability_state)
 	PlayerMotor.step(self, frame, stats, motor, delta, world.enemy_backs, world.level.map_half, world.level.fog_depth())
 	mana = minf(mana + float(stats["mana_regen"]) * delta, stats["max_mana"])
 	return used
@@ -330,12 +367,12 @@ func _simulate(frame: Array, delta: float) -> Array[String]:
 func snapshot() -> Array:
 	var abilities: Array = []
 	for id in ability_state:
-		abilities.append([Abilities.index_of(id), ability_state[id][0], ability_state[id][1], ability_state[id][2]])
+		abilities.append([Abilities.index_of(id)] + ability_state[id])
 	var fx: Array = []
 	for e in effects:
 		fx.append([e, effects[e][1], effects[e][0]])
 	return [peer_id, position, velocity, yaw, pitch, PlayerMotor.pack_state(motor), abilities,
-		last_processed_seq, hp, mana, gold, alive, fx, barrier, waiting, teleports]
+		last_processed_seq, hp, mana, gold, alive, fx, barrier, waiting, teleports, revive_progress]
 
 
 # --- Status effects (server) -------------------------------------------------
@@ -444,6 +481,7 @@ func on_snapshot(s: Array, now: float) -> void:
 	gold = s[10]
 	alive = s[11]
 	waiting = s[14]
+	revive_progress = s[16]
 	effects.clear()
 	for entry: Array in s[12]:
 		effects[entry[0]] = [entry[2], entry[1], 0.0, 0]
@@ -526,7 +564,7 @@ func _take_abilities(entries: Array) -> void:
 	var defs := Abilities.table()
 	ability_state.clear()
 	for entry: Array in entries:
-		ability_state[defs[entry[0]].id] = [entry[1], entry[2], entry[3]]
+		ability_state[defs[entry[0]].id] = entry.slice(1)
 
 
 ## Returns the abilities used.
@@ -562,10 +600,14 @@ func _sample_input(delta: float) -> Array:
 			buttons |= NetConst.BTN_CROUCH
 		if Input.is_action_just_pressed("interact"):
 			buttons |= NetConst.BTN_INTERACT
+		if Input.is_action_just_pressed("reload"):
+			buttons |= NetConst.BTN_RELOAD
+		if Input.is_action_pressed("interact"):
+			buttons |= NetConst.BTN_INTERACT_HELD
 		for id: String in ability_state:
 			var def: AbilityDef = Content.abilities[id]
 			var click := AbilityBinds.just_pressed(id)
-			if def.attack and click:
+			if def.attack and click and not (def.weapon and def.weapon.follows_button()):
 				_clicked[id] = CLICK_BUFFER
 			elif click and _refused(def):
 				Sfx.play("ability_denied")
@@ -600,7 +642,14 @@ func _bot_input(delta: float) -> Array:
 	var chest: Variant = world.bot_find_loot(self)
 	var target: Variant = world.bot_find_enemy(position)
 	var pressed: Array = []
-	if chest != null:
+	var fallen := world.bot_find_fallen(self)
+	if fallen:
+		b_yaw = PlayerMotor.yaw_to(position, fallen.position)
+		if Revival.in_reach(self, fallen):
+			buttons |= NetConst.BTN_INTERACT_HELD
+		else:
+			mv = Vector2(0.0, -1.0)
+	elif chest != null:
 		b_yaw = PlayerMotor.yaw_to(position, chest)
 		mv = Vector2(0.0, -1.0)
 		if position.distance_to(chest) < 2.5 and _bot_interact_cd <= 0.0:
@@ -615,7 +664,9 @@ func _bot_input(delta: float) -> Array:
 		var dist := position.distance_to(target)
 		for id: String in ability_state:
 			var def: AbilityDef = Content.abilities[id]
-			if def.reach > 0.0 and dist <= def.reach:
+			var full := def.weapon != null and def.weapon.charge_time > 0.0 \
+				and float(ability_state[id][WeaponDef.GAUGE]) >= 1.0
+			if def.reach > 0.0 and dist <= def.reach and not full:  # a drawn bow is let go
 				pressed.append(Abilities.index_of(id))
 		mv = _bot_move * 0.6
 	else:
@@ -689,12 +740,18 @@ func _process(delta: float) -> void:
 	if world == null or world.is_server or visual == null:
 		return
 	if animator:
+		if _arriving and alive and _can_arrive(delta):
+			_arriving = false
+			animator.revive()
+			animator.appear()
+			if is_local:
+				Sfx.play("player_revived")
 		if alive:
 			animator.revive()
 		else:
 			animator.die()
-	# A dead hero stays on the ground only if its model has a death to play; one who joined late has no body.
-	visual.visible = alive or (not waiting and animator != null and animator.shows_death())
+	# The body stays for teammates to revive; one who joined late has none.
+	visual.visible = not _arriving if alive else not waiting
 	if _tag:
 		TeammateInfo.show_tag(_tag, self)
 	_show_mana_on_ghost()
@@ -705,26 +762,64 @@ func _process(delta: float) -> void:
 		_pose()
 		_sounds.advance(p, delta)
 		if camera_rig:
-			_return_orbit(delta)
+			var real_delta := MatchClock.real_delta(delta)
+			_return_orbit(real_delta)
 			var cam_yaw := yaw + orbit.x
 			var own := Transform3D(Basis.from_euler(Vector3(pitch + orbit.y, cam_yaw, 0.0)),
 				PlayerMotor.aim_origin(p, cam_yaw))
 			if world.spectator:
-				world.spectator.place(camera_rig, own, delta)
+				world.spectator.place(camera_rig, own, real_delta)
 			else:
 				camera_rig.global_transform = own
 			_update_camera(delta)
+			# While paused too: the camera can be turned then.
+			camera_rig.update(world.level.layout if world.level else null)
 	else:
 		_interpolate_remote()
 		_pose()
+	_lie(delta)
 
 
-## Field of view and shake from the settings.
+## Client: he enters the world, or a new run begins: he comes into being out of a cloud (PlayerAnimator.appear) as soon
+## as he is alive and known where.
+func arrive() -> void:
+	if animator:
+		_arriving = true
+		_arriving_for = 0.0
+
+
+## The first frames after loading are long ones: nobody would see it begin.
+func _can_arrive(delta: float) -> bool:
+	_arriving_for += delta
+	return (is_local or not snaps.is_empty()) and (delta < 0.1 or _arriving_for > 1.0)
+
+
+## A dead body lies the way it fell, wherever its owner looks now; the server says where, and brings one that died in
+## the air down to the ground. A model with no death to play is laid on its back. The tag comes down over the body.
+func _lie(delta: float) -> void:
+	var flat := not alive and not (animator != null and animator.shows_death())
+	if _tag:
+		var height := move_toward(_tag.position.length(), TAG_HEIGHT if alive else LYING_TAG_HEIGHT, delta * 1.5)
+		_tag.position = Vector3(0.0, 0.0, -height) if flat else Vector3(0.0, height, 0.0)
+	if alive or (not is_local and snaps.is_empty()):  # else it was not stood up this frame
+		_lying = false
+		return
+	if not _lying:
+		_lying = true
+		_lies_facing = visual.global_transform.basis
+	visual.global_transform.basis = _lies_facing
+	if flat:
+		visual.global_transform *= Transform3D(Basis(Vector3.RIGHT, PI * 0.5), Vector3(0.0, LYING_HEIGHT, 0.0))
+
+
+## Field of view, shake and the length of the camera's arm.
 func _update_camera(delta: float) -> void:
 	camera.fov = float(Settings.values.fov)
 	var followed := world.view_player() if _spectating() else self
 	var back := CAMERA_DISTANCE_SLIDE if followed.motor["slide_vel"] != Vector3.ZERO else CAMERA_DISTANCE
-	camera_rig.spring_length = lerpf(camera_rig.spring_length, back, 1.0 - exp(-CAMERA_FOLLOW * delta))
+	camera_rig.length = lerpf(camera_rig.length, back, 1.0 - exp(-CAMERA_FOLLOW * delta))
+	if delta <= 0.0:
+		return  # paused: a shake stands still too
 	shake = move_toward(shake, 0.0, delta * 2.5)
 	var amount := shake * shake * 0.25 if Settings.values.camera_shake else 0.0
 	camera.h_offset = randf_range(-amount, amount)
@@ -760,9 +855,20 @@ func _pose() -> void:
 		_ward.advance(get_process_delta_time(), alive and float(motor["invuln_time"]) > 0.0)
 	if animator:
 		var t := visual.global_transform
-		animator.set_empty(world.thrown_view != null and world.thrown_view.out(peer_id))
+		animator.set_empty(world.thrown_view != null and Abilities.hand_empty(ability_state))
+		animator.set_stock(world.thrown_view.stock(self) if world.thrown_view else -1)
+		animator.weak = _is_weak(animator.weak)
 		animator.update(get_process_delta_time(), t.origin, -t.basis.z, bool(motor["grounded"]), burst,
-			bool(motor.get("crouching", false)))
+			bool(motor.get("crouching", false)), "stunned" if float(motor["stun_time"]) > 0.0 else stance)
+		var air_jumps := int(motor["air_jumps"])
+		if air_jumps > _air_jumps_shown:
+			animator.air_jump()
+		_air_jumps_shown = air_jumps
+
+
+## Nearly dead: from the health the heartbeat starts at, until a little more than that is back.
+func _is_weak(was: bool) -> bool:
+	return alive and hp < float(stats.get("max_health", 100.0)) * (PlayerSounds.LOW_HEALTH + (0.05 if was else 0.0))
 
 
 ## Plays a polearm attack on the model.
@@ -782,10 +888,10 @@ func play_swing(period: float, reach: float, half_angle: float, hit_sound: Strin
 	animator.attack(false, attack_speed(), _blow.step, period)
 
 
-## Throws the weapon from the left hand (the animation only; it leaves the hand ThrowLayer.RELEASE seconds later).
-func play_throw() -> void:
+## Throws the weapon from the left hand (the animation only). throw_time: seconds until it leaves the hand.
+func play_throw(throw_time: float = ThrowLayer.RELEASE) -> void:
 	if animator:
-		animator.throw_weapon()
+		animator.throw_weapon(-1, throw_time)
 	kick_camera(Vector3(-8.0, -8.0, -6.0))
 
 
@@ -823,10 +929,10 @@ func _on_struck() -> void:
 		shake = maxf(shake, 0.55 if finisher else 0.35)
 
 
-## Took a hit: the model's hurt clip, if it has one.
-func play_hurt() -> void:
+## Took a hit of this much damage: the body is jolted, the harder the more of its health that is.
+func play_hurt(damage: float = INF) -> void:
 	if animator:
-		animator.hurt()
+		animator.hurt(clampf(0.5 + 3.0 * damage / maxf(float(stats.get("max_health", 100.0)), 1.0), 0.5, 1.25))
 
 
 ## Throws a bolt with the right hand (the animation only: animator.cast_released says when to spawn it).
@@ -840,10 +946,12 @@ func set_ghost_presence(presence: float) -> void:
 		Models.set_ghost_presence(visual, presence)
 
 
-## The ghostly parts of the body are as solid as the mana is full (in percent of max mana).
+## The ghostly parts of the body are as solid as the mana is full (in percent of max mana); they go out in death.
 func _show_mana_on_ghost() -> void:
 	var full := float(stats.get("max_mana", 0.0))
 	var presence := clampf(mana / full, 0.0, 1.0) if full > 0.0 else 0.0
+	if animator:
+		presence = animator.ghost_presence(presence)
 	if absf(presence - _ghost_shown) >= 0.005:
 		_ghost_shown = presence
 		set_ghost_presence(presence)
@@ -908,7 +1016,7 @@ func _build_visual() -> void:
 		label.outline_size = 7
 		label.outline_modulate = Color(0.01, 0.02, 0.06, 0.85)
 		label.modulate = Palette.PLAYER_NEON.lightened(0.4)
-		label.position.y = 2.2
+		label.position.y = TAG_HEIGHT
 		visual.add_child(label)
 
 
@@ -939,16 +1047,10 @@ func _build_plain_body() -> void:
 
 
 func _build_camera() -> void:
-	camera_rig = SpringArm3D.new()
-	camera_rig.top_level = true
-	camera_rig.spring_length = CAMERA_DISTANCE
-	camera_rig.collision_mask = 1
-	camera_rig.margin = 0.2
-	add_child(camera_rig)
-	camera_rig.add_excluded_object(get_rid())
 	camera = Camera3D.new()
 	camera.fov = 80.0
 	# Far enough for the vista beyond the world (kilometres); the haze hides the rest.
 	camera.far = Level.CAMERA_FAR
-	camera_rig.add_child(camera)
+	camera_rig = CameraArm.new(camera, CAMERA_DISTANCE, [get_rid()])
+	add_child(camera_rig)
 	camera.current = true

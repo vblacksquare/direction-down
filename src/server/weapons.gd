@@ -1,0 +1,110 @@
+class_name Weapons
+## Server: what an attack with a weapon of a class does (WeaponDef). Used for every ability with a `weapon` that has
+## no `use` of its own; a `use` of a mod can call these too.
+
+
+static func use(world: World, caster: Dictionary, def: AbilityDef) -> void:
+	match def.weapon.kind:
+		"throwing":
+			_throw(world, caster, def)
+		"shotgun":
+			_blast(world, caster, def)
+		"bow":
+			_loose(world, caster, def)
+		"beam":
+			_burn(world, caster, def)
+
+
+## It leaves the hand a moment after the click, aimed where the player looks then. A dash or a stun in between does
+## not stop it.
+static func _throw(world: World, caster: Dictionary, def: AbilityDef) -> void:
+	var p: Player = world.players.get(caster.id) if caster.kind == "player" else null
+	if p == null:
+		return
+	var w := def.weapon
+	world.after(w.throw_time / p.attack_speed(), func() -> void:
+		# Looked up again, not captured: the player may have left and its node be freed by then.
+		if world.ref_alive(caster):
+			world.thrown.launch(world.players[caster.id], def.id, w.projectile, func(body: Dictionary, dir: Vector3) -> Dictionary:
+				return hit(world, caster, def, body, w.damage, dir)))
+
+
+## All pellets go at once. Those that meet the same body are one hit: one number, one roll for a crit.
+static func _blast(world: World, caster: Dictionary, def: AbilityDef) -> void:
+	var w := def.weapon
+	world.counters.shots += 1
+	var aim := world.ref_aim(caster)
+	var ends: Array[Vector3] = []
+	var met: Dictionary = {}  # World.encode_ref -> [body, pellets]
+	for dir in cone(aim.dir, w.spread, w.pellets, world.rng.randf() * TAU):
+		var ray := world.shot_ray(caster, aim.origin, dir, w.reach)
+		ends.append(ray.position)
+		world.objects.strike_ray(world.players.get(caster.id) if caster.kind == "player" else null, aim.origin, ray.position)
+		if ray.body.kind != "none":
+			var key := world.encode_ref(ray.body)
+			if not met.has(key):
+				met[key] = [ray.body, 0]
+			met[key][1] += 1
+	world.push_event(["pellets", caster.id, aim.origin, ends])
+	for entry: Array in met.values():
+		var share := float(entry[1]) / w.pellets
+		hit(world, caster, def, entry[0], w.damage * entry[1], aim.dir, share)
+
+
+## Directions spread evenly over a cone, turned about its axis by `turn`: a shot is never all to one side.
+static func cone(dir: Vector3, half_angle: float, count: int, turn: float) -> Array[Vector3]:
+	var out: Array[Vector3] = []
+	var side := dir.cross(Vector3.UP if absf(dir.y) < 0.99 else Vector3.RIGHT).normalized()
+	var up := side.cross(dir)
+	for i in count:
+		var r := tan(deg_to_rad(half_angle)) * sqrt((i + 0.5) / count)
+		var a := turn + i * 2.399963  # the golden angle
+		out.append((dir + (side * cos(a) + up * sin(a)) * r).normalized())
+	return out
+
+
+static func _loose(world: World, caster: Dictionary, def: AbilityDef) -> void:
+	var w := def.weapon
+	var p: Player = world.players.get(caster.id) if caster.kind == "player" else null
+	var drawn := float(p.drawn.get(def.id, 1.0)) if p else 1.0
+	var power := w.power(drawn)
+	var aim := world.ref_aim(caster)
+	var arrow: ProjectileDef = Content.projectiles[w.projectile]
+	var target: Vector3 = world.shot_ray(caster, aim.origin, aim.dir, ThrownWeapons.AIM_RANGE).position
+	world.counters.shots += 1
+	world.projectiles.spawn(w.projectile, caster, aim.origin,
+		ThrownWeapons.launch_velocity(aim.origin, target, arrow, arrow.speed * power), w.damage * power,
+		{"pierce": w.pierce if drawn >= 1.0 else 0, "tags": {"source": def.id, "weapon": w.kind}})
+
+
+## One pulse of the beam.
+static func _burn(world: World, caster: Dictionary, def: AbilityDef) -> void:
+	var w := def.weapon
+	var aim := world.ref_aim(caster)
+	var ray := world.shot_ray(caster, aim.origin, aim.dir, w.reach)
+	var p: Player = world.players.get(caster.id) if caster.kind == "player" else null
+	world.objects.strike_ray(p, aim.origin, ray.position)
+	world.push_event(["beam", caster.id, Abilities.index_of(def.id), ray.position])
+	var pulses := 0
+	if p:
+		var target: int = world.encode_ref(ray.body) if ray.body.kind != "none" else 0
+		var gap := world.run_time - float(p.beam_target[2])
+		if target != 0 and target == p.beam_target[0] and gap <= w.interval / p.attack_speed() * 1.5 + 0.05:
+			pulses = int(p.beam_target[1]) + 1
+		p.beam_target = [target, pulses, world.run_time]
+	if ray.body.kind != "none":
+		hit(world, caster, def, ray.body, w.damage * w.ramp(pulses), aim.dir)
+
+
+## Deals a weapon's damage and what comes with it. push: the share of the weapon's knock. Returns Combat.deal's result.
+static func hit(world: World, caster: Dictionary, def: AbilityDef, body: Dictionary, amount: float, dir: Vector3,
+		push: float = 1.0) -> Dictionary:
+	var w := def.weapon
+	var res := Combat.deal(world, caster, body, amount, w.damage_type, w.proc, {"source": def.id, "weapon": w.kind})
+	if res.is_empty() or res.evaded:
+		return res
+	if w.knock > 0.0 and body.kind == "enemy" and not res.killed:
+		world.enemies.knock(body.id, dir * w.knock * push)
+	if w.on_hit.is_valid():
+		w.on_hit.call(world, caster, body, res)
+	return res

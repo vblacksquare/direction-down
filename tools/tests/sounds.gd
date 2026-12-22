@@ -61,6 +61,9 @@ func _named() -> Array:
 		for def: Variant in (group[0] as Dictionary).values():
 			for field: String in group[1]:
 				out.append(def.get(field))
+	for def: AbilityDef in Content.abilities.values():
+		if def.weapon:
+			out.append(def.weapon.loop_sound)
 	return out
 
 

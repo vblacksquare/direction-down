@@ -4,10 +4,12 @@ class_name TeammateInfo
 const DEAD_COLOR := Color(0.75, 0.72, 0.7)
 
 
-## "78 / 100", or that it is dead or only watching.
+## "78 / 100", or that it is dead, being revived or only watching.
 static func status(p: Player) -> String:
 	if p.alive:
 		return "%d / %d" % [ceili(p.hp), roundi(p.stats.get("max_health", 100.0))]
+	if p.revive_progress > 0.0:
+		return TranslationServer.translate("TEAM_REVIVING") % roundi(p.revive_progress * 100.0)
 	return TranslationServer.translate("TEAM_WATCHING" if p.waiting else "TEAM_DEAD")
 
 

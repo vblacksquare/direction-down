@@ -1,26 +1,29 @@
 class_name ThrowLayer
 extends SkeletonModifier3D
-## The hero without his polearm: throws it with the left hand, goes about with empty hands and catches it when it
-## comes back. Everything is laid over what the legs are doing, so he runs, jumps and turns through all of it.
+## The hero and his polearms: throws one with the left hand, goes about with empty hands, and takes the next one out of
+## the bundle at his waist (WeaponBundle). Everything is laid over what the legs are doing, so he runs, jumps and turns through all of it.
 ## Posed here, not in clips: each pose is where the upper arm and the forearm of either side point, in the chest's
 ## space, and how far the torso is turned. Time runs through advance(), driven by PlayerAnimator.
 ##
 ## While the hands are empty the polearm is shrunk to nothing inside the hips; the one in the air is ThrownView's.
-## weapon_pose() is where it would be, which is where the returning one flies to.
+## weapon_pose() is where it would be.
 
 ## The polearm leaves the hand.
 signal released
 
-## Seconds from the click to that moment; the server launches it then (mods/core/main.gd).
+## Seconds from the click to that moment in a throw at its own pace; the server launches it after
+## WeaponDef.throw_time, and the throw is sped up or slowed down to match.
 const RELEASE := 0.2
 const THROW_TIME := 0.52
 const THROW_IN := 0.13
 const THROW_OUT := 0.2
-## The hand goes up for the returning polearm this long before it is there.
-const CATCH_AT := 0.16
-const CATCH_TIME := 0.42
-const CATCH_IN := 0.12
-const CATCH_OUT := 0.22
+## Taking the next one, at its own pace (draw() fits it to WeaponDef.draw_time): the hand has it at GRAB.
+const DRAW_TIME := 0.62
+const GRAB := 0.25
+const DRAW_IN := 0.2
+const DRAW_OUT := 0.16
+## From the place in the bundle to the place in the hand, once it is taken.
+const TAKE := 0.08
 const CANCEL := 0.1  # a dash or slide takes the body
 ## How fast the arms come off the shaft and go back to it, seconds, and into the swing of another gait, 1/s.
 const EMPTY_FADE := 0.16
@@ -90,15 +93,24 @@ const THROWS := [
 			"pole": Vector3(0.0, -0.15, -1.0)},
 	},
 ]
-const REACHED := {"L": [Vector3(-0.45, -0.1, -0.85), Vector3(-0.15, 0.45, -0.9)],
-	"R": [Vector3(0.4, -0.9, 0.05), Vector3(0.0, -0.5, -0.85)], "twist": 6.0, "lean": 2.0,
-	"pole": Vector3(-0.1, 0.45, -0.9)}
-const GIVEN := {"L": [Vector3(-0.55, -0.6, -0.4), Vector3(-0.05, 0.3, -0.95)],
-	"R": [Vector3(0.4, -0.9, 0.1), Vector3(0.0, -0.5, -0.85)], "twist": 16.0, "lean": 0.0,
-	"pole": Vector3(-0.2, 0.5, -0.85)}
+## Taking the next one out of the bundle at the waist, the same for every character that throws. "reach": the left hand
+## goes to the weapon in the bundle, wherever that is; grip: 0 the polearm held with the thumb to the butt, 1 to the blade.
+const AT_WAIST := {"reach": true, "L": [Vector3(-0.35, -0.85, 0.35), Vector3(-0.05, -0.75, -0.6)],
+	"R": [Vector3(0.5, -0.8, 0.3), Vector3(-0.1, -0.35, -0.9)], "twist": 20.0, "lean": 8.0,
+	"pole": Vector3(-0.1, -0.4, 0.91), "grip": 0.0}
+const PULLED := {"L": [Vector3(-0.5, -0.45, -0.75), Vector3(-0.15, 0.3, -0.95)],
+	"R": [Vector3(0.55, -0.8, 0.25), Vector3(0.05, -0.4, -0.9)], "twist": -10.0, "lean": 5.0,
+	"pole": Vector3(-0.3, -0.25, 0.9), "grip": 0.0}
+## The end of it, by how the clip being played holds the polearm: ready in front, or at the side with the blade behind.
+const DRAWN_READY := {"L": [Vector3(-0.5, -0.65, -0.55), Vector3(0.2, 0.2, -0.95)],
+	"R": [Vector3(0.45, -0.85, 0.05), Vector3(0.0, -0.4, -0.9)], "twist": 4.0, "lean": 1.0,
+	"pole": Vector3(-0.92, 0.3, -0.2), "grip": 1.0}
+const DRAWN_CARRIED := {"L": [Vector3(-0.45, -0.85, -0.15), Vector3(-0.1, -0.4, -0.9)],
+	"R": [Vector3(0.45, -0.85, 0.05), Vector3(0.0, -0.4, -0.9)], "twist": 0.0, "lean": 3.0,
+	"pole": Vector3(-0.15, 0.0, 1.0), "grip": 0.0}
 ## [seconds, pose]: eased from one to the next. Of a throw the pose is a name in THROWS.
 const THROW_KEYS := [[0.0, "cocked"], [0.13, "cocked"], [RELEASE, "let_go"], [0.32, "followed"], [THROW_TIME, "followed"]]
-const CATCH_KEYS := [[0.0, REACHED], [CATCH_AT, REACHED], [0.24, GIVEN], [CATCH_TIME, GIVEN]]
+const DRAW_KEYS := [[0.0, AT_WAIST], [GRAB, AT_WAIST], [GRAB + 0.03, AT_WAIST], [0.4, PULLED], [DRAW_TIME, DRAWN_READY]]
 
 ## Empty hands by the clip the body plays: arm -> [swing (forward +), held out, elbow bend (degrees), how much of
 ## the swing and of the bend goes with the step]. An arm not named keeps the clip's own movement.
@@ -108,6 +120,8 @@ const GAITS := {
 	"run": {"L": [-4.0, 14.0, 84.0, -48.0, -16.0]},
 	"dash": {"L": [-60.0, 28.0, 30.0, 0.0, 0.0]},
 	"jump": {"L": [28.0, 34.0, 58.0, 0.0, 0.0], "R": [10.0, 34.0, 50.0, 0.0, 0.0]},
+	"air_jump": {"L": [28.0, 34.0, 58.0, 0.0, 0.0], "R": [10.0, 34.0, 50.0, 0.0, 0.0]},
+	"stunned": {"L": [6.0, 12.0, 18.0, 0.0, 0.0]},
 	"fall": {"L": [6.0, 58.0, 36.0, 0.0, 0.0], "R": [-6.0, 58.0, 36.0, 0.0, 0.0]},
 	"land": {"L": [34.0, 28.0, 44.0, 0.0, 0.0], "R": [30.0, 28.0, 44.0, 0.0, 0.0]},
 	"slide": {"L": [46.0, 42.0, 40.0, 0.0, 0.0], "R": [-34.0, 46.0, 30.0, 0.0, 0.0]},
@@ -127,17 +141,28 @@ var _fingers: PackedInt32Array = []  # the left hand's
 var _grip := {}  # "guard", "carry": the polearm in the left hand's space, thumb to the blade and to the butt
 var _keys: Array = []  # of what is being done, [] for nothing
 var _throwing := false
+var _bundle: WeaponBundle
+var _model := Callable()  # makes one weapon for the bundle
+var _stock := -1
+var _taken := false  # drawn from the bundle, before the game says it is in the hand
+var _shown := {}  # the pose of the last frame, as an entry of the keys
+var _from := 0.0  # how far the body followed what this one broke off
 var _which := -1  # of THROWS, the last one
 var _time := 0.0
+var _speed := 1.0  # of the throw: WeaponDef.throw_time and attack speed
 var _cancel := 0.0
 var _fired := false
-var _empty := false
+var _empty := false  # by the game
 var _bare := 0.0  # how far the arms are into going empty
 var _gait := {}  # side -> what of GAITS is shown now, on its way to the clip's
 var _weapon := Transform3D()
 
 
-func setup(sk: Skeleton3D, clips: AnimationPlayer) -> void:
+## model: makes one weapon for the bundle (Models.polearm).
+func setup(sk: Skeleton3D, clips: AnimationPlayer, model: Callable) -> void:
+	_model = model
+	_bundle = WeaponBundle.new()
+	sk.add_child(_bundle)
 	_clips = clips
 	_spine = sk.find_bone("spine")
 	_chest = sk.find_bone("chest")
@@ -163,21 +188,35 @@ func setup(sk: Skeleton3D, clips: AnimationPlayer) -> void:
 	_grip["carry"] = _held_in(sk, clips.get_animation("run"))
 
 
-## Starts a throw: released fires when the polearm leaves the hand. which: one of THROWS, -1 for any but the last.
-func throw(which: int = -1) -> void:
+## Starts a throw: released fires when the polearm leaves the hand, `release` seconds from now. which: one of
+## THROWS, -1 for any but the last.
+func throw(which: int = -1, release: float = RELEASE) -> void:
 	_which = AnimStates.another(THROWS.size(), _which) if which < 0 else which
 	_begin(THROW_KEYS.map(func(key: Array) -> Array: return [key[0], THROWS[_which][key[1]]]), true)
+	_speed = RELEASE / maxf(release, 0.01)
 
 
-## The left hand goes up for the polearm, which is there CATCH_AT seconds later.
-func catch_weapon() -> void:
-	_begin(CATCH_KEYS, false)
+## Takes the next polearm out of the bundle: it is ready in the hand `seconds` from now.
+func draw(seconds: float) -> void:
+	var keys := DRAW_KEYS.duplicate()
+	if PlayerAnimator.hold_of(_clips.assigned_animation) != "guard":
+		keys[-1] = [DRAW_TIME, DRAWN_CARRIED]
+	_begin(keys, false)
+	_taken = false
+	_speed = DRAW_TIME / maxf(seconds, 0.01)
 
 
+## What was going on is left where it is: the first pose is the one shown now.
 func _begin(keys: Array, throws: bool) -> void:
+	_from = _weight()
+	if _from > 0.0 and not _shown.is_empty():
+		keys[0] = [0.0, _shown]
+	else:
+		_from = 0.0
 	_keys = keys
 	_throwing = throws
 	_time = 0.0
+	_speed = 1.0
 	_cancel = 0.0
 	_fired = false
 
@@ -186,13 +225,36 @@ func throwing() -> bool:
 	return _throwing and not _keys.is_empty()
 
 
+func drawing() -> bool:
+	return not _throwing and not _keys.is_empty()
+
+
 ## The polearm is out of the hands (or back in them).
 func set_empty(on: bool) -> void:
 	_empty = on
+	if not on:
+		_taken = false
 
 
+## Nothing is seen in the hand.
 func empty() -> bool:
-	return _empty
+	return _empty and not _taken
+
+
+## How many polearms the hero has at his waist; below 0: he throws none.
+func set_stock(count: int) -> void:
+	_stock = count
+
+
+## Where the polearm that is put into the bundle after `ahead` more goes, in the skeleton's space.
+func stow_pose(ahead: int = 0) -> Transform3D:
+	return _bundle.slot(_bundle.count() + ahead)
+
+
+## The higher of the shoulders, in the skeleton's space.
+func shoulder_height() -> float:
+	var sk := get_skeleton()
+	return maxf(sk.get_bone_global_pose(_arm["L"]["up"]).origin.y, sk.get_bone_global_pose(_arm["R"]["up"]).origin.y)
 
 
 ## Lets the body go quickly. A polearm not thrown yet still goes: released fires on time.
@@ -203,6 +265,7 @@ func cancel() -> void:
 
 func stop() -> void:
 	_keys = []
+	_from = 0.0
 
 
 ## Where the polearm is, or would be in the left hand if it were not away: in the skeleton's space.
@@ -211,7 +274,12 @@ func weapon_pose() -> Transform3D:
 
 
 func advance(delta: float) -> void:
-	_bare = move_toward(_bare, 1.0 if _empty else 0.0, delta / EMPTY_FADE)
+	_advance(delta)
+	_bundle.show_count(_stock - (1 if _taken and _stock > 0 else 0), _model)
+
+
+func _advance(delta: float) -> void:
+	_bare = move_toward(_bare, 1.0 if empty() else 0.0, delta / EMPTY_FADE)
 	var goal: Dictionary = GAITS.get(_gait_name(), {})
 	for side: String in ["L", "R"]:
 		if not goal.has(side):
@@ -225,10 +293,12 @@ func advance(delta: float) -> void:
 			_gait[side] = now
 	if _keys.is_empty():
 		return
-	_time += delta
+	_time += delta * _speed
 	if throwing() and not _fired and _time >= RELEASE:
 		_fired = true
 		released.emit()
+	if drawing() and _empty and not _taken and _time >= GRAB and _cancel == 0.0:
+		_taken = true
 	if _cancel > 0.0:
 		_cancel += delta / CANCEL
 	if _time >= _length() or (_cancel >= 1.0 and (_fired or not throwing())):
@@ -239,18 +309,20 @@ func _length() -> float:
 	return _keys[-1][0]
 
 
-## The entry of GAITS for the clip being played: "slide_in", "land_2" go by their first word.
+## The entry of GAITS for the clip being played: "slide_in", "land_2" go by their first word,
+## "weak_run" by its second.
 func _gait_name() -> String:
 	var clip := String(_clips.assigned_animation)
+	clip = clip.trim_prefix("weak_")
 	return clip if GAITS.has(clip) else clip.get_slice("_", 0)
 
 
-## How far the body follows the throw or the catch.
+## How far the body follows the throw or the draw.
 func _weight() -> float:
 	if _keys.is_empty():
 		return 0.0
-	var fades := [THROW_IN, THROW_OUT] if throwing() else [CATCH_IN, CATCH_OUT]
-	return smoothstep(0.0, fades[0], _time) * (1.0 - smoothstep(_length() - fades[1], _length(), _time)) \
+	var fades := [THROW_IN, THROW_OUT] if throwing() else [DRAW_IN, DRAW_OUT]
+	return lerpf(_from, 1.0, smoothstep(0.0, fades[0], _time)) * (1.0 - smoothstep(_length() - fades[1], _length(), _time)) \
 			* (1.0 - smoothstep(0.0, 1.0, _cancel))
 
 
@@ -258,6 +330,7 @@ func _process_modification() -> void:
 	var sk := get_skeleton()
 	if sk == null or _pole < 0:
 		return
+	_bundle.place(sk, _hips)
 	var weight := _weight()
 	if weight <= 0.0 and _bare <= 0.0:
 		_weapon = sk.get_bone_global_pose(_pole)
@@ -266,7 +339,7 @@ func _process_modification() -> void:
 		_go_empty(sk, smoothstep(0.0, 1.0, _bare))
 	if weight > 0.0:
 		_act(sk, weight)
-	if _empty:
+	if empty():
 		_weapon = sk.get_bone_global_pose(_arm["L"]["hand"]) * (_grip["guard"] as Transform3D)
 		# Out of sight: to nothing, inside the body.
 		sk.set_bone_global_pose(_pole, Transform3D(Basis().scaled(Vector3.ONE * 0.001),
@@ -289,7 +362,7 @@ func _go_empty(sk: Skeleton3D, weight: float) -> void:
 		var swing := deg_to_rad(g[0] + g[3] * step)
 		var bend := deg_to_rad(g[2] + g[4] * step)
 		_set_arm(sk, side, turn * _hanging(swing, deg_to_rad(g[1]) * out),
-			turn * _hanging(swing + bend, deg_to_rad(g[1]) * 0.3 * out), Basis(), false, weight)
+			turn * _hanging(swing + bend, deg_to_rad(g[1]) * 0.3 * out), Transform3D(), Vector3.UP, 0.0, weight)
 	for bone in _fingers:
 		var fist := sk.get_bone_pose_rotation(bone)
 		sk.set_bone_pose_rotation(bone, fist.slerp(sk.get_bone_rest(bone).basis.get_rotation_quaternion(), OPEN * weight))
@@ -300,7 +373,7 @@ static func _hanging(swing: float, out: float) -> Vector3:
 	return Vector3(sin(out), -cos(out) * cos(swing), -cos(out) * sin(swing))
 
 
-## The throw or the catch at its time now.
+## The throw or the draw at its time now.
 func _act(sk: Skeleton3D, weight: float) -> void:
 	var i := 0
 	while i < _keys.size() - 2 and _time > _keys[i + 1][0]:
@@ -317,46 +390,85 @@ func _act(sk: Skeleton3D, weight: float) -> void:
 		_turn(sk, part[0], Basis(Vector3.UP, twist * part[1]) * Basis(Vector3.RIGHT, -lean * part[2])
 			* sk.get_bone_global_rest(part[0]).basis, weight)
 	var turn := _chest_turn(sk)
-	var grip: Transform3D = _grip["carry" if throwing() else "guard"]
-	var pole := (a["pole"] as Vector3).normalized().slerp((b["pole"] as Vector3).normalized(), k)
+	var turned := lerpf(a.get("grip", 0.0), b.get("grip", 0.0), k)
+	var grip := (_grip["carry"] as Transform3D).interpolate_with(_grip["guard"], turned)
+	var pole := _pole_of(a).slerp(_pole_of(b), k).normalized()
+	# The left hand has the shaft, unless it is gone already; it closes on the one in the bundle as it gets there.
+	var holds := (0.0 if _fired else 1.0) if throwing() else smoothstep(GRAB - 0.1, GRAB, _time)
+	_shown = {"twist": rad_to_deg(twist), "lean": rad_to_deg(lean), "pole": pole, "grip": turned}
 	for side: String in ["L", "R"]:
-		var up := (a[side][0] as Vector3).normalized().slerp((b[side][0] as Vector3).normalized(), k)
-		var fore := (a[side][1] as Vector3).normalized().slerp((b[side][1] as Vector3).normalized(), k)
-		# The left hand has the shaft, unless it is gone already or not there yet.
-		var holds := side == "L" and not (throwing() and _fired)
-		_set_arm(sk, side, turn * up, turn * fore, _hand_on(pole, grip) if holds else Basis(), holds, weight)
-	if not _empty:
-		# Turned over in the hand on the way up, not cut through the body.
-		sk.set_bone_pose(_pole, held.interpolate_with(grip, smoothstep(0.0, 1.0, weight)))
+		var from := _arm_of(sk, a, side, turn)
+		var to := _arm_of(sk, b, side, turn)
+		var up := (from[0] as Vector3).slerp(to[0], k).normalized()
+		var fore := (from[1] as Vector3).slerp(to[1], k).normalized()
+		_shown[side] = [up, fore]
+		_set_arm(sk, side, turn * up, turn * fore, grip, pole, holds if side == "L" else 0.0, weight)
+	if empty():
+		return
+	# Turned over in the hand on the way up, not cut through the body.
+	sk.set_bone_pose(_pole, held.interpolate_with(grip, smoothstep(0.0, 1.0, weight)))
+	if drawing() and _time < GRAB + TAKE:
+		var lay := _bundle.slot(_bundle.count())
+		sk.set_bone_global_pose(_pole, lay.interpolate_with(sk.get_bone_global_pose(_pole), smoothstep(GRAB, GRAB + TAKE, _time)))
+
+
+## Which way the blade points in a pose.
+func _pole_of(pose: Dictionary) -> Vector3:
+	return (_next_in_bundle().basis.y if pose.has("reach") else pose["pole"] as Vector3).normalized()
+
+
+## The one the hand goes for; once it is taken, where it was.
+func _next_in_bundle() -> Transform3D:
+	return _bundle.slot(_bundle.count() - (0 if _taken else 1))
+
+
+## An arm of a pose: the directions of the upper arm and the forearm in the chest's space.
+func _arm_of(sk: Skeleton3D, pose: Dictionary, side: String, turn: Basis) -> Array:
+	var dirs: Array = pose[side]
+	if side == "R" or not pose.has("reach"):
+		return [(dirs[0] as Vector3).normalized(), (dirs[1] as Vector3).normalized()]
+	# Two bones to a point: the elbow goes where the pose points it, back and out.
+	var arm: Dictionary = _arm[side]
+	var grip: Transform3D = _grip["carry"]
+	var lies := _next_in_bundle()
+	var hand := facing_hand(lies.basis.y, grip)
+	var way := lies.origin - hand * grip.origin - sk.get_bone_global_pose(arm["up"]).origin
+	var a: float = arm["a"]
+	var b: float = arm["b"]
+	var far := clampf(way.length(), absf(a - b) + 0.01, (a + b) * 0.995)
+	way = way.normalized()
+	var aside := (turn * (dirs[0] as Vector3)).slide(way).normalized()
+	var bend := acos(clampf((a * a + far * far - b * b) / (2.0 * a * far), -1.0, 1.0))
+	var up := way * cos(bend) + aside * sin(bend)
+	var back := turn.inverse()
+	return [back * up, (back * (way * far - up * a)).normalized()]
 
 
 ## The hand's turn when it holds the shaft so that the blade points along `pole`; the roll about the shaft is free.
-func _hand_on(pole: Vector3, grip: Transform3D) -> Basis:
-	return ThrownView._facing(pole) * grip.basis.orthonormalized().inverse()
+static func facing_hand(pole: Vector3, grip: Transform3D) -> Basis:
+	return ThrownView.facing(pole) * grip.basis.orthonormalized().inverse()
 
 
-## Points an arm: directions in the skeleton's space. hand: the hand's turn there, about the shaft as the wrist
-## likes it, if `holds`; otherwise the hand goes on straight from the forearm.
-func _set_arm(sk: Skeleton3D, side: String, up_dir: Vector3, fore_dir: Vector3, hand: Basis, holds: bool,
-		weight: float) -> void:
+## Points an arm: directions in the skeleton's space. holds: how far the hand is turned to have the shaft along `pole`
+## (0 to 1), about the shaft as the wrist likes it; otherwise it goes on straight from the forearm.
+func _set_arm(sk: Skeleton3D, side: String, up_dir: Vector3, fore_dir: Vector3, grip: Transform3D, pole: Vector3,
+		holds: float, weight: float) -> void:
 	var arm: Dictionary = _arm[side]
 	var hinge := up_dir.cross(fore_dir)
 	hinge = hinge.normalized() if hinge.length() > 0.02 else Vector3.RIGHT
 	var up := PoseFade.limb(sk, arm["up"], arm["fore"], up_dir, hinge)
 	var fore := PoseFade.limb(sk, arm["fore"], arm["hand"], fore_dir, hinge)
-	var neutral := fore * sk.get_bone_global_rest(arm["fore"]).basis.inverse() * sk.get_bone_global_rest(arm["hand"]).basis
-	if holds:
-		hand = _easiest(hand, neutral)
-	else:
-		hand = neutral
+	var hand := fore * sk.get_bone_global_rest(arm["fore"]).basis.inverse() * sk.get_bone_global_rest(arm["hand"]).basis
+	if holds > 0.0:
+		hand = Basis(hand.get_rotation_quaternion().slerp(
+			_easiest(facing_hand(pole, grip), hand, grip).get_rotation_quaternion(), holds))
 	_turn(sk, arm["up"], up, weight)
 	_turn(sk, arm["fore"], fore, weight)
 	_turn(sk, arm["hand"], hand, weight)
 
 
 ## `hand` rolled about the shaft it holds to where it is nearest to `neutral`, the unbent wrist.
-func _easiest(hand: Basis, neutral: Basis) -> Basis:
-	var grip: Transform3D = _grip["carry" if throwing() else "guard"]
+func _easiest(hand: Basis, neutral: Basis, grip: Transform3D) -> Basis:
 	var shaft := (hand * grip.basis.y).normalized()
 	# The twist about the shaft of the turn from one to the other.
 	var q := (neutral.orthonormalized() * hand.orthonormalized().inverse()).get_rotation_quaternion()

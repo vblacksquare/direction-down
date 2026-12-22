@@ -9,7 +9,7 @@ extends Node
 ##   --mods-api=http://127.0.0.1:8000 (instead of https://api.github.com) --menu=mods
 ##   --no-lobby --lobby-countdown=3 --friendly-fire[=false] --bot-to-lobby
 
-const PROTOCOL := 10
+const PROTOCOL := 11
 const DEFAULT_PORT := 27015
 ## Range scanned for a free UDP port when the menu starts its own server.
 const LOCAL_PORT_FIRST := 27100

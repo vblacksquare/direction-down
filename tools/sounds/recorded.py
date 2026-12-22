@@ -174,6 +174,26 @@ def pistol_shot(rng, i):
 
 
 @sound("weapons", 4)
+def shotgun_shot(rng, i):
+    j = rng.uniform(-1.0, 1.0)
+    return mix(rng, 2.0, *even(
+        (cut(CANNON, 0.0, 0.5, j + 2, 0.12), 0.8),
+        (cut(REVOLVER, take(i, 0.32, 12.15, 23.09, 34.06), 0.45, j - 5, 0.12), 1.0),
+        (thump(0.3, 170, 45, 0.03, 0.09), 0.7),
+        (np.concatenate([np.zeros(samples(0.3)), cut(LEVER, 0.0, 0.2, j + 2, 0.05, hp=500)]), 0.35)),
+        size=0.6, wet=0.18)
+
+
+@sound("weapons", 4)
+def bow_shot(rng, i):
+    j = rng.uniform(-1.5, 1.5)
+    return mix(rng, 1.4, *even(
+        (cut(SNAP, 0.0, 0.2, j - 6, 0.05), 0.8),
+        (whoosh(FAST, 0.3, 0.05, j + 6, 400, 0.06), 0.6),
+        (struck(rng, 0.35, [98.0, 197.0, 295.0], 0.09), 0.6)))
+
+
+@sound("weapons", 4)
 def knife_swing(rng, i):
     j = rng.uniform(-1.5, 1.5)
     return mix(rng, 1.4, *even(

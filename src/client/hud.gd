@@ -45,6 +45,8 @@ var _pickup_text: Label
 var _pickup_tween: Tween
 var _hint: InkPanel
 var _hint_label: Label
+## Under the hint: how far the teammate at the player's feet is revived.
+var _hint_bar: HudWidgets.ThinBar
 var _center: Label
 var _center_band: InkPanel
 var _hit: HudWidgets.HitIndicator
@@ -245,7 +247,13 @@ func _ready() -> void:
 	_pin(_hint, Control.PRESET_CENTER, Vector2(0, 44), Control.GROW_DIRECTION_BOTH)
 	root.add_child(_hint)
 	_hint_label = HudStyle.caption(21)
-	_hint.add_child(_hint_label)
+	var hint_box := VBoxContainer.new()
+	hint_box.add_theme_constant_override("separation", 2)
+	hint_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_hint.add_child(hint_box)
+	hint_box.add_child(_hint_label)
+	_hint_bar = HudWidgets.ThinBar.new(Ink.SPIRIT, 8)
+	hint_box.add_child(_hint_bar)
 	_hint.visible = false
 
 	# Big messages (death, pause): a slab of ink across the middle.
@@ -318,7 +326,11 @@ func _process(delta: float) -> void:
 	_hint.visible = use_text != "" and p.alive and not world.run_over
 	if _hint.visible:
 		_hint_label.text = use_text.to_upper()
-	var boss_prompt := world.boss_view.prompt(p) if world.boss_view else ""
+	var fallen := Revival.nearest(world, p)
+	_hint_bar.visible = fallen != null and fallen.revive_progress > 0.0
+	if fallen:
+		_hint_bar.set_ratio(fallen.revive_progress)
+	var boss_prompt := world.boss_view.prompt(p) if world.boss_view and fallen == null else ""
 	if boss_prompt != "":
 		_hint.visible = true
 		_hint_label.text = boss_prompt.to_upper()
@@ -383,7 +395,7 @@ func refresh_items() -> void:
 		_sheet.refresh(p)
 
 
-## The band at the bottom: the item's icon, name in its rarity colour and its short phrase.
+## The band at the bottom: the item's icon, name in its rarity colour, its short phrase and what it raised by how much.
 func pickup(def: ItemDef) -> void:
 	var p := world.local_player if world else null
 	var stacks: int = p.items.get(def.id, 1) if p else 1
@@ -488,7 +500,7 @@ func toast(text: String, color: Color = Ink.BONE) -> void:
 	label.text = text.to_upper()
 	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_toasts.add_child(label)
-	var tw := label.create_tween()
+	var tw := label.create_tween().set_ignore_time_scale()  # news come in a pause too
 	tw.tween_interval(2.5)
 	tw.tween_property(label, "modulate:a", 0.0, 0.5)
 	tw.tween_callback(label.queue_free)

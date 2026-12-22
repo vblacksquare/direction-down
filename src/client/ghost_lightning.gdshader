@@ -20,7 +20,7 @@ uniform vec3 pull = vec3(0.0);
 // The ribbon is this much wider than the liquid, with room for its wobble.
 const float MARGIN = 1.7;
 const float PULLED = 4.0;  // metres of the bolt that give when the hand moves
-const float THINNEST = 0.0022;  // half the width over the distance to the camera: a far bolt stays visible
+const float THINNEST = 0.004;  // half the width over the distance to the camera: a far bolt stays visible
 
 // The galaxy's band in hero_space lies across this axis.
 const vec3 BAND_AXIS = vec3(0.6193, 0.7791, -0.0999);
@@ -73,7 +73,7 @@ void fragment() {
 	vec3 c = sky * 1.15 + SPACE_GLOW * 0.9 * lip;
 	// ... and a thread of lightning wandering inside it while the charge lasts.
 	float wander = (ripple(along * 5.0 - clock * 30.0, 11.0) - 0.5) * 0.9;
-	float thread = 1.0 - space_cel(abs(a - wander), 0.02 + 0.07 * charge);
+	float thread = 1.0 - space_cel(abs(a - wander), 0.03 + 0.13 * charge);
 	c = mix(c, vec3(0.8, 0.98, 1.0) * (1.8 + 1.7 * charge), thread * smoothstep(0.0, 0.3, charge));
 	ALBEDO = c * (1.0 - 0.35 * dry);
 	ALPHA = shape * mix(0.95, 0.65, dry);
