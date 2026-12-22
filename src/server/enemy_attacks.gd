@@ -60,10 +60,16 @@ func attacks_of(slot: int) -> Array[String]:
 	return out
 
 
+## For a new run.
 func clear() -> void:
+	end_casts()
+	carriers.clear()
+
+
+## Calls off the attacks under way; the enemies keep theirs for later.
+func end_casts() -> void:
 	_end(casts.map(func(c: Dictionary) -> int: return c.telegraph.id))
 	casts.clear()
-	carriers.clear()
 
 
 func step(dt: float) -> void:

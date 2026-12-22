@@ -32,6 +32,7 @@ func _run() -> void:
 	_check_bad_input()
 	_check_dead_input()
 	_check_shots_at_big_enemies()
+	_check_attacks_after_the_boss()
 	print("[test] server_review: %s" % ("ok" if _failed == 0 else "%d failed" % _failed))
 	get_tree().quit(1 if _failed > 0 else 0)
 
@@ -116,6 +117,31 @@ func _shoot_at(def_id: String, projectile: String, height: float, at: Vector3) -
 	_world.enemies.clear()
 	_world.projectiles.clear()
 	return dealt
+
+
+## The boss's death ends its telegraphs, not the attacks of other enemies carrying such items, which fight on
+## when a mod stages its own finale.
+func _check_attacks_after_the_boss() -> void:
+	_fresh_run()
+	_world.invulnerable = true
+	_join(1, "A")
+	var keep_going := func(ctx: Dictionary) -> void: ctx.cancel = true
+	Hooks.on("finale.start", keep_going)
+	_world.boss_fight.activate({"kind": "none"})
+	for k in 200:
+		_world.boss_fight.step(2.0 * DT)
+	var other := _world.enemies.spawn("golem", _world.boss_fight.point() + Vector3(8.0, 0.0, 0.0),
+		{"guardian_fists": 1}, 1.0)
+	_world.enemy_attacks.cast(Content.enemy_attacks["guardian_stomp"], other, _world.enemies.pos[other])
+	Combat.deal(_world, {"kind": "player", "id": 1}, {"kind": "enemy", "id": _world.boss_fight.slot}, 1e9, "pure", 0.0)
+	_check("the run goes on after the boss", [_world.boss_fight.stage, _world.run_over], ["dead", false])
+	_check("... with no telegraph left", _world.enemy_attacks.casts.size(), 0)
+	_world.enemy_attacks.step(2.0 * DT)
+	_check("... and another enemy keeps its attacks", _world.enemy_attacks.carriers.keys(), [other])
+	Hooks.off("finale.start", keep_going)
+	_world.invulnerable = false
+	_world._reset_run()
+	_check("a new run forgets them all", _world.enemy_attacks.carriers.size(), 0)
 
 
 # --- Helpers -------------------------------------------------------------------
