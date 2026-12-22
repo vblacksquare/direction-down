@@ -47,6 +47,14 @@ const FOG_FOLLOW := 2.5
 ## Metres from the camera the sun's shadows reach at full quality.
 const SUN_SHADOW_DISTANCE := 140.0
 
+## A client that shows the loading builds the level over many frames, working this long in each (ms).
+const FRAME_WORK_MS := 12
+
+## A client building over many frames: every piece has its place (LevelGenerator.Layout.placements, total, ring_blocks).
+signal planned(placements: Array[Dictionary], total: int, ring: int)
+## The work that begins now brings the level up to this share (0..1) of being built.
+signal step_begun(share: float)
+
 ## The rules the level was built with (LevelGenerator.DEFAULT_RULES, changed by mods).
 var rules: Dictionary = {}
 ## Its air and light: LevelAtmosphere.DEFAULTS, changed by the planet and by mods. Clients only.
@@ -58,6 +66,10 @@ var outer_half := 0.0
 ## The cannon target site on the ground (x, z in metres), and the flat spawn area.
 var target_rect := Rect2()
 var spawn_rect := Rect2()
+var _spread := false
+var _rested_at := 0
+## The generator's task on a worker thread, -1 when there is none.
+var _task := -1
 var _high: Array[Vector3] = []
 var _high_known := false
 ## Top surface height per HCELL x HCELL cell (terrain and box props; no overhangs). Ground enemies use it
@@ -89,8 +101,11 @@ var _graphics_revision := -1
 
 
 ## info: what the server chose (Stages.info): "stage", "planet", "data" and "mode".
-func build(run_seed: int, with_visuals: bool, info: Dictionary = {}) -> void:
+## `spread`: over many frames, so that the loading screen can move: await it. Otherwise it is all done on return.
+func build(run_seed: int, with_visuals: bool, info: Dictionary = {}, spread: bool = false) -> void:
 	_visuals = with_visuals
+	_spread = spread
+	_rested_at = Time.get_ticks_msec()
 	weather = WeatherClock.new(run_seed, info)
 	var planet: PlanetDef = Content.planets.get(info.get("planet", ""))
 	PlanetDef.current = planet
@@ -99,28 +114,77 @@ func build(run_seed: int, with_visuals: bool, info: Dictionary = {}) -> void:
 		"planet": planet.id if planet else "", 		"mode": info.get("mode", GameModeDef.STORY)})
 	rules = LevelGenerator.complete_rules(rules)
 	var pieces := PlanetDef.pieces_of(planet)
+	await _begin_step(0.5)
 	layout = _own_layout(planet, run_seed, pieces) if planet and planet.generator.is_valid() else null
-	if layout == null:
+	if layout:
+		planned.emit(layout.placements, layout.total, layout.ring_blocks)
+	elif _spread:
+		await _generate_aside(run_seed, pieces)
+	else:
 		layout = LevelGenerator.generate(run_seed, pieces, rules)
 	map_half = layout.map_half()
 	outer_half = layout.outer_half()
 	target_rect = layout.target_rect
 	spawn_rect = layout.spawn_rect
-	_build_collision()
-	_build_height_map()
-	_build_props(pieces)
+	await _begin_step(0.65)
+	await _build_collision()
+	await _build_height_map()
+	await _build_props(pieces)
 	if _visuals:
+		await _begin_step(0.9)
 		_run_seed = run_seed
 		air = LevelAtmosphere.complete(planet.atmosphere if planet else {})
 		air = LevelAtmosphere.complete(Hooks.emit("level.atmosphere", {"level": self, "air": air, "seed": run_seed,
 			"stage": info.get("stage", 0), "planet": planet.id if planet else "", "data": info.get("data", {})}).air)
 		LevelTextures.follow_planet()
-		_build_visuals(pieces, run_seed)
+		await _build_visuals(pieces, run_seed)
+		await _begin_step(1.0)
 		_environment()
 		apply_graphics()
 		_weather_view = WeatherView.new()
 		_weather_view.setup(self, air)
 		add_child(_weather_view)
+
+
+## Tells how far the work that begins now goes, and lets that be drawn.
+func _begin_step(share: float) -> void:
+	step_begun.emit(share)
+	if _spread:
+		await get_tree().process_frame
+		_rested_at = Time.get_ticks_msec()
+
+
+## Called between small pieces of work: lets a frame be drawn when this one has worked long enough.
+func _rest() -> void:
+	if _spread and Time.get_ticks_msec() - _rested_at >= FRAME_WORK_MS:
+		await get_tree().process_frame
+		_rested_at = Time.get_ticks_msec()
+
+
+## Runs the generator on a worker thread and waits for it frame by frame.
+func _generate_aside(run_seed: int, pieces: Array[LevelPieceDef]) -> void:
+	_task = WorkerThreadPool.add_task(_generate.bind(run_seed, pieces), true, "level layout")
+	while not WorkerThreadPool.is_task_completed(_task):
+		await get_tree().process_frame
+	_finish_task()
+
+
+## On the worker thread.
+func _generate(run_seed: int, pieces: Array[LevelPieceDef]) -> void:
+	var total := int(rules.map_blocks) + 2 * int(rules.ring_blocks)
+	layout = LevelGenerator.generate(run_seed, pieces, rules, func(placements: Array[Dictionary]) -> void:
+		planned.emit.call_deferred(placements, total, int(rules.ring_blocks)))
+
+
+func _finish_task() -> void:
+	if _task >= 0:
+		WorkerThreadPool.wait_for_task_completion(_task)
+		_task = -1
+
+
+## Left while it was being built: the thread works on this node.
+func _exit_tree() -> void:
+	_finish_task()
 
 
 ## What the planet's own generator makes of it; null, with a report, if that is no complete layout.
@@ -314,6 +378,7 @@ func _build_collision() -> void:
 	for cz in range(0, quads, CHUNK):
 		for cx in range(0, quads, CHUNK):
 			add_child(_terrain_body(cx, cz, mini(CHUNK, quads - cx), mini(CHUNK, quads - cz), n))
+			await _rest()
 
 
 ## What stands on the pieces, into the collision and onto the height map: the model of the piece as it is seen
@@ -328,6 +393,7 @@ func _build_props(pieces: Array[LevelPieceDef]) -> void:
 		var piece: LevelPieceDef = by_id[pl.id]
 		if piece.boxes.is_empty():
 			continue
+		await _rest()
 		var at: Vector3 = pl.center + Vector3(0.0, pl.lift, 0.0)
 		var solid := PieceSolid.of(piece, _scene_of(piece))
 		if solid:
@@ -432,6 +498,7 @@ func _build_height_map() -> void:
 				var row := (j * per + dz) * _hsize + i * per
 				for dx in per:
 					heights[row + dx] = LevelGenerator.triangle_height(h00, h10, h01, h11, (dx + 0.5) / per, fz)
+		await _rest()
 
 
 ## Writes the box top into every height cell whose centre lies inside the box footprint (where it is higher).
@@ -456,7 +523,8 @@ func _build_visuals(pieces: Array[LevelPieceDef], run_seed: int) -> void:
 	var by_id: Dictionary = {}
 	for p in pieces:
 		by_id[p.id] = p
-	_view.build(layout, _structure_sites(by_id))
+	await _view.build(layout, _structure_sites(by_id), _rest if _spread else Callable())
+	await _begin_step(0.97)
 	GroundBlend.use(layout, _view)
 	var land := FarGround.new()
 	land.build(layout)
@@ -466,6 +534,7 @@ func _build_visuals(pieces: Array[LevelPieceDef], run_seed: int) -> void:
 			continue
 		var piece: LevelPieceDef = by_id.get(pl.id, LevelBuiltinPieces.flat())
 		_piece_visual(piece, pl)
+		await _rest()
 	for m: Dictionary in layout.models:
 		var scene := ModFiles.scene(str(m.path))
 		if scene == null:

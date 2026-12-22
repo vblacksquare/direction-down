@@ -347,9 +347,7 @@ func _process(delta: float) -> void:
 	if boss_prompt != "":
 		_hint.visible = true
 		_hint_label.text = boss_prompt.to_upper()
-	if world.loading_level:
-		_center.text = tr("HUD_NEXT_LEVEL")
-	elif world.paused:
+	if world.paused and not world.loading_level:
 		if world.resume_in > 0.0:
 			_center.text = tr("HUD_RESUMING") % [ceili(world.resume_in), world.pause_by]
 		else:

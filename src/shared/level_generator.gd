@@ -233,10 +233,12 @@ static func blank(map_blocks: int, ring_blocks: int) -> Layout:
 	return out
 
 
-## Builds the layout for `run_seed` from `pieces` (any order: they are sorted here) under `rules`.
-static func generate(run_seed: int, pieces: Array[LevelPieceDef], rules: Dictionary) -> Layout:
+## Builds the layout for `run_seed` from `pieces` (any order: they are sorted here) under `rules`. `planned`, if given,
+## gets a copy of the placements as soon as every piece has its place, long before the terrain is done.
+static func generate(run_seed: int, pieces: Array[LevelPieceDef], rules: Dictionary, planned: Callable = Callable()) -> Layout:
 	rules = complete_rules(rules)
 	var gen := _Run.new()
+	gen.planned = planned
 	gen.start(run_seed, pieces, rules)
 	return gen.layout
 
@@ -245,6 +247,7 @@ static func generate(run_seed: int, pieces: Array[LevelPieceDef], rules: Diction
 class _Run:
 	extends RefCounted
 	var layout := Layout.new()
+	var planned := Callable()
 	var rng := RandomNumberGenerator.new()
 	var rules: Dictionary
 	var flat: LevelPieceDef
@@ -289,6 +292,8 @@ class _Run:
 			float(rules.structure_spacing))
 		_place_large()
 		_fill_small()
+		if planned.is_valid():
+			planned.call(layout.placements.duplicate(true))
 		layout.macro_seed = (run_seed * 7 + 13) & 0x7FFFFFFF
 		layout.macro_amplitude = float(rules.macro_amplitude)
 		layout.macro_wavelength = float(rules.macro_wavelength)

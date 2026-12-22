@@ -161,6 +161,11 @@ var loading_level := false
 var _next_level: Dictionary = {}
 var _next_level_in := 0
 var _level_n := 0
+## Client: the level is being built, over many frames; what the server says meanwhile waits for its end.
+var _building := false
+var _ready_after_build := false
+## Client: covers the picture while a level loads; null otherwise.
+var loading_screen: LoadingScreen
 var _players_root: Node3D
 ## Server: [seconds left, Callable] run by after().
 var _delayed: Array = []
@@ -227,6 +232,7 @@ func setup_server(p_seed: int) -> void:
 	Net.peer_left.connect(_on_peer_left)
 
 
+## Await it: a client with a picture builds the level over many frames, behind the loading screen. A bot is done on return.
 func setup_client(info: Dictionary, p_bot: bool) -> void:
 	is_bot = p_bot
 	ModMessages.world = self
@@ -236,7 +242,14 @@ func setup_client(info: Dictionary, p_bot: bool) -> void:
 	var first: Dictionary = info.get("level", {})
 	GameModeDef.select(str(first.get("mode", GameModeDef.STORY)))
 	_level_n = int(first.get("n", 0))
-	level.build(int(first.get("seed", run_seed)), not is_bot, first)
+	if not is_bot:
+		# Nothing here can run before what follows is made.
+		set_process(false)
+		set_physics_process(false)
+		_show_loading(first)
+	await level.build(int(first.get("seed", run_seed)), not is_bot, first, not is_bot)
+	set_process(true)
+	set_physics_process(true)
 	Effects.build_table()
 	EffectLoad.reset()
 	enemy_view = EnemyView.new()
@@ -294,7 +307,7 @@ func _physics_process(delta: float) -> void:
 		if is_bot:
 			_bot_pause(delta)
 			_bot_drop(delta)
-		if _next_level_in > 0:
+		if _next_level_in > 0 and not _building:
 			_next_level_in -= 1
 			if _next_level_in == 0:
 				_build_next_level()
@@ -1065,13 +1078,19 @@ func enter_level(info: Dictionary) -> void:
 
 
 func _replace_level(info: Dictionary) -> void:
-	# At once: two levels must not share the physics space, nor the viewport.
-	remove_child(level)
-	level.queue_free()
-	level = Level.new()
-	level.name = "Level"
-	add_child(level)
-	level.build(info.seed, not is_server and not is_bot, info)
+	# At once: two levels must not share the physics space, nor the viewport. `level` stays the old one until the new
+	# one is complete: it is asked for heights and the like in every frame.
+	var old := level
+	remove_child(old)
+	var next := Level.new()
+	next.name = "Level"
+	add_child(next)
+	var drawn := not is_server and not is_bot
+	if drawn:
+		loading_screen.follow(next)
+	await next.build(info.seed, drawn, info, drawn)
+	level = next
+	old.queue_free()
 
 
 ## Server: what a peer that has built the level needs to know of it.
@@ -1391,6 +1410,9 @@ func _s_run_record(record: Dictionary) -> void:
 func _exit_tree() -> void:
 	if ModMessages.world == self:
 		ModMessages.world = null
+	# Left while the next level was being built: the last one is out of the tree.
+	if level and level.get_parent() == null:
+		level.queue_free()
 	if not is_server:
 		MatchClock.set_stopped(false)
 	if not is_server and not run_record.is_empty():
@@ -1427,27 +1449,52 @@ func _s_level(info: Dictionary) -> void:
 	_next_level = info
 	_next_level_in = 3
 	loading_level = true
+	_ready_after_build = false
 	_set_stopped(true)
+	if not is_bot:
+		_show_loading(info)
+
+
+## Client: covers the picture until the level is built and the match goes on (_process).
+func _show_loading(info: Dictionary) -> void:
+	if loading_screen:
+		loading_screen.queue_free()
+	loading_screen = LoadingScreen.new()
+	add_child(loading_screen)
+	if not loading_level:
+		loading_screen.follow(level)
+	Hooks.emit("client.loading", {"world": self, "screen": loading_screen, "stage": info.get("stage", 0),
+		"planet": info.get("planet", ""), "data": info.get("data", {})})
 
 
 func _build_next_level() -> void:
-	GameModeDef.select(_next_level.mode)
-	_level_n = _next_level.n
-	_replace_level(_next_level)
+	_building = true
+	_set_stopped(true)
+	# Another one may be named while this one is built.
+	var next := _next_level
+	GameModeDef.select(next.mode)
+	_level_n = next.n
+	await _replace_level(next)
+	_building = false
 	enemy_view.level_changed(level)
 	boss_view.level_changed()
 	if projectile_view:
 		projectile_view.level_changed(level)
 	if tracks:
 		tracks.clear()
-	Hooks.emit("client.level_changed", {"world": self, "stage": _next_level.stage, "planet": _next_level.planet,
-		"data": _next_level.data})
+	Hooks.emit("client.level_changed", {"world": self, "stage": next.stage, "planet": next.planet,
+		"data": next.data})
 	_c_ready.rpc_id(1, Net.arg("character"), _level_n)
+	if _ready_after_build:
+		_s_level_ready()
 
 
 @rpc("authority", "reliable")
 func _s_level_ready() -> void:
 	if not loading_level:
+		return
+	if _building or _next_level_in > 0:  # the others did not wait for this client
+		_ready_after_build = true
 		return
 	print("[client] the match goes on")
 	_set_timeout(1, SERVER_TIMEOUT_MIN_MS, SERVER_TIMEOUT_MAX_MS)
@@ -1477,7 +1524,8 @@ func _s_pause(p_paused: bool, by: String, disconnect: bool, countdown: float) ->
 		Sfx.play("pause")
 	elif countdown > 0.0:
 		Sfx.play("countdown_tick")
-	_set_stopped(p_paused)
+	# Nothing moves in a half-built level, whoever ends the pause.
+	_set_stopped(p_paused or _building)
 	pause_by = by
 	pause_disconnect = disconnect
 	resume_in = countdown
@@ -1720,7 +1768,10 @@ func _process(delta: float) -> void:
 		if ceili(resume_in) < shown:
 			Sfx.play("countdown_tick")
 	# The fog thickens as the local player gets further past the border of the map.
-	if not is_server and local_player:
+	if not is_server and local_player and not _building:
+		if loading_screen and not loading_level:
+			loading_screen.finish()
+			loading_screen = null
 		level.update_local(view_player().position, delta, run_time)
 	if not is_server and not is_bot:
 		EffectLoad.follow(self, delta)
