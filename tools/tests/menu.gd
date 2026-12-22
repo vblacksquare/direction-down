@@ -61,7 +61,7 @@ func _run() -> void:
 	var at := menu.stage._target_distance
 	select._on_view_input(_button(MOUSE_BUTTON_WHEEL_UP, true))
 	_check("the wheel comes closer", menu.stage._target_distance < at, true)
-	for what: String in ["attack", "cast"]:
+	for what: String in ["attack", "throw", "cast"]:
 		menu.stage.preview(what)
 		await _frames(10)
 

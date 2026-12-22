@@ -6,6 +6,8 @@ class_name Abilities
 
 ## Most activations accepted from one input frame.
 const MAX_PER_FRAME := 8
+## The recharge time of a thrown weapon that has not landed yet: nobody knows when it will be back.
+const OUT := 3600.0
 
 ## Test switches, on the server and on the client alike so prediction agrees.
 ## --no-cooldowns: abilities never use up a charge, except weapon attacks and held abilities, whose cooldown
@@ -54,7 +56,16 @@ static func sync(state: Dictionary, items: Dictionary) -> void:
 		s[2] = top
 
 
-## attack_speed: multiplier of how fast weapon attacks (AbilityDef.attack) come back.
+## Whether a thrown weapon (AbilityDef.thrown) is away: from the throw until it is back in the hand.
+static func weapon_out(state: Dictionary) -> bool:
+	for id: String in state:
+		if (Content.abilities[id] as AbilityDef).thrown and int(state[id][0]) < 1:
+			return true
+	return false
+
+
+## attack_speed: multiplier of how fast weapon attacks (AbilityDef.attack) come back. A thrown weapon's way
+## back already has it (ThrownWeapons).
 static func recharge(state: Dictionary, delta: float, attack_speed: float = 1.0) -> void:
 	for id in state:
 		var s: Array = state[id]
@@ -62,7 +73,9 @@ static func recharge(state: Dictionary, delta: float, attack_speed: float = 1.0)
 			s[1] = 0.0
 			continue
 		var def: AbilityDef = Content.abilities[id]
-		s[1] = float(s[1]) - (delta * attack_speed if def.attack else delta)
+		if def.thrown and float(s[1]) >= OUT:
+			continue
+		s[1] = float(s[1]) - (delta * attack_speed if def.attack and not def.thrown else delta)
 		if s[1] <= 0.0:
 			s[0] += 1
 			s[1] = def.cooldown if s[0] < s[2] else 0.0
@@ -85,14 +98,16 @@ static func activate(p: Player, frame: Array) -> Array[String]:
 		var def := defs[index]
 		if def.attack and crouched or def.swing and PlayerMotor.carried(p.motor):
 			continue
-		if not p.ability_state.has(def.id):
+		if not p.ability_state.has(def.id) or def.armed and weapon_out(p.ability_state):
 			continue
 		var s: Array = p.ability_state[def.id]
 		if s[0] < 1 or (p.mana < def.mana_cost and not infinite_mana):
 			continue
 		if not (no_cooldowns and not def.attack and not def.hold):
 			s[0] -= 1
-			if s[1] <= 0.0:
+			if def.thrown:
+				s[1] = OUT
+			elif s[1] <= 0.0:
 				s[1] = def.cooldown
 		if not infinite_mana:
 			p.mana -= def.mana_cost

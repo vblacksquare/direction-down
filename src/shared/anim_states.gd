@@ -103,3 +103,10 @@ static func _base_of(clip: String) -> String:
 	if cut > 0 and clip.substr(cut + 1).is_valid_int():
 		return clip.substr(0, cut)
 	return clip
+
+
+## One of `count` variations at random, but not the last one again (-1: there was none). For looks only.
+static func another(count: int, last: int) -> int:
+	if last < 0 or count < 2:
+		return randi() % count
+	return (last + 1 + randi() % (count - 1)) % count

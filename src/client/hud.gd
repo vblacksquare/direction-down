@@ -423,9 +423,14 @@ func _refresh_abilities(p: Player) -> void:
 
 
 func _update_abilities(p: Player, delta: float) -> void:
+	var out := Abilities.weapon_out(p.ability_state)
 	for id: String in _slots:
 		var s: Variant = p.ability_state.get(id)
-		if s != null:
+		if s == null:
+			continue
+		if _slots[id] is HudWidgets.AbilitySlot:
+			_slots[id].update(s, p.mana, delta, out and (Content.abilities[id] as AbilityDef).armed)
+		else:
 			_slots[id].update(s, p.mana, delta)
 
 
