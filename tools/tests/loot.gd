@@ -315,7 +315,7 @@ func _check_take() -> void:
 	_remove_player(b)
 
 
-## The character sheet: the wheel picks an item, the drop key asks for it to be dropped.
+## The character sheet: the drop key asks for the item under the cursor to be dropped.
 func _check_sheet() -> void:
 	InputSetup.apply()
 	var p := _player(1, Vector3(0.0, 0.1, 0.0))
@@ -328,14 +328,14 @@ func _check_sheet() -> void:
 	sheet.refresh(p)
 	var asked: Array[String] = []
 	sheet.drop_requested.connect(func(id: String) -> void: asked.append(id))
-	_check("the first card is selected, not the weapon", sheet.selected_item(), "leg_servos")
-	var wheel := InputEventMouseButton.new()
-	wheel.button_index = MOUSE_BUTTON_WHEEL_DOWN
-	wheel.pressed = true
-	sheet._input(wheel)
-	_check("the wheel moves on", sheet.selected_item(), "armor_plate")
+	for i in 3:
+		await get_tree().process_frame
+	_check("the cards are listed, not the weapon", "spear" in sheet._shown, false)
+	_check("nothing under the cursor yet", sheet.hovered_item(), "")
+	sheet.hover((sheet._cells.find_key("armor_plate") as Control).get_global_rect().get_center())
+	_check("the cursor is on a card", sheet.hovered_item(), "armor_plate")
 	_press(sheet, "drop_item")
-	_check("the drop key asks for the selected item", asked, ["armor_plate"] as Array[String])
+	_check("the drop key asks for the item under the cursor", asked, ["armor_plate"] as Array[String])
 	await get_tree().process_frame
 	sheet.queue_free()
 	_remove_player(p)

@@ -140,7 +140,7 @@ Some registered sounds are never played (barrier, double jump, countdown tick an
 | Lobby: ready, character, host settings, server mods with missing ones marked | done † | `lobby_screen.gd`, `t/lobby`, `t/lobby_net` |
 | Mods menu: list, on/off, order, conflicts, open folder | done | `mods_menu.gd` |
 | Pickup: name and short phrase | done † | `Hud.pickup` |
-| Full description on hovering an icon (pause or Tab) | changed † | holding Tab lists every item with numbers, totals and lore; no hover |
+| Full description on hovering an icon (pause or Tab) | done | holding Tab frees the cursor: items, abilities, stats and effects tell everything on hover |
 | End screen: result, time, difficulty, per player stats, killer with items, again / menu | done † | `run_summary_screen.gd`, `t/run_summary` |
 | Every key rebindable | done | `t/settings`; hints name the bound key (`t/screens`) |
 | Gamepad | missing | marked "later" |

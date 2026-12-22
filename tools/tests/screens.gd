@@ -34,7 +34,11 @@ func _physics_process(_delta: float) -> void:
 
 func _run() -> void:
 	await _check_sheet()
+	var window := get_window().size
+	get_window().size = Vector2i(1152, 648)
 	await _check_levels()
+	await _check_hover()
+	get_window().size = window
 	await _check_settings_saved()
 	await _check_looked_at_character()
 	await _check_damage_numbers()
@@ -69,9 +73,13 @@ func _check_sheet() -> void:
 	hud._process(0.016)
 	_check("held Tab shows the sheet", hud._sheet.visible, true)
 	_check("... with the drop hint", hud._sheet._drop_hint.visible, true)
-	hud._sheet.select(hud._sheet._shown.find("armor_plate"))
+	await get_tree().process_frame
+	hud._sheet.hover(_center_of(hud._sheet, "armor_plate"))
 	hud._sheet._input(drop)
-	_check("... and G asks to drop", dropped, ["armor_plate"])
+	_check("... and G asks to drop what is under the cursor", dropped, ["armor_plate"])
+	hud._sheet.hover(Vector2(2, 2))
+	hud._sheet._input(drop)
+	_check("over nothing it drops nothing", dropped, ["armor_plate"])
 	dropped.clear()
 	me.alive = false
 	hud._sheet.visible = false
@@ -93,6 +101,99 @@ func _check_sheet() -> void:
 	hud.queue_free()
 
 
+func _center_of(sheet: StatSheet, item_id: String) -> Vector2:
+	return (sheet._cells.find_key(item_id) as Control).get_global_rect().get_center()
+
+
+## Everything the sheet tells on hover, buffs and debuffs as they come and go, and that its parts do not cover each
+## other or the vitals and abilities of the HUD.
+func _check_hover() -> void:
+	var me: Player = _world.players[1]
+	_world.set_character(me, "")
+	for id: String in Content.items:
+		if not Content.items[id].hidden:
+			_world.give_item(me, id)
+	_world.give_item(me, "armor_plate")
+	me.reset_status()
+	me.recompute_stats()
+	_world.local_player = me
+	var hud := Hud.new()
+	add_child(hud)
+	hud.world = _world
+	hud.refresh_items()
+	Input.action_press("stat_sheet")
+	hud._process(0.016)
+	for i in 3:
+		await get_tree().process_frame
+	var sheet := hud._sheet
+	_check("no effects: the sheet says so", [sheet._no_effects.visible, sheet._effects.visible], [true, false])
+	Effects.apply(_world, {"kind": "none"}, {"kind": "player", "id": 1}, "armor_break", -1.0, 1.0, 2)
+	Barriers.add(_world, {"kind": "player", "id": 1}, 35.0)
+	for id: String in Content.effects:
+		Effects.apply(_world, {"kind": "none"}, {"kind": "player", "id": 1}, id)
+	hud._process(0.016)
+	await get_tree().process_frame
+	await get_tree().process_frame
+	_check("a chip for each effect and the barrier", sheet._chips.size(), Content.effects.size() + 1)
+	var break_tip := sheet._effect_tip(Effects.index_of("armor_break"))
+	_check("a debuff with what it does", [break_tip.kind, "Броня: -12" in break_tip.about, "3 из 5" in break_tip.about], ["Дебаф", true, true])
+	_check("the barrier is a buff", [sheet._effect_tip("any").kind, "35" in sheet._effect_tip("any").about], ["Баф", true])
+	var armor := HoverTip.of_stat(Content.stats["armor"], me)
+	_check("a stat names its sources", [Describe.label(Content.items.armor_plate.name_key, "") + " ×2" in armor.about,
+		"Пробитая броня: -12" in armor.about], [true, true])
+	var cell: Control = sheet._cells.find_key("armor_plate")
+	sheet._items_scroll.ensure_control_visible(cell)
+	await get_tree().process_frame
+	var item := hud.tip_at(me, _center_of(sheet, "armor_plate"))
+	_check("an item in full, with both copies", ["×2" in item.title, "Броня +8" in item.about], [true, true])
+	_check("... and how to drop it", item.foot, "[G] выбросить")
+	for entry: Control in sheet._tips:
+		var tip: Dictionary = sheet._tips[entry].call()
+		_check_text(tip)
+	var screen := hud.get_viewport().get_visible_rect()
+	var parts: Array[Control] = sheet._panels.duplicate()
+	parts.append_array([hud._abilities, hud._movement, hud._own[0]])
+	for i in parts.size():
+		_check("part %d is on the screen" % i, screen.grow(1.0).encloses(parts[i].get_global_rect()), true)
+		for j in i:
+			_check("parts %d and %d stand apart" % [j, i], parts[i].get_global_rect().intersects(parts[j].get_global_rect()), false)
+	_check("the strip gives way to the boss's health", await _strip_clears_boss(hud), true)
+	Input.action_press("move_forward")
+	Input.action_press("sprint")
+	var frame := me._sample_input(0.016)
+	_check("the hero runs on with the cursor free", [frame[2], (int(frame[5]) & NetConst.BTN_SPRINT) != 0], [-1.0, true])
+	Input.action_release("move_forward")
+	Input.action_release("sprint")
+	me.effects.clear()
+	me.clear_barriers()
+	hud._last_life = -1.0  # no hit: this world has no enemies on screen to look for
+	hud._process(0.016)
+	_check("they are over: no chips, no tips", [sheet._chips.size(), sheet._no_effects.visible], [0, true])
+	Input.action_release("stat_sheet")
+	hud._process(0.016)
+	_check("closed: the HUD is whole again", hud._covered.all(func(c: Control) -> bool: return c.visible), true)
+	remove_child(hud)
+	hud.queue_free()
+
+
+func _strip_clears_boss(hud: Hud) -> bool:
+	hud._boss_bar.visible = true
+	await get_tree().process_frame
+	hud._update_sheet(_world.local_player)
+	await get_tree().process_frame
+	var bar := hud._boss_bar.get_global_rect()
+	var apart := hud._sheet._panels.all(func(c: Control) -> bool: return not c.get_global_rect().intersects(bar))
+	hud._boss_bar.visible = false
+	return apart
+
+
+## No missing translation, number or placeholder in a tip.
+func _check_text(tip: Dictionary) -> void:
+	var text := "%s %s %s" % [tip.title, tip.get("kind", ""), tip.get("about", "")]
+	var bad := RegEx.create_from_string("(STAT|TIP|EFFECT|DAMAGE|ITEM|DESC)_[A-Z]|%[sd]|\\{").search(text)
+	_check("the text of '%s'" % tip.title, bad.get_string() if bad else "", "")
+
+
 ## Abilities show their level; with the sheet open the cursor finds what the next one improves.
 func _check_levels() -> void:
 	var me: Player = _world.players[1]
@@ -110,16 +211,20 @@ func _check_levels() -> void:
 		await get_tree().process_frame
 	_check("two copies are level 2 on the HUD", [hud._slots["spear_throw"]._level, hud._slots["dash"]._level], ["Ур. 2", "Ур. 1"])
 	_check("the hero knows the sheet has the mouse", me.sheet_open, true)
-	var titles: Array = hud._sheet._tips.values().map(func(t: Dictionary) -> String: return "%s %d" % [t.title, t.level])
+	var tips: Array = hud._sheet._tips.values().map(func(t: Callable) -> Dictionary: return t.call())
+	var titles: Array = tips.filter(func(t: Dictionary) -> bool: return t.has("level")).map(
+		func(t: Dictionary) -> String: return "%s %d" % [t.title, t.level])
 	titles.sort()
 	_check("the sheet lists every innate skill with its level", titles, ["Бег 1", "Бросок копья 2", "Призрачная молния 1",
 		"Прыжок 1", "Скольжение 1", "Стрейф 1"])
 	var over := func(id: String) -> Dictionary: return hud.tip_at(me, hud._slots[id].get_global_rect().get_center())
 	_check("over the strafe: one more charge", Array(over.call("dash").get("upgrades", [])), ["Зарядов: 1 → 2 (+1 за уровень)"])
-	var entry: Control = hud._sheet._tips.keys()[0]
-	_check("over an entry of the sheet: its tip", hud.tip_at(me, entry.get_global_rect().get_center()), hud._sheet._tips[entry])
+	var entry: Control = hud._sheet._inborn.get_child(0)
+	_check("over an entry of the sheet: its tip", hud.tip_at(me, entry.get_global_rect().get_center()), hud._sheet._tips[entry].call())
 	_check("over nothing: none", hud.tip_at(me, Vector2(2, 2)), {})
-	hud._tip.point(AbilityTip.of_ability(Content.abilities["hand_bolt"], me.items), Vector2(5000, 5000))
+	for i in 3:
+		hud._tip.point(HoverTip.of_ability(Content.abilities["hand_bolt"], me.items), Vector2(5000, 5000))
+		await get_tree().process_frame
 	_check("no upgrades yet: the tip says so", hud._tip._lines.text, "Улучшения пока не заданы.")
 	await get_tree().process_frame
 	_check("the tip stays on the screen", hud.get_viewport().get_visible_rect().grow(1.0).encloses(hud._tip.get_global_rect()), true)

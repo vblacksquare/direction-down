@@ -194,39 +194,39 @@ func _register_level() -> void:
 ## The order here is the order of the character sheet.
 func _register_stats() -> void:
 	api.mode({"id": GameModeDef.STORY})
-	api.stat({"id": "max_health", "default": 100.0, "min": 1.0})
-	api.stat({"id": "health_regen", "default": 1.0, "unit": "UNIT_PER_SECOND"})
-	api.stat({"id": "max_mana", "default": 50.0, "min": 0.0})
-	api.stat({"id": "mana_regen", "default": 1.0, "unit": "UNIT_PER_SECOND"})
-	api.stat({"id": "armor", "default": 0.0})
-	api.stat({"id": "magic_resist", "default": 0.0, "max": 90.0, "percent": true})
+	api.stat({"id": "max_health", "group": "body", "default": 100.0, "min": 1.0})
+	api.stat({"id": "health_regen", "group": "body", "default": 1.0, "unit": "UNIT_PER_SECOND"})
+	api.stat({"id": "max_mana", "group": "body", "default": 50.0, "min": 0.0})
+	api.stat({"id": "mana_regen", "group": "body", "default": 1.0, "unit": "UNIT_PER_SECOND"})
+	api.stat({"id": "armor", "group": "body", "default": 0.0})
+	api.stat({"id": "magic_resist", "group": "body", "default": 0.0, "max": 90.0, "percent": true})
 	# Defensive caps are placeholders until balancing (spec section 18).
-	api.stat({"id": "evasion", "default": 0.0, "min": 0.0, "max": 75.0, "percent": true})
-	api.stat({"id": "damage_pct", "default": 0.0, "min": -90.0, "percent": true})
-	api.stat({"id": "attack_speed_pct", "default": 0.0, "min": -90.0, "percent": true})
+	api.stat({"id": "evasion", "group": "body", "default": 0.0, "min": 0.0, "max": 75.0, "percent": true})
+	api.stat({"id": "damage_pct", "group": "attack", "default": 0.0, "min": -90.0, "percent": true})
+	api.stat({"id": "attack_speed_pct", "group": "attack", "default": 0.0, "min": -90.0, "percent": true})
 	# No cap: above 100% the attack crits twice.
-	api.stat({"id": "crit_chance", "default": 0.0, "min": 0.0, "percent": true})
-	api.stat({"id": "crit_mult", "default": 2.0, "min": 1.0})
+	api.stat({"id": "crit_chance", "group": "attack", "default": 0.0, "min": 0.0, "percent": true})
+	api.stat({"id": "crit_mult", "group": "attack", "default": 2.0, "min": 1.0})
 	# How many more times a chance of the attacker is tried (Combat.roll); a fraction counts in part.
-	api.stat({"id": "luck", "default": 0.0, "min": 0.0})
+	api.stat({"id": "luck", "group": "attack", "default": 0.0, "min": 0.0})
 	# Healing from attack damage / from all other damage (abilities, item effects, damage over time).
-	api.stat({"id": "lifesteal", "default": 0.0, "min": 0.0, "percent": true})
-	api.stat({"id": "spell_lifesteal", "default": 0.0, "min": 0.0, "percent": true})
-	api.stat({"id": "move_speed", "default": 5.0, "min": 0.0, "unit": "UNIT_METRES_PER_SECOND"})
-	api.stat({"id": "move_speed_pct", "default": 0.0, "min": -90.0, "percent": true})
+	api.stat({"id": "lifesteal", "group": "attack", "default": 0.0, "min": 0.0, "percent": true})
+	api.stat({"id": "spell_lifesteal", "group": "attack", "default": 0.0, "min": 0.0, "percent": true})
+	api.stat({"id": "move_speed", "group": "movement", "default": 5.0, "min": 0.0, "unit": "UNIT_METRES_PER_SECOND"})
+	api.stat({"id": "move_speed_pct", "group": "movement", "default": 0.0, "min": -90.0, "percent": true})
 	# Movement the game gives every character through hidden items (_register_items): without them a body
 	# can only walk. > 0 unlocks sprinting.
-	api.stat({"id": "sprint", "default": 0.0, "min": 0.0, "flag": true})
+	api.stat({"id": "sprint", "group": "movement", "default": 0.0, "min": 0.0, "flag": true})
 	# > 0: landing with crouch held turns into a slide (PlayerMotor).
-	api.stat({"id": "slide", "default": 0.0, "min": 0.0, "flag": true})
+	api.stat({"id": "slide", "group": "movement", "default": 0.0, "min": 0.0, "flag": true})
 	# Makes a slide take this much longer to lose its speed.
-	api.stat({"id": "slide_duration_pct", "default": 0.0, "min": -90.0, "percent": true})
+	api.stat({"id": "slide_duration_pct", "group": "movement", "default": 0.0, "min": -90.0, "percent": true})
 	# > 0: invulnerable while sliding (PlayerMotor, which also spaces such slides out).
-	api.stat({"id": "slide_invulnerable", "default": 0.0, "min": 0.0, "flag": true})
+	api.stat({"id": "slide_invulnerable", "group": "movement", "default": 0.0, "min": 0.0, "flag": true})
 	# Metres the feet rise. 0 takes jumping away (a difficulty modifier can do that).
-	api.stat({"id": "jump_height", "default": 0.0, "min": 0.0, "unit": "UNIT_METRES"})
-	api.stat({"id": "extra_jumps", "default": 0.0, "min": 0.0})
-	api.stat({"id": "control_resist", "default": 0.0, "min": 0.0, "max": 100.0, "percent": true})
+	api.stat({"id": "jump_height", "group": "movement", "default": 0.0, "min": 0.0, "unit": "UNIT_METRES"})
+	api.stat({"id": "extra_jumps", "group": "movement", "default": 0.0, "min": 0.0})
+	api.stat({"id": "control_resist", "group": "body", "default": 0.0, "min": 0.0, "max": 100.0, "percent": true})
 
 
 ## Strengths are per stack and are placeholders until balancing.

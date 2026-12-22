@@ -17,7 +17,7 @@ func register() -> void:
 
 
 func _stats() -> void:
-	api.stat({"id": BarrierPulse.STAT, "default": 0.0, "min": 0.0, "percent": true})
+	api.stat({"id": BarrierPulse.STAT, "group": "body", "default": 0.0, "min": 0.0, "percent": true})
 
 
 ## Never shown as items: chests never give them, and the director rolls them only as part of an elite.

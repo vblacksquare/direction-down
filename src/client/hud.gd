@@ -12,6 +12,8 @@ const COMBAT_HOLD := 4.0
 const COMBAT_DIM := 0.38
 ## A hit only points at the nearest enemy when it is this close (melee range and a margin).
 const HIT_RANGE := 12.0
+## Size of the boss's health between the panels of the open sheet.
+const BOSS_BAR_SHRUNK := 0.62
 
 var world: World
 var _gold_label: Label
@@ -53,9 +55,11 @@ var _hit: HudWidgets.HitIndicator
 ## The mark round the crosshair when the local player's hit lands.
 var hit_marker: HitMarker
 var _sheet: StatSheet
-var _tip: AbilityTip
+var _tip: HoverTip
 ## The open sheet took the mouse from the game and gives it back when it closes.
 var _freed_mouse := false
+## Hidden while the sheet is open: its panels take their place and say the same.
+var _covered: Array[Control] = []
 ## What a player sees of the watched teammate while not alive, instead of their own vitals.
 var spectator_panel: SpectatorPanel
 ## The parts that show the local player's own body, hidden while spectating.
@@ -132,6 +136,8 @@ func _ready() -> void:
 	_pin(_team_box, Control.PRESET_CENTER_LEFT, Vector2(0, -60))
 	root.add_child(_team_box)
 
+	_covered.assign([gold, _items_box, timer_strip, _team_box])
+
 	# Bottom left: health, barrier, effects, mana.
 	var vitals := InkPanel.make(Vector4(28, 4, 64, 8), Vector2(0, 56), 3, Vector4(40, 0, 0, 0))
 	vitals.custom_minimum_size = Vector2(440, 0)
@@ -168,6 +174,7 @@ func _ready() -> void:
 	_effects_label.add_theme_font_override("normal_font", HudStyle.display())
 	_effects_label.add_theme_font_size_override("normal_font_size", 17)
 	facts.add_child(_effects_label)
+	_covered.append(_effects_label)
 	_hp_bar = HudWidgets.VitalBar.new()
 	vbox.add_child(_hp_bar)
 	var mana_row := HBoxContainer.new()
@@ -279,7 +286,7 @@ func _ready() -> void:
 	_sheet = StatSheet.new()
 	_sheet.drop_requested.connect(func(item_id: String) -> void: world.request_drop(item_id))
 	root.add_child(_sheet)
-	_tip = AbilityTip.new()
+	_tip = HoverTip.new()
 	root.add_child(_tip)
 
 	run_screen = RunSummaryScreen.new()
@@ -315,20 +322,13 @@ func _process(delta: float) -> void:
 	_hp_max_label.text = "/ %d" % roundi(max_hp)
 	_barrier_label.visible = barrier >= 1.0
 	_barrier_label.text = "+%d" % roundi(barrier)
-	# Not under the in-game menu or the end screen: there G and the wheel belong to what is on top.
-	var sheet := Input.is_action_pressed("stat_sheet") and not menu_open and not console_open and not world.run_over
-	if sheet and not _sheet.visible:
-		_sheet.refresh(p)
-	_sheet.visible = sheet
-	_free_mouse(sheet, p)
-	var at := _sheet.get_global_mouse_position()
-	_tip.point(tip_at(p, at) if sheet else {}, at)
 	_mana_bar.set_ratio(p.mana / maxf(p.stats["max_mana"], 1.0))
 	_mana_label.text = str(floori(p.mana))
 	_gold_label.text = tr("HUD_GOLD") % int(p.gold)
 	_update_abilities(p, delta)
 	_update_effects(p)
 	_update_combat(p, barrier, delta)
+	_update_sheet(p)
 	spectator_panel.update(world)
 	for c in _own:
 		c.visible = p.alive
@@ -359,7 +359,34 @@ func _process(delta: float) -> void:
 	_center_band.visible = _center.text != ""
 
 
-## The cursor is there to point at abilities while the sheet is open. The menu and the end screen, which close the
+func _update_sheet(p: Player) -> void:
+	# Not under the in-game menu or the end screen: there G and the wheel belong to what is on top.
+	var sheet := Input.is_action_pressed("stat_sheet") and not menu_open and not console_open and not world.run_over
+	if sheet and not _sheet.visible:
+		_sheet.refresh(p)
+	_sheet.visible = sheet
+	_free_mouse(sheet, p)
+	for c in _covered:
+		c.visible = not sheet
+	# It shows itself every frame, whoever hides it.
+	_minimap.modulate.a = 0.0 if sheet else 1.0
+	# Between the panels.
+	_boss_bar.pivot_offset = Vector2(_boss_bar.size.x * 0.5, 0.0)
+	_boss_bar.scale = Vector2.ONE * (BOSS_BAR_SHRUNK if sheet else 1.0)
+	_sheet.set_strip_top(_boss_bar.get_global_rect().end.y + 6.0 if _boss_bar.visible else StatSheet.TOP)
+	var at := _sheet.get_global_mouse_position()
+	var tip := {}
+	if sheet:
+		_sheet.update(p)
+		_sheet.set_run("%s   %s   %s" % [_gold_label.text, _timer_label.text, _difficulty_label.text])
+		_sheet.hover(at)
+		tip = tip_at(p, at)
+		if not tip.is_empty():
+			Hooks.emit("sheet.tip", {"player": p, "tip": tip})
+	_tip.point(tip, at)
+
+
+## The cursor is there to point at things while the sheet is open. The menu and the end screen, which close the
 ## sheet, keep it.
 func _free_mouse(sheet: bool, p: Player) -> void:
 	p.sheet_open = sheet
@@ -372,14 +399,14 @@ func _free_mouse(sheet: bool, p: Player) -> void:
 			Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 
 
-## The tip of the ability at this spot of the screen, on the sheet or on the HUD beside it; {} when there is none.
+## The tip of what is at this spot of the screen, on the sheet or on the HUD beside it; {} when there is none.
 func tip_at(p: Player, at: Vector2) -> Dictionary:
 	if _sheet.covers(at):
 		return _sheet.tip_at(at)
 	for id: String in _slots:
 		var slot: Control = _slots[id]
 		if slot.is_visible_in_tree() and slot.get_global_rect().has_point(at):
-			return AbilityTip.of_ability(Content.abilities[id], p.items)
+			return HoverTip.of_ability(Content.abilities[id], p.items)
 	return {}
 
 
