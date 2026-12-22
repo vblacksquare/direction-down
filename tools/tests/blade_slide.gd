@@ -11,6 +11,8 @@ var _failed := 0
 func _ready() -> void:
 	_check_clips()
 	_check_cut()
+	await _check_slope(0.35)
+	await _check_slope(-0.35)
 	await _check_animator()
 	print("[blade_slide] %s" % ("FAILED: %d" % _failed if _failed else "ok"))
 	get_tree().quit(1 if _failed else 0)
@@ -86,13 +88,39 @@ func _check_cut() -> void:
 	for i in int(BladeCut.LIFE / DT) + 2:
 		cut.advance(DT, false, at, Vector3.FORWARD, at + behind)
 	_check("it is gone after the slide", cut.sample_count() == 0 and not cut.visible, cut.sample_count())
-	# Uphill the ground behind is lower than the hero's feet.
-	for i in 60:
-		at += (Vector3.FORWARD + Vector3.UP * 0.3) * SPEED * DT
-		cut.advance(DT, true, at, Vector3.FORWARD, at + behind + Vector3.DOWN * 0.45)
-	head = cut._samples[-1][0]
-	_check("uphill it follows the slope", absf(head.y - (at.y - 0.45 + BladeCut.LIFT)) < 0.05, head.y - at.y)
 	cut.free()
+
+
+## On a real slope, up, down and across it: the cut starts and lies on the ground with both its edges, and the grass
+## is down along it.
+func _check_slope(slant: float) -> void:
+	var body := StaticBody3D.new()
+	var shape := CollisionShape3D.new()
+	shape.shape = WorldBoundaryShape3D.new()
+	(shape.shape as WorldBoundaryShape3D).plane = Plane(Vector3(-0.2, 1.0, slant).normalized(), 0.0)
+	body.add_child(shape)
+	add_child(body)
+	await get_tree().physics_frame
+	await get_tree().physics_frame
+	var ground := func(p: Vector3) -> float: return 0.2 * p.x - slant * p.z
+	var cut := BladeCut.new()
+	add_child(cut)
+	var at := Vector3(100.0, 0.0, 100.0)
+	for i in 40:
+		at += Vector3.FORWARD * SPEED * DT
+		at.y = ground.call(at)
+		cut.advance(DT, true, at, Vector3.FORWARD, at + Vector3(0.8, -0.04, 1.5))
+	_check("slope %s: the blade cuts" % slant, cut.sample_count() > 10, cut.sample_count())
+	var off := 0.0
+	for s in cut._samples:
+		for p: Vector3 in [s[0], s[1], s[4]]:
+			off = maxf(off, absf(p.y - ground.call(p) - BladeCut.LIFT))
+	_check("slope %s: the cut lies on the ground" % slant, off < 0.01, off)
+	var last: Vector3 = cut._samples[-1][0]
+	_check("slope %s: the grass is down round it" % slant, GroundMarks.age_at(last + Vector3(0.3, 0.0, 0.3)) < 1.0)
+	_check("slope %s: the grass stands further off" % slant, GroundMarks.age_at(last + Vector3(2.0, 0.0, 0.0)) > 100.0)
+	cut.free()
+	body.free()
 
 
 ## The whole hero, frame by frame, with the skeleton's layers at work: run, slide straight, turning right, run.

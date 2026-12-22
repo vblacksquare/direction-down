@@ -9,6 +9,11 @@ extends CharacterBody3D
 ## Attack rate multiplier cap (a shot needs at least one physics tick anyway).
 const MAX_ATTACK_SPEED := 10.0
 const MOUSE_SENSITIVITY := 0.0025
+## The camera hangs this far behind the shoulder, metres; further in a slide, or the trail of the blade, dragged
+## 1.5 m behind the hero, would be below the picture. CAMERA_FOLLOW: how fast it goes from one to the other, 1/s.
+const CAMERA_DISTANCE := 3.5
+const CAMERA_DISTANCE_SLIDE := 5.0
+const CAMERA_FOLLOW := 5.0
 ## Each input packet repeats the last N frames, so a lost packet loses nothing.
 const SEND_REDUNDANCY := 4
 const MAX_INPUT_QUEUE := 10
@@ -639,6 +644,8 @@ func _footsteps(p: Vector3, delta: float) -> void:
 ## Field of view and shake from the settings.
 func _update_camera(delta: float) -> void:
 	camera.fov = float(Settings.values.fov)
+	var back := CAMERA_DISTANCE_SLIDE if motor["slide_vel"] != Vector3.ZERO else CAMERA_DISTANCE
+	camera_rig.spring_length = lerpf(camera_rig.spring_length, back, 1.0 - exp(-CAMERA_FOLLOW * delta))
 	shake = move_toward(shake, 0.0, delta * 2.5)
 	var amount := shake * shake * 0.25 if Settings.values.camera_shake else 0.0
 	camera.h_offset = randf_range(-amount, amount)
@@ -829,7 +836,7 @@ func _build_plain_body() -> void:
 func _build_camera() -> void:
 	camera_rig = SpringArm3D.new()
 	camera_rig.top_level = true
-	camera_rig.spring_length = 3.5
+	camera_rig.spring_length = CAMERA_DISTANCE
 	camera_rig.collision_mask = 1
 	camera_rig.margin = 0.2
 	add_child(camera_rig)

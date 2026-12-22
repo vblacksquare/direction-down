@@ -69,6 +69,9 @@ func setup(layout: LevelGenerator.Layout, view: TerrainView, run_seed: int) -> v
 ## Moves the centre of the scatter to the player's position `p`: starts computing the chunks round it, builds
 ## the finished ones, and shows only the detail layers in range.
 func follow(p: Vector3) -> void:
+	GroundMarks.flush()
+	for l in GRASS.size():
+		(_materials["grass%d" % l] as ShaderMaterial).set_shader_parameter("press_now", GroundMarks.now())
 	_refresh_queue(p)
 	while not _queue.is_empty() and _pending.size() < MAX_JOBS:
 		_start_job(_queue.pop_front())
@@ -514,6 +517,9 @@ func _grass_material(layer: Dictionary) -> ShaderMaterial:
 	m.set_shader_parameter("splat_a", _ground_map)
 	m.set_shader_parameter("splat_origin", _half + 0.5)
 	m.set_shader_parameter("splat_size", float(_layout.samples()))
+	m.set_shader_parameter("press_tex", GroundMarks.texture())
+	m.set_shader_parameter("press_span", GroundMarks.SPAN)
+	m.set_shader_parameter("press_life", GroundMarks.LIFE)
 	m.set_shader_parameter("fade_start", layer.from)
 	m.set_shader_parameter("fade_end", layer.to)
 	return m
