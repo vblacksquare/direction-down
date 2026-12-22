@@ -16,7 +16,7 @@ const FRAMES := 8
 const SECONDS := 1.0
 
 var _world: World
-var _hero: Player
+var _hero: Node3D
 var _stage: Node3D
 var _frames := 0
 var _time := 0.0
@@ -29,8 +29,9 @@ var _trail: GhostTrail
 var _charge: ThrowCharge
 
 
-## hero: the local player, whose weapon is drawn as it looks when thrown; may be null.
-func setup(world: World, hero: Player = null) -> void:
+## hero: a model of the local player's character, whose weapon is drawn as it looks when thrown; may be null. One that
+## is nobody's yet is drawn here too, half there as when he comes into being, then whole, and goes with this.
+func setup(world: World, hero: Node3D = null) -> void:
 	_world = world
 	_hero = hero
 	name = "EffectWarmup"
@@ -49,6 +50,10 @@ func setup(world: World, hero: Player = null) -> void:
 	_add_pickup()
 	_add_crowds()
 	_add_lasting()
+	if _hero and _hero.get_parent() == null:
+		_stage.add_child(_hero)
+		Models.set_ghost_presence(_hero, 0.5)
+		Models.set_formed(_hero, 0.5)
 	_add_weather()
 	for def: GroundMarkDef in Content.ground_marks.values():
 		_stage.add_child(GroundTracks.sample(def))
@@ -59,6 +64,8 @@ func _process(delta: float) -> void:
 	_time += delta
 	if _frames <= PLAYS:
 		_play()
+	elif _frames == PLAYS + 1 and _hero and _stage.is_ancestor_of(_hero):
+		Models.set_formed(_hero, 1.0)
 	var at := PLACE + Vector3(0.0, 0.0, -0.1 * _frames)
 	_slick.advance(delta, true, at, Vector3.FORWARD)
 	_cut.advance(delta, true, at, Vector3.FORWARD, at)
@@ -150,7 +157,7 @@ func _add_lasting() -> void:
 	_stage.add_child(BossView.sector(0.0, 1.0, PI, 0.3))
 	_charge = ThrowCharge.new()
 	_stage.add_child(_charge)
-	var weapon := Models.polearm(_hero.visual) if _hero and _hero.visual else null
+	var weapon := Models.polearm(_hero) if _hero else null
 	if weapon:
 		_stage.add_child(weapon)
 
