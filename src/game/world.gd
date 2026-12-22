@@ -1158,6 +1158,12 @@ func _s_pickup_added(id: int, item_id: String, pos: Vector3) -> void:
 	Sfx.play_at("item_drop", pos)
 
 
+## An opened container throws out an item: it flies from the container to pos, where it lands.
+@rpc("authority", "reliable")
+func _s_pickup_launched(id: int, item_id: String, from: Vector3, pos: Vector3) -> void:
+	pickups.add(id, item_id, pos, not is_bot, from)
+
+
 @rpc("authority", "reliable")
 func _s_pickup_removed(id: int) -> void:
 	pickups.remove(id)

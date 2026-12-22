@@ -637,7 +637,7 @@ again replaces that sound everywhere:
 | `hud_message` | A message for the local player (not enough gold) |
 | `chain_arc` | Lightning between enemies |
 | `chest_open` | A chest opens, where it stands (the core chests' `sound`) |
-| `item_drop` | An item is dropped, where it lands |
+| `item_drop` | An item is dropped or thrown out of a chest, where it lands |
 | `run_won`, `run_lost`, `pause` | End of the run; the match pauses or resumes |
 | `kill` | The local player's kill, over the enemy's own death sound |
 | `step`, `jump`, `jump_double`, `land`, `slide` | The local player's movement (`slide` loops) |
@@ -841,13 +841,17 @@ steps: first the pack, by the `weight` of each (an item in no pack never comes o
 rarity. A pack without a card of the object's rarities is left out; a rarity the pack lacks gives its share to
 the others. `world.objects.add(id, position)` places one by hand.
 
+The item does not go to the player who opened the object: it is thrown out to a random side, lands within 3 m, and
+lies there turning and glowing in its rarity's colour (as the mod's `icons/<id>.png` or `.svg`; without an icon, a shard)
+until anybody takes it with the interact key. That fires `item.picked`. A `hidden` item goes to the opener at once.
+
 ## Passing items
 
 On the character sheet (Tab) the mouse wheel selects an item and G (`drop_item`) drops one copy. It lies in the
 world in its rarity's colour, and anybody takes it with the interact key. Innate and hidden items, the weapons
 a character starts with and items with `"droppable": false` stay with their owner; `item.drop` can cancel a
 drop. A taken item fires `item.taken`, not `item.picked`, brings no health and no ready ability charges, so
-handlers of `item.picked` can't be fed by passing one item back and forth. At most 48 items lie around.
+handlers of `item.picked` can't be fed by passing one item back and forth. At most 48 dropped items lie around.
 
 ## Elites
 
@@ -1005,7 +1009,7 @@ during a run unless a handler lowers it.
 | `player.died` | `world, player, attacker` |
 | `player.revived` | `world, player, by` (the reviver, may be `none`) |
 | `player.spectating` | `world, player, reason` ("died", "joined": too late into the run, "rejoined": came back dead): the player starts to watch; not emitted when the death ends the run |
-| `item.picked` | `world, player, item, count` |
+| `item.picked` | `world, player, item, count`: a player got a new item; one from a chest counts when it is taken off the ground |
 | `ability.used` | `world, caster, ability` (id), `stacks`; after its `use`, aim: `world.ref_aim(caster)` |
 | `stats.compute` | `stats` (mutable), `base`, `items` |
 | `difficulty.compute` | `world, time, players, value` |
@@ -1015,7 +1019,7 @@ during a run unless a handler lowers it.
 | `chest.roll` | `world, tier, packs` and `rarities` (weights, mutable; the pack is drawn first), `item` (set to force) |
 | `object.spawn` | `world, def_id, position, cancel`: a map object is about to be placed; change `def_id` or `position` |
 | `object.use` | `world, player, id, def_id, position, cost, gold, rarities, cancel`: a player uses a map object; `cost`, `gold` and `rarities` are mutable |
-| `object.used` | same, plus `item` (the id it gave, may be empty) |
+| `object.used` | same, plus `item` (the id it threw out, may be empty; whoever takes it fires `item.picked`) |
 | `item.drop` | `world, player, item, cancel`: a player is about to drop one copy |
 | `item.dropped` | `world, player, item, position` |
 | `item.taken` | `world, player, item`: a dropped item was picked up (not `item.picked`, which is for new items) |

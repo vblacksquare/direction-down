@@ -1,32 +1,49 @@
 class_name PickupView
 extends Node3D
-## An item lying in the world: a turning shard in its rarity's colour, with its name once the local
-## player comes near.
+## An item lying in the world: its picture cut out of a thick plate (or a shard, without one), slowly turning in a
+## glow of its rarity's colour, with its name once the local player comes near. One thrown out of a container
+## flies to its spot first (fly).
 
 const NAME_DISTANCE := 7.0
-const HEIGHT := 0.7
-const BOB := 0.12
-const BOB_SPEED := 2.4
+const HEIGHT := 0.75
+const BOB := 0.07
+const BOB_SPEED := 1.6
+## Radians per second.
+const TURN := 0.9
+## The plate: its side, its thickness and the layers it is made of.
+const SIDE := 0.72
+const THICKNESS := 0.07
+const LAYERS := 9
+## Top of the arc over the straight line, and where in the container it starts (metres).
+const ARC := 1.5
+const START_HEIGHT := 0.5
+
+const GLOW := preload("res://src/client/pickup_glow.gdshader")
+
+static var _plate: ArrayMesh
+static var _glows: Dictionary = {}
 
 var _world: World
-var _shard: MeshInstance3D
+var _body: MeshInstance3D
 var _label: Label3D
 var _time := 0.0
+var _from := Vector3.ZERO
+var _to := Vector3.ZERO
+## Seconds since the container was used; negative: it lies on its spot.
+var _flight := -1.0
 
 
 func setup(world: World, def: ItemDef) -> void:
 	_world = world
 	var color := Content.rarity_color(def.rarity)
-	_shard = MeshInstance3D.new()
-	var mesh := SphereMesh.new()
-	mesh.radius = 0.24
-	mesh.height = 0.62
-	mesh.radial_segments = 4
-	mesh.rings = 1
-	_shard.mesh = mesh
-	_shard.material_override = Palette.glow(color, 2.0)
-	_shard.position.y = HEIGHT
-	add_child(_shard)
+	_body = _make_body(def, color)
+	_body.position.y = HEIGHT
+	_body.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(_body)
+	_add_glow(color, false, Vector2(1.9, 1.9), 0.55, HEIGHT)
+	_add_glow(color, true, Vector2(0.5, 2.6), 0.3, 1.3)
+	_add_lamp(color)
+	_add_motes(color)
 	_label = Label3D.new()
 	_label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	_label.text = Describe.label(def.name_key, def.id)
@@ -41,9 +58,140 @@ func setup(world: World, def: ItemDef) -> void:
 	add_child(_label)
 
 
+## It flies out of the container standing at `from` to where the node stands now.
+func fly(from: Vector3) -> void:
+	_from = from + Vector3(0.0, START_HEIGHT, 0.0)
+	_to = position
+	_flight = 0.0
+	visible = false
+	position = _from
+
+
 func _process(delta: float) -> void:
 	_time += delta
-	_shard.rotation.y = _time * 1.6
-	_shard.position.y = HEIGHT + sin(_time * BOB_SPEED) * BOB
+	_body.rotation.y = _time * TURN
+	_body.position.y = HEIGHT + sin(_time * BOB_SPEED) * BOB
+	if _flight >= 0.0:
+		_fly_on(delta)
 	var p := _world.local_player
-	_label.visible = p != null and p.position.distance_to(position) < NAME_DISTANCE
+	_label.visible = _flight < 0.0 and p != null and p.position.distance_to(position) < NAME_DISTANCE
+
+
+func _fly_on(delta: float) -> void:
+	_flight += delta
+	var t := (_flight - Pickups.LAUNCH_DELAY) / Pickups.FLIGHT
+	if t < 0.0:
+		return
+	visible = true
+	if t < 1.0:
+		position = _from.lerp(_to, t) + Vector3(0.0, ARC * 4.0 * t * (1.0 - t), 0.0)
+		scale = Vector3.ONE * lerpf(0.3, 1.0, minf(t * 2.5, 1.0))
+		return
+	_flight = -1.0
+	position = _to
+	scale = Vector3.ONE
+	Sfx.play_at("item_drop", _to)
+
+
+static func _make_body(def: ItemDef, color: Color) -> MeshInstance3D:
+	var mi := MeshInstance3D.new()
+	var tex := HudStyle.icon(def.mod_id, def.id)
+	if tex == null:
+		var shard := SphereMesh.new()
+		shard.radius = 0.24
+		shard.height = 0.62
+		shard.radial_segments = 4
+		shard.rings = 1
+		mi.mesh = shard
+		mi.material_override = Palette.glow(color, 2.0)
+		return mi
+	mi.mesh = _plate_mesh()
+	var m := StandardMaterial3D.new()
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	m.albedo_texture = tex
+	# A picture keeps its own colours, a white sign takes the rarity's.
+	m.albedo_color = Color.WHITE if HudStyle.is_picture(tex) else color
+	m.vertex_color_use_as_albedo = true
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
+	m.alpha_scissor_threshold = 0.5
+	m.cull_mode = BaseMaterial3D.CULL_DISABLED
+	mi.material_override = m
+	return mi
+
+
+## Layers of the picture one behind another, which read as one thick piece; those inside are dark, like its rim.
+static func _plate_mesh() -> ArrayMesh:
+	if _plate:
+		return _plate
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var h := SIDE * 0.5
+	for i in LAYERS:
+		var z := (float(i) / (LAYERS - 1) - 0.5) * THICKNESS
+		var tone := 1.0 if i == 0 or i == LAYERS - 1 else 0.35
+		for c: Vector2 in [Vector2(0, 0), Vector2(1, 0), Vector2(1, 1), Vector2(0, 0), Vector2(1, 1), Vector2(0, 1)]:
+			st.set_color(Color(tone, tone, tone))
+			st.set_normal(Vector3.BACK)
+			st.set_uv(c)
+			st.add_vertex(Vector3(lerpf(-h, h, c.x), lerpf(h, -h, c.y), z))
+	_plate = st.commit()
+	return _plate
+
+
+func _add_glow(color: Color, beam: bool, size: Vector2, strength: float, height: float) -> void:
+	var key := "%s%s" % [color.to_html(), beam]
+	if not _glows.has(key):
+		var m := ShaderMaterial.new()
+		m.shader = GLOW
+		m.set_shader_parameter("color", color)
+		m.set_shader_parameter("beam", beam)
+		m.set_shader_parameter("size", size)
+		m.set_shader_parameter("strength", strength)
+		_glows[key] = m
+	var mi := MeshInstance3D.new()
+	mi.mesh = QuadMesh.new()
+	mi.material_override = _glows[key]
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	# The shader turns the quad to the camera, past the bounds of its mesh.
+	mi.extra_cull_margin = size.y
+	mi.position.y = height
+	add_child(mi)
+
+
+## Colours the ground round it.
+func _add_lamp(color: Color) -> void:
+	var lamp := OmniLight3D.new()
+	lamp.light_color = color
+	lamp.light_energy = 0.9
+	lamp.omni_range = 2.6
+	lamp.distance_fade_enabled = true
+	lamp.distance_fade_begin = 25.0
+	lamp.distance_fade_length = 10.0
+	lamp.position.y = HEIGHT
+	add_child(lamp)
+
+
+## A few sparks drifting up.
+func _add_motes(color: Color) -> void:
+	var p := CPUParticles3D.new()
+	p.amount = Graphics.particles(6)
+	p.lifetime = 2.2
+	p.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE
+	p.emission_sphere_radius = 0.35
+	var mote := BoxMesh.new()
+	mote.size = Vector3.ONE * 0.022
+	p.mesh = mote
+	p.material_override = Palette.glow(color, 1.6)
+	p.direction = Vector3.UP
+	p.spread = 12.0
+	p.gravity = Vector3.ZERO
+	p.initial_velocity_min = 0.2
+	p.initial_velocity_max = 0.45
+	var fade := Curve.new()
+	fade.add_point(Vector2(0.0, 0.0))
+	fade.add_point(Vector2(0.25, 1.0))
+	fade.add_point(Vector2(1.0, 0.0))
+	p.scale_amount_curve = fade
+	p.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	p.position.y = 0.4
+	add_child(p)

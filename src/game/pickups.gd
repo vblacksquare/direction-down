@@ -1,9 +1,10 @@
 class_name Pickups
 extends RefCounted
-## Items lying in the world: a player drops one copy from the character sheet and anybody may take it.
-## The server owns them; a client holds the same list, with a node each.
+## Items lying in the world: thrown out by an opened container, or one copy a player dropped from the character
+## sheet. Anybody may take them. The server owns them; a client holds the same list, with a node each.
 
-## Most lying around at once: a drop past that is refused, so nobody can flood the network.
+## Most dropped by players lying around at once: a drop past that is refused, so nobody can flood the network.
+## What containers throw out does not count and is never refused.
 const MAX_COUNT := 48
 ## Seconds of match time between two drops of one player.
 const DROP_COOLDOWN := 0.25
@@ -11,10 +12,21 @@ const DROP_COOLDOWN := 0.25
 const DROP_DISTANCE := 1.6
 ## Drops keep this far apart where there is room.
 const SPACING := 0.6
+## An item leaves an opened container this long after the use (the lid is falling open by then), and flies this long.
+const LAUNCH_DELAY := 0.2
+const FLIGHT := 0.75
+## How far from its container an item lands: the first tries go far, the later ones closer.
+const THROW_FAR := 2.8
+const THROW_NEAR := 1.3
+const THROW_TRIES := 16
+## It lands no further than this above or below the container, so one up on a tower does not lose its item.
+const THROW_STEP := 1.2
 const DIRECTIONS := [0.0, 40.0, -40.0, 80.0, -80.0, 130.0, -130.0, 180.0]
 
 var world: World
-var list: Dictionary = {}  # id -> {id, item, pos, node (clients with visuals)}
+## id -> {id, item, pos, lands_at (run time it can be taken from), fresh (server: new, nobody has had it yet),
+## node (clients with visuals)}
+var list: Dictionary = {}
 var _next_id := 0
 var _last_drop: Dictionary = {}  # peer id -> run time
 
@@ -32,11 +44,13 @@ static func can_drop(character_id: String, item_id: String) -> bool:
 	return not (character and character.items.has(item_id) and def.ability != "")
 
 
-## The nearest pickup within max_dist, or {}.
+## The nearest pickup within max_dist that has landed, or {}.
 func nearest(pos: Vector3, max_dist: float = MapObjects.RANGE) -> Dictionary:
 	var best: Dictionary = {}
 	var best_d2 := max_dist * max_dist
 	for p: Dictionary in list.values():
+		if float(p.get("lands_at", 0.0)) > world.run_time:
+			continue
 		var d2 := pos.distance_squared_to(p.pos)
 		if d2 < best_d2:
 			best_d2 = d2
@@ -65,7 +79,7 @@ func drop(p: Player, item_id: String) -> bool:
 		return false
 	if world.run_time - float(_last_drop.get(p.peer_id, -DROP_COOLDOWN)) < DROP_COOLDOWN:
 		return false
-	if list.size() >= MAX_COUNT:
+	if _dropped_count() >= MAX_COUNT:
 		world.push_event(["msg", p.peer_id, "HUD_TOO_MANY_PICKUPS"])
 		return false
 	var me := {"kind": "player", "id": p.peer_id}
@@ -93,6 +107,16 @@ func drop(p: Player, item_id: String) -> bool:
 	return true
 
 
+## A container standing at `from` throws an item out in a random direction, for whoever takes it first.
+func launch(item_id: String, from: Vector3, opener: Player) -> void:
+	var entry := {"id": _next_id, "item": item_id, "pos": _throw_spot(from, opener), "fresh": true,
+		"lands_at": world.run_time + LAUNCH_DELAY + FLIGHT}
+	_next_id += 1
+	list[entry.id] = entry
+	for rp: int in world.ready_peers:
+		world._s_pickup_launched.rpc_id(rp, entry.id, item_id, from, entry.pos)
+
+
 ## Gone from the world before anybody else can reach for it: one item, one taker.
 func take(p: Player, entry: Dictionary) -> bool:
 	if not list.has(entry.id):
@@ -101,6 +125,10 @@ func take(p: Player, entry: Dictionary) -> bool:
 	for rp: int in world.ready_peers:
 		world._s_pickup_removed.rpc_id(rp, entry.id)
 	var item_id: String = entry.item
+	if entry.get("fresh", false):
+		print("[server] %s took %s" % [p.player_name, item_id])
+		world.give_item(p, item_id)
+		return true
 	var health := p.hp
 	var before := p.ability_state.duplicate(true)
 	p.items[item_id] = int(p.items.get(item_id, 0)) + 1
@@ -140,9 +168,37 @@ func _landing(p: Player) -> Vector3:
 			to = (wall.position as Vector3) - dir * 0.3
 		var floor_hit := space.intersect_ray(PhysicsRayQueryParameters3D.create(to, to + Vector3.DOWN * 40.0, 1))
 		spot = floor_hit.position if not floor_hit.is_empty() else Vector3(to.x, p.position.y, to.z)
-		if nearest(spot, SPACING).is_empty():
+		if not _crowded(spot):
 			break
 	return spot
+
+
+## Where an item thrown out of a container lands: any side of it, in plain reach: no wall between, about as high
+## as the container, dry, on the map, clear of other pickups. With no such spot, at the feet of the opener.
+func _throw_spot(from: Vector3, opener: Player) -> Vector3:
+	var space := world.get_world_3d().direct_space_state
+	var above := from + Vector3(0.0, THROW_STEP, 0.0)
+	for i in THROW_TRIES:
+		var angle := world.rng.randf() * TAU
+		var to := above + Vector3(cos(angle), 0.0, sin(angle)) * lerpf(THROW_FAR, THROW_NEAR, float(i) / (THROW_TRIES - 1))
+		if world.level.is_water(to.x, to.z) or world.level.distance_outside(to) > 0.0:
+			continue
+		if not space.intersect_ray(PhysicsRayQueryParameters3D.create(above, to, 1)).is_empty():
+			continue
+		var down := PhysicsRayQueryParameters3D.create(to, to + Vector3.DOWN * THROW_STEP * 2.0, 1)
+		var floor_hit := space.intersect_ray(down)
+		if not floor_hit.is_empty() and not _crowded(floor_hit.position):
+			return floor_hit.position
+	return _landing(opener)
+
+
+## Whether another pickup lies, or is about to land, too close to `spot`.
+func _crowded(spot: Vector3) -> bool:
+	return list.values().any(func(p: Dictionary) -> bool: return spot.distance_to(p.pos) < SPACING)
+
+
+func _dropped_count() -> int:
+	return list.values().filter(func(p: Dictionary) -> bool: return not p.get("fresh", false)).size()
 
 
 # --- Client ------------------------------------------------------------------
@@ -154,14 +210,19 @@ func apply(entries: Array, visuals: bool) -> void:
 		add(e[0], e[1], e[2], visuals)
 
 
-func add(id: int, item_id: String, pos: Vector3, visuals: bool) -> void:
+## from: the container it flies out of, or null for one that already lies there.
+func add(id: int, item_id: String, pos: Vector3, visuals: bool, from: Variant = null) -> void:
 	remove(id)
 	var entry := {"id": id, "item": item_id, "pos": pos}
+	if from != null:
+		entry["lands_at"] = world.run_time + LAUNCH_DELAY + FLIGHT
 	if visuals and Content.items.has(item_id):
 		var node := PickupView.new()
 		node.setup(world, Content.items[item_id])
 		world.add_child(node)
 		node.position = pos
+		if from != null:
+			node.fly(from)
 		entry["node"] = node
 	list[id] = entry
 
