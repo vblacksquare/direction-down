@@ -3,6 +3,10 @@ class_name ModRequirements
 ## mods with the least version of each, and `load_after`, mods it only wants to come after.
 ## A mod whose needs are not met is not started: refused with a reason, instead of failing in the middle of a run.
 
+## ModApi.VERSION, which says when it changes. It stands here because this is read before the game's classes are loaded
+## (ModSet), and naming ModApi would load them.
+const API_VERSION := "1.3"
+
 
 ## `ids` with every mod after the ones it requires or loads after, otherwise in the same order.
 ## by_id: mod id -> ModInfo. Mods that need each other stay as they are.
@@ -55,11 +59,11 @@ static func api_problem(info: ModInfo) -> Array:
 	if info.api == "":
 		return []
 	var wanted := numbers(info.api)
-	var ours := numbers(ModApi.VERSION)
+	var ours := numbers(API_VERSION)
 	if wanted[0] < ours[0]:
-		return ["MODS_API_OLD", info.api, ModApi.VERSION]
-	if compare(info.api, ModApi.VERSION) > 0:
-		return ["MODS_API_NEW", info.api, ModApi.VERSION]
+		return ["MODS_API_OLD", info.api, API_VERSION]
+	if compare(info.api, API_VERSION) > 0:
+		return ["MODS_API_NEW", info.api, API_VERSION]
 	return []
 
 
@@ -92,6 +96,8 @@ static func describe(reason: Array) -> String:
 			return "needs the mod %s %s or newer, %s is installed" % reason.slice(1)
 		"MODS_NEEDS_SIDE":
 			return "needs the mod %s, whose side \"%s\" does not cover \"%s\"" % reason.slice(1)
+		"MODS_BROKEN_SCRIPTS":
+			return "a script of the game it replaces does not work with this version"
 		"MODS_NEEDS_OFF":
 			return "needs the mod %s, which does not run" % reason.slice(1)
 	return str(reason)

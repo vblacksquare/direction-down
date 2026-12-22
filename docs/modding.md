@@ -48,6 +48,8 @@ such items into 256x256 icons.
   first number and a second one no greater than its own; any other is refused with the reason in the log and in the
   "Моды" menu. The first number changes when something mods use changes or goes, the second when something is added.
   A mod that names none is started, with a warning.
+  What the promise covers in the game's own classes (`world.*`, `Player`, `Combat`...) is listed in
+  [stable-api.md](stable-api.md); the rest may change in any update.
 - `requires` (optional): mods yours cannot run without, each with the least version that will do:
   `"requires": {"other_mod": "1.2.0"}`. They start before yours whatever the order in the menu; if one is missing,
   too old, switched off or refused itself, yours is not started. A `both` mod can only require `both` mods.
@@ -104,6 +106,14 @@ not compressed in video memory (they do get mipmaps). Each file is read once, wh
 Files under `overrides/` in the mod folder replace game files (`overrides/src/x.gd` → `res://src/x.gd`). This
 works for the game's sounds, music, textures, icons and models too, except the hero's model
 (`mods/core/models/player.glb`): give the characters another one instead, see [Characters](#characters).
+
+Replacing a script is the way to change what no definition or hook reaches. Packs are mounted before the game's scripts
+are loaded, so every one of them can be replaced, autoloads too, but for the few that find the mods (`boot.gd`,
+`mod_set.gd`, `mod_info.gd`, `mod_requirements.gd`, `pck_reader.gd`). Mind the price: of two mods that replace the same script only one
+works, and an update of the game may break yours, so prefer a hook where there is one. Start from the script of the very
+version of the game you write for, and make the mod `both` if the server and the clients run it. If a replaced script does not
+compile, a server stops with the reason, and a client starts without the mod and says so in the "Моды" menu. Pack such a mod
+with the current `tools/pack_mod.gd`: an older one makes packs whose scripts an exported game ignores.
 
 Load order and disabled mods are set in the "Моды" menu and stored in `user://mods.cfg`
 (`[mods] order=[...] disabled=[...]`); `core` always loads first, the mod lower in the order wins.
@@ -162,6 +172,9 @@ never checked. Private repositories are not supported.
 | `api.character({...})` | Playable character, see below |
 | `api.sound({...})` | Sound, see below |
 | `api.music({...})` | A looping layer of a music track, see Music |
+| `api.planet({...})` | A planet for levels to lie on, see [Game modes and levels](#game-modes-and-levels) |
+| `api.mode({...})` | A game mode, see [Game modes and levels](#game-modes-and-levels) |
+| `api.action({...})`, `api.movement({...})`, `api.motor_state({...})` | A key, the numbers of the movement, state of a move of your own, see [Movement](#movement) |
 | `api.map_object({...})` | Something on the map that can be used once, see [Map objects](#map-objects) |
 | `api.map_object_group({...})` | Map objects sharing one count: `id`, `count` |
 | `api.level_piece({...})`, `api.level_blocks(folder)` | Pieces of the level, see [Level pieces](#level-pieces) |
@@ -520,6 +533,54 @@ letting go of crouch runs it out along the ground. After a slide no landing star
 
 A jump within `HOP_WINDOW` seconds of landing (or pressed just before it) while moving and not crouched is a
 bunny hop: it adds `HOP_GAIN` m/s, up to `HOP_MAX_MULT` times the walking or sprinting speed.
+
+**Numbers.** `api.movement({"gravity": 12.0, "air_accel": 40.0})` changes them for everybody; the names are the keys of
+`PlayerMotor.TUNING`. To let items change one, register a stat of that name with the game's value as its default
+(`api.stat({"id": "gravity", "default": 24.0, "min": 1.0})`): then each body goes by its own.
+
+**Moves of your own** (a grappling hook, a wall run, flight) take part in the step itself. The server and the owning
+client run every step, and the client runs its latest ones again after each correction, so a handler may only read its
+arguments and the level, and change `motor` and the velocity: no effects, no sounds, no random numbers, no enemies.
+What a move has to remember goes into `motor`, in fields the mod adds; a variable of the mod would not go back
+when the client starts over. The mod has to be `both`.
+
+```gdscript
+func _mod_init() -> void:
+	api.action({"id": "hook", "bind": "X", "hold": true})  # lang/ru.json: "ACTION_HOOK": "Крюк"
+	api.motor_state({"hook_at": Vector3.ZERO, "hooked": false})
+	api.on("move.velocity", _pull)
+
+func _pull(ctx: Dictionary) -> void:
+	if not ActionDef.pressed(ctx.frame, "hook"):
+		ctx.motor.hooked = false
+		return
+	var body: CharacterBody3D = ctx.body
+	if not ctx.motor.hooked:
+		var from := PlayerMotor.aim_origin(body.position, ctx.frame[3])
+		var to := from + PlayerMotor.aim_dir(ctx.frame[3], ctx.frame[4]) * 40.0
+		var hit := body.get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(from, to, 1))
+		if hit.is_empty():
+			return
+		ctx.motor.hook_at = hit.position
+		ctx.motor.hooked = true
+	ctx.velocity = body.position.direction_to(ctx.motor.hook_at) * 20.0
+```
+
+`stance = "fly"` on a `Player` makes the hero's model fly instead of falling. Draw the rope in `client.tick`, from
+`motor`, which clients have for every player. `mods_src/example_hook` is this mod in full.
+
+<!-- move-hooks:begin -->
+| Event | Context |
+| --- | --- |
+| `move.before` | `body` (the Player), `frame, stats, motor, delta, cancel`: a player is about to make one step of movement; change `motor` or `body.velocity`, or set `cancel` and move the body yourself |
+| `move.velocity` | same without `cancel`, plus `velocity` (mutable): what the game made of the keys, gravity, jumps and slides, right before the body moves by it |
+| `move.after` | `body, frame, stats, motor, delta`: the step is made; `motor.grounded` is this step's |
+<!-- move-hooks:end -->
+
+**Keys.** `api.action` adds a key to the settings page: `id`, `bind` (default key, as for abilities; if something has
+it, the player has to choose one), `hold`. A `both` mod's key travels with the player's input: `ActionDef.pressed(frame, id)` in the
+hooks above, and `action.pressed` on the server for one without `hold`. A `client` mod reads its own with
+`Input.is_action_just_pressed(def.action())`. The mods together have room for 24 keys the server knows.
 
 Two stats change the slide, for any item (no item of the base game uses them now):
 
@@ -1032,6 +1093,70 @@ The paths are fields shared by all enemies of a kind of body and all players sta
 `src/server/swarm_nav.gd`), followed only while the straight way is blocked. Bosses use them too. When the
 server's ticks run over budget, the hook `server.load` says how much it eases off (`LoadControl.LEVELS`).
 
+## Game modes and levels
+
+A match is played by a mode. The game has the story (`story`); a mod adds its own, and with more than one the host
+chooses in the lobby (a dedicated server: `"mode"` in `settings` of its config file, or `--mode=<id>`).
+
+```gdscript
+api.mode({"id": "journey", "hooks": {"finale.start": _go_on, "level.changed": _arrive}})
+```
+
+| Field | Meaning |
+| --- | --- |
+| `id`, `name_key`, `desc_key` | The texts are `MODE_<ID>` and `MODE_<ID>_DESC` unless given |
+| `lose_when_all_dead` | `true`: the run is lost once nobody is alive |
+| `boss` | `true`: the boss point stands on the target site |
+| `director` | `true`: enemies are spawned over time |
+| `planet` | Where its runs begin, see below |
+| `hooks` | Hook -> handler, like `api.on`, but they run only while this mode is played |
+
+`GameModeDef.now().id` is the mode being played, on the server and on clients. A mode has to be in a `both` mod.
+
+**Winning and losing.** `world.finish_run(won)` ends the run. Cancel `run.ending` to let it go on, `player.dying` to keep
+a player alive.
+
+**The next level.** `world.change_level()` (server) goes on to another level in the same run: players keep items, gold and
+health, the clock and the difficulty go on; enemies, objects, pickups, effects and `world.after` calls are gone. The match
+stands still until everybody has built it, then `level.changed` comes. The dead stay dead unless the mode revives them.
+
+- `world.change_level({"seed": 5, "stage": 3, "data": {"planet": "ice"}})` names the level; by default it is the next
+  `stage`, with a seed made of the last one. `data` (plain values) reaches every client.
+- `level.choose` decides which level a new run begins on (by default the same as before) and may change any other choice.
+- `level.rules` gets `seed`, `stage`, `planet`, `data` and `mode`: build a different level by them. It runs on every computer, so go
+  by nothing else, or the players will stand in different worlds.
+- `world.level` is a new node after a change: do not keep the old one.
+
+**Planets.** A level lies on a planet: `api.planet` describes one, and the server names it for each level: the mode's
+`planet` (where its runs begin), `world.change_level({"planet": "ice"})`, or `ctx.planet` in `level.choose`. The next
+level stays on the same planet unless told otherwise. Without a name it is the first planet, the game's own.
+
+```gdscript
+api.planet({"id": "ice", "atmosphere": {"sun_color": Color(1.0, 0.6, 0.5), "fog_end": 900.0},
+	"rules": {"river": false}, "textures": "level/textures", "generator": _lay_out})
+api.mode({"id": "expedition", "planet": "ice"})
+```
+
+| Field | Meaning |
+| --- | --- |
+| `atmosphere` | Air, light, sky and colours: the keys of `LevelAtmosphere.DEFAULTS`. The client hook `level.atmosphere` changes them level by level |
+| `rules` | The keys of `LevelGenerator.DEFAULT_RULES`, before `level.rules` |
+| `blocks`, `textures`, `scatter`, `vista` | Folders as for `api.level_blocks` and the others, for this planet only. What it lacks comes from the first planet |
+| `common_pieces` | `true`: it is also built of the pieces made for no planet in particular. A piece names its own in `planets` |
+| `generator` | `func(run_seed, pieces, rules) -> LevelGenerator.Layout` instead of the game's |
+
+A generator runs on the server and on every client and must make the same of the same arguments: take random numbers
+from a `RandomNumberGenerator` with that seed only. `LevelGenerator.blank(map_blocks, ring_blocks)` is flat ground to
+start from, with the spawn in the middle and the boss's site near the border (`spawn_rect`, `target_rect`; keep both
+level). `layout.shape(func(x, z) -> height)` makes the ground, `layout.add_box(center, size, color)` a solid thing to
+climb on, `layout.models` (`{"path", "transform"}`) what is only seen, `layout.water` the height of water. A map made by hand is a
+generator that ignores the seed. It may also call `LevelGenerator.generate` and change the result. One that returns
+something incomplete is reported, and the game's generator steps in.
+
+`mods_src/example_ice_planet` is a planet with all of this.
+
+`mods_src/example_journey` is a mode of three levels in a row.
+
 ## Hooks
 
 These run on the server (client hooks are further down). Handlers receive one dictionary and may change it; `ctx.cancel = true` stops `.before` events.
@@ -1061,11 +1186,13 @@ during a run unless a handler lowers it.
 | `enemy.killed` | `world, attacker, enemy, def_id, tags, position, elite` (id or empty) |
 | `player.joined` | `world, player, name, returning` (true: gets back what they left with): a player entered the match, its client is ready for `api.send_to_client(ctx.player.id, ...)` |
 | `player.left` | `world, player, name, on_purpose` (false: the connection was lost): a player is about to go, its body is still there |
+| `player.dying` | `world, player, attacker, hp, cancel`: a player has run out of health; cancel and he lives on with `hp` (1) |
 | `player.died` | `world, player, attacker` |
 | `player.revived` | `world, player, by` (the reviver, may be `none`) |
 | `player.spectating` | `world, player, reason` ("died", "joined": too late into the run, "rejoined": came back dead): the player starts to watch; not emitted when the death ends the run |
 | `item.picked` | `world, player, item, count`: a player got a new item; one from a chest counts when it is taken off the ground |
 | `ability.used` | `world, caster, ability` (id), `stacks`; after its `use`, aim: `world.ref_aim(caster)` |
+| `action.pressed` | `world, player, action` (id): a player pressed a key of a `both` mod (`api.action`, not a `hold` one) |
 | `stats.compute` | `stats` (mutable), `base`, `items` |
 | `difficulty.compute` | `world, time, players, value` |
 | `director.rate` | `world, rate` |
@@ -1083,7 +1210,7 @@ during a run unless a handler lowers it.
 | `effect.expire` | `world, target, effect`; not emitted when the body dies |
 | `run.summary` | `world, won, lines` (for the team), `players` (`name, peer_id` (0: left), `lines`): add lines to the end screen; a line is a text or translation key, or `[key, values...]` for `{0}`, `{1}` |
 | `barrier.add` | `world, target, type ("physical"/"magical"/"any"), amount, duration, cancel` |
-| `level.rules` | `rules`: the level's generation rules (see LevelGenerator.DEFAULT_RULES), change them before the level is built; emitted on the server and on every client, so the mod has to be `both` |
+| `level.rules` | `rules, seed, stage, planet, data, mode`: the level's generation rules (see LevelGenerator.DEFAULT_RULES), change them before the level is built, going only by what is in here; emitted on the server and on every client, so the mod has to be `both` |
 | `projectile.launch` | every projectile hook has `world, id` (-1: a thrown weapon), `projectile` (its type), `thrown, owner, by_player` (it hurts enemies), `data` (a dictionary of your own that stays with this projectile), `returning`; here also `position, velocity, damage, gravity, life` (all mutable), `cancel` |
 | `projectile.fly` | every tick of the flight, before the projectile moves: `position, velocity, damage, gravity, life` (all mutable), `age, dt, stop` (set it to end the flight here); clients are not told, see `projectile.draw` |
 | `projectile.hit` | at every contact, before the damage: `target` (body or `{kind: "none"}` for the ground), `position, velocity, normal, damage, splash, fly_on` (set it to go on with `velocity`: pierce or bounce), `cancel` (no damage) |
@@ -1098,6 +1225,9 @@ during a run unless a handler lowers it.
 | `enemy.strike` | `world, enemy, attack, telegraph, cancel`: a telegraphed attack lands |
 | `run.started` | `world, seed`: the first tick of a run, its players and map objects are there: drop what you kept of the last run and start your timers (`world.after`) |
 | `run.tick` | `world, delta, time` (seconds of the run): 60 times a second while the run goes on, not while it is paused, over or in the lobby |
+| `run.ending` | `world, won, cancel`: the run is about to end; cancel and it goes on |
+| `level.choose` | `world, reason, stage, seed, planet, data, mode`: which level comes, for a run (`reason` "run": by default the first one again) or after `world.change_level` ("next"); `stage`, `seed`, `planet` and `data` are mutable, the clients get them too |
+| `level.changed` | `world, stage, seed, planet, data`: everybody has built the next level of the run and it goes on: the place for its enemies, timers, and reviving the dead |
 | `run.ended` | `world, won, time` (seconds) |
 <!-- hooks:end -->
 
@@ -1122,6 +1252,9 @@ mods.
 | `profile.recorded` | `profile` (a copy), `run` (the record just credited): the local profile changed at a run's end or on leaving one |
 | `profile.page` | `screen, box, profile` (a copy): the statistics page; add your own Controls to `box` |
 | `projectile.draw` | `world` (the client's), `projectile` (its type), `thrown, owner, data, returning, age, dt, position, velocity` (the last two mutable): every frame of a drawn flight, looks only; to show what `projectile.fly` does on the server, register the same handler for both in a `both` mod |
+| `client.level_changed` | `world, stage, planet, data`: this client has built the next level (`world.level` is a new node): drop what you kept of the last one |
+| `level.atmosphere` | `level, air, seed, stage, planet, data`: the air and light of the level being built (`air`, mutable: LevelAtmosphere.DEFAULTS) |
+| `camera.update` | `world, player` (the one the camera follows), `camera, distance, fov, delta`: every frame; `distance` (metres behind the shoulder, reached smoothly) and `fov` are mutable |
 <!-- client-hooks:end -->
 
 `client.event` gets everything the server shows players, as `kind` and `args`. Events are sent unreliably

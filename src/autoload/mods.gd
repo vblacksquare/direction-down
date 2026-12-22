@@ -4,14 +4,12 @@ extends Node
 ## Every mod lives at res://mods/<id>/ with a mod.json. Built-in mods (the base game, "core")
 ## ship inside the game; external mods are <id>.pck files in the mods folder, mounted over res://
 ## (a pack may also replace any game file: the mod lower in the order wins). Only the mods that are
-## activated get mounted, in load order.
+## activated get mounted, in load order: by Boot, before the game's own scripts are loaded, so a pack can replace those
+## too. ModSet finds and orders them.
 ##
 ## --mod-set=id,id overrides which "both" mods run, to match a server without touching the settings.
 
-const BUILTIN_ROOT := "res://mods"
-const ORDER_FILE := "user://mods.cfg"
-## Always loaded first: the base game is a mod like any other, but everything depends on it.
-const CORE_ID := "core"
+const CORE_ID := ModSet.CORE_ID
 ## The language the base game is written in; a text another language lacks is shown in it (project.godot,
 ## locale/fallback).
 const MAIN_LANGUAGE := "ru"
@@ -36,11 +34,7 @@ var _texts: Dictionary = {}
 
 ## Folder with external .pck mods.
 func external_dir() -> String:
-	if Net.has_arg("mods-dir"):
-		return Net.arg("mods-dir")
-	if OS.has_feature("editor"):
-		return ProjectSettings.globalize_path("res://build/mods")
-	return OS.get_executable_path().get_base_dir().path_join("mods")
+	return ModSet.external_dir(Net.args)
 
 
 ## p_side: "server" or "client".
@@ -53,26 +47,19 @@ func load_all(p_side: String) -> void:
 	for t: Translation in _texts.values():
 		TranslationServer.remove_translation(t)
 	_texts.clear()
-	var by_id: Dictionary = {}
-	for info in _discover_builtin():
-		by_id[info.id] = info
-	for info in _discover_packs():
-		if by_id.has(info.id):
-			push_error("[mods] %s: a built-in mod cannot be replaced by a pack" % info.id)
-			continue
-		by_id[info.id] = info
-	discovered = _ordered(by_id)
-	# Mount every pack before activating any mod: a pack may replace files of a mod above it.
-	var wanted := discovered.filter(func(m: ModInfo) -> bool: return _should_run(m))
-	var refusals := ModRequirements.problems(wanted, by_id)
-	for info: ModInfo in wanted:
-		info.refused = refusals.get(info.id, [])
+	var found: ModSet = Boot.take(side)
+	if found == null:
+		# Mount every pack before activating any mod: a pack may replace files of a mod above it.
+		found = ModSet.find(Net.args, side)
+		found.running = found.running.filter(ModSet.mount)
+	discovered = found.discovered
+	packs = found.packs
+	for info: ModInfo in found.wanted:
 		if not info.refused.is_empty():
 			report("%s: not started: %s" % [info.id, ModRequirements.describe(info.refused)])
 		elif info.api == "":
 			report("%s: mod.json names no \"api\" version (this game has %s)" % [info.id, ModApi.VERSION])
-	var running := wanted.filter(func(m: ModInfo) -> bool: return m.refused.is_empty() and _mount(m))
-	for info: ModInfo in running:
+	for info: ModInfo in found.running:
 		_activate(info)
 	_fill_main_language()
 	check()
@@ -111,7 +98,7 @@ func sort_requirements() -> void:
 
 ## Which of the mods switched on now could not start, and why (ModRequirements.problems).
 func requirement_problems() -> Dictionary:
-	return ModRequirements.problems(discovered.filter(func(m: ModInfo) -> bool: return m.enabled), _by_id())
+	return ModSet.refusals(discovered.filter(func(m: ModInfo) -> bool: return m.enabled), _by_id(), Net.args)
 
 
 func _by_id() -> Dictionary:
@@ -134,7 +121,7 @@ func save_config() -> void:
 
 
 func config_path() -> String:
-	return Net.arg("mods-cfg", ORDER_FILE)
+	return ModSet.config_path(Net.args)
 
 
 ## Files that several enabled mods put at the same path: {"res://path": [id, ...]}, ids in load order.
@@ -168,90 +155,6 @@ func network_signature() -> Array:
 		if m.side == "both":
 			out.append(m.signature())
 	out.sort()
-	return out
-
-
-func _should_run(info: ModInfo) -> bool:
-	if info.side != "both" and info.side != side:
-		return false
-	if info.side == "both" and info.id != CORE_ID and Net.has_arg("mod-set"):
-		return info.id in Net.arg("mod-set").split(",", false)
-	return info.enabled
-
-
-func _discover_builtin() -> Array[ModInfo]:
-	var out: Array[ModInfo] = []
-	var d := DirAccess.open(BUILTIN_ROOT)
-	if d == null:
-		push_error("[mods] no %s folder" % BUILTIN_ROOT)
-		return out
-	for sub in d.get_directories():
-		var path := BUILTIN_ROOT.path_join(sub).path_join("mod.json")
-		if FileAccess.file_exists(path):
-			var info := ModInfo.from_file(path)
-			if info:
-				info.builtin = true
-				out.append(info)
-	return out
-
-
-## Reads <id>.pck files without mounting them. A pack must contain res://mods/<id>/mod.json.
-func _discover_packs() -> Array[ModInfo]:
-	var out: Array[ModInfo] = []
-	var dir := external_dir()
-	var d := DirAccess.open(dir)
-	if d == null:
-		return out
-	var files := d.get_files()
-	files.sort()
-	for f in files:
-		if f.get_extension() != "pck":
-			continue
-		var pack_path := dir.path_join(f)
-		var id := f.get_basename()
-		var reader := PckReader.open(pack_path)
-		if reader == null:
-			push_error("[mods] cannot read %s" % pack_path)
-			continue
-		var info := reader.mod_info(id)
-		if info == null:
-			push_error("[mods] %s has no valid res://mods/%s/mod.json (pack file name must be <mod id>.pck)" % [f, id])
-			continue
-		info.pack_path = pack_path
-		packs[info.id] = reader
-		out.append(info)
-	return out
-
-
-func _mount(info: ModInfo) -> bool:
-	if info.pack_path == "" or ProjectSettings.load_resource_pack(info.pack_path, true):
-		return true
-	push_error("[mods] failed to mount %s" % info.pack_path)
-	return false
-
-
-## core first, then the user's saved order, then the rest alphabetically; a mod always after those it requires.
-func _ordered(by_id: Dictionary) -> Array[ModInfo]:
-	var cfg := ConfigFile.new()
-	cfg.load(config_path())
-	var saved_order: Array = cfg.get_value("mods", "order", [])
-	var disabled: Array = cfg.get_value("mods", "disabled", [])
-	var ids: Array = by_id.keys()
-	ids.sort()
-	var order: Array = []
-	if by_id.has(CORE_ID):
-		order.append(CORE_ID)
-	for id in saved_order:
-		if by_id.has(id) and id not in order:
-			order.append(id)
-	for id in ids:
-		if id not in order:
-			order.append(id)
-	var out: Array[ModInfo] = []
-	for id: String in ModRequirements.ordered(order, by_id):
-		var info: ModInfo = by_id[id]
-		info.enabled = id == CORE_ID or id not in disabled
-		out.append(info)
 	return out
 
 

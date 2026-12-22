@@ -17,6 +17,17 @@ var enemy_attacks: Dictionary = {} # id -> EnemyAttackDef
 var attack_shapes: Dictionary = {} # id -> AttackShapeDef
 var elites: Dictionary = {}    # id -> EliteDef
 var music: Dictionary = {}     # id -> MusicDef, a layer of a track
+var planets: Dictionary = {}   # id -> PlanetDef
+## Planet id -> what only it is dressed with: "textures", "scatter", "vista", as below (PlanetDef.dress).
+var planet_dress: Dictionary = {}
+var modes: Dictionary = {}     # id -> GameModeDef
+var actions: Dictionary = {}   # id -> ActionDef, keys of mods
+## Ids of the actions that travel in the input frame, sorted (ActionDef.bit).
+var shared_actions: Array[String] = []
+var movement: Dictionary = {}  # PlayerMotor.TUNING key -> value
+## What mods add to the predicted movement state: name -> its value at first, and the names, sorted.
+var motor_state: Dictionary = {}
+var motor_fields: Array = []
 var level_pieces: Dictionary = {} # id -> LevelPieceDef
 var map_objects: Dictionary = {} # id -> MapObjectDef
 var map_object_groups: Dictionary = {} # id -> {"count", "mod_id"}
@@ -117,25 +128,61 @@ func register_music(def: MusicDef) -> void:
 
 
 ## Merges a textures description into level_textures: sets and water textures of a later call replace earlier ones.
-func register_level_textures(data: Dictionary) -> void:
+## planet: only for that one.
+func register_level_textures(data: Dictionary, planet: String = "") -> void:
+	var into: Dictionary = level_textures if planet == "" else _dress_of(planet, "textures", {})
 	for group: String in ["terrain", "water"]:
-		var merged: Dictionary = level_textures.get(group, {})
+		var merged: Dictionary = into.get(group, {})
 		merged.merge(data.get(group, {}), true)
-		level_textures[group] = merged
-	level_textures["flip_green"] = bool(data.get("flip_green", level_textures.get("flip_green", false)))
+		into[group] = merged
+	into["flip_green"] = bool(data.get("flip_green", into.get("flip_green", false)))
 
 
-func register_level_vista(entry: Dictionary) -> void:
-	level_vista.append(entry)
+func _dress_of(planet: String, kind: String, empty: Variant) -> Variant:
+	var all: Dictionary = planet_dress.get_or_add(planet, {})
+	return all.get_or_add(kind, empty)
+
+
+func register_level_vista(entry: Dictionary, planet: String = "") -> void:
+	if planet == "":
+		level_vista.append(entry)
+	else:
+		_dress_of(planet, "vista", []).append(entry)
 
 
 ## Models (.glb paths) the client scatters over the terrain, per kind; a later call adds to the kind.
-func register_level_scatter(kind: String, paths: Array) -> void:
-	var list: Array = level_scatter.get(kind, [])
+func register_level_scatter(kind: String, paths: Array, planet: String = "") -> void:
+	var into: Dictionary = level_scatter if planet == "" else _dress_of(planet, "scatter", {})
+	var list: Array = into.get(kind, [])
 	for p: Variant in paths:
 		if str(p) not in list:
 			list.append(str(p))
-	level_scatter[kind] = list
+	into[kind] = list
+
+
+func register_planet(def: PlanetDef) -> void:
+	_note_replaced("planet", planets.get(def.id), def)
+	planets[def.id] = def
+
+
+func register_mode(def: GameModeDef) -> void:
+	_note_replaced("mode", modes.get(def.id), def)
+	modes[def.id] = def
+
+
+func register_action(def: ActionDef) -> void:
+	_note_replaced("action", actions.get(def.id), def)
+	actions[def.id] = def
+	shared_actions.erase(def.id)
+	if def.shared:
+		shared_actions.append(def.id)
+		shared_actions.sort()
+
+
+func register_motor_field(field: String, value: Variant) -> void:
+	motor_state[field] = value
+	motor_fields = motor_state.keys()
+	motor_fields.sort()
 
 
 func register_level_piece(def: LevelPieceDef) -> void:
@@ -214,6 +261,14 @@ func clear() -> void:
 	attack_shapes.clear()
 	elites.clear()
 	music.clear()
+	actions.clear()
+	modes.clear()
+	planets.clear()
+	planet_dress.clear()
+	shared_actions.clear()
+	movement.clear()
+	motor_state.clear()
+	motor_fields.clear()
 	level_pieces.clear()
 	map_objects.clear()
 	map_object_groups.clear()

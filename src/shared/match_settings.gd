@@ -2,8 +2,8 @@ class_name MatchSettings
 extends RefCounted
 ## The server's settings of a match: player limit, friendly fire and enemy limit.
 ##
-## A dedicated server takes them from the "settings" object of its config file (server.cfg) and from
-## --max-players=N, --max-enemies=N and --friendly-fire[=false], which win over the file. A local server's host
+## And the game mode. A dedicated server takes them from the "settings" object of its config file (server.cfg) and from
+## --max-players=N, --max-enemies=N and --friendly-fire[=false], --mode=ID, which win over the file. A local server's host
 ## changes them in the lobby. Mods may change them through the "server.settings" hook.
 
 const MIN_PLAYERS := 1
@@ -13,6 +13,8 @@ const MAX_ENEMIES := 1000
 var max_players := 8
 var friendly_fire := false
 var max_enemies := 300
+## GameModeDef id.
+var mode := GameModeDef.STORY
 ## Milliseconds a server tick may take before the server eases off (LoadControl); 0: never. Fixed at the start:
 ## the lobby does not show or change it.
 var tick_budget_ms := LoadControl.DEFAULT_BUDGET_MS
@@ -30,10 +32,13 @@ func merge(values: Dictionary) -> void:
 	var fire: Variant = values.get("friendly_fire")
 	if fire is bool:
 		friendly_fire = fire
+	if values.get("mode") is String and Content.modes.has(values.mode):
+		mode = values.mode
 
 
 func to_dict() -> Dictionary:
-	return {"max_players": max_players, "friendly_fire": friendly_fire, "max_enemies": max_enemies}
+	return {"max_players": max_players, "friendly_fire": friendly_fire, "max_enemies": max_enemies,
+		"mode": mode}
 
 
 ## Lets mods have their say ("server.settings").
@@ -59,4 +64,8 @@ func load_from(config_path: String, args: Dictionary) -> void:
 			values[key] = int(args[option])
 	if args.has("friendly-fire"):
 		values["friendly_fire"] = str(args["friendly-fire"]) not in ["false", "0", "off"]
+	if args.has("mode"):
+		values["mode"] = str(args.mode)
+		if not Content.modes.has(values.mode):
+			printerr("[server] unknown --mode '%s'" % values.mode)
 	merge(values)

@@ -21,6 +21,8 @@ static var _terrain: Dictionary = {}
 static var _water: Dictionary = {}
 static var _tried := false
 static var _tried_water := false
+## The planet they were built for.
+static var _planet := ""
 
 
 ## {"albedo", "normal", "orm": Texture2DArray, "tiles": PackedFloat32Array (metres per tile
@@ -41,6 +43,17 @@ static func water() -> Dictionary:
 	return _water
 
 
+## The level lies on PlanetDef.current: textures of another planet are of no use to it.
+static func follow_planet() -> void:
+	var id := PlanetDef.current.id if PlanetDef.current else ""
+	if id == _planet:
+		return
+	var other := [id, _planet].any(func(p: String) -> bool: return Content.planet_dress.get(p, {}).has("textures"))
+	_planet = id
+	if other:
+		reset()
+
+
 ## Forgets what was built (tests, and a mod list that changed).
 static func reset() -> void:
 	_terrain = {}
@@ -51,7 +64,7 @@ static func reset() -> void:
 
 
 static func _build_terrain() -> Dictionary:
-	var sets: Dictionary = Content.level_textures.get("terrain", {})
+	var sets: Dictionary = PlanetDef.dress("textures").get("terrain", {})
 	if sets.is_empty():
 		return {}
 	var albedo: Array[Image] = []
@@ -78,7 +91,7 @@ static func _build_terrain() -> Dictionary:
 		normal.append(made[1])
 		orm.append(made[2])
 		tiles.append(float(entry.tile))
-	var out := {"flip_green": bool(Content.level_textures.get("flip_green", false))}
+	var out := {"flip_green": bool(PlanetDef.dress("textures").get("flip_green", false))}
 	out["albedo"] = _array(albedo)
 	out["normal"] = _array(normal)
 	out["orm"] = _array(orm)
@@ -103,7 +116,7 @@ static func _entry_for(id: String, sets: Dictionary) -> Dictionary:
 
 
 static func _build_water() -> Dictionary:
-	var waters: Dictionary = Content.level_textures.get("water", {})
+	var waters: Dictionary = PlanetDef.dress("textures").get("water", {})
 	var out := {}
 	for pair: Array in [["normal_large", "tile_large"], ["normal_small", "tile_small"], ["foam", "tile_foam"]]:
 		if not waters.has(pair[0]):

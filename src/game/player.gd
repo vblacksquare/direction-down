@@ -243,7 +243,7 @@ func receive_input(frames: Array) -> void:
 	# Too far behind: drop the oldest frames but keep their "pressed" buttons.
 	while input_queue.size() > MAX_INPUT_QUEUE:
 		var dropped: Array = input_queue.pop_front()
-		input_queue[0][5] = int(input_queue[0][5]) | (int(dropped[5]) & NetConst.EDGE_BITS)
+		input_queue[0][5] = int(input_queue[0][5]) | (int(dropped[5]) & ActionDef.edge_bits())
 		var pressed: Array = dropped[NetConst.F_ABILITIES] + input_queue[0][NetConst.F_ABILITIES]
 		input_queue[0][NetConst.F_ABILITIES] = pressed.slice(0, Abilities.MAX_PER_FRAME)
 
@@ -309,7 +309,7 @@ func _next_frame() -> Array:
 		if int(last_frame[NetConst.F_VIEW]) > 0:
 			last_frame[NetConst.F_VIEW] += 1
 		var repeat: Array = last_frame.duplicate()
-		repeat[5] = int(repeat[5]) & ~NetConst.EDGE_BITS
+		repeat[5] = int(repeat[5]) & ~ActionDef.edge_bits()
 		repeat[NetConst.F_ABILITIES] = Abilities.kept(repeat[NetConst.F_ABILITIES])
 		return repeat
 	var f: Array = input_queue.pop_front()
@@ -338,6 +338,10 @@ func _apply_frame(frame: Array, delta: float) -> void:
 		world.push_event(["ability", peer_id, Abilities.index_of(id), position,
 			int(motor["combo"])])
 		Hooks.emit("ability.used", {"world": world, "caster": me, "ability": id, "stacks": stacks})
+	if Hooks.has_handlers("action.pressed"):
+		for id in Content.shared_actions:
+			if not (Content.actions[id] as ActionDef).hold and ActionDef.pressed(frame, id):
+				Hooks.emit("action.pressed", {"world": world, "player": {"kind": "player", "id": peer_id}, "action": id})
 	world.lag_comp.shooter = 0
 	if not stunned and int(frame[5]) & NetConst.BTN_INTERACT:
 		world.player_interact(self)
@@ -604,6 +608,10 @@ func _sample_input(delta: float) -> Array:
 			buttons |= NetConst.BTN_RELOAD
 		if Input.is_action_pressed("interact"):
 			buttons |= NetConst.BTN_INTERACT_HELD
+		for id in Content.shared_actions:
+			var key: ActionDef = Content.actions[id]
+			if Input.is_action_pressed(key.action()) if key.hold else Input.is_action_just_pressed(key.action()):
+				buttons |= ActionDef.bit(id)
 		for id: String in ability_state:
 			var def: AbilityDef = Content.abilities[id]
 			var click := AbilityBinds.just_pressed(id)
@@ -814,9 +822,15 @@ func _lie(delta: float) -> void:
 
 ## Field of view, shake and the length of the camera's arm.
 func _update_camera(delta: float) -> void:
-	camera.fov = float(Settings.values.fov)
+	var fov := float(Settings.values.fov)
 	var followed := world.view_player() if _spectating() else self
 	var back := CAMERA_DISTANCE_SLIDE if followed.motor["slide_vel"] != Vector3.ZERO else CAMERA_DISTANCE
+	if Hooks.has_handlers("camera.update"):
+		var ctx := Hooks.emit("camera.update", {"world": world, "player": followed, "camera": camera, "distance": back,
+			"fov": fov, "delta": delta})
+		back = ctx.distance
+		fov = ctx.fov
+	camera.fov = clampf(fov, 1.0, 179.0)
 	camera_rig.length = lerpf(camera_rig.length, back, 1.0 - exp(-CAMERA_FOLLOW * delta))
 	if delta <= 0.0:
 		return  # paused: a shake stands still too

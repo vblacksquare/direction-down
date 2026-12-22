@@ -41,6 +41,8 @@ var boxes: Array = []
 ## A still water surface at this height (below 0, relative to the macro relief under the piece's centre)
 ## over the whole footprint; NAN for none. The bottom stays within MAX_WADE of it: the hero wades.
 var water_level := NAN
+## Only levels of these planets (PlanetDef) have it; empty: the first planet, and others that take common pieces.
+var planets := PackedStringArray()
 var mod_id := ""
 
 
@@ -50,6 +52,7 @@ func _init(d: Dictionary = {}, p_mod_id: String = "") -> void:
 	size = Vector2i(int(s[0]), int(s[1])) if s.size() == 2 else Vector2i.ZERO
 	weight = float(d.get("weight", weight))
 	tags = PackedStringArray(d.get("tags", [TAG_TERRAIN]))
+	planets = PackedStringArray(d.get("planets", []))
 	glb = str(d.get("glb", glb))
 	heights = PackedFloat32Array(d.get("heights", []))
 	boxes = d.get("boxes", [])

@@ -47,6 +47,12 @@ func setup(p_world: World) -> void:
 	_marker.add_child(_rune)
 
 
+## The level has been replaced.
+func level_changed() -> void:
+	if _marker:
+		_marker.position = point()
+
+
 func point() -> Vector3:
 	var c := world.level.target_center()
 	c.y = world.level.height_at(c.x, c.z)
@@ -58,7 +64,7 @@ func apply(p_state: Dictionary) -> void:
 	state = p_state
 	var stage: String = state.stage
 	if _marker:
-		_marker.visible = stage == "idle"
+		_marker.visible = stage == "idle" and GameModeDef.now().boss
 	if stage != before.stage or state.phase != before.phase:
 		print("[client] boss %s, phase %d/%d" % [stage, state.phase, state.phases])
 		_announce(before)
@@ -75,7 +81,7 @@ func set_health(hp: float, max_hp: float) -> void:
 
 ## What the player near the boss point is told ("" for nothing).
 func prompt(p: Player) -> String:
-	if state.stage != "idle" or world.run_over or not p.alive:
+	if state.stage != "idle" or world.run_over or not p.alive or not GameModeDef.now().boss:
 		return ""
 	var at := point()
 	if Vector2(p.position.x - at.x, p.position.z - at.z).length() > BossFight.ACTIVATE_RANGE \

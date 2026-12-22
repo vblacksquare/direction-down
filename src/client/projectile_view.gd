@@ -34,6 +34,10 @@ class Shot:
 	var back := false
 
 
+func level_changed(level: Level) -> void:
+	_level = level
+
+
 func setup(level: Level) -> void:
 	_level = level
 	_defs = ProjectileMotion.type_table()

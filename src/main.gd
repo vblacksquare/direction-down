@@ -45,6 +45,7 @@ func _ready() -> void:
 	InputSetup.apply()
 	Mods.load_all("client")
 	TranslationServer.set_locale(Mods.language(Settings.values.language))
+	InputSetup.apply_mods()
 	AbilityBinds.load_saved()
 	Net.welcomed.connect(_on_welcomed)
 	Net.rejected.connect(_on_rejected)
@@ -99,6 +100,7 @@ func _run_server() -> void:
 	world = World.new()
 	world.name = "World"
 	add_child(world)
+	GameModeDef.select(settings.mode)
 	world.setup_server(run_seed)
 	world.load_control.set_budget(settings.tick_budget_ms)
 	# Only the game's own local server has a host: the game handed it the secret.
@@ -337,6 +339,7 @@ func _enter_world() -> void:
 	world = World.new()
 	world.name = "World"
 	add_child(world)
+	_info["level"] = _lobby.level_info
 	world.setup_client(_info, Net.has_arg("bot"))
 	world.leave_requested.connect(_leave_game, CONNECT_DEFERRED)
 	# Not while recording frames for a test: the window must not take the user's mouse.

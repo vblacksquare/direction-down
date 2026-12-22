@@ -1,19 +1,19 @@
 extends SceneTree
 ## Rebuilds the hook tables in docs/modding.md from the Hooks.declare(...) calls in src/ and mods/:
-## server hooks between the hooks:begin/end markers, client hooks between client-hooks:begin/end.
+## server hooks between the hooks:begin/end markers, client hooks between client-hooks:begin/end, those of both between move-hooks:begin/end.
 ## Warns about events that are emitted but not declared.
 ##
 ## Usage: godot --headless --path . --script res://tools/gen_hook_docs.gd
 
 const DOC := "res://docs/modding.md"
 ## Side (the third argument of Hooks.declare, "server" if left out) -> the markers of its table.
-const TABLES := {"server": "hooks", "client": "client-hooks"}
+const TABLES := {"server": "hooks", "client": "client-hooks", "both": "move-hooks"}
 
 
 func _init() -> void:
-	var declare := RegEx.create_from_string("Hooks\\.declare\\(\\s*[\"']([a-z_.]+)[\"']\\s*,\\s*(\"(?:[^\"\\\\]|\\\\.)*\"|'(?:[^'\\\\]|\\\\.)*')\\s*(?:,\\s*[\"'](server|client)[\"']\\s*)?\\)")
+	var declare := RegEx.create_from_string("Hooks\\.declare\\(\\s*[\"']([a-z_.]+)[\"']\\s*,\\s*(\"(?:[^\"\\\\]|\\\\.)*\"|'(?:[^'\\\\]|\\\\.)*')\\s*(?:,\\s*[\"'](server|client|both)[\"']\\s*)?\\)")
 	var emit := RegEx.create_from_string("Hooks\\.emit\\(\\s*\"([a-z_.]+)\"")
-	var declared := {"server": [], "client": []}  # side -> [event, description], in source order
+	var declared := {"server": [], "client": [], "both": []}  # side -> [event, description], in source order
 	var names: Dictionary = {}
 	var emitted: Dictionary = {}
 	for path in _scripts("res://src") + _scripts("res://mods"):

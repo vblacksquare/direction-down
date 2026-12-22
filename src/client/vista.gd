@@ -21,7 +21,7 @@ var _material: StandardMaterial3D
 func build(run_seed: int, outer_half: float) -> void:
 	_rng.seed = run_seed ^ 0x56495354
 	var placed := 0
-	for entry: Dictionary in Content.level_vista:
+	for entry: Dictionary in PlanetDef.dress("vista"):
 		placed += _place_model(entry, outer_half)
 	if placed == 0:
 		_procedural(outer_half)

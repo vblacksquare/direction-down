@@ -1,0 +1,65 @@
+class_name PlanetDef
+extends RefCounted
+## Where a level lies: its air and light, what it is made and dressed of, and what lays it out. The server names the planet
+## of each level (Stages.info); "" is the first planet, which is whatever the mods registered without one.
+
+## The planet of the level this process built last; null for the first one.
+static var current: PlanetDef
+
+var id := ""
+## LevelAtmosphere.DEFAULTS key -> value: what differs from the first planet.
+var atmosphere: Dictionary = {}
+## LevelGenerator.DEFAULT_RULES key -> value; "level.rules" may still change them.
+var rules: Dictionary = {}
+## Folders of the mod, as for ModApi.level_blocks, level_textures, level_scatter and level_vista, for this planet only.
+## What a planet has no textures, scatter kind or vista of its own for, it takes from the first one.
+var blocks := ""
+var textures := ""
+var scatter := ""
+var vista := ""
+## Also built of the pieces that belong to no planet in particular.
+var common_pieces := true
+## func(run_seed: int, pieces: Array[LevelPieceDef], rules: Dictionary) -> LevelGenerator.Layout, instead of
+## LevelGenerator.generate. The server and every client call it: the same arguments must give the same layout.
+var generator := Callable()
+var mod_id := ""
+
+
+func _init(d: Dictionary = {}, p_mod_id: String = "") -> void:
+	id = str(d.get("id", ""))
+	atmosphere = d.get("atmosphere", {})
+	rules = d.get("rules", {})
+	blocks = str(d.get("blocks", ""))
+	textures = str(d.get("textures", ""))
+	scatter = str(d.get("scatter", ""))
+	vista = str(d.get("vista", ""))
+	common_pieces = bool(d.get("common_pieces", true))
+	generator = d.get("generator", Callable())
+	mod_id = p_mod_id
+
+
+## The pieces a level of `planet` (null: the first) is built of.
+static func pieces_of(planet: PlanetDef) -> Array[LevelPieceDef]:
+	var out: Array[LevelPieceDef] = []
+	for piece in Content.level_piece_list():
+		if piece.planets.is_empty():
+			if planet == null or planet.common_pieces:
+				out.append(piece)
+		elif planet and planet.id in piece.planets:
+			out.append(piece)
+	return LevelBuiltinPieces.all() if out.is_empty() else out
+
+
+## What the clients dress the current planet with: Content.level_textures, level_scatter or level_vista with its own over it.
+static func dress(kind: String) -> Variant:
+	var common: Variant = Content.get("level_" + kind)
+	var own: Variant = Content.planet_dress.get(current.id, {}).get(kind) if current else null
+	if own == null:
+		return common
+	if kind == "vista":
+		return own
+	var out: Dictionary = (common as Dictionary).duplicate()
+	for key: String in own:
+		# Texture sets one by one, so a planet may bring only another ground.
+		out[key] = (out[key] as Dictionary).merged(own[key], true) if own[key] is Dictionary and out.has(key) else own[key]
+	return out

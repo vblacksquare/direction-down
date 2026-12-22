@@ -1,0 +1,259 @@
+# What a mod can rely on
+
+`api` in `mod.json` is the version of the game's interface a mod was written for, `major.minor`. While the first number
+stays the same, these keep working:
+
+- everything in `ModApi` (`api.*`) and the fields of the definitions it takes;
+- the hooks of [modding.md](modding.md#hooks) and the keys of their contexts;
+- the members listed here.
+
+Everything else in the game's classes is reachable too, GDScript hides nothing, but it may change or go in any update. A
+mod that needs such a thing (or replaces a script of the game, see `overrides`) has to be checked against each new version.
+If something you need is missing here, ask for it to be added.
+
+New things raise the second number; a change that can break a mod raises the first. For the game's developers: the list
+is `StableApi.LIST`, `tools/gen_api_docs.gd` writes the tables below, and the test `stable_api` fails when the code no
+longer matches them.
+
+Only the server decides: change the state of the match there, not on a client. A slot of `EnemyWorld` is taken by
+another enemy after the first one's death: compare `gen` before using one you kept.
+
+<!-- api:begin -->
+
+### World
+
+`ctx.world` of nearly every hook.
+
+| Member | |
+| --- | --- |
+| `var is_server` | Whether this is the server's world |
+| `var rng` | The server's random numbers |
+| `var run_seed` | Seed of the match |
+| `var run_time` | Seconds of the run, without pauses |
+| `var run_over` | The run has ended, its result is on screen |
+| `var paused` | The match stands still |
+| `var difficulty` | Grows from 1 (`difficulty.compute`) |
+| `var friendly_fire` | Players hurt each other |
+| `var counters` | Totals of the run, by name |
+| `var players: Dictionary` | Peer id -> Player, on clients too |
+| `var local_player: Player` | Client: this computer's Player, or null |
+| `var level: Level` | The Level; another node after a change of level |
+| `var enemies: EnemyWorld` | Server: EnemyWorld |
+| `var projectiles: ProjectileWorld` | Server: ProjectileWorld |
+| `var thrown: ThrownWeapons` | Server: ThrownWeapons |
+| `var objects: MapObjects` | MapObjects |
+| `var pickups: Pickups` | Pickups |
+| `var boss_fight: BossFight` | Server: BossFight |
+| `var stages: Stages` | Server: Stages |
+| `var hud: Hud` | Client: the HUD, or null |
+| `func after(seconds: float, fn: Callable) -> void` | Server: calls `fn` later in match time |
+| `func push_event(e: Array) -> void` | Server: an effect for every client; may be lost |
+| `func finish_run(won: bool) -> void` | Server: ends the run |
+| `func change_level(wanted: Dictionary = {}) -> void` | Server: goes on to another level |
+| `func revive_player(target: Dictionary, by: Dictionary = {"kind": "none"}, health_fraction := 0.5, in_place := false) -> bool` | Server: brings a dead player back |
+| `func give_item(p: Player, item_id: String, count: int = 1) -> void` | Server: gives a player an item |
+| `func set_character(p: Player, character_id: String) -> void` | Server: makes a player another character, with its starting items only |
+| `func alive_player_count() -> int` | Players alive |
+| `func run_player_count() -> int` | Players taking part in the run, the dead too |
+| `func pick_enemy_spawn_point() -> Variant` | Server: a place out of the players' sight, or null |
+| `func encode_ref(r: Dictionary) -> int` | A body reference as one number, for an event |
+| `func decode_ref(code: int) -> Dictionary` | ... and back |
+| `func ref_alive(r: Dictionary) -> bool` | Of a body reference: whether it lives |
+| `func ref_stats(r: Dictionary) -> Dictionary` | ... its stats |
+| `func ref_stacks(r: Dictionary, item_id: String) -> int` | ... how many of an item it has |
+| `func ref_pos(r: Dictionary) -> Vector3` | ... where its middle is |
+| `func ref_aim(r: Dictionary) -> Dictionary` | ... from where and in what direction it aims |
+| `func ref_heal(r: Dictionary, amount: float) -> void` | ... heals it |
+| `func restore_mana(r: Dictionary, amount: float) -> void` | ... gives it mana |
+| `func aim_ray(origin: Vector3, dir: Vector3, max_range: float, shooter: Dictionary = {}) -> Dictionary` | The first thing along a ray, level or enemy |
+| `func shot_ray(shooter: Dictionary, origin: Vector3, dir: Vector3, max_range: float) -> Dictionary` | The first thing a caster's shot hits |
+| `func melee_targets(p: Player, reach: float, half_angle: float) -> Array` | Enemies in front of a player; also breaks objects there |
+| `func melee_bodies(p: Player, reach: float, half_angle: float) -> Array[Dictionary]` | The same as body references, players too with friendly fire |
+| `func view_player() -> Player` | Client: the player the camera follows |
+| `func fx_shot(p: Player, reach: float) -> void` | Client: a shot from the crosshair |
+| `func fx_bolt(p: Player, reach: float) -> void` | Client: the ghost hand's bolt |
+| `func fx_melee(p: Player, reach: float, half_angle: float, dir: Vector3, power: float, sound: String) -> int` | Client: a blow and what it hits |
+| `func fx_throw(p: Player, projectile_id: String) -> void` | Client: throws a projectile's model |
+
+### Player
+
+`world.players[id]`.
+
+| Member | |
+| --- | --- |
+| `var peer_id` | Its id in `world.players` |
+| `var player_name` |  |
+| `var character` | CharacterDef id |
+| `var alive` |  |
+| `var hp` |  |
+| `var mana` |  |
+| `var gold` |  |
+| `var items: Dictionary` | Item id -> count; change it with `world.give_item` |
+| `var stats: Dictionary` | Stat id -> value, computed |
+| `var motor` | State of the movement, see Movement |
+| `var ability_state: Dictionary` | Ability id -> its charges and cooldown |
+| `var yaw` | Where it looks, radians |
+| `var pitch` |  |
+| `var stance` | `"fly"`: the model flies instead of falling |
+| `var visual: Node3D` | Client: the node of the model, or null |
+| `func recompute_stats() -> void` | Computes the stats anew (`stats.compute`) |
+| `func attack_speed() -> float` | Attacks per second relative to normal |
+| `func teleport(pos: Vector3) -> void` | Server: puts it elsewhere, without a glide |
+| `func play_attack(heavy: bool) -> void` | Client: animations of the hero |
+| `func play_swing(period: float, reach: float, half_angle: float, hit_sound: String) -> void` |  |
+| `func play_throw(throw_time: float = ThrowLayer.RELEASE) -> void` |  |
+| `func play_cast() -> bool` |  |
+| `func hand_position(fallback: Vector3) -> Vector3` | Client: where its hand is |
+| `func kick_camera(speed: Vector3) -> void` | Client: jolts the owner's camera |
+
+### EnemyWorld
+
+`world.enemies`; an enemy is a slot, an index of the arrays.
+
+| Member | |
+| --- | --- |
+| `var size` | Slots in use, the free ones between them too |
+| `var alive_count` |  |
+| `var alive` | 1: the slot holds a living enemy |
+| `var gen` | Changes when a slot is taken again: keep it with the slot |
+| `var etype` | Index in `defs` |
+| `var defs: Array[EnemyDef]` | EnemyDef by type |
+| `var pos` |  |
+| `var vel` |  |
+| `var yaw` |  |
+| `var hp` |  |
+| `var max_hp` |  |
+| `var items: Array[Dictionary]` | Item id -> count |
+| `var stats: Array[Dictionary]` |  |
+| `func spawn(def_id: String, at: Vector3, item_stacks: Dictionary, hp_mult: float, elite_id: String = "") -> int` | Places one; returns its slot, -1 if there is no such enemy |
+| `func kill(i: int) -> void` | Removes one: no reward and no `enemy.killed` |
+| `func add_items(i: int, extra: Dictionary) -> void` |  |
+| `func elite_of(i: int) -> EliteDef` | Its EliteDef, or null |
+| `func center_of(i: int) -> Vector3` | The middle of its body |
+| `func knock(i: int, push: Vector3) -> void` | Shoves it, m/s |
+| `func nearest(p: Vector3, radius: float, count: int, exclude: Array = []) -> Array[int]` | Slots round a point, nearest first |
+
+### Level
+
+`world.level`, on server and clients.
+
+| Member | |
+| --- | --- |
+| `var rules: Dictionary` | What it was built by |
+| `var layout: LevelGenerator` | LevelGenerator.Layout |
+| `var map_half` | Half the side of the playable map, metres |
+| `var outer_half` | ... and of the whole world |
+| `var spawn_rect` | Where players appear (x, z) |
+| `var target_rect` | The boss's site (x, z) |
+| `func target_center() -> Vector3` |  |
+| `func height_at(x: float, z: float) -> float` | The top of the ground and of what stands on it |
+| `func is_water(x: float, z: float, margin: float = 0.0) -> bool` |  |
+| `func ground_point(r: RandomNumberGenerator) -> Vector3` | A dry free spot |
+| `func chest_point(r: RandomNumberGenerator, high_share: float = 0.35) -> Vector3` | ... or, for a share of the calls, up on something |
+| `func high_points() -> Array[Vector3]` | Tops that can be reached by jumping |
+| `func player_spawn_point(r: RandomNumberGenerator) -> Vector3` |  |
+| `func clamp_inside(p: Vector3, margin: float = 3.0) -> Vector3` |  |
+| `func distance_outside(p: Vector3) -> float` | Metres past the border |
+
+### MapObjects
+
+`world.objects`.
+
+| Member | |
+| --- | --- |
+| `var list: Dictionary` | Id -> {id, pos, kind, used} |
+| `func add(kind: String, pos: Vector3) -> int` | Server: places one; before the players arrive, or in `level.changed` |
+| `func nearest(pos: Vector3, max_dist: float = RANGE) -> Dictionary` | The nearest unused one, or {} |
+| `func cost_of(object: Dictionary) -> int` |  |
+| `func strike_ray(p: Player, from: Vector3, to: Vector3) -> void` | Server: a player's hit breaks what is on the line |
+
+### Pickups
+
+`world.pickups`.
+
+| Member | |
+| --- | --- |
+| `var list: Dictionary` | Id -> {id, item, pos} |
+| `func nearest(pos: Vector3, max_dist: float = MapObjects.RANGE) -> Dictionary` |  |
+| `func launch(item_id: String, from: Vector3, opener: Player) -> void` | Server: throws an item out of something for `opener` |
+
+### ProjectileWorld
+
+`world.projectiles`.
+
+| Member | |
+| --- | --- |
+| `func spawn(def_id: String, shooter: Dictionary, from: Vector3, velocity: Vector3, p_damage: float, p_data: Dictionary = {}) -> int` | Fires one |
+| `func explode(shooter: Dictionary, hits_enemies: bool, at: Vector3, radius: float, p_damage: float, damage_type: String = "physical", proc: float = 0.0, color: Color = Color(1.0, 0.5, 0.15)) -> Array[Dictionary]` | Damage to all in a radius |
+
+### ThrownWeapons
+
+`world.thrown`.
+
+| Member | |
+| --- | --- |
+| `func launch(p: Player, ability_id: String, projectile_id: String, on_hit: Callable) -> void` | Throws a weapon that has to be fetched back |
+| `func out(peer: int) -> bool` | Whether something of a player's is out there |
+
+### BossFight
+
+`world.boss_fight`.
+
+| Member | |
+| --- | --- |
+| `var stage` | `idle`, `arriving`, `fight` or `dead` |
+| `func point() -> Vector3` | Where the boss arrives |
+| `func activate(by: Dictionary) -> bool` | Calls the boss |
+| `func is_boss(p_slot: int) -> bool` | Whether a slot is the boss |
+
+### Stages
+
+`world.stages`.
+
+| Member | |
+| --- | --- |
+| `var info: Dictionary` | The level being played: `seed`, `stage`, `planet`, `data`, `mode` |
+
+### Combat
+
+Static, on the server.
+
+| Member | |
+| --- | --- |
+| `static func deal(world: World, attacker: Dictionary, target: Dictionary, amount: float, dtype: String, proc: float = 1.0, tags: Dictionary = {}) -> Dictionary` | Damage with everything that belongs to it |
+| `static func roll(world: World, attacker: Dictionary, chance: float) -> bool` | Whether a chance comes true, with the body's luck |
+
+### Effects
+
+Static, on the server.
+
+| Member | |
+| --- | --- |
+| `static func apply(world: World, source: Dictionary, target: Dictionary, id: String, duration: float = -1.0, power: float = 1.0, stacks: int = 1, item: String = "") -> bool` |  |
+| `static func stacks(world: World, body: Dictionary, id: String) -> int` |  |
+
+### Barriers
+
+Static, on the server.
+
+| Member | |
+| --- | --- |
+| `static func add(world: World, target: Dictionary, amount: float, type: String = "any", duration: float = DURATION) -> bool` |  |
+| `static func amount(world: World, body: Dictionary, type: String = "") -> float` |  |
+
+### PlayerMotor
+
+Static, on both sides.
+
+| Member | |
+| --- | --- |
+| `static func tuned(stats: Dictionary, key: String) -> float` | One of `TUNING` for these stats |
+| `static func burst(state: Dictionary, direction: Vector3, speed: float, time: float, hover: bool = false, windup: float = 0.0) -> void` | A dash |
+| `static func limit_speed(state: Dictionary, speed: float, time: float) -> void` | Holds the speed down for a time |
+| `static func next_blow(state: Dictionary, blows: int) -> void` | The next blow of a combo |
+| `static func carried(state: Dictionary) -> bool` | Whether speed of a slide or jump carries the body |
+| `static func move_direction(frame: Array) -> Vector3` | Where the keys of a frame lead |
+| `static func aim_origin(pos: Vector3, yaw: float) -> Vector3` | The eye of the crosshair |
+| `static func aim_dir(yaw: float, pitch: float) -> Vector3` | Its direction |
+
+<!-- api:end -->

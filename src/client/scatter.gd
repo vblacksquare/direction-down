@@ -492,7 +492,7 @@ func _load_meshes() -> void:
 		_materials["grass%d" % l] = _grass_material(GRASS[l])
 	for kind: String in KINDS:
 		var found: Array = []
-		for path: String in Content.level_scatter.get(kind, []):
+		for path: String in PlanetDef.dress("scatter").get(kind, []):
 			var mesh := _mesh_from_model(path)
 			if mesh:
 				found.append(mesh)

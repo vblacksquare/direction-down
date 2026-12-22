@@ -1,0 +1,49 @@
+class_name GameModeDef
+extends RefCounted
+## A set of rules a match is played by, chosen in the lobby or with --mode=<id>. The fields switch parts of the ordinary
+## run off; what the mode does instead are its handlers (`hooks`), which run only while it is played.
+
+const STORY := "story"
+
+## The mode of this process's match; both sides know it before they build the level.
+static var current: GameModeDef
+
+var id := ""
+var name_key := ""
+var desc_key := ""
+## The run is lost once nobody is alive.
+var lose_when_all_dead := true
+## The boss point stands on the target site.
+var boss := true
+## The director spawns enemies.
+var director := true
+## PlanetDef id its runs begin on, "" for the first planet.
+var planet := ""
+## Hook -> handler, as for ModApi.on.
+var hooks: Dictionary = {}
+var mod_id := ""
+
+
+func _init(d: Dictionary = {}, p_mod_id: String = "") -> void:
+	id = str(d.get("id", STORY))
+	name_key = str(d.get("name_key", "MODE_" + id.to_upper()))
+	desc_key = str(d.get("desc_key", name_key + "_DESC"))
+	lose_when_all_dead = bool(d.get("lose_when_all_dead", true))
+	boss = bool(d.get("boss", true))
+	director = bool(d.get("director", true))
+	planet = str(d.get("planet", ""))
+	hooks = d.get("hooks", {})
+	mod_id = p_mod_id
+
+
+## Makes `mode_id` the mode being played; an unknown one is the story.
+static func select(mode_id: String) -> void:
+	current = Content.modes.get(mode_id, Content.modes.get(STORY))
+	if current == null:
+		current = GameModeDef.new()
+
+
+static func now() -> GameModeDef:
+	if current == null:
+		select(STORY)
+	return current

@@ -1,0 +1,78 @@
+class_name LevelAtmosphere
+## The air and light of a level: every number and colour a planet may change (PlanetDef.atmosphere, and on clients the hook
+## "level.atmosphere"). The defaults are the first planet's.
+
+const DEFAULTS := {
+	# Haze: depth fog. Godot computes it as smoothstep(begin, end, distance)^curve times max; the smoothstep is nearly 0
+	# close by, so the low curve is what makes the near haze show: under 10 % at 50 m, 20 % at 200 m, 40 % at 500 m, 60 %
+	# at 1 km, so only the far vista is a silhouette.
+	"fog_color": Color(0.5, 0.56, 0.62),
+	"fog_begin": 0.0,
+	"fog_end": 2500.0,
+	"fog_curve": 0.35,
+	"fog_max": 0.85,
+	# Past the border the haze closes in: this colour when fully lost.
+	"fog_color_lost": Color(0.2, 0.22, 0.28),
+	# Ground mist (volumetric fog, a setting): a patchy layer over the whole world, densest at the ground and thinning out
+	# by mist_height metres up; past the border the whole air fills with it. The sky takes no mist, so thick mist would cut
+	# the land off from it in a hard line: keep it light. mist_edge_fade 1 fades the layer evenly to nothing at its top
+	# (near 0 it ends in a flat sheet).
+	"mist_color": Color(0.78, 0.82, 0.86),
+	"mist_density": 0.01,
+	"mist_height": 28.0,
+	"mist_falloff": 0.2,
+	"mist_edge_fade": 1.0,
+	"mist_air": 0.0005,
+	"mist_air_lost": 0.09,
+	# The fog wall marking the border of the playable map.
+	"border_color": Color(0.62, 0.67, 0.72),
+	"border_density": 0.16,
+	# The low cold sun: pitch and yaw (degrees), colour and strength, and the light of the sky.
+	"sun_pitch": -26.0,
+	"sun_yaw": 35.0,
+	"sun_color": Color(0.78, 0.86, 1.0),
+	"sun_energy": 1.6,
+	"ambient_energy": 1.8,
+	# The picture as a whole; tint is what white becomes.
+	"exposure": 1.0,
+	"saturation": 0.9,
+	"contrast": 1.04,
+	"tint": Color(0.93, 0.98, 1.04),
+	# The sky (sky.gdshader) and the world hanging in it: planet_radius 0 takes that away.
+	"sky_zenith": Color(0.26, 0.38, 0.55),
+	"sky_horizon": Color(0.56, 0.63, 0.7),
+	"sky_ground": Color(0.3, 0.34, 0.38),
+	"sky_cloud": Color(0.62, 0.67, 0.72),
+	"sky_sun": Color(0.85, 0.92, 1.0),
+	"cloud_cover": 0.55,
+	"planet_radius": 0.34,
+	"planet_dark": Color(0.07, 0.1, 0.14),
+	"planet_light": Color(0.62, 0.7, 0.78),
+	"planet_land": Color(0.5, 0.48, 0.4),
+	"planet_air": Color(0.5, 0.65, 0.9),
+	# Rocks and structures without a model.
+	"rock_color": Color(0.36, 0.37, 0.4),
+	"structure_color": Color(0.22, 0.23, 0.26),
+}
+
+## Shader parameter of the sky -> its field above.
+const SKY := {
+	"zenith_color": "sky_zenith", "horizon_color": "sky_horizon", "ground_color": "sky_ground", "cloud_color": "sky_cloud",
+	"sun_color": "sky_sun", "cloud_cover": "cloud_cover", "planet_dark": "planet_dark", "planet_light": "planet_light",
+	"planet_land": "planet_land", "atmosphere_color": "planet_air",
+}
+
+
+## DEFAULTS with the fields of `changes` over them; one of the wrong type is left out.
+static func complete(changes: Dictionary) -> Dictionary:
+	var out := DEFAULTS.duplicate()
+	for key: String in changes:
+		if fits(key, changes[key]):
+			out[key] = float(changes[key]) if DEFAULTS[key] is float else changes[key]
+	return out
+
+
+static func fits(key: String, value: Variant) -> bool:
+	if not DEFAULTS.has(key):
+		return false
+	return value is Color if DEFAULTS[key] is Color else value is float or value is int

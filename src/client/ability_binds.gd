@@ -6,8 +6,6 @@ class_name AbilityBinds
 
 const DEFAULT_KEYS: Array[Key] = [KEY_Q, KEY_F, KEY_C, KEY_V,
 	KEY_1, KEY_2, KEY_3, KEY_4, KEY_5, KEY_6, KEY_7, KEY_8, KEY_9]
-const MOUSE_NAMES := {"mouse_left": MOUSE_BUTTON_LEFT, "mouse_right": MOUSE_BUTTON_RIGHT,
-	"mouse_middle": MOUSE_BUTTON_MIDDLE}
 
 ## Ability ids in the order they were met.
 static var order: Array[String] = []
@@ -47,7 +45,7 @@ static func ensure(id: String) -> void:
 	# share the mouse buttons (no one has two characters' weapons, unless a mod hands them out). A
 	# player who put a game action (jump...) on it keeps it there; the ability gets a default key.
 	var def: AbilityDef = Content.abilities.get(id)
-	var free: InputEvent = _event(def.bind) if def else null
+	var free: InputEvent = Binds.named(def.bind) if def else null
 	if free and not Binds.action_with(free) in ["", a] and not Binds.action_with(free).begins_with(Binds.ABILITY_PREFIX):
 		free = null
 	if free == null:
@@ -87,17 +85,3 @@ static func pressed(id: String) -> bool:
 static func key_text(id: String) -> String:
 	ensure(id)
 	return Binds.text(Binds.event_of(action(id)))
-
-
-## AbilityDef.bind as an input event: "mouse_left" -> the left button, "Q" -> the Q key, "" -> null.
-static func _event(text: String) -> InputEvent:
-	if MOUSE_NAMES.has(text):
-		var m := InputEventMouseButton.new()
-		m.button_index = MOUSE_NAMES[text]
-		return m
-	var code := OS.find_keycode_from_string(text) if text != "" else KEY_NONE
-	if code == KEY_NONE:
-		return null
-	var e := InputEventKey.new()
-	e.physical_keycode = code
-	return e

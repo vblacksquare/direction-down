@@ -187,10 +187,15 @@ func _init(p_world: World) -> void:
 				offset = socket.position * (defs[i].height / anim.height)
 		_strike_delay.append(delay)
 		_strike_offset.append(offset)
+	_fx_n = Effects.defs().size()
+	level_changed()
+
+
+## Fits the grid and the paths to the world's level. No enemy may be alive when it is another one.
+func level_changed() -> void:
 	_half = world.level.outer_half
 	_grid_w = int(_half * 2.0 / CELL) + 1
 	_head.resize(_grid_w * _grid_w)
-	_fx_n = Effects.defs().size()
 	nav = SwarmNav.new(world.level, defs)
 
 

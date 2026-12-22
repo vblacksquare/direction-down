@@ -184,6 +184,7 @@ func _register_level() -> void:
 
 ## The order here is the order of the character sheet.
 func _register_stats() -> void:
+	api.mode({"id": GameModeDef.STORY})
 	api.stat({"id": "max_health", "default": 100.0, "min": 1.0})
 	api.stat({"id": "health_regen", "default": 1.0, "unit": "UNIT_PER_SECOND"})
 	api.stat({"id": "max_mana", "default": 50.0, "min": 0.0})

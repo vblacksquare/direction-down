@@ -14,7 +14,7 @@ var _order := 0
 ## event name -> description of the context; docs/modding.md is generated from the declare() calls
 ## by tools/gen_hook_docs.gd.
 var declared: Dictionary = {}
-## event name -> "server" or "client": where the game emits it.
+## event name -> "server", "client" or "both": where the game emits it.
 var sides: Dictionary = {}
 
 

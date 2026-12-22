@@ -59,7 +59,7 @@ static func bosses() -> Array[String]:
 
 ## A player pressed "interact": activates the point if they stand by it.
 func try_activate(p: Player) -> bool:
-	if stage != "idle" or world.run_over or not p.alive:
+	if stage != "idle" or world.run_over or not p.alive or not GameModeDef.now().boss:
 		return false
 	var at := point()
 	if Vector2(p.position.x - at.x, p.position.z - at.z).length() > ACTIVATE_RANGE or absf(p.position.y - at.y) > 3.0:

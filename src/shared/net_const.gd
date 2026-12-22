@@ -5,6 +5,7 @@ class_name NetConst
 ## `abilities` lists the indices (Abilities.table()) pressed this frame (held down, for AbilityDef.hold).
 ## Weapons are abilities too.
 ## `view` is the server tick of the enemies the client was drawing (EnemyView.view_tick, LagCompensation).
+const F_BUTTONS := 5
 const F_ABILITIES := 6
 const F_VIEW := 7
 const FRAME_SIZE := 8
@@ -17,7 +18,9 @@ const BTN_RELOAD := 8
 const BTN_INTERACT := 16
 ## Held: the interact key is down, for what takes time (Revival).
 const BTN_INTERACT_HELD := 32
-## "Pressed this frame" bits: never repeated when the server reuses the last frame.
+# From ActionDef.FIRST_BIT on: the keys of mods.
+## "Pressed this frame" bits: never repeated when the server reuses the last frame. The mods' ones are in
+## ActionDef.edge_bits().
 const EDGE_BITS := BTN_JUMP | BTN_INTERACT | BTN_RELOAD
 
 const PHYS_DT := 1.0 / 60.0
