@@ -523,7 +523,7 @@ func _view_tick() -> int:
 	return world.enemy_view.view_tick(Time.get_ticks_msec() / 1000.0) if world.enemy_view else 0
 
 
-## Test bot: walks to affordable chests, otherwise attacks the nearest enemy with whatever reaches it.
+## Test bot: walks to chests, barrels and pickups it can use, otherwise attacks the nearest enemy with whatever reaches it.
 func _bot_input(delta: float) -> Array:
 	var buttons := NetConst.BTN_SPRINT
 	var mv := Vector2.ZERO
@@ -534,7 +534,7 @@ func _bot_input(delta: float) -> Array:
 	if _bot_timer <= 0.0:
 		_bot_timer = randf_range(1.0, 3.0)
 		_bot_move = Vector2(randf_range(-1.0, 1.0), randf_range(-1.0, 1.0))
-	var chest: Variant = world.bot_find_chest(self)
+	var chest: Variant = world.bot_find_loot(self)
 	var target: Variant = world.bot_find_enemy(position)
 	var pressed: Array = []
 	if chest != null:

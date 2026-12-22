@@ -27,8 +27,8 @@ func _ready() -> void:
 	_world.local_player = _player(1, Vector3(10.0, 0.0, 5.0))
 	_player(2, Vector3(300.0, 0.0, 0.0))
 	_player(3, Vector3(12.0, 0.0, 0.0)).alive = false
-	_world.chests = {0: {"id": 0, "pos": Vector3(20, 0, 5), "tier": "small", "opened": false},
-		1: {"id": 1, "pos": Vector3(0, 0, 5), "tier": "rare", "opened": true}}
+	_world.objects.list = {0: {"id": 0, "pos": Vector3(20, 0, 5), "kind": "chest_small", "used": false},
+		1: {"id": 1, "pos": Vector3(0, 0, 5), "kind": "chest_rare", "used": true}}
 	for i in 40:
 		# A horde in one place, and one enemy alone.
 		var at := Vector3(30.0 + i % 6, 0.0, 5.0 + i / 6) if i < 39 else Vector3(-20.0, 0.0, 5.0)

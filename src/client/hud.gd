@@ -240,6 +240,7 @@ func _ready() -> void:
 	_center_band.visible = false
 
 	_sheet = StatSheet.new()
+	_sheet.drop_requested.connect(func(item_id: String) -> void: world.request_drop(item_id))
 	root.add_child(_sheet)
 
 	run_screen = RunSummaryScreen.new()
@@ -256,9 +257,9 @@ func _process(delta: float) -> void:
 	_timer_label.text = "%02d:%02d" % [t / 60, t % 60]
 	_difficulty_label.text = (tr("HUD_DIFFICULTY") % world.difficulty).to_upper()
 	_difficulty_bar.set_difficulty(world.difficulty)
-	for c: Dictionary in world.chests.values():
-		if c.has("node"):
-			Fx.update_chest_cost(c.node, World.chest_cost(c.tier, world.difficulty))
+	for o: Dictionary in world.objects.list.values():
+		if o.has("node"):
+			MapObjectView.update_cost(o.node, world.objects.cost_of(o))
 	_update_team()
 	if world.boss_view:
 		_boss_bar.update(world.boss_view.state)
@@ -283,10 +284,10 @@ func _process(delta: float) -> void:
 	_update_abilities(p, delta)
 	_update_effects(p)
 	_update_combat(p, barrier, delta)
-	var chest := world.nearest_closed_chest(p.position, 2.5)
-	_hint.visible = not chest.is_empty() and p.alive and not world.run_over
+	var use_text := InteractHint.text(world, p)
+	_hint.visible = use_text != "" and p.alive and not world.run_over
 	if _hint.visible:
-		_hint_label.text = (tr("HUD_OPEN_CHEST") % World.chest_cost(chest.tier, world.difficulty)).to_upper()
+		_hint_label.text = use_text.to_upper()
 	var boss_prompt := world.boss_view.prompt(p) if world.boss_view else ""
 	if boss_prompt != "":
 		_hint.visible = true
@@ -338,6 +339,8 @@ func in_combat() -> bool:
 
 
 func refresh_items() -> void:
+	if _sheet.visible and world.local_player:
+		_sheet.refresh(world.local_player)
 	for c in _items_box.get_children():
 		c.queue_free()
 	var p := world.local_player

@@ -21,6 +21,7 @@ static func apply() -> void:
 	_key("crouch", KEY_CTRL)
 	_key("interact", KEY_E)
 	_key("stat_sheet", KEY_TAB)
+	_key("drop_item", KEY_G)
 	_key("pause", KEY_P)
 	_key("toggle_mouse", KEY_ESCAPE)
 	for action in rebindable():
