@@ -63,6 +63,17 @@ Texts are translation keys. An item `my_item` uses `ITEM_MY_ITEM_NAME`, `ITEM_MY
 first line of the description). Put them into `lang/ru.json`. Its stat bonuses describe themselves (see
 [Stats and item texts](#stats-and-item-texts)), so `DESC` only explains behaviour and may be left out.
 
+### Other languages
+
+`languages` lists the files of `lang/` your mod has. A text missing in the player's language is shown in Russian; a mod
+without Russian texts shows those of its first language. The mod lower in the order wins, so a mod can also reword
+the game or another mod.
+
+To translate the game, make a `client` mod with `"languages": ["en"]` and a `lang/en.json` that has the keys of
+`mods/core/lang/ru.json`, and `LANGUAGE_NAME`, the language's own name for itself ("English"). That key puts the
+language on the settings page (it appears there once there are two); a mod that only translates its own items leaves it
+out. The game starts in the system's language if somebody brings it, and a change applies on restart.
+
 ## Build and install
 
 ```bash

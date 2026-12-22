@@ -12,6 +12,8 @@ const DEFAULT_PATH := "user://settings.cfg"
 ## The order is the order of the settings menu. The "graphics" ones are what Graphics presets set (the
 ## renderer aside); their defaults are the "high" preset.
 const SCHEMA := {
+	# A locale of Mods.languages(), "": the system's.
+	"language": ["screen", ""],
 	"mouse_sensitivity": ["controls", 1.0, 0.1, 5.0, 0.05],
 	"invert_y": ["controls", false],
 	"fov": ["screen", 80.0, 60.0, 110.0, 1.0],
@@ -54,7 +56,7 @@ const CHOICES := {
 	"renderer": ["SETTING_RENDERER_FORWARD", "SETTING_RENDERER_MOBILE"],
 }
 ## Settings that take effect with the next start of the game.
-const RESTART: Array[String] = ["renderer"]
+const RESTART: Array[String] = ["renderer", "language"]
 ## Where version 1 kept settings that have moved since: name -> its section then.
 const MOVED_FROM_V1 := {"ssao": "screen", "volumetric_fog": "screen", "far_scenery": "screen"}
 ## Sound buses the volumes control; sounds should play on "Music" or "SFX".
@@ -121,6 +123,8 @@ static func clean(name: String, v: Variant) -> Variant:
 	var spec: Array = SCHEMA[name]
 	var def: Variant = spec[1]
 	match typeof(def):
+		TYPE_STRING:
+			return v if typeof(v) == TYPE_STRING else def
 		TYPE_BOOL:
 			return v if typeof(v) == TYPE_BOOL else def
 		TYPE_INT:

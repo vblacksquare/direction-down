@@ -56,6 +56,8 @@ func _refresh() -> void:
 		if section == "graphics":
 			body.add_child(_preset_row())
 		for name: String in Settings.SCHEMA:
+			if name == "language" and Mods.languages().size() < 2:
+				continue  # nothing to choose from: only mods bring other languages
 			if Settings.SCHEMA[name][0] == section:
 				body.add_child(_value_row(name))
 		if section == "graphics":
@@ -126,6 +128,10 @@ func _value_row(name: String) -> Control:
 	if name in Settings.RESTART:
 		label_text += " " + tr("SETTING_NEEDS_RESTART")
 	var row := _row(label_text)
+	if name == "language":
+		row.add_child(_language_list())
+		_end(row)
+		return row
 	if Settings.CHOICES.has(name):
 		var list := OptionButton.new()
 		list.custom_minimum_size = Vector2(260, 34)
@@ -160,6 +166,20 @@ func _value_row(name: String) -> Control:
 	row.add_child(label)
 	_end(row)
 	return row
+
+
+func _language_list() -> OptionButton:
+	var list := OptionButton.new()
+	list.custom_minimum_size = Vector2(260, 34)
+	list.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
+	list.add_item(tr("SETTING_LANGUAGE_SYSTEM"))
+	var offered := Mods.languages()
+	var locales: Array = [""] + offered.keys()
+	for locale: String in offered:
+		list.add_item(offered[locale])
+	list.select(maxi(locales.find(Settings.values.language), 0))
+	list.item_selected.connect(func(i: int) -> void: _change("language", locales[i]))
+	return list
 
 
 func _format(name: String, v: Variant) -> String:
