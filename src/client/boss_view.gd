@@ -236,7 +236,12 @@ func _process(delta: float) -> void:
 		return
 	for id: int in telegraphs:
 		var entry: Dictionary = telegraphs[id]
+		var before: float = entry.time
 		entry.time += delta
+		if before < data_windup(entry) and entry.time >= data_windup(entry) and world.tracks:
+			var def: EnemyAttackDef = Content.enemy_attacks.get(entry.data.get("attack", ""))
+			if def:
+				world.tracks.blow(def, entry.data)
 		if entry.node == null:
 			continue
 		var data: Dictionary = entry.data
@@ -250,6 +255,10 @@ func _process(delta: float) -> void:
 			# Thin while it warns, full once it burns.
 			for beam: MeshInstance3D in beams.get_children():
 				beam.scale = Vector3(0.15, 0.5, 1.0) if burning < 0.0 else Vector3.ONE
+
+
+static func data_windup(entry: Dictionary) -> float:
+	return entry.data.windup
 
 
 ## The caster plays the attack's animation; the boss's arrival is played before there is a boss.

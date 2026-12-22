@@ -162,7 +162,7 @@ never checked. Private repositories are not supported.
 | `api.rarity({...})` | Rarity: `id` (its name is `RARITY_<ID>` in `lang/ru.json`), `color`, `weight` (how often enemies get its items; chests have their own weights), `pickup_sound` |
 | `api.pack({...})` | Pack of cards: `id`, `weight` (its chance against the other packs in a chest, default 100; 0: never), `color` (its accent in the item browser); its name is `PACK_<ID>` in `lang/ru.json`, a description `PACK_<ID>_DESC` is optional. Core has `base`, the cards that only raise stats (`mods/core/base_pack.gd`), and `innate`, what characters start with (`mods/core/innate_pack.gd`). Every pack with items gets a page in the item browser (hook `items.page`) |
 | `api.item({...})` | Item (a card): `id`, `pack` (id of the pack it belongs to; without one neither chests nor the director give it, which is right only for the own items of elites and bosses, made `hidden`), `rarity`, `stats` (value per copy), `values` (numbers of its behaviour), `enemy_allowed`, `chest_allowed`, `droppable` (see Passing items), `ability` (id of the ability it grants), `enemy_attacks` (attacks an enemy carrying it uses, see Bosses), `hidden`, `innate` (see Movement), `mounts`, `particles`, `particle_color` (see [Accessories](#accessories)) |
-| `api.enemy({...})` | Enemy: `id`, `health`, `speed`, `damage`, `attack_range`, `attack_cooldown`, `radius`, `height`, `cost`, `gold`, `min_difficulty`, `weight`, `color`, `control_resist`, `model` (.glb; an animated one times the attack, see `tools/blender/ANIMATION.md`); ranged: `projectile`, `preferred_range`, `spread` (degrees); flying: `fly_height`; climbing walls of any height and over other enemies (a pressing horde piles up, riders move with what they stand on): `climbs`; leaping onto ledges and onto enemies in the way, then running over their backs: `jump_height` (metres); sounds: `attack_sound`, `death_sound`; how its body goes: `death`, `death_view`, see [Enemy deaths](#enemy-deaths); a boss: `boss`, see Bosses; its own mind: `behavior`, see [Enemy behaviour](#enemy-behaviour) |
+| `api.enemy({...})` | Enemy: `id`, `health`, `speed`, `damage`, `attack_range`, `attack_cooldown`, `radius`, `height`, `cost`, `gold`, `min_difficulty`, `weight`, `color`, `control_resist`, `model` (.glb; an animated one times the attack, see `tools/blender/ANIMATION.md`); ranged: `projectile`, `preferred_range`, `spread` (degrees); flying: `fly_height`; climbing walls of any height and over other enemies (a pressing horde piles up, riders move with what they stand on): `climbs`; leaping onto ledges and onto enemies in the way, then running over their backs: `jump_height` (metres); sounds: `attack_sound`, `death_sound`; marks on the ground: `tracks`, `remains`; how its body goes: `death`, `death_view`, see [Enemy deaths](#enemy-deaths); a boss: `boss`, see Bosses; its own mind: `behavior`, see [Enemy behaviour](#enemy-behaviour) |
 | `api.enemy_attack({...})` | Telegraphed attack of an enemy, see Bosses |
 | `api.attack_shape({...})` | A new shape for them: `id`, `outline`, `aim`, `strike`, `draw`, see Bosses |
 | `api.elite({...})` | Elite modifier, see [Elites](#elites) |
@@ -173,6 +173,7 @@ never checked. Private repositories are not supported.
 | `api.sound({...})` | Sound, see below |
 | `api.music({...})` | A looping layer of a music track, see Music |
 | `api.planet({...})` | A planet for levels to lie on, see [Game modes and levels](#game-modes-and-levels) |
+| `api.ground_mark({...})` | A footprint, scorched earth, cracks, see [Marks on the ground](#marks-on-the-ground) |
 | `api.weather({...})` | A kind of weather, see [Weather](#weather) |
 | `api.mode({...})` | A game mode, see [Game modes and levels](#game-modes-and-levels) |
 | `api.action({...})`, `api.movement({...})`, `api.motor_state({...})` | A key, the numbers of the movement, state of a move of your own, see [Movement](#movement) |
@@ -404,7 +405,7 @@ api.projectile({"id": "acid", "speed": 15.0, "gravity": 14.0, "radius": 0.25, "l
 
 Fields: `speed` (m/s), `gravity` (0 = straight; above 0 the shooter lobs it), `radius`, `life` (s),
 `damage_type`, `effect` / `effect_stacks` / `effect_duration` (applied on hit), `splash_radius`
-(> 0: bursts on landing and hurts everyone in range), `color`, `hit_sound` (played where it hits),
+(> 0: bursts on landing and hurts everyone in range), `color`, `hit_sound` (played where it hits), `mark` (what it leaves on the ground),
 `comes_back` (turns back to its shooter at the end instead of vanishing) and `return_speed`.
 
 An enemy with `"projectile": "<id>"` becomes ranged: it keeps `preferred_range` from its target, circles it, and
@@ -487,6 +488,7 @@ api.effect({"id": "frostbite", "color": Color(0.6, 0.9, 1.0), "duration": 4.0, "
 | `stuns` | No movement, attacks or abilities |
 | `sound` | Sound id played where the effect takes hold of a body |
 | `color`, `priority` | Tint of an affected enemy; the highest priority wins |
+| `mark` | What an affected body leaves on the ground as it goes, see [Marks on the ground](#marks-on-the-ground) |
 | `flames` | Little flames in `color` play on an affected enemy or player, whatever tints it |
 
 The name is `EFFECT_<ID>_NAME`. Apply from a hook on the server:
@@ -848,7 +850,7 @@ api.ability({"id": "axe_throw", "bind": "mouse_left", "reach": 20.0, "swing": tr
 | `throwing` | A magazine of things to throw. After a throw the next one is taken out of the bundle at the waist. They go through what they kill, stick in the first body that lives or in the level, and the reload brings them all back into the bundle | `projectile` (how fast it flies is its `speed`), `magazine`, `draw_time` (taking the next one), `throw_time` (click to release), `reload_time` (all of them) |
 | `shotgun` | A cone of pellets; those that meet one body are one hit. Shells go in one by one and a shot breaks the reload off | `pellets` (each deals `damage`), `spread` (half angle, degrees), `reach`, `recoil` (m/s, felt in the air), `magazine`, `interval`, `reload_time` (per shell), `reload_single` |
 | `bow` | Drawn while held, shoots when let go. Crouching, a stun or a pause lets it down | `projectile`, `charge_time`, `min_power` (share of damage and speed of the weakest shot), `pierce` (bodies a full draw goes through), `charge_move` (share of the walking speed while drawn), `interval` |
-| `beam` | Pulses while held, stronger the longer it stays on one body; overheats and then has to cool down fully | `reach`, `interval` (between pulses), `ramp_time`, `ramp_damage` (how many times the first pulse), `heat_time`, `cool_time`, `loop_sound` |
+| `beam` | Pulses while held, stronger the longer it stays on one body; overheats and then has to cool down fully | `reach`, `interval` (between pulses), `ramp_time`, `ramp_damage` (how many times the first pulse), `heat_time`, `cool_time`, `loop_sound`, `mark` (what its end leaves on the ground) |
 
 All of them: `damage`, `damage_type`, `proc` (as in `Combat.deal`; give what hits many times a second less),
 `knock` (m/s) and `on_hit`: `func(world, caster, body, hit)`, server only, after a hit that was not evaded (not for
@@ -1217,6 +1219,34 @@ context only. On clients `weather.changed` and `weather.strike` tell what goes o
 `res://src/client/weather_surface.gdshaderinc` (after `meadow.gdshaderinc`) to get wet and covered like the ground.
 `--weather=rain` keeps one kind all the time, for a look at it.
 
+## Marks on the ground
+
+Prints, scorched earth and cracks. Every client lays its own from what it draws anyway: nothing is sent and nothing in the
+game depends on them. They lie on the terrain, not on rocks and ruins. The base game's are in `mods/core/ground_marks.gd`:
+`footprint` (the players'), `spider_track`, `golem_track`, `guardian_track`, `scorch`, `singe`, `ashes`, `crater`.
+
+```gdscript
+api.ground_mark({"id": "frost", "color": Color(0.7, 0.85, 1.0, 0.6), "size": 2.5, "life": 20.0})
+api.projectile({"id": "ice_ball", "mark": "frost"})
+```
+
+Who leaves one: `mark` of a projectile (as wide as its splash), of an enemy attack (as wide as the blow), of an effect (a
+trail behind the body) and of a beam weapon; `tracks` (steps) and `remains` (where the body burns away) of an enemy.
+Explosions leave `scorch`. A client mod calls `world.tracks.leave("frost", position)`, and `ground.mark` sees, changes or
+cancels every one.
+
+| Field | Meaning |
+| --- | --- |
+| `shape` | `foot`, `block` (a heavy foot), `pricks` (thin legs), `burn`, `crack`, or `picture`: the image `texture`, its colour and alpha |
+| `color`, `size` | Its colour (alpha: how strong); metres across and along the way, a number or a `Vector2` |
+| `life`, `fade` | Seconds it stays, and over what share of them it fades at the end |
+| `wash` | How much sooner rain washes it away: 2 is three times as fast |
+| `dry` | How much of it shows on dry, clean ground (0 to 1); wet ground and ash take the whole print |
+| `glow_time`, `glow` | Seconds it glows at first, and that colour (`burn` only) |
+| `press`, `burn` | The grass in it is pressed down for a moment, or burns to stubble and grows back |
+| `stride`, `side` | Steps of enemies: metres between two, and how far beside the way they lie |
+| `count` | At most so many at once, the oldest go first; the setting "particle amount" lowers it |
+
 ## Hooks
 
 These run on the server (client hooks are further down). Handlers receive one dictionary and may change it; `ctx.cancel = true` stops `.before` events.
@@ -1317,6 +1347,7 @@ mods.
 | `level.atmosphere` | `level, air, seed, stage, planet, data`: the air and light of the level being built (`air`, mutable: LevelAtmosphere.DEFAULTS) |
 | `weather.changed` | `world, weather, before` (WeatherDef ids), `seconds` (until the next one): another weather sets in |
 | `weather.strike` | `world, position, seed, cancel`: lightning strikes (looks only; it is the same on every client, and the server can ask `world.level.weather.strikes(after, until)`) |
+| `ground.mark` | `world, mark` (GroundMarkDef id), `position, size` (metres, zero: the mark's own), `yaw`, all mutable, `source` (`step`, `projectile`, `burst`, `attack`, `effect`, `beam`, `remains` or a mod's own), `cancel`: something leaves a mark on the ground; looks only |
 | `camera.update` | `world, player` (the one the camera follows), `camera, distance, fov, delta`: every frame; `distance` (metres behind the shoulder, reached smoothly) and `fov` are mutable |
 <!-- client-hooks:end -->
 

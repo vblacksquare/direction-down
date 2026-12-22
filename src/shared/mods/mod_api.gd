@@ -211,6 +211,25 @@ func weather(d: Dictionary) -> WeatherDef:
 	return def
 
 
+## A mark on the ground (GroundMarkDef): prints, scorched earth, cracks. Definitions name it (ProjectileDef.mark...), or
+## the mod leaves it itself: `world.tracks.leave(id, position)`. Looks only.
+func ground_mark(d: Dictionary) -> GroundMarkDef:
+	var def := GroundMarkDef.new(d, mod.id)
+	_check_fields("ground mark", def, d)
+	if def.shape not in GroundMarkDef.SHAPES:
+		Mods.report("%s: ground mark %s: unknown shape \"%s\"%s" % [mod.id, def.id, def.shape,
+			ModCheck.hint(def.shape, GroundMarkDef.SHAPES)])
+		def.shape = "burn"
+	if def.shape == "picture":
+		if not def.texture.begins_with("res://"):
+			def.texture = mod.dir.path_join(def.texture)
+		if not ModFiles.exists(def.texture):
+			Mods.report("%s: ground mark %s: no file %s" % [mod.id, def.id, def.texture])
+			def.shape = "burn"
+	Content.register_ground_mark(def)
+	return def
+
+
 func _check_values(what: String, d: Dictionary, known: Array) -> void:
 	for key: Variant in d:
 		if str(key) not in known:

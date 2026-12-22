@@ -48,6 +48,8 @@ func setup(world: World, hero: Player = null) -> void:
 	_add_crowds()
 	_add_lasting()
 	_add_weather()
+	for def: GroundMarkDef in Content.ground_marks.values():
+		_stage.add_child(GroundTracks.sample(def))
 
 
 func _process(delta: float) -> void:

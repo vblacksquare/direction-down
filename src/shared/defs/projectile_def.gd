@@ -28,6 +28,8 @@ var return_speed := 45.0
 var color := Color(1.0, 0.5, 0.15)
 ## Sound id (SoundDef) played where it hits or bursts; "" for none.
 var hit_sound := ""
+## What it leaves on the ground where it hits (GroundMarkDef id); as wide as its splash, if it has one.
+var mark := ""
 var mod_id := ""
 
 
@@ -46,4 +48,5 @@ func _init(d: Dictionary = {}, p_mod_id: String = "") -> void:
 	return_speed = maxf(float(d.get("return_speed", return_speed)), 1.0)
 	color = d.get("color", color)
 	hit_sound = str(d.get("hit_sound", hit_sound))
+	mark = str(d.get("mark", mark))
 	mod_id = p_mod_id

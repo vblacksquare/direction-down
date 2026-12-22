@@ -31,7 +31,7 @@ func _sounds() -> void:
 
 
 func _attacks() -> void:
-	var warn := {"warn_sound": "boss_warning", "hit_sound": "boss_slam"}
+	var warn := {"warn_sound": "boss_warning", "hit_sound": "boss_slam", "mark": "crater"}
 	var attack := func(d: Dictionary) -> void:
 		d.merge(warn)
 		api.enemy_attack(d)
@@ -71,6 +71,7 @@ func _items() -> void:
 func _guardian() -> void:
 	api.enemy({
 		"id": "planet_guardian",
+		"tracks": "guardian_track",
 		"health": 3000.0,
 		"speed": 3.0,
 		"damage": 20.0,

@@ -19,6 +19,16 @@ static var _image: Image
 static var _texture: ImageTexture
 static var _dirty := false
 
+## The same for the grass that fire took: coarser and wider, and for much longer.
+const BURN_CELL := 0.5
+const BURN_SIZE := 384
+const BURN_SPAN := BURN_CELL * BURN_SIZE
+const BURN_LIFE := 50.0
+
+static var _burnt: Image
+static var _burnt_texture: ImageTexture
+static var _burnt_dirty := false
+
 
 ## The clock of the map, seconds: grass pressed down stays down through a pause.
 static func now() -> float:
@@ -43,6 +53,38 @@ static func press(at: Vector3, radius: float) -> void:
 	_dirty = true
 
 
+static func burnt_texture() -> ImageTexture:
+	if _burnt_texture == null:
+		_burnt = Image.create_empty(BURN_SIZE, BURN_SIZE, false, Image.FORMAT_RF)
+		_burnt.fill(Color(NEVER, 0.0, 0.0))
+		_burnt_texture = ImageTexture.create_from_image(_burnt)
+	return _burnt_texture
+
+
+## The grass within `radius` of `at` burns down to stubble.
+static func burn(at: Vector3, radius: float) -> void:
+	burnt_texture()
+	var stamp := Color(now(), 0.0, 0.0)
+	for z in range(floori((at.z - radius) / BURN_CELL), floori((at.z + radius) / BURN_CELL) + 1):
+		for x in range(floori((at.x - radius) / BURN_CELL), floori((at.x + radius) / BURN_CELL) + 1):
+			if Vector2((x + 0.5) * BURN_CELL - at.x, (z + 0.5) * BURN_CELL - at.z).length() <= maxf(radius, BURN_CELL * 0.71):
+				_burnt.set_pixel(posmod(x, BURN_SIZE), posmod(z, BURN_SIZE), stamp)
+	_burnt_dirty = true
+
+
+## Another level: nothing has burnt there.
+static func unburn() -> void:
+	if _burnt:
+		_burnt.fill(Color(NEVER, 0.0, 0.0))
+		_burnt_dirty = true
+
+
+## Seconds since the grass there burnt (for tests).
+static func burnt_age_at(at: Vector3) -> float:
+	burnt_texture()
+	return now() - _burnt.get_pixel(posmod(floori(at.x / BURN_CELL), BURN_SIZE), posmod(floori(at.z / BURN_CELL), BURN_SIZE)).r
+
+
 ## Seconds since the spot was pressed (for tests).
 static func age_at(at: Vector3) -> float:
 	texture()
@@ -54,6 +96,9 @@ static func flush() -> void:
 	if _dirty:
 		_texture.update(_image)
 		_dirty = false
+	if _burnt_dirty:
+		_burnt_texture.update(_burnt)
+		_burnt_dirty = false
 
 
 ## `at` moved up or down onto the level under it; as it is where there is none near.

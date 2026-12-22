@@ -91,6 +91,8 @@ func hit(id: int, at: Vector3, splash: float, velocity: Vector3) -> void:
 		f.pos = at
 		f.vel = velocity
 		f.waited = 0.0
+		if def.mark != "" and world and world.tracks:
+			world.tracks.shot_hit(def, at, splash)
 	_impact(at, color, splash)
 
 
@@ -114,6 +116,8 @@ func vanish(id: int) -> void:
 ## An explosion (ProjectileWorld.explode).
 func burst(at: Vector3, radius: float, color: Color) -> void:
 	_impact(at, color, radius)
+	if world and world.tracks:
+		world.tracks.burst(at, radius)
 
 
 ## What "projectile.draw" gets, for shots and thrown weapons (ThrownView): the same keys as "projectile.fly" on the

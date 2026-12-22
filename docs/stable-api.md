@@ -156,6 +156,14 @@ another enemy after the first one's death: compare `gen` before using one you ke
 | `func distance_outside(p: Vector3) -> float` | Metres past the border |
 | `var weather: WeatherClock` | WeatherClock |
 
+### GroundTracks
+
+`world.tracks`, on clients that draw; null elsewhere.
+
+| Member | |
+| --- | --- |
+| `func leave(id: String, at: Vector3, size := Vector2.ZERO, yaw := 0.0, source := "", delay := 0.0, mirror := false) -> bool` | Leaves a mark (GroundMarkDef id) on the terrain; false if there is no ground near |
+
 ### WeatherClock
 
 `world.level.weather`, on server and clients.

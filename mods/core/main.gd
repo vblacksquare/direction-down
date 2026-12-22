@@ -29,6 +29,7 @@ const EliteContent := preload("elites.gd")
 const BasePack := preload("base_pack.gd")
 const InnatePack := preload("innate_pack.gd")
 const Weather := preload("weather.gd")
+const GroundMarkKinds := preload("ground_marks.gd")
 ## Kept: its hook handlers live only as long as it does.
 var _elite_content: EliteContent
 
@@ -50,6 +51,7 @@ func _mod_init() -> void:
 	_elite_content.register()
 	_register_level()
 	Weather.register(api)
+	GroundMarkKinds.register(api)
 	# Knife kills restore a bit of mana.
 	api.on("enemy.killed", _on_enemy_killed)
 
@@ -230,7 +232,7 @@ func _register_stats() -> void:
 ## Strengths are per stack and are placeholders until balancing.
 func _register_effects() -> void:
 	api.effect({"id": "burn", "sound": "burn", "color": Color(1.0, 0.42, 0.05), "priority": 50, "duration": 3.0,
-		"max_stacks": 5, "damage_per_second": 4.0, "damage_type": "magical", "flames": true})
+		"max_stacks": 5, "damage_per_second": 4.0, "damage_type": "magical", "flames": true, "mark": "singe"})
 	api.effect({"id": "poison", "sound": "poison", "color": Color(0.75, 0.15, 0.9), "priority": 40, "duration": 5.0,
 		"max_stacks": 10, "damage_per_second": 2.0, "damage_type": "magical"})
 	api.effect({"id": "bleed", "sound": "bleed", "color": Color(0.8, 0.02, 0.1), "priority": 30, "duration": 4.0,
@@ -266,7 +268,7 @@ func _register_abilities() -> void:
 		"preview": "",
 		"weapon": {"class": "beam", "damage": 4.0, "damage_type": "magical", "proc": 0.25, "reach": 28.0,
 			"interval": 0.1, "ramp_time": 2.0, "ramp_damage": 3.0, "heat_time": 4.0, "cool_time": 2.0,
-			"loop_sound": "beam"}})
+			"loop_sound": "beam", "mark": "singe"}})
 	api.ability({"id": "hand_bolt", "armed": true, "hold": true, "bind": "mouse_right", "mana_cost": BOLT_MANA,
 		"cooldown": BOLT_COOLDOWN, "reach": BOLT_RANGE, "color": Color(0.2, 0.95, 1.0),
 		"use": _use_bolt, "play": _play_bolt, "preview": "cast", "sound": "bolt_cast"})
@@ -340,10 +342,11 @@ func _register_projectiles() -> void:
 		"damage_type": "physical", "color": Color(0.55, 0.9, 0.7), "hit_sound": "hit"})
 	# Thrown rock: lobbed, bursts where it lands and hurts everyone close by.
 	api.projectile({"id": "boulder", "speed": 17.0, "gravity": 14.0, "radius": 0.45, "life": 4.0,
-		"damage_type": "physical", "splash_radius": 2.2, "color": Color(0.55, 0.45, 0.35), "hit_sound": "boulder_impact"})
+		"damage_type": "physical", "splash_radius": 2.2, "color": Color(0.55, 0.45, 0.35), "hit_sound": "boulder_impact", "mark": "crater"})
 	# A ball of the wisp's own fire: straight, single target, sets it alight.
 	api.projectile({"id": "fireball", "speed": 18.0, "radius": 0.25, "life": 2.5,
-		"damage_type": "magical", "effect": "burn", "effect_stacks": 1, "color": Color(1.0, 0.45, 0.08), "hit_sound": "fireball_impact"})
+		"damage_type": "magical", "effect": "burn", "effect_stacks": 1, "color": Color(1.0, 0.45, 0.08), "hit_sound": "fireball_impact",
+		"mark": "scorch"})
 
 
 ## Fauna of the worlds. Each model's animation times its attack (the bite, the throw, the spit), see
@@ -367,6 +370,8 @@ func _register_enemies() -> void:
 		"climbs": true,
 		"attack_sound": "spider_attack",
 		"death_sound": "spider_death",
+		"tracks": "spider_track",
+		"remains": "ashes",
 	})
 	# Flying, ranged: hovers out of reach and spits balls of its own fire.
 	api.enemy({
@@ -413,6 +418,8 @@ func _register_enemies() -> void:
 		"model": "models/golem.glb",
 		"attack_sound": "golem_throw",
 		"death_sound": "golem_death",
+		"tracks": "golem_track",
+		"remains": "ashes",
 	})
 
 

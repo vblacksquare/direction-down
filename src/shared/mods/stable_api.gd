@@ -95,6 +95,9 @@ const LIST := {
 		"clamp_inside": "", "distance_outside": "Metres past the border",
 		"weather": "WeatherClock",
 	}],
+	"GroundTracks": ["res://src/client/ground_tracks.gd", "`world.tracks`, on clients that draw; null elsewhere", {
+		"leave": "Leaves a mark (GroundMarkDef id) on the terrain; false if there is no ground near",
+	}],
 	"WeatherClock": ["res://src/shared/weather_clock.gd", "`world.level.weather`, on server and clients", {
 		"at": "The weather at a time of the run (`world.run_time`): `weather`, `before`, `blend`, `from`, `to`, `n`",
 		"strikes": "The lightning between two times: `time`, `position`, `seed`",

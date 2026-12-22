@@ -17,6 +17,7 @@ const THUNDER_FAR_DB := -13.0
 var clock: WeatherClock
 var wet := 0.0
 var cover := 0.0
+var rain := 0.0
 
 var _level: Level
 var _planet_air: Dictionary
@@ -52,7 +53,7 @@ func advance(time: float, delta: float, eye: Vector3) -> void:
 	var here := _def(now.weather)
 	var last := _def(now.before)
 	_show_air(now)
-	var rain := 0.0
+	rain = 0.0
 	var wind := 1.0
 	for def: WeatherDef in [last, here] if last != here else [here]:
 		if def == null:
@@ -138,12 +139,12 @@ func _ground(here: WeatherDef, delta: float, at_once: bool) -> void:
 
 
 ## Tells every material that includes weather_surface.gdshaderinc.
-func _tell(rain: float, wind: float) -> void:
+func _tell(p_rain: float, wind: float) -> void:
 	var there := is_inside_tree()
 	RenderingServer.global_shader_parameter_set("weather_wet", wet if there else 0.0)
 	RenderingServer.global_shader_parameter_set("weather_cover", cover if there else 0.0)
 	RenderingServer.global_shader_parameter_set("weather_cover_color", _cover_color)
-	RenderingServer.global_shader_parameter_set("weather_rain", rain)
+	RenderingServer.global_shader_parameter_set("weather_rain", p_rain)
 	RenderingServer.global_shader_parameter_set("weather_wind", wind)
 
 
