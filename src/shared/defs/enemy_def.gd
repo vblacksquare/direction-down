@@ -38,8 +38,12 @@ var fly_height := 0.0
 ## Sound ids (SoundDef) played where it attacks (melee or a shot) and where it dies; "" for none.
 var attack_sound := ""
 var death_sound := ""
-## Walks up and down walls of any height instead of being blocked by them (spiders).
+## Walks up and down walls of any height instead of being blocked by them (spiders). It also climbs over the
+## enemies in its way, crowds and bigger bodies alike, and rides on their backs: a pressing horde piles up.
 var climbs := false
+## > 0: cannot climb but leaps, up to this many metres, onto a ledge or the back of an enemy in its way,
+## and runs on over the crowd's backs towards its target.
+var jump_height := 0.0
 var mod_id := ""
 
 
@@ -67,4 +71,5 @@ func _init(d: Dictionary = {}, p_mod_id: String = "") -> void:
 	attack_sound = str(d.get("attack_sound", attack_sound))
 	death_sound = str(d.get("death_sound", death_sound))
 	climbs = bool(d.get("climbs", climbs))
+	jump_height = float(d.get("jump_height", jump_height))
 	mod_id = p_mod_id
