@@ -11,6 +11,10 @@ const SIZE := 1.45
 ## The forearm, by its share from the wrist to the elbow, is whole until the first and gone at the second.
 const TORN := Vector2(0.1, 0.95)
 
+## Spread all the way (curl -1), a finger this far beside the middle one (metres) turns away from it by so much.
+const FAN := 1.6
+const FAN_WIDTH := 0.04
+
 static var _made: Dictionary = {}  # what prepare() took from the model; empty without one
 
 var _sk: Skeleton3D
@@ -170,14 +174,28 @@ func _init() -> void:
 	set_shown(0.0)
 
 
-## 0: open; 1: closed round a shaft.
+## 0: open; 1: closed round a shaft; below 0: spread wide.
 func set_curl(curl: float) -> void:
 	if _sk == null:
 		return
 	var fists: Array[Quaternion] = _made.fists
 	for i in range(2, _sk.get_bone_count()):
 		var open := _sk.get_bone_rest(i).basis.get_rotation_quaternion()
-		_sk.set_bone_pose_rotation(i, open.slerp(fists[i], curl))
+		var turned := open.slerp(fists[i], curl)
+		if curl < 0.0 and (i - 2) % 3 == 0:
+			turned = _fanned(i, -curl) * turned
+		_sk.set_bone_pose_rotation(i, turned)
+
+
+## The turn of a finger's first joint away from the middle finger, in the plane of the palm.
+func _fanned(bone: int, spread: float) -> Quaternion:
+	var rests: Array[Transform3D] = _made.rests
+	var side: Vector3 = _made.shaft.basis.y.normalized()
+	var down := rests[0].origin.direction_to(rests[1].origin)
+	var normal := side.cross(down).normalized()
+	var middle := rests[2 + 3 * FINGERS.find("middle")].origin
+	var aside := clampf((rests[bone].origin - middle).dot(side) / FAN_WIDTH, -1.0, 1.0)
+	return Quaternion((rests[1].basis.orthonormalized().inverse() * normal).normalized(), -aside * FAN * spread)
 
 
 ## 0: not there; 1: all of it.
@@ -185,6 +203,39 @@ func set_shown(shown: float) -> void:
 	visible = shown > 0.01
 	if _look:
 		_look.set_shader_parameter("fade", clampf(shown, 0.0, 1.0))
+
+
+## How solid it is, 0 to 1: what is behind it shows through the less.
+func set_presence(presence: float) -> void:
+	if _look:
+		_look.set_shader_parameter("presence", presence)
+
+
+## Metres from the middle of the palm to the fingertips of the open hand, at the hero's own size.
+static func reach() -> float:
+	if not prepare():
+		return 0.0
+	var rests: Array[Transform3D] = _made.rests
+	var palm: Vector3 = _made.shaft.origin
+	var down := rests[0].origin.direction_to(rests[1].origin)
+	var out := 0.0
+	for rest in rests:
+		out = maxf(out, (rest.origin - palm).dot(down))
+	return out * 1.2  # the last joints' own length
+
+
+## Hangs the hand in the air, fingers down and `scale_by` times the hero's own size, the middle of its fist at `at`.
+func hang(at: Vector3, turn: float, scale_by: float) -> void:
+	if _sk == null:
+		return
+	var rests: Array[Transform3D] = _made.rests
+	var shaft: Transform3D = _made.shaft
+	# From the hand's own space: up is to the elbow, x along what it would hold.
+	var up := rests[1].origin.direction_to(rests[0].origin)
+	var side := (shaft.basis.y - up * shaft.basis.y.dot(up)).normalized()
+	var own := Transform3D(Basis(side, up, side.cross(up)), shaft.origin)
+	global_transform = Transform3D(Basis(Vector3.UP, turn) * Basis.from_scale(Vector3.ONE * scale_by), at) \
+			* own.affine_inverse()
 
 
 ## Puts the hand where it holds a polearm that is at `pole`, `along` metres from its origin toward the blade.

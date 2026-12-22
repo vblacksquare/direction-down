@@ -215,7 +215,7 @@ func _check_levels() -> void:
 	var titles: Array = tips.filter(func(t: Dictionary) -> bool: return t.has("level")).map(
 		func(t: Dictionary) -> String: return "%s %d" % [t.title, t.level])
 	titles.sort()
-	_check("the sheet lists every innate skill with its level", titles, ["Бег 1", "Бросок копья 2", "Призрачная молния 1",
+	_check("the sheet lists every innate skill with its level", titles, ["Бег 1", "Бросок копья 2", "Призрачная молния 1", "Призрачная хватка 1",
 		"Призрачность 1", "Призрачный прилив 1",
 		"Прыжок 1", "Скольжение 1", "Стрейф 1"])
 	var over := func(id: String) -> Dictionary: return hud.tip_at(me, hud._slots[id].get_global_rect().get_center())

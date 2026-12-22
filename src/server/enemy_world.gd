@@ -118,6 +118,10 @@ var jump_cd := PackedFloat32Array()
 var shoved := PackedFloat32Array()
 ## Seconds an enemy stands still and starts no basic attack (a telegraphed attack of its own, EnemyAttacks).
 var rooted := PackedFloat32Array()
+## Seconds an enemy is still held in the air (hold()), where its feet are to be, and seconds until they are.
+var hold_time := PackedFloat32Array()
+var hold_at := PackedVector3Array()
+var hold_pull := PackedFloat32Array()
 ## The health multiplier each was spawned with, to recompute its stats when it gains items.
 var hp_mults := PackedFloat32Array()
 ## Elite modifiers (EliteDef.table()) and, per enemy, its index in that list + 1 (0: an ordinary enemy).
@@ -242,6 +246,9 @@ func spawn(def_id: String, at: Vector3, item_stacks: Dictionary, hp_mult: float,
 		jump_cd.append(0.0)
 		shoved.append(0.0)
 		rooted.append(0.0)
+		hold_time.append(0.0)
+		hold_at.append(Vector3.ZERO)
+		hold_pull.append(0.0)
 		hp_mults.append(1.0)
 		elite.append(0)
 		stats.append({})
@@ -290,6 +297,7 @@ func spawn(def_id: String, at: Vector3, item_stacks: Dictionary, hp_mult: float,
 	memories[i] = {}
 	_ready_at[i] = {}
 	rooted[i] = 0.0
+	hold_time[i] = 0.0
 	_set_items(i, item_stacks)
 	hp[i] = max_hp[i]
 	lod_dt[i] = 0.0
@@ -411,8 +419,12 @@ func step(dt: float) -> void:
 		if regen[i] != 0.0:
 			hp[i] = minf(hp[i] + regen[i] * edt, max_hp[i])
 
-		var held := rooted[i] > 0.0
-		if held:
+		if hold_time[i] > 0.0:
+			_hang(i, edt)
+			moved[i] = Vector3.ZERO  # nobody rides along
+			continue
+		var still := rooted[i] > 0.0
+		if still:
 			rooted[i] -= edt
 		var desired := Vector3.ZERO
 		var facing := Vector3.ZERO
@@ -431,7 +443,7 @@ func step(dt: float) -> void:
 					_strike(i, def, targets)
 					if alive[i] == 0:
 						continue
-		if best_peer >= 0 and not stunned and not held:
+		if best_peer >= 0 and not stunned and not still:
 			var to := target_pos - p
 			to.y = 0.0
 			var dist := to.length()
@@ -481,7 +493,7 @@ func step(dt: float) -> void:
 		var steer := Vector3.ZERO
 		var sep := Vector3.ZERO
 		var v := vel[i]
-		if stunned or held:
+		if stunned or still:
 			v = Vector3(0.0, v.y, 0.0)
 		else:
 			sep = _separation(i, p, def.radius, def.height)
@@ -1144,6 +1156,27 @@ func knock(i: int, push: Vector3) -> void:
 	var light := minf(1.0, KNOCK_RADIUS / maxf(def.radius, 0.1))
 	shoved[i] = SHOVED_TIME
 	vel[i] += Vector3(push.x, 0.0, push.z) * light * light * (1.0 - clampf(float(stats[i]["control_resist"]) / 100.0, 0.0, 1.0))
+
+
+## Lifts an enemy off the ground and holds it there for so many seconds: its feet are drawn to `at` within the first
+## `pull` of them. It neither moves nor attacks until it is let go and falls. Not for bosses: false.
+func hold(i: int, at: Vector3, seconds: float, pull: float = 0.0) -> bool:
+	if alive[i] == 0 or not defs[etype[i]].boss.is_empty():
+		return false
+	hold_time[i] = seconds
+	hold_at[i] = at
+	hold_pull[i] = pull
+	strike_wait[i] = -1.0
+	carrier[i] = -1
+	shoved[i] = 0.0
+	vel[i] = Vector3.ZERO
+	return true
+
+
+func _hang(i: int, dt: float) -> void:
+	pos[i] = pos[i].lerp(hold_at[i], minf(1.0, dt / maxf(hold_pull[i], dt)))
+	hold_pull[i] = maxf(hold_pull[i] - dt, 0.0)
+	hold_time[i] -= dt
 
 
 ## seen: as in raycast().

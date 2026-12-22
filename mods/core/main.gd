@@ -19,6 +19,12 @@ const BOLT_MANA := 8.0
 ## Metres beside an enemy at which the bolt still catches it.
 const BOLT_WIDE := 0.4
 const BOLT_COOLDOWN := 0.5
+const GRASP_MANA := 20.0
+const GRASP_COOLDOWN := 20.0
+## Whom the hand takes: up to this far above and below the place it falls on, metres.
+const GRASP_REACH_Y := 9.0
+## The enemies in its fist are packed this close round its middle, metres: a spear through it meets nearly all.
+const GRASP_PACK := 0.75
 
 ## A hit has to deal more than this to leave a stack of ghostliness.
 const GHOSTLY_MIN_DAMAGE := 1.0
@@ -60,6 +66,7 @@ func _mod_init() -> void:
 	# Knife kills restore a bit of mana.
 	api.on("enemy.killed", _on_enemy_killed)
 	api.on("damage.after", _on_damage_after)
+	api.on("projectile.hit", _on_projectile_hit)
 
 
 ## The music, composed by tools/music/compose.py (which has the same tempos and lengths). The run's
@@ -98,6 +105,7 @@ func _register_sounds() -> void:
 	s.call("bow_shot", "weapons", 4, -5.0)
 	s.call("beam", "weapons", 0, -12.0)
 	s.call("bolt_cast", "weapons", 4, -4.0)
+	s.call("ghost_grasp", "weapons", 1, -2.0, {"priority": 1, "max_distance": 90.0})
 	s.call("dash", "weapons", 3, -9.0)
 	s.call("ability_denied", "weapons", 1, -8.0, {"pitch_random": 0.0, "min_interval": 0.25})
 	s.call("slide", "weapons", 0, -13.0)
@@ -254,6 +262,9 @@ func _register_effects() -> void:
 	# Left by the spearman's damage (_on_damage_after). The lowest priority: it lasts long and must not hide the others.
 	api.effect({"id": "ghostly", "color": Color(0.35, 0.75, 0.85), "priority": 5, "duration": InnatePack.GHOSTLY_TIME,
 		"max_stacks": InnatePack.GHOSTLY_STACKS, "physical_resist": -InnatePack.GHOSTLY_RESIST})
+	# In the fist of the ghost grasp. Not control: the hand lets everyone go at once.
+	api.effect({"id": "grasped", "color": Color(0.4, 0.9, 1.0), "priority": 65, "duration": InnatePack.GRASP_TIME,
+		"stuns": true})
 
 
 func _register_abilities() -> void:
@@ -281,6 +292,9 @@ func _register_abilities() -> void:
 	api.ability({"id": "hand_bolt", "armed": true, "hold": true, "bind": "mouse_right", "mana_cost": BOLT_MANA,
 		"cooldown": BOLT_COOLDOWN, "reach": BOLT_RANGE, "color": Color(0.2, 0.95, 1.0),
 		"use": _use_bolt, "play": _play_bolt, "preview": "cast", "sound": "bolt_cast"})
+	api.ability({"id": "ghost_grasp", "bind": "F", "mana_cost": GRASP_MANA, "cooldown": GRASP_COOLDOWN,
+		"reach": InnatePack.GRASP_RANGE, "color": Color(0.35, 0.85, 1.0),
+		"use": _use_grasp, "play": _play_grasp, "preview": "cast"})
 	api.ability({"id": "pistol_shot", "attack": true, "hold": true, "bind": "mouse_left",
 		"cooldown": PISTOL_COOLDOWN, "reach": PISTOL_RANGE, "color": Color(0.2, 0.95, 1.0),
 		"use": _use_pistol, "play": _play_pistol, "preview": "", "sound": "pistol_shot"})
@@ -310,7 +324,8 @@ func _register_items() -> void:
 
 ## The first one is the default.
 func _register_characters() -> void:
-	api.character({"id": "spearman", "items": {"spear": 1, "ghost_hand": 1, "ghost_tide": 1, "ghostliness": 1}})
+	api.character({"id": "spearman", "items": {"spear": 1, "ghost_hand": 1, "ghost_grasp": 1,
+		"ghost_tide": 1, "ghostliness": 1}})
 	api.character({"id": "cyborg", "color": Color(0.6, 0.5, 1.0), "items": {"shotgun": 1, "heat_ray": 1}})
 	api.character({"id": "archer", "color": Color(0.45, 0.85, 0.65), "items": {"bow": 1, "ghost_hand": 1}})
 
@@ -526,6 +541,49 @@ func _chain_bolt(world: World, caster: Dictionary, from: Vector3, slots: Array[i
 		Combat.deal(world, caster, {"kind": "enemy", "id": slots[k]}, BOLT_DAMAGE * InnatePack.CHAIN_DAMAGE, "magical", 1.0,
 			{"source": "ghost_hand", "chain": k + 1,
 				"effect_power": lerpf(1.0, InnatePack.CHAIN_EFFECT, float(k + 1) / InnatePack.CHAIN_JUMPS)})
+
+
+## The ghost grasp: the hand falls on the ground the player looks at, and what is there when it lands is in its fist.
+func _use_grasp(world: World, caster: Dictionary, _stacks: int) -> void:
+	var aim := world.ref_aim(caster)
+	var hit := world.aim_ray(aim.origin, aim.dir, InnatePack.GRASP_RANGE, caster)
+	var at: Vector3 = hit.position
+	at.y = world.level.height_at(at.x, at.z)
+	world.push_event(["grasp", at, InnatePack.GRASP_RADIUS, InnatePack.GRASP_TIME])
+	world.after(GhostGrasp.FALL, func() -> void: _seize(world, caster, at))
+
+
+## Everyone round `at` turns as ghostly as can be and is packed into the fist. A boss is too big for it.
+func _seize(world: World, caster: Dictionary, at: Vector3) -> void:
+	var enemies := world.enemies
+	var caught: Array[int] = []
+	for i in enemies.size:
+		var way := enemies.center_of(i) - at if enemies.alive[i] == 1 else Vector3.INF
+		if Vector2(way.x, way.z).length() > InnatePack.GRASP_RADIUS or absf(way.y) > GRASP_REACH_Y:
+			continue
+		Effects.apply(world, caster, {"kind": "enemy", "id": i}, "ghostly", -1.0, 1.0, InnatePack.GHOSTLY_STACKS, "ghostliness")
+		if enemies.defs[enemies.etype[i]].boss.is_empty():
+			caught.append(i)
+	var time := GhostGrasp.CLOSE + InnatePack.GRASP_TIME
+	for k in caught.size():
+		var i := caught[k]
+		# Spread evenly over a ball: along a spiral from its top to its bottom.
+		var y := 1.0 - 2.0 * (k + 0.5) / caught.size()
+		var place := Vector3(0.0, y, sqrt(1.0 - y * y)).rotated(Vector3.UP, k * 2.4) * GRASP_PACK
+		var feet := at + Vector3.UP * GhostGrasp.HEIGHT + place - (enemies.center_of(i) - enemies.pos[i])
+		feet.y = maxf(feet.y, world.level.height_at(feet.x, feet.z))
+		enemies.hold(i, feet, time, GhostGrasp.CLOSE)
+		Effects.apply(world, caster, {"kind": "enemy", "id": i}, "grasped", time, 1.0, 1, "ghost_grasp")
+
+
+## The spear flies on through whoever is in the fist, to reach them all.
+func _on_projectile_hit(ctx: Dictionary) -> void:
+	if ctx.projectile == "spear" and ctx.target.kind == "enemy" and Effects.stacks(ctx.world, ctx.target, "grasped") > 0:
+		ctx.fly_on = true
+
+
+func _play_grasp(p: Player) -> void:
+	p.play_cast()
 
 
 func _play_knives(p: Player) -> void:

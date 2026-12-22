@@ -131,7 +131,7 @@ func step(dt: float) -> void:
 			c.abilities[id] -= dt * rate
 		c.busy -= dt
 		c.wait -= dt * rate
-		if c.busy > 0.0 or c.wait > 0.0 or e.fx_stun[slot] == 1 or targets.is_empty():
+		if c.busy > 0.0 or c.wait > 0.0 or e.fx_stun[slot] == 1 or e.hold_time[slot] > 0.0 or targets.is_empty():
 			continue
 		var nearest := _nearest(e.pos[slot], targets)
 		var dist := Vector2(nearest.x - e.pos[slot].x, nearest.z - e.pos[slot].z).length()

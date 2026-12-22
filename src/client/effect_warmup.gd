@@ -143,6 +143,7 @@ func _add_lasting() -> void:
 	var ward := SlideWard.new()
 	_stage.add_child(ward)
 	ward.advance(SlideWard.FADE * 0.5, true)
+	GhostGrasp.sample(_stage, PLACE)
 	_stage.add_child(BossView.sector(0.0, 1.0, PI, 0.3))
 	var weapon := Models.polearm(_hero.visual) if _hero and _hero.visual else null
 	if weapon:

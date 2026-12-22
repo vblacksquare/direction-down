@@ -42,6 +42,18 @@ def ability_denied(rng, i):
     return finish(x, 1.2, 80.0)
 
 
+@sound("weapons")
+def ghost_grasp(rng, i):
+    # A giant hand out of the sky: air torn on the way down, a blow at 0.55 s (GhostGrasp.FALL), then the fist
+    # tightens, a wet creak under voices.
+    fall = moving(noise(rng, 0.6), glide(0.6, (0, 2600), (0.55, 260), (0.6, 200)), 1.6) * swell(0.6, 0.54, 2.6, 1.5)
+    crack = band(noise(rng, 0.3), 300, 2600) * decay(0.3, 0.05, 0.002)
+    grip = moving(noise(rng, 0.8), glide(0.8, (0, 240), (0.35, 900), (0.8, 420)), 3.5) * swell(0.8, 0.3, 1.5, 2.0)
+    return finish(layers((fall, 0.9), (thump(1.1, 130, 38, 0.06, 0.3), 1.2, 0.55), (crack, 0.55, 0.55),
+        (grip, 0.6, 0.62), (bubbles(rng, 0.7, 45, 250, 900, 0.03), 0.3, 0.65),
+        (ghost(rng, [E3, B3, E4], 1.9, 0.3), 0.22, 0.2)), 1.5, 40.0)
+
+
 @sound("weapons", loop=True)
 def slide(rng, i):
     # The hero glides on a layer of ghostly liquid: a wet rush, bubbles, a low hum under it.
