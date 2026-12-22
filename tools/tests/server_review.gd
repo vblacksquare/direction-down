@@ -51,6 +51,15 @@ func _check_bad_input() -> void:
 	p.receive_input([[12, 0.0, -1.0, 0.0, 0.0, 0, [], 0]])
 	_check("a proper frame is taken", p.input_queue.size(), 1)
 
+	var flood: Array = []
+	for i in 100000:
+		flood.append([100 + i, 0.0, 0.0, 0.0, 0.0, 0, [], 0])
+	var started := Time.get_ticks_msec()
+	p.receive_input(flood)
+	_check("a huge packet costs no time", Time.get_ticks_msec() - started < 100, true)
+	_check("... and leaves a full queue of its newest frames",
+		[p.input_queue.size(), p.last_received_seq], [Player.MAX_INPUT_QUEUE, 100099])
+
 
 # --- Helpers -------------------------------------------------------------------
 

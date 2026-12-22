@@ -205,6 +205,10 @@ func discard_input() -> void:
 
 
 func receive_input(frames: Array) -> void:
+	# The game repeats SEND_REDUNDANCY frames a packet. A far longer one would only cost time: trimming the
+	# queue below is quadratic.
+	if frames.size() > MAX_INPUT_QUEUE:
+		frames = frames.slice(-MAX_INPUT_QUEUE)
 	for f: Variant in frames:
 		if not _well_formed(f):
 			continue
