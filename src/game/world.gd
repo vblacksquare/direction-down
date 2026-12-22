@@ -1202,6 +1202,8 @@ func _s_telegraph_end(ids: Array) -> void:
 func _s_pause(p_paused: bool, by: String, disconnect: bool, countdown: float) -> void:
 	if p_paused != paused:
 		Sfx.play("pause")
+	elif countdown > 0.0:
+		Sfx.play("countdown_tick")
 	paused = p_paused
 	pause_by = by
 	pause_disconnect = disconnect
@@ -1285,6 +1287,7 @@ func _client_event(e: Array) -> void:
 			# Also a kill by the player's fire or other damage over time.
 			if hud and e.size() > 3 and e[3] == me:
 				hud.hit_marker.show_mark(HitMarker.Kind.KILL)
+				Sfx.play("kill")
 		"shot":
 			if e[1] != me and not is_bot and _fx_roll([e[3]]):
 				Fx.tracer(_fx_root, e[2], e[3], EffectLoad.shine([e[3]]))
@@ -1382,7 +1385,10 @@ func _unhandled_input(event: InputEvent) -> void:
 func _process(delta: float) -> void:
 	# The server only announces the countdown; clients count it down for the HUD.
 	if not is_server and resume_in > 0.0:
+		var shown := ceili(resume_in)
 		resume_in = maxf(resume_in - delta, 0.01)
+		if ceili(resume_in) < shown:
+			Sfx.play("countdown_tick")
 	# The fog thickens as the local player gets further past the border of the map.
 	if not is_server and local_player:
 		level.update_local(view_player().position, delta)

@@ -3,15 +3,17 @@ extends Node
 ## (server, test bots, headless tests) every call does nothing and no file is loaded.
 ##
 ##   Sfx.play("ui_click")                      # heard the same everywhere (UI, the local player's own sounds)
-##   Sfx.play_at("drone_death", position)      # from a point in the world
+##   Sfx.play_at("wisp_death", position)       # from a point in the world
 ##   var hum := Sfx.loop("amb_pillar", node)   # loops until freed; positional under a Node3D
 ##
 ## Every button and slider in the game gets the "ui_hover", "ui_click" and "ui_slider" sounds; give a
-## control the meta "silent" (set_meta("silent", true)) before it enters the tree to keep it quiet.
+## control the meta "silent" (set_meta("silent", true)) before it enters the tree to keep it quiet, or a
+## button the meta "click_sound" with the id to play instead of "ui_click".
 
 ## Voices at most, all sounds together; a sound with priority > 0 plays anyway.
 const MAX_VOICES := 48
 const UI_META := "silent"
+const CLICK_META := "click_sound"
 
 var enabled := false
 ## id -> AudioStream ready to play (a randomizer over the files), null if none of its files loads.
@@ -182,7 +184,7 @@ func _on_node_added(node: Node) -> void:
 		b.mouse_entered.connect(func() -> void:
 			if not b.disabled:
 				play("ui_hover"))
-		b.pressed.connect(func() -> void: play("ui_click"))
+		b.pressed.connect(func() -> void: play(b.get_meta(CLICK_META, "ui_click")))
 	elif node is Slider:
 		var r: Slider = node
 		r.set_meta("_sfx", true)

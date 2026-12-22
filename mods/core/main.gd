@@ -78,79 +78,89 @@ func _register_music() -> void:
 	m.call("music_boss", "boss", "boss", 150.0, 64)
 
 
-## Every sound of the base game: placeholders from Kenney's CC0 packs (sounds/LICENSES.md).
+## Every sound of the base game, made by tools/sounds/make_sounds.py: id, folder (or folder/name when the files
+## are named otherwise), how many variants (0: one file that loops), volume_db. The volumes put each sound
+## at its place in the mix, from what tools/sounds/measure.py hears in the files (docs/sounds.md, Mix).
 ## Ids the game plays by itself are listed in docs/modding.md; the rest are named by the content below.
 func _register_sounds() -> void:
-	var s := func(id: String, files: Array, extra: Dictionary = {}) -> void:
-		var d := {"id": id, "files": files.map(func(f: String) -> String: return "sounds/" + f + ".wav")}
+	var s := func(id: String, folder: String, variants: int, volume_db: float, extra: Dictionary = {}) -> void:
+		var path := "sounds/" + (folder if folder.contains("/") else folder + "/" + id)
+		var files: Array = [path + "_loop.wav"] if variants == 0 else []
+		for i in variants:
+			files.append("%s_%02d.wav" % [path, i + 1])
+		var d := {"id": id, "files": files, "volume_db": volume_db, "loop": variants == 0}
 		d.merge(extra)
 		api.sound(d)
-	var n := func(path: String, count: int) -> Array:
-		var out: Array = []
-		for i in count:
-			out.append("%s_%02d" % [path, i + 1])
-		return out
 	# Weapons and abilities (AbilityDef.sound).
-	s.call("pistol_shot", n.call("weapons/pistol_shot", 4), {"volume_db": -4.0})
-	s.call("knife_swing", n.call("weapons/knife_swing", 2))
-	s.call("spear_swing", n.call("weapons/spear_swing", 2))
-	s.call("spear_hit", n.call("weapons/spear_hit", 3), {"max_voices": 3, "min_interval": 0.05, "priority": 1})
-	s.call("bolt_cast", n.call("weapons/bolt_cast", 3), {"volume_db": -3.0})
-	s.call("dash", n.call("weapons/dash", 2), {"volume_db": -3.0})
-	s.call("ability_denied", n.call("weapons/ability_denied", 1), {"min_interval": 0.25})
-	# Played by the game: the local player's hits and what happens to the players.
-	s.call("hit", n.call("hits/hit", 5), {"volume_db": -4.0, "max_voices": 3, "min_interval": 0.05})
-	s.call("hit_crit", n.call("hits/hit_crit", 3), {"volume_db": -2.0, "max_voices": 3, "min_interval": 0.05})
-	s.call("hurt", n.call("hits/hurt", 4), {"max_voices": 2, "min_interval": 0.15, "priority": 1})
-	s.call("player_died", n.call("hits/player_died", 1), {"priority": 1})
-	s.call("player_revived", n.call("hits/player_revived", 1), {"priority": 1})
-	s.call("barrier_gain", n.call("hits/barrier_gain", 1))
-	s.call("barrier_hit", n.call("hits/barrier_hit", 2))
-	s.call("barrier_break", n.call("hits/barrier_break", 1))
-	# Status effects and item procs.
-	s.call("chain_arc", n.call("effects/chain_arc", 2), {"volume_db": -6.0, "max_voices": 2, "min_interval": 0.08})
-	s.call("freeze", n.call("effects/freeze", 1))
-	s.call("armor_break", n.call("effects/armor_break", 1))
+	s.call("pistol_shot", "weapons", 5, -4.0, {"max_voices": 5})
+	s.call("knife_swing", "weapons", 4, -7.5)
+	s.call("spear_swing", "weapons", 4, -10.0)
+	s.call("spear_hit", "weapons", 4, -3.0, {"max_voices": 3, "min_interval": 0.05, "priority": 1})
+	s.call("bolt_cast", "weapons", 4, -9.5)
+	s.call("dash", "weapons", 3, -8.0)
+	s.call("ability_denied", "weapons", 1, -8.0, {"pitch_random": 0.0, "min_interval": 0.25})
+	s.call("slide", "weapons", 0, -13.0)
+	# Played by the game: the local player's hits and what happens to the players. The notes in hit_crit, kill
+	# and the pickups are in the music's key, so their pitch stays put.
+	s.call("hit", "hits", 6, -2.5, {"max_voices": 3, "min_interval": 0.05, "pitch_random": 0.1})
+	s.call("hit_crit", "hits", 4, -2.5, {"max_voices": 3, "min_interval": 0.05, "pitch_random": 0.0})
+	s.call("kill", "hits", 2, -8.5, {"max_voices": 2, "min_interval": 0.07, "pitch_random": 0.0, "priority": 1})
+	s.call("hurt", "hits", 4, -0.5, {"max_voices": 2, "min_interval": 0.15, "priority": 1})
+	s.call("low_health", "hits", 0, -3.5, {"pitch_random": 0.0})
+	s.call("player_died", "hits", 1, 0.0, {"priority": 1})
+	s.call("player_revived", "hits", 1, -5.5, {"pitch_random": 0.0, "priority": 1})
+	s.call("barrier_gain", "hits", 1, -9.5)
+	s.call("barrier_hit", "hits", 3, -5.0, {"max_voices": 2, "min_interval": 0.08})
+	s.call("barrier_break", "hits", 1, -6.0, {"priority": 1})
+	# Status effects (EffectDef.sound) and item procs. Hordes: few voices each.
+	s.call("chain_arc", "effects", 4, -8.0, {"max_voices": 2, "min_interval": 0.08})
+	s.call("burn", "effects", 2, -13.0, {"max_voices": 2, "min_interval": 0.12, "max_distance": 25.0})
+	s.call("poison", "effects", 2, -15.0, {"max_voices": 2, "min_interval": 0.12, "max_distance": 25.0})
+	s.call("bleed", "effects", 2, -13.5, {"max_voices": 2, "min_interval": 0.12, "max_distance": 25.0})
+	s.call("slow", "effects", 1, -11.5, {"max_voices": 2, "min_interval": 0.12, "max_distance": 25.0})
+	s.call("freeze", "effects", 2, -12.0, {"max_voices": 2, "min_interval": 0.12, "max_distance": 25.0})
+	s.call("stun", "effects", 1, -11.0, {"max_voices": 2, "min_interval": 0.12, "max_distance": 25.0})
+	s.call("armor_break", "effects", 2, -9.5, {"max_voices": 2, "min_interval": 0.12, "max_distance": 25.0})
 	# The local player's movement.
-	s.call("step", n.call("movement/step", 5), {"volume_db": -14.0, "pitch_random": 0.1, "min_interval": 0.1})
-	s.call("land", n.call("movement/land", 3), {"volume_db": -8.0, "min_interval": 0.2})
-	s.call("jump_double", n.call("movement/jump_double", 1), {"volume_db": -6.0})
+	s.call("step", "movement", 8, -17.0, {"pitch_random": 0.1, "min_interval": 0.1})
+	s.call("jump", "movement", 3, -15.5, {"min_interval": 0.15})
+	s.call("jump_double", "movement", 2, -12.0)
+	s.call("land", "movement", 4, -10.5, {"min_interval": 0.2})
 	# Enemies (EnemyDef.attack_sound, death_sound, ProjectileDef.hit_sound). Hordes: few voices each.
-	s.call("crawler_attack", n.call("enemies/crawler_attack", 3), {"volume_db": -6.0, "max_voices": 3, "min_interval": 0.08, "max_distance": 25.0})
-	s.call("crawler_death", n.call("enemies/crawler_death", 3), {"volume_db": -4.0, "max_voices": 4, "min_interval": 0.05})
-	s.call("spitter_spit", n.call("enemies/spitter_spit", 2), {"max_voices": 3, "min_interval": 0.1})
-	s.call("acid_splash", n.call("enemies/acid_splash", 3), {"volume_db": -3.0, "max_voices": 3, "min_interval": 0.08})
-	s.call("spitter_death", n.call("enemies/spitter_death", 1), {"max_voices": 3})
-	s.call("drone_shot", n.call("enemies/drone_shot", 3), {"volume_db": -5.0, "max_voices": 3, "min_interval": 0.08, "max_distance": 50.0})
-	s.call("bolt_impact", n.call("enemies/bolt_impact", 3), {"volume_db": -6.0, "max_voices": 3, "min_interval": 0.08})
-	s.call("drone_death", n.call("enemies/drone_death", 2), {"max_voices": 3, "max_distance": 60.0})
-	s.call("drone_hover", ["enemies/drone_hover_loop"], {"loop": true, "max_distance": 20.0})
+	s.call("spider_attack", "enemies", 4, -4.5, {"max_voices": 3, "min_interval": 0.08, "max_distance": 25.0})
+	s.call("spider_death", "enemies", 5, -6.0, {"max_voices": 4, "min_interval": 0.05})
+	s.call("golem_throw", "enemies", 3, -4.0, {"max_voices": 3, "min_interval": 0.1, "max_distance": 50.0})
+	s.call("boulder_impact", "enemies", 4, -3.0, {"max_voices": 3, "min_interval": 0.08, "max_distance": 50.0})
+	s.call("golem_death", "enemies", 3, -3.0, {"max_voices": 3, "max_distance": 60.0})
+	s.call("wisp_shot", "enemies", 4, -8.0, {"max_voices": 3, "min_interval": 0.08, "max_distance": 50.0})
+	s.call("fireball_impact", "enemies", 4, -5.0, {"max_voices": 3, "min_interval": 0.08})
+	s.call("wisp_death", "enemies", 3, -4.0, {"max_voices": 3, "max_distance": 60.0})
 	# World, items, HUD.
-	s.call("chest_open", n.call("world/chest_open", 3))
-	s.call("barrel_break", n.call("movement/land", 3), {"volume_db": -2.0, "min_interval": 0.08})
-	s.call("crate_break", n.call("movement/land", 3), {"volume_db": -4.0, "min_interval": 0.08})
-	s.call("item_drop", n.call("hud/toast", 1), {"volume_db": -8.0, "min_interval": 0.1})
-	s.call("gold", n.call("world/gold", 2), {"volume_db": -10.0, "min_interval": 0.2})
-	s.call("pickup_white", n.call("world/pickup_white", 1), {"priority": 1})
-	s.call("pickup_green", n.call("world/pickup_green", 1), {"priority": 1})
-	s.call("pickup_red", n.call("world/pickup_red", 1), {"priority": 1})
-	s.call("pickup_yellow", n.call("world/pickup_yellow", 1), {"priority": 1})
-	s.call("hud_message", n.call("world/chest_denied", 1), {"min_interval": 0.3, "priority": 1})
-	s.call("ally_died", n.call("hud/ally_died", 1), {"priority": 1})
-	s.call("toast", n.call("hud/toast", 1), {"min_interval": 0.2})
-	s.call("countdown_tick", n.call("hud/countdown_tick", 1), {"priority": 1})
-	s.call("pause", n.call("hud/pause", 1), {"priority": 1})
-	s.call("run_won", n.call("hud/run_won", 1), {"priority": 1})
-	s.call("run_lost", n.call("hud/run_lost", 1), {"priority": 1})
+	s.call("chest_open", "world", 3, -4.0)
+	s.call("barrel_break", "world", 3, -2.5, {"min_interval": 0.08})
+	s.call("crate_break", "world", 3, -6.0, {"min_interval": 0.08})
+	s.call("item_drop", "world", 2, -8.0, {"min_interval": 0.1})
+	s.call("gold", "world", 4, -14.0, {"pitch_random": 0.0, "max_voices": 3, "min_interval": 0.12})
+	s.call("pickup_white", "world", 1, -6.0, {"pitch_random": 0.0, "priority": 1})
+	s.call("pickup_green", "world", 1, -6.0, {"pitch_random": 0.0, "priority": 1})
+	s.call("pickup_red", "world", 1, -4.5, {"pitch_random": 0.0, "priority": 1})
+	s.call("pickup_yellow", "world", 1, -2.5, {"pitch_random": 0.0, "priority": 1})
+	s.call("hud_message", "world/chest_denied", 1, -4.5, {"pitch_random": 0.0, "min_interval": 0.3, "priority": 1})
+	s.call("ally_died", "hud", 1, -2.0, {"pitch_random": 0.0, "priority": 1})
+	s.call("toast", "hud", 1, -10.0, {"pitch_random": 0.0, "min_interval": 0.2})
+	s.call("countdown_tick", "hud", 1, -1.5, {"pitch_random": 0.0, "priority": 1})
+	s.call("pause", "hud", 1, -3.5, {"pitch_random": 0.0, "priority": 1})
+	s.call("run_won", "hud", 1, -0.5, {"pitch_random": 0.0, "priority": 1})
+	s.call("run_lost", "hud", 1, -1.0, {"pitch_random": 0.0, "priority": 1})
 	# Menus: every button and slider (Sfx).
-	s.call("ui_hover", n.call("ui/ui_hover", 1), {"volume_db": -6.0, "pitch_random": 0.0, "min_interval": 0.05, "priority": 1})
-	s.call("ui_click", n.call("ui/ui_click", 2), {"volume_db": -4.0, "priority": 1})
-	s.call("ui_back", n.call("ui/ui_back", 1), {"priority": 1})
-	s.call("ui_slider", n.call("ui/ui_slider", 1), {"volume_db": -6.0, "pitch_random": 0.0, "min_interval": 0.06, "priority": 1})
-	s.call("ui_error", n.call("ui/ui_error", 1), {"priority": 1})
+	s.call("ui_hover", "ui", 1, -12.5, {"pitch_random": 0.0, "min_interval": 0.05, "priority": 1})
+	s.call("ui_click", "ui", 2, -6.5, {"pitch_random": 0.02, "priority": 1})
+	s.call("ui_back", "ui", 1, -7.5, {"pitch_random": 0.0, "priority": 1})
+	s.call("ui_slider", "ui", 1, -11.0, {"pitch_random": 0.0, "min_interval": 0.06, "priority": 1})
+	s.call("ui_error", "ui", 1, -6.5, {"pitch_random": 0.0, "priority": 1})
 	# Ambience (loops): the planet everywhere, a hum near each glowing crystal.
-	s.call("amb_planet", ["ambience/amb_planet_loop"], {"loop": true, "volume_db": -12.0, "pitch_random": 0.0, "volume_random_db": 0.0})
-	s.call("amb_pillar", ["ambience/amb_pillar_loop"], {"loop": true, "volume_db": -18.0, "max_distance": 10.0, "pitch_random": 0.15})
+	s.call("amb_planet", "ambience", 0, -19.0, {"pitch_random": 0.0, "volume_random_db": 0.0})
+	s.call("amb_pillar", "ambience", 0, -19.0, {"max_distance": 10.0, "pitch_random": 0.03})
 
 
 ## The pieces of the first planet: the ones built by tools/blender/level_blocks.py (level/planet1/blocks.json),
@@ -219,19 +229,19 @@ func _register_stats() -> void:
 
 ## Strengths are per stack and are placeholders until balancing.
 func _register_effects() -> void:
-	api.effect({"id": "burn", "color": Color(1.0, 0.42, 0.05), "priority": 50, "duration": 3.0,
+	api.effect({"id": "burn", "sound": "burn", "color": Color(1.0, 0.42, 0.05), "priority": 50, "duration": 3.0,
 		"max_stacks": 5, "damage_per_second": 4.0, "damage_type": "magical", "flames": true})
-	api.effect({"id": "poison", "color": Color(0.75, 0.15, 0.9), "priority": 40, "duration": 5.0,
+	api.effect({"id": "poison", "sound": "poison", "color": Color(0.75, 0.15, 0.9), "priority": 40, "duration": 5.0,
 		"max_stacks": 10, "damage_per_second": 2.0, "damage_type": "magical"})
-	api.effect({"id": "bleed", "color": Color(0.8, 0.02, 0.1), "priority": 30, "duration": 4.0,
+	api.effect({"id": "bleed", "sound": "bleed", "color": Color(0.8, 0.02, 0.1), "priority": 30, "duration": 4.0,
 		"max_stacks": 5, "damage_per_second": 3.0, "damage_type": "pure"})
-	api.effect({"id": "slow", "color": Color(0.15, 0.3, 1.0), "priority": 20, "duration": 2.0,
+	api.effect({"id": "slow", "sound": "slow", "color": Color(0.15, 0.3, 1.0), "priority": 20, "duration": 2.0,
 		"max_stacks": 3, "control": true, "move_speed_pct": -20.0, "attack_speed_pct": -15.0})
-	api.effect({"id": "freeze", "color": Color(0.5, 0.95, 1.0), "priority": 70, "duration": 1.5,
+	api.effect({"id": "freeze", "sound": "freeze", "color": Color(0.5, 0.95, 1.0), "priority": 70, "duration": 1.5,
 		"control": true, "stuns": true})
-	api.effect({"id": "stun", "color": Color(1.0, 0.95, 0.3), "priority": 60, "duration": 1.0,
+	api.effect({"id": "stun", "sound": "stun", "color": Color(1.0, 0.95, 0.3), "priority": 60, "duration": 1.0,
 		"control": true, "stuns": true})
-	api.effect({"id": "armor_break", "color": Color(0.55, 0.55, 0.65), "priority": 10, "duration": 4.0,
+	api.effect({"id": "armor_break", "sound": "armor_break", "color": Color(0.55, 0.55, 0.65), "priority": 10, "duration": 4.0,
 		"max_stacks": 5, "armor": -4.0})
 
 
@@ -329,10 +339,10 @@ func _with(base: Dictionary, extra: Dictionary) -> Dictionary:
 func _register_projectiles() -> void:
 	# Thrown rock: lobbed, bursts where it lands and hurts everyone close by.
 	api.projectile({"id": "boulder", "speed": 17.0, "gravity": 14.0, "radius": 0.45, "life": 4.0,
-		"damage_type": "physical", "splash_radius": 2.2, "color": Color(0.55, 0.45, 0.35), "hit_sound": "acid_splash"})
+		"damage_type": "physical", "splash_radius": 2.2, "color": Color(0.55, 0.45, 0.35), "hit_sound": "boulder_impact"})
 	# A ball of the wisp's own fire: straight, single target, sets it alight.
 	api.projectile({"id": "fireball", "speed": 18.0, "radius": 0.25, "life": 2.5,
-		"damage_type": "magical", "effect": "burn", "effect_stacks": 1, "color": Color(1.0, 0.45, 0.08), "hit_sound": "bolt_impact"})
+		"damage_type": "magical", "effect": "burn", "effect_stacks": 1, "color": Color(1.0, 0.45, 0.08), "hit_sound": "fireball_impact"})
 
 
 ## Fauna of the worlds. Each model's animation times its attack (the bite, the throw, the spit), see
@@ -354,8 +364,8 @@ func _register_enemies() -> void:
 		"color": Color(1.0, 0.45, 0.06),
 		"model": "models/spider.glb",
 		"climbs": true,
-		"attack_sound": "crawler_attack",
-		"death_sound": "crawler_death",
+		"attack_sound": "spider_attack",
+		"death_sound": "spider_death",
 	})
 	# Flying, ranged: hovers out of reach and spits balls of its own fire.
 	api.enemy({
@@ -377,8 +387,8 @@ func _register_enemies() -> void:
 		"weight": 0.6,
 		"color": Color(1.0, 0.5, 0.1),
 		"model": "models/wisp.glb",
-		"attack_sound": "drone_shot",
-		"death_sound": "drone_death",
+		"attack_sound": "wisp_shot",
+		"death_sound": "wisp_death",
 	})
 	# Heavy, ranged: slow and tough, keeps its distance and throws boulders that burst on landing.
 	api.enemy({
@@ -400,8 +410,8 @@ func _register_enemies() -> void:
 		"control_resist": 50.0,
 		"color": Color(0.95, 0.6, 0.2),
 		"model": "models/golem.glb",
-		"attack_sound": "spitter_spit",
-		"death_sound": "spitter_death",
+		"attack_sound": "golem_throw",
+		"death_sound": "golem_death",
 	})
 
 

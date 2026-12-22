@@ -1,6 +1,7 @@
 extends Node
 ## Sounds: every sound of the base game loads, every id the game plays by itself is registered, a mod's
-## missing file and unknown sound id are reported, and Sfx keeps to a sound's voice and interval limits.
+## missing file and unknown sound id are reported, Sfx keeps to a sound's voice and interval limits, and the
+## local player's body is heard (PlayerSounds).
 ## Exits with code 1 if a check fails.
 ##
 ## Usage: godot --headless --path . --script res://tools/tests/run.gd -- res://tools/tests/sounds.gd
@@ -8,7 +9,10 @@ extends Node
 ## Ids the engine plays by itself (src/), not named by any definition.
 const GAME_SOUNDS := ["hit", "hit_crit", "hurt", "player_died", "ally_died", "player_revived", "hud_message",
 	"chain_arc", "chest_open", "run_won", "run_lost", "pause", "step", "land", "amb_planet", "amb_pillar",
-	"ui_hover", "ui_click", "ui_slider"]
+	"ui_hover", "ui_click", "ui_slider", "ui_back", "ui_error", "kill", "ability_denied", "countdown_tick", "gold",
+	"jump", "jump_double", "slide", "low_health", "barrier_gain", "barrier_hit", "barrier_break"]
+## Registered, but only for mods.
+const SPARE_SOUNDS := ["toast"]
 
 var _frames := 0
 var _failed := 0
@@ -27,6 +31,8 @@ func _physics_process(_delta: float) -> void:
 	_check_files()
 	_check_mod_errors()
 	_check_player()
+	_check_body()
+	_check_mix()
 	print("[test] sounds: %s" % ("ok" if _failed == 0 else "%d failed" % _failed))
 	get_tree().quit(1 if _failed > 0 else 0)
 
@@ -42,6 +48,20 @@ func _check_files() -> void:
 	_check("every base game sound has files that load", broken, [])
 	var missing := GAME_SOUNDS.filter(func(id: String) -> bool: return not Content.sounds.has(id))
 	_check("every sound the game plays is registered", missing, [])
+	_check("every registered sound is played by something", Content.sounds.keys().filter(func(id: String) -> bool:
+		return id not in GAME_SOUNDS and id not in SPARE_SOUNDS and id not in _named()), [])
+
+
+## Every sound id the base game's definitions name.
+func _named() -> Array:
+	var out: Array = ["boss_roar", "item_drop"]
+	for group: Array in [[Content.abilities, ["sound"]], [Content.enemies, ["attack_sound", "death_sound"]],
+			[Content.projectiles, ["hit_sound"]], [Content.rarities, ["pickup_sound"]], [Content.map_objects, ["sound"]],
+			[Content.effects, ["sound"]], [Content.enemy_attacks, ["warn_sound", "hit_sound"]]]:
+		for def: Variant in (group[0] as Dictionary).values():
+			for field: String in group[1]:
+				out.append(def.get(field))
+	return out + ["spear_hit"]  # _play_spear hands it to Player.play_swing
 
 
 func _check_mod_errors() -> void:
@@ -51,9 +71,9 @@ func _check_mod_errors() -> void:
 	var api := ModApi.new(info)
 	api.sound({"id": "test_boom", "files": ["sounds/nothing.wav"]})
 	_check("a missing file is reported", Mods.problems.has("test_mod: sound test_boom: no file res://mods/test_mod/sounds/nothing.wav"), true)
-	api.enemy({"id": "test_enemy", "death_sound": "crawler_deth"})
+	api.enemy({"id": "test_enemy", "death_sound": "spider_deth"})
 	_check("an unknown sound id is reported with the closest one",
-		Mods.check().has('test_mod: enemy test_enemy: unknown sound "crawler_deth" (did you mean "crawler_death"?)'), true)
+		Mods.check().has('test_mod: enemy test_enemy: unknown sound "spider_deth" (did you mean "spider_death"?)'), true)
 	Content.enemies.erase("test_enemy")
 	Content.sounds.erase("test_boom")
 
@@ -80,6 +100,83 @@ func _check_player() -> void:
 	Sfx._count = 0
 	Sfx.reset()
 	Sfx.enabled = false
+
+
+## A player whose state changes by hand, frame by frame.
+func _check_body() -> void:
+	Sfx.enabled = true
+	Effects.build_table()
+	var world := World.new()
+	var p := Player.new()
+	p.world = world
+	p.stats = StatBlock.compute({}, {})
+	p.stats["jump_height"] = PlayerMotor.DEFAULT_JUMP_HEIGHT
+	p.hp = p.stats["max_health"]
+	p.alive = true
+	p.motor["grounded"] = true
+	var body := PlayerSounds.new(p)
+	add_child(body)
+	_check("standing still is silent", _heard(body), [])
+	p.motor["grounded"] = false
+	p.velocity.y = PlayerMotor.jump_velocity(p.stats)
+	_check("a jump", _heard(body), ["jump"])
+	p.velocity.y -= 1.0
+	_check("... is heard once", _heard(body), [])
+	p.velocity.y = -2.0
+	_heard(body)
+	p.velocity.y = PlayerMotor.jump_velocity(p.stats)
+	p.motor["air_jumps"] = 1
+	_check("a jump in the air", _heard(body), ["jump_double"])
+	p.velocity.y = -3.0
+	_heard(body, 0.5)
+	p.velocity.y = 0.0
+	p.motor["grounded"] = true
+	_check("a landing", _heard(body), ["land"])
+	p.gold += 5.0
+	p.barrier[0] = 20.0
+	_check("gold and a barrier", _heard(body), ["barrier_gain", "gold"])
+	p.barrier[0] = 5.0
+	_check("the barrier takes a hit", _heard(body), ["barrier_hit"])
+	p.barrier[0] = 0.0
+	p.effects[Effects.defs().find(Content.effects["burn"])] = [1.0, 1, 0.0, 0]
+	_check("the barrier breaks, a fire takes hold", _heard(body), ["barrier_break", "burn"])
+	_check("... once", _heard(body), [])
+	p.motor["slide_vel"] = Vector3(8.0, 0.0, 0.0)
+	p.hp = 1.0
+	_heard(body)
+	_check("sliding, nearly dead: both loops", body._loops.keys(), ["slide", "low_health"])
+	world.paused = true
+	_heard(body)
+	_check("a pause stops them", body._loops.keys(), [])
+	body.free()
+	p.free()
+	world.free()
+	for left in Sfx.get_children():
+		left.free()
+	Sfx._voices.clear()
+	Sfx._count = 0
+	Sfx.reset()
+	Sfx.enabled = false
+
+
+## The sounds the next frame starts, sorted.
+func _heard(body: PlayerSounds, delta := 0.016) -> Array:
+	Sfx._last.clear()
+	body.advance(Vector3.ZERO, delta)
+	var out := Sfx._last.keys()
+	out.sort()
+	return out
+
+
+## The compressors and the limiter are there once, however often the settings are applied, and the music hears
+## the effects: Godot mixes the buses from the last to the first.
+func _check_mix() -> void:
+	Settings._apply_values()
+	Settings._apply_values()
+	var music := AudioServer.get_bus_index("Music")
+	var sfx := AudioServer.get_bus_index("SFX")
+	_check("one effect on each bus", [0, music, sfx].map(AudioServer.get_bus_effect_count), [1, 1, 1])
+	_check("the SFX bus is mixed before the music that ducks under it", sfx > music, true)
 
 
 func _check(what: String, got: Variant, want: Variant) -> void:

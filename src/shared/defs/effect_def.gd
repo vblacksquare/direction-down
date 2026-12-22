@@ -25,6 +25,8 @@ var armor := 0.0
 var stuns := false
 ## Little flames in `color` play on the body (a fire; see Flames).
 var flames := false
+## Sound id played where the effect takes hold of a body ("" = none).
+var sound := ""
 var mod_id := ""
 
 
@@ -43,4 +45,5 @@ func _init(d: Dictionary = {}, p_mod_id: String = "") -> void:
 	armor = float(d.get("armor", armor))
 	stuns = bool(d.get("stuns", stuns))
 	flames = bool(d.get("flames", flames))
+	sound = str(d.get("sound", sound))
 	mod_id = p_mod_id
