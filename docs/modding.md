@@ -21,7 +21,9 @@ An icon is one of two kinds:
   colour or the ability's colour. It goes first when there are both.
 
 An item or ability without an icon shows the first letters of its name instead. The base pack's pictures are
-painted by `tools/icons/base_pack.py`: solid things with materials, an ink outline and a cold rim light.
+generated: simple chunky low-poly objects, matte shading, faded cold colours, light from the upper left, a
+little large-scale wear, one faint glow, a transparent background. `tools/icons/cut_sheet.gd` cuts a sheet of
+such items into 256x256 icons.
 
 `mod.json`:
 
