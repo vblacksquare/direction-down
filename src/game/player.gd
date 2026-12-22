@@ -103,7 +103,7 @@ var _lying := false
 var _lies_facing := Basis.IDENTITY
 ## The sign of invulnerability round the hero (client only).
 var _ward: SlideWard
-var camera_rig: SpringArm3D
+var camera_rig: CameraArm
 ## The name and health over a teammate's head.
 var _tag: Label3D
 var _skeleton: Skeleton3D
@@ -762,15 +762,18 @@ func _process(delta: float) -> void:
 		_pose()
 		_sounds.advance(p, delta)
 		if camera_rig:
-			_return_orbit(delta)
+			var real_delta := MatchClock.real_delta(delta)
+			_return_orbit(real_delta)
 			var cam_yaw := yaw + orbit.x
 			var own := Transform3D(Basis.from_euler(Vector3(pitch + orbit.y, cam_yaw, 0.0)),
 				PlayerMotor.aim_origin(p, cam_yaw))
 			if world.spectator:
-				world.spectator.place(camera_rig, own, delta)
+				world.spectator.place(camera_rig, own, real_delta)
 			else:
 				camera_rig.global_transform = own
 			_update_camera(delta)
+			# While paused too: the camera can be turned then.
+			camera_rig.update(world.level.layout if world.level else null)
 	else:
 		_interpolate_remote()
 		_pose()
@@ -809,12 +812,14 @@ func _lie(delta: float) -> void:
 		visual.global_transform *= Transform3D(Basis(Vector3.RIGHT, PI * 0.5), Vector3(0.0, LYING_HEIGHT, 0.0))
 
 
-## Field of view and shake from the settings.
+## Field of view, shake and the length of the camera's arm.
 func _update_camera(delta: float) -> void:
 	camera.fov = float(Settings.values.fov)
 	var followed := world.view_player() if _spectating() else self
 	var back := CAMERA_DISTANCE_SLIDE if followed.motor["slide_vel"] != Vector3.ZERO else CAMERA_DISTANCE
-	camera_rig.spring_length = lerpf(camera_rig.spring_length, back, 1.0 - exp(-CAMERA_FOLLOW * delta))
+	camera_rig.length = lerpf(camera_rig.length, back, 1.0 - exp(-CAMERA_FOLLOW * delta))
+	if delta <= 0.0:
+		return  # paused: a shake stands still too
 	shake = move_toward(shake, 0.0, delta * 2.5)
 	var amount := shake * shake * 0.25 if Settings.values.camera_shake else 0.0
 	camera.h_offset = randf_range(-amount, amount)
@@ -1042,16 +1047,10 @@ func _build_plain_body() -> void:
 
 
 func _build_camera() -> void:
-	camera_rig = SpringArm3D.new()
-	camera_rig.top_level = true
-	camera_rig.spring_length = CAMERA_DISTANCE
-	camera_rig.collision_mask = 1
-	camera_rig.margin = 0.2
-	add_child(camera_rig)
-	camera_rig.add_excluded_object(get_rid())
 	camera = Camera3D.new()
 	camera.fov = 80.0
 	# Far enough for the vista beyond the world (kilometres); the haze hides the rest.
 	camera.far = Level.CAMERA_FAR
-	camera_rig.add_child(camera)
+	camera_rig = CameraArm.new(camera, CAMERA_DISTANCE, [get_rid()])
+	add_child(camera_rig)
 	camera.current = true

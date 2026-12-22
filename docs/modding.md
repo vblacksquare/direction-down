@@ -1117,7 +1117,7 @@ mods.
 | `lobby.ready` | `screen, box` (the lobby's column of server settings and mods: add your own) |
 | `client.event` | `world, kind, args, cancel`: an event from the server, see below; `cancel` skips the game's own effect |
 | `client.run_started` | `world, joined` (true: this client just entered the match, maybe in the middle of a run; false: the next run of the same match): drop what you kept of the last run |
-| `client.tick` | `world, delta`: every frame of a match, also while it is paused (`world.paused`) |
+| `client.tick` | `world, delta`: every frame of a match, also while it is paused (`world.paused`; `delta` is 0 then) |
 | `music.update` | `world` (null in the menu), `track, intensity` (0..1): both may be changed; every frame |
 | `profile.recorded` | `profile` (a copy), `run` (the record just credited): the local profile changed at a run's end or on leaving one |
 | `profile.page` | `screen, box, profile` (a copy): the statistics page; add your own Controls to `box` |
