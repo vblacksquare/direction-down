@@ -62,6 +62,9 @@ godot --headless --path . --script res://tools/pack_mod.gd -- mods_src/example_s
 ```
 
 Packs go into the `mods/` folder next to the game executable (`build/mods/` when running from the project).
+The packer copies files as they are. Scripts, `lang/*.json` and icons work from a pack; sounds, music and `.glb`
+models need Godot's imported form and do not load from such a pack yet (the game reports "no file", or draws
+a plain shape in place of a model). Point those at files of the game (`res://...`) for now.
 Files under `overrides/` in the mod folder replace game files (`overrides/src/x.gd` → `res://src/x.gd`).
 
 Load order and disabled mods are set in the "Моды" menu and stored in `user://mods.cfg`
@@ -121,6 +124,8 @@ never checked. Private repositories are not supported.
 | `api.music({...})` | A looping layer of a music track, see Music |
 | `api.map_object({...})` | Something on the map that can be used once, see [Map objects](#map-objects) |
 | `api.map_object_group({...})` | Map objects sharing one count: `id`, `count` |
+| `api.level_piece({...})`, `api.level_blocks(folder)` | Pieces of the level, see [Level pieces](#level-pieces) |
+| `api.level_scatter(folder)`, `api.level_textures(folder)`, `api.level_vista(folder)` | Small things on the ground, terrain and water textures, far scenery: see [level-blocks.md](level-blocks.md) |
 | `api.on(event, callable, priority)` | Hook handler; lower priority runs first |
 | `api.off(event, callable)` | Removes a handler |
 | `api.declare(event, description)` | A hook of your own for other mods to subscribe to; emit it with `Hooks.emit(event, ctx)` |
@@ -166,6 +171,8 @@ api.item({"id": "my_spikes", "rarity": "green", "values": {"chance": [10.0, 5.0,
 # Two copies read: "С шансом 15% (+5% за копию) попадание наносит ещё 8 урона."
 
 func _on_damage_after(ctx: Dictionary) -> void:
+	if ctx.proc <= 0.0:  # only real attacks: its own extra hit must not set it off again
+		return
 	var world: World = ctx.world
 	var stacks := world.ref_stacks(ctx.attacker, "my_spikes")
 	var def: ItemDef = Content.items["my_spikes"]
@@ -238,6 +245,35 @@ api.on("profile.recorded", func(ctx: Dictionary) -> void:
 	var mine: Dictionary = api.profile_data()
 	mine["best_kills"] = maxi(int(mine.get("best_kills", 0)), int(ctx.run.kills))
 	api.set_profile_data(mine))
+```
+
+## Enemies
+
+An enemy is a definition; the director starts buying it once `min_difficulty` is reached. It needs no code, and
+the name is `ENEMY_<ID>` in `lang/ru.json`. It can carry any item (see [Elites](#elites) and Bosses).
+
+```gdscript
+api.enemy({"id": "spiker", "health": 40.0, "speed": 6.0, "damage": 8.0, "attack_range": 1.8, "attack_cooldown": 1.2,
+	"radius": 0.5, "height": 1.0, "cost": 10.0, "gold": 3.0, "weight": 1.0, "min_difficulty": 1.0,
+	"color": Color(0.6, 1.0, 0.15), "attack_sound": "crawler_attack", "death_sound": "crawler_death"})
+```
+
+Without a `model` it is drawn as a plain shape of its `radius`, `height` and `color`.
+
+## Level pieces
+
+The level is assembled from pieces, and a mod adds its own with `api.level_piece` or, for a folder with a
+`blocks.json` and its models, `api.level_blocks`. The format and the rules are in
+[level-blocks.md](level-blocks.md); a mod with pieces has to be `both`, the server and the clients build the
+same level. The smallest piece is a height field:
+
+```gdscript
+var heights := PackedFloat32Array()
+heights.resize(11 * 11)  # a 1 m grid over one 10 m block; the border must stay 0
+for j in range(3, 8):
+	for i in range(3, 8):
+		heights[j * 11 + i] = 1.2  # a low mound in the middle
+api.level_piece({"id": "my_mound", "size": [1, 1], "weight": 2.0, "tags": ["terrain"], "heights": heights})
 ```
 
 ## Projectiles
@@ -439,7 +475,6 @@ pitch and volume. Files are relative to the mod's folder; WAV for short sounds, 
 
 ```gdscript
 api.sound({"id": "spike_hit", "files": ["sounds/spike_01.wav", "sounds/spike_02.wav"], "volume_db": -4.0})
-api.enemy({"id": "spiker", ..., "attack_sound": "spike_hit", "death_sound": "crawler_death"})
 ```
 
 | Field | Meaning |
@@ -550,7 +585,7 @@ run starts, a player uses one with the interact key, once.
 
 ```gdscript
 api.map_object({"id": "my_urn", "count": 10, "gold": 8.0, "breakable": true, "remove_on_use": true,
-	"model": "models/urn.glb", "color": Color(0.4, 0.3, 0.2), "sound": "urn_break"})
+	"model": "models/urn.glb", "color": Color(0.4, 0.3, 0.2), "sound": "crate_break"})
 # Another kind of chest, rolled among the base game's 36:
 api.map_object({"id": "my_chest", "group": "chest", "weight": 10.0, "cost": 60.0, "rarity": "red",
 	"model": "models/my_chest.glb", "placement": "high", "mark": "chest", "rarities": {"red": 100.0}})
