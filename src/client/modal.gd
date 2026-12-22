@@ -69,6 +69,8 @@ func add_button(key: String, action: Callable) -> Button:
 	b.text = tr(key).to_upper()
 	b.custom_minimum_size = Vector2(180, 42)
 	b.pressed.connect(action)
+	if key.ends_with("_BACK") or key.ends_with("_CLOSE") or key.ends_with("_CANCEL"):
+		b.set_meta(Sfx.CLICK_META, "ui_back")
 	buttons.add_child(b)
 	return b
 

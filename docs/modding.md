@@ -261,7 +261,7 @@ the name is `ENEMY_<ID>` in `lang/ru.json`. It can carry any item (see [Elites](
 ```gdscript
 api.enemy({"id": "spiker", "health": 40.0, "speed": 6.0, "damage": 8.0, "attack_range": 1.8, "attack_cooldown": 1.2,
 	"radius": 0.5, "height": 1.0, "cost": 10.0, "gold": 3.0, "weight": 1.0, "min_difficulty": 1.0,
-	"color": Color(0.6, 1.0, 0.15), "attack_sound": "crawler_attack", "death_sound": "crawler_death"})
+	"color": Color(0.6, 1.0, 0.15), "attack_sound": "spider_attack", "death_sound": "spider_death"})
 ```
 
 Without a `model` it is drawn as a plain shape of its `radius`, `height` and `color`.
@@ -326,6 +326,7 @@ api.effect({"id": "frostbite", "color": Color(0.6, 0.9, 1.0), "duration": 4.0, "
 | `move_speed_pct`, `attack_speed_pct` | Negative slows down |
 | `armor` | Added armor; negative breaks it |
 | `stuns` | No movement, attacks or abilities |
+| `sound` | Sound id played where the effect takes hold of a body |
 | `color`, `priority` | Tint of an affected enemy; the highest priority wins |
 | `flames` | Little flames in `color` play on an affected enemy or player, whatever tints it |
 
@@ -502,7 +503,7 @@ api.sound({"id": "spike_hit", "files": ["sounds/spike_01.wav", "sounds/spike_02.
 | `priority` | Above 0 it plays even when the game is short of voices (48 at once) |
 
 Definitions name their sounds: `AbilityDef.sound`, `EnemyDef.attack_sound` and `death_sound`,
-`ProjectileDef.hit_sound`, `RarityDef.pickup_sound`. The game plays these ids by itself, so registering one
+`ProjectileDef.hit_sound`, `RarityDef.pickup_sound`, `EffectDef.sound` (where the effect takes hold). The game plays these ids by itself, so registering one
 again replaces that sound everywhere:
 
 | Id | When |
@@ -515,19 +516,27 @@ again replaces that sound everywhere:
 | `chest_open` | A chest opens, where it stands (the core chests' `sound`) |
 | `item_drop` | An item is dropped, where it lands |
 | `run_won`, `run_lost`, `pause` | End of the run; the match pauses or resumes |
-| `step`, `land` | The local player's footsteps and landings |
+| `kill` | The local player's kill, over the enemy's own death sound |
+| `step`, `jump`, `jump_double`, `land`, `slide` | The local player's movement (`slide` loops) |
+| `low_health` | Loops while the local player's health is under 25% |
+| `barrier_gain`, `barrier_hit`, `barrier_break` | The local player's barrier grows, shrinks, is gone |
+| `gold` | The local player's gold grows |
+| `ability_denied` | A press of an ability with no mana or no charge |
+| `countdown_tick` | Every second before a pause ends |
 | `amb_planet`, `amb_pillar` | Ambience loops: the level, the glowing crystals |
 | `ui_hover`, `ui_click`, `ui_slider` | Every button and slider in menus and the HUD |
+| `ui_back`, `ui_error` | Back, close and cancel buttons; a failed mod download |
 
 Client code plays sounds through `Sfx` (it does nothing on a server or a headless client):
 
 ```gdscript
 Sfx.play("ui_click")                    # no position: UI, the local player's own sounds
-Sfx.play_at("drone_death", position)    # from a point in the world
+Sfx.play_at("wisp_death", position)     # from a point in the world
 var hum := Sfx.loop("amb_pillar", node) # loops until freed; positional under a Node3D
 ```
 
-A control with the meta `silent` (`button.set_meta("silent", true)` before adding it) gets no menu sounds.
+A control with the meta `silent` (`button.set_meta("silent", true)` before adding it) gets no menu
+sounds; the meta `click_sound` with a sound id replaces `ui_click` on a button.
 
 ## Music
 

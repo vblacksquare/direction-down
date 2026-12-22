@@ -179,6 +179,7 @@ static func apply() -> void:
 static func _apply_values() -> void:
 	for name: String in BUSES:
 		_set_bus(BUSES[name], float(values[name]))
+	_mix()
 	Engine.max_fps = int(values.max_fps)
 
 
@@ -201,6 +202,29 @@ static func _apply_vsync() -> void:
 	# --perf measures frame times, so it keeps vsync off.
 	var vsync := bool(values.vsync) and not Perf.enabled
 	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_ENABLED if vsync else DisplayServer.VSYNC_DISABLED)
+
+
+## What keeps a horde's worth of sounds together, once: the effects press each other down a little instead of
+## piling up, the music steps back under the loud ones, and nothing clips at the end.
+static func _mix() -> void:
+	if AudioServer.get_bus_effect_count(0) > 0:
+		return
+	var glue := AudioEffectCompressor.new()
+	glue.threshold = -14.0
+	glue.ratio = 3.0
+	glue.attack_us = 8000.0  # lets the click of a blow through
+	glue.release_ms = 140.0
+	AudioServer.add_bus_effect(AudioServer.get_bus_index("SFX"), glue)
+	var duck := AudioEffectCompressor.new()
+	duck.sidechain = "SFX"
+	duck.threshold = -20.0
+	duck.ratio = 2.5
+	duck.attack_us = 3000.0
+	duck.release_ms = 260.0
+	AudioServer.add_bus_effect(AudioServer.get_bus_index("Music"), duck)
+	var limit := AudioEffectHardLimiter.new()
+	limit.ceiling_db = -0.5
+	AudioServer.add_bus_effect(0, limit)
 
 
 static func _set_bus(bus: String, volume: float) -> void:

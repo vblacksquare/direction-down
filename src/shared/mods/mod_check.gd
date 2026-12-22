@@ -48,7 +48,7 @@ static func run(subscriptions: Array) -> Array[String]:
 			out.append(_unknown(def.mod_id, "effect " + def.id, "damage type", def.damage_type, DAMAGE_TYPES))
 	for group: Array in [["ability", Content.abilities, ["sound"]], ["enemy", Content.enemies, ["attack_sound", "death_sound"]],
 			["projectile", Content.projectiles, ["hit_sound"]], ["rarity", Content.rarities, ["pickup_sound"]],
-			["map object", Content.map_objects, ["sound"]]]:
+			["map object", Content.map_objects, ["sound"]], ["effect", Content.effects, ["sound"]]]:
 		for def in (group[1] as Dictionary).values():
 			for field: String in group[2]:
 				var sound := str(def.get(field))

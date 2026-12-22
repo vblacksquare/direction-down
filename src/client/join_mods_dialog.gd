@@ -39,6 +39,7 @@ func show_failure(errors: PackedStringArray) -> void:
 	Modal.clear(body)
 	Modal.clear(buttons)
 	add_text(tr("JOIN_MODS_FAILED"), Ink.BLOOD)
+	Sfx.play("ui_error")
 	for line in errors:
 		add_text(line)
 	add_button("JOIN_MODS_CLOSE", queue_free)

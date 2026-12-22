@@ -17,13 +17,17 @@ func register() -> void:
 	_guardian()
 
 
-## Made by tools/sounds/boss_sounds.py.
+## Made by tools/sounds/make_sounds.py.
 func _sounds() -> void:
-	api.sound({"id": "boss_warning", "files": ["sounds/boss/boss_warning_01.wav"], "volume_db": 2.0,
+	var roars := ["sounds/boss/boss_roar_01.wav", "sounds/boss/boss_roar_02.wav", "sounds/boss/boss_roar_03.wav"]
+	var slams := ["sounds/boss/boss_slam_01.wav", "sounds/boss/boss_slam_02.wav", "sounds/boss/boss_slam_03.wav"]
+	api.sound({"id": "boss_warning", "files": ["sounds/boss/boss_warning_01.wav"], "volume_db": -2.5,
 		"pitch_random": 0.0, "max_voices": 3, "min_interval": 0.1, "priority": 1, "max_distance": 80.0})
-	api.sound({"id": "boss_roar", "files": ["sounds/boss/boss_roar_01.wav"], "pitch_random": 0.05, "priority": 1})
-	api.sound({"id": "boss_slam", "files": ["sounds/boss/boss_slam_01.wav"], "max_voices": 3,
+	api.sound({"id": "boss_roar", "files": roars, "volume_db": -0.5, "pitch_random": 0.05, "priority": 1})
+	api.sound({"id": "boss_slam", "files": slams, "volume_db": 0.5, "max_voices": 3,
 		"min_interval": 0.1, "priority": 1, "max_distance": 80.0})
+	api.sound({"id": "boss_death", "files": ["sounds/boss/boss_death_01.wav"], "volume_db": 1.0, "pitch_random": 0.0,
+		"priority": 1, "max_distance": 150.0})
 
 
 func _attacks() -> void:
@@ -81,7 +85,7 @@ func _guardian() -> void:
 		"color": Color(1.0, 0.35, 0.2),
 		# tools/blender/guardian.py; it stands as tall as modelled.
 		"model": "models/guardian.glb",
-		"death_sound": "spitter_death",
+		"death_sound": "boss_death",
 		"boss": {
 			"phases": [
 				{"below": 1.0, "items": {"guardian_fists": 1}, "name_key": "BOSS_PHASE_GUARD"},

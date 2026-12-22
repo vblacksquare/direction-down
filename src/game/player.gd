@@ -17,10 +17,6 @@ const CAMERA_FOLLOW := 5.0
 ## Each input packet repeats the last N frames, so a lost packet loses nothing.
 const SEND_REDUNDANCY := 4
 const MAX_INPUT_QUEUE := 10
-## Metres the local player walks per footstep sound.
-const STEP_LENGTH := 1.7
-## Seconds in the air after which touching the ground plays a landing.
-const LAND_AIR_TIME := 0.35
 ## A weapon clicked while its last attack is still going on attacks as soon as it can, if that is this soon, seconds.
 const CLICK_BUFFER := 0.45
 ## The spring that brings the camera back after a kick, 1/s^2 and 1/s: over in about a third of a second.
@@ -105,9 +101,7 @@ var _blow: Dictionary = {}
 var _clicked: Dictionary = {}
 ## Owning client: how far the camera is turned away from the aim (yaw, pitch). Only a pause lets it.
 var orbit := Vector2.ZERO
-var _step_left := 0.0
-var _air_time := 0.0
-var _last_step_pos := Vector3.ZERO
+var _sounds: PlayerSounds
 
 var _bot_timer := 0.0
 var _bot_move := Vector2.ZERO
@@ -140,6 +134,8 @@ func setup(p_world: World, p_peer_id: int, p_name: String, p_local: bool, with_v
 		_build_visual()
 		if is_local:
 			_build_camera()
+			_sounds = PlayerSounds.new(self)
+			add_child(_sounds)
 
 
 func recompute_stats() -> void:
@@ -567,9 +563,18 @@ func _sample_input(delta: float) -> Array:
 			var click := AbilityBinds.just_pressed(id)
 			if def.attack and click:
 				_clicked[id] = CLICK_BUFFER
+			elif click and _refused(def):
+				Sfx.play("ability_denied")
 			if click or _clicked.has(id) or (def.hold and AbilityBinds.pressed(id)):
 				pressed.append(Abilities.index_of(id))
 	return [seq, mv.x, mv.y, yaw, pitch, buttons, pressed, _view_tick()]
+
+
+## Whether a press of the ability just now does nothing: no mana, or no charge left. A held ability is only
+## waiting for its next turn.
+func _refused(def: AbilityDef) -> bool:
+	return (mana < def.mana_cost and not Abilities.infinite_mana) \
+		or (not def.hold and int(ability_state[def.id][0]) < 1)
 
 
 ## The server tick of the enemies on screen, for the server's lag compensation.
@@ -694,7 +699,7 @@ func _process(delta: float) -> void:
 		var p := render_prev.lerp(render_cur, Engine.get_physics_interpolation_fraction())
 		visual.global_transform = Transform3D(Basis(Vector3.UP, yaw), p)
 		_pose()
-		_footsteps(p, delta)
+		_sounds.advance(p, delta)
 		if camera_rig:
 			_return_orbit(delta)
 			var cam_yaw := yaw + orbit.x
@@ -708,26 +713,6 @@ func _process(delta: float) -> void:
 	else:
 		_interpolate_remote()
 		_pose()
-
-
-## The local player's steps and landings, from how far the drawn body moved on the ground.
-func _footsteps(p: Vector3, delta: float) -> void:
-	var grounded := bool(motor["grounded"]) and alive and not world.paused
-	if grounded:
-		if _air_time > LAND_AIR_TIME:
-			Sfx.play("land")
-			_step_left = STEP_LENGTH * 0.5
-		var moved := Vector2(p.x - _last_step_pos.x, p.z - _last_step_pos.z).length()
-		# A teleport or a dash is not walking.
-		if moved < 1.0 and float(motor["burst_time"]) <= 0.0 and motor["slide_vel"] == Vector3.ZERO:
-			_step_left -= moved
-			if _step_left <= 0.0:
-				_step_left += STEP_LENGTH
-				Sfx.play("step")
-		_air_time = 0.0
-	else:
-		_air_time += delta
-	_last_step_pos = p
 
 
 ## Field of view and shake from the settings.

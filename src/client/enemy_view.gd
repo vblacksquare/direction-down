@@ -327,12 +327,22 @@ func _progress(c: Array, now: float) -> float:
 
 ## Replaces the tinted enemies of slots [from, to) (EnemyWorld.effect_events).
 func set_effects(b: PackedByteArray, from: int, to: int) -> void:
+	var before := {}  # slot -> the effect it showed
 	for slot: int in _effects.keys():
 		if slot >= from and slot < to:
+			before[slot] = _effects[slot][0]
 			_effects.erase(slot)
 	for o in range(0, b.size() - 3, 4):
 		_effects[b.decode_u16(o)] = [b[o + 2], b[o + 3] & ~EnemyWorld.EFFECT_FLAMES,
 			b[o + 3] & EnemyWorld.EFFECT_FLAMES != 0]
+		if _visuals and before.get(b.decode_u16(o), -1) != b[o + 2]:
+			_effect_sound(b.decode_u16(o), b[o + 2])
+
+
+## Another effect took hold of the enemy in `slot`.
+func _effect_sound(slot: int, effect: int) -> void:
+	if cur.has(slot) and effect < Effects.defs().size() and Effects.defs()[effect].sound != "":
+		Sfx.play_at(Effects.defs()[effect].sound, cur[slot][2])
 
 
 ## The flames' colour of an enemy tinted by the effect `e`: that effect's if it burns, else the first
