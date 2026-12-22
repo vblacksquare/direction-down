@@ -17,6 +17,9 @@ Icons are drawn white on a transparent background (an SVG with `stroke="#fff"` o
 works best): the HUD tints them in the item's rarity colour or the ability's colour. An item or ability
 without an icon shows the first letters of its name instead.
 
+The icons of one pack share a style. The base pack's are faceted silhouettes: filled shapes of straight lines
+only, no strokes, lit faces white and shaded ones at `fill-opacity="0.5"`, with thin gaps between them.
+
 `mod.json`:
 
 ```json
