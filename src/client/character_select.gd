@@ -201,7 +201,7 @@ func _build_info() -> void:
 	panel.offset_left = -MARGIN - INFO_WIDTH
 	panel.offset_right = -MARGIN
 	panel.offset_top = MARGIN
-	panel.offset_bottom = -120.0
+	panel.offset_bottom = -MARGIN
 	var scroll := ScrollContainer.new()
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	panel.add_child(scroll)

@@ -70,12 +70,12 @@ func _run() -> void:
 	_check("the choice is locked", select.is_locked, true)
 	select.pick(second)
 	_check("a locked choice can't change", Net.arg("character"), first)
-	await _frames(60)
+	await get_tree().create_timer(0.7).timeout  # by time: headless frames are very short
 	before = menu.stage.yaw()
 	_drag(select, 120.0)
 	_check("a locked hero can't be turned", absf(angle_difference(menu.stage.yaw(), before)) < 0.05, true)
 	_check("... and faces the camera", absf(angle_difference(menu.stage.yaw(), MenuStage.REST_YAW)) < 0.1, true)
-	await get_tree().create_timer(CharacterSelect.LOCK_TIME).timeout
+	await get_tree().create_timer(CharacterSelect.LOCK_TIME + 0.2).timeout
 	_check("the lock starts the game once", _plays.size(), 1)
 
 	menu.set_failure("no server")
