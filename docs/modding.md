@@ -321,6 +321,7 @@ api.effect({"id": "frostbite", "color": Color(0.6, 0.9, 1.0), "duration": 4.0, "
 | `armor` | Added armor; negative breaks it |
 | `stuns` | No movement, attacks or abilities |
 | `color`, `priority` | Tint of an affected enemy; the highest priority wins |
+| `flames` | Little flames in `color` play on an affected enemy or player, whatever tints it |
 
 The name is `EFFECT_<ID>_NAME`. Apply from a hook on the server:
 
@@ -823,7 +824,7 @@ and may be lost, so use them for effects, not for game state.
 | `ability` | peer id, ability index, position |
 | `arcs` | from, ends (lightning) |
 | `fx` | name, position |
-| `efx` | effect tints of enemies: records, from slot, to slot (the range they replace) |
+| `efx` | effect tints of enemies: records, from slot, to slot (the range they replace); in a record's last byte 0x80 means the enemy burns |
 
 A `both` mod can send its own: `world.push_event(["my_mod_boom", position])` on the server reaches
 `client.event` with `kind == "my_mod_boom"`.

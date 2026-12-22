@@ -193,6 +193,11 @@ func setup_client(info: Dictionary, p_bot: bool) -> void:
 		projectile_view.name = "Projectiles"
 		add_child(projectile_view)
 		projectile_view.setup(level)
+		# After the enemy view: it takes the bodies as this frame draws them.
+		var flames := Flames.new()
+		flames.name = "Flames"
+		flames.world = self
+		add_child(flames)
 	net_sim = NetSim.new()
 	spectator = Spectator.new(self)
 	spectator.target_changed.connect(func(id: int) -> void: _c_watch.rpc_id(1, id))

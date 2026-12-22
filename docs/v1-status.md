@@ -109,7 +109,7 @@ are unverified for everything here.
 |---|---|---|
 | Low-poly with neon; colours by meaning, red for danger | done † | `palette.gd`; needs eyes |
 | Volumetric fog, bloom, emissive light | done † | `level.gd`, `t/graphics`, `t/level_visuals`; shaders only compiled (`t/shaders`) |
-| Item effects visible (burn, lightning, aura) | partly † | tints, chain arcs, elite glow; no burn particles |
+| Item effects visible (burn, lightning, aura) | done † | tints, flames on burning bodies (`flames.gd`, `t/flames`), chain arcs, elite glow |
 | Effects thin out in chaos; intensity slider | done † | `effect_load.gd`, `t/graphics` |
 | Simple animations | done † | `t/anim_states`, `t/boss_model` |
 | Items shown on the character | changed | not in the first version |

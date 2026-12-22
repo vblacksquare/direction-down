@@ -72,6 +72,8 @@ const SHOVED_TIME := 0.3
 ## Tinted enemies per "efx" event (4 bytes each), and the slot no enemy reaches (slots are 15 bits).
 const EFFECTS_PER_EVENT := 240
 const MAX_SLOT := 0x8000
+## Flag in the effect byte of those records (effect indices stay below 64, see Effects.build_table).
+const EFFECT_FLAMES := 0x80
 
 var world: World
 var defs: Array[EnemyDef] = []
@@ -951,10 +953,15 @@ func _step_barriers(i: int, dt: float) -> void:
 	has_barrier[i] = left
 
 
-## Tint of affected enemies for clients: u16 slot, u8 generation, u8 effect index, by slot.
+## Tint of affected enemies for clients: u16 slot, u8 generation, u8 effect index, by slot. The index is the
+## effect that tints; EFFECT_FLAMES is added when any of the enemy's effects burns.
 func encode_effects() -> PackedByteArray:
 	var b := PackedByteArray()
 	var effect_defs := Effects.defs()
+	var burning := 0
+	for e in effect_defs.size():
+		if effect_defs[e].flames:
+			burning |= 1 << e
 	var o := 0
 	for i in size:
 		var mask := fx_mask[i]
@@ -967,7 +974,7 @@ func encode_effects() -> PackedByteArray:
 		b.resize(o + 4)
 		b.encode_u16(o, i)
 		b[o + 2] = gen[i]
-		b[o + 3] = best
+		b[o + 3] = best | (EFFECT_FLAMES if mask & burning else 0)
 		o += 4
 	return b
 
