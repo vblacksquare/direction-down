@@ -59,6 +59,18 @@ const FOG_RETURN := 0.4
 ## Fastest anything but a dash moves in the fog, before the fog takes its share (jumps and slides carry speed in).
 const FOG_MAX_SPEED := 16.0
 
+## The numbers above that a mod may change: for everybody with ModApi.movement (Content.movement), or for one body with a
+## stat of the same name, which then wins. See tuned().
+const TUNING := {
+	"gravity": GRAVITY, "ground_accel": GROUND_ACCEL, "air_accel": AIR_ACCEL, "sprint_mult": SPRINT_MULT,
+	"crouch_mult": CROUCH_MULT, "coyote_time": COYOTE_TIME, "jump_buffer": JUMP_BUFFER,
+	"slide_min_fall": SLIDE_MIN_FALL, "slide_min_speed": SLIDE_MIN_SPEED, "slide_max_speed": SLIDE_MAX_SPEED,
+	"slide_fall_gain": SLIDE_FALL_GAIN, "slide_start_speed": SLIDE_START_SPEED, "slide_accel": SLIDE_ACCEL,
+	"slide_friction": SLIDE_FRICTION, "slide_turn": SLIDE_TURN, "slide_rest": SLIDE_REST,
+	"carry_drag": CARRY_DRAG, "carry_ground_drag": CARRY_GROUND_DRAG,
+	"hop_window": HOP_WINDOW, "hop_gain": HOP_GAIN, "hop_max_mult": HOP_MAX_MULT,
+}
+
 const _TIMERS := ["stun_time", "slow_time", "burst_time", "invuln_time", "coyote_time", "jump_buffer", "cap_time",
 	"slide_rest", "hop_time"]
 
@@ -66,7 +78,7 @@ const _TIMERS := ["stun_time", "slow_time", "burst_time", "invuln_time", "coyote
 ## Fresh movement state. Everything movement depends on besides position, velocity and stats lives
 ## here and is replicated, so the owning client predicts stuns, slows and ability moves exactly.
 static func new_state() -> Dictionary:
-	return {
+	var state := {
 		"grounded": false, "air_jumps": 0,
 		"coyote_time": 0.0, "jump_buffer": 0.0,
 		"stun_time": 0.0,
@@ -89,6 +101,8 @@ static func new_state() -> Dictionary:
 		# The share of its speed a drawn weapon leaves (Abilities.move_mult). Set before every step, so never sent.
 		"aim_mult": 1.0,
 	}
+	state.merge(Content.motor_state)
+	return state
 
 
 const _REPLICATED := ["grounded", "air_jumps", "coyote_time", "jump_buffer", "stun_time", "slow_mult",
@@ -96,19 +110,31 @@ const _REPLICATED := ["grounded", "air_jumps", "coyote_time", "jump_buffer", "st
 	"slide_vel", "slide_push", "slide_rest", "slide_time", "hop_time", "carry", "crouching", "combo"]
 
 
+## The names of everything replicated: the game's, then what mods added (ModApi.motor_state), by name, so the order the
+## mods were loaded in does not matter.
+static func _fields() -> Array:
+	return _REPLICATED + Content.motor_fields
+
+
+## One of TUNING for a body with these stats.
+static func tuned(stats: Dictionary, key: String) -> float:
+	return float(stats.get(key, Content.movement.get(key, TUNING[key])))
+
+
 ## Identifies the replicated layout, for the join handshake: builds that disagree on it would read each
-## other's snapshots at the wrong indices.
+## other's snapshots at the wrong indices. Without the mods' fields: a different mod is told apart by its own check.
 static func layout_signature() -> int:
 	return hash(_REPLICATED)
 
 
 static func pack_state(state: Dictionary) -> Array:
-	return _REPLICATED.map(func(k: String) -> Variant: return state[k])
+	return _fields().map(func(k: String) -> Variant: return state[k])
 
 
 static func unpack_state(state: Dictionary, packed: Array) -> void:
-	for i in _REPLICATED.size():
-		state[_REPLICATED[i]] = packed[i]
+	var fields := _fields()
+	for i in fields.size():
+		state[fields[i]] = packed[i]
 
 
 ## Holds the walking speed down to at most `speed` for `time` seconds (a weapon swing is made at a walk).
@@ -150,7 +176,7 @@ static func move_direction(frame: Array) -> Vector3:
 
 ## Take-off speed for the "jump_height" stat (metres the feet rise); 0 when jumping is taken away.
 static func jump_velocity(stats: Dictionary) -> float:
-	return sqrt(2.0 * GRAVITY * maxf(float(stats.get("jump_height", DEFAULT_JUMP_HEIGHT)), 0.0))
+	return sqrt(2.0 * tuned(stats, "gravity") * maxf(float(stats.get("jump_height", DEFAULT_JUMP_HEIGHT)), 0.0))
 
 
 ## Whether this frame crouches: crouch held on the ground, not stunned and not in a dash. Abilities.activate
@@ -166,6 +192,15 @@ static func crouching(state: Dictionary, frame: Array) -> bool:
 static func step(body: CharacterBody3D, frame: Array, stats: Dictionary, state: Dictionary, delta: float,
 		backs: Callable = Callable(), map_half: float = INF, fog_depth: float = 1.0) -> void:
 	state["crouching"] = crouching(state, frame)
+	# Mods take part with the same arguments: they run on the server and in the owning client's prediction alike. A dead
+	# body only falls.
+	var hooked: bool = body.get("alive") != false
+	if hooked and Hooks.has_handlers("move.before"):
+		var ctx := {"body": body, "frame": frame, "stats": stats, "motor": state, "delta": delta, "cancel": false}
+		if Hooks.emit("move.before", ctx).cancel:
+			_run_timers(state, delta, false)
+			_moved(body, frame, stats, state, delta)
+			return
 	var buttons := int(frame[5])
 	var yaw := float(frame[3])
 	var move := Vector2(float(frame[1]), float(frame[2])).limit_length(1.0)
@@ -181,9 +216,9 @@ static func step(body: CharacterBody3D, frame: Array, stats: Dictionary, state: 
 	var crouch := buttons & NetConst.BTN_CROUCH != 0
 	var speed := float(stats.get("move_speed", 5.0)) * (1.0 + float(stats.get("move_speed_pct", 0.0)) / 100.0)
 	if crouch and grounded:
-		speed *= CROUCH_MULT
+		speed *= tuned(stats, "crouch_mult")
 	elif buttons & NetConst.BTN_SPRINT and float(stats.get("sprint", 0.0)) > 0.0:
-		speed *= SPRINT_MULT
+		speed *= tuned(stats, "sprint_mult")
 	if float(state["slow_time"]) > 0.0:
 		speed *= float(state["slow_mult"])
 	speed *= float(state.get("aim_mult", 1.0))
@@ -205,38 +240,38 @@ static func step(body: CharacterBody3D, frame: Array, stats: Dictionary, state: 
 	var v := body.velocity
 	var horizontal := Vector2(v.x, v.z)
 	if slide != Vector3.ZERO:
-		var friction := SLIDE_FRICTION / (1.0 + float(stats.get("slide_duration_pct", 0.0)) / 100.0)
-		horizontal = _slide(slide, aim, push, friction, delta)
-		push = maxf(push - SLIDE_ACCEL * delta, 0.0)
+		var friction := tuned(stats, "slide_friction") / (1.0 + float(stats.get("slide_duration_pct", 0.0)) / 100.0)
+		horizontal = _slide(slide, aim, push, friction, stats, delta)
+		push = maxf(push - tuned(stats, "slide_accel") * delta, 0.0)
 		if push <= 0.0 and horizontal.length() <= speed:
 			slide = Vector3.ZERO  # down to the crouching walk
 	elif state["carry"] and horizontal.length() > speed:
 		# The keys steer the carried speed; the air takes it away slowly, the ground faster.
 		var fast := horizontal.length()
 		var goal := aim * fast if aim.length_squared() > 0.0001 else horizontal
-		var drag := CARRY_GROUND_DRAG if grounded else CARRY_DRAG
-		horizontal = horizontal.move_toward(goal, (GROUND_ACCEL if grounded else AIR_ACCEL) * delta) \
+		var drag := tuned(stats, "carry_ground_drag") if grounded else tuned(stats, "carry_drag")
+		horizontal = horizontal.move_toward(goal, (tuned(stats, "ground_accel") if grounded else tuned(stats, "air_accel")) * delta) \
 			.limit_length(maxf(fast - drag * delta, speed))
 	else:
 		if grounded:
 			state["carry"] = false
-		horizontal = horizontal.move_toward(aim * speed, (GROUND_ACCEL if grounded else AIR_ACCEL) * delta)
+		horizontal = horizontal.move_toward(aim * speed, (tuned(stats, "ground_accel") if grounded else tuned(stats, "air_accel")) * delta)
 	v.x = horizontal.x
 	v.z = horizontal.y
 	if grounded:
 		state["air_jumps"] = 0
-		state["coyote_time"] = COYOTE_TIME
+		state["coyote_time"] = tuned(stats, "coyote_time")
 	else:
-		v.y -= GRAVITY * delta
+		v.y -= tuned(stats, "gravity") * delta
 	var pressed := buttons & NetConst.BTN_JUMP != 0
 	if pressed:
-		state["jump_buffer"] = JUMP_BUFFER
+		state["jump_buffer"] = tuned(stats, "jump_buffer")
 	# A hovering burst (dash) holds the height: a jump pressed during it waits in the buffer.
 	if (pressed or float(state["jump_buffer"]) > 0.0) and not (bursting and state["burst_hover"]):
 		v = _jump(v, pressed, stats, state, grounded)
 		if grounded and v.y > 0.0 and float(state["hop_time"]) > 0.0 and not crouch and slide == Vector3.ZERO \
 				and aim.dot(horizontal) > 0.0:
-			var hop := maxf(minf(horizontal.length() + HOP_GAIN, speed * HOP_MAX_MULT), horizontal.length())
+			var hop := maxf(minf(horizontal.length() + tuned(stats, "hop_gain"), speed * tuned(stats, "hop_max_mult")), horizontal.length())
 			v.x *= hop / horizontal.length()
 			v.z *= hop / horizontal.length()
 			state["carry"] = true
@@ -255,6 +290,9 @@ static func step(body: CharacterBody3D, frame: Array, stats: Dictionary, state: 
 		going = going * share if bursting else going.limit_length(FOG_MAX_SPEED * share)
 		v.x = going.x
 		v.z = going.y
+	if hooked and Hooks.has_handlers("move.velocity"):
+		v = Hooks.emit("move.velocity", {"body": body, "frame": frame, "stats": stats, "motor": state, "delta": delta,
+			"velocity": v}).velocity
 	var fall := -v.y
 	body.velocity = v
 	# move_and_slide snaps to the floor according to where its own previous call ended. A replay
@@ -276,10 +314,7 @@ static func step(body: CharacterBody3D, frame: Array, stats: Dictionary, state: 
 				body.position.y = top
 				body.velocity.y = 0.0
 				on_back = true
-	for timer: String in _TIMERS:
-		# During the push-off its own timer runs instead of the burst's.
-		var t := "burst_wait" if winding and timer == "burst_time" else timer
-		state[t] = maxf(float(state[t]) - delta, 0.0)
+	_run_timers(state, delta, winding)
 	if bursting and float(state["burst_time"]) <= 0.0:
 		var after := Vector2(body.velocity.x, body.velocity.z).limit_length(speed)
 		body.velocity = Vector3(after.x, body.velocity.y, after.y)
@@ -289,17 +324,17 @@ static func step(body: CharacterBody3D, frame: Array, stats: Dictionary, state: 
 		if slide.length() <= (0.1 if push > 0.0 else speed):
 			slide = Vector3.ZERO
 	if (body.is_on_floor() or on_back) and not grounded:
-		state["hop_time"] = HOP_WINDOW
-		if crouch and fall >= SLIDE_MIN_FALL and float(stats.get("slide", 0.0)) > 0.0 \
+		state["hop_time"] = tuned(stats, "hop_window")
+		if crouch and fall >= tuned(stats, "slide_min_fall") and float(stats.get("slide", 0.0)) > 0.0 \
 				and float(state["burst_time"]) <= 0.0 and float(state["slide_rest"]) <= 0.0:
 			state["carry"] = false
-			slide = _slide_start(body.velocity, aim, yaw)
-			push = _slide_push(body.velocity, slide.length(), fall)
+			slide = _slide_start(body.velocity, aim, yaw, stats)
+			push = _slide_push(body.velocity, slide.length(), fall, stats)
 			body.velocity = Vector3(slide.x, body.velocity.y, slide.z)
 	var slide_time := float(state["slide_time"]) + delta if slide != Vector3.ZERO else 0.0
 	state["slide_time"] = slide_time
 	if slide != Vector3.ZERO:
-		var rest := SLIDE_REST
+		var rest := tuned(stats, "slide_rest")
 		if float(stats.get("slide_invulnerable", 0.0)) > 0.0:
 			# Lasts until the next step's timers: exactly as long as the body slides.
 			state["invuln_time"] = maxf(float(state["invuln_time"]), delta)
@@ -308,34 +343,49 @@ static func step(body: CharacterBody3D, frame: Array, stats: Dictionary, state: 
 	state["slide_vel"] = slide
 	state["slide_push"] = push if slide != Vector3.ZERO else 0.0
 	state["grounded"] = body.is_on_floor() or on_back
+	if hooked:
+		_moved(body, frame, stats, state, delta)
+
+
+static func _run_timers(state: Dictionary, delta: float, winding: bool) -> void:
+	for timer: String in _TIMERS:
+		# During the push-off its own timer runs instead of the burst's.
+		var t := "burst_wait" if winding and timer == "burst_time" else timer
+		state[t] = maxf(float(state[t]) - delta, 0.0)
+
+
+static func _moved(body: CharacterBody3D, frame: Array, stats: Dictionary, state: Dictionary, delta: float) -> void:
+	if Hooks.has_handlers("move.after"):
+		Hooks.emit("move.after", {"body": body, "frame": frame, "stats": stats, "motor": state, "delta": delta})
 
 
 ## Velocity a slide starts with on landing: the way the body was going (else where the keys or the view
 ## point), at the speed it had.
-static func _slide_start(velocity: Vector3, aim: Vector2, yaw: float) -> Vector3:
+static func _slide_start(velocity: Vector3, aim: Vector2, yaw: float, stats: Dictionary) -> Vector3:
 	var h := Vector2(velocity.x, velocity.z)
 	var dir := h.normalized()
 	if h.length() < 0.5:
 		var forward := Basis(Vector3.UP, yaw) * Vector3.FORWARD
 		dir = aim.normalized() if aim.length_squared() > 0.01 else Vector2(forward.x, forward.z)
-	return Vector3(dir.x, 0.0, dir.y) * maxf(h.length(), SLIDE_START_SPEED)
+	return Vector3(dir.x, 0.0, dir.y) * maxf(h.length(), tuned(stats, "slide_start_speed"))
 
 
 ## Speed a slide that starts at `start` has yet to gain: up to the landing speed plus part of the fall.
-static func _slide_push(velocity: Vector3, start: float, fall: float) -> float:
+static func _slide_push(velocity: Vector3, start: float, fall: float, stats: Dictionary) -> float:
 	var h := Vector2(velocity.x, velocity.z).length()
-	var top := clampf(h + fall * SLIDE_FALL_GAIN, SLIDE_MIN_SPEED, maxf(SLIDE_MAX_SPEED, h))
+	var top := clampf(h + fall * tuned(stats, "slide_fall_gain"), tuned(stats, "slide_min_speed"), maxf(tuned(stats, "slide_max_speed"), h))
 	return maxf(top - start, 0.0)
 
 
 ## One step of a slide: it speeds up while `push` is left, then slows down; the movement keys turn it a little.
-static func _slide(slide: Vector3, aim: Vector2, push: float, friction: float, delta: float) -> Vector2:
+static func _slide(slide: Vector3, aim: Vector2, push: float, friction: float, stats: Dictionary,
+		delta: float) -> Vector2:
 	var h := Vector2(slide.x, slide.z)
 	var dir := h.normalized()
 	if aim.length_squared() > 0.01:
-		var turn := SLIDE_TURN * delta
+		var turn := tuned(stats, "slide_turn") * delta
 		dir = dir.rotated(clampf(dir.angle_to(aim), -turn, turn))
-	var gain := minf(push, SLIDE_ACCEL * delta) if push > 0.0 else -friction * delta
+	var gain := minf(push, tuned(stats, "slide_accel") * delta) if push > 0.0 else -friction * delta
 	return dir * maxf(h.length() + gain, 0.0)
 
 

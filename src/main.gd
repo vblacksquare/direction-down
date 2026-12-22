@@ -45,6 +45,7 @@ func _ready() -> void:
 	InputSetup.apply()
 	Mods.load_all("client")
 	TranslationServer.set_locale(Mods.language(Settings.values.language))
+	InputSetup.apply_mods()
 	AbilityBinds.load_saved()
 	Net.welcomed.connect(_on_welcomed)
 	Net.rejected.connect(_on_rejected)

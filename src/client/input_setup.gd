@@ -30,6 +30,16 @@ static func apply() -> void:
 			Binds.set_event(action, Binds.decode(Settings.bindings[action]))
 
 
+## The keys of mods; needs the mods loaded. A default key something else has is left to it: the player chooses another.
+static func apply_mods() -> void:
+	for def: ActionDef in Content.actions.values():
+		var a := def.action()
+		_ensure(a)
+		var e := Binds.named(def.bind)
+		defaults[a] = e if e and Binds.action_with(e) in ["", a] else null
+		Binds.set_event(a, Binds.decode(Settings.bindings[a]) if Settings.bindings.has(a) else defaults[a])
+
+
 static func rebindable() -> Array[String]:
 	var out: Array[String] = []
 	for action in actions:

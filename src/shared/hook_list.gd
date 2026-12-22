@@ -15,6 +15,11 @@ static func declare_all() -> void:
 	Hooks.declare("profile.recorded", "`profile` (a copy), `run` (the record just credited): the local profile changed at a run's end or on leaving one", "client")
 	Hooks.declare("profile.page", "`screen, box, profile` (a copy): the statistics page; add your own Controls to `box`", "client")
 	Hooks.declare("projectile.draw", "`world` (the client's), `projectile` (its type), `thrown, owner, data, returning, age, dt, position, velocity` (the last two mutable): every frame of a drawn flight, looks only; to show what `projectile.fly` does on the server, register the same handler for both in a `both` mod", "client")
+	Hooks.declare("camera.update", "`world, player` (the one the camera follows), `camera, distance, fov, delta`: every frame; `distance` (metres behind the shoulder, reached smoothly) and `fov` are mutable", "client")
+	# On both: the server and the owning client's prediction run the same steps.
+	Hooks.declare("move.before", "`body` (the Player), `frame, stats, motor, delta, cancel`: a player is about to make one step of movement; change `motor` or `body.velocity`, or set `cancel` and move the body yourself", "both")
+	Hooks.declare("move.velocity", "same without `cancel`, plus `velocity` (mutable): what the game made of the keys, gravity, jumps and slides, right before the body moves by it", "both")
+	Hooks.declare("move.after", "`body, frame, stats, motor, delta`: the step is made; `motor.grounded` is this step's", "both")
 	# On the server.
 	Hooks.declare("server.settings", "`max_players, friendly_fire, max_enemies` (all mutable): at the server's start and after every change by the host")
 	Hooks.declare("damage.before", '`world, attacker, target, amount, type ("physical"/"magical"/"pure"), proc, tags, crits, cancel`')
@@ -28,6 +33,7 @@ static func declare_all() -> void:
 	Hooks.declare("player.spectating", '`world, player, reason` ("died", "joined": too late into the run, "rejoined": came back dead): the player starts to watch; not emitted when the death ends the run')
 	Hooks.declare("item.picked", "`world, player, item, count`: a player got a new item; one from a chest counts when it is taken off the ground")
 	Hooks.declare("ability.used", "`world, caster, ability` (id), `stacks`; after its `use`, aim: `world.ref_aim(caster)`")
+	Hooks.declare("action.pressed", "`world, player, action` (id): a player pressed a key of a `both` mod (`api.action`, not a `hold` one)")
 	Hooks.declare("stats.compute", "`stats` (mutable), `base`, `items`")
 	Hooks.declare("difficulty.compute", "`world, time, players, value`")
 	Hooks.declare("director.rate", "`world, rate`")

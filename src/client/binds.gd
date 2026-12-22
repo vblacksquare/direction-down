@@ -3,6 +3,8 @@ class_name Binds
 ## one key or mouse button per action, stored in Settings.bindings as text ("key:Space", "mouse:4").
 
 const ABILITY_PREFIX := "ability_"
+const MOUSE_NAMES := {"mouse_left": MOUSE_BUTTON_LEFT, "mouse_right": MOUSE_BUTTON_RIGHT,
+	"mouse_middle": MOUSE_BUTTON_MIDDLE}
 
 
 ## "key:<key name>", "mouse:<button index>", or "" for none.
@@ -116,6 +118,21 @@ static func action_name(action: String) -> String:
 	if action.begins_with(ABILITY_PREFIX):
 		var def: AbilityDef = Content.abilities.get(action.substr(ABILITY_PREFIX.length()))
 		return String(TranslationServer.translate(def.name_key)) if def else action
-	var key := "ACTION_" + action.to_upper()
+	var mod_action: ActionDef = Content.actions.get(action.trim_prefix(ActionDef.PREFIX))
+	var key := mod_action.name_key if mod_action and mod_action.action() == action else "ACTION_" + action.to_upper()
 	var name := String(TranslationServer.translate(key))
 	return action if name == key else name
+
+
+## A default key (AbilityDef.bind, ActionDef.bind) as an input event: "mouse_left" -> the left button, "Q" -> the Q key, "" -> null.
+static func named(text: String) -> InputEvent:
+	if MOUSE_NAMES.has(text):
+		var m := InputEventMouseButton.new()
+		m.button_index = MOUSE_NAMES[text]
+		return m
+	var code := OS.find_keycode_from_string(text) if text != "" else KEY_NONE
+	if code == KEY_NONE:
+		return null
+	var e := InputEventKey.new()
+	e.physical_keycode = code
+	return e

@@ -156,6 +156,41 @@ func music(d: Dictionary) -> MusicDef:
 	return def
 
 
+## Changes how every player moves: PlayerMotor.TUNING key -> value ({"gravity": 12.0}). For one body instead, register a
+## stat of that name. Belongs in a both-side mod: the clients predict with it.
+func movement(d: Dictionary) -> void:
+	for key: String in d:
+		if PlayerMotor.TUNING.has(key):
+			Content.movement[key] = float(d[key])
+		else:
+			Mods.report("%s: movement: unknown field \"%s\"%s" % [mod.id, key, ModCheck.hint(key, PlayerMotor.TUNING.keys())])
+
+
+## Adds fields to every player's predicted movement state, `motor`: name -> its value at first (a bool, a number or a
+## vector). The server sends them to the clients, so a move of the mod's own, made in the "move." hooks or in
+## AbilityDef.predict, stays right after a correction. Belongs in a both-side mod.
+func motor_state(d: Dictionary) -> void:
+	for field: String in d:
+		if PlayerMotor.new_state().has(field):
+			Mods.report("%s: motor state \"%s\" is taken" % [mod.id, field])
+		elif typeof(d[field]) not in [TYPE_BOOL, TYPE_INT, TYPE_FLOAT, TYPE_VECTOR2, TYPE_VECTOR3]:
+			Mods.report("%s: motor state \"%s\" must be a bool, a number or a vector" % [mod.id, field])
+		else:
+			Content.register_motor_field(field, d[field])
+
+
+## A key of the mod's own (ActionDef): "id", "bind", "hold". Its name is ACTION_<ID>.
+func action(d: Dictionary) -> ActionDef:
+	var def := ActionDef.new(d, mod.id)
+	_check_fields("action", def, d)
+	def.shared = mod.side == "both"
+	if def.shared and not Content.shared_actions.has(def.id) and Content.shared_actions.size() >= ActionDef.MOST:
+		Mods.report("%s: action %s: the mods have more than %d keys" % [mod.id, def.id, ActionDef.MOST])
+		return def
+	Content.register_action(def)
+	return def
+
+
 ## Something on the map that can be used once (MapObjectDef). The model is relative to the mod's folder.
 func map_object(d: Dictionary) -> MapObjectDef:
 	var def := MapObjectDef.new(d, mod.id)

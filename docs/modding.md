@@ -170,6 +170,7 @@ never checked. Private repositories are not supported.
 | `api.character({...})` | Playable character, see below |
 | `api.sound({...})` | Sound, see below |
 | `api.music({...})` | A looping layer of a music track, see Music |
+| `api.action({...})`, `api.movement({...})`, `api.motor_state({...})` | A key, the numbers of the movement, state of a move of your own, see [Movement](#movement) |
 | `api.map_object({...})` | Something on the map that can be used once, see [Map objects](#map-objects) |
 | `api.map_object_group({...})` | Map objects sharing one count: `id`, `count` |
 | `api.level_piece({...})`, `api.level_blocks(folder)` | Pieces of the level, see [Level pieces](#level-pieces) |
@@ -528,6 +529,54 @@ letting go of crouch runs it out along the ground. After a slide no landing star
 
 A jump within `HOP_WINDOW` seconds of landing (or pressed just before it) while moving and not crouched is a
 bunny hop: it adds `HOP_GAIN` m/s, up to `HOP_MAX_MULT` times the walking or sprinting speed.
+
+**Numbers.** `api.movement({"gravity": 12.0, "air_accel": 40.0})` changes them for everybody; the names are the keys of
+`PlayerMotor.TUNING`. To let items change one, register a stat of that name with the game's value as its default
+(`api.stat({"id": "gravity", "default": 24.0, "min": 1.0})`): then each body goes by its own.
+
+**Moves of your own** (a grappling hook, a wall run, flight) take part in the step itself. The server and the owning
+client run every step, and the client runs its latest ones again after each correction, so a handler may only read its
+arguments and the level, and change `motor` and the velocity: no effects, no sounds, no random numbers, no enemies.
+What a move has to remember goes into `motor`, in fields the mod adds; a variable of the mod would not go back
+when the client starts over. The mod has to be `both`.
+
+```gdscript
+func _mod_init() -> void:
+	api.action({"id": "hook", "bind": "X", "hold": true})  # lang/ru.json: "ACTION_HOOK": "Крюк"
+	api.motor_state({"hook_at": Vector3.ZERO, "hooked": false})
+	api.on("move.velocity", _pull)
+
+func _pull(ctx: Dictionary) -> void:
+	if not ActionDef.pressed(ctx.frame, "hook"):
+		ctx.motor.hooked = false
+		return
+	var body: CharacterBody3D = ctx.body
+	if not ctx.motor.hooked:
+		var from := PlayerMotor.aim_origin(body.position, ctx.frame[3])
+		var to := from + PlayerMotor.aim_dir(ctx.frame[3], ctx.frame[4]) * 40.0
+		var hit := body.get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(from, to, 1))
+		if hit.is_empty():
+			return
+		ctx.motor.hook_at = hit.position
+		ctx.motor.hooked = true
+	ctx.velocity = body.position.direction_to(ctx.motor.hook_at) * 20.0
+```
+
+`stance = "fly"` on a `Player` makes the hero's model fly instead of falling. Draw the rope in `client.tick`, from
+`motor`, which clients have for every player. `mods_src/example_hook` is this mod in full.
+
+<!-- move-hooks:begin -->
+| Event | Context |
+| --- | --- |
+| `move.before` | `body` (the Player), `frame, stats, motor, delta, cancel`: a player is about to make one step of movement; change `motor` or `body.velocity`, or set `cancel` and move the body yourself |
+| `move.velocity` | same without `cancel`, plus `velocity` (mutable): what the game made of the keys, gravity, jumps and slides, right before the body moves by it |
+| `move.after` | `body, frame, stats, motor, delta`: the step is made; `motor.grounded` is this step's |
+<!-- move-hooks:end -->
+
+**Keys.** `api.action` adds a key to the settings page: `id`, `bind` (default key, as for abilities; if something has
+it, the player has to choose one), `hold`. A `both` mod's key travels with the player's input: `ActionDef.pressed(frame, id)` in the
+hooks above, and `action.pressed` on the server for one without `hold`. A `client` mod reads its own with
+`Input.is_action_just_pressed(def.action())`. The mods together have room for 24 keys the server knows.
 
 Two stats change the slide, for any item (no item of the base game uses them now):
 
@@ -1069,6 +1118,7 @@ during a run unless a handler lowers it.
 | `player.spectating` | `world, player, reason` ("died", "joined": too late into the run, "rejoined": came back dead): the player starts to watch; not emitted when the death ends the run |
 | `item.picked` | `world, player, item, count`: a player got a new item; one from a chest counts when it is taken off the ground |
 | `ability.used` | `world, caster, ability` (id), `stacks`; after its `use`, aim: `world.ref_aim(caster)` |
+| `action.pressed` | `world, player, action` (id): a player pressed a key of a `both` mod (`api.action`, not a `hold` one) |
 | `stats.compute` | `stats` (mutable), `base`, `items` |
 | `difficulty.compute` | `world, time, players, value` |
 | `director.rate` | `world, rate` |
@@ -1125,6 +1175,7 @@ mods.
 | `profile.recorded` | `profile` (a copy), `run` (the record just credited): the local profile changed at a run's end or on leaving one |
 | `profile.page` | `screen, box, profile` (a copy): the statistics page; add your own Controls to `box` |
 | `projectile.draw` | `world` (the client's), `projectile` (its type), `thrown, owner, data, returning, age, dt, position, velocity` (the last two mutable): every frame of a drawn flight, looks only; to show what `projectile.fly` does on the server, register the same handler for both in a `both` mod |
+| `camera.update` | `world, player` (the one the camera follows), `camera, distance, fov, delta`: every frame; `distance` (metres behind the shoulder, reached smoothly) and `fov` are mutable |
 <!-- client-hooks:end -->
 
 `client.event` gets everything the server shows players, as `kind` and `args`. Events are sent unreliably

@@ -17,6 +17,13 @@ var enemy_attacks: Dictionary = {} # id -> EnemyAttackDef
 var attack_shapes: Dictionary = {} # id -> AttackShapeDef
 var elites: Dictionary = {}    # id -> EliteDef
 var music: Dictionary = {}     # id -> MusicDef, a layer of a track
+var actions: Dictionary = {}   # id -> ActionDef, keys of mods
+## Ids of the actions that travel in the input frame, sorted (ActionDef.bit).
+var shared_actions: Array[String] = []
+var movement: Dictionary = {}  # PlayerMotor.TUNING key -> value
+## What mods add to the predicted movement state: name -> its value at first, and the names, sorted.
+var motor_state: Dictionary = {}
+var motor_fields: Array = []
 var level_pieces: Dictionary = {} # id -> LevelPieceDef
 var map_objects: Dictionary = {} # id -> MapObjectDef
 var map_object_groups: Dictionary = {} # id -> {"count", "mod_id"}
@@ -138,6 +145,21 @@ func register_level_scatter(kind: String, paths: Array) -> void:
 	level_scatter[kind] = list
 
 
+func register_action(def: ActionDef) -> void:
+	_note_replaced("action", actions.get(def.id), def)
+	actions[def.id] = def
+	shared_actions.erase(def.id)
+	if def.shared:
+		shared_actions.append(def.id)
+		shared_actions.sort()
+
+
+func register_motor_field(field: String, value: Variant) -> void:
+	motor_state[field] = value
+	motor_fields = motor_state.keys()
+	motor_fields.sort()
+
+
 func register_level_piece(def: LevelPieceDef) -> void:
 	_note_replaced("level piece", level_pieces.get(def.id), def)
 	level_pieces[def.id] = def
@@ -214,6 +236,11 @@ func clear() -> void:
 	attack_shapes.clear()
 	elites.clear()
 	music.clear()
+	actions.clear()
+	shared_actions.clear()
+	movement.clear()
+	motor_state.clear()
+	motor_fields.clear()
 	level_pieces.clear()
 	map_objects.clear()
 	map_object_groups.clear()
