@@ -25,8 +25,9 @@ static func mesh(path: String) -> Mesh:
 	if _meshes.has(path):
 		return _meshes[path]
 	var found: Mesh = null
-	var root := _scene(path)
-	if root:
+	var scene := ModFiles.scene(path)
+	if scene:
+		var root := scene.instantiate()
 		var mi := _first_mesh_instance(root)
 		if mi:
 			found = mi.mesh
@@ -36,21 +37,6 @@ static func mesh(path: String) -> Mesh:
 		push_warning("[models] no mesh in %s" % path)
 	_meshes[path] = found
 	return found
-
-
-## The model's node tree, or null. A .pck packed by tools/pack_mod.gd has the .glb itself, not Godot's import
-## of it: that is read at run time.
-static func _scene(path: String) -> Node:
-	if ResourceLoader.exists(path):
-		var scene := load(path) as PackedScene
-		return scene.instantiate() if scene else null
-	if path.get_extension() != "glb" or not FileAccess.file_exists(path):
-		return null
-	var document := GLTFDocument.new()
-	var state := GLTFState.new()
-	if document.append_from_buffer(FileAccess.get_file_as_bytes(path), path.get_base_dir(), state) != OK:
-		return null
-	return document.generate_scene(state)
 
 
 ## A node with the model, its surfaces using the given materials. Null when the model can't be loaded.

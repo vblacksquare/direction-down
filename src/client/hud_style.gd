@@ -99,15 +99,9 @@ static func icon(mod_id: String, id: String) -> Texture2D:
 			tex = ImageTexture.create_from_image(img)
 	if tex == null:
 		for ext in [".svg", ".png"]:
-			if ResourceLoader.exists(base + ext):
-				tex = load(base + ext)
+			if ModFiles.exists(base + ext):
+				tex = ModFiles.texture(base + ext)
 				break
-	# A .pck packed by tools/pack_mod.gd has the png itself, not Godot's import of it.
-	var png := base + ".png"
-	if tex == null and FileAccess.file_exists(png):
-		var img := Image.new()
-		if img.load_png_from_buffer(FileAccess.get_file_as_bytes(png)) == OK:
-			tex = ImageTexture.create_from_image(img)
 	_icons[key] = tex
 	return tex
 
