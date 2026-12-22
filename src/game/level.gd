@@ -3,8 +3,8 @@ extends Node3D
 ## The level of a run, built from the run seed identically on the server and on clients (docs/level-blocks.md).
 ##
 ## A square map of blocks (chests, spawns and the cannon target stay inside it) lies in a ring of further
-## blocks: the world goes on past the border, but the connection to the ship fades there (the fog thickens
-## and slows players down to a stop, the HUD warns, the server records a player who stays out too long as a deserter). An invisible wall
+## blocks: the world goes on past the border, but the fog thickens there and slows
+## players down to a stop. An invisible wall
 ## closes the ring. LevelGenerator lays the pieces out and LevelTerrain makes one continuous height field of
 ## them (macro relief, river, craters); this node turns the result into collision (terrain in chunks, box
 ## props), the height map enemies walk on, and, on clients, the visuals (TerrainView, LevelScatter).
@@ -125,7 +125,7 @@ func target_center() -> Vector3:
 
 
 func player_spawn_point(r: RandomNumberGenerator) -> Vector3:
-	# Test switch (--test-spawn=X,Z): players appear there (a place outside the map shows the warning).
+	# Test switch (--test-spawn=X,Z): players appear there.
 	if Net.has_arg("test-spawn"):
 		var at := Net.arg("test-spawn").split(",")
 		return Vector3(float(at[0]), height_at(float(at[0]), float(at[1])) + 0.1, float(at[1]))

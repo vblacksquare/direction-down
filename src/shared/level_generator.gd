@@ -80,10 +80,6 @@ const DEFAULT_RULES := {
 	"crater_max": 40,
 	"crater_radius_min": 3.0,
 	"crater_radius_max": 12.0,
-	## Seconds outside the map before a player is recorded as a deserter, and the distance past the
-	## border at which that happens at once (metres; the fog stops a walking player short of it).
-	"desertion_time": 10.0,
-	"desertion_distance": 95.0,
 }
 
 

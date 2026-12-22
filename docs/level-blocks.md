@@ -4,8 +4,7 @@ A level is a square grid of **blocks**. One block is **10 x 10 metres**. The gen
 **pieces** of any footprint (1x1, 2x2, 3x3, 1x2, ...), placed at random from the run seed, identically on the
 server and every client. A piece may be rotated by 90 degree steps, so a 1x2 piece also covers 2x1.
 
-Beyond the map border the world goes on (more pieces), but there the connection to the ship fades: the fog
-thickens and slows players down to a stop, the HUD warns, and a player who stays out too long is recorded as a deserter and dies.
+Beyond the map border the world goes on (more pieces), but there the fog thickens and slows players down to a stop.
 
 ## Piece files
 
@@ -330,19 +329,14 @@ shown at a time (about 55k alive); scatter never touches the layout.
 
 ### Beyond the border
 
-Outside the playable map the connection to the ship fades. The client closes the haze in (fog end 2.5 km down to 55 m, darker) with the distance past
-the border and the HUD shows "connection to the ship lost" with the seconds left and a signal bar. The server
-counts, per living player, `out_time` (reset on going back inside, on death, revive and a new run; sent in the
-snapshot): after `desertion_time` (10 s) outside, or at `desertion_distance` (95 m) past the border, the player
-dies with the cause `desertion` through the normal death path (`player.died` has `cause`). `--invulnerable`
-switches this off. Enemy spawns, chests and `Level.clamp_inside` stay inside the map; enemies and projectiles may
-enter the ring.
+Outside the playable map the client closes the haze in (fog end 2.5 km down to 55 m, darker) with the distance past
+the border. There is no warning, time limit or death for leaving. Enemy spawns, chests and `Level.clamp_inside`
+stay inside the map; enemies and projectiles may enter the ring.
 
 The fog also slows players down (`PlayerMotor.fog_share`, run by the server and the predicting client alike): the
 speed falls evenly with the distance past the border, about 11% of it per block, to 0 at `Level.fog_depth()`, one
 block short of the edge of the world (90 m with the 10-block ring), so nobody reaches the edge. Dashes, slides and
 jumps are slowed too. Heading straight back a player keeps at least 40% (`FOG_RETURN`), so nobody gets stuck.
-`desertion_distance` lies past that depth: only a player put there some other way dies of the distance.
 
 The border itself shows as a **fog wall** (`Level._border_fog_wall`, `border_fog.gdshader`): four layers of vertical
 curtains standing 2 m inside and 4, 12 and 24 m past the border all round the map (opacity 0.35-0.8), dense at the

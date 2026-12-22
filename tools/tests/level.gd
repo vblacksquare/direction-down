@@ -1,8 +1,7 @@
 extends Node
 ## The block level (docs/level-blocks.md): pieces and their rotation, the generator (same seed, same level;
 ## no overlaps; every cell covered; spawn and target placement; borders that stay 0), the registry fed by a
-## mod, and a real server-side World: collision and height map agree with the terrain, and a player who
-## stays outside the map is recorded as a deserter. Exits with code 1 if a check fails.
+## mod, and a real server-side World: collision and height map agree with the terrain. Exits with code 1 if a check fails.
 ##
 ## Usage: godot --headless --path . --script res://tools/tests/run.gd -- res://tools/tests/level.gd
 
@@ -40,7 +39,6 @@ func _physics_process(_delta: float) -> void:
 	_check_level_node()
 	_check_collision()
 	_check_enemies_and_water()
-	_check_desertion()
 	print("[test] level: %s" % ("ok" if _failed == 0 else "%d failed" % _failed))
 	get_tree().quit(1 if _failed > 0 else 0)
 
@@ -504,56 +502,6 @@ func _check_enemies_and_water() -> void:
 	_world.enemies.kill(i)
 	_world.players.erase(3)
 	target.queue_free()
-
-
-# --- Desertion ----------------------------------------------------------------------------
-
-func _check_desertion() -> void:
-	var level := _world.level
-	var limit := float(level.rules.desertion_time)
-	var p := _player(1, Vector3(0.0, 0.1, 0.0))
-	# Somebody else keeps the run going when the deserter dies.
-	_player(2, Vector3(2.0, 0.1, 0.0))
-	var died: Array[Dictionary] = []
-	Hooks.on("player.died", func(ctx: Dictionary) -> void: died.append(ctx.duplicate()))
-	var out_at := Vector3(level.map_half + 5.0, 0.1, 0.0)
-	p.teleport(out_at)
-	for i in 120:
-		_world._track_desertion(1.0 / 60.0)
-	_check("two seconds outside are counted", p.out_time, 2.0, 0.001)
-	_check("... and the player lives", p.alive, true)
-	p.teleport(Vector3(0.0, 0.1, 0.0))
-	_world._track_desertion(1.0 / 60.0)
-	_check("back inside the count starts over", p.out_time, 0.0)
-	p.teleport(out_at)
-	for i in int(limit * 60.0) - 5:
-		_world._track_desertion(1.0 / 60.0)
-	_check("just before the limit the player lives", p.alive, true)
-	_check("... the snapshot carries the count", p.snapshot()[14], p.out_time)
-	_world.ready_peers[1] = true
-	for i in 10:
-		_world._track_desertion(1.0 / 60.0)
-	_world.ready_peers.clear()
-	_check("past the limit the player is a deserter", p.alive, false)
-	_check("... recorded through player.died with the cause", died.map(func(c: Dictionary) -> String: return c.cause), ["desertion"])
-	var told: Array = _world.events.filter(func(e: Array) -> bool: return e[0] == "died")
-	_check("... and announced with the cause", told, [["died", "T1", "desertion"]])
-	_world.events.clear()
-	_check("... the count is cleared", p.out_time, 0.0)
-	_check("a deserter can be revived", _world.revive_player({"kind": "player", "id": 1}), true)
-	_check("... and is alive again", p.alive, true)
-	# Far past the border: at once.
-	p.teleport(Vector3(level.map_half + float(level.rules.desertion_distance) + 1.0, 0.1, 0.0))
-	_world._track_desertion(1.0 / 60.0)
-	_check("far past the border: a deserter at once", p.alive, false)
-	_world.revive_player({"kind": "player", "id": 1})
-	# A dead player is not counted, and --invulnerable keeps a player alive.
-	_world.invulnerable = true
-	p.teleport(out_at)
-	for i in int(limit * 60.0) + 30:
-		_world._track_desertion(1.0 / 60.0)
-	_check("--invulnerable: no desertion", p.alive, true)
-	_world.invulnerable = false
 
 
 # --- Helpers -------------------------------------------------------------------------------
