@@ -32,17 +32,22 @@ const KEYS := [
 	[34.0, "with", Vector3(4.4, 1.7, -3.4), "with", Vector3(0.0, 1.1, 0.0), 52.0],
 	[37.0, "with", Vector3(5.2, 2.0, 1.8), "with", Vector3(0.0, 1.1, 0.0), 56.0],
 	[40.5, "with", Vector3(1.0, 2.2, 4.5), "with", Vector3(0.0, 1.4, 0.0), 62.0],
-	[50.0, "world", Vector3(-114.0, 5.0, -134.0), "world", Vector3(-110.0, 1.0, -126.0), 62.0],
-	[52.5, "world", Vector3(-114.0, 9.0, -138.0), "world", Vector3(-110.0, 1.0, -124.0), 60.0],
-	[55.5, "world", Vector3(-110.0, 21.0, -147.0), "world", Vector3(-110.0, 0.0, -124.0), 60.0],
-	[59.0, "world", Vector3(-99.0, 30.0, -151.0), "world", Vector3(-111.0, 3.0, -121.0), 60.0],
-	[63.0, "world", Vector3(-91.0, 30.0, -152.0), "world", Vector3(-123.0, 33.0, -121.0), 60.0],
-	[67.0, "world", Vector3(-88.0, 27.0, -153.0), "world", Vector3(-124.0, 45.0, -121.0), 62.0],
-	[74.5, "world", Vector3(-84.0, 25.0, -155.0), "world", Vector3(-120.0, 45.0, -123.0), 58.0],
+	[50.0, "world", Vector3(-108.0, 7.0, -141.0), "world", Vector3(-116.0, 1.0, -125.0), 62.0],
+	[53.0, "world", Vector3(-113.0, 9.5, -142.0), "world", Vector3(-126.0, 2.0, -118.0), 62.0],
+	[56.0, "world", Vector3(-122.0, 6.5, -135.0), "world", Vector3(-129.0, 3.0, -113.0), 58.0],
+	[59.5, "world", Vector3(-129.0, 3.0, -124.0), "world", Vector3(-129.0, 3.4, -112.5), 56.0],
+	[63.0, "world", Vector3(-123.6, 3.4, -118.0), "world", Vector3(-127.5, 3.0, -112.8), 56.0],
+	[66.5, "world", Vector3(-120.8, 5.5, -112.5), "world", Vector3(-127.0, 4.6, -111.5), 60.0],
+	[70.0, "world", Vector3(-121.0, 12.0, -120.5), "world", Vector3(-129.0, 3.0, -112.0), 60.0],
+	[74.0, "world", Vector3(-116.0, 25.0, -134.0), "world", Vector3(-128.0, 2.0, -114.0), 62.0],
+	[77.5, "world", Vector3(-103.0, 32.0, -146.0), "world", Vector3(-126.0, 12.0, -117.0), 60.0],
+	[81.0, "world", Vector3(-92.5, 30.5, -151.0), "world", Vector3(-123.0, 36.0, -121.0), 60.0],
+	[84.0, "world", Vector3(-89.0, 28.0, -152.5), "world", Vector3(-124.0, 45.0, -121.0), 62.0],
+	[90.5, "world", Vector3(-85.0, 25.5, -154.5), "world", Vector3(-120.0, 45.0, -123.0), 58.0],
 ]
 ## The player's own camera (and the HUD) takes over in between: fade in, on, fade out, off.
-const PLAY := [40.0, 42.5, 49.0, 52.2]
-const TITLE_AT := 66.5
+const PLAY := [40.0, 42.5, 47.6, 50.6]
+const TITLE_AT := 82.5
 ## World keys count their height from here: the ground round the gate.
 const GROUND := -0.8
 

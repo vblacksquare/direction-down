@@ -8,7 +8,7 @@ extends Node
 const SQUAD: Array[String] = ["ASH", "KORA", "VOLT", "MIRA"]
 ## Ticks the world stands ready before the film starts: grass grows in, the steam rises.
 const PREROLL := 180
-const LENGTH := 74.0
+const LENGTH := 90.0
 
 ## The way of the hero (x, z): across the spawn's paving, over the river, under the ring gate.
 const PATH: Array[Vector2] = [Vector2(13, 7.8), Vector2(-60, -36), Vector2(-98, -68), Vector2(-109, -98), Vector2(-110, -127)]
@@ -16,6 +16,12 @@ const PATH: Array[Vector2] = [Vector2(13, 7.8), Vector2(-60, -36), Vector2(-98, 
 const FORMATION := {"ASH": Vector2(0, 0), "KORA": Vector2(-2.4, -1.3), "VOLT": Vector2(2.3, -1.7), "MIRA": Vector2(4.6, -3.2)}
 ## Where each holds the ground in the fight, off the end of the path (x, z).
 const POSTS := {"ASH": Vector2(0, 0), "KORA": Vector2(-6, 2), "VOLT": Vector2(6, 1), "MIRA": Vector2(1, 7)}
+## The last stand: from STAND_AT they fall back up the stair of the ring's western pillar (its foot, its head) to
+## the ledge four metres up, a metre wide, where each has his place (x, z). The horde has to climb.
+const STAND_AT := 50.2
+const STAIR: Array[Vector2] = [Vector2(-130.0, -123.5), Vector2(-130.0, -113.6)]
+const LEDGE := {"ASH": Vector2(-128.3, -112.5), "KORA": Vector2(-131.4, -112.5), "VOLT": Vector2(-126.6, -112.5), "MIRA": Vector2(-129.9, -112.5)}
+const LEDGE_Y := 2.8
 const RUN_AT := 6.4
 ## When a jump starts; crouch is held from then on for this long: he lands into a slide.
 const SLIDES: Array[Vector2] = [Vector2(6.9, 3.4), Vector2(19.8, 2.4)]
@@ -36,23 +42,27 @@ var _link: StreamPeerTCP
 var _rng := RandomNumberGenerator.new()
 var _waves := [
 	# time, kind, count, x spread, z of the middle, z spread, x of the middle
-	[13.5, "spider", 34, 36.0, -166.0, 14.0, -110.0],
-	[21.0, "spider", 26, 40.0, -168.0, 10.0, -112.0],
-	[24.0, "wisp", 2, 24.0, -150.0, 8.0, -110.0],
-	[27.0, "spider", 26, 44.0, -164.0, 10.0, -110.0],
-	[33.0, "spider", 26, 44.0, -164.0, 10.0, -110.0],
+	[13.5, "spider", 70, 40.0, -166.0, 14.0, -110.0],
+	[15.0, "spider", 150, 62.0, -192.0, 18.0, -110.0],
+	[27.0, "spider", 60, 50.0, -172.0, 10.0, -110.0],
 	[36.0, "wisp", 2, 30.0, -152.0, 8.0, -110.0],
 	# Late: a golem's boulder glows white and up close covers half the frame.
-	[48.5, "golem", 7, 60.0, -160.0, 8.0, -110.0],
+	[70.0, "golem", 5, 40.0, -160.0, 6.0, -115.0],
 ]
-## The horde closes in from all round: from, to (s), spiders a second.
-const HORDE := Vector3(39.0, 52.0, 19.0)
+## The horde closes in from all round HORDE_ON: from, to (s), spiders a second; no more than HORDE_MOST at once.
+const HORDE := Vector3(36.0, 74.0, 48.0)
+const HORDE_ON := Vector2(-120.0, -117.0)
+const HORDE_MOST := 850
 var _horde_due := 0.0
 ## Next moment each player may throw a bolt; its aim now.
 var _bolt_at := 0.0
 ## How fast he is turning in the fight, radians a second.
 var _turn_speed := 0.0
 var _way := 0
+## Physics ticks spent waiting for the match.
+var _waited := 0
+## On the way to the ledge: 0 to the stair's foot, 1 up it, 2 there.
+var _climbed := 0
 
 
 func _ready() -> void:
@@ -116,6 +126,10 @@ func _follow() -> void:
 	if _link == null:
 		var w := world()
 		if w == null or w.local_player == null or w.players.size() < SQUAD.size():
+			_waited += 1
+			if _waited > 3600:
+				printerr("[showcase] %s never got into the match" % _role)
+				get_tree().quit(1)
 			return
 		_link = StreamPeerTCP.new()
 		_link.connect_to_host("127.0.0.1", _port)
@@ -163,9 +177,32 @@ func _direct() -> void:
 		_horde_due += HORDE.z / 60.0
 		while _horde_due >= 1.0:
 			_horde_due -= 1.0
+			if w.enemies.alive_count >= HORDE_MOST:
+				continue
 			var a := _rng.randf() * TAU
-			var kind := "spider" if show_time() < 49.0 or _rng.randf() < 0.95 else "golem"
-			_spawn(w, kind, PATH[-1] + Vector2(cos(a), sin(a)) * _rng.randf_range(38.0, 50.0))
+			_spawn(w, "spider", HORDE_ON + Vector2(cos(a), sin(a)) * _rng.randf_range(48.0, 62.0))
+	# The wisps leave before the camera goes in among the horde: their fire would fill the picture.
+	if t >= STAND_AT:
+		for i in w.enemies.size:
+			if w.enemies.alive[i] == 1 and w.enemies.defs[w.enemies.etype[i]].id == "wisp":
+				w.enemies.kill(i)
+	if tick % 120 == 0:
+		_count(w, t)
+
+
+## How the horde does, for the log: alive, up on something higher than a spider, and the highest.
+func _count(w: World, t: float) -> void:
+	var up := 0
+	var top := 0.0
+	for i in w.enemies.size:
+		if w.enemies.alive[i] == 1 and w.enemies.defs[w.enemies.etype[i]].climbs:
+			var p := w.enemies.pos[i]
+			# Off the open ground round the gate, all of it below zero there.
+			var h := p.y + 1.2
+			if Vector2(p.x, p.z).distance_to(HORDE_ON) < 20.0 and h > 0.6:
+				up += 1
+				top = maxf(top, h)
+	print("[horde] %.0f alive=%d up=%d top=%.1f" % [t, w.enemies.alive_count, up, top])
 
 
 func _spawn(w: World, kind: String, at: Vector2) -> void:
@@ -193,6 +230,8 @@ func input(p: Player, delta: float) -> Array:
 	if t < RUN_AT + lag:
 		var yaw := atan2(-start_dir.x, -start_dir.y)
 		return [p.seq, 0.0, 0.0, yaw, 0.0, 0, []]
+	if t >= STAND_AT + lag:
+		return _stand(p, who, at, delta)
 	var goal := _next_point(who, at)
 	if _way >= PATH.size():
 		return _fight(p, who, at, delta)
@@ -229,6 +268,36 @@ func _next_point(who: String, at: Vector2) -> Vector2:
 	return PATH[-1]
 
 
+## Up the stair to his place on the ledge, and holds it.
+func _stand(p: Player, who: String, at: Vector2, delta: float) -> Array:
+	var up := p.position.y > LEDGE_Y - 0.3
+	var goal: Vector2 = LEDGE[who]
+	if up:
+		_climbed = 2
+	elif _climbed == 2:
+		_climbed = 0
+	if not up:
+		goal = STAIR[_climbed]
+		if _climbed == 0 and at.distance_to(goal) < 1.2:
+			_climbed = 1
+			goal = STAIR[1]
+	var off := goal - at
+	if not up or off.length() > 1.5:
+		var want := atan2(-off.x, -off.y)
+		var yaw := _swing(p.yaw, want, delta) if _climbed == 0 else _turn(p.yaw, want, delta * 9.0)
+		var buttons := NetConst.BTN_SPRINT if not up and _climbed == 0 else 0
+		# A step the stair is too steep for is jumped.
+		if _climbed == 1 and Vector2(p.velocity.x, p.velocity.z).length() < 1.5 and Engine.get_physics_frames() % 12 == 0:
+			buttons |= NetConst.BTN_JUMP
+		return [p.seq, 0.0, -1.0, yaw, lerpf(p.pitch, -0.1, delta * 4.0), buttons, []]
+	var frame := _fight(p, who, at, delta)
+	# On a ledge a metre wide he only steps back to his place.
+	var way := Basis(Vector3.UP, -float(frame[3])) * Vector3(off.x, 0.0, off.y)
+	frame[1] = clampf(way.x * 1.5, -0.5, 0.5) if off.length() > 0.12 else 0.0
+	frame[2] = clampf(way.z * 1.5, -0.5, 0.5) if off.length() > 0.12 else 0.0
+	return frame
+
+
 ## Holds his post: the spear for what is close, the lightning for the rest.
 func _fight(p: Player, who: String, at: Vector2, delta: float) -> Array:
 	var t := show_time()
@@ -255,7 +324,7 @@ func _fight(p: Player, who: String, at: Vector2, delta: float) -> Array:
 	var pressed: Array = []
 	var mv := Vector2.ZERO
 	var home := post - at
-	if who == "ASH" and t > CHEST_AT and t < CHEST_AT + 4.0:
+	if who == "ASH" and t < STAND_AT and t > CHEST_AT and t < CHEST_AT + 4.0:
 		var chest := p.world.nearest_closed_chest(p.position, 14.0)
 		if not chest.is_empty() and p.gold >= World.chest_cost(chest.tier, p.world.difficulty):
 			yaw = _swing(p.yaw, PlayerMotor.yaw_to(p.position, chest.pos), delta)
@@ -269,7 +338,7 @@ func _fight(p: Player, who: String, at: Vector2, delta: float) -> Array:
 		if reach >= 6.5:
 			var flat := Vector2(target.x - from.x, target.z - from.z).length()
 			pitch = lerpf(p.pitch, atan2(target.y + 0.4 - from.y, flat), minf(delta * 9.0, 1.0))
-	elif t < 60.0:
+	else:
 		yaw = _swing(p.yaw, 0.0, delta)
 	if reach < 3.1:
 		pressed.append(Abilities.index_of("spear_thrust"))

@@ -11,6 +11,9 @@ rsync -a --delete --exclude .git --exclude .claude --exclude build "$root/" "$co
 grep -rl 'Time.get_ticks_msec()' "$copy/src" | while read -r f; do
 	sed -i '' 's/Time\.get_ticks_msec()/ShowClock.msec()/g' "$f"
 done
+# Loading with the movie writer on may take longer than the game waits for a silent client.
+sed -i '' -E 's/^(const PEER_TIMEOUT_M(IN|AX)_MS := ).*/\190000/' "$copy/src/game/world.gd"
+grep -q 'PEER_TIMEOUT_MAX_MS := 90000' "$copy/src/game/world.gd"
 # Every client plays by the script (--showcase): the bot's brain is replaced.
 sed -i '' 's/^func _bot_input(delta: float) -> Array:$/func _bot_input(delta: float) -> Array:\
 	if Net.has_arg("showcase"):\

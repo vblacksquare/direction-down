@@ -6,14 +6,14 @@ import wave
 import numpy as np
 
 SR = 48000
-LENGTH = 74.0
+LENGTH = 90.0
 BEAT = 60.0 / 90.0
 N = int(SR * LENGTH)
 T = np.arange(N) / SR
 rng = np.random.default_rng(21)
 mix = np.zeros((N, 2))
 
-RUN, GATE, FIGHT, HORDE, RISE, TITLE = 6.4, 22.0, 24.4, 51.5, 59.0, 66.5
+RUN, GATE, FIGHT, HORDE, WALL, RISE, TITLE = 6.4, 22.0, 24.4, 50.0, 58.0, 76.0, 82.5
 CHORDS = [[38, 45, 50, 53], [34, 41, 50, 53], [41, 45, 48, 53], [36, 43, 48, 52]]  # Dm, Bb, F, C
 
 
@@ -126,7 +126,7 @@ def drums():
 def shimmer():
     """Slow high bells over the opening and the end."""
     t = np.arange(int(3.5 * SR)) / SR
-    for at, note in [(0.4, 86), (2.0, 81), (3.4, 89), (4.8, 84), (60.2, 86), (61.8, 81), (63.2, 89), (64.8, 84), (67.6, 86), (69.2, 93), (70.8, 89)]:
+    for at, note in [(0.4, 86), (2.0, 81), (3.4, 89), (4.8, 84), (RISE + 1.2, 86), (RISE + 2.8, 81), (RISE + 4.2, 89), (RISE + 5.6, 84), (83.6, 86), (85.2, 93), (86.8, 89)]:
         f = hz(note)
         bell = np.sin(2 * np.pi * f * t + 1.4 * np.exp(-t / 0.5) * np.sin(2 * np.pi * f * 2.01 * t)) * np.exp(-t / 1.1)
         put(bell, at, 0.035, 0.5 * (-1) ** note)
@@ -137,9 +137,9 @@ pads()
 sequence()
 drums()
 shimmer()
-for at, length, gain in [(RUN, 2.2, 0.25), (GATE, 3.6, 0.45), (HORDE, 2.4, 0.3), (TITLE, 4.5, 0.4)]:
+for at, length, gain in [(RUN, 2.2, 0.25), (GATE, 3.6, 0.45), (HORDE, 2.4, 0.3), (WALL, 3.0, 0.35), (TITLE, 4.5, 0.4)]:
     put(riser(length), at - length, gain)
-for at, gain in [(RUN, 0.45), (GATE, 0.7), (FIGHT, 0.6), (HORDE, 0.7), (TITLE, 0.95)]:
+for at, gain in [(RUN, 0.45), (GATE, 0.7), (FIGHT, 0.6), (HORDE, 0.7), (WALL, 0.8), (TITLE, 0.95)]:
     put(boom(), at, gain)
 
 # A long soft hall, the same for every part.
