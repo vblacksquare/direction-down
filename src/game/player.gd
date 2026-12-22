@@ -14,6 +14,11 @@ const MOUSE_SENSITIVITY := 0.0025
 const CAMERA_DISTANCE := 3.5
 const CAMERA_DISTANCE_SLIDE := 5.0
 const CAMERA_FOLLOW := 5.0
+## A dash widens the view by this many degrees.
+const RUSH_FOV := 9.0
+## How fast the model turns to the way of a dash and back to where the player looks, 1/s.
+const DASH_TURN_IN := 45.0
+const DASH_TURN_OUT := 16.0
 ## Each input packet repeats the last N frames, so a lost packet loses nothing.
 const SEND_REDUNDANCY := 4
 const MAX_INPUT_QUEUE := 10
@@ -103,6 +108,12 @@ var _lying := false
 var _lies_facing := Basis.IDENTITY
 ## The sign of invulnerability round the hero (client only).
 var _ward: SlideWard
+## What a dash leaves behind it (client only; null without a skeleton).
+var _dash_trail: DashTrail
+## Client: how far the model is turned away from where the player looks, to face the way of a dash, radians.
+var _dash_turn := 0.0
+## Owning client: how much a dash widens the view, 0 to 1.
+var _rush := 0.0
 var camera_rig: SpringArm3D
 ## The name and health over a teammate's head.
 var _tag: Label3D
@@ -812,12 +823,13 @@ func _lie(delta: float) -> void:
 
 ## Field of view and shake from the settings.
 func _update_camera(delta: float) -> void:
-	camera.fov = float(Settings.values.fov)
+	camera.fov = float(Settings.values.fov) + (RUSH_FOV * _rush if Settings.values.camera_shake else 0.0)
 	var followed := world.view_player() if _spectating() else self
 	var back := CAMERA_DISTANCE_SLIDE if followed.motor["slide_vel"] != Vector3.ZERO else CAMERA_DISTANCE
 	camera_rig.spring_length = lerpf(camera_rig.spring_length, back, 1.0 - exp(-CAMERA_FOLLOW * delta))
 	if delta <= 0.0:
 		return  # paused: a shake stands still too
+	_rush = lerpf(_rush, 1.0 if _dashing() else 0.0, 1.0 - exp(-delta * (30.0 if _dashing() else 7.0)))
 	shake = move_toward(shake, 0.0, delta * 2.5)
 	var amount := shake * shake * 0.25 if Settings.values.camera_shake else 0.0
 	camera.h_offset = randf_range(-amount, amount)
@@ -838,7 +850,7 @@ func kick_camera(speed: Vector3) -> void:
 
 
 ## Animates the model from how it moves. In a dash or a slide it faces where it is carried.
-func _pose() -> void:
+func _pose(delta: float = get_process_delta_time()) -> void:
 	var burst := ""
 	var way := Vector3.ZERO
 	if float(motor["burst_time"]) > 0.0 and bool(motor["burst_hover"]):
@@ -847,20 +859,43 @@ func _pose() -> void:
 	elif motor["slide_vel"] != Vector3.ZERO:
 		burst = "slide"
 		way = motor["slide_vel"]
-	if burst != "":
+	if burst == "slide":
+		_dash_turn = 0.0
 		visual.global_transform.basis = Basis(Vector3.UP, PlayerMotor.yaw_to(Vector3.ZERO, way))
+	else:
+		_turn_to_dash(delta, way)
+	if _dash_trail:
+		_dash_trail.advance(delta, _dashing(), way, bool(motor["grounded"]))
 	if _ward:
-		_ward.advance(get_process_delta_time(), alive and float(motor["invuln_time"]) > 0.0)
+		_ward.advance(delta, alive and float(motor["invuln_time"]) > 0.0)
 	if animator:
 		var t := visual.global_transform
 		animator.set_empty(world.thrown_view != null and Abilities.hand_empty(ability_state))
 		animator.weak = _is_weak(animator.weak)
-		animator.update(get_process_delta_time(), t.origin, -t.basis.z, bool(motor["grounded"]), burst,
+		animator.update(delta, t.origin, -t.basis.z, bool(motor["grounded"]), burst,
 			bool(motor.get("crouching", false)), "stunned" if float(motor["stun_time"]) > 0.0 else stance)
 		var air_jumps := int(motor["air_jumps"])
 		if air_jumps > _air_jumps_shown:
 			animator.air_jump()
 		_air_jumps_shown = air_jumps
+
+
+## Whether a dash carries him right now: the push-off before it is over.
+func _dashing() -> bool:
+	return float(motor["burst_time"]) > 0.0 and float(motor["burst_wait"]) <= 0.0 and bool(motor["burst_hover"])
+
+
+## The model whips round to the way of a dash and comes back to where the player looks after it. way: zero without one.
+func _turn_to_dash(delta: float, way: Vector3) -> void:
+	if way == Vector3.ZERO and _dash_turn == 0.0:
+		return
+	var looks := visual.global_transform.basis.get_euler().y
+	var goal := wrapf(PlayerMotor.yaw_to(Vector3.ZERO, way) - looks, -PI, PI) if way != Vector3.ZERO else 0.0
+	var pace := DASH_TURN_IN if way != Vector3.ZERO else DASH_TURN_OUT
+	_dash_turn = lerp_angle(_dash_turn, goal, 1.0 - exp(-delta * pace))
+	if goal == 0.0 and absf(wrapf(_dash_turn, -PI, PI)) < 0.01:
+		_dash_turn = 0.0
+	visual.global_transform.basis = Basis(Vector3.UP, looks + _dash_turn)
 
 
 ## Nearly dead: from the health the heartbeat starts at, until a little more than that is back.
@@ -883,6 +918,14 @@ func play_swing(period: float, reach: float, half_angle: float, hit_sound: Strin
 		return
 	_blow = {"step": int(motor["combo"]), "reach": reach, "angle": half_angle, "sound": hit_sound}
 	animator.attack(false, attack_speed(), _blow.step, period)
+
+
+## The push of a dash (PlayerMotor.burst with `hover`) leaves a trail of this colour, and the owner's camera is thrown
+## back by it. Clients only: for AbilityDef.play. The animation goes by the movement itself.
+func play_dash(color: Color = GroundRibbon.COLOR) -> void:
+	if _dash_trail:
+		_dash_trail.arm(color)
+	kick_camera(Vector3(-14.0, 0.0, 0.0))
 
 
 ## Throws the weapon from the left hand (the animation only). throw_time: seconds until it leaves the hand.
@@ -993,6 +1036,9 @@ func _build_visual() -> void:
 		if _skeleton:
 			accessories = Accessories.attach(_skeleton, path)
 			accessories.show_items(items)
+			_dash_trail = DashTrail.new()
+			_skeleton.add_child(_dash_trail)
+			_dash_trail.setup(_skeleton, self)
 		var anim := Models.animation_player(model)
 		if anim:
 			animator = PlayerAnimator.new(anim)

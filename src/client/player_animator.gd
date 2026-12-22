@@ -66,6 +66,11 @@ const GO_OUT_TIME := 0.5
 const FORMS := {"appear": Vector2(0.3, 1.25), "revive": Vector2(0.18, 0.75)}
 ## Whoever moves off before that is whole in this time.
 const FORM_AT_ONCE := 0.2
+## The dash's own time: the left foot is down again (hero_anim.DASH_LANDS), and how long he takes to sink into it. A hero
+## who does not run on stands up from there; one who does goes on with the run from the middle of its cycle, where the
+## clip ends.
+const DASH_LANDS := 0.3
+const DASH_SINKS := 0.07
 ## The blade's point in the polearm bone's own space (hero_anim.BLADE_TIP).
 const BLADE_TIP := Vector3(0.087, 1.537, 0.002)
 ## The light attack's three blows, one after the other: to the right, back to the left, then the ghost
@@ -419,8 +424,9 @@ func update(delta: float, pos: Vector3, forward: Vector3, grounded: bool, burst:
 			player.queue(_burst)
 	if _bursting:
 		return
-	if _burst == "dash" and player.current_animation == "dash" and grounded:
-		return  # the leap lands after the push is over
+	if _burst == "dash" and grounded and not _crouching and _dash_goes_on(forward):
+		return
+	var dashed := _burst == "dash"
 	_burst = ""
 	if _getting_up and player.current_animation_position > GET_UP_HOLDS \
 			and (_raw_speed >= MOVE_FROM or not grounded or _crouching):
@@ -488,6 +494,8 @@ func update(delta: float, pos: Vector3, forward: Vector3, grounded: bool, burst:
 	if pace > 0.0:
 		var fastest := 2.0 if pace == WALK_SPEED else (1.6 if pace == CROUCH_WALK_SPEED else 1.8)
 		_go(clip, direction * clampf(speed / pace, 0.6, fastest))
+		if dashed and clip == "run" and now == "dash" and _fade:
+			player.seek(player.current_animation_length * 0.5, true)
 	else:
 		_go(clip, 1.0)
 
@@ -545,6 +553,15 @@ func _stun(on: bool) -> void:
 		_swing.cancel()
 	if _throw:
 		_throw.cancel()
+
+
+## Whether the dash's clip still has him once the push is over: he lands and runs on out of it. Not when he stops there,
+## or runs back.
+func _dash_goes_on(forward: Vector3) -> bool:
+	if player.current_animation != "dash":
+		return false
+	var back := Vector2(_velocity.x, _velocity.z).dot(Vector2(forward.x, forward.z)) < 0.0
+	return player.current_animation_position < DASH_LANDS + DASH_SINKS or (_raw_speed >= MOVE_FROM and not back)
 
 
 ## In a slide the hero leans into his turns, the blade cuts the ground where it is drawn, and a layer of ghostly
