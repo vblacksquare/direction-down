@@ -1,22 +1,22 @@
 class_name Minimap
 extends Control
-## The square map glued under the difficulty plate, after the minimap mods of Risk of Rain 2: a see-through dark
-## panel without terrain, only marks on it. The local player is a white dot in the middle and the way he looks
+## The round map under the run time, after the minimap mods of Risk of Rain 2: a torn blot of ink without
+## terrain, only marks on it. The local player is a white dot in the middle and the way he looks
 ## is up. Other players, closed chests, the cannon target and enemies are marked. A few enemies are dots; where
 ## they crowd together the dots melt into one glowing zone (EnemyField). Players and the target are kept at
 ## the edge when they are further away than the map reaches.
 
-## Side on screen (HUD pixels; the difficulty plate is as wide) and the distance from the middle to an edge
+## Diameter on screen (HUD pixels) and the distance from the middle to an edge
 ## (metres).
-const SIDE := 234.0
+const SIDE := 190.0
 const RANGE := 70.0
 const SCALE := SIDE * 0.5 / RANGE
 ## The enemy layer is rebuilt this often; it still moves and turns with the player every frame.
 const ENEMY_INTERVAL := 1.0 / 15.0
 const DOT_SIZE := 5.0
 
-const ENEMY := Color(1.0, 0.27, 0.2)
-const BACK := Color(0.02, 0.03, 0.09, 0.55)
+const ENEMY := Ink.BLOOD
+const BACK := Color(Ink.INK, 0.86)
 const MARK_EDGE := Color(0, 0, 0, 0.75)
 ## A chest's silhouette round its middle: the lid, then the body with a notch for the lock.
 const CHEST_PARTS: Array[Rect2] = [
@@ -35,6 +35,7 @@ var _dots: Control
 var _icons: Control
 
 static var _dot: ImageTexture
+static var _blot_shape := PackedVector2Array()
 
 
 ## How crowded the enemies round a point are, on a grid that stays put in the world. Every enemy is shared
@@ -128,7 +129,6 @@ class EnemyField:
 func _init() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	custom_minimum_size = Vector2(SIDE, SIDE)
-	clip_contents = true
 	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
 	# Drawn in world metres; its transform follows the player, so the dots need no redraw to move.
 	_dots = Control.new()
@@ -169,8 +169,7 @@ static func to_map(at: Vector2, center: Vector2, yaw: float) -> Vector2:
 
 ## `offset` brought back towards the middle until it is `margin` pixels inside the edge, if it lies further out.
 static func at_edge(offset: Vector2, margin: float) -> Vector2:
-	var most := SIDE * 0.5 - margin
-	return offset * minf(most / maxf(maxf(absf(offset.x), absf(offset.y)), 0.001), 1.0)
+	return offset.limit_length(SIDE * 0.5 - margin)
 
 
 func _update_enemies() -> void:
@@ -192,22 +191,38 @@ func _update_enemies() -> void:
 
 
 func _draw() -> void:
-	var rect := Rect2(Vector2.ZERO, size)
-	draw_rect(rect, BACK)
+	var middle := size * 0.5
+	Ink.paint(get_canvas_item(), _blot(), middle, BACK)
+	# Which way he looks.
+	Ink.paint_slab(get_canvas_item(), Rect2(middle.x - 3.0, 0.0, 7.0, 9.0), Ink.BONE, Vector2(2, 2), 1.0)
 	if _zones == null:
 		return
-	var corners := PackedVector2Array([rect.position, Vector2(rect.end.x, 0), rect.end, Vector2(0, rect.end.y)])
+	# A little inside the blot, so that zones never reach over its torn edge.
+	var ring := PackedVector2Array()
 	var uv := PackedVector2Array()
-	for c in corners:
-		var at := _center + (c - size * 0.5).rotated(-_yaw) / SCALE
+	for i in 48:
+		var offset := Vector2.from_angle(TAU * i / 48.0) * (SIDE * 0.5 - 4.0)
+		ring.append(middle + offset)
+		var at := _center + offset.rotated(-_yaw) / SCALE
 		uv.append(((at - _field.origin) / EnemyField.CELL + Vector2(0.5, 0.5)) / EnemyField.SIDE)
-	draw_colored_polygon(corners, Color.WHITE, uv, _zones)
+	draw_colored_polygon(ring, Color.WHITE, uv, _zones)
+
+
+## The torn circle of ink round (0, 0).
+static func _blot() -> PackedVector2Array:
+	if _blot_shape.is_empty():
+		for i in 96:
+			_blot_shape.append(Vector2.from_angle(TAU * i / 96.0) * (SIDE * 0.5 + 2.5 * Ink.noise(50, i)))
+	return _blot_shape
 
 
 func _draw_dots() -> void:
 	var tex := _dot_texture()
 	var s := Vector2.ONE * DOT_SIZE / SCALE
+	var reach := (SIDE * 0.5 - DOT_SIZE) / SCALE
 	for at in _points:
+		if at.distance_squared_to(_center) > reach * reach:
+			continue
 		var alpha := EnemyField.dot_alpha(_field.crowding(at))
 		if alpha > 0.02:
 			_dots.draw_texture_rect(tex, Rect2(at - s * 0.5, s), false, Color(ENEMY, alpha))
@@ -220,16 +235,16 @@ func _draw_icons() -> void:
 		if c.opened:
 			continue
 		var at := to_map(Vector2(c.pos.x, c.pos.z), _center, _yaw)
-		if maxf(absf(at.x), absf(at.y)) < SIDE * 0.5 - 6.0:
+		if at.length() < SIDE * 0.5 - 10.0:
 			_draw_chest(at)
 	if world.level.target_rect.has_area():
 		_draw_target(at_edge(to_map(world.level.target_rect.get_center(), _center, _yaw), 9.0))
 	for p: Player in world.players.values():
 		if p != world.local_player:
 			var at := at_edge(to_map(Vector2(p.position.x, p.position.z), _center, _yaw), 7.0)
-			_draw_player(at, Palette.PLAYER_NEON, p.alive)
+			_draw_player(at, Ink.SPIRIT, p.alive)
 	# The local player is always in the middle, looking up.
-	_draw_player(Vector2.ZERO, Color.WHITE, world.local_player.alive)
+	_draw_player(Vector2.ZERO, Ink.BONE, world.local_player.alive)
 
 
 ## A dot; a cross where he lies dead.
@@ -247,7 +262,7 @@ func _draw_chest(at: Vector2) -> void:
 	for part in CHEST_PARTS:
 		_icons.draw_rect(Rect2(at + part.position, part.size).grow(1.0), MARK_EDGE)
 	for part in CHEST_PARTS:
-		_icons.draw_rect(Rect2(at + part.position, part.size), HudStyle.GOLD)
+		_icons.draw_rect(Rect2(at + part.position, part.size), Ink.BONE)
 
 
 func _draw_target(at: Vector2) -> void:

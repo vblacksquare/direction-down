@@ -43,12 +43,12 @@ func _refresh() -> void:
 
 
 func _keys() -> void:
-	_status = add_text(tr("SETTINGS_KEYS_HINT"), Color(1.0, 1.0, 1.0, 0.6))
+	_status = add_text(tr("SETTINGS_KEYS_HINT"), UiTheme.TEXT_DIM)
 	for action in InputSetup.rebindable():
 		body.add_child(_key_row(action))
-	_header("SETTINGS_ABILITIES", 15)
+	_header("SETTINGS_ABILITIES", 20)
 	if AbilityBinds.order.is_empty():
-		add_text(tr("SETTINGS_NO_ABILITIES"), Color(1.0, 1.0, 1.0, 0.6))
+		add_text(tr("SETTINGS_NO_ABILITIES"), UiTheme.TEXT_DIM)
 	for action in AbilityBinds.actions():
 		body.add_child(_key_row(action))
 
@@ -151,7 +151,7 @@ func _reset() -> void:
 	_refresh()
 
 
-func _header(key: String, size: int = 18) -> void:
+func _header(key: String, size: int = 27) -> void:
 	var gap := Control.new()
 	gap.custom_minimum_size = Vector2(0, 10)
 	body.add_child(gap)

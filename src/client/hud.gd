@@ -2,7 +2,7 @@ class_name Hud
 extends CanvasLayer
 ## In-game HUD, built in code. All text goes through tr() keys.
 ##
-## Layout after Risk of Rain 2, look of smoked glass strips: currency and items top left, time and
+## Layout after Risk of Rain 2, look of torn slabs of ink (Ink): currency and items top left, time and
 ## difficulty top right with the minimap under them, team on the left, health bottom left, abilities bottom right.
 ## In combat (a hit taken, a shot, an ability) the calm parts dim, so health and abilities stand out.
 
@@ -16,7 +16,6 @@ const HIT_RANGE := 12.0
 var world: World
 var _gold_label: Label
 var _items_box: HBoxContainer
-var _items_strip: GlassPanel
 var _timer_label: Label
 var _difficulty_label: Label
 var _difficulty_bar: HudWidgets.DifficultyBar
@@ -27,7 +26,6 @@ var _team: Dictionary = {}
 var _hp_label: Label
 var _hp_max_label: Label
 var _barrier_label: Label
-var _barrier_row: HBoxContainer
 var _effects_label: RichTextLabel
 var _hp_bar: HudWidgets.VitalBar
 var _mana_bar: HudWidgets.ThinBar
@@ -38,15 +36,15 @@ var _movement: HBoxContainer
 ## ability id -> AbilitySlot, or MovementGauge for a movement skill
 var _slots: Dictionary = {}
 var _toasts: VBoxContainer
-var _pickup: GlassPanel
+var _pickup: InkPanel
 var _pickup_icon: Control
 var _pickup_name: Label
 var _pickup_text: Label
 var _pickup_tween: Tween
-var _hint: GlassPanel
+var _hint: InkPanel
 var _hint_label: Label
 var _center: Label
-var _center_band: GlassPanel
+var _center_band: InkPanel
 var _hit: HudWidgets.HitIndicator
 var _sheet: StatSheet
 var _run_over_left := 0.0
@@ -70,83 +68,74 @@ func _ready() -> void:
 	_hit.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 
 	# Top left: currency and the item strip.
-	_gold_label = HudStyle.label(28, 700, HudStyle.GOLD)
-	_pin(_gold_label, Control.PRESET_TOP_LEFT, Vector2(28, 14))
-	root.add_child(_gold_label)
-	_items_strip = GlassPanel.make(GlassPanel.Fade.RIGHT, 0.75, Vector4(8, 6, 60, 6))
-	_pin(_items_strip, Control.PRESET_TOP_LEFT, Vector2(20, 58))
-	root.add_child(_items_strip)
+	var gold := InkPanel.make(Vector4(28, 0, 44, 2), Vector2(0, 14), 1, Vector4(40, 0, 0, 0))
+	gold.custom_minimum_size = Vector2(190, 0)
+	_pin(gold, Control.PRESET_TOP_LEFT, Vector2(0, 16))
+	root.add_child(gold)
+	_gold_label = HudStyle.caption(30)
+	gold.add_child(_gold_label)
 	_items_box = HBoxContainer.new()
-	_items_box.add_theme_constant_override("separation", 4)
+	_items_box.add_theme_constant_override("separation", 5)
 	_items_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_items_strip.add_child(_items_box)
-	_items_strip.visible = false
+	_pin(_items_box, Control.PRESET_TOP_LEFT, Vector2(26, 66))
+	root.add_child(_items_box)
 
-	# Top right: run time and difficulty, the minimap glued under them, equally wide.
-	var right := VBoxContainer.new()
-	right.add_theme_constant_override("separation", 2)
-	right.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_pin(right, Control.PRESET_TOP_RIGHT, Vector2(-20, 18), Control.GROW_DIRECTION_BEGIN)
-	root.add_child(right)
-	var timer_strip := GlassPanel.make(GlassPanel.Fade.NONE, 0.7, Vector4(12, 6, 12, 10))
-	right.add_child(timer_strip)
-	var timer_box := VBoxContainer.new()
-	timer_box.add_theme_constant_override("separation", 2)
-	timer_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	timer_strip.add_child(timer_box)
-	_timer_label = HudStyle.label(34, 600)
-	_timer_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	timer_box.add_child(_timer_label)
-	_difficulty_label = HudStyle.caption(12)
-	_difficulty_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	timer_box.add_child(_difficulty_label)
+	# Top right: difficulty and run time, the minimap under them.
+	var timer_strip := InkPanel.make(Vector4(38, 0, 26, 2), Vector2(18, 0), 2, Vector4(0, 0, 40, 0))
+	_pin(timer_strip, Control.PRESET_TOP_RIGHT, Vector2(0, 16), Control.GROW_DIRECTION_BEGIN)
+	root.add_child(timer_strip)
+	var timer_row := HBoxContainer.new()
+	timer_row.add_theme_constant_override("separation", 18)
+	timer_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	timer_strip.add_child(timer_row)
+	var danger := VBoxContainer.new()
+	danger.alignment = BoxContainer.ALIGNMENT_CENTER
+	danger.add_theme_constant_override("separation", 0)
+	danger.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	timer_row.add_child(danger)
+	_difficulty_label = HudStyle.caption(18, HudStyle.DIM)
+	danger.add_child(_difficulty_label)
 	_difficulty_bar = HudWidgets.DifficultyBar.new()
-	_difficulty_bar.size_flags_horizontal = Control.SIZE_SHRINK_END
-	timer_box.add_child(_difficulty_bar)
+	danger.add_child(_difficulty_bar)
+	_timer_label = HudStyle.caption(48)
+	timer_row.add_child(_timer_label)
 	_minimap = Minimap.new()
-	right.add_child(_minimap)
-	_calm.assign([_gold_label, _items_strip, timer_strip])
+	_pin(_minimap, Control.PRESET_TOP_RIGHT, Vector2(-24, 92), Control.GROW_DIRECTION_BEGIN)
+	root.add_child(_minimap)
+	_calm.assign([gold, _items_box, timer_strip])
 
 	# Left: the other players.
 	_team_box = VBoxContainer.new()
 	_team_box.add_theme_constant_override("separation", 6)
 	_team_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_pin(_team_box, Control.PRESET_CENTER_LEFT, Vector2(20, -60))
+	_pin(_team_box, Control.PRESET_CENTER_LEFT, Vector2(0, -60))
 	root.add_child(_team_box)
 
 	# Bottom left: health, barrier, effects, mana.
-	var vitals := GlassPanel.make(GlassPanel.Fade.RIGHT, 0.78, Vector4(12, 8, 60, 10))
-	vitals.custom_minimum_size = Vector2(430, 0)
-	_pin(vitals, Control.PRESET_BOTTOM_LEFT, Vector2(20, -22), Control.GROW_DIRECTION_END, Control.GROW_DIRECTION_BEGIN)
+	var vitals := InkPanel.make(Vector4(28, 4, 64, 8), Vector2(0, 56), 3, Vector4(40, 0, 0, 0))
+	vitals.custom_minimum_size = Vector2(440, 0)
+	_pin(vitals, Control.PRESET_BOTTOM_LEFT, Vector2(0, -24), Control.GROW_DIRECTION_END, Control.GROW_DIRECTION_BEGIN)
 	root.add_child(vitals)
-	var vbox := VBoxContainer.new()
-	vbox.add_theme_constant_override("separation", 6)
-	vbox.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	vitals.add_child(vbox)
 	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", 6)
+	row.add_theme_constant_override("separation", 12)
 	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	vbox.add_child(row)
-	_hp_label = HudStyle.label(34, 700)
+	vitals.add_child(row)
+	_hp_label = HudStyle.caption(72)
 	row.add_child(_hp_label)
-	_hp_max_label = HudStyle.label(16, 400, HudStyle.DIM)
-	_hp_max_label.size_flags_vertical = Control.SIZE_SHRINK_END
-	row.add_child(_hp_max_label)
-	_barrier_row = HBoxContainer.new()
-	_barrier_row.add_theme_constant_override("separation", 4)
-	_barrier_row.size_flags_vertical = Control.SIZE_SHRINK_END
-	_barrier_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	row.add_child(_barrier_row)
-	var shield := TextureRect.new()
-	shield.texture = HudStyle.icon("core", "barrier")
-	shield.custom_minimum_size = Vector2(13, 13)
-	shield.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	shield.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	shield.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	shield.modulate = HudStyle.BARRIER
-	_barrier_row.add_child(shield)
-	_barrier_label = HudStyle.label(16, 600, HudStyle.BARRIER)
-	_barrier_row.add_child(_barrier_label)
+	var vbox := VBoxContainer.new()
+	vbox.alignment = BoxContainer.ALIGNMENT_CENTER
+	vbox.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	vbox.add_theme_constant_override("separation", 4)
+	vbox.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	row.add_child(vbox)
+	var facts := HBoxContainer.new()
+	facts.add_theme_constant_override("separation", 10)
+	facts.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	vbox.add_child(facts)
+	_hp_max_label = HudStyle.caption(18, HudStyle.DIM)
+	facts.add_child(_hp_max_label)
+	_barrier_label = HudStyle.caption(18, HudStyle.BARRIER)
+	facts.add_child(_barrier_label)
 	_effects_label = RichTextLabel.new()
 	_effects_label.bbcode_enabled = true
 	_effects_label.fit_content = true
@@ -154,23 +143,21 @@ func _ready() -> void:
 	_effects_label.autowrap_mode = TextServer.AUTOWRAP_OFF
 	_effects_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_effects_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_effects_label.size_flags_vertical = Control.SIZE_SHRINK_END
-	_effects_label.add_theme_font_override("normal_font", HudStyle.font(600))
-	_effects_label.add_theme_font_size_override("normal_font_size", 12)
-	_effects_label.add_theme_constant_override("shadow_offset_y", 1)
-	_effects_label.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.75))
-	row.add_child(_effects_label)
+	_effects_label.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	_effects_label.add_theme_font_override("normal_font", HudStyle.display())
+	_effects_label.add_theme_font_size_override("normal_font_size", 17)
+	facts.add_child(_effects_label)
 	_hp_bar = HudWidgets.VitalBar.new()
 	vbox.add_child(_hp_bar)
 	var mana_row := HBoxContainer.new()
 	mana_row.add_theme_constant_override("separation", 8)
 	mana_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	vbox.add_child(mana_row)
-	_mana_bar = HudWidgets.ThinBar.new(HudStyle.MANA, 4)
+	_mana_bar = HudWidgets.ThinBar.new(HudStyle.MANA, 9)
 	_mana_bar.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_mana_bar.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	mana_row.add_child(_mana_bar)
-	_mana_label = HudStyle.label(13, 600, HudStyle.MANA_TEXT)
+	_mana_label = HudStyle.caption(18, HudStyle.MANA)
 	mana_row.add_child(_mana_label)
 
 	# Bottom right: abilities.
@@ -188,7 +175,7 @@ func _ready() -> void:
 	root.add_child(_movement)
 
 	# Bottom centre, above: the item just picked up.
-	_pickup = GlassPanel.make(GlassPanel.Fade.BOTH, 0.62, Vector4(90, 8, 90, 8)).no_line()
+	_pickup = InkPanel.make(Vector4(34, 8, 42, 8), Vector2(14, 14), 4)
 	_pin(_pickup, Control.PRESET_CENTER_BOTTOM, Vector2(0, -128), Control.GROW_DIRECTION_BOTH, Control.GROW_DIRECTION_BEGIN)
 	root.add_child(_pickup)
 	var pick_row := HBoxContainer.new()
@@ -196,7 +183,7 @@ func _ready() -> void:
 	pick_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_pickup.add_child(pick_row)
 	_pickup_icon = Control.new()
-	_pickup_icon.custom_minimum_size = Vector2(34, 34)
+	_pickup_icon.custom_minimum_size = Vector2(36, 36)
 	_pickup_icon.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	_pickup_icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	pick_row.add_child(_pickup_icon)
@@ -204,9 +191,9 @@ func _ready() -> void:
 	pick_text.add_theme_constant_override("separation", 0)
 	pick_text.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	pick_row.add_child(pick_text)
-	_pickup_name = HudStyle.caption(17, Color.WHITE, 700)
+	_pickup_name = HudStyle.caption(21)
 	pick_text.add_child(_pickup_name)
-	_pickup_text = HudStyle.label(14, 400, Color(1, 1, 1, 0.78))
+	_pickup_text = HudStyle.label(15, 400, Color(Ink.BONE, 0.8))
 	pick_text.add_child(_pickup_text)
 	_pickup.visible = false
 
@@ -222,23 +209,22 @@ func _ready() -> void:
 	crosshair.draw.connect(func() -> void:
 		for d: Vector2 in [Vector2.UP, Vector2.DOWN, Vector2.LEFT, Vector2.RIGHT]:
 			crosshair.draw_line(d * 6.0, d * 13.0, Color(0, 0, 0, 0.5), 4.0)
-			crosshair.draw_line(d * 6.0, d * 13.0, Color.WHITE, 2.0)
-		crosshair.draw_rect(Rect2(-1, -1, 2, 2), Palette.PLAYER_NEON))
+			crosshair.draw_line(d * 6.0, d * 13.0, Ink.BONE, 2.0))
 	crosshair.set_anchors_preset(Control.PRESET_CENTER)
 	root.add_child(crosshair)
 
-	_hint = GlassPanel.make(GlassPanel.Fade.BOTH, 0.6, Vector4(60, 6, 60, 6)).no_line()
+	_hint = InkPanel.make(Vector4(26, 2, 26, 4), Vector2(10, 10), 5)
 	_pin(_hint, Control.PRESET_CENTER, Vector2(0, 44), Control.GROW_DIRECTION_BOTH)
 	root.add_child(_hint)
-	_hint_label = HudStyle.label(18, 600)
+	_hint_label = HudStyle.caption(21)
 	_hint.add_child(_hint_label)
 	_hint.visible = false
 
-	# Big messages (death, pause): a band of glass across the middle.
-	_center_band = GlassPanel.make(GlassPanel.Fade.BOTH, 0.55, Vector4(160, 14, 160, 16)).no_line()
+	# Big messages (death, pause): a slab of ink across the middle.
+	_center_band = InkPanel.make(Vector4(80, 12, 80, 16), Vector2(40, 40), 6)
 	_pin(_center_band, Control.PRESET_CENTER, Vector2(0, -110), Control.GROW_DIRECTION_BOTH, Control.GROW_DIRECTION_BOTH)
 	root.add_child(_center_band)
-	_center = HudStyle.caption(30, Color.WHITE, 700)
+	_center = HudStyle.caption(38)
 	_center.custom_minimum_size = Vector2(560, 0)
 	_center.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_center_band.add_child(_center)
@@ -267,9 +253,10 @@ func _process(delta: float) -> void:
 	var barrier: float = p.barrier[0] + p.barrier[1] + p.barrier[2]
 	_hp_bar.set_values(p.hp, max_hp, barrier, delta)
 	_hp_label.text = str(ceili(p.hp))
+	_hp_label.modulate = Ink.BLOOD if _hp_bar.is_low() else Color.WHITE
 	_hp_max_label.text = "/ %d" % roundi(max_hp)
-	_barrier_row.visible = barrier >= 1.0
-	_barrier_label.text = str(roundi(barrier))
+	_barrier_label.visible = barrier >= 1.0
+	_barrier_label.text = "+%d" % roundi(barrier)
 	var sheet := Input.is_action_pressed("stat_sheet")
 	if sheet and not _sheet.visible:
 		_sheet.refresh(p)
@@ -283,7 +270,7 @@ func _process(delta: float) -> void:
 	var chest := world.nearest_closed_chest(p.position, 2.5)
 	_hint.visible = not chest.is_empty() and p.alive
 	if _hint.visible:
-		_hint_label.text = tr("HUD_OPEN_CHEST") % World.chest_cost(chest.tier, world.difficulty)
+		_hint_label.text = (tr("HUD_OPEN_CHEST") % World.chest_cost(chest.tier, world.difficulty)).to_upper()
 	if world.run_over and not world.paused:
 		_run_over_left = maxf(_run_over_left - delta, 0.0)
 	if world.paused:
@@ -298,6 +285,7 @@ func _process(delta: float) -> void:
 		_center.text = tr("HUD_YOU_DIED")
 	elif _center.text != "":
 		_center.text = ""
+	_center.text = _center.text.to_upper()
 	_center_band.visible = _center.text != ""
 
 
@@ -342,7 +330,6 @@ func refresh_items() -> void:
 	var shown := Content.visible_items(p.items)
 	for item_id: String in shown:
 		_items_box.add_child(HudWidgets.ItemIcon.new(Content.items[item_id], shown[item_id]))
-	_items_strip.visible = not shown.is_empty()
 	_refresh_abilities(p)
 	if _sheet.visible:
 		_sheet.refresh(p)
@@ -409,31 +396,21 @@ func _update_effects(p: Player) -> void:
 		_effects_label.text = text
 
 
-## The other players: name, a thin health line; grey when dead.
+## The other players: name and a health stroke; dim when dead.
 func _update_team() -> void:
 	for peer: int in world.players:
 		var p: Player = world.players[peer]
 		if p == world.local_player:
 			continue
 		if not _team.has(peer):
-			# A neon edge on the left, then the glass with the name and health.
-			var row := HBoxContainer.new()
-			row.add_theme_constant_override("separation", 0)
-			row.mouse_filter = Control.MOUSE_FILTER_IGNORE
-			var edge := ColorRect.new()
-			edge.color = Palette.PLAYER_NEON
-			edge.custom_minimum_size = Vector2(2, 0)
-			edge.mouse_filter = Control.MOUSE_FILTER_IGNORE
-			row.add_child(edge)
-			var strip := GlassPanel.make(GlassPanel.Fade.RIGHT, 0.6, Vector4(10, 6, 40, 8)).no_line()
-			row.add_child(strip)
+			var row := InkPanel.make(Vector4(26, 0, 30, 8), Vector2(0, 8), peer % 7, Vector4(40, 0, 0, 0))
 			var box := VBoxContainer.new()
-			box.add_theme_constant_override("separation", 5)
+			box.add_theme_constant_override("separation", 0)
 			box.mouse_filter = Control.MOUSE_FILTER_IGNORE
-			strip.add_child(box)
-			var name_label := HudStyle.caption(13, Color.WHITE)
+			row.add_child(box)
+			var name_label := HudStyle.caption(20)
 			box.add_child(name_label)
-			var bar := HudWidgets.ThinBar.new(HudStyle.HP, 3)
+			var bar := HudWidgets.ThinBar.new(HudStyle.HP, 7)
 			bar.custom_minimum_size.x = 120
 			bar.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 			box.add_child(bar)
@@ -441,7 +418,9 @@ func _update_team() -> void:
 			_team[peer] = {"strip": row, "name": name_label, "bar": bar}
 		var t: Dictionary = _team[peer]
 		(t.name as Label).text = p.player_name.to_upper()
-		(t.bar as HudWidgets.ThinBar).set_ratio(p.hp / maxf(p.stats.get("max_health", 100.0), 1.0) if p.alive else 0.0)
+		var share: float = p.hp / maxf(p.stats.get("max_health", 100.0), 1.0) if p.alive else 0.0
+		(t.bar as HudWidgets.ThinBar).set_ratio(share)
+		(t.bar as HudWidgets.ThinBar).set_color(Ink.BLOOD if share < HudStyle.LOW_HP else HudStyle.HP)
 		(t.strip as Control).modulate.a = 1.0 if p.alive else 0.45
 	for peer: int in _team.keys():
 		if not world.players.has(peer):
@@ -449,9 +428,9 @@ func _update_team() -> void:
 			_team.erase(peer)
 
 
-func toast(text: String, color: Color = Color.WHITE) -> void:
-	var label := HudStyle.label(20, 600, color)
-	label.text = text
+func toast(text: String, color: Color = Ink.BONE) -> void:
+	var label := HudStyle.caption(24, color)
+	label.text = text.to_upper()
 	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_toasts.add_child(label)
 	var tw := label.create_tween()

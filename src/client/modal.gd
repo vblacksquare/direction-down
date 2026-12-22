@@ -1,6 +1,6 @@
 class_name Modal
 extends Control
-## Full-screen page over the menu: a title, a scrolling body and a row of buttons.
+## Full-screen page over the menu, on a slab of ink from top to bottom: a title, a scrolling body and a row of buttons.
 
 const WIDTH := 760.0
 
@@ -10,10 +10,21 @@ var buttons: HBoxContainer
 
 func build(title_key: String) -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	# Smoked glass over whatever is behind: the game in a run, the main menu otherwise.
-	var bg := UiTheme.backdrop(0.72)
+	var bg := UiTheme.backdrop(0.86)
 	add_child(bg)
 	bg.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	var slab := InkPanel.make(Vector4.ZERO, Vector2(60, 60), 21, Vector4(0, 30, 0, 30))
+	slab.rough = 5.0
+	add_child(slab)
+	slab.set_anchors_preset(Control.PRESET_VCENTER_WIDE)
+	slab.anchor_top = 0.0
+	slab.anchor_bottom = 1.0
+	slab.anchor_left = 0.5
+	slab.anchor_right = 0.5
+	slab.offset_left = -WIDTH * 0.5 - 110.0
+	slab.offset_right = WIDTH * 0.5 + 110.0
+	slab.offset_top = 0.0
+	slab.offset_bottom = 0.0
 	var margin := MarginContainer.new()
 	for side in ["left", "top", "right", "bottom"]:
 		margin.add_theme_constant_override("margin_" + side, 32)
@@ -25,7 +36,7 @@ func build(title_key: String) -> void:
 	column.add_theme_constant_override("separation", 12)
 	margin.add_child(column)
 
-	column.add_child(UiTheme.heading(tr(title_key), 30))
+	column.add_child(UiTheme.heading(tr(title_key), 46))
 	column.add_child(UiTheme.rule())
 
 	var scroll := ScrollContainer.new()
@@ -55,7 +66,7 @@ func add_text(text: String, color: Color = Color.WHITE) -> Label:
 
 func add_button(key: String, action: Callable) -> Button:
 	var b := Button.new()
-	b.text = tr(key)
+	b.text = tr(key).to_upper()
 	b.custom_minimum_size = Vector2(180, 42)
 	b.pressed.connect(action)
 	buttons.add_child(b)
