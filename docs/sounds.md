@@ -3,26 +3,41 @@
 Every sound of the base game (`mods/core`): what it is, when it plays and how it is made. Mood: dark sci-fi,
 the players are the invaders; references are Perturbator / Carpenter Brut, DOOM 2016 and Ruiner.
 
-All effects are synthesized by `tools/sounds/make_sounds.py`: no samples, no downloads, the same files on
-every run. **They were made without anybody listening**: only measured. Judge them by ear and change the
-recipes.
+Effects are made by `tools/sounds/make_sounds.py`, the same files on every run, in two ways:
+
+- **From recordings** (`tools/sounds/recorded.py`): weapons, hits, enemies, the boss, status effects, breaking
+  things, footsteps. Real blows, bones, stone, fire and guns, with a little synthesis for weight.
+- **Synthesized** (`tools/sounds/make_sounds.py`): everything with a note in it (pickups, HUD, menus), the
+  loops and the ambience.
+
+`hit`, `hit_crit`, `kill`, `spear_swing`, `bolt_cast` and `spider_death` were chosen by ear out of three
+versions each; keep them. The others follow them but were only measured: judge them by ear.
+
+## The recordings
+
+They come from the Sonniss GDC 2024 bundle (https://sonniss.com/gameaudiogdc, about 28 GB unpacked) and are
+**not in the repository**: the licence allows edited sounds inside a game, but not passing them on as sounds.
+Think of that before making the repository public, too. To rebuild a recorded sound, unpack the bundle into
+folders named `Sonniss…` in `~/Downloads`, or set `DD_SOUND_LIBRARY` to the folder that holds them; ffmpeg is
+needed too. Without them `make_sounds.py` makes only the synthesized sounds and leaves the rest alone.
 
 ## Changing a sound
 
-1. Edit its recipe in `tools/sounds/make_sounds.py`: the function has the sound's name. The building blocks
+1. Edit its recipe in `recorded.py` or `make_sounds.py`: the function has the sound's name. The building blocks
    (thumps, struck metal, bubbles, crackle, throats, rooms) are in `tools/sounds/synth.py`.
 2. `uv run tools/sounds/make_sounds.py hit` makes only that sound again.
 3. `uv run tools/sounds/measure.py` shows its loudness and balance and fails on clipping or a clicking loop.
 4. If the loudness moved, correct its `volume_db` in `mods/core/main.gd` (see Mix).
 
-A recorded sound works as well: put the file in its place and note its source in
+A finished file works as well: put it in its place and note its source in
 `mods/core/sounds/LICENSES.md`, but take the recipe out, or the next run overwrites the file.
 
 How they are built:
 
-- A blow is a click (the first millisecond), a body (what was struck), a thump (its weight) and a tail (the
+- A recorded blow is cut exactly on its transient, pitched, shortened and layered with one to three others.
+- A synthesized blow is a click (the first millisecond), a body (what was struck), a thump (its weight) and a tail (the
   place). The bass is trimmed and the detail lifted at the end, so small speakers get the blow too.
-- Sounds with a note in them (pickups, crits, kills, UI) are in E minor, like the music, and are registered
+- Sounds with a note in them (pickups, UI) are in E minor, like the music, and are registered
   with `pitch_random` 0 to stay in tune. Everything else varies in pitch.
 - What repeats often has more variants: `step` 8, `hit` 6, `pistol_shot` and `spider_death` 5.
 
@@ -48,11 +63,11 @@ up), one on `Music` that listens to `SFX` (the music steps back under loud blows
 
 | Id | When | Sounds like | Files |
 |---|---|---|---|
-| `pistol_shot` | the pistol | a punchy energy shot | 5 |
+| `pistol_shot` | the pistol | a revolver with an energy pulse in it | 5 |
 | `knife_swing` | the arm knives | a fast whoosh with a steel edge | 4 |
 | `spear_swing` | the spear's wind-up and throw (`spear_throw`) | a long heavy whoosh, loudest at 0.235 s | 4 |
-| `spear_hit` | the thrown spear sticks, in an enemy or the ground (`hit_sound` of the `spear` projectile) | a deep crunch with steel in it | 4 |
-| `bolt_cast` | the ghost hand | a crack of liquid lightning and a chord that hangs in the air | 4 |
+| `spear_hit` | the thrown spear sticks, in an enemy or the ground (`hit_sound` of the `spear` projectile) | an axe in flesh, stone and ringing iron | 4 |
+| `bolt_cast` | the ghost hand | a laser and a zap, a breath of glass and voices | 4 |
 | `dash` | the strafe | a push, and a take-off 0.12 s in | 3 |
 | `slide` | while sliding on the ground (`PlayerSounds`) | a wet ghostly rush | loop |
 | `ability_denied` | a press with no mana or no charge | two dry low blips | 1 |
@@ -63,10 +78,10 @@ up), one on `Music` that listens to `SFX` (the music steps back under loud blows
 
 | Id | When | Sounds like | Files |
 |---|---|---|---|
-| `hit` | the player's attack hits an enemy | a short knock on a shell | 6 |
-| `hit_crit` | the same, a crit | a heavier crack and a bright ring on E | 4 |
-| `kill` | the player's kill (also by fire) | two quiet ghostly notes up | 2 |
-| `hurt` | the player takes damage | a thud and armour plates | 4 |
+| `hit` | the player's attack hits an enemy | an axe blow in flesh, a crunch of bone | 6 |
+| `hit_crit` | the same, a crit | the same, heavier, with ringing iron | 4 |
+| `kill` | the player's kill (also by fire) | a wet splatter and a heavy drop | 3 |
+| `hurt` | the player takes damage | a punch and armour plates | 4 |
 | `low_health` | health under 25% | a heartbeat | loop |
 | `barrier_gain`, `barrier_hit`, `barrier_break` | the barrier grows, shrinks, is gone | glass and energy | 1, 3, 1 |
 | `player_died`, `player_revived` | the player dies; anybody comes back | a fall and a power-down; a rising chord | 1 each |
@@ -93,7 +108,7 @@ Positional, with few voices each: with 300 enemies only the nearest few sound at
 
 | Id | When | Sounds like | Files |
 |---|---|---|---|
-| `spider_attack`, `spider_death` | the bite; the death | two fangs and a hiss; a shell cracks, a screech | 4, 5 |
+| `spider_attack`, `spider_death` | the bite; the death | two fangs and a hiss; a shell snaps, a wet drop, a squeal | 4, 5 |
 | `golem_throw`, `golem_death` | the throw; the death | a heave from a stone throat; he comes apart stone by stone | 3, 3 |
 | `boulder_impact` | his boulder lands | a heavy burst of rock | 4 |
 | `wisp_shot`, `wisp_death` | the shot; the death | fire spitting; it is sucked in, bursts and wails | 4, 3 |
