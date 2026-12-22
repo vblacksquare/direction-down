@@ -1658,7 +1658,7 @@ func _process(delta: float) -> void:
 			Sfx.play("countdown_tick")
 	# The fog thickens as the local player gets further past the border of the map.
 	if not is_server and local_player:
-		level.update_local(view_player().position, delta)
+		level.update_local(view_player().position, delta, run_time)
 	if not is_server and not is_bot:
 		EffectLoad.follow(self, delta)
 	if not is_server and Hooks.has_handlers("client.tick"):

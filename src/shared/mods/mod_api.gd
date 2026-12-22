@@ -198,6 +198,19 @@ func planet(d: Dictionary) -> PlanetDef:
 	return def
 
 
+## A kind of weather (WeatherDef). Belongs in a both-side mod; which one comes is worked out from the level's seed.
+func weather(d: Dictionary) -> WeatherDef:
+	var def := WeatherDef.new(d, mod.id)
+	_check_fields("weather", def, d)
+	_check_values("weather %s: air" % def.id, def.air, LevelAtmosphere.DEFAULTS.keys())
+	_check_values("weather %s: fall" % def.id, d.get("fall", {}), WeatherDef.FALL.keys())
+	for key: String in def.air:
+		if LevelAtmosphere.DEFAULTS.has(key) and not WeatherDef.fits(key, def.air[key]):
+			Mods.report("%s: weather %s: air: %s cannot be multiplied by that" % [mod.id, def.id, key])
+	Content.register_weather(def)
+	return def
+
+
 func _check_values(what: String, d: Dictionary, known: Array) -> void:
 	for key: Variant in d:
 		if str(key) not in known:

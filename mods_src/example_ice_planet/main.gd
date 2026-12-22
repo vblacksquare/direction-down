@@ -14,7 +14,7 @@ func _mod_init() -> void:
 		"sky_zenith": Color(0.12, 0.16, 0.3), "sky_horizon": Color(0.7, 0.5, 0.5), "cloud_cover": 0.2,
 		"fog_color": Color(0.62, 0.55, 0.6), "fog_end": 1200.0, "saturation": 0.8, "planet_radius": 0.0,
 		"rock_color": ICE,
-	}})
+	}, "weather": {"clear": 1.0}})
 	api.mode({"id": "ice", "planet": "ice"})
 
 

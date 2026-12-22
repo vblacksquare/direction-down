@@ -3,7 +3,7 @@
 	"name": "Example: Ice Planet",
 	"version": "1.0.0",
 	"author": "Direction Down",
-	"api": "1.3",
+	"api": "1.4",
 	"side": "both",
 	"entry": "main.gd",
 	"languages": ["ru"]

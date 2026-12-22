@@ -1,0 +1,111 @@
+class_name WeatherClock
+extends RefCounted
+## When which weather comes on a level, and where its lightning strikes. It follows from the level's seed and the time of
+## the run alone, so the server and every client, also one that joins late, have the same weather and nothing is sent.
+
+## Seconds one weather takes to turn into the next.
+const CHANGE := 14.0
+## No weather at all: what a level has when no mod registers any.
+const NONE := ""
+## Lightning strikes this far (metres) from the middle of the map.
+const STRIKE_NEAR := 130.0
+const STRIKE_FAR := 900.0
+
+var _seed := 0
+var _info: Dictionary = {}
+var _rng := RandomNumberGenerator.new()
+## The spell of weather the clock stands in, and the one before it: {"n", "weather", "from", "to"}.
+var _now: Dictionary = {}
+var _before: Dictionary = {}
+
+
+## info: of the level (Stages.info).
+func _init(p_seed: int, info: Dictionary = {}) -> void:
+	_seed = p_seed
+	_info = info
+
+
+## The weather at `time` seconds of the run: {"weather": id, "before": id, "blend": 0..1 of the way from `before`,
+## "from", "to": when this spell began and ends, "n": how many came before it}.
+func at(time: float) -> Dictionary:
+	time = maxf(time, 0.0)
+	if _now.is_empty() or time < _now.from:
+		_rng.seed = hash([_seed, "weather"])
+		_before = {}
+		_now = _next({}, 0.0)
+	while time >= _now.to:
+		_before = _now
+		_now = _next(_now, _now.to)
+	var first := _before.is_empty()
+	return {"weather": _now.weather, "before": _now.weather if first else _before.weather,
+		"blend": 1.0 if first else smoothstep(0.0, CHANGE, time - _now.from), "from": _now.from, "to": _now.to, "n": _now.n}
+
+
+## The strokes of lightning later than `after` and up to `until`: [{"time", "position" (the ground under it), "seed"}].
+func strikes(after: float, until: float) -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	var spell := at(until)
+	var def: WeatherDef = Content.weathers.get(spell.weather)
+	if def == null or def.lightning <= 0.0:
+		return out
+	# One in every slot of `lightning` seconds, somewhere in it.
+	var slot: float = def.lightning
+	for k in range(maxi(floori((after - spell.from) / slot), 0), floori((until - spell.from) / slot) + 1):
+		var r := RandomNumberGenerator.new()
+		r.seed = hash([_seed, "lightning", spell.n, k])
+		var time: float = spell.from + (k + r.randf()) * slot
+		if time <= after or time > until or time < spell.from + CHANGE * 0.6 or time > spell.to:
+			continue
+		var way := r.randf() * TAU
+		var far := lerpf(STRIKE_NEAR, STRIKE_FAR, r.randf() ** 1.5)
+		out.append({"time": time, "position": Vector3(cos(way) * far, 0.0, sin(way) * far), "seed": r.randi()})
+	return out
+
+
+## The chances of every weather on a planet: id -> weight.
+static func chances(planet: PlanetDef) -> Dictionary:
+	var out := {}
+	for def: WeatherDef in Content.weathers.values():
+		out[def.id] = def.weight
+	if planet and not planet.weather.is_empty():
+		for id: String in out:
+			out[id] = float(planet.weather.get(id, 0.0))
+	return out
+
+
+func _next(last: Dictionary, from: float) -> Dictionary:
+	var n := int(last.get("n", -1)) + 1
+	var planet: PlanetDef = Content.planets.get(_info.get("planet", ""))
+	var odds := chances(planet)
+	# Not the same one twice running, if there is another.
+	var others := odds.duplicate()
+	others.erase(last.get("weather", NONE))
+	var picked := _pick(others)
+	if picked == NONE:
+		picked = _pick(odds)
+	var def: WeatherDef = Content.weathers.get(picked)
+	var seconds := _rng.randf_range(def.min_time, def.max_time) if def else 600.0
+	var ctx := {"seed": _seed, "stage": _info.get("stage", 0), "planet": _info.get("planet", ""), "data": _info.get("data", {}),
+		"n": n, "time": from, "before": last.get("weather", NONE), "weather": picked, "seconds": seconds}
+	Hooks.emit("weather.choose", ctx)
+	# Test switch (--weather=ID): this one all the time.
+	if Net.has_arg("weather"):
+		ctx.weather = Net.arg("weather")
+	if not Content.weathers.has(ctx.weather):
+		ctx.weather = picked
+	return {"n": n, "weather": ctx.weather, "from": from, "to": from + maxf(float(ctx.seconds), CHANGE * 2.0)}
+
+
+func _pick(odds: Dictionary) -> String:
+	var ids := odds.keys()
+	ids.sort()  # the same whatever order the mods came in
+	var total := 0.0
+	for id: String in ids:
+		total += maxf(odds[id], 0.0)
+	var roll := _rng.randf() * total
+	for id: String in ids:
+		var w := maxf(odds[id], 0.0)
+		if w > 0.0 and roll < w:
+			return id
+		roll -= w
+	return NONE
