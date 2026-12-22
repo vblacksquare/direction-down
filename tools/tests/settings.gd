@@ -89,10 +89,10 @@ func _check_rebinding() -> void:
 
 
 func _check_abilities() -> void:
-	_check("a weapon takes the button its definition asks for", AbilityBinds.key_text("spear_thrust"), "ЛКМ")
+	_check("a weapon takes the button its definition asks for", AbilityBinds.key_text("spear_throw"), "ЛКМ")
 	_check("... even one another weapon has", AbilityBinds.key_text("pistol_shot"), "ЛКМ")
 	AbilityBinds.order.clear()
-	for id in ["spear_thrust", "pistol_shot"]:
+	for id in ["spear_throw", "pistol_shot"]:
 		InputMap.erase_action(AbilityBinds.action(id))
 		Settings.bindings.erase(AbilityBinds.action(id))
 	# The dash asks for Q; with jump on Q it gets a default key instead.

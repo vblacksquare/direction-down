@@ -327,6 +327,88 @@ static func set_leg_surge(hero: Node, surge: float) -> void:
 				leg.set_shader_parameter("surge", clampf(surge, 0.0, 1.0))
 
 
+## The hero's polearm by itself, to be drawn away from the body: the triangles of the skinned model that hang on
+## the "polearm" bone, in that bone's space (the shaft along Y toward the blade). hero is what player() returned,
+## or a parent of it. Null when there is none.
+static func polearm(hero: Node) -> Node3D:
+	for mi: MeshInstance3D in hero.find_children("*", "MeshInstance3D", true, false):
+		if mi.skin == null or mi.mesh == null:
+			continue
+		var sk := mi.get_node_or_null(mi.skeleton) as Skeleton3D
+		var bind := -1
+		for i in mi.skin.get_bind_count():
+			var bone := String(mi.skin.get_bind_name(i))
+			if bone == "" and sk and mi.skin.get_bind_bone(i) >= 0:
+				bone = sk.get_bone_name(mi.skin.get_bind_bone(i))
+			if bone == "polearm":
+				bind = i
+		if bind < 0:
+			continue
+		if not mi.mesh.has_meta("polearm"):
+			mi.mesh.set_meta("polearm", _part_on(mi, bind))
+		var part: ArrayMesh = mi.mesh.get_meta("polearm")
+		if part.get_surface_count() == 0:
+			continue
+		var own := MeshInstance3D.new()
+		own.mesh = part
+		own.transform = mi.skin.get_bind_pose(bind)  # the vertices stay in the model's space
+		var root := Node3D.new()
+		root.add_child(own)
+		return root
+	return null
+
+
+## The triangles of a skinned mesh that go with one bind of its skin, unskinned, with the materials shown now. The
+## ghost hand that rides the polearm is left out.
+static func _part_on(mi: MeshInstance3D, bind: int) -> ArrayMesh:
+	var out := ArrayMesh.new()
+	for s in mi.mesh.get_surface_count():
+		var mat := mi.get_active_material(s)
+		var arrays := mi.mesh.surface_get_arrays(s)
+		if arrays.is_empty() or arrays[Mesh.ARRAY_BONES] == null or (mat and mat.resource_name == "ghost_hand"):
+			continue
+		var count: int = arrays[Mesh.ARRAY_VERTEX].size()
+		var bones: PackedInt32Array = arrays[Mesh.ARRAY_BONES]
+		var weights: PackedFloat32Array = arrays[Mesh.ARRAY_WEIGHTS]
+		var per := bones.size() / count
+		var place := PackedInt32Array()  # old vertex -> new, -1: not on the bone
+		place.resize(count)
+		var kept := PackedInt32Array()
+		for v in count:
+			place[v] = -1
+			for j in range(v * per, (v + 1) * per):
+				if bones[j] == bind and weights[j] > 0.5:
+					place[v] = kept.size()
+					kept.append(v)
+					break
+		if kept.is_empty():
+			continue
+		var index := PackedInt32Array()
+		var old: PackedInt32Array = arrays[Mesh.ARRAY_INDEX]
+		for t in range(0, old.size(), 3):
+			if place[old[t]] >= 0 and place[old[t + 1]] >= 0 and place[old[t + 2]] >= 0:
+				index.append_array([place[old[t]], place[old[t + 1]], place[old[t + 2]]])
+		var part: Array = []
+		part.resize(Mesh.ARRAY_MAX)
+		for kind in Mesh.ARRAY_MAX:
+			if arrays[kind] == null or kind in [Mesh.ARRAY_BONES, Mesh.ARRAY_WEIGHTS, Mesh.ARRAY_INDEX]:
+				continue
+			var stride: int = arrays[kind].size() / count
+			var data: Variant = arrays[kind].duplicate()
+			data.resize(kept.size() * stride)
+			for v in kept.size():
+				for j in stride:
+					data[v * stride + j] = arrays[kind][kept[v] * stride + j]
+			part[kind] = data
+		part[Mesh.ARRAY_INDEX] = index
+		var custom := 0
+		for i in 4:
+			custom |= mi.mesh.surface_get_format(s) & (Mesh.ARRAY_FORMAT_CUSTOM_MASK << (Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT + i * Mesh.ARRAY_FORMAT_CUSTOM_BITS))
+		out.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, part, [], {}, custom)
+		out.surface_set_material(out.get_surface_count() - 1, mat)
+	return out
+
+
 ## The hero's AnimationPlayer, or null.
 static func animation_player(hero: Node) -> AnimationPlayer:
 	var found := hero.find_children("*", "AnimationPlayer", true, false)

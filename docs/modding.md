@@ -295,7 +295,8 @@ api.projectile({"id": "acid", "speed": 15.0, "gravity": 14.0, "radius": 0.25, "l
 
 Fields: `speed` (m/s), `gravity` (0 = straight; above 0 the shooter lobs it), `radius`, `life` (s),
 `damage_type`, `effect` / `effect_stacks` / `effect_duration` (applied on hit), `splash_radius`
-(> 0: bursts on landing and hurts everyone in range), `color`, `hit_sound` (played where it hits).
+(> 0: bursts on landing and hurts everyone in range), `color`, `hit_sound` (played where it hits),
+`stick_time` / `return_speed` (thrown weapons only, see [Characters](#characters)).
 
 An enemy with `"projectile": "<id>"` becomes ranged: it keeps `preferred_range` from its target, circles it, and
 fires when the target is within `attack_range` and in sight; `damage` is the projectile's damage. With an
@@ -410,6 +411,8 @@ func _use_leap(world: World, caster: Dictionary, _stacks: int) -> void:
 | `hold` | Held down, it goes off again whenever it is ready (weapons); otherwise once per press |
 | `attack` | A weapon attack: attack speed shortens its cooldown |
 | `swing` | A blow made with the whole body: refused during a dash or slide |
+| `thrown` | The weapon leaves the hand: the charge comes back with the weapon, not after `cooldown`, which only the descriptions show then. `use` has to launch it (`world.thrown`) |
+| `armed` | Refused while the player's thrown weapon is away. Default: the same as `attack` |
 | `bind` | Default key: `"mouse_left"`, `"mouse_right"`, `"mouse_middle"` or a key name (`"Q"`) |
 | `reach` | Metres it reaches; 0 = not aimed. The test bot uses it |
 | `movement` | A movement skill (the strafe): the HUD shows it on its own at the bottom centre, with a bar per charge, apart from the ability bar |
@@ -572,8 +575,8 @@ api.item({"id": "axe", "ability": "axe_swing", "chest_allowed": false, "enemy_al
 api.character({"id": "berserker", "items": {"axe": 1, "armor_plate": 2}})
 ```
 
-A weapon swung with the hero's polearm combo gets its weight from three calls (the spear in `mods/core/main.gd`
-is the full example):
+A weapon swung with the hero's combo gets its weight from three calls (the knives in `mods/core/main.gd` are the
+full example):
 
 - `predict`: `PlayerMotor.next_blow(motor, 3)` counts the blows, always on to the next; `motor["combo"]` is 0, 1 or 2.
   Give the ability `"swing": true` too, so that it waits for a dash or slide to end.
@@ -582,10 +585,22 @@ is the full example):
 - `use`: deal the damage in `world.after(SwingLayer.hit_delay(step, cooldown, p.attack_speed()), ...)`, the moment
   the blade is seen to land, not at the click. `world.enemies.knock(slot, push)` shoves an enemy (m/s).
 
+A thrown weapon (the spear in `mods/core/main.gd` is the full example) is an ability with `"thrown": true` and a
+projectile. It goes through whatever it kills and sticks in the first body that survives it, or in the ground or a
+wall. It stays there for the projectile's `stick_time` and flies back at `return_speed`, so a far throw leaves the
+player unarmed for longer; attack speed shortens both. Until it is back, abilities with `armed` are refused.
+
+- `play`: `p.play_throw()` throws the hero's polearm with the left hand, in one of five ways at random
+  (`ThrowLayer.THROWS`; `p.play_cast()` has five too, `CastLayer.CASTS`). On the owning client also call
+  `p.world.fx_throw(p, "projectile_id")` after `ThrowLayer.RELEASE` seconds; the others get the server's event.
+- `use`: `world.after(ThrowLayer.RELEASE, ...)`, then
+  `world.thrown.launch(player, "ability_id", "projectile_id", on_hit)`. `on_hit(body, dir)` deals the damage and
+  returns what `Combat.deal` returned. Every use has to launch: the charge comes back only with the weapon.
+
 Texts: `CHARACTER_<ID>_NAME`, `CHARACTER_<ID>_DESC`. The character selection shows them with the starting items
 (hidden ones left out). Optional `color` on the character tints its card, pedestal and backlight there; `preview`
 on an ability says what its "show" button makes the hero do: `"attack"` (the default for an attack), `"heavy"`,
-`"cast"` or `""` (no button).
+`"throw"`, `"cast"` or `""` (no button).
 
 ## Map objects
 

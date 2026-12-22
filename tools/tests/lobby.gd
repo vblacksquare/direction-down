@@ -216,6 +216,8 @@ func _attack(p: Player, item: String) -> void:
 	var def: AbilityDef = Content.abilities[Content.items[item].ability]
 	def.use.call(_world, {"kind": "player", "id": p.peer_id}, 1)
 	_world._run_delayed(5.0)
+	for i in 10:
+		_world.thrown.step(1.0 / 30.0)
 
 
 func _fireball(p: Player) -> void:

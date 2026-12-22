@@ -189,7 +189,7 @@ func _fade(sk: Skeleton3D, linear_all: float, w_body: float) -> void:
 		var hand := from_hand.interpolate_with(to_hand, s)
 		var hint_from := _hint_of(_src, arm)
 		var hint: Vector3 = (chest.basis * hint_from).lerp(chest.basis * (hints_to[side] as Vector3), w)
-		_reach(sk, arm, hand, hint)
+		reach(sk, arm, hand, hint)
 		# At the very start and end the animation's own bones take over, so a hair of difference is hidden.
 		for key in ["up", "fore", "hand"]:
 			var b: int = arm[key]
@@ -228,7 +228,7 @@ func _hint_of(src: Dictionary, arm: Dictionary) -> Vector3:
 
 ## The arm reaching a hand (global pose) with its elbow toward hint: two-bone IK, the forearm taking half
 ## of the hand's twist so the wrist does not wring (the same as hero_anim.Poser).
-func _reach(sk: Skeleton3D, arm: Dictionary, hand: Transform3D, hint: Vector3) -> void:
+static func reach(sk: Skeleton3D, arm: Dictionary, hand: Transform3D, hint: Vector3) -> void:
 	var up_b: int = arm["up"]
 	var fore_b: int = arm["fore"]
 	var hand_b: int = arm["hand"]
@@ -247,8 +247,8 @@ func _reach(sk: Skeleton3D, arm: Dictionary, hand: Transform3D, hint: Vector3) -
 	var elbow := s + n * x + p * y
 	var wrist := s + n * dist
 	var hinge := p.cross(n).normalized()
-	var rot_up := _limb(sk, up_b, fore_b, elbow - s, hinge)
-	var rot_fore := _limb(sk, fore_b, hand_b, wrist - elbow, hinge)
+	var rot_up := limb(sk, up_b, fore_b, elbow - s, hinge)
+	var rot_fore := limb(sk, fore_b, hand_b, wrist - elbow, hinge)
 	var hand_rot := hand.basis.orthonormalized()
 	var neutral := rot_fore * sk.get_bone_global_rest(fore_b).basis.inverse() * sk.get_bone_global_rest(hand_b).basis
 	var diff := (hand_rot * neutral.inverse()).get_rotation_quaternion()
@@ -262,7 +262,7 @@ func _reach(sk: Skeleton3D, arm: Dictionary, hand: Transform3D, hint: Vector3) -
 
 
 ## The world turn of a limb bone that points along direction and bends about hinge.
-func _limb(sk: Skeleton3D, bone: int, child: int, direction: Vector3, hinge: Vector3) -> Basis:
+static func limb(sk: Skeleton3D, bone: int, child: int, direction: Vector3, hinge: Vector3) -> Basis:
 	var rest_dir := sk.get_bone_global_rest(child).origin - sk.get_bone_global_rest(bone).origin
 	var rest_hinge := REST_POLE.cross(rest_dir).normalized()
 	var turn := _basis_of(hinge, direction) * _basis_of(rest_hinge, rest_dir).transposed()
@@ -270,7 +270,7 @@ func _limb(sk: Skeleton3D, bone: int, child: int, direction: Vector3, hinge: Vec
 
 
 ## A rotation whose second axis is y and whose first is as close to x as that allows.
-func _basis_of(x: Vector3, y: Vector3) -> Basis:
+static func _basis_of(x: Vector3, y: Vector3) -> Basis:
 	var yn := y.normalized()
 	var xn := (x - yn * x.dot(yn)).normalized()
 	return Basis(xn, yn, xn.cross(yn))

@@ -42,6 +42,8 @@ var enemies: EnemyWorld
 ## Server: rewinds enemies for players' hit checks.
 var lag_comp: LagCompensation
 var projectiles: ProjectileWorld
+## Server: the weapons players have thrown.
+var thrown: ThrownWeapons
 var director: Director
 ## Server: the boss point and the fight (BossFight); enemies' telegraphed attacks.
 var boss_fight: BossFight
@@ -51,6 +53,7 @@ var barrier_pulse: BarrierPulse
 var boss_view: BossView
 var enemy_view: EnemyView
 var projectile_view: ProjectileView
+var thrown_view: ThrownView
 var hud: Hud
 ## Chests, barrels and other map objects, and dropped items.
 var objects: MapObjects
@@ -173,6 +176,7 @@ func setup_server(p_seed: int) -> void:
 	enemies = EnemyWorld.new(self)
 	lag_comp = LagCompensation.new(self)
 	projectiles = ProjectileWorld.new(self)
+	thrown = ThrownWeapons.new(self)
 	director = Director.new(self)
 	replicator = EnemyReplicator.new(self)
 	boss_fight = BossFight.new(self)
@@ -200,6 +204,10 @@ func setup_client(info: Dictionary, p_bot: bool) -> void:
 		projectile_view.name = "Projectiles"
 		add_child(projectile_view)
 		projectile_view.setup(level)
+		thrown_view = ThrownView.new()
+		thrown_view.name = "Thrown"
+		thrown_view.world = self
+		add_child(thrown_view)
 		# After the enemy view: it takes the bodies as this frame draws them.
 		var flames := Flames.new()
 		flames.name = "Flames"
@@ -286,6 +294,7 @@ func _server_tick(delta: float) -> void:
 			Perf.end("lag_history", t)
 			t = Perf.begin()
 			projectiles.step(dt)
+			thrown.step(dt)
 			Perf.end("projectiles", t)
 			t = Perf.begin()
 			director.step(dt)
@@ -911,6 +920,7 @@ func _reset_run() -> void:
 	_difficulty_floor = 1.0
 	enemies.clear()
 	projectiles.clear()
+	thrown.clear()
 	# State saved from the previous run must not come back into this one.
 	saved_players.clear()
 	stats.clear()
@@ -1209,6 +1219,7 @@ func _s_pause(p_paused: bool, by: String, disconnect: bool, countdown: float) ->
 	enemy_view.set_paused(paused)
 	if projectile_view:
 		projectile_view.paused = paused
+		thrown_view.paused = paused
 	if paused and local_player:
 		local_player.stop_prediction()
 	print("[client] %s" % ("resumed" if not paused else "resuming in %ds (%s)" % [countdown, by] if countdown > 0.0
@@ -1342,6 +1353,13 @@ func _client_event(e: Array) -> void:
 		"pend":
 			if projectile_view:
 				projectile_view.stop(e[1], e[2], e[3])
+		"throw":
+			# The owner drew its own when the hand let go (fx_throw).
+			if e[1] != me and thrown_view and players.has(e[1]):
+				thrown_view.launch(players[e[1]], ProjectileMotion.type_table()[e[2]], e[3], e[4])
+		"stick":
+			if thrown_view:
+				thrown_view.stick(e[1], e[2], e[3], e[4], e[5], e[6])
 
 
 ## Whether to show one more decorative effect touching `points`: the "effects intensity" setting and a busy
@@ -1465,6 +1483,17 @@ func fx_bolt(p: Player, reach: float) -> void:
 	if enemy_view:
 		end = enemy_view.ray_end(origin, end)
 	_ghost_lightning(p, origin, end)
+
+
+## Client: the local player's weapon leaves the hand, drawn at once, aimed as the server will aim it
+## (ThrownWeapons.launch). Where it sticks is the server's word.
+func fx_throw(p: Player, projectile_id: String) -> void:
+	if thrown_view == null:
+		return
+	var def: ProjectileDef = Content.projectiles[projectile_id]
+	var origin := PlayerMotor.aim_origin(p.position, p.yaw)
+	var end := enemy_view.ray_end(origin, fx_aim_end(p, ThrownWeapons.AIM_RANGE))
+	thrown_view.launch(p, def, origin, ThrownWeapons.launch_velocity(origin, end, def))
 
 
 ## fallback: where it leaves from if the player's model has no hand.

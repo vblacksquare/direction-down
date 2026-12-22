@@ -1,6 +1,6 @@
 extends Node
-## The polearm combo: the server counts its blows, deals the damage when the blade lands and not at the
-## click, hits harder with the third and shoves what it hits; a dash lets go of the blow. On the client the
+## The melee combo (the cyborg's knives): the server counts its blows and deals the damage when the blade lands
+## and not at the click; a dash lets go of the blow. On the client the
 ## swing's clips match the times the server goes by, the blade lands on time, bites when told to and has caught
 ## up by the end. Exits with code 1 if a check fails.
 ##
@@ -8,6 +8,8 @@ extends Node
 
 const SKY := Vector3(0.0, 300.0, 0.0)
 const PERIOD := 0.6333
+## Seconds between the knives' blows (mods/core/main.gd).
+const KNIVES := 0.45
 const DT := 1.0 / 60.0
 
 var _world: World
@@ -31,7 +33,6 @@ func _physics_process(_delta: float) -> void:
 	_check_series()
 	_check_damage()
 	_check_let_go()
-	_check_knock()
 	_check_swing()
 	_check_path()
 	print("[test] heavy_blows: %s" % ("ok" if _failed == 0 else "%d failed" % _failed))
@@ -54,16 +55,16 @@ func _check_combo() -> void:
 ## The series as input makes it: whatever comes between two blows, the next one is the next of the series.
 func _check_series() -> void:
 	var p := _player(4)
-	var spear := Abilities.index_of("spear_thrust")
+	var knives := Abilities.index_of("knife_combo")
 	var steps: Array = []
 	var press := func(ticks: int) -> void:
 		for i in ticks:
-			for id in p._simulate([0, 0.0, 0.0, 0.0, 0.0, 0, [spear]], DT):
+			for id in p._simulate([0, 0.0, 0.0, 0.0, 0.0, 0, [knives]], DT):
 				steps.append(p.motor["combo"])
 	var wait := func(ticks: int) -> void:
 		for i in ticks:
 			p._simulate([0, 0.0, 0.0, 0.0, 0.0, 0, []], DT)
-	press.call(100)  # held for three blows
+	press.call(70)  # held for three blows
 	_check("held down: one after another", steps, [0, 1, 2])
 	wait.call(300)
 	press.call(1)
@@ -74,7 +75,7 @@ func _check_series() -> void:
 	p.motor["burst_time"] = 0.2
 	press.call(6)
 	_check("no blow is spent in a dash", steps.size(), 5)
-	press.call(20)
+	press.call(10)
 	_check("... it comes right after, the next of the series", steps, [0, 1, 2, 0, 1, 2])
 
 
@@ -86,13 +87,13 @@ func _check_damage() -> void:
 		p.motor["combo"] = step
 		var hp := _world.enemies.hp[slot]
 		_use(p)
-		_world._run_delayed(SwingLayer.hit_delay(step, PERIOD, 1.0) - 0.02)
+		_world._run_delayed(SwingLayer.hit_delay(step, KNIVES, 1.0) - 0.02)
 		_check("blow %d: nothing before the blade lands" % step, _world.enemies.hp[slot], hp)
 		_world._run_delayed(0.03)
 		taken.append(hp - _world.enemies.hp[slot])
 	_check("every blow lands", taken[0] > 0.0, true)
 	_check_near("the second is as hard as the first", taken[1] / taken[0], 1.0, 0.01)
-	_check_near("the third is harder", taken[2] / taken[0], 1.5, 0.01)
+	_check_near("... and so is the third", taken[2] / taken[0], 1.0, 0.01)
 	_world.enemies.kill(slot)
 
 
@@ -110,23 +111,6 @@ func _check_let_go() -> void:
 	_world._run_delayed(0.5)
 	_check("the dead strike nobody", _world.enemies.hp[slot], hp)
 	_world.enemies.kill(slot)
-
-
-func _check_knock() -> void:
-	var p := _player(3)
-	var small := _enemy(p, 2.0)
-	var big := _enemy(p, 2.5, "golem")
-	_use(p)
-	_world._run_delayed(0.5)
-	var push := _world.enemies.vel[small]
-	_check("a blow shoves a spider away", push.z < -3.0, true)
-	_check("... the way the blade goes", push.x > 1.0, true)
-	var yaw := _world.enemies.yaw[small]
-	_world.enemies.step(DT)
-	_check("... and it does not turn round for it", _world.enemies.yaw[small], yaw)
-	_check("a golem hardly budges", _world.enemies.vel[big].length() < push.length() * 0.4, true)
-	_world.enemies.kill(small)
-	_world.enemies.kill(big)
 
 
 ## The hero's own model, driven by hand.
@@ -192,7 +176,7 @@ func _check_path() -> void:
 
 func _player(peer: int) -> Player:
 	var p := _world._create_player(peer, "T%d" % peer, false, SKY + Vector3(peer * 50.0, 0.0, 0.0))
-	p.items = {"spear": 1}
+	p.items = {"arm_knives": 1}
 	p.recompute_stats()
 	p.motor["combo"] = -1 if peer == 4 else 0  # _use() skips the counting
 	return p
@@ -207,7 +191,7 @@ func _enemy(p: Player, dist: float, type: String = "spider") -> int:
 
 
 func _use(p: Player) -> void:
-	(Content.abilities["spear_thrust"] as AbilityDef).use.call(_world, {"kind": "player", "id": p.peer_id}, 1)
+	(Content.abilities["knife_combo"] as AbilityDef).use.call(_world, {"kind": "player", "id": p.peer_id}, 1)
 
 
 func _check_near(what: String, got: float, want: float, tolerance: float) -> void:

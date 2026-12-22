@@ -15,6 +15,10 @@ const MAX_DISTANCE := 6.4
 const FOV := 30.0
 const PEDESTAL_HEIGHT := 0.16
 
+## Seconds a thrown polearm is gone when the throw is shown off.
+const THROW_AWAY := 0.7
+
+var _thrown: Tween
 var hero: Node3D
 var animator: PlayerAnimator
 var camera: Camera3D
@@ -124,7 +128,7 @@ func set_shift(metres: float, at_once: bool = false) -> void:
 		_shift = metres
 
 
-## Plays an attack: "attack", "heavy" or "cast" (AbilityDef.preview).
+## Plays an attack: "attack", "heavy", "throw" or "cast" (AbilityDef.preview).
 func preview(what: String) -> void:
 	if animator == null:
 		return
@@ -133,8 +137,23 @@ func preview(what: String) -> void:
 			animator.attack(false)
 		"heavy":
 			animator.attack(true)
+		"throw":
+			_throw_and_catch()
 		"cast":
 			animator.cast()
+
+
+## The polearm goes off out of the picture and is back a moment later.
+func _throw_and_catch() -> void:
+	if _thrown and _thrown.is_running() or not animator.throw_weapon():
+		return
+	_thrown = create_tween()
+	_thrown.tween_interval(ThrowLayer.RELEASE)
+	_thrown.tween_callback(animator.set_empty.bind(true))
+	_thrown.tween_interval(THROW_AWAY)
+	_thrown.tween_callback(animator.catch_weapon)
+	_thrown.tween_interval(ThrowLayer.CATCH_AT)
+	_thrown.tween_callback(animator.set_empty.bind(false))
 
 
 ## The pedestal's ring and the light behind the hero take the character's colour.
