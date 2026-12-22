@@ -47,6 +47,7 @@ func _physics_process(_delta: float) -> void:
 	_check_lagged_prediction()
 	_check_ward()
 	_check_ten_items()
+	_check_enemy_arcs()
 	print("[test] kneepads: %s" % ("ok" if _failed == 0 else "%d failed" % _failed))
 	get_tree().quit(1 if _failed > 0 else 0)
 
@@ -226,6 +227,31 @@ func _check_ten_items() -> void:
 		Abilities.sync(state, {"skill_dash": 1, "dash_accelerator": copies})
 		_check("%d accelerators give the charges their text promises" % copies, state["dash"][2],
 			1 + int(charges.value("charges", copies)))
+
+
+## An enemy with the chain discharger strikes the players nearest to the one it hit, however they joined.
+func _check_enemy_arcs() -> void:
+	for p: Player in _world.players.values():
+		p.alive = false
+	# Joined in this order, at these distances from the one who is hit.
+	var at := {}
+	for x: float in [0.0, 8.0, 6.0, 2.0, 4.0]:
+		var p := _player({})
+		p.position.x = x
+		at[x] = p
+	var enemy := {"kind": "enemy", "id": _world.enemies.spawn("spider", Vector3(0.0, FLOOR, 1.0),
+		{"chain_discharger": 1}, 1.0)}
+	var def: ItemDef = Content.items["chain_discharger"]
+	var always: Array = def.values["chance"]
+	def.values["chance"] = [100.0, 0.0, "%"]
+	Combat.deal(_world, enemy, {"kind": "player", "id": at[0.0].peer_id}, 1.0, "pure")
+	def.values["chance"] = always
+	var struck: Array = []
+	for x: float in at:
+		if x > 0.0 and at[x].hp < at[x].stats["max_health"]:
+			struck.append(x)
+	struck.sort()
+	_check("an enemy's lightning takes the three nearest other players", struck, [2.0, 4.0, 6.0])
 
 
 # --- Helpers -------------------------------------------------------------------

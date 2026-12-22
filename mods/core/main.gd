@@ -496,7 +496,10 @@ func _discharge(world: World, attacker: Dictionary, target: Dictionary, count: i
 		for i in world.enemies.nearest(from, ARC_RANGE, count, exclude):
 			victims.append({"kind": "enemy", "id": i})
 	else:
-		for t: Array in world.alive_player_targets():
+		var near := world.alive_player_targets()
+		near.sort_custom(func(a: Array, b: Array) -> bool:
+			return from.distance_squared_to(a[1]) < from.distance_squared_to(b[1]))
+		for t: Array in near:
 			if victims.size() >= count:
 				break
 			var player := {"kind": "player", "id": t[0]}
