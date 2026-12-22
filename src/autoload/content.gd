@@ -215,6 +215,7 @@ func clear() -> void:
 	elites.clear()
 	music.clear()
 	level_pieces.clear()
+	PieceSolid.forget()
 	map_objects.clear()
 	map_object_groups.clear()
 	level_scatter.clear()
