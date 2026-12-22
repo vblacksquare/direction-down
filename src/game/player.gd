@@ -762,15 +762,18 @@ func _process(delta: float) -> void:
 		_pose()
 		_sounds.advance(p, delta)
 		if camera_rig:
-			_return_orbit(delta)
+			var real_delta := MatchClock.real_delta(delta)
+			_return_orbit(real_delta)
 			var cam_yaw := yaw + orbit.x
 			var own := Transform3D(Basis.from_euler(Vector3(pitch + orbit.y, cam_yaw, 0.0)),
 				PlayerMotor.aim_origin(p, cam_yaw))
 			if world.spectator:
-				world.spectator.place(camera_rig, own, delta)
+				world.spectator.place(camera_rig, own, real_delta)
 			else:
 				camera_rig.global_transform = own
 			_update_camera(delta)
+			# While paused too: the camera can be turned then.
+			camera_rig.update(world.level.layout if world.level else null)
 	else:
 		_interpolate_remote()
 		_pose()
@@ -809,12 +812,14 @@ func _lie(delta: float) -> void:
 		visual.global_transform *= Transform3D(Basis(Vector3.RIGHT, PI * 0.5), Vector3(0.0, LYING_HEIGHT, 0.0))
 
 
-## Field of view and shake from the settings, and the camera's place at the end of its arm.
+## Field of view, shake and the length of the camera's arm.
 func _update_camera(delta: float) -> void:
 	camera.fov = float(Settings.values.fov)
 	var followed := world.view_player() if _spectating() else self
 	var back := CAMERA_DISTANCE_SLIDE if followed.motor["slide_vel"] != Vector3.ZERO else CAMERA_DISTANCE
 	camera_rig.length = lerpf(camera_rig.length, back, 1.0 - exp(-CAMERA_FOLLOW * delta))
+	if delta <= 0.0:
+		return  # paused: a shake stands still too
 	shake = move_toward(shake, 0.0, delta * 2.5)
 	var amount := shake * shake * 0.25 if Settings.values.camera_shake else 0.0
 	camera.h_offset = randf_range(-amount, amount)
@@ -826,7 +831,6 @@ func _update_camera(delta: float) -> void:
 		_kick_speed += (_kick * -KICK_STIFFNESS - _kick_speed * KICK_DAMPING) * dt
 		_kick += _kick_speed * dt
 	camera.rotation_degrees = _kick
-	camera_rig.update(world.level.layout if world.level else null)
 
 
 ## Throws the camera off: degrees per second of pitch, yaw and roll; it swings back by itself.

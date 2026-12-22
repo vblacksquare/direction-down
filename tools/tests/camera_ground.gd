@@ -1,6 +1,6 @@
 extends Node
-## The camera never gets under the ground, however fast the aim turns, on slopes, in shake and when the shoulder
-## is in a hillside; on open ground it hangs at its full distance. Exits with code 1 if a check fails.
+## The camera never gets under the ground, however fast the aim turns, on slopes, in shake, in a pause and when the
+## shoulder is in a hillside; on open ground it hangs at its full distance. Exits with code 1 if a check fails.
 ##
 ## Usage: godot --headless --path . --script res://tools/tests/run.gd -- res://tools/tests/camera_ground.gd
 
@@ -50,7 +50,7 @@ func _check_ground() -> void:
 			p.yaw = rng.randf_range(-PI, PI)
 			p.pitch = rng.randf_range(-1.4, 1.3)
 			p.shake = 1.0 if k % 2 == 0 else 0.0
-			p._process(DT)
+			p._process(DT if k < 6 else 0.0)  # the last two as in a pause: the camera still turns
 			var c := p.camera
 			var eye := c.global_position + p.camera_rig.global_basis * Vector3(c.h_offset, c.v_offset, 0.0)
 			lowest = minf(lowest, eye.y - layout.terrain_at(eye.x, eye.z))

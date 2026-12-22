@@ -66,7 +66,7 @@ func _check_burning() -> void:
 			_check("... surface %d can burn and moves with the model" % i,
 				[mat.shader == EnemyBurn.SHADER, mat.get_shader_parameter("use_vat"),
 				mat.get_shader_parameter("vat_texture") != null], [true, true, true])
-		_check("... with little flames on it", _view.burning.size(), 1)
+		_check("... without flames on it: it only falls to pieces", _view.burning.size(), 0)
 		_world._client_event(["kill", Vector3.ZERO, id, 0, 4, 1])
 		_check("... once", _view.casts.figures.size(), 1)
 		var before := _view.casts.figures[0].burnt()
