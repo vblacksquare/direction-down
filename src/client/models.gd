@@ -14,10 +14,10 @@ const HAIR_COLLIDERS := {"hair_col_head": 0.105, "hair_col_neck": 0.075, "hair_c
 const HAIR_FEEL := Vector3(3.0, 0.8, 0.2)
 ## The same for the torn strips of the jeans round the ghost leg: spheres down the shin.
 const RAG_COLLIDERS := {"rag_col_0": 0.062, "rag_col_1": 0.055, "rag_col_2": 0.046}
-const CHEST := "res://mods/core/models/chest.glb"
 const TOON_VAT := preload("res://src/client/toon_vat.gdshader")
 
 static var _meshes: Dictionary = {}
+static var _parts: Dictionary = {}
 
 
 ## The first mesh of the model, or null when the file is missing or holds no mesh.
@@ -37,6 +37,23 @@ static func mesh(path: String) -> Mesh:
 		push_warning("[models] no mesh in %s" % path)
 	_meshes[path] = found
 	return found
+
+
+## The mesh node called `part` of a model made of several (the lid of a chest): {"mesh", "origin"}, or {}.
+static func part(path: String, part_name: String) -> Dictionary:
+	var key := path + "#" + part_name
+	if not _parts.has(key):
+		var found := {}
+		var scene := ModFiles.scene(path)
+		if scene:
+			var root := scene.instantiate()
+			var mi := root.find_child(part_name, true, false) as MeshInstance3D
+			if mi:
+				_toon_surfaces(mi.mesh)
+				found = {"mesh": mi.mesh, "origin": mi.position}
+			root.free()
+		_parts[key] = found
+	return _parts[key]
 
 
 ## A node with the model, its surfaces using the given materials. Null when the model can't be loaded.

@@ -617,7 +617,7 @@ Chests, barrels and crates are map objects (`_register_map_objects` in core): th
 run starts, a player uses one with the interact key, once.
 
 ```gdscript
-api.map_object({"id": "my_urn", "count": 10, "gold": 8.0, "breakable": true, "remove_on_use": true,
+api.map_object({"id": "my_urn", "count": 10, "gold": 8.0, "breakable": true,
 	"model": "models/urn.glb", "color": Color(0.4, 0.3, 0.2), "sound": "crate_break"})
 # Another kind of chest, rolled among the base game's 36:
 api.map_object({"id": "my_chest", "group": "chest", "weight": 10.0, "cost": 60.0, "rarity": "red",
@@ -634,8 +634,10 @@ api.map_object({"id": "my_chest", "group": "chest", "weight": 10.0, "cost": 60.0
 | `rarities`, `roll_tier` | Rarity weights of the item it gives, and the `tier` that `chest.roll` handlers see (default: the id; core chests: `small`, `large`, `rare`) |
 | `on_use` | `func(world, player, object)`, server only, for anything else it does |
 | `breakable`, `hit_radius` | Also used by hitting it: any blow through `world.melee_targets`, or `world.objects.strike_ray(player, from, to)` |
-| `remove_on_use` | Gone once used; otherwise it stays with its glow off |
+| `remove_on_use` | Gone once used; otherwise it stays, open and with its glow off |
 | `model`, `scale`, `color`, `rarity`, `glow` | A .glb with `body` and `neon` surfaces; `color` paints the body, the neon takes the colour of `rarity`, or `glow` without one. Without a model: a box |
+| `trim` | Colour of the surfaces named `plate` (clamps, hoops, edges) |
+| `lid_turn`, `lid_move` | A mesh node named `lid` in the .glb opens: from where it stood it turns by `lid_turn` (degrees, `Vector3`, about its own origin: put that on the hinge; default `(112, 0, 0)`, back over the rear edge) and moves by `lid_move` (metres). Light and sparks come by themselves |
 | `look` | `func(def) -> Node3D`, a look of your own (client) |
 | `mark` | On the minimap: `"chest"`, `"dot"` (default) or `""` |
 | `sound` | Played where it is used |

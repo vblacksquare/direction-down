@@ -238,6 +238,6 @@ func mark_used(id: int) -> void:
 	o.used = true
 	var def := def_of(o)
 	if o.has("node"):
-		MapObjectView.set_used(o.node, def)
+		MapObjectView.open(o.node, def)
 	if def.sound != "":
 		Sfx.play_at(def.sound, o.pos)
