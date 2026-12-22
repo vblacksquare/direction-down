@@ -183,6 +183,8 @@ func _check_ward() -> void:
 	var ward := SlideWard.new()
 	add_child(ward)
 	_check("the shell is away", ward.visible, false)
+	var look := ward.material_override as ShaderMaterial
+	_check("its shader compiles", look.shader.get_shader_uniform_list().size(), 2)
 	ward.advance(1.0, true)
 	_check("... closes over a protected hero", [ward.visible, ward.strength], [true, 1.0])
 	ward.advance(1.0, false)
