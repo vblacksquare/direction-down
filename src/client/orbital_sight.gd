@@ -1,0 +1,175 @@
+class_name OrbitalSight
+extends Node3D
+## Client, looks only: the sight of the ship in orbit over the boss point. It unfolds part by part as the boss loses
+## health (`deploy`), locks, the shot falls, and what stays is the landing zone (`show_zone`). EvacuationView says when.
+## Its origin is the ground at the middle.
+
+const COLOR := Level.TARGET_COLOR
+const SHOT_COLOR := Color(0.75, 0.93, 1.0)
+const ZONE_COLOR := Palette.PLAYER_NEON
+## The sight's half side on the ground, metres; the landing zone may need more.
+const EXTENT := 14.0
+## Rings over the point: [height, radius, the deployment it starts to open at].
+const RINGS := [[8.0, 2.4, 0.15], [14.0, 4.2, 0.42], [22.0, 6.4, 0.68]]
+## The rays that feel for the point from above, how high they come from and how far off they start.
+const RAYS := 6
+const SKY := 160.0
+const RAY_SPREAD := 12.5
+## The shot, seconds: it grows, holds and dies away.
+const SHOT_GROW := 0.09
+const SHOT_HOLD := 1.5
+const SHOT_FADE := 1.3
+const SHOT_RADIUS := 5.0
+const ZONE_HEIGHT := 7.0
+## The zone's beacon stands out over the fog, so it is found from inside it (see VoidFog.PRIORITY).
+const BEACON_PRIORITY := VoidFog.PRIORITY + 2
+
+var _ground: ShaderMaterial
+var _plane: MeshInstance3D
+var _rings: Array[MeshInstance3D] = []
+var _rays: Array[MeshInstance3D] = []
+var _shot: Array[MeshInstance3D] = []
+var _wall: MeshInstance3D
+var _beacon: MeshInstance3D
+var _light: OmniLight3D
+var _time := 0.0
+
+
+func _init() -> void:
+	_ground = ShaderMaterial.new()
+	_ground.shader = preload("res://src/client/orbital_sight.gdshader")
+	_ground.set_shader_parameter("color", COLOR)
+	_ground.set_shader_parameter("zone_color", ZONE_COLOR)
+	_plane = MeshInstance3D.new()
+	_plane.mesh = PlaneMesh.new()
+	_plane.material_override = _ground
+	_plane.position.y = 0.14
+	_plane.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(_plane)
+	for ring: Array in RINGS:
+		var torus := TorusMesh.new()
+		torus.inner_radius = ring[1] - 0.07
+		torus.outer_radius = ring[1] + 0.07
+		torus.rings = 48
+		torus.ring_segments = 6
+		_rings.append(_shape(torus, COLOR, 3.0, {"soft": 0.0}))
+	for i in RAYS:
+		_rays.append(_shape(_shaft(8), COLOR, 3.0, {"fade_top": 1.0}))
+	# A white core in a wide pale shaft.
+	_shot.append(_shape(_shaft(24), Color.WHITE, 9.0, {"flow": 0.5}))
+	_shot.append(_shape(_shaft(32), SHOT_COLOR, 3.5, {"flow": 1.0}))
+	_wall = _shape(_shaft(64), ZONE_COLOR, 1.6, {"soft": 0.0, "wall": 1.0}, BEACON_PRIORITY)
+	_beacon = _shape(_shaft(12), ZONE_COLOR, 1.8, {"fade_top": 1.0}, BEACON_PRIORITY)
+	_light = OmniLight3D.new()
+	_light.omni_range = 45.0
+	_light.light_color = SHOT_COLOR
+	_light.position.y = 5.0
+	add_child(_light)
+	show_sight(0.0, 0.0, 0.0)
+	show_shot(-1.0)
+	show_zone(0.0, Evacuation.DEFAULTS.radius)
+
+
+## deploy, lock_on: 0 to 1. fade: how bright it still is.
+func show_sight(deploy: float, lock_on: float, fade: float) -> void:
+	var there := deploy > 0.0 and fade > 0.0
+	_ground.set_shader_parameter("deploy", deploy)
+	_ground.set_shader_parameter("lock_on", lock_on)
+	_ground.set_shader_parameter("sight", fade if there else 0.0)
+	for i in _rings.size():
+		var part := smoothstep(RINGS[i][2], RINGS[i][2] + 0.25, deploy)
+		var ring := _rings[i]
+		ring.visible = there and part > 0.01
+		if not ring.visible:
+			continue
+		# It opens standing on edge and lies down as it rises; locking, all three close in one behind the other.
+		var spin := _time * (0.5 if i % 2 == 0 else -0.35) * (1.0 + 5.0 * lock_on)
+		var tilt := (1.0 - part) * PI * 0.5 + sin(_time * 0.7 + i * 2.1) * 0.1 * (1.0 - lock_on)
+		ring.basis = Basis(Vector3.UP, spin) * Basis(Vector3.RIGHT, tilt) \
+			* Basis.from_scale(Vector3.ONE * maxf(part * (1.0 - 0.7 * lock_on * lock_on), 0.01))
+		ring.position.y = lerpf(2.0, RINGS[i][0], part)
+		_light_up(ring, fade * (0.55 + 0.45 * lock_on))
+	for i in RAYS:
+		var part := smoothstep(0.08 + 0.12 * i, 0.2 + 0.12 * i, deploy)
+		var ray := _rays[i]
+		ray.visible = there and part > 0.01
+		if not ray.visible:
+			continue
+		var spread := RAY_SPREAD * (1.0 - 0.75 * smoothstep(0.0, 1.0, deploy)) * (1.0 - lock_on)
+		var foot := Vector3(spread, 0.0, 0.0).rotated(Vector3.UP, TAU * i / RAYS + _time * 0.22)
+		_stand(ray, foot, foot * 0.15 + Vector3(0.0, SKY, 0.0), 0.05 + 0.05 * lock_on)
+		_light_up(ray, fade * part * (0.35 + 0.65 * lock_on))
+
+
+## since: seconds since the ship fired, below 0 before it has.
+func show_shot(since: float) -> void:
+	var share := 0.0
+	if since >= 0.0:
+		share = minf(since / SHOT_GROW, 1.0) * (1.0 - smoothstep(SHOT_HOLD, SHOT_HOLD + SHOT_FADE, since))
+	var shiver := 1.0 + 0.06 * sin(_time * 71.0) + 0.04 * sin(_time * 113.0)
+	for i in _shot.size():
+		_shot[i].visible = share > 0.001
+		if _shot[i].visible:
+			var width := SHOT_RADIUS * (0.4 if i == 0 else 1.0) * lerpf(0.15, 1.0, share) * shiver
+			_stand(_shot[i], Vector3(0.0, -1.0, 0.0), Vector3(0.0, SKY * 2.0, 0.0), width)
+			_light_up(_shot[i], share)
+	_light.visible = share > 0.001
+	_light.light_energy = 14.0 * share * shiver
+
+
+## share: how far the landing zone has come up, 0 to 1.
+func show_zone(share: float, radius: float) -> void:
+	var extent := maxf(EXTENT, radius + 3.0)
+	(_plane.mesh as PlaneMesh).size = Vector2.ONE * extent * 2.0
+	_ground.set_shader_parameter("extent", extent)
+	_ground.set_shader_parameter("zone", share)
+	_ground.set_shader_parameter("zone_radius", radius)
+	for part: MeshInstance3D in [_wall, _beacon]:
+		part.visible = share > 0.001
+	_stand(_wall, Vector3.ZERO, Vector3(0.0, maxf(ZONE_HEIGHT * share, 0.01), 0.0), radius)
+	_light_up(_wall, share * 0.8)
+	_stand(_beacon, Vector3.ZERO, Vector3(0.0, SKY, 0.0), 0.35)
+	_light_up(_beacon, share * (0.45 + 0.15 * sin(_time * 2.0)))
+
+
+func advance(delta: float) -> void:
+	_time += delta
+
+
+## A shaft of radius and height 1, open at both ends, standing on nothing: _stand() puts it up.
+func _shaft(sides: int) -> CylinderMesh:
+	var mesh := CylinderMesh.new()
+	mesh.top_radius = 1.0
+	mesh.bottom_radius = 1.0
+	mesh.height = 1.0
+	mesh.radial_segments = sides
+	mesh.rings = 0
+	mesh.cap_top = false
+	mesh.cap_bottom = false
+	return mesh
+
+
+func _shape(mesh: Mesh, color: Color, gain: float, looks: Dictionary, priority := 0) -> MeshInstance3D:
+	var m := ShaderMaterial.new()
+	m.shader = preload("res://src/client/orbital_light.gdshader")
+	m.render_priority = priority
+	m.set_shader_parameter("color", color)
+	m.set_shader_parameter("gain", gain)
+	for key: String in looks:
+		m.set_shader_parameter(key, looks[key])
+	var mi := MeshInstance3D.new()
+	mi.mesh = mesh
+	mi.material_override = m
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(mi)
+	return mi
+
+
+func _light_up(shape: MeshInstance3D, strength: float) -> void:
+	(shape.material_override as ShaderMaterial).set_shader_parameter("strength", strength)
+
+
+func _stand(shape: MeshInstance3D, from: Vector3, to: Vector3, radius: float) -> void:
+	var way := to - from
+	var turn := ThrownView.facing(way)
+	shape.transform = Transform3D(Basis(turn.x * radius, turn.y * way.length(), turn.z * radius), from + way * 0.5)

@@ -155,6 +155,59 @@ def boss_warning(rng, i):
     return finish(room(rng, x, 0.5, 0.25), 1.4, 90.0)
 
 
+# --- The way off the planet ---------------------------------------------------
+
+@sound("evacuation", 2)
+def sight_part(rng, i):
+    # A piece of the sight snaps in place: a servo, then a latch of light.
+    s = 0.34
+    servo = lowpass(saw(glide(s, (0, 190), (0.13, 420), (s, 400)), s), 2200) * points(s, (0, 0), (0.02, 0.8), (0.12, 0.7), (0.15, 0), (s, 0))
+    return finish(room(rng, layers((servo, 0.35), (click(rng, 0.02, 2500), 0.6, 0.14), (thump(0.2, 200, 80, 0.02, 0.05), 0.6, 0.14),
+        (bell(rng, (E5, B5)[i], 0.6, 0.12, 0.6), 0.55, 0.14)), 0.5, 0.3), 1.3, 70.0)
+
+
+@sound("evacuation")
+def orbital_charge(rng, i):
+    # Three seconds until the shot (Evacuation.DEFAULTS.charge): everything winds up, faster and faster.
+    s = 3.0
+    rise = lowpass(saw(glide(s, (0, E2), (s, E4)), s) + saw(glide(s, (0, B2), (s, B4)), s), 2600) * points(s, (0, 0), (0.4, 0.25), (2.9, 1), (s, 0))
+    air = moving(noise(rng, s), glide(s, (0, 300), (s, 5200)), 2.0) * points(s, (0, 0), (1.5, 0.3), (2.9, 1), (s, 0))
+    beats = [(click(rng, 0.03, 1800), 0.8, 2.9 * (1.0 - 0.82 ** k)) for k in range(18)]
+    return finish(room(rng, layers((rise, 0.5), (air, 0.5), (ghost(rng, [E3, B3, E4], s, 0.8), 0.25), *beats), 0.6, 0.25), 1.5, 40.0)
+
+
+@sound("evacuation")
+def orbital_strike(rng, i):
+    # The shot: a crack, a blow that shakes the ground, a column of fire standing for a second and a half, and its echo.
+    s = 3.4
+    crack = highpass(noise(rng, 0.25), 900) * decay(0.25, 0.04, 0.001)
+    column = drive(moving(noise(rng, s), glide(s, (0, 3200), (1.5, 1100), (s, 160)), 1.0, "low"), 2.6) * points(s, (0, 0), (0.02, 1), (1.5, 0.75), (2.7, 0.1), (s, 0))
+    hum = drive(saw(E2 * 0.5, s) + saw(E2 * 0.503, s), 2.0) * points(s, (0, 0), (0.05, 0.8), (1.5, 0.6), (2.8, 0), (s, 0))
+    return finish(room(rng, layers((crack, 1.0), (thump(1.6, 150, 30, 0.08, 0.5), 1.5), (column, 0.8), (lowpass(hum, 900), 0.45),
+        (grains(rng, 2.6, 70, 300, 2400, 0.01), 0.35, 0.3)), 2.0, 0.3), 2.0, 28.0)
+
+
+@sound("evacuation")
+def evacuation_alarm(rng, i):
+    # Two long horn calls down a fifth: the void is on its way.
+    s = 1.25
+    def horn(f):
+        x = drive(saw(f, s) + saw(f * 1.006, s) + saw(f * 0.5, s), 2.2)
+        return moving(x, glide(s, (0, 300), (0.3, 1500), (s, 420)), 1.0, "low") * points(s, (0, 0), (0.12, 1), (0.8, 0.85), (s, 0))
+    return finish(room(rng, layers((horn(B3), 1.0), (horn(E3), 1.0, 1.0)), 1.6, 0.35), 1.6, 50.0)
+
+
+@sound("evacuation", loop=True)
+def void_fog(rng, i):
+    # The fog from near: a hollow wind, a drone and sparks going out in it.
+    s = 8.0
+    wind = loop_noise(rng, s, bump(420, 0.8)) * loop_drift(rng, s, 0.4, 1.0, 5)
+    hollow = loop_noise(rng, s, bump(1500, 0.3)) * loop_drift(rng, s, 0.1, 1.0, 7)
+    drone = loop_sine(E2, s) + 0.6 * loop_sine(E2 * 1.0595, s) * loop_drift(rng, s, 0.0, 1.0, 4)
+    sparks = grains(rng, s, 14, 2200, 7000, 0.004, loop=True)
+    return blend((wind, 1.0), (hollow, 0.4), (drone, 0.35), (sparks, 0.3))
+
+
 # --- World and items ---------------------------------------------------------
 
 @sound("world")

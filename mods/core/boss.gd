@@ -97,6 +97,7 @@ func _guardian() -> void:
 			"health_per_difficulty": 0.5,
 			"arrival": "guardian_arrival",
 			"director_rate": 0.25,
-			"finale": "victory",
+			# The numbers of the way off the planet: Evacuation.DEFAULTS.
+			"finale": "evacuation",
 		},
 	})

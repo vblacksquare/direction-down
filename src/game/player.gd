@@ -323,7 +323,7 @@ func server_tick(delta: float) -> void:
 	if not alive and not waiting and not bool(motor["grounded"]):
 		_fall(delta)
 	if alive:
-		hp = minf(hp + float(stats["health_regen"]) * delta, stats["max_health"])
+		hp = minf(hp + float(stats["health_regen"]) * regen_from_effects() * delta, stats["max_health"])
 
 
 ## A body killed in the air comes down, or nobody could reach it to revive it.
@@ -435,7 +435,7 @@ func snapshot() -> Array:
 func add_effect(e: int, time: float, stacks: int, power: float, source: int) -> void:
 	var def := Effects.defs()[e]
 	var s: Array = effects.get(e, [0.0, 0, 0.0, 0])
-	if def.damage_per_second > 0.0 and _dot_timer <= 0.0:
+	if def.hurts() and _dot_timer <= 0.0:
 		_dot_timer = Effects.TICK
 	var added := mini(stacks, def.max_stacks - int(s[1]))
 	s[1] += added
@@ -457,7 +457,7 @@ func _step_effects(delta: float) -> void:
 		if not alive or not effects.has(e):
 			return
 		var s: Array = effects[e]
-		if tick and Effects.defs()[e].damage_per_second > 0.0:
+		if tick and Effects.defs()[e].hurts():
 			Effects.tick_damage(world, s[3], {"kind": "player", "id": peer_id}, e, s[1], s[2], Effects.TICK)
 		s[0] -= delta
 		if s[0] <= 0.0 and alive:
@@ -524,6 +524,14 @@ func resist_from_effects() -> float:
 	for e in effects:
 		resist += Effects.defs()[e].physical_resist * float(effects[e][2])
 	return resist
+
+
+## How much of the healing over time the status effects leave, 0 for none.
+func regen_from_effects() -> float:
+	var pct := 100.0
+	for e in effects:
+		pct += Effects.defs()[e].health_regen_pct * int(effects[e][1])
+	return maxf(pct, 0.0) / 100.0
 
 
 ## Attack rate multiplier from the stat and status effects. Owning client: the same from its copy.
@@ -698,6 +706,12 @@ func _view_tick() -> int:
 	return world.enemy_view.view_tick(Time.get_ticks_msec() / 1000.0) if world.enemy_view else 0
 
 
+## Test bot: it goes for the landing zone, and once the countdown runs it fights on near its middle.
+func _bot_leaves() -> bool:
+	var zone: Dictionary = world.evacuation_view.state
+	return zone.stage == "open" or (zone.stage == "leaving" and position.distance_to(zone.center) > zone.radius * 0.5)
+
+
 ## Test bot: walks to chests, barrels and pickups it can use, otherwise attacks the nearest enemy with whatever reaches it.
 func _bot_input(delta: float) -> Array:
 	var buttons := NetConst.BTN_SPRINT
@@ -719,6 +733,13 @@ func _bot_input(delta: float) -> Array:
 			buttons |= NetConst.BTN_INTERACT_HELD
 		else:
 			mv = Vector2(0.0, -1.0)
+	elif world.evacuation_view and _bot_leaves():
+		var zone: Dictionary = world.evacuation_view.state
+		b_yaw = PlayerMotor.yaw_to(position, zone.center)
+		mv = Vector2(0.0, -1.0)
+		if zone.stage == "open" and _bot_interact_cd <= 0.0:
+			buttons |= NetConst.BTN_INTERACT
+			_bot_interact_cd = 0.5
 	elif chest != null:
 		b_yaw = PlayerMotor.yaw_to(position, chest)
 		mv = Vector2(0.0, -1.0)

@@ -169,6 +169,12 @@ func _register_sounds() -> void:
 	s.call("pause", "hud", 1, -3.5, {"pitch_random": 0.0, "priority": 1})
 	s.call("run_won", "hud", 1, -0.5, {"pitch_random": 0.0, "priority": 1})
 	s.call("run_lost", "hud", 1, -1.0, {"pitch_random": 0.0, "priority": 1})
+	# The way off the planet (EvacuationView).
+	s.call("sight_part", "evacuation", 2, -4.0, {"pitch_random": 0.0, "max_distance": 120.0})
+	s.call("orbital_charge", "evacuation", 1, -1.0, {"pitch_random": 0.0, "priority": 1, "max_distance": 300.0})
+	s.call("orbital_strike", "evacuation", 1, 0.0, {"priority": 1, "max_distance": 400.0})
+	s.call("evacuation_alarm", "evacuation", 1, -4.0, {"pitch_random": 0.0, "priority": 1})
+	s.call("void_fog", "evacuation", 0, -7.0, {"pitch_random": 0.0, "volume_random_db": 0.0})
 	# Menus: every button and slider (Sfx).
 	s.call("ui_hover", "ui", 1, -12.5, {"pitch_random": 0.0, "min_interval": 0.05, "priority": 1})
 	s.call("ui_click", "ui", 2, -6.5, {"pitch_random": 0.02, "priority": 1})
@@ -270,6 +276,10 @@ func _register_effects() -> void:
 	# Left by the spearman's damage (_on_damage_after). The lowest priority: it lasts long and must not hide the others.
 	api.effect({"id": "ghostly", "color": Color(0.35, 0.75, 0.85), "priority": 5, "duration": InnatePack.GHOSTLY_TIME,
 		"max_stacks": InnatePack.GHOSTLY_STACKS, "physical_resist": -InnatePack.GHOSTLY_RESIST})
+	# The void fog in the last minute of the evacuation: a stack every 10 seconds, each taking 5% of the full health
+	# in that time and a tenth of the healing. It outlasts the wait for the next stack.
+	api.effect({"id": "void_poison", "sound": "poison", "color": Color(0.5, 0.2, 1.0), "priority": 45, "duration": 12.0,
+		"max_stacks": 10, "damage_percent_per_second": 0.5, "damage_type": "pure", "health_regen_pct": -10.0})
 	# In the fist of the ghost grasp. Not control: the hand lets everyone go at once.
 	api.effect({"id": "grasped", "color": Color(0.4, 0.9, 1.0), "priority": 65, "duration": InnatePack.GRASP_TIME,
 		"stuns": true})

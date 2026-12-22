@@ -83,8 +83,11 @@ static func expired(world: World, target: Dictionary, e: int) -> void:
 static func tick_damage(world: World, source_code: int, target: Dictionary, e: int,
 		n_stacks: int, power: float, dt: float) -> void:
 	var def := _defs[e]
+	var per_second := def.damage_per_second
+	if def.damage_percent_per_second > 0.0:
+		per_second += def.damage_percent_per_second / 100.0 * world.ref_max_health(target)
 	var ctx := {"world": world, "target": target, "effect": def.id, "stacks": n_stacks,
-		"damage": def.damage_per_second * power * dt, "cancel": false}
+		"damage": per_second * power * dt, "cancel": false}
 	Hooks.emit("effect.tick", ctx)
 	if ctx.cancel or ctx.damage <= 0.0:
 		return

@@ -23,6 +23,7 @@ var _difficulty_label: Label
 var _difficulty_bar: HudWidgets.DifficultyBar
 var _minimap: Minimap
 var _boss_bar: BossBar
+var _evacuation_bar: EvacuationBar
 var _elite_tag: EliteTag
 var _team_box: VBoxContainer
 ## peer id -> {box, name, bar}
@@ -234,6 +235,10 @@ func _ready() -> void:
 	_boss_bar = BossBar.new()
 	_pin(_boss_bar, Control.PRESET_CENTER_TOP, Vector2(0, 12), Control.GROW_DIRECTION_BOTH)
 	root.add_child(_boss_bar)
+	# In its place once the boss is dead: the way off the planet.
+	_evacuation_bar = EvacuationBar.new()
+	_pin(_evacuation_bar, Control.PRESET_CENTER_TOP, Vector2(0, 12), Control.GROW_DIRECTION_BOTH)
+	root.add_child(_evacuation_bar)
 
 	# Top centre: other messages.
 	_toasts = VBoxContainer.new()
@@ -332,6 +337,9 @@ func _process(delta: float) -> void:
 	_update_effects(p)
 	_update_combat(p, barrier, delta)
 	_update_sheet(p)
+	if world.evacuation_view:
+		_evacuation_bar.update(world.evacuation_view, world.view_player())
+		_evacuation_bar.visible = _evacuation_bar.visible and not _sheet.visible
 	spectator_panel.update(world)
 	for c in _own:
 		c.visible = p.alive

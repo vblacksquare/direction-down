@@ -1,7 +1,8 @@
 class_name BossFight
 extends RefCounted
 ## Server: the finale of a run. The boss point stands in the middle of the level's target site; a player
-## next to it activates it, the boss arrives, fights in phases, and its death ends the run as won.
+## next to it activates it, the boss arrives, fights in phases, and its death ends the run as won, at once or by the
+## Evacuation, as its "finale" says.
 ## Which boss, its phases and its arrival are data (EnemyDef.boss); hooks "boss.activate", "boss.spawned",
 ## "boss.phase", "boss.killed" and "finale.start" let mods change any of it.
 ##
@@ -132,7 +133,11 @@ func defeated(p_slot: int) -> void:
 		return
 	var ctx := {"world": world, "finale": str(_data().get("finale", "victory")), "def_id": def_id, "cancel": false}
 	Hooks.emit("finale.start", ctx)
-	if not ctx.cancel:
+	if ctx.cancel:
+		return
+	if ctx.finale == "evacuation":
+		world.evacuation.start(point(), _data().get("evacuation", {}))
+	else:
 		world.finish_run(true)
 
 
@@ -143,6 +148,7 @@ func reset() -> void:
 	slot = -1
 	phase = 0
 	world.enemy_attacks.end_casts()
+	world.evacuation.reset()
 	_send(world.ready_peers.keys())
 	if test and not world.ready_peers.is_empty():
 		activate.call_deferred({"kind": "none", "id": 0})

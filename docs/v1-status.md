@@ -33,7 +33,7 @@ are unverified for everything here.
 | Simple or free graphics, minimal sound | done † | `mods/core/models`, `mods/core/sounds` (placeholders), `t/sounds` |
 | 1 character with two attacks and a dash | changed | spearman (default) and cyborg, `mods/core/main.gd` |
 | 3 enemy types: melee, ranged, flying | done | spider, golem, wisp; `t/enemies` |
-| 1 boss, 10 stacking items, 1 map with a finale | done † | planet guardian; the 23 cards of the base pack |
+| 1 boss, 10 stacking items, 1 map with a finale | done † | planet guardian, then the way off the planet (`src/server/evacuation.gd`, `t/evacuation`); the 23 cards of the base pack |
 | Not doing: PvP, consoles, payments, open world, HTML5, crafting | done | export presets: Windows, Linux, macOS, Linux server |
 
 ## 5. World and story

@@ -44,6 +44,7 @@ another enemy after the first one's death: compare `gen` before using one you ke
 | `var objects: MapObjects` | MapObjects |
 | `var pickups: Pickups` | Pickups |
 | `var boss_fight: BossFight` | Server: BossFight |
+| `var evacuation: Evacuation` | Server: Evacuation |
 | `var stages: Stages` | Server: Stages |
 | `var hud: Hud` | Client: the HUD, or null |
 | `func after(seconds: float, fn: Callable) -> void` | Server: calls `fn` later in match time |
@@ -225,6 +226,17 @@ another enemy after the first one's death: compare `gen` before using one you ke
 | `func point() -> Vector3` | Where the boss arrives |
 | `func activate(by: Dictionary) -> bool` | Calls the boss |
 | `func is_boss(p_slot: int) -> bool` | Whether a slot is the boss |
+
+### Evacuation
+
+`world.evacuation`.
+
+| Member | |
+| --- | --- |
+| `var stage` | `none`, `charge`, `open`, `leaving` or `over` |
+| `func start(at: Vector3, changes: Dictionary = {}) -> void` | Brings the landing zone; `changes` to its `DEFAULTS` |
+| `var rules: Dictionary` | The numbers in use |
+| `func state() -> Dictionary` | What the static functions of the class take |
 
 ### Stages
 
