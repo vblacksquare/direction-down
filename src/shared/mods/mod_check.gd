@@ -25,7 +25,7 @@ static func run(subscriptions: Array) -> Array[String]:
 			out.append("%s: %s is in no pack, so nobody will ever get it" % [def.mod_id, what])
 		if def.pack != "" and not Content.packs.has(def.pack):
 			out.append(_unknown(def.mod_id, what, "pack", def.pack, Content.packs.keys()))
-		for stat: String in def.stats:
+		for stat: String in def.stats.keys() + def.mana_stats.keys():
 			if not Content.stats.has(stat):
 				out.append(_unknown(def.mod_id, what, "stat", stat, Content.stats.keys()))
 		if def.ability != "" and not Content.abilities.has(def.ability):
@@ -58,6 +58,8 @@ static func run(subscriptions: Array) -> Array[String]:
 			out.append(_unknown(def.mod_id, what, "projectile", def.weapon.projectile, Content.projectiles.keys()))
 		if def.weapon.damage_type not in DAMAGE_TYPES:
 			out.append(_unknown(def.mod_id, what, "damage type", def.weapon.damage_type, DAMAGE_TYPES))
+		if def.weapon.charged_sound != "" and not Content.sounds.has(def.weapon.charged_sound):
+			out.append(_unknown(def.mod_id, what, "sound", def.weapon.charged_sound, Content.sounds.keys()))
 		if def.weapon.loop_sound != "" and not Content.sounds.has(def.weapon.loop_sound):
 			out.append(_unknown(def.mod_id, what, "sound", def.weapon.loop_sound, Content.sounds.keys()))
 		if def.weapon.mark != "" and not Content.ground_marks.has(def.weapon.mark):

@@ -12,6 +12,10 @@ const MAX_IMPACTS := 6
 ## one still counts, metres.
 const BOLT_JOLT := 1.1
 const BOLT_PAST := 0.6
+## How strong a chained bolt looks next to one from the hand, and of how many near enemies chain_targets looks for one
+## in sight.
+const CHAIN_LOOK := 0.55
+const CHAIN_TRIES := 6
 ## Seconds between "unpause" and the match running again.
 const RESUME_COUNTDOWN := 3.0
 ## How far to the side of the reviver a revived player appears.
@@ -664,6 +668,13 @@ func ref_effect_armor(r: Dictionary) -> float:
 	return enemies.fx_armor[r.id]
 
 
+## Physical resistance added (or removed) by status effects, percentage points.
+func ref_effect_resist(r: Dictionary) -> float:
+	if r.kind == "player":
+		return (players[r.id] as Player).resist_from_effects()
+	return enemies.fx_resist[r.id]
+
+
 func take_dot_number() -> bool:
 	_dot_numbers += 1
 	return _dot_numbers <= Effects.MAX_DOT_NUMBERS
@@ -710,15 +721,16 @@ func ref_aim(r: Dictionary) -> Dictionary:
 ## First thing along a ray, level or enemy, within `max_range`:
 ## {"position": Vector3, "distance": float, "enemy": slot or -1, "hit": bool (false: nothing in range)}.
 ## Enemies count where the shooting player sees them (LagCompensation): `shooter`, a player reference, or by
-## default whoever's ability is running.
-func aim_ray(origin: Vector3, dir: Vector3, max_range: float, shooter: Dictionary = {}) -> Dictionary:
+## default whoever's ability is running. wide: metres beside an enemy that still count as a hit, if the ray meets
+## none (EnemyWorld.raycast).
+func aim_ray(origin: Vector3, dir: Vector3, max_range: float, shooter: Dictionary = {}, wide := 0.0) -> Dictionary:
 	dir = dir.normalized()
 	var query := PhysicsRayQueryParameters3D.create(origin, origin + dir * max_range, 1)
 	var hit := get_world_3d().direct_space_state.intersect_ray(query)
 	var dist := max_range if hit.is_empty() else origin.distance_to(hit.position)
 	var peer: int = shooter.id if shooter.get("kind") == "player" else lag_comp.shooter
 	# An enemy shoots past the others, and out of its own body.
-	var e := [] if shooter.get("kind") == "enemy" else enemies.raycast(origin, dir, dist, lag_comp.seen_by(peer))
+	var e := [] if shooter.get("kind") == "enemy" else enemies.raycast(origin, dir, dist, lag_comp.seen_by(peer), wide)
 	if not e.is_empty():
 		dist = float(e[1])
 	return {"position": origin + dir * dist, "distance": dist, "enemy": int(e[0]) if not e.is_empty() else -1,
@@ -880,15 +892,33 @@ func melee_bodies(p: Player, reach: float, half_angle: float) -> Array[Dictionar
 
 ## Server: aim_ray for the shot of `shooter`, with "body": what it hits (an enemy, with friendly fire another
 ## player, or {"kind": "none"}). An enemy's shot hits players only.
-func shot_ray(shooter: Dictionary, origin: Vector3, dir: Vector3, max_range: float) -> Dictionary:
+func shot_ray(shooter: Dictionary, origin: Vector3, dir: Vector3, max_range: float, wide := 0.0) -> Dictionary:
 	dir = dir.normalized()
-	var hit := aim_ray(origin, dir, max_range, shooter if shooter.get("kind") == "enemy" else {})
+	var hit := aim_ray(origin, dir, max_range, shooter if shooter.get("kind") == "enemy" else {}, wide)
 	var player := FriendlyFire.on_ray(self, shooter, origin, dir, hit.distance)
 	if not player.is_empty():
 		return {"position": origin + dir * float(player.distance), "distance": player.distance, "enemy": -1,
 			"hit": true, "body": player.body}
 	hit["body"] = {"kind": "enemy", "id": hit.enemy} if hit.enemy >= 0 else {"kind": "none", "id": 0}
 	return hit
+
+
+## Server: the slots lightning runs on through from `from`, up to `jumps` of them: each time the nearest enemy within
+## `reach` metres that no wall hides. Nobody twice, and nobody in `skip`.
+func chain_targets(from: Vector3, reach: float, jumps: int, skip: Array = []) -> Array[int]:
+	var out: Array[int] = []
+	for k in jumps:
+		var next := -1
+		for i in enemies.nearest(from, reach, CHAIN_TRIES, skip + out):
+			var to := enemies.center_of(i)
+			if _level_ray_end(from, from.direction_to(to), from.distance_to(to)).distance_to(to) < 0.1:
+				next = i
+				break
+		if next < 0:
+			break
+		out.append(next)
+		from = enemies.center_of(next)
+	return out
 
 
 ## Server: runs `fn` after `seconds` of match time. Waits while paused; a new run drops it.
@@ -1548,6 +1578,17 @@ func _client_event(e: Array) -> void:
 			if e[1] != me and not is_bot and players.has(e[1]) and _fx_roll([e[3]]):
 				# A little further: the server's bolt ends in the middle of the enemy, who is drawn a bit behind.
 				_ghost_lightning(players[e[1]], e[2], e[3] + (e[2] as Vector3).direction_to(e[3]) * BOLT_PAST)
+		"skybolt":
+			# Lightning that comes from above, not out of anybody's hand.
+			if not is_bot and _fx_roll([e[2]]):
+				GhostLightning.strike(_fx_root, e[1], e[2])
+			Sfx.play_at("chain_arc", e[2])
+		"chain":
+			var points: Array = e[1]
+			for i in range(1, points.size()):
+				if not is_bot and _fx_roll([points[i]]):
+					GhostLightning.strike(_fx_root, points[i - 1], points[i], Callable(), 0.0, CHAIN_LOOK)
+			Sfx.play_at("chain_arc", points[1])
 		"pickup":
 			if e[1] == me and hud:
 				var def: ItemDef = Content.items.get(e[2])
@@ -1613,7 +1654,7 @@ func _client_event(e: Array) -> void:
 		"throw":
 			# The owner drew its own when the hand let go (fx_throw).
 			if e[1] != me and thrown_view and players.has(e[1]):
-				thrown_view.launch(players[e[1]], ProjectileMotion.type_table()[e[2]], e[3], e[4])
+				thrown_view.launch(players[e[1]], ProjectileMotion.type_table()[e[2]], e[3], e[4], e[5])
 		"stick":
 			if thrown_view:
 				thrown_view.stick(e[1], e[2], e[3], e[4], e[5])
@@ -1769,11 +1810,12 @@ func fx_stamp(p: Player, radius: float) -> void:
 
 
 ## Client: ghost lightning from the player's hand to the first wall or drawn enemy his aim meets, drawn at once.
-func fx_bolt(p: Player, reach: float) -> void:
+## wide: as in aim_ray.
+func fx_bolt(p: Player, reach: float, wide := 0.0) -> void:
 	if is_bot:
 		return
 	var origin := PlayerMotor.aim_origin(p.position, p.yaw)
-	var hit := _ghost_lightning(p, origin, fx_aim_end(p, reach))
+	var hit := _ghost_lightning(p, origin, fx_aim_end(p, reach), wide)
 	# It kicks back, and jars the view when it meets a body.
 	p.kick_camera(Vector3(24.0, -8.0, -10.0))
 	if hit:
@@ -1781,14 +1823,14 @@ func fx_bolt(p: Player, reach: float) -> void:
 
 
 ## Client: the local player's weapon leaves the hand, drawn at once, aimed as the server will aim it
-## (ThrownWeapons.launch). Where it sticks is the server's word.
-func fx_throw(p: Player, projectile_id: String) -> void:
+## (ThrownWeapons.launch). Where it sticks is the server's word. speed_mult, charge: of a charged throw (WeaponDef).
+func fx_throw(p: Player, projectile_id: String, speed_mult: float = 1.0, charge: float = 0.0) -> void:
 	if thrown_view == null:
 		return
 	var def: ProjectileDef = Content.projectiles[projectile_id]
 	var origin := PlayerMotor.aim_origin(p.position, p.yaw)
 	var end := enemy_view.ray_end(origin, fx_aim_end(p, ThrownWeapons.AIM_RANGE))
-	thrown_view.launch(p, def, origin, ThrownWeapons.launch_velocity(origin, end, def))
+	thrown_view.launch(p, def, origin, ThrownWeapons.launch_velocity(origin, end, def, def.speed * speed_mult), charge)
 
 
 ## Client: ghostly liquid splashes off a body hit at `at` by something going along `dir`. Null if it is not shown.
@@ -1798,10 +1840,10 @@ func fx_splash(at: Vector3, dir: Vector3) -> GhostSplash:
 
 ## From `origin`, the player's aim, to `to` or the first enemy drawn before it, which is thrown back. True if there is
 ## one. It is drawn from the hand, or from the aim if the player's model has none.
-func _ghost_lightning(p: Player, origin: Vector3, to: Vector3) -> bool:
+func _ghost_lightning(p: Player, origin: Vector3, to: Vector3, wide := 0.0) -> bool:
 	var slot := -1
 	if enemy_view:
-		var hit := enemy_view.ray_hit(origin, to)
+		var hit := enemy_view.ray_hit(origin, to, wide)
 		slot = hit[1]
 		if slot >= 0:
 			to = hit[0]

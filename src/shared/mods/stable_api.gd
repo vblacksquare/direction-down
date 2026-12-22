@@ -50,6 +50,7 @@ const LIST := {
 		"restore_mana": "... gives it mana",
 		"aim_ray": "The first thing along a ray, level or enemy",
 		"shot_ray": "The first thing a caster's shot hits",
+		"chain_targets": "Server: the enemies a chain of lightning runs through",
 		"melee_targets": "Enemies in front of a player; also breaks objects there",
 		"melee_bodies": "The same as body references, players too with friendly fire",
 		"view_player": "Client: the player the camera follows",

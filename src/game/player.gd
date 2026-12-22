@@ -24,6 +24,8 @@ const SEND_REDUNDANCY := 4
 const MAX_INPUT_QUEUE := 10
 ## A weapon clicked while its last attack is still going on attacks as soon as it can, if that is this soon, seconds.
 const CLICK_BUFFER := 0.45
+## Another player's arm held back for a throw comes down after this many seconds without a word of the throw.
+const LET_DOWN_AFTER := 0.2
 ## The spring that brings the camera back after a kick, 1/s^2 and 1/s: over in about a third of a second.
 const KICK_STIFFNESS := 420.0
 const KICK_DAMPING := 22.0
@@ -72,6 +74,8 @@ var effects: Dictionary = {}
 var barrier: Array[float] = [0.0, 0.0, 0.0]
 var barrier_time: Array[float] = [0.0, 0.0, 0.0]
 var _dot_timer := 0.0
+## The stats that follow the mana (ItemDef.mana_stats) as they are without its part: stat id -> value.
+var _mana_free: Dictionary = {}
 
 # Server side.
 var input_queue: Array = []
@@ -115,6 +119,8 @@ var _lies_facing := Basis.IDENTITY
 var _ward: SlideWard
 ## What a dash leaves behind it (client only; null without a skeleton).
 var _dash_trail: DashTrail
+var _charge: ThrowCharge  # on the weapon held back for a throw
+var _unwound := 0.0  # seconds since nothing is held back
 ## Client: how far the model is turned away from where the player looks, to face the way of a dash, radians.
 var _dash_turn := 0.0
 ## Owning client: how much a dash widens the view, 0 to 1.
@@ -171,6 +177,7 @@ func setup(p_world: World, p_peer_id: int, p_name: String, p_local: bool, with_v
 	recompute_stats()
 	hp = stats["max_health"]
 	mana = stats["max_mana"]
+	_follow_mana()
 	if with_visuals:
 		_build_visual()
 		if is_local:
@@ -186,9 +193,32 @@ func recompute_stats() -> void:
 	if old_max > 0.0:
 		hp = clampf(hp + stats["max_health"] - old_max, 1.0, stats["max_health"])
 	mana = minf(mana, stats["max_mana"])
+	_mana_free.clear()
+	for id: String in items:
+		var def: ItemDef = Content.items.get(id)
+		if def:
+			for stat_id: String in def.mana_stats:
+				_mana_free[stat_id] = float(stats.get(stat_id, 0.0))
+	_follow_mana()
 	Abilities.sync(ability_state, items)
 	if accessories:
 		accessories.show_items(items)
+
+
+## Brings the stats that depend on the mana (ItemDef.mana_stats) up to date with it. The server and the predicting
+## client both do it at the start of every input frame, from the same mana.
+func _follow_mana() -> void:
+	if _mana_free.is_empty():
+		return
+	var full := mana / maxf(float(stats["max_mana"]), 0.001)
+	for stat_id: String in _mana_free:
+		var v: float = _mana_free[stat_id]
+		for id: String in items:
+			var def: ItemDef = Content.items.get(id)
+			if def and def.mana_stats.has(stat_id):
+				v += float(def.mana_stats[stat_id]) * int(items[id]) * def.mana_share(full)
+		var stat: StatDef = Content.stats.get(stat_id)
+		stats[stat_id] = clampf(v, stat.min_value, stat.max_value) if stat else v
 
 
 ## Forgets effects, barriers, ability cooldowns and forced movement (new run, respawn).
@@ -380,6 +410,7 @@ func _count_crouch(frame: Array, delta: float) -> void:
 ## frame like cooldowns: the server sometimes runs two frames in one tick to catch up, and per tick the
 ## client would count more mana than the server and predict abilities the server then refuses.
 func _simulate(frame: Array, delta: float) -> Array[String]:
+	_follow_mana()
 	Abilities.recharge(ability_state, delta, attack_speed())
 	var used := Abilities.activate(self, frame)
 	motor["aim_mult"] = Abilities.move_mult(ability_state)
@@ -488,6 +519,13 @@ func armor_from_effects() -> float:
 	return armor
 
 
+func resist_from_effects() -> float:
+	var resist := 0.0
+	for e in effects:
+		resist += Effects.defs()[e].physical_resist * float(effects[e][2])
+	return resist
+
+
 ## Attack rate multiplier from the stat and status effects. Owning client: the same from its copy.
 func attack_speed() -> float:
 	var pct := float(stats.get("attack_speed_pct", 0.0))
@@ -514,6 +552,7 @@ func on_snapshot(s: Array, now: float) -> void:
 		pending_state = s
 	else:
 		mana = s[9]
+		_follow_mana()
 		_take_abilities(s[6])
 		PlayerMotor.unpack_state(motor, s[5])
 		position = s[1]
@@ -634,6 +673,9 @@ func _sample_input(delta: float) -> Array:
 				buttons |= ActionDef.bit(id)
 		for id: String in ability_state:
 			var def: AbilityDef = Content.abilities[id]
+			# The click is answered: from here on the throw goes by the button.
+			if def.weapon and def.weapon.winding(ability_state[id]):
+				_clicked.erase(id)
 			var click := AbilityBinds.just_pressed(id)
 			if def.attack and click and not (def.weapon and def.weapon.follows_button()):
 				_clicked[id] = CLICK_BUFFER
@@ -898,12 +940,42 @@ func _pose(delta: float = get_process_delta_time()) -> void:
 		animator.set_empty(world.thrown_view != null and Abilities.hand_empty(ability_state))
 		animator.set_stock(world.thrown_view.stock(self) if world.thrown_view else -1)
 		animator.weak = _is_weak(animator.weak)
+		_show_windup(delta)
 		animator.update(delta, t.origin, -t.basis.z, bool(motor["grounded"]), burst,
 			bool(motor.get("crouching", false)), "stunned" if float(motor["stun_time"]) > 0.0 else stance)
 		var air_jumps := int(motor["air_jumps"])
 		if air_jumps > _air_jumps_shown:
 			animator.air_jump()
 		_air_jumps_shown = air_jumps
+
+
+## A weapon held back for a throw: the arm is drawn back and the charge gathers on the shaft.
+func _show_windup(delta: float) -> void:
+	var weapon: WeaponDef = null
+	var now := 0.0
+	for id: String in ability_state:
+		var w := (Content.abilities[id] as AbilityDef).weapon
+		if alive and w and w.winding(ability_state[id]):
+			weapon = w
+			now = w.charge_of(float(ability_state[id][WeaponDef.GAUGE]))
+	if weapon:
+		_unwound = 0.0
+		animator.wind_up(weapon.throw_time / attack_speed(), now)
+	else:
+		# Of another player the snapshot may come before the word that he has thrown.
+		_unwound += delta
+		if is_local or _unwound > LET_DOWN_AFTER:
+			animator.let_down()
+	if _charge == null:
+		if now <= 0.0 or world.is_bot or not visual.is_inside_tree():
+			return
+		_charge = ThrowCharge.new()
+		visual.add_child(_charge)
+	if _charge.advance(delta, weapon_pose(), now, weapon != null) and weapon.charged_sound != "":
+		if is_local:
+			Sfx.play(weapon.charged_sound)
+		else:
+			Sfx.play_at(weapon.charged_sound, _charge.global_position)
 
 
 ## Whether a dash carries him right now: the push-off before it is over.
@@ -1106,6 +1178,7 @@ func change_character(id: String) -> void:
 	_skeleton = null
 	accessories = null
 	_dash_trail = null
+	_charge = null
 	animator = null
 	_tag = null
 	_blow = {}

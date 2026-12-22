@@ -23,6 +23,9 @@ var move_speed_pct := 0.0
 var attack_speed_pct := 0.0
 ## Armor added per stack (negative breaks armor).
 var armor := 0.0
+## Physical resistance added per stack, percentage points on top of what armor blocks (negative: the body takes
+## that much more physical damage, even without any armor). Scaled by the applier's "power".
+var physical_resist := 0.0
 ## The target cannot move, attack or use abilities.
 var stuns := false
 ## Little flames in `color` play on the body (a fire; see Flames).
@@ -50,6 +53,7 @@ func _init(d: Dictionary = {}, p_mod_id: String = "") -> void:
 	move_speed_pct = float(d.get("move_speed_pct", move_speed_pct))
 	attack_speed_pct = float(d.get("attack_speed_pct", attack_speed_pct))
 	armor = float(d.get("armor", armor))
+	physical_resist = float(d.get("physical_resist", physical_resist))
 	stuns = bool(d.get("stuns", stuns))
 	flames = bool(d.get("flames", flames))
 	sound = str(d.get("sound", sound))

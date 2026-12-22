@@ -143,7 +143,8 @@ adds to the lobby screen with `lobby.ready`.
 
 Weapons of your own should hit what `world.melee_bodies(player, reach, half_angle)` and
 `world.shot_ray(caster, origin, dir, range).body` return (body references): enemies, and with friendly fire on
-other players. `melee_targets` and `aim_ray` see enemies only.
+other players. `melee_targets` and `aim_ray` see enemies only. `aim_ray` and `shot_ray` take `wide` last: metres beside an enemy that
+still count as a hit. `world.chain_targets(from, reach, jumps, skip)` picks the enemies for a chain of lightning.
 
 The server does not download anything itself: put the same packs into its `mods/` folder. It refuses to
 start if a listed `server` or `both` mod is not loaded.
@@ -161,7 +162,7 @@ never checked. Private repositories are not supported.
 | `api.stat({...})` | Stat: `id`, `default`, `min`, `max`, `percent`, `unit`, `flag`, `group` |
 | `api.rarity({...})` | Rarity: `id` (its name is `RARITY_<ID>` in `lang/ru.json`), `color`, `weight` (how often enemies get its items; chests have their own weights), `pickup_sound` |
 | `api.pack({...})` | Pack of cards: `id`, `weight` (its chance against the other packs in a chest, default 100; 0: never), `color` (its accent in the item browser); its name is `PACK_<ID>` in `lang/ru.json`, a description `PACK_<ID>_DESC` is optional. Core has `base`, the cards that only raise stats (`mods/core/base_pack.gd`), and `innate`, what characters start with (`mods/core/innate_pack.gd`). Every pack with items gets a page in the item browser (hook `items.page`) |
-| `api.item({...})` | Item (a card): `id`, `pack` (id of the pack it belongs to; without one neither chests nor the director give it, which is right only for the own items of elites and bosses, made `hidden`), `rarity`, `stats` (value per copy), `values` (numbers of its behaviour), `enemy_allowed`, `chest_allowed`, `droppable` (see Passing items), `ability` (id of the ability it grants), `enemy_attacks` (attacks an enemy carrying it uses, see Bosses), `hidden`, `innate` (see Movement), `mounts`, `particles`, `particle_color` (see [Accessories](#accessories)) |
+| `api.item({...})` | Item (a card): `id`, `pack` (id of the pack it belongs to; without one neither chests nor the director give it, which is right only for the own items of elites and bosses, made `hidden`), `rarity`, `stats` (value per copy), `mana_stats` and `mana_neutral` (see [Stats and item texts](#stats-and-item-texts)), `values` (numbers of its behaviour), `enemy_allowed`, `chest_allowed`, `droppable` (see Passing items), `ability` (id of the ability it grants), `enemy_attacks` (attacks an enemy carrying it uses, see Bosses), `hidden`, `innate` (see Movement), `mounts`, `particles`, `particle_color` (see [Accessories](#accessories)) |
 | `api.enemy({...})` | Enemy: `id`, `health`, `speed`, `damage`, `attack_range`, `attack_cooldown`, `radius`, `height`, `cost`, `gold`, `min_difficulty`, `weight`, `color`, `control_resist`, `model` (.glb; an animated one times the attack, see `tools/blender/ANIMATION.md`); ranged: `projectile`, `preferred_range`, `spread` (degrees); flying: `fly_height`; climbing walls of any height and over other enemies (a pressing horde piles up, riders move with what they stand on): `climbs`; leaping onto ledges and onto enemies in the way, then running over their backs: `jump_height` (metres); sounds: `attack_sound`, `death_sound`; marks on the ground: `tracks`, `remains`; how its body goes: `death`, `death_view`, see [Enemy deaths](#enemy-deaths); a boss: `boss`, see Bosses; its own mind: `behavior`, see [Enemy behaviour](#enemy-behaviour) |
 | `api.enemy_attack({...})` | Telegraphed attack of an enemy, see Bosses |
 | `api.attack_shape({...})` | A new shape for them: `id`, `outline`, `aim`, `strike`, `draw`, see Bosses |
@@ -215,6 +216,15 @@ text); `flag: true` shows "yes" / "no" instead of a number and leaves the stat o
 
 `group` is the heading it stands under on the character sheet: `body`, `attack`, `movement`, `other` (the default) or
 your own, named by `STAT_GROUP_<GROUP>`. An optional `STAT_<ID>_DESC` says there what the stat is for.
+
+An item's `mana_stats` add to a player's stats by how full the mana is: the whole value (per copy) when it is full,
+nothing at `mana_neutral` (a share of max mana, 0 by default), and below that a penalty on the same straight line. The
+client predicts with them. They are added after `stats.compute`; `max_health` and `max_mana` do not belong there.
+
+```gdscript
+api.item({"id": "my_focus", "rarity": "green", "mana_stats": {"move_speed_pct": 20.0}, "mana_neutral": 0.5})
+# full mana: +20%, half: 0, empty: -20%
+```
 
 Hold Tab in the game for the character sheet: every stat, item, ability and effect, each told about in full when the
 cursor is on it (hook `sheet.tip` changes these texts). Item descriptions are built from data:
@@ -270,7 +280,8 @@ Combat.deal(world, attacker, target, 20.0, "magical", 0.0, {"source": "my_item"}
 ```
 
 Damage over time carries the item given to `Effects.apply` (see [Status effects](#status-effects)) and has
-the tags `dot` and `effect`.
+the tags `dot` and `effect`. The jumps of the ghost hand's lightning have `chain` (1 for the first) and `effect_power`,
+the strength (0 to 1) that effects put on by this hit should have.
 
 ## End screen
 
@@ -489,6 +500,7 @@ api.effect({"id": "frostbite", "color": Color(0.6, 0.9, 1.0), "duration": 4.0, "
 | `damage_per_second`, `damage_type` | Damage over time, ticked twice a second |
 | `move_speed_pct`, `attack_speed_pct` | Negative slows down |
 | `armor` | Added armor; negative breaks it |
+| `physical_resist` | Percentage points of physical damage blocked on top of armor; negative makes even a body without armor take more. Scaled by `power` |
 | `stuns` | No movement, attacks or abilities |
 | `sound` | Sound id played where the effect takes hold of a body |
 | `color`, `priority` | Tint of an affected enemy; the highest priority wins |
@@ -503,9 +515,9 @@ Effects.apply(world, attacker, target, "frostbite")  # optional: duration, power
 Effects.stacks(world, target, "frostbite")
 ```
 
-`power` multiplies damage over time; `item` is the id of the item behind the effect, which the end screen
+`power` multiplies damage over time and `physical_resist`; `item` is the id of the item behind the effect, which the end screen
 credits with that damage. Base effects: `burn`, `poison`, `bleed`, `slow`, `freeze`,
-`stun`, `armor_break`. At most 63 effects can be registered.
+`stun`, `armor_break`, `ghostly`. At most 63 effects can be registered.
 
 ## Movement
 
@@ -852,7 +864,7 @@ api.ability({"id": "axe_throw", "bind": "mouse_left", "reach": 20.0, "swing": tr
 
 | Class | How it plays | Its keys |
 | --- | --- | --- |
-| `throwing` | A magazine of things to throw. After a throw the next one is taken out of the bundle at the waist. They go through what they kill, stick in the first body that lives or in the level, and the reload brings them all back into the bundle | `projectile` (how fast it flies is its `speed`), `magazine`, `draw_time` (taking the next one), `throw_time` (click to release), `reload_time` (all of them) |
+| `throwing` | A magazine of things to throw. After a throw the next one is taken out of the bundle at the waist. They go through what they kill, stick in the first body that lives or in the level, and the reload brings them all back into the bundle | `projectile` (how fast it flies is its `speed`), `magazine`, `draw_time` (taking the next one), `throw_time` (click to release), `reload_time` (all of them); a throw that can be held back: `charge_time` (press to full charge, more than `throw_time`), `charge_speed` (how many times its speed at full charge, 2 by default), `charge_move` (share of the walking speed meanwhile), `charged_sound` |
 | `shotgun` | A cone of pellets; those that meet one body are one hit. Shells go in one by one and a shot breaks the reload off | `pellets` (each deals `damage`), `spread` (half angle, degrees), `reach`, `recoil` (m/s, felt in the air), `magazine`, `interval`, `reload_time` (per shell), `reload_single` |
 | `bow` | Drawn while held, shoots when let go. Crouching, a stun or a pause lets it down | `projectile`, `charge_time`, `min_power` (share of damage and speed of the weakest shot), `pierce` (bodies a full draw goes through), `charge_move` (share of the walking speed while drawn), `interval` |
 | `beam` | Pulses while held, stronger the longer it stays on one body; overheats and then has to cool down fully | `reach`, `interval` (between pulses), `ramp_time`, `ramp_damage` (how many times the first pulse), `heat_time`, `cool_time`, `loop_sound`, `mark` (what its end leaves on the ground) |
@@ -865,7 +877,12 @@ the bow: its arrow is a projectile, use `projectile.hit`).
 - An empty magazine reloads by itself, the reload key (R) fills one that is not empty. `charges_per_extra_copy` on the
   ability adds rounds for more copies of its item.
 - `Player.ability_state[id]` of a weapon is `[rounds, reload left, rounds it holds, time to the next attack, gauge]`
-  (`WeaponDef.ROUNDS`, `RELOAD`, `TOP`, `WAIT`, `GAUGE`); the gauge is how far a bow is drawn or how hot a beam is, 0 to 1.
+  (`WeaponDef.ROUNDS`, `RELOAD`, `TOP`, `WAIT`, `GAUGE`); the gauge is how far a bow is drawn, how long a throw has been held back or how hot a beam is, 0 to 1.
+- A throwing weapon with a `charge_time` goes when the button is let go. Within `throw_time` it is an ordinary throw, as
+  quick as without a charge; held longer it gathers a charge from 0 to 1, shown on the shaft (`ThrowCharge`) and round
+  the crosshair. Crouching, a stun or a pause lets it down. `on_hit` gets `hit.charge`, `hit.nth` (which body of this
+  throw, from 0) and `hit.position`, so a full charge can do more: the spear's lightning is `_on_spear_hit` in
+  `mods/core/main.gd`. The damage is tagged with `charge`.
 - The damage is tagged with `source` (the ability) and `weapon` (the class).
 - Bring your own `use` or `play` to change a part and call `Weapons.use(world, caster, def)` or
   `WeaponFx.play(player, def)` for the rest.
@@ -1378,6 +1395,7 @@ and may be lost, so use them for effects, not for game state.
 | `msg` | peer id, text key |
 | `ability` | peer id, ability index, position |
 | `arcs` | from, ends (lightning) |
+| `chain` | points: ghost lightning running from each to the next |
 | `fx` | name, position |
 | `proj` | id, type index, position, velocity, gravity, life, shooter (`World.encode_ref`): a projectile was fired |
 | `phit` | id, position, splash radius, new velocity: it hit something and flies on or turns back |

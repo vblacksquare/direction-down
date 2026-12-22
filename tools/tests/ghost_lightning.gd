@@ -78,4 +78,6 @@ func _check_enemy() -> void:
 	_check("... and knows which", view.ray_hit(from, to)[1] == 3 and view.ray_hit(to, to + Vector3.FORWARD)[1] == -1)
 	var aside := Vector3(def.radius * 1.2 + 0.1, 0.0, 0.0)
 	_check("... but not at one it misses", view.ray_end(from + aside, to + aside).is_equal_approx(to + aside))
+	var wide: Array = view.ray_hit(from + aside, to + aside, 0.4)
+	_check("... unless the shot is wide: then at its body", wide[1] == 3 and wide[0].distance_to(middle) <= def.radius + 0.001, wide)
 	view.free()

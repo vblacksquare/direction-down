@@ -20,6 +20,8 @@ const TURN := 0.9
 const STEP := 0.35
 const MAX_STEPS := 12
 
+## How thick it is: 1 for an ordinary throw.
+var power := 1.0
 var _points: Array[Array] = []  # [where, metres flown, age], the newest last
 var _im := ImmediateMesh.new()
 var _drops: CPUParticles3D
@@ -108,4 +110,4 @@ func _on_strand(strand: int, i: int) -> Array:
 	var dir := (_points[maxi(i - 1, 0)][0] as Vector3).direction_to(_points[mini(i + 1, last)][0])
 	var grown := smoothstep(0.0, SWELL, float(_points[last][1]) - float(p[1]))
 	var aside := GhostLightning.across(dir).rotated(dir, float(p[1]) * TURN + strand * TAU / STRANDS)
-	return [(p[0] as Vector3) + aside * lerpf(WOUND.x, WOUND.y, p[2]) * grown, dir, p[1], HALF_WIDTH * grown, p[2]]
+	return [(p[0] as Vector3) + aside * lerpf(WOUND.x, WOUND.y, p[2]) * grown * power, dir, p[1], HALF_WIDTH * grown * power, p[2]]

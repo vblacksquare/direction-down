@@ -73,6 +73,15 @@ static func hand_empty(state: Dictionary) -> bool:
 	return false
 
 
+## Whether a throwing weapon is held back for a throw: the body is busy with it, and so is what needs the weapon.
+static func winding(state: Dictionary) -> bool:
+	for id: String in state:
+		var w := (Content.abilities[id] as AbilityDef).weapon
+		if w and w.winding(state[id]):
+			return true
+	return false
+
+
 ## The share of its walking speed the body keeps while its weapon is drawn (WeaponDef.charge_move).
 static func move_mult(state: Dictionary) -> float:
 	var mult := 1.0
@@ -83,7 +92,7 @@ static func move_mult(state: Dictionary) -> float:
 	return mult
 
 
-## Lets drawn bows down without a shot.
+## Lets drawn bows, and what is held back for a throw, down without a shot.
 static func let_down(state: Dictionary) -> void:
 	for id: String in state:
 		var w := (Content.abilities[id] as AbilityDef).weapon
@@ -139,6 +148,8 @@ static func activate(p: Player, frame: Array) -> Array[String]:
 		if not p.ability_state.has(def.id) or def.armed and weapon_out(p.ability_state):
 			continue
 		var w := def.weapon
+		if def.armed and w == null and winding(p.ability_state):
+			continue
 		if w and w.charge_time > 0.0:
 			continue  # _tend_weapons draws and shoots it
 		var s: Array = p.ability_state[def.id]
@@ -160,8 +171,9 @@ static func activate(p: Player, frame: Array) -> Array[String]:
 	return used
 
 
-## The parts of the weapons that go on whether or not they are pressed: the reload key, and bows, which are drawn
-## while held and shoot when let go. `quiet`: stunned or crouched, a bow is let down without a shot.
+## The parts of the weapons that go on whether or not they are pressed: the reload key, and those with a charge (bows,
+## some throwing weapons), which are drawn while held and shoot when let go. `quiet`: stunned or crouched, they are let
+## down without a shot. A dash or a slide holds a throw (AbilityDef.swing) as it is until it is over.
 static func _tend_weapons(p: Player, frame: Array, quiet: bool, used: Array[String]) -> void:
 	var wanted: Array = frame[NetConst.F_ABILITIES]
 	for id: String in p.ability_state:
@@ -174,6 +186,8 @@ static func _tend_weapons(p: Player, frame: Array, quiet: bool, used: Array[Stri
 			w.start_reload(s)
 		if w.charge_time <= 0.0:
 			continue
+		if def.swing and PlayerMotor.carried(p.motor) and not quiet:
+			continue
 		var drawn := float(s[WeaponDef.GAUGE])
 		if quiet or def.armed and weapon_out(p.ability_state):
 			s[WeaponDef.GAUGE] = 0.0
@@ -182,8 +196,8 @@ static func _tend_weapons(p: Player, frame: Array, quiet: bool, used: Array[Stri
 				s[WeaponDef.GAUGE] = minf(drawn + NetConst.PHYS_DT * p.attack_speed() / w.charge_time, 1.0)
 		elif drawn > 0.0:
 			s[WeaponDef.GAUGE] = 0.0
-			w.spend(s)
+			w.spend(s, drawn)
 			if not infinite_mana:
 				p.mana = maxf(p.mana - def.mana_cost, 0.0)
-			p.drawn[id] = drawn
+			p.drawn[id] = w.charge_of(drawn) if w.kind == "throwing" else drawn
 			used.append(id)

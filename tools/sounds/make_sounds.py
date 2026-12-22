@@ -42,6 +42,14 @@ def ability_denied(rng, i):
     return finish(x, 1.2, 80.0)
 
 
+@sound("weapons")
+def spear_charged(rng, i):
+    # The throw is ready: the liquid on the shaft snaps taut. A glass fifth over a soft knock, voices rising out of it.
+    zap = moving(noise(rng, 0.16), glide(0.16, (0, 900), (0.16, 5200)), 3.0) * decay(0.16, 0.05, 0.004)
+    return finish(layers((thump(0.2, 210, 80, 0.03, 0.05), 0.5), (zap, 0.5), (bell(rng, E5, 0.7, 0.16), 0.6),
+        (bell(rng, B5, 0.6, 0.12), 0.45, 0.045), (ghost(rng, [E4, B4, E5], 0.8, 0.12), 0.12)), 1.2, 90.0)
+
+
 @sound("weapons", loop=True)
 def slide(rng, i):
     # The hero glides on a layer of ghostly liquid: a wet rush, bubbles, a low hum under it.

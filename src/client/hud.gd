@@ -35,6 +35,7 @@ var _hp_bar: HudWidgets.VitalBar
 var _mana_bar: HudWidgets.ThinBar
 var _mana_label: Label
 var _abilities: HFlowContainer
+var _charge: HudWidgets.ChargeArc
 ## Movement skills (the strafe), apart from the ability bar.
 var _movement: HBoxContainer
 ## ability id -> AbilitySlot, or MovementGauge for a movement skill
@@ -247,6 +248,8 @@ func _ready() -> void:
 		for d: Vector2 in [Vector2.UP, Vector2.DOWN, Vector2.LEFT, Vector2.RIGHT]:
 			crosshair.draw_line(d * 6.0, d * 13.0, Color(0, 0, 0, 0.5), 4.0)
 			crosshair.draw_line(d * 6.0, d * 13.0, Ink.BONE, 2.0))
+	_charge = HudWidgets.ChargeArc.new()
+	crosshair.add_child(_charge)
 	crosshair.set_anchors_preset(Control.PRESET_CENTER)
 	root.add_child(crosshair)
 	hit_marker = HitMarker.new()
@@ -501,12 +504,20 @@ func _refresh_abilities(p: Player) -> void:
 
 func _update_abilities(p: Player, delta: float) -> void:
 	var out := Abilities.weapon_out(p.ability_state)
+	var winding := Abilities.winding(p.ability_state)
+	var charge := 0.0
+	for id: String in p.ability_state:
+		var w := (Content.abilities[id] as AbilityDef).weapon
+		if w and w.winding(p.ability_state[id]):
+			charge = w.charge_of(float(p.ability_state[id][WeaponDef.GAUGE]))
+	_charge.show_charge(charge, delta)
 	for id: String in _slots:
 		var s: Variant = p.ability_state.get(id)
 		if s == null:
 			continue
 		if _slots[id] is HudWidgets.AbilitySlot:
-			_slots[id].update(s, p.mana, delta, out and (Content.abilities[id] as AbilityDef).armed)
+			var def: AbilityDef = Content.abilities[id]
+			_slots[id].update(s, p.mana, delta, def.armed and (out or winding and def.weapon == null))
 		else:
 			_slots[id].update(s, p.mana, delta)
 

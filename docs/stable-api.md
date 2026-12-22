@@ -65,15 +65,16 @@ another enemy after the first one's death: compare `gen` before using one you ke
 | `func ref_aim(r: Dictionary) -> Dictionary` | ... from where and in what direction it aims |
 | `func ref_heal(r: Dictionary, amount: float) -> void` | ... heals it |
 | `func restore_mana(r: Dictionary, amount: float) -> void` | ... gives it mana |
-| `func aim_ray(origin: Vector3, dir: Vector3, max_range: float, shooter: Dictionary = {}) -> Dictionary` | The first thing along a ray, level or enemy |
-| `func shot_ray(shooter: Dictionary, origin: Vector3, dir: Vector3, max_range: float) -> Dictionary` | The first thing a caster's shot hits |
+| `func aim_ray(origin: Vector3, dir: Vector3, max_range: float, shooter: Dictionary = {}, wide := 0.0) -> Dictionary` | The first thing along a ray, level or enemy |
+| `func shot_ray(shooter: Dictionary, origin: Vector3, dir: Vector3, max_range: float, wide := 0.0) -> Dictionary` | The first thing a caster's shot hits |
+| `func chain_targets(from: Vector3, reach: float, jumps: int, skip: Array = []) -> Array[int]` | Server: the enemies a chain of lightning runs through |
 | `func melee_targets(p: Player, reach: float, half_angle: float) -> Array` | Enemies in front of a player; also breaks objects there |
 | `func melee_bodies(p: Player, reach: float, half_angle: float) -> Array[Dictionary]` | The same as body references, players too with friendly fire |
 | `func view_player() -> Player` | Client: the player the camera follows |
 | `func fx_shot(p: Player, reach: float) -> void` | Client: a shot from the crosshair |
-| `func fx_bolt(p: Player, reach: float) -> void` | Client: the ghost hand's bolt |
+| `func fx_bolt(p: Player, reach: float, wide := 0.0) -> void` | Client: the ghost hand's bolt |
 | `func fx_melee(p: Player, reach: float, half_angle: float, dir: Vector3, power: float, sound: String) -> int` | Client: a blow and what it hits |
-| `func fx_throw(p: Player, projectile_id: String) -> void` | Client: throws a projectile's model |
+| `func fx_throw(p: Player, projectile_id: String, speed_mult: float = 1.0, charge: float = 0.0) -> void` | Client: throws a projectile's model |
 
 ### Player
 
@@ -210,7 +211,7 @@ another enemy after the first one's death: compare `gen` before using one you ke
 
 | Member | |
 | --- | --- |
-| `func launch(p: Player, ability_id: String, projectile_id: String, on_hit: Callable) -> void` | Throws a weapon that has to be fetched back |
+| `func launch(p: Player, ability_id: String, projectile_id: String, on_hit: Callable, charge: float = 0.0) -> void` | Throws a weapon that has to be fetched back |
 | `func out(peer: int) -> bool` | Whether something of a player's is out there |
 
 ### BossFight

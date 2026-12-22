@@ -45,8 +45,8 @@ func _init(p_world: World) -> void:
 
 
 ## The player's weapon leaves the hand toward where the player aims now. on_hit(body: Dictionary, dir: Vector3)
-## deals the damage and returns Combat.deal's result.
-func launch(p: Player, ability_id: String, projectile_id: String, on_hit: Callable) -> void:
+## deals the damage and returns Combat.deal's result. charge: of the throw, 0 to 1 (WeaponDef.charge_time).
+func launch(p: Player, ability_id: String, projectile_id: String, on_hit: Callable, charge: float = 0.0) -> void:
 	var f := Flight.new()
 	f.ability = ability_id
 	f.def = Content.projectiles[projectile_id]
@@ -54,7 +54,8 @@ func launch(p: Player, ability_id: String, projectile_id: String, on_hit: Callab
 	var me := {"kind": "player", "id": p.peer_id}
 	var aim := world.ref_aim(me)
 	f.pos = aim.origin
-	f.vel = launch_velocity(f.pos, world.shot_ray(me, aim.origin, aim.dir, AIM_RANGE).position, f.def)
+	f.vel = launch_velocity(f.pos, world.shot_ray(me, aim.origin, aim.dir, AIM_RANGE).position, f.def,
+		f.def.speed * (Content.abilities[ability_id] as AbilityDef).weapon.speed_mult(charge))
 	f.gravity = f.def.gravity
 	f.life = f.def.life
 	var ctx := _context(p, f)
@@ -70,7 +71,7 @@ func launch(p: Player, ability_id: String, projectile_id: String, on_hit: Callab
 		world.push_event(["unthrow", p.peer_id, f.pos])
 		return
 	_of(flights, p.peer_id).append(f)
-	world.push_event(["throw", p.peer_id, ProjectileMotion.type_table().find(f.def), f.pos, f.vel])
+	world.push_event(["throw", p.peer_id, ProjectileMotion.type_table().find(f.def), f.pos, f.vel, charge])
 
 
 ## The low arc that reaches the target, or straight at it if it is out of reach.

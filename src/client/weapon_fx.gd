@@ -7,15 +7,18 @@ static func play(p: Player, def: AbilityDef) -> void:
 	var w := def.weapon
 	match w.kind:
 		"throwing":
-			var release := w.throw_time / p.attack_speed()
+			var charge := float(p.drawn.get(def.id, 0.0)) if w.charge_time > 0.0 and p.is_local else 0.0
+			var release := _release(p, def) / p.attack_speed()
 			p.play_throw(release)
+			if charge > 0.0:
+				p.kick_camera(Vector3(-10.0, 0.0, -4.0) * charge)
 			if p.is_local:
 				# A tween of the player's own, not a timer: it goes with the player when the world is left.
 				var tween := p.create_tween()
 				tween.tween_interval(release)
 				tween.tween_callback(func() -> void:
 					if p.alive:
-						p.world.fx_throw(p, w.projectile))
+						p.world.fx_throw(p, w.projectile, w.speed_mult(charge), charge))
 		"shotgun":
 			if p.is_local:
 				p.world.fx_pellets(p, w)
@@ -25,3 +28,14 @@ static func play(p: Player, def: AbilityDef) -> void:
 		"beam":
 			if p.is_local and p.world.beam_view:
 				p.world.beam_view.pulse(p, def, p.world.fx_beam_end(p, w.reach))
+
+
+## Seconds (at attack speed 1) until what is thrown leaves the hand. Of another player only the last snapshot is known:
+## before the throw, or after it.
+static func _release(p: Player, def: AbilityDef) -> float:
+	var w := def.weapon
+	var state: Array = p.ability_state.get(def.id, [])
+	if w.charge_time <= 0.0 or state.is_empty():
+		return w.throw_time
+	var left := w.leaves_in(state)
+	return left if left > 0.0 else w.let_go_time(float(state[WeaponDef.GAUGE]))
