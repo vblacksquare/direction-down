@@ -9,7 +9,8 @@ extends Node
 var _world: World
 var _frames := 0
 var _failed := 0
-var _path := "user://screens_test_settings.cfg"
+## Tests run in parallel: temporary files are named after the process.
+var _path := "user://screens_test_%d.cfg" % OS.get_process_id()
 
 
 func _ready() -> void:
@@ -189,8 +190,8 @@ func _keys_in(text: String) -> String:
 func _check_packed_icon() -> void:
 	var image := Image.create_empty(8, 8, false, Image.FORMAT_RGBA8)
 	image.fill(Color.WHITE)
-	var png := "user://screens_test_icon.png"
-	var pack := "user://screens_test_icon.pck"
+	var png := "user://screens_test_%d.png" % OS.get_process_id()
+	var pack := "user://screens_test_%d.pck" % OS.get_process_id()
 	image.save_png(png)
 	var packer := PCKPacker.new()
 	packer.pck_start(pack)
