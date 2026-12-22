@@ -28,6 +28,10 @@ Sfx="*res://src/autoload/sfx.gd"
 window/stretch/mode="canvas_items"
 window/stretch/aspect="expand"
 
+[editor_plugins]
+
+enabled=PackedStringArray("res://addons/export_raw_files/plugin.cfg")
+
 [gui]
 
 common/auto_focus_strategy=1
@@ -45,3 +49,4 @@ common/physics_ticks_per_second=60
 
 rendering_device/driver.windows="d3d12"
 lights_and_shadows/multi_bounce_occlusion/enabled=true
+textures/vram_compression/import_etc2_astc=true

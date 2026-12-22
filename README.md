@@ -30,9 +30,10 @@ Other arguments (after `--`): `--seed=N`, `--max-players=N`, `--max-enemies=N`, 
 (open the in-game menu, or its settings page, on joining), `--settings=PATH` (another settings file; without it
 bots and `--write-movie` recordings use the default settings and save nothing).
 
-Tests: `tools/tests/run_all.sh` runs every headless check in `tools/tests/` (one of them:
-`godot --headless --path . --script res://tools/tests/run.gd -- res://tools/tests/<name>.gd`);
-`tools/test_mod_download.sh` checks the modpack download and join, against a local mock of GitHub.
+Tests: `tools/tests/run_all.sh` runs every headless check in `tools/tests/` in parallel (some of them:
+`tools/tests/run_all.sh movement level`); `tools/tests/smoke.sh` plays a match with two bots,
+`tools/tests/bench.sh` times the server with 300 enemies, and `tools/test_mod_download.sh` checks the modpack
+download and join, against a local mock of GitHub. CI, releases and exports: [docs/building.md](docs/building.md).
 
 Network testing (client): `--sim-lag=MS` adds that much round-trip time and `--sim-loss=PCT` drops that share of
 packets, both only for unreliable traffic (snapshots and input; reliable messages are not affected).
@@ -92,8 +93,9 @@ the same run gets their items, gold, health, mana and position back. The server 
 | `mods/core/` | The base game, registered as a built-in mod |
 | `mods_src/` | Source of example mods (ignored by Godot, packed with `tools/pack_mod.gd`) |
 | `templates/mod-template/` | Starting point of a mod repository with a release workflow |
-| `tools/` | Pack builder, hook docs generator, tests |
-| `docs/` | Modding guide |
+| `tools/` | Pack builder, hook docs generator, tests, CI setup |
+| `addons/` | Editor plugin used by exports |
+| `docs/` | Modding guide, building and CI, level blocks, sounds |
 
 ## Network model
 
