@@ -293,13 +293,15 @@ def terrain_material():
     col, off = k.v("SCALE", col, scale=grain), k.v("ADD", off, bump)
     # The colour of the meadow where the blades end.
     md = meadow_colours()
-    dry = k.m("ADD", k.m("MULTIPLY", ac[2], 1.1), k.m("SUBTRACT", k.m("MULTIPLY", 0.55, k.step(0.45, 0.75, k.noise(bxy, 0.06))), 0.05), clamp=True)
+    dry = k.m("ADD", k.m("MULTIPLY", ac[2], 1.1), k.m("SUBTRACT", k.m("MULTIPLY", 0.5, k.step(0.45, 0.75, k.noise(bxy, 0.06))), 0.04), clamp=True)
     meadow = k.mix(dry, k.mix(ac[1], md["green_color"], md["moss_color"]), md["dry_color"])
+    under = k.m("MULTIPLY", k.m("MULTIPLY", k.step(0.2, 0.75, k.attr("density")["Fac"]), k.m("SUBTRACT", 1.0, bare)), 0.7)
+    col = k.mix(under, col, k.v("SCALE", meadow, scale=k.m("MULTIPLY", 0.975, k.lerp(k.v("DOT_PRODUCT", col, (2, 2, 2)), 0.45, 0.85))))
     eye = k.v("DOT_PRODUCT", k.new("ShaderNodeNewGeometry").outputs["Incoming"], nrm)
     far = k.m("MULTIPLY", k.m("MULTIPLY", k.step(28.0, 74.0, dist), k.step(0.05, 0.55, k.attr("density")["Fac"])),
               k.m("MULTIPLY", k.m("SUBTRACT", 1.0, bare), k.lerp(k.m("ABSOLUTE", eye), 0.95, 0.6)))
     ripple = k.m("MULTIPLY", k.lerp(k.noise(bxy, 0.55), 0.62, 1.15), k.lerp(k.noise(bxy, 2.3), 0.75, 1.2))
-    col = k.mix(far, col, k.v("SCALE", meadow, scale=k.m("MULTIPLY", 0.95 * 0.9, ripple)))
+    col = k.mix(far, col, k.v("SCALE", meadow, scale=k.m("MULTIPLY", 0.975 * 0.9, ripple)))
     damp = k.m("MULTIPLY", k.step(0.5, 0.72, k.noise(k.v("ADD", bxy, (5, 5, 0)), 0.037)), level)
     rough = k.m("MAXIMUM", k.m("SUBTRACT", k.m("MULTIPLY", rough, inv), k.m("MULTIPLY", k.m("MULTIPLY", 0.25, damp), bare)), 0.06)
     lit = k.m("ADD", 0.45, k.m("MULTIPLY", 0.55, k.m("MULTIPLY", occl, inv)))
@@ -553,26 +555,26 @@ def grass_layer(n, g, basis, eye, mat):
     near = 1 - ss(0, 3.0, np.linalg.norm(at - np.array(eye), axis=-1) - mine)
     tall = (0.4 + 0.85 * lattice(xz * 0.09)) * (0.65 + 0.55 * lattice(xz * 0.55 + 31.0)) * (0.55 + 0.45 * dn)
     size = grows * near * tall
-    dry = np.clip(ground_[..., 2] * 1.1 + 0.55 * ss(0.45, 0.75, lattice(xz * 0.06 + 71.0)) + 0.5 * (r - 0.6), 0, 1)[..., None]
+    dry = np.clip(ground_[..., 2] * 1.1 + 0.5 * ss(0.45, 0.75, lattice(xz * 0.06 + 71.0)) + 0.8 * (r - 0.55), 0, 1)[..., None]
     tip = kind["green_color"] + (kind["moss_color"] - kind["green_color"]) * ground_[..., 1:2]
-    tip = (tip + (kind["dry_color"] - tip) * dry) * (0.65 + 0.6 * r)[None, :, None]
+    tip = (tip + (kind["dry_color"] - tip) * dry) * (0.75 + 0.45 * r)[None, :, None]
     keep = size > 0.05
     alive = keep[:, blade]
     local = root[blade] + (v - root[blade]) * size[:, blade][..., None]
     t = uv2[:, 1]
     swirl = (lattice(xz * 0.45 + 7.0) * 12.566)[:, blade]
-    local[..., 0] += np.cos(swirl) * 0.2 * t * t * size[:, blade]
-    local[..., 2] += np.sin(swirl) * 0.2 * t * t * size[:, blade]
+    local[..., 0] += np.cos(swirl) * 0.12 * t * t * size[:, blade]
+    local[..., 2] += np.sin(swirl) * 0.12 * t * t * size[:, blade]
     local[..., 0] += 0.8 * 0.5 * 0.16 * t * t * size[:, blade]
     world = np.einsum("nij,nvj->nvi", basis[:, :, :3], local) + basis[:, None, :, 3]
     shade = (0.75 + (u["root_shade"] - 0.75) * dn)[:, blade]
-    col = tip[:, blade] * (shade + (1 - shade) * ss(0, 0.75, t))[..., None]
-    col = col + (kind["dry_color"] - col) * (0.45 * ss(0.7, 1.0, t) * ph[blade])[None, :, None]
+    col = tip[:, blade] * (shade + (1 - shade) * ss(0, 0.9, t))[..., None]
+    col = col + (kind["dry_color"] - col) * (0.3 * ss(0.75, 1.0, t) * ph[blade])[None, :, None]
     # What shines through the blades from behind, as brighter upper parts; the thick of the carpet is dim.
     col = col * ((1 + 0.8 * u["glow_through"] * ss(0.1, 0.9, t)) * (0.8 + 0.2 * ss(0, 0.6, t)))[None, :, None]
-    # The rounded normals, upright and leaning to the side the blade faces.
+    # The rounded normals, upright and leaning out of the tuft.
     n_ = np.einsum("nij,vj->nvi", basis[:, :, :3], raw("g%d_n" % n).reshape(-1, 3))
-    n_ = n_ * np.sign(n_[..., 1:2] + 1e-4) * 0.45 + np.array([0.0, 1.0, 0.0])
+    n_ = n_ * 0.6 + np.array([0.0, 1.0, 0.0])
     number = np.cumsum(alive.ravel()) - 1
     tris = (idx[None] + np.arange(len(basis))[:, None, None] * len(v))[alive[:, idx[:, 0]]]
     world, col, n_ = world[alive], col[alive], n_[alive]

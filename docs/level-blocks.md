@@ -320,10 +320,12 @@ imitations of the game's shaders: a close look, not the game's own renderer.
 
 #### Grass (`LevelScatter`)
 
-A continuous carpet of single blades, not tufts. Each 20 m chunk is filled with 1.25 m patches in three layers: 16, 42
-and 115 blades per square metre, ending at 82, 44 and 19 m. `grass.gdshader` decides per blade, from the grass density
-texture, whether it grows, how tall it is and its colour; blades shrink away with the distance, so nothing pops. Neighbouring blades lean the same way in swirls, are lit as rounded
-(the normals turn across the blade), let some of the light through and darken towards the soil where they stand thick.
+A continuous carpet of blades standing in tufts. Each 20 m chunk is filled with 1.25 m patches in three layers: 18, 56
+and 150 blades per square metre, ending at 82, 40 and 16 m. `grass.gdshader` decides per blade, from the grass density
+texture, whether it grows, how tall it is and its colour; blades shrink away with the distance, so nothing pops. Blades stand in tufts (nine to a patch, on the same spots in every
+layer): those of a tuft share a colour and a height, lean out of its middle and are lit as one round thing, and
+where grass is thin whole tufts are left, not single hairs. The soil under thick grass takes a dark shade of its
+colour. Blades taper to a point, are lit as rounded (the normals turn across the blade), let some of the light through and darken towards the soil where they stand thick.
 Thin blades crawl without antialiasing: the `antialiasing` setting is MSAA 4x on the high preset.
 Flowers, bushes, pebbles and debris are models (`scatter.json`, `plant.gdshader`). Chunks are computed on worker
 threads; scatter never touches the layout. The graphics settings scale the blades per square metre

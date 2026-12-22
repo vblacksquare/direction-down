@@ -1,9 +1,9 @@
 // What the terrain and the grass on it must agree about: the noise they read and the colour of the meadow at a
 // spot. The terrain takes that colour where the blades end with the distance, so the carpet has no far edge.
 
-uniform vec3 green_color : source_color = vec3(0.315, 0.345, 0.195);
-uniform vec3 moss_color : source_color = vec3(0.275, 0.33, 0.165);
-uniform vec3 dry_color : source_color = vec3(0.55, 0.48, 0.31);
+uniform vec3 green_color : source_color = vec3(0.315, 0.37, 0.205);
+uniform vec3 moss_color : source_color = vec3(0.265, 0.335, 0.175);
+uniform vec3 dry_color : source_color = vec3(0.53, 0.485, 0.32);
 
 float hash12(vec2 p) {
 	vec3 p3 = fract(vec3(p.xyx) * 0.1031);
@@ -21,8 +21,8 @@ float vnoise(vec2 p) {
 // The colour of a blade's upper part at world (x, z) on ground with this much moss and straw; `tone` (0..1) is the
 // blade's own.
 vec3 meadow_color(vec2 xz, float mossy, float straw, float tone) {
-	float dry = clamp(straw * 1.1 + 0.55 * smoothstep(0.45, 0.75, vnoise(xz * 0.06 + 71.0)) + 0.5 * (tone - 0.6), 0.0, 1.0);
-	return mix(mix(green_color, moss_color, mossy), dry_color, dry) * (0.65 + 0.6 * tone);
+	float dry = clamp(straw * 1.1 + 0.5 * smoothstep(0.45, 0.75, vnoise(xz * 0.06 + 71.0)) + 0.8 * (tone - 0.55), 0.0, 1.0);
+	return mix(mix(green_color, moss_color, mossy), dry_color, dry) * (0.75 + 0.45 * tone);
 }
 
 // How tall the grass stands at a spot (about 0.15..1.5): long waves of tall and short grass, shorter ones inside

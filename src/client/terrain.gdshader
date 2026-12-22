@@ -215,8 +215,12 @@ void fragment() {
 		pert += (flat_side ? vec3(dn.x, 0.0, dn.y) : x_side ? vec3(0.0, dn.y, dn.x) : vec3(dn.x, dn.y, 0.0)) * 0.6 * close;
 	}
 
-	// The meadow seen from afar: the blades end here, their colour does not.
 	float density = texture(density_tex, suv).r;
+	// Under thick grass the soil is dark and of its colour, so what shows between the blades reads as more grass.
+	float under = smoothstep(0.2, 0.75, density) * (1.0 - bare) * 0.7;
+	col = mix(col, meadow_color(xz, a.g, a.b, 0.5) * mix(0.45, 0.85, dot(col, vec3(2.0))), under);
+
+	// The meadow seen from afar: the blades end here, their colour does not.
 	float far_grass = smoothstep(28.0, 74.0, dist / max(grass_reach, 0.1)) * smoothstep(0.05, 0.55, density) * (1.0 - bare);
 	// Seen from above there is more soil between the blades than from the side.
 	vec3 to_eye = normalize(CAMERA_POSITION_WORLD - pos);

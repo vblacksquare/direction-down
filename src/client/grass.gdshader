@@ -1,11 +1,12 @@
 shader_type spatial;
 render_mode cull_disabled, diffuse_lambert_wrap, specular_disabled;
-// The carpet of grass: square patches of evenly spread blades (LevelScatter._patch_mesh). Every blade decides for
+// The carpet of grass: square patches of blades standing in tufts (LevelScatter._patch_mesh). Every blade decides for
 // itself at its own root: whether it grows (the density map), how tall it is and what colour (noise over the world
 // and the ground under it), and where it ends with the distance. So a patch has no edge and no centre, and the
 // layers of detail thin out blade by blade.
 // Mesh: UV the root in the patch (x, z), UV2.x the rank of the blade (0..1), UV2.y the height along it (0..1),
-// COLOR.r its tone, COLOR.g its phase.
+// COLOR.r its tone (mostly its tuft's), COLOR.g its
+// phase, NORMAL where it leans, out of the tuft.
 
 uniform sampler2D density_tex : filter_linear, repeat_disable;
 uniform sampler2D splat_a : filter_linear, repeat_disable;
@@ -22,7 +23,7 @@ uniform float wind_speed = 1.1;
 uniform float fade_start = 14.0;
 uniform float fade_end = 26.0;
 // The colour of a blade at the soil, as a share of its own.
-uniform float root_shade = 0.34;
+uniform float root_shade = 0.42;
 // How much of the light that falls on the back of a blade comes through its front.
 uniform float glow_through = 0.3;
 
@@ -30,6 +31,7 @@ uniform float glow_through = 0.3;
 
 varying vec3 blade_color;
 varying float up_blade;
+varying vec3 soft_normal;
 
 void vertex() {
 	vec3 root = vec3(UV.x, 0.0, UV.y);
@@ -52,7 +54,7 @@ void vertex() {
 	vec3 v = root + (VERTEX - root) * vec3(size, size, size);
 	// Neighbours lie the same way, in swirls of a metre or two, as rain and wind left them.
 	float swirl = vnoise(at.xz * 0.45 + 7.0) * 12.566;
-	v.xz += vec2(cos(swirl), sin(swirl)) * 0.2 * t * t * size;
+	v.xz += vec2(cos(swirl), sin(swirl)) * 0.12 * t * t * size;
 	// The wind comes in fronts that roll over the field.
 	float front = vnoise(at.xz * 0.07 - vec2(TIME * wind_speed * 0.35, TIME * wind_speed * 0.2));
 	float gust = 0.25 + 1.5 * front * front;
@@ -61,19 +63,18 @@ void vertex() {
 	VERTEX = v;
 
 	vec3 tip = meadow_color(at.xz, ground.g, ground.b, COLOR.r);
-	// Dark in the thick of the carpet, not where single blades stand on open ground; the very tips are dry.
+	// Dark in the thick of the carpet, not where single tufts stand on open ground; the very tips are dry.
 	float shade = mix(0.75, root_shade, density);
-	blade_color = tip * mix(shade, 1.0, smoothstep(0.0, 0.75, t));
-	blade_color = mix(blade_color, dry_color, 0.45 * smoothstep(0.7, 1.0, t) * COLOR.g);
+	blade_color = tip * mix(shade, 1.0, smoothstep(0.0, 0.9, t));
+	blade_color = mix(blade_color, dry_color, 0.3 * smoothstep(0.75, 1.0, t) * COLOR.g);
 	up_blade = t;
+	soft_normal = (MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz;
 }
 
 void fragment() {
 	ALBEDO = blade_color;
-	// Lit as the ground it stands on, leaning a little to the side the blade faces, on both faces alike.
-	vec3 up = (VIEW_MATRIX * vec4(0.0, 1.0, 0.0, 0.0)).xyz;
-	// The normals of the mesh turn across the blade, so it reads as rounded.
-	NORMAL = normalize(up + 0.45 * NORMAL * sign(dot(NORMAL, up) + 0.0001));
+	// Lit as the ground it stands on, turned out of the tuft and across the blade, on both faces alike.
+	NORMAL = normalize((VIEW_MATRIX * vec4(vec3(0.0, 1.0, 0.0) + 0.6 * soft_normal, 0.0)).xyz);
 	BACKLIGHT = blade_color * glow_through * smoothstep(0.1, 0.9, up_blade);
 	AO = mix(0.55, 1.0, smoothstep(0.0, 0.6, up_blade));
 	AO_LIGHT_AFFECT = 0.3;
