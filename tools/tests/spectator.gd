@@ -75,7 +75,7 @@ func _check_death() -> void:
 	var at := b.position
 	b.receive_input([[1, 0.0, -1.0, 1.0, 0.0, NetConst.BTN_JUMP | NetConst.BTN_INTERACT, [], 0]])
 	b.server_tick(DT)
-	_check("a dead player does not move", b.position, at)
+	_check("a dead player does not move", Vector2(b.position.x, b.position.z), Vector2(at.x, at.z))
 
 	_check("revive", _world.revive_player(_ref(b), _ref(a)), true)
 	_check("... back among the living", [b.alive, b.waiting, _world.alive_player_count()], [true, false, 2])
@@ -223,6 +223,23 @@ func _check_client() -> void:
 	_check("... without the own vitals", hud._own.any(func(x: Control) -> bool: return x.visible), false)
 	_check("the list shows who is dead", (hud._team[3].state as Label).text, "ПОГИБ")
 	_check("... and marks the watched one", (hud._team[4].name as Label).text, "▶ C")
+	b.snaps = [[0.0, Vector3.ZERO, 0.0, 0.0]]
+	b._process(DT)
+	b._process(DT)
+	_check("the dead one's body is there to be revived", b.visual.visible, true)
+	_check("... on its back", absf(b.visual.global_basis.y.y) < 0.01 and b.visual.global_basis.z.y < -0.99, true)
+	_check("... with the name over it", b._tag.global_position.y > 0.8, true)
+	b.revive_progress = 0.4
+	me.revive_progress = 0.25
+	hud._process(DT)
+	_check("the list shows the revival", (hud._team[3].state as Label).text, "ПОДНИМАЮТ: 40%")
+	_check("... and the panel the player's own", panel._title.text, "ВАС ПОДНИМАЮТ: 25%")
+	me.revive_progress = 0.0
+	var b_at := b.position
+	b.position = c.position
+	_check("the hint at a body", InteractHint.text(_world, c), "[E] Удерживать: поднять %s" % b.player_name)
+	b.position = b_at
+	b.revive_progress = 0.0
 	b.waiting = true
 	hud._process(DT)
 	b._process(DT)

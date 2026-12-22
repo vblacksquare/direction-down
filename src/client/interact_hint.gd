@@ -1,10 +1,13 @@
 class_name InteractHint
 ## What the interact key would do for the local player right now, as the HUD words it ("" = nothing).
-## The same order as World.player_interact: the nearer of a pickup and an object.
+## The same order as World.player_interact: a fallen teammate, else the nearer of a pickup and an object.
 
 
 static func text(world: World, p: Player) -> String:
 	var key := Binds.text(Binds.event_of("interact"))
+	var fallen := Revival.nearest(world, p)
+	if fallen:
+		return Describe.t("HUD_REVIVE") % [key, fallen.player_name]
 	var pickup := world.pickups.nearest(p.position)
 	var object := world.objects.nearest(p.position)
 	if not pickup.is_empty() and (object.is_empty()

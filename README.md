@@ -223,6 +223,10 @@ teammate, the mouse turns it, LMB / RMB switch to another; the HUD shows who is 
 Movement, abilities and interaction do nothing meanwhile. The team list and the tags over teammates' heads
 show health, "dead" or "watching".
 
+A living player revives a dead one by standing next to the body and holding the interact key for 4 s: they get up
+where they lay with half of their health. Letting go, or being stunned, starts it over. Near a body the key does
+nothing else.
+
 Someone new who joins more than 60 s into a run (`--late-join-grace=SEC` on the server) watches too, with no
 body, until a revival or the next run; earlier joiners spawn alive, and so does the first player of a run. A player who comes
 back under the same name gets their state back, alive or not.

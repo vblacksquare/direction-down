@@ -37,7 +37,10 @@ func update(world: World) -> void:
 	visible = me != null and not me.alive and not world.run_over
 	if not visible:
 		return
-	_title.text = tr("HUD_WAITING" if me.waiting else "HUD_YOU_DIED").to_upper()
+	if me.revive_progress > 0.0:
+		_title.text = (tr("HUD_BEING_REVIVED") % roundi(me.revive_progress * 100.0)).to_upper()
+	else:
+		_title.text = tr("HUD_WAITING" if me.waiting else "HUD_YOU_DIED").to_upper()
 	var p: Player = world.spectator.target() if world.spectator else null
 	for c: Control in [_watched, _bar, _health, _hint]:
 		c.visible = p != null
