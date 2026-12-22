@@ -32,6 +32,7 @@ func _run() -> void:
 	_check_disconnect()
 	_check_empty_server()
 	_check_teleports()
+	_check_run_hooks()
 	print("[test] run_rules: %s" % ("ok" if _failed == 0 else "%d failed" % _failed))
 	get_tree().quit(1 if _failed > 0 else 0)
 
@@ -127,6 +128,39 @@ func _check_teleports() -> void:
 	_reconcile(client, server)
 	_check("... nor is a revival", client.corrections, 1)
 	client.queue_free()
+
+
+## run.started once per run, with its players there; run.tick only while the run goes on.
+func _check_run_hooks() -> void:
+	var log: Array = []
+	var ticks: Array = []
+	var fired: Array = []
+	var started := func(ctx: Dictionary) -> void:
+		log.append([ctx.world.players.size(), ctx.world.run_time])
+		ctx.world.after(0.5, func() -> void: fired.append(true))
+	var ticked := func(ctx: Dictionary) -> void: ticks.append(ctx.time)
+	Hooks.on("run.started", started)
+	Hooks.on("run.tick", ticked)
+	_fresh_run()
+	_tick(10)
+	_check("an empty server starts no run", [log.size(), ticks.size()], [0, 0])
+	_join(1, "A")
+	_tick(60)
+	_check("the first player's tick starts it, once", log, [[1, 0.0]])
+	_check("... and it ticks", ticks.size(), 60)
+	_check("... a timer started there runs", fired.size(), 1)
+	_world.paused = true
+	_tick(10)
+	_world.paused = false
+	_check("a pause holds the ticks", ticks.size(), 60)
+	_join(2, "B")
+	_tick(1)
+	_check("a second player starts nothing", log.size(), 1)
+	_world._reset_run()
+	_tick(1)
+	_check("the next run starts again", log, [[1, 0.0], [2, 0.0]])
+	Hooks.off("run.started", started)
+	Hooks.off("run.tick", ticked)
 
 
 func _reconcile(client: Player, server: Player) -> void:

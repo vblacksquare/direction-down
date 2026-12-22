@@ -94,6 +94,8 @@ var load_control: LoadControl
 ## Client: test latency and loss (--sim-lag, --sim-loss).
 var net_sim: NetSim
 var ready_peers: Dictionary = {}
+## Server: the "run.started" hook of this run has been emitted.
+var _run_begun := false
 ## Server: state of players who left (Player.save_state), by name, restored when they come back.
 var saved_players: Dictionary = {}
 var counters := {"kills": 0, "chests": 0, "objects_used": 0, "drops": 0, "takes": 0, "shots": 0, "player_damage_taken": 0.0, "enemy_items_procs": 0,
@@ -227,6 +229,7 @@ func setup_client(info: Dictionary, p_bot: bool) -> void:
 		add_child(hud)
 		hud.world = self
 		Hooks.emit("hud.ready", {"world": self, "hud": hud})
+	Hooks.emit("client.run_started", {"world": self, "joined": true})
 	_c_ready.rpc_id(1, Net.arg("character"))
 
 
@@ -270,8 +273,13 @@ func _server_tick(delta: float) -> void:
 				_reset_run()
 	elif not players.is_empty():
 		# An empty server stands still: no clock, no growing difficulty, until a player is there.
+		if not _run_begun:
+			_run_begun = true
+			Hooks.emit("run.started", {"world": self, "seed": run_seed})
 		run_time += delta
 		difficulty = _compute_difficulty()
+		if Hooks.has_handlers("run.tick"):
+			Hooks.emit("run.tick", {"world": self, "delta": delta, "time": run_time})
 		if _test_effects:
 			_apply_test_effects(delta)
 		if _revive_after > 0.0:
@@ -915,6 +923,7 @@ func remove_players() -> void:
 
 func _reset_run() -> void:
 	run_over = false
+	_run_begun = false
 	run_time = 0.0
 	difficulty = 1.0
 	_difficulty_floor = 1.0
@@ -1190,6 +1199,7 @@ func _s_new_run() -> void:
 	print("[client] new run")
 	if hud:
 		hud.hide_run_summary()
+	Hooks.emit("client.run_started", {"world": self, "joined": false})
 
 
 ## The boss point and the fight (BossFight.state()); on join and on every change.
@@ -1412,6 +1422,8 @@ func _process(delta: float) -> void:
 		level.update_local(view_player().position, delta)
 	if not is_server and not is_bot:
 		EffectLoad.follow(self, delta)
+	if not is_server and Hooks.has_handlers("client.tick"):
+		Hooks.emit("client.tick", {"world": self, "delta": delta})
 
 
 ## Client: the player the camera is with: the watched one while spectating, else the local one.

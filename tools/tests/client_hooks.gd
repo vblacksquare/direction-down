@@ -62,6 +62,15 @@ func _check_events() -> void:
 	_check("... and the game doesn't show it", toasts.get_child_count(), 1)
 	world._client_event(["msg", multiplayer.get_unique_id(), "HUD_NOT_ENOUGH_GOLD"])
 	_check("other events still show", toasts.get_child_count(), 2)
+
+	var runs: Array = []
+	var frames: Array = []
+	Hooks.on("client.run_started", func(ctx: Dictionary) -> void: runs.append(ctx.joined))
+	Hooks.on("client.tick", func(ctx: Dictionary) -> void: frames.append(ctx.delta))
+	world._s_new_run()
+	_check("the next run is announced", runs, [false])
+	world._process(0.25)
+	_check("a mod gets every frame", frames, [0.25])
 	Hooks.clear()
 
 
