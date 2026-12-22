@@ -58,5 +58,6 @@ func _init(d: Dictionary = {}, p_mod_id: String = "") -> void:
 	flames = bool(d.get("flames", flames))
 	sound = str(d.get("sound", sound))
 	mark = str(d.get("mark", mark))
-	buff = bool(d.get("buff", not (stuns or damage_per_second > 0.0 or minf(minf(move_speed_pct, attack_speed_pct), armor) < 0.0)))
+	buff = bool(d.get("buff", not (stuns or damage_per_second > 0.0 or minf(minf(minf(move_speed_pct, attack_speed_pct), armor),
+			physical_resist) < 0.0)))
 	mod_id = p_mod_id

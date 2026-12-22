@@ -1,12 +1,16 @@
 class_name BossBar
 extends VBoxContainer
-## The boss's health at the top centre of the HUD, with its name and phase (BossView.state).
+## The boss's health at the top centre of the HUD, with its name, phase (BossView.state) and the
+## harmful effects on it.
 
 const WIDTH := 640.0
+const SIGN := 24.0
 
 var _name: Label
 var _phase: Label
 var _bar: HudWidgets.ThinBar
+var _signs: Control
+var _effects: Array = []
 
 
 func _init() -> void:
@@ -22,10 +26,16 @@ func _init() -> void:
 	_phase = HudStyle.caption(18, HudStyle.DIM)
 	_phase.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	add_child(_phase)
+	_signs = Control.new()
+	_signs.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_signs.custom_minimum_size = Vector2(WIDTH, SIGN + 4.0)
+	_signs.draw.connect(func() -> void: EnemyBars.paint_effects(_signs, _signs.size * 0.5, _effects, SIGN, 1.0))
+	_signs.visible = false
+	add_child(_signs)
 	visible = false
 
 
-func update(state: Dictionary) -> void:
+func update(state: Dictionary, view: EnemyView = null) -> void:
 	visible = state.stage == "fight"
 	if not visible:
 		return
@@ -39,3 +49,8 @@ func update(state: Dictionary) -> void:
 	if state.phase > 0 and state.phase <= phases.size() and (phases[state.phase - 1] as Dictionary).has("name_key"):
 		text += " · " + tr(phases[state.phase - 1].name_key)
 	_phase.text = text.to_upper()
+	var effects := EnemyBars.effects_of(view, state.slot) if view else []
+	if effects != _effects:
+		_effects = effects
+		_signs.visible = not effects.is_empty()
+		_signs.queue_redraw()

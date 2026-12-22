@@ -1,0 +1,293 @@
+class_name EnemyBars
+extends Control
+## HUD: a bar over every enemy in sight with its name, health and the harmful effects on it. More than five
+## standing together (EnemyCrowds) share one, which says how many they are and what health they have in all.
+## Hook "enemy.bars": mods may change the bars before they are drawn.
+
+## Metres: no bars further than this; they fade from FADE_FROM on.
+const REACH := 50.0
+const FADE_FROM := 40.0
+## Seconds between two looks at who stands with whom and what is behind a wall.
+const LOOK_TIME := 0.25
+## Metres between a head and its bar.
+const ABOVE := 0.35
+## Pixels at full size: health of one enemy and of a crowd, how much the strokes lean, the sign of an effect.
+const ONE := Vector2(74.0, 6.0)
+const CROWD := Vector2(170.0, 11.0)
+const LEAN := 0.35
+const SIGN := 19.0
+const CROWD_SIGN := 23.0
+const SIGN_GAP := 4.0
+## Full size up to NEAR metres, FAR_SCALE of it at REACH.
+const NEAR := 12.0
+const FAR_SCALE := 0.62
+const FADE_RATE := 7.0
+const MOVE_RATE := 12.0
+const TRACK := Color(Ink.INK, 0.72)
+
+var world: World
+var crowds := EnemyCrowds.new()
+## What was drawn last, see the hook.
+var bars: Array = []
+var _look_in := 0.0
+## Bar key -> {"alpha", "seen" (not behind a wall), "lift" (pixels), "at" (metres)}
+var _state: Dictionary = {}
+## Bars ready to draw: [bar, screen position, scale, alpha].
+var _placed: Array = []
+var _widths: Dictionary = {}
+
+
+func _init() -> void:
+	mouse_filter = Control.MOUSE_FILTER_IGNORE
+
+
+func update(p_world: World, delta: float) -> void:
+	world = p_world
+	var t := Perf.begin()
+	_placed.clear()
+	var camera := get_viewport().get_camera_3d() if is_inside_tree() else null
+	if camera and Settings.values.enemy_bars and world.enemy_view and not world.run_over and not world.loading_level:
+		_look_in -= delta
+		var look := _look_in <= 0.0
+		if look:
+			_look_in = LOOK_TIME
+		bars = build(camera.global_position, look)
+		Hooks.emit("enemy.bars", {"world": world, "bars": bars})
+		_place(camera, look, delta)
+	else:
+		bars = []
+		_state.clear()
+		crowds.clear()
+		_look_in = 0.0
+	queue_redraw()
+	Perf.end("enemy_bars", t)
+
+
+## Whether the enemy in `slot` has a bar of its own on the screen.
+func names(slot: int) -> bool:
+	return _placed.any(func(p: Array) -> bool: return p[0].slots.size() == 1 and p[0].slots[0] == slot and p[3] > 0.3)
+
+
+## The bars for a camera at `from`. regroup: also look again at who stands with whom.
+func build(from: Vector3, regroup: bool) -> Array:
+	var view := world.enemy_view
+	var bodies := view.living(from, REACH)
+	# The boss has its bar at the top of the screen.
+	if world.boss_view and world.boss_view.state.stage == "fight":
+		bodies.erase(world.boss_view.state.slot)
+	crowds.refresh(bodies, view.lives)
+	if regroup:
+		var alone := {}
+		for slot: int in bodies:
+			if bodies[slot][5] > 0:
+				alone[slot] = true  # an elite keeps its name
+		crowds.regroup(bodies, alone)
+	var out: Array = []
+	for crowd in crowds.crowds:
+		out.append(_crowd_bar(crowd, bodies))
+	for slot: int in bodies:
+		if not crowds.of_slot.has(slot):
+			out.append(_single_bar(slot, bodies[slot]))
+	return out
+
+
+func _single_bar(slot: int, b: Array) -> Dictionary:
+	var view := world.enemy_view
+	var def: EnemyDef = view.types()[b[1]]
+	var title := Describe.label(def.name_key, def.id).to_upper()
+	var color := Ink.BONE
+	if b[5] > 0 and b[5] <= view.elites().size():
+		var elite := view.elites()[b[5] - 1]
+		title += " · " + Describe.label(elite.name_key, elite.id).to_upper()
+		color = elite.color
+	return {"key": "%d/%d" % [slot, b[0]], "slots": [slot], "count": 1, "name": title, "color": color,
+		"share": b[3], "text": "", "effects": _sorted(view.debuffs_of(slot)),
+		"position": (b[2] as Vector3) + Vector3(0.0, view.height_of(b[1], b[5]) + ABOVE, 0.0), "wide": false}
+
+
+func _crowd_bar(crowd: EnemyCrowds.Crowd, bodies: Dictionary) -> Dictionary:
+	var view := world.enemy_view
+	var types := {}  # type -> how many
+	var effects := {}  # effect index -> how many are under it
+	var health := 0.0
+	var full := crowd.fallen
+	var top := -INF
+	for slot: int in crowd.members:
+		var b: Array = bodies[slot]
+		types[b[1]] = int(types.get(b[1], 0)) + 1
+		health += float(b[3]) * float(b[4])
+		full += b[4]
+		top = maxf(top, (b[2] as Vector3).y + view.height_of(b[1], b[5]))
+		for e: int in view.debuffs_of(slot):
+			effects[e] = int(effects.get(e, 0)) + 1
+	var count := crowd.members.size()
+	var order := types.keys()
+	order.sort_custom(func(a: int, b: int) -> bool: return types[a] > types[b] or (types[a] == types[b] and a < b))
+	var parts: Array[String] = []
+	for type: int in order:
+		var def: EnemyDef = view.types()[type]
+		var title := Describe.label(def.name_key, def.id).to_upper()
+		parts.append(title if order.size() == 1 else "%s %d" % [title, types[type]])
+	return {"key": "c%d" % crowd.id, "slots": crowd.members.keys(), "count": count,
+		"name": "×%d  %s" % [count, ", ".join(parts)], "color": Ink.BONE, "share": health / maxf(full, 1.0),
+		"text": "%d / %d" % [ceili(health), ceili(full)], "effects": _sorted(effects),
+		"position": Vector3(crowd.centre.x, top + ABOVE, crowd.centre.z), "wide": true}
+
+
+## [effect index, number] each, the most important effect first.
+static func _sorted(effects: Dictionary) -> Array:
+	var defs := Effects.defs()
+	var order := effects.keys()
+	order.sort_custom(func(a: int, b: int) -> bool:
+		return defs[a].priority > defs[b].priority or (defs[a].priority == defs[b].priority and a < b))
+	return order.map(func(e: int) -> Array: return [e, effects[e]])
+
+
+## The harmful effects of one enemy, for paint_effects().
+static func effects_of(view: EnemyView, slot: int) -> Array:
+	return _sorted(view.debuffs_of(slot))
+
+
+## Puts the bars on the screen: smoothly, and one above another where they would cover each other.
+func _place(camera: Camera3D, look: bool, delta: float) -> void:
+	var from := camera.global_position
+	var screen := get_viewport_rect().grow(80.0)
+	var ease_in := 1.0 - exp(-delta * MOVE_RATE)
+	var kept := {}
+	var taken: Array[Rect2] = []
+	for bar: Dictionary in bars:
+		var at: Vector3 = bar.position
+		var s: Dictionary = _state.get(bar.key, {})
+		var fresh := s.is_empty()
+		if fresh:
+			s = {"alpha": 0.0, "seen": false, "lift": 0.0, "at": at}
+		kept[bar.key] = s
+		# The middle of a crowd jumps as they come and go.
+		s.at = (s.at as Vector3).lerp(at, ease_in) if bar.wide else at
+		at = s.at
+		var on_screen := not camera.is_position_behind(at)
+		var point := camera.unproject_position(at) if on_screen else Vector2.ZERO
+		on_screen = on_screen and screen.has_point(point)
+		if (look or fresh) and on_screen:
+			s.seen = _in_sight(from, bar)
+		var far := from.distance_to(at)
+		s.alpha = move_toward(s.alpha, 1.0 if s.seen else 0.0, delta * FADE_RATE)
+		var alpha: float = s.alpha * (1.0 - smoothstep(FADE_FROM, REACH, far))
+		if not on_screen or alpha <= 0.01:
+			continue
+		var scale := lerpf(1.0, FAR_SCALE, smoothstep(NEAR, REACH, far))
+		var rect := _rect_of(bar, scale)
+		rect.position += point
+		var lift := 0.0
+		for tries in 6:
+			var free := true
+			for r in taken:
+				if r.intersects(rect):
+					lift += rect.end.y - r.position.y + 1.0
+					rect.position.y = r.position.y - rect.size.y - 1.0
+					free = false
+					break
+			if free:
+				break
+		taken.append(rect)
+		s.lift = lift if fresh else lerpf(s.lift, lift, ease_in)
+		_placed.append([bar, (point - Vector2(0.0, s.lift)).round(), scale, alpha, far])
+	_state = kept
+	# The nearest over the others.
+	_placed.sort_custom(func(a: Array, b: Array) -> bool: return a[4] > b[4])
+
+
+## Whether nothing of the level hides the bar, or for a crowd some of its enemies.
+func _in_sight(from: Vector3, bar: Dictionary) -> bool:
+	var space := world.get_world_3d().direct_space_state
+	var points: Array = [bar.position]
+	if bar.wide:
+		for slot: int in bar.slots.slice(0, 4):
+			points.append(world.enemy_view.centre_of(slot))
+	for p: Variant in points:
+		if p != null and space.intersect_ray(PhysicsRayQueryParameters3D.create(from, p, 1)).is_empty():
+			return true
+	return false
+
+
+## The room a bar takes round its place, which is the middle of its lower edge.
+func _rect_of(bar: Dictionary, scale: float) -> Rect2:
+	var size := CROWD if bar.wide else ONE
+	var width := maxf(size.x, _width(bar.name, _font_size(bar.wide)))
+	var height := size.y + _font_size(bar.wide) + 2.0
+	if not (bar.effects as Array).is_empty():
+		height += (CROWD_SIGN if bar.wide else SIGN) + 4.0
+	return Rect2(-width * 0.5 * scale, -height * scale, width * scale, height * scale)
+
+
+static func _font_size(wide: bool) -> int:
+	return 21 if wide else 16
+
+
+## Text widths are asked for every frame.
+func _width(text: String, size: int) -> float:
+	var key := "%d%s" % [size, text]
+	if not _widths.has(key):
+		if _widths.size() > 256:
+			_widths.clear()
+		_widths[key] = HudStyle.display().get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x
+	return _widths[key]
+
+
+func _draw() -> void:
+	for p: Array in _placed:
+		draw_set_transform(p[1], 0.0, Vector2.ONE * float(p[2]))
+		_draw_bar(p[0], p[3])
+	draw_set_transform(Vector2.ZERO)
+
+
+func _draw_bar(bar: Dictionary, alpha: float) -> void:
+	var size := CROWD if bar.wide else ONE
+	var share := clampf(bar.share, 0.0, 1.0)
+	_stroke(Rect2(-size.x * 0.5 - 1.5, -size.y - 1.5, size.x + 3.0, size.y + 3.0), Color(TRACK, TRACK.a * alpha))
+	if share > 0.0:
+		_stroke(Rect2(-size.x * 0.5, -size.y, maxf(size.x * share, 2.0), size.y), Color(Ink.BLOOD, alpha))
+	if bar.text != "":
+		_text(bar.text, -1.0, 14, Ink.BONE, alpha)
+	var font_size := _font_size(bar.wide)
+	_text(bar.name, -size.y - 5.0, font_size, bar.color, alpha)
+	var side := CROWD_SIGN if bar.wide else SIGN
+	paint_effects(self, Vector2(0.0, -size.y - font_size - 6.0 - side * 0.5), bar.effects, side, alpha)
+
+
+## A quad leaning like the strokes of the HUD.
+func _stroke(r: Rect2, color: Color) -> void:
+	var lean := r.size.y * LEAN
+	draw_colored_polygon(PackedVector2Array([r.position + Vector2(lean, 0.0), Vector2(r.end.x + lean, r.position.y),
+		r.end, Vector2(r.position.x, r.end.y)]), color)
+
+
+## A line of text in the middle, standing on `y`.
+func _text(text: String, y: float, size: int, color: Color, alpha: float) -> void:
+	var at := Vector2(-_width(text, size) * 0.5, y)
+	draw_string_outline(HudStyle.display(), at, text, HORIZONTAL_ALIGNMENT_LEFT, -1, size, 5, Color(Ink.INK, alpha))
+	draw_string(HudStyle.display(), at, text, HORIZONTAL_ALIGNMENT_LEFT, -1, size, Color(color, alpha))
+
+
+## A row of effect signs round `middle`, each in its colour with its number when that is more than one.
+static func paint_effects(c: CanvasItem, middle: Vector2, effects: Array, side: float, alpha: float) -> void:
+	var font := HudStyle.display()
+	var x := middle.x - (effects.size() * (side + SIGN_GAP) - SIGN_GAP) * 0.5
+	for entry: Array in effects:
+		var def := Effects.defs()[entry[0]]
+		var color := Color(def.color.lightened(0.25), alpha)
+		var box := Rect2(x, middle.y - side * 0.5, side, side)
+		c.draw_rect(box, Color(TRACK, TRACK.a * alpha))
+		c.draw_rect(Rect2(x, box.end.y - 1.5, side, 1.5), color)
+		var icon := HudStyle.icon(def.mod_id, "effect_" + def.id)
+		if icon:
+			c.draw_texture_rect(icon, box.grow(-1.5), false, Color(1.0, 1.0, 1.0, alpha) if HudStyle.is_picture(icon) else color)
+		else:
+			c.draw_string(font, Vector2(x, box.end.y - side * 0.25), HudStyle.monogram(Describe.label(def.name_key, def.id)),
+				HORIZONTAL_ALIGNMENT_CENTER, side, int(side * 0.7), color)
+		if int(entry[1]) > 1:
+			var number := str(entry[1])
+			var at := Vector2(box.end.x - 5.0, box.end.y + 2.0)
+			c.draw_string_outline(font, at, number, HORIZONTAL_ALIGNMENT_LEFT, -1, 13, 4, Color(Ink.INK, alpha))
+			c.draw_string(font, at, number, HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color(Ink.BONE, alpha))
+		x += side + SIGN_GAP

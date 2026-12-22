@@ -124,6 +124,7 @@
 	"SETTING_MUSIC_VOLUME": "Музыка",
 	"SETTING_SFX_VOLUME": "Звуки",
 	"SETTING_DAMAGE_NUMBERS": "Цифры урона",
+	"SETTING_ENEMY_BARS": "Полоски здоровья над врагами",
 	"SETTING_HIT_MARKER": "Отметка попадания на прицеле",
 	"SETTING_HIT_FLASH": "Вспышка врага при попадании",
 	"SETTING_CAMERA_SHAKE": "Тряска камеры от урона",

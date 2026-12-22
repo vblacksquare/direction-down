@@ -24,6 +24,8 @@ var _difficulty_bar: HudWidgets.DifficultyBar
 var _minimap: Minimap
 var _boss_bar: BossBar
 var _elite_tag: EliteTag
+## Under all of the HUD.
+var enemy_bars: EnemyBars
 var _team_box: VBoxContainer
 ## peer id -> {box, name, bar}
 var _team: Dictionary = {}
@@ -85,6 +87,10 @@ func _ready() -> void:
 	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(root)
 	root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+
+	enemy_bars = EnemyBars.new()
+	root.add_child(enemy_bars)
+	enemy_bars.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 
 	_hit = HudWidgets.HitIndicator.new()
 	root.add_child(_hit)
@@ -311,9 +317,10 @@ func _process(delta: float) -> void:
 		if o.has("node"):
 			MapObjectView.update_cost(o.node, world.objects.cost_of(o))
 	_update_team()
-	_elite_tag.update(world)
+	enemy_bars.update(world, delta)
+	_elite_tag.update(world, enemy_bars)
 	if world.boss_view:
-		_boss_bar.update(world.boss_view.state)
+		_boss_bar.update(world.boss_view.state, world.enemy_view)
 	var p := world.local_player
 	if p == null:
 		return
@@ -369,6 +376,7 @@ func _update_sheet(p: Player) -> void:
 	_free_mouse(sheet, p)
 	for c in _covered:
 		c.visible = not sheet
+	enemy_bars.visible = not sheet
 	# It shows itself every frame, whoever hides it.
 	_minimap.modulate.a = 0.0 if sheet else 1.0
 	# Between the panels.

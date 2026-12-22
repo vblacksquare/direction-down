@@ -69,11 +69,16 @@ const JUMP_SPEED := 2.5
 ## An enemy up to this radius takes a shove in full (knock()).
 const KNOCK_RADIUS := 0.55
 const SHOVED_TIME := 0.3
-## Tinted enemies per "efx" event (4 bytes each), and the slot no enemy reaches (slots are 15 bits).
-const EFFECTS_PER_EVENT := 240
+## Most bytes of records in one "efx" or "ehp" event, the size of an "efx" record without its effects, and the slot
+## no enemy reaches (slots are 15 bits).
+const EFFECT_EVENT_BYTES := 960
+const EFFECT_HEADER := 5
 const MAX_SLOT := 0x8000
 ## Flag in the effect byte of those records (effect indices stay below 64, see Effects.build_table).
 const EFFECT_FLAMES := 0x80
+## Bytes of an "ehp" record, and in how many calls of health_events() everybody has been told again.
+const HEALTH_RECORD := 7
+const HEALTH_ROUND := 20
 
 var world: World
 var defs: Array[EnemyDef] = []
@@ -88,6 +93,9 @@ var vel := PackedVector3Array()
 var yaw := PackedFloat32Array()
 var hp := PackedFloat32Array()
 var max_hp := PackedFloat32Array()
+## The full health clients were last told (health_events), 0 for a new enemy.
+var _told_health := PackedFloat32Array()
+var _health_turn := 0
 var attack_cd := PackedFloat32Array()
 ## Counts attacks as they start, so clients know when to play the animation (EnemyCodec sends it mod 4).
 var attack_count := PackedByteArray()
@@ -231,6 +239,7 @@ func spawn(def_id: String, at: Vector3, item_stacks: Dictionary, hp_mult: float,
 		yaw.append(0.0)
 		hp.append(0.0)
 		max_hp.append(0.0)
+		_told_health.append(0.0)
 		attack_cd.append(0.0)
 		attack_count.append(0)
 		strike_wait.append(-1.0)
@@ -300,6 +309,7 @@ func spawn(def_id: String, at: Vector3, item_stacks: Dictionary, hp_mult: float,
 	hold_time[i] = 0.0
 	_set_items(i, item_stacks)
 	hp[i] = max_hp[i]
+	_told_health[i] = 0.0
 	lod_dt[i] = 0.0
 	carrier[i] = -1
 	follow[i] = 0
@@ -1057,47 +1067,81 @@ func _step_barriers(i: int, dt: float) -> void:
 	has_barrier[i] = left
 
 
-## Tint of affected enemies for clients: u16 slot, u8 generation, u8 effect index, by slot. The index is the
-## effect that tints; EFFECT_FLAMES is added when any of the enemy's effects burns.
+## Status effects of the enemies for clients, by slot: u16 slot, u8 generation, u8 index of the effect that
+## tints (EFFECT_FLAMES is added when any of the enemy's effects burns), u8 how many effects it is under and
+## for each u8 effect index, u8 stacks.
 func encode_effects() -> PackedByteArray:
 	var b := PackedByteArray()
+	for r in _effect_records():
+		b.append_array(r)
+	return b
+
+
+func _effect_records() -> Array[PackedByteArray]:
+	var out: Array[PackedByteArray] = []
 	var effect_defs := Effects.defs()
 	var burning := 0
 	for e in effect_defs.size():
 		if effect_defs[e].flames:
 			burning |= 1 << e
-	var o := 0
 	for i in size:
 		var mask := fx_mask[i]
 		if mask == 0 or alive[i] == 0:
 			continue
 		var best := -1
+		var r := PackedByteArray([0, 0, gen[i], 0, 0])
+		r.encode_u16(0, i)
 		for e in _fx_n:
-			if mask & (1 << e) != 0 and (best < 0 or effect_defs[e].priority > effect_defs[best].priority):
+			if mask & (1 << e) == 0:
+				continue
+			r.append(e)
+			r.append(fx_stacks[i * _fx_n + e])
+			if best < 0 or effect_defs[e].priority > effect_defs[best].priority:
 				best = e
-		b.resize(o + 4)
-		b.encode_u16(o, i)
-		b[o + 2] = gen[i]
-		b[o + 3] = best | (EFFECT_FLAMES if mask & burning else 0)
-		o += 4
-	return b
+		r[3] = best | (EFFECT_FLAMES if mask & burning else 0)
+		r[4] = (r.size() - EFFECT_HEADER) >> 1
+		out.append(r)
+	return out
 
 
 ## encode_effects() as events small enough for a packet each: ["efx", records, from slot, to slot]; a client
-## replaces the tints of the slots in that range, so one lost packet keeps only its own range stale.
+## replaces the effects of the slots in that range, so one lost packet keeps only its own range stale.
 func effect_events() -> Array:
-	var b := encode_effects()
 	var out: Array = []
 	var from := 0
-	var o := 0
-	while true:
-		var end := mini(o + EFFECTS_PER_EVENT * 4, b.size())
-		var to := MAX_SLOT if end == b.size() else b.decode_u16(end)
-		out.append(["efx", b.slice(o, end), from, to])
-		if end == b.size():
-			return out
-		o = end
-		from = to
+	var b := PackedByteArray()
+	for r in _effect_records():
+		if b.size() + r.size() > EFFECT_EVENT_BYTES:
+			var to := r.decode_u16(0)
+			out.append(["efx", b, from, to])
+			from = to
+			b = PackedByteArray()
+		b.append_array(r)
+	out.append(["efx", b, from, MAX_SLOT])
+	return out
+
+
+## The full health of enemies for clients, whose snapshots carry only the share left: ["ehp", records] with
+## u16 slot, u8 generation, u32 health each. Whoever is new or changed, and every call a further part of the rest,
+## for lost packets and newcomers.
+func health_events() -> Array:
+	var out: Array = []
+	var b := PackedByteArray()
+	_health_turn = (_health_turn + 1) % HEALTH_ROUND
+	for i in size:
+		if alive[i] == 0 or (_told_health[i] == max_hp[i] and i % HEALTH_ROUND != _health_turn):
+			continue
+		_told_health[i] = max_hp[i]
+		var o := b.size()
+		b.resize(o + HEALTH_RECORD)
+		b.encode_u16(o, i)
+		b[o + 2] = gen[i]
+		b.encode_u32(o + 3, clampi(roundi(max_hp[i]), 1, 0xFFFFFFFF))
+		if b.size() + HEALTH_RECORD > EFFECT_EVENT_BYTES:
+			out.append(["ehp", b])
+			b = PackedByteArray()
+	if not b.is_empty():
+		out.append(["ehp", b])
 	return out
 
 
