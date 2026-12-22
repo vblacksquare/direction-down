@@ -45,6 +45,8 @@ Tests: `tools/tests/run_all.sh` runs every headless check in `tools/tests/` in p
 `tools/tests/bench.sh` times the server with 300 enemies, and `tools/test_mod_download.sh` checks the modpack
 download and join, against a local mock of GitHub. CI, releases and exports: [docs/building.md](docs/building.md).
 
+What of the first version's spec is in, and what nobody has seen yet: [docs/v1-status.md](docs/v1-status.md).
+
 Network testing (client): `--sim-lag=MS` adds that much round-trip time and `--sim-loss=PCT` drops that share of
 packets, both only for unreliable traffic (snapshots and input; reliable messages are not affected).
 `--enemy-budget=BYTES` (server, default 900) sets how much enemy data each client gets per snapshot.
