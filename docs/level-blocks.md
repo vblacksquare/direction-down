@@ -309,9 +309,10 @@ shown at a time (about 55k alive); scatter never touches the layout.
 * **Light and haze** (`Level._environment`): a custom sky shader (`sky.gdshader`: pale overcast, a low cold sun
   behind cloud, and a colossal half-lit world hanging over the horizon; static, no `TIME`, so it renders once and
   gives the ambient light), AgX tonemap, colour grading (saturation 0.8, contrast 0.96, a cool tint ramp), depth
-  fog from 30 m growing as distance^0.42 to 90% at 3.5 km (so 300 m is already pale and the vista is a silhouette)
-  plus a little low-lying mist, a low sun (pitch -26 degrees) with long shadows, glow for the orange seams.
-  SSAO and volumetric haze follow the settings `ssao` (on) and `volumetric_fog` (off); `far_scenery` (on)
+  fog growing to 85% at 2.5 km (under 10% at 50 m, 20% at 200 m, 60% at 1 km: the playable map stays clear and the
+  vista is a silhouette) plus a light low-lying mist that fades out evenly upward, a low sun (pitch -26 degrees)
+  with long shadows, glow for the orange seams.
+  SSAO and volumetric haze follow the settings `ssao` (on) and `volumetric_fog` (on); `far_scenery` (on)
   switches the planet and the vista off for weak PCs. They are read when the level is built.
 * **Terrain**: muted olive, moss, wet dark soil, cold rock; smooth per-vertex normals (soft light, no flat toy
   facets). Water is a dark murky mirror. Grass vertex colours are linear (glTF) and both faces of a blade are lit
@@ -329,7 +330,7 @@ shown at a time (about 55k alive); scatter never touches the layout.
 
 ### Beyond the border
 
-Outside the playable map the connection to the ship fades. The client closes the haze in (fog end 3.5 km down to 55 m, darker) with the distance past
+Outside the playable map the connection to the ship fades. The client closes the haze in (fog end 2.5 km down to 55 m, darker) with the distance past
 the border and the HUD shows "connection to the ship lost" with the seconds left and a signal bar. The server
 counts, per living player, `out_time` (reset on going back inside, on death, revive and a new run; sent in the
 snapshot): after `desertion_time` (10 s) outside, or at `desertion_distance` (50 m) past the border, the player
