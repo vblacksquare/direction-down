@@ -62,6 +62,7 @@ func apply(p_state: Dictionary) -> void:
 	if stage != before.stage or state.phase != before.phase:
 		print("[client] boss %s, phase %d/%d" % [stage, state.phase, state.phases])
 		_announce(before)
+		_animate(before)
 	Music.set_boss(stage in ["arriving", "fight"])
 	if stage in ["idle", "dead"]:
 		end_telegraphs(telegraphs.keys())
@@ -151,6 +152,7 @@ func add_telegraph(data: Dictionary) -> void:
 				growing.scale = Vector3(0.01, 1.0, 0.01)
 				fill.add_child(growing)
 	entry.fill = fill
+	_animate_attack(data)
 
 
 func end_telegraphs(ids: Array) -> void:
@@ -158,6 +160,9 @@ func end_telegraphs(ids: Array) -> void:
 		var entry: Dictionary = telegraphs.get(id, {})
 		if entry.is_empty():
 			continue
+		var def: EnemyAttackDef = Content.enemy_attacks.get(entry.data.get("attack", ""))
+		if world.enemy_view and def and int(entry.data.get("enemy", -1)) >= 0:
+			world.enemy_view.casts.stop(entry.data.enemy, def.anim)
 		if entry.node:
 			entry.node.queue_free()
 		telegraphs.erase(id)
@@ -186,6 +191,46 @@ func _process(delta: float) -> void:
 			# Thin while it warns, full once it burns.
 			for beam: MeshInstance3D in beams.get_children():
 				beam.scale = Vector3(0.15, 0.5, 1.0) if burning < 0.0 else Vector3.ONE
+
+
+## The caster plays the attack's animation; the boss's arrival is played before there is a boss.
+func _animate_attack(data: Dictionary) -> void:
+	var def: EnemyAttackDef = Content.enemy_attacks.get(data.get("attack", ""))
+	if world.enemy_view == null or def == null or def.anim == "":
+		return
+	var slot := int(data.get("enemy", -1))
+	if slot >= 0:
+		world.enemy_view.casts.casts[slot] = EnemyCasts.make(def.anim, data.windup, data.active)
+	else:
+		_show_arrival(data)
+
+
+## The telegraph of the boss's arrival: it is seen coming down. The telegraph and the fight's state come in
+## either order, so both call this.
+func _show_arrival(data: Dictionary) -> void:
+	var boss: EnemyDef = Content.enemies.get(state.def_id)
+	var def: EnemyAttackDef = Content.enemy_attacks.get(data.get("attack", ""))
+	if state.stage == "arriving" and boss and def and def.id == str(boss.boss.get("arrival", "")):
+		world.enemy_view.arrive(boss.id, def.anim, data.points[0], data.yaw, data.windup)
+
+
+## What the fight's new state means for the boss's figure.
+func _animate(before: Dictionary) -> void:
+	var view := world.enemy_view
+	if view == null or world.is_bot:
+		return
+	match state.stage:
+		"idle":
+			view.casts.clear()
+		"arriving":
+			for entry: Dictionary in telegraphs.values():
+				_show_arrival(entry.data)
+		"fight":
+			view.land(state.slot)
+			if state.phase > 1 and state.phase != before.phase:
+				view.react(state.slot, "roar")
+		"dead":
+			view.die(state.slot)
 
 
 func _announce(before: Dictionary) -> void:

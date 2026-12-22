@@ -75,6 +75,11 @@ guardian arrives. Its strong attacks are shown in red on the ground before they 
 shockwave and the beams, or dash through. Under 65% health it calls spiders and wisps, under 30% it rages and
 sweeps the arena with beams. Killing it wins the run.
 
+The guardian is half beast, half native machine, and each of its attacks has its own animation
+(`tools/blender/guardian.py`, `guardian_anim.py`):
+
+![The planet guardian](docs/images/boss.png)
+
 ## Settings
 
 Main menu → Settings, or Esc in a run (the run goes on meanwhile). Every key and every ability can be bound to

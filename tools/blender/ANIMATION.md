@@ -38,7 +38,7 @@ Instead every pose is baked in Blender and the vertex shader picks a frame per i
    /Applications/Godot.app/Contents/MacOS/Godot --headless --path . --import
    ```
 
-`golem_anim.py` is a complete example. The game needs no code for a new animated model: it finds
+`golem_anim.py` is a complete example; `guardian_anim.py` is a large one, with attack clips. The game needs no code for a new animated model: it finds
 `<model>.anim.json` next to the `.glb` named in the enemy definition.
 
 ## `vat.py`
@@ -46,8 +46,9 @@ Instead every pose is baked in Blender and the vertex shader picks a frame per i
 | Call | What it does |
 | --- | --- |
 | `bake_vat(obj, clips, out_dir, name=None, sockets=(), fps=30)` | Writes `<name>.glb`, `<name>.vat`, `<name>.anim.json` (name defaults to `obj.name`) |
-| `Clip(name, seconds, pose, loop=True, speed=0.0)` | `pose(t)` sets the whole pose for time `t`; a looping clip must have `pose(seconds) == pose(0)` |
+| `Clip(name, seconds, pose, loop=True, speed=0.0, fps=0.0)` | `pose(t)` sets the whole pose for time `t`; a looping clip must have `pose(seconds) == pose(0)`; `fps` 0 takes `bake_vat`'s |
 | `Socket(name, clip, time, point)` | `point()` returns a position in the mesh's Blender space, called after `pose(time)` |
+| `bake_vat(..., drop_bits=(positions, normals))` | Rounds low bits of the half floats away, so a big model's file compresses better |
 | `rig(obj, weights)` | Optional: armature with one unparented bone per name used in `weights` |
 | `set_bone(armature, bone, deform)` | `deform`: 4x4 Matrix in mesh space, rest pose -> posed (no shear) |
 | `islands(mesh)` | Connected parts as lists of vertex indices (to weight rigid chunks) |
@@ -87,11 +88,17 @@ has none. `src/shared/anim_states.gd` (`AnimStates.FALLBACKS`) holds the table:
   cycle leaning into a turn; the game blends them in (`SlideLean`). In all three the blade's point stays just
   under the ground: the game draws the cut where it is (`BladeCut`). The feet stand still in all of them: a layer of
   ghostly liquid is drawn under the shoes (`GhostSlick.FRONT_SHOE`, `REAR_SHOE`; move them with the feet).
+- Telegraphed attacks (`EnemyAttackDef.anim`, `src/shared/cast_anim.gd`): clip `<anim>` holds windup and
+  recovery, its first socket marks the strike and is lined up with the telegraph's end (a changed windup
+  stretches the clip before it). While an attack stays active, `<anim>_loop` repeats, then `<anim>_end` plays
+  once. These names are the mod's own, not states of the table.
+- A boss also plays `roar` on a new phase (once it stands still) and, if it has a `death` clip, stays lying
+  for a while when killed; its arrival attack's clip is shown during the telegraph, before it is there.
 - What enemies play today: `idle`, `walk` (or `move`), `run` when the model has its own run and the enemy goes
   well over its walk's `speed`, `attack`, `hurt` on every hit, and for flyers (`fly_height` > 0) `fly_up`,
   `fly_down`, `hover`, and `walk` while flying along (also while climbing or sinking when the model has
   nothing for that but `idle`). An enemy is removed the moment it dies, so `death`
-  is not shown yet.
+  is shown for bosses only.
 - The game cross-fades between clips (0.15 s), so clips needn't match exactly; still, start and end
   `attack` near the idle pose.
 - `speed` of `walk` / `move` / `run`: ground speed in m/s (model units) at which the feet don't slide. The game scales it

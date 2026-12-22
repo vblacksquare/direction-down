@@ -46,6 +46,9 @@ var per_player := 0.5
 ## Sound ids (SoundDef): when the telegraph appears and when it strikes.
 var warn_sound := ""
 var hit_sound := ""
+## Animation of the caster: its model's clips <anim>, <anim>_loop, <anim>_end (CastAnim). "" or a model
+## without them: the model's "attack" clip.
+var anim := ""
 var mod_id := ""
 
 
@@ -74,4 +77,5 @@ func _init(d: Dictionary = {}, p_mod_id: String = "") -> void:
 	per_player = float(d.get("per_player", per_player))
 	warn_sound = str(d.get("warn_sound", warn_sound))
 	hit_sound = str(d.get("hit_sound", hit_sound))
+	anim = str(d.get("anim", anim))
 	mod_id = p_mod_id
