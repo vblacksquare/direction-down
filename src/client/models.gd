@@ -251,7 +251,7 @@ static func player(body: Material, neon: Material) -> Node3D:
 					own.set_shader_parameter("fade", 0.0)
 					own.set_shader_parameter("surge", 0.35)
 	var sk := skeletons[0] as Skeleton3D
-	sk.add_child(Tremor.new())  # the right arm shakes, whatever it does
+	sk.add_child(Tremor.new())  # the right arm shakes as the ghostly parts fade (see set_ghost_presence)
 	FaceSteam.attach(sk)  # steam off the blank face
 	# the hair swings relative to the chest, stiff enough to keep its shape, pushed back by the run
 	var wind := HairWind.new()
@@ -296,8 +296,11 @@ static func _swing(sk: Skeleton3D, prefix: String, last: int, tip: float, radius
 
 ## How solid the hero's ghostly parts are, 0 to 1: 1 hides what is behind them, 0 is barely visible. All of
 ## them, the head, the neck, the arm, the leg and the flying hand, are always equally solid. They start at 0.5.
+## The right arm trembles by as much as they are see-through: not at all at 1.
 ## hero is what player() returned, or a parent of it.
 static func set_ghost_presence(hero: Node, presence: float) -> void:
+	for tremor: Tremor in hero.find_children("*", "Tremor", true, false):
+		tremor.strength = 1.0 - clampf(presence, 0.0, 1.0)
 	for mi: MeshInstance3D in hero.find_children("*", "MeshInstance3D", true, false):
 		for i in mi.mesh.get_surface_count():
 			var part := mi.get_surface_override_material(i) as ShaderMaterial
