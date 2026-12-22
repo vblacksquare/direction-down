@@ -1,0 +1,179 @@
+extends Node
+## The pack of inborn abilities and the item browser: what is in the pack and where it shows, that nobody finds
+## its cards, the browser's packs, cards and details, unfound items as silhouettes, and its layout at several
+## window sizes. Exits with code 1 if a check fails.
+##
+## Usage: godot --headless --path . --script res://tools/tests/run.gd -- res://tools/tests/item_browser.gd
+
+const SIZES: Array[Vector2i] = [Vector2i(1152, 648), Vector2i(1536, 648), Vector2i(1152, 864)]
+const INBORN := ["skill_sprint", "skill_jump", "skill_slide", "skill_dash", "spear", "ghost_hand", "shotgun", "bow", "heat_ray"]
+
+var _failed := 0
+
+
+func _ready() -> void:
+	TranslationServer.set_locale("ru")
+	UiTheme.install()
+	InputSetup.apply()
+	Mods.load_all("client")
+	_run()
+
+
+func _run() -> void:
+	_check_pack()
+	_check_sheet()
+	await _check_browser()
+	await _check_mod_pack()
+	print("[test] item_browser: %s" % ("ok" if _failed == 0 else "%d failed" % _failed))
+	get_tree().quit(1 if _failed > 0 else 0)
+
+
+func _check_pack() -> void:
+	var items := ItemBrowser.items_of("innate")
+	_check("the inborn abilities", items.map(func(d: ItemDef) -> String: return d.id), INBORN)
+	_check("the pack's name", Content.pack_name(items[0]), "Врождённые способности")
+	for def: ItemDef in items:
+		var wrong: Array = []
+		if def.rarity != "innate":
+			wrong.append("rarity")
+		if def.chest_allowed or def.enemy_allowed or not def.hidden:
+			wrong.append("can be found")
+		if Describe.t(def.name_key) == def.name_key or Describe.t(def.lore_key) == def.lore_key:
+			wrong.append("text")
+		if HudStyle.icon(def.mod_id, def.id) == null:
+			wrong.append("icon")
+		var text := Describe.item(def, 1)
+		if "{" in text:
+			wrong.append("a number is missing: " + text)
+		if ItemBrowser.sources(def).size() != 1:
+			wrong.append("sources")
+		_check(def.id, wrong, [])
+	for id: String in Content.characters:
+		for item_id: String in Content.characters[id].items:
+			_check("%s's %s is in the pack" % [id, item_id], Content.items[item_id].pack, "innate")
+	_check("the sprint says how fast", "50%" in Describe.item(Content.items.skill_sprint, 1), true)
+	_check("the strafe says how far", "5.4 м" in Describe.item(Content.items.skill_dash, 1), true)
+	_check("chests never draw the pack", [ItemBrowser.chance("innate"), ItemBrowser.chance("base")], [0.0, 100.0])
+	_check("who has the bow", ItemBrowser.sources(Content.items.bow), PackedStringArray(["С начала забега есть у персонажей: Лучник."]))
+	_check("every rarity has a name", Content.rarities.keys().filter(
+		func(id: String) -> bool: return Content.rarity_name(id) == id), [])
+
+
+func _check_sheet() -> void:
+	var p := Player.new()
+	p.items = Content.innate_items()
+	p.items.merge(Content.character("archer").items)
+	p.items["armor_plate"] = 2
+	p.stats = StatBlock.compute({}, p.items)
+	var sheet := StatSheet.new()
+	add_child(sheet)
+	sheet.refresh(p)
+	_check("the sheet lists what the character came with", sheet._inborn.get_child_count(), 6)
+	_check("... under its heading", sheet._inborn_title.visible, true)
+	_check("... and not again as abilities", [sheet._abilities.get_child_count(), sheet._abilities_title.visible], [0, false])
+	_check("... nor as items to drop", sheet._shown, ["armor_plate"])
+	remove_child(sheet)
+	sheet.queue_free()
+	p.free()
+
+
+func _check_browser() -> void:
+	Profile.data = Profile.empty()
+	Profile.data.items_found = ["armor_plate", "fate_core"]
+	var layer := CanvasLayer.new()
+	add_child(layer)
+	var menu := GameMenu.new()
+	layer.add_child(menu)
+	var seen: Array = []
+	var note := func(ctx: Dictionary) -> void: seen.append([ctx.item.id, ctx.known])
+	Hooks.on("items.page", note)
+	var page := menu.open_items()
+	await _frames(2)
+	_check("a card for each pack", page._pack_cards.keys(), ["base", "innate"])
+	_check("the first pack is open", [page._pack, page._item_cards.size()], ["base", 23])
+	_check("... on an item that is known", page._item, "armor_plate")
+	_check("mods hear of it", seen, [["armor_plate", true]])
+	_check("unfound items are silhouettes", _silhouettes(page._cards), 21)
+	_check("the item is described", _says(page._details, "Броня +4"), true)
+	page.show_item("star_reactor")
+	_check("an unfound one is not given away", [_says(page._details, "ЕЩЁ НЕ НАЙДЕН"), _says(page._details, "Бонус урона"),
+		_says(page._details, Describe.t("ITEM_STAR_REACTOR_NAME").to_upper()), seen.back()], [true, false, false, ["star_reactor", false]])
+	(page._pack_cards.innate as Button).pressed.emit()
+	_check("a click opens the other pack", [page._pack, page._item_cards.size()], ["innate", INBORN.size()])
+	_check("... all of it known", _silhouettes(page._cards), 0)
+	for size in SIZES:
+		get_window().size = size
+		get_window().content_scale_size = Vector2i.ZERO
+		for id: String in page._pack_cards:
+			page.show_pack(id)
+			for item: String in [page._item, page._item_cards.keys().back()]:
+				page.show_item(item)
+				await _frames(3)
+				_check("%s, %s at %s" % [id, item, size], _layout_faults(page), [])
+	page.buttons.get_child(0).pressed.emit()
+	await _frames(2)
+	_check("Back closes it", is_instance_valid(page), false)
+	layer.queue_free()
+	await _frames(1)
+
+
+## A pack of a mod shows up by itself, also one whose names are long and whose items have no icons.
+func _check_mod_pack() -> void:
+	var info := ModInfo.new()
+	info.id = "testmod"
+	var api := ModApi.new(info)
+	api.pack({"id": "test_pack", "weight": 25.0})
+	api.pack({"id": "test_empty", "weight": 0.0})
+	api.item({"id": "test_a_very_long_name_without_a_text", "pack": "test_pack", "rarity": "red"})
+	var page := ItemBrowser.new()
+	add_child(page)
+	_check("a mod's pack is there, an empty one is not", page._pack_cards.keys(), ["base", "innate", "test_pack"])
+	page.show_pack("test_pack")
+	await _frames(3)
+	_check("... and fits", _layout_faults(page), [])
+	_check("its chance", ItemBrowser.chance("test_pack"), 20.0)
+	page.queue_free()
+
+
+## Columns off the screen or over each other, and controls that stick out of their column sideways.
+func _layout_faults(page: ItemBrowser) -> Array:
+	var out: Array = []
+	var screen := page.get_viewport_rect().grow(0.5)
+	var columns := page.body.get_node("Columns").get_children()
+	for i in columns.size():
+		var column := columns[i] as ScrollContainer
+		var r := column.get_global_rect()
+		if not screen.encloses(r) or r.size.y < 300.0:
+			out.append("%s at %s" % [column.name, r])
+		if i > 0 and r.intersects((columns[i - 1] as Control).get_global_rect()):
+			out.append("%s over its neighbour" % column.name)
+		for c: Control in column.get_child(0).find_children("*", "Control", true, false):
+			var at := c.get_global_rect()
+			if at.position.x < r.position.x - 0.5 or at.end.x > r.end.x + 0.5:
+				out.append("%s sticks out of %s: %s" % [c.get_class(), column.name, at])
+	if not screen.encloses(page.buttons.get_global_rect()):
+		out.append("buttons")
+	return out
+
+
+func _silhouettes(node: Node) -> int:
+	return node.find_children("*", "Control", true, false).filter(func(c: Node) -> bool: return c is ProfileScreen.Silhouette).size()
+
+
+func _says(node: Node, text: String) -> bool:
+	for c: Node in node.find_children("*", "Control", true, false):
+		if (c is Label and text in c.text) or (c is RichTextLabel and text in c.text):
+			return true
+	return false
+
+
+func _frames(n: int) -> void:
+	for i in n:
+		await get_tree().process_frame
+
+
+func _check(what: String, got: Variant, want: Variant) -> void:
+	var ok: bool = got == want
+	print("%s %s (got %s, want %s)" % ["  ok  " if ok else "FAILED", what, got, want])
+	if not ok:
+		_failed += 1

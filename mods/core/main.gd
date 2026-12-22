@@ -27,6 +27,7 @@ const LEVEL_DIR := "level/planet1"
 const BossContent := preload("boss.gd")
 const EliteContent := preload("elites.gd")
 const BasePack := preload("base_pack.gd")
+const InnatePack := preload("innate_pack.gd")
 ## Kept: its hook handlers live only as long as it does.
 var _elite_content: EliteContent
 
@@ -277,27 +278,14 @@ func _register_rarities() -> void:
 	api.rarity({"id": "green", "color": Color(0.35, 1.0, 0.45), "weight": 18.0, "pickup_sound": "pickup_green"})
 	api.rarity({"id": "red", "color": Color(1.0, 0.3, 0.35), "weight": 2.0, "pickup_sound": "pickup_red"})
 	api.rarity({"id": "yellow", "color": Color(1.0, 0.85, 0.25), "weight": 0.0, "pickup_sound": "pickup_yellow"})
+	# What a character has from the start: never rolled, so no weight and no pickup sound.
+	api.rarity({"id": InnatePack.RARITY, "color": InnatePack.COLOR, "weight": 0.0})
 
 
 ## Stat bonuses describe themselves; texts only explain behaviour, with {name} for each of `values`.
 func _register_items() -> void:
-	# Movement skills: the game gives one of each to every character and never shows them as items.
-	var skill := {"rarity": "white", "hidden": true, "innate": true}
-	api.item(_with(skill, {"id": "skill_sprint", "stats": {"sprint": 1.0}}))
-	api.item(_with(skill, {"id": "skill_jump", "stats": {"jump_height": PlayerMotor.DEFAULT_JUMP_HEIGHT}}))
-	api.item(_with(skill, {"id": "skill_slide", "stats": {"slide": 1.0}}))
-	api.item(_with(skill, {"id": "skill_dash", "ability": "dash"}))
-	# The characters' own weapons: they start with them, chests and enemies never get them. Only cards of a pack
-	# are shown as items.
-	var weapon := {"rarity": "white", "hidden": true}
-	api.item(_with(weapon, {"id": "spear", "ability": "spear_throw"}))
-	api.item(_with(weapon, {"id": "ghost_hand", "ability": "hand_bolt"}))
-	api.item(_with(weapon, {"id": "pistol", "ability": "pistol_shot"}))
-	api.item(_with(weapon, {"id": "arm_knives", "ability": "knife_combo"}))
-	api.item(_with(weapon, {"id": "shotgun", "ability": "shotgun_blast"}))
-	api.item(_with(weapon, {"id": "bow", "ability": "bow_shot"}))
-	api.item(_with(weapon, {"id": "heat_ray", "ability": "heat_beam"}))
 	BasePack.new(api).register()
+	InnatePack.new(api).register(DASH_SPEED * DASH_TIME)
 
 
 ## The first one is the default.

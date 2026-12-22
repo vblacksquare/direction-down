@@ -194,6 +194,21 @@ func visible_items(owned: Dictionary) -> Dictionary:
 	return out
 
 
+## The owned items a character has from the start and is told about: hidden ones that belong to a pack.
+func inborn_items(owned: Dictionary) -> Dictionary:
+	var out: Dictionary = {}
+	for item_id: String in owned:
+		var def: ItemDef = items.get(item_id)
+		if def and def.hidden and def.pack != "":
+			out[item_id] = owned[item_id]
+	return out
+
+
+func rarity_name(rarity: String) -> String:
+	var def: RarityDef = rarities.get(rarity)
+	return Describe.label(def.name_key, def.id) if def else rarity
+
+
 func rarity_color(rarity: String) -> Color:
 	var def: RarityDef = rarities.get(rarity)
 	return def.color if def else Color.WHITE

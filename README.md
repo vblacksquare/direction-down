@@ -199,6 +199,13 @@ alive, or frames take longer than 60 FPS (or your frame limit) allows, fewer and
 and recovering smoothly, down to a quarter. Danger telegraphs, area-shot rings and effects within 3 m of the
 watched player are never reduced. It multiplies with "effects intensity".
 
+## Item browser
+
+Main menu (or Esc in a match) → Предметы: every pack with its cards by rarity, and the chosen card in full with where
+it comes from (`src/client/item_browser.gd`). Items the profile has not found yet are silhouettes. What characters
+start with, movement skills and weapons, is the pack "Врождённые способности" with a rarity of its own: no chest or
+enemy gives it (`mods/core/innate_pack.gd`).
+
 ## Profile and statistics
 
 Main menu → Статистика shows the player's local profile: totals (runs, wins, deaths, kills, damage, time

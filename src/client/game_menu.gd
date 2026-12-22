@@ -1,6 +1,6 @@
 class_name GameMenu
 extends Control
-## In-game menu (Esc): back to the game, settings, leave the run. The run goes on meanwhile: the
+## In-game menu (Esc): back to the game, the item browser, settings, leave the run. The run goes on meanwhile: the
 ## server doesn't stop for one player (P pauses the match for everybody).
 
 signal resume_requested
@@ -33,6 +33,7 @@ func _ready() -> void:
 	gap.custom_minimum_size = Vector2(0, 6)
 	box.add_child(gap)
 	box.add_child(_button("GAME_MENU_RESUME", resume_requested.emit))
+	box.add_child(_button("GAME_MENU_ITEMS", open_items))
 	box.add_child(_button("GAME_MENU_SETTINGS", open_settings))
 	box.add_child(_button("GAME_MENU_LEAVE", leave_requested.emit))
 	var note := Label.new()
@@ -45,6 +46,12 @@ func _ready() -> void:
 
 func open_settings() -> SettingsMenu:
 	var page := SettingsMenu.new()
+	add_child(page)
+	return page
+
+
+func open_items() -> ItemBrowser:
+	var page := ItemBrowser.new()
 	add_child(page)
 	return page
 

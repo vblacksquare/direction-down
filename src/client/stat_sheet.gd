@@ -1,7 +1,8 @@
 class_name StatSheet
 extends Control
 ## Character sheet, shown while Tab is held: every stat with its current value, every ability with
-## cost, cooldown and key, every item with its full description for the copies held. Built from the
+## cost, cooldown and key, every item with its full description for the copies held. What the character has from
+## the start (Content.inborn_items) stands apart from the items found. Built from the
 ## content definitions, so the stats, items and abilities of mods show up here too.
 ##
 ## Looks like the HUD: the game darkened behind a slab of ink, stats in a column on the left, abilities and items
@@ -9,12 +10,14 @@ extends Control
 
 const STATS_WIDTH := 300.0
 const RIGHT_WIDTH := 600.0
-const HEIGHT := 520.0
+const HEIGHT := 560.0
 
 ## The player wants to drop one copy of the selected item (mouse wheel selects, "drop_item" drops).
 signal drop_requested(item_id: String)
 
 var _stats: VBoxContainer
+var _inborn_title: Label
+var _inborn: VBoxContainer
 var _abilities_title: Label
 var _abilities: VBoxContainer
 var _items_title: Label
@@ -69,6 +72,12 @@ func _ready() -> void:
 	list.add_theme_constant_override("separation", 8)
 	list.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	scroll.add_child(list)
+	_inborn_title = UiTheme.heading(tr("SHEET_INBORN"))
+	list.add_child(_inborn_title)
+	_inborn = VBoxContainer.new()
+	_inborn.add_theme_constant_override("separation", 6)
+	_inborn.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	list.add_child(_inborn)
 	_abilities_title = UiTheme.heading(tr("SHEET_ABILITIES"))
 	list.add_child(_abilities_title)
 	_abilities = VBoxContainer.new()
@@ -108,7 +117,10 @@ func select(index: int) -> void:
 
 ## Scrolls to an entry, unless the list was rebuilt meanwhile.
 func _show_entry(entry: Variant) -> void:
-	if is_instance_valid(entry) and _items.is_ancestor_of(entry):
+	if _selected == 0:
+		# The wheel only selects: this is the way back to what stands above the items.
+		_scroll.scroll_vertical = 0
+	elif is_instance_valid(entry) and _items.is_ancestor_of(entry):
 		_scroll.ensure_control_visible(entry)
 
 
@@ -137,8 +149,17 @@ func refresh(p: Player) -> void:
 		line.add_child(value_label)
 		_stats.add_child(line)
 
-	Modal.clear(_abilities)
 	var owned := Abilities.owned(p.items)
+	Modal.clear(_inborn)
+	var inborn := Content.inborn_items(p.items)
+	_inborn_title.visible = not inborn.is_empty()
+	for item_id: String in inborn:
+		var def: ItemDef = Content.items[item_id]
+		_inborn.add_child(_inborn_entry(def, int(inborn[item_id]), owned))
+		# Told about here, not once more among the other abilities.
+		owned.erase(def.ability)
+
+	Modal.clear(_abilities)
 	_abilities_title.visible = not owned.is_empty()
 	for id: String in owned:
 		var def: AbilityDef = Content.abilities[id]
@@ -195,6 +216,20 @@ func _innate_stats() -> Dictionary:
 		for stat_id: String in def.stats:
 			out[stat_id] = float(out.get(stat_id, 0.0)) + float(def.stats[stat_id])
 	return out
+
+
+## One of the abilities a character has from the start. `owned`: ability id -> copies of the items that grant it.
+func _inborn_entry(def: ItemDef, stacks: int, owned: Dictionary) -> Control:
+	var title := "[b][color=#%s]%s[/color][/b]" % [Content.rarity_color(def.rarity).to_html(false),
+		Describe.label(def.name_key, def.id).to_upper()]
+	var ability: AbilityDef = Content.abilities.get(def.ability)
+	if ability == null:
+		return _entry(HudWidgets.ItemIcon.new(def, 1, HudWidgets.ItemIcon.SMALL), title + "  " + Describe.item(def, stacks, false).replace("\n", " · "))
+	title += "  [color=#ffffff8c]%s[/color]" % Describe.ability(ability, int(owned.get(ability.id, stacks)))
+	var text := tr(ability.desc_key)
+	if text == ability.desc_key:
+		text = Describe.item(def, stacks, false)
+	return _entry(_ability_icon(ability, AbilityBinds.key_text(ability.id)), title + "\n" + text)
 
 
 ## An icon on the left, text on the right.

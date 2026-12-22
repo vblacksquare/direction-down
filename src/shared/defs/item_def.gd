@@ -12,7 +12,7 @@ var desc_key := ""
 var lore_key := ""
 var rarity := "white"
 ## Id of the pack of cards it belongs to (PackDef). Whatever chests or the director give is in one; "" is for
-## what belongs to someone from the start: weapons, movement skills, the items of elites and bosses.
+## what only elites and bosses have.
 var pack := ""
 ## stat id -> value added per copy.
 var stats: Dictionary = {}
@@ -29,6 +29,8 @@ var enemy_allowed := true
 var chest_allowed := true
 ## Not shown to the player as an item: not on the HUD's item strip, in the character sheet or as a pickup.
 ## For what the game gives by itself, like the movement skills, weapons and the elites' own items. Off by default in chests and on enemies.
+## One that is in a pack is still shown in the item browser, and in the character sheet apart from the items
+## found (Content.inborn_items): that is how the inborn abilities are.
 var hidden := false
 ## Every character starts every run with one copy, whatever its own starting items (CharacterDef.items).
 var innate := false

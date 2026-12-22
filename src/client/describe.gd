@@ -23,8 +23,8 @@ static func stat_value(def: StatDef, v: float) -> String:
 
 
 ## Full item description (BBCode): stat bonuses for `stacks` copies, the behaviour text with its
-## numbers, the lore in italics. Parts without a translation are left out.
-static func item(def: ItemDef, stacks: int) -> String:
+## numbers, the lore in italics (unless `with_lore` is off). Parts without a translation are left out.
+static func item(def: ItemDef, stacks: int, with_lore: bool = true) -> String:
 	var lines: PackedStringArray = []
 	for stat_id: String in def.stats:
 		var stat: StatDef = Content.stats.get(stat_id)
@@ -39,7 +39,7 @@ static func item(def: ItemDef, stacks: int) -> String:
 	if desc != def.desc_key:
 		lines.append(desc.format(_numbers(def, stacks)))
 	var lore := t(def.lore_key)
-	if lore != def.lore_key:
+	if with_lore and lore != def.lore_key:
 		lines.append("[i]%s[/i]" % lore)
 	return "\n".join(lines)
 

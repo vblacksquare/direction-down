@@ -14,6 +14,7 @@ static func declare_all() -> void:
 	Hooks.declare("music.update", "`world` (null in the menu), `track, intensity` (0..1): both may be changed; every frame", "client")
 	Hooks.declare("profile.recorded", "`profile` (a copy), `run` (the record just credited): the local profile changed at a run's end or on leaving one", "client")
 	Hooks.declare("profile.page", "`screen, box, profile` (a copy): the statistics page; add your own Controls to `box`", "client")
+	Hooks.declare("items.page", "`screen, item` (its ItemDef), `known` (false: not found yet, don't give it away), `box`: the item browser shows an item; add your own Controls to `box`", "client")
 	Hooks.declare("projectile.draw", "`world` (the client's), `projectile` (its type), `thrown, owner, data, returning, age, dt, position, velocity` (the last two mutable): every frame of a drawn flight, looks only; to show what `projectile.fly` does on the server, register the same handler for both in a `both` mod", "client")
 	# On the server.
 	Hooks.declare("server.settings", "`max_players, friendly_fire, max_enemies` (all mutable): at the server's start and after every change by the host")
