@@ -115,11 +115,23 @@ static func vessel(color: Color, height: float, moss: float = 1.0) -> Material:
 	if not _cache.has(key):
 		var m := ShaderMaterial.new()
 		m.shader = VESSEL
+		GroundBlend.register(m)
 		m.set_shader_parameter("albedo", color)
 		m.set_shader_parameter("height", height)
 		m.set_shader_parameter("moss", moss)
 		_cache[key] = m
 	return _cache[key]
+
+
+## The grass round the foot of a container, in the colour of the ground it grows on.
+static func weeds() -> Material:
+	if not _cache.has("weeds"):
+		var m := vessel(Color(0.27, 0.29, 0.185), 0.3).duplicate() as ShaderMaterial
+		m.set_shader_parameter("reach", 1.4)
+		m.set_shader_parameter("blades", 1.0)
+		GroundBlend.register(m)
+		_cache["weeds"] = m
+	return _cache["weeds"]
 
 
 static func solid(color: Color) -> Material:

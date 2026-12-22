@@ -56,6 +56,7 @@ MATERIALS = {
     "face_liquid": ((0.3, 0.85, 1.0), 2.0),  # the veil over the hero's blank face, a window into space
     "blade": ((0.7, 0.88, 1.0), 2.0),
     "plate": ((0.3, 0.32, 0.34), 0.0),  # pale worn metal: the edges and clamps of the containers
+    "weeds": ((0.06, 0.07, 0.03), 0.0),  # grass grown up round the foot of a container
     "iron": ((0.045, 0.05, 0.06), 0.0),  # dark metal in the recesses
     "gold": ((0.95, 0.6, 0.18), 0.0),
     # Fauna of the worlds: natural colours, vertex paint darkens them into patterns. Warmer and more

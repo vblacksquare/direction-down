@@ -457,9 +457,12 @@ SQ2 = math.sqrt(2.0)
 SIDE_NORMALS = ((1, 0), (0, 1), (-1, 0), (0, -1))
 
 
-def loft(m, rings, mat, rng, tint=1.0, cap=True, bottom=False, col=(1.0, 1.0, 1.0), tones=None, top=1.05):
+def loft(m, rings, mat, rng, tint=1.0, cap=True, bottom=None, col=(1.0, 1.0, 1.0), tones=None, top=1.05):
     """A skin over rings of corners in the order of growing angle (x towards z); the outline may have notches.
-    The caps fan out from the middle of the ring. `tones` shades every storey between two rings, `top` the upper cap."""
+    The caps fan out from the middle of the ring. `tones` shades every storey between two rings, `top` the upper cap.
+    `bottom` None closes it below when it hangs over the ground, where it can be seen from underneath."""
+    if bottom is None:
+        bottom = min(p[1] for p in rings[0]) > 0.02
     ids = [[m.vert(p, col) for p in ring] for ring in rings]
     n = len(rings[0])
     for i, (low, high) in enumerate(zip(ids[:-1], ids[1:])):
@@ -494,7 +497,7 @@ def outline(sides, rot):
 
 
 def frustum(m, cx, cz, y0, y1, r0, r1, sides, mat, rot=0.0, col0=(1.0, 1.0, 1.0), col1=(1.0, 1.0, 1.0), tint=1.0,
-            rng=None, bottom=False):
+            rng=None, bottom=None):
     """A `sides`-gon shaft from the circumradius r0 (at y0) to r1 (at y1), with a pale lip at the foot and at the top,
     never outside that taper. r1 = 0 does not make a point: the tip is broken off. Square shafts: sides=4,
     rot=pi/4, radius = half width * sqrt(2)."""

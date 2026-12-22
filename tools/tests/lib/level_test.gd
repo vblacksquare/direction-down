@@ -56,7 +56,30 @@ func _check_seeds(seeds: Array) -> void:
 		_check(tag + "relief stays within a few metres", _min(a.terrain) > -10.0 and _max(a.terrain) < 20.0, true)
 		_check(tag + "there are hills", _max(a.terrain) > 1.5, true)
 		_check(tag + "larger pieces cover part of the map", _large_share(a) > 0.2, true)
+		_check(tag + "no rock hangs over the ground", _hanging(a, pieces), [])
 		_check_features(a, tag, rules, water_ids, structure_ids, giant_ids)
+
+
+## Pieces of rock whose lowest box does not reach the ground somewhere under it.
+func _hanging(a: LevelGenerator.Layout, pieces: Array[LevelPieceDef]) -> Array:
+	var by_id := {}
+	for p in pieces:
+		by_id[p.id] = p
+	var out := []
+	for pl: Dictionary in a.placements:
+		var piece: LevelPieceDef = by_id.get(pl.id)
+		if pl.kind != "piece" or not pl.props or piece == null or piece.is_structure() or piece.has_water() or piece.boxes.is_empty():
+			continue
+		var low: Array = []
+		for b: Array in piece.rotated_boxes(pl.rot):
+			if low.is_empty() or b[1] - b[4] * 0.5 < low[1] - low[4] * 0.5:
+				low = b
+		var bottom: float = pl.center.y + pl.lift + low[1] - low[4] * 0.5
+		for sx: float in [-0.5, 0.0, 0.5]:
+			for sz: float in [-0.5, 0.0, 0.5]:
+				if bottom > a.terrain_at(pl.center.x + low[0] + low[3] * sx, pl.center.z + low[2] + low[5] * sz) + 0.01 and not pl.id in out:
+					out.append(pl.id)
+	return out
 
 
 ## Families of landmarks (the id before its size) that stand in the world more than once.

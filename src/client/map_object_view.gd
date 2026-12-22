@@ -4,10 +4,13 @@ class_name MapObjectView
 const NEON_ENERGY := 1.8
 const BURST_ENERGY := 5.0
 const IRON := Color(0.035, 0.035, 0.05)
+const SOIL := Color(0.18, 0.17, 0.15)
 ## Seconds: the shudder before it opens, the lid falling open, the light dying.
 const WINDUP := 0.18
 const SWING := 0.75
 const FADE := 1.1
+
+static var _soil_texture: ImageTexture
 
 
 static func make(def: MapObjectDef) -> Node3D:
@@ -48,6 +51,7 @@ static func make(def: MapObjectDef) -> Node3D:
 			strip.name = "Strip"
 			root.add_child(strip)
 			top = 0.7 * def.scale
+	root.add_child(_soil(def.scale))
 	if def.cost > 0.0:
 		var label := Label3D.new()
 		label.name = "Cost"
@@ -129,6 +133,29 @@ static func update_cost(node: Node3D, cost: int) -> void:
 		label.text = "$%d" % cost
 
 
+## The trodden, damp earth it has stood on for ages: a decal on the terrain alone.
+static func _soil(size: float) -> Decal:
+	if _soil_texture == null:
+		var img := Image.create_empty(128, 128, false, Image.FORMAT_RGBA8)
+		for j in 128:
+			for i in 128:
+				var p := Vector2(i - 63.5, j - 63.5) / 63.5
+				var ragged := LevelNoise.value(i * 0.07, j * 0.07, 91) * 0.6 + LevelNoise.value(i * 0.21, j * 0.21, 92) * 0.4
+				img.set_pixel(i, j, Color(SOIL, 1.0 - LevelNoise.smooth(0.42, 0.72, p.length() + (ragged - 0.5) * 0.5)))
+		img.generate_mipmaps()
+		_soil_texture = ImageTexture.create_from_image(img)
+	var decal := Decal.new()
+	decal.name = "Soil"
+	decal.texture_albedo = _soil_texture
+	decal.albedo_mix = 0.7
+	decal.size = Vector3(2.9, 1.2, 2.6) * size
+	decal.cull_mask = TerrainView.DECAL_LAYER
+	decal.distance_fade_enabled = true
+	decal.distance_fade_begin = 45.0
+	decal.distance_fade_length = 15.0
+	return decal
+
+
 static func _glow_color(def: MapObjectDef) -> Color:
 	return Content.rarity_color(def.rarity) if def.rarity != "" else def.glow
 
@@ -158,6 +185,8 @@ static func _dress(mi: MeshInstance3D, mesh: Mesh, def: MapObjectDef, neon: Mate
 				mi.set_surface_override_material(i, Palette.vessel(IRON, height, 0.0))
 			"neon":
 				mi.set_surface_override_material(i, neon)
+			"weeds":
+				mi.set_surface_override_material(i, Palette.weeds())
 
 
 static func _surface(mi: MeshInstance3D, i: int) -> String:

@@ -1,0 +1,23 @@
+shader_type spatial;
+// The land beyond the generated world (FarGround): the colours of the meadow in broad patches, bare soil between.
+
+uniform vec3 soil_color : source_color = vec3(0.2, 0.19, 0.175);
+
+#include "res://src/client/meadow.gdshaderinc"
+#include "res://src/client/painted_light.gdshaderinc"
+
+varying vec3 world_pos;
+
+void vertex() {
+	world_pos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+}
+
+void fragment() {
+	vec2 xz = world_pos.xz;
+	float broad = vnoise(xz * 0.006 + 13.0);
+	vec3 c = meadow_color(xz, smoothstep(0.35, 0.7, broad), 0.0);
+	float bare = smoothstep(0.6, 0.7, vnoise(xz * 0.011 + 41.0) * 0.75 + vnoise(xz * 0.05) * 0.25);
+	ALBEDO = mix(c, soil_color, bare * 0.7) * 0.97;
+	ROUGHNESS = 1.0;
+	SPECULAR = 0.0;
+}

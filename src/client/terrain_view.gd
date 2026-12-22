@@ -35,6 +35,10 @@ const SEED_RELIC := 6607
 ## through the soil. Causeways join structures up to this far apart, and are this wide (half, metres).
 const ROAD_REACH := 150.0
 const ROAD_HALF := 4.0
+## The ground is worn this far (metres) round the foot of a prop.
+const FOOT_REACH := 2.2
+## The render layer (besides the first) of the terrain alone, for decals that must not mark what stands on it.
+const DECAL_LAYER := 1 << 11
 
 ## Colour of every terrain sample, and how thickly grass may grow there (0..1; nothing on rock, in water,
 ## in craters, on the target site and under props). The scatter reads these.
@@ -57,6 +61,8 @@ var flow := PackedVector2Array()
 var _layout: LevelGenerator.Layout
 var _textured := false
 var _n := 0
+## See _feet.
+var foot := PackedFloat32Array()
 var _rows: Array = []
 ## Smooth surface normal of every sample (soft lighting instead of one flat tone per triangle).
 var _normals := PackedVector3Array()
@@ -74,6 +80,7 @@ func build(layout: LevelGenerator.Layout, sites: Array[Vector3] = []) -> void:
 	_scorch_from_craters()
 	_shore_from_water()
 	_pave(sites)
+	_feet()
 	_rows.resize(_n)
 	_run_parallel(_colour_row, _n)
 	colors.clear()
@@ -176,6 +183,24 @@ func _pave(sites: Array[Vector3]) -> void:
 			_pave_disc(p.x, p.y, ROAD_HALF, 0.8)
 
 
+## How near the foot of a prop every sample is: 1 against its wall, 0 from FOOT_REACH metres off.
+func _feet() -> void:
+	foot.resize(_n * _n)
+	foot.fill(0.0)
+	var half := _layout.outer_half()
+	for b: Array in _layout.boxes:
+		var ground := _layout.terrain_at(clampf(b[0], -half, half), clampf(b[2], -half, half))
+		if float(b[1]) - float(b[4]) * 0.5 > ground + 0.4:
+			continue
+		var hx: float = b[3] * 0.5
+		var hz: float = b[5] * 0.5
+		for j in range(maxi(floori(b[2] - hz - FOOT_REACH + half), 0), mini(ceili(b[2] + hz + FOOT_REACH + half), _n - 1) + 1):
+			for i in range(maxi(floori(b[0] - hx - FOOT_REACH + half), 0), mini(ceili(b[0] + hx + FOOT_REACH + half), _n - 1) + 1):
+				var out := Vector2(maxf(absf(-half + i - b[0]) - hx, 0.0), maxf(absf(-half + j - b[2]) - hz, 0.0)).length()
+				var k := j * _n + i
+				foot[k] = maxf(foot[k], 1.0 - LevelNoise.smooth(0.3, FOOT_REACH, out))
+
+
 func _pave_disc(x: float, z: float, radius: float, strength: float) -> void:
 	var half := _layout.outer_half()
 	for j in range(maxi(floori(z - radius + half), 0), mini(ceili(z + radius + half), _n - 1) + 1):
@@ -261,6 +286,14 @@ func _colour_row(j: int) -> void:
 			straw *= 1.0 - 0.9 * relic
 			mud *= 1.0 - 0.8 * relic
 			density *= 1.0 - 0.85 * relic
+		# Earth heaped against whatever stands here, darker, and grass that nobody treads on.
+		var near := foot[k]
+		if near > 0.0:
+			var heap := near * LevelNoise.smooth(0.2, 0.6, fine * 0.5 + worn * 0.6)
+			relic *= 1.0 - 0.75 * heap
+			mud = minf(mud + 0.6 * heap * (1.0 - sand), 1.0)
+			moss = maxf(moss * (1.0 - 0.5 * heap), 0.35 * near * (1.0 - heap) * (1.0 - sand))
+			density = maxf(density, 0.8 * near * LevelNoise.smooth(0.25, 0.5, worn) * (1.0 - LevelNoise.smooth(0.0, 0.3, sh)) * (1.0 - rock))
 		var ash := 0.0
 		var s := scorch[k]
 		if s > 0.0:
@@ -287,6 +320,7 @@ func _colour_row(j: int) -> void:
 			# Near-neutral tone variation (1.0 = unchanged after the shader's x1.5): the textures bring the colour.
 			var v := (0.97 + 0.25 * (tone - 0.5)) * (0.97 + 0.06 * fine)
 			var warm := 0.07 * (dry - 0.5)
+			v *= 1.0 - 0.3 * near
 			c = Color(v * (1.0 + warm) / 1.5, v / 1.5, v * (1.0 - warm) / 1.5)
 		out_c[i] = c
 		out_g[i] = clampf(density, 0.0, 1.0)
@@ -298,10 +332,10 @@ func _colour_row(j: int) -> void:
 func _clear_under_props() -> void:
 	var half := _layout.outer_half()
 	for b: Array in _layout.boxes:
-		var i0 := maxi(floori(b[0] - b[3] * 0.5 - 0.6 + half), 0)
-		var i1 := mini(ceili(b[0] + b[3] * 0.5 + 0.6 + half), _n - 1)
-		var j0 := maxi(floori(b[2] - b[5] * 0.5 - 0.6 + half), 0)
-		var j1 := mini(ceili(b[2] + b[5] * 0.5 + 0.6 + half), _n - 1)
+		var i0 := maxi(floori(b[0] - b[3] * 0.5 + 0.2 + half), 0)
+		var i1 := mini(ceili(b[0] + b[3] * 0.5 - 0.2 + half), _n - 1)
+		var j0 := maxi(floori(b[2] - b[5] * 0.5 + 0.2 + half), 0)
+		var j1 := mini(ceili(b[2] + b[5] * 0.5 - 0.2 + half), _n - 1)
 		for j in range(j0, j1 + 1):
 			for i in range(i0, i1 + 1):
 				grass[j * _n + i] = 0.0
@@ -364,6 +398,7 @@ func _add_chunk(idx: int) -> void:
 	var mi := MeshInstance3D.new()
 	mi.mesh = mesh
 	mi.material_override = _terrain_mat()
+	mi.layers = 1 | DECAL_LAYER
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	var half := _layout.outer_half()
 	mi.position = Vector3(-half + (idx % _chunks_per_side) * CHUNK, 0.0, -half + (idx / _chunks_per_side) * CHUNK)

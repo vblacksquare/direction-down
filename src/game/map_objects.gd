@@ -3,6 +3,8 @@ extends RefCounted
 ## The objects of one match (chests, barrels, whatever mods register as MapObjectDef). The server places
 ## them and decides every use; a client holds the same list, with a node each, and draws it.
 
+## Objects stand this deep in the ground (metres).
+const SUNK := 0.05
 ## A player this close (metres) can use an object or take a pickup.
 const RANGE := 2.5
 ## Objects are placed at least this far apart.
@@ -225,10 +227,22 @@ func apply(entries: Array, visuals: bool) -> void:
 		if visuals:
 			o["node"] = MapObjectView.make(def)
 			world.add_child(o.node)
-			o.node.position = o.pos
+			o.node.transform = _seat(o.pos)
 			if o.used:
 				MapObjectView.set_used(o.node, def)
 		list[o.id] = o
+
+
+## Where an object stands: on open ground a little sunk and leaning with the slope, on a platform upright.
+func _seat(pos: Vector3) -> Transform3D:
+	var layout := world.level.layout if world.level else null
+	if layout == null or absf(pos.y - layout.terrain_at(pos.x, pos.z)) > 0.3:
+		return Transform3D(Basis(), pos)
+	var d := 0.6
+	var up := Vector3(layout.terrain_at(pos.x - d, pos.z) - layout.terrain_at(pos.x + d, pos.z), 2.0 * d,
+			layout.terrain_at(pos.x, pos.z - d) - layout.terrain_at(pos.x, pos.z + d)).normalized()
+	var basis := Basis(Quaternion(Vector3.UP, up))
+	return Transform3D(basis, Vector3(pos.x, layout.terrain_at(pos.x, pos.z) - SUNK, pos.z))
 
 
 func mark_used(id: int) -> void:

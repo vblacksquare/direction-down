@@ -6,12 +6,13 @@ node of its own called "lid" with its origin on the hinge, the part that opens (
         --python tools/blender/build_map_objects.py -- --out mods/core/models
 
 Materials by meaning, painted by the game (vessel.gdshader): "body", "plate" (plinths, cornices), "iron" (dark
-insides), "neon" (light). Every edge is bevelled, and the vertex colours say where the paint is worn: red = 1 - edge,
+insides), "neon" (light), "weeds" (grass round the foot). Every edge is bevelled, and the vertex colours say where the paint is worn: red = 1 - edge,
 green = ambient occlusion.
 """
 
 import math
 import os
+import random
 import sys
 
 import bmesh
@@ -36,7 +37,7 @@ class Prop(bm.Model):
 
     def _tag(self, verts, mat):
         super()._tag(verts, mat)
-        if mat == bm.NEON:
+        if mat in (bm.NEON, "weeds"):
             return
         self.bm.normal_update()
         edges = {e for v in verts for e in v.link_edges if len(e.link_faces) == 2 and e.calc_face_angle(0.0) > math.radians(24)}
@@ -56,6 +57,30 @@ class Prop(bm.Model):
                 k2 = (k + 1) % n
                 self.bm.faces.new([low[k], low[k2], high[k2], high[k]])
         self._tag([v for ring in made for v in ring], mat)
+
+    def weeds(self, half_x, half_y, count, seed):
+        """Grass that grew up round the foot, in tufts: thin bent blades, drawn from both sides."""
+        rng = random.Random(seed)
+        made = []
+        for _ in range(count):
+            a = rng.uniform(0, 2 * math.pi)
+            k = 1.0 / max(abs(math.cos(a)), abs(math.sin(a)))  # onto the sides of the square
+            x, y = math.cos(a) * k * (half_x + 0.02), math.sin(a) * k * (half_y + 0.02)
+            for _ in range(rng.randint(4, 8)):
+                bx, by = x + rng.gauss(0, 0.05), y + rng.gauss(0, 0.05)
+                yaw, tall, w = rng.uniform(0, 2 * math.pi), rng.uniform(0.1, 0.3), rng.uniform(0.008, 0.014)
+                out = math.atan2(by, bx) + rng.uniform(-0.9, 0.9)
+                lean = tall * rng.uniform(0.15, 0.6)
+                dx, dy = w * math.cos(yaw), w * math.sin(yaw)
+                mx, my = bx + lean * 0.35 * math.cos(out), by + lean * 0.35 * math.sin(out)
+                pts = [(bx - dx, by - dy, -0.06), (bx + dx, by + dy, -0.06), (mx + dx * 0.8, my + dy * 0.8, tall * 0.6),
+                       (mx - dx * 0.8, my - dy * 0.8, tall * 0.6), (bx + lean * math.cos(out), by + lean * math.sin(out), tall)]
+                for back in (False, True):
+                    v = [self.bm.verts.new((px + (0.0012 * dy / w if back else 0.0), py - (0.0012 * dx / w if back else 0.0), pz)) for px, py, pz in pts]
+                    for face in ([0, 1, 2, 3], [3, 2, 4]):
+                        self.bm.faces.new([v[i] for i in (reversed(face) if back else face)])
+                    made += v
+        self._tag(made, "weeds")
 
     def hoop(self, profile, mat, segments=12):
         """A band round Z through (radius, z)."""
@@ -80,6 +105,8 @@ def chest():
         rings = [[m.bm.verts.new((px, y, z)) for px, z in (end if side > 0 else reversed(end))] for y in (0.09, -0.09)]
         m._skin_rings(rings, "plate")
     m.box((0.05, 0.03, 0.24), (0, 0.327, 0.31), rot=(9, 0, 0), mat=bm.NEON)
+
+    m.weeds(0.65, 0.44, 15, 5)
 
     hinge = (0.0, -0.36, 0.5)
     y0 = -hinge[1]
@@ -106,6 +133,8 @@ def barrel():
         m.box((0.05, 0.03, 0.2) if k % 2 == 0 else (0.03, 0.05, 0.2), (0.378 * math.sin(a), 0.378 * math.cos(a), 0.47), mat=bm.NEON)
     m.lathe([(0.21, 0.52), (0.21, 0.56)], mat=bm.NEON)
 
+    m.weeds(0.34, 0.34, 9, 6)
+
     hinge = (0.0, 0.0, 0.86)
     lid = Prop("lid")
     lid.lathe([(0.32, 0.0), (0.36, 0.03), (0.35, 0.08), (0.29, 0.1)], mat="plate")
@@ -130,6 +159,8 @@ def crate():
             m.box((0.09, 0.05, 0.46), (0.16 * k, s * 0.4, 0.35), rot=(5.5 * s, 0, 0))
             m.box((0.05, 0.09, 0.46), (s * 0.4, 0.16 * k, 0.35), rot=(0, -5.5 * s, 0))
     m.block([(0.56, 0.56, 0.2), (0.56, 0.56, 0.24)], 0.04, mat=bm.NEON)
+
+    m.weeds(0.5, 0.5, 12, 7)
 
     hinge = (0.0, -0.42, 0.6)
     y0 = -hinge[1]

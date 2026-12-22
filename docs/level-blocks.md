@@ -369,6 +369,16 @@ threads; scatter never touches the layout. The graphics settings scale the blade
 * **Props follow their boxes**: a piece's props are one model, so when the river or a crater covers any of its
   boxes the whole piece loses its boxes and its placement gets `props = false`; the client then leaves the
   `*_props` node out (the `*_decor` node stays).
+* **Rocks stand on the ground** (`LevelTerrain._settle`, server and clients alike): where the relief, a river bank or a
+  crater took the ground from under the rocks of a piece, they sink with their boxes (at most `SETTLE_MAX`, 0.7 m);
+  beyond that the piece loses its props. Structures and ponds are left alone. `level_test.gd` checks that no rock hangs.
+* **The ground climbs what stands on it** (`ground_blend.gdshaderinc`, `GroundBlend`): the height and the texture weights
+  of the terrain are textures, so relics, rocks and containers take the colour of the ground at their foot, with a
+  ragged edge, and are grimy just above it. A new material for something that stands on the ground includes the file
+  and calls `GroundBlend.register`. On the other side `TerrainView._feet` heaps earth and grass against the walls.
+* **Land beyond the edge** (`FarGround`): rings of low hills from the edge of the terrain to the horizon, without
+  collision, so the vista stands on something.
+* **Undersides**: `loft` in `level_blocks.py` closes the bottom of every solid that hangs over the ground.
 * **Ground enemies** wade through rivers and ponds as the hero does (never deeper than `MAX_WADE`); they only do not
   spawn in the water.
 
