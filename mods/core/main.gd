@@ -220,7 +220,7 @@ func _register_stats() -> void:
 ## Strengths are per stack and are placeholders until balancing.
 func _register_effects() -> void:
 	api.effect({"id": "burn", "color": Color(1.0, 0.42, 0.05), "priority": 50, "duration": 3.0,
-		"max_stacks": 5, "damage_per_second": 4.0, "damage_type": "magical"})
+		"max_stacks": 5, "damage_per_second": 4.0, "damage_type": "magical", "flames": true})
 	api.effect({"id": "poison", "color": Color(0.75, 0.15, 0.9), "priority": 40, "duration": 5.0,
 		"max_stacks": 10, "damage_per_second": 2.0, "damage_type": "magical"})
 	api.effect({"id": "bleed", "color": Color(0.8, 0.02, 0.1), "priority": 30, "duration": 4.0,

@@ -23,6 +23,8 @@ var attack_speed_pct := 0.0
 var armor := 0.0
 ## The target cannot move, attack or use abilities.
 var stuns := false
+## Little flames in `color` play on the body (a fire; see Flames).
+var flames := false
 var mod_id := ""
 
 
@@ -40,4 +42,5 @@ func _init(d: Dictionary = {}, p_mod_id: String = "") -> void:
 	attack_speed_pct = float(d.get("attack_speed_pct", attack_speed_pct))
 	armor = float(d.get("armor", armor))
 	stuns = bool(d.get("stuns", stuns))
+	flames = bool(d.get("flames", flames))
 	mod_id = p_mod_id

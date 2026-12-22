@@ -93,7 +93,10 @@ var _bodies_frame := -1
 ## first asked for (backs()).
 var _backs := BackField.new()
 var _backs_frame := -1
-var _effects: Dictionary = {}  # slot -> [gen, effect index]
+var _effects: Dictionary = {}  # slot -> [gen, effect index, burns]
+## The enemies drawn burning in the last frame, for Flames: [transform of the feet, radius, height, slot,
+## colour of the flames] each.
+var burning: Array = []
 var _jolts: Dictionary = {}  # slot -> [gen, seconds since the blow, direction, power]
 
 static var _shader: Shader
@@ -328,7 +331,15 @@ func set_effects(b: PackedByteArray, from: int, to: int) -> void:
 		if slot >= from and slot < to:
 			_effects.erase(slot)
 	for o in range(0, b.size() - 3, 4):
-		_effects[b.decode_u16(o)] = [b[o + 2], b[o + 3]]
+		_effects[b.decode_u16(o)] = [b[o + 2], b[o + 3] & ~EnemyWorld.EFFECT_FLAMES,
+			b[o + 3] & EnemyWorld.EFFECT_FLAMES != 0]
+
+
+## The flames' colour of an enemy tinted by the effect `e`: that effect's if it burns, else the first
+## burning effect's (the records only tell that one of them burns).
+func _flame_color(e: int) -> Color:
+	var color: Variant = Flames.color_of([e])
+	return color if color != null else Flames.color_of(range(Effects.defs().size()))
 
 
 func flash(slot: int) -> void:
@@ -391,6 +402,7 @@ func _process(delta: float) -> void:
 	if not _visuals:
 		return
 	var t0 := Perf.begin()
+	burning.clear()
 	var counts: Array[int] = []
 	counts.resize(_layers.size())
 	for slot in _flash.keys():
@@ -420,6 +432,7 @@ func _process(delta: float) -> void:
 			p += jolt[0]
 			basis = (jolt[1] as Basis) * basis
 		var size := _elite_scale(c[12])
+		var upright := basis  # before scaling
 		basis = basis.scaled(Vector3.ONE * _scales[t] * size)
 		mm.set_instance_transform(n, Transform3D(basis, p + Vector3(0.0, _lifts[t] * size, 0.0)))
 		var color := _base_colors[t]
@@ -427,6 +440,9 @@ func _process(delta: float) -> void:
 		if fx != null and fx[0] == c[0]:
 			# Brighter than the body so the tint reads through the glow, with a slow pulse.
 			color = Effects.defs()[fx[1]].color * (1.8 + 0.6 * sin(now * 12.0 + slot))
+			if fx[2]:
+				burning.append([Transform3D(upright, p), _defs[t].radius * size, _defs[t].height * size, slot,
+					_flame_color(fx[1])])
 		mm.set_instance_color(n, Color(4.0, 4.0, 4.0) if _flash.has(slot) else color)
 		var data := Color(0.0, 0.0, 0.0, 0.0)
 		if _anims[t]:
