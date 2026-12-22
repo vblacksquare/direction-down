@@ -1,9 +1,9 @@
-// What the terrain and the grass on it must agree about: the noise they read and the colour of the meadow at a
-// spot. The terrain takes that colour where the blades end with the distance, so the carpet has no far edge.
+// What the ground, the grass on it and the moss on the stones must agree about: the noise they read and the colour
+// of the meadow at a spot. They all take it from here, so grass grows out of the ground instead of lying on it.
 
-uniform vec3 green_color : source_color = vec3(0.315, 0.37, 0.205);
-uniform vec3 moss_color : source_color = vec3(0.265, 0.335, 0.175);
-uniform vec3 dry_color : source_color = vec3(0.53, 0.485, 0.32);
+uniform vec3 green_color : source_color = vec3(0.27, 0.29, 0.185);
+uniform vec3 moss_color : source_color = vec3(0.215, 0.26, 0.165);
+uniform vec3 dry_color : source_color = vec3(0.385, 0.35, 0.245);
 
 float hash12(vec2 p) {
 	vec3 p3 = fract(vec3(p.xyx) * 0.1031);
@@ -18,15 +18,21 @@ float vnoise(vec2 p) {
 	return mix(mix(hash12(i), hash12(i + vec2(1.0, 0.0)), f.x), mix(hash12(i + vec2(0.0, 1.0)), hash12(i + vec2(1.0, 1.0)), f.x), f.y);
 }
 
-// The colour of a blade's upper part at world (x, z) on ground with this much moss and straw; `tone` (0..1) is the
-// blade's own.
-vec3 meadow_color(vec2 xz, float mossy, float straw, float tone) {
-	float dry = clamp(straw * 1.1 + 0.5 * smoothstep(0.45, 0.75, vnoise(xz * 0.06 + 71.0)) + 0.8 * (tone - 0.55), 0.0, 1.0);
-	return mix(mix(green_color, moss_color, mossy), dry_color, dry) * (0.75 + 0.45 * tone);
+// The colour of the meadow at world (x, z) on ground with this much moss and straw (0..1): withered, in broad calm
+// patches of a darker and a lighter tone with painted edges.
+vec3 meadow_color(vec2 xz, float mossy, float straw) {
+	float dry = clamp(straw + 0.6 * smoothstep(0.52, 0.62, vnoise(xz * 0.05 + 71.0) * 0.85 + vnoise(xz * 0.4) * 0.15), 0.0, 1.0);
+	float patches = smoothstep(0.46, 0.56, vnoise(xz * 0.085 + 23.0) * 0.8 + vnoise(xz * 0.6 + 9.0) * 0.2);
+	return mix(mix(green_color, moss_color, mossy), dry_color, dry) * mix(0.84, 1.08, patches);
 }
 
-// How tall the grass stands at a spot (about 0.15..1.5): long waves of tall and short grass, shorter ones inside
-// them; thin grass is low.
+// Where grass stands (0..1): dense islands with ragged edges, and open glades between them.
+float meadow_islands(vec2 xz) {
+	return smoothstep(0.47, 0.57, vnoise(xz * 0.075 + 3.0) * 0.6 + vnoise(xz * 0.21 + 17.0) * 0.28 + vnoise(xz * 0.9) * 0.12);
+}
+
+// How tall the grass stands at a spot: long waves of tall and short grass; thin grass, and the edge of an island
+// (both a low `density`), is low.
 float meadow_height(vec2 xz, float density) {
-	return mix(0.4, 1.25, vnoise(xz * 0.09)) * mix(0.65, 1.2, vnoise(xz * 0.55 + 31.0)) * mix(0.55, 1.0, density);
+	return mix(0.75, 1.55, vnoise(xz * 0.09)) * mix(0.8, 1.15, vnoise(xz * 0.55 + 31.0)) * mix(0.45, 1.0, density);
 }

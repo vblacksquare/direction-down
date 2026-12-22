@@ -5,7 +5,7 @@ extends Node3D
 ## threads, instanced a couple per frame) and dropped behind them, so the cost stays flat however big the world is.
 ##
 ## The grass is one carpet made of tufts: square patches of PATCH metres, sheared to the slope they lie on, full of
-## blades that belong to tufts (see _tufts): those of a tuft share a colour and a height and lean out of its middle,
+## blades that belong to tufts (see _tufts): those of a tuft share a tone and a height and lean out of its middle,
 ## and where grass is thin whole tufts are left, not single hairs. The shader (grass.gdshader) decides blade by blade whether it grows, from the
 ## density map of TerrainView (dense meadows, sparse elsewhere, nothing on rock, in water, in craters, on the target
 ## site or under props), so patches have no visible edge. There are three layers of detail over each other (see
@@ -27,9 +27,9 @@ const PATCH := 1.25
 ## The layers of the carpet, from the far one to the near one: blades per square metre, blade width (m), segments of
 ## a blade, and the distances between which its blades end.
 const GRASS := [
-	{"blades": 18.0, "width": 0.05, "segments": 1, "from": 38.0, "to": 82.0},
-	{"blades": 56.0, "width": 0.03, "segments": 2, "from": 16.0, "to": 40.0},
-	{"blades": 150.0, "width": 0.019, "segments": 3, "from": 7.0, "to": 16.0},
+	{"blades": 16.0, "width": 0.075, "segments": 1, "from": 38.0, "to": 82.0},
+	{"blades": 44.0, "width": 0.045, "segments": 2, "from": 16.0, "to": 40.0},
+	{"blades": 90.0, "width": 0.03, "segments": 3, "from": 7.0, "to": 16.0},
 ]
 ## Different patches of every layer, so the same blades do not repeat side by side.
 const PATCH_VARIANTS := 3
@@ -548,7 +548,7 @@ func _patch_mesh(rng: RandomNumberGenerator, layer: Dictionary, tufts: Array) ->
 			var across := Vector3(cos(twist), 0.0, sin(twist)) * float(layer.width) * widen * rng.randf_range(0.7, 1.25)
 			# Tall in the middle of a tuft, short and lying further over at its edge.
 			var height := lerpf(0.34, 0.8, float(tuft[3]) * float(tuft[3])) * lerpf(1.1, 0.65, out_of) * rng.randf_range(0.7, 1.15)
-			var bend := height * (lerpf(0.2, 0.75, out_of) + rng.randf_range(0.0, 0.3))
+			var bend := height * (lerpf(0.1, 0.35, out_of) + rng.randf_range(0.0, 0.2))
 			# Low ranks are common: where grass is half as thick, most tufts still stand.
 			var mark := pow(lerpf(float(tuft[2]), rng.randf(), 0.3), 1.6)
 			var tone := Color(lerpf(float(tuft[1]), rng.randf(), 0.35), rng.randf(), 0.0)
@@ -557,14 +557,13 @@ func _patch_mesh(rng: RandomNumberGenerator, layer: Dictionary, tufts: Array) ->
 				var t := float(k) / segments
 				var mid := root + lean * bend * t * t + Vector3(0.0, height * (t - 0.22 * t * t * bend / height), 0.0)
 				var half := across * 0.5 * (1.0 - 0.75 * t * t)
-				# The tuft is lit as one round thing (the normals lean out of it), a blade as a rounded strip (they
-				# turn outwards at both edges).
-				var facing := lean * (0.35 + 0.65 * out_of)
-				var out := across.normalized() * 0.55
-				var row := [[mid - half, facing - out], [mid + half, facing + out]] if k < segments else [[mid, facing]]
-				for p: Array in row:
-					verts.append(p[0])
-					normals.append((p[1] as Vector3).normalized())
+				var row: Array[Vector3] = [mid]
+				if k < segments:
+					row = [mid - half, mid + half]
+				for p in row:
+					verts.append(p)
+					# Not used: the shader lights a blade as the ground under it.
+					normals.append(Vector3.UP)
 					cols.append(tone)
 					roots.append(Vector2(root.x, root.z))
 					marks.append(Vector2(mark, t))

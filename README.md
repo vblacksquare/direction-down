@@ -179,9 +179,9 @@ which nobody has measured):
 
 | Preset | Grass patches | Other scatter | Triangles of scatter and vista | Scatter chunks | Fog volumes | Pixels |
 |---|---|---|---|---|---|---|
-| High | 21 310 | 3 175 | 4.66 M | 67 | 5 | 100% |
-| Medium | 13 846 | 1 490 | 2.04 M | 41 | 0 | 72% |
-| Low | 7 416 | 428 | 0.65 M | 20 | 0 | 49% |
+| High | 21 310 | 3 175 | 3.13 M | 67 | 5 | 100% |
+| Medium | 13 846 | 1 490 | 1.49 M | 41 | 0 | 72% |
+| Low | 7 416 | 428 | 0.43 M | 20 | 0 | 49% |
 
 **Renderer** (needs a restart): Forward+ (default) or Mobile, which is lighter and has no ambient occlusion or
 volumetric fog. The choice is written to `user://override.cfg`, which Godot reads at start

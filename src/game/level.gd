@@ -252,7 +252,6 @@ func apply_graphics() -> void:
 	if _vista:
 		_vista.visible = _far_scenery()
 	_scatter.configure()
-	_view.set_grass_reach(float(Settings.values.detail_distance))
 
 
 ## Client: closes the haze in the further the local player is past the border (`outside` metres), smoothly.

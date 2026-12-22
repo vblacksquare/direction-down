@@ -2,8 +2,9 @@ shader_type spatial;
 // Whatever stands on the terrain: structures of the ancients (stone plates, machine metal), rocks and giant bones.
 // The models have no UVs: one layer of the level's texture arrays is projected from three sides in world space,
 // upright on walls. Over it: the baked vertex colour (grime and moss at the foot), a second, much larger sample
-// that hides the repeat on megastructures, moss and dust on whatever faces up, and the glow of the engraving
-// (alpha of the albedo), alive only in patches. Within a few metres the rock set, laid much smaller, adds grain.
+// that hides the repeat on megastructures, the colour of the meadow on whatever faces up, and the glow of the engraving
+// (alpha of the albedo), alive only in patches. The picture is calm: the mean colour of the layer
+// and only a share of its drawing, lit by the flat banded light of the whole world.
 
 uniform sampler2DArray albedo_tex : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2DArray normal_tex : filter_linear_mipmap_anisotropic, repeat_enable;
@@ -12,14 +13,17 @@ uniform float layer = 8.0;
 uniform float tile = 7.0;
 // -1 for the OpenGL green channel (up the image), +1 for DirectX.
 uniform float flip_green = -1.0;
-// Metres per tile of the close-up layer.
-uniform float detail_tile = 0.9;
+// The share of the drawing of the texture, and of its relief, that shows.
+uniform float detail = 0.45;
+uniform float normal_strength = 0.45;
 uniform vec3 tint : source_color = vec3(1.0);
 uniform float metallic = 0.0;
 uniform float moss = 0.5;
-uniform vec3 moss_color : source_color = vec3(0.17, 0.185, 0.1);
 uniform vec3 glow_color : source_color = vec3(1.0, 0.42, 0.1);
 uniform float glow_energy = 0.0;
+
+#include "res://src/client/meadow.gdshaderinc"
+#include "res://src/client/painted_light.gdshaderinc"
 
 varying vec3 world_pos;
 varying vec3 world_nrm;
@@ -35,7 +39,7 @@ float hash13(vec3 p) {
 	return fract((p.x + p.y) * p.z);
 }
 
-float vnoise(vec3 p) {
+float vnoise3(vec3 p) {
 	vec3 i = floor(p);
 	vec3 f = fract(p);
 	f = f * f * (3.0 - 2.0 * f);
@@ -69,41 +73,28 @@ void fragment() {
 	// The same picture five times larger, as light and shade only: broad stains, no visible repeat.
 	vec3 big = pos * 0.19;
 	float broad = dot(texture(albedo_tex, vec3(b.x > b.z ? vec2(big.z, -big.y) : vec2(big.x, -big.y), layer)).rgb, vec3(0.333));
-	float mean = dot(textureLod(albedo_tex, vec3(0.5, 0.5, layer), 9.0).rgb, vec3(0.333));
-	float stain = clamp(broad / max(mean, 0.001), 0.45, 1.6);
+	vec3 base = textureLod(albedo_tex, vec3(0.5, 0.5, layer), 10.0).rgb;
+	float mean = max(dot(base, vec3(0.333)), 0.001);
+	float stain = clamp(broad / mean, 0.45, 1.6);
+	float drawn = clamp(dot(alb.rgb, vec3(0.333)) / mean, 0.3, 1.8);
+	pert *= normal_strength;
 
-	vec3 col = alb.rgb * tint * mix(1.0, stain, 0.55) * COLOR.rgb * 1.35;
-	float rough = orm.g;
+	vec3 col = base * tint * mix(1.0, drawn, detail) * mix(1.0, stain, 0.4) * COLOR.rgb * 1.35;
 
-	// Close up, a much smaller sample of the rock set keeps the surface sharp.
-	float close = 1.0 - smoothstep(5.0, 16.0, length(world_pos - CAMERA_POSITION_WORLD));
-	vec2 duv = (b.y > 0.5 ? world_pos.xz : b.x > b.z ? vec2(world_pos.z, -world_pos.y) : vec2(world_pos.x, -world_pos.y)) / detail_tile;
-	vec2 ddx = dFdx(duv);
-	vec2 ddy = dFdy(duv);
-	if (close > 0.01) {
-		float dl = dot(textureGrad(albedo_tex, vec3(duv, 5.0), ddx, ddy).rgb, vec3(0.333));
-		float dm = dot(textureLod(albedo_tex, vec3(0.5, 0.5, 5.0), 10.0).rgb, vec3(0.333));
-		vec2 dn = textureGrad(normal_tex, vec3(duv, 5.0), ddx, ddy).rg * 2.0 - 1.0;
-		dn.y *= flip_green;
-		col *= mix(1.0, clamp(dl / max(dm, 0.001), 0.3, 1.8), 0.6 * close);
-		pert += (b.y > 0.5 ? vec3(dn.x, 0.0, dn.y) : b.x > b.z ? vec3(0.0, -dn.y, dn.x) : vec3(dn.x, -dn.y, 0.0)) * 0.5 * close;
-	}
-
-	// Moss and dust lie on what faces up, thicker in the hollows of the surface.
-	float lie = smoothstep(0.45, 0.9, normalize(nrm + pert * 0.6).y) * smoothstep(0.3, 0.7, vnoise(world_pos * 0.8) * 0.6 + vnoise(world_pos * 3.7) * 0.4)
-			* moss;
-	col = mix(col, moss_color * (0.6 + 0.8 * vnoise(world_pos * 9.0)), lie);
-	rough = mix(rough, 0.95, lie);
+	// What faces up is overgrown in the colour of the meadow, with a ragged edge that hangs a little over the sides.
+	float lie = smoothstep(0.5, 0.62, nrm.y + (vnoise3(world_pos * 0.7) * 0.6 + vnoise3(world_pos * 3.1) * 0.4 - 0.5) * 0.7)
+			* clamp(moss * 1.4, 0.0, 1.0);
+	col = mix(col, meadow_color(world_pos.xz, 0.5, 0.0) * 0.95, lie);
 
 	ALBEDO = col;
-	ROUGHNESS = clamp(rough, 0.08, 1.0);
-	METALLIC = metallic * (1.0 - lie) * (1.0 - smoothstep(0.55, 0.85, rough));
-	SPECULAR = 0.4;
-	AO = orm.r;
-	AO_LIGHT_AFFECT = 0.6;
+	ROUGHNESS = mix(0.8, 0.6, metallic);
+	METALLIC = 0.0;
+	SPECULAR = 0.25 * metallic * (1.0 - lie);
+	AO = mix(1.0, orm.r, 0.6);
+	AO_LIGHT_AFFECT = 0.3;
 	NORMAL = normalize((VIEW_MATRIX * vec4(normalize(nrm + pert), 0.0)).xyz);
 	if (glow_energy > 0.0) {
-		float alive = smoothstep(0.66, 0.8, vnoise(world_pos * vec3(0.16, 0.11, 0.16)));
+		float alive = smoothstep(0.66, 0.8, vnoise3(world_pos * vec3(0.16, 0.11, 0.16)));
 		float breath = 0.7 + 0.3 * sin(TIME * 0.6 + dot(world_pos, vec3(0.21, 0.13, 0.17)));
 		EMISSION = glow_color * glow_energy * smoothstep(0.1, 0.7, alb.a) * alive * breath * (1.0 - lie);
 	}

@@ -7,8 +7,8 @@ extends RefCounted
 
 ## Material name -> [texture layer (LevelTextures.LAYERS), tint, metallic, moss on top, glow of the engraving].
 const LOOKS := {
-	"native_stone": ["hull", Color(1.0, 1.0, 1.0), 0.0, 0.55, 1.0],
-	"native_metal": ["alloy", Color(1.0, 1.0, 1.0), 0.75, 0.25, 0.0],
+	"native_stone": ["hull", Color(1.22, 1.24, 1.28), 0.0, 0.55, 1.0],
+	"native_metal": ["alloy", Color(1.18, 1.2, 1.24), 0.75, 0.25, 0.0],
 	"rock": ["rock", Color(0.93, 0.94, 0.95), 0.0, 0.8, 0.0],
 	"rock_brown": ["rock", Color(0.95, 0.86, 0.77), 0.0, 0.8, 0.0],
 	"bone": ["bone", Color(1.0, 1.0, 1.0), 0.0, 0.45, 0.0],
