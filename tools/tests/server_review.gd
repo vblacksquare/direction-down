@@ -33,6 +33,7 @@ func _run() -> void:
 	_check_dead_input()
 	_check_shots_at_big_enemies()
 	_check_attacks_after_the_boss()
+	_check_nothing_piles_up()
 	print("[test] server_review: %s" % ("ok" if _failed == 0 else "%d failed" % _failed))
 	get_tree().quit(1 if _failed > 0 else 0)
 
@@ -142,6 +143,19 @@ func _check_attacks_after_the_boss() -> void:
 	_world.invulnerable = false
 	_world._reset_run()
 	_check("a new run forgets them all", _world.enemy_attacks.carriers.size(), 0)
+
+
+## A server that runs for weeks keeps nothing of the players of past runs.
+func _check_nothing_piles_up() -> void:
+	_fresh_run()
+	for peer in range(100, 120):
+		_join(peer, "Visitor")
+		_tick(1)
+		_world._on_peer_left(peer, "Visitor")
+		_world.paused = false
+	_world._reset_run()
+	_check("a new run keeps no past peers",
+		[_world.stats._names.size(), _world.stats._players.size(), _world.saved_players.size()], [0, 0, 0])
 
 
 # --- Helpers -------------------------------------------------------------------
