@@ -402,6 +402,66 @@ def add_terrain():
         w.data.materials.append(m)
 
 
+def add_far_ground():
+    """far_ground.gdshader over the mesh of FarGround."""
+    if not os.path.exists(os.path.join(LEVEL, "far_v.bin")):
+        return
+    v = raw("far_v").reshape(-1, 3)
+    ob = mesh_from("far_ground", np.stack([v[:, 0], -v[:, 2], v[:, 1]], -1), raw("far_i", np.int32).reshape(-1, 3)[:, ::-1], smooth=True)
+    m, k = material("far_ground")
+    p = k.xyz(k.new("ShaderNodeNewGeometry").outputs["Position"])
+    xz = k.join(p[0], p[1], 0.0)
+    u = uniforms("src/client/meadow.gdshaderinc")
+    green, moss, dry = (srgb_linear(u[n]) for n in ("green_color", "moss_color", "dry_color"))
+    col = k.mix(k.step(0.35, 0.7, k.noise(xz, 0.006)), green, moss)
+    col = k.mix(k.m("MULTIPLY", 0.6, k.step(0.52, 0.62, k.noise(xz, 0.05))), col, dry)
+    bare = k.m("MULTIPLY", 0.7, k.step(0.6, 0.7, k.noise(xz, 0.011)))
+    col = k.mix(bare, col, srgb_linear(uniforms("src/client/far_ground.gdshader")["soil_color"]))
+    fog_and_out(k, painted(k, k.v("SCALE", col, scale=0.95)))
+    ob.data.materials.append(m)
+
+
+GROUND = {}
+
+
+def ground_images():
+    """The height and the colour of the terrain as images, one pixel per metre (GroundBlend)."""
+    if not GROUND:
+        u = uniforms("src/client/ground_blend.gdshaderinc")
+        side = np.arange(N) - HALF
+        spots = np.stack(np.meshgrid(side, side), -1).astype(float).reshape(-1, 2)
+        a, b = (raw(n, np.uint8).reshape(-1, 4) / 255.0 for n in ("splat_a", "splat_b"))
+        c = meadow_color(spots, a[:, 1], a[:, 2])
+        for w, name in ((np.clip(a[:, 3] + b[:, 2] * 0.6, 0, 1), "ground_soil"), (b[:, 0], "ground_sand"), (b[:, 1], "ground_ash")):
+            c = c + (srgb_linear(u[name]) - c) * w[:, None]
+        for name, rgb in (("height", np.stack([TERRAIN.ravel(), b[:, 2], b[:, 2]], -1)), ("colour", c)):
+            img = bpy.data.images.new("ground_" + name, N, N, float_buffer=True)
+            img.colorspace_settings.name = "Non-Color"
+            img.pixels.foreach_set(np.concatenate([rgb, np.ones((N * N, 1))], 1).astype(np.float32).ravel())
+            img.update()
+            GROUND[name] = img
+    return GROUND
+
+
+def meet_ground(k, col, reach, grime=1.0):
+    """ground_blend.gdshaderinc."""
+    pos = k.new("ShaderNodeNewGeometry").outputs["Position"]
+    p = k.xyz(pos)
+    uv = k.join(k.m("DIVIDE", k.m("ADD", p[0], HALF + 0.5), N), k.m("DIVIDE", k.m("SUBTRACT", HALF + 0.5, p[1]), N), 0.0)
+    seen = {}
+    for name, img in ground_images().items():
+        n = k.new("ShaderNodeTexImage", image=img, extension="EXTEND")
+        k.put(n.inputs[0], uv)
+        seen[name] = n.outputs[0]
+    above = k.m("SUBTRACT", p[2], k.xyz(seen["height"])[0])
+    reach = k.m("MULTIPLY", reach, k.m("SUBTRACT", 1.0, k.m("MULTIPLY", 0.65, k.xyz(seen["height"])[1])))
+    run = k.join(k.m("SUBTRACT", p[0], k.m("MULTIPLY", p[1], 1.31)), k.m("MULTIPLY", p[2], 0.65), 0.0)
+    ragged = k.m("ADD", k.m("MULTIPLY", 0.5, k.noise(run, 1.1)), k.m("ADD", k.m("MULTIPLY", 0.3, k.noise(run, 4.3)), k.m("MULTIPLY", 0.2, k.noise(run, 13.0))))
+    col = k.v("SCALE", col, scale=k.lerp(k.step(0.0, 1.0, k.m("DIVIDE", above, k.m("MULTIPLY", reach, 5.0))), 1.0 - 0.32 * grime, 1.0))
+    climb = k.m("SUBTRACT", 1.0, k.step(0.75, 1.0, k.m("DIVIDE", above, k.m("MULTIPLY", reach, k.lerp(ragged, 0.25, 1.9)))))
+    return k.mix(climb, col, k.v("SCALE", seen["colour"], scale=0.92))
+
+
 # --- Props -----------------------------------------------------------------------------------------------
 
 def plain_prop_material(src):
@@ -465,6 +525,7 @@ def relic_material(name, look, glow):
     lie = k.m("MULTIPLY", k.step(0.5, 0.62, k.m("ADD", n[2], k.m("MULTIPLY", 0.7, ragged))), min(moss * 1.4, 1.0))
     top = meadow_color(np.zeros((1, 2)), np.array([0.5]), np.array([0.0]))[0]
     col = k.mix(lie, col, top * 0.95)
+    col = meet_ground(k, col, 0.38)
     emit = (0, 0, 0)
     if shine > 0:
         alive = k.step(0.66, 0.8, k.noise(pos, 0.15))
@@ -799,6 +860,7 @@ def main():
     scene.render.resolution_x, scene.render.resolution_y = w, h
     sky_image(to_sun())
     add_terrain()
+    add_far_ground()
     add_props()
     add_light(scene)
     cam = bpy.data.cameras.new("cam")

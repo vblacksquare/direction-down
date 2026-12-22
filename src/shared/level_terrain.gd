@@ -9,6 +9,8 @@ class_name LevelTerrain
 const FLAT_BLEND := 3.0
 ## The same for pieces with only a few props (rocks, a hill with a boulder): a wider blend leaves no visible patch.
 const SOFT_BLEND := 9.0
+## Rocks sink at most this far (metres) to stand on ground that fell away under them.
+const SETTLE_MAX := 0.7
 ## River: how far from the water's edge the channel shapes the ground, beyond its bank, metres.
 const RIVER_FADE := 8.0
 ## River samples every this many metres.
@@ -93,6 +95,7 @@ static func compose(layout: LevelGenerator.Layout, pieces_by_id: Dictionary, rul
 		_river(layout, rules, run_seed, terrain, macro, water, rd, rhw, ry, pond_rects, prop_rects)
 	_craters(layout, rules, run_seed, terrain, rd, rhw, keep_off, float(rules.river_bank))
 	_ponds(layout, pieces_by_id, water, terrain)
+	_settle(layout, pieces_by_id, raw_boxes, base, terrain)
 	_props(layout, raw_boxes, rd, rhw, float(rules.river_bank))
 	layout.terrain = terrain
 	layout.water = water
@@ -469,6 +472,40 @@ static func _ponds(layout: LevelGenerator.Layout, pieces_by_id: Dictionary, wate
 				terrain[j * n + i] = maxf(terrain[j * n + i], y - LevelPieceDef.MAX_WADE + 0.05)
 
 
+## Where the relief, a river bank or a crater took the ground from under the rocks of a piece, they sink until they stand
+## on it again; when that would bury them (more than SETTLE_MAX) they go altogether. Structures and ponds stand on
+## ground that is kept flat for them.
+static func _settle(layout: LevelGenerator.Layout, pieces_by_id: Dictionary, raw_boxes: Array, base: PackedFloat32Array,
+		terrain: PackedFloat32Array) -> void:
+	var n := layout.samples()
+	var half := layout.outer_half()
+	var sink := {}
+	for b: Array in raw_boxes:
+		var pl: Dictionary = layout.placements[b[6]]
+		var piece: LevelPieceDef = pieces_by_id[pl.id]
+		if piece.is_structure() or piece.has_water():
+			continue
+		var i0 := clampi(floori(b[0] - b[3] * 0.5 + half), 0, n - 1)
+		var i1 := clampi(ceili(b[0] + b[3] * 0.5 + half), 0, n - 1)
+		var j0 := clampi(floori(b[2] - b[5] * 0.5 + half), 0, n - 1)
+		var j1 := clampi(ceili(b[2] + b[5] * 0.5 + half), 0, n - 1)
+		var was := -INF
+		var low := INF
+		for j in range(j0, j1 + 1):
+			for i in range(i0, i1 + 1):
+				was = maxf(was, base[j * n + i])
+				low = minf(low, terrain[j * n + i])
+		var bottom := float(b[1]) - float(b[4]) * 0.5
+		# A box that lies on another one does not count.
+		if bottom <= was + 0.05:
+			sink[b[6]] = maxf(sink.get(b[6], 0.0), bottom + float(pl.lift) - low + 0.04)
+	for k: int in sink:
+		if sink[k] > SETTLE_MAX:
+			layout.placements[k]["props"] = false
+		elif sink[k] > 0.0:
+			layout.placements[k]["lift"] = float(layout.placements[k].lift) - sink[k]
+
+
 ## The props, lifted onto the relief. A piece's props are one model, so they go all together: when the river
 ## or a crater covers any box of a piece, none of its boxes stay and its placement is marked `props = false`
 ## (the client then leaves its props model out).
@@ -494,7 +531,7 @@ static func _props(layout: LevelGenerator.Layout, raw_boxes: Array, rd: PackedFl
 	for k: int in lost:
 		layout.placements[k]["props"] = false
 	for b: Array in raw_boxes:
-		if lost.has(b[6]):
+		if not layout.placements[b[6]].props:
 			continue
 		var lift: float = layout.placements[b[6]].lift
 		layout.boxes.append([b[0], float(b[1]) + lift, b[2], b[3], b[4], b[5]])

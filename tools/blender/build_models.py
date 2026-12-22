@@ -56,6 +56,7 @@ MATERIALS = {
     "face_liquid": ((0.3, 0.85, 1.0), 2.0),  # the veil over the hero's blank face, a window into space
     "blade": ((0.7, 0.88, 1.0), 2.0),
     "plate": ((0.3, 0.32, 0.34), 0.0),  # pale worn metal: the edges and clamps of the containers
+    "weeds": ((0.06, 0.07, 0.03), 0.0),  # grass grown up round the foot of a container
     "iron": ((0.045, 0.05, 0.06), 0.0),  # dark metal in the recesses
     "gold": ((0.95, 0.6, 0.18), 0.0),
     # Fauna of the worlds: natural colours, vertex paint darkens them into patterns. Warmer and more
@@ -835,31 +836,6 @@ def _scaled(elements, pivot, k):
             for kind, loc, radii, rot, half, neg in elements]
 
 
-def chest():
-    """Reliquary of the ancients: a flared casket under a heavy arched lid, held by two broad clamps. The seam
-    under the lid and the eye of the lock take the rarity colour in the game."""
-    m = Model("chest")
-    m.block([(1.12, 0.7, 0.05), (1.26, 0.84, 0.46)], 0.07)
-    m.block([(1.2, 0.78, 0.0), (1.2, 0.78, 0.09), (1.13, 0.71, 0.13)], 0.08, mat="plate")  # foot
-    m.block([(1.22, 0.8, 0.45), (1.22, 0.8, 0.53)], 0.07, mat=NEON)
-
-    def arch(grow, z0):
-        return [(0.42 + grow, z0), (0.42 + grow, 0.64), (0.29 + grow * 0.7, 0.81 + grow * 0.7), (0.1, 0.89 + grow),
-                (-0.1, 0.89 + grow), (-0.29 - grow * 0.7, 0.81 + grow * 0.7), (-0.42 - grow, 0.64), (-0.42 - grow, z0)]
-
-    m.bar(arch(0.0, 0.52), -0.6, 0.6)
-    for side in (-1, 1):
-        x = 0.4 * side
-        m.bar(arch(0.045, 0.52), x - 0.1, x + 0.1, mat="plate")  # clamp over the lid
-        m.bar([(0.37, 0.03), (0.47, 0.47), (-0.47, 0.47), (-0.37, 0.03)], x - 0.1, x + 0.1, mat="plate")
-        x = 0.61 * side
-        m.bar(arch(0.03, 0.52), x - 0.035, x + 0.035, mat="iron")  # end of the lid
-    # the lock: a shield with a glowing eye
-    m.bar([(0.49, 0.36), (0.49, 0.66), (0.4, 0.7), (0.4, 0.3)], -0.15, 0.15, mat="plate")
-    m.cone(0.085, 0.085, 0.05, (0, 0.5, 0.5), rot=(90, 0, 0), mat=NEON, segments=6)
-    return m
-
-
 # ---------------------------------------------------------------- fauna of the worlds
 # Ordinary wildlife of the planets: natural colours, chunky readable silhouettes, few glowing details.
 
@@ -1016,7 +992,6 @@ def guardian():
 
 MODELS = {
     "player": player,
-    "chest": chest,
     "wisp": wisp,
     "spider": spider,
     "golem": golem,

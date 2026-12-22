@@ -198,3 +198,69 @@ static func ability(parent: Node3D, pos: Vector3, color: Color, shine: float = 1
 	var tw := mi.create_tween()
 	tw.tween_property(mi, "scale", Vector3.ONE * 2.2, 0.25)
 	tw.tween_callback(mi.queue_free)
+
+
+## A container falling open: a flash that lights the ground, a short beam, and splinters of light of its colour
+## thrown up. parent: the container's node.
+static func treasure(parent: Node3D, pos: Vector3, color: Color, shine: float = 1.0) -> void:
+	var lamp := OmniLight3D.new()
+	lamp.light_color = color
+	lamp.omni_range = 5.0
+	lamp.light_energy = 4.0 * shine
+	parent.add_child(lamp)
+	lamp.position = pos + Vector3(0.0, 0.6, 0.0)
+	var dim := lamp.create_tween()
+	dim.tween_property(lamp, "light_energy", 0.0, 0.8).set_ease(Tween.EASE_IN)
+	dim.tween_callback(lamp.queue_free)
+
+	var beam := MeshInstance3D.new()
+	var cone := CylinderMesh.new()
+	cone.bottom_radius = 0.24
+	cone.top_radius = 0.6
+	cone.height = 1.8
+	cone.cap_top = false
+	cone.cap_bottom = false
+	beam.mesh = cone
+	var glow := StandardMaterial3D.new()
+	glow.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	glow.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	glow.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	glow.cull_mode = BaseMaterial3D.CULL_DISABLED
+	glow.albedo_color = Color(color, 0.35 * shine)
+	beam.material_override = glow
+	beam.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	parent.add_child(beam)
+	beam.position = pos + Vector3(0.0, 0.9, 0.0)
+	var tw := beam.create_tween().set_parallel()
+	tw.tween_property(beam, "scale", Vector3(1.3, 1.2, 1.3), 0.5).from(Vector3(0.5, 0.2, 0.5)).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_CUBIC)
+	tw.tween_property(glow, "albedo_color:a", 0.0, 0.5)
+	tw.chain().tween_callback(beam.queue_free)
+
+	var p := CPUParticles3D.new()
+	p.emitting = false
+	p.one_shot = true
+	p.explosiveness = 0.85
+	p.amount = Graphics.particles(16)
+	p.lifetime = 0.9
+	var splinter := BoxMesh.new()
+	splinter.size = Vector3(0.025, 0.12, 0.025)
+	p.mesh = splinter
+	p.material_override = Palette.glow(EffectLoad.dim(color, shine), 1.6)
+	p.particle_flag_rotate_y = true
+	p.direction = Vector3.UP
+	p.spread = 32.0
+	p.initial_velocity_min = 3.0
+	p.initial_velocity_max = 5.5
+	p.angular_velocity_min = -720.0
+	p.angular_velocity_max = 720.0
+	p.gravity = Vector3(0.0, -11.0, 0.0)
+	var shrink := Curve.new()
+	shrink.add_point(Vector2(0.0, 1.0))
+	shrink.add_point(Vector2(0.7, 1.0))
+	shrink.add_point(Vector2(1.0, 0.0))
+	p.scale_amount_curve = shrink
+	p.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	parent.add_child(p)
+	p.position = pos
+	p.finished.connect(p.queue_free)
+	p.emitting = true
