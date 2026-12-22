@@ -15,7 +15,7 @@ const HIT_RANGE := 12.0
 
 var world: World
 var _gold_label: Label
-var _items_box: HBoxContainer
+var _items_box: HFlowContainer
 var _timer_label: Label
 var _difficulty_label: Label
 var _difficulty_bar: HudWidgets.DifficultyBar
@@ -32,7 +32,7 @@ var _effects_label: RichTextLabel
 var _hp_bar: HudWidgets.VitalBar
 var _mana_bar: HudWidgets.ThinBar
 var _mana_label: Label
-var _abilities: HBoxContainer
+var _abilities: HFlowContainer
 ## Movement skills (the strafe), apart from the ability bar.
 var _movement: HBoxContainer
 ## ability id -> AbilitySlot, or MovementGauge for a movement skill
@@ -83,8 +83,11 @@ func _ready() -> void:
 	root.add_child(gold)
 	_gold_label = HudStyle.caption(30)
 	gold.add_child(_gold_label)
-	_items_box = HBoxContainer.new()
-	_items_box.add_theme_constant_override("separation", 5)
+	# Five to a row: a longer one would run under the boss's health.
+	_items_box = HFlowContainer.new()
+	_items_box.custom_minimum_size = Vector2(5 * HudWidgets.ItemIcon.SIDE + 4 * 5, 0)
+	_items_box.add_theme_constant_override("h_separation", 5)
+	_items_box.add_theme_constant_override("v_separation", 5)
 	_items_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_pin(_items_box, Control.PRESET_TOP_LEFT, Vector2(26, 66))
 	root.add_child(_items_box)
@@ -169,9 +172,13 @@ func _ready() -> void:
 	_mana_label = HudStyle.caption(18, HudStyle.MANA)
 	mana_row.add_child(_mana_label)
 
-	# Bottom right: abilities.
-	_abilities = HBoxContainer.new()
-	_abilities.add_theme_constant_override("separation", 10)
+	# Bottom right: abilities, five to a row, further rows above (a mod may add any number).
+	_abilities = HFlowContainer.new()
+	_abilities.custom_minimum_size = Vector2(5 * HudWidgets.AbilitySlot.SIZE + 4 * 10, 0)
+	_abilities.alignment = FlowContainer.ALIGNMENT_END
+	_abilities.reverse_fill = true
+	_abilities.add_theme_constant_override("h_separation", 10)
+	_abilities.add_theme_constant_override("v_separation", 10)
 	_abilities.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_pin(_abilities, Control.PRESET_BOTTOM_RIGHT, Vector2(-24, -22), Control.GROW_DIRECTION_BEGIN, Control.GROW_DIRECTION_BEGIN)
 	root.add_child(_abilities)

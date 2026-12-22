@@ -38,6 +38,7 @@ func _run() -> void:
 	await _check_damage_numbers()
 	_check_key_hints()
 	_check_packed_icon()
+	await _check_full_bars()
 	_remove(_path)
 	print("[test] screens: %s" % ("ok" if _failed == 0 else "%d failed" % _failed))
 	get_tree().quit(1 if _failed > 0 else 0)
@@ -210,6 +211,37 @@ func _key(code: Key) -> InputEventKey:
 	var e := InputEventKey.new()
 	e.physical_keycode = code
 	return e
+
+
+## With everything picked up and many abilities (a mod may add any number) the rows wrap, clear of the rest.
+func _check_full_bars() -> void:
+	var me: Player = _world.players[1]
+	for id: String in Content.items:
+		if not Content.items[id].hidden:
+			_world.give_item(me, id)
+	for i in 12:
+		var def := AbilityDef.new()
+		def.id = "screens_%d" % i
+		def.mod_id = "core"
+		Content.abilities[def.id] = def
+		me.ability_state[def.id] = [1, 0.0, 1]
+	_world.local_player = me
+	var hud := Hud.new()
+	add_child(hud)
+	hud.world = _world
+	hud.refresh_items()
+	hud._boss_bar.visible = true
+	for i in 4:
+		await get_tree().process_frame
+	var view := hud.get_viewport().get_visible_rect()
+	var items := hud._items_box.get_global_rect()
+	var abilities := hud._abilities.get_global_rect()
+	_check("a full item bar stays clear of the boss's health", items.intersects(hud._boss_bar.get_global_rect()), false)
+	_check("many abilities stay on screen", view.encloses(abilities), true)
+	_check("... clear of the movement skills and the health", [abilities.intersects(hud._movement.get_global_rect()),
+		abilities.intersects(hud._own[0].get_global_rect())], [false, false])
+	remove_child(hud)
+	hud.queue_free()
 
 
 func _check(what: String, got: Variant, want: Variant) -> void:
