@@ -655,7 +655,7 @@ func on_killed(attacker: Dictionary, target: Dictionary, ctx: Dictionary) -> voi
 		Hooks.emit("enemy.killed", {"world": self, "attacker": attacker, "enemy": target.id,
 			"def_id": def.id, "tags": ctx.get("tags", {}), "position": at, "elite": elite.id if elite else ""})
 		enemies.kill(target.id)
-		push_event(["kill", at, def.id])
+		push_event(["kill", at, def.id, attacker.id if attacker.kind == "player" else 0])
 		if was_boss:
 			boss_fight.defeated(target.id)
 	else:
@@ -1232,6 +1232,9 @@ func _client_event(e: Array) -> void:
 			if not is_bot and (e[4] == me or e[5] < 0) and Settings.values.damage_numbers:
 				Fx.damage_number(_fx_root, e[1], e[2], e[3], e[5] < 0, e[6])
 			if e[6] != "dot":
+				# The local player's own hit, on an enemy or (friendly fire) on a teammate.
+				if hud and e[4] == me and not (e.size() > 7 and e[7] == me):
+					hud.hit_marker.show_mark(HitMarker.Kind.CRIT if e[3] > 0 else HitMarker.Kind.HIT)
 				if e[4] == me and e[5] >= 0:
 					if e[3] > 0:
 						Sfx.play("hit_crit")
@@ -1245,6 +1248,9 @@ func _client_event(e: Array) -> void:
 			var killed: EnemyDef = Content.enemies.get(e[2]) if e.size() > 2 else null
 			if killed and killed.death_sound != "":
 				Sfx.play_at(killed.death_sound, e[1])
+			# Also a kill by the player's fire or other damage over time.
+			if hud and e.size() > 3 and e[3] == me:
+				hud.hit_marker.show_mark(HitMarker.Kind.KILL)
 		"shot":
 			if e[1] != me and not is_bot and _fx_roll([e[3]]):
 				Fx.tracer(_fx_root, e[2], e[3], EffectLoad.shine([e[3]]))

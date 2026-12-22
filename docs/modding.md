@@ -814,7 +814,7 @@ and may be lost, so use them for effects, not for game state.
 | --- | --- |
 | `dmg` | position, amount, crits, attacker's peer id (0: not a player), enemy slot (-1: a player was hit), damage type or `"dot"`, peer id of the player hit (0: an enemy) |
 | `evade` | position |
-| `kill` | position of the enemy, enemy id |
+| `kill` | position of the enemy, enemy id, killer's peer id (0: not a player) |
 | `died` | player name |
 | `pickup` | peer id, item id |
 | `shot` | peer id, from, to (every player's shots, the local player's too) |
@@ -862,8 +862,8 @@ The tables are generated from the `Hooks.declare(...)` calls (`src/shared/hook_l
 
 ## Player settings
 
-Client code can follow the player's settings in `Settings.values`: `damage_numbers`, `hit_flash` and
-`camera_shake` are booleans, `effects_intensity` goes from 0 to 1 (skip a decorative effect when
+Client code can follow the player's settings in `Settings.values`: `damage_numbers`, `hit_marker`,
+`hit_flash` and `camera_shake` are booleans, `effects_intensity` goes from 0 to 1 (skip a decorative effect when
 `randf() >= intensity`). Play sounds through `Sfx` (see Sounds): they go to the `SFX` or `Music` bus, so the
 volume sliders reach them.
 

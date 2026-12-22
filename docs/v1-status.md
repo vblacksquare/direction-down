@@ -135,7 +135,7 @@ Some registered sounds are never played (barrier, double jump, countdown tick an
 | Currency bottom right, items on the right | changed † | both top left; items wrap (`t/screens`) |
 | Run time and difficulty top right, boss health top centre | done † | `hud.gd`, `boss_bar.gd`, `t/boss` |
 | Allies: names and health overhead and as a list | done † | `teammate_info.gd`, `t/spectator` |
-| Crosshair; hit marker, a separate one for crits | partly | crosshair and damage numbers; **no hit marker** |
+| Crosshair; hit marker, a separate one for crits | done † | `hud.gd`, `hit_marker.gd` (hit, crit, kill; a setting), `t/hit_marker` |
 | Menu: play, connect, mods, settings, quit | done † | `main_menu.gd`, `t/menu`; plus statistics |
 | Lobby: ready, character, host settings, server mods with missing ones marked | done † | `lobby_screen.gd`, `t/lobby`, `t/lobby_net` |
 | Mods menu: list, on/off, order, conflicts, open folder | done | `mods_menu.gd` |

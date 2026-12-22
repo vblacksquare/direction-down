@@ -48,6 +48,8 @@ var _hint_label: Label
 var _center: Label
 var _center_band: InkPanel
 var _hit: HudWidgets.HitIndicator
+## The mark round the crosshair when the local player's hit lands.
+var hit_marker: HitMarker
 var _sheet: StatSheet
 ## What a player sees of the watched teammate while not alive, instead of their own vitals.
 var spectator_panel: SpectatorPanel
@@ -233,6 +235,8 @@ func _ready() -> void:
 			crosshair.draw_line(d * 6.0, d * 13.0, Ink.BONE, 2.0))
 	crosshair.set_anchors_preset(Control.PRESET_CENTER)
 	root.add_child(crosshair)
+	hit_marker = HitMarker.new()
+	crosshair.add_child(hit_marker)
 
 	_elite_tag = EliteTag.new()
 	root.add_child(_elite_tag)
