@@ -10,6 +10,9 @@ extends Node
 
 const PROTOCOL := 2
 const DEFAULT_PORT := 27015
+## Range scanned for a free UDP port when the menu starts its own server.
+const LOCAL_PORT_FIRST := 27100
+const LOCAL_PORT_LAST := 27999
 
 signal welcomed(info: Dictionary)
 ## details is filled for REJECT_MODS: {"required": ["id@version"], "modpack": [entry]}.
@@ -76,6 +79,26 @@ func disconnect_from_server() -> void:
 	multiplayer.multiplayer_peer = null
 
 
+## What the handshake compares: PROTOCOL plus a hash of the replicated layouts, so a build with a different
+## layout is refused with REJECT_PROTOCOL instead of failing on every snapshot.
+static func protocol_id() -> int:
+	return hash([PROTOCOL, NetConst.FRAME_SIZE, PlayerMotor.layout_signature()])
+
+
+## A UDP port nothing listens on, or -1. Probes by binding a throwaway ENet host, which fails
+## when the port is taken; the range starts at a random offset so two menus rarely pick the same one.
+func find_free_port() -> int:
+	var count := LOCAL_PORT_LAST - LOCAL_PORT_FIRST + 1
+	var start := randi() % count
+	for i in count:
+		var port := LOCAL_PORT_FIRST + (start + i) % count
+		var probe := ENetMultiplayerPeer.new()
+		if probe.create_server(port, 1) == OK:
+			probe.close()
+			return port
+	return -1
+
+
 ## Starts the dedicated server as a separate headless process of the same executable.
 ## It keeps running if this client crashes; it exits by itself once nobody is connected.
 func launch_local_server(port: int) -> bool:
@@ -117,7 +140,7 @@ func restart_client(overrides: Dictionary) -> bool:
 # --- Handshake -------------------------------------------------------------
 
 func _on_connected_to_server() -> void:
-	_c_hello.rpc_id(1, PROTOCOL, player_name, Mods.network_signature())
+	_c_hello.rpc_id(1, protocol_id(), player_name, Mods.network_signature())
 
 
 func _on_server_disconnected() -> void:
@@ -139,7 +162,7 @@ func _c_hello(protocol: int, p_name: String, mod_signature: Array) -> void:
 	var peer := multiplayer.get_remote_sender_id()
 	var reason := ""
 	var details := {}
-	if protocol != PROTOCOL:
+	if protocol != protocol_id():
 		reason = "REJECT_PROTOCOL"
 	else:
 		var ours := Mods.network_signature()

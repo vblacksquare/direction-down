@@ -158,14 +158,10 @@ func height_at(x: float, z: float) -> float:
 	return heights[cz * _hsize + cx]
 
 
-## True where (x, z) is under water (a pond, the river). Ground enemies and chests are kept out of it.
+## True where (x, z) is under water (a pond, the river). Chests and enemy spawns are kept out of it;
+## heroes and ground enemies wade.
 func is_water(x: float, z: float, margin: float = 0.0) -> bool:
 	return layout.is_water(x, z, margin)
-
-
-## True where the ground is under water, cheaply (ground enemies are kept out of it).
-func is_wet(x: float, z: float) -> bool:
-	return layout.is_water(x, z)
 
 
 ## How far p is past the border of the playable map, metres; 0 inside it.

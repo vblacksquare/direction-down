@@ -324,8 +324,8 @@ shown at a time (about 55k alive); scatter never touches the layout.
 * **Props follow their boxes**: a piece's props are one model, so when the river or a crater covers any of its
   boxes the whole piece loses its boxes and its placement gets `props = false`; the client then leaves the
   `*_props` node out (the `*_decor` node stays).
-* **Ground enemies** are stopped at the water's edge (`Level.is_wet`, as a wall for the step logic) unless they
-  are in it already.
+* **Ground enemies** wade through rivers and ponds as the hero does (never deeper than `MAX_WADE`); they only do not
+  spawn in the water.
 
 ### Beyond the border
 

@@ -8,7 +8,7 @@ and draw; everything in the game — including the base content — is loaded as
 Godot binary on macOS: `/Applications/Godot.app/Contents/MacOS/Godot` (below: `godot`).
 
 ```bash
-# Client with menu ("Играть" starts a local server process and connects to it)
+# Client with menu ("Играть" starts its own local server process on a free port (27100-27999) and connects to it)
 godot --path .
 
 # Dedicated server

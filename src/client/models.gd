@@ -146,6 +146,42 @@ static func with_outline_normals(m: Mesh) -> ArrayMesh:
 	return out
 
 
+## A copy of a skinned mesh carrying each vertex's rest position in CUSTOM0: shaders get VERTEX already posed,
+## and what they draw at a place of the body has to stay there. Keeps the levels of detail. Cached per mesh.
+static func with_rest_positions(m: Mesh) -> Mesh:
+	if m.has_meta("rest_positions"):
+		return m.get_meta("rest_positions")
+	var out := ArrayMesh.new()
+	for i in m.get_surface_count():
+		var arrays := m.surface_get_arrays(i)
+		var verts: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+		arrays[Mesh.ARRAY_CUSTOM0] = verts.to_byte_array().to_float32_array()
+		var flags := Mesh.ARRAY_CUSTOM_RGB_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT
+		if (arrays[Mesh.ARRAY_BONES] as PackedInt32Array).size() == verts.size() * 8:
+			flags |= Mesh.ARRAY_FLAG_USE_8_BONE_WEIGHTS
+		out.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays, [], _lods(m, i, verts.size()), flags)
+		out.surface_set_material(i, m.surface_get_material(i))
+		out.surface_set_name(i, (m as ArrayMesh).surface_get_name(i))
+	m.set_meta("rest_positions", out)
+	return out
+
+
+## The levels of detail of a surface, as add_surface_from_arrays takes them: edge length -> indices.
+static func _lods(m: Mesh, surface: int, vertex_count: int) -> Dictionary:
+	var out := {}
+	for lod: Dictionary in RenderingServer.mesh_get_surface(m.get_rid(), surface).get("lods", []):
+		var data: PackedByteArray = lod["index_data"]
+		var indices := PackedInt32Array()
+		if vertex_count > 65535:
+			indices = data.to_int32_array()
+		else:  # 16 bit indices
+			indices.resize(data.size() / 2)
+			for k in indices.size():
+				indices[k] = data.decode_u16(k * 2)
+		out[lod["edge_length"]] = indices
+	return out
+
+
 ## True when some surface keeps the colours it was exported with (anything but "body" and "neon").
 static func has_own_colors(m: Mesh) -> bool:
 	for i in m.get_surface_count():
@@ -197,7 +233,9 @@ static func player(body: Material, neon: Material) -> Node3D:
 	for mi: MeshInstance3D in meshes:
 		if not mi.mesh.has_meta("toon"):
 			_toon_surfaces(mi.mesh)
+			_hero_skin(mi.mesh)
 			mi.mesh.set_meta("toon", true)
+		mi.mesh = with_rest_positions(mi.mesh)
 		set_materials(mi, body, neon)
 		for i in mi.mesh.get_surface_count():
 			var arm := mi.mesh.surface_get_material(i)
@@ -288,6 +326,16 @@ static func animation_player(hero: Node) -> AnimationPlayer:
 	return found[0] as AnimationPlayer if not found.is_empty() else null
 
 
+## The hero's skin turns into space at the neck, unlike any other model's "skin".
+static func _hero_skin(m: Mesh) -> void:
+	for i in m.get_surface_count():
+		var toon := m.surface_get_material(i) as ShaderMaterial
+		if toon and toon.resource_name == "skin":
+			var skin := Palette.hero_skin(toon.get_shader_parameter("albedo"))
+			skin.resource_name = toon.resource_name
+			(m as ArrayMesh).surface_set_material(i, skin)
+
+
 ## The materials the model was exported with (the hero's skin, clothes, hair) get the game's cel shading;
 ## a "ghost" surface (the hero's ghostly leg) glows instead, a "blade" one is the self-lit energy metal.
 static func _toon_surfaces(m: Mesh) -> void:
@@ -298,12 +346,12 @@ static func _toon_surfaces(m: Mesh) -> void:
 		if mat == null:
 			continue
 		if mat.resource_name.begins_with("face_liquid"):
-			var face := Palette.face_liquid(mat.albedo_color)
+			var face := Palette.face_space()
 			face.resource_name = mat.resource_name
 			(m as ArrayMesh).surface_set_material(i, face)
 			continue
-		if mat.resource_name == "hair":  # the roots take the ghost colour, the ends keep their own
-			var hair := Palette.hair(mat.albedo_color)
+		if mat.resource_name == "hair":
+			var hair := Palette.hair()
 			hair.resource_name = mat.resource_name
 			(m as ArrayMesh).surface_set_material(i, hair)
 			continue
