@@ -9,7 +9,7 @@ extends Node
 ##   --mods-api=http://127.0.0.1:8000 (instead of https://api.github.com) --menu=mods
 ##   --no-lobby --lobby-countdown=3 --friendly-fire[=false] --bot-to-lobby
 
-const PROTOCOL := 5
+const PROTOCOL := 6
 const DEFAULT_PORT := 27015
 ## Range scanned for a free UDP port when the menu starts its own server.
 const LOCAL_PORT_FIRST := 27100
@@ -31,6 +31,8 @@ var player_name := "Player"
 var local_server_pid := -1
 var _local_server_port := 0
 var _local_secret := ""
+## Held while this game is the owner of its local server (see LocalServerRecord).
+var _owner_lock := TCPServer.new()
 ## Server only: sent to every accepted client.
 var server_info: Dictionary = {}
 ## Server only: the handshake refuses more players than this (0: no limit but ENet's).
@@ -124,19 +126,42 @@ func launch_local_server(port: int) -> bool:
 	OS.set_environment(HOST_SECRET_ENV, _local_secret)
 	local_server_pid = OS.create_process(exe, a)
 	OS.unset_environment(HOST_SECRET_ENV)
-	return local_server_pid > 0
+	if local_server_pid <= 0:
+		return false
+	_record_local_server()
+	return true
 
 
 ## The secret that makes this player the host of the server at `address`: only for the server this game
-## started itself, never sent anywhere else.
-func host_secret_for(address: String) -> String:
-	return _local_secret if local_server_pid > 0 and address == "127.0.0.1:%d" % _local_server_port else ""
+## started itself, never sent anywhere else. That includes one started by an earlier run of the game that
+## crashed: `info`, what the server said on joining, must show it is that very server.
+func host_secret_for(address: String, info: Dictionary = {}) -> String:
+	if local_server_pid > 0 and address == "127.0.0.1:%d" % _local_server_port:
+		return _local_secret
+	if not address.begins_with("127.0.0.1:"):
+		return ""
+	var record := LocalServerRecord.orphan(int(address.get_slice(":", 1)))
+	if record.is_empty() or String(record.secret).sha256_text() != info.get("host_id", ""):
+		return ""
+	local_server_pid = record.server_pid
+	_local_server_port = record.port
+	_local_secret = record.secret
+	_record_local_server()
+	return _local_secret
 
 
 func stop_local_server() -> void:
 	if local_server_pid > 0:
 		OS.kill(local_server_pid)
 		local_server_pid = -1
+		LocalServerRecord.remove(_local_server_port)
+
+
+func _record_local_server() -> void:
+	if not _owner_lock.is_listening():
+		_owner_lock.listen(0, "127.0.0.1")
+	LocalServerRecord.save({"port": _local_server_port, "server_pid": local_server_pid,
+		"secret": _local_secret, "lock_port": _owner_lock.get_local_port()})
 
 
 ## Starts a new client process with the same arguments plus `overrides`; the caller then quits.

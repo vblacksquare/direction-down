@@ -92,8 +92,11 @@ cancels it too. "Персонаж" opens the character selection again.
 The settings are the player limit, friendly fire (players' weapons, projectiles and chain lightning hurt other
 players, through the usual damage pipeline; off by default) and the enemy limit. Only the host changes them:
 the player whose game started the local server, proven by a secret the game hands to that process (an
-environment variable), not by name or order of joining. A host whose game crashes is not the host after
-coming back. A dedicated server has no host: it takes them from `server.cfg` and its arguments, which win:
+environment variable), not by name or order of joining. A host whose game crashes is the host again: the game
+keeps a record of its server in `user://local_server/` (readable by its owner only), and after a restart
+"Играть" finds that server still running and joins it with the secret instead of starting a new one. With
+nobody else connected the server waits 30 s before it exits, after which "Играть" starts a new one.
+A dedicated server has no host: it takes them from `server.cfg` and its arguments, which win:
 
 ```json
 {"version": 1, "modpack": [], "settings": {"max_players": 8, "friendly_fire": false, "max_enemies": 300}}

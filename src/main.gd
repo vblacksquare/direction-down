@@ -8,6 +8,8 @@ extends Node
 ## A joining client goes to the lobby (Lobby, LobbyScreen) and enters the World when a run starts.
 
 const CONNECT_RETRIES := 20
+## Seconds a server left by a crashed game has to answer before a new one is started instead.
+const REJOIN_TIMEOUT := 5.0
 
 var world: World
 var menu: MainMenu
@@ -20,6 +22,8 @@ var _lobby: Lobby
 var _lobby_screen: LobbyScreen
 var _in_lobby := false
 var _info: Dictionary = {}
+## Port of the server left by a crashed game that "Play" is trying to join; 0 when not trying.
+var _rejoin_port := 0
 
 
 func _ready() -> void:
@@ -95,6 +99,9 @@ func _run_server() -> void:
 	# Only the game's own local server has a host: the game handed it the secret.
 	var secret := OS.get_environment(Net.HOST_SECRET_ENV) if Net.has_arg("local") else ""
 	OS.unset_environment(Net.HOST_SECRET_ENV)
+	# Lets a restarted host tell its own server from another one, without saying the secret.
+	if secret != "":
+		Net.server_info["host_id"] = secret.sha256_text()
 	var lobby := Lobby.new()
 	add_child(lobby)
 	lobby.countdown_length = float(Net.arg("lobby-countdown", str(Lobby.COUNTDOWN)))
@@ -161,6 +168,30 @@ func _show_menu() -> void:
 
 func _on_play(pname: String) -> void:
 	Net.player_name = pname
+	# A game that crashed leaves its server running: its host goes back to it.
+	var port := LocalServerRecord.find_orphan()
+	if port < 0:
+		_start_local_server()
+		return
+	_rejoin_port = port
+	_connect("127.0.0.1:%d" % port)
+	await get_tree().create_timer(REJOIN_TIMEOUT).timeout
+	if _rejoin_port == port:
+		_give_up_rejoin()
+
+
+## The server left behind is not ours to host, or does not answer: a new one, as if there had been none.
+func _give_up_rejoin() -> void:
+	var port := _rejoin_port
+	_rejoin_port = 0
+	print("[client] cannot rejoin the server on %d, starting a new one" % port)
+	LocalServerRecord.remove(port)
+	_address = ""
+	Net.disconnect_from_server()
+	_start_local_server()
+
+
+func _start_local_server() -> void:
 	menu.set_status(tr("MENU_STARTING_SERVER"))
 	# A port of our own: on the default one an older game's server may be listening, and we would join it.
 	var port := Net.find_free_port()
@@ -188,10 +219,15 @@ func _connect(address: String) -> void:
 
 
 func _on_connection_failed() -> void:
+	if _rejoin_port > 0:
+		_give_up_rejoin()
+		return
 	_attempts += 1
 	if _attempts < CONNECT_RETRIES:
+		var address := _address
 		await get_tree().create_timer(0.5).timeout
-		_connect(_address)
+		if address == _address:
+			_connect(address)
 		return
 	print("[client] cannot connect to %s" % _address)
 	if menu:
@@ -202,6 +238,12 @@ func _on_connection_failed() -> void:
 
 func _on_welcomed(info: Dictionary) -> void:
 	_attempts = 0
+	var secret := Net.host_secret_for(_address, info)
+	if _rejoin_port > 0:
+		if secret == "":
+			_give_up_rejoin.call_deferred()
+			return
+		_rejoin_port = 0
 	_info = info
 	_remove_lobby()
 	_lobby = Lobby.new()
@@ -210,7 +252,7 @@ func _on_welcomed(info: Dictionary) -> void:
 	_lobby.start_requested.connect(_enter_world)
 	print("[client] joined as %s" % Net.player_name)
 	# The server answers with the lobby's state, or tells to enter the match.
-	_lobby.send_join(Net.arg("character"), Net.host_secret_for(_address))
+	_lobby.send_join(Net.arg("character"), secret)
 
 
 func _on_lobby_state(state: Dictionary) -> void:
@@ -303,6 +345,11 @@ func _on_rejected(reason: String, details: Dictionary) -> void:
 	# Leave now: the server kicks us shortly, which would look like a lost connection.
 	Net.disconnect_from_server.call_deferred()
 	var parts := reason.split("|")
+	# A server left by a game of another version is of no use; one with other mods is still ours.
+	if _rejoin_port > 0 and parts[0] == "REJECT_PROTOCOL":
+		_give_up_rejoin.call_deferred()
+		return
+	_rejoin_port = 0
 	var text := tr(parts[0])
 	if parts.size() == 3:
 		text = text % [parts[1], parts[2]]
