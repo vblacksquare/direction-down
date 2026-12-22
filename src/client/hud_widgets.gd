@@ -154,10 +154,10 @@ class ItemIcon:
 		if count > 1:
 			var font := HudStyle.display()
 			var t := str(count)
-			var w := font.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, 16).x
+			var w := font.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, 18).x
 			var p := Vector2(SIDE - w - 1.0, SIDE - 1.0)
-			draw_string_outline(font, p, t, HORIZONTAL_ALIGNMENT_LEFT, -1, 16, 6, Ink.INK)
-			draw_string(font, p, t, HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Ink.BONE)
+			draw_string_outline(font, p, t, HORIZONTAL_ALIGNMENT_LEFT, -1, 18, 6, Ink.INK)
+			draw_string(font, p, t, HORIZONTAL_ALIGNMENT_LEFT, -1, 18, Ink.BONE)
 
 
 ## A scrap of ink with an icon in its middle, or the letters `mono` when there is none.
@@ -206,7 +206,7 @@ class AbilitySlot:
 		_box.custom_minimum_size = Vector2(SIZE, SIZE)
 		_box.draw.connect(_draw_box)
 		add_child(_box)
-		_key = HudStyle.caption(17)
+		_key = HudStyle.caption(19)
 		_key.text = key_text.to_upper()
 		_key.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		add_child(_key)
@@ -306,10 +306,10 @@ class MovementGauge:
 				Ink.paint_stroke(item, r, HudStyle.DIM, 0.0,
 					1.0 - clampf(_cd / maxf(def.cooldown, 0.01), 0.0, 1.0), false, i)
 		var font := HudStyle.display()
-		var w := font.get_string_size(_key, HORIZONTAL_ALIGNMENT_LEFT, -1, 17).x
+		var w := font.get_string_size(_key, HORIZONTAL_ALIGNMENT_LEFT, -1, 19).x
 		var p := Vector2((size.x - w) / 2.0, HEIGHT - 5.0)
-		draw_string_outline(font, p, _key, HORIZONTAL_ALIGNMENT_LEFT, -1, 17, 5, Color(Ink.INK, 0.7))
-		draw_string(font, p, _key, HORIZONTAL_ALIGNMENT_LEFT, -1, 17, Ink.BONE)
+		draw_string_outline(font, p, _key, HORIZONTAL_ALIGNMENT_LEFT, -1, 19, 5, Color(Ink.INK, 0.7))
+		draw_string(font, p, _key, HORIZONTAL_ALIGNMENT_LEFT, -1, 19, Ink.BONE)
 
 
 ## A torn slash of blood round the middle of the screen, on the side a hit came from. Fades out.

@@ -98,7 +98,7 @@ func _ready() -> void:
 	danger.add_theme_constant_override("separation", 0)
 	danger.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	timer_row.add_child(danger)
-	_difficulty_label = HudStyle.caption(14, HudStyle.DIM)
+	_difficulty_label = HudStyle.caption(18, HudStyle.DIM)
 	danger.add_child(_difficulty_label)
 	_difficulty_bar = HudWidgets.DifficultyBar.new()
 	danger.add_child(_difficulty_bar)
@@ -125,7 +125,7 @@ func _ready() -> void:
 	row.add_theme_constant_override("separation", 12)
 	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	vitals.add_child(row)
-	_hp_label = HudStyle.caption(66)
+	_hp_label = HudStyle.caption(72)
 	row.add_child(_hp_label)
 	var vbox := VBoxContainer.new()
 	vbox.alignment = BoxContainer.ALIGNMENT_CENTER
@@ -137,9 +137,9 @@ func _ready() -> void:
 	facts.add_theme_constant_override("separation", 10)
 	facts.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	vbox.add_child(facts)
-	_hp_max_label = HudStyle.caption(16, HudStyle.DIM)
+	_hp_max_label = HudStyle.caption(18, HudStyle.DIM)
 	facts.add_child(_hp_max_label)
-	_barrier_label = HudStyle.caption(16, HudStyle.BARRIER)
+	_barrier_label = HudStyle.caption(18, HudStyle.BARRIER)
 	facts.add_child(_barrier_label)
 	_effects_label = RichTextLabel.new()
 	_effects_label.bbcode_enabled = true
@@ -150,7 +150,7 @@ func _ready() -> void:
 	_effects_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_effects_label.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	_effects_label.add_theme_font_override("normal_font", HudStyle.display())
-	_effects_label.add_theme_font_size_override("normal_font_size", 15)
+	_effects_label.add_theme_font_size_override("normal_font_size", 17)
 	facts.add_child(_effects_label)
 	_hp_bar = HudWidgets.VitalBar.new()
 	vbox.add_child(_hp_bar)
@@ -162,7 +162,7 @@ func _ready() -> void:
 	_mana_bar.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_mana_bar.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	mana_row.add_child(_mana_bar)
-	_mana_label = HudStyle.caption(16, HudStyle.MANA)
+	_mana_label = HudStyle.caption(18, HudStyle.MANA)
 	mana_row.add_child(_mana_label)
 
 	# Bottom right: abilities.
@@ -450,7 +450,7 @@ func _update_team() -> void:
 			box.add_theme_constant_override("separation", 0)
 			box.mouse_filter = Control.MOUSE_FILTER_IGNORE
 			row.add_child(box)
-			var name_label := HudStyle.caption(18)
+			var name_label := HudStyle.caption(20)
 			box.add_child(name_label)
 			var bar := HudWidgets.ThinBar.new(HudStyle.HP, 7)
 			bar.custom_minimum_size.x = 120

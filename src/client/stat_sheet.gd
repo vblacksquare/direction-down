@@ -166,9 +166,9 @@ func _ability_icon(def: AbilityDef, key: String) -> Control:
 	c.draw.connect(func() -> void:
 		HudWidgets.paint_icon(c, Rect2(0, 0, 36, 36), tex, mono, Ink.BONE, 24.0)
 		var font := HudStyle.display()
-		var p := Vector2(36.0 - font.get_string_size(key, HORIZONTAL_ALIGNMENT_LEFT, -1, 13).x, 35.0)
-		c.draw_string_outline(font, p, key, HORIZONTAL_ALIGNMENT_LEFT, -1, 13, 6, Ink.INK)
-		c.draw_string(font, p, key, HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Ink.SPIRIT))
+		var p := Vector2(36.0 - font.get_string_size(key, HORIZONTAL_ALIGNMENT_LEFT, -1, 15).x, 35.0)
+		c.draw_string_outline(font, p, key, HORIZONTAL_ALIGNMENT_LEFT, -1, 15, 6, Ink.INK)
+		c.draw_string(font, p, key, HORIZONTAL_ALIGNMENT_LEFT, -1, 15, Ink.SPIRIT))
 	return c
 
 

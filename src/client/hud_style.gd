@@ -18,6 +18,8 @@ const FONT_FILES := {
 	600: "res://assets/fonts/FiraSansCondensed-SemiBold.ttf",
 	700: "res://assets/fonts/FiraSansCondensed-Bold.ttf",
 }
+## Sofia Sans Extra Condensed, a variable font: display() takes its heaviest weight.
+const DISPLAY_FILE := "res://assets/fonts/SofiaSansExtraCondensed-Italic.ttf"
 const SYSTEM_FONTS: PackedStringArray = [
 	"Fira Sans Condensed", "Roboto Condensed", "Avenir Next Condensed", "Arial Narrow", "Liberation Sans Narrow",
 ]
@@ -48,11 +50,11 @@ static func font(weight: int = 400) -> Font:
 ## timers don't shake. Running text stays in font().
 static func display() -> Font:
 	if _display == null:
+		var ts := TextServerManager.get_primary_interface()
 		_display = FontVariation.new()
-		_display.base_font = font(700)
-		_display.variation_embolden = 0.55
-		_display.variation_transform = Transform2D(Vector2(0.88, 0.0), Vector2(0.2, 1.0), Vector2.ZERO)
-		_display.opentype_features = {TextServerManager.get_primary_interface().name_to_tag("tnum"): 1}
+		_display.base_font = load(DISPLAY_FILE)
+		_display.variation_opentype = {ts.name_to_tag("wght"): 900}
+		_display.opentype_features = {ts.name_to_tag("tnum"): 1}
 	return _display
 
 

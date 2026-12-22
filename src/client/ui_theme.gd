@@ -29,7 +29,7 @@ static func install() -> void:
 	var focus := InkBox.line(Ink.SPIRIT, pad)
 	for type in ["Button", "OptionButton"]:
 		t.set_font("font", type, HudStyle.display())
-		t.set_font_size("font_size", type, 20)
+		t.set_font_size("font_size", type, 22)
 		t.set_stylebox("normal", type, InkBox.make(RAISED, pad, lean, 1))
 		t.set_stylebox("hover", type, InkBox.make(Ink.BONE, pad, lean, 1))
 		t.set_stylebox("pressed", type, InkBox.make(Ink.SPIRIT, pad, lean, 1))

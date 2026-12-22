@@ -165,12 +165,12 @@ func _build_home() -> VBoxContainer:
 	var title := VBoxContainer.new()
 	title.name = "Title"
 	title.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	title.add_theme_constant_override("separation", -46)
+	title.add_theme_constant_override("separation", -54)
 	_home.add_child(title)
 	title.position = Vector2(LEFT - 6.0, 6.0)
 	# One word a line, large: the words of the title are short.
 	for word in tr("MENU_TITLE").split(" ", false):
-		var line := HudStyle.caption(112)
+		var line := HudStyle.caption(124)
 		line.text = word
 		title.add_child(line)
 
