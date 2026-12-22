@@ -1,8 +1,8 @@
 class_name StatSheet
 extends Control
 ## Character sheet, shown while Tab is held: every stat with its current value, every ability with
-## cost, cooldown and key, every item with its full description for the copies held. What the character has from
-## the start (Content.inborn_items) stands apart from the items found. Built from the
+## level, cost, cooldown and key, every item with its full description for the copies held. What the character has
+## from the start (Content.inborn_items) stands apart from the items found. Built from the
 ## content definitions, so the stats, items and abilities of mods show up here too.
 ##
 ## Looks like the HUD: the game darkened behind a slab of ink, stats in a column on the left, abilities and items
@@ -15,11 +15,14 @@ const HEIGHT := 560.0
 ## The player wants to drop one copy of the selected item (mouse wheel selects, "drop_item" drops).
 signal drop_requested(item_id: String)
 
+var _slab: Control
 var _stats: VBoxContainer
 var _inborn_title: Label
 var _inborn: VBoxContainer
 var _abilities_title: Label
 var _abilities: VBoxContainer
+## Entry of an ability or innate skill -> its tip (AbilityTip.of_ability, of_skill).
+var _tips: Dictionary = {}
 var _items_title: Label
 var _items: VBoxContainer
 var _scroll: ScrollContainer
@@ -48,6 +51,7 @@ func _ready() -> void:
 	var slab := InkPanel.make(Vector4(70, 24, 70, 24), Vector2(40, 40), 24)
 	slab.rough = 5.0
 	center.add_child(slab)
+	_slab = slab
 	slab.add_child(row)
 
 	var left := _column(row, STATS_WIDTH)
@@ -124,6 +128,20 @@ func _show_entry(entry: Variant) -> void:
 		_scroll.ensure_control_visible(entry)
 
 
+## The tip of the ability under `at` (global), or {}.
+func tip_at(at: Vector2) -> Dictionary:
+	if _scroll.get_global_rect().has_point(at):
+		for entry: Control in _tips:
+			if entry.get_global_rect().has_point(at):
+				return _tips[entry]
+	return {}
+
+
+## Whether `at` (global) is over the sheet's slab, which hides what the HUD has under it.
+func covers(at: Vector2) -> bool:
+	return _slab.get_global_rect().has_point(at)
+
+
 ## The id of the selected item, "" with no items.
 func selected_item() -> String:
 	return _shown[_selected] if _selected < _shown.size() else ""
@@ -150,6 +168,7 @@ func refresh(p: Player) -> void:
 		_stats.add_child(line)
 
 	var owned := Abilities.owned(p.items)
+	_tips.clear()
 	Modal.clear(_inborn)
 	var inborn := Content.inborn_items(p.items)
 	_inborn_title.visible = not inborn.is_empty()
@@ -160,16 +179,26 @@ func refresh(p: Player) -> void:
 		owned.erase(def.ability)
 
 	Modal.clear(_abilities)
-	_abilities_title.visible = not owned.is_empty()
 	for id: String in owned:
 		var def: AbilityDef = Content.abilities[id]
-		var text := "[b][color=#%s]%s[/color][/b]  [color=#ffffff8c]%s[/color]" % [
-			Ink.BONE.to_html(false), Describe.label(def.name_key, def.id).to_upper(),
-			Describe.ability(def, owned[id])]
+		var text := _skill_title(def.name_key, def.id, owned[id]) + "  [color=#ffffff8c]%s[/color]" % \
+			Describe.ability(def, owned[id])
 		var desc := tr(def.desc_key)
 		if desc != def.desc_key:
 			text += "\n" + desc
-		_abilities.add_child(_entry(_ability_icon(def, AbilityBinds.key_text(id)), text))
+		var entry := _entry(_ability_icon(def.mod_id, def.id, def.name_key, AbilityBinds.key_text(id)), text)
+		_abilities.add_child(entry)
+		_tips[entry] = AbilityTip.of_ability(def, p.items)
+	# Innate skills of mods that work by themselves and are in no pack.
+	for item_id: String in p.items:
+		var def: ItemDef = Content.items.get(item_id)
+		if def == null or not def.innate or def.ability != "" or inborn.has(item_id):
+			continue
+		var stacks := int(p.items[item_id])
+		var entry := _entry(_ability_icon(def.mod_id, def.id, def.name_key, ""), _skill_title(def.name_key, def.id, stacks))
+		_abilities.add_child(entry)
+		_tips[entry] = AbilityTip.of_skill(def, stacks)
+	_abilities_title.visible = _abilities.get_child_count() > 0
 
 	Modal.clear(_items)
 	var shown := Content.visible_items(p.items)
@@ -220,16 +249,27 @@ func _innate_stats() -> Dictionary:
 
 ## One of the abilities a character has from the start. `owned`: ability id -> copies of the items that grant it.
 func _inborn_entry(def: ItemDef, stacks: int, owned: Dictionary) -> Control:
-	var title := "[b][color=#%s]%s[/color][/b]" % [Content.rarity_color(def.rarity).to_html(false),
-		Describe.label(def.name_key, def.id).to_upper()]
 	var ability: AbilityDef = Content.abilities.get(def.ability)
+	var level := int(owned.get(def.ability, stacks))
+	var title := _skill_title(def.name_key, def.id, level, Content.rarity_color(def.rarity))
+	var entry: Control
 	if ability == null:
-		return _entry(HudWidgets.ItemIcon.new(def, 1, HudWidgets.ItemIcon.SMALL), title + "  " + Describe.item(def, stacks, false).replace("\n", " · "))
-	title += "  [color=#ffffff8c]%s[/color]" % Describe.ability(ability, int(owned.get(ability.id, stacks)))
+		entry = _entry(HudWidgets.ItemIcon.new(def, 1, HudWidgets.ItemIcon.SMALL), title + "  " + Describe.item(def, stacks, false).replace("\n", " · "))
+		_tips[entry] = AbilityTip.of_skill(def, stacks)
+		return entry
+	title += "  [color=#ffffff8c]%s[/color]" % Describe.ability(ability, level)
 	var text := tr(ability.desc_key)
 	if text == ability.desc_key:
 		text = Describe.item(def, stacks, false)
-	return _entry(_ability_icon(ability, AbilityBinds.key_text(ability.id)), title + "\n" + text)
+	entry = _entry(_ability_icon(ability.mod_id, ability.id, ability.name_key, AbilityBinds.key_text(ability.id)), title + "\n" + text)
+	_tips[entry] = AbilityTip.of_ability(ability, _player.items)
+	return entry
+
+
+## The name of an ability and its level.
+func _skill_title(name_key: String, id: String, level: int, color := Ink.BONE) -> String:
+	return "[b][color=#%s]%s[/color]  [color=#%s]%s[/color][/b]" % [color.to_html(false),
+		Describe.label(name_key, id).to_upper(), Ink.SPIRIT.to_html(false), Describe.level(level)]
 
 
 ## An icon on the left, text on the right.
@@ -255,12 +295,12 @@ func _entry(icon: Control, bbcode: String) -> Control:
 
 
 ## The ability's icon on a scrap of ink with its key in the corner.
-func _ability_icon(def: AbilityDef, key: String) -> Control:
+func _ability_icon(mod_id: String, id: String, name_key: String, key: String) -> Control:
 	var c := Control.new()
 	c.custom_minimum_size = Vector2(36, 36)
 	c.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var tex := HudStyle.icon(def.mod_id, def.id)
-	var mono := HudStyle.monogram(Describe.label(def.name_key, def.id))
+	var tex := HudStyle.icon(mod_id, id)
+	var mono := HudStyle.monogram(Describe.label(name_key, id))
 	c.draw.connect(func() -> void:
 		HudWidgets.paint_icon(c, Rect2(0, 0, 36, 36), tex, mono, Ink.BONE, 24.0)
 		var font := HudStyle.display()

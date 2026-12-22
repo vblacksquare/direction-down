@@ -613,6 +613,7 @@ func _use_leap(world: World, caster: Dictionary, _stacks: int) -> void:
 | --- | --- |
 | `mana_cost`, `cooldown` | Cooldown restores one charge |
 | `charges`, `charges_per_extra_copy` | Base charges and extra ones per item copy after the first |
+| `upgrades` | What its level improves, see [Levels](#levels) |
 | `predict` | `func(motor, frame, stats, stacks)`. Runs on both sides, so it may only read its arguments and change `motor` |
 | `use` | `func(world, caster, stacks)`, server only |
 | `enemy_range` | > 0: enemies carrying the item use it too, at a player within this many metres |
@@ -634,6 +635,28 @@ seconds of a slow step come first, for a push-off) and
 
 The server checks charges and mana, spends them and runs `predict` in the same input frame as the
 owning client, so the client moves at once and the server agrees. Everything else goes into `use`.
+
+### Levels
+
+An ability's level is the number of copies of the items that grant it, the `stacks` its functions get, and has no
+top: `world.give_item(player, "spear")` raises the level of the spear. The HUD shows the level on the ability. With
+the character sheet open (Tab) the cursor is free, and over an ability it shows what the next level improves:
+
+- each entry of `upgrades`, `name: [at level 1, each further level, unit]`, like an item's `values`;
+- charges, if `charges_per_extra_copy` is set;
+- the `stats` of the hidden item that grants it. Innate skills without an ability (sprint, jump, slide) have only these.
+
+```gdscript
+api.ability({"id": "leap", "upgrades": {"damage": [40.0, 8.0], "stun": [1.0, 0.1, "UNIT_SECONDS"]}, "use": _use_leap})
+# lang/ru.json: "ABILITY_LEAP_STUN": "Оглушение"   ->   "Оглушение: 1 с → 1.1 с (+0.1 с за уровень)"
+
+func _use_leap(world: World, caster: Dictionary, level: int) -> void:
+	var def: AbilityDef = Content.abilities["leap"]
+	var damage := def.upgrade("damage", level)  # the same number the tip shows
+```
+
+`upgrades` only describes: the ability's code has to read the numbers. A name is translated by `ABILITY_<ID>_<NAME>`,
+else by `UPGRADE_<NAME>` (the game has `DAMAGE`, `COOLDOWN`, `MANA_COST`, `REACH`).
 
 ### Aiming
 

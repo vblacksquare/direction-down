@@ -53,6 +53,9 @@ var _hit: HudWidgets.HitIndicator
 ## The mark round the crosshair when the local player's hit lands.
 var hit_marker: HitMarker
 var _sheet: StatSheet
+var _tip: AbilityTip
+## The open sheet took the mouse from the game and gives it back when it closes.
+var _freed_mouse := false
 ## What a player sees of the watched teammate while not alive, instead of their own vitals.
 var spectator_panel: SpectatorPanel
 ## The parts that show the local player's own body, hidden while spectating.
@@ -274,6 +277,8 @@ func _ready() -> void:
 	_sheet = StatSheet.new()
 	_sheet.drop_requested.connect(func(item_id: String) -> void: world.request_drop(item_id))
 	root.add_child(_sheet)
+	_tip = AbilityTip.new()
+	root.add_child(_tip)
 
 	run_screen = RunSummaryScreen.new()
 	root.add_child(run_screen)
@@ -313,6 +318,9 @@ func _process(delta: float) -> void:
 	if sheet and not _sheet.visible:
 		_sheet.refresh(p)
 	_sheet.visible = sheet
+	_free_mouse(sheet, p)
+	var at := _sheet.get_global_mouse_position()
+	_tip.point(tip_at(p, at) if sheet else {}, at)
 	_mana_bar.set_ratio(p.mana / maxf(p.stats["max_mana"], 1.0))
 	_mana_label.text = str(floori(p.mana))
 	_gold_label.text = tr("HUD_GOLD") % int(p.gold)
@@ -347,6 +355,30 @@ func _process(delta: float) -> void:
 		_center.text = ""
 	_center.text = _center.text.to_upper()
 	_center_band.visible = _center.text != ""
+
+
+## The cursor is there to point at abilities while the sheet is open. The menu and the end screen, which close the
+## sheet, keep it.
+func _free_mouse(sheet: bool, p: Player) -> void:
+	p.sheet_open = sheet
+	if sheet and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
+		_freed_mouse = true
+		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	elif not sheet and _freed_mouse:
+		_freed_mouse = false
+		if not menu_open and not world.run_over:
+			Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+
+
+## The tip of the ability at this spot of the screen, on the sheet or on the HUD beside it; {} when there is none.
+func tip_at(p: Player, at: Vector2) -> Dictionary:
+	if _sheet.covers(at):
+		return _sheet.tip_at(at)
+	for id: String in _slots:
+		var slot: Control = _slots[id]
+		if slot.is_visible_in_tree() and slot.get_global_rect().has_point(at):
+			return AbilityTip.of_ability(Content.abilities[id], p.items)
+	return {}
 
 
 ## Combat mode: a hit taken (health or barrier lost), a shot or an ability keeps it on.
@@ -424,14 +456,16 @@ func _refresh_abilities(p: Player) -> void:
 	for c in _abilities.get_children() + _movement.get_children():
 		c.queue_free()
 	_slots.clear()
+	var levels := Abilities.owned(p.items)
 	for id: String in p.ability_state:
 		var def: AbilityDef = Content.abilities[id]
 		var slot: Control
+		var level := int(levels.get(id, 1))
 		if def.movement:
-			slot = HudWidgets.MovementGauge.new(def, AbilityBinds.key_text(id))
+			slot = HudWidgets.MovementGauge.new(def, AbilityBinds.key_text(id), level)
 			_movement.add_child(slot)
 		else:
-			slot = HudWidgets.AbilitySlot.new(def, AbilityBinds.key_text(id))
+			slot = HudWidgets.AbilitySlot.new(def, AbilityBinds.key_text(id), level)
 			_abilities.add_child(slot)
 		_slots[id] = slot
 

@@ -119,6 +119,9 @@ var _kick := Vector3.ZERO
 var _kick_speed := Vector3.ZERO
 ## The combo blow under way: what play_swing was called with, for the moment it lands.
 var _blow: Dictionary = {}
+## Owning client: the character sheet is open and has the cursor. The hero still walks and
+## attacks; the mouse points instead of turning him.
+var sheet_open := false
 ## Owning client: weapons clicked but not used yet: ability id -> seconds the click still counts (CLICK_BUFFER).
 var _clicked: Dictionary = {}
 ## Owning client: how far the camera is turned away from the aim (yaw, pitch). Only a pause lets it.
@@ -594,7 +597,7 @@ func _sample_input(delta: float) -> Array:
 	# A spectator's keys and buttons do nothing (the buttons switch who is watched, see _unhandled_input).
 	if not alive:
 		_clicked.clear()
-	elif Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
+	elif Input.mouse_mode == Input.MOUSE_MODE_CAPTURED or sheet_open:
 		mv = Input.get_vector("move_left", "move_right", "move_forward", "move_back")
 		if Input.is_action_just_pressed("jump"):
 			buttons |= NetConst.BTN_JUMP
@@ -704,8 +707,8 @@ func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
 		var motion: InputEventMouseMotion = event
 		look(motion.relative)
-	elif event is InputEventMouseButton and event.pressed and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED \
-			and _spectating():
+	elif event is InputEventMouseButton and event.pressed and _spectating() \
+			and (Input.mouse_mode == Input.MOUSE_MODE_CAPTURED or sheet_open):
 		var button := (event as InputEventMouseButton).button_index
 		if button == MOUSE_BUTTON_LEFT:
 			world.spectator.cycle(1)
@@ -713,7 +716,7 @@ func _unhandled_input(event: InputEvent) -> void:
 			world.spectator.cycle(-1)
 	# Esc (the in-game menu) is handled by main.gd.
 	elif event is InputEventMouseButton and event.pressed and Input.mouse_mode != Input.MOUSE_MODE_CAPTURED \
-			and not world.run_over:
+			and not world.run_over and not sheet_open:
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 
 
