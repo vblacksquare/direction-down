@@ -28,7 +28,7 @@ static func deal(world: World, attacker: Dictionary, target: Dictionary, amount:
 	if proc > 0.0:
 		var chance := float(a_stats.get("crit_chance", 0.0)) / 100.0
 		var crits := int(floor(chance))
-		if world.rng.randf() < chance - floor(chance):
+		if roll(world, attacker, chance - floor(chance)):
 			crits += 1
 		if crits > 0:
 			ctx.crits = crits
@@ -71,3 +71,14 @@ static func deal(world: World, attacker: Dictionary, target: Dictionary, amount:
 	if ctx.killed:
 		world.on_killed(attacker, target, ctx)
 	return ctx
+
+
+## Whether something of the attacker's with this chance (0..1) happens. Each point of its "luck" stat is one
+## more try, so 10% with 1 luck is 19%; a fraction of a point counts in part. Use it for every chance an
+## item gives its owner.
+static func roll(world: World, attacker: Dictionary, chance: float) -> bool:
+	return world.rng.randf() < lucky_chance(chance, float(world.ref_stats(attacker).get("luck", 0.0)))
+
+
+static func lucky_chance(chance: float, luck: float) -> float:
+	return 1.0 - pow(1.0 - clampf(chance, 0.0, 1.0), 1.0 + maxf(luck, 0.0))

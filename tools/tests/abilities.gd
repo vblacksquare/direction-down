@@ -21,6 +21,7 @@ var _hooks: Array[Dictionary] = []
 
 func _ready() -> void:
 	Mods.load_all("server")
+	Content.register_item(ItemDef.new({"id": "test_dash_charge", "ability": "dash"}, "test"))
 	Content.register_ability(AbilityDef.new({"id": "test_bolt", "mana_cost": 5.0, "cooldown": 2.0, "use": _use_bolt}, "test"))
 	Content.register_item(ItemDef.new({"id": "test_bolt_wand", "ability": "test_bolt"}, "test"))
 	Hooks.on("ability.used", func(ctx: Dictionary) -> void: _hooks.append(ctx.duplicate()))
@@ -53,8 +54,8 @@ func _use_bolt(world: World, caster: Dictionary, _stacks: int) -> void:
 
 
 func _check_charges() -> void:
-	# The dash every character has (skill_dash) and two accelerators: three copies of it.
-	var p := _player(1, {"skill_dash": 1, "dash_accelerator": 2})
+	# The dash every character has (skill_dash) and two more items with it: three copies of it.
+	var p := _player(1, {"skill_dash": 1, "test_dash_charge": 2})
 	var dash: Array = p.ability_state["dash"]
 	_check("each item that gives the dash adds a charge", dash[2], 3)
 	for i in 4:

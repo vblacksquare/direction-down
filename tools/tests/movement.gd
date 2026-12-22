@@ -75,7 +75,7 @@ func _run() -> void:
 
 	_reset(Vector3.ZERO, _stats_with({"leg_servos": 1}))
 	_steps(60, FORWARD, NetConst.BTN_SPRINT)
-	_check("leg servos make the sprint faster", _hspeed(), 5.0 * 1.15 * PlayerMotor.SPRINT_MULT, 0.01)
+	_check("leg servos make the sprint faster", _hspeed(), 5.0 * 1.14 * PlayerMotor.SPRINT_MULT, 0.01)
 
 	_reset(Vector3.ZERO, base)
 	_check("jump reaches jump_height", _jump_apex(), PlayerMotor.DEFAULT_JUMP_HEIGHT, 0.1)

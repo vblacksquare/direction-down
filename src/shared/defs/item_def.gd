@@ -11,6 +11,9 @@ var short_key := ""
 var desc_key := ""
 var lore_key := ""
 var rarity := "white"
+## Id of the pack of cards it belongs to (PackDef). Whatever chests or the director give is in one; "" is for
+## what belongs to someone from the start: weapons, movement skills, the items of elites and bosses.
+var pack := ""
 ## stat id -> value added per copy.
 var stats: Dictionary = {}
 ## Numbers of the item's behaviour: name -> [first copy, each further copy, unit]. The mod's code reads
@@ -42,6 +45,7 @@ func _init(d: Dictionary = {}, p_mod_id: String = "") -> void:
 	desc_key = str(d.get("desc_key", key + "_DESC"))
 	lore_key = str(d.get("lore_key", key + "_LORE"))
 	rarity = str(d.get("rarity", "white"))
+	pack = str(d.get("pack", ""))
 	stats = d.get("stats", {})
 	var raw: Dictionary = d.get("values", {})
 	for name: String in raw:

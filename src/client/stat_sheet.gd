@@ -167,6 +167,8 @@ func refresh(p: Player) -> void:
 		var title := "[b][color=#%s]%s[/color][/b]" % [color.to_html(false), Describe.label(def.name_key, def.id).to_upper()]
 		if stacks > 1:
 			title += "  [color=#ffffffb3]×%d[/color]" % stacks
+		if def.pack != "":
+			title += "  [color=#ffffff80]%s[/color]" % Content.pack_name(def)
 		if item_id == selected_item():
 			title = "▶ " + title
 			if p.alive:

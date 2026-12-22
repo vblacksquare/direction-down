@@ -9,7 +9,7 @@ extends Node
 
 const FRAMES := 900
 ## Besides the movement skills every character has (Content.innate_items()).
-const ITEMS := {"dash_accelerator": 1}
+const ITEMS := {"test_dash_charge": 1}
 ## One-way latency of the end screen check, ticks (100 ms).
 const LATENCY := 6
 
@@ -20,6 +20,7 @@ var _failed := 0
 
 func _ready() -> void:
 	Mods.load_all("server")
+	Content.register_item(ItemDef.new({"id": "test_dash_charge", "ability": "dash"}, "test"))
 	_world = World.new()
 	add_child(_world)
 	_world.setup_server(1)
