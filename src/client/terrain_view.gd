@@ -29,6 +29,12 @@ const SEED_FINE := 2207
 const SEED_MEADOW := 3301
 const SEED_DRY := 4409
 const SEED_PATCH := 5501
+const SEED_RELIC := 6607
+
+## The ancients paved the ground round their structures and joined them by causeways; what is left of it shows
+## through the soil. Causeways join structures up to this far apart, and are this wide (half, metres).
+const ROAD_REACH := 150.0
+const ROAD_HALF := 4.0
 
 ## Colour of every terrain sample, and how thickly grass may grow there (0..1; nothing on rock, in water,
 ## in craters, on the target site and under props). The scatter reads these.
@@ -38,8 +44,11 @@ var grass := PackedFloat32Array()
 ## SHORE metres away): mud and sand.
 var scorch := PackedFloat32Array()
 var shore := PackedFloat32Array()
+## How much of the old paving is left at every sample (0..1), before noise breaks it up.
+var paving := PackedFloat32Array()
 
-## Splat map of the terrain textures, one pixel per sample: (grass, moss, straw, mud) and (sand, ash), 8 bit.
+## Splat map of the terrain textures, one pixel per sample: (grass, moss, straw, mud) and (sand, ash,
+## relic), 8 bit.
 var splat_a := PackedByteArray()
 var splat_b := PackedByteArray()
 ## Flow of the water per sample (x, z), a unit vector along a river towards its mouth, zero on still water.
@@ -57,12 +66,14 @@ var _terrain_material: Material
 var _water_material: Material
 
 
-func build(layout: LevelGenerator.Layout) -> void:
+## `sites`: where structures of the ancients stand, Vector3(x, z, radius in metres).
+func build(layout: LevelGenerator.Layout, sites: Array[Vector3] = []) -> void:
 	_layout = layout
 	_n = layout.samples()
 	_textured = not LevelTextures.terrain().is_empty()
 	_scorch_from_craters()
 	_shore_from_water()
+	_pave(sites)
 	_rows.resize(_n)
 	_run_parallel(_colour_row, _n)
 	colors.clear()
@@ -138,6 +149,42 @@ func _shore_from_water() -> void:
 						shore[o] = q
 
 
+## The paving round every site and the causeway from it to the nearest site not joined to it yet.
+func _pave(sites: Array[Vector3]) -> void:
+	paving.resize(_n * _n)
+	paving.fill(0.0)
+	for k in sites.size():
+		var s := sites[k]
+		_pave_disc(s.x, s.y, s.z + 9.0, 1.0)
+		var best := -1
+		var dist := ROAD_REACH
+		for o in k:
+			var d := Vector2(s.x - sites[o].x, s.y - sites[o].y).length()
+			if d < dist:
+				dist = d
+				best = o
+		if best < 0:
+			continue
+		var from := Vector2(s.x, s.y)
+		var to := Vector2(sites[best].x, sites[best].y)
+		var side := (to - from).orthogonal().normalized()
+		var steps := ceili(dist / 2.0)
+		for i in steps + 1:
+			var t := float(i) / steps
+			var bend := sin(t * PI) * dist * 0.12 * (1.0 if (k % 2) == 0 else -1.0)
+			var p := from.lerp(to, t) + side * bend
+			_pave_disc(p.x, p.y, ROAD_HALF, 0.8)
+
+
+func _pave_disc(x: float, z: float, radius: float, strength: float) -> void:
+	var half := _layout.outer_half()
+	for j in range(maxi(floori(z - radius + half), 0), mini(ceili(z + radius + half), _n - 1) + 1):
+		for i in range(maxi(floori(x - radius + half), 0), mini(ceili(x + radius + half), _n - 1) + 1):
+			var d := Vector2(-half + i - x, -half + j - z).length() / radius
+			var k := j * _n + i
+			paving[k] = maxf(paving[k], strength * (1.0 - LevelNoise.smooth(0.45, 1.0, d)))
+
+
 ## One row of samples: their colours, grass density, normals and texture weights. Runs on a worker thread.
 func _colour_row(j: int) -> void:
 	var n := _n
@@ -178,8 +225,9 @@ func _colour_row(j: int) -> void:
 		c = Color(c.r * shade, c.g * shade, c.b * shade)
 		var rock := 1.0 - LevelNoise.smooth(0.66, 0.84, ny)
 		c = c.lerp(ROCK.lerp(ROCK_DARK, fine), rock)
-		var density := 0.1 + 0.9 * LevelNoise.smooth(0.5, 0.72, meadow)
-		density *= 0.55 + 0.45 * LevelNoise.smooth(0.25, 0.6, tone)
+		# Grass grows nearly everywhere, thinner off the meadows, with bald patches of a few metres.
+		var density := 0.42 + 0.58 * LevelNoise.smooth(0.4, 0.62, meadow)
+		density *= LevelNoise.smooth(0.24, 0.42, LevelNoise.fbm(x - 70.0, z + 90.0, 13.0, 2, SEED_PATCH + 9))
 		density *= LevelNoise.smooth(0.8, 0.92, ny)
 		# The ground under thick grass is darker, so the tufts do not stand on bright bare earth.
 		var dark := 1.0 - 0.3 * density
@@ -203,6 +251,16 @@ func _colour_row(j: int) -> void:
 			mud = mud * (1.0 - wet) + wet * (1.0 - beach)
 			sand = wet * beach
 			density *= 1.0 - LevelNoise.smooth(0.05, 0.6, sh)
+		# The old paving: broken up by noise, buried in the wet, bare slabs here and there far from any structure.
+		var worn := LevelNoise.fbm(x + 11.0, z - 37.0, 8.0, 3, SEED_RELIC)
+		var relic := LevelNoise.smooth(0.42, 0.7, paving[k] * (0.45 + 1.1 * worn))
+		relic = maxf(relic, LevelNoise.smooth(0.69, 0.78, LevelNoise.fbm(x, z, 27.0, 2, SEED_RELIC + 3)))
+		relic *= (1.0 - LevelNoise.smooth(0.0, 0.5, sh)) * (1.0 - rock)
+		if relic > 0.0:
+			moss *= 1.0 - 0.8 * relic
+			straw *= 1.0 - 0.9 * relic
+			mud *= 1.0 - 0.8 * relic
+			density *= 1.0 - 0.85 * relic
 		var ash := 0.0
 		var s := scorch[k]
 		if s > 0.0:
@@ -213,9 +271,10 @@ func _colour_row(j: int) -> void:
 			straw *= 1.0 - ash
 			mud *= 1.0 - ash
 			sand *= 1.0 - ash
+			relic *= 1.0 - ash
 		if target.size != Vector2.ZERO and target.has_point(Vector2(x, z)):
 			density = 0.0
-		var grass_w := clampf(1.0 - moss - straw - mud - sand - ash, 0.0, 1.0)
+		var grass_w := clampf(1.0 - moss - straw - mud - sand - ash - relic, 0.0, 1.0)
 		var o := i * 4
 		out_a[o] = roundi(grass_w * 255.0)
 		out_a[o + 1] = roundi(moss * 255.0)
@@ -223,6 +282,7 @@ func _colour_row(j: int) -> void:
 		out_a[o + 3] = roundi(clampf(mud, 0.0, 1.0) * 255.0)
 		out_b[o] = roundi(clampf(sand, 0.0, 1.0) * 255.0)
 		out_b[o + 1] = roundi(ash * 255.0)
+		out_b[o + 2] = roundi(relic * 255.0)
 		if _textured:
 			# Near-neutral tone variation (1.0 = unchanged after the shader's x1.5): the textures bring the colour.
 			var v := (0.9 + 0.5 * (tone - 0.5)) * (0.94 + 0.12 * fine) * dark
@@ -428,19 +488,28 @@ func _textured_material() -> Material:
 	m.set_shader_parameter("albedo_tex", tex.albedo)
 	m.set_shader_parameter("normal_tex", tex.normal)
 	m.set_shader_parameter("orm_tex", tex.orm)
-	m.set_shader_parameter("tiles_a", tex.tiles_a)
-	m.set_shader_parameter("tiles_b", tex.tiles_b)
+	m.set_shader_parameter("tiles", tex.tiles)
 	m.set_shader_parameter("flip_green", -1.0 if not tex.flip_green else 1.0)
 	var side := float(_n)
-	m.set_shader_parameter("splat_a", _splat_texture(splat_a))
-	m.set_shader_parameter("splat_b", _splat_texture(splat_b))
+	m.set_shader_parameter("splat_a", splat_texture(splat_a))
+	m.set_shader_parameter("splat_b", splat_texture(splat_b))
 	m.set_shader_parameter("splat_origin", _layout.outer_half() + 0.5)
 	m.set_shader_parameter("splat_size", side)
 	return m
 
 
-func _splat_texture(bytes: PackedByteArray) -> ImageTexture:
+## One of the splat maps as a texture (the grass reads the ground it grows on from it too).
+func splat_texture(bytes: PackedByteArray) -> ImageTexture:
 	return ImageTexture.create_from_image(Image.create_from_data(_n, _n, false, Image.FORMAT_RGBA8, bytes))
+
+
+## How thickly grass may grow, one pixel per sample.
+func grass_texture() -> ImageTexture:
+	var bytes := PackedByteArray()
+	bytes.resize(_n * _n)
+	for k in bytes.size():
+		bytes[k] = roundi(grass[k] * 255.0)
+	return ImageTexture.create_from_image(Image.create_from_data(_n, _n, false, Image.FORMAT_R8, bytes))
 
 
 ## One water material for the whole level (see water.gdshader).

@@ -1,16 +1,19 @@
 class_name LevelTextures
 extends RefCounted
 ## Client: the tileable terrain and water textures of the level (Content.level_textures, from the mods'
-## textures.json), packed for the shaders. The seven terrain sets go into three Texture2DArrays (albedo, normal,
-## ORM) so the terrain shader needs three samplers however many sets there are. Built once and kept.
+## textures.json), packed for the shaders. The terrain sets and the ones of the props (hull, alloy, bone) go into
+## three Texture2DArrays (albedo, normal, ORM) shared by terrain.gdshader and relic.gdshader, so each needs three
+## samplers however many sets there are. The alpha of an albedo is the height of the surface (which decides what
+## lies on top where two sets meet); in hull and alloy it is the glow of the engraving. Built once and kept.
 ## Everything here is optional: without textures the terrain keeps its vertex colours and the water its
 ## procedural waves.
 
 ## Terrain sets in the order of the array layers (and of the terrain shader's weights): a set missing from the
 ## mod takes the one named in FALLBACK, and when that is missing too, the grass.
-const LAYERS: Array[String] = ["grass", "moss", "straw", "mud", "sand", "rock", "ash"]
+const LAYERS: Array[String] = ["grass", "moss", "straw", "mud", "sand", "rock", "ash", "relic", "hull", "alloy", "bone"]
 const ALIASES := {"straw": ["dry", "dry_grass"], "ash": ["scorch"], "mud": ["soil", "wet_soil"]}
-const FALLBACK := {"moss": "grass", "straw": "grass", "mud": "grass", "sand": "mud", "rock": "grass", "ash": "rock"}
+const FALLBACK := {"moss": "grass", "straw": "grass", "mud": "grass", "sand": "mud", "rock": "grass", "ash": "rock",
+	"relic": "rock", "hull": "rock", "alloy": "hull", "bone": "sand"}
 ## Side of the array layers, pixels (the sets are 1024 square; larger ones are scaled down, smaller up).
 const SIZE := 1024
 
@@ -20,8 +23,8 @@ static var _tried := false
 static var _tried_water := false
 
 
-## {"albedo", "normal", "orm": Texture2DArray, "tiles_a", "tiles_b": Vector4 (metres per tile of the first and the
-## last three layers), "flip_green": bool}; empty when the mods bring no usable terrain textures.
+## {"albedo", "normal", "orm": Texture2DArray, "tiles": PackedFloat32Array (metres per tile
+## of every layer), "flip_green": bool, "glow": bool (the mods bring the engraved sets)}; empty when the mods bring no usable terrain textures.
 static func terrain() -> Dictionary:
 	if not _tried:
 		_tried = true
@@ -44,6 +47,7 @@ static func reset() -> void:
 	_water = {}
 	_tried = false
 	_tried_water = false
+	RelicMaterials.reset()
 
 
 static func _build_terrain() -> Dictionary:
@@ -80,8 +84,8 @@ static func _build_terrain() -> Dictionary:
 	out["orm"] = _array(orm)
 	if out.albedo == null or out.normal == null or out.orm == null:
 		return {}
-	out["tiles_a"] = Vector4(tiles[0], tiles[1], tiles[2], tiles[3])
-	out["tiles_b"] = Vector4(tiles[4], tiles[5], tiles[6], 1.0)
+	out["tiles"] = PackedFloat32Array(tiles)
+	out["glow"] = sets.has("hull") and sets.has("alloy")
 	return out
 
 
