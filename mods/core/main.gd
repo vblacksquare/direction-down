@@ -495,8 +495,11 @@ func _play_pistol(p: Player) -> void:
 func _play_bolt(p: Player) -> void:
 	p.play_cast()
 	if p.is_local:  # the others draw the server's "bolt"
-		p.get_tree().create_timer(CastLayer.RELEASE).timeout.connect(func() -> void:
-			if is_instance_valid(p) and p.alive:
+		# A tween of the player's own, not a timer: it goes with the player when the world is left.
+		var release := p.create_tween()
+		release.tween_interval(CastLayer.RELEASE)
+		release.tween_callback(func() -> void:
+			if p.alive:
 				p.world.fx_bolt(p, BOLT_RANGE))
 
 
