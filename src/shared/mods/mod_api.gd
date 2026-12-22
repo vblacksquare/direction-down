@@ -87,6 +87,12 @@ func ability(d: Dictionary) -> AbilityDef:
 func character(d: Dictionary) -> CharacterDef:
 	var def := CharacterDef.new(d, mod.id)
 	_check_fields("character", def, d)
+	if def.model != "":
+		if not def.model.begins_with("res://"):
+			def.model = mod.dir.path_join(def.model)
+		if not ModFiles.exists(def.model):
+			Mods.report("%s: character %s: no file %s" % [mod.id, def.id, def.model])
+			def.model = ""
 	Content.register_character(def)
 	return def
 

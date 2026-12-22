@@ -55,6 +55,7 @@ func pick(id: String) -> void:
 		(_cards[card_id].get_node("Mark") as Control).visible = card_id == id
 	if stage:
 		stage.set_accent(_chosen.color)
+		stage.show_model(Models.path_of(id))
 	if changed:
 		_fill_info()
 
