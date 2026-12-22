@@ -9,12 +9,17 @@ uniform vec4 albedo : source_color = vec4(0.07, 0.115, 0.14, 1.0);
 uniform float tip_glow = 0.9;
 
 varying vec3 rest;
+varying vec3 to_eye;
 
 void vertex() {
 	rest = CUSTOM0.xyz;
+	to_eye = (inverse(MODEL_MATRIX) * vec4(CAMERA_POSITION_WORLD, 1.0)).xyz - VERTEX;
 }
 
 void fragment() {
+	if (space_behind_head(rest, to_eye, 1.0)) {
+		discard;
+	}
 	float tip = space_hair_tip(rest, UV.x);
 	vec3 lit = SPACE_GLOW * vec3(0.1, 0.3, 0.36);
 	ALBEDO = mix(albedo.rgb, lit, tip) * COLOR.rgb;

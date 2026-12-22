@@ -265,6 +265,24 @@ func in_cone(origin: Vector3, forward: Vector3, reach: float, cos_half_angle: fl
 	return out
 
 
+## Where a ray meets the first enemy drawn on it, like EnemyWorld.raycast; `to` if there is none.
+func ray_end(from: Vector3, to: Vector3) -> Vector3:
+	var best := from.distance_to(to)
+	var dir := from.direction_to(to)
+	var now := Time.get_ticks_msec() / 1000.0
+	for slot: int in cur:
+		var c: Array = cur[slot]
+		if c[1] >= _defs.size():
+			continue
+		var def := _defs[c[1]]
+		var d := (c[5] as Vector3).lerp(c[2], _progress(c, now)) + Vector3(0.0, def.height * 0.5, 0.0) - from
+		var t := d.dot(dir)
+		var r := def.radius * 1.2
+		if t >= 0.0 and t < best and d.length_squared() - t * t <= r * r:
+			best = t
+	return from + dir * best
+
+
 ## An enemy took a hit: its hurt clip plays, if its model has one (AnimStates.KEEP_IF_MISSING).
 func hurt(slot: int) -> void:
 	var p: Pose = _poses.get(slot)

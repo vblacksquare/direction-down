@@ -72,8 +72,8 @@ var visual: Node3D
 var animator: PlayerAnimator
 var camera_rig: SpringArm3D
 var _skeleton: Skeleton3D
-## Ghost arm presence last set on the model (it follows the mana, see _show_mana_on_arm).
-var _arm_shown := -1.0
+## Presence of the ghostly parts last set on the model (it follows the mana, see _show_mana_on_ghost).
+var _ghost_shown := -1.0
 var camera: Camera3D
 ## Owning client: camera shake, 0..1. Damage taken adds to it; it fades out.
 var shake := 0.0
@@ -598,7 +598,7 @@ func _process(delta: float) -> void:
 			animator.die()
 	# A dead hero stays on the ground only if its model has a death to play.
 	visual.visible = alive or (animator != null and animator.shows_death())
-	_show_mana_on_arm()
+	_show_mana_on_ghost()
 	if is_local:
 		# Draw between the last two physics positions so motion is smooth at any frame rate.
 		var p := render_prev.lerp(render_cur, Engine.get_physics_interpolation_fraction())
@@ -729,19 +729,19 @@ func play_cast() -> bool:
 	return animator != null and animator.cast()
 
 
-## How much of the ghost arm there is, 0 to 1: 1 solid and glowing, 0 barely visible.
-func set_arm_presence(presence: float) -> void:
+## How solid the ghostly parts of the body are, 0 to 1: 1 solid, 0 barely visible.
+func set_ghost_presence(presence: float) -> void:
 	if visual:
-		Models.set_arm_presence(visual, presence)
+		Models.set_ghost_presence(visual, presence)
 
 
-## The ghost arm is as solid as the mana is full (in percent of max mana).
-func _show_mana_on_arm() -> void:
+## The ghostly parts of the body are as solid as the mana is full (in percent of max mana).
+func _show_mana_on_ghost() -> void:
 	var full := float(stats.get("max_mana", 0.0))
 	var presence := clampf(mana / full, 0.0, 1.0) if full > 0.0 else 0.0
-	if absf(presence - _arm_shown) >= 0.005:
-		_arm_shown = presence
-		set_arm_presence(presence)
+	if absf(presence - _ghost_shown) >= 0.005:
+		_ghost_shown = presence
+		set_ghost_presence(presence)
 
 
 ## Where the right palm is on the model now, or `fallback` without the model.
