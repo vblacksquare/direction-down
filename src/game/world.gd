@@ -66,7 +66,8 @@ var ready_peers: Dictionary = {}
 ## Server: state of players who left (Player.save_state), by name, restored when they come back.
 var saved_players: Dictionary = {}
 var counters := {"kills": 0, "chests": 0, "shots": 0, "player_damage_taken": 0.0, "enemy_items_procs": 0,
-	"effects": {}, "abilities": {}, "arcs": 0, "projectiles": 0, "projectile_hits": 0}
+	"effects": {}, "abilities": {}, "arcs": 0, "projectiles": 0, "projectile_hits": 0,
+	"crouch_time": 0.0, "crouch_attack_presses": 0}
 ## Test switch (--invulnerable): players never die.
 var invulnerable := false
 var _reset_timer := 0.0

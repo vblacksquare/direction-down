@@ -81,6 +81,8 @@ var _last_step_pos := Vector3.ZERO
 var _bot_timer := 0.0
 var _bot_move := Vector2.ZERO
 var _bot_interact_cd := 0.0
+var _bot_crouched := false
+var _bot_crouch_left := 0.0  # seconds until it stands up or crouches again
 
 
 func setup(p_world: World, p_peer_id: int, p_name: String, p_local: bool, with_visuals: bool) -> void:
@@ -222,6 +224,8 @@ func _next_frame() -> Array:
 
 func _apply_frame(frame: Array, delta: float) -> void:
 	var stunned := float(motor["stun_time"]) > 0.0
+	if PlayerMotor.crouching(motor, frame):
+		_count_crouch(frame, delta)
 	var used := _simulate(frame, delta)
 	yaw = float(frame[3])
 	pitch = float(frame[4])
@@ -237,6 +241,15 @@ func _apply_frame(frame: Array, delta: float) -> void:
 		Hooks.emit("ability.used", {"world": world, "caster": me, "ability": id, "stacks": stacks})
 	if not stunned and int(frame[5]) & NetConst.BTN_INTERACT:
 		world.player_interact(self)
+
+
+## Test report: time spent crouched and the weapon attacks pressed meanwhile (Abilities.activate refuses them).
+func _count_crouch(frame: Array, delta: float) -> void:
+	world.counters.crouch_time += delta
+	var defs := Abilities.table()
+	for index: Variant in frame[NetConst.F_ABILITIES]:
+		if typeof(index) == TYPE_INT and index >= 0 and index < defs.size() and defs[index].attack:
+			world.counters.crouch_attack_presses += 1
 
 
 ## The part of a frame both the server and the predicting client run. Mana comes back here, per input
@@ -511,6 +524,13 @@ func _bot_input(delta: float) -> Array:
 	# In about half of its wandering spells it holds crouch in the air and through the slide that follows.
 	if _bot_move.x > 0.0 and (not bool(motor["grounded"]) or motor["slide_vel"] != Vector3.ZERO):
 		buttons |= NetConst.BTN_CROUCH
+	# Now and then it crouches on the ground for a while, whatever it is doing (its weapons are refused).
+	_bot_crouch_left -= delta
+	if _bot_crouch_left <= 0.0:
+		_bot_crouched = not _bot_crouched
+		_bot_crouch_left = randf_range(1.5, 3.0) if _bot_crouched else randf_range(3.0, 6.0)
+	if _bot_crouched and bool(motor["grounded"]):
+		buttons = (buttons & ~(NetConst.BTN_SPRINT | NetConst.BTN_JUMP)) | NetConst.BTN_CROUCH
 	for id: String in ability_state:
 		if (Content.abilities[id] as AbilityDef).reach <= 0.0 and randf() < 0.02:
 			pressed.append(Abilities.index_of(id))
@@ -593,7 +613,8 @@ func _pose() -> void:
 		visual.global_transform.basis = Basis(Vector3.UP, PlayerMotor.yaw_to(Vector3.ZERO, way))
 	if animator:
 		var t := visual.global_transform
-		animator.update(get_process_delta_time(), t.origin, -t.basis.z, bool(motor["grounded"]), burst)
+		animator.update(get_process_delta_time(), t.origin, -t.basis.z, bool(motor["grounded"]), burst,
+			bool(motor.get("crouching", false)))
 
 
 ## Plays a polearm attack on the model.

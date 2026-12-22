@@ -647,6 +647,12 @@ WALK = {"duty": 0.62, "travel": WALK_SPEED * WALK_LENGTH * 0.62, "front": 0.4, "
 RUN = {"duty": 0.23, "travel": RUN_SPEED * RUN_LENGTH * 0.23, "front": 0.34, "pitch": (4.0, -50.0),
        "swing": ((0.38, -0.50, 0.42, -72.0), (0.55, -0.16, 0.46, -48.0), (0.72, 0.24, 0.33, -14.0),
                  (0.88, 0.33, 0.19, 8.0))}
+# The crouched walk: the game's walking speed times PlayerMotor.CROUCH_MULT (PlayerAnimator.CROUCH_WALK_SPEED).
+CROUCH_WALK_SPEED = 2.5
+CROUCH_WALK_LENGTH = 0.6
+CROUCH_WALK = {"duty": 0.52, "travel": CROUCH_WALK_SPEED * CROUCH_WALK_LENGTH * 0.52, "front": 0.4,
+               "pitch": (10.0, -34.0),
+               "swing": ((0.63, -0.2, 0.19, -34.0), (0.77, 0.1, 0.2, -10.0), (0.9, 0.33, 0.15, 4.0))}
 
 
 # ---------------------------------------------------------------- the animations
@@ -711,6 +717,69 @@ def run(stance, t, length):
     p["roll_free"] = 180.0
     p["reverse"] = True
     p["elbow.L"] = Vector((-0.1, -1.0, 0.0))
+    return p
+
+
+def _crouched(stance):
+    """Low on bent knees, the body leaning in, the head up; the polearm carried as in the run (the left
+    hand at the side, the blade behind, tipped up so its butt stays clear of the knee), the ghost arm
+    hanging loose. No attacks are made from here."""
+    p = neutral(stance)
+    p["hip"] = Vector((0.0, -0.06, -0.3))
+    p["hip_rot"] = (22.0, -6.0, 0.0)
+    p["spine"] = (14.0, 3.0, 0.0)
+    p["chest"] = (10.0, 4.0, 0.0)
+    p["neck"] = (-18.0, -1.0, 0.0)
+    p["head"] = (-22.0, -2.0, 0.0)
+    p["foot.L"] = (Vector((-0.19, 0.2, 0.1)), 0.0, 6.0)  # the knee forward, not out: clear of the shaft
+    p["foot.R"] = (_ankle_on_ball(0.2, -0.18, -38.0), -38.0, 24.0)  # on the ball of the foot, the knee low
+    p["flat.R"] = 1.0
+    p["hold.R"] = False
+    p["arm.R"] = (14.0, 16.0, 38.0)
+    p["hang"] = Vector((-0.36, 0.1, -1.0))  # let down beside the thigh, out from the knee and a little forward
+    p["straight"] = 0.9  # the elbow a little bent: the butt stays off the ground
+    p["aim"] = Vector((-0.1, -0.93, 0.3))
+    p["edge"] = Vector((0.0, 0.0, -1.0))
+    p["roll_free"] = 180.0
+    p["reverse"] = True
+    p["elbow.L"] = Vector((-0.1, -1.0, 0.0))
+    return p
+
+
+def crouch(stance, t, length):
+    """Crouched and still: slow breathing, the weight rocking a little between the feet."""
+    a = 2 * math.pi * t / length
+    breath = (1 - math.cos(a)) / 2
+    p = _crouched(stance)
+    p["hip"] = p["hip"] + Vector((0.01 * math.sin(a), 0.0, -0.012 * breath))
+    p["chest"] = (p["chest"][0] - 2.5 * breath, p["chest"][1], 0.0)
+    p["neck"] = (p["neck"][0] + 1.2 * breath, p["neck"][1], 0.0)
+    p["head"] = (p["head"][0] + 1.2 * breath, p["head"][1] + 3.0 * math.sin(a), 0.0)
+    p["arm.R"] = (14.0 + 3.0 * math.sin(a), 16.0, 38.0 + 4.0 * breath)
+    p["aim"] = _rot("X", 1.5 * math.sin(a - 0.5)) @ p["aim"]
+    return p
+
+
+def crouch_walk(stance, t, length):
+    """Moving on crouched: long low steps, the feet skimming the ground, the polearm carried at the side
+    with the blade behind, swaying with the steps; the ghost arm swings a little."""
+    phase = t / length
+    p = _crouched(stance)
+    for (side, sign), offset in zip(SIDES, (0.0, 0.5)):
+        ankle, pitch, flat = _step((phase + offset) % 1.0, 0.16 * sign, CROUCH_WALK)
+        p["foot." + side] = (ankle, pitch, 4.0 if sign < 0 else 16.0)
+        p["flat." + side] = flat
+    swing = math.cos(2 * math.pi * (phase - 0.03))  # +1: the left leg is forward
+    lift = -math.cos(4 * math.pi * (phase - CROUCH_WALK["duty"] / 2))  # low as a foot takes the weight
+    p["hip"] = Vector((-0.015 * math.sin(2 * math.pi * phase), -0.04, -0.27 + 0.02 * lift))
+    p["hip_rot"] = (24.0, -7.0 * swing, -2.0 * math.sin(2 * math.pi * phase))
+    p["spine"] = (12.0 - 1.0 * lift, 4.0 * swing, 0.0)
+    p["chest"] = (9.0 - 1.0 * lift, 7.0 * swing, 0.0)
+    p["neck"] = (-18.0 + 1.0 * lift, -3.0 * swing, 0.0)
+    p["head"] = (-21.0 + 1.0 * lift, -3.0 * swing, 0.0)
+    p["arm.R"] = (8.0 + 24.0 * swing, 16.0, 44.0 + 10.0 * swing)
+    p["hang"] = Vector((-0.36, 0.1 - 0.06 * swing, -1.0))
+    p["aim"] = _rot("X", 2.0 * lift) @ _rot("Z", -2.5 * swing) @ p["aim"]
     return p
 
 
@@ -1095,6 +1164,8 @@ ANIMS = {
     "dash": (0.45, False, dash),
     "slide": (0.6, True, slide),
     "land": (0.4, False, land),
+    "crouch": (2.4, True, crouch),
+    "crouch_walk": (CROUCH_WALK_LENGTH, True, crouch_walk),
 }
 
 

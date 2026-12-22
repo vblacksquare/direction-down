@@ -177,6 +177,10 @@ func _check_crouch_and_slide() -> void:
 	_steps(60, FORWARD, CROUCH | NetConst.BTN_SPRINT)
 	_check("crouching walks slower, sprint or not", _hspeed(), crouch_speed, 0.01)
 	_check("crouching on the ground is no slide", _sliding(), false, 0)
+	_check("... and the state says crouching (the others draw it)", _state["crouching"], true, 0)
+	_steps(1, FORWARD, CROUCH | NetConst.BTN_JUMP)
+	_steps(1, FORWARD, CROUCH)
+	_check("in the air it is not crouching", _state["crouching"], false, 0)
 
 	_reset(Vector3.ZERO, base)
 	_land(Vector2.ZERO, CROUCH)
