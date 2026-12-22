@@ -1,9 +1,9 @@
 class_name Accessories
 extends Node
-## The items a hero carries, shown on him: each one is a placeholder at its mount point (MountPoints), a band
-## round a limb, a plate on the body or the weapon, or a piece of armour over the body, in the colour of the item's
-## rarity, and sparks from the areas it names. A child of the skeleton; the placeholders ride its bones, so the
-## ones on the polearm vanish from the hand with it.
+## The items a hero carries that ask to be shown on him (ItemDef.mounts, ItemDef.particles): each one is a
+## placeholder at its mount point (MountPoints), a band round a limb, a plate on the body or the weapon, or a piece
+## of armour over the body, in the colour of the item's rarity, and sparks from the areas it names. A child of the
+## skeleton; the placeholders ride its bones, so the ones on the polearm vanish from the hand with it.
 
 ## Client switches: --show-mounts marks every point, --show-armor puts every piece of armour on,
 ## --show-areas=blade_edge,leg.L lets sparks rise from these areas, whatever the hero carries.
@@ -52,9 +52,9 @@ static func showing_all() -> bool:
 	return Net.has_arg(SHOW_POINTS) or Net.has_arg(SHOW_ARMOR) or Net.has_arg(SHOW_AREAS)
 
 
-## Whether an item is an accessory: not a hidden one, nor a character's own weapon (it is in the hands).
+## Whether an item shows on the hero: only one that names its places or areas does.
 static func wearable(def: ItemDef) -> bool:
-	return def != null and not def.hidden and (def.chest_allowed or not def.mounts.is_empty())
+	return def != null and not def.hidden and not (def.mounts.is_empty() and def.particles.is_empty())
 
 
 ## Shows these items (item id -> copies). Copies of one item share its placeholder.
