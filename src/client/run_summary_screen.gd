@@ -217,15 +217,30 @@ func _card(entry: Dictionary, own: bool) -> Control:
 		row.add_child(_section("RUN_KILLER"))
 		var who := HudStyle.caption(19, Ink.BLOOD)
 		who.text = (Describe.label(enemy.name_key, enemy.id) if enemy else str(killer[0])).to_upper()
+		var elite: EliteDef = Content.elites.get(killer[2]) if killer.size() > 2 else null
+		if elite:
+			who.text = "%s · %s" % [who.text, Describe.label(elite.name_key, elite.id).to_upper()]
 		who.clip_text = true
 		who.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		row.add_child(who)
 		if not killer[1].is_empty():
 			box.add_child(_icons(killer[1], 0))
+		if elite:
+			box.add_child(_line(_item_names(killer[1])))
 
 	for line: Variant in entry.lines:
 		box.add_child(_line(line))
 	return card
+
+
+## "Ember heart, Armor plate ×2": an elite killer's items spelled out.
+func _item_names(items: Array) -> String:
+	var names: PackedStringArray = []
+	for entry: Array in items:
+		var def: ItemDef = Content.items.get(entry[0])
+		var text := Describe.label(def.name_key, def.id) if def else str(entry[0])
+		names.append(text + (" ×%d" % entry[1] if entry[1] > 1 else ""))
+	return ", ".join(names)
 
 
 func _section(key: String) -> Label:

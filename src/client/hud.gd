@@ -21,6 +21,7 @@ var _difficulty_label: Label
 var _difficulty_bar: HudWidgets.DifficultyBar
 var _minimap: Minimap
 var _boss_bar: BossBar
+var _elite_tag: EliteTag
 var _team_box: VBoxContainer
 ## peer id -> {box, name, bar}
 var _team: Dictionary = {}
@@ -226,6 +227,9 @@ func _ready() -> void:
 	crosshair.set_anchors_preset(Control.PRESET_CENTER)
 	root.add_child(crosshair)
 
+	_elite_tag = EliteTag.new()
+	root.add_child(_elite_tag)
+
 	_hint = InkPanel.make(Vector4(26, 2, 26, 4), Vector2(10, 10), 5)
 	_pin(_hint, Control.PRESET_CENTER, Vector2(0, 44), Control.GROW_DIRECTION_BOTH)
 	root.add_child(_hint)
@@ -271,6 +275,7 @@ func _process(delta: float) -> void:
 		if o.has("node"):
 			MapObjectView.update_cost(o.node, world.objects.cost_of(o))
 	_update_team()
+	_elite_tag.update(world)
 	if world.boss_view:
 		_boss_bar.update(world.boss_view.state)
 	var p := world.local_player

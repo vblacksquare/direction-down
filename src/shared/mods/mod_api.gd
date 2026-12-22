@@ -43,6 +43,14 @@ func enemy(d: Dictionary) -> EnemyDef:
 	return def
 
 
+## An elite modifier (EliteDef) the director can give an ordinary enemy. A both-side mod has to bring it.
+func elite(d: Dictionary) -> EliteDef:
+	var def := EliteDef.new(d, mod.id)
+	_check_fields("elite", def, d)
+	Content.register_elite(def)
+	return def
+
+
 ## A telegraphed attack an enemy gets from an item (ItemDef.enemy_attacks).
 func enemy_attack(d: Dictionary) -> EnemyAttackDef:
 	var def := EnemyAttackDef.new(d, mod.id)

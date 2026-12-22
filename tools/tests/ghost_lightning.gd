@@ -68,7 +68,7 @@ func _check_enemy() -> void:
 	var to := middle + Vector3(0.0, 0.0, -10.0)
 	_check("with nobody in the way it goes on to the wall", view.ray_end(from, to).is_equal_approx(to))
 	# Standing still, see EnemyView.cur.
-	view.cur[3] = [0, 0, Vector3.ZERO, 0.0, 1.0, Vector3.ZERO, 0.0, 0.0, 1.0, 0, 0, 0.0]
+	view.cur[3] = [0, 0, Vector3.ZERO, 0.0, 1.0, Vector3.ZERO, 0.0, 0.0, 1.0, 0, 0, 0.0, 0]
 	_check("it stops at an enemy", view.ray_end(from, to).is_equal_approx(middle), view.ray_end(from, to))
 	var aside := Vector3(def.radius * 1.2 + 0.1, 0.0, 0.0)
 	_check("... but not at one it misses", view.ray_end(from + aside, to + aside).is_equal_approx(to + aside))

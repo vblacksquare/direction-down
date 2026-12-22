@@ -13,6 +13,7 @@ var characters: Dictionary = {} # id -> CharacterDef, the first registered is th
 var projectiles: Dictionary = {} # id -> ProjectileDef
 var sounds: Dictionary = {}    # id -> SoundDef
 var enemy_attacks: Dictionary = {} # id -> EnemyAttackDef
+var elites: Dictionary = {}    # id -> EliteDef
 var music: Dictionary = {}     # id -> MusicDef, a layer of a track
 var level_pieces: Dictionary = {} # id -> LevelPieceDef
 var map_objects: Dictionary = {} # id -> MapObjectDef
@@ -49,6 +50,11 @@ func register_enemy(def: EnemyDef) -> void:
 func register_enemy_attack(def: EnemyAttackDef) -> void:
 	_note_replaced("enemy attack", enemy_attacks.get(def.id), def)
 	enemy_attacks[def.id] = def
+
+
+func register_elite(def: EliteDef) -> void:
+	_note_replaced("elite", elites.get(def.id), def)
+	elites[def.id] = def
 
 
 func register_effect(def: EffectDef) -> void:
@@ -178,6 +184,7 @@ func clear() -> void:
 	projectiles.clear()
 	sounds.clear()
 	enemy_attacks.clear()
+	elites.clear()
 	music.clear()
 	level_pieces.clear()
 	map_objects.clear()

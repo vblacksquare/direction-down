@@ -25,6 +25,7 @@ godot --headless --path . -- --connect=127.0.0.1:27015 --bot
 Other arguments (after `--`): `--seed=N`, `--max-players=N`, `--max-enemies=N`, `--quit-after-sec=N`
 (prints a `[report]` line and exits), `--mods-dir=PATH`, `--test-enemy-item=ITEM_ID` (every enemy gets this item),
 `--test-enemy=ID,ID` (the director spawns only these enemy types),
+`--test-elite=ID` (every enemy the director buys is that elite: `fiery`, `shielded`, `fast`),
 `--test-boss` or `--test-boss=HEALTH_MULT` (players appear by the boss point and the fight starts at once, in
 every run; bots then fight it), `--config=PATH` (server modpack, see the modding guide), `--mods-cfg=PATH`, `--mod-set=id,id`,
 `--accept-mods` (bot downloads the server's mods), `--mods-api=URL` (instead of the GitHub API),
@@ -103,6 +104,12 @@ The local server listens on every network interface, so friends in the same netw
 lobby shows (the system firewall may ask once). It exits after 30 s with nobody connected.
 
 A player who connects while a run is on goes straight into it, or watches if the run is over a minute old.
+
+## Elites
+
+As difficulty grows some enemies come as elites: bigger, tougher, outlined and glowing in their modifier's
+colour, with the name shown when aimed at. Fiery ones set you alight, shielded ones raise a barrier now and
+then, fast ones run and strike faster; what each does comes from an item chests never give. They pay more gold.
 
 ## The finale
 
@@ -189,7 +196,7 @@ the same run gets their items, gold, health, mana and position back. The server 
   attacks and projectiles are not rewound. `--no-lag-compensation` (server) turns it off; a server used with
   the clients' `--sim-lag` needs the same `--sim-lag`, or it takes their added latency for a false claim
   and cuts it. `--perf` shows `view_age_ms` and the share `view_clamped`.
-- Enemies travel as byte packets under the MTU, 10 bytes per enemy (12 when off the ground; otherwise y comes
+- Enemies travel as byte packets under the MTU, 10 bytes per enemy (12 when off the ground, one more for an elite; otherwise y comes
   from the level height map). Each client gets its own selection (`EnemyReplicator`): near enemies in every
   snapshot, far ones a few times a second, within a byte budget, plus a bit mask of the living ones. Each packet
   decodes on its own, and the client moves every enemy from update to update at its own rate.

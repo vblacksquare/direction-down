@@ -4,7 +4,14 @@ extends RefCounted
 ## and spends them on enemies and on items for those enemies. It picks the next enemy first and
 ## saves up for it, so expensive enemies come too instead of the cheapest one eating every credit.
 ##
-## Hooks: "director.rate" (ctx.rate), "director.spawn" (ctx.enemy, ctx.position, ctx.items, ctx.hp_mult, ctx.cancel).
+## As difficulty grows some of them are elites (EliteDef), which cost more.
+##
+## Hooks: "director.rate" (ctx.rate), "director.spawn" (ctx.enemy, ctx.elite, ctx.position, ctx.items,
+## ctx.hp_mult, ctx.cancel).
+
+## Share of elites among new enemies: grows from nothing at difficulty 1 by this much a point, up to the cap.
+const ELITE_CHANCE_PER_DIFFICULTY := 0.1
+const ELITE_CHANCE_MAX := 0.3
 
 var world: World
 var credits := 0.0
@@ -15,8 +22,11 @@ var forced_item := ""
 var bench_enemies := 0
 ## Test switch (--test-enemy=<id>,<id>): spawn only these enemy types.
 var forced_enemies: Array[String] = []
+## Test switch (--test-elite=<id>): every enemy bought is this elite.
+var forced_elite := ""
 ## What the director is saving up for.
 var _next: EnemyDef
+var _next_elite: EliteDef
 
 
 func _init(p_world: World) -> void:
@@ -29,6 +39,10 @@ func _init(p_world: World) -> void:
 			forced_enemies.append(id)
 		else:
 			push_error("[director] unknown --test-enemy '%s'" % id)
+	forced_elite = Net.arg("test-elite", "")
+	if forced_elite != "" and not Content.elites.has(forced_elite):
+		push_error("[director] unknown --test-elite '%s'" % forced_elite)
+		forced_elite = ""
 	if bench_enemies > 0:
 		max_enemies = maxi(max_enemies, bench_enemies)
 
@@ -46,26 +60,31 @@ func step(dt: float) -> void:
 	for attempt in (40 if bench_enemies > 0 else 8):
 		if world.enemies.alive_count >= max_enemies:
 			break
-		if _next == null or _next.min_difficulty > world.difficulty:
+		# Picked anew also when the difficulty no longer allows it (a new run).
+		if _next == null or _next.min_difficulty > world.difficulty \
+				or (_next_elite and forced_elite == "" and _next_elite.min_difficulty > world.difficulty):
 			_next = _pick()
+			_next_elite = _pick_elite()
 		var def := _next
-		if def == null or def.cost > credits:
+		var mod := _next_elite
+		var price := 0.0 if def == null else def.cost * (mod.cost_mult if mod else 1.0)
+		if def == null or price > credits:
 			break
 		var spawn_pos: Variant = world.pick_enemy_spawn_point()
 		if spawn_pos == null:
 			break
-		credits -= def.cost
+		credits -= price
 		_next = null
 		if bench_enemies > 0 and world.enemies.alive_count >= bench_enemies:
 			break
 		var spawn := {
-			"world": world, "enemy": def.id, "position": spawn_pos, "items": _roll_items(),
+			"world": world, "enemy": def.id, "elite": mod.id if mod else "", "position": spawn_pos, "items": _roll_items(),
 			"hp_mult": 1.0 + (world.difficulty - 1.0) * 0.4, "cancel": false,
 		}
 		Hooks.emit("director.spawn", spawn)
 		if spawn.cancel:
 			continue
-		world.enemies.spawn(spawn.enemy, spawn.position, spawn.items, spawn.hp_mult)
+		world.enemies.spawn(spawn.enemy, spawn.position, spawn.items, spawn.hp_mult, spawn.elite)
 
 
 ## A random enemy type allowed at the current difficulty, by weight.
@@ -88,7 +107,29 @@ func _pick() -> EnemyDef:
 	return options[-1]
 
 
-## Enemies get more items as difficulty grows (elites will be "more / rarer items").
+## The modifier of the next enemy, null for an ordinary one: an elite now and then, more often as
+## difficulty grows, by weight among those allowed. The director saves up for its price.
+func _pick_elite() -> EliteDef:
+	if forced_elite != "":
+		return Content.elites[forced_elite]
+	var chance := clampf((world.difficulty - 1.0) * ELITE_CHANCE_PER_DIFFICULTY, 0.0, ELITE_CHANCE_MAX)
+	var options: Array[EliteDef] = []
+	var total := 0.0
+	for def: EliteDef in world.enemies.elite_defs:
+		if def.min_difficulty <= world.difficulty and def.weight > 0.0:
+			options.append(def)
+			total += def.weight
+	if options.is_empty() or world.rng.randf() >= chance:
+		return null
+	var roll := world.rng.randf() * total
+	for def in options:
+		roll -= def.weight
+		if roll <= 0.0:
+			return def
+	return options[-1]
+
+
+## Enemies get more items as difficulty grows.
 func _roll_items() -> Dictionary:
 	var out: Dictionary = {}
 	if forced_item != "" and Content.items.has(forced_item):

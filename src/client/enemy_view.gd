@@ -51,7 +51,7 @@ class Pose:
 
 
 ## slot -> [gen, type, position, yaw, health, from position, from yaw, start time, duration, tick,
-## attack counter, speed]
+## attack counter, speed, elite (EliteDef.table() index + 1, 0 for none)]
 ## Enemies are updated at different rates, so each one moves from where it is drawn now to its
 ## newest position over the time between its last two updates.
 var cur: Dictionary = {}
@@ -70,6 +70,8 @@ var _mask_tick := -1
 var _paused := false
 var _visuals := true
 var _defs: Array[EnemyDef] = []
+## Elite modifiers: a record carries an index in this list + 1.
+var _elites: Array[EliteDef] = []
 var _layers: Array[MultiMeshInstance3D] = []
 ## Per type: uniform scale fitting the mesh to the definition's height, and how far its origin sits
 ## above the enemy's feet (models stand on their origin, the fallback prism is centred).
@@ -101,6 +103,7 @@ func setup(with_visuals: bool, level: Level) -> void:
 	_level = level
 	_visuals = with_visuals
 	_defs = EnemyWorld.type_table()
+	_elites = EliteDef.table()
 	for def in _defs:
 		_climbs.append(def.climbs)
 	if not _visuals:
@@ -111,6 +114,7 @@ func setup(with_visuals: bool, level: Level) -> void:
 shader_type spatial;
 #include "res://src/client/toon_light.gdshaderinc"
 #include "res://src/client/vat.gdshaderinc"
+#include "res://src/client/elite_glow.gdshaderinc"
 // Cel lit like the rest of the game, with a rim in the light's colour so the dark bodies keep an edge.
 // Kept low on purpose: hundreds of enemies on screen must not wash the picture out with bloom.
 // Hit flash passes a colour above 1.0, so it still stands out.
@@ -118,6 +122,7 @@ uniform float albedo = 0.25;
 uniform float glow = 0.35;
 uniform bool use_vat = false;
 void vertex() {
+	elite_kind = int(INSTANCE_CUSTOM.a + 0.5);
 	if (use_vat) {
 		vec3 position;
 		vec3 normal;
@@ -130,6 +135,11 @@ void vertex() {
 void fragment() {
 	ALBEDO = COLOR.rgb * albedo;
 	EMISSION = COLOR.rgb * glow;
+	if (elite_kind > 0) {
+		// An elite glows in its colour, most along the edges.
+		float edge = 1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0);
+		EMISSION += elite_colors[elite_kind].rgb * (0.08 + 1.4 * edge * edge);
+	}
 	ROUGHNESS = 1.0;
 	SPECULAR = 0.0;
 }
@@ -142,6 +152,7 @@ void fragment() {
 		var mm := MultiMesh.new()
 		mm.transform_format = MultiMesh.TRANSFORM_3D
 		mm.use_colors = true
+		mm.use_custom_data = true  # the animation frames and the elite index
 		var mmi := MultiMeshInstance3D.new()
 		var model := Models.mesh(def.model) if not def.model.is_empty() else null
 		var anim := EnemyAnim.of(def.model) if model else null
@@ -151,25 +162,27 @@ void fragment() {
 		_anims.append(anim)
 		if model:
 			if anim:
-				mm.use_custom_data = true
 				var outline := Palette.animated_outline()
 				Models.set_vat(outline, anim, texture)
+				_set_elite(outline)
 				mmi.material_overlay = outline
 				var own_body := _material(0.06, 0.03)
 				var own_neon := _material(0.3, 1.0)
 				own_body.set_shader_parameter("use_vat", true)
 				own_neon.set_shader_parameter("use_vat", true)
+				_set_elite_colors(own_body)
+				_set_elite_colors(own_neon)
 				mm.mesh = Models.animated(model, anim, texture, own_body, own_neon)
 			else:
 				mm.mesh = Models.with_materials(Models.with_outline_normals(model), body, neon)
-				mmi.material_overlay = Palette.outline(true)
+				mmi.material_overlay = _set_elite(Palette.outline(true).duplicate())
 			_scales.append(def.height / maxf(model.get_aabb().end.y, 0.01))
 			_lifts.append(0.0)
 			_base_colors.append(Color.WHITE if Models.has_own_colors(model) else def.color)
 		else:
 			mm.mesh = _mesh_for(def)
 			mmi.material_override = plain
-			mmi.material_overlay = Palette.outline(false)
+			mmi.material_overlay = _set_elite(Palette.outline(false).duplicate())
 			_scales.append(1.0)
 			_lifts.append(def.height * 0.5)
 			_base_colors.append(def.color)
@@ -186,7 +199,52 @@ func _material(albedo: float, glow: float) -> ShaderMaterial:
 	mat.set_shader_parameter("albedo", albedo)
 	mat.set_shader_parameter("glow", glow)
 	mat.set_shader_parameter("rim_light", 0.35)
+	_set_elite_colors(mat)
 	return mat
+
+
+func _set_elite(mat: ShaderMaterial) -> ShaderMaterial:
+	mat.set_shader_parameter("use_elite", true)
+	_set_elite_colors(mat)
+	return mat
+
+
+func _set_elite_colors(mat: ShaderMaterial) -> void:
+	var colors := PackedColorArray()
+	colors.resize(EliteDef.MAX + 1)
+	for k in _elites.size():
+		colors[k + 1] = _elites[k].color
+	mat.set_shader_parameter("elite_colors", colors)
+
+
+func types() -> Array[EnemyDef]:
+	return _defs
+
+
+## How much bigger than an ordinary one an enemy with this elite index is drawn.
+func _elite_scale(elite: int) -> float:
+	return _elites[elite - 1].scale if elite > 0 and elite <= _elites.size() else 1.0
+
+
+## The first enemy drawn on the way from `from` to `to`, if it is an elite: {"type", "elite"}, else {}.
+func elite_at(from: Vector3, to: Vector3) -> Dictionary:
+	var best := from.distance_to(to)
+	var dir := from.direction_to(to)
+	var now := Time.get_ticks_msec() / 1000.0
+	var out := {}
+	for slot: int in cur:
+		var c: Array = cur[slot]
+		if c[1] >= _defs.size():
+			continue
+		var def := _defs[c[1]]
+		var size := _elite_scale(c[12])
+		var d := (c[5] as Vector3).lerp(c[2], _progress(c, now)) + Vector3(0.0, def.height * size * 0.5, 0.0) - from
+		var t := d.dot(dir)
+		var r := def.radius * 1.2 * size
+		if t >= 0.0 and t < best and d.length_squared() - t * t <= r * r:
+			best = t
+			out = {"type": c[1], "elite": c[12]} if c[12] > 0 else {}
+	return out
 
 
 ## One enemy packet (see EnemyCodec). Packets may arrive late, out of order or not at all.
@@ -209,10 +267,10 @@ func push(b: PackedByteArray, tick: int, now: float) -> void:
 		var old: Variant = cur.get(slot)
 		if old == null:
 			if tick >= _mask_tick:
-				cur[slot] = [r[1], r[2], r[3], r[4], r[5], r[3], r[4], now, 1.0 / 30.0, tick, r[6], 0.0]
+				cur[slot] = [r[1], r[2], r[3], r[4], r[5], r[3], r[4], now, 1.0 / 30.0, tick, r[6], 0.0, r[7]]
 		elif tick > old[9]:
 			if old[0] != r[1]:
-				cur[slot] = [r[1], r[2], r[3], r[4], r[5], r[3], r[4], now, 1.0 / 30.0, tick, r[6], 0.0]
+				cur[slot] = [r[1], r[2], r[3], r[4], r[5], r[3], r[4], now, 1.0 / 30.0, tick, r[6], 0.0, r[7]]
 				continue
 			var a := _progress(old, now)
 			var from: Vector3 = (old[5] as Vector3).lerp(old[2], a)
@@ -226,7 +284,7 @@ func push(b: PackedByteArray, tick: int, now: float) -> void:
 			var climbs: bool = r[2] < _climbs.size() and _climbs[r[2]]
 			var step := moved.length() if climbs else Vector2(moved.x, moved.z).length()
 			var speed := lerpf(old[11], step / elapsed, 1.0 - exp(-elapsed / SPEED_SMOOTHING))
-			cur[slot] = [r[1], r[2], r[3], r[4], r[5], from, from_yaw, now, duration, tick, r[6], speed]
+			cur[slot] = [r[1], r[2], r[3], r[4], r[5], from, from_yaw, now, duration, tick, r[6], speed, r[7]]
 	Perf.end("enemy_decode", t)
 
 
@@ -347,17 +405,21 @@ func _process(delta: float) -> void:
 			frozen = jolt[2]
 			p += jolt[0]
 			basis = (jolt[1] as Basis) * basis
-		basis = basis.scaled(Vector3.ONE * _scales[t])
-		mm.set_instance_transform(n, Transform3D(basis, p + Vector3(0.0, _lifts[t], 0.0)))
+		var size := _elite_scale(c[12])
+		basis = basis.scaled(Vector3.ONE * _scales[t] * size)
+		mm.set_instance_transform(n, Transform3D(basis, p + Vector3(0.0, _lifts[t] * size, 0.0)))
 		var color := _base_colors[t]
 		var fx: Variant = _effects.get(slot)
 		if fx != null and fx[0] == c[0]:
 			# Brighter than the body so the tint reads through the glow, with a slow pulse.
 			color = Effects.defs()[fx[1]].color * (1.8 + 0.6 * sin(now * 12.0 + slot))
 		mm.set_instance_color(n, Color(4.0, 4.0, 4.0) if _flash.has(slot) else color)
+		var data := Color(0.0, 0.0, 0.0, 0.0)
 		if _anims[t]:
-			mm.set_instance_custom_data(n, _animate(slot, c, _anims[t], _scales[t], _defs[t].fly_height > 0.0,
-					0.0 if _paused or frozen else delta))
+			data = _animate(slot, c, _anims[t], _scales[t] * size, _defs[t].fly_height > 0.0,
+					0.0 if _paused or frozen else delta)
+		data.a = c[12]
+		mm.set_instance_custom_data(n, data)
 		counts[t] = n + 1
 	casts.step(0.0 if _paused else delta)
 	_draw_figures(counts)
@@ -385,10 +447,10 @@ func _draw_figures(counts: Array[int]) -> void:
 		var n := counts[t]
 		if n >= mm.instance_count:
 			mm.instance_count = mm.instance_count * 2
-		var basis := Basis(Vector3.UP, figure.yaw).scaled(Vector3.ONE * _scales[t])
+		var basis := Basis(Vector3.UP, figure.yaw).scaled(Vector3.ONE * _scales[t] * _elite_scale(figure.elite))
 		mm.set_instance_transform(n, Transform3D(basis, figure.at))
 		mm.set_instance_color(n, _base_colors[t])
-		mm.set_instance_custom_data(n, Color(f.x, f.y, f.z, 0.0))
+		mm.set_instance_custom_data(n, Color(f.x, f.y, f.z, figure.elite))
 		counts[t] = n + 1
 
 
@@ -503,6 +565,7 @@ func die(slot: int) -> void:
 	figure.slot = slot
 	figure.gen = c[0]
 	figure.corpse = true
+	figure.elite = c[12]
 	casts.casts.erase(slot)
 	casts.figures.append(figure)
 

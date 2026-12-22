@@ -38,6 +38,7 @@ var director: Director
 ## Server: the boss point and the fight (BossFight); enemies' telegraphed attacks.
 var boss_fight: BossFight
 var enemy_attacks: EnemyAttacks
+var barrier_pulse: BarrierPulse
 ## Client: the boss point, the telegraphs and what the HUD shows of the fight.
 var boss_view: BossView
 var enemy_view: EnemyView
@@ -158,6 +159,7 @@ func setup_server(p_seed: int) -> void:
 	director = Director.new(self)
 	replicator = EnemyReplicator.new(self)
 	boss_fight = BossFight.new(self)
+	barrier_pulse = BarrierPulse.new(self)
 	objects.spawn()
 	spectators = Spectators.new(self)
 	Net.peer_left.connect(_on_peer_left)
@@ -248,6 +250,7 @@ func _server_tick(delta: float) -> void:
 			enemies.step(dt)
 			boss_fight.step(dt)
 			enemy_attacks.step(dt)
+			barrier_pulse.step(dt)
 			Perf.end("enemies", t)
 			t = Perf.begin()
 			lag_comp.record(tick)
@@ -615,9 +618,10 @@ func on_killed(attacker: Dictionary, target: Dictionary, ctx: Dictionary) -> voi
 		var at := enemies.center_of(target.id)
 		counters.kills += 1
 		var was_boss := boss_fight.is_boss(target.id)
-		_share_gold(def.gold * difficulty)
+		var elite := enemies.elite_of(target.id)
+		_share_gold(def.gold * difficulty * (elite.gold_mult if elite else 1.0))
 		Hooks.emit("enemy.killed", {"world": self, "attacker": attacker, "enemy": target.id,
-			"def_id": def.id, "tags": ctx.get("tags", {}), "position": at})
+			"def_id": def.id, "tags": ctx.get("tags", {}), "position": at, "elite": elite.id if elite else ""})
 		enemies.kill(target.id)
 		push_event(["kill", at, def.id])
 		if was_boss:
@@ -836,6 +840,7 @@ func _reset_run() -> void:
 	stats.clear()
 	run_summary = {}
 	director.credits = 0.0
+	barrier_pulse.clear()
 	boss_fight.reset()
 	objects.spawn()
 	pickups.clear()

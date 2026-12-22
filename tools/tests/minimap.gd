@@ -32,7 +32,7 @@ func _ready() -> void:
 	for i in 40:
 		# A horde in one place, and one enemy alone.
 		var at := Vector3(30.0 + i % 6, 0.0, 5.0 + i / 6) if i < 39 else Vector3(-20.0, 0.0, 5.0)
-		_world.enemy_view.cur[i] = [0, 0, at, 0.0, 1.0, at, 0.0, 0.0, 1.0, 0, 0, 0.0]
+		_world.enemy_view.cur[i] = [0, 0, at, 0.0, 1.0, at, 0.0, 0.0, 1.0, 0, 0, 0.0, 0]
 	_world.hud = Hud.new()
 	_world.add_child(_world.hud)
 	_world.hud.world = _world

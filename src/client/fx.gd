@@ -62,7 +62,8 @@ static func burst(parent: Node3D, pos: Vector3, kind: String) -> void:
 	sphere.radius = 0.35
 	sphere.height = 0.7
 	mi.mesh = sphere
-	mi.material_override = Palette.glow(Color(0.5, 0.7, 1.0) if kind == "shock" else Palette.PLAYER_NEON, 4.0)
+	mi.material_override = Palette.glow(Color(0.5, 0.7, 1.0) if kind == "shock" else \
+		Color(0.25, 0.55, 1.0) if kind == "shield" else Palette.PLAYER_NEON, 4.0)
 	parent.add_child(mi)
 	mi.position = pos
 	var tw := mi.create_tween()

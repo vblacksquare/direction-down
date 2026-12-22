@@ -25,6 +25,7 @@ class Figure:
 	var slot := -1  # an arrival: the enemy it becomes. A corpse: the enemy it was
 	var gen := -1
 	var corpse := false
+	var elite := 0  # EliteDef.table() index + 1
 
 
 var casts: Dictionary = {}  # slot -> Cast

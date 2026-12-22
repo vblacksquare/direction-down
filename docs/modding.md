@@ -112,6 +112,7 @@ never checked. Private repositories are not supported.
 | `api.item({...})` | Item: `id`, `rarity`, `stats` (value per copy), `values` (numbers of its behaviour), `enemy_allowed`, `chest_allowed`, `droppable` (see Passing items), `ability` (id of the ability it grants), `enemy_attacks` (attacks an enemy carrying it uses, see Bosses), `hidden`, `innate` (see Movement) |
 | `api.enemy({...})` | Enemy: `id`, `health`, `speed`, `damage`, `attack_range`, `attack_cooldown`, `radius`, `height`, `cost`, `gold`, `min_difficulty`, `weight`, `color`, `control_resist`, `model` (.glb; an animated one times the attack, see `tools/blender/ANIMATION.md`); ranged: `projectile`, `preferred_range`, `spread` (degrees); flying: `fly_height`; climbing walls of any height and over other enemies (a pressing horde piles up, riders move with what they stand on): `climbs`; leaping onto ledges and onto enemies in the way, then running over their backs: `jump_height` (metres); sounds: `attack_sound`, `death_sound`; a boss: `boss`, see Bosses |
 | `api.enemy_attack({...})` | Telegraphed attack of an enemy, see Bosses |
+| `api.elite({...})` | Elite modifier, see [Elites](#elites) |
 | `api.projectile({...})` | Projectile, see below |
 | `api.effect({...})` | Status effect, see below |
 | `api.ability({...})` | Active ability, see below |
@@ -560,6 +561,42 @@ a character starts with and items with `"droppable": false` stay with their owne
 drop. A taken item fires `item.taken`, not `item.picked`, brings no health and no ready ability charges, so
 handlers of `item.picked` can't be fed by passing one item back and forth. At most 48 items lie around.
 
+## Elites
+
+An elite is an ordinary enemy body with a modifier: items of its own, more health and reward, a colour. What it
+*does* is all in the items, so anything an item can do can make an elite. `mods/core/elites.gd` is the example:
+"fiery" (its attacks set alight), "shielded" (a barrier every 8 s) and "fast".
+
+```gdscript
+# An item only elites carry: not in chests, not in the director's ordinary roll.
+api.item({"id": "thorn_hide", "rarity": "yellow", "chest_allowed": false, "enemy_allowed": false,
+	"stats": {"armor": 30.0}})
+api.elite({"id": "armored", "items": {"thorn_hide": 1}, "color": Color(0.7, 0.45, 1.0),
+	"cost_mult": 2.5, "weight": 1.0, "min_difficulty": 2.0, "health_mult": 2.0, "gold_mult": 2.5,
+	"control_resist": 30.0, "scale": 1.2})
+# lang/ru.json: "ELITE_ARMORED_NAME": "Панцирник"
+```
+
+| Key | Meaning |
+| --- | --- |
+| `items` | item id → copies, on top of what the director rolls for the enemy |
+| `color` | Outline, glow and name. Keep away from bright red, which means danger |
+| `cost_mult` | The director pays the enemy's `cost` times this |
+| `weight`, `min_difficulty` | Which elite is picked, and from what difficulty (`weight` 0: never by the director) |
+| `health_mult`, `gold_mult` | Health and the gold it pays |
+| `control_resist` | Added to the enemy's, percent |
+| `scale` | How much bigger it is drawn; hits and movement are unchanged |
+
+The director makes a share of its enemies elite, from none at difficulty 1 by 10% a point up to 30%, and saves
+up for the price. `director.spawn` sees the choice (`elite`) and may change it. Bosses are never elite.
+`world.enemies.spawn(id, position, items, hp_mult, elite_id)` places one by hand, and `--test-elite=fiery` makes
+every enemy that elite. Players see the colour, the size and, aiming at one, its name; the end screen names it
+and its items. A mod with elites has to be `both` (the client draws them), and there is room for 31.
+
+The stat `barrier_pulse_pct` (share of maximum health as a barrier, 4 s every 8 s) works for any body.
+Give `"enemy_allowed": false` to an item that does nothing for an enemy (an extra jump, mana, sliding, an
+ability to press), or the director hands it out to no effect.
+
 ## Bosses and finales
 
 In the middle of the level's target site stands the boss point. A player next to it presses "interact", the boss
@@ -640,8 +677,8 @@ players by `difficulty.compute`, the director or boss health.
 | `server.settings` | `max_players, friendly_fire, max_enemies` (all mutable): at the server's start and after every change by the host |
 | `damage.before` | `world, attacker, target, amount, type ("physical"/"magical"/"pure"), proc, tags, crits, cancel` |
 | `damage.after` | same, plus `killed`, `evaded`, `absorbed` (taken by barriers); `amount` is final, barriers' part included |
-| `enemy.spawned` | `world, enemy (slot), def_id, items` |
-| `enemy.killed` | `world, attacker, enemy, def_id, tags, position` |
+| `enemy.spawned` | `world, enemy (slot), def_id, items, elite` (id, empty for an ordinary one) |
+| `enemy.killed` | `world, attacker, enemy, def_id, tags, position, elite` (id or empty) |
 | `player.died` | `world, player, attacker` |
 | `player.revived` | `world, player, by` (the reviver, may be `none`) |
 | `player.spectating` | `world, player, reason` ("died", "joined": too late into the run, "rejoined": came back dead): the player starts to watch; not emitted when the death ends the run |
@@ -650,7 +687,7 @@ players by `difficulty.compute`, the director or boss health.
 | `stats.compute` | `stats` (mutable), `base`, `items` |
 | `difficulty.compute` | `world, time, players, value` |
 | `director.rate` | `world, rate` |
-| `director.spawn` | `world, enemy, position, items, hp_mult, cancel` |
+| `director.spawn` | `world, enemy, elite, position, items, hp_mult, cancel`: `elite` is the chosen EliteDef id (empty: ordinary); change it to change the choice (the price is already paid), its items and health come on top of `items` and `hp_mult` |
 | `chest.roll` | `world, tier, rarities` (weights), `item` (set to force) |
 | `object.spawn` | `world, def_id, position, cancel`: a map object is about to be placed; change `def_id` or `position` |
 | `object.use` | `world, player, id, def_id, position, cost, gold, rarities, cancel`: a player uses a map object; `cost`, `gold` and `rarities` are mutable |
