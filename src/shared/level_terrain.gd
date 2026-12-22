@@ -21,6 +21,8 @@ const CRATER_TRIES := 40
 const CRATER_REACH := 1.6
 const CRATER_GAP := 3.0
 const NO_RIVER := 1.0e9
+## Cell of the coarse masks (metres) that keep rivers off things and off each other.
+const MASK_CELL := 4.0
 
 
 ## Fills layout.terrain, water, boxes, craters and the river from layout.placements.
@@ -158,9 +160,9 @@ static func _flatten(layout: LevelGenerator.Layout, terrain: PackedFloat32Array,
 
 # --- River -------------------------------------------------------------------------------
 
-## A meandering channel across the world from one side to the other, in the macro valleys, away from the
-## spawn, the target, ponds and pieces with props. The ground in its corridor follows the macro relief only
-## (no hills), dips into a wading bed, and rises in smooth banks.
+## Meandering channels across the world from one side to the other (`river_count` of them, side by side), in the
+## macro valleys, away from the spawn, the target, ponds and pieces with props. The ground in a corridor follows
+## the macro relief only (no hills), dips into a wading bed, and rises in smooth banks.
 static func _river(layout: LevelGenerator.Layout, rules: Dictionary, run_seed: int, terrain: PackedFloat32Array,
 		macro: PackedFloat32Array, water: PackedFloat32Array, rd: PackedFloat32Array, rhw: PackedFloat32Array,
 		ry: PackedFloat32Array, ponds: Array[Rect2], structures: Array[Rect2]) -> void:
@@ -168,26 +170,35 @@ static func _river(layout: LevelGenerator.Layout, rules: Dictionary, run_seed: i
 	rng.seed = run_seed ^ 0x52495645
 	var half := layout.outer_half()
 	var count := int(2.0 * half / RIVER_STEP) + 1
-	var best := _river_candidates(layout, rng, count, half, ponds, structures)
-	if best.is_empty():
-		return
-	var width_seed := rng.randi() & 0xFFFF
-	var hw := PackedFloat32Array()
-	hw.resize(count)
-	var low := PackedFloat32Array()
-	low.resize(count)
-	for k in count:
-		hw[k] = float(rules.river_half_width) * (0.8 + 0.6 * LevelNoise.fbm(k * RIVER_STEP, 5.0, 70.0, 2, width_seed))
-		low[k] = layout.macro_offset(best[k].x, best[k].y)
-	# The surface sits a bit under the lowest ground near each point, smoothed so it flows.
-	var surface := _smooth(_window_min(low, 6), 6)
-	for k in count:
-		surface[k] -= 0.5
-	layout.river_points = best
-	layout.river_half = hw
-	layout.river_y = surface
 	var bank := float(rules.river_bank)
-	_rasterize_river(layout, rd, rhw, ry, bank)
+	var taken := PackedByteArray()
+	taken.resize(_mask_side(half) * _mask_side(half))
+	taken.fill(0)
+	for river_no in maxi(int(rules.river_count), 1):
+		var best := _river_candidates(layout, rng, count, half, ponds, structures, taken, river_no)
+		if best.is_empty():
+			break
+		var width_seed := rng.randi() & 0xFFFF
+		var hw := PackedFloat32Array()
+		hw.resize(count)
+		var low := PackedFloat32Array()
+		low.resize(count)
+		for k in count:
+			hw[k] = float(rules.river_half_width) * (0.8 + 0.6 * LevelNoise.fbm(k * RIVER_STEP, 5.0, 70.0, 2, width_seed))
+			low[k] = layout.macro_offset(best[k].x, best[k].y)
+		# The surface sits a bit under the lowest ground near each point, smoothed so it flows.
+		var surface := _smooth(_window_min(low, 6), 6)
+		for k in count:
+			surface[k] -= 0.5
+		layout.rivers.append({"points": best, "half": hw, "y": surface})
+		if river_no == 0:
+			layout.river_points = best
+			layout.river_half = hw
+			layout.river_y = surface
+		_rasterize_river(layout, best, hw, surface, rd, rhw, ry, bank)
+		_mark_taken(taken, best, half, float(rules.river_spacing))
+	if layout.rivers.is_empty():
+		return
 	var n := layout.samples()
 	var depth := float(rules.river_depth)
 	for k in n * n:
@@ -211,19 +222,19 @@ static func _river(layout: LevelGenerator.Layout, rules: Dictionary, run_seed: i
 
 
 ## Distance to the river's centre line, half width and surface height at every sample near it.
-static func _rasterize_river(layout: LevelGenerator.Layout, rd: PackedFloat32Array, rhw: PackedFloat32Array,
-		ry: PackedFloat32Array, bank: float) -> void:
+static func _rasterize_river(layout: LevelGenerator.Layout, pts: PackedVector2Array, halves: PackedFloat32Array,
+		surface: PackedFloat32Array, rd: PackedFloat32Array, rhw: PackedFloat32Array, ry: PackedFloat32Array,
+		bank: float) -> void:
 	var n := layout.samples()
 	var half := layout.outer_half()
-	var pts := layout.river_points
 	for k in pts.size() - 1:
 		var ax := pts[k].x
 		var az := pts[k].y
 		var abx := pts[k + 1].x - ax
 		var abz := pts[k + 1].y - az
 		var len2 := abx * abx + abz * abz
-		var hw0 := layout.river_half[k]
-		var hw1 := layout.river_half[k + 1]
+		var hw0 := halves[k]
+		var hw1 := halves[k + 1]
 		var reach := maxf(hw0, hw1) + bank + RIVER_FADE + 1.0
 		var i0 := maxi(floori(minf(ax, ax + abx) - reach + half), 0)
 		var i1 := mini(ceili(maxf(ax, ax + abx) + reach + half), n - 1)
@@ -241,28 +252,72 @@ static func _rasterize_river(layout: LevelGenerator.Layout, rd: PackedFloat32Arr
 				if d < rd[idx]:
 					rd[idx] = d
 					rhw[idx] = hw0 + (hw1 - hw0) * t
-					ry[idx] = layout.river_y[k] + (layout.river_y[k + 1] - layout.river_y[k]) * t
+					ry[idx] = surface[k] + (surface[k + 1] - surface[k]) * t
+
+
+## Side (cells) of the coarse masks used to keep rivers off things and off each other.
+static func _mask_side(half: float) -> int:
+	return int(ceil(2.0 * half / MASK_CELL)) + 1
+
+
+## Marks the mask cells within `spacing` metres of a river line.
+static func _mark_taken(taken: PackedByteArray, pts: PackedVector2Array, half: float, spacing: float) -> void:
+	var side := _mask_side(half)
+	var r := int(ceil(spacing / MASK_CELL))
+	for k in range(0, pts.size(), 2):
+		var ci := roundi((pts[k].x + half) / MASK_CELL)
+		var cj := roundi((pts[k].y + half) / MASK_CELL)
+		for dj in range(-r, r + 1):
+			for di in range(-r, r + 1):
+				if di * di + dj * dj > r * r:
+					continue
+				var i := ci + di
+				var j := cj + dj
+				if i >= 0 and j >= 0 and i < side and j < side:
+					taken[j * side + i] = 1
+
+
+## Marks the mask cells a rectangle covers.
+static func _mark_rect(mask: PackedByteArray, rect: Rect2, half: float) -> void:
+	var side := _mask_side(half)
+	var i0 := maxi(floori((rect.position.x + half) / MASK_CELL), 0)
+	var i1 := mini(ceili((rect.end.x + half) / MASK_CELL), side - 1)
+	var j0 := maxi(floori((rect.position.y + half) / MASK_CELL), 0)
+	var j1 := mini(ceili((rect.end.y + half) / MASK_CELL), side - 1)
+	for j in range(j0, j1 + 1):
+		for i in range(i0, i1 + 1):
+			mask[j * side + i] = 1
 
 
 ## The best of RIVER_TRIES random meandering lines from one side of the world to the other: the lowest ground
-## (the macro valleys) among those that keep off the spawn, the target, ponds and structures. Without such a
+## (the macro valleys) among those that keep off the spawn, the target, ponds and structures (and `taken`, the
+## neighbourhood of the rivers already laid, which also fixes the direction of the next ones). Without such a
 ## line it may come close to the ponds (a pond is never crossed), the structures and the spawn never.
 static func _river_candidates(layout: LevelGenerator.Layout, rng: RandomNumberGenerator, count: int, half: float,
-		ponds: Array[Rect2], structures: Array[Rect2]) -> PackedVector2Array:
-	var hard: Array[Rect2] = [layout.spawn_rect.grow(RIVER_KEEP_OFF), layout.target_rect.grow(RIVER_KEEP_OFF)]
+		ponds: Array[Rect2], structures: Array[Rect2], taken: PackedByteArray, river_no: int) -> PackedVector2Array:
+	var side := _mask_side(half)
+	var scale := maxf(layout.map_half() / 105.0, 1.0)
+	var axis := -1
+	if river_no > 0 and not layout.river_points.is_empty():
+		var first := layout.river_points
+		axis = 0 if absf(first[first.size() - 1].y - first[0].y) > absf(first[first.size() - 1].x - first[0].x) else 1
 	for pass_no in 2:
-		var forbidden: Array[Rect2] = hard.duplicate()
+		var forbidden := taken.duplicate()
+		for r in [layout.spawn_rect.grow(RIVER_KEEP_OFF), layout.target_rect.grow(RIVER_KEEP_OFF)]:
+			_mark_rect(forbidden, r, half)
 		for r in structures:
-			forbidden.append(r.grow(RIVER_KEEP_OFF * 0.4))
+			_mark_rect(forbidden, r.grow(RIVER_KEEP_OFF * 0.4), half)
 		for r in ponds:
-			forbidden.append(r.grow(RIVER_KEEP_OFF * 0.4 if pass_no == 0 else 1.0))
+			_mark_rect(forbidden, r.grow(RIVER_KEEP_OFF * 0.4 if pass_no == 0 else 1.0), half)
 		var best := PackedVector2Array()
 		var best_score := INF
-		for attempt in RIVER_TRIES:
+		for attempt in RIVER_TRIES * (1 if river_no == 0 else 4):
 			var along_z := rng.randi() % 2 == 0
+			if axis >= 0:
+				along_z = axis == 0
 			var p0 := rng.randf_range(-0.8, 0.8) * layout.map_half()
-			var amp := rng.randf_range(20.0, 40.0)
-			var slant := rng.randf_range(-30.0, 30.0)
+			var amp := rng.randf_range(20.0, 40.0) * scale
+			var slant := rng.randf_range(-30.0, 30.0) * scale
 			var s := rng.randi() & 0xFFFF
 			var pts := PackedVector2Array()
 			pts.resize(count)
@@ -270,15 +325,14 @@ static func _river_candidates(layout: LevelGenerator.Layout, rng: RandomNumberGe
 			var score := 0.0
 			for k in count:
 				var t := -half + k * RIVER_STEP
-				var off := clampf(p0 + (LevelNoise.fbm(t, 0.0, 130.0, 2, s) - 0.5) * 3.0 * amp + t / half * slant,
+				var off := clampf(p0 + (LevelNoise.fbm(t, 0.0, 130.0 * sqrt(scale), 2, s) - 0.5) * 3.0 * amp + t / half * slant,
 					-half * 0.85, half * 0.85)
 				var p := Vector2(off, t) if along_z else Vector2(t, off)
 				pts[k] = p
-				for r in forbidden:
-					if r.has_point(p):
-						ok = false
-						break
-				if not ok:
+				var ci := roundi((p.x + half) / MASK_CELL)
+				var cj := roundi((p.y + half) / MASK_CELL)
+				if forbidden[clampi(cj, 0, side - 1) * side + clampi(ci, 0, side - 1)] != 0:
+					ok = false
 					break
 				score += layout.macro_offset(p.x, p.y)
 			if ok and score < best_score:

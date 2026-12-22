@@ -1,23 +1,47 @@
 shader_type spatial;
 render_mode blend_mix, depth_draw_never, cull_back, diffuse_lambert, specular_schlick_ggx;
-// The water of the level: shallow, transparent, a little shimmering. One material for every pond and the river.
-// Colour turns from clear teal in the shallows to deep blue; waves bend the normal (cheap sines, no textures);
-// the edge is foamed where the water meets the ground (from the depth buffer); slope toward the eye adds reflection.
+// The water of the level: one material for every pond and the river. A murky, bleak surface:
+//  * waves: two scrolling normal maps (broad swell and fine ripples) or, without textures, sine waves; on a
+//    river they run with the current (vertex colour: flow direction and speed), blended between two phases so
+//    the scroll never stretches the texture;
+//  * refraction: the bed is read from the screen, bent by the waves (not where something in front of the water
+//    would be picked up), and tinted by how much water the view ray crosses (absorption per colour channel);
+//  * the sky shows in it as a fresnel reflection, a dark mirror at a low angle;
+//  * foam on the shore (from the depth buffer) and on fast water, from a foam mask or stripes.
 
-uniform vec3 shallow_color : source_color = vec3(0.13, 0.19, 0.17);
-uniform vec3 deep_color : source_color = vec3(0.025, 0.045, 0.06);
+uniform vec3 shallow_color : source_color = vec3(0.11, 0.16, 0.15);
+uniform vec3 deep_color : source_color = vec3(0.02, 0.035, 0.05);
 uniform vec3 sky_color : source_color = vec3(0.45, 0.52, 0.6);
-uniform float clarity = 0.9;
+uniform vec3 foam_color : source_color = vec3(0.55, 0.6, 0.62);
+// Absorption per metre of water for red, green, blue: the red goes first, the water turns murky green-grey.
+uniform vec3 absorb = vec3(0.7, 0.32, 0.22);
 uniform float wave_strength = 0.35;
-uniform float foam_width = 0.45;
+uniform float refract_strength = 0.04;
+uniform float foam_width = 0.55;
+// How fast the current runs on a river (m/s) and the slow drift of still water (m/s).
+uniform float river_speed = 1.3;
+uniform vec2 drift = vec2(0.12, 0.07);
+uniform bool use_maps = false;
+uniform bool use_foam_map = false;
+uniform float tile_large = 24.0;
+uniform float tile_small = 5.0;
+uniform float tile_foam = 6.0;
+uniform float flip_green = -1.0;
+uniform sampler2D tex_normal_large : filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D tex_normal_small : filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D tex_foam : filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D screen_tex : hint_screen_texture, repeat_disable, filter_linear_mipmap;
 uniform sampler2D depth_tex : hint_depth_texture, repeat_disable, filter_nearest;
 
 varying vec3 world_pos;
+varying vec3 flow_info;
 
 void vertex() {
 	world_pos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	flow_info = COLOR.rgb;
 }
 
+// Cheap sine waves for water without textures.
 vec3 wave_normal(vec2 p, float t) {
 	vec2 g = vec2(0.0);
 	g += vec2(cos(p.x * 0.9 + t * 1.3), cos(p.y * 0.7 - t * 1.1)) * 0.5;
@@ -26,30 +50,82 @@ vec3 wave_normal(vec2 p, float t) {
 	return normalize(vec3(-g.x * wave_strength, 1.0, -g.y * wave_strength));
 }
 
+// Scrolling normal maps on the current, two phases a half cycle apart cross-faded (one function per map:
+// samplers are not passed around).
+vec2 flowing_large(vec2 p, vec2 vel, float cycle) {
+	float t = TIME / cycle;
+	float p0 = fract(t);
+	float p1 = fract(t + 0.5);
+	float w0 = 1.0 - abs(2.0 * p0 - 1.0);
+	float w1 = 1.0 - abs(2.0 * p1 - 1.0);
+	vec2 n0 = texture(tex_normal_large, (p - vel * cycle * p0) / tile_large).rg * 2.0 - 1.0;
+	vec2 n1 = texture(tex_normal_large, (p - vel * cycle * p1) / tile_large + vec2(0.31, 0.57)).rg * 2.0 - 1.0;
+	return n0 * w0 + n1 * w1;
+}
+
+vec2 flowing_small(vec2 p, vec2 vel, float cycle) {
+	float t = TIME / cycle;
+	float p0 = fract(t);
+	float p1 = fract(t + 0.5);
+	float w0 = 1.0 - abs(2.0 * p0 - 1.0);
+	float w1 = 1.0 - abs(2.0 * p1 - 1.0);
+	vec2 n0 = texture(tex_normal_small, (p - vel * cycle * p0) / tile_small).rg * 2.0 - 1.0;
+	vec2 n1 = texture(tex_normal_small, (p - vel * cycle * p1) / tile_small + vec2(0.31, 0.57)).rg * 2.0 - 1.0;
+	return n0 * w0 + n1 * w1;
+}
+
 void fragment() {
-	vec3 wn = wave_normal(world_pos.xz, TIME);
-	// The normal is wanted in view space.
+	vec2 flow = flow_info.rg * 2.0 - 1.0;
+	float speed = flow_info.b;
+	vec2 vel = flow * river_speed * speed + drift;
+
+	vec3 wn;
+	if (use_maps) {
+		vec2 tl = flowing_large(world_pos.xz, vel * 0.6, 7.0);
+		vec2 ts = flowing_small(world_pos.xz, vel, 3.0);
+		vec2 t = tl * 0.7 + ts * 1.0;
+		wn = normalize(vec3(t.x * wave_strength * 1.6, 1.0, flip_green * t.y * wave_strength * 1.6));
+	} else {
+		wn = wave_normal(world_pos.xz - vel * TIME, TIME);
+	}
 	NORMAL = normalize((VIEW_MATRIX * vec4(wn, 0.0)).xyz);
 
 	float depth = texture(depth_tex, SCREEN_UV).r;
-	vec3 ndc = vec3(SCREEN_UV * 2.0 - 1.0, depth);
-	vec4 view_pos = INV_PROJECTION_MATRIX * vec4(ndc, 1.0);
+	vec4 view_pos = INV_PROJECTION_MATRIX * vec4(SCREEN_UV * 2.0 - 1.0, depth, 1.0);
 	view_pos.xyz /= view_pos.w;
 	float thickness = max(-view_pos.z + VERTEX.z, 0.0);
 
-	float k = 1.0 - exp(-thickness * clarity);
-	vec3 col = mix(shallow_color, deep_color, k);
-	float foam = 1.0 - smoothstep(0.0, foam_width, thickness);
-	float stripes = 0.6 + 0.4 * sin(world_pos.x * 5.0 + world_pos.z * 4.0 + TIME * 2.0 + thickness * 14.0);
-	foam *= stripes;
-	col = mix(col, vec3(0.55, 0.6, 0.62), clamp(foam * 0.6, 0.0, 1.0));
+	// Refraction: bend where the bed is read, but never to something standing in front of the water.
+	vec2 ruv = SCREEN_UV + NORMAL.xy * refract_strength * clamp(thickness * 0.6, 0.0, 1.0);
+	ruv = clamp(ruv, vec2(0.002), vec2(0.998));
+	float depth2 = texture(depth_tex, ruv).r;
+	vec4 view_pos2 = INV_PROJECTION_MATRIX * vec4(ruv * 2.0 - 1.0, depth2, 1.0);
+	view_pos2.xyz /= view_pos2.w;
+	if (view_pos2.z > VERTEX.z) {
+		ruv = SCREEN_UV;
+	}
+	vec3 scene = textureLod(screen_tex, ruv, 0.0).rgb;
+	vec3 body = mix(shallow_color, deep_color, 1.0 - exp(-thickness * 0.7));
+	vec3 trans = exp(-absorb * thickness);
+	vec3 under = mix(body, scene, trans);
+
+	// Foam at the shore, and a little on fast water.
+	float edge = 1.0 - smoothstep(0.0, foam_width, thickness);
+	float mask;
+	if (use_foam_map) {
+		float f0 = texture(tex_foam, (world_pos.xz - vel * 0.8) / tile_foam).r;
+		float f1 = texture(tex_foam, (world_pos.xz * 1.7 - vel * 1.3) / tile_foam + vec2(0.4, 0.2)).r;
+		mask = smoothstep(0.3, 0.75, f0 * f1 * 1.8);
+	} else {
+		mask = 0.6 + 0.4 * sin(world_pos.x * 5.0 + world_pos.z * 4.0 + TIME * 2.0 + thickness * 14.0);
+	}
+	float foam = clamp(edge * (0.35 + 0.8 * mask) + speed * 0.25 * mask, 0.0, 1.0);
 
 	float fresnel = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 3.0);
-	ALBEDO = col;
-	ALPHA = clamp(mix(0.62, 0.96, k) + fresnel * 0.2 + foam * 0.3, 0.0, 1.0);
-	ROUGHNESS = 0.04;
+	ALBEDO = foam_color * foam;
+	EMISSION = under * (1.0 - foam) * (1.0 - fresnel * 0.5) + sky_color * fresnel * 0.4;
+	ALPHA = clamp(max(smoothstep(0.0, 0.15, thickness), foam), 0.0, 1.0);
+	ROUGHNESS = mix(0.04, 0.5, foam);
 	METALLIC = 0.0;
-	SPECULAR = 1.0;
-	// A dark mirror: the sky shows in it at a low angle.
-	EMISSION = sky_color * fresnel * 0.4;
+	SPECULAR = 0.6;
 }

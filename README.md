@@ -46,7 +46,7 @@ godot --headless --path . -- --connect=127.0.0.1:27015 --bot --perf --sim-lag=10
 Benchmark: `--perf` prints timings every 5 s (server: enemy update, enemy bytes and real ENet traffic per client; client: FPS, enemy decode/render, prediction error);
 `--bench-enemies=N` keeps exactly N enemies alive; `--invulnerable` keeps players alive;
 `--revive-after=SEC` brings dead players back while someone else is still alive.
-`--test-items=id:count,id` gives every joining player these items; `--test-effects` applies each status effect
+`--test-items=id:count,id` gives every joining player these items; `--no-cooldowns` and `--infinite-mana` (server and client both) drop ability cooldowns (weapon attacks and held abilities keep their rate of fire) and mana costs; `--test-effects` applies each status effect
 in turn to players and nearby enemies (`--test-effects=all` also keeps every enemy burning and slowed);
 `--test-barrier=AMOUNT[:physical|magical|any]` gives players (on joining) and enemies (on spawning) a
 barrier for a minute.

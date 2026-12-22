@@ -7,6 +7,13 @@ class_name Abilities
 ## Most activations accepted from one input frame.
 const MAX_PER_FRAME := 8
 
+## Test switches, on the server and on the client alike so prediction agrees.
+## --no-cooldowns: abilities never use up a charge, except weapon attacks and held abilities, whose cooldown
+## is their rate of fire (the swing's length, the time between bolts).
+static var no_cooldowns := false
+## --infinite-mana: abilities cost no mana.
+static var infinite_mana := false
+
 
 static func table() -> Array[AbilityDef]:
 	var out: Array[AbilityDef] = []
@@ -77,12 +84,14 @@ static func activate(p: Player, frame: Array) -> Array[String]:
 		if not p.ability_state.has(def.id):
 			continue
 		var s: Array = p.ability_state[def.id]
-		if s[0] < 1 or p.mana < def.mana_cost:
+		if s[0] < 1 or (p.mana < def.mana_cost and not infinite_mana):
 			continue
-		s[0] -= 1
-		if s[1] <= 0.0:
-			s[1] = def.cooldown
-		p.mana -= def.mana_cost
+		if not (no_cooldowns and not def.attack and not def.hold):
+			s[0] -= 1
+			if s[1] <= 0.0:
+				s[1] = def.cooldown
+		if not infinite_mana:
+			p.mana -= def.mana_cost
 		if def.predict.is_valid():
 			def.predict.call(p.motor, frame, p.stats, int(have.get(def.id, 1)))
 		used.append(def.id)

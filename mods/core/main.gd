@@ -127,6 +127,7 @@ func _register_sounds() -> void:
 func _register_level() -> void:
 	api.level_scatter(LEVEL_DIR + "/scatter")
 	api.level_vista(LEVEL_DIR + "/vista")
+	api.level_textures(LEVEL_DIR + "/textures")
 	if api.level_blocks(LEVEL_DIR) == 0:
 		api.log("no pieces in %s, using the built-in ones" % LEVEL_DIR)
 		for def in LevelBuiltinPieces.all():
@@ -278,7 +279,8 @@ func _register_projectiles() -> void:
 ## Fauna of the worlds. Each model's animation times its attack (the bite, the throw, the spit), see
 ## tools/blender/ANIMATION.md.
 func _register_enemies() -> void:
-	# Melee pack hunter. Climbs: walks up walls of any height, so a platform is no refuge from it.
+	# Melee pack hunter. Climbs: walks up walls of any height, so a platform is no refuge from it, and
+	# scrambles over the pack (and up golems) when the way is jammed, so a horde piles up on its prey.
 	api.enemy({
 		"id": "spider",
 		"health": 40.0,
