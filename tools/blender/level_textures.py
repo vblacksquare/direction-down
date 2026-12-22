@@ -484,83 +484,54 @@ def afbm(rows, cols, octaves, seed, gain=0.5):
     return total / norm
 
 
+def facets(cells, seed, tilt=1.0):
+    """Broken stone: every cell of a Worley diagram is a plane of its own height and slope. Returns the height
+    (0..1), how close the nearest edge is (1 on it) and a random value per plane."""
+    rng = np.random.RandomState(seed)
+    pts = rng.uniform(0.0, 1.0, (cells, cells, 2))
+    ids = rng.uniform(0.0, 1.0, (cells, cells))
+    slope = rng.uniform(-1.0, 1.0, (cells, cells, 2)) * tilt
+    u = np.arange(N) / N * cells
+    X, Y = np.meshgrid(u, u)
+    X = X + 0.22 * fbm(cells, 3, seed + 1)
+    Y = Y + 0.22 * fbm(cells, 3, seed + 2)
+    ci, cj = np.floor(X).astype(int), np.floor(Y).astype(int)
+    f1, f2 = np.full((N, N), 1e9), np.full((N, N), 1e9)
+    height, nid = np.zeros((N, N)), np.zeros((N, N))
+    for dj in (-1, 0, 1):
+        for di in (-1, 0, 1):
+            ii, jj = (ci + di) % cells, (cj + dj) % cells
+            dx, dy = X - (ci + di + pts[jj, ii, 0]), Y - (cj + dj + pts[jj, ii, 1])
+            d = np.hypot(dx, dy)
+            closer = d < f1
+            f2 = np.where(closer, f1, np.minimum(f2, d))
+            height = np.where(closer, ids[jj, ii] + dx * slope[jj, ii, 0] + dy * slope[jj, ii, 1], height)
+            nid = np.where(closer, ids[jj, ii], nid)
+            f1 = np.where(closer, d, f1)
+    return unit(height), 1.0 - smoothstep(0.0, 0.09, f2 - f1), nid
+
+
 def set_rock():
-    """Weathered bedded cliff stone. Beds run along the image's X axis (horizontal stripes) with uneven
-    thickness that pinches and swells, ragged bedding crevices, fractures that follow the bedding and others that
-    wander across it, a few vertical joints, and dirt, moss and lichen gathered in the crevices. There are no
-    cells, and the colour drifts broadly, so 8 m tiles do not repeat at a glance."""
-    u = np.arange(N)[None, :] / N
-    v = np.arange(N)[:, None] / N
-    K = 14  # beds per tile on average
-    vw = (v + 0.018 * np.sin(2 * math.pi * (2 * v) + 1.0) + 0.011 * np.sin(2 * math.pi * (5 * v) + 2.0)
-          + 0.006 * np.sin(2 * math.pi * (13 * v) + 0.5))
-    warp = 0.5 * fbm(2, 3, 601) + 0.35 * afbm(7, 2, 3, 602) + 0.12 * fbm(12, 3, 616)
-    phase = K * vw + warp + 0.07 * afbm(60, 9, 3, 617)  # the last term makes the bed edges ragged
-    band = np.floor(phase)
-    frac = phase - band
-    bi = band.astype(int) % K
-    rng = np.random.RandomState(603)
-    tone_b = rng.uniform(0.0, 1.0, K)[bi]
-    warm_b = (rng.uniform(0.0, 1.0, K) > 0.7).astype(float)[bi]
-    prot_b = rng.uniform(0.0, 1.0, K)[bi]
-    strength_b = rng.uniform(0.4, 1.0, K)[bi]
-
-    # bedding crevices: shallow, ragged and mostly broken up, only some beds have a deep one
-    breaks = smoothstep(0.3, 0.6, 0.5 + 0.5 * afbm(40, 4, 3, 604))
-    width = 0.025 + 0.05 * (0.5 + 0.5 * afbm(30, 4, 2, 605))
-    bed_crev = (1.0 - smoothstep(0.0, width, frac)) * (0.2 + 0.8 * breaks) * strength_b
-    # fractures parallel to the bedding but wandering off it, and sparse
-    wobble = afbm(50, 4, 3, 606)
-    crack_line = 1.0 - smoothstep(0.0, 0.05, np.abs(np.sin(math.pi * (phase * 2.0 + 1.6 * wobble))))
-    crack_here = smoothstep(0.64, 0.82, 0.5 + 0.5 * afbm(24, 3, 3, 607))
-    wander = crack_line * crack_here
-    # irregular fissures that cut across the bedding in any direction
-    fiss_n = np.abs(fbm(16, 4, 618))
-    fissure = smoothstep(0.985, 0.998, 1.0 - fiss_n) * smoothstep(0.3, 0.6, 0.5 + 0.5 * fbm(6, 3, 619))
-    # a few short vertical joints
-    ux = u + 0.010 * fbm(16, 3, 608) + 0.02 * (frac - 0.5) * (rng.uniform(-1, 1, K)[bi])
-    joints = rng.uniform(0.0, 1.0, (K, 3))
-    active = (rng.uniform(0.0, 1.0, (K, 3)) > 0.62).astype(float)
-    d = np.abs(((ux[..., None] - joints[bi] + 0.5) % 1.0) - 0.5)
-    jd = d.min(axis=-1)
-    jn_active = np.take_along_axis(active[bi], d.argmin(axis=-1)[..., None], axis=-1)[..., 0]
-    seg = smoothstep(0.4, 0.6, 0.5 + 0.5 * fbm(26, 2, 620))
-    joint = (1.0 - smoothstep(0.0008, 0.003, jd)) * jn_active * seg * smoothstep(0.05, 0.25, frac)
-
-    crev = np.clip(np.maximum.reduce([bed_crev, 0.7 * wander, 0.6 * fissure, 0.9 * joint]), 0, 1)
-    dirt_src = np.clip(np.maximum.reduce([bed_crev, 0.7 * wander, 0.9 * joint]), 0, 1)
-
-    grain = afbm(64, 8, 3, 609)
-    fine = fbm(110, 3, 610)
-    low = fbm(3, 3, 611)
-    chip = fbm(34, 4, 621)
-    rounding = smoothstep(0.0, 0.18, frac) * (1.0 - 0.25 * frac)
-    h = 0.25 * prot_b + 0.2 * rounding + 0.1 * grain + 0.09 * fine + 0.14 * chip + 0.08 * low - 0.3 * crev
-    h = (h - h.min()) / (h.max() - h.min())
-
-    # colour: low contrast between beds, broad drift, streaks and patches instead of flat stripes
-    drift = 0.5 + 0.5 * afbm(5, 3, 3, 622)
-    tone = np.clip(0.1 + 0.3 * tone_b + 0.3 * drift + 0.4 * (0.5 + 0.5 * fbm(7, 4, 624)) + 0.15 * (0.5 + 0.5 * low), 0, 1)
-    grey = lerp(col(0.25, 0.255, 0.27), col(0.46, 0.46, 0.46), tone)
-    brown = col(0.42, 0.36, 0.29)
-    warm = np.clip(0.35 * warm_b + 0.6 * smoothstep(0.55, 0.8, 0.5 + 0.5 * fbm(4, 3, 623)), 0, 0.7)
-    base = lerp(grey, brown, warm)
-    base = base * (0.9 + 0.2 * grain[..., None]) * (0.93 + 0.14 * fine[..., None]) * (0.92 + 0.16 * chip[..., None])
-    streaks = smoothstep(0.55, 0.9, 0.5 + 0.5 * afbm(3, 36, 3, 612))
-    base = base * (1.0 - 0.2 * streaks)[..., None]
-    base = base * (0.85 + 0.2 * rounding)[..., None]
-    near = np.clip(blur(dirt_src, 5) * 3.0, 0, 1)
-    wide = np.clip(blur(dirt_src, 18) * 2.5, 0, 1)
-    base = lerp(base, col(0.12, 0.105, 0.085), np.clip(near * 0.4 + blur(crev, 1) * 0.4, 0, 1))
-    moss = smoothstep(0.45, 0.7, 0.5 + 0.5 * fbm(30, 3, 613)) * wide
-    base = lerp(base, col(0.22, 0.27, 0.13), moss * 0.45)
-    lichen = smoothstep(0.62, 0.74, 0.5 + 0.5 * fbm(70, 3, 614)) * (0.2 + 0.8 * wide)
-    base = lerp(base, col(0.58, 0.60, 0.45), lichen * 0.55)
-    base = lerp(base, col(0.62, 0.40, 0.14), smoothstep(0.82, 0.9, 0.5 + 0.5 * fbm(55, 2, 615)) * wide * 0.4)
-
-    rough = 0.78 + 0.12 * grain - 0.06 * rounding + 0.12 * lichen + 0.1 * moss
-    out = finish(base, h, rough, 13.0, 2.5, 10)
-    out["orm"][..., 0] = np.clip(out["orm"][..., 0] * (1.0 - 0.45 * near), 0.25, 1.0)
+    """Dark volcanic rock, split along planes: large broken faces, smaller ones on them, a net of cracks that comes
+    and goes, water stains, a little moss and lichen in the hollows. No beds, no direction."""
+    big, edge_b, id_b = facets(5, 601, 1.1)
+    mid, edge_m, id_m = facets(13, 611, 1.0)
+    small, _, _ = facets(38, 621, 0.9)
+    rough_n = fbm(24, 5, 631)
+    here = smoothstep(0.1, 0.4, fbm(4, 3, 632))
+    crack = np.clip(np.maximum(0.8 * edge_b * here, 0.35 * edge_m * smoothstep(0.1, 0.4, fbm(6, 3, 633))), 0, 1) * smoothstep(-0.3, 0.3, fbm(18, 4, 641))
+    hair = smoothstep(0.975, 0.998, 1.0 - np.abs(fbm(9, 5, 634))) * smoothstep(0.05, 0.3, fbm(5, 3, 635))
+    h = unit(0.55 * blur(big, 5) + 0.42 * blur(mid, 2) + 0.2 * small + 0.3 * rough_n + 0.25 * fbm(3, 4, 636)
+             - 0.4 * crack - 0.18 * hair)
+    c = lerp(col(0.215, 0.215, 0.215), col(0.36, 0.355, 0.345), np.clip(0.12 * id_b + 0.18 * id_m + 0.25 * small + 0.25 + 0.55 * rough_n, 0, 1))
+    c = lerp(c, col(0.30, 0.25, 0.205), 0.55 * smoothstep(0.12, 0.45, fbm(3, 5, 637)))
+    c = c * (0.86 + 0.28 * h)[..., None]
+    hollow = np.clip((blur(h, 14) - h) * 4.0, 0, 1)
+    c = lerp(c, col(0.085, 0.08, 0.075), np.clip(0.75 * blur(crack, 2) + 0.5 * hair + 0.35 * hollow, 0, 1))
+    c = lerp(c, col(0.15, 0.17, 0.09), 0.5 * smoothstep(0.1, 0.4, fbm(20, 4, 638)) * np.clip(hollow * 1.5 + blur(crack, 6), 0, 1))
+    c = lerp(c, col(0.47, 0.47, 0.40), 0.35 * smoothstep(0.33, 0.45, fbm(46, 3, 639)) * smoothstep(0.0, 0.3, fbm(4, 3, 640)))
+    out = finish(c, h, 0.8 + 0.1 * rough_n, 26.0, 2.6, 9)
+    out["height"] = h
     return out
 
 
@@ -812,7 +783,7 @@ SETS = [
     ("straw", set_straw, 2.6, "dead grass beaten flat"),
     ("mud", set_mud, 3.0, "wet black earth, stones, films of water"),
     ("sand", set_sand, 2.4, "grey river gravel in silt"),
-    ("rock", set_rock, 8.0, "cold grey layered rock for steep slopes"),
+    ("rock", set_rock, 7.0, "dark split rock for steep slopes, boulders and crags"),
     ("ash", set_ash, 4.0, "scorched earth and ash for craters"),
     ("relic", set_relic, 6.0, "engraved slabs of the ancients showing through the soil"),
     ("hull", set_hull, 7.0, "structures: black fused stone plates with circuitry"),

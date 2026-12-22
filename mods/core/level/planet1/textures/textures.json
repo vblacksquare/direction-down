@@ -45,8 +45,8 @@
       "albedo": "rock_albedo.png",
       "normal": "rock_normal.png",
       "orm": "rock_orm.png",
-      "tile_m": 8.0,
-      "note": "cold grey layered rock for steep slopes"
+      "tile_m": 7.0,
+      "note": "dark split rock for steep slopes, boulders and crags"
     },
     "ash": {
       "albedo": "ash_albedo.png",

@@ -87,7 +87,7 @@ void fragment() {
 	AO_LIGHT_AFFECT = 0.6;
 	NORMAL = normalize((VIEW_MATRIX * vec4(normalize(nrm + pert), 0.0)).xyz);
 	if (glow_energy > 0.0) {
-		float alive = smoothstep(0.55, 0.7, vnoise(world_pos * vec3(0.16, 0.11, 0.16)));
+		float alive = smoothstep(0.66, 0.8, vnoise(world_pos * vec3(0.16, 0.11, 0.16)));
 		float breath = 0.7 + 0.3 * sin(TIME * 0.6 + dot(world_pos, vec3(0.21, 0.13, 0.17)));
 		EMISSION = glow_color * glow_energy * smoothstep(0.1, 0.7, alb.a) * alive * breath * (1.0 - lie);
 	}

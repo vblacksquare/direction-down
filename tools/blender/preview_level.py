@@ -374,7 +374,7 @@ def relic_material(name, look, glow):
     mt = k.m("MULTIPLY", k.m("MULTIPLY", metal, k.m("SUBTRACT", 1.0, lie)), k.m("SUBTRACT", 1.0, k.step(0.55, 0.85, rough)))
     emit = None
     if shine > 0:
-        alive = k.step(0.55, 0.7, k.noise(pos, 0.15))
+        alive = k.step(0.66, 0.8, k.noise(pos, 0.15))
         emit = k.v("SCALE", glow * shine, scale=k.m("MULTIPLY", k.m("MULTIPLY", k.step(0.1, 0.7, light), alive), k.m("SUBTRACT", 1.0, lie)))
     fog_and_out(k, principled(k, col, rough, n2, mt, 0.4, emit))
     return m

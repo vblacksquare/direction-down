@@ -60,7 +60,8 @@ Pieces are built by `tools/blender/level_blocks.py` (headless Blender), which wr
   heights in `blocks.json` are already in Godot space.
 - Its visible surface must match `heights` (and `boxes`) within a few centimetres: collision is built from
   the JSON, not from the mesh.
-- Materials are used as exported (planet colours), not replaced by the game.
+- Materials with the known names (`native_stone`, `native_metal`, `native_glow`, `rock`, `rock_brown`, `bone`) are drawn
+  with the level's textures (see Structures below); any other material is used as exported.
 
 ## Version 2: no visible grid, water, structures, lush grass
 
@@ -95,13 +96,13 @@ changes the split of work so that the terrain is continuous across blocks:
 only (MultiMesh), plus `scatter.json`:
 
 ```json
-{ "grass": ["grass_a.glb", "..."], "flower": ["..."], "bush": ["..."], "pebble": ["..."], "debris": ["..."] }
+{ "flower": ["..."], "bush": ["..."], "pebble": ["..."], "debris": ["..."] }
 ```
 
 Each scatter model: one mesh, origin at its base, Y up after export, real size in metres, colours in the vertex
 colour `COLOR_0` with a single material (the game replaces the material with its own wind-swaying shader; the
-sway grows with the vertex height above the origin). Low triangle count: grass is drawn by the tens of
-thousands.
+sway grows with the vertex height above the origin). Low triangle count. Grass has no
+models: the game builds it itself (see Grass below).
 
 ### What the game stamps itself
 
@@ -258,20 +259,24 @@ a crater are freed.
 
 #### Terrain textures (`terrain.gdshader`, `LevelTextures`)
 
-The core mod's `textures/textures.json` (`ModApi.level_textures`, `Content.level_textures`) lists seven tileable
+The core mod's `textures/textures.json` (`ModApi.level_textures`, `Content.level_textures`) lists eleven tileable
 sets, each `albedo` (sRGB), `normal` (tangent space, OpenGL: green up the image, which is Godot's convention; a
 `convention.normal` that says "DirectX" flips it), `orm` (linear: R occlusion, G roughness) and `tile_m` (metres
-per tile): `grass`, `moss`, `straw` (alias `dry`), `mud`, `sand`, `rock`, `ash` (alias `scorch`); a missing set
+per tile): `grass`, `moss`, `straw` (alias `dry`), `mud`, `sand`, `rock`, `ash` (alias `scorch`), `relic` (paving of the ancients)
+and, for what stands on the ground, `hull`, `alloy` and `bone`; a missing set
 falls back to a similar one (moss, straw, mud to grass; sand to mud; ash to rock). The sets are read at level
 build, scaled to 1024 px, given mipmaps and packed into three `Texture2DArray`s (albedo RGBA8, normal RG8, ORM
-RG8, about 56 MB of video memory), so the shader has three samplers however many sets there are. Needs no import
-setting beyond the default lossless one (the pictures are read back as pixels).
+RG8, about 123 MB of video memory), so the shader has three samplers however many sets there are. Needs no import
+setting beyond the default lossless one (the pictures are read back as pixels). The alpha of an albedo is the height
+of the surface (the higher set wins where two blend, so grass grows out of the joints of the paving); in `hull` and
+`alloy` it is the glow of the engraving. The sets are built by `tools/blender/level_textures.py`.
 
 The shader maps everything from world coordinates (the chunks leave no seams) and blends by
 
 * a **splat map**, two RGBA8 textures one pixel per metre (`TerrainView.splat_a/splat_b`: grass, moss, straw,
-  mud / sand, ash) built from the same noise layers as the vertex colours: patches of moss and straw, mud in
-  hollows and at the water, sand on the beaches, ash in craters; edges between sets are broken up by noise;
+  mud / sand, ash, relic) built from the same noise layers as the vertex colours: patches of moss and straw, mud in
+  hollows and at the water, sand on the beaches, ash in craters, paving round
+  the structures and along the causeways between them; edges between sets are broken up by noise;
 * the **slope**: rock where the surface is steeper than about 35 degrees, projected from three sides with the
   strata horizontal on walls; the rest of the sets are scaled by what the rock leaves;
 * **anti-tiling**: within 55 m each set is sampled twice, at two scales and 34 degrees apart, mixed by slow noise;
@@ -293,15 +298,27 @@ the depth the view ray crosses with a per-channel absorption (red first: murky g
 the sky; foam on the shore from the depth buffer and on fast water from `foam` (or stripes). No SSR (too
 costly for the target hardware); the sky radiance gives the reflection.
 
+#### Structures (`relic.gdshader`, `RelicMaterials`)
+
+`RelicMaterials.dress` swaps the flat materials of the piece models, by name, for the textured ones: stone (`hull`),
+machine metal (`alloy`), `rock` and `bone`, projected from three sides in world space (the models have no UVs), with
+a much larger second sample that hides the repeat, moss on what faces up, and glowing engraving that is alive only
+in a few places. `native_glow` gets `relic_seam.gdshader`: uneven, slowly breathing seams.
+
+The models are built from convex blocks cut by planes (`level_blocks.py`): courses with open joints, chipped corners,
+towers of broken slabs round a machine core (`shards`), arches of separate blocks (`segmented`), stepped buttresses.
+Looks have their own random streams (`look_rng`, `spend`), so changing them never moves a collision box.
+
+`tools/dump_level.gd` and `tools/blender/preview_level.py` render a generated level through headless Blender with
+imitations of the game's shaders: a close look, not the game's own renderer.
+
 #### Grass (`LevelScatter`)
 
-Chunks of 20 m within 76 m of the player are computed on worker threads and instanced two per frame. Grass tufts
-sit on a 0.45 m jittered grid (2.4x the old density) and have a rank, which splits them into three MultiMeshes per
-chunk: 15% (the thin far layer) show to 72 m, 48% to 46 m, all of them to 27 m; a layer's chunk is hidden when out
-of range and the shader shrinks instances away over the last 12 m, so nothing pops. On top of that: short
-ground cover (`grass_patch_*` models, 0.4 m, within 20 m, also on thin grass) and tall clumps (`grass_clump_*`,
-1.5 m, in thick meadows, to 62 m); kinds `cover` and `clump` in scatter.json work too. About 20-30k instances are
-shown at a time (about 55k alive); scatter never touches the layout.
+A continuous carpet of single blades, not tufts. Each 20 m chunk is filled with 1.25 m patches in three layers: 13, 34
+and 85 blades per square metre, ending at 82, 46 and 24 m. `grass.gdshader` decides per blade, from the grass density
+texture, whether it grows, how tall it is and its colour; blades shrink away with the distance, so nothing pops.
+Flowers, bushes, pebbles and debris are models (`scatter.json`, `plant.gdshader`). Chunks are computed on worker
+threads; scatter never touches the layout.
 
 ### Look of planet 1 (Version 3)
 
@@ -314,8 +331,8 @@ shown at a time (about 55k alive); scatter never touches the layout.
   SSAO and volumetric haze follow the settings `ssao` (on) and `volumetric_fog` (on); `far_scenery` (on)
   switches the planet and the vista off for weak PCs. They are read when the level is built.
 * **Terrain**: muted olive, moss, wet dark soil, cold rock; smooth per-vertex normals (soft light, no flat toy
-  facets). Water is a dark murky mirror. Grass vertex colours are linear (glTF) and both faces of a blade are lit
-  as the ground under it (up-facing normal), so tufts no longer come out black.
+  facets). Water is a dark murky mirror. Both faces of a grass blade are lit as the ground
+  under it (up-facing normal).
 * **Vista** (`LevelVista`): the models of `vista/vista.json` (`ModApi.level_vista`, `Content.level_vista`), placed
   by the run seed at their `min_distance`..`max_distance` round the world, no collision, no shadows. Without
   models a procedural mountain range, spires and a ring stand in. The player camera sees 6 km (`Level.CAMERA_FAR`).
