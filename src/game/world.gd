@@ -1004,7 +1004,7 @@ func _client_event(e: Array) -> void:
 		"bolt":
 			# The owner drew its own when its hand let go (see the hand bolt in mods/core).
 			if e[1] != me and not is_bot and players.has(e[1]) and _fx_roll():
-				Fx.bolt(_fx_root, (players[e[1]] as Player).hand_position(e[2]), e[3])
+				_ghost_lightning(players[e[1]], e[2], e[3])
 		"pickup":
 			if e[1] == me and hud:
 				var def: ItemDef = Content.items.get(e[2])
@@ -1143,10 +1143,20 @@ func fx_stamp(p: Player, radius: float) -> void:
 		Fx.shockwave(_fx_root, p.visual.global_position - p.visual.global_basis.z * 0.5, radius)
 
 
-## Client: a bolt from the player's hand to where its aim ends, drawn at once.
+## Client: ghost lightning from the player's hand to the first wall or drawn enemy his aim meets, drawn at once.
 func fx_bolt(p: Player, reach: float) -> void:
-	if not is_bot:
-		Fx.bolt(_fx_root, p.hand_position(PlayerMotor.aim_origin(p.position, p.yaw)), fx_aim_end(p, reach))
+	if is_bot:
+		return
+	var origin := PlayerMotor.aim_origin(p.position, p.yaw)
+	var end := fx_aim_end(p, reach)
+	if enemy_view:
+		end = enemy_view.ray_end(origin, end)
+	_ghost_lightning(p, origin, end)
+
+
+## fallback: where it leaves from if the player's model has no hand.
+func _ghost_lightning(p: Player, fallback: Vector3, to: Vector3) -> void:
+	GhostLightning.strike(_fx_root, p.hand_position(fallback), to, p.hand_position.bind(fallback))
 
 
 func nearest_closed_chest(pos: Vector3, max_dist: float) -> Dictionary:
