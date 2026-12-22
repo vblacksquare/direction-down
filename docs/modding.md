@@ -259,10 +259,16 @@ item's `stats` (`Content.items["skill_jump"].stats["jump_height"] = 2.0`).
 
 Crouch (Ctrl by default) halves the walking speed on the ground. Landing with it held (falling at least
 `PlayerMotor.SLIDE_MIN_FALL` m/s) turns into a slide if the body has the `slide` stat: the way it was
-going, as fast as it went plus part of the fall, between `SLIDE_MIN_SPEED` and `SLIDE_MAX_SPEED`. The slide
-lasts while crouch is held, turns a little with the movement keys and fades to the crouching walk; a jump
-out of it keeps its speed in the air, and the next landing can slide again. It has no cooldown and costs
-nothing. `motor["slide_vel"]` is the slide's velocity (zero when not sliding).
+going, speeding up by `SLIDE_ACCEL` per second to the speed it had plus part of the fall, between
+`SLIDE_MIN_SPEED` and `SLIDE_MAX_SPEED`. The slide lasts while crouch is held, turns a little with the
+movement keys and fades to the crouching walk. Its speed outlives it: a jump out of it keeps it in the air,
+letting go of crouch runs it out along the ground. After a slide no landing starts another one for
+`SLIDE_REST` seconds (`motor["slide_rest"]` is what is left), so jumping from slide to slide does not pay.
+
+A jump within `HOP_WINDOW` seconds of landing (or pressed just before it) while moving and not crouched is a
+bunny hop: it adds `HOP_GAIN` m/s, up to `HOP_MAX_MULT` times the walking or sprinting speed.
+
+`motor["slide_vel"]` is the slide's velocity (zero when not sliding).
 
 ## Abilities
 
