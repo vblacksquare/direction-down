@@ -24,8 +24,14 @@ const FALLBACKS := {
 	"crouch_walk": ["crouch", "walk"],
 	"slide": ["crouch"],
 	"dash": ["run", "walk"],
+	# Nearly dead (players).
+	"weak_idle": [],
+	"weak_walk": ["walk", "move", "run"],
+	"weak_run": ["run", "move", "walk"],
+	"stunned": [],
 	# In the air.
 	"jump": ["takeoff", "fly_up"],
+	"air_jump": ["jump", "takeoff", "fly_up"],
 	"fall": ["fly_down"],
 	"land": [],
 	# Flight: taking off, climbing, sinking, holding still in the air.
@@ -37,10 +43,11 @@ const FALLBACKS := {
 	"attack": [],
 	"hurt": [],
 	"death": [],
+	"revive": [],
 }
 
 ## States that keep the current clip, rather than idle, when the model has nothing like them.
-const KEEP_IF_MISSING := ["hurt", "land"]
+const KEEP_IF_MISSING := ["hurt", "land", "revive"]
 
 
 ## The clip to play for `state` among the clip names `clips` (anything `has()` works on: Array,

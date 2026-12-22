@@ -24,6 +24,8 @@ const KICK_STIFFNESS := 420.0
 const KICK_DAMPING := 22.0
 ## The camera turned away during a pause swings back behind the player in the last seconds of the countdown.
 const ORBIT_RETURN_TIME := 0.5
+## How far under a body that died in the air the ground is looked for, metres.
+const LIE_SEARCH := 200.0
 
 var peer_id := 0
 var player_name := ""
@@ -81,6 +83,15 @@ var snaps: Array = []
 var visual: Node3D
 ## Plays the model's animations (client only; null without the model).
 var animator: PlayerAnimator
+## Client: how the body carries itself, for PlayerAnimator.update(): "" or, set by a mod, "fly" (in the air it takes
+## off, climbs, sinks and hovers instead of jumping and falling). Looks only.
+var stance := ""
+var _air_jumps_shown := 0
+## A dead body lies where the player died: where it is drawn, the height it falls to and how fast it is falling.
+var _lying := false
+var _lies_at := Transform3D.IDENTITY
+var _lies_on := 0.0
+var _lie_speed := 0.0
 ## The sign of invulnerability round the hero (client only).
 var _ward: SlideWard
 var camera_rig: SpringArm3D
@@ -717,6 +728,25 @@ func _process(delta: float) -> void:
 	else:
 		_interpolate_remote()
 		_pose()
+	_lie(delta)
+
+
+## Keeps a dead body where it died; one that died in the air drops to the ground under it.
+func _lie(delta: float) -> void:
+	if alive or not visual.visible or (not is_local and snaps.is_empty()):
+		_lying = false
+		return
+	if not _lying:
+		_lying = true
+		_lies_at = visual.global_transform
+		_lie_speed = 0.0
+		var from := _lies_at.origin + Vector3.UP * 0.5
+		var ray := PhysicsRayQueryParameters3D.create(from, from + Vector3.DOWN * LIE_SEARCH, 1)
+		var hit := get_world_3d().direct_space_state.intersect_ray(ray)
+		_lies_on = minf((hit.position as Vector3).y, _lies_at.origin.y) if hit else _lies_at.origin.y
+	_lie_speed += PlayerMotor.GRAVITY * delta
+	_lies_at.origin.y = maxf(_lies_at.origin.y - _lie_speed * delta, _lies_on)
+	visual.global_transform = _lies_at
 
 
 ## Field of view and shake from the settings.
@@ -761,8 +791,18 @@ func _pose() -> void:
 	if animator:
 		var t := visual.global_transform
 		animator.set_empty(world.thrown_view != null and world.thrown_view.out(peer_id))
+		animator.weak = _is_weak(animator.weak)
 		animator.update(get_process_delta_time(), t.origin, -t.basis.z, bool(motor["grounded"]), burst,
-			bool(motor.get("crouching", false)))
+			bool(motor.get("crouching", false)), "stunned" if float(motor["stun_time"]) > 0.0 else stance)
+		var air_jumps := int(motor["air_jumps"])
+		if air_jumps > _air_jumps_shown:
+			animator.air_jump()
+		_air_jumps_shown = air_jumps
+
+
+## Nearly dead: from the health the heartbeat starts at, until a little more than that is back.
+func _is_weak(was: bool) -> bool:
+	return alive and hp < float(stats.get("max_health", 100.0)) * (PlayerSounds.LOW_HEALTH + (0.05 if was else 0.0))
 
 
 ## Plays a polearm attack on the model.
@@ -823,10 +863,10 @@ func _on_struck() -> void:
 		shake = maxf(shake, 0.55 if finisher else 0.35)
 
 
-## Took a hit: the model's hurt clip, if it has one.
-func play_hurt() -> void:
+## Took a hit of this much damage: the body is jolted, the harder the more of its health that is.
+func play_hurt(damage: float = INF) -> void:
 	if animator:
-		animator.hurt()
+		animator.hurt(clampf(0.5 + 3.0 * damage / maxf(float(stats.get("max_health", 100.0)), 1.0), 0.5, 1.25))
 
 
 ## Throws a bolt with the right hand (the animation only: animator.cast_released says when to spawn it).

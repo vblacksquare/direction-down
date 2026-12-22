@@ -2,7 +2,8 @@ class_name PlayerAnimator
 extends RefCounted
 ## Plays the hero's animations (built by tools/blender/hero_anim.py) from how the player moves: idle,
 ## walk, run, crouch and its walk, jump, fall, flight (takeoff, fly_up, fly_down, hover), an ability's dash or slide,
-## hurt and death, and the light and heavy attacks on top when asked. It asks for states: a clip the model
+## a jump in the air, worn out (weak) and stunned, death and getting up from it, and the light and heavy attacks
+## on top when asked. A hit taken jolts the torso over all of it (FlinchLayer). It asks for states: a clip the model
 ## lacks is played by its nearest stand-in, idle at worst (AnimStates). A cast from the right hand is
 ## laid over the movement's upper body (CastLayer). Works the same for the local player and for others: it
 ## goes by where the model is drawn, not by input.
@@ -36,7 +37,7 @@ const LAND_FROM := 0.25
 ## with the blade behind (run, dash; crouched: "low", the hand out from the raised knee), or dragged by both
 ## hands with the blade in the ground behind (slide; the way in, slide_in, starts from the guard). PoseFade
 ## carries the polearm and the hands across a change of holds, so these changes take longer than the others.
-const CARRY := ["run", "dash"]
+const CARRY := ["run", "dash", "weak_walk", "weak_run", "takeoff", "fly_up", "fly_down", "hover"]
 const DRAG := ["slide"]
 const LOW := ["crouch", "crouch_walk"]
 ## Seconds a change of clip takes, by hold: "from>to" -> [the arms and the polearm, how far the polearm
@@ -51,9 +52,10 @@ const FADES := {
 	"drag>guard": [0.32, 0.15, 0.22], "drag>carry": [0.3, 0.0, 0.2], "drag>low": [0.3, 0.0, 0.2],
 }
 ## Into these clips the body changes quickly: the clip itself is the blow, the leap.
-const SNAP := {"dash": 0.07, "attack_heavy": 0.08, "jump": 0.15, "slide_in": 0.08}
-const SURGE_FROM := 0.09  # in the dash's own time: the push begins, then the leg lets go
-const SURGE_TO := 0.3
+const SNAP := {"dash": 0.07, "attack_heavy": 0.08, "jump": 0.15, "slide_in": 0.08, "air_jump": 0.06, "takeoff": 0.1,
+	"stunned": 0.12, "death": 0.1, "death_2": 0.08}
+## The ghost leg blazes in these clips, in the clip's own time: the push begins, then the leg lets go.
+const SURGES := {"dash": Vector2(0.09, 0.3), "air_jump": Vector2(0.03, 0.18), "takeoff": Vector2(0.06, 0.24)}
 ## The blade's point in the polearm bone's own space (hero_anim.BLADE_TIP).
 const BLADE_TIP := Vector3(0.087, 1.537, 0.002)
 ## The light attack's three blows, one after the other: to the right, back to the left, then the ghost
@@ -61,13 +63,24 @@ const BLADE_TIP := Vector3(0.087, 1.537, 0.002)
 ## after the first two, the polearm is thrown back to the carry: toss_a after swing_a, toss_b after swing_b.
 const SWINGS := ["swing_a", "swing_b", "swing_c"]
 const TOSSES := ["toss_a", "toss_b"]
-const LOOPING := ["idle", "walk", "run", "fall", "slide", "slide_left", "slide_right", "crouch", "crouch_walk", "fly_up", "fly_down", "hover"]
+const LOOPING := ["idle", "walk", "run", "fall", "slide", "slide_left", "slide_right", "crouch", "crouch_walk", "fly_up", "fly_down", "hover",
+	"weak_idle", "weak_walk", "weak_run", "stunned"]
 ## What a clip was made to cover on the ground, m/s, so its pace can follow the real speed.
-const PACE := {"walk": WALK_SPEED, "run": RUN_SPEED, "crouch_walk": CROUCH_WALK_SPEED}
+const PACE := {"walk": WALK_SPEED, "run": RUN_SPEED, "crouch_walk": CROUCH_WALK_SPEED,
+	"weak_walk": WALK_SPEED, "weak_run": RUN_SPEED}
+## What a nearly dead hero does differently (weak), as "weak_<state>".
+const WEAK := ["idle", "walk", "run"]
+## Getting up gives way to a move, but not in its first moments: the teleport to the reviver looks like one.
+const GET_UP_HOLDS := 0.25
+## A jump in the air plays at least this long: the smoothed speed still says he is falling when it begins.
+const AIR_JUMP_HOLDS := 0.2
 
 var player: AnimationPlayer
+## Nearly dead: he stands, walks and runs worn out. Set by whoever knows his health.
+var weak := false
 var _cast: CastLayer
 var _swing: SwingLayer
+var _flinch: FlinchLayer
 var _throw: ThrowLayer  # the throw, the empty hands, the catch
 var _combo := 0  # which sweep comes next
 var _last_pos := Vector3.INF
@@ -87,8 +100,11 @@ var _dwell := 0.0  # how long the movement has asked for another clip
 var _raw_speed := 0.0  # the ground speed this frame, unsmoothed
 var _surge := 0.0  # how much the ghost leg blazes, 0 to 1
 var _dead := false
+var _stunned := false
+var _getting_up := false  # _attack is the "revive" clip: anything he does cuts it short
 var _clips: Dictionary = {}  # state -> the clip that plays it (AnimStates.resolve), "" for none
 var _crouching := false
+var _air_jump_left := 0.0  # seconds the jump in the air plays whatever the speed says
 var _strike_in := -1.0  # a model without the sweeps: seconds until its blow lands, below 0: none
 
 
@@ -107,8 +123,9 @@ func _init(p_player: AnimationPlayer) -> void:
 ## to count here; period: seconds between attacks at speed 1 (0: the sweep's own length); speed: attack speed.
 ## struck fires when the blade lands. The heavy one still takes the whole body and plays to its end.
 func attack(heavy: bool, speed: float = 1.0, step: int = -1, period: float = 0.0) -> void:
-	if _bursting or _dead or _crouching:
+	if _bursting or _dead or _crouching or _stunned:
 		return  # the legs and both arms are busy; crouched, the hero does not attack
+	_stop_getting_up()
 	if _cast:
 		_cast.stop()  # both arms swing the polearm
 	if not heavy and _swing:
@@ -142,8 +159,9 @@ func hold(seconds: float) -> void:
 ## set_empty() says whether the hands are empty. False if the body is busy. which: one of ThrowLayer.THROWS, -1 for
 ## any but the last.
 func throw_weapon(which: int = -1) -> bool:
-	if _throw == null or _bursting or _dead:
+	if _throw == null or _bursting or _dead or _stunned:
 		return false
+	_stop_getting_up()
 	if _cast:
 		_cast.stop()  # the torso is the throw's
 	if _swing:
@@ -173,7 +191,8 @@ func weapon_pose() -> Transform3D:
 ## False during an attack, or while the last cast has not let its bolt go yet. which: one of CastLayer.CASTS, -1 for
 ## any but the last.
 func cast(which: int = -1) -> bool:
-	if _cast == null or _attack != "" or _bursting or _dead or (_swing != null and _swing.swinging()):
+	_stop_getting_up()
+	if _cast == null or _attack != "" or _bursting or _dead or _stunned or (_swing != null and _swing.swinging()):
 		return false
 	if not _cast.start(which):
 		return false
@@ -182,9 +201,13 @@ func cast(which: int = -1) -> bool:
 	return true
 
 
-## A hit: the hurt clip plays over the whole body, if the model has one; otherwise nothing changes.
-## A dash, a slide or an attack goes on through it.
-func hurt() -> void:
+## A hit. The hero's torso is jolted, whatever he is doing (FlinchLayer); strength: how hard, 1 for a heavy one.
+## On another model its hurt clip plays over the whole body, if it has one, but not in a dash, a slide or an attack.
+func hurt(strength: float = 1.0) -> void:
+	if _flinch:
+		if not _dead:
+			_flinch.start(strength)
+		return
 	var clip := AnimStates.pick("hurt", player.get_animation_list())
 	if clip == "" or _dead or _bursting or _attack != "":
 		return
@@ -202,6 +225,11 @@ func die() -> void:
 		return
 	_dead = true
 	_attack = ""
+	_getting_up = false
+	_stunned = false
+	_strike_in = -1.0
+	if _flinch:
+		_flinch.stop()
 	if _cast:
 		_cast.stop()
 	if _swing:
@@ -213,8 +241,39 @@ func die() -> void:
 	player.seek(0.0, true)
 
 
+## Alive again: he gets up (the "revive" clip, if the model has one) unless he moves off at once.
 func revive() -> void:
+	if not _dead:
+		return
 	_dead = false
+	_last_pos = Vector3.INF  # he may be somewhere else now
+	_velocity = Vector3.ZERO
+	_raw_speed = 0.0
+	_was_grounded = true
+	var clip := _clip("revive")
+	if clip == "":
+		return
+	_attack = clip
+	_getting_up = true
+	player.speed_scale = 1.0
+	player.play(clip, 0.0)  # no fade: he does not rise from where he lay
+	player.seek(0.0, true)
+
+
+func _stop_getting_up() -> void:
+	if _getting_up:
+		_getting_up = false
+		_attack = ""
+
+
+## A jump off nothing, in the air.
+func air_jump() -> void:
+	if _dead or _bursting or _stunned or _attack != "":
+		return
+	player.speed_scale = 1.0
+	_play(_clip("air_jump"))
+	player.seek(0.0, true)
+	_air_jump_left = AIR_JUMP_HOLDS
 
 
 ## True when the model has a death clip of its own, so a dead hero is worth showing.
@@ -225,7 +284,7 @@ func shows_death() -> bool:
 ## Every frame: pos is where the model is drawn, facing its forward direction (-Z of its basis); burst
 ## is the ability moving the hero right now, "dash", "slide" or ""; crouching: the crouch button is held on the
 ## ground (PlayerMotor's "crouching"); stance is how the hero carries itself apart from that: "" (on its
-## feet), "crouch", or "fly" (in the air it flies instead of falling).
+## feet), "crouch", "fly" (in the air it flies instead of falling), or "stunned".
 func update(delta: float, pos: Vector3, forward: Vector3, grounded: bool, burst: String = "",
 		crouching: bool = false, stance: String = "") -> void:
 	_crouching = (crouching or stance == "crouch") and grounded
@@ -250,10 +309,14 @@ func update(delta: float, pos: Vector3, forward: Vector3, grounded: bool, burst:
 		_strike_in -= delta
 		if _strike_in < 0.0 and not _dead:
 			struck.emit()
+	if _flinch:
+		_flinch.advance(delta)
+	_air_jump_left = 0.0 if grounded else maxf(_air_jump_left - delta, 0.0)
 	_leg_surge(delta)
 	_drag(delta, burst == "slide" and not _dead, pos, forward)
 	if _dead:
 		return
+	_stun(stance == "stunned")
 	var began := burst != "" and (not _bursting or burst != _burst_state)
 	_bursting = burst != ""
 	if began and _swing:
@@ -264,6 +327,7 @@ func update(delta: float, pos: Vector3, forward: Vector3, grounded: bool, burst:
 		_burst = _clip(burst)
 		_burst_state = burst
 		_attack = ""
+		_getting_up = false
 		player.speed_scale = 1.0
 		# The way into a slide drives the blade into the ground and ends where the slide's own cycle begins.
 		var way_in := _burst == "slide" and player.has_animation("slide_in")
@@ -276,6 +340,9 @@ func update(delta: float, pos: Vector3, forward: Vector3, grounded: bool, burst:
 	if _burst == "dash" and player.current_animation == "dash" and grounded:
 		return  # the leap lands after the push is over
 	_burst = ""
+	if _getting_up and player.current_animation_position > GET_UP_HOLDS \
+			and (_raw_speed >= MOVE_FROM or not grounded or _crouching):
+		_stop_getting_up()
 	if _attack != "":
 		return
 	if not grounded:
@@ -291,6 +358,8 @@ func update(delta: float, pos: Vector3, forward: Vector3, grounded: bool, burst:
 		if took_off and state in ["jump", "takeoff"]:
 			_play(anim_name)
 			player.seek(0.0, true)
+		elif stance != "fly" and player.assigned_animation == _clip("air_jump") and (state == "jump" or _air_jump_left > 0.0):
+			pass  # it ends in the pose of a jump
 		elif state == "fly_up" and player.current_animation == _clip("takeoff"):
 			pass  # the takeoff plays to its end before the climb
 		elif player.assigned_animation != anim_name:  # a finished jump holds its last pose
@@ -305,7 +374,9 @@ func update(delta: float, pos: Vector3, forward: Vector3, grounded: bool, burst:
 	# Which clip goes by the speed this frame, so a stop does not wait for the smoothed speed to fall
 	# through the walk; the pace of a cycle goes by the smoothed one.
 	var want := "idle"
-	if _crouching:
+	if _stunned:
+		want = "stunned"
+	elif _crouching:
 		want = "crouch_walk" if _raw_speed >= MOVE_FROM else "crouch"
 	elif _raw_speed >= RUN_FROM:
 		want = "run"
@@ -321,9 +392,10 @@ func update(delta: float, pos: Vector3, forward: Vector3, grounded: bool, burst:
 		_play(_clip("land"))
 		player.seek(0.0, true)
 		return
-	var clip := _clip(want)
+	var clip := _clip("weak_" + want if weak and want in WEAK else want)
 	var now := String(player.assigned_animation)
-	var cycles := [_clip("idle"), _clip("walk"), _clip("run"), _clip("crouch"), _clip("crouch_walk")]
+	var cycles := [_clip("idle"), _clip("walk"), _clip("run"), _clip("crouch"), _clip("crouch_walk"),
+		_clip("weak_idle"), _clip("weak_walk"), _clip("weak_run")]
 	if clip != now and now in cycles and player.current_animation == now:
 		_dwell += delta
 		if _dwell < DWELL:
@@ -336,6 +408,23 @@ func update(delta: float, pos: Vector3, forward: Vector3, grounded: bool, burst:
 		_go(clip, direction * clampf(speed / pace, 0.6, fastest))
 	else:
 		_go(clip, 1.0)
+
+
+## Stunned, he lets go of whatever his arms were doing.
+func _stun(on: bool) -> void:
+	if on == _stunned:
+		return
+	_stunned = on
+	if not on:
+		return
+	_attack = ""
+	_getting_up = false
+	if _cast:
+		_cast.stop()
+	if _swing:
+		_swing.cancel()
+	if _throw:
+		_throw.cancel()
 
 
 ## In a slide the hero leans into his turns, the blade cuts the ground where it is drawn, and a layer of ghostly
@@ -352,12 +441,13 @@ func _drag(delta: float, sliding: bool, pos: Vector3, forward: Vector3) -> void:
 	_slick.advance(delta, sliding, pos, forward)
 
 
-## The ghost leg blazes from the push to the end of the leap, and dies down after.
+## The ghost leg blazes from the push to the end of the leap (SURGES), and dies down after.
 func _leg_surge(delta: float) -> void:
 	var target := 0.0
-	if player.current_animation == "dash":
+	var span: Vector2 = SURGES.get(String(player.current_animation), Vector2.ZERO)
+	if span != Vector2.ZERO and not _dead:
 		var t := player.current_animation_position
-		target = smoothstep(SURGE_FROM, SURGE_FROM + 0.05, t) * (1.0 - smoothstep(SURGE_TO, SURGE_TO + 0.12, t))
+		target = smoothstep(span.x, span.x + 0.05, t) * (1.0 - smoothstep(span.y, span.y + 0.12, t))
 	if target == 0.0 and _surge == 0.0:
 		return
 	_surge = move_toward(_surge, target, delta * 14.0)
@@ -404,6 +494,20 @@ func _add_skeleton_layers() -> void:
 		_swing.setup(sk, swings)
 		_swing.struck.connect(func() -> void: struck.emit())
 	_add_throw_layer(sk)
+	_add_flinch_layer(sk)
+
+
+func _add_flinch_layer(sk: Skeleton3D) -> void:
+	var anims: Array[Animation] = []
+	for clip in AnimStates.variants("hurt", player.get_animation_list()):
+		anims.append(player.get_animation(clip))
+	if anims.is_empty():
+		return
+	_flinch = FlinchLayer.new()
+	sk.add_child(_flinch)
+	var last: Node = _throw if _throw else (_swing if _swing else _fade)
+	sk.move_child(_flinch, last.get_index() + 1)  # over every pose, before the hair
+	_flinch.setup(sk, anims)
 
 
 func _add_throw_layer(sk: Skeleton3D) -> void:
@@ -417,7 +521,7 @@ func _add_throw_layer(sk: Skeleton3D) -> void:
 
 
 ## The clip that plays a state on this model (AnimStates.resolve): its own, a stand-in, idle at worst;
-## "" for a reaction (land, hurt) the model has nothing like.
+## "" for a reaction (land, hurt, revive) the model has nothing like.
 func _clip(state: String) -> String:
 	if not _clips.has(state):
 		_clips[state] = AnimStates.resolve(state, player.get_animation_list())
@@ -453,4 +557,5 @@ func _play(anim_name: String) -> void:
 
 func _on_finished(anim_name: StringName) -> void:
 	if anim_name == _attack:
+		_getting_up = false
 		_attack = ""  # update() picks what comes next, so the fade goes straight there

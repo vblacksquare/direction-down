@@ -108,6 +108,8 @@ const GAITS := {
 	"run": {"L": [-4.0, 14.0, 84.0, -48.0, -16.0]},
 	"dash": {"L": [-60.0, 28.0, 30.0, 0.0, 0.0]},
 	"jump": {"L": [28.0, 34.0, 58.0, 0.0, 0.0], "R": [10.0, 34.0, 50.0, 0.0, 0.0]},
+	"air_jump": {"L": [28.0, 34.0, 58.0, 0.0, 0.0], "R": [10.0, 34.0, 50.0, 0.0, 0.0]},
+	"stunned": {"L": [6.0, 12.0, 18.0, 0.0, 0.0]},
 	"fall": {"L": [6.0, 58.0, 36.0, 0.0, 0.0], "R": [-6.0, 58.0, 36.0, 0.0, 0.0]},
 	"land": {"L": [34.0, 28.0, 44.0, 0.0, 0.0], "R": [30.0, 28.0, 44.0, 0.0, 0.0]},
 	"slide": {"L": [46.0, 42.0, 40.0, 0.0, 0.0], "R": [-34.0, 46.0, 30.0, 0.0, 0.0]},
@@ -239,9 +241,11 @@ func _length() -> float:
 	return _keys[-1][0]
 
 
-## The entry of GAITS for the clip being played: "slide_in", "land_2" go by their first word.
+## The entry of GAITS for the clip being played: "slide_in", "land_2" go by their first word,
+## "weak_run" by its second.
 func _gait_name() -> String:
 	var clip := String(_clips.assigned_animation)
+	clip = clip.trim_prefix("weak_")
 	return clip if GAITS.has(clip) else clip.get_slice("_", 0)
 
 
