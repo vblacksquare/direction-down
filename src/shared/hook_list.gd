@@ -7,9 +7,11 @@ static func declare_all() -> void:
 	# On each client, for the visuals, sounds and interface of client and both mods.
 	Hooks.declare("menu.ready", "`menu, box` (the main menu's column of buttons: add your own)", "client")
 	Hooks.declare("hud.ready", "`world, hud` (a CanvasLayer: add your own Controls)", "client")
+	Hooks.declare("lobby.ready", "`screen, box` (the lobby's column of server settings and mods: add your own)", "client")
 	Hooks.declare("client.event", "`world, kind, args, cancel`: an event from the server, see below; `cancel` skips the game's own effect", "client")
 	Hooks.declare("music.update", "`world` (null in the menu), `track, intensity` (0..1): both may be changed; every frame", "client")
 	# On the server.
+	Hooks.declare("server.settings", "`max_players, friendly_fire, max_enemies` (all mutable): at the server's start and after every change by the host")
 	Hooks.declare("damage.before", '`world, attacker, target, amount, type ("physical"/"magical"/"pure"), proc, tags, crits, cancel`')
 	Hooks.declare("damage.after", "same, plus `killed`, `evaded`, `absorbed` (taken by barriers); `amount` is final, barriers' part included")
 	Hooks.declare("enemy.spawned", "`world, enemy (slot), def_id, items`")

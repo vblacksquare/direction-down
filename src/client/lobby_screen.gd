@@ -1,0 +1,371 @@
+class_name LobbyScreen
+extends Control
+## The lobby: the players on the left with the address for friends, the hero in the middle, the server's
+## settings and mods on the right, the ready button at the bottom. Shows the state the server sends and reports
+## what the player does; Main carries it to the Lobby node.
+
+signal ready_toggled(ready: bool)
+signal character_chosen(character: String)
+signal settings_changed(values: Dictionary)
+signal leave_requested
+
+const MARGIN := 40.0
+const LIST_WIDTH := 290.0
+const INFO_WIDTH := 330.0
+const READY_WIDTH := 300.0
+const PLAYER_STEP := 1
+const ENEMY_STEP := 25
+
+## Set before the screen enters the tree: the server's mods ([{id, name, version, side}]) and the addresses
+## friends can use.
+var server_mods: Array = []
+var addresses: PackedStringArray = []
+
+var stage: MenuStage
+var select: CharacterSelect
+var ready_button: Button
+var character_button: Button
+var leave_button: Button
+var friendly_fire: CheckButton
+## "max_players" / "max_enemies" -> [minus, value label, plus].
+var steppers: Dictionary = {}
+
+var _page: Control
+var _players: VBoxContainer
+var _mods: VBoxContainer
+var _host_note: Label
+var _status: Label
+var _settings: Dictionary = {}
+var _own_ready := false
+var _own_character := ""
+var _countdown := 0.0
+var _waiting := ""
+## The character to go back to if the selection is left without a choice.
+var _before := ""
+
+
+func _ready() -> void:
+	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	mouse_filter = Control.MOUSE_FILTER_IGNORE
+	stage = MenuStage.new()
+	add_child(stage)
+	stage.set_shift(0.0, true)
+	_page = Control.new()
+	_page.name = "Page"
+	_page.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(_page)
+	_page.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_build_players()
+	_build_server()
+	_build_bottom()
+	_show_character(Net.arg("character"))
+	Hooks.emit("lobby.ready", {"screen": self, "box": _mods.get_parent()})
+
+
+## The addresses to give to friends: where this client connected, or, if that is this very computer, its
+## addresses in the local network.
+static func friend_addresses(connected: String, local: PackedStringArray) -> PackedStringArray:
+	var host := connected.get_slice(":", 0)
+	var port := int(connected.get_slice(":", 1)) if ":" in connected else Net.DEFAULT_PORT
+	if host != "127.0.0.1" and host != "localhost":
+		return PackedStringArray(["%s:%d" % [host, port]])
+	var private: PackedStringArray = []
+	var other: PackedStringArray = []
+	for ip in local:
+		if ":" in ip or ip.begins_with("127.") or ip.begins_with("169.254."):
+			continue
+		var is_private := ip.begins_with("192.168.") or ip.begins_with("10.") \
+			or (ip.begins_with("172.") and int(ip.get_slice(".", 1)) >= 16 and int(ip.get_slice(".", 1)) <= 31)
+		(private if is_private else other).append("%s:%d" % [ip, port])
+	return private if not private.is_empty() else other
+
+
+## `state` as Lobby sends it, `own_peer` marks this player's row.
+func show_state(state: Dictionary, own_peer: int) -> void:
+	var host := false
+	var ready_count := 0
+	Modal.clear(_players)
+	for row: Array in state.members:
+		var own: bool = row[0] == own_peer
+		if own:
+			host = row[4]
+			_own_ready = row[3]
+			_own_character = row[2]
+		if row[3]:
+			ready_count += 1
+		_players.add_child(_player_row(row, own))
+	ready_button.text = tr("LOBBY_UNREADY" if _own_ready else "LOBBY_READY").to_upper()
+	ready_button.disabled = false
+	_settings = state.settings
+	friendly_fire.set_pressed_no_signal(_settings.friendly_fire)
+	friendly_fire.disabled = not host
+	for key: String in steppers:
+		(steppers[key][1] as Label).text = str(_settings[key])
+		(steppers[key][0] as Button).disabled = not host
+		(steppers[key][2] as Button).disabled = not host
+	_host_note.text = tr("LOBBY_YOU_HOST" if host else "LOBBY_HOST_ONLY" if state.host_known else "LOBBY_SERVER_SET")
+	_countdown = state.countdown
+	_waiting = tr("LOBBY_WAITING") % [ready_count, state.members.size()]
+	_show_status()
+
+
+func _process(delta: float) -> void:
+	if _countdown > 0.0:
+		_countdown = maxf(_countdown - delta, 0.01)
+		_show_status()
+
+
+func _show_status() -> void:
+	_status.text = (tr("LOBBY_STARTING") % ceili(_countdown) if _countdown > 0.0 else _waiting).to_upper()
+
+
+# --- Character ---------------------------------------------------------------
+
+## The character selection over the lobby; its lock is the choice.
+func open_select() -> void:
+	if select:
+		return
+	_before = Net.arg("character")
+	_page.visible = false
+	select = CharacterSelect.new()
+	select.name = "Select"
+	select.stage = stage
+	add_child(select)
+	stage.set_shift(MainMenu.SHIFT_SELECT)
+	select.locked.connect(_close_select.bind(true))
+	select.back_requested.connect(_close_select.bind(false))
+	select.focus_first()
+
+
+func _close_select(chosen: bool) -> void:
+	if select == null:
+		return
+	select.queue_free()
+	select = null
+	_page.visible = true
+	stage.set_shift(0.0)
+	stage.face_camera(false)
+	if chosen:
+		character_chosen.emit(Net.arg("character"))
+	else:
+		Net.args["character"] = _before
+	_show_character(Net.arg("character"))
+
+
+func _show_character(id: String) -> void:
+	var def := Content.character(id)
+	if def and stage:
+		stage.set_accent(def.color)
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if select and not select.is_locked and event.is_action_pressed("ui_cancel"):
+		get_viewport().set_input_as_handled()
+		_close_select(false)
+
+
+# --- Layout ------------------------------------------------------------------
+
+func _build_players() -> void:
+	var slab := InkPanel.make(Vector4.ZERO, Vector2(0, 90), 23, Vector4(40, 30, 0, 30))
+	slab.name = "Slab"
+	slab.rough = 5.0
+	_page.add_child(slab)
+	slab.set_anchors_and_offsets_preset(Control.PRESET_LEFT_WIDE)
+	slab.offset_right = MARGIN + LIST_WIDTH + 70.0
+	var column := VBoxContainer.new()
+	column.name = "Players"
+	column.add_theme_constant_override("separation", 8)
+	_page.add_child(column)
+	column.set_anchors_preset(Control.PRESET_LEFT_WIDE)
+	column.offset_left = MARGIN
+	column.offset_right = MARGIN + LIST_WIDTH
+	column.offset_top = MARGIN
+	column.offset_bottom = -MARGIN
+	column.add_child(UiTheme.heading(tr("LOBBY_TITLE"), 46))
+	column.add_child(UiTheme.rule())
+	var scroll := ScrollContainer.new()
+	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	column.add_child(scroll)
+	_players = VBoxContainer.new()
+	_players.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_players.add_theme_constant_override("separation", 6)
+	scroll.add_child(_players)
+	var address := _text("", 15, UiTheme.TEXT_DIM)
+	address.text = tr("LOBBY_ADDRESS") if not addresses.is_empty() else tr("LOBBY_NO_ADDRESS")
+	column.add_child(address)
+	for line in addresses.slice(0, 3):
+		# A read-only field: the address can be selected and copied.
+		var field := LineEdit.new()
+		field.editable = false
+		field.text = line
+		column.add_child(field)
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 8)
+	column.add_child(row)
+	leave_button = _button("RUN_MENU", leave_requested.emit)
+	row.add_child(leave_button)
+	row.add_child(_button("MENU_SETTINGS", func() -> void: add_child(SettingsMenu.new())))
+
+
+func _build_server() -> void:
+	var panel := PanelContainer.new()
+	panel.name = "Server"
+	_page.add_child(panel)
+	panel.set_anchors_preset(Control.PRESET_RIGHT_WIDE)
+	panel.offset_left = -MARGIN - INFO_WIDTH
+	panel.offset_right = -MARGIN
+	panel.offset_top = MARGIN
+	panel.offset_bottom = -MARGIN
+	var scroll := ScrollContainer.new()
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	panel.add_child(scroll)
+	var box := VBoxContainer.new()
+	box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	box.add_theme_constant_override("separation", 8)
+	scroll.add_child(box)
+	box.add_child(UiTheme.heading(tr("LOBBY_SERVER"), 30))
+	box.add_child(UiTheme.rule())
+	_host_note = _text("", 14, UiTheme.TEXT_DIM)
+	box.add_child(_host_note)
+	box.add_child(_stepper("max_players", "LOBBY_MAX_PLAYERS", PLAYER_STEP,
+		MatchSettings.MIN_PLAYERS, MatchSettings.MAX_PLAYERS))
+	var fire := HBoxContainer.new()
+	var fire_label := _text(tr("LOBBY_FRIENDLY_FIRE"), 16, UiTheme.TEXT)
+	fire_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	fire.add_child(fire_label)
+	friendly_fire = CheckButton.new()
+	friendly_fire.disabled = true
+	friendly_fire.toggled.connect(func(on: bool) -> void: settings_changed.emit({"friendly_fire": on}))
+	fire.add_child(friendly_fire)
+	box.add_child(fire)
+	box.add_child(_stepper("max_enemies", "LOBBY_MAX_ENEMIES", ENEMY_STEP, ENEMY_STEP, MatchSettings.MAX_ENEMIES))
+	box.add_child(UiTheme.rule())
+	box.add_child(UiTheme.heading(tr("LOBBY_MODS"), 24))
+	_mods = VBoxContainer.new()
+	_mods.add_theme_constant_override("separation", 4)
+	box.add_child(_mods)
+	for mod: Dictionary in server_mods:
+		_mods.add_child(_mod_row(mod))
+
+
+func _build_bottom() -> void:
+	var box := VBoxContainer.new()
+	box.name = "Bottom"
+	box.add_theme_constant_override("separation", 8)
+	box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_page.add_child(box)
+	box.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
+	box.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	box.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	box.offset_left = -READY_WIDTH * 0.5
+	box.offset_right = READY_WIDTH * 0.5
+	box.offset_top = -MARGIN
+	box.offset_bottom = -MARGIN
+	_status = HudStyle.caption(22)
+	_status.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_status.custom_minimum_size.x = READY_WIDTH
+	box.add_child(_status)
+	character_button = _button("LOBBY_CHARACTER", open_select)
+	box.add_child(character_button)
+	ready_button = _button("LOBBY_READY", func() -> void:
+		ready_button.disabled = true  # until the server answers
+		ready_toggled.emit(not _own_ready))
+	ready_button.custom_minimum_size.y = 58
+	ready_button.add_theme_font_size_override("font_size", 36)
+	UiTheme.primary(ready_button)
+	box.add_child(ready_button)
+
+
+func _stepper(key: String, title: String, step: int, low: int, high: int) -> Control:
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 6)
+	var label := _text(tr(title), 16, UiTheme.TEXT)
+	label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	row.add_child(label)
+	var value := HudStyle.caption(24)
+	value.custom_minimum_size = Vector2(52, 0)
+	value.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	var minus := Button.new()
+	var plus := Button.new()
+	for pair: Array in [[minus, "−", -step], [plus, "+", step]]:
+		var b: Button = pair[0]
+		b.text = pair[1]
+		b.disabled = true
+		var by: int = pair[2]
+		b.pressed.connect(func() -> void:
+			if not _settings.is_empty():
+				settings_changed.emit({key: clampi(int(_settings[key]) + by, low, high)}))
+	row.add_child(minus)
+	row.add_child(value)
+	row.add_child(plus)
+	steppers[key] = [minus, value, plus]
+	return row
+
+
+## A player: name, character, host, ready or not.
+func _player_row(row: Array, own: bool) -> Control:
+	var panel := PanelContainer.new()
+	panel.add_theme_stylebox_override("panel", InkBox.make(UiTheme.RAISED, Vector2(12, 6), Vector2(6, 6), 31))
+	var line := HBoxContainer.new()
+	line.add_theme_constant_override("separation", 8)
+	panel.add_child(line)
+	var column := VBoxContainer.new()
+	column.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	column.add_theme_constant_override("separation", -4)
+	line.add_child(column)
+	var title := HudStyle.caption(24, Ink.SPIRIT if own else Ink.BONE)
+	title.text = str(row[1]).to_upper()
+	title.clip_text = true
+	column.add_child(title)
+	var def := Content.character(row[2])
+	var facts := Describe.label(def.name_key, def.id) if def else str(row[2])
+	if row[4]:
+		facts += " · " + tr("LOBBY_HOST")
+	var sub := HudStyle.label(14, 400, UiTheme.TEXT_DIM)
+	sub.text = facts
+	sub.clip_text = true
+	column.add_child(sub)
+	var mark := HudStyle.caption(18, Ink.SPIRIT if row[3] else Color(Ink.BONE, 0.4))
+	mark.text = tr("LOBBY_IS_READY" if row[3] else "LOBBY_NOT_READY").to_upper()
+	mark.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	line.add_child(mark)
+	return panel
+
+
+## A mod of the server, and whether this game has it.
+func _mod_row(mod: Dictionary) -> Control:
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 8)
+	var label := HudStyle.label(14, 400, UiTheme.TEXT)
+	label.text = "%s %s" % [mod.name, mod.version]
+	label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	label.clip_text = true
+	row.add_child(label)
+	var info := Mods.find(mod.id)
+	var have: bool = info != null and Mods.is_loaded(mod.id) and info.version == mod.version
+	var note := "LOBBY_MOD_SERVER" if mod.side == "server" else "LOBBY_MOD_HAVE" if have else "LOBBY_MOD_MISSING"
+	var mark := HudStyle.label(14, 700 if note == "LOBBY_MOD_MISSING" else 400,
+		Ink.BLOOD if note == "LOBBY_MOD_MISSING" else UiTheme.TEXT_DIM)
+	mark.name = "Mark"
+	mark.text = tr(note)
+	row.add_child(mark)
+	return row
+
+
+func _button(key: String, action: Callable) -> Button:
+	var b := Button.new()
+	b.text = tr(key).to_upper()
+	b.custom_minimum_size = Vector2(0, 42)
+	b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	b.pressed.connect(action)
+	return b
+
+
+func _text(text: String, font_size: int, color: Color) -> Label:
+	var l := HudStyle.label(font_size, 400, color)
+	l.text = text
+	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	return l

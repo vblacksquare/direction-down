@@ -86,6 +86,14 @@ from the project, or `--config=PATH`):
 }
 ```
 
+The same file may hold the server's settings, `"settings": {"max_players": 8, "friendly_fire": false,
+"max_enemies": 300}` (the command line wins over it). A mod changes them with the `server.settings` hook, and
+adds to the lobby screen with `lobby.ready`.
+
+Weapons of your own should hit what `world.melee_bodies(player, reach, half_angle)` and
+`world.shot_ray(caster, origin, dir, range).body` return (body references): enemies, and with friendly fire on
+other players. `melee_targets` and `aim_ray` see enemies only.
+
 The server does not download anything itself: put the same packs into its `mods/` folder. It refuses to
 start if a listed `server` or `both` mod is not loaded.
 
@@ -561,6 +569,7 @@ handlers, so one of them can still revive.
 <!-- hooks:begin -->
 | Event | Context |
 | --- | --- |
+| `server.settings` | `max_players, friendly_fire, max_enemies` (all mutable): at the server's start and after every change by the host |
 | `damage.before` | `world, attacker, target, amount, type ("physical"/"magical"/"pure"), proc, tags, crits, cancel` |
 | `damage.after` | same, plus `killed`, `evaded`, `absorbed` (taken by barriers); `amount` is final, barriers' part included |
 | `enemy.spawned` | `world, enemy (slot), def_id, items` |
@@ -604,6 +613,7 @@ mods.
 | --- | --- |
 | `menu.ready` | `menu, box` (the main menu's column of buttons: add your own) |
 | `hud.ready` | `world, hud` (a CanvasLayer: add your own Controls) |
+| `lobby.ready` | `screen, box` (the lobby's column of server settings and mods: add your own) |
 | `client.event` | `world, kind, args, cancel`: an event from the server, see below; `cancel` skips the game's own effect |
 | `music.update` | `world` (null in the menu), `track, intensity` (0..1): both may be changed; every frame |
 <!-- client-hooks:end -->

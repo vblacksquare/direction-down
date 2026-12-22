@@ -1,0 +1,54 @@
+class_name MatchSettings
+extends RefCounted
+## The server's settings of a match: player limit, friendly fire and enemy limit.
+##
+## A dedicated server takes them from the "settings" object of its config file (server.cfg) and from
+## --max-players=N, --max-enemies=N and --friendly-fire[=false], which win over the file. A local server's host
+## changes them in the lobby. Mods may change them through the "server.settings" hook.
+
+const MIN_PLAYERS := 1
+const MAX_PLAYERS := 64
+const MAX_ENEMIES := 1000
+
+var max_players := 8
+var friendly_fire := false
+var max_enemies := 300
+
+
+## Takes over the known keys of `values` that have a fitting type, within their limits; the rest is ignored
+## (the values come from a file or the network).
+func merge(values: Dictionary) -> void:
+	var players: Variant = values.get("max_players")
+	if players is int or players is float:
+		max_players = clampi(int(players), MIN_PLAYERS, MAX_PLAYERS)
+	var enemies: Variant = values.get("max_enemies")
+	if enemies is int or enemies is float:
+		max_enemies = clampi(int(enemies), 0, MAX_ENEMIES)
+	var fire: Variant = values.get("friendly_fire")
+	if fire is bool:
+		friendly_fire = fire
+
+
+func to_dict() -> Dictionary:
+	return {"max_players": max_players, "friendly_fire": friendly_fire, "max_enemies": max_enemies}
+
+
+## Lets mods have their say ("server.settings").
+func apply_hooks() -> void:
+	merge(Hooks.emit("server.settings", to_dict()))
+
+
+## The config file (if it has "settings"), then the command line.
+func load_from(config_path: String, args: Dictionary) -> void:
+	if FileAccess.file_exists(config_path):
+		var data: Variant = JSON.parse_string(FileAccess.get_file_as_string(config_path))
+		if data is Dictionary and data.get("settings") is Dictionary:
+			merge(data.settings)
+	var values := {}
+	for key: String in ["max_players", "max_enemies"]:
+		var option := key.replace("_", "-")
+		if args.has(option):
+			values[key] = int(args[option])
+	if args.has("friendly-fire"):
+		values["friendly_fire"] = str(args["friendly-fire"]) not in ["false", "0", "off"]
+	merge(values)

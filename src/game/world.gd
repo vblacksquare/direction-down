@@ -81,6 +81,14 @@ var counters := {"kills": 0, "chests": 0, "shots": 0, "player_damage_taken": 0.0
 	"crouch_time": 0.0, "crouch_attack_presses": 0}
 ## Test switch (--invulnerable): players never die.
 var invulnerable := false
+## Server setting: players' attacks hurt other players too (see FriendlyFire).
+var friendly_fire := false
+## Server: the lobby, if main made one; while it is open the match stands still.
+var lobby: Lobby
+## Server: a run has started from the lobby and nobody has entered it yet.
+var awaiting_players := false
+## Client: the server has a lobby to go back to.
+var lobby_available := false
 ## --restart-timeout=SEC
 var _restart_timeout := RestartVote.DEFAULT_TIMEOUT
 ## --test-end-run=SEC[:won]: ends the run at that run time.
@@ -153,6 +161,7 @@ func setup_client(info: Dictionary, p_bot: bool) -> void:
 	is_bot = p_bot
 	autoplay = Net.has_arg("autoplay")
 	run_seed = int(info.get("seed", 0))
+	lobby_available = bool(info.get("lobby", false))
 	level.build(run_seed, not is_bot)
 	Effects.build_table()
 	enemy_view = EnemyView.new()
@@ -193,13 +202,24 @@ func _physics_process(delta: float) -> void:
 # === Server ================================================================
 
 func _server_tick(delta: float) -> void:
+	if Net.has_arg("local"):
+		_idle_timer = 0.0 if not Net.accepted_peers.is_empty() else _idle_timer + delta
+		if _idle_timer > LOCAL_IDLE_EXIT:
+			print("[server] nobody connected for %ds, exiting" % LOCAL_IDLE_EXIT)
+			get_tree().quit()
+	if lobby and lobby.holds_run():
+		return
 	tick += 1
 	_dot_numbers = 0
 	if paused:
 		_tick_paused(delta)
 	elif run_over:
 		if restart_vote.step(delta, ready_peers.keys()):
-			_reset_run()
+			# Somebody wants the lobby, or nobody is left: then the next players find it.
+			if lobby and lobby.enabled and (restart_vote.wants_lobby() or ready_peers.is_empty()):
+				lobby.reopen()
+			else:
+				_reset_run()
 	else:
 		run_time += delta
 		difficulty = _compute_difficulty()
@@ -233,11 +253,6 @@ func _server_tick(delta: float) -> void:
 		Perf.end("snapshot", t)
 	Perf.maybe_report("server", "enemies=%d physics_tick=%.2fms | " % [
 		enemies.alive_count, Performance.get_monitor(Performance.TIME_PHYSICS_PROCESS) * 1000.0])
-	if Net.has_arg("local"):
-		_idle_timer = 0.0 if not ready_peers.is_empty() else _idle_timer + delta
-		if _idle_timer > LOCAL_IDLE_EXIT:
-			print("[server] nobody connected for %ds, exiting" % LOCAL_IDLE_EXIT)
-			get_tree().quit()
 
 
 func _tick_paused(delta: float) -> void:
@@ -694,6 +709,29 @@ func melee_targets(p: Player, reach: float, half_angle: float) -> Array:
 	return enemies.in_cone(origin, PlayerMotor.aim_dir(p.yaw, 0.0), reach, cos(deg_to_rad(half_angle)))
 
 
+## Server: what a player's melee blow reaches, as body references: enemies (melee_targets), and with friendly
+## fire the other players.
+func melee_bodies(p: Player, reach: float, half_angle: float) -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	for i: int in melee_targets(p, reach, half_angle):
+		out.append({"kind": "enemy", "id": i})
+	out.append_array(FriendlyFire.in_cone(self, p, reach, half_angle))
+	return out
+
+
+## Server: aim_ray for the shot of `shooter`, with "body": what it hits (an enemy, with friendly fire another
+## player, or {"kind": "none"}).
+func shot_ray(shooter: Dictionary, origin: Vector3, dir: Vector3, max_range: float) -> Dictionary:
+	dir = dir.normalized()
+	var hit := aim_ray(origin, dir, max_range)
+	var player := FriendlyFire.on_ray(self, shooter, origin, dir, hit.distance)
+	if not player.is_empty():
+		return {"position": origin + dir * float(player.distance), "distance": player.distance, "enemy": -1,
+			"hit": true, "body": player.body}
+	hit["body"] = {"kind": "enemy", "id": hit.enemy} if hit.enemy >= 0 else {"kind": "none", "id": 0}
+	return hit
+
+
 ## Server: runs `fn` after `seconds` of match time. Waits while paused; a new run drops it.
 func after(seconds: float, fn: Callable) -> void:
 	_delayed.append([seconds, fn])
@@ -799,12 +837,33 @@ func _send_restart_votes() -> void:
 			_s_restart_votes.rpc_id(rp, restart_vote.count(peers), peers.size(), restart_vote.time_left)
 
 
-## A player wants the next run.
-func restart_requested(peer: int) -> void:
+## A player wants the next run, or (`to_lobby`) the lobby before it.
+func restart_requested(peer: int, to_lobby: bool = false) -> void:
 	if not run_over or not ready_peers.has(peer):
 		return
-	restart_vote.add(peer)
+	restart_vote.add(peer, to_lobby)
 	_send_restart_votes()
+
+
+## Server settings from the lobby or the server's configuration.
+func apply_settings(settings: MatchSettings) -> void:
+	friendly_fire = settings.friendly_fire
+	director.max_enemies = maxi(settings.max_enemies, director.bench_enemies)
+
+
+## Server: the match is left for the lobby. Players go (they enter anew) and everything starts over.
+func remove_players() -> void:
+	for p: Player in players.values():
+		replicator.forget(p.peer_id)
+		p.queue_free()
+	players.clear()
+	ready_peers.clear()
+	events.clear()
+	_dead_time.clear()
+	paused = false
+	resume_in = 0.0
+	awaiting_players = false
+	_reset_run()
 
 
 func _reset_run() -> void:
@@ -847,11 +906,13 @@ func _c_ready(character: String) -> void:
 	if not is_server:
 		return
 	var peer := multiplayer.get_remote_sender_id()
-	if not Net.accepted_peers.has(peer) or players.has(peer):
+	if not Net.accepted_peers.has(peer) or players.has(peer) or (lobby and lobby.open):
 		return
 	var pname: String = Net.accepted_peers[peer]
-	var enet := multiplayer.multiplayer_peer as ENetMultiplayerPeer
-	enet.get_peer(peer).set_timeout(32, PEER_TIMEOUT_MIN_MS, PEER_TIMEOUT_MAX_MS)
+	limit_timeout(peer)
+	if lobby:
+		lobby.set_character(peer, character)
+	awaiting_players = false
 	for p: Player in players.values():
 		_s_spawn_player.rpc_id(peer, p.peer_id, p.player_name, p.items, p.position, p.yaw, p.pitch)
 	_s_chests.rpc_id(peer, _chest_list())
@@ -886,6 +947,11 @@ func _c_ready(character: String) -> void:
 		_end_run_if_nobody_alive()
 
 
+func limit_timeout(peer: int) -> void:
+	var enet := multiplayer.multiplayer_peer as ENetMultiplayerPeer
+	enet.get_peer(peer).set_timeout(32, PEER_TIMEOUT_MIN_MS, PEER_TIMEOUT_MAX_MS)
+
+
 @rpc("any_peer", "reliable")
 func _c_pause(want_paused: bool) -> void:
 	if not is_server:
@@ -905,9 +971,9 @@ func _c_pause(want_paused: bool) -> void:
 
 
 @rpc("any_peer", "reliable")
-func _c_restart() -> void:
+func _c_restart(to_lobby: bool) -> void:
 	if is_server:
-		restart_requested(multiplayer.get_remote_sender_id())
+		restart_requested(multiplayer.get_remote_sender_id(), to_lobby)
 
 
 @rpc("any_peer", "unreliable_ordered")
@@ -1006,7 +1072,10 @@ func _s_run_over(summary: Dictionary) -> void:
 	if hud:
 		hud.show_run_summary(summary)
 	if is_bot:
-		request_restart()
+		if Net.has_arg("bot-to-lobby"):
+			request_lobby()
+		else:
+			request_restart()
 	Sfx.play("run_won" if summary.won else "run_lost")
 
 
@@ -1192,7 +1261,13 @@ func _fx_roll() -> bool:
 ## The player is ready for the next run.
 func request_restart() -> void:
 	if run_over:
-		_c_restart.rpc_id(1)
+		_c_restart.rpc_id(1, false)
+
+
+## The player asks for the lobby before the next run.
+func request_lobby() -> void:
+	if run_over:
+		_c_restart.rpc_id(1, true)
 
 
 ## Asks the server to pause, or to start the countdown if the match is paused.

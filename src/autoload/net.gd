@@ -7,12 +7,15 @@ extends Node
 ##   --connect=127.0.0.1:27015 --name=Denis --bot --quit-after-sec=60 --mods-dir=/path
 ##   --config=/path/server.cfg --mods-cfg=/path/mods.cfg --mod-set=id,id --accept-mods
 ##   --mods-api=http://127.0.0.1:8000 (instead of https://api.github.com) --menu=mods
+##   --no-lobby --lobby-countdown=3 --friendly-fire[=false] --bot-to-lobby
 
-const PROTOCOL := 3
+const PROTOCOL := 4
 const DEFAULT_PORT := 27015
 ## Range scanned for a free UDP port when the menu starts its own server.
 const LOCAL_PORT_FIRST := 27100
 const LOCAL_PORT_LAST := 27999
+## How the game hands its local server the host's secret. Not an argument: those are visible to other users.
+const HOST_SECRET_ENV := "DD_HOST_SECRET"
 
 signal welcomed(info: Dictionary)
 ## details is filled for REJECT_MODS: {"required": ["id@version"], "modpack": [entry]}.
@@ -26,8 +29,12 @@ signal peer_left(peer_id: int, player_name: String)
 var args: Dictionary = {}
 var player_name := "Player"
 var local_server_pid := -1
+var _local_server_port := 0
+var _local_secret := ""
 ## Server only: sent to every accepted client.
 var server_info: Dictionary = {}
+## Server only: the handshake refuses more players than this (0: no limit but ENet's).
+var player_limit := 0
 ## Server only: peer id -> player name, for peers that passed the handshake.
 var accepted_peers: Dictionary = {}
 
@@ -108,11 +115,22 @@ func launch_local_server(port: int) -> bool:
 		a.append_array(["--path", ProjectSettings.globalize_path("res://")])
 	a.append_array(["--headless", "--", "--server", "--local", "--port=%d" % port])
 	a.append("--invulnerable")  # TEMP: players don't die in local games while enemies are being tuned.
-	for key in ["mods-dir", "mods-cfg", "mod-set", "config"]:
+	for key in ["mods-dir", "mods-cfg", "mod-set", "config", "no-lobby", "lobby-countdown", "max-players",
+			"max-enemies", "friendly-fire"]:
 		if has_arg(key):
 			a.append("--%s=%s" % [key, arg(key)])
+	_local_secret = Crypto.new().generate_random_bytes(16).hex_encode()
+	_local_server_port = port
+	OS.set_environment(HOST_SECRET_ENV, _local_secret)
 	local_server_pid = OS.create_process(exe, a)
+	OS.unset_environment(HOST_SECRET_ENV)
 	return local_server_pid > 0
+
+
+## The secret that makes this player the host of the server at `address`: only for the server this game
+## started itself, never sent anywhere else.
+func host_secret_for(address: String) -> String:
+	return _local_secret if local_server_pid > 0 and address == "127.0.0.1:%d" % _local_server_port else ""
 
 
 func stop_local_server() -> void:
@@ -164,6 +182,8 @@ func _c_hello(protocol: int, p_name: String, mod_signature: Array) -> void:
 	var details := {}
 	if protocol != protocol_id():
 		reason = "REJECT_PROTOCOL"
+	elif player_limit > 0 and accepted_peers.size() >= player_limit:
+		reason = "REJECT_FULL"
 	else:
 		var ours := Mods.network_signature()
 		var missing := ours.filter(func(s: String) -> bool: return s not in mod_signature)

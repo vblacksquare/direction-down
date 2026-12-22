@@ -122,6 +122,9 @@ func _body_at(i: int, p: Vector3, r: float, targets: Array) -> Dictionary:
 				if not world.ref_invulnerable(body):
 					return body
 		return {}
+	for body in FriendlyFire.around(world, world.decode_ref(owner[i]), p, r):
+		if not world.ref_invulnerable(body):
+			return body
 	# Linear scan over enemies: fine while players fire few projectiles.
 	for e in world.enemies.nearest(p, r + 2.0, 1):
 		var er := world.enemies.defs[world.enemies.etype[e]].radius
@@ -142,6 +145,8 @@ func _impact(i: int, def: ProjectileDef, at: Vector3, hit: Dictionary) -> void:
 	var victims: Array[Dictionary] = []
 	if float(ctx.splash) > 0.0:
 		victims = _in_radius(at, float(ctx.splash), by_player[i] == 1)
+		if by_player[i] == 1:
+			victims.append_array(FriendlyFire.around(world, shooter, at, float(ctx.splash)))
 	elif not hit.is_empty():
 		victims.append(hit)
 	world.counters.projectile_hits += victims.size()
