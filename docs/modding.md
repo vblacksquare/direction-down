@@ -170,6 +170,7 @@ never checked. Private repositories are not supported.
 | `api.character({...})` | Playable character, see below |
 | `api.sound({...})` | Sound, see below |
 | `api.music({...})` | A looping layer of a music track, see Music |
+| `api.mode({...})` | A game mode, see [Game modes and levels](#game-modes-and-levels) |
 | `api.action({...})`, `api.movement({...})`, `api.motor_state({...})` | A key, the numbers of the movement, state of a move of your own, see [Movement](#movement) |
 | `api.map_object({...})` | Something on the map that can be used once, see [Map objects](#map-objects) |
 | `api.map_object_group({...})` | Map objects sharing one count: `id`, `count` |
@@ -1084,6 +1085,41 @@ The paths are fields shared by all enemies of a kind of body and all players sta
 `src/server/swarm_nav.gd`), followed only while the straight way is blocked. Bosses use them too. When the
 server's ticks run over budget, the hook `server.load` says how much it eases off (`LoadControl.LEVELS`).
 
+## Game modes and levels
+
+A match is played by a mode. The game has the story (`story`); a mod adds its own, and with more than one the host
+chooses in the lobby (a dedicated server: `"mode"` in `settings` of its config file, or `--mode=<id>`).
+
+```gdscript
+api.mode({"id": "journey", "hooks": {"finale.start": _go_on, "level.changed": _arrive}})
+```
+
+| Field | Meaning |
+| --- | --- |
+| `id`, `name_key`, `desc_key` | The texts are `MODE_<ID>` and `MODE_<ID>_DESC` unless given |
+| `lose_when_all_dead` | `true`: the run is lost once nobody is alive |
+| `boss` | `true`: the boss point stands on the target site |
+| `director` | `true`: enemies are spawned over time |
+| `hooks` | Hook -> handler, like `api.on`, but they run only while this mode is played |
+
+`GameModeDef.now().id` is the mode being played, on the server and on clients. A mode has to be in a `both` mod.
+
+**Winning and losing.** `world.finish_run(won)` ends the run. Cancel `run.ending` to let it go on, `player.dying` to keep
+a player alive.
+
+**The next level.** `world.change_level()` (server) goes on to another level in the same run: players keep items, gold and
+health, the clock and the difficulty go on; enemies, objects, pickups, effects and `world.after` calls are gone. The match
+stands still until everybody has built it, then `level.changed` comes. The dead stay dead unless the mode revives them.
+
+- `world.change_level({"seed": 5, "stage": 3, "data": {"planet": "ice"}})` names the level; by default it is the next
+  `stage`, with a seed made of the last one. `data` (plain values) reaches every client.
+- `level.choose` decides which level a new run begins on (by default the same as before) and may change any other choice.
+- `level.rules` gets `seed`, `stage`, `data` and `mode`: build a different level by them. It runs on every computer, so go
+  by nothing else, or the players will stand in different worlds.
+- `world.level` is a new node after a change: do not keep the old one.
+
+`mods_src/example_journey` is a mode of three levels in a row.
+
 ## Hooks
 
 These run on the server (client hooks are further down). Handlers receive one dictionary and may change it; `ctx.cancel = true` stops `.before` events.
@@ -1113,6 +1149,7 @@ during a run unless a handler lowers it.
 | `enemy.killed` | `world, attacker, enemy, def_id, tags, position, elite` (id or empty) |
 | `player.joined` | `world, player, name, returning` (true: gets back what they left with): a player entered the match, its client is ready for `api.send_to_client(ctx.player.id, ...)` |
 | `player.left` | `world, player, name, on_purpose` (false: the connection was lost): a player is about to go, its body is still there |
+| `player.dying` | `world, player, attacker, hp, cancel`: a player has run out of health; cancel and he lives on with `hp` (1) |
 | `player.died` | `world, player, attacker` |
 | `player.revived` | `world, player, by` (the reviver, may be `none`) |
 | `player.spectating` | `world, player, reason` ("died", "joined": too late into the run, "rejoined": came back dead): the player starts to watch; not emitted when the death ends the run |
@@ -1136,7 +1173,7 @@ during a run unless a handler lowers it.
 | `effect.expire` | `world, target, effect`; not emitted when the body dies |
 | `run.summary` | `world, won, lines` (for the team), `players` (`name, peer_id` (0: left), `lines`): add lines to the end screen; a line is a text or translation key, or `[key, values...]` for `{0}`, `{1}` |
 | `barrier.add` | `world, target, type ("physical"/"magical"/"any"), amount, duration, cancel` |
-| `level.rules` | `rules`: the level's generation rules (see LevelGenerator.DEFAULT_RULES), change them before the level is built; emitted on the server and on every client, so the mod has to be `both` |
+| `level.rules` | `rules, seed, stage, data, mode`: the level's generation rules (see LevelGenerator.DEFAULT_RULES), change them before the level is built, going only by what is in here; emitted on the server and on every client, so the mod has to be `both` |
 | `projectile.launch` | every projectile hook has `world, id` (-1: a thrown weapon), `projectile` (its type), `thrown, owner, by_player` (it hurts enemies), `data` (a dictionary of your own that stays with this projectile), `returning`; here also `position, velocity, damage, gravity, life` (all mutable), `cancel` |
 | `projectile.fly` | every tick of the flight, before the projectile moves: `position, velocity, damage, gravity, life` (all mutable), `age, dt, stop` (set it to end the flight here); clients are not told, see `projectile.draw` |
 | `projectile.hit` | at every contact, before the damage: `target` (body or `{kind: "none"}` for the ground), `position, velocity, normal, damage, splash, fly_on` (set it to go on with `velocity`: pierce or bounce), `cancel` (no damage) |
@@ -1151,6 +1188,9 @@ during a run unless a handler lowers it.
 | `enemy.strike` | `world, enemy, attack, telegraph, cancel`: a telegraphed attack lands |
 | `run.started` | `world, seed`: the first tick of a run, its players and map objects are there: drop what you kept of the last run and start your timers (`world.after`) |
 | `run.tick` | `world, delta, time` (seconds of the run): 60 times a second while the run goes on, not while it is paused, over or in the lobby |
+| `run.ending` | `world, won, cancel`: the run is about to end; cancel and it goes on |
+| `level.choose` | `world, reason, stage, seed, data, mode`: which level comes, for a run (`reason` "run": by default the first one again) or after `world.change_level` ("next"); `stage`, `seed` and `data` are mutable, the clients get them too |
+| `level.changed` | `world, stage, seed, data`: everybody has built the next level of the run and it goes on: the place for its enemies, timers, and reviving the dead |
 | `run.ended` | `world, won, time` (seconds) |
 <!-- hooks:end -->
 
@@ -1175,6 +1215,7 @@ mods.
 | `profile.recorded` | `profile` (a copy), `run` (the record just credited): the local profile changed at a run's end or on leaving one |
 | `profile.page` | `screen, box, profile` (a copy): the statistics page; add your own Controls to `box` |
 | `projectile.draw` | `world` (the client's), `projectile` (its type), `thrown, owner, data, returning, age, dt, position, velocity` (the last two mutable): every frame of a drawn flight, looks only; to show what `projectile.fly` does on the server, register the same handler for both in a `both` mod |
+| `client.level_changed` | `world, stage, data`: this client has built the next level (`world.level` is a new node): drop what you kept of the last one |
 | `camera.update` | `world, player` (the one the camera follows), `camera, distance, fov, delta`: every frame; `distance` (metres behind the shoulder, reached smoothly) and `fov` are mutable |
 <!-- client-hooks:end -->
 

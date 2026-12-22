@@ -248,7 +248,7 @@ func _draw_icons() -> void:
 		var item: ItemDef = Content.items.get(entry.item)
 		if item and at.length() < SIDE * 0.5 - 8.0:
 			_draw_mark(at, Content.rarity_color(item.rarity), 3.5)
-	if world.level.target_rect.has_area():
+	if world.level.target_rect.has_area() and GameModeDef.now().boss:
 		_draw_target(at_edge(to_map(world.level.target_rect.get_center(), _center, _yaw), 9.0),
 			Level.TARGET_COLOR if world.boss_view == null or world.boss_view.state.stage == "idle" else Palette.DANGER)
 	if world.boss_view and world.boss_view.boss_position() != null:

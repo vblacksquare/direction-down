@@ -37,6 +37,8 @@ var members: Dictionary = {}
 ## The server's last word: {"open", "countdown", "settings", "host_known",
 ## "members": [[peer, name, character, ready, host]]}.
 var state: Dictionary = {}
+## The level to build on entering the World (Stages.info).
+var level_info: Dictionary = {}
 
 
 func _init() -> void:
@@ -130,9 +132,15 @@ func start() -> void:
 	countdown = 0.0
 	world.awaiting_players = true
 	print("[server] lobby: the run starts")
+	var next := world.stages.choose("run")
+	var other := not world.stages.is_current(next)
+	if other:
+		world.stages.info = next
 	for peer: int in members:
 		members[peer].ready = false
 		_send_start(peer)
+	if other:
+		world.stages.begin(next)
 
 
 ## The match is over and someone asked for the lobby: everybody goes back to it.
@@ -193,7 +201,7 @@ func _broadcast() -> void:
 func _send_start(peer: int) -> void:
 	if _connected(peer):
 		world.allow_loading(peer)
-		_s_start.rpc_id(peer)
+		_s_start.rpc_id(peer, world.stages.info)
 
 
 # === RPC: client -> server ===================================================
@@ -259,5 +267,6 @@ func _s_state(p_state: Dictionary) -> void:
 
 
 @rpc("authority", "reliable")
-func _s_start() -> void:
+func _s_start(info: Dictionary) -> void:
+	level_info = info
 	start_requested.emit()

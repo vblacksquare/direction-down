@@ -17,6 +17,7 @@ var enemy_attacks: Dictionary = {} # id -> EnemyAttackDef
 var attack_shapes: Dictionary = {} # id -> AttackShapeDef
 var elites: Dictionary = {}    # id -> EliteDef
 var music: Dictionary = {}     # id -> MusicDef, a layer of a track
+var modes: Dictionary = {}     # id -> GameModeDef
 var actions: Dictionary = {}   # id -> ActionDef, keys of mods
 ## Ids of the actions that travel in the input frame, sorted (ActionDef.bit).
 var shared_actions: Array[String] = []
@@ -145,6 +146,11 @@ func register_level_scatter(kind: String, paths: Array) -> void:
 	level_scatter[kind] = list
 
 
+func register_mode(def: GameModeDef) -> void:
+	_note_replaced("mode", modes.get(def.id), def)
+	modes[def.id] = def
+
+
 func register_action(def: ActionDef) -> void:
 	_note_replaced("action", actions.get(def.id), def)
 	actions[def.id] = def
@@ -237,6 +243,7 @@ func clear() -> void:
 	elites.clear()
 	music.clear()
 	actions.clear()
+	modes.clear()
 	shared_actions.clear()
 	movement.clear()
 	motor_state.clear()

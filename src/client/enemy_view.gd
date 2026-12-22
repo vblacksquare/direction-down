@@ -110,6 +110,10 @@ static var _shader: Shader
 var _graphics_revision := -1
 
 
+func level_changed(level: Level) -> void:
+	_level = level
+
+
 func setup(with_visuals: bool, level: Level) -> void:
 	_level = level
 	_visuals = with_visuals

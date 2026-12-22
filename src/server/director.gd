@@ -49,7 +49,7 @@ func _init(p_world: World) -> void:
 
 func step(dt: float) -> void:
 	var n_players := world.alive_player_count()
-	if n_players == 0:
+	if n_players == 0 or not GameModeDef.now().director:
 		return
 	var ctx := {"world": world, "rate": (1.5 + world.difficulty * 1.5) * (1.0 + 0.5 * (n_players - 1))}
 	ctx.rate = float(ctx.rate) * world.boss_fight.director_scale() * world.load_control.spawn_scale

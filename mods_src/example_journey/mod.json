@@ -1,0 +1,10 @@
+{
+	"id": "example_journey",
+	"name": "Example: Journey",
+	"version": "1.0.0",
+	"author": "Direction Down",
+	"api": "1.2",
+	"side": "both",
+	"entry": "main.gd",
+	"languages": ["ru"]
+}

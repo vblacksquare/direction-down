@@ -27,6 +27,8 @@ var ready_button: Button
 var character_button: Button
 var leave_button: Button
 var friendly_fire: CheckButton
+## The game mode; there only if there is more than one.
+var mode_button: OptionButton
 ## "max_players" / "max_enemies" -> [minus, value label, plus].
 var steppers: Dictionary = {}
 
@@ -99,6 +101,12 @@ func show_state(state: Dictionary, own_peer: int) -> void:
 	_settings = state.settings
 	friendly_fire.set_pressed_no_signal(_settings.friendly_fire)
 	friendly_fire.disabled = not host
+	if mode_button:
+		var modes := Content.modes.keys()
+		mode_button.select(modes.find(_settings.get("mode", GameModeDef.STORY)))
+		mode_button.disabled = not host
+		var mode: GameModeDef = Content.modes.get(_settings.get("mode"))
+		mode_button.tooltip_text = tr(mode.desc_key) if mode and tr(mode.desc_key) != mode.desc_key else ""
 	for key: String in steppers:
 		(steppers[key][1] as Label).text = str(_settings[key])
 		(steppers[key][0] as Button).disabled = not host
@@ -235,6 +243,15 @@ func _build_server() -> void:
 	box.add_child(UiTheme.rule())
 	_host_note = _text("", 14, UiTheme.TEXT_DIM)
 	box.add_child(_host_note)
+	if Content.modes.size() > 1:
+		mode_button = OptionButton.new()
+		mode_button.name = "Mode"
+		for mode: GameModeDef in Content.modes.values():
+			mode_button.add_item(tr(mode.name_key))
+		mode_button.item_selected.connect(func(i: int) -> void: settings_changed.emit({"mode": Content.modes.keys()[i]}))
+		mode_button.disabled = true
+		box.add_child(_text(tr("LOBBY_MODE"), 16, UiTheme.TEXT))
+		box.add_child(mode_button)
 	box.add_child(_stepper("max_players", "LOBBY_MAX_PLAYERS", PLAYER_STEP,
 		MatchSettings.MIN_PLAYERS, MatchSettings.MAX_PLAYERS))
 	var fire := HBoxContainer.new()

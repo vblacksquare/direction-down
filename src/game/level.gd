@@ -110,10 +110,12 @@ var _run_seed := 0
 var _graphics_revision := -1
 
 
-func build(run_seed: int, with_visuals: bool) -> void:
+## info: what the server chose (Stages.info): "stage", "data" and "mode" are for the mods.
+func build(run_seed: int, with_visuals: bool, info: Dictionary = {}) -> void:
 	_visuals = with_visuals
 	rules = LevelGenerator.complete_rules({})
-	Hooks.emit("level.rules", {"rules": rules})
+	Hooks.emit("level.rules", {"rules": rules, "seed": run_seed, "stage": info.get("stage", 0), "data": info.get("data", {}),
+		"mode": info.get("mode", GameModeDef.STORY)})
 	rules = LevelGenerator.complete_rules(rules)
 	var pieces := Content.level_piece_list()
 	if pieces.is_empty():

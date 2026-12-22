@@ -22,6 +22,9 @@ const PEER_TIMEOUT_MIN_MS := 3000
 const PEER_TIMEOUT_MAX_MS := 8000
 ## The same for one that builds its level: it answers nothing until that is done, on a slow computer for a while.
 const LOADING_TIMEOUT_MS := 90000
+## How long a client waits for a silent server: ENet's own defaults.
+const SERVER_TIMEOUT_MIN_MS := 5000
+const SERVER_TIMEOUT_MAX_MS := 30000
 const PLAYERS_PER_PACKET := 8
 const EVENTS_PER_PACKET := 16
 ## Local server: exit when nobody is connected for this long, or for LOCAL_LOST_WAIT if the last player of
@@ -138,6 +141,14 @@ var _bot_clock := 0.0
 var _bot_paused_for := 0.0
 ## Test bot (--bot-drop=SEC): drops an item this often.
 var _bot_drop_in := 0.0
+## Server: the level being played and the way to the next one.
+var stages: Stages
+## Client: the match stands still because somebody is still building the new level.
+var loading_level := false
+## Client: the level to build, and in how many ticks: the message about it has to be drawn first.
+var _next_level: Dictionary = {}
+var _next_level_in := 0
+var _level_n := 0
 var _players_root: Node3D
 ## Server: [seconds left, Callable] run by after().
 var _delayed: Array = []
@@ -177,7 +188,9 @@ func setup_server(p_seed: int) -> void:
 			_give_test_barrier({"kind": "enemy", "id": ctx.enemy}))
 	run_seed = p_seed
 	rng.seed = p_seed
-	level.build(p_seed, false)
+	stages = Stages.new(self)
+	stages.info = stages.choose("run")
+	level.build(stages.info.seed, false, stages.info)
 	_test_effects = Net.has_arg("test-effects")
 	_revive_after = float(Net.arg("revive-after", "0"))
 	_restart_timeout = float(Net.arg("restart-timeout", str(RestartVote.DEFAULT_TIMEOUT)))
@@ -206,7 +219,10 @@ func setup_client(info: Dictionary, p_bot: bool) -> void:
 	autoplay = Net.has_arg("autoplay")
 	run_seed = int(info.get("seed", 0))
 	lobby_available = bool(info.get("lobby", false))
-	level.build(run_seed, not is_bot)
+	var first: Dictionary = info.get("level", {})
+	GameModeDef.select(str(first.get("mode", GameModeDef.STORY)))
+	_level_n = int(first.get("n", 0))
+	level.build(int(first.get("seed", run_seed)), not is_bot, first)
 	Effects.build_table()
 	EffectLoad.reset()
 	enemy_view = EnemyView.new()
@@ -247,7 +263,7 @@ func setup_client(info: Dictionary, p_bot: bool) -> void:
 		hud.world = self
 		Hooks.emit("hud.ready", {"world": self, "hud": hud})
 	Hooks.emit("client.run_started", {"world": self, "joined": true})
-	_c_ready.rpc_id(1, Net.arg("character"))
+	_c_ready.rpc_id(1, Net.arg("character"), _level_n)
 
 
 func _physics_process(delta: float) -> void:
@@ -260,6 +276,10 @@ func _physics_process(delta: float) -> void:
 		if is_bot:
 			_bot_pause(delta)
 			_bot_drop(delta)
+		if _next_level_in > 0:
+			_next_level_in -= 1
+			if _next_level_in == 0:
+				_build_next_level()
 		if local_player:
 			local_player.client_tick(delta)
 			spectator.update()
@@ -273,6 +293,11 @@ func _server_tick(delta: float) -> void:
 			print("[server] nobody connected for %ds, exiting" % _idle_limit)
 			get_tree().quit()
 	if lobby and lobby.holds_run():
+		return
+	if not stages.loading.is_empty():
+		for p: Player in players.values():
+			p.discard_input()
+		stages.step(delta)
 		return
 	tick += 1
 	_dot_numbers = 0
@@ -288,7 +313,7 @@ func _server_tick(delta: float) -> void:
 				lobby.reopen()
 			else:
 				_reset_run()
-	elif not players.is_empty():
+	elif not players.is_empty() and not stages.take_request():
 		# An empty server stands still: no clock, no growing difficulty, until a player is there.
 		if not _run_begun:
 			_run_begun = true
@@ -378,7 +403,7 @@ func _reachable(peer: int) -> bool:
 
 ## A player who left or came back dead can leave a run with no one to carry it on.
 func _end_run_if_nobody_alive() -> void:
-	if not run_over and not players.is_empty() and alive_player_count() == 0:
+	if not run_over and not players.is_empty() and alive_player_count() == 0 and GameModeDef.now().lose_when_all_dead:
 		_end_run(false)
 
 
@@ -448,6 +473,7 @@ func _left_alone(delta: float) -> bool:
 
 func _on_peer_left(peer_id: int, pname: String) -> void:
 	ready_peers.erase(peer_id)
+	stages.forget(peer_id)
 	replicator.forget(peer_id)
 	var p: Player = players.get(peer_id)
 	if p:
@@ -736,6 +762,10 @@ func on_killed(attacker: Dictionary, target: Dictionary, ctx: Dictionary) -> voi
 			boss_fight.defeated(target.id)
 	else:
 		var p: Player = players[target.id]
+		var dying := {"world": self, "player": target, "attacker": attacker, "hp": 1.0, "cancel": false}
+		if Hooks.emit("player.dying", dying).cancel:
+			p.hp = clampf(dying.hp, 1.0, maxf(p.stats["max_health"], 1.0))
+			return
 		p.alive = false
 		p.hp = 0.0
 		p.effects.clear()
@@ -744,8 +774,7 @@ func on_killed(attacker: Dictionary, target: Dictionary, ctx: Dictionary) -> voi
 		push_event(["died", p.player_name])
 		print("[server] %s died" % p.player_name)
 		Hooks.emit("player.died", {"world": self, "player": target, "attacker": attacker})
-		if alive_player_count() == 0:
-			_end_run(false)
+		_end_run_if_nobody_alive()
 		if not p.alive and not run_over:
 			spectators.started(p, "died")
 
@@ -885,9 +914,17 @@ func finish_run(won: bool) -> void:
 		_end_run(won)
 
 
+## For mods: goes on to another level at the next tick, in the same run: players keep their items, gold and health, the
+## clock and the difficulty go on, enemies, objects, pickups and World.after calls are gone. `wanted` may hold "seed",
+## "stage" and "data" (plain values, for "level.rules" and "level.changed"); by default it is the next stage.
+func change_level(wanted: Dictionary = {}) -> void:
+	if is_server and not run_over:
+		stages.request(wanted)
+
+
 ## The run is won or lost: players get the summary and vote for the next one. Once per run.
 func _end_run(won: bool) -> void:
-	if run_over:
+	if run_over or Hooks.emit("run.ending", {"world": self, "won": won, "cancel": false}).cancel:
 		return
 	run_over = true
 	# A boss may die while the match is paused: the end screen is no place for a pause.
@@ -932,6 +969,7 @@ func restart_requested(peer: int, to_lobby: bool = false) -> void:
 ## Server settings from the lobby or the server's configuration.
 func apply_settings(settings: MatchSettings) -> void:
 	friendly_fire = settings.friendly_fire
+	GameModeDef.select(settings.mode)
 	director.max_enemies = maxi(settings.max_enemies, director.bench_enemies)
 
 
@@ -947,30 +985,81 @@ func remove_players() -> void:
 	paused = false
 	resume_in = 0.0
 	awaiting_players = false
-	_reset_run()
+	_reset_run(false)
 
 
-func _reset_run() -> void:
+## Everything of this level that does not belong in the next one, or in the next run.
+func _clear_level() -> void:
+	enemies.clear()
+	projectiles.clear()
+	thrown.clear()
+	barrier_pulse.clear()
+	enemy_attacks.clear()
+	boss_fight.reset()
+	pickups.clear()
+	_delayed.clear()
+	revival.clear()
+
+
+## Server: replaces the level (Stages.begin) and puts everybody into it.
+func enter_level(info: Dictionary) -> void:
+	_clear_level()
+	_replace_level(info)
+	enemies.level_changed()
+	objects.spawn()
+	for p: Player in players.values():
+		# Also gives back what lies about in the old level: a thrown spear.
+		p.reset_status()
+		p.recompute_stats()
+		p.teleport(level.player_spawn_point(rng))
+	for state: Dictionary in saved_players.values():
+		state.position = level.player_spawn_point(rng)
+		state.velocity = Vector3.ZERO
+
+
+func _replace_level(info: Dictionary) -> void:
+	# At once: two levels must not share the physics space, nor the viewport.
+	remove_child(level)
+	level.queue_free()
+	level = Level.new()
+	level.name = "Level"
+	add_child(level)
+	level.build(info.seed, not is_server and not is_bot, info)
+
+
+## Server: what a peer that has built the level needs to know of it.
+func send_level_state(peer: int) -> void:
+	limit_timeout(peer)
+	_s_objects.rpc_id(peer, objects.pack())
+	_s_pickups.rpc_id(peer, pickups.pack())
+	boss_fight.send_to(peer)
+
+
+## Server: everybody has built the level.
+func level_ready() -> void:
+	for rp: int in ready_peers:
+		if _reachable(rp):
+			_s_level_ready.rpc_id(rp)
+	if paused:
+		_send_pause(ready_peers.keys())
+
+
+## `choose`: the next run begins at once, on the level picked for it; otherwise the lobby picks it.
+func _reset_run(choose: bool = true) -> void:
 	run_over = false
 	_run_begun = false
 	run_time = 0.0
 	difficulty = 1.0
 	_difficulty_floor = 1.0
-	enemies.clear()
-	projectiles.clear()
-	thrown.clear()
+	_clear_level()
+	stages.forget_request()
 	# State saved from the previous run must not come back into this one.
 	saved_players.clear()
 	stats.clear()
 	run_summary = {}
 	_record_wait = RECORD_EVERY
 	director.credits = 0.0
-	barrier_pulse.clear()
-	enemy_attacks.clear()
-	boss_fight.reset()
 	objects.spawn()
-	pickups.clear()
-	_delayed.clear()
 	for p: Player in players.values():
 		p.reset_status()
 		set_character(p, p.character)
@@ -981,7 +1070,6 @@ func _reset_run() -> void:
 		p.mana = p.stats["max_mana"]
 		p.teleport(level.player_spawn_point(rng))
 	spectators.reset()
-	revival.clear()
 	for rp in ready_peers:
 		if not _reachable(rp):
 			continue
@@ -991,17 +1079,29 @@ func _reset_run() -> void:
 		for p: Player in players.values():
 			_s_player_items.rpc_id(rp, p.peer_id, p.items)
 	print("[server] new run")
+	if choose:
+		var next := stages.choose("run")
+		if not stages.is_current(next):
+			stages.begin(next)
 
 
 # === RPC: client -> server ===================================================
 
-## character: the CharacterDef id the player picked.
+## character: the CharacterDef id the player picked. n: the level it has built (Stages.info).
 @rpc("any_peer", "reliable")
-func _c_ready(character: String) -> void:
+func _c_ready(character: String, n: int) -> void:
 	if not is_server:
 		return
 	var peer := multiplayer.get_remote_sender_id()
+	if players.has(peer):
+		stages.built(peer, n)
+		return
 	if not Net.accepted_peers.has(peer) or players.has(peer) or (lobby and lobby.open):
+		return
+	if n != int(stages.info.n):
+		# The match went on to another level while this one was being built.
+		allow_loading(peer)
+		_s_level.rpc_id(peer, stages.info)
 		return
 	var pname: String = Net.accepted_peers[peer]
 	limit_timeout(peer)
@@ -1260,6 +1360,39 @@ func _s_new_run() -> void:
 	Hooks.emit("client.run_started", {"world": self, "joined": false})
 
 
+## Build this level (Stages.info) and say so.
+@rpc("authority", "reliable")
+func _s_level(info: Dictionary) -> void:
+	print("[client] next level: stage %d, seed %d" % [info.stage, info.seed])
+	_set_timeout(1, LOADING_TIMEOUT_MS, LOADING_TIMEOUT_MS)
+	_next_level = info
+	_next_level_in = 3
+	loading_level = true
+	_set_stopped(true)
+
+
+func _build_next_level() -> void:
+	GameModeDef.select(_next_level.mode)
+	_level_n = _next_level.n
+	_replace_level(_next_level)
+	enemy_view.level_changed(level)
+	boss_view.level_changed()
+	if projectile_view:
+		projectile_view.level_changed(level)
+	Hooks.emit("client.level_changed", {"world": self, "stage": _next_level.stage, "data": _next_level.data})
+	_c_ready.rpc_id(1, Net.arg("character"), _level_n)
+
+
+@rpc("authority", "reliable")
+func _s_level_ready() -> void:
+	if not loading_level:
+		return
+	print("[client] the match goes on")
+	_set_timeout(1, SERVER_TIMEOUT_MIN_MS, SERVER_TIMEOUT_MAX_MS)
+	loading_level = false
+	_set_stopped(false)
+
+
 ## The boss point and the fight (BossFight.state()); on join and on every change.
 @rpc("authority", "reliable")
 func _s_boss(state: Dictionary) -> void:
@@ -1282,10 +1415,16 @@ func _s_pause(p_paused: bool, by: String, disconnect: bool, countdown: float) ->
 		Sfx.play("pause")
 	elif countdown > 0.0:
 		Sfx.play("countdown_tick")
-	paused = p_paused
+	_set_stopped(p_paused)
 	pause_by = by
 	pause_disconnect = disconnect
 	resume_in = countdown
+	print("[client] %s" % ("resumed" if not paused else "resuming in %ds (%s)" % [countdown, by] if countdown > 0.0
+		else "paused (%s%s)" % [by, " disconnected" if disconnect else ""]))
+
+
+func _set_stopped(stopped: bool) -> void:
+	paused = stopped
 	if not is_bot:
 		MatchClock.set_stopped(paused)
 	enemy_view.set_paused(paused)
@@ -1294,8 +1433,6 @@ func _s_pause(p_paused: bool, by: String, disconnect: bool, countdown: float) ->
 		thrown_view.paused = paused
 	if paused and local_player:
 		local_player.stop_prediction()
-	print("[client] %s" % ("resumed" if not paused else "resuming in %ds (%s)" % [countdown, by] if countdown > 0.0
-		else "paused (%s%s)" % [by, " disconnected" if disconnect else ""]))
 
 
 @rpc("authority", "unreliable_ordered")

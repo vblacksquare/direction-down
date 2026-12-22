@@ -179,6 +179,19 @@ func motor_state(d: Dictionary) -> void:
 			Content.register_motor_field(field, d[field])
 
 
+## A game mode (GameModeDef), offered in the lobby. Its "hooks" run only while it is played. Belongs in a both-side mod.
+func mode(d: Dictionary) -> GameModeDef:
+	var def := GameModeDef.new(d, mod.id)
+	_check_fields("mode", def, d)
+	Content.register_mode(def)
+	for event: String in def.hooks:
+		var handler: Callable = def.hooks[event]
+		on(event, func(ctx: Dictionary) -> void:
+			if GameModeDef.now() == def:
+				handler.call(ctx))
+	return def
+
+
 ## A key of the mod's own (ActionDef): "id", "bind", "hold". Its name is ACTION_<ID>.
 func action(d: Dictionary) -> ActionDef:
 	var def := ActionDef.new(d, mod.id)
