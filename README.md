@@ -120,10 +120,48 @@ The guardian is half beast, half native machine, and each of its attacks has its
 
 Main menu → Settings, or Esc in a run (the run goes on meanwhile). Every key and every ability can be bound to
 any key or mouse button (taking a key another action has swaps the two); mouse sensitivity and inversion, field of
-view, fullscreen, vsync, frame limit, volumes (the `Master`, `Music` and `SFX` buses), damage numbers, enemy hit
+view, fullscreen, vsync, frame limit, graphics quality (below), volumes (the `Master`, `Music` and `SFX` buses), damage numbers, enemy hit
 flash, camera shake (when hurt and from the player's own heavy blows) and effects intensity (it thins out tracers, lightning and bursts). They are saved to
 `user://settings.cfg`, a readable ConfigFile with a `version` for migrations. An ability keeps the key it got the
 first time it was met.
+
+### Graphics quality and weak PCs
+
+Three presets; "high" is the default and the game's full look. Changing any one of their settings shows the
+preset as "custom". All of them apply at once, in a run too.
+
+| Setting | Low | Medium | High |
+|---|---|---|---|
+| Grass blades | 30% | 60% | 100% |
+| Flowers, bushes, pebbles, debris | 35% | 70% | 100% |
+| Distance of grass and small things | 50% | 75% | 100% |
+| Far scenery (planet, vista) | off | on | on |
+| Shadows | off | simple (one split, 63 m, half the map size) | full (two splits, 140 m) |
+| Ambient occlusion, volumetric fog | off | off | on |
+| Bloom | off | on | on |
+| 3D render scale | 70% | 85% | 100% |
+| Ink outline round enemies | off | on | on |
+| Particles | 35% | 70% | 100% |
+
+What a preset draws round the spawn (seed 7, counted headless by `tools/tests/graphics.gd`; not a frame rate,
+which nobody has measured):
+
+| Preset | Grass patches | Other scatter | Triangles of scatter and vista | Scatter chunks | Fog volumes | Pixels |
+|---|---|---|---|---|---|---|
+| High | 23 134 | 3 175 | 2.83 M | 67 | 5 | 100% |
+| Medium | 15 113 | 1 490 | 1.19 M | 41 | 0 | 72% |
+| Low | 8 562 | 428 | 0.39 M | 20 | 0 | 49% |
+
+**Renderer** (needs a restart): Forward+ (default) or Mobile, which is lighter and has no ambient occlusion or
+volumetric fog. The choice is written to `user://override.cfg`, which Godot reads at start
+(`application/config/project_settings_override`), in exported builds too. If the game does not start with it,
+delete that file, or run once with `--rendering-method forward_plus`. Godot's Compatibility (OpenGL) renderer
+is not offered: the game's shaders have never been run by it.
+
+**Effects in a crowded fight** ("Убавлять эффекты в свалке", on by default): when many decorative effects are
+alive, or frames take longer than 60 FPS (or your frame limit) allows, fewer and dimmer ones are shown, sinking
+and recovering smoothly, down to a quarter. Danger telegraphs, area-shot rings and effects within 3 m of the
+watched player are never reduced. It multiplies with "effects intensity".
 
 ## Spectating
 

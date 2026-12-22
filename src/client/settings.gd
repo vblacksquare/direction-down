@@ -6,23 +6,34 @@ class_name Settings
 ## Test switch: --settings=PATH reads and writes another file. Bots and --write-movie recordings
 ## without it use the defaults and save nothing, so tests don't depend on the user's settings.
 
-const VERSION := 1
+const VERSION := 2
 const DEFAULT_PATH := "user://settings.cfg"
 ## name -> [section, default, min, max, step]; min, max and step only for numbers.
-## The order is the order of the settings menu.
+## The order is the order of the settings menu. The "graphics" ones are what Graphics presets set (the
+## renderer aside); their defaults are the "high" preset.
 const SCHEMA := {
 	"mouse_sensitivity": ["controls", 1.0, 0.1, 5.0, 0.05],
 	"invert_y": ["controls", false],
 	"fov": ["screen", 80.0, 60.0, 110.0, 1.0],
 	"fullscreen": ["screen", false],
 	"vsync": ["screen", true],
-	# Level look: ambient occlusion, the ground mist (volumetric fog) and the far scenery (planet, vista).
-	# All on by default; turn them off on weak PCs.
-	"ssao": ["screen", true],
-	"volumetric_fog": ["screen", true],
-	"far_scenery": ["screen", true],
 	# 0: no limit.
 	"max_fps": ["screen", 0, 0, 300, 10],
+	"grass_density": ["graphics", 1.0, 0.0, 1.0, 0.05],
+	"scatter_density": ["graphics", 1.0, 0.0, 1.0, 0.05],
+	"detail_distance": ["graphics", 1.0, 0.4, 1.0, 0.05],
+	# The far scenery (planet, vista), ambient occlusion and the ground mist (volumetric fog).
+	"far_scenery": ["graphics", true],
+	# Graphics.SHADOWS_*: off, low, full.
+	"shadows": ["graphics", 2, 0, 2, 1],
+	"ssao": ["graphics", true],
+	"volumetric_fog": ["graphics", true],
+	"bloom": ["graphics", true],
+	"render_scale": ["graphics", 1.0, 0.5, 1.0, 0.05],
+	"outlines": ["graphics", true],
+	"particle_amount": ["graphics", 1.0, 0.25, 1.0, 0.05],
+	# Graphics.RENDERERS; read by Godot at start.
+	"renderer": ["graphics", 0, 0, 1, 1],
 	"master_volume": ["sound", 1.0, 0.0, 1.0, 0.05],
 	"music_volume": ["sound", 1.0, 0.0, 1.0, 0.05],
 	"sfx_volume": ["sound", 1.0, 0.0, 1.0, 0.05],
@@ -30,7 +41,18 @@ const SCHEMA := {
 	"hit_flash": ["effects", true],
 	"camera_shake": ["effects", true],
 	"effects_intensity": ["effects", 1.0, 0.0, 1.0, 0.05],
+	# EffectLoad: fewer and dimmer decorative effects when a fight gets too busy.
+	"auto_effects": ["effects", true],
 }
+## Numbers shown as a list to choose from: name -> translation keys, one per value from 0.
+const CHOICES := {
+	"shadows": ["SETTING_SHADOWS_OFF", "SETTING_SHADOWS_LOW", "SETTING_SHADOWS_HIGH"],
+	"renderer": ["SETTING_RENDERER_FORWARD", "SETTING_RENDERER_MOBILE"],
+}
+## Settings that take effect with the next start of the game.
+const RESTART: Array[String] = ["renderer"]
+## Where version 1 kept settings that have moved since: name -> its section then.
+const MOVED_FROM_V1 := {"ssao": "screen", "volumetric_fog": "screen", "far_scenery": "screen"}
 ## Sound buses the volumes control; sounds should play on "Music" or "SFX".
 const BUSES := {"master_volume": "Master", "music_volume": "Music", "sfx_volume": "SFX"}
 
@@ -40,6 +62,8 @@ static var values: Dictionary = defaults()
 static var bindings: Dictionary = {}
 static var path := DEFAULT_PATH
 static var read_only := false
+## Grows with every change of a graphics setting; whoever draws by them compares it to the last one seen.
+static var graphics_revision := 0
 
 
 static func defaults() -> Dictionary:
@@ -55,14 +79,18 @@ static func load_file(p: String = "") -> void:
 	path = p if p != "" else Net.arg("settings", DEFAULT_PATH)
 	values = defaults()
 	bindings = {}
+	graphics_revision += 1
 	if read_only:
 		return
 	var cfg := ConfigFile.new()
 	if cfg.load(path) != OK:
 		return
-	# Older files would be migrated here, by their "version", once VERSION grows.
+	# Version 2 added the graphics settings; what a version 1 file lacks keeps its default, today's look.
+	var version := int(cfg.get_value("meta", "version", 1))
 	for name: String in SCHEMA:
 		var section: String = SCHEMA[name][0]
+		if version < 2:
+			section = MOVED_FROM_V1.get(name, section)
 		if cfg.has_section_key(section, name):
 			values[name] = clean(name, cfg.get_value(section, name))
 	if cfg.has_section("keys"):
@@ -105,6 +133,11 @@ static func clean(name: String, v: Variant) -> Variant:
 static func set_value(name: String, v: Variant) -> void:
 	values[name] = clean(name, v)
 	_apply_values()
+	if name == "renderer":
+		_sync_renderer()
+	elif SCHEMA[name][0] == "graphics":
+		graphics_revision += 1
+		Graphics.apply_global()
 	# Only its own switch changes the window mode. The player can also make the window fullscreen
 	# with the system's button, and any other setting (a slider being dragged) must not undo that.
 	match name:
@@ -114,8 +147,26 @@ static func set_value(name: String, v: Variant) -> void:
 			_apply_vsync()
 
 
+## Sets every setting of a graphics preset (Graphics.PRESETS).
+static func set_preset(id: String) -> void:
+	var preset := Graphics.preset_values(id)
+	for name: String in preset:
+		values[name] = preset[name]
+	graphics_revision += 1
+	Graphics.apply_global()
+
+
+## The renderer goes to the file Godot reads at start; a test's settings file leaves the player's alone.
+static func _sync_renderer() -> void:
+	if not read_only and (path == DEFAULT_PATH or Graphics.override_path != Graphics.DEFAULT_OVERRIDE):
+		Graphics.write_renderer(int(values.renderer))
+
+
 ## Screen and sound. Bindings are applied by InputSetup and AbilityBinds.
 static func apply() -> void:
+	graphics_revision += 1
+	Graphics.apply_global()
+	_sync_renderer()
 	_apply_values()
 	_apply_window_mode()
 	_apply_vsync()

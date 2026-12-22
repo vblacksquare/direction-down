@@ -43,9 +43,10 @@ static func damage_number(parent: Node3D, pos: Vector3, amount: float, crits: in
 		label.queue_free())
 
 
-static func tracer(parent: Node3D, from: Vector3, to: Vector3) -> void:
+## `shine` here and below: how bright, 0.5 to 1 (EffectLoad.shine).
+static func tracer(parent: Node3D, from: Vector3, to: Vector3, shine: float = 1.0) -> void:
 	var mesh := ImmediateMesh.new()
-	mesh.surface_begin(Mesh.PRIMITIVE_LINES, Palette.unshaded(Palette.PLAYER_NEON))
+	mesh.surface_begin(Mesh.PRIMITIVE_LINES, Palette.unshaded(EffectLoad.dim(Palette.PLAYER_NEON, shine)))
 	mesh.surface_add_vertex(from)
 	mesh.surface_add_vertex(to)
 	mesh.surface_end()
@@ -56,13 +57,13 @@ static func tracer(parent: Node3D, from: Vector3, to: Vector3) -> void:
 	parent.get_tree().create_timer(0.05).timeout.connect(mi.queue_free)
 
 
-static func burst(parent: Node3D, pos: Vector3, kind: String) -> void:
+static func burst(parent: Node3D, pos: Vector3, kind: String, shine: float = 1.0) -> void:
 	var mi := MeshInstance3D.new()
 	var sphere := SphereMesh.new()
 	sphere.radius = 0.35
 	sphere.height = 0.7
 	mi.mesh = sphere
-	mi.material_override = Palette.glow(Color(0.5, 0.7, 1.0) if kind == "shock" else Palette.PLAYER_NEON, 4.0)
+	mi.material_override = Palette.glow(Color(0.5, 0.7, 1.0) if kind == "shock" else Palette.PLAYER_NEON, 4.0 * shine)
 	parent.add_child(mi)
 	mi.position = pos
 	var tw := mi.create_tween()
@@ -71,7 +72,7 @@ static func burst(parent: Node3D, pos: Vector3, kind: String) -> void:
 
 
 ## Jagged lightning from one point to each of the targets, raised so the bodies don't hide it.
-static func arcs(parent: Node3D, from: Vector3, targets: Array) -> void:
+static func arcs(parent: Node3D, from: Vector3, targets: Array, shine: float = 1.0) -> void:
 	var mesh := ImmediateMesh.new()
 	# Its own material: the shared glow materials are cel-shaded ShaderMaterials that cull back faces.
 	var color := Color(0.65, 0.8, 1.0)
@@ -80,7 +81,7 @@ static func arcs(parent: Node3D, from: Vector3, targets: Array) -> void:
 	material.albedo_color = color
 	material.emission_enabled = true
 	material.emission = color
-	material.emission_energy_multiplier = 4.0
+	material.emission_energy_multiplier = 4.0 * shine
 	material.cull_mode = BaseMaterial3D.CULL_DISABLED  # flat strips, seen from both sides
 	mesh.surface_begin(Mesh.PRIMITIVE_TRIANGLES, material)
 	var lift := Vector3(0.0, 0.45, 0.0)
@@ -108,7 +109,8 @@ static func arcs(parent: Node3D, from: Vector3, targets: Array) -> void:
 
 ## A heavy blade meeting a body: a white streak along the cut and sparks thrown on past it. dir: the way the
 ## blade moves; power 1 is an ordinary blow.
-static func impact(parent: Node3D, pos: Vector3, dir: Vector3, power: float, sparks: bool = true) -> void:
+static func impact(parent: Node3D, pos: Vector3, dir: Vector3, power: float, sparks: bool = true,
+		shine: float = 1.0) -> void:
 	var cut := MeshInstance3D.new()
 	var streak := SphereMesh.new()
 	streak.radius = 0.5
@@ -116,7 +118,7 @@ static func impact(parent: Node3D, pos: Vector3, dir: Vector3, power: float, spa
 	streak.radial_segments = 8
 	streak.rings = 4
 	cut.mesh = streak
-	cut.material_override = Palette.unshaded(Color(0.9, 0.98, 1.0))
+	cut.material_override = Palette.unshaded(EffectLoad.dim(Color(0.9, 0.98, 1.0), shine))
 	cut.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	parent.add_child(cut)
 	# Its long axis (X) along the cut, tipped a little, never twice the same.
@@ -134,11 +136,11 @@ static func impact(parent: Node3D, pos: Vector3, dir: Vector3, power: float, spa
 	p.emitting = false
 	p.one_shot = true
 	p.explosiveness = 1.0
-	p.amount = roundi(12 * power)
+	p.amount = Graphics.particles(roundi(12 * power))
 	p.lifetime = 0.35
 	var shard := BoxMesh.new()
 	shard.size = Vector3(0.025, 0.22, 0.025)
-	shard.material = Palette.unshaded(Color(0.6, 0.9, 1.0))
+	shard.material = Palette.unshaded(EffectLoad.dim(Color(0.6, 0.9, 1.0), shine))
 	p.mesh = shard
 	p.particle_flag_align_y = true
 	p.direction = (dir + Vector3(0.0, 0.45, 0.0)).normalized()
@@ -160,7 +162,7 @@ static func impact(parent: Node3D, pos: Vector3, dir: Vector3, power: float, spa
 
 
 ## The ground answering a stamp: a low ring running out from pos.
-static func shockwave(parent: Node3D, pos: Vector3, radius: float) -> void:
+static func shockwave(parent: Node3D, pos: Vector3, radius: float, shine: float = 1.0) -> void:
 	var mi := MeshInstance3D.new()
 	var ring := TorusMesh.new()
 	ring.inner_radius = 0.94
@@ -169,7 +171,7 @@ static func shockwave(parent: Node3D, pos: Vector3, radius: float) -> void:
 	var material := StandardMaterial3D.new()
 	material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	material.albedo_color = Color(0.7, 0.92, 1.0, 0.5)
+	material.albedo_color = Color(0.7, 0.92, 1.0, 0.5 * shine)
 	mi.material_override = material
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	parent.add_child(mi)
@@ -182,13 +184,13 @@ static func shockwave(parent: Node3D, pos: Vector3, radius: float) -> void:
 
 
 ## Expanding ring where an ability was used.
-static func ability(parent: Node3D, pos: Vector3, color: Color) -> void:
+static func ability(parent: Node3D, pos: Vector3, color: Color, shine: float = 1.0) -> void:
 	var mi := MeshInstance3D.new()
 	var ring := TorusMesh.new()
 	ring.inner_radius = 0.55
 	ring.outer_radius = 0.7
 	mi.mesh = ring
-	mi.material_override = Palette.glow(color, 3.0)
+	mi.material_override = Palette.glow(color, 3.0 * shine)
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	parent.add_child(mi)
 	mi.position = pos

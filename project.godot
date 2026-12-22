@@ -12,6 +12,7 @@ config_version=5
 
 config/name="Direction Down"
 run/main_scene="res://src/main.tscn"
+config/project_settings_override="user://override.cfg"
 config/features=PackedStringArray("4.8", "Forward Plus")
 config/icon="res://icon.svg"
 

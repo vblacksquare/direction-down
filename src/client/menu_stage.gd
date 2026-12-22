@@ -21,6 +21,10 @@ var camera: Camera3D
 var _pivot: Node3D
 var _ring: MeshInstance3D
 var _accent_light: OmniLight3D
+var _sun: DirectionalLight3D
+var _env: Environment
+## Settings.graphics_revision the stage was last dressed for.
+var _graphics_revision := -1
 var _yaw := REST_YAW
 var _spin := 0.0  # radians a second, left over from the last drag
 var _held := false
@@ -55,6 +59,8 @@ func _ready() -> void:
 
 
 func _process(delta: float) -> void:
+	if _graphics_revision != Settings.graphics_revision:
+		_apply_graphics()
 	if _facing:
 		_yaw = lerp_angle(_yaw, REST_YAW, 1.0 - exp(-delta * 7.0))
 	elif _held:
@@ -153,8 +159,7 @@ func _build_world() -> void:
 	sun.light_color = Color(0.8, 0.88, 1.0)
 	sun.light_energy = 1.5
 	sun.rotation = Vector3(deg_to_rad(-38.0), deg_to_rad(38.0), 0.0)
-	sun.shadow_enabled = true
-	sun.directional_shadow_max_distance = 20.0
+	_sun = sun
 	add_child(sun)
 	# From behind, so the silhouette gets an edge in the character's colour.
 	_accent_light = OmniLight3D.new()
@@ -182,7 +187,7 @@ func _build_world() -> void:
 	env.ambient_light_color = Color(0.42, 0.5, 0.72)
 	env.ambient_light_energy = 0.7
 	env.tonemap_mode = Environment.TONE_MAPPER_AGX
-	env.glow_enabled = true
+	_env = env
 	env.glow_intensity = 0.7
 	env.glow_hdr_threshold = 1.1
 	env.fog_enabled = true
@@ -195,6 +200,12 @@ func _build_world() -> void:
 	var we := WorldEnvironment.new()
 	we.environment = env
 	add_child(we)
+
+
+func _apply_graphics() -> void:
+	_graphics_revision = Settings.graphics_revision
+	_env.glow_enabled = bool(Settings.values.bloom)
+	Graphics.apply_sun(_sun, 20.0, DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS)
 
 
 func _build_pedestal() -> void:

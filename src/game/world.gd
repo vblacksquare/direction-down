@@ -170,6 +170,7 @@ func setup_client(info: Dictionary, p_bot: bool) -> void:
 	lobby_available = bool(info.get("lobby", false))
 	level.build(run_seed, not is_bot)
 	Effects.build_table()
+	EffectLoad.reset()
 	enemy_view = EnemyView.new()
 	enemy_view.name = "Enemies"
 	add_child(enemy_view)
@@ -1180,11 +1181,11 @@ func _client_event(e: Array) -> void:
 			if killed and killed.death_sound != "":
 				Sfx.play_at(killed.death_sound, e[1])
 		"shot":
-			if e[1] != me and not is_bot and _fx_roll():
-				Fx.tracer(_fx_root, e[2], e[3])
+			if e[1] != me and not is_bot and _fx_roll([e[3]]):
+				Fx.tracer(_fx_root, e[2], e[3], EffectLoad.shine([e[3]]))
 		"bolt":
 			# The owner drew its own when its hand let go (see the hand bolt in mods/core).
-			if e[1] != me and not is_bot and players.has(e[1]) and _fx_roll():
+			if e[1] != me and not is_bot and players.has(e[1]) and _fx_roll([e[3]]):
 				_ghost_lightning(players[e[1]], e[2], e[3])
 		"pickup":
 			if e[1] == me and hud:
@@ -1211,15 +1212,16 @@ func _client_event(e: Array) -> void:
 		"efx":
 			enemy_view.set_effects(e[1], e[2], e[3])
 		"arcs":
-			if not is_bot and _fx_roll():
-				Fx.arcs(_fx_root, e[1], e[2])
+			if not is_bot and _fx_roll(e[2]):
+				Fx.arcs(_fx_root, e[1], e[2], EffectLoad.shine(e[2]))
 			Sfx.play_at("chain_arc", e[1])
 		"ability":
 			if not is_bot:
 				var def: AbilityDef = Abilities.table()[e[2]]
 				if not def.play.is_valid():
-					if _fx_roll():
-						Fx.ability(_fx_root, e[3] + Vector3(0.0, 0.9, 0.0), def.color)
+					var at: Vector3 = e[3] + Vector3(0.0, 0.9, 0.0)
+					if _fx_roll([at]):
+						Fx.ability(_fx_root, at, def.color, EffectLoad.shine([at]))
 				elif e[1] != me and players.has(e[1]):
 					# The owning client played it already, when it predicted it.
 					players[e[1]].motor["combo"] = e[4]  # the snapshot with it may come later than this
@@ -1227,8 +1229,8 @@ func _client_event(e: Array) -> void:
 				if def.sound != "" and e[1] != me:
 					Sfx.play_at(def.sound, e[3] + Vector3(0.0, 0.9, 0.0))
 		"fx":
-			if not is_bot and _fx_roll():
-				Fx.burst(_fx_root, e[2], e[1])
+			if not is_bot and _fx_roll([e[2]]):
+				Fx.burst(_fx_root, e[2], e[1], EffectLoad.shine([e[2]]))
 		"proj":
 			if projectile_view:
 				projectile_view.launch(e[1], e[2], e[3], e[4])
@@ -1237,10 +1239,15 @@ func _client_event(e: Array) -> void:
 				projectile_view.stop(e[1], e[2], e[3])
 
 
-## Whether to show one more decorative effect: the "effects intensity" setting thins them out
-## (the player's own shots always show).
-func _fx_roll() -> bool:
-	return randf() < float(Settings.values.effects_intensity)
+## Whether to show one more decorative effect touching `points`: the "effects intensity" setting and a busy
+## fight (EffectLoad) thin them out (the player's own shots always show).
+func _fx_roll(points: Array = []) -> bool:
+	return EffectLoad.roll(points, float(Settings.values.effects_intensity))
+
+
+## Client: the decorative effects alive now.
+func decorative_count() -> int:
+	return _fx_root.get_child_count() + (projectile_view.impact_count() if projectile_view else 0)
 
 
 # === Client helpers ==========================================================
@@ -1274,6 +1281,8 @@ func _process(delta: float) -> void:
 	# The fog thickens as the local player gets further past the border of the map.
 	if not is_server and local_player:
 		level.update_local(view_player().position, delta)
+	if not is_server and not is_bot:
+		EffectLoad.follow(self, delta)
 
 
 ## Client: the player the camera is with: the watched one while spectating, else the local one.
@@ -1309,7 +1318,7 @@ func fx_aim_end(p: Player, reach: float) -> Vector3:
 ## Client: the local player's shot, drawn at once, before the server confirms.
 func fx_shot(p: Player, reach: float) -> void:
 	if not is_bot:
-		Fx.tracer(_fx_root, PlayerMotor.aim_origin(p.position, p.yaw), fx_aim_end(p, reach))
+		Fx.tracer(_fx_root, PlayerMotor.aim_origin(p.position, p.yaw), fx_aim_end(p, reach), EffectLoad.shine())
 
 
 ## Client: the local player's blade lands, before the server confirms: every enemy drawn within `reach` metres
@@ -1328,7 +1337,7 @@ func fx_melee(p: Player, reach: float, half_angle: float, dir: Vector3, power: f
 		if Settings.values.hit_flash:
 			enemy_view.flash(slot)
 		if shown < MAX_IMPACTS:  # a crowd: a few show it for all
-			Fx.impact(_fx_root, at - away * 0.2, dir, power, _fx_roll())
+			Fx.impact(_fx_root, at - away * 0.2, dir, power, _fx_roll(), EffectLoad.shine())
 			shown += 1
 	if not hits.is_empty() and sound != "":
 		Sfx.play(sound)
@@ -1339,7 +1348,7 @@ func fx_melee(p: Player, reach: float, half_angle: float, dir: Vector3, power: f
 ## Client: the ground shakes under a player's stamp.
 func fx_stamp(p: Player, radius: float) -> void:
 	if not is_bot and _fx_roll():
-		Fx.shockwave(_fx_root, p.visual.global_position - p.visual.global_basis.z * 0.5, radius)
+		Fx.shockwave(_fx_root, p.visual.global_position - p.visual.global_basis.z * 0.5, radius, EffectLoad.shine())
 
 
 ## Client: ghost lightning from the player's hand to the first wall or drawn enemy his aim meets, drawn at once.

@@ -318,7 +318,9 @@ A continuous carpet of single blades, not tufts. Each 20 m chunk is filled with 
 and 85 blades per square metre, ending at 82, 46 and 24 m. `grass.gdshader` decides per blade, from the grass density
 texture, whether it grows, how tall it is and its colour; blades shrink away with the distance, so nothing pops.
 Flowers, bushes, pebbles and debris are models (`scatter.json`, `plant.gdshader`). Chunks are computed on worker
-threads; scatter never touches the layout.
+threads; scatter never touches the layout. The graphics settings scale the blades per square metre
+(`grass_density`, fewer blades drawn wider), the share of the other things (`scatter_density`) and every range
+(`detail_distance`); `LevelScatter.configure` rebuilds the chunks when they change.
 
 ### Look of planet 1 (Version 3)
 
@@ -328,8 +330,8 @@ threads; scatter never touches the layout.
   fog growing to 85% at 2.5 km (under 10% at 50 m, 20% at 200 m, 60% at 1 km: the playable map stays clear and the
   vista is a silhouette) plus a light low-lying mist that fades out evenly upward, a low sun (pitch -26 degrees)
   with long shadows, glow for the orange seams.
-  SSAO and volumetric haze follow the settings `ssao` (on) and `volumetric_fog` (on); `far_scenery` (on)
-  switches the planet and the vista off for weak PCs. They are read when the level is built.
+  SSAO, volumetric haze, bloom, the sun's shadows and the far scenery (planet and vista) follow the graphics
+  settings; `Level.apply_graphics` applies them when the level is built and again whenever they change.
 * **Terrain**: muted olive, moss, wet dark soil, cold rock; smooth per-vertex normals (soft light, no flat toy
   facets). Water is a dark murky mirror. Both faces of a grass blade are lit as the ground
   under it (up-facing normal).
