@@ -101,7 +101,7 @@ never checked. Private repositories are not supported.
 | --- | --- |
 | `api.stat({...})` | Stat: `id`, `default`, `min`, `max`, `percent`, `unit`, `flag` |
 | `api.rarity({...})` | Rarity: `id`, `color`, `weight`, `pickup_sound` |
-| `api.item({...})` | Item: `id`, `rarity`, `stats` (value per copy), `values` (numbers of its behaviour), `enemy_allowed`, `chest_allowed`, `ability` (id of the ability it grants), `enemy_attacks` (attacks an enemy carrying it uses, see Bosses), `hidden`, `innate` (see Movement) |
+| `api.item({...})` | Item: `id`, `rarity`, `stats` (value per copy), `values` (numbers of its behaviour), `enemy_allowed`, `chest_allowed`, `droppable` (see Passing items), `ability` (id of the ability it grants), `enemy_attacks` (attacks an enemy carrying it uses, see Bosses), `hidden`, `innate` (see Movement) |
 | `api.enemy({...})` | Enemy: `id`, `health`, `speed`, `damage`, `attack_range`, `attack_cooldown`, `radius`, `height`, `cost`, `gold`, `min_difficulty`, `weight`, `color`, `control_resist`, `model` (.glb; an animated one times the attack, see `tools/blender/ANIMATION.md`); ranged: `projectile`, `preferred_range`, `spread` (degrees); flying: `fly_height`; climbing walls of any height and over other enemies (a pressing horde piles up, riders move with what they stand on): `climbs`; leaping onto ledges and onto enemies in the way, then running over their backs: `jump_height` (metres); sounds: `attack_sound`, `death_sound`; a boss: `boss`, see Bosses |
 | `api.enemy_attack({...})` | Telegraphed attack of an enemy, see Bosses |
 | `api.projectile({...})` | Projectile, see below |
@@ -110,6 +110,8 @@ never checked. Private repositories are not supported.
 | `api.character({...})` | Playable character, see below |
 | `api.sound({...})` | Sound, see below |
 | `api.music({...})` | A looping layer of a music track, see Music |
+| `api.map_object({...})` | Something on the map that can be used once, see [Map objects](#map-objects) |
+| `api.map_object_group({...})` | Map objects sharing one count: `id`, `count` |
 | `api.on(event, callable, priority)` | Hook handler; lower priority runs first |
 | `api.off(event, callable)` | Removes a handler |
 | `api.declare(event, description)` | A hook of your own for other mods to subscribe to; emit it with `Hooks.emit(event, ctx)` |
@@ -417,7 +419,8 @@ again replaces that sound everywhere:
 | `player_died`, `ally_died`, `player_revived` | The local player / another player dies; a player comes back |
 | `hud_message` | A message for the local player (not enough gold) |
 | `chain_arc` | Lightning between enemies |
-| `chest_open` | A chest opens, where it stands |
+| `chest_open` | A chest opens, where it stands (the core chests' `sound`) |
+| `item_drop` | An item is dropped, where it lands |
 | `run_won`, `run_lost`, `pause` | End of the run; the match pauses or resumes |
 | `step`, `land` | The local player's footsteps and landings |
 | `amb_planet`, `amb_pillar` | Ambience loops: the level, the glowing crystals |
@@ -493,6 +496,47 @@ Texts: `CHARACTER_<ID>_NAME`, `CHARACTER_<ID>_DESC`. The character selection sho
 (hidden ones left out). Optional `color` on the character tints its card, pedestal and backlight there; `preview`
 on an ability says what its "show" button makes the hero do: `"attack"` (the default for an attack), `"heavy"`,
 `"cast"` or `""` (no button).
+
+## Map objects
+
+Chests, barrels and crates are map objects (`_register_map_objects` in core): the server places them when a
+run starts, a player uses one with the interact key, once.
+
+```gdscript
+api.map_object({"id": "my_urn", "count": 10, "gold": 8.0, "breakable": true, "remove_on_use": true,
+	"model": "models/urn.glb", "color": Color(0.4, 0.3, 0.2), "sound": "urn_break"})
+# Another kind of chest, rolled among the base game's 36:
+api.map_object({"id": "my_chest", "group": "chest", "weight": 10.0, "cost": 60.0, "rarity": "red",
+	"model": "models/my_chest.glb", "placement": "high", "mark": "chest", "rarities": {"red": 100.0}})
+```
+
+| Field | Meaning |
+| --- | --- |
+| `count` | How many on the map. Members of a group use the group's count instead |
+| `group`, `weight` | Objects of one group share its count and are rolled by weight (core: group `chest`) |
+| `placement` | `"ground"` (default), `"high"` (on a prop the default jump can reach: platforms, stair steps, tower floors), `"mixed"` (`high_share` of them high, the rest on the ground), or `func(level, rng) -> Variant` (a `Vector3`, or `null` to leave it out) |
+| `cost` | Price at difficulty 1; grows as `difficulty^1.25` |
+| `gold` | Currency it gives at difficulty 1, growing the same way, shared between the living players |
+| `rarities`, `roll_tier` | Rarity weights of the item it gives, and the `tier` that `chest.roll` handlers see (default: the id; core chests: `small`, `large`, `rare`) |
+| `on_use` | `func(world, player, object)`, server only, for anything else it does |
+| `breakable`, `hit_radius` | Also used by hitting it: any blow through `world.melee_targets`, or `world.objects.strike_ray(player, from, to)` |
+| `remove_on_use` | Gone once used; otherwise it stays with its glow off |
+| `model`, `scale`, `color`, `rarity`, `glow` | A .glb with `body` and `neon` surfaces; `color` paints the body, the neon takes the colour of `rarity`, or `glow` without one. Without a model: a box |
+| `look` | `func(def) -> Node3D`, a look of your own (client) |
+| `mark` | On the minimap: `"chest"`, `"dot"` (default) or `""` |
+| `sound` | Played where it is used |
+
+The name is `OBJECT_<ID>_NAME`. Map objects need a `both` mod. The hooks `object.spawn`, `object.use` (price,
+gold and rarities can be changed, or the use cancelled) and `object.used` run on the server for every object,
+and `chest.roll` for every object that gives an item. `world.objects.add(id, position)` places one by hand.
+
+## Passing items
+
+On the character sheet (Tab) the mouse wheel selects an item and G (`drop_item`) drops one copy. It lies in the
+world in its rarity's colour, and anybody takes it with the interact key. Innate and hidden items, the weapons
+a character starts with and items with `"droppable": false` stay with their owner; `item.drop` can cancel a
+drop. A taken item fires `item.taken`, not `item.picked`, brings no health and no ready ability charges, so
+handlers of `item.picked` can't be fed by passing one item back and forth. At most 48 items lie around.
 
 ## Bosses and finales
 
@@ -574,6 +618,12 @@ handlers, so one of them can still revive.
 | `director.rate` | `world, rate` |
 | `director.spawn` | `world, enemy, position, items, hp_mult, cancel` |
 | `chest.roll` | `world, tier, rarities` (weights), `item` (set to force) |
+| `object.spawn` | `world, def_id, position, cancel`: a map object is about to be placed; change `def_id` or `position` |
+| `object.use` | `world, player, id, def_id, position, cost, gold, rarities, cancel`: a player uses a map object; `cost`, `gold` and `rarities` are mutable |
+| `object.used` | same, plus `item` (the id it gave, may be empty) |
+| `item.drop` | `world, player, item, cancel`: a player is about to drop one copy |
+| `item.dropped` | `world, player, item, position` |
+| `item.taken` | `world, player, item`: a dropped item was picked up (not `item.picked`, which is for new items) |
 | `effect.apply` | `world, source, target, effect, duration, power, stacks, item` (the item behind it, may be empty), `cancel` |
 | `effect.tick` | `world, target, effect, stacks, damage, cancel` (damage over time) |
 | `effect.expire` | `world, target, effect`; not emitted when the body dies |

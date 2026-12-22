@@ -106,6 +106,12 @@ func select(index: int) -> void:
 	refresh(_player)
 
 
+## Scrolls to an entry, unless the list was rebuilt meanwhile.
+func _show_entry(entry: Variant) -> void:
+	if is_instance_valid(entry) and _items.is_ancestor_of(entry):
+		_scroll.ensure_control_visible(entry)
+
+
 ## The id of the selected item, "" with no items.
 func selected_item() -> String:
 	return _shown[_selected] if _selected < _shown.size() else ""
@@ -169,7 +175,7 @@ func refresh(p: Player) -> void:
 		_items.add_child(entry)
 		if item_id == selected_item():
 			# Once laid out, so that the list knows where the entry is.
-			_scroll.ensure_control_visible.call_deferred(entry)
+			_show_entry.call_deferred(entry)
 
 
 static func _drop_event() -> InputEvent:

@@ -150,6 +150,7 @@ func use(p: Player, object: Dictionary) -> void:
 			world.give_item(p, item_id)
 	if def.on_use.is_valid():
 		def.on_use.call(world, p, object)
+	print("[server] %s used %s (gold %d, item %s)" % [p.player_name, def.id, ctx.gold, item_id if item_id else "-"])
 	ctx["item"] = item_id
 	Hooks.emit("object.used", ctx)
 
