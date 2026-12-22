@@ -155,7 +155,7 @@ func _check_lagged_prediction() -> void:
 			buttons |= NetConst.BTN_CROUCH
 		if i % 130 == 0:
 			buttons |= NetConst.BTN_JUMP
-		frames.append([server.last_received_seq + i + 1, 0.0, -1.0, wrapf(i * 0.02, -PI, PI), 0.0, buttons, []])
+		frames.append([server.last_received_seq + i + 1, 0.0, -1.0, wrapf(i * 0.02, -PI, PI), 0.0, buttons, [], 0])
 	var snapshots: Array = []
 	var client_protected := {}
 	var server_protected := {}
@@ -271,7 +271,7 @@ func _player(items: Dictionary) -> Player:
 
 ## One frame, run at once as the server does.
 func _tick(p: Player, buttons: int, move: Vector2 = Vector2.ZERO, yaw: float = 0.0) -> void:
-	p.receive_input([[p.last_received_seq + 1, move.x, move.y, wrapf(yaw, -PI, PI), 0.0, buttons, []]])
+	p.receive_input([[p.last_received_seq + 1, move.x, move.y, wrapf(yaw, -PI, PI), 0.0, buttons, [], 0]])
 	p.server_tick(DT)
 
 

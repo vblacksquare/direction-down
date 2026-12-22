@@ -29,7 +29,7 @@ var _records: Array[PackedByteArray] = []
 var _keys: Array[int] = []
 var _live: Array[int] = []
 var _mask := PackedByteArray()
-## peer id -> {priority, gen, key, tick}, indexed by enemy slot.
+## peer id -> {priority, gen, key, tick, interval}, indexed by enemy slot.
 var _clients: Dictionary = {}
 
 
@@ -40,6 +40,12 @@ func _init(p_world: World) -> void:
 
 func forget(peer: int) -> void:
 	_clients.erase(peer)
+
+
+## Per slot: ticks between the last two updates of its enemy sent to `peer`, over which the client moves it
+## (EnemyView); LagCompensation rewinds by it. Empty for a peer nothing has been sent to.
+func intervals(peer: int) -> PackedByteArray:
+	return _clients[peer].interval if _clients.has(peer) else PackedByteArray()
 
 
 ## Encodes the living enemies. Call once per snapshot, before packets_for().
@@ -64,11 +70,13 @@ func prepare() -> void:
 ## Packets for one client. The first carries the alive mask.
 func packets_for(peer: int, viewer: Player, tick: int) -> Array[PackedByteArray]:
 	var c: Dictionary = _clients.get_or_add(peer, {
-		"priority": PackedFloat32Array(), "gen": PackedInt32Array(), "key": PackedInt64Array(), "tick": PackedInt32Array()})
+		"priority": PackedFloat32Array(), "gen": PackedInt32Array(), "key": PackedInt64Array(), "tick": PackedInt32Array(),
+		"interval": PackedByteArray()})
 	var priority: PackedFloat32Array = c.priority
 	var sent_gen: PackedInt32Array = c.gen
 	var sent_key: PackedInt64Array = c.key
 	var sent_tick: PackedInt32Array = c.tick
+	var interval: PackedByteArray = c.interval
 	var e := world.enemies
 	var old := priority.size()
 	if old < e.size:
@@ -76,8 +84,10 @@ func packets_for(peer: int, viewer: Player, tick: int) -> Array[PackedByteArray]
 		sent_gen.resize(e.size)
 		sent_key.resize(e.size)
 		sent_tick.resize(e.size)
+		interval.resize(e.size)
 		for i in range(old, e.size):
 			sent_gen[i] = -1
+			interval[i] = NetConst.SNAPSHOT_EVERY
 
 	var from := viewer.position
 	var forward := PlayerMotor.aim_dir(viewer.yaw, 0.0)
@@ -119,6 +129,9 @@ func packets_for(peer: int, viewer: Player, tick: int) -> Array[PackedByteArray]
 		used += r.size()
 		count += 1
 		priority[i] = 0.0
+		# The same bounds as the time EnemyView spreads a step over.
+		interval[i] = clampi(tick - sent_tick[i], NetConst.SNAPSHOT_EVERY, LagCompensation.MAX_REWIND_TICKS) \
+			if sent_gen[i] == e.gen[i] else NetConst.SNAPSHOT_EVERY
 		sent_gen[i] = e.gen[i]
 		sent_key[i] = _keys[i]
 		sent_tick[i] = tick
@@ -129,6 +142,7 @@ func packets_for(peer: int, viewer: Player, tick: int) -> Array[PackedByteArray]
 	c.gen = sent_gen
 	c.key = sent_key
 	c.tick = sent_tick
+	c.interval = interval
 	return packets
 
 

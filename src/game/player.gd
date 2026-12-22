@@ -57,7 +57,9 @@ var _dot_timer := 0.0
 var input_queue: Array = []
 var last_received_seq := 0
 var last_processed_seq := 0
-var last_frame: Array = [0, 0.0, 0.0, 0.0, 0.0, 0, []]
+var last_frame: Array = [0, 0.0, 0.0, 0.0, 0.0, 0, [], 0]
+## The server tick of the enemies its client was drawing at the last frame run (LagCompensation), 0: unknown.
+var view_tick := 0
 
 # Owning client.
 var seq := 0
@@ -180,14 +182,14 @@ func restore_state(state: Dictionary) -> void:
 	motor = state.motor.duplicate()
 	barrier = state.barrier.duplicate()
 	barrier_time = state.barrier_time.duplicate()
-	last_frame = [0, 0.0, 0.0, yaw, pitch, 0, []]
+	last_frame = [0, 0.0, 0.0, yaw, pitch, 0, [], 0]
 
 
 ## While paused: input that arrives is dropped (and acknowledged), and nothing is held down on resume.
 func discard_input() -> void:
 	input_queue.clear()
 	last_processed_seq = last_received_seq
-	last_frame = [last_processed_seq, 0.0, 0.0, yaw, pitch, 0, []]
+	last_frame = [last_processed_seq, 0.0, 0.0, yaw, pitch, 0, [], 0]
 
 
 func receive_input(frames: Array) -> void:
@@ -204,7 +206,7 @@ func receive_input(frames: Array) -> void:
 			continue
 		var mv := Vector2(float(f[1]), float(f[2])).limit_length(1.0)
 		input_queue.append([s, mv.x, mv.y, wrapf(yaw_in, -PI, PI), clampf(pitch_in, -1.5, 1.5), int(f[5]),
-			(f[NetConst.F_ABILITIES] as Array).slice(0, Abilities.MAX_PER_FRAME)])
+			(f[NetConst.F_ABILITIES] as Array).slice(0, Abilities.MAX_PER_FRAME), int(f[NetConst.F_VIEW])])
 	# Too far behind: drop the oldest frames but keep their "pressed" buttons.
 	while input_queue.size() > MAX_INPUT_QUEUE:
 		var dropped: Array = input_queue.pop_front()
@@ -230,6 +232,9 @@ func server_tick(delta: float) -> void:
 
 func _next_frame() -> Array:
 	if input_queue.is_empty():
+		# The client's view moves on while its next frame is late.
+		if int(last_frame[NetConst.F_VIEW]) > 0:
+			last_frame[NetConst.F_VIEW] += 1
 		var repeat: Array = last_frame.duplicate()
 		repeat[5] = int(repeat[5]) & ~NetConst.EDGE_BITS
 		repeat[NetConst.F_ABILITIES] = []
@@ -244,10 +249,12 @@ func _apply_frame(frame: Array, delta: float) -> void:
 	var stunned := float(motor["stun_time"]) > 0.0
 	if PlayerMotor.crouching(motor, frame):
 		_count_crouch(frame, delta)
+	view_tick = int(frame[NetConst.F_VIEW])
 	var used := _simulate(frame, delta)
 	yaw = float(frame[3])
 	pitch = float(frame[4])
 	# yaw and pitch are this frame's now, so use() and the hook get the aim it was used with (World.ref_aim).
+	world.lag_comp.shooter = peer_id
 	for id in used:
 		var def: AbilityDef = Content.abilities[id]
 		var me := {"kind": "player", "id": peer_id}
@@ -258,6 +265,7 @@ func _apply_frame(frame: Array, delta: float) -> void:
 		world.push_event(["ability", peer_id, Abilities.index_of(id), position,
 			int(motor["combo"])])
 		Hooks.emit("ability.used", {"world": world, "caster": me, "ability": id, "stacks": stacks})
+	world.lag_comp.shooter = 0
 	if not stunned and int(frame[5]) & NetConst.BTN_INTERACT:
 		world.player_interact(self)
 
@@ -507,7 +515,12 @@ func _sample_input(delta: float) -> Array:
 				_clicked[id] = CLICK_BUFFER
 			if click or _clicked.has(id) or (def.hold and AbilityBinds.pressed(id)):
 				pressed.append(Abilities.index_of(id))
-	return [seq, mv.x, mv.y, yaw, pitch, buttons, pressed]
+	return [seq, mv.x, mv.y, yaw, pitch, buttons, pressed, _view_tick()]
+
+
+## The server tick of the enemies on screen, for the server's lag compensation.
+func _view_tick() -> int:
+	return world.enemy_view.view_tick(Time.get_ticks_msec() / 1000.0) if world.enemy_view else 0
 
 
 ## Test bot: walks to affordable chests, otherwise attacks the nearest enemy with whatever reaches it.
@@ -560,7 +573,7 @@ func _bot_input(delta: float) -> Array:
 	for id: String in ability_state:
 		if (Content.abilities[id] as AbilityDef).reach <= 0.0 and randf() < 0.02:
 			pressed.append(Abilities.index_of(id))
-	return [seq, mv.x, mv.y, wrapf(b_yaw, -PI, PI), b_pitch, buttons, pressed]
+	return [seq, mv.x, mv.y, wrapf(b_yaw, -PI, PI), b_pitch, buttons, pressed, _view_tick()]
 
 
 func _unhandled_input(event: InputEvent) -> void:

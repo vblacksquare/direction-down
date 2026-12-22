@@ -55,6 +55,9 @@ class Pose:
 ## Enemies are updated at different rates, so each one moves from where it is drawn now to its
 ## newest position over the time between its last two updates.
 var cur: Dictionary = {}
+## The newest server tick an enemy packet came from, and when it came.
+var _newest_tick := 0
+var _newest_at := 0.0
 var _poses: Dictionary = {}  # slot -> Pose
 ## Telegraphed attacks being animated, and arriving or dead figures.
 var casts := EnemyCasts.new()
@@ -190,6 +193,9 @@ func _material(albedo: float, glow: float) -> ShaderMaterial:
 func push(b: PackedByteArray, tick: int, now: float) -> void:
 	var t := Perf.begin()
 	var packet := EnemyCodec.decode(_level, b)
+	if tick > _newest_tick:
+		_newest_tick = tick
+		_newest_at = now
 	if packet.has_mask and tick > _mask_tick:
 		_mask_tick = tick
 		var mask: PackedByteArray = packet.mask
@@ -224,6 +230,14 @@ func push(b: PackedByteArray, tick: int, now: float) -> void:
 	Perf.end("enemy_decode", t)
 
 
+## The view tick: the newest server tick heard of, moved on by the time since (0: nothing yet). Sent with
+## input; what it means for each enemy is told in LagCompensation.
+func view_tick(now: float) -> int:
+	if _newest_tick == 0:
+		return 0
+	return _newest_tick + clampi(roundi((now - _newest_at) / NetConst.PHYS_DT), 0, LagCompensation.MAX_REWIND_TICKS)
+
+
 ## A new attack the server counted: its sound where the enemy is.
 func _attack_sound(type: int, at: Vector3) -> void:
 	if type < _defs.size() and _defs[type].attack_sound != "":
@@ -238,9 +252,11 @@ func _progress(c: Array, now: float) -> float:
 	return clampf((now - float(c[7])) / float(c[8]), 0.0, 1.0 if _paused else MAX_OVERSHOOT)
 
 
-## Replaces the tinted enemies (EnemyWorld.encode_effects).
-func set_effects(b: PackedByteArray) -> void:
-	_effects.clear()
+## Replaces the tinted enemies of slots [from, to) (EnemyWorld.effect_events).
+func set_effects(b: PackedByteArray, from: int, to: int) -> void:
+	for slot: int in _effects.keys():
+		if slot >= from and slot < to:
+			_effects.erase(slot)
 	for o in range(0, b.size() - 3, 4):
 		_effects[b.decode_u16(o)] = [b[o + 2], b[o + 3]]
 

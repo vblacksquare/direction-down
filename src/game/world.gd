@@ -39,6 +39,8 @@ var level: Level
 var players: Dictionary = {}  # peer id -> Player
 var local_player: Player
 var enemies: EnemyWorld
+## Server: rewinds enemies for players' hit checks.
+var lag_comp: LagCompensation
 var projectiles: ProjectileWorld
 var director: Director
 ## Server: the boss point and the fight (BossFight); enemies' telegraphed attacks.
@@ -141,6 +143,7 @@ func setup_server(p_seed: int) -> void:
 	Effects.build_table()
 	enemy_attacks = EnemyAttacks.new(self)
 	enemies = EnemyWorld.new(self)
+	lag_comp = LagCompensation.new(self)
 	projectiles = ProjectileWorld.new(self)
 	director = Director.new(self)
 	replicator = EnemyReplicator.new(self)
@@ -219,6 +222,9 @@ func _server_tick(delta: float) -> void:
 			boss_fight.step(dt)
 			enemy_attacks.step(dt)
 			Perf.end("enemies", t)
+			t = Perf.begin()
+			lag_comp.record(tick)
+			Perf.end("lag_history", t)
 			t = Perf.begin()
 			projectiles.step(dt)
 			Perf.end("projectiles", t)
@@ -307,21 +313,24 @@ func _broadcast_snapshot() -> void:
 	var bytes := 0
 	# Tints of enemies under effects travel as an event, 10 times a second.
 	if tick % (NetConst.SNAPSHOT_EVERY * 3) == 0:
-		var fx := enemies.encode_effects()
-		if not fx.is_empty() or _sent_enemy_effects:
-			events.append(["efx", fx])
-		_sent_enemy_effects = not fx.is_empty()
+		var fx := enemies.effect_events()
+		var any := not (fx[0][1] as PackedByteArray).is_empty()
+		if any or _sent_enemy_effects:
+			events.append_array(fx)
+		_sent_enemy_effects = any
+	# Split so that no packet exceeds the MTU: a fragmented one is lost whole.
+	var player_parts := PacketSplit.by_size(pl, PLAYERS_PER_PACKET)
+	var event_parts := PacketSplit.by_size(events, EVENTS_PER_PACKET)
 	for peer in ready_peers:
 		if not _reachable(peer):
 			continue
-		# Split so that no packet exceeds the MTU: a fragmented one is lost whole.
-		for i in range(0, pl.size(), PLAYERS_PER_PACKET):
-			_s_snapshot.rpc_id(peer, tick, run_time, difficulty, pl.slice(i, i + PLAYERS_PER_PACKET))
+		for part in player_parts:
+			_s_snapshot.rpc_id(peer, tick, run_time, difficulty, part)
 		for packet in replicator.packets_for(peer, players[peer], tick):
 			_s_enemies.rpc_id(peer, tick, packet)
 			bytes += packet.size()
-		for i in range(0, events.size(), EVENTS_PER_PACKET):
-			_s_events.rpc_id(peer, events.slice(i, i + EVENTS_PER_PACKET))
+		for part in event_parts:
+			_s_events.rpc_id(peer, part)
 	Perf.value("enemy_bytes_per_client", float(bytes) / ready_peers.size())
 	events.clear()
 	_measure_wire()
@@ -554,12 +563,15 @@ func ref_aim(r: Dictionary) -> Dictionary:
 
 ## First thing along a ray, level or enemy, within `max_range`:
 ## {"position": Vector3, "distance": float, "enemy": slot or -1, "hit": bool (false: nothing in range)}.
-func aim_ray(origin: Vector3, dir: Vector3, max_range: float) -> Dictionary:
+## Enemies count where the shooting player sees them (LagCompensation): `shooter`, a player reference, or by
+## default whoever's ability is running.
+func aim_ray(origin: Vector3, dir: Vector3, max_range: float, shooter: Dictionary = {}) -> Dictionary:
 	dir = dir.normalized()
 	var query := PhysicsRayQueryParameters3D.create(origin, origin + dir * max_range, 1)
 	var hit := get_world_3d().direct_space_state.intersect_ray(query)
 	var dist := max_range if hit.is_empty() else origin.distance_to(hit.position)
-	var e := enemies.raycast(origin, dir, dist)
+	var peer: int = shooter.id if shooter.get("kind") == "player" else lag_comp.shooter
+	var e := enemies.raycast(origin, dir, dist, lag_comp.seen_by(peer))
 	if not e.is_empty():
 		dist = float(e[1])
 	return {"position": origin + dir * dist, "distance": dist, "enemy": int(e[0]) if not e.is_empty() else -1,
@@ -688,28 +700,32 @@ func give_item(p: Player, item_id: String, count: int = 1) -> void:
 
 
 ## Server: enemies in front of the player (where it looks, level) within `reach` metres and
-## `half_angle` degrees to either side.
+## `half_angle` degrees to either side, where that player sees them (LagCompensation).
 func melee_targets(p: Player, reach: float, half_angle: float) -> Array:
 	var origin := p.position + Vector3(0.0, 0.9, 0.0)
-	return enemies.in_cone(origin, PlayerMotor.aim_dir(p.yaw, 0.0), reach, cos(deg_to_rad(half_angle)))
+	return enemies.in_cone(origin, PlayerMotor.aim_dir(p.yaw, 0.0), reach, cos(deg_to_rad(half_angle)),
+		lag_comp.seen_by(p.peer_id))
 
 
 ## Server: runs `fn` after `seconds` of match time. Waits while paused; a new run drops it.
 func after(seconds: float, fn: Callable) -> void:
-	_delayed.append([seconds, fn])
+	_delayed.append([seconds, fn, lag_comp.shooter if lag_comp else 0])
 
 
 func _run_delayed(delta: float) -> void:
 	if _delayed.is_empty():
 		return
-	var due: Array[Callable] = []
+	var due: Array[Array] = []
 	for i in range(_delayed.size() - 1, -1, -1):
 		_delayed[i][0] -= delta
 		if _delayed[i][0] <= 0.0:
-			due.push_front(_delayed[i][1])
+			due.push_front(_delayed[i])
 			_delayed.remove_at(i)
-	for fn in due:
-		fn.call()
+	for entry in due:
+		# A blow that lands later is still checked against what its player sees by then.
+		lag_comp.shooter = entry[2]
+		(entry[1] as Callable).call()
+	lag_comp.shooter = 0
 
 
 func player_interact(p: Player) -> void:
@@ -1153,7 +1169,7 @@ func _client_event(e: Array) -> void:
 				hud.toast(tr("HUD_PLAYER_REVIVED") % e[1], Palette.PLAYER_NEON)
 			Sfx.play("player_revived")
 		"efx":
-			enemy_view.set_effects(e[1])
+			enemy_view.set_effects(e[1], e[2], e[3])
 		"arcs":
 			if not is_bot and _fx_roll():
 				Fx.arcs(_fx_root, e[1], e[2])

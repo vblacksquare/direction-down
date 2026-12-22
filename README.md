@@ -130,6 +130,14 @@ the same run gets their items, gold, health, mana and position back. The server 
 - Server ticks physics at 60 Hz, runs enemy AI and sends snapshots at 30 Hz.
 - The owning client predicts its own movement with the same `PlayerMotor` and replays unacknowledged
   inputs when a snapshot arrives; other players and enemies are interpolated between snapshots.
+- Lag compensation (`src/server/lag_compensation.gd`): the server keeps the last 300 ms of enemy positions
+  and checks a player's aim rays and melee cones against what that player saw. Each input frame carries the
+  enemy time on screen; the server rewinds by it plus each enemy's own update interval, within what the
+  connection's round trip explains and never more than 250 ms, so above roughly 150 ms of ping, and for
+  rarely updated far enemies sooner, the last part is not made up. Damage applies to the present; enemy
+  attacks and projectiles are not rewound. `--no-lag-compensation` (server) turns it off; a server used with
+  the clients' `--sim-lag` needs the same `--sim-lag`, or it takes their added latency for a false claim
+  and cuts it. `--perf` shows `view_age_ms` and the share `view_clamped`.
 - Enemies travel as byte packets under the MTU, 10 bytes per enemy (12 when off the ground; otherwise y comes
   from the level height map). Each client gets its own selection (`EnemyReplicator`): near enemies in every
   snapshot, far ones a few times a second, within a byte budget, plus a bit mask of the living ones. Each packet
