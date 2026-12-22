@@ -1070,6 +1070,7 @@ func _client_event(e: Array) -> void:
 						Fx.ability(_fx_root, e[3] + Vector3(0.0, 0.9, 0.0), def.color)
 				elif e[1] != me and players.has(e[1]):
 					# The owning client played it already, when it predicted it.
+					players[e[1]].motor["combo"] = e[4]  # the snapshot with it may come later than this
 					def.play.call(players[e[1]])
 				if def.sound != "" and e[1] != me:
 					Sfx.play_at(def.sound, e[3] + Vector3(0.0, 0.9, 0.0))

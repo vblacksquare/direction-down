@@ -28,6 +28,7 @@ func _physics_process(_delta: float) -> void:
 	if _frames != 3:
 		return
 	_check_combo()
+	_check_series()
 	_check_damage()
 	_check_let_go()
 	_check_knock()
@@ -41,18 +42,40 @@ func _check_combo() -> void:
 	var motor := PlayerMotor.new_state()
 	var steps: Array = []
 	for i in 4:
-		PlayerMotor.next_blow(motor, 3, 1.0)
+		PlayerMotor.next_blow(motor, 3)
 		steps.append(motor["combo"])
-		motor["combo_time"] = 0.4
 	_check("blows in a row go round", steps, [0, 1, 2, 0])
-	PlayerMotor.next_blow(motor, 3, 1.0)
-	motor["combo_time"] = 0.0
-	PlayerMotor.next_blow(motor, 3, 1.0)
-	_check("after a pause the combo starts over", motor["combo"], 0)
+	PlayerMotor.next_blow(motor, 3)
 	var copy := PlayerMotor.new_state()
-	PlayerMotor.next_blow(motor, 3, 1.0)
 	PlayerMotor.unpack_state(copy, PlayerMotor.pack_state(motor))
-	_check("the combo is replicated", [copy["combo"], copy["combo_time"]], [1, 1.0])
+	_check("the combo is replicated", copy["combo"], 1)
+
+
+## The series as input makes it: whatever comes between two blows, the next one is the next of the series.
+func _check_series() -> void:
+	var p := _player(4)
+	var spear := Abilities.index_of("spear_thrust")
+	var steps: Array = []
+	var press := func(ticks: int) -> void:
+		for i in ticks:
+			for id in p._simulate([0, 0.0, 0.0, 0.0, 0.0, 0, [spear]], DT):
+				steps.append(p.motor["combo"])
+	var wait := func(ticks: int) -> void:
+		for i in ticks:
+			p._simulate([0, 0.0, 0.0, 0.0, 0.0, 0, []], DT)
+	press.call(100)  # held for three blows
+	_check("held down: one after another", steps, [0, 1, 2])
+	wait.call(300)
+	press.call(1)
+	wait.call(300)
+	press.call(1)
+	_check("long pauses do not start it over", steps, [0, 1, 2, 0, 1])
+	wait.call(60)
+	p.motor["burst_time"] = 0.2
+	press.call(6)
+	_check("no blow is spent in a dash", steps.size(), 5)
+	press.call(20)
+	_check("... it comes right after, the next of the series", steps, [0, 1, 2, 0, 1, 2])
 
 
 func _check_damage() -> void:
@@ -171,6 +194,7 @@ func _player(peer: int) -> Player:
 	var p := _world._create_player(peer, "T%d" % peer, false, SKY + Vector3(peer * 50.0, 0.0, 0.0))
 	p.items = {"spear": 1}
 	p.recompute_stats()
+	p.motor["combo"] = -1 if peer == 4 else 0  # _use() skips the counting
 	return p
 
 

@@ -94,7 +94,7 @@ func _init(p_player: AnimationPlayer) -> void:
 
 
 ## One click, one sweep: the light attack lays a sweep over the movement (SwingLayer) and the next one
-## goes back the other way; after a pause the combo starts over. step: which blow of the combo (0 to 2), or -1
+## goes back the other way, round and round whatever comes between them. step: which blow of the combo (0 to 2), or -1
 ## to count here; period: seconds between attacks at speed 1 (0: the sweep's own length); speed: attack speed.
 ## struck fires when the blade lands. The heavy one still takes the whole body and plays to its end.
 func attack(heavy: bool, speed: float = 1.0, step: int = -1, period: float = 0.0) -> void:
@@ -105,8 +105,6 @@ func attack(heavy: bool, speed: float = 1.0, step: int = -1, period: float = 0.0
 	if not heavy and _swing:
 		if step >= 0:
 			_combo = step % SWINGS.size()
-		elif not _swing.swinging():  # the first sweep, or the combo was let go (the polearm already tossed)
-			_combo = 0
 		_swing.start(_combo, period, speed)
 		_combo = (_combo + 1) % SWINGS.size()
 		return

@@ -21,8 +21,6 @@ const SPEAR_ANGLE := 60.0
 const SPEAR_COOLDOWN := 0.6333
 ## How hard a blow shoves what it hits, m/s (EnemyWorld.knock); the third one SPEAR_FINISHER times that.
 const SPEAR_KNOCK := 7.0
-## The next blow of a combo may come this long after the last could have, seconds.
-const COMBO_GRACE := 0.35
 ## The hero swings at a walk: this is how fast he may go for the length of a sweep.
 const SPEAR_MOVE_SPEED := 1.8
 ## Each enemy a thrust hits gives back this much mana: the polearm feeds the ghost arm.
@@ -209,7 +207,7 @@ func _register_effects() -> void:
 
 func _register_abilities() -> void:
 	# Weapons: abilities like any other, given by the characters' starting items.
-	api.ability({"id": "spear_thrust", "attack": true, "hold": true, "bind": "mouse_left",
+	api.ability({"id": "spear_thrust", "attack": true, "swing": true, "hold": true, "bind": "mouse_left",
 		"cooldown": SPEAR_COOLDOWN, "reach": SPEAR_REACH, "color": Color(0.95, 0.75, 0.3),
 		"use": _use_spear, "play": _play_spear, "predict": _predict_spear, "sound": "spear_swing"})
 	api.ability({"id": "hand_bolt", "hold": true, "bind": "mouse_right", "mana_cost": BOLT_MANA,
@@ -218,7 +216,7 @@ func _register_abilities() -> void:
 	api.ability({"id": "pistol_shot", "attack": true, "hold": true, "bind": "mouse_left",
 		"cooldown": PISTOL_COOLDOWN, "reach": PISTOL_RANGE, "color": Color(0.2, 0.95, 1.0),
 		"use": _use_pistol, "play": _play_pistol, "preview": "", "sound": "pistol_shot"})
-	api.ability({"id": "knife_combo", "attack": true, "hold": true, "bind": "mouse_right",
+	api.ability({"id": "knife_combo", "attack": true, "swing": true, "hold": true, "bind": "mouse_right",
 		"cooldown": KNIFE_COOLDOWN, "reach": KNIFE_REACH, "color": Color(0.2, 0.95, 1.0),
 		"use": _use_knives, "play": _play_knives, "predict": _predict_knives, "sound": "knife_swing"})
 	# The strafe: every character has it (skill_dash), each dash_accelerator adds a charge.
@@ -396,7 +394,7 @@ func _when_blade_lands(world: World, caster: Dictionary, period: float, blow: Ca
 	world.after(SwingLayer.hit_delay(step, period, p.attack_speed()), func() -> void:
 		if not is_instance_valid(p) or not p.alive or world.players.get(caster.id) != p:
 			return
-		if float(p.motor["stun_time"]) > 0.0 or float(p.motor["burst_time"]) > 0.0 or p.motor["slide_vel"] != Vector3.ZERO:
+		if float(p.motor["stun_time"]) > 0.0 or PlayerMotor.carried(p.motor):
 			return
 		blow.call(p, step))
 
@@ -451,11 +449,11 @@ func _predict_dash(motor: Dictionary, frame: Array, _stats: Dictionary, _stacks:
 
 func _predict_spear(motor: Dictionary, _frame: Array, _stats: Dictionary, _stacks: int) -> void:
 	PlayerMotor.limit_speed(motor, SPEAR_MOVE_SPEED, SPEAR_COOLDOWN + 0.1)
-	PlayerMotor.next_blow(motor, 3, SPEAR_COOLDOWN + COMBO_GRACE)
+	PlayerMotor.next_blow(motor, 3)
 
 
 func _predict_knives(motor: Dictionary, _frame: Array, _stats: Dictionary, _stacks: int) -> void:
-	PlayerMotor.next_blow(motor, 3, KNIFE_COOLDOWN + COMBO_GRACE)
+	PlayerMotor.next_blow(motor, 3)
 
 
 

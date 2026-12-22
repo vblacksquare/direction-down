@@ -291,6 +291,7 @@ func _use_leap(world: World, caster: Dictionary, _stacks: int) -> void:
 | `play` | `func(player)`, clients only, looks only (animation, effects). Runs on the owning client when it predicts the ability and on the others when the server reports it. Without it clients show a ring |
 | `hold` | Held down, it goes off again whenever it is ready (weapons); otherwise once per press |
 | `attack` | A weapon attack: attack speed shortens its cooldown |
+| `swing` | A blow made with the whole body: refused during a dash or slide |
 | `bind` | Default key: `"mouse_left"`, `"mouse_right"`, `"mouse_middle"` or a key name (`"Q"`) |
 | `reach` | Metres it reaches; 0 = not aimed. The test bot uses it |
 | `movement` | A movement skill (the strafe): the HUD shows it on its own at the bottom centre, with a bar per charge, apart from the ability bar |
@@ -407,7 +408,8 @@ api.character({"id": "berserker", "items": {"axe": 1, "armor_plate": 2}})
 A weapon swung with the hero's polearm combo gets its weight from three calls (the spear in `mods/core/main.gd`
 is the full example):
 
-- `predict`: `PlayerMotor.next_blow(motor, 3, window)` counts the blows; `motor["combo"]` is 0, 1 or 2.
+- `predict`: `PlayerMotor.next_blow(motor, 3)` counts the blows, always on to the next; `motor["combo"]` is 0, 1 or 2.
+  Give the ability `"swing": true` too, so that it waits for a dash or slide to end.
 - `play`: `p.play_swing(cooldown, reach, half_angle, "hit_sound_id")` plays that blow. When the blade lands, the
   owner sees it bite: what it meets is jolted and sparks, the swing holds for a moment, the camera is thrown.
 - `use`: deal the damage in `world.after(SwingLayer.hit_delay(step, cooldown, p.attack_speed()), ...)`, the moment

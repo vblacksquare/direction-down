@@ -83,7 +83,7 @@ static func activate(p: Player, frame: Array) -> Array[String]:
 		if typeof(index) != TYPE_INT or index < 0 or index >= defs.size():
 			continue
 		var def := defs[index]
-		if def.attack and crouched:
+		if def.attack and crouched or def.swing and PlayerMotor.carried(p.motor):
 			continue
 		if not p.ability_state.has(def.id):
 			continue
