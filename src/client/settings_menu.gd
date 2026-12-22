@@ -1,7 +1,7 @@
 class_name SettingsMenu
 extends Modal
 ## Settings page, opened from the main menu and from the in-game menu (Esc). A change applies at once;
-## the file is saved on the way out. "Defaults" puts everything back, key bindings included.
+## the file is saved on the way out, also when the screen under the page is closed. "Defaults" puts everything back, key bindings included.
 ## Rebinding: click an action's key, then press a key or mouse button (Esc cancels). If another
 ## action had it, the two swap.
 
@@ -12,6 +12,8 @@ const SECTIONS: Array[String] = ["controls", "keys", "screen", "graphics", "soun
 ## The action waiting for its new key, or "".
 var _listening := ""
 var _status: Label
+## A value changed since the file was last saved (bindings save themselves).
+var _unsaved := false
 ## action -> its key button.
 var _key_buttons: Dictionary = {}
 ## The graphics preset, and the note that the chosen renderer waits for a restart.
@@ -27,9 +29,20 @@ func _ready() -> void:
 
 
 func close() -> void:
-	Settings.save()
+	_save()
 	closed.emit()
 	queue_free()
+
+
+## A run that starts, or a server that goes away, frees the lobby or the in-game menu with the page on it.
+func _exit_tree() -> void:
+	if _unsaved:
+		_save()
+
+
+func _save() -> void:
+	_unsaved = false
+	Settings.save()
 
 
 func _refresh() -> void:
@@ -75,6 +88,7 @@ func _on_preset(index: int) -> void:
 	if index >= Graphics.PRESET_ORDER.size():
 		return
 	Settings.set_preset(Graphics.PRESET_ORDER[index])
+	_unsaved = true
 	# The rows below show the new values; not rebuilt from inside the button's own signal.
 	_refresh_keeping_scroll.call_deferred()
 
@@ -89,6 +103,7 @@ func _refresh_keeping_scroll() -> void:
 
 func _change(name: String, v: Variant) -> void:
 	Settings.set_value(name, v)
+	_unsaved = true
 	if Settings.SCHEMA[name][0] == "graphics":
 		_show_preset()
 		_restart_note.visible = Graphics.renderer_pending()

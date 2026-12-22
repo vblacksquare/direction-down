@@ -81,7 +81,7 @@ func prompt(p: Player) -> String:
 	if Vector2(p.position.x - at.x, p.position.z - at.z).length() > BossFight.ACTIVATE_RANGE \
 			or absf(p.position.y - at.y) > 3.0:
 		return ""
-	return tr("HUD_BOSS_ACTIVATE")
+	return tr("HUD_BOSS_ACTIVATE") % Binds.text(Binds.event_of("interact"))
 
 
 ## Where the boss is drawn now, or null.

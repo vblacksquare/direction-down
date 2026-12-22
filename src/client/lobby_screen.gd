@@ -109,6 +109,12 @@ func show_state(state: Dictionary, own_peer: int) -> void:
 	_show_status()
 
 
+## The run may start while the selection is open: only a locked-in choice counts.
+func _exit_tree() -> void:
+	if select and not select.is_locked:
+		Net.args["character"] = _before
+
+
 func _process(delta: float) -> void:
 	if _countdown > 0.0:
 		_countdown = maxf(_countdown - delta, 0.01)
