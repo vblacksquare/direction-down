@@ -298,7 +298,7 @@ func _build_collision() -> void:
 
 
 ## What stands on the pieces, into the collision and onto the height map: the model of the piece as it is seen
-## (PieceSolid), or its boxes when it has none.
+## (PieceSolid), or its boxes when it has none. And the boxes a mod's generator put down by itself (Layout.add_box).
 func _build_props(pieces: Array[LevelPieceDef]) -> void:
 	var by_id: Dictionary = {}
 	for p in pieces:
@@ -319,6 +319,9 @@ func _build_props(pieces: Array[LevelPieceDef]) -> void:
 			var size := Vector3(b[3], b[4], b[5])
 			_static_box(middle, size)
 			_rasterize(middle, size)
+	for b: Array in layout.drawn_boxes:
+		_static_box(Vector3(b[0], b[1], b[2]), Vector3(b[3], b[4], b[5]))
+		_rasterize(Vector3(b[0], b[1], b[2]), Vector3(b[3], b[4], b[5]))
 
 
 func _static_model(solid: PieceSolid, place: Transform3D) -> void:

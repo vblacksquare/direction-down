@@ -119,13 +119,13 @@ func _check_levels() -> void:
 	var entry: Control = hud._sheet._tips.keys()[0]
 	_check("over an entry of the sheet: its tip", hud.tip_at(me, entry.get_global_rect().get_center()), hud._sheet._tips[entry])
 	_check("over nothing: none", hud.tip_at(me, Vector2(2, 2)), {})
-	hud._tip.point(AbilityTip.of_ability(spear, me.items), Vector2(5000, 5000))
+	hud._tip.point(AbilityTip.of_ability(Content.abilities["hand_bolt"], me.items), Vector2(5000, 5000))
 	_check("no upgrades yet: the tip says so", hud._tip._lines.text, "Улучшения пока не заданы.")
 	await get_tree().process_frame
 	_check("the tip stays on the screen", hud.get_viewport().get_visible_rect().grow(1.0).encloses(hud._tip.get_global_rect()), true)
 	spear.upgrades = ItemDef.read_values({"damage": [50, 5], "stun": [1.0, 0.1, "UNIT_SECONDS"]})
 	_check("upgrades show the numbers at this level and the next", Array(Describe.ability_upgrades(spear, me.items)),
-		["Урон: 55 → 60 (+5 за уровень)", "stun: 1.1 с → 1.2 с (+0.1 с за уровень)"])
+		["Урон: 55 → 60 (+5 за уровень)", "stun: 1.1 с → 1.2 с (+0.1 с за уровень)", "Зарядов: 2 → 3 (+1 за уровень)"])
 	_check("... the ones the ability reads", spear.upgrade("damage", 1000), 5045.0)
 	spear.upgrades = {}
 	Input.action_release("stat_sheet")
