@@ -104,20 +104,45 @@ static func clean(name: String, v: Variant) -> Variant:
 
 static func set_value(name: String, v: Variant) -> void:
 	values[name] = clean(name, v)
-	apply()
+	_apply_values()
+	# Only its own switch changes the window mode. The player can also make the window fullscreen
+	# with the system's button, and any other setting (a slider being dragged) must not undo that.
+	match name:
+		"fullscreen":
+			_apply_window_mode()
+		"vsync":
+			_apply_vsync()
 
 
 ## Screen and sound. Bindings are applied by InputSetup and AbilityBinds.
 static func apply() -> void:
+	_apply_values()
+	_apply_window_mode()
+	_apply_vsync()
+
+
+static func _apply_values() -> void:
 	for name: String in BUSES:
 		_set_bus(BUSES[name], float(values[name]))
 	Engine.max_fps = int(values.max_fps)
-	# No window to change in headless runs, and recordings keep the size they were asked for.
-	if DisplayServer.get_name() == "headless" or OS.has_feature("movie"):
+
+
+## No window to change in headless runs, and recordings keep the size they were asked for.
+static func _has_window() -> bool:
+	return DisplayServer.get_name() != "headless" and not OS.has_feature("movie")
+
+
+static func _apply_window_mode() -> void:
+	if not _has_window():
 		return
 	var fullscreen := DisplayServer.window_get_mode() == DisplayServer.WINDOW_MODE_FULLSCREEN
 	if bool(values.fullscreen) != fullscreen:
 		DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_FULLSCREEN if values.fullscreen else DisplayServer.WINDOW_MODE_WINDOWED)
+
+
+static func _apply_vsync() -> void:
+	if not _has_window():
+		return
 	# --perf measures frame times, so it keeps vsync off.
 	var vsync := bool(values.vsync) and not Perf.enabled
 	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_ENABLED if vsync else DisplayServer.VSYNC_DISABLED)

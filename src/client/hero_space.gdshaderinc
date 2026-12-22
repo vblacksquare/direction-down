@@ -1,7 +1,6 @@
 // The space the hero's ghostly parts are made of: a band of the Milky Way in cyan. Shared by his head
 // (face_space.gdshader), the neck, where it runs down into the body in veins (neck_space.gdshader), the arm,
-// the leg and the flying hand (ghost.gdshader), the slick he slides on (ghost_slick.gdshader) and the hair,
-// dusted with its stars (hair.gdshader).
+// the leg and the flying hand (ghost.gdshader) and the hair, dusted with its stars (hair.gdshader).
 // rest is a point of the model in its rest pose (CUSTOM0, see Models.with_rest_positions), so nothing here
 // swims over the body when it is animated.
 
