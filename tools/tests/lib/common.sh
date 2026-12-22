@@ -34,10 +34,11 @@ stop_match() {
 }
 
 # Starts a server on $1 (port), logging to $2; the rest are its arguments. Returns once it listens.
+# It never eases off under load (--tick-budget=0), so a busy machine does not change what a check sees.
 start_server() {
 	local port=$1 log=$2
 	shift 2
-	"$godot" --headless --path "$root" -- --server --port="$port" "$@" >"$log" 2>&1 &
+	"$godot" --headless --path "$root" -- --server --port="$port" --tick-budget=0 "$@" >"$log" 2>&1 &
 	server_pid=$!
 	match_pids+=("$server_pid")
 	local deadline=$((SECONDS + 90))

@@ -6,7 +6,8 @@ extends RefCounted
 ## without touching the rest of the game.
 ##
 ## Movement uses the level height map instead of physics rays: low ledges are climbed,
-## walls block and the enemy slides along them. Enemies far from every player think less often.
+## walls block and the enemy slides along them. Enemies far from every player think less often
+## (further in while the server is over its tick budget, LoadControl).
 ## Ranged enemies keep their distance and fire projectiles (ProjectileWorld); flyers hold a height
 ## above the ground and rise over walls; climbers walk up and down walls of any height.
 ## Bodies are ground too: in a pressing crowd a climber scrambles up the enemy in its way (a spider, a golem)
@@ -14,7 +15,8 @@ extends RefCounted
 ## runs on over the crowd. Whoever stands on (or clings to) another enemy moves along with it.
 ## An attack lands when its animation strikes: an animated model's socket says when, and where a
 ## projectile leaves from (EnemyAnim.attack_socket).
-## Not yet: swarms with shared pathfinding (flow fields), so enemies can still get stuck in corners.
+## While the straight way to its target is blocked, a ground enemy follows the swarm's shared path field
+## (SwarmNav) instead, and an enemy with no shot closes in; checked every LOOK_EVERY steps.
 
 ## Neighbour grid cell, metres.
 const CELL := 1.0
@@ -24,6 +26,8 @@ const GRAVITY := 20.0
 ## Beyond this distance from the nearest player an enemy updates every LOD_EVERY ticks.
 const FAR := 45.0
 const LOD_EVERY := 3
+## Enemy steps between looks at whether the straight way to the target is still blocked.
+const LOOK_EVERY := 9
 ## Separation looks at no more than this many neighbours (keeps dense crowds linear).
 const MAX_NEIGHBORS := 8
 ## Ranged enemies: how far off their preferred range they may drift, metres; how hard they circle
@@ -97,6 +101,14 @@ var lod_dt := PackedFloat32Array()
 ## The enemy whose back each enemy stands on, or whose side it climbs (-1: none), and how far each one
 ## moved in its last update: riders move along with their carrier.
 var carrier := PackedInt32Array()
+## 1 while the straight way to the target is blocked, and the enemy step to look again at.
+var follow := PackedByteArray()
+var look_at := PackedInt32Array()
+## Level of detail: an enemy this far from every player thinks every lod_every steps (LoadControl lowers
+## the one and raises the other while the server is over its tick budget).
+var far := FAR
+var lod_every := LOD_EVERY
+var nav: SwarmNav
 var moved := PackedVector3Array()
 ## Seconds until a jumper may leap again.
 var jump_cd := PackedFloat32Array()
@@ -166,6 +178,7 @@ func _init(p_world: World) -> void:
 	_grid_w = int(_half * 2.0 / CELL) + 1
 	_head.resize(_grid_w * _grid_w)
 	_fx_n = Effects.defs().size()
+	nav = SwarmNav.new(world.level, defs)
 
 
 ## Enemy types in a stable order, identical wherever the same mods are loaded.
@@ -203,6 +216,8 @@ func spawn(def_id: String, at: Vector3, item_stacks: Dictionary, hp_mult: float)
 		regen.append(0.0)
 		lod_dt.append(0.0)
 		carrier.append(-1)
+		follow.append(0)
+		look_at.append(0)
 		moved.append(Vector3.ZERO)
 		jump_cd.append(0.0)
 		shoved.append(0.0)
@@ -242,6 +257,8 @@ func spawn(def_id: String, at: Vector3, item_stacks: Dictionary, hp_mult: float)
 	hp[i] = max_hp[i]
 	lod_dt[i] = 0.0
 	carrier[i] = -1
+	follow[i] = 0
+	look_at[i] = 0
 	moved[i] = Vector3.ZERO
 	jump_cd[i] = 0.0
 	shoved[i] = 0.0
@@ -300,8 +317,9 @@ func step(dt: float) -> void:
 	_step_count += 1
 	_rebuild_grid()
 	var targets := world.alive_player_targets()
+	nav.step(targets)
 	var level := world.level
-	var far2 := FAR * FAR
+	var far2 := far * far
 	for i in size:
 		if alive[i] == 0:
 			continue
@@ -319,7 +337,7 @@ func step(dt: float) -> void:
 
 		# Level of detail: far enemies update every LOD_EVERY ticks with the accumulated time
 		# (riders every tick, so they keep up with what carries them).
-		if best_d2 > far2 and carrier[i] < 0 and (i + _step_count) % LOD_EVERY != 0:
+		if best_d2 > far2 and carrier[i] < 0 and (i + _step_count) % lod_every != 0:
 			lod_dt[i] += dt
 			moved[i] = Vector3.ZERO
 			continue
@@ -380,6 +398,18 @@ func step(dt: float) -> void:
 					facing = to
 			if alive[i] == 0:
 				continue
+			# Something in the way: round it with the swarm (flyers just close in and rise over it).
+			if _step_count >= look_at[i]:
+				look_at[i] = _step_count + LOOK_EVERY
+				follow[i] = 1 if _in_the_way(i, def, p, target_pos) else 0
+			if follow[i] == 1:
+				var way := to / maxf(dist, 0.001)
+				if def.fly_height <= 0.0:
+					way = nav.direction(etype[i], p, best_peer)
+				if way != Vector3.ZERO:
+					desired = way
+					if strike_wait[i] < 0.0:
+						facing = Vector3.ZERO
 
 		# Riders move with the enemy they are on: it moved earlier this tick or at the end of the last one.
 		var c := carrier[i]
@@ -423,6 +453,14 @@ func step(dt: float) -> void:
 			if facing == Vector3.ZERO:
 				yaw[i] = faced
 		moved[i] = pos[i] - start
+
+
+## True if heading straight for the target would not do: an enemy in range has no line to shoot along, or a
+## ground enemy cannot walk the straight way there.
+func _in_the_way(i: int, def: EnemyDef, p: Vector3, target_pos: Vector3) -> bool:
+	if def.projectile != "" and Vector2(target_pos.x - p.x, target_pos.z - p.z).length() <= def.attack_range:
+		return not _line_clear(center_of(i), target_pos + Vector3(0.0, 1.1, 0.0))
+	return def.fly_height <= 0.0 and nav.blocked(def, p, target_pos)
 
 
 ## Ground movement: a step higher than STEP_UP is a wall, water is waded through, and what is above

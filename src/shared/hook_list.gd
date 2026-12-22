@@ -24,6 +24,7 @@ static func declare_all() -> void:
 	Hooks.declare("stats.compute", "`stats` (mutable), `base`, `items`")
 	Hooks.declare("difficulty.compute", "`world, time, players, value`")
 	Hooks.declare("director.rate", "`world, rate`")
+	Hooks.declare("server.load", "`level, spawn_scale, far, lod_every` (the last three mutable): the server's ticks run over budget (or no longer do) and it changes how much it eases off (see LoadControl.LEVELS)")
 	Hooks.declare("director.spawn", "`world, enemy, position, items, hp_mult, cancel`")
 	Hooks.declare("chest.roll", "`world, tier, rarities` (weights), `item` (set to force)")
 	Hooks.declare("object.spawn", "`world, def_id, position, cancel`: a map object is about to be placed; change `def_id` or `position`")

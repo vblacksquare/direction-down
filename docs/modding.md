@@ -618,6 +618,19 @@ api.on("finale.start", func(ctx: Dictionary) -> void:
 	world.after(20.0, world.finish_run.bind(true)))  # survive 20 more seconds
 ```
 
+## Enemy movement
+
+An enemy's definition decides how it gets to players; nothing else needs setting:
+
+- `climbs: true` — goes up walls; its path leads over walls up to 6 m and round taller ones.
+- `fly_height > 0` — flies over what is in the way, with no path.
+- neither — walks: up ledges of 0.7 m (or its `jump_height`), down any drop. With `radius` 0.8 or more it
+  keeps one metre clear of walls, with 1.6 or more two, so it does not try gaps it can't use.
+
+The paths are fields shared by all enemies of a kind of body and all players standing together (`SwarmNav`,
+`src/server/swarm_nav.gd`), followed only while the straight way is blocked. Bosses use them too. When the
+server's ticks run over budget, the hook `server.load` says how much it eases off (`LoadControl.LEVELS`).
+
 ## Hooks
 
 These run on the server (client hooks are further down). Handlers receive one dictionary and may change it; `ctx.cancel = true` stops `.before` events.
@@ -650,6 +663,7 @@ players by `difficulty.compute`, the director or boss health.
 | `stats.compute` | `stats` (mutable), `base`, `items` |
 | `difficulty.compute` | `world, time, players, value` |
 | `director.rate` | `world, rate` |
+| `server.load` | `level, spawn_scale, far, lod_every` (the last three mutable): the server's ticks run over budget (or no longer do) and it changes how much it eases off (see LoadControl.LEVELS) |
 | `director.spawn` | `world, enemy, position, items, hp_mult, cancel` |
 | `chest.roll` | `world, tier, rarities` (weights), `item` (set to force) |
 | `object.spawn` | `world, def_id, position, cancel`: a map object is about to be placed; change `def_id` or `position` |

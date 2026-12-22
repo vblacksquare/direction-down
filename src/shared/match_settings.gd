@@ -13,6 +13,9 @@ const MAX_ENEMIES := 1000
 var max_players := 8
 var friendly_fire := false
 var max_enemies := 300
+## Milliseconds a server tick may take before the server eases off (LoadControl); 0: never. Fixed at the start:
+## the lobby does not show or change it.
+var tick_budget_ms := LoadControl.DEFAULT_BUDGET_MS
 
 
 ## Takes over the known keys of `values` that have a fitting type, within their limits; the rest is ignored
@@ -44,6 +47,11 @@ func load_from(config_path: String, args: Dictionary) -> void:
 		var data: Variant = JSON.parse_string(FileAccess.get_file_as_string(config_path))
 		if data is Dictionary and data.get("settings") is Dictionary:
 			merge(data.settings)
+			var budget: Variant = data.settings.get("tick_budget_ms")
+			if budget is int or budget is float:
+				tick_budget_ms = maxf(float(budget), 0.0)
+	if args.has("tick-budget"):
+		tick_budget_ms = maxf(float(args["tick-budget"]), 0.0)
 	var values := {}
 	for key: String in ["max_players", "max_enemies"]:
 		var option := key.replace("_", "-")

@@ -92,6 +92,7 @@ func _run_server() -> void:
 	world.name = "World"
 	add_child(world)
 	world.setup_server(run_seed)
+	world.load_control.set_budget(settings.tick_budget_ms)
 	# Only the game's own local server has a host: the game handed it the secret.
 	var secret := OS.get_environment(Net.HOST_SECRET_ENV) if Net.has_arg("local") else ""
 	OS.unset_environment(Net.HOST_SECRET_ENV)

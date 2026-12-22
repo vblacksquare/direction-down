@@ -71,6 +71,8 @@ var tick := 0
 ## Server: events collected during the tick, sent with the next snapshot.
 var events: Array = []
 var replicator: EnemyReplicator
+## Server: eases off while ticks run over budget.
+var load_control: LoadControl
 ## Client: test latency and loss (--sim-lag, --sim-loss).
 var net_sim: NetSim
 var ready_peers: Dictionary = {}
@@ -158,6 +160,7 @@ func setup_server(p_seed: int) -> void:
 	director = Director.new(self)
 	replicator = EnemyReplicator.new(self)
 	boss_fight = BossFight.new(self)
+	load_control = LoadControl.new(self)
 	objects.spawn()
 	spectators = Spectators.new(self)
 	Net.peer_left.connect(_on_peer_left)
@@ -198,7 +201,9 @@ func setup_client(info: Dictionary, p_bot: bool) -> void:
 
 func _physics_process(delta: float) -> void:
 	if is_server:
+		var started := Time.get_ticks_usec()
 		_server_tick(delta)
+		load_control.record(Time.get_ticks_usec() - started)
 	else:
 		net_sim.pump()
 		if is_bot:
