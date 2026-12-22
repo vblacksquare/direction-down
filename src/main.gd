@@ -122,7 +122,9 @@ func _load_modpack() -> Dictionary:
 		if entry.side == "client":
 			continue
 		var info := Mods.find(entry.id)
-		if info == null or not Mods.is_loaded(entry.id):
+		if info != null and not info.refused.is_empty():
+			result.error = "modpack mod '%s' was not started: %s" % [entry.id, ModRequirements.describe(info.refused)]
+		elif info == null or not Mods.is_loaded(entry.id):
 			result.error = "modpack mod '%s' is not installed or is disabled; put %s.pck into %s" % [
 				entry.id, entry.id, Mods.external_dir()]
 		elif info.side != entry.side:

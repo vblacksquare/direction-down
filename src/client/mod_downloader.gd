@@ -60,6 +60,9 @@ func _fetch(entry: Dictionary, target: String) -> String:
 		var info := reader.mod_info(id) if reader else null
 		if info == null or info.version != entry.version or info.side != "both":
 			error = tr("MODS_ERROR_BAD_PACK") % [id, entry.version]
+		elif not ModRequirements.api_problem(info).is_empty():
+			var reason := ModRequirements.api_problem(info)
+			error = "%s: %s" % [id, tr(reason[0]) % reason.slice(1)]
 	if error != "":
 		DirAccess.remove_absolute(target)
 	return error

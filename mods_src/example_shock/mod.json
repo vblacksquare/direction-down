@@ -3,6 +3,7 @@
 	"name": "Example: Shock Tip",
 	"version": "1.0.0",
 	"author": "Direction Down",
+	"api": "1.0",
 	"side": "both",
 	"entry": "main.gd",
 	"languages": ["ru"]

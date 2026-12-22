@@ -7,7 +7,9 @@ A mod for Direction Down. The API and the list of hooks are in the game's `docs/
 1. Copy this folder into a new public GitHub repository (including `.github/`).
 2. In `mod.json` set your `id` (lowercase letters, digits, `_`), `name`, `author` and `side`
    (`both` for gameplay, `server`, or `client` for visuals and UI).
-3. Write the mod in `main.gd`; texts go to `lang/ru.json`.
+3. `api` is the version of the mod API you write for (`ModApi.VERSION` in the game); if your mod needs other mods,
+   add `"requires": {"their_id": "1.0.0"}`.
+4. Write the mod in `main.gd`; texts go to `lang/ru.json`.
 
 ## Try it locally
 

@@ -3,6 +3,9 @@ extends RefCounted
 ## What a mod uses to plug into the game. Thin and stable on purpose:
 ## content goes through Content, behaviour through Hooks.
 
+## Version of what mods build on: this class, the hooks and the definitions. Raise the second number when something
+## is added, the first when something a mod may use changes or goes; mod.json names it as "api" (ModRequirements).
+const VERSION := "1.0"
 ## The keys of a level piece (see LevelPieceDef).
 const PIECE_KEYS := ["id", "size", "weight", "tags", "glb", "heights", "boxes", "water_level"]
 

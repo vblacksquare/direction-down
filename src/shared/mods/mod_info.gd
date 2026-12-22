@@ -13,12 +13,20 @@ var author := ""
 var side := "both"
 var entry := "main.gd"
 var languages: Array = []
+## Version of the mod API it was written for (ModApi.VERSION), "" if it does not say.
+var api := ""
+## Mods it cannot run without: id -> least version (ModRequirements).
+var requires: Dictionary = {}
+## Ids of mods it has to come after, if they are there.
+var load_after: Array = []
 ## res:// folder of the mod, always res://mods/<id>.
 var dir := ""
 var builtin := false
 ## Path of the .pck it came from, empty for built-in mods.
 var pack_path := ""
 var enabled := true
+## Why it was not started although it is switched on: [translation key, values...] (ModRequirements), or [].
+var refused: Array = []
 
 
 static func from_file(path: String) -> ModInfo:
@@ -43,6 +51,15 @@ static func from_json(text: String, path: String) -> ModInfo:
 		m.side = "both"
 	m.entry = str(data.get("entry", "main.gd"))
 	m.languages = data.get("languages", [])
+	m.api = str(data.get("api", ""))
+	if typeof(data.get("requires", {})) == TYPE_DICTIONARY:
+		m.requires = data.get("requires", {})
+	else:
+		push_error("[mods] %s: \"requires\" must be {\"mod id\": \"least version\"}" % m.id)
+	if typeof(data.get("load_after", [])) == TYPE_ARRAY:
+		m.load_after = data.get("load_after", [])
+	else:
+		push_error("[mods] %s: \"load_after\" must be a list of mod ids" % m.id)
 	if m.id != m.dir.get_file():
 		push_error("[mods] %s: id must match its folder name '%s'" % [m.id, m.dir.get_file()])
 		return null

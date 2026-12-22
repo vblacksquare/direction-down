@@ -53,7 +53,15 @@ func load_all(p_side: String) -> void:
 		by_id[info.id] = info
 	discovered = _ordered(by_id)
 	# Mount every pack before activating any mod: a pack may replace files of a mod above it.
-	var running := discovered.filter(func(m: ModInfo) -> bool: return _should_run(m) and _mount(m))
+	var wanted := discovered.filter(func(m: ModInfo) -> bool: return _should_run(m))
+	var refusals := ModRequirements.problems(wanted, by_id)
+	for info: ModInfo in wanted:
+		info.refused = refusals.get(info.id, [])
+		if not info.refused.is_empty():
+			report("%s: not started: %s" % [info.id, ModRequirements.describe(info.refused)])
+		elif info.api == "":
+			report("%s: mod.json names no \"api\" version (this game has %s)" % [info.id, ModApi.VERSION])
+	var running := wanted.filter(func(m: ModInfo) -> bool: return m.refused.is_empty() and _mount(m))
 	for info: ModInfo in running:
 		_activate(info)
 	check()
@@ -82,6 +90,24 @@ func find(id: String) -> ModInfo:
 		if info.id == id:
 			return info
 	return null
+
+
+## Puts the mods of `discovered` after the ones they require, wherever the user moved them.
+func sort_requirements() -> void:
+	var by_id := _by_id()
+	discovered.assign(ModRequirements.ordered(by_id.keys(), by_id).map(func(id: String) -> ModInfo: return by_id[id]))
+
+
+## Which of the mods switched on now could not start, and why (ModRequirements.problems).
+func requirement_problems() -> Dictionary:
+	return ModRequirements.problems(discovered.filter(func(m: ModInfo) -> bool: return m.enabled), _by_id())
+
+
+func _by_id() -> Dictionary:
+	var out: Dictionary = {}
+	for info in discovered:
+		out[info.id] = info
+	return out
 
 
 ## Saves the current order and enabled flags of `discovered`; applied on the next start.
@@ -193,7 +219,7 @@ func _mount(info: ModInfo) -> bool:
 	return false
 
 
-## core first, then the user's saved order, then the rest alphabetically.
+## core first, then the user's saved order, then the rest alphabetically; a mod always after those it requires.
 func _ordered(by_id: Dictionary) -> Array[ModInfo]:
 	var cfg := ConfigFile.new()
 	cfg.load(config_path())
@@ -211,7 +237,7 @@ func _ordered(by_id: Dictionary) -> Array[ModInfo]:
 		if id not in order:
 			order.append(id)
 	var out: Array[ModInfo] = []
-	for id in order:
+	for id: String in ModRequirements.ordered(order, by_id):
 		var info: ModInfo = by_id[id]
 		info.enabled = id == CORE_ID or id not in disabled
 		out.append(info)

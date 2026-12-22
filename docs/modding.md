@@ -33,6 +33,7 @@ such items into 256x256 icons.
 	"name": "My Mod",
 	"version": "1.0.0",
 	"author": "you",
+	"api": "1.0",
 	"side": "both",
 	"entry": "main.gd",
 	"languages": ["ru"]
@@ -42,6 +43,17 @@ such items into 256x256 icons.
 - `id` must match the folder name and the pack name (`my_mod.pck`).
 - `side`: `both` — gameplay content, must match exactly between server and clients;
   `server` — only the server loads it; `client` — only clients (visuals, UI), servers don't check it.
+
+- `api`: the version of the mod API you write for, `ModApi.VERSION` of your game. The game starts a mod with the same
+  first number and a second one no greater than its own; any other is refused with the reason in the log and in the
+  "Моды" menu. The first number changes when something mods use changes or goes, the second when something is added.
+  A mod that names none is started, with a warning.
+- `requires` (optional): mods yours cannot run without, each with the least version that will do:
+  `"requires": {"other_mod": "1.2.0"}`. They start before yours whatever the order in the menu; if one is missing,
+  too old, switched off or refused itself, yours is not started. A `both` mod can only require `both` mods.
+- `load_after` (optional): `["other_mod"]`, mods that have to come before yours if they are there.
+
+The joining player gets only the mods in the server's modpack, so list there what your mod requires, too.
 
 `main.gd` extends `ModBase` and registers everything in `_mod_init()`:
 
