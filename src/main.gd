@@ -69,7 +69,7 @@ func _notification(what: int) -> void:
 
 
 func _process(_delta: float) -> void:
-	if Perf.enabled and world and not world.is_server:
+	if Perf.enabled and world and not world.is_server and world.enemy_view:
 		Perf.value("fps", Performance.get_monitor(Performance.TIME_FPS))
 		Perf.maybe_report("client", "enemies=%d process=%.2fms draw_calls=%d | " % [
 			world.enemy_view.cur.size(),
@@ -363,11 +363,15 @@ func _enter_world() -> void:
 	world.name = "World"
 	add_child(world)
 	_info["level"] = _lobby.level_info
-	world.setup_client(_info, Net.has_arg("bot"))
 	world.leave_requested.connect(_leave_game, CONNECT_DEFERRED)
 	# Not while recording frames for a test: the window must not take the user's mouse.
 	if not Net.has_arg("bot") and not OS.has_feature("movie"):
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+	# Takes seconds with a picture. The in-game menu works meanwhile; leaving through it frees the world, and nothing
+	# below happens then.
+	await world.setup_client(_info, Net.has_arg("bot"))
+	if _game_menu and world.hud:
+		world.hud.menu_open = true
 	# Test switch (--hold=action,action): keeps these actions pressed, e.g. to record held-key UI.
 	for action in Net.arg("hold", "").split(",", false):
 		if InputMap.has_action(action):

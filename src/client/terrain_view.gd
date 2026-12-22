@@ -64,6 +64,9 @@ var _n := 0
 ## See _feet.
 var foot := PackedFloat32Array()
 var _rows: Array = []
+## See build(), and the group task running now (-1: none).
+var _rest := Callable()
+var _group := -1
 ## Smooth surface normal of every sample (soft lighting instead of one flat tone per triangle).
 var _normals := PackedVector3Array()
 var _chunks: Array = []
@@ -72,17 +75,23 @@ var _terrain_material: Material
 var _water_material: Material
 
 
-## `sites`: where structures of the ancients stand, Vector3(x, z, radius in metres).
-func build(layout: LevelGenerator.Layout, sites: Array[Vector3] = []) -> void:
+## `sites`: where structures of the ancients stand, Vector3(x, z, radius in metres). `rest`, if given, is awaited
+## between pieces of the work and may let frames be drawn (Level.build): then this has to be awaited too.
+func build(layout: LevelGenerator.Layout, sites: Array[Vector3] = [], rest: Callable = Callable()) -> void:
 	_layout = layout
+	_rest = rest
 	_n = layout.samples()
 	_textured = not LevelTextures.terrain().is_empty()
 	_scorch_from_craters()
+	await _take_rest()
 	_shore_from_water()
+	await _take_rest()
 	_pave(sites)
+	await _take_rest()
 	_feet()
+	await _take_rest()
 	_rows.resize(_n)
-	_run_parallel(_colour_row, _n)
+	await _run_parallel(_colour_row, _n)
 	colors.clear()
 	grass.clear()
 	_normals.clear()
@@ -94,13 +103,15 @@ func build(layout: LevelGenerator.Layout, sites: Array[Vector3] = []) -> void:
 		_normals.append_array(row[2])
 		splat_a.append_array(row[3])
 		splat_b.append_array(row[4])
+		await _take_rest()
 	_rows.clear()
 	_clear_under_props()
 	_chunks_per_side = ceili(float(_n - 1) / CHUNK)
 	_chunks.resize(_chunks_per_side * _chunks_per_side)
-	_run_parallel(_build_chunk_arrays, _chunks.size())
+	await _run_parallel(_build_chunk_arrays, _chunks.size())
 	for idx in _chunks.size():
 		_add_chunk(idx)
+		await _take_rest()
 	_chunks.clear()
 	_add_water()
 
@@ -112,8 +123,26 @@ func get_n() -> int:
 
 ## Runs `fn(index)` for index in 0 until count on the worker threads, and waits for all of it.
 func _run_parallel(fn: Callable, count: int) -> void:
-	var id := WorkerThreadPool.add_group_task(fn, count, -1, true, "level terrain")
-	WorkerThreadPool.wait_for_group_task_completion(id)
+	_group = WorkerThreadPool.add_group_task(fn, count, -1, true, "level terrain")
+	while _rest.is_valid() and not WorkerThreadPool.is_group_task_completed(_group):
+		await get_tree().process_frame
+	_finish_group()
+
+
+func _finish_group() -> void:
+	if _group >= 0:
+		WorkerThreadPool.wait_for_group_task_completion(_group)
+		_group = -1
+
+
+## Left while it was being built: the threads work on this node.
+func _exit_tree() -> void:
+	_finish_group()
+
+
+func _take_rest() -> void:
+	if _rest.is_valid():
+		await _rest.call()
 
 
 # --- Colour ----------------------------------------------------------------------------
