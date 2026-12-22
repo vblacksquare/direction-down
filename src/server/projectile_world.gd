@@ -57,6 +57,7 @@ func _init(p_world: World) -> void:
 
 ## Returns the projectile's network id, or -1 if the type is unknown, the cap is reached or a hook cancelled it.
 ## `data` is the projectile's own notes for hooks: a "projectile.launch" handler that fires more shots marks them there.
+## The game reads two of them: `pierce`, bodies it goes through, and `tags`, more tags for Combat.deal ("source").
 func spawn(def_id: String, shooter: Dictionary, from: Vector3, velocity: Vector3, p_damage: float,
 		p_data: Dictionary = {}) -> int:
 	var t: int = type_of.get(def_id, -1)
@@ -260,6 +261,14 @@ func _body_at(i: int, p: Vector3, r: float, targets: Array) -> Dictionary:
 	return {} if best < 0 else {"kind": "enemy", "id": best}
 
 
+## Whether it goes on through the body it has just hit: `data.pierce` counts the bodies left to go through.
+func _pierces(i: int) -> bool:
+	var left := int(data[i].get("pierce", 0))
+	if left > 0:
+		data[i].pierce = left - 1
+	return left > 0
+
+
 func _has_met(i: int, body: Dictionary) -> bool:
 	return not met[i].is_empty() and met[i].has(world.encode_ref(body))
 
@@ -278,7 +287,7 @@ func _impact(i: int, def: ProjectileDef, from: Vector3, hit: Dictionary) -> Dict
 		"position": at, "velocity": vel[i], "damage": damage[i], "splash": def.splash_radius,
 		"normal": ProjectileMotion.surface_normal(world.level, from, at) if hit.is_empty() \
 			else ProjectileHooks.body_normal(world, hit, at, vel[i]),
-		"fly_on": returning[i] == 1})
+		"fly_on": returning[i] == 1 or (not hit.is_empty() and _pierces(i))})
 	Hooks.emit("projectile.hit", ctx)
 	if _gone(i, id):
 		return ctx
@@ -297,8 +306,10 @@ func _impact(i: int, def: ProjectileDef, from: Vector3, hit: Dictionary) -> Dict
 	elif not hit.is_empty():
 		victims.append(hit)
 	world.counters.projectile_hits += victims.size()
+	var tags := {"projectile": def.id}
+	tags.merge(data[i].get("tags", {}))
 	for v in victims:
-		var res := Combat.deal(world, shooter, v, float(ctx.damage), def.damage_type, 1.0, {"projectile": def.id})
+		var res := Combat.deal(world, shooter, v, float(ctx.damage), def.damage_type, 1.0, tags)
 		if def.effect != "" and not res.is_empty() and not res.evaded and not res.killed:
 			Effects.apply(world, shooter, v, def.effect, def.effect_duration, 1.0, def.effect_stacks)
 	return ctx

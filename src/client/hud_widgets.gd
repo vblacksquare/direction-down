@@ -220,6 +220,7 @@ class AbilitySlot:
 	var _no_mana := false
 	var _blocked := false
 	var _flash := 0.0
+	var _gauge := 0.0  # of a weapon: how far a bow is drawn, how hot a beam is
 
 	func _init(p_def: AbilityDef, key_text: String) -> void:
 		def = p_def
@@ -238,14 +239,15 @@ class AbilitySlot:
 		_tex = HudStyle.icon(def.mod_id, def.id)
 		_mono = HudStyle.monogram(Describe.label(def.name_key, def.id))
 
-	## state: [charges, seconds to the next charge, max charges].
-	## blocked: needs the weapon that is away (AbilityDef.armed).
+	## state: [charges, seconds to the next charge, max charges], of a weapon more (WeaponDef).
+	## blocked: needs the weapon that is not in the hand (AbilityDef.armed).
 	func update(state: Array, mana: float, delta: float, blocked: bool = false) -> void:
 		var was_empty := _charges == 0
 		_blocked = blocked
 		_charges = int(state[0])
 		_cd = float(state[1])
 		_max_charges = int(state[2])
+		_gauge = float(state[WeaponDef.GAUGE]) if def.weapon else 0.0
 		_no_mana = mana < def.mana_cost
 		if was_empty and _charges > 0 and is_inside_tree():
 			_flash = 1.0
@@ -256,8 +258,9 @@ class AbilitySlot:
 		var r := Rect2(0, 0, SIZE, SIZE)
 		var item := _box.get_canvas_item()
 		# A weapon's swing-to-swing time would only flicker.
-		var recharging := _charges < _max_charges and _cd > 0.0 and not def.attack
-		var brief := def.attack and not def.thrown
+		var w := def.weapon
+		var recharging := _charges < _max_charges and _cd > 0.0 and (w != null or not def.attack)
+		var brief := def.attack and w == null
 		var usable := (_charges > 0 or brief) and not _no_mana and not _blocked
 		var icon_color := Color(Ink.BONE, 1.0 if usable else 0.25)
 		if _flash > 0.0 and usable and not brief:
@@ -265,11 +268,19 @@ class AbilitySlot:
 		HudWidgets.paint_icon(_box, r, _tex, _mono, icon_color, 36.0, def.id.length())
 		var line := Rect2(3.0, SIZE - 6.0, SIZE - 8.0, 7.0)
 		if recharging:
+			var whole := def.cooldown
+			if w:
+				whole = w.cool_time if w.heat_time > 0.0 else w.reload_time
 			Ink.paint_stroke(item, line, HudStyle.DIM, 0.0,
-				1.0 - clampf(_cd / maxf(def.cooldown, 0.01), 0.0, 1.0), false, 2)
+				1.0 - clampf(_cd / maxf(whole, 0.01), 0.0, 1.0), false, 2)
 			if _charges == 0:
 				HudWidgets.centered(_box, r, "%.1f" % _cd, 36, Ink.BONE)
-		if usable:
+		elif _gauge > 0.0:
+			# A bow being drawn, or the heat of a beam.
+			var hot := w.heat_time > 0.0 and _gauge > 0.75
+			Ink.paint_stroke(item, line, HudStyle.DIM, 0.0, 1.0, false, 2)
+			Ink.paint_stroke(item, line, Ink.BLOOD if hot else Ink.SPIRIT, 0.0, _gauge, false, 2)
+		elif usable:
 			var grow := _flash * 5.0 if not brief else 0.0
 			Ink.paint_stroke(item, line.grow_individual(0.0, grow * 0.5, 0.0, grow * 0.5), Ink.SPIRIT, 0.0, 1.0, false, 2)
 		if _max_charges > 1:

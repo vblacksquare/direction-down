@@ -369,8 +369,7 @@ api.projectile({"id": "acid", "speed": 15.0, "gravity": 14.0, "radius": 0.25, "l
 Fields: `speed` (m/s), `gravity` (0 = straight; above 0 the shooter lobs it), `radius`, `life` (s),
 `damage_type`, `effect` / `effect_stacks` / `effect_duration` (applied on hit), `splash_radius`
 (> 0: bursts on landing and hurts everyone in range), `color`, `hit_sound` (played where it hits),
-`comes_back` (turns back to its shooter at the end instead of vanishing) and `return_speed`,
-`stick_time` (thrown weapons only, see [Characters](#characters)).
+`comes_back` (turns back to its shooter at the end instead of vanishing) and `return_speed`.
 
 An enemy with `"projectile": "<id>"` becomes ranged: it keeps `preferred_range` from its target, circles it, and
 fires when the target is within `attack_range` and in sight; `damage` is the projectile's damage. With an
@@ -381,6 +380,7 @@ Items and mods can fire their own from the server; a projectile fired by a playe
 
 ```gdscript
 world.projectiles.spawn("acid", {"kind": "player", "id": peer_id}, from, velocity, damage)
+# A last argument {"pierce": 2, "tags": {"source": "my_item"}} lets it through two bodies and adds tags for Combat.deal.
 # ProjectileMotion.aim(from, to, speed, gravity) gives the launch velocity, Vector3.ZERO if out of reach.
 ```
 
@@ -429,8 +429,9 @@ func _spiral(ctx: Dictionary) -> void:
   skips shots that have it, or it would never end.
 - A projectile hurts each body once on the way out and once on the way back, when it flies through everything.
 - A thrown weapon has `id` -1 and `thrown` true. Its ability deals the damage, so `damage` is 0 there (use
-  `damage.before`), and it always comes back, whatever `comes_back` says. `returning` is only true in its
-  `projectile.back`. The thrower draws the throw at once, before a `projectile.launch` handler can change it.
+  `damage.before`), and it comes back with its owner's reload, whatever `comes_back` says: one still in the air then
+  ends with the reason `recalled`. `returning` is only true in its `projectile.back`. A cancelled launch puts it back in
+  the magazine. The thrower draws the throw at once, before a `projectile.launch` handler can change it.
 
 ## Status effects
 
@@ -536,8 +537,8 @@ func _use_leap(world: World, caster: Dictionary, _stacks: int) -> void:
 | `hold` | Held down, it goes off again whenever it is ready (weapons); otherwise once per press |
 | `attack` | A weapon attack: attack speed shortens its cooldown |
 | `swing` | A blow made with the whole body: refused during a dash or slide |
-| `thrown` | The weapon leaves the hand: the charge comes back with the weapon, not after `cooldown`, which only the descriptions show then. `use` has to launch it (`world.thrown`) |
-| `armed` | Refused while the player's thrown weapon is away. Default: the same as `attack` |
+| `weapon` | Makes it a weapon of one of the classes, see [Weapon classes](#weapon-classes). `attack` and `hold` are then true by default, and `cooldown`, `use` and `play` come with the class |
+| `armed` | Refused while the player has a throwing weapon but none in the hand. Default: the same as `attack` |
 | `bind` | Default key: `"mouse_left"`, `"mouse_right"`, `"mouse_middle"` or a key name (`"Q"`) |
 | `reach` | Metres it reaches; 0 = not aimed. The test bot uses it |
 | `movement` | A movement skill (the strafe): the HUD shows it on its own at the bottom centre, with a bar per charge, apart from the ability bar |
@@ -718,17 +719,39 @@ full example):
 - `use`: deal the damage in `world.after(SwingLayer.hit_delay(step, cooldown, p.attack_speed()), ...)`, the moment
   the blade is seen to land, not at the click. `world.enemies.knock(slot, push)` shoves an enemy (m/s).
 
-A thrown weapon (the spear in `mods/core/main.gd` is the full example) is an ability with `"thrown": true` and a
-projectile. It goes through whatever it kills and sticks in the first body that survives it, or in the ground or a
-wall. It stays there for the projectile's `stick_time` and flies back at `return_speed`, so a far throw leaves the
-player unarmed for longer; attack speed shortens both. Until it is back, abilities with `armed` are refused.
+### Weapon classes
 
-- `play`: `p.play_throw()` throws the hero's polearm with the left hand, in one of five ways at random
-  (`ThrowLayer.THROWS`; `p.play_cast()` has five too, `CastLayer.CASTS`). On the owning client also call
-  `p.world.fx_throw(p, "projectile_id")` after `ThrowLayer.RELEASE` seconds; the others get the server's event.
-- `use`: `world.after(ThrowLayer.RELEASE, ...)`, then
-  `world.thrown.launch(player, "ability_id", "projectile_id", on_hit)`. `on_hit(body, dir)` deals the damage and
-  returns what `Combat.deal` returned. Every use has to launch: the charge comes back only with the weapon.
+A weapon that is not swung is an ability with a `weapon`. Its class brings the magazine, the timing, the damage, the
+prediction, the look and the HUD, so data is enough (the four in `mods/core/main.gd` are the examples):
+
+```gdscript
+api.projectile({"id": "axe", "speed": 28.0, "gravity": 14.0, "radius": 0.3, "life": 3.0})
+api.ability({"id": "axe_throw", "bind": "mouse_left", "reach": 20.0, "swing": true, "sound": "spear_swing",
+	"weapon": {"class": "throwing", "projectile": "axe", "damage": 35.0, "magazine": 5,
+		"draw_time": 0.25, "throw_time": 0.15, "reload_time": 1.2}})
+```
+
+| Class | How it plays | Its keys |
+| --- | --- | --- |
+| `throwing` | A magazine of things to throw. After a throw the next one is taken in hand. They go through what they kill, stick in the first body that lives or in the level, and the reload brings them all back | `projectile` (how fast it flies is its `speed`), `magazine`, `draw_time` (taking the next one), `throw_time` (click to release), `reload_time` (all of them) |
+| `shotgun` | A cone of pellets; those that meet one body are one hit. Shells go in one by one and a shot breaks the reload off | `pellets` (each deals `damage`), `spread` (half angle, degrees), `reach`, `recoil` (m/s, felt in the air), `magazine`, `interval`, `reload_time` (per shell), `reload_single` |
+| `bow` | Drawn while held, shoots when let go. Crouching, a stun or a pause lets it down | `projectile`, `charge_time`, `min_power` (share of damage and speed of the weakest shot), `pierce` (bodies a full draw goes through), `charge_move` (share of the walking speed while drawn), `interval` |
+| `beam` | Pulses while held, stronger the longer it stays on one body; overheats and then has to cool down fully | `reach`, `interval` (between pulses), `ramp_time`, `ramp_damage` (how many times the first pulse), `heat_time`, `cool_time`, `loop_sound` |
+
+All of them: `damage`, `damage_type`, `proc` (as in `Combat.deal`; give what hits many times a second less),
+`knock` (m/s) and `on_hit`: `func(world, caster, body, hit)`, server only, after a hit that was not evaded (not for
+the bow: its arrow is a projectile, use `projectile.hit`).
+
+- Times are at attack speed 1; attack speed shortens every one of them, the reload and the cooling too.
+- An empty magazine reloads by itself, the reload key (R) fills one that is not empty. `charges_per_extra_copy` on the
+  ability adds rounds for more copies of its item.
+- `Player.ability_state[id]` of a weapon is `[rounds, reload left, rounds it holds, time to the next attack, gauge]`
+  (`WeaponDef.ROUNDS`, `RELOAD`, `TOP`, `WAIT`, `GAUGE`); the gauge is how far a bow is drawn or how hot a beam is, 0 to 1.
+- The damage is tagged with `source` (the ability) and `weapon` (the class).
+- Bring your own `use` or `play` to change a part and call `Weapons.use(world, caster, def)` or
+  `WeaponFx.play(player, def)` for the rest.
+- `p.play_throw()` throws the hero's polearm in one of five ways at random (`ThrowLayer.THROWS`; `p.play_cast()` has
+  five too, `CastLayer.CASTS`).
 
 Texts: `CHARACTER_<ID>_NAME`, `CHARACTER_<ID>_DESC`. The character selection shows them with the starting items
 (hidden ones only if they grant an ability: the weapons). Optional `color` on the character tints its card, pedestal and backlight there; `preview`
@@ -1033,7 +1056,7 @@ during a run unless a handler lowers it.
 | `projectile.launch` | every projectile hook has `world, id` (-1: a thrown weapon), `projectile` (its type), `thrown, owner, by_player` (it hurts enemies), `data` (a dictionary of your own that stays with this projectile), `returning`; here also `position, velocity, damage, gravity, life` (all mutable), `cancel` |
 | `projectile.fly` | every tick of the flight, before the projectile moves: `position, velocity, damage, gravity, life` (all mutable), `age, dt, stop` (set it to end the flight here); clients are not told, see `projectile.draw` |
 | `projectile.hit` | at every contact, before the damage: `target` (body or `{kind: "none"}` for the ground), `position, velocity, normal, damage, splash, fly_on` (set it to go on with `velocity`: pierce or bounce), `cancel` (no damage) |
-| `projectile.end` | the flight out is over, after the damage; also when a returning one is lost: `reason` ("hit", "expired", "stopped", "lost"), `target, position, velocity, damage, comes_back` (mutable: turn back to the owner or vanish) |
+| `projectile.end` | the flight out is over, after the damage; also when a returning one is lost: `reason` ("hit", "expired", "stopped", "lost", "recalled": a thrown weapon called back in the air), `target, position, velocity, damage, comes_back` (mutable: turn back to the owner or vanish) |
 | `projectile.back` | a returning projectile reached its owner: `position, damage` |
 | `boss.activate` | `world, player, def_id, position, cancel`: a player activated the boss point; change `def_id` to bring another boss |
 | `boss.spawned` | `world, enemy (slot), def_id` |
@@ -1081,6 +1104,11 @@ and may be lost, so use them for effects, not for game state.
 | `died` | player name |
 | `pickup` | peer id, item id |
 | `shot` | peer id, from, to (every player's shots, the local player's too) |
+| `pellets` | peer id, from, ends (a shotgun's shot) |
+| `beam` | peer id, ability index, end: one pulse of a beam |
+| `throw` | peer id, type index, position, velocity: a throwing weapon left the hand |
+| `stick` | peer id, position, direction, body (`World.encode_ref`), whether it fell out of the air |
+| `unthrow` | peer id, position: a throw was cancelled |
 | `knife` | peer id |
 | `msg` | peer id, text key |
 | `ability` | peer id, ability index, position |

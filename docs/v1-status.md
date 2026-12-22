@@ -50,8 +50,8 @@ are unverified for everything here.
 
 | Requirement | Status | Proof |
 |---|---|---|
-| Cyborg with pistol and knives as the starting character | changed | the spearman starts; the cyborg is the second choice |
-| Knife kills restore mana | done | `_on_enemy_killed`, `KNIFE_KILL_MANA` (cyborg) |
+| Cyborg with pistol and knives as the starting character | changed | the spearman starts; the cyborg (now shotgun and heat ray) and the archer are the other choices |
+| Knife kills restore mana | done | `_on_enemy_killed`, `KNIFE_KILL_MANA`; no character starts with the knives any more |
 | Sprint, dash, slide and extra jumps only from items | changed | sprint, slide, dash and jump are innate (`skill_*` items) |
 
 ## 7. Combat and movement

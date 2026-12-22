@@ -93,8 +93,40 @@ static func value_text(def: ItemDef, name: String, stacks: int) -> String:
 
 ## Ability line: cost, cooldown and charges for `stacks` copies of the items that grant it.
 static func ability(def: AbilityDef, stacks: int) -> String:
+	if def.weapon:
+		return weapon(def, stacks)
 	return t("DESC_ABILITY") % [number(def.mana_cost),
 		amount(def.cooldown, "UNIT_SECONDS"), def.max_charges(stacks)]
+
+
+## A weapon's line: its class, damage and what that class is played with.
+static func weapon(def: AbilityDef, stacks: int) -> String:
+	var w := def.weapon
+	var sec := func(v: float) -> String: return amount(v, "UNIT_SECONDS")
+	var parts: PackedStringArray = [t("WEAPON_CLASS_" + w.kind.to_upper())]
+	parts.append(t("WEAPON_DAMAGE") % (number(w.damage) + ("×%d" % w.pellets if w.pellets > 1 else "")))
+	if w.magazine > 0:
+		parts.append(t("WEAPON_MAGAZINE") % def.max_charges(stacks))
+	match w.kind:
+		"throwing":
+			parts.append(t("WEAPON_DRAW") % sec.call(w.draw_time))
+			parts.append(t("WEAPON_THROW") % sec.call(w.throw_time))
+		"bow":
+			parts.append(t("WEAPON_CHARGE") % sec.call(w.charge_time))
+			if w.pierce > 0:
+				parts.append(t("WEAPON_PIERCE") % w.pierce)
+		"beam":
+			parts.append(t("WEAPON_RAMP") % [number(w.ramp_damage), sec.call(w.ramp_time)])
+			parts.append(t("WEAPON_HEAT") % sec.call(w.heat_time))
+			parts.append(t("WEAPON_COOL") % sec.call(w.cool_time))
+	var flies: ProjectileDef = Content.projectiles.get(w.projectile)
+	if flies:
+		parts.append(t("WEAPON_SPEED") % amount(flies.speed, "UNIT_METRES_PER_SECOND"))
+	if w.magazine > 0:
+		parts.append(t("WEAPON_RELOAD_ONE" if w.reload_single else "WEAPON_RELOAD") % sec.call(w.reload_time))
+	if def.mana_cost > 0.0:
+		parts.append(t("WEAPON_MANA") % number(def.mana_cost))
+	return " · ".join(parts)
 
 
 ## The translation of `key`, or `fallback` (an id) when there is none.

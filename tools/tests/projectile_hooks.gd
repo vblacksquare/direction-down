@@ -196,7 +196,7 @@ func _check_spear() -> void:
 	var on_hit := func(body: Dictionary, _dir: Vector3) -> Dictionary:
 		hurt.append(body.id)
 		return {"evaded": false, "killed": false}
-	_me.ability_state["spear_throw"] = [0, Abilities.OUT, 1]
+	_me.ability_state["spear_throw"] = [2, 0.0, 3, 0.0, 0.0]
 	var line := [_enemy(5.0), _enemy(9.0)]
 	# Straight down the line rather than from over the shoulder.
 	_hook("projectile.launch", func(ctx: Dictionary) -> void:
@@ -205,22 +205,25 @@ func _check_spear() -> void:
 		ctx.gravity = 0.0)
 	_hook("projectile.hit", func(ctx: Dictionary) -> void: ctx.fly_on = ctx.thrown and ctx.target.id == line[0])
 	_world.thrown.launch(_me, "spear_throw", "spear", on_hit)
-	_run(3.0)
+	_run(1.0)
 	_check("the spear pierces by a hook", hurt, line)
+	_me.ability_state["spear_throw"][WeaponDef.RELOAD] = 0.1  # the reload calls it back
+	_run(0.5)
 	_check("and has the same stages", _log,
 		[["launch", ""], ["hit", "enemy"], ["hit", "enemy"], ["end", "hit"], ["back", ""]])
 	_reset()
 	_hook("projectile.fly", func(ctx: Dictionary) -> void: ctx.velocity = ctx.velocity.rotated(Vector3.UP, ctx.dt))
-	_me.ability_state["spear_throw"] = [0, Abilities.OUT, 1]
+	_me.ability_state["spear_throw"] = [2, 0.0, 3, 0.0, 0.0]
 	_world.thrown.launch(_me, "spear_throw", "spear", on_hit)
 	_run(0.9)
-	_check("it can be bent", absf(_world.thrown.flights[1].pos.x - SKY.x) > 5.0, true)
+	_check("it can be bent", absf(_world.thrown.flights[1][0].pos.x - SKY.x) > 5.0, true)
 	_check("the path is not sent", _kinds(), ["throw"])
 	_reset()
 	_hook("projectile.launch", func(ctx: Dictionary) -> void: ctx.cancel = true)
-	_me.ability_state["spear_throw"] = [0, Abilities.OUT, 1]
+	_me.ability_state["spear_throw"] = [2, 0.0, 3, 0.0, 0.0]
 	_world.thrown.launch(_me, "spear_throw", "spear", on_hit)
-	_check("a cancelled throw gives the charge back", _me.ability_state["spear_throw"][1] < 1.0, true)
+	_check("a cancelled throw is back in the magazine", _me.ability_state["spear_throw"][0], 3)
+	_check("and the thrower's picture of it is taken away", _kinds(), ["unthrow"])
 	_check("nothing flies", _world.thrown.flights.is_empty(), true)
 
 
@@ -306,7 +309,7 @@ func _record() -> void:
 ## The projectile events sent since the last reset, without the damage numbers and the like.
 func _kinds() -> Array:
 	return _world.events.map(func(e: Array) -> String: return e[0]).filter(func(kind: String) -> bool:
-		return kind in ["proj", "phit", "pback", "pgone", "pend", "burst", "throw", "stick"])
+		return kind in ["proj", "phit", "pback", "pgone", "pend", "burst", "throw", "stick", "unthrow"])
 
 
 func _reset() -> void:
