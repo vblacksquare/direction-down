@@ -20,9 +20,9 @@ static var _texture: ImageTexture
 static var _dirty := false
 
 
-## The clock of the map, seconds.
+## The clock of the map, seconds: grass pressed down stays down through a pause.
 static func now() -> float:
-	return Time.get_ticks_msec() / 1000.0
+	return MatchClock.now()
 
 
 static func texture() -> ImageTexture:

@@ -88,7 +88,7 @@ func _ready() -> void:
 
 
 func _process(delta: float) -> void:
-	step(delta)
+	step(MatchClock.real_delta(delta))
 
 
 ## The match to follow (World calls it on a client). Once it is freed, the menu's music comes back.
