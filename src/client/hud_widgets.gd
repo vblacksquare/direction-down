@@ -1,9 +1,9 @@
 class_name HudWidgets
-## Small drawn parts of the HUD.
+## Small drawn parts of the HUD, in brush strokes and slabs of ink (see Ink).
 
 
-## Health: segments of 10 points, barrier after the health, and a light trail of health just lost
-## that catches up after a moment.
+## Health: a thick stroke, the barrier after the health, and a trail of health just lost that catches up
+## after a moment.
 class VitalBar:
 	extends Control
 
@@ -15,10 +15,12 @@ class VitalBar:
 	var barrier := 0.0
 	var trail := 100.0
 	var _trail_wait := 0.0
+	var _drawn := []
 
 	func _init() -> void:
 		mouse_filter = Control.MOUSE_FILTER_IGNORE
-		custom_minimum_size = Vector2(0, 12)
+		custom_minimum_size = Vector2(0, 18)
+		resized.connect(queue_redraw)
 
 	func set_values(v: float, max_v: float, b: float, delta: float) -> void:
 		if v < value:
@@ -32,33 +34,30 @@ class VitalBar:
 		value = v
 		max_value = maxf(max_v, 1.0)
 		barrier = b
-		queue_redraw()
+		var now := [value, max_value, barrier, trail]
+		if now != _drawn:
+			_drawn = now
+			queue_redraw()
+
+	func is_low() -> bool:
+		return value < max_value * HudStyle.LOW_HP
 
 	func _draw() -> void:
-		var w := size.x
-		var h := size.y
-		draw_rect(Rect2(0, 0, w, h), HudStyle.TRACK)
+		var item := get_canvas_item()
+		var r := Rect2(Vector2.ZERO, size)
 		var f := clampf(value / max_value, 0.0, 1.0)
 		var t := clampf(trail / max_value, 0.0, 1.0)
-		if t > f:
-			draw_rect(Rect2(w * f, 0, w * (t - f), h), HudStyle.HP_TRAIL)
-		draw_rect(Rect2(0, 0, w * f, h), HudStyle.HP)
+		Ink.paint_stroke(item, r, HudStyle.TRACK)
+		Ink.paint_stroke(item, r, HudStyle.HP_TRAIL, f, t)
+		Ink.paint_stroke(item, r, Ink.BLOOD if is_low() else HudStyle.HP, 0.0, f)
 		if barrier > 0.0:
 			# After the health while there is room, over its end when there isn't.
 			var b := clampf(barrier / max_value, 0.0, 1.0)
 			var start := minf(maxf(f, t), 1.0 - b)
-			draw_rect(Rect2(w * start, 0, w * b, h), HudStyle.BARRIER)
-		# Segment gaps: one per 10 points, or fewer when health is large.
-		var step := 10.0
-		while max_value / step > 30.0:
-			step *= 2.5
-		var x := step
-		while x < max_value - 0.01:
-			draw_rect(Rect2(w * x / max_value - 1.0, 0, 2.0, h), Color(0.02, 0.03, 0.09, 0.75))
-			x += step
+			Ink.paint_stroke(item, r, HudStyle.BARRIER, start, start + b)
 
 
-## A thin bar with an optional glow.
+## A thin stroke that runs dry to the right.
 class ThinBar:
 	extends Control
 
@@ -69,6 +68,7 @@ class ThinBar:
 		color = c
 		mouse_filter = Control.MOUSE_FILTER_IGNORE
 		custom_minimum_size = Vector2(0, height)
+		resized.connect(queue_redraw)
 
 	func set_ratio(r: float) -> void:
 		r = clampf(r, 0.0, 1.0)
@@ -76,22 +76,32 @@ class ThinBar:
 			ratio = r
 			queue_redraw()
 
+	func set_color(c: Color) -> void:
+		if c != color:
+			color = c
+			queue_redraw()
+
 	func _draw() -> void:
-		draw_rect(Rect2(Vector2.ZERO, size), HudStyle.TRACK)
-		if ratio > 0.0:
-			draw_rect(Rect2(-1, -1, size.x * ratio + 2, size.y + 2), Color(color, 0.25))
-			draw_rect(Rect2(0, 0, size.x * ratio, size.y), color)
+		var r := Rect2(Vector2.ZERO, size)
+		Ink.paint_stroke(get_canvas_item(), r, HudStyle.TRACK, 0.0, 1.0, true, 1)
+		Ink.paint_stroke(get_canvas_item(), r, color, 0.0, ratio, true, 1)
 
 
-## Difficulty: coloured steps of 1.0 from difficulty 1 and a white mark where it is now.
+## Difficulty as tally marks: one per step of 1.0 from difficulty 1, the current one filling from below.
+## Past the last mark all of them are blood.
 class DifficultyBar:
 	extends Control
+
+	const MARKS := 5
+	const MARK := Vector2(7, 18)
+	const GAP := 6.0
+	const LEAN := 5.0
 
 	var difficulty := 1.0
 
 	func _init() -> void:
 		mouse_filter = Control.MOUSE_FILTER_IGNORE
-		custom_minimum_size = Vector2(210, 13)
+		custom_minimum_size = Vector2(MARKS * MARK.x + (MARKS - 1) * GAP + LEAN, MARK.y)
 
 	func set_difficulty(d: float) -> void:
 		if absf(d - difficulty) > 0.002:
@@ -99,64 +109,81 @@ class DifficultyBar:
 			queue_redraw()
 
 	func _draw() -> void:
-		var steps := HudStyle.DIFFICULTY_STEPS
-		var n := steps.size()
-		var seg := (size.x - 2.0 * (n - 1)) / n
-		var pos := clampf(difficulty - 1.0, 0.0, float(n))
-		for i in n:
-			var c := steps[i]
-			if i + 1 > pos:
-				c.a = 0.3
-			draw_rect(Rect2(i * (seg + 2.0), 4, seg, 5), c)
-		var x := pos / n * size.x
-		draw_rect(Rect2(clampf(x - 1.0, 0.0, size.x - 2.0), 0, 2, 13), Color.WHITE)
+		var pos := maxf(difficulty - 1.0, 0.0)
+		for i in MARKS:
+			var at := Vector2(i * (MARK.x + GAP), 0.0)
+			_mark(at, 1.0, HudStyle.TRACK)
+			_mark(at, clampf(pos - i, 0.0, 1.0), Ink.BLOOD if pos >= MARKS else Ink.BONE)
+
+	func _mark(at: Vector2, part: float, color: Color) -> void:
+		if part <= 0.05:
+			return
+		var y := MARK.y * (1.0 - part)
+		draw_colored_polygon(PackedVector2Array([
+			at + Vector2(LEAN * part, y), at + Vector2(LEAN * part + MARK.x, y),
+			at + Vector2(MARK.x, MARK.y), at + Vector2(0.0, MARK.y)]), color)
 
 
-## An item in the strip: icon (or two letters) in the rarity colour, copy count in the corner.
+## An item: its icon (or two letters) in the rarity colour on a scrap of ink, copy count in the corner.
 class ItemIcon:
 	extends Control
+
+	const SIDE := 36.0
 
 	var tex: Texture2D
 	var mono := ""
 	var color := Color.WHITE
 	var count := 1
+	var _seed := 0
 
 	func _init(def: ItemDef, n: int) -> void:
 		mouse_filter = Control.MOUSE_FILTER_IGNORE
-		custom_minimum_size = Vector2(34, 34)
+		custom_minimum_size = Vector2(SIDE, SIDE)
 		count = n
 		if def:
 			color = Content.rarity_color(def.rarity)
 			tex = HudStyle.icon(def.mod_id, def.id)
 			mono = HudStyle.monogram(Describe.label(def.name_key, def.id))
+			_seed = def.id.length()
 		else:
 			color = Color.GRAY
 			mono = "?"
 
 	func _draw() -> void:
-		var r := Rect2(Vector2.ZERO, size)
-		draw_rect(r, Color(color, 0.12))
-		draw_rect(r.grow(-0.5), Color(color, 0.4), false, 1.0)
-		var font := HudStyle.font(700)
-		if tex:
-			draw_texture_rect(tex, Rect2(size / 2 - Vector2(10, 10), Vector2(20, 20)), false, color)
-		else:
-			var tw := font.get_string_size(mono, HORIZONTAL_ALIGNMENT_LEFT, -1, 12).x
-			draw_string(font, Vector2((size.x - tw) / 2, size.y / 2 + 4), mono, HORIZONTAL_ALIGNMENT_LEFT, -1, 12, color)
+		HudWidgets.paint_icon(self, Rect2(0, 0, SIDE, SIDE), tex, mono, color, 24.0, _seed)
 		if count > 1:
-			var t := "×%d" % count
-			var w := font.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, 12).x
-			var p := Vector2(size.x - w - 2, size.y - 2)
-			draw_string(font, p + Vector2(0, 1), t, HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color(0, 0, 0, 0.8))
-			draw_string(font, p, t, HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color.WHITE)
+			var font := HudStyle.display()
+			var t := str(count)
+			var w := font.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, 16).x
+			var p := Vector2(SIDE - w - 1.0, SIDE - 1.0)
+			draw_string_outline(font, p, t, HORIZONTAL_ALIGNMENT_LEFT, -1, 16, 6, Ink.INK)
+			draw_string(font, p, t, HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Ink.BONE)
 
 
-## An ability: square of glass with its icon, the key under it. Recharging darkens it from the
-## top with the seconds left; when a charge comes back the square flashes.
+## A scrap of ink with an icon in its middle, or the letters `mono` when there is none.
+static func paint_icon(on: Control, r: Rect2, tex: Texture2D, mono: String, color: Color, icon_size: float,
+		seed: int = 0) -> void:
+	Ink.paint_slab(on.get_canvas_item(), r, Ink.INK, Vector2(4, 4), 2.5, seed)
+	if tex:
+		on.draw_texture_rect(tex, Rect2(r.get_center() - Vector2.ONE * icon_size * 0.5, Vector2.ONE * icon_size), false, color)
+	else:
+		centered(on, r, mono, int(icon_size * 0.75), color)
+
+
+## Draws a line of text in the middle of `r`.
+static func centered(on: Control, r: Rect2, text: String, font_size: int, color: Color) -> void:
+	var font := HudStyle.display()
+	var w := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x
+	on.draw_string(font, Vector2(r.get_center().x - w * 0.5, r.get_center().y + font_size * 0.35), text,
+		HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, color)
+
+
+## An ability: its icon on a slab of ink, the key under it. A ghostly stroke along the bottom means ready;
+## while it recharges the stroke grows back and the seconds left stand over the dimmed icon.
 class AbilitySlot:
 	extends VBoxContainer
 
-	const SIZE := 58.0
+	const SIZE := 68.0
 
 	var def: AbilityDef
 	var _box: Control
@@ -174,14 +201,12 @@ class AbilitySlot:
 		mouse_filter = Control.MOUSE_FILTER_IGNORE
 		alignment = BoxContainer.ALIGNMENT_CENTER
 		add_theme_constant_override("separation", 4)
-		var glass := GlassPanel.make(GlassPanel.Fade.NONE, 1.0, Vector4.ZERO).no_line()
-		glass.custom_minimum_size = Vector2(SIZE, SIZE)
-		add_child(glass)
 		_box = Control.new()
 		_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_box.custom_minimum_size = Vector2(SIZE, SIZE)
 		_box.draw.connect(_draw_box)
-		glass.add_child(_box)
-		_key = HudStyle.caption(14, Color.WHITE, 700)
+		add_child(_box)
+		_key = HudStyle.caption(17)
 		_key.text = key_text.to_upper()
 		_key.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		add_child(_key)
@@ -201,59 +226,39 @@ class AbilitySlot:
 		_box.queue_redraw()
 
 	func _draw_box() -> void:
-		var r := Rect2(Vector2.ZERO, Vector2(SIZE, SIZE))
-		var usable := _charges > 0 and not _no_mana
-		var c := def.color
-		var icon_color := Color(c.lightened(0.35), 1.0 if usable else 0.45)
-		if _no_mana and _charges > 0:
-			icon_color = Color(HudStyle.MANA_TEXT, 0.7)
-		if usable:
-			_box.draw_rect(r, Color(c, 0.14))
-			_box.draw_rect(r.grow(-0.5), c, false, 1.0)
-			_box.draw_rect(r.grow(1.5), Color(c, 0.3), false, 2.0)
-		else:
-			_box.draw_rect(r.grow(-0.5), Color(1, 1, 1, 0.28), false, 1.0)
-		var font := HudStyle.font(700)
-		if _tex:
-			_box.draw_texture_rect(_tex, Rect2(r.get_center() - Vector2(14, 14), Vector2(28, 28)), false, icon_color)
-		else:
-			var tw := font.get_string_size(_mono, HORIZONTAL_ALIGNMENT_LEFT, -1, 18).x
-			_box.draw_string(font, Vector2((SIZE - tw) / 2, SIZE / 2 + 6), _mono, HORIZONTAL_ALIGNMENT_LEFT, -1, 18, icon_color)
+		var r := Rect2(0, 0, SIZE, SIZE)
+		var item := _box.get_canvas_item()
 		# A weapon's swing-to-swing time would only flicker.
-		if _charges < _max_charges and _cd > 0.0 and not def.attack:
-			# Dark cover from the top: the part of the next charge still to come back.
-			var left := clampf(_cd / maxf(def.cooldown, 0.01), 0.0, 1.0)
-			_box.draw_rect(Rect2(0, 0, SIZE, SIZE * left), Color(0.01, 0.02, 0.06, 0.7))
+		var recharging := _charges < _max_charges and _cd > 0.0 and not def.attack
+		var usable := (_charges > 0 or def.attack) and not _no_mana
+		var icon_color := Color(Ink.BONE, 1.0 if usable else 0.25)
+		if _flash > 0.0 and usable and not def.attack:
+			icon_color = Ink.BONE.lerp(Ink.SPIRIT, _flash)
+		HudWidgets.paint_icon(_box, r, _tex, _mono, icon_color, 36.0, def.id.length())
+		var line := Rect2(3.0, SIZE - 6.0, SIZE - 8.0, 7.0)
+		if recharging:
+			Ink.paint_stroke(item, line, HudStyle.DIM, 0.0,
+				1.0 - clampf(_cd / maxf(def.cooldown, 0.01), 0.0, 1.0), false, 2)
 			if _charges == 0:
-				var t := "%.1f" % _cd
-				var tw := font.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, 21).x
-				var p := Vector2((SIZE - tw) / 2, SIZE / 2 + 7)
-				_box.draw_string(font, p + Vector2(0, 1), t, HORIZONTAL_ALIGNMENT_LEFT, -1, 21, Color(0, 0, 0, 0.8))
-				_box.draw_string(font, p, t, HORIZONTAL_ALIGNMENT_LEFT, -1, 21, Color.WHITE)
+				HudWidgets.centered(_box, r, "%.1f" % _cd, 36, Ink.BONE)
+		if usable:
+			var grow := _flash * 5.0 if not def.attack else 0.0
+			Ink.paint_stroke(item, line.grow_individual(0.0, grow * 0.5, 0.0, grow * 0.5), Ink.SPIRIT, 0.0, 1.0, false, 2)
 		if _max_charges > 1:
-			var t := str(_charges)
-			var tw := font.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, 13).x
-			_box.draw_string(font, Vector2(SIZE - tw - 3, SIZE - 3), t, HORIZONTAL_ALIGNMENT_LEFT, -1, 13, c.lightened(0.4))
-		if _flash > 0.0:
-			var grow := (1.0 - _flash) * 8.0
-			_box.draw_rect(r.grow(grow), Color(c.lightened(0.5), _flash), false, 2.0)
-			_box.draw_rect(r, Color(c, 0.35 * _flash))
+			HudWidgets.centered(_box, Rect2(SIZE - 22.0, 2.0, 18.0, 20.0), str(_charges), 18, Ink.SPIRIT)
 
 
-## A movement skill (AbilityDef.movement: the strafe), apart from the ability bar: its icon and key, and a
-## bar per charge that lights up when the charge is ready and fills while it comes back.
+## A movement skill (AbilityDef.movement: the strafe), apart from the ability bar: a stroke per charge that is
+## ghostly when the charge is ready and grows while it comes back, with the key under them.
 class MovementGauge:
 	extends Control
 
-	const PIP := Vector2(30, 6)
-	const GAP := 4.0
-	const ICON := 22.0
-	const HEIGHT := 40.0
+	const PIP := Vector2(42, 8)
+	const GAP := 6.0
+	const HEIGHT := 34.0
 
 	var def: AbilityDef
 	var _key := ""
-	var _tex: Texture2D
-	var _mono := ""
 	var _charges := 0
 	var _max_charges := 1
 	var _cd := 0.0
@@ -264,8 +269,6 @@ class MovementGauge:
 		def = p_def
 		mouse_filter = Control.MOUSE_FILTER_IGNORE
 		_key = key_text.to_upper()
-		_tex = HudStyle.icon(def.mod_id, def.id)
-		_mono = HudStyle.monogram(Describe.label(def.name_key, def.id))
 		_resize()
 
 	## state: [charges, seconds to the next charge, max charges] (the same as AbilitySlot.update).
@@ -283,48 +286,45 @@ class MovementGauge:
 		queue_redraw()
 
 	func _resize() -> void:
-		var pips := _max_charges * PIP.x + (_max_charges - 1) * GAP
-		custom_minimum_size = Vector2(maxf(pips, 72.0), HEIGHT)
+		custom_minimum_size = Vector2(maxf(_pips_width(), 72.0), HEIGHT)
+
+	func _pips_width() -> float:
+		return _max_charges * PIP.x + (_max_charges - 1) * GAP
 
 	func _draw() -> void:
-		var c := def.color
-		var usable := _charges > 0 and not _no_mana
-		var lit := Color(HudStyle.MANA_TEXT, 0.8) if _no_mana else c.lightened(0.25)
-		var font := HudStyle.font(700)
-		# Top line: the icon and the key, centred.
-		var key_w := font.get_string_size(_key, HORIZONTAL_ALIGNMENT_LEFT, -1, 14).x
-		var x := (size.x - ICON - 6.0 - key_w) / 2.0
-		var icon_color := Color(lit, 1.0 if usable else 0.45)
-		if _tex:
-			draw_texture_rect(_tex, Rect2(x, 0, ICON, ICON), false, icon_color)
-		else:
-			draw_string(font, Vector2(x, ICON - 5), _mono, HORIZONTAL_ALIGNMENT_LEFT, -1, 15, icon_color)
-		draw_string(font, Vector2(x + ICON + 6.0, ICON - 5), _key, HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color(1, 1, 1, 0.85))
-		# Bottom line: one bar per charge.
-		var pips := _max_charges * PIP.x + (_max_charges - 1) * GAP
-		var px := (size.x - pips) / 2.0
-		var y := HEIGHT - PIP.y - 4.0
+		var item := get_canvas_item()
+		var x := (size.x - _pips_width()) / 2.0
 		for i in _max_charges:
-			var r := Rect2(px + i * (PIP.x + GAP), y, PIP.x, PIP.y)
-			draw_rect(r, HudStyle.TRACK)
+			var r := Rect2(x + i * (PIP.x + GAP), 0.0, PIP.x, PIP.y)
+			# Ink under the stroke keeps it readable over bright ground.
+			Ink.paint_stroke(item, r.grow(2.5), Color(Ink.INK, 0.7), 0.0, 1.0, false, i)
 			if i < _charges:
-				draw_rect(r, lit)
-				if _flash > 0.0:
-					draw_rect(r.grow(1.0 + (1.0 - _flash) * 3.0), Color(c.lightened(0.5), _flash), false, 1.5)
+				var grow := _flash * 4.0 if i == _charges - 1 else 0.0
+				Ink.paint_stroke(item, r.grow_individual(0.0, grow * 0.5, 0.0, grow * 0.5),
+					HudStyle.DIM if _no_mana else Ink.SPIRIT, 0.0, 1.0, false, i)
 			elif i == _charges and _cd > 0.0:
-				var part := 1.0 - clampf(_cd / maxf(def.cooldown, 0.01), 0.0, 1.0)
-				draw_rect(Rect2(r.position, Vector2(r.size.x * part, r.size.y)), Color(c, 0.5))
+				Ink.paint_stroke(item, r, HudStyle.DIM, 0.0,
+					1.0 - clampf(_cd / maxf(def.cooldown, 0.01), 0.0, 1.0), false, i)
+		var font := HudStyle.display()
+		var w := font.get_string_size(_key, HORIZONTAL_ALIGNMENT_LEFT, -1, 17).x
+		var p := Vector2((size.x - w) / 2.0, HEIGHT - 5.0)
+		draw_string_outline(font, p, _key, HORIZONTAL_ALIGNMENT_LEFT, -1, 17, 5, Color(Ink.INK, 0.7))
+		draw_string(font, p, _key, HORIZONTAL_ALIGNMENT_LEFT, -1, 17, Ink.BONE)
 
 
-## Red glow at the screen edge, on the side a hit came from. Fades out.
+## A torn slash of blood round the middle of the screen, on the side a hit came from. Fades out.
 class HitIndicator:
 	extends Control
 
 	const FADE := 0.9
+	## Of half the screen's height.
+	const RADIUS := 0.62
+	const HALF_ARC := 0.42
+	const THICKNESS := 20.0
+	const POINTS := 28
 
 	var _angle := 0.0
 	var _alpha := 0.0
-	static var _blob: GradientTexture2D
 
 	func _init() -> void:
 		mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -343,21 +343,16 @@ class HitIndicator:
 	func _draw() -> void:
 		if _alpha <= 0.0:
 			return
-		if _blob == null:
-			var g := Gradient.new()
-			g.set_color(0, Color(1.0, 0.15, 0.25, 0.55))
-			g.set_color(1, Color(1.0, 0.15, 0.25, 0.0))
-			_blob = GradientTexture2D.new()
-			_blob.gradient = g
-			_blob.fill = GradientTexture2D.FILL_RADIAL
-			_blob.fill_from = Vector2(0.5, 0.5)
-			_blob.fill_to = Vector2(1.0, 0.5)
-			_blob.width = 128
-			_blob.height = 128
-		var dir := Vector2(sin(_angle), -cos(_angle))
-		# Where that direction leaves the screen, a little inside.
-		var half := size / 2
-		var k := minf(half.x / maxf(absf(dir.x), 0.001), half.y / maxf(absf(dir.y), 0.001))
-		var p := half + dir * k
-		var s := Vector2(520, 520) if absf(dir.x) * half.y > absf(dir.y) * half.x else Vector2(720, 380)
-		draw_texture_rect(_blob, Rect2(p - s / 2, s), false, Color(1, 1, 1, _alpha))
+		var radius := size.y * 0.5 * RADIUS
+		var outer := PackedVector2Array()
+		var inner := PackedVector2Array()
+		for i in POINTS + 1:
+			var t := float(i) / POINTS * 2.0 - 1.0
+			var dir := Vector2.from_angle(_angle - PI * 0.5 + t * HALF_ARC)
+			# Thickest in the middle, torn on both sides, never quite closed.
+			var half := THICKNESS * 0.5 * (1.0 - t * t) + 0.5
+			outer.append(size * 0.5 + dir * (radius + half * (1.0 + 0.35 * Ink.noise(40, i))))
+			inner.append(size * 0.5 + dir * (radius - half * (1.0 + 0.35 * Ink.noise(41, i))))
+		inner.reverse()
+		outer.append_array(inner)
+		draw_colored_polygon(outer, Color(Ink.BLOOD, _alpha * 0.9))

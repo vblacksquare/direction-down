@@ -1,20 +1,16 @@
 class_name HudStyle
 ## Look of the in-game HUD: a narrow font, colours, labels and item/ability icons.
 
-const HP := Color("#FF4F6D")
+const HP := Ink.BONE
+## Below this share of health the bar and the number turn to blood.
+const LOW_HP := 0.3
 ## Health just lost, still shown for a moment behind the bar.
-const HP_TRAIL := Color(1.0, 0.9, 0.92, 0.75)
-const BARRIER := Color(0.9, 0.96, 1.0, 0.85)
-const MANA := Color("#4D9BFF")
-const MANA_TEXT := Color("#9CC6FF")
-const GOLD := Color("#FFD94D")
-const DIFFICULTY := Color("#FFB86B")
-const TRACK := Color(1, 1, 1, 0.12)
-const DIM := Color(1, 1, 1, 0.6)
-## Difficulty bar: one colour per step of 1.0, from difficulty 1.
-const DIFFICULTY_STEPS: Array[Color] = [
-	Color("#59FF73"), Color("#D8F24D"), Color("#FFB86B"), Color("#FF4F6D"), Color("#B380FF"),
-]
+const HP_TRAIL := Color(Ink.BLOOD, 0.85)
+const BARRIER := Ink.SPIRIT
+const MANA := Ink.SPIRIT
+const GOLD := Color("#e8c56a")
+const TRACK := Color(Ink.BONE, 0.16)
+const DIM := Color(Ink.BONE, 0.6)
 
 ## Fonts shipped with the game, if any, else a narrow system font, else Godot's default.
 const FONT_FILES := {
@@ -27,6 +23,7 @@ const SYSTEM_FONTS: PackedStringArray = [
 ]
 
 static var _fonts: Dictionary = {}
+static var _display: FontVariation
 static var _icons: Dictionary = {}
 
 
@@ -47,8 +44,20 @@ static func font(weight: int = 400) -> Font:
 	return f
 
 
+## The face of headings, buttons and numbers: heavy, narrow, leaning forward. Digits are equally wide, so
+## timers don't shake. Running text stays in font().
+static func display() -> Font:
+	if _display == null:
+		_display = FontVariation.new()
+		_display.base_font = font(700)
+		_display.variation_embolden = 0.55
+		_display.variation_transform = Transform2D(Vector2(0.88, 0.0), Vector2(0.2, 1.0), Vector2.ZERO)
+		_display.opentype_features = {TextServerManager.get_primary_interface().name_to_tag("tnum"): 1}
+	return _display
+
+
 ## A HUD label: narrow font and a soft shadow instead of a hard outline.
-static func label(size: int, weight: int = 400, color: Color = Color.WHITE) -> Label:
+static func label(size: int, weight: int = 400, color: Color = Ink.BONE) -> Label:
 	var l := Label.new()
 	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	l.add_theme_font_override("font", font(weight))
@@ -65,13 +74,10 @@ static func shadow(c: Control) -> void:
 	c.add_theme_constant_override("shadow_outline_size", 4)
 
 
-## A caption: upper case (set the text with .to_upper()), with wide letter spacing.
-static func caption(size: int, color: Color = Color(1, 1, 1, 0.7), weight: int = 600) -> Label:
-	var l := label(size, weight, color)
-	var fv := FontVariation.new()
-	fv.base_font = font(weight)
-	fv.spacing_glyph = maxi(1, size / 6)
-	l.add_theme_font_override("font", fv)
+## A label in the display face. Set the text with .to_upper().
+static func caption(size: int, color: Color = Ink.BONE) -> Label:
+	var l := label(size, 700, color)
+	l.add_theme_font_override("font", display())
 	return l
 
 

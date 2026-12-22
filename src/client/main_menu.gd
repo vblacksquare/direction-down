@@ -9,6 +9,8 @@ signal connect_requested(player_name: String, address: String)
 
 const COLUMN := 340.0
 const LEFT := 72.0
+## Where the title ends and the column of buttons starts, pixels from the top.
+const TITLE_BOTTOM := 252.0
 ## Where the hero stands, metres right of the screen's centre: beside the buttons, or between the panels.
 const SHIFT_HOME := 0.95
 const SHIFT_SELECT := -0.1
@@ -152,18 +154,25 @@ func _on_join() -> void:
 
 ## Title, name and the column of buttons on the left. Returns the column, which mods add buttons to.
 func _build_home() -> VBoxContainer:
-	# Darkens the left side under the text and leaves the stage clear on the right.
-	var gradient := Gradient.new()
-	gradient.colors = PackedColorArray([Color(0.01, 0.015, 0.05, 0.85), Color(0.01, 0.015, 0.05, 0.0)])
-	var shade_tex := GradientTexture2D.new()
-	shade_tex.gradient = gradient
-	var shade := TextureRect.new()
-	shade.texture = shade_tex
-	shade.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	shade.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_home.add_child(shade)
-	shade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	shade.anchor_right = 0.6
+	# A slab of ink under the text leaves the stage clear on the right; the title's end sticks out of it.
+	var slab := InkPanel.make(Vector4.ZERO, Vector2(0, 160), 20, Vector4(40, 30, 0, 30))
+	slab.name = "Slab"
+	slab.rough = 6.0
+	_home.add_child(slab)
+	slab.set_anchors_and_offsets_preset(Control.PRESET_LEFT_WIDE)
+	slab.offset_right = 540.0
+
+	var title := VBoxContainer.new()
+	title.name = "Title"
+	title.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	title.add_theme_constant_override("separation", -46)
+	_home.add_child(title)
+	title.position = Vector2(LEFT - 6.0, 6.0)
+	# One word a line, large: the words of the title are short.
+	for word in tr("MENU_TITLE").split(" ", false):
+		var line := HudStyle.caption(112)
+		line.text = word
+		title.add_child(line)
 
 	var scroll := ScrollContainer.new()  # mods may add more buttons than fit
 	scroll.name = "Column"
@@ -172,23 +181,13 @@ func _build_home() -> VBoxContainer:
 	scroll.set_anchors_preset(Control.PRESET_LEFT_WIDE)
 	scroll.offset_left = LEFT
 	scroll.offset_right = LEFT + COLUMN
-	scroll.offset_top = 40.0
-	scroll.offset_bottom = -40.0
+	scroll.offset_top = TITLE_BOTTOM
+	scroll.offset_bottom = -30.0
 	var box := VBoxContainer.new()
 	box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	box.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	box.alignment = BoxContainer.ALIGNMENT_CENTER
-	box.add_theme_constant_override("separation", 8)
+	box.add_theme_constant_override("separation", 2)
 	scroll.add_child(box)
-
-	# One word a line, large: the words of the title are short.
-	for word in tr("MENU_TITLE").split(" ", false):
-		var line := HudStyle.caption(58, Color.WHITE, 700)
-		line.text = word
-		line.add_theme_constant_override("line_spacing", 0)
-		box.add_child(line)
-	box.add_child(UiTheme.rule())
-	box.add_child(_gap(6))
 
 	var name_row := HBoxContainer.new()
 	name_row.add_theme_constant_override("separation", 12)
@@ -204,9 +203,9 @@ func _build_home() -> VBoxContainer:
 	box.add_child(_gap(6))
 
 	_play = _button("MENU_PLAY", show_select)
-	_play.custom_minimum_size.y = 54
-	_play.add_theme_font_size_override("font_size", 24)
+	_play.custom_minimum_size.y = 56
 	UiTheme.primary(_play)
+	_play.add_theme_font_size_override("font_size", 40)
 	box.add_child(_play)
 	box.add_child(_button("MENU_CONNECT", func() -> void:
 		_join_row.visible = not _join_row.visible
@@ -220,7 +219,10 @@ func _build_home() -> VBoxContainer:
 	_address.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_address.text_submitted.connect(func(_text: String) -> void: _on_join())
 	_join_row.add_child(_address)
-	_join_row.add_child(_button("MENU_JOIN_NEXT", _on_join))
+	var next := Button.new()
+	next.text = tr("MENU_JOIN_NEXT").to_upper()
+	next.pressed.connect(_on_join)
+	_join_row.add_child(next)
 	box.add_child(_join_row)
 	box.add_child(_button("MENU_MODS", open_mods))
 	box.add_child(_button("MENU_SETTINGS", open_settings))
@@ -236,8 +238,8 @@ func _gap(height: float) -> Control:
 
 func _button(key: String, action: Callable) -> Button:
 	var b := Button.new()
-	b.text = tr(key)
-	b.alignment = HORIZONTAL_ALIGNMENT_LEFT
+	b.text = tr(key).to_upper()
+	UiTheme.entry(b)
 	b.custom_minimum_size = Vector2(0, 42)
 	b.pressed.connect(action)
 	return b

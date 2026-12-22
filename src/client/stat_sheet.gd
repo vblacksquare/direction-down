@@ -4,12 +4,12 @@ extends Control
 ## cost, cooldown and key, every item with its full description for the copies held. Built from the
 ## content definitions, so the stats, items and abilities of mods show up here too.
 ##
-## Looks like the HUD: the game blurred behind, stats in a column on the left, abilities and items
+## Looks like the HUD: the game darkened behind a slab of ink, stats in a column on the left, abilities and items
 ## as icon rows on the right.
 
-const STATS_WIDTH := 330.0
-const RIGHT_WIDTH := 640.0
-const HEIGHT := 540.0
+const STATS_WIDTH := 300.0
+const RIGHT_WIDTH := 600.0
+const HEIGHT := 520.0
 
 var _stats: VBoxContainer
 var _abilities_title: Label
@@ -22,7 +22,7 @@ func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	visible = false
-	var bg := UiTheme.backdrop(0.55)
+	var bg := UiTheme.backdrop(0.5)
 	bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(bg)
 	bg.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -33,7 +33,10 @@ func _ready() -> void:
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 48)
 	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	center.add_child(row)
+	var slab := InkPanel.make(Vector4(70, 24, 70, 24), Vector2(40, 40), 24)
+	slab.rough = 5.0
+	center.add_child(slab)
+	slab.add_child(row)
 
 	var left := _column(row, STATS_WIDTH)
 	left.add_child(UiTheme.heading(tr("SHEET_STATS")))
@@ -81,12 +84,12 @@ func refresh(p: Player) -> void:
 		var changed := not is_equal_approx(v, def.default_value + float(innate.get(def.id, 0.0)))
 		var line := HBoxContainer.new()
 		line.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		var name_label := HudStyle.label(16, 400, Color.WHITE if changed else UiTheme.TEXT_DIM)
+		var name_label := HudStyle.label(16, 400, UiTheme.TEXT if changed else UiTheme.TEXT_DIM)
 		name_label.text = Describe.label(def.name_key, def.id)
 		name_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		line.add_child(name_label)
 		# Stats that items changed are bright, in the accent colour; the rest dim.
-		var value_label := HudStyle.label(16, 600 if changed else 400, UiTheme.ACCENT if changed else UiTheme.TEXT_DIM)
+		var value_label := HudStyle.label(16, 600 if changed else 400, Ink.SPIRIT if changed else UiTheme.TEXT_DIM)
 		value_label.text = Describe.stat_value(def, v)
 		line.add_child(value_label)
 		_stats.add_child(line)
@@ -97,7 +100,7 @@ func refresh(p: Player) -> void:
 	for id: String in owned:
 		var def: AbilityDef = Content.abilities[id]
 		var text := "[b][color=#%s]%s[/color][/b]  [color=#ffffff8c]%s[/color]" % [
-			def.color.lightened(0.3).to_html(false), Describe.label(def.name_key, def.id).to_upper(),
+			Ink.BONE.to_html(false), Describe.label(def.name_key, def.id).to_upper(),
 			Describe.ability(def, owned[id])]
 		var desc := tr(def.desc_key)
 		if desc != def.desc_key:
@@ -153,25 +156,19 @@ func _entry(icon: Control, bbcode: String) -> Control:
 	return row
 
 
-## The ability's icon in a square with its key in the corner.
+## The ability's icon on a scrap of ink with its key in the corner.
 func _ability_icon(def: AbilityDef, key: String) -> Control:
 	var c := Control.new()
-	c.custom_minimum_size = Vector2(34, 34)
+	c.custom_minimum_size = Vector2(36, 36)
 	c.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var tex := HudStyle.icon(def.mod_id, def.id)
 	var mono := HudStyle.monogram(Describe.label(def.name_key, def.id))
 	c.draw.connect(func() -> void:
-		var r := Rect2(Vector2.ZERO, c.size)
-		c.draw_rect(r, Color(def.color, 0.14))
-		c.draw_rect(r.grow(-0.5), Color(def.color, 0.7), false, 1.0)
-		var font := HudStyle.font(700)
-		if tex:
-			c.draw_texture_rect(tex, Rect2(c.size / 2 - Vector2(10, 10), Vector2(20, 20)), false, def.color.lightened(0.35))
-		else:
-			c.draw_string(font, Vector2(6, 22), mono, HORIZONTAL_ALIGNMENT_LEFT, -1, 13, def.color.lightened(0.35))
-		var kw := font.get_string_size(key, HORIZONTAL_ALIGNMENT_LEFT, -1, 11).x
-		c.draw_rect(Rect2(c.size.x - kw - 5, c.size.y - 13, kw + 5, 13), Color(0.01, 0.02, 0.06, 0.9))
-		c.draw_string(font, Vector2(c.size.x - kw - 2.5, c.size.y - 2.5), key, HORIZONTAL_ALIGNMENT_LEFT, -1, 11, Color.WHITE))
+		HudWidgets.paint_icon(c, Rect2(0, 0, 36, 36), tex, mono, Ink.BONE, 24.0)
+		var font := HudStyle.display()
+		var p := Vector2(36.0 - font.get_string_size(key, HORIZONTAL_ALIGNMENT_LEFT, -1, 13).x, 35.0)
+		c.draw_string_outline(font, p, key, HORIZONTAL_ALIGNMENT_LEFT, -1, 13, 6, Ink.INK)
+		c.draw_string(font, p, key, HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Ink.SPIRIT))
 	return c
 
 

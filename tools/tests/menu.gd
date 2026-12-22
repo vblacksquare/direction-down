@@ -118,7 +118,7 @@ func _button(index: MouseButton, down: bool) -> InputEventMouseButton:
 func _check_layout(what: String, page: Control, screen: Rect2) -> void:
 	var blocks: Array[Control] = []
 	for child in page.get_children():
-		if child is Control and child.visible and not child is TextureRect and child.name != "View":
+		if child is Control and child.visible and not child is InkPanel and child.name != "View":
 			blocks.append(child)
 	var bad: PackedStringArray = []
 	for i in blocks.size():
