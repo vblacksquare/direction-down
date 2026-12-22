@@ -19,7 +19,7 @@ func _on_damage_after(ctx: Dictionary) -> void:
 		return
 	var world: World = ctx.world
 	var stacks := world.ref_stacks(ctx.attacker, ITEM)
-	if stacks <= 0 or world.rng.randf() >= CHANCE:
+	if stacks <= 0 or not Combat.roll(world, ctx.attacker, CHANCE):
 		return
 	world.counters["enemy_items_procs"] += 1 if ctx.attacker.kind == "enemy" else 0
 	world.push_event(["fx", "shock", world.ref_pos(ctx.target)])

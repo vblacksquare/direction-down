@@ -36,6 +36,7 @@ const ARC_RANGE := 10.0
 const LEVEL_DIR := "level/planet1"
 const BossContent := preload("boss.gd")
 const EliteContent := preload("elites.gd")
+const BasePack := preload("base_pack.gd")
 ## Kept: its hook handlers live only as long as it does.
 var _elite_content: EliteContent
 
@@ -204,6 +205,8 @@ func _register_stats() -> void:
 	# No cap: above 100% the attack crits twice.
 	api.stat({"id": "crit_chance", "default": 0.0, "min": 0.0, "percent": true})
 	api.stat({"id": "crit_mult", "default": 2.0, "min": 1.0})
+	# How many more times a chance of the attacker is tried (Combat.roll); a fraction counts in part.
+	api.stat({"id": "luck", "default": 0.0, "min": 0.0})
 	# Healing from attack damage / from all other damage (abilities, item effects, damage over time).
 	api.stat({"id": "lifesteal", "default": 0.0, "min": 0.0, "percent": true})
 	api.stat({"id": "spell_lifesteal", "default": 0.0, "min": 0.0, "percent": true})
@@ -282,12 +285,8 @@ func _register_items() -> void:
 	api.item(_with(weapon, {"id": "ghost_hand", "ability": "hand_bolt"}))
 	api.item(_with(weapon, {"id": "pistol", "ability": "pistol_shot"}))
 	api.item(_with(weapon, {"id": "arm_knives", "ability": "knife_combo"}))
-	api.item({"id": "leg_servos", "rarity": "white", "stats": {"move_speed_pct": 15.0}})
-	# Enemies never jump by pressing a key, so an extra jump would do nothing for them.
-	api.item({"id": "jump_implant", "rarity": "white", "enemy_allowed": false, "stats": {"extra_jumps": 1.0}})
-	api.item({"id": "armor_plate", "rarity": "white", "stats": {"armor": 10.0}})
-	api.item({"id": "nanobots", "rarity": "white", "stats": {"health_regen": 1.0}})
-	api.item({"id": "targeting_module", "rarity": "white", "stats": {"crit_chance": 10.0}})
+	BasePack.new(api).register()
+	# Items that do something of their own. They are in no pack yet.
 	# Active abilities are for players only: enemies don't have the AI to use them yet. Every character
 	# already has the dash (skill_dash): each accelerator is one more copy of it, so one more charge.
 	api.item({"id": "dash_accelerator", "rarity": "green", "ability": "dash", "enemy_allowed": false,
@@ -300,7 +299,6 @@ func _register_items() -> void:
 		"values": {"chance": [10.0, 10.0, "%"], "power": [100.0, 10.0, "%"]}})
 	api.item({"id": "chain_discharger", "rarity": "red",
 		"values": {"chance": [15.0, 0.0, "%"], "targets": [3.0, 2.0], "damage": [10.0, 0.0]}})
-	api.item({"id": "blood_circuit", "rarity": "red", "stats": {"lifesteal": 10.0, "spell_lifesteal": 10.0}})
 
 
 ## The first one is the default.
@@ -540,13 +538,13 @@ func _on_hit(ctx: Dictionary) -> void:
 	var rounds := world.ref_stacks(attacker, "incendiary_rounds")
 	if rounds > 0 and not ctx.killed:
 		var def: ItemDef = Content.items["incendiary_rounds"]
-		if world.rng.randf() < def.value("chance", rounds) / 100.0 * ctx.proc:
+		if Combat.roll(world, attacker, def.value("chance", rounds) / 100.0 * ctx.proc):
 			Effects.apply(world, attacker, target, "burn", -1.0, def.value("power", rounds) / 100.0, 1, "incendiary_rounds")
 
 	var coils := world.ref_stacks(attacker, "chain_discharger")
 	if coils > 0:
 		var def: ItemDef = Content.items["chain_discharger"]
-		if world.rng.randf() < def.value("chance", coils) / 100.0 * ctx.proc:
+		if Combat.roll(world, attacker, def.value("chance", coils) / 100.0 * ctx.proc):
 			_discharge(world, attacker, target, int(def.value("targets", coils)), def.value("damage", coils))
 
 

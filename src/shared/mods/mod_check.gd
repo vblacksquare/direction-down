@@ -21,6 +21,8 @@ static func run(subscriptions: Array) -> Array[String]:
 		var what := "item " + def.id
 		if not Content.rarities.has(def.rarity):
 			out.append(_unknown(def.mod_id, what, "rarity", def.rarity, Content.rarities.keys()))
+		if def.pack != "" and not Content.packs.has(def.pack):
+			out.append(_unknown(def.mod_id, what, "pack", def.pack, Content.packs.keys()))
 		for stat: String in def.stats:
 			if not Content.stats.has(stat):
 				out.append(_unknown(def.mod_id, what, "stat", stat, Content.stats.keys()))
@@ -55,7 +57,8 @@ static func run(subscriptions: Array) -> Array[String]:
 				if sound != "" and not Content.sounds.has(sound):
 					out.append(_unknown(def.mod_id, "%s %s" % [group[0], def.id], "sound", sound, Content.sounds.keys()))
 	# The names the game shows; descriptions may be left out.
-	for group: Array in [["item", Content.items], ["ability", Content.abilities], ["effect", Content.effects],
+	for group: Array in [["pack", Content.packs], ["item", Content.items], ["ability", Content.abilities],
+			["effect", Content.effects],
 			["character", Content.characters], ["map object", Content.map_objects], ["elite", Content.elites]]:
 		for def in (group[1] as Dictionary).values():
 			if String(TranslationServer.translate(def.name_key)) == def.name_key:

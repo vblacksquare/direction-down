@@ -117,8 +117,9 @@ never checked. Private repositories are not supported.
 | Call | Registers |
 | --- | --- |
 | `api.stat({...})` | Stat: `id`, `default`, `min`, `max`, `percent`, `unit`, `flag` |
-| `api.rarity({...})` | Rarity: `id`, `color`, `weight`, `pickup_sound` |
-| `api.item({...})` | Item: `id`, `rarity`, `stats` (value per copy), `values` (numbers of its behaviour), `enemy_allowed`, `chest_allowed`, `droppable` (see Passing items), `ability` (id of the ability it grants), `enemy_attacks` (attacks an enemy carrying it uses, see Bosses), `hidden`, `innate` (see Movement) |
+| `api.rarity({...})` | Rarity: `id`, `color`, `weight` (how often enemies get its items; chests have their own weights), `pickup_sound` |
+| `api.pack({...})` | Pack of cards: `id`; its name is `PACK_<ID>` in `lang/ru.json`. Core has `base`, the cards that only raise stats (`mods/core/base_pack.gd`) |
+| `api.item({...})` | Item (a card): `id`, `pack` (id of the pack it belongs to, may be left out), `rarity`, `stats` (value per copy), `values` (numbers of its behaviour), `enemy_allowed`, `chest_allowed`, `droppable` (see Passing items), `ability` (id of the ability it grants), `enemy_attacks` (attacks an enemy carrying it uses, see Bosses), `hidden`, `innate` (see Movement) |
 | `api.enemy({...})` | Enemy: `id`, `health`, `speed`, `damage`, `attack_range`, `attack_cooldown`, `radius`, `height`, `cost`, `gold`, `min_difficulty`, `weight`, `color`, `control_resist`, `model` (.glb; an animated one times the attack, see `tools/blender/ANIMATION.md`); ranged: `projectile`, `preferred_range`, `spread` (degrees); flying: `fly_height`; climbing walls of any height and over other enemies (a pressing horde piles up, riders move with what they stand on): `climbs`; leaping onto ledges and onto enemies in the way, then running over their backs: `jump_height` (metres); sounds: `attack_sound`, `death_sound`; a boss: `boss`, see Bosses |
 | `api.enemy_attack({...})` | Telegraphed attack of an enemy, see Bosses |
 | `api.elite({...})` | Elite modifier, see [Elites](#elites) |
@@ -152,9 +153,12 @@ abilities and effects without a name text.
 A body's stats are the stat defaults, then its own values (enemy definition), then the bonus of every
 item copy, then `stats.compute` handlers, then each stat's `min`/`max`. Players and enemies use the same
 stats. The base ones: `max_health`, `health_regen`, `max_mana`, `mana_regen`, `armor`, `magic_resist`,
-`evasion`, `damage_pct`, `attack_speed_pct`, `crit_chance`, `crit_mult`, `lifesteal` (from attacks),
+`evasion`, `damage_pct`, `attack_speed_pct`, `crit_chance`, `crit_mult`, `luck` (see below), `lifesteal` (from attacks),
 `spell_lifesteal` (from everything else), `move_speed`, `move_speed_pct`, `sprint`, `slide`,
 `slide_duration_pct`, `slide_invulnerable`, `jump_height`, `extra_jumps`, `control_resist`.
+
+`luck` helps every chance rolled with `Combat.roll(world, attacker, chance)`, crits included: each point is one
+more try (10% becomes 19%), a fraction counts in part. Roll the chances of your items with it.
 
 A stat is named by `STAT_<ID>`. `percent: true` shows it with `%`; `unit` puts another suffix after the
 number (a translation key such as `UNIT_PER_SECOND`, `UNIT_METRES_PER_SECOND`, `UNIT_SECONDS`, or plain
@@ -182,7 +186,7 @@ func _on_damage_after(ctx: Dictionary) -> void:
 	var world: World = ctx.world
 	var stacks := world.ref_stacks(ctx.attacker, "my_spikes")
 	var def: ItemDef = Content.items["my_spikes"]
-	if stacks > 0 and world.rng.randf() * 100.0 < def.value("chance", stacks):
+	if stacks > 0 and Combat.roll(world, ctx.attacker, def.value("chance", stacks) / 100.0):
 		Combat.deal(world, ctx.attacker, ctx.target, def.value("damage", stacks), "physical", 0.0)
 ```
 

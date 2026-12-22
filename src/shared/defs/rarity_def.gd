@@ -1,6 +1,7 @@
 class_name RarityDef
 extends RefCounted
-## Item rarity tier. Weight is used by chests that roll "any rarity".
+## Item rarity tier. The weight is how often the director gives enemies an item of this rarity; chests have
+## weights of their own (MapObjectDef.rarities).
 
 var id := ""
 var name_key := ""

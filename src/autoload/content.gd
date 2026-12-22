@@ -5,6 +5,7 @@ extends Node
 
 var stats: Dictionary = {}     # id -> StatDef
 var rarities: Dictionary = {}  # id -> RarityDef
+var packs: Dictionary = {}     # id -> PackDef
 var items: Dictionary = {}     # id -> ItemDef
 var enemies: Dictionary = {}   # id -> EnemyDef
 var effects: Dictionary = {}   # id -> EffectDef
@@ -35,6 +36,11 @@ func register_stat(def: StatDef) -> void:
 func register_rarity(def: RarityDef) -> void:
 	_note_replaced("rarity", rarities.get(def.id), def)
 	rarities[def.id] = def
+
+
+func register_pack(def: PackDef) -> void:
+	_note_replaced("pack", packs.get(def.id), def)
+	packs[def.id] = def
 
 
 func register_item(def: ItemDef) -> void:
@@ -149,6 +155,12 @@ func items_of_rarity(rarity: String) -> Array:
 	return out
 
 
+## The name of the pack an item belongs to, "" for none.
+func pack_name(def: ItemDef) -> String:
+	var pack: PackDef = packs.get(def.pack)
+	return Describe.label(pack.name_key, pack.id) if pack else ""
+
+
 ## Items every character gets from the game (ItemDef.innate): item id -> 1.
 func innate_items() -> Dictionary:
 	var out: Dictionary = {}
@@ -176,6 +188,7 @@ func rarity_color(rarity: String) -> Color:
 func clear() -> void:
 	stats.clear()
 	rarities.clear()
+	packs.clear()
 	items.clear()
 	enemies.clear()
 	effects.clear()

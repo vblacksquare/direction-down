@@ -39,7 +39,7 @@ func _physics_process(_delta: float) -> void:
 func _check_stat_block() -> void:
 	var s := StatBlock.compute({}, {"armor_plate": 3, "targeting_module": 2})
 	_check("defaults", s.max_health, 100.0)
-	_check("armor stacks linearly", s.armor, 30.0)
+	_check("armor stacks linearly", s.armor, 12.0)
 	_check("crit chance stacks linearly", s.crit_chance, 20.0)
 	_check("evasion is capped", StatBlock.compute({"evasion": 200.0}, {}).evasion, 75.0)
 	_check("magic resist is capped", StatBlock.compute({"magic_resist": 120.0}, {}).magic_resist, 90.0)
@@ -47,7 +47,8 @@ func _check_stat_block() -> void:
 
 
 func _check_defences() -> void:
-	var p := _player(1, {"armor_plate": 3})
+	var p := _player(1, {})
+	p.stats.armor = 30.0
 	var me := _ref(p)
 	_hit(me, 100.0, "physical")
 	_check("30 armor blocks 64%", 100.0 - p.hp, 100.0 * (1.0 - 1.8 / 2.8), 0.01)
@@ -153,7 +154,7 @@ func _check_descriptions() -> void:
 	var text := Describe.item(rounds, 3)
 	_check("description shows the numbers for the copies held", "30% (+10% за копию)" in text, true)
 	var plate := Describe.item(Content.items["armor_plate"], 3)
-	_check("stat bonuses describe themselves", plate.begins_with("Броня +30 (+10 за копию)"), true)
+	_check("stat bonuses describe themselves", plate.begins_with("Броня +12 (+4 за копию)"), true)
 	_check("no untranslated keys", "ITEM_" in plate or "STAT_" in plate, false)
 
 
