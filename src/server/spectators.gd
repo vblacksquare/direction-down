@@ -10,8 +10,7 @@ const LATE_JOIN_GRACE := 60.0
 
 var world: World
 var late_join_grace := LATE_JOIN_GRACE
-## Run time at which the run's first player entered; negative while nobody has played this run. A server's
-## clock also runs while nobody is connected.
+## Run time at which the run's first player entered; negative while nobody has played this run.
 var _run_started_at := -1.0
 
 
@@ -28,7 +27,7 @@ func reset() -> void:
 ## Called for a player entering the world, after it is set up. `returning`: its state of this run was
 ## restored, so it is as it left.
 func entered(p: Player, returning: bool) -> void:
-	# The first one in has nobody to watch: the run is theirs, however long the server has been up.
+	# The first one in has nobody to watch: the run is theirs, whatever the clock says.
 	if _run_started_at < 0.0:
 		_run_started_at = world.run_time
 	if world.run_over:

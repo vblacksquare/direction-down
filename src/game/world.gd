@@ -232,7 +232,8 @@ func _server_tick(delta: float) -> void:
 				lobby.reopen()
 			else:
 				_reset_run()
-	else:
+	elif not players.is_empty():
+		# An empty server stands still: no clock, no growing difficulty, until a player is there.
 		run_time += delta
 		difficulty = _compute_difficulty()
 		if _test_effects:

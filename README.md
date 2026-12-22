@@ -102,7 +102,8 @@ coming back. A dedicated server has no host: it takes them from `server.cfg` and
 The local server listens on every network interface, so friends in the same network connect to the address the
 lobby shows (the system firewall may ask once). It exits after 30 s with nobody connected.
 
-A player who connects while a run is on goes straight into it, or watches if the run is over a minute old.
+A server with nobody in the match stands still: the run clock and difficulty wait for a player. A player who
+connects while a run is on goes straight into it, or watches if the run is over a minute old.
 
 ## The finale
 
@@ -133,8 +134,8 @@ Movement, abilities and interaction do nothing meanwhile. The team list and the 
 show health, "dead" or "watching".
 
 Someone new who joins more than 60 s into a run (`--late-join-grace=SEC` on the server) watches too, with no
-body, until a revival or the next run; earlier joiners spawn alive, and so does the first player of a run on a
-server that has been waiting. A player who comes back under the same name gets their state back, alive or not.
+body, until a revival or the next run; earlier joiners spawn alive, and so does the first player of a run. A player who comes
+back under the same name gets their state back, alive or not.
 
 Spectators are no targets and do not count for the director, gold sharing or the "everyone is dead" check.
 The difficulty, chest prices and the boss fight count everyone taking part in the run, dead ones too (a late

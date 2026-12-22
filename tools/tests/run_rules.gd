@@ -30,6 +30,7 @@ func _physics_process(_delta: float) -> void:
 func _run() -> void:
 	_check_difficulty()
 	_check_disconnect()
+	_check_empty_server()
 	print("[test] run_rules: %s" % ("ok" if _failed == 0 else "%d failed" % _failed))
 	get_tree().quit(1 if _failed > 0 else 0)
 
@@ -87,6 +88,21 @@ func _check_disconnect() -> void:
 	_world.paused = false
 
 
+func _check_empty_server() -> void:
+	_fresh_run()
+	_tick(300)
+	_check("an empty server's clock stands", [_world.run_time, _world.difficulty], [0.0, 1.0])
+	_join(1, "A")
+	_tick(60)
+	_check("it runs with a player", [_world.run_time > 0.9, _world.difficulty > 1.0], [true, true])
+	_leave(1)
+	_world.paused = false
+	var at := _world.run_time
+	var hard := _world.difficulty
+	_tick(300)
+	_check("... and stands again when they are gone", [_world.run_time, _world.difficulty], [at, hard])
+
+
 # --- Helpers -------------------------------------------------------------------
 
 ## A new run with nobody in it.
@@ -103,6 +119,11 @@ func _join(peer: int, pname: String) -> Player:
 
 func _leave(peer: int) -> void:
 	_world._on_peer_left(peer, _world.players[peer].player_name)
+
+
+func _tick(count: int) -> void:
+	for i in count:
+		_world._server_tick(1.0 / 60.0)
 
 
 func _kill(p: Player) -> void:
