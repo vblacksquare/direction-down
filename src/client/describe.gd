@@ -37,23 +37,49 @@ static func item(def: ItemDef, stacks: int) -> String:
 		lines.append(line)
 	var desc := t(def.desc_key)
 	if desc != def.desc_key:
-		var numbers: Dictionary = {}
-		for name: String in def.values:
-			numbers[name] = value_text(def, name, stacks)
-		lines.append(desc.format(numbers))
+		lines.append(desc.format(_numbers(def, stacks)))
 	var lore := t(def.lore_key)
 	if lore != def.lore_key:
 		lines.append("[i]%s[/i]" % lore)
 	return "\n".join(lines)
 
 
-## The short phrase shown when an item is picked up; without one, the first line of the full description,
-## as plain text.
+## What an item just picked up does, as plain text: its short phrase, then what this copy raised and by how much,
+## and with more copies than one what all of them give. The numbers come from the definition, so no item lacks
+## them. Without both, the first line of the full description.
 static func short(def: ItemDef, stacks: int) -> String:
+	var lines: PackedStringArray = []
 	var text := t(def.short_key)
 	if text != def.short_key:
-		return text
-	return RegEx.create_from_string("\\[[^\\]]*\\]").sub(item(def, stacks).split("\n")[0], "", true)
+		lines.append(text.format(_numbers(def, stacks)))
+	var gains := gained(def, stacks)
+	if gains != "":
+		lines.append(gains)
+	if lines.is_empty():
+		return RegEx.create_from_string("\\[[^\\]]*\\]").sub(item(def, stacks).split("\n")[0], "", true)
+	return "\n".join(lines)
+
+
+## "Бонус урона +10% (всего +30%)" for each stat one more copy raises, on one line.
+static func gained(def: ItemDef, stacks: int) -> String:
+	var parts: PackedStringArray = []
+	for stat_id: String in def.stats:
+		var stat: StatDef = Content.stats.get(stat_id)
+		if stat == null or stat.flag:
+			continue
+		var per_copy := float(def.stats[stat_id])
+		var part := "%s %s" % [label(stat.name_key, stat_id), amount(per_copy, stat.unit, true)]
+		if stacks > 1:
+			part += " " + t("DESC_TOTAL") % amount(per_copy * stacks, stat.unit, true)
+		parts.append(part)
+	return " · ".join(parts)
+
+
+static func _numbers(def: ItemDef, stacks: int) -> Dictionary:
+	var out: Dictionary = {}
+	for name: String in def.values:
+		out[name] = value_text(def, name, stacks)
+	return out
 
 
 ## A behaviour number of an item for `stacks` copies, followed by its growth per copy if it grows.

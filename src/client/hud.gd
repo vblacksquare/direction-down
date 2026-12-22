@@ -383,7 +383,7 @@ func refresh_items() -> void:
 		_sheet.refresh(p)
 
 
-## The band at the bottom: the item's icon, name in its rarity colour and its short phrase.
+## The band at the bottom: the item's icon, name in its rarity colour, its short phrase and what it raised by how much.
 func pickup(def: ItemDef) -> void:
 	var p := world.local_player if world else null
 	var stacks: int = p.items.get(def.id, 1) if p else 1
