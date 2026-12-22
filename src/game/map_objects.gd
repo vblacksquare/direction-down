@@ -1,0 +1,242 @@
+class_name MapObjects
+extends RefCounted
+## The objects of one match (chests, barrels, whatever mods register as MapObjectDef). The server places
+## them and decides every use; a client holds the same list, with a node each, and draws it.
+
+## A player this close (metres) can use an object or take a pickup.
+const RANGE := 2.5
+## Objects are placed at least this far apart.
+const SPACING := 2.0
+const PLACE_ATTEMPTS := 8
+
+var world: World
+var list: Dictionary = {}  # id -> {id, pos, kind, used, node (clients with visuals)}
+
+
+func _init(p_world: World) -> void:
+	world = p_world
+
+
+## A price or an amount of currency at this difficulty.
+static func price(base: float, difficulty: float) -> int:
+	return roundi(base * pow(difficulty, 1.25))
+
+
+static func def_of(object: Dictionary) -> MapObjectDef:
+	return Content.map_objects.get(object.kind)
+
+
+func cost_of(object: Dictionary) -> int:
+	return price(def_of(object).cost, world.difficulty)
+
+
+## The nearest object still to be used within max_dist, or {}.
+func nearest(pos: Vector3, max_dist: float = RANGE) -> Dictionary:
+	var best: Dictionary = {}
+	var best_d2 := max_dist * max_dist
+	for o: Dictionary in list.values():
+		if o.used:
+			continue
+		var d2 := pos.distance_squared_to(o.pos)
+		if d2 < best_d2:
+			best_d2 = d2
+			best = o
+	return best
+
+
+# --- Server ------------------------------------------------------------------
+
+## Fills the map anew: first the groups in the order of their registration, then the rest.
+func spawn() -> void:
+	list.clear()
+	for group_id: String in Content.map_object_groups:
+		var members: Array[MapObjectDef] = []
+		var total := 0.0
+		for def: MapObjectDef in Content.map_objects.values():
+			if def.group == group_id:
+				members.append(def)
+				total += def.weight
+		if members.is_empty():
+			continue
+		for i in int(Content.map_object_groups[group_id].count):
+			var roll := world.rng.randf() * total
+			var chosen := members[0]
+			for def in members:
+				roll -= def.weight
+				if roll <= 0.0:
+					chosen = def
+					break
+			_place(chosen)
+	for def: MapObjectDef in Content.map_objects.values():
+		if def.group == "" or not Content.map_object_groups.has(def.group):
+			for i in def.count:
+				_place(def)
+
+
+## Adds one object at a position of the caller's choice (mods: from a hook on the server, before the
+## players arrive). Returns its id.
+func add(kind: String, pos: Vector3) -> int:
+	var id := list.size()
+	list[id] = {"id": id, "pos": pos, "kind": kind, "used": false}
+	return id
+
+
+func _place(def: MapObjectDef) -> void:
+	var spot: Variant = null
+	for attempt in PLACE_ATTEMPTS:
+		spot = _spot(def)
+		if spot == null or _free(spot):
+			break
+	if spot == null:
+		return
+	var ctx := {"world": world, "def_id": def.id, "position": spot, "cancel": false}
+	Hooks.emit("object.spawn", ctx)
+	if not ctx.cancel and Content.map_objects.has(ctx.def_id):
+		add(ctx.def_id, ctx.position)
+
+
+func _spot(def: MapObjectDef) -> Variant:
+	var level := world.level
+	if def.placement is Callable:
+		return (def.placement as Callable).call(level, world.rng)
+	match str(def.placement):
+		"high":
+			return level.chest_point(world.rng, 1.0)
+		"mixed":
+			return level.chest_point(world.rng, def.high_share)
+	return level.ground_point(world.rng)
+
+
+func _free(pos: Vector3) -> bool:
+	for o: Dictionary in list.values():
+		if pos.distance_squared_to(o.pos) < SPACING * SPACING:
+			return false
+	return true
+
+
+## What clients are sent.
+func pack() -> Array:
+	var out: Array = []
+	for o: Dictionary in list.values():
+		out.append([o.id, o.pos, o.kind, o.used])
+	return out
+
+
+## The player opens an object (interact, or a hit on a breakable one).
+func use(p: Player, object: Dictionary) -> void:
+	var def := def_of(object)
+	var ctx := {"world": world, "player": {"kind": "player", "id": p.peer_id}, "id": object.id,
+		"def_id": def.id, "position": object.pos, "cost": price(def.cost, world.difficulty),
+		"gold": price(def.gold, world.difficulty), "rarities": def.rarities.duplicate(), "cancel": false}
+	Hooks.emit("object.use", ctx)
+	if ctx.cancel or object.used:
+		return
+	if p.gold < ctx.cost:
+		world.push_event(["msg", p.peer_id, "HUD_NOT_ENOUGH_GOLD"])
+		return
+	p.gold -= ctx.cost
+	object.used = true
+	if def.group == "chest":
+		world.counters.chests += 1
+	world.counters.objects_used += 1
+	for rp: int in world.ready_peers:
+		world._s_object_used.rpc_id(rp, object.id)
+	if ctx.gold > 0:
+		world._share_gold(ctx.gold)
+	var item_id := ""
+	if not (ctx.rarities as Dictionary).is_empty():
+		item_id = _roll_item(def.roll_tier, ctx.rarities)
+		if item_id != "":
+			world.give_item(p, item_id)
+	if def.on_use.is_valid():
+		def.on_use.call(world, p, object)
+	ctx["item"] = item_id
+	Hooks.emit("object.used", ctx)
+
+
+func _roll_item(tier: String, weights: Dictionary) -> String:
+	var ctx := {"world": world, "tier": tier, "rarities": weights.duplicate(), "item": ""}
+	Hooks.emit("chest.roll", ctx)
+	if ctx.item != "":
+		return ctx.item
+	var total := 0.0
+	for r in ctx.rarities:
+		total += float(ctx.rarities[r])
+	var roll := world.rng.randf() * total
+	var rarity := "white"
+	for r in ctx.rarities:
+		roll -= float(ctx.rarities[r])
+		if roll <= 0.0:
+			rarity = r
+			break
+	var in_chests := func(d: ItemDef) -> bool: return d.chest_allowed
+	var pool := Content.items_of_rarity(rarity).filter(in_chests)
+	if pool.is_empty():
+		pool = Content.items.values().filter(in_chests)
+	if pool.is_empty():
+		return ""
+	var def: ItemDef = pool[world.rng.randi() % pool.size()]
+	return def.id
+
+
+## A blow sweeping the front of the player: breaks what is breakable in it.
+func strike_cone(p: Player, reach: float, half_angle: float) -> void:
+	var ahead := PlayerMotor.aim_dir(p.yaw, 0.0)
+	var min_cos := cos(deg_to_rad(half_angle))
+	for o: Dictionary in _breakable():
+		var def := def_of(o)
+		var to: Vector3 = o.pos - p.position
+		var flat := Vector3(to.x, 0.0, to.z)
+		if absf(to.y) > 2.0 or flat.length() > reach + def.hit_radius:
+			continue
+		if flat.length() < def.hit_radius or flat.normalized().dot(ahead) >= min_cos:
+			use(p, o)
+
+
+## A shot of the player's from `from` to `to` (where it stopped): breaks what it passed through.
+func strike_ray(p: Player, from: Vector3, to: Vector3) -> void:
+	if p == null:
+		return
+	for o: Dictionary in _breakable():
+		var def := def_of(o)
+		var centre: Vector3 = o.pos + Vector3(0.0, def.hit_radius, 0.0)
+		if centre.distance_to(Geometry3D.get_closest_point_to_segment(centre, from, to)) <= def.hit_radius:
+			use(p, o)
+
+
+func _breakable() -> Array:
+	return list.values().filter(func(o: Dictionary) -> bool:
+		return not o.used and def_of(o) != null and def_of(o).breakable)
+
+
+# --- Client ------------------------------------------------------------------
+
+func apply(entries: Array, visuals: bool) -> void:
+	for o: Dictionary in list.values():
+		if o.has("node"):
+			o.node.queue_free()
+	list.clear()
+	for e: Array in entries:
+		var o := {"id": e[0], "pos": e[1], "kind": e[2], "used": e[3]}
+		var def := def_of(o)
+		if def == null:
+			continue
+		if visuals:
+			o["node"] = MapObjectView.make(def)
+			world.add_child(o.node)
+			o.node.position = o.pos
+			if o.used:
+				MapObjectView.set_used(o.node, def)
+		list[o.id] = o
+
+
+func mark_used(id: int) -> void:
+	var o: Dictionary = list.get(id, {})
+	if o.is_empty():
+		return
+	o.used = true
+	var def := def_of(o)
+	if o.has("node"):
+		MapObjectView.set_used(o.node, def)
+	if def.sound != "":
+		Sfx.play_at(def.sound, o.pos)

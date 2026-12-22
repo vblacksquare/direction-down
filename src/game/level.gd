@@ -15,6 +15,9 @@ const WALL_HEIGHT := 8.0
 ## The invisible wall players run into at the very edge, and how far below y = 0 it reaches.
 const WALL_BODY_HEIGHT := 60.0
 const WALL_DEPTH := 12.0
+## A prop's top this much above the ground counts as "on height", if it is at least HIGH_SIZE wide.
+const HIGH_MIN := 0.8
+const HIGH_SIZE := 1.4
 ## Height map resolution, metres per cell.
 const HCELL := 0.5
 ## Terrain collision is built in chunks of this many metre squares per side.
@@ -82,8 +85,8 @@ var outer_half := 0.0
 ## The cannon target site on the ground (x, z in metres), and the flat spawn area.
 var target_rect := Rect2()
 var spawn_rect := Rect2()
-## [center: Vector3, size: Vector3] of every top surface chests can stand on.
-var platforms: Array = []
+var _high: Array[Vector3] = []
+var _high_known := false
 ## Top surface height per HCELL x HCELL cell (terrain and box props; no overhangs). Ground enemies use it
 ## instead of physics rays; outside the generated square it reads as wall.
 var heights := PackedFloat32Array()
@@ -132,13 +135,16 @@ func player_spawn_point(r: RandomNumberGenerator) -> Vector3:
 	return Vector3(r.randf_range(-4.0, 4.0), 0.1, r.randf_range(-4.0, 4.0))
 
 
-## Ground or platform top; a third of chests go up on platforms ("secrets on height"). Never in water, on a
-## prop or a steep slope, nor on the target site.
-func chest_point(r: RandomNumberGenerator) -> Vector3:
-	if not platforms.is_empty() and r.randf() < 0.35:
-		var pl: Array = platforms[r.randi() % platforms.size()]
-		if not layout.is_water(pl[0].x, pl[0].z, 1.0):
-			return pl[0]
+## Ground, or for `high_share` of the calls a platform top the default jump can reach ("secrets on
+## height"). Never in water, on a prop or a steep slope, nor on the target site.
+func chest_point(r: RandomNumberGenerator, high_share: float = 0.35) -> Vector3:
+	var high := high_points()
+	if not high.is_empty() and r.randf() < high_share:
+		return high[r.randi() % high.size()]
+	return ground_point(r)
+
+
+func ground_point(r: RandomNumberGenerator) -> Vector3:
 	var p := Vector3.ZERO
 	for attempt in 40:
 		var x := r.randf_range(-map_half + 5.0, map_half - 5.0)
@@ -147,6 +153,24 @@ func chest_point(r: RandomNumberGenerator) -> Vector3:
 		if _chest_spot_ok(p):
 			break
 	return p
+
+
+## Tops of props (platforms, stair steps, tower floors) well above the ground: dry, off the target site and
+## reachable from the ground with the default jump.
+func high_points() -> Array[Vector3]:
+	if _high_known:
+		return _high
+	_high_known = true
+	for box: Array in layout.boxes:
+		var top := Vector3(box[0], box[1] + box[4] * 0.5, box[2])
+		if box[3] < HIGH_SIZE or box[5] < HIGH_SIZE or absf(top.x) > map_half or absf(top.z) > map_half:
+			continue
+		if top.y - layout.terrain_at(top.x, top.z) < HIGH_MIN or layout.is_water(top.x, top.z, 1.0) \
+				or target_rect.grow(3.0).has_point(Vector2(top.x, top.z)):
+			continue
+		if Reachability.from_ground(self, top):
+			_high.append(top)
+	return _high
 
 
 ## Surface height under (x, z); WALL_HEIGHT outside the generated square.
@@ -238,10 +262,7 @@ func _build_collision() -> void:
 		for cx in range(0, quads, CHUNK):
 			add_child(_terrain_body(cx, cz, mini(CHUNK, quads - cx), mini(CHUNK, quads - cz), n))
 	for b: Array in layout.boxes:
-		var size := Vector3(b[3], b[4], b[5])
-		_static_box(Vector3(b[0], b[1], b[2]), size)
-		if absf(b[0]) < map_half and absf(b[2]) < map_half and size.x >= 2.5 and size.z >= 2.5 and size.y <= 8.0:
-			platforms.append([Vector3(b[0], b[1] + size.y * 0.5, b[2]), size])
+		_static_box(Vector3(b[0], b[1], b[2]), Vector3(b[3], b[4], b[5]))
 
 
 ## A chunk of terrain (w x d metre squares from sample (gx0, gz0)) as a trimesh. The body sits at the chunk's

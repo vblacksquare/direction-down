@@ -49,6 +49,7 @@ func _mod_init() -> void:
 	_register_abilities()
 	_register_items()
 	_register_characters()
+	_register_map_objects()
 	_register_projectiles()
 	_register_enemies()
 	BossContent.new(api).register()
@@ -121,6 +122,9 @@ func _register_sounds() -> void:
 	s.call("drone_hover", ["enemies/drone_hover_loop"], {"loop": true, "max_distance": 20.0})
 	# World, items, HUD.
 	s.call("chest_open", n.call("world/chest_open", 3))
+	s.call("barrel_break", n.call("movement/land", 3), {"volume_db": -2.0, "min_interval": 0.08})
+	s.call("crate_break", n.call("movement/land", 3), {"volume_db": -4.0, "min_interval": 0.08})
+	s.call("item_drop", n.call("hud/toast", 1), {"volume_db": -8.0, "min_interval": 0.1})
 	s.call("gold", n.call("world/gold", 2), {"volume_db": -10.0, "min_interval": 0.2})
 	s.call("pickup_white", n.call("world/pickup_white", 1), {"priority": 1})
 	s.call("pickup_green", n.call("world/pickup_green", 1), {"priority": 1})
@@ -292,6 +296,23 @@ func _register_characters() -> void:
 	api.character({"id": "cyborg", "color": Color(0.6, 0.5, 1.0), "items": {"pistol": 1, "arm_knives": 1}})
 
 
+## Chests, barrels and crates. Prices and currency are those at difficulty 1.
+func _register_map_objects() -> void:
+	api.map_object_group({"id": "chest", "count": 36})
+	var chest := {"group": "chest", "placement": "mixed", "high_share": 0.35, "model": "models/chest.glb",
+		"mark": "chest", "sound": "chest_open"}
+	api.map_object(_with(chest, {"id": "chest_small", "roll_tier": "small", "weight": 70.0, "cost": 25.0,
+		"rarity": "white", "rarities": {"white": 80.0, "green": 18.0, "red": 2.0}}))
+	api.map_object(_with(chest, {"id": "chest_large", "roll_tier": "large", "weight": 22.0, "cost": 50.0,
+		"rarity": "green", "scale": 1.25, "rarities": {"green": 80.0, "red": 20.0}}))
+	api.map_object(_with(chest, {"id": "chest_rare", "roll_tier": "rare", "weight": 8.0, "cost": 100.0,
+		"rarity": "red", "scale": 1.25, "rarities": {"red": 100.0}}))
+	api.map_object({"id": "barrel", "count": 30, "gold": 6.0, "breakable": true, "hit_radius": 0.55,
+		"remove_on_use": true, "model": "models/barrel.glb", "color": Color(0.3, 0.17, 0.12), "sound": "barrel_break"})
+	api.map_object({"id": "crate", "count": 24, "gold": 9.0, "remove_on_use": true, "model": "models/crate.glb",
+		"color": Color(0.24, 0.2, 0.13), "sound": "crate_break"})
+
+
 func _with(base: Dictionary, extra: Dictionary) -> Dictionary:
 	var d := base.duplicate()
 	d.merge(extra, true)
@@ -430,6 +451,7 @@ func _use_pistol(world: World, caster: Dictionary, _stacks: int) -> void:
 	world.counters.shots += 1
 	var aim := world.ref_aim(caster)
 	var hit := world.aim_ray(aim.origin, aim.dir, PISTOL_RANGE)
+	world.objects.strike_ray(world.players.get(caster.id), aim.origin, hit.position)
 	world.push_event(["shot", caster.id, aim.origin, hit.position])
 	if hit.enemy >= 0:
 		Combat.deal(world, caster, {"kind": "enemy", "id": hit.enemy}, PISTOL_DAMAGE, "physical", 1.0,
@@ -444,6 +466,7 @@ func _use_bolt(world: World, caster: Dictionary, _stacks: int) -> void:
 		world.counters.shots += 1
 		var aim := world.ref_aim(caster)
 		var hit := world.aim_ray(aim.origin, aim.dir, BOLT_RANGE)
+		world.objects.strike_ray(world.players.get(caster.id), aim.origin, hit.position)
 		world.push_event(["bolt", caster.id, aim.origin, hit.position])
 		if hit.enemy >= 0:
 			Combat.deal(world, caster, {"kind": "enemy", "id": hit.enemy}, BOLT_DAMAGE, "magical", 1.0,

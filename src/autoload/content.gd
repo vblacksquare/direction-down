@@ -15,6 +15,8 @@ var sounds: Dictionary = {}    # id -> SoundDef
 var enemy_attacks: Dictionary = {} # id -> EnemyAttackDef
 var music: Dictionary = {}     # id -> MusicDef, a layer of a track
 var level_pieces: Dictionary = {} # id -> LevelPieceDef
+var map_objects: Dictionary = {} # id -> MapObjectDef
+var map_object_groups: Dictionary = {} # id -> {"count", "mod_id"}
 ## Far scenery models the client places beyond the world edge: {"path", "min_distance", "max_distance", "count_min", "count_max"}.
 var level_vista: Array[Dictionary] = []
 ## The tileable terrain and water textures of the level, from textures.json (see ModApi.level_textures):
@@ -76,6 +78,11 @@ func character(id: String) -> CharacterDef:
 func _note_replaced(kind: String, old: Variant, def: Variant) -> void:
 	if old != null and old.mod_id != def.mod_id:
 		print("[content] %s %s from %s replaced by %s" % [kind, def.id, old.mod_id, def.mod_id])
+func register_map_object(def: MapObjectDef) -> void:
+	_note_replaced("map object", map_objects.get(def.id), def)
+	map_objects[def.id] = def
+
+
 func register_projectile(def: ProjectileDef) -> void:
 	_note_replaced("projectile", projectiles.get(def.id), def)
 	projectiles[def.id] = def
@@ -173,6 +180,8 @@ func clear() -> void:
 	enemy_attacks.clear()
 	music.clear()
 	level_pieces.clear()
+	map_objects.clear()
+	map_object_groups.clear()
 	level_scatter.clear()
 	level_vista.clear()
 	level_textures.clear()

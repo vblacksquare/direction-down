@@ -1,0 +1,19 @@
+class_name InteractHint
+## What the interact key would do for the local player right now, as the HUD words it ("" = nothing).
+## The same order as World.player_interact: the nearer of a pickup and an object.
+
+
+static func text(world: World, p: Player) -> String:
+	var pickup := world.pickups.nearest(p.position)
+	var object := world.objects.nearest(p.position)
+	if not pickup.is_empty() and (object.is_empty()
+			or p.position.distance_squared_to(pickup.pos) <= p.position.distance_squared_to(object.pos)):
+		var item: ItemDef = Content.items.get(pickup.item)
+		return Describe.t("HUD_TAKE_ITEM") % Describe.label(item.name_key, item.id) if item else ""
+	if object.is_empty():
+		return ""
+	var def := MapObjects.def_of(object)
+	var name := Describe.label(def.name_key, def.id)
+	if def.cost > 0.0:
+		return Describe.t("HUD_OPEN_OBJECT_COST") % [name, world.objects.cost_of(object)]
+	return Describe.t("HUD_OPEN_OBJECT") % name

@@ -115,6 +115,21 @@ func music(d: Dictionary) -> MusicDef:
 	return def
 
 
+## Something on the map that can be used once (MapObjectDef). The model is relative to the mod's folder.
+func map_object(d: Dictionary) -> MapObjectDef:
+	var def := MapObjectDef.new(d, mod.id)
+	_check_fields("map object", def, d)
+	if def.model != "" and not def.model.begins_with("res://"):
+		def.model = mod.dir.path_join(def.model)
+	Content.register_map_object(def)
+	return def
+
+
+## Map objects sharing one count, rolled by their weights: {"id", "count"}.
+func map_object_group(d: Dictionary) -> void:
+	Content.map_object_groups[str(d.get("id", ""))] = {"count": int(d.get("count", 0)), "mod_id": mod.id}
+
+
 ## A piece of the level (docs/level-blocks.md): `id`, `size` ([w, d] in blocks), `weight`, `tags`, `glb`,
 ## `heights`, `boxes`. A piece that breaks the rules is reported and left out.
 func level_piece(d: Dictionary) -> LevelPieceDef:
