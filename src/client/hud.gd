@@ -47,7 +47,10 @@ var _center: Label
 var _center_band: InkPanel
 var _hit: HudWidgets.HitIndicator
 var _sheet: StatSheet
-var _run_over_left := 0.0
+## The end of the run, over everything else of the HUD.
+var run_screen: RunSummaryScreen
+## The in-game menu is open (set by the entry point): the mouse stays free for it.
+var menu_open := false
 ## Parts that dim in combat.
 var _calm: Array[Control] = []
 var _combat_left := 0.0
@@ -233,6 +236,11 @@ func _ready() -> void:
 	_sheet = StatSheet.new()
 	root.add_child(_sheet)
 
+	run_screen = RunSummaryScreen.new()
+	root.add_child(run_screen)
+	run_screen.restart_pressed.connect(func() -> void: world.request_restart())
+	run_screen.menu_pressed.connect(func() -> void: world.leave_requested.emit())
+
 
 func _process(delta: float) -> void:
 	if world == null:
@@ -268,20 +276,16 @@ func _process(delta: float) -> void:
 	_update_effects(p)
 	_update_combat(p, barrier, delta)
 	var chest := world.nearest_closed_chest(p.position, 2.5)
-	_hint.visible = not chest.is_empty() and p.alive
+	_hint.visible = not chest.is_empty() and p.alive and not world.run_over
 	if _hint.visible:
 		_hint_label.text = (tr("HUD_OPEN_CHEST") % World.chest_cost(chest.tier, world.difficulty)).to_upper()
-	if world.run_over and not world.paused:
-		_run_over_left = maxf(_run_over_left - delta, 0.0)
 	if world.paused:
 		if world.resume_in > 0.0:
 			_center.text = tr("HUD_RESUMING") % [ceili(world.resume_in), world.pause_by]
 		else:
 			var key := "HUD_PAUSED_DISCONNECT" if world.pause_disconnect else "HUD_PAUSED_BY"
 			_center.text = "%s\n%s" % [tr(key) % world.pause_by, tr("HUD_PAUSE_HINT")]
-	elif world.run_over:
-		_center.text = tr("HUD_ALL_DEAD") % ceili(_run_over_left)
-	elif not p.alive:
+	elif not p.alive and not world.run_over:
 		_center.text = tr("HUD_YOU_DIED")
 	elif _center.text != "":
 		_center.text = ""
@@ -439,13 +443,26 @@ func toast(text: String, color: Color = Ink.BONE) -> void:
 	tw.tween_callback(label.queue_free)
 
 
-func show_run_over(_won: bool, delay: float) -> void:
-	_run_over_left = delay
-
-
-func hide_center() -> void:
+func show_run_summary(summary: Dictionary) -> void:
 	_center.text = ""
 	_center_band.visible = false
+	_pickup.visible = false
+	run_screen.show_summary(summary, world.local_player.player_name if world.local_player else "")
+	if not OS.has_feature("movie"):
+		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+
+
+func set_restart_votes(ready_count: int, total: int, time_left: float) -> void:
+	run_screen.set_votes(ready_count, total, time_left)
+
+
+## The next run has started.
+func hide_run_summary() -> void:
+	if not run_screen.visible:
+		return
+	run_screen.visible = false
+	if not menu_open and not OS.has_feature("movie"):
+		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 
 
 ## Pins `c` at `offset` from an anchor point; it grows from there in the given directions.

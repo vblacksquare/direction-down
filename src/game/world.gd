@@ -16,7 +16,6 @@ const CHEST_TIERS := {
 ## Chests on the map (the map is 410 m across: a chest every few hundred square metres).
 const CHEST_COUNT := 36
 const CHEST_BASE_COST := 25.0
-const RESET_DELAY := 8.0
 ## Seconds between "unpause" and the match running again.
 const RESUME_COUNTDOWN := 3.0
 ## How far to the side of the reviver a revived player appears.
@@ -49,6 +48,13 @@ var chests: Dictionary = {}  # id -> {id, pos, tier, opened, node}
 var run_time := 0.0
 var difficulty := 1.0
 var run_over := false
+## Server: what players did this run, and who wants the next one.
+var stats: RunStats
+var restart_vote := RestartVote.new()
+## The end of the run as sent to clients (RunStats.summary), while run_over.
+var run_summary: Dictionary = {}
+## Client: the player chose to leave on the end screen.
+signal leave_requested
 ## The whole match is frozen: run timer, players, enemies, director. Stays true during the countdown.
 var paused := false
 ## Name of who paused (or is unpausing), and whether it was a disconnect.
@@ -70,7 +76,10 @@ var counters := {"kills": 0, "chests": 0, "shots": 0, "player_damage_taken": 0.0
 	"crouch_time": 0.0, "crouch_attack_presses": 0}
 ## Test switch (--invulnerable): players never die.
 var invulnerable := false
-var _reset_timer := 0.0
+## --restart-timeout=SEC
+var _restart_timeout := RestartVote.DEFAULT_TIMEOUT
+## --test-end-run=SEC[:won]: ends the run at that run time.
+var _test_end_run := 0.0
 var _dot_numbers := 0
 var _sent_enemy_effects := false
 var _test_effects := false
@@ -121,6 +130,9 @@ func setup_server(p_seed: int) -> void:
 	level.build(p_seed, false)
 	_test_effects = Net.has_arg("test-effects")
 	_revive_after = float(Net.arg("revive-after", "0"))
+	_restart_timeout = float(Net.arg("restart-timeout", str(RestartVote.DEFAULT_TIMEOUT)))
+	_test_end_run = float(Net.arg("test-end-run", "0").get_slice(":", 0))
+	stats = RunStats.new(self)
 	Effects.build_table()
 	enemies = EnemyWorld.new(self)
 	projectiles = ProjectileWorld.new(self)
@@ -174,8 +186,7 @@ func _server_tick(delta: float) -> void:
 	if paused:
 		_tick_paused(delta)
 	elif run_over:
-		_reset_timer -= delta
-		if _reset_timer <= 0.0:
+		if restart_vote.step(delta, ready_peers.keys()):
 			_reset_run()
 	else:
 		run_time += delta
@@ -200,6 +211,8 @@ func _server_tick(delta: float) -> void:
 			t = Perf.begin()
 			director.step(dt)
 			Perf.end("director", t)
+		if _test_end_run > 0.0 and run_time >= _test_end_run and not players.is_empty():
+			_end_run(Net.arg("test-end-run").ends_with(":won"))
 	if tick % NetConst.SNAPSHOT_EVERY == 0:
 		var t := Perf.begin()
 		_broadcast_snapshot()
@@ -325,7 +338,12 @@ func _on_peer_left(peer_id: int, pname: String) -> void:
 		for rp in ready_peers:
 			if _reachable(rp):
 				_s_despawn_player.rpc_id(rp, peer_id, pname)
-		_pause(pname, true)
+		# A finished run has nothing to hold: the others still choose what's next.
+		if run_over:
+			restart_vote.forget(peer_id)
+			_send_restart_votes()
+		else:
+			_pause(pname, true)
 	print("[server] %s left (%d players)" % [pname, players.size()])
 
 
@@ -729,12 +747,38 @@ func _roll_chest_item(tier: String) -> String:
 	return def.id
 
 
+## The run is won or lost: players get the summary and vote for the next one. Once per run.
 func _end_run(won: bool) -> void:
+	if run_over:
+		return
 	run_over = true
-	_reset_timer = RESET_DELAY
+	# A boss may die while the match is paused: the end screen is no place for a pause.
+	if paused:
+		paused = false
+		resume_in = 0.0
+		_send_pause(ready_peers.keys())
+	run_summary = stats.summary(won)
+	restart_vote.begin(_restart_timeout)
 	print("[server] run over (won=%s) at %.0fs" % [won, run_time])
 	for rp in ready_peers:
-		_s_run_over.rpc_id(rp, won, RESET_DELAY)
+		if _reachable(rp):
+			_s_run_over.rpc_id(rp, run_summary)
+	_send_restart_votes()
+
+
+func _send_restart_votes() -> void:
+	var peers := ready_peers.keys()
+	for rp: int in peers:
+		if _reachable(rp):
+			_s_restart_votes.rpc_id(rp, restart_vote.count(peers), peers.size(), restart_vote.time_left)
+
+
+## A player wants the next run.
+func restart_requested(peer: int) -> void:
+	if not run_over or not ready_peers.has(peer):
+		return
+	restart_vote.add(peer)
+	_send_restart_votes()
 
 
 func _reset_run() -> void:
@@ -745,6 +789,8 @@ func _reset_run() -> void:
 	projectiles.clear()
 	# State saved from the previous run must not come back into this one.
 	saved_players.clear()
+	stats.clear()
+	run_summary = {}
 	director.credits = 0.0
 	_spawn_chests()
 	_delayed.clear()
@@ -757,6 +803,9 @@ func _reset_run() -> void:
 		p.mana = p.stats["max_mana"]
 		p.teleport(level.player_spawn_point(rng))
 	for rp in ready_peers:
+		if not _reachable(rp):
+			continue
+		_s_new_run.rpc_id(rp)
 		_s_chests.rpc_id(rp, _chest_list())
 		for p: Player in players.values():
 			_s_player_items.rpc_id(rp, p.peer_id, p.items)
@@ -799,7 +848,10 @@ func _c_ready(character: String) -> void:
 		if Content.items.has(item_id):
 			give_item(np, item_id, maxi(int(entry.get_slice(":", 1)), 1))
 	_give_test_barrier({"kind": "player", "id": np.peer_id})
-	if paused:
+	if run_over:
+		_s_run_over.rpc_id(peer, run_summary)
+		_send_restart_votes()
+	elif paused:
 		_send_pause([peer])
 	else:
 		_end_run_if_nobody_alive()
@@ -810,7 +862,7 @@ func _c_pause(want_paused: bool) -> void:
 	if not is_server:
 		return
 	var p: Player = players.get(multiplayer.get_remote_sender_id())
-	if p == null:
+	if p == null or run_over:
 		return
 	# The wanted state rather than a toggle: two players pressing at once do not cancel out.
 	if want_paused:
@@ -821,6 +873,12 @@ func _c_pause(want_paused: bool) -> void:
 		pause_by = p.player_name
 		_send_pause(ready_peers.keys())
 		print("[server] %s unpaused, resuming in %ds" % [p.player_name, RESUME_COUNTDOWN])
+
+
+@rpc("any_peer", "reliable")
+func _c_restart() -> void:
+	if is_server:
+		restart_requested(multiplayer.get_remote_sender_id())
 
 
 @rpc("any_peer", "unreliable_ordered")
@@ -909,12 +967,34 @@ func _s_chest_opened(id: int) -> void:
 
 
 @rpc("authority", "reliable")
-func _s_run_over(won: bool, delay: float) -> void:
+func _s_run_over(summary: Dictionary) -> void:
 	run_over = true
-	print("[client] run over, won=%s" % won)
+	run_summary = summary
+	print("[client] run over, won=%s players=%d" % [summary.won, summary.players.size()])
+	for entry: Dictionary in summary.players:
+		print("[client] summary %s: kills=%d damage=%d taken=%d deaths=%d items=%s best=%s killer=%s" % [entry.name,
+			entry.kills, entry.damage, entry.taken, entry.deaths, entry["items"], entry.best, entry.killer])
 	if hud:
-		hud.show_run_over(won, delay)
-	Sfx.play("run_won" if won else "run_lost")
+		hud.show_run_summary(summary)
+	if is_bot:
+		request_restart()
+	Sfx.play("run_won" if summary.won else "run_lost")
+
+
+@rpc("authority", "reliable")
+func _s_restart_votes(ready: int, total: int, time_left: float) -> void:
+	if hud:
+		hud.set_restart_votes(ready, total, time_left)
+
+
+@rpc("authority", "reliable")
+func _s_new_run() -> void:
+	run_over = false
+	run_summary = {}
+	run_time = 0.0
+	print("[client] new run")
+	if hud:
+		hud.hide_run_summary()
 
 
 @rpc("authority", "reliable")
@@ -954,10 +1034,6 @@ func _s_events(ev: Array) -> void:
 
 func _apply_snapshot(p_run_time: float, p_difficulty: float, pl: Array) -> void:
 	var now := Time.get_ticks_msec() / 1000.0
-	if run_over and p_run_time < run_time:
-		run_over = false
-		if hud:
-			hud.hide_center()
 	run_time = p_run_time
 	difficulty = p_difficulty
 	for s: Array in pl:
@@ -1064,13 +1140,19 @@ func _fx_roll() -> bool:
 
 # === Client helpers ==========================================================
 
+## The player is ready for the next run.
+func request_restart() -> void:
+	if run_over:
+		_c_restart.rpc_id(1)
+
+
 ## Asks the server to pause, or to start the countdown if the match is paused.
 func request_pause_toggle() -> void:
 	_c_pause.rpc_id(1, not paused or resume_in > 0.0)
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if not is_server and not is_bot and local_player and event.is_action_pressed("pause"):
+	if not is_server and not is_bot and local_player and not run_over and event.is_action_pressed("pause"):
 		request_pause_toggle()
 
 

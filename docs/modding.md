@@ -178,6 +178,30 @@ Barriers.amount(world, target)                       # all pools; or pass a type
 `damage.after` reports `absorbed` (the barriers' part); `amount` is still the whole hit. `barrier.add`
 can change or cancel a barrier before it is given.
 
+`tags` is a dictionary that travels with the hit. Set `source` to the id of the item (or of the ability it
+grants) behind your damage, so that the end screen can name the most useful item:
+
+```gdscript
+Combat.deal(world, attacker, target, 20.0, "magical", 0.0, {"source": "my_item"})
+```
+
+Damage over time carries the item given to `Effects.apply` (see [Status effects](#status-effects)) and has
+the tags `dot` and `effect`.
+
+## End screen
+
+`run.summary` runs on the server when a run ends, before the summary is sent: add lines for the whole team
+(`ctx.lines`) or for one player's card (`ctx.players[i].lines`). A line is a text, a translation key, or
+`[key, value, ...]` whose translation has `{0}`, `{1}`. Translation keys are looked up on the client, so
+they need a `both` or `client` mod. At most 6 team lines and 4 per player, 120 characters each, are shown.
+
+```gdscript
+api.on("run.summary", func(ctx: Dictionary) -> void:
+	ctx.lines.append(["MY_CHESTS", ctx.world.counters.chests])  # "MY_CHESTS": "Открыто сундуков: {0}"
+	for p: Dictionary in ctx.players:
+		p.lines.append("MY_MEDAL"))
+```
+
 ## Projectiles
 
 A projectile flies instead of hitting at once. The server simulates it; clients get only the launch and fly
@@ -226,11 +250,12 @@ api.effect({"id": "frostbite", "color": Color(0.6, 0.9, 1.0), "duration": 4.0, "
 The name is `EFFECT_<ID>_NAME`. Apply from a hook on the server:
 
 ```gdscript
-Effects.apply(world, attacker, target, "frostbite")  # optional: duration, power, stacks
+Effects.apply(world, attacker, target, "frostbite")  # optional: duration, power, stacks, item
 Effects.stacks(world, target, "frostbite")
 ```
 
-`power` multiplies damage over time. Base effects: `burn`, `poison`, `bleed`, `slow`, `freeze`,
+`power` multiplies damage over time; `item` is the id of the item behind the effect, which the end screen
+credits with that damage. Base effects: `burn`, `poison`, `bleed`, `slow`, `freeze`,
 `stun`, `armor_break`. At most 63 effects can be registered.
 
 ## Movement
@@ -454,9 +479,10 @@ handlers, so one of them can still revive.
 | `director.rate` | `world, rate` |
 | `director.spawn` | `world, enemy, position, items, hp_mult, cancel` |
 | `chest.roll` | `world, tier, rarities` (weights), `item` (set to force) |
-| `effect.apply` | `world, source, target, effect, duration, power, stacks, cancel` |
+| `effect.apply` | `world, source, target, effect, duration, power, stacks, item` (the item behind it, may be empty), `cancel` |
 | `effect.tick` | `world, target, effect, stacks, damage, cancel` (damage over time) |
 | `effect.expire` | `world, target, effect`; not emitted when the body dies |
+| `run.summary` | `world, won, lines` (for the team), `players` (`name, peer_id` (0: left), `lines`): add lines to the end screen; a line is a text or translation key, or `[key, values...]` for `{0}`, `{1}` |
 | `barrier.add` | `world, target, type ("physical"/"magical"/"any"), amount, duration, cancel` |
 | `level.rules` | `rules`: the level's generation rules (see LevelGenerator.DEFAULT_RULES), change them before the level is built; emitted on the server and on every client, so the mod has to be `both` |
 | `projectile.hit` | `world, projectile` (id), `owner, target` (body or `{kind: "none"}` for the ground), `position, damage, splash, cancel` |

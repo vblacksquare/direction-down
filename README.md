@@ -38,6 +38,9 @@ Network testing (client): `--sim-lag=MS` adds that much round-trip time and `--s
 packets, both only for unreliable traffic (snapshots and input; reliable messages are not affected).
 `--enemy-budget=BYTES` (server, default 900) sets how much enemy data each client gets per snapshot.
 `--bot-pause-at=SEC` makes a test bot pause the match; bots unpause any pause after 3 s.
+`--restart-timeout=SEC` (server, default 60) is how long the end screen waits for the players;
+`--test-end-run=SEC` ends every run at that run time (`SEC:won` as a victory). Test bots ask for the next
+run at once.
 
 ```bash
 godot --headless --path . -- --connect=127.0.0.1:27015 --bot --perf --sim-lag=100 --sim-loss=2
@@ -72,6 +75,18 @@ flash, camera shake (when hurt and from the player's own heavy blows) and effect
 `user://settings.cfg`, a readable ConfigFile with a `version` for migrations. An ability keeps the key it got the
 first time it was met.
 
+## The end of a run
+
+A run ends when the last living player dies (or is won). Everyone gets the end screen: the result
+("Планета зачищена" or "Вы погибли"), the run time, the difficulty reached and a card per player with kills,
+damage dealt and taken, deaths, items, the most useful item and who killed them. The next run starts when
+every connected player has pressed "Ещё раз", or after 60 s (`--restart-timeout`), so an absent player
+cannot hold the server; "В меню" leaves the run. A run that is over can't be paused, and a player leaving it
+doesn't pause the server; with nobody left the next run starts at once.
+
+The server gathers the statistics (`src/server/run_stats.gd`) by player name, so they survive a reconnect,
+and clears them with each new run.
+
 ## Pause and reconnect
 
 Any player can pause the whole server, and a disconnect pauses it automatically. Any player can unpause; the
@@ -86,7 +101,7 @@ the same run gets their items, gold, health, mana and position back. The server 
 | --- | --- |
 | `src/autoload/` | `Net` (args, ENet, handshake), `Hooks` (event bus), `Content` (registry), `Mods` (loader) |
 | `src/shared/` | Code used by server and client: stat calculation, player movement, mod API, content definitions |
-| `src/server/` | Server-only: `EnemyWorld` (enemies in packed arrays), `ProjectileWorld` (enemy and item shots), `Director` (spawns), `Combat` (damage pipeline), `Effects` (status effects) |
+| `src/server/` | Server-only: `EnemyWorld` (enemies in packed arrays), `ProjectileWorld` (enemy and item shots), `Director` (spawns), `Combat` (damage pipeline), `Effects` (status effects), `RunStats` and `RestartVote` (end of a run) |
 | `src/game/` | `World` (one match, carries the RPCs), `Player`, `Level` |
 | `src/client/` | Menu, HUD, enemy rendering (MultiMesh), effects, input bindings |
 | `mods/core/` | The base game, registered as a built-in mod |

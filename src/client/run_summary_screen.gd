@@ -1,0 +1,245 @@
+class_name RunSummaryScreen
+extends Control
+## The end of a run, over the whole screen: result, time and difficulty, a card per player with what they
+## did, and the choice between another run and the menu. Shows what RunStats.summary sends; all numbers and
+## the countdown come from the server.
+##
+## Cards sit side by side (four fit the smallest canvas, 1152 x 648), more wrap and the page scrolls.
+
+signal restart_pressed
+signal menu_pressed
+
+const CARD_WIDTH := 268
+const CARD_PADDING := 12
+const GAP := 10
+const MARGIN := 20
+const ICON_GAP := 5
+
+var again_button: Button
+var menu_button: Button
+var cards: HFlowContainer
+
+var _title: Label
+var _facts: Label
+var _team_lines: VBoxContainer
+var _status: Label
+var _scroll: ScrollContainer
+var _ready_count := 0
+var _total := 0
+var _time_left := 0.0
+
+
+func _init() -> void:
+	mouse_filter = Control.MOUSE_FILTER_STOP
+	visible = false
+
+
+func _ready() -> void:
+	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	var shade := UiTheme.backdrop(0.92)
+	add_child(shade)
+	shade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	var margin := MarginContainer.new()
+	margin.name = "Page"
+	for side in ["left", "top", "right", "bottom"]:
+		margin.add_theme_constant_override("margin_" + side, MARGIN)
+	add_child(margin)
+	margin.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	var column := VBoxContainer.new()
+	column.add_theme_constant_override("separation", 3)
+	margin.add_child(column)
+
+	_title = UiTheme.heading("", 46)
+	_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	column.add_child(_title)
+	_facts = HudStyle.caption(20, HudStyle.DIM)
+	_facts.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	column.add_child(_facts)
+	column.add_child(UiTheme.rule())
+
+	_scroll = ScrollContainer.new()
+	_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	column.add_child(_scroll)
+	var body := VBoxContainer.new()
+	body.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	body.add_theme_constant_override("separation", GAP)
+	_scroll.add_child(body)
+	cards = HFlowContainer.new()
+	cards.alignment = FlowContainer.ALIGNMENT_CENTER
+	cards.add_theme_constant_override("h_separation", GAP)
+	cards.add_theme_constant_override("v_separation", GAP)
+	body.add_child(cards)
+	_team_lines = VBoxContainer.new()
+	body.add_child(_team_lines)
+
+	column.add_child(UiTheme.rule())
+	var footer := HBoxContainer.new()
+	footer.add_theme_constant_override("separation", 12)
+	column.add_child(footer)
+	_status = HudStyle.caption(22)
+	_status.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_status.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	_status.clip_text = true
+	footer.add_child(_status)
+	again_button = _button("RUN_AGAIN", func() -> void:
+		again_button.disabled = true
+		restart_pressed.emit())
+	UiTheme.primary(again_button)
+	footer.add_child(again_button)
+	menu_button = _button("RUN_MENU", menu_pressed.emit)
+	footer.add_child(menu_button)
+
+
+## `local_name` marks this player's own card.
+func show_summary(summary: Dictionary, local_name: String = "") -> void:
+	_title.text = tr("RUN_WON" if summary.won else "RUN_LOST").to_upper()
+	_title.add_theme_color_override("font_color", Ink.SPIRIT if summary.won else Ink.BLOOD)
+	var t := int(summary.time)
+	_facts.text = ("%s · %s" % [tr("RUN_TIME") % ("%02d:%02d" % [t / 60, t % 60]),
+		tr("HUD_DIFFICULTY") % summary.difficulty]).to_upper()
+	Modal.clear(cards)
+	for entry: Dictionary in summary.players:
+		cards.add_child(_card(entry, entry.name == local_name))
+	Modal.clear(_team_lines)
+	for line: Variant in summary.lines:
+		var label := _line(line)
+		label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		_team_lines.add_child(label)
+	again_button.disabled = false
+	_status.text = ""
+	_total = 0
+	_scroll.scroll_vertical = 0
+	visible = true
+
+
+## Who has asked for the next run, and the seconds until it starts anyway.
+func set_votes(ready_count: int, total: int, time_left: float) -> void:
+	_ready_count = ready_count
+	_total = total
+	_time_left = time_left
+	_show_status()
+
+
+func _process(delta: float) -> void:
+	if visible and _total > 0:
+		_time_left = maxf(_time_left - delta, 0.0)
+		_show_status()
+
+
+func _show_status() -> void:
+	_status.text = (tr("RUN_VOTES") % [_ready_count, _total, ceili(_time_left)]).to_upper()
+
+
+func _button(key: String, action: Callable) -> Button:
+	var b := Button.new()
+	b.text = tr(key).to_upper()
+	b.custom_minimum_size = Vector2(190, 44)
+	# A player who dies holding jump must not press a button with it.
+	b.focus_mode = Control.FOCUS_NONE
+	b.pressed.connect(action)
+	return b
+
+
+func _card(entry: Dictionary, own: bool) -> Control:
+	var card := PanelContainer.new()
+	card.custom_minimum_size = Vector2(CARD_WIDTH, 0)
+	card.add_theme_stylebox_override("panel",
+		InkBox.make(UiTheme.RAISED, Vector2(CARD_PADDING, CARD_PADDING), Vector2(6, 6), cards.get_child_count() + 31))
+	var box := VBoxContainer.new()
+	box.add_theme_constant_override("separation", 2)
+	card.add_child(box)
+
+	var name_label := HudStyle.caption(26, Ink.SPIRIT if own else Ink.BONE)
+	name_label.text = str(entry.name).to_upper()
+	name_label.clip_text = true
+	box.add_child(name_label)
+
+	var grid := GridContainer.new()
+	grid.columns = 2
+	grid.add_theme_constant_override("v_separation", -5)
+	box.add_child(grid)
+	for row: Array in [["RUN_KILLS", "kills"], ["RUN_DAMAGE", "damage"], ["RUN_TAKEN", "taken"],
+			["RUN_DEATHS", "deaths"], ["RUN_PICKED", "picked"]]:
+		var key := HudStyle.label(15, 400, HudStyle.DIM)
+		key.text = tr(row[0])
+		key.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		grid.add_child(key)
+		var value := HudStyle.caption(18)
+		value.text = str(entry[row[1]])
+		value.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+		grid.add_child(value)
+
+	var best: Array = entry.best
+	if not best.is_empty() and Content.items.has(best[0]):
+		var def: ItemDef = Content.items[best[0]]
+		var row := HBoxContainer.new()
+		row.add_theme_constant_override("separation", 8)
+		box.add_child(row)
+		row.add_child(HudWidgets.ItemIcon.new(def, 1))
+		var text := VBoxContainer.new()
+		text.add_theme_constant_override("separation", -4)
+		text.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		row.add_child(text)
+		var item_name := HudStyle.caption(19, Content.rarity_color(def.rarity))
+		item_name.text = Describe.label(def.name_key, def.id).to_upper()
+		item_name.clip_text = true
+		text.add_child(item_name)
+		var dealt := HudStyle.label(14, 400, HudStyle.DIM)
+		dealt.text = tr("RUN_BEST_DAMAGE") % best[1]
+		dealt.clip_text = true
+		text.add_child(dealt)
+
+	var items: Array = entry["items"]
+	if not items.is_empty():
+		box.add_child(_icons(items, entry.more_items))
+
+	var killer: Array = entry.killer
+	if not killer.is_empty():
+		var enemy: EnemyDef = Content.enemies.get(killer[0])
+		var row := HBoxContainer.new()
+		row.add_theme_constant_override("separation", 8)
+		box.add_child(row)
+		row.add_child(_section("RUN_KILLER"))
+		var who := HudStyle.caption(19, Ink.BLOOD)
+		who.text = (Describe.label(enemy.name_key, enemy.id) if enemy else str(killer[0])).to_upper()
+		who.clip_text = true
+		who.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		row.add_child(who)
+		if not killer[1].is_empty():
+			box.add_child(_icons(killer[1], 0))
+
+	for line: Variant in entry.lines:
+		box.add_child(_line(line))
+	return card
+
+
+func _section(key: String) -> Label:
+	var l := HudStyle.caption(16, HudStyle.DIM)
+	l.text = tr(key).to_upper()
+	return l
+
+
+## [[item id, count]] as the HUD's icons, `more` kinds left out written after them.
+func _icons(items: Array, more: int) -> HFlowContainer:
+	var flow := HFlowContainer.new()
+	flow.add_theme_constant_override("h_separation", ICON_GAP)
+	flow.add_theme_constant_override("v_separation", ICON_GAP)
+	for item: Array in items:
+		var icon := HudWidgets.ItemIcon.new(Content.items.get(item[0]), item[1])
+		flow.add_child(icon)
+	if more > 0:
+		var rest := HudStyle.caption(20, HudStyle.DIM)
+		rest.text = "+%d" % more
+		flow.add_child(rest)
+	return flow
+
+
+## A mod's line: a text or translation key, or [key, values...].
+func _line(line: Variant) -> Label:
+	var text := tr(line) if line is String else tr(line[0]).format(line.slice(1))
+	var l := HudStyle.label(14, 400, Ink.BONE)
+	l.text = text
+	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	l.custom_minimum_size.x = CARD_WIDTH - CARD_PADDING * 2
+	return l
