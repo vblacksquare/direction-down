@@ -270,6 +270,7 @@ func clear() -> void:
 	motor_state.clear()
 	motor_fields.clear()
 	level_pieces.clear()
+	PieceSolid.forget()
 	map_objects.clear()
 	map_object_groups.clear()
 	level_scatter.clear()

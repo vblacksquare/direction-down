@@ -96,6 +96,10 @@ func _check_collision() -> void:
 	for i in 400:
 		var x := rng.randf_range(-level.outer_half + 1.0, level.outer_half - 1.0)
 		var z := rng.randf_range(-level.outer_half + 1.0, level.outer_half - 1.0)
+		if _near_prop(level, x, z):
+			# The middle of a height map cell: stone is seldom level, the map holds its height there.
+			x = (floorf(x / Level.HCELL) + 0.5) * Level.HCELL
+			z = (floorf(z / Level.HCELL) + 0.5) * Level.HCELL
 		var query := PhysicsRayQueryParameters3D.create(Vector3(x, 60.0, z), Vector3(x, -16.0, z), 1)
 		var hit := space.intersect_ray(query)
 		if hit.is_empty():

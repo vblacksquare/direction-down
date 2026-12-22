@@ -87,7 +87,7 @@ changes the split of work so that the terrain is continuous across blocks:
 - `water_level` (optional float, below 0): a still water surface over the whole footprint at that height; it
   shows wherever the terrain is lower. The bottom must stay within 1.5 m of the water level everywhere (the hero
   wades, there is no swimming), and the shore must rise above the level well inside the border.
-- `boxes` are also the collision of structures: walls, tower floors, stair steps (each step its own box, rise
+- `boxes` outline structures (a piece without a model collides with them, one with a model with its mesh): walls, tower floors, stair steps (each step its own box, rise
   at most 0.5 m, so towers can be climbed).
 
 ### Scatter models
@@ -136,9 +136,8 @@ the world dwarfs them.
 Scale is the main tool. Things far bigger than a player (~1.8 m) everywhere the eye goes:
 
 - **Megastructure pieces** (tag `structure`, `mega`): footprints up to 5x5 blocks, heights of 60-200 m: colossal
-  native spires, pylons, arches, a ring gate, a half-buried machine. Only the lower part needs collision (boxes
-  up to ~10 m high are walkable/climbable; above that the boxes are solid obstacles or have no collision if out
-  of reach). One per map at most for the biggest ones.
+  native spires, pylons, arches, a ring gate, a half-buried machine. Only the lower part needs boxes
+  (up to ~10 m); the model is solid to its top anyway. One per map at most for the biggest ones.
 - **Giant natural forms** (tag `terrain` or `rocks`): monolith rocks and cliffs 15-40 m tall, giant bones/ribs of
   colossal fauna arching over the ground, huge fallen cables or pipes snaking across blocks.
 - **Vista** (no collision, never reached): `mods/core/level/<planet>/vista/` plus `vista.json`, models the
@@ -248,8 +247,9 @@ coordinates, craters, river, and `target_rect` / `spawn_rect` (x, z in metres), 
 
 The terrain is cut into 20 m chunks, each one trimesh (`ConcavePolygonShape3D`, not a `HeightMapShape3D`: Jolt
 wants square height maps and the diagonal of its triangles is not ours), built from the final height field.
-Props are `StaticBody3D` boxes on layer 1. `Level.heights` (0.5 m cells) holds, per cell, the terrain at the cell
-centre read on the same triangles, and the top of any prop over it; outside the generated square `height_at`
+Props are `StaticBody3D`s on layer 1: the mesh of the piece's model as it is seen, to its very top (`PieceSolid`;
+`*_decor` nodes are not solid), or its `boxes` when it has no model. `Level.heights` (0.5 m cells) holds, per cell, the terrain at the cell
+centre read on the same triangles, and the top of any prop over it (of the mesh, within the boxes: enemies pass under what is higher); outside the generated square `height_at`
 reads as a wall. An invisible wall closes the generated square. Water is visual only (the hero wades);
 `Level.is_water` keeps chests and enemy spawns out of it.
 

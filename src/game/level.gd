@@ -99,6 +99,7 @@ func build(run_seed: int, with_visuals: bool, info: Dictionary = {}) -> void:
 	spawn_rect = layout.spawn_rect
 	_build_collision()
 	_build_height_map()
+	_build_props(pieces)
 	if _visuals:
 		_run_seed = run_seed
 		air = LevelAtmosphere.complete(planet.atmosphere if planet else {})
@@ -164,6 +165,8 @@ func high_points() -> Array[Vector3]:
 		var top := Vector3(box[0], box[1] + box[4] * 0.5, box[2])
 		if box[3] < HIGH_SIZE or box[5] < HIGH_SIZE or absf(top.x) > map_half or absf(top.z) > map_half:
 			continue
+		# The box is only an outline: the stone itself may be lower there.
+		top.y = minf(top.y, height_at(top.x, top.z))
 		if top.y - layout.terrain_at(top.x, top.z) < HIGH_MIN or layout.is_water(top.x, top.z, 1.0) \
 				or target_rect.grow(3.0).has_point(Vector2(top.x, top.z)):
 			continue
@@ -279,7 +282,7 @@ func _chest_spot_ok(p: Vector3) -> bool:
 
 # --- Collision and height map -------------------------------------------------
 
-## The terrain as trimesh chunks, the box props, and the invisible wall round the generated square.
+## The terrain as trimesh chunks, and the invisible wall round the generated square.
 func _build_collision() -> void:
 	var side := outer_half * 2.0
 	var wall_mid := (WALL_BODY_HEIGHT - WALL_DEPTH) * 0.5
@@ -292,8 +295,50 @@ func _build_collision() -> void:
 	for cz in range(0, quads, CHUNK):
 		for cx in range(0, quads, CHUNK):
 			add_child(_terrain_body(cx, cz, mini(CHUNK, quads - cx), mini(CHUNK, quads - cz), n))
-	for b: Array in layout.boxes:
-		_static_box(Vector3(b[0], b[1], b[2]), Vector3(b[3], b[4], b[5]))
+
+
+## What stands on the pieces, into the collision and onto the height map: the model of the piece as it is seen
+## (PieceSolid), or its boxes when it has none.
+func _build_props(pieces: Array[LevelPieceDef]) -> void:
+	var by_id: Dictionary = {}
+	for p in pieces:
+		by_id[p.id] = p
+	for pl: Dictionary in layout.placements:
+		if pl.kind != "piece" or not pl.props or not by_id.has(pl.id):
+			continue
+		var piece: LevelPieceDef = by_id[pl.id]
+		if piece.boxes.is_empty():
+			continue
+		var at: Vector3 = pl.center + Vector3(0.0, pl.lift, 0.0)
+		var solid := PieceSolid.of(piece, _scene_of(piece))
+		if solid:
+			_static_model(solid, Transform3D(Basis(Vector3.UP, int(pl.rot) * LevelPieceDef.QUARTER), at))
+			continue
+		for b: Array in piece.rotated_boxes(pl.rot):
+			var middle := at + Vector3(b[0], b[1], b[2])
+			var size := Vector3(b[3], b[4], b[5])
+			_static_box(middle, size)
+			_rasterize(middle, size)
+
+
+func _static_model(solid: PieceSolid, place: Transform3D) -> void:
+	var body := StaticBody3D.new()
+	body.transform = place
+	body.collision_layer = 1
+	body.collision_mask = 0
+	var cs := CollisionShape3D.new()
+	cs.shape = solid.shape
+	body.add_child(cs)
+	add_child(body)
+	for j in solid.rows:
+		for i in solid.columns:
+			var top := solid.tops[j * solid.columns + i]
+			if top == PieceSolid.NO_TOP:
+				continue
+			var middle := solid.cell_middle(i, j)
+			var p := place * Vector3(middle.x, top, middle.y)
+			var k := floori((p.z + outer_half) / HCELL) * _hsize + floori((p.x + outer_half) / HCELL)
+			heights[k] = maxf(heights[k], p.y)
 
 
 ## A chunk of terrain (w x d metre squares from sample (gx0, gz0)) as a trimesh. The body sits at the chunk's
@@ -345,7 +390,7 @@ func _static_box(center: Vector3, size: Vector3) -> StaticBody3D:
 	return body
 
 
-## The enemies' height map: the terrain read exactly as the collision triangles, then the props on top.
+## The enemies' height map: the terrain read exactly as the collision triangles (_build_props adds the props).
 func _build_height_map() -> void:
 	_hsize = int(outer_half * 2.0 / HCELL)
 	heights.resize(_hsize * _hsize)
@@ -365,8 +410,6 @@ func _build_height_map() -> void:
 				var row := (j * per + dz) * _hsize + i * per
 				for dx in per:
 					heights[row + dx] = LevelGenerator.triangle_height(h00, h10, h01, h11, (dx + 0.5) / per, fz)
-	for b: Array in layout.boxes:
-		_rasterize(Vector3(b[0], b[1], b[2]), Vector3(b[3], b[4], b[5]))
 
 
 ## Writes the box top into every height cell whose centre lies inside the box footprint (where it is higher).

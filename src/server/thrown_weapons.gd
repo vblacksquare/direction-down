@@ -87,6 +87,12 @@ static func wall(space: PhysicsDirectSpaceState3D, from: Vector3, to: Vector3) -
 	return null if hit.is_empty() else hit.position
 
 
+## Under the ground or out of the world. Not the height map: it is solid right down from the top of an arch, and
+## a weapon thrown under one flies on.
+static func _buried(level: Level, p: Vector3) -> bool:
+	return absf(p.x) > level.outer_half or absf(p.z) > level.outer_half or p.y < level.layout.terrain_at(p.x, p.z)
+
+
 static func _wall_hit(space: PhysicsDirectSpaceState3D, from: Vector3, to: Vector3) -> Dictionary:
 	return space.intersect_ray(PhysicsRayQueryParameters3D.create(from, to, 1))
 
@@ -207,7 +213,7 @@ func _move(p: Player, f: Flight, dt: float) -> void:
 	if not wall_hit.is_empty():
 		f.pos = wall_hit.position
 		normal = wall_hit.normal
-	elif ProjectileMotion.blocked(world.level, f.pos):
+	elif _buried(world.level, f.pos):
 		normal = ProjectileMotion.surface_normal(world.level, from, f.pos)
 	else:
 		stopped = false

@@ -419,6 +419,31 @@ func _check_enemy_backs() -> void:
 		_steps(1, FORWARD)
 		landed = landed or (_state["grounded"] and is_equal_approx(_body.position.y, top))
 	_check("jumping, he gets onto them", landed, true, 0.0)
+
+	# A golem is higher than a jump: he pulls himself up the rest, from any distance he can jump from.
+	var golem: EnemyDef = Content.enemies["golem"]
+	_backs = BackField.new()
+	_backs.add(Vector3(10.0, 0.0, 0.0), golem.radius, golem.height)
+	for from: float in [1.6, 2.0, 2.5]:
+		_reset(Vector3(10.0, 0.0, from), base)
+		_steps(1, FORWARD, NetConst.BTN_JUMP)
+		var on_golem := false
+		var fastest := 0.0
+		for i in 60:
+			var y := _body.position.y
+			# Once up there he stops.
+			_steps(1, Vector2.ZERO if on_golem else FORWARD)
+			fastest = maxf(fastest, _body.position.y - y)
+			on_golem = on_golem or (_state["grounded"] and is_equal_approx(_body.position.y, golem.height))
+		_check("a jump from %.1f m gets him onto a golem" % from, on_golem, true, 0.0)
+		_check("... smoothly (highest step, m)", fastest < 0.31, true, 0.0)
+		_check("... and he stays there", _body.position.y, golem.height, 0.001)
+	_reset(Vector3(10.0, 0.0, 2.0), base)
+	highest = 0.0
+	for i in 60:
+		_steps(1, FORWARD)
+		highest = maxf(highest, _body.position.y)
+	_check("walking, he is not lifted onto a golem", highest, 0.0, 0.01)
 	_backs = null
 
 
