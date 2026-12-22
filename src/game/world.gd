@@ -56,6 +56,10 @@ var run_over := false
 ## Server: what players did this run, and who wants the next one.
 var stats: RunStats
 var restart_vote := RestartVote.new()
+## Server: players who watch instead of playing.
+var spectators: Spectators
+## Client: whom the local player watches while not alive.
+var spectator: Spectator
 ## The end of the run as sent to clients (RunStats.summary), while run_over.
 var run_summary: Dictionary = {}
 ## Client: the player chose to leave on the end screen.
@@ -145,6 +149,7 @@ func setup_server(p_seed: int) -> void:
 	director = Director.new(self)
 	replicator = EnemyReplicator.new(self)
 	boss_fight = BossFight.new(self)
+	spectators = Spectators.new(self)
 	_spawn_chests()
 	Net.peer_left.connect(_on_peer_left)
 
@@ -165,6 +170,8 @@ func setup_client(info: Dictionary, p_bot: bool) -> void:
 		add_child(projectile_view)
 		projectile_view.setup(level)
 	net_sim = NetSim.new()
+	spectator = Spectator.new(self)
+	spectator.target_changed.connect(func(id: int) -> void: _c_watch.rpc_id(1, id))
 	boss_view = BossView.new()
 	boss_view.name = "Boss"
 	add_child(boss_view)
@@ -188,6 +195,7 @@ func _physics_process(delta: float) -> void:
 			_bot_pause(delta)
 		if local_player:
 			local_player.client_tick(delta)
+			spectator.update()
 
 
 # === Server ================================================================
@@ -282,9 +290,9 @@ func _end_run_if_nobody_alive() -> void:
 		_end_run(false)
 
 
-## Grows with time; more players make it grow faster. Mods may change it ("difficulty.compute").
+## Grows with time; more living players make it grow faster. Mods may change it ("difficulty.compute").
 func _compute_difficulty() -> float:
-	var n := maxi(players.size(), 1)
+	var n := maxi(alive_player_count(), 1)
 	var ctx := {"world": self, "time": run_time, "players": n,
 		"value": 1.0 + run_time / 60.0 * 0.15 * (1.0 + 0.3 * (n - 1))}
 	Hooks.emit("difficulty.compute", ctx)
@@ -317,7 +325,7 @@ func _broadcast_snapshot() -> void:
 		# Split so that no packet exceeds the MTU: a fragmented one is lost whole.
 		for i in range(0, pl.size(), PLAYERS_PER_PACKET):
 			_s_snapshot.rpc_id(peer, tick, run_time, difficulty, pl.slice(i, i + PLAYERS_PER_PACKET))
-		for packet in replicator.packets_for(peer, players[peer], tick):
+		for packet in replicator.packets_for(peer, spectators.viewpoint(players[peer]), tick):
 			_s_enemies.rpc_id(peer, tick, packet)
 			bytes += packet.size()
 		for i in range(0, events.size(), EVENTS_PER_PACKET):
@@ -628,6 +636,8 @@ func on_killed(attacker: Dictionary, target: Dictionary, ctx: Dictionary) -> voi
 		Hooks.emit("player.died", {"world": self, "player": target, "attacker": attacker})
 		if alive_player_count() == 0:
 			_end_run(false)
+		if not p.alive and not run_over:
+			spectators.started(p, "died")
 
 
 ## Brings a dead player back into the running match: next to `by` if that is a player, otherwise at a
@@ -640,6 +650,7 @@ func revive_player(target: Dictionary, by: Dictionary = {"kind": "none"}, health
 	if p == null or p.alive:
 		return false
 	p.alive = true
+	p.waiting = false
 	p.reset_status()
 	# reset_status() forgot the abilities: this gives back the ones the items grant.
 	p.recompute_stats()
@@ -825,10 +836,12 @@ func _reset_run() -> void:
 		p.reset_status()
 		set_character(p, p.character)
 		p.alive = true
+		p.waiting = false
 		p.gold = 0.0
 		p.hp = p.stats["max_health"]
 		p.mana = p.stats["max_mana"]
 		p.teleport(level.player_spawn_point(rng))
+	spectators.reset()
 	for rp in ready_peers:
 		if not _reachable(rp):
 			continue
@@ -857,15 +870,7 @@ func _c_ready(character: String) -> void:
 	_s_chests.rpc_id(peer, _chest_list())
 	boss_fight.send_to(peer)
 	ready_peers[peer] = true
-	var np := _create_player(peer, pname, false, level.player_spawn_point(rng))
-	set_character(np, character)
-	np.hp = np.stats["max_health"]
-	np.mana = np.stats["max_mana"]
-	if saved_players.has(pname):
-		np.restore_state(saved_players[pname])
-		saved_players.erase(pname)
-		print("[server] restored %s: hp=%.0f mana=%.0f gold=%.0f items=%s at %s" % [
-			pname, np.hp, np.mana, np.gold, np.items, np.position])
+	var np := _join_player(peer, pname, character)
 	for rp in ready_peers:
 		if _reachable(rp):
 			_s_spawn_player.rpc_id(rp, np.peer_id, np.player_name, np.items, np.position, np.yaw, np.pitch)
@@ -884,6 +889,32 @@ func _c_ready(character: String) -> void:
 		_send_pause([peer])
 	else:
 		_end_run_if_nobody_alive()
+
+
+## The player of a peer that enters: new, or with what it left behind in this run. A new one who comes
+## late watches (Spectators).
+func _join_player(peer: int, pname: String, character: String) -> Player:
+	var np := _create_player(peer, pname, false, level.player_spawn_point(rng))
+	set_character(np, character)
+	np.hp = np.stats["max_health"]
+	np.mana = np.stats["max_mana"]
+	var returning := saved_players.has(pname)
+	if returning:
+		np.restore_state(saved_players[pname])
+		saved_players.erase(pname)
+		print("[server] restored %s: hp=%.0f mana=%.0f gold=%.0f items=%s at %s" % [
+			pname, np.hp, np.mana, np.gold, np.items, np.position])
+	spectators.entered(np, returning)
+	return np
+
+
+@rpc("any_peer", "reliable")
+func _c_watch(target: int) -> void:
+	if not is_server:
+		return
+	var p: Player = players.get(multiplayer.get_remote_sender_id())
+	if p:
+		spectators.watch(p, target)
 
 
 @rpc("any_peer", "reliable")
@@ -1211,7 +1242,13 @@ func _process(delta: float) -> void:
 		resume_in = maxf(resume_in - delta, 0.01)
 	# The fog thickens as the local player gets further past the border of the map.
 	if not is_server and local_player:
-		level.update_local(local_player.position, delta)
+		level.update_local(view_player().position, delta)
+
+
+## Client: the player the camera is with: the watched one while spectating, else the local one.
+func view_player() -> Player:
+	var watched := spectator.target() if spectator else null
+	return watched if watched else local_player
 
 
 ## Test bot: pauses at --bot-pause-at seconds and unpauses anything that lasts 3 s.

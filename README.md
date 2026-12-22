@@ -40,6 +40,7 @@ Network testing (client): `--sim-lag=MS` adds that much round-trip time and `--s
 packets, both only for unreliable traffic (snapshots and input; reliable messages are not affected).
 `--enemy-budget=BYTES` (server, default 900) sets how much enemy data each client gets per snapshot.
 `--bot-pause-at=SEC` makes a test bot pause the match; bots unpause any pause after 3 s.
+`--late-join-grace=SEC` (server, default 60) is how far into a run a new player still spawns alive.
 `--restart-timeout=SEC` (server, default 60) is how long the end screen waits for the players;
 `--test-end-run=SEC` ends every run at that run time (`SEC:won` as a victory). Test bots ask for the next
 run at once.
@@ -84,6 +85,20 @@ flash, camera shake (when hurt and from the player's own heavy blows) and effect
 `user://settings.cfg`, a readable ConfigFile with a `version` for migrations. An ability keeps the key it got the
 first time it was met.
 
+## Spectating
+
+A dead player watches the living ones until a revival or the next run: a third-person camera behind a
+teammate, the mouse turns it, LMB / RMB switch to another; the HUD shows who is watched and their health.
+Movement, abilities and interaction do nothing meanwhile. The team list and the tags over teammates' heads
+show health, "dead" or "watching".
+
+Someone new who joins more than 60 s into a run (`--late-join-grace=SEC` on the server) watches too, with no
+body, until a revival or the next run; earlier joiners spawn alive, and so does the first player of a run on a
+server that has been waiting. A player who comes back under the same name gets their state back, alive or not.
+
+Spectators are no targets and do not count for the director, difficulty, boss health, gold sharing or the
+"everyone is dead" check. Each one receives enemies as seen from the player it watches.
+
 ## The end of a run
 
 A run ends when the last living player dies (or is won). Everyone gets the end screen: the result
@@ -110,7 +125,7 @@ the same run gets their items, gold, health, mana and position back. The server 
 | --- | --- |
 | `src/autoload/` | `Net` (args, ENet, handshake), `Hooks` (event bus), `Content` (registry), `Mods` (loader), `Sfx` and `Music` (client audio) |
 | `src/shared/` | Code used by server and client: stat calculation, player movement, mod API, content definitions |
-| `src/server/` | Server-only: `BossFight` (the finale), `EnemyAttacks` (telegraphed attacks), `EnemyWorld` (enemies in packed arrays), `ProjectileWorld` (enemy and item shots), `Director` (spawns), `Combat` (damage pipeline), `Effects` (status effects), `RunStats` and `RestartVote` (end of a run) |
+| `src/server/` | Server-only: `BossFight` (the finale), `EnemyAttacks` (telegraphed attacks), `Spectators` (who watches instead of playing), `EnemyWorld` (enemies in packed arrays), `ProjectileWorld` (enemy and item shots), `Director` (spawns), `Combat` (damage pipeline), `Effects` (status effects), `RunStats` and `RestartVote` (end of a run) |
 | `src/game/` | `World` (one match, carries the RPCs), `Player`, `Level` |
 | `src/client/` | Menu, HUD, enemy rendering (MultiMesh), effects, input bindings |
 | `mods/core/` | The base game, registered as a built-in mod |

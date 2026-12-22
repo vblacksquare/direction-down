@@ -558,6 +558,10 @@ health_fraction)` brings the player `target` back with that share of its health 
 is over, and emits `player.revived`. The run ends when the last living player dies, after the `player.died`
 handlers, so one of them can still revive.
 
+`player.spectating` tells when a player starts to watch. Someone who joins a run late spectates the same way
+(no body, `Player.waiting` is true) and `revive_player` brings them in too. Spectators are not counted as
+players by `difficulty.compute`, the director or boss health.
+
 <!-- hooks:begin -->
 | Event | Context |
 | --- | --- |
@@ -567,6 +571,7 @@ handlers, so one of them can still revive.
 | `enemy.killed` | `world, attacker, enemy, def_id, tags, position` |
 | `player.died` | `world, player, attacker` |
 | `player.revived` | `world, player, by` (the reviver, may be `none`) |
+| `player.spectating` | `world, player, reason` ("died", "joined": too late into the run, "rejoined": came back dead): the player starts to watch; not emitted when the death ends the run |
 | `item.picked` | `world, player, item, count` |
 | `ability.used` | `world, caster, ability` (id), `stacks`; after its `use`, aim: `world.ref_aim(caster)` |
 | `stats.compute` | `stats` (mutable), `base`, `items` |

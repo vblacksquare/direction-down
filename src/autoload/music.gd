@@ -177,7 +177,7 @@ func reset() -> void:
 
 
 func _near_enemies() -> int:
-	var player: Node3D = _world.local_player
+	var player: Node3D = _world.view_player()
 	if player == null or _world.enemy_view == null:
 		return 0
 	var at := player.global_position
