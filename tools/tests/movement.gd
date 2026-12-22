@@ -16,6 +16,8 @@ var _stats: Dictionary
 var _seq := 0
 var _frames := 0
 var _failed := 0
+## Enemies' backs the steps run with (null: none).
+var _backs: BackField = null
 
 
 func _ready() -> void:
@@ -72,6 +74,7 @@ func _run() -> void:
 	_reset(Vector3.ZERO, StatBlock.compute({"jump_height": 0.0}, {"jump_implant": 2}))
 	_check("jump_height 0 takes jumping away", _jump_apex(), 0.0, 0.01)
 
+	_check_enemy_backs()
 	_check_air_jumps()
 	_check_coyote_time()
 	_check_jump_buffer()
@@ -183,6 +186,48 @@ func _check_replay() -> void:
 
 # --- Helpers -------------------------------------------------------------------
 
+## A row of spiders standing close one behind the other, as a crowd does: the hero lands on their backs,
+## runs over them without falling through the gaps and drops off the end; walking he passes under them,
+## jumping he gets on.
+func _check_enemy_backs() -> void:
+	var base := StatBlock.compute({}, {})
+	var spider: EnemyDef = Content.enemies["spider"]
+	_backs = BackField.new()
+	for k in 8:
+		_backs.add(Vector3(10.0, 0.0, -k * 1.1), spider.radius, spider.height)
+	var top := spider.height
+
+	_reset(Vector3(10.0, 3.0, -1.0), base)
+	_steps(60, Vector2.ZERO)
+	_check("the hero lands on a spider's back", _body.position.y, top, 0.001)
+	_check("... and stands on it", _state["grounded"], true, 0.0)
+
+	var lowest := INF
+	for i in 80:
+		_steps(1, FORWARD)
+		lowest = minf(lowest, _body.position.y)
+	_check("he runs over the crowd's backs without falling through", lowest, top, 0.001)
+	_steps(60, FORWARD)
+	_check("... and drops off its end", _body.position.y, 0.0, 0.01)
+
+	_reset(Vector3(10.0, 0.0, 2.0), base)
+	var highest := 0.0
+	for i in 60:
+		_steps(1, FORWARD)
+		highest = maxf(highest, _body.position.y)
+	_check("walking, he goes under the backs, not onto them", highest, 0.0, 0.01)
+
+	_reset(Vector3(10.0, 0.0, 2.0), base)
+	_steps(10, FORWARD)
+	_steps(1, FORWARD, NetConst.BTN_JUMP)
+	var landed := false
+	for i in 60:
+		_steps(1, FORWARD)
+		landed = landed or (_state["grounded"] and is_equal_approx(_body.position.y, top))
+	_check("jumping, he gets onto them", landed, true, 0.0)
+	_backs = null
+
+
 func _reset(pos: Vector3, stats: Dictionary) -> void:
 	_body.position = pos
 	_body.velocity = Vector3.ZERO
@@ -194,7 +239,8 @@ func _reset(pos: Vector3, stats: Dictionary) -> void:
 func _steps(n: int, move: Vector2, buttons: int = 0) -> void:
 	for i in n:
 		_seq += 1
-		PlayerMotor.step(_body, [_seq, move.x, move.y, 0.0, 0.0, buttons, []], _stats, _state, DT)
+		PlayerMotor.step(_body, [_seq, move.x, move.y, 0.0, 0.0, buttons, []], _stats, _state, DT,
+			(func() -> BackField: return _backs) if _backs else Callable())
 
 
 ## Highest point of the feet after one jump press from the ground, relative to the start.

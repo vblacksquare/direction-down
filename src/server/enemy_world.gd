@@ -129,6 +129,9 @@ var _strike_offset := PackedVector3Array()
 ## than BODY_STEP above its feet) and the enemy in its way it could climb or leap onto; -1 for none.
 var _foot := -1
 var _block := -1
+## Backs as a floor for players, rebuilt at most once a step, when first asked for (backs()).
+var _backs := BackField.new()
+var _backs_step := -1
 
 
 func _init(p_world: World) -> void:
@@ -871,6 +874,20 @@ func encode_effects() -> PackedByteArray:
 		b[o + 3] = best
 		o += 4
 	return b
+
+
+## Enemies' backs as one floor for players to stand on (BackField), built once a step when first asked for:
+## nothing is spent on it while no player is off the ground.
+func backs() -> BackField:
+	if _backs_step != _step_count:
+		_backs_step = _step_count
+		_backs.clear()
+		for i in size:
+			if alive[i] == 1:
+				var def := defs[etype[i]]
+				if def.fly_height <= 0.0:
+					_backs.add(pos[i], def.radius, def.height)
+	return _backs
 
 
 func center_of(i: int) -> Vector3:

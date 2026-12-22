@@ -245,7 +245,7 @@ func _apply_frame(frame: Array, delta: float) -> void:
 func _simulate(frame: Array, delta: float) -> Array[String]:
 	Abilities.recharge(ability_state, delta, _attack_speed())
 	var used := Abilities.activate(self, frame)
-	PlayerMotor.step(self, frame, stats, motor, delta)
+	PlayerMotor.step(self, frame, stats, motor, delta, world.enemy_backs)
 	mana = minf(mana + float(stats["mana_regen"]) * delta, stats["max_mana"])
 	return used
 
