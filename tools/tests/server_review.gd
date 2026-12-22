@@ -30,6 +30,7 @@ func _physics_process(_delta: float) -> void:
 
 func _run() -> void:
 	_check_bad_input()
+	_check_dead_input()
 	print("[test] server_review: %s" % ("ok" if _failed == 0 else "%d failed" % _failed))
 	get_tree().quit(1 if _failed > 0 else 0)
 
@@ -59,6 +60,33 @@ func _check_bad_input() -> void:
 	_check("a huge packet costs no time", Time.get_ticks_msec() - started < 100, true)
 	_check("... and leaves a full queue of its newest frames",
 		[p.input_queue.size(), p.last_received_seq], [Player.MAX_INPUT_QUEUE, 100099])
+
+
+## A dead player's client goes on sending empty frames. The server takes them, so that the movement held at
+## the moment of death is not what it goes on with when the player is back.
+func _check_dead_input() -> void:
+	_fresh_run()
+	var p := _join(1, "A")
+	_join(2, "B")
+	var client := Player.new()
+	client.setup(_world, 1, "A", true, false)
+	_world.add_child(client)
+	p.receive_input([[1, 0.0, -1.0, 0.0, 0.0, NetConst.BTN_SPRINT, [], 0]])
+	_tick(1)
+	Combat.deal(_world, {"kind": "none"}, {"kind": "player", "id": 1}, 100000.0, "pure", 0.0)
+	client.alive = false
+	client.seq = 1
+	for i in 30:
+		p.receive_input([client._sample_input(DT)])
+		_tick(1)
+	_check("a dead player's frames are taken", [p.input_queue.size(), p.last_processed_seq], [0, client.seq])
+	_world._end_run(false)
+	_world._reset_run()
+	var at := p.position
+	_tick(30)
+	_check("in the next run it stands until its player moves",
+		Vector2(p.position.x - at.x, p.position.z - at.z).length() < 0.05, true)
+	client.queue_free()
 
 
 # --- Helpers -------------------------------------------------------------------

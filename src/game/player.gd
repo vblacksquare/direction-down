@@ -520,7 +520,7 @@ func _predict(frame: Array, delta: float) -> Array[String]:
 func _sample_input(delta: float) -> Array:
 	seq += 1
 	if not alive:
-		return [seq, 0.0, 0.0, yaw, pitch, 0, []]
+		return [seq, 0.0, 0.0, yaw, pitch, 0, [], 0]
 	if world.is_bot or world.autoplay:
 		return _bot_input(delta)
 	var mv := Vector2.ZERO
