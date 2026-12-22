@@ -1,0 +1,151 @@
+class_name StableApi
+## What mods may rely on besides ModApi, the hooks and the definitions: the members of the game's own classes that keep
+## their names, arguments and meaning as long as the first number of ModRequirements.API_VERSION stays. A new entry raises
+## the second number; taking one away or changing it raises the first. Everything not listed may change in any update.
+##
+## After editing run tools/gen_api_docs.gd: it writes the tables of docs/stable-api.md, which the test stable_api compares
+## with the code.
+
+## Class -> [script, how a mod gets at it, {member: what it is}].
+const LIST := {
+	"World": ["res://src/game/world.gd", "`ctx.world` of nearly every hook", {
+		"is_server": "Whether this is the server's world",
+		"rng": "The server's random numbers",
+		"run_seed": "Seed of the match",
+		"run_time": "Seconds of the run, without pauses",
+		"run_over": "The run has ended, its result is on screen",
+		"paused": "The match stands still",
+		"difficulty": "Grows from 1 (`difficulty.compute`)",
+		"friendly_fire": "Players hurt each other",
+		"counters": "Totals of the run, by name",
+		"players": "Peer id -> Player, on clients too",
+		"local_player": "Client: this computer's Player, or null",
+		"level": "The Level; another node after a change of level",
+		"enemies": "Server: EnemyWorld",
+		"projectiles": "Server: ProjectileWorld",
+		"thrown": "Server: ThrownWeapons",
+		"objects": "MapObjects",
+		"pickups": "Pickups",
+		"boss_fight": "Server: BossFight",
+		"stages": "Server: Stages",
+		"hud": "Client: the HUD, or null",
+		"after": "Server: calls `fn` later in match time",
+		"push_event": "Server: an effect for every client; may be lost",
+		"finish_run": "Server: ends the run",
+		"change_level": "Server: goes on to another level",
+		"revive_player": "Server: brings a dead player back",
+		"give_item": "Server: gives a player an item",
+		"set_character": "Server: makes a player another character, with its starting items only",
+		"alive_player_count": "Players alive",
+		"run_player_count": "Players taking part in the run, the dead too",
+		"pick_enemy_spawn_point": "Server: a place out of the players' sight, or null",
+		"encode_ref": "A body reference as one number, for an event",
+		"decode_ref": "... and back",
+		"ref_alive": "Of a body reference: whether it lives",
+		"ref_stats": "... its stats",
+		"ref_stacks": "... how many of an item it has",
+		"ref_pos": "... where its middle is",
+		"ref_aim": "... from where and in what direction it aims",
+		"ref_heal": "... heals it",
+		"restore_mana": "... gives it mana",
+		"aim_ray": "The first thing along a ray, level or enemy",
+		"shot_ray": "The first thing a caster's shot hits",
+		"melee_targets": "Enemies in front of a player; also breaks objects there",
+		"melee_bodies": "The same as body references, players too with friendly fire",
+		"view_player": "Client: the player the camera follows",
+		"fx_shot": "Client: a shot from the crosshair",
+		"fx_bolt": "Client: the ghost hand's bolt",
+		"fx_melee": "Client: a blow and what it hits",
+		"fx_throw": "Client: throws a projectile's model",
+	}],
+	"Player": ["res://src/game/player.gd", "`world.players[id]`", {
+		"peer_id": "Its id in `world.players`", "player_name": "", "character": "CharacterDef id",
+		"alive": "", "hp": "", "mana": "", "gold": "",
+		"items": "Item id -> count; change it with `world.give_item`",
+		"stats": "Stat id -> value, computed",
+		"motor": "State of the movement, see Movement",
+		"ability_state": "Ability id -> its charges and cooldown",
+		"yaw": "Where it looks, radians", "pitch": "",
+		"stance": "`\"fly\"`: the model flies instead of falling",
+		"visual": "Client: the node of the model, or null",
+		"recompute_stats": "Computes the stats anew (`stats.compute`)",
+		"attack_speed": "Attacks per second relative to normal",
+		"teleport": "Server: puts it elsewhere, without a glide",
+		"play_attack": "Client: animations of the hero", "play_swing": "", "play_throw": "", "play_cast": "",
+		"hand_position": "Client: where its hand is", "kick_camera": "Client: jolts the owner's camera",
+	}],
+	"EnemyWorld": ["res://src/server/enemy_world.gd", "`world.enemies`; an enemy is a slot, an index of the arrays", {
+		"size": "Slots in use, the free ones between them too", "alive_count": "",
+		"alive": "1: the slot holds a living enemy",
+		"gen": "Changes when a slot is taken again: keep it with the slot",
+		"etype": "Index in `defs`", "defs": "EnemyDef by type",
+		"pos": "", "vel": "", "yaw": "", "hp": "", "max_hp": "", "items": "Item id -> count", "stats": "",
+		"spawn": "Places one; returns its slot, -1 if there is no such enemy",
+		"kill": "Removes one: no reward and no `enemy.killed`", "add_items": "", "elite_of": "Its EliteDef, or null",
+		"center_of": "The middle of its body", "knock": "Shoves it, m/s",
+		"nearest": "Slots round a point, nearest first",
+	}],
+	"Level": ["res://src/game/level.gd", "`world.level`, on server and clients", {
+		"rules": "What it was built by", "layout": "LevelGenerator.Layout",
+		"map_half": "Half the side of the playable map, metres", "outer_half": "... and of the whole world",
+		"spawn_rect": "Where players appear (x, z)", "target_rect": "The boss's site (x, z)",
+		"target_center": "", "height_at": "The top of the ground and of what stands on it",
+		"is_water": "", "ground_point": "A dry free spot", "chest_point": "... or, for a share of the calls, up on something",
+		"high_points": "Tops that can be reached by jumping", "player_spawn_point": "",
+		"clamp_inside": "", "distance_outside": "Metres past the border",
+	}],
+	"MapObjects": ["res://src/game/map_objects.gd", "`world.objects`", {
+		"list": "Id -> {id, pos, kind, used}", "add": "Server: places one; before the players arrive, or in `level.changed`",
+		"nearest": "The nearest unused one, or {}", "cost_of": "", "strike_ray": "Server: a player's hit breaks what is on the line",
+	}],
+	"Pickups": ["res://src/game/pickups.gd", "`world.pickups`", {
+		"list": "Id -> {id, item, pos}", "nearest": "", "launch": "Server: throws an item out of something for `opener`",
+	}],
+	"ProjectileWorld": ["res://src/server/projectile_world.gd", "`world.projectiles`", {
+		"spawn": "Fires one", "explode": "Damage to all in a radius",
+	}],
+	"ThrownWeapons": ["res://src/server/thrown_weapons.gd", "`world.thrown`", {
+		"launch": "Throws a weapon that has to be fetched back", "out": "Whether something of a player's is out there",
+	}],
+	"BossFight": ["res://src/server/boss_fight.gd", "`world.boss_fight`", {
+		"stage": "`idle`, `arriving`, `fight` or `dead`", "point": "Where the boss arrives", "activate": "Calls the boss",
+		"is_boss": "Whether a slot is the boss",
+	}],
+	"Stages": ["res://src/server/stages.gd", "`world.stages`", {
+		"info": "The level being played: `seed`, `stage`, `planet`, `data`, `mode`",
+	}],
+	"Combat": ["res://src/server/combat.gd", "static, on the server", {
+		"deal": "Damage with everything that belongs to it", "roll": "Whether a chance comes true, with the body's luck",
+	}],
+	"Effects": ["res://src/server/effects.gd", "static, on the server", {"apply": "", "stacks": ""}],
+	"Barriers": ["res://src/server/barriers.gd", "static, on the server", {"add": "", "amount": ""}],
+	"PlayerMotor": ["res://src/shared/player_motor.gd", "static, on both sides", {
+		"tuned": "One of `TUNING` for these stats", "burst": "A dash", "limit_speed": "Holds the speed down for a time",
+		"next_blow": "The next blow of a combo", "carried": "Whether speed of a slide or jump carries the body",
+		"move_direction": "Where the keys of a frame lead", "aim_origin": "The eye of the crosshair", "aim_dir": "Its direction",
+	}],
+}
+
+
+## The declaration of `member` in `source`, on one line: "func after(seconds: float, fn: Callable) -> void"; "" if there
+## is none. A variable is given without its value.
+static func declaration(source: String, member: String) -> String:
+	var re := RegEx.create_from_string("(?m)^((?:static )?func %s\\([^#]*?)\\s*:[ \\t]*(?:#.*)?$" % member)
+	var m := re.search(source)
+	if m:
+		return RegEx.create_from_string("\\s+").sub(m.get_string(1), " ", true)
+	m = RegEx.create_from_string("(?m)^var (%s)(?:\\s*:\\s*([A-Za-z][\\w\\[\\]]*))?(?:\\s*:?=\\s*([^#\\n]*))?" % member).search(source)
+	if m == null:
+		return ""
+	return "var %s%s" % [member, ": " + m.get_string(2) if m.get_string(2) != "" else ""]
+
+
+## The tables of docs/stable-api.md.
+static func tables() -> String:
+	var out := ""
+	for type: String in LIST:
+		var source := FileAccess.get_file_as_string(LIST[type][0])
+		out += "\n### %s\n\n%s.\n\n| Member | |\n| --- | --- |\n" % [type, LIST[type][1].substr(0, 1).to_upper() + LIST[type][1].substr(1)]
+		for member: String in LIST[type][2]:
+			out += "| `%s` | %s |\n" % [declaration(source, member).replace("|", "\\|"), LIST[type][2][member]]
+	return out
