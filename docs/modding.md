@@ -755,7 +755,7 @@ api.ability({"id": "axe_throw", "bind": "mouse_left", "reach": 20.0, "swing": tr
 
 | Class | How it plays | Its keys |
 | --- | --- | --- |
-| `throwing` | A magazine of things to throw. After a throw the next one is taken in hand. They go through what they kill, stick in the first body that lives or in the level, and the reload brings them all back | `projectile` (how fast it flies is its `speed`), `magazine`, `draw_time` (taking the next one), `throw_time` (click to release), `reload_time` (all of them) |
+| `throwing` | A magazine of things to throw. After a throw the next one is taken out of the bundle at the waist. They go through what they kill, stick in the first body that lives or in the level, and the reload brings them all back into the bundle | `projectile` (how fast it flies is its `speed`), `magazine`, `draw_time` (taking the next one), `throw_time` (click to release), `reload_time` (all of them) |
 | `shotgun` | A cone of pellets; those that meet one body are one hit. Shells go in one by one and a shot breaks the reload off | `pellets` (each deals `damage`), `spread` (half angle, degrees), `reach`, `recoil` (m/s, felt in the air), `magazine`, `interval`, `reload_time` (per shell), `reload_single` |
 | `bow` | Drawn while held, shoots when let go. Crouching, a stun or a pause lets it down | `projectile`, `charge_time`, `min_power` (share of damage and speed of the weakest shot), `pierce` (bodies a full draw goes through), `charge_move` (share of the walking speed while drawn), `interval` |
 | `beam` | Pulses while held, stronger the longer it stays on one body; overheats and then has to cool down fully | `reach`, `interval` (between pulses), `ramp_time`, `ramp_damage` (how many times the first pulse), `heat_time`, `cool_time`, `loop_sound` |
@@ -774,6 +774,11 @@ the bow: its arrow is a projectile, use `projectile.hit`).
   `WeaponFx.play(player, def)` for the rest.
 - `p.play_throw()` throws the hero's polearm in one of five ways at random (`ThrowLayer.THROWS`; `p.play_cast()` has
   five too, `CastLayer.CASTS`).
+- Every character with a `throwing` weapon looks the same around it, with nothing to set up: what is in store hangs in
+  a roped bundle at the left side of the waist (`WeaponBundle`, at most 5 are drawn), `draw_time` is the hand taking the
+  next one out of it (`ThrowLayer.draw`), and in a reload a ghost hand comes out of nothing above the shoulders for each
+  thrown one, catches it and puts it away (`GhostReturn`). The return takes 1.2 s before the last `draw_time` of the
+  reload, less if the reload is shorter. More copies of the item add to the bundle with `charges_per_extra_copy`.
 
 Texts: `CHARACTER_<ID>_NAME`, `CHARACTER_<ID>_DESC`. The character selection shows them with the starting items
 (hidden ones only if they grant an ability: the weapons). Optional `color` on the character tints its card, pedestal and backlight there; `preview`
@@ -786,13 +791,13 @@ that is hit stays 1.8 m high and 0.8 m wide. A surface with a texture keeps its 
 their colour, and the ones named `body` and `neon` take the game's.
 
 - *Any figure* with an `AnimationPlayer` plays its clips by name: `idle` (without it nothing moves), `walk`, `run`,
-  `jump`, `air_jump`, `fall`, `land`, `crouch`, `crouch_walk`, `dash`, `slide`, `attack`, `attack_heavy`, `hurt`,
+  `jump`, `air_jump`, `fall`, `land`, `crouch`, `crouch_walk`, `dash`, `slide`, `attack`, `attack_heavy`, `draw` (taking the next thing to throw), `hurt`,
   `death`, `revive`, `appear` (entering the world), `stunned`, and `weak_idle`, `weak_walk`, `weak_run` under a quarter of the health. A
   missing one is played by the nearest it has (`src/shared/anim_states.gd`). `walk` is made for 1 m/s, `run` for 5,
   `crouch_walk` for 2.5. `play_swing` plays `attack`, and the blow still lands when the server deals it.
 - A mod that makes players fly sets `player.stance = "fly"` on the clients (`""` to stop): in the air the model then
   plays `takeoff`, `fly_up`, `fly_down` and `hover` instead of jumping and falling. It changes the looks only.
-- *On the hero's skeleton* (`Models.HERO_BONES`) with the clips of `player.glb`, it also gets his combo, throws and casts.
+- *On the hero's skeleton* (`Models.HERO_BONES`) with the clips of `player.glb`, it also gets his combo, throws, casts and the bundle at the waist.
 - Items show on it if there is a `<model>.mounts.json` beside it (see [Accessories](#accessories)).
 
 To dress a character of the game: `Content.characters["spearman"].model = "res://mods/my_mod/models/knight.glb"`,

@@ -856,6 +856,7 @@ func _pose() -> void:
 	if animator:
 		var t := visual.global_transform
 		animator.set_empty(world.thrown_view != null and Abilities.hand_empty(ability_state))
+		animator.set_stock(world.thrown_view.stock(self) if world.thrown_view else -1)
 		animator.weak = _is_weak(animator.weak)
 		animator.update(get_process_delta_time(), t.origin, -t.basis.z, bool(motor["grounded"]), burst,
 			bool(motor.get("crouching", false)), "stunned" if float(motor["stun_time"]) > 0.0 else stance)

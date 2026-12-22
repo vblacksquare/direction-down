@@ -405,7 +405,7 @@ static func set_formed(hero: Node, formed: float) -> void:
 			mi.set_instance_shader_parameter("formed", clampf(formed, 0.0, 1.0))
 			if whole == mi.has_meta("forming"):
 				_swap_forming(mi, not whole)
-		elif mi.skin or mi.get_parent() is BoneAttachment3D:
+		elif mi.skin or mi.get_parent() is BoneAttachment3D or mi.has_meta("worn"):
 			mi.visible = whole
 
 
