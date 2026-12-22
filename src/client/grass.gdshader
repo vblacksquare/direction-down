@@ -11,6 +11,11 @@ uniform sampler2D density_tex : filter_linear, repeat_disable;
 uniform sampler2D splat_a : filter_linear, repeat_disable;
 uniform float splat_origin = 265.5;
 uniform float splat_size = 531.0;
+// When each spot was last pressed down (GroundMarks), wrapped round every press_span metres, and the time now.
+uniform sampler2D press_tex : filter_nearest, repeat_enable;
+uniform float press_span = 64.0;
+uniform float press_now = 0.0;
+uniform float press_life = 1.3;
 uniform float sway = 0.16;
 uniform float wind_speed = 1.1;
 // Blades end between these distances, each at its own.
@@ -51,6 +56,10 @@ void vertex() {
 	// Long waves of tall and short grass, and shorter ones inside them; thin grass is low.
 	float tall = mix(0.4, 1.25, vnoise(at.xz * 0.09)) * mix(0.65, 1.2, vnoise(at.xz * 0.55 + 31.0)) * mix(0.55, 1.0, density);
 	float size = grows * near * tall;
+	// Something slid over it: down, then up again.
+	float pressed = 1.0 - smoothstep(press_life, press_life + 0.6, press_now - textureLod(press_tex, at.xz / press_span, 0.0).r);
+	pressed *= step(distance(at.xz, CAMERA_POSITION_WORLD.xz), press_span * 0.45);
+	size *= 1.0 - 0.88 * pressed;
 
 	vec3 v = root + (VERTEX - root) * vec3(size, size, size);
 	// The wind comes in fronts that roll over the field.

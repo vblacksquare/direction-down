@@ -12,8 +12,11 @@ const HALF := 0.3
 ## Metres between the ribbon's points.
 const STEP := 0.12
 ## Above the ground, metres.
-const LIFT := 0.02
-## The blade cuts from the moment its point is this near the ground, metres.
+const LIFT := 0.03
+## The grass is pressed down this far round the blade, metres.
+const PRESS := 0.6
+## The blade cuts from the moment its point is this near the height of the hero's feet, metres. (Not the ground's
+## height under it: the hero does not tilt with a slope, so going up it the point hangs above the ground.)
 const BITE := 0.05
 ## The steepest way up or down the cut follows (metres per metre).
 const MAX_RISE := 1.0
@@ -22,7 +25,7 @@ const JUMP := 3.0
 const COLOR := Color(0.3, 0.85, 1.0)
 const SHADER := preload("res://src/client/blade_cut.gdshader")
 
-## Oldest first: [middle, the way to the right, metres along the cut, age 0 to 1], in world space.
+## Oldest first: [middle, left edge, metres along the cut, age 0 to 1, right edge], in world space.
 var _samples: Array[Array] = []
 var _sliding := false
 var _cutting := false  # the blade has bitten in this slide
@@ -63,13 +66,13 @@ func advance(delta: float, sliding: bool, pos: Vector3, forward: Vector3, tip: V
 			_cutting = false
 		_lean(delta, pos)
 		var ground := pos.y + _rise * (tip - pos).dot(forward)
-		if not _cutting and tip.y - ground < BITE:
+		if not _cutting and tip.y - pos.y < BITE:
 			_cutting = true
 			_samples.clear()
-			_throw(_splash, Vector3(tip.x, ground + LIFT, tip.z))
+			_throw(_splash, _laid(Vector3(tip.x, ground, tip.z)))
 			_splash.restart()
 		if _cutting:
-			_cut(Vector3(tip.x, ground + LIFT, tip.z), forward)
+			_cut(Vector3(tip.x, ground, tip.z), forward)
 	_spray.emitting = _cutting
 	while not _samples.is_empty() and _samples[0][3] >= 1.0:
 		_samples.pop_front()
@@ -90,20 +93,28 @@ func _lean(delta: float, pos: Vector3) -> void:
 	_last = pos
 
 
-## The blade is at `at` now. The newest point rides with it; it is left behind once it is a STEP away from the
+func _laid(at: Vector3) -> Vector3:
+	return GroundMarks.on_ground(self, at) + Vector3.UP * LIFT
+
+
+## The blade is over `on` now. The newest point rides with it; it is left behind once it is a STEP away from the
 ## one before.
-func _cut(at: Vector3, forward: Vector3) -> void:
-	var side := forward.cross(Vector3.UP).normalized()
+func _cut(on: Vector3, forward: Vector3) -> void:
+	var side := forward.cross(Vector3.UP).normalized() * HALF
+	var at := _laid(on)
+	var left := _laid(on - side)
+	var right := _laid(on + side)
+	GroundMarks.press(at, PRESS)
 	_throw(_spray, at)
 	if _samples.is_empty():
 		for i in 2:
-			_samples.append([at, side, 0.0, 0.0])
+			_samples.append([at, left, 0.0, 0.0, right])
 		return
 	if _samples.size() < 2:
 		_samples.append(_samples[-1].duplicate())
 	var fixed: Array = _samples[-2]
 	var gone := at.distance_to(fixed[0])
-	_samples[-1] = [at, side, float(fixed[2]) + gone, 0.0]
+	_samples[-1] = [at, left, float(fixed[2]) + gone, 0.0, right]
 	if gone >= STEP:
 		_samples.append(_samples[-1].duplicate())
 
@@ -129,7 +140,7 @@ func _draw() -> void:
 		for across: float in [-HALF, HALF]:
 			im.surface_set_uv(Vector2(along, across))
 			im.surface_set_uv2(Vector2(s[3], head - along))
-			im.surface_add_vertex((s[0] as Vector3) + (s[1] as Vector3) * across)
+			im.surface_add_vertex(s[1] if across < 0.0 else s[4])
 	im.surface_end()
 
 
