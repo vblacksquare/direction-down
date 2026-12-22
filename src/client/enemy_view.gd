@@ -51,6 +51,9 @@ class Pose:
 ## Enemies are updated at different rates, so each one moves from where it is drawn now to its
 ## newest position over the time between its last two updates.
 var cur: Dictionary = {}
+## The newest server tick an enemy packet came from, and when it came.
+var _newest_tick := 0
+var _newest_at := 0.0
 var _poses: Dictionary = {}  # slot -> Pose
 ## Per type: the baked animation, null for a static model.
 var _anims: Array[EnemyAnim] = []
@@ -182,6 +185,9 @@ func _material(albedo: float, glow: float) -> ShaderMaterial:
 func push(b: PackedByteArray, tick: int, now: float) -> void:
 	var t := Perf.begin()
 	var packet := EnemyCodec.decode(_level, b)
+	if tick > _newest_tick:
+		_newest_tick = tick
+		_newest_at = now
 	if packet.has_mask and tick > _mask_tick:
 		_mask_tick = tick
 		var mask: PackedByteArray = packet.mask
@@ -213,6 +219,14 @@ func push(b: PackedByteArray, tick: int, now: float) -> void:
 			var speed := lerpf(old[11], step / elapsed, 1.0 - exp(-elapsed / SPEED_SMOOTHING))
 			cur[slot] = [r[1], r[2], r[3], r[4], r[5], from, from_yaw, now, duration, tick, r[6], speed]
 	Perf.end("enemy_decode", t)
+
+
+## The view tick: the newest server tick heard of, moved on by the time since (0: nothing yet). Sent with
+## input; what it means for each enemy is told in LagCompensation.
+func view_tick(now: float) -> int:
+	if _newest_tick == 0:
+		return 0
+	return _newest_tick + clampi(int((now - _newest_at) / NetConst.PHYS_DT), 0, LagCompensation.MAX_REWIND_TICKS)
 
 
 ## A new attack the server counted: its sound where the enemy is.

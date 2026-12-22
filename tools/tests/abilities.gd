@@ -163,7 +163,7 @@ func _ref(p: Player) -> Dictionary:
 ## One input frame that presses the ability, as a client sends it, and one server tick.
 func _press(p: Player, ability: String, yaw: float = 0.0, pitch: float = 0.0, buttons: int = 0) -> void:
 	_seq += 1
-	p.receive_input([[_seq, 0.0, 0.0, yaw, pitch, buttons, [Abilities.index_of(ability)]]])
+	p.receive_input([[_seq, 0.0, 0.0, yaw, pitch, buttons, [Abilities.index_of(ability)], 0]])
 	p.server_tick(NetConst.PHYS_DT)
 	p.teleport(SKY + Vector3(p.peer_id * 5.0, 0.0, 0.0))
 

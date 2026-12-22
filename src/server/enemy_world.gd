@@ -916,7 +916,8 @@ func center_of(i: int) -> Vector3:
 
 
 ## Nearest enemy hit by a ray: [index, distance] or [].
-func raycast(origin: Vector3, dir: Vector3, max_dist: float) -> Array:
+## seen: where a player sees each slot (LagCompensation.seen_by), empty for where the enemies are.
+func raycast(origin: Vector3, dir: Vector3, max_dist: float, seen := PackedVector3Array()) -> Array:
 	var best := -1
 	var best_t := max_dist
 	for i in size:
@@ -924,7 +925,9 @@ func raycast(origin: Vector3, dir: Vector3, max_dist: float) -> Array:
 			continue
 		var def := defs[etype[i]]
 		var r := def.radius * 1.2
-		var oc := center_of(i) - origin
+		if not seen.is_empty() and seen[i] == LagCompensation.UNSEEN:
+			continue
+		var oc := center_of(i) - origin if seen.is_empty() else seen[i] + Vector3(0.0, def.height * 0.5, 0.0) - origin
 		var t := oc.dot(dir)
 		if t < 0.0 or t > best_t:
 			continue
@@ -945,13 +948,18 @@ func knock(i: int, push: Vector3) -> void:
 	vel[i] += Vector3(push.x, 0.0, push.z) * light * light * (1.0 - clampf(def.control_resist / 100.0, 0.0, 1.0))
 
 
-func in_cone(origin: Vector3, forward: Vector3, reach: float, cos_half_angle: float) -> Array[int]:
+## seen: as in raycast().
+func in_cone(origin: Vector3, forward: Vector3, reach: float, cos_half_angle: float,
+		seen := PackedVector3Array()) -> Array[int]:
 	var out: Array[int] = []
 	var flat := Vector3(forward.x, 0.0, forward.z).normalized()
 	for i in size:
 		if alive[i] == 0:
 			continue
-		var d := center_of(i) - origin
+		if not seen.is_empty() and seen[i] == LagCompensation.UNSEEN:
+			continue
+		var d := center_of(i) - origin if seen.is_empty() \
+			else seen[i] + Vector3(0.0, defs[etype[i]].height * 0.5, 0.0) - origin
 		var dist := d.length()
 		if dist > reach + defs[etype[i]].radius:
 			continue

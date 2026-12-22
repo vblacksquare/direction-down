@@ -8,7 +8,7 @@ extends Node
 ##   --config=/path/server.cfg --mods-cfg=/path/mods.cfg --mod-set=id,id --accept-mods
 ##   --mods-api=http://127.0.0.1:8000 (instead of https://api.github.com) --menu=mods
 
-const PROTOCOL := 3
+const PROTOCOL := 4
 const DEFAULT_PORT := 27015
 ## Range scanned for a free UDP port when the menu starts its own server.
 const LOCAL_PORT_FIRST := 27100

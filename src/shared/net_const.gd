@@ -1,11 +1,13 @@
 class_name NetConst
 ## Shared network constants.
 
-## Input frame: [seq, move_x, move_y, yaw, pitch, buttons, abilities]
+## Input frame: [seq, move_x, move_y, yaw, pitch, buttons, abilities, view]
 ## `abilities` lists the indices (Abilities.table()) pressed this frame (held down, for AbilityDef.hold).
 ## Weapons are abilities too.
+## `view` is the server tick of the enemies the client was drawing (EnemyView.view_tick, LagCompensation).
 const F_ABILITIES := 6
-const FRAME_SIZE := 7
+const F_VIEW := 7
+const FRAME_SIZE := 8
 const BTN_JUMP := 1
 const BTN_SPRINT := 2
 ## Held: crouch; landing with it held slides (PlayerMotor).

@@ -92,7 +92,7 @@ func _make_frames() -> Array:
 		var pressed: Array = []
 		if rng.randf() < 0.03:
 			pressed.append(dash)
-		out.append([seq, rng.randf_range(-1.0, 1.0), -1.0, yaw, 0.0, buttons, pressed])
+		out.append([seq, rng.randf_range(-1.0, 1.0), -1.0, yaw, 0.0, buttons, pressed, 0])
 	return out
 
 
