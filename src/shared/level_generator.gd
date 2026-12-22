@@ -24,6 +24,8 @@ const TRIES_PER_SPECIAL := 300
 const WATER_NONE := -1000.0
 ## A megastructure this large (blocks) is placed at most once in a world.
 const GIANT_AREA := 16
+## Landmarks whose id starts with one of these words all look alike: only one of them stands in a world.
+const ONE_FAMILY: Array[String] = ["pipe", "obelisk"]
 
 ## Rules a mod may change in the "level.rules" hook before the level is built.
 const DEFAULT_RULES := {
@@ -45,23 +47,23 @@ const DEFAULT_RULES := {
 	"water_min": 7,
 	"water_max": 10,
 	"water_spacing": 55.0,
-	"structure_min": 10,
-	"structure_max": 16,
-	"structure_spacing": 45.0,
+	"structure_min": 3,
+	"structure_max": 4,
+	"structure_spacing": 90.0,
 	## Megastructures (tag "mega"): this many in the map and one more in the ring, `mega_spacing` metres apart
 	## and from structures.
-	"mega_min": 3,
-	"mega_max": 4,
+	"mega_min": 1,
+	"mega_max": 2,
 	"mega_spacing": 110.0,
 	## Most pieces of 16 blocks or more (the biggest megastructures) in the whole world.
 	"biggest_max": 2,
-	## Giant natural forms and towers (monoliths, cliffs, the big alien tower): pieces whose id starts with one of
+	## Giant forms (monoliths, cliffs, bones, fallen pipes, the big alien tower): pieces whose id starts with one of
 	## these are placed like structures, `giant_min`..`giant_max` in the map (about half as many more in the
 	## ring) `giant_spacing` metres apart, and never as filler: a few dramatic ones, not a forest.
-	"giant_prefixes": ["monolith_", "cliff_", "tower_alien_3x3_b"],
-	"giant_min": 6,
-	"giant_max": 9,
-	"giant_spacing": 60.0,
+	"giant_prefixes": ["monolith_", "cliff_", "bones_", "pipe_", "tower_alien_3x3_b"],
+	"giant_min": 2,
+	"giant_max": 3,
+	"giant_spacing": 90.0,
 	## Relief that is continuous over the whole world: peak height (m) and wavelength (m) of the first layer.
 	"macro_amplitude": 4.0,
 	"macro_wavelength": 150.0,
@@ -219,6 +221,8 @@ class _Run:
 	var _reserved: Array[Rect2i] = []
 	## Centres (x, z) of what was placed per class, for spacing.
 	var _centers := {"water": [], "structure": [], "mega": [], "giant": []}
+	## Families of the structures, megastructures and giants placed so far (see _family).
+	var _seen := {}
 	## Megastructures of 16 blocks or more placed so far (at most one).
 	var _biggest := 0
 
@@ -371,7 +375,7 @@ class _Run:
 			var tries := 0
 			while placed < want and tries < LevelGenerator.TRIES_PER_SPECIAL * maxi(want, 1):
 				tries += 1
-				var piece := _pick(list)
+				var piece := _pick(list if kind == "water" else _fresh(list))
 				if piece.area() >= LevelGenerator.GIANT_AREA and _biggest >= int(rules.biggest_max):
 					continue
 				var rot := rng.randi() % 4
@@ -390,7 +394,25 @@ class _Run:
 					_biggest += 1
 				_add(piece, cx, cz, rot, "piece")
 				_centers[kind].append(c)
+				_seen[_family(piece.id)] = true
 				placed += 1
+
+	## The pieces whose family is not in the world yet, so nothing is met twice; all of them once every one is.
+	func _fresh(list: Array) -> Array:
+		var fresh := list.filter(func(p: LevelPieceDef) -> bool: return not _seen.has(_family(p.id)))
+		return list if fresh.is_empty() else fresh
+
+	## What an id says before its size ("tower_alien_2x2_b" -> "tower_alien"): variants of one family look alike.
+	## All pipes are one family, and so are all obelisks.
+	func _family(id: String) -> String:
+		var words := id.split("_")
+		if words[0] in LevelGenerator.ONE_FAMILY:
+			return words[0]
+		for i in words.size():
+			var sides := words[i].split("x")
+			if i > 0 and sides.size() == 2 and sides[0].is_valid_int() and sides[1].is_valid_int():
+				return "_".join(words.slice(0, i))
+		return id
 
 	## True when a special piece of another kind is near: ponds and structures keep 20 m apart, megastructures 90.
 	func _too_close_others(c: Vector2, kind: String) -> bool:

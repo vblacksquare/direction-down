@@ -59,6 +59,22 @@ func _check_seeds(seeds: Array) -> void:
 		_check_features(a, tag, rules, water_ids, structure_ids, giant_ids)
 
 
+## Families of landmarks (the id before its size) that stand in the world more than once.
+func _repeated_families(a: LevelGenerator.Layout, ids: Array) -> Array:
+	var size := RegEx.create_from_string("_\\d+x\\d+.*")
+	var seen := {}
+	var twice := []
+	for pl: Dictionary in a.placements:
+		if pl.id in ids:
+			var family := size.sub(pl.id, "")
+			if family.get_slice("_", 0) in LevelGenerator.ONE_FAMILY:
+				family = family.get_slice("_", 0)
+			if seen.has(family):
+				twice.append(family)
+			seen[family] = true
+	return twice
+
+
 ## Water, structures, river, craters and neighbours obey the rules.
 func _check_features(a: LevelGenerator.Layout, tag: String, rules: Dictionary, water_ids: Array, structure_ids: Array,
 		giant_ids: Array) -> void:
@@ -81,6 +97,7 @@ func _check_features(a: LevelGenerator.Layout, tag: String, rules: Dictionary, w
 			if structure_centres[i].distance_to(structure_centres[j]) < float(rules.structure_spacing) - 0.01:
 				close += 1
 	_check(tag + "... spaced apart", close, 0)
+	_check(tag + "landmarks: no family twice", _repeated_families(a, structure_ids + giant_ids), [])
 	_check(tag + "no piece next to one of its own kind", _same_neighbours(a), 0)
 	var turns := {}
 	for pl: Dictionary in a.placements:

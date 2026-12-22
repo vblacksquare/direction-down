@@ -2745,14 +2745,14 @@ def vista_hull():
 
 
 VISTA = [
-    ("spire_a", vista_spire_a, {"min_distance": 900, "max_distance": 3200, "count": [2, 4]}),
-    ("spire_b", vista_spire_b, {"min_distance": 1400, "max_distance": 3800, "count": [1, 2]}),
-    ("spire_c", vista_spire_c, {"min_distance": 700, "max_distance": 2600, "count": [1, 3]}),
+    ("spire_a", vista_spire_a, {"min_distance": 900, "max_distance": 3200, "count": [1, 1]}),
+    ("spire_b", vista_spire_b, {"min_distance": 1400, "max_distance": 3800, "count": [1, 1]}),
+    ("spire_c", vista_spire_c, {"min_distance": 700, "max_distance": 2600, "count": [0, 1]}),
     ("mountains_a", lambda: vista_mountains(21, 3200.0, 520.0, 700.0), {"min_distance": 1500, "max_distance": 3800, "count": [2, 3]}),
     ("mountains_b", lambda: vista_mountains(22, 2400.0, 360.0, 520.0), {"min_distance": 900, "max_distance": 2800, "count": [2, 3]}),
     ("ring_a", vista_ring, {"min_distance": 2000, "max_distance": 4000, "count": [1, 1]}),
-    ("cables_a", vista_cables_a, {"min_distance": 1500, "max_distance": 3600, "count": [1, 2]}),
-    ("cables_b", vista_cables_b, {"min_distance": 1800, "max_distance": 3800, "count": [1, 2]}),
+    ("cables_a", vista_cables_a, {"min_distance": 1500, "max_distance": 3600, "count": [1, 1]}),
+    ("cables_b", vista_cables_b, {"min_distance": 1800, "max_distance": 3800, "count": [0, 1]}),
     ("hull_a", vista_hull, {"min_distance": 1800, "max_distance": 3800, "count": [1, 1]}),
 ]
 
