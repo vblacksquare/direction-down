@@ -3,7 +3,7 @@ extends CanvasLayer
 ## In-game HUD, built in code. All text goes through tr() keys.
 ##
 ## Layout after Risk of Rain 2, look of smoked glass strips: currency and items top left, time and
-## difficulty top right, team on the left, health bottom left, abilities bottom right.
+## difficulty top right with the minimap under them, team on the left, health bottom left, abilities bottom right.
 ## In combat (a hit taken, a shot, an ability) the calm parts dim, so health and abilities stand out.
 
 ## Seconds after the last combat action that the HUD stays in combat mode.
@@ -20,6 +20,7 @@ var _items_strip: GlassPanel
 var _timer_label: Label
 var _difficulty_label: Label
 var _difficulty_bar: HudWidgets.DifficultyBar
+var _minimap: Minimap
 var _team_box: VBoxContainer
 ## peer id -> {box, name, bar}
 var _team: Dictionary = {}
@@ -86,10 +87,14 @@ func _ready() -> void:
 	_items_strip.add_child(_items_box)
 	_items_strip.visible = false
 
-	# Top right: run time and difficulty.
-	var timer_strip := GlassPanel.make(GlassPanel.Fade.LEFT, 0.7, Vector4(70, 6, 12, 10))
-	_pin(timer_strip, Control.PRESET_TOP_RIGHT, Vector2(-20, 18), Control.GROW_DIRECTION_BEGIN)
-	root.add_child(timer_strip)
+	# Top right: run time and difficulty, the minimap glued under them, equally wide.
+	var right := VBoxContainer.new()
+	right.add_theme_constant_override("separation", 2)
+	right.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_pin(right, Control.PRESET_TOP_RIGHT, Vector2(-20, 18), Control.GROW_DIRECTION_BEGIN)
+	root.add_child(right)
+	var timer_strip := GlassPanel.make(GlassPanel.Fade.NONE, 0.7, Vector4(12, 6, 12, 10))
+	right.add_child(timer_strip)
 	var timer_box := VBoxContainer.new()
 	timer_box.add_theme_constant_override("separation", 2)
 	timer_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -103,6 +108,8 @@ func _ready() -> void:
 	_difficulty_bar = HudWidgets.DifficultyBar.new()
 	_difficulty_bar.size_flags_horizontal = Control.SIZE_SHRINK_END
 	timer_box.add_child(_difficulty_bar)
+	_minimap = Minimap.new()
+	right.add_child(_minimap)
 	_calm.assign([_gold_label, _items_strip, timer_strip])
 
 	# Left: the other players.
@@ -268,6 +275,7 @@ func _ready() -> void:
 func _process(delta: float) -> void:
 	if world == null:
 		return
+	_minimap.world = world
 	var t := int(world.run_time)
 	_timer_label.text = "%02d:%02d" % [t / 60, t % 60]
 	_difficulty_label.text = (tr("HUD_DIFFICULTY") % world.difficulty).to_upper()
