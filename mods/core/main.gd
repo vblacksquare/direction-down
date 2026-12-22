@@ -333,7 +333,9 @@ func _with(base: Dictionary, extra: Dictionary) -> Dictionary:
 
 ## The thrown spear, the arrow and the enemies' shots. Strengths are placeholders until balancing.
 func _register_projectiles() -> void:
-	api.projectile({"id": "spear", "speed": 38.0, "gravity": 10.0, "radius": 0.3, "life": 3.0,
+	# No gravity: a lob is only right at the distance it was aimed for. With nothing under the crosshair that is
+	# AIM_RANGE away, and the spear would pass metres above whatever stands closer.
+	api.projectile({"id": "spear", "speed": 38.0, "gravity": 0.0, "radius": 0.3, "life": 3.0,
 		"damage_type": "physical", "color": Color(0.95, 0.75, 0.3), "hit_sound": "spear_hit"})
 	# At full draw; a weaker shot is slower and drops sooner.
 	api.projectile({"id": "arrow", "speed": 60.0, "gravity": 9.0, "radius": 0.12, "life": 2.5,

@@ -32,6 +32,7 @@ func _physics_process(_delta: float) -> void:
 		return
 	_check_content()
 	_check_throw()
+	_check_straight()
 	_check_sticks()
 	_check_magazine()
 	_check_refused()
@@ -80,6 +81,32 @@ func _check_throw() -> void:
 	_run(p, 1.6)
 	_check("the reload brings it back", [p.ability_state["spear_throw"][0], _world.thrown.out(1)], [3, false])
 	_world.enemies.clear()
+
+
+## It keeps to the crosshair's line whether or not something is under the crosshair.
+func _check_straight() -> void:
+	var peer := 20
+	for shot: Array in [[0.0, 0.0], [0.0, 20.0], [0.2, 0.0], [-0.2, 0.0]]:  # pitch, metres to an enemy (0: none)
+		var p := _player(peer)
+		p.position = SKY  # _player puts high numbers outside the map
+		peer += 1
+		if shot[1] > 0.0:
+			_enemy(p, shot[1], 1000.0)
+		p.pitch = shot[0]
+		_tick(p, ["spear_throw"])
+		var aim := _world.ref_aim({"kind": "player", "id": p.peer_id})
+		var off := 0.0
+		var flown := 0.0
+		for i in 60:
+			_tick(p, [])
+			for f: ThrownWeapons.Flight in _world.thrown.flights.get(p.peer_id, []):
+				var way: Vector3 = f.pos - aim.origin
+				off = maxf(off, way.cross(aim.dir).length())
+				flown = maxf(flown, way.length())
+		_check("it flies where the crosshair points (%s: %.2f m off in %.0f m)" % [shot, off, flown],
+			off < 0.1 and flown > 10.0, true)
+		_world.enemies.clear()
+		_world.thrown.clear()
 
 
 ## Into the ground, from where a player really stands.
