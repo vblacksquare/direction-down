@@ -2,7 +2,8 @@ class_name Tremor
 extends SkeletonModifier3D
 ## A vibration in the hero's right arm, over whatever animation it plays: the elbow buzzes and the hand
 ## shivers as one piece, fingers still. A hand on the polearm only turns about the shaft and slides along
-## it, so it never cuts into the weapon; a free hand shivers every way.
+## it, so it never cuts into the weapon; a free hand shivers every way. The more see-through the hero's ghostly
+## parts are, the harder it shakes; while they are solid it is still (see Models.set_ghost_presence).
 
 ## Buzzes a second.
 const RATE := 13.0
@@ -19,12 +20,15 @@ const FREE := 0.13
 ## From the wrist to the middle of the palm, metres.
 const PALM := 0.07
 
+## How hard it shakes, 0 (not at all) to 1: how see-through the ghostly parts are.
+var strength := 0.5
+
 var _time := 0.0
 
 
 func _process_modification_with_delta(delta: float) -> void:
 	var sk := get_skeleton()
-	if sk == null:
+	if sk == null or strength <= 0.0:
 		return
 	var upper := sk.find_bone("upper_arm.R")
 	var hand := sk.find_bone("hand.R")
@@ -32,7 +36,7 @@ func _process_modification_with_delta(delta: float) -> void:
 	if upper < 0 or hand < 0 or polearm < 0:
 		return
 	_time += delta
-	var swell := 0.85 + 0.25 * sin(TAU * 0.8 * _time) * sin(TAU * 0.31 * _time + 1.0)
+	var swell := strength * (0.85 + 0.25 * sin(TAU * 0.8 * _time) * sin(TAU * 0.31 * _time + 1.0))
 	var was := sk.get_bone_global_pose(hand)
 	var arm := sk.get_bone_global_pose(upper)
 	var line := (was.origin - arm.origin).normalized()
