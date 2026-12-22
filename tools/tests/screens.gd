@@ -1,7 +1,8 @@
 extends Node
 ## Where the client's screens meet: the character sheet under the in-game menu and the end screen, settings
 ## closed by the screen beneath them going away, a character only looked at in the lobby, damage numbers
-## left behind by a match, key hints after rebinding. Exits with code 1 if a check fails.
+## left behind by a match, key hints after rebinding, a packed mod's icon. Exits with code 1 if a check
+## fails.
 ##
 ## Usage: godot --headless --path . --script res://tools/tests/run.gd -- res://tools/tests/screens.gd
 
@@ -36,6 +37,7 @@ func _run() -> void:
 	await _check_looked_at_character()
 	await _check_damage_numbers()
 	_check_key_hints()
+	_check_packed_icon()
 	_remove(_path)
 	print("[test] screens: %s" % ("ok" if _failed == 0 else "%d failed" % _failed))
 	get_tree().quit(1 if _failed > 0 else 0)
@@ -179,6 +181,24 @@ func _hints(me: Player) -> Array:
 ## "[E] ПОДОБРАТЬ" -> "E".
 func _keys_in(text: String) -> String:
 	return text.get_slice("[", 1).get_slice("]", 0) if "[" in text else ""
+
+
+## A .pck mod's png icon is not imported: it is read from the file itself.
+func _check_packed_icon() -> void:
+	var image := Image.create_empty(8, 8, false, Image.FORMAT_RGBA8)
+	image.fill(Color.WHITE)
+	var png := "user://screens_test_icon.png"
+	var pack := "user://screens_test_icon.pck"
+	image.save_png(png)
+	var packer := PCKPacker.new()
+	packer.pck_start(pack)
+	packer.add_file("res://mods/screens_test/icons/shard.png", ProjectSettings.globalize_path(png))
+	packer.flush()
+	ProjectSettings.load_resource_pack(pack)
+	var tex := HudStyle.icon("screens_test", "shard")
+	_check("a packed mod's png icon shows", tex != null and tex.get_width() == 8, true)
+	_remove(png)
+	_remove(pack)
 
 
 func _remove(path: String) -> void:
