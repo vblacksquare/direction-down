@@ -43,6 +43,17 @@ func enemy(d: Dictionary) -> EnemyDef:
 	return def
 
 
+## A telegraphed attack an enemy gets from an item (ItemDef.enemy_attacks).
+func enemy_attack(d: Dictionary) -> EnemyAttackDef:
+	var def := EnemyAttackDef.new(d, mod.id)
+	_check_fields("enemy attack", def, d)
+	if def.shape not in EnemyAttackDef.SHAPES:
+		Mods.report("%s: enemy attack %s: unknown shape \"%s\"" % [mod.id, def.id, def.shape])
+		return def
+	Content.register_enemy_attack(def)
+	return def
+
+
 func effect(d: Dictionary) -> EffectDef:
 	var def := EffectDef.new(d, mod.id)
 	_check_fields("effect", def, d)

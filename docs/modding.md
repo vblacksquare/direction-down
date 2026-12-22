@@ -100,8 +100,9 @@ never checked. Private repositories are not supported.
 | --- | --- |
 | `api.stat({...})` | Stat: `id`, `default`, `min`, `max`, `percent`, `unit`, `flag` |
 | `api.rarity({...})` | Rarity: `id`, `color`, `weight`, `pickup_sound` |
-| `api.item({...})` | Item: `id`, `rarity`, `stats` (value per copy), `values` (numbers of its behaviour), `enemy_allowed`, `chest_allowed`, `ability` (id of the ability it grants), `hidden`, `innate` (see Movement) |
-| `api.enemy({...})` | Enemy: `id`, `health`, `speed`, `damage`, `attack_range`, `attack_cooldown`, `radius`, `height`, `cost`, `gold`, `min_difficulty`, `weight`, `color`, `control_resist`, `model` (.glb; an animated one times the attack, see `tools/blender/ANIMATION.md`); ranged: `projectile`, `preferred_range`, `spread` (degrees); flying: `fly_height`; climbing walls of any height and over other enemies (a pressing horde piles up, riders move with what they stand on): `climbs`; leaping onto ledges and onto enemies in the way, then running over their backs: `jump_height` (metres); sounds: `attack_sound`, `death_sound` |
+| `api.item({...})` | Item: `id`, `rarity`, `stats` (value per copy), `values` (numbers of its behaviour), `enemy_allowed`, `chest_allowed`, `ability` (id of the ability it grants), `enemy_attacks` (attacks an enemy carrying it uses, see Bosses), `hidden`, `innate` (see Movement) |
+| `api.enemy({...})` | Enemy: `id`, `health`, `speed`, `damage`, `attack_range`, `attack_cooldown`, `radius`, `height`, `cost`, `gold`, `min_difficulty`, `weight`, `color`, `control_resist`, `model` (.glb; an animated one times the attack, see `tools/blender/ANIMATION.md`); ranged: `projectile`, `preferred_range`, `spread` (degrees); flying: `fly_height`; climbing walls of any height and over other enemies (a pressing horde piles up, riders move with what they stand on): `climbs`; leaping onto ledges and onto enemies in the way, then running over their backs: `jump_height` (metres); sounds: `attack_sound`, `death_sound`; a boss: `boss`, see Bosses |
+| `api.enemy_attack({...})` | Telegraphed attack of an enemy, see Bosses |
 | `api.projectile({...})` | Projectile, see below |
 | `api.effect({...})` | Status effect, see below |
 | `api.ability({...})` | Active ability, see below |
@@ -426,6 +427,58 @@ Texts: `CHARACTER_<ID>_NAME`, `CHARACTER_<ID>_DESC`. The character selection sho
 on an ability says what its "show" button makes the hero do: `"attack"` (the default for an attack), `"heavy"`,
 `"cast"` or `""` (no button).
 
+## Bosses and finales
+
+In the middle of the level's target site stands the boss point. A player next to it presses "interact", the boss
+arrives, and killing it wins the run. Everything about it is data and hooks; `mods/core/boss.gd` is the full
+example.
+
+A boss is an enemy with a `boss` dictionary. The director never rolls it; the point picks one of the registered
+bosses (`boss.activate` can choose).
+
+```gdscript
+api.enemy_attack({"id": "frost_ring", "shape": "circle", "radius": 10.0, "height": 0.8, "damage": 25.0,
+	"windup": 1.5, "cooldown": 9.0, "warn_sound": "boss_warning", "hit_sound": "boss_slam"})
+api.item({"id": "frost_heart", "enemy_attacks": ["frost_ring"], "chest_allowed": false, "enemy_allowed": false})
+api.enemy({"id": "frost_queen", "health": 2500.0, "radius": 1.5, "height": 4.0, "weight": 0.0,
+	"control_resist": 80.0, "model": "models/queen.glb", "boss": {
+		"phases": [
+			{"below": 1.0, "items": {"frost_heart": 1}, "name_key": "PHASE_COLD"},
+			{"below": 0.4, "items": {"guardian_eye": 1}, "name_key": "PHASE_EYE"},  # the guardian's beams
+		],
+		"health_per_player": 0.8,      # share of health added per further player
+		"health_per_difficulty": 0.5,  # and per point of difficulty above 1
+		"arrival": "frost_ring",       # the blow it arrives with; its windup is the arrival time
+		"director_rate": 0.25,         # the director's pace during the fight
+		"finale": "victory",           # passed to "finale.start"
+	}})
+```
+
+**Phases are items.** Under `below` (share of health left) the boss gains that phase's items: their stats apply
+and their `enemy_attacks` join its attacks. Any enemy given such an item attacks the same way, so a mod can put
+a boss's attack on a golem (`--test-enemy-item=guardian_eye` to try).
+
+**Attacks** are telegraphed in the danger colour, warn with `warn_sound` and land `windup` seconds later; the
+server decides who is still inside. `shape`:
+
+| Shape | What it does | Keys besides `damage`, `damage_type`, `windup`, `cooldown`, `recover`, `min_range`, `max_range` |
+| --- | --- | --- |
+| `circle` | Round the enemy, or under each player with `"at": "players"` (up to `count`) | `radius`, `height` (> 0: can be jumped over), `at`, `count` |
+| `cone` | In front, towards the nearest player | `reach`, `angle` (half angle) |
+| `leap` | A circle where the nearest player stands; the enemy jumps there | `radius` |
+| `beams` | Beams turning round the enemy for `duration` seconds, to be jumped over | `count`, `length`, `width`, `spin` (°/s), `beam_height`, `duration` |
+| `summon` | Enemies appear round it | `summon` (id → number for one player), `per_player` |
+
+**Finales.** When the boss dies, `finale.start` runs; unless a handler cancels it, the run is won. To stage an
+ending of your own, cancel it and call `world.finish_run(true)` when it is over:
+
+```gdscript
+api.on("finale.start", func(ctx: Dictionary) -> void:
+	ctx.cancel = true
+	var world: World = ctx.world
+	world.after(20.0, world.finish_run.bind(true)))  # survive 20 more seconds
+```
+
 ## Hooks
 
 These run on the server (client hooks are further down). Handlers receive one dictionary and may change it; `ctx.cancel = true` stops `.before` events.
@@ -460,6 +513,14 @@ handlers, so one of them can still revive.
 | `barrier.add` | `world, target, type ("physical"/"magical"/"any"), amount, duration, cancel` |
 | `level.rules` | `rules`: the level's generation rules (see LevelGenerator.DEFAULT_RULES), change them before the level is built; emitted on the server and on every client, so the mod has to be `both` |
 | `projectile.hit` | `world, projectile` (id), `owner, target` (body or `{kind: "none"}` for the ground), `position, damage, splash, cancel` |
+| `boss.activate` | `world, player, def_id, position, cancel`: a player activated the boss point; change `def_id` to bring another boss |
+| `boss.spawned` | `world, enemy (slot), def_id` |
+| `boss.phase` | `world, enemy, def_id, phase` (1 = the first), `items` (mutable: what the phase gives) |
+| `boss.killed` | `world, enemy, def_id` |
+| `finale.start` | `world, finale` (the boss's, default `victory`), `def_id, cancel`: cancel to stage your own ending, and end the run yourself with `world.finish_run(true)` |
+| `enemy.telegraph` | `world, enemy` (slot, -1 for none), `attack` (id), `telegraph` (mutable: what the players are shown and what will be hit), `cancel` |
+| `enemy.strike` | `world, enemy, attack, telegraph, cancel`: a telegraphed attack lands |
+| `run.ended` | `world, won, time` (seconds) |
 <!-- hooks:end -->
 
 `proc > 0` marks a real attack (can crit and trigger on-hit items). Deal extra damage from item effects with

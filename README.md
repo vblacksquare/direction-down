@@ -24,7 +24,8 @@ godot --headless --path . -- --connect=127.0.0.1:27015 --bot
 Other arguments (after `--`): `--seed=N`, `--max-players=N`, `--max-enemies=N`, `--quit-after-sec=N`
 (prints a `[report]` line and exits), `--mods-dir=PATH`, `--test-enemy-item=ITEM_ID` (every enemy gets this item),
 `--test-enemy=ID,ID` (the director spawns only these enemy types),
-`--config=PATH` (server modpack, see the modding guide), `--mods-cfg=PATH`, `--mod-set=id,id`,
+`--test-boss` or `--test-boss=HEALTH_MULT` (players appear by the boss point and the fight starts at once, in
+every run; bots then fight it), `--config=PATH` (server modpack, see the modding guide), `--mods-cfg=PATH`, `--mod-set=id,id`,
 `--accept-mods` (bot downloads the server's mods), `--mods-api=URL` (instead of the GitHub API),
 `--menu=mods`, `--menu=settings` or `--menu=characters` (open that page of the main menu), `--menu=game` or `--menu=game-settings`
 (open the in-game menu, or its settings page, on joining), `--settings=PATH` (another settings file; without it
@@ -60,8 +61,15 @@ godot --headless --path . -- --connect=127.0.0.1:27015 --bot
 godot --path . -- --connect=127.0.0.1:27015 --perf
 ```
 
-Controls: WASD, mouse, Space jump, Shift sprint, Ctrl crouch (land with it held to slide), Q strafe, LMB / RMB the character's weapons, E open chest, Tab (hold) character sheet, P pause / unpause, Esc menu.
+Controls: WASD, mouse, Space jump, Shift sprint, Ctrl crouch (land with it held to slide), Q strafe, LMB / RMB the character's weapons, E open chest / wake the boss, Tab (hold) character sheet, P pause / unpause, Esc menu.
 Abilities from items take Q, F, C, V, then 1–9.
+
+## The finale
+
+In the middle of the target site (marked on the minimap) stands the boss point. Press E next to it: the planet
+guardian arrives. Its strong attacks are shown in red on the ground before they land — step out, jump over the
+shockwave and the beams, or dash through. Under 65% health it calls spiders and wisps, under 30% it rages and
+sweeps the arena with beams. Killing it wins the run.
 
 ## Settings
 
@@ -86,7 +94,7 @@ the same run gets their items, gold, health, mana and position back. The server 
 | --- | --- |
 | `src/autoload/` | `Net` (args, ENet, handshake), `Hooks` (event bus), `Content` (registry), `Mods` (loader) |
 | `src/shared/` | Code used by server and client: stat calculation, player movement, mod API, content definitions |
-| `src/server/` | Server-only: `EnemyWorld` (enemies in packed arrays), `ProjectileWorld` (enemy and item shots), `Director` (spawns), `Combat` (damage pipeline), `Effects` (status effects) |
+| `src/server/` | Server-only: `BossFight` (the finale), `EnemyAttacks` (telegraphed attacks), `EnemyWorld` (enemies in packed arrays), `ProjectileWorld` (enemy and item shots), `Director` (spawns), `Combat` (damage pipeline), `Effects` (status effects) |
 | `src/game/` | `World` (one match, carries the RPCs), `Player`, `Level` |
 | `src/client/` | Menu, HUD, enemy rendering (MultiMesh), effects, input bindings |
 | `mods/core/` | The base game, registered as a built-in mod |

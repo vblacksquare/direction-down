@@ -42,6 +42,11 @@ var local_player: Player
 var enemies: EnemyWorld
 var projectiles: ProjectileWorld
 var director: Director
+## Server: the boss point and the fight (BossFight); enemies' telegraphed attacks.
+var boss_fight: BossFight
+var enemy_attacks: EnemyAttacks
+## Client: the boss point, the telegraphs and what the HUD shows of the fight.
+var boss_view: BossView
 var enemy_view: EnemyView
 var projectile_view: ProjectileView
 var hud: Hud
@@ -122,10 +127,12 @@ func setup_server(p_seed: int) -> void:
 	_test_effects = Net.has_arg("test-effects")
 	_revive_after = float(Net.arg("revive-after", "0"))
 	Effects.build_table()
+	enemy_attacks = EnemyAttacks.new(self)
 	enemies = EnemyWorld.new(self)
 	projectiles = ProjectileWorld.new(self)
 	director = Director.new(self)
 	replicator = EnemyReplicator.new(self)
+	boss_fight = BossFight.new(self)
 	_spawn_chests()
 	Net.peer_left.connect(_on_peer_left)
 
@@ -146,6 +153,10 @@ func setup_client(info: Dictionary, p_bot: bool) -> void:
 		add_child(projectile_view)
 		projectile_view.setup(level)
 	net_sim = NetSim.new()
+	boss_view = BossView.new()
+	boss_view.name = "Boss"
+	add_child(boss_view)
+	boss_view.setup(self)
 	if not is_bot:
 		Sfx.loop("amb_planet", self)
 		hud = Hud.new()
@@ -193,6 +204,8 @@ func _server_tick(delta: float) -> void:
 			var dt := delta * NetConst.ENEMY_TICK_EVERY
 			t = Perf.begin()
 			enemies.step(dt)
+			boss_fight.step(dt)
+			enemy_attacks.step(dt)
 			Perf.end("enemies", t)
 			t = Perf.begin()
 			projectiles.step(dt)
@@ -576,11 +589,14 @@ func on_killed(attacker: Dictionary, target: Dictionary, ctx: Dictionary) -> voi
 		var def: EnemyDef = enemies.defs[enemies.etype[target.id]]
 		var at := enemies.center_of(target.id)
 		counters.kills += 1
+		var was_boss := boss_fight.is_boss(target.id)
 		_share_gold(def.gold * difficulty)
 		Hooks.emit("enemy.killed", {"world": self, "attacker": attacker, "enemy": target.id,
 			"def_id": def.id, "tags": ctx.get("tags", {}), "position": at})
 		enemies.kill(target.id)
 		push_event(["kill", at, def.id])
+		if was_boss:
+			boss_fight.defeated(target.id)
 	else:
 		var p: Player = players[target.id]
 		p.alive = false
@@ -678,6 +694,8 @@ func _run_delayed(delta: float) -> void:
 
 
 func player_interact(p: Player) -> void:
+	if boss_fight.try_activate(p):
+		return
 	var best: Dictionary = {}
 	var best_d2 := 2.5 * 2.5
 	for c: Dictionary in chests.values():
@@ -729,12 +747,19 @@ func _roll_chest_item(tier: String) -> String:
 	return def.id
 
 
+## For mods: ends the run (a finale of their own, after cancelling "finale.start").
+func finish_run(won: bool) -> void:
+	if is_server and not run_over:
+		_end_run(won)
+
+
 func _end_run(won: bool) -> void:
 	run_over = true
 	_reset_timer = RESET_DELAY
 	print("[server] run over (won=%s) at %.0fs" % [won, run_time])
 	for rp in ready_peers:
 		_s_run_over.rpc_id(rp, won, RESET_DELAY)
+	Hooks.emit("run.ended", {"world": self, "won": won, "time": run_time})
 
 
 func _reset_run() -> void:
@@ -746,6 +771,7 @@ func _reset_run() -> void:
 	# State saved from the previous run must not come back into this one.
 	saved_players.clear()
 	director.credits = 0.0
+	boss_fight.reset()
 	_spawn_chests()
 	_delayed.clear()
 	for p: Player in players.values():
@@ -779,6 +805,7 @@ func _c_ready(character: String) -> void:
 	for p: Player in players.values():
 		_s_spawn_player.rpc_id(peer, p.peer_id, p.player_name, p.items, p.position, p.yaw, p.pitch)
 	_s_chests.rpc_id(peer, _chest_list())
+	boss_fight.send_to(peer)
 	ready_peers[peer] = true
 	var np := _create_player(peer, pname, false, level.player_spawn_point(rng))
 	set_character(np, character)
@@ -799,6 +826,7 @@ func _c_ready(character: String) -> void:
 		if Content.items.has(item_id):
 			give_item(np, item_id, maxi(int(entry.get_slice(":", 1)), 1))
 	_give_test_barrier({"kind": "player", "id": np.peer_id})
+	boss_fight.player_entered()
 	if paused:
 		_send_pause([peer])
 	else:
@@ -917,6 +945,22 @@ func _s_run_over(won: bool, delay: float) -> void:
 	Sfx.play("run_won" if won else "run_lost")
 
 
+## The boss point and the fight (BossFight.state()); on join and on every change.
+@rpc("authority", "reliable")
+func _s_boss(state: Dictionary) -> void:
+	boss_view.apply(state)
+
+
+@rpc("authority", "reliable")
+func _s_telegraph(telegraph: Dictionary) -> void:
+	boss_view.add_telegraph(telegraph)
+
+
+@rpc("authority", "reliable")
+func _s_telegraph_end(ids: Array) -> void:
+	boss_view.end_telegraphs(ids)
+
+
 @rpc("authority", "reliable")
 func _s_pause(p_paused: bool, by: String, disconnect: bool, countdown: float) -> void:
 	if p_paused != paused:
@@ -976,6 +1020,10 @@ func _client_event(e: Array) -> void:
 			return
 	var me := multiplayer.get_unique_id()
 	match e[0]:
+		"bosshp":
+			boss_view.set_health(e[1], e[2])
+		"bosssfx":
+			Sfx.play_at(e[1], e[2])
 		"dmg":
 			# Damage over time keeps the effect tint instead of flashing.
 			if e[5] >= 0 and e[6] != "dot":
@@ -1193,5 +1241,5 @@ func bot_find_enemy(pos: Vector3) -> Variant:
 		var d2 := pos.distance_squared_to(ep)
 		if d2 < best_d2:
 			best_d2 = d2
-			best = ep
+			best = boss_view.aim_at(id, ep)
 	return best

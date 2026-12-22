@@ -16,6 +16,8 @@ var stats: Dictionary = {}
 var values: Dictionary = {}
 ## Id of the active ability this item grants, or "".
 var ability := ""
+## Ids of the telegraphed attacks (EnemyAttackDef) an enemy carrying this item uses; players get nothing from it.
+var enemy_attacks: Array = []
 ## Whether the director may give this item to enemies.
 var enemy_allowed := true
 ## Whether chests may give it. Off for a character's own weapons (CharacterDef.items).
@@ -48,6 +50,7 @@ func _init(d: Dictionary = {}, p_mod_id: String = "") -> void:
 	enemy_allowed = bool(d.get("enemy_allowed", not hidden))
 	chest_allowed = bool(d.get("chest_allowed", not hidden))
 	ability = str(d.get("ability", ""))
+	enemy_attacks = d.get("enemy_attacks", [])
 	mod_id = p_mod_id
 
 

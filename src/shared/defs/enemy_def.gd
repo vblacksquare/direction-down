@@ -44,6 +44,12 @@ var climbs := false
 ## > 0: cannot climb but leaps, up to this many metres, onto a ledge or the back of an enemy in its way,
 ## and runs on over the crowd's backs towards its target.
 var jump_height := 0.0
+## Not empty: a boss, never rolled by the director (BossFight brings it when the boss point is activated).
+## {"phases": [{"below": share of health the phase starts under, "items": {item id: copies}, "name_key"}],
+## "health_per_player", "health_per_difficulty": extra health per further player / point of difficulty,
+## "arrival": EnemyAttackDef id of the blow it arrives with, "director_rate": the director's pace meanwhile,
+## "finale": the id passed to the "finale.start" hook when it dies}
+var boss: Dictionary = {}
 var mod_id := ""
 
 
@@ -72,4 +78,5 @@ func _init(d: Dictionary = {}, p_mod_id: String = "") -> void:
 	death_sound = str(d.get("death_sound", death_sound))
 	climbs = bool(d.get("climbs", climbs))
 	jump_height = float(d.get("jump_height", jump_height))
+	boss = d.get("boss", boss)
 	mod_id = p_mod_id

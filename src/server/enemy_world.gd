@@ -99,6 +99,10 @@ var moved := PackedVector3Array()
 var jump_cd := PackedFloat32Array()
 ## Seconds an enemy still slides from a shove (knock()): it keeps facing the way it did.
 var shoved := PackedFloat32Array()
+## Seconds an enemy stands still and starts no basic attack (a telegraphed attack of its own, EnemyAttacks).
+var rooted := PackedFloat32Array()
+## The health multiplier each was spawned with, to recompute its stats when it gains items.
+var hp_mults := PackedFloat32Array()
 var stats: Array[Dictionary] = []
 var items: Array[Dictionary] = []
 ## Status effects. fx_mask has bit e set while effect e is active on the enemy; the per-effect
@@ -199,6 +203,8 @@ func spawn(def_id: String, at: Vector3, item_stacks: Dictionary, hp_mult: float)
 		moved.append(Vector3.ZERO)
 		jump_cd.append(0.0)
 		shoved.append(0.0)
+		rooted.append(0.0)
+		hp_mults.append(1.0)
 		stats.append({})
 		items.append({})
 		fx_mask.append(0)
@@ -227,9 +233,37 @@ func spawn(def_id: String, at: Vector3, item_stacks: Dictionary, hp_mult: float)
 	_clear_barriers(i)
 	attack_cd[i] = def.attack_cooldown
 	strike_wait[i] = -1.0
+	hp_mults[i] = hp_mult
+	rooted[i] = 0.0
+	_set_items(i, item_stacks)
+	hp[i] = max_hp[i]
+	lod_dt[i] = 0.0
+	carrier[i] = -1
+	moved[i] = Vector3.ZERO
+	jump_cd[i] = 0.0
+	shoved[i] = 0.0
+	alive_count += 1
+	world.enemy_attacks.watch(i)
+	Hooks.emit("enemy.spawned", {"world": world, "enemy": i, "def_id": def_id, "items": item_stacks})
+	return i
+
+
+## A living enemy gains items (a boss entering a phase); it keeps its share of health.
+func add_items(i: int, extra: Dictionary) -> void:
+	var share := hp[i] / maxf(max_hp[i], 0.001)
+	var all := items[i].duplicate()
+	for id: String in extra:
+		all[id] = int(all.get(id, 0)) + int(extra[id])
+	_set_items(i, all)
+	hp[i] = max_hp[i] * share
+	world.enemy_attacks.watch(i)
+
+
+func _set_items(i: int, item_stacks: Dictionary) -> void:
+	var def := defs[etype[i]]
 	items[i] = item_stacks
 	var s := StatBlock.compute({
-		"max_health": def.health * hp_mult,
+		"max_health": def.health * hp_mults[i],
 		"move_speed": def.speed,
 		"health_regen": 0.0,
 		"max_mana": 0.0,
@@ -239,17 +273,8 @@ func spawn(def_id: String, at: Vector3, item_stacks: Dictionary, hp_mult: float)
 	stats[i] = s
 	_refresh_effects(i)
 	max_hp[i] = s["max_health"]
-	hp[i] = max_hp[i]
 	speed[i] = float(s["move_speed"]) * (1.0 + float(s["move_speed_pct"]) / 100.0)
 	regen[i] = float(s["health_regen"])
-	lod_dt[i] = 0.0
-	carrier[i] = -1
-	moved[i] = Vector3.ZERO
-	jump_cd[i] = 0.0
-	shoved[i] = 0.0
-	alive_count += 1
-	Hooks.emit("enemy.spawned", {"world": world, "enemy": i, "def_id": def_id, "items": item_stacks})
-	return i
 
 
 func kill(i: int) -> void:
@@ -311,6 +336,9 @@ func step(dt: float) -> void:
 		if regen[i] != 0.0:
 			hp[i] = minf(hp[i] + regen[i] * edt, max_hp[i])
 
+		var held := rooted[i] > 0.0
+		if held:
+			rooted[i] -= edt
 		var desired := Vector3.ZERO
 		var facing := Vector3.ZERO
 		# Highest back a melee enemy near its target may climb (still in reach of it), and whether it is
@@ -328,7 +356,7 @@ func step(dt: float) -> void:
 					_strike(i, def, targets)
 					if alive[i] == 0:
 						continue
-		if best_peer >= 0 and not stunned:
+		if best_peer >= 0 and not stunned and not held:
 			var to := target_pos - p
 			to.y = 0.0
 			var dist := to.length()
@@ -359,7 +387,7 @@ func step(dt: float) -> void:
 		var steer := Vector3.ZERO
 		var sep := Vector3.ZERO
 		var v := vel[i]
-		if stunned:
+		if stunned or held:
 			v = Vector3(0.0, v.y, 0.0)
 		else:
 			sep = _separation(i, p, def.radius, def.height)
