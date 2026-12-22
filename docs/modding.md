@@ -71,8 +71,9 @@ func _on_damage_after(ctx: Dictionary) -> void:
 ```
 
 Texts are translation keys. An item `my_item` uses `ITEM_MY_ITEM_NAME`, `ITEM_MY_ITEM_DESC`,
-`ITEM_MY_ITEM_LORE`, and `ITEM_MY_ITEM_SHORT`, the short phrase shown when it is picked up (without it, the
-first line of the description). Put them into `lang/ru.json`. Its stat bonuses describe themselves (see
+`ITEM_MY_ITEM_LORE`, and `ITEM_MY_ITEM_SHORT`, the short phrase shown when it is picked up. The game adds
+the numbers under it by itself: every stat the item raises and by how much. Numbers of its behaviour go into the phrase
+as `{name}` from `values`, as in `DESC` (without a phrase and stats, the first line of the description is shown). Put them into `lang/ru.json`. Its stat bonuses describe themselves (see
 [Stats and item texts](#stats-and-item-texts)), so `DESC` only explains behaviour and may be left out.
 
 ### Other languages

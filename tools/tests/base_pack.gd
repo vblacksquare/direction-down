@@ -57,7 +57,20 @@ func _check_cards() -> void:
 			for amount: float in [def.stats[stat_id] * 3.0, float(def.stats[stat_id])]:
 				if not stat.flag and Describe.amount(amount, stat.unit, true) not in text:
 					wrong.append("the text lacks %s %s" % [stat_id, amount])
+		for stacks: int in [1, 3]:
+			var short := Describe.short(def, stacks)
+			if not short.begins_with(Describe.t(def.short_key)):
+				wrong.append("no short phrase")
+			for stat_id: String in def.stats:
+				var stat: StatDef = Content.stats[stat_id]
+				var gain := "%s %s" % [Describe.label(stat.name_key, stat_id), Describe.amount(def.stats[stat_id], stat.unit, true)]
+				if gain not in short:
+					wrong.append("the short text lacks %s" % gain)
 		_check(def.id, wrong, [])
+	_check("the short text of a first copy", Describe.short(Content.items.combat_stimulant, 1),
+		"Вы быстрее двигаетесь и атакуете.\nБонус скорости атаки +20% · Бонус скорости +10%")
+	_check("... of a third one, with the sum", Describe.short(Content.items.power_cell, 3),
+		"Весь ваш урон выше.\nБонус урона +10% (всего +30%)")
 	_check("cards per rarity", per_rarity, {"white": 11, "green": 7, "red": 5})
 	var loose := Content.items.values().filter(func(d: ItemDef) -> bool:
 		return d.pack == "" and (d.chest_allowed or d.enemy_allowed)).map(func(d: ItemDef) -> String: return d.id)
