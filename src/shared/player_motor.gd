@@ -1,6 +1,7 @@
 class_name PlayerMotor
 ## Player movement step. Runs on the server (authoritative) and on the owning client (prediction),
-## so it must depend only on the body state, the input frame and stats.
+## so it must depend only on the body state, the input frame and stats, and on the enemies' backs: a
+## player lands on them and runs over a crowd as over a floor (BackField).
 
 const GRAVITY := 24.0
 const GROUND_ACCEL := 70.0
@@ -14,6 +15,8 @@ const DEFAULT_JUMP_HEIGHT := 1.5
 const COYOTE_TIME := 0.12
 ## A jump pressed this long before landing happens on landing.
 const JUMP_BUFFER := 0.12
+## An enemy's back this much higher than the feet is walked onto; a higher one takes a jump.
+const BACK_STEP := 0.3
 
 const _TIMERS := ["stun_time", "slow_time", "burst_time", "invuln_time", "coyote_time", "jump_buffer", "cap_time"]
 
@@ -75,8 +78,10 @@ static func jump_velocity(stats: Dictionary) -> float:
 	return sqrt(2.0 * GRAVITY * maxf(float(stats.get("jump_height", DEFAULT_JUMP_HEIGHT)), 0.0))
 
 
-## state: see new_state().
-static func step(body: CharacterBody3D, frame: Array, stats: Dictionary, state: Dictionary, delta: float) -> void:
+## state: see new_state(). `backs` returns the enemies' backs (BackField, or null); it is called only while
+## the body is off the level's floor, so a crowd costs nothing to a player walking on the ground.
+static func step(body: CharacterBody3D, frame: Array, stats: Dictionary, state: Dictionary, delta: float,
+		backs: Callable = Callable()) -> void:
 	var buttons := int(frame[5])
 	var yaw := float(frame[3])
 	var move := Vector2(float(frame[1]), float(frame[2])).limit_length(1.0)
@@ -127,9 +132,21 @@ static func step(body: CharacterBody3D, frame: Array, stats: Dictionary, state: 
 	# after a server correction starts from another state, so go by the replicated one instead:
 	# otherwise the first replayed step disagrees with the server and a jump right after it is lost.
 	body.floor_snap_length = FLOOR_SNAP if grounded else 0.0
+	var start_y := body.position.y
 	body.move_and_slide()
 	if grounded and body.velocity.y <= 0.0 and not body.is_on_floor():
 		body.apply_floor_snap()
+	# Off the floor and not rising: onto a back the feet came down on (or stay on, within the snap).
+	var on_back := false
+	if backs.is_valid() and body.velocity.y <= 0.0 and not body.is_on_floor():
+		var field: BackField = backs.call()
+		if field != null:
+			var top := field.top_at(body.position.x, body.position.z)
+			if top <= maxf(start_y, body.position.y) + BACK_STEP \
+					and top >= body.position.y - (FLOOR_SNAP if grounded else 0.0):
+				body.position.y = top
+				body.velocity.y = 0.0
+				on_back = true
 	for timer: String in _TIMERS:
 		# During the push-off its own timer runs instead of the burst's.
 		var t := "burst_wait" if winding and timer == "burst_time" else timer
@@ -137,7 +154,7 @@ static func step(body: CharacterBody3D, frame: Array, stats: Dictionary, state: 
 	if bursting and float(state["burst_time"]) <= 0.0:
 		var after := Vector2(body.velocity.x, body.velocity.z).limit_length(speed)
 		body.velocity = Vector3(after.x, body.velocity.y, after.y)
-	state["grounded"] = body.is_on_floor()
+	state["grounded"] = body.is_on_floor() or on_back
 
 
 ## Jumps from the ground (or just after leaving it) for a press or a buffered one. Air jumps happen

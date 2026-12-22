@@ -98,6 +98,13 @@ func _ready() -> void:
 	add_child(level)
 
 
+## Enemies' backs as a floor for players (BackField): the server's enemies, or on a client the ones it draws.
+func enemy_backs() -> BackField:
+	if enemies:
+		return enemies.backs()
+	return enemy_view.backs() if enemy_view else null
+
+
 func setup_server(p_seed: int) -> void:
 	is_server = true
 	invulnerable = Net.has_arg("invulnerable")

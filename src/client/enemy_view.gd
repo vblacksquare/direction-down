@@ -62,6 +62,10 @@ var _tilts: Dictionary = {}  # slot -> float
 ## when a climber is first found up off the level.
 var _bodies: Dictionary = {}
 var _bodies_frame := -1
+## Backs as a floor for the predicted player, from where the enemies are drawn; built once a frame when
+## first asked for (backs()).
+var _backs := BackField.new()
+var _backs_frame := -1
 var _effects: Dictionary = {}  # slot -> [gen, effect index]
 
 static var _shader: Shader
@@ -261,6 +265,22 @@ func _process(delta: float) -> void:
 	for t in _layers.size():
 		_layers[t].multimesh.visible_instance_count = counts[t]
 	Perf.end("enemy_render", t0)
+
+
+## Enemies' backs as one floor (BackField) for the predicted player, where they are drawn now: the player
+## lands on what he sees. Built once a frame when first asked for, also for the replays after a correction.
+func backs() -> BackField:
+	var frame := Engine.get_process_frames()
+	if _backs_frame != frame:
+		_backs_frame = frame
+		_backs.clear()
+		var now := Time.get_ticks_msec() / 1000.0
+		for slot: int in cur:
+			var c: Array = cur[slot]
+			var t: int = c[1]
+			if t < _defs.size() and _defs[t].fly_height <= 0.0:
+				_backs.add((c[5] as Vector3).lerp(c[2], _progress(c, now)), _defs[t].radius, _defs[t].height)
+	return _backs
 
 
 ## A climber's pitch, eased towards the wall it is on. The server faces a climber to the wall going up and
