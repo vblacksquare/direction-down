@@ -11,6 +11,7 @@ const SEEDS := [1, 42, 20260101, -7]
 var _world: World
 var _frames := 0
 var _failed := 0
+var _build_ms := 0
 var _pieces: Array[LevelPieceDef] = []
 
 
@@ -21,7 +22,8 @@ func _ready() -> void:
 	add_child(_world)
 	var t := Time.get_ticks_msec()
 	_world.setup_server(7)
-	print("[test] level: server build took %d ms" % (Time.get_ticks_msec() - t))
+	_build_ms = Time.get_ticks_msec() - t
+	print("[test] level: server build took %d ms" % _build_ms)
 	_world.set_physics_process(false)
 
 
@@ -29,6 +31,8 @@ func _physics_process(_delta: float) -> void:
 	_frames += 1
 	if _frames != 3:
 		return
+	_check("the server builds the 410 m level in a couple of seconds at most", _build_ms < 3000, true)
+	_check("the map is 41 blocks across and the ring 6", [_world.level.layout.map_blocks, _world.level.layout.ring_blocks], [41, 6])
 	_check_registry()
 	_check_rotation()
 	_check_generator()
@@ -160,7 +164,7 @@ func _check_generator() -> void:
 		_check(tag + "the target is flat", _extent_in(a, a.target_rect), [0.0, 0.0])
 		_check(tag + "the spawn is in the middle", a.spawn_rect.get_center(), Vector2.ZERO)
 		_check(tag + "the ground is continuous and walkable (steepest metre, m)", _steepest(a) < 1.8, true)
-		_check(tag + "relief stays within a few metres", _min(a.terrain) > -8.0 and _max(a.terrain) < 18.0, true)
+		_check(tag + "relief stays within a few metres", _min(a.terrain) > -10.0 and _max(a.terrain) < 20.0, true)
 		_check(tag + "there are hills", _max(a.terrain) > 1.5, true)
 		_check(tag + "larger pieces cover part of the map", _large_share(a) > 0.2, true)
 		_check_features(a, tag, rules, water_ids, structure_ids, giant_ids)
@@ -250,7 +254,7 @@ func _check_features(a: LevelGenerator.Layout, tag: String, rules: Dictionary, w
 		if foot.grow(20.0).intersects(a.spawn_rect) or foot.grow(20.0).intersects(a.target_rect):
 			mega_ok = false
 	_check(tag + "megastructures: in the map, within the rule", megas_map >= int(rules.mega_min) and megas_map <= int(rules.mega_max), true)
-	_check(tag + "... the biggest at most once", giants <= 1, true)
+	_check(tag + "... the biggest at most `biggest_max` times", giants <= int(rules.biggest_max), true)
 	_check(tag + "... off the spawn and the target", mega_ok, true)
 	var mega_close := 0
 	for i in mega_centres.size():
@@ -273,11 +277,19 @@ func _check_features(a: LevelGenerator.Layout, tag: String, rules: Dictionary, w
 	_check(tag + "a piece without props has no boxes", orphans, 0)
 	# The river.
 	_check(tag + "there is a river", a.river_points.size() > 100, true)
+	_check(tag + "the rivers: as many as the rules say (or one when there is no room)", a.rivers.size() >= 1 and a.rivers.size() <= int(rules.river_count), true)
 	var near := INF
-	for p in a.river_points:
-		near = minf(near, _rect_distance(a.spawn_rect, p))
-		near = minf(near, _rect_distance(a.target_rect, p))
-	_check(tag + "the river keeps off the spawn and the target (m)", near >= 20.0, true)
+	for river: Dictionary in a.rivers:
+		for p: Vector2 in river.points:
+			near = minf(near, _rect_distance(a.spawn_rect, p))
+			near = minf(near, _rect_distance(a.target_rect, p))
+	_check(tag + "the rivers keep off the spawn and the target (m)", near >= 20.0, true)
+	if a.rivers.size() > 1:
+		var apart := INF
+		for p: Vector2 in a.rivers[0].points:
+			for q: Vector2 in a.rivers[1].points:
+				apart = minf(apart, p.distance_to(q))
+		_check(tag + "two rivers keep apart (m)", apart >= float(rules.river_spacing) - 8.0, true)
 	var deepest := 0.0
 	var wet := 0
 	var n := a.samples()
@@ -295,10 +307,11 @@ func _check_features(a: LevelGenerator.Layout, tag: String, rules: Dictionary, w
 	_check(tag + "no water at the spawn or the target", _water_in(a, a.spawn_rect) + _water_in(a, a.target_rect), 0)
 	var boxes_wet := 0
 	for b: Array in a.boxes:
-		for k in a.river_points.size():
-			if a.river_points[k].distance_to(Vector2(b[0], b[2])) < a.river_half[k]:
-				boxes_wet += 1
-				break
+		for river: Dictionary in a.rivers:
+			for k in river.points.size():
+				if river.points[k].distance_to(Vector2(b[0], b[2])) < river.half[k]:
+					boxes_wet += 1
+					break
 	_check(tag + "no props in the river", boxes_wet, 0)
 	# Craters.
 	var map_craters := 0
@@ -425,7 +438,7 @@ func _check_collision() -> void:
 	for i in 400:
 		var x := rng.randf_range(-level.outer_half + 1.0, level.outer_half - 1.0)
 		var z := rng.randf_range(-level.outer_half + 1.0, level.outer_half - 1.0)
-		var query := PhysicsRayQueryParameters3D.create(Vector3(x, 60.0, z), Vector3(x, -5.0, z), 1)
+		var query := PhysicsRayQueryParameters3D.create(Vector3(x, 60.0, z), Vector3(x, -16.0, z), 1)
 		var hit := space.intersect_ray(query)
 		if hit.is_empty():
 			misses += 1

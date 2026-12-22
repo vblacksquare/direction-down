@@ -28,7 +28,7 @@ const GIANT_AREA := 16
 ## Rules a mod may change in the "level.rules" hook before the level is built.
 const DEFAULT_RULES := {
 	## The playable map: this many blocks on a side (odd, so a block lies in the middle).
-	"map_blocks": 21,
+	"map_blocks": 41,
 	## Blocks of world around the map; beyond them is the wall.
 	"ring_blocks": 6,
 	## Share of the cells that larger pieces cover before the 1x1 filler.
@@ -36,42 +36,47 @@ const DEFAULT_RULES := {
 	## Blocks kept flat around the middle one (1: the middle 3x3 blocks).
 	"spawn_clear_blocks": 1,
 	## Least distance from the spawn to the target's centre, metres.
-	"target_min_distance": 55.0,
+	"target_min_distance": 130.0,
 	## Blocks between the target and the border of the map.
 	"target_margin_blocks": 1,
 	## Water pieces and structures inside the map (the ring gets about half as many more), and the least
 	## distance between two of a kind, metres.
-	"water_min": 3,
-	"water_max": 5,
-	"water_spacing": 45.0,
-	"structure_min": 4,
-	"structure_max": 7,
+	"water_min": 7,
+	"water_max": 10,
+	"water_spacing": 55.0,
+	"structure_min": 10,
+	"structure_max": 16,
 	"structure_spacing": 45.0,
 	## Megastructures (tag "mega"): this many in the map and one more in the ring, `mega_spacing` metres apart
-	## and from structures. Of the biggest ones (16 blocks or more) at most one is placed in the whole world.
-	"mega_min": 1,
-	"mega_max": 1,
-	"mega_spacing": 90.0,
+	## and from structures.
+	"mega_min": 3,
+	"mega_max": 4,
+	"mega_spacing": 110.0,
+	## Most pieces of 16 blocks or more (the biggest megastructures) in the whole world.
+	"biggest_max": 2,
 	## Giant natural forms and towers (monoliths, cliffs, the big alien tower): pieces whose id starts with one of
 	## these are placed like structures, `giant_min`..`giant_max` in the map (about half as many more in the
 	## ring) `giant_spacing` metres apart, and never as filler: a few dramatic ones, not a forest.
 	"giant_prefixes": ["monolith_", "cliff_", "tower_alien_3x3_b"],
-	"giant_min": 2,
-	"giant_max": 4,
-	"giant_spacing": 55.0,
+	"giant_min": 6,
+	"giant_max": 9,
+	"giant_spacing": 60.0,
 	## Relief that is continuous over the whole world: peak height (m) and wavelength (m) of the first layer.
-	"macro_amplitude": 3.2,
-	"macro_wavelength": 107.0,
+	"macro_amplitude": 4.0,
+	"macro_wavelength": 150.0,
 	## Around the spawn and the target the ground blends into flat over this many metres.
 	"flatten_distance": 24.0,
-	## The river: on or off, half width and depth of its channel (m), and the bank it slopes up over (m).
+	## The rivers: on or off, how many (side by side, edge to edge of the world, `river_spacing` metres apart), half
+	## width and depth of a channel (m), and the bank it slopes up over (m).
 	"river": true,
+	"river_count": 2,
+	"river_spacing": 45.0,
 	"river_half_width": 3.5,
 	"river_depth": 1.0,
 	"river_bank": 5.0,
 	## Explosion craters inside the map (the ring gets 60% more) and their radii, metres.
-	"crater_min": 8,
-	"crater_max": 15,
+	"crater_min": 26,
+	"crater_max": 40,
 	"crater_radius_min": 3.0,
 	"crater_radius_max": 12.0,
 	## Seconds outside the map before a player is recorded as a deserter, and the distance past the
@@ -105,11 +110,13 @@ class Layout:
 	var boxes: Array = []
 	## Explosion craters, Vector4(x, z, radius, depth).
 	var craters: Array[Vector4] = []
-	## The river: its centre line every 2 m, half width and water surface height at each point; empty
+	## The first river: its centre line every 2 m, half width and water surface height at each point; empty
 	## when there is none.
 	var river_points := PackedVector2Array()
 	var river_half := PackedFloat32Array()
 	var river_y := PackedFloat32Array()
+	## Every river, the first one included: {"points": PackedVector2Array, "half": PackedFloat32Array, "y": PackedFloat32Array}.
+	var rivers: Array[Dictionary] = []
 	## Macro relief parameters (see macro_offset).
 	var macro_seed := 0
 	var macro_amplitude := 0.0
@@ -368,7 +375,7 @@ class _Run:
 			while placed < want and tries < LevelGenerator.TRIES_PER_SPECIAL * maxi(want, 1):
 				tries += 1
 				var piece := _pick(list)
-				if piece.area() >= LevelGenerator.GIANT_AREA and _biggest >= 1:
+				if piece.area() >= LevelGenerator.GIANT_AREA and _biggest >= int(rules.biggest_max):
 					continue
 				var rot := rng.randi() % 4
 				var sz := Vector2i(piece.size.y, piece.size.x) if rot % 2 == 1 else piece.size

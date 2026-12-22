@@ -11,7 +11,8 @@ const CHEST_TIERS := {
 	"large": {"cost_mult": 2.0, "weight": 22.0, "rarities": {"green": 80.0, "red": 20.0}},
 	"rare": {"cost_mult": 4.0, "weight": 8.0, "rarities": {"red": 100.0}},
 }
-const CHEST_COUNT := 16
+## Chests on the map (the map is 410 m across: a chest every few hundred square metres).
+const CHEST_COUNT := 36
 const CHEST_BASE_COST := 25.0
 const RESET_DELAY := 8.0
 ## Seconds between "unpause" and the match running again.
