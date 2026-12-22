@@ -6,6 +6,8 @@ const GRAVITY := 24.0
 const GROUND_ACCEL := 70.0
 const AIR_ACCEL := 18.0
 const SPRINT_MULT := 1.5
+## Speed while crouched, of the walking speed (sprinting does not work crouched).
+const CROUCH_MULT := 0.5
 const FLOOR_SNAP := 0.3
 const WINDUP_SPEED := 4.0  # how fast the hero keeps going while he plants his foot before a burst
 ## Used when no mod registers the "jump_height" stat.
@@ -28,11 +30,12 @@ static func new_state() -> Dictionary:
 		"slow_mult": 1.0, "slow_time": 0.0,
 		"burst_time": 0.0, "burst_vel": Vector3.ZERO, "burst_hover": false, "burst_wait": 0.0,
 		"invuln_time": 0.0, "cap_speed": 0.0, "cap_time": 0.0,
+		"crouching": false,
 	}
 
 
 const _REPLICATED := ["grounded", "air_jumps", "coyote_time", "jump_buffer", "stun_time", "slow_mult",
-	"slow_time", "burst_time", "burst_vel", "burst_hover", "burst_wait", "invuln_time", "cap_speed", "cap_time"]
+	"slow_time", "burst_time", "burst_vel", "burst_hover", "burst_wait", "invuln_time", "cap_speed", "cap_time", "crouching"]
 
 
 static func pack_state(state: Dictionary) -> Array:
@@ -75,9 +78,18 @@ static func jump_velocity(stats: Dictionary) -> float:
 	return sqrt(2.0 * GRAVITY * maxf(float(stats.get("jump_height", DEFAULT_JUMP_HEIGHT)), 0.0))
 
 
+## Whether this frame crouches: the button held, on the ground, not stunned and not in a dash or slide.
+## Abilities.activate asks it before step() runs the frame, so both go by the same answer.
+static func crouching(state: Dictionary, frame: Array) -> bool:
+	return int(frame[5]) & NetConst.BTN_CROUCH != 0 and bool(state.get("grounded", false)) \
+		and float(state["stun_time"]) <= 0.0 and float(state["burst_time"]) <= 0.0
+
+
 ## state: see new_state().
 static func step(body: CharacterBody3D, frame: Array, stats: Dictionary, state: Dictionary, delta: float) -> void:
 	var buttons := int(frame[5])
+	var crouch := crouching(state, frame)
+	state["crouching"] = crouch
 	var yaw := float(frame[3])
 	var move := Vector2(float(frame[1]), float(frame[2])).limit_length(1.0)
 	if float(state["stun_time"]) > 0.0:
@@ -88,7 +100,9 @@ static func step(body: CharacterBody3D, frame: Array, stats: Dictionary, state: 
 		state["jump_buffer"] = 0.0
 	var wish := Basis(Vector3.UP, yaw) * Vector3(move.x, 0.0, move.y)
 	var speed := float(stats.get("move_speed", 5.0)) * (1.0 + float(stats.get("move_speed_pct", 0.0)) / 100.0)
-	if buttons & NetConst.BTN_SPRINT and float(stats.get("sprint", 0.0)) > 0.0:
+	if crouch:
+		speed *= CROUCH_MULT
+	elif buttons & NetConst.BTN_SPRINT and float(stats.get("sprint", 0.0)) > 0.0:
 		speed *= SPRINT_MULT
 	if float(state["slow_time"]) > 0.0:
 		speed *= float(state["slow_mult"])

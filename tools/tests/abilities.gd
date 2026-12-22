@@ -39,6 +39,7 @@ func _physics_process(_delta: float) -> void:
 	_check_blocked()
 	_check_aim()
 	_check_hook()
+	_check_crouch()  # after _check_hook, which counts the uses before it
 	print("[test] abilities: %s" % ("ok" if _failed == 0 else "%d failed" % _failed))
 	get_tree().quit(1 if _failed > 0 else 0)
 
@@ -75,6 +76,22 @@ func _check_blocked() -> void:
 	Effects.apply(_world, {"kind": "none", "id": 0}, _ref(p), "stun")
 	_press(p, "test_bolt")
 	_check("stunned: nothing happens", _uses.size(), 0)
+
+
+## Crouched, weapon attacks are refused on the server; other abilities still go.
+func _check_crouch() -> void:
+	var p := _player(4, {"spear": 1, "dash_accelerator": 1})
+	var before := int(_world.counters.abilities.get("spear_thrust", 0))
+	var dashes := int(_world.counters.abilities.get("dash", 0))
+	p.motor["grounded"] = true  # crouching needs the ground; the test player floats in the sky
+	_press(p, "spear_thrust", 0.0, 0.0, NetConst.BTN_CROUCH)
+	_check("crouched: the spear is refused", int(_world.counters.abilities.get("spear_thrust", 0)), before)
+	_check("... and keeps its charge", p.ability_state["spear_thrust"][0], p.ability_state["spear_thrust"][2])
+	p.motor["grounded"] = true
+	_press(p, "dash", 0.0, 0.0, NetConst.BTN_CROUCH)
+	_check("crouched: the dash still goes", int(_world.counters.abilities.get("dash", 0)), dashes + 1)
+	_press(p, "spear_thrust")
+	_check("standing: the spear goes", int(_world.counters.abilities.get("spear_thrust", 0)), before + 1)
 
 
 func _check_aim() -> void:
@@ -140,9 +157,9 @@ func _ref(p: Player) -> Dictionary:
 
 
 ## One input frame that presses the ability, as a client sends it, and one server tick.
-func _press(p: Player, ability: String, yaw: float = 0.0, pitch: float = 0.0) -> void:
+func _press(p: Player, ability: String, yaw: float = 0.0, pitch: float = 0.0, buttons: int = 0) -> void:
 	_seq += 1
-	p.receive_input([[_seq, 0.0, 0.0, yaw, pitch, 0, [Abilities.index_of(ability)]]])
+	p.receive_input([[_seq, 0.0, 0.0, yaw, pitch, buttons, [Abilities.index_of(ability)]]])
 	p.server_tick(NetConst.PHYS_DT)
 	p.teleport(SKY + Vector3(p.peer_id * 5.0, 0.0, 0.0))
 

@@ -70,10 +70,14 @@ static func activate(p: Player, frame: Array) -> Array[String]:
 		return used
 	var defs := table()
 	var have := owned(p.items)
+	# Crouched, the weapons stay quiet (the polearm is carried at the side).
+	var crouched := PlayerMotor.crouching(p.motor, frame)
 	for index: Variant in wanted:
 		if typeof(index) != TYPE_INT or index < 0 or index >= defs.size():
 			continue
 		var def := defs[index]
+		if def.attack and crouched:
+			continue
 		if not p.ability_state.has(def.id):
 			continue
 		var s: Array = p.ability_state[def.id]

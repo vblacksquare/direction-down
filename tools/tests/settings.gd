@@ -98,7 +98,7 @@ func _check_abilities() -> void:
 	Binds.rebind("jump", _key(KEY_Q))
 	_check("a new ability takes the first free default key", AbilityBinds.key_text("dash"), "F")
 	_check("... and keeps it", Settings.bindings.get("ability_dash", ""), "key:F")
-	_check("the next one the next free key", AbilityBinds.key_text("slide"), "C")
+	_check("the next one the next free key (C is the crouch's)", AbilityBinds.key_text("slide"), "V")
 	Binds.rebind("ability_slide", _mouse(MOUSE_BUTTON_XBUTTON2))
 	_check("abilities take mouse buttons too", AbilityBinds.key_text("slide"), "Мышь 5")
 	_check("... and the action follows", _mouse(MOUSE_BUTTON_XBUTTON2, true).is_action(AbilityBinds.action("slide")), true)

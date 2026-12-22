@@ -328,6 +328,8 @@ func _quit_with_report() -> void:
 			world.counters.kills, world.counters.chests, world.counters.shots, world.counters.player_damage_taken, world.counters.enemy_items_procs])
 		print("[report] server effects=%s abilities=%s arcs=%d projectiles=%d projectile_hits=%d" % [world.counters.effects,
 			world.counters.abilities, world.counters.arcs, world.counters.projectiles, world.counters.projectile_hits])
+		print("[report] server crouch_time=%.1f crouch_attack_presses=%d (refused)" % [world.counters.crouch_time,
+			world.counters.crouch_attack_presses])
 	elif world and world.local_player:
 		var p := world.local_player
 		print("[report] client %s hp=%.0f gold=%.0f items=%s enemies_seen=%d players_seen=%d" % [

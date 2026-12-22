@@ -63,6 +63,14 @@ func _run() -> void:
 	_steps(60, FORWARD, NetConst.BTN_SPRINT)
 	_check("sprint with leg servos", _hspeed(), 5.0 * 1.15 * PlayerMotor.SPRINT_MULT, 0.01)
 
+	_reset(Vector3.ZERO, StatBlock.compute({}, {"leg_servos": 1}))
+	_steps(60, FORWARD, NetConst.BTN_CROUCH | NetConst.BTN_SPRINT)
+	_check("crouched: half the walking speed, no sprint", _hspeed(), 5.0 * 1.15 * PlayerMotor.CROUCH_MULT, 0.01)
+	_check("... and the state says so", _state["crouching"], true, 0.0)
+	_steps(1, FORWARD, NetConst.BTN_CROUCH | NetConst.BTN_JUMP)
+	_steps(1, FORWARD, NetConst.BTN_CROUCH)
+	_check("a jump stands up from the crouch", _state["crouching"], false, 0.0)
+
 	_reset(Vector3.ZERO, base)
 	_check("jump reaches jump_height", _jump_apex(), PlayerMotor.DEFAULT_JUMP_HEIGHT, 0.1)
 

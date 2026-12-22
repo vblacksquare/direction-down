@@ -18,6 +18,7 @@ static func apply() -> void:
 	_key("move_right", KEY_D)
 	_key("jump", KEY_SPACE)
 	_key("sprint", KEY_SHIFT)
+	_key("crouch", KEY_C)
 	_key("interact", KEY_E)
 	_key("stat_sheet", KEY_TAB)
 	_key("pause", KEY_P)

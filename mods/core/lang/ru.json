@@ -51,6 +51,7 @@
 	"ACTION_MOVE_RIGHT": "Вправо",
 	"ACTION_JUMP": "Прыжок",
 	"ACTION_SPRINT": "Бег",
+	"ACTION_CROUCH": "Присесть (удерживать)",
 	"ACTION_INTERACT": "Открыть сундук",
 	"ACTION_PAUSE": "Пауза для всех",
 	"ACTION_STAT_SHEET": "Характеристики (удерживать)",
