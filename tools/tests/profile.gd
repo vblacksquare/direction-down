@@ -216,7 +216,7 @@ func _check_once() -> void:
 
 func _check_server_record() -> void:
 	var a := _player(1, "P1")
-	a.items = {"spear": 1}
+	a.items = {"spear": 1, "armor_plate": 1}
 	var late := _player(2, "Late")
 	late.alive = false
 	late.waiting = true
@@ -226,13 +226,13 @@ func _check_server_record() -> void:
 	var spider := _world.enemies.spawn("spider", Vector3(20.0, 1.0, 20.0), {}, 1.0)
 	Combat.deal(_world, {"kind": "player", "id": 1}, {"kind": "enemy", "id": spider}, 1000.0, "pure", 0.0)
 	_world.give_item(a, "leg_servos", 2)
-	Hooks.emit("item.taken", {"world": _world, "player": {"kind": "player", "id": 1}, "item": "pistol"})
+	Hooks.emit("item.taken", {"world": _world, "player": {"kind": "player", "id": 1}, "item": "nanobots"})
 	Hooks.emit("boss.killed", {"world": _world, "enemy": 0, "def_id": "test_boss"})
 	var rec := _world.stats.record_for(1, true, true)
 	_check("the player's own run", [rec.run_id, rec.over, rec.won, rec.time, rec.play_time, rec.kills],
 		[_world.stats.run_id, true, true, 30.0, 2.0, 1])
 	_check("... its kills by type", rec.enemies_killed, {"spider": 1})
-	_check("... items found: picked, taken and held", rec.items_found, ["leg_servos", "pistol", "spear"])
+	_check("... items found: picked, taken and held, but no weapon", rec.items_found, ["leg_servos", "nanobots", "armor_plate"])
 	_check("... and the boss", rec.bosses_beaten, {"test_boss": 1})
 	_check("... and the character", rec.character, a.character)
 	_check("a late joiner who watches has none", _world.stats.record_for(2, true, true), {})

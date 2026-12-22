@@ -316,11 +316,13 @@ func _build_bottom() -> void:
 	_refresh_lock()
 
 
-## The items the character starts with that the player is told about.
+## The items the character starts with that the player is told about: its weapons too, though hidden elsewhere.
 func _shown_items(def: CharacterDef) -> Array[ItemDef]:
 	var out: Array[ItemDef] = []
-	for id: String in Content.visible_items(def.items):
-		out.append(Content.items[id])
+	for id: String in def.items:
+		var item: ItemDef = Content.items.get(id)
+		if item and (not item.hidden or item.ability != ""):
+			out.append(item)
 	return out
 
 

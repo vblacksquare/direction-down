@@ -123,7 +123,7 @@ func _check_summary() -> void:
 	_check("a player who left is still in it", names, ["T1", "T2"])
 	var first: Dictionary = s.players[0]
 	_check("kills and damage", [first.kills, first.damage], [1, 60])
-	_check("the most useful item", first.best, ["spear", 40])
+	_check("the most useful item, weapons aside", first.best, ["overload_coil", 4])
 	_check("items are cut to size", [first["items"].size(), first.more_items > 0], [RunStats.MAX_ITEMS, true])
 	_check("hidden items are left out", first["items"].any(func(i: Array) -> bool: return i[0].begins_with("skill_")), false)
 	_check("the killer and its items", s.players[1].killer, ["golem", [["armor_plate", 2]]])

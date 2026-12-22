@@ -263,6 +263,7 @@ func _check_take() -> void:
 func _check_sheet() -> void:
 	InputSetup.apply()
 	var p := _player(1, Vector3(0.0, 0.1, 0.0))
+	p.items["leg_servos"] = 1
 	p.items["armor_plate"] = 2
 	p.recompute_stats()
 	var sheet := StatSheet.new()
@@ -271,14 +272,11 @@ func _check_sheet() -> void:
 	sheet.refresh(p)
 	var asked: Array[String] = []
 	sheet.drop_requested.connect(func(id: String) -> void: asked.append(id))
-	_check("the first item is selected", sheet.selected_item(), "spear")
-	_press(sheet, "drop_item")
-	_check("a starting weapon is not asked for", asked, [] as Array[String])
-	for i in 2:
-		var wheel := InputEventMouseButton.new()
-		wheel.button_index = MOUSE_BUTTON_WHEEL_DOWN
-		wheel.pressed = true
-		sheet._input(wheel)
+	_check("the first card is selected, not the weapon", sheet.selected_item(), "leg_servos")
+	var wheel := InputEventMouseButton.new()
+	wheel.button_index = MOUSE_BUTTON_WHEEL_DOWN
+	wheel.pressed = true
+	sheet._input(wheel)
 	_check("the wheel moves on", sheet.selected_item(), "armor_plate")
 	_press(sheet, "drop_item")
 	_check("the drop key asks for the selected item", asked, ["armor_plate"] as Array[String])

@@ -263,8 +263,8 @@ func _check_killer() -> void:
 	Combat.deal(_world, {"kind": "enemy", "id": i}, {"kind": "player", "id": 1}, 100000.0, "pure", 0.0)
 	var summary := _world.stats.summary(false)
 	var killer: Array = summary.players[0].killer
-	_check("the end screen's killer is named an elite, with its items", killer,
-		["spider", [["ember_heart", 1], ["armor_plate", 2]], "fiery"])
+	_check("the end screen's killer is named an elite, with its cards", killer,
+		["spider", [["armor_plate", 2]], "fiery"])
 	p.alive = true
 
 

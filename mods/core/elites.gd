@@ -20,9 +20,9 @@ func _stats() -> void:
 	api.stat({"id": BarrierPulse.STAT, "default": 0.0, "min": 0.0, "percent": true})
 
 
-## Chests never give them, and the director rolls them only as part of an elite.
+## Never shown as items: chests never give them, and the director rolls them only as part of an elite.
 func _items() -> void:
-	var own := {"rarity": "yellow", "chest_allowed": false, "enemy_allowed": false}
+	var own := {"rarity": "yellow", "hidden": true}
 	var item := func(d: Dictionary) -> void:
 		d.merge(own)
 		api.item(d)

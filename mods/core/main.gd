@@ -277,8 +277,9 @@ func _register_items() -> void:
 	api.item(_with(skill, {"id": "skill_jump", "stats": {"jump_height": PlayerMotor.DEFAULT_JUMP_HEIGHT}}))
 	api.item(_with(skill, {"id": "skill_slide", "stats": {"slide": 1.0}}))
 	api.item(_with(skill, {"id": "skill_dash", "ability": "dash"}))
-	# The characters' own weapons: they start with them, chests and enemies never get them.
-	var weapon := {"rarity": "white", "chest_allowed": false, "enemy_allowed": false}
+	# The characters' own weapons: they start with them, chests and enemies never get them. Only cards of a pack
+	# are shown as items.
+	var weapon := {"rarity": "white", "hidden": true}
 	api.item(_with(weapon, {"id": "spear", "ability": "spear_throw"}))
 	api.item(_with(weapon, {"id": "ghost_hand", "ability": "hand_bolt"}))
 	api.item(_with(weapon, {"id": "pistol", "ability": "pistol_shot"}))

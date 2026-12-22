@@ -28,7 +28,7 @@ var enemy_allowed := true
 ## Whether chests may give it. Off for a character's own weapons (CharacterDef.items).
 var chest_allowed := true
 ## Not shown to the player as an item: not on the HUD's item strip, in the character sheet or as a pickup.
-## For what the game gives by itself, like the movement skills. Off by default in chests and on enemies.
+## For what the game gives by itself, like the movement skills, weapons and the elites' own items. Off by default in chests and on enemies.
 var hidden := false
 ## Every character starts every run with one copy, whatever its own starting items (CharacterDef.items).
 var innate := false
