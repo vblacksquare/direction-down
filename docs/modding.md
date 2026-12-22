@@ -887,6 +887,8 @@ during a run unless a handler lowers it.
 | `finale.start` | `world, finale` (the boss's, default `victory`), `def_id, cancel`: cancel to stage your own ending, and end the run yourself with `world.finish_run(true)` |
 | `enemy.telegraph` | `world, enemy` (slot, -1 for none), `attack` (id), `telegraph` (mutable: what the players are shown and what will be hit), `cancel` |
 | `enemy.strike` | `world, enemy, attack, telegraph, cancel`: a telegraphed attack lands |
+| `run.started` | `world, seed`: the first tick of a run, its players and map objects are there: drop what you kept of the last run and start your timers (`world.after`) |
+| `run.tick` | `world, delta, time` (seconds of the run): 60 times a second while the run goes on, not while it is paused, over or in the lobby |
 | `run.ended` | `world, won, time` (seconds) |
 <!-- hooks:end -->
 
@@ -905,6 +907,8 @@ mods.
 | `hud.ready` | `world, hud` (a CanvasLayer: add your own Controls) |
 | `lobby.ready` | `screen, box` (the lobby's column of server settings and mods: add your own) |
 | `client.event` | `world, kind, args, cancel`: an event from the server, see below; `cancel` skips the game's own effect |
+| `client.run_started` | `world, joined` (true: this client just entered the match, maybe in the middle of a run; false: the next run of the same match): drop what you kept of the last run |
+| `client.tick` | `world, delta`: every frame of a match, also while it is paused (`world.paused`) |
 | `music.update` | `world` (null in the menu), `track, intensity` (0..1): both may be changed; every frame |
 | `profile.recorded` | `profile` (a copy), `run` (the record just credited): the local profile changed at a run's end or on leaving one |
 | `profile.page` | `screen, box, profile` (a copy): the statistics page; add your own Controls to `box` |
@@ -962,6 +966,27 @@ func _on_event(ctx: Dictionary) -> void:
 
 The tables are generated from the `Hooks.declare(...)` calls (`src/shared/hook_list.gd`):
 `godot --headless --path . --script res://tools/gen_hook_docs.gd`.
+
+## State and timers of a mod
+
+A mod's script lives as long as the game, a run does not, and several runs may follow each other. Reset what
+belongs to a run in `run.started` (server) or `client.run_started` (client). A new run also drops everything
+scheduled with `world.after`, so start repeating timers there again:
+
+```gdscript
+var _kills: Dictionary = {}
+
+func _mod_init() -> void:
+	api.on("run.started", func(ctx: Dictionary) -> void:
+		_kills.clear()
+		_rain(ctx.world))
+
+func _rain(world: World) -> void:
+	world.push_event(["my_mod_rain"])
+	world.after(30.0, _rain.bind(world))  # every 30 s of match time
+```
+
+`run.tick` runs 60 times a second: keep it cheap, and prefer `world.after` for anything rarer.
 
 ## Player settings
 
