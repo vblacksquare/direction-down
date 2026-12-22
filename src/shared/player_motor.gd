@@ -64,6 +64,12 @@ const _REPLICATED := ["grounded", "air_jumps", "coyote_time", "jump_buffer", "st
 	"slide_vel", "carry", "crouching", "combo"]
 
 
+## Identifies the replicated layout, for the join handshake: builds that disagree on it would read each
+## other's snapshots at the wrong indices.
+static func layout_signature() -> int:
+	return hash(_REPLICATED)
+
+
 static func pack_state(state: Dictionary) -> Array:
 	return _REPLICATED.map(func(k: String) -> Variant: return state[k])
 
