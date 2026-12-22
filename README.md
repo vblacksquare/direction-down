@@ -92,8 +92,11 @@ cancels it too. "Персонаж" opens the character selection again.
 The settings are the player limit, friendly fire (players' weapons, projectiles and chain lightning hurt other
 players, through the usual damage pipeline; off by default) and the enemy limit. Only the host changes them:
 the player whose game started the local server, proven by a secret the game hands to that process (an
-environment variable), not by name or order of joining. A host whose game crashes is not the host after
-coming back. A dedicated server has no host: it takes them from `server.cfg` and its arguments, which win:
+environment variable), not by name or order of joining. A host whose game crashes is the host again: the game
+keeps a record of its server in `user://local_server/` (readable by its owner only), and after a restart
+"Играть" finds that server still running and joins it with the secret instead of starting a new one. With
+nobody else connected the server waits 30 s before it exits, after which "Играть" starts a new one.
+A dedicated server has no host: it takes them from `server.cfg` and its arguments, which win:
 
 ```json
 {"version": 1, "modpack": [], "settings": {"max_players": 8, "friendly_fire": false, "max_enemies": 300}}
@@ -102,7 +105,8 @@ coming back. A dedicated server has no host: it takes them from `server.cfg` and
 The local server listens on every network interface, so friends in the same network connect to the address the
 lobby shows (the system firewall may ask once). It exits after 30 s with nobody connected.
 
-A player who connects while a run is on goes straight into it, or watches if the run is over a minute old.
+A server with nobody in the match stands still: the run clock and difficulty wait for a player. A player who
+connects while a run is on goes straight into it, or watches if the run is over a minute old.
 
 ## The finale
 
@@ -171,11 +175,14 @@ Movement, abilities and interaction do nothing meanwhile. The team list and the 
 show health, "dead" or "watching".
 
 Someone new who joins more than 60 s into a run (`--late-join-grace=SEC` on the server) watches too, with no
-body, until a revival or the next run; earlier joiners spawn alive, and so does the first player of a run on a
-server that has been waiting. A player who comes back under the same name gets their state back, alive or not.
+body, until a revival or the next run; earlier joiners spawn alive, and so does the first player of a run. A player who comes
+back under the same name gets their state back, alive or not.
 
-Spectators are no targets and do not count for the director, difficulty, boss health, gold sharing or the
-"everyone is dead" check. Each one receives enemies as seen from the player it watches.
+Spectators are no targets and do not count for the director, gold sharing or the "everyone is dead" check.
+The difficulty, chest prices and the boss fight count everyone taking part in the run, dead ones too (a late
+joiner who only watches is not one of them), so a death does not make the run easier; difficulty never falls
+during a run, unless a mod's `difficulty.compute` lowers it. Each spectator receives enemies as seen from the
+player it watches.
 
 ## The end of a run
 
@@ -192,7 +199,8 @@ and clears them with each new run.
 
 ## Pause and reconnect
 
-Any player can pause the whole server, and a disconnect pauses it automatically. Any player can unpause; the
+Any player can pause the whole server, and a disconnect of someone taking part in the run (alive, or dead in
+it) pauses it automatically; a late joiner who only watches may come and go. Any player can unpause; the
 match resumes after a 3-2-1 countdown. While paused the mouse only turns the camera around the hero; it swings
 back to the aim as the countdown ends. There is no timeout. A player who comes back under the same name during
 the same run gets their items, gold, health, mana and position back. The server drops a silent client after

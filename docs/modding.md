@@ -632,7 +632,9 @@ handlers, so one of them can still revive.
 
 `player.spectating` tells when a player starts to watch. Someone who joins a run late spectates the same way
 (no body, `Player.waiting` is true) and `revive_player` brings them in too. Spectators are not counted as
-players by `difficulty.compute`, the director or boss health.
+players by the director. The `players` of `difficulty.compute`, and boss health and summons, count everyone
+taking part in the run, dead ones included, but not late joiners who only watch; its `value` never falls
+during a run unless a handler lowers it.
 
 <!-- hooks:begin -->
 | Event | Context |
