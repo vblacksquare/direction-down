@@ -17,6 +17,9 @@ var charges_per_extra_copy := 0
 var hold := false
 ## A weapon attack: attack speed shortens its cooldown.
 var attack := false
+## A blow made with the whole body (Player.play_swing). A dash or a slide has no room for one: it is refused until
+## that is over, so a blow of the series is never spent unseen.
+var swing := false
 ## Key it gets when the player has not bound it: "mouse_left", "mouse_right", "mouse_middle" or a key
 ## name ("Q", "F"). Taken or empty: the first free key of AbilityBinds.DEFAULT_KEYS.
 var bind := ""
@@ -53,6 +56,7 @@ func _init(d: Dictionary = {}, p_mod_id: String = "") -> void:
 	charges_per_extra_copy = int(d.get("charges_per_extra_copy", charges_per_extra_copy))
 	hold = bool(d.get("hold", hold))
 	attack = bool(d.get("attack", attack))
+	swing = bool(d.get("swing", swing))
 	bind = str(d.get("bind", bind))
 	movement = bool(d.get("movement", movement))
 	reach = float(d.get("reach", reach))

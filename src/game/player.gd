@@ -16,6 +16,8 @@ const MAX_INPUT_QUEUE := 10
 const STEP_LENGTH := 1.7
 ## Seconds in the air after which touching the ground plays a landing.
 const LAND_AIR_TIME := 0.35
+## A weapon clicked while its last attack is still going on attacks as soon as it can, if that is this soon, seconds.
+const CLICK_BUFFER := 0.45
 ## The spring that brings the camera back after a kick, 1/s^2 and 1/s: over in about a third of a second.
 const KICK_STIFFNESS := 420.0
 const KICK_DAMPING := 22.0
@@ -84,6 +86,8 @@ var _kick := Vector3.ZERO
 var _kick_speed := Vector3.ZERO
 ## The combo blow under way: what play_swing was called with, for the moment it lands.
 var _blow: Dictionary = {}
+## Owning client: weapons clicked but not used yet: ability id -> seconds the click still counts (CLICK_BUFFER).
+var _clicked: Dictionary = {}
 ## Owning client: how far the camera is turned away from the aim (yaw, pitch). Only a pause lets it.
 var orbit := Vector2.ZERO
 var _step_left := 0.0
@@ -249,7 +253,8 @@ func _apply_frame(frame: Array, delta: float) -> void:
 		if def.use.is_valid():
 			def.use.call(world, me, stacks)
 		world.counters.abilities[id] = int(world.counters.abilities.get(id, 0)) + 1
-		world.push_event(["ability", peer_id, Abilities.index_of(id), position])
+		world.push_event(["ability", peer_id, Abilities.index_of(id), position,
+			int(motor["combo"])])
 		Hooks.emit("ability.used", {"world": world, "caster": me, "ability": id, "stacks": stacks})
 	if not stunned and int(frame[5]) & NetConst.BTN_INTERACT:
 		world.player_interact(self)
@@ -434,6 +439,7 @@ func client_tick(delta: float) -> void:
 	if alive:
 		# Only this first run of the frame shows anything: replays after a correction stay silent.
 		for id in _predict(frame, delta):
+			_clicked.erase(id)
 			var def: AbilityDef = Content.abilities[id]
 			if def.play.is_valid():
 				def.play.call(self)
@@ -479,6 +485,10 @@ func _sample_input(delta: float) -> Array:
 	var mv := Vector2.ZERO
 	var buttons := 0
 	var pressed: Array = []
+	for id: String in _clicked.keys():
+		_clicked[id] -= delta
+		if _clicked[id] <= 0.0:
+			_clicked.erase(id)
 	if Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
 		mv = Input.get_vector("move_left", "move_right", "move_forward", "move_back")
 		if Input.is_action_just_pressed("jump"):
@@ -491,7 +501,10 @@ func _sample_input(delta: float) -> Array:
 			buttons |= NetConst.BTN_INTERACT
 		for id: String in ability_state:
 			var def: AbilityDef = Content.abilities[id]
-			if (AbilityBinds.pressed(id) if def.hold else AbilityBinds.just_pressed(id)):
+			var click := AbilityBinds.just_pressed(id)
+			if def.attack and click:
+				_clicked[id] = CLICK_BUFFER
+			if click or _clicked.has(id) or (def.hold and AbilityBinds.pressed(id)):
 				pressed.append(Abilities.index_of(id))
 	return [seq, mv.x, mv.y, yaw, pitch, buttons, pressed]
 
