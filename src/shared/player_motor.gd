@@ -21,6 +21,9 @@ const JUMP_BUFFER := 0.12
 # first, then lasts while crouch stays held and fades to the crouching walk. Its speed outlives it ("carry"):
 # a jump takes it into the air, and letting go of crouch runs it out along the ground.
 # After a slide the next one has to wait SLIDE_REST, so hopping from slide to slide gains nothing.
+# "slide_duration_pct" makes it take that much longer to lose its speed. With "slide_invulnerable" the body is
+# invulnerable while it slides, and the next slide then waits at least as long as this one lasted: however
+# long the slides get, they never cover more than half of the time.
 ## Falling at least this fast (m/s) when touching the ground counts as a landing (a 0.33 m drop).
 const SLIDE_MIN_FALL := 4.0
 ## Speed a slide from a standstill reaches, and the most a landing can make of a fall (a faster run keeps its own).
@@ -77,6 +80,8 @@ static func new_state() -> Dictionary:
 		"slide_vel": Vector3.ZERO, "slide_push": 0.0, "carry": false,
 		# Time until a landing can start a slide again.
 		"slide_rest": 0.0,
+		# How long the slide under way has lasted.
+		"slide_time": 0.0,
 		# Time left since the landing in which a jump is a bunny hop.
 		"hop_time": 0.0,
 		# Crouched on the ground this frame (see crouching()): the others' clients draw it, weapons stay quiet.
@@ -86,7 +91,7 @@ static func new_state() -> Dictionary:
 
 const _REPLICATED := ["grounded", "air_jumps", "coyote_time", "jump_buffer", "stun_time", "slow_mult",
 	"slow_time", "burst_time", "burst_vel", "burst_hover", "burst_wait", "invuln_time", "cap_speed", "cap_time",
-	"slide_vel", "slide_push", "slide_rest", "hop_time", "carry", "crouching", "combo"]
+	"slide_vel", "slide_push", "slide_rest", "slide_time", "hop_time", "carry", "crouching", "combo"]
 
 
 ## Identifies the replicated layout, for the join handshake: builds that disagree on it would read each
@@ -197,7 +202,8 @@ static func step(body: CharacterBody3D, frame: Array, stats: Dictionary, state: 
 	var v := body.velocity
 	var horizontal := Vector2(v.x, v.z)
 	if slide != Vector3.ZERO:
-		horizontal = _slide(slide, aim, push, delta)
+		var friction := SLIDE_FRICTION / (1.0 + float(stats.get("slide_duration_pct", 0.0)) / 100.0)
+		horizontal = _slide(slide, aim, push, friction, delta)
 		push = maxf(push - SLIDE_ACCEL * delta, 0.0)
 		if push <= 0.0 and horizontal.length() <= speed:
 			slide = Vector3.ZERO  # down to the crouching walk
@@ -287,8 +293,15 @@ static func step(body: CharacterBody3D, frame: Array, stats: Dictionary, state: 
 			slide = _slide_start(body.velocity, aim, yaw)
 			push = _slide_push(body.velocity, slide.length(), fall)
 			body.velocity = Vector3(slide.x, body.velocity.y, slide.z)
+	var slide_time := float(state["slide_time"]) + delta if slide != Vector3.ZERO else 0.0
+	state["slide_time"] = slide_time
 	if slide != Vector3.ZERO:
-		state["slide_rest"] = SLIDE_REST  # runs from the slide's last step
+		var rest := SLIDE_REST
+		if float(stats.get("slide_invulnerable", 0.0)) > 0.0:
+			# Lasts until the next step's timers: exactly as long as the body slides.
+			state["invuln_time"] = maxf(float(state["invuln_time"]), delta)
+			rest = maxf(rest, slide_time)
+		state["slide_rest"] = rest  # runs from the slide's last step
 	state["slide_vel"] = slide
 	state["slide_push"] = push if slide != Vector3.ZERO else 0.0
 	state["grounded"] = body.is_on_floor() or on_back
@@ -313,13 +326,13 @@ static func _slide_push(velocity: Vector3, start: float, fall: float) -> float:
 
 
 ## One step of a slide: it speeds up while `push` is left, then slows down; the movement keys turn it a little.
-static func _slide(slide: Vector3, aim: Vector2, push: float, delta: float) -> Vector2:
+static func _slide(slide: Vector3, aim: Vector2, push: float, friction: float, delta: float) -> Vector2:
 	var h := Vector2(slide.x, slide.z)
 	var dir := h.normalized()
 	if aim.length_squared() > 0.01:
 		var turn := SLIDE_TURN * delta
 		dir = dir.rotated(clampf(dir.angle_to(aim), -turn, turn))
-	var gain := minf(push, SLIDE_ACCEL * delta) if push > 0.0 else -SLIDE_FRICTION * delta
+	var gain := minf(push, SLIDE_ACCEL * delta) if push > 0.0 else -friction * delta
 	return dir * maxf(h.length() + gain, 0.0)
 
 

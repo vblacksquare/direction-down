@@ -339,8 +339,7 @@ func refresh_items() -> void:
 		_sheet.refresh(p)
 
 
-## The band at the bottom: the item's icon, name in its rarity colour and the first line of its
-## description.
+## The band at the bottom: the item's icon, name in its rarity colour and its short phrase.
 func pickup(def: ItemDef) -> void:
 	var p := world.local_player if world else null
 	var stacks: int = p.items.get(def.id, 1) if p else 1
@@ -351,8 +350,7 @@ func pickup(def: ItemDef) -> void:
 	_pickup_icon.add_child(icon)
 	_pickup_name.text = Describe.label(def.name_key, def.id).to_upper()
 	_pickup_name.add_theme_color_override("font_color", color)
-	var desc := Describe.item(def, stacks).split("\n")[0]
-	_pickup_text.text = RegEx.create_from_string("\\[[^\\]]*\\]").sub(desc, "", true)
+	_pickup_text.text = Describe.short(def, stacks)
 	_pickup_text.visible = _pickup_text.text != ""
 	_pickup.visible = true
 	_pickup.modulate.a = 1.0

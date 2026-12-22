@@ -51,7 +51,8 @@ func _on_damage_after(ctx: Dictionary) -> void:
 ```
 
 Texts are translation keys. An item `my_item` uses `ITEM_MY_ITEM_NAME`, `ITEM_MY_ITEM_DESC`,
-`ITEM_MY_ITEM_LORE`; put them into `lang/ru.json`. Its stat bonuses describe themselves (see
+`ITEM_MY_ITEM_LORE`, and `ITEM_MY_ITEM_SHORT`, the short phrase shown when it is picked up (without it, the
+first line of the description). Put them into `lang/ru.json`. Its stat bonuses describe themselves (see
 [Stats and item texts](#stats-and-item-texts)), so `DESC` only explains behaviour and may be left out.
 
 ## Build and install
@@ -128,8 +129,8 @@ A body's stats are the stat defaults, then its own values (enemy definition), th
 item copy, then `stats.compute` handlers, then each stat's `min`/`max`. Players and enemies use the same
 stats. The base ones: `max_health`, `health_regen`, `max_mana`, `mana_regen`, `armor`, `magic_resist`,
 `evasion`, `damage_pct`, `attack_speed_pct`, `crit_chance`, `crit_mult`, `lifesteal` (from attacks),
-`spell_lifesteal` (from everything else), `move_speed`, `move_speed_pct`, `sprint`, `slide`, `jump_height`,
-`extra_jumps`, `control_resist`.
+`spell_lifesteal` (from everything else), `move_speed`, `move_speed_pct`, `sprint`, `slide`,
+`slide_duration_pct`, `slide_invulnerable`, `jump_height`, `extra_jumps`, `control_resist`.
 
 A stat is named by `STAT_<ID>`. `percent: true` shows it with `%`; `unit` puts another suffix after the
 number (a translation key such as `UNIT_PER_SECOND`, `UNIT_METRES_PER_SECOND`, `UNIT_SECONDS`, or plain
@@ -138,7 +139,8 @@ text); `flag: true` shows "yes" / "no" instead of a number and leaves the stat o
 Hold Tab in the game for the character sheet: every stat, every item with its full description for the
 copies held, every ability. Item descriptions are built from data:
 
-- each entry of `stats` becomes a line "Armor +30 (+10 per copy)";
+- each entry of `stats` becomes a line "Armor +30 (+10 per copy)" (`flag` stats are left out: say what they do in
+  `DESC`);
 - `DESC` explains behaviour, with `{name}` for each entry of `values`;
 - `LORE` follows in italics.
 
@@ -293,7 +295,13 @@ letting go of crouch runs it out along the ground. After a slide no landing star
 A jump within `HOP_WINDOW` seconds of landing (or pressed just before it) while moving and not crouched is a
 bunny hop: it adds `HOP_GAIN` m/s, up to `HOP_MAX_MULT` times the walking or sprinting speed.
 
-`motor["slide_vel"]` is the slide's velocity (zero when not sliding).
+Two stats change the slide, for any item (core's `sliding_kneepads` uses both):
+
+- `slide_duration_pct`: a slide takes that much longer to lose its speed after speeding up;
+- `slide_invulnerable` (> 0): the body is invulnerable for as long as it slides, and the next slide has to wait
+  as long as this one lasted, at least `SLIDE_REST`, so longer slides never cover more than half of the time.
+
+`motor["slide_vel"]` is the slide's velocity (zero when not sliding), `motor["slide_time"]` how long it has lasted.
 
 ## Abilities
 

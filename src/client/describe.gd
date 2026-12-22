@@ -47,6 +47,15 @@ static func item(def: ItemDef, stacks: int) -> String:
 	return "\n".join(lines)
 
 
+## The short phrase shown when an item is picked up; without one, the first line of the full description,
+## as plain text.
+static func short(def: ItemDef, stacks: int) -> String:
+	var text := t(def.short_key)
+	if text != def.short_key:
+		return text
+	return RegEx.create_from_string("\\[[^\\]]*\\]").sub(item(def, stacks).split("\n")[0], "", true)
+
+
 ## A behaviour number of an item for `stacks` copies, followed by its growth per copy if it grows.
 static func value_text(def: ItemDef, name: String, stacks: int) -> String:
 	var v: Array = def.values[name]

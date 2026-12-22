@@ -6,6 +6,8 @@ extends RefCounted
 
 var id := ""
 var name_key := ""
+## A short phrase shown when the item is picked up (the full description is on the character sheet).
+var short_key := ""
 var desc_key := ""
 var lore_key := ""
 var rarity := "white"
@@ -32,6 +34,7 @@ func _init(d: Dictionary = {}, p_mod_id: String = "") -> void:
 	id = str(d.get("id", ""))
 	var key := "ITEM_" + id.to_upper()
 	name_key = str(d.get("name_key", key + "_NAME"))
+	short_key = str(d.get("short_key", key + "_SHORT"))
 	desc_key = str(d.get("desc_key", key + "_DESC"))
 	lore_key = str(d.get("lore_key", key + "_LORE"))
 	rarity = str(d.get("rarity", "white"))
