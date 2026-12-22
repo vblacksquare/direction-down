@@ -39,6 +39,7 @@ func _run() -> void:
 	_check_key_hints()
 	_check_packed_icon()
 	await _check_full_bars()
+	await _check_mod_warning()
 	_remove(_path)
 	print("[test] screens: %s" % ("ok" if _failed == 0 else "%d failed" % _failed))
 	get_tree().quit(1 if _failed > 0 else 0)
@@ -242,6 +243,33 @@ func _check_full_bars() -> void:
 		abilities.intersects(hud._own[0].get_global_rect())], [false, false])
 	remove_child(hud)
 	hud.queue_free()
+
+
+## Mods run their own code: the player is told to install only trusted ones, where they manage them and
+## before anything is downloaded.
+func _check_mod_warning() -> void:
+	var menu := ModsMenu.new()
+	add_child(menu)
+	_check("the mods menu warns", _says(menu, "доверенных источников"), true)
+	var plan := {"missing": [], "enable": [], "disable": [],
+		"download": [{"id": "shock", "version": "1.0.0", "repo": "someone/shock@v1.0.0"}]}
+	var join := JoinModsDialog.new()
+	join.plan = plan
+	add_child(join)
+	_check("so does a download from a server's list", _says(join, "доверенных источников"), true)
+	plan.download = []
+	plan.enable = ["shock"]
+	var enable := JoinModsDialog.new()
+	enable.plan = plan
+	add_child(enable)
+	_check("... not needed for mods already installed", _says(enable, "доверенных источников"), false)
+	for dialog: Node in [menu, join, enable]:
+		dialog.queue_free()
+	await get_tree().process_frame
+
+
+func _says(node: Node, text: String) -> bool:
+	return node.find_children("*", "Label", true, false).any(func(l: Label) -> bool: return text in l.text)
 
 
 func _check(what: String, got: Variant, want: Variant) -> void:
