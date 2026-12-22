@@ -25,6 +25,9 @@ const LIGHT_FLASH := 6.0
 const SPLASH := 0.6
 const FADE := 0.12
 
+## Where the splash goes, which outlives the charge; null: beside this. Not into the hero's model: what recolours the
+## model goes through every mesh in it.
+var splashes: Node3D
 ## What is shown now, 0 to 1.
 var charge := 0.0
 var _strands: MeshInstance3D
@@ -96,7 +99,7 @@ func advance(delta: float, pole: Transform3D, now: float, held: bool) -> bool:
 	if just:
 		_full_for = 0.0
 		if is_inside_tree() and float(Settings.values.effects_intensity) > 0.0:
-			GhostSplash.burst(get_parent(), global_transform * Vector3(0.0, TIP, 0.0), -global_basis.y, SPLASH)
+			GhostSplash.burst(splashes if splashes else get_parent(), global_transform * Vector3(0.0, TIP, 0.0), -global_basis.y, SPLASH)
 	elif _full_for >= 0.0:
 		_full_for += delta
 	var flash := 1.0 - smoothstep(0.0, FLASH_TIME, _full_for) if _full_for >= 0.0 else 0.0

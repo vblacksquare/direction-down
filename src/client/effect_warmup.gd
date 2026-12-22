@@ -25,6 +25,8 @@ var _slick: GhostSlick
 var _cut: BladeCut
 ## What a thrown weapon tears along behind it.
 var _trail: GhostTrail
+## What gathers on a weapon held back for a throw.
+var _charge: ThrowCharge
 
 
 ## hero: the local player, whose weapon is drawn as it looks when thrown; may be null.
@@ -62,6 +64,7 @@ func _process(delta: float) -> void:
 	_cut.advance(delta, true, at, Vector3.FORWARD, at)
 	_trail.follow(Transform3D(Basis.IDENTITY, at), 1.0)
 	_trail.advance(delta)
+	_charge.advance(delta, Transform3D(Basis.IDENTITY, PLACE), 1.0, true)
 	if _frames > FRAMES and _time > SECONDS:
 		queue_free()
 
@@ -145,9 +148,8 @@ func _add_lasting() -> void:
 	ward.advance(SlideWard.FADE * 0.5, true)
 	GhostGrasp.sample(_stage, PLACE)
 	_stage.add_child(BossView.sector(0.0, 1.0, PI, 0.3))
-	var charge := ThrowCharge.new()
-	_stage.add_child(charge)
-	charge.advance(ThrowCharge.FADE, Transform3D(Basis.IDENTITY, PLACE), 1.0, true)
+	_charge = ThrowCharge.new()
+	_stage.add_child(_charge)
 	var weapon := Models.polearm(_hero.visual) if _hero and _hero.visual else null
 	if weapon:
 		_stage.add_child(weapon)

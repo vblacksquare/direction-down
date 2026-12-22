@@ -369,6 +369,15 @@ static func _swing(sk: Skeleton3D, prefix: String, last: int, tip: float, radius
 	return sim
 
 
+## Everything drawn under `hero`, but for what has no mesh: an effect or a mod's part hung on him may have none.
+static func _drawn_under(hero: Node) -> Array[MeshInstance3D]:
+	var out: Array[MeshInstance3D] = []
+	for mi: MeshInstance3D in hero.find_children("*", "MeshInstance3D", true, false):
+		if mi.mesh:
+			out.append(mi)
+	return out
+
+
 ## How solid the hero's ghostly parts are, 0 to 1: 1 hides what is behind them, 0 is barely visible. All of
 ## them, the head, the neck, the arm, the leg and the flying hand, are always equally solid. They start at 0.5.
 ## The right arm trembles by as much as they are see-through: not at all at 1.
@@ -376,7 +385,7 @@ static func _swing(sk: Skeleton3D, prefix: String, last: int, tip: float, radius
 static func set_ghost_presence(hero: Node, presence: float) -> void:
 	for tremor: Tremor in hero.find_children("*", "Tremor", true, false):
 		tremor.strength = 1.0 - clampf(presence, 0.0, 1.0)
-	for mi: MeshInstance3D in hero.find_children("*", "MeshInstance3D", true, false):
+	for mi in _drawn_under(hero):
 		for i in mi.mesh.get_surface_count():
 			var part := mi.get_surface_override_material(i) as ShaderMaterial
 			if part and part.resource_name in GHOSTLY:
@@ -387,7 +396,7 @@ static func set_ghost_presence(hero: Node, presence: float) -> void:
 
 ## How bright the hero's glowing parts are, the burning hem and the lines on the polearm: 0 (out) to 1.
 static func set_neon(hero: Node, left: float) -> void:
-	for mi: MeshInstance3D in hero.find_children("*", "MeshInstance3D", true, false):
+	for mi in _drawn_under(hero):
 		for i in mi.mesh.get_surface_count():
 			var mat := mi.get_surface_override_material(i) as ShaderMaterial
 			if mat and is_neon(mi.mesh, i):
@@ -400,7 +409,7 @@ static func set_neon(hero: Node, left: float) -> void:
 ## shows once he is whole.
 static func set_formed(hero: Node, formed: float) -> void:
 	var whole := formed >= 1.0
-	for mi: MeshInstance3D in hero.find_children("*", "MeshInstance3D", true, false):
+	for mi in _drawn_under(hero):
 		if mi.skin and mi.mesh.has_meta("hero"):
 			mi.set_instance_shader_parameter("formed", clampf(formed, 0.0, 1.0))
 			if whole == mi.has_meta("forming"):
@@ -435,7 +444,7 @@ static func _swap_forming(mi: MeshInstance3D, on: bool) -> void:
 
 ## How much of the ghost hand that flies off with the polearm is shown, 0 (not at all) to 1.
 static func set_ghost_hand(hero: Node, shown: float) -> void:
-	for mi: MeshInstance3D in hero.find_children("*", "MeshInstance3D", true, false):
+	for mi in _drawn_under(hero):
 		for i in mi.mesh.get_surface_count():
 			var hand := mi.get_surface_override_material(i) as ShaderMaterial
 			if hand and hand.resource_name == "ghost_hand":
@@ -444,7 +453,7 @@ static func set_ghost_hand(hero: Node, shown: float) -> void:
 
 ## A burst of power through the hero's ghost leg, 0 to 1: at 1 it turns solid and blazes. For the dash.
 static func set_leg_surge(hero: Node, surge: float) -> void:
-	for mi: MeshInstance3D in hero.find_children("*", "MeshInstance3D", true, false):
+	for mi in _drawn_under(hero):
 		for i in mi.mesh.get_surface_count():
 			var leg := mi.get_surface_override_material(i) as ShaderMaterial
 			if leg and leg.resource_name == "ghost":
@@ -455,8 +464,8 @@ static func set_leg_surge(hero: Node, surge: float) -> void:
 ## the "polearm" bone, in that bone's space (the shaft along Y toward the blade). hero is what player() returned,
 ## or a parent of it. Null when there is none.
 static func polearm(hero: Node) -> Node3D:
-	for mi: MeshInstance3D in hero.find_children("*", "MeshInstance3D", true, false):
-		if mi.skin == null or mi.mesh == null:
+	for mi in _drawn_under(hero):
+		if mi.skin == null:
 			continue
 		var sk := mi.get_node_or_null(mi.skeleton) as Skeleton3D
 		var bind := -1

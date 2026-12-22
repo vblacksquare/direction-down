@@ -38,6 +38,7 @@ func _physics_process(_delta: float) -> void:
 	_check_plain()
 	_check_pose()
 	_check_look()
+	_check_hero()
 	print("[test] charged_throw: %s" % ("ok" if _failed == 0 else "%d failed" % _failed))
 	get_tree().quit(1 if _failed > 0 else 0)
 
@@ -256,6 +257,35 @@ func _check_look() -> void:
 	arc.show_charge(1.0, DT)
 	_check("the crosshair flares up when it is full", arc._flare, 1.0)
 	arc.free()
+
+
+## In the match: a throw held to a full charge and long after, while the mana, and with it the ghostly parts, changes.
+## The splash of a full charge dries up meanwhile and must not be part of the hero's model.
+func _check_hero() -> void:
+	var world := World.new()
+	world.set_process(false)
+	world.set_physics_process(false)
+	add_child(world)
+	world._s_spawn_player(7, "Hero", {"spear": 1}, Vector3.ZERO, 0.0, 0.0, "spearman")
+	var p: Player = world.players[7]
+	p.set_process(false)
+	p.snaps = [[0.0, Vector3.ZERO, 0.0, 0.0]]
+	p.ability_state["spear_throw"][WeaponDef.GAUGE] = 1.0
+	var splashed := false
+	for i in 90:
+		p.mana = float(p.stats["max_mana"]) * (0.2 + 0.6 * (i % 2))
+		p._show_mana_on_ghost()
+		p._pose(DT)
+		for splash: GhostSplash in world.find_children("*", "GhostSplash", true, false):
+			splashed = true
+			_check("the splash is not in the model", p.visual.is_ancestor_of(splash), false)
+			splash._process(DT)
+	_check("a full charge splashes", splashed, true)
+	var bare := MeshInstance3D.new()
+	p.visual.add_child(bare)
+	p.set_ghost_presence(0.4)
+	_check("a part without a mesh does no harm", Models._drawn_under(p.visual).has(bare), false)
+	world.free()
 
 
 # --- Helpers -------------------------------------------------------------------
