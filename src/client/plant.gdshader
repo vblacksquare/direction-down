@@ -9,6 +9,8 @@ uniform float wind_speed = 1.7;
 uniform float fade_start = 55.0;
 uniform float fade_end = 75.0;
 
+#include "res://src/client/meadow.gdshaderinc"
+#include "res://src/client/weather_surface.gdshaderinc"
 #include "res://src/client/painted_light.gdshaderinc"
 #include "res://src/client/view_clearing.gdshaderinc"
 
@@ -18,8 +20,8 @@ void vertex() {
 	float h = max(VERTEX.y, 0.0);
 	float phase = base.x * 0.35 + base.z * 0.27;
 	float gust = sin(TIME * wind_speed + phase) + 0.5 * sin(TIME * wind_speed * 2.3 + phase * 1.7);
-	VERTEX.x += gust * sway * h * h;
-	VERTEX.z += cos(TIME * wind_speed * 0.8 + phase) * sway * 0.6 * h * h;
+	VERTEX.x += gust * sway * weather_wind * h * h;
+	VERTEX.z += cos(TIME * wind_speed * 0.8 + phase) * sway * weather_wind * 0.6 * h * h;
 	VERTEX *= fade;
 }
 
@@ -29,7 +31,7 @@ void fragment() {
 	}
 	// Vertex colours are linear (glTF). Both faces are lit like the ground under them (up-facing normal): the back
 	// would otherwise be lit from below and come out nearly black.
-	ALBEDO = COLOR.rgb;
+	ALBEDO = mix(COLOR.rgb * (1.0 - 0.3 * weather_wet), weather_cover_color.rgb, weather_cover * 0.55);
 	NORMAL = normalize((VIEW_MATRIX * vec4(0.0, 1.0, 0.0, 0.0)).xyz);
 	ROUGHNESS = 1.0;
 }

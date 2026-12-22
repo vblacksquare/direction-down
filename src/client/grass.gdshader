@@ -27,6 +27,7 @@ uniform float root_light = 0.8;
 uniform float tip_light = 1.4;
 
 #include "res://src/client/meadow.gdshaderinc"
+#include "res://src/client/weather_surface.gdshaderinc"
 #include "res://src/client/painted_light.gdshaderinc"
 #include "res://src/client/view_clearing.gdshaderinc"
 
@@ -59,10 +60,12 @@ void vertex() {
 	float front = vnoise(at.xz * 0.07 - vec2(TIME * wind_speed * 0.35, TIME * wind_speed * 0.2));
 	float gust = 0.25 + 1.5 * front * front;
 	float shiver = sin(TIME * wind_speed * 3.1 + COLOR.g * 6.283 + at.x * 0.8);
-	v.xz += (vec2(0.8, 0.45) * gust + 0.25 * vec2(shiver, -shiver)) * sway * t * t * size;
+	v.xz += (vec2(0.8, 0.45) * gust + 0.25 * vec2(shiver, -shiver)) * sway * weather_wind * t * t * size;
 	VERTEX = v;
 
 	blade_color = meadow_color(at.xz, ground.g, ground.b) * mix(root_light, tip_light + 0.25 * (COLOR.r - 0.5), t);
+	// Ash gathers on the tips.
+	blade_color = mix(weathered(blade_color, at, 0.0), weather_cover_color.rgb, settled(at, 1.0) * (0.25 + 0.5 * t));
 	// The patch is sheared along the slope: its axes lie on the ground.
 	ground_normal = normalize(cross(MODEL_MATRIX[2].xyz, MODEL_MATRIX[0].xyz));
 }

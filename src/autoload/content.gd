@@ -20,6 +20,7 @@ var music: Dictionary = {}     # id -> MusicDef, a layer of a track
 var planets: Dictionary = {}   # id -> PlanetDef
 ## Planet id -> what only it is dressed with: "textures", "scatter", "vista", as below (PlanetDef.dress).
 var planet_dress: Dictionary = {}
+var weathers: Dictionary = {}  # id -> WeatherDef
 var modes: Dictionary = {}     # id -> GameModeDef
 var actions: Dictionary = {}   # id -> ActionDef, keys of mods
 ## Ids of the actions that travel in the input frame, sorted (ActionDef.bit).
@@ -165,6 +166,11 @@ func register_planet(def: PlanetDef) -> void:
 	planets[def.id] = def
 
 
+func register_weather(def: WeatherDef) -> void:
+	_note_replaced("weather", weathers.get(def.id), def)
+	weathers[def.id] = def
+
+
 func register_mode(def: GameModeDef) -> void:
 	_note_replaced("mode", modes.get(def.id), def)
 	modes[def.id] = def
@@ -279,6 +285,7 @@ func clear() -> void:
 	actions.clear()
 	modes.clear()
 	planets.clear()
+	weathers.clear()
 	planet_dress.clear()
 	shared_actions.clear()
 	movement.clear()

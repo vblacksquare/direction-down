@@ -173,6 +173,7 @@ never checked. Private repositories are not supported.
 | `api.sound({...})` | Sound, see below |
 | `api.music({...})` | A looping layer of a music track, see Music |
 | `api.planet({...})` | A planet for levels to lie on, see [Game modes and levels](#game-modes-and-levels) |
+| `api.weather({...})` | A kind of weather, see [Weather](#weather) |
 | `api.mode({...})` | A game mode, see [Game modes and levels](#game-modes-and-levels) |
 | `api.action({...})`, `api.movement({...})`, `api.motor_state({...})` | A key, the numbers of the movement, state of a move of your own, see [Movement](#movement) |
 | `api.map_object({...})` | Something on the map that can be used once, see [Map objects](#map-objects) |
@@ -575,6 +576,7 @@ func _pull(ctx: Dictionary) -> void:
 | `move.before` | `body` (the Player), `frame, stats, motor, delta, cancel`: a player is about to make one step of movement; change `motor` or `body.velocity`, or set `cancel` and move the body yourself |
 | `move.velocity` | same without `cancel`, plus `velocity` (mutable): what the game made of the keys, gravity, jumps and slides, right before the body moves by it |
 | `move.after` | `body, frame, stats, motor, delta`: the step is made; `motor.grounded` is this step's |
+| `weather.choose` | `seed, stage, planet, data, n` (how many came before it), `time` (of the run, when it sets in), `before`, `weather` (id, mutable), `seconds` (mutable): which weather comes next; go only by what is in here, or the players will have different weather |
 <!-- move-hooks:end -->
 
 **Keys.** `api.action` adds a key to the settings page: `id`, `bind` (default key, as for abilities; if something has
@@ -1171,6 +1173,7 @@ api.mode({"id": "expedition", "planet": "ice"})
 | `rules` | The keys of `LevelGenerator.DEFAULT_RULES`, before `level.rules` |
 | `blocks`, `textures`, `scatter`, `vista` | Folders as for `api.level_blocks` and the others, for this planet only. What it lacks comes from the first planet |
 | `common_pieces` | `true`: it is also built of the pieces made for no planet in particular. A piece names its own in `planets` |
+| `weather` | Weather id -> its chance here (`{"rain": 3, "storm": 1}`); what is not named never comes. Without it all kinds come |
 | `generator` | `func(run_seed, pieces, rules) -> LevelGenerator.Layout` instead of the game's |
 
 A generator runs on the server and on every client and must make the same of the same arguments: take random numbers
@@ -1184,6 +1187,35 @@ something incomplete is reported, and the game's generator steps in.
 `mods_src/example_ice_planet` is a planet with all of this.
 
 `mods_src/example_journey` is a mode of three levels in a row.
+
+## Weather
+
+The base game has `clear`, `rain`, `storm` and `ash` (`mods/core/weather.gd`). One turns into the next every few minutes.
+Which one comes follows from the level's seed and the time of the run, so everybody sees the same and nothing is sent.
+It changes looks and sound only; a mod that wants more asks `world.level.weather.at(world.run_time)`, on the server too.
+
+```gdscript
+api.weather({"id": "snow", "weight": 2.0, "cover": 0.9, "cover_color": Color(0.8, 0.84, 0.9), "wind": 0.7,
+	"air": {"sun_energy": 0.6, "fog_end": 0.3},
+	"fall": {"count": 14000, "width": 0.04, "length": 0.04, "speed": 1.6, "sway": 0.4, "color": Color(0.9, 0.93, 1.0, 0.9)}})
+```
+
+| Field | Meaning |
+| --- | --- |
+| `weight` | Its chance against the others, unless the planet has its own; 0: only when `weather.choose` names it |
+| `min_time`, `max_time` | How long it lasts, seconds |
+| `air` | `LevelAtmosphere.DEFAULTS` key -> what the planet's own value is multiplied by, a number or a `Color`. It fits every planet; the sun stays where it is |
+| `fall` | What comes down, the keys of `WeatherDef.FALL`: `count`, `color`, `width`, `length` (as long as wide: a flake that tumbles), `speed`, `wind`, `sway`, `vary`, `splashes`, `embers` (share that glows), `ember_color`. Without it nothing falls |
+| `wet` | 0 to 1: the ground darkens, shines and gets puddles |
+| `cover`, `cover_color` | 0 to 1: how much of the ground is covered little by little, and the colour (ash, snow) |
+| `wind` | How hard the grass is blown about, 1 is usual |
+| `lightning` | Seconds between two strokes on average; 0: none |
+| `sound`, `thunder_sound` | A loop heard everywhere; the thunder |
+
+`weather.choose` may change every choice; it runs on every computer, so the mod has to be `both` and go by what is in the
+context only. On clients `weather.changed` and `weather.strike` tell what goes on. A shader of a mod can include
+`res://src/client/weather_surface.gdshaderinc` (after `meadow.gdshaderinc`) to get wet and covered like the ground.
+`--weather=rain` keeps one kind all the time, for a look at it.
 
 ## Hooks
 
@@ -1283,6 +1315,8 @@ mods.
 | `projectile.draw` | `world` (the client's), `projectile` (its type), `thrown, owner, data, returning, age, dt, position, velocity` (the last two mutable): every frame of a drawn flight, looks only; to show what `projectile.fly` does on the server, register the same handler for both in a `both` mod |
 | `client.level_changed` | `world, stage, planet, data`: this client has built the next level (`world.level` is a new node): drop what you kept of the last one |
 | `level.atmosphere` | `level, air, seed, stage, planet, data`: the air and light of the level being built (`air`, mutable: LevelAtmosphere.DEFAULTS) |
+| `weather.changed` | `world, weather, before` (WeatherDef ids), `seconds` (until the next one): another weather sets in |
+| `weather.strike` | `world, position, seed, cancel`: lightning strikes (looks only; it is the same on every client, and the server can ask `world.level.weather.strikes(after, until)`) |
 | `camera.update` | `world, player` (the one the camera follows), `camera, distance, fov, delta`: every frame; `distance` (metres behind the shoulder, reached smoothly) and `fov` are mutable |
 <!-- client-hooks:end -->
 

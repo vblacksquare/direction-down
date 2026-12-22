@@ -28,6 +28,7 @@ const BossContent := preload("boss.gd")
 const EliteContent := preload("elites.gd")
 const BasePack := preload("base_pack.gd")
 const InnatePack := preload("innate_pack.gd")
+const Weather := preload("weather.gd")
 ## Kept: its hook handlers live only as long as it does.
 var _elite_content: EliteContent
 
@@ -48,6 +49,7 @@ func _mod_init() -> void:
 	_elite_content = EliteContent.new(api)
 	_elite_content.register()
 	_register_level()
+	Weather.register(api)
 	# Knife kills restore a bit of mana.
 	api.on("enemy.killed", _on_enemy_killed)
 
@@ -151,6 +153,10 @@ func _register_sounds() -> void:
 	s.call("ui_error", "ui", 1, -6.5, {"pitch_random": 0.0, "priority": 1})
 	# Ambience (loops): the planet everywhere, a hum near each glowing crystal.
 	s.call("amb_planet", "ambience", 0, -19.0, {"pitch_random": 0.0, "volume_random_db": 0.0})
+	s.call("amb_rain", "ambience", 0, -8.0, {"pitch_random": 0.0, "volume_random_db": 0.0})
+	s.call("amb_storm", "ambience", 0, -11.5, {"pitch_random": 0.0, "volume_random_db": 0.0})
+	s.call("amb_ash", "ambience", 0, -17.5, {"pitch_random": 0.0, "volume_random_db": 0.0})
+	s.call("thunder", "world", 4, -1.0, {"max_voices": 3, "priority": 1, "pitch_random": 0.12})
 	s.call("amb_pillar", "ambience", 0, -19.0, {"max_distance": 10.0, "pitch_random": 0.03})
 
 

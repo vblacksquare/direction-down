@@ -46,6 +46,7 @@ const FOG_FADE_DISTANCE := 25.0
 const FOG_FOLLOW := 2.5
 ## Metres from the camera the sun's shadows reach at full quality.
 const SUN_SHADOW_DISTANCE := 140.0
+
 ## The rules the level was built with (LevelGenerator.DEFAULT_RULES, changed by mods).
 var rules: Dictionary = {}
 ## Its air and light: LevelAtmosphere.DEFAULTS, changed by the planet and by mods. Clients only.
@@ -75,6 +76,13 @@ var _sun: DirectionalLight3D
 var _sky_mat: ShaderMaterial
 ## The volumetric fog's volumes, once built.
 var _mist: Array[Node] = []
+var _mist_mat: FogMaterial
+var _border_mat: FogMaterial
+var _curtains: Array[ShaderMaterial] = []
+var _ramp: GradientTexture1D
+## Which weather comes when, on the server too; clients also draw it.
+var weather: WeatherClock
+var _weather_view: WeatherView
 var _run_seed := 0
 ## Settings.graphics_revision the level was last dressed for.
 var _graphics_revision := -1
@@ -83,6 +91,7 @@ var _graphics_revision := -1
 ## info: what the server chose (Stages.info): "stage", "planet", "data" and "mode".
 func build(run_seed: int, with_visuals: bool, info: Dictionary = {}) -> void:
 	_visuals = with_visuals
+	weather = WeatherClock.new(run_seed, info)
 	var planet: PlanetDef = Content.planets.get(info.get("planet", ""))
 	PlanetDef.current = planet
 	rules = LevelGenerator.complete_rules(planet.rules if planet else {})
@@ -109,6 +118,9 @@ func build(run_seed: int, with_visuals: bool, info: Dictionary = {}) -> void:
 		_build_visuals(pieces, run_seed)
 		_environment()
 		apply_graphics()
+		_weather_view = WeatherView.new()
+		_weather_view.setup(self, air)
+		add_child(_weather_view)
 
 
 ## What the planet's own generator makes of it; null, with a report, if that is no complete layout.
@@ -206,10 +218,12 @@ func clamp_inside(p: Vector3, margin: float = 3.0) -> Vector3:
 
 
 ## Client: follows the local player: thickens the fog the further it is past the border, and streams the
-## grass and the other scatter in round it.
-func update_local(p: Vector3, delta: float) -> void:
+## grass and the other scatter in round it. time: of the run, for the weather.
+func update_local(p: Vector3, delta: float, time: float = 0.0) -> void:
 	if _graphics_revision != Settings.graphics_revision:
 		apply_graphics()
+	if _weather_view:
+		_weather_view.advance(time, delta, p)
 	update_outside(distance_outside(p), delta)
 	if _scatter:
 		_scatter.follow(p)
@@ -577,31 +591,23 @@ func _glass(color: Color) -> StandardMaterial3D:
 ## The air of the planet. The first one: a pale hazy overcast sky with a world hanging in it, a low cold sun, depth haze, muted colour
 ## grading, soft lighting (what the settings switch off is in apply_graphics).
 func _environment() -> void:
-	var sun := DirectionalLight3D.new()
-	sun.light_color = air.sun_color
-	sun.light_energy = air.sun_energy
-	sun.rotation = Vector3(deg_to_rad(air.sun_pitch), deg_to_rad(air.sun_yaw), 0.0)
-	_sun = sun
-	var to_sun := sun.basis.z
-	var sky_mat := ShaderMaterial.new()
-	sky_mat.shader = preload("res://src/client/sky.gdshader")
-	sky_mat.set_shader_parameter("sun_dir", to_sun)
-	for p: String in LevelAtmosphere.SKY:
-		sky_mat.set_shader_parameter(p, air[LevelAtmosphere.SKY[p]])
+	_sun = DirectionalLight3D.new()
+	_sun.rotation = Vector3(deg_to_rad(air.sun_pitch), deg_to_rad(air.sun_yaw), 0.0)
+	var to_sun := _sun.basis.z
+	_sky_mat = ShaderMaterial.new()
+	_sky_mat.shader = preload("res://src/client/sky.gdshader")
+	_sky_mat.set_shader_parameter("sun_dir", to_sun)
 	# The world in the sky stands opposite the sun's azimuth, a good way up, half lit.
 	var planet_dir := Vector3(-to_sun.z, 0.0, to_sun.x).normalized() * 0.86 + Vector3(0.0, 0.5, 0.0)
-	sky_mat.set_shader_parameter("planet_dir", planet_dir.normalized())
-	_sky_mat = sky_mat
+	_sky_mat.set_shader_parameter("planet_dir", planet_dir.normalized())
 	var sky := Sky.new()
-	sky.sky_material = sky_mat
+	sky.sky_material = _sky_mat
 	sky.radiance_size = Sky.RADIANCE_SIZE_64
 	_env = Environment.new()
 	_env.background_mode = Environment.BG_SKY
 	_env.sky = sky
 	_env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
-	_env.ambient_light_energy = air.ambient_energy
 	_env.tonemap_mode = Environment.TONE_MAPPER_AGX
-	_env.tonemap_exposure = air.exposure
 	_env.fog_enabled = true
 	_env.fog_mode = Environment.FOG_MODE_DEPTH
 	_env.fog_light_color = air.fog_color
@@ -613,9 +619,8 @@ func _environment() -> void:
 	_env.fog_height = 3.0
 	_env.fog_height_density = 0.012
 	_env.adjustment_enabled = true
-	_env.adjustment_saturation = air.saturation
-	_env.adjustment_contrast = air.contrast
-	_env.adjustment_color_correction = _cool_tint()
+	_ramp = _cool_tint()
+	_env.adjustment_color_correction = _ramp
 	_env.glow_intensity = 0.7
 	_env.glow_hdr_threshold = 1.1
 	_env.ssao_radius = 2.5
@@ -623,7 +628,6 @@ func _environment() -> void:
 	_env.ssao_power = 1.6
 	_env.ssao_light_affect = 0.25
 	_env.volumetric_fog_density = air.mist_air
-	_env.volumetric_fog_albedo = air.mist_color
 	_env.volumetric_fog_length = 140.0
 	_env.volumetric_fog_detail_spread = 1.5
 	# Lit by the sky as well as the sun, so the mist is a pale veil in the shade too, not a dark one.
@@ -631,10 +635,39 @@ func _environment() -> void:
 	_env.volumetric_fog_anisotropy = 0.3
 	_env.volumetric_fog_sky_affect = 0.0
 	_border_fog_wall()
+	show_air(air)
 	var we := WorldEnvironment.new()
 	we.environment = _env
 	add_child(we)
-	add_child(sun)
+	add_child(_sun)
+
+
+## Client: from now on the air is this (LevelAtmosphere fields; the weather changes it). The haze follows in
+## update_outside. The sun stays where it is. `with_sky` false leaves the sky as it was: painting it lights the scene anew.
+func show_air(p_air: Dictionary, with_sky: bool = true) -> void:
+	air = p_air
+	if _env == null:
+		return
+	_sun.light_color = air.sun_color
+	_sun.light_energy = air.sun_energy
+	_env.ambient_light_energy = air.ambient_energy
+	_env.tonemap_exposure = air.exposure
+	_env.adjustment_saturation = air.saturation
+	_env.adjustment_contrast = air.contrast
+	if _ramp.gradient.get_color(1) != air.tint:
+		_ramp.gradient.set_color(1, air.tint)
+	_env.volumetric_fog_albedo = air.mist_color
+	for m in _curtains:
+		m.set_shader_parameter("color", air.border_color)
+	if _mist_mat:
+		_mist_mat.density = air.mist_density
+		_mist_mat.albedo = air.mist_color
+	if _border_mat:
+		_border_mat.density = air.border_density
+		_border_mat.albedo = air.border_color
+	if with_sky:
+		for p: String in LevelAtmosphere.SKY:
+			_sky_mat.set_shader_parameter(p, air[LevelAtmosphere.SKY[p]])
 
 
 ## The curtains of fog round the playable map, so its border shows from inside: dense at the ground, thinning
@@ -646,7 +679,7 @@ func _border_fog_wall() -> void:
 		var d: float = map_half + float(layer[0])
 		var mat := ShaderMaterial.new()
 		mat.shader = shader
-		mat.set_shader_parameter("color", air.border_color)
+		_curtains.append(mat)
 		mat.set_shader_parameter("opacity", float(layer[1]))
 		mat.set_shader_parameter("base_y", BORDER_BASE)
 		mat.set_shader_parameter("height", BORDER_HEIGHT)
@@ -666,6 +699,7 @@ func _border_fog_wall() -> void:
 ## With volumetric fog on: a dense band of fog just outside the border, all round the map.
 func _border_fog_volumes() -> void:
 	var mat := FogMaterial.new()
+	_border_mat = mat
 	mat.density = air.border_density
 	mat.albedo = air.border_color
 	mat.height_falloff = 0.04
@@ -696,6 +730,7 @@ func _ground_mist() -> FogVolume:
 	tex.depth = 128
 	tex.noise = noise
 	var mat := FogMaterial.new()
+	_mist_mat = mat
 	mat.density = air.mist_density
 	mat.albedo = air.mist_color
 	mat.height_falloff = air.mist_falloff
@@ -710,7 +745,7 @@ func _ground_mist() -> FogVolume:
 
 
 ## The colour ramp of the picture. The first planet's cools it a little: red a bit down, blue a bit up.
-func _cool_tint() -> Texture:
+func _cool_tint() -> GradientTexture1D:
 	var g := Gradient.new()
 	g.set_color(0, Color(0.0, 0.0, 0.0))
 	g.set_color(1, air.tint)

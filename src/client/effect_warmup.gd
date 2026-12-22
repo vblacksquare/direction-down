@@ -47,6 +47,7 @@ func setup(world: World, hero: Player = null) -> void:
 	_add_pickup()
 	_add_crowds()
 	_add_lasting()
+	_add_weather()
 
 
 func _process(delta: float) -> void:
@@ -146,6 +147,15 @@ func _add_lasting() -> void:
 		_stage.add_child(weapon)
 
 
+## What every weather lets fall: it sets in in the middle of a fight. In view: their shaders put them round the camera.
+func _add_weather() -> void:
+	for def: WeatherDef in Content.weathers.values():
+		if not def.fall.is_empty():
+			var fall := WeatherFall.make(def, false)
+			_stage.add_child(fall)
+			fall.show_share(1.0)
+
+
 func _play() -> void:
 	var side := Vector3(1.0, 0.5, 0.0)
 	Fx.tracer(_stage, -side, side)
@@ -158,6 +168,11 @@ func _play() -> void:
 	# Every digit in both sizes, an ordinary hit's and a critical one's.
 	for crits: int in [0, 2]:
 		Fx.damage_number(_stage, Vector3.ZERO, 1234567890.0, crits, false, "physical")
+	# A bolt a metre high, without its flash, which would light up the player's world too.
+	var tiny := Node3D.new()
+	tiny.scale = Vector3.ONE / LightningStroke.HEIGHT
+	_stage.add_child(tiny)
+	LightningStroke.strike(tiny, Vector3.ZERO, Vector3(0.0, 0.0, 200.0), 1, 0.0)
 	GhostLightning.strike(_stage, PLACE - side, PLACE + side)
 	if _world.projectile_view:
 		_world.projectile_view.stop(-1, PLACE, 0.0)
