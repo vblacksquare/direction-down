@@ -1398,7 +1398,8 @@ and may be lost, so use them for effects, not for game state.
 | `ability` | peer id, ability index, position |
 | `arcs` | from, ends (lightning) |
 | `chain` | points: ghost lightning running from each to the next |
-| `grasp` | position, radius, seconds: the giant ghost hand falls there and holds whom it caught |
+| `grasp` | position, radius, seconds, middle: the giant ghost hand falls at the position and holds whom it caught within the radius of the middle |
+| `seized` | position, points: the hand there drags in the enemies at these points (a part of them, if there are many) |
 | `fx` | name, position |
 | `proj` | id, type index, position, velocity, gravity, life, shooter (`World.encode_ref`): a projectile was fired |
 | `phit` | id, position, splash radius, new velocity: it hit something and flies on or turns back |

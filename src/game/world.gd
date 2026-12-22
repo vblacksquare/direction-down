@@ -1591,8 +1591,15 @@ func _client_event(e: Array) -> void:
 			Sfx.play_at("chain_arc", points[1])
 		"grasp":
 			if not is_bot:
-				GhostGrasp.fall(_fx_root, e[1], e[2], e[3], view_player())
+				GhostGrasp.fall(_fx_root, e[1], e[2], e[3], view_player(), e[4])
+				if tracks:
+					tracks.leave("crater", e[1], Vector2.ONE * GhostGrasp.CRATER, randf() * TAU, "grasp", GhostGrasp.FALL)
 			Sfx.play_at("ghost_grasp", e[1])
+		"seized":
+			if not is_bot:
+				for from: Vector3 in e[2]:
+					if _fx_roll([from]):
+						GhostGrasp.drag(_fx_root, from, e[1])
 		"pickup":
 			if e[1] == me and hud:
 				var def: ItemDef = Content.items.get(e[2])

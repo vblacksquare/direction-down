@@ -44,18 +44,31 @@ func _physics_process(_delta: float) -> void:
 	get_tree().quit(1 if _failed > 0 else 0)
 
 
-## The ability itself: it falls where he looks, a moment later.
+## The ability itself: everyone round him, behind him too, wherever he looks, a moment later, and into a fist ahead.
 func _check_aim() -> void:
 	_check("he has it", _hero.items.has("ghost_grasp"), true)
 	_world.enemies.clear()
-	_hero.pitch = -0.6
-	var aim := _world.ref_aim(ME)
-	var hit := _world.aim_ray(aim.origin, aim.dir, 40.0, ME)
-	var e := _enemy("spider", Vector3(hit.position.x, 0.0, hit.position.z) - _at)
+	_hero.pitch = 0.9  # up into the sky: it does not matter
+	var from := _hero.position - _at
+	var round_him: Array[int] = []
+	for k in 4:
+		round_him.append(_enemy("spider", from + Vector3(0.0, 0.0, 12.0).rotated(Vector3.UP, k * PI * 0.5)))
+	var far := _enemy("spider", from + Vector3(0.0, 0.0, -16.0))
+	_world.ready_peers[1] = true  # nobody listening, but events are kept
+	_world.events.clear()
 	(Content.abilities["ghost_grasp"] as AbilityDef).use.call(_world, ME, 1)
-	_check("nobody is held while it falls", _world.enemies.hold_time[e], 0.0)
+	var e: Array = _world.events[0]
+	var way: Vector3 = (e[1] - _hero.position) * Vector3(1.0, 0.0, 1.0)
+	_check("the fist is ahead of him", way.normalized().dot(Vector3.FORWARD.rotated(Vector3.UP, _hero.yaw)) > 0.99, true)
+	_check("... a throw away (%.1f m)" % way.length(), way.length() >= 3.0 and way.length() <= 9.01, true)
+	_check("the ring is round him", [e[0], e[2], e[4]], ["grasp", 14.0, _world.ref_pos(ME)])
+	_check("nobody is held while it falls", round_him.any(func(i: int) -> bool: return _world.enemies.hold_time[i] > 0.0), false)
 	_world._run_delayed(GhostGrasp.FALL)
-	_check("then he is", _world.enemies.hold_time[e] > 5.0, true)
+	_check("then all round him are", round_him.all(func(i: int) -> bool: return _world.enemies.hold_time[i] > 5.0), true)
+	_check("... but not the one farther off", _world.enemies.hold_time[far], 0.0)
+	var told := _world.events.filter(func(x: Array) -> bool: return x[0] == "seized")
+	_check("everybody sees them dragged in", [told.size(), told[0][2].size()], [1, 4])
+	_world.ready_peers.clear()
 
 
 func _check_grasp() -> void:
@@ -64,7 +77,7 @@ func _check_grasp() -> void:
 	var caught: Array[int] = []
 	for k in 10:
 		caught.append(_enemy(["spider", "golem", "wisp"][k % 3], Vector3(5.0, 0.0, 0.0).rotated(Vector3.UP, k * 0.6)))
-	var out := _enemy("spider", Vector3(7.5, 0.0, 0.0))
+	var out := _enemy("spider", Vector3(14.8, 0.0, 0.0))
 	var hp := w.hp[caught[0]]
 	_seize()
 	_check("all are as ghostly as can be", caught.map(func(i: int) -> int: return _stacks(i, "ghostly")), _all(10, 3))
@@ -80,9 +93,10 @@ func _check_grasp() -> void:
 	_step(0.4)
 	_check("then they are let go", caught.all(func(i: int) -> bool: return w.fx_stun[i] == 0 and w.hold_time[i] <= 0.0), true)
 	_step(1.5)
+	# To the ground or onto the back of another who has.
 	var on_foot: Array = [caught[0], caught[1]]
 	_check("... and fall", on_foot.all(func(i: int) -> bool:
-		return w.pos[i].y - _world.level.height_at(w.pos[i].x, w.pos[i].z) < 1.5), true)
+		return w.pos[i].y - _world.level.height_at(w.pos[i].x, w.pos[i].z) < 3.0), true)
 
 
 func _check_spear() -> void:
@@ -122,19 +136,25 @@ func _check_boss() -> void:
 
 func _check_text() -> void:
 	var text := Describe.item(Content.items["ghost_grasp"], 1)
-	for part: String in ["6 м", "5 с", "3 заряда"]:
+	for part: String in ["14 м", "5 с", "3 заряда"]:
 		_check("the card says: " + part, part in text, true)
 
 
 func _check_look() -> void:
-	var grasp := GhostGrasp.fall(_world, _at, 6.0, 5.0)
+	var grasp := GhostGrasp.fall(_world, _at, 14.0, 5.0, null, _at + Vector3(0.0, 0.0, 9.0))
 	var hand := grasp._hand
 	_check("it starts in the sky", _fist(hand).y - _at.y > 25.0, true)
-	for k in 60:
+	for k in 30:
 		grasp._process(1.0 / 60.0)
+	_check("the ring is all the way out", [grasp._mark.size.x, grasp._mark.position], [28.0, Vector3(0.0, 0.0, 9.0)])
+	for k in 30:
+		grasp._process(1.0 / 60.0)
+	_check("... and drawn in under the fist", grasp._mark.visible, false)
 	_check("the fist is round them", _fist(hand).distance_to(_at + Vector3.UP * GhostGrasp.HEIGHT) < 0.2, true)
+	var before := _world.find_children("*", "GhostLightning", true, false).size()
 	for k in 330:
 		grasp._process(1.0 / 60.0)
+	_check("lightning runs from it", _world.find_children("*", "GhostLightning", true, false).size() > before + 5, true)
 	_check("it is still there when they are let go", grasp.is_queued_for_deletion(), false)
 	for k in 60:
 		grasp._process(1.0 / 60.0)
@@ -148,7 +168,7 @@ func _fist(hand: GhostHand) -> Vector3:
 
 
 func _seize() -> void:
-	Content.abilities["ghost_grasp"].use.get_object()._seize(_world, ME, _at)
+	Content.abilities["ghost_grasp"].use.get_object()._seize(_world, ME, _at, _at)
 
 
 func _step(seconds: float) -> void:
