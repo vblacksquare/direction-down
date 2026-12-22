@@ -413,7 +413,10 @@ is the full example):
 - `use`: deal the damage in `world.after(SwingLayer.hit_delay(step, cooldown, p.attack_speed()), ...)`, the moment
   the blade is seen to land, not at the click. `world.enemies.knock(slot, push)` shoves an enemy (m/s).
 
-Texts: `CHARACTER_<ID>_NAME`, `CHARACTER_<ID>_DESC`.
+Texts: `CHARACTER_<ID>_NAME`, `CHARACTER_<ID>_DESC`. The character selection shows them with the starting items
+(hidden ones left out). Optional `color` on the character tints its card, pedestal and backlight there; `preview`
+on an ability says what its "show" button makes the hero do: `"attack"` (the default for an attack), `"heavy"`,
+`"cast"` or `""` (no button).
 
 ## Hooks
 
