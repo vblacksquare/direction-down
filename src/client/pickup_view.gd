@@ -41,7 +41,7 @@ func setup(world: World, def: ItemDef) -> void:
 	_body.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(_body)
 	_add_glow(color, false, Vector2(1.9, 1.9), 0.55, HEIGHT)
-	_add_glow(color, true, Vector2(0.5, 2.6), 0.3, 1.3)
+	_add_glow(color, true, Vector2(0.5, 2.6), 0.15, 1.3)
 	_add_lamp(color)
 	_add_motes(color)
 	_label = make_label(Describe.label(def.name_key, def.id), color)
@@ -167,7 +167,7 @@ func _add_glow(color: Color, beam: bool, size: Vector2, strength: float, height:
 func _add_lamp(color: Color) -> void:
 	var lamp := OmniLight3D.new()
 	lamp.light_color = color
-	lamp.light_energy = 0.9
+	lamp.light_energy = 0.5
 	lamp.omni_range = 2.6
 	lamp.distance_fade_enabled = true
 	lamp.distance_fade_begin = 25.0
