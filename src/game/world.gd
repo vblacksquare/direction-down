@@ -20,6 +20,8 @@ const REVIVE_DISTANCE := 1.2
 ## match soon, and free its name before the player reconnects.
 const PEER_TIMEOUT_MIN_MS := 3000
 const PEER_TIMEOUT_MAX_MS := 8000
+## The same for one that builds its level: it answers nothing until that is done, on a slow computer for a while.
+const LOADING_TIMEOUT_MS := 90000
 const PLAYERS_PER_PACKET := 8
 const EVENTS_PER_PACKET := 16
 ## Local server: exit when nobody is connected for this long, or for LOCAL_LOST_WAIT if the last player of
@@ -1038,8 +1040,18 @@ func _c_ready(character: String) -> void:
 
 
 func limit_timeout(peer: int) -> void:
+	_set_timeout(peer, PEER_TIMEOUT_MIN_MS, PEER_TIMEOUT_MAX_MS)
+
+
+## The peer is about to build its level; limit_timeout() holds again once it enters the world.
+func allow_loading(peer: int) -> void:
+	_set_timeout(peer, LOADING_TIMEOUT_MS, LOADING_TIMEOUT_MS)
+
+
+func _set_timeout(peer: int, least: int, most: int) -> void:
 	var enet := multiplayer.multiplayer_peer as ENetMultiplayerPeer
-	enet.get_peer(peer).set_timeout(32, PEER_TIMEOUT_MIN_MS, PEER_TIMEOUT_MAX_MS)
+	if enet and peer in multiplayer.get_peers():
+		enet.get_peer(peer).set_timeout(32, least, most)
 
 
 ## The player of a peer that enters: new, or with what it left behind in this run. A new one who comes
