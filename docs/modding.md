@@ -118,7 +118,7 @@ never checked. Private repositories are not supported.
 | --- | --- |
 | `api.stat({...})` | Stat: `id`, `default`, `min`, `max`, `percent`, `unit`, `flag` |
 | `api.rarity({...})` | Rarity: `id`, `color`, `weight`, `pickup_sound` |
-| `api.item({...})` | Item: `id`, `rarity`, `stats` (value per copy), `values` (numbers of its behaviour), `enemy_allowed`, `chest_allowed`, `droppable` (see Passing items), `ability` (id of the ability it grants), `enemy_attacks` (attacks an enemy carrying it uses, see Bosses), `hidden`, `innate` (see Movement) |
+| `api.item({...})` | Item: `id`, `rarity`, `stats` (value per copy), `values` (numbers of its behaviour), `enemy_allowed`, `chest_allowed`, `droppable` (see Passing items), `ability` (id of the ability it grants), `enemy_attacks` (attacks an enemy carrying it uses, see Bosses), `hidden`, `innate` (see Movement), `mounts` (see [Accessories](#accessories)) |
 | `api.enemy({...})` | Enemy: `id`, `health`, `speed`, `damage`, `attack_range`, `attack_cooldown`, `radius`, `height`, `cost`, `gold`, `min_difficulty`, `weight`, `color`, `control_resist`, `model` (.glb; an animated one times the attack, see `tools/blender/ANIMATION.md`); ranged: `projectile`, `preferred_range`, `spread` (degrees); flying: `fly_height`; climbing walls of any height and over other enemies (a pressing horde piles up, riders move with what they stand on): `climbs`; leaping onto ledges and onto enemies in the way, then running over their backs: `jump_height` (metres); sounds: `attack_sound`, `death_sound`; a boss: `boss`, see Bosses |
 | `api.enemy_attack({...})` | Telegraphed attack of an enemy, see Bosses |
 | `api.elite({...})` | Elite modifier, see [Elites](#elites) |
@@ -610,6 +610,31 @@ Texts: `CHARACTER_<ID>_NAME`, `CHARACTER_<ID>_DESC`. The character selection sho
 (hidden ones left out). Optional `color` on the character tints its card, pedestal and backlight there; `preview`
 on an ability says what its "show" button makes the hero do: `"attack"` (the default for an attack), `"heavy"`,
 `"throw"`, `"cast"` or `""` (no button).
+
+## Accessories
+
+The items a player carries are seen on the hero: each is a placeholder in the colour of its rarity, a band round a
+limb or a plate on the body or the polearm. `mounts` on an item lists where it may go; the first free place is
+taken, and a name without its side takes both (`"knee"` is `knee.L` and `knee.R`):
+
+```gdscript
+api.item({"id": "my_ring", "rarity": "green", "mounts": ["finger_ring.L", "finger_index.L"]})
+```
+
+An item without `mounts`, or whose places are all taken, goes to the first free point. Hidden items are not shown,
+nor are items with `"chest_allowed": false` (weapons) unless they have `mounts`. Copies share one placeholder.
+
+| Part | Points (`*`: also `.L` and `.R`) |
+| --- | --- |
+| Head and neck | `crown`, `back_of_head`, `temple`*, `nape`, `neck` |
+| Torso | `chest`, `belly`, `upper_back`, `shoulder_blade`*, `lower_back`, `waist`, `hip`* |
+| Arms | `shoulder`*, `biceps`*, `elbow`*, `forearm`*, `wrist`*, `hand_back`*, `palm`*, `finger_thumb`*, `finger_index`*, `finger_middle`*, `finger_ring`*, `finger_pinky`* |
+| Legs | `thigh`*, `knee`*, `shin`*, `ankle`*, `heel`*, `foot`* |
+| Polearm | `blade_tip`, `blade_edge`, `blade_back`, `blade_flat`*, `blade_base`, `guard`, `socket`, `shaft_upper`, `shaft_lower`, `butt` |
+
+The points are in `mods/core/models/player.mounts.json`, written by `tools/gen_mounts.gd` from the model: run it
+again after rebuilding `player.glb`. All characters share the model, so they share the points. Start the client
+with `--show-mounts` to see every point, in the menu and in a match. Enemies do not show their items.
 
 ## Map objects
 

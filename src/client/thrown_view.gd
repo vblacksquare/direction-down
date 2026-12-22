@@ -210,6 +210,9 @@ static func _facing(dir: Vector3) -> Basis:
 func _model(p: Player, def: ProjectileDef) -> Node3D:
 	var model := Models.polearm(p.visual) if p.visual else null
 	if model:
+		if p.accessories:
+			for worn in p.accessories.weapon_copies():
+				model.add_child(worn)
 		return model
 	# The hero's model is missing: a plain rod.
 	var rod := MeshInstance3D.new()

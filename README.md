@@ -40,6 +40,9 @@ for `--write-movie` recordings with `--connect`; `--autoplay` and bots get ready
 `--lobby-countdown=SEC` (3), `--friendly-fire[=false]`, `--max-players=N` (8), `--max-enemies=N` (300),
 `--bot-to-lobby` (test bots ask for the lobby on the end screen instead of the next run).
 
+`--show-mounts` (client) marks every accessory point of the heroes, in the menu and in a match (blue: body,
+orange: weapon); `--test-items` shows how given items look on them.
+
 Tests: `tools/tests/run_all.sh` runs every headless check in `tools/tests/` in parallel (some of them:
 `tools/tests/run_all.sh movement level`); `tools/tests/smoke.sh` plays a match with two bots,
 `tools/tests/bench.sh` times the server with 300 enemies, and `tools/test_mod_download.sh` checks the modpack

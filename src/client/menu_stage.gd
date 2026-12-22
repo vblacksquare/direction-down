@@ -51,6 +51,10 @@ func _ready() -> void:
 	if hero:
 		_pivot.add_child(hero)
 		Models.set_ghost_presence(hero, 1.0)
+		if Net.has_arg(Accessories.SHOW_ALL):
+			var skeletons := hero.find_children("*", "Skeleton3D", true, false)
+			if not skeletons.is_empty():
+				Accessories.attach(skeletons[0], Models.PLAYER)
 		var anim := Models.animation_player(hero)
 		if anim:
 			animator = PlayerAnimator.new(anim)
