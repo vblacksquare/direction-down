@@ -192,6 +192,7 @@ func _broadcast() -> void:
 
 func _send_start(peer: int) -> void:
 	if _connected(peer):
+		world.allow_loading(peer)
 		_s_start.rpc_id(peer)
 
 
