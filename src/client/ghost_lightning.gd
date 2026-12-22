@@ -1,6 +1,6 @@
 class_name GhostLightning
 extends MeshInstance3D
-## A bolt of lightning made of ghostly liquid, thrown from the hero's right hand: it is at its target almost at
+## A bolt of lightning made of ghostly liquid, the space his arm is made of, thrown from the hero's right hand: it is at its target almost at
 ## once, writhes there while the charge lasts, splashes over what it hit, then goes slack, breaks into drops and
 ## is gone. The shape is built once; its life is the shader's (ghost_lightning.gdshader). It frees itself.
 ## Only the look: the server has hit already.
@@ -29,7 +29,7 @@ const MAX_BRANCHES := 7
 const JETS := 5
 ## The near end follows the hand no further than this, metres: more is a teleport.
 const MAX_PULL := 2.5
-const COLOR := Color(0.3, 0.85, 1.0)
+const COLOR := Color(0.3, 0.85, 1.0)  # of the drops
 const SHADER := preload("res://src/client/ghost_lightning.gdshader")
 
 var _look: ShaderMaterial
@@ -88,7 +88,6 @@ func _build(from: Vector3, to: Vector3) -> void:
 	_reached = minf(_length / SPEED, REACH_TIME)
 	_look = ShaderMaterial.new()
 	_look.shader = SHADER
-	_look.set_shader_parameter("color", COLOR)
 	material_override = _look
 	cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 

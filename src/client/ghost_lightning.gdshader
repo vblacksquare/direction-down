@@ -1,11 +1,11 @@
 shader_type spatial;
-// Lightning made of ghostly liquid (see ghost_lightning.gd): ribbons turned to the camera whose outline is made
-// here. VERTEX is the middle of the ribbon, NORMAL the way it runs. UV: metres from the hand, and across, -1 to 1.
+// Lightning made of ghostly liquid (see ghost_lightning.gd), the same space the hero's arm is a window into
+// (hero_space.gdshaderinc): ribbons turned to the camera whose outline is made here. VERTEX is the middle of
+// the ribbon, NORMAL the way it runs. UV: metres from the hand, and across, -1 to 1.
 // UV2: half the width in metres, and how freely this point writhes (0 at the ends of the bolt).
 render_mode unshaded, cull_disabled, blend_mix, depth_draw_never, shadows_disabled;
+#include "res://src/client/hero_space.gdshaderinc"
 
-uniform vec4 color : source_color = vec4(0.3, 0.85, 1.0, 1.0);
-uniform float energy = 1.4;
 // Seconds since the strike, plus a random start so that no two bolts are alike.
 uniform float clock = 0.0;
 // How far from the hand the liquid has got, metres.
@@ -22,24 +22,13 @@ const float MARGIN = 1.7;
 const float PULLED = 4.0;  // metres of the bolt that give when the hand moves
 const float THINNEST = 0.0022;  // half the width over the distance to the camera: a far bolt stays visible
 
-float hash21(vec2 p) {
-	p = fract(p * vec2(123.34, 456.21));
-	p += dot(p, p + 45.32);
-	return fract(p.x * p.y);
-}
+// The galaxy's band in hero_space lies across this axis.
+const vec3 BAND_AXIS = vec3(0.6193, 0.7791, -0.0999);
 
-float vnoise(vec2 p) {
-	vec2 i = floor(p);
-	vec2 f = fract(p);
-	f = f * f * (3.0 - 2.0 * f);
-	return mix(mix(hash21(i), hash21(i + vec2(1.0, 0.0)), f.x),
-			mix(hash21(i + vec2(0.0, 1.0)), hash21(i + vec2(1.0, 1.0)), f.x), f.y);
-}
+varying float across;  // metres from the middle of the ribbon
 
-// A hard step with a one-pixel soft edge: the cel look.
-float cel(float x, float edge) {
-	float w = max(fwidth(x), 0.001) * 1.5;
-	return smoothstep(edge - w, edge + w, x);
+float ripple(float x, float y) {
+	return space_noise(vec3(x, y, 0.5));
 }
 
 void vertex() {
@@ -53,7 +42,8 @@ void vertex() {
 	side = length(side) > 0.0001 ? normalize(side) : vec3(1.0, 0.0, 0.0);
 	float taper = clamp(UV2.x / 0.02, 0.0, 1.0);  // the tips of the branches stay sharp
 	float half_width = max(UV2.x, length(to_eye) * THINNEST * taper);
-	VERTEX = at + side * UV.y * half_width * MARGIN;
+	across = UV.y * half_width * MARGIN;
+	VERTEX = at + side * across;
 }
 
 void fragment() {
@@ -63,29 +53,28 @@ void fragment() {
 	if (left <= 0.0) {
 		discard;
 	}
-	vec2 p = vec2(along, a) + 50.0;  // the hash wants positive numbers
 	// Lumps of liquid race along it; drying, it thins between them and only drops are left.
-	float lumps = vnoise(vec2(p.x * 3.2 - clock * 14.0, clock * 2.0 + 7.0));
-	float edge = vnoise(vec2(p.x * 9.0 - clock * 20.0, p.y * 0.8));
+	float lumps = ripple(along * 3.2 - clock * 14.0, clock * 2.0 + 7.0);
+	float edge = ripple(along * 9.0 - clock * 20.0, a * 0.8);
 	float radius = 0.55 + 0.75 * lumps + 0.36 * (edge - 0.5);
 	radius *= sqrt(clamp(left / 0.4, 0.0, 1.0));
-	radius -= dry * (0.35 + 1.7 * vnoise(vec2(p.x * 4.5, 3.0)));
+	radius -= dry * (0.35 + 1.7 * ripple(along * 4.5, 3.0));
 	float inside = radius - abs(a);
 	float shape = smoothstep(0.0, max(fwidth(inside), 0.001) * 1.5, inside);
 	if (shape < 0.01) {
 		discard;
 	}
-	// Dark glassy liquid with cel streaks and a glowing lip, like the slick under a slide ...
-	float streak = vnoise(vec2(p.x * 2.6 - clock * 16.0, p.y * 3.4)) * 0.6
-			+ vnoise(vec2(p.x * 7.0 - clock * 9.0, p.y * 2.0)) * 0.4;
-	float lip = 1.0 - smoothstep(0.16, 0.34, inside);
-	vec3 c = color.rgb * mix(0.16, 0.45, cel(streak, 0.47));
-	c = mix(c, color.rgb * 1.25, lip);
-	c = mix(c, vec3(0.75, 0.97, 1.0) * 1.2, cel(streak, 0.72) * (1.0 - lip) * 0.6);
+	// The sky, its galaxy running the length of the bolt and racing to the target, with a glowing lip like the
+	// rim of the hero's arm ...
+	vec3 u = normalize(cross(BAND_AXIS, vec3(0.0, 0.0, 1.0)));
+	float turn = along * 1.5 - clock * 2.5;
+	vec3 sky = hero_space(normalize(u * cos(turn) + cross(BAND_AXIS, u) * sin(turn) + BAND_AXIS * across * 5.5));
+	float lip = 1.0 - smoothstep(0.07, 0.17, inside);
+	vec3 c = sky * 1.15 + SPACE_GLOW * 0.9 * lip;
 	// ... and a thread of lightning wandering inside it while the charge lasts.
-	float wander = (vnoise(vec2(p.x * 5.0 - clock * 30.0, 11.0)) - 0.5) * 0.9;
-	float thread = 1.0 - cel(abs(a - wander), 0.03 + 0.1 * charge);
-	c = mix(c, vec3(0.8, 0.98, 1.0) * (1.3 + 1.2 * charge), thread * smoothstep(0.0, 0.3, charge));
-	ALBEDO = c * energy * (1.0 - 0.35 * dry);
+	float wander = (ripple(along * 5.0 - clock * 30.0, 11.0) - 0.5) * 0.9;
+	float thread = 1.0 - space_cel(abs(a - wander), 0.02 + 0.07 * charge);
+	c = mix(c, vec3(0.8, 0.98, 1.0) * (1.8 + 1.7 * charge), thread * smoothstep(0.0, 0.3, charge));
+	ALBEDO = c * (1.0 - 0.35 * dry);
 	ALPHA = shape * mix(0.95, 0.65, dry);
 }

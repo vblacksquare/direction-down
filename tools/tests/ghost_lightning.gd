@@ -42,7 +42,7 @@ func _check_life() -> void:
 	hand.position = Vector3(1.0, 1.5, 0.0)
 	var bolt := GhostLightning.strike(root, hand.position, Vector3(0.0, 1.0, -20.0), hand.get_global_position)
 	var look := bolt.material_override as ShaderMaterial
-	_check("the shader compiles", look.shader.get_shader_uniform_list().size() >= 7, look.shader.get_shader_uniform_list().size())
+	_check("the shader compiles", look.shader.get_shader_uniform_list().size() >= 5, look.shader.get_shader_uniform_list().size())
 	_check("nothing is out before it strikes", float(look.get_shader_parameter("front")) <= 0.0)
 	hand.position.x += 0.5
 	bolt._process(GhostLightning.REACH_TIME)
