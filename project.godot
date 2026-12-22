@@ -42,6 +42,10 @@ common/auto_focus_strategy=1
 
 joypads/ignore_joypad_on_unfocused_application=true
 
+[internationalization]
+
+locale/fallback="ru"
+
 [physics]
 
 common/physics_ticks_per_second=60

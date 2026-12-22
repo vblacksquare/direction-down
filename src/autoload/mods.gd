@@ -12,6 +12,11 @@ const BUILTIN_ROOT := "res://mods"
 const ORDER_FILE := "user://mods.cfg"
 ## Always loaded first: the base game is a mod like any other, but everything depends on it.
 const CORE_ID := "core"
+## The language the base game is written in; a text another language lacks is shown in it (project.godot,
+## locale/fallback).
+const MAIN_LANGUAGE := "ru"
+## A language is offered to the player when somebody names it with this text.
+const LANGUAGE_NAME := "LANGUAGE_NAME"
 
 ## Every discovered mod, in load order.
 var discovered: Array[ModInfo] = []
@@ -25,6 +30,8 @@ var problems: Array[String] = []
 var subscriptions: Array = []
 var side := ""
 var _instances: Array[ModBase] = []
+## locale -> Translation, with the texts of every mod: the one lower in the order wins.
+var _texts: Dictionary = {}
 
 
 ## Folder with external .pck mods.
@@ -43,6 +50,9 @@ func load_all(p_side: String) -> void:
 	packs.clear()
 	problems.clear()
 	subscriptions.clear()
+	for t: Translation in _texts.values():
+		TranslationServer.remove_translation(t)
+	_texts.clear()
 	var by_id: Dictionary = {}
 	for info in _discover_builtin():
 		by_id[info.id] = info
@@ -64,6 +74,7 @@ func load_all(p_side: String) -> void:
 	var running := wanted.filter(func(m: ModInfo) -> bool: return m.refused.is_empty() and _mount(m))
 	for info: ModInfo in running:
 		_activate(info)
+	_fill_main_language()
 	check()
 	print("[mods] side=%s loaded: %s" % [side, ", ".join(loaded.map(func(m: ModInfo) -> String: return m.signature()))])
 	if not problems.is_empty():
@@ -274,8 +285,49 @@ func _load_translations(info: ModInfo) -> void:
 		if typeof(data) != TYPE_DICTIONARY:
 			push_error("[mods] %s: invalid %s" % [info.id, path])
 			continue
-		var t := Translation.new()
-		t.locale = str(locale)
+		var t := _texts_in(str(locale))
 		for key in data:
 			t.add_message(key, str(data[key]))
+
+
+func _texts_in(locale: String) -> Translation:
+	if not _texts.has(locale):
+		var t := Translation.new()
+		t.locale = locale
+		_texts[locale] = t
 		TranslationServer.add_translation(t)
+	return _texts[locale]
+
+
+## A mod that has no texts in the main language shows those of the first one it lists, instead of bare keys.
+func _fill_main_language() -> void:
+	var main := _texts_in(MAIN_LANGUAGE)
+	for info in loaded:
+		if MAIN_LANGUAGE in info.languages or info.languages.is_empty():
+			continue
+		var path := info.dir.path_join("lang").path_join("%s.json" % info.languages[0])
+		var data: Variant = JSON.parse_string(FileAccess.get_file_as_string(path)) if FileAccess.file_exists(path) else null
+		if typeof(data) != TYPE_DICTIONARY:
+			continue
+		for key: String in data:
+			if main.get_message(key) == &"":
+				main.add_message(key, str(data[key]))
+
+
+## The languages the player can choose: locale -> its own name for itself.
+func languages() -> Dictionary:
+	var out: Dictionary = {}
+	for locale: String in _texts:
+		var named := String((_texts[locale] as Translation).get_message(LANGUAGE_NAME))
+		if named != "":
+			out[locale] = named
+	return out
+
+
+## The language to show the game in: the chosen one, or with none chosen ("") or gone the system's, or the main one.
+func language(chosen: String) -> String:
+	var offered := languages()
+	for locale in [chosen, OS.get_locale(), OS.get_locale_language()]:
+		if offered.has(locale):
+			return locale
+	return MAIN_LANGUAGE
