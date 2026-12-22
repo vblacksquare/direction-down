@@ -18,6 +18,8 @@ var _game_menu: GameMenu
 func _ready() -> void:
 	TranslationServer.set_locale("ru")
 	Perf.enabled = Net.has_arg("perf")
+	Abilities.no_cooldowns = Net.has_arg("no-cooldowns")
+	Abilities.infinite_mana = Net.has_arg("infinite-mana")
 	if Perf.enabled and not Net.has_arg("server"):
 		DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
 	if Net.has_arg("quit-after-sec"):
