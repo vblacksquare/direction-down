@@ -63,6 +63,10 @@ static func plan(required: Array, modpack: Array) -> Dictionary:
 				out.missing.append(signature)
 			continue
 		out.mod_set.append(id)
+		# The very mod the server runs, but not for this game: a restart would refuse it again.
+		if matches and not ModRequirements.api_problem(installed).is_empty():
+			out.missing.append(signature)
+			continue
 		if matches:
 			if not Mods.is_loaded(id):
 				out.enable.append(signature)

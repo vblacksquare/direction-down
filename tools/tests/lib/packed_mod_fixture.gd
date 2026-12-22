@@ -19,7 +19,7 @@ static func make(work: String) -> String:
 	var src := work.path_join("src")
 	for folder in ["sounds", "music", "models", "level", "lang", "overrides/mods/core/" + REPLACED.get_base_dir()]:
 		DirAccess.make_dir_recursive_absolute(src.path_join(folder))
-	_text(src.path_join("mod.json"), JSON.stringify({"id": ID, "version": "1.0.0", "side": "both"}))
+	_text(src.path_join("mod.json"), JSON.stringify({"id": ID, "version": "1.0.0", "api": ModApi.VERSION, "side": "both"}))
 	_text(src.path_join("main.gd"), _script())
 	_wav(src.path_join("sounds/beep.wav"))
 	_wav(src.path_join("sounds/ring.wav"))
