@@ -31,6 +31,7 @@ func _physics_process(_delta: float) -> void:
 func _run() -> void:
 	_check_bad_input()
 	_check_dead_input()
+	_check_shots_at_big_enemies()
 	print("[test] server_review: %s" % ("ok" if _failed == 0 else "%d failed" % _failed))
 	get_tree().quit(1 if _failed > 0 else 0)
 
@@ -87,6 +88,34 @@ func _check_dead_input() -> void:
 	_check("in the next run it stands until its player moves",
 		Vector2(p.position.x - at.x, p.position.z - at.z).length() < 0.05, true)
 	client.queue_free()
+
+
+## Players' projectiles (mods) against bodies far bigger than a spider: the guardian and golems.
+func _check_shots_at_big_enemies() -> void:
+	_fresh_run()
+	_join(1, "A")
+	var at := _world.boss_fight.point() + Vector3(10.0, 0.0, 0.0)
+	_check("a shot at the guardian's chest hits it", _shoot_at("planet_guardian", "fireball", 4.0, at) > 0.0, true)
+	_check("... one over its head does not", _shoot_at("planet_guardian", "fireball", 8.5, at), 0.0)
+	_check("a splash shot that hits it hurts it", _shoot_at("planet_guardian", "boulder", 1.0, at), 50.0)
+	_check("... a golem too", _shoot_at("golem", "boulder", 2.0, at), 50.0)
+	_check("... a spider once, not twice", _shoot_at("spider", "boulder", 0.35, at), 50.0)
+
+
+## A player's projectile flies level at `height` above a `def_id` standing at `at`; returns the damage done.
+func _shoot_at(def_id: String, projectile: String, height: float, at: Vector3) -> float:
+	_world.enemies.clear()
+	_world.projectiles.clear()
+	var i := _world.enemies.spawn(def_id, at, {}, 1.0)
+	var from := _world.enemies.pos[i] + Vector3(-_world.enemies.defs[_world.enemies.etype[i]].radius - 3.0, height, 0.0)
+	var hp := _world.enemies.hp[i]
+	_world.projectiles.spawn(projectile, {"kind": "player", "id": 1}, from, Vector3(30.0, 0.0, 0.0), 50.0)
+	for k in 8:
+		_world.projectiles.step(DT)
+	var dealt := hp - _world.enemies.hp[i]
+	_world.enemies.clear()
+	_world.projectiles.clear()
+	return dealt
 
 
 # --- Helpers -------------------------------------------------------------------
