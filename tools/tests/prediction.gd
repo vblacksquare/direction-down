@@ -10,6 +10,8 @@ extends Node
 const FRAMES := 900
 ## Besides the movement skills every character has (Content.innate_items()).
 const ITEMS := {"dash_accelerator": 1}
+## One-way latency of the end screen check, ticks (100 ms).
+const LATENCY := 6
 
 var _world: World
 var _frames := 0
@@ -30,6 +32,7 @@ func _physics_process(_delta: float) -> void:
 	if _frames != 3:
 		return
 	_check_uneven_ticks()
+	_check_end_screen()
 	print("[test] prediction: %s" % ("ok" if _failed == 0 else "%d failed" % _failed))
 	get_tree().quit(1 if _failed > 0 else 0)
 
@@ -72,6 +75,106 @@ func _check_uneven_ticks() -> void:
 	_check("the server slid in some frames", server_slid > 30, true)
 	print("         %d frames in %d ticks, %d of them double; %d dashes, %d frames sliding; mana %.3f" % [
 		FRAMES, ticks, double_ticks, _world.counters.abilities.get("dash", 0), server_slid, server.mana])
+
+
+## The client's side of the World: its input goes into `wire` instead of to a server, and it sees no enemies.
+class ClientWorld extends World:
+	var wire: Array = []
+
+	func send_input(frames: Array) -> void:
+		wire.append(frames.duplicate(true))
+
+	func bot_find_enemy(_pos: Vector3) -> Variant:
+		return null
+
+
+func _check_end_screen() -> void:
+	for p: Player in _world.players.values():
+		p.queue_free()
+	_world.players.clear()
+	Hooks.on("director.spawn", func(ctx: Dictionary) -> void: ctx.cancel = true)
+	seed(5)
+	# Somebody who has not voted yet: the end screen lasts its whole timeout.
+	_world.ready_peers = {1: true}
+	_world._restart_timeout = 3.0
+	var server := _world._join_player(1, "T1", "")
+
+	var client_world := ClientWorld.new()
+	add_child(client_world)
+	client_world.set_physics_process(false)
+	client_world.level = _world.level
+	client_world.autoplay = true
+	var client := client_world._create_player(1, "T1", true, server.position)
+	client.items = server.items.duplicate()
+	client.recompute_stats()
+	client.mana = client.stats.max_mana
+	client.set_process(false)
+	client_world.local_player = client
+
+	var link := {"tick": 0, "up": [], "down": [], "over": false}
+	_play(link, client_world, server, 60)
+	var before := client.corrections
+	_play(link, client_world, server, 180)
+	_check("running: no corrections", client.corrections - before, 0)
+
+	_world.finish_run(false)
+	before = client.corrections
+	_play(link, client_world, server, 150)
+	_check("end screen: no corrections", client.corrections - before, 0)
+	_check("end screen: both are at the same place", client.position.distance_to(server.position), 0.0, 0.01)
+	_check("end screen: no input piles up for the next run", server.input_queue.size() <= 1, true)
+
+	while _world.run_over:
+		_play(link, client_world, server, 1)
+	var spawn := server.position
+	before = client.corrections
+	client.max_correction = 0.0
+	# Nothing the client sends now can have arrived yet: whatever moves the server's player is old.
+	_play(link, client_world, server, LATENCY - 1)
+	_check("new run: nothing old moves the server's player",
+		Vector2(server.position.x - spawn.x, server.position.z - spawn.z).length(), 0.0, 0.01)
+	# Until the client's first frames of the run have come back.
+	_play(link, client_world, server, 3 * LATENCY)
+	var at_start := client.corrections - before
+	# As after any spawn: the server has set the body down before the client's first frame reaches it.
+	_check("new run: at most one small correction at the start", at_start <= 1 and client.max_correction < 0.25, true)
+	_play(link, client_world, server, 180)
+	_check("new run: none after it", client.corrections - before - at_start, 0)
+
+	# Everybody votes at once: the next run starts before the client's last frames have even arrived.
+	before = client.corrections
+	client.max_correction = 0.0
+	_world.finish_run(false)
+	link.over = true
+	link.down.append([link.tick + LATENCY, client_world._s_run_over.bind(_world.run_summary)])
+	_world.restart_requested(1)
+	_play(link, client_world, server, 180)
+	_check("immediate restart: at most one small correction", client.corrections - before <= 1
+		and client.max_correction < 0.25, true)
+	client_world.queue_free()
+
+
+## Runs both sides for `ticks`, everything between them LATENCY ticks on the way.
+func _play(link: Dictionary, client_world: ClientWorld, server: Player, ticks: int) -> void:
+	var client := client_world.local_player
+	for i in ticks:
+		link.tick += 1
+		while not link.down.is_empty() and link.down[0][0] <= link.tick:
+			(link.down.pop_front()[1] as Callable).call()
+		client.client_tick(NetConst.PHYS_DT)
+		for frames: Array in client_world.wire:
+			link.up.append([link.tick + LATENCY, frames])
+		client_world.wire.clear()
+		while not link.up.is_empty() and link.up[0][0] <= link.tick:
+			server.receive_input(link.up.pop_front()[1])
+		_world._server_tick(NetConst.PHYS_DT)
+		if _world.run_over != link.over:
+			link.over = _world.run_over
+			link.down.append([link.tick + LATENCY, client_world._s_run_over.bind(_world.run_summary)
+				if link.over else client_world._s_new_run.bind()])
+		if link.tick % NetConst.SNAPSHOT_EVERY == 0:
+			link.down.append([link.tick + LATENCY, client_world._apply_snapshot.bind(_world.run_time,
+				_world.difficulty, [server.snapshot()])])
 
 
 ## Walks around, jumps now and then, holds crouch in every other second (so landings slide) and dashes

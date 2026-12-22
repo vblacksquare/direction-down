@@ -251,6 +251,9 @@ func _server_tick(delta: float) -> void:
 	if paused:
 		_tick_paused(delta)
 	elif run_over:
+		# The clients go on predicting, so their input has to go on being run.
+		for p: Player in players.values():
+			p.end_screen_tick(delta)
 		if restart_vote.step(delta, ready_peers.keys()):
 			# Somebody wants the lobby, or nobody is left: then the next players find it.
 			if lobby and lobby.enabled and (restart_vote.wants_lobby() or ready_peers.is_empty()):

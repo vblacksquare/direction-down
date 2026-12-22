@@ -241,18 +241,30 @@ static func _well_formed(f: Variant) -> bool:
 
 
 func server_tick(delta: float) -> void:
-	# Catch up a little when input piles up (jitter, clock drift).
 	if alive:
 		_step_effects(delta)
 		_step_barriers(delta)
 	_sync_motor_effects()
-	var steps := 2 if input_queue.size() > 4 else 1
-	for i in steps:
+	for i in _steps_due():
 		var frame := _next_frame()
 		if alive:
 			_apply_frame(frame, delta)
 	if alive:
 		hp = minf(hp + float(stats["health_regen"]) * delta, stats["max_health"])
+
+
+## On the end screen input only moves the body: what was under way when the run ended plays out the way the
+## client predicts it, and nothing is used or touched.
+func end_screen_tick(delta: float) -> void:
+	for i in _steps_due():
+		var frame := _next_frame()
+		if alive:
+			_simulate(frame, delta)
+
+
+## Input frames to run this tick: more than one to catch up when input piles up (jitter, clock drift).
+func _steps_due() -> int:
+	return 2 if input_queue.size() > 4 else 1
 
 
 func _next_frame() -> Array:
@@ -519,7 +531,9 @@ func _predict(frame: Array, delta: float) -> Array[String]:
 
 func _sample_input(delta: float) -> Array:
 	seq += 1
-	if not alive:
+	# The dead, and everybody on the end screen, send frames that ask for nothing.
+	if not alive or world.run_over:
+		_clicked.clear()
 		return [seq, 0.0, 0.0, yaw, pitch, 0, [], 0]
 	if world.is_bot or world.autoplay:
 		return _bot_input(delta)
