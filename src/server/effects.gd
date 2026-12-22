@@ -35,9 +35,10 @@ static func index_of(id: String) -> int:
 
 
 ## Applies `stacks` of an effect. `power` scales damage over time; `duration` < 0 uses the default.
-## Returns false if nothing was applied.
+## `item` names the item behind it, so its damage over time counts for it (RunStats). Returns false if
+## nothing was applied.
 static func apply(world: World, source: Dictionary, target: Dictionary, id: String,
-		duration: float = -1.0, power: float = 1.0, stacks: int = 1) -> bool:
+		duration: float = -1.0, power: float = 1.0, stacks: int = 1, item: String = "") -> bool:
 	var e := index_of(id)
 	if e < 0 or not world.ref_alive(target) or world.ref_invulnerable(target):
 		return false
@@ -45,7 +46,7 @@ static func apply(world: World, source: Dictionary, target: Dictionary, id: Stri
 	var ctx := {
 		"world": world, "source": source, "target": target, "effect": id,
 		"duration": def.duration if duration < 0.0 else duration,
-		"power": power, "stacks": stacks, "cancel": false,
+		"power": power, "stacks": stacks, "item": item, "cancel": false,
 	}
 	Hooks.emit("effect.apply", ctx)
 	if ctx.cancel:
@@ -87,4 +88,4 @@ static func tick_damage(world: World, source_code: int, target: Dictionary, e: i
 	Hooks.emit("effect.tick", ctx)
 	if ctx.cancel or ctx.damage <= 0.0:
 		return
-	Combat.deal(world, world.decode_ref(source_code), target, ctx.damage, def.damage_type, 0.0, {"dot": true})
+	Combat.deal(world, world.decode_ref(source_code), target, ctx.damage, def.damage_type, 0.0, {"dot": true, "effect": def.id})

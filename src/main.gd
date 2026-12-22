@@ -177,6 +177,7 @@ func _on_welcomed(info: Dictionary) -> void:
 	world.name = "World"
 	add_child(world)
 	world.setup_client(info, Net.has_arg("bot"))
+	world.leave_requested.connect(_leave_game, CONNECT_DEFERRED)
 	# Not while recording frames for a test: the window must not take the user's mouse.
 	if not Net.has_arg("bot") and not OS.has_feature("movie"):
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
@@ -296,6 +297,8 @@ func _open_game_menu() -> GameMenu:
 	_game_menu.resume_requested.connect(_close_game_menu)
 	_game_menu.leave_requested.connect(_leave_game)
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	if world.hud:
+		world.hud.menu_open = true
 	return _game_menu
 
 
@@ -307,8 +310,9 @@ func _close_game_menu(back_to_game: bool = true) -> void:
 		return
 	# Ability keys may have been rebound.
 	if world.hud:
+		world.hud.menu_open = false
 		world.hud.refresh_items()
-	if not OS.has_feature("movie"):
+	if not OS.has_feature("movie") and not world.run_over:
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 
 

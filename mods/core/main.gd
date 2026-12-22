@@ -371,7 +371,7 @@ func _use_spear(world: World, caster: Dictionary, _stacks: int) -> void:
 		var push := (ahead + p.blow_side(step) * 0.7).normalized() * SPEAR_KNOCK * power
 		for i in world.melee_targets(p, SPEAR_REACH, SPEAR_ANGLE):
 			var hit := Combat.deal(world, caster, {"kind": "enemy", "id": i}, SPEAR_DAMAGE * power, "physical", 1.0,
-				{"melee": true, "spear": true})
+				{"melee": true, "spear": true, "source": "spear"})
 			if not hit.is_empty() and not hit.evaded:
 				world.restore_mana(caster, SPEAR_HIT_MANA)
 				world.enemies.knock(i, push))
@@ -381,7 +381,7 @@ func _use_knives(world: World, caster: Dictionary, _stacks: int) -> void:
 	_when_blade_lands(world, caster, KNIFE_COOLDOWN, func(p: Player, _step: int) -> void:
 		for i in world.melee_targets(p, KNIFE_REACH, KNIFE_ANGLE):
 			Combat.deal(world, caster, {"kind": "enemy", "id": i}, KNIFE_DAMAGE, "physical", 1.0,
-				{"melee": true, "knife": true}))
+				{"melee": true, "knife": true, "source": "arm_knives"}))
 
 
 ## Runs blow(player, combo step) at the moment the blade is seen to land, unless the player has died or been
@@ -406,7 +406,8 @@ func _use_pistol(world: World, caster: Dictionary, _stacks: int) -> void:
 	var hit := world.aim_ray(aim.origin, aim.dir, PISTOL_RANGE)
 	world.push_event(["shot", caster.id, aim.origin, hit.position])
 	if hit.enemy >= 0:
-		Combat.deal(world, caster, {"kind": "enemy", "id": hit.enemy}, PISTOL_DAMAGE, "physical")
+		Combat.deal(world, caster, {"kind": "enemy", "id": hit.enemy}, PISTOL_DAMAGE, "physical", 1.0,
+			{"source": "pistol"})
 
 
 ## Ghost lightning: it leaves the hand at the cast's release, aimed where the player looks at that moment.
@@ -419,7 +420,8 @@ func _use_bolt(world: World, caster: Dictionary, _stacks: int) -> void:
 		var hit := world.aim_ray(aim.origin, aim.dir, BOLT_RANGE)
 		world.push_event(["bolt", caster.id, aim.origin, hit.position])
 		if hit.enemy >= 0:
-			Combat.deal(world, caster, {"kind": "enemy", "id": hit.enemy}, BOLT_DAMAGE, "magical"))
+			Combat.deal(world, caster, {"kind": "enemy", "id": hit.enemy}, BOLT_DAMAGE, "magical", 1.0,
+				{"source": "ghost_hand"}))
 
 
 func _play_spear(p: Player) -> void:
@@ -469,7 +471,7 @@ func _on_hit(ctx: Dictionary) -> void:
 	if rounds > 0 and not ctx.killed:
 		var def: ItemDef = Content.items["incendiary_rounds"]
 		if world.rng.randf() < def.value("chance", rounds) / 100.0 * ctx.proc:
-			Effects.apply(world, attacker, target, "burn", -1.0, def.value("power", rounds) / 100.0)
+			Effects.apply(world, attacker, target, "burn", -1.0, def.value("power", rounds) / 100.0, 1, "incendiary_rounds")
 
 	var coils := world.ref_stacks(attacker, "chain_discharger")
 	if coils > 0:
@@ -499,4 +501,4 @@ func _discharge(world: World, attacker: Dictionary, target: Dictionary, count: i
 	world.counters.arcs += 1
 	world.push_event(["arcs", from, ends])
 	for v in victims:
-		Combat.deal(world, attacker, v, damage, "magical", 0.0)
+		Combat.deal(world, attacker, v, damage, "magical", 0.0, {"source": "chain_discharger"})

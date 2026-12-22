@@ -568,7 +568,8 @@ func _unhandled_input(event: InputEvent) -> void:
 		var motion: InputEventMouseMotion = event
 		look(motion.relative)
 	# Esc (the in-game menu) is handled by main.gd.
-	elif event is InputEventMouseButton and event.pressed and Input.mouse_mode != Input.MOUSE_MODE_CAPTURED:
+	elif event is InputEventMouseButton and event.pressed and Input.mouse_mode != Input.MOUSE_MODE_CAPTURED \
+			and not world.run_over:
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 
 
