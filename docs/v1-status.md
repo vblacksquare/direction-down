@@ -89,7 +89,7 @@ are unverified for everything here.
 | Elites: modifiers that are items | done † | fiery, shielded, fast; `mods/core/elites.gd`, `t/elites` |
 | Adaptive limit: swarms with one path and boids, AI level of detail, load shedding | partly † | shared paths per player group (`t/swarm_paths`), separation only (no flocking), far enemies think less, `LoadControl`; **no merging into swarms** |
 | 300+ enemies on mid hardware, limit in server settings | partly † | default 300, `--max-enemies`; `tools/tests/bench.sh` times the server only |
-| Director: points over time, spawns out of sight | partly | `director.gd`; spawns 25-40 m from a player without a line-of-sight check |
+| Director: points over time, spawns out of sight | done † | `director.gd`; spawns 25-40 m from a player, preferring points outside every view cone or behind cover (`spawn_sight.gd`, `t/spawn_sight`); when 12 tries find none it spawns in sight |
 | Boss with 3 phases: melee and areas, waves, beams below 30% | done † | `mods/core/boss.gd`, `t/boss`, `t/boss_model` |
 
 ## 10. Levels

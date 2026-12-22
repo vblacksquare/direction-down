@@ -22,6 +22,10 @@ const EVENTS_PER_PACKET := 16
 const LOCAL_IDLE_EXIT := 30.0
 ## How often each player gets its own record of the run for its profile, seconds.
 const RECORD_EVERY := 5.0
+## Enemies appear this far from a living player, metres, and this many spots are tried for one out of sight.
+const SPAWN_NEAR := 25.0
+const SPAWN_FAR := 40.0
+const SPAWN_TRIES := 12
 
 var is_server := false
 var is_bot := false
@@ -447,22 +451,29 @@ func alive_player_count() -> int:
 	return n
 
 
-## Off to the side of a random living player, inside the level. (Out-of-view check: later.)
+## SPAWN_NEAR..SPAWN_FAR metres off a random living player, inside the level and if possible where no living
+## player sees it (SpawnSight). After SPAWN_TRIES spots that would all be seen, the first dry one of them.
 func pick_enemy_spawn_point() -> Variant:
 	var targets := alive_player_targets()
 	if targets.is_empty():
 		return null
 	var center: Vector3 = targets[rng.randi() % targets.size()][1]
 	var p := center
-	# Ground enemies must not appear in the water: look for another spot a few times.
-	for attempt in 8:
+	var fallback: Variant = null
+	for attempt in SPAWN_TRIES:
 		var angle := rng.randf() * TAU
-		var dist := rng.randf_range(25.0, 40.0)
+		var dist := rng.randf_range(SPAWN_NEAR, SPAWN_FAR)
 		p = level.clamp_inside(center + Vector3(cos(angle), 0.0, sin(angle)) * dist)
-		if not level.is_water(p.x, p.z, 0.6):
-			break
-	p.y = level.height_at(p.x, p.z) + 2.0
-	return p
+		p.y = level.height_at(p.x, p.z) + 2.0
+		# Ground enemies must not appear in the water: another spot.
+		if level.is_water(p.x, p.z, 0.6):
+			continue
+		# A spot the level's edge pulled closer than SPAWN_NEAR is never preferred.
+		if SpawnSight.hidden(self, p, SPAWN_NEAR):
+			return p
+		if fallback == null:
+			fallback = p
+	return p if fallback == null else fallback
 
 
 ## Test switch (--test-effects): every effect in turn, on players and on enemies near them.
