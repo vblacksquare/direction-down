@@ -616,6 +616,9 @@ func _grass_material(layer: Dictionary) -> ShaderMaterial:
 	m.set_shader_parameter("press_tex", GroundMarks.texture())
 	m.set_shader_parameter("press_span", GroundMarks.SPAN)
 	m.set_shader_parameter("press_life", GroundMarks.LIFE)
+	m.set_shader_parameter("burn_tex", GroundMarks.burnt_texture())
+	m.set_shader_parameter("burn_span", GroundMarks.BURN_SPAN)
+	m.set_shader_parameter("burn_life", GroundMarks.BURN_LIFE)
 	m.set_shader_parameter("fade_start", float(layer.from) * _reach)
 	m.set_shader_parameter("fade_end", float(layer.to) * _reach)
 	return m

@@ -229,6 +229,11 @@ func update_local(p: Vector3, delta: float, time: float = 0.0) -> void:
 		_scatter.follow(p)
 
 
+## Client: how hard it rains, 0 to 1.
+func rain() -> float:
+	return _weather_view.rain if _weather_view else 0.0
+
+
 ## Client: dresses the level by the graphics settings, also when they change during a run.
 func apply_graphics() -> void:
 	if _env == null:

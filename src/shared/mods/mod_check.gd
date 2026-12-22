@@ -60,6 +60,8 @@ static func run(subscriptions: Array) -> Array[String]:
 			out.append(_unknown(def.mod_id, what, "damage type", def.weapon.damage_type, DAMAGE_TYPES))
 		if def.weapon.loop_sound != "" and not Content.sounds.has(def.weapon.loop_sound):
 			out.append(_unknown(def.mod_id, what, "sound", def.weapon.loop_sound, Content.sounds.keys()))
+		if def.weapon.mark != "" and not Content.ground_marks.has(def.weapon.mark):
+			out.append(_unknown(def.mod_id, what, "ground mark", def.weapon.mark, Content.ground_marks.keys()))
 	for group: Array in [["ability", Content.abilities, ["sound"]], ["enemy", Content.enemies, ["attack_sound", "death_sound"]],
 			["projectile", Content.projectiles, ["hit_sound"]], ["rarity", Content.rarities, ["pickup_sound"]],
 			["map object", Content.map_objects, ["sound"]], ["effect", Content.effects, ["sound"]],
@@ -69,6 +71,13 @@ static func run(subscriptions: Array) -> Array[String]:
 				var sound := str(def.get(field))
 				if sound != "" and not Content.sounds.has(sound):
 					out.append(_unknown(def.mod_id, "%s %s" % [group[0], def.id], "sound", sound, Content.sounds.keys()))
+	for group: Array in [["projectile", Content.projectiles, ["mark"]], ["enemy", Content.enemies, ["tracks", "remains"]],
+			["enemy attack", Content.enemy_attacks, ["mark"]], ["effect", Content.effects, ["mark"]]]:
+		for def in (group[1] as Dictionary).values():
+			for field: String in group[2]:
+				var mark := str(def.get(field))
+				if mark != "" and not Content.ground_marks.has(mark):
+					out.append(_unknown(def.mod_id, "%s %s" % [group[0], def.id], "ground mark", mark, Content.ground_marks.keys()))
 	# The names the game shows; descriptions may be left out.
 	for group: Array in [["pack", Content.packs], ["item", Content.items], ["ability", Content.abilities],
 			["effect", Content.effects],

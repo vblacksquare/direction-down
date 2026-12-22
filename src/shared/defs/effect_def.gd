@@ -27,6 +27,8 @@ var stuns := false
 var flames := false
 ## Sound id played where the effect takes hold of a body ("" = none).
 var sound := ""
+## What an affected body leaves on the ground as it goes (GroundMarkDef id).
+var mark := ""
 var mod_id := ""
 
 
@@ -46,4 +48,5 @@ func _init(d: Dictionary = {}, p_mod_id: String = "") -> void:
 	stuns = bool(d.get("stuns", stuns))
 	flames = bool(d.get("flames", flames))
 	sound = str(d.get("sound", sound))
+	mark = str(d.get("mark", mark))
 	mod_id = p_mod_id

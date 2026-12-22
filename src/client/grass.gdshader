@@ -17,6 +17,10 @@ uniform sampler2D press_tex : filter_nearest, repeat_enable;
 uniform float press_span = 64.0;
 uniform float press_now = 0.0;
 uniform float press_life = 1.3;
+// The same for when fire took it; it takes burn_life seconds to grow back.
+uniform sampler2D burn_tex : filter_nearest, repeat_enable;
+uniform float burn_span = 192.0;
+uniform float burn_life = 50.0;
 uniform float sway = 0.16;
 uniform float wind_speed = 1.1;
 // Blades end between these distances, each at its own.
@@ -51,6 +55,10 @@ void vertex() {
 	float pressed = 1.0 - smoothstep(press_life, press_life + 0.6, press_now - textureLod(press_tex, at.xz / press_span, 0.0).r);
 	pressed *= step(distance(at.xz, CAMERA_POSITION_WORLD.xz), press_span * 0.45);
 	size *= 1.0 - 0.88 * pressed;
+	float since = press_now - textureLod(burn_tex, (at.xz + 0.25 * vec2(sin(rank * 91.0), cos(rank * 57.0))) / burn_span, 0.0).r;
+	float burnt = smoothstep(0.0, 0.5, since) * (1.0 - smoothstep(burn_life * 0.5, burn_life, since + rank * 6.0));
+	burnt *= step(distance(at.xz, CAMERA_POSITION_WORLD.xz), burn_span * 0.45);
+	size *= 1.0 - 0.75 * burnt;
 
 	vec3 v = root + (VERTEX - root) * vec3(size, size, size);
 	// Neighbours lie the same way, in swirls of a metre or two, as rain and wind left them.
@@ -66,6 +74,7 @@ void vertex() {
 	blade_color = meadow_color(at.xz, ground.g, ground.b) * mix(root_light, tip_light + 0.25 * (COLOR.r - 0.5), t);
 	// Ash gathers on the tips.
 	blade_color = mix(weathered(blade_color, at, 0.0), weather_cover_color.rgb, settled(at, 1.0) * (0.25 + 0.5 * t));
+	blade_color *= 1.0 - 0.8 * burnt;
 	// The patch is sheared along the slope: its axes lie on the ground.
 	ground_normal = normalize(cross(MODEL_MATRIX[2].xyz, MODEL_MATRIX[0].xyz));
 }

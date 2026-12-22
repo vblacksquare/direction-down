@@ -405,6 +405,17 @@ func centre_of(slot: int) -> Variant:
 			+ Vector3(0.0, _defs[c[1]].height * 0.5, 0.0)
 
 
+## What GroundTracks needs of the enemy in a slot, as it is drawn now; {} if there is none.
+func walk_of(slot: int) -> Dictionary:
+	var c: Variant = cur.get(slot)
+	if c == null or c[1] >= _defs.size() or _dead.get(slot, -1) == c[0]:
+		return {}
+	var fx: Variant = _effects.get(slot)
+	return {"gen": c[0], "def": _defs[c[1]], "scale": _elite_scale(c[12]),
+		"position": (c[5] as Vector3).lerp(c[2], _progress(c, Time.get_ticks_msec() / 1000.0)),
+		"effect_mark": Effects.defs()[fx[1]].mark if fx != null and fx[0] == c[0] else ""}
+
+
 ## Where a ray meets the first enemy drawn on it, like EnemyWorld.raycast; `to` if there is none.
 func ray_end(from: Vector3, to: Vector3) -> Vector3:
 	return ray_hit(from, to)[0]
@@ -690,6 +701,9 @@ func die(slot: int, gen: int = -1) -> void:
 		if _anims[t]:
 			figure.frames = _instance_data(p) if p and p.gen == c[0] else _still(_anims[t])
 	casts.add_corpse(figure)
+	var tracks: GroundTracks = (get_parent() as World).tracks if get_parent() is World else null
+	if tracks:
+		tracks.burnt_down(def, figure.at, _elite_scale(figure.elite), figure.burn_from)
 
 
 ## The clip an enemy dies with, "" for none: it burns.

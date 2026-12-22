@@ -38,6 +38,9 @@ var fly_height := 0.0
 ## Sound ids (SoundDef) played where it attacks (melee or a shot) and where it dies; "" for none.
 var attack_sound := ""
 var death_sound := ""
+## What its steps leave on the ground, and its body where it burns away (GroundMarkDef ids).
+var tracks := ""
+var remains := ""
 ## How its body goes when it dies: "" plays the model's own `death` clip, or without one burns it away like paper;
 ## "burn" burns it even so; "none" removes it at once; anything else is the name of a clip to play instead.
 var death := ""
@@ -85,6 +88,8 @@ func _init(d: Dictionary = {}, p_mod_id: String = "") -> void:
 	fly_height = float(d.get("fly_height", fly_height))
 	attack_sound = str(d.get("attack_sound", attack_sound))
 	death_sound = str(d.get("death_sound", death_sound))
+	tracks = str(d.get("tracks", tracks))
+	remains = str(d.get("remains", remains))
 	death = str(d.get("death", death))
 	death_view = d.get("death_view", death_view)
 	climbs = bool(d.get("climbs", climbs))

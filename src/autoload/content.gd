@@ -21,6 +21,7 @@ var planets: Dictionary = {}   # id -> PlanetDef
 ## Planet id -> what only it is dressed with: "textures", "scatter", "vista", as below (PlanetDef.dress).
 var planet_dress: Dictionary = {}
 var weathers: Dictionary = {}  # id -> WeatherDef
+var ground_marks: Dictionary = {}  # id -> GroundMarkDef
 var modes: Dictionary = {}     # id -> GameModeDef
 var actions: Dictionary = {}   # id -> ActionDef, keys of mods
 ## Ids of the actions that travel in the input frame, sorted (ActionDef.bit).
@@ -171,6 +172,11 @@ func register_weather(def: WeatherDef) -> void:
 	weathers[def.id] = def
 
 
+func register_ground_mark(def: GroundMarkDef) -> void:
+	_note_replaced("ground mark", ground_marks.get(def.id), def)
+	ground_marks[def.id] = def
+
+
 func register_mode(def: GameModeDef) -> void:
 	_note_replaced("mode", modes.get(def.id), def)
 	modes[def.id] = def
@@ -286,6 +292,7 @@ func clear() -> void:
 	modes.clear()
 	planets.clear()
 	weathers.clear()
+	ground_marks.clear()
 	planet_dress.clear()
 	shared_actions.clear()
 	movement.clear()

@@ -21,6 +21,7 @@ class Beam:
 	var goal := Vector3.ZERO
 	var left := 0.0
 	var node: MeshInstance3D
+	var mark := ""  # what it burns into the ground
 
 
 func pulse(p: Player, def: AbilityDef, end: Vector3) -> void:
@@ -44,6 +45,7 @@ func pulse(p: Player, def: AbilityDef, end: Vector3) -> void:
 			Sfx.loop(def.weapon.loop_sound, b.node)
 		_beams[p.peer_id] = b
 	b.reach = def.weapon.reach
+	b.mark = def.weapon.mark
 	b.goal = end
 	b.left = def.weapon.interval / p.attack_speed() + LINGER
 	_place(b)
@@ -66,6 +68,8 @@ func _process(delta: float) -> void:
 		else:
 			b.end = b.end.lerp(b.goal, 1.0 - exp(-FOLLOW * delta))
 		_place(b)
+		if world.tracks:
+			world.tracks.beam(peer, b.mark, b.end)
 
 
 func _place(b: Beam) -> void:

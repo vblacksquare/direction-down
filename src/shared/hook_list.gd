@@ -20,6 +20,7 @@ static func declare_all() -> void:
 	Hooks.declare("level.atmosphere", "`level, air, seed, stage, planet, data`: the air and light of the level being built (`air`, mutable: LevelAtmosphere.DEFAULTS)", "client")
 	Hooks.declare("weather.changed", "`world, weather, before` (WeatherDef ids), `seconds` (until the next one): another weather sets in", "client")
 	Hooks.declare("weather.strike", "`world, position, seed, cancel`: lightning strikes (looks only; it is the same on every client, and the server can ask `world.level.weather.strikes(after, until)`)", "client")
+	Hooks.declare("ground.mark", "`world, mark` (GroundMarkDef id), `position, size` (metres, zero: the mark's own), `yaw`, all mutable, `source` (`step`, `projectile`, `burst`, `attack`, `effect`, `beam`, `remains` or a mod's own), `cancel`: something leaves a mark on the ground; looks only", "client")
 	Hooks.declare("camera.update", "`world, player` (the one the camera follows), `camera, distance, fov, delta`: every frame; `distance` (metres behind the shoulder, reached smoothly) and `fov` are mutable", "client")
 	# On both: the server and the owning client's prediction run the same steps.
 	Hooks.declare("move.before", "`body` (the Player), `frame, stats, motor, delta, cancel`: a player is about to make one step of movement; change `motor` or `body.velocity`, or set `cancel` and move the body yourself", "both")
