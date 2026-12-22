@@ -194,6 +194,8 @@ func _update_enemies() -> void:
 func _draw() -> void:
 	var middle := size * 0.5
 	Ink.paint(get_canvas_item(), _blot(), middle, BACK)
+	if world:
+		_draw_fog(middle)
 	# Which way he looks.
 	Ink.paint_slab(get_canvas_item(), Rect2(middle.x - 3.0, 0.0, 7.0, 9.0), Ink.BONE, Vector2(2, 2), 1.0)
 	if _zones == null:
@@ -250,7 +252,7 @@ func _draw_icons() -> void:
 			_draw_mark(at, Content.rarity_color(item.rarity), 3.5)
 	if world.level.target_rect.has_area() and GameModeDef.now().boss:
 		_draw_target(at_edge(to_map(world.level.target_rect.get_center(), _center, _yaw), 9.0),
-			Level.TARGET_COLOR if world.boss_view == null or world.boss_view.state.stage == "idle" else Palette.DANGER)
+			_target_color())
 	if world.boss_view and world.boss_view.boss_position() != null:
 		var boss: Vector3 = world.boss_view.boss_position()
 		_draw_boss(at_edge(to_map(Vector2(boss.x, boss.z), _center, _yaw), 9.0))
@@ -262,6 +264,41 @@ func _draw_icons() -> void:
 			_draw_player(at, Ink.BONE if p == world.local_player else Ink.SPIRIT, p.alive)
 	# The local player, or the one it watches, is always in the middle, looking up.
 	_draw_player(Vector2.ZERO, Ink.BONE if view == world.local_player else Ink.SPIRIT, view.alive)
+
+
+func _target_color() -> Color:
+	if world.evacuation_view and world.evacuation_view.state.stage in ["open", "leaving", "over"]:
+		return Palette.PLAYER_NEON
+	return Level.TARGET_COLOR if world.boss_view == null or world.boss_view.state.stage == "idle" else Palette.DANGER
+
+
+## The void fog: all of the map outside the clear circle round the landing zone.
+func _draw_fog(middle: Vector2) -> void:
+	var front := world.evacuation_view.fog_radius() if world.evacuation_view else INF
+	if front == INF:
+		return
+	var zone: Vector3 = world.evacuation_view.state.center
+	for part in fog_shapes(to_map(Vector2(zone.x, zone.z), _center, _yaw), front * SCALE, SIDE * 0.5 - 4.0):
+		draw_colored_polygon(Transform2D(0.0, middle) * part, Color(EvacuationView.FOG_COLOR, 0.42))
+
+
+## A disc of radius `side` round (0, 0) without the circle of radius `clear` round `at`. It is cut in two through the
+## circle's middle first, so that no piece has a hole.
+static func fog_shapes(at: Vector2, clear: float, side: float) -> Array[PackedVector2Array]:
+	var disc := PackedVector2Array()
+	var circle := PackedVector2Array()
+	for i in 48:
+		disc.append(Vector2.from_angle(TAU * i / 48.0) * side)
+		circle.append(at + Vector2.from_angle(TAU * i / 48.0) * clear)
+	var out: Array[PackedVector2Array] = []
+	var cut := clampf(at.x, -side, side)
+	for half: Rect2 in [Rect2(-side * 2.0, -side * 2.0, side * 2.0 + cut, side * 4.0), Rect2(cut, -side * 2.0, side * 2.0, side * 4.0)]:
+		var corners := PackedVector2Array([half.position, Vector2(half.end.x, half.position.y), half.end, Vector2(half.position.x, half.end.y)])
+		for piece in Geometry2D.intersect_polygons(disc, corners):
+			for rest in Geometry2D.clip_polygons(piece, circle):
+				if not Geometry2D.is_polygon_clockwise(rest) and not Geometry2D.triangulate_polygon(rest).is_empty():
+					out.append(rest)
+	return out
 
 
 ## A dot; a cross where he lies dead.

@@ -76,8 +76,11 @@ static func effect(def: EffectDef, stacks: int) -> PackedStringArray:
 	if def.damage_per_second > 0.0:
 		lines.append(t("EFFECT_DAMAGE") % [amount(def.damage_per_second * stacks, "UNIT_PER_SECOND"),
 			t("DAMAGE_TYPE_" + def.damage_type.to_upper())])
+	if def.damage_percent_per_second > 0.0:
+		lines.append(t("EFFECT_DAMAGE_SHARE") % [amount(def.damage_percent_per_second * stacks, "%"),
+			t("DAMAGE_TYPE_" + def.damage_type.to_upper())])
 	for part: Array in [["EFFECT_MOVE_SPEED", def.move_speed_pct, "%"], ["EFFECT_ATTACK_SPEED", def.attack_speed_pct, "%"],
-			["STAT_ARMOR", def.armor, ""]]:
+			["EFFECT_HEALTH_REGEN", def.health_regen_pct, "%"], ["STAT_ARMOR", def.armor, ""]]:
 		if part[1] != 0.0:
 			lines.append("%s: %s" % [t(part[0]), amount(float(part[1]) * stacks, part[2], true)])
 	return lines

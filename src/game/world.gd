@@ -60,10 +60,12 @@ var thrown: ThrownWeapons
 var director: Director
 ## Server: the boss point and the fight (BossFight); enemies' telegraphed attacks.
 var boss_fight: BossFight
+var evacuation: Evacuation
 var enemy_attacks: EnemyAttacks
 var barrier_pulse: BarrierPulse
 ## Client: the boss point, the telegraphs and what the HUD shows of the fight.
 var boss_view: BossView
+var evacuation_view: EvacuationView
 var enemy_view: EnemyView
 var projectile_view: ProjectileView
 var thrown_view: ThrownView
@@ -228,6 +230,7 @@ func setup_server(p_seed: int) -> void:
 	thrown = ThrownWeapons.new(self)
 	director = Director.new(self)
 	replicator = EnemyReplicator.new(self)
+	evacuation = Evacuation.new(self)
 	boss_fight = BossFight.new(self)
 	barrier_pulse = BarrierPulse.new(self)
 	load_control = LoadControl.new(self)
@@ -291,6 +294,10 @@ func setup_client(info: Dictionary, p_bot: bool) -> void:
 	boss_view.name = "Boss"
 	add_child(boss_view)
 	boss_view.setup(self)
+	evacuation_view = EvacuationView.new()
+	evacuation_view.name = "Evacuation"
+	add_child(evacuation_view)
+	evacuation_view.setup(self)
 	if not is_bot:
 		Sfx.loop("amb_planet", self)
 		Music.follow(self)
@@ -389,6 +396,7 @@ func _server_tick(delta: float) -> void:
 			t = Perf.begin()
 			enemies.step(dt)
 			boss_fight.step(dt)
+			evacuation.step(dt)
 			if not enemies_frozen:
 				enemy_attacks.step(dt)
 			barrier_pulse.step(dt)
@@ -795,6 +803,12 @@ func ref_apply_damage(r: Dictionary, amount: float) -> bool:
 	return enemies.hp[r.id] <= 0.0
 
 
+func ref_max_health(r: Dictionary) -> float:
+	if r.kind == "player":
+		return float((players[r.id] as Player).stats["max_health"])
+	return enemies.max_hp[r.id]
+
+
 func ref_heal(r: Dictionary, amount: float) -> void:
 	if r.kind == "player":
 		var p: Player = players[r.id]
@@ -977,7 +991,8 @@ func _run_delayed(delta: float) -> void:
 	lag_comp.shooter = 0
 
 
-## The interact key: a fallen teammate in reach (held, see Revival), the boss point, or the nearer of a pickup and a map object.
+## The interact key: a fallen teammate in reach (held, see Revival), the boss point, the nearer of a pickup and a map
+## object, or the way off the planet.
 func player_interact(p: Player) -> void:
 	if Revival.nearest(self, p) or boss_fight.try_activate(p):
 		return
@@ -988,6 +1003,8 @@ func player_interact(p: Player) -> void:
 		pickups.take(p, pickup)
 	elif not object.is_empty():
 		objects.use(p, object)
+	else:
+		evacuation.try_leave(p)
 
 
 ## For mods: ends the run (a finale of their own, after cancelling "finale.start").
@@ -1121,6 +1138,7 @@ func send_level_state(peer: int) -> void:
 	_s_objects.rpc_id(peer, objects.pack())
 	_s_pickups.rpc_id(peer, pickups.pack())
 	boss_fight.send_to(peer)
+	evacuation.send_to(peer)
 
 
 ## Server: everybody has built the level.
@@ -1212,6 +1230,7 @@ func _c_ready(character: String, n: int) -> void:
 	_s_objects.rpc_id(peer, objects.pack())
 	_s_pickups.rpc_id(peer, pickups.pack())
 	boss_fight.send_to(peer)
+	evacuation.send_to(peer)
 	ready_peers[peer] = true
 	var returning := saved_players.has(pname)
 	var np := _join_player(peer, pname, character)
@@ -1531,6 +1550,7 @@ func _build_next_level() -> void:
 	_building = false
 	enemy_view.level_changed(level)
 	boss_view.level_changed()
+	evacuation_view.level_changed()
 	if projectile_view:
 		projectile_view.level_changed(level)
 	if tracks:
@@ -1553,6 +1573,12 @@ func _s_level_ready() -> void:
 	_set_timeout(1, SERVER_TIMEOUT_MIN_MS, SERVER_TIMEOUT_MAX_MS)
 	loading_level = false
 	_set_stopped(false)
+
+
+## The way off the planet (Evacuation.state()); on join and on every change.
+@rpc("authority", "reliable")
+func _s_evacuation(state: Dictionary) -> void:
+	evacuation_view.apply(state)
 
 
 ## The boss point and the fight (BossFight.state()); on join and on every change.

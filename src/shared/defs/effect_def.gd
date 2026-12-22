@@ -17,10 +17,14 @@ var max_stacks := 1
 var control := false
 ## Damage over time per stack, scaled by the applier's "power".
 var damage_per_second := 0.0
+## The same as a share of the body's full health, percent per second.
+var damage_percent_per_second := 0.0
 var damage_type := "magical"
 ## Change of movement and attack speed per stack, percent (negative slows down).
 var move_speed_pct := 0.0
 var attack_speed_pct := 0.0
+## Change of the player's own healing over time (the stat "health_regen") per stack, percent: -100 in all stops it.
+var health_regen_pct := 0.0
 ## Armor added per stack (negative breaks armor).
 var armor := 0.0
 ## Physical resistance added per stack, percentage points on top of what armor blocks (negative: the body takes
@@ -49,15 +53,22 @@ func _init(d: Dictionary = {}, p_mod_id: String = "") -> void:
 	max_stacks = clampi(int(d.get("max_stacks", max_stacks)), 1, 255)
 	control = bool(d.get("control", control))
 	damage_per_second = float(d.get("damage_per_second", damage_per_second))
+	damage_percent_per_second = float(d.get("damage_percent_per_second", damage_percent_per_second))
 	damage_type = str(d.get("damage_type", damage_type))
 	move_speed_pct = float(d.get("move_speed_pct", move_speed_pct))
 	attack_speed_pct = float(d.get("attack_speed_pct", attack_speed_pct))
+	health_regen_pct = float(d.get("health_regen_pct", health_regen_pct))
 	armor = float(d.get("armor", armor))
 	physical_resist = float(d.get("physical_resist", physical_resist))
 	stuns = bool(d.get("stuns", stuns))
 	flames = bool(d.get("flames", flames))
 	sound = str(d.get("sound", sound))
 	mark = str(d.get("mark", mark))
-	buff = bool(d.get("buff", not (stuns or damage_per_second > 0.0 or minf(minf(minf(move_speed_pct, attack_speed_pct), armor),
-			physical_resist) < 0.0)))
+	buff = bool(d.get("buff", not (stuns or hurts()
+			or [move_speed_pct, attack_speed_pct, health_regen_pct, armor, physical_resist].min() < 0.0)))
 	mod_id = p_mod_id
+
+
+## Whether it does damage over time.
+func hurts() -> bool:
+	return damage_per_second > 0.0 or damage_percent_per_second > 0.0

@@ -1,6 +1,7 @@
 class_name InteractHint
 ## What the interact key would do for the local player right now, as the HUD words it ("" = nothing).
-## The same order as World.player_interact: a fallen teammate, else the nearer of a pickup and an object.
+## The same order as World.player_interact: a fallen teammate, else the nearer of a pickup and an object,
+## else the way off the planet.
 
 
 static func text(world: World, p: Player) -> String:
@@ -15,7 +16,7 @@ static func text(world: World, p: Player) -> String:
 		var item: ItemDef = Content.items.get(pickup.item)
 		return Describe.t("HUD_TAKE_ITEM") % [key, Describe.label(item.name_key, item.id)] if item else ""
 	if object.is_empty():
-		return ""
+		return world.evacuation_view.prompt(p) if world.evacuation_view else ""
 	var def := MapObjects.def_of(object)
 	var name := Describe.label(def.name_key, def.id)
 	if def.cost > 0.0:

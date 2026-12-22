@@ -121,6 +121,16 @@ Positional, with few voices each: with 300 enemies only the nearest few sound at
 | `boss_warning` | before every attack of the guardian | two rising alarm notes; plays even when voices are short | 1 |
 | `boss_roar`, `boss_slam`, `boss_death` | arrival and phases; a blow lands; its death | a throat of stone; a huge impact; a long collapse | 3, 3, 1 |
 
+## The way off the planet
+
+| Id | When | Sounds like | Files |
+|---|---|---|---|
+| `sight_part` | a part of the ship's sight unfolds over the boss point | a servo and a latch of light | 2 |
+| `orbital_charge` | the boss is dead, the ship aims: exactly as long as `charge` in `Evacuation.DEFAULTS` | everything winds up | 1 |
+| `orbital_strike` | the shot | a crack, a blow, a column of fire | 1 |
+| `evacuation_alarm` | the void fog starts, and starts to kill | two horn calls falling a fifth | 1 |
+| `void_fog` | near the fog and in it | a hollow wind with sparks going out | loop |
+
 ## World, HUD, menus, ambience
 
 | Id | When | Files |

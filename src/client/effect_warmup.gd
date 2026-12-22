@@ -156,11 +156,27 @@ func _add_lasting() -> void:
 	GhostGrasp.sample(_stage, PLACE)
 	UnderwaterView.sample(_stage, PLACE)
 	_stage.add_child(BossView.sector(0.0, 1.0, PI, 0.3))
+	_add_finale()
 	_charge = ThrowCharge.new()
 	_stage.add_child(_charge)
 	var weapon := Models.polearm(_hero) if _hero else null
 	if weapon:
 		_stage.add_child(weapon)
+
+
+## The sight, the shot and the landing zone, a hundredth of their size, and the void fog, which covers nothing yet.
+func _add_finale() -> void:
+	var sight := OrbitalSight.new()
+	sight.scale = Vector3.ONE * 0.01
+	_stage.add_child(sight)
+	sight.show_sight(1.0, 0.0, 1.0)
+	sight.show_shot(OrbitalSight.SHOT_HOLD)
+	sight.show_zone(1.0, OrbitalSight.SHOT_RADIUS)
+	# It would light up the player's world too.
+	sight.find_children("*", "OmniLight3D", true, false)[0].hide()
+	var fog := VoidFog.new()
+	_stage.add_child(fog)
+	fog.show()
 
 
 ## What every weather lets fall: it sets in in the middle of a fight. In view: their shaders put them round the camera.

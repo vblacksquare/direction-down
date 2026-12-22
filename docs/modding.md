@@ -498,6 +498,8 @@ api.effect({"id": "frostbite", "color": Color(0.6, 0.9, 1.0), "duration": 4.0, "
 | `max_stacks` | Stack cap, up to 255 |
 | `control` | Crowd control: the target's `control_resist` stat (percent) shortens it |
 | `damage_per_second`, `damage_type` | Damage over time, ticked twice a second |
+| `damage_percent_per_second` | The same as a share of the body's full health, percent |
+| `health_regen_pct` | Change of a player's `health_regen`, percent; -100 in all stops it. Other healing is not touched |
 | `move_speed_pct`, `attack_speed_pct` | Negative slows down |
 | `armor` | Added armor; negative breaks it |
 | `physical_resist` | Percentage points of physical damage blocked on top of armor; negative makes even a body without armor take more. Scaled by `power` |
@@ -520,7 +522,7 @@ Effects.stacks(world, target, "frostbite")
 
 `power` multiplies damage over time and `physical_resist`; `item` is the id of the item behind the effect, which the end screen
 credits with that damage. Base effects: `burn`, `poison`, `bleed`, `slow`, `freeze`,
-`stun`, `armor_break`, `ghostly`. At most 63 effects can be registered.
+`stun`, `armor_break`, `ghostly`, `void_poison`. At most 63 effects can be registered.
 
 ## Movement
 
@@ -778,6 +780,7 @@ again replaces that sound everywhere:
 | `gold` | The local player's gold grows |
 | `ability_denied` | A press of an ability with no mana or no charge |
 | `countdown_tick` | Every second before a pause ends |
+| `sight_part`, `orbital_charge`, `orbital_strike`, `evacuation_alarm`, `void_fog` | The way off the planet: the sight, the shot, the fog (`void_fog` loops) |
 | `amb_planet`, `amb_pillar` | Ambience loops: the level, the glowing crystals |
 | `ui_hover`, `ui_click`, `ui_slider` | Every button and slider in menus and the HUD |
 | `ui_back`, `ui_error` | Back, close and cancel buttons; a failed mod download |
@@ -1066,7 +1069,7 @@ ability to press), or the director hands it out to no effect.
 ## Bosses and finales
 
 In the middle of the level's target site stands the boss point. A player next to it presses "interact", the boss
-arrives, and killing it wins the run. Everything about it is data and hooks; `mods/core/boss.gd` is the full
+arrives, and killing it leads to the finale. Everything about it is data and hooks; `mods/core/boss.gd` is the full
 example.
 
 A boss is an enemy with a `boss` dictionary. The director never rolls it; the point picks one of the registered
@@ -1086,7 +1089,8 @@ api.enemy({"id": "frost_queen", "health": 2500.0, "radius": 1.5, "height": 4.0, 
 		"health_per_difficulty": 0.5,  # and per point of difficulty above 1
 		"arrival": "frost_ring",       # the blow it arrives with; its windup is the arrival time
 		"director_rate": 0.25,         # the director's pace during the fight
-		"finale": "victory",           # passed to "finale.start"
+		"finale": "evacuation",        # "victory" (the default): the run is won at once
+		"evacuation": {"time": 120.0}, # changes to Evacuation.DEFAULTS
 	}})
 ```
 
@@ -1129,7 +1133,22 @@ whose model is animated; a model without them plays its `attack` clip. The boss'
 during its telegraph the same way, and a boss model with `roar` and `death` clips bellows on a new phase and
 stays lying for a while when killed. See `tools/blender/ANIMATION.md`.
 
-**Finales.** When the boss dies, `finale.start` runs; unless a handler cancels it, the run is won. To stage an
+**Finales.** When the boss dies, `finale.start` runs with the boss's `finale`. `victory` wins the run at once.
+`evacuation` is the guardian's: the ship in orbit fires through the sight that unfolded over the boss point during the
+fight, a landing zone opens, and once a player in it asks to leave, the void fog closes in on it. Whoever is in the zone
+at the end is saved; the run is won if anybody is. Its numbers (`src/server/evacuation.gd`, changed by the boss's
+`evacuation` or the hook `evacuation.start`):
+
+| Rule | Default | Meaning |
+| --- | --- | --- |
+| `charge` | 3 | Seconds from the boss's death to the shot |
+| `radius` | 9 | The landing zone, metres |
+| `time` | 180 | Seconds from the first wish to leave to the departure |
+| `poison_time` | 60 | How many of the last seconds the fog poisons |
+| `poison`, `poison_every` | `void_poison`, 10 | The effect, and the seconds between its stacks |
+| `rush` | 1.6 | 1: the fog comes evenly; more: fast at first, slower near the zone |
+
+To stage an
 ending of your own, cancel it and call `world.finish_run(true)` when it is over:
 
 ```gdscript
@@ -1337,7 +1356,11 @@ during a run unless a handler lowers it.
 | `boss.spawned` | `world, enemy (slot), def_id` |
 | `boss.phase` | `world, enemy, def_id, phase` (1 = the first), `items` (mutable: what the phase gives) |
 | `boss.killed` | `world, enemy, def_id` |
-| `finale.start` | `world, finale` (the boss's, default `victory`), `def_id, cancel`: cancel to stage your own ending, and end the run yourself with `world.finish_run(true)` |
+| `finale.start` | `world, finale` (the boss's, default `victory`), `def_id, cancel`: `victory` wins the run at once, `evacuation` brings the landing zone and the void fog; cancel to stage your own ending, and end the run yourself with `world.finish_run(true)` |
+| `evacuation.start` | `world, position, rules` (mutable: Evacuation.DEFAULTS and what the boss changed): the boss is dead and the ship aims |
+| `evacuation.open` | `world, position, radius`: the ship has fired, the landing zone is open |
+| `evacuation.leave` | `world, player, time` (mutable: seconds until departure), `cancel`: a player in the zone wants to leave, the void fog is about to come |
+| `evacuation.end` | `world, saved, lost` (peer ids of the living in the zone and outside): the countdown is over, the run ends right after |
 | `enemy.telegraph` | `world, enemy` (slot, -1 for none), `attack` (id), `telegraph` (mutable: what the players are shown and what will be hit), `cancel` |
 | `enemy.strike` | `world, enemy, attack, telegraph, cancel`: a telegraphed attack lands |
 | `run.started` | `world, seed`: the first tick of a run, its players and map objects are there: drop what you kept of the last run and start your timers (`world.after`) |

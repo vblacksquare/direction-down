@@ -1,0 +1,310 @@
+extends Node
+## The way off the planet after the boss: the ship's shot, the landing zone that waits, the countdown one player starts,
+## the void fog closing in on the zone and poisoning in the last minute, who is saved; and on the client the sight that
+## unfolds with the boss's health and the fog where the server has it. Exits with code 1 if a check fails.
+##
+## Usage: godot --headless --path . --script res://tools/tests/run.gd -- res://tools/tests/evacuation.gd
+
+const DT := NetConst.PHYS_DT * NetConst.ENEMY_TICK_EVERY
+const NOBODY := {"kind": "none"}
+
+var _world: World
+var _evac: Evacuation
+var _a: Player
+var _b: Player
+var _at: Vector3
+var _frames := 0
+var _failed := 0
+var _ended: Array = []
+var _ends: Array = []
+
+
+func _ready() -> void:
+	TranslationServer.set_locale("ru")
+	InputSetup.apply()
+	Mods.load_all("server")
+	Hooks.on("director.spawn", func(ctx: Dictionary) -> void: ctx.cancel = true)
+	Hooks.on("run.ended", func(ctx: Dictionary) -> void: _ended.append(ctx.won))
+	Hooks.on("evacuation.end", func(ctx: Dictionary) -> void: _ends.append([ctx.saved, ctx.lost]))
+	_world = World.new()
+	add_child(_world)
+	_world.setup_server(1)
+	_world.set_physics_process(false)
+
+
+func _physics_process(_delta: float) -> void:
+	_frames += 1
+	if _frames != 3:
+		return
+	_evac = _world.evacuation
+	_at = _world.boss_fight.point()
+	_a = _player(1)
+	_b = _player(2)
+	_check_zone()
+	_check_fog()
+	_check_poison()
+	_check_end()
+	_check_nobody()
+	_check_view()
+	print("[test] evacuation: %s" % ("ok" if _failed == 0 else "%d failed" % _failed))
+	get_tree().quit(1 if _failed > 0 else 0)
+
+
+func _check_zone() -> void:
+	_kill_boss()
+	_check("the boss is dead, the run goes on", [_world.run_over, _evac.stage], [false, "charge"])
+	_place(_a, Vector3.ZERO)
+	_check("nobody leaves before the shot", _evac.try_leave(_a), false)
+	_skip(2.9)
+	_check("the ship still aims", _evac.stage, "charge")
+	_skip(0.2)
+	_check("three seconds later the zone is open", _evac.stage, "open")
+	_skip(3600.0)
+	_check("it waits for as long as they like", [_evac.stage, _world.run_over], ["open", false])
+	_place(_a, Vector3(_evac.rules.radius + 1.0, 0.0, 0.0))
+	_world.player_interact(_a)
+	_check("asking from outside does nothing", _evac.stage, "open")
+	_place(_a, Vector3(3.0, 0.0, 0.0))
+	_skip(1.0)
+	_check("nor does only standing in it", _evac.stage, "open")
+	_world.player_interact(_a)
+	_check("asking in the zone starts the countdown", _evac.stage, "leaving")
+	_check("... of three minutes", Evacuation.time_left(_evac.state(), _world.run_time), 180.0, 0.01)
+	var ends := _evac.ends_at
+	_world.player_interact(_a)
+	_check("... only once", _evac.ends_at, ends)
+
+
+func _check_fog() -> void:
+	var s := _evac.state()
+	var t := _world.run_time
+	var half := _world.level.map_half
+	var corner := 0.0
+	for x: float in [-half, half]:
+		for z: float in [-half, half]:
+			corner = maxf(corner, Vector2(x - _at.x, z - _at.z).length())
+	_check("the fog starts at the furthest corner of the map", Evacuation.fog_radius(s, t), corner, 0.1)
+	var last := INF
+	var closing := true
+	for i in 180:
+		var front := Evacuation.fog_radius(s, t + i)
+		closing = closing and front < last
+		last = front
+	_check("it only ever closes in", closing, true)
+	_check("a second before the end it is about at the zone", last, s.radius, 0.5)
+	_check("at the end all but the zone is in it", Evacuation.fog_radius(s, s.ends_at), s.radius, 0.001)
+	_check("... the zone is not", Evacuation.in_fog(s, _at + Vector3(s.radius - 0.1, 0.0, 0.0), s.ends_at), false)
+	_check("fast at first: half the way in a good third of the time", Evacuation.fog_radius(s, t + 65.0) < corner * 0.5, true)
+
+
+func _check_poison() -> void:
+	_place(_a, Vector3.ZERO)
+	_place(_b, Vector3(_evac.fog_from - 1.0, 0.0, 0.0))
+	_b.position = _at + Vector3(_evac.fog_from - 1.0, 0.0, 0.0)
+	_skip(119.0)
+	_check("for two minutes the fog does no harm", [_stacks(_b), _b.hp], [0, _b.stats.max_health])
+	_skip(1.1)
+	_check("in the last one it poisons", _stacks(_b), 1)
+	_check("... not in the zone", _stacks(_a), 0)
+	_b._sync_motor_effects()
+	_check("... and slows nobody down", float(_b.motor["slow_mult"]), 1.0)
+	_skip(9.0)
+	_check("nine seconds on: still one stack", _stacks(_b), 1)
+	_skip(1.1)
+	_check("ten: the second", _stacks(_b), 2)
+	_check("two stacks take a fifth of the healing", _b.regen_from_effects(), 0.8, 0.001)
+
+	# The damage: every stack 5% of the full health in 10 seconds.
+	_b.effects.clear()
+	_b.hp = _b.stats.max_health
+	_b.stats["health_regen"] = 0.0
+	var me := {"kind": "player", "id": 2}
+	Effects.apply(_world, NOBODY, me, "void_poison", 100.0)
+	_effects(10.0)
+	_check("one stack: 5% of the health in 10 s", _b.hp / _b.stats.max_health, 0.95, 0.004)
+	Effects.apply(_world, NOBODY, me, "void_poison", 100.0)
+	_effects(10.0)
+	_check("two: 10% more", _b.hp / _b.stats.max_health, 0.85, 0.006)
+	Effects.apply(_world, NOBODY, me, "void_poison", 100.0, 1.0, 20)
+	_check("ten stacks at most", _stacks(_b), 10)
+	_check("... and no healing at all", _b.regen_from_effects(), 0.0)
+	_b.hp = 50.0
+	_b.stats["health_regen"] = 60.0
+	_b._dot_timer = 100.0
+	_b.server_tick(0.1)
+	_check("... not even with a lot of it", _b.hp, 50.0, 0.001)
+	_b.effects.clear()
+	_b.server_tick(0.1)
+	_check("... it is back without the poison", _b.hp, 56.0, 0.001)
+	_b.recompute_stats()
+
+	# Who stays out for the whole minute dies of it.
+	_world._reset_run()
+	_leave()
+	_b.position = _at + Vector3(_evac.fog_from - 1.0, 0.0, 0.0)
+	_b.stats["health_regen"] = 0.0
+	_skip(120.0)
+	var lived := 0.0
+	while _b.alive and lived < 60.0:
+		_skip(DT)
+		_b._step_effects(DT)
+		lived += DT
+	_check("a minute in the fog kills a healthy player", [_b.alive, lived > 45.0], [false, true])
+	_world._reset_run()
+
+
+func _check_end() -> void:
+	_leave()
+	_ended.clear()
+	_ends.clear()
+	_place(_a, Vector3(2.0, 0.0, 0.0))
+	_place(_b, Vector3(40.0, 0.0, 0.0))
+	_world.run_time = _evac.ends_at - 0.1
+	_evac.step(DT)
+	_check("not over before the last moment", _world.run_over, false)
+	_skip(0.2)
+	_check("the one in the zone wins the run", [_world.run_over, _ended], [true, [true]])
+	_check("... the other stays behind", [_ends, _a.alive, _b.alive], [[[[1], [2]]], true, false])
+	_world._reset_run()
+	_check("a new run knows nothing of it", _evac.stage, "none")
+
+
+func _check_nobody() -> void:
+	_leave()
+	_ended.clear()
+	for p: Player in [_a, _b]:
+		_place(p, Vector3(40.0, 0.0, 0.0))
+	_world.run_time = _evac.ends_at - 0.01
+	_skip(0.1)
+	_check("nobody in the zone: lost", _ended, [false])
+	_world._reset_run()
+
+
+## The client's side, driven by hand.
+func _check_view() -> void:
+	var client := World.new()
+	add_child(client)
+	client.set_physics_process(false)
+	client.set_process(false)
+	client.level.build(1, false)
+	client.boss_view = BossView.new()
+	client.add_child(client.boss_view)
+	client.boss_view.world = client
+	client.evacuation_view = EvacuationView.new()
+	client.add_child(client.evacuation_view)
+	client.evacuation_view.setup(client)
+	var view := client.evacuation_view
+	view.set_process(false)
+	view._process(0.1)
+	_check("no sight before the fight", view.deploy, 0.0)
+	var boss: Dictionary = client.boss_view.state
+	boss.merge({"stage": "fight", "hp": 100.0, "max_hp": 100.0}, true)
+	_watch(view, 6.0)
+	var full := view.deploy
+	boss.hp = 50.0
+	_watch(view, 0.1)
+	_check("a hit unfolds it as a movement", view.deploy > full and view.deploy < 0.5, true)
+	_watch(view, 6.0)
+	var half := view.deploy
+	_check("half the health: about half of it", half, 0.55, 0.01)
+	boss.hp = 90.0
+	_watch(view, 6.0)
+	_check("... it does not fold back when the boss heals", view.deploy, half)
+	_check("parts of it can be seen", view.sight.find_children("*", "MeshInstance3D", true, false).filter(
+		func(m: MeshInstance3D) -> bool: return m.visible).size() > 3, true)
+
+	_leave()
+	var s := _evac.state()
+	client.run_time = s.fires_at + 0.5
+	view.apply(s.merged({"stage": "charge"}, true))
+	view.apply(s.merged({"stage": "open"}, true))
+	_watch(view, 0.1)
+	_check("the shot stands", view.sight._shot[0].visible, true)
+	client.run_time = s.fires_at + 10.0
+	_watch(view, 4.0)
+	_check("... and is over, the zone stays", [view.sight._shot[0].visible, view.sight._wall.visible], [false, true])
+	_check("no fog yet", view.fog.visible, false)
+	client.run_time = s.ends_at - 90.0
+	view.apply(s)
+	_watch(view, 0.05)
+	_check("the fog is where the server has it", view.fog_radius(), Evacuation.fog_radius(s, client.run_time), 1.0)
+	_check("... and drawn", view.fog.visible, true)
+	_check("the map shows it all round a small zone", Minimap.fog_shapes(Vector2(20, 5), 25.0, 90.0).size(), 2)
+	_check("... not when all is clear", Minimap.fog_shapes(Vector2.ZERO, 200.0, 90.0).size(), 0)
+	_check("... and everywhere when the zone is far", _area(Minimap.fog_shapes(Vector2(500, 0), 20.0, 90.0)),
+		PI * 90.0 * 90.0, 200.0)
+	_check("minutes and seconds", [EvacuationView.time_text(180.0), EvacuationView.time_text(59.2)], ["3:00", "1:00"])
+	view.apply(s.merged({"stage": "none"}, true))
+	boss.stage = "idle"
+	_watch(view, 3.0)
+	_check("a new run: all gone", [view.deploy, view.fog.visible, view.sight._wall.visible], [0.0, false, false])
+	client.free()
+
+
+# --- Helpers -------------------------------------------------------------------
+
+func _player(peer: int) -> Player:
+	var p := _world._create_player(peer, "T%d" % peer, false, Vector3(0.0, 0.1, 0.0))
+	_world.set_character(p, "")
+	p.hp = p.stats.max_health
+	return p
+
+
+## Puts a player on the ground this far from the middle of the zone.
+func _place(p: Player, off: Vector3) -> void:
+	var at := _at + off
+	p.teleport(Vector3(at.x, _world.level.height_at(at.x, at.z), at.z))
+
+
+func _kill_boss() -> void:
+	var fight := _world.boss_fight
+	fight.activate(NOBODY)
+	fight.step(60.0)
+	Combat.deal(_world, {"kind": "player", "id": 1}, {"kind": "enemy", "id": fight.slot}, 1.0e7, "pure", 0.0)
+	_world.enemies.clear()
+
+
+## Straight to the countdown.
+func _leave() -> void:
+	_kill_boss()
+	_skip(3.1)
+	_place(_a, Vector3.ZERO)
+	_evac.try_leave(_a)
+	_check("the countdown runs", _evac.stage, "leaving")
+
+
+## Lets the evacuation run, and nothing else.
+func _skip(seconds: float) -> void:
+	for i in roundi(seconds / DT):
+		_world.run_time += DT
+		_evac.step(DT)
+
+
+func _effects(seconds: float) -> void:
+	for i in roundi(seconds / 0.05):
+		_b._step_effects(0.05)
+
+
+func _watch(view: EvacuationView, seconds: float) -> void:
+	for i in roundi(seconds / 0.05):
+		view._process(0.05)
+		view.clock = view.world.run_time
+
+
+func _stacks(p: Player) -> int:
+	return Effects.stacks(_world, {"kind": "player", "id": p.peer_id}, "void_poison")
+
+
+func _area(shapes: Array[PackedVector2Array]) -> float:
+	var sum := 0.0
+	for shape in shapes:
+		for i in shape.size():
+			sum += shape[i].cross(shape[(i + 1) % shape.size()]) * 0.5
+	return absf(sum)
+
+
+func _check(what: String, got: Variant, want: Variant, tolerance: float = 0.0) -> void:
+	var ok: bool = absf(float(got) - float(want)) <= tolerance if tolerance > 0.0 else got == want
+	print("%s %s (got %s, want %s)" % ["  ok  " if ok else "FAILED", what, got, want])
+	if not ok:
+		_failed += 1

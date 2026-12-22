@@ -941,7 +941,7 @@ func add_effect(i: int, e: int, time: float, stacks: int, power: float, source: 
 	var k := i * _fx_n + e
 	var bit := 1 << e
 	if fx_mask[i] & bit == 0:
-		if def.damage_per_second > 0.0 and fx_dot_timer[i] <= 0.0:
+		if def.hurts() and fx_dot_timer[i] <= 0.0:
 			fx_dot_timer[i] = Effects.TICK
 		fx_mask[i] |= bit
 		fx_stacks[k] = 0
@@ -984,7 +984,7 @@ func _step_effects(i: int, dt: float) -> void:
 		if mask & (1 << e) == 0:
 			continue
 		var k := i * _fx_n + e
-		if tick and effect_defs[e].damage_per_second > 0.0:
+		if tick and effect_defs[e].hurts():
 			Effects.tick_damage(world, fx_source[k], {"kind": "enemy", "id": i}, e, fx_stacks[k], fx_power[k], Effects.TICK)
 			if alive[i] == 0 or gen[i] != generation:
 				return

@@ -227,6 +227,10 @@ func _check_reuse() -> void:
 
 func _check_win() -> void:
 	var fight := _world.boss_fight
+	# What a boss does by default; the guardian's own finale is in evacuation.gd.
+	var data: Dictionary = (Content.enemies["planet_guardian"] as EnemyDef).boss
+	_check("the guardian's finale", data.finale, "evacuation")
+	data.erase("finale")
 	_cast("guardian_stomp")
 	_ended.clear()
 	_finales.clear()

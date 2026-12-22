@@ -27,6 +27,7 @@ const LIST := {
 		"objects": "MapObjects",
 		"pickups": "Pickups",
 		"boss_fight": "Server: BossFight",
+		"evacuation": "Server: Evacuation",
 		"stages": "Server: Stages",
 		"hud": "Client: the HUD, or null",
 		"after": "Server: calls `fn` later in match time",
@@ -120,6 +121,10 @@ const LIST := {
 	"BossFight": ["res://src/server/boss_fight.gd", "`world.boss_fight`", {
 		"stage": "`idle`, `arriving`, `fight` or `dead`", "point": "Where the boss arrives", "activate": "Calls the boss",
 		"is_boss": "Whether a slot is the boss",
+	}],
+	"Evacuation": ["res://src/server/evacuation.gd", "`world.evacuation`", {
+		"stage": "`none`, `charge`, `open`, `leaving` or `over`", "start": "Brings the landing zone; `changes` to its `DEFAULTS`",
+		"rules": "The numbers in use", "state": "What the static functions of the class take",
 	}],
 	"Stages": ["res://src/server/stages.gd", "`world.stages`", {
 		"info": "The level being played: `seed`, `stage`, `planet`, `data`, `mode`",
