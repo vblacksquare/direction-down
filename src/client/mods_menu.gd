@@ -18,7 +18,7 @@ func _refresh() -> void:
 	var conflicts := Mods.file_conflicts()
 	for path: String in conflicts:
 		var ids: Array = conflicts[path]
-		add_text(tr("MODS_CONFLICT") % [", ".join(ids), path, ids[-1]], Palette.FAUNA_ALT)
+		add_text(tr("MODS_CONFLICT") % [", ".join(ids), path, ids[-1]], HudStyle.GOLD)
 
 
 func _row(i: int) -> Control:
@@ -51,7 +51,7 @@ func _row(i: int) -> Control:
 
 func _move_button(key: String, i: int, step: int, disabled: bool) -> Button:
 	var b := Button.new()
-	b.text = tr(key)
+	b.text = tr(key).to_upper()
 	b.disabled = disabled
 	b.pressed.connect(func() -> void:
 		var info := Mods.discovered[i]

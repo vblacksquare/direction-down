@@ -8,7 +8,7 @@ and draw; everything in the game — including the base content — is loaded as
 Godot binary on macOS: `/Applications/Godot.app/Contents/MacOS/Godot` (below: `godot`).
 
 ```bash
-# Client with menu ("Играть" starts a local server process and connects to it)
+# Client with menu ("Играть" starts its own local server process on a free port (27100-27999) and connects to it)
 godot --path .
 
 # Dedicated server
@@ -51,7 +51,7 @@ in turn to players and nearby enemies (`--test-effects=all` also keeps every ene
 `--test-barrier=AMOUNT[:physical|magical|any]` gives players (on joining) and enemies (on spawning) a
 barrier for a minute.
 `--autoplay` makes a normal (visible) client play like a bot, e.g. for `--write-movie` recordings;
-`--test-spawn=X,Z` makes players appear at that point (e.g. past the map border, to see the connection warning).
+`--test-spawn=X,Z` makes players appear at that point (e.g. past the map border, to see the fog there).
 `--hold=action,action` keeps input actions pressed (`--hold=stat_sheet` shows the character sheet).
 
 ```bash

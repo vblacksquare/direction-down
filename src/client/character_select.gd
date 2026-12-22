@@ -52,6 +52,7 @@ func pick(id: String) -> void:
 	Net.args["character"] = id
 	for card_id: String in _cards:
 		(_cards[card_id] as Button).set_pressed_no_signal(card_id == id)
+		(_cards[card_id].get_node("Mark") as Control).visible = card_id == id
 	if stage:
 		stage.set_accent(_chosen.color)
 	if changed:
@@ -134,6 +135,11 @@ func _on_view_input(event: InputEvent) -> void:
 
 
 func _build_list() -> void:
+	var slab := InkPanel.make(Vector4.ZERO, Vector2(0, 90), 23, Vector4(40, 30, 0, 30))
+	slab.rough = 5.0
+	add_child(slab)
+	slab.set_anchors_and_offsets_preset(Control.PRESET_LEFT_WIDE)
+	slab.offset_right = MARGIN + LIST_WIDTH + 70.0
 	var column := VBoxContainer.new()
 	column.name = "List"
 	column.add_theme_constant_override("separation", 8)
@@ -143,7 +149,7 @@ func _build_list() -> void:
 	column.offset_right = MARGIN + LIST_WIDTH
 	column.offset_top = MARGIN
 	column.offset_bottom = -120.0
-	column.add_child(UiTheme.heading(tr("SELECT_TITLE"), 22))
+	column.add_child(UiTheme.heading(tr("SELECT_TITLE"), 27))
 	column.add_child(UiTheme.rule())
 	var scroll := ScrollContainer.new()
 	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -160,19 +166,23 @@ func _build_list() -> void:
 		cards.add_child(card)
 
 
-## A character in the list: its name and the icons of its weapons, with a bar of its colour.
+## A character in the list: its name and the icons of its weapons; a ghostly stroke marks the chosen one.
 func _card(def: CharacterDef) -> Button:
 	var card := Button.new()
 	card.toggle_mode = true
 	card.custom_minimum_size = Vector2(0, 78)
 	card.clip_contents = true
 	card.pressed.connect(pick.bind(def.id))
-	var bar := ColorRect.new()
-	bar.color = def.color
-	bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	card.add_child(bar)
-	bar.set_anchors_and_offsets_preset(Control.PRESET_LEFT_WIDE)
-	bar.offset_right = 4
+	UiTheme.card(card)
+	var mark := InkRule.new()
+	mark.name = "Mark"
+	mark.color = Ink.SPIRIT
+	card.add_child(mark)
+	mark.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
+	mark.offset_left = 10
+	mark.offset_right = -16
+	mark.offset_top = -10
+	mark.offset_bottom = -2
 	var box := VBoxContainer.new()
 	box.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	box.alignment = BoxContainer.ALIGNMENT_CENTER
@@ -180,8 +190,8 @@ func _card(def: CharacterDef) -> Button:
 	box.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	box.offset_left = 18
 	box.offset_right = -10
-	var title := HudStyle.label(20, 700)
-	title.text = Describe.label(def.name_key, def.id)
+	var title := HudStyle.caption(25)
+	title.text = Describe.label(def.name_key, def.id).to_upper()
 	title.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	box.add_child(title)
 	var icons := HBoxContainer.new()
@@ -213,7 +223,7 @@ func _build_info() -> void:
 
 func _fill_info() -> void:
 	Modal.clear(_info)
-	_info.add_child(UiTheme.heading(Describe.label(_chosen.name_key, _chosen.id), 28))
+	_info.add_child(UiTheme.heading(Describe.label(_chosen.name_key, _chosen.id), 38))
 	var desc := tr(_chosen.desc_key)
 	if desc != _chosen.desc_key:
 		_info.add_child(_text(desc, 16, UiTheme.TEXT))
@@ -227,7 +237,7 @@ func _item_row(item: ItemDef, stacks: int) -> Control:
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 12)
 	var ability: AbilityDef = Content.abilities.get(item.ability)
-	var tint := ability.color if ability else Content.rarity_color(item.rarity)
+	var tint := Ink.BONE if ability else Content.rarity_color(item.rarity)
 	var icon := _icon(item.mod_id, item.id, Describe.label(item.name_key, item.id), 40.0, tint)
 	icon.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
 	row.add_child(icon)
@@ -235,8 +245,8 @@ func _item_row(item: ItemDef, stacks: int) -> Control:
 	column.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	column.add_theme_constant_override("separation", 3)
 	row.add_child(column)
-	var title := HudStyle.label(18, 700)
-	title.text = Describe.label(item.name_key, item.id)
+	var title := HudStyle.caption(22)
+	title.text = Describe.label(item.name_key, item.id).to_upper()
 	if stacks > 1:
 		title.text += " ×%d" % stacks
 	title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -260,9 +270,9 @@ func _item_row(item: ItemDef, stacks: int) -> Control:
 	column.add_child(desc)
 	if ability and ability.preview != "":
 		var show := Button.new()
-		show.text = tr("SELECT_PREVIEW")
+		show.text = tr("SELECT_PREVIEW").to_upper()
 		show.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
-		show.add_theme_font_size_override("font_size", 14)
+		show.add_theme_font_size_override("font_size", 16)
 		show.pressed.connect(func() -> void:
 			if stage and not is_locked:
 				stage.preview(ability.preview))
@@ -283,8 +293,7 @@ func _build_bottom() -> void:
 	_hint.offset_bottom = -100.0
 	_lock = Button.new()
 	_lock.name = "Lock"
-	_lock.add_theme_font_override("font", HudStyle.font(700))
-	_lock.add_theme_font_size_override("font_size", 24)
+	_lock.add_theme_font_size_override("font_size", 36)
 	UiTheme.primary(_lock)
 	_lock.pressed.connect(lock_in)
 	add_child(_lock)
@@ -295,7 +304,7 @@ func _build_bottom() -> void:
 	_lock.offset_bottom = -36.0
 	_back = Button.new()
 	_back.name = "Back"
-	_back.text = tr("SETTINGS_BACK")
+	_back.text = tr("SETTINGS_BACK").to_upper()
 	_back.pressed.connect(back_requested.emit)
 	add_child(_back)
 	_back.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)

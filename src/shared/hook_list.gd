@@ -13,7 +13,7 @@ static func declare_all() -> void:
 	Hooks.declare("damage.after", "same, plus `killed`, `evaded`, `absorbed` (taken by barriers); `amount` is final, barriers' part included")
 	Hooks.declare("enemy.spawned", "`world, enemy (slot), def_id, items`")
 	Hooks.declare("enemy.killed", "`world, attacker, enemy, def_id, tags, position`")
-	Hooks.declare("player.died", '`world, player, attacker, cause` ("" killed in a fight, "desertion" left the map for too long)')
+	Hooks.declare("player.died", '`world, player, attacker`')
 	Hooks.declare("player.revived", "`world, player, by` (the reviver, may be `none`)")
 	Hooks.declare("item.picked", "`world, player, item, count`")
 	Hooks.declare("ability.used", "`world, caster, ability` (id), `stacks`; after its `use`, aim: `world.ref_aim(caster)`")

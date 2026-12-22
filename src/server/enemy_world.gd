@@ -394,8 +394,8 @@ func step(dt: float) -> void:
 		moved[i] = pos[i] - start
 
 
-## Ground movement: a step higher than STEP_UP is a wall, water is kept out of, and what is above the
-## ground falls. A jumper (EnemyDef.jump_height) also stands on enemies' backs, and leaps onto a ledge or
+## Ground movement: a step higher than STEP_UP is a wall, water is waded through, and what is above
+## the ground falls. A jumper (EnemyDef.jump_height) also stands on enemies' backs, and leaps onto a ledge or
 ## a back in its way that is within its jump height.
 func _walk(i: int, def: EnemyDef, p: Vector3, np: Vector3, hv: Vector2, v: Vector3, edt: float, facing: Vector3,
 		stunned: bool) -> void:
@@ -414,16 +414,15 @@ func _walk(i: int, def: EnemyDef, p: Vector3, np: Vector3, hv: Vector2, v: Vecto
 				np = Vector3(p.x + hv.x * edt, p.y, p.z + hv.y * edt)
 
 	# Walls: a step higher than STEP_UP blocks; try sliding along one axis.
-	# Water stops them too (unless they are in it already): they walk round the river and the ponds.
 	var h := level.height_at(np.x, np.z)
-	if _blocked(level, p, np.x, np.z, h):
+	if h - p.y > STEP_UP:
 		var hx := level.height_at(np.x, p.z)
 		var hz := level.height_at(p.x, np.z)
-		if not _blocked(level, p, np.x, p.z, hx):
+		if hx - p.y <= STEP_UP:
 			np.z = p.z
 			hv.y = 0.0
 			h = hx
-		elif not _blocked(level, p, p.x, np.z, hz):
+		elif hz - p.y <= STEP_UP:
 			np.x = p.x
 			hv.x = 0.0
 			h = hz
@@ -455,13 +454,6 @@ func _walk(i: int, def: EnemyDef, p: Vector3, np: Vector3, hv: Vector2, v: Vecto
 		yaw[i] = atan2(-facing.x, -facing.z)
 	elif hv.length_squared() > 0.01:
 		yaw[i] = atan2(-hv.x, -hv.y)
-
-
-## True when a ground enemy at `p` cannot step to (x, z): too high a step, or into water from dry land.
-func _blocked(level: Level, p: Vector3, x: float, z: float, h: float) -> bool:
-	if h - p.y > STEP_UP:
-		return true
-	return level.is_wet(x, z) and not level.is_wet(p.x, p.z)
 
 
 ## Ranged AI: keeps its distance, circles the target and starts an attack when it has a shot; the
@@ -572,18 +564,6 @@ func _climb(i: int, p: Vector3, np: Vector3, hv: Vector2, pace: float, dt: float
 		np.x = p.x
 		np.z = p.z
 		hv = Vector2.ZERO
-	# Water stops climbers too (unless they are in it already): they slide along the bank as walkers do.
-	if level.is_wet(np.x, np.z) and not level.is_wet(p.x, p.z):
-		if not level.is_wet(np.x, p.z):
-			np.z = p.z
-			hv.y = 0.0
-		elif not level.is_wet(p.x, np.z):
-			np.x = p.x
-			hv.x = 0.0
-		else:
-			np.x = p.x
-			np.z = p.z
-			hv = Vector2.ZERO
 	var here := level.height_at(p.x, p.z)
 	var ahead := level.height_at(np.x, np.z)
 	var floor_y := ahead if _foot < 0 else maxf(ahead, _top(_foot))

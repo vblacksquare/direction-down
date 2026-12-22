@@ -18,18 +18,18 @@ static func damage_number(parent: Node3D, pos: Vector3, amount: float, crits: in
 	label.no_depth_test = true
 	label.fixed_size = true
 	label.pixel_size = 0.0012
-	label.font = HudStyle.font(700)
+	label.font = HudStyle.display()
 	label.font_size = 40 if crits == 0 else 56
 	label.outline_size = 7
-	label.outline_modulate = Color(0.01, 0.02, 0.06, 0.85)
+	label.outline_modulate = Color(Ink.INK, 0.9)
 	if on_player:
-		label.modulate = HudStyle.HP
+		label.modulate = Ink.BLOOD
 	elif crits > 0:
 		label.modulate = HudStyle.GOLD
 	elif dtype == "magical":
-		label.modulate = Color(0.55, 0.7, 1.0)
+		label.modulate = Ink.SPIRIT
 	else:
-		label.modulate = Color.WHITE
+		label.modulate = Ink.BONE
 	parent.add_child(label)
 	label.position = pos + Vector3(randf_range(-0.3, 0.3), 0.3, randf_range(-0.3, 0.3))
 	var tw := label.create_tween()
@@ -105,10 +105,10 @@ static func make_chest(tier: String) -> Node3D:
 	label.name = "Cost"
 	label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	label.pixel_size = 0.006
-	label.font = HudStyle.font(700)
+	label.font = HudStyle.display()
 	label.font_size = 48
 	label.outline_size = 7
-	label.outline_modulate = Color(0.01, 0.02, 0.06, 0.85)
+	label.outline_modulate = Color(Ink.INK, 0.9)
 	label.modulate = HudStyle.GOLD
 	label.position.y = top + 0.5
 	root.add_child(label)

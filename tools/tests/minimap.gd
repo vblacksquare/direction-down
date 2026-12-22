@@ -50,9 +50,8 @@ func _process(_delta: float) -> void:
 	var strip: Control = _world.hud._difficulty_bar
 	_check("the map is under the difficulty bar",
 		map.get_global_rect().position.y >= strip.get_global_rect().end.y, true)
-	_check("... square", map.size, Vector2.ONE * Minimap.SIDE)
-	var plate: Control = strip.get_parent().get_parent()
-	_check("... as wide as the difficulty plate", [map.global_position.x, map.size.x], [plate.global_position.x, plate.size.x])
+	_check("... as wide as high", map.size, Vector2.ONE * Minimap.SIDE)
+	_check("... and on screen", get_viewport().get_visible_rect().encloses(map.get_global_rect()), true)
 	print("[test] minimap: %s" % ("ok" if _failed == 0 else "%d failed" % _failed))
 	get_tree().quit(1 if _failed > 0 else 0)
 
@@ -68,7 +67,7 @@ func _check_directions() -> void:
 		_check("ahead is up at yaw %.1f" % yaw, ahead.is_equal_approx(Vector2(0, -10.0 * Minimap.SCALE)), true)
 		_check("right is right at yaw %.1f" % yaw, side.is_equal_approx(Vector2(10.0 * Minimap.SCALE, 0)), true)
 	_check("something far away stays at the edge",
-		Minimap.at_edge(Vector2(900, -450), 7.0).is_equal_approx(Vector2(110, -55)), true)
+		Minimap.at_edge(Vector2(900, -450), 7.0).is_equal_approx(Vector2(900, -450).normalized() * (Minimap.SIDE * 0.5 - 7.0)), true)
 	_check("something near stays where it is", Minimap.at_edge(Vector2(30, 40), 7.0), Vector2(30, 40))
 
 

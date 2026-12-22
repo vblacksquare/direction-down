@@ -1,8 +1,7 @@
 extends Node
 ## The block level (docs/level-blocks.md): pieces and their rotation, the generator (same seed, same level;
 ## no overlaps; every cell covered; spawn and target placement; borders that stay 0), the registry fed by a
-## mod, and a real server-side World: collision and height map agree with the terrain, and a player who
-## stays outside the map is recorded as a deserter. Exits with code 1 if a check fails.
+## mod, and a real server-side World: collision and height map agree with the terrain. Exits with code 1 if a check fails.
 ##
 ## Usage: godot --headless --path . --script res://tools/tests/run.gd -- res://tools/tests/level.gd
 
@@ -32,7 +31,7 @@ func _physics_process(_delta: float) -> void:
 	if _frames != 3:
 		return
 	_check("the server builds the 410 m level in a couple of seconds at most", _build_ms < 3000, true)
-	_check("the map is 41 blocks across and the ring 6", [_world.level.layout.map_blocks, _world.level.layout.ring_blocks], [41, 6])
+	_check("the map is 41 blocks across and the ring 10", [_world.level.layout.map_blocks, _world.level.layout.ring_blocks], [41, 10])
 	_check_registry()
 	_check_rotation()
 	_check_generator()
@@ -40,7 +39,6 @@ func _physics_process(_delta: float) -> void:
 	_check_level_node()
 	_check_collision()
 	_check_enemies_and_water()
-	_check_desertion()
 	print("[test] level: %s" % ("ok" if _failed == 0 else "%d failed" % _failed))
 	get_tree().quit(1 if _failed > 0 else 0)
 
@@ -405,6 +403,7 @@ func _check_level_node() -> void:
 	_check("distance_outside is 0 inside the map", level.distance_outside(Vector3(level.map_half - 1.0, 0.0, 0.0)), 0.0)
 	_check("... and grows past the border", level.distance_outside(Vector3(level.map_half + 12.0, 0.0, 0.0)), 12.0, 0.001)
 	_check("... diagonally too", level.distance_outside(Vector3(level.map_half + 3.0, 0.0, level.map_half + 4.0)), 5.0, 0.001)
+	_check("the fog stops players a block short of the edge", level.map_half + level.fog_depth(), level.outer_half - Level.BLOCK, 0.001)
 	_check("clamp_inside keeps spawns in the map", level.clamp_inside(Vector3(1000.0, 5.0, -1000.0)).x < level.map_half, true)
 	_check("the target is exposed", level.target_rect.size, Vector2(30.0, 30.0))
 	_check("the spawn is flat and clear", level.height_at(0.0, 0.0), 0.0)
@@ -473,86 +472,46 @@ func _near_prop(level: Level, x: float, z: float) -> bool:
 
 # --- Enemies and water ---------------------------------------------------------------------
 
-## A ground enemy on one bank, its target on the other: it stays out of the water.
+## Every kind of ground enemy on one bank, its target on the other: it wades through each river.
 func _check_enemies_and_water() -> void:
 	var level := _world.level
 	var layout := level.layout
-	if layout.river_points.is_empty():
+	if layout.rivers.is_empty():
 		_check("the level has a river for the enemy test", false, true)
 		return
-	var k := layout.river_points.size() / 2
-	var pt := layout.river_points[k]
-	var dir := (layout.river_points[k + 1] - pt).normalized()
-	var nrm := Vector2(-dir.y, dir.x)
-	var reach := layout.river_half[k] + 6.0
-	var a := pt - nrm * reach
-	var b := pt + nrm * reach
-	_check("the test banks are dry", not level.is_wet(a.x, a.y) and not level.is_wet(b.x, b.y), true)
-	var target := _player(3, Vector3(b.x, level.height_at(b.x, b.y) + 0.1, b.y))
-	var i := _world.enemies.spawn("spider", Vector3(a.x, level.height_at(a.x, a.y), a.y), {}, 1.0)
-	var wet := 0
-	var moved := 0.0
-	for f in 900:
-		_world.enemies.step(1.0 / 60.0)
-		var p: Vector3 = _world.enemies.pos[i]
-		if level.is_wet(p.x, p.z):
-			wet += 1
-		moved = maxf(moved, Vector2(p.x - a.x, p.z - a.y).length())
-	_check("a ground enemy walks towards its target", moved > 1.0, true)
-	_check("... and never into the water", wet, 0)
-	_world.enemies.kill(i)
-	_world.players.erase(3)
-	target.queue_free()
-
-
-# --- Desertion ----------------------------------------------------------------------------
-
-func _check_desertion() -> void:
-	var level := _world.level
-	var limit := float(level.rules.desertion_time)
-	var p := _player(1, Vector3(0.0, 0.1, 0.0))
-	# Somebody else keeps the run going when the deserter dies.
-	_player(2, Vector3(2.0, 0.1, 0.0))
-	var died: Array[Dictionary] = []
-	Hooks.on("player.died", func(ctx: Dictionary) -> void: died.append(ctx.duplicate()))
-	var out_at := Vector3(level.map_half + 5.0, 0.1, 0.0)
-	p.teleport(out_at)
-	for i in 120:
-		_world._track_desertion(1.0 / 60.0)
-	_check("two seconds outside are counted", p.out_time, 2.0, 0.001)
-	_check("... and the player lives", p.alive, true)
-	p.teleport(Vector3(0.0, 0.1, 0.0))
-	_world._track_desertion(1.0 / 60.0)
-	_check("back inside the count starts over", p.out_time, 0.0)
-	p.teleport(out_at)
-	for i in int(limit * 60.0) - 5:
-		_world._track_desertion(1.0 / 60.0)
-	_check("just before the limit the player lives", p.alive, true)
-	_check("... the snapshot carries the count", p.snapshot()[14], p.out_time)
-	_world.ready_peers[1] = true
-	for i in 10:
-		_world._track_desertion(1.0 / 60.0)
-	_world.ready_peers.clear()
-	_check("past the limit the player is a deserter", p.alive, false)
-	_check("... recorded through player.died with the cause", died.map(func(c: Dictionary) -> String: return c.cause), ["desertion"])
-	var told: Array = _world.events.filter(func(e: Array) -> bool: return e[0] == "died")
-	_check("... and announced with the cause", told, [["died", "T1", "desertion"]])
-	_world.events.clear()
-	_check("... the count is cleared", p.out_time, 0.0)
-	_check("a deserter can be revived", _world.revive_player({"kind": "player", "id": 1}), true)
-	_check("... and is alive again", p.alive, true)
-	# Far past the border: at once.
-	p.teleport(Vector3(level.map_half + float(level.rules.desertion_distance) + 1.0, 0.1, 0.0))
-	_world._track_desertion(1.0 / 60.0)
-	_check("far past the border: a deserter at once", p.alive, false)
-	_world.revive_player({"kind": "player", "id": 1})
-	# A dead player is not counted, and --invulnerable keeps a player alive.
-	_world.invulnerable = true
-	p.teleport(out_at)
-	for i in int(limit * 60.0) + 30:
-		_world._track_desertion(1.0 / 60.0)
-	_check("--invulnerable: no desertion", p.alive, true)
-	_world.invulnerable = false
+	for r in layout.rivers.size():
+		var river: Dictionary = layout.rivers[r]
+		var k: int = river.points.size() / 2
+		var pt: Vector2 = river.points[k]
+		var dir: Vector2 = (river.points[k + 1] - pt).normalized()
+		var nrm := Vector2(-dir.y, dir.x)
+		var reach: float = river.half[k] + 6.0
+		var a := pt - nrm * reach
+		var b := pt + nrm * reach
+		_check("river %d: the test banks are dry" % r, not level.is_water(a.x, a.y) and not level.is_water(b.x, b.y), true)
+		var target := _player(3, Vector3.ZERO)
+		for def: EnemyDef in _world.enemies.defs:
+			if def.fly_height > 0.0:
+				continue
+			# A ranged enemy stops short of its target, so that stands further off.
+			var c := b + nrm * def.preferred_range
+			target.teleport(Vector3(c.x, level.height_at(c.x, c.y) + 0.1, c.y))
+			var i := _world.enemies.spawn(def.id, Vector3(a.x, level.height_at(a.x, a.y), a.y), {}, 1.0)
+			var waded := false
+			var crossed := false
+			for f in 1800:
+				_world.enemies.step(1.0 / 60.0)
+				var p: Vector3 = _world.enemies.pos[i]
+				var wet := level.is_water(p.x, p.z)
+				waded = waded or wet
+				if not wet and (Vector2(p.x, p.z) - pt).dot(nrm) > 0.0:
+					crossed = true
+					break
+			_check("river %d: %s wades into the water" % [r, def.id], waded, true)
+			_check("river %d: ... and comes out on the other bank" % r, crossed, true)
+			_world.enemies.kill(i)
+		_world.players.erase(3)
+		target.queue_free()
 
 
 # --- Helpers -------------------------------------------------------------------------------
