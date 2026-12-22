@@ -107,6 +107,7 @@ never checked. Private repositories are not supported.
 | `api.ability({...})` | Active ability, see below |
 | `api.character({...})` | Playable character, see below |
 | `api.sound({...})` | Sound, see below |
+| `api.music({...})` | A looping layer of a music track, see Music |
 | `api.on(event, callable, priority)` | Hook handler; lower priority runs first |
 | `api.off(event, callable)` | Removes a handler |
 | `api.declare(event, description)` | A hook of your own for other mods to subscribe to; emit it with `Hooks.emit(event, ctx)` |
@@ -398,6 +399,39 @@ var hum := Sfx.loop("amb_pillar", node) # loops until freed; positional under a 
 
 A control with the meta `silent` (`button.set_meta("silent", true)` before adding it) gets no menu sounds.
 
+## Music
+
+A music definition is one looping layer of a track. Layers with the same `track` play together, in step,
+so give them one tempo and length; how much is going on decides which are heard. The game plays the tracks
+`menu`, `run` and `boss` (docs/sounds.md, Music, lists the base layers and what raises the intensity).
+
+```gdscript
+# A new layer for the run, heard when a lot is going on:
+api.music({"id": "my_choir", "track": "run", "file": "sounds/choir.ogg", "bpm": 120, "beats": 64, "intensity": 0.8})
+# Another loop for the base game's drums:
+api.music({"id": "music_layer_perc", "track": "run", "file": "sounds/drums.ogg", "bpm": 120, "beats": 64, "intensity": 0.65})
+# Without the base game's arpeggio layer:
+api.music({"id": "music_layer_rhythm", "file": ""})
+```
+
+| Field | What |
+| --- | --- |
+| `id` | Registering an id again replaces that layer, a new id adds one |
+| `track` | `menu`, `run` (default) or `boss` |
+| `file` | OGG or WAV, relative to the mod's folder; `""` removes the layer |
+| `intensity` | 0..1: heard from this much going on; 0 (default) always |
+| `volume_db` | Its volume (the base layers use -6) |
+| `bpm`, `beats` | Tempo and length of the loop (default 120; 0 beats: from the file) |
+
+To replace a whole track, replace or remove each of its layers. A client hook, `music.update`, can change
+which track plays and how intense it is (a track of your own name plays when a hook asks for it):
+
+```gdscript
+api.on("music.update", func(ctx: Dictionary) -> void:
+	if ctx.track == "run" and ctx.world.run_time < 30.0:
+		ctx.intensity = 0.0)
+```
+
 ## Characters
 
 A character is only the items it starts every run with; its weapons are ordinary items whose abilities are
@@ -476,6 +510,7 @@ mods.
 | `menu.ready` | `menu, box` (the main menu's column of buttons: add your own) |
 | `hud.ready` | `world, hud` (a CanvasLayer: add your own Controls) |
 | `client.event` | `world, kind, args, cancel`: an event from the server, see below; `cancel` skips the game's own effect |
+| `music.update` | `world` (null in the menu), `track, intensity` (0..1): both may be changed; every frame |
 <!-- client-hooks:end -->
 
 `client.event` gets everything the server shows players, as `kind` and `args`. Events are sent unreliably

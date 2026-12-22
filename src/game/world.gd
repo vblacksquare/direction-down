@@ -148,6 +148,7 @@ func setup_client(info: Dictionary, p_bot: bool) -> void:
 	net_sim = NetSim.new()
 	if not is_bot:
 		Sfx.loop("amb_planet", self)
+		Music.follow(self)
 		hud = Hud.new()
 		add_child(hud)
 		hud.world = self

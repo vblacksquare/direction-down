@@ -24,11 +24,11 @@ and landings, menu buttons and sliders, the planet ambience and the crystals' hu
 yet (no client event for them): `ability_denied`, the barrier sounds, `freeze`, `armor_break`,
 `jump_double`, `gold`, `drone_hover`, `toast`, `countdown_tick`, `ui_back`, `ui_error`.
 
-Covered: every P1 sound except music, plus barrier, chain arc, freeze, armor break, land, double jump,
+Covered: every P1 sound (music: see section 11), plus barrier, chain arc, freeze, armor break, land, double jump,
 drone hover, gold, chest denied, HUD and UI sounds, pillar hum. The planet ambience is generated noise over
 a Kenney engine rumble, cross-faded to loop.
 
-Still missing: all music (menu, layers, boss; the two end-of-run stingers are short Kenney jingles for now),
+Still missing: composed end-of-run stingers (the two are short Kenney jingles for now),
 burn / poison / bleed / slow / stun / lifesteal, sprint steps, jump, slide, low health, crawler move,
 enemy spawn, the boss set, crate break, boss point, run start, difficulty up, fauna calls, steam, and
 separate chest sounds per tier. The creature sounds (crawler, spitter) are built from impacts and slime,
@@ -188,27 +188,41 @@ hooked once in `ui_theme.gd` / `ui_util.gd` rather than per button.
 
 ## 11. Music (spec section 12)
 
-Darksynth + industrial, adaptive in layers. Free CC music in this style is scarce: look on Pixabay Music and
-OpenGameArt ("darksynth", "synthwave dark", "industrial"), or make the stems in Logic — layers have to be the
-same tempo and length, which stock tracks rarely give.
+Dark synthwave crossed with industrial, adaptive in layers. The files in `mods/core/sounds/music/` are
+composed and synthesized by `tools/music/compose.py` (standard library plus ffmpeg's Vorbis encoder; the
+same files on every run). **Nobody has listened to them yet**: they are checked only by measurement, with
+`python3 tools/music/measure.py` (peak and RMS levels, the loop seam, lengths, spectrum per file).
 
-| Id | What | P |
-|---|---|---|
-| `music_menu` | main menu loop | P1 |
-| `music_layer_atmo` | exploration: pads, atmosphere (always on) | P1 |
-| `music_layer_rhythm` | bass and arpeggio, added with enemies nearby | P1 |
-| `music_layer_synth` | heavy synths, added as difficulty grows | P2 |
-| `music_layer_perc` | industrial percussion, top intensity | P2 |
-| `music_boss` | boss track | P3 |
-| `stinger_won` / `stinger_lost` | end of run | P1 |
+| Id | Track | File | Tempo, length | Heard |
+|---|---|---|---|---|
+| `music_menu` | `menu` | `menu.ogg` | 96 bpm, 30 s | main menu |
+| `music_layer_atmo` | `run` | `run_atmo.ogg` | 120 bpm, 32 s | always in a run: pads, drone, wind |
+| `music_layer_rhythm` | `run` | `run_rhythm.ogg` | 120 bpm, 32 s | intensity ≥ 0.12: bass, arpeggio, soft kick |
+| `music_layer_synth` | `run` | `run_synth.ogg` | 120 bpm, 32 s | intensity ≥ 0.4: heavy chords and the motif |
+| `music_layer_perc` | `run` | `run_perc.ogg` | 120 bpm, 32 s | intensity ≥ 0.65: industrial percussion |
+| `music_boss` | `boss` | `boss.ogg` | 150 bpm, 25.6 s | while a boss fights |
 
-Layers play through `AudioStreamSynchronized` (all stems start together, volumes change); menu ↔ run ↔ boss
-switch through `AudioStreamInteractive`.
+The stingers `run_won` / `run_lost` are sounds (section 8), not music tracks.
+
+**Player** (`src/autoload/music.gd`, client only): the layers of a track play through
+`AudioStreamSynchronized`, and menu, run and boss are clips of one `AudioStreamInteractive` with a
+four-beat cross-fade; a track starts from its beginning each time it comes in. It plays on the `Music` bus.
+
+- **Intensity** (0..1) = `0.7 × enemies within 25 m / 30` + `0.5 × (difficulty − 1) / 3`, each part capped
+  at its weight. So a few enemies bring in the rhythm, a horde brings everything, and a high difficulty
+  keeps the synths on even in a quiet moment.
+- A layer fades in over 2 s. It leaves only after the intensity has stayed 0.08 under its threshold for
+  6 s, and then fades out over 5 s, so layers don't flicker.
+- **Pause:** the music goes on, 10 dB quieter. At the end of a run it drops 12 dB under the stinger.
+- **Boss:** `Music.set_boss(true)` / `Music.set_boss(false)`; it also switches off when the run ends or the
+  match is left.
+
+How mods add and replace tracks and layers: docs/modding.md, Music.
 
 ## Formats and layout
 
-- Short effects: WAV 16-bit 44.1/48 kHz, mono for 3D sounds. Music and long loops: OGG, with loop enabled
-  in the import settings.
+- Short effects: WAV 16-bit 44.1/48 kHz, mono for 3D sounds. Music and long loops: OGG (music: stereo
+  32 kHz; `Music` turns looping on and sets the tempo, the import settings don't matter).
 - Files: `mods/core/sounds/<group>/<id>_01.wav` (groups as in this list: `weapons`, `hits`, `effects`,
   `movement`, `enemies`, `boss`, `world`, `hud`, `ui`, `ambience`, `music`).
 - Nothing plays on the headless server or for bots: sounds hang off client events and `play` callbacks only.
@@ -217,5 +231,5 @@ switch through `AudioStreamInteractive`.
 
 Pistol, knife, spear, bolt, dash; hit, crit, hurt, player death; step; crawler attack/death, spitter
 spit/acid splash/death, drone shot/bolt impact/death; chest open; four rarity pickups; ally died; UI click;
-planet ambience; menu music, two first music layers, two stingers. Kenney Impact + Sci-Fi + UI and one
+planet ambience; two stingers. Kenney Impact + Sci-Fi + UI and one
 Sonniss bundle cover most of it.

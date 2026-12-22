@@ -87,6 +87,23 @@ func sound(d: Dictionary) -> SoundDef:
 	return def
 
 
+## A looping layer of a music track (MusicDef). The file is relative to the mod's folder (or a res://
+## path); a missing one is reported. `"file": ""` removes the layer registered under this id.
+func music(d: Dictionary) -> MusicDef:
+	var def := MusicDef.new(d, mod.id)
+	_check_fields("music", def, d)
+	if def.file == "":
+		Content.music.erase(def.id)
+		return def
+	if not def.file.begins_with("res://"):
+		def.file = mod.dir.path_join(def.file)
+	if ResourceLoader.exists(def.file):
+		Content.register_music(def)
+	else:
+		Mods.report("%s: music %s: no file %s" % [mod.id, def.id, def.file])
+	return def
+
+
 ## A piece of the level (docs/level-blocks.md): `id`, `size` ([w, d] in blocks), `weight`, `tags`, `glb`,
 ## `heights`, `boxes`. A piece that breaks the rules is reported and left out.
 func level_piece(d: Dictionary) -> LevelPieceDef:
