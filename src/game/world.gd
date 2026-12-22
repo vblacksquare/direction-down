@@ -133,6 +133,8 @@ var _players_root: Node3D
 ## Server: [seconds left, Callable] run by after().
 var _delayed: Array = []
 var _fx_root: Node3D
+## Client: the effects have been drawn once (EffectWarmup).
+var _warmed_up := false
 ## Client: until when (Time.get_ticks_msec) the server's word on the player's own hits makes no sound: the
 ## blade already made it when it landed (fx_melee).
 var _hits_heard_until := 0
@@ -1111,8 +1113,19 @@ func _s_spawn_player(peer_id: int, pname: String, p_items: Dictionary, pos: Vect
 		local_player = p
 		if hud:
 			hud.refresh_items()
+			_warm_up(p)
 	elif hud:
 		hud.toast(tr("HUD_PLAYER_JOINED") % pname)
+
+
+## Once a match, as soon as the hero is there: what would freeze the game at its first use.
+func _warm_up(hero: Player) -> void:
+	if _warmed_up:
+		return
+	_warmed_up = true
+	var warmup := EffectWarmup.new()
+	warmup.setup(self, hero)
+	add_child(warmup)
 
 
 @rpc("authority", "reliable")

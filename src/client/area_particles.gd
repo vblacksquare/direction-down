@@ -55,19 +55,24 @@ static func attach(sk: Skeleton3D, points: MountPoints, names: Array, p_color: C
 	return out
 
 
-func _make(count: int) -> void:
-	top_level = true
-	cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+static func make_multimesh(count: int) -> MultiMesh:
 	var quad := QuadMesh.new()
 	quad.size = Vector2.ONE
 	var look := ShaderMaterial.new()
 	look.shader = preload("res://src/client/area_particles.gdshader")
 	quad.material = look
-	multimesh = MultiMesh.new()
-	multimesh.transform_format = MultiMesh.TRANSFORM_3D
-	multimesh.use_colors = true
-	multimesh.mesh = quad
-	multimesh.instance_count = count
+	var mm := MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.use_colors = true
+	mm.mesh = quad
+	mm.instance_count = count
+	return mm
+
+
+func _make(count: int) -> void:
+	top_level = true
+	cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	multimesh = make_multimesh(count)
 	multimesh.visible_instance_count = 0
 	_at.resize(count)
 	_speed.resize(count)

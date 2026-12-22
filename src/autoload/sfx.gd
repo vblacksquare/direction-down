@@ -76,6 +76,13 @@ func loop(id: String, parent: Node, volume_db := 0.0) -> Node:
 	return p
 
 
+## Loads these sounds now, so that their first play doesn't wait for the files. Unknown and empty ids are skipped.
+func prepare(ids: Array[String]) -> void:
+	if enabled:
+		for id in ids:
+			_ready_stream(id)
+
+
 ## Forgets the loaded streams: the next play loads them again (after a mod replaced a sound).
 func reset() -> void:
 	_streams.clear()
