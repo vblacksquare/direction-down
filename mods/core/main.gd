@@ -241,11 +241,12 @@ func _register_effects() -> void:
 func _register_abilities() -> void:
 	# Weapons: abilities like any other, given by the characters' starting items.
 	# The spear goes through what it kills and sticks in the first body that lives, or in the ground; the reload
-	# calls every one of them back (ThrownWeapons).
+	# calls every one of them back (ThrownWeapons). He starts with one; every more copy of the item is one more spear.
 	api.ability({"id": "spear_throw", "swing": true, "bind": "mouse_left", "reach": 25.0,
 		"color": Color(0.95, 0.75, 0.3), "preview": "throw", "sound": "spear_swing",
-		"weapon": {"class": "throwing", "projectile": "spear", "damage": 60.0, "knock": 8.0, "magazine": 3,
-			"draw_time": 0.4, "throw_time": 0.2, "reload_time": 1.5, "on_hit": _on_spear_hit}})
+		"charges_per_extra_copy": 1,
+		"weapon": {"class": "throwing", "projectile": "spear", "damage": 60.0, "knock": 8.0, "magazine": 1,
+			"draw_time": 0.8, "throw_time": 0.4, "reload_time": 3.0, "on_hit": _on_spear_hit}})
 	api.ability({"id": "shotgun_blast", "bind": "mouse_left", "reach": 12.0, "color": Color(1.0, 0.55, 0.25),
 		"preview": "", "sound": "shotgun_shot",
 		"weapon": {"class": "shotgun", "damage": 9.0, "pellets": 10, "spread": 6.0, "reach": 30.0, "knock": 9.0,

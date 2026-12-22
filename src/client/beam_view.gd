@@ -73,5 +73,5 @@ func _place(b: Beam) -> void:
 	var way := b.end - from
 	b.node.visible = way.length() > 0.05
 	if b.node.visible:
-		var turn := ThrownView._facing(way)
+		var turn := ThrownView.facing(way)
 		b.node.global_transform = Transform3D(Basis(turn.x, turn.y * way.length(), turn.z), from + way * 0.5)

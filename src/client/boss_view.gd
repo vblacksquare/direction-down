@@ -146,16 +146,16 @@ func add_telegraph(data: Dictionary) -> void:
 			var radius: float = data.reach if data.shape == "cone" else data.radius
 			for p: Vector3 in data.points:
 				var at := p + Vector3(0.0, LIFT, 0.0)
-				var edge := _sector(radius - RING_WIDTH, radius, half, 0.85)
+				var edge := sector(radius - RING_WIDTH, radius, half, 0.85)
 				edge.position = at
 				edge.rotation.y = data.yaw
 				node.add_child(edge)
-				var area := _sector(0.0, radius, half, 0.22)
+				var area := sector(0.0, radius, half, 0.22)
 				area.position = at
 				area.rotation.y = data.yaw
 				node.add_child(area)
 				# Grows over the windup: when it reaches the rim, the blow lands.
-				var growing := _sector(0.0, radius, half, 0.3)
+				var growing := sector(0.0, radius, half, 0.3)
 				growing.position = at + Vector3(0.0, 0.02, 0.0)
 				growing.rotation.y = data.yaw
 				growing.scale = Vector3(0.01, 1.0, 0.01)
@@ -309,7 +309,7 @@ func _announce(before: Dictionary) -> void:
 
 
 ## A flat ring sector round the node, facing -Z, `half` radians to either side (PI: a whole circle).
-func _sector(inner: float, outer: float, half: float, alpha: float) -> MeshInstance3D:
+static func sector(inner: float, outer: float, half: float, alpha: float) -> MeshInstance3D:
 	var mesh := ImmediateMesh.new()
 	mesh.surface_begin(Mesh.PRIMITIVE_TRIANGLE_STRIP, _glass(alpha))
 	for i in SEGMENTS + 1:
@@ -324,7 +324,7 @@ func _sector(inner: float, outer: float, half: float, alpha: float) -> MeshInsta
 	return mi
 
 
-func _glass(alpha: float) -> StandardMaterial3D:
+static func _glass(alpha: float) -> StandardMaterial3D:
 	var m := StandardMaterial3D.new()
 	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA

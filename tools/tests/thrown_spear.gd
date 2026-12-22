@@ -51,6 +51,13 @@ func _check_content() -> void:
 	var items: Dictionary = Content.characters["spearman"].items
 	var granted := Abilities.owned(items)
 	_check("the spearman throws", granted.has("spear_throw"), true)
+	var alone := _world._create_player(60, "T60", false, SKY)
+	alone.items = items.duplicate()
+	alone.recompute_stats()
+	_check("he starts with one spear", alone.ability_state["spear_throw"][WeaponDef.TOP], 1)
+	alone.items["spear"] = 4
+	alone.recompute_stats()
+	_check("each more copy is one more", alone.ability_state["spear_throw"][WeaponDef.ROUNDS], 4)
 	for id: String in granted:
 		var def: AbilityDef = Content.abilities[id]
 		_check("%s is no melee blow" % id, def.reach > 5.0, true)
@@ -67,7 +74,7 @@ func _check_throw() -> void:
 	_check("a round is spent at the click", p.ability_state["spear_throw"][0], 2)
 	_check("it is still in the hand", Abilities.hand_empty(p.ability_state), false)
 	_check("nothing flies during the wind-up", _world.thrown.flights.is_empty(), true)
-	_run(p, ThrowLayer.RELEASE + DT)
+	_run(p, _spear().throw_time + DT)
 	_check("then it does", _world.thrown.flights.has(1), true)
 	_check("and the hand is empty", Abilities.hand_empty(p.ability_state), true)
 	_run(p, 0.6)
@@ -80,7 +87,7 @@ func _check_throw() -> void:
 	_run(p, 3.0)
 	_check("and stays there: nothing reloads by itself", [p.ability_state["spear_throw"][0], _world.thrown.out(1)], [2, true])
 	_reload(p)
-	_run(p, 1.6)
+	_run(p, _spear().reload_time + 0.1)
 	_check("the reload brings it back", [p.ability_state["spear_throw"][0], _world.thrown.out(1)], [3, false])
 	_world.enemies.clear()
 
@@ -256,7 +263,7 @@ func _check_run() -> void:
 func _check_lost() -> void:
 	var p := _player(8)
 	_tick(p, ["spear_throw"])
-	_run(p, 0.3)
+	_run(p, _spear().throw_time + 0.1)
 	p.alive = false
 	_world.thrown.step(TICK)
 	_check("the dead get nothing back", _world.thrown.flights.has(8), false)
@@ -265,14 +272,14 @@ func _check_lost() -> void:
 	p.recompute_stats()
 	_check("a new life starts with all of them", p.ability_state["spear_throw"][0], 3)
 	_tick(p, ["spear_throw"])
-	_run(p, 0.3)
+	_run(p, _spear().throw_time + 0.1)
 	_world.thrown.clear()
 
 
 ## The drawn spear: from the hand to where it stuck and back into the hand.
 func _check_view() -> void:
 	var p := _world._create_player(9, "T9", false, SKY)
-	p.items = {"spear": 1}
+	p.items = {"spear": 3}
 	p.recompute_stats()
 	p._build_visual()
 	if p.animator == null:
@@ -317,15 +324,39 @@ func _check_view() -> void:
 		view._process(DT)
 	_check("... until the reload", [node.global_position.distance_to(stuck) < 0.1, view.out(9)], [true, 2])
 	state[WeaponDef.ROUNDS] = 0
-	state[WeaponDef.RELOAD] = 0.8
+	state[WeaponDef.WAIT] = 0.0
+	state[WeaponDef.RELOAD] = _spear().recall_at() + 0.1
+	_check("the bundle is empty by then", view.stock(p), 0)
 	var near := INF
-	for i in 60:
+	var lowest := INF
+	var stocks: Array = []
+	var away_at := -1.0
+	while float(state[WeaponDef.RELOAD]) > 0.0:
 		Abilities.recharge(p.ability_state, DT)
 		view._process(DT)
+		p.animator.set_stock(view.stock(p))
+		p.animator.set_empty(Abilities.hand_empty(p.ability_state))
+		p.animator.update(DT, SKY, Vector3.FORWARD, true)
+		for hand in view._hands:
+			lowest = minf(lowest, hand.spot().y - SKY.y - p.animator.shoulder_height())
 		if view.out(9) > 0:
-			near = (view._weapons[0].node as Node3D).global_position.distance_to(p.weapon_pose().origin)
-	_check("they come back to the hand (%.2f m)" % near, near < 1.0, true)
-	_check("and are in it", [view.out(9), Abilities.hand_empty(p.ability_state)], [0, false])
+			near = (view._weapons[0].node as Node3D).global_position.distance_to(p.animator.stow_pose().origin)
+		elif away_at < 0.0:
+			away_at = state[WeaponDef.RELOAD]
+		if stocks.is_empty() or stocks[-1] != view.stock(p):
+			stocks.append(view.stock(p))
+	_check("a ghost hand waits for each above the shoulders (%.2f m)" % lowest, lowest > 0.25 and lowest < 1.0, true)
+	_check("it puts them into the bundle (%.2f m)" % near, near < 0.3, true)
+	_check("one after the other, then one is in the hand", stocks, [0, 1, 2])
+	_check_near("in time for the hand to take one out", away_at, _spear().stowed_at(), 3.0 * DT)
+	_check("nothing is left outside", [view.out(9), Abilities.hand_empty(p.ability_state)], [0, false])
+	p.items = {"spear": 8}
+	p.recompute_stats()
+	p.animator.set_stock(view.stock(p))
+	p.animator.update(DT, SKY, Vector3.FORWARD, true)
+	_check("of seven in store five are drawn", [view.stock(p), p.animator._throw._bundle.count()], [7, 5])
+	p.items = {"spear": 3}
+	p.recompute_stats()
 	state[WeaponDef.ROUNDS] = 2
 	view.launch(p, def, SKY, Vector3(0.0, 0.0, -38.0))
 	view.unthrow(9, SKY)
@@ -341,7 +372,7 @@ func _check_view() -> void:
 	_world.thrown_view = null
 
 
-## The hero's bones through every throw, empty hands and a catch, and through every cast, standing and running.
+## The hero's bones through every throw, empty hands and the draw, and through every cast, standing and running.
 func _check_poses() -> void:
 	var seen := {}
 	for i in 200:
@@ -388,17 +419,20 @@ func _film_throw(which: int, speed: float, dump: Array) -> Variant:
 		released[0] = stage.clock
 		animator.set_empty(true))
 	stage.clock = 0.0
+	animator.set_stock(2)
 	animator.throw_weapon(which)
 	var path: Array[Vector3] = []
 	var fastest := 0.0
 	var whip := 0.0
 	var grip := 0.0
 	var ahead := 1.0
-	for i in 100:
+	for i in 130:
 		if i == 66:
-			animator.catch_weapon()
-		if i == 66 + int(ThrowLayer.CATCH_AT / DT):
+			animator.draw_weapon(ThrowLayer.DRAW_TIME)
+		if i == 66 + roundi(ThrowLayer.DRAW_TIME / DT):
+			_check(name_ + "the next one is out of the bundle before the draw is over", animator._throw._bundle.count(), 1)
 			animator.set_empty(false)
+			animator.set_stock(1)
 		stage.frame()
 		var hand: Vector3 = stage.probe.poses["hand.L"].origin
 		if not path.is_empty():
@@ -516,11 +550,15 @@ class PoseProbe:
 		return out
 
 
+func _spear() -> WeaponDef:
+	return Content.abilities["spear_throw"].weapon
+
+
 # --- Helpers -------------------------------------------------------------------
 
 func _player(peer: int) -> Player:
 	var p := _world._create_player(peer, "T%d" % peer, false, SKY + Vector3(peer * 50.0, 0.0, 0.0))
-	p.items = {"spear": 1, "ghost_hand": 1, "skill_dash": 1, "skill_sprint": 1}
+	p.items = {"spear": 3, "ghost_hand": 1, "skill_dash": 1, "skill_sprint": 1}
 	p.recompute_stats()
 	p.mana = p.stats["max_mana"]
 	return p

@@ -1,0 +1,185 @@
+class_name EffectWarmup
+extends SubViewport
+## Client: draws once, out of sight, everything that otherwise first shows in the middle of a fight (shots, blows,
+## lightning, slides, flames, enemies, what comes out of a container), and loads the icons and sounds that go with it.
+## The first draw of a new kind of material makes the renderer build its pipelines, which froze the game for a moment
+## at the first use of every effect; here it happens as the match loads. A new effect belongs in here too.
+
+## Far under the map: the camera of this viewport shares the world, and so its environment, with the player's.
+const PLACE := Vector3(0.0, -400.0, 0.0)
+const SIDE := 64
+## The effects start anew in each of the first frames: some last a few hundredths of a second, and the frames of the
+## loading are longer than that.
+const PLAYS := 3
+## It draws for at least this many frames and seconds, then goes.
+const FRAMES := 8
+const SECONDS := 1.0
+
+var _world: World
+var _hero: Player
+var _stage: Node3D
+var _frames := 0
+var _time := 0.0
+## What a hero leaves behind him in a slide: advanced every frame, as he would.
+var _slick: GhostSlick
+var _cut: BladeCut
+## What a thrown weapon tears along behind it.
+var _trail: GhostTrail
+
+
+## hero: the local player, whose weapon is drawn as it looks when thrown; may be null.
+func setup(world: World, hero: Player = null) -> void:
+	_world = world
+	_hero = hero
+	name = "EffectWarmup"
+	size = Vector2i(SIDE, SIDE)
+	render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	_match_window()
+	Sfx.prepare(_sounds())
+	_stage = Node3D.new()
+	_stage.position = PLACE
+	add_child(_stage)
+	var camera := Camera3D.new()
+	camera.position = Vector3(0.0, 1.0, 4.0)
+	camera.far = 10.0
+	_stage.add_child(camera)
+	camera.make_current()
+	_add_pickup()
+	_add_crowds()
+	_add_lasting()
+
+
+func _process(delta: float) -> void:
+	_frames += 1
+	_time += delta
+	if _frames <= PLAYS:
+		_play()
+	var at := PLACE + Vector3(0.0, 0.0, -0.1 * _frames)
+	_slick.advance(delta, true, at, Vector3.FORWARD)
+	_cut.advance(delta, true, at, Vector3.FORWARD, at)
+	_trail.follow(Transform3D(Basis.IDENTITY, at), 1.0)
+	_trail.advance(delta)
+	if _frames > FRAMES and _time > SECONDS:
+		queue_free()
+
+
+## Pipelines belong to a format of the picture: it has to be that of the window.
+func _match_window() -> void:
+	var window := (Engine.get_main_loop() as SceneTree).root
+	msaa_3d = window.msaa_3d
+	screen_space_aa = window.screen_space_aa
+	use_taa = window.use_taa
+	use_hdr_2d = window.use_hdr_2d
+	scaling_3d_mode = window.scaling_3d_mode
+	scaling_3d_scale = window.scaling_3d_scale
+
+
+func _add_pickup() -> void:
+	var items := _items()
+	if items.is_empty():
+		return
+	for def in items:
+		HudStyle.icon(def.mod_id, def.id)
+	var pickup := PickupView.new()
+	pickup.setup(_world, items[0])
+	pickup.set_process(false)
+	_stage.add_child(pickup)
+	# Every letter of every name, so that none is drawn into the font's atlas later.
+	var names := "".join(items.map(func(def: ItemDef) -> String: return Describe.label(def.name_key, def.id)))
+	var label := PickupView.make_label(names, Color.WHITE)
+	label.position.y = 1.0
+	_stage.add_child(label)
+
+
+## One of each of what the match draws in crowds: those layers are there from the start, but empty.
+func _add_crowds() -> void:
+	for view: Node in [_world.enemy_view, _world.projectile_view, _world.get_node_or_null("Flames")]:
+		if view == null:
+			continue
+		var layers: Array[Node] = view.find_children("*", "MultiMeshInstance3D", true, false)
+		if view is MultiMeshInstance3D:
+			layers.append(view)
+		for layer: MultiMeshInstance3D in layers:
+			_add_one(layer.multimesh, layer)
+	_add_one(AreaParticles.make_multimesh(1), null)
+
+
+func _add_one(crowd: MultiMesh, layer: MultiMeshInstance3D) -> void:
+	var mm := MultiMesh.new()
+	mm.transform_format = crowd.transform_format
+	mm.use_colors = crowd.use_colors
+	mm.use_custom_data = crowd.use_custom_data
+	mm.mesh = crowd.mesh
+	mm.instance_count = 1
+	# A boss would stand round the camera: all of them a metre big.
+	var side := maxf(crowd.mesh.get_aabb().get_longest_axis_size(), 0.01)
+	mm.set_instance_transform(0, Transform3D(Basis.from_scale(Vector3.ONE / side), Vector3.ZERO))
+	if mm.use_colors:
+		mm.set_instance_color(0, Color.WHITE)
+	if mm.use_custom_data:
+		mm.set_instance_custom_data(0, Color(0.0, 0.0, 0.0, 0.0))
+	var one := MultiMeshInstance3D.new()
+	one.multimesh = mm
+	if layer:
+		one.material_override = layer.material_override
+		one.material_overlay = layer.material_overlay
+		one.cast_shadow = layer.cast_shadow
+	else:
+		one.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_stage.add_child(one)
+
+
+## What stays until this goes.
+func _add_lasting() -> void:
+	_slick = GhostSlick.new()
+	_stage.add_child(_slick)
+	_cut = BladeCut.new()
+	_stage.add_child(_cut)
+	_trail = GhostTrail.new()
+	_stage.add_child(_trail)
+	var ward := SlideWard.new()
+	_stage.add_child(ward)
+	ward.advance(SlideWard.FADE * 0.5, true)
+	_stage.add_child(BossView.sector(0.0, 1.0, PI, 0.3))
+	var weapon := Models.polearm(_hero.visual) if _hero and _hero.visual else null
+	if weapon:
+		_stage.add_child(weapon)
+
+
+func _play() -> void:
+	var side := Vector3(1.0, 0.5, 0.0)
+	Fx.tracer(_stage, -side, side)
+	Fx.arcs(_stage, Vector3.ZERO, [side])
+	Fx.burst(_stage, Vector3.ZERO, "shock")
+	Fx.impact(_stage, Vector3.ZERO, Vector3.RIGHT, 1.0)
+	Fx.shockwave(_stage, Vector3.ZERO, 1.0)
+	Fx.ability(_stage, Vector3.ZERO, Color.WHITE)
+	Fx.treasure(_stage, Vector3.ZERO, Color.WHITE)
+	# Every digit in both sizes, an ordinary hit's and a critical one's.
+	for crits: int in [0, 2]:
+		Fx.damage_number(_stage, Vector3.ZERO, 1234567890.0, crits, false, "physical")
+	GhostLightning.strike(_stage, PLACE - side, PLACE + side)
+	if _world.projectile_view:
+		_world.projectile_view.stop(-1, PLACE, 0.0)
+	var trail := BladeTrail.new()
+	_stage.add_child(trail)
+	for i in 3:
+		trail.push(PLACE + Vector3(0.2 * i, 0.0, 0.0), PLACE + Vector3(0.2 * i, 1.0, 0.0), 0.1 * i)
+
+
+## What a container may throw out.
+static func _items() -> Array[ItemDef]:
+	var out: Array[ItemDef] = []
+	for def: ItemDef in Content.items.values():
+		if def.chest_allowed and def.pack != "" and not def.hidden:
+			out.append(def)
+	return out
+
+
+## All but those that loop: they start with what they belong to, not in a fight.
+static func _sounds() -> Array[String]:
+	var out: Array[String] = []
+	for def: SoundDef in Content.sounds.values():
+		if not def.loop:
+			out.append(def.id)
+	return out

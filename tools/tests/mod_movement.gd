@@ -152,9 +152,8 @@ func _check_own_step() -> void:
 
 func _check_camera() -> void:
 	var p := _player(1, Vector3(10.0, 0.0, 10.0))
-	p.camera_rig = SpringArm3D.new()
 	p.camera = Camera3D.new()
-	p.camera_rig.add_child(p.camera)
+	p.camera_rig = CameraArm.new(p.camera, Player.CAMERA_DISTANCE, [p.get_rid()])
 	p.add_child(p.camera_rig)
 	var far := func(ctx: Dictionary) -> void:
 		ctx.distance = 9.0
@@ -162,7 +161,7 @@ func _check_camera() -> void:
 	Hooks.on("camera.update", far)
 	for i in 120:
 		p._update_camera(1.0 / 30.0)
-	_check("a mod moves the camera away and zooms", [snappedf(p.camera_rig.spring_length, 0.1), p.camera.fov], [9.0, 40.0])
+	_check("a mod moves the camera away and zooms", [snappedf(p.camera_rig.length, 0.1), p.camera.fov], [9.0, 40.0])
 	Hooks.off("camera.update", far)
 
 

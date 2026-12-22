@@ -10,6 +10,7 @@ uniform float fade_start = 55.0;
 uniform float fade_end = 75.0;
 
 #include "res://src/client/painted_light.gdshaderinc"
+#include "res://src/client/view_clearing.gdshaderinc"
 
 void vertex() {
 	vec3 base = MODEL_MATRIX[3].xyz;
@@ -23,6 +24,9 @@ void vertex() {
 }
 
 void fragment() {
+	if (in_clearing(VERTEX, FRAGCOORD.xy)) {
+		discard;
+	}
 	// Vertex colours are linear (glTF). Both faces are lit like the ground under them (up-facing normal): the back
 	// would otherwise be lit from below and come out nearly black.
 	ALBEDO = COLOR.rgb;

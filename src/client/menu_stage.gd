@@ -16,9 +16,14 @@ const FOV := 30.0
 const PEDESTAL_HEIGHT := 0.16
 
 ## Seconds a thrown polearm is gone when the throw is shown off.
-const THROW_AWAY := 0.7
+const THROW_AWAY := 0.4
+## Seconds a ghost hand takes to bring it back.
+const BRING_BACK := 1.1
 
 var _thrown: Tween
+var _throws := false
+var _spear: Node3D  # on its way back
+var _return: GhostReturn
 var hero: Node3D
 var _model_path := ""
 var animator: PlayerAnimator
@@ -64,6 +69,9 @@ func show_model(path: String) -> void:
 	_model_path = path
 	if _thrown:
 		_thrown.kill()
+	_drop_spear()
+	if is_instance_valid(_return):
+		_return.queue_free()
 	if hero:
 		hero.queue_free()
 	animator = null
@@ -97,6 +105,8 @@ func _process(delta: float) -> void:
 	_place()
 	if animator:
 		animator.update(delta, _pivot.global_position, -_pivot.global_basis.z, true)
+	if is_instance_valid(_return) and not _return.is_queued_for_deletion() and _return.advance(delta):
+		_return.queue_free()
 
 
 ## Drags the hero round by this many pixels in `delta` seconds.
@@ -157,22 +167,54 @@ func preview(what: String) -> void:
 		"heavy":
 			animator.attack(true)
 		"throw":
-			_throw_and_catch()
+			_throw_and_draw()
 		"cast":
 			animator.cast()
 
 
-## The polearm goes off out of the picture and is back a moment later.
-func _throw_and_catch() -> void:
+## The character throws things: a bundle hangs at the waist, empty while the only one is in the hand.
+func set_thrower(on: bool) -> void:
+	_throws = on
+	if animator:
+		animator.set_stock(0 if on else -1)
+
+
+## The polearm goes off out of the picture, a ghost hand brings it back to the waist and the hero takes it out again.
+func _throw_and_draw() -> void:
 	if _thrown and _thrown.is_running() or not animator.throw_weapon():
 		return
 	_thrown = create_tween()
 	_thrown.tween_interval(ThrowLayer.RELEASE)
 	_thrown.tween_callback(animator.set_empty.bind(true))
 	_thrown.tween_interval(THROW_AWAY)
-	_thrown.tween_callback(animator.catch_weapon)
-	_thrown.tween_interval(ThrowLayer.CATCH_AT)
-	_thrown.tween_callback(animator.set_empty.bind(false))
+	_thrown.tween_callback(_bring_back)
+	_thrown.tween_interval(BRING_BACK)
+	_thrown.tween_callback(func() -> void:
+		_drop_spear()
+		animator.set_stock(1)
+		animator.draw_weapon(ThrowLayer.DRAW_TIME))
+	_thrown.tween_interval(ThrowLayer.DRAW_TIME)
+	_thrown.tween_callback(func() -> void:
+		animator.set_empty(false)
+		set_thrower(_throws))
+
+
+func _bring_back() -> void:
+	_spear = Models.polearm(hero)
+	if _spear == null:
+		return
+	add_child(_spear)
+	var ahead := -_pivot.global_basis.z
+	_spear.global_transform = Transform3D(ThrownView.facing(ahead), _pivot.global_position + ahead * 9.0 + Vector3.UP * 1.5)
+	_return = GhostReturn.new(hero, _spear, BRING_BACK, func() -> Transform3D: return _pivot.global_transform,
+		animator.shoulder_height, animator.stow_pose)
+	add_child(_return)
+
+
+func _drop_spear() -> void:
+	if is_instance_valid(_spear):
+		_spear.queue_free()
+	_spear = null
 
 
 ## The pedestal's ring and the light behind the hero take the character's colour.

@@ -44,15 +44,7 @@ func setup(world: World, def: ItemDef) -> void:
 	_add_glow(color, true, Vector2(0.5, 2.6), 0.3, 1.3)
 	_add_lamp(color)
 	_add_motes(color)
-	_label = Label3D.new()
-	_label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-	_label.text = Describe.label(def.name_key, def.id)
-	_label.pixel_size = 0.005
-	_label.font = HudStyle.display()
-	_label.font_size = 44
-	_label.outline_size = 7
-	_label.outline_modulate = Color(Ink.INK, 0.9)
-	_label.modulate = color
+	_label = make_label(Describe.label(def.name_key, def.id), color)
 	_label.position.y = HEIGHT + 0.65
 	_label.visible = false
 	add_child(_label)
@@ -91,6 +83,19 @@ func _fly_on(delta: float) -> void:
 	position = _to
 	scale = Vector3.ONE
 	Sfx.play_at("item_drop", _to)
+
+
+static func make_label(text: String, color: Color) -> Label3D:
+	var label := Label3D.new()
+	label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	label.text = text
+	label.pixel_size = 0.005
+	label.font = HudStyle.display()
+	label.font_size = 44
+	label.outline_size = 7
+	label.outline_modulate = Color(Ink.INK, 0.9)
+	label.modulate = color
+	return label
 
 
 static func _make_body(def: ItemDef, color: Color) -> MeshInstance3D:
