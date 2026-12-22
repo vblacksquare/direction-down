@@ -181,6 +181,10 @@ func _register_stats() -> void:
 	api.stat({"id": "sprint", "default": 0.0, "min": 0.0, "flag": true})
 	# > 0: landing with crouch held turns into a slide (PlayerMotor).
 	api.stat({"id": "slide", "default": 0.0, "min": 0.0, "flag": true})
+	# Makes a slide take this much longer to lose its speed.
+	api.stat({"id": "slide_duration_pct", "default": 0.0, "min": -90.0, "percent": true})
+	# > 0: invulnerable while sliding (PlayerMotor, which also spaces such slides out).
+	api.stat({"id": "slide_invulnerable", "default": 0.0, "min": 0.0, "flag": true})
 	# Metres the feet rise. 0 takes jumping away (a difficulty modifier can do that).
 	api.stat({"id": "jump_height", "default": 0.0, "min": 0.0, "unit": "UNIT_METRES"})
 	api.stat({"id": "extra_jumps", "default": 0.0, "min": 0.0})
@@ -252,7 +256,12 @@ func _register_items() -> void:
 	api.item({"id": "targeting_module", "rarity": "white", "stats": {"crit_chance": 10.0}})
 	# Active abilities are for players only: enemies don't have the AI to use them yet. Every character
 	# already has the dash (skill_dash): each accelerator is one more copy of it, so one more charge.
-	api.item({"id": "dash_accelerator", "rarity": "green", "ability": "dash", "enemy_allowed": false})
+	api.item({"id": "dash_accelerator", "rarity": "green", "ability": "dash", "enemy_allowed": false,
+		"values": {"charges": [1.0, 1.0]}})
+	# Enemies don't slide. "rest" is only for the description: the pause PlayerMotor keeps between slides.
+	api.item({"id": "sliding_kneepads", "rarity": "green", "enemy_allowed": false,
+		"stats": {"slide_invulnerable": 1.0, "slide_duration_pct": 30.0},
+		"values": {"rest": [PlayerMotor.SLIDE_REST, 0.0, "UNIT_SECONDS"]}})
 	api.item({"id": "incendiary_rounds", "rarity": "green",
 		"values": {"chance": [10.0, 10.0, "%"], "power": [100.0, 10.0, "%"]}})
 	api.item({"id": "chain_discharger", "rarity": "red",

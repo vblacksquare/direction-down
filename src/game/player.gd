@@ -75,6 +75,8 @@ var snaps: Array = []
 var visual: Node3D
 ## Plays the model's animations (client only; null without the model).
 var animator: PlayerAnimator
+## The sign of invulnerability round the hero (client only).
+var _ward: SlideWard
 var camera_rig: SpringArm3D
 var _skeleton: Skeleton3D
 ## Presence of the ghostly parts last set on the model (it follows the mana, see _show_mana_on_ghost).
@@ -677,6 +679,8 @@ func _pose() -> void:
 		way = motor["slide_vel"]
 	if burst != "":
 		visual.global_transform.basis = Basis(Vector3.UP, PlayerMotor.yaw_to(Vector3.ZERO, way))
+	if _ward:
+		_ward.advance(get_process_delta_time(), alive and float(motor["invuln_time"]) > 0.0)
 	if animator:
 		var t := visual.global_transform
 		animator.update(get_process_delta_time(), t.origin, -t.basis.z, bool(motor["grounded"]), burst,
@@ -792,6 +796,8 @@ func _build_visual() -> void:
 			animator.struck.connect(_on_struck)
 	else:
 		_build_plain_body()
+	_ward = SlideWard.new()
+	visual.add_child(_ward)
 	if not is_local:
 		var label := Label3D.new()
 		label.text = player_name.to_upper()
