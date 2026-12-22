@@ -1,6 +1,7 @@
 extends Node
 ## Messages of a mod between a real server process and this client: there and back, in order, to a player who
-## joins, and what is refused. The mod is a pack written here and loaded by both. Exits with code 1 if a check fails.
+## joins (after loading for long), and what is refused. The mod is a pack written here and loaded by both. Exits
+## with code 1 if a check fails.
 ##
 ## Usage: godot --headless --path . --script res://tools/tests/run.gd -- res://tools/tests/mod_messages.gd
 
@@ -89,6 +90,8 @@ func _check_match() -> void:
 		return
 	lobby.send_join("", "")
 	await _until(func() -> bool: return not starts.is_empty())
+	# A slow machine: longer in building the level than the server waits for a silent player in the match.
+	OS.delay_msec(World.PEER_TIMEOUT_MAX_MS + 1000)
 	var world := World.new()
 	world.name = "World"
 	main.add_child(world)
@@ -112,7 +115,7 @@ func _check_match() -> void:
 
 
 func _connect(port: int) -> bool:
-	for attempt in 20:
+	for attempt in 40:
 		if Net.connect_to("127.0.0.1", port) != OK:
 			continue
 		for i in 20:
