@@ -1326,10 +1326,10 @@ def face_parts(rig, collection, mats):
     return out
 
 
-# The hero has no face and his head is ghostly liquid: the skin where the face was is made blank and smooth,
-# and a veil of liquid (shaded in the game by face_liquid.gdshader) covers the whole head. Its UV is the
+# The hero has no face and his head is a window into space: the skin where the face was is made blank and smooth,
+# and a veil (shaded in the game by face_space.gdshader) covers the whole head. Its UV is the
 # head's grid of angle x height (0..1 across the front, running on round the head, 0..1 up from FACE_Z0 to
-# FACE_Z1); the shader draws its dripping lower edge.
+# FACE_Z1); the shader ends it at the jaw.
 FACE_AXIS_Y = -0.02  # the vertical axis the face is measured round
 FACE_Z0, FACE_Z1 = 1.40, 1.75  # the height the veil's grid spans (UV.y 0..1)
 FACE_A0 = math.radians(80)  # half the angle it spans (UV.x 0..1)
@@ -1463,7 +1463,7 @@ def face_liquid(body, rig, mats, columns=72, rows=56):
 
 def _root_gradient(obj, parts):
     """UV.x of every hair vertex says how far down its lock it is, 0 at the scalp to 1 at the tip (the cap
-    under the locks stays near the scalp): the game's hair shader turns the roots ghostly with it. parts are
+    under the locks stays near the scalp): the game's hair shader makes the tips glow with it. parts are
     what hair() merged, each a lock (rings of `around` vertices) or the cap."""
     ts = []
     for verts, faces in parts:

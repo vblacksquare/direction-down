@@ -445,7 +445,7 @@ handlers, so one of them can still revive.
 | `damage.after` | same, plus `killed`, `evaded`, `absorbed` (taken by barriers); `amount` is final, barriers' part included |
 | `enemy.spawned` | `world, enemy (slot), def_id, items` |
 | `enemy.killed` | `world, attacker, enemy, def_id, tags, position` |
-| `player.died` | `world, player, attacker, cause` ("" killed in a fight, "desertion" left the map for too long) |
+| `player.died` | `world, player, attacker` |
 | `player.revived` | `world, player, by` (the reviver, may be `none`) |
 | `item.picked` | `world, player, item, count` |
 | `ability.used` | `world, caster, ability` (id), `stacks`; after its `use`, aim: `world.ref_aim(caster)` |
