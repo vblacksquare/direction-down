@@ -23,6 +23,8 @@ var _time := 0.0
 ## What a hero leaves behind him in a slide: advanced every frame, as he would.
 var _slick: GhostSlick
 var _cut: BladeCut
+## What a thrown weapon tears along behind it.
+var _trail: GhostTrail
 
 
 ## hero: the local player, whose weapon is drawn as it looks when thrown; may be null.
@@ -55,6 +57,8 @@ func _process(delta: float) -> void:
 	var at := PLACE + Vector3(0.0, 0.0, -0.1 * _frames)
 	_slick.advance(delta, true, at, Vector3.FORWARD)
 	_cut.advance(delta, true, at, Vector3.FORWARD, at)
+	_trail.follow(Transform3D(Basis.IDENTITY, at), 1.0)
+	_trail.advance(delta)
 	if _frames > FRAMES and _time > SECONDS:
 		queue_free()
 
@@ -131,6 +135,8 @@ func _add_lasting() -> void:
 	_stage.add_child(_slick)
 	_cut = BladeCut.new()
 	_stage.add_child(_cut)
+	_trail = GhostTrail.new()
+	_stage.add_child(_trail)
 	var ward := SlideWard.new()
 	_stage.add_child(ward)
 	ward.advance(SlideWard.FADE * 0.5, true)
