@@ -24,7 +24,8 @@ IDS_PER_ROW = 2048
 ## Frame numbers reach the shader as half floats, which hold integers exactly up to this.
 MAX_FRAMES = 2048
 UV_LAYER = "VatId"
-REQUIRED_CLIPS = ("idle", "move", "attack")
+## The game plays a stand-in for any other missing clip (src/shared/anim_states.gd, ANIMATION.md).
+REQUIRED_CLIPS = ("idle",)
 
 
 @dataclass

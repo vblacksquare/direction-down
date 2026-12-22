@@ -32,10 +32,12 @@ var bounds := AABB()
 ## Top of the rest pose, mesh units: the game scales the model so this meets the enemy's height.
 ## 0 when the metadata predates it (the client then measures the mesh).
 var height := 0.0
+## The clips of the basic states, stand-ins resolved (AnimStates): move is the walk.
 var idle: Clip
 var move: Clip
 var attack: Clip
 var clips: Dictionary = {}  # name -> Clip
+var _resolved: Dictionary = {}  # state -> clip name, "" when it keeps the current clip
 ## name -> {"clip": String, "time": float, "position": Vector3 in mesh space, before the enemy's scale}
 var sockets: Dictionary = {}
 
@@ -82,9 +84,29 @@ static func _parse(path: String) -> EnemyAnim:
 	anim.idle = anim.clips.get("idle")
 	if anim.idle == null:
 		return null
-	anim.move = anim.clips.get("move", anim.idle)
-	anim.attack = anim.clips.get("attack", anim.idle)
+	anim.move = anim.clip("walk")
+	anim.attack = anim.clip("attack")
 	return anim
+
+
+## The clip for an animation state (AnimStates.FALLBACKS), or its nearest stand-in; idle at worst.
+## Null only for a KEEP_IF_MISSING state the model has nothing like.
+func clip(state: String) -> Clip:
+	if not _resolved.has(state):
+		_resolved[state] = AnimStates.resolve(state, clips)
+	var name: String = _resolved[state]
+	return clips.get(name) if name != "" else null
+
+
+## As clip(), picking one of the state's variants (death, death_2...) by seed.
+func pick(state: String, seed: int) -> Clip:
+	var name := AnimStates.pick(state, clips, seed)
+	return clips.get(name) if name != "" else null
+
+
+## True when the model has a clip of its own for the state, not a stand-in.
+func has_own(state: String) -> bool:
+	return AnimStates.has_own(state, clips)
 
 
 ## The socket the attack clip strikes or shoots from: the first one on "attack", or {} if there is none.

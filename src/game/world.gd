@@ -988,8 +988,10 @@ func _client_event(e: Array) -> void:
 	match e[0]:
 		"dmg":
 			# Damage over time keeps the effect tint instead of flashing.
-			if e[5] >= 0 and e[6] != "dot" and Settings.values.hit_flash:
-				enemy_view.flash(e[5])
+			if e[5] >= 0 and e[6] != "dot":
+				if Settings.values.hit_flash:
+					enemy_view.flash(e[5])
+				enemy_view.hurt(e[5])
 			if not is_bot and (e[4] == me or e[5] < 0) and Settings.values.damage_numbers:
 				Fx.damage_number(_fx_root, e[1], e[2], e[3], e[5] < 0, e[6])
 			if e[6] != "dot":
@@ -997,6 +999,8 @@ func _client_event(e: Array) -> void:
 					Sfx.play("hit_crit" if e[3] > 0 else "hit")
 				elif e.size() > 7 and e[7] == me and e[2] > 0.0:
 					Sfx.play("hurt")
+					if local_player:
+						local_player.play_hurt()
 		"kill":
 			var killed: EnemyDef = Content.enemies.get(e[2]) if e.size() > 2 else null
 			if killed and killed.death_sound != "":
