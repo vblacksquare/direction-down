@@ -52,6 +52,10 @@ const HOP_GAIN := 1.8
 const HOP_MAX_MULT := 1.4
 ## An enemy's back this much higher than the feet is walked onto; a higher one takes a jump.
 const BACK_STEP := 0.3
+## In the air, moving on, the hero pulls himself up onto a back at most this much higher than his feet (a jump
+## reaches a golem's shoulders, not its back), at BACK_CLIMB_SPEED m/s.
+const BACK_REACH := 1.05
+const BACK_CLIMB_SPEED := 6.0
 
 # The fog past the border of the map: the deeper, the slower, down to 0 at its full depth.
 ## Heading straight back to the map the fog leaves at least this share of the speed, so nobody gets stuck.
@@ -273,6 +277,10 @@ static func step(body: CharacterBody3D, frame: Array, stats: Dictionary, state: 
 				body.position.y = top
 				body.velocity.y = 0.0
 				on_back = true
+			elif not grounded and not bursting and aim != Vector2.ZERO and top > body.position.y \
+					and top <= body.position.y + BACK_REACH:
+				body.velocity.y = 0.0
+				body.move_and_collide(Vector3(0.0, minf(top - body.position.y, BACK_CLIMB_SPEED * delta), 0.0))
 	for timer: String in _TIMERS:
 		# During the push-off its own timer runs instead of the burst's.
 		var t := "burst_wait" if winding and timer == "burst_time" else timer
