@@ -62,9 +62,10 @@ godot --headless --path . --script res://tools/pack_mod.gd -- mods_src/example_s
 ```
 
 Packs go into the `mods/` folder next to the game executable (`build/mods/` when running from the project).
-The packer copies files as they are. Scripts, `lang/*.json` and icons work from a pack; sounds, music and `.glb`
-models need Godot's imported form and do not load from such a pack yet (the game reports "no file", or draws
-a plain shape in place of a model). Point those at files of the game (`res://...`) for now.
+The packer copies files as they are. Scripts, `lang/*.json`, icons and the `.glb` models of enemies and map
+objects work from a pack. Sounds, music, the models of level pieces, scatter and far scenery, and level textures
+need Godot's imported form and do not load from such a pack yet (a sound is reported as "no file"). Point sounds
+and music at files of the game (`res://...`) for now.
 Files under `overrides/` in the mod folder replace game files (`overrides/src/x.gd` → `res://src/x.gd`).
 
 Load order and disabled mods are set in the "Моды" menu and stored in `user://mods.cfg`
