@@ -15,6 +15,13 @@ const GHOSTLY_TIME := 20.0
 ## The share of his mana below which ghost_tide turns into a penalty.
 const TIDE_NEUTRAL := 0.3
 
+## Ghost lightning runs on from what it hit: to how many enemies, how far each jump may be (metres), what part of the
+## damage they take, and what part of the strength its effects still have on the last of them.
+const CHAIN_JUMPS := 3
+const CHAIN_REACH := 8.0
+const CHAIN_DAMAGE := 0.5
+const CHAIN_EFFECT := 0.5
+
 var api: ModApi
 
 
@@ -33,7 +40,8 @@ func register(dash_distance: float) -> void:
 		"max_speed": [PlayerMotor.SLIDE_MAX_SPEED, 0.0, "UNIT_METRES_PER_SECOND"]}})
 	_skill({"id": "skill_dash", "ability": "dash", "values": {"distance": [dash_distance, 0.0, "UNIT_METRES"]}})
 	_weapon("spear", "spear_throw")
-	_weapon("ghost_hand", "hand_bolt")
+	_weapon("ghost_hand", "hand_bolt", PACK, {"jumps": CHAIN_JUMPS, "reach": [CHAIN_REACH, 0.0, "UNIT_METRES"],
+		"share": [CHAIN_DAMAGE * 100.0, 0.0, "%"], "effect": [CHAIN_EFFECT * 100.0, 0.0, "%"]})
 	_passive({"id": "ghost_tide", "mana_neutral": TIDE_NEUTRAL,
 		"mana_stats": {"move_speed_pct": 25.0, "attack_speed_pct": 25.0, "crit_chance": 30.0},
 		"values": {"neutral": [TIDE_NEUTRAL * 100.0, 0.0, "%"]}})
@@ -58,5 +66,5 @@ func _passive(d: Dictionary) -> void:
 	api.item(d)
 
 
-func _weapon(id: String, ability: String, pack := PACK) -> void:
-	api.item({"id": id, "ability": ability, "pack": pack, "rarity": RARITY, "hidden": true})
+func _weapon(id: String, ability: String, pack := PACK, values := {}) -> void:
+	api.item({"id": id, "ability": ability, "pack": pack, "rarity": RARITY, "hidden": true, "values": values})

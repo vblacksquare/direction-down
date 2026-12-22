@@ -990,7 +990,7 @@ func _refresh_effects(i: int) -> void:
 		move += def.move_speed_pct * n
 		attack += def.attack_speed_pct * n
 		armor += def.armor * n
-		resist += def.physical_resist * n
+		resist += def.physical_resist * fx_power[i * _fx_n + e]
 		if def.stuns:
 			stun = 1
 	fx_speed[i] = clampf(1.0 + move / 100.0, 0.1, 3.0)
@@ -1109,14 +1109,20 @@ func center_of(i: int) -> Vector3:
 
 ## Nearest enemy hit by a ray: [index, distance] or [].
 ## seen: where a player sees each slot (LagCompensation.seen_by), empty for where the enemies are.
-func raycast(origin: Vector3, dir: Vector3, max_dist: float, seen := PackedVector3Array()) -> Array:
+## wide: with nobody right on the ray, one it passes this close to (metres from the body) is hit too.
+func raycast(origin: Vector3, dir: Vector3, max_dist: float, seen := PackedVector3Array(), wide := 0.0) -> Array:
+	var direct := _raycast(origin, dir, max_dist, seen, 0.0)
+	return direct if wide <= 0.0 or not direct.is_empty() else _raycast(origin, dir, max_dist, seen, wide)
+
+
+func _raycast(origin: Vector3, dir: Vector3, max_dist: float, seen: PackedVector3Array, wide: float) -> Array:
 	var best := -1
 	var best_t := max_dist
 	for i in size:
 		if alive[i] == 0:
 			continue
 		var def := defs[etype[i]]
-		var r := def.radius * 1.2
+		var r := def.radius * 1.2 + wide
 		if not seen.is_empty() and seen[i] == LagCompensation.UNSEEN:
 			continue
 		var oc := center_of(i) - origin if seen.is_empty() else seen[i] + Vector3(0.0, def.height * 0.5, 0.0) - origin

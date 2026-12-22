@@ -512,7 +512,7 @@ func armor_from_effects() -> float:
 func resist_from_effects() -> float:
 	var resist := 0.0
 	for e in effects:
-		resist += Effects.defs()[e].physical_resist * int(effects[e][1])
+		resist += Effects.defs()[e].physical_resist * float(effects[e][2])
 	return resist
 
 

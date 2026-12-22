@@ -22,7 +22,7 @@ var attack_speed_pct := 0.0
 ## Armor added per stack (negative breaks armor).
 var armor := 0.0
 ## Physical resistance added per stack, percentage points on top of what armor blocks (negative: the body takes
-## that much more physical damage, even without any armor).
+## that much more physical damage, even without any armor). Scaled by the applier's "power".
 var physical_resist := 0.0
 ## The target cannot move, attack or use abilities.
 var stuns := false

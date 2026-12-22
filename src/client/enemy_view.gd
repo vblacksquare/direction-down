@@ -410,11 +410,18 @@ func ray_end(from: Vector3, to: Vector3) -> Vector3:
 	return ray_hit(from, to)[0]
 
 
-## The same with who it is: [where, slot], -1 for nobody.
-func ray_hit(from: Vector3, to: Vector3) -> Array:
+## The same with who it is: [where, slot], -1 for nobody. wide: as in EnemyWorld.raycast; one hit that way is hit
+## where its body is, not beside it.
+func ray_hit(from: Vector3, to: Vector3, wide := 0.0) -> Array:
+	var direct := _ray_hit(from, to, 0.0)
+	return direct if wide <= 0.0 or direct[1] >= 0 else _ray_hit(from, to, wide)
+
+
+func _ray_hit(from: Vector3, to: Vector3, wide: float) -> Array:
 	var met := -1
 	var best := from.distance_to(to)
 	var dir := from.direction_to(to)
+	var middle := Vector3.ZERO
 	var now := Time.get_ticks_msec() / 1000.0
 	for slot: int in cur:
 		var c: Array = cur[slot]
@@ -423,11 +430,13 @@ func ray_hit(from: Vector3, to: Vector3) -> Array:
 		var def := _defs[c[1]]
 		var d := (c[5] as Vector3).lerp(c[2], _progress(c, now)) + Vector3(0.0, def.height * 0.5, 0.0) - from
 		var t := d.dot(dir)
-		var r := def.radius * 1.2
+		var r := def.radius * 1.2 + wide
 		if t >= 0.0 and t < best and d.length_squared() - t * t <= r * r:
 			best = t
 			met = slot
-	return [from + dir * best, met]
+			middle = from + d
+	var at := from + dir * best
+	return [middle + (at - middle).limit_length(radius_of(met)) if met >= 0 and wide > 0.0 else at, met]
 
 
 ## Half the width of the enemy in a slot, metres.

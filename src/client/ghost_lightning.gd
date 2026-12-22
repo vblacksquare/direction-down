@@ -48,6 +48,7 @@ var _time := 0.0
 var _reached := 0.0  # the moment it gets there
 var _start := randf() * 50.0  # of the shader's clock
 var _skin := 0.0  # metres before its end where the body it hit begins
+var _power := 1.0
 var _hand_splash: GhostSplash
 var _drops: CPUParticles3D
 var _splashed := false
@@ -55,13 +56,15 @@ var _dripped := false
 
 
 ## Strikes from `from` to `to` (global). hand: a Callable that tells where the hand is, for the bolt to stay on it.
-## skin: how far before `to`, the middle of the body it hits, that body begins.
-static func strike(parent: Node3D, from: Vector3, to: Vector3, hand := Callable(), skin: float = 0.0) -> GhostLightning:
+## skin: how far before `to`, the middle of the body it hits, that body begins. power: how thick and bright it is.
+static func strike(parent: Node3D, from: Vector3, to: Vector3, hand := Callable(), skin: float = 0.0,
+		power: float = 1.0) -> GhostLightning:
 	if from.distance_to(to) < 0.05:
 		return null
 	var bolt := GhostLightning.new()
 	bolt._hand = hand
 	bolt._skin = skin
+	bolt._power = power
 	parent.add_child(bolt)
 	bolt._build(from, to)
 	return bolt
@@ -107,13 +110,13 @@ func _build(from: Vector3, to: Vector3) -> void:
 	mesh = im
 	im.surface_begin(Mesh.PRIMITIVE_TRIANGLES)
 	var main := path(way)
-	ribbon(im, main, 0.0, HALF_WIDTH, HALF_WIDTH_END, _length)
+	ribbon(im, main, 0.0, HALF_WIDTH * _power, HALF_WIDTH_END * _power, _length)
 	_branches(im, main, way / _length)
 	im.surface_end()
 	# The shader widens and moves the ribbon.
 	extra_cull_margin = MAX_PULL + 1.0
 
-	_hand_splash = GhostSplash.burst(get_parent(), from, -way, HAND_SPLASH)
+	_hand_splash = GhostSplash.burst(get_parent(), from, -way, HAND_SPLASH * _power)
 	_light(Vector3.ZERO)
 	_drops = drop_burst(self, clampi(roundi(_length * 1.5), 6, 40), Vector3.DOWN, 180.0, Vector2(0.2, 1.1))
 	_drops.emission_shape = CPUParticles3D.EMISSION_SHAPE_POINTS
@@ -141,7 +144,7 @@ func _process(delta: float) -> void:
 		_splashed = true
 		var dir := _way / _length
 		var at := _way - dir * minf(_skin, _length * 0.5)
-		GhostSplash.burst(get_parent(), _from + at, dir, SPLASH)
+		GhostSplash.burst(get_parent(), _from + at, dir, SPLASH * _power)
 		_light(at - dir * 0.3)
 	if not _dripped and spent >= 0.0:
 		_dripped = true
@@ -155,7 +158,7 @@ func _light(at: Vector3) -> void:
 	var lamp := OmniLight3D.new()
 	lamp.light_color = COLOR
 	lamp.omni_range = LIGHT_RANGE
-	lamp.light_energy = LIGHT * float(Settings.values.effects_intensity)
+	lamp.light_energy = LIGHT * _power * float(Settings.values.effects_intensity)
 	add_child(lamp)
 	lamp.position = at
 	var fade := lamp.create_tween()
@@ -175,7 +178,7 @@ func _branches(im: ImmediateMesh, main: PackedVector3Array, dir: Vector3) -> voi
 		for k in range(1, 5):
 			var bend := out * (0.55 if k % 2 == 1 else 0.95)
 			points.append(points[-1] + (dir + bend).normalized() * reach * 0.25)
-		ribbon(im, points, root.dot(dir), HALF_WIDTH * 0.5, 0.0)
+		ribbon(im, points, root.dot(dir), HALF_WIDTH * 0.5 * _power, 0.0)
 
 
 ## A ribbon for ghost_lightning.gdshader along points, `along` metres from the hand at its start. distance: for the

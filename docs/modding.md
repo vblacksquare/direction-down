@@ -143,7 +143,8 @@ adds to the lobby screen with `lobby.ready`.
 
 Weapons of your own should hit what `world.melee_bodies(player, reach, half_angle)` and
 `world.shot_ray(caster, origin, dir, range).body` return (body references): enemies, and with friendly fire on
-other players. `melee_targets` and `aim_ray` see enemies only.
+other players. `melee_targets` and `aim_ray` see enemies only. `aim_ray` and `shot_ray` take `wide` last: metres beside an enemy that
+still count as a hit. `world.chain_targets(from, reach, jumps, skip)` picks the enemies for a chain of lightning.
 
 The server does not download anything itself: put the same packs into its `mods/` folder. It refuses to
 start if a listed `server` or `both` mod is not loaded.
@@ -273,7 +274,8 @@ Combat.deal(world, attacker, target, 20.0, "magical", 0.0, {"source": "my_item"}
 ```
 
 Damage over time carries the item given to `Effects.apply` (see [Status effects](#status-effects)) and has
-the tags `dot` and `effect`.
+the tags `dot` and `effect`. The jumps of the ghost hand's lightning have `chain` (1 for the first) and `effect_power`,
+the strength (0 to 1) that effects put on by this hit should have.
 
 ## End screen
 
@@ -492,7 +494,7 @@ api.effect({"id": "frostbite", "color": Color(0.6, 0.9, 1.0), "duration": 4.0, "
 | `damage_per_second`, `damage_type` | Damage over time, ticked twice a second |
 | `move_speed_pct`, `attack_speed_pct` | Negative slows down |
 | `armor` | Added armor; negative breaks it |
-| `physical_resist` | Percentage points of physical damage blocked on top of armor; negative makes even a body without armor take more |
+| `physical_resist` | Percentage points of physical damage blocked on top of armor; negative makes even a body without armor take more. Scaled by `power` |
 | `stuns` | No movement, attacks or abilities |
 | `sound` | Sound id played where the effect takes hold of a body |
 | `color`, `priority` | Tint of an affected enemy; the highest priority wins |
@@ -505,7 +507,7 @@ Effects.apply(world, attacker, target, "frostbite")  # optional: duration, power
 Effects.stacks(world, target, "frostbite")
 ```
 
-`power` multiplies damage over time; `item` is the id of the item behind the effect, which the end screen
+`power` multiplies damage over time and `physical_resist`; `item` is the id of the item behind the effect, which the end screen
 credits with that damage. Base effects: `burn`, `poison`, `bleed`, `slow`, `freeze`,
 `stun`, `armor_break`, `ghostly`. At most 63 effects can be registered.
 
@@ -1317,6 +1319,7 @@ and may be lost, so use them for effects, not for game state.
 | `msg` | peer id, text key |
 | `ability` | peer id, ability index, position |
 | `arcs` | from, ends (lightning) |
+| `chain` | points: ghost lightning running from each to the next |
 | `fx` | name, position |
 | `proj` | id, type index, position, velocity, gravity, life, shooter (`World.encode_ref`): a projectile was fired |
 | `phit` | id, position, splash radius, new velocity: it hit something and flies on or turns back |
