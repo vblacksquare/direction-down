@@ -7,6 +7,8 @@ extends RefCounted
 ## laid over the movement's upper body (CastLayer). Works the same for the local player and for others: it
 ## goes by where the model is drawn, not by input.
 
+## A light blow's blade crosses the front (see attack()).
+signal struck
 ## A cast lets its bolt go: from the middle of the right palm, in global space. The bolt itself is made by
 ## whoever asked for the cast.
 signal cast_released(hand: Vector3)
@@ -92,17 +94,20 @@ func _init(p_player: AnimationPlayer) -> void:
 
 
 ## One click, one sweep: the light attack lays a sweep over the movement (SwingLayer) and the next one
-## goes back the other way; after a pause the combo starts over. speed 1 is the sweep's own length.
-## The heavy one still takes the whole body and plays to its end.
-func attack(heavy: bool, speed: float = 1.0) -> void:
+## goes back the other way; after a pause the combo starts over. step: which blow of the combo (0 to 2), or -1
+## to count here; period: seconds between attacks at speed 1 (0: the sweep's own length); speed: attack speed.
+## struck fires when the blade lands. The heavy one still takes the whole body and plays to its end.
+func attack(heavy: bool, speed: float = 1.0, step: int = -1, period: float = 0.0) -> void:
 	if _bursting or _dead or _crouching:
 		return  # the legs and both arms are busy; crouched, the hero does not attack
 	if _cast:
 		_cast.stop()  # both arms swing the polearm
 	if not heavy and _swing:
-		if not _swing.swinging():  # the first sweep, or the combo was let go (the polearm already tossed)
+		if step >= 0:
+			_combo = step % SWINGS.size()
+		elif not _swing.swinging():  # the first sweep, or the combo was let go (the polearm already tossed)
 			_combo = 0
-		_swing.start(SWINGS[_combo], speed)
+		_swing.start(_combo, period, speed)
 		_combo = (_combo + 1) % SWINGS.size()
 		return
 	_attack = "attack_heavy"
@@ -112,6 +117,12 @@ func attack(heavy: bool, speed: float = 1.0) -> void:
 	player.speed_scale = 1.0
 	_play(_attack)
 	player.seek(0.0, true)
+
+
+## The blow has met something: it bites for this many seconds.
+func hold(seconds: float) -> void:
+	if _swing:
+		_swing.hold(seconds)
 
 
 ## Throws a bolt with the right hand while the legs go on: cast_released fires when it leaves the palm.
@@ -184,6 +195,7 @@ func update(delta: float, pos: Vector3, forward: Vector3, grounded: bool, burst:
 	if _cast:
 		_cast.advance(delta)
 	if _swing:
+		_swing.plant(grounded and burst == "" and not _crouching and _raw_speed < MOVE_FROM)
 		_swing.advance(delta)
 	_leg_surge(delta)
 	if _dead:
@@ -304,6 +316,7 @@ func _add_skeleton_layers() -> void:
 		sk.add_child(_swing)
 		sk.move_child(_swing, 2)
 		_swing.setup(sk, swings)
+		_swing.struck.connect(func() -> void: struck.emit())
 
 
 ## The clip that plays a state on this model (AnimStates.resolve): its own, a stand-in, idle at worst;

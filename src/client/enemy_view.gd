@@ -26,6 +26,14 @@ const ON_WALL := 0.1
 const TILT_RATE := 12.0
 
 
+## A heavy blow (jolt()): the body freezes and shudders for JOLT_HOLD seconds, then is thrown over away from
+## the blow and swings back upright. JOLT_PUSH metres and JOLT_TILT radians at power 1.
+const JOLT_HOLD := 0.07
+const JOLT_TIME := 0.42
+const JOLT_PUSH := 0.3
+const JOLT_TILT := 0.5
+
+
 ## Playback state of one animated enemy.
 class Pose:
 	var gen := -1
@@ -73,6 +81,7 @@ var _bodies_frame := -1
 var _backs := BackField.new()
 var _backs_frame := -1
 var _effects: Dictionary = {}  # slot -> [gen, effect index]
+var _jolts: Dictionary = {}  # slot -> [gen, seconds since the blow, direction, power]
 
 static var _shader: Shader
 
@@ -231,6 +240,31 @@ func flash(slot: int) -> void:
 	_flash[slot] = FLASH_TIME
 
 
+## A heavy blow landed on an enemy, coming along `dir` (level, length 1): it shows on the whole body.
+func jolt(slot: int, dir: Vector3, power: float) -> void:
+	if cur.has(slot):
+		_jolts[slot] = [cur[slot][0], 0.0, dir, power]
+
+
+## The enemies drawn in front of a point, like EnemyWorld.in_cone: slot -> the middle of its body.
+func in_cone(origin: Vector3, forward: Vector3, reach: float, cos_half_angle: float) -> Dictionary:
+	var out := {}
+	var flat := Vector3(forward.x, 0.0, forward.z).normalized()
+	var now := Time.get_ticks_msec() / 1000.0
+	for slot: int in cur:
+		var c: Array = cur[slot]
+		if c[1] >= _defs.size():
+			continue
+		var def := _defs[c[1]]
+		var at := (c[5] as Vector3).lerp(c[2], _progress(c, now)) + Vector3(0.0, def.height * 0.5, 0.0)
+		var d := at - origin
+		if d.length() > reach + def.radius:
+			continue
+		if d.length() < 0.8 or Vector3(d.x, 0.0, d.z).normalized().dot(flat) >= cos_half_angle:
+			out[slot] = at
+	return out
+
+
 ## An enemy took a hit: its hurt clip plays, if its model has one (AnimStates.KEEP_IF_MISSING).
 func hurt(slot: int) -> void:
 	var p: Pose = _poses.get(slot)
@@ -264,6 +298,12 @@ func _process(delta: float) -> void:
 		var basis := Basis(Vector3.UP, y)
 		if _climbs[t]:
 			basis = basis * Basis(Vector3.RIGHT, _tilt(slot, t, p, y, delta))
+		var frozen := false
+		if _jolts.has(slot):
+			var jolt := _jolted(slot, c[0], delta)
+			frozen = jolt[2]
+			p += jolt[0]
+			basis = (jolt[1] as Basis) * basis
 		basis = basis.scaled(Vector3.ONE * _scales[t])
 		mm.set_instance_transform(n, Transform3D(basis, p + Vector3(0.0, _lifts[t], 0.0)))
 		var color := _base_colors[t]
@@ -274,11 +314,29 @@ func _process(delta: float) -> void:
 		mm.set_instance_color(n, Color(4.0, 4.0, 4.0) if _flash.has(slot) else color)
 		if _anims[t]:
 			mm.set_instance_custom_data(n, _animate(slot, c, _anims[t], _scales[t], _defs[t].fly_height > 0.0,
-					0.0 if _paused else delta))
+					0.0 if _paused or frozen else delta))
 		counts[t] = n + 1
 	for t in _layers.size():
 		_layers[t].multimesh.visible_instance_count = counts[t]
 	Perf.end("enemy_render", t0)
+
+
+## What a blow does to an enemy's body now: [offset, turn, whether its animation stands still].
+func _jolted(slot: int, gen: int, delta: float) -> Array:
+	var j: Array = _jolts[slot]
+	j[1] += 0.0 if _paused else delta
+	if j[0] != gen or j[1] >= JOLT_TIME:
+		_jolts.erase(slot)
+		return [Vector3.ZERO, Basis.IDENTITY, false]
+	var dir: Vector3 = j[2]
+	var power: float = j[3] * minf(1.0, EnemyWorld.KNOCK_RADIUS / _defs[cur[slot][1]].radius)
+	if j[1] < JOLT_HOLD:
+		return [dir * (0.06 * power * sin(j[1] * 190.0)), Basis.IDENTITY, true]
+	var t: float = (j[1] - JOLT_HOLD) / (JOLT_TIME - JOLT_HOLD)
+	# Out at once, back slowly, a little past upright.
+	var swing := smoothstep(0.0, 0.12, t) * (1.0 - t) * cos(t * 4.5)
+	var axis := Vector3.UP.cross(dir).normalized()
+	return [dir * (JOLT_PUSH * power * swing), Basis(axis, JOLT_TILT * power * swing), false]
 
 
 ## Enemies' backs as one floor (BackField) for the predicted player, where they are drawn now: the player

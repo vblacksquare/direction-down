@@ -2,7 +2,8 @@ class_name SwingLayer
 extends SkeletonModifier3D
 ## Lays one of the hero's polearm swings (swing_a, swing_b, swing_c) over whatever the legs are doing: standing,
 ## walking, jumping, falling. The torso, head, both arms and the polearm follow the swing; the hips and
-## legs keep the movement's own animation. The spine takes the swing's direction in the model, not
+## legs keep the movement's own animation, unless the hero stands (planted): then they swing too, the weight
+## going from foot to foot. The spine takes the swing's direction in the model, not
 ## relative to the hips, so the blade goes where the swing says however the legs turn the hips.
 ## Fades in on the first swing and goes straight on into the next one when it comes (each swing ends in
 ## the pose the other starts from, hands already changed over). If no next swing comes, the end of the
@@ -11,13 +12,27 @@ extends SkeletonModifier3D
 ## the polearm out of the hero's hands, strikes with it a little ahead of him and brings it back to the
 ## guard, so it needs no toss; the layer just fades out after it. Time runs through advance(), driven by
 ## PlayerAnimator.
+## A blow that lands is held for a moment (hold(): the blade bites), and what the hold took is made up in the
+## follow-through. The blade leaves a trail while it strikes (BladeTrail).
+
+## The blade crosses the front: the blow lands now.
+signal struck
 
 const FADE_IN := 0.1
 const LINGER := 0.08  # the end pose is held this long waiting for the next swing
 const FADE_OUT := 0.2  # after the toss, or after the ghost hand's blow
-## The light attack's cooldown (mods/core/main.gd): a swing made longer than this is played faster to fit
-## (the ghost hand's blow excepted, see start()).
-const PERIOD := 0.42
+## The swings in combo order: how long each clip is and when its blade crosses the front, seconds
+## (tools/blender/hero_anim.py: SWING_TIME, SWING_HIT, SWING_C_TIME, SWING_C_HIT).
+const LENGTHS := [0.6333, 0.6333, 0.7]
+const HITS := [0.25, 0.25, 0.3167]
+## The blade leaves its trail this long before and after the hit.
+const TRAIL := Vector2(0.075, 0.09)
+## During a hold time all but stops; afterwards the swing runs this much faster until it has caught up.
+const HOLD_SPEED := 0.04
+const CATCH_UP := 1.45
+const PLANT := 0.12  # how fast the legs join in when the hero stops, and let go when he walks off
+## Along the shaft from the polearm bone (the left hand's grip in the guard) to the blade's base and point.
+const BLADE := Vector2(0.72, 1.56)
 ## While the polearm is in the ghost hand (swing_c, seconds of the clip) the hand shows: it is made
 ## (fades in), holds the polearm, and is taken back into the right hand (fades out).
 const GHOST_IN := Vector2(0.0, 0.1)
@@ -30,6 +45,7 @@ const BLEND := 0.09
 const ARC := 0.3
 const BONES := ["neck", "head", "chest", "shoulder.L", "upper_arm.L", "forearm.L", "hand.L",
 	"shoulder.R", "upper_arm.R", "forearm.R", "hand.R"]
+const LEGS := ["hips", "thigh.L", "shin.L", "foot.L", "toe.L", "thigh.R", "shin.R", "foot.R", "toe.R"]
 const FINGERS := ["thumb", "index", "middle", "ring", "pinky"]
 
 var _anims: Dictionary = {}  # swing name -> {"anim": Animation, "rot": {bone: track}, "pole_pos": track}
@@ -49,13 +65,37 @@ var _last_pole := Transform3D()
 var _have_last := false
 var _ghost_hand: Array[ShaderMaterial] = []
 var _ghost_shown := -1.0
+var _step := 0  # which of the swings, 0 to 2
+var _hold := 0.0  # seconds the blow still bites
+var _owed := 0.0  # seconds of the swing the hold took, not made up yet
+var _landed := false  # this swing's blade has crossed the front
+var _legs: PackedInt32Array = []  # LEGS; the first is the hips
+var _planted := 0.0
+var _plant_goal := 0.0
+var _last_legs: Array[Quaternion] = []
+var _last_hips := Vector3.ZERO
+var _trail: BladeTrail
+var _clock := 0.0  # the swings' own time: it stands still with the blade
+
+
+## Seconds from the start of combo blow `step` to the moment it lands, when the attack comes every `period`
+## seconds at attack speed 1. The server deals the damage then (mods/core/main.gd).
+static func hit_delay(step: int, period: float, attack_speed: float) -> float:
+	return HITS[step] / _pace(step, period, attack_speed)
+
+
+## How fast a swing plays. One longer than the attack's period is made faster to fit. The ghost hand's blow
+## is the finisher and keeps its own pace: squeezed it would lose the wind-up, the sharp strike and the hold
+## at the hit, which is where its weight is.
+static func _pace(step: int, period: float, attack_speed: float) -> float:
+	return attack_speed * (maxf(1.0, LENGTHS[step] / period) if step < 2 and period > 0.0 else 1.0)
 
 
 ## anims: swing name -> Animation.
 func setup(sk: Skeleton3D, anims: Dictionary) -> void:
 	for swing: String in anims:
 		var anim: Animation = anims[swing]
-		var entry := {"anim": anim, "rot": {}, "pole_pos": -1}
+		var entry := {"anim": anim, "rot": {}, "pole_pos": -1, "hips_pos": -1}
 		for i in anim.get_track_count():
 			var bone := sk.find_bone(anim.track_get_path(i).get_concatenated_subnames())
 			if bone < 0:
@@ -64,6 +104,8 @@ func setup(sk: Skeleton3D, anims: Dictionary) -> void:
 				entry["rot"][bone] = i
 			elif anim.track_get_type(i) == Animation.TYPE_POSITION_3D and bone == sk.find_bone("polearm"):
 				entry["pole_pos"] = i
+			elif anim.track_get_type(i) == Animation.TYPE_POSITION_3D and bone == sk.find_bone("hips"):
+				entry["hips_pos"] = i
 		_anims[swing] = entry
 	var names := BONES.duplicate()
 	for side in ["L", "R"]:
@@ -74,6 +116,10 @@ func setup(sk: Skeleton3D, anims: Dictionary) -> void:
 		var bone := sk.find_bone(bone_name)
 		if bone >= 0:
 			_bones.append(bone)
+	for bone_name: String in LEGS:
+		_legs.append(sk.find_bone(bone_name))
+	_trail = BladeTrail.new()
+	sk.add_child(_trail)
 	_polearm = sk.find_bone("polearm")
 	_spine = sk.find_bone("spine")
 	for mi: MeshInstance3D in sk.find_children("*", "MeshInstance3D", true, false):
@@ -97,10 +143,11 @@ func tossing() -> bool:
 	return _name.begins_with("toss")
 
 
-## Starts a swing; speed 1 plays it in the length it was made for. During a swing or while the end of
-## the last one is still held, the body is already in the swing and goes straight on into this one; from
-## a toss or a fade it gets there quickly.
-func start(swing: String, speed: float) -> void:
+## Starts combo blow `step` (0 to 2), made every `period` seconds at attack speed 1. During a swing or while
+## the end of the last one is still held, the body is already in the swing and goes straight on into this one;
+## from a toss or a fade it gets there quickly.
+func start(step: int, period: float, attack_speed: float) -> void:
+	var swing: String = PlayerAnimator.SWINGS[step]
 	if not _anims.has(swing):
 		return
 	if _name == "":
@@ -109,14 +156,25 @@ func start(swing: String, speed: float) -> void:
 	else:
 		_blend = 0.0 if _have_last else 1.0
 	_name = swing
+	_step = step
 	_time = 0.0
-	# The ghost hand's blow is the finisher and keeps its own pace: squeezed into the light attack's cooldown it
-	# would lose the wind-up, the sharp strike and the hold at the hit, which is where its weight is.
-	_speed = speed
-	if swing != "swing_c":
-		_speed *= maxf(1.0, (_anims[swing]["anim"] as Animation).length / PERIOD)
+	_speed = _pace(step, period, attack_speed)
 	_ended = 0.0
 	_cancel = 0.0
+	_hold = 0.0
+	_owed = 0.0
+	_landed = false
+
+
+## The blow bites: the swing all but stops for this long.
+func hold(seconds: float) -> void:
+	if swinging():
+		_hold = maxf(_hold, seconds)
+
+
+## Whether the hero stands on both feet, so the legs swing along.
+func plant(on: bool) -> void:
+	_plant_goal = 1.0 if on else 0.0
 
 
 ## Lets the body go quickly (a dash or slide needs it).
@@ -129,17 +187,34 @@ func stop() -> void:
 	_name = ""
 	_cancel = 0.0
 	_have_last = false
+	_hold = 0.0
 	_show_ghost_hand(0.0)
 
 
 func advance(delta: float) -> void:
+	if _trail:
+		_trail.fade(delta)
 	if _name == "":
+		_planted = _plant_goal
 		return
+	_planted = move_toward(_planted, _plant_goal, delta / PLANT)
+	if _hold > 0.0:
+		_hold -= delta
+		_owed += delta * (1.0 - HOLD_SPEED)
+		delta *= HOLD_SPEED
+	elif _owed > 0.0:
+		_owed -= delta * (CATCH_UP - 1.0)
+		delta *= CATCH_UP
+	_clock += delta
 	_in = minf(_in + delta / FADE_IN, 1.0)
 	_blend = minf(_blend + delta / BLEND, 1.0)
 	var length: float = _anims[_name]["anim"].length
 	if _time < length:
 		_time += delta * _speed
+		if swinging() and not _landed and _time >= HITS[_step]:
+			_landed = true
+			if _cancel == 0.0:
+				struck.emit()
 	else:
 		_ended += delta
 		if tossing() or _name == "swing_c":
@@ -176,6 +251,7 @@ func _process_modification() -> void:
 	else:
 		_show_ghost_hand(0.0)
 	var carried := sk.get_bone_global_pose(_polearm)  # as the movement has it, before the swing changes it
+	var stood := _swing_legs(sk, entry, t, weight)
 	var before_rot: Array[Quaternion] = []
 	for bone in _bones:
 		before_rot.append(sk.get_bone_pose_rotation(bone))
@@ -201,13 +277,44 @@ func _process_modification() -> void:
 			sk.set_bone_pose_rotation(_bones[i], _last_rot[i].slerp(sk.get_bone_pose_rotation(_bones[i]), k))
 		sk.set_bone_pose_rotation(_spine, _last_spine.slerp(sk.get_bone_pose_rotation(_spine), k))
 		pole = _last_pole.interpolate_with(pole, k)
+		if stood:
+			for i in _legs.size():
+				sk.set_bone_pose_rotation(_legs[i], _last_legs[i].slerp(sk.get_bone_pose_rotation(_legs[i]), k))
+			sk.set_bone_pose_position(_legs[0], _last_hips.lerp(sk.get_bone_pose_position(_legs[0]), k))
 	sk.set_bone_global_pose(_polearm, pole)
+	_draw_trail(sk, pole, t)
 	_last_rot.resize(_bones.size())
 	for i in _bones.size():
 		_last_rot[i] = sk.get_bone_pose_rotation(_bones[i])
+	_last_legs.resize(_legs.size())
+	for i in _legs.size():
+		_last_legs[i] = sk.get_bone_pose_rotation(_legs[i])
+	_last_hips = sk.get_bone_pose_position(_legs[0])
 	_last_spine = sk.get_bone_pose_rotation(_spine)
 	_last_pole = pole
 	_have_last = true
+
+
+## Standing, the hips and legs take the swing's own pose. False if they keep the movement's.
+func _swing_legs(sk: Skeleton3D, entry: Dictionary, t: float, weight: float) -> bool:
+	var w := weight * smoothstep(0.0, 1.0, _planted)
+	if w <= 0.0:
+		return false
+	for bone in _legs:
+		sk.set_bone_pose_rotation(bone, sk.get_bone_pose_rotation(bone).slerp(_sample(entry, sk, bone, t), w))
+	if entry["hips_pos"] >= 0:
+		var at := (entry["anim"] as Animation).position_track_interpolate(entry["hips_pos"], t)
+		sk.set_bone_pose_position(_legs[0], sk.get_bone_pose_position(_legs[0]).lerp(at, w))
+	return true
+
+
+func _draw_trail(sk: Skeleton3D, pole: Transform3D, t: float) -> void:
+	if not swinging() or _cancel > 0.0 or t < HITS[_step] - TRAIL.x or t > HITS[_step] + TRAIL.y:
+		_trail.cut()
+		return
+	var shaft := pole.basis.y.normalized()
+	_trail.push(sk.global_transform * (pole.origin + shaft * BLADE.x),
+			sk.global_transform * (pole.origin + shaft * BLADE.y), _clock)
 
 
 func _show_ghost_hand(shown: float) -> void:

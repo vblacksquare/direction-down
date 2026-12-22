@@ -68,7 +68,7 @@ Abilities from items take Q, F, C, V, then 1–9.
 Main menu → Settings, or Esc in a run (the run goes on meanwhile). Every key and every ability can be bound to
 any key or mouse button (taking a key another action has swaps the two); mouse sensitivity and inversion, field of
 view, fullscreen, vsync, frame limit, volumes (the `Master`, `Music` and `SFX` buses), damage numbers, enemy hit
-flash, camera shake when hurt and effects intensity (it thins out tracers, lightning and bursts). They are saved to
+flash, camera shake (when hurt and from the player's own heavy blows) and effects intensity (it thins out tracers, lightning and bursts). They are saved to
 `user://settings.cfg`, a readable ConfigFile with a `version` for migrations. An ability keeps the key it got the
 first time it was met.
 
