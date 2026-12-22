@@ -188,6 +188,40 @@ def principled(k, col, rough=1.0, normal=None, metal=0.0, spec=0.3, emit=None):
     return b.outputs[0]
 
 
+AMBIENT = {}
+
+
+def to_sun():
+    """Where the light comes from: Basis.from_euler(YXZ) * +Z (Godot axes)."""
+    pitch, yaw = math.radians(LV["SUN_PITCH"]), math.radians(LV["SUN_YAW"])
+    return (math.sin(yaw) * math.cos(pitch), -math.sin(pitch), math.cos(yaw) * math.cos(pitch))
+
+
+def painted(k, col, normal=None, ao=1.0, emit=(0, 0, 0)):
+    """painted_light.gdshaderinc: the bands of the sun, its shadows read back from the renderer, and the sky."""
+    u = uniforms("src/client/painted_light.gdshaderinc")
+    s = to_sun()
+    s = (s[0], -s[2], s[1])
+    probe = k.new("ShaderNodeBsdfDiffuse")
+    probe.inputs["Normal"].default_value = s
+    k.put(probe.inputs["Normal"], k.join(*s))
+    seen = k.new("ShaderNodeShaderToRGB")
+    k.t.links.new(probe.outputs[0], seen.inputs[0])
+    sun = srgb_linear(LV["SUN_COLOR"]) * LV["SUN_ENERGY"]
+    full = float(sun.mean()) * 0.8  # the probe is 80% grey
+    sky = float(AMBIENT["up"].mean()) * 0.8
+    shadow = k.step(sky + full * 0.3, sky + full * 0.7, k.v("DOT_PRODUCT", seen.outputs[0], (1 / 3, 1 / 3, 1 / 3)))
+    n = normal if normal is not None else k.new("ShaderNodeNewGeometry").outputs["Normal"]
+    ndl = k.v("DOT_PRODUCT", n, s)
+    band = k.m("ADD", k.m("MULTIPLY", k.step(-0.02, 0.06, ndl), u["half_level"]),
+               k.m("MULTIPLY", k.step(0.2, 0.3, ndl), u["lit_level"] - u["half_level"]))
+    up = k.m("ADD", 0.5, k.m("MULTIPLY", 0.5, k.xyz(n)[2]))
+    light = k.v("ADD", k.v("SCALE", k.mix(up, AMBIENT["down"], AMBIENT["up"]), scale=ao), k.v("SCALE", sun, scale=k.m("MULTIPLY", band, shadow)))
+    em = k.new("ShaderNodeEmission")
+    k.put(em.inputs[0], k.v("ADD", k.v("MULTIPLY", col, light), emit))
+    return em.outputs[0]
+
+
 # --- Terrain ---------------------------------------------------------------------------------------------
 
 def tex_path(res):
@@ -209,6 +243,48 @@ def flat_sample(k, s, bxy):
     return a[0], a[1], k.join(nx[0], nx[1], 0.0), o[0], o[1]
 
 
+MEANS = {}
+
+
+def mean_colour(path):
+    """The mean colour of a picture, linear (the last mip level in the shaders)."""
+    if path not in MEANS:
+        img = bpy.data.images.load(path, check_existing=True)
+        px = np.empty(len(img.pixels), np.float32)
+        img.pixels.foreach_get(px)
+        MEANS[path] = srgb_linear(px.reshape(-1, 4)[::37, :3]).mean(0)
+    return MEANS[path]
+
+
+def ss(a, b, x):
+    t = np.clip((x - a) / (b - a), 0, 1)
+    return t * t * (3 - 2 * t)
+
+
+def meadow_color(xz, mossy, straw):
+    """meadow_color of meadow.gdshaderinc (linear)."""
+    u = uniforms("src/client/meadow.gdshaderinc")
+    green, moss, dried = [srgb_linear(u[name]) for name in ("green_color", "moss_color", "dry_color")]
+    dry = np.clip(straw + 0.6 * ss(0.52, 0.62, lattice(xz * 0.05 + 71.0) * 0.85 + lattice(xz * 0.4) * 0.15), 0, 1)[..., None]
+    patches = ss(0.46, 0.56, lattice(xz * 0.085 + 23.0) * 0.8 + lattice(xz * 0.6 + 9.0) * 0.2)[..., None]
+    col = green + (moss - green) * mossy[..., None]
+    return (col + (dried - col) * dry) * (0.84 + 0.24 * patches)
+
+
+def meadow_islands(xz):
+    return ss(0.47, 0.57, lattice(xz * 0.075 + 3.0) * 0.6 + lattice(xz * 0.21 + 17.0) * 0.28 + lattice(xz * 0.9) * 0.12)
+
+
+def meadow_height(xz, density):
+    return (0.75 + 0.8 * lattice(xz * 0.09)) * (0.8 + 0.35 * lattice(xz * 0.55 + 31.0)) * (0.45 + 0.55 * density)
+
+
+def calm(k, drawn, mean, base, share):
+    """calm() of terrain.gdshader; mean is the light of the set's mean colour."""
+    ratio = k.m("MINIMUM", k.m("MAXIMUM", k.m("DIVIDE", k.v("DOT_PRODUCT", drawn, (0.333, 0.333, 0.333)), mean), 0.3), 1.8)
+    return k.v("SCALE", base, scale=k.lerp(share, 1.0, ratio))
+
+
 def terrain_material():
     m, k = material("terrain")
     geo = k.new("ShaderNodeNewGeometry").outputs
@@ -227,29 +303,45 @@ def terrain_material():
     total = 0.0001
     for w in ws:
         total = k.m("ADD", total, w)
-    col, off, rough, occl, share = (0, 0, 0), (0, 0, 0), 0.0, 0.0, 0.0001
+    col, off, occl, share = (0, 0, 0), (0, 0, 0), 0.0, 0.0001
     level = k.m("SUBTRACT", 1.0, rock)
-    samples = [(k.m("MULTIPLY", k.m("DIVIDE", w, total), level), flat_sample(k, texture_set(n), bxy)) for n, w in zip(names, ws)]
+    u = uniforms("src/client/terrain.gdshader")
+    meadow = k.attr("meadow")["Color"]
+    samples = []
+    for n, w in zip(names, ws):
+        sample = flat_sample(k, texture_set(n), bxy)
+        mean = mean_colour(texture_set(n)["albedo"])
+        base = meadow if n in ("grass", "moss", "straw") else mean
+        drawn = calm(k, sample[0], float(mean.mean()), base, u["slab_detail"] if n == "relic" else u["detail"])
+        samples.append((k.m("MULTIPLY", k.m("DIVIDE", w, total), level), (drawn, *sample[1:])))
     s = texture_set("rock")
     uv = k.v("SCALE", k.join(k.m("ADD", p[0], p[1]), p[2], 0.0), scale=1.0 / s["tile"])
     im = k.image(s["albedo"], uv, True)
     o = k.xyz(k.image(s["orm"], uv, False)[0])
-    samples.append((rock, (im[0], im[1], (0, 0, 0), o[0], o[1])))
-    for w, (alb, high, n, ao, ro) in samples:
+    mean = mean_colour(s["albedo"])
+    big = k.v("SCALE", k.join(k.m("ADD", p[0], p[1]), p[2], 0.0), scale=1.0 / (s["tile"] * 5.3))
+    light = float(mean.mean())
+    drawn = calm(k, k.image(s["albedo"], big, True)[0], light, calm(k, im[0], light, mean, u["detail"]), 0.4)
+    samples.append((rock, (drawn, im[1], (0, 0, 0), o[0], o[1])))
+    shares = dict(zip(names, [w for w, _ in samples]))
+    bare = k.m("ADD", k.m("ADD", rock, k.m("ADD", shares["ash"], shares["relic"])), k.m("ADD", shares["mud"], shares["sand"]), clamp=True)
+    for w, (alb, high, n, ao, _) in samples:
         w = k.m("MULTIPLY", w, k.m("POWER", 2.0, k.m("MULTIPLY", k.m("SUBTRACT", high, 0.5), 9.0)))
         share = k.m("ADD", share, w)
         col = k.v("ADD", col, k.v("SCALE", alb, scale=w))
         off = k.v("ADD", off, k.v("SCALE", n, scale=w))
-        rough = k.m("ADD", rough, k.m("MULTIPLY", ro, w))
         occl = k.m("ADD", occl, k.m("MULTIPLY", ao, w))
     inv = k.m("DIVIDE", 1.0, share)
-    damp = k.m("MULTIPLY", k.step(0.5, 0.72, k.noise(k.v("ADD", bxy, (5, 5, 0)), 0.037)), level)
-    rough = k.m("MAXIMUM", k.m("SUBTRACT", k.m("MULTIPLY", rough, inv), k.m("MULTIPLY", 0.25, damp)), 0.06)
-    lit = k.m("ADD", 0.45, k.m("MULTIPLY", 0.55, k.m("MULTIPLY", occl, inv)))
+    col = k.v("SCALE", col, scale=inv)
+    dist = k.new("ShaderNodeCameraData").outputs["View Distance"]
+    off = k.v("SCALE", off, scale=k.m("MULTIPLY", k.m("MULTIPLY", inv, u["normal_strength"]), k.m("SUBTRACT", 1.0, k.step(40.0, 120.0, dist))))
+    spot = k.step(0.71, 0.78, k.m("ADD", k.m("MULTIPLY", 0.8, k.noise(bxy, 0.48)), k.m("MULTIPLY", 0.2, k.noise(bxy, 2.1))))
+    spot = k.m("MULTIPLY", k.m("MULTIPLY", spot, 0.4), k.m("MULTIPLY", k.m("SUBTRACT", 1.0, bare), k.m("SUBTRACT", 1.0, k.attr("islands")["Fac"])))
+    col = k.mix(spot, col, srgb_linear(u["soil_color"]))
+    damp = k.m("MULTIPLY", k.m("MULTIPLY", k.step(0.5, 0.72, k.noise(k.v("ADD", bxy, (5, 5, 0)), 0.037)), level), bare)
     tone = k.attr("tone")["Color"]
-    col = k.v("SCALE", k.v("MULTIPLY", k.v("SCALE", col, scale=inv), tone),
-              scale=k.m("MULTIPLY", k.m("MULTIPLY", 1.5, lit), k.m("SUBTRACT", 1.0, k.m("MULTIPLY", 0.3, damp))))
-    fog_and_out(k, principled(k, col, rough, k.v("NORMALIZE", k.v("ADD", nrm, k.v("SCALE", off, scale=inv)))))
+    col = k.v("SCALE", k.v("MULTIPLY", col, tone), scale=k.m("MULTIPLY", 1.5, k.m("SUBTRACT", 1.0, k.m("MULTIPLY", 0.2, damp))))
+    fog_and_out(k, painted(k, col, k.v("NORMALIZE", k.v("ADD", nrm, off)), k.lerp(0.5, 1.0, k.m("MULTIPLY", occl, inv))))
     return m
 
 
@@ -290,6 +382,12 @@ def add_terrain():
     b = raw("splat_b", np.uint8).reshape(-1, 4) / 255.0
     colour_attr(ob, "splat_b", b)
     colour_attr(ob, "tone", raw("colors").reshape(-1, 4))
+    side = np.arange(N) - HALF
+    spots = np.stack(np.meshgrid(side, side), -1).astype(float).reshape(-1, 2)
+    a = raw("splat_a", np.uint8).reshape(-1, 4) / 255.0
+    one = np.ones((len(spots), 1))
+    colour_attr(ob, "meadow", np.concatenate([meadow_color(spots, a[:, 1], a[:, 2]), one], 1))
+    colour_attr(ob, "islands", np.repeat(meadow_islands(spots)[:, None], 4, 1))
     ob.data.materials.append(terrain_material())
     water = raw("water").reshape(N, N)
     ok = water > -900
@@ -319,12 +417,12 @@ def plain_prop_material(src):
     strength = bsdf.inputs["Emission Strength"].default_value
     emit = [c * strength for c in bsdf.inputs["Emission Color"].default_value[:3]] if strength > 0 else None
     col = k.v("MULTIPLY", k.attr("Color")["Color"], base)
-    fog_and_out(k, principled(k, col, 0.95, emit=emit))
+    fog_and_out(k, painted(k, col, emit=emit or (0, 0, 0)))
     return m
 
 
 def relic_looks():
-    """RelicMaterials.LOOKS: {material: (set, tint, metallic, moss, glow)}."""
+    """RelicMaterials.LOOKS: {material: (set, tint, metallic, moss, glow, detail)}."""
     text = open(os.path.join(ROOT, "src/client/relic_materials.gd")).read()
     out = {}
     for name, layer, tint, rest in re.findall(r'"(\w+)": \["(\w+)", Color\(([^)]+)\), ([^\]]+)\]', text):
@@ -335,8 +433,7 @@ def relic_looks():
 
 def relic_material(name, look, glow):
     """relic.gdshader."""
-    layer, tint, metal, moss, shine = look
-    u = uniforms("src/client/relic.gdshader")
+    layer, tint, metal, moss, shine, detail = look
     m, k = material("r_" + name)
     geo = k.new("ShaderNodeNewGeometry").outputs
     s = texture_set(layer)
@@ -356,27 +453,23 @@ def relic_material(name, look, glow):
         off = k.v("ADD", off, k.v("SCALE", k.v("ADD", k.v("SCALE", ax, scale=nn[0]), k.v("SCALE", ay, scale=nn[1])), scale=w))
         o = k.xyz(k.image(s["orm"], uv, False)[0])
         ao, rough = k.m("ADD", ao, k.m("MULTIPLY", o[0], w)), k.m("ADD", rough, k.m("MULTIPLY", o[1], w))
-    img = bpy.data.images.load(s["albedo"], check_existing=True)
-    px = np.empty(len(img.pixels), np.float32)
-    img.pixels.foreach_get(px)
-    mean = float(srgb_linear(px.reshape(-1, 4)[::37, :3]).mean())
+    base = mean_colour(s["albedo"])
+    mean = float(base.mean())
     big = k.v("SCALE", k.join(k.m("ADD", p[0], p[1]), p[2]), scale=0.19)
     broad = k.v("DOT_PRODUCT", k.image(s["albedo"], big, True)[0], (0.333, 0.333, 0.333))
     stain = k.m("MINIMUM", k.m("MAXIMUM", k.m("DIVIDE", broad, mean), 0.45), 1.6)
-    tone = k.m("MULTIPLY", 1.35, k.lerp(0.55, 1.0, stain))
-    col = k.v("MULTIPLY", k.v("MULTIPLY", k.v("SCALE", col, scale=tone), tint), k.attr("Color")["Color"])
-    n2 = k.v("NORMALIZE", k.v("ADD", nrm, off))
-    grain = k.m("ADD", k.m("MULTIPLY", 0.6, k.noise(pos, 0.8)), k.m("MULTIPLY", 0.4, k.noise(pos, 3.7)))
-    lie = k.m("MULTIPLY", k.m("MULTIPLY", k.step(0.45, 0.9, k.xyz(n2)[2]), k.step(0.3, 0.7, grain)), moss)
-    col = k.mix(lie, col, k.v("SCALE", srgb_linear(u["moss_color"]), scale=k.m("ADD", 0.6, k.m("MULTIPLY", 0.8, k.noise(pos, 9.0)))))
-    col = k.v("SCALE", col, scale=k.m("ADD", 0.45, k.m("MULTIPLY", 0.55, ao)))
-    rough = k.lerp(lie, rough, 0.95)
-    mt = k.m("MULTIPLY", k.m("MULTIPLY", metal, k.m("SUBTRACT", 1.0, lie)), k.m("SUBTRACT", 1.0, k.step(0.55, 0.85, rough)))
-    emit = None
+    col = calm(k, col, mean, base * tint * 1.35, detail)
+    col = k.v("MULTIPLY", k.v("SCALE", col, scale=k.lerp(0.4, 1.0, stain)), k.attr("Color")["Color"])
+    n2 = k.v("NORMALIZE", k.v("ADD", nrm, k.v("SCALE", off, scale=detail)))
+    ragged = k.m("SUBTRACT", k.m("ADD", k.m("MULTIPLY", 0.6, k.noise(pos, 0.7)), k.m("MULTIPLY", 0.4, k.noise(pos, 3.1))), 0.5)
+    lie = k.m("MULTIPLY", k.step(0.5, 0.62, k.m("ADD", n[2], k.m("MULTIPLY", 0.7, ragged))), min(moss * 1.4, 1.0))
+    top = meadow_color(np.zeros((1, 2)), np.array([0.5]), np.array([0.0]))[0]
+    col = k.mix(lie, col, top * 0.95)
+    emit = (0, 0, 0)
     if shine > 0:
         alive = k.step(0.66, 0.8, k.noise(pos, 0.15))
         emit = k.v("SCALE", glow * shine, scale=k.m("MULTIPLY", k.m("MULTIPLY", k.step(0.1, 0.7, light), alive), k.m("SUBTRACT", 1.0, lie)))
-    fog_and_out(k, principled(k, col, rough, n2, mt, 0.4, emit))
+    fog_and_out(k, painted(k, col, n2, k.lerp(0.6, 1.0, ao), emit))
     return m
 
 
@@ -466,17 +559,12 @@ def sample_map(img, xz):
 def grass_layer(n, g, basis, eye, mat):
     """grass.gdshader over one group of patches."""
     u = uniforms("src/client/grass.gdshader")
-    kind = {k: srgb_linear(u[k]) for k in ("root_color", "green_color", "moss_color", "dry_color")}
     v = raw("g%d_v" % n).reshape(-1, 3)
     tone = raw("g%d_c" % n).reshape(-1, 4)
     uv, uv2 = raw("g%d_uv" % n).reshape(-1, 2), raw("g%d_uv2" % n).reshape(-1, 2)
     idx = raw("g%d_i" % n, np.int32).reshape(-1, 3)
     density = raw("density").reshape(N, N)
     splat = raw("splat_a", np.uint8).reshape(N, N, 4) / 255.0
-
-    def ss(a, b, x):
-        t = np.clip((x - a) / (b - a), 0, 1)
-        return t * t * (3 - 2 * t)
 
     # work per blade (first vertex of each), then spread over its vertices
     starts = np.concatenate([[0], np.nonzero(np.any(np.diff(uv, axis=0) != 0, axis=1))[0] + 1])
@@ -486,29 +574,33 @@ def grass_layer(n, g, basis, eye, mat):
     root = np.stack([uv[starts, 0], np.zeros(len(starts)), uv[starts, 1]], -1)
     at = np.einsum("nij,vj->nvi", basis[:, :, :3], root) + basis[:, None, :, 3]
     xz = at[..., [0, 2]]
-    dn, ground_ = sample_map(density, xz), sample_map(splat, xz)
+    dn, ground_ = sample_map(density, xz) * meadow_islands(xz), sample_map(splat, xz)
     rank, r, ph = uv2[starts, 0], tone[starts, 0], tone[starts, 1]
     grows = ss(0, 0.12, dn - rank * 0.9)
     lo, hi = g["params"]["fade_start"], g["params"]["fade_end"]
     mine = lo + (hi - 3.0 - lo) * np.mod(rank * 7.31 + ph, 1.0)
     near = 1 - ss(0, 3.0, np.linalg.norm(at - np.array(eye), axis=-1) - mine)
-    tall = (0.4 + 0.85 * lattice(xz * 0.09)) * (0.65 + 0.55 * lattice(xz * 0.55 + 31.0)) * (0.55 + 0.45 * dn)
-    size = grows * near * tall
-    dry = np.clip(ground_[..., 2] * 1.1 + 0.55 * ss(0.45, 0.75, lattice(xz * 0.06 + 71.0)) + 0.5 * (r - 0.6), 0, 1)[..., None]
-    tip = kind["green_color"] + (kind["moss_color"] - kind["green_color"]) * ground_[..., 1:2]
-    tip = (tip + (kind["dry_color"] - tip) * dry) * (0.65 + 0.6 * r)[None, :, None]
+    size = grows * near * meadow_height(xz, dn)
+    tip = meadow_color(xz, ground_[..., 1], ground_[..., 2])
     keep = size > 0.05
     alive = keep[:, blade]
     local = root[blade] + (v - root[blade]) * size[:, blade][..., None]
     t = uv2[:, 1]
+    swirl = (lattice(xz * 0.45 + 7.0) * 12.566)[:, blade]
+    local[..., 0] += np.cos(swirl) * 0.12 * t * t * size[:, blade]
+    local[..., 2] += np.sin(swirl) * 0.12 * t * t * size[:, blade]
     local[..., 0] += 0.8 * 0.5 * 0.16 * t * t * size[:, blade]
     world = np.einsum("nij,nvj->nvi", basis[:, :, :3], local) + basis[:, None, :, 3]
-    col = kind["root_color"] + (tip[:, blade] - kind["root_color"]) * ss(0, 0.85, t)[None, :, None]
+    col = tip[:, blade] * (u["root_light"] + (u["tip_light"] - u["root_light"] + 0.25 * (r[blade] - 0.5)) * t)[None, :, None]
+    # Lit as the ground: the patch is sheared along the slope.
+    n_ = np.cross(basis[:, :, 2], basis[:, :, 0])
+    n_ = np.broadcast_to((n_ / np.linalg.norm(n_, axis=1, keepdims=True))[:, None], world.shape)
     number = np.cumsum(alive.ravel()) - 1
     tris = (idx[None] + np.arange(len(basis))[:, None, None] * len(v))[alive[:, idx[:, 0]]]
-    world, col = world[alive], col[alive]
+    world, col, n_ = world[alive], col[alive], n_[alive]
     ob = mesh_from("scatter_" + g["name"], np.stack([world[:, 0], -world[:, 2], world[:, 1]], -1), number[tris])
     colour_attr(ob, "Col", np.concatenate([col, np.ones((len(col), 1))], 1))
+    colour_attr(ob, "Facing", np.concatenate([np.stack([n_[:, 0], -n_[:, 2], n_[:, 1]], -1), np.ones((len(n_), 1))], 1))
     ob.data.materials.append(mat)
     ob.visible_shadow = False
     return len(tris)
@@ -516,9 +608,11 @@ def grass_layer(n, g, basis, eye, mat):
 
 def add_scatter(eye):
     m, k = material("grass")
-    fog_and_out(k, principled(k, k.attr("Col")["Color"], 1.0, (0.0, 0.0, 1.0), spec=0.0))
+    fog_and_out(k, painted(k, k.attr("Col")["Color"], k.join(0.0, 0.0, 1.0)))
+    blades, k = material("blades")
+    fog_and_out(k, painted(k, k.attr("Col")["Color"], k.v("NORMALIZE", k.attr("Facing")["Vector"])))
     solid, k = material("stone")
-    fog_and_out(k, principled(k, k.attr("Col")["Color"], 1.0, spec=0.0))
+    fog_and_out(k, painted(k, k.attr("Col")["Color"]))
     shown = 0
     for n, g in enumerate(META["groups"]):
         buf = raw("g%d_b" % n).reshape(-1, 16)
@@ -534,7 +628,7 @@ def add_scatter(eye):
         if not len(basis):
             continue
         if g["kind"].startswith("grass"):
-            shown += grass_layer(n, g, basis, eye, m)
+            shown += grass_layer(n, g, basis, eye, blades)
             continue
         start = g["params"].get("fade_start", end - 1.0)
         t = np.clip((dist - start) / max(end - start, 0.01), 0, 1)
@@ -630,16 +724,18 @@ def sky_image(to_sun, w=2048):
     cc = lerp(cc, u["sun_color"] * 0.9 * ones, (1 - ss(0, 0.7, sa)) * 0.35)
     col = lerp(col, cc, np.where(H > 0, cover * 0.72 * ss(0, 0.3, H), 0))
     col = lerp(col, u["horizon_color"] * ones, (1 - ss(0, 0.16, np.abs(H))) * 0.55)
+    # What the sky gives a surface facing up and one facing down.
+    energy = float(re.search(r"ambient_light_energy = ([\d.]+)", open(os.path.join(ROOT, "src/game/level.gd")).read()).group(1))
+    for side, face in (("up", H), ("down", -H)):
+        weight = np.maximum(face, 0) * np.cos(E)
+        AMBIENT[side] = energy * (col * weight[..., None]).sum((0, 1)) / weight.sum()
     img = bpy.data.images.new("sky", w, h, float_buffer=True)
     img.colorspace_settings.name = "Linear Rec.709"
     img.pixels.foreach_set(np.concatenate([col, np.ones((h, w, 1))], -1).astype(np.float32).ravel())
-    return img
+    img.pack()
 
 
 def add_light(scene):
-    pitch, yaw = math.radians(LV["SUN_PITCH"]), math.radians(LV["SUN_YAW"])
-    # Basis.from_euler(YXZ) * +Z: where the light comes from
-    to_sun = (math.sin(yaw) * math.cos(pitch), -math.sin(pitch), math.cos(yaw) * math.cos(pitch))
     from mathutils import Vector
     sun = bpy.data.lights.new("sun", "SUN")
     sun.color = srgb_linear(LV["SUN_COLOR"])
@@ -647,14 +743,15 @@ def add_light(scene):
     sun.angle = 0.01
     so = bpy.data.objects.new("sun", sun)
     so.rotation_mode = "QUATERNION"
-    so.rotation_quaternion = Vector((to_sun[0], -to_sun[2], to_sun[1])).to_track_quat("Z", "Y")
+    s = to_sun()
+    so.rotation_quaternion = Vector((s[0], -s[2], s[1])).to_track_quat("Z", "Y")
     scene.collection.objects.link(so)
     world = bpy.data.worlds.new("w")
     world.use_nodes = True
     k = Nodes(world.node_tree)
     world.node_tree.nodes.clear()
     env = k.new("ShaderNodeTexEnvironment")
-    env.image = sky_image(to_sun)
+    env.image = bpy.data.images["sky"]
     lit, seen = k.new("ShaderNodeBackground"), k.new("ShaderNodeBackground")
     k.put(lit.inputs[0], env.outputs[0])
     ambient = re.search(r"ambient_light_energy = ([\d.]+)", open(os.path.join(ROOT, "src/game/level.gd")).read())
@@ -700,6 +797,7 @@ def main():
     scene.view_settings.view_transform = "AgX"
     w, h = map(int, opts.get("--size", "1280x720").split("x"))
     scene.render.resolution_x, scene.render.resolution_y = w, h
+    sky_image(to_sun())
     add_terrain()
     add_props()
     add_light(scene)

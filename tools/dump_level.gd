@@ -90,6 +90,7 @@ func _scatter(level: Level, at: Vector3, radius: float, meta: Dictionary) -> voi
 		else:
 			index = arrays[Mesh.ARRAY_INDEX]
 		_bytes("g%d_v" % k, verts.to_byte_array())
+		_bytes("g%d_n" % k, (arrays[Mesh.ARRAY_NORMAL] as PackedVector3Array).to_byte_array())
 		_bytes("g%d_i" % k, index.to_byte_array())
 		_bytes("g%d_c" % k, (arrays[Mesh.ARRAY_COLOR] as PackedColorArray).to_byte_array())
 		if arrays[Mesh.ARRAY_TEX_UV] != null and not arrays[Mesh.ARRAY_TEX_UV].is_empty():

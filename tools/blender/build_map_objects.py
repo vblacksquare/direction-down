@@ -5,41 +5,42 @@ and conventions of build_models.py.
         --python tools/blender/build_map_objects.py -- --out mods/core/models
 """
 
+import math
 import os
 import sys
 
 sys.path.append(os.path.dirname(os.path.abspath(__file__)))
 import build_models as bm  # noqa: E402
 
-SEGMENTS = 10
-
-
 def barrel():
-    """A bulging barrel with steel hoops; the glowing band takes the currency colour in the game."""
+    """A sealed eight-sided canister: heavy pale foot and shoulders round a waisted body, light in four deep
+    slots. The light takes the currency colour in the game."""
     m = bm.Model("barrel")
-    m.cone(0.33, 0.43, 0.48, (0, 0, 0.24), segments=SEGMENTS)  # lower half
-    m.cone(0.43, 0.33, 0.48, (0, 0, 0.72), segments=SEGMENTS)  # upper half
-    m.cone(0.28, 0.28, 0.03, (0, 0, 0.975), mat="belt", segments=SEGMENTS)  # lid inside the rim
-    for z, r in ((0.09, 0.365), (0.87, 0.365)):
-        m.cone(r, r, 0.07, (0, 0, z), mat="steel", segments=SEGMENTS)
-    m.cone(0.445, 0.445, 0.06, (0, 0, 0.48), mat=bm.NEON, segments=SEGMENTS)
+    m.lathe([(0.4, 0.0), (0.45, 0.05), (0.45, 0.17), (0.37, 0.24)], mat="plate")
+    m.lathe([(0.36, 0.2), (0.39, 0.52), (0.36, 0.84)])
+    m.lathe([(0.37, 0.8), (0.46, 0.87), (0.46, 0.97), (0.32, 1.1), (0.24, 1.1)], mat="plate")
+    m.lathe([(0.19, 1.08), (0.19, 1.15), (0.14, 1.18)], mat="iron")
+    for k in range(4):
+        turn = k * 90
+        c, s = math.cos(math.radians(turn)), math.sin(math.radians(turn))
+        for depth, size, mat in ((0.335, (0.09, 0.2, 0.5), "iron"), (0.362, (0.05, 0.075, 0.36), bm.NEON)):
+            m.box(size, (depth * c, depth * s, 0.52), rot=(0, 0, turn), mat=mat)
     return m
 
 
 def crate():
-    """A square crate with a frame and a glowing mark on every side."""
+    """A squat supply case, wider at the foot, with pale corner guards, a strapped lid and one line of light
+    under the lid."""
     m = bm.Model("crate")
-    m.box((0.82, 0.82, 0.78), (0, 0, 0.41))
-    for x in (-0.4, 0.4):
-        for y in (-0.4, 0.4):
-            m.box((0.11, 0.11, 0.84), (x, y, 0.42), mat="belt")  # corner posts
-    for z in (0.05, 0.8):
-        for s in (-0.41, 0.41):
-            m.box((0.86, 0.08, 0.09), (0, s, z), mat="belt")
-            m.box((0.08, 0.86, 0.09), (s, 0, z), mat="belt")
-    for s in (-0.42, 0.42):
-        m.box((0.2, 0.02, 0.2), (0, s, 0.43), rot=(0, 45, 0), mat=bm.NEON)
-        m.box((0.02, 0.2, 0.2), (s, 0, 0.43), rot=(45, 0, 0), mat=bm.NEON)
+    m.block([(0.9, 0.9, 0.06), (0.8, 0.8, 0.68)], 0.06)
+    m.block([(0.98, 0.98, 0.0), (0.98, 0.98, 0.11), (0.88, 0.88, 0.17)], 0.1, mat="plate")
+    for x in (-1, 1):
+        for y in (-1, 1):  # guards leaning in with the walls
+            m.limb((x * 0.4, y * 0.4, 0.1), (x * 0.355, y * 0.355, 0.7), 0.115, 0.1, mat="plate", segments=8)
+    m.block([(0.77, 0.77, 0.66), (0.77, 0.77, 0.73)], 0.06, mat=bm.NEON)
+    m.block([(0.86, 0.86, 0.72), (0.92, 0.92, 0.76), (0.92, 0.92, 0.84), (0.7, 0.7, 0.94)], 0.1)
+    for x in (-0.2, 0.2):  # straps over the lid and down the front
+        m.bar([(0.49, 0.7), (0.49, 0.85), (0.37, 0.97), (-0.37, 0.97), (-0.49, 0.85), (-0.49, 0.7)], x - 0.06, x + 0.06, mat="iron")
     return m
 
 

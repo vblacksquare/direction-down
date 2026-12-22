@@ -5,14 +5,15 @@ class_name Graphics
 
 ## The settings a preset sets. "high" is the look the game always had, and the default.
 const PRESET_KEYS: Array[String] = ["grass_density", "scatter_density", "detail_distance", "far_scenery",
-	"shadows", "ssao", "volumetric_fog", "bloom", "render_scale", "outlines", "particle_amount"]
+	"shadows", "ssao", "volumetric_fog", "bloom", "render_scale", "antialiasing",
+	"outlines", "particle_amount"]
 const PRESET_ORDER: Array[String] = ["low", "medium", "high"]
 const PRESETS := {
 	"low": {"grass_density": 0.3, "scatter_density": 0.35, "detail_distance": 0.5, "far_scenery": false,
-		"shadows": 0, "ssao": false, "volumetric_fog": false, "bloom": false, "render_scale": 0.7,
+		"shadows": 0, "ssao": false, "volumetric_fog": false, "bloom": false, "render_scale": 0.7, "antialiasing": 0,
 		"outlines": false, "particle_amount": 0.35},
 	"medium": {"grass_density": 0.6, "scatter_density": 0.7, "detail_distance": 0.75, "far_scenery": true,
-		"shadows": 1, "ssao": false, "volumetric_fog": false, "bloom": true, "render_scale": 0.85,
+		"shadows": 1, "ssao": false, "volumetric_fog": false, "bloom": true, "render_scale": 0.85, "antialiasing": 1,
 		"outlines": true, "particle_amount": 0.7},
 	"high": {},  # the defaults of Settings.SCHEMA
 }
@@ -20,6 +21,8 @@ const CUSTOM := "custom"
 ## Values of the "shadows" setting.
 const SHADOWS_OFF := 0
 const SHADOWS_LOW := 1
+## What the values of the "antialiasing" setting mean. Thin blades of grass crawl without it.
+const MSAA: Array[Viewport.MSAA] = [Viewport.MSAA_DISABLED, Viewport.MSAA_2X, Viewport.MSAA_4X]
 ## Values of the "renderer" setting, as Godot names the rendering methods. The Compatibility (OpenGL)
 ## renderer is not offered: the game's shaders have never been compiled by it.
 const RENDERERS: Array[String] = ["forward_plus", "mobile"]
@@ -64,11 +67,12 @@ static func particles(count: int) -> int:
 	return maxi(1, roundi(count * float(Settings.values.particle_amount)))
 
 
-## Render scale and the size of the sun's shadow map: what belongs to the window, not to a scene.
+## Render scale, antialiasing and the size of the sun's shadow map: what belongs to the window, not to a scene.
 static func apply_global() -> void:
 	var tree := Engine.get_main_loop() as SceneTree
 	if tree and tree.root:
 		tree.root.scaling_3d_scale = float(Settings.values.render_scale)
+		tree.root.msaa_3d = MSAA[int(Settings.values.antialiasing)]
 	var size: int = ProjectSettings.get_setting("rendering/lights_and_shadows/directional_shadow/size", 4096)
 	if int(Settings.values.shadows) == SHADOWS_LOW:
 		size /= 2

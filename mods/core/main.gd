@@ -323,7 +323,7 @@ func _register_map_objects() -> void:
 	api.map_object({"id": "barrel", "count": 30, "gold": 6.0, "breakable": true, "hit_radius": 0.55,
 		"remove_on_use": true, "model": "models/barrel.glb", "color": Color(0.3, 0.17, 0.12), "sound": "barrel_break"})
 	api.map_object({"id": "crate", "count": 24, "gold": 9.0, "remove_on_use": true, "model": "models/crate.glb",
-		"color": Color(0.24, 0.2, 0.13), "sound": "crate_break"})
+		"color": Color(0.17, 0.2, 0.19), "sound": "crate_break"})
 
 
 func _with(base: Dictionary, extra: Dictionary) -> Dictionary:

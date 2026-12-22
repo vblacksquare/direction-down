@@ -316,7 +316,7 @@ def add_solid(m, faces, mat, rng, tint=1.0, col=(1.0, 1.0, 1.0), bottom=True):
             low = max(p[1] for p in poly)
             if low - min(p[1] for p in poly) < 1e-6 and shade == 0.8:
                 continue
-        t = tint * shade * (1.0 + 0.07 * rng.uniform(-1, 1))
+        t = tint * shade * (1.0 + 0.025 * rng.uniform(-1, 1))
         ids = [m.vert(p, col) for p in poly]
         for k in range(1, len(ids) - 1):
             m.tri(ids[0], ids[k], ids[k + 1], mat, t)
@@ -328,26 +328,14 @@ def cut_rect(x0, x1, z0, z1, c, y):
             (x0, y, z1 - c), (x0, y, z0 + c)]
 
 
-COURSE = 1.75  # height of a course of blocks, metres; the joints lie at the same heights in neighbouring blocks
+# The three tones of whatever the ancients built: a dark body, calm surfaces, pale edges that draw the outline.
+TONE_DARK, TONE_MID, TONE_EDGE = 0.62, 0.84, 1.2
 
 
-def courses(y0, y1, step):
-    """Cuts y0..y1 at the joints of the masonry (uneven, but the same everywhere); no sliver at the ends."""
-    cuts = [y0]
-    k = math.floor(y0 / step)
-    while True:
-        k += 1
-        y = (k + (0.22 if k % 2 else -0.12)) * step
-        if y > y1 - 0.4 * step:
-            break
-        if y > y0 + 0.4 * step:
-            cuts.append(y)
-    return cuts + [y1]
-
-
-def box_part(m, box, mat, bevel=0.0, rng=None, base_tint=1.0):
-    """The solid mesh of a collision box: courses of old blocks with cut corners, open joints and broken edges.
-    Everything stays inside the box and the top is reached. Thin things (seams) stay plain."""
+def box_part(m, box, mat, bevel=0.0, rng=None, base_tint=1.0, worn=False):
+    """The solid mesh of a collision box: one heavy mass. A low one is a slab with a broad bevel; a taller one
+    stands on a wide foot, narrows into a dark shaft and carries a thick pale cap. A `worn` one has lost its cap and
+    is broken off at a slant. Everything stays inside the box and the top is reached. Thin things stay plain."""
     cx, cy, cz, sx, sy, sz = box
     x0, x1, y0, y1, z0, z1 = cx - sx / 2, cx + sx / 2, cy - sy / 2, cy + sy / 2, cz - sz / 2, cz + sz / 2
     spend(rng, 9 if min(bevel, sx, sz, sy) > 0 else 5)
@@ -356,23 +344,31 @@ def box_part(m, box, mat, bevel=0.0, rng=None, base_tint=1.0):
     if mat == "native_glow" or min(side, sy) < 0.14:
         add_solid(m, prism([[(x0, y, z0), (x1, y, z0), (x1, y, z1), (x0, y, z1)] for y in (y0, y1)]), mat, own, base_tint)
         return
-    cuts = courses(y0, y1, max(COURSE, sy / 9.0))
-    for i, (a, b) in enumerate(zip(cuts[:-1], cuts[1:])):
-        last = i == len(cuts) - 2
-        inset = 0.0 if last else own.uniform(0.0, 0.035) * min(side, 2.0)
-        c = min(0.07 * side, 0.14) * own.uniform(0.7, 1.4)
-        j = min(0.03 * side, 0.05, (b - a) * 0.2)
-        jt = max(min(bevel, side * 0.2, (b - a) * 0.4), j)
+    cut = min(0.12 * side, 0.4)
 
-        def ring(y, extra):
-            e = inset + extra
-            return cut_rect(x0 + e, x1 - e, z0 + e, z1 - e, c, y)
+    def ring(y, e, fall=(0.0, 0.0)):
+        pts = cut_rect(x0 + e, x1 - e, z0 + e, z1 - e, cut, y)
+        if fall == (0.0, 0.0):
+            return pts
+        drop = [fall[0] * (px - x0) / sx + fall[1] * (pz - z0) / sz for px, _, pz in pts]
+        return [(px, y - d + min(drop), pz) for (px, _, pz), d in zip(pts, drop)]
 
-        faces = prism([ring(a, j), ring(a + j, 0.0), ring(b - jt, 0.0), ring(b, jt)], 1.08)
-        worn = own.uniform() < 0.55
-        if worn:
-            faces = chip(faces, own, min(0.24 * side, 0.32, (b - a) * 0.45), int(own.randint(1, 4)), 0.7 if last else 0.0)
-        add_solid(m, faces, mat, own, base_tint * own.uniform(0.9, 1.1), bottom=False)
+    tint = base_tint * own.uniform(0.95, 1.05)
+    b = min(0.12, 0.25 * sy, 0.16 * side)
+    if sy < 0.9 or side < 0.35:
+        loft(m, [ring(y0, 0.0), ring(y1 - b, 0.0), ring(y1, b)], mat, own, tint, tones=(TONE_MID, TONE_EDGE), top=TONE_MID)
+        return
+    e = min(0.08 * side, 0.2)
+    foot = min(max(0.12 * sy, 0.22), 0.8)
+    rings, tones = [ring(y0, 0.0), ring(y0 + foot, 0.0), ring(y0 + foot + e, e)], [TONE_MID, TONE_EDGE]
+    if worn:
+        most = min(0.3 * (sy - foot - e), 0.7)
+        fall = [most * own.uniform(0.2, 0.5) * (1 if own.uniform() < 0.5 else -1) for _ in range(2)]
+        loft(m, rings + [ring(y1, e * 1.3, tuple(fall))], mat, own, tint, tones=tones + [TONE_DARK], top=TONE_EDGE)
+        return
+    cap = min(max(0.1 * sy, 0.2), 0.5)
+    rings += [ring(y1 - cap - e, e * 1.4), ring(y1 - cap, 0.0), ring(y1 - b, 0.0), ring(y1, b)]
+    loft(m, rings, mat, own, tint, tones=tones + [TONE_DARK, TONE_DARK, TONE_EDGE, TONE_EDGE], top=TONE_MID)
 
 
 def rock_part(m, box, seed, mat="rock", layered=True):
@@ -461,18 +457,19 @@ SQ2 = math.sqrt(2.0)
 SIDE_NORMALS = ((1, 0), (0, 1), (-1, 0), (0, -1))
 
 
-def loft(m, rings, mat, rng, tint=1.0, cap=True, bottom=False, col=(1.0, 1.0, 1.0)):
+def loft(m, rings, mat, rng, tint=1.0, cap=True, bottom=False, col=(1.0, 1.0, 1.0), tones=None, top=1.05):
     """A skin over rings of corners in the order of growing angle (x towards z); the outline may have notches.
-    The caps fan out from the middle of the ring."""
+    The caps fan out from the middle of the ring. `tones` shades every storey between two rings, `top` the upper cap."""
     ids = [[m.vert(p, col) for p in ring] for ring in rings]
     n = len(rings[0])
-    for low, high in zip(ids[:-1], ids[1:]):
+    for i, (low, high) in enumerate(zip(ids[:-1], ids[1:])):
+        tone = tint * (tones[i] if tones else 1.0)
         for k in range(n):
             k2 = (k + 1) % n
-            t = tint * (1.0 + 0.08 * rng.uniform(-1, 1))
+            t = tone * (1.0 + 0.025 * rng.uniform(-1, 1))
             m.tri(low[k], high[k], high[k2], mat, t)
             m.tri(low[k], high[k2], low[k2], mat, t)
-    for want, ring, idx, shade in ((cap, rings[-1], ids[-1], 1.12), (bottom, rings[0], ids[0], 0.75)):
+    for want, ring, idx, shade in ((cap, rings[-1], ids[-1], top), (bottom, rings[0], ids[0], 0.6)):
         if want:
             c = m.vert([sum(p[a] for p in ring) / n for a in range(3)], col)
             for k in range(n):
@@ -498,9 +495,9 @@ def outline(sides, rot):
 
 def frustum(m, cx, cz, y0, y1, r0, r1, sides, mat, rot=0.0, col0=(1.0, 1.0, 1.0), col1=(1.0, 1.0, 1.0), tint=1.0,
             rng=None, bottom=False):
-    """A `sides`-gon shaft from the circumradius r0 (at y0) to r1 (at y1), built of drums with open joints, never
-    outside that taper. r1 = 0 does not make a point: the tip is broken off. Square shafts: sides=4, rot=pi/4,
-    radius = half width * sqrt(2)."""
+    """A `sides`-gon shaft from the circumradius r0 (at y0) to r1 (at y1), with a pale lip at the foot and at the top,
+    never outside that taper. r1 = 0 does not make a point: the tip is broken off. Square shafts: sides=4,
+    rot=pi/4, radius = half width * sqrt(2)."""
     spend(rng, sides)
     own = look_rng(cx, cz, y0, y1, r0, r1)
     shape = outline(sides, rot)
@@ -508,24 +505,27 @@ def frustum(m, cx, cz, y0, y1, r0, r1, sides, mat, rot=0.0, col0=(1.0, 1.0, 1.0)
     broken = r1 < 0.12 * r0
     if broken:
         r1 = 0.2 * r0
+
+    def ring(y, k=1.0, fall=0.0):
+        r = (r0 + (r1 - r0) * (y - y0) / height) * k
+        return [(cx + r * u, y - fall * (0.5 + 0.5 * u), cz + r * v) for u, v in shape]
+
     if mat == "native_glow":
-        loft(m, [[(cx + r * u, y, cz + r * v) for u, v in shape] for y, r in ((y0, r0), (y1, r1))], mat, own, tint, bottom=True)
+        loft(m, [ring(y0), ring(y1)], mat, own, tint, bottom=True)
         return
-    step = min(max(big * 1.5, height / 9.0), height)
-    count = max(1, int(round(height / step)))
-    cuts = [y0] + [y0 + height * (i + own.uniform(-0.2, 0.2)) / count for i in range(1, count)] + [y1]
-    for i, (a, b) in enumerate(zip(cuts[:-1], cuts[1:])):
-        k = 1.0 - (own.uniform(0.0, 0.07) if 0 < i < count - 1 else 0.0)
-        j = min(0.05 * big, (b - a) * 0.12)
-
-        def ring(y, inset, fall=0.0):
-            r = (r0 + (r1 - r0) * (y - y0) / height) * k - inset
-            lean = own.uniform(0, 2 * math.pi) if fall else 0.0
-            return [(cx + r * u, y - fall * (0.5 + 0.5 * math.cos(math.atan2(v, u) - lean)), cz + r * v) for u, v in shape]
-
-        end = ring(b, j, min((b - a) * 0.6, big * 1.2)) if broken and i == count - 1 else ring(b, j)
-        neck = b - j if not (broken and i == count - 1) else a + (b - a) * 0.35
-        loft(m, [ring(a, j), ring(a + j, 0.0), ring(neck, 0.0), end], mat, own, tint * own.uniform(0.9, 1.1), bottom=bottom or i > 0, col=col0)
+    lip = min(0.14 * height, 0.3 * big)
+    if height < 0.9 * big:  # a collar: one thick disc with bevelled edges
+        loft(m, [ring(y0, 0.93), ring(y0 + lip, 1.0), ring(y1 - lip, 1.0), ring(y1, 0.93)], mat, own, tint, bottom=bottom,
+             col=col0, tones=(TONE_DARK, TONE_MID, TONE_EDGE))
+        return
+    rings, tones = [ring(y0), ring(y0 + lip), ring(y0 + lip * 1.4, 0.92)], [TONE_MID, TONE_EDGE]
+    if broken:
+        rings.append(ring(y1, 1.0, min(height * 0.4, big)))
+        tones.append(TONE_DARK)
+    else:
+        rings += [ring(y1 - lip * 1.4, 0.92), ring(y1 - lip), ring(y1)]
+        tones += [TONE_DARK, TONE_DARK, TONE_EDGE]
+    loft(m, rings, mat, own, tint, bottom=bottom, col=col0, tones=tones)
 
 
 def sq_frustum(m, cx, cz, y0, y1, h0, h1, mat, **kw):
@@ -558,40 +558,51 @@ def plate(m, cx, cz, ang, r0, r1, w0, w1, y0, y1, mat, rng, lean=0.0, slope=None
 
 
 def shards(m, cx, cz, y0, y1, half0, half1, seed, count=4, glow=True, rot=0.0, mat="native_stone", gaps=0.1):
-    """What is left of a tower of the ancients: `count` tall slabs round a machine core, each broken off at its own
-    height, with blocks missing and light deep in the slits. half0 / half1: the half width at the foot and at
-    the very top."""
+    """A tower of the ancients: `count` great slabs standing round a dark core, each a single mass that swells a little
+    and leans inwards, bound by pale collars and broken off at its own height, with light deep in the slits. half0 /
+    half1: the half width at the foot and at the very top."""
     rng = np.random.RandomState(seed)
     total = y1 - y0
     core = 0.5
-    frustum(m, cx, cz, y0, y0 + total * 0.86, half0 * core, max(half1 * core * 0.8, half0 * core * 0.3), 8, "native_metal",
-            rot=rot + math.pi / 8, tint=0.8)
-    tallest = int(rng.randint(count))
+    frustum(m, cx, cz, y0, y0 + total * 0.8, half0 * core, max(half1 * core * 0.8, half0 * core * 0.3), 8, "native_metal",
+            rot=rot + math.pi / 8, tint=0.7)
+    wide = 2.0 * math.tan(math.pi / max(count, 3)) * 0.8 if count > 2 else 1.5
+    parts = [1.0, 0.8, 0.9, 0.66, 0.74][:count]
+    turn = int(rng.randint(count))
+
+    def half(t):
+        return (half0 + (half1 - half0) * t) * (1.0 + 0.09 * math.sin(math.pi * min(t * 1.3, 1.0)))
+
     for k in range(count):
         ang = rot + 2 * math.pi * k / count
-        part = 1.0 if k == tallest else rng.uniform(0.52, 0.93)
-        top = y0 + total * part
-        step = max(half0 * 1.9, total / 9.0)
-        n = max(2, int(round((top - y0) / step)))
-        wide = 2.0 * math.tan(math.pi / max(count, 3)) * 0.78 if count > 2 else 1.5
-        off = rng.uniform(-0.04, 0.04)
-        for i in range(n):
-            a, b = y0 + (top - y0) * i / n, y0 + (top - y0) * (i + 1) / n
-            if 0 < i < n - 1 and rng.uniform() < gaps:
-                continue
-            ha, hb = (half0 + (half1 - half0) * (y - y0) / total for y in (a, b))
-            out = 1.0 + rng.uniform(-0.07, 0.04)
-            gap = min(0.035 * half0 + 0.02, (b - a) * 0.1)
-            last = i == n - 1
-            plate(m, cx, cz, ang + off * 0.3, ha * 0.42, ha * out, ha * wide, hb * wide, a, b - (0.0 if last else gap), mat, rng,
-                  lean=(hb - ha) * out, slope=(rng.uniform(-1.6, 0.2), rng.uniform(-1.1, 1.1)) if last else None,
-                  chips=int(rng.randint(1, 4)) if last else int(rng.uniform() < 0.6), tint=rng.uniform(0.88, 1.1))
-        if glow:  # a thin line down the slit beside the slab
-            side = ang + math.pi / count
-            lo = y0 + total * rng.uniform(0.03, 0.15)
-            hi = lo + total * rng.uniform(0.2, 0.5)
-            h = half0 + (half1 - half0) * (hi - y0) / total
-            plate(m, cx, cz, side, h * core * 0.7, max(h, half0 * 0.5) * core * 1.12, half0 * 0.05, half0 * 0.05, lo, hi, "native_glow", rng, chips=0)
+        dx, dz = math.cos(ang), math.sin(ang)
+        part = parts[(k + turn) % count] * (1.0 if parts[(k + turn) % count] == 1.0 else rng.uniform(0.92, 1.06))
+
+        def ring(t, grow=1.0, fall=(0.0, 0.0)):
+            h = half(t)
+            r0, r1, w = h * 0.4, h * grow, h * wide * 0.5 * (1.0 + (grow - 1.0) * 0.8)
+            c = 0.3 * w
+            spots = [(r0, -w * 0.8), (r1 - c, -w), (r1, -w + c), (r1, w - c), (r1 - c, w), (r0, w * 0.8)]
+            low = [fall[0] * (r - r0) / (r1 - r0) + fall[1] * (0.5 + 0.5 * v / w) for r, v in spots]
+            return [(cx + dx * r - dz * v, y0 + total * t - d, cz + dz * r + dx * v) for (r, v), d in zip(spots, low)]
+
+        size = half(part)
+        fall = (size * rng.uniform(0.5, 1.3), size * wide * rng.uniform(0.25, 0.7))
+        neck = max(part - (sum(fall) + 0.3 * size) / total, part * 0.6)
+        ts = [0.0, neck * 0.33, neck * 0.66, neck]
+        loft(m, [ring(t) for t in ts] + [ring(part, 1.0, fall)], mat, rng, rng.uniform(0.94, 1.06),
+             tones=(TONE_DARK, 0.7, 0.78, TONE_MID), top=TONE_EDGE)
+        thick = min(0.3 * half0 / total, 0.06)
+        for t in (0.0, 0.36, 0.7):  # the collars
+            if t + thick < neck:
+                loft(m, [ring(t, 1.04), ring(t + thick * 0.2, 1.1), ring(t + thick * 0.8, 1.1), ring(t + thick, 1.02)], mat, rng,
+                     tones=(TONE_DARK, 0.95, TONE_EDGE), bottom=True)
+        if glow and k % 2 == turn % 2:  # a line of light down the slit beside the slab
+            lo = y0 + total * rng.uniform(0.08, 0.14)
+            hi = lo + total * rng.uniform(0.2, 0.42)
+            h = half((hi - y0) / total)
+            plate(m, cx, cz, ang + math.pi / count, h * core * 0.7, h * core * 1.5, half0 * 0.1, half0 * 0.1, lo, hi,
+                  "native_glow", rng, chips=0)
 
 
 def cable(m, a, b, sag, radius, n=9, mat="native_metal"):
@@ -605,33 +616,52 @@ def cable(m, a, b, sag, radius, n=9, mat="native_metal"):
 
 
 def segmented(m, pts, radii, mat, seed, closed=False, missing=0.08, gap=0.05, core="native_metal"):
-    """An arch or a ring of heavy blocks threaded on a machine core; some of the blocks have fallen out."""
+    """An arch or a ring: one thick beam of stone with bevelled edges, bound by pale collars. A ring has lost one piece
+    of itself (`missing`, the share of its length), where the machine core shows."""
     rng = np.random.RandomState(seed)
-    sweep(m, pts, [r * 0.55 for r in radii], 6, core, closed=closed, tint=0.8)
     n = len(pts)
     last = n if closed else n - 1
+    path = [np.array(p, float) for p in pts]
+    gone = set()
+    if closed:
+        count = max(1, int(round(missing * n)))
+        start = int(rng.randint(n))
+        gone = {(start + i) % n for i in range(count)}
+        sweep(m, pts, [r * 0.45 for r in radii], 6, core, closed=True, tint=0.7)
+
+    def frame(i):
+        a = path[(i - 1) % n] if closed else path[max(i - 1, 0)]
+        b = path[(i + 1) % n] if closed else path[min(i + 1, n - 1)]
+        d = (b - a) / np.linalg.norm(b - a)
+        return d, np.cross(d, (0.0, 0.0, 1.0))
+
+    def ring(i, grow=1.0, shift=0.0):
+        d, side = frame(i)
+        r = radii[i] * grow
+        return [tuple(path[i] + d * shift + side * (u * r) + np.array((0.0, 0.0, v * r * 0.9)))
+                for u, v in ((0.6, 1.0), (1.0, 0.6), (1.0, -0.6), (0.6, -1.0), (-0.6, -1.0), (-1.0, -0.6), (-1.0, 0.6), (-0.6, 1.0))]
+
+    def skin(low, high, tone, ends=(False, False)):
+        a, b = [m.vert(p) for p in low], [m.vert(p) for p in high]
+        centre = np.mean(np.array(low + high), axis=0)
+        for k in range(8):
+            k2 = (k + 1) % 8
+            # the bevels between the four faces are the pale edges
+            m.quad(a[k], a[k2], b[k2], b[k], mat, tone * (1.35 if k % 2 == 0 else 1.0), centre)
+        for want, idx in zip(ends, (a, b)):
+            for k in range(1, 7) if want else ():
+                m.tri(idx[0], idx[k], idx[k + 1], mat, TONE_EDGE, centre)
+
     for i in range(last):
-        if rng.uniform() < missing:
+        if i in gone:
             continue
-        a, b = np.array(pts[i], float), np.array(pts[(i + 1) % n], float)
-        d = b - a
-        length = float(np.linalg.norm(d))
-        d = d / length
-        z = np.array([0.0, 0.0, 1.0])
-        side = np.cross(d, z)
-        ra, rb = radii[i], radii[(i + 1) % n]
-        grow = rng.uniform(0.9, 1.08) * (1.12 if i % 4 == 0 else 1.0)
-        rings = []
-        for t, r in ((gap, ra), (1.0 - gap, rb)):
-            c = a + (b - a) * t
-            r = r * grow
-            ring = []
-            for u, v in ((0.62, 1.0), (1.0, 0.62), (1.0, -0.62), (0.62, -1.0), (-0.62, -1.0), (-1.0, -0.62), (-1.0, 0.62), (-0.62, 1.0)):
-                stretch = length * 0.02 * u
-                ring.append(tuple(c + side * (u * r) + z * (v * r * 0.92) + d * stretch))
-            rings.append(ring)
-        faces = prism(rings, 0.8)
-        add_solid(m, chip(faces, rng, ra * 0.5, int(rng.randint(0, 3))), mat, rng, rng.uniform(0.88, 1.1))
+        j = (i + 1) % n
+        skin(ring(i), ring(j), 0.72, ((i - 1) % n in gone if closed else i == 0, j in gone if closed else i == last - 1))
+    for i in range(0, n, 5):
+        if i in gone or (i - 1) % n in gone:
+            continue
+        w = radii[i] * 0.4
+        skin(ring(i, 1.13, -w), ring(i, 1.13, w), 0.92, (True, True))
 
 
 def sweep(m, pts, radii, sides, mat, col_fn=None, rot=0.0, caps=(True, True), closed=False, tint=1.0, rng=None):
@@ -685,16 +715,22 @@ def sweep(m, pts, radii, sides, mat, col_fn=None, rot=0.0, caps=(True, True), cl
 
 
 def fin(m, cx, cz, ang, y0, y1, r_in, r_out, thick, mat, tint=1.0):
-    """A buttress: heavy steps against a shaft, from its foot at y0 (reaching from r_in out to r_out) up to y1.
-    `ang` is the direction in the x-z plane (radians)."""
+    """A buttress against a shaft: one mass with a heavy foot at y0 (reaching from r_in out to r_out) that sweeps up
+    to y1. `ang` is the direction in the x-z plane (radians)."""
     rng = look_rng(cx, cz, ang, y0, y1, r_out)
     height, reach = y1 - y0, r_out - r_in
-    inner = r_in - 0.15 * reach
-    for part, tall, wide in ((1.0, 0.34, 1.0), (0.66, 0.66, 0.82), (0.36, 1.0, 0.64)):
-        tall *= rng.uniform(0.92, 1.0)
-        plate(m, cx, cz, ang, inner, r_in + reach * part * rng.uniform(0.93, 1.0), thick * wide, thick * wide * 0.92, y0, y0 + height * tall,
-              mat, rng, lean=-0.06 * reach, slope=(-rng.uniform(0.7, 1.5), rng.uniform(-0.2, 0.2)), chips=1,
-              tint=tint * rng.uniform(0.9, 1.08))
+    dx, dz = math.cos(ang), math.sin(ang)
+    inner = r_in - 0.3 * reach
+
+    def ring(t, part, wide, fall=0.0):
+        r1, w = r_in + reach * part, thick * wide * 0.5
+        c = 0.35 * w
+        spots = [(inner, -w), (r1 - c, -w), (r1, -w + c), (r1, w - c), (r1 - c, w), (inner, w)]
+        return [(cx + dx * r - dz * v, y0 + height * t - fall * (r - inner) / (r1 - inner), cz + dz * r + dx * v) for r, v in spots]
+
+    foot = min(0.12, thick / height)
+    loft(m, [ring(0.0, 1.0, 1.0), ring(foot, 1.0, 1.0), ring(foot * 1.4, 0.86, 0.8), ring(0.5, 0.42, 0.72), ring(0.8, 0.24, 0.66),
+             ring(1.0, 0.18, 0.62, reach * 0.4)], mat, rng, tint, tones=(TONE_MID, TONE_EDGE, TONE_DARK, 0.7, TONE_MID), top=TONE_EDGE)
 
 
 def seam_sq(m, cx, cz, yb, yt, hb, ht, side, u, width, y0, y1, mat="native_glow", push=0.05):
@@ -806,15 +842,19 @@ class Props:
         self.half = (5.0, 5.0)  # half the footprint, set when the piece is built
 
     # -- boxes ---------------------------------------------------------------------------------------------
-    def solid_box(self, cx, cz, sx, sz, y0, y1, mat="native_stone", bevel=0.0, collide=True, tint=1.0):
+    def solid_box(self, cx, cz, sx, sz, y0, y1, mat="native_stone", bevel=0.0, collide=True, tint=1.0, worn=False):
         box = [round(v, 3) for v in (cx, (y0 + y1) / 2, cz, sx, y1 - y0, sz)]
         if collide:
             self.boxes.append(box)
-        box_part(self.solid, box, mat, bevel, self.rng, tint)
+        box_part(self.solid, box, mat, bevel, self.rng, tint, worn)
         return box
 
     def trim(self, cx, cz, sx, sz, y0, y1, mat="native_glow"):
-        """Decoration without collision, sticking out of a box by at most TRIM_REACH."""
+        """Decoration without collision, sticking out of a box by at most TRIM_REACH. Light is for slots only: a
+        glowing band round a whole block is left out (the caps draw the outline now)."""
+        if mat == "native_glow" and min(sx, sz) > 0.3 and y1 - y0 > 0.045:
+            spend(self.rng, 5)
+            return
         self.solid_box(cx, cz, sx, sz, y0, y1, mat, 0.0, collide=False)
 
     def pad(self, cx, cz, hx, hz, base=None):
@@ -957,7 +997,7 @@ def _monolith(self, cx, cz, a, b, height, mat="rock", solid_h=8.0, lean=(0.0, 0.
         rock_part(self.solid, box1, seed, mat, layered=False)
         rock_part(self.solid, box2, seed + 1, mat, layered=False)
         top = bottom + solid_h
-        rock_mass(self.aerial, cx, cz, top - 0.3, bottom + height, a * 0.5, b * 0.5, a * 0.1, b * 0.1, seed + 2, mat,
+        rock_mass(self.aerial, cx, cz, top - 0.3, bottom + height, a * 0.68, b * 0.68, a * 0.2, b * 0.2, seed + 2, mat,
                   lean)
 
     self.late.append(late)
@@ -1009,46 +1049,64 @@ def weather(m, ground, seed, moss=0.5):
 # Version 3: ancient alien engineering parts
 # ---------------------------------------------------------------------------------------------------------
 
-def rib_span(x, z, y0, y1):
-    """The height a rib still covers: most are whole, some have broken off at the top."""
-    rng = look_rng(x, z, y0, y1)
-    return (y0, y1) if y1 - y0 < 1.5 or rng.uniform() < 0.7 else (y0, y0 + (y1 - y0) * rng.uniform(0.35, 0.85))
-
-
 def ribbed_box(p, cx, cz, sx, sz, y0, y1, mat="native_stone", ribs=3, depth=0.24, rib_w=0.32, seams=True,
                collide=True):
-    """A collision box whose mesh is a recessed core with full-size ribs on its four faces (all inside the box),
-    with sparse thin glowing seams in the recesses of two opposite faces."""
+    """A collision box built as one great block: a plinth, a pale cornice, massive corner posts between them (and a
+    post every few metres on a long side) and dark recessed walls, one of them on either side with a slot of light."""
     box = [round(v, 3) for v in (cx, (y0 + y1) / 2, cz, sx, y1 - y0, sz)]
     if collide:
         p.boxes.append(box)
-    rng = p.rng
-    d = min(depth, sx * 0.2, sz * 0.2)
-    box_part(p.solid, [cx, (y0 + y1) / 2, cz, sx - 2 * d, y1 - y0, sz - 2 * d], mat, 0.0, rng, 0.9)
-    ribs = max(2, ribs)
+    # what the ribs and seams of the former look drew from the stream of the layout
+    spend(p.rng, 5 + 20 * max(2, ribs) + (20 if seams and y1 - y0 > 2.0 else 0))
+    m, own, height = p.solid, look_rng(*box), y1 - y0
+    d = min(depth * 1.3, sx * 0.14, sz * 0.14)
+    foot, cap = min(max(0.14 * height, 0.3), 1.1), min(max(0.1 * height, 0.28), 0.8)
+    b = min(0.14, cap * 0.4)
 
-    def positions(size):
-        lo, hi = -size / 2 + rib_w / 2, size / 2 - rib_w / 2
-        return [lo + (hi - lo) * i / (ribs - 1) for i in range(ribs)]
+    def ring(y, e):
+        return cut_rect(cx - sx / 2 + e, cx + sx / 2 - e, cz - sz / 2 + e, cz + sz / 2 - e, min(0.08 * min(sx, sz), 0.5), y)
 
-    for u in positions(sx):
+    loft(m, [ring(y0, 0.0), ring(y0 + foot, 0.0), ring(y0 + foot + d * 0.6, d), ring(y1 - cap - d, d), ring(y1 - cap, 0.0),
+             ring(y1 - b, 0.0), ring(y1, b)], mat, own, tones=(TONE_MID, TONE_EDGE, 0.5, 0.5, 1.0, TONE_EDGE), top=TONE_MID)
+    lo, hi = y0 + foot - 0.02, y1 - cap + 0.02
+    w = min(max(0.2 * min(sx, sz), 0.45), 1.7)
+
+    def post(x0, x1, z0, z1, lean_x, lean_z):
+        """`lean`: how far the outer faces draw back towards the top."""
+        def at(y, t):
+            ax, bx = x0 + max(-lean_x, 0.0) * t, x1 - max(lean_x, 0.0) * t
+            az, bz = z0 + max(-lean_z, 0.0) * t, z1 - max(lean_z, 0.0) * t
+            return cut_rect(ax, bx, az, bz, min(0.18 * min(bx - ax, bz - az), 0.22), y)
+        loft(m, [at(lo, 0.0), at(hi, 1.0)], mat, own, cap=False, tones=(TONE_MID,))
+
+    lean = d * 0.45
+    edge = 0.05
+    for ux in (-1, 1):
+        for uz in (-1, 1):
+            xs = sorted((cx + ux * (sx / 2 - edge), cx + ux * (sx / 2 - w)))
+            zs = sorted((cz + uz * (sz / 2 - edge), cz + uz * (sz / 2 - w)))
+            post(*xs, *zs, ux * lean, uz * lean)
+
+    def between(size):
+        count = max(0, int((size - 2 * w) / 4.2))
+        return [(-size / 2 + size * (i + 1) / (count + 1)) for i in range(count)]
+
+    for u in between(sx):
         for sign in (-1, 1):
-            spend(rng, 5)
-            lo, hi = rib_span(cx + u, cz + sign * sz, y0, y1)
-            box_part(p.solid, [cx + u, (lo + hi) / 2, cz + sign * (sz / 2 - d / 2), rib_w, hi - lo, d], mat, 0.0, None, 1.0)
-    for u in positions(sz):
+            zs = sorted((cz + sign * (sz / 2 - edge), cz + sign * (sz / 2 - d - 0.1)))
+            post(cx + u - w * 0.35, cx + u + w * 0.35, *zs, 0.0, sign * lean)
+    for u in between(sz):
         for sign in (-1, 1):
-            spend(rng, 5)
-            lo, hi = rib_span(cx + sign * sx, cz + u, y0, y1)
-            box_part(p.solid, [cx + sign * (sx / 2 - d / 2), (lo + hi) / 2, cz + u, d, hi - lo, rib_w], mat, 0.0, None, 1.0)
-    if seams and y1 - y0 > 2.0:
-        gap = (ribs - 1) // 2
-        xs, zs = positions(sx), positions(sz)
-        ux = (xs[gap] + xs[gap + 1]) / 2
-        uz = (zs[gap] + zs[gap + 1]) / 2
+            xs = sorted((cx + sign * (sx / 2 - edge), cx + sign * (sx / 2 - d - 0.1)))
+            post(*xs, cz + u - w * 0.35, cz + u + w * 0.35, sign * lean, 0.0)
+    if seams and height > 2.0:
+        inner = between(sx)
+        u = (inner[0] - sx / 2 + w) / 2 if inner else 0.0  # the middle of a bay
+        tall = (hi - lo) * 0.55
         for sign in (-1, 1):
-            p.trim(cx + ux, cz + sign * (sz / 2 - d), 0.07, 0.05, y0 + 0.9, y1 - 0.5, "native_glow")
-            p.trim(cx + sign * (sx / 2 - d), cz + uz, 0.05, 0.07, y0 + 0.9, y1 - 0.5, "native_glow")
+            z = cz + sign * (sz / 2 - d)
+            slot = [cx + sign * u, lo + (hi - lo) * 0.5, z, min(0.09 * w + 0.08, 0.2), tall, 0.08]
+            box_part(m, slot, "native_glow")
     return box
 
 
@@ -1066,24 +1124,35 @@ def stairs(p, edge_x, edge_z, out, n, g, width, base=0.0, mat="native_stone"):
     return base + MAX_STEP * (n + 1)
 
 
-def crown(p, cx, cz, y0, half, height, rng, sides=8):
-    """What crowns a tower: broken slabs round a dead core (no collision). `half` is the half width of what carries
-    it; a thin one (you can walk under it) has its slabs hanging above head height on a bare mast."""
-    spend(rng, 5 * sides)
+def crown(p, cx, cz, y0, reach, height):
+    """What crowns a tower: four horns that rise from its corners, `reach` from the axis, and close over it like the
+    fingers of a hand, each broken off at its own height, round a splinter of the machine that still glows. No
+    collision: the horns stand on the parapet and the splinter hangs far above the head."""
     m = p.aerial
-    seed = zlib.crc32(("%s %.2f %.2f" % (p.seed, cx, cz)).encode()) % 100000
-    if half < 0.4:
-        frustum(m, cx, cz, y0, y0 + 2.6, 0.16, 0.12, 6, "native_metal")
-        shards(m, cx, cz, y0 + 2.2, y0 + 2.2 + height * 0.6, 0.6, 0.34, seed, count=3)
-        return
-    frustum(m, cx, cz, y0 - 0.1, y0 + 0.7, half * 1.2, half * 2.3, 8, "native_metal", rot=math.pi / 8, bottom=True)
-    shards(m, cx, cz, y0 + 0.7, y0 + 0.7 + height * 0.62, half * 2.5, half * 1.1, seed)
-    for k in range(3):  # cables that hang from it
-        ang = look_rng(cx, cz, k).uniform(0, 2 * math.pi)
-        r = half * 2.3
-        top = y0 + height * (0.2 + 0.1 * k)
-        cable(m, (cx + r * math.cos(ang), top, cz + r * math.sin(ang)),
-              (cx + r * math.cos(ang + 1.9), top - 1.5, cz + r * math.sin(ang + 1.9)), 1.6 + k, 0.05)
+    own = look_rng(cx, cz, y0, reach)
+    turn = int(own.randint(4))
+    thick = max(0.27 * reach, 0.3)
+    for k in range(4):
+        part = (1.0, 0.72, 0.86, 0.5)[(k + turn) % 4]
+        ang = math.pi / 4 + k * math.pi / 2
+        pts, radii = [], []
+        for t in np.linspace(0.0, part, 8):
+            r = (reach * math.sqrt(2.0) - thick * 0.7) * (1.0 + 0.42 * math.sin(math.pi * min(t * 1.25, 1.0)) - 0.72 * t)
+            pts.append((cx + r * math.cos(ang), y0 + height * t, cz + r * math.sin(ang)))
+            radii.append(thick * (1.3 - 0.95 * t))
+        sweep(m, pts, radii, 6, "native_stone", tint=0.78)
+        # a pale clasp a third of the way up
+        a, b = np.array(pts[2]), np.array(pts[3])
+        sweep(m, [a + (b - a) * 0.1, a + (b - a) * (0.1 + min(0.5, thick * 1.6 / np.linalg.norm(b - a)))], [radii[2] * 1.3] * 2, 6,
+              "native_metal", tint=TONE_EDGE)
+    low = max(height * 0.3, 2.8)
+    half = reach * 0.3
+    top = low + max(height * 0.34, 1.5)
+    for y, r, rr, mat in ((low, 0.15, 1.0, "native_metal"), (low + (top - low) * 0.3, 1.0, 0.85, "native_glow"),
+                          (low + (top - low) * 0.42, 1.0, 0.15, "native_metal")):
+        up = {low: low + (top - low) * 0.3}.get(y, low + (top - low) * 0.42 if mat == "native_glow" else top)
+        loft(m, [[(cx + half * q * math.cos(a), y0 + yy, cz + half * q * math.sin(a)) for a in np.linspace(0, 2 * math.pi, 6, endpoint=False)]
+                 for yy, q in ((y, r), (up, rr if mat != "native_glow" else 1.0))], mat, own, bottom=True)
 
 
 # ---------------------------------------------------------------------------------------------------------
@@ -1238,7 +1307,7 @@ def stair_tower(p, cx, cz, k, g, n, turns=0, glow_every=6, parapet=True, crown_h
         top = round(MAX_STEP * i, 3)
         p.solid_box(x, z, g, g, -0.05, top, "native_stone", bevel=0.05)
         if glow_every and i % glow_every == 0:
-            p.trim(x, z, 0.5 * g, 0.5 * g, top, top + 0.02, "native_glow")
+            spend(p.rng, 5)
         last = (a, b)
     a, b = last
     side = "-x" if a == 0 else "+x" if a == K - 1 else "-z" if b == 0 else "+z"
@@ -1266,11 +1335,12 @@ def stair_tower(p, cx, cz, k, g, n, turns=0, glow_every=6, parapet=True, crown_h
                         else:
                             p.solid_box(ex, mid, t_, ln, ht, ht + hh, "native_stone", bevel=0.04)
     height = crown_h if crown_h else 8.0 + 1.6 * ht
-    if s >= 3.6:  # a heavy plinth on the platform carries the mast
+    if s >= 3.6:  # a heavy plinth in the middle of the platform
         p.solid_box(cx, cz, 1.0, 1.0, ht, ht + 2.6, "native_stone", bevel=0.08)
-        crown(p, cx, cz, ht + 2.6, 0.5, height, p.rng)
-    else:  # a thin mast you can walk through
-        crown(p, cx, cz, ht + (0.8 if parapet else 0.0), 0.2, height * 0.5, p.rng, sides=6)
+        spend(p.rng, 40)
+    else:
+        spend(p.rng, 30)
+    crown(p, cx, cz, ht + (0.7 if parapet else 0.0), s / 2, min(height * 0.55, s * 2.6))
     nx_, nz_ = {"-x": (-1, 0), "+x": (1, 0), "-z": (0, -1), "+z": (0, 1)}[side]
     x, z = centre(a, b)
     gx = cx + nx_ * (s / 2 - 0.55) if nx_ else x
@@ -1312,12 +1382,13 @@ def wall_run(p, axis, c, lo, hi, thick, heights, glow_above=2.0, avoid=None):
         ln = length * scale
         if height > 0:
             mid = pos + ln / 2
+            worn = look_rng(mid, c, height).uniform() < 0.5
             if axis == "x":
-                p.solid_box(mid, c, ln, thick, -0.05, height, "native_stone", bevel=0.07)
+                p.solid_box(mid, c, ln, thick, -0.05, height, "native_stone", bevel=0.07, worn=worn)
                 if height >= glow_above and ln > 1.2:
                     p.trim(mid, c, ln - 0.5, thick + 0.07, height * 0.62, height * 0.62 + 0.06, "native_glow")
             else:
-                p.solid_box(c, mid, thick, ln, -0.05, height, "native_stone", bevel=0.07)
+                p.solid_box(c, mid, thick, ln, -0.05, height, "native_stone", bevel=0.07, worn=worn)
                 if height >= glow_above and ln > 1.2:
                     p.trim(c, mid, thick + 0.07, ln - 0.5, height * 0.62, height * 0.62 + 0.12, "native_glow")
         pos += ln
@@ -1334,7 +1405,7 @@ def broken(rng, n, lo=0.8, hi=2.3, gaps=0.15):
 
 
 def column(p, cx, cz, size, y0, y1, glow=True):
-    p.solid_box(cx, cz, size, size, y0, y1, "native_stone", bevel=0.08)
+    p.solid_box(cx, cz, size, size, y0, y1, "native_stone", bevel=0.08, worn=not glow)
     if glow and y1 - y0 > 1.2:
         p.trim(cx, cz, size + 0.07, size + 0.07, y1 - 0.5, y1 - 0.43, "native_glow")
 
@@ -1438,13 +1509,12 @@ def make_obelisk(seed, cx, cz, fallen=False):
         p.solid_box(cx, cz, 2.4, 2.4, 0.5, 1.0, "native_stone", bevel=0.08)
         if not fallen:
             p.solid_box(cx, cz, 1.2, 1.2, 1.0, 5.6, "native_stone", bevel=0.18)
-            for off in (-0.2, 0.2):
-                for sign in (-1, 1):
-                    p.trim(cx + sign * 0.61, cz + off, 0.06, 0.12, 1.5, 4.6, "native_glow")
-                    p.trim(cx + off, cz + sign * 0.61, 0.12, 0.06, 1.5, 4.6, "native_glow")
+            for sign in (-1, 1):
+                p.trim(cx + sign * 0.48, cz, 0.08, 0.14, 2.2, 4.4, "native_glow")
+            spend(rng, 30)
             p.trim(cx, cz, 1.28, 1.28, 5.0, 5.08, "native_glow")
             spend(rng, 12)
-            shards(p.aerial, cx, cz, 5.55, 14.5, 0.62, 0.46, seed, count=2, gaps=0.0)
+            shards(p.aerial, cx, cz, 5.55, 15.5, 0.85, 0.5, seed)
         else:
             p.solid_box(cx, cz, 1.2, 1.2, 1.0, 1.9, "native_stone", bevel=0.1)  # the broken stump
             p.trim(cx, cz, 1.28, 1.28, 1.75, 1.85, "native_glow")
@@ -1702,13 +1772,13 @@ def make_arch(seed):
         for t in np.linspace(0.0, 1.0, 26):
             ang = math.pi * t
             path.append((-a * math.cos(ang), y0 + b * math.sin(ang) ** 0.9, 0.0))
-        radii = [2.4 - 0.9 * math.sin(math.pi * t) for t in np.linspace(0, 1, 26)]
+        radii = [2.8 - 0.8 * math.sin(math.pi * t) for t in np.linspace(0, 1, 26)]
         segmented(p.aerial, path, radii, "native_stone", seed)
         for x0, x1, y_, sag in ((-9.0, 8.6, 34.0, 8.0), (-8.0, 7.4, 44.0, 14.0), (-8.8, 5.0, 40.0, 5.0)):
             cable(p.aerial, (x0, y_, 0.5), (x1, y_ + 4.0, -0.5), sag, 0.17, 12)
         for sx in (-1, 1):
             for k in range(2):
-                fin(p.aerial, sx * 9.5, 0.0, (math.pi / 2 if k else -math.pi / 2), 10.0, 27.0, 1.9, 4.6, 1.6, "native_stone")
+                fin(p.aerial, sx * 9.5, 0.0, (math.pi / 2 if k else -math.pi / 2), 10.0, 25.0, 2.6, 6.0, 2.2, "native_stone")
         return 0.08 * f.noise(seed, 6.0, 2) * f.window(2.0)
     return build
 
@@ -1774,9 +1844,9 @@ def make_tusks(seed):
 
 # -- fallen pipes and cables -------------------------------------------------------------------------------
 
-def pipe_run(p, axis, c, lo, hi, cy, R, mat="native_metal", flanges=(), sides=8):
+def pipe_run(p, axis, c, lo, hi, cy, R, mat="native_metal", flanges=(), sides=16):
     """A straight pipe of radius R along `axis` ("x" or "z") at the other coordinate c, from lo to hi, centred
-    at height cy. Its collision box is the bounding box, the mesh an octagon inside it."""
+    at height cy. Its collision box is the bounding box, the mesh a round one with pale collars inside it."""
     if axis == "x":
         box = [round(v, 3) for v in ((lo + hi) / 2, cy, c, hi - lo, 2 * R, 2 * R)]
         pts = [(lo, cy, c), (hi, cy, c)]
@@ -1784,12 +1854,18 @@ def pipe_run(p, axis, c, lo, hi, cy, R, mat="native_metal", flanges=(), sides=8)
         box = [round(v, 3) for v in (c, cy, (lo + hi) / 2, 2 * R, 2 * R, hi - lo)]
         pts = [(c, cy, lo), (c, cy, hi)]
     p.boxes.append(box)
-    sweep(p.solid, pts, [R, R], sides, mat, rng=p.rng)
-    for s_ in flanges:
-        if axis == "x":
-            p.trim(s_, c, 0.5, 2 * R + 0.08, cy - R + 0.05, cy + R + 0.05 - 0.1, "native_stone")
-        else:
-            p.trim(c, s_, 2 * R + 0.08, 0.5, cy - R + 0.05, cy + R + 0.05 - 0.1, "native_stone")
+    spend(p.rng, sides // 2)
+    turn = math.pi / sides
+    along = (lambda t, r: (t, cy, c)) if axis == "x" else (lambda t, r: (c, cy, t))
+    sweep(p.solid, pts, [R * 0.97] * 2, sides, mat, rot=turn, tint=TONE_DARK)
+    p.solid.tint[-2 * sides:] = [0.2] * (2 * sides)  # the two ends: black mouths
+    for i, s_ in enumerate((lo + 0.3, *flanges, hi - 0.3)):
+        if 0 < i <= len(flanges):
+            spend(p.rng, 5)
+        w = 0.3 if i in (0, len(flanges) + 1) else 0.42
+        steps = ((-w, 0.97), (-w * 0.75, 1.0), (w * 0.75, 1.0), (w, 0.97))
+        sweep(p.solid, [along(s_ + t, 0) for t, _ in steps], [R / math.cos(turn) * k for _, k in steps], sides, "native_stone",
+              rot=turn, tint=TONE_EDGE, caps=(False, False))
     return box
 
 

@@ -285,7 +285,7 @@ func _colour_row(j: int) -> void:
 		out_b[o + 2] = roundi(relic * 255.0)
 		if _textured:
 			# Near-neutral tone variation (1.0 = unchanged after the shader's x1.5): the textures bring the colour.
-			var v := (0.9 + 0.5 * (tone - 0.5)) * (0.94 + 0.12 * fine) * dark
+			var v := (0.97 + 0.25 * (tone - 0.5)) * (0.97 + 0.06 * fine)
 			var warm := 0.07 * (dry - 0.5)
 			c = Color(v * (1.0 + warm) / 1.5, v / 1.5, v * (1.0 - warm) / 1.5)
 		out_c[i] = c

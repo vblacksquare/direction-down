@@ -1,5 +1,5 @@
 shader_type spatial;
-render_mode cull_disabled, diffuse_lambert, specular_disabled;
+render_mode cull_disabled, specular_disabled;
 // Flowers and bushes of the level scatter: one mesh per kind in a MultiMesh. Vertex colour (dark at the root, light
 // at the tip) times the instance colour; wind sways the upper part more than the root; instances shrink away
 // with distance so the edge of the scatter does not pop.
@@ -8,6 +8,8 @@ uniform float sway = 0.22;
 uniform float wind_speed = 1.7;
 uniform float fade_start = 55.0;
 uniform float fade_end = 75.0;
+
+#include "res://src/client/painted_light.gdshaderinc"
 
 void vertex() {
 	vec3 base = MODEL_MATRIX[3].xyz;

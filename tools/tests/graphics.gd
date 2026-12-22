@@ -57,6 +57,10 @@ func _check_presets() -> void:
 	Settings.set_value("render_scale", 0.6)
 	_check("the render scale applies at once", is_equal_approx(get_tree().root.scaling_3d_scale, 0.6), true)
 	Settings.set_value("render_scale", 1.0)
+	_check("the high preset smooths edges", get_tree().root.msaa_3d, Viewport.MSAA_4X)
+	Settings.set_value("antialiasing", 0)
+	_check("... and the setting switches it off at once", get_tree().root.msaa_3d, Viewport.MSAA_DISABLED)
+	Settings.set_value("antialiasing", 2)
 	_check("particles scale with their setting", Graphics.particles(12), 12)
 	Settings.set_value("particle_amount", 0.25)
 	_check("... down", [Graphics.particles(12), Graphics.particles(1)], [3, 1])
@@ -92,7 +96,7 @@ func _check_file() -> void:
 		[95.0, 0.4, "key:J"])
 	var high := Graphics.preset_values("high")
 	for name: String in ["grass_density", "scatter_density", "detail_distance", "shadows", "bloom", "render_scale",
-			"outlines", "particle_amount"]:
+			"antialiasing", "outlines", "particle_amount"]:
 		_check("... new setting %s keeps today's look" % name, Settings.values[name], high[name])
 	Settings.save()
 	cfg = ConfigFile.new()
@@ -220,7 +224,7 @@ func _check_page() -> void:
 	var page := SettingsMenu.new()
 	add_child(page)
 	var lists := page.find_children("*", "OptionButton", true, false)
-	_check("lists for the preset, shadows and renderer", lists.size(), 3)
+	_check("lists for the preset, shadows, antialiasing and renderer", lists.size(), 4)
 	var preset: OptionButton = page._preset
 	_check("the page shows the preset", preset.selected, Graphics.PRESET_ORDER.find("high"))
 	_check("... custom can't be picked", preset.is_item_disabled(Graphics.PRESET_ORDER.size()), true)

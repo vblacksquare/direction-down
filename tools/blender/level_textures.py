@@ -9,8 +9,8 @@ Optional: `--preview-dir DIR` also writes a shaded 3x3 tiled preview of every se
 the seams are checked by eye; the script also prints a numeric seam check (the jump across the wrap-around edge
 against the jump between two neighbouring pixels inside the image).
 
-The living ground (grass, moss, straw, mud, sand) is modelled and rendered from above (class Ground); rock, ash
-and the works of the ancients (relic, hull, alloy, bone) are computed as height fields. `--only grass,hull` rebuilds
+The ground (grass, moss, straw, mud, sand, ash) is modelled and rendered from above (class Ground); rock and
+the works of the ancients (relic, hull, alloy, bone) are computed as height fields. `--only grass,hull` rebuilds
 just these sets (`water` for the water), so several runs can share the work.
 
 The textures are procedural and periodic by construction (value noise on a wrapped lattice, wrapped Worley cells,
@@ -464,10 +464,13 @@ def set_mud():
 
 def set_sand():
     """Grey river gravel in silt."""
-    h = unit(0.6 * fbm(6, 4, 510) + 0.2 * fbm(120, 2, 511))
+    grain = 0.6 * fbm(300, 1, 511) + 0.4 * np.random.RandomState(515).uniform(-1, 1, (N, N))
+    h = unit(0.6 * fbm(6, 6, 510) + 0.07 * grain)
     c = lerp(col(0.17, 0.16, 0.14), col(0.33, 0.315, 0.28), np.clip(h + 0.25 * fbm(14, 3, 512), 0, 1))
     where = smoothstep(0.3, 0.65, 0.5 + 0.5 * fbm(7, 3, 513)) * 0.85 + 0.15
+    c = c * (1 + 0.16 * grain)[..., None]
     g = Ground(h, c, 0.012)
+    g.stones(6500, 516, (0.0015, 0.004), col(0.13, 0.132, 0.135), col(0.44, 0.43, 0.41))
     g.stones(5200, 514, (0.002, 0.013), col(0.13, 0.132, 0.135), col(0.44, 0.43, 0.41), where)
     return from_ground(g, 0.84, 0.75)
 
@@ -513,41 +516,53 @@ def facets(cells, seed, tilt=1.0):
 
 def set_rock():
     """Dark volcanic rock, split along planes: large broken faces, smaller ones on them, a net of cracks that comes
-    and goes, water stains, a little moss and lichen in the hollows. No beds, no direction."""
-    big, edge_b, id_b = facets(5, 601, 1.1)
-    mid, edge_m, id_m = facets(13, 611, 1.0)
-    small, _, _ = facets(38, 621, 0.9)
+    and goes, chipped pale edges, grain down to the pixel, water stains, a little moss and lichen in the hollows.
+    No beds, no direction. The shaders also lay it over itself much smaller, as the close-up detail of every hard
+    surface, so it must stay crisp and even in tone."""
+    big, edge_b, id_b = facets(4, 601, 1.2)
+    mid, edge_m, id_m = facets(11, 611, 1.1)
+    small, edge_s, id_s = facets(31, 621, 1.0)
+    chips, _, _ = facets(84, 622, 1.0)
     rough_n = fbm(24, 5, 631)
-    here = smoothstep(0.1, 0.4, fbm(4, 3, 632))
-    crack = np.clip(np.maximum(0.8 * edge_b * here, 0.35 * edge_m * smoothstep(0.1, 0.4, fbm(6, 3, 633))), 0, 1) * smoothstep(-0.3, 0.3, fbm(18, 4, 641))
-    hair = smoothstep(0.975, 0.998, 1.0 - np.abs(fbm(9, 5, 634))) * smoothstep(0.05, 0.3, fbm(5, 3, 635))
-    h = unit(0.55 * blur(big, 5) + 0.42 * blur(mid, 2) + 0.2 * small + 0.3 * rough_n + 0.25 * fbm(3, 4, 636)
-             - 0.4 * crack - 0.18 * hair)
-    c = lerp(col(0.215, 0.215, 0.215), col(0.36, 0.355, 0.345), np.clip(0.12 * id_b + 0.18 * id_m + 0.25 * small + 0.25 + 0.55 * rough_n, 0, 1))
-    c = lerp(c, col(0.30, 0.25, 0.205), 0.55 * smoothstep(0.12, 0.45, fbm(3, 5, 637)))
-    c = c * (0.86 + 0.28 * h)[..., None]
-    hollow = np.clip((blur(h, 14) - h) * 4.0, 0, 1)
-    c = lerp(c, col(0.085, 0.08, 0.075), np.clip(0.75 * blur(crack, 2) + 0.5 * hair + 0.35 * hollow, 0, 1))
-    c = lerp(c, col(0.15, 0.17, 0.09), 0.5 * smoothstep(0.1, 0.4, fbm(20, 4, 638)) * np.clip(hollow * 1.5 + blur(crack, 6), 0, 1))
-    c = lerp(c, col(0.47, 0.47, 0.40), 0.35 * smoothstep(0.33, 0.45, fbm(46, 3, 639)) * smoothstep(0.0, 0.3, fbm(4, 3, 640)))
-    out = finish(c, h, 0.8 + 0.1 * rough_n, 26.0, 2.6, 9)
+    grain = 0.6 * fbm(256, 2, 642) + 0.4 * np.random.RandomState(643).uniform(-1, 1, (N, N))
+    pits = smoothstep(0.35, 0.6, fbm(120, 3, 644))
+    here = smoothstep(0.0, 0.35, fbm(4, 3, 632))
+    # Thin lines: the inner tenth of the edges facets() gives.
+    crack = np.clip(np.maximum(smoothstep(0.55, 0.95, edge_b) * here,
+                               0.7 * smoothstep(0.6, 0.95, edge_m) * smoothstep(0.0, 0.35, fbm(6, 3, 633))), 0, 1)
+    crack = crack * smoothstep(-0.35, 0.15, fbm(18, 4, 641))
+    hair = smoothstep(0.985, 0.999, 1.0 - np.abs(fbm(9, 6, 634))) * smoothstep(0.0, 0.3, fbm(5, 3, 635))
+    h = unit(0.55 * blur(big, 2) + 0.4 * blur(mid, 1) + 0.2 * small + 0.07 * chips + 0.24 * rough_n + 0.2 * fbm(3, 4, 636)
+             + 0.03 * grain - 0.05 * pits - 0.34 * crack - 0.16 * hair)
+    ridge = np.clip((h - blur(h, 5)) * 9.0, 0, 1)
+    hollow = np.clip((blur(h, 12) - h) * 5.0, 0, 1)
+    tone = 0.3 + 0.16 * id_b + 0.18 * (id_m - 0.5) + 0.16 * (id_s - 0.5) + 0.1 * chips + 0.45 * rough_n
+    c = lerp(col(0.19, 0.19, 0.195), col(0.39, 0.385, 0.375), np.clip(tone, 0, 1))
+    c = lerp(c, col(0.31, 0.255, 0.205), 0.5 * smoothstep(0.12, 0.45, fbm(3, 6, 637)))
+    c = c * (0.9 + 0.2 * h + 0.13 * grain - 0.12 * pits)[..., None]
+    c = lerp(c, col(0.53, 0.525, 0.51), 0.5 * ridge * smoothstep(-0.2, 0.4, fbm(30, 3, 645)))
+    c = lerp(c, col(0.07, 0.066, 0.062), np.clip(0.8 * crack + 0.65 * hair + 0.45 * hollow, 0, 1))
+    c = lerp(c, col(0.15, 0.17, 0.09), 0.5 * smoothstep(0.1, 0.4, fbm(20, 5, 638)) * np.clip(hollow * 1.5 + blur(crack, 6), 0, 1))
+    c = lerp(c, col(0.47, 0.47, 0.40), 0.4 * smoothstep(0.3, 0.36, fbm(46, 4, 639)) * smoothstep(0.0, 0.3, fbm(4, 3, 640)))
+    out = finish(c, h, 0.8 + 0.1 * rough_n + 0.06 * grain, 30.0, 2.8, 7)
     out["height"] = h
     return out
 
 
 def set_ash():
-    f1, f2, nid = worley(11, 701)
-    crack = (1.0 - smoothstep(0.0, 0.035, f2 - f1)) * smoothstep(0.35, 0.6, 0.5 + 0.5 * fbm(7, 3, 708))
-    flake = smoothstep(0.35, 0.65, 0.5 + 0.5 * fbm(14, 3, 706)) * (1.0 - smoothstep(0.6, 0.95, f1))
-    tone = 0.5 + 0.5 * fbm(5, 4, 702)
-    base = lerp(col(0.13, 0.122, 0.113), col(0.27, 0.26, 0.25), np.clip(0.55 * tone + 0.5 * flake, 0, 1))
-    base = base * (0.9 + 0.2 * nid[..., None] * 0.5) * (0.92 + 0.16 * fbm(70, 2, 707)[..., None])
-    ember = smoothstep(0.9, 0.96, 0.5 + 0.5 * fbm(150, 2, 703)) * crack
-    base = lerp(base, col(0.50, 0.20, 0.06), ember * 0.7)  # a few dying embers in the cracks
-    base = base * (1.0 - 0.5 * crack[..., None])
-    h = 0.5 * fbm(9, 4, 704) + 0.3 * flake + 0.2 * fbm(60, 2, 705) - 0.5 * crack
-    h = (h - h.min()) / (h.max() - h.min())
-    return finish(base, h, 0.96 - 0.1 * ember, 14.0, 2.5, 8)
+    """Burnt ground: black earth baked hard, drifts of pale ash, charcoal, burnt stalks, a few embers not yet out."""
+    h, c = soil(710, col(0.035, 0.032, 0.03), col(0.135, 0.122, 0.11), 22)
+    drift = smoothstep(0.42, 0.72, 0.5 + 0.5 * fbm(5, 6, 711) + 0.12 * fbm(60, 3, 712))
+    powder = 0.5 + 0.5 * fbm(200, 2, 713)
+    c = lerp(c, lerp(col(0.22, 0.212, 0.205), col(0.40, 0.39, 0.38), powder), drift * 0.5)
+    h = np.clip(h * (1 - 0.6 * drift) + 0.4 * drift, 0, 1)
+    ember = smoothstep(0.62, 0.8, 0.5 + 0.5 * fbm(90, 3, 714)) * smoothstep(0.25, 0.5, fbm(5, 3, 715)) * (1 - drift)
+    c = lerp(c, col(0.52, 0.19, 0.05), ember * 0.7)
+    g = Ground(h, c, 0.03)
+    g.stones(1500, 716, (0.003, 0.02), col(0.03, 0.03, 0.032), col(0.13, 0.128, 0.125), 1 - 0.7 * drift)
+    g.stones(240, 717, (0.004, 0.022), col(0.16, 0.15, 0.145), col(0.34, 0.33, 0.32))
+    g.blades(1500, 718, (0.03, 0.09), (0.002, 0.005), col(0.03, 0.028, 0.026), col(0.17, 0.15, 0.13), 0.12, 0.8)
+    return from_ground(g, 0.94, 0.75)
 
 
 def masonry(seed, courses, wide, split, least):
@@ -694,6 +709,10 @@ def aged(p, seed, dark, light, stain, scratches, rough, metal=0.0, chip=0.45, st
     patch = smoothstep(0.1, 0.55, fbm(7, 5, seed + 11))
     c = lerp(c, np.asarray(stain), np.clip(patch * 0.45 + 0.4 * run, 0, 0.75))
     c = c * (1 - 0.62 * soot - 0.3 * run * (1 - soot))[..., None]
+    # the grain of the material itself, down to the pixel
+    grain = 0.6 * fbm(256, 2, seed + 16) + 0.4 * np.random.RandomState(seed + 17).uniform(-1, 1, (N, N))
+    c = c * (1 + 0.15 * grain - 0.22 * pits)[..., None]
+    h = np.clip(h + 0.012 * grain, 0, 1)
     if dirt is not None:
         fill = smoothstep(0.5, 0.2, h + 0.35 * fbm(6, 4, seed + 12))
         c = lerp(c, np.asarray(dirt) * (0.8 + 0.4 * unit(fbm(60, 3, seed + 13)))[..., None], fill * 0.9)

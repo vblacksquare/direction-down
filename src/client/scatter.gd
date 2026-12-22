@@ -4,8 +4,9 @@ extends Node3D
 ## round explosion craters. They are MultiMeshes built in chunks of CHUNK metres round the local player (on worker
 ## threads, instanced a couple per frame) and dropped behind them, so the cost stays flat however big the world is.
 ##
-## The grass is one even carpet, not tufts: square patches of PATCH metres, sheared to the slope they lie on, full of
-## single blades spread evenly. The shader (grass.gdshader) decides blade by blade whether it grows, from the
+## The grass is one carpet made of tufts: square patches of PATCH metres, sheared to the slope they lie on, full of
+## blades that belong to tufts (see _tufts): those of a tuft share a tone and a height and lean out of its middle,
+## and where grass is thin whole tufts are left, not single hairs. The shader (grass.gdshader) decides blade by blade whether it grows, from the
 ## density map of TerrainView (dense meadows, sparse elsewhere, nothing on rock, in water, in craters, on the target
 ## site or under props), so patches have no visible edge. There are three layers of detail over each other (see
 ## GRASS): many thin blades near the player, fewer and wider ones further out; blades end one by one with the
@@ -26,12 +27,15 @@ const PATCH := 1.25
 ## The layers of the carpet, from the far one to the near one: blades per square metre, blade width (m), segments of
 ## a blade, and the distances between which its blades end.
 const GRASS := [
-	{"blades": 13.0, "width": 0.05, "segments": 1, "from": 40.0, "to": 82.0},
-	{"blades": 34.0, "width": 0.026, "segments": 2, "from": 20.0, "to": 46.0},
-	{"blades": 85.0, "width": 0.016, "segments": 2, "from": 10.0, "to": 24.0},
+	{"blades": 16.0, "width": 0.075, "segments": 1, "from": 38.0, "to": 82.0},
+	{"blades": 44.0, "width": 0.045, "segments": 2, "from": 16.0, "to": 40.0},
+	{"blades": 90.0, "width": 0.03, "segments": 3, "from": 7.0, "to": 16.0},
 ]
 ## Different patches of every layer, so the same blades do not repeat side by side.
 const PATCH_VARIANTS := 3
+## Tufts along the side of a patch, and how far its blades are pulled to the middle of their tuft (0..1).
+const TUFTS := 3
+const TUFT_PULL := 0.35
 const FLOWER_CELL := 4.5
 const BUSH_CELL := 9.0
 const PEBBLE_CELL := 3.0
@@ -345,11 +349,12 @@ func _scatter_grass(x0: float, z0: float, groups: Dictionary) -> void:
 			var gz := (hs - hn) / PATCH
 			# Between the middle and the edges, sunk a little: no blade hangs over a dip.
 			var y := (hw + he + hn + hs) * 0.125 + _layout.terrain_at(x, z) * 0.5 - 0.015
+			# The same in every layer, so their tufts stand on the same spots.
+			var turn := int(_rand(ci, cj, 1) * 4.0)
+			var c: float = [1.0, 0.0, -1.0, 0.0][turn]
+			var s: float = [0.0, 1.0, 0.0, -1.0][turn]
+			var variant := int(_rand(ci, cj, 11) * PATCH_VARIANTS)
 			for l in GRASS.size():
-				var turn := int(_rand(ci, cj, 1 + l) * 4.0)
-				var c: float = [1.0, 0.0, -1.0, 0.0][turn]
-				var s: float = [0.0, 1.0, 0.0, -1.0][turn]
-				var variant := int(_rand(ci, cj, 11 + l) * PATCH_VARIANTS)
 				var group := "grass%d_%d" % [l, variant]
 				if not groups.has(group):
 					groups[group] = [_meshes["grass%d" % l][variant], PackedFloat32Array(), "grass%d" % l, float(GRASS[l].to) * _reach]
@@ -476,10 +481,13 @@ func _scatter_debris(x0: float, z0: float, groups: Dictionary) -> void:
 func _load_meshes() -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 424242
+	var tufts: Array = []
+	for v in PATCH_VARIANTS:
+		tufts.append(_tufts(rng))
 	for l in GRASS.size():
 		var list: Array = []
 		for v in PATCH_VARIANTS:
-			list.append(_patch_mesh(rng, GRASS[l]))
+			list.append(_patch_mesh(rng, GRASS[l], tufts[v]))
 		_meshes["grass%d" % l] = list
 		_materials["grass%d" % l] = _grass_material(GRASS[l])
 	for kind: String in KINDS:
@@ -495,9 +503,20 @@ func _load_meshes() -> void:
 	_materials["debris"] = _plain_material()
 
 
-## A square of the carpet: blades at evenly spread random points, each bent its own way. What the shader needs of a
+## The tufts of a patch, one in every cell of a jittered grid: [middle, tone, rank, height], the last three 0..1.
+func _tufts(rng: RandomNumberGenerator) -> Array:
+	var out: Array = []
+	var cell := PATCH / TUFTS
+	for j in TUFTS:
+		for i in TUFTS:
+			out.append([Vector2((i + rng.randf_range(0.15, 0.85)) * cell, (j + rng.randf_range(0.15, 0.85)) * cell)
+				- Vector2.ONE * PATCH * 0.5, rng.randf(), rng.randf(), rng.randf()])
+	return out
+
+
+## A square of the carpet: blades of the given tufts, each bent mostly out of its own. What the shader needs of a
 ## blade is in the vertices: UV its root, UV2 its rank and the height along it, COLOR its tone and phase.
-func _patch_mesh(rng: RandomNumberGenerator, layer: Dictionary) -> ArrayMesh:
+func _patch_mesh(rng: RandomNumberGenerator, layer: Dictionary, tufts: Array) -> ArrayMesh:
 	# Fewer blades are drawn wider, so the ground does not look bald.
 	var widen := clampf(1.0 / sqrt(maxf(_grass_share, 0.01)), 1.0, 1.8)
 	var side := maxi(1, ceili(sqrt(float(layer.blades) * _grass_share) * PATCH))
@@ -512,24 +531,39 @@ func _patch_mesh(rng: RandomNumberGenerator, layer: Dictionary) -> ArrayMesh:
 	for j in side:
 		for i in side:
 			var root := Vector3((i + rng.randf()) * cell - PATCH * 0.5, 0.0, (j + rng.randf()) * cell - PATCH * 0.5)
-			var yaw := rng.randf() * TAU
+			# The nearest tuft, over the edges of the patch too: patches repeat side by side.
+			var tuft: Array = tufts[0]
+			var away := Vector2(INF, INF)
+			for t: Array in tufts:
+				var d := Vector2(root.x, root.z) - (t[0] as Vector2)
+				d -= (d / PATCH).round() * PATCH
+				if d.length_squared() < away.length_squared():
+					away = d
+					tuft = t
+			root -= Vector3(away.x, 0.0, away.y) * TUFT_PULL
+			var out_of := clampf(away.length() / (PATCH / TUFTS * 0.6), 0.0, 1.0)
+			var yaw := away.angle() + rng.randf_range(-1.0, 1.0) * lerpf(PI, 0.7, out_of)
 			var lean := Vector3(cos(yaw), 0.0, sin(yaw))
 			var twist := yaw + PI * 0.5 + rng.randf_range(-0.7, 0.7)
 			var across := Vector3(cos(twist), 0.0, sin(twist)) * float(layer.width) * widen * rng.randf_range(0.7, 1.25)
-			var height := rng.randf_range(0.34, 0.66)
-			var bend := height * rng.randf_range(0.15, 0.75)
-			var mark := rng.randf()
-			var tone := Color(rng.randf(), rng.randf(), 0.0)
+			# Tall in the middle of a tuft, short and lying further over at its edge.
+			var height := lerpf(0.34, 0.8, float(tuft[3]) * float(tuft[3])) * lerpf(1.1, 0.65, out_of) * rng.randf_range(0.7, 1.15)
+			var bend := height * (lerpf(0.1, 0.35, out_of) + rng.randf_range(0.0, 0.2))
+			# Low ranks are common: where grass is half as thick, most tufts still stand.
+			var mark := pow(lerpf(float(tuft[2]), rng.randf(), 0.3), 1.6)
+			var tone := Color(lerpf(float(tuft[1]), rng.randf(), 0.35), rng.randf(), 0.0)
 			var first := verts.size()
 			for k in segments + 1:
 				var t := float(k) / segments
 				var mid := root + lean * bend * t * t + Vector3(0.0, height * (t - 0.22 * t * t * bend / height), 0.0)
-				var half := across * 0.5 * (1.0 - t * 0.35)
-				var facing := across.cross(Vector3(0.0, 1.0, 0.0) + lean * bend * 2.0 * t).normalized()
-				var row := [mid - half, mid + half] if k < segments else [mid]
-				for p: Vector3 in row:
+				var half := across * 0.5 * (1.0 - 0.75 * t * t)
+				var row: Array[Vector3] = [mid]
+				if k < segments:
+					row = [mid - half, mid + half]
+				for p in row:
 					verts.append(p)
-					normals.append(facing)
+					# Not used: the shader lights a blade as the ground under it.
+					normals.append(Vector3.UP)
 					cols.append(tone)
 					roots.append(Vector2(root.x, root.z))
 					marks.append(Vector2(mark, t))

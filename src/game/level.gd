@@ -559,8 +559,8 @@ func _environment() -> void:
 	_env.fog_height = 3.0
 	_env.fog_height_density = 0.012
 	_env.adjustment_enabled = true
-	_env.adjustment_saturation = 0.8
-	_env.adjustment_contrast = 0.96
+	_env.adjustment_saturation = 0.9
+	_env.adjustment_contrast = 1.04
 	_env.adjustment_color_correction = _cool_tint()
 	_env.glow_intensity = 0.7
 	_env.glow_hdr_threshold = 1.1

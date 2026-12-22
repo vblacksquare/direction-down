@@ -126,8 +126,10 @@ the world dwarfs them.
 - Water: dark, murky, reflective, not a bright swimming-pool blue.
 - Native technology: dark weathered stone and dull metal, huge and old; warm orange light only in thin, sparse
   seams (spec: the natives use warm neon). It must read as ancient alien engineering, not as toy blocks.
-- Less cel-shaded look on the world: soft lighting with ambient occlusion; facets may stay (low-poly), but
-  colour variation, wear and dirt break up flat surfaces.
+- One painted look for everything: the world is lit in the same flat bands as the characters
+  (`painted_light.gdshaderinc`, `toon_light.gdshaderinc`), so the picture holds as one. Large calm shapes in three
+  groups of tone (pale sky, dim withered ground, dark ruins and rocks); little surface detail; bright colour only
+  for what matters: enemies, the heroes, the orange seams. Muted and cold, so it stays melancholic, not a cartoon.
 
 ### Gigantism
 
@@ -281,10 +283,15 @@ The shader maps everything from world coordinates (the chunks leave no seams) an
   strata horizontal on walls; the rest of the sets are scaled by what the rock leaves;
 * **anti-tiling**: within 55 m each set is sampled twice, at two scales and 34 degrees apart, mixed by slow noise;
   beyond that one sample (and the normal maps fade out between 40 and 120 m), which also saves the fill rate;
+* **calm surfaces**: a set gives its mean colour and only a share (28%, slabs 50%) of what is drawn on it, and 40% of
+  its relief. Grass, moss and straw take the colour of the meadow instead (`meadow_color` in `meadow.gdshaderinc`:
+  broad withered patches with painted edges), the same the blades on them have; between the islands of grass lie a
+  few bare spots of soil. Rock has a sample 5.3 times larger as light and shade, against visible repeats;
+* only damp stretches of bare ground have a faint sheen, nothing else shines;
 * the vertex colour is a near-neutral tone variation (x1.5) giving the large-scale patchiness.
 
 Per fragment: at most the sets that have weight (usually 2-3) at 6 fetches each close up, 3 far away; rock
-adds 9. Without textures (no mod brings them, or the shader fails to compile in a real renderer) the same meshes
+adds 10. Without textures (no mod brings them, or the shader fails to compile in a real renderer) the same meshes
 carry the old vertex colours in a plain material.
 
 #### Water (`water.gdshader`)
@@ -302,11 +309,23 @@ costly for the target hardware); the sky radiance gives the reflection.
 
 `RelicMaterials.dress` swaps the flat materials of the piece models, by name, for the textured ones: stone (`hull`),
 machine metal (`alloy`), `rock` and `bone`, projected from three sides in world space (the models have no UVs), with
-a much larger second sample that hides the repeat, moss on what faces up, and glowing engraving that is alive only
-in a few places. `native_glow` gets `relic_seam.gdshader`: uneven, slowly breathing seams.
+a much larger second sample that hides the repeat, the colour of the meadow on what faces up (it ties the stones to
+the ground), and calm surfaces: 30% of the drawing on rocks, 14% on what the ancients built, which is drawn by its
+form alone. The glow of the engraving is off (`LOOKS`); light sits only in the slots of the models. `native_glow` gets `relic_seam.gdshader`: uneven, slowly breathing seams.
 
-The models are built from convex blocks cut by planes (`level_blocks.py`): courses with open joints, chipped corners,
-towers of broken slabs round a machine core (`shards`), arches of separate blocks (`segmented`), stepped buttresses.
+The models (`level_blocks.py`) follow one language of form: few, heavy, simple masses with a silhouette that reads from
+afar, never piles of small blocks. Three tones in the vertex colours draw them: a dark body (`TONE_DARK`), calm
+surfaces (`TONE_MID`) and pale bevelled edges (`TONE_EDGE`).
+
+- `box_part`: a low box is a bevelled slab; a taller one has a wide foot, a narrower dark shaft and a thick pale cap,
+  or, `worn`, no cap and a slanted break.
+- `ribbed_box`: plinth, cornice, corner posts, dark recessed walls with one slot of light on two sides.
+- `crown`: four broken horns closing over the lookout of a tower round a glowing splinter.
+- `shards`: great slabs round a dark core, swelling a little and leaning in, bound by collars, broken at their own height.
+- `segmented`: an arch or a ring is one thick beam with collars; a ring has lost one piece.
+
+The containers (`build_map_objects.py`, `chest` in `build_models.py`) speak the same language: a dark body in the
+colour of the map object, pale metal feet, clamps and shoulders (`plate`), light in one seam or slot.
 Looks have their own random streams (`look_rng`, `spend`), so changing them never moves a collision box.
 
 `tools/dump_level.gd` and `tools/blender/preview_level.py` render a generated level through headless Blender with
@@ -314,9 +333,13 @@ imitations of the game's shaders: a close look, not the game's own renderer.
 
 #### Grass (`LevelScatter`)
 
-A continuous carpet of single blades, not tufts. Each 20 m chunk is filled with 1.25 m patches in three layers: 13, 34
-and 85 blades per square metre, ending at 82, 46 and 24 m. `grass.gdshader` decides per blade, from the grass density
-texture, whether it grows, how tall it is and its colour; blades shrink away with the distance, so nothing pops.
+Islands of tall grass with open glades between them (`meadow_islands` in `meadow.gdshaderinc`, times the grass density
+texture). Each 20 m chunk is filled with 1.25 m patches in three layers: 16, 44 and 90 blades per square metre, ending
+at 82, 40 and 16 m. `grass.gdshader` decides per blade whether it grows, how tall it is and its colour; blades shrink
+away with the distance, so nothing pops. A blade has the colour of the ground it stands on (a little darker at the
+root, lighter at the tip) and is lit with the normal of that ground, so grass grows out of it. Blades stand in tufts
+(nine to a patch, on the same spots in every layer) that share a tone and a height and lean out of their middle.
+Thin blades crawl without antialiasing: the `antialiasing` setting is MSAA 4x on the high preset.
 Flowers, bushes, pebbles and debris are models (`scatter.json`, `plant.gdshader`). Chunks are computed on worker
 threads; scatter never touches the layout. The graphics settings scale the blades per square metre
 (`grass_density`, fewer blades drawn wider), the share of the other things (`scatter_density`) and every range
@@ -326,7 +349,7 @@ threads; scatter never touches the layout. The graphics settings scale the blade
 
 * **Light and haze** (`Level._environment`): a custom sky shader (`sky.gdshader`: pale overcast, a low cold sun
   behind cloud, and a colossal half-lit world hanging over the horizon; static, no `TIME`, so it renders once and
-  gives the ambient light), AgX tonemap, colour grading (saturation 0.8, contrast 0.96, a cool tint ramp), depth
+  gives the ambient light), AgX tonemap, colour grading (saturation 0.9, contrast 1.04, a cool tint ramp), depth
   fog growing to 85% at 2.5 km (under 10% at 50 m, 20% at 200 m, 60% at 1 km: the playable map stays clear and the
   vista is a silhouette) plus a light low-lying mist that fades out evenly upward, a low sun (pitch -26 degrees)
   with long shadows, glow for the orange seams.

@@ -1,0 +1,38 @@
+// What the ground, the grass on it and the moss on the stones must agree about: the noise they read and the colour
+// of the meadow at a spot. They all take it from here, so grass grows out of the ground instead of lying on it.
+
+uniform vec3 green_color : source_color = vec3(0.27, 0.29, 0.185);
+uniform vec3 moss_color : source_color = vec3(0.215, 0.26, 0.165);
+uniform vec3 dry_color : source_color = vec3(0.385, 0.35, 0.245);
+
+float hash12(vec2 p) {
+	vec3 p3 = fract(vec3(p.xyx) * 0.1031);
+	p3 += dot(p3, p3.yzx + 33.33);
+	return fract((p3.x + p3.y) * p3.z);
+}
+
+float vnoise(vec2 p) {
+	vec2 i = floor(p);
+	vec2 f = fract(p);
+	f = f * f * (3.0 - 2.0 * f);
+	return mix(mix(hash12(i), hash12(i + vec2(1.0, 0.0)), f.x), mix(hash12(i + vec2(0.0, 1.0)), hash12(i + vec2(1.0, 1.0)), f.x), f.y);
+}
+
+// The colour of the meadow at world (x, z) on ground with this much moss and straw (0..1): withered, in broad calm
+// patches of a darker and a lighter tone with painted edges.
+vec3 meadow_color(vec2 xz, float mossy, float straw) {
+	float dry = clamp(straw + 0.6 * smoothstep(0.52, 0.62, vnoise(xz * 0.05 + 71.0) * 0.85 + vnoise(xz * 0.4) * 0.15), 0.0, 1.0);
+	float patches = smoothstep(0.46, 0.56, vnoise(xz * 0.085 + 23.0) * 0.8 + vnoise(xz * 0.6 + 9.0) * 0.2);
+	return mix(mix(green_color, moss_color, mossy), dry_color, dry) * mix(0.84, 1.08, patches);
+}
+
+// Where grass stands (0..1): dense islands with ragged edges, and open glades between them.
+float meadow_islands(vec2 xz) {
+	return smoothstep(0.47, 0.57, vnoise(xz * 0.075 + 3.0) * 0.6 + vnoise(xz * 0.21 + 17.0) * 0.28 + vnoise(xz * 0.9) * 0.12);
+}
+
+// How tall the grass stands at a spot: long waves of tall and short grass; thin grass, and the edge of an island
+// (both a low `density`), is low.
+float meadow_height(vec2 xz, float density) {
+	return mix(0.75, 1.55, vnoise(xz * 0.09)) * mix(0.8, 1.15, vnoise(xz * 0.55 + 31.0)) * mix(0.45, 1.0, density);
+}

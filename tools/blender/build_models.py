@@ -55,6 +55,8 @@ MATERIALS = {
     "ghost_hand": ((0.3, 0.85, 1.0), 2.0),  # the hand that flies off with the polearm: shown only then
     "face_liquid": ((0.3, 0.85, 1.0), 2.0),  # the veil over the hero's blank face, a window into space
     "blade": ((0.7, 0.88, 1.0), 2.0),
+    "plate": ((0.3, 0.32, 0.34), 0.0),  # pale worn metal: the edges and clamps of the containers
+    "iron": ((0.045, 0.05, 0.06), 0.0),  # dark metal in the recesses
     "gold": ((0.95, 0.6, 0.18), 0.0),
     # Fauna of the worlds: natural colours, vertex paint darkens them into patterns. Warmer and more
     # saturated than real life, so the cold moonlight of the levels doesn't turn them blue. Glowing parts
@@ -186,6 +188,39 @@ class Model:
         """Box of the given full size (x, y, z), centred on loc."""
         r = bmesh.ops.create_cube(self.bm, size=1.0, matrix=self._matrix(loc, rot, size))
         self._tag(r["verts"], mat)
+
+    def lathe(self, profile, segments=8, mat=BODY, turn=0.5):
+        """Solid of revolution round Z with flat sides: profile = [(radius, z), ...] from the bottom up.
+        `turn` rotates it by that part of a side (0.5: a flat side faces the front)."""
+        rings = []
+        for r, z in profile:
+            rings.append([self.bm.verts.new((r * math.cos(a), r * math.sin(a), z)) for a in
+                          (2 * math.pi * (k + turn) / segments for k in range(segments))])
+        self._skin_rings(rings, mat)
+
+    def block(self, storeys, chamfer, mat=BODY, centre=(0.0, 0.0)):
+        """A box with cut upright corners through storeys = [(size x, size y, z), ...] from the bottom up."""
+        rings = []
+        for sx, sy, z in storeys:
+            x, y, c = sx / 2, sy / 2, chamfer
+            pts = [(x, -y + c), (x, y - c), (x - c, y), (-x + c, y), (-x, y - c), (-x, -y + c), (-x + c, -y), (x - c, -y)]
+            rings.append([self.bm.verts.new((centre[0] + px, centre[1] + py, z)) for px, py in pts])
+        self._skin_rings(rings, mat)
+
+    def bar(self, outline, x0, x1, mat=BODY):
+        """A convex outline [(y, z), ...], counter-clockwise seen from +X, drawn out along X."""
+        rings = [[self.bm.verts.new((x, y, z)) for y, z in outline] for x in (x0, x1)]
+        self._skin_rings(rings, mat)
+
+    def _skin_rings(self, rings, mat):
+        n = len(rings[0])
+        self.bm.faces.new(list(reversed(rings[0])))
+        self.bm.faces.new(rings[-1])
+        for low, high in zip(rings[:-1], rings[1:]):
+            for k in range(n):
+                k2 = (k + 1) % n
+                self.bm.faces.new([low[k], low[k2], high[k2], high[k]])
+        self._tag([v for ring in rings for v in ring], mat)
 
     def blob(self, radii, loc, rot=(0, 0, 0), mat=BODY, detail=1):
         """Faceted ellipsoid (icosphere) with the given radii."""
@@ -801,18 +836,27 @@ def _scaled(elements, pivot, k):
 
 
 def chest():
-    """Supply chest. The neon seam and lock take the rarity colour in the game."""
+    """Reliquary of the ancients: a flared casket under a heavy arched lid, held by two broad clamps. The seam
+    under the lid and the eye of the lock take the rarity colour in the game."""
     m = Model("chest")
-    m.box((1.2, 0.8, 0.44), (0, 0, 0.28))  # body
-    m.box((1.24, 0.84, 0.18), (0, 0, 0.6))  # lid
-    m.box((1.08, 0.66, 0.07), (0, 0, 0.72))  # lid top
-    m.box((1.27, 0.87, 0.04), (0, 0, 0.5), mat=NEON)  # seam between body and lid
-    m.box((0.16, 0.05, 0.14), (0, 0.42, 0.46), mat=NEON)  # lock
-    for x in (-0.5, 0.5):
-        for y in (-0.3, 0.3):
-            m.box((0.14, 0.14, 0.06), (x, y, 0.03))  # feet
-    for x in (-0.35, 0.35):
-        m.box((0.06, 0.86, 0.2), (x, 0, 0.6))  # lid ribs
+    m.block([(1.12, 0.7, 0.05), (1.26, 0.84, 0.46)], 0.07)
+    m.block([(1.2, 0.78, 0.0), (1.2, 0.78, 0.09), (1.13, 0.71, 0.13)], 0.08, mat="plate")  # foot
+    m.block([(1.22, 0.8, 0.45), (1.22, 0.8, 0.53)], 0.07, mat=NEON)
+
+    def arch(grow, z0):
+        return [(0.42 + grow, z0), (0.42 + grow, 0.64), (0.29 + grow * 0.7, 0.81 + grow * 0.7), (0.1, 0.89 + grow),
+                (-0.1, 0.89 + grow), (-0.29 - grow * 0.7, 0.81 + grow * 0.7), (-0.42 - grow, 0.64), (-0.42 - grow, z0)]
+
+    m.bar(arch(0.0, 0.52), -0.6, 0.6)
+    for side in (-1, 1):
+        x = 0.4 * side
+        m.bar(arch(0.045, 0.52), x - 0.1, x + 0.1, mat="plate")  # clamp over the lid
+        m.bar([(0.37, 0.03), (0.47, 0.47), (-0.47, 0.47), (-0.37, 0.03)], x - 0.1, x + 0.1, mat="plate")
+        x = 0.61 * side
+        m.bar(arch(0.03, 0.52), x - 0.035, x + 0.035, mat="iron")  # end of the lid
+    # the lock: a shield with a glowing eye
+    m.bar([(0.49, 0.36), (0.49, 0.66), (0.4, 0.7), (0.4, 0.3)], -0.15, 0.15, mat="plate")
+    m.cone(0.085, 0.085, 0.05, (0, 0.5, 0.5), rot=(90, 0, 0), mat=NEON, segments=6)
     return m
 
 
