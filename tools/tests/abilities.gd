@@ -131,20 +131,20 @@ func _check_hook() -> void:
 ## Crouched, weapon attacks are refused on the server; other abilities still go.
 func _check_crouch() -> void:
 	var p := _player(4, {"spear": 1, "skill_dash": 1})
-	var before := int(_world.counters.abilities.get("spear_thrust", 0))
+	var before := int(_world.counters.abilities.get("spear_throw", 0))
 	var dashes := int(_world.counters.abilities.get("dash", 0))
 	p.motor["grounded"] = true  # crouching needs the ground; the test player floats in the sky
-	_press(p, "spear_thrust", 0.0, 0.0, NetConst.BTN_CROUCH)
-	_check("crouched: the spear is refused", int(_world.counters.abilities.get("spear_thrust", 0)), before)
-	_check("... and keeps its charge", p.ability_state["spear_thrust"][0], p.ability_state["spear_thrust"][2])
+	_press(p, "spear_throw", 0.0, 0.0, NetConst.BTN_CROUCH)
+	_check("crouched: the spear is refused", int(_world.counters.abilities.get("spear_throw", 0)), before)
+	_check("... and keeps its charge", p.ability_state["spear_throw"][0], p.ability_state["spear_throw"][2])
 	p.motor["grounded"] = true
 	_press(p, "dash", 0.0, 0.0, NetConst.BTN_CROUCH)
 	_check("crouched: the dash still goes", int(_world.counters.abilities.get("dash", 0)), dashes + 1)
-	_press(p, "spear_thrust")
-	_check("in the dash: the spear waits", int(_world.counters.abilities.get("spear_thrust", 0)), before)
+	_press(p, "spear_throw")
+	_check("in the dash: the spear waits", int(_world.counters.abilities.get("spear_throw", 0)), before)
 	p.motor["burst_time"] = 0.0
-	_press(p, "spear_thrust")
-	_check("standing: the spear goes", int(_world.counters.abilities.get("spear_thrust", 0)), before + 1)
+	_press(p, "spear_throw")
+	_check("standing: the spear goes", int(_world.counters.abilities.get("spear_throw", 0)), before + 1)
 
 
 func _player(peer: int, items: Dictionary) -> Player:

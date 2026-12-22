@@ -3,15 +3,15 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://t6jq3omwokyq"
-path="res://.godot/imported/spear_thrust.svg-fdc4afc3995b731d761764969794d74d.ctex"
+path="res://.godot/imported/spear_throw.svg-693cfb475f03313636d8adee9bbbc262.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://mods/core/icons/spear_thrust.svg"
-dest_files=["res://.godot/imported/spear_thrust.svg-fdc4afc3995b731d761764969794d74d.ctex"]
+source_file="res://mods/core/icons/spear_throw.svg"
+dest_files=["res://.godot/imported/spear_throw.svg-693cfb475f03313636d8adee9bbbc262.ctex"]
 
 [params]
 

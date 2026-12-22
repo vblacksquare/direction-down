@@ -371,6 +371,15 @@ func in_cone(origin: Vector3, forward: Vector3, reach: float, cos_half_angle: fl
 	return out
 
 
+## The middle of an enemy's body as it is drawn now, or null if there is none in the slot.
+func centre_of(slot: int) -> Variant:
+	var c: Variant = cur.get(slot)
+	if c == null or c[1] >= _defs.size():
+		return null
+	return (c[5] as Vector3).lerp(c[2], _progress(c, Time.get_ticks_msec() / 1000.0)) \
+			+ Vector3(0.0, _defs[c[1]].height * 0.5, 0.0)
+
+
 ## Where a ray meets the first enemy drawn on it, like EnemyWorld.raycast; `to` if there is none.
 func ray_end(from: Vector3, to: Vector3) -> Vector3:
 	var best := from.distance_to(to)

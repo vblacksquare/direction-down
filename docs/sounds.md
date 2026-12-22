@@ -59,8 +59,8 @@ and others hear it from the `ability` client event.
 |---|---|---|---|---|---|
 | `pistol_shot` | `_play_pistol` | short punchy energy pistol, not a real firearm | Kenney Sci-Fi (laser), FS "sci-fi pistol", Sonniss weapons | 4 | P1 |
 | `knife_swing` | `knife_combo`, `_play_knives` | fast blade whoosh, metallic edge | Kenney Impact, FS "blade swoosh", "sword whoosh" | 4 | P1 |
-| `spear_swing` | `spear_thrust` sweep | heavier, longer whoosh than the knife | FS "staff swing", "spear whoosh" | 4 | P1 |
-| `spear_hit` | the spear's blade lands on somebody (`Player.play_swing`, owner only) | deep, heavy blow with a little metal | Kenney Impact + a low synthesized thump | 3 | P1 |
+| `spear_swing` | `spear_throw`, the wind-up and throw | heavier, longer whoosh than the knife | FS "staff swing", "spear whoosh" | 4 | P1 |
+| `spear_hit` | the thrown spear sticks, in an enemy or the ground (`hit_sound` of the `spear` projectile) | deep, heavy blow with a little metal | Kenney Impact + a low synthesized thump | 3 | P1 |
 | `bolt_cast` | `_play_bolt` (ghost hand) | ghostly charge + release, airy, cyan | FS "magic cast", "spectral whoosh"; Logic (filtered noise + synth) | 3 | P1 |
 | `dash` | `dash` (windup 0.12 s, then takeoff) | thruster burst / air push | FS "jet burst", "dash whoosh"; Kenney Sci-Fi | 3 | P1 |
 | `slide` | `slide`, loop while sliding | knees and boots scraping the ground | FS "slide gravel", "metal scrape" | 1 loop | P2 |

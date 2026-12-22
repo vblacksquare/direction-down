@@ -20,6 +20,11 @@ var attack := false
 ## A blow made with the whole body (Player.play_swing). A dash or a slide has no room for one: it is refused until
 ## that is over, so a blow of the series is never spent unseen.
 var swing := false
+## A weapon that leaves the hand (ThrownWeapons): its charge does not come back with time but with the weapon,
+## when that has flown, stuck and returned. `cooldown` is then only what the descriptions show.
+var thrown := false
+## Needs the weapon in hand: refused while the player's thrown weapon is away. By default every `attack` does.
+var armed := false
 ## Key it gets when the player has not bound it: "mouse_left", "mouse_right", "mouse_middle" or a key
 ## name ("Q", "F"). Taken or empty: the first free key of AbilityBinds.DEFAULT_KEYS.
 var bind := ""
@@ -40,7 +45,7 @@ var play := Callable()
 ## Sound id (SoundDef) played where it is used, at the same moments as `play`; "" for none.
 var sound := ""
 ## What the hero does when the character selection shows the ability off: "attack" (the light polearm
-## combo), "heavy", "cast" or "" (nothing to show). A weapon attack shows "attack" unless told otherwise.
+## combo), "heavy", "throw", "cast" or "" (nothing to show). A weapon attack shows "attack" unless told otherwise.
 var preview := ""
 var mod_id := ""
 
@@ -57,6 +62,8 @@ func _init(d: Dictionary = {}, p_mod_id: String = "") -> void:
 	hold = bool(d.get("hold", hold))
 	attack = bool(d.get("attack", attack))
 	swing = bool(d.get("swing", swing))
+	thrown = bool(d.get("thrown", thrown))
+	armed = bool(d.get("armed", attack))
 	bind = str(d.get("bind", bind))
 	movement = bool(d.get("movement", movement))
 	reach = float(d.get("reach", reach))

@@ -12,6 +12,8 @@ signal struck
 ## A cast lets its bolt go: from the middle of the right palm, in global space. The bolt itself is made by
 ## whoever asked for the cast.
 signal cast_released(hand: Vector3)
+## The polearm leaves the left hand (throw_weapon()). The one that flies is made by whoever asked for the throw.
+signal thrown
 
 ## Ground speed (m/s) the walk and run cycles were made for (hero_anim.WALK_SPEED, RUN_SPEED): the cycles
 ## play faster or slower to match the real speed, so the feet don't slide.
@@ -66,6 +68,7 @@ const PACE := {"walk": WALK_SPEED, "run": RUN_SPEED, "crouch_walk": CROUCH_WALK_
 var player: AnimationPlayer
 var _cast: CastLayer
 var _swing: SwingLayer
+var _throw: ThrowLayer  # the throw, the empty hands, the catch
 var _combo := 0  # which sweep comes next
 var _last_pos := Vector3.INF
 var _velocity := Vector3.ZERO
@@ -127,6 +130,36 @@ func hold(seconds: float) -> void:
 		_swing.hold(seconds)
 
 
+## Throws the polearm with the left hand while the legs go on: thrown fires when it leaves the hand. After that
+## set_empty() says whether the hands are empty. False if the body is busy.
+func throw_weapon() -> bool:
+	if _throw == null or _bursting or _dead:
+		return false
+	if _cast:
+		_cast.stop()  # the torso is the throw's
+	if _swing:
+		_swing.cancel()
+	_throw.throw()
+	return true
+
+
+## The left hand goes up for the polearm coming back, which is there ThrowLayer.CATCH_AT seconds later.
+func catch_weapon() -> void:
+	if _throw and not _bursting and not _dead:
+		_throw.catch_weapon()
+
+
+## Whether the polearm is out of the hands: it is not drawn, and the arms swing free.
+func set_empty(on: bool) -> void:
+	if _throw:
+		_throw.set_empty(on)
+
+
+## Where the polearm is in the left hand, or would be, in global space. The identity without the model's layers.
+func weapon_pose() -> Transform3D:
+	return _throw.get_skeleton().global_transform * _throw.weapon_pose() if _throw else Transform3D.IDENTITY
+
+
 ## Throws a bolt with the right hand while the legs go on: cast_released fires when it leaves the palm.
 ## False during an attack, or while the last cast has not let its bolt go yet.
 func cast() -> bool:
@@ -163,6 +196,8 @@ func die() -> void:
 		_cast.stop()
 	if _swing:
 		_swing.cancel()
+	if _throw:
+		_throw.stop()
 	player.speed_scale = 1.0
 	_play(AnimStates.pick("death", player.get_animation_list()))
 	player.seek(0.0, true)
@@ -199,6 +234,8 @@ func update(delta: float, pos: Vector3, forward: Vector3, grounded: bool, burst:
 	if _swing:
 		_swing.plant(grounded and burst == "" and not _crouching and _raw_speed < MOVE_FROM)
 		_swing.advance(delta)
+	if _throw:
+		_throw.advance(delta)
 	_leg_surge(delta)
 	_drag(delta, burst == "slide" and not _dead, pos, forward)
 	if _dead:
@@ -207,6 +244,8 @@ func update(delta: float, pos: Vector3, forward: Vector3, grounded: bool, burst:
 	_bursting = burst != ""
 	if began and _swing:
 		_swing.cancel()
+	if began and _throw:
+		_throw.cancel()
 	if began:
 		_burst = _clip(burst)
 		_attack = ""
@@ -294,7 +333,7 @@ func _drag(delta: float, sliding: bool, pos: Vector3, forward: Vector3) -> void:
 	if sliding and _fade.ready():
 		var sk := _fade.get_skeleton()
 		tip = sk.global_transform * (_fade.pole_pose() * BLADE_TIP)
-	_cut.advance(delta, sliding, pos, forward, tip)
+	_cut.advance(delta, sliding and not (_throw and _throw.empty()), pos, forward, tip)
 	_slick.advance(delta, sliding, pos, forward)
 
 
@@ -347,6 +386,17 @@ func _add_skeleton_layers() -> void:
 		sk.move_child(_swing, _fade.get_index() + 1)
 		_swing.setup(sk, swings)
 		_swing.struck.connect(func() -> void: struck.emit())
+	_add_throw_layer(sk)
+
+
+func _add_throw_layer(sk: Skeleton3D) -> void:
+	if sk.find_bone("polearm") < 0 or not player.has_animation("run"):
+		return
+	_throw = ThrowLayer.new()
+	sk.add_child(_throw)
+	sk.move_child(_throw, (_swing.get_index() if _swing else _fade.get_index()) + 1)
+	_throw.setup(sk, player)
+	_throw.released.connect(func() -> void: thrown.emit())
 
 
 ## The clip that plays a state on this model (AnimStates.resolve): its own, a stand-in, idle at worst;

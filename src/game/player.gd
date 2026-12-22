@@ -452,6 +452,7 @@ func on_snapshot(s: Array, now: float) -> void:
 		pending_state = s
 	else:
 		mana = s[9]
+		_take_abilities(s[6])
 		PlayerMotor.unpack_state(motor, s[5])
 		position = s[1]
 		snaps.append([now, s[1], s[3], s[4]])
@@ -508,10 +509,7 @@ func _reconcile(s: Array) -> void:
 	velocity = s[2]
 	PlayerMotor.unpack_state(motor, s[5])
 	mana = s[9]
-	var defs := Abilities.table()
-	ability_state.clear()
-	for entry: Array in s[6]:
-		ability_state[defs[entry[0]].id] = [entry[1], entry[2], entry[3]]
+	_take_abilities(s[6])
 	if alive:
 		for f in history:
 			_predict(f, NetConst.PHYS_DT)
@@ -522,6 +520,13 @@ func _reconcile(s: Array) -> void:
 	# How far the server's answer moved us from where we had predicted to be.
 	if not teleported:
 		Perf.value("prediction_error_cm", predicted.distance_to(position) * 100.0)
+
+
+func _take_abilities(entries: Array) -> void:
+	var defs := Abilities.table()
+	ability_state.clear()
+	for entry: Array in entries:
+		ability_state[defs[entry[0]].id] = [entry[1], entry[2], entry[3]]
 
 
 ## Returns the abilities used.
@@ -766,6 +771,7 @@ func _pose() -> void:
 		_ward.advance(get_process_delta_time(), alive and float(motor["invuln_time"]) > 0.0)
 	if animator:
 		var t := visual.global_transform
+		animator.set_empty(world.thrown_view != null and world.thrown_view.out(peer_id))
 		animator.update(get_process_delta_time(), t.origin, -t.basis.z, bool(motor["grounded"]), burst,
 			bool(motor.get("crouching", false)))
 
@@ -785,6 +791,22 @@ func play_swing(period: float, reach: float, half_angle: float, hit_sound: Strin
 		return
 	_blow = {"step": int(motor["combo"]), "reach": reach, "angle": half_angle, "sound": hit_sound}
 	animator.attack(false, attack_speed(), _blow.step, period)
+
+
+## Throws the weapon from the left hand (the animation only; it leaves the hand ThrowLayer.RELEASE seconds later).
+func play_throw() -> void:
+	if animator:
+		animator.throw_weapon()
+	kick_camera(Vector3(-8.0, -8.0, -6.0))
+
+
+## Where the polearm is in the left hand, or would be while it is away, in global space.
+func weapon_pose() -> Transform3D:
+	var pose := animator.weapon_pose() if animator else Transform3D.IDENTITY
+	if pose == Transform3D.IDENTITY:
+		var stand := visual.global_transform if visual else global_transform
+		return stand * Transform3D(Basis(Vector3.RIGHT, -PI * 0.5), Vector3(-0.4, 1.2, -0.2))
+	return pose
 
 
 ## The way the blade of a combo blow moves in front of the player: right, left, right.

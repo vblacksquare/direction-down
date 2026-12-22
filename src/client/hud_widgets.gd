@@ -194,6 +194,7 @@ class AbilitySlot:
 	var _max_charges := 1
 	var _cd := 0.0
 	var _no_mana := false
+	var _blocked := false
 	var _flash := 0.0
 
 	func _init(p_def: AbilityDef, key_text: String) -> void:
@@ -214,8 +215,10 @@ class AbilitySlot:
 		_mono = HudStyle.monogram(Describe.label(def.name_key, def.id))
 
 	## state: [charges, seconds to the next charge, max charges].
-	func update(state: Array, mana: float, delta: float) -> void:
+	## blocked: needs the weapon that is away (AbilityDef.armed).
+	func update(state: Array, mana: float, delta: float, blocked: bool = false) -> void:
 		var was_empty := _charges == 0
+		_blocked = blocked
 		_charges = int(state[0])
 		_cd = float(state[1])
 		_max_charges = int(state[2])
@@ -230,9 +233,10 @@ class AbilitySlot:
 		var item := _box.get_canvas_item()
 		# A weapon's swing-to-swing time would only flicker.
 		var recharging := _charges < _max_charges and _cd > 0.0 and not def.attack
-		var usable := (_charges > 0 or def.attack) and not _no_mana
+		var brief := def.attack and not def.thrown
+		var usable := (_charges > 0 or brief) and not _no_mana and not _blocked
 		var icon_color := Color(Ink.BONE, 1.0 if usable else 0.25)
-		if _flash > 0.0 and usable and not def.attack:
+		if _flash > 0.0 and usable and not brief:
 			icon_color = Ink.BONE.lerp(Ink.SPIRIT, _flash)
 		HudWidgets.paint_icon(_box, r, _tex, _mono, icon_color, 36.0, def.id.length())
 		var line := Rect2(3.0, SIZE - 6.0, SIZE - 8.0, 7.0)
@@ -242,7 +246,7 @@ class AbilitySlot:
 			if _charges == 0:
 				HudWidgets.centered(_box, r, "%.1f" % _cd, 36, Ink.BONE)
 		if usable:
-			var grow := _flash * 5.0 if not def.attack else 0.0
+			var grow := _flash * 5.0 if not brief else 0.0
 			Ink.paint_stroke(item, line.grow_individual(0.0, grow * 0.5, 0.0, grow * 0.5), Ink.SPIRIT, 0.0, 1.0, false, 2)
 		if _max_charges > 1:
 			HudWidgets.centered(_box, Rect2(SIZE - 22.0, 2.0, 18.0, 20.0), str(_charges), 18, Ink.SPIRIT)
