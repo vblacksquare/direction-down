@@ -105,6 +105,14 @@ Files under `overrides/` in the mod folder replace game files (`overrides/src/x.
 works for the game's sounds, music, textures, icons and models too, except the hero's model
 (`mods/core/models/player.glb`): give the characters another one instead, see [Characters](#characters).
 
+Replacing a script is the way to change what no definition or hook reaches. Packs are mounted before the game's scripts
+are loaded, so every one of them can be replaced, autoloads too, but for the few that find the mods (`boot.gd`,
+`mod_set.gd`, `mod_info.gd`, `mod_requirements.gd`, `pck_reader.gd`). Mind the price: of two mods that replace the same script only one
+works, and an update of the game may break yours, so prefer a hook where there is one. Start from the script of the very
+version of the game you write for, and make the mod `both` if the server and the clients run it. If a replaced script does not
+compile, a server stops with the reason, and a client starts without the mod and says so in the "Моды" menu. Pack such a mod
+with the current `tools/pack_mod.gd`: an older one makes packs whose scripts an exported game ignores.
+
 Load order and disabled mods are set in the "Моды" menu and stored in `user://mods.cfg`
 (`[mods] order=[...] disabled=[...]`); `core` always loads first, the mod lower in the order wins.
 Changes apply on restart. The menu warns when two enabled packs contain the same file: it reads each

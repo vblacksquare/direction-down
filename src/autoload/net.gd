@@ -49,11 +49,7 @@ var _leaving: Dictionary = {}
 
 
 func _ready() -> void:
-	for a in OS.get_cmdline_user_args():
-		if not a.begins_with("--"):
-			continue
-		var kv := a.substr(2).split("=", true, 1)
-		args[kv[0]] = kv[1] if kv.size() > 1 else "true"
+	args = Boot.parse_args(OS.get_cmdline_user_args())
 	multiplayer.connected_to_server.connect(_on_connected_to_server)
 	multiplayer.connection_failed.connect(func() -> void: connection_failed.emit())
 	multiplayer.server_disconnected.connect(_on_server_disconnected)
@@ -146,7 +142,7 @@ func launch_local_server(port: int) -> bool:
 		a.append_array(["--path", ProjectSettings.globalize_path("res://")])
 	a.append_array(["--headless", "--", "--server", "--local", "--port=%d" % port])
 	a.append("--invulnerable")  # TEMP: players don't die in local games while enemies are being tuned.
-	for key in ["mods-dir", "mods-cfg", "mod-set", "config", "no-lobby", "lobby-countdown", "max-players",
+	for key in ["mods-dir", "mods-cfg", "mod-set", ModSet.BROKEN_ARG, "config", "no-lobby", "lobby-countdown", "max-players",
 			"max-enemies", "friendly-fire"]:
 		if has_arg(key):
 			a.append("--%s=%s" % [key, arg(key)])

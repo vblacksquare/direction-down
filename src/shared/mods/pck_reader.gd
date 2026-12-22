@@ -63,7 +63,8 @@ func mod_info(id: String) -> ModInfo:
 	return ModInfo.from_json(read_text(json_path), json_path)
 
 
-## Files whose replacement matters to other mods (engine export metadata does not).
+## Files whose replacement matters to other mods (what the export and tools/pack_mod.gd add for the engine does not).
 func content_paths() -> Array:
 	return files.keys().filter(func(p: String) -> bool:
-		return not p.begins_with("res://.godot/") and p != "res://project.binary")
+		return not p.begins_with("res://.godot/") and p != "res://project.binary" \
+			and p.get_extension() != "remap")
