@@ -1,62 +1,87 @@
 class_name MainMenu
 extends Control
-## Main menu: name, character, Play (local server + lobby), Connect (IP:port), Mods, Settings, Quit.
-## Lobby with "ready" and server settings comes later; for now Play starts the run directly.
+## Main menu over a 3D stage with the hero: Play (local server), Connect (IP:port), Mods, Settings, Quit.
+## Play and Connect lead to the character selection; the game starts once a character is locked in.
+## Lobby with "ready" and server settings comes later.
 
 signal play_requested(player_name: String)
 signal connect_requested(player_name: String, address: String)
 
+const COLUMN := 340.0
+const LEFT := 72.0
+## Where the hero stands, metres right of the screen's centre: beside the buttons, or between the panels.
+const SHIFT_HOME := 0.95
+const SHIFT_SELECT := -0.1
+
+var stage: MenuStage
+var select: CharacterSelect
+var _home: Control
 var _name: LineEdit
 var _address: LineEdit
+var _join_row: Control
+var _play: Button
 var _status: Label
+## Connect to this address after the lock; "" starts a local server.
+var _join_address := ""
 
 
 func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	var bg := ColorRect.new()
-	bg.color = Palette.SKY
-	add_child(bg)
-	bg.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	var center := CenterContainer.new()
-	add_child(center)
-	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	var box := VBoxContainer.new()
-	box.custom_minimum_size = Vector2(360, 0)
-	box.add_theme_constant_override("separation", 10)
-	center.add_child(box)
+	mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_home = Control.new()
+	_home.name = "Home"
+	_home.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(_home)
+	_home.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	var box := _build_home()
 
-	var title := UiTheme.heading(tr("MENU_TITLE"), 46)
-	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	box.add_child(title)
-	box.add_child(UiTheme.rule())
+	select = CharacterSelect.new()
+	select.name = "Select"
+	select.visible = false
+	add_child(select)
+	select.back_requested.connect(show_home)
+	select.locked.connect(_on_locked)
 
-	_name = LineEdit.new()
-	_name.placeholder_text = tr("MENU_NAME")
-	_name.text = Net.player_name
-	box.add_child(_name)
-
-	box.add_child(_character_picker())
-
-	box.add_child(_button("MENU_PLAY", func() -> void: play_requested.emit(_name.text)))
-
-	var row := HBoxContainer.new()
-	_address = LineEdit.new()
-	_address.placeholder_text = tr("MENU_ADDRESS")
-	_address.text = "127.0.0.1:%d" % Net.DEFAULT_PORT
-	_address.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	row.add_child(_address)
-	row.add_child(_button("MENU_CONNECT", func() -> void: connect_requested.emit(_name.text, _address.text)))
-	box.add_child(row)
-
-	box.add_child(_button("MENU_MODS", open_mods))
-	box.add_child(_button("MENU_SETTINGS", open_settings))
-	box.add_child(_button("MENU_QUIT", func() -> void: get_tree().quit()))
-
-	_status = Label.new()
-	_status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_status = HudStyle.label(16, 600)
+	_status.name = "Status"
 	_status.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	box.add_child(_status)
+	_status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_status.vertical_alignment = VERTICAL_ALIGNMENT_BOTTOM
+	add_child(_status)
+	_status.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
+	_status.offset_left = 200.0
+	_status.offset_right = -200.0
+	_status.offset_top = -30.0
+	_status.offset_bottom = -8.0
+	_status.grow_vertical = Control.GROW_DIRECTION_BEGIN
+
+	visibility_changed.connect(_sync_stage)
+	_sync_stage()
+	show_home()
 	Hooks.emit("menu.ready", {"menu": self, "box": box})
+
+
+func show_home() -> void:
+	select.unlock()
+	select.visible = false
+	_home.visible = true
+	_status.text = ""
+	if stage:
+		stage.reset_view()
+		stage.set_shift(SHIFT_HOME)
+	_play.grab_focus()
+
+
+## The character selection. `address`: the server to connect to after the lock, "" for a local game.
+func show_select(address: String = "") -> void:
+	_join_address = address
+	_home.visible = false
+	select.visible = true
+	select.unlock()
+	_status.text = ""
+	if stage:
+		stage.set_shift(SHIFT_SELECT)
+	select.focus_first()
 
 
 func open_mods() -> void:
@@ -80,32 +105,139 @@ func set_status(text: String) -> void:
 	_status.text = text
 
 
-## Which character to play: Net's "character" argument, which the server gets when joining.
-func _character_picker() -> Control:
-	var row := HBoxContainer.new()
-	var label := Label.new()
-	label.text = tr("MENU_CHARACTER")
-	row.add_child(label)
-	var pick := OptionButton.new()
-	pick.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	var ids: Array = Content.characters.keys()
-	var chosen := Content.character(Net.arg("character"))
-	for i in ids.size():
-		var def: CharacterDef = Content.characters[ids[i]]
-		pick.add_item(tr(def.name_key), i)
-		pick.set_item_tooltip(i, tr(def.desc_key))
-		if def == chosen:
-			pick.select(i)
-	if chosen:
-		Net.args["character"] = chosen.id
-	pick.item_selected.connect(func(i: int) -> void: Net.args["character"] = ids[i])
-	row.add_child(pick)
-	return row
+## The game did not start: says why and lets the player choose again.
+func set_failure(text: String) -> void:
+	select.unlock()
+	_status.text = text
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if not is_visible_in_tree() or not select.visible or select.is_locked or not event.is_action_pressed("ui_cancel"):
+		return
+	for child in get_children():
+		if child is Modal:
+			return
+	get_viewport().set_input_as_handled()
+	show_home()
+
+
+## The stage shares the viewport with the match, so it exists only while the menu is on screen.
+func _sync_stage() -> void:
+	if is_visible_in_tree() and stage == null:
+		stage = MenuStage.new()
+		add_child(stage)
+		var def := Content.character(Net.arg("character"))
+		if def:
+			stage.set_accent(def.color)
+		stage.set_shift(SHIFT_SELECT if select.visible else SHIFT_HOME, true)
+	elif not is_visible_in_tree() and stage:
+		remove_child(stage)  # at once: the match brings its own sky and camera
+		stage.queue_free()
+		stage = null
+	select.stage = stage
+
+
+func _on_locked() -> void:
+	if _join_address == "":
+		play_requested.emit(_name.text)
+	else:
+		connect_requested.emit(_name.text, _join_address)
+
+
+func _on_join() -> void:
+	var address := _address.text.strip_edges()
+	if address != "":
+		show_select(address)
+
+
+## Title, name and the column of buttons on the left. Returns the column, which mods add buttons to.
+func _build_home() -> VBoxContainer:
+	# Darkens the left side under the text and leaves the stage clear on the right.
+	var gradient := Gradient.new()
+	gradient.colors = PackedColorArray([Color(0.01, 0.015, 0.05, 0.85), Color(0.01, 0.015, 0.05, 0.0)])
+	var shade_tex := GradientTexture2D.new()
+	shade_tex.gradient = gradient
+	var shade := TextureRect.new()
+	shade.texture = shade_tex
+	shade.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	shade.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_home.add_child(shade)
+	shade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	shade.anchor_right = 0.6
+
+	var scroll := ScrollContainer.new()  # mods may add more buttons than fit
+	scroll.name = "Column"
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	_home.add_child(scroll)
+	scroll.set_anchors_preset(Control.PRESET_LEFT_WIDE)
+	scroll.offset_left = LEFT
+	scroll.offset_right = LEFT + COLUMN
+	scroll.offset_top = 40.0
+	scroll.offset_bottom = -40.0
+	var box := VBoxContainer.new()
+	box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	box.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	box.alignment = BoxContainer.ALIGNMENT_CENTER
+	box.add_theme_constant_override("separation", 8)
+	scroll.add_child(box)
+
+	# One word a line, large: the words of the title are short.
+	for word in tr("MENU_TITLE").split(" ", false):
+		var line := HudStyle.caption(58, Color.WHITE, 700)
+		line.text = word
+		line.add_theme_constant_override("line_spacing", 0)
+		box.add_child(line)
+	box.add_child(UiTheme.rule())
+	box.add_child(_gap(6))
+
+	var name_row := HBoxContainer.new()
+	name_row.add_theme_constant_override("separation", 12)
+	var name_label := HudStyle.label(16, 400, UiTheme.TEXT_DIM)
+	name_label.text = tr("MENU_NAME")
+	name_row.add_child(name_label)
+	_name = LineEdit.new()
+	_name.placeholder_text = tr("MENU_NAME")
+	_name.text = Net.player_name
+	_name.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	name_row.add_child(_name)
+	box.add_child(name_row)
+	box.add_child(_gap(6))
+
+	_play = _button("MENU_PLAY", show_select)
+	_play.custom_minimum_size.y = 54
+	_play.add_theme_font_size_override("font_size", 24)
+	UiTheme.primary(_play)
+	box.add_child(_play)
+	box.add_child(_button("MENU_CONNECT", func() -> void:
+		_join_row.visible = not _join_row.visible
+		if _join_row.visible:
+			_address.grab_focus()))
+	_join_row = HBoxContainer.new()
+	_join_row.visible = false
+	_address = LineEdit.new()
+	_address.placeholder_text = tr("MENU_ADDRESS")
+	_address.text = "127.0.0.1:%d" % Net.DEFAULT_PORT
+	_address.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_address.text_submitted.connect(func(_text: String) -> void: _on_join())
+	_join_row.add_child(_address)
+	_join_row.add_child(_button("MENU_JOIN_NEXT", _on_join))
+	box.add_child(_join_row)
+	box.add_child(_button("MENU_MODS", open_mods))
+	box.add_child(_button("MENU_SETTINGS", open_settings))
+	box.add_child(_button("MENU_QUIT", func() -> void: get_tree().quit()))
+	return box
+
+
+func _gap(height: float) -> Control:
+	var gap := Control.new()
+	gap.custom_minimum_size = Vector2(0, height)
+	return gap
 
 
 func _button(key: String, action: Callable) -> Button:
 	var b := Button.new()
 	b.text = tr(key)
-	b.custom_minimum_size = Vector2(0, 40)
+	b.alignment = HORIZONTAL_ALIGNMENT_LEFT
+	b.custom_minimum_size = Vector2(0, 42)
 	b.pressed.connect(action)
 	return b
