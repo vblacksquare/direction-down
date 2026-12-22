@@ -30,7 +30,6 @@ const BOLT_COOLDOWN := 0.5
 const DASH_SPEED := 30.0
 const DASH_TIME := 0.18
 const DASH_WINDUP := 0.12  # the push off the right leg before the hero takes off
-const ARC_RANGE := 10.0
 
 ## Where the first planet's pieces live, relative to this mod.
 const LEVEL_DIR := "level/planet1"
@@ -59,7 +58,6 @@ func _mod_init() -> void:
 	_register_level()
 	# Character passive: knife kills restore a bit of mana.
 	api.on("enemy.killed", _on_enemy_killed)
-	api.on("damage.after", _on_hit)
 
 
 ## The music, composed by tools/music/compose.py (which has the same tempos and lengths). The run's
@@ -259,7 +257,7 @@ func _register_abilities() -> void:
 	api.ability({"id": "knife_combo", "attack": true, "swing": true, "hold": true, "bind": "mouse_right",
 		"cooldown": KNIFE_COOLDOWN, "reach": KNIFE_REACH, "color": Color(0.2, 0.95, 1.0),
 		"use": _use_knives, "play": _play_knives, "predict": _predict_knives, "sound": "knife_swing"})
-	# The strafe: every character has it (skill_dash), each dash_accelerator adds a charge.
+	# The strafe: every character has it (skill_dash), each more copy of an item with it adds a charge.
 	api.ability({"id": "dash", "mana_cost": 10.0, "cooldown": 3.0, "charges_per_extra_copy": 1, "bind": "Q",
 		"movement": true, "color": Color(0.2, 0.95, 1.0), "predict": _predict_dash, "sound": "dash"})
 
@@ -286,19 +284,6 @@ func _register_items() -> void:
 	api.item(_with(weapon, {"id": "pistol", "ability": "pistol_shot"}))
 	api.item(_with(weapon, {"id": "arm_knives", "ability": "knife_combo"}))
 	BasePack.new(api).register()
-	# Items that do something of their own. They are in no pack yet.
-	# Active abilities are for players only: enemies don't have the AI to use them yet. Every character
-	# already has the dash (skill_dash): each accelerator is one more copy of it, so one more charge.
-	api.item({"id": "dash_accelerator", "rarity": "green", "ability": "dash", "enemy_allowed": false,
-		"values": {"charges": [1.0, 1.0]}})
-	# Enemies don't slide. "rest" is only for the description: the pause PlayerMotor keeps between slides.
-	api.item({"id": "sliding_kneepads", "rarity": "green", "enemy_allowed": false,
-		"stats": {"slide_invulnerable": 1.0, "slide_duration_pct": 30.0},
-		"values": {"rest": [PlayerMotor.SLIDE_REST, 0.0, "UNIT_SECONDS"]}})
-	api.item({"id": "incendiary_rounds", "rarity": "green",
-		"values": {"chance": [10.0, 10.0, "%"], "power": [100.0, 10.0, "%"]}})
-	api.item({"id": "chain_discharger", "rarity": "red",
-		"values": {"chance": [15.0, 0.0, "%"], "targets": [3.0, 2.0], "damage": [10.0, 0.0]}})
 
 
 ## The first one is the default.
@@ -524,55 +509,3 @@ func _predict_dash(motor: Dictionary, frame: Array, _stats: Dictionary, _stacks:
 
 func _predict_knives(motor: Dictionary, _frame: Array, _stats: Dictionary, _stacks: int) -> void:
 	PlayerMotor.next_blow(motor, 3)
-
-
-
-## On-hit items. Only real attacks (proc > 0) trigger them.
-func _on_hit(ctx: Dictionary) -> void:
-	if ctx.proc <= 0.0:
-		return
-	var world: World = ctx.world
-	var attacker: Dictionary = ctx.attacker
-	var target: Dictionary = ctx.target
-
-	var rounds := world.ref_stacks(attacker, "incendiary_rounds")
-	if rounds > 0 and not ctx.killed:
-		var def: ItemDef = Content.items["incendiary_rounds"]
-		if Combat.roll(world, attacker, def.value("chance", rounds) / 100.0 * ctx.proc):
-			Effects.apply(world, attacker, target, "burn", -1.0, def.value("power", rounds) / 100.0, 1, "incendiary_rounds")
-
-	var coils := world.ref_stacks(attacker, "chain_discharger")
-	if coils > 0:
-		var def: ItemDef = Content.items["chain_discharger"]
-		if Combat.roll(world, attacker, def.value("chance", coils) / 100.0 * ctx.proc):
-			_discharge(world, attacker, target, int(def.value("targets", coils)), def.value("damage", coils))
-
-
-## Lightning from the body that was hit to the attacker's opponents nearest to it.
-func _discharge(world: World, attacker: Dictionary, target: Dictionary, count: int, damage: float) -> void:
-	var from := world.ref_pos(target)
-	var victims: Array[Dictionary] = []
-	if attacker.kind == "player":
-		var exclude: Array = [target.id] if target.kind == "enemy" else []
-		for i in world.enemies.nearest(from, ARC_RANGE, count, exclude):
-			victims.append({"kind": "enemy", "id": i})
-		for body in FriendlyFire.around(world, attacker, from, ARC_RANGE):
-			if victims.size() < count and not (target.kind == "player" and target.id == body.id):
-				victims.append(body)
-	else:
-		var near := world.alive_player_targets()
-		near.sort_custom(func(a: Array, b: Array) -> bool:
-			return from.distance_squared_to(a[1]) < from.distance_squared_to(b[1]))
-		for t: Array in near:
-			if victims.size() >= count:
-				break
-			var player := {"kind": "player", "id": t[0]}
-			if not (target.kind == "player" and target.id == t[0]) and from.distance_to(world.ref_pos(player)) <= ARC_RANGE:
-				victims.append(player)
-	if victims.is_empty():
-		return
-	var ends: Array = victims.map(func(v: Dictionary) -> Vector3: return world.ref_pos(v))
-	world.counters.arcs += 1
-	world.push_event(["arcs", from, ends])
-	for v in victims:
-		Combat.deal(world, attacker, v, damage, "magical", 0.0, {"source": "chain_discharger"})

@@ -48,18 +48,19 @@ func _check_typos() -> void:
 		"test_mod: item test_item: unknown ability \"test_nothing\"",
 		"test_mod: effect test_effect: unknown damage type \"magic\" (did you mean \"magical\"?)",
 		"test_mod: api.on(\"damage.afer\"): no such hook (did you mean \"damage.after\"?)",
+		"test_mod: item test_item is in no pack, so nobody will ever get it",
 		"test_mod: item test_item has no text ITEM_TEST_ITEM_NAME",
 		"test_mod: effect test_effect has no text EFFECT_TEST_EFFECT_NAME",
 	]:
 		_check("reported: " + line, line in problems, true)
 	_check("a stat's default, min and max are known fields", problems.any(func(p: String) -> bool: return "test_stat" in p), false)
-	_check("nothing else is reported", problems.size(), 7)
-	_check("each problem is reported once", Mods.check().size(), 7)
+	_check("nothing else is reported", problems.size(), 8)
+	_check("each problem is reported once", Mods.check().size(), 8)
 
 	# Replacing base content is allowed: the log notes it, it is not a problem.
-	api.item({"id": "leg_servos", "rarity": "green"})
+	api.item({"id": "leg_servos", "pack": "base", "rarity": "green"})
 	_check("a mod replaces an item by its id", (Content.items["leg_servos"] as ItemDef).mod_id, "test_mod")
-	_check("... and that is not a problem", Mods.check().size(), 7)
+	_check("... and that is not a problem", Mods.check().size(), 8)
 
 
 func _check_hooks() -> void:

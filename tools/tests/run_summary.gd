@@ -56,9 +56,9 @@ func _check_stats() -> void:
 	var golem := _enemy("golem", {})
 	Combat.deal(_world, _ref(a), golem, 10.0, "magical", 0.0, {"source": "hand_bolt"})
 	_check("an ability's damage counts for its item", rec.sources.get("ghost_hand"), 10.0)
-	Effects.apply(_world, _ref(a), golem, "burn", -1.0, 1.0, 1, "incendiary_rounds")
+	Effects.apply(_world, _ref(a), golem, "burn", -1.0, 1.0, 1, "overload_coil")
 	_burn_tick(a.peer_id, golem)
-	_check("damage over time counts for the item that applied it", rec.sources.get("incendiary_rounds"), 2.0)
+	_check("damage over time counts for the item that applied it", rec.sources.get("overload_coil"), 2.0)
 	Combat.deal(_world, _ref(a), golem, 5.0, "pure", 0.0)
 	_check("damage without a source still counts", rec.damage, 57.0)
 	_check("... but for no item", rec.sources.size(), 3)
@@ -293,13 +293,13 @@ func _check_screen(what: String, screen: RunSummaryScreen, count: int) -> void:
 func _fake_summary(count: int, won: bool) -> Dictionary:
 	var items: Array = []
 	for id: String in ["spear", "ghost_hand", "leg_servos", "jump_implant", "armor_plate", "nanobots",
-			"targeting_module", "dash_accelerator", "incendiary_rounds", "chain_discharger"]:
+			"targeting_module", "leech_filter", "overload_coil", "star_reactor"]:
 		items.append([id, 12])
 	var players: Array = []
 	for i in count:
 		players.append({"name": "Игрок с длинным именем %d" % i, "kills": 1234, "damage": 9876543, "taken": 54321,
-			"deaths": 3, "picked": 99, "items": items, "more_items": 7, "best": ["chain_discharger", 8765432],
-			"killer": ["wisp", [["incendiary_rounds", 2], ["armor_plate", 1]]],
+			"deaths": 3, "picked": 99, "items": items, "more_items": 7, "best": ["star_reactor", 8765432],
+			"killer": ["wisp", [["overload_coil", 2], ["armor_plate", 1]]],
 			"lines": ["Строка из мода, длинная настолько, что переносится на вторую"]})
 	return {"won": won, "time": 3671.0, "difficulty": 12.34, "players": players, "lines": ["Мод: строка для всей команды"]}
 

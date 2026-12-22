@@ -1,17 +1,16 @@
 extends Node
-## The sliding kneepads (invulnerable and longer slides) on a real server-side World: stacking, the
-## invulnerability window, slide spam, the owning client's prediction under lag, and the texts and icon of
-## every one of the base game's ten items. Exits with code 1 if a check fails.
+## The stats that change the slide (slide_invulnerable, slide_duration_pct), given by a test item, on a real
+## server-side World: stacking, the invulnerability window, slide spam and the owning client's prediction under
+## lag. Exits with code 1 if a check fails.
 ##
-## Usage: godot --headless --path . --script res://tools/tests/run.gd -- res://tools/tests/kneepads.gd
+## Usage: godot --headless --path . --script res://tools/tests/run.gd -- res://tools/tests/slide_stats.gd
 
 const DT := NetConst.PHYS_DT
 ## A flat floor high above the level: its top, metres.
 const FLOOR := 100.0
 ## One-way lag of the prediction check, frames (100 ms).
 const LAG := 6
-const TEN := ["leg_servos", "jump_implant", "armor_plate", "nanobots", "targeting_module", "dash_accelerator",
-	"sliding_kneepads", "incendiary_rounds", "blood_circuit", "chain_discharger"]
+const ITEM := "test_slider"
 
 var _world: World
 var _frames := 0
@@ -22,6 +21,7 @@ var _peers := 0
 func _ready() -> void:
 	TranslationServer.set_locale("ru")
 	Mods.load_all("server")
+	Content.register_item(ItemDef.new({"id": ITEM, "stats": {"slide_invulnerable": 1.0, "slide_duration_pct": 30.0}}, "test"))
 	_world = World.new()
 	add_child(_world)
 	_world.setup_server(1)
@@ -46,15 +46,13 @@ func _physics_process(_delta: float) -> void:
 	_check_spam()
 	_check_lagged_prediction()
 	_check_ward()
-	_check_ten_items()
-	_check_enemy_arcs()
-	print("[test] kneepads: %s" % ("ok" if _failed == 0 else "%d failed" % _failed))
+	print("[test] slide_stats: %s" % ("ok" if _failed == 0 else "%d failed" % _failed))
 	get_tree().quit(1 if _failed > 0 else 0)
 
 
 func _check_stacking() -> void:
-	var one := StatBlock.compute({}, {"sliding_kneepads": 1})
-	var three := StatBlock.compute({}, {"sliding_kneepads": 3})
+	var one := StatBlock.compute({}, {ITEM: 1})
+	var three := StatBlock.compute({}, {ITEM: 3})
 	_check("one copy: invulnerable, slows down 30% longer",
 		[one.slide_invulnerable > 0.0, one.slide_duration_pct], [true, 30.0])
 	_check("three copies: the same per copy", [three.slide_invulnerable > 0.0, three.slide_duration_pct], [true, 90.0])
@@ -62,7 +60,7 @@ func _check_stacking() -> void:
 	# Frames a slide from a standstill loses speed for, by copies held.
 	var slowing: Array = []
 	for copies in 4:
-		var p := _player({"sliding_kneepads": copies} if copies > 0 else {})
+		var p := _player({ITEM: copies} if copies > 0 else {})
 		_land(p)
 		var n := 0
 		while _sliding(p) and n < 2000:
@@ -82,7 +80,7 @@ func _check_window() -> void:
 	_check("without the item a slide does not protect", [_sliding(plain), _hurts(plain)], [true, true])
 	_check("... and the next one waits the usual rest", plain.motor["slide_rest"], PlayerMotor.SLIDE_REST, 0.001)
 
-	var p := _player({"sliding_kneepads": 1})
+	var p := _player({ITEM: 1})
 	_check("before the slide the hero can be hurt", _hurts(p), true)
 	_land(p)
 	_check("invulnerable from the slide's first step", [_sliding(p), _hurts(p)], [true, false])
@@ -113,7 +111,7 @@ func _check_window() -> void:
 ## by at least as long without one, so the protected share of the time stays under a half.
 func _check_spam() -> void:
 	for copies: int in [1, 3, 20]:
-		var p := _player({"sliding_kneepads": copies})
+		var p := _player({ITEM: copies})
 		# [first frame, frame after the last] of every slide.
 		var slides: Array = []
 		var protected := 0
@@ -145,8 +143,8 @@ func _check_spam() -> void:
 
 ## The server gets each frame LAG frames after the client predicted it and its answer takes as long back.
 func _check_lagged_prediction() -> void:
-	var server := _player({"sliding_kneepads": 3})
-	var client := _player({"sliding_kneepads": 3})
+	var server := _player({ITEM: 3})
+	var client := _player({ITEM: 3})
 	var frames: Array = []
 	for i in 900:
 		var buttons := NetConst.BTN_SPRINT
@@ -189,71 +187,6 @@ func _check_ward() -> void:
 	_check("... closes over a protected hero", [ward.visible, ward.strength], [true, 1.0])
 	ward.advance(1.0, false)
 	_check("... and clears", ward.visible, false)
-
-
-func _check_ten_items() -> void:
-	for id: String in TEN:
-		var def: ItemDef = Content.items.get(id)
-		if def == null:
-			_check("item " + id + " is registered", false, true)
-			continue
-		var missing: Array = []
-		for key: String in [def.name_key, def.short_key, def.lore_key]:
-			if Describe.t(key) == key:
-				missing.append(key)
-		if HudStyle.icon(def.mod_id, def.id) == null:
-			missing.append("icon")
-		if def.stats.is_empty() and Describe.t(def.desc_key) == def.desc_key:
-			missing.append(def.desc_key)
-		_check("%s has its name, short phrase, lore and icon" % id, missing, [])
-		_check("... picking it up shows the short phrase", Describe.short(def, 2), Describe.t(def.short_key))
-		var text := Describe.item(def, 3)
-		var wrong: Array = []
-		for stat_id: String in def.stats:
-			var stat: StatDef = Content.stats[stat_id]
-			if stat.flag:
-				continue
-			for amount: float in [def.stats[stat_id] * 3.0, float(def.stats[stat_id])]:
-				if Describe.amount(amount, stat.unit, true) not in text:
-					wrong.append([stat_id, amount])
-		for name: String in def.values:
-			if Describe.value_text(def, name, 3) not in text:
-				wrong.append(name)
-		if "{" in text:
-			wrong.append("unfilled {}")
-		_check("... its description gives the numbers per copy and in total", wrong, [])
-
-	var charges: ItemDef = Content.items["dash_accelerator"]
-	for copies: int in [1, 3]:
-		var state := {}
-		Abilities.sync(state, {"skill_dash": 1, "dash_accelerator": copies})
-		_check("%d accelerators give the charges their text promises" % copies, state["dash"][2],
-			1 + int(charges.value("charges", copies)))
-
-
-## An enemy with the chain discharger strikes the players nearest to the one it hit, however they joined.
-func _check_enemy_arcs() -> void:
-	for p: Player in _world.players.values():
-		p.alive = false
-	# Joined in this order, at these distances from the one who is hit.
-	var at := {}
-	for x: float in [0.0, 8.0, 6.0, 2.0, 4.0]:
-		var p := _player({})
-		p.position.x = x
-		at[x] = p
-	var enemy := {"kind": "enemy", "id": _world.enemies.spawn("spider", Vector3(0.0, FLOOR, 1.0),
-		{"chain_discharger": 1}, 1.0)}
-	var def: ItemDef = Content.items["chain_discharger"]
-	var always: Array = def.values["chance"]
-	def.values["chance"] = [100.0, 0.0, "%"]
-	Combat.deal(_world, enemy, {"kind": "player", "id": at[0.0].peer_id}, 1.0, "pure")
-	def.values["chance"] = always
-	var struck: Array = []
-	for x: float in at:
-		if x > 0.0 and at[x].hp < at[x].stats["max_health"]:
-			struck.append(x)
-	struck.sort()
-	_check("an enemy's lightning takes the three nearest other players", struck, [2.0, 4.0, 6.0])
 
 
 # --- Helpers -------------------------------------------------------------------

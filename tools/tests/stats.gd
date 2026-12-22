@@ -149,10 +149,10 @@ func _check_attack_speed() -> void:
 
 
 func _check_descriptions() -> void:
-	var rounds: ItemDef = Content.items["incendiary_rounds"]
-	_check("item numbers grow per copy", rounds.value("chance", 3), 30.0)
-	var text := Describe.item(rounds, 3)
-	_check("description shows the numbers for the copies held", "30% (+10% за копию)" in text, true)
+	var ember: ItemDef = Content.items["ember_heart"]
+	_check("item numbers grow per copy", ember.value("power", 3), 150.0)
+	var text := Describe.item(ember, 3)
+	_check("description shows the numbers for the copies held", "150% (+25% за копию)" in text, true)
 	var plate := Describe.item(Content.items["armor_plate"], 3)
 	_check("stat bonuses describe themselves", plate.begins_with("Броня +12 (+4 за копию)"), true)
 	_check("no untranslated keys", "ITEM_" in plate or "STAT_" in plate, false)

@@ -11,7 +11,8 @@ var short_key := ""
 var desc_key := ""
 var lore_key := ""
 var rarity := "white"
-## Id of the pack of cards it belongs to (PackDef), or "".
+## Id of the pack of cards it belongs to (PackDef). Whatever chests or the director give is in one; "" is for
+## what belongs to someone from the start: weapons, movement skills, the items of elites and bosses.
 var pack := ""
 ## stat id -> value added per copy.
 var stats: Dictionary = {}

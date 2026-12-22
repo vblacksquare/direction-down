@@ -18,6 +18,7 @@ var _rolls: Array[Dictionary] = []
 func _ready() -> void:
 	TranslationServer.set_locale("ru")
 	Mods.load_all("client")
+	Content.register_item(ItemDef.new({"id": "test_dash_charge", "ability": "dash"}, "test"))
 	var api := ModApi.new(_mod())
 	# A mod's own object, placed by its own count.
 	api.map_object({"id": "test_urn", "count": 3, "gold": 5.0, "name_key": "OBJECT_BARREL_NAME"})
@@ -135,13 +136,14 @@ func _check_packs() -> void:
 	mod.pack({"id": "test_pack", "weight": 50.0, "name_key": "PACK_BASE"})
 	mod.item({"id": "test_white", "pack": "test_pack", "rarity": "white"})
 	mod.item({"id": "test_red", "pack": "test_pack", "rarity": "red"})
+	mod.item({"id": "test_loose", "rarity": "white"})
 	mod.pack({"id": "test_never", "weight": 0.0, "name_key": "PACK_BASE"})
 	mod.item({"id": "test_hidden_away", "pack": "test_never", "rarity": "white"})
 	var small: Dictionary = Content.map_objects.chest_small.rarities
 	var got := _draws(small)
-	_check("small chest: base pack", got.packs.get("base", 0.0), 100.0 / 160.0, 0.015)
-	_check("... a second pack by its weight", got.packs.get("test_pack", 0.0), 50.0 / 160.0, 0.015)
-	_check("... items in no pack", got.packs.get("", 0.0), 10.0 / 160.0, 0.01)
+	_check("small chest: base pack", got.packs.get("base", 0.0), 100.0 / 150.0, 0.015)
+	_check("... a second pack by its weight", got.packs.get("test_pack", 0.0), 50.0 / 150.0, 0.015)
+	_check("... items in no pack never", got.packs.has(""), false)
 	_check("... a pack of weight 0 never", got.packs.has("test_never"), false)
 	_check("... rarities inside the base pack", got.base_green, 0.18, 0.015)
 	_check("... a rarity a pack lacks is shared out", got.test_red, 2.0 / 82.0, 0.015)
@@ -152,7 +154,7 @@ func _check_packs() -> void:
 	_check("chest.roll can change the packs", _draws(small).packs.keys(), ["test_pack"])
 	Hooks.off("chest.roll", only)
 	_check("nothing to give: no item", _world.objects._roll_item("small", {"no_such": 1.0}), "")
-	for id: String in ["test_white", "test_red", "test_hidden_away"]:
+	for id: String in ["test_white", "test_red", "test_hidden_away", "test_loose"]:
 		Content.items.erase(id)
 	for id: String in ["test_pack", "test_never"]:
 		Content.packs.erase(id)
@@ -232,10 +234,10 @@ func _check_drop() -> void:
 func _check_take() -> void:
 	var a := _player(1, Vector3(0.0, 0.1, 0.0))
 	var b := _player(2, Vector3(0.5, 0.1, 0.0))
-	a.items.merge({"dash_accelerator": 1, "leg_servos": 1})
+	a.items.merge({"test_dash_charge": 1, "leg_servos": 1})
 	a.recompute_stats()
 	a.hp = 40.0
-	_drop(a, "dash_accelerator")
+	_drop(a, "test_dash_charge")
 	var charges: int = a.ability_state.dash[0]
 	_world.player_interact(a)
 	_check("taking it back gives no ready charge", [a.ability_state.dash[0], a.ability_state.dash[2]], [charges, charges + 1])

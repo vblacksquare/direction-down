@@ -156,7 +156,8 @@ func use(p: Player, object: Dictionary) -> void:
 
 
 ## First the pack, by the chance of each (PackDef.weight), then an item inside it: its rarity by the weights of the
-## object, then any item of that rarity. Packs and rarities that have nothing to give are left out of the draw.
+## object, then any item of that rarity. Packs and rarities that have nothing to give are left out of the draw;
+## items in no pack never come out.
 func _roll_item(tier: String, weights: Dictionary) -> String:
 	var ctx := {"world": world, "tier": tier, "packs": Content.pack_weights(), "rarities": weights.duplicate(), "item": ""}
 	Hooks.emit("chest.roll", ctx)

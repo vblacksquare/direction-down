@@ -125,7 +125,7 @@ never checked. Private repositories are not supported.
 | `api.stat({...})` | Stat: `id`, `default`, `min`, `max`, `percent`, `unit`, `flag` |
 | `api.rarity({...})` | Rarity: `id`, `color`, `weight` (how often enemies get its items; chests have their own weights), `pickup_sound` |
 | `api.pack({...})` | Pack of cards: `id`, `weight` (its chance against the other packs in a chest, default 100; 0: never); its name is `PACK_<ID>` in `lang/ru.json`. Core has `base`, the cards that only raise stats (`mods/core/base_pack.gd`) |
-| `api.item({...})` | Item (a card): `id`, `pack` (id of the pack it belongs to, may be left out), `rarity`, `stats` (value per copy), `values` (numbers of its behaviour), `enemy_allowed`, `chest_allowed`, `droppable` (see Passing items), `ability` (id of the ability it grants), `enemy_attacks` (attacks an enemy carrying it uses, see Bosses), `hidden`, `innate` (see Movement) |
+| `api.item({...})` | Item (a card): `id`, `pack` (id of the pack it belongs to; without one neither chests nor the director give it, which is right only for weapons and the like), `rarity`, `stats` (value per copy), `values` (numbers of its behaviour), `enemy_allowed`, `chest_allowed`, `droppable` (see Passing items), `ability` (id of the ability it grants), `enemy_attacks` (attacks an enemy carrying it uses, see Bosses), `hidden`, `innate` (see Movement) |
 | `api.enemy({...})` | Enemy: `id`, `health`, `speed`, `damage`, `attack_range`, `attack_cooldown`, `radius`, `height`, `cost`, `gold`, `min_difficulty`, `weight`, `color`, `control_resist`, `model` (.glb; an animated one times the attack, see `tools/blender/ANIMATION.md`); ranged: `projectile`, `preferred_range`, `spread` (degrees); flying: `fly_height`; climbing walls of any height and over other enemies (a pressing horde piles up, riders move with what they stand on): `climbs`; leaping onto ledges and onto enemies in the way, then running over their backs: `jump_height` (metres); sounds: `attack_sound`, `death_sound`; a boss: `boss`, see Bosses |
 | `api.enemy_attack({...})` | Telegraphed attack of an enemy, see Bosses |
 | `api.elite({...})` | Elite modifier, see [Elites](#elites) |
@@ -386,7 +386,7 @@ letting go of crouch runs it out along the ground. After a slide no landing star
 A jump within `HOP_WINDOW` seconds of landing (or pressed just before it) while moving and not crouched is a
 bunny hop: it adds `HOP_GAIN` m/s, up to `HOP_MAX_MULT` times the walking or sprinting speed.
 
-Two stats change the slide, for any item (core's `sliding_kneepads` uses both):
+Two stats change the slide, for any item (no item of the base game uses them now):
 
 - `slide_duration_pct`: a slide takes that much longer to lose its speed after speeding up;
 - `slide_invulnerable` (> 0): the body is invulnerable for as long as it slides, and the next slide has to wait
@@ -653,8 +653,7 @@ api.map_object({"id": "my_chest", "group": "chest", "weight": 10.0, "cost": 60.0
 The name is `OBJECT_<ID>_NAME`. Map objects need a `both` mod. The hooks `object.spawn`, `object.use` (price,
 gold and rarities can be changed, or the use cancelled) and `object.used` run on the server for every object,
 and `chest.roll` for every object that gives an item. An item is drawn in two
-steps: first the pack, by the `weight` of each (items in no pack count together as one of weight 10,
-`Content.LOOSE_WEIGHT`), then a card inside it: its rarity by the object's `rarities`, then any card of that
+steps: first the pack, by the `weight` of each (an item in no pack never comes out), then a card inside it: its rarity by the object's `rarities`, then any card of that
 rarity. A pack without a card of the object's rarities is left out; a rarity the pack lacks gives its share to
 the others. `world.objects.add(id, position)` places one by hand.
 
@@ -809,7 +808,7 @@ during a run unless a handler lowers it.
 | `director.rate` | `world, rate` |
 | `server.load` | `level, spawn_scale, far, lod_every` (the last three mutable): the server's ticks run over budget (or no longer do) and it changes how much it eases off (see LoadControl.LEVELS) |
 | `director.spawn` | `world, enemy, elite, position, items, hp_mult, cancel`: `elite` is the chosen EliteDef id (empty: ordinary); change it to change the choice (the price is already paid), its items and health come on top of `items` and `hp_mult` |
-| `chest.roll` | `world, tier, packs` and `rarities` (weights, mutable; the pack is drawn first, `""` is the items in no pack), `item` (set to force) |
+| `chest.roll` | `world, tier, packs` and `rarities` (weights, mutable; the pack is drawn first), `item` (set to force) |
 | `object.spawn` | `world, def_id, position, cancel`: a map object is about to be placed; change `def_id` or `position` |
 | `object.use` | `world, player, id, def_id, position, cost, gold, rarities, cancel`: a player uses a map object; `cost`, `gold` and `rarities` are mutable |
 | `object.used` | same, plus `item` (the id it gave, may be empty) |

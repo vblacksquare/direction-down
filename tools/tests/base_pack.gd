@@ -51,8 +51,17 @@ func _check_cards() -> void:
 			raised[stat] = true
 			if not Content.stats.has(stat) or float(def.stats[stat]) <= 0.0:
 				wrong.append(stat)
+		var text := Describe.item(def, 3)
+		for stat_id: String in def.stats:
+			var stat: StatDef = Content.stats[stat_id]
+			for amount: float in [def.stats[stat_id] * 3.0, float(def.stats[stat_id])]:
+				if not stat.flag and Describe.amount(amount, stat.unit, true) not in text:
+					wrong.append("the text lacks %s %s" % [stat_id, amount])
 		_check(def.id, wrong, [])
 	_check("cards per rarity", per_rarity, {"white": 11, "green": 7, "red": 5})
+	var loose := Content.items.values().filter(func(d: ItemDef) -> bool:
+		return d.pack == "" and (d.chest_allowed or d.enemy_allowed)).map(func(d: ItemDef) -> String: return d.id)
+	_check("no item to be found is outside a pack", loose, [])
 	for stat: String in ["max_health", "health_regen", "max_mana", "mana_regen", "armor", "magic_resist", "evasion",
 			"damage_pct", "attack_speed_pct", "crit_chance", "crit_mult", "luck", "lifesteal", "move_speed_pct"]:
 		_check("a card raises %s" % stat, raised.has(stat), true)
