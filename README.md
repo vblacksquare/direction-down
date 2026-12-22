@@ -75,7 +75,8 @@ first time it was met.
 ## Pause and reconnect
 
 Any player can pause the whole server, and a disconnect pauses it automatically. Any player can unpause; the
-match resumes after a 3-2-1 countdown. There is no timeout. A player who comes back under the same name during
+match resumes after a 3-2-1 countdown. While paused the mouse only turns the camera around the hero; it swings
+back to the aim as the countdown ends. There is no timeout. A player who comes back under the same name during
 the same run gets their items, gold, health, mana and position back. The server drops a silent client after
 3–8 s.
 
