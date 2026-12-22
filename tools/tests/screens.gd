@@ -1,6 +1,7 @@
 extends Node
 ## Where the client's screens meet: the character sheet under the in-game menu and the end screen, settings
-## closed by the screen beneath them going away. Exits with code 1 if a check fails.
+## closed by the screen beneath them going away, a character only looked at in the lobby. Exits with code 1
+## if a check fails.
 ##
 ## Usage: godot --headless --path . --script res://tools/tests/run.gd -- res://tools/tests/screens.gd
 
@@ -32,6 +33,7 @@ func _physics_process(_delta: float) -> void:
 func _run() -> void:
 	await _check_sheet()
 	await _check_settings_saved()
+	await _check_looked_at_character()
 	_remove(_path)
 	print("[test] screens: %s" % ("ok" if _failed == 0 else "%d failed" % _failed))
 	get_tree().quit(1 if _failed > 0 else 0)
@@ -98,6 +100,25 @@ func _check_settings_saved() -> void:
 	cfg.load(_path)
 	_check("closed with the screen beneath: saved", cfg.get_value("screen", "fov", 0.0), 95.0)
 	Settings.values = Settings.defaults()
+
+
+## The lobby's run can start while its character selection is open: only a locked-in choice counts.
+func _check_looked_at_character() -> void:
+	var ids: Array = Content.characters.keys()
+	for locked: bool in [false, true]:
+		Net.args["character"] = ids[0]
+		var screen := LobbyScreen.new()
+		add_child(screen)
+		screen.open_select()
+		screen.select.pick(ids[1])
+		if locked:
+			screen.select.lock_in()
+		remove_child(screen)
+		screen.queue_free()
+		await get_tree().process_frame
+		_check("the run starts with the character %s" % ("locked in" if locked else "chosen before, not one looked at"),
+			Net.args["character"], ids[1] if locked else ids[0])
+	Net.args.erase("character")
 
 
 func _remove(path: String) -> void:
