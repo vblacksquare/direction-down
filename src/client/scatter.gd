@@ -553,11 +553,9 @@ func _patch_mesh(rng: RandomNumberGenerator, layer: Dictionary) -> ArrayMesh:
 
 
 func _mesh_from_model(path: String) -> Mesh:
-	if not ResourceLoader.exists(path):
-		push_warning("[level] no scatter model %s" % path)
-		return null
-	var scene := load(path) as PackedScene
+	var scene := ModFiles.scene(path)
 	if scene == null:
+		push_warning("[level] no scatter model %s" % path)
 		return null
 	var root := scene.instantiate()
 	var found: Mesh = null

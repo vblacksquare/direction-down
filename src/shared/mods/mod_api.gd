@@ -97,7 +97,7 @@ func sound(d: Dictionary) -> SoundDef:
 	var paths := PackedStringArray()
 	for f in def.files:
 		var path := f if f.begins_with("res://") else mod.dir.path_join(f)
-		if not ResourceLoader.exists(path):
+		if not ModFiles.exists(path):
 			Mods.report("%s: sound %s: no file %s" % [mod.id, def.id, path])
 			continue
 		paths.append(path)
@@ -116,7 +116,7 @@ func music(d: Dictionary) -> MusicDef:
 		return def
 	if not def.file.begins_with("res://"):
 		def.file = mod.dir.path_join(def.file)
-	if ResourceLoader.exists(def.file):
+	if ModFiles.exists(def.file):
 		Content.register_music(def)
 	else:
 		Mods.report("%s: music %s: no file %s" % [mod.id, def.id, def.file])

@@ -464,9 +464,7 @@ func _scene_of(piece: LevelPieceDef) -> PackedScene:
 	if piece.glb == "":
 		return null
 	if not _scenes.has(piece.glb):
-		var scene: PackedScene = null
-		if ResourceLoader.exists(piece.glb):
-			scene = load(piece.glb) as PackedScene
+		var scene := ModFiles.scene(piece.glb)
 		if scene == null:
 			push_warning("[level] no model %s for piece %s" % [piece.glb, piece.id])
 		_scenes[piece.glb] = scene

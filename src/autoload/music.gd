@@ -224,7 +224,7 @@ func _build() -> void:
 
 
 func _load(def: MusicDef) -> AudioStream:
-	var stream: AudioStream = load(def.file) as AudioStream
+	var stream := ModFiles.audio(def.file)
 	if stream == null:
 		push_warning("[music] %s: cannot load %s" % [def.id, def.file])
 		return null

@@ -137,7 +137,7 @@ func _ready_stream(id: String) -> bool:
 		return false
 	var loaded: Array[AudioStream] = []
 	for path in def.files:
-		var s: AudioStream = load(path) as AudioStream
+		var s := ModFiles.audio(path)
 		if s == null:
 			push_warning("[sfx] %s: cannot load %s" % [id, path])
 			continue
