@@ -7,7 +7,7 @@ extends Node
 
 const DT := 1.0 / 60.0
 const NEW := ["air_jump", "takeoff", "fly_up", "fly_down", "hover", "hurt", "hurt_2", "hurt_3", "weak_idle", "weak_walk",
-	"weak_run", "stunned", "death", "death_2", "revive"]
+	"weak_run", "stunned", "death", "death_2", "revive", "appear"]
 
 var _failed := 0
 var _frames := 0
@@ -32,6 +32,7 @@ func _physics_process(_delta: float) -> void:
 	_check_stun()
 	_check_hurt()
 	_check_death()
+	_check_appear()
 	_hero.free()
 	_check_player()
 	print("[test] hero_states: %s" % ("ok" if _failed == 0 else "%d failed" % _failed))
@@ -157,8 +158,38 @@ func _check_last_breath(clip: String) -> void:
 	for gas in _sk.find_children("*", "GhostGas", true, false):
 		gas.free()
 	_animator.revive()
-	_check("... until he is back", [_animator.ghost_presence(0.3), _animator._steam.strength], [0.3, 1.0])
-	_run(1.5)
+	_check("... until he forms anew", _animator._formed, 0.0)
+	_run(2.0)
+	_check("... and is back", [_animator._formed, _animator.ghost_presence(0.3), _animator._steam.strength], [1.0, 0.3, 1.0])
+	for gas in _sk.find_children("*", "GhostGas", true, false):
+		gas.free()
+
+
+## He forms out of the cloud, is whole when it bursts and gets every material back; moving off hurries it.
+func _check_appear() -> void:
+	_run(1.0)
+	var body: MeshInstance3D = _hero.find_children("*", "MeshInstance3D", true, false).filter(
+		func(mi: MeshInstance3D) -> bool: return mi.mesh.has_meta("hero"))[0]
+	var materials := func() -> Array:
+		return range(body.mesh.get_surface_count()).map(func(i: int) -> Array:
+			var mat := body.get_active_material(i) as ShaderMaterial
+			return [body.get_surface_override_material(i), mat.shader if mat else null])
+	var before: Array = materials.call()
+	_animator.appear()
+	_check("he comes into being", _run(0.2), "appear")
+	_check("... first there is only the cloud", [_animator._formed, _animator._steam.strength,
+		body.get_instance_shader_parameter("formed"), is_instance_valid(_animator._gas)], [0.0, 0.0, 0.0, true])
+	_run(0.6)
+	_check("... then some of him", _animator._formed > 0.2 and _animator._formed < 0.9, true)
+	_run(0.6)
+	_check("... then all", [_animator._formed, body.get_instance_shader_parameter("formed")], [1.0, 1.0])
+	_check("... as he was", materials.call() == before, true)
+	_check("... and he stands", _run(2.0), "idle")
+	_check("... his ghostly parts as the mana is", _animator.ghost_presence(0.3), 0.3, 0.001)
+	_animator.appear()
+	_run(0.35)
+	_check("running off at once he is whole", [_run(0.6, 5.0), _animator._formed], ["run", 1.0])
+	_check("... with every material back", materials.call() == before, true)
 
 
 ## In the match: the health decides, everyone sees a hit, a body that died in the air comes down.
@@ -170,6 +201,16 @@ func _check_player() -> void:
 	world._s_spawn_player(7, "Hero", {}, Vector3.ZERO, 0.0, 0.0, "spearman")
 	var p: Player = world.players[7]
 	p.set_process(false)
+	_check("those who were here before are just here", p._arriving, false)
+	p.arrive()
+	p._process(DT)
+	_check("a newcomer is not seen until it is known where he is", [p.visual.visible, p._arriving], [false, true])
+	p.snaps = [[0.0, Vector3.ZERO, 0.0, 0.0]]
+	p._process(DT)
+	_check("... then he comes into being", [p.visual.visible, p.animator._forming, String(p.animator.player.assigned_animation)],
+		[true, "appear", "appear"])
+	p.animator._stop_getting_up()
+	p.snaps = []
 	var most := float(p.stats["max_health"])
 	var weak := func(share: float) -> bool:
 		p.hp = most * share

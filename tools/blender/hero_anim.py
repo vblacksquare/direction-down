@@ -1758,6 +1758,56 @@ def revive(stance, t, length):
     return keyed(keys, t, base)
 
 
+APPEAR_TIME = 2.4
+APPEAR_LANDS = 1.6  # his feet, and the butt of the polearm, meet the ground
+
+
+def appear(stance, t, length):
+    """Coming into being: curled up in the air, asleep, the polearm hanging beside him; then he is flung open, drops
+    to the ground on bent knees with a hand on the polearm, and rises to the guard."""
+    base = neutral(stance)
+    st = stance.stance
+    curl = {"hip": Vector((0.0, -0.02, 0.27)), "hip_rot": (24.0, 0.0, 0.0), "spine": (26.0, 0.0, 0.0),
+            "chest": (22.0, 0.0, 0.0), "neck": (14.0, 0.0, 0.0), "head": (24.0, 0.0, 0.0),
+            "foot.L": (Vector((-0.1, 0.02, 0.62)), -48.0, 4.0), "foot.R": (Vector((0.1, -0.1, 0.54)), -56.0, 6.0),
+            "hold.R": False, "point.L": 1.0, "point.R": 1.0, "brace.L": 1.0, "brace.R": 1.0,
+            "wrist.L": Vector((0.06, 0.25, 1.2)), "fingers.L": Vector((1.0, 0.0, 0.35)), "palm.L": Vector((0.0, -1.0, 0.0)),
+            "wrist.R": Vector((-0.06, 0.2, 1.31)), "fingers.R": Vector((-1.0, 0.0, 0.35)), "palm.R": Vector((0.0, -1.0, 0.0)),
+            "open.L": 0.5, "open.R": 0.5}
+    stir = dict(curl, hip=Vector((0.0, -0.02, 0.33)), hip_rot=(27.0, 0.0, 0.0), chest=(26.0, 0.0, 0.0), head=(27.0, 0.0, 0.0))
+    flung = {"hip": Vector((0.0, 0.02, 0.36)), "hip_rot": (-4.0, 0.0, 0.0), "spine": (-8.0, 0.0, 0.0),
+             "chest": (-20.0, 0.0, 0.0), "neck": (-14.0, 0.0, 0.0), "head": (-26.0, 0.0, 0.0),
+             "foot.L": (Vector((-0.15, -0.1, 0.42)), -52.0, 8.0), "foot.R": (Vector((0.15, -0.24, 0.46)), -58.0, 14.0),
+             "hold.R": False, "point.L": 1.0, "point.R": 1.0,
+             "wrist.L": Vector((-0.62, -0.02, 1.3)), "fingers.L": Vector((-0.7, 0.2, -0.6)), "palm.L": Vector((0.1, 1.0, 0.2)),
+             "wrist.R": Vector((0.62, -0.02, 1.3)), "fingers.R": Vector((0.7, 0.2, -0.6)), "palm.R": Vector((-0.1, 1.0, 0.2)),
+             "open.L": 1.0, "open.R": 1.0}
+    landed = {"hip": Vector((0.0, -0.06, -0.3)), "hip_rot": (22.0, -5.0, 0.0), "spine": (18.0, -4.0, 0.0),
+              "chest": (16.0, -4.0, 0.0), "neck": (2.0, 2.0, 0.0), "head": (10.0, 4.0, 0.0),
+              "foot.L": (Vector((-0.2, 0.18, 0.1)), 0.0, 10.0), "foot.R": (Vector((0.2, -0.2, 0.1)), 0.0, 26.0),
+              "release": 1.0, "arm.R": (-30.0, 48.0, 26.0)}
+    touch = _on_staff(dict(base, **dict(landed, hip=Vector((0.0, -0.05, -0.16)))), DEATH_BUTT, 1.14, DEATH_LEAN)
+    low = _on_staff(dict(base, **landed), DEATH_BUTT, 1.04, DEATH_LEAN)
+    look = dict(low, hip=Vector((0.0, -0.05, -0.27)), neck=(-6.0, 3.0, 0.0), head=(-12.0, 5.0, 0.0))
+    keys = [(0.0, curl), (0.6, stir, "both"), (1.05, curl, "both"), (1.26, flung, "in"),
+            (1.38, dict(flung, hip=Vector((0.0, 0.02, 0.38)), chest=(-23.0, 0.0, 0.0)), "out"),
+            (APPEAR_LANDS, touch, "in"), (1.7, low, "out"), (1.92, look, "both"),
+            (length, {"foot.R": (Vector(st["ankle.R"]), 0.0, st["turn.R"])}, "both")]
+    p = keyed(keys, t, base)
+    # The polearm hangs in the air by itself, turning slowly, and comes down with him.
+    drop = min(1.0, max(0.0, t - 1.3) / (APPEAR_LANDS - 1.3)) ** 2
+    lean = DEATH_LEAN * drop
+    aim = (UP + lean).normalized()
+    hang = 0.3 + 0.03 * math.sin(2 * math.pi * t / 1.3)
+    butt = Vector((-0.56, 0.46, hang)).lerp(Vector((DEATH_BUTT[0], DEATH_BUTT[1], 0.0)), drop)
+    turn = math.radians(150.0) * (1.0 - _ss(0.0, 1.45, t))
+    p["free"] = 1.0 - _ss(APPEAR_LANDS - 0.02, APPEAR_LANDS + 0.05, t)
+    p["free.grip"] = butt + aim * BUTT_END
+    p["free.aim"] = aim
+    p["free.edge"] = Vector((-math.sin(turn), math.cos(turn), 0.0))
+    return p
+
+
 # name -> (length in seconds, loops, frame function)
 ANIMS = {
     "idle": (2.0, True, idle),
@@ -1795,6 +1845,7 @@ ANIMS = {
     "death": (DEATH_TIME, False, death),
     "death_2": (DEATH_2_TIME, False, death_2),
     "revive": (1.3, False, revive),
+    "appear": (APPEAR_TIME, False, appear),
 }
 
 
