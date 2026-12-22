@@ -11,6 +11,7 @@ var _failed := 0
 func _ready() -> void:
 	_check_clips()
 	_check_cut()
+	_check_slick()
 	await _check_slope(0.35)
 	await _check_slope(-0.35)
 	await _check_animator()
@@ -89,6 +90,41 @@ func _check_cut() -> void:
 		cut.advance(DT, false, at, Vector3.FORWARD, at + behind)
 	_check("it is gone after the slide", cut.sample_count() == 0 and not cut.visible, cut.sample_count())
 	cut.free()
+
+
+## The liquid under the sneakers: there from the first frame, under both shoes, gone after the slide.
+func _check_slick() -> void:
+	var hero := _hero()
+	var clips := Models.animation_player(hero)
+	var sk := hero.find_children("*", "Skeleton3D", true, false)[0] as Skeleton3D
+	var off := 0.0
+	for clip: String in ["slide", "slide_left", "slide_right"]:
+		clips.play(clip)
+		clips.seek(0.3, true)
+		for shoe: Array in [["foot.L", GhostSlick.FRONT_SHOE], ["foot.R", GhostSlick.REAR_SHOE]]:
+			var foot := sk.global_transform * sk.get_bone_global_pose(sk.find_bone(shoe[0])).origin
+			var pool: Vector2 = shoe[1]
+			off = maxf(off, Vector2(foot.x - pool.y, foot.z + GhostSlick.REACH - pool.x).length())
+	_check("the liquid pools where the shoes stand", off < 0.05, off)
+	hero.free()
+	var slick := GhostSlick.new()
+	add_child(slick)
+	var at := Vector3.ZERO
+	slick.advance(DT, true, at, Vector3.FORWARD)
+	_check("the liquid is there as the slide begins", slick.visible)
+	var most := 0
+	for i in 150:
+		at += Vector3.FORWARD * SPEED * DT
+		slick.advance(DT, true, at, Vector3.FORWARD)
+		most = maxi(most, slick.sample_count())
+	var head: Vector3 = slick._samples[-1][0]
+	_check("it keeps up with the hero", absf(head.z - at.z + GhostSlick.REACH) < 0.01, head.z - at.z)
+	var fresh := (GhostSlick.LENGTH + SPEED * GhostSlick.LIFE) / GhostSlick.STEP
+	_check("its trail does not grow without end", most < int(fresh) + 5, most)
+	for i in int(GhostSlick.LIFE / DT) + 2:
+		slick.advance(DT, false, at, Vector3.FORWARD)
+	_check("it is gone after the slide", slick.sample_count() == 0 and not slick.visible, slick.sample_count())
+	slick.free()
 
 
 ## On a real slope, up, down and across it: the cut starts and lies on the ground with both its edges, and the grass

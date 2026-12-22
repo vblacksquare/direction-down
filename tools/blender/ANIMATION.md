@@ -85,7 +85,8 @@ has none. `src/shared/anim_states.gd` (`AnimStates.FALLBACKS`) holds the table:
 - The hero's `slide_in` (once, optional) leads into his `slide` and must end on its first frame: the blade is
   driven into the ground behind him. `slide_left` and `slide_right` (optional, as long as `slide`) are the same
   cycle leaning into a turn; the game blends them in (`SlideLean`). In all three the blade's point stays just
-  under the ground: the game draws the cut where it is (`BladeCut`).
+  under the ground: the game draws the cut where it is (`BladeCut`). The feet stand still in all of them: a layer of
+  ghostly liquid is drawn under the shoes (`GhostSlick.FRONT_SHOE`, `REAR_SHOE`; move them with the feet).
 - What enemies play today: `idle`, `walk` (or `move`), `run` when the model has its own run and the enemy goes
   well over its walk's `speed`, `attack`, `hurt` on every hit, and for flyers (`fly_height` > 0) `fly_up`,
   `fly_down`, `hover`, and `walk` while flying along (also while climbing or sinking when the model has
