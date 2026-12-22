@@ -136,3 +136,5 @@ class Silhouette:
 		super(def, 1)
 		color = Color(Ink.BONE, 0.16)
 		mono = "?"
+		if tex and HudStyle.is_picture(tex):
+			tex = HudStyle.shape_of(tex)

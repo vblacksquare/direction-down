@@ -13,12 +13,15 @@ my_mod/
   icons/          optional: <item or ability id>.svg (or .png)
 ```
 
-Icons are drawn white on a transparent background (an SVG with `stroke="#fff"` on a 24×24 view box
-works best): the HUD tints them in the item's rarity colour or the ability's colour. An item or ability
-without an icon shows the first letters of its name instead.
+An icon is one of two kinds:
 
-The icons of one pack share a style. The base pack's are faceted silhouettes: filled shapes of straight lines
-only, no strokes, lit faces white and shaded ones at `fill-opacity="0.5"`, with thin gaps between them.
+- `.png`: a picture in its own colours on a transparent background (256×256 works well). It is shown as it is, over
+  a glow in the item's rarity colour. Items in a pack are drawn this way; the icons of one pack share a style.
+- `.svg`: a white sign (`stroke="#fff"` on a 24×24 view box works best), which the HUD tints in the item's rarity
+  colour or the ability's colour. It goes first when there are both.
+
+An item or ability without an icon shows the first letters of its name instead. The base pack's pictures are
+painted by `tools/icons/base_pack.py`: solid things with materials, an ink outline and a cold rim light.
 
 `mod.json`:
 

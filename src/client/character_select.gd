@@ -333,7 +333,8 @@ func _icon(mod_id: String, id: String, title: String, size_px: float, tint: Colo
 		return letters
 	var rect := TextureRect.new()
 	rect.texture = tex
-	rect.modulate = tint
+	rect.modulate = Color.WHITE if HudStyle.is_picture(tex) else tint
+	rect.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	rect.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	rect.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	rect.custom_minimum_size = Vector2(size_px, size_px)

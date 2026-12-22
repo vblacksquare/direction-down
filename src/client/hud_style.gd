@@ -1,6 +1,8 @@
 class_name HudStyle
 ## Look of the in-game HUD: a narrow font, colours, labels and item/ability icons.
 
+## Side of the textures shape_of() makes, pixels.
+const SHAPE_SIZE := 64
 const HP := Ink.BONE
 ## Below this share of health the bar and the number turn to blood.
 const LOW_HP := 0.3
@@ -27,6 +29,10 @@ const SYSTEM_FONTS: PackedStringArray = [
 static var _fonts: Dictionary = {}
 static var _display: FontVariation
 static var _icons: Dictionary = {}
+## The icons that are pictures: texture -> true.
+static var _pictures: Dictionary = {}
+## Picture -> its shape_of().
+static var _shapes: Dictionary = {}
 
 
 static func font(weight: int = 400) -> Font:
@@ -83,8 +89,8 @@ static func caption(size: int, color: Color = Ink.BONE) -> Label:
 	return l
 
 
-## The icon of an item or ability: icons/<id>.svg (or .png) in the folder of the mod that adds it.
-## Drawn white, so the HUD can tint it. Null when the mod has none.
+## The icon of an item or ability: icons/<id>.svg or .png in the folder of the mod that adds it. An SVG is a
+## white sign the HUD tints; a PNG is a picture in its own colours (is_picture). Null when the mod has none.
 static func icon(mod_id: String, id: String) -> Texture2D:
 	var key := mod_id + "/" + id
 	if _icons.has(key):
@@ -98,12 +104,36 @@ static func icon(mod_id: String, id: String) -> Texture2D:
 		if img.load_svg_from_string(FileAccess.get_file_as_string(svg), 2.5) == OK:
 			tex = ImageTexture.create_from_image(img)
 	if tex == null:
-		for ext in [".svg", ".png"]:
-			if ModFiles.exists(base + ext):
-				tex = ModFiles.texture(base + ext)
-				break
+		if ModFiles.exists(svg):
+			tex = ModFiles.texture(svg)
+		elif ModFiles.exists(base + ".png"):
+			var img := ModFiles.image(base + ".png")
+			if img:
+				# Drawn much smaller than painted: without these it would shimmer.
+				img.generate_mipmaps()
+				tex = ImageTexture.create_from_image(img)
+				_pictures[tex] = true
 	_icons[key] = tex
 	return tex
+
+
+## Whether an icon from icon() is a picture in its own colours, not to be tinted.
+static func is_picture(tex: Texture2D) -> bool:
+	return _pictures.has(tex)
+
+
+## The bare shape of a picture in white, without its glow, to be tinted like a sign.
+static func shape_of(tex: Texture2D) -> Texture2D:
+	if not _shapes.has(tex):
+		var img := tex.get_image()
+		img.clear_mipmaps()
+		img.convert(Image.FORMAT_RGBA8)
+		img.resize(SHAPE_SIZE, SHAPE_SIZE, Image.INTERPOLATE_BILINEAR)
+		for y in SHAPE_SIZE:
+			for x in SHAPE_SIZE:
+				img.set_pixel(x, y, Color(1.0, 1.0, 1.0, smoothstep(0.7, 0.95, img.get_pixel(x, y).a)))
+		_shapes[tex] = ImageTexture.create_from_image(img)
+	return _shapes[tex]
 
 
 ## Two letters for an item or ability without an icon: the first letters of its first two words.
