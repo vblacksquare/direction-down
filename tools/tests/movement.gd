@@ -18,6 +18,9 @@ var _frames := 0
 var _failed := 0
 ## Enemies' backs the steps run with (null: none).
 var _backs: BackField = null
+## Border of the map the steps run with (INF: no fog), and the depth of the fog past it.
+var _map_half := INF
+var _fog_depth := 1.0
 
 
 func _ready() -> void:
@@ -110,6 +113,10 @@ func _run() -> void:
 
 	_check_crouch_and_slide()
 	_check_bunny_hop()
+	_check_fog()
+	_check_replay()
+	_map_half = 2.0
+	_fog_depth = 12.0
 	_check_replay()
 
 
@@ -270,6 +277,42 @@ func _check_bunny_hop() -> void:
 		_check("a %s jump gains nothing" % case[0], _hspeed() <= run + 0.01, true, 0)
 
 
+## The fog past the border: slower with every block, nobody gets through whatever he does, and there is a way back.
+func _check_fog() -> void:
+	var base := _stats_with({"jump_implant": 2})
+	_map_half = 5.0
+	_fog_depth = 90.0
+	var last := 5.0
+	var slower := true
+	for block in 9:
+		_reset(Vector3(0.0, 0.0, -(_map_half + 5.0 + block * 10.0)), base)
+		_steps(12, FORWARD)
+		slower = slower and _hspeed() < last - 0.3
+		last = _hspeed()
+	_check("the fog slows more with every block", slower, true, 0)
+	_check("... almost to a stop in the last one", last, 0.0, 0.3)
+
+	var stop := _map_half + _fog_depth
+	_reset(Vector3(0.0, 0.0, -stop), base)
+	_steps(60, FORWARD, NetConst.BTN_SPRINT)
+	_check("at its full depth nobody goes on", -_body.position.z, stop, 0.01)
+	_steps(60, -FORWARD)
+	_check("... but walks back", _hspeed(), 5.0 * PlayerMotor.FOG_RETURN, 0.05)
+
+	# Two minutes of sprinting, jumping, sliding and dashing outward.
+	_reset(Vector3.ZERO, base)
+	var furthest := 0.0
+	for i in 7200:
+		if i % 90 == 0:
+			PlayerMotor.burst(_state, Vector3.FORWARD, 30.0, 0.2, true)
+		var buttons := NetConst.BTN_SPRINT | (NetConst.BTN_CROUCH if (i / 45) % 2 == 1 else 0)
+		_steps(1, FORWARD, buttons | (NetConst.BTN_JUMP if i % 20 == 0 else 0))
+		furthest = maxf(furthest, -_body.position.z)
+	_check("dashes, jumps and slides do not get through", furthest < stop, true, 0)
+	_check("... though they do get deep", furthest > stop - 20.0, true, 0)
+	_map_half = INF
+
+
 ## The owning client replays its inputs from a server state: the replay must end where the
 ## uninterrupted run did, so everything movement depends on has to be in the packed state.
 ## Restarts from many points of one run, so a state that matters only now and then is caught too.
@@ -291,7 +334,7 @@ func _check_replay() -> void:
 	var slid := 0
 	for f: Array in frames:
 		saved.append([_body.position, _body.velocity, PlayerMotor.pack_state(_state)])
-		PlayerMotor.step(_body, f, _stats, _state, DT)
+		PlayerMotor.step(_body, f, _stats, _state, DT, Callable(), _map_half, _fog_depth)
 		slid += 1 if _sliding() else 0
 	var straight := _body.position
 	_check("the replayed run slides at times", slid > 10, true, 0)
@@ -302,7 +345,7 @@ func _check_replay() -> void:
 		_body.velocity = saved[start][1]
 		PlayerMotor.unpack_state(_state, saved[start][2])
 		for i in range(start, frames.size()):
-			PlayerMotor.step(_body, frames[i], _stats, _state, DT)
+			PlayerMotor.step(_body, frames[i], _stats, _state, DT, Callable(), _map_half, _fog_depth)
 		worst = maxf(worst, _body.position.distance_to(straight))
 	_check("replays from packed states end in the same place", worst, 0.0, 0.001)
 
@@ -391,7 +434,7 @@ func _steps(n: int, move: Vector2, buttons: int = 0) -> void:
 	for i in n:
 		_seq += 1
 		PlayerMotor.step(_body, [_seq, move.x, move.y, 0.0, 0.0, buttons, []], _stats, _state, DT,
-			(func() -> BackField: return _backs) if _backs else Callable())
+			(func() -> BackField: return _backs) if _backs else Callable(), _map_half, _fog_depth)
 
 
 ## Highest point of the feet after one jump press from the ground, relative to the start.

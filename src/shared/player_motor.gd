@@ -50,6 +50,12 @@ const HOP_MAX_MULT := 1.4
 ## An enemy's back this much higher than the feet is walked onto; a higher one takes a jump.
 const BACK_STEP := 0.3
 
+# The fog past the border of the map: the deeper, the slower, down to 0 at its full depth.
+## Heading straight back to the map the fog leaves at least this share of the speed, so nobody gets stuck.
+const FOG_RETURN := 0.4
+## Fastest anything but a dash moves in the fog, before the fog takes its share (jumps and slides carry speed in).
+const FOG_MAX_SPEED := 16.0
+
 const _TIMERS := ["stun_time", "slow_time", "burst_time", "invuln_time", "coyote_time", "jump_buffer", "cap_time",
 	"slide_rest", "hop_time"]
 
@@ -149,8 +155,9 @@ static func crouching(state: Dictionary, frame: Array) -> bool:
 
 ## state: see new_state(). `backs` returns the enemies' backs (BackField, or null); it is called only while
 ## the body is off the level's floor, so a crowd costs nothing to a player walking on the ground.
+## map_half, fog_depth: half the side of the map and how deep the fog past it lets anyone (see fog_share()).
 static func step(body: CharacterBody3D, frame: Array, stats: Dictionary, state: Dictionary, delta: float,
-		backs: Callable = Callable()) -> void:
+		backs: Callable = Callable(), map_half: float = INF, fog_depth: float = 1.0) -> void:
 	state["crouching"] = crouching(state, frame)
 	var buttons := int(frame[5])
 	var yaw := float(frame[3])
@@ -174,6 +181,7 @@ static func step(body: CharacterBody3D, frame: Array, stats: Dictionary, state: 
 		speed *= float(state["slow_mult"])
 	if float(state["cap_time"]) > 0.0:
 		speed = minf(speed, float(state["cap_speed"]))
+	speed *= fog_share(body.position, aim, map_half, fog_depth)
 
 	var bursting := float(state["burst_time"]) > 0.0
 	var winding := bursting and float(state["burst_wait"]) > 0.0
@@ -231,6 +239,13 @@ static func step(body: CharacterBody3D, frame: Array, stats: Dictionary, state: 
 		v.z = burst_vel.z
 		if state["burst_hover"]:
 			v.y = 0.0
+	# Speed the body brought along (a dash, a slide, a jump) does not carry it through the fog either.
+	var going := Vector2(v.x, v.z)
+	var share := fog_share(body.position, going, map_half, fog_depth)
+	if share < 1.0:
+		going = going * share if bursting else going.limit_length(FOG_MAX_SPEED * share)
+		v.x = going.x
+		v.z = going.y
 	var fall := -v.y
 	body.velocity = v
 	# move_and_slide snaps to the floor according to where its own previous call ended. A replay
@@ -323,6 +338,18 @@ static func _jump(v: Vector3, pressed: bool, stats: Dictionary, state: Dictionar
 		state["air_jumps"] = int(state["air_jumps"]) + 1
 		state["jump_buffer"] = 0.0
 	return v
+
+
+## The share of its speed the fog leaves a body at `pos` moving along `dir` (x, z): 1 inside the map, less with
+## every metre past its border, 0 from `depth` metres on. Towards the map it is at least FOG_RETURN.
+static func fog_share(pos: Vector3, dir: Vector2, map_half: float, depth: float) -> float:
+	var out := Vector2(signf(pos.x) * maxf(absf(pos.x) - map_half, 0.0), signf(pos.z) * maxf(absf(pos.z) - map_half, 0.0))
+	var outside := out.length()
+	if outside <= 0.0:
+		return 1.0
+	var share := clampf(1.0 - outside / depth, 0.0, 1.0)
+	var back := maxf(-dir.normalized().dot(out / outside), 0.0)
+	return lerpf(share, maxf(share, FOG_RETURN), back)
 
 
 ## Shoulder point the camera orbits and shots start from (same on server and client).
