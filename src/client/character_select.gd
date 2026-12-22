@@ -305,6 +305,7 @@ func _build_bottom() -> void:
 	_back = Button.new()
 	_back.name = "Back"
 	_back.text = tr("SETTINGS_BACK").to_upper()
+	_back.set_meta(Sfx.CLICK_META, "ui_back")
 	_back.pressed.connect(back_requested.emit)
 	add_child(_back)
 	_back.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
