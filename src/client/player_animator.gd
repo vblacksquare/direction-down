@@ -31,9 +31,11 @@ const DWELL := 0.06
 ## A fall this long (seconds) ends in the landing clip, if the hero stands still after it.
 const LAND_FROM := 0.25
 ## How the polearm is held in each clip: both hands on it (the guard), carried by the left hand at the side
-## with the blade behind (run, dash, slide; crouched: "low", the hand out from the raised knee). PoseFade
+## with the blade behind (run, dash; crouched: "low", the hand out from the raised knee), or dragged by both
+## hands with the blade in the ground behind (slide; the way in, slide_in, starts from the guard). PoseFade
 ## carries the polearm and the hands across a change of holds, so these changes take longer than the others.
-const CARRY := ["run", "dash", "slide", "slide_in"]
+const CARRY := ["run", "dash"]
+const DRAG := ["slide"]
 const LOW := ["crouch", "crouch_walk"]
 ## Seconds a change of clip takes, by hold: "from>to" -> [the arms and the polearm, how far the polearm
 ## swings out to the left on the way (metres), the rest of the body]. Anything not listed takes BLEND.
@@ -44,19 +46,20 @@ const FADES := {
 	# the polearm goes over first, wide, and the legs bend after it.
 	"guard>low": [0.3, 0.2, 0.42], "low>guard": [0.36, 0.12, 0.2], "low>low": [0.2, 0.0, 0.15],
 	"carry>low": [0.24, 0.0, 0.15], "low>carry": [0.24, 0.0, 0.15],
+	"drag>guard": [0.32, 0.15, 0.22], "drag>carry": [0.3, 0.0, 0.2], "drag>low": [0.3, 0.0, 0.2],
 }
 ## Into these clips the body changes quickly: the clip itself is the blow, the leap.
-const SNAP := {"dash": 0.07, "attack_heavy": 0.08, "jump": 0.15, "slide_in": 0.1}
+const SNAP := {"dash": 0.07, "attack_heavy": 0.08, "jump": 0.15, "slide_in": 0.08}
 const SURGE_FROM := 0.09  # in the dash's own time: the push begins, then the leg lets go
 const SURGE_TO := 0.3
-## How much the ghost leg blazes while it carries a slide.
-const SLIDE_SURGE := 0.4
+## The blade's point in the polearm bone's own space (hero_anim.BLADE_TIP).
+const BLADE_TIP := Vector3(0.087, 1.537, 0.002)
 ## The light attack's three blows, one after the other: to the right, back to the left, then the ghost
 ## hand's chop (it takes the polearm out of the hero's hands and brings it back). If no next one comes
 ## after the first two, the polearm is thrown back to the carry: toss_a after swing_a, toss_b after swing_b.
 const SWINGS := ["swing_a", "swing_b", "swing_c"]
 const TOSSES := ["toss_a", "toss_b"]
-const LOOPING := ["idle", "walk", "run", "fall", "slide", "crouch", "crouch_walk", "fly_up", "fly_down", "hover"]
+const LOOPING := ["idle", "walk", "run", "fall", "slide", "slide_left", "slide_right", "crouch", "crouch_walk", "fly_up", "fly_down", "hover"]
 ## What a clip was made to cover on the ground, m/s, so its pace can follow the real speed.
 const PACE := {"walk": WALK_SPEED, "run": RUN_SPEED, "crouch_walk": CROUCH_WALK_SPEED}
 
@@ -69,7 +72,8 @@ var _velocity := Vector3.ZERO
 var _attack := ""
 var _burst := ""  # the dash or slide being played
 var _bursting := false
-var _slick: GhostSlick  # what the hero slides on
+var _cut: BladeCut  # what the blade does to the ground in a slide
+var _lean: SlideLean
 var _fade: PoseFade
 var _was_grounded := true
 var _air_time := 0.0  # how long the hero has been in the air
@@ -195,8 +199,7 @@ func update(delta: float, pos: Vector3, forward: Vector3, grounded: bool, burst:
 		_swing.plant(grounded and burst == "" and not _crouching and _raw_speed < MOVE_FROM)
 		_swing.advance(delta)
 	_leg_surge(delta)
-	if _slick:
-		_slick.advance(delta, burst == "slide" and not _dead, pos, forward)
+	_drag(delta, burst == "slide" and not _dead, pos, forward)
 	if _dead:
 		return
 	var began := burst != "" and (not _bursting or burst != _burst)
@@ -207,11 +210,11 @@ func update(delta: float, pos: Vector3, forward: Vector3, grounded: bool, burst:
 		_burst = _clip(burst)
 		_attack = ""
 		player.speed_scale = 1.0
-		# The way into a slide casts the slick and ends where the slide's own cycle begins.
-		var cast_in := _burst == "slide" and player.has_animation("slide_in")
-		_play("slide_in" if cast_in else _burst)
+		# The way into a slide drives the blade into the ground and ends where the slide's own cycle begins.
+		var way_in := _burst == "slide" and player.has_animation("slide_in")
+		_play("slide_in" if way_in else _burst)
 		player.seek(0.0, true)
-		if cast_in:
+		if way_in:
 			player.queue(_burst)
 	if _bursting:
 		return
@@ -280,14 +283,24 @@ func update(delta: float, pos: Vector3, forward: Vector3, grounded: bool, burst:
 		_go(clip, 1.0)
 
 
-## The ghost leg blazes from the push to the end of the leap, and dies down after; in a slide it glows steadily.
+## In a slide the hero leans into his turns and the blade cuts the ground where it is drawn.
+func _drag(delta: float, sliding: bool, pos: Vector3, forward: Vector3) -> void:
+	if _lean == null:
+		return
+	_lean.advance(delta, sliding, forward)
+	var tip := pos + Vector3.UP * 2.0  # not known yet: in the air
+	if sliding and _fade.ready():
+		var sk := _fade.get_skeleton()
+		tip = sk.global_transform * (_fade.pole_pose() * BLADE_TIP)
+	_cut.advance(delta, sliding, pos, forward, tip)
+
+
+## The ghost leg blazes from the push to the end of the leap, and dies down after.
 func _leg_surge(delta: float) -> void:
 	var target := 0.0
 	if player.current_animation == "dash":
 		var t := player.current_animation_position
 		target = smoothstep(SURGE_FROM, SURGE_FROM + 0.05, t) * (1.0 - smoothstep(SURGE_TO, SURGE_TO + 0.12, t))
-	elif _bursting and _burst == "slide":
-		target = SLIDE_SURGE
 	if target == 0.0 and _surge == 0.0:
 		return
 	_surge = move_toward(_surge, target, delta * 14.0)
@@ -304,8 +317,6 @@ func _add_skeleton_layers() -> void:
 	if skeletons.is_empty():
 		return
 	var sk := skeletons[0] as Skeleton3D
-	_slick = GhostSlick.new()
-	sk.add_child(_slick)
 	_cast = CastLayer.new()
 	sk.add_child(_cast)
 	sk.move_child(_cast, 0)  # before the hair and rags, which swing from the pose it makes
@@ -314,6 +325,13 @@ func _add_skeleton_layers() -> void:
 	_fade = PoseFade.new()
 	sk.add_child(_fade)
 	sk.move_child(_fade, 1)
+	if player.has_animation("slide_left") and player.has_animation("slide_right"):
+		_cut = BladeCut.new()
+		sk.add_child(_cut)
+		_lean = SlideLean.new()
+		sk.add_child(_lean)
+		sk.move_child(_lean, 1)  # before the fade, which goes over to the pose it makes
+		_lean.setup(sk, player)
 	var swings := {}
 	for swing_name: String in SWINGS + TOSSES:
 		if player.has_animation(swing_name):
@@ -321,7 +339,7 @@ func _add_skeleton_layers() -> void:
 	if swings.size() == SWINGS.size() + TOSSES.size():
 		_swing = SwingLayer.new()
 		sk.add_child(_swing)
-		sk.move_child(_swing, 2)
+		sk.move_child(_swing, _fade.get_index() + 1)
 		_swing.setup(sk, swings)
 		_swing.struck.connect(func() -> void: struck.emit())
 
@@ -340,13 +358,13 @@ func _go(anim_name: String, speed_scale: float) -> void:
 		_play(anim_name)
 
 
-## Hold of the polearm a clip has: "guard", "carry" or "low".
+## Hold of the polearm a clip has: "guard", "carry", "low" or "drag".
 func _hold(anim_name: String) -> String:
 	if anim_name in CARRY:
 		return "carry"
 	if anim_name in LOW:
 		return "low"
-	return "guard"
+	return "drag" if anim_name in DRAG else "guard"
 
 
 ## Plays a clip. The animation player cuts at once and PoseFade carries the pose across (or, without it,

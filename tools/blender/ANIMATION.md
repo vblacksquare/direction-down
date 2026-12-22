@@ -82,8 +82,10 @@ has none. `src/shared/anim_states.gd` (`AnimStates.FALLBACKS`) holds the table:
 
 - Variants: several clips for one state are named `<state>`, `<state>_2`, `<state>_3`... (`death_2`); one of
   them is picked each time the state begins. A model with only `death_2` still has a death.
-- The hero's `slide_in` (once, optional) leads into his `slide` and must end on its first frame: the ghost hand
-  casts the slick he slides on (`GhostSlick`, drawn by the game) `SLIDE_CAST` seconds in.
+- The hero's `slide_in` (once, optional) leads into his `slide` and must end on its first frame: the blade is
+  driven into the ground behind him. `slide_left` and `slide_right` (optional, as long as `slide`) are the same
+  cycle leaning into a turn; the game blends them in (`SlideLean`). In all three the blade's point stays just
+  under the ground: the game draws the cut where it is (`BladeCut`).
 - What enemies play today: `idle`, `walk` (or `move`), `run` when the model has its own run and the enemy goes
   well over its walk's `speed`, `attack`, `hurt` on every hit, and for flyers (`fly_height` > 0) `fly_up`,
   `fly_down`, `hover`, and `walk` while flying along (also while climbing or sinking when the model has
