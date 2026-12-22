@@ -82,8 +82,36 @@ godot --headless --path . -- --connect=127.0.0.1:27015 --bot
 godot --path . -- --connect=127.0.0.1:27015 --perf
 ```
 
-Controls: WASD, mouse, Space jump, Shift sprint, Ctrl crouch (land with it held to slide), Q strafe, LMB / RMB the character's weapons, R reload, E open chest, barrel or crate / take an item / wake the boss, Tab (hold) character sheet (mouse wheel selects an item, G drops one copy), P pause / unpause, Esc menu.
+Controls: WASD, mouse, Space jump, Shift sprint, Ctrl crouch (land with it held to slide), Q strafe, LMB / RMB the character's weapons, R reload, E open chest, barrel or crate / take an item / wake the boss, Tab (hold) character sheet (mouse wheel selects an item, G drops one copy), P pause / unpause, ` console, Esc menu.
 Abilities from items take Q, F, C, V, then 1–9.
+
+## Console
+
+The key `` ` `` (Ё on a Russian keyboard, rebindable) opens the console anywhere in the game: Tab completes commands,
+ids and players, the up and down arrows go through earlier lines, `;` separates commands, Esc closes it. `help` lists
+the commands, `help give` tells how one is written, `list item` (or `enemy`, `stat`, `effect` and so on) shows the ids.
+The beginning of an id or of a player's name is enough.
+
+```
+god on; nocooldowns on; infinitemana on
+give armor_plate 3 all
+spawn golem 5; freeze on
+stat move_speed 12
+fly 20
+level - 42; time 600; speed 0.5
+weather storm
+```
+
+`stat move_speed reset` gives a stat back to the items, `walk` ends the flight,
+`weather auto` lets the weather change again.
+
+Commands change the match on the server, so only the host of the lobby may use them. A server started with `--cheats`
+takes them from everybody, except `eval` (any expression, run on the server) and `kick`. `reset` takes back every
+switch; the switches also end with the match. A game started from the menu runs its server with `--invulnerable` for now:
+players do not die there until `undying off`.
+
+The commands are in `src/server/console_server_commands.gd` and `src/client/console_client_commands.gd`; mods add theirs
+with `api.command` ([docs/modding.md](docs/modding.md#console-commands)).
 
 ## Loot
 

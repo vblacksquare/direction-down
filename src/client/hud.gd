@@ -64,6 +64,8 @@ var _own: Array[Control] = []
 var run_screen: RunSummaryScreen
 ## The in-game menu is open (set by the entry point): the mouse stays free for it.
 var menu_open := false
+## The console is open: the keys and the mouse are its.
+var console_open := false
 ## Parts that dim in combat.
 var _calm: Array[Control] = []
 var _combat_left := 0.0
@@ -314,7 +316,7 @@ func _process(delta: float) -> void:
 	_barrier_label.visible = barrier >= 1.0
 	_barrier_label.text = "+%d" % roundi(barrier)
 	# Not under the in-game menu or the end screen: there G and the wheel belong to what is on top.
-	var sheet := Input.is_action_pressed("stat_sheet") and not menu_open and not world.run_over
+	var sheet := Input.is_action_pressed("stat_sheet") and not menu_open and not console_open and not world.run_over
 	if sheet and not _sheet.visible:
 		_sheet.refresh(p)
 	_sheet.visible = sheet
@@ -366,7 +368,7 @@ func _free_mouse(sheet: bool, p: Player) -> void:
 		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	elif not sheet and _freed_mouse:
 		_freed_mouse = false
-		if not menu_open and not world.run_over:
+		if not menu_open and not console_open and not world.run_over:
 			Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 
 
@@ -561,7 +563,7 @@ func hide_run_summary() -> void:
 	if not run_screen.visible:
 		return
 	run_screen.visible = false
-	if not menu_open and not OS.has_feature("movie"):
+	if not menu_open and not console_open and not OS.has_feature("movie"):
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 
 

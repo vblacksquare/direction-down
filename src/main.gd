@@ -12,6 +12,7 @@ const CONNECT_RETRIES := 20
 const REJOIN_TIMEOUT := 5.0
 
 var world: World
+var console := Console.new()
 var menu: MainMenu
 var _address := ""
 var _attempts := 0
@@ -28,6 +29,7 @@ var _rejoin_port := 0
 
 func _ready() -> void:
 	TranslationServer.set_locale("ru")
+	add_child(console)
 	Perf.enabled = Net.has_arg("perf")
 	Abilities.no_cooldowns = Net.has_arg("no-cooldowns")
 	Abilities.infinite_mana = Net.has_arg("infinite-mana")
@@ -47,6 +49,7 @@ func _ready() -> void:
 	TranslationServer.set_locale(Mods.language(Settings.values.language))
 	InputSetup.apply_mods()
 	AbilityBinds.load_saved()
+	_open_console()
 	Net.welcomed.connect(_on_welcomed)
 	Net.rejected.connect(_on_rejected)
 	Net.connection_failed.connect(_on_connection_failed)
@@ -102,6 +105,7 @@ func _run_server() -> void:
 	add_child(world)
 	GameModeDef.select(settings.mode)
 	world.setup_server(run_seed)
+	world.entered.connect(console.player_entered)
 	world.load_control.set_budget(settings.tick_budget_ms)
 	# Only the game's own local server has a host: the game handed it the secret.
 	var secret := OS.get_environment(Net.HOST_SECRET_ENV) if Net.has_arg("local") else ""
@@ -153,6 +157,24 @@ func _mod_list(modpack: Array) -> Array:
 
 
 # --- Client ------------------------------------------------------------------
+
+func _open_console() -> void:
+	console.leave_requested.connect(_on_console_leave)
+	console.connect_requested.connect(func(address: String) -> void:
+		_on_console_leave()
+		_connect(address))
+	console.quit_requested.connect(func() -> void:
+		Net.stop_local_server()
+		get_tree().quit())
+	if not Net.has_arg("bot"):
+		add_child(ConsoleWindow.new(console))
+
+
+## Only what is there can be left.
+func _on_console_leave() -> void:
+	if world or _lobby:
+		_leave_game()
+
 
 func _show_menu() -> void:
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
@@ -327,6 +349,7 @@ func _leave_world() -> void:
 	remove_child(world)
 	world.queue_free()
 	world = null
+	console.left_match()
 
 
 ## The run starts (or is already going on): the match itself.

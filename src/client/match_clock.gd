@@ -6,6 +6,8 @@ extends RefCounted
 ## ignores the time scale.
 
 static var _stopped := false
+## How fast the match runs while it does (the console's "speed").
+static var _speed := 1.0
 ## Microseconds: when it stopped, and how long it stood still before that.
 static var _stopped_at := 0
 static var _lost := 0
@@ -19,7 +21,7 @@ static func set_stopped(value: bool) -> void:
 	if value == _stopped:
 		return
 	_stopped = value
-	Engine.time_scale = 0.0 if value else 1.0
+	Engine.time_scale = 0.0 if value else _speed
 	if value:
 		_stopped_at = Time.get_ticks_usec()
 		_frame = Engine.get_process_frames()
@@ -27,6 +29,17 @@ static func set_stopped(value: bool) -> void:
 		_frame_length = 0.0
 	else:
 		_lost += Time.get_ticks_usec() - _stopped_at
+
+
+## Also on the server, which is never stopped: its pause only skips the ticks.
+static func set_speed(value: float) -> void:
+	_speed = value
+	if not _stopped:
+		Engine.time_scale = value
+
+
+static func speed() -> float:
+	return _speed
 
 
 ## Seconds, standing still while stopped.

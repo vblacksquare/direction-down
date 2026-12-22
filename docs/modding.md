@@ -181,6 +181,7 @@ never checked. Private repositories are not supported.
 | `api.map_object_group({...})` | Map objects sharing one count: `id`, `count` |
 | `api.level_piece({...})`, `api.level_blocks(folder)` | Pieces of the level, see [Level pieces](#level-pieces) |
 | `api.level_scatter(folder)`, `api.level_textures(folder)`, `api.level_vista(folder)` | Small things on the ground, terrain and water textures, far scenery: see [level-blocks.md](level-blocks.md) |
+| `api.command({...})` | A command of the console, see [Console commands](#console-commands) |
 | `api.on(event, callable, priority)` | Hook handler; lower priority runs first |
 | `api.off(event, callable)` | Removes a handler |
 | `api.declare(event, description)` | A hook of your own for other mods to subscribe to; emit it with `Hooks.emit(event, ctx)` |
@@ -1471,6 +1472,40 @@ func _on_buy(ctx: Dictionary) -> void:  # server; ctx.player is the sender's bod
 `data` is any value without objects, up to 16 KiB; a client may send 60 messages a second. A player can change what
 their game sends, so the server's handler has to check the type of `data` and whether the player may do this: that the
 sender is alive and in the match (`ctx.world.players.has(ctx.player.id)`), has the money, is near enough.
+
+## Console commands
+
+`api.command` adds a command to the game's console (since API 1.4). One with the id of the game's own replaces it.
+
+```gdscript
+api.command({
+	"id": "rain", "args": "item:item count:int=5 player:player=me",
+	"run": func(ctx: Dictionary) -> Variant:
+		for player: Player in ctx.args.player:
+			ctx.world.give_item(player, ctx.args.item, ctx.args.count)
+		return "%s x%d" % [ctx.args.item, ctx.args.count]})
+# lang/ru.json: "COMMAND_RAIN": "дождь из предметов"
+```
+
+| Field | |
+|---|---|
+| `id` | What is typed |
+| `args` | Arguments separated by spaces, each `name:kind`; `=value` gives a default, `name?:kind` may be left out and is null then |
+| `side` | `server` (default): runs on the server, only for those who may command it. `client`: in the player's own game |
+| `host_only` | true: refused to everybody but the host, also on a server with `--cheats` |
+| `desc_key` | Its description for `help`, `COMMAND_<ID>` by default |
+| `run` | `func(ctx)`, `ctx`: `world, player, peer, args, console`. Returns the answer: a String, `[translation key, values...]`, null for none, or `Commands.error(key, values...)` for a refusal |
+
+| Kind of argument | What `ctx.args` gets |
+|---|---|
+| `word`, `text` | String; `text` takes the rest of the line |
+| `int`, `float` | A number |
+| `amount` | String: a number, `+N`, `-N` or `full`; `Commands.amount(text, now, full)` works it out |
+| `toggle` | bool, null when left out |
+| `player` | Array of players: `me`, `all` or the beginning of a name |
+| `target` | Array of body references: as `player`, or `enemies`, `aim` |
+| `a\|b\|c` | One of these words |
+| `item`, `enemy`, `elite`, `effect`, `stat` and the other kinds of `list` | An id of that kind |
 
 ## Player settings
 

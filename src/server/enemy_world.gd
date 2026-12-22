@@ -368,7 +368,7 @@ func step(dt: float) -> void:
 	_step_count += 1
 	_clock += dt
 	_rebuild_grid()
-	var targets := world.alive_player_targets()
+	var targets := [] if world.enemies_frozen else world.alive_player_targets()
 	nav.step(targets)
 	var level := world.level
 	var far2 := far * far
