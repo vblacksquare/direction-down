@@ -1,5 +1,6 @@
 extends SceneTree
-## Writes mods/core/models/player.mounts.json: the hero's mount points (src/shared/mount_points.gd), found on the
+## Writes mods/core/models/player.mounts.json: the hero's mount points and the areas particles rise from
+## (src/shared/mount_points.gd), and player.armor.res, the placeholder of each armour slot; all found on the
 ## model itself, so run it again after rebuilding player.glb (tools/blender/hero.py) or changing the tables below.
 ##
 ## Usage: godot --headless --path . --script res://tools/gen_mounts.gd
@@ -8,73 +9,277 @@ const MODEL := "res://mods/core/models/player.glb"
 const SKIP_SURFACES := ["ghost_hand"]
 const TORSO := ["hips", "spine", "chest", "neck", "shoulder.L", "shoulder.R"]
 const HEAD := ["head", "neck"]
+const LEGS := ["hips", "spine", "thigh.L", "thigh.R"]
 const WEAPON_BONE := "polearm"
 ## How far out a ray toward the surface starts, metres, and how far its neighbours are, for a smoother normal.
 const REACH := 0.4
 const SPREAD := 0.015
+## Godot takes a triangle of a few square millimetres for an edge-on one and misses it: rays are cast this much bigger.
+const ZOOM := 100.0
 ## Part of a plate's thickness that is under the surface.
 const SUNK := 0.3
 
-## Plates: id, bone, a point inside, the way out (model space: the hero faces -Z, his left is -X), size
-## (width, thickness, height), bones whose skin counts. Points with a side are written for the left.
+## Plates: id, bone, a point inside (or metres along the bone), the way out (model space: the hero faces -Z, his
+## left is -X), size (width, thickness, height), bones whose skin counts. Points with a side are written for the left.
 const PLATES := [
 	["chest", "chest", Vector3(0, 1.33, 0), Vector3(0, 0, -1), Vector3(0.12, 0.03, 0.09), TORSO],
-	["upper_back", "chest", Vector3(0, 1.36, 0), Vector3(0, 0, 1), Vector3(0.05, 0.035, 0.13), TORSO],
-	["lower_back", "spine", Vector3(0, 1.1, 0), Vector3(0, 0, 1), Vector3(0.14, 0.035, 0.07), TORSO],
-	["nape", "neck", Vector3(0, 1.475, 0.02), Vector3(0, 0, 1), Vector3(0.045, 0.025, 0.045), TORSO],
-	["back_of_head", "head", Vector3(0, 1.66, 0.02), Vector3(0, 0, 1), Vector3(0.07, 0.03, 0.05), HEAD + ["hair"]],
-	["crown", "head", Vector3(0, 1.65, 0.02), Vector3(0, 1, 0), Vector3(0.06, 0.03, 0.08), HEAD + ["hair"]],
+	["collar", "chest", Vector3(0, 1.42, 0), Vector3(0, 0.3, -1), Vector3(0.05, 0.02, 0.03), TORSO],
+	["collarbone.L", "chest", Vector3(-0.1, 1.41, 0.01), Vector3(0, 0.4, -1), Vector3(0.08, 0.02, 0.03), TORSO],
+	["pec.L", "chest", Vector3(-0.085, 1.34, 0), Vector3(-0.2, 0, -1), Vector3(0.07, 0.025, 0.06), TORSO],
+	["ribs.L", "chest", Vector3(-0.07, 1.24, 0.01), Vector3(-0.6, 0, -0.8), Vector3(0.06, 0.02, 0.07), TORSO],
+	["flank.L", "spine", Vector3(-0.05, 1.14, 0.01), Vector3(-1, 0, 0), Vector3(0.07, 0.025, 0.09), TORSO],
+	["solar_plexus", "chest", Vector3(0, 1.24, 0), Vector3(0, 0, -1), Vector3(0.06, 0.02, 0.05), TORSO],
 	["belly", "spine", Vector3(0, 1.12, 0), Vector3(0, 0, -1), Vector3(0.09, 0.025, 0.06), TORSO],
+	["belly_low", "hips", Vector3(0, 1.045, 0), Vector3(0, 0, -1), Vector3(0.07, 0.02, 0.035), TORSO],
+	["upper_back", "chest", Vector3(0, 1.36, 0), Vector3(0, 0, 1), Vector3(0.05, 0.035, 0.13), TORSO],
 	["shoulder_blade.L", "chest", Vector3(-0.11, 1.34, 0), Vector3(0, 0, 1), Vector3(0.07, 0.03, 0.09), TORSO],
-	["shoulder.L", "upper_arm.L", Vector3(-0.25, 1.36, 0.05), Vector3(-0.75, 0.65, 0), Vector3(0.09, 0.03, 0.08), ["shoulder.L", "upper_arm.L"]],
-	["temple.L", "head", Vector3(0, 1.62, 0.0), Vector3(-1, 0, 0), Vector3(0.035, 0.02, 0.025), HEAD + ["hair"]],
+	["mid_back", "chest", Vector3(0, 1.23, 0), Vector3(0, 0, 1), Vector3(0.05, 0.03, 0.08), TORSO],
+	["lat.L", "chest", Vector3(-0.1, 1.23, 0.02), Vector3(-0.5, 0, 1), Vector3(0.07, 0.025, 0.08), TORSO],
+	["lower_back", "spine", Vector3(0, 1.1, 0), Vector3(0, 0, 1), Vector3(0.14, 0.035, 0.07), TORSO],
+	["kidney.L", "spine", Vector3(-0.09, 1.1, 0.01), Vector3(-0.6, 0, 1), Vector3(0.05, 0.03, 0.07), TORSO],
+	["tailbone", "hips", Vector3(0, 0.97, 0.01), Vector3(0, 0, 1), Vector3(0.05, 0.025, 0.05), LEGS],
+	["belt_front", "hips", Vector3(0, 0.975, 0), Vector3(0, 0, -1), Vector3(0.06, 0.02, 0.04), LEGS],
+	["belt_side.L", "hips", Vector3(-0.05, 0.99, 0.01), Vector3(-1, 0, 0), Vector3(0.06, 0.03, 0.045), LEGS],
+	["belt_back.L", "hips", Vector3(-0.08, 0.985, 0.01), Vector3(-0.3, 0, 1), Vector3(0.06, 0.035, 0.05), LEGS],
+	["pocket.L", "hips", Vector3(-0.085, 0.93, 0), Vector3(-0.35, 0, -1), Vector3(0.06, 0.02, 0.07), LEGS],
+	["buttock.L", "hips", Vector3(-0.085, 0.89, 0.02), Vector3(0, 0, 1), Vector3(0.07, 0.025, 0.07), LEGS],
 	["hip.L", "hips", Vector3(-0.09, 0.93, 0.01), Vector3(-1, 0, 0), Vector3(0.07, 0.03, 0.09), ["hips", "thigh.L"]],
+	["nape", "neck", Vector3(0, 1.475, 0.02), Vector3(0, 0, 1), Vector3(0.045, 0.025, 0.045), TORSO],
+	["throat", "neck", Vector3(0, 1.48, 0.01), Vector3(0, 0, -1), Vector3(0.03, 0.015, 0.03), HEAD],
+	["neck_side.L", "neck", Vector3(0, 1.485, 0.015), Vector3(-1, 0, 0), Vector3(0.03, 0.015, 0.035), TORSO + HEAD],
+	["back_of_head", "head", Vector3(0, 1.66, 0.02), Vector3(0, 0, 1), Vector3(0.07, 0.03, 0.05), HEAD + ["hair"]],
+	["back_of_head_low", "head", Vector3(0, 1.58, 0.02), Vector3(0, 0, 1), Vector3(0.06, 0.03, 0.045), HEAD + ["hair"]],
+	["crown", "head", Vector3(0, 1.65, 0.02), Vector3(0, 1, 0), Vector3(0.06, 0.03, 0.08), HEAD + ["hair"]],
+	["horn.L", "head", Vector3(-0.03, 1.66, 0.01), Vector3(-0.6, 1, -0.2), Vector3(0.03, 0.05, 0.03), HEAD + ["hair"]],
+	["forehead", "head", Vector3(0, 1.68, 0.01), Vector3(0, 0.2, -1), Vector3(0.06, 0.02, 0.03), HEAD + ["hair"]],
+	["face", "head", Vector3(0, 1.6, 0.01), Vector3(0, 0, -1), Vector3(0.09, 0.012, 0.11), HEAD],
+	["eye.L", "head", Vector3(-0.036, 1.62, 0.01), Vector3(0, 0, -1), Vector3(0.03, 0.015, 0.02), HEAD],
+	["cheek.L", "head", Vector3(-0.03, 1.575, 0.01), Vector3(-0.7, 0, -1), Vector3(0.03, 0.012, 0.03), HEAD],
+	["chin", "head", Vector3(0, 1.525, -0.02), Vector3(0, -0.4, -1), Vector3(0.035, 0.018, 0.025), HEAD],
+	["temple.L", "head", Vector3(0, 1.62, 0.0), Vector3(-1, 0, 0), Vector3(0.035, 0.02, 0.025), HEAD + ["hair"]],
+	["ear.L", "head", Vector3(0, 1.6, 0.025), Vector3(-1, 0, 0), Vector3(0.025, 0.015, 0.035), HEAD],
+	["trapezius.L", "shoulder.L", Vector3(-0.13, 1.4, 0.02), Vector3(0, 1, 0.1), Vector3(0.08, 0.025, 0.06), TORSO],
+	["shoulder.L", "upper_arm.L", Vector3(-0.25, 1.36, 0.05), Vector3(-0.75, 0.65, 0), Vector3(0.09, 0.03, 0.08), ["shoulder.L", "upper_arm.L"]],
+	["shoulder_front.L", "upper_arm.L", 0.03, Vector3(-0.3, 0, -1), Vector3(0.06, 0.025, 0.07), ["shoulder.L", "upper_arm.L"]],
+	["shoulder_back.L", "upper_arm.L", 0.03, Vector3(-0.3, 0, 1), Vector3(0.06, 0.025, 0.07), ["shoulder.L", "upper_arm.L"]],
+	["biceps_front.L", "upper_arm.L", 0.13, Vector3(0, 0, -1), Vector3(0.05, 0.02, 0.06), ["upper_arm.L"]],
+	["biceps_outer.L", "upper_arm.L", 0.13, Vector3(-1, 0, 0), Vector3(0.05, 0.02, 0.07), ["upper_arm.L"]],
+	["triceps.L", "upper_arm.L", 0.13, Vector3(0, 0, 1), Vector3(0.05, 0.02, 0.07), ["upper_arm.L"]],
 	["elbow.L", "forearm.L", Vector3(-0.355, 1.13, 0.07), Vector3(0, 0, 1), Vector3(0.05, 0.025, 0.06), ["upper_arm.L", "forearm.L"]],
+	["elbow_inner.L", "forearm.L", 0.015, Vector3(0, 0, -1), Vector3(0.04, 0.015, 0.04), ["upper_arm.L", "forearm.L"]],
+	["forearm_outer.L", "forearm.L", 0.1, Vector3(-1, 0, 0), Vector3(0.05, 0.02, 0.11), ["forearm.L"]],
+	["forearm_inner.L", "forearm.L", 0.1, Vector3(1, 0, 0), Vector3(0.04, 0.02, 0.1), ["forearm.L"]],
+	["wrist_top.L", "forearm.L", 0.165, Vector3(-1, 0, 0), Vector3(0.04, 0.02, 0.035), ["forearm.L", "hand.L"]],
 	["hand_back.L", "hand.L", Vector3(-0.434, 0.9, 0.04), Vector3(-1, 0, 0), Vector3(0.05, 0.015, 0.045), ["hand.L"]],
 	["palm.L", "hand.L", Vector3(-0.434, 0.9, 0.04), Vector3(1, 0, 0), Vector3(0.03, 0.008, 0.03), ["hand.L"]],
+	["knuckle_index.L", "index.01.L", 0.004, Vector3(-1, 0, 0), Vector3(0.014, 0.01, 0.014), ["hand.L", "index.01.L"]],
+	["nail_index.L", "index.03.L", 0.0107, Vector3(-1, 0.03, 0.05), Vector3(0.01, 0.005, 0.014), ["index.03.L"]],
+	["knuckle_middle.L", "middle.01.L", 0.004, Vector3(-1, 0, 0), Vector3(0.014, 0.01, 0.014), ["hand.L", "middle.01.L"]],
+	["nail_middle.L", "middle.03.L", 0.0107, Vector3(-1, 0.03, 0.05), Vector3(0.01, 0.005, 0.014), ["middle.03.L"]],
+	["knuckle_ring.L", "ring.01.L", 0.004, Vector3(-1, 0, 0), Vector3(0.014, 0.01, 0.014), ["hand.L", "ring.01.L"]],
+	["nail_ring.L", "ring.03.L", 0.0107, Vector3(-1, 0.03, 0.05), Vector3(0.01, 0.005, 0.014), ["ring.03.L"]],
+	["knuckle_pinky.L", "pinky.01.L", 0.004, Vector3(-1, 0, 0), Vector3(0.014, 0.01, 0.014), ["hand.L", "pinky.01.L"]],
+	["nail_pinky.L", "pinky.03.L", 0.0107, Vector3(-1, 0.03, 0.05), Vector3(0.01, 0.005, 0.014), ["pinky.03.L"]],
+	["nail_thumb.L", "thumb.03.L", 0.0111, Vector3(-1, 0.05, -0.3), Vector3(0.012, 0.005, 0.015), ["thumb.02.L", "thumb.03.L"]],
+	["thigh_front.L", "thigh.L", 0.17, Vector3(0, 0, -1), Vector3(0.08, 0.025, 0.12), ["thigh.L"]],
+	["thigh_outer.L", "thigh.L", 0.16, Vector3(-1, 0, 0), Vector3(0.07, 0.03, 0.12), ["thigh.L"]],
+	["thigh_back.L", "thigh.L", 0.17, Vector3(0, 0, 1), Vector3(0.08, 0.025, 0.12), ["thigh.L"]],
+	["thigh_low.L", "thigh.L", 0.32, Vector3(0, 0, -1), Vector3(0.07, 0.02, 0.06), ["thigh.L"]],
 	["knee.L", "shin.L", Vector3(-0.086, 0.48, 0.02), Vector3(0, 0, -1), Vector3(0.08, 0.03, 0.09), ["thigh.L", "shin.L"]],
+	["knee_side.L", "shin.L", Vector3(-0.086, 0.485, 0.02), Vector3(-1, 0, 0), Vector3(0.05, 0.025, 0.06), ["thigh.L", "shin.L"]],
+	["knee_back.L", "shin.L", 0.01, Vector3(0, 0, 1), Vector3(0.05, 0.015, 0.05), ["thigh.L", "shin.L"]],
 	["shin.L", "shin.L", Vector3(-0.09, 0.32, 0.03), Vector3(0, 0, -1), Vector3(0.055, 0.025, 0.13), ["shin.L"]],
+	["shin_outer.L", "shin.L", 0.15, Vector3(-1, 0, 0), Vector3(0.05, 0.025, 0.12), ["shin.L"]],
+	["calf.L", "shin.L", 0.13, Vector3(0, 0, 1), Vector3(0.06, 0.025, 0.11), ["shin.L"]],
+	["ankle_outer.L", "foot.L", Vector3(-0.098, 0.1, 0.05), Vector3(-1, 0, 0), Vector3(0.035, 0.02, 0.035), ["shin.L", "foot.L"]],
+	["ankle_inner.L", "foot.L", Vector3(-0.098, 0.1, 0.05), Vector3(1, 0, 0), Vector3(0.03, 0.015, 0.03), ["shin.L", "foot.L"]],
 	["foot.L", "foot.L", Vector3(-0.1, 0.05, -0.03), Vector3(0, 1, -0.4), Vector3(0.05, 0.02, 0.05), ["foot.L", "toe.L"]],
+	["foot_outer.L", "foot.L", Vector3(-0.1, 0.04, -0.03), Vector3(-1, 0, 0), Vector3(0.06, 0.015, 0.03), ["foot.L", "toe.L"]],
+	["toes.L", "toe.L", Vector3(-0.107, 0.03, -0.11), Vector3(0, 1, -0.5), Vector3(0.05, 0.018, 0.04), ["foot.L", "toe.L"]],
 	["heel.L", "foot.L", Vector3(-0.098, 0.07, 0.05), Vector3(0, 0, 1), Vector3(0.04, 0.025, 0.05), ["foot.L", "shin.L"]],
+	["sole.L", "foot.L", Vector3(-0.1, 0.04, -0.01), Vector3(0, -1, 0), Vector3(0.05, 0.012, 0.09), ["foot.L", "toe.L"]],
 ]
 ## Bands: id, bone, metres along the bone, bones whose skin counts.
 const BANDS := [
 	["neck", "neck", 0.045, ["neck", "head", "chest"]],
+	["neck_low", "neck", 0.02, ["neck", "chest"]],
+	["chest_band", "chest", 0.06, ["chest", "spine"]],
 	["waist", "hips", 0.05, ["hips", "spine"]],
+	["waist_high", "spine", 0.05, ["spine", "hips", "chest"]],
+	["arm_top.L", "upper_arm.L", 0.07, ["upper_arm.L"]],
 	["biceps.L", "upper_arm.L", 0.12, ["upper_arm.L"]],
+	["biceps_low.L", "upper_arm.L", 0.17, ["upper_arm.L"]],
 	["forearm.L", "forearm.L", 0.08, ["forearm.L"]],
+	["forearm_low.L", "forearm.L", 0.13, ["forearm.L"]],
 	["wrist.L", "forearm.L", 0.185, ["forearm.L", "hand.L"]],
+	["hand.L", "hand.L", 0.045, ["hand.L"]],
+	["thigh_top.L", "thigh.L", 0.13, ["thigh.L"]],
 	["thigh.L", "thigh.L", 0.2, ["thigh.L"]],
+	["thigh_band_low.L", "thigh.L", 0.3, ["thigh.L"]],
+	["shin_top.L", "shin.L", 0.08, ["shin.L"]],
+	["shin_band.L", "shin.L", 0.17, ["shin.L"]],
 	["ankle.L", "shin.L", 0.3, ["shin.L", "foot.L"]],
+	["foot_band.L", "foot.L", 0.07, ["foot.L", "toe.L"]],
 	["finger_thumb.L", "thumb.02.L", 0.012, ["thumb.02.L"]],
+	["finger_thumb_tip.L", "thumb.03.L", 0.012, ["thumb.03.L"]],
 	["finger_index.L", "index.01.L", 0.018, ["index.01.L"]],
+	["finger_index_mid.L", "index.02.L", 0.01, ["index.02.L"]],
+	["finger_index_tip.L", "index.03.L", 0.008, ["index.03.L"]],
 	["finger_middle.L", "middle.01.L", 0.02, ["middle.01.L"]],
+	["finger_middle_mid.L", "middle.02.L", 0.011, ["middle.02.L"]],
+	["finger_middle_tip.L", "middle.03.L", 0.009, ["middle.03.L"]],
 	["finger_ring.L", "ring.01.L", 0.019, ["ring.01.L"]],
+	["finger_ring_mid.L", "ring.02.L", 0.01, ["ring.02.L"]],
+	["finger_ring_tip.L", "ring.03.L", 0.008, ["ring.03.L"]],
 	["finger_pinky.L", "pinky.01.L", 0.015, ["pinky.01.L"]],
+	["finger_pinky_mid.L", "pinky.02.L", 0.008, ["pinky.02.L"]],
+	["finger_pinky_tip.L", "pinky.03.L", 0.007, ["pinky.03.L"]],
 ]
 ## The weapon, in its bone's space: the shaft along Y toward the blade, the edge at -X, the back at +X.
 const WEAPON_PLATES := [
-	["blade_flat.L", Vector3(-0.02, 0.95, 0), Vector3(0, 0, -1), Vector3(0.035, 0.008, 0.12)],
-	["blade_flat.R", Vector3(-0.02, 0.95, 0), Vector3(0, 0, 1), Vector3(0.035, 0.008, 0.12)],
-	["blade_edge", Vector3(0.0, 1.15, 0), Vector3(-1, 0, 0), Vector3(0.012, 0.012, 0.16)],
-	["blade_back", Vector3(0.0, 1.05, 0), Vector3(1, 0, 0), Vector3(0.016, 0.014, 0.14)],
+	["blade_flat_low.L", Vector3(-0.02, 0.8, 0), Vector3(0, 0, -1), Vector3(0.035, 0.008, 0.1)],
+	["blade_flat_low.R", Vector3(-0.02, 0.8, 0), Vector3(0, 0, 1), Vector3(0.035, 0.008, 0.1)],
+	["blade_flat.L", Vector3(-0.02, 0.95, 0), Vector3(0, 0, -1), Vector3(0.035, 0.008, 0.1)],
+	["blade_flat.R", Vector3(-0.02, 0.95, 0), Vector3(0, 0, 1), Vector3(0.035, 0.008, 0.1)],
+	["blade_flat_high.L", Vector3(0.0, 1.25, 0), Vector3(0, 0, -1), Vector3(0.035, 0.008, 0.1)],
+	["blade_flat_high.R", Vector3(0.0, 1.25, 0), Vector3(0, 0, 1), Vector3(0.035, 0.008, 0.1)],
+	["blade_edge_low", Vector3(0.0, 0.88, 0), Vector3(-1, 0, 0), Vector3(0.012, 0.012, 0.14)],
+	["blade_edge", Vector3(0.0, 1.15, 0), Vector3(-1, 0, 0), Vector3(0.012, 0.012, 0.14)],
+	["blade_edge_high", Vector3(0.0, 1.36, 0), Vector3(-1, 0, 0), Vector3(0.012, 0.012, 0.14)],
+	["blade_back_low", Vector3(0.0, 0.85, 0), Vector3(1, 0, 0), Vector3(0.016, 0.014, 0.12)],
+	["blade_back", Vector3(0.0, 1.05, 0), Vector3(1, 0, 0), Vector3(0.016, 0.014, 0.12)],
+	["blade_back_high", Vector3(0.02, 1.3, 0), Vector3(1, 0, 0), Vector3(0.016, 0.014, 0.12)],
 	["blade_tip", Vector3(0.06, 1.48, 0), Vector3(-0.3, 1, 0), Vector3(0.03, 0.02, 0.014)],
 	["guard", Vector3(-0.02, 0.656, 0), Vector3(1, 0, 0), Vector3(0.04, 0.025, 0.02)],
+	["guard_front", Vector3(-0.02, 0.656, 0), Vector3(-1, 0, 0), Vector3(0.04, 0.025, 0.02)],
+	["guard_side.L", Vector3(-0.02, 0.656, 0), Vector3(0, 0, -1), Vector3(0.05, 0.02, 0.018)],
+	["guard_side.R", Vector3(-0.02, 0.656, 0), Vector3(0, 0, 1), Vector3(0.05, 0.02, 0.018)],
+	["socket_side.L", Vector3(0, 0.57, 0), Vector3(0, 0, -1), Vector3(0.025, 0.015, 0.05)],
+	["socket_side.R", Vector3(0, 0.57, 0), Vector3(0, 0, 1), Vector3(0.025, 0.015, 0.05)],
+	["pennant", Vector3(0, 0.48, 0), Vector3(1, 0, 0), Vector3(0.012, 0.06, 0.1)],
+	["pennant_low", Vector3(0, 0.2, 0), Vector3(1, 0, 0), Vector3(0.012, 0.04, 0.08)],
+	["shaft_side.L", Vector3(0, 0.36, 0), Vector3(0, 0, -1), Vector3(0.018, 0.012, 0.07)],
+	["shaft_side.R", Vector3(0, 0.36, 0), Vector3(0, 0, 1), Vector3(0.018, 0.012, 0.07)],
 	["butt", Vector3(0.0, -0.85, 0), Vector3(0, -1, 0), Vector3(0.022, 0.03, 0.022)],
+	["butt_side.L", Vector3(0, -0.8, 0), Vector3(0, 0, -1), Vector3(0.025, 0.015, 0.04)],
+	["butt_side.R", Vector3(0, -0.8, 0), Vector3(0, 0, 1), Vector3(0.025, 0.015, 0.04)],
 ]
 ## id, metres along the shaft from the left hand.
 const WEAPON_BANDS := [
 	["blade_base", 0.725],
+	["blade_band", 0.85],
+	["blade_band_high", 1.1],
 	["socket", 0.6],
+	["shaft_top", 0.5],
 	["shaft_upper", 0.3],
+	["shaft_mid", 0.16],
 	["shaft_lower", -0.6],
+	["shaft_bottom", -0.72],
+	["butt_band", -0.8],
 ]
+## Areas particles rise from: id, part, bones whose skin it is, surfaces ([]: any but the hair), and for the
+## weapon the stretch of the shaft, metres from the left hand. "hair" as a bone means all its chains, "rag" the jeans'.
+const ZONES := [
+	["face", "body", ["head"], ["face_liquid"]],
+	["head", "body", ["head"], []],
+	["hair", "body", ["head", "hair"], ["hair"]],
+	["neck", "body", ["neck"], []],
+	["shoulders", "body", ["shoulder.L", "shoulder.R"], []],
+	["chest", "body", ["chest"], []],
+	["belly", "body", ["spine"], []],
+	["hips", "body", ["hips"], []],
+	["upper_arm.L", "body", ["upper_arm.L"], []],
+	["forearm.L", "body", ["forearm.L"], []],
+	["hand.L", "body", ["hand.L", "index.01.L", "index.02.L", "index.03.L", "middle.01.L", "middle.02.L", "middle.03.L",
+		"ring.01.L", "ring.02.L", "ring.03.L", "pinky.01.L", "pinky.02.L", "pinky.03.L", "thumb.01.L", "thumb.02.L",
+		"thumb.03.L"], []],
+	["thigh.L", "body", ["thigh.L"], []],
+	["shin.L", "body", ["shin.L", "rag"], []],
+	["foot.L", "body", ["foot.L", "toe.L"], []],
+	["blade", "weapon", ["polearm"], ["blade"]],
+	["guard", "weapon", ["polearm"], ["steel", "gold", "neon"], [0.56, 0.78]],
+	["shaft", "weapon", ["polearm"], ["grip", "belt", "steel", "neon"], [-0.72, 0.56]],
+	["butt", "weapon", ["polearm"], ["steel", "neon"], [-1.0, -0.72]],
+]
+## Lines along the blade, by its UV: v is 0 on the edge and 1 on the back.
+const LINES := [["blade_edge", 0.0, Vector3(-1, 0, 0)], ["blade_back", 1.0, Vector3(1, 0, 0)]]
+## The blade's last part, and the metres of surface a metre of a line counts for.
+const TIP_FROM := 1.38
+const LINE_WIDTH := 0.1
+## Armour: slot, metres it stands off the body, and its pieces: bones whose skin it covers, the bone it is measured
+## along with the stretch of it, metres, and the way that skin faces (ZERO: any). A slot's placeholder is that skin
+## itself, blown up, so it bends with the body. The helmet and the cloak have shapes of their own (_helmet, _cloak).
+const ARMOR := [
+	["mask", 0.012, [[["head"], "head", -0.04, 0.14, Vector3(0, 0, -1)]]],
+	["gorget", 0.014, [[["neck", "chest"], "neck", -0.02, 0.06, Vector3.ZERO]]],
+	["cuirass", 0.02, [[["chest", "spine", "shoulder.L", "shoulder.R"], "chest", -0.12, 0.19, Vector3.ZERO]]],
+	["belt", 0.022, [[["hips", "spine"], "hips", 0.0, 0.07, Vector3.ZERO]]],
+	["trousers", 0.012, [[["hips"], "hips", -0.3, 0.04, Vector3.ZERO], [["thigh.L"], "thigh.L", -0.2, 0.6, Vector3.ZERO],
+		[["thigh.R"], "thigh.R", -0.2, 0.6, Vector3.ZERO], [["shin.L"], "shin.L", -0.2, 0.22, Vector3.ZERO],
+		[["shin.R"], "shin.R", -0.2, 0.22, Vector3.ZERO]]],
+	["pauldron.L", 0.03, [[["upper_arm.L", "shoulder.L"], "upper_arm.L", -0.06, 0.09, Vector3(-0.6, 0.6, 0)]]],
+	["rerebrace.L", 0.016, [[["upper_arm.L"], "upper_arm.L", 0.1, 0.19, Vector3.ZERO]]],
+	["elbow_pad.L", 0.022, [[["upper_arm.L", "forearm.L"], "forearm.L", -0.05, 0.05, Vector3(0, 0, 1)]]],
+	["bracer.L", 0.016, [[["forearm.L"], "forearm.L", 0.055, 0.18, Vector3.ZERO]]],
+	["glove.L", 0.005, [[["hand.L", "index.01.L", "index.02.L", "index.03.L", "middle.01.L", "middle.02.L", "middle.03.L",
+		"ring.01.L", "ring.02.L", "ring.03.L", "pinky.01.L", "pinky.02.L", "pinky.03.L", "thumb.01.L", "thumb.02.L",
+		"thumb.03.L"], "hand.L", -0.1, 0.4, Vector3.ZERO]]],
+	["thigh_guard.L", 0.024, [[["thigh.L"], "thigh.L", 0.08, 0.3, Vector3(-0.7, 0, -0.7)]]],
+	["knee_pad.L", 0.03, [[["thigh.L", "shin.L"], "shin.L", -0.07, 0.07, Vector3(0, 0, -1)]]],
+	["greave.L", 0.02, [[["shin.L"], "shin.L", 0.09, 0.3, Vector3(0, 0, -1)]]],
+	["boot.L", 0.012, [[["foot.L", "toe.L"], "foot.L", -1.0, 1.0, Vector3.ZERO], [["shin.L"], "shin.L", 0.2, 0.6, Vector3.ZERO]]],
+]
+## Skin faces a piece's way from this cosine on.
+const FACING := 0.25
+const HELMET_AT := Vector3(0.0, 1.63, 0.03)
+const HELMET_SIZE := Vector3(0.18, 0.185, 0.19)
+## Locks nearer to the middle of the head than this lie under others.
+const HAIR_OUTSIDE := 0.13
+## The cloak hangs from the shoulders to the shins: height, half width and how far behind the back's middle, metres.
+const CLOAK := [[1.44, 0.15, 0.13], [1.38, 0.2, 0.19], [1.2, 0.23, 0.2], [1.0, 0.27, 0.23], [0.8, 0.31, 0.27],
+	[0.6, 0.35, 0.31], [0.4, 0.38, 0.35]]
+const CLOAK_BONES := ["chest", "chest", "chest", "hips", "hips", "hips", "hips"]
+## Limbs and trunk, whose clothes have an inner side, facing the bone: nothing sits or rises there.
+const HOLLOW := ["hips", "spine", "chest", "neck", "upper_arm", "forearm", "thigh", "shin"]
+## Areas made of others.
+const GROUPS := [
+	["torso", "body", ["shoulders", "chest", "belly", "hips"]],
+	["arm.L", "body", ["upper_arm.L", "forearm.L", "hand.L"]],
+	["leg.L", "body", ["thigh.L", "shin.L", "foot.L"]],
+	["upper_body", "body", ["head", "hair", "neck", "shoulders", "chest", "belly", "arm.L", "arm.R"]],
+	["lower_body", "body", ["hips", "leg.L", "leg.R"]],
+	["body", "body", ["upper_body", "lower_body"]],
+	["weapon", "weapon", ["blade", "guard", "shaft", "butt"]],
+]
+## The hair counts for this part of its surface, or it would take most of a group's particles.
+const HAIR_SHARE := 0.05
+const SAMPLES := 160
+const LINE_SAMPLES := 90
+## Rows of thin bands side by side, "thigh_ring_01.L" and on: id, part, bone, the stretch of it, metres, how many, bones
+## whose skin counts.
+const ROWS := [
+	["thigh_ring.L", "body", "thigh.L", 0.07, 0.36, 15, ["thigh.L"]],
+	["shin_ring.L", "body", "shin.L", 0.05, 0.32, 15, ["shin.L"]],
+	["upper_arm_ring.L", "body", "upper_arm.L", 0.06, 0.205, 10, ["upper_arm.L"]],
+	["forearm_ring.L", "body", "forearm.L", 0.03, 0.195, 12, ["forearm.L"]],
+	["belly_ring", "body", "spine", 0.0, 0.15, 8, ["hips", "spine", "chest"]],
+	["chest_ring", "body", "chest", 0.0, 0.1, 5, ["spine", "chest"]],
+	["neck_ring", "body", "neck", 0.015, 0.075, 5, ["neck", "head", "chest"]],
+	["shaft_ring", "weapon", WEAPON_BONE, 0.12, 0.6, 20, [WEAPON_BONE]],
+	["shaft_low_ring", "weapon", WEAPON_BONE, -0.72, -0.5, 8, [WEAPON_BONE]],
+	["blade_ring", "weapon", WEAPON_BONE, 0.76, 1.42, 15, [WEAPON_BONE]],
+]
+## Part of the room between two bands of a row that a band fills.
+const FILLED := 0.6
 ## Which points an item without a place of its own takes first: the ones best seen. The rest follow as written.
 const FIRST := ["upper_back", "lower_back", "shoulder.L", "shoulder.R", "biceps.L", "biceps.R", "hip.R", "hip.L",
 	"wrist.L", "wrist.R", "shin.L", "shin.R", "waist", "neck", "back_of_head"]
 
 var _sk: Skeleton3D
-var _tris: Array = []  # [a, b, c, bones the corners follow most]
+var _tris: Array = []  # [a, b, c, the bone it follows, surface]
+var _blade: Array = []  # [vertex, uv]
+var _surfaces: Array = []  # {arrays, main: the bone each vertex follows, name}
+var _binds: Dictionary = {}  # bone -> its bind in the hero's skin
 var _failed := false
 
 
@@ -88,7 +293,9 @@ func _init() -> void:
 		for side in _sides(row[0]):
 			var m := Vector3(-1, 1, 1) if side == "R" else Vector3.ONE
 			var up := Vector3.UP if absf((row[3] as Vector3).normalized().y) < 0.8 else Vector3.FORWARD
-			_plate(points, _on(row[0], side), "body", _on(row[1], side), row[2] * m, row[3] * m, up, row[4],
+			var bone := _on(row[1], side)
+			var inside: Vector3 = row[2] * m if row[2] is Vector3 else _rest(bone) * Vector3(0, row[2], 0)
+			_plate(points, _on(row[0], side), "body", bone, inside, row[3] * m, up, row[4],
 				row[5].map(_on.bind(side)))
 	for row: Array in BANDS:
 		for side in _sides(row[0]):
@@ -101,20 +308,269 @@ func _init() -> void:
 	for row: Array in WEAPON_BANDS:
 		_ring(points, row[0], "weapon", WEAPON_BONE, row[1], [WEAPON_BONE])
 	var list: Array = []
+	for row: Array in ROWS:
+		var step: float = (row[4] - row[3]) / (row[5] - 1)
+		for i: int in row[5]:
+			for side in _sides(row[0]):
+				var id := "%s_%02d%s" % [(row[0] as String).trim_suffix(".L"), i + 1, "." + side if side != "" else ""]
+				_ring(points, id, row[1], _on(row[2], side), row[3] + step * i, row[6].map(_on.bind(side)), step * FILLED)
+	var armor := _armor(points)
 	for id: String in FIRST + points.keys():
 		if points.has(id):
 			list.append(JSON.stringify(points[id], "", false))
 			points.erase(id)
+	var areas := _areas()
 	hero.free()
 	if _failed:
 		quit(1)
 		return
 	var path := MODEL.get_basename() + ".mounts.json"
 	var file := FileAccess.open(path, FileAccess.WRITE)
-	file.store_string("{\"version\": 1, \"points\": [\n\t%s\n]}\n" % ",\n\t".join(list))
+	file.store_string("{\"version\": 1, \"points\": [\n\t%s\n], \"areas\": [\n\t%s\n]}\n" % [",\n\t".join(list), ",\n\t".join(areas)])
 	file.close()
-	print("[mounts] %d points -> %s" % [list.size(), path])
+	var saved := ResourceSaver.save(armor, MODEL.get_basename() + ".armor.res", ResourceSaver.FLAG_COMPRESS)
+	if saved != OK:
+		printerr("[mounts] armour not saved: %s" % error_string(saved))
+		quit(1)
+		return
+	print("[mounts] %d points, %d areas -> %s" % [list.size(), areas.size(), path])
 	quit()
+
+
+func _areas() -> Array:
+	seed(1)
+	var out: Array = []
+	var pole := _rest(WEAPON_BONE).affine_inverse()
+	for row: Array in ZONES:
+		for side in _sides(row[0]):
+			var bones: Array = row[2].map(_on.bind(side))
+			var tris := _tris.filter(func(t: Array) -> bool:
+				if (row[3].is_empty() and t[4] == "hair") or (not row[3].is_empty() and t[4] not in row[3]):
+					return false
+				if row.size() > 4:
+					var y: float = (pole * ((t[0] + t[1] + t[2]) / 3.0)).y
+					if y < row[4][0] or y > row[4][1]:
+						return false
+				var middle: Vector3 = (t[0] + t[1] + t[2]) / 3.0
+				if t[4] == "hair":
+					var out_of_head := middle - HELMET_AT
+					if out_of_head.length() < HAIR_OUTSIDE or -(t[1] - t[0]).cross(t[2] - t[0]).normalized().dot(out_of_head.normalized()) < 0.3:
+						return false
+				if _inner(t[3], (t[0] + t[1] + t[2]) / 3.0, -(t[1] - t[0]).cross(t[2] - t[0])):
+					return false
+				return _rides(t[3]) in bones or t[3] in bones)
+			out.append(_zone(_on(row[0], side), row[1], tris))
+	out.append(_zone("blade_tip", "weapon", _tris.filter(func(t: Array) -> bool:
+		return t[4] == "blade" and (pole * ((t[0] + t[1] + t[2]) / 3.0)).y > TIP_FROM)))
+	for row: Array in LINES:
+		out.append(_line(row[0], row[1], row[2], pole))
+	for row: Array in GROUPS:
+		for side in _sides(row[0]):
+			out.append(JSON.stringify({"id": _on(row[0], side), "part": row[1], "of": row[2].map(_on.bind(side))}, "", false))
+	return out
+
+
+## The hair and the rags swing on bones of their own: particles take the bone those hang on.
+func _rides(bone: String) -> String:
+	if bone.begins_with("hair_"):
+		return "head"
+	return "shin.R" if bone.begins_with("rag_") else bone
+
+
+## Points spread evenly over the triangles, with their normals, by bone: [x, y, z, nx, ny, nz]..., in 0.1 mm and 0.01.
+func _zone(id: String, part: String, tris: Array) -> String:
+	var sums := PackedFloat32Array()
+	var total := 0.0
+	for t: Array in tris:
+		total += (t[1] - t[0]).cross(t[2] - t[0]).length() * 0.5
+		sums.append(total)
+	if tris.is_empty():
+		_fail(id)
+		return ""
+	var points := {}
+	for i in SAMPLES:
+		var t: Array = tris[mini(sums.bsearch((i + randf()) / SAMPLES * total), tris.size() - 1)]
+		var u := sqrt(randf())
+		var v := randf()
+		var at: Vector3 = t[0] * (1.0 - u) + t[1] * (u * (1.0 - v)) + t[2] * (u * v)
+		_sample(points, _rides(t[3]), at, -(t[1] - t[0]).cross(t[2] - t[0]).normalized())  # Godot winds clockwise
+	return JSON.stringify({"id": id, "part": part, "area": snappedf(total * (HAIR_SHARE if id == "hair" else 1.0), 0.0001),
+		"points": points}, "", false)
+
+
+## The side of the clothes that faces the bone.
+func _inner(bone: String, at: Vector3, normal: Vector3) -> bool:
+	if bone.get_basename() not in HOLLOW and bone not in HOLLOW:
+		return false
+	var to_bone := _rest(bone).affine_inverse()
+	return ((to_bone * at) * Vector3(1, 0, 1)).dot(to_bone.basis * normal) <= 0.0
+
+
+## The placeholder of every armour slot, by name; adds the slots to the points.
+func _armor(points: Dictionary) -> MeshLibrary:
+	var out := MeshLibrary.new()
+	_slot(out, points, "helmet", _helmet())
+	for row: Array in ARMOR:
+		for side in _sides(row[0]):
+			_slot(out, points, _on(row[0], side), _shell(row[2], row[1], side))
+	_slot(out, points, "cloak", _cloak())
+	return out
+
+
+func _slot(out: MeshLibrary, points: Dictionary, id: String, mesh: ArrayMesh) -> void:
+	if mesh == null:
+		_fail(id)
+		return
+	var n := out.get_last_unused_item_id()
+	out.create_item(n)
+	out.set_item_name(n, id)
+	out.set_item_mesh(n, mesh)
+	points[id] = {"id": id, "part": "armor", "kind": "shell"}
+
+
+func _shell(pieces: Array, off: float, side: String) -> ArrayMesh:
+	var st := {"verts": PackedVector3Array(), "bones": PackedInt32Array(), "weights": PackedFloat32Array(),
+		"normals": PackedVector3Array(), "index": PackedInt32Array()}
+	var sums := {}  # place -> the normals of all the vertices there: the shell stays closed at seams
+	var used: Array = []  # [surface, vertex, place]
+	var known := {}
+	for piece: Array in pieces:
+		var bones: Array = piece[0].map(_on.bind(side))
+		var to_bone := _rest(_on(piece[1], side)).affine_inverse()
+		var way: Vector3 = piece[4] * (Vector3(-1, 1, 1) if side == "R" else Vector3.ONE)
+		for s in _surfaces.size():
+			var surface: Dictionary = _surfaces[s]
+			if surface.name == "hair":
+				continue
+			var verts: PackedVector3Array = surface.arrays[Mesh.ARRAY_VERTEX]
+			var index: PackedInt32Array = surface.arrays[Mesh.ARRAY_INDEX]
+			for i in range(0, index.size(), 3):
+				if surface.main[index[i]] not in bones:
+					continue
+				var a := verts[index[i]]
+				var b := verts[index[i + 1]]
+				var c := verts[index[i + 2]]
+				var mid := (a + b + c) / 3.0
+				var normal := -(b - a).cross(c - a)
+				var y := (to_bone * mid).y
+				if y < piece[2] or y > piece[3] or way != Vector3.ZERO and normal.normalized().dot(way.normalized()) < FACING \
+						or _inner(surface.main[index[i]], mid, normal):
+					continue
+				for k in 3:
+					var v := index[i + k]
+					var key := Vector2i(s, v)
+					var place := verts[v].snapped(Vector3.ONE * 0.0005)
+					sums[place] = sums.get(place, Vector3.ZERO) + normal.normalized()
+					if not known.has(key):
+						known[key] = used.size()
+						used.append([s, v, place])
+					st.index.append(known[key])
+	if used.is_empty():
+		return null
+	for u: Array in used:
+		var arrays: Array = _surfaces[u[0]].arrays
+		var normal: Vector3 = (sums[u[2]] as Vector3).normalized()
+		st.verts.append((arrays[Mesh.ARRAY_VERTEX] as PackedVector3Array)[u[1]] + normal * off)
+		st.normals.append(normal)
+		var per: int = arrays[Mesh.ARRAY_BONES].size() / arrays[Mesh.ARRAY_VERTEX].size()
+		for k in 4:  # glTF gives four a vertex, the heaviest first
+			st.bones.append(arrays[Mesh.ARRAY_BONES][u[1] * per + k])
+			st.weights.append(arrays[Mesh.ARRAY_WEIGHTS][u[1] * per + k])
+	return _mesh(st)
+
+
+## A dome over the hair, open at the face.
+func _helmet() -> ArrayMesh:
+	return _grid(12, 24, func(row: float, column: float) -> Array:
+		var around := column * TAU
+		# The rim is high over the face (-Z) and low at the back.
+		var down := row * lerpf(0.42, 0.68, 0.5 + 0.5 * cos(around)) * PI
+		var n := Vector3(sin(down) * sin(around), cos(down), sin(down) * cos(around))
+		return [HELMET_AT + n * HELMET_SIZE, "head"])
+
+
+## A sheet round the back: its sides come forward.
+func _cloak() -> ArrayMesh:
+	return _grid(CLOAK.size() - 1, 12, func(row: float, column: float) -> Array:
+		var i := roundi(row * (CLOAK.size() - 1))
+		var side := column * 2.0 - 1.0
+		var at: Array = CLOAK[i]
+		return [Vector3(-side * at[1], at[0], at[2] - 0.1 * side * side), CLOAK_BONES[i]])
+
+
+## A sheet seen from both sides: at(row, column), both 0 to 1, gives [place, bone].
+func _grid(rows: int, columns: int, at: Callable) -> ArrayMesh:
+	var st := {"verts": PackedVector3Array(), "bones": PackedInt32Array(), "weights": PackedFloat32Array(),
+		"normals": PackedVector3Array(), "index": PackedInt32Array()}
+	for face in [1, -1]:
+		var first: int = st.verts.size()
+		for r in rows + 1:
+			for c in columns + 1:
+				var here: Array = at.call(float(r) / rows, float(c) / columns)
+				var e := 0.01
+				var across: Vector3 = at.call(float(r) / rows, float(c) / columns + e)[0] - at.call(float(r) / rows, float(c) / columns - e)[0]
+				var r0 := maxi(r - 1, 0)
+				var r1 := mini(r + 1, rows)
+				var down: Vector3 = at.call(float(r1) / rows, float(c) / columns)[0] - at.call(float(r0) / rows, float(c) / columns)[0]
+				var normal: Vector3 = down.cross(across).normalized() * face
+				st.verts.append(here[0])
+				st.normals.append(normal if normal != Vector3.ZERO else Vector3.UP * face)
+				st.bones.append_array([_binds[here[1]], 0, 0, 0])
+				st.weights.append_array([1.0, 0.0, 0.0, 0.0])
+		for r in rows:
+			for c in columns:
+				var a := first + r * (columns + 1) + c
+				var b := a + 1
+				var d := a + columns + 1
+				var quad := [a, d, b, b, d, d + 1]
+				var n: Vector3 = (st.verts[d] - st.verts[b]).cross(st.verts[d + 1] - st.verts[b])
+				if n.dot(st.normals[d]) < 0.0:  # Godot's front is clockwise: the cross product looks away from it
+					st.index.append_array(quad)
+				else:
+					quad.reverse()
+					st.index.append_array(quad)
+	return _mesh(st)
+
+
+func _mesh(st: Dictionary) -> ArrayMesh:
+	var arrays: Array = []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = st.verts
+	arrays[Mesh.ARRAY_NORMAL] = st.normals
+	arrays[Mesh.ARRAY_BONES] = st.bones
+	arrays[Mesh.ARRAY_WEIGHTS] = st.weights
+	arrays[Mesh.ARRAY_INDEX] = st.index
+	var mesh := ArrayMesh.new()
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	return mesh
+
+
+func _line(id: String, v: float, out: Vector3, pole: Transform3D) -> String:
+	var line: Array = _blade.filter(func(b: Array) -> bool: return absf(b[1].y - v) < 0.01).map(
+		func(b: Array) -> Vector3: return (pole * b[0]) * Vector3(1, 1, 0))
+	line.sort_custom(func(a: Vector3, b: Vector3) -> bool: return a.y < b.y)
+	if line.size() < 2:
+		_fail(id)
+		return ""
+	var points := {}
+	var length: float = line[-1].y - line[0].y
+	for i in LINE_SAMPLES:
+		var y: float = line[0].y + length * (i + randf()) / LINE_SAMPLES
+		var k := 1
+		while k < line.size() - 1 and line[k].y < y:
+			k += 1
+		var a: Vector3 = line[k - 1]
+		var b: Vector3 = line[k]
+		var at := a.lerp(b, inverse_lerp(a.y, b.y, y) if b.y > a.y else 0.0)
+		_sample(points, WEAPON_BONE, pole.affine_inverse() * at, pole.basis.inverse() * out)
+	return JSON.stringify({"id": id, "part": "weapon", "area": snappedf(length * LINE_WIDTH, 0.0001), "points": points}, "", false)
+
+
+func _sample(points: Dictionary, bone: String, at: Vector3, normal: Vector3) -> void:
+	var to_bone := _rest(bone).affine_inverse()
+	var p := to_bone * at * 10000.0
+	var n := to_bone.basis * normal * 100.0
+	points.get_or_add(bone, []).append_array([roundi(p.x), roundi(p.y), roundi(p.z), roundi(n.x), roundi(n.y), roundi(n.z)])
 
 
 func _sides(id: String) -> Array:
@@ -131,8 +587,12 @@ func _rest(bone: String) -> Transform3D:
 
 ## The mesh is modelled in the skeleton's rest pose, so its vertices are where the rest pose has them.
 func _collect(mi: MeshInstance3D) -> void:
+	for i in mi.skin.get_bind_count():
+		var name := String(mi.skin.get_bind_name(i))
+		_binds[name if name != "" else _sk.get_bone_name(mi.skin.get_bind_bone(i))] = i
 	for s in mi.mesh.get_surface_count():
-		if mi.mesh.surface_get_material(s).resource_name in SKIP_SURFACES:
+		var surface := mi.mesh.surface_get_material(s).resource_name
+		if surface in SKIP_SURFACES:
 			continue
 		var arrays := mi.mesh.surface_get_arrays(s)
 		var verts: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
@@ -148,12 +608,16 @@ func _collect(mi: MeshInstance3D) -> void:
 			var bind := bones[v * per + best]
 			var bone := String(mi.skin.get_bind_name(bind))
 			main.append(bone if bone != "" else _sk.get_bone_name(mi.skin.get_bind_bone(bind)))
+		_surfaces.append({"arrays": arrays, "main": main, "name": surface})
 		var index: PackedInt32Array = arrays[Mesh.ARRAY_INDEX]
 		for i in range(0, index.size(), 3):
 			var a := index[i]
 			var b := index[i + 1]
 			var c := index[i + 2]
-			_tris.append([verts[a], verts[b], verts[c], main[a]])
+			_tris.append([verts[a], verts[b], verts[c], main[a], surface])
+		if surface == "blade":
+			for v in verts.size():
+				_blade.append([verts[v], (arrays[Mesh.ARRAY_TEX_UV] as PackedVector2Array)[v]])
 
 
 func _of(bones: Array) -> Array:
@@ -167,8 +631,11 @@ func _hit(tris: Array, inside: Vector3, out: Vector3) -> Array:
 	var best := REACH
 	var found: Array = []
 	for t: Array in tris:
-		var at: Variant = Geometry3D.ray_intersects_triangle(from, -out, t[0], t[1], t[2])
-		if at != null and from.distance_to(at) < best:
+		var at: Variant = Geometry3D.ray_intersects_triangle(from * ZOOM, -out, t[0] * ZOOM, t[1] * ZOOM, t[2] * ZOOM)
+		if at == null:
+			continue
+		at /= ZOOM
+		if from.distance_to(at) < best:
 			best = from.distance_to(at)
 			var n := ((t[1] - t[0]) as Vector3).cross(t[2] - t[0]).normalized()
 			found = [at, n if n.dot(out) > 0.0 else -n]
@@ -197,7 +664,8 @@ func _plate(points: Dictionary, id: String, part: String, bone: String, inside: 
 
 
 ## A band fits the slice of the limb: its middle and its half sizes across.
-func _ring(points: Dictionary, id: String, part: String, bone: String, along: float, bones: Array) -> void:
+func _ring(points: Dictionary, id: String, part: String, bone: String, along: float, bones: Array,
+		height := 0.0) -> void:
 	var to_bone := _rest(bone).affine_inverse()
 	var box := Rect2()
 	var any := false
@@ -216,7 +684,7 @@ func _ring(points: Dictionary, id: String, part: String, bone: String, along: fl
 		return
 	var mid := box.get_center()
 	_add(points, id, part, "ring", bone, Transform3D(Basis(), Vector3(mid.x, along, mid.y)),
-		Vector3(box.size.x * 0.5, 0.0, box.size.y * 0.5))
+		Vector3(box.size.x * 0.5, height, box.size.y * 0.5))
 
 
 func _add(points: Dictionary, id: String, part: String, kind: String, bone: String, t: Transform3D, size: Vector3) -> void:

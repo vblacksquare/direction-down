@@ -1,23 +1,32 @@
 class_name Accessories
 extends Node
 ## The items a hero carries, shown on him: each one is a placeholder at its mount point (MountPoints), a band
-## round a limb or a plate on the body or the weapon, in the colour of the item's rarity. A child of the
-## skeleton; the placeholders ride its bones, so the ones on the polearm vanish from the hand with it.
+## round a limb, a plate on the body or the weapon, or a piece of armour over the body, in the colour of the item's
+## rarity, and sparks from the areas it names. A child of the skeleton; the placeholders ride its bones, so the
+## ones on the polearm vanish from the hand with it.
 
-## Client switch --show-mounts: every point is marked, whatever the hero carries. Body and weapon colours.
-const SHOW_ALL := "show-mounts"
-const BODY_COLOR := Color(0.2, 0.95, 1.0)
-const WEAPON_COLOR := Color(1.0, 0.7, 0.2)
+## Client switches: --show-mounts marks every point, --show-armor puts every piece of armour on,
+## --show-areas=blade_edge,leg.L lets sparks rise from these areas, whatever the hero carries.
+const SHOW_POINTS := "show-mounts"
+const SHOW_ARMOR := "show-armor"
+const SHOW_AREAS := "show-areas"
+const COLORS := {MountPoints.BODY: Color(0.2, 0.95, 1.0), MountPoints.WEAPON: Color(1.0, 0.7, 0.2),
+	MountPoints.ARMOR: Color(0.62, 0.66, 0.75)}
 const ENERGY := 0.6
+## Of the band's mesh (_band_mesh).
+const BAND_HEIGHT := 0.28
 
 static var _band: TorusMesh
 static var _plate: BoxMesh
 
 ## Item id -> Array[MountPoints.Point].
 var placed: Dictionary = {}
+## Item id (or shown area) -> AreaParticles.
+var sparks: Dictionary = {}
 
 var _points: MountPoints
 var _skeleton: Skeleton3D
+var _skin: Skin
 var _bones: Dictionary = {}  # bone name -> BoneAttachment3D
 var _nodes: Dictionary = {}  # item id -> Array[MeshInstance3D]
 
@@ -26,11 +35,21 @@ static func attach(sk: Skeleton3D, model_path: String) -> Accessories:
 	var out := Accessories.new()
 	out._skeleton = sk
 	out._points = MountPoints.of(model_path)
+	for child in sk.get_children():
+		if child is MeshInstance3D and child.skin:
+			out._skin = child.skin
 	sk.add_child(out)
-	if Net.has_arg(SHOW_ALL):
-		for p: MountPoints.Point in out._points.points.values():
-			out._put(p, BODY_COLOR if p.part == MountPoints.BODY else WEAPON_COLOR)
+	for p: MountPoints.Point in out._points.points.values():
+		if Net.has_arg(SHOW_ARMOR if p.kind == MountPoints.SHELL else SHOW_POINTS):
+			out._put(p, COLORS[p.part])
+	for area in Net.arg(SHOW_AREAS).split(",", false):
+		out._spark(area, [area], COLORS[MountPoints.WEAPON])
 	return out
+
+
+## Whether a switch asks for something to be shown on heroes who carry nothing.
+static func showing_all() -> bool:
+	return Net.has_arg(SHOW_POINTS) or Net.has_arg(SHOW_ARMOR) or Net.has_arg(SHOW_AREAS)
 
 
 ## Whether an item is an accessory: not a hidden one, nor a character's own weapon (it is in the hands).
@@ -40,7 +59,7 @@ static func wearable(def: ItemDef) -> bool:
 
 ## Shows these items (item id -> copies). Copies of one item share its placeholder.
 func show_items(items: Dictionary) -> void:
-	if Net.has_arg(SHOW_ALL):
+	if showing_all():
 		return
 	var ids := items.keys().filter(func(id: String) -> bool:
 		return int(items[id]) > 0 and wearable(Content.items.get(id)))
@@ -52,13 +71,29 @@ func show_items(items: Dictionary) -> void:
 			_nodes.erase(id)
 	for id: String in now:
 		if not _nodes.has(id):
-			var rarity: RarityDef = Content.rarities.get((Content.items[id] as ItemDef).rarity)
-			var color := rarity.color if rarity else Color.WHITE
+			var color := _color_of(id)
 			_nodes[id] = now[id].map(func(p: MountPoints.Point) -> MeshInstance3D: return _put(p, color))
 	placed = now
+	for id: String in sparks.keys():
+		if id not in ids:
+			(sparks[id] as Node).queue_free()
+			sparks.erase(id)
+	for id: String in ids:
+		var def: ItemDef = Content.items[id]
+		if not sparks.has(id) and not def.particles.is_empty():
+			_spark(id, def.particles, def.particle_color if def.particle_color.a > 0.0 else _color_of(id))
 
 
-## Copies of what hangs on the weapon, for the weapon drawn away from the body: in the weapon bone's space.
+## The weapon is drawn away from the body from now on, by `node` in the weapon bone's space, until that is freed:
+## what hangs on it goes along.
+func follow_weapon(node: Node3D) -> void:
+	for copy in weapon_copies():
+		node.add_child(copy)
+	for s: AreaParticles in sparks.values():
+		s.weapon_away = node
+
+
+## Copies of what hangs on the weapon, in the weapon bone's space.
 func weapon_copies() -> Array[Node3D]:
 	var out: Array[Node3D] = []
 	for bone: BoneAttachment3D in _bones.values():
@@ -68,15 +103,35 @@ func weapon_copies() -> Array[Node3D]:
 	return out
 
 
+func _color_of(item_id: String) -> Color:
+	var rarity: RarityDef = Content.rarities.get((Content.items[item_id] as ItemDef).rarity)
+	return rarity.color if rarity else Color.WHITE
+
+
+func _spark(key: String, areas: Array, color: Color) -> void:
+	var made := AreaParticles.attach(_skeleton, _points, areas, color)
+	if made:
+		sparks[key] = made
+
+
 func _put(p: MountPoints.Point, color: Color) -> MeshInstance3D:
 	var node := MeshInstance3D.new()
 	node.name = p.id.replace(".", "_")
 	node.set_meta("part", p.part)
+	if p.kind == MountPoints.SHELL:
+		# Armour is a big surface: shaded like the clothes, it would glare if it glowed.
+		node.material_override = Palette.solid(color.darkened(0.35))
+		node.mesh = _points.armor_mesh(p.id)
+		node.skin = _skin
+		_skeleton.add_child(node)
+		node.skeleton = node.get_path_to(_skeleton)
+		return node
 	node.material_override = Palette.glow(color, ENERGY)
 	node.transform = p.transform
 	if p.kind == MountPoints.RING:
 		node.mesh = _band_mesh()
-		node.scale = Vector3(p.size.x, (p.size.x + p.size.z) * 0.5, p.size.z)
+		var height := p.size.y / BAND_HEIGHT if p.size.y > 0.0 else (p.size.x + p.size.z) * 0.5
+		node.scale = Vector3(p.size.x, height, p.size.z)
 	else:
 		node.mesh = _plate_mesh()
 		node.scale = p.size
@@ -104,7 +159,6 @@ static func _band_mesh() -> TorusMesh:
 	return _band
 
 
-## Standing on the surface, sunk into it a little: bodies are not flat.
 static func _plate_mesh() -> BoxMesh:
 	if _plate == null:
 		_plate = BoxMesh.new()

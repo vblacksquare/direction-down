@@ -118,7 +118,7 @@ never checked. Private repositories are not supported.
 | --- | --- |
 | `api.stat({...})` | Stat: `id`, `default`, `min`, `max`, `percent`, `unit`, `flag` |
 | `api.rarity({...})` | Rarity: `id`, `color`, `weight`, `pickup_sound` |
-| `api.item({...})` | Item: `id`, `rarity`, `stats` (value per copy), `values` (numbers of its behaviour), `enemy_allowed`, `chest_allowed`, `droppable` (see Passing items), `ability` (id of the ability it grants), `enemy_attacks` (attacks an enemy carrying it uses, see Bosses), `hidden`, `innate` (see Movement), `mounts` (see [Accessories](#accessories)) |
+| `api.item({...})` | Item: `id`, `rarity`, `stats` (value per copy), `values` (numbers of its behaviour), `enemy_allowed`, `chest_allowed`, `droppable` (see Passing items), `ability` (id of the ability it grants), `enemy_attacks` (attacks an enemy carrying it uses, see Bosses), `hidden`, `innate` (see Movement), `mounts`, `particles`, `particle_color` (see [Accessories](#accessories)) |
 | `api.enemy({...})` | Enemy: `id`, `health`, `speed`, `damage`, `attack_range`, `attack_cooldown`, `radius`, `height`, `cost`, `gold`, `min_difficulty`, `weight`, `color`, `control_resist`, `model` (.glb; an animated one times the attack, see `tools/blender/ANIMATION.md`); ranged: `projectile`, `preferred_range`, `spread` (degrees); flying: `fly_height`; climbing walls of any height and over other enemies (a pressing horde piles up, riders move with what they stand on): `climbs`; leaping onto ledges and onto enemies in the way, then running over their backs: `jump_height` (metres); sounds: `attack_sound`, `death_sound`; a boss: `boss`, see Bosses |
 | `api.enemy_attack({...})` | Telegraphed attack of an enemy, see Bosses |
 | `api.elite({...})` | Elite modifier, see [Elites](#elites) |
@@ -613,28 +613,57 @@ on an ability says what its "show" button makes the hero do: `"attack"` (the def
 
 ## Accessories
 
-The items a player carries are seen on the hero: each is a placeholder in the colour of its rarity, a band round a
-limb or a plate on the body or the polearm. `mounts` on an item lists where it may go; the first free place is
-taken, and a name without its side takes both (`"knee"` is `knee.L` and `knee.R`):
+The items a player carries are seen on the hero, as placeholders in the colour of their rarity: a band round a limb,
+a plate on the body or the polearm, or a piece of armour over the body. `mounts` on an item lists where it may go;
+the first free place is taken, and a name without its side takes both (`"knee_pad"` is `knee_pad.L` and
+`knee_pad.R`). `particles` lists the areas sparks rise from while it is carried:
 
 ```gdscript
 api.item({"id": "my_ring", "rarity": "green", "mounts": ["finger_ring.L", "finger_index.L"]})
+api.item({"id": "my_boots", "rarity": "white", "mounts": ["boot"]})
+api.item({"id": "my_fire", "rarity": "red", "mounts": ["guard"], "particles": ["blade_edge", "leg.R"],
+	"particle_color": Color(1.0, 0.4, 0.1)})  # without a colour: the rarity's
 ```
 
-An item without `mounts`, or whose places are all taken, goes to the first free point. Hidden items are not shown,
-nor are items with `"chest_allowed": false` (weapons) unless they have `mounts`. Copies share one placeholder.
+An item without `mounts`, or whose places are all taken, goes to the first free point (never to an armour slot).
+Hidden items are not shown, nor are items with `"chest_allowed": false` (weapons) unless they have `mounts`. Copies
+share one placeholder.
 
-| Part | Points (`*`: also `.L` and `.R`) |
+Armour slots (`*`: also `.L` and `.R`): `helmet`, `mask`, `gorget`, `cuirass`, `cloak`, `belt`, `trousers`, `pauldron`*,
+`rerebrace`*, `elbow_pad`*, `bracer`*, `glove`*, `thigh_guard`*, `knee_pad`*, `greave`*, `boot`*.
+
+| Part | Points |
 | --- | --- |
-| Head and neck | `crown`, `back_of_head`, `temple`*, `nape`, `neck` |
-| Torso | `chest`, `belly`, `upper_back`, `shoulder_blade`*, `lower_back`, `waist`, `hip`* |
-| Arms | `shoulder`*, `biceps`*, `elbow`*, `forearm`*, `wrist`*, `hand_back`*, `palm`*, `finger_thumb`*, `finger_index`*, `finger_middle`*, `finger_ring`*, `finger_pinky`* |
-| Legs | `thigh`*, `knee`*, `shin`*, `ankle`*, `heel`*, `foot`* |
-| Polearm | `blade_tip`, `blade_edge`, `blade_back`, `blade_flat`*, `blade_base`, `guard`, `socket`, `shaft_upper`, `shaft_lower`, `butt` |
+| Head | `crown`, `horn`*, `forehead`, `face`, `eye`*, `cheek`*, `chin`, `temple`*, `ear`*, `back_of_head`, `back_of_head_low` |
+| Neck | `neck`, `neck_low`, `nape`, `throat`, `neck_side`* |
+| Chest and belly | `chest`, `chest_band`, `collar`, `collarbone`*, `pec`*, `ribs`*, `solar_plexus`, `belly`, `belly_low`, `flank`* |
+| Back | `upper_back`, `mid_back`, `lower_back`, `shoulder_blade`*, `lat`*, `kidney`*, `tailbone` |
+| Hips | `waist`, `waist_high`, `belt_front`, `belt_side`*, `belt_back`*, `pocket`*, `buttock`*, `hip`* |
+| Arms | `trapezius`*, `shoulder`*, `shoulder_front`*, `shoulder_back`*, `arm_top`*, `biceps`*, `biceps_low`*, `biceps_front`*, `biceps_outer`*, `triceps`*, `elbow`*, `elbow_inner`*, `forearm`*, `forearm_low`*, `forearm_outer`*, `forearm_inner`*, `wrist`*, `wrist_top`* |
+| Hands | `hand`*, `hand_back`*, `palm`*; for `index`, `middle`, `ring`, `pinky`: `finger_index`*, `finger_index_mid`*, `finger_index_tip`*, `knuckle_index`*, `nail_index`*; `finger_thumb`*, `finger_thumb_tip`*, `nail_thumb`* |
+| Legs | `thigh`*, `thigh_top`*, `thigh_band_low`*, `thigh_front`*, `thigh_outer`*, `thigh_back`*, `thigh_low`*, `knee`*, `knee_side`*, `knee_back`*, `shin`*, `shin_top`*, `shin_band`*, `shin_outer`*, `calf`* |
+| Feet | `ankle`*, `ankle_outer`*, `ankle_inner`*, `foot`*, `foot_band`*, `foot_outer`*, `toes`*, `heel`*, `sole`* |
+| Blade | `blade_tip`, `blade_edge`, `blade_back`, `blade_flat`* (each also `_low` and `_high`: `blade_flat_low.L`), `blade_base`, `blade_band`, `blade_band_high` |
+| Shaft | `guard`, `guard_front`, `guard_side`*, `socket`, `socket_side`*, `pennant`, `pennant_low`, `shaft_top`, `shaft_upper`, `shaft_mid`, `shaft_lower`, `shaft_bottom`, `shaft_side`*, `butt`, `butt_side`*, `butt_band` |
 
-The points are in `mods/core/models/player.mounts.json`, written by `tools/gen_mounts.gd` from the model: run it
-again after rebuilding `player.glb`. All characters share the model, so they share the points. Start the client
-with `--show-mounts` to see every point, in the menu and in a match. Enemies do not show their items.
+Rows of thin rings, side by side: name the row and the item takes its first free ring (`"thigh_ring.L"`; without a
+side, one on each leg), or name one (`"thigh_ring_07.L"`). `thigh_ring`* (15), `shin_ring`* (15), `upper_arm_ring`* (10),
+`forearm_ring`* (12), `belly_ring` (8), `chest_ring` (5), `neck_ring` (5), `shaft_ring` (20), `shaft_low_ring` (8),
+`blade_ring` (15).
+
+| Areas | |
+| --- | --- |
+| Weapon | `weapon` (all of it), `blade`, `blade_edge`, `blade_back`, `blade_tip`, `guard`, `shaft`, `butt` |
+| Body | `body`, `upper_body`, `lower_body`, `torso`, `arm`*, `leg`* |
+| Parts | `face`, `head`, `hair`, `neck`, `shoulders`, `chest`, `belly`, `hips`, `upper_arm`*, `forearm`*, `hand`*, `thigh`*, `shin`*, `foot`* |
+
+A mod can also light an area by itself: `AreaParticles.attach(skeleton, MountPoints.of(Models.PLAYER), ["leg.L"], color)`;
+free what it returns to put it out.
+
+Everything is in `mods/core/models/player.mounts.json` and `player.armor.res`, written by `tools/gen_mounts.gd` from
+the model: run it again after rebuilding `player.glb`. All characters share the model, so they share the places.
+Client switches show them in the menu and in a match: `--show-mounts` every point, `--show-armor` every piece of
+armour, `--show-areas=blade_edge,leg.L` sparks from these areas. Enemies do not show their items.
 
 ## Map objects
 

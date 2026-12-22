@@ -282,10 +282,10 @@ func _register_items() -> void:
 	api.item(_with(weapon, {"id": "ghost_hand", "ability": "hand_bolt"}))
 	api.item(_with(weapon, {"id": "pistol", "ability": "pistol_shot"}))
 	api.item(_with(weapon, {"id": "arm_knives", "ability": "knife_combo"}))
-	api.item({"id": "leg_servos", "rarity": "white", "mounts": ["thigh", "shin"], "stats": {"move_speed_pct": 15.0}})
+	api.item({"id": "leg_servos", "rarity": "white", "mounts": ["greave", "thigh"], "stats": {"move_speed_pct": 15.0}})
 	# Enemies never jump by pressing a key, so an extra jump would do nothing for them.
 	api.item({"id": "jump_implant", "rarity": "white", "mounts": ["ankle", "heel"], "enemy_allowed": false, "stats": {"extra_jumps": 1.0}})
-	api.item({"id": "armor_plate", "rarity": "white", "mounts": ["chest", "upper_back"], "stats": {"armor": 10.0}})
+	api.item({"id": "armor_plate", "rarity": "white", "mounts": ["cuirass", "chest"], "stats": {"armor": 10.0}})
 	api.item({"id": "nanobots", "rarity": "white", "mounts": ["back_of_head", "nape"], "stats": {"health_regen": 1.0}})
 	api.item({"id": "targeting_module", "rarity": "white", "mounts": ["temple.R", "temple.L"], "stats": {"crit_chance": 10.0}})
 	# Active abilities are for players only: enemies don't have the AI to use them yet. Every character
@@ -293,12 +293,14 @@ func _register_items() -> void:
 	api.item({"id": "dash_accelerator", "rarity": "green", "mounts": ["shoulder_blade", "lower_back"], "ability": "dash", "enemy_allowed": false,
 		"values": {"charges": [1.0, 1.0]}})
 	# Enemies don't slide. "rest" is only for the description: the pause PlayerMotor keeps between slides.
-	api.item({"id": "sliding_kneepads", "rarity": "green", "mounts": ["knee"], "enemy_allowed": false,
+	api.item({"id": "sliding_kneepads", "rarity": "green", "mounts": ["knee_pad", "knee"], "enemy_allowed": false,
 		"stats": {"slide_invulnerable": 1.0, "slide_duration_pct": 30.0},
 		"values": {"rest": [PlayerMotor.SLIDE_REST, 0.0, "UNIT_SECONDS"]}})
 	api.item({"id": "incendiary_rounds", "rarity": "green", "mounts": ["blade_flat", "blade_back"],
+		"particles": ["blade_edge"], "particle_color": Color(1.0, 0.42, 0.05),
 		"values": {"chance": [10.0, 10.0, "%"], "power": [100.0, 10.0, "%"]}})
 	api.item({"id": "chain_discharger", "rarity": "red", "mounts": ["socket", "shaft_upper"],
+		"particles": ["shaft"], "particle_color": Color(0.35, 0.8, 1.0),
 		"values": {"chance": [15.0, 0.0, "%"], "targets": [3.0, 2.0], "damage": [10.0, 0.0]}})
 	api.item({"id": "blood_circuit", "rarity": "red", "mounts": ["wrist.L", "forearm.L"], "stats": {"lifesteal": 10.0, "spell_lifesteal": 10.0}})
 
