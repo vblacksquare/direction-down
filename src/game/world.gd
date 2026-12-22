@@ -206,6 +206,7 @@ func setup_client(info: Dictionary, p_bot: bool) -> void:
 	if not is_bot:
 		projectile_view = ProjectileView.new()
 		projectile_view.name = "Projectiles"
+		projectile_view.world = self
 		add_child(projectile_view)
 		projectile_view.setup(level)
 		thrown_view = ThrownView.new()
@@ -1376,10 +1377,22 @@ func _client_event(e: Array) -> void:
 				Fx.burst(_fx_root, e[2], e[1], EffectLoad.shine([e[2]]))
 		"proj":
 			if projectile_view:
-				projectile_view.launch(e[1], e[2], e[3], e[4])
+				projectile_view.launch(e[1], e[2], e[3], e[4], e[5], e[6], e[7])
 		"pend":
 			if projectile_view:
 				projectile_view.stop(e[1], e[2], e[3])
+		"phit":
+			if projectile_view:
+				projectile_view.hit(e[1], e[2], e[3], e[4])
+		"pback":
+			if projectile_view:
+				projectile_view.turn_back(e[1], e[2])
+		"pgone":
+			if projectile_view:
+				projectile_view.vanish(e[1])
+		"burst":
+			if projectile_view:
+				projectile_view.burst(e[1], e[2], e[3])
 		"throw":
 			# The owner drew its own when the hand let go (fx_throw).
 			if e[1] != me and thrown_view and players.has(e[1]):

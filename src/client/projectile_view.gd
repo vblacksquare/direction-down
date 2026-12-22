@@ -1,20 +1,37 @@
 class_name ProjectileView
 extends Node3D
 ## Client side of ProjectileWorld: flies every launched projectile itself (ProjectileMotion)
-## and draws each type with one MultiMesh. The server's "pend" event stops it where it really hit;
-## if that event is lost, the projectile still stops at the ground or when its life runs out.
+## and draws each type with one MultiMesh. The server's "pend" event stops it where it really hit; "phit" and "pback"
+## send it on from a hit or back to its shooter. At the ground or when its life runs out a projectile waits for that
+## word, and vanishes if none comes. What is drawn between those events is only a picture: the server decides the hits.
 
 const IMPACT_TIME := 0.25
 ## Drawn bigger than the hit radius and stretched along the flight, so a shot reads at a distance.
 const DRAW_SCALE := 1.6
 const STRETCH_PER_SPEED := 0.12
+## Seconds a projectile waits for the server's word where its own flight ended.
+const WAIT := 0.4
 
+var world: World
 var paused := false
 var _level: Level
 var _defs: Array[ProjectileDef] = []
 var _layers: Array[MultiMeshInstance3D] = []
-## network id -> [type, position, velocity, age]
+## network id -> Shot
 var _flying: Dictionary = {}
+
+
+class Shot:
+	var type := 0
+	var pos := Vector3.ZERO
+	var vel := Vector3.ZERO
+	var gravity := 0.0
+	var life := 0.0
+	var age := 0.0
+	var owner: Dictionary = {}
+	var data: Dictionary = {}  # for "projectile.draw" handlers
+	var waited := 0.0  # for the server's word, where its flight ended
+	var back := false
 
 
 func setup(level: Level) -> void:
@@ -39,21 +56,104 @@ func setup(level: Level) -> void:
 		_layers.append(mmi)
 
 
-func launch(id: int, type: int, from: Vector3, velocity: Vector3) -> void:
-	if type < _defs.size():
-		_flying[id] = [type, from, velocity, 0.0]
+## `shooter`: World.encode_ref of whoever fired it.
+func launch(id: int, type: int, from: Vector3, velocity: Vector3, gravity: float, life: float, shooter: int) -> void:
+	if type >= _defs.size():
+		return
+	var f := Shot.new()
+	f.type = type
+	f.pos = from
+	f.vel = velocity
+	f.gravity = gravity
+	f.life = life
+	f.owner = {"kind": "player", "id": shooter} if shooter >= 0 else {"kind": "enemy", "id": (-shooter - 1) % 65536}
+	_flying[id] = f
 
 
 func stop(id: int, at: Vector3, splash: float) -> void:
-	var f: Variant = _flying.get(id)
+	hit(id, at, splash, Vector3.ZERO)
+	_flying.erase(id)
+
+
+## It hit something at `at` and flies on with `velocity`.
+func hit(id: int, at: Vector3, splash: float, velocity: Vector3) -> void:
+	var f: Shot = _flying.get(id)
 	var color := Color.WHITE
 	if f != null:
-		var def := _defs[f[0]]
+		var def := _defs[f.type]
 		color = def.color
-		_flying.erase(id)
 		if def.hit_sound != "":
 			Sfx.play_at(def.hit_sound, at)
+		f.pos = at
+		f.vel = velocity
+		f.waited = 0.0
 	_impact(at, color, splash)
+
+
+## It turned back at `at`, to whoever fired it.
+func turn_back(id: int, at: Vector3) -> void:
+	var f: Shot = _flying.get(id)
+	if f == null:
+		return
+	f.pos = at
+	f.gravity = 0.0
+	f.life = f.age + ProjectileWorld.RETURN_TIME
+	f.waited = 0.0
+	f.back = true
+
+
+## It is back with its shooter, or lost: gone without an impact.
+func vanish(id: int) -> void:
+	_flying.erase(id)
+
+
+## An explosion (ProjectileWorld.explode).
+func burst(at: Vector3, radius: float, color: Color) -> void:
+	_impact(at, color, radius)
+
+
+## What "projectile.draw" gets, for shots and thrown weapons (ThrownView): the same keys as "projectile.fly" on the
+## server, so one handler can bend both.
+static func draw_context(p_world: World, def: ProjectileDef, shooter: Dictionary, data: Dictionary) -> Dictionary:
+	return {"world": p_world, "projectile": def.id, "thrown": false, "owner": shooter, "data": data,
+		"returning": false}
+
+
+## Moves a shot on. False once it waited too long for the server's word.
+func _advance(f: Shot, delta: float) -> bool:
+	var ended := f.waited > 0.0
+	if not ended:
+		if f.back:
+			var home: Variant = _home(f.owner)
+			if home != null:
+				var speed := _defs[f.type].return_speed
+				ended = f.pos.distance_to(home) <= ProjectileWorld.CATCH_RADIUS + speed * delta
+				f.vel = ProjectileMotion.homeward(f.pos, home, speed)
+		f.age += delta
+		if Hooks.has_handlers("projectile.draw"):
+			var ctx := draw_context(world, _defs[f.type], f.owner, f.data)
+			ctx.merge({"position": f.pos, "velocity": f.vel, "age": f.age, "dt": delta, "returning": f.back}, true)
+			Hooks.emit("projectile.draw", ctx)
+			f.pos = ctx.position
+			f.vel = ctx.velocity
+		var m := ProjectileMotion.advance(f.pos, f.vel, f.gravity, delta)
+		ended = ended or f.age > f.life or (not f.back and ProjectileMotion.blocked(_level, m[0]))
+		if not ended:
+			f.pos = m[0]
+			f.vel = m[1]
+	if ended:
+		f.waited += delta
+	return f.waited <= WAIT
+
+
+## Where the middle of the shooter is drawn now, or null.
+func _home(shooter: Dictionary) -> Variant:
+	if world == null:
+		return null
+	if shooter.kind == "enemy":
+		return world.enemy_view.centre_of(shooter.id)
+	var p: Player = world.players.get(shooter.id)
+	return p.position + Vector3(0.0, 1.2, 0.0) if p else null
 
 
 func _process(delta: float) -> void:
@@ -62,21 +162,16 @@ func _process(delta: float) -> void:
 	var counts: Array[int] = []
 	counts.resize(_layers.size())
 	for id: int in _flying.keys():
-		var f: Array = _flying[id]
-		var def := _defs[f[0]]
-		var m := ProjectileMotion.advance(f[1], f[2], def.gravity, delta)
-		f[1] = m[0]
-		f[2] = m[1]
-		f[3] += delta
-		if f[3] > def.life or ProjectileMotion.blocked(_level, f[1]):
+		var f: Shot = _flying[id]
+		if not _advance(f, delta):
 			_flying.erase(id)
 			continue
-		var mm := _layers[f[0]].multimesh
-		var n := counts[f[0]]
+		var mm := _layers[f.type].multimesh
+		var n := counts[f.type]
 		if n >= mm.instance_count:
 			mm.instance_count *= 2
-		mm.set_instance_transform(n, Transform3D(_stretch(f[2]), f[1]))
-		counts[f[0]] = n + 1
+		mm.set_instance_transform(n, Transform3D(_stretch(f.vel), f.pos))
+		counts[f.type] = n + 1
 	for t in _layers.size():
 		_layers[t].multimesh.visible_instance_count = counts[t]
 	Perf.value("projectiles", _flying.size())

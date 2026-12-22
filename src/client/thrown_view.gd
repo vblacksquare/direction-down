@@ -39,6 +39,7 @@ class Weapon:
 	var vel := Vector3.ZERO
 	var dir := Vector3.FORWARD
 	var age := 0.0
+	var data: Dictionary = {}  # for "projectile.draw" handlers
 	var offset := Vector3.ZERO  # from the path to the hand it left
 	var since := 0.0  # seconds since it stuck
 	var left := 0.0  # until it is caught
@@ -136,11 +137,18 @@ func _advance(w: Weapon, delta: float) -> bool:
 
 
 func _fly(w: Weapon, delta: float) -> void:
+	if Hooks.has_handlers("projectile.draw"):
+		var ctx := ProjectileView.draw_context(world, w.def, {"kind": "player", "id": w.player.peer_id}, w.data)
+		ctx.merge({"thrown": true, "position": w.pos, "velocity": w.vel, "age": w.age, "dt": delta}, true)
+		Hooks.emit("projectile.draw", ctx)
+		w.pos = ctx.position
+		w.vel = ctx.velocity
 	var from := w.pos
 	var moved := ProjectileMotion.advance(w.pos, w.vel, w.def.gravity, delta)
 	w.pos = moved[0]
 	w.vel = moved[1]
-	w.dir = w.vel.normalized()
+	if w.vel.length_squared() > 0.0001:
+		w.dir = w.vel.normalized()
 	var stop: Variant = ThrownWeapons.wall(get_world_3d().direct_space_state, from, w.pos)
 	if stop != null:
 		w.pos = stop
