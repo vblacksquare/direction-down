@@ -34,7 +34,7 @@ func _ready() -> void:
 	if Perf.enabled and not Net.has_arg("server"):
 		DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
 	if Net.has_arg("quit-after-sec"):
-		get_tree().create_timer(float(Net.arg("quit-after-sec"))).timeout.connect(_quit_with_report)
+		get_tree().create_timer(float(Net.arg("quit-after-sec")), true, false, true).timeout.connect(_quit_with_report)
 	if Net.has_arg("server"):
 		_run_server()
 		return

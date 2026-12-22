@@ -1220,6 +1220,8 @@ func _s_run_record(record: Dictionary) -> void:
 func _exit_tree() -> void:
 	if ModMessages.world == self:
 		ModMessages.world = null
+	if not is_server:
+		MatchClock.set_stopped(false)
 	if not is_server and not run_record.is_empty():
 		Profile.record_run(run_record)
 
@@ -1272,6 +1274,8 @@ func _s_pause(p_paused: bool, by: String, disconnect: bool, countdown: float) ->
 	pause_by = by
 	pause_disconnect = disconnect
 	resume_in = countdown
+	if not is_bot:
+		MatchClock.set_stopped(paused)
 	enemy_view.set_paused(paused)
 	if projectile_view:
 		projectile_view.paused = paused
@@ -1486,7 +1490,7 @@ func _process(delta: float) -> void:
 	# The server only announces the countdown; clients count it down for the HUD.
 	if not is_server and resume_in > 0.0:
 		var shown := ceili(resume_in)
-		resume_in = maxf(resume_in - delta, 0.01)
+		resume_in = maxf(resume_in - MatchClock.real_delta(delta), 0.01)
 		if ceili(resume_in) < shown:
 			Sfx.play("countdown_tick")
 	# The fog thickens as the local player gets further past the border of the map.
