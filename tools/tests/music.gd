@@ -21,6 +21,9 @@ class FakeWorld extends Node:
 	func _init() -> void:
 		add_child(local_player)
 
+	func view_player() -> Node3D:
+		return local_player
+
 	## Puts `near` enemies next to the player and `far` ones out of earshot.
 	func crowd(near: int, far: int = 0) -> void:
 		enemy_view.cur.clear()

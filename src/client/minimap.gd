@@ -146,8 +146,9 @@ func _process(delta: float) -> void:
 	visible = p != null
 	if not visible:
 		return
-	_center = Vector2(p.position.x, p.position.z)
-	_yaw = p.yaw
+	var view := world.view_player()
+	_center = Vector2(view.position.x, view.position.z)
+	_yaw = world.spectator.yaw if world.spectator and world.spectator.active() else p.yaw
 	_enemy_wait -= delta
 	if _enemy_wait <= 0.0:
 		_enemy_wait = ENEMY_INTERVAL
@@ -253,12 +254,14 @@ func _draw_icons() -> void:
 	if world.boss_view and world.boss_view.boss_position() != null:
 		var boss: Vector3 = world.boss_view.boss_position()
 		_draw_boss(at_edge(to_map(Vector2(boss.x, boss.z), _center, _yaw), 9.0))
+	var view := world.view_player()
 	for p: Player in world.players.values():
-		if p != world.local_player:
+		# A player who joined late is nowhere on the map.
+		if p != view and not p.waiting:
 			var at := at_edge(to_map(Vector2(p.position.x, p.position.z), _center, _yaw), 7.0)
-			_draw_player(at, Ink.SPIRIT, p.alive)
-	# The local player is always in the middle, looking up.
-	_draw_player(Vector2.ZERO, Ink.BONE, world.local_player.alive)
+			_draw_player(at, Ink.BONE if p == world.local_player else Ink.SPIRIT, p.alive)
+	# The local player, or the one it watches, is always in the middle, looking up.
+	_draw_player(Vector2.ZERO, Ink.BONE if view == world.local_player else Ink.SPIRIT, view.alive)
 
 
 ## A dot; a cross where he lies dead.

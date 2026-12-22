@@ -16,6 +16,7 @@ static func declare_all() -> void:
 	Hooks.declare("enemy.killed", "`world, attacker, enemy, def_id, tags, position`")
 	Hooks.declare("player.died", '`world, player, attacker`')
 	Hooks.declare("player.revived", "`world, player, by` (the reviver, may be `none`)")
+	Hooks.declare("player.spectating", '`world, player, reason` ("died", "joined": too late into the run, "rejoined": came back dead): the player starts to watch; not emitted when the death ends the run')
 	Hooks.declare("item.picked", "`world, player, item, count`")
 	Hooks.declare("ability.used", "`world, caster, ability` (id), `stacks`; after its `use`, aim: `world.ref_aim(caster)`")
 	Hooks.declare("stats.compute", "`stats` (mutable), `base`, `items`")

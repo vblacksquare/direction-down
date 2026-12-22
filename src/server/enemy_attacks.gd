@@ -293,7 +293,7 @@ func _hit(c: Dictionary, peer: int) -> void:
 ## [[enemy id, point], ...]: who will appear where, in a ring round the caster. Fixed at the telegraph.
 func _summon_list(def: EnemyAttackDef, from: Vector3) -> Array:
 	var out: Array = []
-	var players := maxi(world.players.size(), 1)
+	var players := maxi(world.alive_player_count(), 1)
 	var room := world.director.max_enemies - world.enemies.alive_count
 	for enemy_id: String in def.summon:
 		if not Content.enemies.has(enemy_id):

@@ -41,6 +41,10 @@ var hp := 100.0
 var mana := 50.0
 var gold := 0.0
 var alive := true
+## Not alive because it joined a run under way (Spectators): there is no body.
+var waiting := false
+## Server: peer id of the player this spectator watches (0: not said yet).
+var watching := 0
 var yaw := 0.0
 var pitch := 0.0
 var motor := PlayerMotor.new_state()
@@ -80,6 +84,8 @@ var animator: PlayerAnimator
 ## The sign of invulnerability round the hero (client only).
 var _ward: SlideWard
 var camera_rig: SpringArm3D
+## The name and health over a teammate's head.
+var _tag: Label3D
 var _skeleton: Skeleton3D
 ## Presence of the ghostly parts last set on the model (it follows the mana, see _show_mana_on_ghost).
 var _ghost_shown := -1.0
@@ -163,7 +169,7 @@ func teleport(pos: Vector3) -> void:
 ## What a player who reconnects gets back.
 func save_state() -> Dictionary:
 	return {"character": character, "items": items.duplicate(), "gold": gold, "hp": hp, "mana": mana,
-		"alive": alive, "position": position, "velocity": velocity, "yaw": yaw, "pitch": pitch,
+		"alive": alive, "waiting": waiting, "position": position, "velocity": velocity, "yaw": yaw, "pitch": pitch,
 		"motor": motor.duplicate(), "barrier": barrier.duplicate(), "barrier_time": barrier_time.duplicate()}
 
 
@@ -173,6 +179,7 @@ func restore_state(state: Dictionary) -> void:
 	recompute_stats()
 	gold = state.gold
 	alive = state.alive
+	waiting = state.waiting
 	hp = minf(state.hp, stats["max_health"])
 	mana = minf(state.mana, stats["max_mana"])
 	teleport(state.position)
@@ -298,7 +305,7 @@ func snapshot() -> Array:
 	for e in effects:
 		fx.append([e, effects[e][1], effects[e][0]])
 	return [peer_id, position, velocity, yaw, pitch, PlayerMotor.pack_state(motor), abilities,
-		last_processed_seq, hp, mana, gold, alive, fx, barrier]
+		last_processed_seq, hp, mana, gold, alive, fx, barrier, waiting]
 
 
 # --- Status effects (server) -------------------------------------------------
@@ -406,6 +413,7 @@ func on_snapshot(s: Array, now: float) -> void:
 	hp = s[8]
 	gold = s[10]
 	alive = s[11]
+	waiting = s[14]
 	effects.clear()
 	for entry: Array in s[12]:
 		effects[entry[0]] = [entry[2], entry[1], 0.0, 0]
@@ -489,6 +497,8 @@ func _predict(frame: Array, delta: float) -> Array[String]:
 
 func _sample_input(delta: float) -> Array:
 	seq += 1
+	if not alive:
+		return [seq, 0.0, 0.0, yaw, pitch, 0, []]
 	if world.is_bot or world.autoplay:
 		return _bot_input(delta)
 	var mv := Vector2.ZERO
@@ -498,7 +508,10 @@ func _sample_input(delta: float) -> Array:
 		_clicked[id] -= delta
 		if _clicked[id] <= 0.0:
 			_clicked.erase(id)
-	if Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
+	# A spectator's keys and buttons do nothing (the buttons switch who is watched, see _unhandled_input).
+	if not alive:
+		_clicked.clear()
+	elif Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
 		mv = Input.get_vector("move_left", "move_right", "move_forward", "move_back")
 		if Input.is_action_just_pressed("jump"):
 			buttons |= NetConst.BTN_JUMP
@@ -582,6 +595,13 @@ func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
 		var motion: InputEventMouseMotion = event
 		look(motion.relative)
+	elif event is InputEventMouseButton and event.pressed and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED \
+			and _spectating():
+		var button := (event as InputEventMouseButton).button_index
+		if button == MOUSE_BUTTON_LEFT:
+			world.spectator.cycle(1)
+		elif button == MOUSE_BUTTON_RIGHT:
+			world.spectator.cycle(-1)
 	# Esc (the in-game menu) is handled by main.gd.
 	elif event is InputEventMouseButton and event.pressed and Input.mouse_mode != Input.MOUSE_MODE_CAPTURED \
 			and not world.run_over:
@@ -593,12 +613,18 @@ func look(relative: Vector2) -> void:
 	var sens := MOUSE_SENSITIVITY * float(Settings.values.mouse_sensitivity)
 	var turn := -relative.x * sens
 	var tilt := -relative.y * sens * (-1.0 if Settings.values.invert_y else 1.0)
-	if world.paused:
+	if _spectating():
+		world.spectator.look(turn, tilt)
+	elif world.paused:
 		orbit.x = wrapf(orbit.x + turn, -PI, PI)
 		orbit.y = clampf(pitch + orbit.y + tilt, -1.4, 1.3) - pitch
 	else:
 		yaw = wrapf(yaw + turn, -PI, PI)
 		pitch = clampf(pitch + tilt, -1.4, 1.3)
+
+
+func _spectating() -> bool:
+	return world.spectator != null and world.spectator.active()
 
 
 ## Brings the camera back to the aim by the time the match runs again.
@@ -617,8 +643,10 @@ func _process(delta: float) -> void:
 			animator.revive()
 		else:
 			animator.die()
-	# A dead hero stays on the ground only if its model has a death to play.
-	visual.visible = alive or (animator != null and animator.shows_death())
+	# A dead hero stays on the ground only if its model has a death to play; one who joined late has no body.
+	visual.visible = alive or (not waiting and animator != null and animator.shows_death())
+	if _tag:
+		TeammateInfo.show_tag(_tag, self)
 	_show_mana_on_ghost()
 	if is_local:
 		# Draw between the last two physics positions so motion is smooth at any frame rate.
@@ -629,8 +657,12 @@ func _process(delta: float) -> void:
 		if camera_rig:
 			_return_orbit(delta)
 			var cam_yaw := yaw + orbit.x
-			camera_rig.global_transform = Transform3D(Basis.from_euler(Vector3(pitch + orbit.y, cam_yaw, 0.0)),
+			var own := Transform3D(Basis.from_euler(Vector3(pitch + orbit.y, cam_yaw, 0.0)),
 				PlayerMotor.aim_origin(p, cam_yaw))
+			if world.spectator:
+				world.spectator.place(camera_rig, own, delta)
+			else:
+				camera_rig.global_transform = own
 			_update_camera(delta)
 	else:
 		_interpolate_remote()
@@ -660,7 +692,8 @@ func _footsteps(p: Vector3, delta: float) -> void:
 ## Field of view and shake from the settings.
 func _update_camera(delta: float) -> void:
 	camera.fov = float(Settings.values.fov)
-	var back := CAMERA_DISTANCE_SLIDE if motor["slide_vel"] != Vector3.ZERO else CAMERA_DISTANCE
+	var followed := world.view_player() if _spectating() else self
+	var back := CAMERA_DISTANCE_SLIDE if followed.motor["slide_vel"] != Vector3.ZERO else CAMERA_DISTANCE
 	camera_rig.spring_length = lerpf(camera_rig.spring_length, back, 1.0 - exp(-CAMERA_FOLLOW * delta))
 	shake = move_toward(shake, 0.0, delta * 2.5)
 	var amount := shake * shake * 0.25 if Settings.values.camera_shake else 0.0
@@ -814,6 +847,7 @@ func _build_visual() -> void:
 	visual.add_child(_ward)
 	if not is_local:
 		var label := Label3D.new()
+		_tag = label
 		label.text = player_name.to_upper()
 		label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 		label.no_depth_test = true

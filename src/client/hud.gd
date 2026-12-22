@@ -48,6 +48,10 @@ var _center: Label
 var _center_band: InkPanel
 var _hit: HudWidgets.HitIndicator
 var _sheet: StatSheet
+## What a player sees of the watched teammate while not alive, instead of their own vitals.
+var spectator_panel: SpectatorPanel
+## The parts that show the local player's own body, hidden while spectating.
+var _own: Array[Control] = []
 ## The end of the run, over everything else of the HUD.
 var run_screen: RunSummaryScreen
 ## The in-game menu is open (set by the entry point): the mouse stays free for it.
@@ -239,6 +243,11 @@ func _ready() -> void:
 	_center_band.add_child(_center)
 	_center_band.visible = false
 
+	spectator_panel = SpectatorPanel.new()
+	_pin(spectator_panel, Control.PRESET_CENTER_BOTTOM, Vector2(0, -24), Control.GROW_DIRECTION_BOTH, Control.GROW_DIRECTION_BEGIN)
+	root.add_child(spectator_panel)
+	_own.assign([vitals, _abilities, _movement, crosshair])
+
 	_sheet = StatSheet.new()
 	_sheet.drop_requested.connect(func(item_id: String) -> void: world.request_drop(item_id))
 	root.add_child(_sheet)
@@ -284,6 +293,9 @@ func _process(delta: float) -> void:
 	_update_abilities(p, delta)
 	_update_effects(p)
 	_update_combat(p, barrier, delta)
+	spectator_panel.update(world)
+	for c in _own:
+		c.visible = p.alive
 	var use_text := InteractHint.text(world, p)
 	_hint.visible = use_text != "" and p.alive and not world.run_over
 	if _hint.visible:
@@ -298,8 +310,6 @@ func _process(delta: float) -> void:
 		else:
 			var key := "HUD_PAUSED_DISCONNECT" if world.pause_disconnect else "HUD_PAUSED_BY"
 			_center.text = "%s\n%s" % [tr(key) % world.pause_by, tr("HUD_PAUSE_HINT")]
-	elif not p.alive and not world.run_over:
-		_center.text = tr("HUD_YOU_DIED")
 	elif _center.text != "":
 		_center.text = ""
 	_center.text = _center.text.to_upper()
@@ -431,10 +441,14 @@ func _update_team() -> void:
 			bar.custom_minimum_size.x = 120
 			bar.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 			box.add_child(bar)
+			var state := HudStyle.caption(14, HudStyle.DIM)
+			box.add_child(state)
 			_team_box.add_child(row)
-			_team[peer] = {"strip": row, "name": name_label, "bar": bar}
+			_team[peer] = {"strip": row, "name": name_label, "bar": bar, "state": state}
 		var t: Dictionary = _team[peer]
-		(t.name as Label).text = p.player_name.to_upper()
+		var watched := world.spectator != null and world.spectator.target() == p
+		(t.name as Label).text = ("▶ " if watched else "") + p.player_name.to_upper()
+		(t.state as Label).text = TeammateInfo.status(p).to_upper()
 		var share: float = p.hp / maxf(p.stats.get("max_health", 100.0), 1.0) if p.alive else 0.0
 		(t.bar as HudWidgets.ThinBar).set_ratio(share)
 		(t.bar as HudWidgets.ThinBar).set_color(Ink.BLOOD if share < HudStyle.LOW_HP else HudStyle.HP)

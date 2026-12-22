@@ -184,7 +184,7 @@ func _data() -> Dictionary:
 func _spawn() -> void:
 	var def: EnemyDef = Content.enemies[def_id]
 	var data := def.boss
-	var players := maxi(world.players.size(), 1)
+	var players := maxi(world.alive_player_count(), 1)
 	var mult := (1.0 + float(data.get("health_per_difficulty", 0.0)) * maxf(world.difficulty - 1.0, 0.0)) \
 		* (1.0 + float(data.get("health_per_player", 0.0)) * (players - 1)) * test_health
 	slot = world.enemies.spawn(def_id, point(), {}, mult)

@@ -259,7 +259,7 @@ func _check_ledge() -> void:
 	await get_tree().physics_frame
 	for i in 90:
 		var buttons := NetConst.BTN_JUMP if i == 12 else 0
-		p.receive_input([[i + 1, 0.0, -1.0 if i < 60 else 0.0, 0.0, 0.0, buttons, []]])
+		p.receive_input([[i + 1, 0.0, -1.0 if i < 60 else 0.0, 0.0, 0.0, buttons, [], 0]])
 		p.server_tick(NetConst.PHYS_DT)
 	_check("a default jump climbs a ledge of %.2f m" % Reachability.STEP, p.position.y, Reachability.STEP, 0.1)
 	_remove_player(p)
