@@ -1227,49 +1227,70 @@ def cast(stance, t, length):
 
 DASH_WINDUP = 0.12  # the game's dash: a push off the right leg (mods/core/main.gd), then the burst
 DASH_TIME = 0.18
+DASH_LANDS = DASH_WINDUP + DASH_TIME  # the left foot is down again: PlayerAnimator.DASH_LANDS in the game
+DASH_LENGTH = DASH_LANDS + RUN_LENGTH / 2  # half a run cycle more: the game goes on with the run from its middle
 WINDUP_SPEED = 4.0  # how fast the hero keeps going during the push (src/shared/player_motor.gd)
 
 
 def dash(stance, t, length):
-    """A heavy step onto the right (ghost) leg, held stiff: the body is carried over it, upright, with the
-    left knee raised; then the leg lets go and throws him forward, low and straight, the leg trailing
-    stiff behind; the left foot lands and the run goes on. No crouch: the force is the leg's, not muscle."""
+    """A shot off the right (ghost) leg. He slams it down ahead and folds over it like a spring, the ghost arm
+    wound up in front, the blade rising behind; the leg snaps straight and fires him off, low and stretched out in
+    one line from the trailing foot to the head, the arm thrown back, the polearm streaming after him; the left
+    foot catches him, he sinks into it under his own weight, the blade swings up behind, and he runs on out of it."""
     base = run(stance, 0.0, RUN_LENGTH)
 
     def planted(time, pitch):
         """The right foot staying where it landed while the body passes over it."""
         return (_ankle_on_ball(0.11, 0.3 - WINDUP_SPEED * time, pitch), pitch, 8.0)
 
-    def body(hips, spine, chest):
+    def body(hips, spine, chest, twist=0.0, tilt=0.0):
         head = hips + spine + chest  # the face keeps looking ahead however far the body leans
-        return {"hip_rot": (hips, 6.0, 0.0), "spine": (spine, 3.0, 0.0), "chest": (chest, 4.0, 0.0),
-                "neck": (-0.35 * head, -5.0, 0.0), "head": (-0.55 * head, -8.0, 0.0),
-                "hang": Vector((-0.28, -0.05, -1.0))}  # the polearm held clear of the raised knee
+        return {"hip_rot": (hips, -twist, tilt), "spine": (spine, 0.6 * twist, 0.0), "chest": (chest, 0.9 * twist, 0.0),
+                "neck": (-0.32 * head, -0.2 * twist, 0.0), "head": (-0.5 * head, -0.3 * twist, 0.0)}
 
-    land = dict(body(4.0, 2.0, 0.0), **{  # the stomp: the right leg all but straight, the chest proud
-        "foot.R": planted(0.0, 12.0), "flat.R": 1.0,
-        "foot.L": (Vector((-0.05, 0.12, 0.58)), 8.0, 5.0), "flat.L": 0.0,
-        "hip": Vector((0.02, 0.0, 0.08)), "arm.R": (30.0, 18.0, 60.0)})
-    drive = dict(body(22.0, 14.0, 8.0), **{  # carried over the planted leg, which stays stiff behind him
-        "foot.R": planted(DASH_WINDUP, -24.0), "flat.R": 1.0,
-        "foot.L": (Vector((-0.05, 0.3, 0.6)), -4.0, 5.0), "flat.L": 0.0,
-        "hip": Vector((0.02, 0.1, 0.07)), "arm.R": (-4.0, 20.0, 68.0)})
-    push = dict(body(34.0, 18.0, 12.0), **{  # the leg lets go
-        "foot.R": (_ankle_on_ball(0.11, -0.64, -62.0), -62.0, 8.0), "flat.R": 1.0,
-        "foot.L": (Vector((-0.05, 0.5, 0.62)), -2.0, 5.0), "flat.L": 0.0,
-        "hip": Vector((0.0, 0.17, -0.05)), "arm.R": (-72.0, 26.0, 30.0)})
-    fly = dict(body(34.0, 16.0, 11.0), **{
-        "foot.R": (Vector((0.11, -0.8, 0.26)), -84.0, 8.0), "flat.R": 0.0,
-        "foot.L": (Vector((-0.05, 0.6, 0.4)), 14.0, 4.0), "flat.L": 0.0,
-        "hip": Vector((0.0, 0.1, -0.08)), "arm.R": (-78.0, 28.0, 20.0)})
-    touch = dict(body(16.0, 12.0, 9.0), **{
-        "foot.L": (Vector((-0.1, 0.26, 0.1)), 4.0, 5.0), "flat.L": 0.0,
-        "foot.R": (Vector((0.11, -0.28, 0.4)), -60.0, 6.0), "flat.R": 0.0,
-        "hip": Vector((0.0, 0.03, -0.14)), "arm.R": (-10.0, 18.0, 70.0)})
-    off = DASH_WINDUP
-    keys = [(0.0, land), (off, drive, "line"), (off + 0.04, push, "out"),
-            (off + 0.1, fly, "out"), (off + DASH_TIME, touch, "in"), (length, {})]
-    return keyed(keys, t, base)
+    def pole(hang, aim):
+        """The left arm and the shaft it carries."""
+        return {"hang": Vector(hang), "aim": Vector(aim).normalized()}
+
+    slam = dict(body(12.0, 12.0, 8.0, 6.0), **pole((-0.28, -0.05, -1.0), (-0.17, -0.96, 0.2)), **{
+        "foot.R": planted(0.0, 10.0), "flat.R": 1.0,
+        "foot.L": (Vector((-0.07, -0.22, 0.42)), -40.0, 5.0), "flat.L": 0.0,
+        "hip": Vector((0.02, -0.02, -0.05)), "arm.R": (22.0, 20.0, 70.0)})
+    coil = dict(body(26.0, 24.0, 18.0, 14.0), **pole((-0.34, -0.25, -1.0), (-0.24, -0.86, 0.45)), **{
+        "foot.R": planted(0.067, 0.0), "flat.R": 1.0,
+        "foot.L": (Vector((-0.07, -0.06, 0.44)), -30.0, 5.0), "flat.L": 0.0,
+        "hip": Vector((0.03, 0.0, -0.23)), "arm.R": (46.0, 16.0, 84.0)})
+    fire = dict(body(40.0, 14.0, 6.0, -6.0), **pole((-0.3, -0.2, -1.0), (-0.2, -0.95, 0.22)), **{
+        "foot.R": planted(DASH_WINDUP, -48.0), "flat.R": 1.0,  # the leg all but straight, the whole force in it
+        "foot.L": (Vector((-0.06, 0.4, 0.6)), -16.0, 5.0), "flat.L": 0.0,
+        "hip": Vector((0.02, 0.17, 0.0)), "arm.R": (-14.0, 22.0, 44.0)})
+    shot = dict(body(54.0, 12.0, 4.0, -14.0, 5.0), **pole((-0.3, -0.62, -0.8), (-0.16, -0.99, 0.05)), **{
+        "foot.R": (Vector((0.1, -0.78, 0.36)), -88.0, 6.0), "flat.R": 0.0,
+        "foot.L": (Vector((-0.07, 0.34, 0.54)), -26.0, 4.0), "flat.L": 0.0,
+        "hip": Vector((0.0, 0.12, -0.1)), "arm.R": (-40.0, 24.0, 12.0)})
+    glide = dict(body(58.0, 10.0, 2.0, -17.0, 7.0), **pole((-0.3, -0.7, -0.75), (-0.15, -0.98, 0.12)), **{
+        "foot.R": (Vector((0.1, -0.84, 0.52)), -98.0, 6.0), "flat.R": 0.0,
+        "foot.L": (Vector((-0.08, 0.46, 0.42)), -8.0, 4.0), "flat.L": 0.0,
+        "hip": Vector((0.0, 0.1, -0.13)), "arm.R": (-28.0, 27.0, 8.0)})
+    catch = dict(body(30.0, 16.0, 10.0, -8.0, 3.0), **pole((-0.3, -0.4, -1.0), (-0.16, -0.95, 0.2)), **{
+        "foot.L": (Vector((-0.09, 0.42, 0.11)), 8.0, 5.0), "flat.L": 0.0,
+        "foot.R": (Vector((0.11, -0.56, 0.46)), -76.0, 6.0), "flat.R": 0.0,
+        "hip": Vector((0.0, -0.02, -0.17)), "arm.R": (-40.0, 28.0, 26.0)})
+    sink = dict(body(28.0, 22.0, 16.0, 6.0), **pole((-0.3, -0.12, -1.0), (-0.2, -0.88, 0.42)), **{
+        "foot.L": (Vector((-0.09, 0.13, 0.1)), 0.0, 5.0), "flat.L": 1.0,
+        "foot.R": (Vector((0.11, -0.3, 0.36)), -64.0, 6.0), "flat.R": 0.0,
+        "hip": Vector((0.0, 0.0, -0.25)), "arm.R": (-16.0, 24.0, 58.0)})
+    off, down = DASH_WINDUP, DASH_LANDS
+    keys = [(0.0, slam), (0.067, coil, "out"), (off, fire, "in"), (off + 0.045, shot, "out"),
+            (down - 0.045, glide, "line"), (down, catch, "in"), (down + 0.06, sink, "out")]
+    p = keyed(keys, t, base)
+    since = t - down - 0.06
+    if since > 0.0:  # up and away: the run is already going under him, the legs join it first
+        going = run(stance, t - down, RUN_LENGTH)
+        up = mix(p, going, _ss(0.0, length - down - 0.06, since))
+        legs = mix(p, going, _ss(0.0, 0.09, since))
+        p = dict(up, **{k: legs[k] for k in ("foot.L", "foot.R", "flat.L", "flat.R", "knee.L", "knee.R")})
+    return p
 
 
 SLIDE_LENGTH = 1.2
@@ -1822,7 +1843,7 @@ ANIMS = {
     "toss_b": (TOSS_TIME, False, toss_b),
     "attack_heavy": (0.95, False, attack_heavy),
     "cast": (0.6, False, cast),
-    "dash": (0.45, False, dash),
+    "dash": (DASH_LENGTH, False, dash),
     "slide_in": (0.36, False, slide_in),
     "slide": (SLIDE_LENGTH, True, slide),
     "slide_left": (SLIDE_LENGTH, True, slide_left),

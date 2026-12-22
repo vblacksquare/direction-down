@@ -97,6 +97,10 @@ has none. `src/shared/anim_states.gd` (`AnimStates.FALLBACKS`) holds the table:
   cycle leaning into a turn; the game blends them in (`SlideLean`). In all three the blade's point stays just
   under the ground: the game draws the cut where it is (`BladeCut`). The feet stand still in all of them: a layer of
   ghostly liquid is drawn under the shoes (`GhostSlick.FRONT_SHOE`, `REAR_SHOE`; move them with the feet).
+- The hero's `dash` is timed to the dash of `mods/core/main.gd`: 0.12 s of push-off, 0.18 s of flight, the left foot
+  down at `PlayerAnimator.DASH_LANDS`, then half a cycle of `run`, which the game goes on with from its middle.
+- One clip of the hero is rebuilt without the base mesh by `tools/blender/hero_clips.py` (`--only dash`): it changes that
+  clip in `player.glb` and leaves the rest of the file as it is.
 - Telegraphed attacks (`EnemyAttackDef.anim`, `src/shared/cast_anim.gd`): clip `<anim>` holds windup and
   recovery, its first socket marks the strike and is lined up with the telegraph's end (a changed windup
   stretches the clip before it). While an attack stays active, `<anim>_loop` repeats, then `<anim>_end` plays

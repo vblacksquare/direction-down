@@ -272,7 +272,8 @@ func _register_abilities() -> void:
 		"use": _use_knives, "play": _play_knives, "predict": _predict_knives, "sound": "knife_swing"})
 	# The strafe: every character has it (skill_dash), each more copy of an item with it adds a charge.
 	api.ability({"id": "dash", "mana_cost": 10.0, "cooldown": 3.0, "charges_per_extra_copy": 1, "bind": "Q",
-		"movement": true, "color": Color(0.2, 0.95, 1.0), "predict": _predict_dash, "sound": "dash"})
+		"movement": true, "color": Color(0.2, 0.95, 1.0), "predict": _predict_dash,
+		"play": _play_dash, "sound": "dash"})
 
 
 func _register_rarities() -> void:
@@ -497,6 +498,10 @@ func _play_bolt(p: Player) -> void:
 
 func _predict_dash(motor: Dictionary, frame: Array, _stats: Dictionary, _stacks: int) -> void:
 	PlayerMotor.burst(motor, PlayerMotor.move_direction(frame), DASH_SPEED, DASH_TIME, true, DASH_WINDUP)
+
+
+func _play_dash(p: Player) -> void:
+	p.play_dash()
 
 
 func _predict_knives(motor: Dictionary, _frame: Array, _stats: Dictionary, _stacks: int) -> void:

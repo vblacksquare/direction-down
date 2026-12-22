@@ -825,6 +825,10 @@ full example):
 - `use`: deal the damage in `world.after(SwingLayer.hit_delay(step, cooldown, p.attack_speed()), ...)`, the moment
   the blade is seen to land, not at the click. `world.enemies.knock(slot, push)` shoves an enemy (m/s).
 
+A dash is `PlayerMotor.burst(motor, direction, speed, time, true, windup)` in `predict`: the hero plays `dash` by himself.
+`p.play_dash(color)` in `play` gives it the trail of the game's own dash (images of the hero, streaks, liquid kicked
+back from under his foot: `DashTrail`), let go when the windup is over, instead of the ring.
+
 ### Weapon classes
 
 A weapon that is not swung is an ability with a `weapon`. Its class brings the magazine, the timing, the damage, the

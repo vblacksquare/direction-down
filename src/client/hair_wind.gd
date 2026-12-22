@@ -8,8 +8,9 @@ extends SkeletonModifier3D
 const PUSH := 0.12
 ## Seconds the speed takes to catch up, so a start, a stop or a turn sways the hair instead of snapping it.
 const SMOOTH := 0.12
-## Faster than this is a teleport (a respawn, a correction from the server), not running: ignored.
+## The hair feels no more speed than this; faster than TELEPORT (a respawn, a correction from the server) is ignored.
 const MAX_SPEED := 14.0
+const TELEPORT := 45.0
 
 var sim: SpringBoneSimulator3D
 var _last := Vector3.ZERO
@@ -24,8 +25,8 @@ func _process_modification_with_delta(delta: float) -> void:
 	var at := sk.global_position
 	if _primed:
 		var v := (at - _last) / delta
-		if v.length() <= MAX_SPEED:
-			_velocity = _velocity.lerp(v, 1.0 - exp(-delta / SMOOTH))
+		if v.length() <= TELEPORT:
+			_velocity = _velocity.lerp(v.limit_length(MAX_SPEED), 1.0 - exp(-delta / SMOOTH))
 	_primed = true
 	_last = at
 	# the simulator takes the push in its centre's frame (the chest), not the world's

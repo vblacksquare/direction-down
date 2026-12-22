@@ -1,7 +1,7 @@
 class_name GhostGas
 extends Node3D
-## The gas the hero's ghostly parts are made of, let loose: the cloud he comes into being from (gather()), and his last
-## breath, when it leaves the body and drifts up to the sky (leave()). It lives in the world, lights what is round it and frees itself once it is gone.
+## The gas the hero's ghostly parts are made of, let loose: the cloud he comes into being from (gather()), his last
+## breath, when it leaves the body and drifts up to the sky (leave()), and what a push off the ghost leg blows out (kick()). It lives in the world, lights what is round it and frees itself once it is gone.
 
 const COLOR := Color(0.3, 0.88, 1.0)
 
@@ -89,6 +89,29 @@ static func gather(parent: Node, from: Callable, seconds: float, small: bool = f
 	gas._emit(burst, seconds, seconds + 0.1)
 	gas._burst_at = seconds
 	gas._shine(seconds, 3.4 * share, seconds + 1.4)
+	parent.add_child(gas)
+	return gas
+
+
+## A low plume blown out from under a foot that pushes off, along `way`, with a flash.
+static func kick(parent: Node, at: Vector3, way: Vector3) -> GhostGas:
+	var gas := GhostGas.new()
+	gas._source = func() -> Variant: return at
+	var plume := _puffs(18, 0.6, 0.55)
+	plume.one_shot = true
+	plume.explosiveness = 0.9
+	var out := plume.process_material as ParticleProcessMaterial
+	out.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_SPHERE
+	out.emission_sphere_radius = 0.1
+	out.direction = (way + Vector3.UP * 0.22).normalized()
+	out.spread = 24.0
+	out.initial_velocity_min = 1.5
+	out.initial_velocity_max = 6.5
+	out.damping_min = 7.0
+	out.damping_max = 11.0
+	out.gravity = Vector3(0.0, 0.5, 0.0)
+	gas._emit(plume, 0.0, 0.1)
+	gas._shine(0.04, 2.6, 0.75)
 	parent.add_child(gas)
 	return gas
 
