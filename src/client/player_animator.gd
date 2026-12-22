@@ -73,6 +73,7 @@ var _attack := ""
 var _burst := ""  # the dash or slide being played
 var _bursting := false
 var _cut: BladeCut  # what the blade does to the ground in a slide
+var _slick: GhostSlick  # the ghostly liquid under his sneakers in a slide
 var _lean: SlideLean
 var _fade: PoseFade
 var _was_grounded := true
@@ -283,7 +284,8 @@ func update(delta: float, pos: Vector3, forward: Vector3, grounded: bool, burst:
 		_go(clip, 1.0)
 
 
-## In a slide the hero leans into his turns and the blade cuts the ground where it is drawn.
+## In a slide the hero leans into his turns, the blade cuts the ground where it is drawn, and a layer of ghostly
+## liquid carries his sneakers.
 func _drag(delta: float, sliding: bool, pos: Vector3, forward: Vector3) -> void:
 	if _lean == null:
 		return
@@ -293,6 +295,7 @@ func _drag(delta: float, sliding: bool, pos: Vector3, forward: Vector3) -> void:
 		var sk := _fade.get_skeleton()
 		tip = sk.global_transform * (_fade.pole_pose() * BLADE_TIP)
 	_cut.advance(delta, sliding, pos, forward, tip)
+	_slick.advance(delta, sliding, pos, forward)
 
 
 ## The ghost leg blazes from the push to the end of the leap, and dies down after.
@@ -328,6 +331,8 @@ func _add_skeleton_layers() -> void:
 	if player.has_animation("slide_left") and player.has_animation("slide_right"):
 		_cut = BladeCut.new()
 		sk.add_child(_cut)
+		_slick = GhostSlick.new()
+		sk.add_child(_slick)
 		_lean = SlideLean.new()
 		sk.add_child(_lean)
 		sk.move_child(_lean, 1)  # before the fade, which goes over to the pose it makes
