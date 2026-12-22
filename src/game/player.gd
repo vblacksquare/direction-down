@@ -16,6 +16,8 @@ const MAX_INPUT_QUEUE := 10
 const STEP_LENGTH := 1.7
 ## Seconds in the air after which touching the ground plays a landing.
 const LAND_AIR_TIME := 0.35
+## The camera turned away during a pause swings back behind the player in the last seconds of the countdown.
+const ORBIT_RETURN_TIME := 0.5
 
 var peer_id := 0
 var player_name := ""
@@ -74,6 +76,8 @@ var _arm_shown := -1.0
 var camera: Camera3D
 ## Owning client: camera shake, 0..1. Damage taken adds to it; it fades out.
 var shake := 0.0
+## Owning client: how far the camera is turned away from the aim (yaw, pitch). Only a pause lets it.
+var orbit := Vector2.ZERO
 var _step_left := 0.0
 var _air_time := 0.0
 var _last_step_pos := Vector3.ZERO
@@ -542,13 +546,31 @@ func _unhandled_input(event: InputEvent) -> void:
 		return
 	if event is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
 		var motion: InputEventMouseMotion = event
-		var sens := MOUSE_SENSITIVITY * float(Settings.values.mouse_sensitivity)
-		var up := -1.0 if Settings.values.invert_y else 1.0
-		yaw = wrapf(yaw - motion.relative.x * sens, -PI, PI)
-		pitch = clampf(pitch - motion.relative.y * sens * up, -1.4, 1.3)
+		look(motion.relative)
 	# Esc (the in-game menu) is handled by main.gd.
 	elif event is InputEventMouseButton and event.pressed and Input.mouse_mode != Input.MOUSE_MODE_CAPTURED:
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+
+
+## Turns the aim by a mouse movement. While paused only the camera turns, around the player who stands still.
+func look(relative: Vector2) -> void:
+	var sens := MOUSE_SENSITIVITY * float(Settings.values.mouse_sensitivity)
+	var turn := -relative.x * sens
+	var tilt := -relative.y * sens * (-1.0 if Settings.values.invert_y else 1.0)
+	if world.paused:
+		orbit.x = wrapf(orbit.x + turn, -PI, PI)
+		orbit.y = clampf(pitch + orbit.y + tilt, -1.4, 1.3) - pitch
+	else:
+		yaw = wrapf(yaw + turn, -PI, PI)
+		pitch = clampf(pitch + tilt, -1.4, 1.3)
+
+
+## Brings the camera back to the aim by the time the match runs again.
+func _return_orbit(delta: float) -> void:
+	if not world.paused:
+		orbit = Vector2.ZERO
+	elif world.resume_in > 0.0 and world.resume_in <= ORBIT_RETURN_TIME:
+		orbit -= orbit * minf(delta / world.resume_in, 1.0)
 
 
 func _process(delta: float) -> void:
@@ -569,7 +591,10 @@ func _process(delta: float) -> void:
 		_pose()
 		_footsteps(p, delta)
 		if camera_rig:
-			camera_rig.global_transform = Transform3D(Basis.from_euler(Vector3(pitch, yaw, 0.0)), PlayerMotor.aim_origin(p, yaw))
+			_return_orbit(delta)
+			var cam_yaw := yaw + orbit.x
+			camera_rig.global_transform = Transform3D(Basis.from_euler(Vector3(pitch + orbit.y, cam_yaw, 0.0)),
+				PlayerMotor.aim_origin(p, cam_yaw))
 			_update_camera(delta)
 	else:
 		_interpolate_remote()
