@@ -67,6 +67,9 @@ up), one on `Music` that listens to `SFX` (the music steps back under loud blows
 | `knife_swing` | the arm knives | a fast whoosh with a steel edge | 4 |
 | `spear_swing` | the spear's wind-up and throw (`spear_throw`) | a long heavy whoosh, loudest at 0.235 s | 4 |
 | `spear_hit` | the thrown spear sticks, in an enemy or the ground (`hit_sound` of the `spear` projectile) | an axe in flesh, stone and ringing iron | 4 |
+| `shotgun_shot` | the shotgun | a cannon over a low revolver, a lever 0.3 s in | 4 |
+| `bow_shot` | an arrow leaves the bow | a string's snap and a short whoosh | 4 |
+| `beam` | while the heat ray is held (`WeaponDef.loop_sound`, `BeamView`) | a rough low fifth with a sizzle on it | loop |
 | `bolt_cast` | the ghost hand | a laser and a zap, a breath of glass and voices | 4 |
 | `dash` | the strafe | a push, and a take-off 0.12 s in | 3 |
 | `slide` | while sliding on the ground (`PlayerSounds`) | a wet ghostly rush | loop |
@@ -84,7 +87,7 @@ up), one on `Music` that listens to `SFX` (the music steps back under loud blows
 | `hurt` | the player takes damage | a punch and armour plates | 4 |
 | `low_health` | health under 25% | a heartbeat | loop |
 | `barrier_gain`, `barrier_hit`, `barrier_break` | the barrier grows, shrinks, is gone | glass and energy | 1, 3, 1 |
-| `player_died`, `player_revived` | the player dies; anybody comes back | a fall and a power-down; a rising chord | 1 each |
+| `player_died`, `player_revived` | the player dies; anybody comes back, or the player appears as a run begins | a fall and a power-down; a rising chord | 1 each |
 | `step`, `jump`, `jump_double`, `land` | movement | boots on gravel; a thruster for the air jump | 8, 3, 2, 4 |
 
 ## Status effects and procs

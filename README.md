@@ -81,7 +81,7 @@ godot --headless --path . -- --connect=127.0.0.1:27015 --bot
 godot --path . -- --connect=127.0.0.1:27015 --perf
 ```
 
-Controls: WASD, mouse, Space jump, Shift sprint, Ctrl crouch (land with it held to slide), Q strafe, LMB / RMB the character's weapons, E open chest, barrel or crate / take an item / wake the boss, Tab (hold) character sheet (mouse wheel selects an item, G drops one copy), P pause / unpause, Esc menu.
+Controls: WASD, mouse, Space jump, Shift sprint, Ctrl crouch (land with it held to slide), Q strafe, LMB / RMB the character's weapons, R reload, E open chest, barrel or crate / take an item / wake the boss, Tab (hold) character sheet (mouse wheel selects an item, G drops one copy), P pause / unpause, Esc menu.
 Abilities from items take Q, F, C, V, then 1–9.
 
 ## Loot
@@ -223,6 +223,10 @@ teammate, the mouse turns it, LMB / RMB switch to another; the HUD shows who is 
 Movement, abilities and interaction do nothing meanwhile. The team list and the tags over teammates' heads
 show health, "dead" or "watching".
 
+A living player revives a dead one by standing next to the body and holding the interact key for 4 s: they get up
+where they lay with half of their health. Letting go, or being stunned, starts it over. Near a body the key does
+nothing else.
+
 Someone new who joins more than 60 s into a run (`--late-join-grace=SEC` on the server) watches too, with no
 body, until a revival or the next run; earlier joiners spawn alive, and so does the first player of a run. A player who comes
 back under the same name gets their state back, alive or not.
@@ -250,7 +254,8 @@ and clears them with each new run.
 
 Any player can pause the whole server, and a disconnect of someone taking part in the run (alive, or dead in
 it) pauses it automatically; a late joiner who only watches may come and go. Any player can unpause; the
-match resumes after a 3-2-1 countdown. While paused the mouse only turns the camera around the hero; it swings
+match resumes after a 3-2-1 countdown. Everything drawn stands still meanwhile (`MatchClock` stops the engine's
+time: animations, effects, grass, water). While paused the mouse only turns the camera around the hero; it swings
 back to the aim as the countdown ends. There is no timeout. A player who comes back under the same name during
 the same run gets their items, gold, health, mana and position back. The server drops a silent client after
 3–8 s.

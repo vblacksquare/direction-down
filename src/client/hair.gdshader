@@ -4,6 +4,7 @@ shader_type spatial;
 // at the tip (tools/blender/hero.py, _root_gradient).
 #include "res://src/client/toon_light.gdshaderinc"
 #include "res://src/client/hero_space.gdshaderinc"
+#include "res://src/client/hero_forming.gdshaderinc"
 
 uniform vec4 albedo : source_color = vec4(0.07, 0.115, 0.14, 1.0);
 uniform float tip_glow = 0.9;
@@ -13,10 +14,15 @@ varying vec3 to_eye;
 
 void vertex() {
 	rest = CUSTOM0.xyz;
+	VERTEX += forming_drift(rest, NORMAL);
 	to_eye = (inverse(MODEL_MATRIX) * vec4(CAMERA_POSITION_WORLD, 1.0)).xyz - VERTEX;
 }
 
 void fragment() {
+	float since = forming_since(rest);
+	if (since < 0.0) {
+		discard;
+	}
 	if (space_behind_head(rest, to_eye, 1.0)) {
 		discard;
 	}
@@ -26,4 +32,5 @@ void fragment() {
 	EMISSION = lit * tip * tip * tip_glow + space_hair_dust(rest);
 	ROUGHNESS = 1.0;
 	SPECULAR = 0.0;
+	EMISSION += SPACE_GLOW * 2.2 * forming_edge(since);
 }

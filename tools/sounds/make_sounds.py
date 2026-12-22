@@ -54,6 +54,18 @@ def slide(rng, i):
     return blend((rush, 1.0), (hiss, 0.35), (wet, 0.45), (grit, 0.3), (hum, 0.22))
 
 
+@sound("weapons", loop=True)
+def beam(rng, i):
+    # Heat held on a string: a rough low fifth, a sizzle over it, never quite steady.
+    s = 2.0
+    core = sum(loop_sine(f, s) for f in (E2, E2 * 2.003, B2, B2 * 2.0, E3 * 1.995))
+    core = np.tanh(core * 0.9) * loop_drift(rng, s, 0.8, 1.0, 11)
+    sizzle = loop_noise(rng, s, bump(3600, 0.8)) * loop_drift(rng, s, 0.4, 1.0, 14)
+    air = loop_noise(rng, s, bump(750, 0.9))
+    spit = grains(rng, s, 60, 1500, 6000, 0.003, loop=True)
+    return blend((core, 0.8), (sizzle, 0.4), (air, 0.4), (spit, 0.25))
+
+
 # --- Hits --------------------------------------------------------------------
 
 @sound("hits", loop=True)

@@ -3,6 +3,8 @@ shader_type spatial;
 // and a thin dark line down the back. It lights itself, bright enough to bloom. Painted in the blade's UVs:
 // u runs along the blade from its base to the point, v from the back (0) to the edge (1).
 render_mode unshaded, cull_disabled;
+#include "res://src/client/hero_space.gdshaderinc"
+#include "res://src/client/hero_forming.gdshaderinc"
 
 uniform vec4 color : source_color = vec4(0.62, 0.84, 1.0, 1.0);
 uniform vec4 core : source_color = vec4(0.94, 0.98, 1.0, 1.0);
@@ -20,7 +22,18 @@ float noise(vec2 p) {
 	return mix(mix(hash(i), hash(i + vec2(1, 0)), f.x), mix(hash(i + vec2(0, 1)), hash(i + vec2(1, 1)), f.x), f.y);
 }
 
+varying vec3 rest;
+
+void vertex() {
+	rest = CUSTOM0.xyz;
+	VERTEX += forming_drift(rest, NORMAL);
+}
+
 void fragment() {
+	float since = forming_since(rest);
+	if (since < 0.0) {
+		discard;
+	}
 	float along = UV.x;
 	float across = UV.y;
 	// wisps: noise stretched along the blade, warped by more noise, drifting toward the point
@@ -34,5 +47,5 @@ void fragment() {
 	c *= energy * flicker;
 	// the dark line down the back frames the glow, as on the reference blade
 	float line = smoothstep(0.16, 0.05, across) * (1.0 - smoothstep(0.93, 1.0, along));
-	ALBEDO = mix(c, back_line.rgb, line);
+	ALBEDO = mix(c, back_line.rgb, line) + SPACE_GLOW * 2.2 * forming_edge(since);
 }

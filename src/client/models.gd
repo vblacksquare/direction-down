@@ -265,8 +265,11 @@ static func player(body: Material, neon: Material, path: String = PLAYER) -> Nod
 			_hero_skin(mi.mesh)
 			mi.mesh.set_meta("toon", true)
 		mi.mesh = with_rest_positions(mi.mesh)
+		mi.mesh.set_meta("hero", true)
 		set_materials(mi, body, neon)
 		for i in mi.mesh.get_surface_count():
+			if is_neon(mi.mesh, i) and neon:
+				mi.set_surface_override_material(i, neon.duplicate())  # each hero's goes out by itself (set_neon)
 			var arm := mi.mesh.surface_get_material(i)
 			# each hero fades its own ghostly parts and surges its own leg (see set_ghost_presence, set_leg_surge)
 			if arm and arm.resource_name in GHOSTLY:
@@ -380,6 +383,54 @@ static func set_ghost_presence(hero: Node, presence: float) -> void:
 				if part.next_pass:  # the skin: its next pass is the neck turned into space
 					part = part.next_pass as ShaderMaterial
 				part.set_shader_parameter("presence", clampf(presence, 0.0, 1.0))
+
+
+## How bright the hero's glowing parts are, the burning hem and the lines on the polearm: 0 (out) to 1.
+static func set_neon(hero: Node, left: float) -> void:
+	for mi: MeshInstance3D in hero.find_children("*", "MeshInstance3D", true, false):
+		for i in mi.mesh.get_surface_count():
+			var mat := mi.get_surface_override_material(i) as ShaderMaterial
+			if mat and is_neon(mi.mesh, i):
+				if not mat.has_meta("energy"):
+					mat.set_meta("energy", mat.get_shader_parameter("emission_energy"))
+				mat.set_shader_parameter("emission_energy", float(mat.get_meta("energy")) * clampf(left, 0.0, 1.0))
+
+
+## How much of the hero is there, 0 to 1, as he comes into being out of gas (hero_forming.gdshaderinc). What he wears
+## shows once he is whole.
+static func set_formed(hero: Node, formed: float) -> void:
+	var whole := formed >= 1.0
+	for mi: MeshInstance3D in hero.find_children("*", "MeshInstance3D", true, false):
+		if mi.skin and mi.mesh.has_meta("hero"):
+			mi.set_instance_shader_parameter("formed", clampf(formed, 0.0, 1.0))
+			if whole == mi.has_meta("forming"):
+				_swap_forming(mi, not whole)
+		elif mi.skin or mi.get_parent() is BoneAttachment3D:
+			mi.visible = whole
+
+
+## The surfaces in the plain cel shading take the shader that can be half there, or get back what they had.
+static func _swap_forming(mi: MeshInstance3D, on: bool) -> void:
+	if not on:
+		var had: Dictionary = mi.get_meta("forming")
+		mi.remove_meta("forming")
+		for i: int in had:
+			if is_neon(mi.mesh, i):  # the hero's own: its light may have changed meanwhile
+				(mi.get_surface_override_material(i) as ShaderMaterial).shader = Palette.TOON
+			else:
+				mi.set_surface_override_material(i, had[i])
+		return
+	var had := {}
+	for i in mi.mesh.get_surface_count():
+		var mat := mi.get_active_material(i) as ShaderMaterial
+		if mat == null or mat.shader != Palette.TOON:
+			continue
+		had[i] = mi.get_surface_override_material(i)
+		if not is_neon(mi.mesh, i):
+			mat = mat.duplicate()
+			mi.set_surface_override_material(i, mat)
+		mat.shader = Palette.TOON_FORMING
+	mi.set_meta("forming", had)
 
 
 ## How much of the ghost hand that flies off with the polearm is shown, 0 (not at all) to 1.

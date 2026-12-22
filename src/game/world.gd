@@ -8,6 +8,10 @@ extends Node3D
 
 ## Impacts drawn for one blow at most.
 const MAX_IMPACTS := 6
+## How hard ghost lightning throws an enemy's body back (EnemyView.jolt), and how far past the end the server gave
+## one still counts, metres.
+const BOLT_JOLT := 1.1
+const BOLT_PAST := 0.6
 ## Seconds between "unpause" and the match running again.
 const RESUME_COUNTDOWN := 3.0
 ## How far to the side of the reviver a revived player appears.
@@ -54,6 +58,7 @@ var boss_view: BossView
 var enemy_view: EnemyView
 var projectile_view: ProjectileView
 var thrown_view: ThrownView
+var beam_view: BeamView
 var hud: Hud
 ## Chests, barrels and other map objects, and dropped items.
 var objects: MapObjects
@@ -68,6 +73,8 @@ var stats: RunStats
 var restart_vote := RestartVote.new()
 ## Server: players who watch instead of playing.
 var spectators: Spectators
+## Server: players reviving their fallen teammates.
+var revival: Revival
 ## Client: whom the local player watches while not alive.
 var spectator: Spectator
 ## The end of the run as sent to clients (RunStats.summary), while run_over.
@@ -189,6 +196,7 @@ func setup_server(p_seed: int) -> void:
 	load_control = LoadControl.new(self)
 	objects.spawn()
 	spectators = Spectators.new(self)
+	revival = Revival.new(self)
 	Net.peer_left.connect(_on_peer_left)
 
 
@@ -208,12 +216,17 @@ func setup_client(info: Dictionary, p_bot: bool) -> void:
 	if not is_bot:
 		projectile_view = ProjectileView.new()
 		projectile_view.name = "Projectiles"
+		projectile_view.world = self
 		add_child(projectile_view)
 		projectile_view.setup(level)
 		thrown_view = ThrownView.new()
 		thrown_view.name = "Thrown"
 		thrown_view.world = self
 		add_child(thrown_view)
+		beam_view = BeamView.new()
+		beam_view.name = "Beams"
+		beam_view.world = self
+		add_child(beam_view)
 		# After the enemy view: it takes the bodies as this frame draws them.
 		var flames := Flames.new()
 		flames.name = "Flames"
@@ -291,6 +304,7 @@ func _server_tick(delta: float) -> void:
 		var t := Perf.begin()
 		for p: Player in players.values():
 			p.server_tick(delta)
+		revival.step(delta)
 		_run_delayed(delta)
 		Perf.end("players", t)
 		if tick % NetConst.ENEMY_TICK_EVERY == 0:
@@ -716,7 +730,8 @@ func on_killed(attacker: Dictionary, target: Dictionary, ctx: Dictionary) -> voi
 		Hooks.emit("enemy.killed", {"world": self, "attacker": attacker, "enemy": target.id,
 			"def_id": def.id, "tags": ctx.get("tags", {}), "position": at, "elite": elite.id if elite else ""})
 		enemies.kill(target.id)
-		push_event(["kill", at, def.id, attacker.id if attacker.kind == "player" else 0])
+		push_event(["kill", at, def.id, attacker.id if attacker.kind == "player" else 0, target.id,
+			enemies.gen[target.id]])
 		if was_boss:
 			boss_fight.defeated(target.id)
 	else:
@@ -736,9 +751,10 @@ func on_killed(attacker: Dictionary, target: Dictionary, ctx: Dictionary) -> voi
 
 
 ## Brings a dead player back into the running match: next to `by` if that is a player, otherwise at a
-## spawn point. `target` and `by` are body references. Returns false if there is nobody to revive or
+## spawn point; `in_place`: where its body lies. `target` and `by` are body references. Returns false if there is nobody to revive or
 ## the run is over.
-func revive_player(target: Dictionary, by: Dictionary = {"kind": "none"}, health_fraction := 0.5) -> bool:
+func revive_player(target: Dictionary, by: Dictionary = {"kind": "none"}, health_fraction := 0.5,
+		in_place := false) -> bool:
 	if run_over or target.get("kind") != "player":
 		return false
 	var p: Player = players.get(target.id)
@@ -746,12 +762,15 @@ func revive_player(target: Dictionary, by: Dictionary = {"kind": "none"}, health
 		return false
 	p.alive = true
 	p.waiting = false
+	p.revive_progress = 0.0
 	p.reset_status()
 	# reset_status() forgot the abilities: this gives back the ones the items grant.
 	p.recompute_stats()
 	p.hp = clampf(p.stats["max_health"] * health_fraction, 1.0, p.stats["max_health"])
 	var reviver: Player = players.get(by.id) if by.get("kind") == "player" else null
-	if reviver:
+	if in_place:
+		p.teleport(p.position)
+	elif reviver:
 		p.teleport(reviver.position)
 		# A step to the side that stops at walls.
 		p.move_and_collide(Basis(Vector3.UP, reviver.yaw) * Vector3.RIGHT * REVIVE_DISTANCE)
@@ -847,9 +866,9 @@ func _run_delayed(delta: float) -> void:
 	lag_comp.shooter = 0
 
 
-## The interact key: the boss point, or the nearer of a pickup and a map object.
+## The interact key: a fallen teammate in reach (held, see Revival), the boss point, or the nearer of a pickup and a map object.
 func player_interact(p: Player) -> void:
-	if boss_fight.try_activate(p):
+	if Revival.nearest(self, p) or boss_fight.try_activate(p):
 		return
 	var pickup := pickups.nearest(p.position)
 	var object := objects.nearest(p.position)
@@ -962,6 +981,7 @@ func _reset_run() -> void:
 		p.mana = p.stats["max_mana"]
 		p.teleport(level.player_spawn_point(rng))
 	spectators.reset()
+	revival.clear()
 	for rp in ready_peers:
 		if not _reachable(rp):
 			continue
@@ -1109,6 +1129,8 @@ func _s_spawn_player(peer_id: int, pname: String, p_items: Dictionary, pos: Vect
 	# The owner sends its own view direction, so it has to start from the restored one.
 	p.yaw = p_yaw
 	p.pitch = p_pitch
+	if local or local_player:  # those who were here before are just here
+		p.arrive()
 	if local:
 		local_player = p
 		if hud:
@@ -1211,6 +1233,8 @@ func _s_run_record(record: Dictionary) -> void:
 func _exit_tree() -> void:
 	if ModMessages.world == self:
 		ModMessages.world = null
+	if not is_server:
+		MatchClock.set_stopped(false)
 	if not is_server and not run_record.is_empty():
 		Profile.record_run(run_record)
 
@@ -1230,6 +1254,8 @@ func _s_new_run() -> void:
 	run_summary = {}
 	run_time = 0.0
 	print("[client] new run")
+	for p: Player in players.values():
+		p.arrive()
 	if hud:
 		hud.hide_run_summary()
 	Hooks.emit("client.run_started", {"world": self, "joined": false})
@@ -1261,6 +1287,8 @@ func _s_pause(p_paused: bool, by: String, disconnect: bool, countdown: float) ->
 	pause_by = by
 	pause_disconnect = disconnect
 	resume_in = countdown
+	if not is_bot:
+		MatchClock.set_stopped(paused)
 	enemy_view.set_paused(paused)
 	if projectile_view:
 		projectile_view.paused = paused
@@ -1332,12 +1360,14 @@ func _client_event(e: Array) -> void:
 						Sfx.play("hit")
 				elif e.size() > 7 and e[7] == me and e[2] > 0.0:
 					Sfx.play("hurt")
-					if local_player:
-						local_player.play_hurt()
+				if e.size() > 7 and e[2] > 0.0 and players.has(e[7]):
+					(players[e[7]] as Player).play_hurt(e[2])
 		"kill":
 			var killed: EnemyDef = Content.enemies.get(e[2]) if e.size() > 2 else null
 			if killed and killed.death_sound != "":
 				Sfx.play_at(killed.death_sound, e[1])
+			if enemy_view and e.size() > 5:
+				enemy_view.die(e[4], e[5])
 			# Also a kill by the player's fire or other damage over time.
 			if hud and e.size() > 3 and e[3] == me:
 				hud.hit_marker.show_mark(HitMarker.Kind.KILL)
@@ -1348,7 +1378,8 @@ func _client_event(e: Array) -> void:
 		"bolt":
 			# The owner drew its own when its hand let go (see the hand bolt in mods/core).
 			if e[1] != me and not is_bot and players.has(e[1]) and _fx_roll([e[3]]):
-				_ghost_lightning(players[e[1]], e[2], e[3])
+				# A little further: the server's bolt ends in the middle of the enemy, who is drawn a bit behind.
+				_ghost_lightning(players[e[1]], e[2], e[3] + (e[2] as Vector3).direction_to(e[3]) * BOLT_PAST)
 		"pickup":
 			if e[1] == me and hud:
 				var def: ItemDef = Content.items.get(e[2])
@@ -1395,17 +1426,42 @@ func _client_event(e: Array) -> void:
 				Fx.burst(_fx_root, e[2], e[1], EffectLoad.shine([e[2]]))
 		"proj":
 			if projectile_view:
-				projectile_view.launch(e[1], e[2], e[3], e[4])
+				projectile_view.launch(e[1], e[2], e[3], e[4], e[5], e[6], e[7])
 		"pend":
 			if projectile_view:
 				projectile_view.stop(e[1], e[2], e[3])
+		"phit":
+			if projectile_view:
+				projectile_view.hit(e[1], e[2], e[3], e[4])
+		"pback":
+			if projectile_view:
+				projectile_view.turn_back(e[1], e[2])
+		"pgone":
+			if projectile_view:
+				projectile_view.vanish(e[1])
+		"burst":
+			if projectile_view:
+				projectile_view.burst(e[1], e[2], e[3])
 		"throw":
 			# The owner drew its own when the hand let go (fx_throw).
 			if e[1] != me and thrown_view and players.has(e[1]):
 				thrown_view.launch(players[e[1]], ProjectileMotion.type_table()[e[2]], e[3], e[4])
 		"stick":
 			if thrown_view:
-				thrown_view.stick(e[1], e[2], e[3], e[4], e[5], e[6])
+				thrown_view.stick(e[1], e[2], e[3], e[4], e[5])
+		"pierce":
+			if thrown_view:
+				thrown_view.pierce(e[2], e[3])
+		"unthrow":
+			if thrown_view:
+				thrown_view.unthrow(e[1], e[2])
+		"pellets":
+			if e[1] != me and not is_bot and _fx_roll([e[2]]):
+				for end: Vector3 in e[3]:
+					Fx.tracer(_fx_root, e[2], end, EffectLoad.shine([e[2]]))
+		"beam":
+			if e[1] != me and beam_view and players.has(e[1]):
+				beam_view.pulse(players[e[1]], Abilities.table()[e[2]], e[3])
 
 
 ## Whether to show one more decorative effect touching `points`: the "effects intensity" setting and a busy
@@ -1447,7 +1503,7 @@ func _process(delta: float) -> void:
 	# The server only announces the countdown; clients count it down for the HUD.
 	if not is_server and resume_in > 0.0:
 		var shown := ceili(resume_in)
-		resume_in = maxf(resume_in - delta, 0.01)
+		resume_in = maxf(resume_in - MatchClock.real_delta(delta), 0.01)
 		if ceili(resume_in) < shown:
 			Sfx.play("countdown_tick")
 	# The fog thickens as the local player gets further past the border of the map.
@@ -1483,7 +1539,10 @@ func _bot_pause(delta: float) -> void:
 ## server's). For effects drawn before the server confirms.
 func fx_aim_end(p: Player, reach: float) -> Vector3:
 	var origin := PlayerMotor.aim_origin(p.position, p.yaw)
-	var dir := PlayerMotor.aim_dir(p.yaw, p.pitch)
+	return _level_ray_end(origin, PlayerMotor.aim_dir(p.yaw, p.pitch), reach)
+
+
+func _level_ray_end(origin: Vector3, dir: Vector3, reach: float) -> Vector3:
 	var query := PhysicsRayQueryParameters3D.create(origin, origin + dir * reach, 1)
 	var hit := get_world_3d().direct_space_state.intersect_ray(query)
 	return origin + dir * reach if hit.is_empty() else hit.position
@@ -1493,6 +1552,22 @@ func fx_aim_end(p: Player, reach: float) -> Vector3:
 func fx_shot(p: Player, reach: float) -> void:
 	if not is_bot:
 		Fx.tracer(_fx_root, PlayerMotor.aim_origin(p.position, p.yaw), fx_aim_end(p, reach), EffectLoad.shine())
+
+
+## Client: the local player's pellets, drawn at once. The server scatters its own: these only look alike.
+func fx_pellets(p: Player, w: WeaponDef) -> void:
+	if is_bot:
+		return
+	var origin := PlayerMotor.aim_origin(p.position, p.yaw)
+	for dir in Weapons.cone(PlayerMotor.aim_dir(p.yaw, p.pitch), w.spread, w.pellets, randf() * TAU):
+		var end := _level_ray_end(origin, dir, w.reach)
+		Fx.tracer(_fx_root, origin, enemy_view.ray_end(origin, end) if enemy_view else end, EffectLoad.shine())
+
+
+## Client: where the local player's beam ends now.
+func fx_beam_end(p: Player, reach: float) -> Vector3:
+	var end := fx_aim_end(p, reach)
+	return enemy_view.ray_end(PlayerMotor.aim_origin(p.position, p.yaw), end) if enemy_view else end
 
 
 ## Client: the local player's blade lands, before the server confirms: every enemy drawn within `reach` metres
@@ -1530,10 +1605,11 @@ func fx_bolt(p: Player, reach: float) -> void:
 	if is_bot:
 		return
 	var origin := PlayerMotor.aim_origin(p.position, p.yaw)
-	var end := fx_aim_end(p, reach)
-	if enemy_view:
-		end = enemy_view.ray_end(origin, end)
-	_ghost_lightning(p, origin, end)
+	var hit := _ghost_lightning(p, origin, fx_aim_end(p, reach))
+	# It kicks back, and jars the view when it meets a body.
+	p.kick_camera(Vector3(24.0, -8.0, -10.0))
+	if hit:
+		p.shake = maxf(p.shake, 0.4)
 
 
 ## Client: the local player's weapon leaves the hand, drawn at once, aimed as the server will aim it
@@ -1547,9 +1623,27 @@ func fx_throw(p: Player, projectile_id: String) -> void:
 	thrown_view.launch(p, def, origin, ThrownWeapons.launch_velocity(origin, end, def))
 
 
-## fallback: where it leaves from if the player's model has no hand.
-func _ghost_lightning(p: Player, fallback: Vector3, to: Vector3) -> void:
-	GhostLightning.strike(_fx_root, p.hand_position(fallback), to, p.hand_position.bind(fallback))
+## Client: ghostly liquid splashes off a body hit at `at` by something going along `dir`. Null if it is not shown.
+func fx_splash(at: Vector3, dir: Vector3) -> GhostSplash:
+	return null if is_bot or not _fx_roll([at]) else GhostSplash.burst(_fx_root, at, dir)
+
+
+## From `origin`, the player's aim, to `to` or the first enemy drawn before it, which is thrown back. True if there is
+## one. It is drawn from the hand, or from the aim if the player's model has none.
+func _ghost_lightning(p: Player, origin: Vector3, to: Vector3) -> bool:
+	var slot := -1
+	if enemy_view:
+		var hit := enemy_view.ray_hit(origin, to)
+		slot = hit[1]
+		if slot >= 0:
+			to = hit[0]
+			var dir := origin.direction_to(to)
+			enemy_view.jolt(slot, Vector3(dir.x, 0.0, dir.z).normalized(), BOLT_JOLT)
+			if Settings.values.hit_flash:
+				enemy_view.flash(slot)
+	GhostLightning.strike(_fx_root, p.hand_position(origin), to, p.hand_position.bind(origin),
+		enemy_view.radius_of(slot) if slot >= 0 else 0.0)
+	return slot >= 0
 
 
 ## The player drops one copy of an item (from the character sheet).
@@ -1574,6 +1668,18 @@ func bot_find_loot(p: Player) -> Variant:
 		if d2 < minf(best_d2, 20.0 * 20.0):
 			best_d2 = d2
 			best = entry.pos
+	return best
+
+
+## The nearest fallen teammate a test bot goes to revive, or null.
+func bot_find_fallen(p: Player) -> Player:
+	var best: Player = null
+	var best_d2 := 20.0 * 20.0
+	for other: Player in players.values():
+		var d2 := p.position.distance_squared_to(other.position)
+		if not other.alive and not other.waiting and d2 < best_d2:
+			best_d2 = d2
+			best = other
 	return best
 
 

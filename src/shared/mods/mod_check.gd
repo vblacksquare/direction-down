@@ -50,6 +50,16 @@ static func run(subscriptions: Array) -> Array[String]:
 	for def: EffectDef in Content.effects.values():
 		if def.damage_type not in DAMAGE_TYPES:
 			out.append(_unknown(def.mod_id, "effect " + def.id, "damage type", def.damage_type, DAMAGE_TYPES))
+	for def: AbilityDef in Content.abilities.values():
+		if def.weapon == null:
+			continue
+		var what := "weapon of " + def.id
+		if def.weapon.kind in ["throwing", "bow"] and not Content.projectiles.has(def.weapon.projectile):
+			out.append(_unknown(def.mod_id, what, "projectile", def.weapon.projectile, Content.projectiles.keys()))
+		if def.weapon.damage_type not in DAMAGE_TYPES:
+			out.append(_unknown(def.mod_id, what, "damage type", def.weapon.damage_type, DAMAGE_TYPES))
+		if def.weapon.loop_sound != "" and not Content.sounds.has(def.weapon.loop_sound):
+			out.append(_unknown(def.mod_id, what, "sound", def.weapon.loop_sound, Content.sounds.keys()))
 	for group: Array in [["ability", Content.abilities, ["sound"]], ["enemy", Content.enemies, ["attack_sound", "death_sound"]],
 			["projectile", Content.projectiles, ["hit_sound"]], ["rarity", Content.rarities, ["pickup_sound"]],
 			["map object", Content.map_objects, ["sound"]], ["effect", Content.effects, ["sound"]]]:

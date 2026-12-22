@@ -49,11 +49,11 @@ func hold(id: String, on: bool, fade_in: float, fade_out: float) -> void:
 		if p == null:
 			return
 		_loops[id] = p
-		p.create_tween().tween_property(p, "volume_linear", p.volume_linear, fade_in).from(0.0)
+		p.create_tween().set_ignore_time_scale().tween_property(p, "volume_linear", p.volume_linear, fade_in).from(0.0)
 	else:
 		var p: AudioStreamPlayer = _loops[id]
 		_loops.erase(id)
-		var fade := p.create_tween()
+		var fade := p.create_tween().set_ignore_time_scale()  # a pause ends the loops
 		fade.tween_property(p, "volume_linear", 0.0, fade_out)
 		fade.tween_callback(p.queue_free)
 

@@ -4,8 +4,10 @@ extends RefCounted
 ## telegraphed attacks (CastAnim), and figures that are not enemies in the snapshots (yet, or any more): a
 ## boss on its way down to the boss point, and one that has just died.
 
-## A dead body stays this long, seconds.
+## A body that played its own death lies until this long after it, seconds; then it burns away (EnemyBurn).
 const CORPSE_TIME := 12.0
+## More dead bodies than this at once are not drawn: the oldest goes.
+const MAX_CORPSES := 128
 
 
 class Cast:
@@ -26,6 +28,15 @@ class Figure:
 	var gen := -1
 	var corpse := false
 	var elite := 0  # EliteDef.table() index + 1
+	# A corpse: its turn beside the yaw (a climber's), and when it starts to burn and how long that takes.
+	var tilt := 0.0
+	var burn_from := 0.0
+	var burn_time := 1.0
+	var frames := Color()  # the pose it burns in when it plays no clip: EnemyView's instance data
+
+	## How much of it has burnt, 0..1.
+	func burnt() -> float:
+		return clampf((cast.time - burn_from) / burn_time, 0.0, 1.0) if corpse else 0.0
 
 
 var casts: Dictionary = {}  # slot -> Cast
@@ -46,7 +57,7 @@ func step(dt: float) -> void:
 		(casts[slot] as Cast).time += dt
 	for figure in figures:
 		figure.cast.time += dt
-	figures = figures.filter(func(f: Figure) -> bool: return not f.corpse or f.cast.time < CORPSE_TIME)
+	figures = figures.filter(func(f: Figure) -> bool: return not f.corpse or f.burnt() < 1.0)
 
 
 ## [clip, time] the enemy in `slot` shows for its cast, or [] when it casts nothing its model can show.
@@ -69,12 +80,12 @@ func stop(slot: int, name: String) -> void:
 		cast.active = clampf(cast.time - cast.windup, 0.001, cast.active)
 
 
-## Whether the enemy of this slot and generation already lies dead as a figure.
-func is_dead(slot: int, gen: int) -> bool:
-	for figure in figures:
-		if figure.corpse and figure.slot == slot and figure.gen == gen:
-			return true
-	return false
+func add_corpse(figure: Figure) -> void:
+	figure.corpse = true
+	figures.append(figure)
+	var corpses := figures.filter(func(f: Figure) -> bool: return f.corpse)
+	if corpses.size() > MAX_CORPSES:
+		figures.erase(corpses[0])
 
 
 func clear() -> void:

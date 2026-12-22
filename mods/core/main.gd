@@ -11,18 +11,9 @@ const KNIFE_DAMAGE := 30.0
 const KNIFE_REACH := 2.6
 const KNIFE_ANGLE := 60.0
 const KNIFE_COOLDOWN := 0.45
-## The spear is only ever thrown. It goes through what it kills and sticks in the first body that lives, or in
-## the ground; until it is back in the hand the spearman has nothing to strike with (ThrownWeapons).
-const SPEAR_DAMAGE := 60.0
-## How hard it shoves what it hits, m/s (EnemyWorld.knock).
-const SPEAR_KNOCK := 8.0
-## How far away the test bot throws it; it flies farther.
-const SPEAR_REACH := 25.0
-## Only shown: a throw at a few metres, there and back. The real time depends on how far it flew.
-const SPEAR_COOLDOWN := 1.0
-## Each enemy it hits gives back this much mana: the spear feeds the ghost arm.
+## Each enemy the spear hits gives back this much mana: it feeds the ghost arm.
 const SPEAR_HIT_MANA := 6.0
-const BOLT_DAMAGE := 25.0
+const BOLT_DAMAGE := 40.0
 const BOLT_RANGE := 80.0
 const BOLT_MANA := 8.0
 const BOLT_COOLDOWN := 0.5
@@ -56,7 +47,7 @@ func _mod_init() -> void:
 	_elite_content = EliteContent.new(api)
 	_elite_content.register()
 	_register_level()
-	# Character passive: knife kills restore a bit of mana.
+	# Knife kills restore a bit of mana.
 	api.on("enemy.killed", _on_enemy_killed)
 
 
@@ -92,6 +83,9 @@ func _register_sounds() -> void:
 	s.call("knife_swing", "weapons", 4, -8.5)
 	s.call("spear_swing", "weapons", 4, -11.0)
 	s.call("spear_hit", "weapons", 4, -3.0, {"max_voices": 3, "min_interval": 0.05, "priority": 1, "max_distance": 70.0})
+	s.call("shotgun_shot", "weapons", 4, -2.0, {"max_voices": 3, "priority": 1})
+	s.call("bow_shot", "weapons", 4, -5.0)
+	s.call("beam", "weapons", 0, -12.0)
 	s.call("bolt_cast", "weapons", 4, -4.0)
 	s.call("dash", "weapons", 3, -9.0)
 	s.call("ability_denied", "weapons", 1, -8.0, {"pitch_random": 0.0, "min_interval": 0.25})
@@ -245,9 +239,25 @@ func _register_effects() -> void:
 
 func _register_abilities() -> void:
 	# Weapons: abilities like any other, given by the characters' starting items.
-	api.ability({"id": "spear_throw", "attack": true, "swing": true, "thrown": true, "hold": true, "bind": "mouse_left",
-		"cooldown": SPEAR_COOLDOWN, "reach": SPEAR_REACH, "color": Color(0.95, 0.75, 0.3),
-		"use": _use_spear, "play": _play_spear, "preview": "throw", "sound": "spear_swing"})
+	# The spear goes through what it kills and sticks in the first body that lives, or in the ground; the reload
+	# calls every one of them back (ThrownWeapons).
+	api.ability({"id": "spear_throw", "swing": true, "bind": "mouse_left", "reach": 25.0,
+		"color": Color(0.95, 0.75, 0.3), "preview": "throw", "sound": "spear_swing",
+		"weapon": {"class": "throwing", "projectile": "spear", "damage": 60.0, "knock": 8.0, "magazine": 3,
+			"draw_time": 0.4, "throw_time": 0.2, "reload_time": 1.5, "on_hit": _on_spear_hit}})
+	api.ability({"id": "shotgun_blast", "bind": "mouse_left", "reach": 12.0, "color": Color(1.0, 0.55, 0.25),
+		"preview": "", "sound": "shotgun_shot",
+		"weapon": {"class": "shotgun", "damage": 9.0, "pellets": 10, "spread": 6.0, "reach": 30.0, "knock": 9.0,
+			"recoil": 5.0, "magazine": 4, "interval": 0.8, "reload_time": 0.45}})
+	api.ability({"id": "bow_shot", "bind": "mouse_left", "reach": 40.0, "color": Color(0.55, 0.9, 0.7),
+		"preview": "", "sound": "bow_shot",
+		"weapon": {"class": "bow", "projectile": "arrow", "damage": 75.0, "charge_time": 0.9, "min_power": 0.25,
+			"pierce": 3, "charge_move": 0.6, "interval": 0.25}})
+	api.ability({"id": "heat_beam", "bind": "mouse_right", "reach": 25.0, "color": Color(1.0, 0.35, 0.2),
+		"preview": "",
+		"weapon": {"class": "beam", "damage": 4.0, "damage_type": "magical", "proc": 0.25, "reach": 28.0,
+			"interval": 0.1, "ramp_time": 2.0, "ramp_damage": 3.0, "heat_time": 4.0, "cool_time": 2.0,
+			"loop_sound": "beam"}})
 	api.ability({"id": "hand_bolt", "armed": true, "hold": true, "bind": "mouse_right", "mana_cost": BOLT_MANA,
 		"cooldown": BOLT_COOLDOWN, "reach": BOLT_RANGE, "color": Color(0.2, 0.95, 1.0),
 		"use": _use_bolt, "play": _play_bolt, "preview": "cast", "sound": "bolt_cast"})
@@ -284,13 +294,17 @@ func _register_items() -> void:
 	api.item(_with(weapon, {"id": "ghost_hand", "ability": "hand_bolt"}))
 	api.item(_with(weapon, {"id": "pistol", "ability": "pistol_shot"}))
 	api.item(_with(weapon, {"id": "arm_knives", "ability": "knife_combo"}))
+	api.item(_with(weapon, {"id": "shotgun", "ability": "shotgun_blast"}))
+	api.item(_with(weapon, {"id": "bow", "ability": "bow_shot"}))
+	api.item(_with(weapon, {"id": "heat_ray", "ability": "heat_beam"}))
 	BasePack.new(api).register()
 
 
 ## The first one is the default.
 func _register_characters() -> void:
 	api.character({"id": "spearman", "items": {"spear": 1, "ghost_hand": 1}})
-	api.character({"id": "cyborg", "color": Color(0.6, 0.5, 1.0), "items": {"pistol": 1, "arm_knives": 1}})
+	api.character({"id": "cyborg", "color": Color(0.6, 0.5, 1.0), "items": {"shotgun": 1, "heat_ray": 1}})
+	api.character({"id": "archer", "color": Color(0.45, 0.85, 0.65), "items": {"bow": 1, "ghost_hand": 1}})
 
 
 ## Chests, barrels and crates. Prices and currency are those at difficulty 1.
@@ -317,10 +331,15 @@ func _with(base: Dictionary, extra: Dictionary) -> Dictionary:
 	return d
 
 
-## The thrown spear and the enemies' shots. Strengths are placeholders until balancing.
+## The thrown spear, the arrow and the enemies' shots. Strengths are placeholders until balancing.
 func _register_projectiles() -> void:
-	api.projectile({"id": "spear", "speed": 38.0, "gravity": 10.0, "radius": 0.3, "life": 3.0, "stick_time": 0.45,
-		"return_speed": 45.0, "damage_type": "physical", "color": Color(0.95, 0.75, 0.3), "hit_sound": "spear_hit"})
+	# No gravity: a lob is only right at the distance it was aimed for. With nothing under the crosshair that is
+	# AIM_RANGE away, and the spear would pass metres above whatever stands closer.
+	api.projectile({"id": "spear", "speed": 38.0, "gravity": 0.0, "radius": 0.3, "life": 3.0,
+		"damage_type": "physical", "color": Color(0.95, 0.75, 0.3), "hit_sound": "spear_hit"})
+	# At full draw; a weaker shot is slower and drops sooner.
+	api.projectile({"id": "arrow", "speed": 60.0, "gravity": 9.0, "radius": 0.12, "life": 2.5,
+		"damage_type": "physical", "color": Color(0.55, 0.9, 0.7), "hit_sound": "hit"})
 	# Thrown rock: lobbed, bursts where it lands and hurts everyone close by.
 	api.projectile({"id": "boulder", "speed": 17.0, "gravity": 14.0, "radius": 0.45, "life": 4.0,
 		"damage_type": "physical", "splash_radius": 2.2, "color": Color(0.55, 0.45, 0.35), "hit_sound": "boulder_impact"})
@@ -411,19 +430,9 @@ func _on_enemy_killed(ctx: Dictionary) -> void:
 # --- Weapons -----------------------------------------------------------------
 # use: server only (damage). play: clients only (animation, effects), see AbilityDef.play.
 
-## The spear leaves the hand a moment after the click, aimed where the player looks then. A dash or a stun in
-## between does not stop it.
-func _use_spear(world: World, caster: Dictionary, _stacks: int) -> void:
-	world.after(ThrowLayer.RELEASE, func() -> void:
-		if not world.ref_alive(caster):
-			return
-		world.thrown.launch(world.players[caster.id], "spear_throw", "spear", func(body: Dictionary, dir: Vector3) -> Dictionary:
-			var hit := Combat.deal(world, caster, body, SPEAR_DAMAGE, "physical", 1.0, {"spear": true, "source": "spear"})
-			if body.kind == "enemy" and not hit.is_empty() and not hit.evaded:
-				world.restore_mana(caster, SPEAR_HIT_MANA)
-				if not hit.killed:
-					world.enemies.knock(body.id, dir * SPEAR_KNOCK)
-			return hit))
+func _on_spear_hit(world: World, caster: Dictionary, body: Dictionary, _hit: Dictionary) -> void:
+	if body.kind == "enemy":
+		world.restore_mana(caster, SPEAR_HIT_MANA)
 
 
 func _use_knives(world: World, caster: Dictionary, _stacks: int) -> void:
@@ -473,16 +482,6 @@ func _use_bolt(world: World, caster: Dictionary, _stacks: int) -> void:
 		if hit.body.kind != "none":
 			Combat.deal(world, caster, hit.body, BOLT_DAMAGE, "magical", 1.0,
 				{"source": "ghost_hand"}))
-
-
-func _play_spear(p: Player) -> void:
-	p.play_throw()
-	if p.is_local:  # the others draw the server's "throw"
-		var release := p.create_tween()
-		release.tween_interval(ThrowLayer.RELEASE)
-		release.tween_callback(func() -> void:
-			if p.alive:
-				p.world.fx_throw(p, "spear"))
 
 
 func _play_knives(p: Player) -> void:

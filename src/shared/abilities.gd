@@ -6,8 +6,6 @@ class_name Abilities
 
 ## Most activations accepted from one input frame.
 const MAX_PER_FRAME := 8
-## The recharge time of a thrown weapon that has not landed yet: nobody knows when it will be back.
-const OUT := 3600.0
 
 ## Test switches, on the server and on the client alike so prediction agrees.
 ## --no-cooldowns: abilities never use up a charge, except weapon attacks and held abilities, whose cooldown
@@ -38,7 +36,8 @@ static func owned(items: Dictionary) -> Dictionary:
 	return out
 
 
-## Brings `state` (ability id -> [charges, recharge time left, max charges]) in line with the items.
+## Brings `state` (ability id -> [charges, recharge time left, max charges], of a weapon two more: see
+## WeaponDef) in line with the items.
 ## New abilities and new charges arrive ready to use.
 static func sync(state: Dictionary, items: Dictionary) -> void:
 	var have := owned(items)
@@ -49,33 +48,70 @@ static func sync(state: Dictionary, items: Dictionary) -> void:
 		var def: AbilityDef = Content.abilities[id]
 		var top := def.max_charges(have[id])
 		if not state.has(id):
-			state[id] = [top, 0.0, top]
+			state[id] = def.new_state(top)
 			continue
 		var s: Array = state[id]
 		s[0] = clampi(int(s[0]) + top - int(s[2]), 0, top)
 		s[2] = top
 
 
-## Whether a thrown weapon (AbilityDef.thrown) is away: from the throw until it is back in the hand.
+## Whether the hand has nothing to strike with: a throwing weapon is being thrown, taken or reloaded.
 static func weapon_out(state: Dictionary) -> bool:
 	for id: String in state:
-		if (Content.abilities[id] as AbilityDef).thrown and int(state[id][0]) < 1:
+		var w := (Content.abilities[id] as AbilityDef).weapon
+		if w and w.kind == "throwing" and not w.ready(state[id]):
 			return true
 	return false
 
 
-## attack_speed: multiplier of how fast weapon attacks (AbilityDef.attack) come back. A thrown weapon's way
-## back already has it (ThrownWeapons).
+## Whether the hand is seen empty: the throwing weapon has left it and the next one is not in it yet.
+static func hand_empty(state: Dictionary) -> bool:
+	for id: String in state:
+		var w := (Content.abilities[id] as AbilityDef).weapon
+		if w and w.kind == "throwing" and not w.in_hand(state[id]):
+			return true
+	return false
+
+
+## The share of its walking speed the body keeps while its weapon is drawn (WeaponDef.charge_move).
+static func move_mult(state: Dictionary) -> float:
+	var mult := 1.0
+	for id: String in state:
+		var w := (Content.abilities[id] as AbilityDef).weapon
+		if w and w.charge_time > 0.0 and float(state[id][WeaponDef.GAUGE]) > 0.0:
+			mult = minf(mult, w.charge_move)
+	return mult
+
+
+## Lets drawn bows down without a shot.
+static func let_down(state: Dictionary) -> void:
+	for id: String in state:
+		var w := (Content.abilities[id] as AbilityDef).weapon
+		if w and w.charge_time > 0.0:
+			state[id][WeaponDef.GAUGE] = 0.0
+
+
+## Of the abilities a frame named, the ones that stay held when the server has to repeat it: a late packet must
+## not let go of a drawn bow.
+static func kept(wanted: Array) -> Array:
+	var defs := table()
+	return wanted.filter(func(index: Variant) -> bool:
+		return typeof(index) == TYPE_INT and index >= 0 and index < defs.size() \
+			and defs[index].weapon != null and defs[index].weapon.charge_time > 0.0)
+
+
+## attack_speed: multiplier of how fast weapon attacks (AbilityDef.attack) come back.
 static func recharge(state: Dictionary, delta: float, attack_speed: float = 1.0) -> void:
 	for id in state:
 		var s: Array = state[id]
+		var def: AbilityDef = Content.abilities[id]
+		if def.weapon:
+			def.weapon.recharge(s, delta * attack_speed)
+			continue
 		if s[0] >= s[2]:
 			s[1] = 0.0
 			continue
-		var def: AbilityDef = Content.abilities[id]
-		if def.thrown and float(s[1]) >= OUT:
-			continue
-		s[1] = float(s[1]) - (delta * attack_speed if def.attack and not def.thrown else delta)
+		s[1] = float(s[1]) - (delta * attack_speed if def.attack else delta)
 		if s[1] <= 0.0:
 			s[0] += 1
 			s[1] = def.cooldown if s[0] < s[2] else 0.0
@@ -86,12 +122,14 @@ static func recharge(state: Dictionary, delta: float, attack_speed: float = 1.0)
 static func activate(p: Player, frame: Array) -> Array[String]:
 	var used: Array[String] = []
 	var wanted: Array = frame[NetConst.F_ABILITIES]
-	if wanted.is_empty() or float(p.motor.get("stun_time", 0.0)) > 0.0:
+	var stunned := float(p.motor.get("stun_time", 0.0)) > 0.0
+	# Crouched, the weapons stay quiet (the polearm is carried at the side).
+	var crouched := PlayerMotor.crouching(p.motor, frame)
+	_tend_weapons(p, frame, stunned or crouched, used)
+	if wanted.is_empty() or stunned:
 		return used
 	var defs := table()
 	var have := owned(p.items)
-	# Crouched, the weapons stay quiet (the polearm is carried at the side).
-	var crouched := PlayerMotor.crouching(p.motor, frame)
 	for index: Variant in wanted:
 		if typeof(index) != TYPE_INT or index < 0 or index >= defs.size():
 			continue
@@ -100,14 +138,19 @@ static func activate(p: Player, frame: Array) -> Array[String]:
 			continue
 		if not p.ability_state.has(def.id) or def.armed and weapon_out(p.ability_state):
 			continue
+		var w := def.weapon
+		if w and w.charge_time > 0.0:
+			continue  # _tend_weapons draws and shoots it
 		var s: Array = p.ability_state[def.id]
-		if s[0] < 1 or (p.mana < def.mana_cost and not infinite_mana):
+		if not (w.ready(s) if w else int(s[0]) > 0) or (p.mana < def.mana_cost and not infinite_mana):
 			continue
-		if not (no_cooldowns and not def.attack and not def.hold):
+		if w:
+			w.spend(s)
+			if w.recoil > 0.0:
+				p.velocity -= PlayerMotor.aim_dir(float(frame[3]), float(frame[4])) * w.recoil
+		elif not (no_cooldowns and not def.attack and not def.hold):
 			s[0] -= 1
-			if def.thrown:
-				s[1] = OUT
-			elif s[1] <= 0.0:
+			if s[1] <= 0.0:
 				s[1] = def.cooldown
 		if not infinite_mana:
 			p.mana -= def.mana_cost
@@ -115,3 +158,32 @@ static func activate(p: Player, frame: Array) -> Array[String]:
 			def.predict.call(p.motor, frame, p.stats, int(have.get(def.id, 1)))
 		used.append(def.id)
 	return used
+
+
+## The parts of the weapons that go on whether or not they are pressed: the reload key, and bows, which are drawn
+## while held and shoot when let go. `quiet`: stunned or crouched, a bow is let down without a shot.
+static func _tend_weapons(p: Player, frame: Array, quiet: bool, used: Array[String]) -> void:
+	var wanted: Array = frame[NetConst.F_ABILITIES]
+	for id: String in p.ability_state:
+		var def: AbilityDef = Content.abilities[id]
+		var w := def.weapon
+		if w == null:
+			continue
+		var s: Array = p.ability_state[id]
+		if int(frame[5]) & NetConst.BTN_RELOAD and not quiet:
+			w.start_reload(s)
+		if w.charge_time <= 0.0:
+			continue
+		var drawn := float(s[WeaponDef.GAUGE])
+		if quiet or def.armed and weapon_out(p.ability_state):
+			s[WeaponDef.GAUGE] = 0.0
+		elif wanted.has(index_of(id)):
+			if w.ready(s) and (drawn > 0.0 or p.mana >= def.mana_cost or infinite_mana):
+				s[WeaponDef.GAUGE] = minf(drawn + NetConst.PHYS_DT * p.attack_speed() / w.charge_time, 1.0)
+		elif drawn > 0.0:
+			s[WeaponDef.GAUGE] = 0.0
+			w.spend(s)
+			if not infinite_mana:
+				p.mana = maxf(p.mana - def.mana_cost, 0.0)
+			p.drawn[id] = drawn
+			used.append(id)

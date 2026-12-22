@@ -11,7 +11,8 @@ extends SkeletonModifier3D
 ## The polearm leaves the hand.
 signal released
 
-## Seconds from the click to that moment; the server launches it then (mods/core/main.gd).
+## Seconds from the click to that moment in a throw at its own pace; the server launches it after
+## WeaponDef.throw_time, and the throw is sped up or slowed down to match.
 const RELEASE := 0.2
 const THROW_TIME := 0.52
 const THROW_IN := 0.13
@@ -108,6 +109,8 @@ const GAITS := {
 	"run": {"L": [-4.0, 14.0, 84.0, -48.0, -16.0]},
 	"dash": {"L": [-60.0, 28.0, 30.0, 0.0, 0.0]},
 	"jump": {"L": [28.0, 34.0, 58.0, 0.0, 0.0], "R": [10.0, 34.0, 50.0, 0.0, 0.0]},
+	"air_jump": {"L": [28.0, 34.0, 58.0, 0.0, 0.0], "R": [10.0, 34.0, 50.0, 0.0, 0.0]},
+	"stunned": {"L": [6.0, 12.0, 18.0, 0.0, 0.0]},
 	"fall": {"L": [6.0, 58.0, 36.0, 0.0, 0.0], "R": [-6.0, 58.0, 36.0, 0.0, 0.0]},
 	"land": {"L": [34.0, 28.0, 44.0, 0.0, 0.0], "R": [30.0, 28.0, 44.0, 0.0, 0.0]},
 	"slide": {"L": [46.0, 42.0, 40.0, 0.0, 0.0], "R": [-34.0, 46.0, 30.0, 0.0, 0.0]},
@@ -129,6 +132,7 @@ var _keys: Array = []  # of what is being done, [] for nothing
 var _throwing := false
 var _which := -1  # of THROWS, the last one
 var _time := 0.0
+var _speed := 1.0  # of the throw: WeaponDef.throw_time and attack speed
 var _cancel := 0.0
 var _fired := false
 var _empty := false
@@ -163,10 +167,12 @@ func setup(sk: Skeleton3D, clips: AnimationPlayer) -> void:
 	_grip["carry"] = _held_in(sk, clips.get_animation("run"))
 
 
-## Starts a throw: released fires when the polearm leaves the hand. which: one of THROWS, -1 for any but the last.
-func throw(which: int = -1) -> void:
+## Starts a throw: released fires when the polearm leaves the hand, `release` seconds from now. which: one of
+## THROWS, -1 for any but the last.
+func throw(which: int = -1, release: float = RELEASE) -> void:
 	_which = AnimStates.another(THROWS.size(), _which) if which < 0 else which
 	_begin(THROW_KEYS.map(func(key: Array) -> Array: return [key[0], THROWS[_which][key[1]]]), true)
+	_speed = RELEASE / maxf(release, 0.01)
 
 
 ## The left hand goes up for the polearm, which is there CATCH_AT seconds later.
@@ -178,6 +184,7 @@ func _begin(keys: Array, throws: bool) -> void:
 	_keys = keys
 	_throwing = throws
 	_time = 0.0
+	_speed = 1.0
 	_cancel = 0.0
 	_fired = false
 
@@ -225,7 +232,7 @@ func advance(delta: float) -> void:
 			_gait[side] = now
 	if _keys.is_empty():
 		return
-	_time += delta
+	_time += delta * _speed
 	if throwing() and not _fired and _time >= RELEASE:
 		_fired = true
 		released.emit()
@@ -239,9 +246,11 @@ func _length() -> float:
 	return _keys[-1][0]
 
 
-## The entry of GAITS for the clip being played: "slide_in", "land_2" go by their first word.
+## The entry of GAITS for the clip being played: "slide_in", "land_2" go by their first word,
+## "weak_run" by its second.
 func _gait_name() -> String:
 	var clip := String(_clips.assigned_animation)
+	clip = clip.trim_prefix("weak_")
 	return clip if GAITS.has(clip) else clip.get_slice("_", 0)
 
 

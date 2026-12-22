@@ -140,8 +140,9 @@ func take(p: Player, entry: Dictionary) -> bool:
 		var had := int(before[id][0]) if before.has(id) else 0
 		if state[0] > had:
 			state[0] = had
+			var ability: AbilityDef = Content.abilities[id]
 			if state[1] <= 0.0:
-				state[1] = (Content.abilities[id] as AbilityDef).cooldown
+				state[1] = ability.weapon.reload_time if ability.weapon else ability.cooldown
 	_send_items(p)
 	world.push_event(["pickup", p.peer_id, item_id])
 	world.counters.takes += 1
