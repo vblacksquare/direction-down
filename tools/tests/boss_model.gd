@@ -125,7 +125,7 @@ func _show(slot: int, id: String, attacks: int = 0, speed: float = 0.0) -> void:
 		if table[i].id == id:
 			type = i
 	var at := _world.boss_fight.point()
-	_view.cur[slot] = [1, type, at, 0.0, 1.0, at, 0.0, 0.0, 1.0, 0, attacks, speed]
+	_view.cur[slot] = [1, type, at, 0.0, 1.0, at, 0.0, 0.0, 1.0, 0, attacks, speed, 0]
 
 
 func _run(seconds: float) -> void:

@@ -30,6 +30,10 @@ static func run(subscriptions: Array) -> Array[String]:
 		for item_id: String in def.items:
 			if not Content.items.has(item_id):
 				out.append(_unknown(def.mod_id, "character " + def.id, "item", item_id, Content.items.keys()))
+	for def: EliteDef in Content.elites.values():
+		for item_id: String in def.items:
+			if not Content.items.has(item_id):
+				out.append(_unknown(def.mod_id, "elite " + def.id, "item", item_id, Content.items.keys()))
 	for def: MapObjectDef in Content.map_objects.values():
 		var what := "map object " + def.id
 		if def.group != "" and not Content.map_object_groups.has(def.group):
@@ -52,7 +56,7 @@ static func run(subscriptions: Array) -> Array[String]:
 					out.append(_unknown(def.mod_id, "%s %s" % [group[0], def.id], "sound", sound, Content.sounds.keys()))
 	# The names the game shows; descriptions may be left out.
 	for group: Array in [["item", Content.items], ["ability", Content.abilities], ["effect", Content.effects],
-			["character", Content.characters], ["map object", Content.map_objects]]:
+			["character", Content.characters], ["map object", Content.map_objects], ["elite", Content.elites]]:
 		for def in (group[1] as Dictionary).values():
 			if String(TranslationServer.translate(def.name_key)) == def.name_key:
 				out.append("%s: %s %s has no text %s" % [def.mod_id, group[0], def.id, def.name_key])

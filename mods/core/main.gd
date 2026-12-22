@@ -38,6 +38,9 @@ const ARC_RANGE := 10.0
 ## Where the first planet's pieces live, relative to this mod.
 const LEVEL_DIR := "level/planet1"
 const BossContent := preload("boss.gd")
+const EliteContent := preload("elites.gd")
+## Kept: its hook handlers live only as long as it does.
+var _elite_content: EliteContent
 
 
 func _mod_init() -> void:
@@ -53,6 +56,8 @@ func _mod_init() -> void:
 	_register_projectiles()
 	_register_enemies()
 	BossContent.new(api).register()
+	_elite_content = EliteContent.new(api)
+	_elite_content.register()
 	_register_level()
 	# Character passive: knife kills restore a bit of mana.
 	api.on("enemy.killed", _on_enemy_killed)
@@ -271,7 +276,8 @@ func _register_items() -> void:
 	api.item(_with(weapon, {"id": "pistol", "ability": "pistol_shot"}))
 	api.item(_with(weapon, {"id": "arm_knives", "ability": "knife_combo"}))
 	api.item({"id": "leg_servos", "rarity": "white", "stats": {"move_speed_pct": 15.0}})
-	api.item({"id": "jump_implant", "rarity": "white", "stats": {"extra_jumps": 1.0}})
+	# Enemies never jump by pressing a key, so an extra jump would do nothing for them.
+	api.item({"id": "jump_implant", "rarity": "white", "enemy_allowed": false, "stats": {"extra_jumps": 1.0}})
 	api.item({"id": "armor_plate", "rarity": "white", "stats": {"armor": 10.0}})
 	api.item({"id": "nanobots", "rarity": "white", "stats": {"health_regen": 1.0}})
 	api.item({"id": "targeting_module", "rarity": "white", "stats": {"crit_chance": 10.0}})

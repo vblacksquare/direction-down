@@ -106,6 +106,9 @@ var shoved := PackedFloat32Array()
 var rooted := PackedFloat32Array()
 ## The health multiplier each was spawned with, to recompute its stats when it gains items.
 var hp_mults := PackedFloat32Array()
+## Elite modifiers (EliteDef.table()) and, per enemy, its index in that list + 1 (0: an ordinary enemy).
+var elite_defs: Array[EliteDef] = []
+var elite := PackedByteArray()
 var stats: Array[Dictionary] = []
 var items: Array[Dictionary] = []
 ## Status effects. fx_mask has bit e set while effect e is active on the enemy; the per-effect
@@ -152,6 +155,8 @@ func _init(p_world: World) -> void:
 	defs = EnemyWorld.type_table()
 	for i in defs.size():
 		type_of[defs[i].id] = i
+	elite_defs = EliteDef.table()
+	for i in defs.size():
 		var delay := 0.0
 		var offset := Vector3(NAN, 0.0, 0.0)
 		var anim := EnemyAnim.of(defs[i].model)
@@ -176,7 +181,8 @@ static func type_table() -> Array[EnemyDef]:
 	return out
 
 
-func spawn(def_id: String, at: Vector3, item_stacks: Dictionary, hp_mult: float) -> int:
+## elite_id: an elite modifier (EliteDef) on top; bosses are never elite.
+func spawn(def_id: String, at: Vector3, item_stacks: Dictionary, hp_mult: float, elite_id: String = "") -> int:
 	var t: int = type_of.get(def_id, -1)
 	if t < 0:
 		push_error("[enemies] unknown enemy '%s'" % def_id)
@@ -208,6 +214,7 @@ func spawn(def_id: String, at: Vector3, item_stacks: Dictionary, hp_mult: float)
 		shoved.append(0.0)
 		rooted.append(0.0)
 		hp_mults.append(1.0)
+		elite.append(0)
 		stats.append({})
 		items.append({})
 		fx_mask.append(0)
@@ -236,6 +243,17 @@ func spawn(def_id: String, at: Vector3, item_stacks: Dictionary, hp_mult: float)
 	_clear_barriers(i)
 	attack_cd[i] = def.attack_cooldown
 	strike_wait[i] = -1.0
+	elite[i] = 0
+	var mod := _elite_index(elite_id) if def.boss.is_empty() else 0
+	if mod > 0:
+		elite[i] = mod
+		var m := elite_defs[mod - 1]
+		hp_mult *= m.health_mult
+		# The elite's own items first: lists cut to size (the end screen) keep them.
+		var all := m.items.duplicate()
+		for id: String in item_stacks:
+			all[id] = int(all.get(id, 0)) + int(item_stacks[id])
+		item_stacks = all
 	hp_mults[i] = hp_mult
 	rooted[i] = 0.0
 	_set_items(i, item_stacks)
@@ -247,8 +265,24 @@ func spawn(def_id: String, at: Vector3, item_stacks: Dictionary, hp_mult: float)
 	shoved[i] = 0.0
 	alive_count += 1
 	world.enemy_attacks.watch(i)
-	Hooks.emit("enemy.spawned", {"world": world, "enemy": i, "def_id": def_id, "items": item_stacks})
+	Hooks.emit("enemy.spawned", {"world": world, "enemy": i, "def_id": def_id, "items": item_stacks,
+		"elite": elite_id if mod > 0 else ""})
 	return i
+
+
+## The modifier of the enemy in slot i, null for an ordinary one.
+func elite_of(i: int) -> EliteDef:
+	return elite_defs[elite[i] - 1] if elite[i] > 0 else null
+
+
+func _elite_index(id: String) -> int:
+	if id == "":
+		return 0
+	for k in elite_defs.size():
+		if elite_defs[k].id == id:
+			return k + 1
+	push_error("[enemies] unknown elite '%s'" % id)
+	return 0
 
 
 ## A living enemy gains items (a boss entering a phase); it keeps its share of health.
@@ -271,7 +305,7 @@ func _set_items(i: int, item_stacks: Dictionary) -> void:
 		"health_regen": 0.0,
 		"max_mana": 0.0,
 		"mana_regen": 0.0,
-		"control_resist": def.control_resist,
+		"control_resist": def.control_resist + (elite_defs[elite[i] - 1].control_resist if elite[i] > 0 else 0.0),
 	}, item_stacks)
 	stats[i] = s
 	_refresh_effects(i)
@@ -966,7 +1000,7 @@ func knock(i: int, push: Vector3) -> void:
 	var def := defs[etype[i]]
 	var light := minf(1.0, KNOCK_RADIUS / maxf(def.radius, 0.1))
 	shoved[i] = SHOVED_TIME
-	vel[i] += Vector3(push.x, 0.0, push.z) * light * light * (1.0 - clampf(def.control_resist / 100.0, 0.0, 1.0))
+	vel[i] += Vector3(push.x, 0.0, push.z) * light * light * (1.0 - clampf(float(stats[i]["control_resist"]) / 100.0, 0.0, 1.0))
 
 
 ## seen: as in raycast().

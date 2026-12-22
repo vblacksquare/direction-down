@@ -111,7 +111,11 @@ func _record(peer: int) -> Dictionary:
 func _enemy_info(slot: int) -> Dictionary:
 	if slot < 0 or slot >= world.enemies.size:
 		return {}
-	return {"enemy": world.enemies.defs[world.enemies.etype[slot]].id, "items": world.enemies.items[slot].duplicate()}
+	var info := {"enemy": world.enemies.defs[world.enemies.etype[slot]].id, "items": world.enemies.items[slot].duplicate()}
+	var elite := world.enemies.elite_of(slot)
+	if elite:
+		info["elite"] = elite.id
+	return info
 
 
 func _on_damage(ctx: Dictionary) -> void:
@@ -223,7 +227,7 @@ func _on_effect(ctx: Dictionary) -> void:
 
 ## The summary of the run as it stands, ready to send:
 ## {won, time, difficulty, lines, players: [{name, kills, damage, taken, deaths, picked, items: [[id, n]],
-##  more_items, best: [item id, damage] or [], killer: [enemy id, [[item id, n]]] or [], lines}]}.
+##  more_items, best: [item id, damage] or [], killer: [enemy id, [[item id, n]], (elite id)] or [], lines}]}.
 ## Mods add lines through "run.summary".
 func summary(won: bool) -> Dictionary:
 	# name -> items, players in the run first, then those who left it.
@@ -259,6 +263,8 @@ func summary(won: bool) -> Dictionary:
 		var by: Dictionary = rec.get("killer", {})
 		if not by.is_empty():
 			killer = [by.enemy, _item_list(by["items"], MAX_KILLER_ITEMS)[0]]
+			if by.has("elite"):
+				killer.append(by.elite)
 		out.append({"name": pname, "kills": int(rec.get("kills", 0)), "damage": roundi(rec.get("damage", 0.0)),
 			"taken": roundi(rec.get("taken", 0.0)), "deaths": int(rec.get("deaths", 0)),
 			"picked": int(rec.get("picked", 0)), "items": items[0], "more_items": items[1], "best": best,
