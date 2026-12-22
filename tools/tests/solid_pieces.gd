@@ -134,7 +134,7 @@ func _throw(p: Player, from: Vector3) -> Vector3:
 	p.recompute_stats()
 	var at := from
 	_world.thrown.launch(p, "spear_throw", "spear", func(_b: Dictionary, _d: Vector3) -> Dictionary: return {})
-	var flight: ThrownWeapons.Flight = _world.thrown.flights[1]
+	var flight: ThrownWeapons.Flight = _world.thrown.flights[1][0]
 	while _world.thrown.flights.has(1):
 		_world.thrown.step(DT)
 		at = flight.pos
