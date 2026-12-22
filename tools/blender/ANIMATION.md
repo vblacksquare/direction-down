@@ -92,13 +92,13 @@ has none. `src/shared/anim_states.gd` (`AnimStates.FALLBACKS`) holds the table:
   recovery, its first socket marks the strike and is lined up with the telegraph's end (a changed windup
   stretches the clip before it). While an attack stays active, `<anim>_loop` repeats, then `<anim>_end` plays
   once. These names are the mod's own, not states of the table.
-- A boss also plays `roar` on a new phase (once it stands still) and, if it has a `death` clip, stays lying
-  for a while when killed; its arrival attack's clip is shown during the telegraph, before it is there.
+- An enemy with a `death` clip stays lying for a while when killed, then burns away. A boss also plays `roar`
+  on a new phase (once it stands still); its arrival attack's clip is shown during the telegraph, before it is there.
 - What enemies play today: `idle`, `walk` (or `move`), `run` when the model has its own run and the enemy goes
   well over its walk's `speed`, `attack`, `hurt` on every hit, and for flyers (`fly_height` > 0) `fly_up`,
   `fly_down`, `hover`, and `walk` while flying along (also while climbing or sinking when the model has
-  nothing for that but `idle`). An enemy is removed the moment it dies, so `death`
-  is shown for bosses only.
+  nothing for that but `idle`). An enemy with a `death` clip
+  plays it when it dies; one without burns away in the pose it was in (`EnemyDef.death` changes that).
 - The game cross-fades between clips (0.15 s), so clips needn't match exactly; still, start and end
   `attack` near the idle pose.
 - `speed` of `walk` / `move` / `run`: ground speed in m/s (model units) at which the feet don't slide. The game scales it

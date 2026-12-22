@@ -152,7 +152,7 @@ never checked. Private repositories are not supported.
 | `api.rarity({...})` | Rarity: `id`, `color`, `weight` (how often enemies get its items; chests have their own weights), `pickup_sound` |
 | `api.pack({...})` | Pack of cards: `id`, `weight` (its chance against the other packs in a chest, default 100; 0: never); its name is `PACK_<ID>` in `lang/ru.json`. Core has `base`, the cards that only raise stats (`mods/core/base_pack.gd`) |
 | `api.item({...})` | Item (a card): `id`, `pack` (id of the pack it belongs to; without one neither chests nor the director give it, which is right only for weapons and the like, made `hidden`), `rarity`, `stats` (value per copy), `values` (numbers of its behaviour), `enemy_allowed`, `chest_allowed`, `droppable` (see Passing items), `ability` (id of the ability it grants), `enemy_attacks` (attacks an enemy carrying it uses, see Bosses), `hidden`, `innate` (see Movement), `mounts`, `particles`, `particle_color` (see [Accessories](#accessories)) |
-| `api.enemy({...})` | Enemy: `id`, `health`, `speed`, `damage`, `attack_range`, `attack_cooldown`, `radius`, `height`, `cost`, `gold`, `min_difficulty`, `weight`, `color`, `control_resist`, `model` (.glb; an animated one times the attack, see `tools/blender/ANIMATION.md`); ranged: `projectile`, `preferred_range`, `spread` (degrees); flying: `fly_height`; climbing walls of any height and over other enemies (a pressing horde piles up, riders move with what they stand on): `climbs`; leaping onto ledges and onto enemies in the way, then running over their backs: `jump_height` (metres); sounds: `attack_sound`, `death_sound`; a boss: `boss`, see Bosses; its own mind: `behavior`, see [Enemy behaviour](#enemy-behaviour) |
+| `api.enemy({...})` | Enemy: `id`, `health`, `speed`, `damage`, `attack_range`, `attack_cooldown`, `radius`, `height`, `cost`, `gold`, `min_difficulty`, `weight`, `color`, `control_resist`, `model` (.glb; an animated one times the attack, see `tools/blender/ANIMATION.md`); ranged: `projectile`, `preferred_range`, `spread` (degrees); flying: `fly_height`; climbing walls of any height and over other enemies (a pressing horde piles up, riders move with what they stand on): `climbs`; leaping onto ledges and onto enemies in the way, then running over their backs: `jump_height` (metres); sounds: `attack_sound`, `death_sound`; how its body goes: `death`, `death_view`, see [Enemy deaths](#enemy-deaths); a boss: `boss`, see Bosses; its own mind: `behavior`, see [Enemy behaviour](#enemy-behaviour) |
 | `api.enemy_attack({...})` | Telegraphed attack of an enemy, see Bosses |
 | `api.attack_shape({...})` | A new shape for them: `id`, `outline`, `aim`, `strike`, `draw`, see Bosses |
 | `api.elite({...})` | Elite modifier, see [Elites](#elites) |
@@ -338,6 +338,28 @@ every such enemy, up to hundreds, 30 times a second: keep it short. An enemy of 
 nearest player within that distance. `use` then gets `{"kind": "enemy", ...}` as the caster: `world.ref_aim(caster)`
 points at the target, and `world.shot_ray(caster, origin, dir, range).body` is the player it hits. `play`, `predict` and
 mana are for players only; clients see the enemy's attack animation and hear the ability's `sound`.
+
+### Enemy deaths
+
+Without a word about it, a dead enemy burns away in pieces, like paper (`src/client/enemy_burn.gd`). An animated model
+with a `death` clip of its own plays that instead, lies there for a while and only then burns. `death` changes it:
+
+- `"burn"`: burns at once, even if the model has a `death` clip;
+- the name of a clip of the model: plays that one;
+- `"none"`: is gone at once.
+
+`death_view` draws a death in code instead, on the clients. It gets `def_id`, `position` (the feet), `yaw`, `scale` and
+`elite` (id or empty); return `true` when the game should show nothing of its own, `false` to add to it:
+
+```gdscript
+api.enemy({"id": "bomber", "death_view": _pop})
+
+func _pop(world: World, death: Dictionary) -> bool:
+	Fx.shockwave(world, death.position, 3.0 * death.scale)
+	return true
+```
+
+For an enemy of the game: `Content.enemies["spider"].death = "none"`, also from a `client` mod.
 
 ## Level pieces
 
@@ -977,7 +999,7 @@ work as for `circle`.
 recovery, a socket marking the strike), for beams also `slam_loop` and `slam_end`. It works for any enemy
 whose model is animated; a model without them plays its `attack` clip. The boss's `arrival` attack is seen
 during its telegraph the same way, and a boss model with `roar` and `death` clips bellows on a new phase and
-stays lying when killed. See `tools/blender/ANIMATION.md`.
+stays lying for a while when killed. See `tools/blender/ANIMATION.md`.
 
 **Finales.** When the boss dies, `finale.start` runs; unless a handler cancels it, the run is won. To stage an
 ending of your own, cancel it and call `world.finish_run(true)` when it is over:
@@ -1101,7 +1123,7 @@ and may be lost, so use them for effects, not for game state.
 | --- | --- |
 | `dmg` | position, amount, crits, attacker's peer id (0: not a player), enemy slot (-1: a player was hit), damage type or `"dot"`, peer id of the player hit (0: an enemy) |
 | `evade` | position |
-| `kill` | position of the enemy, enemy id, killer's peer id (0: not a player) |
+| `kill` | position of the enemy, enemy id, killer's peer id (0: not a player), its slot, its generation (tells it from others that had the slot); cancelled, the enemy just disappears |
 | `died` | player name |
 | `pickup` | peer id, item id |
 | `shot` | peer id, from, to (every player's shots, the local player's too) |

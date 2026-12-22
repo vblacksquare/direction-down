@@ -168,9 +168,11 @@ func _check_view() -> void:
 	_check("a model without the clip attacks as ever", _clip(6), golem.attack)
 	_check("... and forgets the cast", _view.casts.casts.has(6), false)
 
-	var golem_figures := _view.casts.figures.size()
 	_view.die(6)
-	_check("no death clip, no body", _view.casts.figures.size(), golem_figures)
+	_check("no death clip: it burns away", _view.casts.figures.map(
+		func(f: EnemyCasts.Figure) -> String: return f.cast.name), [""])
+	_run(EnemyBurn.MAX_TIME)
+	_check("... and is gone", _view.casts.figures.size(), 0)
 	_view.die(5)
 	_view.die(5)
 	_check("the guardian leaves one body", _view.casts.figures.size(), 1)
