@@ -286,6 +286,37 @@ func declare(event: String, description: String) -> void:
 	Hooks.declare(event, description)
 
 
+## Server: handles what this mod's clients send as `name` with send_to_server. func(ctx: {"world", "player" (body
+## reference of the sender), "data"}). Never trust `data`: check its type and whether the player may do this.
+func receive_on_server(name: String, handler: Callable) -> void:
+	ModMessages.receive("server", mod.id, name, handler)
+
+
+## Client: handles what this mod's server sends as `name`. func(ctx: {"world", "data"}); world is null in the lobby.
+func receive_on_client(name: String, handler: Callable) -> void:
+	ModMessages.receive("client", mod.id, name, handler)
+
+
+## Client: a reliable message to this mod on the server; `data` is any value without objects, at most
+## ModMessages.MAX_BYTES. Returns false if it could not be sent.
+func send_to_server(name: String, data: Variant = null) -> bool:
+	return ModMessages.fits(mod.id, name, data) and not Net.multiplayer.is_server() and Net.send_to_mod(1, mod.id, name, data)
+
+
+## Server: a reliable message to this mod at one player, by peer id.
+func send_to_client(peer: int, name: String, data: Variant = null) -> bool:
+	return ModMessages.fits(mod.id, name, data) and Net.multiplayer.is_server() and Net.send_to_mod(peer, mod.id, name, data)
+
+
+## Server: the same to everybody in the match. Someone who joins later gets it only if you send it again
+## (hook "player.joined").
+func send_to_all(name: String, data: Variant = null) -> void:
+	if ModMessages.world == null or not Net.multiplayer.is_server() or not ModMessages.fits(mod.id, name, data):
+		return
+	for peer: int in ModMessages.world.ready_peers:
+		Net.send_to_mod(peer, mod.id, name, data)
+
+
 ## Client: a copy of the player's local profile (see Profile; empty on a server).
 func profile() -> Dictionary:
 	return Profile.snapshot()
