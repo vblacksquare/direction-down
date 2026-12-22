@@ -96,6 +96,12 @@ func open_settings() -> SettingsMenu:
 	return page
 
 
+func open_stats() -> ProfileScreen:
+	var page := ProfileScreen.new()
+	add_child(page)
+	return page
+
+
 func open_join_dialog(plan: Dictionary) -> JoinModsDialog:
 	var dialog := JoinModsDialog.new()
 	dialog.plan = plan
@@ -224,6 +230,7 @@ func _build_home() -> VBoxContainer:
 	next.pressed.connect(_on_join)
 	_join_row.add_child(next)
 	box.add_child(_join_row)
+	box.add_child(_button("MENU_STATS", open_stats))
 	box.add_child(_button("MENU_MODS", open_mods))
 	box.add_child(_button("MENU_SETTINGS", open_settings))
 	box.add_child(_button("MENU_QUIT", func() -> void: get_tree().quit()))

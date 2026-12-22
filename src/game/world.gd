@@ -20,6 +20,8 @@ const PLAYERS_PER_PACKET := 8
 const EVENTS_PER_PACKET := 16
 ## Local server: exit when nobody is connected for this long.
 const LOCAL_IDLE_EXIT := 30.0
+## How often each player gets its own record of the run for its profile, seconds.
+const RECORD_EVERY := 5.0
 
 var is_server := false
 var is_bot := false
@@ -60,6 +62,10 @@ var spectators: Spectators
 var spectator: Spectator
 ## The end of the run as sent to clients (RunStats.summary), while run_over.
 var run_summary: Dictionary = {}
+## Server: seconds until the next records for the players' profiles.
+var _record_wait := RECORD_EVERY
+## Client: the latest of them, credited at the run's end or on leaving.
+var run_record: Dictionary = {}
 ## Client: the player chose to leave on the end screen.
 signal leave_requested
 ## The whole match is frozen: run timer, players, enemies, director. Stays true during the countdown.
@@ -262,6 +268,11 @@ func _server_tick(delta: float) -> void:
 			t = Perf.begin()
 			director.step(dt)
 			Perf.end("director", t)
+		stats.tick(delta)
+		_record_wait -= delta
+		if _record_wait <= 0.0:
+			_record_wait = RECORD_EVERY
+			_send_run_records(false, false)
 		if _test_end_run > 0.0 and run_time >= _test_end_run and not players.is_empty():
 			_end_run(Net.arg("test-end-run").ends_with(":won"))
 	if tick % NetConst.SNAPSHOT_EVERY == 0:
@@ -798,11 +809,20 @@ func _end_run(won: bool) -> void:
 	run_summary = stats.summary(won)
 	restart_vote.begin(_restart_timeout)
 	print("[server] run over (won=%s) at %.0fs" % [won, run_time])
+	_send_run_records(true, won)
 	for rp in ready_peers:
 		if _reachable(rp):
 			_s_run_over.rpc_id(rp, run_summary)
 	_send_restart_votes()
 	Hooks.emit("run.ended", {"world": self, "won": won, "time": run_time})
+
+
+## Each player's own part of the run, for its profile.
+func _send_run_records(over: bool, won: bool) -> void:
+	for rp: int in ready_peers:
+		var record := stats.record_for(rp, over, won)
+		if not record.is_empty() and _reachable(rp):
+			_s_run_record.rpc_id(rp, record)
 
 
 func _send_restart_votes() -> void:
@@ -852,6 +872,7 @@ func _reset_run() -> void:
 	saved_players.clear()
 	stats.clear()
 	run_summary = {}
+	_record_wait = RECORD_EVERY
 	director.credits = 0.0
 	boss_fight.reset()
 	objects.spawn()
@@ -1083,6 +1104,20 @@ func _s_run_over(summary: Dictionary) -> void:
 	Sfx.play("run_won" if summary.won else "run_lost")
 
 
+## This player's own record of the run (RunStats.record_for).
+@rpc("authority", "reliable")
+func _s_run_record(record: Dictionary) -> void:
+	run_record = record
+	if record.get("over", false):
+		Profile.record_run(record)
+
+
+## Left before the end, or the server is gone: what is known of the run still counts.
+func _exit_tree() -> void:
+	if not is_server and not run_record.is_empty():
+		Profile.record_run(run_record)
+
+
 @rpc("authority", "reliable")
 func _s_restart_votes(ready: int, total: int, time_left: float) -> void:
 	if hud:
@@ -1091,6 +1126,9 @@ func _s_restart_votes(ready: int, total: int, time_left: float) -> void:
 
 @rpc("authority", "reliable")
 func _s_new_run() -> void:
+	if not run_record.is_empty():
+		Profile.record_run(run_record)
+		run_record = {}
 	run_over = false
 	run_summary = {}
 	run_time = 0.0

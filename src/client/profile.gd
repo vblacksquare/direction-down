@@ -1,0 +1,307 @@
+class_name Profile
+## The player's local profile: statistics, items found, the last name and character, and room for unlocks
+## and mods' data. Client only; nothing in it changes play.
+##
+## Saved to user://profile.json (readable JSON with a "version" for migrations). Writing is atomic: a new
+## file beside the old one, then renamed over it, with the previous state kept as profile.json.bak. A file
+## that cannot be read is put aside (profile.json.broken-<time>) and the backup is used.
+##
+## A run is credited from the record the server sends the player (see RunStats.record_for): every few
+## seconds and at the run's end. Records of one run add only what is new, so a run counts once however
+## often it is recorded, also after leaving and coming back.
+##
+## Test switch: --profile=PATH reads and writes another file. Bots, --autoplay, --write-movie recordings
+## and headless runs without it see an empty profile and save nothing.
+
+const VERSION := 1
+const DEFAULT_PATH := "user://profile.json"
+## Runs remembered to tell a repeated record from a new run.
+const RECENT_RUNS := 8
+## A mod's own data, as JSON text.
+const MOD_DATA_LIMIT := 65536
+const TOTALS := ["runs", "wins", "deaths", "kills", "damage", "play_time"]
+## fastest_win is 0 until a run is won.
+const BEST := ["longest_run", "highest_difficulty", "fastest_win"]
+## Per run, what was credited already.
+const CREDITED := ["kills", "damage", "deaths", "play_time"]
+const COUNTERS := ["enemies_killed", "bosses_beaten"]
+
+static var data: Dictionary = empty()
+static var path := DEFAULT_PATH
+## Stays true until load_file: code that never loads the profile (server, tests) cannot write it.
+static var read_only := true
+## The file was written by a newer version of the game: shown, never overwritten.
+static var newer := false
+
+
+static func empty() -> Dictionary:
+	return {
+		"version": VERSION,
+		"name": "",
+		"character": "",
+		"totals": {"runs": 0, "wins": 0, "deaths": 0, "kills": 0, "damage": 0, "play_time": 0.0},
+		"best": {"longest_run": 0.0, "highest_difficulty": 0.0, "fastest_win": 0.0},
+		"characters": {},  # id -> {"runs", "wins"}
+		"items_found": [],
+		"enemies_killed": {},  # enemy id -> count
+		"bosses_beaten": {},  # boss id -> count
+		"unlocks": {},  # reserved: "<mod id>:<name>" -> anything. Nothing reads it yet.
+		"mods": {},  # mod id -> the mod's own data
+		"recent_runs": [],
+	}
+
+
+## Whether this run of the game must leave the real profile alone.
+static func is_protected(args: Dictionary, movie: bool, headless: bool) -> bool:
+	return not args.has("profile") and (args.has("bot") or args.has("autoplay") or movie or headless)
+
+
+## Reads the profile (`p`, or the default one).
+static func load_file(p: String = "") -> void:
+	read_only = p == "" and is_protected(Net.args, OS.has_feature("movie"), DisplayServer.get_name() == "headless")
+	path = p if p != "" else Net.arg("profile", DEFAULT_PATH)
+	newer = false
+	data = empty()
+	if not read_only:
+		_reload()
+
+
+## The file again: another instance of the game may have written it since.
+static func _reload() -> void:
+	var found: Variant = _read(path)
+	if found == null and FileAccess.file_exists(path):
+		var aside := "%s.broken-%d" % [path, int(Time.get_unix_time_from_system())]
+		DirAccess.rename_absolute(path, aside)
+		push_warning("cannot read the profile %s, put aside as %s" % [path, aside])
+		found = _read(path + ".bak")
+		data = migrate(found) if found != null else empty()
+		# At once, so that the next start finds it.
+		save()
+		return
+	if found == null:
+		# Stopped between writing and renaming the very first time.
+		found = _read(path + ".tmp")
+	if found != null:
+		newer = _int(found.get("version", 0)) > VERSION
+		data = migrate(found)
+
+
+## The file's content, or null if there is none or it is no JSON object.
+static func _read(p: String) -> Variant:
+	if not FileAccess.file_exists(p):
+		return null
+	var json := JSON.new()
+	if json.parse(FileAccess.get_file_as_string(p)) != OK or not json.data is Dictionary:
+		return null
+	return json.data
+
+
+static func save() -> bool:
+	if read_only or newer:
+		return false
+	var tmp := path + ".tmp"
+	var file := FileAccess.open(tmp, FileAccess.WRITE)
+	if file == null:
+		push_warning("cannot save the profile to %s: %s" % [tmp, error_string(FileAccess.get_open_error())])
+		return false
+	file.store_string(JSON.stringify(data, "\t"))
+	file.flush()
+	var err := file.get_error()
+	file.close()
+	# A full disk must not replace a good file with half of one.
+	if err != OK or _read(tmp) == null:
+		push_warning("cannot save the profile to %s" % tmp)
+		return false
+	if _read(path) != null:
+		DirAccess.copy_absolute(path, path + ".bak")
+	err = DirAccess.rename_absolute(tmp, path)
+	if err != OK:
+		push_warning("cannot save the profile to %s: %s" % [path, error_string(err)])
+	return err == OK
+
+
+## A file's content brought to this version, with every value of the right type. Keys this version does
+## not know are kept.
+static func migrate(raw: Dictionary) -> Dictionary:
+	var d: Dictionary = raw.duplicate(true)
+	var version := _int(d.get("version", 0))
+	while version < VERSION:
+		match version:
+			0:
+				_from_0(d)
+		version += 1
+	var out := empty()
+	for key: Variant in d:
+		if not out.has(key):
+			out[key] = d[key]
+	out.version = maxi(version, VERSION)
+	out.name = str(d.get("name", ""))
+	out.character = str(d.get("character", ""))
+	var totals := _dict(d.get("totals"))
+	for key: String in TOTALS:
+		out.totals[key] = _number(totals.get(key), key == "play_time")
+	var best := _dict(d.get("best"))
+	for key: String in BEST:
+		out.best[key] = _number(best.get(key), true)
+	var characters := _dict(d.get("characters"))
+	for id: String in characters:
+		var c := _dict(characters[id])
+		out.characters[id] = {"runs": _int(c.get("runs")), "wins": _int(c.get("wins"))}
+	for id: Variant in _array(d.get("items_found")):
+		if id is String and id not in out.items_found:
+			out.items_found.append(id)
+	for key: String in COUNTERS:
+		var counts := _dict(d.get(key))
+		for id: String in counts:
+			out[key][id] = _int(counts[id])
+	out.unlocks = _dict(d.get("unlocks"))
+	out.mods = _dict(d.get("mods"))
+	for run: Variant in _array(d.get("recent_runs")):
+		if run is Dictionary and run.get("id") is String:
+			out.recent_runs.append(run)
+	return out
+
+
+## Version 0 is a file without "version": the totals lay at the top level.
+static func _from_0(d: Dictionary) -> void:
+	var totals := _dict(d.get("totals"))
+	for key: String in TOTALS:
+		if d.has(key):
+			totals[key] = d[key]
+			d.erase(key)
+	d["totals"] = totals
+
+
+## Credits what `record` holds beyond what the same run was credited with before. A player who only
+## watched is not credited. True if the profile changed.
+static func record_run(record: Dictionary) -> bool:
+	var id := str(record.get("run_id", ""))
+	if read_only or newer or id == "" or not bool(record.get("played", false)):
+		return false
+	_reload()
+	var before := JSON.stringify(data)
+	var run: Dictionary = {}
+	for entry: Dictionary in data.recent_runs:
+		if entry.id == id:
+			run = entry
+	var first := run.is_empty()
+	if first:
+		run = {"id": id, "won": false, "character": str(record.get("character", ""))}
+		data.recent_runs.append(run)
+		while data.recent_runs.size() > RECENT_RUNS:
+			data.recent_runs.pop_front()
+		data.totals.runs += 1
+		_character(run.character).runs += 1
+
+	for key: String in CREDITED:
+		var now: Variant = _number(record.get(key), key == "play_time")
+		var had: Variant = _number(run.get(key), key == "play_time")
+		if now > had:
+			data.totals[key] += now - had
+			run[key] = now
+	for key: String in COUNTERS:
+		var now := _dict(record.get(key))
+		var had := _dict(run.get(key))
+		for what: String in now:
+			var more := _int(now[what]) - _int(had.get(what))
+			if more > 0:
+				data[key][what] = _int(data[key].get(what)) + more
+				had[what] = _int(now[what])
+		run[key] = had
+	for item: Variant in _array(record.get("items_found")):
+		if item is String and item not in data.items_found:
+			data.items_found.append(item)
+
+	var time: float = _number(record.get("time"), true)
+	data.best.longest_run = maxf(data.best.longest_run, time)
+	data.best.highest_difficulty = maxf(data.best.highest_difficulty, _number(record.get("difficulty"), true))
+	if bool(record.get("won", false)) and not bool(run.get("won", false)):
+		run.won = true
+		data.totals.wins += 1
+		_character(str(run.get("character", ""))).wins += 1
+		if data.best.fastest_win <= 0.0 or time < data.best.fastest_win:
+			data.best.fastest_win = time
+
+	if JSON.stringify(data) == before:
+		return false
+	save()
+	Hooks.emit("profile.recorded", {"profile": snapshot(), "run": record.duplicate(true)})
+	return true
+
+
+static func _character(id: String) -> Dictionary:
+	if not data.characters.has(id):
+		data.characters[id] = {"runs": 0, "wins": 0}
+	return data.characters[id]
+
+
+## The name and the character chosen last; "" leaves one as it is.
+static func set_choice(player_name: String, character: String) -> void:
+	if read_only or newer:
+		return
+	_reload()
+	var changed := false
+	if player_name != "" and data.name != player_name:
+		data.name = player_name
+		changed = true
+	if character != "" and data.character != character:
+		data.character = character
+		changed = true
+	if changed:
+		save()
+
+
+## A copy, for reading.
+static func snapshot() -> Dictionary:
+	return data.duplicate(true)
+
+
+static func mod_data(mod_id: String) -> Dictionary:
+	return _dict(data.mods.get(mod_id)).duplicate(true)
+
+
+## Stores a mod's own data (JSON types only, numbers come back as floats after a restart). False if it
+## cannot be stored: not JSON, too large, or the profile is read-only.
+static func set_mod_data(mod_id: String, value: Dictionary) -> bool:
+	if not _is_json(value, 0) or JSON.stringify(value).length() > MOD_DATA_LIMIT:
+		return false
+	if read_only or newer:
+		return false
+	_reload()
+	data.mods[mod_id] = value.duplicate(true)
+	return save()
+
+
+static func _is_json(v: Variant, depth: int) -> bool:
+	if depth > 16:
+		return false
+	match typeof(v):
+		TYPE_NIL, TYPE_BOOL, TYPE_INT, TYPE_STRING:
+			return true
+		TYPE_FLOAT:
+			return is_finite(v)
+		TYPE_ARRAY:
+			return v.all(func(e: Variant) -> bool: return _is_json(e, depth + 1))
+		TYPE_DICTIONARY:
+			return v.keys().all(func(k: Variant) -> bool: return k is String and _is_json(v[k], depth + 1))
+	return false
+
+
+static func _dict(v: Variant) -> Dictionary:
+	return v if v is Dictionary else {}
+
+
+static func _array(v: Variant) -> Array:
+	return v if v is Array else []
+
+
+static func _int(v: Variant) -> int:
+	return int(_number(v, false))
+
+
+## A count or a time from the file or a record: never negative, never NaN.
+static func _number(v: Variant, fraction: bool) -> Variant:
+	var f := 0.0
+	if (v is int or v is float) and is_finite(float(v)):
+		f = maxf(float(v), 0.0)
+	return f if fraction else int(f)

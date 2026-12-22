@@ -270,6 +270,21 @@ func declare(event: String, description: String) -> void:
 	Hooks.declare(event, description)
 
 
+## Client: a copy of the player's local profile (see Profile; empty on a server).
+func profile() -> Dictionary:
+	return Profile.snapshot()
+
+
+## Client: this mod's own data in the profile, a copy.
+func profile_data() -> Dictionary:
+	return Profile.mod_data(mod.id)
+
+
+## Client: stores this mod's data in the profile (JSON types). False if it was not saved.
+func set_profile_data(value: Dictionary) -> bool:
+	return Profile.set_mod_data(mod.id, value)
+
+
 func log(text: String) -> void:
 	print("[mod %s] %s" % [mod.id, text])
 

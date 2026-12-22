@@ -10,6 +10,8 @@ static func declare_all() -> void:
 	Hooks.declare("lobby.ready", "`screen, box` (the lobby's column of server settings and mods: add your own)", "client")
 	Hooks.declare("client.event", "`world, kind, args, cancel`: an event from the server, see below; `cancel` skips the game's own effect", "client")
 	Hooks.declare("music.update", "`world` (null in the menu), `track, intensity` (0..1): both may be changed; every frame", "client")
+	Hooks.declare("profile.recorded", "`profile` (a copy), `run` (the record just credited): the local profile changed at a run's end or on leaving one", "client")
+	Hooks.declare("profile.page", "`screen, box, profile` (a copy): the statistics page; add your own Controls to `box`", "client")
 	# On the server.
 	Hooks.declare("server.settings", "`max_players, friendly_fire, max_enemies` (all mutable): at the server's start and after every change by the host")
 	Hooks.declare("damage.before", '`world, attacker, target, amount, type ("physical"/"magical"/"pure"), proc, tags, crits, cancel`')
