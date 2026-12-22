@@ -554,7 +554,13 @@ func _unhandled_input(event: InputEvent) -> void:
 func _process(delta: float) -> void:
 	if world == null or world.is_server or visual == null:
 		return
-	visual.visible = alive
+	if animator:
+		if alive:
+			animator.revive()
+		else:
+			animator.die()
+	# A dead hero stays on the ground only if its model has a death to play.
+	visual.visible = alive or (animator != null and animator.shows_death())
 	_show_mana_on_arm()
 	if is_local:
 		# Draw between the last two physics positions so motion is smooth at any frame rate.
@@ -621,6 +627,12 @@ func _pose() -> void:
 func play_attack(heavy: bool) -> void:
 	if animator:
 		animator.attack(heavy, _attack_speed())
+
+
+## Took a hit: the model's hurt clip, if it has one.
+func play_hurt() -> void:
+	if animator:
+		animator.hurt()
 
 
 ## Throws a bolt with the right hand (the animation only: animator.cast_released says when to spawn it).

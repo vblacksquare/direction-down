@@ -57,11 +57,39 @@ Instead every pose is baked in Blender and the vertex shader picks a frame per i
 
 ## Clips
 
-- Every animated enemy provides `idle` (loop), `move` (loop) and `attack` (plays once). `bake_vat` fails
-  without them.
+Every character in the game, enemy or hero, is expected to be able to do the same things. A model provides
+the clips it has; for a missing one the game plays the nearest look-alike the model has, and `idle` when it
+has none. `src/shared/anim_states.gd` (`AnimStates.FALLBACKS`) holds the table:
+
+| State | What it is | Stand-ins, nearest first (then `idle`) |
+| --- | --- | --- |
+| `idle` | standing still (loop) | — required, the only clip `bake_vat` insists on |
+| `walk` | walking (loop) | `move`, `run` |
+| `run` | running (loop) | `move`, `walk` |
+| `move` | the older name of an enemy's walk (loop) | `walk`, `run` |
+| `crouch` | crouching (loop) | — |
+| `slide` | sliding (loop) | `crouch` |
+| `jump` | leaving the ground (once) | `takeoff`, `fly_up` |
+| `fall` | falling (loop) | `fly_down` |
+| `land` | landing (once) | nothing: the clip playing goes on |
+| `takeoff` | starting to fly (once) | `jump`, `fly_up`, `hover` |
+| `fly_up` | flying and climbing (loop) | `takeoff`, `hover`, `jump` |
+| `fly_down` | flying and losing height (loop) | `fall`, `hover` |
+| `hover` | holding still in the air, soaring (loop) | `fly_up`, `fly_down` |
+| `attack` | the basic attack (once) | — |
+| `hurt` | taking a hit (once) | nothing: the clip playing goes on |
+| `death` | dying (once, holds its last pose) | — |
+
+- Variants: several clips for one state are named `<state>`, `<state>_2`, `<state>_3`... (`death_2`); one of
+  them is picked each time the state begins. A model with only `death_2` still has a death.
+- What enemies play today: `idle`, `walk` (or `move`), `run` when the model has its own run and the enemy goes
+  well over its walk's `speed`, `attack`, `hurt` on every hit, and for flyers (`fly_height` > 0) `fly_up`,
+  `fly_down`, `hover`, and `walk` while flying along (also while climbing or sinking when the model has
+  nothing for that but `idle`). An enemy is removed the moment it dies, so `death`
+  is not shown yet.
 - The game cross-fades between clips (0.15 s), so clips needn't match exactly; still, start and end
   `attack` near the idle pose.
-- `speed` of `move`: ground speed in m/s (model units) at which the feet don't slide. The game scales it
+- `speed` of `walk` / `move` / `run`: ground speed in m/s (model units) at which the feet don't slide. The game scales it
   with the enemy and plays the cycle between 0.5x and 2x to match the real speed.
 - `attack` starts the moment the server starts the attack. It strikes at the `time` of the first socket on
   `attack`: a melee hit lands then (if the target is still within reach), a ranged attack releases its

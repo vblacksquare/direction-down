@@ -12,6 +12,10 @@ const MAX_STEP_TIME := 0.25
 ## Ground speed (m/s) that starts the walk cycle and the one below which it stops.
 const WALK_SPEED := 0.6
 const STOP_SPEED := 0.3
+## A model with its own run clip runs above this many times the speed its walk was made for.
+const RUN_FROM := 1.6
+## A flyer climbing or sinking faster than this (m/s) plays fly_up or fly_down.
+const FLY_CLIMB_FROM := 0.4
 ## Positions are quantized, so the measured speed is smoothed over about this long.
 const SPEED_SMOOTHING := 0.2
 ## Cross-fade between two clips of an animated enemy.
@@ -30,6 +34,8 @@ class Pose:
 	var attack := 0  # the server's attack counter last seen
 	var from := 0.0  # texture frame the cross-fade starts from
 	var fade := 1.0
+	var hurt := false  # hit since the last frame: the hurt clip starts
+	var reaction: EnemyAnim.Clip  # the hurt clip being played, plays to its end
 
 
 ## slot -> [gen, type, position, yaw, health, from position, from yaw, start time, duration, tick,
@@ -225,6 +231,13 @@ func flash(slot: int) -> void:
 	_flash[slot] = FLASH_TIME
 
 
+## An enemy took a hit: its hurt clip plays, if its model has one (AnimStates.KEEP_IF_MISSING).
+func hurt(slot: int) -> void:
+	var p: Pose = _poses.get(slot)
+	if p:
+		p.hurt = true
+
+
 func _process(delta: float) -> void:
 	if not _visuals:
 		return
@@ -260,7 +273,8 @@ func _process(delta: float) -> void:
 			color = Effects.defs()[fx[1]].color * (1.8 + 0.6 * sin(now * 12.0 + slot))
 		mm.set_instance_color(n, Color(4.0, 4.0, 4.0) if _flash.has(slot) else color)
 		if _anims[t]:
-			mm.set_instance_custom_data(n, _animate(slot, c, _anims[t], _scales[t], 0.0 if _paused else delta))
+			mm.set_instance_custom_data(n, _animate(slot, c, _anims[t], _scales[t], _defs[t].fly_height > 0.0,
+					0.0 if _paused else delta))
 		counts[t] = n + 1
 	for t in _layers.size():
 		_layers[t].multimesh.visible_instance_count = counts[t]
@@ -346,9 +360,12 @@ func _on_body(slot: int, p: Vector3, fwd: Vector3, radius: float) -> int:
 	return found
 
 
-## Advances an enemy's animation and returns its instance data: (frame a, frame b, blend). "attack" plays
-## once per new attack; otherwise "move" or "idle" by the enemy's speed.
-func _animate(slot: int, c: Array, anim: EnemyAnim, size: float, delta: float) -> Color:
+## Advances an enemy's animation and returns its instance data: (frame a, frame b, blend). The state goes
+## to a clip through EnemyAnim.clip(), so a model without a clip plays its nearest stand-in (AnimStates).
+## "attack" plays once per new attack and "hurt" once per hit; otherwise the movement picks the state:
+## "idle", "walk" or "run" by the enemy's speed on the ground, and for a flyer "fly_up" or "fly_down" when it
+## climbs or sinks, "walk" when it flies along, "hover" when it holds still.
+func _animate(slot: int, c: Array, anim: EnemyAnim, size: float, flies: bool, delta: float) -> Color:
 	var p: Pose = _poses.get(slot)
 	if p == null or p.gen != c[0]:
 		p = Pose.new()
@@ -358,17 +375,29 @@ func _animate(slot: int, c: Array, anim: EnemyAnim, size: float, delta: float) -
 		p.time = _phase(slot, anim.idle)
 		_poses[slot] = p
 	var speed: float = c[11]
+	# A one-shot clip (the attack, a hurt) plays to its end before the movement takes over again.
+	var one_shot := (p.clip == anim.attack or p.clip == p.reaction) and not p.clip.loop \
+			and p.time < p.clip.duration()
+	var attacking := one_shot and p.clip == anim.attack
+	if attacking:
+		p.hurt = false  # the blow goes on through a hit
 	if p.attack != c[10]:
 		p.attack = c[10]
+		p.hurt = false
 		_play(p, anim.attack, 0.0)
-	elif p.clip != anim.attack or p.time >= p.clip.duration():
-		var walking := speed > (STOP_SPEED if p.clip == anim.move else WALK_SPEED)
-		var next := anim.move if walking else anim.idle
+	elif p.hurt and not attacking:
+		p.hurt = false
+		var hurt := anim.pick("hurt", slot + p.gen)
+		if hurt:
+			p.reaction = hurt
+			_play(p, hurt, 0.0)
+	elif not one_shot:
+		var next := anim.clip(_moving_state(p, c, anim, size, flies))
 		if next != p.clip:
-			_play(p, next, _phase(slot, next))
+			_play(p, next, _phase(slot, next) if next.loop else 0.0)
 	# Feet keep pace with the ground: a slowed enemy walks slowly, a big one takes longer strides.
 	var rate := 1.0
-	if p.clip == anim.move and p.clip.speed > 0.0:
+	if p.clip.loop and p.clip.speed > 0.0:
 		rate = clampf(speed / (p.clip.speed * size), 0.5, 2.0)
 	p.time += delta * rate
 	p.fade = minf(p.fade + delta / FADE_TIME, 1.0)
@@ -376,6 +405,27 @@ func _animate(slot: int, c: Array, anim: EnemyAnim, size: float, delta: float) -
 	if p.fade < 1.0:
 		return Color(p.from, f.y if f.z > 0.5 else f.x, p.fade, 0.0)
 	return Color(f.x, f.y, f.z, 0.0)
+
+
+## The movement state of an enemy now (see _animate).
+func _moving_state(p: Pose, c: Array, anim: EnemyAnim, size: float, flies: bool) -> String:
+	var speed: float = c[11]
+	var walking := p.clip == anim.move or p.clip == anim.clip("run")
+	var moving := speed > (STOP_SPEED if walking else WALK_SPEED)
+	if flies:
+		var climb: float = ((c[2] as Vector3).y - (c[5] as Vector3).y) / maxf(float(c[8]), 0.001)
+		# A model with nothing for climbing or sinking but idle keeps flying along with its walk.
+		if climb > FLY_CLIMB_FROM and not (moving and anim.clip("fly_up") == anim.idle):
+			return "fly_up"
+		if climb < -FLY_CLIMB_FROM and not (moving and anim.clip("fly_down") == anim.idle):
+			return "fly_down"
+		return "walk" if moving else "hover"
+	if not moving:
+		return "idle"
+	# A model with a run of its own runs when it goes much faster than its walk was made for.
+	if anim.move.speed > 0.0 and anim.has_own("run") and speed > anim.move.speed * size * RUN_FROM:
+		return "run"
+	return "walk"
 
 
 func _play(p: Pose, clip: EnemyAnim.Clip, time: float) -> void:
