@@ -57,8 +57,8 @@ func _check_typos() -> void:
 	_check("each problem is reported once", Mods.check().size(), 7)
 
 	# Replacing base content is allowed: the log notes it, it is not a problem.
-	api.item({"id": "knee_pads", "rarity": "green"})
-	_check("a mod replaces an item by its id", (Content.items["knee_pads"] as ItemDef).mod_id, "test_mod")
+	api.item({"id": "leg_servos", "rarity": "green"})
+	_check("a mod replaces an item by its id", (Content.items["leg_servos"] as ItemDef).mod_id, "test_mod")
 	_check("... and that is not a problem", Mods.check().size(), 7)
 
 

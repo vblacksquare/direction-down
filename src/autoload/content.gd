@@ -124,6 +124,25 @@ func items_of_rarity(rarity: String) -> Array:
 	return out
 
 
+## Items every character gets from the game (ItemDef.innate): item id -> 1.
+func innate_items() -> Dictionary:
+	var out: Dictionary = {}
+	for def: ItemDef in items.values():
+		if def.innate:
+			out[def.id] = 1
+	return out
+
+
+## Only the items the player is shown (ItemDef.hidden ones left out), in the same order.
+func visible_items(owned: Dictionary) -> Dictionary:
+	var out: Dictionary = {}
+	for item_id: String in owned:
+		var def: ItemDef = items.get(item_id)
+		if def and not def.hidden:
+			out[item_id] = owned[item_id]
+	return out
+
+
 func rarity_color(rarity: String) -> Color:
 	var def: RarityDef = rarities.get(rarity)
 	return def.color if def else Color.WHITE

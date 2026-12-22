@@ -20,6 +20,11 @@ var ability := ""
 var enemy_allowed := true
 ## Whether chests may give it. Off for a character's own weapons (CharacterDef.items).
 var chest_allowed := true
+## Not shown to the player as an item: not on the HUD's item strip, in the character sheet or as a pickup.
+## For what the game gives by itself, like the movement skills. Off by default in chests and on enemies.
+var hidden := false
+## Every character starts every run with one copy, whatever its own starting items (CharacterDef.items).
+var innate := false
 var mod_id := ""
 
 
@@ -38,8 +43,10 @@ func _init(d: Dictionary = {}, p_mod_id: String = "") -> void:
 			values[name] = [float(v[0]), float(v[1]) if v.size() > 1 else 0.0, str(v[2]) if v.size() > 2 else ""]
 		else:
 			values[name] = [float(v), 0.0, ""]
-	enemy_allowed = bool(d.get("enemy_allowed", true))
-	chest_allowed = bool(d.get("chest_allowed", true))
+	hidden = bool(d.get("hidden", false))
+	innate = bool(d.get("innate", false))
+	enemy_allowed = bool(d.get("enemy_allowed", not hidden))
+	chest_allowed = bool(d.get("chest_allowed", not hidden))
 	ability = str(d.get("ability", ""))
 	mod_id = p_mod_id
 
