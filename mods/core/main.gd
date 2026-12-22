@@ -37,6 +37,7 @@ const ARC_RANGE := 10.0
 
 ## Where the first planet's pieces live, relative to this mod.
 const LEVEL_DIR := "level/planet1"
+const BossContent := preload("boss.gd")
 
 
 func _mod_init() -> void:
@@ -49,6 +50,7 @@ func _mod_init() -> void:
 	_register_characters()
 	_register_projectiles()
 	_register_enemies()
+	BossContent.new(api).register()
 	_register_level()
 	# Character passive: knife kills restore a bit of mana.
 	api.on("enemy.killed", _on_enemy_killed)

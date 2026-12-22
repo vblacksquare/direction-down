@@ -2,7 +2,7 @@ class_name Minimap
 extends Control
 ## The round map under the run time, after the minimap mods of Risk of Rain 2: a torn blot of ink without
 ## terrain, only marks on it. The local player is a white dot in the middle and the way he looks
-## is up. Other players, closed chests, the cannon target and enemies are marked. A few enemies are dots; where
+## is up. Other players, closed chests, the boss point, the boss and enemies are marked. A few enemies are dots; where
 ## they crowd together the dots melt into one glowing zone (EnemyField). Players and the target are kept at
 ## the edge when they are further away than the map reaches.
 
@@ -238,7 +238,11 @@ func _draw_icons() -> void:
 		if at.length() < SIDE * 0.5 - 10.0:
 			_draw_chest(at)
 	if world.level.target_rect.has_area():
-		_draw_target(at_edge(to_map(world.level.target_rect.get_center(), _center, _yaw), 9.0))
+		_draw_target(at_edge(to_map(world.level.target_rect.get_center(), _center, _yaw), 9.0),
+			Level.TARGET_COLOR if world.boss_view == null or world.boss_view.state.stage == "idle" else Palette.DANGER)
+	if world.boss_view and world.boss_view.boss_position() != null:
+		var boss: Vector3 = world.boss_view.boss_position()
+		_draw_boss(at_edge(to_map(Vector2(boss.x, boss.z), _center, _yaw), 9.0))
 	for p: Player in world.players.values():
 		if p != world.local_player:
 			var at := at_edge(to_map(Vector2(p.position.x, p.position.z), _center, _yaw), 7.0)
@@ -265,10 +269,15 @@ func _draw_chest(at: Vector2) -> void:
 		_icons.draw_rect(Rect2(at + part.position, part.size), Ink.BONE)
 
 
-func _draw_target(at: Vector2) -> void:
+func _draw_boss(at: Vector2) -> void:
+	_icons.draw_circle(at, 7.5, MARK_EDGE, true, -1.0, true)
+	_icons.draw_circle(at, 6.0, Palette.DANGER, true, -1.0, true)
+
+
+func _draw_target(at: Vector2, color: Color) -> void:
 	_icons.draw_arc(at, 5.0, 0.0, TAU, 20, Color(0, 0, 0, 0.6), 4.0, true)
-	_icons.draw_arc(at, 5.0, 0.0, TAU, 20, Level.TARGET_COLOR, 2.0, true)
-	_icons.draw_circle(at, 1.5, Level.TARGET_COLOR)
+	_icons.draw_arc(at, 5.0, 0.0, TAU, 20, color, 2.0, true)
+	_icons.draw_circle(at, 1.5, color)
 
 
 ## A soft white dot, tinted when drawn: all dots go out in one batch.

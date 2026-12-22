@@ -38,6 +38,7 @@ func step(dt: float) -> void:
 	if n_players == 0:
 		return
 	var ctx := {"world": world, "rate": (1.5 + world.difficulty * 1.5) * (1.0 + 0.5 * (n_players - 1))}
+	ctx.rate = float(ctx.rate) * world.boss_fight.director_scale()
 	Hooks.emit("director.rate", ctx)
 	credits += dt * float(ctx.rate)
 	if bench_enemies > 0:
@@ -74,7 +75,7 @@ func _pick() -> EnemyDef:
 	var total := 0.0
 	var options: Array[EnemyDef] = []
 	for def: EnemyDef in Content.enemies.values():
-		if def.min_difficulty <= world.difficulty and def.weight > 0.0:
+		if def.min_difficulty <= world.difficulty and def.weight > 0.0 and def.boss.is_empty():
 			options.append(def)
 			total += def.weight
 	if options.is_empty():

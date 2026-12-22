@@ -20,6 +20,7 @@ var _timer_label: Label
 var _difficulty_label: Label
 var _difficulty_bar: HudWidgets.DifficultyBar
 var _minimap: Minimap
+var _boss_bar: BossBar
 var _team_box: VBoxContainer
 ## peer id -> {box, name, bar}
 var _team: Dictionary = {}
@@ -200,6 +201,11 @@ func _ready() -> void:
 	pick_text.add_child(_pickup_text)
 	_pickup.visible = false
 
+	# Top centre: the boss's health.
+	_boss_bar = BossBar.new()
+	_pin(_boss_bar, Control.PRESET_CENTER_TOP, Vector2(0, 12), Control.GROW_DIRECTION_BOTH)
+	root.add_child(_boss_bar)
+
 	# Top centre: other messages.
 	_toasts = VBoxContainer.new()
 	_toasts.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -254,6 +260,8 @@ func _process(delta: float) -> void:
 		if c.has("node"):
 			Fx.update_chest_cost(c.node, World.chest_cost(c.tier, world.difficulty))
 	_update_team()
+	if world.boss_view:
+		_boss_bar.update(world.boss_view.state)
 	var p := world.local_player
 	if p == null:
 		return
@@ -279,6 +287,10 @@ func _process(delta: float) -> void:
 	_hint.visible = not chest.is_empty() and p.alive and not world.run_over
 	if _hint.visible:
 		_hint_label.text = (tr("HUD_OPEN_CHEST") % World.chest_cost(chest.tier, world.difficulty)).to_upper()
+	var boss_prompt := world.boss_view.prompt(p) if world.boss_view else ""
+	if boss_prompt != "":
+		_hint.visible = true
+		_hint_label.text = boss_prompt.to_upper()
 	if world.paused:
 		if world.resume_in > 0.0:
 			_center.text = tr("HUD_RESUMING") % [ceili(world.resume_in), world.pause_by]
