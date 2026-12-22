@@ -229,6 +229,18 @@ func action(d: Dictionary) -> ActionDef:
 	return def
 
 
+## A command of the console (CommandDef): "id", "args", "side", "run". Its description is COMMAND_<ID>. One of the server
+## can come from a `server` mod too; the players then only miss its completion.
+func command(d: Dictionary) -> CommandDef:
+	var def := CommandDef.new(d, mod.id)
+	_check_fields("command", def, d)
+	if def.side not in ["server", "client"] or not def.run.is_valid():
+		Mods.report("%s: command %s: %s" % [mod.id, def.id, "no run" if def.side in ["server", "client"] else "side is server or client"])
+		return def
+	Content.register_command(def)
+	return def
+
+
 ## Something on the map that can be used once (MapObjectDef). The model is relative to the mod's folder.
 func map_object(d: Dictionary) -> MapObjectDef:
 	var def := MapObjectDef.new(d, mod.id)

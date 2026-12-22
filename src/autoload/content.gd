@@ -21,6 +21,7 @@ var planets: Dictionary = {}   # id -> PlanetDef
 ## Planet id -> what only it is dressed with: "textures", "scatter", "vista", as below (PlanetDef.dress).
 var planet_dress: Dictionary = {}
 var modes: Dictionary = {}     # id -> GameModeDef
+var commands: Dictionary = {}  # id -> CommandDef, the mods' console commands
 var actions: Dictionary = {}   # id -> ActionDef, keys of mods
 ## Ids of the actions that travel in the input frame, sorted (ActionDef.bit).
 var shared_actions: Array[String] = []
@@ -179,6 +180,11 @@ func register_action(def: ActionDef) -> void:
 		shared_actions.sort()
 
 
+func register_command(def: CommandDef) -> void:
+	_note_replaced("command", commands.get(def.id), def)
+	commands[def.id] = def
+
+
 func register_motor_field(field: String, value: Variant) -> void:
 	motor_state[field] = value
 	motor_fields = motor_state.keys()
@@ -277,6 +283,7 @@ func clear() -> void:
 	elites.clear()
 	music.clear()
 	actions.clear()
+	commands.clear()
 	modes.clear()
 	planets.clear()
 	planet_dress.clear()

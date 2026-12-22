@@ -46,6 +46,11 @@ var hp := 100.0
 var mana := 50.0
 var gold := 0.0
 var alive := true
+## Server: nothing hurts it (the console's "god").
+var god := false
+## Above 0 it flies through everything at this speed, m/s, and these stats hold whatever its items say (Cheats).
+var fly_speed := 0.0
+var stat_overrides: Dictionary = {}
 ## Not alive because it joined a run under way (Spectators): there is no body.
 var waiting := false
 ## While dead: how far a teammate has come with reviving it, 0 to 1 (Revival).
@@ -177,6 +182,7 @@ func setup(p_world: World, p_peer_id: int, p_name: String, p_local: bool, with_v
 func recompute_stats() -> void:
 	var old_max := float(stats.get("max_health", 0.0))
 	stats = StatBlock.compute({}, items)
+	stats.merge(stat_overrides, true)
 	if old_max > 0.0:
 		hp = clampf(hp + stats["max_health"] - old_max, 1.0, stats["max_health"])
 	mana = minf(mana, stats["max_mana"])
@@ -568,7 +574,7 @@ func _reconcile(s: Array) -> void:
 	_take_abilities(s[6])
 	if alive:
 		for f in history:
-			_predict(f, NetConst.PHYS_DT)
+			_predict(f, NetConst.PHYS_DT * MatchClock.speed())
 		var off := predicted.distance_to(position)
 		if off > 0.05 and acked > 0 and not teleported:
 			corrections += 1
@@ -1081,6 +1087,26 @@ func _build_visual() -> void:
 		label.modulate = Palette.PLAYER_NEON.lightened(0.4)
 		label.position.y = TAG_HEIGHT
 		visual.add_child(label)
+
+
+## It becomes another character while it is in the match: on a client its model changes.
+func change_character(id: String) -> void:
+	if id == character:
+		return
+	character = id
+	if visual == null:
+		return
+	remove_child(visual)
+	visual.queue_free()
+	_skeleton = null
+	accessories = null
+	_dash_trail = null
+	animator = null
+	_tag = null
+	_blow = {}
+	_ghost_shown = -1.0
+	_lying = false
+	_build_visual()
 
 
 ## Primitive stand-in for when the player model is missing.

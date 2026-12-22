@@ -24,6 +24,7 @@ static func apply() -> void:
 	_key("stat_sheet", KEY_TAB)
 	_key("drop_item", KEY_G)
 	_key("pause", KEY_P)
+	_key("console", KEY_QUOTELEFT)
 	_key("toggle_mouse", KEY_ESCAPE)
 	for action in rebindable():
 		if Settings.bindings.has(action):

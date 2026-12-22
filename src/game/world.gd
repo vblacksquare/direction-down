@@ -72,6 +72,10 @@ var run_time := 0.0
 var difficulty := 1.0
 ## Server: the highest difficulty of this run before the mods' say: it never falls, whoever leaves.
 var _difficulty_floor := 1.0
+## Server: the difficulty stays at this, above 0 (the console's "difficulty").
+var fixed_difficulty := 0.0
+## Server: enemies only stand there (the console's "freeze").
+var enemies_frozen := false
 var run_over := false
 ## Server: what players did this run, and who wants the next one.
 var stats: RunStats
@@ -88,6 +92,8 @@ var run_summary: Dictionary = {}
 var _record_wait := RECORD_EVERY
 ## Client: the latest of them, credited at the run's end or on leaving.
 var run_record: Dictionary = {}
+## Server: a player has entered the match and every client knows it.
+signal entered
 ## Client: the player chose to leave on the end screen.
 signal leave_requested
 ## The whole match is frozen: run timer, players, enemies, director. Stays true during the countdown.
@@ -339,7 +345,8 @@ func _server_tick(delta: float) -> void:
 			t = Perf.begin()
 			enemies.step(dt)
 			boss_fight.step(dt)
-			enemy_attacks.step(dt)
+			if not enemies_frozen:
+				enemy_attacks.step(dt)
 			barrier_pulse.step(dt)
 			Perf.end("enemies", t)
 			t = Perf.begin()
@@ -412,6 +419,8 @@ func _end_run_if_nobody_alive() -> void:
 ## Grows with time; more players in the run make it grow faster, dead ones too, so that a death does not make
 ## the run easier. Mods may change it ("difficulty.compute"), the only way for it to fall during a run.
 func _compute_difficulty() -> float:
+	if fixed_difficulty > 0.0:
+		return fixed_difficulty
 	var n := maxi(run_player_count(), 1)
 	_difficulty_floor = maxf(_difficulty_floor, 1.0 + run_time / 60.0 * 0.15 * (1.0 + 0.3 * (n - 1)))
 	var ctx := {"world": self, "time": run_time, "players": n, "value": _difficulty_floor}
@@ -639,7 +648,7 @@ func ref_invulnerable(r: Dictionary) -> bool:
 	if r.kind != "player":
 		return false
 	var p: Player = players.get(r.id)
-	return p != null and float(p.motor["invuln_time"]) > 0.0
+	return p != null and (p.god or float(p.motor["invuln_time"]) > 0.0)
 
 
 ## Armor added (or removed) by status effects.
@@ -1122,6 +1131,7 @@ func _c_ready(character: String, n: int) -> void:
 		if _reachable(rp):
 			_s_spawn_player.rpc_id(rp, np.peer_id, np.player_name, np.items, np.position, np.yaw, np.pitch,
 				np.character)
+	entered.emit()
 	print("[server] %s entered the world (%d players)" % [pname, players.size()])
 	# Test switch (--test-items=id:count,id): starting items.
 	for entry in Net.arg("test-items", "").split(",", false):

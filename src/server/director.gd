@@ -16,6 +16,8 @@ const ELITE_CHANCE_MAX := 0.3
 var world: World
 var credits := 0.0
 var max_enemies := 300
+## False: it buys nothing (the console's "director").
+var enabled := true
 ## Test switch (--test-enemy-item=<id>): every enemy spawns with this item.
 var forced_item := ""
 ## Benchmark switch (--bench-enemies=N): keep exactly N enemies alive, ignoring credits.
@@ -49,7 +51,7 @@ func _init(p_world: World) -> void:
 
 func step(dt: float) -> void:
 	var n_players := world.alive_player_count()
-	if n_players == 0 or not GameModeDef.now().director:
+	if n_players == 0 or not enabled or not GameModeDef.now().director:
 		return
 	var ctx := {"world": world, "rate": (1.5 + world.difficulty * 1.5) * (1.0 + 0.5 * (n_players - 1))}
 	ctx.rate = float(ctx.rate) * world.boss_fight.director_scale() * world.load_control.spawn_scale
