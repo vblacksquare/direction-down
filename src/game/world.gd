@@ -2286,7 +2286,7 @@ func _client_event(e: Array) -> void:
 			if alarm_view:
 				alarm_view.raise(e[1], e[2])
 		"bosshp":
-			boss_view.set_health(e[1], e[2])
+			boss_view.set_health(e[1], e[2], e[3] if e.size() > 3 else 0)
 		"bosssfx":
 			Sfx.play_at(e[1], e[2])
 		"dmg":

@@ -28,7 +28,7 @@ var _threat := Threat.new()
 var _journey_label: JourneyLabel
 var _options_label: OptionsLabel
 var _minimap: Minimap
-var _boss_bar: BossBar
+var _boss_bar: BossBars
 var _evacuation_bar: EvacuationBar
 var _elite_tag: EliteTag
 ## Under all of the HUD.
@@ -285,7 +285,7 @@ func _ready() -> void:
 	_pickup.visible = false
 
 	# Top centre: the boss's health.
-	_boss_bar = BossBar.new()
+	_boss_bar = BossBars.new()
 	_pin(_boss_bar, Control.PRESET_CENTER_TOP, Vector2(0, 12), Control.GROW_DIRECTION_BOTH)
 	root.add_child(_boss_bar)
 	# In its place once the boss is dead: the way off the planet.
@@ -557,7 +557,7 @@ func _update(delta: float) -> void:
 	enemy_bars.update(world, delta)
 	_elite_tag.update(world, enemy_bars)
 	if world.boss_view:
-		_boss_bar.update(world.boss_view.state, world.enemy_view)
+		_update_boss_bars()
 	var p := world.local_player
 	if p == null:
 		return
@@ -655,18 +655,44 @@ func _emit_update(p: Player) -> void:
 	var effects: Array = []
 	for e: int in p.effects:
 		effects.append({"id": Effects.defs()[e].id, "time": float(p.effects[e][0]), "stacks": int(p.effects[e][1])})
+	var bosses: Array = []
 	var boss := {}
-	if world.boss_view and world.boss_view.state.stage == "fight":
-		var state := world.boss_view.state
-		boss = {"def_id": state.def_id, "hp": state.hp, "max_hp": state.max_hp, "phase": state.phase, "phases": state.phases}
+	var nearest := INF
+	for fight: Dictionary in world.boss_view.all_states() if world.boss_view else []:
+		if fight.stage != "fight":
+			continue
+		var entry := {"fight": int(fight.get("id", 0)), "def_id": fight.def_id, "hp": fight.hp, "max_hp": fight.max_hp,
+			"phase": fight.phase, "phases": fight.phases, "group": fight.get("group", ""), "mini": fight.get("mini", false),
+			"name_key": fight.get("name_key", "")}
+		bosses.append(entry)
+		# The main fight's, else the nearest boss's; a mini-boss is not "the boss".
+		var at: Variant = world.boss_view.spot(fight)
+		var away := -1.0 if entry.fight == 0 else (p.position.distance_to(at) if at != null else 1.0e9)
+		if not entry.mini and away < nearest:
+			nearest = away
+			boss = entry
 	var money := {}
 	for id: String in Content.currencies:
 		money[id] = world.currencies.of(p, id)
 	Hooks.emit("hud.update", {"world": world, "player": p, "vitals": {"hp": p.hp, "max_hp": p.stats["max_health"],
 		"barrier": p.barrier[0] + p.barrier[1] + p.barrier[2], "mana": p.mana, "max_mana": p.stats["max_mana"],
 		"gold": p.gold, "currencies": money, "alive": p.alive}, "abilities": abilities, "items": p.items,
-		"effects": effects, "boss": boss, "hint": _hint_label.text if _hint.visible else "", "center": _center.text,
+		"effects": effects, "boss": boss, "bosses": bosses, "hint": _hint_label.text if _hint.visible else "", "center": _center.text,
 		"run_time": world.run_time, "difficulty": world.difficulty, "threat": _threat_id()})
+
+
+func _update_boss_bars() -> void:
+	var viewer := world.view_player()
+	# As wide as there is room for between the corners, and under the way off the planet when both are told.
+	if not (_parts["boss_bar"] as HudPart).moved():
+		var side := _root.size.x - _minimap.position.x
+		_boss_bar.set_width(clampf(_root.size.x - 2.0 * side - 24.0, 260.0, BossBar.WIDTH))
+		_drop_to(_boss_bar, 12.0 + (_evacuation_bar.size.y + 4.0 if _evacuation_bar.visible else 0.0))
+	_boss_bar.update(world.boss_view, viewer.position if viewer else Vector3.ZERO, world.enemy_view)
+	# The messages make way for as many bars as there are.
+	if not (_parts["toasts"] as HudPart).moved():
+		var below := _boss_bar.offset_top + _boss_bar.size.y * _boss_bar.scale.y + 4.0
+		_drop_to(_toasts, maxf(96.0, below if _boss_bar.visible else 96.0))
 
 
 func _threat_id() -> String:

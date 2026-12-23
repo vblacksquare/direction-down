@@ -91,9 +91,10 @@ func build(from: Vector3, regroup: bool, sides: Array[Plane] = []) -> Array:
 		for slot: int in bodies.keys():
 			if not view.is_ally(slot):
 				bodies.erase(slot)
-	# The boss has its bar at the top of the screen.
-	if world.boss_view and world.boss_view.state.stage == "fight":
-		bodies.erase(world.boss_view.state.slot)
+	# A boss has its bar at the top of the screen.
+	if world.boss_view:
+		for slot: int in world.boss_view.bar_slots():
+			bodies.erase(slot)
 	crowds.refresh(bodies, view.lives)
 	if regroup:
 		var alone := {}

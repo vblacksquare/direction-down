@@ -165,10 +165,10 @@ func level_changed(level: Level) -> void:
 			_load_animation(type)
 
 
-## Whether an enemy may come on a level of `planet`: anything but a boss that waits on another planet. A planet that
-## names no boss has those no planet names.
+## Whether an enemy may come on a level of `planet`: anything but a boss that waits on another planet (a mini-boss comes
+## like the rest). A planet that names no boss has those no planet names.
 static func comes_to(def: EnemyDef, planet: PlanetDef) -> bool:
-	if def.boss.is_empty():
+	if def.bought():
 		return true
 	if planet and not planet.bosses.is_empty():
 		return def.id in planet.bosses
@@ -185,6 +185,13 @@ func waiting_for(planet: PlanetDef) -> Array[EnemyAnim]:
 		if comes_to(_defs[type], planet):
 			out.append(_unloaded[type])
 	return out
+
+
+## Loads at once the animation of an enemy the level did not expect: a boss called from another planet.
+func need(def_id: String) -> void:
+	for type: int in _unloaded.keys():
+		if _defs[type].id == def_id:
+			_load_animation(type)
 
 
 func _load_animation(type: int) -> void:
@@ -1140,11 +1147,18 @@ func arrive(def_id: String, anim_name: String, at: Vector3, yaw: float, windup: 
 			casts.figures.append(figure)
 
 
-## The arriving figure is the enemy in `slot`.
-func land(slot: int) -> void:
+## The arriving figure nearest to `at` (null: every one) is the enemy in `slot`.
+func land(slot: int, at: Variant = null) -> void:
+	var nearest: EnemyCasts.Figure
 	for figure in casts.figures:
 		if not figure.corpse:
-			figure.slot = slot
+			if at == null:
+				figure.slot = slot
+			elif figure.slot < 0 and (nearest == null
+					or figure.at.distance_squared_to(at) < nearest.at.distance_squared_to(at)):
+				nearest = figure
+	if nearest:
+		nearest.slot = slot
 
 
 ## A moment worth a reaction (a boss's new phase): plays the clip of `state` when the enemy next stands, if

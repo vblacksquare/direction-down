@@ -271,9 +271,9 @@ func _draw_icons() -> void:
 	if world.level.target_rect.has_area() and BossFight.has_point():
 		_draw_target(at_edge(to_map(world.level.target_rect.get_center(), _center, _yaw), 9.0),
 			_target_color())
-	if world.boss_view and world.boss_view.boss_position() != null:
-		var boss: Vector3 = world.boss_view.boss_position()
-		_draw_boss(at_edge(to_map(Vector2(boss.x, boss.z), _center, _yaw), 9.0))
+	if world.boss_view:
+		for boss: Vector3 in world.boss_view.boss_positions():
+			_draw_boss(at_edge(to_map(Vector2(boss.x, boss.z), _center, _yaw), 9.0))
 	PingView.draw_on_minimap(_icons, world, _center, _yaw)
 	var view := world.view_player()
 	for p: Player in world.players.values():
