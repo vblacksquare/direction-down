@@ -6,6 +6,7 @@ extends "res://tools/tests/perf/sim.gd"
 ##   --first=500 --step=500   the pack sizes
 ##   --warmup=20 --ticks=24   ticks run before and while measuring at each size
 ##   --picture=PATH           a top-down PNG of the last state
+##   --load=3                 as an overloaded server runs it: the LoadControl level (0..3)
 
 const Pack := preload("res://tools/tests/perf/pack.gd")
 ## An enemy this near a player (metres, flat) is in the fight.
@@ -19,6 +20,9 @@ func _move_players() -> void:
 func _run() -> void:
 	_setup_match(0)
 	Pack.begin(self)
+	var level: Dictionary = LoadControl.LEVELS[clampi(arg("load", 0), 0, LoadControl.LEVELS.size() - 1)]
+	_world.enemies.far = float(level.far)
+	_world.enemies.lod_every = int(level.lod_every)
 	var projectile := _player_projectile()
 	var last := arg("enemies", 10000)
 	var step := arg("step", 500)
