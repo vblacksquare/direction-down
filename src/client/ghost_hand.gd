@@ -205,6 +205,23 @@ func set_shown(shown: float) -> void:
 		_look.set_shader_parameter("fade", clampf(shown, 0.0, 1.0))
 
 
+## Looks like the parts of the hero's body, without the blaze of the hand that flies off with the polearm, and with the
+## sky centred on the palm. For a hand on its own, together with turn_sky().
+func calm() -> void:
+	if _look:
+		_look.set_shader_parameter("surge", 0.0)
+		_look.set_shader_parameter("anchor", (_made.shaft as Transform3D).origin)
+
+
+## Turns the space inside it to whoever looks from `eye` (global), as it lies in the hero seen from behind.
+func turn_sky(eye: Vector3) -> void:
+	var way := eye - global_position
+	if _look == null or Vector2(way.x, way.z).is_zero_approx():
+		return
+	var upright := Basis(Vector3.UP, atan2(way.x, way.z)).inverse()
+	_look.set_shader_parameter("sky_turn", upright * global_basis.orthonormalized())
+
+
 ## How solid it is, 0 to 1: what is behind it shows through the less.
 func set_presence(presence: float) -> void:
 	if _look:

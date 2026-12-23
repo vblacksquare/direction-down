@@ -227,6 +227,16 @@ func _check_look() -> void:
 	# The renderer adds the glow of a decal without its alpha: past the rim it has to be black.
 	var glow := (grasp._mark.texture_emission as GradientTexture2D).gradient
 	_check("the ring glows round, not square", [glow.sample(1.0).v, glow.sample(0.93).v > 0.5], [0.0, true])
+	_check("no blaze over the space inside it", hand._look.get_shader_parameter("surge"), 0.0)
+	# From wherever one looks, the galaxy lies as in the hero seen from behind: the way to the eye is +Z of the sky.
+	var level := true
+	for k in 8:
+		var to_eye := Vector3(0.0, 0.0, 20.0).rotated(Vector3.UP, k * TAU / 8.0)
+		hand.turn_sky(hand.global_position + to_eye)
+		var turned: Basis = hand._look.get_shader_parameter("sky_turn")
+		var seen := turned * (hand.global_basis.orthonormalized().inverse() * to_eye.normalized())
+		level = level and seen.is_equal_approx(Vector3.BACK)
+	_check("the space inside it is turned to the viewer", level, true)
 	_check("it starts in the sky", _fist(hand).y - _at.y > 25.0, true)
 	for k in 30:
 		grasp._process(1.0 / 60.0)

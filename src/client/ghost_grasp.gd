@@ -20,9 +20,10 @@ const SKY := 34.0
 const SIZE := 44.0
 const SPREAD := -0.35
 const SQUEEZE := 0.7
-## Seen through while it holds somebody: they have to be aimed at.
-const SOLID := 0.9
-const THIN := 0.4
+## As solid as the hero's own ghostly parts with full mana; a little less while it holds somebody: they have to be
+## aimed at.
+const SOLID := 1.0
+const THIN := 0.75
 const COLOR := Color(0.3, 0.88, 1.0)
 ## Up to this far away the blow jars the view, metres.
 const FELT := 35.0
@@ -106,6 +107,7 @@ func _build() -> void:
 	_tips = maxf(GhostHand.reach() * SIZE, HEIGHT)
 	_hand = GhostHand.new()
 	add_child(_hand)
+	_hand.calm()
 	_mark = Decal.new()
 	_mark.texture_albedo = _ring_texture()
 	_mark.texture_emission = _glow_texture()
@@ -177,6 +179,9 @@ func _process(delta: float) -> void:
 	height += 3.0 * smoothstep(0.0, GONE, gone)
 	var tremble := Vector3(sin(_time * 61.0), sin(_time * 47.0), sin(_time * 53.0)) * 0.035 * pull
 	_hand.hang(global_position + Vector3.UP * height + tremble, _turn, SIZE)
+	var camera := get_viewport().get_camera_3d()
+	if camera:
+		_hand.turn_sky(camera.global_position)
 	_hand.set_curl(curl)
 	_hand.set_presence(lerpf(SOLID, THIN, closed))
 	_hand.set_shown(minf(1.0, _time / 0.12) * (1.0 - smoothstep(0.1, GONE, gone)))
