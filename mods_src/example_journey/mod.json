@@ -3,7 +3,7 @@
 	"name": "Example: Journey",
 	"version": "1.0.0",
 	"author": "Direction Down",
-	"api": "1.2",
+	"api": "1.11",
 	"side": "both",
 	"entry": "main.gd",
 	"languages": ["ru"]

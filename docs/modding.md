@@ -266,7 +266,7 @@ func _on_damage_after(ctx: Dictionary) -> void:
 
 ## Items that act
 
-An item that does something names what it reacts to in `triggers` (since API 1.8). The game listens to its own hooks once and calls
+An item that does something names what it reacts to in `triggers` (since API 1.11). The game listens to its own hooks once and calls
 the triggers of the items a body carries, players and enemies alike, so a card is a table of numbers and one function.
 `mods/core/harvest_pack.gd` and `mods/core/brink_pack.gd` are thirty examples.
 
@@ -465,7 +465,7 @@ For an enemy of the game: `Content.enemies["spider"].death = "none"`, also from 
 ### Factions, shields, auras and alarms
 
 The natives' army of the game is made of these; it is all in `mods/core/army.gd`, a good file to copy from
-(since API 1.8).
+(since API 1.11).
 
 **A shield.** `guard` on an enemy makes it cover itself and those behind it: a direct hit of a player coming from its
 front loses `reduction` of its damage. The shield turns with the enemy, so turn it slowly in a `behavior` and players
@@ -510,7 +510,7 @@ and `alarm.raised`. Hooks `enemy.guard` and `enemy.aura` see each blocked hit an
 
 A camp stands on a level from its start: guards that stay round it, a core that calls more of them while the camp is
 fighting, and a locked cache that opens once all are dead. The game's nests and outposts are in `mods/core/camps.gd`
-(since API 1.8).
+(since API 1.11).
 
 ```gdscript
 api.enemy({"id": "totem", "health": 400.0, "speed": 0.0, "weight": 0.0,  # weight 0: the director never buys it
@@ -1396,7 +1396,7 @@ loaded) or register its id again with every field. `object.use` changes a single
 
 ### Trade
 
-Core's terminal and exchanger (`mods/core/trade.gd`, since API 1.8) are map objects that offer choices. The
+Core's terminal and exchanger (`mods/core/trade.gd`, since API 1.11) are map objects that offer choices. The
 terminal sells three cards, each once: what is bought is the buyer's and everybody sees it is gone. The exchanger
 takes a copy of a card that may be passed on and gives a random other card of the same rarity.
 
@@ -1794,7 +1794,7 @@ climb on, `layout.models` (`{"path", "transform"}`) what is only seen, `layout.w
 generator that ignores the seed. It may also call `LevelGenerator.generate` and change the result. One that returns
 something incomplete is reported, and the game's generator steps in.
 
-**Tides** (since API 1.8, as are `shape` and the ground's colours). A planet with a `tide` has a sea that stands out, is announced, rises, stays and falls, round and round.
+**Tides** (since API 1.11, as are `shape` and the ground's colours). A planet with a `tide` has a sea that stands out, is announced, rises, stays and falls, round and round.
 Whoever has its feet in it, heroes and enemies alike, is slower. It follows from the level's seed and the time of the
 run, so everybody has the same sea and nothing is sent; chests and other objects are never put where it reaches.
 
@@ -1842,7 +1842,7 @@ A mode with a `planet` of its own begins its journey there. `level.choose` may s
 
 ## Difficulty and run modifiers
 
-The host picks a difficulty in the lobby and may switch on any number of modifiers (since API 1.9). A dedicated server
+The host picks a difficulty in the lobby and may switch on any number of modifiers (since API 1.11). A dedicated server
 takes them from `server.cfg` or the command line:
 
 ```json
@@ -2054,6 +2054,7 @@ mods.
 | `profile.page` | `screen, box, profile` (a copy): the statistics page; add your own Controls to `box` |
 | `pad.rumble` | `kind` (`hurt`, `blow`, `quake`, `warning`, `roar`, or a mod's own), `weak, strong, seconds, cancel`: the gamepad is about to shake |
 | `pad.aim_assist` | `player, target` (position), `scale` (of the turning), `pull` (yaw and pitch of this frame), `strength, cancel`: the help in aiming is about to turn the camera |
+| `hint.show` | `world, id, text, cancel`: a hint for a newcomer is about to show; change its `text` or cancel it |
 | `sheet.tip` | `player, tip`: the character sheet (Tab) or the HUD (Alt) tells about what the cursor is on. Change `tip`: `title`, `color`, `level`, `icon` (a texture), `badge` (a text in the level's place), `kind` (the line under the title), `time` (`[seconds left, of how many]`), `about` (BBCode), `stats` (lines of numbers), `effects` (what it puts on enemies: `{title, color, icon, text}` each), `upgrades` (lines), `cost` (mana), `cooldown` (seconds), `lore`, `foot` |
 | `items.page` | `screen, item` (its ItemDef), `known` (false: not found yet, don't give it away), `box`: the item browser shows an item; add your own Controls to `box` |
 | `enemy.bars` | `world, bars`: every frame, before the health bars over enemies are drawn. Change, add or remove entries of `bars`: `key` (tells one bar from the others), `slots` (one enemy, or a crowd), `count, name, color, share` (0..1), `text` (on the bar), `effects` ([effect index, number] each), `position` (above the head), `wide` |
@@ -2320,7 +2321,7 @@ api.command({
 
 ## The intro
 
-Before a player's first run the menu plays a short opening over its stage (mods replace it since API 1.10): a few lines, about 15 seconds, skipped by any
+Before a player's first run the menu plays a short opening over its stage (mods replace it since API 1.11): a few lines, about 15 seconds, skipped by any
 key or button. It plays on that computer only, before anything is connected. The menu's "intro" button shows it again,
 the setting `intro` turns the automatic showing off, `--intro` forces it. A client or both-side mod replaces it:
 
