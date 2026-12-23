@@ -990,12 +990,26 @@ def treant():
     return m
 
 
+def keeper():
+    """The Keeper of the Drowned Harbour, the second planet's boss: see tools/blender/keeper.py."""
+    tools = os.path.dirname(os.path.abspath(__file__))
+    if tools not in sys.path:
+        sys.path.append(tools)
+    import keeper as boss
+
+    MATERIALS.update(boss.MATERIALS)
+    m = Model("keeper")
+    boss.build(m)
+    return m
+
+
 MODELS = {
     "player": player,
     "wisp": wisp,
     "spider": spider,
     "golem": golem,
     "treant": treant,
+    "keeper": keeper,
 }
 
 # ---------------------------------------------------------------- export
