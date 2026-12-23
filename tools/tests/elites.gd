@@ -57,8 +57,10 @@ func _check_content() -> void:
 		"spell_lifesteal", BarrierPulse.STAT]
 	var useless: Array = []
 	for item: ItemDef in Content.items.values():
+		# Of the things an item can do by itself, these are called for enemies too (ItemTriggers).
 		if item.enemy_allowed and item.enemy_attacks.is_empty() \
-				and not item.stats.keys().any(func(s: String) -> bool: return s in reads):
+				and not item.stats.keys().any(func(s: String) -> bool: return s in reads) \
+				and not item.triggers.keys().any(func(s: String) -> bool: return s in ["hit", "damage_bonus", "tick"]):
 			useless.append(item.id)
 	_check("no item enemies can get is useless to them", useless, [])
 

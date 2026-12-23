@@ -28,7 +28,8 @@ const LET_GO := 0.35
 var kind := ""
 var damage := 10.0
 var damage_type := "physical"
-## Combat.deal's proc: above 0 it crits. Weapons that hit many times a second have less.
+## Combat.deal's proc: above 0 it crits, and the chances of on-hit items are this many times theirs. Weapons that hit
+## many times a second have less than 1, slow and heavy ones more.
 var proc := 1.0
 ## Metres, for what hits at once (shotgun, beam).
 var reach := 30.0

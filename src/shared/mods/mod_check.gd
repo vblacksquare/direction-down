@@ -30,6 +30,9 @@ static func run(subscriptions: Array) -> Array[String]:
 				out.append(_unknown(def.mod_id, what, "stat", stat, Content.stats.keys()))
 		if def.ability != "" and not Content.abilities.has(def.ability):
 			out.append(_unknown(def.mod_id, what, "ability", def.ability, Content.abilities.keys()))
+		for trigger: Variant in def.triggers:
+			if str(trigger) not in ItemDef.TRIGGERS:
+				out.append(_unknown(def.mod_id, what, "trigger", str(trigger), ItemDef.TRIGGERS))
 	for def: CharacterDef in Content.characters.values():
 		for item_id: String in def.items:
 			if not Content.items.has(item_id):

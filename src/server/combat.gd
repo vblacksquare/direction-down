@@ -62,7 +62,8 @@ static func deal(world: World, attacker: Dictionary, target: Dictionary, amount:
 	var attacker_peer: int = attacker.id if attacker.kind == "player" else 0
 	# Damage over time ticks on many bodies at once: only a few of its numbers are sent.
 	var dot: bool = ctx.tags.get("dot", false)
-	if not dot or world.take_dot_number():
+	# "quiet": no damage number for this one (items in a horde show only a few).
+	if not ctx.tags.get("quiet", false) and (not dot or world.take_dot_number()):
 		world.push_event(["dmg", world.ref_pos(target), ctx.amount, ctx.crits, attacker_peer,
 			target.id if target.kind == "enemy" else -1, "dot" if dot else ctx.type,
 			target.id if target.kind == "player" else 0])

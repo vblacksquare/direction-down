@@ -70,6 +70,7 @@ var enemy_attacks: EnemyAttacks
 var enemy_roles: EnemyRoles
 var camps: Camps
 var barrier_pulse: BarrierPulse
+var item_triggers: ItemTriggers
 ## Client: the boss point, the telegraphs and what the HUD shows of the fight.
 var boss_view: BossView
 var alarm_view: AlarmView
@@ -246,6 +247,7 @@ func setup_server(p_seed: int) -> void:
 	_restart_timeout = float(Net.arg("restart-timeout", str(RestartVote.DEFAULT_TIMEOUT)))
 	_test_end_run = float(Net.arg("test-end-run", "0").get_slice(":", 0))
 	stats = RunStats.new(self)
+	item_triggers = ItemTriggers.new(self)
 	Effects.build_table()
 	enemy_attacks = EnemyAttacks.new(self)
 	enemy_roles = EnemyRoles.new(self)

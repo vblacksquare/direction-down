@@ -59,7 +59,8 @@ func _init(p_world: World) -> void:
 
 ## Returns the projectile's network id, or -1 if the type is unknown, the cap is reached or a hook cancelled it.
 ## `data` is the projectile's own notes for hooks: a "projectile.launch" handler that fires more shots marks them there.
-## The game reads two of them: `pierce`, bodies it goes through, and `tags`, more tags for Combat.deal ("source").
+## The game reads three of them: `pierce`, bodies it goes through, `tags`, more tags for Combat.deal ("source"), and
+## `proc` (1 by default), Combat.deal's: how surely its hits set off items.
 func spawn(def_id: String, shooter: Dictionary, from: Vector3, velocity: Vector3, p_damage: float,
 		p_data: Dictionary = {}) -> int:
 	var t: int = type_of.get(def_id, -1)
@@ -324,7 +325,7 @@ func _impact(i: int, def: ProjectileDef, from: Vector3, hit: Dictionary) -> Dict
 	var tags := {"projectile": def.id}
 	tags.merge(data[i].get("tags", {}))
 	for v in victims:
-		var res := Combat.deal(world, shooter, v, float(ctx.damage), def.damage_type, 1.0, tags)
+		var res := Combat.deal(world, shooter, v, float(ctx.damage), def.damage_type, float(data[i].get("proc", 1.0)), tags)
 		if def.effect != "" and not res.is_empty() and not res.evaded and not res.killed:
 			Effects.apply(world, shooter, v, def.effect, def.effect_duration, 1.0, def.effect_stacks)
 	return ctx

@@ -190,7 +190,8 @@ func _roll_items() -> Dictionary:
 	return out
 
 
-## First the rarity, by weight among those in the pool, then any item of it. Null if none weighs anything.
+## First the rarity, by weight among those in the pool, then a pack by its chance among those with such a card, then
+## any card of it. Null if nothing weighs anything.
 func _roll_item(pool: Array) -> ItemDef:
 	var by_rarity: Dictionary = {}
 	var total := 0.0
@@ -209,4 +210,21 @@ func _roll_item(pool: Array) -> ItemDef:
 		roll -= (Content.rarities[id] as RarityDef).weight
 		if roll <= 0.0:
 			break
-	return null if chosen.is_empty() else chosen[world.rng.randi() % chosen.size()]
+	if chosen.is_empty():
+		return null
+	var packs := Content.pack_weights()
+	var of_pack := {}
+	var pack_total := 0.0
+	for def: ItemDef in chosen:
+		if not of_pack.has(def.pack):
+			of_pack[def.pack] = []
+			pack_total += float(packs.get(def.pack, 0.0))
+		of_pack[def.pack].append(def)
+	var pack_roll := world.rng.randf() * pack_total
+	var inside: Array = chosen
+	for id: String in of_pack:
+		inside = of_pack[id]
+		pack_roll -= float(packs.get(id, 0.0))
+		if pack_roll <= 0.0:
+			break
+	return inside[world.rng.randi() % inside.size()]

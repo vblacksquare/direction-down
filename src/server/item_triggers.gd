@@ -1,0 +1,435 @@
+class_name ItemTriggers
+extends RefCounted
+## Server: what items with behaviour do. An item names what it reacts to in `ItemDef.triggers`; this class listens to
+## the game's hooks once and calls those of the items a body carries, players and enemies alike. Triggers (the keys):
+##
+## - "damage_bonus" func(t) -> float: more damage for this hit of the owner's, as a share (0.2 = +20%). The shares of
+##   all items add up. The extra damage is credited to the item on the end screen.
+## - "hit" func(t): an attack of the owner's (Combat proc above 0) has hurt somebody.
+## - "kill" func(t): the owner (a player) has killed an enemy. Runs on the next tick, never inside the blow.
+## - "ability" func(t): the owner (a player) has used an ability.
+## - "land" func(t): the owner (a player) has come down after at least AIR_LAND seconds off the ground.
+## - "tick" func(t): every TICK seconds while the owner lives.
+## - "dying" func(t) -> bool: the owner (a player) is about to die; true keeps them alive (t.hp is what they keep).
+##
+## `t` is a Trigger. Endless loops are ruled out here, not in the items: whatever an item deals has proc 0, so it sets
+## off no "hit", and damage that began with a kill carries how many kills led to it (`chain`); each of them weakens it
+## (CHAIN_FALLOFF), and past MAX_CHAIN the damaging calls (deal, area) do nothing.
+##
+## Hook "item.trigger" (`world, owner, item, trigger, stacks, cancel`) lets a mod see or stop any of them.
+
+const TICK := 0.25
+## Kills handled a tick: a horde dying at once is worked through over the next ticks.
+const KILLS_PER_TICK := 12
+const MAX_KILLS_QUEUED := 256
+## Effects drawn and damage numbers shown a tick for items: the rest still happens, unseen.
+const MAX_VISUALS := 8
+const MAX_NUMBERS := 6
+## How many kills may set each other off, and what is left of an item's strength after each of them: a horde goes
+## up in one go and the fire dies on the way.
+const MAX_CHAIN := 3
+const CHAIN_FALLOFF := 0.6
+## Seconds off the ground before landing counts, and how long sliding and flying still count after they end: a throw
+## made in the air lands on its target a moment later.
+const AIR_LAND := 0.4
+const GRACE := 0.6
+## A body is in the air after this long off the ground, so that a step down a slope is not a flight.
+const AIR_AFTER := 0.15
+## Faster than walking by this factor counts as moving fast.
+const FAST := 1.3
+
+
+## What one trigger call is about. Fields that a trigger does not fill in keep their zeros.
+class Trigger:
+	var world: World
+	var triggers: ItemTriggers
+	## Body reference of the carrier, its copies of the item, and the item.
+	var owner: Dictionary
+	var stacks := 1
+	var item: ItemDef
+	## "hit", "damage_bonus": the body hit, the damage and type, crits, and how strongly chances count (the weapon's
+	## proc, weaker along a chain of lightning).
+	var target: Dictionary = {"kind": "none", "id": 0}
+	var amount := 0.0
+	var type := "physical"
+	var crits := 0
+	var coef := 1.0
+	var killed := false
+	## "kill": where the enemy died, its full health, the stacks of the effects on it (id -> stacks), its elite id.
+	var position := Vector3.ZERO
+	var victim_health := 0.0
+	var victim_effects: Dictionary = {}
+	var elite := ""
+	## How many kills led here (see MAX_CHAIN), and whether this call is about a kill.
+	var chain := 0
+	var after_kill := false
+	## "ability": the ability's id.
+	var ability := ""
+	## "land": seconds that were spent in the air.
+	var air_time := 0.0
+	## "dying": the health left if the trigger saves its owner.
+	var hp := 1.0
+
+	## A behaviour number of the item for these copies (ItemDef.value).
+	func value(name: String) -> float:
+		return item.value(name, stacks)
+
+	## How many times a chance comes true: above 100% it is certain once and tried for more. Luck helps.
+	func times(chance: float) -> int:
+		var whole := floorf(chance)
+		return int(whole) + (1 if Combat.roll(world, owner, chance - whole) else 0)
+
+	func is_player() -> bool:
+		return owner.kind == "player"
+
+	## What the item's damage and effects are multiplied by: enemies' items hit players far softer than a player's hit
+	## enemies (rule "item_proc_enemy_share"), and what a chain of kills set off is weaker (CHAIN_FALLOFF).
+	func strength() -> float:
+		return (1.0 if owner.kind == "player" else Dials.of("item_proc_enemy_share")) * pow(CHAIN_FALLOFF, chain)
+
+	func health_share() -> float:
+		return health_share_of(owner)
+
+	## The share of its health a body has left, 0 for one that is gone.
+	func health_share_of(body: Dictionary) -> float:
+		if not world.ref_alive(body):
+			return 0.0
+		var hp_now: float = world.players[body.id].hp if body.kind == "player" else world.enemies.hp[body.id]
+		return clampf(hp_now / maxf(world.ref_max_health(body), 1.0), 0.0, 1.0)
+
+	func sliding() -> bool:
+		return is_player() and triggers.recent(owner.id, "slid")
+
+	func airborne() -> bool:
+		return is_player() and triggers.recent(owner.id, "flew")
+
+	func moving_fast() -> bool:
+		return is_player() and triggers.recent(owner.id, "fast")
+
+	## Damage of the item's own: it crits and sets off nothing, and counts for the item on the end screen.
+	func deal(body: Dictionary, p_amount: float, dtype: String = "magical") -> Dictionary:
+		if chain >= MAX_CHAIN:
+			return {}
+		var tags := {"source": item.id, "chain_depth": chain + 1}
+		if not triggers.take_number():
+			tags["quiet"] = true
+		return Combat.deal(world, owner, body, p_amount * strength(), dtype, 0.0, tags)
+
+	## A share of the hit that set this off, as damage of the item's own: what made the hit stronger (the damage
+	## bonus, the items' shares) is in it already and does not count a second time.
+	func deal_share(body: Dictionary, share: float) -> Dictionary:
+		if chain >= MAX_CHAIN:
+			return {}
+		var bonus := 1.0 + float(world.ref_stats(owner).get("damage_pct", 0.0)) / 100.0
+		var dial := Dials.of("player_damage" if owner.kind == "player" else "enemy_damage")
+		var tags := {"source": item.id, "chain_depth": chain + 1, "no_bonus": true}
+		if not triggers.take_number():
+			tags["quiet"] = true
+		return Combat.deal(world, owner, body, amount * share / maxf(bonus * dial, 0.001) * strength(), type, 0.0, tags)
+
+	## The bodies the owner fights within `radius` of a point, nearest or not, at most `most`.
+	func foes(at: Vector3, radius: float, most: int = 12, skip: Array = []) -> Array[Dictionary]:
+		var out: Array[Dictionary] = []
+		if is_player():
+			var e := world.enemies
+			var r2 := radius * radius
+			for i in e.size:
+				if e.alive[i] == 1 and e.hp[i] > 0.0 and e.pos[i].distance_squared_to(at) <= r2:
+					var body := {"kind": "enemy", "id": i}
+					if body not in skip:
+						out.append(body)
+						if out.size() >= most:
+							break
+		else:
+			for p: Player in world.players.values():
+				var body := {"kind": "player", "id": p.peer_id}
+				if p.alive and p.position.distance_to(at) <= radius and body not in skip and out.size() < most:
+					out.append(body)
+		return out
+
+	## Damages everybody round a point; returns them.
+	func area(at: Vector3, radius: float, p_amount: float, dtype: String = "magical", most: int = 12,
+			skip: Array = []) -> Array[Dictionary]:
+		if chain >= MAX_CHAIN:
+			return []
+		var out := foes(at, radius, most, skip)
+		for body in out:
+			deal(body, p_amount, dtype)
+		return out
+
+	## A status effect of this item on a body. power: damage over time is this many times the effect's own. What a kill
+	## puts on others counts as a link of the chain: if it kills them, that kill is one deeper.
+	func apply(body: Dictionary, effect: String, power: float = 1.0, p_stacks: int = 1, duration: float = -1.0) -> bool:
+		if after_kill and chain >= MAX_CHAIN:
+			return false
+		var done := Effects.apply(world, owner, body, effect, duration, power * strength(), p_stacks, item.id)
+		if done and after_kill:
+			triggers.mark(body, chain + 1)
+		return done
+
+	## Keeps a buff on the owner at `p_stacks` stacks for `duration` more seconds.
+	func buff(effect: String, p_stacks: int, duration: float) -> void:
+		var have := Effects.stacks(world, owner, effect)
+		if have >= p_stacks:
+			Effects.prolong(world, owner, effect, duration)
+		else:
+			Effects.apply(world, owner, owner, effect, duration, 1.0, p_stacks - have, item.id)
+
+	## A barrier on the owner that items do not pile up past `cap`.
+	func barrier(p_amount: float, duration: float, cap: float) -> void:
+		var room := cap - Barriers.amount(world, owner, "any")
+		if minf(p_amount, room) > 0.0:
+			Barriers.add(world, owner, minf(p_amount, room), "any", duration)
+
+	func heal(p_amount: float) -> void:
+		if world.ref_alive(owner):
+			world.ref_heal(owner, p_amount)
+
+	## Draws an effect of the game on every client (Fx.play: thinned in a busy fight), a few a tick.
+	func show(vfx: String, at: Vector3, args: Dictionary = {}) -> void:
+		if triggers.take_visual():
+			world.push_event(["vfx", vfx, at, args])
+
+	## Lightning from a point to other bodies.
+	func arcs(from: Vector3, bodies: Array[Dictionary]) -> void:
+		if not bodies.is_empty() and triggers.take_visual():
+			world.push_event(["arcs", from, bodies.map(func(b: Dictionary) -> Vector3: return world.ref_pos(b))])
+
+
+var world: World
+## [chain, encoded owner, t fields] of the kills not handled yet.
+var _kills: Array[Array] = []
+## Peer id -> {"slid"/"flew"/"fast": run time it last was so, "air": seconds off the ground}.
+var _moves: Dictionary = {}
+## [peer id, item id] -> run time from which the item may act again, for items with a cooldown.
+var _ready_at: Dictionary = {}
+## Peer id and item id -> a number an item keeps between calls (a kill count).
+var _memory: Dictionary = {}
+## Enemy slot -> [generation, chain] of the enemies a kill has put something on: their own deaths go on the chain.
+var _marked: Dictionary = {}
+var _tick_left := 0.0
+var _visuals := 0
+var _numbers := 0
+
+
+func _init(p_world: World) -> void:
+	world = p_world
+	# Before other mods' handlers of the same hooks: they see the damage with the items' share in it.
+	Hooks.on("damage.before", _on_damage_before, -100)
+	Hooks.on("damage.after", _on_damage_after)
+	Hooks.on("enemy.killed", _on_kill)
+	Hooks.on("ability.used", _on_ability)
+	Hooks.on("player.dying", _on_dying)
+	Hooks.on("run.tick", _on_tick)
+	Hooks.on("run.started", _forget)
+	Hooks.on("level.changed", _forget)
+
+
+func clear() -> void:
+	_kills.clear()
+	_moves.clear()
+	_ready_at.clear()
+	_memory.clear()
+	_marked.clear()
+
+
+func mark(body: Dictionary, chain: int) -> void:
+	if body.kind == "enemy":
+		_marked[body.id] = [world.enemies.gen[body.id], chain]
+
+
+func _forget(ctx: Dictionary) -> void:
+	if ctx.world == world:
+		clear()
+
+
+func take_visual() -> bool:
+	_visuals += 1
+	return _visuals <= MAX_VISUALS
+
+
+func take_number() -> bool:
+	_numbers += 1
+	return _numbers <= MAX_NUMBERS
+
+
+func recent(peer: int, what: String) -> bool:
+	return world.run_time - float((_moves.get(peer, {}) as Dictionary).get(what, -INF)) <= GRACE
+
+
+## Whether `seconds` have passed since this last said yes for the owner and item: a cooldown.
+func ready(t: Trigger, seconds: float) -> bool:
+	var key := [world.encode_ref(t.owner), t.item.id]
+	if world.run_time < float(_ready_at.get(key, 0.0)):
+		return false
+	_ready_at[key] = world.run_time + seconds
+	return true
+
+
+## Counts up a number the item keeps for its owner; returns it.
+func count(t: Trigger, by: int = 1) -> int:
+	var key := [world.encode_ref(t.owner), t.item.id]
+	_memory[key] = int(_memory.get(key, 0)) + by
+	return _memory[key]
+
+
+func _items_of(owner: Dictionary) -> Dictionary:
+	if owner.get("kind") == "player":
+		var p: Player = world.players.get(owner.id)
+		return p.items if p else {}
+	if owner.get("kind") == "enemy" and owner.id < world.enemies.size:
+		return world.enemies.items[owner.id]
+	return {}
+
+
+## Calls `fn(t)` for every item of the owner with the trigger. `fill` fills in the rest of t.
+func _each(owner: Dictionary, trigger: String, fill: Callable, fn: Callable = Callable()) -> void:
+	var items := _items_of(owner)
+	if items.is_empty():
+		return
+	for item_id: String in items:
+		var def: ItemDef = Content.items.get(item_id)
+		if def == null or not def.triggers.has(trigger) or int(items[item_id]) <= 0:
+			continue
+		var t := Trigger.new()
+		t.world = world
+		t.triggers = self
+		t.owner = owner
+		t.item = def
+		t.stacks = int(items[item_id])
+		if fill.is_valid():
+			fill.call(t)
+		if Hooks.has_handlers("item.trigger") and Hooks.emit("item.trigger", {"world": world, "owner": owner,
+				"item": item_id, "trigger": trigger, "stacks": t.stacks, "cancel": false}).cancel:
+			continue
+		var handler: Callable = def.triggers[trigger]
+		if fn.is_valid():
+			fn.call(handler, t)
+		else:
+			handler.call(t)
+
+
+func _fill_hit(t: Trigger, ctx: Dictionary) -> void:
+	t.target = ctx.target
+	t.amount = float(ctx.amount)
+	t.type = str(ctx.type)
+	t.crits = int(ctx.crits)
+	t.coef = float(ctx.proc) * float(ctx.tags.get("effect_power", 1.0))
+	t.chain = int(ctx.tags.get("chain_depth", 0))
+
+
+func _on_damage_before(ctx: Dictionary) -> void:
+	if ctx.world != world or ctx.attacker.kind == "none" or ctx.attacker == ctx.target \
+			or ctx.tags.get("no_bonus", false):
+		return
+	var shares := {}
+	_each(ctx.attacker, "damage_bonus", _fill_hit.bind(ctx), func(handler: Callable, t: Trigger) -> void:
+		var share := float(handler.call(t))
+		if share > 0.0:
+			shares[t.item.id] = share)
+	if shares.is_empty():
+		return
+	var total := 1.0
+	for share: float in shares.values():
+		total += share
+	ctx.amount *= total
+	var credit: Dictionary = ctx.get("credit", {})
+	for item_id: String in shares:
+		credit[item_id] = float(credit.get(item_id, 0.0)) + float(shares[item_id]) / total
+	ctx["credit"] = credit
+
+
+func _on_damage_after(ctx: Dictionary) -> void:
+	if ctx.world != world or float(ctx.proc) <= 0.0 or ctx.evaded or float(ctx.amount) <= 0.0 \
+			or ctx.attacker.kind == "none" or ctx.attacker == ctx.target:
+		return
+	_each(ctx.attacker, "hit", func(t: Trigger) -> void:
+		_fill_hit(t, ctx)
+		t.killed = ctx.killed)
+
+
+## Remembers the kill: the enemy is gone by the time it is handled.
+func _on_kill(ctx: Dictionary) -> void:
+	if ctx.world != world or ctx.attacker.kind != "player" or _kills.size() >= MAX_KILLS_QUEUED:
+		return
+	var items := _items_of(ctx.attacker)
+	if not items.keys().any(func(id: String) -> bool:
+			return Content.items.has(id) and (Content.items[id] as ItemDef).triggers.has("kill")):
+		return
+	var slot: int = ctx.enemy
+	var chain := int((ctx.tags as Dictionary).get("chain_depth", 0))
+	var link: Array = _marked.get(slot, [])
+	if not link.is_empty() and link[0] == world.enemies.gen[slot]:
+		chain = maxi(chain, link[1])
+		_marked.erase(slot)
+	var effects := {}
+	for def in Effects.defs():
+		var n := Effects.stacks(world, {"kind": "enemy", "id": slot}, def.id)
+		if n > 0:
+			effects[def.id] = n
+	_kills.append([chain, ctx.attacker.id, ctx.position,
+		world.enemies.max_hp[slot], effects, str(ctx.elite)])
+
+
+func _on_ability(ctx: Dictionary) -> void:
+	if ctx.world != world:
+		return
+	_each(ctx.caster, "ability", func(t: Trigger) -> void: t.ability = ctx.ability)
+
+
+func _on_dying(ctx: Dictionary) -> void:
+	if ctx.world != world or ctx.cancel:
+		return
+	_each(ctx.player, "dying", Callable(), func(handler: Callable, t: Trigger) -> void:
+		if not ctx.cancel and handler.call(t):
+			ctx.cancel = true
+			ctx.hp = t.hp)
+
+
+func _on_tick(ctx: Dictionary) -> void:
+	if ctx.world != world:
+		return
+	_visuals = 0
+	_numbers = 0
+	var delta: float = ctx.delta
+	for p: Player in world.players.values():
+		if p.alive:
+			_watch(p, delta)
+	_tick_left -= delta
+	if _tick_left <= 0.0:
+		_tick_left += TICK
+		for p: Player in world.players.values():
+			if p.alive:
+				_each({"kind": "player", "id": p.peer_id}, "tick", Callable())
+		var e := world.enemies
+		for i in e.size:
+			if e.alive[i] == 1 and not e.items[i].is_empty():
+				_each({"kind": "enemy", "id": i}, "tick", Callable())
+	for k in mini(_kills.size(), KILLS_PER_TICK):
+		var kill: Array = _kills.pop_front()
+		_each({"kind": "player", "id": kill[1]}, "kill", func(t: Trigger) -> void:
+			t.chain = kill[0]
+			t.after_kill = true
+			t.position = kill[2]
+			t.victim_health = kill[3]
+			t.victim_effects = kill[4]
+			t.elite = kill[5])
+
+
+## Keeps what the items ask about a player's movement, and tells of a landing.
+func _watch(p: Player, delta: float) -> void:
+	var m: Dictionary = _moves.get_or_add(p.peer_id, {})
+	var grounded: bool = p.motor.get("grounded", true)
+	if p.motor.get("slide_vel", Vector3.ZERO) != Vector3.ZERO:
+		m["slid"] = world.run_time
+	var air := 0.0 if grounded else float(m.get("air", 0.0)) + delta
+	if air >= AIR_AFTER:
+		m["flew"] = world.run_time
+	var walk := float(p.stats.get("move_speed", 5.0)) * (1.0 + float(p.stats.get("move_speed_pct", 0.0)) / 100.0) \
+		* Dials.of("player_speed")
+	if Vector2(p.velocity.x, p.velocity.z).length() > walk * FAST:
+		m["fast"] = world.run_time
+	var landed := float(m.get("air", 0.0))
+	m["air"] = air
+	if grounded and landed >= AIR_LAND:
+		_each({"kind": "player", "id": p.peer_id}, "land", func(t: Trigger) -> void: t.air_time = landed)

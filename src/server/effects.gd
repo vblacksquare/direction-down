@@ -65,6 +65,19 @@ static func apply(world: World, source: Dictionary, target: Dictionary, id: Stri
 	return true
 
 
+## Lets the stacks an effect already has on a body last at least `duration` more seconds.
+static func prolong(world: World, target: Dictionary, id: String, duration: float) -> void:
+	var e := index_of(id)
+	if e < 0 or stacks(world, target, id) == 0:
+		return
+	if target.kind == "player":
+		var p: Player = world.players[target.id]
+		p.add_effect(e, duration, 0, 0.0, p.effects[e][3])
+	else:
+		var k := int(target.id) * Effects.defs().size() + e
+		world.enemies.add_effect(target.id, e, duration, 0, 0.0, world.enemies.fx_source[k])
+
+
 static func stacks(world: World, body: Dictionary, id: String) -> int:
 	var e := index_of(id)
 	if e < 0 or not world.ref_alive(body):

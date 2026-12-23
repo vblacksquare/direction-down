@@ -53,7 +53,8 @@ func _check_pack() -> void:
 			_check("%s's %s is in the pack" % [id, item_id], Content.items[item_id].pack, "innate")
 	_check("the sprint says how fast", "50%" in Describe.item(Content.items.skill_sprint, 1), true)
 	_check("the strafe says how far", "5.4 м" in Describe.item(Content.items.skill_dash, 1), true)
-	_check("chests never draw the pack", [ItemBrowser.chance("innate"), ItemBrowser.chance("base")], [0.0, 100.0])
+	# The base pack against the harvest's 45 and the brink's 35.
+	_check("chests never draw the pack", [ItemBrowser.chance("innate"), snappedf(ItemBrowser.chance("base"), 0.1)], [0.0, 55.6])
 	_check("who has the bow", ItemBrowser.sources(Content.items.bow), PackedStringArray(["С начала забега есть у персонажей: Лучник."]))
 	_check("every rarity has a name", Content.rarities.keys().filter(
 		func(id: String) -> bool: return Content.rarity_name(id) == id), [])
@@ -86,7 +87,7 @@ func _check_browser() -> void:
 	Hooks.on("items.page", note)
 	var page := menu.open_items()
 	await _frames(2)
-	_check("a card for each pack", page._pack_cards.keys(), ["base", "innate"])
+	_check("a card for each pack", page._pack_cards.keys(), ["base", "innate", "harvest", "brink"])
 	_check("the first pack is open", [page._pack, page._item_cards.size()], ["base", 23])
 	_check("... on an item that is known", page._item, "armor_plate")
 	_check("mods hear of it", seen, [["armor_plate", true]])
@@ -124,11 +125,12 @@ func _check_mod_pack() -> void:
 	api.item({"id": "test_a_very_long_name_without_a_text", "pack": "test_pack", "rarity": "red"})
 	var page := ItemBrowser.new()
 	add_child(page)
-	_check("a mod's pack is there, an empty one is not", page._pack_cards.keys(), ["base", "innate", "test_pack"])
+	_check("a mod's pack is there, an empty one is not", page._pack_cards.keys(),
+		["base", "innate", "harvest", "brink", "test_pack"])
 	page.show_pack("test_pack")
 	await _frames(3)
 	_check("... and fits", _layout_faults(page), [])
-	_check("its chance", ItemBrowser.chance("test_pack"), 20.0)
+	_check("its chance", absf(ItemBrowser.chance("test_pack") - 12.2) < 0.05, true)
 	page.queue_free()
 
 

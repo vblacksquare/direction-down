@@ -155,6 +155,10 @@ func _on_damage(ctx: Dictionary) -> void:
 		source = _source_item(source)
 		if source != "":
 			rec.sources[source] = float(rec.sources.get(source, 0.0)) + dealt
+		# Items that made the hit stronger ("damage_bonus") get their share of it.
+		var credit: Dictionary = ctx.get("credit", {})
+		for item_id: String in credit:
+			rec.sources[item_id] = float(rec.sources.get(item_id, 0.0)) + dealt * float(credit[item_id])
 	else:
 		var p: Player = world.players.get(target.id)
 		var rec := _record(target.id)
