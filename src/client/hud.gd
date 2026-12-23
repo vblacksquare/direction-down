@@ -462,7 +462,7 @@ func _update_sheet(p: Player) -> void:
 	var spot := []
 	if sheet:
 		_sheet.update(p)
-		_sheet.set_run("%s   %s   %s" % [_gold_label.text, _timer_label.text, _difficulty_label.text])
+		_sheet.set_run(_gold_label.text, _timer_label.text, _difficulty_label.text)
 		_sheet.hover(at)
 	if pointing:
 		spot = _pointed(at)

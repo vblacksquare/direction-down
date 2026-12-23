@@ -22,6 +22,22 @@ static func stat_value(def: StatDef, v: float) -> String:
 	return amount(v, def.unit)
 
 
+## A stat's name for where there is little room (STAT_<ID>_SHORT), else its usual one.
+static func stat_short(def: StatDef) -> String:
+	var short_name := t(def.name_key + "_SHORT")
+	return short_name if short_name != def.name_key + "_SHORT" else label(def.name_key, def.id)
+
+
+## The first stat all copies of an item raise together, only the number: "+30%"; "" when it raises none.
+static func gain(def: ItemDef, stacks: int) -> String:
+	for stats: Dictionary in [def.stats, def.mana_stats]:
+		for stat_id: String in stats:
+			var stat: StatDef = Content.stats.get(stat_id)
+			if stat and not stat.flag:
+				return amount(float(stats[stat_id]) * stacks, stat.unit, true)
+	return ""
+
+
 ## Where a stat's value comes from, a line each: what it means, the base value, every item that changes it, what other
 ## rules add, the effects on the body now (`effects`: Player.effects), its limit.
 static func stat_sources(def: StatDef, stats: Dictionary, items: Dictionary, effects: Dictionary) -> PackedStringArray:
