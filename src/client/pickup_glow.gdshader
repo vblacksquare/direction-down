@@ -33,7 +33,11 @@ void fragment() {
 	float breath = 0.88 + 0.12 * sin(TIME * 1.7);
 	float a;
 	if (beam) {
-		a = pow(1.0 - p.x * p.x, 3.0) * pow(UV.y, 1.6) * smoothstep(1.0, 0.85, UV.y);
+		// Antialiasing reads UV a little outside the quad, too. Past its side edges 1 - x² is below zero, and pow() of
+		// that is NaN with Direct3D (Metal gives a number): a black dot, which the glow spreads into a white bar.
+		float side = clamp(1.0 - p.x * p.x, 0.0, 1.0);
+		float up = clamp(UV.y, 0.0, 1.0);
+		a = pow(side, 3.0) * pow(up, 1.6) * smoothstep(1.0, 0.85, up);
 	} else {
 		float d = max(1.0 - length(p), 0.0);
 		a = d * d;
@@ -46,7 +50,8 @@ void fragment() {
 	vec3 ndc = vec3(SCREEN_UV * 2.0 - 1.0, depth);
 #endif
 	vec4 behind = INV_PROJECTION_MATRIX * vec4(ndc, 1.0);
-	float soft = smoothstep(0.0, softness, VERTEX.z - behind.z / behind.w);
-	ALBEDO = color;
-	ALPHA = a * strength * breath * soft;
+	float soft = smoothstep(0.0, max(softness, 0.001), VERTEX.z - behind.z / behind.w);
+	// Added onto the picture and then blurred by the glow: never below zero, whatever a mod sets.
+	ALBEDO = max(color, vec3(0.0));
+	ALPHA = clamp(a * strength * breath * soft, 0.0, 1.0);
 }

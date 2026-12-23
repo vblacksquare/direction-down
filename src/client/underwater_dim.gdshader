@@ -16,7 +16,7 @@ float light_net(vec2 p, float t) {
 	p += 0.3 * vec2(sin(p.y * 2.9 - t * 1.1), sin(p.x * 2.6 + t * 1.3));
 	float a = 1.0 - abs(sin(p.x * 1.7 + t * 0.4));
 	float b = 1.0 - abs(sin(p.y * 1.9 - t * 0.5));
-	return pow(max(a, b), 7.0);
+	return pow(max(a, b), 7.0);  // pow-checked: a and b are 1 - |sin|, from 0 to 1
 }
 
 void fragment() {

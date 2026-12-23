@@ -35,7 +35,8 @@ void fragment() {
 	float rim = 1.0 - smoothstep(width * 0.6, width, from_edge);
 	float lit = max(0.13, rim);
 	if (UV.y > 0.0) {
-		lit = 0.55 * pow(1.0 - UV.y, 2.0);
+		// Antialiasing reads UV.y past the top of the curtain, too: pow() of a number below zero is NaN with Direct3D.
+		lit = 0.55 * pow(clamp(1.0 - UV.y, 0.0, 1.0), 2.0);
 	}
 	ALBEDO = color * mix(1.0, 2.2, rim);
 	ALPHA = lit * strength;
