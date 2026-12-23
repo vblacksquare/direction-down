@@ -1,0 +1,7 @@
+1 ridge
+2 dawn
+3 spear
+4 climb
+5 chest
+6 siege
+7 quit

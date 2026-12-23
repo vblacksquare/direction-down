@@ -1,0 +1,4 @@
+1 kora_legs
+2 climb
+3 chest
+4 quit
