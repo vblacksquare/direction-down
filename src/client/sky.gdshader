@@ -2,6 +2,8 @@ shader_type sky;
 // The sky of planet 1: pale, washed-out and overcast, a low cold sun behind the cloud, and a colossal world
 // hanging over the horizon (hazy, half lit). No TIME: the sky is static, so Godot renders it once (it also
 // lights the scene as ambient light) instead of every frame.
+// Debanding dithers the slow gradients, which otherwise step in bands on a dark sky.
+render_mode use_debanding;
 
 uniform vec3 zenith_color : source_color = vec3(0.26, 0.38, 0.55);
 uniform vec3 horizon_color : source_color = vec3(0.56, 0.63, 0.7);
@@ -17,28 +19,42 @@ uniform vec3 planet_land : source_color = vec3(0.5, 0.48, 0.4);
 uniform vec3 atmosphere_color : source_color = vec3(0.5, 0.65, 0.9);
 uniform float cloud_cover = 0.55;
 
-float hash(vec2 p) {
-	p = fract(p * vec2(123.34, 456.21));
-	p += dot(p, p + 45.32);
-	return fract(p.x * p.y);
+// The noise of the clouds and of the world in the sky. Its lattice is hashed in whole numbers, which every graphics card
+// works out alike: a hash of floats times large factors comes out differently on the two sides of a lattice line when a
+// driver's compiler reorders the sum, and the sky shows hard-edged squares.
+vec2 slope(ivec2 cell) {
+	uint n = (uint(cell.x) * 1597334673u) ^ (uint(cell.y) * 3812015801u);
+	n *= 1597334673u;
+	n ^= n >> 16u;
+	n *= 2246822519u;
+	n ^= n >> 13u;
+	return vec2(float(n & 65535u), float(n >> 16u)) / 32767.5 - 1.0;
 }
 
-float vnoise(vec2 p) {
-	vec2 i = floor(p);
-	vec2 f = fract(p);
-	f = f * f * (3.0 - 2.0 * f);
-	return mix(mix(hash(i), hash(i + vec2(1.0, 0.0)), f.x), mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), f.x), f.y);
+// Gradient noise round 0.5: unlike blocks of value noise, it does not show its lattice where a threshold cuts it.
+float gnoise(vec2 p) {
+	ivec2 i = ivec2(floor(p));
+	vec2 f = p - floor(p);
+	vec2 u = f * f * f * (f * (f * 6.0 - 15.0) + 10.0);
+	float a = dot(slope(i), f);
+	float b = dot(slope(i + ivec2(1, 0)), f - vec2(1.0, 0.0));
+	float c = dot(slope(i + ivec2(0, 1)), f - vec2(0.0, 1.0));
+	float d = dot(slope(i + ivec2(1, 1)), f - vec2(1.0, 1.0));
+	return 0.5 + 1.15 * mix(mix(a, b, u.x), mix(c, d, u.x), u.y);
 }
 
 float fbm(vec2 p) {
 	float s = 0.0;
 	float a = 0.5;
-	for (int k = 0; k < 5; k++) {
-		s += a * vnoise(p);
+	for (int k = 0; k < 4; k++) {
+		// Each octave is turned, so that no two lattices run along the same lines.
+		p = mat2(vec2(0.8, 0.6), vec2(-0.6, 0.8)) * p;
+		s += a * gnoise(p);
 		p = p * 2.03 + vec2(17.0, 9.0);
-		a *= 0.5;
+		a *= 0.42;
 	}
-	return s;
+	// Brought to the range the thresholds below are set by.
+	return clamp(s * 1.16, 0.0, 1.0);
 }
 
 void sky() {
@@ -65,7 +81,9 @@ void sky() {
 		vec3 n = right * q.x + up * q.y + pd * z;
 		float lit = clamp(dot(n, sd) * 1.1 + 0.08, 0.0, 1.0);
 		float bands = fbm(vec2(n.x * 2.2 + n.z * 1.3, n.y * 7.0));
-		float land = smoothstep(0.5, 0.62, fbm(n.xy * 3.1 + n.z * 2.0 + 5.0));
+		// The land's place on the disc, drawn closer together toward the limb as on a ball. (A flat cut through the
+		// normal, as n.xy + n.z, draws it out into stripes along one side.)
+		float land = smoothstep(0.5, 0.62, fbm(q * 2.2 / (0.45 + 0.55 * z) + 5.0));
 		vec3 surf = mix(planet_light, planet_land, land * 0.8);
 		surf = mix(surf, planet_light * 0.8, bands * 0.4);
 		vec3 pc = mix(planet_dark, surf, lit);
