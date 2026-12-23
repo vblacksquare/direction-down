@@ -105,7 +105,7 @@ static func register(api: ModApi) -> void:
 
 
 ## PlanetDef.shape: wears the flat ground down to tidal flats and channels and drops one side of the world into the
-## sea. Only ever lowers, and leaves alone the ground under and around whatever stands on it. Pure: the server and
+## sea. Leaves alone the ground under and around whatever stands on it, and lets nothing lie deeper than SEA_BED. Pure: the server and
 ## every client run it with the same result.
 static func shape(layout: LevelGenerator.Layout, pieces: Array[LevelPieceDef], _rules: Dictionary, run_seed: int) -> void:
 	var n := layout.samples()
@@ -145,10 +145,12 @@ static func shape(layout: LevelGenerator.Layout, pieces: Array[LevelPieceDef], _
 			var fi := float(i % COARSE) / COARSE
 			var a := cj * cn + ci
 			var w := lerpf(lerpf(weight[a], weight[a + 1], fi), lerpf(weight[a + cn], weight[a + cn + 1], fi), fj)
+			var k := j * n + i
+			# A crater in the flats would be too deep to wade when the sea is in.
+			layout.terrain[k] = maxf(layout.terrain[k], SEA_BED)
 			if w <= 0.0:
 				continue
 			var to := lerpf(lerpf(bed[a], bed[a + 1], fi), lerpf(bed[a + cn], bed[a + cn + 1], fi), fj)
-			var k := j * n + i
 			var h := layout.terrain[k]
 			if to < h:
 				layout.terrain[k] = lerpf(h, to, w)
