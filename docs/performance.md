@@ -62,10 +62,46 @@ starts to ease off at an average of 12 ms (`LoadControl`). Camps, auras, the tid
 ## A horde of thousands
 
 Measured on 23 December 2026 with `perf.sh horde`: spiders only, on the first planet, players running in a circle, a
-player's projectiles in the air. "Before" is dea90e4 with the profile added (c65cfd4). Other work ran on the machine;
+player's projectiles in the air. "Before" is the game without the horde work (4ccc648) with the profile added. Other work ran on the machine;
 before and after ran side by side and each figure is the best of three runs of the same tick.
 
-HORDE_TABLES
+A server tick, ms, before → after:
+
+| Spiders | 1 player | 2 players | 5 players | 10 players |
+|---:|---:|---:|---:|---:|
+| 100 | 0.7 → 0.7 | 0.8 → 0.9 | 1.1 → 1.1 | 1.4 → 1.4 |
+| 200 | 1.4 → 1.4 | 1.6 → 1.6 | 2.0 → 2.2 | 2.5 → 2.6 |
+| 300 | 2.1 → 2.1 | 2.4 → 2.3 | 2.9 → 2.9 | 3.3 → 3.5 |
+| 500 | 2.6 → 2.6 | 3.1 → 3.1 | 3.9 → 3.8 | 4.6 → 4.8 |
+| 1,000 | 5.6 → 4.5 | 6.5 → 5.4 | 7.9 → 7.1 | 9.4 → 9.3 |
+| 1,500 | 9.7 → 6.7 | 11.2 → 8.9 | 12.8 → 11.3 | 14.7 → 13.8 |
+| 2,000 | 14.2 → 7.7 | 17.2 → 11.5 | 18.5 → 14.0 | 20.8 → 17.6 |
+| 2,500 | 20.1 → 11.3 | 23.0 → 14.6 | 25.0 → 18.6 | 27.5 → 22.9 |
+| 3,000 | 27.6 → 14.8 | 29.8 → 17.1 | 30.8 → 22.4 | 34.1 → 27.2 |
+| 3,500 | 35.9 → 17.7 | 36.5 → 19.7 | 38.1 → 25.6 | 42.5 → 29.0 |
+| 4,000 | 43.7 → 19.7 | 45.5 → 25.6 | 47.3 → 27.9 | 50.5 → 33.3 |
+| 4,500 | 52.6 → 21.4 | 55.1 → 29.7 | 55.9 → 29.9 | 59.2 → 36.0 |
+| 5,000 | 61.6 → 23.1 | 65.2 → 30.3 | 62.5 → 33.2 | 65.5 → 38.5 |
+| 5,500 | 70.7 → 25.2 | 75.1 → 32.4 | 72.6 → 36.9 | 75.8 → 40.5 |
+| 6,000 | 79.8 → 27.6 | 83.9 → 36.0 | 83.6 → 40.0 | 84.7 → 44.9 |
+| 6,500 | 88.8 → 29.6 | 91.5 → 35.7 | 95.4 → 40.5 | 91.4 → 45.1 |
+| 7,000 | 97.6 → 32.3 | 99.1 → 34.0 | 104.5 → 43.0 | 106.5 → 51.5 |
+| 7,500 | 105.8 → 31.9 | 106.8 → 34.8 | 109.8 → 42.5 | 117.3 → 52.5 |
+| 8,000 | 114.0 → 35.7 | 115.8 → 38.5 | 119.1 → 43.0 | 124.5 → 49.0 |
+| 8,500 | 121.0 → 37.0 | 124.1 → 41.5 | 127.1 → 46.1 | 132.2 → 50.0 |
+| 9,000 | 128.1 → 39.5 | 132.8 → 43.4 | 136.8 → 47.5 | 139.7 → 53.1 |
+| 9,500 | 137.2 → 41.1 | 142.1 → 45.7 | 146.7 → 47.0 | 146.8 → 54.0 |
+| 10,000 | 148.7 → 39.9 | 151.0 → 46.6 | 152.7 → 50.3 | 153.2 → 55.7 |
+
+At 10,000, before → after (contact: spiders within reach of a player; heap: most in one square metre; sunk: how
+deep bodies near a player are in each other, as a share of their width):
+
+| Players | Step, ms | Snapshots, ms | KB/s to a client | Bites a second on a player | Contact | Heap | Sunk |
+|---:|---:|---:|---:|---:|---:|---:|---:|
+| 1 | 131.0 → 34.8 | 11.6 → 1.6 | 102.9 → 124.3 | 35.0 → 57.5 | 33 → 43 | 6 → 16 | 0.54 → 0.65 |
+| 2 | 134.5 → 39.6 | 13.3 → 2.5 | 106.8 → 128.0 | 26.2 → 39.4 | 60 → 74 | 6 → 11 | 0.44 → 0.58 |
+| 5 | 129.2 → 40.5 | 18.1 → 4.8 | 118.0 → 137.6 | 26.5 → 22.8 | 143 → 127 | 5 → 7 | 0.31 → 0.45 |
+| 10 | 123.1 → 42.6 | 25.7 → 8.7 | 125.8 → 147.5 | 11.4 → 12.0 | 136 → 139 | 5 → 6 | 0.18 → 0.29 |
 
 ### Where the time went before
 
@@ -116,9 +152,11 @@ CLIENT_TABLE
 
 ### What is given up, and what is not done
 
-- **A tick of 33 ms is not reached at 10,000** with several players: the match keeps real time up to 50 ms only if the
-  server's machine is as fast as this one. `LoadControl` halves the budgets by itself when the server is over its
-  budget, which makes it cheaper and coarser.
+- **A tick of 33 ms is not reached at 10,000**, and 50 ms only about: 5 players take 50 ms and 10 take 56. `LoadControl`
+  halves the budgets by itself when the server is over its budget, which makes it cheaper and coarser.
+- **From about 8,000 the crowd at a player is denser than a fully simulated one** of the same tactics, when the horde
+  has grown step by step: with one player at 10,000, 46 bites a second against 31, 46 spiders within reach against 32
+  and up to 19 bodies in a square metre against 6. Up to 6,000 the two are alike.
 - **Deep in the crowd it is rough**: beyond 15 m an enemy moves in steps of up to 0.2 s, does not climb over another
   and overlaps its neighbours more than before.
 - **The graphics card** was not measured (no window). Neither was a real network: the figures are bytes before
