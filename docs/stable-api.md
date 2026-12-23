@@ -20,6 +20,29 @@ another enemy after the first one's death: compare `gen` before using one you ke
 
 <!-- api:begin -->
 
+### SyncedState
+
+`api.synced(name)`, on server and clients.
+
+| Member | |
+| --- | --- |
+| `signal changed(key: String, value: Variant, player: int)` | A value changed (`null`: the key is gone), on the server and as it arrives on a client |
+| `func value(key: String, fallback: Variant = null, player: int = 0) -> Variant` | A copy of a value, `fallback` if there is none; `player` 0: the shared ones |
+| `func values(player: int = 0) -> Dictionary` | A copy of a whole table |
+| `func players() -> Array` | Peer ids with a table of their own |
+| `func set_value(key: String, v: Variant, player: int = 0) -> bool` | Server: sets a value; false if it may not be or is too much |
+| `func erase(key: String, player: int = 0) -> void` | Server: takes a key away |
+| `func clear(player: int = 0) -> void` | Server: takes a whole table away |
+
+### ModTimer
+
+What `api.after` returns.
+
+| Member | |
+| --- | --- |
+| `func cancel() -> void` | Stops it |
+| `func is_active() -> bool` | Whether it will still be called |
+
 ### World
 
 `ctx.world` of nearly every hook.
