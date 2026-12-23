@@ -101,6 +101,11 @@ func gather() -> Dictionary:
 		if players.size() < RunSave.MAX_PLAYERS and not players.has(pname):
 			players[pname] = player_entry(world.saved_players[pname])
 	var data := RunSave.plain_copy(info.get("data", {}))
+	# The records of those in the save: a long-lived server has seen more names than a file holds.
+	var stats := world.stats.state()
+	for pname: String in stats.keys():
+		if not players.has(pname):
+			stats.erase(pname)
 	return {"format": RunSave.FORMAT, "version": RunSave.VERSION, "run_id": world.stats.run_id,
 		"saved_at": int(Time.get_unix_time_from_system()), "mods": RunSave.mods_here(), "seed": world.run_seed,
 		"level": {"seed": int(info.seed), "stage": int(info.stage), "cleared": world.journey.cleared,
@@ -111,16 +116,18 @@ func gather() -> Dictionary:
 		"settings": {"friendly_fire": world.friendly_fire, "max_players": Net.player_limit if Net.player_limit > 0
 			else MatchSettings.MAX_PLAYERS, "max_enemies": world.director.max_enemies},
 		"alarms": world.director.alarms.raised.duplicate(), "players": players,
-		"stats": world.stats.state(), "mod_data": _mod_data()}
+		"stats": stats, "mod_data": _mod_data()}
 
 
 ## The part of Player.save_state that outlives the planet it was taken on.
 static func player_entry(state: Dictionary) -> Dictionary:
-	return {"character": state.character, "items": state.items.duplicate(), "gold": state.gold,
+	# A killing blow or a barrier that just ran out may have left a number below zero.
+	var above := func(v: float) -> float: return maxf(v, 0.0)
+	return {"character": state.character, "items": state.items.duplicate(), "gold": above.call(state.gold),
 		# A revival that waits for the next planet holds "all of it".
-		"hp": minf(state.hp, RunSave.FULL_HEALTH), "mana": minf(state.mana, RunSave.FULL_HEALTH), "alive": state.alive,
-		"waiting": state.waiting, "own_size": state.get("own_size", 1.0), "own_time": state.get("own_time", 1.0),
-		"barrier": state.barrier.duplicate(), "barrier_time": state.barrier_time.duplicate()}
+		"hp": clampf(state.hp, 0.0, RunSave.FULL_HEALTH), "mana": clampf(state.mana, 0.0, RunSave.FULL_HEALTH),
+		"alive": state.alive, "waiting": state.waiting, "own_size": state.get("own_size", 1.0),
+		"own_time": state.get("own_time", 1.0), "barrier": state.barrier.map(above), "barrier_time": state.barrier_time.map(above)}
 
 
 ## What the mods want kept, mod by mod: one that hands over something else than plain values loses its own only.
@@ -128,12 +135,14 @@ func _mod_data() -> Dictionary:
 	var ctx := {"world": world, "data": {}}
 	Hooks.emit("run.save", ctx)
 	var out := {}
+	# One allowance for all of them, as the reader of the file has.
+	var budget := [RunSave.MAX_VALUES]
 	for id: Variant in ctx.data:
-		var copy := RunSave.plain_copy(ctx.data[id])
+		var copy := RunSave.plain_copy(ctx.data[id], budget)
 		if copy.ok and (id is String or id is StringName):
 			out[str(id)] = copy.value
 		else:
-			Mods.report("%s: \"run.save\" takes plain values only; nothing of this mod is saved" % id)
+			Mods.report("%s: \"run.save\" takes plain values only, and not too many; nothing of this mod is saved" % id)
 	return out
 
 

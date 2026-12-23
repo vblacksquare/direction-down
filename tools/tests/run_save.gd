@@ -35,6 +35,7 @@ func _run() -> void:
 	RunSave.remove(_path)
 	await _check_saving_and_going_on()
 	_check_files()
+	_check_writing()
 	_check_server_switches()
 	await _check_menu()
 	for p: String in [_path, _path + ".old", _path + ".tmp"]:
@@ -252,6 +253,25 @@ func _check_files() -> void:
 	_check("a whole new file that was not renamed yet is found", RunSave.load_file(_path).error, "")
 	RunSave.remove(_path)
 	_check("removing takes both", RunSave.exists(_path), false)
+
+
+## A save the reader would refuse is never written over a good one, and what the game itself holds is made fit.
+func _check_writing() -> void:
+	var good := _sample()
+	RunSave.write(_path, good)
+	var bad := good.duplicate(true)
+	bad.players.Anna.gold = -1.0
+	_check("a save that would not read back is not written", [RunSave.write(_path, bad),
+		RunSave.load_file(_path).save.players.Anna.gold], [false, good.players.Anna.gold])
+	var state := {"character": "cyborg", "items": {}, "gold": 0.0, "hp": -40.0, "mana": INF, "alive": false,
+		"waiting": false, "barrier": [-0.0, 0.0, 2.0], "barrier_time": [-0.01, 0.0, 1.0]}
+	var entry := RunKeeper.player_entry(state)
+	_check("a killing blow's health and a spent barrier are written as zero", [entry.hp, entry.mana, entry.barrier_time],
+		[0.0, RunSave.FULL_HEALTH, [0.0, 0.0, 1.0]])
+	var budget := [10]
+	_check("the mods share one allowance", [RunSave.plain_copy([1, 2, 3, 4], budget).ok,
+		RunSave.plain_copy([1, 2, 3, 4, 5, 6], budget).ok, RunSave.plain_copy([1], budget).ok], [true, false, true])
+	RunSave.remove(_path)
 
 
 func _check_server_switches() -> void:

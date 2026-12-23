@@ -22,6 +22,8 @@ var _logs: Array[String] = []
 
 func _ready() -> void:
 	TranslationServer.set_locale("ru")
+	# A file of its own for the key bindings saved on the way.
+	Settings.load_file("user://run_save_net_test_%d.cfg" % OS.get_process_id())
 	InputSetup.apply()
 	Mods.load_all("client")
 	_main = Node.new()
@@ -48,7 +50,8 @@ func _run() -> void:
 		return _finish()
 	_check("the run is saved on the second planet, with all three", [save.level.stage, save.level.cleared,
 		save.players.size(), save.level.options.difficulty], [1, 1, BOTS + 1, "hard"])
-	await _until(func() -> bool: return _world.level_info().stage == 1 and not _world.objects.list.is_empty(), 10.0)
+	# Until then the client may still hold the objects of the first planet.
+	await _until(func() -> bool: return _world.level_info().stage == 1 and not _world.loading_level, 20.0)
 	var objects := _objects()
 	var level := _world.level_info()
 	await _end_match()
@@ -119,6 +122,7 @@ func _finish() -> void:
 		if OS.is_process_running(pid):
 			OS.kill(pid)
 	RunSave.remove(_path)
+	DirAccess.remove_absolute(Settings.path)
 	for log_path: String in _logs:
 		if _failed == 0:
 			DirAccess.remove_absolute(log_path)

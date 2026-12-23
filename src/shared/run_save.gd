@@ -126,12 +126,17 @@ static func _read(path: String) -> Variant:
 	return json.data
 
 
+## False if it could not be written. What the reader would refuse is never put over an older save.
 static func write(path: String, save: Dictionary) -> bool:
+	var text := JSON.stringify(save, "\t", false, true)
+	var read_back: Variant = JSON.parse_string(text)
+	if text.to_utf8_buffer().size() > MAX_BYTES or not read_back is Dictionary or check(read_back).error != "":
+		return false
 	var tmp := path + ".tmp"
 	var file := FileAccess.open(tmp, FileAccess.WRITE)
 	if file == null:
 		return false
-	file.store_string(JSON.stringify(save, "\t", false, true))
+	file.store_string(text)
 	file.flush()
 	var ok := file.get_error() == OK
 	file.close()
@@ -252,7 +257,7 @@ static func _record(r: Reader, from: Dictionary) -> Dictionary:
 	var sources := {}
 	var listed := r.table(from.get("sources"))
 	for id: Variant in listed:
-		sources[r.text(id)] = r.number(listed[id])
+		sources[r.text(id)] = r.number(listed[id], -1.0e12)
 	var dots := {}
 	var effects := r.table(from.get("dot_items"))
 	for id: Variant in effects:
@@ -311,10 +316,14 @@ static func _plain(r: Reader, v: Variant, depth: int, budget: Array) -> Variant:
 	return null
 
 
-## {"ok": false} if `v` is not plain, else {"ok": true, "value": its copy}.
-static func plain_copy(v: Variant) -> Dictionary:
+## {"ok": false} if `v` is not plain, else {"ok": true, "value": its copy}. `budget`: how many values are left, taken
+## from as they are copied.
+static func plain_copy(v: Variant, budget: Array = [MAX_VALUES]) -> Dictionary:
 	var r := Reader.new()
-	var out: Variant = _plain(r, v, 0, [MAX_VALUES])
+	var left := [budget[0]]
+	var out: Variant = _plain(r, v, 0, left)
+	if r.ok:
+		budget[0] = left[0]
 	return {"ok": r.ok, "value": out if r.ok else null}
 
 
