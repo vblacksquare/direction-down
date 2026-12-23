@@ -23,7 +23,7 @@ are unverified for everything here.
 | All players dead means defeat | done | `t/run_rules` |
 | Difficulty grows with time; items, events and mods add to it through a hook | done | `World._compute_difficulty`, `difficulty.compute` |
 | Finales given by content and mods; architecture allows looping levels | done † | `finale.start` hook (`t/boss`); the story goes from planet to planet and round again (`journey.gd`, `t/journey`, `t/journey_net`) |
-| Only unlocks persist between runs | done † | achievements open trade-off cards, starting kits, colours and run modifiers (`mods/core/unlocks.gd`, `t/unlocks`, `t/unlocks_net`); the profile also keeps statistics and the journal |
+| Only unlocks persist between runs | done † | achievements open starting kits, colours and run modifiers (`mods/core/unlocks.gd`, `t/unlocks`, `t/unlocks_net`); the profile also keeps statistics and the journal |
 
 ## 4. Scope of the first version
 
