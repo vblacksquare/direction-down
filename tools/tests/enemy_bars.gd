@@ -1,7 +1,7 @@
 extends Node
-## The bars over enemies: the server tells every enemy's full health and all its effects, up to two of a type
-## standing together have a bar each, more share one with their number and health in all, other types, elites and the boss stay out of it,
-## and harmful effects show. Exits with code 1 if a check fails.
+## The bars over enemies: the server tells every enemy's full health and all its effects, up to two
+## standing together have a bar each, more share one with their number and health in all, elites and the boss stay out
+## of it, a crowd of fifty gathers from further, bars stay over their enemies, and harmful effects show. Exits with code 1 if a check fails.
 ##
 ## Usage: godot --headless --path . --script res://tools/tests/run.gd -- res://tools/tests/enemy_bars.gd
 
@@ -42,6 +42,7 @@ func _physics_process(_delta: float) -> void:
 	_check_two_and_three()
 	_check_crowd()
 	_check_types()
+	_check_big()
 	_check_apart()
 	_check_effects()
 	_check_drawing()
@@ -116,18 +117,40 @@ func _check_crowd() -> void:
 	_reset()
 
 
-## Only enemies of one type share a bar, however close the others stand.
+## Ordinary enemies share a bar whatever their types.
 func _check_types() -> void:
-	_spawn(2, "spider", Vector3(6.0, 0.0, 0.0))
-	_spawn(2, "golem", Vector3(6.0, 0.0, 0.5))
+	_spawn(1, "spider", Vector3(6.0, 0.0, 0.0))
+	_spawn(1, "golem", Vector3(6.0, 0.0, 0.5))
 	var counts := func(b: Dictionary) -> int: return b.count
-	_check("two and two of another type share none", _build().map(counts), [1, 1, 1, 1])
+	_check("one and one of another type have a bar each", _build().map(counts), [1, 1])
 	_spawn(1, "spider", Vector3(6.0, 0.0, 1.0))
-	_check("a third spider: the spiders share one", _build().map(counts), [3, 1, 1])
-	_spawn(1, "golem", Vector3(6.0, 0.0, 1.0))
-	var names := _build().map(func(b: Dictionary) -> String: return b.name)
-	_check("a third golem: a bar for each type", names, ["×3  ШКРЕБУНОК", "×3  МАЛЫШ БУЛДЫГАН"])
-	_check("... and they stay two", _build().map(counts), [3, 3])
+	_check("a third: all share one", _build().map(counts), [3])
+	_check("... with a name for them all", _build()[0].name, "×3  ОРДА")
+	_spawn(2, "spider", Vector3(6.0, 0.0, 1.5), 1.0, "fiery")
+	_check("... elites have a bar each", _build().map(counts), [3, 1, 1])
+	_reset()
+
+
+## A crowd of BIG_FROM gathers from twice as far, and does not let go of the far ones at the next death.
+func _check_big() -> void:
+	var near := EnemyCrowds.JOIN
+	var counts := func(b: Dictionary) -> int: return b.count
+	var slots := _pile(EnemyCrowds.BIG_FROM - 1)
+	var far := _spawn(1, "golem", Vector3(6.0 + 1.7 * near, 0.0, 0.0))[0]
+	_build()
+	_check("a crowd below fifty leaves the far one out", _build().map(counts), [EnemyCrowds.BIG_FROM - 1, 1])
+	slots.append_array(_pile(1))
+	_build()
+	_check("one of fifty takes it in", _build().map(counts), [EnemyCrowds.BIG_FROM + 1])
+	for s in slots.slice(0, 5):
+		_world.enemies.kill(s)
+	_build()
+	_check("... and keeps it as some die", _build().map(counts), [EnemyCrowds.BIG_FROM - 4])
+	for s in slots.slice(5, 20):
+		_world.enemies.kill(s)
+	_build()
+	_check("... until few are left", _build().map(counts), [EnemyCrowds.BIG_FROM - 20, 1])
+	_check("... the far one", _bars.build(FROM, false)[1].slots, [far])
 	_reset()
 
 
@@ -180,17 +203,15 @@ func _check_drawing() -> void:
 	camera.make_current()
 	var ground := _world.level.height_at(0.0, 0.0)
 	camera.look_at_from_position(Vector3(0.0, ground + 30.0, 0.0), Vector3(1.0, ground, 0.0))
-	var slots := _spawn(2, "spider", Vector3(1.0, 0.0, 0.0)) + _spawn(1, "golem", Vector3(1.6, 0.0, 0.0))
+	var slots := _spawn(2, "spider", Vector3(1.0, 0.0, 0.0)) + _spawn(1, "golem", Vector3(1.6, 0.0, 0.0), 1.0, "fiery")
 	_send()
 	for i in 60:
 		_bars.update(_world, 0.05)
 	_check("those in view are drawn", _bars._placed.size(), 3)
 	_check("... and named", _bars.names(slots[0]), true)
-	var rects: Array = _bars._placed.map(func(p: Array) -> Rect2:
-		var r := _bars._rect_of(p[0], p[2])
-		return Rect2(r.position + p[1], r.size).grow(-1.5))
-	_check("... none over another", rects[0].intersects(rects[1]) or rects[1].intersects(rects[2])
-		or rects[0].intersects(rects[2]), false)
+	var over := func(bar: Dictionary) -> Vector2: return camera.unproject_position(bar.position).round()
+	_check("... each right over its enemy", _bars._placed.all(func(p: Array) -> bool: return p[1] == over.call(p[0])), true)
+	_check_glide(over)
 	Hooks.on("enemy.bars", func(ctx: Dictionary) -> void: ctx.bars.clear())
 	_bars.update(_world, 0.05)
 	_check("a mod can take them away", _bars._placed.size(), 0)
@@ -200,6 +221,28 @@ func _check_drawing() -> void:
 	Settings.values.enemy_bars = true
 	camera.free()
 	_reset()
+
+
+## The bar of a crowd goes to its new middle little by little, not at once.
+func _check_glide(over: Callable) -> void:
+	_reset()
+	_spawn(3, "spider", Vector3(0.0, 0.0, 0.0))
+	_send()
+	for i in 60:
+		_bars.update(_world, 0.05)
+	var before: Vector2 = _bars._placed[0][1]
+	_check("the bar of a crowd is right over its middle", before, over.call(_bars.bars[0]))
+	_spawn(3, "spider", Vector3(4.0, 0.0, 0.0))
+	_send()
+	_bars._look_in = 0.0
+	_bars.update(_world, 0.01)
+	var goal: Vector2 = over.call(_bars.bars[0])
+	var way := before.distance_to(goal)
+	_check("more of them move the middle", [_bars.bars.size(), _bars.bars[0].count, way > 10.0], [1, 6, true])
+	_check("... the bar does not jump there", before.distance_to(_bars._placed[0][1]) < 0.1 * way, true)
+	for i in 100:
+		_bars.update(_world, 0.05)
+	_check("... but gets there", _bars._placed[0][1], goal)
 
 
 ## Draws a crowd, an elite and one under effects with and without a sign; an error fails the test.
@@ -228,6 +271,14 @@ func _check_cost() -> void:
 		var t := Time.get_ticks_usec()
 		var n := _bars.build(FROM, regroup).size()
 		print("[test] 300 enemies, regroup %s: %d bars, %d us" % [regroup, n, Time.get_ticks_usec() - t])
+
+
+## So many of two types in turn, close round one place.
+func _pile(count: int) -> Array[int]:
+	var out: Array[int] = []
+	for i in count:
+		out.append_array(_spawn(1, "golem" if i % 2 else "spider", Vector3(6.0 + 0.2 * (i % 7 - 3), 0.0, 0.2 * (i / 7 - 3))))
+	return out
 
 
 func _spawn(count: int, id: String, at: Vector3, hp := 1.0, elite := "") -> Array[int]:
