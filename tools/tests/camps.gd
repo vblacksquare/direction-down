@@ -76,7 +76,7 @@ func _check_crowds() -> void:
 		var share := int(crowd[1] * Camps.LIMIT_SHARE)
 		_check("... within their share of the limit (%d of %d)" % [standing, share], standing <= share, true)
 		if crowd == [1, 300]:
-			_check("... one alone meets the full camps", standing, 41)
+			_check("... one alone meets the full camps", standing, 25)
 		elif crowd[0] >= 8:
 			_check("... and a crowd fills most of the share", standing > share * 0.8, true)
 	var guards := {"a": 6, "b": 2}
@@ -95,14 +95,14 @@ func _camps_of(kind: String) -> Array:
 
 func _check_plan() -> void:
 	var camps := _world.camps.list
-	_check("three nests and two outposts", [_camps_of("nest").size(), _camps_of("outpost").size()], [3, 2])
+	_check("two nests and one outpost", [_camps_of("nest").size(), _camps_of("outpost").size()], [2, 1])
 	var far := camps.all(func(c: Dictionary) -> bool:
 		return _flat(c.center, Vector3.ZERO) >= Content.camps[c.kind].min_from_start)
 	_check("all away from the start", far, true)
 	var apart := true
 	for a: Dictionary in camps:
 		for b: Dictionary in camps:
-			if a.id < b.id and _flat(a.center, b.center) < 30.0:
+			if a.id < b.id and _flat(a.center, b.center) < Content.camps.nest.spacing:
 				apart = false
 	_check("... and from each other", apart, true)
 	var caches := camps.map(func(c: Dictionary) -> Dictionary: return _world.objects.list[c.cache])
@@ -254,7 +254,7 @@ func _check_client() -> void:
 	view.setup(client)
 	client.camp_view = view
 	client._s_camps(_world.camps.pack())
-	_check("a client knows every camp", view.camps.size(), 5)
+	_check("a client knows every camp", view.camps.size(), 3)
 	_check("... but marks none before it is seen", view.marks(), [])
 	var camp: Dictionary = _camps_of("nest")[1]
 	var eyes := client._create_player(1, "T1", false, camp.center + Vector3(30.0, 0.0, 0.0))
@@ -303,7 +303,7 @@ func _check_fire() -> void:
 func _check_new_run() -> void:
 	var before := _world.camps.list.map(func(c: Dictionary) -> Vector3: return c.center)
 	_world._reset_run()
-	_check("a new run plans its camps again", [_world.camps.list.size(), _world.enemies.alive_count], [5, 0])
+	_check("a new run plans its camps again", [_world.camps.list.size(), _world.enemies.alive_count], [3, 0])
 	_check("... where the level says", _world.camps.list.map(func(c: Dictionary) -> Vector3: return c.center)[0] == before[0], true)
 	_world.objects.spawn()
 	_world.camps.stock()

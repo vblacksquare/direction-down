@@ -122,7 +122,7 @@ func _check_camps() -> void:
 	for camp: Dictionary in _world.camps.list:
 		kinds[camp.kind] = int(kinds.get(camp.kind, 0)) + 1
 	_check("the coast's nests and the army's outposts, no nest from home", [kinds.get("coast_nest", 0),
-		kinds.get("outpost", 0), kinds.get("nest", 0)], [3, 2, 0])
+		kinds.get("outpost", 0), kinds.get("nest", 0)], [2, 1, 0])
 	PlanetDef.current = null
 	_world.director._fauna_of = []
 	_check("on the first planet the coast's nest does not stand", [_world.camps.stands_here(Content.camps["coast_nest"]),

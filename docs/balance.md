@@ -110,6 +110,26 @@ absolute values such as "the median run lasts N minutes". A person who has learn
 
 The game started from the menu runs with `--invulnerable` by choice; bot runs do not.
 
+## Camps
+
+What only camps give is their caches and their payout; their guards' kill gold comes on top. A level of the first
+planet has two nests and one outpost. Solo at difficulty 1, without the reinforcements the cores call:
+
+| Camp | Guards | Gold: payout, cache, core, guards | Cards from its cache, per hero |
+|---|---|---|---|
+| Nest | 8 and the clutch | 30 + 10 + 25 + 50 = 115 | 1 (small) |
+| Outpost | 6 and the beacon | 70 + 20 + 35 + 78 = 203 | 1 (large) |
+
+| Per level | Guards standing | Gold | Cards per hero |
+|---|---|---|---|
+| Three nests, two outposts (until December 2026) | 41 | 751 | 5 |
+| Two nests, one outpost | 25 | 433 | 3 |
+
+The rewards of one camp were not raised to make up for it: a level gives a hero who clears every camp two cards and
+about 320 gold less (at difficulty 1) than it did. The tables of the first pass below were played with five camps.
+On the Ashen Coast the nests went from three to two as well. To put it back: `Content.camps["nest"].count`, the
+camp's `gold`, or the dial `camp_count_scale`.
+
 ## For mods
 
 The bot goes by definitions, so a mod's content is played without changes: weapons by their class

@@ -158,7 +158,7 @@ func _register_camp() -> void:
 	api.enemy({"id": "coast_roe", "faction": Fauna.FACTION, "health": 420.0, "speed": 0.0, "damage": 0.0,
 		"attack_range": 0.0, "weight": 0.0, "control_resist": 100.0, "behavior": _still, "radius": 1.2, "height": 1.6,
 		"cost": 40.0, "gold": 25.0, "color": FOAM, "model": "models/coast_roe.glb", "death_sound": "grabber_death"})
-	api.camp({"id": "coast_nest", "planets": ["ashen_coast"], "count": 3, "min_from_start": 35.0, "spacing": 32.0,
+	api.camp({"id": "coast_nest", "planets": ["ashen_coast"], "count": 2, "min_from_start": 45.0, "spacing": 60.0,
 		"radius": 6.0, "wake": 20.0, "leash": 32.0, "core": "coast_roe",
 		"guards": {"coast_hopper": 8, "coast_spitter": 2}, "per_player": 0.5, "cache": "nest_cache", "gold": 30.0,
 		"mark": "nest", "color": FOAM,
