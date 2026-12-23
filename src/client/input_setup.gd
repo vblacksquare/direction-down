@@ -3,8 +3,9 @@ class_name InputSetup
 ## Settings replace the defaults (abilities, weapons included: see AbilityBinds; the settings page:
 ## SettingsMenu).
 
-## Actions the player can't rebind: Esc opens the menu where everything else is rebound.
-const FIXED: Array[String] = ["toggle_mouse"]
+## Actions the player can't rebind: Esc opens the menu where everything else is rebound, and the mouse buttons that
+## choose a place for an ability share theirs with the weapons (ZoneAim).
+const FIXED: Array[String] = ["toggle_mouse", ZoneAim.CONFIRM, ZoneAim.CANCEL]
 
 ## Actions in the order they were registered, and their default bindings.
 static var actions: Array[String] = []
@@ -27,6 +28,8 @@ static func apply() -> void:
 	_key("pause", KEY_P)
 	_key("console", KEY_QUOTELEFT)
 	_key("toggle_mouse", KEY_ESCAPE)
+	_mouse(ZoneAim.CONFIRM, "mouse_left")
+	_mouse(ZoneAim.CANCEL, "mouse_right")
 	for action in rebindable():
 		if Settings.bindings.has(action):
 			Binds.set_event(action, Binds.decode(Settings.bindings[action]))
@@ -62,6 +65,12 @@ static func _ensure(action: String) -> void:
 		InputMap.add_action(action)
 	if action not in actions:
 		actions.append(action)
+
+
+static func _mouse(action: String, button: String) -> void:
+	_ensure(action)
+	Binds.set_event(action, Binds.named(button))
+	defaults[action] = Binds.named(button)
 
 
 static func _key(action: String, code: Key) -> void:

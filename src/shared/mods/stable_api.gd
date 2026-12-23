@@ -54,6 +54,7 @@ const LIST := {
 		"ref_aim": "... from where and in what direction it aims",
 		"ref_heal": "... heals it",
 		"restore_mana": "... gives it mana",
+		"zone_point": "The ground an ability with a `zone` goes off on",
 		"aim_ray": "The first thing along a ray, level or enemy",
 		"shot_ray": "The first thing a caster's shot hits",
 		"chain_targets": "Server: the enemies a chain of lightning runs through",

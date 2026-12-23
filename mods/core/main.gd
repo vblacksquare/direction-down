@@ -28,10 +28,9 @@ const BOLT_WIDE := 0.4
 const BOLT_COOLDOWN := 0.5
 const GRASP_MANA := 20.0
 const GRASP_COOLDOWN := 20.0
-## The fist hangs this far in front of the caster, metres, nearer before a wall but not nearer than the second: he is to
-## throw into it.
-const GRASP_AHEAD := Vector2(9.0, 3.0)
-## Whom the hand takes: up to this far above and below the caster, metres.
+## How far from the caster the hand can be called, metres.
+const GRASP_REACH := 40.0
+## Whom the hand takes: up to this far above and below the place, metres.
 const GRASP_REACH_Y := 9.0
 ## Of this many of them everybody sees the liquid that drags them in.
 const GRASP_SHOWN := 16
@@ -323,7 +322,7 @@ func _register_abilities() -> void:
 		"cooldown": BOLT_COOLDOWN, "reach": BOLT_RANGE, "color": Color(0.2, 0.95, 1.0),
 		"use": _use_bolt, "play": _play_bolt, "preview": "cast", "sound": "bolt_cast"})
 	api.ability({"id": "ghost_grasp", "bind": "F", "mana_cost": GRASP_MANA, "cooldown": GRASP_COOLDOWN,
-		"reach": InnatePack.GRASP_RADIUS, "color": Color(0.35, 0.85, 1.0), "special": true,
+		"reach": GRASP_REACH, "zone": InnatePack.GRASP_RADIUS, "color": Color(0.35, 0.85, 1.0), "special": true,
 		"effects": {"grasped": 1, "ghostly": InnatePack.GHOSTLY_STACKS},
 		"use": _use_grasp, "play": _play_grasp, "preview": "cast"})
 	api.ability({"id": "pistol_shot", "attack": true, "hold": true, "bind": "mouse_left",
@@ -589,33 +588,19 @@ func _chain_bolt(world: World, caster: Dictionary, from: Vector3, slots: Array[i
 				"effect_power": lerpf(1.0, InnatePack.CHAIN_EFFECT, float(k + 1) / InnatePack.CHAIN_JUMPS)})
 
 
-## The ghost grasp: the hand falls in front of the caster, and whoever is round the place it was called from when it lands
-## is in its fist.
+## The ghost grasp: the hand falls on the place the caster chose, and whoever is round it when it lands is in its fist.
 func _use_grasp(world: World, caster: Dictionary, _stacks: int) -> void:
-	var middle := world.ref_pos(caster)
-	var at := _grasp_place(world, caster)
-	world.push_event(["grasp", at, InnatePack.GRASP_RADIUS, InnatePack.GRASP_TIME, middle])
-	world.after(GhostGrasp.FALL, func() -> void: _seize(world, caster, at, middle))
+	var at := world.zone_point(caster, GRASP_REACH)
+	world.push_event(["grasp", at, InnatePack.GRASP_RADIUS, InnatePack.GRASP_TIME, at])
+	world.after(GhostGrasp.FALL, func() -> void: _seize(world, caster, at))
 
 
-## The ground under the fist: straight ahead, whether the caster looks up or down, on this side of a wall.
-func _grasp_place(world: World, caster: Dictionary) -> Vector3:
-	var aim := world.ref_aim(caster)
-	var ahead := ((aim.dir as Vector3) * Vector3(1.0, 0.0, 1.0)).normalized()
-	# As an enemy's shot: past the enemies, the level alone stops it.
-	var wall := world.aim_ray(aim.origin, ahead, GRASP_AHEAD.x, {"kind": "enemy", "id": -1})
-	var far := maxf(float(wall.distance) - 1.0, GRASP_AHEAD.y) if wall.hit else GRASP_AHEAD.x
-	var at := world.ref_pos(caster) + ahead * far
-	at.y = world.level.height_at(at.x, at.z)
-	return at
-
-
-## Everyone round `middle` turns as ghostly as can be and is packed into the fist over `at`. A boss is too big for it.
-func _seize(world: World, caster: Dictionary, at: Vector3, middle: Vector3) -> void:
+## Everyone round `at` turns as ghostly as can be and is packed into the fist over it. A boss is too big for it.
+func _seize(world: World, caster: Dictionary, at: Vector3) -> void:
 	var enemies := world.enemies
 	var caught: Array[int] = []
 	for i in enemies.size:
-		var way := enemies.center_of(i) - middle if enemies.alive[i] == 1 else Vector3.INF
+		var way := enemies.center_of(i) - at if enemies.alive[i] == 1 else Vector3.INF
 		if Vector2(way.x, way.z).length() > InnatePack.GRASP_RADIUS or absf(way.y) > GRASP_REACH_Y:
 			continue
 		Effects.apply(world, caster, {"kind": "enemy", "id": i}, "ghostly", -1.0, 1.0, InnatePack.GHOSTLY_STACKS, "ghostliness")

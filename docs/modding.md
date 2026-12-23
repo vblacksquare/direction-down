@@ -660,6 +660,7 @@ func _use_leap(world: World, caster: Dictionary, _stacks: int) -> void:
 | `armed` | Refused while the player has a throwing weapon but none in the hand. Default: the same as `attack` |
 | `bind` | Default key: `"mouse_left"`, `"mouse_right"`, `"mouse_middle"` or a key name (`"Q"`) |
 | `reach` | Metres it reaches; 0 = not aimed. The test bot uses it |
+| `zone` | Radius in metres of the circle the player lays on the ground first, within `reach`: the key shows it, the left button uses the ability there, the right one or the key again cancels. In `use` the place is `world.zone_point(caster, reach)`. 0 = goes off at once |
 | `movement` | A movement skill (the strafe): on the HUD's ability bar it stands after the weapons, in a box of its own (`movement`, see [Changing the interface](#changing-the-interface)) |
 | `special` | The character's special: last on the ability bar, after the passives |
 | `effects` | Status effects it puts on whoever it hits, `{effect id: stacks}`: its tip describes them. `use` still has to apply them |

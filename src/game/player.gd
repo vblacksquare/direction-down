@@ -155,6 +155,8 @@ var _blow: Dictionary = {}
 var sheet_open := false
 ## Owning client: weapons clicked but not used yet: ability id -> seconds the click still counts (CLICK_BUFFER).
 var _clicked: Dictionary = {}
+## Owning client: the place being chosen for an ability with a zone.
+var zone_aim: ZoneAim
 ## Owning client: how far the camera is turned away from the aim (yaw, pitch). Only a pause lets it.
 var orbit := Vector2.ZERO
 var _sounds: PlayerSounds
@@ -185,6 +187,9 @@ func setup(p_world: World, p_peer_id: int, p_name: String, p_local: bool, with_v
 	_capsule = capsule
 	_capsule_node = shape
 	set_physics_process(false)
+	if is_local:
+		zone_aim = ZoneAim.new()
+		add_child(zone_aim)
 	recompute_stats()
 	hp = stats["max_health"]
 	mana = stats["max_mana"]
@@ -693,6 +698,7 @@ func _sample_input(delta: float) -> Array:
 	# The dead, and everybody on the end screen, send frames that ask for nothing.
 	if not alive or world.run_over:
 		_clicked.clear()
+		zone_aim.stop()
 		return [seq, 0.0, 0.0, yaw, pitch, 0, [], 0]
 	if world.is_bot or world.autoplay:
 		return _bot_input(delta)
@@ -724,8 +730,17 @@ func _sample_input(delta: float) -> Array:
 			var key: ActionDef = Content.actions[id]
 			if Input.is_action_pressed(key.action()) if key.hold else Input.is_action_just_pressed(key.action()):
 				buttons |= ActionDef.bit(id)
+		var placed := zone_aim.read_buttons()
+		if zone_aim.active() and not ability_state.has(zone_aim.ability):
+			zone_aim.stop()
 		for id: String in ability_state:
+			if zone_aim.takes(id):
+				continue
 			var def: AbilityDef = Content.abilities[id]
+			if def.zone > 0.0:
+				if _choose_zone(def, placed):
+					pressed.append(Abilities.index_of(id))
+				continue
 			# The click is answered: from here on the throw goes by the button.
 			if def.weapon and def.weapon.winding(ability_state[id]):
 				_clicked.erase(id)
@@ -736,7 +751,27 @@ func _sample_input(delta: float) -> Array:
 				Sfx.play("ability_denied")
 			if click or _clicked.has(id) or (def.hold and AbilityBinds.pressed(id)):
 				pressed.append(Abilities.index_of(id))
+	else:
+		zone_aim.stop()
 	return [seq, mv.x, mv.y, yaw, pitch, buttons, pressed, _view_tick()]
+
+
+## An ability with a zone: its key shows the circle or puts it away. True once the place is chosen (`placed`) and the
+## ability goes off there; if it can't just now, the circle stays.
+func _choose_zone(def: AbilityDef, placed: bool) -> bool:
+	var chosen := placed and zone_aim.ability == def.id
+	if not chosen and not AbilityBinds.just_pressed(def.id):
+		return false
+	if not chosen and zone_aim.ability == def.id:
+		zone_aim.stop()
+	elif _refused(def) or chosen and float(motor["stun_time"]) > 0.0:
+		Sfx.play("ability_denied")
+	elif chosen:
+		zone_aim.stop()
+		return true
+	else:
+		zone_aim.begin(def.id)
+	return false
 
 
 ## Whether a press of the ability just now does nothing: no mana, or no charge left. A held ability is only
@@ -912,6 +947,7 @@ func _process(delta: float) -> void:
 			# While paused too: the camera can be turned then.
 			camera_rig.update(world.level.layout if world.level else null)
 			underwater.update(world.level, camera)
+		zone_aim.follow(world, peer_id, p - position)
 	else:
 		_interpolate_remote()
 		_pose()
