@@ -35,9 +35,10 @@ float reached() {
 	return front * 1.06 + 1100.0 * late * late;
 }
 
-// How far the burning has taken hold of the whole land, 0 to 1: it is at its worst as the picture is left.
+// How far the burning has taken hold of the whole land, 0 to 1: at its worst before the run is over (the
+// "evacuation_burn" dial, five seconds).
 float surge() {
-	return smoothstep(2.0, 5.0, since);
+	return smoothstep(1.5, 3.8, since);
 }
 
 // Flames lean and smoke drifts this way.

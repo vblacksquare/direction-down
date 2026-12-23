@@ -325,7 +325,7 @@ func _place_fires(center: Vector3, count: int, late: int, beyond: int, feet: Pac
 			continue
 		var list: Array = lists[(WEDGES if dist > FAR_FROM else 0)
 			+ int(fposmod(angle, TAU) / TAU * WEDGES) % WEDGES]
-		var starts := rng.randf_range(2.2, 4.8)
+		var starts := rng.randf_range(1.6, 3.6)
 		for j in rng.randi_range(2, 5):
 			var p := at + Vector2.from_angle(rng.randf() * TAU) * 6.0 * sqrt(rng.randf())
 			var wide := rng.randf_range(2.4, 5.0)
