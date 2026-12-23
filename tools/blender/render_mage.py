@@ -3,7 +3,7 @@
     /Applications/Blender.app/Contents/MacOS/Blender --background --factory-startup \
         --python tools/blender/render_mage.py -- --out /tmp/mage --only sheet,face,poses
 
-`--clips idle:0,cast:0.4` names the poses (clip:seconds) of the `poses` shot.
+`--quick 1` paints small textures. `--clips idle:0,cast:0.4` names the poses (clip:seconds) of the `poses` shot.
 """
 
 import importlib.util
@@ -22,15 +22,32 @@ spec = importlib.util.spec_from_file_location("mage", os.path.join(os.path.dirna
 mage = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(mage)
 
-skeleton, body = mage.build()
+skeleton, body = mage.build("--quick" in argv and opts.get("--quick") == "1")
 scene = bpy.context.scene
 scene.render.engine = "BLENDER_EEVEE"
 scene.view_settings.view_transform = "Standard"
 world = scene.world or bpy.data.worlds.new("sky")
 scene.world = world
 world.use_nodes = True
-world.node_tree.nodes["Background"].inputs["Color"].default_value = (0.13, 0.18, 0.26, 1.0)
-world.node_tree.nodes["Background"].inputs["Strength"].default_value = 1.0
+# What the steel reflects: a cold sky, brighter over the horizon, dark ground. The camera sees a flat blue.
+nodes, links = world.node_tree.nodes, world.node_tree.links
+coord, ramp = nodes.new("ShaderNodeTexCoord"), nodes.new("ShaderNodeValToRGB")
+split, add = nodes.new("ShaderNodeSeparateXYZ"), nodes.new("ShaderNodeMath")
+add.operation, add.inputs[1].default_value, add.inputs[2].default_value = "MULTIPLY_ADD", 0.5, 0.5
+links.new(coord.outputs["Generated"], split.inputs[0])
+links.new(split.outputs["Z"], add.inputs[0])
+links.new(add.outputs[0], ramp.inputs[0])
+ramp.color_ramp.elements[0].color, ramp.color_ramp.elements[1].color = (0.035, 0.04, 0.055, 1), (0.20, 0.27, 0.40, 1)
+for at, color in ((0.44, (0.07, 0.08, 0.10, 1)), (0.56, (0.62, 0.70, 0.85, 1)), (0.72, (0.30, 0.38, 0.52, 1))):
+    ramp.color_ramp.elements.new(at).color = color
+seen, flat = nodes.new("ShaderNodeLightPath"), nodes.new("ShaderNodeBackground")
+flat.inputs["Color"].default_value = (0.125, 0.170, 0.250, 1.0)
+links.new(ramp.outputs[0], nodes["Background"].inputs["Color"])
+blend = nodes.new("ShaderNodeMixShader")
+links.new(seen.outputs["Is Camera Ray"], blend.inputs[0])
+links.new(nodes["Background"].outputs[0], blend.inputs[1])
+links.new(flat.outputs[0], blend.inputs[2])
+links.new(blend.outputs[0], nodes["World Output"].inputs["Surface"])
 
 
 def light(energy, color, at, size=2.0):
