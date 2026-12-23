@@ -15,6 +15,7 @@ var projectiles: Dictionary = {} # id -> ProjectileDef
 var sounds: Dictionary = {}    # id -> SoundDef
 var enemy_attacks: Dictionary = {} # id -> EnemyAttackDef
 var attack_shapes: Dictionary = {} # id -> AttackShapeDef
+var moods: Dictionary = {}     # id -> MoodDef, how enemies act for a while (EnemyTactics)
 var alarms: Dictionary = {}    # id -> AlarmDef
 var camps: Dictionary = {}  # id -> CampDef
 var elites: Dictionary = {}    # id -> EliteDef
@@ -100,6 +101,11 @@ func register_enemy(def: EnemyDef) -> void:
 func register_enemy_attack(def: EnemyAttackDef) -> void:
 	_note_replaced("enemy attack", enemy_attacks.get(def.id), def)
 	enemy_attacks[def.id] = def
+
+
+func register_mood(def: MoodDef) -> void:
+	_note_replaced("mood", moods.get(def.id), def)
+	moods[def.id] = def
 
 
 func register_attack_shape(def: AttackShapeDef) -> void:
@@ -448,6 +454,7 @@ func clear() -> void:
 	sounds.clear()
 	enemy_attacks.clear()
 	attack_shapes.clear()
+	moods.clear()
 	alarms.clear()
 	camps.clear()
 	elites.clear()

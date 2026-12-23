@@ -84,6 +84,8 @@ static func declare_all() -> void:
 	Hooks.declare("damage.after", "same, plus `killed`, `evaded`, `absorbed` (taken by barriers); `amount` is final, barriers' part included")
 	Hooks.declare("enemy.push", "`world, enemy (slot), attacker, dir, push, lift` (m/s, before the body's mass), `force` (0-2), `interrupt, tags, cancel`: a direct hit is about to push and interrupt an enemy; change or cancel it")
 	Hooks.declare("enemy.spawned", "`world, enemy (slot), def_id, items, elite` (id, empty for an ordinary one)")
+	Hooks.declare("enemy.mood", "`world, enemy` (slot), `was` (mood id, empty for none), `mood` (mutable id), `seconds` (mutable): a lone enemy takes up a mood (EnemyTactics)")
+	Hooks.declare("enemy.swarm", "`world, peer, count, lull` (mutable), `seconds` (mutable): the swarm round a player changes its mind: a wave of attack or a lull (also when it forms)")
 	Hooks.declare("enemy.killed", "`world, attacker, enemy, def_id, tags, position, elite` (id or empty)")
 	Hooks.declare("player.joined", "`world, player, name, returning` (true: gets back what they left with): a player entered the match, its client is ready for `api.send_to_client(ctx.player.id, ...)`")
 	Hooks.declare("player.left", "`world, player, name, on_purpose` (false: the connection was lost): a player is about to go, its body is still there")

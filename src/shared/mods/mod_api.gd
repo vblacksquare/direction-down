@@ -50,11 +50,22 @@ func item(d: Dictionary) -> ItemDef:
 func enemy(d: Dictionary) -> EnemyDef:
 	var def := EnemyDef.new(d, mod.id)
 	_check_fields("enemy", def, d)
+	for text in EnemyTactics.problems(d.get("tactics")):
+		Mods.report("%s: enemy %s: %s" % [mod.id, def.id, text])
 	for text in EnemyAppear.problems(d.get("appear")):
 		Mods.report("%s: enemy %s: %s" % [mod.id, def.id, text])
 	if not def.model.is_empty() and not def.model.begins_with("res://"):
 		def.model = mod.dir.path_join(def.model)
 	Content.register_enemy(def)
+	return def
+
+
+## A way for an enemy on its own to act for a while (MoodDef). One of the game's ids replaces the game's.
+func mood(d: Dictionary) -> MoodDef:
+	var def := MoodDef.new(d, mod.id)
+	_check_fields("mood", def, d)
+	_check_values("mood %s: weights" % def.id, def.weights, MoodDef.KINDS)
+	Content.register_mood(def)
 	return def
 
 

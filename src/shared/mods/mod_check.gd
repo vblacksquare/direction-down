@@ -126,6 +126,12 @@ static func run(subscriptions: Array) -> Array[String]:
 		if def.effect != "" and not Content.effects.has(def.effect):
 			out.append(_unknown(def.mod_id, "enemy attack " + def.id, "effect", def.effect, Content.effects.keys()))
 	for def: EnemyDef in Content.enemies.values():
+		var named: Variant = def.tactics.get("moods") if def.tactics is Dictionary else null
+		if named is Dictionary:
+			for id: Variant in named:
+				if not Content.moods.has(str(id)):
+					out.append(_unknown(def.mod_id, "enemy " + def.id, "mood", str(id), Content.moods.keys()))
+	for def: EnemyDef in Content.enemies.values():
 		var wet := str(def.water.get("effect", ""))
 		if wet != "" and not Content.effects.has(wet):
 			out.append(_unknown(def.mod_id, "enemy " + def.id, "effect", wet, Content.effects.keys()))

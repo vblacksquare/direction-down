@@ -51,6 +51,7 @@ const DASH_WINDUP := 0.12  # the push off the right leg before the hero takes of
 ## Where the first planet's pieces live, relative to this mod.
 const LEVEL_DIR := "level/planet1"
 const BossContent := preload("boss.gd")
+const MoodContent := preload("moods.gd")
 const EliteContent := preload("elites.gd")
 const ArmyContent := preload("army.gd")
 const CampContent := preload("camps.gd")
@@ -101,6 +102,7 @@ func _mod_init() -> void:
 	Altars.register(api)
 	Trade.register(api)
 	_register_projectiles()
+	MoodContent.new(api)
 	_register_enemies()
 	_army_content = ArmyContent.new(api)
 	_army_content.register()
@@ -520,6 +522,8 @@ func _register_enemies() -> void:
 		"model": "models/spider.glb",
 		"climbs": true,
 		"pounce": 3.5,
+		# The swarm of swarms: most press, many go round.
+		"tactics": {"roles": {"press": 0.55, "flank": 0.4, "hold": 0.05}, "bend": 1.2},
 		"attack_sound": "spider_attack",
 		"death_sound": "spider_death",
 		"tracks": "spider_track",
@@ -538,6 +542,8 @@ func _register_enemies() -> void:
 		"projectile": "fireball",
 		"spread": 2.0,
 		"fly_height": 3.5,
+		# Round and round their prey.
+		"tactics": {"roles": {"flank": 0.5, "hold": 0.5}},
 		"radius": 0.45,
 		"height": 1.0,
 		"cost": 14.0,
@@ -569,6 +575,9 @@ func _register_enemies() -> void:
 		"weight": 0.35,
 		"control_resist": 50.0,
 		"mass": 6.0,
+		# Too heavy to run or dance: it presses, and in a crowd they all come on.
+		"tactics": {"moods": {"reposition": 4.0, "press": 3.0, "circle": 1.0}, "flee": 0.0, "bend": 0.3,
+			"roles": {"press": 1.0}},
 		"color": Color(0.95, 0.6, 0.2),
 		"model": "models/golem.glb",
 		"attack_sound": "golem_throw",

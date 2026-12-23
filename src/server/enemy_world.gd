@@ -18,6 +18,7 @@ extends RefCounted
 ## Living bodies on one level do not sink into each other past the "enemy_overlap" rule: whoever moves is set back out of
 ## those it would end up in, its share by weight (a heavy one shoves the small aside, a boss and what is rooted give no
 ## way). Where an enemy wants to go is decided first; how its body gets there and past others is apart from it.
+## Before that, moods and swarms (EnemyTactics) may turn it off the straight way, or hold its attack back for a while.
 ## While the straight way to its target is blocked, a ground enemy follows the swarm's shared path field
 ## (SwarmNav) instead, and an enemy with no shot closes in; checked every LOOK_EVERY steps.
 
@@ -215,6 +216,8 @@ var posts: Dictionary = {}
 var shoves: EnemyShoves
 ## How climbers get at a player they cannot walk to.
 var hunt: EnemyHunt
+## Moods and swarms: how they come at a player (EnemyDef.tactics).
+var tactics: EnemyTactics
 var stats: Array[Dictionary] = []
 var items: Array[Dictionary] = []
 ## Status effects. fx_mask has bit e set while effect e is active on the enemy; the per-effect
@@ -319,6 +322,7 @@ func _init(p_world: World) -> void:
 	elite_defs = EliteDef.table()
 	shoves = EnemyShoves.new(self)
 	hunt = EnemyHunt.new(p_world, self)
+	tactics = EnemyTactics.new(p_world, self)
 	for i in defs.size():
 		var delay := 0.0
 		var offset := Vector3(NAN, 0.0, 0.0)
@@ -397,6 +401,7 @@ func spawn(def_id: String, at: Vector3, item_stacks: Dictionary, hp_mult: float,
 		_due_by.append(-1)
 		_due_x.append(0.0)
 		hunt.add_slot()
+		tactics.add_slot()
 		_due_z.append(0.0)
 		follow.append(0)
 		look_at.append(0)
@@ -489,6 +494,7 @@ func spawn(def_id: String, at: Vector3, item_stacks: Dictionary, hp_mult: float,
 	_due_x[i] = 0.0
 	_due_z[i] = 0.0
 	hunt.reset(i)
+	tactics.reset(i)
 	alive_count += 1
 	world.enemy_attacks.watch(i)
 	world.enemy_roles.watch(i)
@@ -651,6 +657,7 @@ func step(dt: float) -> void:
 	var targets := [] if world.enemies_frozen else world.alive_player_targets()
 	nav.step(targets)
 	hunt.look(targets)
+	tactics.step(targets, dt)
 	var level := world.level
 	var far2 := far * far
 	for i in size:
@@ -715,7 +722,7 @@ func step(dt: float) -> void:
 		var max_top := INF
 		var drop := false
 		var way_up := EnemyHunt.Way.GO  # a climber after one up high: clinging beside it, or waiting below
-		attack_cd[i] -= edt * fx_attack[i]
+		attack_cd[i] -= edt * fx_attack[i] * tactics.haste[i]
 		# The attack under way strikes when its animation does; a stun interrupts it.
 		if strike_wait[i] >= 0.0:
 			if stunned:
@@ -762,7 +769,7 @@ func step(dt: float) -> void:
 					max_top = target_pos.y + reach_y
 					drop = dist <= reach and p.y - target_pos.y >= reach_y
 				if dist <= reach and absf(target_pos.y - p.y) < reach_y and attack_cd[i] <= 0.0 \
-						and strike_wait[i] < 0.0:
+						and strike_wait[i] < 0.0 and tactics.quiet[i] <= _clock:
 					attack_cd[i] = def.attack_cooldown
 					_begin_attack(i, def, best_peer, target_pos, targets)
 					facing = to
@@ -777,6 +784,21 @@ func step(dt: float) -> void:
 					desired = way
 					if strike_wait[i] < 0.0:
 						facing = Vector3.ZERO
+			# How it comes at them (EnemyTactics), unless it is finding its way round something.
+			if not own and tactics.on[i] == 1 and follow[i] == 0 and _tries[i] != 2:
+				if _step_count >= tactics.think_at[i]:
+					var life := gen[i]
+					tactics.think(i, def, p, best_peer, target_pos, dist, desired)
+					if alive[i] == 0 or gen[i] != life:
+						continue
+				if tactics.use[i] != 0:
+					var m := tactics.mix[i]
+					if m.x > 0.0 and dist < tactics.near[i]:
+						m.x = 0.0
+					var d := maxf(dist, 0.001)
+					desired = Vector3((to.x * m.x - to.z * m.y) / d, 0.0, (to.z * m.x + to.x * m.y) / d)
+					if tactics.use[i] == 2 and strike_wait[i] < 0.0:
+						facing = to
 			if not own and _tries[i] == 2 and desired != Vector3.ZERO:
 				var aside := 1.0 if (i & 1) == 0 else -1.0
 				desired = Vector3(-desired.z * aside, 0.0, desired.x * aside)
@@ -1099,7 +1121,7 @@ func _ranged(i: int, def: EnemyDef, to: Vector3, dist: float, peer: int, target_
 	# Circle the target; each enemy switches direction every few seconds.
 	var side := 1.0 if (i + _step_count / STRAFE_SWITCH_TICKS) % 2 == 0 else -1.0
 	desired += Vector3(-dir.z, 0.0, dir.x) * side * STRAFE
-	if attack_cd[i] > 0.0 or dist > def.attack_range or strike_wait[i] >= 0.0:
+	if attack_cd[i] > 0.0 or dist > def.attack_range or strike_wait[i] >= 0.0 or tactics.quiet[i] > _clock:
 		return desired
 	var t: int = world.projectiles.type_of.get(def.projectile, -1)
 	if t < 0:
@@ -1409,7 +1431,9 @@ func _fly(i: int, def: EnemyDef, p: Vector3, np: Vector3, hv: Vector2, dt: float
 		np.x = p.x
 		np.z = p.z
 		hv = Vector2.ZERO
-	var vy := clampf((ground + def.fly_height - p.y) * FLY_CLIMB_RATE, -FLY_MAX_SINK, FLY_MAX_CLIMB)
+	# A flyer's mood may take it lower or higher (not while it finds its way round).
+	var height := def.fly_height + (tactics.lift[i] if follow[i] == 0 else 0.0)
+	var vy := clampf((ground + height - p.y) * FLY_CLIMB_RATE, -FLY_MAX_SINK, FLY_MAX_CLIMB)
 	np.y = p.y + vy * dt
 	pos[i] = np
 	vel[i] = Vector3(hv.x, vy, hv.y)

@@ -95,6 +95,12 @@ var guard: Dictionary = {}
 ## at most so many, "heal": share of their full health, "effect": EffectDef id, "duration": seconds, "sound", "vfx",
 ## "look", as for a guard}
 var aura: Dictionary = {}
+## How it goes about a player on its way and round them (EnemyTactics): {} for the game's way, "none" or false for none
+## (straight at them, as a behaviour decides otherwise). "moods": {mood id: weight} instead of the moods' own weights,
+## "time": how many times as long its moods last, "flee": chance to run off when charged (the rule "enemy_flee_chance"),
+## "swarm": share of its kind that goes by a swarm's plan, "roles": {"press", "flank", "hold"} shares of those, "bend": how
+## crooked its paths are (1 as usual, 0 straight).
+var tactics: Variant = {}
 ## func(turn: EnemyTurn) -> bool. Server only: decides where the enemy goes and what it does, at every update of it
 ## while a player lives. False leaves this update to the game's own behaviour.
 var behavior := Callable()
@@ -142,6 +148,7 @@ func _init(d: Dictionary = {}, p_mod_id: String = "") -> void:
 	pounce = maxf(float(d.get("pounce", pounce)), 0.0)
 	boss = d.get("boss", boss)
 	behavior = d.get("behavior", behavior)
+	tactics = d.get("tactics", tactics)
 	faction = str(d.get("faction", faction))
 	water = d.get("water", water)
 	guard = d.get("guard", guard)

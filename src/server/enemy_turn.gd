@@ -1,6 +1,6 @@
 class_name EnemyTurn
 extends RefCounted
-## What an enemy's own behaviour (EnemyDef.behavior) knows and decides, once per update of that enemy. The game walks
+## What an enemy's own behaviour (EnemyDef.behavior) or one of its moods (MoodDef.steer) knows and decides. The game walks
 ## it there: walls, ledges, crowds, shoves, roots and stuns are not the behaviour's concern.
 ## One object serves all enemies, so keep nothing of it but `memory`.
 
@@ -15,6 +15,15 @@ var target_position := Vector3.ZERO
 var distance := 0.0
 ## This enemy's own notes, kept until it dies.
 var memory: Dictionary = {}
+
+## Moods only (MoodDef.steer). side: -1 or 1, the way round it goes, kept by the game and changed with every shot of a
+## ranged enemy (set it to turn round). reach: how far its basic attack goes. keep: the range a ranged one likes, 0 for
+## melee. mood_time: seconds it has been in the mood. lift: metres over (or under) its height a flyer is to hang.
+var side := 1.0
+var reach := 0.0
+var keep := 0.0
+var mood_time := 0.0
+var lift := 0.0
 
 ## The decision: where to go (flat, 1 long for full speed; zero to stand) and which way to look (zero: where it goes).
 var direction := Vector3.ZERO
