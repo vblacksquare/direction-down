@@ -61,9 +61,10 @@ void vertex() {
 		float reach = 10.0 + 26.0 * fract(seed * 7.31) * fract(seed * 7.31);
 		vec2 xz = center.xz + away * (4.0 + reach * out_share * grown);
 		if (since > 0.0 && since - gone * FOOT_TIME < FOOT_LAST) {
-			radius = (2.8 + 2.8 * fract(seed * 3.7)) * (0.65 + 0.9 * gone);
+			radius = (2.8 + 2.8 * fract(seed * 3.7)) * (0.65 + 0.9 * gone) * (0.45 + 0.55 * grown);
 		}
-		shown = smoothstep(0.0, 0.15, gone) * (1.0 - smoothstep(0.55, 1.0, gone)) * smoothstep(0.0, 0.35, since);
+		// Thin at first: close about the beam they would stand one on another, a solid lump.
+		shown = smoothstep(0.0, 0.15, gone) * (1.0 - smoothstep(0.55, 1.0, gone)) * smoothstep(0.0, 1.2, since);
 		float ground = mix(center.y, ground_at(xz), out_share);
 		at = vec3(xz.x, ground + drop * high * grown + radius * 0.2, xz.y);
 		squash = mix(0.9, 0.62, out_share);
