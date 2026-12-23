@@ -191,7 +191,7 @@ func _process(delta: float) -> void:
 	_mark.albedo_mix = 0.6 * (1.0 - drawn)
 	_mark.emission_energy = 2.5 * (1.0 - drawn) + 2.0 * maxf(0.0, 1.0 - absf(_time - FALL) / 0.15)
 	_light.light_energy = (1.5 * fallen + 4.0 * maxf(0.0, 1.0 - absf(_time - FALL) / 0.2) + 0.8 * pull) \
-			* (1.0 - smoothstep(0.0, GONE, gone))
+			* (1.0 - smoothstep(0.0, GONE, gone)) * Access.flash()
 
 
 func _strike() -> void:

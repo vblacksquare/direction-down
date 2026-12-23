@@ -432,7 +432,7 @@ class AbilitySlot:
 		_max_charges = int(state[2])
 		_gauge = float(state[WeaponDef.GAUGE]) if def.weapon else 0.0
 		_no_mana = mana < def.mana_cost
-		if _charges > had and is_inside_tree():
+		if _charges > had and is_inside_tree() and Settings.values.flashes:
 			_flash = 1.0
 		_flash = maxf(_flash - delta * 2.2, 0.0)
 		_box.queue_redraw()

@@ -99,7 +99,10 @@ func _process(delta: float) -> void:
 	else:
 		_yaw += _spin * delta
 		_spin *= exp(-delta * 3.5)
-	var ease_by := 1.0 - exp(-delta * 6.0)
+	# With motion in menus off, the camera is where it goes at once and nothing spins on.
+	var ease_by := 1.0 - exp(-delta * 6.0) if Settings.values.menu_motion else 1.0
+	if not Settings.values.menu_motion:
+		_spin = 0.0
 	_distance = lerpf(_distance, _target_distance, ease_by)
 	_shift = lerpf(_shift, _target_shift, ease_by)
 	_place()

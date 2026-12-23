@@ -172,7 +172,7 @@ func _light(at: Vector3) -> void:
 	var lamp := OmniLight3D.new()
 	lamp.light_color = COLOR if _color == null else _color
 	lamp.omni_range = LIGHT_RANGE
-	lamp.light_energy = LIGHT * _power * float(Settings.values.effects_intensity)
+	lamp.light_energy = LIGHT * _power * float(Settings.values.effects_intensity) * Access.flash()
 	add_child(lamp)
 	lamp.position = at
 	var fade := lamp.create_tween()

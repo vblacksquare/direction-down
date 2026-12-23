@@ -328,6 +328,9 @@ class ItemCard:
 		z_index = 1 if to > 1.0 else 0
 		if _tween:
 			_tween.kill()
+		if not Settings.values.menu_motion:
+			scale = Vector2(to, to)
+			return
 		_tween = create_tween()
 		_tween.tween_property(self, "scale", Vector2(to, to), 0.12).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_CUBIC)
 

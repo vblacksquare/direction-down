@@ -22,6 +22,9 @@ const PLAYERS := [
 ## Shapes of the marks, for rarities and whatever else colour tells.
 const MARKS: PackedStringArray = ["circle", "triangle", "diamond", "star", "square", "hexagon", "cross"]
 ## Ready sets of settings, by the id: name_key and values. Mods add theirs with api.access_preset.
+## See flash().
+const FAINT := 0.15
+
 const PRESETS := {
 	"large": {"name_key": "PRESET_LARGE", "values": {"ui_scale": 1.25, "text_scale": 1.25, "crosshair_size": 1.5,
 		"crosshair_outline": 2.0}},
@@ -127,6 +130,12 @@ static func set_preset(id: String, on: bool) -> void:
 	for name: String in values:
 		if Settings.values.has(name):
 			Settings.set_value(name, values[name] if on else Settings.SCHEMA[name][1])
+
+
+## How bright a sudden light is: whole, or a faint trace when flashes are off. Lamps of effects and whatever else
+## blinks (a mod's too) multiply by it.
+static func flash() -> float:
+	return 1.0 if Settings.values.flashes else FAINT
 
 
 ## The colours that follow the settings, anew. What is drawn once (icons of the HUD) is made again.

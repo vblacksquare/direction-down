@@ -48,6 +48,7 @@ func _run() -> void:
 	await _frames(2)
 	await _check_colors()
 	await _check_captions()
+	await _check_calm()
 	if FileAccess.file_exists(_path):
 		DirAccess.remove_absolute(_path)
 	print("[test] accessibility: %s" % ("ok" if _failed == 0 else "%d failed" % _failed))
@@ -129,6 +130,36 @@ func _check_captions() -> void:
 	_check("every subtitle has its words", bare.map(func(d: SoundDef) -> String: return d.id), [])
 	hud.queue_free()
 	await _frames(2)
+
+
+# --- Flashes and motion ----------------------------------------------------------
+
+func _check_calm() -> void:
+	Settings.set_value("camera_shake", true)
+	Settings.set_value("flashes", true)
+	_check("lights flash whole", Access.flash(), 1.0)
+	Settings.set_value("calm", true)
+	_check("one switch stops flashes, shake, distortions and the motion of menus", [Access.flash(),
+		Settings.values.flashes, Settings.values.camera_shake, Settings.values.hit_flash,
+		Settings.values.distortions, Settings.values.menu_motion], [Access.FAINT, false, false, false, false, false])
+	Settings.set_value("flashes", true)
+	_check("... and holds them off", Settings.values.flashes, false)
+	var stage := MenuStage.new()
+	add_child(stage)
+	await _frames(2)
+	stage.zoom(2.0)
+	stage.turn(100.0)
+	stage.release()
+	var facing := stage.camera.position
+	await _frames(1)
+	var there := stage.camera.position
+	await _frames(3)
+	_check("the menu's camera is there at once and stays", [there.distance_to(facing) > 0.1,
+		stage.camera.position.is_equal_approx(there)], [true, true])
+	stage.queue_free()
+	Settings.set_value("calm", false)
+	_check("off again, what was set before comes back", [Settings.values.camera_shake, Settings.values.flashes,
+		Settings.values.menu_motion], [true, true, true])
 
 
 # --- Layout ----------------------------------------------------------------------
