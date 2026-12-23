@@ -6,18 +6,23 @@ extends Node3D
 
 const CONFIRM := "zone_confirm"
 const CANCEL := "zone_cancel"
-## The circle is this deep, for slopes, metres.
-const DEPTH := 18.0
-const TEXTURE_SIZE := 512
-const GLOW := 1.5
+## The circle's mesh: corners round it, and rings from its middle to its rim, close enough to bend over the terrain.
+const SEGMENTS := 96
+const RINGS := 20
+const CURTAIN_RINGS := 3
+## Behind grass, rocks and hills it shines through with this much of its strength.
+const THROUGH := 0.35
+## A place this much higher than the terrain is on top of something, metres.
+const ON_TOP := 0.4
 
-static var _circle: GradientTexture2D
+static var _circle: ArrayMesh
+static var _through: Shader
 
 ## The ability a place is chosen for, "" for none.
 var ability := ""
 ## Whichever of the two buttons was pressed for a zone does nothing else until it is let go.
 var _taken: Array[String] = []
-var _mark: Decal
+var _mark: MeshInstance3D
 
 
 func _init() -> void:
@@ -67,28 +72,79 @@ func follow(world: World, peer_id: int, drawn_off := Vector3.ZERO) -> void:
 		return
 	var def: AbilityDef = Content.abilities[ability]
 	if _mark == null:
-		_mark = Decal.new()
-		_mark.texture_albedo = _texture()
-		_mark.texture_emission = _mark.texture_albedo
-		_mark.emission_energy = GLOW
+		_mark = _make()
+		for m: ShaderMaterial in [_mark.material_override, _mark.material_override.next_pass]:
+			GroundBlend.register(m)
 		add_child(_mark)
-	_mark.modulate = def.color
-	_mark.size = Vector3(def.zone * 2.0, DEPTH, def.zone * 2.0)
-	global_position = world.zone_point({"kind": "player", "id": peer_id}, def.reach) + drawn_off
+	var at := world.zone_point({"kind": "player", "id": peer_id}, def.reach)
+	var over := at.y - world.level.layout.terrain_at(at.x, at.z)
+	_dress(_mark, def.color, def.zone, over if over > ON_TOP else 0.0)
+	global_position = at + drawn_off
 
 
-## Nearly nothing inside, a thin bright rim.
-static func _texture() -> GradientTexture2D:
-	if _circle == null:
-		var gradient := Gradient.new()
-		gradient.offsets = PackedFloat32Array([0.0, 0.95, 0.965, 0.985, 1.0])
-		gradient.colors = PackedColorArray([Color(1, 1, 1, 0.08), Color(1, 1, 1, 0.12), Color.WHITE, Color.WHITE,
-			Color(1, 1, 1, 0.0)])
-		_circle = GradientTexture2D.new()
-		_circle.width = TEXTURE_SIZE
-		_circle.height = TEXTURE_SIZE
-		_circle.gradient = gradient
-		_circle.fill = GradientTexture2D.FILL_RADIAL
-		_circle.fill_from = Vector2(0.5, 0.5)
-		_circle.fill_to = Vector2(1.0, 0.5)
+## One that lies flat in the middle of `parent`, knowing no terrain: for EffectWarmup.
+static func sample(parent: Node3D) -> void:
+	parent.add_child(_make())
+
+
+## Drawn twice: as it lies there, and faintly through whatever hides it. After the fog, which would swallow it.
+static func _make() -> MeshInstance3D:
+	var shader: Shader = preload("res://src/client/zone_circle.gdshader")
+	if _through == null:
+		_through = Shader.new()
+		_through.code = shader.code.replace("depth_draw_never", "depth_draw_never, depth_test_disabled")
+	var mark := MeshInstance3D.new()
+	mark.mesh = _mesh()
+	mark.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	# The shader moves its corners: never culled by where they were.
+	mark.custom_aabb = AABB(Vector3(-60.0, -60.0, -60.0), Vector3(120.0, 120.0, 120.0))
+	var seen := ShaderMaterial.new()
+	seen.shader = shader
+	var hidden := ShaderMaterial.new()
+	hidden.shader = _through
+	hidden.set_shader_parameter("strength", THROUGH)
+	for m: ShaderMaterial in [seen, hidden]:
+		m.render_priority = VoidFog.PRIORITY + 2
+	seen.next_pass = hidden
+	mark.material_override = seen
+	return mark
+
+
+static func _dress(mark: MeshInstance3D, color: Color, radius: float, lift: float) -> void:
+	var m := mark.material_override as ShaderMaterial
+	while m:
+		m.set_shader_parameter("color", color)
+		m.set_shader_parameter("radius", radius)
+		m.set_shader_parameter("lift", lift)
+		m = m.next_pass as ShaderMaterial
+
+
+## A disc of radius 1 and the curtain on its rim (zone_circle.gdshader).
+static func _mesh() -> ArrayMesh:
+	if _circle:
+		return _circle
+	var corners := PackedVector3Array()
+	var uvs := PackedVector2Array()
+	var indices := PackedInt32Array()
+	var rows: Array[Vector2] = []
+	for k in RINGS + 1:
+		rows.append(Vector2(float(k) / RINGS, 0.0))
+	for k in CURTAIN_RINGS:
+		rows.append(Vector2(1.0, float(k + 1) / CURTAIN_RINGS))
+	for row in rows.size():
+		for i in SEGMENTS + 1:
+			var turn := TAU * i / SEGMENTS
+			corners.append(Vector3(cos(turn), 0.0, sin(turn)) * rows[row].x)
+			uvs.append(rows[row])
+			if row > 0 and i > 0:
+				var a := row * (SEGMENTS + 1) + i
+				var b := a - SEGMENTS - 1
+				indices.append_array([a, a - 1, b, b, a - 1, b - 1])
+	var arrays := []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = corners
+	arrays[Mesh.ARRAY_TEX_UV] = uvs
+	arrays[Mesh.ARRAY_INDEX] = indices
+	_circle = ArrayMesh.new()
+	_circle.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
 	return _circle

@@ -92,8 +92,11 @@ func _check_choice() -> void:
 	_check("nothing yet", [await _frame(p), aim.active()], [[], false])
 	_check("the key only shows the circle", [await _press(p, "F"), aim.active()], [[], true])
 	aim.follow(_world, 7)
-	_check("... where it would fall", [aim.visible, aim._mark.size.x, aim.global_position.is_equal_approx(
+	_check("... where it would fall", [aim.visible, aim._mark.material_override.get_shader_parameter("radius") * 2.0, aim.global_position.is_equal_approx(
 		_world.zone_point({"kind": "player", "id": 7}, 40.0))], [true, 28.0, true])
+	var through := aim._mark.material_override.next_pass as ShaderMaterial
+	_check("... and shines through what hides it", ["depth_test_disabled" in through.shader.code,
+		through.shader.get_shader_uniform_list().size() > 5], [true, true])
 	_check("it stays", [await _frame(p), aim.active()], [[], true])
 	_check("the left button uses it, and throws no spear", [await _press(p, "mouse_left", false), aim.active()], [[grasp], false])
 	_check("... nor while it is still held", await _frame(p), [])
