@@ -557,11 +557,17 @@ func _process(delta: float) -> void:
 		if _flash[slot] <= 0.0:
 			_flash.erase(slot)
 	var now := Time.get_ticks_msec() / 1000.0
+	# The same for every enemy of this frame.
+	var size_dial := Dials.of("enemy_size")
+	var time_dial := Dials.of("enemy_time")
+	var effect_defs := Effects.defs()
+	var pulse_time := MatchClock.now() * 12.0
 	for slot in cur:
 		var c: Array = cur[slot]
 		var t: int = c[1]
 		if t >= _layers.size() or _dead.get(slot, -1) == c[0]:
 			continue
+		var body := (float(c[13]) if c.size() > 13 else 1.0) * size_dial  # _size(c)
 		var a := _progress(c, now)
 		var p: Vector3 = (c[5] as Vector3).lerp(c[2], a)
 		var y := lerp_angle(c[6], c[3], a)
@@ -571,14 +577,14 @@ func _process(delta: float) -> void:
 			mm.instance_count = mm.instance_count * 2
 		var basis := Basis(Vector3.UP, y)
 		if _climbs[t]:
-			basis = basis * Basis(Vector3.RIGHT, _tilt(slot, t, p, y, delta, _size(c)))
+			basis = basis * Basis(Vector3.RIGHT, _tilt(slot, t, p, y, delta, body))
 		var frozen := false
 		if _jolts.has(slot):
-			var jolt := _jolted(slot, c[0], t, delta, _size(c))
+			var jolt := _jolted(slot, c[0], t, delta, body)
 			frozen = jolt[2]
 			p += jolt[0]
 			basis = (jolt[1] as Basis) * basis
-		var size := _drawn_scale(c)
+		var size := _elite_scale(c[12]) * body  # _drawn_scale(c)
 		var upright := basis  # before scaling
 		basis = basis.scaled(Vector3.ONE * _scales[t] * size)
 		mm.set_instance_transform(n, Transform3D(basis, p + Vector3(0.0, _lifts[t] * size, 0.0)))
@@ -586,7 +592,7 @@ func _process(delta: float) -> void:
 		var fx: Variant = _effects.get(slot)
 		if fx != null and fx[0] == c[0]:
 			# Brighter than the body so the tint reads through the glow, with a slow pulse.
-			color = Effects.defs()[fx[1]].color * (1.8 + 0.6 * sin(MatchClock.now() * 12.0 + slot))
+			color = effect_defs[fx[1]].color * (1.8 + 0.6 * sin(pulse_time + slot))
 			if fx[2]:
 				burning.append([Transform3D(upright, p), _defs[t].radius * size, _defs[t].height * size, slot,
 					_flame_color(fx[1])])
@@ -594,7 +600,7 @@ func _process(delta: float) -> void:
 		var data := Color(0.0, 0.0, 0.0, 0.0)
 		if _anims[t]:
 			data = _animate(slot, c, _anims[t], _scales[t] * size, _defs[t].fly_height > 0.0,
-					0.0 if _paused or frozen else delta * _time_rate(c))
+					0.0 if _paused or frozen else delta * (float(c[14]) if c.size() > 14 else 1.0) * time_dial)
 		data.a = c[12]
 		mm.set_instance_custom_data(n, data)
 		counts[t] = n + 1
