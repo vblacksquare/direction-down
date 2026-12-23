@@ -16,6 +16,8 @@ var _port := 0
 
 func _ready() -> void:
 	TranslationServer.set_locale("ru")
+	# A file of its own for the key bindings saved on the way.
+	Settings.load_file("user://loading_net_test_%d.cfg" % OS.get_process_id())
 	InputSetup.apply()
 	Mods.load_all("client")
 	# The RPCs need the same paths as in the game.
@@ -86,6 +88,7 @@ func _run() -> void:
 
 	Net.stop_local_server()
 	print("[test] loading_net: %s" % ("ok" if _failed == 0 else "%d failed" % _failed))
+	DirAccess.remove_absolute(Settings.path)
 	get_tree().quit(1 if _failed > 0 else 0)
 
 

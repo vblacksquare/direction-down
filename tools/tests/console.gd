@@ -16,6 +16,7 @@ var _used: Dictionary = {}
 func _ready() -> void:
 	TranslationServer.set_locale("ru")
 	Net.args["settings"] = OS.get_temp_dir().path_join("dd_console_%d.cfg" % OS.get_process_id())
+	Settings.load_file()
 	UiTheme.install()
 	InputSetup.apply()
 	Mods.load_all("client")

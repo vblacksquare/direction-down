@@ -48,7 +48,8 @@ look on them.
 Tests: `tools/tests/run_all.sh` runs every headless check in `tools/tests/` in parallel (some of them:
 `tools/tests/run_all.sh movement level`); `tools/tests/smoke.sh` plays a match with two bots,
 `tools/tests/bench.sh` times the server with 300 enemies, and `tools/test_mod_download.sh` checks the modpack
-download and join, against a local mock of GitHub. CI, releases and exports: [docs/building.md](docs/building.md).
+download and join, against a local mock of GitHub. All of them run the game in a temporary `HOME`, so none reads or
+writes your settings and profile. CI, releases and exports: [docs/building.md](docs/building.md).
 
 What of the first version's spec is in, and what nobody has seen yet: [docs/v1-status.md](docs/v1-status.md).
 
@@ -181,7 +182,7 @@ It fights the same way to its end, and killing it opens the way off the planet. 
 Ground enemies head straight for their player while the way is clear. When a wall, a drop they can't climb or a
 platform is in the way, they follow a path field shared by the whole swarm: one search for each group of nearby
 players and kind of body, not one per enemy. Spiders climb walls (and walk round very tall ones), golems and the
-boss keep to gaps wide enough for them, wisps fly over. `godot --headless --path . --script
+boss keep to gaps wide enough for them, wisps fly over. `HOME=$(mktemp -d) godot --headless --path . --script
 res://tools/tests/run.gd -- res://tools/measure_reach.gd` measures how many enemies reach a player in awkward
 places on real levels.
 
