@@ -136,7 +136,7 @@ static func _stick_point(local: Player, ctx: Dictionary) -> Variant:
 		dir = Basis(Vector3.UP, local.yaw) * Vector3.FORWARD
 	var reach := STICK_REACH * (stick.length() if ctx.get("placing", false) and stick != Vector2.ZERO else 1.0)
 	var at := local.position + dir * reach
-	if ctx.get("placing", false):
+	if ctx.get("placing", false) and local.world.level:
 		return Vector3(at.x, local.world.level.height_at(at.x, at.z), at.z)
 	# Level with the eye: flat ahead.
 	return Vector3(at.x, local.eye().y, at.z)

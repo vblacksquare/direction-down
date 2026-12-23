@@ -126,6 +126,14 @@ func _check_pause() -> void:
 	_world.pause_holds.lift(1)
 	_check("without a host anybody lifts it", [_world.paused, _world.pause_holds.holding()], [false, false])
 
+	# The console's restart of a paused run leaves no player's pause behind.
+	_world._pause("T", false)
+	_world.paused = false
+	_world._reset_run(false)
+	_world.set_pause("talk", true)
+	_world.set_pause("talk", false)
+	_check("a restart forgets the players' pause", _world.paused, false)
+
 	_world.set_pause("talk", true)
 	_world.finish_run(false)
 	_check("the run's end drops every hold", [_world.pause_holds.holding(), _world.paused, _world.run_over],

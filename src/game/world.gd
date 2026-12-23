@@ -1486,6 +1486,7 @@ func _reset_run(choose: bool = true) -> void:
 	run_over = false
 	_run_begun = false
 	pause_holds.release_all()
+	pause_holds.player_paused = false
 	run_time = 0.0
 	difficulty = 1.0
 	difficulty_floor = 1.0
