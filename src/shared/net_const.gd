@@ -8,6 +8,9 @@ class_name NetConst
 const F_BUTTONS := 5
 const F_ABILITIES := 6
 const F_VIEW := 7
+## The ninth element of a frame, only while there are moving platforms or "move." hooks: the server's time the input is
+## run at, as the client has it (Platforms.input_time).
+const F_TIME := 8
 const FRAME_SIZE := 8
 const BTN_JUMP := 1
 const BTN_SPRINT := 2

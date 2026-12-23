@@ -406,6 +406,8 @@ class AbilitySlot:
 	var _max_charges := 1
 	var _cd := 0.0
 	var _no_mana := false
+	var _cost := 0.0
+	var _whole := 0.0
 	var _blocked := false
 	var _flash := 0.0
 	var _gauge := 0.0  # of a weapon: how far a bow is drawn, how hot a beam is
@@ -428,8 +430,9 @@ class AbilitySlot:
 		_mono = HudStyle.monogram(Describe.label(def.name_key, def.id))
 
 	## state: [charges, seconds to the next charge, max charges], of a weapon more (WeaponDef).
-	## blocked: needs the weapon that is not in the hand (AbilityDef.armed).
-	func update(state: Array, mana: float, delta: float, blocked: bool = false) -> void:
+	## blocked: needs the weapon that is not in the hand (AbilityDef.armed), or a mod holds it back. cost: the mana a use
+	## takes now, below 0 for the ability's own.
+	func update(state: Array, mana: float, delta: float, blocked: bool = false, cost: float = -1.0) -> void:
 		var had := _charges
 		_blocked = blocked
 		_charges = int(state[0])
@@ -441,7 +444,9 @@ class AbilitySlot:
 			var shown: Variant = def.gauge.call(Gamepad.player)
 			if shown is Dictionary:
 				_own_gauge = shown
-		_no_mana = mana < def.mana_cost
+		_cost = def.mana_cost if cost < 0.0 else cost
+		_whole = Abilities.recharge_length(state, def)
+		_no_mana = mana < _cost
 		if _charges > had and is_inside_tree() and Settings.values.flashes:
 			_flash = 1.0
 		_flash = maxf(_flash - delta * 2.2, 0.0)
@@ -455,7 +460,7 @@ class AbilitySlot:
 		var recharging := _charges < _max_charges and _cd > 0.0 and not brief
 		var usable := (_charges > 0 or brief) and not _no_mana and not _blocked
 		var waiting := recharging and _charges == 0
-		var whole := def.cooldown
+		var whole := _whole
 		if w:
 			whole = w.cool_time if w.heat_time > 0.0 else w.reload_time
 		var done := 1.0 - clampf(_cd / maxf(whole, 0.01), 0.0, 1.0)
@@ -471,8 +476,8 @@ class AbilitySlot:
 		elif _no_mana:
 			_middle(tr("HUD_NO_MANA").to_upper(), 16, UiStyle.mana)
 		HudWidgets.paint_level(_box, _level_number, _level)
-		if def.mana_cost > 0.0:
-			HudWidgets.outlined(_box, Vector2(SIZE - 3.0, 12.0), str(roundi(def.mana_cost)), 14, UiStyle.mana, true)
+		if _cost > 0.0:
+			HudWidgets.outlined(_box, Vector2(SIZE - 3.0, 12.0), str(roundi(_cost)), 14, UiStyle.mana, true)
 		_draw_key(usable)
 
 	func _draw_stroke(line: Rect2, usable: bool, brief: bool, done: float) -> void:

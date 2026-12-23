@@ -55,7 +55,9 @@ func update(p_world: World, delta: float) -> void:
 	_placed.clear()
 	var camera := get_viewport().get_camera_3d() if is_inside_tree() else null
 	# Allies keep their bars with enemy bars off, as teammates keep their tags.
-	var wanted: bool = world.enemy_view != null and (Settings.values.enemy_bars or not world.enemy_view.sides.is_empty())
+	var things: bool = world.entities.targetable > 0
+	var wanted: bool = world.enemy_view != null and (Settings.values.enemy_bars or things
+		or not world.enemy_view.sides.is_empty())
 	if camera and wanted and not world.run_over and not world.loading_level:
 		_look_in -= delta
 		var look := _look_in <= 0.0
@@ -63,6 +65,9 @@ func update(p_world: World, delta: float) -> void:
 			_look_in = LOOK_TIME
 		bars = build(camera.global_position, look, EnemyView.sides_of(camera))
 		Hooks.emit("enemy.bars", {"world": world, "bars": bars})
+		# After the hook: its bars are of enemies, with their slots.
+		if things:
+			bars.append_array(_entity_bars(camera.global_position))
 		_place(camera, look, delta)
 	else:
 		bars = []
@@ -110,6 +115,24 @@ func build(from: Vector3, regroup: bool, sides: Array[Plane] = []) -> Array:
 		var at: Vector3 = bodies[slot][2]
 		if not crowds.of_slot.has(slot) and EnemyView.in_sight(sides, at, from.distance_squared_to(at), BAR_REACH):
 			out.append(_single_bar(slot, bodies[slot]))
+	return out
+
+
+## A bar over every entity that can be hurt, as an ally has one; {"entity": id} instead of enemy slots. With enemy
+## bars off only those of the players' side.
+func _entity_bars(from: Vector3) -> Array:
+	var out: Array = []
+	for e: Dictionary in world.entities.list.values():
+		var ally: bool = e.team == EnemySides.PLAYERS
+		var at: Vector3 = e.position
+		if e.max_health <= 0.0 or not (ally or Settings.values.enemy_bars) or from.distance_to(at) > REACH:
+			continue
+		var def := Entities.def_of(e)
+		var title := Describe.label(def.name_key, def.id).to_upper()
+		out.append({"key": "e%d" % e.id, "slots": [], "entity": e.id, "count": 1,
+			"name": tr("HUD_ALLY_NAME") % title if ally else title, "color": ALLY_COLOR if ally else UiStyle.bone,
+			"share": e.health / e.max_health, "text": "", "effects": [], "ally": ally,
+			"position": at + Vector3(0.0, def.height + ABOVE, 0.0), "wide": false})
 	return out
 
 

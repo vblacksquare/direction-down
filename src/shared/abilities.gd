@@ -36,6 +36,38 @@ static func owned(items: Dictionary) -> Dictionary:
 	return out
 
 
+## The mana one use costs a body with these stats ("mana_cost_pct").
+static func cost_of(def: AbilityDef, stats: Dictionary) -> float:
+	return def.mana_cost * maxf(1.0 + float(stats.get("mana_cost_pct", 0.0)) / 100.0, 0.0)
+
+
+## Seconds a charge takes to come back to a body with these stats ("cooldown_pct"). A weapon keeps its own pace: the
+## time between its attacks is attack speed's.
+static func cooldown_of(def: AbilityDef, stats: Dictionary) -> float:
+	if def.weapon or def.attack:
+		return def.cooldown
+	return maxf(def.cooldown * (1.0 + float(stats.get("cooldown_pct", 0.0)) / 100.0), 0.05)
+
+
+## How long the recharge of an entry of Player.ability_state takes: what its last use set, else the ability's own.
+static func recharge_length(s: Array, def: AbilityDef) -> float:
+	return float(s[3]) if def.weapon == null and s.size() > 3 else def.cooldown
+
+
+## What using an ability would take right now, after its `can_use` and the hook "ability.check": `cancel` (it may not be
+## used), `mana` and `cooldown`. On the server and on the owning client, which have to come to the same.
+static func check(p: Player, def: AbilityDef, stacks: int) -> Dictionary:
+	var ctx := {"world": p.world, "body": p, "ability": def.id, "stacks": stacks, "mana": cost_of(def, p.stats),
+		"cooldown": cooldown_of(def, p.stats), "cancel": false}
+	if def.can_use.is_valid() and not def.can_use.call(p, stacks):
+		ctx.cancel = true
+	elif Hooks.has_handlers("ability.check"):
+		Hooks.emit("ability.check", ctx)
+		ctx.mana = maxf(float(ctx.mana), 0.0)
+		ctx.cooldown = maxf(float(ctx.cooldown), 0.05)
+	return ctx
+
+
 ## Brings `state` (ability id -> [charges, recharge time left, max charges], of a weapon two more: see
 ## WeaponDef) in line with the items.
 ## New abilities and new charges arrive ready to use.
@@ -123,7 +155,7 @@ static func recharge(state: Dictionary, delta: float, attack_speed: float = 1.0)
 		s[1] = float(s[1]) - delta * (attack_speed if def.attack else Dials.of("cooldown_speed"))
 		if s[1] <= 0.0:
 			s[0] += 1
-			s[1] = def.cooldown if s[0] < s[2] else 0.0
+			s[1] = recharge_length(s, def) if s[0] < s[2] else 0.0
 
 
 ## Whether the key of ability `id` is down in this input frame: for mods, in "move.velocity" and the like.
@@ -158,7 +190,10 @@ static func activate(p: Player, frame: Array) -> Array[String]:
 		if w and w.charge_time > 0.0:
 			continue  # _tend_weapons draws and shoots it
 		var s: Array = p.ability_state[def.id]
-		if not (w.ready(s) if w else int(s[0]) > 0) or (p.mana < def.mana_cost and not infinite_mana):
+		if not (w.ready(s) if w else int(s[0]) > 0):
+			continue
+		var terms := check(p, def, int(have.get(def.id, 1)))
+		if terms.cancel or (p.mana < terms.mana and not infinite_mana):
 			continue
 		if w:
 			w.spend(s)
@@ -166,10 +201,11 @@ static func activate(p: Player, frame: Array) -> Array[String]:
 				p.velocity -= PlayerMotor.aim_dir(float(frame[3]), float(frame[4])) * w.recoil
 		elif not (no_cooldowns and not def.attack and not def.hold):
 			s[0] -= 1
+			_set_length(s, def, terms.cooldown)
 			if s[1] <= 0.0:
-				s[1] = def.cooldown
+				s[1] = terms.cooldown
 		if not infinite_mana:
-			p.mana -= def.mana_cost
+			p.mana -= terms.mana
 		if def.predict.is_valid():
 			def.predict.call(p.motor, frame, p.stats, int(have.get(def.id, 1)))
 		used.append(def.id)
@@ -200,12 +236,32 @@ static func _tend_weapons(p: Player, frame: Array, quiet: bool, used: Array[Stri
 		if quiet or def.armed and weapon_out(p.ability_state):
 			s[WeaponDef.GAUGE] = 0.0
 		elif wanted.has(index_of(id)):
-			if w.ready(s) and (drawn > 0.0 or p.mana >= def.mana_cost or infinite_mana):
+			if w.ready(s) and (drawn > 0.0 or _may_draw(p, def)):
 				s[WeaponDef.GAUGE] = minf(drawn + NetConst.PHYS_DT * MatchClock.speed() * p.time_rate() * p.attack_speed() / w.charge_time, 1.0)
 		elif drawn > 0.0:
 			s[WeaponDef.GAUGE] = 0.0
+			var terms := check(p, def, int(owned(p.items).get(id, 1)))
+			if terms.cancel:
+				continue
 			w.spend(s, drawn)
 			if not infinite_mana:
-				p.mana = maxf(p.mana - def.mana_cost, 0.0)
+				p.mana = maxf(p.mana - terms.mana, 0.0)
 			p.drawn[id] = w.charge_of(drawn) if w.kind == "throwing" else drawn
 			used.append(id)
+
+
+static func _may_draw(p: Player, def: AbilityDef) -> bool:
+	var terms := check(p, def, int(owned(p.items).get(def.id, 1)))
+	return not terms.cancel and (infinite_mana or p.mana >= terms.mana)
+
+
+## Keeps a cooldown other than the ability's own in the entry, for the charges that come back after this one. A weapon's
+## entry holds other things there.
+static func _set_length(s: Array, def: AbilityDef, cooldown: float) -> void:
+	if def.weapon:
+		return
+	if not is_equal_approx(cooldown, def.cooldown):
+		s.resize(4)
+		s[3] = cooldown
+	elif s.size() > 3:
+		s.resize(3)

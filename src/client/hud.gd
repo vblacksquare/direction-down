@@ -651,7 +651,8 @@ func _emit_update(p: Player) -> void:
 		var def: AbilityDef = Content.abilities[id]
 		var s: Array = p.ability_state[id]
 		abilities.append({"id": id, "name": tr(def.name_key), "key": AbilityBinds.tag_text(id), "charges": int(s[0]),
-			"max_charges": int(s[2]), "recharge": float(s[1]), "cooldown": def.cooldown, "mana_cost": def.mana_cost})
+			"max_charges": int(s[2]), "recharge": float(s[1]), "cooldown": Abilities.cooldown_of(def, p.stats),
+			"mana_cost": Abilities.cost_of(def, p.stats)})
 	var effects: Array = []
 	for e: int in p.effects:
 		effects.append({"id": Effects.defs()[e].id, "time": float(p.effects[e][0]), "stacks": int(p.effects[e][1])})
@@ -979,12 +980,16 @@ func _update_abilities(p: Player, delta: float) -> void:
 		if w and w.winding(p.ability_state[id]):
 			charge = w.charge_of(float(p.ability_state[id][WeaponDef.GAUGE]))
 	_charge.show_charge(charge, delta)
+	var levels := Abilities.owned(p.items)
 	for id: String in _slots:
 		var s: Variant = p.ability_state.get(id)
 		if s == null:
 			continue
 		var def: AbilityDef = Content.abilities[id]
-		_slots[id].update(s, p.mana, delta, def.armed and (out or winding and def.weapon == null))
+		# What a mod holds back looks like what lacks its weapon, and costs what it would cost now.
+		var terms := Abilities.check(p, def, int(levels.get(id, 1)))
+		_slots[id].update(s, p.mana, delta, def.armed and (out or winding and def.weapon == null) or terms.cancel,
+			terms.mana)
 	if _passives:
 		for icon: HudWidgets.PassiveIcon in _passives.get_children():
 			icon.update(p.mana / maxf(p.stats["max_mana"], 1.0))

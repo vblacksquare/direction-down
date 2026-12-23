@@ -270,8 +270,13 @@ func _touch(p: Player, f: Flight, at: Vector3, body: Dictionary, normal: Vector3
 
 ## How far a body's surface is from its middle, metres.
 func _radius(body: Dictionary) -> float:
-	return world.enemies.radius_of(body.id) if body.kind == "enemy" \
-		else PLAYER_RADIUS * world.size_of_player(body.id)
+	match body.kind:
+		"enemy":
+			return world.enemies.radius_of(body.id)
+		"entity":
+			var entity := world.entities.info(body.id)
+			return 0.0 if entity.is_empty() else Entities.def_of(entity).radius
+	return PLAYER_RADIUS * world.size_of_player(body.id)
 
 
 ## Sends the weapon on from a hit as the handlers wanted. True if they changed its way.
@@ -317,6 +322,13 @@ func _bodies(p: Player, f: Flight, from: Vector3, to: Vector3) -> Array:
 			var body := {"kind": "enemy", "id": e}
 			if not f.met.has(world.encode_ref(body)):
 				out.append([from.distance_to(near), body])
+	for e: Dictionary in world.entities.list.values():
+		if e.max_health <= 0.0 or e.health <= 0.0 or (e.team == EnemySides.PLAYERS and not world.friendly_fire):
+			continue
+		var along := Entities.ray_distance(e, from, from.direction_to(to))
+		var body := Entities.ref(e.id)
+		if along >= 0.0 and along <= from.distance_to(to) + f.def.radius * f.size and not f.met.has(world.encode_ref(body)):
+			out.append([along, body])
 	var me := {"kind": "player", "id": p.peer_id}
 	var ally := FriendlyFire.on_ray(world, me, from, from.direction_to(to), from.distance_to(to))
 	if not ally.is_empty() and not f.met.has(world.encode_ref(ally.body)) and not world.ref_invulnerable(ally.body):

@@ -94,6 +94,7 @@ func drop(p: Player, item_id: String) -> bool:
 		return false
 	_last_drop[p.peer_id] = world.run_time
 	var health := p.hp
+	var before := p.items.duplicate()
 	p.items[item_id] = int(p.items[item_id]) - 1
 	if p.items[item_id] <= 0:
 		p.items.erase(item_id)
@@ -101,6 +102,7 @@ func drop(p: Player, item_id: String) -> bool:
 	# Parting with an item never heals or hurts more than the new maximum asks.
 	p.hp = minf(health, p.stats["max_health"])
 	_send_items(p)
+	world.builds.changed(p, before)
 	var entry := {"id": _next_id, "item": item_id, "pos": _landing(p)}
 	_next_id += 1
 	list[entry.id] = entry
@@ -150,21 +152,27 @@ func shift(id: int, at: Vector3) -> void:
 		world._s_pickup_added.rpc_id(rp, id, entry.item, at)
 
 
-## Gone from the world before anybody else can reach for it: one item, one taker.
+## Gone from the world before anybody else can reach for it: one item, one taker. One who may not take it (ItemDef,
+## "item.before_take") is told why, and it stays.
 func take(p: Player, entry: Dictionary) -> bool:
 	if not list.has(entry.id):
+		return false
+	var item_id: String = entry.item
+	var allowed := world.builds.terms(p, item_id, 1, "pickup")
+	if allowed.count < 1:
+		world.builds.tell(p, allowed.why)
 		return false
 	list.erase(entry.id)
 	for rp: int in world.ready_peers:
 		world._s_pickup_removed.rpc_id(rp, entry.id)
-	var item_id: String = entry.item
 	if entry.get("fresh", false):
 		print("[server] %s took %s" % [p.player_name, item_id])
-		world.give_item(p, item_id)
+		world.builds.add(p, item_id, allowed.count)
 		return true
 	var health := p.hp
 	var before := p.ability_state.duplicate(true)
-	p.items[item_id] = int(p.items.get(item_id, 0)) + 1
+	var had_items := p.items.duplicate()
+	p.items[item_id] = int(p.items.get(item_id, 0)) + allowed.count
 	p.recompute_stats()
 	# A passed item brings no health and no ready charges, or passing it back and forth would refill both.
 	p.hp = minf(health, p.stats["max_health"])
@@ -175,8 +183,9 @@ func take(p: Player, entry: Dictionary) -> bool:
 			state[0] = had
 			var ability: AbilityDef = Content.abilities[id]
 			if state[1] <= 0.0:
-				state[1] = ability.weapon.reload_time if ability.weapon else ability.cooldown
+				state[1] = ability.weapon.reload_time if ability.weapon else Abilities.cooldown_of(ability, p.stats)
 	_send_items(p)
+	world.builds.changed(p, had_items)
 	world.push_event(["pickup", p.peer_id, item_id])
 	world.counters.takes += 1
 	print("[server] %s took %s" % [p.player_name, item_id])

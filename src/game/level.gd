@@ -83,6 +83,8 @@ var _hsize := 0
 ## Overhead solids (boxes that are not walkable): cell of `heights` -> Vector2(bottom, top). Projectiles and enemies'
 ## shots stop in them, flying enemies stay under them; the ground below is what it was. One storey only.
 var roofs: Dictionary = {}
+## The moving platforms while there are any: projectiles stop on them, drawn things are moved with them.
+var movers: Platforms
 ## What has been put on the level during play.
 var stamps: LevelStamps
 var _visuals := true
@@ -206,6 +208,7 @@ func build(run_seed: int, with_visuals: bool, info: Dictionary = {}, spread: boo
 		_weather_view = WeatherView.new()
 		_weather_view.setup(self, air)
 		add_child(_weather_view)
+		LevelDress.apply(self)
 		if tide:
 			Perf.step("level: tide view")
 			_tide_view = TideView.new()
@@ -419,10 +422,12 @@ func apply_graphics() -> void:
 	for volume in _mist:
 		(volume as FogVolume).visible = mist
 	_env.volumetric_fog_enabled = mist
-	_border_mat.set_shader_parameter("steps", BORDER_STEPS if mist else BORDER_STEPS_LOW)
+	if _border_mat:
+		_border_mat.set_shader_parameter("steps", BORDER_STEPS if mist else BORDER_STEPS_LOW)
 	_env.glow_enabled = bool(Settings.values.bloom)
 	Graphics.apply_sun(_sun, SUN_SHADOW_DISTANCE, DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS)
-	_sky_mat.set_shader_parameter("planet_radius", air.planet_radius if _far_scenery() else 0.0)
+	if _sky_mat:  # null: a mod's sky is not a shader
+		_sky_mat.set_shader_parameter("planet_radius", air.planet_radius if _far_scenery() else 0.0)
 	if _far_scenery() and _vista == null:
 		Perf.step("level: vista")
 		_vista = LevelVista.new()
@@ -448,7 +453,8 @@ func update_outside(outside: float, delta: float) -> void:
 	_env.fog_light_color = air.fog_color.lerp(air.fog_color_lost, _fog_amount)
 	_env.fog_sky_affect = lerpf(0.5, 1.0, _fog_amount)
 	# Darkens along with the haze: the two stay one fog.
-	_border_mat.set_shader_parameter("color", air.border_color.lerp(air.fog_color_lost, _fog_amount * 0.7))
+	if _border_mat:
+		_border_mat.set_shader_parameter("color", air.border_color.lerp(air.fog_color_lost, _fog_amount * 0.7))
 	if _env.volumetric_fog_enabled:
 		_env.volumetric_fog_density = lerpf(air.mist_air, air.mist_air_lost, _fog_amount)
 
@@ -937,7 +943,7 @@ func show_air(p_air: Dictionary, with_sky: bool = true) -> void:
 		_mist_mat.albedo = air.mist_color
 	if _border_mat:
 		_border_mat.set_shader_parameter("density", air.border_density * BORDER_DENSITY)
-	if with_sky:
+	if with_sky and _sky_mat:
 		for p: String in LevelAtmosphere.SKY:
 			_sky_mat.set_shader_parameter(p, air[LevelAtmosphere.SKY[p]])
 

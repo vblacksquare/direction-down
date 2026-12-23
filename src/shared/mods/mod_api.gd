@@ -92,6 +92,36 @@ func elite(d: Dictionary) -> EliteDef:
 	return def
 
 
+## A look the server puts on bodies with world.set_look (LookDef): a tint, a glow, a model hung on them, a size.
+## A both-side mod has to bring it.
+func look(d: Dictionary) -> LookDef:
+	var def := LookDef.new(d, mod.id)
+	_check_fields("look", def, d)
+	if def.model != "":
+		def.model = _asset("look " + def.id, def.model)
+	Content.register_look(def)
+	return def
+
+
+## A ready `view` for an enemy, a projectile, an item or a weapon (ModelView): a .glb of the mod with its textures,
+## its AnimationPlayer's clips played by what the body is doing. No Blender baking.
+func model_view(path: String, options: Dictionary = {}) -> Callable:
+	for key: Variant in options:
+		if key not in ["height", "scale", "yaw", "corpse"]:
+			Mods.report("%s: model_view %s: unknown option \"%s\"%s" % [mod.id, path, key,
+				ModCheck.hint(str(key), ["height", "scale", "yaw", "corpse"])])
+	return ModelView.view_of(_asset("model_view", path), options)
+
+
+## The full path of a mod's file; one that isn't there is reported, and the path is "".
+func _asset(what: String, path: String) -> String:
+	var full := path if path.begins_with("res://") else mod.dir.path_join(path)
+	if ModFiles.exists(full):
+		return full
+	Mods.report("%s: %s: no file %s" % [mod.id, what, full])
+	return ""
+
+
 ## A new shape for enemy_attack (AttackShapeDef); register it before the attacks that use it. A both-side mod has to
 ## bring it.
 func attack_shape(d: Dictionary) -> AttackShapeDef:
@@ -332,6 +362,26 @@ func motor_state(d: Dictionary) -> void:
 			Mods.report("%s: motor state \"%s\" must be a bool, a number or a vector" % [mod.id, field])
 		else:
 			Content.register_motor_field(field, d[field])
+
+
+## A way for a moving platform to go, told by time (`world.platforms.add({"path": {"func": id, "args": ...}})`):
+## func(t, args) -> Vector3 (where its middle is), [Vector3, yaw] or {"center", "yaw"}; `t`: seconds since it set off.
+## It must give the same for the same `t` everywhere: no random numbers, nothing of the match. Belongs in a both-side mod.
+func platform_path(id: String, fn: Callable) -> void:
+	if not fn.is_valid() or not ModLint.takes(fn, 2):
+		Mods.report("%s: api.platform_path(\"%s\"): takes func(t, args)" % [mod.id, id])
+	else:
+		Content.platform_paths[id] = fn
+
+
+## What a driver's input does to a vehicle (`world.platforms.add({"drive": id})`): func(input, state, delta) changes
+## `state` {center, yaw, velocity, data}; the game then moves it. Run by the server, and by the driver's own client if
+## `predict` (then it must go by `input`, `state` and the level alone). Belongs in a both-side mod.
+func platform_drive(id: String, fn: Callable, predict: bool = true) -> void:
+	if not fn.is_valid() or not ModLint.takes(fn, 3):
+		Mods.report("%s: api.platform_drive(\"%s\"): takes func(input, state, delta)" % [mod.id, id])
+	else:
+		Content.platform_drives[id] = {"drive": fn, "predict": predict}
 
 
 ## A planet of its own for levels to lie on (PlanetDef): air and light, pieces, textures, far scenery, rules, a generator.
@@ -696,6 +746,17 @@ func map_object(d: Dictionary) -> MapObjectDef:
 	if def.model != "" and not def.model.begins_with("res://"):
 		def.model = mod.dir.path_join(def.model)
 	Content.register_map_object(def)
+	return def
+
+
+## A networked thing of the mod's own: a turret, a payload, a totem, somebody to talk to (EntityDef). The server spawns
+## them (world.entities.spawn). The model is relative to the mod's folder.
+func entity(d: Dictionary) -> EntityDef:
+	var def := EntityDef.new(d, mod.id)
+	_check_fields("entity", def, d)
+	if def.model != "" and not def.model.begins_with("res://"):
+		def.model = mod.dir.path_join(def.model)
+	Content.register_entity(def)
 	return def
 
 

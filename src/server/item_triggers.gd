@@ -94,7 +94,14 @@ class Trigger:
 	func health_share_of(body: Dictionary) -> float:
 		if not world.ref_alive(body):
 			return 0.0
-		var hp_now: float = world.players[body.id].hp if body.kind == "player" else world.enemies.hp[body.id]
+		var hp_now: float
+		match body.kind:
+			"player":
+				hp_now = world.players[body.id].hp
+			"entity":
+				hp_now = float(world.entities.info(body.id).health)
+			_:
+				hp_now = world.enemies.hp[body.id]
 		return clampf(hp_now / maxf(world.ref_max_health(body), 1.0), 0.0, 1.0)
 
 	func sliding() -> bool:
@@ -151,6 +158,10 @@ class Trigger:
 				for body in sides.around(sides.team_of(owner), at, radius):
 					if body not in skip and out.size() < most:
 						out.append(body)
+		if world.entities.targetable > 0:
+			for body in world.entities.around(at, radius, world.enemies.sides.team_of(owner), true):
+				if body not in skip and out.size() < most:
+					out.append(body)
 		return out
 
 	## Damages everybody round a point; returns them.
@@ -189,7 +200,7 @@ class Trigger:
 
 	func heal(p_amount: float) -> void:
 		if world.ref_alive(owner):
-			world.ref_heal(owner, p_amount)
+			world.ref_heal(owner, p_amount, owner)
 
 	## Draws an effect of the game on every client (Fx.play: thinned in a busy fight), a few a tick.
 	func show(vfx: String, at: Vector3, args: Dictionary = {}) -> void:

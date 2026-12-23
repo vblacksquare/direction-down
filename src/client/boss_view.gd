@@ -318,6 +318,8 @@ func add_telegraph(data: Dictionary) -> void:
 		# An ally's attack: the players' neon and no filling in, so that nobody runs from it.
 		fill.visible = false
 		_tint(node, Palette.PLAYER_NEON)
+	if Hooks.has_handlers("telegraph.draw"):
+		_restyle(id, data, node, Palette.PLAYER_NEON if friendly else Palette.DANGER)
 	_animate_attack(data)
 
 
@@ -331,6 +333,24 @@ static func _tint(node: Node, color: Color) -> void:
 			material.albedo_color = Color(color, material.albedo_color.a * 0.6)
 	for child in node.get_children():
 		_tint(child, color)
+
+
+## A mod's say in how a telegraph looks: hidden with `cancel` (its sound and the enemy's motion stay), or its flat
+## shapes in another `color`, or anything added to `node`.
+func _restyle(id: int, data: Dictionary, node: Node3D, was: Color) -> void:
+	var ctx := Hooks.emit("telegraph.draw", {"world": world, "id": id, "attack": data.get("attack", ""),
+		"shape": data.shape, "data": data, "node": node, "color": was, "cancel": false})
+	if ctx.cancel:
+		node.visible = false
+	elif ctx.color != was:
+		for mi: MeshInstance3D in node.find_children("*", "MeshInstance3D", true, false):
+			var meshes: Mesh = mi.mesh
+			for i in (meshes.get_surface_count() if meshes else 0):
+				var m := mi.get_active_material(i) as StandardMaterial3D
+				if m and Color(m.albedo_color, 1.0).is_equal_approx(Color(was, 1.0)):
+					m = m.duplicate()
+					m.albedo_color = Color(ctx.color, m.albedo_color.a * (ctx.color as Color).a)
+					mi.set_surface_override_material(i, m)
 
 
 ## Under a tide a telegraph is drawn on the sea, which would hide it on the bed. Looks only: the server hits by the

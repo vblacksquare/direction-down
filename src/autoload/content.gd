@@ -18,6 +18,7 @@ var attack_shapes: Dictionary = {} # id -> AttackShapeDef
 var alarms: Dictionary = {}    # id -> AlarmDef
 var camps: Dictionary = {}  # id -> CampDef
 var elites: Dictionary = {}    # id -> EliteDef
+var looks: Dictionary = {}     # id -> LookDef, what the server puts on a body (World.set_look)
 var music: Dictionary = {}     # id -> MusicDef, a layer of a track
 var intro: IntroDef            # the opening, null for none
 var ambiences: Dictionary = {} # id -> AmbienceDef, the sound of the place
@@ -58,11 +59,15 @@ var rule_base: Dictionary = {} # mod id -> {rule id: value}, the same for rules;
 ## What mods add to the predicted movement state: name -> its value at first, and the names, sorted.
 var motor_state: Dictionary = {}
 var motor_fields: Array = []
+## The mods' paths and vehicles of moving platforms (Platforms): id -> func, id -> {"drive", "predict"}.
+var platform_paths: Dictionary = {}
+var platform_drives: Dictionary = {}
 var level_pieces: Dictionary = {} # id -> LevelPieceDef
 var vfx: Dictionary = {}        # id -> VfxDef, the mods' visual effects and changes to the game's (Fx)
 var animations: Dictionary = {} # id -> AnimationDef, the mods' hero animations
 var map_objects: Dictionary = {} # id -> MapObjectDef
 var map_object_groups: Dictionary = {} # id -> {"count", "mod_id"}
+var entities: Dictionary = {} # id -> EntityDef
 ## Far scenery models the client places beyond the world edge: {"path", "min_distance", "max_distance", "count_min", "count_max"}.
 var level_vista: Array[Dictionary] = []
 ## The tileable terrain and water textures of the level, from textures.json (see ModApi.level_textures):
@@ -122,6 +127,11 @@ func register_elite(def: EliteDef) -> void:
 	elites[def.id] = def
 
 
+func register_look(def: LookDef) -> void:
+	_note_replaced("look", looks.get(def.id), def)
+	looks[def.id] = def
+
+
 func register_effect(def: EffectDef) -> void:
 	_note_replaced("effect", effects.get(def.id), def)
 	effects[def.id] = def
@@ -153,6 +163,11 @@ func _note_replaced(kind: String, old: Variant, def: Variant) -> void:
 func register_map_object(def: MapObjectDef) -> void:
 	_note_replaced("map object", map_objects.get(def.id), def)
 	map_objects[def.id] = def
+
+
+func register_entity(def: EntityDef) -> void:
+	_note_replaced("entity", entities.get(def.id), def)
+	entities[def.id] = def
 
 
 func register_projectile(def: ProjectileDef) -> void:
@@ -452,6 +467,7 @@ func clear() -> void:
 	alarms.clear()
 	camps.clear()
 	elites.clear()
+	looks.clear()
 	music.clear()
 	actions.clear()
 	commands.clear()
@@ -484,10 +500,13 @@ func clear() -> void:
 	Dials.refresh()
 	motor_state.clear()
 	motor_fields.clear()
+	platform_paths.clear()
+	platform_drives.clear()
 	level_pieces.clear()
 	PieceSolid.forget()
 	map_objects.clear()
 	map_object_groups.clear()
+	entities.clear()
 	level_scatter.clear()
 	level_vista.clear()
 	level_textures.clear()

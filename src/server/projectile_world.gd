@@ -257,6 +257,10 @@ func _context(i: int, def: ProjectileDef) -> Dictionary:
 
 
 func _body_at(i: int, p: Vector3, r: float, targets: Array) -> Dictionary:
+	if world.entities.targetable > 0:
+		var entity := _entity_body(i, p, r)
+		if not entity.is_empty():
+			return entity
 	if by_player[i] == 0:
 		for t: Array in targets:
 			var feet: Vector3 = t[1]
@@ -267,7 +271,7 @@ func _body_at(i: int, p: Vector3, r: float, targets: Array) -> Dictionary:
 				var body := {"kind": "player", "id": t[0]}
 				if not world.ref_invulnerable(body) and not _has_met(i, body):
 					return body
-		return _side_body(i, p, r) if world.enemies.sides.sided > 0 else {}
+		return _side_body(i, p, r) if world.enemies.sides.sided > 0 or team[i] > EnemySides.PLAYERS else {}
 	if world.friendly_fire:
 		for body in FriendlyFire.around(world, world.decode_ref(owner[i]), p, r):
 			if not world.ref_invulnerable(body) and not _has_met(i, body):
@@ -308,6 +312,16 @@ func _body_at(i: int, p: Vector3, r: float, targets: Array) -> Dictionary:
 						best = e
 						best_gap = gap
 	return {} if best < 0 else {"kind": "enemy", "id": best}
+
+
+## The entity of another side that a shot flies into; a player with friendly fire hits those of the players too.
+func _entity_body(i: int, p: Vector3, r: float) -> Dictionary:
+	var own := Entities.id_of(owner[i])
+	var spare := not (owner[i] > 0 and world.friendly_fire)
+	for body in world.entities.around(p, r, team[i], spare):
+		if body.id != own and not _has_met(i, body):
+			return body
+	return {}
 
 
 ## The enemy of another side that the shot of one side flies into.
@@ -395,6 +409,9 @@ func _impact(i: int, def: ProjectileDef, from: Vector3, hit: Dictionary) -> Dict
 
 func _in_radius(shooter: Dictionary, at: Vector3, radius: float, hits_enemies: bool) -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
+	if world.entities.targetable > 0:
+		var spare: bool = not (shooter.get("kind") == "player" and world.friendly_fire)
+		out.append_array(world.entities.around(at, radius, world.enemies.sides.team_of(shooter), spare))
 	if hits_enemies:
 		for e in world.enemies.nearest(at, radius, 64):
 			out.append({"kind": "enemy", "id": e})
@@ -407,7 +424,7 @@ func _in_radius(shooter: Dictionary, at: Vector3, radius: float, hits_enemies: b
 		if at.distance_to(Vector3(feet.x, axis_y, feet.z)) <= radius + PLAYER_RADIUS * size:
 			out.append({"kind": "player", "id": t[0]})
 	var sides := world.enemies.sides
-	if sides.sided > 0:
+	if sides.sided > 0 or sides.team_of(shooter) > EnemySides.PLAYERS:
 		out.append_array(sides.around(sides.team_of(shooter), at, radius))
 	return out
 

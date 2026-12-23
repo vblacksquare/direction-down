@@ -10,7 +10,7 @@ var enemy := -1
 ## Seconds since its last update: longer than a tick for an enemy far from every player.
 var delta := 0.0
 ## Whom it goes for: the nearest living player, unless sides or targeting say otherwise (EnemyWorld.set_side,
-## World.set_targeting). `target` is a peer id, or below 0 for another enemy (target_body()); then where it stands and
+## World.set_targeting). `target` is a peer id, or below 0 for another enemy or an entity (target_body()); then where it stands and
 ## how far that is, level, metres.
 var target := 0
 var target_position := Vector3.ZERO

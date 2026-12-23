@@ -1,0 +1,15 @@
+{
+	"CHARACTER_SHAPESHIFTER_NAME": "Перевёртыш",
+	"CHARACTER_SHAPESHIFTER_DESC": "Копит эссенцию, нанося урон, и тратит её, чтобы обернуться боевой машиной.",
+	"CHARACTER_SHIFTED_MACHINE_NAME": "Обернувшийся",
+	"CHARACTER_SHIFTED_MACHINE_DESC": "Вторая форма Перевёртыша.",
+	"ITEM_SHIFT_ITEM_NAME": "Оборот",
+	"ITEM_SHIFT_ITEM_DESC": "Обернуться боевой машиной.",
+	"ITEM_SHIFT_BACK_ITEM_NAME": "Возвращение",
+	"ITEM_SHIFT_BACK_ITEM_DESC": "Вернуться в человеческое тело.",
+	"ABILITY_SHIFT_NAME": "Оборот",
+	"ABILITY_SHIFT_DESC": "Тратит 50 эссенции: вы становитесь боевой машиной и на 8 секунд получаете прибавку к скорости атаки и движения.",
+	"ABILITY_SHIFT_BACK_NAME": "Возвращение",
+	"ABILITY_SHIFT_BACK_DESC": "Вернуться в человеческое тело. Собранные предметы остаются.",
+	"EFFECT_SHIFT_RUSH_NAME": "Порыв оборота"
+}
