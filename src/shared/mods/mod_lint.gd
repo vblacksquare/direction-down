@@ -98,7 +98,7 @@ static func scripts(mod_dir: String) -> PackedStringArray:
 		if file.get_extension() in ["gd", "gdc"]:
 			out.append(mod_dir.path_join(file))
 	for sub in dir.get_directories():
-		if sub not in ["tools", "build"] and not sub.begins_with("."):
+		if sub not in ["tools", "build", ModPacker.STUBS] and not sub.begins_with("."):
 			out.append_array(scripts(mod_dir.path_join(sub)))
 	return out
 

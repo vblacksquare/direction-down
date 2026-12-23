@@ -5,7 +5,7 @@ extends RefCounted
 const SIDES := ["server", "client", "both"]
 ## What mod.json may hold.
 const KEYS := ["id", "name", "version", "author", "side", "entry", "languages", "api", "requires", "load_after",
-	"optional", "conflicts", "save_from", "description", "picture", "repo"]
+	"optional", "conflicts", "save_from", "description", "picture", "repo", "patches"]
 
 var id := ""
 var name := ""
@@ -41,6 +41,8 @@ var source := ""
 var description: Variant = ""
 var picture := ""
 var repo := ""
+## Method patches: script of the game -> patch script of the mod (ModPatches).
+var patches: Dictionary = {}
 ## Keys of mod.json the game does not know.
 var unknown: Array = []
 ## Why it was not started although it is switched on: [translation key, values...] (ModRequirements), or [].
@@ -73,6 +75,10 @@ static func from_json(text: String, path: String) -> ModInfo:
 	m.description = data.get("description", "")
 	m.picture = str(data.get("picture", ""))
 	m.repo = str(data.get("repo", ""))
+	if typeof(data.get("patches", {})) == TYPE_DICTIONARY:
+		m.patches = data.get("patches", {})
+	else:
+		push_error("[mods] %s: \"patches\" must be {\"res://script.gd\": \"patch.gd\"}" % m.id)
 	m.unknown = data.keys().filter(func(k: Variant) -> bool: return str(k) not in KEYS)
 	if typeof(data.get("requires", {})) == TYPE_DICTIONARY:
 		m.requires = data.get("requires", {})

@@ -62,12 +62,15 @@ static func rerun(id: String = "") -> Array:
 		if pack == "" or not ProjectSettings.load_resource_pack(pack, true):
 			return [["MODDEV_BAD_PACK", id]]
 		Mods.packs[id] = PckReader.open(pack)
+		ModResourceLoader.add_pack(Mods.packs[id])
 	# Read anew with what it preloads; scripts already compiled are otherwise kept.
 	var script := ResourceLoader.load(info.dir.path_join(fresh.entry), "", ResourceLoader.CACHE_MODE_IGNORE_DEEP) as GDScript
 	var instance: Object = script.new() if script and script.can_instantiate() else null
 	if not instance is ModBase:
 		return [["MODDEV_BROKEN", id, fresh.entry]]
 	ModFiles.forget(info.dir)
+	if not info.patches.is_empty() or not fresh.patches.is_empty():
+		lines.append(["MODDEV_PATCHES", id])
 	for field: String in ["name", "version", "author", "entry", "languages", "api", "unknown", "save_from"]:
 		info.set(field, fresh.get(field))
 	Mods._load_translations(info)

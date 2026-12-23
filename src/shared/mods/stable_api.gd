@@ -293,6 +293,9 @@ const LIST := {
 		"fire": "Fires a turret, which takes the place of the one that is up", "muzzle": "Where the next shot leaves it",
 		"slam": "Rears up and brings the front legs down", "jolt": "Shakes the body", "spin_for": "Seconds the barrels go on turning",
 	}],
+	"ModPatches": ["res://src/shared/mods/mod_patches.gd", "static, on both sides; the method patches of mods", {
+		"of": "Which mods patch a method of a script, in load order",
+	}],
 	"PlayerMotor": ["res://src/shared/player_motor.gd", "static, on both sides", {
 		"tuned": "One of `TUNING` for these stats", "burst": "A dash", "limit_speed": "Holds the speed down for a time",
 		"next_blow": "The next blow of a combo", "carried": "Whether speed of a slide or jump carries the body",

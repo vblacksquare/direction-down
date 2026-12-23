@@ -49,6 +49,9 @@ creates a GitHub release with:
 | `…-macos.zip` | macOS universal client |
 | `…-linux-server.tar.gz` | Linux x86_64 dedicated server |
 
+Every archive also holds `docs/` with `modding.md`, `modding-tutorial.md` and `stable-api.md`: a mod author needs
+nothing but the game (`--new-mod`, `--check-mod`, `--pack-mod`, [modding.md](modding.md#tools)).
+
 Nothing is signed with a developer certificate: the macOS app has an ad-hoc signature only and is not
 notarised (after unzipping, `xattr -dr com.apple.quarantine "Direction Down.app"`), and Windows SmartScreen
 warns about the unknown publisher.
@@ -80,6 +83,10 @@ godot --headless --path . --export-pack "Linux Server" build/game.pck
 godot --headless --main-pack "$PWD/build/game.pck" -- --server
 ```
 
+Scripts are exported as text (`script_export_mode=0` in every preset): mods patch their methods
+([modding.md](modding.md#patching-methods)) and the API stubs are written from them. A binary export would refuse
+every patch.
+
 The game reads some files itself, which an export does not include by default:
 
 - `*.json` (`mod.json`, texts, level and animation data) and `*.vat` (vertex animations) under `mods/` are
@@ -87,5 +94,6 @@ The game reads some files itself, which an export does not include by default:
   `FileAccess` must be added there, in all four presets.
 - Mod icons are SVG files the HUD reads as text, while Godot would ship only their imported texture. The
   editor plugin `addons/export_raw_files` adds the sources.
+- The same plugin adds `templates/mod-template`, which `--new-mod` copies and Godot otherwise ignores.
 
 `tools/` and `addons/` stay out of the builds; `mods_src/`, `templates/` and `build/` are ignored by Godot.

@@ -13,14 +13,18 @@ A mod for Direction Down. The API and the list of hooks are in the game's `docs/
 
 ## Try it locally
 
-With the game's repository at hand, run the mod straight from this folder and check it:
+Open this folder as a project in Godot 4.8 for completion and the docs of the API (`addons/dd_api/`, written by the
+game; `--make-stubs="$PWD"` writes them again after an update).
+
+The installed game checks and packs the mod by itself (on macOS the program is inside the `.app`):
 
 ```bash
-godot --path <game> -- --mod-dev="$PWD"   # `reload` in the console after a change
-<game>/tools/check_mod.sh "$PWD"
+<game> --headless -- --check-mod="$PWD"
+<game> --headless -- --pack-mod="$PWD"       # makes build/<id>.pck
+<game> -- --mod-dev="$PWD"                   # play it; `reload` in the console after a change
 ```
 
-Or pack it:
+Without the game at hand, the same packer is here:
 
 ```bash
 godot --headless --script tools/pack_mod.gd -- "$PWD" "$PWD/build"

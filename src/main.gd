@@ -42,6 +42,9 @@ var _left_others := false
 func _ready() -> void:
 	TranslationServer.set_locale("ru")
 	add_child(console)
+	if ModToolRun.wanted(Net.args):
+		add_child(ModToolRun.new())
+		return
 	Perf.enabled = Net.has_arg("perf")
 	Abilities.no_cooldowns = Net.has_arg("no-cooldowns")
 	Abilities.infinite_mana = Net.has_arg("infinite-mana")

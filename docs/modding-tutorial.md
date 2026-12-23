@@ -1,0 +1,149 @@
+# Your first mod
+
+From nothing to a packed mod with an item, an enemy, a hook, a setting and a patch. You need the installed game (since
+API 1.18) and a text editor; Godot 4.8 is optional and gives completion. The full reference is
+[modding.md](modding.md).
+
+`<game>` below is the game's program: `direction-down.exe`, `./direction-down.x86_64`, or on macOS
+`"Direction Down.app/Contents/MacOS/Direction Down"`.
+
+## 1. Make the folder
+
+```bash
+<game> --headless -- --new-mod=my_mod --out=my_mod
+```
+
+`my_mod/` now holds `mod.json`, `main.gd`, `lang/ru.json`, a `README.md`, a release workflow for GitHub and the API
+stubs. Open the folder as a project in Godot 4.8 if you like: the editor completes `api.` and shows the docs.
+
+Check it and play it as it is:
+
+```bash
+<game> --headless -- --check-mod=my_mod      # "my_mod: no problems"
+<game> -- --mod-dev=my_mod                   # play it straight from the folder
+```
+
+Under `--mod-dev`, open the console with `` ` `` and type `reload` after a change.
+
+## 2. Say what is in it
+
+`mod.json`. `side` is `both`: the server and every player run the mod. `patches` is for step 6.
+
+<!-- file: mod.json -->
+```json
+{
+	"id": "my_mod",
+	"name": "My Mod",
+	"version": "1.0.0",
+	"author": "you",
+	"description": "Призраки и пиявка",
+	"api": "1.18",
+	"side": "both",
+	"entry": "main.gd",
+	"languages": ["ru"],
+	"patches": {"res://src/server/combat.gd": "patches/combat.gd"}
+}
+```
+
+## 3. An item and an enemy
+
+Everything is registered in `_mod_init()` of `main.gd`. The item heals its owner when they kill; the enemy is bought by
+the game's director from the first minute. Ids start with your mod's id, so that they clash with nobody's.
+
+<!-- file: main.gd -->
+```gdscript
+extends ModBase
+## A leech that heals on kills, a wisp that leaves health behind, and half the friendly fire.
+
+const ITEM := "my_mod_leech"
+const ENEMY := "my_mod_wisp"
+
+
+func _mod_init() -> void:
+	# Step 5: a number the host sets on the settings page.
+	api.setting({"id": "wisp_heal", "type": "number", "default": 25.0, "min": 0.0, "max": 100.0, "step": 5.0,
+		"server": true})
+	# Step 3: the item and the enemy.
+	api.item({"id": ITEM, "pack": "base", "rarity": "green", "values": {"heal": [3.0, 3.0]}, "enemy_allowed": false,
+		"triggers": {"kill": func(t: ItemTriggers.Trigger) -> void: t.heal(t.value("heal"))}})
+	api.enemy({"id": ENEMY, "health": 60.0, "speed": 6.5, "damage": 7.0, "attack_range": 1.8, "attack_cooldown": 1.2,
+		"radius": 0.5, "height": 1.4, "cost": 14.0, "gold": 6.0, "weight": 0.6, "min_difficulty": 1.0,
+		"color": Color(0.4, 0.8, 1.0)})
+	# Step 4: a hook.
+	api.on("enemy.killed", _on_enemy_killed)
+
+
+## "enemy.killed" is raised on the server: whoever killed a wisp is healed.
+func _on_enemy_killed(ctx: Dictionary) -> void:
+	if ctx.def_id != ENEMY or ctx.attacker.get("kind") != "player":
+		return
+	var world: World = ctx.world
+	world.ref_heal(ctx.attacker, api.setting_value("wisp_heal"))
+```
+
+The texts, in `lang/ru.json`. The name is shown to players; `{heal}` is the item's number for the copies they have. The
+game shows Russian when the player's language has no text.
+
+<!-- file: lang/ru.json -->
+```json
+{
+	"ITEM_MY_MOD_LEECH_NAME": "Пиявка",
+	"ITEM_MY_MOD_LEECH_DESC": "Убийство возвращает {heal} здоровья.",
+	"ITEM_MY_MOD_LEECH_LORE": "Она тоже хочет жить.",
+	"ENEMY_MY_MOD_WISP": "Блуждающий огонь",
+	"SETTING_MY_MOD_WISP_HEAL": "Здоровье за блуждающий огонь"
+}
+```
+
+The template's `my_mod_plating` item is gone with its `main.gd`: keep its texts in `lang/ru.json` only if you keep it.
+
+## 4. The hook
+
+`api.on(event, handler)` calls you when something happens; the handler gets one dictionary. Every event and what it
+carries is in [the list of hooks](modding.md#hooks). Change the state of the match only on the server: `enemy.killed`
+is raised there.
+
+## 5. The setting
+
+`api.setting` puts a number, a switch, a choice or a key on the settings page under your mod's name
+([Settings of your own](modding.md#settings-of-your-own)). `"server": true` means the host's value counts for everybody.
+Read it with `api.setting_value("wisp_heal")`.
+
+## 6. A patch
+
+No hook for what you want? Run code with one method of the game. This one halves the damage players do to each other,
+by changing what `Combat.deal` is given ([Patching methods](modding.md#patching-methods)):
+
+<!-- file: patches/combat.gd -->
+```gdscript
+extends RefCounted
+## Combat.deal(world, attacker, target, amount, dtype, proc, tags): args holds these in order.
+
+
+func before_deal(_self, args: Array) -> void:
+	if args[1].get("kind") == "player" and args[2].get("kind") == "player":
+		args[3] *= 0.5
+```
+
+## 7. Check, try, pack
+
+```bash
+<game> --headless -- --check-mod=my_mod
+<game> -- --mod-dev=my_mod
+```
+
+In a match of your own, type in the console: `give my_mod_leech`, then `spawn my_mod_wisp 3`, and kill them. A patch
+changes only after the game is restarted; everything else after `reload`.
+
+```bash
+<game> --headless -- --pack-mod=my_mod       # makes my_mod/build/my_mod.pck
+```
+
+Copy `my_mod.pck` into the `mods/` folder beside the game (on macOS `Direction Down.app/Contents/MacOS/mods/`), start
+the game and see it in the "Моды" menu. A server needs the same file in its own `mods/`.
+
+## Next
+
+- Pictures: put `icons/my_mod_leech.png` (256×256) in the folder ([Files](modding.md#files)).
+- Sounds, models and scenes load with `load()` and `preload()` ([Build and install](modding.md#build-and-install)).
+- Let others install it from your GitHub repository ([Publish and share](modding.md#publish-and-share-with-a-server)).

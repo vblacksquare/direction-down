@@ -1,6 +1,7 @@
+class_name ModChecker
 extends Node
-## The checker behind tools/check_mod.sh: loads the mod of the first --mod-dev folder as the game would and prints
-## what is wrong with it. Exits with 1 if there are problems; notes alone leave it 0.
+## The checker behind --check-mod (and tools/check_mod.sh): loads the mod of the first folder as the game would and
+## prints what is wrong with it. Exits with 1 if there are problems; notes alone leave it 0.
 
 var _problems: Array[String] = []
 var _notes: Array[String] = []
@@ -48,6 +49,8 @@ func _check_json(folder: String) -> ModInfo:
 	if str(data.get("side", "both")) not in ModInfo.SIDES:
 		_problems.append("mod.json: \"side\" is one of %s%s" % [", ".join(ModInfo.SIDES),
 			ModCheck.hint(str(data.side), ModInfo.SIDES)])
+	if not data.get("patches", {}) is Dictionary:
+		_problems.append("mod.json: \"patches\" must be {\"res://script.gd\": \"patch.gd\"}")
 	if str(data.get("api", "")) == "":
 		_problems.append("mod.json: no \"api\" version (this game has %s)" % ModApi.VERSION)
 	var info := ModInfo.from_json(JSON.stringify(data), "res://mods".path_join(id).path_join("mod.json"))

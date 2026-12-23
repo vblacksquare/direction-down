@@ -60,6 +60,8 @@ func load_all(p_side: String) -> void:
 		# Mount every pack before activating any mod: a pack may replace files of a mod above it.
 		found = ModSet.find(Net.args, side)
 		found.running = found.running.filter(ModSet.mount)
+		ModResourceLoader.start(found)
+		ModPatches.apply(found)
 	discovered = found.discovered
 	packs = found.packs
 	for info: ModInfo in found.wanted:
@@ -68,8 +70,11 @@ func load_all(p_side: String) -> void:
 		elif info.api == "":
 			report("%s: mod.json names no \"api\" version (this game has %s)" % [info.id, ModApi.VERSION])
 	running = found.running
+	for text in ModPatches.problems:
+		report(text)
 	for info: ModInfo in found.running:
 		_activate(info)
+	ModPatchRun.bind_all()
 	_fill_main_language()
 	ModSettings.start(Net.args, Modpack.config_path() if p_side == "server" else "")
 	ModDev.start()
