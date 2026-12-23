@@ -21,6 +21,8 @@ func _register() -> void:
 func _ready() -> void:
 	TranslationServer.set_locale("ru")
 	Mods.load_all("server")
+	# The checks act on what they spawn at once: nothing here waits for it to come into the world (enemy_appear.gd).
+	Hooks.on("enemy.spawned", func(ctx: Dictionary) -> void: ctx.world.enemies.settle(ctx.enemy))
 	_register()
 	_world = World.new()
 	add_child(_world)

@@ -20,6 +20,10 @@ var _director_off := true
 
 func _ready() -> void:
 	Mods.load_all("server")
+	# Two whose model has no "appear" clip; registered before the world, which fixes the enemy type table.
+	var bare: String = Content.enemies["keeper_lamp"].model
+	Content.register_enemy(EnemyDef.new({"id": "test_bare", "height": 1.9, "model": bare}, "test"))
+	Content.register_enemy(EnemyDef.new({"id": "test_bare_flyer", "fly_height": 5.0, "model": bare}, "test"))
 	Hooks.on("director.spawn", func(ctx: Dictionary) -> void: ctx.cancel = _director_off)
 	_world = World.new()
 	add_child(_world)
@@ -215,8 +219,8 @@ func _check_client() -> void:
 func _check_client_common() -> void:
 	var e := _world.enemies
 	_now += 1.0
-	var walker := e.spawn("army_bulwark", _at + Vector3(4.0, 0.0, 0.0), {}, 1.0)
-	var flyer := e.spawn("army_stinger", _at + Vector3(-4.0, 5.0, 0.0), {}, 1.0)
+	var walker := e.spawn("test_bare", _at + Vector3(4.0, 0.0, 0.0), {}, 1.0)
+	var flyer := e.spawn("test_bare_flyer", _at + Vector3(-4.0, 5.0, 0.0), {}, 1.0)
 	_snapshot()
 	var type: int = e.etype[walker]
 	var air: int = e.etype[flyer]
