@@ -20,9 +20,10 @@ const SKY := 34.0
 const SIZE := 44.0
 const SPREAD := -0.35
 const SQUEEZE := 0.7
-## Seen through while it holds somebody: they have to be aimed at.
-const SOLID := 0.9
-const THIN := 0.4
+## As solid as the hero's own ghostly parts with full mana; a little less while it holds somebody: they have to be
+## aimed at.
+const SOLID := 1.0
+const THIN := 0.75
 const COLOR := Color(0.3, 0.88, 1.0)
 ## Up to this far away the blow jars the view, metres.
 const FELT := 35.0

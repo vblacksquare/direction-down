@@ -7,6 +7,9 @@ render_mode unshaded, blend_premul_alpha, depth_draw_always, depth_prepass_alpha
 
 // The middle of the part in the rest pose: the sky is centred on it.
 uniform vec3 anchor = vec3(0.0, 1.0, 0.0);
+// Turns the sky inside the part. The hero is seen from behind, where the galaxy crosses him; a part that hangs any
+// other way (GhostHand.turn_sky) would show the dark beside it.
+uniform mat3 sky_turn = mat3(1.0);
 uniform float presence : hint_range(0.0, 1.0) = 0.5;  // see Models.set_ghost_presence
 // A burst of power through the part (the leg driving a dash): it turns solid and blazes.
 uniform float surge : hint_range(0.0, 1.0) = 0.0;
@@ -44,7 +47,7 @@ void fragment() {
 		}
 		lip = along > 0.0 ? 1.0 - smoothstep(0.0, 0.12, left) : 0.0;
 	}
-	vec4 part = space_part(space_direction(rest - anchor, to_eye), dot(NORMAL, VIEW), presence, surge) * fade;
+	vec4 part = space_part(space_direction(sky_turn * (rest - anchor), sky_turn * to_eye), dot(NORMAL, VIEW), presence, surge) * fade;
 	ALBEDO = part.rgb + SPACE_GLOW * (forming_edge(since) + 0.6 * lip) * fade;
 	ALPHA = part.a;
 }
