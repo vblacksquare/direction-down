@@ -69,6 +69,7 @@ A mod is a folder `res://mods/<id>/` with a `mod.json` and an entry script. The 
   - [Roofs](#roofs)
   - [Things to use with the interact key](#things-to-use-with-the-interact-key)
   - [Map objects and items during a run](#map-objects-and-items-during-a-run)
+- [Entities](#entities)
 - [Passing items](#passing-items)
 - [Elites](#elites)
 - [Bosses and finales](#bosses-and-finales)
@@ -478,6 +479,7 @@ never checked. Private repositories are not supported.
 | `api.action({...})`, `api.movement({...})`, `api.motor_state({...})` | A key, the numbers of the movement, state of a move of your own, see [Movement](#movement) |
 | `api.map_object({...})` | Something on the map that can be used once, see [Map objects](#map-objects) |
 | `api.map_object_group({...})` | Map objects sharing one count: `id`, `count` |
+| `api.entity({...})` | A networked thing of your own: a turret, a payload, a totem, see [Entities](#entities) (since API 1.18) |
 | `api.level_piece({...})`, `api.level_blocks(folder)` | Pieces of the level, see [Level pieces](#level-pieces) |
 | `api.level_scatter(folder)`, `api.level_textures(folder)`, `api.level_vista(folder)` | Small things on the ground, terrain and water textures, far scenery: see [level-blocks.md](level-blocks.md) |
 | `api.vfx({...})`, `api.animation({...})` | A visual effect, or a change to one of the game's; an animation of the hero: see [Visual effects and hero animations](#visual-effects-and-hero-animations) |
@@ -676,6 +678,10 @@ Barriers.amount(world, target)                       # all pools; or pass a type
 
 `damage.after` reports `absorbed` (the barriers' part); `amount` is still the whole hit. `barrier.add`
 can change or cancel a barrier before it is given.
+
+A target or an attacker is `{"kind": "player" | "enemy" | "entity", "id"}`, an attacker also `{"kind": "none"}`. Ask
+for the kind you mean before you use the id: with [entities](#entities) about, "not a player" is not yet "an enemy"
+(since API 1.18).
 
 `tags` is a dictionary that travels with the hit. Set `source` to the id of the item (or of the ability it
 grants) behind your damage, so that the end screen can name the most useful item:
@@ -2396,6 +2402,91 @@ called as it sets out and as it arrives, and an `obstacle` is off the ground unt
 `mods_src/example_dungeon` puts these together: a roofed vault with a lever to its door, a winch that raises a
 bridge, and a merchant who walks.
 
+## Entities
+
+A thing of the mod's own that stands in the world and is neither an enemy nor a map object (since API 1.18): a turret,
+a payload to escort, a totem, a trap, somebody to talk to. It is registered on both sides, the server spawns and moves
+it, and the clients are told and draw it, those who join late too.
+
+```gdscript
+api.entity({"id": "my_totem", "health": 120.0, "radius": 0.5, "height": 1.6, "solid": true, "lifetime": 20.0,
+	"model": "models/totem.glb",
+	"tick": func(world: World, e: Dictionary, delta: float) -> void:
+		e.memory.wait = float(e.memory.get("wait", 0.0)) - delta
+		if e.memory.wait <= 0.0:
+			e.memory.wait = 1.0
+			for i: int in world.enemies.nearest(e.position, 6.0, 8):
+				Combat.deal(world, Entities.ref(e.id), {"kind": "enemy", "id": i}, 5.0, "magical", 0.0)})
+
+# On the server, say in an ability:
+world.entities.spawn("my_totem", at, {"owner": caster})
+```
+
+| Field | |
+| --- | --- |
+| `id`, `name_key` | The name over its bar and by the interact key: `ENTITY_<ID>_NAME` in `lang/ru.json` |
+| `radius`, `height` | The upright cylinder on its position that shots, blows and enemies meet, metres |
+| `health` | 0 (default): it cannot be hurt, nothing targets it, no bar |
+| `side` | As [sides](#sides-and-allies): `"players"` (default), `""` hostile, or a faction |
+| `solid` | Players, shots and enemies run into it. A solid one of the players stops their shots too |
+| `speed` | Metres a second of `move` without a time |
+| `lifetime` | Seconds until it is removed; 0: none |
+| `keep` | It goes on to the next level, near its owner; anything else is gone with the level |
+| `tick` | Server: `func(world, entity, delta)`, every enemy step |
+| `on_hit`, `on_death` | Server: `func(world, entity, hit)` with `attacker, amount, type, tags, killed`; `func(world, entity, attacker)`. `on_death` may give it health again (`world.ref_heal`), and it stays |
+| `use`, `hint`, `use_reach` | The interact key: server `func(world, player, entity)`; the line shown, a text key or on the client `func(world, player, entity) -> String` (`""`: nothing to do); metres from its side |
+| `view`, `model`, `scale` | `func(def, entity) -> Node3D`, or a `.glb` with its origin on the ground; without either a plain cylinder of `color` |
+| `update` | Client: `func(node, entity)` when it appears and when its state or health changes or a move starts or ends |
+| `mark`, `color` | `"dot"` (default) or `""` on the minimap, in this colour |
+| `values` | Numbers of your own |
+
+**The server** works through `world.entities`:
+
+```gdscript
+var id := world.entities.spawn("my_cart", at, {"owner": ctx.player, "yaw": 0.0, "state": {"load": 0},
+	"side": "players", "health": 300.0, "lifetime": 0.0})  # -1: no such entity, or no room
+world.entities.move(id, to, 4.0)          # in 4 seconds; without the time at its `speed`
+world.entities.move(id, to, 0.0)          # there at once; to where it is: stop
+world.entities.turn(id, yaw)              # radians, 0 faces -Z
+world.entities.set_state(id, {"load": 3}) # plain values, at most 4096 bytes, replaces the lot
+world.entities.hurt(id, 25.0)             # returns the health it took
+world.entities.remove(id)
+world.entities.info(id)                   # {} once it is gone
+world.entities.near(point, 8.0, func(e: Dictionary) -> bool: return e.def == "my_cart")  # ids, nearest first
+```
+
+An entity is a dictionary: `id, def, position, yaw, side, team, owner, health, max_health, state, memory, left, keep`,
+and `moving` (the way it goes) while it moves. Read it, and change it through the methods; only `memory` is yours to
+write, and only the server has it. `state` is what the clients see. `owner` is a number (`world.encode_ref`): a peer
+id when a player owns it, 0 for nobody.
+
+**A body like any other.** `{"kind": "entity", "id": id}` (`Entities.ref(id)`) goes wherever a
+[body reference](#damage-and-barriers) does:
+
+- `Combat.deal` hurts it and `world.ref_heal` heals it; as an attacker it deals damage for its side. Its own side is
+  spared, by a player too unless friendly fire is on; one of the players never hurts them.
+- The players' bullets, pellets, beams, thrown weapons, projectiles, blasts, melee sweeps and item effects reach the
+  hostile ones and pass over their own. Enemies of another side go for it (bosses keep to the players), and their
+  melee, shots and telegraphed attacks hit it. `world.set_targeting` hides it or makes it draw more.
+- `world.shot_ray`, `world.projectiles.spawn` and `world.ref_aim` take it as the shooter: a turret fires as anyone
+  does, and what it kills counts for the player who owns it (`enemy.killed`, `tags.entity`). A kill by one that is
+  nobody's or of a faction pays nobody.
+- Effects that deal damage burn on it; slows, stuns and buffs do not take. It has no barriers, is not pushed, and has
+  no size or pace to change (`world.set_body` answers false).
+- Not by itself: aim assist, `world.aim_ray`, `world.melee_targets` and `world.chain_targets` see enemies only, and
+  lag compensation does not rewind entities.
+
+**The network** carries events, never a path: it appeared, it goes from here to there in so many seconds, its state,
+its health (in hundredths, a few times a second), it is gone. At most `entity_max` (a [rule](#rules), 128) at once.
+Entities are not part of a saved run.
+
+**Hooks.** Server: `entity.spawned` (`world, entity`), `entity.hurt` (`world, entity, attacker, amount, type, tags`),
+`entity.died` (`world, entity, attacker`). Client: `entity.view` (`world, entity, node, cancel`), to dress another
+mod's entity or replace its look.
+
+`mods_src/example_turret` puts these together: a turret put down by an ability, which shoots for its owner and which
+enemies attack, and a cart that rolls along points while somebody stands by it, with an objective in the HUD.
+
 ## Passing items
 
 On the character sheet (Tab) G (`drop_item`) drops one copy of the item under the cursor. It lies in the
@@ -2771,6 +2862,7 @@ console's stay. A value outside the limits is kept within them.
 | `barrier_pulse_time` | 4 | 0.1-120 | ... how long each lasts |
 | `boss_activate_range` | 4 | 1-50 | Metres from which a player activates the boss point |
 | `ally_max` | 40 | 0-500 | The most allies of the players alive at once (since API 1.18, see [sides](#sides-and-allies)) |
+| `entity_max` | 128 | 0-1000 | The most [entities](#entities) of mods at once (since API 1.18) |
 | `evacuation_charge` | 3 | 0-60 | Seconds from the boss's death until the landing zone opens |
 | `evacuation_radius` | 9 | 1-100 | Metres of the landing zone |
 | `evacuation_height` | 12 | 1-200 | Metres above or below the zone's ground that still count as in it |
