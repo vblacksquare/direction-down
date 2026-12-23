@@ -109,7 +109,7 @@ func _parts() -> void:
 			if def.fly_height > 0.0:
 				e._fly(i, def, p, np, hv, DT)
 			elif def.climbs:
-				e._climb(i, p, np, hv, e.speed[i], DT, Vector3.ZERO)
+				e._climb(i, p, np, hv, e.speed[i], DT, Vector3.ZERO, p, 0)
 			else:
 				e._walk(i, def, p, np, hv, v, DT, Vector3.ZERO, false))
 	e.pos = pos
