@@ -8,6 +8,16 @@ class_name StableApi
 
 ## Class -> [script, how a mod gets at it, {member: what it is}].
 const LIST := {
+	"SyncedState": ["res://src/shared/mods/synced_state.gd", "`api.synced(name)`, on server and clients", {
+		"changed": "A value changed (`null`: the key is gone), on the server and as it arrives on a client",
+		"value": "A copy of a value, `fallback` if there is none; `player` 0: the shared ones",
+		"values": "A copy of a whole table", "players": "Peer ids with a table of their own",
+		"set_value": "Server: sets a value; false if it may not be or is too much",
+		"erase": "Server: takes a key away", "clear": "Server: takes a whole table away",
+	}],
+	"ModTimer": ["res://src/shared/mods/mod_timer.gd", "What `api.after` returns", {
+		"cancel": "Stops it", "is_active": "Whether it will still be called",
+	}],
 	"World": ["res://src/game/world.gd", "`ctx.world` of nearly every hook", {
 		"is_server": "Whether this is the server's world",
 		"rng": "The server's random numbers",
@@ -28,6 +38,7 @@ const LIST := {
 		"projectiles": "Server: ProjectileWorld",
 		"thrown": "Server: ThrownWeapons",
 		"objects": "MapObjects",
+		"solids": "Solids: walls, doors, roofs put up during the run",
 		"pickups": "Pickups",
 		"pings": "Pings: the marks of the group",
 		"chat": "Chat, or null in a world without one",
@@ -41,6 +52,8 @@ const LIST := {
 		"reset_rule": "Server: takes a source's value of a rule back",
 		"set_body": "Server: the size and the pace of time of one body, as multipliers: `{\"size\": 2.0, \"time\": 0.5}`",
 		"size_of_player": "How many times as big as usual a player is",
+		"set_look": "Server: puts a look (`api.look`) on an enemy or a player, or takes it off (since 1.18)",
+		"looks_of": "The ids of the looks a body wears (since 1.18)",
 		"after": "Server: calls `fn` later in match time",
 		"push_event": "Server: an effect for every client; may be lost",
 		"finish_run": "Server: ends the run",
@@ -50,6 +63,8 @@ const LIST := {
 		"pass_item": "Server: hands items from one player to another; not a find",
 		"give_item": "Server: gives a player an item; since API 1.18 returns how many it took",
 		"take_refusal": "Server, since API 1.18: why a player could not be given an item now (translation key), or \"\"",
+		"spawn_ally": "Server: a new enemy that fights for the players, of an owner; its slot, or -1",
+		"set_targeting": "Server: hides a body from the enemies, or has it draw them more (stealth, taunt, decoy)",
 		"take_item": "Server: takes copies of an item away from a player; false if they do not have so many",
 		"set_character": "Server: makes a player another character and tells every client; `keep_items` (since API 1.18): what it collected stays",
 		"set_modifier": "Server, since API 1.18: stats a source adds to a player or enemy on top of its items",
@@ -60,6 +75,12 @@ const LIST := {
 		"current_at": "Metres a second the water and the attacks under way drag whoever stands there",
 		"item_open": "Server: whether a card may be given: not locked, or somebody in the match has earned it",
 		"evacuation_state": "The evacuation as this side knows it: its stage, landing zone and votes to fly home",
+		"capture_input": "Client: takes the input from the game under an id: `{\"move\", \"look\", \"actions\", \"cursor\"}`",
+		"release_input": "Client: gives it back",
+		"set_pause": "Server: a source holds the match still, or lets it go",
+		"play_scene": "A cutscene or a dialogue; on a client for that client alone",
+		"stop_scene": "Ends one scene, or all",
+		"host_peer": "The peer id of the host, 0 on a server that has none",
 		"run_player_count": "Players taking part in the run, the dead too",
 		"pick_enemy_spawn_point": "Server: a place out of the players' sight, or null",
 		"encode_ref": "A body reference as one number, for an event",
@@ -127,7 +148,11 @@ const LIST := {
 		"toss": "Flings it through the air, m/s, without hurting it; false for a boss",
 		"throw_at": "Throws it to a place, where it lands after so many seconds; false for a boss",
 		"hold": "Lifts it to a place in the air and holds it there for a time; false for a boss",
-		"nearest": "Slots round a point, nearest first",
+		"nearest": "Slots round a point, nearest first; allies of the players only with friendly fire or if asked",
+		"set_side": "Says whom it fights for: \"\", \"players\" or a faction, and whose it is",
+		"side_of": "Whom it fights for", "owner_of": "The body it belongs to",
+		"spared": "Whether the players' attacks pass over it",
+		"hostile_count": "Living enemies that are not allies of the players",
 	}],
 	"Alarms": ["res://src/server/alarms.gd", "`world.director.alarms`", {
 		"raised": "Ids of the alarms that are up",
@@ -151,6 +176,8 @@ const LIST := {
 		"high_points": "Tops that can be reached by jumping", "player_spawn_point": "",
 		"clamp_inside": "", "distance_outside": "Metres past the border",
 		"weather": "WeatherClock",
+		"in_roof": "Whether a point is inside something overhead: a roof or another box that is not walkable",
+		"ceiling": "Where the roof over (x, z) begins for a body so tall to stay under; `INF` with none",
 	}],
 	"Hud": ["res://src/client/hud.gd", "`world.hud` and `ctx.hud` of \"hud.ready\", on clients", {
 		"part": "A named part (HudPart), to hide, move, restyle or replace",
@@ -170,13 +197,14 @@ const LIST := {
 		"strikes": "The lightning between two times: `time`, `position`, `seed`",
 	}],
 	"MapObjects": ["res://src/game/map_objects.gd", "`world.objects`", {
-		"list": "Id -> {id, pos, kind, used}", "add": "Server: places one; before the players arrive, or in `level.changed`",
+		"list": "Id -> {id, pos, kind, used}", "add": "Server: places one, at any time",
 		"nearest": "The nearest unused one, or {}", "cost_of": "", "strike_ray": "Server: a player's hit breaks what is on the line",
 		"health_share": "The share of current health the next try asks", "health_price": "... and the points of it",
 		"complete": "Server: hands out the reward of a deferred deal", "refresh": "Server: sends an object's `state` to the clients",
 		"tell": "Server: a short line on one player's screen, or everyone's",
 		"remove": "Server: takes one off the map", "price_of": "`{currency, price}` for a player (\"object.price\")",
 		"roll_item": "Server: draws an item as a chest would",
+		"move": "Server: moves one to a place over some seconds",
 	}],
 	"Pings": ["res://src/game/pings.gd", "`world.pings`, on server and clients", {
 		"list": "Id -> {id, owner, name, color, kind, ref, position, data, claims, until}",
@@ -196,6 +224,13 @@ const LIST := {
 	"Pickups": ["res://src/game/pickups.gd", "`world.pickups`", {
 		"list": "Id -> {id, item, pos}", "nearest": "", "launch": "Server: throws an item out of something for `opener`",
 		"can_drop": "Whether an item may be dropped or handed over",
+		"place": "Server: puts an item on the ground, without a player; returns its id, -1 if there is no such item",
+		"remove": "Server: takes one away",
+	}],
+	"Solids": ["res://src/game/solids.gd", "`world.solids`, on server and clients", {
+		"list": "Id -> {id, center, size, yaw, color, model, walkable, players, open, data}",
+		"add": "Server: puts a box into the level; returns its id", "remove": "Server: takes it away",
+		"open": "Server: a door: opens it, or shuts it again", "is_open": "",
 	}],
 	"Currencies": ["res://src/game/currencies.gd", "`world.currencies`", {
 		"of": "What a player has", "add": "Server: pays a player (\"currency.gain\")",
@@ -208,6 +243,7 @@ const LIST := {
 	"ModScreen": ["res://src/client/mod_screen.gd", "`ModScreen.open(id)` and the `screen` of its `build`", {
 		"open": "Shows a page registered with `api.screen`", "find": "The open one, or null",
 		"close_screen": "Closes one, or all", "close": "", "refresh": "Builds its body again with new data", "data": "",
+		"kind": "\"modal\", \"panel\" or \"full\"",
 	}],
 	"Abilities": ["res://src/shared/abilities.gd", "static", {
 		"held": "Whether an ability's key is down in an input frame", "index_of": "",
@@ -265,6 +301,9 @@ const LIST := {
 		"fire": "Fires a turret, which takes the place of the one that is up", "muzzle": "Where the next shot leaves it",
 		"slam": "Rears up and brings the front legs down", "jolt": "Shakes the body", "spin_for": "Seconds the barrels go on turning",
 	}],
+	"ModPatches": ["res://src/shared/mods/mod_patches.gd", "static, on both sides; the method patches of mods", {
+		"of": "Which mods patch a method of a script, in load order",
+	}],
 	"PlayerMotor": ["res://src/shared/player_motor.gd", "static, on both sides", {
 		"tuned": "One of `TUNING` for these stats", "burst": "A dash", "limit_speed": "Holds the speed down for a time",
 		"next_blow": "The next blow of a combo", "carried": "Whether speed of a slide or jump carries the body",
@@ -276,6 +315,9 @@ const LIST := {
 ## The declaration of `member` in `source`, on one line: "func after(seconds: float, fn: Callable) -> void"; "" if there
 ## is none. A variable is given without its value.
 static func declaration(source: String, member: String) -> String:
+	var told := RegEx.create_from_string("(?m)^(signal %s\\([^)]*\\))" % member).search(source)
+	if told:
+		return told.get_string(1)
 	var re := RegEx.create_from_string("(?m)^((?:static )?func %s\\([^#]*?)\\s*:[ \\t]*(?:#.*)?$" % member)
 	var m := re.search(source)
 	if m:

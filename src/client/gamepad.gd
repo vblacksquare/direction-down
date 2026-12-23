@@ -124,6 +124,9 @@ static func _let_go(t: String) -> void:
 
 
 static func taken(action: String) -> bool:
+	# A mod has the hero's input (World.capture_input).
+	if InputCapture.blocks(action):
+		return true
 	# On the open sheet the button that drops an item does nothing else.
 	if active and is_instance_valid(player) and player.sheet_open and Binds.PAD_CONTEXT.get(action, "") != "sheet" \
 			and Binds.same(Binds.pad_of(action), Binds.pad_of("drop_item")):

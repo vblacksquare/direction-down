@@ -26,6 +26,8 @@ const FAR_SCALE := 0.62
 const FADE_RATE := 7.0
 const MOVE_RATE := 12.0
 const TRACK_ALPHA := 0.72
+## The teammates' neon (TeammateInfo).
+static var ALLY_COLOR := Palette.PLAYER_NEON.lightened(0.4)
 
 var world: World
 var crowds := EnemyCrowds.new()
@@ -52,7 +54,9 @@ func update(p_world: World, delta: float) -> void:
 	var t := Perf.begin()
 	_placed.clear()
 	var camera := get_viewport().get_camera_3d() if is_inside_tree() else null
-	if camera and Settings.values.enemy_bars and world.enemy_view and not world.run_over and not world.loading_level:
+	# Allies keep their bars with enemy bars off, as teammates keep their tags.
+	var wanted: bool = world.enemy_view != null and (Settings.values.enemy_bars or not world.enemy_view.sides.is_empty())
+	if camera and wanted and not world.run_over and not world.loading_level:
 		_look_in -= delta
 		var look := _look_in <= 0.0
 		if look:
@@ -83,6 +87,10 @@ func build(from: Vector3, regroup: bool, sides: Array[Plane] = []) -> Array:
 		_titles_locale = locale
 		_titles.clear()
 	var bodies := view.living(from, REACH)
+	if not Settings.values.enemy_bars:
+		for slot: int in bodies.keys():
+			if not view.is_ally(slot):
+				bodies.erase(slot)
 	# The boss has its bar at the top of the screen.
 	if world.boss_view and world.boss_view.state.stage == "fight":
 		bodies.erase(world.boss_view.state.slot)
@@ -90,8 +98,8 @@ func build(from: Vector3, regroup: bool, sides: Array[Plane] = []) -> Array:
 	if regroup:
 		var alone := {}
 		for slot: int in bodies:
-			if bodies[slot][5] > 0:
-				alone[slot] = true  # an elite keeps its name
+			if bodies[slot][5] > 0 or view.is_ally(slot):
+				alone[slot] = true  # an elite keeps its name, an ally is told apart
 		crowds.regroup(bodies, alone)
 	var out: Array = []
 	for crowd in crowds.crowds:
@@ -114,8 +122,10 @@ func _single_bar(slot: int, b: Array) -> Dictionary:
 	if title == "":
 		title = Describe.enemy_name(view.types()[b[1]], elite).to_upper()
 		_titles[kind] = title
-	return {"key": "%d/%d" % [slot, b[0]], "slots": [slot], "count": 1, "name": title, "color": color,
-		"share": b[3], "text": "", "effects": _sorted(view.debuffs_of(slot)),
+	var ally := view.is_ally(slot)
+	return {"key": "%d/%d" % [slot, b[0]], "slots": [slot], "count": 1,
+		"name": tr("HUD_ALLY_NAME") % title if ally else title, "color": ALLY_COLOR if ally else color,
+		"share": b[3], "text": "", "effects": _sorted(view.debuffs_of(slot)), "ally": ally,
 		"position": (b[2] as Vector3) + Vector3(0.0, view.height_of(b[1], b[5], b[6]) + ABOVE, 0.0), "wide": false}
 
 
@@ -259,14 +269,28 @@ func _draw_bar(bar: Dictionary, alpha: float) -> void:
 	var size := CROWD if bar.wide else ONE
 	var share := clampf(bar.share, 0.0, 1.0)
 	_stroke(Rect2(-size.x * 0.5 - 1.5, -size.y - 1.5, size.x + 3.0, size.y + 3.0), Color(UiStyle.ink, TRACK_ALPHA * alpha))
+	var ally: bool = bar.get("ally", false)
 	if share > 0.0:
-		_stroke(Rect2(-size.x * 0.5, -size.y, maxf(size.x * share, 2.0), size.y), Color(UiStyle.blood, alpha))
+		_stroke(Rect2(-size.x * 0.5, -size.y, maxf(size.x * share, 2.0), size.y),
+			Color(ALLY_COLOR if ally else UiStyle.blood, alpha))
 	if bar.text != "":
 		_text(bar.text, -1.0, 14, UiStyle.bone, alpha)
 	var font_size := _font_size(bar.wide)
 	_text(bar.name, -size.y - 5.0, font_size, bar.color, alpha)
+	if ally:
+		_ally_sign(Vector2(-_width(bar.name, font_size) * 0.5 - SIGN * 0.6, -size.y - 5.0 - font_size * 0.35), alpha)
 	var side := CROWD_SIGN if bar.wide else SIGN
 	paint_effects(self, Vector2(0.0, -size.y - font_size - 6.0 - side * 0.5), bar.effects, side, alpha)
+
+
+## The sign before an ally's name, a shape no enemy has: a hollow diamond with a dot in it.
+func _ally_sign(at: Vector2, alpha: float) -> void:
+	var r := SIGN * 0.36
+	var corners := PackedVector2Array([at + Vector2(0.0, -r), at + Vector2(r, 0.0), at + Vector2(0.0, r),
+		at + Vector2(-r, 0.0), at + Vector2(0.0, -r)])
+	draw_polyline(corners, Color(UiStyle.ink, alpha), 5.0, true)
+	draw_polyline(corners, Color(ALLY_COLOR, alpha), 2.0, true)
+	draw_circle(at, 2.0, Color(ALLY_COLOR, alpha))
 
 
 ## A quad leaning like the strokes of the HUD.

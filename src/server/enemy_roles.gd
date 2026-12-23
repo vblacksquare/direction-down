@@ -104,8 +104,8 @@ func _pulse(slot: int, aura: Dictionary) -> void:
 	var e := world.enemies
 	var radius := float(aura.get("radius", 8.0))
 	# Those with an aura of their own are left out: a knot of bearers would keep itself alive.
-	var targets := Array(e.nearest(e.pos[slot], radius, int(aura.get("count", 12)) + auras.size(), [slot])).filter(
-		func(i: int) -> bool: return not auras.has(i) and e.defs[e.etype[i]].boss.is_empty())
+	var targets := Array(e.nearest(e.pos[slot], radius, int(aura.get("count", 12)) + auras.size(), [slot], true)).filter(
+		func(i: int) -> bool: return not auras.has(i) and e.defs[e.etype[i]].boss.is_empty() and not e.sides.opposed(slot, i))
 	targets.resize(mini(targets.size(), int(aura.get("count", 12))))
 	var ctx := {"world": world, "enemy": slot, "targets": targets, "cancel": false}
 	Hooks.emit("enemy.aura", ctx)
@@ -146,7 +146,7 @@ func guard(ctx: Dictionary) -> void:
 			guards.erase(slot)
 			continue
 		var shield := e.defs[e.etype[slot]].guard
-		if e.fx_stun[slot] == 1 or e.tossed[slot] != 0 or e.hold_time[slot] > 0.0 \
+		if e.sides.opposed(slot, target) or e.fx_stun[slot] == 1 or e.tossed[slot] != 0 or e.hold_time[slot] > 0.0 \
 				or not covers(slot, shield, from, at, target == slot):
 			continue
 		var stop := {"world": world, "enemy": slot, "target": target, "attacker": ctx.attacker,

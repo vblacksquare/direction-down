@@ -93,6 +93,8 @@ var _own: Array[Control] = []
 var run_screen: RunSummaryScreen
 ## The in-game menu is open (set by the entry point): the mouse stays free for it.
 var menu_open := false
+## Where the crosshair's holder stood before a mod's camera moved it (place_crosshair), null while it has not.
+var _crosshair_home: Variant = null
 ## The console is open: the keys and the mouse are its.
 var console_open := false
 ## CurrencyDef id -> its number beside the gold.
@@ -603,6 +605,8 @@ func _update(delta: float) -> void:
 	# A pause itself is told by the timer and the in-game menu, not across the middle; only its end is counted there.
 	if world.paused and not world.loading_level and world.resume_in > 0.0:
 		_center.text = tr("HUD_RESUMING") % [ceili(world.resume_in), world.pause_by]
+	elif world.paused and world.pause_holds.reason_text() != "" and world.scenes.player == null:
+		_center.text = world.pause_holds.reason_text()
 	elif _center.text != "":
 		_center.text = ""
 	_center.text = _center.text.to_upper()
@@ -766,6 +770,19 @@ func _free_mouse(on: bool, p: Player) -> void:
 
 
 ## The tip of what is at this spot of the screen, on the open sheet or on the HUD; {} when there is none.
+## Puts the crosshair at a point of the screen, for a camera whose middle is not where the hero aims (ViewControl);
+## null: back to the middle.
+func place_crosshair(at: Variant) -> void:
+	var holder := _crosshair.get_parent() as Control
+	if at is Vector2:
+		if _crosshair_home == null:
+			_crosshair_home = holder.position
+		holder.global_position = at
+	elif _crosshair_home != null:
+		holder.position = _crosshair_home
+		_crosshair_home = null
+
+
 func tip_at(at: Vector2) -> Dictionary:
 	var spot := _pointed(at)
 	return spot[0] if not spot.is_empty() else {}

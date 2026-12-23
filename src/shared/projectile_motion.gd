@@ -23,7 +23,8 @@ static func advance(p: Vector3, v: Vector3, gravity: float, dt: float) -> Array:
 
 ## True when the point is inside the ground, a wall or outside the world (the map and the ring round it).
 static func blocked(level: Level, p: Vector3) -> bool:
-	return absf(p.x) > level.outer_half or absf(p.z) > level.outer_half or p.y <= level.height_at(p.x, p.z)
+	return absf(p.x) > level.outer_half or absf(p.z) > level.outer_half or p.y <= level.height_at(p.x, p.z) \
+		or (not level.roofs.is_empty() and level.in_roof(p))
 
 
 ## Velocity of a projectile on its way back to `to`.
@@ -34,6 +35,9 @@ static func homeward(p: Vector3, to: Vector3, speed: float) -> Vector3:
 ## Which way the level faces where a flight from the free point `from` to the blocked point `to` ran into it: level
 ## for a wall, else the slope's normal. For `velocity.bounce(normal)`.
 static func surface_normal(level: Level, from: Vector3, to: Vector3) -> Vector3:
+	# A roof: hit from below or from above, or from the side, by its edge.
+	if level.in_roof(to) and to.y > level.height_at(to.x, to.z) and not level.in_roof(Vector3(to.x, from.y, to.z)):
+		return Vector3.DOWN if from.y < to.y else Vector3.UP
 	var wall := Vector3.ZERO
 	if _is_wall(level, from, Vector3(to.x, from.y, from.z)):
 		wall.x = -signf(to.x - from.x)

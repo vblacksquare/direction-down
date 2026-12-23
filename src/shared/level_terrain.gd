@@ -81,7 +81,8 @@ static func compose(layout: LevelGenerator.Layout, pieces_by_id: Dictionary, rul
 				base[dst + i] = h[j * cols + i]
 		var c: Vector3 = pl.center
 		for b: Array in turned.boxes:
-			raw_boxes.append([c.x + b[0], b[1], c.z + b[2], b[3], b[4], b[5], k])
+			# Then the placement it came from, and whether it is ground (LevelPieceDef.boxes).
+			raw_boxes.append([c.x + b[0], b[1], c.z + b[2], b[3], b[4], b[5], k, b.size() < 7 or bool(b[6])])
 
 	# The noise of the relief is most of the work of a level: a row is arithmetic alone, so the rows can be shared out.
 	# Raised land: how high and low the ground may be round what has to stand level.
@@ -896,7 +897,7 @@ static func _props(layout: LevelGenerator.Layout, raw_boxes: Array, rd: PackedFl
 	for k: int in lost:
 		layout.placements[k]["props"] = false
 	for b: Array in raw_boxes:
-		if not layout.placements[b[6]].props:
+		if not layout.placements[b[6]].props or not b[7]:
 			continue
 		var lift: float = layout.placements[b[6]].lift
 		layout.boxes.append([b[0], float(b[1]) + lift, b[2], b[3], b[4], b[5]])

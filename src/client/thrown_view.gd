@@ -51,6 +51,7 @@ class Weapon:
 	var player: Player
 	var def: ProjectileDef
 	var node: Node3D
+	var own_view := false  # node is of a mod's view
 	var trail: GhostTrail
 	var splash: GhostSplash  # off the body it stuck in
 	var phase := Phase.FLY
@@ -97,7 +98,10 @@ func launch(p: Player, def: ProjectileDef, from: Vector3, velocity: Vector3, cha
 	w.pos = from
 	w.vel = velocity
 	w.dir = velocity.normalized()
-	w.node = _model(p, def)
+	w.node = _own_model(p, def)
+	w.own_view = w.node != null
+	if w.node == null:
+		w.node = _model(p, def)
 	add_child(w.node)
 	w.offset = p.weapon_pose().origin - _place(w, 0.0).origin
 	w.node.global_transform = _place(w, 0.0).translated(w.offset)
@@ -121,6 +125,8 @@ func stick(peer: int, at: Vector3, dir: Vector3, body: int, loose: bool) -> void
 	w.offset = Vector3.ZERO
 	w.since = 0.0
 	w.fell = loose
+	if w.own_view:
+		ViewNodes.tell(w.node, &"on_hit", [at])
 	if body < 0:
 		w.slot = (-body - 1) % 65536
 		var centre: Variant = world.enemy_view.centre_of(w.slot)
@@ -353,6 +359,19 @@ static func facing(dir: Vector3) -> Basis:
 	var x := y.cross(Vector3.UP)
 	x = x.normalized() if x.length() > 0.01 else Vector3.RIGHT
 	return Basis(x, y, x.cross(y)).orthonormalized()
+
+
+## The node of the projectile's view, or else of the weapon's, in the space of the weapon in the hand (+Y to the
+## point, which is TIP metres from the origin); null when neither has one.
+func _own_model(p: Player, def: ProjectileDef) -> Node3D:
+	var view := def.view
+	var held := _magazine(p)
+	if not view.is_valid() and not held.is_empty():
+		view = (held[0] as WeaponDef).view
+	if not view.is_valid():
+		return null
+	return ViewNodes.make(view, world, {"kind": "thrown", "def_id": def.id, "color": def.color,
+		"player": p.peer_id})
 
 
 func _model(p: Player, def: ProjectileDef) -> Node3D:

@@ -1,0 +1,10 @@
+{
+	"id": "example_dungeon",
+	"name": "Example: Dungeon",
+	"version": "1.0.0",
+	"author": "Direction Down",
+	"api": "1.18",
+	"side": "both",
+	"entry": "main.gd",
+	"languages": ["ru"]
+}

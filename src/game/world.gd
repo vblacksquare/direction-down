@@ -77,6 +77,8 @@ var alarm_view: AlarmView
 var camp_view: CampView
 var evacuation_view: EvacuationView
 var enemy_view: EnemyView
+## The looks bodies wear (set_look), on both sides.
+var looks: Looks
 ## Client: how blows are felt (flinch, hit stop, thrown bodies).
 var feel: CombatFeel
 var projectile_view: ProjectileView
@@ -90,7 +92,13 @@ var objects: MapObjects
 var pickups: Pickups
 ## Characters of the players and what mods change of them.
 var builds: Builds
+## Walls, doors, roofs and bridges put into the level during the run.
+var solids: Solids
 var pings: Pings
+## Cutscenes and dialogues of mods (play_scene).
+var scenes: Scenes
+## The mods' holds of the pause (set_pause).
+var pause_holds: PauseHolds
 ## The chat of this server or connection; null in a world of a test.
 var chat: Chat
 var run_time := 0.0
@@ -242,6 +250,8 @@ func _ready() -> void:
 	level = Level.new()
 	level.name = "Level"
 	add_child(level)
+	solids = Solids.new(self)
+	add_child(solids)
 	currencies = Currencies.new(self)
 	add_child(currencies)
 	objectives = Objectives.new(self)
@@ -250,6 +260,10 @@ func _ready() -> void:
 	add_child(pings)
 	builds = Builds.new(self)
 	add_child(builds)
+	scenes = Scenes.new()
+	add_child(scenes)
+	pause_holds = PauseHolds.new()
+	add_child(pause_holds)
 
 
 ## Enemies' backs as a floor for players (BackField): the server's enemies, or on a client the ones it draws.
@@ -263,6 +277,7 @@ func enemy_backs() -> BackField:
 func setup_server(p_seed: int, save: Dictionary = {}) -> void:
 	is_server = true
 	ModMessages.world = self
+	looks = Looks.attach(self)
 	invulnerable = Net.has_arg("invulnerable")
 	if Net.has_arg("test-barrier"):
 		Hooks.on("enemy.spawned", func(ctx: Dictionary) -> void:
@@ -313,6 +328,7 @@ func setup_client(info: Dictionary, p_bot: bool) -> void:
 	is_bot = p_bot
 	Achievements.start_run()
 	ModMessages.world = self
+	looks = Looks.attach(self)
 	autoplay = Net.has_arg("autoplay")
 	run_seed = int(info.get("seed", 0))
 	lobby_available = bool(info.get("lobby", false))
@@ -336,6 +352,7 @@ func setup_client(info: Dictionary, p_bot: bool) -> void:
 	Perf.step("client: enemy view")
 	enemy_view = EnemyView.new()
 	enemy_view.name = "Enemies"
+	enemy_view.looks = looks
 	add_child(enemy_view)
 	enemy_view.setup(not is_bot, level)
 	if not is_bot:
@@ -445,6 +462,8 @@ func _physics_process(delta: float) -> void:
 		load_control.record(Time.get_ticks_usec() - started)
 	else:
 		net_sim.pump()
+		if not paused:
+			objects.tick(delta)
 		if is_bot:
 			_bot_pause(delta)
 			_bot_drop(delta)
@@ -492,6 +511,7 @@ func _server_tick(delta: float) -> void:
 			_run_begun = true
 			Hooks.emit("run.started", {"world": self, "seed": run_seed, "resumed": keeper.resuming})
 		run_time += delta
+		objects.tick(delta)
 		# What differs from the usual pace of growth counts from now on, not for the time already played.
 		var growth := Dials.of("difficulty_growth") * Dials.of("difficulty_per_minute") / DIFFICULTY_PER_MINUTE
 		growth_ahead += delta * (growth - 1.0)
@@ -580,6 +600,17 @@ func set_body(r: Dictionary, body: Dictionary) -> bool:
 	return true
 
 
+## Server: puts a look (api.look) on one body, an enemy or a player, or with `on` false takes it off; every client
+## draws it, those who join later too. A body can wear several. False when there is no such body or look.
+func set_look(ref: Dictionary, look_id: String, on: bool = true) -> bool:
+	return looks != null and looks.set_look(ref, look_id, on)
+
+
+## The ids of the looks a body wears, as this side knows them.
+func looks_of(ref: Dictionary) -> PackedStringArray:
+	return looks.of(ref) if looks else PackedStringArray()
+
+
 ## How many times as big as an ordinary one a player is, 1 for one who is gone.
 func size_of_player(peer: int) -> float:
 	var p: Player = players.get(peer)
@@ -618,14 +649,19 @@ func _tick_paused(delta: float) -> void:
 	if resume_in > 0.0:
 		return
 	resume_in = 0.0
-	paused = false
+	pause_holds.player_paused = false
+	# A mod still holds the match (PauseHolds).
+	paused = pause_holds.holding()
 	_send_pause(ready_peers.keys())
+	if paused:
+		return
 	print("[server] resumed")
 	_end_run_if_nobody_alive()
 
 
 func _pause(by: String, disconnect: bool) -> void:
 	paused = true
+	pause_holds.player_paused = true
 	pause_by = by
 	pause_disconnect = disconnect
 	resume_in = 0.0
@@ -637,6 +673,7 @@ func _send_pause(peers: Array) -> void:
 	for rp: int in peers:
 		if _reachable(rp):
 			_s_pause.rpc_id(rp, paused, pause_by, pause_disconnect, resume_in)
+	pause_holds.send(peers)
 
 
 ## False for a peer ENet has already dropped but Godot has not reported yet.
@@ -722,6 +759,8 @@ func _on_peer_left(peer_id: int, pname: String) -> void:
 	ready_peers.erase(peer_id)
 	stages.forget(peer_id)
 	replicator.forget(peer_id)
+	scenes.peer_left(peer_id)
+	enemies.sides.forget_peer(peer_id)
 	var p: Player = players.get(peer_id)
 	if p:
 		Hooks.emit("player.left", {"world": self, "player": {"kind": "player", "id": peer_id}, "name": pname,
@@ -747,6 +786,8 @@ func _on_peer_left(peer_id: int, pname: String) -> void:
 		elif not p.waiting:
 			# Someone who only watched is missed by nobody: the others go on.
 			_pause(pname, true)
+	if players.is_empty():
+		pause_holds.release_all()
 	print("[server] %s left (%d players)" % [pname, players.size()])
 
 
@@ -803,6 +844,7 @@ func pick_enemy_spawn_point() -> Variant:
 		var dist := rng.randf_range(near, far)
 		p = level.clamp_inside(center + Vector3(cos(angle), 0.0, sin(angle)) * dist)
 		p.y = level.height_at(p.x, p.z) + 2.0
+		p = level.under_roof(p, 2.0)
 		# Ground enemies must not appear in the water: another spot.
 		if level.is_water(p.x, p.z, 0.6):
 			continue
@@ -858,6 +900,28 @@ func _give_test_barrier(body: Dictionary) -> void:
 	Barriers.add(self, body, float(spec.get_slice(":", 0)), spec.get_slice(":", 1) if ":" in spec else "any", 60.0)
 
 
+# --- Sides (EnemySides) ------------------------------------------------------
+
+## Server: a new enemy that fights for the players, of `owner` (a player or enemy reference, {} for none), which it
+## follows and whose kills its are. Its slot, or -1: no room left (rule "ally_max"), no such enemy, or a boss.
+## options: "items" {id: count}, "health_mult" (default: as the difficulty has it), "elite" (EliteDef id).
+func spawn_ally(def_id: String, position: Vector3, owner: Dictionary = {}, options: Dictionary = {}) -> int:
+	return enemies.sides.spawn_ally(def_id, position, owner, options)
+
+
+## Server: how enemies see a body (a player, or an enemy as a decoy). data: {"hidden": bool: nobody goes for it,
+## "weight": float: how much more it draws than others (2: from twice as far)}; {} takes back what `source` said.
+## Sources add up: hidden if any says so, weights multiply. Cleared with the level and a new run.
+func set_targeting(target: Dictionary, data: Dictionary, source: String) -> bool:
+	return enemies.sides.set_targeting(target, data, source)
+
+
+## Which enemies took a side ([slot, generation, side, owner]): on every change, and to a player who joins.
+@rpc("authority", "reliable")
+func _s_sides(records: Array) -> void:
+	enemy_view.set_sides(records)
+
+
 # --- References to bodies (see Combat) ---------------------------------------
 
 ## A body reference as one int, to remember who caused an effect.
@@ -887,7 +951,7 @@ func ref_invulnerable(r: Dictionary) -> bool:
 		return false
 	var p: Player = players.get(r.id)
 	return p != null and (p.god or float(p.motor["invuln_time"]) > 0.0
-		or (evacuation != null and evacuation.saved.has(r.id)))
+		or (evacuation != null and evacuation.saved.has(r.id)) or (scenes != null and scenes.shields(r.id)))
 
 
 ## Armor added (or removed) by status effects.
@@ -1031,15 +1095,27 @@ func restore_mana(r: Dictionary, amount: float, source: Dictionary = {}, reason 
 
 func on_killed(attacker: Dictionary, target: Dictionary, ctx: Dictionary) -> void:
 	if target.kind == "enemy":
+		var sides := enemies.sides
+		if sides.is_ally(target.id):
+			sides.ally_died(attacker, target.id)
+			return
 		var def: EnemyDef = enemies.defs[enemies.etype[target.id]]
 		var at := enemies.center_of(target.id)
-		counters.kills += 1
+		# Enemies fighting among themselves pay nobody; an ally's kill counts for its owner.
+		var pays := sides.sided == 0 or not sides.infight(attacker, target.id)
+		var killer := attacker if sides.sided == 0 else sides.credit(attacker)
+		var tags: Dictionary = ctx.get("tags", {})
+		if killer != attacker:
+			tags = tags.merged({"ally": attacker.id})
 		var was_boss := boss_fight.is_boss(target.id)
 		var elite := enemies.elite_of(target.id)
-		_share_gold(def.gold * pow(difficulty, Dials.of("kill_gold_exponent")) * (elite.gold_mult if elite else 1.0))
-		Hooks.emit("enemy.killed", {"world": self, "attacker": attacker, "enemy": target.id,
-			"def_id": def.id, "tags": ctx.get("tags", {}), "position": at, "elite": elite.id if elite else ""})
+		if pays:
+			counters.kills += 1
+			_share_gold(def.gold * pow(difficulty, Dials.of("kill_gold_exponent")) * (elite.gold_mult if elite else 1.0))
+		Hooks.emit("enemy.killed", {"world": self, "attacker": killer, "enemy": target.id,
+			"def_id": def.id, "tags": tags, "position": at, "elite": elite.id if elite else ""})
 		enemies.kill(target.id)
+		# No hit marker for what an ally did: the player struck no blow.
 		push_event(["kill", at, def.id, attacker.id if attacker.kind == "player" else 0, target.id,
 			enemies.gen[target.id]])
 		if was_boss:
@@ -1137,6 +1213,9 @@ func set_modifier(ref: Dictionary, source: String, stats: Dictionary) -> bool:
 ## Server: gives a player copies of an item and returns how many it took: none, or fewer, if the item's max_copies or
 ## characters or the hook "item.before_take" say so.
 func give_item(p: Player, item_id: String, count: int = 1) -> int:
+	if not Content.items.has(item_id):
+		push_warning("[items] no item '%s' to give: a mod may have removed it" % item_id)
+		return 0
 	var n: int = builds.terms(p, item_id, count, "give").count
 	if n > 0:
 		builds.add(p, item_id, n)
@@ -1215,7 +1294,14 @@ func melee_bodies(p: Player, reach: float, half_angle: float) -> Array[Dictionar
 func shot_ray(shooter: Dictionary, origin: Vector3, dir: Vector3, max_range: float, wide := 0.0) -> Dictionary:
 	dir = dir.normalized()
 	var hit := aim_ray(origin, dir, max_range, shooter if shooter.get("kind") == "enemy" else {}, wide)
-	var player := FriendlyFire.on_ray(self, shooter, origin, dir, hit.distance)
+	# An ally's shot passes players by; an enemy's also stops in an enemy of another side.
+	var player := {} if enemies.sides.fights_for_players(shooter) \
+		else FriendlyFire.on_ray(self, shooter, origin, dir, hit.distance)
+	if shooter.get("kind") == "enemy" and enemies.sides.sided > 0:
+		var foe := enemies.sides.on_ray(shooter.id, origin, dir, float(player.get("distance", hit.distance)))
+		if not foe.is_empty():
+			return {"position": origin + dir * float(foe.distance), "distance": foe.distance, "enemy": foe.slot,
+				"hit": true, "body": {"kind": "enemy", "id": foe.slot}}
 	if not player.is_empty():
 		return {"position": origin + dir * float(player.distance), "distance": player.distance, "enemy": -1,
 			"hit": true, "body": player.body}
@@ -1239,6 +1325,40 @@ func chain_targets(from: Vector3, reach: float, jumps: int, skip: Array = []) ->
 		out.append(next)
 		from = enemies.center_of(next)
 	return out
+
+
+## Client: takes the input from the game under `id` until release_input, a new level, the end of the run or a mod
+## reload. what: {"move", "look", "actions", "cursor"} (InputCapture).
+func capture_input(id: String, what: Dictionary) -> void:
+	if not is_server:
+		InputCapture.take(id, what)
+
+
+func release_input(id: String) -> void:
+	InputCapture.release(id)
+
+
+## Server: `source` holds the match still, or lets it go; `reason_key` is shown to the players (PauseHolds).
+func set_pause(source: String, on: bool, reason_key: String = "") -> bool:
+	return pause_holds.set_hold(source, on, reason_key)
+
+
+## Plays a cutscene or a dialogue (Scenes) and returns its id, 0 if nobody sees it. who: everybody by default.
+func play_scene(steps: Array, who: Variant = null, options: Dictionary = {}) -> int:
+	return scenes.play(steps, who, options)
+
+
+## Ends a scene, or every one with 0.
+func stop_scene(id: int = 0) -> void:
+	scenes.stop(id)
+
+
+## The host's peer id, 0 on a server that has none.
+func host_peer() -> int:
+	if lobby:
+		return lobby.host_peer()
+	var there := get_node_or_null("../Lobby") as Lobby
+	return there.host_peer() if there else 0
 
 
 ## Server: runs `fn` after `seconds` of match time. Waits while paused; a new run drops it.
@@ -1269,7 +1389,10 @@ func player_interact(p: Player) -> void:
 		return
 	var pickup := pickups.nearest(p.position)
 	var object := objects.nearest(p.position)
-	if not pickup.is_empty() and (object.is_empty()
+	var own := Interact.pick(self, p, pickup, object)
+	if not own.is_empty():
+		Interact.use(self, p, own)
+	elif not pickup.is_empty() and (object.is_empty()
 			or p.position.distance_squared_to(pickup.pos) <= p.position.distance_squared_to(object.pos)):
 		pickups.take(p, pickup)
 	elif not object.is_empty():
@@ -1305,6 +1428,8 @@ func _end_run(won: bool) -> void:
 	keeper.remove()
 	if won:
 		journey.clear_planet()
+	scenes.clear()
+	pause_holds.forget()
 	# A boss may die while the match is paused: the end screen is no place for a pause.
 	if paused:
 		paused = false
@@ -1346,9 +1471,11 @@ func restart_requested(peer: int, to_lobby: bool = false) -> void:
 
 ## Server settings from the lobby or the server's configuration.
 func apply_settings(settings: MatchSettings) -> void:
-	friendly_fire = settings.friendly_fire
 	var had_camps := GameModeDef.now().director
 	GameModeDef.select(settings.mode)
+	# A mode that says whether players hurt each other has the last word over the lobby's switch.
+	var mode_fire: Variant = GameModeDef.now().friendly_fire
+	friendly_fire = settings.friendly_fire if mode_fire == null else bool(mode_fire)
 	RunOptions.select(settings.run_options())
 	if is_server and had_camps != GameModeDef.now().director:
 		objects.spawn()
@@ -1365,6 +1492,7 @@ func remove_players() -> void:
 	ready_peers.clear()
 	events.clear()
 	_dead_time.clear()
+	pause_holds.forget()
 	paused = false
 	resume_in = 0.0
 	awaiting_players = false
@@ -1373,18 +1501,21 @@ func remove_players() -> void:
 
 ## Everything of this level that does not belong in the next one, or in the next run.
 func _clear_level() -> void:
+	scenes.clear()
 	enemies.clear()
 	projectiles.clear()
 	thrown.clear()
 	barrier_pulse.clear()
 	enemy_attacks.clear()
 	enemy_roles.clear()
+	enemies.sides.clear_targeting()
 	if camps:
 		camps.clear()
 	boss_fight.reset()
 	objectives.clear()
 	currencies.clear(false)
 	pickups.clear()
+	solids.clear()
 	_delayed.clear()
 	revival.clear()
 	director.credits = 0.0
@@ -1429,14 +1560,17 @@ func _replace_level(info: Dictionary, prep: LevelPrep = null, spread: bool = fal
 ## Server: what a peer that has built the level needs to know of it.
 func send_level_state(peer: int) -> void:
 	limit_timeout(peer)
+	solids.send_to(peer)
 	_s_objects.rpc_id(peer, objects.pack())
 	_s_pickups.rpc_id(peer, pickups.pack())
 	boss_fight.send_to(peer)
 	evacuation.send_to(peer)
 	objectives.send_to(peer)
 	currencies.send_to(peer)
+	enemies.sides.send_to(peer)
 	_s_alarms.rpc_id(peer, director.alarms.raised)
 	_s_camps.rpc_id(peer, camps.pack())
+	looks.send_to(peer)
 
 
 ## Server: everybody has built the level.
@@ -1444,6 +1578,7 @@ func level_ready() -> void:
 	for rp: int in ready_peers:
 		if _reachable(rp):
 			_s_level_ready.rpc_id(rp)
+			looks.send_to(rp)  # what was put on this level while it was being built
 	if paused:
 		_send_pause(ready_peers.keys())
 
@@ -1452,12 +1587,16 @@ func level_ready() -> void:
 func _reset_run(choose: bool = true) -> void:
 	run_over = false
 	_run_begun = false
+	pause_holds.release_all()
+	pause_holds.player_paused = false
 	run_time = 0.0
 	difficulty = 1.0
 	difficulty_floor = 1.0
 	growth_ahead = 0.0
 	Dials.new_run()
 	_clear_level()
+	if looks:
+		looks.clear()
 	stages.forget_request()
 	journey.reset()
 	keeper.forget_run()
@@ -1488,6 +1627,7 @@ func _reset_run(choose: bool = true) -> void:
 		if not _reachable(rp):
 			continue
 		_s_new_run.rpc_id(rp)
+		solids.send_to(rp)
 		_s_objects.rpc_id(rp, objects.pack())
 		_s_pickups.rpc_id(rp, pickups.pack())
 		_s_camps.rpc_id(rp, camps.pack())
@@ -1511,6 +1651,7 @@ func _c_look(n: int) -> void:
 	# While the server's own level is not there yet, there is nothing of it to show.
 	if Net.accepted_peers.has(peer) and not players.has(peer) and n == int(stages.info.n) and not stages.preparing():
 		_s_dials.rpc_id(peer, Dials.state())
+		solids.send_to(peer)
 		_s_objects.rpc_id(peer, objects.pack())
 		_s_pickups.rpc_id(peer, pickups.pack())
 
@@ -1545,10 +1686,12 @@ func _ready_from(peer: int, character: String, n: int) -> void:
 	_s_dials.rpc_id(peer, Dials.state())
 	for p: Player in players.values():
 		_s_spawn_player.rpc_id(peer, p.peer_id, p.player_name, p.items, p.position, p.yaw, p.pitch, p.character)
+	solids.send_to(peer)
 	_s_objects.rpc_id(peer, objects.pack())
 	_s_pickups.rpc_id(peer, pickups.pack())
 	boss_fight.send_to(peer)
 	evacuation.send_to(peer)
+	enemies.sides.send_to(peer)
 	_s_alarms.rpc_id(peer, director.alarms.raised)
 	_s_camps.rpc_id(peer, camps.pack())
 	ready_peers[peer] = true
@@ -1561,6 +1704,7 @@ func _ready_from(peer: int, character: String, n: int) -> void:
 	builds.entered(peer, np)
 	objectives.send_to(peer)
 	currencies.send_to(peer)
+	looks.send_to(peer)
 	entered.emit()
 	print("[server] %s entered the world (%d players)" % [pname, players.size()])
 	# Test switch (--test-items=id:count,id): starting items.
@@ -1635,9 +1779,13 @@ func _c_pause(want_paused: bool) -> void:
 		return
 	# The wanted state rather than a toggle: two players pressing at once do not cancel out.
 	if want_paused:
-		if not paused or resume_in > 0.0:
+		if not paused or resume_in > 0.0 or not pause_holds.player_paused and pause_holds.holding():
 			_pause(p.player_name, false)
 	elif paused and resume_in <= 0.0:
+		var held := pause_holds.holding() and not pause_holds.player_paused
+		pause_holds.lift(p.peer_id)
+		if held or not paused:
+			return
 		resume_in = RESUME_COUNTDOWN
 		pause_by = p.player_name
 		_send_pause(ready_peers.keys())
@@ -1787,6 +1935,21 @@ func _s_object_state(id: int, tries: int, wins: int, state: Dictionary) -> void:
 
 
 @rpc("authority", "reliable")
+func _s_object_added(entry: Array) -> void:
+	objects.apply_added(entry, not is_bot)
+
+
+@rpc("authority", "reliable")
+func _s_object_removed(id: int) -> void:
+	objects.apply_removed(id)
+
+
+@rpc("authority", "reliable")
+func _s_object_moved(id: int, from: Vector3, to: Vector3, seconds: float) -> void:
+	objects.apply_move(id, from, to, seconds)
+
+
+@rpc("authority", "reliable")
 func _s_object_note(id: int, key: String, values: Array) -> void:
 	objects.show_note(id, key, values)
 
@@ -1820,6 +1983,8 @@ func _s_pickup_removed(id: int) -> void:
 
 @rpc("authority", "reliable")
 func _s_run_over(summary: Dictionary) -> void:
+	scenes.clear()
+	InputCapture.clear()
 	run_over = true
 	run_summary = summary
 	print("[client] run over, won=%s players=%d" % [summary.won, summary.players.size()])
@@ -1848,6 +2013,7 @@ func _s_run_record(record: Dictionary) -> void:
 
 ## Left before the end, or the server is gone: what is known of the run still counts.
 func _exit_tree() -> void:
+	InputCapture.clear()
 	LevelPrep.drop_all()
 	if ModMessages.world == self:
 		ModMessages.world = null
@@ -1879,10 +2045,14 @@ func _s_new_run() -> void:
 	if not run_record.is_empty():
 		Profile.record_run(run_record)
 		run_record = {}
+	InputCapture.clear()
+	scenes.clear()
 	Achievements.start_run()
 	run_over = false
 	run_summary = {}
 	run_time = 0.0
+	if looks:
+		looks.clear()
 	print("[client] new run")
 	for p: Player in players.values():
 		p.arrive()
@@ -1964,6 +2134,8 @@ func _uncover() -> void:
 
 
 func _build_next_level() -> void:
+	scenes.clear()
+	InputCapture.clear()
 	_building = true
 	_set_stopped(true)
 	# The terminal it was open on is left behind with its level.
@@ -1982,6 +2154,8 @@ func _build_next_level() -> void:
 	_level_info = next
 	Perf.step("client: enemy view on the new level")
 	enemy_view.level_changed(level)
+	if looks:
+		looks.enemies.clear()
 	Perf.step("client: other views on the new level")
 	if feel:
 		feel.clear()
@@ -2379,6 +2553,8 @@ func _unhandled_input(event: InputEvent) -> void:
 
 
 func _process(delta: float) -> void:
+	if not is_server and InputCapture.wants_mouse():
+		InputCapture.apply_mouse(self)
 	# The server only announces the countdown; clients count it down for the HUD.
 	if not is_server and resume_in > 0.0:
 		var shown := ceili(resume_in)

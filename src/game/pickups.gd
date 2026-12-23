@@ -116,12 +116,40 @@ func drop(p: Player, item_id: String) -> bool:
 
 ## A container standing at `from` throws an item out in a random direction, for whoever takes it first.
 func launch(item_id: String, from: Vector3, opener: Player) -> void:
+	if not Content.items.has(item_id):
+		push_warning("[items] no item '%s' to throw: a mod may have removed it" % item_id)
+		return
 	var entry := {"id": _next_id, "item": item_id, "pos": _throw_spot(from, opener), "fresh": true,
 		"lands_at": world.run_time + LAUNCH_DELAY + FLIGHT}
 	_next_id += 1
 	list[entry.id] = entry
 	for rp: int in world.ready_peers:
 		world._s_pickup_launched.rpc_id(rp, entry.id, item_id, from, entry.pos)
+
+
+## Server: puts an item at `at` for whoever takes it, new to them (no player or container behind it). Returns its id,
+## -1 if there is no such item, or it is hidden (hidden items are given straight to a player: world.give_item).
+func place(item_id: String, at: Vector3) -> int:
+	var def: ItemDef = Content.items.get(item_id)
+	if not world.is_server or def == null or def.hidden or not at.is_finite():
+		return -1
+	var entry := {"id": _next_id, "item": item_id, "pos": at, "fresh": true}
+	_next_id += 1
+	list[entry.id] = entry
+	for rp: int in world.ready_peers:
+		world._s_pickup_added.rpc_id(rp, entry.id, item_id, at)
+	return entry.id
+
+
+## Server: puts a pickup elsewhere (a wall has come up where it lay).
+func shift(id: int, at: Vector3) -> void:
+	var entry: Dictionary = list.get(id, {})
+	if not world.is_server or entry.is_empty():
+		return
+	entry.pos = at
+	for rp: int in world.ready_peers:
+		world._s_pickup_removed.rpc_id(rp, id)
+		world._s_pickup_added.rpc_id(rp, id, entry.item, at)
 
 
 ## Gone from the world before anybody else can reach for it: one item, one taker. One who may not take it (ItemDef,
@@ -242,8 +270,12 @@ func add(id: int, item_id: String, pos: Vector3, visuals: bool, from: Variant = 
 	list[id] = entry
 
 
+## Takes a pickup away; on the server for everybody (a mod may, without a player).
 func remove(id: int) -> void:
 	var entry: Dictionary = list.get(id, {})
+	if world.is_server and not entry.is_empty():
+		for rp: int in world.ready_peers:
+			world._s_pickup_removed.rpc_id(rp, id)
 	if entry.has("node"):
 		entry.node.queue_free()
 	list.erase(id)

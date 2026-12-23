@@ -132,13 +132,17 @@ static func run(subscriptions: Array) -> Array[String]:
 		var wet := str(def.water.get("effect", ""))
 		if wet != "" and not Content.effects.has(wet):
 			out.append(_unknown(def.mod_id, "enemy " + def.id, "effect", wet, Content.effects.keys()))
+		# Any name is a faction of its own: these are surely meant to be something else.
+		if def.side.to_lower() in ["player", "ally", "allies", "hostile", "enemy"] or def.side == "Players":
+			out.append("%s: enemy %s: side \"%s\" is a faction of its own; \"players\" fights with them, \"\" against"
+				% [def.mod_id, def.id, def.side])
 	for def: PlanetDef in Content.planets.values():
 		for id: String in def.fauna:
 			if not Content.enemies.has(id):
 				out.append(_unknown(def.mod_id, "planet " + def.id, "enemy", id, Content.enemies.keys()))
 	for planet: String in Content.fauna:
 		for id: String in Content.fauna[planet]:
-			if not Content.enemies.has(id):
+			if not Content.enemies.has(id) and not ContentPatches.is_gone("enemy", id):
 				out.append("fauna of planet \"%s\": unknown enemy \"%s\"%s" % [planet, id, hint(id, Content.enemies.keys())])
 	for def: AbilityDef in Content.abilities.values():
 		var what := "ability " + def.id
@@ -166,8 +170,25 @@ static func run(subscriptions: Array) -> Array[String]:
 		for key: String in missing:
 			if String(TranslationServer.translate(key)) == key:
 				out.append("%s: setting %s has no text %s" % [def.mod_id, def.id, key])
+	for def: GameModeDef in Content.modes.values():
+		for key: String in def.options:
+			var option: ModSettingDef = ModSettings.defs.get(key)
+			if option == null:
+				out.append(_unknown(def.mod_id, "mode " + def.id, "setting", key, ModSettings.defs.keys()))
+			elif not option.server or option.type == "key":
+				out.append("%s: mode %s: the option %s has to be a setting with \"server\": true and not a key" % [
+					def.mod_id, def.id, key])
+		if def.friendly_fire != null and not def.friendly_fire is bool:
+			out.append("%s: mode %s: \"friendly_fire\" is true, false or left out" % [def.mod_id, def.id])
+	for def: LookDef in Content.looks.values():
+		# Where a model hangs: a place of any body, or a mount point of the hero's.
+		var points := MountPoints.of(Models.PLAYER)
+		if def.point is String and def.point not in ["head", "center", "feet"] and points.named(def.point).is_empty():
+			out.append(_unknown(def.mod_id, "look " + def.id, "point", def.point,
+				["head", "center", "feet"] + points.points.keys()))
 	out.append_array(ModLint.run(subscriptions))
-	return out
+	# A name of something a mod removed is no typo.
+	return out.filter(func(line: String) -> bool: return line != "")
 
 
 ## ` (did you mean "x"?)` with the name most similar to the wrong one, or "" if none is close.
@@ -193,4 +214,6 @@ static func _looks(mod_id: String, what: String, named: Dictionary) -> Array[Str
 
 
 static func _unknown(mod_id: String, what: String, kind: String, id: String, names: Array) -> String:
-	return "%s: %s: unknown %s \"%s\"%s" % [mod_id, what, kind, id, hint(id, names)]
+	if ContentPatches.is_gone("enemy" if kind == "boss" else kind, id):
+		return ""
+	return "%s: %s: unknown %s \"%s\"%s%s" % [mod_id, what, kind, id, hint(id, names), ContentPatches.blame(what)]

@@ -12,7 +12,7 @@ const HANDLERS := {
 	"enemies": {"death_view": 2, "behavior": 1},
 	"hints": {"text": 2, "when": 3, "done": 3},
 	"map_objects": {"placement": 2, "on_use": 3, "can_use": 3, "hint": 3, "report": 4, "choices": 3, "choose": 4,
-		"look": 1},
+		"look": 1, "update": 2},
 	"vfx": {"play": 2},
 }
 const FILE_TYPES := ["glb", "gltf", "png", "jpg", "jpeg", "webp", "svg", "ogg", "wav", "mp3"]
@@ -98,7 +98,7 @@ static func scripts(mod_dir: String) -> PackedStringArray:
 		if file.get_extension() in ["gd", "gdc"]:
 			out.append(mod_dir.path_join(file))
 	for sub in dir.get_directories():
-		if sub not in ["tools", "build"] and not sub.begins_with("."):
+		if sub not in ["tools", "build", ModPacker.STUBS] and not sub.begins_with("."):
 			out.append_array(scripts(mod_dir.path_join(sub)))
 	return out
 

@@ -54,7 +54,7 @@ static func rerun(id: String = "") -> Array:
 		if rel.get_extension() == "gd" and not _compiles(source.path_join(rel)):
 			return [["MODDEV_BROKEN", id, rel]]
 	var lines: Array = []
-	for field: String in ["side", "requires", "load_after"]:
+	for field: String in ["side", "requires", "load_after", "optional", "conflicts"]:
 		if str(fresh.get(field)) != str(info.get(field)):
 			lines.append(["MODDEV_RESTART_FIELD", id, field])
 	if info.source != "":
@@ -62,22 +62,35 @@ static func rerun(id: String = "") -> Array:
 		if pack == "" or not ProjectSettings.load_resource_pack(pack, true):
 			return [["MODDEV_BAD_PACK", id]]
 		Mods.packs[id] = PckReader.open(pack)
+		ModResourceLoader.add_pack(Mods.packs[id])
 	# Read anew with what it preloads; scripts already compiled are otherwise kept.
 	var script := ResourceLoader.load(info.dir.path_join(fresh.entry), "", ResourceLoader.CACHE_MODE_IGNORE_DEEP) as GDScript
 	var instance: Object = script.new() if script and script.can_instantiate() else null
 	if not instance is ModBase:
 		return [["MODDEV_BROKEN", id, fresh.entry]]
 	ModFiles.forget(info.dir)
-	for field: String in ["name", "version", "author", "entry", "languages", "api", "unknown"]:
+	if not info.patches.is_empty() or not fresh.patches.is_empty():
+		lines.append(["MODDEV_PATCHES", id])
+	for field: String in ["name", "version", "author", "entry", "languages", "api", "unknown", "save_from"]:
 		info.set(field, fresh.get(field))
 	Mods._load_translations(info)
+	# The patches of every mod come off, so that none is applied twice and none is lost with what is registered anew.
+	ContentPatches.undo()
+	ContentPatches.drop(id)
 	var before := _registered(id)
 	Hooks.drop(id)
+	ModTimers.forget(id)
+	ModSynced.disconnect_mod(id)
 	Mods.subscriptions = Mods.subscriptions.filter(func(s: Array) -> bool: return s[0] != id)
 	Mods.problems.assign(Mods.problems.filter(func(p: String) -> bool: return not p.begins_with(id + ":")))
 	ModSettings.forget(id)
 	if ModErrors.instance:
 		ModErrors.instance.forget(id)
+	# A mod that runs again holds nothing from before.
+	InputCapture.clear()
+	if is_instance_valid(ModMessages.world):
+		ModMessages.world.pause_holds.release_all()
+		ModMessages.world.scenes.clear()
 	_retired.append(Mods.replace_instance(id, instance, info))
 	var after := _registered(id)
 	var stale := before.keys().filter(func(key: String) -> bool: return after.get(key) == before[key])
@@ -88,6 +101,7 @@ static func rerun(id: String = "") -> Array:
 	if Array(files).any(func(rel: String) -> bool: return rel.get_file() in ["pieces.json", "scatter.json",
 			"textures.json", "vista.json"]):
 		lines.append(["MODDEV_LEVELS", id])
+	Mods.apply_changes(true)
 	if Mods.side == "client":
 		InputSetup.apply_mods()
 	Mods.check()

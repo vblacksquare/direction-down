@@ -703,7 +703,7 @@ func _seize(world: World, caster: Dictionary, at: Vector3) -> void:
 	var enemies := world.enemies
 	var caught: Array[int] = []
 	for i in enemies.size:
-		var way := enemies.center_of(i) - at if enemies.alive[i] == 1 else Vector3.INF
+		var way := enemies.center_of(i) - at if enemies.alive[i] == 1 and not enemies.spared(i) else Vector3.INF
 		if Vector2(way.x, way.z).length() > InnatePack.GRASP_RADIUS or absf(way.y) > GRASP_REACH_Y:
 			continue
 		Effects.apply(world, caster, {"kind": "enemy", "id": i}, "ghostly", -1.0, 1.0, InnatePack.GHOSTLY_STACKS, "ghostliness")
