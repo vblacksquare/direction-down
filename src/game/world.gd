@@ -2194,7 +2194,7 @@ func _client_event(e: Array) -> void:
 				projectile_view.vanish(e[1])
 		"burst":
 			if projectile_view:
-				projectile_view.burst(e[1], e[2], e[3])
+				projectile_view.burst(e[1], e[2], e[3], e[4] if e.size() > 4 else "")
 		"throw":
 			# The owner drew its own when the hand let go (fx_throw).
 			if e[1] != me and thrown_view and players.has(e[1]):

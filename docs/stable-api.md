@@ -400,7 +400,7 @@ Static.
 | Member | |
 | --- | --- |
 | `func spawn(def_id: String, shooter: Dictionary, from: Vector3, velocity: Vector3, p_damage: float, p_data: Dictionary = {}) -> int` | Fires one |
-| `func explode(shooter: Dictionary, hits_enemies: bool, at: Vector3, radius: float, p_damage: float, damage_type: String = "physical", proc: float = 0.0, color: Color = Color(1.0, 0.5, 0.15)) -> Array[Dictionary]` | Damage to all in a radius |
+| `func explode(shooter: Dictionary, hits_enemies: bool, at: Vector3, radius: float, p_damage: float, damage_type: String = "physical", proc: float = 0.0, color: Color = Color(1.0, 0.5, 0.15), look: String = "") -> Array[Dictionary]` | Damage to all in a radius |
 
 ### ThrownWeapons
 

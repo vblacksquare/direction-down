@@ -112,9 +112,11 @@ func spawn(def_id: String, shooter: Dictionary, from: Vector3, velocity: Vector3
 ## Hurts everyone in `radius` whom a projectile of `shooter` could hurt and shows the burst. For hooks: pass
 ## `ctx.owner` and `ctx.by_player`. With proc 0 it triggers no on-hit items. Returns the bodies it reached.
 func explode(shooter: Dictionary, hits_enemies: bool, at: Vector3, radius: float, p_damage: float,
-		damage_type: String = "physical", proc: float = 0.0, color: Color = Color(1.0, 0.5, 0.15)) -> Array[Dictionary]:
+		damage_type: String = "physical", proc: float = 0.0, color: Color = Color(1.0, 0.5, 0.15),
+		look: String = "") -> Array[Dictionary]:
 	var victims := _in_radius(shooter, at, radius, hits_enemies)
-	world.push_event(["burst", at, radius, color])
+	# look: an effect (Fx) the clients draw it with, in place of the ring.
+	world.push_event(["burst", at, radius, color] + ([look] if look != "" else []))
 	for v in victims:
 		Combat.deal(world, shooter, v, p_damage, damage_type, proc, {"explosion": true})
 	return victims

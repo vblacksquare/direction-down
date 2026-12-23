@@ -30,6 +30,10 @@ var color := Color(1.0, 0.5, 0.15)
 var hit_sound := ""
 ## What it leaves on the ground where it hits (GroundMarkDef id); as wide as its splash, if it has one.
 var mark := ""
+## Effect (Fx id) drawn where it hits or bursts in place of "projectile_impact"; "" for that one.
+var impact_vfx := ""
+## Effect drawn behind it as it flies (ProjectileView.TRAIL_EVERY); "" for none.
+var trail_vfx := ""
 var mod_id := ""
 
 
@@ -49,4 +53,6 @@ func _init(d: Dictionary = {}, p_mod_id: String = "") -> void:
 	color = d.get("color", color)
 	hit_sound = str(d.get("hit_sound", hit_sound))
 	mark = str(d.get("mark", mark))
+	impact_vfx = str(d.get("impact_vfx", impact_vfx))
+	trail_vfx = str(d.get("trail_vfx", trail_vfx))
 	mod_id = p_mod_id

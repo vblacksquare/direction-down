@@ -15,6 +15,12 @@ signal stepped(at: Vector3, strength: float)
 signal swapped()
 ## The front legs come down (slam()).
 signal slammed()
+## The feet leave the ground (a jump, a leap, an edge): they are still where they stood.
+signal took_off()
+## A leap begins, from the ground or in the air.
+signal leapt()
+## The body meets a surface again. hard: 0 to 1.
+signal landed(hard: float)
 
 # The gait: two sets of three legs in turn. How far the body goes in one round of all legs, metres, standing start and at
 # FULL_SPEED, and the share of the round a foot stays down.
@@ -70,6 +76,10 @@ const SLAM_AT := 0.38
 const FOLD_TIME := 1.1
 const UNFOLD_TIME := 0.95
 const NEVER := 1.0e9
+## Barrel heat, 0 to 1, lost in a second.
+const COOLING := 0.22
+const HEAT_SHADER := preload("res://src/client/walker_heat.gdshader")
+const SEAM_SHADER := preload("res://src/client/walker_seams.gdshader")
 
 
 class Leg:
@@ -118,6 +128,14 @@ class Turret:
 	var gun_rest := Transform3D.IDENTITY
 	var barrels: Node3D
 	var muzzles: Array[Node3D] = []
+	# Barrels of their own ("Barrel_<n>", with Muzzle_<n>): each kicks back as it fires.
+	var slides: Array[Node3D] = []
+	var rests: Array[Vector3] = []
+	var back: Array[float] = []
+	var back_speed: Array[float] = []
+	var heat := 0.0  # 0 to 1: how red its barrels are
+	var hot: Array[MeshInstance3D] = []
+	var glows: Array[ShaderMaterial] = []  # the overlay of each of `hot`
 
 
 ## func(from: Vector3, to: Vector3) -> {"position", "normal"} or {}: what the feet feel. The level, by default.
@@ -132,6 +150,9 @@ var spin_for := 0.0
 var idles := false
 ## Sound of a foot coming down (ModApi.sound).
 var step_sound := "step"
+## Running over its usual pace (overdrive): its lights burn harder and the seams of its hull glow.
+var overdriven := false
+var drive_color := Color(0.55, 0.88, 1.0)
 
 var legs: Array[Leg] = []
 var _model: Node3D
@@ -185,7 +206,10 @@ var _kick := 0.0
 var _kick_speed := 0.0
 var _spin := 0.0
 var _muzzle := 0
-var _shots: Array = []  # recoils to come: [seconds left, power, muzzle]
+var _shots: Array = []  # recoils to come: [seconds left, power, is a shove of the whole body]
+var _drive := 0.0
+var _seams: Array = []  # [mesh, surface, material] the glow of the seams is laid on
+var _was_leaping := false
 
 
 ## A rig for the model, or null if it has no legs to move. rig: CharacterDef.rig.
@@ -206,6 +230,10 @@ static func make(model: Node3D, rig: Dictionary) -> WalkerRig:
 	if out._first == "" and not out._turrets.is_empty():
 		out._first = out._turrets.keys()[0]
 	out._show(out._first)
+	# What draws its own effects on it (walker_fx.gd) hooks itself on: func(rig: WalkerRig).
+	var attach: Variant = rig.get("attach")
+	if attach is Callable and (attach as Callable).is_valid():
+		(attach as Callable).call(out)
 	return out
 
 
@@ -309,6 +337,13 @@ func _add_turret(ability: String, path: String) -> void:
 	t.barrels = node.find_child("Barrels", true, false)
 	for m: Node3D in node.find_children("Muzzle_*", "Node3D", true, false):
 		t.muzzles.append(m)
+	for barrel: Node3D in node.find_children("Barrel_*", "Node3D", true, false):
+		t.slides.append(barrel)
+		t.rests.append(barrel.position)
+		t.back.append(0.0)
+		t.back_speed.append(0.0)
+	for mi: MeshInstance3D in node.find_children("Barrel*", "MeshInstance3D", true, false):
+		t.hot.append(mi)
 	for mi: MeshInstance3D in node.find_children("*", "MeshInstance3D", true, false):
 		_light_up(mi)
 	_turrets[ability] = t
@@ -327,7 +362,73 @@ func fire(ability: String, power: float = 1.0, delay: float = 0.0) -> void:
 	if delay <= 0.0:
 		_recoil(power)
 	else:
-		_shots.append([delay, power])
+		_shots.append([delay, power, false])
+
+
+## A blow of its own gun so heavy that the whole machine gives on its legs: pushed back and down, in `delay` seconds.
+func brace(power: float, delay: float = 0.0) -> void:
+	if delay <= 0.0:
+		_shove(power)
+	else:
+		_shots.append([delay, power, true])
+
+
+## Its barrels get this much hotter (0 to 1 is cold to red).
+func warm(ability: String, amount: float) -> void:
+	var t: Turret = _turrets.get(ability)
+	if t:
+		t.heat = minf(t.heat + amount, 1.0)
+
+
+## How hot the barrels of the turret that is up are.
+func heat() -> float:
+	var t: Turret = _turrets.get(_shown)
+	return t.heat if t else 0.0
+
+
+## Seconds since it last fired.
+func quiet() -> float:
+	return _since_shot
+
+
+## Where the next shot leaves the turret and the way its barrel points (-Z), or the given place looking along the aim.
+func muzzle_transform(fallback: Vector3) -> Transform3D:
+	var t: Turret = _turrets.get(_next)
+	if t == null or t.muzzles.is_empty() or not _placed:
+		return Transform3D(Basis.looking_at(_aim) if absf(_aim.y) < 0.99 else Basis.IDENTITY, fallback)
+	return t.muzzles[_muzzle % t.muzzles.size()].global_transform.orthonormalized()
+
+
+## A point of the model at rest, on the body as it hangs now (a vent, a seam).
+func on_body(point: Vector3) -> Vector3:
+	return _body.global_transform * (_body_rest.affine_inverse() * point)
+
+
+func up() -> Vector3:
+	return _up
+
+
+func size_scale() -> float:
+	return _scale
+
+
+## Where the toes are now; only of the front legs with `front`.
+func feet(front: bool = false) -> Array[Vector3]:
+	var out: Array[Vector3] = []
+	for leg in legs:
+		if not front or leg.front > 0.0:
+			out.append(leg.at)
+	return out
+
+
+## The ground under each foot: [place, normal]; a foot with none under it is left out.
+func footholds() -> Array:
+	var out: Array = []
+	for leg in legs:
+		var hit := _probe(leg.at + _up * 0.6 * _scale, leg.at - _up * 0.7 * _scale)
+		if not hit.is_empty():
+			out.append([hit.position, hit.normal])
+	return out
 
 
 ## Where the next shot leaves the turret, or `fallback`.
@@ -359,6 +460,11 @@ func arrive() -> void:
 	_placed = false
 
 
+func _shove(power: float) -> void:
+	_off_speed -= _aim * 1.1 * power + _up * 0.9 * power
+	_lean_speed -= (_aim - _up * _aim.dot(_up)) * 1.7 * power
+
+
 func _show(ability: String) -> void:
 	if ability == _next or not _turrets.has(ability):
 		return
@@ -371,6 +477,9 @@ func _recoil(power: float) -> void:
 	_kick_speed += 4.2 * power
 	_off_speed -= _aim * 0.75 * power
 	_lean_speed -= _aim * 0.9 * power
+	var t: Turret = _turrets.get(_next)
+	if t and not t.slides.is_empty():
+		t.back_speed[_muzzle % t.slides.size()] += 3.6 * minf(power * 2.0, 1.4)
 
 
 # --- Every frame ---------------------------------------------------------------
@@ -392,6 +501,9 @@ func update(delta: float, centre: Vector3, n: Vector3, aim: Vector3, grounded: b
 	_steer(delta, n, leaping)
 	_step_state(delta)
 	var place := _body_place(delta)
+	if leaping and not _was_leaping:
+		leapt.emit()
+	_was_leaping = leaping
 	if grounded:
 		if not _was_grounded:
 			_land()
@@ -400,6 +512,7 @@ func update(delta: float, centre: Vector3, n: Vector3, aim: Vector3, grounded: b
 	else:
 		if _was_grounded:
 			_take_off(place)
+			took_off.emit()
 		_air_time += delta
 		_dangle(delta, place, leaping)
 	_was_grounded = grounded
@@ -508,7 +621,10 @@ func _step_state(delta: float) -> void:
 	for shot: Array in _shots.duplicate():
 		shot[0] -= delta
 		if shot[0] <= 0.0:
-			_recoil(shot[1])
+			if shot[2]:
+				_shove(shot[1])
+			else:
+				_recoil(shot[1])
 			_shots.erase(shot)
 	if idles:
 		_fidget -= delta
@@ -817,6 +933,7 @@ func _land() -> void:
 	_phase = 0.0
 	for leg in legs:
 		_begin_step(leg, lerpf(0.05, 0.11, leg.order), 0.04)
+	landed.emit(hard)
 
 
 ## In the air the legs hang on springs: stretched by the jump, drawn up, spread to land.
@@ -973,6 +1090,53 @@ func _step_turrets(delta: float) -> void:
 		t.gun.translate_object_local(Vector3(0.0, 0.0, clampf(_kick, -0.05, 0.3)))
 	if t.barrels:
 		t.barrels.rotate_object_local(Vector3.FORWARD, _spin * delta)
+	for i in t.slides.size():
+		t.back_speed[i] += (-t.back[i] * 676.0 - t.back_speed[i] * 31.0) * delta
+		t.back[i] = clampf(t.back[i] + t.back_speed[i] * delta, -0.02, 0.11)
+		t.slides[i].position = t.rests[i] + Vector3(0.0, 0.0, t.back[i])
+	for turret: Turret in _turrets.values():
+		_cool(turret, delta)
+
+
+## Red barrels: an overlay of light from their tips down, there only while they are warm.
+func _cool(t: Turret, delta: float) -> void:
+	if t.heat <= 0.0:
+		return
+	t.heat = maxf(t.heat - delta * COOLING, 0.0)
+	var shows := t.heat > 0.12
+	if shows and t.glows.is_empty():
+		for mi in t.hot:
+			var look := ShaderMaterial.new()
+			look.shader = HEAT_SHADER
+			var box := mi.mesh.get_aabb()
+			look.set_shader_parameter("tip", box.position.z)
+			look.set_shader_parameter("root", box.end.z)
+			t.glows.append(look)
+	for i in t.glows.size():
+		t.hot[i].material_overlay = t.glows[i] if shows else null
+		t.glows[i].set_shader_parameter("heat", t.heat)
+
+
+## The seams of the hull light up when it runs over its pace: a second pass on its dark surfaces.
+func _show_seams() -> void:
+	var on := _drive > 0.01
+	if on and _seams.is_empty() and _body is MeshInstance3D:
+		var body := _body as MeshInstance3D
+		for i in body.mesh.get_surface_count():
+			var mat := body.get_active_material(i) as ShaderMaterial
+			if mat == null or not mat.resource_name.contains("frame"):
+				continue
+			var own := mat.duplicate() as ShaderMaterial
+			var glow := ShaderMaterial.new()
+			glow.shader = SEAM_SHADER
+			own.next_pass = glow
+			_seams.append([body, i, own])
+	for seam: Array in _seams:
+		var mesh := seam[0] as MeshInstance3D
+		mesh.set_surface_override_material(seam[1], seam[2] if on else null)
+		var glow := (seam[2] as ShaderMaterial).next_pass as ShaderMaterial
+		glow.set_shader_parameter("amount", _drive)
+		glow.set_shader_parameter("tint", drive_color)
 
 
 static func _overshoot(k: float) -> float:
@@ -990,6 +1154,11 @@ func _shine(delta: float) -> void:
 	elif weak:
 		light *= 0.55 + 0.45 * absf(sin(_clock * 4.0))
 	light += clampf(_kick, 0.0, 0.3) * 1.5 + (_spin / 34.0) * 0.5
+	var drive := 1.0 if overdriven and alive else 0.0
+	if drive > 0.0 or _drive > 0.0:
+		_drive = move_toward(_drive, drive, delta * (4.0 if drive > 0.0 else 1.4))
+		light *= 1.0 + _drive * (1.2 + 0.4 * sin(_clock * 11.0))
+		_show_seams()
 	for i in _glows.size():
 		_glows[i].set_shader_parameter("emission_energy", _glow_full[i] * light)
 
