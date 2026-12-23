@@ -15,6 +15,9 @@ const TOP := 12.0
 ## Left free under the panels: the health on the left, the abilities on the right.
 const BOTTOM := 128.0
 const EFFECTS_WIDTH := 340.0
+## How far the inner side of a panel leans in, and what is left between it and the text where it is nearest.
+const LEAN := 14.0
+const EDGE := 22.0
 const STAT_FONT := 16
 const HEADLINE_FONT := 40
 
@@ -56,7 +59,7 @@ func _ready() -> void:
 	add_child(bg)
 	bg.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 
-	var left := _panel(Vector4(26, 14, 22, 12), Vector2(0, 26), Vector4(40, 0, 0, 0), STATS_WIDTH, false)
+	var left := _panel(Vector4(26, 14, LEAN + EDGE, 12), Vector2(0, LEAN), Vector4(40, 0, 0, 0), STATS_WIDTH, false)
 	var facts := _list(left, 0)
 	_headlines = GridContainer.new()
 	_headlines.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -72,7 +75,7 @@ func _ready() -> void:
 	facts.add_child(_gap(6))
 	_unchanged = _note(facts, "SHEET_UNCHANGED")
 
-	var right := _panel(Vector4(22, 14, 20, 12), Vector2(26, 0), Vector4(0, 0, 40, 0), RIGHT_WIDTH, true)
+	var right := _panel(Vector4(LEAN + EDGE, 14, 20, 12), Vector2(LEAN, 0), Vector4(0, 0, 40, 0), RIGHT_WIDTH, true)
 	var run := HBoxContainer.new()
 	run.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	run.alignment = BoxContainer.ALIGNMENT_END
