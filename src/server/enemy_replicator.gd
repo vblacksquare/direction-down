@@ -66,7 +66,8 @@ func prepare() -> void:
 		if e.alive[i] == 0:
 			continue
 		var r := EnemyCodec.encode_record(world.level, i, e.gen[i], e.etype[i], e.pos[i], e.yaw[i],
-			e.hp[i] / maxf(e.max_hp[i], 0.001), e.attack_count[i], e.elite[i], e.size_code[i], e.time_code[i])
+			e.hp[i] / maxf(e.max_hp[i], 0.001), e.attack_count[i], e.elite[i], e.size_code[i], e.time_code[i],
+			e.appearing[i] > 0.0)
 		_records[i] = r
 		_keys[i] = hash(r)
 		_live.append(i)

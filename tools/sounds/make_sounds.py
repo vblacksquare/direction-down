@@ -170,6 +170,33 @@ def jump_double(rng, i):
     return finish(room(rng, x, 0.35, 0.22), 1.6)
 
 
+# --- Enemies coming into the world --------------------------------------------
+
+@sound("enemies", 3)
+def enemy_rise(rng, i):
+    # Something pushes up out of the ground: a muffled split, stones shifting and settling, a cold breath out of the
+    # crack. Quiet and dark: dozens come at once.
+    s = 0.85
+    split = band(noise(rng, 0.12), 180, 1100) * decay(0.12, 0.03, 0.004)
+    soil = grains(rng, s, 120.0 * spread(rng, 0.2), 180, 1500, 0.01) * points(s, (0, 0.3), (0.1, 1), (0.45, 0.7), (s, 0))
+    heave = moving(noise(rng, s, -3.0), glide(s, (0, 130), (0.4, 420 + 60 * i), (s, 180)), 1.6) * swell(s, 0.34, 1.6, 2.2)
+    cold = ghost(rng, [E4, B4], s, 0.3)
+    return finish(room(rng, layers((thump(0.35, 110, 46, 0.04, 0.09), 0.7), (split, 0.45), (soil, 0.5), (heave, 0.8),
+        (cold, 0.02, 0.05)), 0.45, 0.2, 90.0, 3200.0), 1.2, 40.0, bass=-4.0, presence=0.0)
+
+
+@sound("enemies", 3)
+def enemy_condense(rng, i):
+    # Something gathers out of the air: a hiss drawn in, rising, and one small glass note as it is whole.
+    s = 0.72
+    drawn = moving(noise(rng, s), glide(s, (0, 500), (s, 2600 + 250 * i)), 2.4) * points(s, (0, 0), (0.55, 1), (0.68, 0.25), (s, 0))
+    voices = ghost(rng, [E4, B4, E5], s, 0.55)
+    spark_ = grains(rng, 0.55, 70.0, 2500, 7000, 0.002) * points(0.55, (0, 0), (0.5, 1), (0.55, 0))
+    note = bell(rng, (B5, E5 * 2, B5)[i], 0.45, 0.09, 0.4)
+    return finish(room(rng, layers((drawn, 0.5), (voices, 0.05), (spark_, 0.18), (note, 0.2, 0.55),
+        (thump(0.18, 190, 90, 0.02, 0.05), 0.25, 0.56)), 0.6, 0.3), 1.0, 90.0, presence=0.0)
+
+
 # --- The boss ----------------------------------------------------------------
 
 @sound("boss", 3)

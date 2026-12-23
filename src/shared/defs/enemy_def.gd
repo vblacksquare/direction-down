@@ -92,6 +92,10 @@ var aura: Dictionary = {}
 ## func(turn: EnemyTurn) -> bool. Server only: decides where the enemy goes and what it does, at every update of it
 ## while a player lives. False leaves this update to the game's own behaviour.
 var behavior := Callable()
+## How it comes into the world (EnemyAppear): {} for the game's way, {"time": seconds (0: simply there), "effect":
+## effect id, "sound": sound id; "" for none}; "none" and false are read as {"time": 0}. A model with a one-shot clip
+## "appear" plays it, and its length is the time unless one is given here. Bosses never appear this way.
+var appear: Dictionary = {}
 var mod_id := ""
 
 
@@ -134,4 +138,5 @@ func _init(d: Dictionary = {}, p_mod_id: String = "") -> void:
 	water = d.get("water", water)
 	guard = d.get("guard", guard)
 	aura = d.get("aura", aura)
+	appear = EnemyAppear.read(d.get("appear", appear))
 	mod_id = p_mod_id

@@ -114,7 +114,7 @@ func interrupt(i: int) -> bool:
 ## Pushes enemy i along `dir` (level, length 1) with `along` m/s and lifts it with `up` m/s, both before its
 ## mass. peer: whose blow it is (it gets the kill if a wall or the fall finishes it). True if it left the ground.
 func push(i: int, dir: Vector3, along: float, up: float, peer: int = 0) -> bool:
-	if enemies.alive[i] == 0 or enemies.hold_time[i] > 0.0 or enemies.tossed[i] != 0:
+	if enemies.alive[i] == 0 or enemies.appearing[i] > 0.0 or enemies.hold_time[i] > 0.0 or enemies.tossed[i] != 0:
 		return false
 	var share := give(i)
 	var speed := minf(along * share, MAX_SPEED)

@@ -3,18 +3,18 @@
 	"vertices": 1367,
 	"ids_per_row": 1367,
 	"rows_per_frame": 1,
-	"frames": 102,
+	"frames": 129,
 	"data": "wisp.vat",
 	"bounds": {
 		"position": [
-			-0.3755,
-			-0.0719,
+			-0.4671,
+			-0.1618,
 			-0.4692
 		],
 		"size": [
-			0.757,
-			1.3407,
-			1.1436
+			0.9721,
+			2.1609,
+			1.1854
 		]
 	},
 	"height": 1.2056,
@@ -36,6 +36,13 @@
 		"attack": {
 			"start": 72,
 			"frames": 30,
+			"fps": 30.0,
+			"loop": false,
+			"speed": 0.0
+		},
+		"appear": {
+			"start": 102,
+			"frames": 27,
 			"fps": 30.0,
 			"loop": false,
 			"speed": 0.0

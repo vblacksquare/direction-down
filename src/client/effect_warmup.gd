@@ -21,7 +21,7 @@ const SECONDS := 1.0
 ## The effects _play() draws itself; a mod's change to one of them is drawn by that. "dash_trail" needs a hero who
 ## runs, so it is not drawn at all.
 const DRAWN := ["damage_number", "tracer", "burst", "arcs", "impact", "shockwave", "ability", "treasure",
-	"ghost_lightning", "dash_trail", "gain"]
+	"ghost_lightning", "dash_trail", "gain", "enemy_rise", "enemy_condense"]
 
 var _world: World
 var _hero: Node3D
@@ -277,6 +277,9 @@ func _group_plays() -> Array[Callable]:
 			Fx.treasure(_stage, Vector3.ZERO, Color.WHITE),
 		func() -> void:
 			Fx.show("gain", _stage, {"position": Vector3.ZERO, "amount": 1234567890.0, "warmup": true}),
+		func() -> void:
+			for id: String in [EnemyAppear.RISE, EnemyAppear.CONDENSE]:
+				Fx.show(id, _stage, {"position": Vector3.ZERO, "radius": 0.5, "height": 1.0, "seconds": 1.0, "warmup": true}),
 		func() -> void: _play_mods(side),
 		func() -> void:
 			# Every digit in both sizes, an ordinary hit's and a critical one's.

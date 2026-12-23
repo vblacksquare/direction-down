@@ -99,7 +99,7 @@ has none. `src/shared/anim_states.gd` (`AnimStates.FALLBACKS`) holds the table:
 | `roar` | a new phase of a boss, or a worse bearing (once) | nothing |
 | `death` | dying (once, holds its last pose); the hero's ghostly parts leave him in it as gas (`PlayerAnimator.LAST_BREATH` has the times, in the clip's own seconds) | — |
 | `revive` | getting up after it (once; players) | nothing |
-| `appear` | coming into being as a run begins (once; players): the hero hangs curled up while he forms out of a cloud of gas and is flung open when it bursts, `PlayerAnimator.FORMS` has the times | nothing |
+| `appear` | coming into the world (once). Players, as a run begins: the hero hangs curled up while he forms out of a cloud of gas and is flung open when it bursts, `PlayerAnimator.FORMS` has the times. Enemies, as they spawn: the clip's length is how long it takes; it starts with nothing to see (below the origin is under the ground) and ends in idle's first pose, see [Coming into the world](../../docs/modding.md#coming-into-the-world) | nothing |
 | `weak_idle` | standing, nearly dead (loop; players) | — |
 | `weak_walk`, `weak_run` | the same, moving (loop; players) | `walk` / `run`, then as those |
 | `stunned` | stunned (loop; players) | — |

@@ -19,6 +19,8 @@ var _flat := Vector3.ZERO
 
 func _ready() -> void:
 	Mods.load_all("server")
+	# The checks act on what they spawn at once: nothing here waits for it to come into the world (enemy_appear.gd).
+	Hooks.on("enemy.spawned", func(ctx: Dictionary) -> void: ctx.world.enemies.settle(ctx.enemy))
 	_world = World.new()
 	add_child(_world)
 	_world.setup_server(1)

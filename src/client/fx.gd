@@ -6,7 +6,7 @@ class_name Fx
 ## The effects of the game a mod may draw over or recolour.
 const BUILTIN := ["damage_number", "tracer", "burst", "arcs", "impact", "shockwave", "ability", "treasure",
 	"ghost_lightning", "ghost_splash", "ghost_grasp", "projectile_impact", "dash_trail", "slide_ward", "slide_slick",
-	"slide_cut", "blade_trail", "gain"]
+	"slide_cut", "blade_trail", "gain", "enemy_rise", "enemy_condense"]
 
 const MAX_NUMBERS := 60
 
@@ -119,6 +119,10 @@ static func draw_builtin(id: String, parent: Node3D, args: Dictionary) -> Node:
 			if player:
 				player.arm_dash_trail(_or(color, GroundRibbon.COLOR), size, time)
 			return null
+		"enemy_rise":
+			return EnemyAppearFx.rise(parent, args)
+		"enemy_condense":
+			return EnemyAppearFx.condense(parent, args)
 		"slide_ward", "slide_slick", "slide_cut", "blade_trail":
 			return null  # they stay on the hero: only their colour is a mod's (color_of)
 	push_warning("[fx] no effect \"%s\"" % id)

@@ -143,6 +143,11 @@ var moved := PackedVector3Array()
 var jump_cd := PackedFloat32Array()
 ## Seconds an enemy still slides from a shove (knock()): it keeps facing the way it did.
 var shoved := PackedFloat32Array()
+## Seconds left until each one has come into the world (EnemyAppear): till then it stands where it is, moves,
+## attacks and touches nobody, and can be hurt and killed. 0 once it is there.
+var appearing := PackedFloat32Array()
+## Per type: how long that takes.
+var _type_appear := PackedFloat32Array()
 ## Seconds an enemy stands still and starts no basic attack (a telegraphed attack of its own, EnemyAttacks).
 var rooted := PackedFloat32Array()
 ## Seconds an enemy is still held in the air (hold()), where its feet are to be, and seconds until they are.
@@ -246,6 +251,7 @@ func _init(p_world: World) -> void:
 				offset = socket.position * (defs[i].height / anim.height)
 		_strike_delay.append(delay)
 		_strike_offset.append(offset)
+		_type_appear.append(EnemyAppear.time_of(defs[i], anim))
 	_fx_n = Effects.defs().size()
 	_type_radius.resize(defs.size())
 	_type_height.resize(defs.size())
@@ -303,6 +309,7 @@ func spawn(def_id: String, at: Vector3, item_stacks: Dictionary, hp_mult: float,
 		jump_cd.append(0.0)
 		shoved.append(0.0)
 		rooted.append(0.0)
+		appearing.append(0.0)
 		hold_time.append(0.0)
 		hold_at.append(Vector3.ZERO)
 		hold_pull.append(0.0)
@@ -363,6 +370,7 @@ func spawn(def_id: String, at: Vector3, item_stacks: Dictionary, hp_mult: float,
 	memories[i] = {}
 	_ready_at[i] = {}
 	rooted[i] = 0.0
+	appearing[i] = _type_appear[t]
 	hold_time[i] = 0.0
 	tossed[i] = 0
 	shoves.forget(i)
@@ -487,11 +495,33 @@ func kill(i: int) -> void:
 	if alive[i] == 0:
 		return
 	alive[i] = 0
+	appearing[i] = 0.0
 	posts.erase(i)
 	_clear_effects(i)
 	_clear_barriers(i)
 	alive_count -= 1
 	_free.append(i)
+
+
+## It has been there all along (a camp's garrison): no appearance.
+func settle(i: int) -> void:
+	appearing[i] = 0.0
+
+
+## One step of an enemy that is coming into the world: it only turns to whoever is nearest (not a guard, which looks
+## the way it was put). False while something carries it (the vines that pull it out of the ground).
+func _emerge(i: int, dt: float, target_peer: int, target_pos: Vector3) -> bool:
+	appearing[i] = maxf(appearing[i] - dt, 0.0)
+	moved[i] = Vector3.ZERO
+	carrier[i] = -1
+	if hold_time[i] > 0.0:
+		return false
+	vel[i] = Vector3.ZERO
+	if target_peer >= 0 and not posts.has(i):
+		var to := target_pos - pos[i]
+		if Vector2(to.x, to.z).length_squared() > 0.01:
+			yaw[i] = atan2(-to.x, -to.z)
+	return true
 
 
 func clear() -> void:
@@ -547,6 +577,8 @@ func step(dt: float) -> void:
 		var def := defs[etype[i]]
 		if regen[i] != 0.0:
 			hp[i] = minf(hp[i] + regen[i] * edt, max_hp[i])
+		if appearing[i] > 0.0 and _emerge(i, edt, best_peer, target_pos):
+			continue
 
 		if hold_time[i] > 0.0:
 			_hang(i, edt)
@@ -996,7 +1028,7 @@ func _scan_bodies(i: int, def: EnemyDef, p: Vector3, np: Vector3, heading: Vecto
 		for x in range(maxi(cx - span, 0), mini(cx + span + 1, _grid_w)):
 			var j := _head[z * _grid_w + x]
 			while j >= 0:
-				if j != i and carrier[j] != i and vel[j].y <= 0.01:
+				if j != i and carrier[j] != i and vel[j].y <= 0.01 and appearing[j] <= 0.0:
 					var jd := defs[etype[j]]
 					if jd.fly_height <= 0.0:
 						var q := pos[j]
@@ -1341,7 +1373,7 @@ func backs() -> BackField:
 		_backs_step = _step_count
 		_backs.clear()
 		for i in size:
-			if alive[i] == 1:
+			if alive[i] == 1 and appearing[i] <= 0.0:
 				var def := defs[etype[i]]
 				if def.fly_height <= 0.0:
 					_backs.add(pos[i], radius_of(i), height_of(i))
@@ -1382,7 +1414,7 @@ func _raycast(origin: Vector3, dir: Vector3, max_dist: float, seen: PackedVector
 ## Shoves an enemy (m/s): it slides about an eighth of that in metres before its own steering has it back.
 ## Heavy bodies hardly budge (EnemyShoves.mass_of), bosses not at all, and what resists control resists this too.
 func knock(i: int, push: Vector3) -> void:
-	if alive[i] == 0:
+	if alive[i] == 0 or appearing[i] > 0.0:
 		return
 	var share := shoves.give(i)
 	if share <= 0.0:
@@ -1410,6 +1442,11 @@ func clock() -> float:
 ## Lifts an enemy off the ground and holds it there for so many seconds: its feet are drawn to `at` within the first
 ## `pull` of them. It neither moves nor attacks until it is let go and falls. Not for what cannot be moved: false.
 func hold(i: int, at: Vector3, seconds: float, pull: float = 0.0) -> bool:
+	return appearing[i] <= 0.0 and pull_out(i, at, seconds, pull)
+
+
+## hold() for what is still coming into the world too: the vines that pull it out of the ground.
+func pull_out(i: int, at: Vector3, seconds: float, pull: float = 0.0) -> bool:
 	if alive[i] == 0 or not movable(i):
 		return false
 	hold_time[i] = seconds
@@ -1432,7 +1469,7 @@ func _hang(i: int, dt: float) -> void:
 ## Flings an enemy off its feet (m/s) without hurting it: it flies, falls, and takes a moment to get up. Wide bodies and
 ## those that resist control fly less far. Not for bosses, nor one held in the air: false.
 func toss(i: int, push: Vector3) -> bool:
-	if alive[i] == 0 or hold_time[i] > 0.0 or tossed[i] == THROWN or not defs[etype[i]].boss.is_empty():
+	if alive[i] == 0 or appearing[i] > 0.0 or hold_time[i] > 0.0 or tossed[i] == THROWN or not defs[etype[i]].boss.is_empty():
 		return false
 	push *= Dials.of("knockback") * minf(1.0, TOSS_RADIUS / maxf(radius_of(i), 0.1)) \
 		* (1.0 - clampf(float(stats[i]["control_resist"]) / 100.0, 0.0, 1.0))
@@ -1445,7 +1482,7 @@ func toss(i: int, push: Vector3) -> bool:
 ## Throws an enemy, whatever its weight, so that its feet come down at `at` in so many seconds. Lets go of one that was
 ## held. Not for what cannot be moved: false.
 func throw_at(i: int, at: Vector3, seconds: float) -> bool:
-	if alive[i] == 0 or seconds <= 0.0 or not movable(i):
+	if alive[i] == 0 or appearing[i] > 0.0 or seconds <= 0.0 or not movable(i):
 		return false
 	at.y += defs[etype[i]].fly_height
 	var way := at - pos[i]

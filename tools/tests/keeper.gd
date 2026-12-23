@@ -26,6 +26,8 @@ var _ended: Array = []
 func _ready() -> void:
 	TranslationServer.set_locale("ru")
 	Mods.load_all("server")
+	# The checks act on what they spawn at once: nothing here waits for it to come into the world (enemy_appear.gd).
+	Hooks.on("enemy.spawned", func(ctx: Dictionary) -> void: ctx.world.enemies.settle(ctx.enemy))
 	Hooks.on("director.spawn", func(ctx: Dictionary) -> void: ctx.cancel = true)
 	Hooks.on("level.choose", func(ctx: Dictionary) -> void: ctx.planet = PLANET)
 	Hooks.on("run.ended", func(ctx: Dictionary) -> void: _ended.append(ctx.won))

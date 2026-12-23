@@ -188,9 +188,11 @@ Client: visual effects by id, see `api.vfx`.
 | `func radius_of(i: int) -> float` |  |
 | `func height_of(i: int) -> float` |  |
 | `func knock(i: int, push: Vector3) -> void` | Shoves it, m/s |
-| `func toss(i: int, push: Vector3) -> bool` | Flings it through the air, m/s, without hurting it; false for a boss |
-| `func throw_at(i: int, at: Vector3, seconds: float) -> bool` | Throws it to a place, where it lands after so many seconds; false for a boss |
-| `func hold(i: int, at: Vector3, seconds: float, pull: float = 0.0) -> bool` | Lifts it to a place in the air and holds it there for a time; false for a boss |
+| `func toss(i: int, push: Vector3) -> bool` | Flings it through the air, m/s, without hurting it; false for a boss or one still appearing |
+| `func throw_at(i: int, at: Vector3, seconds: float) -> bool` | Throws it to a place, where it lands after so many seconds; false for a boss or one still appearing |
+| `func hold(i: int, at: Vector3, seconds: float, pull: float = 0.0) -> bool` | Lifts it to a place in the air and holds it there for a time; false for a boss or one still appearing |
+| `var appearing` | Seconds until it has come into the world, 0: it is there |
+| `func settle(i: int) -> void` | It is there at once, without appearing |
 | `func nearest(p: Vector3, radius: float, count: int, exclude: Array = []) -> Array[int]` | Slots round a point, nearest first |
 
 ### Alarms

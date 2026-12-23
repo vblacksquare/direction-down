@@ -157,7 +157,7 @@ func step(dt: float) -> void:
 			c.abilities[id] -= own_dt * rate
 		c.busy -= own_dt
 		c.wait -= own_dt * rate
-		if c.busy > 0.0 or c.wait > 0.0 or e.fx_stun[slot] == 1 or e.hold_time[slot] > 0.0 or e.tossed[slot] != 0 \
+		if c.busy > 0.0 or c.wait > 0.0 or e.fx_stun[slot] == 1 or e.appearing[slot] > 0.0 or e.hold_time[slot] > 0.0 or e.tossed[slot] != 0 \
 				or targets.is_empty() or own_dt <= 0.0:
 			continue
 		var nearest := _nearest(e.pos[slot], targets)
@@ -573,7 +573,7 @@ func _seize(def: EnemyAttackDef, slot: int, from: Vector3, radius: float) -> Arr
 	for i in e.nearest(from, radius, e.size, [slot]):
 		if out.size() >= _throws_of(def):
 			break
-		if e.defs[e.etype[i]].boss.is_empty() and e.hold_time[i] <= 0.0 and e.tossed[i] == 0:
+		if e.defs[e.etype[i]].boss.is_empty() and e.appearing[i] <= 0.0 and e.hold_time[i] <= 0.0 and e.tossed[i] == 0:
 			out.append([i, e.gen[i]])
 	return out
 
@@ -592,7 +592,7 @@ func _lift(t: Dictionary, slot: int, pulled: Array) -> void:
 		var a := float(t.yaw) + (-1.0 if k % 2 == 0 else 1.0) * (0.9 + 0.55 * (k >> 1))
 		var at := middle + PlayerMotor.aim_dir(a, 0.0) * out
 		at.y = maxf(middle.y + e.height_of(slot) * VINE_HEIGHT, world.level.height_at(at.x, at.z) + 1.0)
-		e.hold(t.held[k][0], at, float(t.windup) + float(t.active) + 5.0, t.windup)
+		e.pull_out(t.held[k][0], at, float(t.windup) + float(t.active) + 5.0, t.windup)
 		t.held[k].append(at)
 
 
