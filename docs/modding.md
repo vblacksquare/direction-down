@@ -1931,8 +1931,19 @@ boss point at all (the planet is won some other way, see [Objectives](#objective
 name planets itself, `boss: {"planets": ["ashen_coast"]}`, and waits there beside the planet's own.
 
 **The finale's looks.** What the way off the planet looks like is the client's own and the client hook `finale.look`
-changes it: it runs as each part is made, with `part` and its `look` (mutable). The part `fire`, the planet burning
-after the ship's shot (`Hellfire.LOOK`):
+changes it: it runs as each part is made, with `part` and its `look` (mutable).
+
+The part `sight`, what stands on the boss point and unfolds into the gun's sight (`OrbitalSight.LOOK`):
+
+| Key | What |
+| --- | --- |
+| `model` | A .glb with the mesh nodes `petal` (one of the five stones; its point is toward -Z, its face toward -Y), `dish`, `lens` and `key` (the broken ring). Surfaces whose material is named `sight_...` are the light; `native_stone` is painted as the towers are. `tools/blender/gun_sight.py` makes the game's |
+| `cold`, `locked` | The light while the gun is taking aim, and once it has it |
+| `shot`, `shot_core` | The shaft of fire of the shot and its core |
+
+What lies on the ground there has no collision: keep it no higher than a step.
+
+The part `fire`, the planet burning after the ship's shot (`Hellfire.LOOK`):
 
 | Key | What |
 | --- | --- |
@@ -2560,7 +2571,7 @@ during a run unless a handler lowers it.
 | `boss.phase` | `world, enemy, def_id, phase` (1 = the first) and mutable `items` (what the phase gives), `tide` (where the phase calls the sea), `immune` (seconds nothing hurts it) and `attacks` (EnemyAttackDef ids that replace what its items give; null: those) |
 | `boss.killed` | `world, enemy, def_id` |
 | `finale.start` | `world, finale` (the boss's, default `victory`), `def_id, cancel`: `victory` wins the run at once, `evacuation` brings the landing zone and the void fog; cancel to stage your own ending, and end the run yourself with `world.finish_run(true)` |
-| `finale.look` | `part, look` (client, mutable): the look of a part of the finale as it is made, `fire` for the burning land: see [the finale's looks](#bosses-and-finales) |
+| `finale.look` | `part, look` (client, mutable): the look of a part of the finale as it is made, `sight` for the gun's sight, `fire` for the burning land: see [the finale's looks](#bosses-and-finales) |
 | `evacuation.start` | `world, position, rules` (mutable: the rules `evacuation_*` and what the boss changed): the boss is dead and the ship aims |
 | `evacuation.open` | `world, position, radius`: the ship has locked on, the landing zone is open |
 | `evacuation.leave` | `world, player, time` (mutable: seconds until departure), `cancel`: a player in the zone wants to leave, the void fog is about to come |

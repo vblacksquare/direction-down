@@ -21,6 +21,7 @@ const FOG_TIME := 3.0
 ## The last seconds before the shot: the sight flares, and the gun is heard winding up (as long as its sound).
 const ALARM_TIME := 10.0
 const WINDUP := 3.0
+const HUSH := 0.8
 ## Who leaves is gone this many seconds after the departure; the camera goes up with them to where the sector is seen
 ## burning, metres behind and above the zone.
 const GONE_AFTER := 0.7
@@ -79,6 +80,7 @@ func level_changed() -> void:
 	deploy = 0.0
 	if sight:
 		sight.position = world.boss_view.point()
+		sight.settle(world.level.height_at, sight.position)
 		fire.settle(world.level.height_at, world.level.outer_half)
 
 
@@ -219,7 +221,9 @@ func _show_sight(delta: float) -> void:
 	# Before the fight only the mark is there, and only where a boss will come.
 	var mark := 1.0 if deploy > 0.0 or (stage == "idle" and BossFight.has_point()) else 0.0
 	var left := 1.0 - smoothstep(0.0, SIGHT_FADE, shot)
-	sight.show_sight(deploy, lock_on, mark * left, smoothstep(-ALARM_TIME, 0.0, shot))
+	# A breath before the shot: the light dies down, then it falls.
+	var hush := smoothstep(-HUSH, -HUSH * 0.4, shot) if shot < 0.0 else 0.0
+	sight.show_sight(deploy, lock_on, mark * left, smoothstep(-ALARM_TIME, 0.0, shot), hush)
 	sight.show_shot(shot)
 	var zone := smoothstep(0.0, ZONE_TIME, opened) if state.stage in ["open", "leaving", "burning", "over"] else 0.0
 	sight.show_zone(zone * left, state.radius, smoothstep(0.0, Evacuation.LIFT * 0.6, _since_departure()))

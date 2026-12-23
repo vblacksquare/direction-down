@@ -1868,7 +1868,6 @@ func _build_next_level() -> void:
 	enemy_view.level_changed(level)
 	if feel:
 		feel.clear()
-	boss_view.level_changed()
 	evacuation_view.level_changed()
 	if projectile_view:
 		projectile_view.level_changed(level)

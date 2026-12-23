@@ -8,7 +8,6 @@ extends Node3D
 const LIFT := 0.15
 ## How far over the sea a telegraph lies, so that the water rising meanwhile does not cover it, metres.
 const SEA_LIFT := 0.1
-const POINT_COLOR := Color(1.0, 0.72, 0.15)
 const RING_WIDTH := 0.35
 ## The rim of a safe circle: warm, as the lamps of the planet's own are; the danger colour is for danger alone.
 const SAFE_COLOR := Color(1.0, 0.68, 0.24)
@@ -24,43 +23,13 @@ var state := {"stage": "idle", "def_id": "", "slot": -1, "phase": 0, "phases": 0
 ## id -> {"data": the telegraph, "time": seconds since it appeared, "node": Node3D or null, "fill": Node3D,
 ## "beams": Node3D, "wave": GroundWave, "vines": GrabVines}
 var telegraphs: Dictionary = {}
-var _marker: Node3D
-var _rune: Node3D
 
 
 func setup(p_world: World) -> void:
 	world = p_world
-	if world.is_bot:
-		return
-	_marker = Node3D.new()
-	_marker.name = "BossPoint"
-	add_child(_marker)
-	_marker.position = point()
-	var pillar := MeshInstance3D.new()
-	var box := CylinderMesh.new()
-	box.top_radius = 0.45
-	box.bottom_radius = 0.8
-	box.height = 1.4
-	box.radial_segments = 6
-	pillar.mesh = box
-	pillar.position.y = 0.7
-	pillar.material_override = Palette.solid(Color(0.16, 0.14, 0.18))
-	_marker.add_child(pillar)
-	_rune = MeshInstance3D.new()
-	var gem := PrismMesh.new()
-	gem.size = Vector3(0.7, 0.9, 0.7)
-	(_rune as MeshInstance3D).mesh = gem
-	(_rune as MeshInstance3D).material_override = Palette.glow(POINT_COLOR, 3.0)
-	_rune.position.y = 2.2
-	_marker.add_child(_rune)
 
 
-## The level has been replaced.
-func level_changed() -> void:
-	if _marker:
-		_marker.position = point()
-
-
+## The boss point on the ground. What stands there is the gun's sight (OrbitalSight, EvacuationView).
 func point() -> Vector3:
 	var c := world.level.target_center()
 	c.y = world.level.height_at(c.x, c.z)
@@ -71,8 +40,6 @@ func apply(p_state: Dictionary) -> void:
 	var before := state
 	state = p_state
 	var stage: String = state.stage
-	if _marker:
-		_marker.visible = stage == "idle" and BossFight.has_point()
 	if stage != before.stage or state.phase != before.phase:
 		print("[client] boss %s, phase %d/%d" % [stage, state.phase, state.phases])
 		_announce(before)
@@ -341,8 +308,6 @@ func end_telegraphs(ids: Array) -> void:
 func _process(delta: float) -> void:
 	if world == null:
 		return
-	if _rune:
-		_rune.rotate_y(delta * 1.5)
 	if world.paused or world.run_over:
 		return
 	for id: int in telegraphs:
