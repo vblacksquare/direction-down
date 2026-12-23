@@ -399,11 +399,12 @@ speed falls evenly with the distance past the border, about 11% of it per block,
 block short of the edge of the world (90 m with the 10-block ring), so nobody reaches the edge. Dashes, slides and
 jumps are slowed too. Heading straight back a player keeps at least 40% (`FOG_RETURN`), so nobody gets stuck.
 
-The border itself shows as a **fog wall** (`Level._border_fog_wall`, `border_fog.gdshader`): four layers of vertical
-curtains standing 2 m inside and 4, 12 and 24 m past the border all round the map (opacity 0.35-0.8), dense at the
-ground and thinning upward over 75 m, drifting slowly, soft where they meet the ground and fading out right in front
-of the camera so a player walks into the haze, not through a sheet. With volumetric fog on, four dense fog volumes
-(`_border_fog_volumes`, 40 m deep) sit just outside. Everything is placed from `map_half`, so it follows the map
+The border itself has no edge to see: the fog past it (`Level._border_fog`, `border_fog.gdshader`) begins 20 m inside
+the map as next to nothing and thickens until 70 m past the border, pushed in and out by slow billows and thinning
+upward over 80 m. It is one quad over the screen whose pixels walk through the fog up to the scene behind them, drawn
+over the water but under everything else see-through, and it darkens together with the haze. From 10 m past the border
+`BorderWords` shows a few words ("this place does not remember you") until the player heads back; a planet or the
+client hook `border.words` changes them. Everything is placed from `map_half`, so it follows the map
 size; the ground mist volume spans the whole generated square. `tools/tests/level_visuals.gd` builds the client side
-headless and checks the curtains and volumes exist (scripts started with `--script` directly cannot name the game's
+headless and checks the border fog exists (scripts started with `--script` directly cannot name the game's
 classes and never quit: tests go through `tools/tests/run.gd`).

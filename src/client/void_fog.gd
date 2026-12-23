@@ -14,21 +14,26 @@ static var _noise: NoiseTexture2D
 var _fog: ShaderMaterial
 
 
-func _init() -> void:
+## The billows of the fog, shared with the fog past the border of the map.
+static func noise() -> NoiseTexture2D:
 	if _noise == null:
-		var noise := FastNoiseLite.new()
-		noise.seed = 11
-		noise.frequency = 0.012
-		noise.fractal_octaves = 4
+		var source := FastNoiseLite.new()
+		source.seed = 11
+		source.frequency = 0.012
+		source.fractal_octaves = 4
 		_noise = NoiseTexture2D.new()
 		_noise.width = 256
 		_noise.height = 256
 		_noise.seamless = true
-		_noise.noise = noise
+		_noise.noise = source
+	return _noise
+
+
+func _init() -> void:
 	_fog = ShaderMaterial.new()
 	_fog.shader = preload("res://src/client/void_fog.gdshader")
 	_fog.render_priority = PRIORITY
-	_fog.set_shader_parameter("noise_tex", _noise)
+	_fog.set_shader_parameter("noise_tex", noise())
 	var quad := QuadMesh.new()
 	quad.size = Vector2(2.0, 2.0)
 	var mi := MeshInstance3D.new()

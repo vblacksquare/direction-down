@@ -601,6 +601,7 @@ func _water_mat() -> Material:
 			m.set_shader_parameter("use_foam_map", tex.has("foam"))
 			m.set_shader_parameter("flip_green", 1.0 if bool(PlanetDef.dress("textures").get("flip_green", false)) else -1.0)
 			_water_material = m
+		_water_material.render_priority = Level.WATER_PRIORITY
 	return _water_material
 
 

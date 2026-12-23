@@ -337,6 +337,7 @@
 	"HUD_PLAYER_JOINED": "%s подключился",
 	"HUD_PLAYER_LEFT": "%s отключился",
 	"LOADING_MAP": "Загружаем карту…",
+	"BORDER_WORDS": "Это место тебя не помнит",
 	"PLANET_FIRST": "Тихие Равнины",
 	"PLANET_FIRST_DESC": "Здесь было громко.",
 	"HUD_PAUSED_BY": "Пауза: %s",

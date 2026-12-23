@@ -24,7 +24,7 @@ const DEFAULTS := {
 	"mist_edge_fade": 1.0,
 	"mist_air": 0.0005,
 	"mist_air_lost": 0.09,
-	# The fog wall marking the border of the playable map.
+	# The fog past the border of the playable map: its colour, and how thick it gets.
 	"border_color": Color(0.62, 0.67, 0.72),
 	"border_density": 0.16,
 	# The low cold sun: pitch and yaw (degrees), colour and strength, and the light of the sky.

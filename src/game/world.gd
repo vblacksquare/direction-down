@@ -93,6 +93,8 @@ var stats: RunStats
 var restart_vote := RestartVote.new()
 ## Server: players who watch instead of playing.
 var spectators: Spectators
+## Client: what the fog past the border of the map says.
+var border_words: BorderWords
 ## Server: players reviving their fallen teammates.
 var revival: Revival
 ## Client: whom the local player watches while not alive.
@@ -1997,6 +1999,11 @@ func _process(delta: float) -> void:
 	if not is_server and local_player and not _building:
 		_uncover()
 		level.update_local(view_player().position, delta, run_time)
+		if not is_bot:
+			if border_words == null:
+				border_words = BorderWords.new(self)
+				add_child(border_words)
+			border_words.follow(level.distance_outside(view_player().position), delta)
 	elif _entrance and not _building:
 		level.update_local(_entrance.place(), delta, run_time)
 	if not is_server and not is_bot:
