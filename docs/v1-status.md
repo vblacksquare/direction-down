@@ -144,6 +144,7 @@ Some registered sounds are never played (barrier, double jump, countdown tick an
 | Full description on hovering an icon (pause or Tab) | done | holding Tab frees the cursor: items, abilities, stats and effects tell everything on hover |
 | End screen: result, time, difficulty, per player stats, killer with items, again / menu | done † | `run_summary_screen.gd`, `t/run_summary` |
 | Every key rebindable | done | `t/settings`; hints name the bound key (`t/screens`) |
+| Hints for a newcomer | done † | move, abilities, chests, boss point, sheet; keys or pad buttons; remembered in the profile, a setting; `first_hints.gd`, `t/first_hints` |
 | Gamepad | done † | every action and menu, rebinding, ability wheel, hints, rumble; `gamepad.gd`, `pad_nav.gd`, `t/gamepad`, `t/gamepad_menus`; only tried with simulated events |
 | Russian only, all text through translation keys; mods add languages | partly | mod translations load, but there is no language setting (a mod has to call `set_locale`) |
 

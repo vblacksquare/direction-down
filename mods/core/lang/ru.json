@@ -796,5 +796,11 @@
 	"SETTING_PAD_GLYPHS": "Значки кнопок",
 	"SETTING_PAD_GLYPHS_AUTO": "По геймпаду",
 	"SETTING_PAD_GLYPHS_XBOX": "Xbox",
-	"SETTING_PAD_GLYPHS_PS": "PlayStation"
+	"SETTING_PAD_GLYPHS_PS": "PlayStation",
+	"SETTING_HINTS": "Подсказки новичку",
+	"HINT_MOVE": "%s — идти, %s — прыжок",
+	"HINT_ABILITIES": "Умения",
+	"HINT_CHEST": "Сундуки открываются за деньги: подойдите и нажмите %s",
+	"HINT_SHEET": "%s — лист персонажа: что дают ваши предметы",
+	"HINT_BOSS": "Точка босса отмечена на миникарте. %s рядом с ней — начать бой, когда будете готовы"
 }

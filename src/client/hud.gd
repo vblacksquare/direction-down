@@ -58,6 +58,7 @@ var _pickup_name: Label
 var _pickup_text: Label
 var _pickup_tween: Tween
 var _hint: InkPanel
+var _first_hints: FirstHints
 var _hint_label: Label
 ## Under the hint: how far the teammate at the player's feet is revived.
 var _hint_bar: HudWidgets.ThinBar
@@ -310,6 +311,10 @@ func _ready() -> void:
 	root.add_child(spectator_panel)
 	_own.assign([vitals, _abilities, crosshair])
 
+	_first_hints = FirstHints.new()
+	_pin(_first_hints, Control.PRESET_CENTER_BOTTOM, Vector2(0, -24), Control.GROW_DIRECTION_BOTH, Control.GROW_DIRECTION_BEGIN)
+	root.add_child(_first_hints)
+
 	_sheet = StatSheet.new()
 	_sheet.drop_requested.connect(func(item_id: String) -> void: world.request_drop(item_id))
 	root.add_child(_sheet)
@@ -342,6 +347,7 @@ func _ready() -> void:
 	_part("movement", _movement, "abilities")
 	_part("pickup", _pickup)
 	_part("boss_bar", _boss_bar)
+	_part("first_hints", _first_hints)
 	_part("evacuation_bar", _evacuation_bar)
 	_part("toasts", _toasts)
 	_part("crosshair", lines, "", crosshair)
@@ -359,6 +365,11 @@ func _part(part_name: String, control: Control, block: String = "", outer: Contr
 	if block != "":
 		outer = (_parts[block] as HudPart).control
 	_parts[part_name] = HudPart.new(control, _root, _stash, _sheet, outer)
+
+
+## Whether the character sheet is open (a newcomer's hint about it is done with then).
+func sheet_shown() -> bool:
+	return _sheet.visible
 
 
 ## A part of the HUD by its name (part_names(), docs/modding.md), to hide, move, restyle or replace; null for a name
@@ -418,6 +429,7 @@ func _update(delta: float) -> void:
 		_evacuation_bar.update(world.evacuation_view, world.view_player())
 		_evacuation_bar.visible = _evacuation_bar.visible and not _sheet.visible
 	spectator_panel.update(world)
+	_first_hints.update(world, p, _sheet.visible or world.run_over, delta)
 	for c in _own:
 		c.visible = p.alive
 	var use_text := InteractHint.text(world, p)

@@ -43,6 +43,7 @@ static func empty() -> Dictionary:
 		"best": {"longest_run": 0.0, "highest_difficulty": 0.0, "fastest_win": 0.0},
 		"characters": {},  # id -> {"runs", "wins"}
 		"items_found": [],
+		"hints": [],  # ids of the newcomer's hints that are done with
 		"enemies_killed": {},  # enemy id -> count
 		"bosses_beaten": {},  # boss id -> count
 		"unlocks": {},  # reserved: "<mod id>:<name>" -> anything. Nothing reads it yet.
@@ -120,6 +121,21 @@ static func save() -> bool:
 	return err == OK
 
 
+## Whether a newcomer's hint (HintDef) is done with.
+static func hint_done(id: String) -> bool:
+	return id in data.hints
+
+
+static func mark_hint(id: String) -> void:
+	if hint_done(id):
+		return
+	if not read_only and not newer:
+		_reload()
+	if not hint_done(id):
+		data.hints.append(id)
+	save()
+
+
 ## A file's content brought to this version, with every value of the right type. Keys this version does
 ## not know are kept.
 static func migrate(raw: Dictionary) -> Dictionary:
@@ -150,6 +166,9 @@ static func migrate(raw: Dictionary) -> Dictionary:
 	for id: Variant in _array(d.get("items_found")):
 		if id is String and id not in out.items_found:
 			out.items_found.append(id)
+	for id: Variant in _array(d.get("hints")):
+		if id is String and id not in out.hints:
+			out.hints.append(id)
 	for key: String in COUNTERS:
 		var counts := _dict(d.get(key))
 		for id: String in counts:

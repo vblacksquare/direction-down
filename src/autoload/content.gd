@@ -24,6 +24,7 @@ var weathers: Dictionary = {}  # id -> WeatherDef
 var ground_marks: Dictionary = {}  # id -> GroundMarkDef
 var modes: Dictionary = {}     # id -> GameModeDef
 var commands: Dictionary = {}  # id -> CommandDef, the mods' console commands
+var hints: Dictionary = {}     # id -> HintDef, hints for a newcomer (FirstHints)
 var actions: Dictionary = {}   # id -> ActionDef, keys of mods
 ## Ids of the actions that travel in the input frame, sorted (ActionDef.bit).
 var shared_actions: Array[String] = []
@@ -208,6 +209,11 @@ func register_action(def: ActionDef) -> void:
 		shared_actions.sort()
 
 
+func register_hint(def: HintDef) -> void:
+	_note_replaced("hint", hints.get(def.id), def)
+	hints[def.id] = def
+
+
 func register_command(def: CommandDef) -> void:
 	_note_replaced("command", commands.get(def.id), def)
 	commands[def.id] = def
@@ -323,6 +329,7 @@ func clear() -> void:
 	music.clear()
 	actions.clear()
 	commands.clear()
+	hints.clear()
 	modes.clear()
 	planets.clear()
 	weathers.clear()

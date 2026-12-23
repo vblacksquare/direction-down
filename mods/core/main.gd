@@ -51,6 +51,7 @@ const InnatePack := preload("innate_pack.gd")
 const Weather := preload("weather.gd")
 const Altars := preload("altars.gd")
 const GroundMarkKinds := preload("ground_marks.gd")
+const Hints := preload("hints.gd")
 ## Kept: its hook handlers live only as long as it does.
 var _elite_content: EliteContent
 
@@ -74,6 +75,7 @@ func _mod_init() -> void:
 	_register_level()
 	Weather.register(api)
 	GroundMarkKinds.register(api)
+	Hints.register(api)
 	# Knife kills restore a bit of mana.
 	api.on("enemy.killed", _on_enemy_killed)
 	api.on("damage.after", _on_damage_after)

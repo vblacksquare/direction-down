@@ -16,6 +16,8 @@ const SCHEMA := {
 	"language": ["screen", ""],
 	"mouse_sensitivity": ["controls", 1.0, 0.1, 5.0, 0.05],
 	"invert_y": ["controls", false],
+	# FirstHints: what to press, shown the first time it is needed.
+	"hints": ["controls", true],
 	"pad_sens_x": ["gamepad", 1.0, 0.2, 3.0, 0.05],
 	"pad_sens_y": ["gamepad", 1.0, 0.2, 3.0, 0.05],
 	"pad_invert_x": ["gamepad", false],

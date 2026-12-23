@@ -28,6 +28,7 @@ static func declare_all() -> void:
 	Hooks.declare("profile.page", "`screen, box, profile` (a copy): the statistics page; add your own Controls to `box`", "client")
 	Hooks.declare("pad.rumble", "`kind` (`hurt`, `blow`, `quake`, `warning`, `roar`, or a mod's own), `weak, strong, seconds, cancel`: the gamepad is about to shake", "client")
 	Hooks.declare("pad.aim_assist", "`player, target` (position), `scale` (of the turning), `pull` (yaw and pitch of this frame), `strength, cancel`: the help in aiming is about to turn the camera", "client")
+	Hooks.declare("hint.show", "`world, id, text, cancel`: a hint for a newcomer is about to show; change its `text` or cancel it", "client")
 	Hooks.declare("sheet.tip", "`player, tip`: the character sheet (Tab) tells about what the cursor is on. Change `tip`: `title`, `color`, `level`, `kind` (the line under the title), `about` (BBCode), `upgrades` (lines), `foot`", "client")
 	Hooks.declare("items.page", "`screen, item` (its ItemDef), `known` (false: not found yet, don't give it away), `box`: the item browser shows an item; add your own Controls to `box`", "client")
 	Hooks.declare("enemy.bars", "`world, bars`: every frame, before the health bars over enemies are drawn. Change, add or remove entries of `bars`: `key` (tells one bar from the others), `slots` (one enemy, or a crowd), `count, name, color, share` (0..1), `text` (on the bar), `effects` ([effect index, number] each), `position` (above the head), `wide`", "client")

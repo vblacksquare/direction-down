@@ -1822,6 +1822,7 @@ mods that change different ones work together; of two that replace the same one 
 | `crosshair`, `charge`, `hit_marker`, `damage_indicator` | the crosshair's lines, the charge round it, the mark of a hit, the side a hit came from |
 | `pickup`, `toasts`, `hint`, `center` | the picked up item's band; messages on top; the interact prompt; big messages |
 | `spectator` | the panel of a dead player |
+| `first_hints` | the newcomer's hint at the bottom |
 
 `hud.toast` and `hud.pickup` let a mod show messages and picked up items its own way (`ctx.cancel`).
 
@@ -1969,6 +1970,28 @@ A mod needs no code to work with a gamepad.
 - **Rumble and aim.** The client hooks `pad.rumble` and `pad.aim_assist` (see "Client hooks") change or cancel
   them. A client mod shakes the pad with `Rumble.play(kind, scale)` and adds kinds to `Rumble.kinds`
 (`[weak, strong, seconds]`); the player's switch and strength hold for them too.
+
+## Hints for a newcomer
+
+`api.hint` adds a short hint at the bottom of the screen: it shows the first time it is needed, one at a time,
+goes once the thing was done, and is not shown to that player again (the local profile keeps the id). The player
+can turn hints off in the settings. The game's own are `move`, `abilities`, `chest`, `sheet` and `boss`
+(`mods/core/hints.gd`); a mod replaces one by adding a hint with its id.
+
+```gdscript
+api.hint({
+	"id": "mymod_shrine",  # kept in the profile: give it your mod's name
+	"order": 60,           # asked for first when several are due (the game's: 10 to 50)
+	"text_key": "HINT_MYMOD_SHRINE",  # "%s — помолиться"
+	"actions": ["interact"],          # their keys or gamepad buttons fill the "%s"
+	"when": func(world: World, p: Player, state: Dictionary) -> bool: return near_shrine(world, p),
+	"done": func(world: World, p: Player, state: Dictionary) -> bool: return p.effects.has("mymod_blessed"),
+})
+```
+
+`text` (`func(world, p) -> String`) instead of `text_key` words it anew every frame. `state` is the hint's own
+dictionary through a match. The hook `hint.show` changes or cancels any hint. For the conditions there are
+`FirstHints.enemy_near(world, p, metres)`, `boss_waiting(world)`, `boss_woken(world)` and `boss_distance(world, p)`.
 
 ## Player settings
 
