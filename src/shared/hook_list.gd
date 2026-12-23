@@ -20,7 +20,7 @@ static func declare_all() -> void:
 	Hooks.declare("mods.page", "`screen, box, buttons`: the mods page was filled, anew after every change; `buttons` stay between calls", "client")
 	Hooks.declare("mods.details", "`screen, info` (ModInfo), `box` (a column): a mod's details were opened on the mods page; add lines to `box`", "client")
 	Hooks.declare("summary.shown", "`screen, summary` (RunStats.summary), `box` (lines for the team), `cards` (one per player, in the order of `summary.players`), `footer` (the buttons `Again`, `Lobby`, `Menu`): the end screen is filled; `box` and `cards` are anew every time, `footer` stays", "client")
-	Hooks.declare("level.dressed", "`level, environment` (Environment), `sun` (DirectionalLight3D), `materials` (`{sky, terrain, water, border_fog}`, each replaceable): a level has been built; the weather goes on feeding its uniforms", "client")
+	Hooks.declare("level.dressed", "`level, environment` (Environment), `sun` (DirectionalLight3D), `materials` (`{sky, terrain, water, border_fog}`, each replaceable): a level has been built", "client")
 	Hooks.declare("telegraph.draw", "`world, id, attack` (EnemyAttackDef id), `shape, data, node, color, cancel`: the ground marks of an enemy's attack were made; recolour, hide with `cancel` or add to `node`", "client")
 	Hooks.declare("minimap.marks", "`world, marks` (`{kind, position, color, size, inset, edge, icon}`), `enemies` (false: no dots or zones): every frame the map is drawn; add, change or remove marks", "client")
 	Hooks.declare("nameplate.show", "`world, player, label` (Label3D), `text, color, visible`: every frame, before the text over a teammate's head", "client")
