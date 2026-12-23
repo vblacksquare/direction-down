@@ -15,7 +15,8 @@ func _ready() -> void:
 	_world = World.new()
 	add_child(_world)
 	var t := Time.get_ticks_msec()
-	_world.setup_server(7)
+	# A seed with rivers (a run with relief may draw none).
+	_world.setup_server(1)
 	_build_ms = Time.get_ticks_msec() - t
 	print("[test] level: server build took %d ms" % _build_ms)
 	_world.set_physics_process(false)
@@ -56,8 +57,8 @@ func _check_level_node() -> void:
 		worst = maxf(worst, absf(h - terrain))
 	_check("the height map follows the terrain (worst error, m)", worst, 0.0, 0.001)
 	_check("... and holds the props on top of it", on_box > 0, true)
-	_check("height_at is the wall outside the generated square", level.height_at(level.outer_half + 1.0, 0.0), Level.WALL_HEIGHT)
-	_check("... on every side", level.height_at(0.0, -level.outer_half - 1.0), Level.WALL_HEIGHT)
+	_check("height_at is the wall outside the generated square", level.height_at(level.outer_half + 1.0, 0.0), level.outer_wall_height())
+	_check("... on every side", level.height_at(0.0, -level.outer_half - 1.0), level.outer_wall_height())
 	_check("the map is inside the world", level.map_half < level.outer_half, true)
 	_check("distance_outside is 0 inside the map", level.distance_outside(Vector3(level.map_half - 1.0, 0.0, 0.0)), 0.0)
 	_check("... and grows past the border", level.distance_outside(Vector3(level.map_half + 12.0, 0.0, 0.0)), 12.0, 0.001)
@@ -79,7 +80,7 @@ func _check_level_node() -> void:
 	_check("chests are never in the water", dry_ok, true)
 	var level2 := Level.new()
 	add_child(level2)
-	level2.build(7, false)
+	level2.build(1, false)
 	_check("a second build of the same seed gives the same height map", level2.heights == level.heights, true)
 	level2.queue_free()
 
@@ -100,7 +101,9 @@ func _check_collision() -> void:
 			# The middle of a height map cell: stone is seldom level, the map holds its height there.
 			x = (floorf(x / Level.HCELL) + 0.5) * Level.HCELL
 			z = (floorf(z / Level.HCELL) + 0.5) * Level.HCELL
-		var query := PhysicsRayQueryParameters3D.create(Vector3(x, 60.0, z), Vector3(x, -16.0, z), 1)
+		# Away from props from just above the ground: the arch of a megastructure may hang high over it.
+		var from := 60.0 if _near_prop(level, x, z) else level.layout.terrain_at(x, z) + 3.0
+		var query := PhysicsRayQueryParameters3D.create(Vector3(x, from, z), Vector3(x, -60.0, z), 1)
 		var hit := space.intersect_ray(query)
 		if hit.is_empty():
 			misses += 1

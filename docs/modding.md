@@ -2225,6 +2225,16 @@ stands still until everybody has built it, then `level.changed` comes. The dead 
 - `level.choose` decides which level a new run begins on (by default the same as before) and may change any other choice.
 - `level.rules` gets `seed`, `stage`, `planet`, `data` and `mode`: build a different level by them. It runs on every computer, so go
   by nothing else, or the players will stand in different worlds.
+- The land itself is rules too: whether a run is flat (`relief_flat_chance`), how high the raised land is
+  (`highland_height`), how much of the map it takes (`highland_share`) and which shapes a run draws from
+  (`highland_shapes`, with shapes of your own). See [Relief](level-blocks.md#relief-levelrelief):
+
+```gdscript
+Hooks.connect("level.rules", func(ctx: Dictionary) -> void:
+	ctx.rules.relief_flat_chance = 0.0
+	ctx.rules.highland_height = 18.0)
+```
+
 - `world.level` is a new node after a change: do not keep the old one.
 
 **Planets.** A level lies on a planet: `api.planet` describes one, and the server names it for each level: the mode's
@@ -2241,7 +2251,7 @@ api.mode({"id": "expedition", "planet": "ice"})
 | --- | --- |
 | `name_key`, `desc_key` | Its name and a line about it, shown as a level begins: `PLANET_<ID>` and `PLANET_<ID>_DESC` unless given. Without a name nothing is shown; the client hook `planet.title` changes it. `<name_key>_BORDER`, if translated, is what the fog past the border of its map says instead of `BORDER_WORDS` (hook `border.words`) |
 | `atmosphere` | Air, light, sky and colours: the keys of `LevelAtmosphere.DEFAULTS`, the ground's own too (`meadow_green`, `meadow_moss`, `meadow_dry`, `soil_color`, `grass_amount` 0 to 1) and the water's: `water_color`, `water_clarity`, `water_waves`, `water_foam`, `water_flow` (1 as made, 0 none; looks only, nothing changes what is wet or deep). The client hook `level.atmosphere` changes them level by level |
-| `rules` | The keys of `LevelGenerator.DEFAULT_RULES`, before `level.rules` |
+| `rules` | The keys of `LevelGenerator.DEFAULT_RULES`, before `level.rules`. A planet of its own has no [relief](level-blocks.md#relief-levelrelief) unless these say `"relief": true` |
 | `blocks`, `textures`, `scatter`, `vista` | Folders as for `api.level_blocks` and the others, for this planet only. What it lacks comes from the first planet |
 | `common_pieces` | `true`: it is also built of the pieces made for no planet in particular. A piece names its own in `planets` |
 | `weather` | Weather id -> its chance here (`{"rain": 3, "storm": 1}`); what is not named never comes. Without it all kinds come |

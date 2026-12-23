@@ -50,10 +50,14 @@ func _check_seeds(seeds: Array) -> void:
 		_check(tag + "... not touching the border", map.grow(-LevelPieceDef.BLOCK + 0.01).encloses(a.target_rect), true)
 		_check(tag + "... far from the spawn", a.target_rect.get_center().length() >= float(rules.target_min_distance), true)
 		_check(tag + "the spawn area is flat", _extent_in(a, a.spawn_rect), [0.0, 0.0])
-		_check(tag + "the target is flat", _extent_in(a, a.target_rect), [0.0, 0.0])
+		var site := _extent_in(a, a.target_rect)
+		_check(tag + "the target is flat, at the ground's height there", site[0], site[1])
 		_check(tag + "the spawn is in the middle", a.spawn_rect.get_center(), Vector2.ZERO)
 		_check(tag + "the ground is continuous and walkable (steepest metre, m)", _steepest(a) < 1.8, true)
-		_check(tag + "relief stays within a few metres", _min(a.terrain) > -10.0 and _max(a.terrain) < 20.0, true)
+		# A run with raised land (LevelRelief) may reach much further; a flat one is as it ever was.
+		var raised := a.relief != null
+		_check(tag + "relief stays within a few metres",
+			_min(a.terrain) > (-45.0 if raised else -10.0) and _max(a.terrain) < (45.0 if raised else 20.0), true)
 		_check(tag + "there are hills", _max(a.terrain) > 1.5, true)
 		_check(tag + "larger pieces cover part of the map", _large_share(a) > 0.2, true)
 		_check(tag + "no rock hangs over the ground", _hanging(a, pieces), [])

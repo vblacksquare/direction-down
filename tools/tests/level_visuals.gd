@@ -14,7 +14,7 @@ func _ready() -> void:
 	var level := Level.new()
 	add_child(level)
 	var t := Time.get_ticks_msec()
-	level.build(7, true)
+	level.build(1, true)
 	print("[test] level_visuals: client build took %d ms" % (Time.get_ticks_msec() - t))
 	call_deferred("_run", level)
 

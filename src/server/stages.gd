@@ -37,6 +37,9 @@ func choose(reason: String, wanted: Dictionary = {}) -> Dictionary:
 		ctx.planet = info.planet
 	ctx.merge(wanted, true)
 	Hooks.emit("level.choose", ctx)
+	# Test switch (--relief=flat|raised|SHAPE): every level takes that kind of relief (LevelRelief).
+	if Net.has_arg("relief"):
+		ctx.data = ctx.data.merged({"relief": Net.arg("relief")}, true)
 	return {"n": int(info.get("n", 0)) + 1, "seed": int(ctx.seed), "stage": int(ctx.stage), "planet": str(ctx.planet), "data": ctx.data,
 		"cleared": world.journey.cleared if reason == "next" else 0, "mode": GameModeDef.now().id, "time": world.run_time if reason == "next" else 0.0,
 		"options": RunOptions.state()}
