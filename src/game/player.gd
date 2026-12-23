@@ -303,6 +303,7 @@ func teleport(pos: Vector3) -> void:
 	render_cur = pos
 	snaps.clear()
 	teleports += 1
+	SurfaceWalk.let_go(motor)  # a wall it held on to, or a leap, stays where it was
 
 
 # --- Server ----------------------------------------------------------------
