@@ -1,34 +1,45 @@
 shader_type spatial;
 render_mode unshaded, blend_mix, depth_test_disabled, depth_draw_never, cull_disabled, shadows_disabled, fog_disabled;
-// The void fog closing in on the landing zone (VoidFog): it fills everything further than `front` metres from `center`,
+// The fog closing in on the landing zone (VoidFog): ordinary fog of the planet's own colour, in which the void shows
+// here and there through a slow dark rift. It fills everything further than `front` metres from `center`,
 // up to `top` metres high. One quad over the whole screen; every pixel walks along its ray through the fog as far as
 // the scene behind it, so it is a wall from outside and closes in all round from inside.
 
 uniform vec3 center = vec3(0.0);
 uniform float front = 100000.0;
 uniform float strength = 0.0;
-// 1 while the fog kills: it glows and flickers more.
+// 1 while the fog kills: it darkens a little and the rifts grow.
 uniform float rage = 0.0;
-uniform float top = 60.0;
-uniform float density = 0.075;
-uniform int steps = 14;
-uniform vec3 dark : source_color = vec3(0.035, 0.02, 0.07);
-uniform vec3 deep : source_color = vec3(0.2, 0.09, 0.36);
-uniform vec3 rim : source_color = vec3(0.5, 0.2, 0.95);
+uniform float top = 55.0;
+uniform float density = 0.06;
+uniform int steps = 16;
+uniform vec3 color : source_color = vec3(0.62, 0.67, 0.72);
+// The void in a rift, and the faint light along the rift's edge.
+uniform vec3 void_color : source_color = vec3(0.1, 0.06, 0.2);
+uniform vec3 rim : source_color = vec3(0.5, 0.32, 0.9);
 uniform sampler2D noise_tex : repeat_enable, filter_linear_mipmap;
 uniform sampler2D depth_tex : hint_depth_texture, repeat_disable, filter_nearest;
 
 // Beyond this many metres of fog nothing is seen anyway.
-const float REACH = 110.0;
+const float REACH = 150.0;
 
 void vertex() {
 	POSITION = vec4(VERTEX.xy, 1.0, 1.0);
 }
 
 float billow(vec3 p, float time) {
-	vec2 a = vec2(p.x + p.y * 0.6, p.z - p.y * 0.4) * 0.011 + vec2(time * 0.006, -time * 0.004);
-	vec2 b = vec2(p.x - p.y * 0.8, p.z + p.y * 0.7) * 0.031 + vec2(-time * 0.013, time * 0.009);
+	vec2 a = vec2(p.x + p.y * 0.5, p.z - p.y * 0.3) * 0.006 + vec2(time * 0.004, -time * 0.003);
+	vec2 b = vec2(p.x - p.y * 0.6, p.z + p.y * 0.5) * 0.019 + vec2(-time * 0.008, time * 0.006);
 	return textureLod(noise_tex, a, 0.0).r * 0.65 + textureLod(noise_tex, b, 0.0).r * 0.35;
+}
+
+// Where the void shows, 0 to 1: only where two slow swells meet, so the rifts are few and far apart.
+float rift(vec3 p, float time) {
+	vec2 a = vec2(p.x + p.y * 0.4, p.z + p.y * 0.9) * 0.0045 + vec2(-time * 0.002, time * 0.003);
+	vec2 b = vec2(p.z - p.y * 0.7, p.x + p.y * 0.3) * 0.007 + vec2(time * 0.004, -time * 0.0015);
+	float swell = textureLod(noise_tex, a, 0.0).r * textureLod(noise_tex, b, 0.0).r;
+	float from = 0.29 - 0.05 * rage;
+	return smoothstep(from, from + 0.17, swell);
 }
 
 void fragment() {
@@ -69,18 +80,16 @@ void fragment() {
 			float n = billow(p + center, TIME);
 			// Never inside the circle: what looks clear is clear.
 			float past = length(p.xz) - front;
-			float body = smoothstep(0.0, 5.0, past - n * 3.0);
-			body *= 1.0 - smoothstep(top * 0.3, top, p.y + n * 26.0);
-			float thick = body * density * mix(0.45, 1.6, n);
+			float body = smoothstep(0.0, 12.0, past - n * 5.0);
+			body *= 1.0 - smoothstep(10.0, top, p.y + n * 30.0);
+			float thick = body * density * (0.5 + n);
 			float hidden = 1.0 - exp(-thick * (after - before));
-			// Light wandering deep in it, where two slow swells meet, and along its edge. No quick flashes: it covers the
-			// whole screen.
-			float glimmer = textureLod(noise_tex, p.xz * 0.007 + vec2(TIME * 0.021, p.y * 0.006), 0.0).r
-					* textureLod(noise_tex, p.zx * 0.011 + vec2(p.y * 0.008, -TIME * 0.027), 0.0).r;
-			glimmer = smoothstep(0.3, 0.62, glimmer);
-			vec3 tone = mix(dark, deep, smoothstep(0.3, 0.75, n));
-			tone += rim * exp(-max(past, 0.0) * 0.22) * (0.3 + 0.3 * rage);
-			tone += rim * glimmer * (0.35 + 0.65 * rage);
+			// Paler where it is thick and higher up, like any fog under an overcast sky.
+			vec3 tone = color * mix(0.62, 1.0, smoothstep(0.25, 0.75, n)) * mix(0.85, 1.15, smoothstep(-5.0, 35.0, p.y));
+			tone *= 1.0 - 0.22 * rage;
+			float open = rift(p + center, TIME) * smoothstep(4.0, 16.0, past);
+			tone = mix(tone, void_color, open * 0.92);
+			tone += rim * open * (1.0 - open) * (0.4 + 0.56 * rage);
 			glow += left * hidden * tone;
 			left *= 1.0 - hidden;
 			before = after;

@@ -1,19 +1,17 @@
 class_name VoidFog
 extends Node3D
-## Client, looks only: the void fog that closes in on the landing zone (Evacuation), and the violet sparks in it. It
-## slows nobody down, unlike the fog past the border of the map.
+## Client, looks only: the fog that closes in on the landing zone (Evacuation): ordinary fog of the planet's colour with
+## a few dark rifts of the void in it. It slows nobody down, unlike the fog past the border of the map.
 
 ## Drawn after everything see-through in the world, so it covers that too.
 const PRIORITY := 100
-const SPARKS := 1600
 ## Steps through the fog for every pixel, and with the volumetric fog switched off in the settings.
-const STEPS := 14
-const STEPS_LOW := 8
+const STEPS := 16
+const STEPS_LOW := 9
 
 static var _noise: NoiseTexture2D
 
 var _fog: ShaderMaterial
-var _sparks: ShaderMaterial
 
 
 func _init() -> void:
@@ -27,37 +25,31 @@ func _init() -> void:
 		_noise.height = 256
 		_noise.seamless = true
 		_noise.noise = noise
+	_fog = ShaderMaterial.new()
+	_fog.shader = preload("res://src/client/void_fog.gdshader")
+	_fog.render_priority = PRIORITY
+	_fog.set_shader_parameter("noise_tex", _noise)
 	var quad := QuadMesh.new()
 	quad.size = Vector2(2.0, 2.0)
-	_fog = _add(quad, preload("res://src/client/void_fog.gdshader"), PRIORITY)
-	_fog.set_shader_parameter("noise_tex", _noise)
-	_sparks = _add(WeatherFall._mesh(SPARKS), preload("res://src/client/void_sparks.gdshader"), PRIORITY + 1)
+	var mi := MeshInstance3D.new()
+	mi.mesh = quad
+	mi.material_override = _fog
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	# The shader puts it before the camera: always in view.
+	mi.custom_aabb = AABB(Vector3.ONE * -5000.0, Vector3.ONE * 10000.0)
+	add_child(mi)
 	visible = false
 
 
-## Clear within `front` metres of `center`. strength: how far it has come up, rage: how deadly it looks (0 to 1).
-func show_fog(center: Vector3, front: float, strength: float, rage: float) -> void:
+## Clear within `front` metres of `center`. strength: how far it has come up, rage: how deadly it looks (0 to 1), color:
+## of the fog itself.
+func show_fog(center: Vector3, front: float, strength: float, rage: float, color: Color) -> void:
 	visible = strength > 0.0
 	if not visible:
 		return
-	for m: ShaderMaterial in [_fog, _sparks]:
-		m.set_shader_parameter("center", center)
-		m.set_shader_parameter("front", front)
-		m.set_shader_parameter("strength", strength)
-		m.set_shader_parameter("rage", rage)
+	_fog.set_shader_parameter("center", center)
+	_fog.set_shader_parameter("front", front)
+	_fog.set_shader_parameter("strength", strength)
+	_fog.set_shader_parameter("rage", rage)
+	_fog.set_shader_parameter("color", color)
 	_fog.set_shader_parameter("steps", STEPS if Settings.values.volumetric_fog else STEPS_LOW)
-	_sparks.set_shader_parameter("amount", float(Settings.values.particle_amount))
-
-
-func _add(mesh: Mesh, shader: Shader, priority: int) -> ShaderMaterial:
-	var m := ShaderMaterial.new()
-	m.shader = shader
-	m.render_priority = priority
-	var mi := MeshInstance3D.new()
-	mi.mesh = mesh
-	mi.material_override = m
-	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	# The shaders put them before the camera: always in view.
-	mi.custom_aabb = AABB(Vector3.ONE * -5000.0, Vector3.ONE * 10000.0)
-	add_child(mi)
-	return m

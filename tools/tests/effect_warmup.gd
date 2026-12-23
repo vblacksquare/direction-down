@@ -9,7 +9,7 @@ const WAIT := 2.0
 const SHADERS := ["pickup_glow", "toon", "ghost_lightning", "blade_trail", "blade_cut", "ghost_slick", "slide_ward",
 	"flames", "area_particles", "enemy_burn", "outline_burn", "ghost_splash", "ghost_trail",
 	"precipitation", "rain_splash", "lightning", "ground_mark", "underwater_dim", "underwater_haze",
-	"orbital_sight", "orbital_light", "void_fog", "void_sparks"]
+	"orbital_sight", "orbital_light", "void_fog"]
 
 var _failed := 0
 
