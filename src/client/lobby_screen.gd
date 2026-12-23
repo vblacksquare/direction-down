@@ -39,6 +39,8 @@ var friendly_fire: CheckButton
 var tab_cards: Dictionary = {}
 ## GameModeDef id -> its card; only those of the tab shown are visible.
 var mode_cards: Dictionary = {}
+## "mod.setting" -> func(value) that shows it, of the rows of the chosen mode's options.
+var option_rows: Dictionary = {}
 ## DifficultyDef id -> its card; empty if there is only one.
 var difficulty_cards: Dictionary = {}
 ## Opens the picker of run modifiers; hidden in a mode that takes none.
@@ -59,6 +61,10 @@ var _last_mode: Dictionary = {}
 ## The modifiers' button and the names of those chosen, hidden in a mode that takes none.
 var _modifiers: VBoxContainer
 var _modifier_names: Label
+## The options of the chosen mode, under the mode cards; what they were built for, and the settings they show.
+var _options: VBoxContainer
+var _options_for := ""
+var _options_revision := -1
 var _own_ready := false
 var _own_character := ""
 var _countdown := 0.0
@@ -158,9 +164,13 @@ func show_state(state: Dictionary, own_peer: int) -> void:
 	var resumed: bool = state.get("resumed", false)
 	var edits := host and not resumed
 	_edits = edits
-	friendly_fire.set_pressed_no_signal(_settings.friendly_fire)
-	friendly_fire.disabled = not edits
+	var mode: GameModeDef = Content.modes.get(_settings.get("mode"))
+	# A mode that says itself whether players hurt each other: the switch shows its word.
+	var said: Variant = mode.friendly_fire if mode else null
+	friendly_fire.set_pressed_no_signal(_settings.friendly_fire if said == null else bool(said))
+	friendly_fire.disabled = not edits or said != null
 	_show_modes(edits)
+	_show_mode_options(edits)
 	_show_options(edits)
 	for key: String in steppers:
 		(steppers[key][1] as Label).text = str(_settings[key])
@@ -184,6 +194,10 @@ func _exit_tree() -> void:
 
 
 func _process(delta: float) -> void:
+	if _options_revision != ModSettings.revision:
+		_options_revision = ModSettings.revision
+		for key: String in option_rows:
+			(option_rows[key] as Callable).call(ModSettings.value(key))
 	if _countdown > 0.0:
 		_countdown = maxf(_countdown - delta, 0.01)
 		_show_status()
@@ -338,6 +352,10 @@ func _build_server() -> void:
 	_host_note = _text("", 14, UiStyle.text_dim)
 	box.add_child(_host_note)
 	_build_modes(box)
+	_options = VBoxContainer.new()
+	_options.name = "Options"
+	_options.add_theme_constant_override("separation", 6)
+	box.add_child(_options)
 	_build_difficulty(box)
 	_build_modifiers(box)
 	box.add_child(UiTheme.rule())
@@ -430,6 +448,46 @@ func _show_modes(host: bool) -> void:
 		card.disabled = not host
 	if _modifiers:
 		_modifiers.visible = mode == null or mode.run_modifiers
+
+
+## The settings the chosen mode puts on the card: the host changes them, the others see them.
+func _show_mode_options(edits: bool) -> void:
+	var mode: GameModeDef = Content.modes.get(_settings.get("mode"))
+	var keys: Array = mode.options if mode else []
+	var defs: Array = keys.map(func(key: String) -> ModSettingDef: return ModSettings.defs.get(key)).filter(
+		func(def: ModSettingDef) -> bool: return def != null and def.server and def.type != "key")
+	# Built anew only when it shows something else: a row under the player's hand stays.
+	var wanted := str([defs.map(func(def: ModSettingDef) -> String: return def.key()), edits, ModSettings.hosting])
+	_options.visible = not defs.is_empty()
+	if wanted == _options_for:
+		return
+	_options_for = wanted
+	Modal.clear(_options)
+	option_rows.clear()
+	for def: ModSettingDef in defs:
+		var row := VBoxContainer.new()
+		row.name = "Mod_%s_%s" % [def.mod_id, def.id]
+		row.set_meta("wide", 0)
+		row.set_meta("figure", 0)
+		var title := _text(tr(def.name_key), 16, UiStyle.text)
+		row.add_child(title)
+		var line := HBoxContainer.new()
+		line.name = "Line"
+		line.set_meta("wide", 150)
+		line.set_meta("figure", 44)
+		row.add_child(line)
+		var about := tr(def.desc_key)
+		if about != def.desc_key:
+			title.mouse_filter = Control.MOUSE_FILTER_STOP
+			title.tooltip_text = about
+		var key := def.key()
+		option_rows[key] = ModSettingsRows.add_control(line, def, ModSettings.value(key),
+			edits and ModSettings.may_change(def), func(v: Variant) -> void:
+				ModSettings.set_value(key, v)
+				Settings.save())
+		var control := line.get_node("Value") as Control
+		control.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		_options.add_child(row)
 
 
 ## A card for every difficulty, in its colour, with its sign and what it changes.

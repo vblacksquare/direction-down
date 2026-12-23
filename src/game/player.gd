@@ -169,6 +169,13 @@ var _held := HeldInput.new()
 var zone_aim: ZoneAim
 ## Owning client: how far the camera is turned away from the aim (yaw, pitch). Only a pause lets it.
 var orbit := Vector2.ZERO
+## Owning client: the way the movement keys call forward while a mod's camera has it its own way (ViewControl), else NAN.
+var move_yaw := NAN
+## Client: a mod's camera hides this body (first person).
+var camera_hidden := false
+var _camera_hides: Player
+## Owning client: what "camera.update" left this frame.
+var _view: Dictionary = {}
 var _sounds: PlayerSounds
 
 var _bot_timer := 0.0
@@ -767,8 +774,13 @@ func _sample_input(delta: float) -> Array:
 	# A spectator's keys and buttons do nothing (the buttons switch who is watched, see _unhandled_input).
 	if not alive:
 		_clicked.clear()
-	elif Input.mouse_mode == Input.MOUSE_MODE_CAPTURED or sheet_open or Gamepad.controls_hero():
-		mv = Input.get_vector("move_left", "move_right", "move_forward", "move_back")
+	elif Input.mouse_mode == Input.MOUSE_MODE_CAPTURED or sheet_open or Gamepad.controls_hero() \
+			or InputCapture.holds("cursor") and not InputCapture.menu_over(world):
+		if InputCapture.holds("move"):
+			_held.drop("sprint")
+			_held.drop("crouch")
+		else:
+			mv = Input.get_vector("move_left", "move_right", "move_forward", "move_back")
 		if Gamepad.just_pressed("jump"):
 			buttons |= NetConst.BTN_JUMP
 		# Switched on by a press, a run ends where the walking does, and a jump stands him up.
@@ -777,7 +789,7 @@ func _sample_input(delta: float) -> Array:
 		if buttons & NetConst.BTN_JUMP:
 			_held.drop("crouch")
 		var toggles: bool = Settings.values.toggle_sprint
-		if _held.down("sprint", toggles) or (not toggles and Gamepad.sprint_latched):
+		if _held.down("sprint", toggles) or (not toggles and Gamepad.sprint_latched and not InputCapture.holds("move")):
 			buttons |= NetConst.BTN_SPRINT
 		if _held.down("crouch", Settings.values.toggle_crouch):
 			buttons |= NetConst.BTN_CROUCH
@@ -820,6 +832,10 @@ func _sample_input(delta: float) -> Array:
 	else:
 		_held.drop()
 		zone_aim.stop()
+	if InputCapture.holds("actions"):
+		_clicked.clear()
+	if not is_nan(move_yaw):
+		mv = mv.rotated(yaw - move_yaw)
 	return [seq, mv.x, mv.y, yaw, pitch, buttons, pressed, _view_tick()]
 
 
@@ -947,7 +963,7 @@ func _unhandled_input(event: InputEvent) -> void:
 			world.spectator.cycle(-1)
 	# Esc (the in-game menu) is handled by main.gd.
 	elif event is InputEventMouseButton and event.pressed and Input.mouse_mode != Input.MOUSE_MODE_CAPTURED \
-			and not world.run_over and not sheet_open:
+			and not world.run_over and not sheet_open and not InputCapture.holds("cursor"):
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 
 
@@ -959,6 +975,8 @@ func look(relative: Vector2) -> void:
 
 ## Turns the aim (radians). While paused only the camera turns, around the player who stands still.
 func turn_by(turn: float, tilt: float) -> void:
+	if InputCapture.holds("look"):
+		return
 	if _spectating():
 		world.spectator.look(turn, tilt)
 	elif world.paused:
@@ -997,7 +1015,7 @@ func _process(delta: float) -> void:
 			animator.die()
 	# The body stays for teammates to revive; one who joined late has none.
 	visual.visible = (not _arriving if alive else not waiting) \
-		and not (world.evacuation_view and world.evacuation_view.took(self))
+		and not (world.evacuation_view and world.evacuation_view.took(self)) and not camera_hidden
 	if rig:
 		if _arriving and alive and _can_arrive(delta):
 			_arriving = false
@@ -1030,6 +1048,8 @@ func _process(delta: float) -> void:
 			_update_camera(delta)
 			# While paused too: the camera can be turned then.
 			camera_rig.update(world.level.layout if world.level else null, real_delta)
+			# Over everything: a mod's or a cutscene's camera.
+			ViewControl.apply(self, world.view_player() if _spectating() else self, _view)
 			underwater.update(world.level, camera)
 		zone_aim.follow(world, peer_id, p - position)
 	else:
@@ -1077,11 +1097,12 @@ func _update_camera(delta: float) -> void:
 	var followed := world.view_player() if _spectating() else self
 	var back := CAMERA_DISTANCE_SLIDE if followed.motor["slide_vel"] != Vector3.ZERO else CAMERA_DISTANCE
 	back *= followed.size_scale()
+	_view = {}
 	if Hooks.has_handlers("camera.update"):
-		var ctx := Hooks.emit("camera.update", {"world": world, "player": followed, "camera": camera, "distance": back,
-			"fov": fov, "delta": delta})
-		back = ctx.distance
-		fov = ctx.fov
+		_view = Hooks.emit("camera.update", ViewControl.offer({"world": world, "player": followed, "camera": camera,
+			"distance": back, "fov": fov, "delta": delta}, self, followed))
+		back = _view.distance
+		fov = _view.fov
 	camera.fov = clampf(fov, 1.0, 179.0)
 	camera_rig.length = lerpf(camera_rig.length, back, 1.0 - exp(-CAMERA_FOLLOW * delta))
 	camera.rotation_degrees = _kick
@@ -1099,6 +1120,19 @@ func _update_camera(delta: float) -> void:
 		_kick_speed += (_kick * -KICK_STIFFNESS - _kick_speed * KICK_DAMPING) * dt
 		_kick += _kick_speed * dt
 	camera.rotation_degrees = _kick
+
+
+## Owning client: hides `body` for the camera (ViewControl), and shows again the one hidden before.
+func hide_for_camera(body: Player) -> void:
+	if is_instance_valid(_camera_hides) and _camera_hides != body:
+		_camera_hides.camera_hidden = false
+		if _camera_hides.visual:
+			_camera_hides.visual.visible = true
+	_camera_hides = body
+	if body:
+		body.camera_hidden = true
+		if body.visual:
+			body.visual.visible = false
 
 
 ## Throws the camera off: degrees per second of pitch, yaw and roll; it swings back by itself.

@@ -395,6 +395,13 @@ func setting_value(id: String) -> Variant:
 	return ModSettings.value("%s.%s" % [mod.id, id])
 
 
+## Sets the mod's setting `id` (since API 1.18). On the server a server setting's value in the match, told to every
+## client; on a client the player's own, as from the settings page. False if there is no such setting or a client that
+## does not host asks for a server's one.
+func set_setting(id: String, value: Variant) -> bool:
+	return ModSettings.set_by_mod("%s.%s" % [mod.id, id], value, Mods.side == "server")
+
+
 ## A kind of weather (WeatherDef). Belongs in a both-side mod; which one comes is worked out from the level's seed.
 ## A kind of damage beside "physical", "magical" and "pure" (DamageTypeDef): "id", "color", "defence" ("armor", "magic"
 ## or "none"), "resist_stat", "evadable", "barrier". Its name is DAMAGE_TYPE_<ID>.
@@ -416,16 +423,24 @@ func currency(d: Dictionary) -> CurrencyDef:
 	return def
 
 
-## A page of the mod's own, shown over the game or the menu and closed by Esc, B or its button (ModScreen.open(id,
-## data)): "id", "title_key", "build": func(box: VBoxContainer, data: Dictionary, screen: ModScreen), "width".
+## A page of the mod's own, shown over the game or the menu (ModScreen.open(id, data)): "id", "title_key", "build":
+## func(box: VBoxContainer, data: Dictionary, screen: ModScreen), "width", "kind" (ModScreen.KINDS: "modal", closed by
+## Esc, B or its button; "panel", beside the game, which goes on; "full", the whole screen) and a panel's "place".
 func screen(d: Dictionary) -> void:
 	var id := str(d.get("id", ""))
 	var build: Variant = d.get("build")
 	if id == "" or not (build is Callable and (build as Callable).is_valid()):
 		Mods.report("%s: screen %s: \"id\" and \"build\" are needed" % [mod.id, id])
 		return
+	var kind := str(d.get("kind", "modal"))
+	var place := str(d.get("place", "right"))
+	for pair: Array in [["kind", kind, ModScreen.KINDS], ["place", place, ModScreen.PLACES.keys()]]:
+		if pair[1] not in pair[2]:
+			Mods.report("%s: screen %s: unknown %s \"%s\"%s" % [mod.id, id, pair[0], pair[1],
+				ModCheck.hint(pair[1], pair[2])])
 	Content.screens[id] = {"title_key": str(d.get("title_key", "SCREEN_" + id.to_upper())), "build": build,
-		"width": float(d.get("width", Modal.WIDTH)), "mod_id": mod.id}
+		"width": float(d.get("width", Modal.WIDTH if kind == "modal" else ModScreen.PANEL_WIDTH)), "mod_id": mod.id,
+		"kind": kind if kind in ModScreen.KINDS else "modal", "place": place if ModScreen.PLACES.has(place) else "right"}
 
 
 func weather(d: Dictionary) -> WeatherDef:

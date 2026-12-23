@@ -39,6 +39,11 @@ var members: Dictionary = {}
 var state: Dictionary = {}
 ## The level to build on entering the World (Stages.info).
 var level_info: Dictionary = {}
+## The host's peer id as the server said it, 0 for none.
+var _host := 0
+## Server: what "lobby.changed" was last told, and the settings of mods it went by.
+var _told := 0
+var _seen_settings := 0
 
 
 func _init() -> void:
@@ -58,6 +63,9 @@ func setup_server(p_world: World, p_settings: MatchSettings, p_enabled: bool, p_
 
 
 func _physics_process(delta: float) -> void:
+	# A mode's option is changed past the lobby (ModSettings): say so.
+	if world != null and open and _seen_settings != ModSettings.revision:
+		_tell_hooks()
 	if world == null or not open or countdown <= 0.0:
 		return
 	countdown -= delta
@@ -76,6 +84,7 @@ func join(peer: int, character: String, secret: String = "") -> void:
 		return
 	members[peer] = {"character": _played_character(peer, character), "ready": false,
 		"host": host_secret != "" and secret == host_secret}
+	_send_host()
 	if open:
 		_evaluate()
 	else:
@@ -85,6 +94,7 @@ func join(peer: int, character: String, secret: String = "") -> void:
 func leave(peer: int, _player_name: String = "") -> void:
 	if not members.erase(peer):
 		return
+	_send_host()
 	# Everybody gone between the countdown and the first one's entering: there is no run to come back to.
 	if members.is_empty() and not open and holds_run():
 		open = true
@@ -219,6 +229,45 @@ func _broadcast() -> void:
 	for peer: int in members:
 		if _connected(peer):
 			_s_state.rpc_id(peer, now)
+	_tell_hooks()
+
+
+## The host's peer id, 0 without one. A client knows it from the server.
+func host_peer() -> int:
+	for peer: int in members:
+		if members[peer].host:
+			return peer
+	return _host
+
+
+func _send_host() -> void:
+	var host := host_peer()
+	for peer: int in members:
+		if _connected(peer):
+			_s_host.rpc_id(peer, host)
+
+
+## "lobby.changed", when the mode, the difficulty, the mode's options or the players differ from what it last was.
+func _tell_hooks() -> void:
+	_seen_settings = ModSettings.revision
+	if world == null or not open or not Hooks.has_handlers("lobby.changed"):
+		_told = 0
+		return
+	var options := {}
+	var mode: GameModeDef = Content.modes.get(settings.mode)
+	for key: String in (mode.options if mode else []):
+		options[key] = ModSettings.value(key)
+	var list: Array = []
+	for peer: int in members:
+		var m: Dictionary = members[peer]
+		list.append({"peer": peer, "name": Net.accepted_peers.get(peer, "?"), "character": m.character,
+			"ready": m.ready, "host": m.host})
+	var now := [settings.mode, settings.difficulty, options, list].hash()
+	if now == _told:
+		return
+	_told = now
+	Hooks.emit("lobby.changed", {"world": world, "mode": settings.mode, "difficulty": settings.difficulty,
+		"options": options, "players": list})
 
 
 func _send_start(peer: int) -> void:
@@ -282,6 +331,11 @@ func own_row() -> Array:
 		if row[0] == multiplayer.get_unique_id():
 			return row
 	return []
+
+
+@rpc("authority", "reliable")
+func _s_host(peer: int) -> void:
+	_host = peer
 
 
 @rpc("authority", "reliable")

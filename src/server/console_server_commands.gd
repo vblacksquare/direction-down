@@ -663,6 +663,7 @@ static func _pause(ctx: Dictionary) -> Variant:
 
 ## At once, without the countdown.
 static func _resume(ctx: Dictionary) -> Variant:
+	ctx.world.pause_holds.release_all()
 	if ctx.world.paused:
 		ctx.world.resume_in = 0.001
 	return null

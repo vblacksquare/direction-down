@@ -89,6 +89,10 @@ var hud: Hud
 var objects: MapObjects
 var pickups: Pickups
 var pings: Pings
+## Cutscenes and dialogues of mods (play_scene).
+var scenes: Scenes
+## The mods' holds of the pause (set_pause).
+var pause_holds: PauseHolds
 ## The chat of this server or connection; null in a world of a test.
 var chat: Chat
 var run_time := 0.0
@@ -246,6 +250,10 @@ func _ready() -> void:
 	add_child(objectives)
 	pings = Pings.new()
 	add_child(pings)
+	scenes = Scenes.new()
+	add_child(scenes)
+	pause_holds = PauseHolds.new()
+	add_child(pause_holds)
 
 
 ## Enemies' backs as a floor for players (BackField): the server's enemies, or on a client the ones it draws.
@@ -614,14 +622,19 @@ func _tick_paused(delta: float) -> void:
 	if resume_in > 0.0:
 		return
 	resume_in = 0.0
-	paused = false
+	pause_holds.player_paused = false
+	# A mod still holds the match (PauseHolds).
+	paused = pause_holds.holding()
 	_send_pause(ready_peers.keys())
+	if paused:
+		return
 	print("[server] resumed")
 	_end_run_if_nobody_alive()
 
 
 func _pause(by: String, disconnect: bool) -> void:
 	paused = true
+	pause_holds.player_paused = true
 	pause_by = by
 	pause_disconnect = disconnect
 	resume_in = 0.0
@@ -633,6 +646,7 @@ func _send_pause(peers: Array) -> void:
 	for rp: int in peers:
 		if _reachable(rp):
 			_s_pause.rpc_id(rp, paused, pause_by, pause_disconnect, resume_in)
+	pause_holds.send(peers)
 
 
 ## False for a peer ENet has already dropped but Godot has not reported yet.
@@ -718,6 +732,7 @@ func _on_peer_left(peer_id: int, pname: String) -> void:
 	ready_peers.erase(peer_id)
 	stages.forget(peer_id)
 	replicator.forget(peer_id)
+	scenes.peer_left(peer_id)
 	var p: Player = players.get(peer_id)
 	if p:
 		Hooks.emit("player.left", {"world": self, "player": {"kind": "player", "id": peer_id}, "name": pname,
@@ -743,6 +758,8 @@ func _on_peer_left(peer_id: int, pname: String) -> void:
 		elif not p.waiting:
 			# Someone who only watched is missed by nobody: the others go on.
 			_pause(pname, true)
+	if players.is_empty():
+		pause_holds.release_all()
 	print("[server] %s left (%d players)" % [pname, players.size()])
 
 
@@ -883,7 +900,7 @@ func ref_invulnerable(r: Dictionary) -> bool:
 		return false
 	var p: Player = players.get(r.id)
 	return p != null and (p.god or float(p.motor["invuln_time"]) > 0.0
-		or (evacuation != null and evacuation.saved.has(r.id)))
+		or (evacuation != null and evacuation.saved.has(r.id)) or (scenes != null and scenes.shields(r.id)))
 
 
 ## Armor added (or removed) by status effects.
@@ -1217,6 +1234,40 @@ func chain_targets(from: Vector3, reach: float, jumps: int, skip: Array = []) ->
 	return out
 
 
+## Client: takes the input from the game under `id` until release_input, a new level, the end of the run or a mod
+## reload. what: {"move", "look", "actions", "cursor"} (InputCapture).
+func capture_input(id: String, what: Dictionary) -> void:
+	if not is_server:
+		InputCapture.take(id, what)
+
+
+func release_input(id: String) -> void:
+	InputCapture.release(id)
+
+
+## Server: `source` holds the match still, or lets it go; `reason_key` is shown to the players (PauseHolds).
+func set_pause(source: String, on: bool, reason_key: String = "") -> bool:
+	return pause_holds.set_hold(source, on, reason_key)
+
+
+## Plays a cutscene or a dialogue (Scenes) and returns its id, 0 if nobody sees it. who: everybody by default.
+func play_scene(steps: Array, who: Variant = null, options: Dictionary = {}) -> int:
+	return scenes.play(steps, who, options)
+
+
+## Ends a scene, or every one with 0.
+func stop_scene(id: int = 0) -> void:
+	scenes.stop(id)
+
+
+## The host's peer id, 0 on a server that has none.
+func host_peer() -> int:
+	if lobby:
+		return lobby.host_peer()
+	var there := get_node_or_null("../Lobby") as Lobby
+	return there.host_peer() if there else 0
+
+
 ## Server: runs `fn` after `seconds` of match time. Waits while paused; a new run drops it.
 func after(seconds: float, fn: Callable) -> void:
 	_delayed.append([seconds, fn, lag_comp.shooter if lag_comp else 0])
@@ -1281,6 +1332,8 @@ func _end_run(won: bool) -> void:
 	keeper.remove()
 	if won:
 		journey.clear_planet()
+	scenes.clear()
+	pause_holds.forget()
 	# A boss may die while the match is paused: the end screen is no place for a pause.
 	if paused:
 		paused = false
@@ -1322,9 +1375,11 @@ func restart_requested(peer: int, to_lobby: bool = false) -> void:
 
 ## Server settings from the lobby or the server's configuration.
 func apply_settings(settings: MatchSettings) -> void:
-	friendly_fire = settings.friendly_fire
 	var had_camps := GameModeDef.now().director
 	GameModeDef.select(settings.mode)
+	# A mode that says whether players hurt each other has the last word over the lobby's switch.
+	var mode_fire: Variant = GameModeDef.now().friendly_fire
+	friendly_fire = settings.friendly_fire if mode_fire == null else bool(mode_fire)
 	RunOptions.select(settings.run_options())
 	if is_server and had_camps != GameModeDef.now().director:
 		objects.spawn()
@@ -1341,6 +1396,7 @@ func remove_players() -> void:
 	ready_peers.clear()
 	events.clear()
 	_dead_time.clear()
+	pause_holds.forget()
 	paused = false
 	resume_in = 0.0
 	awaiting_players = false
@@ -1349,6 +1405,7 @@ func remove_players() -> void:
 
 ## Everything of this level that does not belong in the next one, or in the next run.
 func _clear_level() -> void:
+	scenes.clear()
 	enemies.clear()
 	projectiles.clear()
 	thrown.clear()
@@ -1428,6 +1485,8 @@ func level_ready() -> void:
 func _reset_run(choose: bool = true) -> void:
 	run_over = false
 	_run_begun = false
+	pause_holds.release_all()
+	pause_holds.player_paused = false
 	run_time = 0.0
 	difficulty = 1.0
 	difficulty_floor = 1.0
@@ -1607,9 +1666,13 @@ func _c_pause(want_paused: bool) -> void:
 		return
 	# The wanted state rather than a toggle: two players pressing at once do not cancel out.
 	if want_paused:
-		if not paused or resume_in > 0.0:
+		if not paused or resume_in > 0.0 or not pause_holds.player_paused and pause_holds.holding():
 			_pause(p.player_name, false)
 	elif paused and resume_in <= 0.0:
+		var held := pause_holds.holding() and not pause_holds.player_paused
+		pause_holds.lift(p.peer_id)
+		if held or not paused:
+			return
 		resume_in = RESUME_COUNTDOWN
 		pause_by = p.player_name
 		_send_pause(ready_peers.keys())
@@ -1792,6 +1855,8 @@ func _s_pickup_removed(id: int) -> void:
 
 @rpc("authority", "reliable")
 func _s_run_over(summary: Dictionary) -> void:
+	scenes.clear()
+	InputCapture.clear()
 	run_over = true
 	run_summary = summary
 	print("[client] run over, won=%s players=%d" % [summary.won, summary.players.size()])
@@ -1820,6 +1885,7 @@ func _s_run_record(record: Dictionary) -> void:
 
 ## Left before the end, or the server is gone: what is known of the run still counts.
 func _exit_tree() -> void:
+	InputCapture.clear()
 	LevelPrep.drop_all()
 	if ModMessages.world == self:
 		ModMessages.world = null
@@ -1851,6 +1917,8 @@ func _s_new_run() -> void:
 	if not run_record.is_empty():
 		Profile.record_run(run_record)
 		run_record = {}
+	InputCapture.clear()
+	scenes.clear()
 	Achievements.start_run()
 	run_over = false
 	run_summary = {}
@@ -1936,6 +2004,8 @@ func _uncover() -> void:
 
 
 func _build_next_level() -> void:
+	scenes.clear()
+	InputCapture.clear()
 	_building = true
 	_set_stopped(true)
 	# The terminal it was open on is left behind with its level.
@@ -2351,6 +2421,8 @@ func _unhandled_input(event: InputEvent) -> void:
 
 
 func _process(delta: float) -> void:
+	if not is_server and InputCapture.wants_mouse():
+		InputCapture.apply_mouse(self)
 	# The server only announces the countdown; clients count it down for the HUD.
 	if not is_server and resume_in > 0.0:
 		var shown := ceili(resume_in)
