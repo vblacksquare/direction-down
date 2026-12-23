@@ -540,7 +540,8 @@ api.camp({"id": "grove", "count": 2, "core": "totem", "guards": {"spider": 8}, "
 | `placement` | — | `func(level, rng) -> Variant`: where its middle goes, null to leave it out |
 
 To change the game's camps: `Content.camps["outpost"].count = 4`. Camps appear only in modes with a director, and
-together put at most a third of the server's enemy limit on the map (one that does not fit waits). A
+together put at most a third of the server's enemy limit on the map: where the guards `per_player` asks for would not
+fit, every camp gets the same share of them (never fewer than two while they fit at all). A
 guard waits at the strength of the run's start and is brought up to the present difficulty (health and items) as
 its camp first wakes. On the server, `world.camps.list` holds the camps of the level and
 `world.camps.add(id, position)` puts one more, from a `camp.place` handler. Hooks: `camp.place` (move, change or

@@ -21,8 +21,10 @@ const RING_RISE := 1.6
 const CALM_AFTER := 5.0
 ## A guard strayed past the leash fights again once back within this share of it.
 const BACK_WITHIN := 0.6
-## Camps together put at most this share of the director's enemy limit on the map; one that does not fit waits.
+## Camps together put at most this share of the director's enemy limit on the map. Where the guards the players call for
+## would not fit, every camp gets fewer; one waits only if not even MIN_GUARDS fit beside the others' core and guards.
 const LIMIT_SHARE := 0.34
+const MIN_GUARDS := 2
 const RETRY := 5.0
 ## A held guard that cannot get to its post for this long, with no player near, is put there.
 const STUCK_AFTER := 10.0
@@ -125,29 +127,89 @@ func pack() -> Array:
 
 func step(dt: float) -> void:
 	var targets := world.alive_player_targets()
+	var due: Array[Dictionary] = []
 	for camp: Dictionary in list:
 		if camp.cleared:
 			continue
 		if not camp.manned:
 			camp.retry -= dt
 			if camp.retry <= 0.0:
-				_man(camp)
+				due.append(camp)
 		else:
 			_step_camp(camp, dt, targets)
+	if not due.is_empty():
+		var garrisons := _garrisons()
+		for camp: Dictionary in due:
+			_man(camp, garrisons[camp.id])
+
+
+## How many more the camps may put on the map.
+func _room() -> int:
+	var room := int(world.director.max_enemies * LIMIT_SHARE)
+	for camp: Dictionary in list:
+		room -= camp.members.size()
+	return room
+
+
+## Camp id -> the ids of the guards it is to get now, for every camp that has none: as many as the players call for, or
+## the same share of them at every camp where that is too many.
+func _garrisons() -> Dictionary:
+	var wanted := {}
+	var room := _room()
+	var spare := 0
+	for camp: Dictionary in list:
+		if camp.cleared or camp.manned:
+			continue
+		var def: CampDef = Content.camps[camp.kind]
+		var more := 1.0 + def.per_player * maxi(world.players.size() - 1, 0)
+		var guards := {}
+		var total := 0
+		for id: String in def.guards:
+			guards[id] = roundi(int(def.guards[id]) * more)
+			total += guards[id]
+		var least := mini(total, MIN_GUARDS)
+		wanted[camp.id] = [guards, total, least]
+		room -= least + (1 if def.core != "" else 0)
+		spare += total - least
+	var share := clampf(float(room) / spare, 0.0, 1.0) if spare > 0 else 1.0
+	var out := {}
+	for id: int in wanted:
+		var guards: Dictionary = wanted[id][0]
+		var least: int = wanted[id][2]
+		out[id] = _cut(guards, least + int((int(wanted[id][1]) - least) * share))
+	return out
+
+
+## `count` of the guards in `guards` (enemy id -> how many), each kind in its proportion.
+static func _cut(guards: Dictionary, count: int) -> Array[String]:
+	var total := 0
+	for id: String in guards:
+		total += guards[id]
+	var taken := {}
+	var left := count
+	for id: String in guards:
+		taken[id] = guards[id] * count / maxi(total, 1)
+		left -= taken[id]
+	# What rounding down left over goes to the kinds that lost the most by it, the first named first.
+	var rest: Array = guards.keys()
+	var order := rest.duplicate()
+	rest.sort_custom(func(a: String, b: String) -> bool:
+		var lost_a: int = guards[a] * count % maxi(total, 1)
+		var lost_b: int = guards[b] * count % maxi(total, 1)
+		return lost_a > lost_b if lost_a != lost_b else order.find(a) < order.find(b))
+	for id: String in rest.slice(0, left):
+		taken[id] += 1
+	var out: Array[String] = []
+	for id: String in guards:
+		for n in taken[id]:
+			out.append(id)
+	return out
 
 
 ## Puts the core and the guards on the map.
-func _man(camp: Dictionary) -> void:
+func _man(camp: Dictionary, ids: Array[String]) -> void:
 	var def: CampDef = Content.camps[camp.kind]
-	var more := 1.0 + def.per_player * maxi(world.players.size() - 1, 0)
-	var ids: Array[String] = []
-	for id: String in def.guards:
-		for n in roundi(int(def.guards[id]) * more):
-			ids.append(id)
-	var standing := 0
-	for c: Dictionary in list:
-		standing += c.members.size()
-	if standing + ids.size() + 1 > int(world.director.max_enemies * LIMIT_SHARE):
+	if ids.size() + (1 if def.core != "" else 0) > _room():
 		camp.retry = RETRY
 		return
 	if def.core != "":

@@ -215,9 +215,9 @@ Merged on 2026-12-23. All † (headless only), and no balance of any of it has b
 
 - What a whole run over several planets feels like is unknown: nobody has played one. Bots are too weak to kill a boss,
   so the long runs used one with 2% of its health.
-- With 8 players the guards of all nests and outposts add up to more than the third of the enemy limit they may take, so
-  some camps wait unmanned until others are cleared; with a low enemy limit some are never manned. Guards who come
-  late may appear next to players.
+- From about 6 players the guards of all nests and outposts add up to more than the third of the enemy limit they may
+  take, and every camp gets the same share of them: with 16 players a camp is about as strong as with 7. With a very
+  low enemy limit some camps still wait until others are cleared, and guards who come late may appear next to players.
 - The server stands still for 1.2 to 1.9 s while it builds the next level (the same as building the first one). The
   clients are behind a loading screen then.
 - Both planets end with the same boss.
