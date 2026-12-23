@@ -236,6 +236,11 @@ static func _forget_values() -> void:
 	take({"reset": true, "set": []})
 
 
+## Whether a value can be sent: no objects and the like, not too deep.
+static func plain(v: Variant) -> bool:
+	return _plain(v, 0)
+
+
 static func _plain(v: Variant, depth: int) -> bool:
 	if depth > RunSave.MAX_DEPTH:
 		return false

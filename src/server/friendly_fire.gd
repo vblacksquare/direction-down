@@ -43,11 +43,11 @@ static func in_cone(world: World, p: Player, reach: float, half_angle: float) ->
 	return out
 
 
-## The nearest player along a ray (an enemy's ray reaches them with friendly fire off too), closer than `max_range`: {"body", "distance"}, or an empty dictionary.
+## The nearest player along a ray (the ray of an enemy or an entity reaches them with friendly fire off too), closer than `max_range`: {"body", "distance"}, or an empty dictionary.
 ## `dir` has unit length.
 static func on_ray(world: World, shooter: Dictionary, origin: Vector3, dir: Vector3, max_range: float) -> Dictionary:
 	var best := {}
-	for other in _living(world) if shooter.get("kind") == "enemy" else _others(world, shooter):
+	for other in _living(world) if shooter.get("kind") in ["enemy", "entity"] else _others(world, shooter):
 		var size := other.size_scale()
 		var near := Geometry3D.get_closest_points_between_segments(origin, origin + dir * max_range,
 			other.position + Vector3(0.0, LOW * size, 0.0), other.position + Vector3(0.0, HIGH * size, 0.0))

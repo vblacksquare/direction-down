@@ -64,6 +64,7 @@ var vfx: Dictionary = {}        # id -> VfxDef, the mods' visual effects and cha
 var animations: Dictionary = {} # id -> AnimationDef, the mods' hero animations
 var map_objects: Dictionary = {} # id -> MapObjectDef
 var map_object_groups: Dictionary = {} # id -> {"count", "mod_id"}
+var entities: Dictionary = {} # id -> EntityDef
 ## Far scenery models the client places beyond the world edge: {"path", "min_distance", "max_distance", "count_min", "count_max"}.
 var level_vista: Array[Dictionary] = []
 ## The tileable terrain and water textures of the level, from textures.json (see ModApi.level_textures):
@@ -159,6 +160,11 @@ func _note_replaced(kind: String, old: Variant, def: Variant) -> void:
 func register_map_object(def: MapObjectDef) -> void:
 	_note_replaced("map object", map_objects.get(def.id), def)
 	map_objects[def.id] = def
+
+
+func register_entity(def: EntityDef) -> void:
+	_note_replaced("entity", entities.get(def.id), def)
+	entities[def.id] = def
 
 
 func register_projectile(def: ProjectileDef) -> void:
@@ -495,6 +501,7 @@ func clear() -> void:
 	PieceSolid.forget()
 	map_objects.clear()
 	map_object_groups.clear()
+	entities.clear()
 	level_scatter.clear()
 	level_vista.clear()
 	level_textures.clear()

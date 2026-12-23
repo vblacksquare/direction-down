@@ -160,7 +160,8 @@ static func run(subscriptions: Array) -> Array[String]:
 	# The names the game shows; descriptions may be left out.
 	for group: Array in [["pack", Content.packs], ["item", Content.items], ["ability", Content.abilities],
 			["effect", Content.effects], ["damage type", Content.damage_types], ["currency", Content.currencies],
-			["character", Content.characters], ["map object", Content.map_objects], ["elite", Content.elites]]:
+			["character", Content.characters], ["map object", Content.map_objects], ["elite", Content.elites],
+			["entity", Content.entities]]:
 		for def in (group[1] as Dictionary).values():
 			if String(TranslationServer.translate(def.name_key)) == def.name_key:
 				out.append("%s: %s %s has no text %s" % [def.mod_id, group[0], def.id, def.name_key])

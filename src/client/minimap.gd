@@ -283,6 +283,11 @@ func _marks() -> Array:
 		var chest := def.mark == "chest"
 		out.append({"kind": "chest" if chest else "object", "position": o.pos,
 			"color": UiStyle.bone if chest else def.glow, "size": 5.0 if def.mark == "altar" else 2.5, "inset": 10.0})
+	for e: Dictionary in world.entities.list.values():
+		var def := Entities.def_of(e)
+		if def.mark != "":
+			out.append({"kind": "entity", "position": e.position, "color": def.color, "entity": e.id, "size": 4.0,
+				"inset": 10.0})
 	if world.camp_view:
 		for camp: Dictionary in world.camp_view.marks():
 			out.append({"kind": "camp", "position": camp.pos, "color": camp.color, "mark": camp.mark,

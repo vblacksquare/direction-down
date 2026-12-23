@@ -39,6 +39,7 @@ const LIST := {
 		"thrown": "Server: ThrownWeapons",
 		"objects": "MapObjects",
 		"solids": "Solids: walls, doors, roofs put up during the run",
+		"entities": "Entities: turrets, payloads, totems and the like of mods",
 		"pickups": "Pickups",
 		"pings": "Pings: the marks of the group",
 		"chat": "Chat, or null in a world without one",
@@ -231,6 +232,14 @@ const LIST := {
 		"list": "Id -> {id, center, size, yaw, color, model, walkable, players, open, data}",
 		"add": "Server: puts a box into the level; returns its id", "remove": "Server: takes it away",
 		"open": "Server: a door: opens it, or shuts it again", "is_open": "",
+	}],
+	"Entities": ["res://src/game/entities.gd", "`world.entities`, on server and clients (since API 1.18)", {
+		"list": "Id -> {id, def, position, yaw, side, team, owner, health, max_health, state, memory, left, keep, moving}",
+		"spawn": "Server: a new one; returns its id, -1 for none", "remove": "Server: takes it away",
+		"info": "The entity, {} for none", "near": "Ids within reach of a point, the nearest first",
+		"move": "Server: takes it somewhere over a time", "turn": "Server: faces it",
+		"set_state": "Server: replaces its state, which the clients get", "hurt": "Server: damages it; the health it took",
+		"count": "How many there are", "ref": "Its body reference", "def_of": "Its EntityDef",
 	}],
 	"Currencies": ["res://src/game/currencies.gd", "`world.currencies`", {
 		"of": "What a player has", "add": "Server: pays a player (\"currency.gain\")",
