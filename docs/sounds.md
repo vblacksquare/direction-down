@@ -129,7 +129,7 @@ Positional, with few voices each: with 300 enemies only the nearest few sound at
 | `orbital_charge` | the boss is dead, the ship aims: exactly as long as the rule `evacuation_charge` | everything winds up | 1 |
 | `orbital_strike` | the shot | a crack, a blow, a column of fire | 1 |
 | `evacuation_alarm` | the void fog starts, and starts to kill | two horn calls falling a fifth | 1 |
-| `void_fog` | near the fog and in it | a hollow wind with sparks going out | loop |
+| `void_fog` | near the fog and in it | a hollow wind with faint crackles | loop |
 
 ## World, HUD, menus, ambience
 

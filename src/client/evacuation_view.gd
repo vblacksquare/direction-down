@@ -175,7 +175,7 @@ func _deploy_speed() -> float:
 func _show_fog() -> void:
 	var front := fog_radius()
 	if front == INF:
-		fog.show_fog(Vector3.ZERO, 0.0, 0.0, 0.0)
+		fog.hide()
 		if _wind:
 			_wind.volume_linear = 0.0
 		return
@@ -190,8 +190,8 @@ func _show_fog() -> void:
 	if _wind and p:
 		var off := front - Vector2(p.position.x - state.center.x, p.position.z - state.center.z).length()
 		_wind.volume_linear = _wind_loud * up * (1.0 - smoothstep(0.0, WIND_REACH, off))
-	fog.show_fog(state.center, front, up,
-		1.0 - smoothstep(state.poison_time, state.poison_time + 3.0, left))
+	fog.show_fog(state.center, front, up, 1.0 - smoothstep(state.poison_time, state.poison_time + 3.0, left),
+		world.level.air.border_color)
 
 
 ## The shot lands.
