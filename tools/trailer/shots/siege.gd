@@ -6,8 +6,8 @@ var top := 0.0
 
 
 func _init() -> void:
-	preroll = 5.0
-	length = 5.0
+	preroll = 6.0
+	length = 8.0
 
 
 func begin(w: World) -> void:

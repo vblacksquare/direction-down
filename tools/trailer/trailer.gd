@@ -25,6 +25,10 @@ var _filming := false
 var _seen := 0
 var _shown := ""
 var _still := 0
+## What each layer of the interface showed before it was taken off the picture.
+var _hidden := {}
+## Player -> the items they came with: a shot may give them others.
+var _kits := {}
 
 
 func _ready() -> void:
@@ -54,7 +58,7 @@ func show_time() -> float:
 
 ## Where the plants grow and the rain falls: round the camera (World._process in the copy).
 func eye(feet: Vector3) -> Vector3:
-	return cam.global_position if cam and cam.is_inside_tree() and shot else feet
+	return cam.global_position if cam and cam.is_inside_tree() and shot and not shot.played else feet
 
 
 ## The queue: $TRAILER_QUEUE, a file of lines "<number> <shot>", read again whenever it changes. The numbers grow; a
@@ -89,6 +93,9 @@ func _begin(n: int) -> void:
 	shot.stage = self
 	shot.rng.seed = hash(role)
 	seed(hash(role + name))
+	# What the game shows as it is played goes by the rules of a real run.
+	Abilities.no_cooldowns = not shot.played
+	Abilities.infinite_mana = not shot.played
 	_shown = name
 	var w := world()
 	w.level.weather.fixed = shot.weather
@@ -168,12 +175,25 @@ func _clear(w: World) -> void:
 	w.thrown.clear()
 	w.boss_fight.reset()
 	w.evacuation.reset()
+	w.invulnerable = not shot.played
 	for p: Player in w.players.values():
+		if not _kits.has(p):
+			_kits[p] = p.items.duplicate()
+		elif p.items != _kits[p]:
+			outfit(w, p, _kits[p])
 		p.effects.clear()
 		p.clear_barriers()
 		p.motor = PlayerMotor.new_state()
 		p.hp = p.stats["max_health"]
 		p.mana = p.stats["max_mana"]
+
+
+## Server: these items and no others.
+func outfit(w: World, p: Player, items: Dictionary) -> void:
+	p.items = items.duplicate()
+	p.recompute_stats()
+	for peer in w.ready_peers:
+		w._s_player_items.rpc_id(peer, p.peer_id, p.items)
 
 
 func _follow() -> void:
@@ -227,7 +247,24 @@ func input(p: Player, delta: float) -> Array:
 ## Nothing written on the picture: chat, titles, prices.
 func _undress(w: World) -> void:
 	for layer: CanvasLayer in get_tree().root.find_children("*", "CanvasLayer", true, false):
-		layer.visible = shot.hud(show_time()) and layer == w.hud
+		if not _hidden.has(layer):
+			_hidden[layer] = layer.visible
+		layer.visible = false
+	for label: Label3D in w.find_children("*", "Label3D", true, false):
+		label.layers = 0
+
+
+## The interface as the player has it.
+func _dress(w: World) -> void:
+	for layer: Variant in _hidden:
+		if is_instance_valid(layer):
+			layer.visible = _hidden[layer]
+	_hidden.clear()
+	for label: Label3D in w.find_children("*", "Label3D", true, false):
+		label.layers = 1
+
+
+func _paint_rocks(w: World) -> void:
 	# A thrown rock looks like a rock: in the game it still glows white.
 	for i in w.projectile_view._defs.size():
 		var def: ProjectileDef = w.projectile_view._defs[i]
@@ -250,24 +287,24 @@ func _process(delta: float) -> void:
 		var music := AudioServer.get_bus_index("Music")
 		if music >= 0:
 			AudioServer.set_bus_mute(music, true)
-		# Nobody's name over his head.
-		for p: Player in w.players.values():
-			if p._tag:
-				p._tag.layers = 0
 		get_window().content_scale_size = Vector2i(1152, 648)
 	if _seen != reel:
 		_seen = reel
-		cam.make_current()
+		if shot.played:
+			_dress(w)
+			w.local_player.camera.make_current()
+		else:
+			cam.make_current()
 		cam.projection = Camera3D.PROJECTION_PERSPECTIVE
 		Settings.values.damage_numbers = shot.numbers
+		Settings.values.hints = false
 		shot.film_begin(w)
 		shot.film(w, show_time(), 0.0)
-		w.level.fill_scatter(cam.global_position)
-	w.hud.visible = shot.hud(show_time())
+		w.level.fill_scatter(w.local_player.position if shot.played else cam.global_position)
 	if tick % 20 == 0:
+		_paint_rocks(w)
+	if not shot.played:
 		_undress(w)
-	for label: Label3D in w.find_children("*", "Label3D", true, false):
-		label.layers = 0
 	shot.film(w, show_time(), delta)
 	if show_time() < 0.0:
 		return

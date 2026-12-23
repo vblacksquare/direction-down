@@ -1,6 +1,6 @@
 """Cuts the trailer: cut.py <repo> <raw dir> <cards dir> <work dir> <out.mp4>. The raw dir holds what play.py recorded:
-<queue>.avi and logs-<queue>/*.film.log, which says at which frame every shot starts (queues/*.txt; spearman, fix and fix3
-are played by the session "spearman", walker and fix2 by "walker", squad and fix4 by "squad"). Cuts fall on the beats of the game's
+<queue>.avi and logs-<queue>/*.film.log, which says at which frame every shot starts (queues/*.txt; spearman, fix, fix3,
+play1 and play3 are played by the session "spearman", walker, fix2 and play2 by "walker", squad and fix4 by "squad"). Cuts fall on the beats of the game's
 own music (120 bpm, the boss 150). Needs ffmpeg and numpy."""
 import concurrent.futures
 import pathlib
@@ -14,7 +14,7 @@ import numpy as np
 repo, raw, cards, work, out = (pathlib.Path(a) for a in sys.argv[1:6])
 work.mkdir(parents=True, exist_ok=True)
 SR, FPS, LENGTH = 48000, 60, 120.0
-DROP, WALL, FULL, BOSS, TITLE = 18.0, 59.0, 66.0, 84.0, 111.2
+DROP, PLAY, BOSS, END, TITLE = 18.0, 59.0, 96.5, 110.1, 113.1
 
 # queue, shot, from which second of it, for how long, card, when the card comes and goes, how loud its own sounds are
 CUTS = [
@@ -33,17 +33,16 @@ CUTS = [
     ("walker", "walker_guns", 7.0, 3.0, None, 0.8),
     ("walker", "leap", 0.4, 5.0, None, 0.9),
     ("fix2", "chest", 0.5, 4.5, None, 0.9),
-    ("fix2", "chest", 5.0, 7.0, "wall", 0.0),
-    ("fix", "siege", 0.0, 2.5, ("climb", 0.2, 2.5), 0.8),
-    ("walker", "siege", 1.0, 2.5, None, 0.8),
+    ("play3", "play_ash", 0.3, 10.0, None, 1.0),
+    ("play1", "ledge", 0.0, 5.5, ("climb", 0.2, 2.6), 0.8),
+    ("play2", "play_kora", 1.1, 9.0, None, 1.0),
     ("squad", "horde", 0.0, 4.5, None, 0.7),
     ("fix4", "storm", 0.2, 8.5, ("storm", 0.3, 3.6), 0.7),
     ("squad", "treant", 0.2, 5.6, ("boss", 1.6, 4.7), 0.9),
     ("squad", "treant", 6.3, 3.2, None, 0.8),
     ("squad", "treant", 10.0, 3.2, None, 0.8),
     ("squad", "treant", 14.2, 1.6, None, 0.8),
-    ("squad", "evac", 0.2, 13.6, ("away", 0.3, 3.0), 0.9),
-    ("squad", "evac", 13.8, 8.8, "title", 0.5),
+    ("play2", "finale", 0.2, 9.9, "title", 0.8),
 ]
 
 
@@ -74,15 +73,12 @@ def clip(i):
         base += ",fade=in:0:60"
     if card is None:
         run(*source, "-filter_complex", base + "[v]", "-map", "[v]", *frames)
-    elif card == "wall":
-        # The last picture of the chests goes out of focus behind the items.
-        run("-ss", f"{WHEN[queue][shot] + at - 0.1:.4f}", "-i", raw / f"{queue}.avi", "-framerate", FPS, "-i", cards / "wall/%04d.png",
-            "-filter_complex",
-            f"[0:v]{COLOR},trim=end_frame=1,loop=-1:1,setpts=N/{FPS}/TB,gblur=26,eq=brightness=-0.08[b];"
-            f"[1:v]tpad=stop=-1:stop_mode=clone[w];[b][w]overlay=format=auto[v]", "-map", "[v]", *frames)
     elif card == "title":
+        # The picture goes dim and out of focus as the name comes.
+        come = TITLE - END
         run(*source, "-loop", 1, "-framerate", FPS, "-i", cards / "title.png", "-filter_complex",
-            f"{base},gblur=6,eq=brightness=-0.17[b];[1:v]fade=in:st=0.1:d=0.5:alpha=1[c];"
+            f"{base},split[a][s];[s]gblur=9,eq=brightness=-0.2,format=yuva444p,fade=in:st={come - 0.7}:d=1.0:alpha=1[d];"
+            f"[1:v]fade=in:st={come}:d=0.4:alpha=1[c];[a][d]overlay=format=auto[b];"
             f"[b][c]overlay=format=auto,fade=out:st={length - 1.6}:d=1.5[v]", "-map", "[v]", *frames)
     else:
         name, come, go = card
@@ -125,11 +121,6 @@ def riser(length):
     return (lowpass(noise, 900) * (1 - u) + (noise - lowpass(noise, 1500)) * u * 0.35) * u ** 2.5
 
 
-def tick(pitch):
-    t = np.arange(int(0.25 * SR)) / SR
-    return (np.sin(2 * np.pi * pitch * t) + 0.4 * np.sin(2 * np.pi * pitch * 2.76 * t)) * np.exp(-t / 0.05)
-
-
 def sound():
     n = int(LENGTH * SR)
     music, effects = np.zeros((n + SR * 6, 2)), np.zeros((n + SR * 6, 2))
@@ -142,30 +133,28 @@ def sound():
 
     # The run's four layers come in one after the other; the boss has a theme of its own.
     layers = {
-        "run_atmo": [(0, -80), (1.5, -4), (DROP, 0), (WALL, 0), (BOSS - 0.05, 0), (BOSS + 0.05, -80)],
+        "run_atmo": [(0, -80), (1.5, -4), (DROP, 0), (BOSS - 0.05, 0), (BOSS + 0.05, -80)],
         "run_rhythm": [(9.95, -80), (10.05, -9), (DROP - 1, -4), (DROP - 0.55, -80), (DROP - 0.01, -80), (DROP, 0),
-                       (WALL - 0.02, 0), (WALL, -80), (FULL - 0.01, -80), (FULL, 0), (BOSS - 0.5, 0), (BOSS - 0.45, -80)],
+                       (PLAY - 0.52, 0), (PLAY - 0.5, -80), (PLAY - 0.01, -80), (PLAY, 0), (BOSS - 0.5, 0), (BOSS - 0.45, -80)],
         "run_perc": [(DROP - 0.01, -80), (DROP, 0), (BOSS - 0.5, 0), (BOSS - 0.45, -80)],
-        "run_guitar": [(DROP - 0.01, -80), (DROP, 1), (WALL - 0.02, 1), (WALL, -80), (FULL - 0.01, -80), (FULL, 2), (BOSS - 0.5, 2), (BOSS - 0.45, -80)],
+        "run_guitar": [(DROP - 0.01, -80), (DROP, 1), (PLAY - 0.52, 1), (PLAY - 0.5, -80), (PLAY - 0.01, -80), (PLAY, 2), (BOSS - 0.5, 2), (BOSS - 0.45, -80)],
     }
     for name, points in layers.items():
         x = load(repo / f"mods/core/sounds/music/{name}.ogg")[:n]
         music[: len(x)] += x * curve(points, len(x)) * 1.5
-    x = load(repo / "mods/core/sounds/music/boss.ogg")[: int((TITLE - BOSS) * SR) + SR // 4]
-    put(music, x * curve([(0, 0), (TITLE - BOSS, 0), (TITLE - BOSS + 0.2, -80)], len(x)), BOSS, 0.95)
-    x = load(repo / "mods/core/sounds/music/run_atmo.ogg")[: int((LENGTH - TITLE) * SR)]
-    put(music, x * curve([(0, -80), (0.6, 3), (6.4, 0), (8.6, -80)], len(x)), TITLE, 1.5)
+    x = load(repo / "mods/core/sounds/music/boss.ogg")[: int((END - BOSS) * SR) + SR // 4]
+    put(music, x * curve([(0, 0), (END - BOSS, 0), (END - BOSS + 0.2, -80)], len(x)), BOSS, 0.95)
+    x = load(repo / "mods/core/sounds/music/run_atmo.ogg")[: int((LENGTH - END) * SR)]
+    put(music, x * curve([(0, -80), (0.6, 3), (7.4, 0), (9.7, -80)], len(x)), END, 1.5)
     at = 0.0
     for i, (queue, shot, begin, length, _, loud) in enumerate(CUTS):
         if loud > 0.0:
             x = load(raw / f"{queue}.avi", "-ss", f"{WHEN[queue][shot] + begin:.4f}", "-t", f"{length + 0.25:.4f}")
             put(effects, x * curve([(0, -80), (0.02, 0), (length, 0), (length + 0.24, -80)], len(x)), at, loud * 1.7)
         at += length
-    for i in range(23):
-        put(effects, tick(520 * 2 ** ([0, 3, 5, 7, 10, 12][i % 6] / 12)), WALL + i * 0.25, 0.10)
-    for when, gain in ((0.05, 0.35), (DROP, 0.8), (FULL, 0.7), (BOSS, 0.8), (TITLE, 1.0)):
+    for when, gain in ((0.05, 0.35), (DROP, 0.8), (PLAY, 0.7), (BOSS, 0.8), (END, 0.5), (TITLE, 1.0)):
         put(effects, boom(), when, gain * 0.55)
-    for when, length in ((DROP, 3.0), (FULL, 1.5), (BOSS, 2.0), (TITLE, 2.4)):
+    for when, length in ((DROP, 3.0), (PLAY, 1.5), (BOSS, 2.0), (TITLE, 2.4)):
         put(effects, riser(length), when - length, 0.5)
     print("rms, dB: music %.1f, effects %.1f" % tuple(20 * np.log10(np.sqrt((b ** 2).mean())) for b in (music, effects)))
     mix = (music + effects)[:n]

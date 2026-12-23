@@ -4,5 +4,4 @@
 4 horde
 5 storm
 6 treant
-7 evac
 8 quit

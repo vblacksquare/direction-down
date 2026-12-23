@@ -12,6 +12,8 @@ var length := 5.0
 var run_time := 30.0
 var weather := "clear"
 var numbers := false
+## Shown as it is played: the game's own camera and interface, real cooldowns, mana and damage.
+var played := false
 var _springs := {}
 
 
@@ -33,10 +35,6 @@ func input(p: Player, _t: float, _delta: float) -> Array:
 ## How fast the game's time runs, 0.02 to 1.
 func speed(_t: float) -> float:
 	return 1.0
-
-
-func hud(_t: float) -> bool:
-	return false
 
 
 ## Round where the plants are laid out at once.
@@ -112,6 +110,18 @@ func fight(p: Player, t: float, delta: float, post := Vector2.INF, least := 0.0)
 			move = Vector2(way.x, way.z)
 	var buttons := NetConst.BTN_RELOAD if p.character != "walker" and fmod(t + p.peer_id % 5 * 0.3, 1.5) < 0.05 else 0
 	return frame(p, move, see.x, see.y, buttons, pressed)
+
+
+## Server, every tick of a played shot: hurt, but nobody falls.
+func spare(w: World, least := 0.3) -> void:
+	for p: Player in w.players.values():
+		p.hp = maxf(p.hp, p.stats["max_health"] * least)
+
+
+## A push of the stick towards a direction of the world, for a player who looks along `yaw`.
+static func stick(way: Vector2, yaw: float) -> Vector2:
+	var local := Basis(Vector3.UP, -yaw) * Vector3(way.x, 0.0, way.y)
+	return Vector2(local.x, local.z)
 
 
 ## Input that runs to a point (sprinting), looking where it runs.

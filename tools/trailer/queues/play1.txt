@@ -1,0 +1,4 @@
+1 ash_close
+2 play_ash
+3 ledge
+4 quit
