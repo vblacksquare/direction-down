@@ -45,7 +45,7 @@ static func enemy_near(world: World, p: Player, reach: float) -> bool:
 
 ## The boss still sleeps at its point, and this mode has one.
 static func boss_waiting(world: World) -> bool:
-	return world.boss_view != null and world.boss_view.state.stage == "idle" and GameModeDef.now().boss
+	return world.boss_view != null and world.boss_view.state.stage == "idle" and BossFight.has_point()
 
 
 static func boss_woken(world: World) -> bool:

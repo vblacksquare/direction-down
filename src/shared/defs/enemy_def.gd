@@ -27,6 +27,8 @@ var color := Color(0.4, 1.0, 0.3)
 var model := ""
 ## Percent cut from the duration of control effects (bosses, elites). Damage over time is unaffected.
 var control_resist := 0.0
+## Stat id -> value it has of its own, on top of the stat's default: {"armor": 5, "frost_resist": 50}.
+var stats: Dictionary = {}
 ## Ranged attack: id of a ProjectileDef fired instead of hitting in melee ("" = melee).
 var projectile := ""
 ## A ranged enemy tries to stay this far from its target, metres (0 = 70% of attack_range).
@@ -95,6 +97,7 @@ func _init(d: Dictionary = {}, p_mod_id: String = "") -> void:
 	color = d.get("color", color)
 	model = str(d.get("model", model))
 	control_resist = float(d.get("control_resist", control_resist))
+	stats = d.get("stats", {})
 	projectile = str(d.get("projectile", projectile))
 	preferred_range = float(d.get("preferred_range", preferred_range))
 	spread = float(d.get("spread", spread))

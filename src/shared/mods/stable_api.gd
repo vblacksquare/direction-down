@@ -44,6 +44,8 @@ const LIST := {
 		"finish_run": "Server: ends the run",
 		"change_level": "Server: goes on to another level",
 		"revive_player": "Server: brings a dead player back",
+		"currencies": "Currencies", "objectives": "Objectives",
+		"pass_item": "Server: hands items from one player to another; not a find",
 		"give_item": "Server: gives a player an item",
 		"take_item": "Server: takes copies of an item away from a player; false if they do not have so many",
 		"set_character": "Server: makes a player another character, with its starting items only",
@@ -139,6 +141,7 @@ const LIST := {
 	"Hud": ["res://src/client/hud.gd", "`world.hud` and `ctx.hud` of \"hud.ready\", on clients", {
 		"part": "A named part (HudPart), to hide, move, restyle or replace",
 		"part_names": "All the names", "toast": "Shows a message at the top",
+		"add": "Adds a Control of a mod's own as a part, beside another or over the screen",
 	}],
 	"HudPart": ["res://src/client/hud_part.gd", "`world.hud.part(name)`", {
 		"control": "The game's own Control, to restyle", "replacement": "What a mod put in its place, or null",
@@ -158,9 +161,27 @@ const LIST := {
 		"health_share": "The share of current health the next try asks", "health_price": "... and the points of it",
 		"complete": "Server: hands out the reward of a deferred deal", "refresh": "Server: sends an object's `state` to the clients",
 		"tell": "Server: a short line on one player's screen, or everyone's",
+		"remove": "Server: takes one off the map", "price_of": "`{currency, price}` for a player (\"object.price\")",
+		"roll_item": "Server: draws an item as a chest would",
 	}],
 	"Pickups": ["res://src/game/pickups.gd", "`world.pickups`", {
 		"list": "Id -> {id, item, pos}", "nearest": "", "launch": "Server: throws an item out of something for `opener`",
+		"can_drop": "Whether an item may be dropped or handed over",
+	}],
+	"Currencies": ["res://src/game/currencies.gd", "`world.currencies`", {
+		"of": "What a player has", "add": "Server: pays a player (\"currency.gain\")",
+		"spend": "Server: takes it; false if they have less",
+	}],
+	"Objectives": ["res://src/game/objectives.gd", "`world.objectives`", {
+		"list": "Id -> the objective's fields", "set_objective": "Server: adds or changes one",
+		"remove": "Server", "sorted": "Ids in their order", "text_of": "One as words",
+	}],
+	"ModScreen": ["res://src/client/mod_screen.gd", "`ModScreen.open(id)` and the `screen` of its `build`", {
+		"open": "Shows a page registered with `api.screen`", "find": "The open one, or null",
+		"close_screen": "Closes one, or all", "close": "", "refresh": "Builds its body again with new data", "data": "",
+	}],
+	"Abilities": ["res://src/shared/abilities.gd", "static", {
+		"held": "Whether an ability's key is down in an input frame", "index_of": "",
 	}],
 	"ProjectileWorld": ["res://src/server/projectile_world.gd", "`world.projectiles`", {
 		"spawn": "Fires one", "explode": "Damage to all in a radius",

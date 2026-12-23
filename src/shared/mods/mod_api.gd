@@ -358,6 +358,38 @@ func journey(planet_ids: Array) -> void:
 
 
 ## A kind of weather (WeatherDef). Belongs in a both-side mod; which one comes is worked out from the level's seed.
+## A kind of damage beside "physical", "magical" and "pure" (DamageTypeDef): "id", "color", "defence" ("armor", "magic"
+## or "none"), "resist_stat", "evadable", "barrier". Its name is DAMAGE_TYPE_<ID>.
+func damage_type(d: Dictionary) -> DamageTypeDef:
+	var def := DamageTypeDef.new(d, mod.id)
+	_check_fields("damage type", def, d)
+	if def.id in ["physical", "magical", "pure"]:
+		Mods.report("%s: damage type %s is the game's own" % [mod.id, def.id])
+		return def
+	Content.register_damage_type(def)
+	return def
+
+
+## A currency beside gold (CurrencyDef): "id", "color", "start", "keep", "always". Its name is CURRENCY_<ID>.
+func currency(d: Dictionary) -> CurrencyDef:
+	var def := CurrencyDef.new(d, mod.id)
+	_check_fields("currency", def, d)
+	Content.register_currency(def)
+	return def
+
+
+## A page of the mod's own, shown over the game or the menu and closed by Esc, B or its button (ModScreen.open(id,
+## data)): "id", "title_key", "build": func(box: VBoxContainer, data: Dictionary, screen: ModScreen), "width".
+func screen(d: Dictionary) -> void:
+	var id := str(d.get("id", ""))
+	var build: Variant = d.get("build")
+	if id == "" or not (build is Callable and (build as Callable).is_valid()):
+		Mods.report("%s: screen %s: \"id\" and \"build\" are needed" % [mod.id, id])
+		return
+	Content.screens[id] = {"title_key": str(d.get("title_key", "SCREEN_" + id.to_upper())), "build": build,
+		"width": float(d.get("width", Modal.WIDTH)), "mod_id": mod.id}
+
+
 func weather(d: Dictionary) -> WeatherDef:
 	var def := WeatherDef.new(d, mod.id)
 	_check_fields("weather", def, d)

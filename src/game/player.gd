@@ -205,7 +205,8 @@ func setup(p_world: World, p_peer_id: int, p_name: String, p_local: bool, with_v
 
 func recompute_stats() -> void:
 	var old_max := float(stats.get("max_health", 0.0))
-	stats = StatBlock.compute({}, items)
+	var hero: CharacterDef = Content.characters.get(character)
+	stats = StatBlock.compute(StatBlock.with_own({}, hero.stats) if hero else {}, items)
 	stats["max_health"] = float(stats["max_health"]) * Dials.of("player_health")
 	stats.merge(stat_overrides, true)
 	if old_max > 0.0:

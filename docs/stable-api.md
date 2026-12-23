@@ -61,6 +61,9 @@ another enemy after the first one's death: compare `gen` before using one you ke
 | `func finish_run(won: bool) -> void` | Server: ends the run |
 | `func change_level(wanted: Dictionary = {}) -> void` | Server: goes on to another level |
 | `func revive_player(target: Dictionary, by: Dictionary = {"kind": "none"}, health_fraction := -1.0, in_place := false) -> bool` | Server: brings a dead player back |
+| `var currencies: Currencies` | Currencies |
+| `var objectives: Objectives` | Objectives |
+| `func pass_item(from: Player, to: Player, item_id: String, count: int = 1) -> bool` | Server: hands items from one player to another; not a find |
 | `func give_item(p: Player, item_id: String, count: int = 1) -> void` | Server: gives a player an item |
 | `func take_item(p: Player, item_id: String, count: int = 1) -> bool` | Server: takes copies of an item away from a player; false if they do not have so many |
 | `func set_character(p: Player, character_id: String) -> void` | Server: makes a player another character, with its starting items only |
@@ -237,6 +240,7 @@ Client: visual effects by id, see `api.vfx`.
 | `func part(part_name: String) -> HudPart` | A named part (HudPart), to hide, move, restyle or replace |
 | `func part_names() -> PackedStringArray` | All the names |
 | `func toast(text: String, color: Color = UiStyle.bone) -> void` | Shows a message at the top |
+| `func add(part_name: String, control: Control, after: String = "") -> HudPart` | Adds a Control of a mod's own as a part, beside another or over the screen |
 
 ### HudPart
 
@@ -285,6 +289,9 @@ Client: visual effects by id, see `api.vfx`.
 | `func complete(object: Dictionary, p: Player = null) -> void` | Server: hands out the reward of a deferred deal |
 | `func refresh(object: Dictionary) -> void` | Server: sends an object's `state` to the clients |
 | `func tell(peer: int, object: Dictionary, key: String, values: Array = []) -> void` | Server: a short line on one player's screen, or everyone's |
+| `func remove(id: int) -> void` | Server: takes one off the map |
+| `func price_of(p: Player, object: Dictionary) -> Dictionary` | `{currency, price}` for a player ("object.price") |
+| `func roll_item(tier: String, weights: Dictionary, without: Array = []) -> String` | Server: draws an item as a chest would |
 
 ### Pickups
 
@@ -295,6 +302,51 @@ Client: visual effects by id, see `api.vfx`.
 | `var list: Dictionary` | Id -> {id, item, pos} |
 | `func nearest(pos: Vector3, max_dist: float = MapObjects.RANGE) -> Dictionary` |  |
 | `func launch(item_id: String, from: Vector3, opener: Player) -> void` | Server: throws an item out of something for `opener` |
+| `static func can_drop(character_id: String, item_id: String) -> bool` | Whether an item may be dropped or handed over |
+
+### Currencies
+
+`world.currencies`.
+
+| Member | |
+| --- | --- |
+| `func of(p: Player, id: String) -> float` | What a player has |
+| `func add(p: Player, id: String, amount: float, reason: String = "") -> float` | Server: pays a player ("currency.gain") |
+| `func spend(p: Player, id: String, amount: float) -> bool` | Server: takes it; false if they have less |
+
+### Objectives
+
+`world.objectives`.
+
+| Member | |
+| --- | --- |
+| `var list: Dictionary` | Id -> the objective's fields |
+| `func set_objective(id: String, fields: Dictionary) -> void` | Server: adds or changes one |
+| `func remove(id: String) -> void` | Server |
+| `func sorted() -> Array[String]` | Ids in their order |
+| `func text_of(id: String) -> String` | One as words |
+
+### ModScreen
+
+`ModScreen.open(id)` and the `screen` of its `build`.
+
+| Member | |
+| --- | --- |
+| `static func open(p_id: String, p_data: Dictionary = {}) -> ModScreen` | Shows a page registered with `api.screen` |
+| `static func find(p_id: String) -> ModScreen` | The open one, or null |
+| `static func close_screen(p_id: String = "") -> void` | Closes one, or all |
+| `func close() -> void` |  |
+| `func refresh(p_data: Dictionary) -> void` | Builds its body again with new data |
+| `var data: Dictionary` |  |
+
+### Abilities
+
+Static.
+
+| Member | |
+| --- | --- |
+| `static func held(frame: Array, id: String) -> bool` | Whether an ability's key is down in an input frame |
+| `static func index_of(id: String) -> int` |  |
 
 ### ProjectileWorld
 

@@ -28,6 +28,9 @@ var common_pieces := true
 ## Where it stands in the story's journey (Journey.route): after planets with a lower number, the first planet being 0;
 ## negative: the story does not come here.
 var journey_order := 100
+## The bosses (EnemyDef ids) its boss point may bring: null for every one that does not name other planets
+## (EnemyDef.boss "planets"), [] for no boss point at all.
+var bosses: Variant = null
 ## func(run_seed: int, pieces: Array[LevelPieceDef], rules: Dictionary) -> LevelGenerator.Layout, instead of
 ## LevelGenerator.generate. The server and every client call it: the same arguments must give the same layout.
 var generator := Callable()
@@ -60,6 +63,7 @@ func _init(d: Dictionary = {}, p_mod_id: String = "") -> void:
 	vista = str(d.get("vista", ""))
 	common_pieces = bool(d.get("common_pieces", true))
 	journey_order = int(d.get("journey_order", journey_order))
+	bosses = d.get("bosses")
 	generator = d.get("generator", Callable())
 	shape = d.get("shape", Callable())
 	tide = d.get("tide", {})

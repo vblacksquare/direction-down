@@ -18,6 +18,11 @@ var high_share := 0.35
 ## Price and currency at difficulty 1; both grow with difficulty along one curve (MapObjects.price).
 ## The currency is shared between the living players.
 var cost := 0.0
+## The currency `cost` is in (CurrencyDef id); "": gold.
+var currency := ""
+## Where it is placed by itself: PlanetDef ids ("" the first planet) and GameModeDef ids; [] for every one.
+var planets: Array = []
+var modes: Array = []
 var gold := 0.0
 ## Rarity weights of the item it gives ({} = no item), and the tier "chest.roll" handlers are told.
 var rarities: Dictionary = {}
@@ -99,6 +104,9 @@ func _init(d: Dictionary = {}, p_mod_id: String = "") -> void:
 	placement = d.get("placement", "ground")
 	high_share = float(d.get("high_share", 0.35))
 	cost = float(d.get("cost", 0.0))
+	currency = str(d.get("currency", ""))
+	planets = d.get("planets", [])
+	modes = d.get("modes", [])
 	gold = float(d.get("gold", 0.0))
 	rarities = d.get("rarities", {})
 	roll_tier = str(d.get("roll_tier", id))

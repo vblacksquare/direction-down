@@ -126,6 +126,11 @@ static func recharge(state: Dictionary, delta: float, attack_speed: float = 1.0)
 			s[1] = def.cooldown if s[0] < s[2] else 0.0
 
 
+## Whether the key of ability `id` is down in this input frame: for mods, in "move.velocity" and the like.
+static func held(frame: Array, id: String) -> bool:
+	return (frame[NetConst.F_ABILITIES] as Array).has(index_of(id))
+
+
 ## Handles the activations of one input frame for `p` and returns the used ability ids.
 ## Only the predicted part runs here; the caller runs AbilityDef.use on the server.
 static func activate(p: Player, frame: Array) -> Array[String]:
@@ -179,6 +184,9 @@ static func _tend_weapons(p: Player, frame: Array, quiet: bool, used: Array[Stri
 	for id: String in p.ability_state:
 		var def: AbilityDef = Content.abilities[id]
 		var w := def.weapon
+		if def.tick.is_valid():
+			def.tick.call(p.motor, frame, wanted.has(index_of(id)) and not quiet,
+				NetConst.PHYS_DT * MatchClock.speed() * p.time_rate(), p)
 		if w == null:
 			continue
 		var s: Array = p.ability_state[id]

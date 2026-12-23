@@ -99,6 +99,12 @@ func aim_of(slot: int) -> Vector3:
 ## The attacks the enemy's items give it.
 func attacks_of(slot: int) -> Array[String]:
 	var out: Array[String] = []
+	var fight := world.boss_fight
+	if fight and fight.attacks != null and fight.is_boss(slot):
+		for id: Variant in fight.attacks as Array:
+			if Content.enemy_attacks.has(str(id)):
+				out.append(str(id))
+		return out
 	for item_id: String in world.enemies.items[slot]:
 		var item: ItemDef = Content.items.get(item_id)
 		if item == null:

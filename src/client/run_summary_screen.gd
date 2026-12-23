@@ -110,7 +110,9 @@ func _ready() -> void:
 
 ## `local_name` marks this player's own card.
 func show_summary(summary: Dictionary, local_name: String = "") -> void:
-	_title.text = tr("RUN_WON" if summary.won else "RUN_LOST").to_upper()
+	# A mode or a mod may say it otherwise ("run.summary").
+	var title := str(summary.get("title", ""))
+	_title.text = tr(title if title != "" else ("RUN_WON" if summary.won else "RUN_LOST")).to_upper()
 	_title.add_theme_color_override("font_color", UiStyle.spirit if summary.won else UiStyle.blood)
 	var t := int(summary.time)
 	var facts: PackedStringArray = [tr("RUN_TIME") % ("%02d:%02d" % [t / 60, t % 60]),
@@ -121,6 +123,10 @@ func show_summary(summary: Dictionary, local_name: String = "") -> void:
 	var options := RunOptions.text_of(summary.get("options", {}))
 	if options != "":
 		facts.append(options)
+	for fact: Variant in summary.get("facts", []):
+		var said := _line(fact)  # a key, or [key, value, ...]
+		facts.append(said.text)
+		said.free()
 	_facts.text = " · ".join(facts).to_upper()
 	Modal.clear(cards)
 	for entry: Dictionary in summary.players:
@@ -254,6 +260,14 @@ func _card(entry: Dictionary, own: bool) -> Control:
 			box.add_child(_icons(killer[1], 0))
 		if elite:
 			box.add_child(_line(_item_names(killer[1])))
+
+	var money: Dictionary = entry.get("currencies", {})
+	for id: String in money:
+		var currency: CurrencyDef = Content.currencies.get(id)
+		if currency:
+			var label := _line(["RUN_CURRENCY", tr(currency.name_key), int(money[id])])
+			label.add_theme_color_override("font_color", currency.color)
+			box.add_child(label)
 
 	for line: Variant in entry.lines:
 		box.add_child(_line(line))

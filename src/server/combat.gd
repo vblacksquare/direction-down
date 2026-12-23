@@ -15,7 +15,8 @@ class_name Combat
 
 static func deal(world: World, attacker: Dictionary, target: Dictionary, amount: float, dtype: String,
 		proc: float = 1.0, tags: Dictionary = {}) -> Dictionary:
-	if not world.ref_alive(target) or world.ref_invulnerable(target):
+	if not world.ref_alive(target) or world.ref_invulnerable(target) \
+			or (world.boss_fight and world.boss_fight.shielded(target)):
 		return {}
 	var a_stats: Dictionary = world.ref_stats(attacker)
 	var t_stats: Dictionary = world.ref_stats(target)
@@ -41,23 +42,31 @@ static func deal(world: World, attacker: Dictionary, target: Dictionary, amount:
 	if ctx.cancel:
 		return ctx
 
-	if ctx.type == "physical" and proc > 0.0 and world.rng.randf() * 100.0 < float(t_stats.get("evasion", 0.0)):
+	var own: DamageTypeDef = Content.damage_types.get(ctx.type)
+	if (ctx.type == "physical" or own and own.evadable) and proc > 0.0 \
+			and world.rng.randf() * 100.0 < float(t_stats.get("evasion", 0.0)):
 		ctx.evaded = true
 		world.push_event(["evade", world.ref_pos(target)])
 		return ctx
 
-	match ctx.type:
-		"physical":
+	match own.defence if own else str(ctx.type):
+		"armor", "physical":
 			ctx.amount *= 1.0 - StatBlock.armor_reduction(float(t_stats.get("armor", 0.0)) + world.ref_effect_armor(target)) \
 				- world.ref_effect_resist(target) / 100.0
-		"magical":
+		"magic", "magical":
 			ctx.amount *= 1.0 - float(t_stats.get("magic_resist", 0.0)) / 100.0
 		_:
 			pass  # "pure" ignores defences
+	if own and own.resist_stat != "":
+		ctx.amount *= 1.0 - minf(float(t_stats.get(own.resist_stat, 0.0)), 100.0) / 100.0
 	ctx.amount = maxf(ctx.amount, 0.0)
 	# Barriers take their share first; `amount` stays the whole hit, `absorbed` is the barriers' part.
 	ctx.absorbed = Barriers.absorb(world, target, ctx.type, ctx.amount)
-	ctx.killed = world.ref_apply_damage(target, ctx.amount - ctx.absorbed)
+	# A boss does not go past a phase that waits to be seen (EnemyDef.boss "gate").
+	var hurt: float = ctx.amount - ctx.absorbed
+	if world.boss_fight:
+		hurt = minf(hurt, world.boss_fight.room(target))
+	ctx.killed = world.ref_apply_damage(target, hurt)
 
 	var attacker_peer: int = attacker.id if attacker.kind == "player" else 0
 	# Damage over time ticks on many bodies at once: only a few of its numbers are sent.
@@ -65,7 +74,8 @@ static func deal(world: World, attacker: Dictionary, target: Dictionary, amount:
 	# "quiet": no damage number for this one (items in a horde show only a few).
 	if not ctx.tags.get("quiet", false) and (not dot or world.take_dot_number()):
 		world.push_event(["dmg", world.ref_pos(target), ctx.amount, ctx.crits, attacker_peer,
-			target.id if target.kind == "enemy" else -1, "dot" if dot else ctx.type,
+			# A mod's type keeps its colour over time as well.
+			target.id if target.kind == "enemy" else -1, "dot" if dot and not Content.damage_types.has(ctx.type) else ctx.type,
 			target.id if target.kind == "player" else 0])
 
 	var lifesteal := float(a_stats.get("lifesteal" if proc > 0.0 else "spell_lifesteal", 0.0))

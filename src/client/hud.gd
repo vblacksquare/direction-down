@@ -90,6 +90,9 @@ var run_screen: RunSummaryScreen
 var menu_open := false
 ## The console is open: the keys and the mouse are its.
 var console_open := false
+## CurrencyDef id -> its number beside the gold.
+var _currency_labels: Dictionary = {}
+var _objectives: ObjectivesView
 ## Parts that dim in combat.
 var _calm: Array[Control] = []
 var _combat_left := 0.0
@@ -128,7 +131,17 @@ func _ready() -> void:
 	_pin(gold, Control.PRESET_TOP_LEFT, Vector2(0, 16))
 	root.add_child(gold)
 	_gold_label = HudStyle.caption(30)
-	gold.add_child(_gold_label)
+	var money := HBoxContainer.new()
+	money.add_theme_constant_override("separation", 16)
+	money.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	gold.add_child(money)
+	money.add_child(_gold_label)
+	for id: String in Content.currencies:
+		var label := HudStyle.caption(24)
+		label.name = id.to_pascal_case()
+		label.modulate = (Content.currencies[id] as CurrencyDef).color
+		money.add_child(label)
+		_currency_labels[id] = label
 	# Four to a row: a longer one would run under the boss's health.
 	_items_box = HFlowContainer.new()
 	_items_box.custom_minimum_size = Vector2(4 * HudWidgets.ItemIcon.SIDE + 3 * 5, 0)
@@ -289,6 +302,12 @@ func _ready() -> void:
 	_elite_tag = EliteTag.new()
 	root.add_child(_elite_tag)
 
+	_objectives = ObjectivesView.new()
+	root.add_child(_objectives)
+	_objectives.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_pin(_objectives.rows, Control.PRESET_CENTER_RIGHT, Vector2(-28, 0), Control.GROW_DIRECTION_BEGIN, Control.GROW_DIRECTION_BOTH)
+	root.add_child(_objectives.rows)
+
 	_hint = InkPanel.make(Vector4(26, 2, 26, 4), Vector2(10, 10), 5)
 	_pin(_hint, Control.PRESET_CENTER, Vector2(0, 44), Control.GROW_DIRECTION_BOTH)
 	root.add_child(_hint)
@@ -363,6 +382,8 @@ func _ready() -> void:
 	_part("hint", _hint)
 	_part("center", _center_band)
 	_part("spectator", spectator_panel)
+	_part("objectives", _objectives.rows)
+	_part("objective_marks", _objectives)
 
 
 ## `block`: the part it sits in, "" for none; `outer`: the same as a control that is no part.
@@ -371,6 +392,8 @@ func _part(part_name: String, control: Control, block: String = "", outer: Contr
 	if block != "":
 		outer = (_parts[block] as HudPart).control
 	_parts[part_name] = HudPart.new(control, _root, _stash, _sheet, outer)
+	if block != "":
+		(_parts[block] as HudPart).nested.append(_parts[part_name])
 
 
 ## Whether the character sheet is open (a newcomer's hint about it is done with then).
@@ -384,6 +407,29 @@ func part(part_name: String) -> HudPart:
 	if not _parts.has(part_name):
 		Mods.report("hud: no part \"%s\"%s" % [part_name, ModCheck.hint(part_name, _parts.keys())])
 	return _parts.get(part_name)
+
+
+## Adds a control of a mod's as a part of the HUD: after the part `after`, in the same box, or else over the screen,
+## where HudPart.place puts it. Its part is found by `part_name` like the game's.
+func add(part_name: String, control: Control, after: String = "") -> HudPart:
+	if _parts.has(part_name):
+		Mods.report("hud: there is a part \"%s\" already" % part_name)
+		return _parts[part_name]
+	if after != "" and not _parts.has(after):
+		part(after)  # says so
+	var next: HudPart = _parts.get(after)
+	if control.get_parent():
+		control.get_parent().remove_child(control)
+	if next:
+		var beside: Control = next.holder()
+		beside.get_parent().add_child(control)
+		beside.get_parent().move_child(control, beside.get_index() + 1)
+	else:
+		_root.add_child(control)
+		_root.move_child(control, _sheet.get_index())
+	control.name = part_name.to_pascal_case()
+	_parts[part_name] = HudPart.new(control, _root, _stash, _sheet)
+	return _parts[part_name]
 
 
 func part_names() -> PackedStringArray:
@@ -405,11 +451,14 @@ func _update(delta: float) -> void:
 	var stands := world.paused and not world.loading_level
 	_difficulty_label.text = (tr("HUD_PAUSED") if stands else tr("HUD_DIFFICULTY") % world.difficulty).to_upper()
 	_difficulty_bar.set_difficulty(world.difficulty)
+	_objectives.world = world
+	_objectives.update()
 	_journey_label.update(world)
 	_options_label.update(world)
 	for o: Dictionary in world.objects.list.values():
 		if o.has("node"):
-			MapObjectView.update_cost(o.node, world.objects.cost_of(o))
+			var asked := world.objects.price_of(world.local_player, o)
+			MapObjectView.update_cost(o.node, asked.price, Content.currencies.get(asked.currency))
 	_update_team()
 	enemy_bars.update(world, delta)
 	_elite_tag.update(world, enemy_bars)
@@ -429,6 +478,12 @@ func _update(delta: float) -> void:
 	_mana_bar.set_values(p.mana, p.stats["max_mana"])
 	_mana_label.text = str(floori(p.mana))
 	_gold_label.text = tr("HUD_GOLD") % int(p.gold)
+	for id: String in _currency_labels:
+		var def: CurrencyDef = Content.currencies[id]
+		var amount := int(world.currencies.of(p, id))
+		var label: Label = _currency_labels[id]
+		label.visible = amount > 0 or def.always
+		label.text = "%s %d" % [tr(def.name_key), amount]
 	_update_abilities(p, delta)
 	_effects.update(p.effects)
 	_update_combat(p, barrier, delta)
@@ -463,6 +518,35 @@ func _update(delta: float) -> void:
 		_center.text = ""
 	_center.text = _center.text.to_upper()
 	_center_band.visible = _center.text != ""
+	if Hooks.has_handlers("hud.update"):
+		_emit_update(p)
+
+
+## Everything the HUD shows of the player as plain data, for a mod that draws its own.
+func _emit_update(p: Player) -> void:
+	var abilities: Array = []
+	var table := p.ability_state.keys()
+	table.sort_custom(func(a: String, b: String) -> bool: return Abilities.index_of(a) < Abilities.index_of(b))
+	for id: String in table:
+		var def: AbilityDef = Content.abilities[id]
+		var s: Array = p.ability_state[id]
+		abilities.append({"id": id, "name": tr(def.name_key), "key": AbilityBinds.tag_text(id), "charges": int(s[0]),
+			"max_charges": int(s[2]), "recharge": float(s[1]), "cooldown": def.cooldown, "mana_cost": def.mana_cost})
+	var effects: Array = []
+	for e: int in p.effects:
+		effects.append({"id": Effects.defs()[e].id, "time": float(p.effects[e][0]), "stacks": int(p.effects[e][1])})
+	var boss := {}
+	if world.boss_view and world.boss_view.state.stage == "fight":
+		var state := world.boss_view.state
+		boss = {"def_id": state.def_id, "hp": state.hp, "max_hp": state.max_hp, "phase": state.phase, "phases": state.phases}
+	var money := {}
+	for id: String in Content.currencies:
+		money[id] = world.currencies.of(p, id)
+	Hooks.emit("hud.update", {"world": world, "player": p, "vitals": {"hp": p.hp, "max_hp": p.stats["max_health"],
+		"barrier": p.barrier[0] + p.barrier[1] + p.barrier[2], "mana": p.mana, "max_mana": p.stats["max_mana"],
+		"gold": p.gold, "currencies": money, "alive": p.alive}, "abilities": abilities, "items": p.items,
+		"effects": effects, "boss": boss, "hint": _hint_label.text if _hint.visible else "", "center": _center.text,
+		"run_time": world.run_time, "difficulty": world.difficulty})
 
 
 func _update_sheet(p: Player) -> void:
@@ -503,7 +587,11 @@ func _update_sheet(p: Player) -> void:
 	var spot := []
 	if sheet:
 		_sheet.update(p)
-		_sheet.set_run(_gold_label.text, _timer_label.text, _difficulty_label.text)
+		var owned := _gold_label.text
+		for id: String in _currency_labels:
+			if (_currency_labels[id] as Label).visible:
+				owned += "  ·  " + (_currency_labels[id] as Label).text
+		_sheet.set_run(owned, _timer_label.text, _difficulty_label.text)
 		_sheet.hover(at)
 	if pointing:
 		spot = _pointed(at)

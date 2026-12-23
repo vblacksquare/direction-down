@@ -17,6 +17,17 @@ static func run(subscriptions: Array) -> Array[String]:
 	for s: Array in subscriptions:
 		if not Hooks.declared.has(s[1]):
 			out.append("%s: api.on(\"%s\"): no such hook%s" % [s[0], s[1], hint(s[1], Hooks.declared.keys())])
+	var types: Array = DAMAGE_TYPES + Content.damage_types.keys()
+	for group: Array in [["projectile", Content.projectiles], ["enemy attack", Content.enemy_attacks]]:
+		for def in (group[1] as Dictionary).values():
+			if def.damage_type not in types:
+				out.append(_unknown(def.mod_id, "%s %s" % [group[0], def.id], "damage type", def.damage_type, types))
+	for def: DamageTypeDef in Content.damage_types.values():
+		var what := "damage type " + def.id
+		if def.defence not in ["armor", "magic", "none"]:
+			out.append(_unknown(def.mod_id, what, "defence", def.defence, ["armor", "magic", "none"]))
+		if def.resist_stat != "" and not Content.stats.has(def.resist_stat):
+			out.append(_unknown(def.mod_id, what, "stat", def.resist_stat, Content.stats.keys()))
 	for def: ItemDef in Content.items.values():
 		var what := "item " + def.id
 		if not Content.rarities.has(def.rarity):
@@ -33,6 +44,18 @@ static func run(subscriptions: Array) -> Array[String]:
 		for trigger: Variant in def.triggers:
 			if str(trigger) not in ItemDef.TRIGGERS:
 				out.append(_unknown(def.mod_id, what, "trigger", str(trigger), ItemDef.TRIGGERS))
+	for group: Array in [["enemy", Content.enemies], ["character", Content.characters]]:
+		for def in (group[1] as Dictionary).values():
+			for stat: String in def.stats:
+				if not Content.stats.has(stat):
+					out.append(_unknown(def.mod_id, "%s %s" % [group[0], def.id], "stat", stat, Content.stats.keys()))
+	for def: MapObjectDef in Content.map_objects.values():
+		if def.currency != "" and not Content.currencies.has(def.currency):
+			out.append(_unknown(def.mod_id, "map object " + def.id, "currency", def.currency, Content.currencies.keys()))
+	for def: PlanetDef in Content.planets.values():
+		for boss: Variant in (def.bosses if def.bosses != null else []):
+			if not Content.enemies.has(str(boss)):
+				out.append(_unknown(def.mod_id, "planet " + def.id, "boss", str(boss), Content.enemies.keys()))
 	for def: CharacterDef in Content.characters.values():
 		for item_id: String in def.items:
 			if not Content.items.has(item_id):
@@ -51,16 +74,16 @@ static func run(subscriptions: Array) -> Array[String]:
 		if def.placement is String and def.placement not in ["ground", "high", "mixed"]:
 			out.append(_unknown(def.mod_id, what, "placement", def.placement, ["ground", "high", "mixed"]))
 	for def: EffectDef in Content.effects.values():
-		if def.damage_type not in DAMAGE_TYPES:
-			out.append(_unknown(def.mod_id, "effect " + def.id, "damage type", def.damage_type, DAMAGE_TYPES))
+		if def.damage_type not in types:
+			out.append(_unknown(def.mod_id, "effect " + def.id, "damage type", def.damage_type, types))
 	for def: AbilityDef in Content.abilities.values():
 		if def.weapon == null:
 			continue
 		var what := "weapon of " + def.id
 		if def.weapon.kind in ["throwing", "bow"] and not Content.projectiles.has(def.weapon.projectile):
 			out.append(_unknown(def.mod_id, what, "projectile", def.weapon.projectile, Content.projectiles.keys()))
-		if def.weapon.damage_type not in DAMAGE_TYPES:
-			out.append(_unknown(def.mod_id, what, "damage type", def.weapon.damage_type, DAMAGE_TYPES))
+		if def.weapon.damage_type not in types:
+			out.append(_unknown(def.mod_id, what, "damage type", def.weapon.damage_type, types))
 		if def.weapon.charged_sound != "" and not Content.sounds.has(def.weapon.charged_sound):
 			out.append(_unknown(def.mod_id, what, "sound", def.weapon.charged_sound, Content.sounds.keys()))
 		if def.weapon.loop_sound != "" and not Content.sounds.has(def.weapon.loop_sound):
@@ -105,7 +128,7 @@ static func run(subscriptions: Array) -> Array[String]:
 		out.append_array(_looks(def.mod_id, what, def.vfx))
 	# The names the game shows; descriptions may be left out.
 	for group: Array in [["pack", Content.packs], ["item", Content.items], ["ability", Content.abilities],
-			["effect", Content.effects],
+			["effect", Content.effects], ["damage type", Content.damage_types], ["currency", Content.currencies],
 			["character", Content.characters], ["map object", Content.map_objects], ["elite", Content.elites]]:
 		for def in (group[1] as Dictionary).values():
 			if String(TranslationServer.translate(def.name_key)) == def.name_key:

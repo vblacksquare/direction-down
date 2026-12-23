@@ -23,6 +23,9 @@ var slot := -1
 var gen := 0
 ## 1 = the first phase.
 var phase := 0
+## The enemy attacks of the current phase ("attacks"), null for what its items give.
+var attacks: Variant = null
+var _immune := 0.0
 var test := false
 var test_health := 1.0
 ## The players' place by the point is ours to keep up (--test-boss without --test-spawn).
@@ -55,18 +58,49 @@ func level_changed() -> void:
 		Net.args["test-spawn"] = "%f,%f" % [p.x + TEST_DISTANCE, p.z]
 
 
-## The bosses a mod set offers; "boss.activate" may still change which one comes.
+## The bosses that may come on the planet of this level (PlanetDef.bosses, EnemyDef.boss "planets"); "boss.activate"
+## may still change which one comes.
 static func bosses() -> Array[String]:
 	var out: Array[String] = []
+	var planet := PlanetDef.current
 	for def: EnemyDef in Content.enemies.values():
-		if not def.boss.is_empty():
-			out.append(def.id)
+		if def.boss.is_empty():
+			continue
+		if planet and planet.bosses != null:
+			if def.id in (planet.bosses as Array):
+				out.append(def.id)
+		else:
+			var only: Array = def.boss.get("planets", [])
+			if only.is_empty() or (planet.id if planet else "") in only:
+				out.append(def.id)
 	return out
+
+
+## Whether this level has a boss point at all: the mode has one and somebody may come to it.
+static func has_point() -> bool:
+	return GameModeDef.now().boss and not bosses().is_empty()
+
+
+## Whether `body` is the boss between two phases (a phase's "immune"), which nothing hurts.
+func shielded(body: Dictionary) -> bool:
+	return _immune > 0.0 and body.kind == "enemy" and is_boss(body.id)
+
+
+## How much health `body` may still lose: a boss stops at the edge of a phase with "gate".
+func room(body: Dictionary) -> float:
+	if body.kind != "enemy" or not is_boss(body.id):
+		return INF
+	var phases: Array = _data().get("phases", [])
+	if phase >= phases.size() or not bool((phases[phase] as Dictionary).get("gate", false)):
+		return INF
+	var e := world.enemies
+	# A hair past the edge, so that the phase does begin.
+	return maxf(e.hp[slot] - e.max_hp[slot] * float(phases[phase].get("below", 1.0)) * 0.9999, 0.0)
 
 
 ## A player pressed "interact": activates the point if they stand by it.
 func try_activate(p: Player) -> bool:
-	if stage != "idle" or world.run_over or not p.alive or not GameModeDef.now().boss:
+	if stage != "idle" or world.run_over or not p.alive or not has_point():
 		return false
 	var at := point()
 	if Vector2(p.position.x - at.x, p.position.z - at.z).length() > Dials.of("boss_activate_range") \
@@ -115,6 +149,11 @@ func step(dt: float) -> void:
 		reset()
 		return
 	var phases: Array = _data().get("phases", [])
+	if _immune > 0.0:
+		_immune -= dt
+		if _immune <= 0.0:
+			Hooks.emit("boss.phase_started", {"world": world, "enemy": slot, "def_id": def_id, "phase": phase})
+			_send(world.ready_peers.keys())
 	while phase < phases.size() and e.hp[slot] <= e.max_hp[slot] * float(phases[phase].get("below", 1.0)):
 		_enter_phase()
 	_health_wait -= dt
@@ -150,6 +189,8 @@ func defeated(p_slot: int) -> void:
 
 ## For a new run.
 func reset() -> void:
+	_immune = 0.0
+	attacks = null
 	stage = "idle"
 	def_id = ""
 	slot = -1
@@ -218,8 +259,13 @@ func _enter_phase() -> void:
 	var data: Dictionary = (_data().phases as Array)[phase]
 	phase += 1
 	var ctx := {"world": world, "enemy": slot, "def_id": def_id, "phase": phase,
-		"items": (data.get("items", {}) as Dictionary).duplicate()}
+		"items": (data.get("items", {}) as Dictionary).duplicate(), "immune": float(data.get("immune", 0.0)),
+		"attacks": data.get("attacks")}
 	Hooks.emit("boss.phase", ctx)
+	if ctx.attacks != null:
+		attacks = (ctx.attacks as Array).duplicate()
+	_immune = float(ctx.immune)
 	world.enemies.add_items(slot, ctx.items)
+	world.enemy_attacks.watch(slot)
 	print("[server] boss phase %d at %.0fs" % [phase, world.run_time])
 	_send(world.ready_peers.keys())

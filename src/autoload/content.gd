@@ -34,6 +34,9 @@ var modifiers: Dictionary = {}     # id -> ModifierDef
 var commands: Dictionary = {}  # id -> CommandDef, the mods' console commands
 var hints: Dictionary = {}     # id -> HintDef, hints for a newcomer (FirstHints)
 var actions: Dictionary = {}   # id -> ActionDef, keys of mods
+var damage_types: Dictionary = {}  # id -> DamageTypeDef, the mods' beside physical, magical and pure
+var currencies: Dictionary = {}  # id -> CurrencyDef, the mods' beside gold
+var screens: Dictionary = {}     # id -> {"title_key", "build", "width", "mod_id"}, pages of mods (ModScreen)
 ## Ids of the actions that travel in the input frame, sorted (ActionDef.bit).
 var shared_actions: Array[String] = []
 var movement: Dictionary = {}  # PlayerMotor.TUNING key -> value
@@ -202,6 +205,16 @@ func register_planet(def: PlanetDef) -> void:
 	planets[def.id] = def
 
 
+func register_damage_type(def: DamageTypeDef) -> void:
+	_note_replaced("damage type", damage_types.get(def.id), def)
+	damage_types[def.id] = def
+
+
+func register_currency(def: CurrencyDef) -> void:
+	_note_replaced("currency", currencies.get(def.id), def)
+	currencies[def.id] = def
+
+
 func register_weather(def: WeatherDef) -> void:
 	_note_replaced("weather", weathers.get(def.id), def)
 	weathers[def.id] = def
@@ -356,6 +369,9 @@ func rarity_color(rarity: String) -> Color:
 
 
 func clear() -> void:
+	damage_types.clear()
+	currencies.clear()
+	screens.clear()
 	stats.clear()
 	rarities.clear()
 	packs.clear()
