@@ -24,6 +24,7 @@ static func declare_all() -> void:
 	Hooks.declare("client.run_started", "`world, joined` (true: this client just entered the match, maybe in the middle of a run; false: the next run of the same match): drop what you kept of the last run", "client")
 	Hooks.declare("client.tick", "`world, delta`: every frame of a match, also while it is paused (`world.paused`; `delta` is 0 then)", "client")
 	Hooks.declare("ambience.update", "`world, places` (name -> 0..1, see AmbienceDef.PLACES), `toll` (0..1, how much of the planet is spent), `fight` (0..1), `volume` (AmbienceDef id -> a factor, empty: fill it in), `planet, own, weather, difficulty`, all mutable: a few times a second, before the sound of the place is mixed", "client")
+	Hooks.declare("ambient_life.update", "`world, places, toll` (as in ambience.update), `share` (LifeDef id -> a factor of its number, empty: fill it in), `planet, own, weather, difficulty`, all mutable: a few times a second, before the life round the player is counted out", "client")
 	Hooks.declare("ambience.call", "`world, id` (AmbienceDef), `sound, position` (both mutable), `cancel`: a call is about to be heard from far away", "client")
 	Hooks.declare("music.update", "`world` (null in the menu), `track, intensity` (0..1): both may be changed; every frame", "client")
 	Hooks.declare("profile.recorded", "`profile` (a copy), `run` (the record just credited): the local profile changed at a run's end or on leaving one", "client")

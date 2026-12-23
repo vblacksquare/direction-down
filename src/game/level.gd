@@ -300,6 +300,11 @@ func update_local(p: Vector3, delta: float, time: float = 0.0) -> void:
 		_scatter.follow(p)
 
 
+## Client: where up to `limit` bushes and flowers stand within `reach` of `p`.
+func plants_near(p: Vector3, reach: float, limit: int) -> PackedVector3Array:
+	return _scatter.plants_near(p, reach, limit) if _scatter else PackedVector3Array()
+
+
 ## Client: how hard it rains, 0 to 1.
 func rain() -> float:
 	return _weather_view.rain if _weather_view else 0.0

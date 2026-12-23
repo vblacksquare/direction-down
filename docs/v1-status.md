@@ -126,6 +126,8 @@ are unverified for everything here.
 
 The sound of the place (layers by surroundings, rare far calls, a volume of its own): `src/client/soundscape.gd`,
 `t/soundscape`. Every registered sound is played by something (`t/sounds`).
+Harmless life and small motion round the player (creatures that flee, motes, far flocks, drifting flakes, plants
+that part round bodies; client only, off in the low preset): `src/client/ambient_life.gd`, `t/ambient_life`.
 
 ## 13. Interface
 

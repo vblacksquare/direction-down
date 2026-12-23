@@ -92,6 +92,8 @@ var enemies_frozen := false
 var run_over := false
 ## Client: the sound of the place (null on the server and for bots).
 var soundscape: Soundscape
+## Client: the harmless life round the player (null on the server and for bots).
+var ambient_life: AmbientLife
 ## Server: what players did this run, and who wants the next one.
 var stats: RunStats
 var restart_vote := RestartVote.new()
@@ -315,6 +317,8 @@ func setup_client(info: Dictionary, p_bot: bool) -> void:
 	if not is_bot:
 		soundscape = Soundscape.new(self)
 		add_child(soundscape)
+		ambient_life = AmbientLife.new(self)
+		add_child(ambient_life)
 		Music.follow(self)
 		hud = Hud.new()
 		add_child(hud)

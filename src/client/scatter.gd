@@ -165,6 +165,30 @@ func visible_count(p: Vector3) -> int:
 	return total
 
 
+## Where up to `limit` of the bushes and flowers built within `reach` of `p` stand, for what lives among them.
+func plants_near(p: Vector3, reach: float, limit: int) -> PackedVector3Array:
+	var found := PackedVector3Array()
+	for key: Vector2i in _chunks:
+		if _chunk_centre(key).distance_to(Vector2(p.x, p.z)) > reach + CHUNK * 0.7:
+			continue
+		for entry: Array in _chunks[key]:
+			var mmi: MultiMeshInstance3D = entry[0]
+			if mmi.material_override != _materials["bush"] and mmi.material_override != _materials["flower"]:
+				continue
+			var multi := mmi.multimesh
+			for i in range(0, multi.instance_count, 5):
+				var at := multi.get_instance_transform(i).origin
+				if at.distance_squared_to(p) <= reach * reach:
+					found.append(at)
+	# Spread over what there is, not the first chunk's.
+	if found.size() <= limit:
+		return found
+	var some := PackedVector3Array()
+	for i in limit:
+		some.append(found[i * found.size() / limit])
+	return some
+
+
 func chunk_count() -> int:
 	return _chunks.size()
 
@@ -621,6 +645,7 @@ func _grass_material(layer: Dictionary) -> ShaderMaterial:
 	m.set_shader_parameter("burn_life", GroundMarks.BURN_LIFE)
 	m.set_shader_parameter("fade_start", float(layer.from) * _reach)
 	m.set_shader_parameter("fade_end", float(layer.to) * _reach)
+	PlantBend.watch(m)
 	return m
 
 
@@ -630,6 +655,7 @@ func _plant_material(sway: float, fade_start: float, fade_end: float) -> ShaderM
 	m.set_shader_parameter("sway", sway)
 	m.set_shader_parameter("fade_start", fade_start)
 	m.set_shader_parameter("fade_end", fade_end)
+	PlantBend.watch(m)
 	return m
 
 

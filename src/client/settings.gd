@@ -36,6 +36,7 @@ const SCHEMA := {
 	"antialiasing": ["graphics", 2, 0, 2, 1],
 	"outlines": ["graphics", true],
 	"particle_amount": ["graphics", 1.0, 0.25, 1.0, 0.05],
+	"ambient_life": ["graphics", true],
 	# Graphics.RENDERERS; read by Godot at start.
 	"renderer": ["graphics", 0, 0, 1, 1],
 	"master_volume": ["sound", 1.0, 0.0, 1.0, 0.05],

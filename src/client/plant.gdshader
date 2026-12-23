@@ -13,6 +13,7 @@ uniform float fade_end = 75.0;
 #include "res://src/client/weather_surface.gdshaderinc"
 #include "res://src/client/painted_light.gdshaderinc"
 #include "res://src/client/view_clearing.gdshaderinc"
+#include "res://src/client/bend.gdshaderinc"
 
 void vertex() {
 	vec3 base = MODEL_MATRIX[3].xyz;
@@ -22,6 +23,12 @@ void vertex() {
 	float gust = sin(TIME * wind_speed + phase) + 0.5 * sin(TIME * wind_speed * 2.3 + phase * 1.7);
 	VERTEX.x += gust * sway * weather_wind * h * h;
 	VERTEX.z += cos(TIME * wind_speed * 0.8 + phase) * sway * weather_wind * 0.6 * h * h;
+	if (bend_count > 0) {
+		vec3 bent = bent_away(base);
+		float upper = min(h, 1.0);
+		VERTEX.xz += bend_local(bent.xy, MODEL_MATRIX) * 0.45 * upper;
+		VERTEX.y *= 1.0 - 0.3 * bent.z * upper;
+	}
 	VERTEX *= fade;
 }
 

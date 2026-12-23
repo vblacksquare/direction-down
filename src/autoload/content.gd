@@ -18,6 +18,7 @@ var attack_shapes: Dictionary = {} # id -> AttackShapeDef
 var elites: Dictionary = {}    # id -> EliteDef
 var music: Dictionary = {}     # id -> MusicDef, a layer of a track
 var ambiences: Dictionary = {} # id -> AmbienceDef, the sound of the place
+var ambient_life: Dictionary = {} # id -> LifeDef, the harmless life round the players
 var planets: Dictionary = {}   # id -> PlanetDef
 ## Planet id -> what only it is dressed with: "textures", "scatter", "vista", as below (PlanetDef.dress).
 var planet_dress: Dictionary = {}
@@ -172,6 +173,11 @@ func register_level_scatter(kind: String, paths: Array, planet: String = "") -> 
 func register_ambience(def: AmbienceDef) -> void:
 	_note_replaced("ambience", ambiences.get(def.id), def)
 	ambiences[def.id] = def
+
+
+func register_ambient_life(def: LifeDef) -> void:
+	_note_replaced("ambient life", ambient_life.get(def.id), def)
+	ambient_life[def.id] = def
 
 
 func register_planet(def: PlanetDef) -> void:

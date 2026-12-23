@@ -50,6 +50,7 @@ const BasePack := preload("base_pack.gd")
 const InnatePack := preload("innate_pack.gd")
 const Weather := preload("weather.gd")
 const Ambience := preload("ambience.gd")
+const Life := preload("life.gd")
 const Altars := preload("altars.gd")
 const GroundMarkKinds := preload("ground_marks.gd")
 ## Kept: its hook handlers live only as long as it does.
@@ -75,6 +76,7 @@ func _mod_init() -> void:
 	_register_level()
 	Weather.register(api)
 	Ambience.register(api)
+	Life.register(api)
 	GroundMarkKinds.register(api)
 	# Knife kills restore a bit of mana.
 	api.on("enemy.killed", _on_enemy_killed)

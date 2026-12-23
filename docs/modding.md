@@ -175,6 +175,7 @@ never checked. Private repositories are not supported.
 | `api.sound({...})` | Sound, see below |
 | `api.music({...})` | A looping layer of a music track, see Music |
 | `api.ambience({...})` | A layer of the sound of a place, see [The sound of a place](#the-sound-of-a-place) |
+| `api.ambient_life({...})` | Harmless creatures and small motion, see [Life and small motion](#life-and-small-motion) |
 | `api.planet({...})` | A planet for levels to lie on, see [Game modes and levels](#game-modes-and-levels) |
 | `api.ground_mark({...})` | A footprint, scorched earth, cracks, see [Marks on the ground](#marks-on-the-ground) |
 | `api.weather({...})` | A kind of weather, see [Weather](#weather) |
@@ -859,6 +860,41 @@ here), `toll`, `fight`, and `volume` (layer id to a factor). `ambience.call` tel
 api.on("ambience.update", func(ctx: Dictionary) -> void:
 	ctx.places["ice_field"] = 1.0 if ctx.world.view_player().position.y > 12.0 else 0.0
 	ctx.volume["planet"] = 0.5)
+```
+
+## Life and small motion
+
+Harmless things move round the player (`src/client/ambient_life.gd`): creatures that keep away from trouble, motes
+among the plants, birds far off, flakes on the wind; and grass, flowers and bushes make way for players and enemies.
+The base game's are in `mods/core/life.gd`, their models in `tools/blender/build_life.py`. It is looks only, drawn by
+each client with a MultiMesh a kind: nothing of it is on the server or the network, nothing can be hit or picked up.
+The player's "ambient life" graphics setting turns it off (the low preset does, and so does the simplified renderer).
+
+```gdscript
+api.ambient_life({"id": "snail", "model": "models/snail.glb", "count": 6, "places": ["water"],
+	"weather": ["rain"], "speed": 0.1, "flee": 2.0, "fades": 1.0})
+# A planet of its own: only these.
+api.planet({"id": "ice", "ambient_life": ["snail", "ash"]})
+```
+
+| Field | Meaning |
+| --- | --- |
+| `kind` | `"crawler"` (default: walks or hops, burrows away), `"flyer"` (flutters low, flies off), `"swarm"` (a cloud of tiny things among the plants, or over water if `places` has `water`), `"flock"` (birds circling far off), `"drift"` (flakes carried by the wind) |
+| `model` | A `.glb` of one mesh with vertex colours, front at -Z, origin on the ground (fliers: at its centre). Wings lie along X: they flap by distance from the middle. `""` removes the kind of this `id` |
+| `color`, `glow`, `size` | Multiplies the colours; its own light, 0 to 1 (keep it low, or it looks like a pickup); `Vector2` of scales |
+| `count`, `group` | How many at once at the start of a run at full quality; `Vector2i` of how many come together (crawlers, flyers, flocks) |
+| `places` | As for a sound of the place: how many there are follows how much of these there is around |
+| `weather`, `not_weather`, `planets`, `min_difficulty`, `max_difficulty` | As for a sound of the place |
+| `speed`, `flee` | Metres a second (drift: how hard the wind takes it); how near a body frightens a crawler or a flyer |
+| `hop`, `height`, `rise` | Crawler: height of a hop; flyer, swarm, flock, drift: `Vector2` of height above the ground; swarm: how far a mote floats up before starting again |
+| `fades` | -1 to 1: how much of it is gone once the planet is spent; below 0 that much is missing at first |
+
+The hook `ambient_life.update` changes what there is, a few times a second: `share` (kind id to a factor of its
+number), `places`, `toll`, `weather`.
+
+```gdscript
+api.on("ambient_life.update", func(ctx: Dictionary) -> void:
+	ctx.share["duskmoth"] = 2.0 if ctx.difficulty < 2.0 else 0.0)
 ```
 
 ## Music
@@ -1730,6 +1766,7 @@ mods.
 | `client.run_started` | `world, joined` (true: this client just entered the match, maybe in the middle of a run; false: the next run of the same match): drop what you kept of the last run |
 | `client.tick` | `world, delta`: every frame of a match, also while it is paused (`world.paused`; `delta` is 0 then) |
 | `ambience.update` | `world, places` (name -> 0..1, see AmbienceDef.PLACES), `toll` (0..1, how much of the planet is spent), `fight` (0..1), `volume` (AmbienceDef id -> a factor, empty: fill it in), `planet, own, weather, difficulty`, all mutable: a few times a second, before the sound of the place is mixed |
+| `ambient_life.update` | `world, places, toll` (as in ambience.update), `share` (LifeDef id -> a factor of its number, empty: fill it in), `planet, own, weather, difficulty`, all mutable: a few times a second, before the life round the player is counted out |
 | `ambience.call` | `world, id` (AmbienceDef), `sound, position` (both mutable), `cancel`: a call is about to be heard from far away |
 | `music.update` | `world` (null in the menu), `track, intensity` (0..1): both may be changed; every frame |
 | `profile.recorded` | `profile` (a copy), `run` (the record just credited): the local profile changed at a run's end or on leaving one |

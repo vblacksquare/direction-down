@@ -34,6 +34,7 @@ uniform float tip_light = 1.4;
 #include "res://src/client/weather_surface.gdshaderinc"
 #include "res://src/client/painted_light.gdshaderinc"
 #include "res://src/client/view_clearing.gdshaderinc"
+#include "res://src/client/bend.gdshaderinc"
 
 varying vec3 blade_color;
 varying vec3 ground_normal;
@@ -69,6 +70,12 @@ void vertex() {
 	float gust = 0.25 + 1.5 * front * front;
 	float shiver = sin(TIME * wind_speed * 3.1 + COLOR.g * 6.283 + at.x * 0.8);
 	v.xz += (vec2(0.8, 0.45) * gust + 0.25 * vec2(shiver, -shiver)) * sway * weather_wind * t * t * size;
+	// Someone stands or walks in it: it parts and lies over.
+	if (bend_count > 0) {
+		vec3 bent = bent_away(at);
+		v.xz += bend_local(bent.xy, MODEL_MATRIX) * 0.4 * t * size;
+		v.y *= 1.0 - 0.5 * bent.z * t;
+	}
 	VERTEX = v;
 
 	blade_color = meadow_color(at.xz, ground.g, ground.b) * mix(root_light, tip_light + 0.25 * (COLOR.r - 0.5), t);

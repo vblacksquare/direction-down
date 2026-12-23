@@ -114,6 +114,7 @@
 	"SETTING_ANTIALIASING_4X": "MSAA 4x",
 	"SETTING_OUTLINES": "Чернильный контур врагов",
 	"SETTING_PARTICLE_AMOUNT": "Количество частиц",
+	"SETTING_AMBIENT_LIFE": "Живность и мелочи вокруг",
 	"SETTING_RENDERER": "Рендерер",
 	"SETTING_RENDERER_FORWARD": "Forward+ (полный)",
 	"SETTING_RENDERER_MOBILE": "Mobile (для слабых ПК)",

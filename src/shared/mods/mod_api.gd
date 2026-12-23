@@ -171,6 +171,21 @@ func ambience(d: Dictionary) -> AmbienceDef:
 	return def
 
 
+## Harmless life or small motion round the players (LifeDef): creatures that flee, motes among the plants, birds far
+## off, flakes on the wind. Looks only, so any mod may bring some. `"model": ""` removes the one under this id.
+func ambient_life(d: Dictionary) -> LifeDef:
+	var def := LifeDef.new(d, mod.id)
+	_check_fields("ambient life", def, d)
+	if def.model == "":
+		Content.ambient_life.erase(def.id)
+		return def
+	if def.kind not in LifeDef.KINDS:
+		Mods.report("%s: ambient life %s: unknown kind \"%s\"%s" % [mod.id, def.id, def.kind, ModCheck.hint(def.kind, LifeDef.KINDS)])
+		def.kind = LifeDef.CRAWLER
+	Content.register_ambient_life(def)
+	return def
+
+
 ## A visual effect (VfxDef), looks only: a new one, or a change to one of the game's (Fx.BUILTIN) by its id. Play
 ## it with Fx.play(id, world.fx_root(), {"position": ...}).
 func vfx(d: Dictionary) -> VfxDef:
