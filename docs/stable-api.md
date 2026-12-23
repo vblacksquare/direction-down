@@ -542,6 +542,14 @@ Static, on both sides; for a body with the stat `surface_walk`.
 | `func jolt(way: Vector3, power: float) -> void` | Shakes the body |
 | `var spin_for` | Seconds the barrels go on turning |
 
+### ModPatches
+
+Static, on both sides; the method patches of mods.
+
+| Member | |
+| --- | --- |
+| `static func of(path: String, method: String) -> PackedStringArray` | Which mods patch a method of a script, in load order |
+
 ### PlayerMotor
 
 Static, on both sides.

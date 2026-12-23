@@ -1,22 +1,35 @@
 class_name ModFiles
 extends RefCounted
 ## The sound, model and picture files of the game and its mods. The game's own files are imported by Godot and loaded
-## with load(). A pack built by tools/pack_mod.gd holds a mod's files as they are, which load() cannot read:
-## those are read here at run time, once, and kept. Every loader gives null for a missing or broken file; the
-## caller reports it.
+## with load(). A pack built by tools/pack_mod.gd holds a mod's files as they are: those are read here at run time,
+## once, and kept; ModResourceLoader calls this for load() and preload(). Every loader gives null for a missing or
+## broken file; the caller reports it. Boot may need it before the autoloads exist, so it names none of them.
 
 ## path -> what was read from the file as it is, null when it could not be.
 static var _audio: Dictionary = {}
 static var _textures: Dictionary = {}
 static var _scenes: Dictionary = {}
+static var _fonts: Dictionary = {}
 
 
 ## Forgets what was read from files under `folder`: ModDev, when a mod's files have changed.
 static func forget(folder: String) -> void:
-	for kept: Dictionary in [_audio, _textures, _scenes]:
+	for kept: Dictionary in [_audio, _textures, _scenes, _fonts]:
 		for path: String in kept.keys():
 			if path.begins_with(folder + "/"):
+				# Also out of load()'s cache.
+				if kept[path]:
+					(kept[path] as Resource).resource_path = ""
 				kept.erase(path)
+
+
+## The file as the resource load() gives for it, by its extension; null when it cannot be read.
+static func read(path: String) -> Resource:
+	match path.get_extension().to_lower():
+		"glb", "gltf": return scene(path)
+		"wav", "ogg", "mp3": return audio(path)
+		"ttf", "otf", "woff", "woff2": return font(path)
+	return texture(path)
 
 
 ## True when there is something at `path`; whether it can be read shows when it is loaded.
@@ -54,6 +67,20 @@ static func texture(path: String) -> Texture2D:
 	return _textures[path]
 
 
+## A font (.ttf, .otf, .woff, .woff2).
+static func font(path: String) -> Font:
+	if not _as_is(path):
+		return load(path) as Font
+	if not _fonts.has(path):
+		var data := FileAccess.get_file_as_bytes(path)
+		var made: FontFile = null
+		if not data.is_empty():
+			made = FontFile.new()
+			made.data = data
+		_fonts[path] = made
+	return _fonts[path]
+
+
 ## The pixels of a picture, uncompressed. Not kept: the caller keeps what it makes of them.
 static func image(path: String) -> Image:
 	if not _as_is(path):
@@ -86,10 +113,11 @@ static func is_imported(path: String) -> bool:
 ## import of it.
 static func _as_is(path: String) -> bool:
 	var plain := path.simplify_path()
-	for info: ModInfo in Mods.loaded:
-		var pack: PckReader = Mods.packs.get(info.id)
-		if pack and pack.files.has(plain):
-			return true
+	if ModResourceLoader.in_a_pack(plain):
+		return true
+	# ResourceLoader would say a file ModResourceLoader reads is there too: ask for the import itself.
+	if ModResourceLoader.EXTENSIONS.has(plain.get_extension().to_lower()):
+		return not FileAccess.file_exists(plain + ".import")
 	return not ResourceLoader.exists(path)
 
 
