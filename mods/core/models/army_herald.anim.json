@@ -1,0 +1,55 @@
+{
+	"version": 1,
+	"vertices": 1700,
+	"ids_per_row": 1700,
+	"rows_per_frame": 1,
+	"frames": 108,
+	"data": "army_herald.vat",
+	"bounds": {
+		"position": [
+			-0.5791,
+			-0.2452,
+			-0.7772
+		],
+		"size": [
+			1.8333,
+			3.6845,
+			1.3959
+		]
+	},
+	"height": 2.89,
+	"clips": {
+		"idle": {
+			"start": 0,
+			"frames": 64,
+			"fps": 20.0,
+			"loop": true,
+			"speed": 0.0
+		},
+		"move": {
+			"start": 64,
+			"frames": 21,
+			"fps": 20.0,
+			"loop": true,
+			"speed": 1.69
+		},
+		"attack": {
+			"start": 85,
+			"frames": 23,
+			"fps": 20.0,
+			"loop": false,
+			"speed": 0.0
+		}
+	},
+	"sockets": {
+		"strike": {
+			"clip": "attack",
+			"time": 0.46,
+			"position": [
+				0.0,
+				1.22,
+				-0.98
+			]
+		}
+	}
+}

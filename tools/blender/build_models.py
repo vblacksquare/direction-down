@@ -990,12 +990,31 @@ def treant():
     return m
 
 
+def _army(name):
+    """The natives' army: see tools/blender/army.py."""
+    def build():
+        tools = os.path.dirname(os.path.abspath(__file__))
+        if tools not in sys.path:
+            sys.path.append(tools)
+        import army
+
+        MATERIALS.update(army.MATERIALS)
+        m = Model("army_" + name)
+        getattr(army, name)(m)
+        return m
+    return build
+
+
 MODELS = {
     "player": player,
     "wisp": wisp,
     "spider": spider,
     "golem": golem,
     "treant": treant,
+    "army_bulwark": _army("bulwark"),
+    "army_mortar": _army("mortar"),
+    "army_herald": _army("herald"),
+    "army_stinger": _army("stinger"),
 }
 
 # ---------------------------------------------------------------- export

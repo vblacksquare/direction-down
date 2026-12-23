@@ -1,0 +1,55 @@
+{
+	"version": 1,
+	"vertices": 2072,
+	"ids_per_row": 2048,
+	"rows_per_frame": 2,
+	"frames": 107,
+	"data": "army_mortar.vat",
+	"bounds": {
+		"position": [
+			-0.7286,
+			-0.0238,
+			-0.7045
+		],
+		"size": [
+			1.4584,
+			1.7404,
+			1.5982
+		]
+	},
+	"height": 1.6739,
+	"clips": {
+		"idle": {
+			"start": 0,
+			"frames": 60,
+			"fps": 20.0,
+			"loop": true,
+			"speed": 0.0
+		},
+		"move": {
+			"start": 60,
+			"frames": 22,
+			"fps": 20.0,
+			"loop": true,
+			"speed": 0.85
+		},
+		"attack": {
+			"start": 82,
+			"frames": 25,
+			"fps": 20.0,
+			"loop": false,
+			"speed": 0.0
+		}
+	},
+	"sockets": {
+		"strike": {
+			"clip": "attack",
+			"time": 0.26,
+			"position": [
+				0.0,
+				0.78,
+				-1.0
+			]
+		}
+	}
+}
