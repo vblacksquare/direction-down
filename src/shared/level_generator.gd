@@ -125,6 +125,10 @@ class Layout:
 	var target_cell := Vector2i.ZERO
 	## The flat spawn area (x, z in metres).
 	var spawn_rect := Rect2()
+	## The side of the world (a unit vector in x, z) where the land ends in open sea; zero: land all round (FarGround).
+	var sea := Vector2.ZERO
+	## Ground under this height is washed by a tide (Level sets it): TerrainView draws it wet and bare.
+	var wet_below := WATER_NONE
 	## Of a generator of a mod: models without collision, {"path", "transform"}, and the boxes drawn as they are,
 	## [cx, cy, cz, sx, sy, sz, Color] (see add_box).
 	var models: Array[Dictionary] = []

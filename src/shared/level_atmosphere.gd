@@ -56,6 +56,12 @@ const DEFAULTS := {
 	# Rocks and structures without a model.
 	"rock_color": Color(0.36, 0.37, 0.4),
 	"structure_color": Color(0.22, 0.23, 0.26),
+	# The ground itself (GroundColors): the three tones of the meadow, the bare soil, and how much grass grows (0 to 1).
+	"meadow_green": Color(0.27, 0.29, 0.185),
+	"meadow_moss": Color(0.215, 0.26, 0.165),
+	"meadow_dry": Color(0.385, 0.35, 0.245),
+	"soil_color": Color(0.2, 0.19, 0.175),
+	"grass_amount": 1.0,
 }
 
 ## Shader parameter of the sky -> its field above.

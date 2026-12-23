@@ -11,6 +11,8 @@ const STEP := 10.0
 const HILL_LOW := 5.0
 const HILL_HIGH := 26.0
 const SEED := 7717
+## The bed of the open sea, on the side of the world where the layout has one.
+const SEA_BED := -2.4
 
 
 func build(layout: LevelGenerator.Layout) -> void:
@@ -34,7 +36,10 @@ func build(layout: LevelGenerator.Layout) -> void:
 			elif d > 0.0:
 				var hills := LevelNoise.fbm(at.x, at.y, lerpf(140.0, 900.0, LevelNoise.smooth(50.0, 2000.0, d)), 2, SEED)
 				var high := lerpf(HILL_LOW, HILL_HIGH, LevelNoise.smooth(80.0, 1500.0, d))
-				y = lerpf(edge, hills * high, LevelNoise.smooth(0.0, 110.0, d))
+				var land := hills * high
+				if layout.sea != Vector2.ZERO:
+					land = lerpf(land, SEA_BED, LevelNoise.smooth(-0.15, 0.45, at.normalized().dot(layout.sea)))
+				y = lerpf(edge, land, LevelNoise.smooth(0.0, 110.0, d))
 			verts.append(Vector3(at.x, y, at.y))
 	var index := PackedInt32Array()
 	var normals := PackedVector3Array()
@@ -63,5 +68,6 @@ func build(layout: LevelGenerator.Layout) -> void:
 	mesh = land
 	var m := ShaderMaterial.new()
 	m.shader = preload("res://src/client/far_ground.gdshader")
+	GroundColors.apply(m)
 	material_override = m
 	cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF

@@ -621,12 +621,14 @@ func _grass_material(layer: Dictionary) -> ShaderMaterial:
 	m.set_shader_parameter("burn_life", GroundMarks.BURN_LIFE)
 	m.set_shader_parameter("fade_start", float(layer.from) * _reach)
 	m.set_shader_parameter("fade_end", float(layer.to) * _reach)
+	GroundColors.apply(m)
 	return m
 
 
 func _plant_material(sway: float, fade_start: float, fade_end: float) -> ShaderMaterial:
 	var m := ShaderMaterial.new()
 	m.shader = preload("res://src/client/plant.gdshader")
+	GroundColors.apply(m)
 	m.set_shader_parameter("sway", sway)
 	m.set_shader_parameter("fade_start", fade_start)
 	m.set_shader_parameter("fade_end", fade_end)

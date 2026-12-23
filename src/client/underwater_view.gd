@@ -34,6 +34,8 @@ func update(level: Level, camera: Camera3D) -> void:
 	# The eye is off the camera by the shake.
 	var eye := camera.global_transform * Vector3(camera.h_offset, camera.v_offset, 0.0)
 	var surface := level.layout.water_at(eye.x, eye.z) if level and level.layout else LevelGenerator.WATER_NONE
+	if level and level.layout and level.tide and level.height_at(eye.x, eye.z) < level.tide.height:
+		surface = maxf(surface, level.tide.height)
 	depth = maxf(surface - eye.y, 0.0)
 	visible = surface > LevelGenerator.WATER_NONE and eye.y < surface + LENS
 	_picture.visible = depth > 0.0

@@ -1,0 +1,24 @@
+{
+  "flower": [
+    "salt_white.glb",
+    "salt_lilac.glb",
+    "tuft_pale.glb",
+    "tuft_grey.glb"
+  ],
+  "bush": [
+    "thorn_a.glb",
+    "thorn_b.glb",
+    "thorn_c.glb"
+  ],
+  "pebble": [
+    "shingle_a.glb",
+    "shingle_b.glb",
+    "shells_a.glb"
+  ],
+  "debris": [
+    "weed_a.glb",
+    "driftwood_a.glb",
+    "weed_b.glb",
+    "wreck_plate.glb"
+  ]
+}

@@ -93,6 +93,9 @@ var _border_mat: ShaderMaterial
 var _ramp: GradientTexture1D
 ## Which weather comes when, on the server too; clients also draw it.
 var weather: WeatherClock
+## The sea of a planet that has a tide, null without one; clients also draw it.
+var tide: LevelTide
+var _tide_view: TideView
 var _weather_view: WeatherView
 var _run_seed := 0
 ## Settings.graphics_revision the level was last dressed for.
@@ -115,16 +118,24 @@ func build(run_seed: int, with_visuals: bool, info: Dictionary = {}, spread: boo
 	var pieces := PlanetDef.pieces_of(planet)
 	await _begin_step(0.5)
 	layout = _own_layout(planet, run_seed, pieces) if planet and planet.generator.is_valid() else null
+	# The planet may reshape the ground it is given; on a thread, that is part of the thread's work.
+	var shape := planet.shape if planet else Callable()
 	if layout:
 		planned.emit(layout.placements, layout.total, layout.ring_blocks)
 	elif _spread:
-		await _generate_aside(run_seed, pieces)
+		await _generate_aside(run_seed, pieces, shape)
+		shape = Callable()
 	else:
 		layout = LevelGenerator.generate(run_seed, pieces, rules)
 	map_half = layout.map_half()
 	outer_half = layout.outer_half()
 	target_rect = layout.target_rect
 	spawn_rect = layout.spawn_rect
+	if shape.is_valid():
+		shape.call(layout, pieces, rules, run_seed)
+	tide = LevelTide.of(planet, self, run_seed, info)
+	if tide:
+		layout.wet_below = float(tide.clock.rules.high)
 	await _begin_step(0.65)
 	await _build_collision()
 	await _build_height_map()
@@ -136,6 +147,7 @@ func build(run_seed: int, with_visuals: bool, info: Dictionary = {}, spread: boo
 		air = LevelAtmosphere.complete(Hooks.emit("level.atmosphere", {"level": self, "air": air, "seed": run_seed,
 			"stage": info.get("stage", 0), "planet": planet.id if planet else "", "data": info.get("data", {})}).air)
 		LevelTextures.follow_planet()
+		GroundColors.use(air)
 		await _build_visuals(pieces, run_seed)
 		await _begin_step(1.0)
 		_environment()
@@ -143,6 +155,10 @@ func build(run_seed: int, with_visuals: bool, info: Dictionary = {}, spread: boo
 		_weather_view = WeatherView.new()
 		_weather_view.setup(self, air)
 		add_child(_weather_view)
+		if tide:
+			_tide_view = TideView.new()
+			_tide_view.setup(tide, _view.water_material())
+			add_child(_tide_view)
 
 
 ## Tells how far the work that begins now goes, and lets that be drawn.
@@ -161,18 +177,20 @@ func _rest() -> void:
 
 
 ## Runs the generator on a worker thread and waits for it frame by frame.
-func _generate_aside(run_seed: int, pieces: Array[LevelPieceDef]) -> void:
-	_task = WorkerThreadPool.add_task(_generate.bind(run_seed, pieces), true, "level layout")
+func _generate_aside(run_seed: int, pieces: Array[LevelPieceDef], shape: Callable) -> void:
+	_task = WorkerThreadPool.add_task(_generate.bind(run_seed, pieces, shape), true, "level layout")
 	while not WorkerThreadPool.is_task_completed(_task):
 		await get_tree().process_frame
 	_finish_task()
 
 
 ## On the worker thread.
-func _generate(run_seed: int, pieces: Array[LevelPieceDef]) -> void:
+func _generate(run_seed: int, pieces: Array[LevelPieceDef], shape: Callable) -> void:
 	var total := int(rules.map_blocks) + 2 * int(rules.ring_blocks)
 	layout = LevelGenerator.generate(run_seed, pieces, rules, func(placements: Array[Dictionary]) -> void:
 		planned.emit.call_deferred(placements, total, int(rules.ring_blocks)))
+	if shape.is_valid():
+		shape.call(layout, pieces, rules, run_seed)
 
 
 func _finish_task() -> void:
@@ -287,9 +305,18 @@ func update_local(p: Vector3, delta: float, time: float = 0.0) -> void:
 		apply_graphics()
 	if _weather_view:
 		_weather_view.advance(time, delta, p)
+	if tide:
+		tide.advance(time)
+		if _tide_view:
+			_tide_view.advance(delta)
 	update_outside(distance_outside(p), delta)
 	if _scatter:
 		_scatter.follow(p)
+
+
+## Share of its speed kept by whoever has its feet at `p`: the sea holds those who stand in it (Level.tide).
+func ground_mult(p: Vector3) -> float:
+	return tide.share_at(p) if tide else 1.0
 
 
 ## Client: how hard it rains, 0 to 1.
@@ -359,7 +386,7 @@ func scatter_count() -> int:
 func _chest_spot_ok(p: Vector3) -> bool:
 	if target_rect.grow(3.0).has_point(Vector2(p.x, p.z)):
 		return false
-	if height_at(p.x, p.z) > p.y + 0.05 or layout.is_water(p.x, p.z, 1.0):
+	if height_at(p.x, p.z) > p.y + 0.05 or layout.is_water(p.x, p.z, 1.0) or (tide and tide.floods(p)):
 		return false
 	return absf(layout.terrain_at(p.x + 1.0, p.z) - p.y) < 0.7 and absf(layout.terrain_at(p.x, p.z + 1.0) - p.y) < 0.7
 

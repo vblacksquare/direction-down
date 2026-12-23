@@ -1,0 +1,59 @@
+{
+  "size": 1024,
+  "convention": {
+    "albedo": "sRGB colour; alpha: the height (0..1)",
+    "normal": "tangent space, OpenGL (+Y, green up the image); flat is (128,128,255)",
+    "orm": "linear data: R = ambient occlusion, G = roughness, B = metallic"
+  },
+  "sets": {
+    "grass": {
+      "albedo": "grass_albedo.png",
+      "normal": "grass_normal.png",
+      "orm": "grass_orm.png",
+      "tile_m": 3.2,
+      "note": "the dead sea bed: rippled silt with shell grit"
+    },
+    "straw": {
+      "albedo": "straw_albedo.png",
+      "normal": "straw_normal.png",
+      "orm": "straw_orm.png",
+      "tile_m": 3.0,
+      "note": "salt crust, cracked into plates"
+    },
+    "mud": {
+      "albedo": "mud_albedo.png",
+      "normal": "mud_normal.png",
+      "orm": "mud_orm.png",
+      "tile_m": 3.4,
+      "note": "black silt, films of water"
+    },
+    "sand": {
+      "albedo": "sand_albedo.png",
+      "normal": "sand_normal.png",
+      "orm": "sand_orm.png",
+      "tile_m": 2.4,
+      "note": "black shingle"
+    },
+    "rock": {
+      "albedo": "rock_albedo.png",
+      "normal": "rock_normal.png",
+      "orm": "rock_orm.png",
+      "tile_m": 6.0,
+      "note": "wet slate in beds"
+    },
+    "moss": {
+      "albedo": "mud_albedo.png",
+      "normal": "mud_normal.png",
+      "orm": "mud_orm.png",
+      "tile_m": 3.4,
+      "note": "black silt, films of water"
+    },
+    "ash": {
+      "albedo": "mud_albedo.png",
+      "normal": "mud_normal.png",
+      "orm": "mud_orm.png",
+      "tile_m": 4.2,
+      "note": "black silt, films of water"
+    }
+  }
+}

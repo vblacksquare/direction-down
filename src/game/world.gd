@@ -397,6 +397,8 @@ func _server_tick(delta: float) -> void:
 		difficulty = _compute_difficulty()
 		if Hooks.has_handlers("run.tick"):
 			Hooks.emit("run.tick", {"world": self, "delta": delta, "time": run_time})
+		if level.tide:
+			level.tide.advance(run_time)
 		if _test_effects:
 			_apply_test_effects(delta)
 		if _revive_after > 0.0:

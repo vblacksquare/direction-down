@@ -757,5 +757,14 @@
 	"ALTAR_CHALLENGE_HINT_ELITE": "%s: разбудить стражей (%d, один из них элитный)\nНаграда: каждому по предмету, красный с шансом %d%%",
 	"ALTAR_CHALLENGE_AWAKE": "%s: стражей осталось %d",
 	"ALTAR_CHALLENGE_WOKE": "Алтарь пробудил стражей: %d",
-	"ALTAR_CHALLENGE_WON": "Стражи пали: предметов — %d"
+	"ALTAR_CHALLENGE_WON": "Стражи пали: предметов — %d",
+	"PLANET_ASHEN_COAST": "Пепельное Взморье",
+	"PLANET_ASHEN_COAST_DESC": "Море ушло из гаваней. Оно ещё возвращается.",
+	"PLANET_ASHEN_COAST_BORDER": "Море не отдаёт ушедших",
+	"TIDE_WARNING": "Прилив",
+	"TIDE_WARNING_LINE": "Море вернётся через %d с — поднимайтесь выше",
+	"TIDE_RISING": "Вода поднимается",
+	"TIDE_RISING_LINE": "Кто в воде, движется на %d%% медленнее",
+	"TIDE_FALLING": "Вода уходит",
+	"TIDE_FALLING_LINE": "Отмели снова открыты"
 }

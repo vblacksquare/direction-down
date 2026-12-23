@@ -3,7 +3,7 @@ extends Node
 ## level without opening a Godot window. Meshes, texture weights and the scatter are the ones the client builds.
 ##
 ## Usage: godot --headless --path . --script res://tools/tests/run.gd -- res://tools/dump_level.gd \
-##     --out=/tmp/level --seed=7 [--at=X,Z] [--radius=70]
+##     --out=/tmp/level --seed=7 [--planet=ID] [--at=X,Z] [--radius=70] [--tide=HEIGHT]
 ## Without --at the scatter is written round the structure nearest to the spawn.
 
 var _out := ""
@@ -16,11 +16,16 @@ func _ready() -> void:
 	DirAccess.make_dir_recursive_absolute(_out)
 	var level := Level.new()
 	add_child(level)
-	level.build(run_seed, true)
+	level.build(run_seed, true, {"planet": Net.arg("planet", "")})
 	var layout := level.layout
 	var view: TerrainView = level.get_node("Terrain")
 	var meta := {"seed": run_seed, "n": layout.samples(), "half": layout.outer_half(), "placements": [], "groups": [],
-		"vista": [], "textures": Content.level_textures}
+		"vista": [], "textures": PlanetDef.dress("textures"), "air": {}}
+	for key: String in level.air:
+		var v: Variant = level.air[key]
+		meta.air[key] = [v.r, v.g, v.b] if v is Color else v
+	if level.tide:
+		meta["tide"] = float(Net.arg("tide", str(level.tide.clock.rules.low)))
 	var by_id := {}
 	for p in Content.level_piece_list():
 		by_id[p.id] = p

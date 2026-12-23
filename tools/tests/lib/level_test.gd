@@ -8,7 +8,7 @@ var _pieces: Array[LevelPieceDef] = []
 
 func _load_pieces() -> void:
 	Mods.load_all("server")
-	_pieces = Content.level_piece_list()
+	_pieces = PlanetDef.pieces_of(null)
 
 
 func _finish(name: String) -> void:

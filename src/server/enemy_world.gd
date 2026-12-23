@@ -612,7 +612,7 @@ func step(dt: float) -> void:
 			v = Vector3(0.0, v.y, 0.0)
 		else:
 			sep = _separation(i, p, def.radius * body_scale[i], def.height * body_scale[i])
-			steer = (desired + sep * 1.5).limit_length(1.0) * speed[i] * fx_speed[i]
+			steer = (desired + sep * 1.5).limit_length(1.0) * speed[i] * fx_speed[i] * level.ground_mult(p)
 		var hv := Vector2(v.x, v.z).lerp(Vector2(steer.x, steer.z), clampf(edt * 8.0, 0.0, 1.0))
 		# A jumper in the air keeps the line of its leap.
 		if def.jump_height > 0.0 and v.y != 0.0:
@@ -633,7 +633,7 @@ func step(dt: float) -> void:
 			if facing != Vector3.ZERO:
 				yaw[i] = atan2(-facing.x, -facing.z)
 		elif def.climbs:
-			_climb(i, p, np, hv, speed[i] * fx_speed[i] * (0.0 if stunned else 1.0), edt, facing)
+			_climb(i, p, np, hv, speed[i] * fx_speed[i] * level.ground_mult(p) * (0.0 if stunned else 1.0), edt, facing)
 		else:
 			_walk(i, def, p, np, hv, v, edt, facing, stunned)
 		if shoved[i] > 0.0:
