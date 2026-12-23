@@ -21,6 +21,8 @@ const CHAIN_LOOK := 0.55
 const CHAIN_TRIES := 6
 ## Seconds between "unpause" and the match running again.
 const RESUME_COUNTDOWN := 3.0
+## What the rule "difficulty_per_minute" is measured against.
+const DIFFICULTY_PER_MINUTE: float = Dials.RULES.difficulty_per_minute[0]
 ## How far to the side of the reviver a revived player appears.
 const REVIVE_DISTANCE := 1.2
 ## ENet drops a silent peer after 3-8 s (default is up to 30): a crashed client should pause the
@@ -40,10 +42,6 @@ const LOCAL_IDLE_EXIT := 30.0
 const LOCAL_LOST_WAIT := 600.0
 ## How often each player gets its own record of the run for its profile, seconds.
 const RECORD_EVERY := 5.0
-## Enemies appear this far from a living player, metres, and this many spots are tried for one out of sight.
-const SPAWN_NEAR := 25.0
-const SPAWN_FAR := 40.0
-const SPAWN_TRIES := 12
 
 var is_server := false
 var is_bot := false
@@ -387,7 +385,9 @@ func _server_tick(delta: float) -> void:
 			_run_begun = true
 			Hooks.emit("run.started", {"world": self, "seed": run_seed})
 		run_time += delta
-		_growth_ahead += delta * (Dials.of("difficulty_growth") - 1.0)
+		# What differs from the usual pace of growth counts from now on, not for the time already played.
+		var growth := Dials.of("difficulty_growth") * Dials.of("difficulty_per_minute") / DIFFICULTY_PER_MINUTE
+		_growth_ahead += delta * (growth - 1.0)
 		difficulty = _compute_difficulty()
 		if Hooks.has_handlers("run.tick"):
 			Hooks.emit("run.tick", {"world": self, "delta": delta, "time": run_time})
@@ -440,6 +440,15 @@ func _server_tick(delta: float) -> void:
 ## run ends with it.
 func set_dial(id: String, value: float, source: String = "mod") -> bool:
 	return Dials.set_value(id, value, source)
+
+
+## Server: sets a rule of the match (Dials.RULES) for one source, until the run ends or reset_rule.
+func set_rule(id: String, value: float, source: String = "mod") -> bool:
+	return Dials.set_rule(id, value, source)
+
+
+func reset_rule(id: String, source: String = "mod") -> bool:
+	return Dials.reset_rule(id, source)
 
 
 ## Server: makes one body so many times as big, or its time run so many times as fast, for the rest of its life (a
@@ -537,7 +546,8 @@ func _compute_difficulty() -> float:
 	if fixed_difficulty > 0.0:
 		return fixed_difficulty
 	var n := maxi(run_player_count(), 1)
-	_difficulty_floor = maxf(_difficulty_floor, 1.0 + (run_time + _growth_ahead) / 60.0 * 0.15 * (1.0 + 0.3 * (n - 1)))
+	_difficulty_floor = maxf(_difficulty_floor, 1.0 + (run_time + _growth_ahead) / 60.0 * DIFFICULTY_PER_MINUTE
+		* (1.0 + Dials.of("difficulty_per_player") * (n - 1)))
 	var ctx := {"world": self, "time": run_time, "players": n, "value": _difficulty_floor}
 	Hooks.emit("difficulty.compute", ctx)
 	return float(ctx.value)
@@ -667,8 +677,8 @@ func alive_player_count() -> int:
 	return n
 
 
-## SPAWN_NEAR..SPAWN_FAR metres off a random living player, inside the level and if possible where no living
-## player sees it (SpawnSight). After SPAWN_TRIES spots that would all be seen, the first dry one of them.
+## enemy_spawn_near..enemy_spawn_far metres (rules) off a random living player, inside the level and if possible where
+## no living player sees it (SpawnSight). After enemy_spawn_tries spots that would all be seen, the first dry one of them.
 func pick_enemy_spawn_point() -> Variant:
 	var targets := alive_player_targets()
 	if targets.is_empty():
@@ -676,16 +686,18 @@ func pick_enemy_spawn_point() -> Variant:
 	var center: Vector3 = targets[rng.randi() % targets.size()][1]
 	var p := center
 	var fallback: Variant = null
-	for attempt in SPAWN_TRIES:
+	var near := Dials.of("enemy_spawn_near")
+	var far := maxf(Dials.of("enemy_spawn_far"), near)
+	for attempt in int(Dials.of("enemy_spawn_tries")):
 		var angle := rng.randf() * TAU
-		var dist := rng.randf_range(SPAWN_NEAR, SPAWN_FAR)
+		var dist := rng.randf_range(near, far)
 		p = level.clamp_inside(center + Vector3(cos(angle), 0.0, sin(angle)) * dist)
 		p.y = level.height_at(p.x, p.z) + 2.0
 		# Ground enemies must not appear in the water: another spot.
 		if level.is_water(p.x, p.z, 0.6):
 			continue
-		# A spot the level's edge pulled closer than SPAWN_NEAR is never preferred.
-		if SpawnSight.hidden(self, p, SPAWN_NEAR):
+		# A spot the level's edge pulled closer than that is never preferred.
+		if SpawnSight.hidden(self, p, near):
 			return p
 		if fallback == null:
 			fallback = p
@@ -893,7 +905,7 @@ func on_killed(attacker: Dictionary, target: Dictionary, ctx: Dictionary) -> voi
 		counters.kills += 1
 		var was_boss := boss_fight.is_boss(target.id)
 		var elite := enemies.elite_of(target.id)
-		_share_gold(def.gold * difficulty * (elite.gold_mult if elite else 1.0))
+		_share_gold(def.gold * pow(difficulty, Dials.of("kill_gold_exponent")) * (elite.gold_mult if elite else 1.0))
 		Hooks.emit("enemy.killed", {"world": self, "attacker": attacker, "enemy": target.id,
 			"def_id": def.id, "tags": ctx.get("tags", {}), "position": at, "elite": elite.id if elite else ""})
 		enemies.kill(target.id)
@@ -921,9 +933,9 @@ func on_killed(attacker: Dictionary, target: Dictionary, ctx: Dictionary) -> voi
 
 
 ## Brings a dead player back into the running match: next to `by` if that is a player, otherwise at a
-## spawn point; `in_place`: where its body lies. `target` and `by` are body references. Returns false if there is nobody to revive or
-## the run is over.
-func revive_player(target: Dictionary, by: Dictionary = {"kind": "none"}, health_fraction := 0.5,
+## spawn point; `in_place`: where its body lies. `target` and `by` are body references. Without `health_fraction` the
+## rule "revive_health" gives it. Returns false if there is nobody to revive or the run is over.
+func revive_player(target: Dictionary, by: Dictionary = {"kind": "none"}, health_fraction := -1.0,
 		in_place := false) -> bool:
 	if run_over or target.get("kind") != "player":
 		return false
@@ -936,6 +948,8 @@ func revive_player(target: Dictionary, by: Dictionary = {"kind": "none"}, health
 	p.reset_status()
 	# reset_status() forgot the abilities: this gives back the ones the items grant.
 	p.recompute_stats()
+	if health_fraction < 0.0:
+		health_fraction = Dials.of("revive_health")
 	p.hp = clampf(p.stats["max_health"] * health_fraction, 1.0, p.stats["max_health"])
 	var reviver: Player = players.get(by.id) if by.get("kind") == "player" else null
 	if in_place:
@@ -954,6 +968,10 @@ func revive_player(target: Dictionary, by: Dictionary = {"kind": "none"}, health
 
 ## Currency is personal but every kill pays all living players equally.
 func _share_gold(amount: float) -> void:
+	if Hooks.has_handlers("gold.share"):
+		var ctx := {"world": self, "amount": amount}
+		Hooks.emit("gold.share", ctx)
+		amount = maxf(float(ctx.amount), 0.0)
 	var alive_players: Array = players.values().filter(func(p: Player) -> bool: return p.alive)
 	for p: Player in alive_players:
 		p.gold += amount * Dials.of("gold") / alive_players.size()

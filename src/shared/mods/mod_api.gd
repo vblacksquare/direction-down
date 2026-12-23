@@ -179,15 +179,43 @@ func dials(d: Dictionary) -> void:
 	Dials.refresh()
 
 
-## A dial of the mod's own (DialDef: "id", "min", "max"), to be turned like the game's, also from the console. Read it
-## with Dials.of(id). Belongs in a both-side mod if the clients read it.
+## Sets rules of the game (Dials.RULES): {"revive_time": 2.0, "enemy_spawn_near": 15.0}, plain values. Of several mods
+## that set one rule, the one loaded last counts; a mode (GameModeDef.rules), World.set_rule and the console override it.
+func rules(d: Dictionary) -> void:
+	var known := Dials.rules()
+	var own: Dictionary = Content.rule_base.get_or_add(mod.id, {})
+	for id: String in d:
+		if not _check_rule("rules", known, id, d[id]):
+			continue
+		for other: String in Content.rule_base:
+			if other != mod.id and Content.rule_base[other].has(id):
+				print("[mods] rule %s: %s overrides %s" % [id, mod.id, other])
+		own[id] = float(d[id])
+	Dials.refresh()
+
+
+func _check_rule(what: String, known: Dictionary, id: String, value: Variant) -> bool:
+	if not known.has(id):
+		Mods.report("%s: %s: unknown rule \"%s\"%s" % [mod.id, what, id, ModCheck.hint(id, known.keys())])
+		return false
+	if typeof(value) not in [TYPE_INT, TYPE_FLOAT] or not is_finite(value):
+		Mods.report("%s: %s: rule %s must be a number" % [mod.id, what, id])
+		return false
+	if value < known[id][1] or value > known[id][2]:
+		Mods.report("%s: %s: rule %s is kept within %s..%s" % [mod.id, what, id, known[id][1], known[id][2]])
+	return true
+
+
+## A dial of the mod's own (DialDef: "id", "min", "max"), to be turned like the game's, also from the console; with a
+## "default" it is a rule. Read it with Dials.of(id). Belongs in a both-side mod if the clients read it.
 func dial(d: Dictionary) -> DialDef:
 	var def := DialDef.new(d, mod.id)
-	_check_fields("dial", def, d, ["min", "max"])
-	if Dials.GAME.has(def.id):
+	_check_fields("dial", def, d, ["min", "max", "default"])
+	if Dials.GAME.has(def.id) or Dials.RULES.has(def.id):
 		Mods.report("%s: dial %s: the game has one of this name" % [mod.id, def.id])
 		return def
 	Content.dials[def.id] = def
+	Dials.refresh()
 	return def
 
 
@@ -268,6 +296,8 @@ func mode(d: Dictionary) -> GameModeDef:
 	for id: String in def.dials:
 		if not Dials.limits().has(id):
 			Mods.report("%s: mode %s: unknown dial \"%s\"%s" % [mod.id, def.id, id, ModCheck.hint(id, Dials.limits().keys())])
+	for id: String in def.rules:
+		_check_rule("mode " + def.id, Dials.rules(), id, def.rules[id])
 	Content.register_mode(def)
 	for event: String in def.hooks:
 		var handler: Callable = def.hooks[event]

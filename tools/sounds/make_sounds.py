@@ -168,7 +168,7 @@ def sight_part(rng, i):
 
 @sound("evacuation")
 def orbital_charge(rng, i):
-    # Three seconds until the shot (Evacuation.DEFAULTS.charge): everything winds up, faster and faster.
+    # Three seconds until the shot (the rule evacuation_charge): everything winds up, faster and faster.
     s = 3.0
     rise = lowpass(saw(glide(s, (0, E2), (s, E4)), s) + saw(glide(s, (0, B2), (s, B4)), s), 2600) * points(s, (0, 0), (0.4, 0.25), (2.9, 1), (s, 0))
     air = moving(noise(rng, s), glide(s, (0, 300), (s, 5200)), 2.0) * points(s, (0, 0), (1.5, 0.3), (2.9, 1), (s, 0))

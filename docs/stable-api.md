@@ -48,13 +48,15 @@ another enemy after the first one's death: compare `gen` before using one you ke
 | `var stages: Stages` | Server: Stages |
 | `var hud: Hud` | Client: the HUD, or null |
 | `func set_dial(id: String, value: float, source: String = "mod") -> bool` | Server: turns a dial (Dials) for one source until the run ends; 1 takes it back |
+| `func set_rule(id: String, value: float, source: String = "mod") -> bool` | Server: sets a rule (Dials) for one source until the run ends |
+| `func reset_rule(id: String, source: String = "mod") -> bool` | Server: takes a source's value of a rule back |
 | `func set_body(r: Dictionary, body: Dictionary) -> bool` | Server: the size and the pace of time of one body, as multipliers: `{"size": 2.0, "time": 0.5}` |
 | `func size_of_player(peer: int) -> float` | How many times as big as usual a player is |
 | `func after(seconds: float, fn: Callable) -> void` | Server: calls `fn` later in match time |
 | `func push_event(e: Array) -> void` | Server: an effect for every client; may be lost |
 | `func finish_run(won: bool) -> void` | Server: ends the run |
 | `func change_level(wanted: Dictionary = {}) -> void` | Server: goes on to another level |
-| `func revive_player(target: Dictionary, by: Dictionary = {"kind": "none"}, health_fraction := 0.5, in_place := false) -> bool` | Server: brings a dead player back |
+| `func revive_player(target: Dictionary, by: Dictionary = {"kind": "none"}, health_fraction := -1.0, in_place := false) -> bool` | Server: brings a dead player back |
 | `func give_item(p: Player, item_id: String, count: int = 1) -> void` | Server: gives a player an item |
 | `func set_character(p: Player, character_id: String) -> void` | Server: makes a player another character, with its starting items only |
 | `func alive_player_count() -> int` | Players alive |
@@ -291,6 +293,9 @@ Static, on both sides; the server turns them.
 | `static func of(id: String) -> float` | What a dial stands at: the product of all who turn it, 1 by default |
 | `static func set_value(id: String, value: float, source: String = "mod") -> bool` | Turns one for one source; `world.set_dial` is the same |
 | `static func limits() -> Dictionary` | Every dial -> [least, most] |
+| `static func set_rule(id: String, value: float, source: String = "mod") -> bool` | `world.set_rule` is the same |
+| `static func reset_rule(id: String, source: String = "mod") -> bool` | `world.reset_rule` is the same |
+| `static func rules() -> Dictionary` | Every rule -> [default, least, most] |
 
 ### PlayerMotor
 

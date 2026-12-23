@@ -8,13 +8,11 @@ extends RefCounted
 ## An enemy also uses the abilities of its items that are made for it (AbilityDef.enemy_range), one or the other at a
 ## time.
 ##
+## The pauses between attacks are rules (Dials.RULES): "enemy_attack_pause", "enemy_attack_first_delay",
+## "enemy_beam_rehit".
+##
 ## Hooks: "enemy.telegraph" (change or cancel what is shown and hit), "enemy.strike".
 
-## Seconds between two attacks of one enemy, and before its first one.
-const PAUSE := 1.2
-const FIRST_DELAY := 1.0
-## A beam that has hit a player leaves them alone this long, seconds.
-const BEAM_REHIT := 0.8
 ## Half the width of a player, and their height, for hit checks.
 const PLAYER_RADIUS := 0.4
 const PLAYER_HEIGHT := 1.7
@@ -47,7 +45,7 @@ func watch(slot: int) -> void:
 		if ids.is_empty() and abilities.is_empty():
 			carriers.erase(slot)
 			return
-		c = {"gen": gen, "cooldowns": {}, "abilities": {}, "wait": FIRST_DELAY, "busy": 0.0}
+		c = {"gen": gen, "cooldowns": {}, "abilities": {}, "wait": Dials.of("enemy_attack_first_delay"), "busy": 0.0}
 		carriers[slot] = c
 	for id: String in ids:
 		if not c.cooldowns.has(id):
@@ -162,7 +160,7 @@ func step(dt: float) -> void:
 		if at >= attacks:
 			var ability: AbilityDef = Content.abilities[pick]
 			c.abilities[pick] = ability.cooldown
-			c.wait = PAUSE
+			c.wait = Dials.of("enemy_attack_pause")
 			use_ability(ability, slot, nearest, _size_at(nearest, targets))
 			continue
 		var def: EnemyAttackDef = Content.enemy_attacks[pick]
@@ -232,7 +230,7 @@ func cast(def: EnemyAttackDef, slot: int, from: Vector3) -> bool:
 		var c: Dictionary = carriers.get(slot, {})
 		if not c.is_empty():
 			c.busy = busy
-			c.wait = busy + PAUSE
+			c.wait = busy + Dials.of("enemy_attack_pause")
 		e.rooted[slot] = busy
 		e.strike_wait[slot] = -1.0
 		e.attack_cd[slot] = maxf(e.attack_cd[slot], busy)
@@ -378,7 +376,7 @@ func _burn(c: Dictionary, dt: float) -> void:
 			var dir := Vector2(-sin(a), -cos(a))
 			var along := d.dot(dir)
 			if along >= 0.0 and along <= float(t.length) and absf(d.cross(dir)) <= float(t.width) * 0.5 + PLAYER_RADIUS * body:
-				c.hits[target[0]] = BEAM_REHIT
+				c.hits[target[0]] = Dials.of("enemy_beam_rehit")
 				_hit(c, target[0])
 				break
 
@@ -411,7 +409,7 @@ func _summon(t: Dictionary) -> void:
 	for s: Array in t.summon:
 		if world.enemies.alive_count >= world.director.max_enemies:
 			return
-		world.enemies.spawn(s[0], s[1], {}, 1.0 + (world.difficulty - 1.0) * 0.4)
+		world.enemies.spawn(s[0], s[1], {}, 1.0 + (world.difficulty - 1.0) * Dials.of("enemy_health_per_difficulty"))
 
 
 func _on_ground(p: Vector3) -> Vector3:

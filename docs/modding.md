@@ -602,7 +602,7 @@ func _pull(ctx: Dictionary) -> void:
 | `move.before` | `body` (the Player), `frame, stats, motor, delta, cancel`: a player is about to make one step of movement; change `motor` or `body.velocity`, or set `cancel` and move the body yourself |
 | `move.velocity` | same without `cancel`, plus `velocity` (mutable): what the game made of the keys, gravity, jumps and slides, right before the body moves by it |
 | `move.after` | `body, frame, stats, motor, delta`: the step is made; `motor.grounded` is this step's |
-| `dials.changed` | `world`: a dial has been turned (`Dials.of(id)`), on the server and then on every client |
+| `dials.changed` | `world`: a dial or a rule has been changed (`Dials.of(id)`), on the server and then on every client |
 | `weather.choose` | `seed, stage, planet, data, n` (how many came before it), `time` (of the run, when it sets in), `before`, `weather` (id, mutable), `seconds` (mutable): which weather comes next; go only by what is in here, or the players will have different weather |
 <!-- move-hooks:end -->
 
@@ -1093,7 +1093,7 @@ api.enemy({"id": "frost_queen", "health": 2500.0, "radius": 1.5, "height": 4.0, 
 		"arrival": "frost_ring",       # the blow it arrives with; its windup is the arrival time
 		"director_rate": 0.25,         # the director's pace during the fight
 		"finale": "evacuation",        # "victory" (the default): the run is won at once
-		"evacuation": {"time": 120.0}, # changes to Evacuation.DEFAULTS
+		"evacuation": {"time": 120.0}, # changes to the rules evacuation_*
 	}})
 ```
 
@@ -1221,6 +1221,80 @@ its size.
 
 In the console: `dials`, `dial enemy_size 2`, `dial enemy_size reset`, `size 3 aim`, `pace 0.5 enemies`, `speed 0.5`.
 
+## Rules
+
+A rule is a plain number of the run's rules: seconds, metres, chances (since API 1.6). Unlike a [dial](#dials) it does not
+multiply a value, it says what the value is. The server decides; every client gets the rules that were changed, also one
+who joins late, so hints and predictions go by them.
+
+```gdscript
+api.rules({"revive_time": 2.0, "enemy_spawn_near": 15.0})             # as long as the mod is on
+api.mode({"id": "hardcore", "rules": {"revive_health": 0.2, "elite_chance_max": 0.6}})  # while the mode is played
+ctx.world.set_rule("evacuation_time", 60.0, "my_mod")                 # server, any moment; ends with the run
+ctx.world.reset_rule("evacuation_time", "my_mod")                     # ... or with this
+```
+
+When several set one rule, the values are not combined, one counts:
+
+1. the console (`rule revive_time 2`);
+2. else server code (`world.set_rule`), the latest set;
+3. else the mode's `rules`;
+4. else `api.rules`, of the mod loaded last (the log says who overrode whom; `load_after` in `mod.json` orders them);
+5. else the default.
+
+A source taken away leaves the next one in place. A new run drops what server code set; the mode's, the mods' and the
+console's stay. A value outside the limits is kept within them.
+
+| Rule | Default | Limits | What it is |
+| --- | --- | --- | --- |
+| `revive_time` | 4 | 0.1-60 | Seconds the key is held |
+| `revive_range` | 2.5 | 0.5-30 | Metres from the body |
+| `revive_health` | 0.5 | 0.01-1 | Share of health a revived player gets (also `world.revive_player` without a share) |
+| `late_join_grace` | 60 | 0-3600 | Second of the run until which a newcomer still spawns alive (`--late-join-grace` overrides it) |
+| `difficulty_per_minute` | 0.15 | 0-10 | Growth of the difficulty; a change counts from now on |
+| `difficulty_per_player` | 0.3 | 0-5 | How much faster it grows with every player after the first, as a share |
+| `director_rate_base` | 1.5 | 0-100 | The director earns `(base + difficulty × per_difficulty) × (1 + per_player × other players)` a second |
+| `director_rate_per_difficulty` | 1.5 | 0-100 | See above |
+| `director_rate_per_player` | 0.5 | 0-10 | See above |
+| `spawn_burst` | 8 | 1-64 | Most enemies bought in one tick |
+| `enemy_spawn_near` | 25 | 0-200 | Metres from a player: the nearest place an enemy appears |
+| `enemy_spawn_far` | 40 | 1-200 | ... the farthest; never less than `near` |
+| `enemy_spawn_tries` | 12 | 1-64 | Tries to find a place nobody sees |
+| `enemy_spawn_view_angle` | 70 | 0-180 | Half of the view cone in degrees that counts as seen |
+| `enemy_health_per_difficulty` | 0.4 | 0-10 | Health of enemies grows by this share for each point of difficulty above 1 (summoned ones too) |
+| `elite_chance_per_difficulty` | 0.1 | 0-1 | Chance of an elite for each point of difficulty above 1 |
+| `elite_chance_max` | 0.3 | 0-1 | ... at most |
+| `enemy_item_chance_per_difficulty` | 0.15 | 0-1 | Chance of one item roll, for each point of difficulty above 1 |
+| `enemy_item_chance_max` | 0.8 | 0-1 | ... at most |
+| `enemy_item_rolls_per_difficulty` | 1 | 0-5 | Item rolls of an enemy for each point of difficulty |
+| `enemy_attack_pause` | 1.2 | 0-30 | Seconds between two attacks of one enemy |
+| `enemy_attack_first_delay` | 1 | 0-30 | ... and before its first |
+| `enemy_beam_rehit` | 0.8 | 0.1-30 | Seconds before a beam hits the same player again |
+| `kill_gold_exponent` | 1 | 0-3 | A kill pays the enemy's gold × difficulty to this power; 0: the same all run |
+| `armor_strength` | 0.06 | 0-1 | Armor blocks `k·armor / (1 + k·|armor|)` of physical damage |
+| `barrier_pulse_period` | 8 | 0.5-120 | Seconds between the barriers of the stat `barrier_pulse_pct` |
+| `barrier_pulse_time` | 4 | 0.1-120 | ... how long each lasts |
+| `boss_activate_range` | 4 | 1-50 | Metres from which a player activates the boss point |
+| `evacuation_charge` | 3 | 0-60 | Seconds from the boss's death to the shot |
+| `evacuation_radius` | 9 | 1-100 | Metres of the landing zone |
+| `evacuation_height` | 12 | 1-200 | Metres above or below the zone's ground that still count as in it |
+| `evacuation_time` | 180 | 1-3600 | Seconds of the countdown |
+| `evacuation_poison_time` | 60 | 0-3600 | ... how many of the last ones the void fog poisons |
+| `evacuation_poison_every` | 10 | 0.5-600 | Seconds between two stacks of the poison |
+| `evacuation_rush` | 1.6 | 0.1-10 | How the fog comes: 1 evenly, above 1 fast at first |
+
+Read a rule with `Dials.of(id)`. A text of an item may name one: `{barrier_pulse_period}`. The hook `dials.changed`
+comes after every change.
+
+**Your own.** `api.dial` with a `default` adds a rule: `api.dial({"id": "meteor_every", "default": 30.0, "min": 5.0,
+"max": 600.0})`; it is set and read like the game's. Its description is `DIAL_<ID>` unless `desc_key` says otherwise.
+
+**Where a number is not enough**, use a hook: `difficulty.compute`, `director.rate`, `director.spawn` (elite, items,
+health), `revive.compute` (time and health by who revives whom), `gold.share`, `evacuation.start`, `object.use`.
+
+The evacuation's rules are read when the boss dies; what the boss says (`EnemyDef.boss` "evacuation") counts over them.
+In the console: `rules`, `rule revive_time 2`, `rule revive_time reset`; `reset` takes back everything the console set.
+
 ## Game modes and levels
 
 A match is played by a mode. The game has the story (`story`); a mod adds its own, and with more than one the host
@@ -1238,6 +1312,7 @@ api.mode({"id": "journey", "hooks": {"finale.start": _go_on, "level.changed": _a
 | `director` | `true`: enemies are spawned over time |
 | `planet` | Where its runs begin, see below |
 | `dials` | Dial -> value while this mode is played, see [Dials](#dials) |
+| `rules` | Rule -> value while this mode is played, see [Rules](#rules) |
 | `hooks` | Hook -> handler, like `api.on`, but they run only while this mode is played |
 
 `GameModeDef.now().id` is the mode being played, on the server and on clients. A mode has to be in a `both` mod.
@@ -1351,8 +1426,8 @@ Bodies are referenced as `{"kind": "player" | "enemy", "id": int}` (an attacker 
 be `{"kind": "none"}`); use `World.ref_stats/ref_stacks/ref_pos/ref_heal`.
 
 A dead player spectates until the next run unless something revives them. A living teammate does by standing next
-to the body and holding the interact key for 4 s (`src/server/revival.gd`; letting go starts over). From a mod,
-`world.revive_player(target, by, health_fraction)` brings the player `target` back with that share of its health (half by default), next to
+to the body and holding the interact key for 4 s (`src/server/revival.gd`; letting go starts over; [rules](#rules)). From a mod,
+`world.revive_player(target, by, health_fraction)` brings the player `target` back with that share of its health (the rule `revive_health`, half by default), next to
 `by` if that is a player, at a spawn point otherwise. It returns `false` if the target is alive or the run
 is over, and emits `player.revived`. The run ends when the last living player dies, after the `player.died`
 handlers, so one of them can still revive.
@@ -1366,6 +1441,8 @@ during a run unless a handler lowers it.
 <!-- hooks:begin -->
 | Event | Context |
 | --- | --- |
+| `revive.compute` | `world, player` (the reviver), `target, time, health` (both mutable): a tick of holding the key at a body; `time` is the seconds it takes as a whole, `health` the share the revived one gets |
+| `gold.share` | `world, amount` (mutable): gold from a kill or an object is about to be shared among the living |
 | `server.settings` | `max_players, friendly_fire, max_enemies` (all mutable): at the server's start and after every change by the host |
 | `damage.before` | `world, attacker, target, amount, type ("physical"/"magical"/"pure"), proc, tags, crits, cancel` |
 | `damage.after` | same, plus `killed`, `evaded`, `absorbed` (taken by barriers); `amount` is final, barriers' part included |
@@ -1408,7 +1485,7 @@ during a run unless a handler lowers it.
 | `boss.phase` | `world, enemy, def_id, phase` (1 = the first), `items` (mutable: what the phase gives) |
 | `boss.killed` | `world, enemy, def_id` |
 | `finale.start` | `world, finale` (the boss's, default `victory`), `def_id, cancel`: `victory` wins the run at once, `evacuation` brings the landing zone and the void fog; cancel to stage your own ending, and end the run yourself with `world.finish_run(true)` |
-| `evacuation.start` | `world, position, rules` (mutable: Evacuation.DEFAULTS and what the boss changed): the boss is dead and the ship aims |
+| `evacuation.start` | `world, position, rules` (mutable: the rules `evacuation_*` and what the boss changed): the boss is dead and the ship aims |
 | `evacuation.open` | `world, position, radius`: the ship has fired, the landing zone is open |
 | `evacuation.leave` | `world, player, time` (mutable: seconds until departure), `cancel`: a player in the zone wants to leave, the void fog is about to come |
 | `evacuation.end` | `world, saved, lost` (peer ids of the living in the zone and outside): the countdown is over, the run ends right after |
