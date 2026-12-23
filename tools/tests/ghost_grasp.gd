@@ -97,6 +97,17 @@ func _check_choice() -> void:
 	var through := aim._mark.material_override.next_pass as ShaderMaterial
 	_check("... and shines through what hides it", ["depth_test_disabled" in through.shader.code,
 		through.shader.get_shader_uniform_list().size() > 5], [true, true])
+	var place := aim.global_position
+	aim.global_position = Vector3.ZERO
+	# What only the server has.
+	var enemies := _world.enemies
+	var lag_comp := _world.lag_comp
+	_world.enemies = null
+	_world.lag_comp = null
+	aim.follow(_world, 7)
+	_world.enemies = enemies
+	_world.lag_comp = lag_comp
+	_check("... on a client too", aim.global_position.is_equal_approx(place), true)
 	_check("it stays", [await _frame(p), aim.active()], [[], true])
 	_check("the left button uses it, and throws no spear", [await _press(p, "mouse_left", false), aim.active()], [[grasp], false])
 	_check("... nor while it is still held", await _frame(p), [])
