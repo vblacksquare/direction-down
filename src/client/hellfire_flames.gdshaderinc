@@ -64,8 +64,12 @@ void vertex() {
 					* mix(1.0, INSTANCE_CUSTOM.y, smoothstep(1.2, 6.0, age)) * (1.0 + 1.3 * surge());
 		}
 	}
-	// Nothing tall right in one's face: the wider the clump, the further off it gives way.
-	alive *= smoothstep(width * 0.7 + 2.0, width * 1.5 + 9.0, distance(base.xz, CAMERA_POSITION_WORLD.xz));
+	// Nothing tall right in one's face: the wider the clump, the further off it gives way, and further still below an
+	// eye that looks down on it, where its tongues would stand out of the picture's edge as great shards.
+	float lift = clamp(CAMERA_POSITION_WORLD.y - base.y - 12.0, 0.0, 80.0);
+	float near = length(vec2(distance(base.xz, CAMERA_POSITION_WORLD.xz),
+			max(CAMERA_POSITION_WORLD.y - base.y - tall * 1.5, 0.0)));
+	alive *= smoothstep(width * 0.7 + 2.0 + lift * 0.6, width * 1.5 + 9.0 + lift * 1.1, near);
 
 	float phase = UV2.x * TAU + seed * 37.0;
 	up = UV.y;
