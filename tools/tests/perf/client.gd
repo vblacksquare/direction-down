@@ -154,6 +154,10 @@ func _run() -> void:
 		total += ms
 		print("  %-26s %7.3f ms/frame" % [section, ms])
 	print("  %-26s %7.3f ms/frame" % ["TOTAL", total])
+	var instances := 0
+	for layer: MultiMeshInstance3D in view._layers:
+		instances += layer.multimesh.visible_instance_count
+	print("  enemies in the MultiMeshes in the last frame: %d of %d" % [instances, view.cur.size()])
 	var herds := {}
 	for id: String in life.herds:
 		herds[id] = life.count_of(id)

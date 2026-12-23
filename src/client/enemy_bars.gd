@@ -9,6 +9,8 @@ const REACH := 50.0
 const FADE_FROM := 40.0
 ## Seconds between two looks at who stands with whom and what is behind a wall.
 const LOOK_TIME := 0.25
+## How far round its enemy's feet a bar may still be in the picture, metres.
+const BAR_REACH := 6.0
 ## Metres between a head and its bar.
 const ABOVE := 0.35
 ## Pixels at full size: health of one enemy and of a crowd, how much the strokes lean, the sign of an effect.
@@ -55,7 +57,7 @@ func update(p_world: World, delta: float) -> void:
 		var look := _look_in <= 0.0
 		if look:
 			_look_in = LOOK_TIME
-		bars = build(camera.global_position, look)
+		bars = build(camera.global_position, look, EnemyView.sides_of(camera))
 		Hooks.emit("enemy.bars", {"world": world, "bars": bars})
 		_place(camera, look, delta)
 	else:
@@ -72,8 +74,9 @@ func names(slot: int) -> bool:
 	return _placed.any(func(p: Array) -> bool: return p[0].slots.size() == 1 and p[0].slots[0] == slot and p[3] > 0.3)
 
 
-## The bars for a camera at `from`. regroup: also look again at who stands with whom.
-func build(from: Vector3, regroup: bool) -> Array:
+## The bars for a camera at `from`. regroup: also look again at who stands with whom. sides: of the camera
+## (EnemyView.sides_of): no bar is made for what is out of the picture.
+func build(from: Vector3, regroup: bool, sides: Array[Plane] = []) -> Array:
 	var view := world.enemy_view
 	var locale := TranslationServer.get_locale()
 	if locale != _titles_locale:
@@ -92,9 +95,11 @@ func build(from: Vector3, regroup: bool) -> Array:
 		crowds.regroup(bodies, alone)
 	var out: Array = []
 	for crowd in crowds.crowds:
-		out.append(_crowd_bar(crowd, bodies))
+		if EnemyView.in_sight(sides, crowd.centre, from.distance_squared_to(crowd.centre), BAR_REACH):
+			out.append(_crowd_bar(crowd, bodies))
 	for slot: int in bodies:
-		if not crowds.of_slot.has(slot):
+		var at: Vector3 = bodies[slot][2]
+		if not crowds.of_slot.has(slot) and EnemyView.in_sight(sides, at, from.distance_squared_to(at), BAR_REACH):
 			out.append(_single_bar(slot, bodies[slot]))
 	return out
 
@@ -128,7 +133,11 @@ func _crowd_bar(crowd: EnemyCrowds.Crowd, bodies: Dictionary) -> Dictionary:
 		for e: int in view.debuffs_of(slot):
 			effects[e] = int(effects.get(e, 0)) + 1
 	var count := crowd.members.size()
-	var title := Describe.enemy_name(view.types()[crowd.type], null).to_upper()
+	var kind: int = crowd.type * 256
+	var title: String = _titles.get(kind, "")
+	if title == "":
+		title = Describe.enemy_name(view.types()[crowd.type], null).to_upper()
+		_titles[kind] = title
 	return {"key": "c%d" % crowd.id, "slots": crowd.members.keys(), "count": count,
 		"name": "×%d  %s" % [count, title], "color": UiStyle.bone, "share": health / maxf(full, 1.0),
 		"text": "%d / %d" % [ceili(health), ceili(full)], "effects": _sorted(effects),

@@ -35,6 +35,18 @@ const JOLT_TIME := 0.42
 const JOLT_PUSH := 0.3
 const JOLT_TILT := 0.5
 
+## What the camera does not see is neither drawn nor animated: a MultiMesh is culled as one, so every body left in it
+## costs its triangles. Kept all the same: whatever stands this near the camera (its shadow may fall in sight), and
+## this many metres past the edges of the picture, more for a big body.
+const KEEP_NEAR := 9.0
+const KEEP_MARGIN := 3.0
+## ... and a little more the further off it is (metres a metre): the camera may still turn within the frame.
+const TURN_MARGIN := 0.12
+## Beyond this an animation is stepped every other frame.
+const SLOW_FROM := 35.0
+## Camera3D.get_frustum(): the planes of its left, top, right and bottom sides.
+const SIDE_PLANES: Array[int] = [2, 3, 4, 5]
+
 
 ## Playback state of one animated enemy.
 class Pose:
@@ -48,6 +60,7 @@ class Pose:
 	var reaction: EnemyAnim.Clip  # the hurt clip being played, plays to its end
 	var wanted := ""  # a state to react with when it can
 	var wanted_time := 0.0
+	var data := Color()  # the instance data last worked out
 
 
 ## slot -> [gen, type, position, yaw, health, from position, from yaw, start time, duration, tick,
@@ -104,6 +117,9 @@ var _full_health: Dictionary = {}  # slot -> [gen, full health]
 ## The enemies drawn burning in the last frame, for Flames: [transform of the feet, radius, height, slot,
 ## colour of the flames] each.
 var burning: Array = []
+## Per type: how much of a body is taken for its reach when it is asked whether the camera sees it.
+var _reaches: PackedFloat32Array = []
+var _frame := 0
 var _jolts: Dictionary = {}  # slot -> [gen, seconds since the blow, direction, power]
 
 static var _shader: Shader
@@ -214,6 +230,7 @@ void fragment() {
 		mmi.multimesh = mm
 		add_child(mmi)
 		_layers.append(mmi)
+		_reaches.append(maxf(def.radius, def.height))
 		var burn := EnemyBurn.layer(mmi, def.height)
 		burn.set_meta("ink", burn.material_overlay)
 		add_child(burn)
@@ -582,6 +599,12 @@ func _process(delta: float) -> void:
 	var time_dial := Dials.of("enemy_time")
 	var effect_defs := Effects.defs()
 	var pulse_time := MatchClock.now() * 12.0
+	_frame += 1
+	var camera := get_viewport().get_camera_3d() if is_inside_tree() else null
+	var eye := camera.global_position if camera else Vector3.ZERO
+	var sides: Array[Plane] = []
+	if camera:
+		sides = sides_of(camera)
 	for slot in cur:
 		var c: Array = cur[slot]
 		var t: int = c[1]
@@ -590,6 +613,10 @@ func _process(delta: float) -> void:
 		var body := (float(c[13]) if c.size() > 13 else 1.0) * size_dial  # _size(c)
 		var a := _progress(c, now)
 		var p: Vector3 = (c[5] as Vector3).lerp(c[2], a)
+		var far := eye.distance_squared_to(p) if camera else 0.0
+		if far > KEEP_NEAR * KEEP_NEAR and not in_sight(sides, p, far, KEEP_MARGIN + _reaches[t] * body * _elite_scale(c[12])):
+			_pass_over(slot, c, t, delta, body)
+			continue
 		var y := lerp_angle(c[6], c[3], a)
 		var mm := _layers[t].multimesh
 		var n := counts[t]
@@ -619,8 +646,14 @@ func _process(delta: float) -> void:
 		mm.set_instance_color(n, Color(4.0, 4.0, 4.0) if _flash.has(slot) else color)
 		var data := Color(0.0, 0.0, 0.0, 0.0)
 		if _anims[t]:
-			data = _animate(slot, c, _anims[t], _scales[t] * size, _defs[t].fly_height > 0.0,
-					0.0 if _paused or frozen else delta * (float(c[14]) if c.size() > 14 else 1.0) * time_dial)
+			var pose: Pose = _poses.get(slot)
+			var slow := far > SLOW_FROM * SLOW_FROM
+			if slow and (_frame + slot) & 1 == 1 and pose and pose.gen == c[0]:
+				data = pose.data
+			else:
+				var step := 0.0 if _paused or frozen else delta * (float(c[14]) if c.size() > 14 else 1.0) * time_dial
+				data = _animate(slot, c, _anims[t], _scales[t] * size, _defs[t].fly_height > 0.0, step * 2.0 if slow else step)
+				(_poses[slot] as Pose).data = data
 		data.a = c[12]
 		mm.set_instance_custom_data(n, data)
 		counts[t] = n + 1
@@ -633,6 +666,37 @@ func _process(delta: float) -> void:
 		_layers[t].multimesh.visible_instance_count = counts[t]
 		_burn_layers[t].multimesh.visible_instance_count = burnt_counts[t]
 	Perf.end("enemy_render", t0)
+
+
+## The planes of the camera's four sides, for in_sight().
+static func sides_of(camera: Camera3D) -> Array[Plane]:
+	var frustum := camera.get_frustum()
+	var out: Array[Plane] = []
+	for k in SIDE_PLANES:
+		out.append(frustum[k])
+	return out
+
+
+## Whether what stands at `p`, `distance_squared` from the camera and `reach` metres round, may be in the picture, also
+## after the camera has turned a little more within this frame. Without planes everything is.
+static func in_sight(sides: Array[Plane], p: Vector3, distance_squared: float, reach: float) -> bool:
+	var margin := reach + sqrt(distance_squared) * TURN_MARGIN
+	for side in sides:
+		if side.distance_to(p) > margin:
+			return false
+	return true
+
+
+## An enemy out of sight: only what must not wait is stepped. Its animation takes up where the server's counters are
+## when it comes into sight again, without playing what was missed.
+func _pass_over(slot: int, c: Array, type: int, delta: float, size: float) -> void:
+	if _jolts.has(slot):
+		_jolted(slot, c[0], type, delta, size)
+	_tilts.erase(slot)
+	var pose: Pose = _poses.get(slot)
+	if pose:
+		pose.attack = c[10]
+		pose.hurt = false
 
 
 ## The arriving and dead figures, drawn with their type's enemies; the ones burning away on a layer of their own.

@@ -12,7 +12,8 @@ func _run() -> void:
 	var stages := arg("stages", 4)
 	Settings.values = Settings.defaults()
 	_setup_match(enemies)
-	_world.director.bench_enemies = 0
+	# --crowd=1: the new level is filled with them at once (the worst start there is).
+	_world.director.bench_enemies = enemies if arg("crowd", 0) > 0 else 0
 	print("[profile level] first enemies=%d stages=%d" % [enemies, stages])
 	var projectile := _player_projectile()
 	_counted = false
