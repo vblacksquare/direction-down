@@ -20,6 +20,7 @@ func _mod_init() -> void:
 	api.setting({"id": "speed", "type": "number", "default": %d, "min": 1, "max": 9, "step": 1, "server": true})
 	api.setting({"id": "mode", "type": "choice", "choices": ["calm", "wild"]})
 	api.setting({"id": "call", "type": "key", "bind": "K"})
+	api.motor_state({"devmod_held": 0.0})
 %s
 """
 const TEXTS := {"SETTING_DEVMOD_LOUD": "a", "SETTING_DEVMOD_SPEED": "b", "SETTING_DEVMOD_MODE": "c",
@@ -145,6 +146,7 @@ func _check_reload() -> void:
 	var lines: Array = ModDev.rerun("devmod")
 	var keys: Array = lines.map(func(l: Array) -> String: return l[0])
 	_check("a changed mod is run again", keys[0], "MODDEV_RELOADED")
+	_check("... and may declare its motor state again", Array(Mods.problems), [])
 	var got: Array = []
 	Hooks.emit("devmod.ping", {"got": got})
 	_check("... its hooks once, with the new code, its other files too", got, [22])

@@ -108,6 +108,8 @@ static func rerun(id: String = "") -> Array:
 	var world := ModMessages.world
 	if is_instance_valid(world):
 		for player: Player in world.players.values():
+			# Motor state the mod has only now begun to keep.
+			player.motor.merge(PlayerMotor.new_state())
 			player.recompute_stats()
 	Hooks.emit("mods.reloaded", {"id": id, "world": world})
 	lines.push_front(["MODDEV_RELOADED", id, info.version])

@@ -59,6 +59,7 @@ var rule_base: Dictionary = {} # mod id -> {rule id: value}, the same for rules;
 ## What mods add to the predicted movement state: name -> its value at first, and the names, sorted.
 var motor_state: Dictionary = {}
 var motor_fields: Array = []
+var motor_owners: Dictionary = {} # name -> the mod that added it
 var level_pieces: Dictionary = {} # id -> LevelPieceDef
 var vfx: Dictionary = {}        # id -> VfxDef, the mods' visual effects and changes to the game's (Fx)
 var animations: Dictionary = {} # id -> AnimationDef, the mods' hero animations
@@ -334,8 +335,9 @@ func register_command(def: CommandDef) -> void:
 	commands[def.id] = def
 
 
-func register_motor_field(field: String, value: Variant) -> void:
+func register_motor_field(field: String, value: Variant, mod_id: String = "") -> void:
 	motor_state[field] = value
+	motor_owners[field] = mod_id
 	motor_fields = motor_state.keys()
 	motor_fields.sort()
 
@@ -491,6 +493,7 @@ func clear() -> void:
 	Dials.refresh()
 	motor_state.clear()
 	motor_fields.clear()
+	motor_owners.clear()
 	level_pieces.clear()
 	PieceSolid.forget()
 	map_objects.clear()
