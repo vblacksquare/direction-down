@@ -3,7 +3,11 @@ class_name EnemyCodec
 ##
 ## Every packet decodes on its own:
 ##   u8 flags, u16 record count,
-##   [FLAG_MASK: u16 mask bytes, one bit per slot, set = the enemy in this slot is alive]
+##   [FLAG_MASK: u16 offset, u16 bytes, u16 bytes of the whole mask, then that part of it: one bit per slot, set = the
+##   enemy in this slot is alive. A mask too long for one packet comes in parts of MASK_CHUNK bytes]
+##   [FLAG_MOVES: u16 move count, s16 origin x, s16 origin z, then the moves: u16 slot (top bit = has y), in a u32
+##   12 bits each of x and z from the origin, 5 of yaw and the low 3 of the generation, [s16 y]. Only of an enemy the
+##   client has a record of and of which nothing but its place and facing has changed; y as in a record]
 ##   records: u16 slot (top bit = has y), u8 generation, u8 type (top bit = has extras), s16 x, s16 z, u8 yaw,
 ##   u8 state, [s16 y], [u8 extras: its elite index in EliteDef.table() + 1 (0: ordinary), plus HAS_SIZE, HAS_TIME and
 ##   APPEARING (a fresh spawn that is still coming into the world: the client shows that from when it first hears of
@@ -15,6 +19,14 @@ class_name EnemyCodec
 ## or a position that rounds into the neighbouring height cell.
 
 const FLAG_MASK := 1
+const FLAG_MOVES := 2
+const MASK_CHUNK := 1024
+const MASK_HEADER := 6
+const MOVES_HEADER := 6
+const MOVE_SIZE := 6
+const MOVE_SIZE_WITH_Y := 8
+## Offsets of a move from its packet's origin, in steps of 1 / SCALE: -MOVE_RANGE .. MOVE_RANGE - 1.
+const MOVE_RANGE := 2048
 const HAS_Y := 0x8000
 ## In the type byte: more bytes end the record, so an ordinary enemy costs no more for them.
 const HAS_EXTRAS := 0x80
@@ -84,19 +96,57 @@ static func encode_record(level: Level, slot: int, gen: int, type: int, p: Vecto
 	return b
 
 
-## Returns {"mask": PackedByteArray (empty if the packet has none), "has_mask": bool,
+## Writes a move (MOVE_SIZE bytes, MOVE_SIZE_WITH_Y with `y`) at `o`. dx, dz: from the packet's origin, in steps of
+## 1 / SCALE. y: NAN for one on the level.
+static func write_move(b: PackedByteArray, o: int, slot: int, dx: int, dz: int, yaw: float, gen: int, y: float) -> void:
+	if is_nan(y):
+		b.encode_u16(o, slot)
+	else:
+		b.encode_u16(o, slot | HAS_Y)
+		b.encode_s16(o + MOVE_SIZE, quantize(y))
+	b.encode_u32(o + 2, (dx + MOVE_RANGE) | (dz + MOVE_RANGE) << 12
+		| (int(fposmod(yaw, TAU) / TAU * 32.0) % 32) << 24 | (gen & 7) << 29)
+
+
+## Returns {"mask": PackedByteArray (empty if the packet has none), "has_mask": bool, "mask_from": its offset in the
+## whole mask, "mask_size": the size of that, "moves": [[slot, gen & 7, position, yaw], ...],
 ## "records": [[slot, gen, type, position, yaw, health, attacks, elite, size, time, appearing], ...]}.
 static func decode(level: Level, b: PackedByteArray) -> Dictionary:
-	var out := {"has_mask": false, "mask": PackedByteArray(), "records": []}
+	var out := {"has_mask": false, "mask": PackedByteArray(), "mask_from": 0, "mask_size": 0, "moves": [], "records": []}
 	if b.size() < HEADER_SIZE:
 		return out
 	var n := b.decode_u16(1)
 	var o := HEADER_SIZE
-	if b[0] & FLAG_MASK and o + 2 <= b.size():
-		var len := b.decode_u16(o)
+	if b[0] & FLAG_MASK and o + MASK_HEADER <= b.size():
+		var len := b.decode_u16(o + 2)
 		out.has_mask = true
-		out.mask = b.slice(o + 2, o + 2 + len)
-		o += 2 + len
+		out.mask_from = b.decode_u16(o)
+		out.mask_size = b.decode_u16(o + 4)
+		out.mask = b.slice(o + MASK_HEADER, o + MASK_HEADER + len)
+		o += MASK_HEADER + len
+	if b[0] & FLAG_MOVES and o + MOVES_HEADER <= b.size():
+		var moves := b.decode_u16(o)
+		var ox := b.decode_s16(o + 2)
+		var oz := b.decode_s16(o + 4)
+		o += MOVES_HEADER
+		for k in moves:
+			if o + MOVE_SIZE > b.size():
+				break
+			var head := b.decode_u16(o)
+			var v := b.decode_u32(o + 2)
+			var x := (ox + (v & 0xFFF) - MOVE_RANGE) / SCALE
+			var z := (oz + ((v >> 12) & 0xFFF) - MOVE_RANGE) / SCALE
+			var y := 0.0
+			var size := MOVE_SIZE
+			if head & HAS_Y:
+				if o + MOVE_SIZE_WITH_Y > b.size():
+					break
+				y = b.decode_s16(o + MOVE_SIZE) / SCALE
+				size = MOVE_SIZE_WITH_Y
+			else:
+				y = level.height_at(x, z)
+			out.moves.append([head & ~HAS_Y, v >> 29, Vector3(x, y, z), ((v >> 24) & 31) / 32.0 * TAU])
+			o += size
 	for k in n:
 		if o + RECORD_SIZE > b.size():
 			break

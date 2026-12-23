@@ -7,6 +7,9 @@ const FLASH_TIME := 0.08
 
 ## Extrapolate this far past the last update when the next one is late.
 const MAX_OVERSHOOT := 1.25
+## The same for one whose updates are this many seconds apart or more (_most).
+const SPARSE_STEP := 0.12
+const SPARSE_OVERSHOOT := 2.0
 ## Longest time one step is spread over.
 const MAX_STEP_TIME := 0.25
 ## Ground speed (m/s) that starts the walk cycle and the one below which it stops.
@@ -101,7 +104,8 @@ var _dead: Dictionary = {}
 ## Per type: the baked animation, null for a static model.
 var _anims: Array[EnemyAnim] = []
 var _level: Level
-var _mask_tick := -1
+## Offset of a part of the alive mask (EnemyCodec) -> the tick of the newest one heard.
+var _mask_ticks := {}
 var _paused := false
 var _visuals := true
 var _defs: Array[EnemyDef] = []
@@ -499,11 +503,16 @@ func push(b: PackedByteArray, tick: int, now: float) -> void:
 	if tick > _newest_tick:
 		_newest_tick = tick
 		_newest_at = now
-	if packet.has_mask and tick > _mask_tick:
-		_mask_tick = tick
+	var part: int = packet.mask_from
+	if packet.has_mask and tick > _mask_ticks.get(part, -1):
+		_mask_ticks[part] = tick
 		var mask: PackedByteArray = packet.mask
+		# The slots this part speaks of; the last one also of every slot past the mask.
+		var first := part * 8
+		var past: int = (part + mask.size()) * 8 if part + mask.size() < packet.mask_size else 0x7FFFFFFF
 		for slot: int in cur.keys():
-			if cur[slot][9] < tick and ((slot >> 3) >= mask.size() or not mask[slot >> 3] & (1 << (slot & 7))):
+			if slot >= first and slot < past and cur[slot][9] < tick \
+					and ((slot >> 3) - part >= mask.size() or not mask[(slot >> 3) - part] & (1 << (slot & 7))):
 				_gone[slot] = cur[slot]
 				_forget_side(slot, cur[slot][0])
 				cur.erase(slot)
@@ -512,7 +521,7 @@ func push(b: PackedByteArray, tick: int, now: float) -> void:
 		var slot: int = r[0]
 		var old: Variant = cur.get(slot)
 		if old == null:
-			if tick >= _mask_tick:
+			if tick >= _mask_ticks.get((slot >> 3) / EnemyCodec.MASK_CHUNK * EnemyCodec.MASK_CHUNK, -1):
 				_tilts.erase(slot)
 				cur[slot] = [r[1], r[2], r[3], r[4], r[5], r[3], r[4], now, 1.0 / 30.0, tick, r[6], 0.0, r[7], r[8], r[9]]
 				_fresh(r, now)
@@ -524,20 +533,34 @@ func push(b: PackedByteArray, tick: int, now: float) -> void:
 				cur[slot] = [r[1], r[2], r[3], r[4], r[5], r[3], r[4], now, 1.0 / 30.0, tick, r[6], 0.0, r[7], r[8], r[9]]
 				_fresh(r, now)
 				continue
-			var a := _progress(old, now)
-			var from: Vector3 = (old[5] as Vector3).lerp(old[2], a)
-			var from_yaw := lerp_angle(old[6], old[3], a)
-			var elapsed := (tick - int(old[9])) * NetConst.PHYS_DT
-			var duration := clampf(elapsed, 1.0 / 30.0, MAX_STEP_TIME)
 			if r[6] != old[10] and _visuals:
 				_attack_sound(r[2], r[3])
-			var moved: Vector3 = r[3] - old[2]
-			# A climber on a wall walks up and down it.
-			var climbs: bool = r[2] < _climbs.size() and _climbs[r[2]]
-			var step := moved.length() if climbs else Vector2(moved.x, moved.z).length()
-			var speed := lerpf(old[11], step / elapsed, 1.0 - exp(-elapsed / SPEED_SMOOTHING))
-			cur[slot] = [r[1], r[2], r[3], r[4], r[5], from, from_yaw, now, duration, tick, r[6], speed, r[7], r[8], r[9]]
+			_go_on(slot, old, [r[1], r[2], r[3], r[4], r[5]], r[6], [r[7], r[8], r[9]], tick, now)
+	# Moves: only of what there is a record of; the rest of it stays as that record said.
+	for m: Array in packet.moves:
+		var slot: int = m[0]
+		var old: Variant = cur.get(slot)
+		if old != null and old[0] & 7 == m[1] and tick > old[9]:
+			_go_on(slot, old, [old[0], old[1], m[2], m[3], old[4]], old[10], [old[12], old[13], old[14]], tick, now)
 	Perf.end("enemy_decode", t)
+
+
+## The enemy in `slot`, drawn so far by `old`, goes on to what is now heard of it: `head` is [generation, type,
+## position, yaw, health], `body` [elite, size, time].
+func _go_on(slot: int, old: Array, head: Array, attacks: int, body: Array, tick: int, now: float) -> void:
+	var a := _progress(old, now)
+	var from: Vector3 = (old[5] as Vector3).lerp(old[2], a)
+	var from_yaw := lerp_angle(old[6], old[3], a)
+	var elapsed := (tick - int(old[9])) * NetConst.PHYS_DT
+	var duration := clampf(elapsed, 1.0 / 30.0, MAX_STEP_TIME)
+	var type: int = head[1]
+	var moved: Vector3 = (head[2] as Vector3) - (old[2] as Vector3)
+	# A climber on a wall walks up and down it.
+	var climbs: bool = type < _climbs.size() and _climbs[type]
+	var step := moved.length() if climbs else Vector2(moved.x, moved.z).length()
+	var speed := lerpf(old[11], step / elapsed, 1.0 - exp(-elapsed / SPEED_SMOOTHING))
+	cur[slot] = [head[0], type, head[2], head[3], head[4], from, from_yaw, now, duration, tick, attacks, speed, body[0],
+		body[1], body[2]]
 
 
 ## A record heard of for the first time: if the server says it has only just spawned, it comes into the world here.
@@ -572,7 +595,15 @@ func set_paused(value: bool) -> void:
 
 
 func _progress(c: Array, now: float) -> float:
-	return clampf((now - float(c[7])) / float(c[8]), 0.0, 1.0 if _paused else MAX_OVERSHOOT)
+	return clampf((now - float(c[7])) / float(c[8]), 0.0, _most(c))
+
+
+## How far past its newest position an enemy may be drawn, as a share of the way to it: further for one heard of
+## seldom (a far one, one of a horde), which would else stand still till the next word of it.
+func _most(c: Array) -> float:
+	if _paused:
+		return 1.0
+	return SPARSE_OVERSHOOT if float(c[8]) >= SPARSE_STEP else MAX_OVERSHOOT
 
 
 ## Replaces the effects of the enemies in slots [from, to) (EnemyWorld.effect_events) and of those the records are of
@@ -618,14 +649,16 @@ func living(from: Vector3, reach: float) -> Dictionary:
 	var now := Time.get_ticks_msec() / 1000.0
 	# Once for all: a horde is thousands of these.
 	var size_dial := Dials.of("enemy_size")
-	var most := 1.0 if _paused else MAX_OVERSHOOT
+	var usual := 1.0 if _paused else MAX_OVERSHOOT
+	var sparse := 1.0 if _paused else SPARSE_OVERSHOOT
 	var within := reach * reach
 	var types := _defs.size()
 	for slot: int in cur:
 		var c: Array = cur[slot]
 		if c[1] >= types or _dead.get(slot, -1) == c[0]:
 			continue
-		var feet := (c[5] as Vector3).lerp(c[2], clampf((now - float(c[7])) / float(c[8]), 0.0, most))  # _progress
+		var feet := (c[5] as Vector3).lerp(c[2], clampf((now - float(c[7])) / float(c[8]), 0.0,
+			sparse if float(c[8]) >= SPARSE_STEP else usual))  # _progress
 		if from.distance_squared_to(feet) <= within:
 			out[slot] = [c[0], c[1], feet, c[4], _full_health_of(slot, c), c[12],
 				(float(c[13]) if c.size() > 13 else 1.0) * size_dial]  # _size
@@ -1176,7 +1209,7 @@ func backs() -> BackField:
 				continue
 			if t < _defs.size() and appearances.of(slot, c[0]) == null:
 				var a := _progress(c, now)
-				var moving: Vector3 = (c[2] - c[5]) / float(c[8]) if a < MAX_OVERSHOOT and not _paused else Vector3.ZERO
+				var moving: Vector3 = (c[2] - c[5]) / float(c[8]) if a < _most(c) and not _paused else Vector3.ZERO
 				_backs.add((c[5] as Vector3).lerp(c[2], a), _defs[t].radius * _size(c), _defs[t].height * _size(c), moving)
 	return _backs
 

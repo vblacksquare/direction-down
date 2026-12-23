@@ -2,7 +2,7 @@ extends Node
 ## Hordes (EnemyWorld) on a real server-side World, on flat test ground: who becomes one, that the further back in the
 ## crowd a member is the less often it steps, that one deep in the crowd is hit, pushed, burnt, held and killed at once,
 ## that the coarser steps do not take the pressure off the player nor heap the crowd up in one spot, and that the same
-## seed gives the same result. The levels of detail are made small (horde_full and so on), so that a few hundred spiders
+## seed gives the same result; and that a client of ten thousand sees those around its player move. The levels of detail are made small (horde_full and so on), so that a few hundred spiders
 ## show what thousands do in a match.
 ## Exits with code 1 if a check fails.
 ##
@@ -40,6 +40,7 @@ func _physics_process(_delta: float) -> void:
 	_check_deep_is_reachable()
 	_check_pressure_and_shape()
 	_check_determinism()
+	_check_client()
 	print("[test] horde: %s" % ("ok" if _failed == 0 else "%d failed" % _failed))
 	get_tree().quit(1 if _failed > 0 else 0)
 
@@ -181,6 +182,72 @@ func _checksum() -> int:
 		out = hash([out, e.pos, e.vel, e.hp, e.yaw])
 	_end(p)
 	return out
+
+
+## A client of ten thousand knows them all, has those around its player where they are, loses the dead of any slot,
+## and no packet to it is over the limit.
+func _check_client() -> void:
+	var p := _start(false)
+	var e := _world.enemies
+	e.horde_full = 600
+	e.horde_near = 600
+	e.horde_deep = 500
+	_crowd(10000, 2.0, 42.0)
+	_world.replicator.forget(PEER)
+	var view := EnemyView.new()
+	view.setup(false, _world.level)
+	var tick := 0
+	var most := 0
+	var bytes := 0
+	var moves := 0
+	var dead: Array[int] = []
+	for n in 150:
+		tick += NetConst.SNAPSHOT_EVERY
+		_world.tick = tick
+		_steps(1)
+		if n == 130:
+			# One near the player and one in the last part of the mask.
+			dead = [e.nearest(p.position, 10.0, 1)[0], e.size - 1]
+			for i in dead:
+				e.kill(i)
+		_world.replicator.prepare()
+		for b in _world.replicator.packets_for(PEER, p, tick):
+			most = maxi(most, b.size())
+			if n >= 90:
+				bytes += b.size()
+				moves += EnemyCodec.decode(_world.level, b).moves.size()
+			view.push(b, tick, tick / 60.0)
+	# How far behind the client's newest word of each is from where it is.
+	var near := 0
+	var near_off := 0
+	var around := 0
+	var around_off := 0
+	var unknown := 0
+	for i in e.size:
+		if e.alive[i] == 0:
+			continue
+		var c: Array = view.cur.get(i, [])
+		if c.is_empty():
+			unknown += 1
+			continue
+		var d := _flat_distance(i, p.position)
+		var off: float = (c[2] as Vector3).distance_to(e.pos[i])
+		if d < 8.0:
+			near += 1
+			near_off += int(off > 0.8)
+		elif d < 15.0 and (e.pos[i] - p.position).dot(PlayerMotor.aim_dir(p.yaw, 0.0)) >= 0.0:
+			around += 1
+			around_off += int(off > 1.5)
+	print("[measure] 10000: %d within 8 m (%d off), %d ahead within 15 m (%d off), %d unknown, %.1f KB/s, %d moves a snapshot"
+		% [near, near_off, around, around_off, unknown, bytes / 60.0 * 30.0 / 1024.0, moves / 60])
+	_check("a client of 10000 knows nearly all of them", unknown < 100, true)
+	_check("... has those within 8 m where they are (%d of %d off)" % [near_off, near], near_off <= near * 0.02, true)
+	_check("... and those ahead within 15 m nearly so (%d of %d off)" % [around_off, around], around_off <= around * 0.05, true)
+	_check("... no packet is over the limit (%d)" % most, most <= EnemyReplicator.MAX_PACKET, true)
+	_check("... and the dead are gone, in any part of the mask", [view.cur.has(dead[0]), view.cur.has(dead[1])],
+		[false, false])
+	view.free()
+	_end(p)
 
 
 # --- Helpers -----------------------------------------------------------------------------------------
