@@ -230,7 +230,7 @@ func _add_finale() -> void:
 	_todo.append(func() -> void:
 		var fire := Hellfire.new()
 		_stage.add_child(fire)
-		fire.show())
+		fire.warm())
 
 
 func _add_sight() -> void:

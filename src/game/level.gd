@@ -102,6 +102,8 @@ var tide: LevelTide
 var _tide_view: TideView
 var _weather_view: WeatherView
 var _run_seed := 0
+## The planet burning (show_burning): how far the air has turned, 0 to 1, and to what colours.
+var _burning := {}
 ## Settings.graphics_revision the level was last dressed for.
 var _graphics_revision := -1
 
@@ -461,6 +463,40 @@ func update_outside(outside: float, delta: float) -> void:
 	_border_mat.set_shader_parameter("color", air.border_color.lerp(air.fog_color_lost, _fog_amount * 0.7))
 	if _env.volumetric_fog_enabled:
 		_env.volumetric_fog_density = lerpf(air.mist_air, air.mist_air_lost, _fog_amount)
+	_turn_air()
+
+
+## Client: the air and the light of the planet burning, over the planet's own (Hellfire.air). look: {"amount": 0 to
+## 1, "haze": Color of what is far off, "light": Color of what falls on everything}.
+func show_burning(look: Dictionary) -> void:
+	if look.get("amount", 0.0) <= 0.0 and _burning.get("amount", 0.0) <= 0.0:
+		return
+	_burning = look
+	_turn_air()
+
+
+func _turn_air() -> void:
+	if _env == null or _burning.is_empty():
+		return
+	var turned: float = _burning.amount
+	var haze: Color = _burning.haze
+	var light: Color = _burning.light
+	_sun.light_color = air.sun_color.lerp(light, turned)
+	_sun.light_energy = air.sun_energy * lerpf(1.0, 0.55, turned)
+	# The cold sky no longer lights the shade: a dim warm light does.
+	_env.ambient_light_color = haze.lerp(light, 0.25)
+	_env.ambient_light_sky_contribution = 1.0 - turned
+	_env.ambient_light_energy = air.ambient_energy * lerpf(1.0, 0.7, turned)
+	var fog: Color = air.fog_color.lerp(air.fog_color_lost, _fog_amount)
+	_env.fog_light_color = fog.lerp(haze, turned)
+	_env.volumetric_fog_albedo = air.mist_color.lerp(haze, turned)
+	_env.volumetric_fog_density = lerpf(air.mist_air, air.mist_air_lost, _fog_amount) * lerpf(1.0, 0.2, turned)
+	_border_mat.set_shader_parameter("color",
+		air.border_color.lerp(air.fog_color_lost, _fog_amount * 0.7).lerp(haze, turned))
+	# The mist on the ground is burnt off.
+	if _mist_mat:
+		_mist_mat.density = air.mist_density * lerpf(1.0, 0.12, turned)
+		_mist_mat.albedo = air.mist_color.lerp(haze, turned)
 
 
 ## Client, for tests and screenshots: builds all the scatter round a point at once, instead of over frames.
@@ -846,6 +882,7 @@ func show_air(p_air: Dictionary, with_sky: bool = true) -> void:
 	if with_sky:
 		for p: String in LevelAtmosphere.SKY:
 			_sky_mat.set_shader_parameter(p, air[LevelAtmosphere.SKY[p]])
+	_turn_air()
 
 
 ## The fog past the border of the playable map, thickening so slowly that no edge shows (border_fog.gdshader).
