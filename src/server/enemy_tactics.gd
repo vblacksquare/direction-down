@@ -195,6 +195,12 @@ func _share(i: int, salt: float) -> float:
 	return fposmod((i + 1) * 0.754878 + _enemies.gen[i] * salt, 1.0)
 
 
+## Enemy i is going up a wall: it goes its own way till it is over, not off to a side.
+func climbing(i: int) -> void:
+	use[i] = 0
+	think_at[i] = _enemies._step_count + THINK
+
+
 ## The id of the mood enemy i is in, "" for none.
 func mood_of(i: int) -> String:
 	return moods[mood[i]].id if mood[i] >= 0 else ""

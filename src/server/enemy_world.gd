@@ -1263,6 +1263,7 @@ func _climb(i: int, p: Vector3, np: Vector3, hv: Vector2, pace: float, dt: float
 		# A wall: up it, staying where it met it.
 		face = _wall_dir(p, p.y)
 		np = _along_face(p, minf(p.y + pace * dt, ahead), face)
+		tactics.climbing(i)
 	elif _block >= 0:
 		# An enemy in the way: up its side, staying where it met it and moving with it.
 		var b := pos[_block]
