@@ -116,7 +116,8 @@ const HORDE_NEAR := 15.0
 ## the time between two updates, up to EnemyView.MAX_STEP_TIME).
 const HORDE_NEAR_EVERY := 3
 const HORDE_DEEP_EVERY := 6
-## Cheap step: bodies a square metre takes before it is full, how hard a crowded one pushes to a freer side, how much the
+## Cheap step: bodies a square metre takes before it is full (every other one takes one fewer: on average about as
+## tightly as bodies that push each other one by one), how hard a crowded one pushes to a freer side, how much the
 ## ground may rise or fall under it before it is not plain, and the longest a full step moves a body in one go.
 const HORDE_CELL_CAP := 2
 const HORDE_SPREAD := 0.3
@@ -1169,15 +1170,15 @@ func _horde_step(i: int, def: EnemyDef, p: Vector3, edt: float, peer: int, targe
 	var hv := Vector2(v.x, v.z).lerp(steer, blend)
 	var np := Vector3(p.x + hv.x * edt, p.y, p.z + hv.y * edt)
 	var to_cell := clampi(floori((np.z + _half) / CELL), 1, w - 2) * w + clampi(floori((np.x + _half) / CELL), 1, w - 2)
-	if to_cell != c and _crowd[to_cell] >= HORDE_CELL_CAP and _crowd[to_cell] >= here - 1:
+	if to_cell != c and _crowd[to_cell] >= 1 + (to_cell & 1) and _crowd[to_cell] >= here - 1:
 		# Full ahead: along the one axis that is not, else it waits its turn.
 		var cell_x := c + (to_cell % w - cx)
 		var cell_z := c + (to_cell / w - cz) * w
-		if cell_x != c and _crowd[cell_x] < HORDE_CELL_CAP:
+		if cell_x != c and _crowd[cell_x] < 1 + (cell_x & 1):
 			np.z = p.z
 			hv.y = 0.0
 			to_cell = cell_x
-		elif cell_z != c and _crowd[cell_z] < HORDE_CELL_CAP:
+		elif cell_z != c and _crowd[cell_z] < 1 + (cell_z & 1):
 			np.x = p.x
 			hv.x = 0.0
 			to_cell = cell_z
