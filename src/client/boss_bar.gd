@@ -29,6 +29,7 @@ func _init() -> void:
 	_signs = Control.new()
 	_signs.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_signs.custom_minimum_size = Vector2(WIDTH, SIGN + 4.0)
+	_signs.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	_signs.draw.connect(func() -> void: EnemyBars.paint_effects(_signs, _signs.size * 0.5, _effects, SIGN, 1.0))
 	_signs.visible = false
 	add_child(_signs)

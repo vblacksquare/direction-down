@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://q0650euufxin"
-path="res://.godot/imported/effect_ghostly.svg-79087104e6ea9aeecee01aee7f133340.ctex"
+uid="uid://wjeqbj7ox3p0"
+path="res://.godot/imported/effect_freeze.png-2330ac7e88f0b4506a0f673ca111536e.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://mods/core/icons/effect_ghostly.svg"
-dest_files=["res://.godot/imported/effect_ghostly.svg-79087104e6ea9aeecee01aee7f133340.ctex"]
+source_file="res://mods/core/icons/effect_freeze.png"
+dest_files=["res://.godot/imported/effect_freeze.png-2330ac7e88f0b4506a0f673ca111536e.ctex"]
 
 [params]
 
@@ -41,6 +41,3 @@ process/hdr_as_srgb=false
 process/hdr_clamp_exposure=false
 process/size_limit=0
 detect_3d/compress_to=1
-svg/scale=1.0
-editor/scale_with_editor_scale=false
-editor/convert_colors_with_editor_theme=false
