@@ -42,8 +42,47 @@ func _physics_process(_delta: float) -> void:
 	_check_fire()
 	_check_client()
 	_check_new_run()
+	_check_crowds()
 	print("[test] camps: %s" % ("ok" if _failed == 0 else "%d failed" % _failed))
 	get_tree().quit(1 if _failed > 0 else 0)
+
+
+## However many play, every camp is guarded and the camps keep to their share of the enemy limit.
+func _check_crowds() -> void:
+	var limit := _world.director.max_enemies
+	var players := 1
+	# [players, enemy limit]
+	for crowd: Array in [[1, 300], [4, 300], [8, 300], [16, 300], [64, 300], [8, 150], [16, 80]]:
+		while players < crowd[0]:
+			players += 1
+			var p := _world._create_player(players, "T%d" % players, false, Vector3(0.0, 0.1, 0.0))
+			p.set_process(false)
+			p.set_physics_process(false)
+		while players > crowd[0]:
+			_world.players[players].free()
+			_world.players.erase(players)
+			players -= 1
+		_world.director.max_enemies = crowd[1]
+		_world._reset_run()
+		_world.camps.step(DT)
+		var camps := _world.camps.list
+		var standing := 0
+		for c: Dictionary in camps:
+			standing += c.members.size()
+		var what := "%d players, limit %d" % crowd
+		_check("%s: every camp has its core and guards" % what, camps.all(func(c: Dictionary) -> bool:
+			var cores: Array = c.members.filter(func(m: Dictionary) -> bool: return m.core)
+			return c.manned and c.members.size() >= 1 + Camps.MIN_GUARDS and cores.size() == 1), true)
+		var share := int(crowd[1] * Camps.LIMIT_SHARE)
+		_check("... within their share of the limit (%d of %d)" % [standing, share], standing <= share, true)
+		if crowd == [1, 300]:
+			_check("... one alone meets the full camps", standing, 41)
+		elif crowd[0] >= 8:
+			_check("... and a crowd fills most of the share", standing > share * 0.8, true)
+	var guards := {"a": 6, "b": 2}
+	_check("a smaller camp keeps its mix", [Camps._cut(guards, 8).count("b"), Camps._cut(guards, 4).count("a"),
+		Camps._cut(guards, 4).count("b")], [2, 3, 1])
+	_world.director.max_enemies = limit
 
 
 func _flat(a: Vector3, b: Vector3) -> float:
@@ -99,7 +138,8 @@ func _farthest(camp: Dictionary) -> float:
 
 func _check_limit() -> void:
 	var limit := _world.director.max_enemies
-	_world.director.max_enemies = 10
+	# Room for one of the camps' share, a core and no guards: no camp can be manned.
+	_world.director.max_enemies = 5
 	_step(1.0)
 	_check("with no room under the enemy limit a camp waits, not counted as cleared",
 		[_world.enemies.alive_count, _world.camps.list.any(func(c: Dictionary) -> bool: return c.cleared or c.manned)],
