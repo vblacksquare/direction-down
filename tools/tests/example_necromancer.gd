@@ -131,6 +131,7 @@ func _check_match() -> void:
 	_check("... a faction that is not theirs", [view.is_ally(rat), view.spared(rat), view.sides.has(rat)],
 		[false, false, true])
 	_check("... and an ordinary enemy", [view.is_ally(foe), view.sides.has(foe)], [false, false])
+	_check_looks(world, ally, foe)
 	var me := multiplayer.get_unique_id()
 	mod.api.send_to_server("ring", 0)
 	await _until(func() -> bool: return mod.got.has("ring"))
@@ -148,6 +149,26 @@ func _check_match() -> void:
 	_check("ten seconds later it is an enemy again", [view.is_ally(charmed), view.cur.has(charmed)], [false, true])
 	_check("the minion still serves", view.is_ally(minion), true)
 	main.free()
+
+
+## What a client does with what it was told: the bar names an ally, and aim and blows pass over it.
+func _check_looks(world: World, ally: int, foe: int) -> void:
+	TranslationServer.set_locale("ru")
+	var view := world.enemy_view
+	var bars := EnemyBars.new()
+	bars.world = world
+	add_child(bars)
+	var at: Vector3 = view.cur[ally][2]
+	var names := {}
+	for bar: Dictionary in bars.build(at, true):
+		for slot: int in bar.slots:
+			names[slot] = bar.name
+	_check("its bar says it is an ally", [str(names.get(ally)).begins_with("СОЮЗНИК"),
+		str(names.get(foe)).begins_with("СОЮЗНИК")], [true, false])
+	bars.free()
+	var near := view.in_cone(at + Vector3(0.0, 1.0, 0.0), Vector3.FORWARD, 40.0, -1.0)
+	_check("melee drawn on the client passes over it", [near.has(ally), near.has(foe)], [false, true])
+	_check("and aim assist does not pull to it", view.aim_targets(at, 40.0).size(), view.living(at, 40.0).size() - 1)
 
 
 func _connect(port: int) -> bool:

@@ -66,6 +66,9 @@ func _register() -> void:
 	_api.enemy_attack({"id": "t_ring", "shape": "circle", "radius": 3.0, "windup": 0.2, "cooldown": 1.0, "damage": 7.0})
 	_api.projectile({"id": "t_bolt", "speed": 40.0, "radius": 0.2, "life": 2.0})
 	_check("a definition may name its side", Mods.problems.size(), known)
+	_api.enemy({"id": "t_typo", "side": "player"})
+	var told := ModCheck.run([]).filter(func(line: String) -> bool: return "t_typo" in line)
+	_check("... and a side that reads like a slip is told of", told.size(), 1)
 
 
 func _check_sides() -> void:
