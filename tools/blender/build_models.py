@@ -977,15 +977,15 @@ def golem():
     return m
 
 
-def guardian():
-    """The planet guardian, the first planet's boss: see tools/blender/guardian.py."""
+def treant():
+    """The Rotten Tree, the first planet's boss: see tools/blender/treant.py."""
     tools = os.path.dirname(os.path.abspath(__file__))
     if tools not in sys.path:
         sys.path.append(tools)
-    import guardian as boss
+    import treant as boss
 
     MATERIALS.update(boss.MATERIALS)
-    m = Model("guardian")
+    m = Model("treant")
     boss.build(m)
     return m
 
@@ -995,7 +995,7 @@ MODELS = {
     "wisp": wisp,
     "spider": spider,
     "golem": golem,
-    "guardian": guardian,
+    "treant": treant,
 }
 
 # ---------------------------------------------------------------- export

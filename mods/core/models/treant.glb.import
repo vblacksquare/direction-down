@@ -3,13 +3,13 @@
 importer="scene"
 importer_version=1
 type="PackedScene"
-uid="uid://ce3750wdobhfh"
-path="res://.godot/imported/guardian.glb-986bd066bfc6da766c9069d521dda944.scn"
+uid="uid://b7simpus348px"
+path="res://.godot/imported/treant.glb-40103f01bd1b870a7c9e950e84f5d1d5.scn"
 
 [deps]
 
-source_file="res://mods/core/models/guardian.glb"
-dest_files=["res://.godot/imported/guardian.glb-986bd066bfc6da766c9069d521dda944.scn"]
+source_file="res://mods/core/models/treant.glb"
+dest_files=["res://.godot/imported/treant.glb-40103f01bd1b870a7c9e950e84f5d1d5.scn"]
 
 [params]
 

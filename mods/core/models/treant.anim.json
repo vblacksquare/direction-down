@@ -1,0 +1,170 @@
+{
+	"version": 1,
+	"vertices": 8301,
+	"ids_per_row": 2048,
+	"rows_per_frame": 5,
+	"frames": 236,
+	"data": "treant.vat",
+	"bounds": {
+		"position": [
+			-5.4948,
+			-8.407,
+			-8.1173
+		],
+		"size": [
+			11.0645,
+			17.5352,
+			11.6086
+		]
+	},
+	"height": 7.209,
+	"clips": {
+		"idle": {
+			"start": 0,
+			"frames": 24,
+			"fps": 5.0,
+			"loop": true,
+			"speed": 0.0
+		},
+		"walk": {
+			"start": 24,
+			"frames": 18,
+			"fps": 12.0,
+			"loop": true,
+			"speed": 2.688
+		},
+		"swipe_right": {
+			"start": 42,
+			"frames": 25,
+			"fps": 14.117647058823529,
+			"loop": false,
+			"speed": 0.0
+		},
+		"swipe_left": {
+			"start": 67,
+			"frames": 25,
+			"fps": 14.117647058823529,
+			"loop": false,
+			"speed": 0.0
+		},
+		"arrival": {
+			"start": 92,
+			"frames": 36,
+			"fps": 10.0,
+			"loop": false,
+			"speed": 0.0
+		},
+		"slam": {
+			"start": 128,
+			"frames": 20,
+			"fps": 14.074074074074073,
+			"loop": false,
+			"speed": 0.0
+		},
+		"slam_loop": {
+			"start": 148,
+			"frames": 9,
+			"fps": 15.0,
+			"loop": true,
+			"speed": 0.0
+		},
+		"slam_end": {
+			"start": 157,
+			"frames": 8,
+			"fps": 10.0,
+			"loop": false,
+			"speed": 0.0
+		},
+		"vines": {
+			"start": 165,
+			"frames": 19,
+			"fps": 12.0,
+			"loop": false,
+			"speed": 0.0
+		},
+		"vines_loop": {
+			"start": 184,
+			"frames": 14,
+			"fps": 11.666666666666668,
+			"loop": true,
+			"speed": 0.0
+		},
+		"vines_end": {
+			"start": 198,
+			"frames": 8,
+			"fps": 10.0,
+			"loop": false,
+			"speed": 0.0
+		},
+		"death": {
+			"start": 206,
+			"frames": 30,
+			"fps": 8.055555555555555,
+			"loop": false,
+			"speed": 0.0
+		},
+		"attack": {
+			"start": 42,
+			"frames": 25,
+			"fps": 14.117647058823529,
+			"loop": false,
+			"speed": 0.0
+		}
+	},
+	"sockets": {
+		"swipe_right": {
+			"clip": "swipe_right",
+			"time": 0.95,
+			"position": [
+				1.1304,
+				1.2965,
+				-4.3141
+			]
+		},
+		"swipe_left": {
+			"clip": "swipe_left",
+			"time": 0.95,
+			"position": [
+				-1.1314,
+				1.3008,
+				-4.3091
+			]
+		},
+		"arrival": {
+			"clip": "arrival",
+			"time": 2.6,
+			"position": [
+				2.6369,
+				0.0437,
+				-2.1898
+			]
+		},
+		"slam": {
+			"clip": "slam",
+			"time": 1.35,
+			"position": [
+				0.2099,
+				0.618,
+				-3.7591
+			]
+		},
+		"vines": {
+			"clip": "vines",
+			"time": 1.5,
+			"position": [
+				2.2964,
+				0.0692,
+				-2.3772
+			]
+		},
+		"attack": {
+			"clip": "attack",
+			"time": 0.95,
+			"position": [
+				1.1304,
+				1.2965,
+				-4.3141
+			]
+		}
+	}
+}

@@ -1,6 +1,7 @@
 extends RefCounted
-## The first planet's boss, the planet guardian: its attacks, the items that carry them (one set per phase,
-## so another enemy given one fights that way too) and the enemy itself. Registered like any mod's content.
+## The first planet's boss, the Rotten Tree: a treant three golems tall. Its attacks, the items that carry them (so another
+## enemy given one fights that way too) and the enemy itself. Registered like any mod's content.
+## Whatever it hits is flung far away; its own kind too, but that does not hurt them. It has a single phase.
 ## Numbers are placeholders until balancing.
 
 var api: ModApi
@@ -14,7 +15,7 @@ func register() -> void:
 	_sounds()
 	_attacks()
 	_items()
-	_guardian()
+	_treant()
 
 
 ## Made by tools/sounds/make_sounds.py.
@@ -28,32 +29,36 @@ func _sounds() -> void:
 		"min_interval": 0.1, "priority": 1, "max_distance": 80.0})
 	api.sound({"id": "boss_death", "files": ["sounds/boss/boss_death_01.wav"], "volume_db": 0.0, "pitch_random": 0.0,
 		"priority": 1, "max_distance": 150.0})
+	var swings := ["sounds/boss/treant_swing_01.wav", "sounds/boss/treant_swing_02.wav", "sounds/boss/treant_swing_03.wav"]
+	api.sound({"id": "treant_swing", "files": swings, "volume_db": 0.0, "pitch_random": 0.05, "max_voices": 2,
+		"min_interval": 0.1, "priority": 1, "max_distance": 80.0})
+	api.sound({"id": "treant_vines", "files": ["sounds/boss/treant_vines_01.wav", "sounds/boss/treant_vines_02.wav"],
+		"volume_db": 0.0, "pitch_random": 0.04, "max_voices": 2, "min_interval": 0.1, "priority": 1, "max_distance": 90.0})
 
 
+## Windups and recoveries are those of its clips (tools/blender/treant_anim.py).
 func _attacks() -> void:
-	var warn := {"warn_sound": "boss_warning", "hit_sound": "boss_slam", "mark": "crater"}
 	var attack := func(d: Dictionary) -> void:
-		d.merge(warn)
+		d.merge({"warn_sound": "boss_warning", "hit_sound": "boss_slam", "mark": "crater", "shove": true})
 		api.enemy_attack(d)
 	# The blow it arrives with.
-	attack.call({"id": "guardian_arrival", "anim": "arrival", "shape": "circle", "radius": 6.0, "damage": 20.0, "windup": 2.5})
-	# Phase 1: a cone in front, a shockwave to jump over, rocks on every player, and a leap after those who
-	# keep away.
-	attack.call({"id": "guardian_slam", "anim": "slam", "shape": "cone", "reach": 9.0, "angle": 45.0, "damage": 35.0,
-		"windup": 1.1, "cooldown": 6.0, "max_range": 9.0})
-	attack.call({"id": "guardian_stomp", "anim": "stomp", "shape": "circle", "radius": 9.0, "height": 0.8, "damage": 28.0,
-		"windup": 1.3, "cooldown": 9.0, "max_range": 10.0})
-	attack.call({"id": "guardian_quake", "anim": "quake", "shape": "circle", "at": "players", "count": 8, "radius": 3.0,
-		"damage": 25.0, "windup": 1.4, "cooldown": 11.0, "max_range": 60.0})
-	attack.call({"id": "guardian_leap", "anim": "leap", "shape": "leap", "radius": 5.0, "damage": 30.0, "windup": 1.2,
-		"cooldown": 8.0, "min_range": 12.0, "max_range": 80.0})
-	# Phase 2: waves of spiders and wisps.
-	attack.call({"id": "guardian_brood", "anim": "summon", "shape": "summon", "summon": {"spider": 5, "wisp": 2},
-		"windup": 2.0, "cooldown": 22.0, "max_range": 80.0})
-	# Phase 3: beams sweeping the arena, to be jumped over.
-	attack.call({"id": "guardian_beams", "anim": "beams", "shape": "beams", "count": 3, "length": 30.0, "width": 1.2,
-		"spin": 35.0, "duration": 6.0, "damage": 22.0, "damage_type": "magical", "windup": 1.8,
-		"cooldown": 18.0, "max_range": 80.0})
+	attack.call({"id": "treant_arrival", "anim": "arrival", "shape": "circle", "radius": 6.0, "damage": 20.0,
+		"windup": 2.6, "recover": 0.9, "knock": 14.0, "knock_up": 8.0})
+	# The common blow: an arm swept wide in front of it, the right one or the left.
+	for side: String in ["right", "left"]:
+		attack.call({"id": "treant_swipe_" + side, "anim": "swipe_" + side, "shape": "cone", "reach": 8.5, "angle": 75.0,
+			"damage": 30.0, "windup": 0.95, "recover": 0.75, "cooldown": 3.0, "max_range": 7.0, "knock": 14.0,
+			"knock_up": 7.0, "hit_sound": "treant_swing", "mark": ""})
+	# Both fists on the ground, and a wave running out from there, to be jumped over.
+	attack.call({"id": "treant_slam", "anim": "slam", "shape": "wave", "reach": 4.2, "radius": 4.5, "damage": 40.0,
+		"wave_damage": 22.0, "length": 20.0, "width": 1.2, "height": 0.8, "duration": 1.5, "windup": 1.35, "recover": 0.7,
+		"cooldown": 8.0, "max_range": 14.0, "knock": 15.0, "knock_up": 8.0})
+	# Vines seize those of its kind that are near, or pull spiders out of the ground, and throw them one by one.
+	attack.call({"id": "treant_vines", "anim": "vines", "shape": "vines", "radius": 24.0, "count": 3, "duration": 1.8,
+		"summon": {"spider": 3}, "throws": "treant_throw", "windup": 1.5, "recover": 0.7, "cooldown": 14.0, "min_range": 5.0,
+		"max_range": 60.0, "hit_sound": "treant_vines", "mark": "", "shove": false})
+	attack.call({"id": "treant_throw", "shape": "circle", "radius": 3.0, "damage": 26.0, "windup": 0.9, "recover": 0.6,
+		"knock": 12.0, "knock_up": 6.0, "warn_sound": ""})
 
 
 func _items() -> void:
@@ -61,43 +66,43 @@ func _items() -> void:
 	var item := func(d: Dictionary) -> void:
 		d.merge(own)
 		api.item(d)
-	item.call({"id": "guardian_fists",
-		"enemy_attacks": ["guardian_slam", "guardian_stomp", "guardian_quake", "guardian_leap"]})
-	item.call({"id": "guardian_brood", "enemy_attacks": ["guardian_brood"]})
-	item.call({"id": "guardian_rage", "stats": {"move_speed_pct": 40.0, "attack_speed_pct": 50.0}})
-	item.call({"id": "guardian_eye", "enemy_attacks": ["guardian_beams"]})
+	item.call({"id": "treant_limbs", "enemy_attacks": ["treant_swipe_right", "treant_swipe_left", "treant_slam"]})
+	item.call({"id": "treant_vines", "enemy_attacks": ["treant_vines"]})
 
 
-func _guardian() -> void:
+func _treant() -> void:
 	api.enemy({
-		"id": "planet_guardian",
-		"tracks": "guardian_track",
+		"id": "rotten_treant",
+		"tracks": "treant_track",
 		"health": 3000.0,
-		"speed": 3.0,
-		"damage": 20.0,
-		"attack_range": 3.8,
-		"attack_cooldown": 2.0,
-		"radius": 2.0,
-		"height": 5.5,
+		"speed": 2.7,
+		"behavior": _walk,
+		"attack_range": 4.0,  # how near it comes
+		"radius": 2.4,
+		"height": 7.2,
 		"cost": 0.0,
 		"weight": 0.0,
 		"gold": 200.0,
 		"control_resist": 80.0,
-		"color": Color(1.0, 0.35, 0.2),
-		# tools/blender/guardian.py; it stands as tall as modelled.
-		"model": "models/guardian.glb",
+		"color": Color(0.35, 0.42, 0.36),
+		# tools/blender/treant.py; it stands as tall as modelled.
+		"model": "models/treant.glb",
 		"death_sound": "boss_death",
 		"boss": {
-			"phases": [
-				{"below": 1.0, "items": {"guardian_fists": 1}, "name_key": "BOSS_PHASE_GUARD"},
-				{"below": 0.65, "items": {"guardian_brood": 1}, "name_key": "BOSS_PHASE_BROOD"},
-				{"below": 0.3, "items": {"guardian_rage": 1, "guardian_eye": 1}, "name_key": "BOSS_PHASE_RAGE"},
-			],
+			"phases": [{"below": 1.0, "items": {"treant_limbs": 1, "treant_vines": 1}}],
 			"health_per_player": 0.8,
 			"health_per_difficulty": 0.5,
-			"arrival": "guardian_arrival",
+			"arrival": "treant_arrival",
 			"director_rate": 0.25,
 			# The numbers of the way off the planet: the rules evacuation_*.
 			"finale": "evacuation",
 		},
 	})
+
+
+## It only walks up to its target: every blow of its is one of the attacks above, shown before it lands.
+static func _walk(turn: EnemyTurn) -> bool:
+	turn.facing = turn.to_target()
+	if turn.distance > turn.world.enemies.attack_range_of(turn.enemy):
+		turn.direction = turn.way()
+	return true

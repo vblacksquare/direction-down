@@ -1,10 +1,11 @@
 extends Node
-## The finale on a real server-side World with the base game loaded: the boss point, the boss's arrival and
+## The finale on a real server-side World with a boss of the tests (lib/test_boss.gd; the game's own is in treant.gd): the boss point, the boss's arrival and
 ## phases, telegraphed attacks that hit only who stays in them, winning, the new run after it, and what mods
 ## can change. Exits with code 1 if a check fails.
 ##
 ## Usage: godot --headless --path . --script res://tools/tests/run.gd -- res://tools/tests/boss.gd
 
+const TestBoss := preload("res://tools/tests/lib/test_boss.gd")
 const DT := 1.0 / 30.0
 const NOBODY := {"kind": "none"}
 
@@ -23,6 +24,7 @@ var _cancel_telegraph := false
 
 func _ready() -> void:
 	Mods.load_all("server")
+	TestBoss.install()
 	# Only what the fight itself brings.
 	Hooks.on("director.spawn", func(ctx: Dictionary) -> void: ctx.cancel = true)
 	Hooks.on("boss.phase", func(ctx: Dictionary) -> void: _phases.append(ctx.phase))
@@ -58,8 +60,8 @@ func _physics_process(_delta: float) -> void:
 
 
 func _check_data() -> void:
-	_check("the guardian is a boss", BossFight.bosses(), ["planet_guardian"] as Array[String])
-	var def: EnemyDef = Content.enemies["planet_guardian"]
+	_check("the boss is one", BossFight.bosses(), ["test_boss"] as Array[String])
+	var def: EnemyDef = Content.enemies["test_boss"]
 	for phase: Dictionary in def.boss.phases:
 		for item: String in phase.items:
 			_check("phase item %s exists" % item, Content.items.has(item), true)
@@ -68,7 +70,7 @@ func _check_data() -> void:
 	_world.difficulty = 50.0
 	var rolled := false
 	for i in 300:
-		rolled = rolled or _world.director._pick().id == "planet_guardian"
+		rolled = rolled or _world.director._pick().id == "test_boss"
 	_world.difficulty = 1.0
 	_check("the director never rolls it", rolled, false)
 
@@ -227,9 +229,9 @@ func _check_reuse() -> void:
 
 func _check_win() -> void:
 	var fight := _world.boss_fight
-	# What a boss does by default; the guardian's own finale is in evacuation.gd.
-	var data: Dictionary = (Content.enemies["planet_guardian"] as EnemyDef).boss
-	_check("the guardian's finale", data.finale, "evacuation")
+	# What a boss does by default; the way off the planet is in evacuation.gd.
+	var data: Dictionary = (Content.enemies["test_boss"] as EnemyDef).boss
+	_check("its finale", data.finale, "evacuation")
 	data.erase("finale")
 	_cast("guardian_stomp")
 	_ended.clear()

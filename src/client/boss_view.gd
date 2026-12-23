@@ -9,12 +9,15 @@ const LIFT := 0.15
 const POINT_COLOR := Color(1.0, 0.72, 0.15)
 const RING_WIDTH := 0.35
 const SEGMENTS := 48
+## How much a blow that flings people shakes the view next to it, and how many metres past its rim it is felt.
+const JOLT := 0.8
+const JOLT_REACH := 14.0
 
 var world: World
 ## As BossFight.state().
 var state := {"stage": "idle", "def_id": "", "slot": -1, "phase": 0, "phases": 0, "hp": 0.0, "max_hp": 1.0}
 ## id -> {"data": the telegraph, "time": seconds since it appeared, "node": Node3D or null, "fill": Node3D,
-## "beams": Node3D}
+## "beams": Node3D, "wave": GroundWave, "vines": GrabVines}
 var telegraphs: Dictionary = {}
 var _marker: Node3D
 var _rune: Node3D
@@ -110,10 +113,14 @@ func add_telegraph(data: Dictionary) -> void:
 	var id: int = data.id
 	if telegraphs.has(id):
 		return
-	var entry := {"data": data, "time": 0.0, "node": null, "fill": null, "beams": null}
+	var entry := {"data": data, "time": 0.0, "node": null, "fill": null, "beams": null, "wave": null, "vines": null}
 	telegraphs[id] = entry
 	if world.is_bot:
 		return
+	if data.get("flown", false):
+		for other: Dictionary in telegraphs.values():
+			if other.vines:
+				(other.vines as GrabVines).let_go(data.enemy)
 	var origin: Vector3 = data.points[0]
 	if data.sound != "":
 		Sfx.play_at(data.sound, origin)
@@ -141,7 +148,15 @@ func add_telegraph(data: Dictionary) -> void:
 				beams.add_child(beam)
 			beams.rotation.y = data.yaw
 			entry.beams = beams
+		"vines":
+			entry.vines = GrabVines.new()
+			node.add_child(entry.vines)
+			(entry.vines as GrabVines).setup(world, data)
 		_:
+			if data.shape == "wave":
+				entry.wave = GroundWave.new()
+				node.add_child(entry.wave)
+				(entry.wave as GroundWave).setup(world.level, data)
 			var half := deg_to_rad(data.angle) if data.shape == "cone" else PI
 			var radius: float = data.reach if data.shape == "cone" else data.radius
 			for p: Vector3 in data.points:
@@ -242,9 +257,15 @@ func _process(delta: float) -> void:
 			var def: EnemyAttackDef = Content.enemy_attacks.get(entry.data.get("attack", ""))
 			if def:
 				world.tracks.blow(def, entry.data)
+				_jolt(def, entry.data)
 		if entry.node == null:
 			continue
 		var data: Dictionary = entry.data
+		if entry.vines:
+			(entry.vines as GrabVines).draw(entry.time)
+		if entry.wave and entry.time >= data.windup:
+			(entry.fill as Node3D).visible = false
+			(entry.wave as GroundWave).run(entry.time - float(data.windup))
 		var k := clampf(entry.time / maxf(data.windup, 0.01), 0.01, 1.0)
 		for growing: Node3D in (entry.fill as Node3D).get_children():
 			growing.scale = Vector3(k, 1.0, k)
@@ -255,6 +276,19 @@ func _process(delta: float) -> void:
 			# Thin while it warns, full once it burns.
 			for beam: MeshInstance3D in beams.get_children():
 				beam.scale = Vector3(0.15, 0.5, 1.0) if burning < 0.0 else Vector3.ONE
+
+
+## A blow that flings people shakes the ground: the view of a player near it, and a ring of dust where it fell.
+func _jolt(def: EnemyAttackDef, data: Dictionary) -> void:
+	if world.is_bot or def.knock <= 0.0 or data.shape == "vines":
+		return
+	var p: Player = world.local_player
+	for at: Vector3 in data.points:
+		if data.shape != "cone":
+			Fx.shockwave(world.fx_root(), at, data.radius, EffectLoad.shine([at]))
+		if p:
+			var reach := float(data.reach if data.shape == "cone" else data.radius) + JOLT_REACH
+			p.shake = maxf(p.shake, JOLT * clampf(1.0 - p.position.distance_to(at) / reach, 0.0, 1.0))
 
 
 ## How fast an attack of the enemy in `slot` (-1: nobody's) runs, as on the server (EnemyAttacks).

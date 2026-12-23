@@ -478,6 +478,21 @@ func snapshot() -> Array:
 		last_processed_seq, hp, mana, gold, alive, fx, barrier, waiting, teleports, revive_progress, own_size, own_time]
 
 
+## Server: a blow flings the hero (m/s): he leaves the ground and flies on with that speed, whatever he was doing; a dash
+## catches him. The owner's prediction follows with the next snapshot.
+func knock(push: Vector3) -> void:
+	push *= Dials.of("knockback")
+	if not alive or push.is_zero_approx():
+		return
+	velocity = push
+	motor["grounded"] = false
+	motor["carry"] = true
+	for timer: String in ["coyote_time", "jump_buffer", "burst_time", "burst_wait", "cap_time", "hop_time"]:
+		motor[timer] = 0.0
+	motor["slide_vel"] = Vector3.ZERO
+	motor["slide_push"] = 0.0
+
+
 # --- Status effects (server) -------------------------------------------------
 
 func add_effect(e: int, time: float, stacks: int, power: float, source: int) -> void:

@@ -256,7 +256,7 @@ func _body_at(i: int, p: Vector3, r: float, targets: Array) -> Dictionary:
 		if not world.ref_invulnerable(body) and not _has_met(i, body):
 			return body
 	# Linear scan over enemies: fine while players fire few projectiles. Against each body's own size: the
-	# guardian's centre is metres above its feet.
+	# boss's centre is metres above its feet.
 	var enemies := world.enemies
 	var best := -1
 	var best_gap := 0.0

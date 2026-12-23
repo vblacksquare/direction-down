@@ -126,8 +126,8 @@ func _check_overrides() -> void:
 		_reset()
 	def.death_view = Callable()
 
-	var boss: EnemyDef = Content.enemies["planet_guardian"]
-	type = _show(3, "planet_guardian")
+	var boss: EnemyDef = Content.enemies["rotten_treant"]
+	type = _show(3, "rotten_treant")
 	boss.death = "burn"
 	_view.die(3, 1)
 	_run(0.1)

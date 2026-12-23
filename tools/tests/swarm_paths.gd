@@ -66,7 +66,7 @@ func _check_wide_bodies_and_gaps() -> void:
 	run = _chase("golem", Vector3(0.0, 0.0, -4.0), Vector3(0.0, 0.0, 34.0), 40.0)
 	_check("a golem gets to a player past it", run.reached, true)
 	_check("... round the end, not through the gap", run.widest > 12.0, true)
-	run = _chase("planet_guardian", Vector3(0.0, 0.0, -4.0), Vector3(0.0, 0.0, 26.0), 40.0)
+	run = _chase("rotten_treant", Vector3(0.0, 0.0, -4.0), Vector3(0.0, 0.0, 26.0), 40.0)
 	_check("the boss walks round a wall to a player", run.reached, true)
 	_check("... round its end", run.widest > 12.0, true)
 

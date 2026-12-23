@@ -47,7 +47,7 @@ func _check_variants() -> void:
 
 func _check_enemy_models() -> void:
 	for path: String in ["res://mods/core/models/golem.glb", "res://mods/core/models/spider.glb",
-			"res://mods/core/models/wisp.glb", "res://mods/core/models/guardian.glb"]:
+			"res://mods/core/models/wisp.glb", "res://mods/core/models/treant.glb"]:
 		var anim := EnemyAnim.of(path)
 		if anim == null:
 			continue  # not built in this checkout

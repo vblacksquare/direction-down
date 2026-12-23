@@ -7,10 +7,11 @@ extends RefCounted
 ##
 ## Shapes: "circle" (round the enemy, or under its targets with at = "players"), "cone" (in front, towards the
 ## nearest player), "leap" (a circle where the nearest player stands; the enemy jumps there), "beams"
-## (count beams from the enemy, turning while they are active) and "summon" (more enemies appear round it), and those mods add
-## (AttackShapeDef).
+## (count beams from the enemy, turning while they are active), "summon" (more enemies appear round it), "wave" (a blow
+## on the ground ahead, then a ring running out from it, to be jumped over) and "vines" (seizes the enemies round it and
+## throws them at the players, one after another), and those mods add (AttackShapeDef).
 
-const SHAPES := ["circle", "cone", "leap", "beams", "summon"]
+const SHAPES := ["circle", "cone", "leap", "beams", "summon", "wave", "vines"]
 
 var id := ""
 var shape := "circle"
@@ -26,24 +27,37 @@ var recover := 0.4
 ## Used only while the nearest player is within these distances, metres.
 var min_range := 0.0
 var max_range := 30.0
-## Circle and leap radius, metres.
+## Circle and leap radius, metres; of the blow a wave starts from; how far vines reach for enemies.
 var radius := 5.0
-## Cone length, metres, and half angle, degrees.
+## Cone length, metres, and half angle, degrees. Wave: how far ahead of the enemy the blow lands.
 var reach := 8.0
 var angle := 45.0
 ## > 0: only hits players whose feet are less than this above the ground, so it can be jumped over.
+## Of a wave only the ring.
 var height := 0.0
-## Circles under players and beams: how many.
+## Circles under players, beams, enemies vines throw (for one player; `per_player` adds): how many.
 var count := 3
 ## Beams: length and width, metres; turn speed, degrees per second; seconds they burn; height above the ground.
+## Wave: how far it runs and how thick the ring is, metres, and how many seconds it takes. Vines: `duration` is the
+## seconds all `count` throws take.
 var length := 30.0
 var width := 1.2
 var spin := 35.0
 var duration := 5.0
 var beam_height := 0.7
-## Summon: enemy id -> how many for one player; each further player adds this share of it.
+## Wave: damage of the ring; less than 0: that of the blow.
+var wave_damage := -1.0
+## Summon: enemy id -> how many for one player; each further player adds this share of it. Vines: whom they pull out of
+## the ground when there are fewer than `count` enemies near.
 var summon: Dictionary = {}
 var per_player := 0.5
+## How fast a player it hits is flung away, metres per second: along the ground and up.
+var knock := 0.0
+var knock_up := 0.0
+## Whether it flings the other enemies in it as well. They are not hurt, and bosses stand.
+var shove := false
+## Vines: the attack (a circle) an enemy they throw comes down as. The windup is its flight, longer from afar.
+var throws := ""
 ## Sound ids (SoundDef): when the telegraph appears and when it strikes.
 var warn_sound := ""
 var hit_sound := ""
@@ -78,8 +92,13 @@ func _init(d: Dictionary = {}, p_mod_id: String = "") -> void:
 	spin = float(d.get("spin", spin))
 	duration = float(d.get("duration", duration))
 	beam_height = float(d.get("beam_height", beam_height))
+	wave_damage = float(d.get("wave_damage", wave_damage))
 	summon = d.get("summon", {})
 	per_player = float(d.get("per_player", per_player))
+	knock = float(d.get("knock", knock))
+	knock_up = float(d.get("knock_up", knock_up))
+	shove = bool(d.get("shove", shove))
+	throws = str(d.get("throws", throws))
 	warn_sound = str(d.get("warn_sound", warn_sound))
 	hit_sound = str(d.get("hit_sound", hit_sound))
 	mark = str(d.get("mark", mark))

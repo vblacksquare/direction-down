@@ -162,15 +162,19 @@ then, fast ones run and strike faster; what each does comes from an item chests 
 
 ## The finale
 
-In the middle of the target site (marked on the minimap) stands the boss point. Press E next to it: the planet
-guardian arrives. Its strong attacks are shown in red on the ground before they land — step out, jump over the
-shockwave and the beams, or dash through. Under 65% health it calls spiders and wisps, under 30% it rages and
-sweeps the arena with beams. Killing it wins the run.
+In the middle of the target site (marked on the minimap) stands the boss point. Press E next to it: the
+Rotten Tree wakes, a treant three golems tall. Its attacks are shown in red on the ground before they land, and all of
+them fling whoever they hit far away, its own kind too (which does not hurt them):
 
-The guardian is half beast, half native machine, and each of its attacks has its own animation
-(`tools/blender/guardian.py`, `guardian_anim.py`):
+- it sweeps an arm wide in front of it, the right one or the left;
+- it brings both fists down, and a wave runs out over the ground — jump over it;
+- its vines seize up to three enemies near it (or pull spiders out of the ground) and throw them at the players one by one
+  — step out of the circle, or kill the thrown one in the air.
 
-![The planet guardian](docs/images/boss.png)
+It fights the same way to its end, and killing it opens the way off the planet. Each attack has its own animation
+(`tools/blender/treant.py`, `treant_anim.py`):
+
+![The Rotten Tree](docs/images/boss.png)
 
 ## How enemies find their way
 

@@ -92,16 +92,16 @@ func _check_dead_input() -> void:
 	client.queue_free()
 
 
-## Players' projectiles (mods) against bodies far bigger than a spider: the guardian and golems.
+## Players' projectiles (mods) against bodies far bigger than a spider: the boss and golems.
 func _check_shots_at_big_enemies() -> void:
 	_fresh_run()
 	var p := _join(1, "A")
 	p.items.erase("ghost_tide")  # no crits: the damage is compared
 	p.recompute_stats()
 	var at := _world.boss_fight.point() + Vector3(10.0, 0.0, 0.0)
-	_check("a shot at the guardian's chest hits it", _shoot_at("planet_guardian", "fireball", 4.0, at) > 0.0, true)
-	_check("... one over its head does not", _shoot_at("planet_guardian", "fireball", 8.5, at), 0.0)
-	_check("a splash shot that hits it hurts it", _shoot_at("planet_guardian", "boulder", 1.0, at), 50.0)
+	_check("a shot at the boss's chest hits it", _shoot_at("rotten_treant", "fireball", 4.0, at) > 0.0, true)
+	_check("... one over its head does not", _shoot_at("rotten_treant", "fireball", 11.0, at), 0.0)
+	_check("a splash shot that hits it hurts it", _shoot_at("rotten_treant", "boulder", 1.8, at), 50.0)
 	_check("... a golem too", _shoot_at("golem", "boulder", 2.0, at), 50.0)
 	_check("... a spider once, not twice", _shoot_at("spider", "boulder", 0.35, at), 50.0)
 
@@ -134,8 +134,8 @@ func _check_attacks_after_the_boss() -> void:
 	for k in 200:
 		_world.boss_fight.step(2.0 * DT)
 	var other := _world.enemies.spawn("golem", _world.boss_fight.point() + Vector3(8.0, 0.0, 0.0),
-		{"guardian_fists": 1}, 1.0)
-	_world.enemy_attacks.cast(Content.enemy_attacks["guardian_stomp"], other, _world.enemies.pos[other])
+		{"treant_limbs": 1}, 1.0)
+	_world.enemy_attacks.cast(Content.enemy_attacks["treant_slam"], other, _world.enemies.pos[other])
 	Combat.deal(_world, {"kind": "player", "id": 1}, {"kind": "enemy", "id": _world.boss_fight.slot}, 1e9, "pure", 0.0)
 	_check("the run goes on after the boss", [_world.boss_fight.stage, _world.run_over], ["dead", false])
 	_check("... with no telegraph left", _world.enemy_attacks.casts.size(), 0)

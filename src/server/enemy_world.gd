@@ -71,6 +71,14 @@ const JUMP_SPEED := 2.5
 ## An enemy up to this radius takes a shove in full (knock()).
 const KNOCK_RADIUS := 0.55
 const SHOVED_TIME := 0.3
+## `tossed`: flung by a blow, a wall stops it; or thrown at a place, which it reaches whatever is in the way.
+const TOSSED := 1
+const THROWN := 2
+## A body this wide flies as far as the blow sends it; a wider one less.
+const TOSS_RADIUS := 0.8
+## Seconds a flung enemy takes to get up, and how much of its speed it slides on with.
+const TOSS_STAGGER := 0.5
+const TOSS_SLIDE := 0.35
 ## Most bytes of records in one "efx" or "ehp" event, the size of an "efx" record without its effects, and the slot
 ## no enemy reaches (slots are 15 bits).
 const EFFECT_EVENT_BYTES := 960
@@ -132,6 +140,9 @@ var rooted := PackedFloat32Array()
 var hold_time := PackedFloat32Array()
 var hold_at := PackedVector3Array()
 var hold_pull := PackedFloat32Array()
+## An enemy flung through the air (toss(), throw_at()): 0 for none, or TOSSED, THROWN. Of one thrown hold_at is where its
+## feet come down and hold_pull the seconds until then.
+var tossed := PackedByteArray()
 ## Multipliers of each one's size and of how fast its own time runs, set by World.set_body, on top of its stats
 ## ("size_pct", "time_pct"); what the two add up to as clients get it (EnemyCodec.code); and that with the dials.
 var own_size := PackedFloat32Array()
@@ -270,6 +281,7 @@ func spawn(def_id: String, at: Vector3, item_stacks: Dictionary, hp_mult: float,
 		hold_time.append(0.0)
 		hold_at.append(Vector3.ZERO)
 		hold_pull.append(0.0)
+		tossed.append(0)
 		hp_mults.append(1.0)
 		own_size.append(1.0)
 		own_time.append(1.0)
@@ -327,6 +339,7 @@ func spawn(def_id: String, at: Vector3, item_stacks: Dictionary, hp_mult: float,
 	_ready_at[i] = {}
 	rooted[i] = 0.0
 	hold_time[i] = 0.0
+	tossed[i] = 0
 	_set_items(i, item_stacks)
 	hp[i] = max_hp[i]
 	_told_health[i] = 0.0
@@ -482,7 +495,7 @@ func step(dt: float) -> void:
 
 		# Level of detail: far enemies update every LOD_EVERY ticks with the accumulated time
 		# (riders every tick, so they keep up with what carries them).
-		if best_d2 > far2 and carrier[i] < 0 and (i + _step_count) % lod_every != 0:
+		if best_d2 > far2 and carrier[i] < 0 and tossed[i] == 0 and (i + _step_count) % lod_every != 0:
 			lod_dt[i] += dt
 			moved[i] = Vector3.ZERO
 			continue
@@ -508,6 +521,10 @@ func step(dt: float) -> void:
 		if hold_time[i] > 0.0:
 			_hang(i, edt)
 			moved[i] = Vector3.ZERO  # nobody rides along
+			continue
+		if tossed[i] != 0:
+			_sail(i, def, edt)
+			moved[i] = Vector3.ZERO
 			continue
 		var still := rooted[i] > 0.0
 		if still:
@@ -1292,6 +1309,7 @@ func hold(i: int, at: Vector3, seconds: float, pull: float = 0.0) -> bool:
 	hold_time[i] = seconds
 	hold_at[i] = at
 	hold_pull[i] = pull
+	tossed[i] = 0
 	strike_wait[i] = -1.0
 	carrier[i] = -1
 	shoved[i] = 0.0
@@ -1303,6 +1321,76 @@ func _hang(i: int, dt: float) -> void:
 	pos[i] = pos[i].lerp(hold_at[i], minf(1.0, dt / maxf(hold_pull[i], dt)))
 	hold_pull[i] = maxf(hold_pull[i] - dt, 0.0)
 	hold_time[i] -= dt
+
+
+## Flings an enemy off its feet (m/s) without hurting it: it flies, falls, and takes a moment to get up. Wide bodies and
+## those that resist control fly less far. Not for bosses, nor one held in the air: false.
+func toss(i: int, push: Vector3) -> bool:
+	if alive[i] == 0 or hold_time[i] > 0.0 or tossed[i] == THROWN or not defs[etype[i]].boss.is_empty():
+		return false
+	push *= Dials.of("knockback") * minf(1.0, TOSS_RADIUS / maxf(radius_of(i), 0.1)) \
+		* (1.0 - clampf(float(stats[i]["control_resist"]) / 100.0, 0.0, 1.0))
+	if push.length_squared() < 1.0:
+		return false
+	_launch(i, push, TOSSED)
+	return true
+
+
+## Throws an enemy, whatever its weight, so that its feet come down at `at` in so many seconds. Lets go of one that was
+## held. Not for bosses: false.
+func throw_at(i: int, at: Vector3, seconds: float) -> bool:
+	if alive[i] == 0 or seconds <= 0.0 or not defs[etype[i]].boss.is_empty():
+		return false
+	at.y += defs[etype[i]].fly_height
+	var way := at - pos[i]
+	hold_time[i] = 0.0
+	hold_at[i] = at
+	hold_pull[i] = seconds
+	_launch(i, way / seconds + Vector3(0.0, 0.5 * GRAVITY * Dials.of("gravity") * seconds, 0.0), THROWN)
+	yaw[i] = atan2(-way.x, -way.z)
+	return true
+
+
+func _launch(i: int, v: Vector3, how: int) -> void:
+	tossed[i] = how
+	vel[i] = v
+	strike_wait[i] = -1.0
+	carrier[i] = -1
+	shoved[i] = 0.0
+
+
+## One step of a flight begun by _launch().
+func _sail(i: int, def: EnemyDef, dt: float) -> void:
+	var level := world.level
+	var p := pos[i]
+	var v := vel[i]
+	var pull := GRAVITY * Dials.of("gravity")
+	var np := p + v * dt - Vector3(0.0, 0.5 * pull * dt * dt, 0.0)
+	v.y -= pull * dt
+	np.x = clampf(np.x, -_half + 1.0, _half - 1.0)
+	np.z = clampf(np.z, -_half + 1.0, _half - 1.0)
+	var ground := level.height_at(np.x, np.z)
+	if tossed[i] == TOSSED and ground > maxf(np.y, p.y) + STEP_UP:
+		np.x = p.x
+		np.z = p.z
+		v.x = 0.0
+		v.z = 0.0
+		ground = level.height_at(p.x, p.z)
+	var landed := v.y <= 0.0 and np.y <= ground + def.fly_height
+	if tossed[i] == THROWN:
+		hold_pull[i] -= dt
+		landed = hold_pull[i] <= 0.001
+		if landed:
+			np = hold_at[i]
+	elif landed:
+		np.y = ground + def.fly_height
+	if landed:
+		v = Vector3(v.x, 0.0, v.z) * TOSS_SLIDE
+		tossed[i] = 0
+		shoved[i] = SHOVED_TIME
+		rooted[i] = maxf(rooted[i], TOSS_STAGGER)
+	pos[i] = np
+	vel[i] = v
 
 
 ## seen: as in raycast().

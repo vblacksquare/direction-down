@@ -80,6 +80,13 @@ static func run(subscriptions: Array) -> Array[String]:
 				var mark := str(def.get(field))
 				if mark != "" and not Content.ground_marks.has(mark):
 					out.append(_unknown(def.mod_id, "%s %s" % [group[0], def.id], "ground mark", mark, Content.ground_marks.keys()))
+	for def: EnemyAttackDef in Content.enemy_attacks.values():
+		if def.shape == "vines":
+			var thrown: EnemyAttackDef = Content.enemy_attacks.get(def.throws)
+			if thrown == null:
+				out.append(_unknown(def.mod_id, "enemy attack " + def.id, "enemy attack", def.throws, Content.enemy_attacks.keys()))
+			elif thrown.shape != "circle":
+				out.append("%s: enemy attack %s: throws %s, which is not a circle" % [def.mod_id, def.id, def.throws])
 	for def: AbilityDef in Content.abilities.values():
 		var what := "ability " + def.id
 		if def.animation != "" and not Content.animations.has(def.animation):

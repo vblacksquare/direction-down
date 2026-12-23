@@ -155,6 +155,27 @@ def boss_warning(rng, i):
     return finish(room(rng, x, 0.5, 0.25), 1.4, 90.0)
 
 
+@sound("boss", 3)
+def treant_swing(rng, i):
+    # An arm as long as a tree sweeps past: old wood creaks as it lets go, then a wide low rush of air and rotten twigs.
+    s = 1.1
+    rush = moving(noise(rng, s), glide(s, (0, 160), (0.22, 900 + 120 * i), (0.6, 260), (s, 120)), 1.3) * swell(s, 0.24, 2.0, 2.4)
+    creak = moving(drive(saw(glide(0.5, (0, 74 - 5 * i), (0.5, 52)), 0.5), 2.0), glide(0.5, (0, 420), (0.5, 240)), 3.0) * decay(0.5, 0.14, 0.03)
+    return finish(room(rng, layers((rush, 1.0), (creak, 0.4), (thump(0.7, 90, 36, 0.08, 0.22), 0.8, 0.12),
+        (grains(rng, 0.8, 60, 500, 2800, 0.008), 0.3, 0.15)), 0.8, 0.22), 1.6, 35.0)
+
+
+@sound("boss", 2)
+def treant_vines(rng, i):
+    # The ground tears open and vines run out of it: soil, a wet stretch going up, wood straining.
+    s = 1.6
+    soil = grains(rng, 1.1, 110, 200, 1800, 0.012) * points(1.1, (0, 0.2), (0.12, 1), (1.1, 0))
+    pull = moving(noise(rng, s), glide(s, (0, 180), (0.7, 760 + 90 * i), (s, 380)), 3.5) * swell(s, 0.55, 1.4, 1.8)
+    strain = moving(drive(saw(glide(s, (0, 46), (s, 71 + 4 * i)), s), 2.2), glide(s, (0, 260), (s, 620)), 3.0) * swell(s, 0.9, 1.5, 1.6)
+    return finish(room(rng, layers((soil, 0.8), (pull, 0.7), (strain, 0.4), (thump(0.9, 100, 34, 0.07, 0.28), 0.9),
+        (bubbles(rng, 1.2, 30, 200, 800, 0.03), 0.25, 0.2)), 0.9, 0.25), 1.6, 35.0)
+
+
 # --- The way off the planet ---------------------------------------------------
 
 @sound("evacuation", 2)
