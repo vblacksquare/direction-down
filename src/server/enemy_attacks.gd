@@ -11,6 +11,9 @@ extends RefCounted
 ## The pauses between attacks are rules (Dials.RULES): "enemy_attack_pause", "enemy_attack_first_delay",
 ## "enemy_beam_rehit".
 ##
+## A telegraph may carry "safe": [[position, radius], ...], circles nobody standing in them is hit in (a shape's `aim`
+## puts them there), and "current": [speed, radius] (EnemyAttackDef.current).
+##
 ## Hooks: "enemy.telegraph" (change or cancel what is shown and hit), "enemy.strike".
 
 ## Half the width of a player, and their height, for hit checks.
@@ -204,6 +207,8 @@ func cast(def: EnemyAttackDef, slot: int, from: Vector3) -> bool:
 		"yaw": yaw, "radius": def.radius * big, "reach": def.reach * big, "angle": def.angle, "count": def.count,
 		"length": def.length * big, "width": def.width * big, "spin": deg_to_rad(def.spin), "beam_height": def.beam_height, "values": def.values.duplicate(true),
 		"windup": def.windup, "active": 0.0, "sound": def.warn_sound}
+	if def.current > 0.0:
+		t.current = [def.current, def.current_radius]
 	var pulled: Array = []  # [enemy id, point] of those vines pull out of the ground
 	var own: AttackShapeDef = Content.attack_shapes.get(def.shape)
 	match def.shape if own == null else "circle":
@@ -392,6 +397,8 @@ func _strike(c: Dictionary) -> bool:
 ## Whether a body this wide standing at `feet` is in a circle, a cone or a mod's shape.
 func _inside(def: EnemyAttackDef, t: Dictionary, feet: Vector3, radius: float) -> bool:
 	var own: AttackShapeDef = Content.attack_shapes.get(def.shape)
+	if is_safe(t, feet):
+		return false
 	for point: Vector3 in t.points:
 		var rise := feet.y - point.y
 		if absf(rise) > REACH_Y or (def.height > 0.0 and def.shape != "wave" and rise > def.height):
@@ -462,6 +469,36 @@ func _push(c: Dictionary, at: Vector3) -> Vector3:
 	var away := Vector3(at.x - from.x, 0.0, at.z - from.z)
 	var dir := away.normalized() if away.length_squared() > 0.01 else PlayerMotor.aim_dir(t.yaw, 0.0)
 	return dir * c.def.knock + Vector3(0.0, c.def.knock_up, 0.0)
+
+
+## Whether `feet` stand in one of the circles the telegraph leaves dry ("safe").
+static func is_safe(t: Dictionary, feet: Vector3) -> bool:
+	for safe: Array in t.get("safe", []):
+		if Vector2(feet.x - (safe[0] as Vector3).x, feet.z - (safe[0] as Vector3).z).length() <= float(safe[1]):
+			return true
+	return false
+
+
+## Where the current of one telegraph carries whoever has its feet at `feet`, m/s. Server and clients.
+static func current_of(t: Dictionary, feet: Vector3) -> Vector3:
+	var current: Array = t.get("current", [])
+	if current.is_empty():
+		return Vector3.ZERO
+	var to: Vector3 = (t.points[0] as Vector3) - feet
+	var flat := Vector3(to.x, 0.0, to.z)
+	var away := flat.length()
+	# Nothing right at the middle, so nobody shakes about there.
+	if away > float(current[1]) or away < 1.0:
+		return Vector3.ZERO
+	return flat / away * float(current[0])
+
+
+## The currents of the attacks under way at `feet`.
+func current_at(feet: Vector3) -> Vector3:
+	var out := Vector3.ZERO
+	for c: Dictionary in casts:
+		out += current_of(c.telegraph, feet)
+	return out
 
 
 ## How far from its middle a wave is `seconds` after the blow. Server and clients.

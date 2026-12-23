@@ -25,6 +25,9 @@ var scatter := ""
 var vista := ""
 ## Also built of the pieces that belong to no planet in particular.
 var common_pieces := true
+## The bosses that wait on it (EnemyDef ids with a `boss`): the boss point brings one of them. Empty: one of those no
+## planet names. The dictionary's "boss" may be one id or an array of them.
+var bosses: Array[String] = []
 ## func(run_seed: int, pieces: Array[LevelPieceDef], rules: Dictionary) -> LevelGenerator.Layout, instead of
 ## LevelGenerator.generate. The server and every client call it: the same arguments must give the same layout.
 var generator := Callable()
@@ -52,6 +55,9 @@ func _init(d: Dictionary = {}, p_mod_id: String = "") -> void:
 	scatter = str(d.get("scatter", ""))
 	vista = str(d.get("vista", ""))
 	common_pieces = bool(d.get("common_pieces", true))
+	var waiting: Variant = d.get("boss", [])
+	for id: Variant in (waiting if waiting is Array else [waiting]):
+		bosses.append(str(id))
 	generator = d.get("generator", Callable())
 	shape = d.get("shape", Callable())
 	tide = d.get("tide", {})

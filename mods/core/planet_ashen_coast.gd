@@ -101,6 +101,7 @@ static func register(api: ModApi) -> void:
 		"pitch_random": 0.0, "volume_random_db": 0.0})
 	api.planet({"id": ID, "atmosphere": AIR, "rules": RULES, "common_pieces": false, "blocks": DIR,
 		"textures": DIR + "/textures", "scatter": DIR + "/scatter", "vista": DIR + "/vista", "tide": TIDE,
+		"boss": "drowned_keeper",
 		"weather": {"clear": 2.0, "rain": 4.0, "storm": 2.5}, "shape": shape})
 
 

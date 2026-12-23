@@ -272,7 +272,7 @@ func motor_state(d: Dictionary) -> void:
 ## "level.choose". Belongs in a both-side mod.
 func planet(d: Dictionary) -> PlanetDef:
 	var def := PlanetDef.new(d, mod.id)
-	_check_fields("planet", def, d)
+	_check_fields("planet", def, d, ["boss"])
 	_check_values("planet %s: atmosphere" % def.id, def.atmosphere, LevelAtmosphere.DEFAULTS.keys())
 	for key: String in def.atmosphere:
 		if LevelAtmosphere.DEFAULTS.has(key) and not LevelAtmosphere.fits(key, def.atmosphere[key]):

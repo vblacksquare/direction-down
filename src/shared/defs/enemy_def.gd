@@ -33,6 +33,8 @@ var projectile := ""
 var preferred_range := 0.0
 ## Aim error, degrees.
 var spread := 0.0
+## A sea creature: the sea of a planet with a tide does not slow it.
+var tide_proof := false
 ## > 0: flies this high above the ground and over walls.
 var fly_height := 0.0
 ## Sound ids (SoundDef) played where it attacks (melee or a shot) and where it dies; "" for none.
@@ -58,7 +60,8 @@ var jump_height := 0.0
 ## "health_per_player", "health_per_difficulty": extra health per further player / point of difficulty,
 ## "arrival": EnemyAttackDef id of the blow it arrives with, "director_rate": the director's pace meanwhile,
 ## "finale": what its death leads to, "victory" or "evacuation" (hook "finale.start"), "evacuation": changes to
-## Evacuation.defaults}
+## Evacuation.defaults, "line_key": the line shown as it arrives, "arrival_tide" and a phase's "tide": where it calls
+## the sea (BossFight.tide_height), "drops": {item id: copies each living player gets when it dies}}
 var boss: Dictionary = {}
 ## func(turn: EnemyTurn) -> bool. Server only: decides where the enemy goes and what it does, at every update of it
 ## while a player lives. False leaves this update to the game's own behaviour.
@@ -86,6 +89,7 @@ func _init(d: Dictionary = {}, p_mod_id: String = "") -> void:
 	projectile = str(d.get("projectile", projectile))
 	preferred_range = float(d.get("preferred_range", preferred_range))
 	spread = float(d.get("spread", spread))
+	tide_proof = bool(d.get("tide_proof", tide_proof))
 	fly_height = float(d.get("fly_height", fly_height))
 	attack_sound = str(d.get("attack_sound", attack_sound))
 	death_sound = str(d.get("death_sound", death_sound))

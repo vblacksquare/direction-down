@@ -1711,6 +1711,51 @@ func _s_evacuation(state: Dictionary) -> void:
 	evacuation_view.apply(state)
 
 
+## The currents at `feet`, m/s: whatever the attacks under way carry a body with.
+func current_at(feet: Vector3) -> Vector3:
+	if is_server:
+		return enemy_attacks.current_at(feet)
+	return boss_view.current_at(feet) if boss_view else Vector3.ZERO
+
+
+## Server: the sea of a level with a tide goes to `height` (metres, the flat ground is 0) over `seconds` and stays
+## there until it is called elsewhere or let go. False: this level has no tide.
+func call_tide(height: float, seconds: float = 6.0) -> bool:
+	return _call_sea({"height": height, "seconds": seconds, "release": false})
+
+
+## Server: the called sea goes back to its own clock over `seconds`. False: nobody had called it.
+func release_tide(seconds: float = 8.0) -> bool:
+	if level.tide == null or level.tide.called.is_empty() or level.tide.called.release:
+		return false
+	return _call_sea({"height": 0.0, "seconds": seconds, "release": true})
+
+
+func _call_sea(call: Dictionary) -> bool:
+	if level.tide == null:
+		return false
+	level.tide.advance(run_time)
+	call.from = level.tide.height
+	call.since = run_time
+	level.tide.answer(call)
+	for rp: int in ready_peers:
+		if _reachable(rp):
+			_s_tide.rpc_id(rp, call)
+	return true
+
+
+## A player who joins (or comes back) gets the sea as it was called.
+func send_tide(peer: int) -> void:
+	if level.tide and not level.tide.called.is_empty():
+		_s_tide.rpc_id(peer, level.tide.called)
+
+
+@rpc("authority", "reliable")
+func _s_tide(call: Dictionary) -> void:
+	if level.tide:
+		level.tide.answer(call)
+
+
 ## The boss point and the fight (BossFight.state()); on join and on every change.
 @rpc("authority", "reliable")
 func _s_boss(state: Dictionary) -> void:

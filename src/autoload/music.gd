@@ -72,6 +72,8 @@ var track := ""
 ## How much is going on, 0..1.
 var level := 0.0
 var _boss := false
+## The boss's own track; "boss" unless it names another (EnemyDef.boss "music").
+var _boss_track := BOSS
 ## The match the music follows; the menu while there is none.
 var _world: Node
 var _run_over := false
@@ -100,8 +102,9 @@ func follow(world: Node) -> void:
 
 
 ## The boss fight's music on or off. It also goes off when the run ends or the match is left.
-func set_boss(active: bool) -> void:
+func set_boss(active: bool, p_track: String = BOSS) -> void:
 	_boss = active
+	_boss_track = p_track
 
 
 ## How much is going on, from the enemies near the player and the run's difficulty.
@@ -141,13 +144,13 @@ func step(delta: float) -> void:
 		level = intensity(_near_enemies(), _world.difficulty)
 	var wanted := MENU
 	if in_run:
-		wanted = BOSS if _boss else RUN
+		wanted = _boss_track if _boss else RUN
 	var heard := level
 	if Hooks.has_handlers("music.update"):
 		var ctx := Hooks.emit("music.update", {"world": _world if in_run else null, "track": wanted, "intensity": level})
 		wanted = str(ctx.track)
 		heard = float(ctx.intensity)
-	if wanted == BOSS:
+	if wanted == BOSS or (_boss and wanted == _boss_track):
 		heard = 1.0
 	if _player == null:
 		_build()
@@ -240,7 +243,11 @@ func _switch(wanted: String, heard: float) -> void:
 	if _player == null:
 		return
 	if not _tracks.has(wanted):
-		wanted = RUN if _tracks.has(RUN) else str(_tracks.keys()[0])
+		# A boss without its track gets the common one.
+		if _boss and _tracks.has(BOSS):
+			wanted = BOSS
+		else:
+			wanted = RUN if _tracks.has(RUN) else str(_tracks.keys()[0])
 	if wanted == track:
 		return
 	var info: Dictionary = _tracks[wanted]

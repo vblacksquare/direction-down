@@ -10,6 +10,9 @@ var clock: TideClock
 var height := 0.0
 var phase := ""
 var left := 0.0
+## The sea was called away from its clock (World.call_tide): {"from", "height", "since" (run time), "seconds",
+## "release": back to the clock instead of to "height"}. Empty: the clock alone.
+var called: Dictionary = {}
 var _level: Node
 
 
@@ -35,14 +38,40 @@ static func of(planet: PlanetDef, level: Node, run_seed: int, info: Dictionary) 
 	return LevelTide.new(level, TideClock.new(run_seed, start, ctx.tide), start)
 
 
+## The server's call, the same on every side: from there on the sea goes where it says (see `called`).
+func answer(call: Dictionary) -> void:
+	called = call
+
+
 ## Brings the sea to where it is at `time` of the run. Calling it again with the same time changes nothing.
 func advance(time: float) -> void:
 	var now := clock.at(time)
+	if not called.is_empty():
+		_follow(now, time)
 	height = now.height
 	left = now.left
 	if now.phase != phase:
 		phase = now.phase
 		Hooks.emit("tide.changed", {"level": _level, "phase": phase, "height": height, "time": time, "n": now.n})
+
+
+## Lays the call over what the clock says: the sea on its way there, then holding, or back on the clock.
+func _follow(now: Dictionary, time: float) -> void:
+	var seconds := maxf(float(called.seconds), 0.01)
+	var k := clampf((time - float(called.since)) / seconds, 0.0, 1.0)
+	var release: bool = called.release
+	if release and k >= 1.0:
+		called = {}
+		return
+	var to: float = now.height if release else float(called.height)
+	var rising: bool = to > float(called.from)
+	now.height = lerpf(float(called.from), to, smoothstep(0.0, 1.0, k))
+	if k < 1.0:
+		now.phase = TideClock.RISING if rising else TideClock.FALLING
+		now.left = seconds * (1.0 - k)
+	elif not release:
+		now.phase = TideClock.HIGH if to > lerpf(float(clock.rules.low), float(clock.rules.high), 0.5) else TideClock.LOW
+		now.left = 0.0
 
 
 ## How deep the sea is over `p`, metres; 0 for whoever is above it.

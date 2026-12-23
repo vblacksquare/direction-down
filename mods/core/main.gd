@@ -52,8 +52,10 @@ const Weather := preload("weather.gd")
 const Altars := preload("altars.gd")
 const GroundMarkKinds := preload("ground_marks.gd")
 const AshenCoast := preload("planet_ashen_coast.gd")
+const KeeperContent := preload("keeper.gd")
 ## Kept: its hook handlers live only as long as it does.
 var _elite_content: EliteContent
+var _keeper_content: KeeperContent
 
 
 func _mod_init() -> void:
@@ -70,6 +72,8 @@ func _mod_init() -> void:
 	_register_projectiles()
 	_register_enemies()
 	BossContent.new(api).register()
+	_keeper_content = KeeperContent.new(api)
+	_keeper_content.register()
 	_elite_content = EliteContent.new(api)
 	_elite_content.register()
 	_register_level()

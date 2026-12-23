@@ -89,7 +89,7 @@ static func declare_all() -> void:
 	Hooks.declare("projectile.back", "a returning projectile reached its owner: `position, damage`")
 	Hooks.declare("boss.activate", "`world, player, def_id, position, cancel`: a player activated the boss point; change `def_id` to bring another boss")
 	Hooks.declare("boss.spawned", "`world, enemy (slot), def_id`")
-	Hooks.declare("boss.phase", "`world, enemy, def_id, phase` (1 = the first), `items` (mutable: what the phase gives)")
+	Hooks.declare("boss.phase", "`world, enemy, def_id, phase` (1 = the first), `items` (mutable: what the phase gives), `tide` (mutable: where the phase calls the sea)")
 	Hooks.declare("boss.killed", "`world, enemy, def_id`")
 	Hooks.declare("finale.start", "`world, finale` (the boss's, default `victory`), `def_id, cancel`: `victory` wins the run at once, `evacuation` brings the landing zone and the void fog; cancel to stage your own ending, and end the run yourself with `world.finish_run(true)`")
 	Hooks.declare("evacuation.start", "`world, position, rules` (mutable: the rules `evacuation_*` and what the boss changed): the boss is dead and the ship aims")

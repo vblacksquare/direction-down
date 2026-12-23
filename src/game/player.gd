@@ -463,6 +463,7 @@ func _simulate(frame: Array, delta: float) -> Array[String]:
 	var used := Abilities.activate(self, frame)
 	motor["aim_mult"] = Abilities.move_mult(ability_state)
 	motor["ground_mult"] = world.level.ground_mult(position)
+	motor["drift"] = world.current_at(position)
 	PlayerMotor.step(self, frame, stats, motor, delta, world.enemy_backs, world.level.map_half, world.level.fog_depth())
 	mana = minf(mana + float(stats["mana_regen"]) * delta, stats["max_mana"])
 	return used

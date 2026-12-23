@@ -60,6 +60,10 @@ another enemy after the first one's death: compare `gen` before using one you ke
 | `func give_item(p: Player, item_id: String, count: int = 1) -> void` | Server: gives a player an item |
 | `func set_character(p: Player, character_id: String) -> void` | Server: makes a player another character, with its starting items only |
 | `func alive_player_count() -> int` | Players alive |
+| `func alive_player_targets() -> Array` | Server: `[peer, position]` of every living player |
+| `func call_tide(height: float, seconds: float = 6.0) -> bool` | Server: calls the sea to a height over some seconds; false on a level without a tide |
+| `func release_tide(seconds: float = 8.0) -> bool` | Server: gives a called sea back to its clock |
+| `func current_at(feet: Vector3) -> Vector3` | Metres a second the water and the attacks under way drag whoever stands there |
 | `func run_player_count() -> int` | Players taking part in the run, the dead too |
 | `func pick_enemy_spawn_point() -> Variant` | Server: a place out of the players' sight, or null |
 | `func encode_ref(r: Dictionary) -> int` | A body reference as one number, for an event |
