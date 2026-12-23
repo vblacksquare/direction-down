@@ -174,6 +174,8 @@ var posts: Dictionary = {}
 ## What blows do to them besides damage: pushes, lifts, interrupted attacks.
 var shoves: EnemyShoves
 var stats: Array[Dictionary] = []
+## Slot -> source -> {stat id: value}: what mods set on top of the items (World.set_modifier).
+var modifiers: Dictionary = {}
 var items: Array[Dictionary] = []
 ## Status effects. fx_mask has bit e set while effect e is active on the enemy; the per-effect
 ## arrays are indexed by i * _fx_n + e. The other fx_* arrays cache what the mask adds up to.
@@ -413,6 +415,13 @@ func add_items(i: int, extra: Dictionary) -> void:
 func _set_items(i: int, item_stacks: Dictionary) -> void:
 	var def := defs[etype[i]]
 	items[i] = item_stacks
+	var extra := {}
+	for source: String in modifiers.get(i, {}):
+		StatBlock.add(extra, modifiers[i][source])
+	if Effects.any_stats:
+		for e in _fx_n:
+			if fx_mask[i] & (1 << e) != 0:
+				StatBlock.add(extra, Effects.defs()[e].stats, fx_stacks[i * _fx_n + e])
 	var s := StatBlock.compute(StatBlock.with_own({
 		"max_health": def.health * hp_mults[i],
 		"move_speed": def.speed,
@@ -420,11 +429,18 @@ func _set_items(i: int, item_stacks: Dictionary) -> void:
 		"max_mana": 0.0,
 		"mana_regen": 0.0,
 		"control_resist": def.control_resist + (elite_defs[elite[i] - 1].control_resist if elite[i] > 0 else 0.0),
-	}, def.stats), item_stacks, true)
+	}, def.stats), item_stacks, true, extra, {"kind": "enemy", "id": i}, world)
 	stats[i] = s
 	_refresh_effects(i)
 	regen[i] = float(s["health_regen"])
 	_refresh_body(i)
+
+
+## Computes the stats anew after an effect or a modifier changed them; the enemy keeps its share of health.
+func restat(i: int) -> void:
+	var share := hp[i] / maxf(max_hp[i], 0.001)
+	_set_items(i, items[i])
+	hp[i] = max_hp[i] * share
 
 
 ## What the stats, World.set_body and the dials make of the body.
@@ -487,6 +503,7 @@ func kill(i: int) -> void:
 	if alive[i] == 0:
 		return
 	alive[i] = 0
+	modifiers.erase(i)
 	posts.erase(i)
 	_clear_effects(i)
 	_clear_barriers(i)
@@ -1111,6 +1128,8 @@ func add_effect(i: int, e: int, time: float, stacks: int, power: float, source: 
 	fx_time[k] = maxf(fx_time[k], time)
 	fx_source[k] = source
 	_refresh_effects(i)
+	if added > 0 and not def.stats.is_empty():
+		restat(i)
 
 
 func effect_stacks(i: int, e: int) -> int:
@@ -1134,6 +1153,7 @@ func _step_effects(i: int, dt: float) -> void:
 		fx_dot_timer[i] += Effects.TICK
 	var effect_defs := Effects.defs()
 	var changed := false
+	var stale := false
 	var mask := fx_mask[i]
 	var generation := gen[i]
 	for e in _fx_n:
@@ -1148,9 +1168,12 @@ func _step_effects(i: int, dt: float) -> void:
 		if fx_time[k] <= 0.0:
 			fx_mask[i] &= ~(1 << e)
 			changed = true
+			stale = stale or not effect_defs[e].stats.is_empty()
 			Effects.expired(world, {"kind": "enemy", "id": i}, e)
 	if changed:
 		_refresh_effects(i)
+	if stale and alive[i] == 1 and gen[i] == generation:
+		restat(i)
 
 
 func _refresh_effects(i: int) -> void:

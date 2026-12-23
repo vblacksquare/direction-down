@@ -43,6 +43,62 @@ func _starting(p: Player, character_id: String) -> Dictionary:
 	return out
 
 
+## Server: see World.set_modifier.
+func set_modifier(ref: Dictionary, source: String, stats: Dictionary) -> bool:
+	var known := {}
+	for id: Variant in stats:
+		if Content.stats.has(id) and typeof(stats[id]) in [TYPE_INT, TYPE_FLOAT]:
+			known[str(id)] = float(stats[id])
+		else:
+			push_warning("[mods] set_modifier %s: no stat \"%s\" or not a number%s" % [source, id,
+				ModCheck.hint(str(id), Content.stats.keys())])
+	var p: Player = world.players.get(ref.id) if ref.get("kind") == "player" else null
+	if p:
+		if _put(p.modifiers, source, known):
+			p.restat()
+			_send_modifiers(p)
+		return true
+	if ref.get("kind") != "enemy" or not world.ref_alive(ref):
+		return false
+	var mine: Dictionary = world.enemies.modifiers.get(ref.id, {})
+	if _put(mine, source, known):
+		world.enemies.modifiers[ref.id] = mine
+		world.enemies.restat(ref.id)
+	return true
+
+
+## Whether `sources` is different with `stats` as what `source` gives; empty takes the source away.
+static func _put(sources: Dictionary, source: String, stats: Dictionary) -> bool:
+	if stats.is_empty():
+		return sources.erase(source)
+	if sources.get(source) == stats:
+		return false
+	sources[source] = stats
+	return true
+
+
+## Server: a new run is about to begin, nothing a mod set stays.
+func new_run() -> void:
+	for p: Player in world.players.values():
+		if not p.modifiers.is_empty():
+			p.modifiers.clear()
+			_send_modifiers(p)
+
+
+## Server: `np` has entered, on `peer` and on everybody else's screen: what a spawn does not carry.
+func entered(peer: int, np: Player) -> void:
+	for p: Player in world.players.values():
+		if p != np and not p.modifiers.is_empty():
+			_s_modifiers.rpc_id(peer, p.peer_id, p.modifiers)
+	if not np.modifiers.is_empty():
+		_send_modifiers(np)
+
+
+func _send_modifiers(p: Player) -> void:
+	for rp: int in world.ready_peers:
+		_s_modifiers.rpc_id(rp, p.peer_id, p.modifiers)
+
+
 ## The copies a player has beyond what its character came with.
 func _collected(p: Player) -> Dictionary:
 	var out := p.items.duplicate()
@@ -68,3 +124,11 @@ func _s_character(peer_id: int, character: String, items: Dictionary) -> void:
 		p.recompute_stats()
 	if p == world.local_player and world.hud:
 		world.hud.refresh_items()
+
+
+@rpc("authority", "reliable")
+func _s_modifiers(peer_id: int, modifiers: Dictionary) -> void:
+	var p: Player = world.players.get(peer_id)
+	if p:
+		p.modifiers = modifiers
+		p.restat()

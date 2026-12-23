@@ -1121,6 +1121,13 @@ func set_character(p: Player, character_id: String, keep_items := false) -> void
 	builds.set_character(p, character_id, keep_items)
 
 
+## Server: what a mod's `source` adds to the stats of a player or an enemy on top of its items ({stat id: value}),
+## until the next run or until it is set anew; an empty dictionary takes it away. The body keeps its share of health.
+## False if there is no such body.
+func set_modifier(ref: Dictionary, source: String, stats: Dictionary) -> bool:
+	return builds.set_modifier(ref, source, stats)
+
+
 func give_item(p: Player, item_id: String, count: int = 1) -> void:
 	p.items[item_id] = int(p.items.get(item_id, 0)) + count
 	p.recompute_stats()
@@ -1443,6 +1450,7 @@ func _reset_run(choose: bool = true) -> void:
 	objects.spawn()
 	if is_server:
 		camps.plan()
+	builds.new_run()
 	for p: Player in players.values():
 		p.reset_status()
 		p.own_size = 1.0
@@ -1529,6 +1537,7 @@ func _ready_from(peer: int, character: String, n: int) -> void:
 		if _reachable(rp):
 			_s_spawn_player.rpc_id(rp, np.peer_id, np.player_name, np.items, np.position, np.yaw, np.pitch,
 				np.character)
+	builds.entered(peer, np)
 	objectives.send_to(peer)
 	currencies.send_to(peer)
 	entered.emit()

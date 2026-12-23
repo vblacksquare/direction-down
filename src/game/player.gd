@@ -55,6 +55,10 @@ var god := false
 ## Above 0 it flies through everything at this speed, m/s, and these stats hold whatever its items say (Cheats).
 var fly_speed := 0.0
 var stat_overrides: Dictionary = {}
+## What mods set on top of its items (World.set_modifier), source -> {stat id: value}; clients have a copy.
+var modifiers: Dictionary = {}
+## The effects whose stats are in `stats` (Effects.stat_key).
+var _effect_stats: Array = []
 ## Multipliers of its size and of how fast its own time runs, set by World.set_body on top of its stats and the dials.
 var own_size := 1.0
 var own_time := 1.0
@@ -216,7 +220,14 @@ func setup(p_world: World, p_peer_id: int, p_name: String, p_local: bool, with_v
 func recompute_stats() -> void:
 	var old_max := float(stats.get("max_health", 0.0))
 	var hero: CharacterDef = Content.characters.get(character)
-	stats = StatBlock.compute(hero.stats if hero else {}, items)
+	var extra := {}
+	for source: String in modifiers:
+		StatBlock.add(extra, modifiers[source])
+	if Effects.any_stats:
+		_effect_stats = Effects.stat_key(effects)
+		for i in range(0, _effect_stats.size(), 2):
+			StatBlock.add(extra, Effects.defs()[_effect_stats[i]].stats, int(_effect_stats[i + 1]))
+	stats = StatBlock.compute(hero.stats if hero else {}, items, false, extra, {"kind": "player", "id": peer_id}, world)
 	stats["max_health"] = float(stats["max_health"]) * Dials.of("player_health")
 	stats.merge(stat_overrides, true)
 	if old_max > 0.0:
@@ -232,6 +243,15 @@ func recompute_stats() -> void:
 	Abilities.sync(ability_state, items)
 	if accessories:
 		accessories.show_items(items)
+
+
+## Computes the stats anew after an effect or a modifier changed them. The share of health stays, so what comes and
+## goes neither heals nor hurts; a client keeps what the server told.
+func restat() -> void:
+	var health := hp
+	var share := hp / maxf(float(stats.get("max_health", 0.0)), 0.001)
+	recompute_stats()
+	hp = minf(share, 1.0) * float(stats["max_health"]) if alive and world.is_server else health
 
 
 ## How many times as big as an ordinary body it is: its "size_pct" stat, World.set_body and the dial.
@@ -313,12 +333,13 @@ func save_state() -> Dictionary:
 	return {"character": character, "items": items.duplicate(), "gold": gold, "hp": hp, "mana": mana,
 		"alive": alive, "waiting": waiting, "position": position, "velocity": velocity, "yaw": yaw, "pitch": pitch,
 		"motor": motor.duplicate(), "barrier": barrier.duplicate(), "barrier_time": barrier_time.duplicate(),
-		"own_size": own_size, "own_time": own_time}
+		"own_size": own_size, "own_time": own_time, "modifiers": modifiers.duplicate(true)}
 
 
 func restore_state(state: Dictionary) -> void:
 	character = state.character
 	items = state.items.duplicate()
+	modifiers = state.get("modifiers", {}).duplicate(true)
 	recompute_stats()
 	gold = state.gold
 	alive = state.alive
@@ -578,6 +599,13 @@ func _sync_motor_effects() -> void:
 	motor["stun_time"] = stun
 	motor["slow_mult"] = clampf(1.0 + move / 100.0, 0.1, 3.0)
 	motor["slow_time"] = 0.0 if move_time == INF else move_time
+	_sync_effect_stats()
+
+
+## The server after its effects changed, a client after a snapshot: the stats that come from them.
+func _sync_effect_stats() -> void:
+	if Effects.any_stats and Effects.stat_key(effects) != _effect_stats:
+		restat()
 
 
 # --- Barriers (server; see Barriers) ----------------------------------------------
@@ -657,6 +685,7 @@ func on_snapshot(s: Array, now: float) -> void:
 	effects.clear()
 	for entry: Array in s[12]:
 		effects[entry[0]] = [entry[2], entry[1], 0.0, 0]
+	_sync_effect_stats()
 	barrier.assign(s[13])
 	if is_local:
 		pending_state = s

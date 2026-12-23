@@ -79,6 +79,9 @@ static func run(subscriptions: Array) -> Array[String]:
 	for def: EffectDef in Content.effects.values():
 		if def.damage_type not in types:
 			out.append(_unknown(def.mod_id, "effect " + def.id, "damage type", def.damage_type, types))
+		for stat: String in def.stats:
+			if not Content.stats.has(stat):
+				out.append(_unknown(def.mod_id, "effect " + def.id, "stat", stat, Content.stats.keys()))
 	for def: AbilityDef in Content.abilities.values():
 		if def.weapon == null:
 			continue

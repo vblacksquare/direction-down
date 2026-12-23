@@ -13,12 +13,41 @@ var _lobby: Lobby
 var _console: Console
 var _world: World
 var _port := 0
+var _dir := OS.get_temp_dir().path_join("dd_builds_%d" % OS.get_process_id())
+
+## A mod both sides run: the server does what the test asks of it.
+const MOD := """extends ModBase
+
+
+func _mod_init() -> void:
+	api.effect({"id": "bt_haste", "duration": 60.0, "stats": {"move_speed": 3.0, "max_health": 80.0}})
+	api.receive_on_server("do", _do)
+
+
+func _do(ctx: Dictionary) -> void:
+	var p: Player = ctx.world.players[ctx.player.id]
+	match str(ctx.data):
+		"haste":
+			Effects.apply(ctx.world, ctx.player, ctx.player, "bt_haste")
+		"calm":
+			p.effects.clear()
+		"talent":
+			ctx.world.set_modifier(ctx.player, "talent", {"move_speed": 2.0, "max_health": 40.0})
+"""
 
 
 func _ready() -> void:
 	TranslationServer.set_locale("ru")
 	# A file of its own for the key bindings saved on the way.
 	Settings.load_file("user://builds_net_test_%d.cfg" % OS.get_process_id())
+	DirAccess.make_dir_recursive_absolute(_dir.path_join("mod"))
+	DirAccess.make_dir_recursive_absolute(_dir.path_join("mods"))
+	FileAccess.open(_dir.path_join("mod/mod.json"), FileAccess.WRITE).store_string(
+		'{"id": "bt", "version": "1.0.0", "api": "1.18", "side": "both"}')
+	FileAccess.open(_dir.path_join("mod/main.gd"), FileAccess.WRITE).store_string(MOD)
+	Net.args["mods-dir"] = _dir.path_join("mods")
+	Net.args["mods-cfg"] = _dir.path_join("mods.cfg")
+	Net.args["mod-dev"] = _dir.path_join("mod")
 	Mods.load_all("client")
 	InputSetup.apply()
 	InputSetup.apply_mods()
@@ -44,6 +73,7 @@ func _run() -> void:
 	await _join()
 	await _say("director off")
 	await _check_character()
+	await _check_stats()
 	Net.disconnect_from_server()
 	Net.stop_local_server()
 	DirAccess.remove_absolute(Settings.path)
@@ -86,6 +116,41 @@ func _check_character() -> void:
 	p = _world.local_player
 	_check("whoever joins gets the character", [p.character, p.items.has(walker.items.keys()[0])], ["walker", true])
 	await _say("resume")
+
+
+func _check_stats() -> void:
+	var p := _world.local_player
+	var speed: float = p.stats.move_speed
+	var health: float = p.stats.max_health
+	_world.autoplay = true
+	_ask("haste")
+	await _until(func() -> bool: return p.stats.move_speed > speed)
+	_check("an effect's stats reach the client", [p.stats.move_speed, p.stats.max_health], [speed + 3.0, health + 80.0])
+	await _settle()
+	await get_tree().create_timer(3.0, true, false, true).timeout
+	_check("... which predicts with them", _corrected(), true)
+	_ask("calm")
+	await _until(func() -> bool: return p.stats.move_speed == speed)
+	_check("... and lets them go", [p.stats.move_speed, p.stats.max_health], [speed, health])
+	_ask("talent")
+	await _until(func() -> bool: return p.stats.move_speed > speed)
+	_check("a modifier reaches the client", [p.stats.move_speed, p.stats.max_health], [speed + 2.0, health + 40.0])
+	await _settle()
+	await get_tree().create_timer(3.0, true, false, true).timeout
+	_check("... which predicts with it", _corrected(), true)
+	_world.autoplay = false
+	_leave()
+	await get_tree().create_timer(0.5).timeout
+	await _join()
+	p = _world.local_player
+	await _until(func() -> bool: return p.stats.move_speed > speed)
+	_check("whoever joins gets the modifiers", [p.stats.move_speed, p.stats.max_health], [speed + 2.0, health + 40.0])
+	await _say("resume")
+
+
+## Asks the test mod's server to do something.
+func _ask(what: String) -> void:
+	Net.send_to_mod(1, "bt", "do", what)
 
 
 ## The change itself surprises the prediction: count from after it.

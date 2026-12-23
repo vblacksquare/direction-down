@@ -97,7 +97,7 @@ static func declare_all() -> void:
 	Hooks.declare("item.picked", "`world, player, item, count`: a player got a new item; one from a chest counts when it is taken off the ground")
 	Hooks.declare("ability.used", "`world, caster, ability` (id), `stacks`; after its `use`, aim: `world.ref_aim(caster)`")
 	Hooks.declare("action.pressed", "`world, player, action` (id): a player pressed a key of a `both` mod (`api.action`, not a `hold` one)")
-	Hooks.declare("stats.compute", "`stats` (mutable), `base`, `items`, `enemy` (false for a player)")
+	Hooks.declare("stats.compute", "`stats` (mutable), `base`, `items`, `enemy` (false for a player), `body` (its reference, {} if unknown), `world` (null if unknown); `stats` already holds what effects and `world.set_modifier` add", "both")
 	Hooks.declare("difficulty.compute", "`world, time, players, value`")
 	Hooks.declare("director.rate", "`world, rate`")
 	Hooks.declare("server.load", "`level, spawn_scale, far, lod_every` (the last three mutable): the server's ticks run over budget (or no longer do) and it changes how much it eases off (see LoadControl.LEVELS)")
