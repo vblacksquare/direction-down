@@ -9,6 +9,8 @@ const FORWARD := Vector2(0.0, -1.0)
 ## A platform whose top is at y = 2; its -Z edge is at z = 18.
 const LEDGE_TOP := 2.0
 const LEDGE_EDGE_Z := 18.0
+## Long enough to reach the walking speed, too short for the walk to turn into a run.
+const WALK_STEPS := 30
 
 var _body: CharacterBody3D
 var _state: Dictionary
@@ -62,7 +64,7 @@ func _run() -> void:
 		func(id: String) -> bool: return (Content.items[id] as ItemDef).hidden).size(), 4, 0)
 
 	_reset(Vector3.ZERO, base)
-	_steps(60, FORWARD)
+	_steps(WALK_STEPS, FORWARD)
 	_check("walk speed is move_speed", _hspeed(), 5.0, 0.01)
 
 	_reset(Vector3.ZERO, bare)
@@ -89,6 +91,8 @@ func _run() -> void:
 	_reset(Vector3.ZERO, StatBlock.compute({"jump_height": 0.0}, {"jump_implant": 2}))
 	_check("jump_height 0 takes jumping away", _jump_apex(), 0.0, 0.01)
 
+	_check_auto_run()
+	_check_speed_up()
 	_check_enemy_backs()
 	_check_air_jumps()
 	_check_coyote_time()
@@ -102,7 +106,7 @@ func _run() -> void:
 	_reset(Vector3.ZERO, base)
 	_state["slow_mult"] = 0.6
 	_state["slow_time"] = 2.0
-	_steps(60, FORWARD)
+	_steps(WALK_STEPS, FORWARD)
 	_check("slow cuts speed", _hspeed(), 3.0, 0.01)
 
 	_reset(Vector3.ZERO, base)
@@ -118,6 +122,48 @@ func _run() -> void:
 	_map_half = 2.0
 	_fog_depth = 12.0
 	_check_replay()
+
+
+## The walk turns into a run by itself after AUTO_RUN_DELAY; stopping starts the wait over, a change of keys hardly.
+func _check_auto_run() -> void:
+	var run := 5.0 * PlayerMotor.SPRINT_MULT
+	var delay := roundi(PlayerMotor.AUTO_RUN_DELAY / DT)
+	_reset(Vector3.ZERO, _stats_with({}))
+	_steps(delay - 2, FORWARD)
+	_check("just before the delay it still walks", _hspeed(), 5.0, 0.01)
+	_steps(10, FORWARD)
+	_check("after it the walk becomes a run", _hspeed(), run, 0.01)
+	_steps(1, Vector2.ZERO)
+	_steps(12, FORWARD)
+	_check("a moment without keys does not start the wait over", _hspeed(), run, 0.01)
+	_steps(30, Vector2.ZERO)
+	_steps(WALK_STEPS, FORWARD)
+	_check("a stop does", _hspeed(), 5.0, 0.01)
+	_reset(Vector3.ZERO, StatBlock.compute({}, {}))
+	_steps(120, FORWARD)
+	_check("no run by itself without the sprint skill", _hspeed(), 5.0, 0.01)
+
+
+## The spearman gathers speed: 0.3 s to the walk, as long again to the run, about a second in all.
+func _check_speed_up() -> void:
+	var run := 5.0 * PlayerMotor.SPRINT_MULT
+	var spearman: CharacterDef = Content.characters["spearman"]
+	var stats := StatBlock.compute(spearman.stats, Content.innate_items())
+	_check("the spearman's time to speed up", float(stats["speed_up_time"]), 0.3, 0.001)
+	_reset(Vector3.ZERO, stats)
+	_steps(9, FORWARD)
+	_check("halfway to the walk he goes at half of it", _hspeed(), 2.5, 0.1)
+	_steps(10, FORWARD)
+	_check("then he walks", _hspeed(), 5.0, 0.01)
+	_steps(32, FORWARD)
+	_check("halfway to the run he is between the two", _hspeed(), (5.0 + run) * 0.5, 0.2)
+	_steps(11, FORWARD)
+	_check("a second or so after the start he runs", _hspeed(), run, 0.01)
+	_steps(8, Vector2.ZERO)
+	_check("he still stops at once", _hspeed(), 0.0, 0.01)
+	_reset(Vector3.ZERO, stats)
+	_steps(38, FORWARD, NetConst.BTN_SPRINT)
+	_check("the sprint button skips the wait, not the speeding up", _hspeed(), run, 0.01)
 
 
 func _check_air_jumps() -> void:
@@ -221,7 +267,7 @@ func _check_crouch_and_slide() -> void:
 	_steps(12, FORWARD)
 	_check("... but its speed runs out along the ground", not _sliding() and _hspeed() > fast - 3.0, true, 0)
 	_steps(60, FORWARD)
-	_check("... down to the walk", _hspeed(), 5.0, 0.01)
+	_check("... down to the run", _hspeed(), 5.0 * PlayerMotor.SPRINT_MULT, 0.01)
 
 	_reset(Vector3.ZERO, base)
 	_land(Vector2.ZERO, 0)
@@ -296,7 +342,8 @@ func _check_fog() -> void:
 	_reset(Vector3(0.0, 0.0, -stop), base)
 	_steps(60, FORWARD, NetConst.BTN_SPRINT)
 	_check("at its full depth nobody goes on", -_body.position.z, stop, 0.01)
-	_steps(60, -FORWARD)
+	_state["run_time"] = 0.0
+	_steps(WALK_STEPS, -FORWARD)
 	_check("... but walks back", _hspeed(), 5.0 * PlayerMotor.FOG_RETURN, 0.05)
 
 	# Two minutes of sprinting, jumping, sliding and dashing outward.
@@ -318,6 +365,7 @@ func _check_fog() -> void:
 ## Restarts from many points of one run, so a state that matters only now and then is caught too.
 func _check_replay() -> void:
 	var stats := _stats_with({"jump_implant": 1, "leg_servos": 1})
+	stats["speed_up_time"] = 0.3
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 7
 	var frames: Array = []
@@ -397,7 +445,7 @@ func _check_enemy_backs() -> void:
 	_check("... and stands on it", _state["grounded"], true, 0.0)
 
 	var lowest := INF
-	for i in 80:
+	for i in 66:  # the walk turns into a run on the way
 		_steps(1, FORWARD)
 		lowest = minf(lowest, _body.position.y)
 	_check("he runs over the crowd's backs without falling through", lowest, top, 0.001)

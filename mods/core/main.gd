@@ -1,6 +1,8 @@
 extends ModBase
 ## Base game content. Registered exactly like a user mod: it is also the reference example.
 
+## The spearman gathers speed: seconds from a standstill to the walk, and as many from the walk to the run.
+const SPEARMAN_SPEED_UP := 0.3
 const KNIFE_KILL_MANA := 5.0
 
 # Weapons. Placeholders until balancing.
@@ -290,6 +292,8 @@ func _register_stats() -> void:
 	# Movement the game gives every character through hidden items (_register_items): without them a body
 	# can only walk. > 0 unlocks sprinting.
 	api.stat({"id": "sprint", "group": "movement", "default": 0.0, "min": 0.0, "flag": true})
+	# Seconds the body takes to gather its walking speed, and again to go from the walk to the run. 0: at once.
+	api.stat({"id": "speed_up_time", "group": "movement", "default": 0.0, "min": 0.0, "unit": "UNIT_SECONDS"})
 	# > 0: landing with crouch held turns into a slide (PlayerMotor).
 	api.stat({"id": "slide", "group": "movement", "default": 0.0, "min": 0.0, "flag": true})
 	# Makes a slide take this much longer to lose its speed.
@@ -415,7 +419,7 @@ func _register_items() -> void:
 ## The first one is the default.
 func _register_characters() -> void:
 	api.character({"id": "spearman", "items": {"spear": 1, "ghost_hand": 1, "ghost_grasp": 1,
-		"ghost_tide": 1, "ghostliness": 1}})
+		"ghost_tide": 1, "ghostliness": 1}, "stats": {"speed_up_time": SPEARMAN_SPEED_UP}})
 	api.character({"id": "cyborg", "color": Color(0.6, 0.5, 1.0), "items": {"shotgun": 1, "heat_ray": 1}})
 	api.character({"id": "archer", "color": Color(0.45, 0.85, 0.65), "items": {"bow": 1, "ghost_hand": 1}})
 

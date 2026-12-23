@@ -25,8 +25,8 @@ static func compute(base: Dictionary, items: Dictionary) -> Dictionary:
 	return out
 
 
-## `base` with what a definition adds of its own (EnemyDef.stats, CharacterDef.stats): on top of what `base` names,
-## else of the stat's default.
+## `base` with what an enemy's definition adds of its own (EnemyDef.stats): on top of what `base` names, else of the
+## stat's default. A character's own stats stand instead of the defaults (CharacterDef.stats).
 static func with_own(base: Dictionary, own: Dictionary) -> Dictionary:
 	for id: String in own:
 		var def: StatDef = Content.stats.get(id)

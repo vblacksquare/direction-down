@@ -888,7 +888,7 @@ credits with that damage. Base effects: `burn`, `poison`, `bleed`, `slow`, `free
 ## Movement
 
 The player moves by stats, read every physics step: `move_speed`, `move_speed_pct`, `sprint` (> 0 unlocks
-sprinting), `slide` (> 0: landing with crouch held slides), `jump_height` (metres the feet rise; 0 takes
+sprinting), `speed_up_time` (seconds from a standstill to the walk, and as many from the walk to the run; 0: at once), `slide` (> 0: landing with crouch held slides), `jump_height` (metres the feet rise; 0 takes
 jumping away, e.g. for a difficulty modifier) and `extra_jumps`. The owning client predicts its own movement
 with the same stats, so a `stats.compute` handler that changes them belongs in a `both` mod: from a `server`
 mod the client would mispredict and keep getting pulled back.
@@ -908,6 +908,10 @@ api.item({"id": "skill_jump", "hidden": true, "innate": true, "stats": {"jump_he
 
 To take a skill away from everyone, replace its item with one without the stat; to change it, edit the
 item's `stats` (`Content.items["skill_jump"].stats["jump_height"] = 2.0`).
+
+A body with the `sprint` stat that has been on the move for `AUTO_RUN_DELAY` seconds runs by itself; the sprint
+button skips the wait. `api.movement({"auto_run_delay": 0.0})` makes everybody run at once, a huge number leaves
+running to the button.
 
 Crouch (Ctrl by default) halves the walking speed on the ground. Landing with it held (falling at least
 `PlayerMotor.SLIDE_MIN_FALL` m/s) turns into a slide if the body has the `slide` stat: the way it was
@@ -1363,6 +1367,9 @@ api.item({"id": "axe", "ability": "axe_swing", "chest_allowed": false, "enemy_al
 api.character({"id": "berserker", "items": {"axe": 1, "armor_plate": 2}})
 ```
 
+`stats` gives the character's body values of its own instead of the stats' defaults (`"stats": {"move_speed": 4.5,
+"speed_up_time": 0.3}`: slower than the rest and gathering speed, as the spearman does); items add to them.
+
 A weapon swung with the hero's combo gets its weight from three calls (the knives in `mods/core/main.gd` are the
 full example):
 
@@ -1586,7 +1593,8 @@ overheating. Keep its state in `motor`. `"gauge": func(player) -> Dictionary` (`
 the ability's slot.
 
 **Stats in a definition.** `api.character` and `api.enemy` take `"stats": {"frost_resist": 50.0}`: what the body has
-before any item (since API 1.13).
+before any item (since API 1.13). For a character the number stands instead of the stat's default; for an enemy it is
+added to what the game gives that body (its health, armour, speed and damage), else to the default.
 
 ## Map objects
 

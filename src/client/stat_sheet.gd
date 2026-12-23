@@ -257,10 +257,12 @@ func _list_stats(p: Player) -> void:
 	_values.clear()
 	_changes.clear()
 	var innate := _innate_stats()
+	var character: CharacterDef = Content.characters.get(p.character)
+	var own: Dictionary = character.stats if character else {}
 	var groups: Dictionary = {}  # group -> rows
 	for def: StatDef in Content.stats.values():
-		# What every character gets from the game (the movement skills) is not a change.
-		_usual[def.id] = def.default_value + float(innate.get(def.id, 0.0))
+		# What every character gets from the game (the movement skills), and what this one is born with, is no change.
+		_usual[def.id] = float(own.get(def.id, def.default_value)) + float(innate.get(def.id, 0.0))
 		if not _is_listed(def, p):
 			continue
 		var entry := _headline(def) if def.headline else _stat_row(def)

@@ -38,7 +38,8 @@ func _init(p_api: ModApi) -> void:
 func register(dash_distance: float) -> void:
 	api.pack({"id": PACK, "weight": 0.0, "color": COLOR})
 	_skill({"id": "skill_sprint", "stats": {"sprint": 1.0},
-		"values": {"speed": [(PlayerMotor.SPRINT_MULT - 1.0) * 100.0, 0.0, "%"]}})
+		"values": {"speed": [(PlayerMotor.SPRINT_MULT - 1.0) * 100.0, 0.0, "%"],
+		"delay": [PlayerMotor.AUTO_RUN_DELAY, 0.0, "UNIT_SECONDS"]}})
 	_skill({"id": "skill_jump", "stats": {"jump_height": PlayerMotor.DEFAULT_JUMP_HEIGHT}})
 	_skill({"id": "skill_slide", "stats": {"slide": 1.0}, "values": {
 		"min_speed": [PlayerMotor.SLIDE_MIN_SPEED, 0.0, "UNIT_METRES_PER_SECOND"],

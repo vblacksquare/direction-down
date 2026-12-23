@@ -9,7 +9,7 @@ var name_key := ""
 var desc_key := ""
 ## item id -> copies the character starts every run with.
 var items: Dictionary = {}
-## Stat id -> what the character has of its own, on top of the stat's default: {"max_health": 30, "armor": -2}.
+## Stat id -> what its body has instead of the stat's default, before any items.
 var stats: Dictionary = {}
 ## Its colour in the character selection: the card, the pedestal and the light behind it.
 var color := Color(0.2, 0.95, 1.0)
