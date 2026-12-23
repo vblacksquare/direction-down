@@ -150,6 +150,38 @@ Load order and disabled mods are set in the "Моды" menu and stored in `user:
 Changes apply on restart. The menu warns when two enabled packs contain the same file: it reads each
 pack's file table without mounting it, so no manifest is needed.
 
+## In the mods menu
+
+`mod.json` may say more about the mod (since API 1.15):
+
+```json
+"description": {"ru": "Что делает мод", "en": "What the mod does"},
+"picture": "picture.png",
+"repo": "owner/repository"
+```
+
+`description` is a text or a text per language, `picture` a `.png`, `.jpg`, `.webp` or `.svg` in the mod (shown also
+while the mod is off). `repo` is where its releases are, for a pack copied by hand; a downloaded one is remembered
+anyway.
+
+The menu shows for each mod its details: description, picture, version, what it requires and what of that is missing,
+the game's files it replaces and, for a running one, the definitions it took over from other mods. It also:
+
+- installs by `owner/repository` (the latest release) or `owner/repository@tag`: every `<id>.pck` the release holds;
+- checks the mods installed from GitHub for a newer latest release and updates them (a running mod takes the new pack
+  at the next start, as everything in this menu does);
+- keeps profiles, named sets of mods with their order, exported and imported as text:
+
+```
+direction-down mod profile
+name: Hard run
++ core 0.1.0
++ my_mod 1.2.0 owner/repo@v1.2.0
+- other_mod 0.1.0
+```
+
+`--mods-api=URL` points the downloads elsewhere than `https://api.github.com` (mirrors, tests).
+
 ## Publish and share with a server
 
 Start from [`templates/mod-template/`](../templates/mod-template/README.md): pushing a tag builds
@@ -2201,6 +2233,7 @@ mods.
 | `pause.ready` | `menu, box` (the column of buttons of the in-game menu, Esc) |
 | `settings.page` | `screen, box, buttons`: the settings page was filled, anew after "Defaults" or a preset; `buttons` stay between calls |
 | `mods.page` | `screen, box, buttons`: the mods page was filled, anew after every change; `buttons` stay between calls |
+| `mods.details` | `screen, info` (ModInfo), `box` (a column): a mod's details were opened on the mods page; add lines to `box` |
 | `summary.shown` | `screen, summary` (RunStats.summary), `box` (lines for the team), `cards` (one per player, in the order of `summary.players`), `footer` (the buttons `Again`, `Lobby`, `Menu`): the end screen is filled; `box` and `cards` are anew every time, `footer` stays |
 | `client.event` | `world, kind, args, cancel`: an event from the server, see below; `cancel` skips the game's own effect |
 | `vfx.play` | `id, parent, args, cancel`: an effect is about to be drawn (Fx); change `id` or `args` (position, color, size, duration, shine...), or cancel it |

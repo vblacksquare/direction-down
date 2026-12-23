@@ -6,5 +6,6 @@
 	"api": "1.13",
 	"side": "both",
 	"entry": "main.gd",
-	"languages": ["ru"]
+	"languages": ["ru"],
+	"description": "Пример: планета без босса, где держат три маяка."
 }

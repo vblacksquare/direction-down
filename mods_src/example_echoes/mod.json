@@ -6,5 +6,6 @@
 	"api": "1.13",
 	"side": "both",
 	"entry": "main.gd",
-	"languages": ["ru"]
+	"languages": ["ru"],
+	"description": "Пример: вторая валюта «Эхо», колодец и сундуки за неё."
 }

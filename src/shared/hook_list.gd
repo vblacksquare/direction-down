@@ -18,6 +18,7 @@ static func declare_all() -> void:
 	Hooks.declare("pause.ready", "`menu, box` (the column of buttons of the in-game menu, Esc)", "client")
 	Hooks.declare("settings.page", "`screen, box, buttons`: the settings page was filled, anew after \"Defaults\" or a preset; `buttons` stay between calls", "client")
 	Hooks.declare("mods.page", "`screen, box, buttons`: the mods page was filled, anew after every change; `buttons` stay between calls", "client")
+	Hooks.declare("mods.details", "`screen, info` (ModInfo), `box` (a column): a mod's details were opened on the mods page; add lines to `box`", "client")
 	Hooks.declare("summary.shown", "`screen, summary` (RunStats.summary), `box` (lines for the team), `cards` (one per player, in the order of `summary.players`), `footer` (the buttons `Again`, `Lobby`, `Menu`): the end screen is filled; `box` and `cards` are anew every time, `footer` stays", "client")
 	Hooks.declare("client.event", "`world, kind, args, cancel`: an event from the server, see below; `cancel` skips the game's own effect", "client")
 	Hooks.declare("vfx.play", "`id, parent, args, cancel`: an effect is about to be drawn (Fx); change `id` or `args` (position, color, size, duration, shine...), or cancel it", "client")

@@ -3,6 +3,7 @@
 	"name": "My Mod",
 	"version": "1.0.0",
 	"author": "you",
+	"description": "Что делает этот мод",
 	"api": "1.0",
 	"side": "both",
 	"entry": "main.gd",

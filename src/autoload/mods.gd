@@ -93,6 +93,19 @@ func report(text: String) -> void:
 	push_warning("[mods] " + text)
 
 
+## A pack put into the mods folder while the game runs: listed at once, started with the next game.
+func add_installed(info: ModInfo, pack: PckReader) -> void:
+	for i in discovered.size():
+		if discovered[i].id == info.id:
+			info.enabled = discovered[i].enabled
+			discovered[i] = info
+			packs[info.id] = pack
+			return
+	discovered.append(info)
+	packs[info.id] = pack
+	sort_requirements()
+
+
 func find(id: String) -> ModInfo:
 	for info in discovered:
 		if info.id == id:

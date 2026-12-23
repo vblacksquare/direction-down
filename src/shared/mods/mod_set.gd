@@ -121,6 +121,7 @@ func _discover_packs() -> Array[ModInfo]:
 	var d := DirAccess.open(dir)
 	if d == null:
 		return out
+	_swap_updates(dir)
 	var files := d.get_files()
 	files.sort()
 	for f in files:
@@ -162,6 +163,18 @@ func _discover_dev() -> Array[ModInfo]:
 		packs[info.id] = reader
 		out.append(info)
 	return out
+
+
+## An update of a mod that was loaded waits beside its pack as <id>.pck.new (ModDownloader) and takes its place
+## here, before anything is mounted. Not in a server the client started: that client still reads the old one.
+func _swap_updates(dir: String) -> void:
+	if args.has("local"):
+		return
+	for f in DirAccess.get_files_at(dir):
+		if f.ends_with(".pck.new"):
+			var err := DirAccess.rename_absolute(dir.path_join(f), dir.path_join(f.trim_suffix(".new")))
+			if err != OK:
+				push_error("[mods] cannot put %s in place: %s" % [f, error_string(err)])
 
 
 ## core first, then the user's saved order, then the rest alphabetically; a mod always after those it requires.

@@ -37,7 +37,8 @@ git tag v1.0.0
 git push origin v1.0.0
 ```
 
-The workflow builds `<id>.pck` and attaches it to the release. A server adds it to `server.cfg`:
+The workflow builds `<id>.pck` and attaches it to the release. Players install it in the game's mods menu by
+`owner/repo`; `description`, `picture` and `repo` in `mod.json` are shown there. A server adds it to `server.cfg`:
 
 ```json
 {"id": "my_mod", "repo": "owner/repo@v1.0.0", "side": "both"}

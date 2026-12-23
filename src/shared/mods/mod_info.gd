@@ -4,7 +4,8 @@ extends RefCounted
 
 const SIDES := ["server", "client", "both"]
 ## What mod.json may hold.
-const KEYS := ["id", "name", "version", "author", "side", "entry", "languages", "api", "requires", "load_after"]
+const KEYS := ["id", "name", "version", "author", "side", "entry", "languages", "api", "requires", "load_after",
+	"description", "picture", "repo"]
 
 var id := ""
 var name := ""
@@ -29,6 +30,11 @@ var pack_path := ""
 var enabled := true
 ## The source folder it is run from (--mod-dev), "" for a built-in or packed one.
 var source := ""
+## For the mods menu: what it is, a text or {language: text}; a picture in the mod's folder; "owner/repo" on GitHub,
+## where its releases are.
+var description: Variant = ""
+var picture := ""
+var repo := ""
 ## Keys of mod.json the game does not know.
 var unknown: Array = []
 ## Why it was not started although it is switched on: [translation key, values...] (ModRequirements), or [].
@@ -58,6 +64,9 @@ static func from_json(text: String, path: String) -> ModInfo:
 	m.entry = str(data.get("entry", "main.gd"))
 	m.languages = data.get("languages", [])
 	m.api = str(data.get("api", ""))
+	m.description = data.get("description", "")
+	m.picture = str(data.get("picture", ""))
+	m.repo = str(data.get("repo", ""))
 	m.unknown = data.keys().filter(func(k: Variant) -> bool: return str(k) not in KEYS)
 	if typeof(data.get("requires", {})) == TYPE_DICTIONARY:
 		m.requires = data.get("requires", {})

@@ -55,6 +55,15 @@ func read_text(file_path: String) -> String:
 	return f.get_buffer(files[file_path][1]).get_string_from_utf8()
 
 
+## The bytes of a file in the pack, empty if it is not there or larger than `most`.
+func read_bytes(file_path: String, most: int) -> PackedByteArray:
+	if not files.has(file_path) or files[file_path][1] > most:
+		return PackedByteArray()
+	var f := FileAccess.open(path, FileAccess.READ)
+	f.seek(files[file_path][0])
+	return f.get_buffer(files[file_path][1])
+
+
 ## Parsed res://mods/<id>/mod.json, or null.
 func mod_info(id: String) -> ModInfo:
 	var json_path := "res://mods/%s/mod.json" % id

@@ -1,6 +1,10 @@
 class_name ModsMenu
 extends Modal
-## Installed mods: enable/disable and load order. Saved at once, applied on the next start.
+## Installed mods: enable/disable and load order. Saved at once, applied on the next start. Install, updates, profiles
+## and each mod's details are ModsCatalogue's.
+
+var catalogue := ModsCatalogue.new(self)
+var _refresh_pending := false
 
 
 func _ready() -> void:
@@ -14,16 +18,19 @@ func _refresh() -> void:
 	Modal.clear(body)
 	add_text(tr("MODS_HINT"))
 	add_text(tr("MODS_TRUST"), UiStyle.gold)
+	catalogue.add_tools()
 	var problems := Mods.requirement_problems()
 	for i in Mods.discovered.size():
 		body.add_child(_row(i))
+		catalogue.add_details(Mods.discovered[i])
+		if catalogue.waiting.has(Mods.discovered[i].id):
+			add_text(tr("MODS_WAITS") % [Mods.discovered[i].name, catalogue.waiting[Mods.discovered[i].id]], UiStyle.gold)
 		var reason: Array = problems.get(Mods.discovered[i].id, [])
 		if not reason.is_empty():
 			add_text(tr("MODS_REFUSED") % [Mods.discovered[i].name, tr(reason[0]) % reason.slice(1)], UiStyle.gold)
 	var conflicts := Mods.file_conflicts()
 	for path: String in conflicts:
-		var ids: Array = conflicts[path]
-		add_text(tr("MODS_CONFLICT") % [", ".join(ids), path, ids[-1]], UiStyle.gold)
+		add_text(catalogue.conflict(path, conflicts[path]), UiStyle.gold)
 	Hooks.emit("mods.page", {"screen": self, "box": body, "buttons": buttons})
 
 
@@ -49,6 +56,16 @@ func _row(i: int) -> Control:
 	label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	row.add_child(label)
 
+	var more := Button.new()
+	more.name = "More_" + info.id
+	more.text = tr("MODS_MORE").to_upper()
+	more.toggle_mode = true
+	more.button_pressed = catalogue.open.get(info.id, false)
+	more.pressed.connect(func() -> void:
+		catalogue.open[info.id] = not catalogue.open.get(info.id, false)
+		refresh_later())
+	row.add_child(more)
+
 	# core always stays first.
 	row.add_child(_move_button("MODS_UP", i, -1, fixed or i <= 1))
 	row.add_child(_move_button("MODS_DOWN", i, 1, fixed or i >= Mods.discovered.size() - 1))
@@ -70,8 +87,29 @@ func _move_button(key: String, i: int, step: int, disabled: bool) -> Button:
 func _apply() -> void:
 	Mods.sort_requirements()
 	Mods.save_config()
-	# Deferred: the pressed button is one of the controls being rebuilt.
-	_refresh.call_deferred()
+	refresh_later()
+
+
+## Builds the page again after what is going on now: the pressed button is one of the controls being rebuilt. The
+## focus and the scroll stay where they were.
+func refresh_later() -> void:
+	if not _refresh_pending:
+		_refresh_pending = true
+		_rebuild.call_deferred()
+
+
+func _rebuild() -> void:
+	_refresh_pending = false
+	var scroll := body.get_parent() as ScrollContainer
+	var at := scroll.scroll_vertical
+	var focused := get_viewport().gui_get_focus_owner()
+	var kept := String(focused.name) if focused and body.is_ancestor_of(focused) else ""
+	_refresh()
+	var again: Control = body.find_child(kept, true, false) if kept != "" else null
+	if again:
+		again.grab_focus()
+	await get_tree().process_frame
+	scroll.scroll_vertical = at
 
 
 func _open_folder() -> void:
