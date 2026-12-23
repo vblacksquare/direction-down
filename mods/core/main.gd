@@ -608,8 +608,7 @@ func _on_spear_hit(world: World, caster: Dictionary, body: Dictionary, hit: Dict
 ## even if the spear has killed that one.
 func _strike_spear(world: World, caster: Dictionary, body: Dictionary, at: Vector3) -> void:
 	var way := (at - world.ref_pos(caster)) * Vector3(1.0, 0.0, 1.0)
-	var chain := world.chain_targets(at, InnatePack.CHAIN_REACH, InnatePack.CHAIN_JUMPS,
-		[body.id] if body.kind == "enemy" else [])
+	var chain := world.chain_bodies(caster, at, InnatePack.CHAIN_REACH, InnatePack.CHAIN_JUMPS, [body])
 	world.push_event(["spear_bolt", at, way.normalized()])
 	if world.ref_alive(body):
 		# The spear has done the pushing; this is the lightning in the body.
@@ -669,23 +668,23 @@ func _use_bolt(world: World, caster: Dictionary, _stacks: int) -> void:
 		world.push_event(["bolt", caster.id, aim.origin, struck])
 		if hit.body.kind == "none":
 			return
-		var chain := world.chain_targets(struck, InnatePack.CHAIN_REACH, InnatePack.CHAIN_JUMPS,
-			[hit.enemy] if hit.enemy >= 0 else [])
+		var chain := world.chain_bodies(caster, struck, InnatePack.CHAIN_REACH, InnatePack.CHAIN_JUMPS, [hit.body])
 		Combat.deal(world, caster, hit.body, BOLT_DAMAGE, "magical", 1.0,
 			{"source": "ghost_hand", "ability": "hand_bolt"})
 		_chain_bolt(world, caster, struck, chain))
 
 
-## The bolt on its way through `slots`: half the damage to each, and effects that fade along the chain.
-func _chain_bolt(world: World, caster: Dictionary, from: Vector3, slots: Array[int], source := "ghost_hand") -> void:
-	if slots.is_empty():
+## The bolt on its way through `bodies`: half the damage to each, and effects that fade along the chain.
+func _chain_bolt(world: World, caster: Dictionary, from: Vector3, bodies: Array[Dictionary],
+		source := "ghost_hand") -> void:
+	if bodies.is_empty():
 		return
 	var points: Array = [from]
-	for i in slots:
-		points.append(world.enemies.center_of(i))
+	for body in bodies:
+		points.append(world.ref_pos(body))
 	world.push_event(["chain", points])
-	for k in slots.size():
-		Combat.deal(world, caster, {"kind": "enemy", "id": slots[k]}, BOLT_DAMAGE * InnatePack.CHAIN_DAMAGE, "magical", 1.0,
+	for k in bodies.size():
+		Combat.deal(world, caster, bodies[k], BOLT_DAMAGE * InnatePack.CHAIN_DAMAGE, "magical", 1.0,
 			{"source": source, "chain": k + 1, "impact": CHAIN_IMPACT,
 				"effect_power": lerpf(1.0, InnatePack.CHAIN_EFFECT, float(k + 1) / InnatePack.CHAIN_JUMPS)})
 

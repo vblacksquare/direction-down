@@ -25,6 +25,7 @@ func clear() -> void:
 static func in_reach(p: Player, fallen: Player) -> bool:
 	var reach := Dials.of("revive_range")
 	return p.alive and not fallen.alive and not fallen.waiting and Dials.of("revival_allowed") > 0.5 \
+		and p.world.teams.team_of(p.peer_id) == p.world.teams.team_of(fallen.peer_id) \
 		and p.position.distance_squared_to(fallen.position) <= reach * reach
 
 

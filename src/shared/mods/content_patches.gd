@@ -13,7 +13,7 @@ const KINDS := {
 	"ability": "abilities", "character": "characters", "projectile": "projectiles", "sound": "sounds",
 	"enemy attack": "enemy_attacks", "attack shape": "attack_shapes", "alarm": "alarms", "camp": "camps",
 	"elite": "elites", "music": "music", "ambience": "ambiences", "ambient life": "ambient_life", "planet": "planets",
-	"weather": "weathers", "ground mark": "ground_marks", "mode": "modes", "difficulty": "difficulties",
+	"weather": "weathers", "ground mark": "ground_marks", "mode": "modes", "team": "teams", "difficulty": "difficulties",
 	"modifier": "modifiers", "achievement": "achievements", "kit": "kits", "skin": "skins", "record": "records",
 	"place": "places", "command": "commands", "hint": "hints", "action": "actions", "damage type": "damage_types",
 	"currency": "currencies", "threat stage": "threats", "ping kind": "ping_kinds", "phrase": "phrases",

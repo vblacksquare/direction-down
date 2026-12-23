@@ -122,15 +122,25 @@ func setup_server(p_world: World) -> void:
 	Hooks.on("evacuation.vote", _on_vote, 1000)
 
 
-## A player says something. False if it goes nowhere.
-func say(peer: int, text: String) -> bool:
+## A player says something, with `team_only` to their own team alone. False if it goes nowhere.
+func say(peer: int, text: String, team_only: bool = false) -> bool:
 	# Counted before the text is looked at: whoever floods must not buy the cleaning.
-	return _may_talk(peer) and _say(peer, clean(text), "")
+	return _may_talk(peer) and _say(peer, clean(text), "", team_only)
 
 
 ## A player says a quick phrase.
-func say_phrase(peer: int, id: String) -> bool:
-	return Content.phrases.has(id) and _may_talk(peer) and _say(peer, "", id)
+func say_phrase(peer: int, id: String, team_only: bool = false) -> bool:
+	return Content.phrases.has(id) and _may_talk(peer) and _say(peer, "", id, team_only)
+
+
+## The team a player talks in: the one in the match, in the lobby the one they are dealt.
+func _team_of(peer: int) -> String:
+	if world == null:
+		return ""
+	var team := world.teams.team_of(peer)
+	if team == "" and world.lobby and world.lobby.open:
+		team = str(world.lobby.members.get(peer, {}).get("team", ""))
+	return team
 
 
 ## A notice to everyone: a translation key and what goes into its "%s", strings or {"tr": key}.
@@ -157,11 +167,12 @@ func _may_talk(peer: int) -> bool:
 	return false
 
 
-func _say(peer: int, text: String, phrase: String) -> bool:
+func _say(peer: int, text: String, phrase: String, team_only: bool) -> bool:
 	if text == "" and phrase == "":
 		return false
+	var team := _team_of(peer) if team_only else ""
 	var ctx := {"world": world, "peer": peer, "name": clean(Net.accepted_peers[peer]), "text": text, "phrase": phrase,
-		"cancel": false}
+		"team": team, "cancel": false}
 	Hooks.emit("chat.message", ctx)
 	if ctx.cancel:
 		return false
@@ -170,8 +181,8 @@ func _say(peer: int, text: String, phrase: String) -> bool:
 		return false
 	print("[chat] %s: %s" % [ctx.name, text if phrase == "" else "(%s)" % phrase])
 	for other: int in _listeners():
-		if _reachable(other):
-			_s_line.rpc_id(other, peer, ctx.name, text, phrase)
+		if _reachable(other) and (team == "" or _team_of(other) == team):
+			_s_line.rpc_id(other, peer, ctx.name, text, phrase, team)
 	return true
 
 
@@ -214,7 +225,13 @@ func _name_of(ref: Dictionary) -> String:
 
 
 func _on_died(ctx: Dictionary) -> void:
-	if ctx.world == world:
+	if ctx.world != world:
+		return
+	# A player brought down by another is told with both names.
+	var by := _name_of(world.enemies.sides.credit(ctx.attacker))
+	if by != "" and by != _name_of(ctx.player):
+		system("CHAT_KILLED_BY", [by, _name_of(ctx.player)])
+	else:
 		system("CHAT_DIED", [_name_of(ctx.player)])
 
 
@@ -267,15 +284,15 @@ func _on_vote(ctx: Dictionary) -> void:
 
 
 @rpc("any_peer", "reliable")
-func _c_say(text: String) -> void:
+func _c_say(text: String, team_only: bool) -> void:
 	if multiplayer.is_server():
-		say(multiplayer.get_remote_sender_id(), text)
+		say(multiplayer.get_remote_sender_id(), text, team_only)
 
 
 @rpc("any_peer", "reliable")
-func _c_phrase(id: String) -> void:
+func _c_phrase(id: String, team_only: bool) -> void:
 	if multiplayer.is_server():
-		say_phrase(multiplayer.get_remote_sender_id(), id)
+		say_phrase(multiplayer.get_remote_sender_id(), id, team_only)
 
 
 @rpc("any_peer", "reliable")
@@ -301,18 +318,18 @@ func setup_client(p_mutes_path: String = "") -> void:
 		_c_who.rpc_id(1)
 
 
-## Sends a typed line. False if there is nothing in it.
-func send(text: String) -> bool:
+## Sends a typed line, with `team_only` to the team alone. False if there is nothing in it.
+func send(text: String, team_only: bool = false) -> bool:
 	text = clean(text)
 	if text == "" or not _online():
 		return false
-	_c_say.rpc_id(1, text)
+	_c_say.rpc_id(1, text, team_only)
 	return true
 
 
-func send_phrase(id: String) -> void:
+func send_phrase(id: String, team_only: bool = false) -> void:
 	if _online() and Content.phrases.has(id):
-		_c_phrase.rpc_id(1, id)
+		_c_phrase.rpc_id(1, id, team_only)
 
 
 ## A line of this computer's own, seen by nobody else: an answer of a command.
@@ -342,7 +359,7 @@ func _online() -> bool:
 
 
 func _add(line: Dictionary) -> void:
-	for key: String in ["peer", "name", "text", "key", "values"]:
+	for key: String in ["peer", "name", "text", "key", "values", "team"]:
 		if not line.has(key):
 			line[key] = 0 if key == "peer" else [] if key == "values" else ""
 	line["at"] = Time.get_ticks_msec()
@@ -357,7 +374,7 @@ func _add(line: Dictionary) -> void:
 
 
 @rpc("authority", "reliable")
-func _s_line(peer: int, who: String, text: String, phrase: String) -> void:
+func _s_line(peer: int, who: String, text: String, phrase: String, team: String) -> void:
 	# Cleaned again: a server is somebody else too.
 	who = clean(who)
 	if muted.has(who):
@@ -366,10 +383,10 @@ func _s_line(peer: int, who: String, text: String, phrase: String) -> void:
 	if phrase != "" and def == null:
 		return
 	if def:
-		_add({"kind": "phrase", "peer": peer, "name": who, "key": phrase})
+		_add({"kind": "phrase", "peer": peer, "name": who, "key": phrase, "team": team})
 		Sfx.play(def.sound if def.sound != "" else "chat_line")
 	else:
-		_add({"kind": "say", "peer": peer, "name": who, "text": clean(text)})
+		_add({"kind": "say", "peer": peer, "name": who, "text": clean(text), "team": team})
 		Sfx.play("chat_line")
 
 

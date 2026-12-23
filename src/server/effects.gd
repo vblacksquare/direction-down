@@ -48,7 +48,10 @@ static func apply(world: World, source: Dictionary, target: Dictionary, id: Stri
 		return false
 	var def := _defs[e]
 	# Harmful ones are kept from allies as damage is (EnemySides.blocks).
-	if not def.buff and world.enemies.sides.allies > 0 and world.enemies.sides.blocks(source, target):
+	if not def.buff and (world.enemies.sides.allies > 0 or world.teams.active) and world.teams.spares(source, target):
+		return false
+	# Buffs, like heals, are for one's own.
+	if def.buff and world.teams.withholds(source, target):
 		return false
 	var ctx := {
 		"world": world, "source": source, "target": target, "effect": id,

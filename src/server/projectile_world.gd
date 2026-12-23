@@ -268,7 +268,7 @@ func _body_at(i: int, p: Vector3, r: float, targets: Array) -> Dictionary:
 				if not world.ref_invulnerable(body) and not _has_met(i, body):
 					return body
 		return _side_body(i, p, r) if world.enemies.sides.sided > 0 else {}
-	if world.friendly_fire:
+	if world.friendly_fire or world.teams.active:
 		for body in FriendlyFire.around(world, world.decode_ref(owner[i]), p, r):
 			if not world.ref_invulnerable(body) and not _has_met(i, body):
 				return body
@@ -279,11 +279,11 @@ func _body_at(i: int, p: Vector3, r: float, targets: Array) -> Dictionary:
 	var best := -1
 	var best_gap := 0.0
 	var far := r + enemies.max_radius * 1.2 + 0.01
-	# An ally's shots never stop in allies, a player's only with friendly fire.
-	var spare := enemies.sides.allies > 0 and (owner[i] < 0 or not world.friendly_fire)
+	# An ally's shots never stop in allies, a player's only with friendly fire. With teams, another team's are fair game.
+	var spare := enemies.sides.allies > 0 and (owner[i] < 0 or not world.friendly_fire or world.teams.active)
 	if count < INDEX_FROM:
 		for e in enemies.size:
-			if enemies.alive[e] == 0 or (spare and enemies.sides.side[e] == EnemySides.PLAYERS):
+			if enemies.alive[e] == 0 or (spare and enemies.sides.side[e] == EnemySides.PLAYERS and _passes(i, e)):
 				continue
 			var q := enemies.pos[e]
 			if absf(q.x - p.x) > far or absf(q.z - p.z) > far:
@@ -298,7 +298,7 @@ func _body_at(i: int, p: Vector3, r: float, targets: Array) -> Dictionary:
 		for cz in range(floori((p.z - far) / INDEX_CELL), floori((p.z + far) / INDEX_CELL) + 1):
 			for cx in range(floori((p.x - far) / INDEX_CELL), floori((p.x + far) / INDEX_CELL) + 1):
 				for e: int in _near.get(cz * INDEX_ROW + cx, []):
-					if enemies.alive[e] == 0 or (spare and enemies.sides.side[e] == EnemySides.PLAYERS):
+					if enemies.alive[e] == 0 or (spare and enemies.sides.side[e] == EnemySides.PLAYERS and _passes(i, e)):
 						continue
 					var q := enemies.pos[e]
 					if absf(q.x - p.x) > far or absf(q.z - p.z) > far:
@@ -308,6 +308,16 @@ func _body_at(i: int, p: Vector3, r: float, targets: Array) -> Dictionary:
 						best = e
 						best_gap = gap
 	return {} if best < 0 else {"kind": "enemy", "id": best}
+
+
+## Whether shot `i` of a player or an ally flies on through ally `e`.
+func _passes(i: int, e: int) -> bool:
+	if not world.teams.active:
+		return true
+	var shooter := world.decode_ref(owner[i])
+	if Teams.apart(world.teams.of_body(shooter), world.enemies.sides.team_id(e)):
+		return false
+	return owner[i] < 0 or not world.friendly_fire or world.teams.of_body(shooter) != ""
 
 
 ## The enemy of another side that the shot of one side flies into.
@@ -396,8 +406,11 @@ func _impact(i: int, def: ProjectileDef, from: Vector3, hit: Dictionary) -> Dict
 func _in_radius(shooter: Dictionary, at: Vector3, radius: float, hits_enemies: bool) -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
 	if hits_enemies:
-		for e in world.enemies.nearest(at, radius, 64):
-			out.append({"kind": "enemy", "id": e})
+		var sides_on := world.enemies.sides
+		for e in world.enemies.nearest(at, radius, 64, [], world.teams.active):
+			if not world.teams.active or not sides_on.spared(e, shooter.id if shooter.kind == "player" else 0) \
+					or Teams.apart(world.teams.of_body(shooter), sides_on.team_id(e)):
+				out.append({"kind": "enemy", "id": e})
 		out.append_array(FriendlyFire.around(world, shooter, at, radius))
 		return out
 	for t: Array in world.alive_player_targets():

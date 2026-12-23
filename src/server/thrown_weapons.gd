@@ -309,7 +309,7 @@ func _bodies(p: Player, f: Flight, from: Vector3, to: Vector3) -> Array:
 	var out: Array = []
 	var enemies := world.enemies
 	for e in enemies.size:
-		if enemies.alive[e] == 0 or enemies.spared(e):
+		if enemies.alive[e] == 0 or enemies.sides.spared(e, p.peer_id):
 			continue
 		var centre := enemies.center_of(e)
 		var near := Geometry3D.get_closest_point_to_segment(centre, from, to)
