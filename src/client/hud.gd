@@ -67,6 +67,9 @@ var _hit: HudWidgets.HitIndicator
 ## The mark round the crosshair when the local player's hit lands.
 var hit_marker: HitMarker
 var _sheet: StatSheet
+## The sheet's key opens it and closes it again; the key was down in the last frame.
+var _sheet_on := false
+var _sheet_key := false
 var _tip: HoverTip
 ## The open sheet or the held key of the cursor took the mouse from the game and gives it back afterwards.
 var _freed_mouse := false
@@ -445,7 +448,14 @@ func _update(delta: float) -> void:
 
 func _update_sheet(p: Player) -> void:
 	# Not under the in-game menu or the end screen: there G and the wheel belong to what is on top.
-	var sheet := Input.is_action_pressed("stat_sheet") and not menu_open and not console_open and not world.run_over
+	# A press that ends within the frame counts too.
+	var key := Input.is_action_pressed("stat_sheet") or Input.is_action_just_pressed("stat_sheet")
+	if key and not _sheet_key:
+		_sheet_on = not _sheet_on
+	_sheet_key = key
+	if menu_open or console_open or world.run_over:
+		_sheet_on = false
+	var sheet := _sheet_on
 	if sheet and not _sheet.visible:
 		_sheet.refresh(p)
 	_sheet.visible = sheet
