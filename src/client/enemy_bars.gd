@@ -1,7 +1,8 @@
 class_name EnemyBars
 extends Control
-## HUD: a bar over every enemy in sight with its name, health and the harmful effects on it. Three or more
-## of one type standing together (EnemyCrowds) share one, which says how many they are and their health in all.
+## HUD: a bar over every enemy in sight with its name, health and the harmful effects on it. Three or more ordinary
+## ones standing together (EnemyCrowds) share one, which says how many they are and their health in all; an elite among
+## them keeps its own. Every bar stays over its enemies, also where it covers another.
 ## Hook "enemy.bars": mods may change the bars before they are drawn.
 
 ## Metres: no bars further than this; they fade from FADE_FROM on.
@@ -24,8 +25,10 @@ const SIGN_GAP := 4.0
 const NEAR := 12.0
 const FAR_SCALE := 0.62
 const FADE_RATE := 7.0
-const MOVE_RATE := 12.0
+## How fast the bar of a crowd glides to its new middle when some come or go.
+const GLIDE_RATE := 3.0
 const TRACK_ALPHA := 0.72
+const MIXED := -1
 ## The teammates' neon (TeammateInfo).
 static var ALLY_COLOR := Palette.PLAYER_NEON.lightened(0.4)
 
@@ -34,12 +37,12 @@ var crowds := EnemyCrowds.new()
 ## What was drawn last, see the hook.
 var bars: Array = []
 var _look_in := 0.0
-## Bar key -> {"alpha", "seen" (not behind a wall), "lift" (pixels), "at" (metres)}
+## Bar key -> {"alpha", "seen" (not behind a wall), "at", "slots" (of the frame before), "slide" (metres left to glide)}
 var _state: Dictionary = {}
 ## Bars ready to draw: [bar, screen position, scale, alpha].
 var _placed: Array = []
 var _widths: Dictionary = {}  # font size -> {text: width}
-## type * 256 + elite -> the name over one enemy, in the language _titles_locale.
+## type * 256 + elite -> the name over one enemy, MIXED -> over a crowd of several types; in the language _titles_locale.
 var _titles: Dictionary = {}
 var _titles_locale := ""
 
@@ -159,25 +162,31 @@ func _crowd_bar(crowd: EnemyCrowds.Crowd, bodies: Dictionary) -> Dictionary:
 	var effects := {}  # effect index -> how many are under it
 	var health := 0.0
 	var full := crowd.fallen
-	var top := -INF
+	var tallest := 0.0
+	var kind := MIXED  # of the names; that of all of them, if it is one
+	var first := true
 	for slot: int in crowd.members:
 		var b: Array = bodies[slot]
 		health += float(b[3]) * float(b[4])
 		full += b[4]
-		top = maxf(top, (b[2] as Vector3).y + view.height_of(b[1], b[5], b[6]))
+		tallest = maxf(tallest, view.height_of(b[1], b[5], b[6]))
+		if first:
+			kind = b[1] * 256
+			first = false
+		elif kind != b[1] * 256:
+			kind = MIXED
 		if view.has_effects(slot):
 			for e: int in view.debuffs_of(slot):
 				effects[e] = int(effects.get(e, 0)) + 1
 	var count := crowd.members.size()
-	var kind: int = crowd.type * 256
 	var title: String = _titles.get(kind, "")
 	if title == "":
-		title = Describe.enemy_name(view.types()[crowd.type], null).to_upper()
+		title = tr("HUD_CROWD_NAME") if kind == MIXED else Describe.enemy_name(view.types()[kind / 256], null).to_upper()
 		_titles[kind] = title
 	return {"key": "c%d" % crowd.id, "slots": crowd.members.keys(), "count": count,
 		"name": "×%d  %s" % [count, title], "color": UiStyle.bone, "share": health / maxf(full, 1.0),
 		"text": "%d / %d" % [ceili(health), ceili(full)], "effects": _sorted(effects),
-		"position": Vector3(crowd.centre.x, top + ABOVE, crowd.centre.z), "wide": true}
+		"position": crowd.centre + Vector3(0.0, tallest + ABOVE, 0.0), "wide": true}
 
 
 ## [effect index, number] each, the most important effect first.
@@ -196,23 +205,26 @@ static func effects_of(view: EnemyView, slot: int) -> Array:
 	return _sorted(view.debuffs_of(slot))
 
 
-## Puts the bars on the screen: smoothly, and one above another where they would cover each other.
+## Puts the bars on the screen, each over its enemies.
 func _place(camera: Camera3D, look: bool, delta: float) -> void:
 	var from := camera.global_position
 	var screen := get_viewport_rect().grow(80.0)
-	var ease_in := 1.0 - exp(-delta * MOVE_RATE)
 	var kept := {}
-	var taken: Array[Rect2] = []
 	for bar: Dictionary in bars:
 		var at: Vector3 = bar.position
 		var s: Dictionary = _state.get(bar.key, {})
 		var fresh := s.is_empty()
 		if fresh:
-			s = {"alpha": 0.0, "seen": false, "lift": 0.0, "at": at}
+			s = {"alpha": 0.0, "seen": false, "at": at, "slots": bar.slots, "slide": Vector3.ZERO}
 		kept[bar.key] = s
-		# The middle of a crowd jumps as they come and go.
-		s.at = (s.at as Vector3).lerp(at, ease_in) if bar.wide else at
-		at = s.at
+		if bar.wide:
+			# The middle of a crowd jumps as they come and go: glide there. Else the bar goes exactly as they do.
+			if bar.slots != s.slots:
+				s.slide += (s.at as Vector3) - at
+				s.slots = bar.slots
+			s.slide *= exp(-delta * GLIDE_RATE)
+			s.at = at
+			at += s.slide
 		var on_screen := not camera.is_position_behind(at)
 		var point := camera.unproject_position(at) if on_screen else Vector2.ZERO
 		on_screen = on_screen and screen.has_point(point)
@@ -224,25 +236,11 @@ func _place(camera: Camera3D, look: bool, delta: float) -> void:
 		if not on_screen or alpha <= 0.01:
 			continue
 		var scale := lerpf(1.0, FAR_SCALE, smoothstep(NEAR, REACH, far))
-		var rect := _rect_of(bar, scale)
-		rect.position += point
-		var lift := 0.0
-		for tries in 6:
-			var free := true
-			for r in taken:
-				if r.intersects(rect):
-					lift += rect.end.y - r.position.y + 1.0
-					rect.position.y = r.position.y - rect.size.y - 1.0
-					free = false
-					break
-			if free:
-				break
-		taken.append(rect)
-		s.lift = lift if fresh else lerpf(s.lift, lift, ease_in)
-		_placed.append([bar, (point - Vector2(0.0, s.lift)).round(), scale, alpha, far])
+		_placed.append([bar, point.round(), scale, alpha, far])
 	_state = kept
-	# The nearest over the others.
-	_placed.sort_custom(func(a: Array, b: Array) -> bool: return a[4] > b[4])
+	# Those of one enemy over those of crowds, the nearest over the others.
+	_placed.sort_custom(func(a: Array, b: Array) -> bool:
+		return a[4] > b[4] if a[0].wide == b[0].wide else a[0].wide)
 
 
 ## Whether nothing of the level hides the bar, or for a crowd some of its enemies.
@@ -256,16 +254,6 @@ func _in_sight(from: Vector3, bar: Dictionary) -> bool:
 		if p != null and space.intersect_ray(PhysicsRayQueryParameters3D.create(from, p, 1)).is_empty():
 			return true
 	return false
-
-
-## The room a bar takes round its place, which is the middle of its lower edge.
-func _rect_of(bar: Dictionary, scale: float) -> Rect2:
-	var size := CROWD if bar.wide else ONE
-	var width := maxf(size.x, _width(bar.name, _font_size(bar.wide)))
-	var height := size.y + _font_size(bar.wide) + 2.0
-	if not (bar.effects as Array).is_empty():
-		height += (CROWD_SIGN if bar.wide else SIGN) + 4.0
-	return Rect2(-width * 0.5 * scale, -height * scale, width * scale, height * scale)
 
 
 static func _font_size(wide: bool) -> int:
