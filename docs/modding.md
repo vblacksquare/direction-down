@@ -787,6 +787,11 @@ Fields: `speed` (m/s), `gravity` (0 = straight; above 0 the shooter lobs it), `r
 (> 0: bursts on landing and hurts everyone in range), `color`, `hit_sound` (played where it hits), `mark` (what it leaves on the ground),
 `comes_back` (turns back to its shooter at the end instead of vanishing) and `return_speed`.
 
+Two more are looks, effect ids ([Effects](#effects)) a client draws: `impact_vfx` where it hits or bursts, in place of
+`projectile_impact` (`args` `radius` of the splash, `dir` its velocity), and `trail_vfx` behind it as it flies, many
+times a second (`args` `dir`, its velocity; keep it cheap). `projectiles.explode` takes such an id as its last argument
+to draw its burst with (`args` `radius`), in place of the ring and the scorch.
+
 An enemy with `"projectile": "<id>"` becomes ranged: it keeps `preferred_range` from its target, circles it, and
 fires when the target is within `attack_range` and in sight; `damage` is the projectile's damage. With an
 animated model the shot leaves from the attack's socket when the animation throws it. Projectiles
@@ -1452,6 +1457,15 @@ A turret is a scene of its own: `Gun` tilts, `Muzzle_1`, `Muzzle_2`... on it are
 `WalkerRig.SLAM_AT` seconds later. Walking, jumping, landing, being hurt, dying and getting up need nothing.
 Materials with `glow` in their name go out with it.
 
+For the look of firing: a gun with barrels of its own, `Barrel_1`, `Barrel_2`... (in the order of the muzzles), kicks
+back the one that fires; `p.rig.warm(ability, 0.05)` heats that ability's barrels, and meshes named `Barrel...` glow red
+until they cool; `p.rig.brace(power, delay)` shoves the whole machine back on its legs for a heavy blow;
+`p.rig.muzzle_transform(fallback)` is the next muzzle and the way it points (-Z); `p.rig.jolt(way, power)` rocks it.
+`p.rig.overdriven = true` lights the seams of its hull. A `rig` may also carry `"attach": func(rig: WalkerRig)`, called
+once when the model is built, to hang effects of your own on it: the signals `took_off`, `leapt`, `landed(hard)`,
+`rig.footholds()` (`[place, normal]` under each foot), `rig.on_body(point)` (a point of the model at rest, on the body as
+it hangs now) and `rig.up()`.
+
 ### Weapon classes
 
 A weapon that is not swung is an ability with a `weapon`. Its class brings the magazine, the timing, the damage, the
@@ -1633,6 +1647,27 @@ what it names.
 - A character swaps effects for its own players: `"vfx": {"tracer": "my_tracer", "dash_trail": "my_trail"}`, for
   `tracer`, `impact`, `shockwave`, `ghost_lightning` and `dash_trail`. An ability has `"vfx": {"use": id}` (where it is
   used; without a `play` it replaces the ring) and, for a shotgun, `"tracer"` (seen by its owner).
+
+The Walker's effects are effects of the mod `core` (`src/client/walker_fx.gd`), so registering one of these ids again
+recolours, resizes or redraws it:
+
+| id | What | What `args` holds besides `position` |
+| --- | --- | --- |
+| `walker_tracer`, `walker_round` | A round of the twin guns, of the rotary: flash, casing, line and hit | `from, to` |
+| `walker_rail_charge` | Light gathering on the rails before the shot | `rig, seconds` |
+| `rail_beam` | The rail's line, its wake, the hole and the bursts out of bodies | `from, to` |
+| `walker_mortar_fire` | The shot of the mortar | `dir, ground` |
+| `walker_shell_trail`, `walker_mortar_mark`, `walker_mortar_blast` | The shell's trail; where it will land (its shooter only); the explosion | `dir`; `radius, seconds`; `radius` |
+| `walker_push_off`, `walker_landing`, `walker_smear` | The leap: the claws push off, bite in, and the light dragged in the air | `footholds, up`; `footholds, up, hard`; `lines` |
+| `walker_overrun`, `walker_overrun_burst` | The ultimate's blow on the ground; the bodies it throws | `radius, up, dir, claws`; `radius` |
+| `walker_vent` | Steam from a vent, smoke off hot barrels | `dir` |
+
+The blows that show an area (`radius`) are drawn as wide as the area: keep it so in a redraw.
+
+`FxMotes.of(parent)` throws the small things such effects are made of, pooled, one draw call a kind, moved on the GPU:
+`spark`, `puff` (smoke, dust, steam), `bit` (a casing, a chip of stone), `tracer`, `star` (a muzzle flash) and `lamp` (a
+short light). Thin their number with `FxMotes.some(count, at)`, which follows the particle and intensity settings and a
+busy fight (`src/client/fx_motes.gd`).
 
 ### Animations
 

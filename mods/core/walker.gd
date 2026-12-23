@@ -3,6 +3,7 @@ extends RefCounted
 ## weapon. Its movement is SurfaceWalk (the "surface_walk" stat), its animation WalkerRig (CharacterDef.rig).
 
 const MODEL := "models/spider_robot"
+const WalkerFx := preload("res://src/client/walker_fx.gd")
 
 ## Faster than others walk, slower than they sprint: it has no sprint and no slide.
 const PACE := 40.0
@@ -51,6 +52,8 @@ const STEEL := Color(0.62, 0.76, 0.88)
 const LIGHT := Color(0.55, 0.88, 1.0)
 
 var api: ModApi
+## Everything it looks like: walker_fx.gd.
+var looks := WalkerFx.new()
 
 
 func _init(p_api: ModApi) -> void:
@@ -62,14 +65,16 @@ func register() -> void:
 	api.effect({"id": "rotary", "color": LIGHT, "priority": 6, "duration": ROTARY_TIME, "buff": true})
 	api.projectile({"id": "mortar_shell", "speed": 25.0, "gravity": MORTAR_GRAVITY, "radius": 0.22, "life": 6.0,
 		"damage_type": "physical", "effect": "slow", "effect_stacks": MORTAR_SLOW, "effect_duration": MORTAR_SLOW_TIME,
-		"splash_radius": MORTAR_RADIUS, "color": LIGHT, "hit_sound": "boulder_impact", "mark": "crater"})
-	api.vfx({"id": "rail_beam", "play": _draw_rail})
+		"splash_radius": MORTAR_RADIUS, "color": STEEL, "hit_sound": "boulder_impact", "mark": "crater",
+		"trail_vfx": "walker_shell_trail", "impact_vfx": "walker_mortar_blast"})
+	looks.register(api)
 	_register_abilities()
 	_register_items()
 	api.character({"id": "walker", "color": STEEL, "model": MODEL + ".glb", "without": ["skill_sprint", "skill_slide", "skill_dash"],
 		"items": {"walker_guns": 1, "walker_rail": 1, "walker_mortar": 1, "walker_leap": 1, "surface_grip": 1, "hot_swap": 1,
 			"walker_overrun": 1},
-		"rig": {"first": "twin_guns", "step_sound": "walker_step", "turrets": {"twin_guns": MODEL + "_turret_twin.glb",
+		"vfx": {"tracer": "walker_tracer"},
+		"rig": {"first": "twin_guns", "step_sound": "walker_step", "attach": looks.attach, "turrets": {"twin_guns": MODEL + "_turret_twin.glb",
 			"rail_shot": MODEL + "_turret_rail.glb", "mortar_shot": MODEL + "_turret_mortar.glb",
 			"overrun": MODEL + "_turret_rotary.glb"}}})
 	api.on("damage.before", _on_damage_before)
@@ -91,7 +96,7 @@ func _register_abilities() -> void:
 			{"name": "range", "value": MORTAR_REACH, "unit": "UNIT_METRES"},
 			{"name": "slow_time", "value": MORTAR_SLOW_TIME, "unit": "UNIT_SECONDS"}]})
 	api.ability({"id": "wall_leap", "movement": true, "bind": "Q", "mana_cost": LEAP_MANA, "cooldown": LEAP_COOLDOWN,
-		"charges_per_extra_copy": 1, "color": STEEL, "predict": _predict_leap, "sound": "walker_leap",
+		"charges_per_extra_copy": 1, "color": STEEL, "predict": _predict_leap, "play": _play_leap, "sound": "walker_leap",
 		"facts": [{"name": "distance", "value": LEAP_SPEED * LEAP_TIME, "unit": "UNIT_METRES"}]})
 	api.ability({"id": "overrun", "special": true, "bind": "F", "mana_cost": ULT_MANA, "cooldown": ULT_COOLDOWN,
 		"reach": SLAM_RADIUS, "color": LIGHT, "effects": {"stun": 1}, "use": _use_overrun, "play": _play_overrun,
@@ -160,7 +165,8 @@ func _shoot(world: World, caster: Dictionary, damage: float, rotary: bool) -> vo
 	var aim := world.ref_aim(caster)
 	var hit := world.shot_ray(caster, aim.origin, aim.dir, GUN_REACH)
 	world.objects.strike_ray(world.players.get(caster.id), aim.origin, hit.position)
-	world.push_event(["shot", caster.id, aim.origin, hit.position])
+	# The rotary's rounds name their own look; the guns' is their character's "tracer".
+	world.push_event(["shot", caster.id, aim.origin, hit.position] + (["walker_round"] if rotary else []))
 	if hit.body.kind == "none":
 		return
 	if rotary:
@@ -173,8 +179,11 @@ func _shoot(world: World, caster: Dictionary, damage: float, rotary: bool) -> vo
 func _play_guns(p: Player) -> void:
 	if not _rotary_up(p):
 		p.fire_turret("twin_guns", 0.55)
+		if p.rig:
+			p.rig.warm("twin_guns", 0.065)
 		if p.is_local:  # the others draw the server's "shot"
 			p.world.fx_shot(p, GUN_REACH)
+			p.kick_camera(Vector3(3.0, 0.0, randf_range(-1.5, 1.5)))
 		return
 	if p.rig:
 		p.rig.spin_for = 0.5
@@ -182,8 +191,10 @@ func _play_guns(p: Player) -> void:
 	for i in ROTARY_ROUNDS:
 		burst.tween_callback(func() -> void:
 			p.fire_turret("overrun", 0.4)
+			if p.rig:
+				p.rig.warm("overrun", 0.028)
 			if p.is_local and p.alive:
-				p.world.fx_shot(p, GUN_REACH))
+				p.world.fx_shot(p, GUN_REACH, "walker_round"))
 		burst.tween_interval(GUN_COOLDOWN / ROTARY_ROUNDS)
 
 
@@ -222,6 +233,12 @@ func _use_rail(world: World, caster: Dictionary, _stacks: int) -> void:
 
 func _play_rail(p: Player) -> void:
 	p.fire_turret("rail_shot", 2.2, SWAP)
+	if p.rig:
+		p.rig.brace(1.6, SWAP)
+	var root := WalkerFx.root(p)
+	if root:
+		Fx.play("walker_rail_charge", root, {"position": p.middle() + Vector3.UP * 0.6, "rig": p.rig,
+			"seconds": SWAP, "important": p.is_local})
 	if p.is_local:  # the others draw the server's "shot"
 		_later(p, SWAP, func() -> void:
 			p.world.fx_shot(p, RAIL_REACH, "rail_beam")
@@ -237,33 +254,6 @@ func _later(p: Player, seconds: float, fn: Callable) -> void:
 			fn.call())
 
 
-## A straight line of light that thins out where it was.
-func _draw_rail(parent: Node3D, args: Dictionary) -> Node:
-	var from: Vector3 = args.get("from", args.position)
-	var to: Vector3 = args.get("to", args.position)
-	if from.distance_to(to) < 0.1:
-		return null
-	var line := MeshInstance3D.new()
-	var tube := CylinderMesh.new()
-	tube.top_radius = 0.045
-	tube.bottom_radius = 0.045
-	tube.height = 1.0
-	tube.radial_segments = 6
-	tube.rings = 0
-	line.mesh = tube
-	line.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	line.material_override = Palette.glow(LIGHT, 2.6 * float(args.shine))
-	parent.add_child(line)
-	var way := from.direction_to(to)
-	var side := way.cross(Vector3.UP if absf(way.y) < 0.95 else Vector3.RIGHT).normalized()
-	line.transform = Transform3D(Basis(side, way * from.distance_to(to), side.cross(way)), (from + to) * 0.5)
-	var thin := line.create_tween()
-	thin.tween_method(func(k: float) -> void:
-		line.basis = Basis(side * k, way * from.distance_to(to), side.cross(way) * k), 1.0, 0.02, 0.28 * float(args.duration))
-	thin.tween_callback(line.queue_free)
-	return line
-
-
 # --- The mortar --------------------------------------------------------------
 
 func _use_mortar(world: World, caster: Dictionary, _stacks: int) -> void:
@@ -274,16 +264,37 @@ func _use_mortar(world: World, caster: Dictionary, _stacks: int) -> void:
 			return
 		var from := p.middle() + SurfaceWalk.up(p.motor) * 0.7 * p.size_scale()
 		var way := at - from
-		# High from the ground; from under a ceiling nearly straight.
-		var time := clampf(way.length() / 24.0, 0.8, 1.7) if SurfaceWalk.up(p.motor).y > -0.3 else maxf(way.length() / 40.0, 0.15)
+		var time := _shell_time(p, way)
 		var velocity := way / time + Vector3.UP * MORTAR_GRAVITY * Dials.of("gravity") * time * 0.5
 		world.projectiles.spawn("mortar_shell", caster, from, velocity, MORTAR_DAMAGE, {"tags": {"source": "walker_mortar"}})
 		_swapped(world, caster))
 
 
+## Seconds the shell is in the air: high from the ground; from under a ceiling nearly straight.
+func _shell_time(p: Player, way: Vector3) -> float:
+	return clampf(way.length() / 24.0, 0.8, 1.7) if SurfaceWalk.up(p.motor).y > -0.3 else maxf(way.length() / 40.0, 0.15)
+
+
 func _play_mortar(p: Player) -> void:
 	p.fire_turret("mortar_shot", 2.4, SWAP)
-	_later(p, SWAP, func() -> void: p.kick_camera(Vector3(20.0, 0.0, randf_range(-6.0, 6.0))))
+	if p.rig:
+		p.rig.brace(1.1, SWAP)
+	var root := WalkerFx.root(p)
+	if root == null:
+		return
+	if p.is_local:  # where it will come down, for the one who fires it
+		var at := p.world.zone_point({"kind": "player", "id": p.peer_id}, MORTAR_REACH)
+		var way := at - (p.middle() + SurfaceWalk.up(p.motor) * 0.7 * p.size_scale())
+		Fx.show("walker_mortar_mark", root, {"position": at, "radius": MORTAR_RADIUS,
+			"seconds": SWAP + _shell_time(p, way) / maxf(Dials.of("projectile_time"), 0.05)})
+	_later(p, SWAP, func() -> void:
+		var up := SurfaceWalk.up(p.motor)
+		var fallback := p.middle() + up * 0.7 * p.size_scale()
+		var muzzle := p.rig.muzzle_transform(fallback) if p.rig else Transform3D(Basis.IDENTITY, fallback)
+		var dir := -muzzle.basis.z if p.rig else up
+		Fx.play("walker_mortar_fire", root, {"position": muzzle.origin, "dir": dir,
+			"ground": p.visual.global_position, "important": p.is_local})
+		p.kick_camera(Vector3(20.0, 0.0, randf_range(-6.0, 6.0))))
 
 
 # --- The leap and the ultimate -----------------------------------------------
@@ -292,13 +303,20 @@ func _predict_leap(motor: Dictionary, frame: Array, _stats: Dictionary, _stacks:
 	SurfaceWalk.leap(motor, PlayerMotor.aim_dir(float(frame[3]), float(frame[4])), LEAP_SPEED, LEAP_TIME)
 
 
+## The legs press down as it goes; the dust, sparks and smear are the rig's to see (src/client/walker_fx.gd).
+func _play_leap(p: Player) -> void:
+	if p.rig:
+		p.rig.jolt(-p.rig.up(), 1.6)
+
+
 ## It rears up, brings its front legs down on everyone round it, and the rotary turret is up.
 func _use_overrun(world: World, caster: Dictionary, _stacks: int) -> void:
 	world.after(WalkerRig.SLAM_AT, func() -> void:
 		var p: Player = world.players.get(caster.id)
 		if p == null or not p.alive:
 			return
-		for body in world.projectiles.explode(caster, true, p.middle(), SLAM_RADIUS, SLAM_DAMAGE, "physical", 0.0, LIGHT):
+		for body in world.projectiles.explode(caster, true, p.middle(), SLAM_RADIUS, SLAM_DAMAGE, "physical", 0.0, LIGHT,
+				"walker_overrun_burst"):
 			Effects.apply(world, caster, body, "stun", SLAM_STUN, 1.0, 1, "walker_overrun")
 		Effects.apply(world, caster, caster, "rotary", ROTARY_TIME, 1.0, 1, "walker_overrun"))
 
@@ -312,7 +330,9 @@ func _play_overrun(p: Player) -> void:
 		if up == Vector3.ZERO:
 			up = Vector3.UP
 		var feet := p.visual.global_position + (Vector3.UP - up) * SurfaceWalk.RIDE * p.size_scale() + up * 0.1
-		var ring := Fx.play("shockwave", p.world.fx_root(), {"position": feet, "radius": SLAM_RADIUS, "color": LIGHT}) as Node3D
-		if ring:
-			ring.quaternion = Quaternion(Vector3.UP, up) if up.y > -0.99 else Quaternion(Vector3.RIGHT, PI)
+		var root := WalkerFx.root(p)
+		if root:
+			# Its own circle, as wide as what it hurts: it is never left out.
+			Fx.show("walker_overrun", root, {"position": feet, "radius": SLAM_RADIUS, "up": up,
+				"dir": PlayerMotor.aim_dir(p.yaw, 0.0), "claws": p.rig.feet(true) if p.rig else []})
 		p.kick_camera(Vector3(-45.0, 0.0, 12.0)))
