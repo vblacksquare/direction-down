@@ -5,6 +5,9 @@ and without it. A short run on one planet, so that the card is most of what diff
     python3 tools/playtest/cards.py OUT --from RECORDS [--team spearman] [--copies 3] [--seeds 8] [--jobs 4]
     python3 tools/playtest/cards.py OUT --table
 
+The enemies the hero meets are what limits the damage of an ordinary run; for a bench of damage make them
+tough and soft-handed: --extra="--dials=enemy_health:4,enemy_damage:0.3".
+
 --from: a folder of records (tools/playtest/matrix.py) whose heroes' cards are the ones to weigh; or name them with
 --cards a,b,c. The pairs of cards "a+b" are given together.
 """
@@ -81,6 +84,8 @@ def main() -> int:
     parser.add_argument("--seeds", type=int, default=8)
     parser.add_argument("--minutes", type=float, default=7.0)
     parser.add_argument("--jobs", type=int, default=4)
+    parser.add_argument("--extra", default="", help="more arguments for every run, as one quoted string")
+    parser.add_argument("--pairs", help="pairs a+b,c+d to weigh besides the cards")
     parser.add_argument("--table", action="store_true")
     options = parser.parse_args()
     options.out = options.out.resolve()
@@ -96,10 +101,12 @@ def main() -> int:
 
     known = cards_of(options.source) if options.source else {}
     wanted = options.cards.split(",") if options.cards else sorted(known)
+    if options.pairs:
+        wanted += options.pairs.split(",")
     (options.out / "cards.info").write_text(json.dumps({card: list(known[card]) for card in known}))
     jobs = []
     for seed in range(1, options.seeds + 1):
-        common = ["--team=%s" % options.team, "--minutes=%s" % options.minutes, "--planets=1"]
+        common = ["--team=%s" % options.team, "--minutes=%s" % options.minutes, "--planets=1"] + options.extra.split()
         jobs.append(("base", seed, common))
         for card in wanted:
             give = ",".join("%s:%d" % (one, options.copies) for one in card.split("+"))

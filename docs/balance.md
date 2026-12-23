@@ -72,9 +72,14 @@ python3 tools/playtest/cards.py /tmp/cards --table
 
 Each card that turns up in the records is played with three copies from the start, on the same seeds as a run
 without it: seven minutes of the first planet. The table says how many times the damage, kills, time to kill and
-damage taken are of the run without it. `--cards a,b+c` names cards (or pairs) instead.
+damage taken are of the run without it. `--cards a,b+c` names cards (or pairs) instead, `--pairs a+b,c+d` adds pairs
+to the cards of the records.
 
+In an ordinary run the enemies that come are what limits the damage, so a strong card shows little in it. For a bench
+of damage make them tough and soft-handed: `--extra="--dials=enemy_health:4,enemy_damage:0.3"` (`--extra` is added to
+every run).
 
+## The same run twice
 
 `--fixed-fps 60` makes each frame one tick of the match and waits for no clock, and the server's load shedding is
 switched off for bot runs. Check it after touching anything that could read the wall clock:
@@ -113,3 +118,37 @@ their group, price and choices, difficulties and modifiers by id. A new kind of 
 if it is not "press when on target", a branch in `_fight`.
 
 The test is `tools/tests/playtest_bot.gd`.
+
+## First pass, December 2026
+
+Middling bots on the code of `integration/night-december-23` at 19a6609, before its second round (the second boss,
+the weight of blows, unlocks). Compare with these after a change; play them again after the merge.
+
+| Solo, normal | Planet 1 passed | 3 planets passed | Runs |
+|---|---|---|---|
+| Spearman | 68% | 62% | 16 |
+| Cyborg | 93% | 87% | 16 |
+| Archer | 75% | 37% | 16 |
+
+| Planet | Difficulty at start | Damage taken a minute | Boss fight, s |
+|---|---|---|---|
+| 1 | 1.00 | 47 | 38 |
+| 2 | 2.65 | 39 | 18 |
+| 3 | 5.12 | 15 | 11 |
+| 4 | 8.09 | 7 | 8 |
+
+| Team (16 runs of each group size, 48 solo) | Planet 1 passed | Planet 2 passed | Cards a hero at minute 4 |
+|---|---|---|---|
+| Solo | 79% | 62% | 14.0 |
+| 2 | 25% | 12% | 8.0 |
+| 4 | 12% | 0% | 4.6 |
+
+A group gets fewer cards each because a kill's gold is split, the map has the same 36 chests for any number of
+players, and prices follow a difficulty that grows faster with every player.
+
+Tried with dials and rules, 16 runs of each group size (`--dials`, `--rules`, `--more`), planet 1 / planet 2 passed:
+
+| Change for a group | 2 players | 4 players |
+|---|---|---|
+| `director_rate_per_player` 0.25, `difficulty_per_player` 0.15 | 50% / 37% | 87% / 31% |
+| The same two at 0.3 and 0.15, a kill's gold +50% per further player, chests +25% per further player | 68% / 56% | 93% / 81% |
