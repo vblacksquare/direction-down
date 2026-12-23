@@ -64,6 +64,7 @@ static func declare_all() -> void:
 	Hooks.declare("player.died", '`world, player, attacker`')
 	Hooks.declare("player.revived", "`world, player, by` (the reviver, may be `none`)")
 	Hooks.declare("player.spectating", '`world, player, reason` ("died", "joined": too late into the run, "rejoined": came back dead): the player starts to watch; not emitted when the death ends the run')
+	Hooks.declare("server.announce", "`world`, mutable `info` (`name`, `mode`, `difficulty` and the rest of the answer): a server is asked who it is, by somebody looking for servers")
 	Hooks.declare("chat.message", "`world` (null on a server without a match), `peer, name` and mutable `text, cancel`: a player says something; `phrase` is its id when it is a quick phrase (PhraseDef), else \"\"")
 	Hooks.declare("ping.place", "`world, player, ref` and mutable `kind, position, data, cancel`: a player is about to mark something (Pings)")
 	Hooks.declare("item.picked", "`world, player, item, count`: a player got a new item; one from a chest counts when it is taken off the ground")

@@ -7,7 +7,8 @@ extends Node
 ##   --connect=127.0.0.1:27015 --name=Denis --bot --quit-after-sec=60 --mods-dir=/path
 ##   --config=/path/server.cfg --mods-cfg=/path/mods.cfg --profile=/path/profile.json --mod-set=id,id --accept-mods
 ##   --mods-api=http://127.0.0.1:8000 (instead of https://api.github.com) --menu=mods
-##   --no-lobby --lobby-countdown=3 --friendly-fire[=false] --bot-to-lobby
+##   --no-lobby --lobby-countdown=3 --friendly-fire[=false] --bot-to-lobby --server-name=NAME --no-announce
+##   --servers=/path/servers.cfg
 
 const PROTOCOL := 13
 const DEFAULT_PORT := 27015
@@ -143,7 +144,7 @@ func launch_local_server(port: int) -> bool:
 	a.append_array(["--headless", "--", "--server", "--local", "--port=%d" % port])
 	a.append("--invulnerable")  # TEMP: players don't die in local games while enemies are being tuned.
 	for key in ["mods-dir", "mods-cfg", "mod-set", ModSet.BROKEN_ARG, "config", "no-lobby", "lobby-countdown", "max-players",
-			"max-enemies", "friendly-fire", "mode"]:
+			"max-enemies", "friendly-fire", "mode", "server-name", "no-announce"]:
 		if has_arg(key):
 			a.append("--%s=%s" % [key, arg(key)])
 	_local_secret = Crypto.new().generate_random_bytes(16).hex_encode()

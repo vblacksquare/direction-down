@@ -140,7 +140,8 @@ from the project, or `--config=PATH`):
 
 The same file may hold the server's settings, `"settings": {"max_players": 8, "friendly_fire": false,
 "max_enemies": 300}` (the command line wins over it). A mod changes them with the `server.settings` hook, and
-adds to the lobby screen with `lobby.ready`.
+adds to the lobby screen with `lobby.ready`. What a server tells those who look for one (its name, players, mode,
+level, mods) a mod changes with `server.announce` (since API 1.10).
 
 Weapons of your own should hit what `world.melee_bodies(player, reach, half_angle)` and
 `world.shot_ray(caster, origin, dir, range).body` return (body references): enemies, and with friendly fire on
@@ -1684,6 +1685,7 @@ during a run unless a handler lowers it.
 | `player.died` | `world, player, attacker` |
 | `player.revived` | `world, player, by` (the reviver, may be `none`) |
 | `player.spectating` | `world, player, reason` ("died", "joined": too late into the run, "rejoined": came back dead): the player starts to watch; not emitted when the death ends the run |
+| `server.announce` | `world`, mutable `info` (`name`, `mode`, `difficulty` and the rest of the answer): a server is asked who it is, by somebody looking for servers |
 | `chat.message` | `world` (null on a server without a match), `peer, name` and mutable `text, cancel`: a player says something; `phrase` is its id when it is a quick phrase (PhraseDef), else "" |
 | `ping.place` | `world, player, ref` and mutable `kind, position, data, cancel`: a player is about to mark something (Pings) |
 | `item.picked` | `world, player, item, count`: a player got a new item; one from a chest counts when it is taken off the ground |

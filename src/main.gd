@@ -10,6 +10,9 @@ extends Node
 const CONNECT_RETRIES := 20
 ## Seconds a server left by a crashed game has to answer before a new one is started instead.
 const REJOIN_TIMEOUT := 5.0
+## Seconds after which a server that has not let us in does not answer; one on this computer may be long in starting.
+const CONNECT_DEADLINE := 12.0
+const LOCAL_CONNECT_DEADLINE := 60.0
 
 var world: World
 var console := Console.new()
@@ -19,6 +22,8 @@ var chat_view: ChatView
 var menu: MainMenu
 var _address := ""
 var _attempts := 0
+## While joining: the time (msec) to give up at; 0 otherwise.
+var _deadline := 0
 ## The in-game menu (Esc), while it is open.
 var _game_menu: GameMenu
 ## Client: the connection's Lobby node, its screen while it is open, and what the server said on joining.
@@ -59,6 +64,7 @@ func _ready() -> void:
 	Net.rejected.connect(_on_rejected)
 	Net.connection_failed.connect(_on_connection_failed)
 	Net.server_lost.connect(_on_server_lost)
+	ServerBook.load_file()
 	Net.player_name = Net.arg("name", Profile.data.name if Profile.data.name != "" else "Player%d" % (randi() % 1000))
 	if not Net.has_arg("character") and Profile.data.character != "":
 		Net.args["character"] = Profile.data.character
@@ -74,6 +80,9 @@ func _notification(what: int) -> void:
 
 
 func _process(_delta: float) -> void:
+	if _deadline > 0 and Time.get_ticks_msec() > _deadline and _rejoin_port == 0:
+		Net.disconnect_from_server()
+		_join_failed(tr("JOIN_FAILED_NO_ANSWER") % _address)
 	if Perf.enabled and world and not world.is_server and world.enemy_view:
 		Perf.value("fps", Performance.get_monitor(Performance.TIME_FPS))
 		Perf.maybe_report("client", "enemies=%d process=%.2fms draw_calls=%d | " % [
@@ -118,6 +127,7 @@ func _run_server() -> void:
 	# Lets a restarted host tell its own server from another one, without saying the secret.
 	if secret != "":
 		Net.server_info["host_id"] = secret.sha256_text()
+	Net.server_info["name"] = settings.server_name
 	var lobby := Lobby.new()
 	add_child(lobby)
 	lobby.countdown_length = float(Net.arg("lobby-countdown", str(Lobby.COUNTDOWN)))
@@ -126,6 +136,12 @@ func _run_server() -> void:
 	add_child(chat)
 	chat.setup_server(world)
 	world.chat = chat
+	if settings.announce:
+		var id := "%08x" % (randi() & 0x7fffffff)
+		var announcer := Announcer.new(func() -> Dictionary: return Announcer.describe(id, port, settings, world, lobby))
+		add_child(announcer)
+		if not announcer.start():
+			print("[server] no free port to answer those who look for servers")
 	print("[server] listening on %d, seed %d" % [port, run_seed])
 
 
@@ -199,6 +215,7 @@ func _show_menu() -> void:
 		menu.connect_requested.connect(func(pname: String, address: String) -> void:
 			Profile.set_choice(pname, Net.arg("character"))
 			Net.player_name = pname
+			_address = ""  # a new try, with all its attempts
 			_connect(address))
 		if Net.arg("menu") == "mods":
 			menu.open_mods()
@@ -251,6 +268,8 @@ func _start_local_server() -> void:
 func _connect(address: String) -> void:
 	if address != _address:
 		_attempts = 0
+		var local := address.begins_with("127.0.0.1") or address.begins_with("localhost")
+		_deadline = Time.get_ticks_msec() + int((LOCAL_CONNECT_DEADLINE if local else CONNECT_DEADLINE) * 1000.0)
 	_address = address
 	var host := address
 	var port := Net.DEFAULT_PORT
@@ -275,21 +294,35 @@ func _on_connection_failed() -> void:
 		if address == _address:
 			_connect(address)
 		return
-	print("[client] cannot connect to %s" % _address)
-	if menu:
-		menu.set_failure(tr("MENU_CONNECT_FAILED") % _address)
-	elif Net.has_arg("bot"):
+	_join_failed(tr("JOIN_FAILED_NO_ANSWER") % _address)
+
+
+## Says why joining did not work and offers to try the same server again.
+func _join_failed(text: String) -> void:
+	var address := _address
+	_deadline = 0
+	_address = ""
+	print("[client] cannot connect to %s" % address)
+	if Net.has_arg("bot"):
 		get_tree().quit(1)
+		return
+	_show_menu()
+	menu.set_failure(text)
+	menu.open_join_failed(text).retry_requested.connect(_connect.bind(address))
 
 
 func _on_welcomed(info: Dictionary) -> void:
 	_attempts = 0
+	_deadline = 0
 	var secret := Net.host_secret_for(_address, info)
 	if _rejoin_port > 0:
 		if secret == "":
 			_give_up_rejoin.call_deferred()
 			return
 		_rejoin_port = 0
+	# Another's server is worth remembering; our own is one click of "Play" away.
+	if secret == "":
+		ServerBook.add_recent(_address, str(info.get("name", "")))
 	_info = info
 	_remove_lobby()
 	_lobby = Lobby.new()
@@ -420,6 +453,7 @@ func _on_rejected(reason: String, details: Dictionary) -> void:
 		_give_up_rejoin.call_deferred()
 		return
 	_rejoin_port = 0
+	_deadline = 0
 	var text := tr(parts[0])
 	if parts.size() == 3:
 		text = text % [parts[1], parts[2]]
@@ -429,8 +463,7 @@ func _on_rejected(reason: String, details: Dictionary) -> void:
 	if Net.has_arg("bot"):
 		get_tree().quit(2)
 		return
-	_show_menu()
-	menu.set_failure(tr("MENU_REJECTED") % text)
+	_join_failed(tr("MENU_REJECTED") % text)
 
 
 ## Handles a mod mismatch. Returns false if there is nothing to offer.
@@ -444,6 +477,10 @@ func _offer_mods(details: Dictionary) -> bool:
 		menu.set_failure("")
 		var dialog := menu.open_join_dialog(plan)
 		dialog.confirmed.connect(_apply_mods.bind(plan, dialog))
+		var address := _address
+		dialog.retry_requested.connect(func() -> void:
+			_address = ""
+			_connect(address))
 		return true
 	for entry: Dictionary in plan.download:
 		print("[client] server needs %s@%s from %s" % [entry.id, entry.version, entry.repo])
@@ -553,6 +590,7 @@ func _leave_game() -> void:
 	_leave_world()
 	_remove_lobby()
 	_address = ""
+	_deadline = 0
 	print("[client] left the game")
 	_show_menu()
 	menu.show_home()
