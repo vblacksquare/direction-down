@@ -60,7 +60,8 @@ static func picture(info: ModInfo) -> Texture2D:
 	return ImageTexture.create_from_image(image) if err == OK and not image.is_empty() else null
 
 
-## What the mod says of other mods: [{"key" (of the menu's line), "id", "least" (versions), "have", "state"}].
+## What the mod says of other mods: [{"id", "least" (the versions), "have", "state"}], those it requires first; for one
+## it works with or cannot run beside, also "key", the menu's line for it.
 static func dependencies(info: ModInfo) -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
 	for group: Array in [["MODS_NEED_", info.requires], ["MODS_OPTIONAL_", info.optional]]:
@@ -74,8 +75,10 @@ static func dependencies(info: ModInfo) -> Array[Dictionary]:
 				state = "old"
 			elif not found.enabled:
 				state = "off"
-			out.append({"key": group[0] + state.to_upper(), "id": id, "least": wanted,
-				"have": found.version if found else "", "state": state})
+			var entry := {"id": id, "least": wanted, "have": found.version if found else "", "state": state}
+			if group[0] != "MODS_NEED_":
+				entry["key"] = group[0] + state.to_upper()
+			out.append(entry)
 	for id: String in info.conflicts:
 		var wanted := str(info.conflicts[id])
 		var found := Mods.find(id)

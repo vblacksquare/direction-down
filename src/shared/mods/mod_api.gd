@@ -896,6 +896,8 @@ func set_server_data(data: Dictionary) -> bool:
 ## A dictionary the server writes and every client reads (SyncedState); the same one for the same name. `defaults` fill
 ## the keys it does not have yet. Declare it in _mod_init on both sides: it belongs in a both-side mod.
 func synced(name: String, defaults: Dictionary = {}) -> SyncedState:
+	if mod.side != "both":
+		Mods.report("%s: api.synced: server and clients share it, so the mod has to be of side \"both\"" % mod.id)
 	return ModSynced.of(mod.id, name, defaults)
 
 
