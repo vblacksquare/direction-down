@@ -82,7 +82,7 @@ func _parts() -> void:
 	_part("separation", func() -> void:
 		for i in live:
 			var def := e.defs[e.etype[i]]
-			e._separation(i, e.pos[i], def.radius * e.body_scale[i], def.height * e.body_scale[i]))
+			e._separation(i, -1, e.pos[i], def.radius * e.body_scale[i], def.height * e.body_scale[i], Vector3.ZERO))
 	_part("straight way check (/9)", func() -> void:
 		for i in live:
 			e._in_the_way(i, e.defs[e.etype[i]], e.pos[i], targets[0][1], targets[0][0])
@@ -109,7 +109,7 @@ func _parts() -> void:
 			if def.fly_height > 0.0:
 				e._fly(i, def, p, np, hv, DT)
 			elif def.climbs:
-				e._climb(i, p, np, hv, e.speed[i], DT, Vector3.ZERO)
+				e._climb(i, p, np, hv, e.speed[i], DT, Vector3.ZERO, p, 0)
 			else:
 				e._walk(i, def, p, np, hv, v, DT, Vector3.ZERO, false))
 	e.pos = pos

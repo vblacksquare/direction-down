@@ -119,6 +119,8 @@ static func new_state() -> Dictionary:
 		"time_rate": 1.0,
 		# What a body that runs on walls holds on to, and its leap (SurfaceWalk); empty for all others.
 		"grip": [],
+		"on_back": false,  # it stands on an enemy's back, and is carried along (BackField)
+		"ride": Vector3.ZERO,  # how that back moves: the body's own velocity is over it
 	}
 	state.merge(Content.motor_state)
 	return state
@@ -127,7 +129,7 @@ static func new_state() -> Dictionary:
 const _REPLICATED := ["grounded", "air_jumps", "coyote_time", "jump_buffer", "stun_time", "slow_mult",
 	"slow_time", "burst_time", "burst_vel", "burst_hover", "burst_wait", "invuln_time", "cap_speed", "cap_time",
 	"slide_vel", "slide_push", "slide_rest", "slide_time", "hop_time", "carry", "crouching", "combo", "run_time",
-	"grip"]
+	"grip", "on_back", "ride"]
 
 
 ## The names of everything replicated: the game's, then what mods added (ModApi.motor_state), by name, so the order the
@@ -208,7 +210,8 @@ static func crouching(state: Dictionary, frame: Array) -> bool:
 
 
 ## state: see new_state(). `backs` returns the enemies' backs (BackField, or null); it is called only while
-## the body is off the level's floor, so a crowd costs nothing to a player walking on the ground.
+## the body is off the level's floor or on a back, so a crowd costs nothing to a player walking on the ground
+## (but for one that walks on its legs over whatever is there, SurfaceWalk).
 ## map_half, fog_depth: half the side of the map and how deep the fog past it lets anyone (see fog_share()).
 static func step(body: CharacterBody3D, frame: Array, stats: Dictionary, state: Dictionary, delta: float,
 		backs: Callable = Callable(), map_half: float = INF, fog_depth: float = 1.0) -> void:
@@ -256,7 +259,7 @@ static func step(body: CharacterBody3D, frame: Array, stats: Dictionary, state: 
 	# The walking part of it, slowed down alike.
 	walk = minf(walk * float(state["slow_mult"] if float(state["slow_time"]) > 0.0 else 1.0) \
 		* float(state.get("aim_mult", 1.0)), speed)
-	if SurfaceWalk.step(body, frame, wish, speed, buttons, stats, state, delta, hooked):
+	if SurfaceWalk.step(body, frame, wish, speed, buttons, stats, state, delta, hooked, backs if hooked else Callable()):
 		_run_timers(state, delta, false)
 		if hooked:
 			_moved(body, frame, stats, state, delta)
@@ -333,6 +336,9 @@ static func step(body: CharacterBody3D, frame: Array, stats: Dictionary, state: 
 			"velocity": v}).velocity
 	var fall := -v.y
 	body.velocity = v
+	# Stood on an enemy: it takes the body along first, so that what follows is the body's own movement on it.
+	if hooked and backs.is_valid() and state["on_back"]:
+		carry(body, backs, delta)
 	# move_and_slide snaps to the floor according to where its own previous call ended. A replay
 	# after a server correction starts from another state, so go by the replicated one instead:
 	# otherwise the first replayed step disagrees with the server and a jump right after it is lost.
@@ -354,21 +360,23 @@ static func step(body: CharacterBody3D, frame: Array, stats: Dictionary, state: 
 			body.move_and_collide(carried.get_remainder().slide(carried.get_normal()))
 	if grounded and body.velocity.y <= 0.0 and not body.is_on_floor():
 		body.apply_floor_snap()
-	# Off the floor and not rising: onto a back the feet came down on (or stay on, within the snap).
+	# Off the floor: onto a back the feet came down on (or stay on, within the snap), or up one whose side they are at.
 	var on_back := false
-	if backs.is_valid() and body.velocity.y <= 0.0 and not body.is_on_floor():
+	if backs.is_valid() and not body.is_on_floor():
 		var field: BackField = backs.call()
 		if field != null:
-			var top := field.top_at(body.position.x, body.position.z)
-			if top <= maxf(start_y, body.position.y) + BACK_STEP \
-					and top >= body.position.y - (FLOOR_SNAP if grounded else 0.0):
+			var feet := body.position.y
+			var top := field.top_at(body.position.x, body.position.z, maxf(start_y, feet) + BACK_REACH)
+			var rising := body.velocity.y > 0.0
+			if not rising and top <= maxf(start_y, feet) + BACK_STEP and top >= feet - (FLOOR_SNAP if grounded else 0.0):
 				body.position.y = top
 				body.velocity.y = 0.0
 				on_back = true
-			elif not grounded and not bursting and aim != Vector2.ZERO and top > body.position.y \
-					and top <= body.position.y + BACK_REACH:
+			# Moving into one the jump alone would not clear, he pulls himself up it.
+			elif not grounded and not bursting and aim != Vector2.ZERO and top > feet and top <= feet + BACK_REACH \
+					and (not rising or feet + v.y * v.y / (2.0 * maxf(tuned(stats, "gravity"), 0.1)) < top):
 				body.velocity.y = 0.0
-				body.move_and_collide(Vector3(0.0, minf(top - body.position.y, BACK_CLIMB_SPEED * delta), 0.0))
+				body.move_and_collide(Vector3(0.0, minf(top - feet, BACK_CLIMB_SPEED * delta), 0.0))
 	_run_timers(state, delta, winding)
 	if bursting and float(state["burst_time"]) <= 0.0:
 		var after := Vector2(body.velocity.x, body.velocity.z).limit_length(speed)
@@ -398,8 +406,37 @@ static func step(body: CharacterBody3D, frame: Array, stats: Dictionary, state: 
 	state["slide_vel"] = slide
 	state["slide_push"] = push if slide != Vector3.ZERO else 0.0
 	state["grounded"] = body.is_on_floor() or on_back
+	if backs.is_valid() and (on_back or state["on_back"]):
+		step_off_or_on(body, backs, state, on_back)
 	if hooked:
 		_moved(body, frame, stats, state, delta)
+
+
+## A body's velocity is over what it stands on: coming onto a back it loses the back's speed, so that it does not run
+## on at both, and leaving it (a jump, a walk off the rim) takes that speed along.
+static func step_off_or_on(body: CharacterBody3D, backs: Callable, state: Dictionary, on_back: bool) -> void:
+	var ride: Vector3 = state["ride"]
+	if on_back:
+		var field: BackField = backs.call()
+		ride = field.velocity_at(body.position, BACK_STEP, FLOOR_SNAP) if field != null else Vector3.ZERO
+		ride.y = 0.0
+		if not state["on_back"]:
+			body.velocity -= ride
+	else:
+		body.velocity += ride
+		ride = Vector3.ZERO
+	state["on_back"] = on_back
+	state["ride"] = ride
+
+
+## Takes a body that stands on an enemy's back along with it for one step.
+static func carry(body: CharacterBody3D, backs: Callable, delta: float) -> void:
+	var field: BackField = backs.call()
+	if field == null:
+		return
+	var move := field.velocity_at(body.position, BACK_STEP, FLOOR_SNAP) * delta
+	if move != Vector3.ZERO:
+		body.move_and_collide(move)
 
 
 ## One step from the velocity `from` towards `goal`. With `time` ("speed_up_time" stat) speed is gained gradually: that

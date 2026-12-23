@@ -65,6 +65,12 @@ var climbs := false
 ## > 0: cannot climb but leaps, up to this many metres, onto a ledge or the back of an enemy in its way,
 ## and runs on over the crowd's backs towards its target.
 var jump_height := 0.0
+## > 0: it neither climbs nor leaps by nature, but held up by a body in its way it scrambles or hops over it, if that
+## back is no higher than this above its feet, metres. 0 (and no `climbs` or `jump_height`): it steps round, or shoves a
+## much lighter one aside.
+var hop := 0.0
+## A melee climber leaps this far (m) at a player hanging within it, or down onto one below. 0: never.
+var pounce := 0.0
 ## Not empty: a boss, never rolled by the director (BossFight brings it when the boss point is activated).
 ## {"phases": [{"below": share of health the phase starts under, "items": {item id: copies}, "name_key"}],
 ## "health_per_player", "health_per_difficulty": extra health per further player / point of difficulty,
@@ -128,6 +134,8 @@ func _init(d: Dictionary = {}, p_mod_id: String = "") -> void:
 	bearings = d.get("bearings", bearings)
 	climbs = bool(d.get("climbs", climbs))
 	jump_height = float(d.get("jump_height", jump_height))
+	hop = maxf(float(d.get("hop", hop)), 0.0)
+	pounce = maxf(float(d.get("pounce", pounce)), 0.0)
 	boss = d.get("boss", boss)
 	behavior = d.get("behavior", behavior)
 	faction = str(d.get("faction", faction))

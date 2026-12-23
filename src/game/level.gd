@@ -77,6 +77,8 @@ var _high_known := false
 ## Top surface height per HCELL x HCELL cell (terrain and box props; no overhangs). Ground enemies use it
 ## instead of physics rays; outside the generated square it reads as wall.
 var heights := PackedFloat32Array()
+## Cell of `heights` -> its height without what a piece stacks above its boxes (PieceSolid.in_boxes), see hover_at.
+var _in_boxes := {}
 var _hsize := 0
 var _visuals := true
 var _env: Environment
@@ -350,6 +352,21 @@ func grass_at(x: float, z: float) -> float:
 	return _view.grass[j * n + i] if _view and _view.grass.size() == n * n else 0.0
 
 
+## height_at without the masts and spires that go on up from a piece's boxes: what a flyer keeps over. It passes
+## through those rather than rising a hundred metres over each.
+func hover_at(x: float, z: float) -> float:
+	var h := height_at(x, z)
+	if _in_boxes.is_empty():
+		return h
+	var k := floori((z + outer_half) / HCELL) * _hsize + floori((x + outer_half) / HCELL)
+	return _in_boxes.get(k, h)
+
+
+## Whether height_at here is that of something a piece stacks above its boxes.
+func stacked_at(x: float, z: float) -> bool:
+	return not _in_boxes.is_empty() and _in_boxes.has(floori((z + outer_half) / HCELL) * _hsize + floori((x + outer_half) / HCELL))
+
+
 ## How far p is past the border of the playable map, metres; 0 inside it.
 func distance_outside(p: Vector3) -> float:
 	return Vector2(maxf(absf(p.x) - map_half, 0.0), maxf(absf(p.z) - map_half, 0.0)).length()
@@ -490,6 +507,7 @@ func _build_collision(chunks: Array) -> void:
 ## What stands on the pieces, into the collision and onto the height map: the model of the piece as it is seen
 ## (PieceSolid), or its boxes when it has none. And the boxes a mod's generator put down by itself (Layout.add_box).
 func _build_props(pieces: Array[LevelPieceDef]) -> void:
+	_in_boxes.clear()
 	var by_id: Dictionary = {}
 	for p in pieces:
 		by_id[p.id] = p
@@ -532,6 +550,10 @@ func _static_model(solid: PieceSolid, place: Transform3D) -> void:
 			var middle := solid.cell_middle(i, j)
 			var p := place * Vector3(middle.x, top, middle.y)
 			var k := floori((p.z + outer_half) / HCELL) * _hsize + floori((p.x + outer_half) / HCELL)
+			var cell := j * solid.columns + i
+			if solid.in_boxes.has(cell):
+				var low: float = p.y - (top - float(solid.in_boxes[cell]))
+				_in_boxes[k] = maxf(_in_boxes.get(k, heights[k]), low)
 			heights[k] = maxf(heights[k], p.y)
 
 

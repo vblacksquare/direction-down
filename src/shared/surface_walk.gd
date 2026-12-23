@@ -3,7 +3,8 @@ class_name SurfaceWalk
 ## the predicting client run the same: it goes only by the body, the frame, the stats and the level.
 ##
 ## On the ground its legs carry it over whatever is lower than they reach (_glide): it sees the bump coming, rises before
-## it and comes down behind it, and gaps it can straddle do not count. In the air it moves like any other. It takes hold of a wall it walks, jumps or leaps into, goes round
+## it and comes down behind it, and gaps it can straddle do not count. Enemies (BackField) are bumps to it too: it walks
+## over small ones and climbs up the side of big ones. In the air it moves like any other. It takes hold of a wall it walks, jumps or leaps into, goes round
 ## inner and outer edges, and is handed back to the ordinary step once it stands on something flat again. A jump pushes
 ## off, crouch lets go.
 ##
@@ -46,6 +47,11 @@ const STEP_DOWN := 0.8
 const FEELERS := [-0.9, -0.6, -0.3, 0.0, 0.3, 0.6, 0.9, 1.2]
 const SIDES := [-0.45, 0.45]
 const BEND := 0.6
+## An enemy too big to step over is climbed once it is this near ahead (m), rising at ENEMY_CLIMB_SPEED m/s and going on
+## at ENEMY_CLIMB_PACE of its speed meanwhile.
+const ENEMY_AHEAD := 0.7
+const ENEMY_CLIMB_SPEED := 6.0
+const ENEMY_CLIMB_PACE := 0.35
 ## How fast the body follows the height it should have, radians a second (a spring without a swing).
 const RISE := 17.0
 ## It never comes closer to what is under it or beside it than this, metres.
@@ -145,7 +151,7 @@ static func turned(from: Vector3, to: Vector3, most: float) -> Vector3:
 ## The step of a body that holds on to something or leaps. False: the ordinary step is to be made. wish, speed: where the
 ## keys lead on level ground, and how fast.
 static func step(body: CharacterBody3D, frame: Array, wish: Vector3, speed: float, buttons: int, stats: Dictionary,
-		state: Dictionary, delta: float, hooked: bool) -> bool:
+		state: Dictionary, delta: float, hooked: bool, backs: Callable = Callable()) -> bool:
 	if not can(stats):
 		if not (state["grip"] as Array).is_empty():
 			state["grip"] = []
@@ -162,6 +168,7 @@ static func step(body: CharacterBody3D, frame: Array, wish: Vector3, speed: floa
 	if float(state["stun_time"]) > 0.0 or not alive or bursting:
 		g[LEAP_TIME] = 0.0
 	if float(g[LEAP_TIME]) > 0.0:
+		state["on_back"] = false
 		_fly(body, space, c, ride, state, g, delta)
 		return true
 	var free := not alive or bursting or buttons & NetConst.BTN_CROUCH != 0
@@ -183,10 +190,12 @@ static func step(body: CharacterBody3D, frame: Array, wish: Vector3, speed: floa
 				+ Vector3.UP * maxf(body.velocity.y, 0.0) * (1.0 - absf(n.y))
 	if n == Vector3.ZERO:
 		g[UP] = turned(g[UP], Vector3.UP, UP_TURN * delta)
-		if alive and not bursting and _glide(body, space, c, ride, frame, wish, speed, buttons, stats, state, g, delta, hooked):
+		if alive and not bursting \
+				and _glide(body, space, c, ride, frame, wish, speed, buttons, stats, state, g, delta, hooked, backs):
 			return true
 		g[CARRIED] = false
 		return false
+	state["on_back"] = false
 	_walk(body, space, c, n, ride, frame, wish, speed, buttons, stats, state, g, delta, hooked)
 	return true
 
@@ -194,7 +203,7 @@ static func step(body: CharacterBody3D, frame: Array, wish: Vector3, speed: floa
 ## One step over the ground on its legs. False: it is in the air, or jumps, and the ordinary step is to be made.
 static func _glide(body: CharacterBody3D, space: PhysicsDirectSpaceState3D, c: Vector3, ride: float, frame: Array,
 		wish: Vector3, speed: float, buttons: int, stats: Dictionary, state: Dictionary, g: Array, delta: float,
-		hooked: bool) -> bool:
+		hooked: bool, backs: Callable) -> bool:
 	if not state["grounded"] or buttons & NetConst.BTN_JUMP or float(state["jump_buffer"]) > 0.0:
 		return false
 	var size := ride / RIDE
@@ -208,18 +217,35 @@ static func _glide(body: CharacterBody3D, space: PhysicsDirectSpaceState3D, c: V
 			body.velocity = changed
 			return false
 		v = Vector3(changed.x, 0.0, changed.z)
-	var under := _ground(space, c, c, ride)
-	if not g[CARRIED] and (is_nan(under) or c.y - under > ride + TOUCH * size):
+	var field: BackField = backs.call() if backs.is_valid() else null
+	if field != null and field.is_empty():
+		field = null
+	if field != null and state["on_back"]:
+		c += field.velocity_at(body.position, PlayerMotor.BACK_STEP, PlayerMotor.FLOOR_SNAP) * delta
+	# The side of an enemy it cannot step over, ahead where the keys lead: up it.
+	var climb := -INF
+	if field != null and wish.length_squared() > 0.01:
+		var ahead := c + wish.normalized() * ENEMY_AHEAD * size
+		var feet := c.y - ride
+		var top := field.top_at(ahead.x, ahead.z, INF, feet + STEP_UP * size)
+		if top > feet + STEP_UP * size:
+			climb = top
+	var under := _carrying(space, c, c, ride, field)
+	if not g[CARRIED] and climb == -INF and (is_nan(under) or c.y - under > ride + TOUCH * size):
 		return false
 	# Where it will be by the time the spring has caught up.
 	var way := v.normalized() if v.length_squared() > 0.04 else Vector3.ZERO
-	var goal := _height(space, c, v * (2.0 / RISE), way, ride)
-	if is_nan(goal):
-		return false
-	goal += ride
-	rise += ((goal - c.y) * RISE * RISE - rise * 2.0 * RISE) * delta
 	var from := c
-	c += (v + (state.get("drift", Vector3.ZERO) as Vector3)) * delta * float(state.get("time_rate", 1.0))
+	if climb > -INF:
+		rise = minf(ENEMY_CLIMB_SPEED, (climb + ride - c.y) / delta)
+		c += v * ENEMY_CLIMB_PACE * delta
+	else:
+		var goal := _height(space, c, v * (2.0 / RISE), way, ride, field)
+		if is_nan(goal):
+			return false
+		goal += ride
+		rise += ((goal - c.y) * RISE * RISE - rise * 2.0 * RISE) * delta
+		c += (v + (state.get("drift", Vector3.ZERO) as Vector3)) * delta * float(state.get("time_rate", 1.0))
 	c.y += rise * delta
 	# Up over what it has not risen from in time, and out of what is beside it.
 	under = _ground(space, from, c, ride)
@@ -228,7 +254,7 @@ static func _glide(body: CharacterBody3D, space: PhysicsDirectSpaceState3D, c: V
 	c = _keep_clear(space, c, CLEAR * size)
 	# What stops it takes its speed too.
 	var went := (c - from) / delta
-	if way != Vector3.ZERO and went.dot(way) < v.length() * 0.5:
+	if way != Vector3.ZERO and climb == -INF and went.dot(way) < v.length() * 0.5:
 		v = v.limit_length(maxf(went.dot(way), 0.0) + 1.0)
 	body.velocity = Vector3(v.x, rise, v.z)
 	body.position = c - Vector3.UP * ride
@@ -240,12 +266,31 @@ static func _glide(body: CharacterBody3D, space: PhysicsDirectSpaceState3D, c: V
 	state["carry"] = false
 	state["slide_vel"] = Vector3.ZERO
 	state["slide_push"] = 0.0
+	var on_back := false
+	if field != null:
+		var feet := c.y - ride
+		var back := field.top_at(c.x, c.z, feet + STEP_UP * size, feet + STEP_UP * size)
+		var floor_y := _ground(space, c, c, ride)
+		on_back = climb > -INF or back > -INF and back >= feet - STEP_DOWN * size and (is_nan(floor_y) or back > floor_y + 0.05)
+	if on_back or state["on_back"]:
+		PlayerMotor.step_off_or_on(body, backs, state, on_back)
 	return true
+
+
+## The ground at `at` or the back of an enemy there, whichever is higher, as far as the legs of a body at `c` reach.
+static func _carrying(space: PhysicsDirectSpaceState3D, c: Vector3, at: Vector3, ride: float, field: BackField) -> float:
+	var ground := _ground(space, c, at, ride)
+	if field == null:
+		return ground
+	var reach := c.y + (STEP_UP - RIDE) * ride / RIDE
+	var back := field.top_at(at.x, at.z, reach, reach)
+	return back if back > -INF and (is_nan(ground) or back > ground) else ground
 
 
 ## How high the ground is that carries a body at `c` once it has gone `lead` farther: no lower than any bump round it, less
 ## how far away that is. NAN: nothing carries it.
-static func _height(space: PhysicsDirectSpaceState3D, c: Vector3, lead: Vector3, way: Vector3, ride: float) -> float:
+static func _height(space: PhysicsDirectSpaceState3D, c: Vector3, lead: Vector3, way: Vector3, ride: float,
+		field: BackField = null) -> float:
 	var size := ride / RIDE
 	var best := NAN
 	var before := false
@@ -261,7 +306,7 @@ static func _height(space: PhysicsDirectSpaceState3D, c: Vector3, lead: Vector3,
 		points.append(Vector2(at, side * size))
 	var across := way.cross(Vector3.UP)
 	for p in points:
-		var top := _ground(space, c, c + way * p.x + across * p.y, ride)
+		var top := _carrying(space, c, c + way * p.x + across * p.y, ride, field)
 		if is_nan(top):
 			continue
 		var share := top - BEND * Vector2(p.x - at, p.y).length_squared() / size

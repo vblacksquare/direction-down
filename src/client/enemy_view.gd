@@ -912,9 +912,10 @@ func backs() -> BackField:
 		for slot: int in cur:
 			var c: Array = cur[slot]
 			var t: int = c[1]
-			if t < _defs.size() and _defs[t].fly_height <= 0.0:
-				_backs.add((c[5] as Vector3).lerp(c[2], _progress(c, now)), _defs[t].radius * _size(c),
-					_defs[t].height * _size(c))
+			if t < _defs.size():
+				var a := _progress(c, now)
+				var moving: Vector3 = (c[2] - c[5]) / float(c[8]) if a < MAX_OVERSHOOT and not _paused else Vector3.ZERO
+				_backs.add((c[5] as Vector3).lerp(c[2], a), _defs[t].radius * _size(c), _defs[t].height * _size(c), moving)
 	return _backs
 
 
