@@ -1,19 +1,21 @@
 class_name EnemyCrowds
 extends RefCounted
-## Tells which enemies stand together as a crowd, so that EnemyBars gives them one bar. Crowds last: whoever is
-## in one stays until it is well away from the middle, so the bars don't flicker while a horde runs.
+## Tells which enemies of one type stand together as a crowd, so that EnemyBars gives them one bar. Crowds last:
+## whoever is in one stays until it is well away from the middle, so the bars don't flicker while a horde runs.
 
 ## Fewer than this are no crowd.
-const MIN_SIZE := 6
+const MIN_SIZE := 3
 ## Metres from the middle: this near one joins a crowd, this far one leaves it.
 const JOIN := 7.0
 const LEAVE := 10.5
-## Two crowds with their middles nearer than this become one.
+## Two crowds of one type with their middles nearer than this become one.
 const MERGE := 5.6
 
 
 class Crowd:
 	var id := 0
+	## Index of the enemy type all of them are.
+	var type := 0
 	## slot -> [generation, full health]
 	var members: Dictionary = {}
 	var centre := Vector3.ZERO
@@ -61,6 +63,8 @@ func regroup(bodies: Dictionary, alone: Dictionary) -> void:
 		var best: Crowd = null
 		var near := JOIN
 		for crowd in crowds:
+			if crowd.type != bodies[slot][1]:
+				continue
 			var d := at.distance_to(crowd.centre)
 			if d <= near:
 				near = d
@@ -74,11 +78,12 @@ func regroup(bodies: Dictionary, alone: Dictionary) -> void:
 	for slot in loose:
 		if of_slot.has(slot):
 			continue
-		var group := _around(bodies[slot][2], bodies, cells)
+		var group := _around(slot, bodies, cells)
 		if group.size() < MIN_SIZE:
 			continue
 		var crowd := Crowd.new()
 		crowd.id = _next_id
+		crowd.type = bodies[slot][1]
 		_next_id += 1
 		crowds.append(crowd)
 		for s in group:
@@ -92,15 +97,16 @@ func clear() -> void:
 	of_slot.clear()
 
 
-## Enemies of no crowd within JOIN of a point.
-func _around(at: Vector3, bodies: Dictionary, cells: Dictionary) -> Array[int]:
+## Enemies of no crowd within JOIN of the one in `slot` and of its type, itself too.
+func _around(slot: int, bodies: Dictionary, cells: Dictionary) -> Array[int]:
 	var out: Array[int] = []
+	var at: Vector3 = bodies[slot][2]
 	var c := _cell(at)
 	for x in range(c.x - 1, c.x + 2):
 		for y in range(c.y - 1, c.y + 2):
 			for z in range(c.z - 1, c.z + 2):
 				for s: int in cells.get(Vector3i(x, y, z), []):
-					if not of_slot.has(s) and at.distance_to(bodies[s][2]) <= JOIN:
+					if not of_slot.has(s) and bodies[s][1] == bodies[slot][1] and at.distance_to(bodies[s][2]) <= JOIN:
 						out.append(s)
 	return out
 
@@ -112,7 +118,7 @@ func _merge(bodies: Dictionary) -> void:
 		while k < crowds.size():
 			var a := crowds[i]
 			var b := crowds[k]
-			if a.centre.distance_to(b.centre) >= MERGE:
+			if a.type != b.type or a.centre.distance_to(b.centre) >= MERGE:
 				k += 1
 				continue
 			for slot: int in b.members:
