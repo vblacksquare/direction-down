@@ -67,6 +67,9 @@ run at once.
 godot --headless --path . -- --connect=127.0.0.1:27015 --bot --perf --sim-lag=100 --sim-loss=2
 ```
 
+Performance, how to measure it and what was found: [docs/performance.md](docs/performance.md). F3 in a match shows what
+the game costs right now; `tools/fps.sh` records the real frame rate.
+
 Benchmark: `--perf` prints timings every 5 s (server: enemy update, enemy bytes and real ENet traffic per client; client: FPS, enemy decode/render, prediction error);
 `--bench-enemies=N` keeps exactly N enemies alive; `--invulnerable` keeps players alive;
 `--revive-after=SEC` brings dead players back while someone else is still alive.

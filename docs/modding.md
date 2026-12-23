@@ -2379,7 +2379,7 @@ and may be lost, so use them for effects, not for game state.
 | `pend` | id, position, splash radius: it ended there |
 | `pgone` | id: caught by its shooter, or lost on the way back |
 | `burst` | position, radius, color (`explode`) |
-| `efx` | effects of enemies: records, from slot, to slot (the range they replace), see `EnemyWorld.encode_effects` |
+| `efx` | effects of enemies: records, from slot, to slot (a range they replace), see `EnemyWorld.encode_effects`. The game sends what changed (`EnemyWorld.effect_changes`): an empty range, 0 and 0, and each record replaces its own slot; a record without effects clears it |
 | `ehp` | full health of enemies: records, see `EnemyWorld.health_events` |
 
 A `both` mod can send its own: `world.push_event(["my_mod_boom", position])` on the server reaches
