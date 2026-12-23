@@ -27,6 +27,7 @@ const LIST := {
 		"objects": "MapObjects",
 		"pickups": "Pickups",
 		"pings": "Pings: the marks of the group",
+		"chat": "Chat, or null in a world without one",
 		"boss_fight": "Server: BossFight",
 		"evacuation": "Server: Evacuation",
 		"stages": "Server: Stages",
@@ -150,6 +151,12 @@ const LIST := {
 		"along": "For a kind's `find`: how far along the ray a point lies, -1 if the ray passes it by",
 		"enemy_spot": "Where the feet of an enemy are, or null once it is gone",
 		"boss_waits": "Whether the boss has not been called yet",
+	}],
+	"Chat": ["res://src/game/chat.gd", "`world.chat`, on server and clients", {
+		"system": "Server: a notice to everyone, a translation key and what fills its \"%s\"", "tell": "... to one player",
+		"say": "Server: a line as if the player had typed it", "say_phrase": "Server: ... a quick phrase",
+		"note": "Client: a line only this computer sees", "lines": "Client: what is in the chat, oldest first",
+		"is_muted": "Client: whether this computer mutes a player", "clean": "A text without control and formatting characters",
 	}],
 	"Pickups": ["res://src/game/pickups.gd", "`world.pickups`", {
 		"list": "Id -> {id, item, pos}", "nearest": "", "launch": "Server: throws an item out of something for `opener`",

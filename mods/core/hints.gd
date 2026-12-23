@@ -19,6 +19,10 @@ static func register(api: ModApi) -> void:
 	api.hint({"id": "ping", "order": 45, "text_key": "HINT_PING", "actions": [Pings.ACTION],
 		"when": func(w: World, _p: Player, _s: Dictionary) -> bool: return w.players.size() > 1,
 		"done": func(_w: World, _p: Player, _s: Dictionary) -> bool: return Gamepad.just_pressed(Pings.ACTION)})
+	api.hint({"id": "talk", "order": 47, "text_key": "HINT_TALK", "actions": [PhraseWheel.ACTION, ChatView.ACTION],
+		"when": func(w: World, _p: Player, _s: Dictionary) -> bool: return w.players.size() > 1 and ChatView.enabled(),
+		"done": func(_w: World, _p: Player, _s: Dictionary) -> bool:
+			return Gamepad.just_pressed(PhraseWheel.ACTION) or Gamepad.just_pressed(ChatView.ACTION)})
 	api.hint({"id": "boss", "order": 50, "text_key": "HINT_BOSS", "actions": ["interact"],
 		"when": _boss_due,
 		"done": func(w: World, _p: Player, _s: Dictionary) -> bool: return FirstHints.boss_woken(w)})

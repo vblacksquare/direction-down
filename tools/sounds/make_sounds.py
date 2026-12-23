@@ -62,6 +62,12 @@ def ping_claim(rng, i):
     return finish(layers((bell(rng, E5 * 2, 0.25, 0.07), 0.55), (ghost(rng, [E4, B4], 0.25, 0.06), 0.1)), 1.0, 40.0)
 
 
+@sound("hud")
+def chat_line(rng, i):
+    # A word from somebody: a soft knock, well under the pings.
+    return finish(layers((bell(rng, B4, 0.18, 0.05), 0.4), (thump(0.08, 320, 180, 0.012, 0.02), 0.25)), 0.8, 30.0)
+
+
 @sound("weapons")
 def spear_charged(rng, i):
     # The throw is ready: the liquid on the shaft snaps taut. A glass fifth over a soft knock, voices rising out of it.

@@ -53,6 +53,7 @@ const Altars := preload("altars.gd")
 const GroundMarkKinds := preload("ground_marks.gd")
 const Hints := preload("hints.gd")
 const PingKinds := preload("pings.gd")
+const Phrases := preload("phrases.gd")
 ## Kept: its hook handlers live only as long as it does.
 var _elite_content: EliteContent
 
@@ -78,6 +79,7 @@ func _mod_init() -> void:
 	GroundMarkKinds.register(api)
 	Hints.register(api)
 	PingKinds.register(api)
+	Phrases.register(api)
 	# Knife kills restore a bit of mana.
 	api.on("enemy.killed", _on_enemy_killed)
 	api.on("damage.after", _on_damage_after)
@@ -173,6 +175,7 @@ func _register_sounds() -> void:
 	s.call("hud_message", "world/chest_denied", 1, -4.5, {"pitch_random": 0.0, "min_interval": 0.3, "priority": 1})
 	s.call("ally_died", "hud", 1, -2.0, {"pitch_random": 0.0, "priority": 1})
 	s.call("toast", "hud", 1, -10.0, {"pitch_random": 0.0, "min_interval": 0.2})
+	s.call("chat_line", "hud", 1, -13.0, {"pitch_random": 0.0, "min_interval": 0.15})
 	s.call("ping", "hud", 1, -8.0, {"pitch_random": 0.0, "min_interval": 0.1, "priority": 1})
 	s.call("ping_enemy", "hud", 1, -6.5, {"pitch_random": 0.0, "min_interval": 0.1, "priority": 1})
 	s.call("ping_claim", "hud", 1, -9.0, {"pitch_random": 0.0, "min_interval": 0.1})
@@ -345,7 +348,8 @@ func _register_abilities() -> void:
 func _register_rarities() -> void:
 	api.rarity({"id": "white", "color": Color(0.92, 0.92, 0.95), "weight": 80.0, "pickup_sound": "pickup_white"})
 	api.rarity({"id": "green", "color": Color(0.35, 1.0, 0.45), "weight": 18.0, "pickup_sound": "pickup_green"})
-	api.rarity({"id": "red", "color": Color(1.0, 0.3, 0.35), "weight": 2.0, "pickup_sound": "pickup_red"})
+	api.rarity({"id": "red", "color": Color(1.0, 0.3, 0.35), "weight": 2.0, "pickup_sound": "pickup_red",
+		"announce": true})
 	api.rarity({"id": "yellow", "color": Color(1.0, 0.85, 0.25), "weight": 0.0, "pickup_sound": "pickup_yellow"})
 	# What a character has from the start: never rolled, so no weight and no pickup sound.
 	api.rarity({"id": InnatePack.RARITY, "color": InnatePack.COLOR, "weight": 0.0})

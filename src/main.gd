@@ -13,6 +13,9 @@ const REJOIN_TIMEOUT := 5.0
 
 var world: World
 var console := Console.new()
+## The chat of the server this is, or is on; null without one. And, on a client with a picture, its screen.
+var chat: Chat
+var chat_view: ChatView
 var menu: MainMenu
 var _address := ""
 var _attempts := 0
@@ -119,6 +122,10 @@ func _run_server() -> void:
 	add_child(lobby)
 	lobby.countdown_length = float(Net.arg("lobby-countdown", str(Lobby.COUNTDOWN)))
 	lobby.setup_server(world, settings, with_lobby, secret)
+	chat = Chat.new()
+	add_child(chat)
+	chat.setup_server(world)
+	world.chat = chat
 	print("[server] listening on %d, seed %d" % [port, run_seed])
 
 
@@ -170,6 +177,8 @@ func _open_console() -> void:
 		get_tree().quit())
 	if not Net.has_arg("bot"):
 		add_child(ConsoleWindow.new(console))
+		chat_view = ChatView.new(console)
+		add_child(chat_view)
 
 
 ## Only what is there can be left.
@@ -287,6 +296,11 @@ func _on_welcomed(info: Dictionary) -> void:
 	add_child(_lobby)
 	_lobby.state_changed.connect(_on_lobby_state)
 	_lobby.start_requested.connect(_enter_world)
+	chat = Chat.new()
+	add_child(chat)
+	chat.setup_client()
+	if chat_view:
+		chat_view.set_chat(chat)
 	print("[client] joined as %s" % Net.player_name)
 	# The server answers with the lobby's state, or tells to enter the match.
 	_lobby.send_join(Net.arg("character"), secret)
@@ -325,6 +339,9 @@ func _open_lobby_screen() -> void:
 	_lobby_screen.character_chosen.connect(func(id: String) -> void: Profile.set_choice("", id))
 	_lobby_screen.settings_changed.connect(_lobby.send_settings)
 	_lobby_screen.leave_requested.connect(_leave_game, CONNECT_DEFERRED)
+	if chat_view:
+		chat_view.set_lobby(true)
+		_lobby_screen.chat_requested.connect(chat_view.open)
 
 
 func _close_lobby_screen() -> void:
@@ -342,6 +359,12 @@ func _remove_lobby() -> void:
 		remove_child(_lobby)  # at once: the next one takes the same name
 		_lobby.queue_free()
 		_lobby = null
+	if chat:
+		if chat_view:
+			chat_view.set_chat(null)
+		remove_child(chat)
+		chat.queue_free()
+		chat = null
 
 
 func _leave_world() -> void:
@@ -361,8 +384,11 @@ func _enter_world() -> void:
 	_close_lobby_screen()
 	if menu:
 		menu.get_parent().visible = false
+	if chat_view:
+		chat_view.set_lobby(false)
 	world = World.new()
 	world.name = "World"
+	world.chat = chat
 	add_child(world)
 	_info["level"] = _lobby.level_info
 	world.leave_requested.connect(_leave_game, CONNECT_DEFERRED)

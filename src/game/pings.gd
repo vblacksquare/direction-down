@@ -364,7 +364,8 @@ func _s_add(id: int, owner: int, by: String, color: int, kind: String, ref: Stri
 	if Hooks.has_handlers("ping.shown") and Hooks.emit("ping.shown", {"world": world, "mark": m, "cancel": false}).cancel:
 		return
 	list[id] = m
-	if fresh and def.sound != "":
+	# Somebody muted in the chat marks in silence.
+	if fresh and def.sound != "" and not (world.chat and by != "" and world.chat.is_muted(by)):
 		Sfx.play(def.sound)
 	changed.emit()
 

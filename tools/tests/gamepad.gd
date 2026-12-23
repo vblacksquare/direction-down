@@ -279,8 +279,9 @@ func _check_bindings() -> void:
 	var ids := Content.actions.keys().filter(func(id: String) -> bool: return id.ends_with("hook") or id.ends_with("other"))
 	var hook := (Content.actions[ids[0]] as ActionDef).action()
 	var extra := (Content.actions[ids[1]] as ActionDef).action()
-	_check("a mod's action takes the button it asks for", PadGlyphs.text(Binds.pad_of(hook)), "D-pad ←")
-	_check("... none when that is taken and the d-pad is full", Binds.pad_of(extra), null)
+	_check("a mod's action that asks for a taken button gets the free one of the d-pad", PadGlyphs.text(Binds.pad_of(hook)),
+		"D-pad ↓")
+	_check("... none when the d-pad is full", Binds.pad_of(extra), null)
 	_check("... and is on the wheel", extra in PadWheel.entries_of(_me), true)
 	for id: String in ids:
 		Content.actions.erase(id)

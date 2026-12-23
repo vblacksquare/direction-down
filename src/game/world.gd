@@ -82,6 +82,8 @@ var hud: Hud
 var objects: MapObjects
 var pickups: Pickups
 var pings: Pings
+## The chat of this server or connection; null in a world of a test.
+var chat: Chat
 var run_time := 0.0
 var difficulty := 1.0
 ## Server: the highest difficulty of this run before the mods' say: it never falls, whoever leaves.

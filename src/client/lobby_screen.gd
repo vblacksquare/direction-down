@@ -8,6 +8,7 @@ signal ready_toggled(ready: bool)
 signal character_chosen(character: String)
 signal settings_changed(values: Dictionary)
 signal leave_requested
+signal chat_requested
 
 const MARGIN := 40.0
 const LIST_WIDTH := 290.0
@@ -240,6 +241,10 @@ func _build_players() -> void:
 	var settings := _button("MENU_SETTINGS", func() -> void: add_child(SettingsMenu.new()))
 	settings.name = "Settings"
 	row.add_child(settings)
+	var talk := _button("LOBBY_CHAT", chat_requested.emit)
+	talk.name = "Chat"
+	talk.visible = ChatView.enabled()
+	column.add_child(talk)
 
 
 func _build_server() -> void:

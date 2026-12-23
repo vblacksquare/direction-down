@@ -27,6 +27,7 @@ var commands: Dictionary = {}  # id -> CommandDef, the mods' console commands
 var hints: Dictionary = {}     # id -> HintDef, hints for a newcomer (FirstHints)
 var actions: Dictionary = {}   # id -> ActionDef, keys of mods
 var ping_kinds: Dictionary = {} # id -> PingDef, what players can mark (Pings)
+var phrases: Dictionary = {}   # id -> PhraseDef, quick phrases of the chat
 ## Ids of the actions that travel in the input frame, sorted (ActionDef.bit).
 var shared_actions: Array[String] = []
 var movement: Dictionary = {}  # PlayerMotor.TUNING key -> value
@@ -220,6 +221,11 @@ func register_ping_kind(def: PingDef) -> void:
 	ping_kinds[def.id] = def
 
 
+func register_phrase(def: PhraseDef) -> void:
+	_note_replaced("phrase", phrases.get(def.id), def)
+	phrases[def.id] = def
+
+
 func register_command(def: CommandDef) -> void:
 	_note_replaced("command", commands.get(def.id), def)
 	commands[def.id] = def
@@ -337,6 +343,7 @@ func clear() -> void:
 	commands.clear()
 	hints.clear()
 	ping_kinds.clear()
+	phrases.clear()
 	modes.clear()
 	planets.clear()
 	weathers.clear()
