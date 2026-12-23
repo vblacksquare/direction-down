@@ -34,3 +34,11 @@ float reached() {
 	float late = max(since - 2.0, 0.0);
 	return front * 1.06 + 1100.0 * late * late;
 }
+
+// Flames lean and smoke drifts this way.
+const vec2 WIND = vec2(0.82, 0.57);
+
+// The second after the shot the fire seen got `there` metres from the centre (reached() turned round).
+float taken_at(float there) {
+	return min(there / (speed * 1.06), 2.0 + sqrt(max(there - front * 1.06, 0.0) / 1100.0));
+}

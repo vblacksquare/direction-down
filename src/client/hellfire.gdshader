@@ -1,104 +1,98 @@
 shader_type spatial;
 render_mode unshaded, blend_mix, depth_test_disabled, depth_draw_never, cull_disabled, shadows_disabled, fog_disabled;
-// The planet burning after the ship's shot (Hellfire). One quad over the whole screen. Under every pixel the land
-// chars, its cracks glow and cool; before the front reaches it the ground already smoulders and takes the fire's
-// light. Above it, along the ray: flames with tongues and holes, the smoke and dust in front of them, the wave of dust
-// the shot throws out, and thick columns of smoke lit from below. Far land and sky sink into the same smoke, so that
-// neither the map's end nor the flames' nor the horizon shows as a line.
+// The burnt land and the smoky sky of the evacuation's fire (Hellfire): one quad over the whole screen, one look at
+// every pixel. Where the front has passed, the ground is charred and glows in its cracks; the front itself is a
+// burning edge as on paper; past the map's end the land goes on to the horizon, under a sky full of smoke. The flames
+// and the smoke that stand on it are meshes of their own (hellfire_flames, hellfire_smoke).
 
 #include "res://src/client/hellfire_front.gdshaderinc"
+#include "res://src/client/hellfire_sky.gdshaderinc"
 
-uniform int steps = 26;
 uniform sampler2D crack_tex : repeat_enable, filter_linear_mipmap_anisotropic;
 uniform sampler2D depth_tex : hint_depth_texture, repeat_disable, filter_nearest;
-// The lowest and highest ground of the level (Hellfire.settle): flames stand on all of it.
-uniform float ground_low = 0.0;
-uniform float ground_high = 0.0;
-// The columns of smoke, nearest first: where (world x, z), how thick, and the second after the shot it starts.
-uniform int column_count = 0;
-uniform vec4 columns[24];
+// Where the standing fires light the ground (Hellfire): a square of `glow_half` metres each way from the centre.
+uniform sampler2D glow_tex : repeat_disable, filter_linear;
+uniform float glow_half = 600.0;
+// The height the land past the generated world is drawn at.
+uniform float plain_height = 0.0;
+// How strong the shot's beam is, 0 to 1 (OrbitalSight.shot_share).
+uniform float shot = 0.0;
 
-uniform vec3 char_color : source_color = vec3(0.085, 0.066, 0.064);
-uniform vec3 ash_color : source_color = vec3(0.235, 0.205, 0.2);
+uniform vec3 char_color : source_color = vec3(0.165, 0.125, 0.135);
+uniform vec3 ash_color : source_color = vec3(0.39, 0.31, 0.31);
 uniform vec3 ember_color : source_color = vec3(1.0, 0.55, 0.16);
 uniform vec3 ember_deep : source_color = vec3(0.56, 0.09, 0.02);
-uniform vec3 flame_core : source_color = vec3(1.0, 0.47, 0.09);
-uniform vec3 flame_color : source_color = vec3(0.76, 0.15, 0.025);
-uniform vec3 flame_edge : source_color = vec3(0.37, 0.04, 0.015);
-uniform vec3 smoke_color : source_color = vec3(0.12, 0.095, 0.1);
-uniform vec3 sky_color : source_color = vec3(0.13, 0.085, 0.11);
-uniform vec3 horizon_color : source_color = vec3(0.62, 0.2, 0.07);
-uniform vec3 dust_color : source_color = vec3(0.4, 0.29, 0.22);
-
-// No flame or bank of smoke is higher over the ground than this, metres, nor seen further off.
-const float TOP = 32.0;
-const float REACH = 430.0;
-const vec2 WIND = vec2(0.82, 0.57);
+uniform vec3 flame_core : source_color = vec3(1.0, 0.56, 0.07);
+uniform vec3 flame_color : source_color = vec3(0.93, 0.27, 0.025);
 
 void vertex() {
 	POSITION = vec4(VERTEX.xy, 1.0, 1.0);
 }
 
-vec4 noise(vec2 at, float lod) {
-	return textureLod(noise_tex, at, lod);
+// 0 below `edge`, 1 above it, over one pixel's worth of `soft`.
+float crisp(float edge, float value, float soft) {
+	return smoothstep(edge - soft, edge + soft, value);
 }
 
-// The smoke over the whole world, by the way one looks.
-vec3 smoke_sky(vec3 dir) {
-	float up = clamp(dir.y, 0.0, 1.0);
-	vec2 over = dir.xz / (up + 0.22);
-	vec4 broad = noise(over * 0.085 + vec2(TIME * 0.0035, TIME * 0.0017), 0.0);
-	vec4 fine = noise(over * 0.23 + (broad.ra - 0.5) * 0.3 - vec2(TIME * 0.006, 0.0), 0.0);
-	float banks = broad.r * 0.6 + fine.g * 0.4;
-	// Far fires under the smoke, here and there round the horizon.
-	float around = atan(dir.z, dir.x) / TAU;
-	float fires = smoothstep(0.4, 0.82, noise(vec2(around * 3.0, TIME * 0.006), 0.0).r);
-	float low = 1.0 - smoothstep(0.015, 0.34, up + (banks - 0.5) * 0.24);
-	vec3 col = mix(sky_color, horizon_color * (0.42 + 1.0 * fires), low * low);
-	col *= 0.72 + 0.62 * banks;
-	// Banks of smoke lit from below.
-	col += horizon_color * 0.55 * smoothstep(0.56, 0.82, banks) * (1.0 - smoothstep(0.04, 0.55, up));
+// A number of 0 to 1 for the cell of the ground `at` lies in.
+float cell_number(vec2 at) {
+	return fract(sin(dot(floor(at), vec2(12.9898, 78.233))) * 43758.5453);
+}
+
+// The land at p with the normal n, `far` metres from the eye, `inside` metres behind the front: baked earth broken
+// into plates, glowing in the cracks between them while it is hot.
+vec3 land(vec3 p, vec3 n, float far, float inside, float pixel) {
+	vec2 q = p.xz - center.xz;
+	float detail = 1.0 - smoothstep(120.0, 340.0, far);
+	// Only what lies in the ground is drawn on as the ground: walls are drawn on from the side.
+	vec2 at = abs(n.y) < 0.55 ? vec2(p.x + p.z, p.y * 1.4) : p.xz;
+	vec4 patches = textureLod(noise_tex, at / 71.0 + 0.37, clamp(log2(far * pixel / 0.14), 0.0, 6.0));
+	float burning_for = max(inside, 0.0) / speed;
+
+	// Plates of two sizes, the lines of both bent so that none runs straight.
+	vec2 bend = (textureLod(noise_tex, at / 23.0, 0.0).ra - 0.5) * 5.0;
+	float wide_lod = clamp(log2(far * pixel / (41.0 / 512.0)), 0.0, 9.0);
+	float small_lod = clamp(log2(far * pixel / (12.0 / 512.0)), 0.0, 9.0);
+	vec4 slab = textureLod(crack_tex, (at + bend) / 41.0, wide_lod);
+	vec4 small = textureLod(crack_tex, (at + bend * 0.5) / 12.0 + 0.4, small_lod);
+
+	// Charred plates, each a shade of its own, with drifts of pale ash lying over some.
+	vec3 col = char_color * mix(0.95, 0.6 + 0.8 * small.b, detail);
+	float ash = crisp(0.6, patches.g * 0.55 + patches.a * 0.3 + small.b * 0.15 * detail, 0.012);
+	col = mix(col, ash_color * (0.55 + 0.2 * small.b), ash * (0.32 + 0.3 * detail));
+	float facing = clamp(dot(n, normalize(vec3(0.35, 0.8, 0.5))), 0.0, 1.0);
+	col *= 0.45 + 0.85 * facing;
+
+	// Where the ground is still hot: everywhere at first, then in wide stretches.
+	float hot = smoothstep(0.45, 0.72, textureLod(noise_tex, q / 130.0 + 0.81, 0.0).g);
+	hot = max(hot * (0.6 + 0.4 * exp(-burning_for * 0.25)), exp(-burning_for * 1.3));
+	col += ember_deep * hot * hot * 0.14;
+
+	// Dark seams between the small plates, deep cracks between the wide ones; hot, both glow.
+	float seam = crisp(0.56, small.g, 0.05 + small_lod * 0.03) * detail;
+	col = mix(col, char_color * 0.18, seam);
+	float breathe = 0.82 + 0.18 * sin(TIME * 1.3 + patches.r * 40.0);
+	float soft = 0.025 + wide_lod * 0.03;
+	float crack = crisp(0.8 - hot * 0.07, slab.r, soft) * detail;
+	float halo = smoothstep(0.42, 0.85, slab.r) * detail;
+	vec3 glowing = mix(ember_deep * 1.2, ember_color * 2.8, smoothstep(0.3, 1.0, hot)) * breathe;
+	col += ember_deep * halo * (0.12 + 0.5 * hot * hot);
+	// The deep ones never quite go out.
+	col = mix(col, glowing, crack * (0.55 + 0.45 * smoothstep(0.02, 0.4, hot)));
+	col = mix(col, glowing * 0.8, seam * smoothstep(0.55, 0.9, hot));
+	col = mix(col, ember_deep * 0.8, hot * (1.0 - detail) * crisp(0.53, patches.g, 0.04));
+	// Embers lying about, each winking on its own.
+	vec2 cell = at * 8.0;
+	float number = cell_number(cell);
+	float fleck = step(0.965, number) * (1.0 - smoothstep(0.16, 0.34, length(fract(cell) - 0.5)))
+			* (1.0 - smoothstep(18.0, 40.0, far));
+	col = mix(col, ember_color * 2.4, fleck * smoothstep(0.1, 0.6, hot) * (0.55 + 0.45 * sin(TIME * 3.1 + number * 90.0)));
+
+	// The standing fires throw their light on the ground about them.
+	float lit = textureLod(glow_tex, q / (glow_half * 2.0) + 0.5, 0.0).r;
+	float flicker = 0.86 + 0.14 * sin(TIME * 7.0 + patches.r * 40.0);
+	col += flame_color * lit * (0.1 + 0.26 * lit) * flicker * (0.4 + 0.9 * facing);
 	return col;
-}
-
-// How one column of smoke looks along the ray: colour and how much it hides. t: how far off it is.
-vec4 column_seen(vec4 c, vec3 eye, vec3 dir, float far, out float t) {
-	t = 0.0;
-	float age = since - c.w;
-	if (age <= 0.0) {
-		return vec4(0.0);
-	}
-	float flat_len = max(dot(dir.xz, dir.xz), 0.08);
-	vec2 off = eye.xz - c.xy;
-	t = max(-dot(off, dir.xz) / flat_len, 0.0);
-	float base = ground_at(c.xy);
-	float high = clamp(eye.y + dir.y * t - base, 0.0, 180.0);
-	// It leans off with the wind the higher it gets.
-	vec2 leaning = off - WIND * high * high * 0.0016;
-	t = max(-dot(leaning, dir.xz) / flat_len, 0.0);
-	high = eye.y + dir.y * t - base;
-	float top = min(26.0 + age * 48.0, 170.0);
-	float radius = c.z * (0.8 + 0.022 * clamp(high, 0.0, top)) * (0.6 + 0.4 * smoothstep(0.0, 1.6, age));
-	if (high < -3.0 || high > top + radius || far < t - radius) {
-		return vec4(0.0);
-	}
-	vec2 miss = leaning + dir.xz * t;
-	float side = dot(miss, vec2(-dir.z, dir.x)) / sqrt(flat_len);
-	float lod = clamp(log2(t / 90.0), 0.0, 4.0);
-	vec2 uv = vec2(side / (radius * 3.4), high / (radius * 4.2) - since * 0.16) + c.w * 0.37 + c.xy * 0.011;
-	vec4 lumps = noise(uv, lod);
-	vec4 small = noise(uv * 2.6 + (lumps.ra - 0.5) * 0.3 - vec2(0.0, since * 0.11), lod);
-	float edge = length(miss) / radius + (lumps.r - 0.5) * 1.5 + (small.g - 0.5) * 0.7;
-	float dens = 1.0 - smoothstep(0.48, 0.98, edge);
-	dens *= (1.0 - smoothstep(top * 0.6, top + radius, high + (lumps.b - 0.5) * 22.0)) * smoothstep(-3.0, 3.0, high);
-	dens *= smoothstep(0.0, 0.6, age);
-	// Never in one's face, nor cut off by the ground behind.
-	dens *= smoothstep(14.0, 55.0, length(c.xy - eye.xz)) * smoothstep(t - radius, t + radius * 0.6, far);
-	float under = exp(-max(high, 0.0) / (7.0 + radius * 0.6));
-	vec3 col = smoke_color * (0.12 + 1.5 * small.r * small.r);
-	col += ember_deep * under * (0.3 + 1.9 * smoothstep(0.45, 0.75, lumps.g)) + flame_color * under * under * 0.28;
-	col += horizon_color * 0.14 * smoothstep(0.55, 0.9, edge + (small.b - 0.5) * 0.4);
-	return vec4(col, clamp(dens * 1.05, 0.0, 0.97));
 }
 
 void fragment() {
@@ -119,286 +113,107 @@ void fragment() {
 	float far = length(to_seen);
 	vec3 dir = to_seen / max(far, 0.001);
 	vec3 eye = CAMERA_POSITION_WORLD;
-	if (sky) {
-		far = 1.0e6;
-	}
 	// The metres one pixel covers for every metre of distance.
 	float pixel = 2.0 / (max(abs(PROJECTION_MATRIX[1][1]), 0.05) * VIEWPORT_SIZE.y);
-	float jitter = fract(52.9829189 * fract(dot(FRAGCOORD.xy, vec2(0.06711056, 0.00583715))));
 
 	float run = reached();
-	// How far the smoke has taken the sky.
-	float dark = smoothstep(0.0, 0.5, since) * 0.55 + smoothstep(0.5, 2.8, since) * 0.45;
-	float flash = exp(-since * 3.2);
-	vec3 level_dir = normalize(vec3(dir.x, max(dir.y, 0.0), dir.z) + vec3(0.0, 0.0001, 0.0));
-	vec3 sky_here = smoke_sky(level_dir);
+	// How far the sky and the light have turned.
+	float turned = smoothstep(0.0, 1.6, since);
+	float flash = exp(-since * 3.5);
 
-	// ---- What stands behind: land or sky. `back` is premultiplied by `hides`. ----
-	vec3 back = vec3(0.0);
-	float hides = 0.0;
+	vec3 s = eye + to_seen;
+	vec3 n = vec3(0.0, 1.0, 0.0);
+	bool plain = false;
 	if (sky) {
-		hides = dark;
-		back = sky_here * dark + horizon_color * flash * 0.9 * (1.0 - smoothstep(0.0, 0.6, dir.y)) * dark;
+		// Below the horizon and past the world's end the land goes on.
+		float drop = eye.y - plain_height;
+		if (dir.y < -0.0005 && drop > 0.0) {
+			far = drop / -dir.y;
+			s = eye + dir * far;
+			plain = true;
+		}
 	} else {
-		vec3 s = eye + to_seen;
-		vec3 n = cross(dFdy(s), dFdx(s));
+		n = cross(dFdy(s), dFdx(s));
 		n /= max(length(n), 1.0e-6);
 		if (dot(n, dir) > 0.0) {
 			n = -n;
 		}
+	}
+
+	vec3 col = vec3(0.0);
+	float alpha = 0.0;
+	if (sky && !plain) {
+		col = hell_sky(dir, TIME) + horizon_color * flash * 0.8 * (1.0 - smoothstep(0.0, 0.5, dir.y));
+		alpha = turned;
+	} else {
 		vec2 q = s.xz - center.xz;
 		float dist = length(q);
-		float grain = noise(s.xz * 0.045 + vec2(s.y * 0.07), clamp(log2(far * pixel / 0.043), 0.0, 6.0)).g;
-		float inside = run - arrival(q, ground_at(s.xz) - center.y) + (grain - 0.5) * 9.0;
-		float burnt = smoothstep(-3.0, 6.0, inside);
-		float ahead = smoothstep(-60.0, -1.0, inside) * (1.0 - burnt);
-		float age = clamp(inside / speed, 0.0, 30.0);
+		// A ragged edge, in two sizes of tooth.
+		float teeth = textureLod(noise_tex, s.xz / 37.0, 0.0).g - 0.5;
+		float nicks = textureLod(noise_tex, s.xz / 9.0 + 0.5, 0.0).r - 0.5;
+		float inside = run - arrival(q, ground_at(s.xz) - center.y) + teeth * 5.0 + nicks * 2.5 * (1.0 - smoothstep(80.0, 200.0, far));
+		// The width of the burning edge: never thinner than a few pixels.
+		float wide = max(1.3, far * pixel * 3.0);
 
-		// Slabs and cracks of three sizes, seen from above on the ground and from the side on walls, bent by a broad noise
-		// so that no repeat shows from high up.
-		// Only what stands well over the ground is a wall: blades of grass and pebbles lie in it.
-		float over_ground = s.y - ground_at(s.xz);
-		float wall = (1.0 - smoothstep(0.35, 0.7, abs(n.y))) * smoothstep(0.7, 1.8, over_ground);
-		vec4 bend = noise(s.xz / 195.0 + 0.71, 0.0);
-		vec2 at = mix(s.xz, vec2(s.x + s.z, s.y * 1.3), step(0.5, wall)) + (bend.ra - 0.5) * 19.0;
-		float lod = clamp(log2(far * pixel / (47.0 / 512.0)), 0.0, 9.0);
-		vec4 slab = textureLod(crack_tex, at / 47.0, lod);
-		vec4 wide = textureLod(crack_tex, mat2(vec2(0.8, 0.6), vec2(-0.6, 0.8)) * at / 151.0 + 0.3, max(lod - 1.7, 0.0));
-		// Where the ground stays hot longest.
-		float kept = smoothstep(0.42, 0.72, wide.a * 0.65 + bend.g * 0.35);
-		float cool = exp(-age * 0.62);
-		float temper = clamp(cool * 1.05 + kept * 0.5 + (slab.b - 0.5) * 0.28 - 0.02, 0.0, 1.0);
-		float breathe = 0.82 + 0.18 * sin(TIME * 1.1 + slab.b * 23.0 + bend.r * 11.0);
-		float cracks = smoothstep(0.25, 0.95, slab.r) * (0.25 + 0.75 * temper)
-				+ smoothstep(0.3, 0.9, slab.g) * smoothstep(0.42, 0.95, temper) * 0.8
-				+ smoothstep(0.55, 0.98, wide.r) * (0.3 + 0.7 * kept) * 1.3;
-		vec3 heat_col = mix(ember_deep, ember_color, smoothstep(0.38, 1.0, temper)) * (0.45 + 1.25 * temper * temper);
-		// Far off single cracks blur to nothing: there the hot land is seen as a whole.
-		float distant = smoothstep(130.0, 520.0, far);
-		vec3 ground = mix(char_color * (0.45 + 1.1 * slab.a), ash_color, smoothstep(0.56, 0.82, grain * 0.5 + wide.a * 0.5) * 0.75);
-		ground += heat_col * cracks * breathe * (1.0 - 0.6 * distant);
-		ground += ember_deep * smoothstep(0.78, 1.0, temper) * 0.35 * slab.a;
-		ground += heat_col * distant * smoothstep(0.55, 0.8, bend.b * 0.5 + wide.a * 0.5) * 0.75;
-		// The standing fires light the ground about them.
-		float fires = smoothstep(0.56, 0.78, noise(q / 88.0 + 0.31, 0.0).r + (noise(q / 260.0 + 0.83, 0.0).g - 0.5) * 0.6);
-		ground += flame_color * fires * (0.04 + 0.1 * slab.a) * (0.45 + 0.55 * cool);
-		// What rises from it lights the foot of what stands over it.
-		ground += ember_deep * wall * exp(-over_ground / 9.0) * (0.35 + 0.65 * cool);
-
-		// Before the fire: the ground darkens and catches in its finest cracks.
-		float catching = smoothstep(0.45, 0.95, ahead + (grain - 0.5) * 0.7) * (1.0 - distant);
-		float smoulder = ahead * ahead;
-		vec3 early = char_color * 0.6;
-		early += mix(ember_deep, ember_color, smoulder) * (smoothstep(0.35, 0.9, slab.g) * catching * 1.7
-				+ smoothstep(0.55, 0.95, slab.r) * smoulder * 1.2 + distant * smoulder * 0.12) * breathe;
-
-		float ground_hides = 0.95 * burnt;
-		back = ground * ground_hides;
-		float early_hides = smoulder * 0.62 * (1.0 - burnt);
-		back += early * early_hides;
-		hides = ground_hides + early_hides;
-		// On what has not burnt: the world goes dim and cold, and the fire throws its light at it from where it is.
-		float rest = (1.0 - hides) * dark * 0.34;
-		back += vec3(0.004, 0.006, 0.016) * rest;
-		hides += rest;
-		vec2 to_fire = -q / max(dist, 1.0);
-		// Far off the ground's slopes are only noise in the depth.
-		float facing = mix(clamp(dot(n, normalize(vec3(to_fire.x, 0.45, to_fire.y))), 0.0, 1.0), 0.4, smoothstep(80.0, 260.0, far));
-		float lit = exp(min(inside, 0.0) / 85.0) * smoothstep(0.0, 0.5, since) * (1.0 - burnt);
-		back += horizon_color * lit * (0.05 + 0.55 * facing);
+		float burnt = crisp(0.0, inside, wide * 0.15);
+		if (burnt > 0.0) {
+			col = land(s, n, far, inside, pixel) * burnt;
+			alpha = burnt;
+			// White-hot at the very edge, then orange, then deep red, then char: flat bands, as a sheet of paper burns.
+			float edge_on = (1.0 - smoothstep(2.6, 4.4, since)) * burnt;
+			col = mix(col, ember_deep * 1.5, (1.0 - crisp(wide * 7.0, inside, wide * 0.3)) * edge_on);
+			col = mix(col, ember_color * 1.7, (1.0 - crisp(wide * 3.2, inside, wide * 0.25)) * edge_on);
+			col = mix(col, flame_core * 3.4, (1.0 - crisp(wide * 1.1, inside, wide * 0.2)) * edge_on);
+		}
+		// Ahead of the front the ground darkens and takes the fire's light.
+		float ahead = smoothstep(-45.0, 0.0, inside) * (1.0 - burnt);
+		col += (char_color * 0.5 + horizon_color * 0.35 * ahead * ahead) * ahead * 0.72;
+		alpha += ahead * 0.72;
+		// What has not burnt yet dims under the smoke.
+		float rest = (1.0 - alpha) * turned * 0.32;
+		col += vec3(0.02, 0.008, 0.014) * rest;
+		alpha += rest;
+		// The blow of the shot runs out ahead of the fire: a thin bright ring on the ground.
+		float blow = 540.0 * (1.0 - exp(-since / 1.3)) + 30.0 * since;
+		float off_ring = (dist - blow) / (2.5 + blow * 0.018);
+		float ring = exp(-off_ring * off_ring) * (1.0 - smoothstep(0.5, 1.6, since));
+		col += vec3(0.75, 0.55, 0.42) * ring * 0.8;
+		alpha = clamp(alpha + ring * 0.45, 0.0, 1.0);
 		// The flash of the shot itself.
-		back += flame_color * flash * (0.08 + 0.3 * clamp(n.y, 0.0, 1.0)) * exp(-dist / 500.0);
+		col += flame_color * flash * (0.12 + 0.5 * clamp(n.y, 0.0, 1.0)) * exp(-dist / 260.0);
+		alpha = clamp(alpha + flash * 0.25 * exp(-dist / 260.0), 0.0, 1.0);
 
-		// The further, the more the smoke in the air takes it: at the end it is the sky's own colour.
-		// Far off, the front is wrapped in its own smoke and glare: from there on the land has no line across it.
-		float wrapped = exp(-abs(inside + 20.0) / 120.0) * smoothstep(90.0, 320.0, far) * smoothstep(0.0, 0.8, since)
-				* (0.45 + 0.55 * smoothstep(0.3, 0.7, bend.b));
-		float haze = 1.0 - (1.0 - dark * (1.0 - exp(-far / 950.0))) * (1.0 - wrapped * 0.8);
-		back = back * (1.0 - haze) + sky_here * haze;
-		hides = hides * (1.0 - haze) + haze;
-	}
-
-	// ---- Flames, banks of smoke and the wave of dust, walked through from the eye. ----
-	vec3 fire = vec3(0.0);
-	float open = 1.0;
-	float weighed = 0.0;
-	float wave = 540.0 * (1.0 - exp(-since / 1.3)) + 30.0 * since;
-	float waving = smoothstep(0.0, 0.12, since) * (1.0 - smoothstep(1.8, 3.6, since));
-	float limit = min(far, REACH);
-	float start = 0.0;
-	float roof = max(center.y, ground_high) + TOP;
-	if (eye.y > roof) {
-		start = dir.y < -0.0001 ? (roof - eye.y) / dir.y : limit;
-	} else if (dir.y > 0.0001) {
-		limit = min(limit, (roof - eye.y) / dir.y);
-	}
-	if (dir.y < -0.0001) {
-		limit = min(limit, (min(center.y, ground_low) - 16.0 - eye.y) / dir.y);
-	}
-	if (start < limit) {
-		// Level and rising rays are walked at the same distances whatever their slope, and cut where they leave the fire: steps
-		// stretched to fit each ray would draw stripes. Looking down, the steps fill the ray and lie closer together towards
-		// the ground, where the flames are.
-		float level = smoothstep(-0.2, -0.02, dir.y);
-		float len = mix(limit - start, REACH, level);
-		float before = 0.0;
-		for (int i = 0; i < steps; i++) {
-			float part = (float(i) + 1.0) / float(steps);
-			float after = mix(mix(part, part * (2.0 - part), 0.6), part * mix(part, 1.0, 0.35), level) * len;
-			float way = after - before;
-			float t = start + before + way * (0.5 + (jitter - 0.5) * 0.14);
-			before = after;
-			if (t > limit) {
-				break;
-			}
-			vec3 p = eye + dir * t;
-			vec2 q = p.xz - center.xz;
-			float floor_here = ground_at(p.xz);
-			float high = p.y - floor_here;
-			if (high < -1.0 || high > 40.0) {
-				continue;
-			}
-			float inside = run - arrival(q, floor_here - center.y);
-			// A long step reads a blurrier picture and never turns solid at once: no grain between the pixels.
-			float lod = clamp(log2(max(t * pixel, way * 0.45) / 0.05), 0.0, 5.5);
-			float thick_way = min(way, 9.0);
-			// Gone smoothly at the end of the walk: no edge out there.
-			float fade = 1.0 - smoothstep(REACH * 0.55, REACH, t);
-			if (inside > -34.0) {
-				float wet = max(inside, 0.0);
-				// The front is one wall of fire; behind it the fire stands only where there is much to burn.
-				float patch_noise = noise(q / 88.0 + 0.31, 0.0).r;
-				// Whole stretches burn hard, others are burnt out already.
-				float clump = smoothstep(0.62, 0.8, patch_noise + (noise(q / 260.0 + 0.83, 0.0).g - 0.5) * 0.6);
-				float young = smoothstep(-4.0, 9.0, inside) * exp(-wet / 30.0);
-				// Here and there a great fire, twice as high as the rest and whole.
-				float great = smoothstep(0.66, 0.8, noise(q / 170.0 + 0.62, 0.0).r) * smoothstep(4.0, 40.0, inside);
-				float strength = max(max(young, great), clump * smoothstep(0.0, 30.0, inside) * (0.45 + 0.55 * exp(-wet / speed * 0.35)));
-				float tall = 3.0 + young * (15.0 + 17.0 * smoothstep(0.35, 0.75, patch_noise)) + clump * 14.0 * strength + great * great * 20.0;
-				// Below the roof of the walk, or the tops would be cut flat.
-				tall = min(tall, TOP - 4.0);
-				float rise = high / tall;
-				if (strength > 0.04 && rise < 1.3) {
-					// Tongues: a pattern over the ground, bent and carried along by another that climbs, so that they lean and
-					// lick upwards whichever way they are seen.
-					vec4 climb = noise(vec2((p.x + p.z * 0.6) / 39.0, p.y / 25.0 - since * 0.31 - TIME * 0.09), lod * 0.5);
-					vec2 bent = p.xz + (climb.ra - 0.5) * (5.0 + high * 0.7) - WIND * (high * 0.55);
-					vec4 slow = noise(bent / 43.0 + vec2(0.0, high / 190.0 - since * 0.05), lod);
-					vec4 quick = noise(bent / 17.0 - WIND * (since * 0.19 + TIME * 0.07) + high / 67.0, lod + 0.8);
-					float shape = quick.g * 0.45 + slow.b * 0.55;
-					float body = smoothstep(0.02, 0.2, shape - rise * 0.66 - (1.0 - strength) * 0.3 - 0.25 + great * 0.03);
-					// White-orange at the root, red above, the tips dying dark.
-					float hot = clamp(0.82 - rise * 1.35 + (shape - 0.57) * 3.2, 0.0, 1.0);
-					vec3 tone = mix(flame_edge * 0.45, flame_color * 0.85, smoothstep(0.05, 0.66, hot))
-							+ flame_core * smoothstep(0.7, 1.0, hot) * (0.7 + 0.8 * great);
-					tone *= 0.55 + 0.45 * strength;
-					// Nor solid in one's face.
-					float hidden = (1.0 - exp(-body * thick_way * (0.08 + 0.11 * hot))) * fade * (0.25 + 0.75 * smoothstep(2.0, 26.0, t));
-					fire += open * hidden * tone;
-					weighed += open * hidden * t;
-					open *= 1.0 - hidden;
-					// The smoke the flames give off, over them.
-					float smoke_body = smoothstep(0.6, 1.05, rise) * (1.0 - smoothstep(1.05, 1.3, rise))
-							* smoothstep(0.4, 0.68, climb.g) * strength;
-					// Far off it would be only dark specks: the columns and the sky carry the smoke there.
-					float smoky = (1.0 - exp(-smoke_body * thick_way * 0.09)) * fade * (1.0 - smoothstep(130.0, 280.0, t));
-					fire += open * smoky * (smoke_color * 0.8 + ember_deep * 0.22 * (1.3 - rise));
-					weighed += open * smoky * t;
-					open *= 1.0 - smoky;
-				}
-				// A low bank of smoke rolls before the front and hides where it takes hold.
-				float near_front = (inside + 9.0) / 17.0;
-				float bank = exp(-near_front * near_front) * (1.0 - smoothstep(2.0, 15.0, high));
-				if (bank > 0.02) {
-					vec4 roll = noise(p.xz / 29.0 + vec2(since * 0.09, high * 0.04 - since * 0.21), lod);
-					float thick = (1.0 - exp(-bank * smoothstep(0.4, 0.72, roll.r * 0.6 + roll.g * 0.4) * thick_way * 0.12)) * fade;
-					fire += open * thick * (smoke_color * 0.9 + ember_deep * (0.4 + 0.8 * smoothstep(-20.0, 6.0, inside)) * roll.b);
-					weighed += open * thick * t;
-					open *= 1.0 - thick;
-				}
-			}
-			if (open < 0.02) {
-				break;
-			}
+		// The smoke in the air takes the far land: at the end it is the sky's own colour. What stands far beyond the
+		// map stays a shade of its own, a shape against the glow.
+		float haze = (plain ? haze_share(far) : min(haze_share(far), 0.8)) * turned;
+		col = col * (1.0 - haze) + horizon_glow(dir.xz) * haze;
+		alpha = alpha * (1.0 - haze) + haze;
+		// Far off, on the open land, it is seen to smoulder in thin ragged lines.
+		if (far > 300.0 && inside > 0.0 && (plain || n.y > 0.8)) {
+			float ridge = textureLod(noise_tex, s.xz / 420.0 + 0.6, clamp(log2(far * pixel / 0.82), 0.0, 4.0)).b;
+			float fires = crisp(0.9, ridge, 0.012 + far * 0.000008) * smoothstep(300.0, 520.0, far)
+					* crisp(0.55, textureLod(noise_tex, s.xz / 130.0, 0.0).g, 0.08);
+			fires *= (1.0 - smoothstep(900.0, 2200.0, far)) * turned;
+			col = mix(col, mix(ember_color, ember_deep * 1.5, 0.4 + 0.6 * haze), fires * 0.85);
+			alpha = mix(alpha, 1.0, fires * 0.85);
+		}
+		// The ground about the shot's foot is white with its light, fading out into orange over what lies on it.
+		if (shot > 0.0 && !plain) {
+			col += flame_color * exp(-dist / 13.0) * shot * (0.4 + 0.8 * clamp(n.y, 0.0, 1.0));
+			alpha = max(alpha, 0.05);
+			float core = exp(-dist * dist / 80.0) * shot;
+			col = mix(col, vec3(2.6, 1.9, 1.3), core);
+			alpha = mix(alpha, 1.0, core);
+		}
+		if (plain) {
+			// The land past the world's end has no sky to show through it.
+			col = col + hell_sky(vec3(dir.x, max(dir.y, 0.0), dir.z), TIME) * (1.0 - alpha) * turned;
+			alpha = alpha + (1.0 - alpha) * turned;
 		}
 	}
-	float fire_at = open < 0.999 ? weighed / max(1.0 - open, 0.001) : REACH;
-
-	// ---- The wave of dust: a ring running out from the shot, taken where the ray crosses it (walking to it would cut it
-	// into stripes). ----
-	if (waving > 0.0) {
-		vec2 off_centre = eye.xz - center.xz;
-		float a = max(dot(dir.xz, dir.xz), 0.0001);
-		float b = dot(off_centre, dir.xz);
-		float disc = b * b - a * (dot(off_centre, off_centre) - wave * wave);
-		float half_way = sqrt(max(disc, 0.0));
-		float wide = 9.0 + wave * 0.055;
-		vec3 dust = vec3(0.0);
-		float dust_open = 1.0;
-		float dust_at = 900.0;
-		for (int i = 0; i < 2; i++) {
-			// A ray that only passes by the ring is taken once, where it comes closest.
-			float side = i == 0 ? -1.0 : 1.0;
-			float t = (-b + side * half_way) / a;
-			// It runs further and thicker some ways than others: no drawn circle. Where the ray meets it is found again.
-			vec4 lobe = noise(normalize(off_centre + dir.xz * t + vec2(0.001, 0.0)) * 0.8 + 0.21, 0.0);
-			float wave_here = wave * (0.82 + 0.36 * lobe.r);
-			float disc_here = b * b - a * (dot(off_centre, off_centre) - wave_here * wave_here);
-			t = (-b + side * sqrt(max(disc_here, 0.0))) / a;
-			if (t <= 0.0 || t >= min(far, 900.0) || (i == 1 && disc_here <= 0.0)) {
-				continue;
-			}
-			vec3 p = eye + dir * t;
-			vec2 q = p.xz - center.xz;
-			float high = p.y - ground_at(p.xz);
-			vec4 puff = noise(p.xz / 47.0 + vec2(0.0, high * 0.03), clamp(log2(t * pixel / 0.09), 0.0, 5.0));
-			float off = (length(q) - wave_here + (puff.r - 0.5) * wide * 3.0) / wide;
-			float tall = 7.0 + 22.0 * puff.b * smoothstep(0.0, 1.2, since);
-			float body = exp(-off * off) * (1.0 - smoothstep(0.25, 1.0, high / tall)) * smoothstep(-3.0, 0.0, high);
-			float across = wide / max(abs(dot(q / max(length(q), 0.001), dir.xz)), 0.3);
-			float thick = (1.0 - exp(-body * across * 0.085 * (0.2 + 1.4 * smoothstep(0.3, 0.75, lobe.g)))) * waving * (1.0 - smoothstep(500.0, 900.0, t));
-			vec3 tone = dust_color * (0.35 + 0.9 * puff.g) + flame_color * (0.5 * flash + 0.14 * max(-off, 0.0));
-			dust += dust_open * thick * tone;
-			dust_open *= 1.0 - thick;
-			dust_at = min(dust_at, t);
-		}
-		if (dust_at < fire_at) {
-			fire = dust + dust_open * fire;
-		} else {
-			fire += open * dust;
-		}
-		fire_at = mix(fire_at, min(fire_at, dust_at), step(dust_open, 0.5));
-		open *= dust_open;
-	}
-
-	// ---- The columns: those nearer than the flames over them, the others behind. ----
-	vec3 near_col = vec3(0.0);
-	float near_open = 1.0;
-	vec3 far_col = vec3(0.0);
-	float far_open = 1.0;
-	for (int i = 0; i < column_count; i++) {
-		float t;
-		vec4 c = column_seen(columns[i], eye, dir, far, t);
-		if (c.a <= 0.002) {
-			continue;
-		}
-		float haze = dark * (1.0 - exp(-t / 950.0));
-		c.rgb = mix(c.rgb, sky_here, haze);
-		if (t < fire_at) {
-			near_col += near_open * c.a * c.rgb;
-			near_open *= 1.0 - c.a;
-		} else {
-			far_col += far_open * c.a * c.rgb;
-			far_open *= 1.0 - c.a;
-		}
-	}
-
-	vec3 behind = far_col + far_open * back;
-	float behind_open = far_open * (1.0 - hides);
-	vec3 col = near_col + near_open * (fire + open * behind);
-	float alpha = 1.0 - near_open * open * behind_open;
-	// Dithered, so that the slow gradients of the smoke make no bands.
-	col += col * (jitter - 0.5) * 0.045 + (jitter - 0.5) * 0.0009 * alpha;
+	// Dithered, so that the slow gradients make no bands.
+	float jitter = fract(52.9829189 * fract(dot(FRAGCOORD.xy, vec2(0.06711056, 0.00583715))));
+	col += col * (jitter - 0.5) * 0.03;
 	ALBEDO = max(col, vec3(0.0)) / max(alpha, 0.001);
 	ALPHA = clamp(alpha, 0.0, 1.0);
 }
