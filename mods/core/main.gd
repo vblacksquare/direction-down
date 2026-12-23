@@ -499,6 +499,7 @@ func _register_enemies() -> void:
 		"color": Color(1.0, 0.45, 0.06),
 		"model": "models/spider.glb",
 		"climbs": true,
+		"pounce": 3.5,
 		"attack_sound": "spider_attack",
 		"death_sound": "spider_death",
 		"tracks": "spider_track",

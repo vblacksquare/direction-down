@@ -196,6 +196,8 @@ var elite := PackedByteArray()
 var posts: Dictionary = {}
 ## What blows do to them besides damage: pushes, lifts, interrupted attacks.
 var shoves: EnemyShoves
+## How climbers get at a player they cannot walk to.
+var hunt: EnemyHunt
 var stats: Array[Dictionary] = []
 var items: Array[Dictionary] = []
 ## Status effects. fx_mask has bit e set while effect e is active on the enemy; the per-effect
@@ -295,6 +297,7 @@ func _init(p_world: World) -> void:
 		type_of[defs[i].id] = i
 	elite_defs = EliteDef.table()
 	shoves = EnemyShoves.new(self)
+	hunt = EnemyHunt.new(p_world, self)
 	for i in defs.size():
 		var delay := 0.0
 		var offset := Vector3(NAN, 0.0, 0.0)
@@ -370,6 +373,7 @@ func spawn(def_id: String, at: Vector3, item_stacks: Dictionary, hp_mult: float,
 		_tries.append(0)
 		_due_by.append(-1)
 		_due_x.append(0.0)
+		hunt.add_slot()
 		_due_z.append(0.0)
 		follow.append(0)
 		look_at.append(0)
@@ -459,6 +463,7 @@ func spawn(def_id: String, at: Vector3, item_stacks: Dictionary, hp_mult: float,
 	_due_by[i] = -1
 	_due_x[i] = 0.0
 	_due_z[i] = 0.0
+	hunt.reset(i)
 	alive_count += 1
 	world.enemy_attacks.watch(i)
 	world.enemy_roles.watch(i)
@@ -658,6 +663,7 @@ func step(dt: float) -> void:
 		# right over its target out of reach: then it lets go of the pile and drops onto it.
 		var max_top := INF
 		var drop := false
+		var way_up := EnemyHunt.Way.GO  # a climber after one up high: clinging beside it, or waiting below
 		attack_cd[i] -= edt * fx_attack[i]
 		# The attack under way strikes when its animation does; a stun interrupts it.
 		if strike_wait[i] >= 0.0:
@@ -723,6 +729,22 @@ func step(dt: float) -> void:
 			if not own and _tries[i] == 2 and desired != Vector3.ZERO:
 				var aside := 1.0 if (i & 1) == 0 else -1.0
 				desired = Vector3(-desired.z * aside, 0.0, desired.x * aside)
+			# A climber after one it cannot walk to (EnemyHunt).
+			if not own and def.climbs and def.projectile == "":
+				way_up = hunt.plan(i, def, p, best_peer, target_pos, _reach_y(i), edt)
+				if way_up == EnemyHunt.Way.STRAIGHT:
+					desired = to / maxf(dist, 0.001)
+				elif way_up == EnemyHunt.Way.WAIT:
+					_since[i] = _clock  # not lost: waiting
+					max_top = -INF  # nor over the others
+					if hunt.stays(p, desired, dist):
+						desired = Vector3.ZERO
+
+		if hunt.flight[i] > 0.0:  # in the air on its own way
+			carrier[i] = -1
+			hunt.fly(i, p, edt)
+			moved[i] = pos[i] - start
+			continue
 
 		# Riders move with the enemy they are on: it moved earlier this tick or at the end of the last one.
 		var c := carrier[i]
@@ -815,8 +837,11 @@ func step(dt: float) -> void:
 			_fly(i, def, p, np, hv, edt)
 			if facing != Vector3.ZERO:
 				yaw[i] = atan2(-facing.x, -facing.z)
+		elif way_up == EnemyHunt.Way.CLING:
+			hunt.cling(i, p, target_pos, speed[i] * fx_speed[i], edt)
 		elif def.climbs:
-			_climb(i, p, np, hv, speed[i] * fx_speed[i] * pace_at(def, p) * (0.0 if stunned else 1.0), edt, facing)
+			if not hunt.walk_under(i, p, np, hv):
+				_climb(i, p, np, hv, speed[i] * fx_speed[i] * pace_at(def, p) * (0.0 if stunned else 1.0), edt, facing)
 		else:
 			_walk(i, def, p, np, hv, v, edt, facing, stunned)
 		if shoved[i] > 0.0:
@@ -1608,6 +1633,7 @@ func hold(i: int, at: Vector3, seconds: float, pull: float = 0.0) -> bool:
 	hold_at[i] = at
 	hold_pull[i] = pull
 	tossed[i] = 0
+	hunt.flight[i] = 0.0  # caught out of its leap
 	strike_wait[i] = -1.0
 	carrier[i] = -1
 	shoved[i] = 0.0
@@ -1651,6 +1677,7 @@ func throw_at(i: int, at: Vector3, seconds: float) -> bool:
 
 func _launch(i: int, v: Vector3, how: int) -> void:
 	tossed[i] = how
+	hunt.flight[i] = 0.0
 	vel[i] = v
 	strike_wait[i] = -1.0
 	carrier[i] = -1
@@ -1750,7 +1777,7 @@ func _rebuild_grid() -> void:
 		if alive[i] == 0:
 			continue
 		var radius := _radius[i]
-		if tossed[i] != 0 or hold_time[i] > 0.0 or (_leaps[etype[i]] == 1 and vel[i].y != 0.0):
+		if tossed[i] != 0 or hold_time[i] > 0.0 or hunt.flight[i] > 0.0 or (_leaps[etype[i]] == 1 and vel[i].y != 0.0):
 			_weight[i] = -1.0  # in the air on its own way: in nobody's
 		else:
 			_weight[i] = UNMOVABLE if rooted[i] > 0.0 else _mass[i]

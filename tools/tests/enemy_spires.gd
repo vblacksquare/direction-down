@@ -17,6 +17,8 @@ var _terrain := PackedFloat32Array()
 
 
 func _run() -> void:
+	# Whether they can get there, not how many of a pack choose to.
+	_world.set_rule("enemy_climb_share", 1.0, "test")
 	for piece in PlanetDef.pieces_of(null):
 		_pieces[piece.id] = piece
 	_over_a_corner()
