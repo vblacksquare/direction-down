@@ -31,6 +31,9 @@ const PAUSE_DB := -10.0
 const RUN_OVER_DB := -12.0
 const DUCK_RATE := 30.0
 const SILENT_DB := -60.0
+## The music under a hush (hush), and how fast it comes back after it, dB a second.
+const HUSH_DB := -45.0
+const HUSH_RETURN := 7.0
 ## How often the enemies are counted, seconds.
 const THINK_TIME := 0.25
 
@@ -79,6 +82,9 @@ var _player: AudioStreamPlayer
 ## track -> {"clip": AudioStreamSynchronized, "layers": Array[MusicDef], "mix": Mix}
 var _tracks: Dictionary = {}
 var _think := 0.0
+## Seconds of silence left, and how far down the hush has the music now, dB.
+var _hush_for := 0.0
+var _hush_db := 0.0
 
 
 func _ready() -> void:
@@ -97,6 +103,11 @@ func follow(world: Node) -> void:
 	_boss = false
 	_run_over = false
 	_think = 0.0
+
+
+## The music falls silent for `seconds` and comes back slowly: a real silence, as after the boss.
+func hush(seconds: float) -> void:
+	_hush_for = maxf(_hush_for, seconds)
 
 
 ## The boss fight's music on or off. It also goes off when the run ends or the match is left.
@@ -163,7 +174,10 @@ func step(delta: float) -> void:
 		duck = PAUSE_DB
 	elif over:
 		duck = RUN_OVER_DB
-	_player.volume_db = move_toward(_player.volume_db, duck, DUCK_RATE * delta)
+	_hush_for = maxf(_hush_for - delta, 0.0) if in_run else 0.0
+	_hush_db = move_toward(_hush_db, HUSH_DB, DUCK_RATE * delta) if _hush_for > 0.0 else \
+		(move_toward(_hush_db, 0.0, HUSH_RETURN * delta) if in_run else 0.0)
+	_player.volume_db = move_toward(_player.volume_db, minf(duck, _hush_db), DUCK_RATE * delta)
 
 
 ## Forgets the loaded tracks: the next step builds them again (after a mod replaced a layer).

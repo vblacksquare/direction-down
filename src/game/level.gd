@@ -265,6 +265,14 @@ func is_water(x: float, z: float, margin: float = 0.0) -> bool:
 	return layout.is_water(x, z, margin)
 
 
+## How thickly grass grows at (x, z), 0 to 1; 0 on a level built without a picture.
+func grass_at(x: float, z: float) -> float:
+	var n := layout.samples()
+	var i := clampi(roundi(x + outer_half), 0, n - 1)
+	var j := clampi(roundi(z + outer_half), 0, n - 1)
+	return _view.grass[j * n + i] if _view and _view.grass.size() == n * n else 0.0
+
+
 ## How far p is past the border of the playable map, metres; 0 inside it.
 func distance_outside(p: Vector3) -> float:
 	return Vector2(maxf(absf(p.x) - map_half, 0.0), maxf(absf(p.z) - map_half, 0.0)).length()

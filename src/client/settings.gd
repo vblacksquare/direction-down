@@ -41,6 +41,7 @@ const SCHEMA := {
 	"master_volume": ["sound", 1.0, 0.0, 1.0, 0.05],
 	"music_volume": ["sound", 1.0, 0.0, 1.0, 0.05],
 	"sfx_volume": ["sound", 1.0, 0.0, 1.0, 0.05],
+	"ambience_volume": ["sound", 1.0, 0.0, 1.0, 0.05],
 	"damage_numbers": ["effects", true],
 	"enemy_bars": ["effects", true],
 	"hit_marker": ["effects", true],
@@ -61,7 +62,8 @@ const RESTART: Array[String] = ["renderer", "language"]
 ## Where version 1 kept settings that have moved since: name -> its section then.
 const MOVED_FROM_V1 := {"ssao": "screen", "volumetric_fog": "screen", "far_scenery": "screen"}
 ## Sound buses the volumes control; sounds should play on "Music" or "SFX".
-const BUSES := {"master_volume": "Master", "music_volume": "Music", "sfx_volume": "SFX"}
+const BUSES := {"master_volume": "Master", "music_volume": "Music", "sfx_volume": "SFX",
+	"ambience_volume": "Ambience"}
 
 ## name -> current value.
 static var values: Dictionary = defaults()

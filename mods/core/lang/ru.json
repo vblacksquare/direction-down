@@ -123,6 +123,7 @@
 	"SETTING_MASTER_VOLUME": "Общая громкость",
 	"SETTING_MUSIC_VOLUME": "Музыка",
 	"SETTING_SFX_VOLUME": "Звуки",
+	"SETTING_AMBIENCE_VOLUME": "Окружение",
 	"SETTING_DAMAGE_NUMBERS": "Цифры урона",
 	"SETTING_ENEMY_BARS": "Полоски здоровья над врагами",
 	"SETTING_HIT_MARKER": "Отметка попадания на прицеле",

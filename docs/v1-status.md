@@ -124,7 +124,8 @@ are unverified for everything here.
 | Voice limit and priorities | done † | `src/autoload/sfx.gd`, `t/sounds` |
 | No voice acting | done | |
 
-Some registered sounds are never played (barrier, double jump, countdown tick and others): `docs/sounds.md`.
+The sound of the place (layers by surroundings, rare far calls, a volume of its own): `src/client/soundscape.gd`,
+`t/soundscape`. Every registered sound is played by something (`t/sounds`).
 
 ## 13. Interface
 

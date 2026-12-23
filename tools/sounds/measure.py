@@ -1,7 +1,7 @@
 #!/usr/bin/env -S uv run
 # /// script
 # requires-python = ">=3.10"
-# dependencies = ["numpy==2.4.6", "scipy==1.17.1"]
+# dependencies = ["numpy==2.4.6", "scipy==1.17.1", "soundfile==0.14.0"]
 # ///
 """Measures sound files: a check for ears that are not there.
 
@@ -18,12 +18,15 @@ import sys
 import wave
 
 import numpy as np
+import soundfile
 from scipy import signal
 
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "mods", "core", "sounds")
 
 
 def read(path):
+    if path.endswith(".ogg"):
+        return soundfile.read(path, always_2d=True)
     with wave.open(path) as f:
         x = np.frombuffer(f.readframes(f.getnframes()), "<i2").astype(float) / 32768.0
         return x.reshape(-1, f.getnchannels()), f.getframerate()
@@ -53,7 +56,12 @@ def loudness(x, sr):
 def main():
     paths = []
     for a in sys.argv[1:] or [ROOT]:
-        paths += sorted(glob.glob(os.path.join(a, "**", "*.wav"), recursive=True)) if os.path.isdir(a) else [a]
+        if not os.path.isdir(a):
+            paths.append(a)
+            continue
+        found = glob.glob(os.path.join(a, "**", "*.wav"), recursive=True) + glob.glob(os.path.join(a, "**", "*.ogg"), recursive=True)
+        # The music has its own measure (tools/music/measure.py).
+        paths += sorted(p for p in found if os.sep + "music" + os.sep not in p)
     bad = 0
     print("%-24s %6s %6s %6s %7s %4s %4s %4s  %s" % ("file", "sec", "peak", "loud", "attack", "low", "mid", "high", "notes"))
     for path in paths:
@@ -71,7 +79,7 @@ def main():
             notes.append("SILENT")
         if abs(mono.mean()) > 0.01:
             notes.append("OFFSET")
-        if path.endswith("_loop.wav"):
+        if os.path.splitext(path)[0].endswith("_loop"):
             seam = np.max(np.abs(x[0] - x[-1])) / (np.sqrt(np.mean(np.diff(x, axis=0) ** 2)) + 1e-9)
             notes.append(("seam %.1f" if seam < 3 else "BAD SEAM %.1f") % seam)
         bad += any(n.split()[0].isupper() for n in notes)

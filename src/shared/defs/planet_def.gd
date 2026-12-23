@@ -32,6 +32,8 @@ var generator := Callable()
 var weather: Dictionary = {}
 ## The chance, 0 to 1, that the weather turns into another one, once, while the level is played.
 var weather_change := WeatherClock.CHANGE_CHANCE
+## AmbienceDef ids heard on this planet, and no others. Empty: every one that names no planet, or names this one.
+var ambience: Array = []
 var mod_id := ""
 
 
@@ -49,6 +51,7 @@ func _init(d: Dictionary = {}, p_mod_id: String = "") -> void:
 	generator = d.get("generator", Callable())
 	weather = d.get("weather", {})
 	weather_change = clampf(float(d.get("weather_change", weather_change)), 0.0, 1.0)
+	ambience = d.get("ambience", [])
 	mod_id = p_mod_id
 
 

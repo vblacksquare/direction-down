@@ -5,7 +5,7 @@ import numpy as np
 
 from synth import *  # noqa: F403: the vocabulary of the recipes
 
-# name -> (path, variants, recipe, loop, seed)
+# name -> (path, variants, recipe, loop, seed, extension)
 RECIPES = {}
 
 E2, B2, E3, G3, B3, D4, E4, FS4, G4, A4, B4, D5, E5, FS5, G5, B5, D6, E6, G6, B6, E7 = (
@@ -13,14 +13,15 @@ E2, B2, E3, G3, B3, D4, E4, FS4, G4, A4, B4, D5, E5, FS5, G5, B5, D6, E6, G6, B6
     for n in (40, 47, 52, 55, 59, 62, 64, 66, 67, 69, 71, 74, 76, 78, 79, 83, 86, 88, 91, 95, 100))
 
 
-def sound(folder, variants=1, loop=False, seed=None):
+def sound(folder, variants=1, loop=False, seed=None, ogg=False):
     """Registers a recipe under its function's name. It gets a random generator and the variant's number.
 
-    `seed` names the random numbers: give it to keep a chosen take when a recipe is renamed.
+    `seed` names the random numbers: give it to keep a chosen take when a recipe is renamed. `ogg`: written as
+    Ogg Vorbis (long or many files) instead of WAV.
     """
     def add(fn):
         name = fn.__name__
-        RECIPES[name] = (os.path.join(folder, name), variants, fn, loop, seed or name + "/")
+        RECIPES[name] = (os.path.join(folder, name), variants, fn, loop, seed or name + "/", ".ogg" if ogg else ".wav")
         return fn
     return add
 

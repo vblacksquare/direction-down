@@ -156,6 +156,21 @@ func music(d: Dictionary) -> MusicDef:
 	return def
 
 
+## A layer of the sound of a place (AmbienceDef): a loop that follows the listener's surroundings, or a call heard now
+## and then ("kind": "call"). Looks only, so any mod may bring one. `"sound": ""` removes the one under this id.
+func ambience(d: Dictionary) -> AmbienceDef:
+	var def := AmbienceDef.new(d, mod.id)
+	_check_fields("ambience", def, d)
+	if def.sound == "":
+		Content.ambiences.erase(def.id)
+		return def
+	if def.kind not in [AmbienceDef.LOOP, AmbienceDef.CALL]:
+		Mods.report("%s: ambience %s: kind is \"loop\" or \"call\", not \"%s\"" % [mod.id, def.id, def.kind])
+		def.kind = AmbienceDef.LOOP
+	Content.register_ambience(def)
+	return def
+
+
 ## A visual effect (VfxDef), looks only: a new one, or a change to one of the game's (Fx.BUILTIN) by its id. Play
 ## it with Fx.play(id, world.fx_root(), {"position": ...}).
 func vfx(d: Dictionary) -> VfxDef:
