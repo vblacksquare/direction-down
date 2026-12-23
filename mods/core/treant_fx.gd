@@ -9,11 +9,11 @@ const LIGHT := Color(0.3, 1.0, 0.76)
 ## Pale enough to show against dark grass and an overcast sky.
 const DUST := Color(0.42, 0.36, 0.28, 0.6)
 const PALE_DUST := Color(0.56, 0.51, 0.43, 0.46)
-## A bit's alpha is how hot it leaves (mote_bit.gdshader): earth and wood are cold.
-const EARTH := Color(0.06, 0.042, 0.028, 0.0)
-const STONE := Color(0.12, 0.105, 0.095, 0.0)
-const BARK := Color(0.085, 0.05, 0.028, 0.0)
-const WOOD := Color(0.45, 0.33, 0.18, 0.0)
+## What flies out of the ground and falls off it (Clods), and the roots that break out (their vertex colours).
+const EARTH := Color(0.13, 0.088, 0.054)
+const STONE := Color(0.24, 0.22, 0.195)
+const BARK := Color(0.13, 0.08, 0.045)
+const WOOD := Color(0.45, 0.33, 0.18)
 
 ## How far away its coming is still felt by the camera, metres.
 const FELT := 110.0
@@ -32,10 +32,61 @@ void fragment() {
 	float across = 1.0 - abs(UV.y);
 	float front = smoothstep(grown - 0.14, grown, UV.x);
 	float beat = 0.75 + 0.25 * sin(TIME * 9.0 - UV.x * 14.0);
-	// dark torn earth at the edges, the light down the middle
-	float core = smoothstep(0.45, 0.85, across);
-	ALBEDO = mix(vec3(0.012, 0.01, 0.008), light.rgb * (1.3 * beat + 1.2 * front), core);
+	// dark torn earth, a little of the light on its walls, and the light itself deep down the middle
+	vec3 torn = vec3(0.012, 0.01, 0.008) + light.rgb * 0.07 * smoothstep(0.3, 0.8, across);
+	float core = smoothstep(0.6, 0.9, across);
+	ALBEDO = mix(torn, light.rgb * (0.55 * beat + 0.75 * front), core);
 	ALPHA = smoothstep(0.0, 0.35, across) * fade;
+}
+""",
+	"clods": """shader_type spatial;
+// Stones and clods thrown up: each tumbles, falls, hops once and lies. The flight is that of FxMotes' bits
+// (mote_bit.gdshader): basis x its speed, y (gravity, 0, spin), z its size, custom (born, life, floor, seed).
+render_mode skip_vertex_transform, diffuse_toon, specular_disabled;
+uniform float now = 0.0;
+mat3 about(vec3 axis, float angle) {
+	float s = sin(angle);
+	float c = cos(angle);
+	vec3 t = axis * (1.0 - c);
+	return mat3(vec3(c + t.x * axis.x, t.x * axis.y + s * axis.z, t.x * axis.z - s * axis.y),
+		vec3(t.y * axis.x - s * axis.z, c + t.y * axis.y, t.y * axis.z + s * axis.x),
+		vec3(t.z * axis.x + s * axis.y, t.z * axis.y - s * axis.x, c + t.z * axis.z));
+}
+void vertex() {
+	float t = now - INSTANCE_CUSTOM.x;
+	float age = t / max(INSTANCE_CUSTOM.y, 0.001);
+	if (t < 0.0 || age >= 1.0) {
+		VERTEX = vec3(0.0);
+		NORMAL = vec3(0.0, 0.0, 1.0);
+	} else {
+		vec3 from = MODEL_MATRIX[3].xyz;
+		vec3 speed = MODEL_MATRIX[0].xyz;
+		float gravity = max(MODEL_MATRIX[1].x, 0.1);
+		vec3 size = max(MODEL_MATRIX[2].xyz, vec3(0.001));
+		float seed = INSTANCE_CUSTOM.w;
+		float height = max(from.y - INSTANCE_CUSTOM.z, 0.0);
+		float lands = (speed.y + sqrt(max(speed.y * speed.y + 2.0 * gravity * height, 0.0))) / gravity;
+		float flying = min(t, lands);
+		vec3 at = from + vec3(speed.x, 0.0, speed.z) * flying;
+		at.y += speed.y * flying - 0.5 * gravity * flying * flying;
+		float tumble = flying;
+		if (t > lands) {
+			float after = t - lands;
+			float up = max(gravity * lands - speed.y, 0.0) * 0.22;
+			float ends = 2.0 * up / gravity;
+			at += vec3(speed.x, 0.0, speed.z) * 0.3 * min(after, ends);
+			at.y = INSTANCE_CUSTOM.z + size.y * 0.3 + max(up * after - 0.5 * gravity * after * after, 0.0);
+			tumble += min(after, ends) * 0.6;
+		}
+		vec3 axis = normalize(vec3(sin(seed * 3.1), sin(seed * 5.7) * 0.4, cos(seed * 3.1) + 0.01));
+		mat3 turn = about(axis, MODEL_MATRIX[1].z * tumble + seed);
+		VERTEX = (VIEW_MATRIX * vec4(at + turn * (VERTEX * size * (1.0 - smoothstep(0.8, 1.0, age))), 1.0)).xyz;
+		NORMAL = normalize((VIEW_MATRIX * vec4(turn * (NORMAL / size), 0.0)).xyz);
+	}
+}
+void fragment() {
+	ALBEDO = COLOR.rgb;
+	ROUGHNESS = 1.0;
 }
 """,
 	"shafts": """shader_type spatial;
@@ -58,10 +109,10 @@ void vertex() {
 	NORMAL = vec3(0.0, 0.0, 1.0);
 }
 void fragment() {
-	float across = 1.0 - abs(UV.x * 2.0 - 1.0);
+	float across = smoothstep(0.0, 1.0, 1.0 - abs(UV.x * 2.0 - 1.0));
 	float flicker = 0.82 + 0.18 * sin(TIME * 13.0 + UV.y * 9.0);
 	ALBEDO = light.rgb * flicker;
-	ALPHA = across * across * pow(clamp(UV.y, 0.0, 1.0), 1.6) * alive * 0.62;
+	ALPHA = across * across * pow(clamp(UV.y, 0.0, 1.0), 1.6) * alive * 0.3;
 }
 """,
 }
@@ -69,6 +120,7 @@ void fragment() {
 static var _shaders: Dictionary = {}
 static var _spike_mesh: ArrayMesh
 static var _bird_mesh: ArrayMesh
+static var _clod_mesh: ArrayMesh
 
 
 ## Registers the looks. Called by boss.gd.
@@ -122,7 +174,7 @@ static func dies(world: World, death: Dictionary) -> bool:
 		_play(world, "treant_eruption", {"position": p, "radius": 5.5 * size, "force": 1.1})
 		Sfx.play_at("treant_erupt", p, 1.0)
 		GroundMarks.press(p, 7.0)
-		_play(world, "treant_shafts", {"position": p, "radius": 4.0 * size, "count": 16, "height": 12.0 * size, "seconds": 2.8})
+		_play(world, "treant_shafts", {"position": p, "radius": 4.0 * size, "count": 9, "height": 8.0 * size, "seconds": 2.4})
 		world.tracks.leave("crater", _floor(world, p), Vector2.ONE * 10.0 * size, yaw, "attack")
 		_shake(world, p, 1.0, 70.0))
 	# the light leaves it
@@ -233,9 +285,46 @@ static func _play(world: World, id: String, args: Dictionary) -> void:
 	Fx.play(id, world.fx_root(), args)
 
 
-## A torn slab of earth or a chip of stone: flat and long, so that it never reads as a die.
+## A lump of earth or a stone: never the same measure two ways.
 static func _chunk(size: float) -> Vector3:
-	return Vector3(randf_range(0.7, 1.3), randf_range(0.25, 0.55), randf_range(1.1, 2.1)) * size
+	return Vector3(randf_range(0.9, 1.5), randf_range(0.65, 1.1), randf_range(1.0, 1.9)) * size
+
+
+## A rough stone a metre across: twenty uneven faces, each its own shade. Stretched, it is a splinter or a slab.
+static func _clod() -> ArrayMesh:
+	if _clod_mesh:
+		return _clod_mesh
+	var g := (1.0 + sqrt(5.0)) * 0.5
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 5
+	var points: Array[Vector3] = []
+	for v: Vector3 in [Vector3(-1, g, 0), Vector3(1, g, 0), Vector3(-1, -g, 0), Vector3(1, -g, 0), Vector3(0, -1, g),
+			Vector3(0, 1, g), Vector3(0, -1, -g), Vector3(0, 1, -g), Vector3(g, 0, -1), Vector3(g, 0, 1), Vector3(-g, 0, -1),
+			Vector3(-g, 0, 1)]:
+		points.append(v.normalized() * 0.5 * rng.randf_range(0.6, 1.35))
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for face: Array in [[0, 11, 5], [0, 5, 1], [0, 1, 7], [0, 7, 10], [0, 10, 11], [1, 5, 9], [5, 11, 4], [11, 10, 2],
+			[10, 7, 6], [7, 1, 8], [3, 9, 4], [3, 4, 2], [3, 2, 6], [3, 6, 8], [3, 8, 9], [4, 9, 5], [2, 4, 11], [6, 2, 10],
+			[8, 6, 7], [9, 8, 1]]:
+		var a := points[face[0]]
+		var b := points[face[1]]
+		var c := points[face[2]]
+		var normal := (b - a).cross(c - a).normalized()
+		if normal.dot(a + b + c) > 0.0:
+			# (the engine's front faces wind clockwise)
+			var swap := b
+			b = c
+			c = swap
+		else:
+			normal = -normal
+		var shade := rng.randf_range(0.62, 1.0)
+		for v: Vector3 in [a, b, c]:
+			st.set_normal(normal)
+			st.set_color(Color(shade, shade, shade))
+			st.add_vertex(v)
+	_clod_mesh = st.commit()
+	return _clod_mesh
 
 
 static func _way(yaw: float) -> Vector3:
@@ -328,14 +417,15 @@ static func _bird() -> ArrayMesh:
 ## The ground shivers round `position`: pebbles hop, dust lifts. args: radius, count.
 static func _tremor(parent: Node3D, args: Dictionary) -> Node:
 	var motes := FxMotes.of(parent)
+	var clods := Clods.of(parent) as Clods
 	var at: Vector3 = args.get("position", Vector3.ZERO)
 	var radius := float(args.get("radius", 4.0))
 	for i in FxMotes.some(float(args.get("count", 3.0)), at):
 		var a := randf() * TAU
 		var p := _floor(args.get("world"), at + Vector3(sin(a), 0.0, cos(a)) * radius * sqrt(randf()))
 		var up := randf_range(1.5, 4.5)
-		motes.bit(p, Vector3(randf_range(-0.6, 0.6), up, randf_range(-0.6, 0.6)), STONE if randf() < 0.5 else EARTH,
-			_chunk(randf_range(0.06, 0.15)), 1.6, p.y)
+		clods.fling(p, Vector3(randf_range(-0.6, 0.6), up, randf_range(-0.6, 0.6)), STONE if randf() < 0.5 else EARTH,
+			_chunk(randf_range(0.08, 0.17)), 1.6, p.y)
 		if i % 2 == 0:
 			motes.puff(p + Vector3(0.0, 0.15, 0.0), Vector3(0.0, randf_range(0.4, 1.2), 0.0), DUST, 1.1, 0.3, 1.3)
 	return motes
@@ -352,6 +442,7 @@ static func _cracks(parent: Node3D, args: Dictionary) -> Node:
 ## A blow that rakes an arc: args position, yaw, half (radians), inner, radius.
 static func _blow(parent: Node3D, args: Dictionary) -> Node:
 	var motes := FxMotes.of(parent)
+	var clods := Clods.of(parent) as Clods
 	var at: Vector3 = args.get("position", Vector3.ZERO)
 	var yaw := float(args.get("yaw", 0.0))
 	var half := float(args.get("half", 1.0))
@@ -366,8 +457,8 @@ static func _blow(parent: Node3D, args: Dictionary) -> Node:
 			motes.puff(p + Vector3(0.0, 0.4, 0.0), throw * 0.5 + Vector3(0.0, randf_range(0.5, 2.5), 0.0), DUST,
 				randf_range(1.6, 2.6), 1.2, randf_range(3.2, 5.0), 2.2, 0.35)
 		var splinter := i % 5 == 0
-		var size := Vector3(0.11, 0.11, randf_range(0.8, 1.6)) if splinter else _chunk(randf_range(0.12, 0.36))
-		motes.bit(p + Vector3(0.0, 0.2, 0.0), throw + Vector3(0.0, randf_range(4.0, 11.0), 0.0),
+		var size := Vector3(0.2, 0.16, randf_range(0.8, 1.6)) if splinter else _chunk(randf_range(0.14, 0.38))
+		clods.fling(p + Vector3(0.0, 0.2, 0.0), throw + Vector3(0.0, randf_range(4.0, 11.0), 0.0),
 			WOOD if splinter else (STONE if i % 5 == 1 else EARTH), size, randf_range(1.4, 2.6), p.y)
 	motes.lamp(at + _way(yaw) * reach * 0.6 + Vector3(0.0, 1.5, 0.0), args.get("color", LIGHT), 3.0, 9.0, 0.25)
 	return motes
@@ -376,6 +467,7 @@ static func _blow(parent: Node3D, args: Dictionary) -> Node:
 ## The ground bursting: dust, clods, stones, splinters and roots. args: position, radius, force.
 static func _eruption(parent: Node3D, args: Dictionary) -> Node:
 	var motes := FxMotes.of(parent)
+	var clods := Clods.of(parent) as Clods
 	var at: Vector3 = args.get("position", Vector3.ZERO)
 	var radius := float(args.get("radius", 4.5))
 	var force := float(args.get("force", 1.0))
@@ -391,8 +483,8 @@ static func _eruption(parent: Node3D, args: Dictionary) -> Node:
 		var out := Vector3(sin(a), 0.0, cos(a))
 		var p := _floor(world, at + out * radius * sqrt(randf()) * 0.9)
 		var splinter := i % 4 == 0
-		var size := Vector3(0.14, 0.14, randf_range(0.9, 1.9)) if splinter else _chunk(randf_range(0.13, 0.42) * sqrt(force))
-		motes.bit(p + Vector3(0.0, 0.2, 0.0), out * randf_range(1.0, 8.0) + Vector3(0.0, randf_range(5.0, 15.0) * force, 0.0),
+		var size := Vector3(0.24, 0.2, randf_range(0.9, 1.9)) if splinter else _chunk(randf_range(0.14, 0.46) * sqrt(force))
+		clods.fling(p + Vector3(0.0, 0.2, 0.0), out * randf_range(1.0, 8.0) + Vector3(0.0, randf_range(5.0, 15.0) * force, 0.0),
 			WOOD if splinter else (STONE if i % 5 == 1 else EARTH), size, randf_range(1.8, 3.2), p.y)
 	var spikes := Spikes.new()
 	parent.add_child(spikes)
@@ -436,7 +528,7 @@ static func _flock(parent: Node3D, args: Dictionary) -> Node:
 
 ## Bark and dead wood falling off it. args: position, height, radius, count.
 static func _fall(parent: Node3D, args: Dictionary) -> Node:
-	var motes := FxMotes.of(parent)
+	var clods := Clods.of(parent) as Clods
 	var at: Vector3 = args.get("position", Vector3.ZERO)
 	var high := float(args.get("height", 7.0))
 	var radius := float(args.get("radius", 2.5))
@@ -445,10 +537,10 @@ static func _fall(parent: Node3D, args: Dictionary) -> Node:
 		var a := randf() * TAU
 		var p := at + Vector3(sin(a) * radius * randf(), high * randf_range(0.4, 1.0), cos(a) * radius * randf())
 		var splinter := randf() < 0.5
-		var size := Vector3(0.1, 0.1, randf_range(0.4, 1.1)) if splinter else Vector3(0.35, 0.12, 0.5) * randf_range(0.5, 1.2)
-		motes.bit(p, Vector3(sin(a), randf_range(-0.5, 1.5), cos(a)) * randf_range(0.5, 2.0),
+		var size := Vector3(0.18, 0.14, randf_range(0.5, 1.2)) if splinter else Vector3(0.45, 0.2, 0.65) * randf_range(0.5, 1.2)
+		clods.fling(p, Vector3(sin(a), randf_range(-0.5, 1.5), cos(a)) * randf_range(0.5, 2.0),
 			WOOD if splinter and i % 2 == 0 else BARK, size, randf_range(2.0, 3.5), floor_y, 12.0, 6.0)
-	return motes
+	return clods
 
 
 # ---------------------------------------------------------------- the things that go on for a while
@@ -537,9 +629,10 @@ class Aura extends Node3D:
 			var out := Vector3(sin(a), 0.0, cos(a))
 			motes.puff(p + out * 0.6 + Vector3(0.0, 0.2, 0.0), out * randf_range(1.5, 3.5) + Vector3(0.0, 0.3, 0.0), Me.DUST,
 				randf_range(0.6, 1.1), 0.5, randf_range(1.4, 2.2), 3.0, 0.15)
+		var clods: Variant = Me.Clods.of(world.fx_root())
 		for i in FxMotes.some(7.0, p):
-			motes.bit(p + Vector3(0.0, 0.15, 0.0), Vector3(randf_range(-3.0, 3.0), randf_range(2.0, 5.0), randf_range(-3.0, 3.0)),
-				Me.EARTH, Me._chunk(randf_range(0.06, 0.17)), 1.4, p.y)
+			clods.fling(p + Vector3(0.0, 0.15, 0.0), Vector3(randf_range(-3.0, 3.0), randf_range(2.0, 5.0), randf_range(-3.0, 3.0)),
+				Me.EARTH, Me._chunk(randf_range(0.08, 0.2)), 1.4, p.y)
 		GroundMarks.press(p, 1.8)
 		Sfx.play_at("treant_step", p)
 		Me._shake(world, p, 0.55, 30.0)
@@ -637,6 +730,62 @@ class Spikes extends MultiMeshInstance3D:
 			queue_free()
 
 
+## Stones, clods and splinters in the air: a ring of one MultiMesh, one for each parent; the oldest give way.
+class Clods extends MultiMeshInstance3D:
+	const NAME := "TreantClods"
+	const ROOM := 640
+	var now := 0.0
+	var _next := 0
+	var _until := 0.0
+
+	static func of(parent: Node3D) -> Node:
+		var found := parent.get_node_or_null(NAME)
+		if found and not found.is_queued_for_deletion():
+			return found
+		var out := preload("treant_fx.gd").Clods.new()
+		out.name = NAME
+		parent.add_child(out)
+		return out
+
+	func _init() -> void:
+		var mm := MultiMesh.new()
+		mm.transform_format = MultiMesh.TRANSFORM_3D
+		mm.use_colors = true
+		mm.use_custom_data = true
+		mm.mesh = preload("treant_fx.gd")._clod()
+		mm.instance_count = ROOM
+		mm.visible_instance_count = 0
+		multimesh = mm
+		material_override = preload("treant_fx.gd")._material("clods")
+		custom_aabb = FxMotes.ANYWHERE
+		cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		visible = false
+
+	## Thrown from `at` at `velocity`; it lies where it comes to the height `floor_y`.
+	func fling(at: Vector3, velocity: Vector3, color: Color, size: Vector3, life: float, floor_y: float, gravity := 16.0,
+			spin := 9.0) -> void:
+		var i := _next
+		_next = (i + 1) % ROOM
+		multimesh.visible_instance_count = maxi(multimesh.visible_instance_count, i + 1)
+		multimesh.set_instance_transform(i, Transform3D(Basis(velocity, Vector3(gravity, 0.0, spin), size), at))
+		multimesh.set_instance_color(i, color)
+		multimesh.set_instance_custom_data(i, Color(now, life, floor_y, randf() * 100.0))
+		_until = maxf(_until, now + life)
+		visible = true
+		(material_override as ShaderMaterial).set_shader_parameter("now", now)
+
+	func _process(delta: float) -> void:
+		now += delta
+		if not visible:
+			return
+		if now > _until + 1.0:
+			visible = false
+			multimesh.visible_instance_count = 0
+			_next = 0
+		else:
+			(material_override as ShaderMaterial).set_shader_parameter("now", now)
+
+
 ## Upright strips of light that rise from points scattered round a place, stand and fade.
 class Shafts extends MultiMeshInstance3D:
 	var _look: ShaderMaterial
@@ -661,7 +810,7 @@ class Shafts extends MultiMeshInstance3D:
 			var a := TAU * (i + randf() * 0.7) / count
 			var p: Vector3 = preload("treant_fx.gd")._floor(args.get("world"),
 				at + Vector3(sin(a), 0.0, cos(a)) * radius * sqrt(randf_range(0.12, 1.0)))
-			var size := Vector3(randf_range(0.35, 1.0), height * randf_range(0.5, 1.0), 1.0)
+			var size := Vector3(randf_range(0.9, 2.6), height * randf_range(0.5, 1.0), 1.0)
 			mm.set_instance_transform(i, Transform3D(Basis.from_scale(size), p))
 			var wait := randf() * 0.25 * seconds
 			mm.set_instance_custom_data(i, Color(wait, seconds - wait * 0.5, 0.0, 0.0))
@@ -670,7 +819,9 @@ class Shafts extends MultiMeshInstance3D:
 		custom_aabb = AABB(at - Vector3(radius + 2.0, 4.0, radius + 2.0), Vector3(radius * 2.0 + 4.0, height + 8.0, radius * 2.0 + 4.0))
 		cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		_look = preload("treant_fx.gd")._material("shafts")
-		_look.set_shader_parameter("light", args.get("color", preload("treant_fx.gd").LIGHT))
+		# (greyer than the light itself: in the open air it is mostly the damp it shines on)
+		var glow: Color = args.get("color", preload("treant_fx.gd").LIGHT)
+		_look.set_shader_parameter("light", glow.lerp(Color(0.55, 0.72, 0.8), 0.45))
 		material_override = _look
 
 	func _process(delta: float) -> void:
@@ -700,7 +851,7 @@ class Cracks extends MeshInstance3D:
 		var arms := 9
 		for i in arms:
 			var a := TAU * i / arms + rng.randf_range(-0.25, 0.25)
-			_arm(st, world, rng, at, a, 0.6, radius * rng.randf_range(0.65, 1.0), radius, 0.62)
+			_arm(st, world, rng, at, a, 0.6, radius * rng.randf_range(0.65, 1.0), radius, 0.48)
 		mesh = st.commit()
 		# (the grass lies down round them, or it would hide them; not in the loading's warm-up, which has no world)
 		if world is World:
@@ -712,7 +863,7 @@ class Cracks extends MeshInstance3D:
 
 	func _arm(st: SurfaceTool, world: Variant, rng: RandomNumberGenerator, at: Vector3, a: float, from: float, to: float,
 			radius: float, width: float) -> void:
-		var steps := maxi(int((to - from) / 0.7), 2)
+		var steps := maxi(int((to - from) / 0.5), 2)
 		var p := at + Vector3(sin(a), 0.0, cos(a)) * from
 		var before: Array = []
 		var turn := 0.0
@@ -731,7 +882,7 @@ class Cracks extends MeshInstance3D:
 			before = row
 			if i == steps / 2 and width > 0.2:
 				_arm(st, world, rng, at, a + (0.6 if rng.randf() < 0.5 else -0.6), d, lerpf(d, to, 0.75), radius, width * 0.5)
-			turn = rng.randf_range(-0.6, 0.6)
+			turn = rng.randf_range(-0.75, 0.75)
 			p += Vector3(sin(a + turn), 0.0, cos(a + turn)) * (to - from) / steps
 
 	func _process(delta: float) -> void:
@@ -1034,6 +1185,7 @@ class Ridge extends GroundWave:
 			Sfx.play_at("treant_ridge", _data.points[0])
 		var reach: float = maxf(_data.length, _data.from)
 		var motes := FxMotes.of(world.fx_root())
+		var clods: Variant = Me.Clods.of(world.fx_root())
 		while _next <= minf(r + half * 0.5, reach):
 			var ring := int(TAU * _next / APART)
 			var shift := randf() * TAU
@@ -1049,7 +1201,7 @@ class Ridge extends GroundWave:
 					motes.puff(p + Vector3(0.0, 0.5, 0.0), out * 2.0 + Vector3(0.0, randf_range(0.6, 2.4), 0.0), Me.DUST,
 						randf_range(0.7, 1.3), 0.5, 2.0, 2.5, 0.2)
 				if i % 2 == 0 and randf() < FxMotes.share(p):
-					motes.bit(p + Vector3(0.0, 0.3, 0.0), out * randf_range(1.0, 4.0) + Vector3(0.0, randf_range(3.0, 7.0), 0.0),
+					clods.fling(p + Vector3(0.0, 0.3, 0.0), out * randf_range(1.0, 4.0) + Vector3(0.0, randf_range(3.0, 7.0), 0.0),
 						Me.EARTH if i % 4 else Me.STONE, Me._chunk(randf_range(0.08, 0.24)), randf_range(1.0, 1.8), p.y)
 			_next += ROW
 		Me._shake(world, (_data.points[0] as Vector3), 0.3, r + 12.0)
