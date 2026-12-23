@@ -192,7 +192,6 @@ func _register_sounds() -> void:
 	s.call("amb_planet", "ambience", 0, -19.0, {"pitch_random": 0.0, "volume_random_db": 0.0})
 	s.call("amb_rain", "ambience", 0, -8.0, {"pitch_random": 0.0, "volume_random_db": 0.0})
 	s.call("amb_storm", "ambience", 0, -11.5, {"pitch_random": 0.0, "volume_random_db": 0.0})
-	s.call("amb_ash", "ambience", 0, -17.5, {"pitch_random": 0.0, "volume_random_db": 0.0})
 	s.call("thunder", "world", 4, -1.0, {"max_voices": 3, "priority": 1, "pitch_random": 0.12})
 	s.call("amb_pillar", "ambience", 0, -19.0, {"max_distance": 10.0, "pitch_random": 0.03})
 

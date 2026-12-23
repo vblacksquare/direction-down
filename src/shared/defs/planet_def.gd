@@ -24,6 +24,8 @@ var common_pieces := true
 var generator := Callable()
 ## WeatherDef id -> its chance here; what is not named never comes. Empty: every weather by its own `weight`.
 var weather: Dictionary = {}
+## The chance, 0 to 1, that the weather turns into another one, once, while the level is played.
+var weather_change := WeatherClock.CHANGE_CHANCE
 var mod_id := ""
 
 
@@ -38,6 +40,7 @@ func _init(d: Dictionary = {}, p_mod_id: String = "") -> void:
 	common_pieces = bool(d.get("common_pieces", true))
 	generator = d.get("generator", Callable())
 	weather = d.get("weather", {})
+	weather_change = clampf(float(d.get("weather_change", weather_change)), 0.0, 1.0)
 	mod_id = p_mod_id
 
 

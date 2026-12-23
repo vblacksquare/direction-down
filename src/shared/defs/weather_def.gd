@@ -22,7 +22,7 @@ const AIR_NOT_SCALED := ["sun_pitch", "sun_yaw"]
 var id := ""
 ## Its chance against the others; a planet has chances of its own in PlanetDef.weather.
 var weight := 1.0
-## It lasts between these many seconds.
+## If a level begins with it and its weather changes, it does so after this many seconds, between these two.
 var min_time := 100.0
 var max_time := 200.0
 ## LevelAtmosphere.DEFAULTS key -> what the planet's own value is multiplied by: a number, or a Color channel by channel.

@@ -4,7 +4,8 @@ extends RefCounted
 ## player has built the new level (or has gone, or took too long).
 ##
 ## `info` is all a client needs to build the same level: {"n": counts the levels of this match, "seed", "stage": 0 for the
-## first of a run, "planet": PlanetDef id, "data": a mod's own, "mode": GameModeDef id}.
+## first of a run, "planet": PlanetDef id, "data": a mod's own, "mode": GameModeDef id,
+## "time": seconds of the run at which it begins}.
 
 var world: World
 var info: Dictionary = {}
@@ -29,7 +30,7 @@ func choose(reason: String, wanted: Dictionary = {}) -> Dictionary:
 	ctx.merge(wanted, true)
 	Hooks.emit("level.choose", ctx)
 	return {"n": int(info.get("n", 0)) + 1, "seed": int(ctx.seed), "stage": int(ctx.stage), "planet": str(ctx.planet), "data": ctx.data,
-		"mode": GameModeDef.now().id}
+		"mode": GameModeDef.now().id, "time": world.run_time if reason == "next" else 0.0}
 
 
 func is_current(other: Dictionary) -> bool:

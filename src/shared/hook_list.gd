@@ -44,7 +44,7 @@ static func declare_all() -> void:
 	Hooks.declare("revive.compute", "`world, player` (the reviver), `target, time, health` (both mutable): a tick of holding the key at a body; `time` is the seconds it takes as a whole, `health` the share the revived one gets")
 	Hooks.declare("gold.share", "`world, amount` (mutable): gold from a kill or an object is about to be shared among the living")
 	Hooks.declare("dials.changed", "`world`: a dial or a rule has been changed (`Dials.of(id)`), on the server and then on every client", "both")
-	Hooks.declare("weather.choose", "`seed, stage, planet, data, n` (how many came before it), `time` (of the run, when it sets in), `before`, `weather` (id, mutable), `seconds` (mutable): which weather comes next; go only by what is in here, or the players will have different weather", "both")
+	Hooks.declare("weather.choose", "`seed, stage, planet, data, n` (how many came before it), `time` (of the run, when it sets in), `before`, `weather` (id, mutable), `seconds` (mutable; `INF`: it stays): which weather comes next; go only by what is in here, or the players will have different weather", "both")
 	# On the server.
 	Hooks.declare("server.settings", "`max_players, friendly_fire, max_enemies` (all mutable): at the server's start and after every change by the host")
 	Hooks.declare("damage.before", '`world, attacker, target, amount, type ("physical"/"magical"/"pure"), proc, tags, crits, cancel`')

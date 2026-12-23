@@ -6,10 +6,10 @@ extends RefCounted
 ## Fewer than this are no crowd.
 const MIN_SIZE := 6
 ## Metres from the middle: this near one joins a crowd, this far one leaves it.
-const JOIN := 5.0
-const LEAVE := 7.5
+const JOIN := 7.0
+const LEAVE := 10.5
 ## Two crowds with their middles nearer than this become one.
-const MERGE := 4.0
+const MERGE := 5.6
 
 
 class Crowd:

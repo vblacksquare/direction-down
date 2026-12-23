@@ -576,16 +576,6 @@ def amb_storm(rng, i):
         + 0.55 * gust * endless(HOWL, 38.0, s, 120.0)
 
 
-@sound("ambience", loop=True)
-def amb_ash(rng, i):
-    # Muffled: a low empty wind, and the dry tick of cinders coming down.
-    s = 16.0
-    wind = endless(HOWL, 38.0, s, 90.0)
-    wind = np.stack([lowpass(np.tile(wind[:, c], 2), 900.0)[len(wind):] for c in range(2)], axis=1)
-    ticks = np.stack([grains(rng, s, 9, 1800, 5200, 0.004, loop=True) for _ in range(2)], axis=1)
-    return wind / np.std(wind) * 0.15 + ticks / np.max(np.abs(ticks)) * 0.09
-
-
 @sound("world", 4)
 def thunder(rng, i):
     # Real claps, their rain taken off, with weight put back under them.
