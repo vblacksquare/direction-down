@@ -472,6 +472,9 @@ class AbilitySlot:
 			var hot := def.weapon.heat_time > 0.0 and _gauge > 0.75
 			Ink.paint_stroke(item, line, UiStyle.dim, 0.0, 1.0, false, 2)
 			Ink.paint_stroke(item, line, UiStyle.blood if hot else UiStyle.spirit, 0.0, _gauge, false, 2)
+			# Close to overheating: not the colour alone.
+			if hot and Access.marks():
+				HudWidgets.outlined(_box, Vector2(line.end.x, line.position.y - 2.0), "!", 18, UiStyle.blood, true)
 			return
 		var pieces := _max_charges if _max_charges <= MAX_PIECES else 1
 		var full := _charges if pieces > 1 else int(_charges > 0 or brief)

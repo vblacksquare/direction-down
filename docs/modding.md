@@ -161,7 +161,8 @@ never checked. Private repositories are not supported.
 | Call | Registers |
 | --- | --- |
 | `api.stat({...})` | Stat: `id`, `default`, `min`, `max`, `percent`, `unit`, `flag`, `group`, `headline` |
-| `api.rarity({...})` | Rarity: `id` (its name is `RARITY_<ID>` in `lang/ru.json`), `color`, `weight` (how often enemies get its items; chests have their own weights), `pickup_sound` |
+| `api.access_preset({...})` | A ready set of accessibility settings: `id`, `name_key`, `values` (setting → value), offered with the game's own (see [Accessibility](#accessibility), since API 1.12) |
+| `api.rarity({...})` | Rarity: `id` (its name is `RARITY_<ID>` in `lang/ru.json`), `color`, `weight` (how often enemies get its items; chests have their own weights), `pickup_sound`, `mark` and `blind_colors` (see [Accessibility](#accessibility)) |
 | `api.pack({...})` | Pack of cards: `id`, `weight` (its chance against the other packs in a chest, default 100; 0: never), `color` (its accent in the item browser); its name is `PACK_<ID>` in `lang/ru.json`, a description `PACK_<ID>_DESC` is optional. Core has `base`, the cards that only raise stats (`mods/core/base_pack.gd`), `harvest`, on hit and on kill (`mods/core/harvest_pack.gd`), `brink`, risk, movement and abilities (`mods/core/brink_pack.gd`), and `innate`, what characters start with (`mods/core/innate_pack.gd`). Every pack with items gets a page in the item browser (hook `items.page`) |
 | `api.item({...})` | Item (a card): `id`, `pack` (id of the pack it belongs to; without one neither chests nor the director give it, which is right only for the own items of elites and bosses, made `hidden`), `rarity`, `stats` (value per copy), `mana_stats` and `mana_neutral` (see [Stats and item texts](#stats-and-item-texts)), `values` (numbers of its behaviour), `triggers` (what it does, see [Items that act](#items-that-act)), `enemy_allowed`, `chest_allowed`, `droppable` (see Passing items), `ability` (id of the ability it grants), `enemy_attacks` (attacks an enemy carrying it uses, see Bosses), `hidden`, `innate` (see Movement), `mounts`, `particles`, `particle_color` (see [Accessories](#accessories)) |
 | `api.enemy({...})` | Enemy: `id`, `health`, `speed`, `damage`, `attack_range`, `attack_cooldown`, `radius`, `height`, `cost`, `gold`, `min_difficulty`, `weight`, `color`, `control_resist`, `model` (.glb; an animated one times the attack, see `tools/blender/ANIMATION.md`); ranged: `projectile`, `preferred_range`, `spread` (degrees); flying: `fly_height`; climbing walls of any height and over other enemies (a pressing horde piles up, riders move with what they stand on): `climbs`; leaping onto ledges and onto enemies in the way, then running over their backs: `jump_height` (metres); sounds: `attack_sound`, `death_sound`; marks on the ground: `tracks`, `remains`; how its body goes: `death`, `death_view`, see [Enemy deaths](#enemy-deaths); a boss: `boss`, see Bosses; its own mind: `behavior`, see [Enemy behaviour](#enemy-behaviour) |
@@ -925,6 +926,7 @@ api.sound({"id": "spike_hit", "files": ["sounds/spike_01.wav", "sounds/spike_02.
 | `loop` | Plays until stopped (only through `Sfx.loop`) |
 | `max_distance` | Metres a sound played at a point carries (default 40) |
 | `priority` | Above 0 it plays even when the game is short of voices (48 at once) |
+| `subtitle` | Translation key of what the sound tells ("A war horn"), written with where it comes from when the player turned subtitles on (see [Accessibility](#accessibility), since API 1.12). Leave it out for a sound that tells nothing the eyes don't |
 
 Definitions name their sounds: `AbilityDef.sound`, `EnemyDef.attack_sound` and `death_sound`,
 `ProjectileDef.hit_sound`, `RarityDef.pickup_sound`, `EffectDef.sound` (where the effect takes hold). The game plays these ids by itself, so registering one
@@ -2062,6 +2064,7 @@ mods.
 | `pad.rumble` | `kind` (`hurt`, `blow`, `quake`, `warning`, `roar`, or a mod's own), `weak, strong, seconds, cancel`: the gamepad is about to shake |
 | `pad.aim_assist` | `player, target` (position), `scale` (of the turning), `pull` (yaw and pitch of this frame), `strength, cancel`: the help in aiming is about to turn the camera |
 | `hint.show` | `world, id, text, cancel`: a hint for a newcomer is about to show; change its `text` or cancel it |
+| `caption.show` | `world, id, text, cancel`: a subtitle for a sound (SoundDef.subtitle) is about to show; change its `text` or cancel it |
 | `sheet.tip` | `player, tip`: the character sheet (Tab) or the HUD (Alt) tells about what the cursor is on. Change `tip`: `title`, `color`, `level`, `icon` (a texture), `badge` (a text in the level's place), `kind` (the line under the title), `time` (`[seconds left, of how many]`), `about` (BBCode), `stats` (lines of numbers), `effects` (what it puts on enemies: `{title, color, icon, text}` each), `upgrades` (lines), `cost` (mana), `cooldown` (seconds), `lore`, `foot` |
 | `items.page` | `screen, item` (its ItemDef), `known` (false: not found yet, don't give it away), `box`: the item browser shows an item; add your own Controls to `box` |
 | `enemy.bars` | `world, bars`: every frame, before the health bars over enemies are drawn. Change, add or remove entries of `bars`: `key` (tells one bar from the others), `slots` (one enemy, or a crowd), `count, name, color, share` (0..1), `text` (on the bar), `effects` ([effect index, number] each), `position` (above the head), `wide` |
@@ -2199,6 +2202,7 @@ mods that change different ones work together; of two that replace the same one 
 | `pickup`, `toasts`, `hint`, `center` | the picked up item's band; messages on top; the interact prompt; big messages |
 | `spectator` | the panel of a dead player |
 | `first_hints` | the newcomer's hint at the bottom |
+| `captions` | the subtitles of sounds |
 
 `hud.toast` and `hud.pickup` let a mod show messages and picked up items its own way (`ctx.cancel`).
 
@@ -2404,3 +2408,35 @@ for a danger warning. A shader that reads the depth or screen texture must also 
 (no normal and roughness texture there).
 
 Abilities need nothing: each one is listed on the settings page, with its key, once the player has met it.
+
+## Accessibility
+
+The player sets the size of the interface and of texts, a colour-blind palette, the danger colour, subtitles,
+"fewer flashes and motion", hold or switch for held buttons, the crosshair and outlines (the section
+"Доступность" of the settings). Most of it reaches a mod by itself: its controls scale with the interface, its
+theme font sizes and `Label3D`s with the text, its items take rarity colours and shapes, its items on the ground and
+enemies get the outlines. What a mod still does (since API 1.12):
+
+```gdscript
+# A sound that tells something: a subtitle, with its direction, for who can't hear it.
+api.sound({"id": "my_horn", "files": ["sounds/horn.wav"], "max_distance": 120.0, "subtitle": "MY_HORN_HEARD"})
+
+# A rarity: a shape that tells it apart without colour, and other colours for colour blindness.
+api.rarity({"id": "purple", "color": Color(0.7, 0.4, 1.0), "weight": 1.0, "mark": "cross",
+	"blind_colors": {"protan": Color("#8080ff"), "deutan": Color("#8080ff"), "tritan": Color("#c060c0")}})
+
+# A preset of settings, listed with the game's (in the settings and at the first start). The same id replaces one.
+api.access_preset({"id": "my_preset", "name_key": "MY_PRESET", "values": {"subtitles": true, "text_scale": 1.3}})
+```
+
+- `mark`: `circle`, `triangle`, `diamond`, `star`, `square` (default), `hexagon` or `cross`.
+- Colour that carries meaning needs a second sign: a word, a shape or an icon. `Access.draw_mark(canvas_item, at,
+  radius, shape, color)` draws one, `Access.marks()` says whether the player wants them.
+- `Access.danger(normal)` is the colour of danger now (`Palette.DANGER` and the theme's `blood` follow it),
+  `Access.color(normal, blind_colors)` picks a colour for the player's sight, `Access.player_color(i)` one of eight
+  players' colours that stay apart.
+- Multiply the energy of a sudden light by `Access.flash()`; follow `Settings.values.distortions` for a screen
+  effect that bends the picture, `menu_motion` for motion in menus, `camera_shake` for shakes.
+- Text drawn by hand takes `TextScale.px(size)` for its font size.
+- A held button of the mod's own reads `HeldInput.down(action, toggles)`, so it can be switched by a press.
+- The hook `caption.show` `{world, id, text, cancel}` changes or stops a subtitle.
