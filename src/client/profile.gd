@@ -1,6 +1,6 @@
 class_name Profile
-## The player's local profile: statistics, items found, the last name and character, and room for unlocks
-## and mods' data. Client only; nothing in it changes play.
+## The player's local profile: statistics, items found, the last name and character, what the player has earned
+## (achievements and what they open, Achievements) and mods' data. Client only; nothing in it makes a hero stronger.
 ##
 ## Saved to user://profile.json (readable JSON with a "version" for migrations). Writing is atomic: a new
 ## file beside the old one, then renamed over it, with the previous state kept as profile.json.bak. A file
@@ -13,19 +13,22 @@ class_name Profile
 ## Test switch: --profile=PATH reads and writes another file. Bots, --autoplay, --write-movie recordings
 ## and headless runs without it see an empty profile and save nothing.
 
-const VERSION := 1
+const VERSION := 2
 const DEFAULT_PATH := "user://profile.json"
 ## Runs remembered to tell a repeated record from a new run.
 const RECENT_RUNS := 8
 ## A mod's own data, as JSON text.
 const MOD_DATA_LIMIT := 65536
+## The most deeds the journal keeps, and the longest one.
+const MAX_DEEDS := 4096
+const MAX_DEED_LENGTH := 128
 const TOTALS := ["runs", "wins", "planets", "deaths", "kills", "damage", "play_time"]
 ## fastest_win is 0 until a run is won.
 const BEST := ["longest_run", "highest_difficulty", "fastest_win", "most_planets"]
 ## Per run, what was credited already.
 const CREDITED := ["kills", "damage", "deaths", "play_time", "planets"]
 const COUNTERS := ["enemies_killed", "bosses_beaten", "difficulty_runs", "difficulty_wins", "modifier_runs",
-	"modifier_wins"]
+	"modifier_wins", "facts"]
 
 static var data: Dictionary = empty()
 static var path := DEFAULT_PATH
@@ -51,7 +54,12 @@ static func empty() -> Dictionary:
 		"difficulty_wins": {},  # difficulty id -> runs won
 		"modifier_runs": {},  # modifier id -> runs
 		"modifier_wins": {},  # modifier id -> runs won
-		"unlocks": {},  # reserved: "<mod id>:<name>" -> anything. Nothing reads it yet.
+		"facts": {},  # fact of the runs -> how much in all (RunFacts)
+		"facts_best": {},  # fact of the runs -> the most in one run
+		"unlocks": {},  # achievement id -> when it was earned, unix time
+		"loadout": {},  # character id -> {"kit": id, "skin": id}
+		# What the journal holds: deeds (RunJournal) -> 1, and records found -> when.
+		"journal": {"deeds": {}, "records": {}},
 		"mods": {},  # mod id -> the mod's own data
 		"recent_runs": [],
 	}
@@ -178,7 +186,24 @@ static func migrate(raw: Dictionary) -> Dictionary:
 		var counts := _dict(d.get(key))
 		for id: String in counts:
 			out[key][id] = _int(counts[id])
+	var facts_best := _dict(d.get("facts_best"))
+	for id: String in facts_best:
+		out.facts_best[id] = _int(facts_best[id])
 	out.unlocks = _dict(d.get("unlocks"))
+	var loadout := _dict(d.get("loadout"))
+	for id: String in loadout:
+		var chosen := {}
+		for part: String in ["kit", "skin"]:
+			var value: Variant = _dict(loadout[id]).get(part)
+			if value is String and value != "":
+				chosen[part] = value
+		if not chosen.is_empty():
+			out.loadout[id] = chosen
+	var journal := _dict(d.get("journal"))
+	for part: String in ["deeds", "records"]:
+		var had := _dict(journal.get(part))
+		for id: String in had:
+			out.journal[part][id] = _int(had[id])
 	out.mods = _dict(d.get("mods"))
 	for run: Variant in _array(d.get("recent_runs")):
 		if run is Dictionary and run.get("id") is String:
@@ -204,6 +229,41 @@ static func record_run(record: Dictionary) -> bool:
 		return false
 	_reload()
 	var before := JSON.stringify(data)
+	_credit(record)
+	var earned := Achievements.earn(data)
+	if JSON.stringify(data) == before:
+		return false
+	save()
+	Achievements.announce(earned)
+	Hooks.emit("profile.recorded", {"profile": snapshot(), "run": record.duplicate(true)})
+	return true
+
+
+## Whether crediting `record` now would earn something: the game records a run at once then, without waiting for
+## its end.
+static func would_earn(record: Dictionary) -> bool:
+	if read_only or newer or str(record.get("run_id", "")) == "" or not bool(record.get("played", false)):
+		return false
+	var kept := data
+	data = kept.duplicate(true)
+	_credit(record)
+	var earned := Achievements.earn(data)
+	data = kept
+	return not earned.is_empty()
+
+
+## Marks what the profile as it stands has earned already (an older profile, a new achievement).
+static func earn_past() -> void:
+	if read_only or newer:
+		return
+	_reload()
+	if not Achievements.earn(data).is_empty():
+		save()
+
+
+## Adds `record` to `data`.
+static func _credit(record: Dictionary) -> void:
+	var id := str(record.get("run_id", ""))
 	var run: Dictionary = {}
 	for entry: Dictionary in data.recent_runs:
 		if entry.id == id:
@@ -232,6 +292,9 @@ static func record_run(record: Dictionary) -> bool:
 				data[key][what] = _int(data[key].get(what)) + more
 				had[what] = _int(now[what])
 		run[key] = had
+	var facts := _dict(record.get("facts"))
+	for fact: String in facts:
+		data.facts_best[fact] = maxi(_int(data.facts_best.get(fact)), _int(facts[fact]))
 	for item: Variant in _array(record.get("items_found")):
 		if item is String and item not in data.items_found:
 			data.items_found.append(item)
@@ -246,12 +309,6 @@ static func record_run(record: Dictionary) -> bool:
 		_character(str(run.get("character", ""))).wins += 1
 		if data.best.fastest_win <= 0.0 or time < data.best.fastest_win:
 			data.best.fastest_win = time
-
-	if JSON.stringify(data) == before:
-		return false
-	save()
-	Hooks.emit("profile.recorded", {"profile": snapshot(), "run": record.duplicate(true)})
-	return true
 
 
 static func _character(id: String) -> Dictionary:
@@ -274,6 +331,52 @@ static func set_choice(player_name: String, character: String) -> void:
 		changed = true
 	if changed:
 		save()
+
+
+## Puts what the server said happened (RunJournal) into the journal. Returns the records found by it: of the records
+## with one deed, each time it happens finds the next.
+static func add_journal(deeds: Array) -> Array[String]:
+	var found: Array[String] = []
+	if read_only or newer:
+		return found
+	_reload()
+	var journal: Dictionary = data.journal
+	var changed := false
+	var records := Journal.records()
+	for deed: Variant in deeds:
+		if not deed is String or deed == "" or (deed as String).length() > MAX_DEED_LENGTH:
+			continue
+		if not journal.deeds.has(deed) and journal.deeds.size() < MAX_DEEDS:
+			journal.deeds[deed] = 1
+			changed = true
+		for def in records:
+			if def.found_by == deed and not journal.records.has(def.id):
+				journal.records[def.id] = int(Time.get_unix_time_from_system())
+				found.append(def.id)
+				changed = true
+				break
+	if changed:
+		save()
+	return found
+
+
+## The starting kit and the skin the player wears as `character`; "" for the usual ones.
+static func set_loadout(character: String, kit: String, skin: String) -> void:
+	if read_only or newer or character == "":
+		return
+	_reload()
+	var chosen := {}
+	if kit != "":
+		chosen["kit"] = kit
+	if skin != "":
+		chosen["skin"] = skin
+	if chosen == _dict(data.loadout.get(character)):
+		return
+	if chosen.is_empty():
+		data.loadout.erase(character)
+	else:
+		data.loadout[character] = chosen
+	save()
 
 
 ## A copy, for reading.

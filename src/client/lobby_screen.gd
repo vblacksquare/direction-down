@@ -49,6 +49,9 @@ var _countdown := 0.0
 var _waiting := ""
 ## The character to go back to if the selection is left without a choice.
 var _before := ""
+## Modifier id -> the line that says why it is closed.
+var _locked_notes: Dictionary = {}
+var _edits := false
 
 
 func _init() -> void:
@@ -123,6 +126,7 @@ func show_state(state: Dictionary, own_peer: int) -> void:
 	# A saved run keeps the settings it was begun with.
 	var resumed: bool = state.get("resumed", false)
 	var edits := host and not resumed
+	_edits = edits
 	friendly_fire.set_pressed_no_signal(_settings.friendly_fire)
 	friendly_fire.disabled = not edits
 	if mode_button:
@@ -145,6 +149,7 @@ func show_state(state: Dictionary, own_peer: int) -> void:
 
 ## The run may start while the selection is open: only a locked-in choice counts.
 func _exit_tree() -> void:
+	Hooks.off("unlocks.changed", _on_unlocks_changed)
 	if select and not select.is_locked:
 		Net.args["character"] = _before
 
@@ -339,6 +344,11 @@ func _build_modifiers(box: VBoxContainer) -> void:
 		box.add_child(row)
 		box.add_child(_text(tr(def.desc_key), 13, UiStyle.text_dim))
 		modifier_buttons[def.id] = check
+		var note := _text("", 13, UiStyle.gold)
+		note.visible = false
+		box.add_child(note)
+		_locked_notes[def.id] = note
+	Hooks.on("unlocks.changed", _on_unlocks_changed)
 
 
 func _toggle_modifier(on: bool, id: String) -> void:
@@ -361,8 +371,20 @@ func _show_options(host: bool) -> void:
 		_difficulty_note.text = tr(tiers[at].desc_key) if at >= 0 else ""
 	for id: String in modifier_buttons:
 		var check: CheckButton = modifier_buttons[id]
-		check.set_pressed_no_signal(id in _settings.get("modifiers", []))
-		check.disabled = not host
+		var on: bool = id in _settings.get("modifiers", [])
+		# Closed until somebody here has earned it; one already on can still be turned off.
+		var givers := Unlocks.givers("modifier", id)
+		var closed := not givers.is_empty() and not Unlocks.team_modifiers.has(id)
+		check.set_pressed_no_signal(on)
+		check.disabled = not host or (closed and not on)
+		var note: Label = _locked_notes[id]
+		note.visible = closed
+		note.text = tr("LOBBY_LOCKED") % Describe.label(givers[0].desc_key, givers[0].id) if closed else ""
+
+
+func _on_unlocks_changed(_ctx: Dictionary) -> void:
+	if not _settings.is_empty():
+		_show_options(_edits)
 
 
 func _build_bottom() -> void:

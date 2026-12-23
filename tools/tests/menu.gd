@@ -129,6 +129,8 @@ func _check_layout(what: String, page: Control, screen: Rect2) -> void:
 			if r.grow(-0.5).intersects(blocks[j].get_global_rect()):
 				bad.append("%s over %s" % [blocks[i].name, blocks[j].name])
 	for scroll: ScrollContainer in page.find_children("*", "ScrollContainer", true, false):
+		if scroll.get_window() != page.get_window():
+			continue  # the list of a closed drop-down, such as the kit and skin pickers
 		var content := scroll.get_child(0) as Control
 		if content.size.y > scroll.size.y + 0.5:
 			print("  note  %s: %s scrolls (%d of %d px)" % [what, scroll.get_parent().name, scroll.size.y, content.size.y])

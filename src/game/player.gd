@@ -40,6 +40,8 @@ var peer_id := 0
 var player_name := ""
 ## CharacterDef id.
 var character := ""
+## Client: the skin the model was built with.
+var _skin_id := ""
 var world: World
 var is_local := false
 var items: Dictionary = {}
@@ -464,6 +466,7 @@ func _simulate(frame: Array, delta: float) -> Array[String]:
 	var used := Abilities.activate(self, frame)
 	motor["aim_mult"] = Abilities.move_mult(ability_state)
 	motor["ground_mult"] = world.level.ground_mult(position)
+	motor["drift"] = world.current_at(position)
 	PlayerMotor.step(self, frame, stats, motor, delta, world.enemy_backs, world.level.map_half, world.level.fog_depth())
 	mana = minf(mana + float(stats["mana_regen"]) * delta, stats["max_mana"])
 	return used
@@ -1050,7 +1053,7 @@ func _update_camera(delta: float) -> void:
 ## Throws the camera off: degrees per second of pitch, yaw and roll; it swings back by itself.
 func kick_camera(speed: Vector3) -> void:
 	if is_local and Settings.values.camera_shake:
-		_kick_speed += speed
+		_kick_speed += speed * float(Settings.values.camera_kick)
 
 
 ## Animates the model from how it moves. In a dash or a slide it faces where it is carried.
@@ -1142,6 +1145,9 @@ func _is_weak(was: bool) -> bool:
 ## The look of an ability that was used: its `play`, the "use" effect and the animation it names. Clients only.
 ## Without a `play` the ring (or the "use" effect in its place) is drawn by the world.
 func show_ability(def: AbilityDef) -> void:
+	# A weapon's recoil goes with the weapon (WeaponFx); of anything else it comes as it is used.
+	if def.weapon == null and def.impact.has("kick"):
+		kick_camera(def.impact.kick)
 	if def.play.is_valid():
 		def.play.call(self)
 		if def.vfx.has("use") and not world.is_bot and world.fx_root():
@@ -1231,7 +1237,7 @@ func _on_struck() -> void:
 	# The weight of the swing itself pulls the view a little; meeting a body jars it.
 	kick_camera(Vector3(-8.0, 14.0 * way, 16.0 * way) * power)
 	if hits > 0:
-		animator.hold(0.11 if finisher else 0.065)
+		animator.hold((0.11 if finisher else 0.065) * float(Settings.values.hit_stop))
 		kick_camera(Vector3(-26.0, 22.0 * way, 30.0 * way) * power)
 		shake = maxf(shake, 0.55 if finisher else 0.35)
 		if finisher:
@@ -1304,9 +1310,12 @@ func _build_visual() -> void:
 	_figure = Node3D.new()
 	visual.add_child(_figure)
 	var path := Models.path_of(character)
-	var model := Models.player(Palette.solid(Palette.PLAYER_BODY), Palette.glow(Palette.PLAYER_NEON, 2.5), path)
+	_skin_id = str(Unlocks.skins.get(peer_id, ""))
+	var skin: SkinDef = Content.skins.get(_skin_id)
+	var model := Models.player(Palette.solid(Palette.PLAYER_BODY), Skins.neon(skin), path)
 	if model:
 		_figure.add_child(model)
+		Skins.paint(model, skin)
 		var skeletons := model.find_children("*", "Skeleton3D", true, false)
 		_skeleton = skeletons[0] as Skeleton3D if not skeletons.is_empty() else null
 		if _skeleton:
@@ -1344,6 +1353,16 @@ func change_character(id: String) -> void:
 	if id == character:
 		return
 	character = id
+	_rebuild_visual()
+
+
+## The skin the server says this player wears has changed.
+func refresh_skin() -> void:
+	if str(Unlocks.skins.get(peer_id, "")) != _skin_id:
+		_rebuild_visual()
+
+
+func _rebuild_visual() -> void:
 	if visual == null:
 		return
 	remove_child(visual)

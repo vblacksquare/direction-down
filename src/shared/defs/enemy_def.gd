@@ -27,12 +27,17 @@ var color := Color(0.4, 1.0, 0.3)
 var model := ""
 ## Percent cut from the duration of control effects (bosses, elites). Damage over time is unaffected.
 var control_resist := 0.0
+## How hard it is to push, against a weapon's blow: 1 a spider. Up to EnemyShoves.LIGHT_MASS it can be lifted and
+## its attack interrupted. 0: by the size of its body. Bosses are never moved.
+var mass := 0.0
 ## Ranged attack: id of a ProjectileDef fired instead of hitting in melee ("" = melee).
 var projectile := ""
 ## A ranged enemy tries to stay this far from its target, metres (0 = 70% of attack_range).
 var preferred_range := 0.0
 ## Aim error, degrees.
 var spread := 0.0
+## A sea creature: the sea of a planet with a tide does not slow it.
+var tide_proof := false
 ## > 0: flies this high above the ground and over walls.
 var fly_height := 0.0
 ## Sound ids (SoundDef) played where it attacks (melee or a shot) and where it dies; "" for none.
@@ -58,7 +63,8 @@ var jump_height := 0.0
 ## "health_per_player", "health_per_difficulty": extra health per further player / point of difficulty,
 ## "arrival": EnemyAttackDef id of the blow it arrives with, "director_rate": the director's pace meanwhile,
 ## "finale": what its death leads to, "victory" or "evacuation" (hook "finale.start"), "evacuation": changes to
-## Evacuation.defaults}
+## Evacuation.defaults, "line_key": the line shown as it arrives, "arrival_tide" and a phase's "tide": where it calls
+## the sea (BossFight.tide_height), "drops": {item id: copies each living player gets when it dies}}
 var boss: Dictionary = {}
 ## Whose side it fights on, for the alarm (AlarmDef): the director buys a faction an alarm wakes only after that alarm.
 ## "" is never held back.
@@ -95,9 +101,11 @@ func _init(d: Dictionary = {}, p_mod_id: String = "") -> void:
 	color = d.get("color", color)
 	model = str(d.get("model", model))
 	control_resist = float(d.get("control_resist", control_resist))
+	mass = maxf(float(d.get("mass", mass)), 0.0)
 	projectile = str(d.get("projectile", projectile))
 	preferred_range = float(d.get("preferred_range", preferred_range))
 	spread = float(d.get("spread", spread))
+	tide_proof = bool(d.get("tide_proof", tide_proof))
 	fly_height = float(d.get("fly_height", fly_height))
 	attack_sound = str(d.get("attack_sound", attack_sound))
 	death_sound = str(d.get("death_sound", death_sound))

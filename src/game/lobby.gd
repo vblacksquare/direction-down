@@ -115,7 +115,7 @@ func change_settings(peer: int, values: Dictionary) -> bool:
 		return false
 	if _resumed():
 		return false
-	settings.merge(values)
+	settings.merge(world.unlocks.filter_settings(values, settings.modifiers))
 	apply_settings()
 	_broadcast()
 	return true

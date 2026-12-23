@@ -103,9 +103,11 @@ func gather() -> Dictionary:
 	var data := RunSave.plain_copy(info.get("data", {}))
 	# The records of those in the save: a long-lived server has seen more names than a file holds.
 	var stats := world.stats.state()
-	for pname: String in stats.keys():
-		if not players.has(pname):
-			stats.erase(pname)
+	var facts := world.stats.facts.state()
+	for records: Dictionary in [stats, facts]:
+		for pname: String in records.keys():
+			if not players.has(pname):
+				records.erase(pname)
 	return {"format": RunSave.FORMAT, "version": RunSave.VERSION, "run_id": world.stats.run_id,
 		"saved_at": int(Time.get_unix_time_from_system()), "mods": RunSave.mods_here(), "seed": world.run_seed,
 		"level": {"seed": int(info.seed), "stage": int(info.stage), "cleared": world.journey.cleared,
@@ -116,7 +118,7 @@ func gather() -> Dictionary:
 		"settings": {"friendly_fire": world.friendly_fire, "max_players": Net.player_limit if Net.player_limit > 0
 			else MatchSettings.MAX_PLAYERS, "max_enemies": world.director.max_enemies},
 		"alarms": world.director.alarms.raised.duplicate(), "players": players,
-		"stats": stats, "mod_data": _mod_data()}
+		"stats": stats, "facts": facts, "mod_data": _mod_data()}
 
 
 ## The part of Player.save_state that outlives the planet it was taken on.
@@ -220,6 +222,7 @@ func restore(save: Dictionary) -> void:
 			"pitch": 0.0, "motor": PlayerMotor.new_state()})
 		world.saved_players[pname] = state
 	world.stats.restore(save.run_id, save.stats)
+	world.stats.facts.restore(save.facts)
 	print("[server] going on with the run: stage %d at %.0fs, %d players saved" % [
 		int(save.level.stage) + 1, save.time, save.players.size()])
 

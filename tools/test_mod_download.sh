@@ -3,10 +3,12 @@
 # GitHub Releases, restarts and joins. Also checks the failure case. Run from anywhere.
 set -euo pipefail
 root=$(cd "$(dirname "$0")/.." && pwd)
-godot=${GODOT:-/Applications/Godot.app/Contents/MacOS/Godot}
+source "$root/tools/tests/lib/common.sh"
 work=$(mktemp -d)
 pids=()
 trap 'kill "${pids[@]}" 2>/dev/null; wait 2>/dev/null; rm -rf "$work"' EXIT
+owner_home=$HOME
+use_home "$work/home"
 port=$((28000 + RANDOM % 1000))
 http=$((port + 1000))
 
@@ -24,7 +26,8 @@ cat > "$work/server.cfg" <<JSON
 {"version": 1, "modpack": [{"id": "example_shock", "repo": "test/shock@v1.0.0", "side": "both"}]}
 JSON
 
-python3 -m http.server "$http" --bind 127.0.0.1 --directory "$work/api" >"$work/http.log" 2>&1 &
+# (python3 may be a version manager's shim, which looks itself up under the real HOME.)
+HOME="$owner_home" python3 -m http.server "$http" --bind 127.0.0.1 --directory "$work/api" >"$work/http.log" 2>&1 &
 pids+=($!)
 "$godot" --headless --path "$root" -- --server --port=$port --mods-dir="$work/server_mods" \
 	--mods-cfg="$work/server_mods.cfg" --config="$work/server.cfg" >"$work/server.log" 2>&1 &

@@ -2,7 +2,7 @@ extends Node
 ## Writes a generated level to a folder as raw arrays, for tools/blender/preview_level.py: the way to look at the
 ## level without opening a Godot window. Meshes, texture weights and the scatter are the ones the client builds.
 ##
-## Usage: godot --headless --path . --script res://tools/tests/run.gd -- res://tools/dump_level.gd \
+## Usage: HOME=$(mktemp -d) godot --headless --path . --script res://tools/tests/run.gd -- res://tools/dump_level.gd \
 ##     --out=/tmp/level --seed=7 [--planet=ID] [--at=X,Z] [--radius=70] [--tide=HEIGHT]
 ## Without --at the scatter is written round the structure nearest to the spawn.
 

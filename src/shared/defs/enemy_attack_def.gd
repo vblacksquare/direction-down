@@ -57,7 +57,8 @@ var wave_damage := -1.0
 ## the ground when there are fewer than `count` enemies near.
 var summon: Dictionary = {}
 var per_player := 0.5
-## How fast a player it hits is flung away, metres per second: along the ground and up.
+## How fast a player it hits is flung away, metres per second: along the ground and up. A negative `knock` drags them
+## towards where it landed.
 var knock := 0.0
 var knock_up := 0.0
 ## Whether it flings the other enemies in it as well. They are not hurt, and bosses stand.
@@ -72,6 +73,12 @@ var mark := ""
 ## Animation of the caster: its model's clips <anim>, <anim>_loop, <anim>_end (CastAnim). "" or a model
 ## without them: the model's "attack" clip.
 var anim := ""
+## > 0: while it is under way (windup and `duration`), whoever stands within `current_radius` metres of its first
+## point is carried towards that point at this speed, m/s, on top of walking.
+var current := 0.0
+var current_radius := 20.0
+## func(world: World, telegraph: Dictionary) -> void. Clients, looks only: the strike lands.
+var strike_view := Callable()
 ## Numbers of its own for a mod's shape: the telegraph carries them. Only what an RPC can send.
 var values: Dictionary = {}
 var mod_id := ""
@@ -110,5 +117,8 @@ func _init(d: Dictionary = {}, p_mod_id: String = "") -> void:
 	mark = str(d.get("mark", mark))
 	anim = str(d.get("anim", anim))
 	lob = str(d.get("lob", lob))
+	current = float(d.get("current", current))
+	current_radius = float(d.get("current_radius", current_radius))
+	strike_view = d.get("strike_view", strike_view)
 	values = d.get("values", {})
 	mod_id = p_mod_id

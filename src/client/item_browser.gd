@@ -155,8 +155,11 @@ static func sources(def: ItemDef) -> PackedStringArray:
 				names.append(Describe.label(c.name_key, c.id))
 		if not names.is_empty():
 			out.append(Describe.t("ITEMS_FROM_CHARACTERS").format([", ".join(names)]))
-	if def.chest_allowed and chance(def.pack) > 0.0:
+	if def.chest_allowed and Achievements.is_open("item", def.id) and chance(def.pack) > 0.0:
 		out.append(Describe.t("ITEMS_FROM_CHESTS"))
+	for giver: AchievementDef in Unlocks.givers("item", def.id):
+		if not Achievements.earned(giver.id):
+			out.append(Describe.t("ITEMS_FROM_ACHIEVEMENT") % Describe.label(giver.desc_key, giver.id))
 	if def.enemy_allowed:
 		out.append(Describe.t("ITEMS_FROM_ENEMIES"))
 	return out
@@ -165,6 +168,11 @@ static func sources(def: ItemDef) -> PackedStringArray:
 ## How often a chest gives an item of this pack, percent.
 static func chance(pack_id: String) -> float:
 	var weights := Content.pack_weights()
+	# A pack none of whose cards is open yet weighs nothing.
+	for id: String in weights:
+		var cards := items_of(id)
+		if not cards.is_empty() and cards.all(func(d: ItemDef) -> bool: return not Achievements.is_open("item", d.id)):
+			weights[id] = 0.0
 	var total := 0.0
 	for id: String in weights:
 		total += weights[id]

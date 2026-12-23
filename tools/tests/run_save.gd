@@ -65,6 +65,7 @@ func _check_saving_and_going_on() -> void:
 	anna.gold = 123.0
 	boris.hp = 41.0
 	_world.stats.record_of("Anna").kills = 12
+	_world.stats.facts.add(anna.peer_id, "elites", 3)
 	_world.on_killed(NOBODY, {"kind": "player", "id": clara.peer_id}, {})
 	_check("mid-planet nothing is written", _saved().players.Anna.gold, first.players.Anna.gold)
 	_world.director.alarms.raise("natives")
@@ -101,7 +102,7 @@ func _check_saving_and_going_on() -> void:
 	_make_world(loaded)
 	await _frames(3)
 	var after := _picture()
-	for key: String in ["level", "time", "difficulty", "cleared", "alarms", "objects", "stats", "run_id", "camps"]:
+	for key: String in ["level", "time", "difficulty", "cleared", "alarms", "objects", "stats", "facts", "run_id", "camps"]:
 		_check("going on, the same %s" % key, after[key], before[key])
 	_check("the run is gone on with", _world.keeper.resuming, true)
 
@@ -422,6 +423,7 @@ func _picture() -> Dictionary:
 	return {"level": [int(info.seed), int(info.stage), str(info.planet), str(info.mode), RunOptions.state()],
 		"time": _world.run_time, "difficulty": _world.difficulty, "cleared": _world.journey.cleared,
 		"alarms": _world.director.alarms.raised.duplicate(), "objects": objects, "stats": stats,
+		"facts": _world.stats.facts.state(),
 		"run_id": _world.stats.run_id, "camps": _world.camps.list.map(func(c: Dictionary) -> Array: return [c.id, c.get("kind", ""), c.get("pos")])}
 
 

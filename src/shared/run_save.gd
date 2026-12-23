@@ -226,6 +226,12 @@ static func check(raw: Dictionary) -> Dictionary:
 		stats[r.text(pname, MAX_NAME)] = _record(r, r.table(recorded[pname]))
 	save["stats"] = stats
 
+	var facts := {}
+	var counted := r.table(raw.get("facts"), MAX_PLAYERS * 4)
+	for pname: Variant in counted:
+		facts[r.text(pname, MAX_NAME)] = r.counts(counted[pname], -1000000000)
+	save["facts"] = facts
+
 	var budget := [MAX_VALUES]
 	var mod_data := {}
 	var kept := r.table(raw.get("mod_data"))

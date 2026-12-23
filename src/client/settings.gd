@@ -59,6 +59,8 @@ const SCHEMA := {
 	"outlines": ["graphics", true],
 	"particle_amount": ["graphics", 1.0, 0.25, 1.0, 0.05],
 	"ambient_life": ["graphics", true],
+	# The share of BodyThrow's limit: dead bodies flung by the last blow; 0: they drop where they stood.
+	"thrown_bodies": ["graphics", 1.0, 0.0, 1.0, 0.25],
 	# Graphics.RENDERERS; read by Godot at start.
 	"renderer": ["graphics", 0, 0, 1, 1],
 	"master_volume": ["sound", 1.0, 0.0, 1.0, 0.05],
@@ -70,6 +72,9 @@ const SCHEMA := {
 	"hit_marker": ["effects", true],
 	"hit_flash": ["effects", true],
 	"camera_shake": ["effects", true],
+	# How strong the camera's recoil and hit stop are (CombatFeel); 0: off.
+	"camera_kick": ["effects", 1.0, 0.0, 1.0, 0.1],
+	"hit_stop": ["effects", 1.0, 0.0, 1.0, 0.1],
 	"effects_intensity": ["effects", 1.0, 0.0, 1.0, 0.05],
 	# EffectLoad: fewer and dimmer decorative effects when a fight gets too busy.
 	"auto_effects": ["effects", true],

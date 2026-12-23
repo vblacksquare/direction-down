@@ -192,6 +192,13 @@ func move(dir: Vector2) -> void:
 	if dir.x != 0.0 and owner is OptionButton:
 		_cycle(owner as OptionButton, int(dir.x))
 		return
+	# A screen may say where a side leads where the layout alone would not (Control.focus_neighbor_*).
+	var told := owner.get_focus_neighbor(SIDE_LEFT if dir.x < 0.0 else SIDE_RIGHT if dir.x > 0.0
+		else SIDE_TOP if dir.y < 0.0 else SIDE_BOTTOM)
+	var to := owner.get_node_or_null(told) as Control if not told.is_empty() else null
+	if to and to in focusables(screen):
+		_focus(to)
+		return
 	# In a list first to its own end, then out of it: what is scrolled away lies, on paper, under the rest of the
 	# page. A list is entered at what shows of it.
 	var own := _scroll_of(owner, screen)

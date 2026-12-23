@@ -70,6 +70,8 @@ var preview := ""
 var vfx: Dictionary = {}
 ## AnimationDef id the hero plays when it is used; "" for none.
 var animation := ""
+## What its blows do besides damage and how they are felt: push, lift, force, stop, kick (see Impact).
+var impact: Dictionary = {}
 var mod_id := ""
 
 
@@ -105,6 +107,7 @@ func _init(d: Dictionary = {}, p_mod_id: String = "") -> void:
 	upgrades = ItemDef.read_values(d.get("upgrades", {}))
 	vfx = d.get("vfx", vfx)
 	animation = str(d.get("animation", animation))
+	impact = d.get("impact", impact)
 	mod_id = p_mod_id
 	if weapon:
 		# By id: a function that holds the definition itself would keep it alive for ever.

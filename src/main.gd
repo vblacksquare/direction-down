@@ -49,6 +49,7 @@ func _ready() -> void:
 	Settings.apply()
 	InputSetup.apply()
 	Mods.load_all("client")
+	Profile.earn_past()
 	# After the mods: theirs is the look it puts in.
 	UiTheme.install()
 	TranslationServer.set_locale(Mods.language(Settings.values.language))
@@ -346,6 +347,10 @@ func _on_welcomed(info: Dictionary) -> void:
 	_lobby.start_requested.connect(_enter_world)
 	print("[client] joined as %s" % Net.player_name)
 	# The server answers with the lobby's state, or tells to enter the match.
+	# Before joining: what is open goes into the run from its first moment.
+	Unlocks.forget()
+	Achievements.send_claim()
+	Journal.listen()
 	_lobby.send_join(Net.arg("character"), secret)
 
 

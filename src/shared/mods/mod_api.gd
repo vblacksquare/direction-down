@@ -330,7 +330,7 @@ func motor_state(d: Dictionary) -> void:
 ## "level.choose". Belongs in a both-side mod.
 func planet(d: Dictionary) -> PlanetDef:
 	var def := PlanetDef.new(d, mod.id)
-	_check_fields("planet", def, d)
+	_check_fields("planet", def, d, ["boss"])
 	_check_values("planet %s: atmosphere" % def.id, def.atmosphere, LevelAtmosphere.DEFAULTS.keys())
 	for key: String in def.atmosphere:
 		if LevelAtmosphere.DEFAULTS.has(key) and not LevelAtmosphere.fits(key, def.atmosphere[key]):
@@ -441,6 +441,77 @@ func _check_turned(what: String, dials: Dictionary, rules: Dictionary) -> void:
 			Mods.report("%s: %s: unknown dial \"%s\"%s" % [mod.id, what, id, ModCheck.hint(id, Dials.limits().keys())])
 	for id: String in rules:
 		_check_rule(what, Dials.rules(), id, rules[id])
+
+
+## Something a player can earn and what it opens (AchievementDef): "id", "fact", "goal", "rewards". The progress is in
+## the player's profile. Belongs in a both-side mod: the server must know what is closed.
+func achievement(d: Dictionary) -> AchievementDef:
+	var def := AchievementDef.new(d, mod.id)
+	_check_fields("achievement", def, d)
+	if def.fact == "" and not def.check.is_valid():
+		Mods.report("%s: achievement %s: neither a fact nor a check" % [mod.id, def.id])
+	for reward: Variant in def.rewards:
+		if not (reward is Array and reward.size() == 2 and reward[0] in Unlocks.KINDS and reward[1] is String):
+			Mods.report("%s: achievement %s: a reward is [kind, id] with kind one of %s, not %s" % [mod.id, def.id,
+				", ".join(Unlocks.KINDS), reward])
+			def.rewards = []
+			break
+	Content.register_achievement(def)
+	return def
+
+
+## Another starting set for a character (KitDef): "id", "character", "items". Open from the start unless an achievement
+## names it. Belongs in a both-side mod.
+func kit(d: Dictionary) -> KitDef:
+	var def := KitDef.new(d, mod.id)
+	_check_fields("kit", def, d)
+	Content.register_kit(def)
+	return def
+
+
+## Other colours for a character's model (SkinDef): "id", "character" ("" every one), "colors" (surface name ->
+## Color), "neon". Open from the start unless an achievement names it. Belongs in a both-side mod.
+func skin(d: Dictionary) -> SkinDef:
+	var def := SkinDef.new(d, mod.id)
+	_check_fields("skin", def, d)
+	Content.register_skin(def)
+	return def
+
+
+## Server: adds to a fact of the player of this peer in the run under way (RunFacts), for achievements to count. Name
+## facts of your own "<mod id>:<name>".
+func count(peer: int, fact: String, amount: int = 1) -> void:
+	if ModMessages.world and ModMessages.world.stats:
+		ModMessages.world.stats.facts.add(peer, fact, amount)
+
+
+## A record of the journal (RecordDef): "id", "order", "found_by" (a deed, RunJournal); RECORD_<ID>_TITLE and _TEXT.
+## Creatures and cards of a mod are in the journal by themselves.
+func record(d: Dictionary) -> RecordDef:
+	var def := RecordDef.new(d, mod.id)
+	_check_fields("record", def, d)
+	if def.found_by == "":
+		Mods.report("%s: record %s: no found_by" % [mod.id, def.id])
+	Content.register_record(def)
+	return def
+
+
+## A place of the journal (PlaceDef): "id", "order", "found_by"; PLACE_<ID>_NAME and _DESC. Planets are there by
+## themselves.
+func place(d: Dictionary) -> PlaceDef:
+	var def := PlaceDef.new(d, mod.id)
+	_check_fields("place", def, d)
+	if def.found_by == "":
+		Mods.report("%s: place %s: no found_by" % [mod.id, def.id])
+	Content.register_place(def)
+	return def
+
+
+## Server: a deed of the player of this peer, for records and places to be found by (RunJournal). Name your own
+## "<mod id>:<name>".
+func deed(peer: int, what: String) -> void:
+	if ModMessages.world and ModMessages.world.stats:
+		ModMessages.world.stats.journal.add(peer, what)
 
 
 ## The short opening before the first run (IntroDef): "lines", "build", "length". Replaces the one there is. A client's

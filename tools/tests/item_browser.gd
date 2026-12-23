@@ -87,7 +87,7 @@ func _check_browser() -> void:
 	Hooks.on("items.page", note)
 	var page := menu.open_items()
 	await _frames(2)
-	_check("a card for each pack", page._pack_cards.keys(), ["base", "innate", "harvest", "brink"])
+	_check("a card for each pack", page._pack_cards.keys(), ["base", "innate", "harvest", "brink", "vows"])
 	_check("the first pack is open", [page._pack, page._item_cards.size()], ["base", 23])
 	_check("... on an item that is known", page._item, "armor_plate")
 	_check("mods hear of it", seen, [["armor_plate", true]])
@@ -126,7 +126,7 @@ func _check_mod_pack() -> void:
 	var page := ItemBrowser.new()
 	add_child(page)
 	_check("a mod's pack is there, an empty one is not", page._pack_cards.keys(),
-		["base", "innate", "harvest", "brink", "test_pack"])
+		["base", "innate", "harvest", "brink", "vows", "test_pack"])
 	page.show_pack("test_pack")
 	await _frames(3)
 	_check("... and fits", _layout_faults(page), [])
