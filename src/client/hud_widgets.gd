@@ -184,11 +184,19 @@ class ItemIcon:
 		draw_texture_rect(tex, Rect2(1, 0, side - 2, side - 2), false)
 
 
-## A scrap of ink with an icon in its middle, or the letters `mono` when there is none.
+## A picture's share of the scrap of ink it is drawn on; a sign is smaller (paint_icon's icon_size).
+const PICTURE := 0.88
+
+
+## A scrap of ink with an icon in its middle, or the letters `mono` when there is none. A picture is drawn larger
+## and in its own colours, only as see-through as `color`; let `on` filter with mipmaps, it is scaled down a lot.
 static func paint_icon(on: Control, r: Rect2, tex: Texture2D, mono: String, color: Color, icon_size: float,
 		seed: int = 0) -> void:
 	Ink.paint_slab(on.get_canvas_item(), r, UiStyle.ink, Vector2(4, 4), 2.5, seed)
 	if tex:
+		if HudStyle.is_picture(tex):
+			icon_size = minf(r.size.x, r.size.y) * PICTURE
+			color = Color(1.0, 1.0, 1.0, color.a)
 		on.draw_texture_rect(tex, Rect2(r.get_center() - Vector2.ONE * icon_size * 0.5, Vector2.ONE * icon_size), false, color)
 	else:
 		centered(on, r, mono, int(icon_size * 0.75), color)
@@ -232,6 +240,7 @@ class AbilitySlot:
 		_box = Control.new()
 		_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		_box.custom_minimum_size = Vector2(SIZE, SIZE)
+		_box.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 		_box.draw.connect(_draw_box)
 		add_child(_box)
 		_key = HudStyle.caption(19)
@@ -309,6 +318,7 @@ class PassiveIcon:
 	func _init(def: ItemDef, level: int) -> void:
 		mouse_filter = Control.MOUSE_FILTER_IGNORE
 		custom_minimum_size = Vector2(SIDE, SIDE)
+		texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 		_tex = HudStyle.icon(def.mod_id, def.id)
 		_mono = HudStyle.monogram(Describe.label(def.name_key, def.id))
 		_level = str(level) if level > 1 else ""

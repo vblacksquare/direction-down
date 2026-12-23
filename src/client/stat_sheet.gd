@@ -404,6 +404,7 @@ class AbilityIcon:
 
 	func _init(mod_id: String, id: String, name_key: String, level: int, key: String) -> void:
 		custom_minimum_size = Vector2(ABILITY_SIDE, ABILITY_SIDE)
+		texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 		mouse_filter = Control.MOUSE_FILTER_IGNORE
 		_tex = HudStyle.icon(mod_id, id)
 		_mono = HudStyle.monogram(Describe.label(name_key, id))
