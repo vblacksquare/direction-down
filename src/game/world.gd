@@ -1451,6 +1451,7 @@ func _s_spawn_player(peer_id: int, pname: String, p_items: Dictionary, pos: Vect
 	if local:
 		local_player = p
 		if _entrance:
+			p.camera_rig.come_from(_entrance.camera)
 			_entrance.queue_free()  # his own camera is the current one now
 			_entrance = null
 		if hud:

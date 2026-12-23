@@ -9,9 +9,23 @@ extends Node3D
 const RADIUS := 0.2
 ## The least height of the eye over the ground, metres.
 const CLEARANCE := 0.35
+## Seconds the view takes to settle here from where another camera left it (come_from).
+const COMING := 1.6
+## The longest step of it, seconds: a slow frame must not swallow the way.
+const COMING_STEP := 0.05
 
 var length := 0.0
 var camera: Camera3D
+## The camera whose view this one takes over, until the first update has seen how far off it is.
+var _left_by := Transform3D.IDENTITY
+var _left_fov := 0.0
+## What is left of the way from there: 1 at its beginning, 0 when there is none.
+var _coming := 0.0
+var _measured := false
+## How far off that view was: turned (radians), away from the shoulder as the camera itself sees it (metres), wider.
+var _off_turn := Vector3.ZERO
+var _off_place := Vector3.ZERO
+var _off_fov := 0.0
 var _query := PhysicsShapeQueryParameters3D.new()
 
 
@@ -27,10 +41,26 @@ func _init(p_camera: Camera3D, p_length: float, exclude: Array[RID]) -> void:
 	_query.exclude = exclude
 
 
+## The view begins where `other` has it now and glides to its place behind the shoulder, following the aim all the way.
+func come_from(other: Camera3D) -> void:
+	_left_by = other.global_transform
+	_left_fov = other.fov
+	_coming = 1.0
+	_measured = false
+
+
+## Whether the view is still on its way.
+func coming() -> bool:
+	return _coming > 0.0
+
+
 ## Puts the camera where it belongs. Call once the arm stands and is turned for this frame, and the camera has
-## its shake offsets. `layout` may be null (no ground to keep above).
-func update(layout: LevelGenerator.Layout) -> void:
+## its shake offsets, its own turn and its field of view. `layout` may be null (no ground to keep above); `delta`:
+## real seconds since the last time.
+func update(layout: LevelGenerator.Layout, delta: float = 0.0) -> void:
 	camera.position = Vector3(0.0, 0.0, _free_length())
+	if _coming > 0.0:
+		_come(delta)
 	if layout == null:
 		return
 	# The eye is off the camera by the shake.
@@ -38,6 +68,25 @@ func update(layout: LevelGenerator.Layout) -> void:
 	var low := layout.terrain_at(eye.x, eye.z) + CLEARANCE - eye.y
 	if low > 0.0:
 		camera.global_position.y += low
+
+
+## Lays what is left of the way over where the camera belongs. Turn and place shrink together, the place as seen from
+## the camera: so it swings round the hero and never through him.
+func _come(delta: float) -> void:
+	var turn := camera.global_basis.get_euler()
+	var place := camera.global_basis.inverse() * (camera.global_position - global_position)
+	if not _measured:
+		_measured = true
+		var from := _left_by.basis.get_euler()
+		_off_turn = Vector3(from.x - turn.x, angle_difference(turn.y, from.y), angle_difference(turn.z, from.z))
+		_off_place = _left_by.basis.inverse() * (_left_by.origin - global_position) - place
+		_off_fov = _left_fov - camera.fov
+	else:
+		_coming = maxf(_coming - minf(delta, COMING_STEP) / COMING, 0.0)
+	var left := smoothstep(0.0, 1.0, _coming)
+	var seen := Basis.from_euler(turn + _off_turn * left)
+	camera.global_transform = Transform3D(seen, global_position + seen * (place + _off_place * left))
+	camera.fov = clampf(camera.fov + _off_fov * left, 1.0, 179.0)
 
 
 ## How far back the camera can go before it meets the ground or a wall.

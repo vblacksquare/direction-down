@@ -30,6 +30,8 @@ enum Phase { LOADING, CALM, DONE }
 var phase := Phase.LOADING
 var _world: World
 var _warmup: EffectWarmup
+## What the world is seen with; the hero's own camera takes over from it (CameraArm.come_from).
+var camera: Camera3D
 var _pivot: Node3D
 var _time := 0.0  # in this phase
 var _steady := 0
@@ -42,7 +44,7 @@ func setup(world: World, warmup: EffectWarmup) -> void:
 	_warmup = warmup
 	_pivot = Node3D.new()
 	add_child(_pivot)
-	var camera := Camera3D.new()
+	camera = Camera3D.new()
 	camera.fov = FOV
 	camera.far = Level.CAMERA_FAR
 	camera.position = EYE

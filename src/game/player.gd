@@ -910,7 +910,7 @@ func _process(delta: float) -> void:
 				camera_rig.global_transform = own
 			_update_camera(delta)
 			# While paused too: the camera can be turned then.
-			camera_rig.update(world.level.layout if world.level else null)
+			camera_rig.update(world.level.layout if world.level else null, real_delta)
 			underwater.update(world.level, camera)
 	else:
 		_interpolate_remote()
@@ -964,6 +964,7 @@ func _update_camera(delta: float) -> void:
 		fov = ctx.fov
 	camera.fov = clampf(fov, 1.0, 179.0)
 	camera_rig.length = lerpf(camera_rig.length, back, 1.0 - exp(-CAMERA_FOLLOW * delta))
+	camera.rotation_degrees = _kick
 	if delta <= 0.0:
 		return  # paused: a shake stands still too
 	_rush = lerpf(_rush, 1.0 if _dashing() else 0.0, 1.0 - exp(-delta * (30.0 if _dashing() else 7.0)))
