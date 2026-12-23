@@ -2428,7 +2428,7 @@ world.entities.spawn("my_totem", at, {"owner": caster})
 | `radius`, `height` | The upright cylinder on its position that shots, blows and enemies meet, metres |
 | `health` | 0 (default): it cannot be hurt, nothing targets it, no bar |
 | `side` | As [sides](#sides-and-allies): `"players"` (default), `""` hostile, or a faction |
-| `solid` | Players, shots and enemies run into it. A solid one of the players stops their shots too |
+| `solid` | Players and enemies run into it; shots that strike at once, thrown weapons and the camera stop at it, the players' own too. Projectiles pass through, unless it can be hurt and is not of their side |
 | `speed` | Metres a second of `move` without a time |
 | `lifetime` | Seconds until it is removed; 0: none |
 | `keep` | It goes on to the next level, near its owner; anything else is gone with the level |
@@ -2473,8 +2473,8 @@ id when a player owns it, 0 for nobody.
   nobody's or of a faction pays nobody.
 - Effects that deal damage burn on it; slows, stuns and buffs do not take. It has no barriers, is not pushed, and has
   no size or pace to change (`world.set_body` answers false).
-- Not by itself: aim assist, `world.aim_ray`, `world.melee_targets` and `world.chain_targets` see enemies only, and
-  lag compensation does not rewind entities.
+- Not by itself: aim assist, `world.aim_ray`, `world.melee_targets` and `world.chain_targets` see enemies only, lag
+  compensation does not rewind entities, and enemies find no way round walls to one: they walk straight at it.
 
 **The network** carries events, never a path: it appeared, it goes from here to there in so many seconds, its state,
 its health (in hundredths, a few times a second), it is gone. At most `entity_max` (a [rule](#rules), 128) at once.
