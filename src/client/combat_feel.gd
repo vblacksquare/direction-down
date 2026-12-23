@@ -88,6 +88,8 @@ func hurt(e: Array) -> void:
 	_felt(about)
 	if code & Impact.INTERRUPTED:
 		view.interrupt(slot)
+	if force == Impact.HEAVY:
+		view.stagger(slot)
 	if about.flinch > 0.0 and dir != Vector3.ZERO and _now() - float(_shown.get(slot, -1.0)) > SHOWN:
 		view.flinch(slot, dir, about.flinch)
 	_hold(about, from)

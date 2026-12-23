@@ -98,6 +98,8 @@ func _treant() -> void:
 		# tools/blender/treant.py; it stands as tall as modelled.
 		"model": "models/treant.glb",
 		"death_sound": "boss_death",
+		# It stoops, then can barely stand (the "@2" and "@3" clips).
+		"bearings": [0.66, 0.33],
 		"boss": {
 			"phases": [{"below": 1.0, "items": {"treant_limbs": 1, "treant_vines": 1}}],
 			"health_per_player": 0.8,
