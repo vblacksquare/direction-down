@@ -431,6 +431,7 @@ func rarity_mark(rarity: String) -> String:
 
 func clear() -> void:
 	ModSettings.clear()
+	ContentPatches.clear()
 	replaced.clear()
 	damage_types.clear()
 	currencies.clear()

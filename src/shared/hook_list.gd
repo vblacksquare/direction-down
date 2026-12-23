@@ -7,6 +7,7 @@ static func declare_all() -> void:
 	# On each client, for the visuals, sounds and interface of client and both mods.
 	Hooks.declare("menu.ready", "`menu, box` (the main menu's column of buttons: add your own, move or remove the game's, which are its children by name)", "client")
 	Hooks.declare("menu.stage", "`menu, stage` (MenuStage), mutable `scene` (a Node3D of the mod's to stand behind the menu instead of the game's sky and pedestal), `hero` (false: without the hero) and `camera` (Transform3D or null): the main menu's background is built, anew each time the menu comes back (since API 1.18)", "client")
+	Hooks.declare("content.ready", "`side` (\"server\" or \"client\"), `reload` (a mod was run again from its folder): every mod has registered, patches and removals are applied (`api.patch`, `api.remove`): read `Content` here, or build what depends on all of it", "both")
 	Hooks.declare("hud.ready", "`world, hud` (a CanvasLayer: add your own Controls)", "client")
 	Hooks.declare("lobby.ready", "`screen, box` (the column of the lobby's card of server mods: add your own)", "client")
 	# The interface (docs/modding.md, "Changing the interface").
@@ -154,6 +155,7 @@ static func declare_all() -> void:
 	Hooks.declare("run.tick", "`world, delta, time` (seconds of the run): 60 times a second while the run goes on, not while it is paused, over or in the lobby")
 	Hooks.declare("run.ending", "`world, won, cancel`: the run is about to end; cancel and it goes on")
 	Hooks.declare("level.choose", "`world, reason, stage, seed, planet, data, mode`: which level comes, for a run (`reason` \"run\": by default the first one again) or after `world.change_level` (\"next\"); `stage`, `seed`, `planet` and `data` are mutable, the clients get them too")
+	Hooks.declare("run.migrate", "`world, mod, from, to, data, save`: a saved run made with an older version of `mod` is gone on with (its mod.json says `save_from`), before \"run.load\". `data` is what the mod kept in \"run.save\" under its id (mutable, plain values); `save` the whole save (mutable), to rename what its players hold")
 	Hooks.declare("level.changed", "`world, stage, seed, planet, data`: everybody has built the next level of the run and it goes on: the place for its enemies, timers, and reviving the dead")
 	Hooks.declare("planet.cleared", "`world, planet` (id, \"\" the first one), `stage` (0 the first): the players have got the better of a planet, once per level", "server")
 	Hooks.declare("run.ended", "`world, won, time` (seconds)")

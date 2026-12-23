@@ -80,10 +80,25 @@ such items into 256x256 icons.
   A mod that names none is started, with a warning.
   What the promise covers in the game's own classes (`world.*`, `Player`, `Combat`...) is listed in
   [stable-api.md](stable-api.md); the rest may change in any update.
-- `requires` (optional): mods yours cannot run without, each with the least version that will do:
+- `requires` (optional): mods yours cannot run without, each with the versions that will do:
   `"requires": {"other_mod": "1.2.0"}`. They start before yours whatever the order in the menu; if one is missing,
-  too old, switched off or refused itself, yours is not started. A `both` mod can only require `both` mods.
+  of another version, switched off or refused itself, yours is not started. A `both` mod can only require `both` mods.
+- `optional` (since API 1.18): mods yours works with if they are there, `{"other_mod": ">=2"}` or `["other_mod"]`.
+  They load before yours; one in a version you do not name refuses yours. Ask `api.has_mod` before you use them.
+- `conflicts` (since API 1.18): mods yours cannot run beside, `{"other_mod": "<1.5"}` or `["other_mod"]`. One of the
+  two is not started: a mod of one side gives way to a `both` mod, otherwise the one lower in the order does.
 - `load_after` (optional): `["other_mod"]`, mods that have to come before yours if they are there.
+- `save_from` (since API 1.18): the oldest version of your mod whose saved runs still load, see
+  [Keeping it with a saved run](#keeping-it-with-a-saved-run).
+
+**Versions** (since API 1.18): in `requires`, `optional` and `conflicts`, `"1.2"` means 1.2 or newer and `""` or `"*"`
+any version; `">=1.2 <2.0"` lists comparisons that must all hold (`>`, `>=`, `<`, `<=`, `=`). Why a mod is not started
+is said in the log, the menu and by the checker.
+
+```gdscript
+if api.has_mod("other_mod", ">=2.0"):  # runs on this side, in such a version
+	api.patch("item", "other_thing", func(def: ItemDef) -> void: def.stats["armor"] = 5.0)
+```
 
 The joining player gets only the mods in the server's modpack, so list there what your mod requires, too.
 
@@ -164,8 +179,9 @@ pack's file table without mounting it, so no manifest is needed.
 while the mod is off). `repo` is where its releases are, for a pack copied by hand; a downloaded one is remembered
 anyway.
 
-The menu shows for each mod its details: description, picture, version, what it requires and what of that is missing,
-the game's files it replaces and, for a running one, the definitions it took over from other mods. It also:
+The menu shows for each mod its details: description, picture, version, what it requires (also what it works with and
+what it conflicts with) and what of that is missing, the game's files it replaces and, for a running one, the
+definitions of other mods it replaced, changed or removed. It also:
 
 - installs by `owner/repository` (the latest release) or `owner/repository@tag`: every `<id>.pck` the release holds;
 - checks the mods installed from GitHub for a newer latest release and updates them (a running mod takes the new pack
@@ -261,14 +277,55 @@ never checked. Private repositories are not supported.
 | `api.ping_kind({...})` | A kind of mark players put on the world, see [Pings](#pings) |
 | `api.phrase({...})` | A quick phrase of the chat, see [Chat](#chat) |
 | `api.command({...})` | A command of the console, see [Console commands](#console-commands) |
+| `api.patch(kind, target, func)`, `api.remove(kind, target)` | Changes or takes away what others registered, see [Changing and removing content](#changing-and-removing-content) (since API 1.18) |
+| `api.has_mod(id, versions)` | Whether another mod runs, see [Files](#files) (since API 1.18) |
+| `api.after(seconds, func, repeat)` | A timer by the run's clock, see [State and timers of a mod](#state-and-timers-of-a-mod) (since API 1.18) |
+| `api.server_data()`, `api.set_server_data(data)` | What the server keeps between runs, see [Kept on the server](#kept-on-the-server) (since API 1.18) |
+| `api.synced(name, defaults)` | A dictionary the server writes and clients read, see [Synced state](#synced-state) (since API 1.18) |
 | `api.on(event, callable, priority)` | Hook handler; lower priority runs first |
 | `api.off(event, callable)` | Removes a handler |
 | `api.declare(event, description)` | A hook of your own for other mods to subscribe to; emit it with `Hooks.emit(event, ctx)` |
 
-Registering an existing id replaces it: that is how a mod changes base content, and the log says so
-(`[content] item leg_servos from core replaced by my_mod`). To change a single value, edit the definition,
-e.g. `Content.items["leg_servos"].stats["move_speed_pct"] = 10.0` (core is loaded before any mod); to change
-behaviour, prefer a hook, so that several mods can change the same thing.
+Registering an existing id replaces it: that is how a mod replaces base content, and the log says so
+(`[content] item leg_servos from core replaced by my_mod`). To change a value of what is there, patch it
+(below), so that several mods can change the same thing; to change behaviour, prefer a hook.
+
+### Changing and removing content
+
+Since API 1.18. Ask in `_mod_init`; nothing happens at once. When every mod has registered, the changes are applied
+mod by mod in the order of the menu, on server and clients, and then checked. So a patch also sees what mods below
+yours registered, a reload (`reload` in the console) applies every change exactly once, and the log and the mod's
+details say what was changed by whom.
+
+```gdscript
+func _mod_init() -> void:
+	api.patch("item", "leg_servos", func(def: ItemDef) -> void: def.stats["move_speed_pct"] += 4.0)
+	api.patch("enemy", "*", func(def: EnemyDef) -> void: def.health *= 1.2)
+	api.patch("item", func(def: ItemDef) -> bool: return def.rarity == "white",
+		func(def: ItemDef) -> void: def.values["mine"] = true)
+	api.remove("map object", "crate")
+	api.on("content.ready", func(ctx: Dictionary) -> void:
+		print(Content.items.size()))  # everything is in place here
+```
+
+`target` is an id, `"*"` or a filter `func(def) -> bool`. A patch gets the definition itself; change its fields,
+not `id` or `mod_id`. Two patches of one value both count when they add or multiply; when they set it, the mod lower
+in the order wins. Reading `Content` in `_mod_init` shows it before the patches: read it in `content.ready` (also run
+again after a reload, with `ctx.reload`).
+
+Kinds: `stat, rarity, pack, item, enemy, effect, ability, character, projectile, sound, enemy attack, attack shape,
+alarm, camp, elite, music, ambience, ambient life, planet, weather, ground mark, mode, difficulty, modifier,
+achievement, kit, skin, record, place, command, hint, action, damage type, currency, threat stage, ping kind, phrase,
+level piece, effect look, animation, map object`.
+
+`api.remove` takes away: `pack` (its cards are no longer given), `item, enemy, elite, map object, planet, camp, alarm,
+character` (one always stays), `kit, skin, achievement, record, place, mode` (not `story` or `trial`), `difficulty,
+modifier, sound, music, ambience, ambient life, weather, ground mark, effect look, animation, hint, phrase, command,
+threat stage`. Only a `both` mod may remove what matters to play; a `client` mod may remove looks and sounds. The rest
+of the content goes along: camps lose removed guards (and go, if none is left), characters and elites lose removed
+items, a removed planet is skipped on the journey and its boss does not move elsewhere. Saved runs go on without what
+was removed. What your own code, or another mod's, names by id may be gone: ask `Content.items.has(id)`.
+`world.give_item` of a removed item does nothing.
 
 Once every mod is loaded, the game checks what they registered and warns in the log, starting with the
 mod's id (`[mods] my_mod: item my_item: unknown field "rarty" (did you mean "rarity"?)`): fields a
@@ -1143,6 +1200,7 @@ func _pull(ctx: Dictionary) -> void:
 <!-- move-hooks:begin -->
 | Event | Context |
 | --- | --- |
+| `content.ready` | `side` ("server" or "client"), `reload` (a mod was run again from its folder): every mod has registered, patches and removals are applied (`api.patch`, `api.remove`): read `Content` here, or build what depends on all of it |
 | `level.tide` | `level, tide, seed, stage, planet, data`: the tide of a level of a planet that has one (`tide`, mutable: TideClock.DEFAULTS keys; empty it for none); go only by what is in here, or the players will have different seas |
 | `tide.changed` | `level, phase, height, time, n`: the sea of the level turned: `low`, `warning`, `rising`, `high` or `falling` |
 | `move.before` | `body` (the Player), `frame, stats, motor, delta, cancel`: a player is about to make one step of movement; change `motor` or `body.velocity`, or set `cancel` and move the body yourself |
@@ -2906,6 +2964,7 @@ during a run unless a handler lowers it.
 | `run.tick` | `world, delta, time` (seconds of the run): 60 times a second while the run goes on, not while it is paused, over or in the lobby |
 | `run.ending` | `world, won, cancel`: the run is about to end; cancel and it goes on |
 | `level.choose` | `world, reason, stage, seed, planet, data, mode`: which level comes, for a run (`reason` "run": by default the first one again) or after `world.change_level` ("next"); `stage`, `seed`, `planet` and `data` are mutable, the clients get them too |
+| `run.migrate` | `world, mod, from, to, data, save`: a saved run made with an older version of `mod` is gone on with (its mod.json says `save_from`), before "run.load". `data` is what the mod kept in "run.save" under its id (mutable, plain values); `save` the whole save (mutable), to rename what its players hold |
 | `level.changed` | `world, stage, seed, planet, data`: everybody has built the next level of the run and it goes on: the place for its enemies, timers, and reviving the dead |
 | `planet.cleared` | `world, planet` (id, "" the first one), `stage` (0 the first): the players have got the better of a planet, once per level |
 | `run.ended` | `world, won, time` (seconds) |
@@ -3160,7 +3219,21 @@ func _rain(world: World) -> void:
 	world.after(30.0, _rain.bind(world))  # every 30 s of match time
 ```
 
-`run.tick` runs 60 times a second: keep it cheap, and prefer `world.after` for anything rarer.
+`run.tick` runs 60 times a second: keep it cheap, and prefer a timer for anything rarer.
+
+**Timers** (since API 1.18) work on server and clients, and you do not start them again for each run:
+
+```gdscript
+func _mod_init() -> void:
+	api.on("run.started", func(ctx: Dictionary) -> void:
+		api.after(30.0, func() -> void: ctx.world.push_event(["my_mod_rain"]), true))  # every 30 s
+```
+
+`api.after(seconds, func, repeat := false)` calls `func()` by the run's clock, which stands still in a pause and while
+a level loads. It returns a `ModTimer`: `cancel()`, `is_active()`. A timer goes with the run's end, with leaving the
+match, when your mod is reloaded and with the object the function belongs to; a level change keeps it. One made outside
+a match (in `_mod_init`) counts from the next one, once. A repeating one is called at most once a tick. `world.after`
+works as before, on the server.
 
 ### Keeping it with a saved run
 
@@ -3184,8 +3257,75 @@ too, and the file may have been edited by hand, so check what you read. Keep pla
 
 Going on, `run.started` comes first, with `resumed` true: reset and start your timers as ever, but give out nothing
 a run is given once, the players have it already. `run.load` follows. A rule or dial your mod turned during the run
-(`world.set_rule`, `world.set_dial`) is turned again there. The save names the mods of the server with their versions,
-and is refused with others: raise your mod's `version` when what you keep changes its shape.
+(`world.set_rule`, `world.set_dial`) is turned again there.
+
+The save names the mods of the server with their versions, and is refused with other mods, and with another version of
+one unless that mod says how far back it reaches (since API 1.18): `"save_from": "1.2"` in `mod.json` takes saves of
+versions 1.2 up to its own. Raise your `version` when what you keep changes its shape, and bring old saves up to date in
+`run.migrate`, which runs before anything of the save is used:
+
+```gdscript
+func _mod_init() -> void:
+	api.on("run.migrate", func(ctx: Dictionary) -> void:
+		if ctx.mod != api.id:
+			return  # it is asked once for each mod that changed
+		if ctx.from.begins_with("1.") and ctx.data.has("kills"):
+			ctx.data["score"] = ctx.data.kills  # ctx.data: what 1.x kept in "run.save"
+			ctx.data.erase("kills")
+		for player: Dictionary in ctx.save.players.values():
+			if player.items.has("old_id"):  # renamed an item
+				player.items["new_id"] = player.items.old_id
+				player.items.erase("old_id"))
+```
+
+`ctx`: `world, mod, from, to` (versions), `data` (plain values, what `run.load` will get) and `save`, the whole saved
+run. What a newer version no longer has is left out of the players' belongings, as is removed content.
+
+## Kept on the server
+
+Since API 1.18: a dictionary of each mod that stays between runs and restarts of the server, for a leaderboard, progress
+across runs or a hub.
+
+```gdscript
+func _mod_init() -> void:
+	api.on("run.ended", func(ctx: Dictionary) -> void:
+		var data := api.server_data()
+		data["runs"] = int(data.get("runs", 0)) + 1
+		api.set_server_data(data))
+```
+
+It is one JSON file a mod, `user://server_data/<mod id>.json` (`--server-data=folder` for another place; a dedicated and
+a local server of one computer share the default). Server only. Plain values with text keys, at most 1 MiB, numbers come
+back as floats; `set_server_data` returns false and keeps the old file if it may not be written. It is written beside and
+renamed over, and a file that cannot be read is renamed to `….broken-<time>`, reported and left to you. Keep what you use
+often in a variable: each call of `server_data` reads the file.
+
+## Synced state
+
+Since API 1.18: a dictionary the server writes and every client reads, shared or one per player, instead of sending it
+again by hand when somebody joins. Declare it in `_mod_init` of a `both` mod:
+
+```gdscript
+var _score: SyncedState
+
+func _mod_init() -> void:
+	_score = api.synced("score", {"goal": 100, "team": 0})
+	_score.changed.connect(func(key: String, value: Variant, player: int) -> void:
+		print(key, " is now ", value))  # server and clients
+	api.on("enemy.killed", func(ctx: Dictionary) -> void:
+		if ctx.attacker.kind == "player":
+			var peer: int = ctx.attacker.id
+			_score.set_value("kills", _score.value("kills", 0, peer) + 1, peer)
+			_score.set_value("team", _score.value("team") + 1))
+```
+
+`value(key, fallback, player := 0)`, `values(player := 0)`, `players()` read; the server writes with `set_value(key,
+value, player := 0)`, `erase(key, player)` and `clear(player)`. `player` is a peer id, 0 the shared table. What changed
+goes out once a tick; who joins, and everybody after a level change, gets all of it; `changed` says `null` for a key
+that is gone. A player's table goes when the player leaves (keep by name what has to last). The state lives as long as
+the server's process, not one run: reset it in `run.started`. A client forgets it on leaving the match and has only the
+defaults until it is told. A value may take 8 KiB, a state 64 KiB and 1024 keys, a mod 32 states; `set_value` returns
+false beyond that. Values are copies: change one and set it again.
 
 ## Messages between server and clients
 

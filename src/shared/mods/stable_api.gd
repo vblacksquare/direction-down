@@ -8,6 +8,16 @@ class_name StableApi
 
 ## Class -> [script, how a mod gets at it, {member: what it is}].
 const LIST := {
+	"SyncedState": ["res://src/shared/mods/synced_state.gd", "`api.synced(name)`, on server and clients", {
+		"changed": "A value changed (`null`: the key is gone), on the server and as it arrives on a client",
+		"value": "A copy of a value, `fallback` if there is none; `player` 0: the shared ones",
+		"values": "A copy of a whole table", "players": "Peer ids with a table of their own",
+		"set_value": "Server: sets a value; false if it may not be or is too much",
+		"erase": "Server: takes a key away", "clear": "Server: takes a whole table away",
+	}],
+	"ModTimer": ["res://src/shared/mods/mod_timer.gd", "What `api.after` returns", {
+		"cancel": "Stops it", "is_active": "Whether it will still be called",
+	}],
 	"World": ["res://src/game/world.gd", "`ctx.world` of nearly every hook", {
 		"is_server": "Whether this is the server's world",
 		"rng": "The server's random numbers",
@@ -277,6 +287,9 @@ const LIST := {
 ## The declaration of `member` in `source`, on one line: "func after(seconds: float, fn: Callable) -> void"; "" if there
 ## is none. A variable is given without its value.
 static func declaration(source: String, member: String) -> String:
+	var told := RegEx.create_from_string("(?m)^(signal %s\\([^)]*\\))" % member).search(source)
+	if told:
+		return told.get_string(1)
 	var re := RegEx.create_from_string("(?m)^((?:static )?func %s\\([^#]*?)\\s*:[ \\t]*(?:#.*)?$" % member)
 	var m := re.search(source)
 	if m:

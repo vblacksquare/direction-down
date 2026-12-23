@@ -104,6 +104,9 @@ func _load(folder: String, info: ModInfo) -> void:
 		if replaced[3] == info.id:
 			_notes.append("%s \"%s\" replaces the one of %s: rename it if that is not meant" % [replaced[0], replaced[1],
 				replaced[2]])
+	for change: Dictionary in ModLibrary.changed_definitions(info.id):
+		_notes.append("%s \"%s\" of %s: %s" % [change.kind, change.id, change.from,
+			"removed" if change.fields == "" else "changed (%s)" % change.fields])
 	var errors: Dictionary = ModErrors.instance.by_mod.get(info.id, {"places": {}})
 	for place: String in errors.places:
 		_problems.append("error while starting at %s: %s" % [place.trim_prefix(folder + "/")

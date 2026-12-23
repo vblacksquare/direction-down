@@ -20,6 +20,8 @@ const LANGUAGE_NAME := "LANGUAGE_NAME"
 var discovered: Array[ModInfo] = []
 ## Activated mods, in load order.
 var loaded: Array[ModInfo] = []
+## Those that are to be activated, known before the first of them runs (has).
+var running: Array[ModInfo] = []
 ## .pck file table of each external mod, by id.
 var packs: Dictionary = {}
 ## Problems found in the loaded mods, one line each, starting with the mod's id (see ModCheck).
@@ -45,6 +47,10 @@ func load_all(p_side: String) -> void:
 	packs.clear()
 	problems.clear()
 	subscriptions.clear()
+	ContentPatches.undo()
+	ContentPatches.clear()
+	ModTimers.clear()
+	ModSynced.clear()
 	UiStyle.reset()
 	for t: Translation in _texts.values():
 		TranslationServer.remove_translation(t)
@@ -61,11 +67,13 @@ func load_all(p_side: String) -> void:
 			report("%s: not started: %s" % [info.id, ModRequirements.describe(info.refused)])
 		elif info.api == "":
 			report("%s: mod.json names no \"api\" version (this game has %s)" % [info.id, ModApi.VERSION])
+	running = found.running
 	for info: ModInfo in found.running:
 		_activate(info)
 	_fill_main_language()
 	ModSettings.start(Net.args, Modpack.config_path() if p_side == "server" else "")
 	ModDev.start()
+	apply_changes(false)
 	for info: ModInfo in loaded:
 		for key: Variant in info.unknown:
 			report("%s: mod.json: unknown field \"%s\"%s" % [info.id, key, ModCheck.hint(str(key), ModInfo.KEYS)])
@@ -73,6 +81,12 @@ func load_all(p_side: String) -> void:
 	print("[mods] side=%s loaded: %s" % [side, ", ".join(loaded.map(func(m: ModInfo) -> String: return m.signature()))])
 	if not problems.is_empty():
 		print("[mods] %d problem(s) in mods, see the warnings" % problems.size())
+
+
+## Every mod has registered: their patches and removals are applied, and "content.ready" says the content is whole.
+func apply_changes(reload: bool) -> void:
+	ContentPatches.apply(loaded.map(func(m: ModInfo) -> String: return m.id))
+	Hooks.emit("content.ready", {"side": side, "reload": reload})
 
 
 ## Checks everything the loaded mods registered (ModCheck); returns `problems`.
@@ -169,6 +183,13 @@ func file_conflicts() -> Dictionary:
 
 func is_loaded(id: String) -> bool:
 	return loaded.any(func(m: ModInfo) -> bool: return m.id == id)
+
+
+## Whether the mod `id` runs in this process, in a version of `wanted` (ModRequirements.satisfies). Also true of one
+## lower in the load order that has not been activated yet.
+func has(id: String, wanted: String = "") -> bool:
+	return (running + loaded).any(func(m: ModInfo) -> bool:
+		return m.id == id and ModRequirements.satisfies(m.version, wanted))
 
 
 ## Mods that must match between server and client.

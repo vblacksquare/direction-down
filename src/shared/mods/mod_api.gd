@@ -878,6 +878,44 @@ func declare(event: String, description: String) -> void:
 	Hooks.declare(event, description)
 
 
+## Calls func() after `seconds` of the run's clock, and then every `seconds` if `repeat`; on both sides. The clock stands
+## still in a pause. The timer goes with the run's end, with leaving the match, when the mod runs again and with the
+## object `fn` belongs to. One made outside a match counts from the next one. `cancel()` on what is returned stops it.
+func after(seconds: float, fn: Callable, repeat: bool = false) -> ModTimer:
+	if not fn.is_valid() or not ModLint.takes(fn, 0):
+		Mods.report("%s: api.after: takes func()" % mod.id)
+		var none := ModTimer.new()
+		none.cancelled = true
+		return none
+	return ModTimers.add(mod.id, seconds, fn, repeat)
+
+
+## What this mod keeps on the server from run to run (ModStore), a copy: {} before anything was kept, and on a client.
+## Numbers come back as floats. Since a file is read each time, keep what you use often in a variable.
+func server_data() -> Dictionary:
+	if Mods.side == "client":
+		Mods.report("%s: server_data: kept by the server, a client has none" % mod.id)
+		return {}
+	return ModStore.read(mod.id)
+
+
+## Server: keeps `data` in the place of what was there. Plain values and text keys, at most ModStore.MAX_BYTES; false,
+## and the file as it was, if it is not.
+func set_server_data(data: Dictionary) -> bool:
+	if Mods.side == "client":
+		Mods.report("%s: set_server_data: kept by the server, a client has none" % mod.id)
+		return false
+	return ModStore.write(mod.id, data)
+
+
+## A dictionary the server writes and every client reads (SyncedState); the same one for the same name. `defaults` fill
+## the keys it does not have yet. Declare it in _mod_init on both sides: it belongs in a both-side mod.
+func synced(name: String, defaults: Dictionary = {}) -> SyncedState:
+	if mod.side != "both":
+		Mods.report("%s: api.synced: server and clients share it, so the mod has to be of side \"both\"" % mod.id)
+	return ModSynced.of(mod.id, name, defaults)
+
+
 ## Server: handles what this mod's clients send as `name` with send_to_server. func(ctx: {"world", "player" (body
 ## reference of the sender), "data"}). Never trust `data`: check its type and whether the player may do this.
 func receive_on_server(name: String, handler: Callable) -> void:
@@ -887,6 +925,27 @@ func receive_on_server(name: String, handler: Callable) -> void:
 ## Client: handles what this mod's server sends as `name`. func(ctx: {"world", "data"}); world is null in the lobby.
 func receive_on_client(name: String, handler: Callable) -> void:
 	ModMessages.receive("client", mod.id, name, handler)
+
+
+## Whether the mod `id` runs on this side, in a version of `wanted` (">=1.2 <2.0", "1.2" for that or newer, "" for any):
+## for what a mod does only beside another one (mod.json "optional").
+func has_mod(id: String, wanted: String = "") -> bool:
+	if not ModRequirements.valid_range(wanted):
+		Mods.report("%s: api.has_mod(\"%s\"): \"%s\" is no version range" % [mod.id, id, wanted])
+		return false
+	return Mods.has(id, wanted)
+
+
+## Changes definitions that are already there, the game's or another mod's (ContentPatches): `target` is an id, "*" for
+## all of the kind, or func(def) -> bool that picks them; `fn` is func(def) and changes the definition in place. Applied
+## once every mod has registered, in load order, on the side the mod runs on. Call it from _mod_init.
+func patch(kind: String, target: Variant, fn: Callable) -> void:
+	ContentPatches.queue(mod, "patch", kind, target, fn)
+
+
+## Takes a definition away (ContentPatches.REMOVABLE), applied with the patches and in their order.
+func remove(kind: String, target: Variant) -> void:
+	ContentPatches.queue(mod, "remove", kind, target)
 
 
 ## Client: a reliable message to this mod on the server; `data` is any value without objects, at most
