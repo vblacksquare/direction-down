@@ -113,6 +113,21 @@ static func run(subscriptions: Array) -> Array[String]:
 				out.append(_unknown(def.mod_id, "enemy attack " + def.id, "enemy attack", def.throws, Content.enemy_attacks.keys()))
 			elif thrown.shape != "circle":
 				out.append("%s: enemy attack %s: throws %s, which is not a circle" % [def.mod_id, def.id, def.throws])
+	for def: EnemyAttackDef in Content.enemy_attacks.values():
+		if def.effect != "" and not Content.effects.has(def.effect):
+			out.append(_unknown(def.mod_id, "enemy attack " + def.id, "effect", def.effect, Content.effects.keys()))
+	for def: EnemyDef in Content.enemies.values():
+		var wet := str(def.water.get("effect", ""))
+		if wet != "" and not Content.effects.has(wet):
+			out.append(_unknown(def.mod_id, "enemy " + def.id, "effect", wet, Content.effects.keys()))
+	for def: PlanetDef in Content.planets.values():
+		for id: String in def.fauna:
+			if not Content.enemies.has(id):
+				out.append(_unknown(def.mod_id, "planet " + def.id, "enemy", id, Content.enemies.keys()))
+	for planet: String in Content.fauna:
+		for id: String in Content.fauna[planet]:
+			if not Content.enemies.has(id):
+				out.append("fauna of planet \"%s\": unknown enemy \"%s\"%s" % [planet, id, hint(id, Content.enemies.keys())])
 	for def: AbilityDef in Content.abilities.values():
 		var what := "ability " + def.id
 		if def.animation != "" and not Content.animations.has(def.animation):

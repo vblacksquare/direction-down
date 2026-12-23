@@ -655,6 +655,9 @@ func _hit(c: Dictionary, peer: int, damage: float = -1.0) -> void:
 	# What is dodged, or stopped by invulnerability, does not fling either.
 	if p and not hit.is_empty() and not hit.cancel and not hit.evaded and not hit.killed:
 		p.knock(hit.tags.get("knock", Vector3.ZERO))
+		if c.def.effect != "":
+			Effects.apply(world, attacker, {"kind": "player", "id": peer}, c.def.effect,
+				c.def.effect_time if c.def.effect_time > 0.0 else -1.0)
 
 
 ## [[enemy id, point], ...]: who will appear where, in a ring round the caster. Fixed at the telegraph.

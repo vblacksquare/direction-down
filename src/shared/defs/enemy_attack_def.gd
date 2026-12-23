@@ -57,6 +57,9 @@ var wave_damage := -1.0
 ## the ground when there are fewer than `count` enemies near.
 var summon: Dictionary = {}
 var per_player := 0.5
+## EffectDef id a player it hits is left with, and for how long (0: the effect's own duration). "" for none.
+var effect := ""
+var effect_time := 0.0
 ## How fast a player it hits is flung away, metres per second: along the ground and up. A negative `knock` drags them
 ## towards where it landed.
 var knock := 0.0
@@ -108,6 +111,8 @@ func _init(d: Dictionary = {}, p_mod_id: String = "") -> void:
 	wave_damage = float(d.get("wave_damage", wave_damage))
 	summon = d.get("summon", {})
 	per_player = float(d.get("per_player", per_player))
+	effect = str(d.get("effect", effect))
+	effect_time = float(d.get("effect_time", effect_time))
 	knock = float(d.get("knock", knock))
 	knock_up = float(d.get("knock_up", knock_up))
 	shove = bool(d.get("shove", shove))

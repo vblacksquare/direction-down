@@ -41,6 +41,9 @@ var generator := Callable()
 var shape := Callable()
 ## A sea that comes and goes and slows whoever stands in it: TideClock.DEFAULTS key -> value. {}: no tide.
 var tide: Dictionary = {}
+## Enemy id -> its weight here: of the enemies of the faction "fauna" only those named live on this planet (Fauna).
+## Empty: every enemy by its own `weight`.
+var fauna: Dictionary = {}
 ## WeatherDef id -> its chance here; what is not named never comes. Empty: every weather by its own `weight`.
 var weather: Dictionary = {}
 ## The chance, 0 to 1, that the weather turns into another one, once, while the level is played.
@@ -73,6 +76,7 @@ func _init(d: Dictionary = {}, p_mod_id: String = "") -> void:
 	shape = d.get("shape", Callable())
 	tide = d.get("tide", {})
 	weather = d.get("weather", {})
+	fauna = d.get("fauna", {})
 	weather_change = clampf(float(d.get("weather_change", weather_change)), 0.0, 1.0)
 	ambience = d.get("ambience", [])
 	ambient_life = d.get("ambient_life", [])

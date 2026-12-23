@@ -18,6 +18,9 @@ var PEERS: Array = range(1, arg("players", 2) + 1)
 func _ready() -> void:
 	TranslationServer.set_locale("ru")
 	Mods.load_all("server")
+	var planet := Net.arg("planet", "")
+	if planet != "":
+		Hooks.on("level.choose", func(ctx: Dictionary) -> void: ctx.planet = planet)
 	_world = World.new()
 	add_child(_world)
 	_world.setup_server(1)

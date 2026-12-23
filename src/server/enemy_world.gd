@@ -63,6 +63,8 @@ const HOLDING_UP := 0.6
 const PILE_MAX := 2.6
 const BODY_CELLS := 2
 const BODY_NEIGHBORS := 16
+## Feet under this much of the tide stand in water (EnemyDef.water), metres.
+const WET_DEPTH := 0.12
 ## Jumpers clear the top they leap for by this much, rest this long between leaps, and leap at no more
 ## than this many times their running speed.
 const JUMP_CLEAR := 0.4
@@ -641,8 +643,7 @@ func step(dt: float) -> void:
 			v = Vector3(0.0, v.y, 0.0)
 		else:
 			sep = _separation(i, p, def.radius * body_scale[i], def.height * body_scale[i])
-			var wading := 1.0 if def.tide_proof else level.ground_mult(p)
-			steer = (desired + sep * 1.5).limit_length(1.0) * speed[i] * fx_speed[i] * wading
+			steer = (desired + sep * 1.5).limit_length(1.0) * speed[i] * fx_speed[i] * pace_at(def, p)
 		var hv := Vector2(v.x, v.z).lerp(Vector2(steer.x, steer.z), clampf(edt * 8.0, 0.0, 1.0))
 		# A jumper in the air keeps the line of its leap.
 		if def.jump_height > 0.0 and v.y != 0.0:
@@ -663,7 +664,7 @@ func step(dt: float) -> void:
 			if facing != Vector3.ZERO:
 				yaw[i] = atan2(-facing.x, -facing.z)
 		elif def.climbs:
-			_climb(i, p, np, hv, speed[i] * fx_speed[i] * level.ground_mult(p) * (0.0 if stunned else 1.0), edt, facing)
+			_climb(i, p, np, hv, speed[i] * fx_speed[i] * pace_at(def, p) * (0.0 if stunned else 1.0), edt, facing)
 		else:
 			_walk(i, def, p, np, hv, v, edt, facing, stunned)
 		if shoved[i] > 0.0:
@@ -671,6 +672,20 @@ func step(dt: float) -> void:
 			if facing == Vector3.ZERO:
 				yaw[i] = faced
 		moved[i] = pos[i] - start
+
+
+## Whether feet at `p` are in water: the tide over them, or a pool or river.
+func wet_at(p: Vector3) -> bool:
+	var level := world.level
+	return (level.tide != null and level.tide.depth_at(p) > WET_DEPTH) or (p.y < -WET_DEPTH and level.is_water(p.x, p.z))
+
+
+## Share of its speed an enemy of `def` keeps with its feet at `p`: what the tide leaves everyone, unless water matters
+## to it (EnemyDef.water).
+func pace_at(def: EnemyDef, p: Vector3) -> float:
+	if def.water.is_empty():
+		return 1.0 if def.tide_proof else world.level.ground_mult(p)
+	return float(def.water.get("speed", 1.0)) if wet_at(p) else float(def.water.get("dry", 1.0))
 
 
 ## The mod's behaviour takes its turn (_turn holds what it decided). False: the game's own acts.

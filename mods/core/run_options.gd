@@ -164,7 +164,7 @@ func _spawn(world: World, at: Vector3, elite: String) -> void:
 		return
 	# Not the factions an alarm has yet to wake: the army does not come early through a chest.
 	var kinds: Array = Content.enemies.values().filter(func(e: EnemyDef) -> bool:
-		return e.min_difficulty <= world.difficulty and e.weight > 0.0 and e.boss.is_empty() \
+		return e.min_difficulty <= world.difficulty and world.director.weight(e) > 0.0 and e.boss.is_empty() \
 			and world.director.alarms.allows(e))
 	if kinds.is_empty():
 		return

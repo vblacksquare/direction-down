@@ -1034,6 +1034,23 @@ def keeper():
     return m
 
 
+def _coast(name):
+    """The fauna of the second planet: see tools/blender/coast_fauna.py."""
+    def build():
+        tools = os.path.dirname(os.path.abspath(__file__))
+        if tools not in sys.path:
+            sys.path.insert(0, tools)
+        import army
+        import coast_fauna
+
+        MATERIALS.update(army.MATERIALS)
+        MATERIALS.update(coast_fauna.MATERIALS)
+        m = Model("coast_" + name)
+        getattr(coast_fauna, name)(m)
+        return m
+    return build
+
+
 MODELS = {
     "player": player,
     "wisp": wisp,
@@ -1047,6 +1064,10 @@ MODELS = {
     "army_beacon": _camp("army_beacon"),
     "nest_heart": _camp("nest_heart"),
     "keeper": keeper,
+    "coast_hopper": _coast("hopper"),
+    "coast_grabber": _coast("grabber"),
+    "coast_spitter": _coast("spitter"),
+    "coast_roe": _coast("roe"),
 }
 
 # ---------------------------------------------------------------- export

@@ -23,6 +23,7 @@ var intro: IntroDef            # the opening, null for none
 var ambiences: Dictionary = {} # id -> AmbienceDef, the sound of the place
 var ambient_life: Dictionary = {} # id -> LifeDef, the harmless life round the players
 var planets: Dictionary = {}   # id -> PlanetDef
+var fauna: Dictionary = {}     # planet id ("" the first) -> {enemy id: weight} that mods add or change (Fauna)
 var journey_route: Array[String] = []  # planet ids, "" the first; empty: by PlanetDef.journey_order
 ## Planet id -> what only it is dressed with: "textures", "scatter", "vista", as below (PlanetDef.dress).
 var planet_dress: Dictionary = {}
@@ -450,6 +451,7 @@ func clear() -> void:
 	records.clear()
 	places.clear()
 	planets.clear()
+	fauna.clear()
 	journey_route.clear()
 	weathers.clear()
 	ground_marks.clear()

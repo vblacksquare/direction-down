@@ -6,6 +6,7 @@
 #        tools/tests/perf.sh overload [enemies] [ms added]     what gives way when the server falls behind, and whether it returns
 #        tools/tests/perf.sh render                                what is in front of the camera on each planet
 #        tools/tests/perf.sh level [enemies] [stages]    a change of level: what stops, and the first ticks
+# Arguments after the third that are no player count go to the profile, such as --planet=ashen_coast.
 # GODOT=path overrides Godot. Numbers move with what else the machine does: compare two versions by several
 # alternating runs and their medians.
 set -uo pipefail
@@ -23,7 +24,10 @@ case ${1:-} in
 esac
 args=(--enemies="${2:-300}")
 [ -n "${3:-}" ] && args+=(--$count="$3")
-[ -n "${4:-}" ] && args+=(--players="$4")
+# A number as the fourth argument is how many play; anything else goes through as it is (--planet=ashen_coast).
+extra=("${@:4}")
+[[ ${4:-} =~ ^[0-9]+$ ]] && extra=(--players="$4" "${@:5}")
+args+=(${extra[@]+"${extra[@]}"})
 [ "$name" = levelhash ] && { args=(--seeds="${2:-4}"); name=level_hash; }
 work=$(mktemp -d "${TMPDIR:-/tmp}/ddperf.XXXXXX")
 trap 'rm -rf "$work"' EXIT

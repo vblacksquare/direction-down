@@ -6,6 +6,8 @@ extends Node3D
 
 ## Telegraphs are drawn this far above the ground.
 const LIFT := 0.15
+## How far over the sea a telegraph lies, so that the water rising meanwhile does not cover it, metres.
+const SEA_LIFT := 0.1
 const POINT_COLOR := Color(1.0, 0.72, 0.15)
 const RING_WIDTH := 0.35
 ## The rim of a safe circle: warm, as the lamps of the planet's own are; the danger colour is for danger alone.
@@ -141,6 +143,8 @@ func add_telegraph(data: Dictionary) -> void:
 		for other: Dictionary in telegraphs.values():
 			if other.vines:
 				(other.vines as GrabVines).let_go(data.enemy)
+	data = _on_sea(data)
+	entry.data = data
 	var origin: Vector3 = data.points[0]
 	if data.sound != "":
 		Sfx.play_at(data.sound, origin)
@@ -201,6 +205,26 @@ func add_telegraph(data: Dictionary) -> void:
 	if not (data.get("safe", []) as Array).is_empty():
 		_cut_safe(data.safe, node)
 	_animate_attack(data)
+
+
+## Under a tide a telegraph is drawn on the sea, which would hide it on the bed. Looks only: the server hits by the
+## ground.
+func _on_sea(data: Dictionary) -> Dictionary:
+	var tide: LevelTide = world.level.tide
+	if tide == null:
+		return data
+	var sea := tide.height + SEA_LIFT
+	var points: Array = (data.points as Array).duplicate()
+	var under := false
+	for k in points.size():
+		if (points[k] as Vector3).y < tide.height:
+			points[k].y = sea
+			under = true
+	if not under:
+		return data
+	var out := data.duplicate()
+	out.points = points
+	return out
 
 
 ## The shell of an announced shot, seen flying into its circle.

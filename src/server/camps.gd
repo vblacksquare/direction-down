@@ -53,6 +53,8 @@ func plan() -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = hash([int(world.stages.info.seed), "camps"])
 	for def: CampDef in Content.camps.values():
+		if not stands_here(def):
+			continue
 		for n in roundi(def.count * Dials.of("camp_count_scale")):
 			var spot: Variant = _spot(def, rng)
 			if spot == null:
@@ -61,6 +63,16 @@ func plan() -> void:
 			Hooks.emit("camp.place", ctx)
 			if not ctx.cancel and Content.camps.has(ctx.camp):
 				add(ctx.camp, ctx.position)
+
+
+## Whether a camp of this kind belongs to the planet of the level (CampDef.planets).
+func stands_here(def: CampDef) -> bool:
+	if not def.planets.is_empty():
+		return (PlanetDef.current.id if PlanetDef.current else "") in def.planets
+	var fauna := def.guards.keys().filter(func(id: String) -> bool:
+		return Content.enemies.has(id) and Content.enemies[id].faction == Fauna.FACTION)
+	return fauna.is_empty() or fauna.any(func(id: String) -> bool:
+		return world.director.weight(Content.enemies[id]) > 0.0)
 
 
 ## Adds one camp at a position of the caller's choice. Before the players are sent the level (mods: from

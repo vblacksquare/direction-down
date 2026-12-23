@@ -350,6 +350,13 @@ func planet(d: Dictionary) -> PlanetDef:
 	return def
 
 
+## Creatures of a planet ("" is the first one): enemy id -> weight, added to what it has or in place of it; 0 takes one
+## away. A planet's own list is its "fauna" (PlanetDef). Belongs in a both-side mod.
+func fauna(planet_id: String, weights: Dictionary) -> void:
+	var into: Dictionary = Content.fauna.get_or_add(planet_id, {})
+	into.merge(weights, true)
+
+
 ## The planets of the story in order, instead of their own "journey_order": PlanetDef ids, "" for the first planet. The
 ## ship goes round them without end. An id nobody registers is left out. Belongs in a both-side mod.
 func journey(planet_ids: Array) -> void:

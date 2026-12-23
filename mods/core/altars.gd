@@ -117,7 +117,7 @@ static func _raise(world: World, object: Dictionary, count: int) -> void:
 	var def := MapObjects.def_of(object)
 	var types: Array[EnemyDef] = []
 	for enemy: EnemyDef in Content.enemies.values():
-		if enemy.min_difficulty <= world.difficulty and enemy.weight > 0.0 and enemy.boss.is_empty():
+		if enemy.min_difficulty <= world.difficulty and world.director.weight(enemy) > 0.0 and enemy.boss.is_empty():
 			types.append(enemy)
 	var elites: Array = Content.elites.values().filter(func(e: EliteDef) -> bool: return e.weight > 0.0)
 	var guards: Array = []

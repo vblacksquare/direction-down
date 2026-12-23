@@ -208,6 +208,7 @@ Merged on 2026-12-23. All † (headless only), and no balance of any of it has b
 | Four difficulties and seven run modifiers, chosen in the lobby, runs and wins by each counted in the profile | `run_options.gd`, `t/run_options` |
 | The natives' army: four units with shields, mortars, auras and dives, and the planet's alarm that wakes them | `army.gd`, `alarms.gd`, `t/native_army` |
 | Nests and outposts: a core, guards, reinforcements and a locked cache | `camps.gd`, `t/camps` |
+| The coast's own fauna: a swarm that is quick in water, one that lies buried under the tide and seizes, one that climbs and lobs brine; a nest of theirs; which creatures live on a planet is data | `coast_fauna.gd`, `src/shared/fauna.gd`, `t/coast_fauna` |
 | A terminal that sells cards and an exchanger that swaps them | `trade.gd`, `t/trade`, `t/trade_net` |
 | The Keeper of the Drowned Harbour, the coast's own boss: three phases on the planet's tide, and a yellow card it leaves | `keeper.gd`, `t/keeper`, `t/keeper_model` |
 | Weight of blows: pushes, heavy blows that break a swing off or lift a body, deaths that fall or fly apart | `impact.gd`, `t/combat_feel`, `t/heavy_blows`, `t/enemy_deaths` |

@@ -52,6 +52,7 @@ const BossContent := preload("boss.gd")
 const EliteContent := preload("elites.gd")
 const ArmyContent := preload("army.gd")
 const CampContent := preload("camps.gd")
+const CoastFauna := preload("coast_fauna.gd")
 const BasePack := preload("base_pack.gd")
 const HarvestPack := preload("harvest_pack.gd")
 const BrinkPack := preload("brink_pack.gd")
@@ -76,6 +77,7 @@ var _keeper_content: KeeperContent
 var _run_options_content: RunOptionsContent
 var _army_content: ArmyContent
 var _camp_content: CampContent
+var _coast_fauna: CoastFauna
 
 
 func _mod_init() -> void:
@@ -97,6 +99,8 @@ func _mod_init() -> void:
 	_army_content.register()
 	_camp_content = CampContent.new(api)
 	_camp_content.register()
+	_coast_fauna = CoastFauna.new(api)
+	_coast_fauna.register()
 	BossContent.new(api).register()
 	_keeper_content = KeeperContent.new(api)
 	_keeper_content.register()
