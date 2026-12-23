@@ -39,6 +39,7 @@ var _widths: Dictionary = {}
 
 func _init() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
+	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 
 
 func update(p_world: World, delta: float) -> void:
@@ -269,7 +270,8 @@ func _text(text: String, y: float, size: int, color: Color, alpha: float) -> voi
 	draw_string(HudStyle.display(), at, text, HORIZONTAL_ALIGNMENT_LEFT, -1, size, Color(color, alpha))
 
 
-## A row of effect signs round `middle`, each in its colour with its number when that is more than one.
+## A row of effect signs round `middle`, each in its colour (a picture in its own) with its number when that is more
+## than one. Let `c` filter with mipmaps: pictures are scaled down a lot.
 static func paint_effects(c: CanvasItem, middle: Vector2, effects: Array, side: float, alpha: float) -> void:
 	var font := HudStyle.display()
 	var x := middle.x - (effects.size() * (side + SIGN_GAP) - SIGN_GAP) * 0.5

@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://0ksf08ruinpb"
-path="res://.godot/imported/effect_slow.svg-f8a038bdaa54d1620dc438a85be4f869.ctex"
+uid="uid://dn045upty5t3p"
+path="res://.godot/imported/effect_grasped.png-a1e1fda5741516a7d0846d888c890c87.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://mods/core/icons/effect_slow.svg"
-dest_files=["res://.godot/imported/effect_slow.svg-f8a038bdaa54d1620dc438a85be4f869.ctex"]
+source_file="res://mods/core/icons/effect_grasped.png"
+dest_files=["res://.godot/imported/effect_grasped.png-a1e1fda5741516a7d0846d888c890c87.ctex"]
 
 [params]
 
@@ -41,6 +41,3 @@ process/hdr_as_srgb=false
 process/hdr_clamp_exposure=false
 process/size_limit=0
 detect_3d/compress_to=1
-svg/scale=1.0
-editor/scale_with_editor_scale=false
-editor/convert_colors_with_editor_theme=false
