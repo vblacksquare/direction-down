@@ -66,6 +66,9 @@ static func declare_all() -> void:
 	Hooks.declare("gold.share", "`world, amount` (mutable): gold from a kill or an object is about to be shared among the living")
 	Hooks.declare("dials.changed", "`world`: a dial or a rule has been changed (`Dials.of(id)`), on the server and then on every client", "both")
 	Hooks.declare("weather.choose", "`seed, stage, planet, data, n` (how many came before it), `time` (of the run, when it sets in), `before`, `weather` (id, mutable), `seconds` (mutable; `INF`: it stays): which weather comes next; go only by what is in here, or the players will have different weather", "both")
+	Hooks.declare("interact.find", "`world, player` (a Player), `candidates` (mutable): the interact key and its hint ask what of a mod's is in reach; append `{position, reach` (metres, 2.5), `hint` (text or translation key), `key` (any value of yours), `use}`, with `use.call(world, player, candidate)` run by the server for the nearest one in reach", "both")
+	Hooks.declare("solid.draw", "`world, solid` (the Solids entry), `node` (at the middle of the box, turned), `cancel`: a runtime solid appears; add your own meshes to `node` and set `cancel` to leave out the box or model", "client")
+	Hooks.declare("solid.changed", "`world, solid, node, open, cancel`: a door has opened or closed; `cancel` leaves out the sinking or rising", "client")
 	# On the server.
 	Hooks.declare("server.settings", "`max_players, friendly_fire, max_enemies` (all mutable): at the server's start and after every change by the host")
 	Hooks.declare("boss.phase_started", '`world, enemy, def_id, phase`: the "immune" time of a boss phase is over and it can be hurt again')

@@ -88,6 +88,8 @@ var hud: Hud
 ## Chests, barrels and other map objects, and dropped items.
 var objects: MapObjects
 var pickups: Pickups
+## Walls, doors, roofs and bridges put into the level during the run.
+var solids: Solids
 var pings: Pings
 ## The chat of this server or connection; null in a world of a test.
 var chat: Chat
@@ -240,6 +242,8 @@ func _ready() -> void:
 	level = Level.new()
 	level.name = "Level"
 	add_child(level)
+	solids = Solids.new(self)
+	add_child(solids)
 	currencies = Currencies.new(self)
 	add_child(currencies)
 	objectives = Objectives.new(self)
@@ -441,6 +445,8 @@ func _physics_process(delta: float) -> void:
 		load_control.record(Time.get_ticks_usec() - started)
 	else:
 		net_sim.pump()
+		if not paused:
+			objects.tick(delta)
 		if is_bot:
 			_bot_pause(delta)
 			_bot_drop(delta)
@@ -488,6 +494,7 @@ func _server_tick(delta: float) -> void:
 			_run_begun = true
 			Hooks.emit("run.started", {"world": self, "seed": run_seed, "resumed": keeper.resuming})
 		run_time += delta
+		objects.tick(delta)
 		# What differs from the usual pace of growth counts from now on, not for the time already played.
 		var growth := Dials.of("difficulty_growth") * Dials.of("difficulty_per_minute") / DIFFICULTY_PER_MINUTE
 		growth_ahead += delta * (growth - 1.0)
@@ -799,6 +806,7 @@ func pick_enemy_spawn_point() -> Variant:
 		var dist := rng.randf_range(near, far)
 		p = level.clamp_inside(center + Vector3(cos(angle), 0.0, sin(angle)) * dist)
 		p.y = level.height_at(p.x, p.z) + 2.0
+		p = level.under_roof(p, 2.0)
 		# Ground enemies must not appear in the water: another spot.
 		if level.is_water(p.x, p.z, 0.6):
 			continue
@@ -1245,7 +1253,10 @@ func player_interact(p: Player) -> void:
 		return
 	var pickup := pickups.nearest(p.position)
 	var object := objects.nearest(p.position)
-	if not pickup.is_empty() and (object.is_empty()
+	var own := Interact.pick(self, p, pickup, object)
+	if not own.is_empty():
+		Interact.use(self, p, own)
+	elif not pickup.is_empty() and (object.is_empty()
 			or p.position.distance_squared_to(pickup.pos) <= p.position.distance_squared_to(object.pos)):
 		pickups.take(p, pickup)
 	elif not object.is_empty():
@@ -1361,6 +1372,7 @@ func _clear_level() -> void:
 	objectives.clear()
 	currencies.clear(false)
 	pickups.clear()
+	solids.clear()
 	_delayed.clear()
 	revival.clear()
 	director.credits = 0.0
@@ -1405,6 +1417,7 @@ func _replace_level(info: Dictionary, prep: LevelPrep = null, spread: bool = fal
 ## Server: what a peer that has built the level needs to know of it.
 func send_level_state(peer: int) -> void:
 	limit_timeout(peer)
+	solids.send_to(peer)
 	_s_objects.rpc_id(peer, objects.pack())
 	_s_pickups.rpc_id(peer, pickups.pack())
 	boss_fight.send_to(peer)
@@ -1463,6 +1476,7 @@ func _reset_run(choose: bool = true) -> void:
 		if not _reachable(rp):
 			continue
 		_s_new_run.rpc_id(rp)
+		solids.send_to(rp)
 		_s_objects.rpc_id(rp, objects.pack())
 		_s_pickups.rpc_id(rp, pickups.pack())
 		_s_camps.rpc_id(rp, camps.pack())
@@ -1486,6 +1500,7 @@ func _c_look(n: int) -> void:
 	# While the server's own level is not there yet, there is nothing of it to show.
 	if Net.accepted_peers.has(peer) and not players.has(peer) and n == int(stages.info.n) and not stages.preparing():
 		_s_dials.rpc_id(peer, Dials.state())
+		solids.send_to(peer)
 		_s_objects.rpc_id(peer, objects.pack())
 		_s_pickups.rpc_id(peer, pickups.pack())
 
@@ -1520,6 +1535,7 @@ func _ready_from(peer: int, character: String, n: int) -> void:
 	_s_dials.rpc_id(peer, Dials.state())
 	for p: Player in players.values():
 		_s_spawn_player.rpc_id(peer, p.peer_id, p.player_name, p.items, p.position, p.yaw, p.pitch, p.character)
+	solids.send_to(peer)
 	_s_objects.rpc_id(peer, objects.pack())
 	_s_pickups.rpc_id(peer, pickups.pack())
 	boss_fight.send_to(peer)
@@ -1756,6 +1772,21 @@ func _s_object_used(id: int) -> void:
 @rpc("authority", "reliable")
 func _s_object_state(id: int, tries: int, wins: int, state: Dictionary) -> void:
 	objects.apply_state(id, tries, wins, state)
+
+
+@rpc("authority", "reliable")
+func _s_object_added(entry: Array) -> void:
+	objects.apply_added(entry, not is_bot)
+
+
+@rpc("authority", "reliable")
+func _s_object_removed(id: int) -> void:
+	objects.apply_removed(id)
+
+
+@rpc("authority", "reliable")
+func _s_object_moved(id: int, from: Vector3, to: Vector3, seconds: float) -> void:
+	objects.apply_move(id, from, to, seconds)
 
 
 @rpc("authority", "reliable")

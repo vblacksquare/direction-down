@@ -36,7 +36,8 @@ var tags := PackedStringArray()
 ## res:// path of the visual model, "" for none (the game then builds a mesh from the heights).
 var glb := ""
 var heights := PackedFloat32Array()
-## Solid props standing on the terrain, each [cx, cy, cz, sx, sy, sz] (centre and size, relative to the origin).
+## Solid props standing on the terrain, each [cx, cy, cz, sx, sy, sz] (centre and size, relative to the origin), with
+## `false` as a seventh for one overhead (a roof): it collides but is not the ground.
 var boxes: Array = []
 ## A still water surface at this height (below 0, relative to the macro relief under the piece's centre)
 ## over the whole footprint; NAN for none. The bottom stays within MAX_WADE of it: the hero wades.
@@ -127,8 +128,8 @@ func problems() -> Array[String]:
 		elif heights.size() == columns() * rows() and _lowest() < water_level - MAX_WADE:
 			out.append("the bottom is more than %.1f m below the water" % MAX_WADE)
 	for b: Variant in boxes:
-		if typeof(b) != TYPE_ARRAY or (b as Array).size() != 6:
-			out.append("a box is [cx, cy, cz, sx, sy, sz]")
+		if typeof(b) != TYPE_ARRAY or (b as Array).size() < 6 or (b as Array).size() > 7:
+			out.append("a box is [cx, cy, cz, sx, sy, sz] (and false for one overhead)")
 			break
 		var bb: Array = b
 		if float(bb[3]) <= 0.0 or float(bb[4]) <= 0.0 or float(bb[5]) <= 0.0:
@@ -191,7 +192,10 @@ static func _turn_heights(src: PackedFloat32Array, sz: Vector2i) -> PackedFloat3
 
 
 static func _turn_box(b: Array) -> Array:
-	return [b[2], b[1], -float(b[0]), b[5], b[4], b[3]]
+	var out := [b[2], b[1], -float(b[0]), b[5], b[4], b[3]]
+	if b.size() > 6:
+		out.append(b[6])
+	return out
 
 
 ## Forces the border to exactly 0.0 (the check allows a tolerance for JSON rounding).
