@@ -7,6 +7,10 @@ const GRAVITY := 24.0
 const GROUND_ACCEL := 70.0
 const AIR_ACCEL := 18.0
 const SPRINT_MULT := 1.5
+## The walk turns into the run by itself after this long on the move, seconds (the sprint button skips the wait).
+const AUTO_RUN_DELAY := 0.7
+## Standing still uses that time up this many times faster than moving gains it, so changing keys costs little.
+const AUTO_RUN_FORGET := 4.0
 ## Walking speed while crouching.
 const CROUCH_MULT := 0.5
 const FLOOR_SNAP := 0.3
@@ -67,6 +71,7 @@ const FOG_MAX_SPEED := 16.0
 ## stat of the same name, which then wins. See tuned().
 const TUNING := {
 	"gravity": GRAVITY, "ground_accel": GROUND_ACCEL, "air_accel": AIR_ACCEL, "sprint_mult": SPRINT_MULT,
+	"auto_run_delay": AUTO_RUN_DELAY,
 	"crouch_mult": CROUCH_MULT, "coyote_time": COYOTE_TIME, "jump_buffer": JUMP_BUFFER,
 	"slide_min_fall": SLIDE_MIN_FALL, "slide_min_speed": SLIDE_MIN_SPEED, "slide_max_speed": SLIDE_MAX_SPEED,
 	"slide_fall_gain": SLIDE_FALL_GAIN, "slide_start_speed": SLIDE_START_SPEED, "slide_accel": SLIDE_ACCEL,
@@ -100,6 +105,8 @@ static func new_state() -> Dictionary:
 		"slide_time": 0.0,
 		# Time left since the landing in which a jump is a bunny hop.
 		"hop_time": 0.0,
+		# How long the body has been on the move, up to "auto_run_delay": then it runs.
+		"run_time": 0.0,
 		# Crouched on the ground this frame (see crouching()): the others' clients draw it, weapons stay quiet.
 		"crouching": false,
 		# The share of its speed a drawn weapon leaves (Abilities.move_mult). Set before every step, so never sent.
@@ -113,7 +120,7 @@ static func new_state() -> Dictionary:
 
 const _REPLICATED := ["grounded", "air_jumps", "coyote_time", "jump_buffer", "stun_time", "slow_mult",
 	"slow_time", "burst_time", "burst_vel", "burst_hover", "burst_wait", "invuln_time", "cap_speed", "cap_time",
-	"slide_vel", "slide_push", "slide_rest", "slide_time", "hop_time", "carry", "crouching", "combo"]
+	"slide_vel", "slide_push", "slide_rest", "slide_time", "hop_time", "carry", "crouching", "combo", "run_time"]
 
 
 ## The names of everything replicated: the game's, then what mods added (ModApi.motor_state), by name, so the order the
@@ -225,7 +232,12 @@ static func step(body: CharacterBody3D, frame: Array, stats: Dictionary, state: 
 		* Dials.of("player_speed")
 	if crouch and grounded:
 		speed *= tuned(stats, "crouch_mult")
-	elif buttons & NetConst.BTN_SPRINT and float(stats.get("sprint", 0.0)) > 0.0:
+	var walk := speed
+	var run_delay := tuned(stats, "auto_run_delay")
+	var on_the_move := float(state["run_time"]) + (delta if aim != Vector2.ZERO else -delta * AUTO_RUN_FORGET)
+	state["run_time"] = clampf(on_the_move, 0.0, run_delay) if float(state["stun_time"]) <= 0.0 else 0.0
+	var running := buttons & NetConst.BTN_SPRINT != 0 or float(state["run_time"]) >= run_delay
+	if running and not (crouch and grounded) and float(stats.get("sprint", 0.0)) > 0.0:
 		speed *= tuned(stats, "sprint_mult")
 	if float(state["slow_time"]) > 0.0:
 		speed *= float(state["slow_mult"])
@@ -233,6 +245,9 @@ static func step(body: CharacterBody3D, frame: Array, stats: Dictionary, state: 
 	if float(state["cap_time"]) > 0.0:
 		speed = minf(speed, float(state["cap_speed"]))
 	speed *= fog_share(body.position, aim, map_half, fog_depth)
+	# The walking part of it, slowed down alike.
+	walk = minf(walk * float(state["slow_mult"] if float(state["slow_time"]) > 0.0 else 1.0) \
+		* float(state.get("aim_mult", 1.0)), speed)
 
 	var bursting := float(state["burst_time"]) > 0.0
 	var winding := bursting and float(state["burst_wait"]) > 0.0
@@ -263,7 +278,8 @@ static func step(body: CharacterBody3D, frame: Array, stats: Dictionary, state: 
 	else:
 		if grounded:
 			state["carry"] = false
-		horizontal = horizontal.move_toward(aim * speed, (tuned(stats, "ground_accel") if grounded else tuned(stats, "air_accel")) * delta)
+		var accel := tuned(stats, "ground_accel") if grounded else tuned(stats, "air_accel")
+		horizontal = _speed_up(horizontal, aim * speed, walk, accel, float(stats.get("speed_up_time", 0.0)), delta)
 	v.x = horizontal.x
 	v.z = horizontal.y
 	if grounded:
@@ -363,6 +379,17 @@ static func step(body: CharacterBody3D, frame: Array, stats: Dictionary, state: 
 	state["grounded"] = body.is_on_floor() or on_back
 	if hooked:
 		_moved(body, frame, stats, state, delta)
+
+
+## One step from the velocity `from` towards `goal`. With `time` ("speed_up_time" stat) speed is gained gradually: that
+## many seconds from a standstill to the `walk`, and as many again from there to the run. Braking and turning stay quick.
+static func _speed_up(from: Vector2, goal: Vector2, walk: float, accel: float, time: float, delta: float) -> Vector2:
+	var to := from.move_toward(goal, accel * delta)
+	var had := from.length()
+	if time <= 0.0 or to.length() <= had:
+		return to
+	var gain := walk if had < walk else goal.length() - walk
+	return to.limit_length(had + maxf(gain, 0.0) / time * delta)
 
 
 static func _run_timers(state: Dictionary, delta: float, winding: bool) -> void:

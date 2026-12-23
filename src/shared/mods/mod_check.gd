@@ -34,6 +34,9 @@ static func run(subscriptions: Array) -> Array[String]:
 		for item_id: String in def.items:
 			if not Content.items.has(item_id):
 				out.append(_unknown(def.mod_id, "character " + def.id, "item", item_id, Content.items.keys()))
+		for stat: String in def.stats:
+			if not Content.stats.has(stat):
+				out.append(_unknown(def.mod_id, "character " + def.id, "stat", stat, Content.stats.keys()))
 	for def: EliteDef in Content.elites.values():
 		for item_id: String in def.items:
 			if not Content.items.has(item_id):

@@ -119,7 +119,7 @@ func _check_end_screen() -> void:
 	client_world.set_physics_process(false)
 	client_world.level = _world.level
 	client_world.autoplay = true
-	var client := client_world._create_player(1, "T1", true, server.position)
+	var client := client_world._create_player(1, "T1", true, server.position, server.character)
 	client.items = server.items.duplicate()
 	client.recompute_stats()
 	client.mana = client.stats.max_mana
