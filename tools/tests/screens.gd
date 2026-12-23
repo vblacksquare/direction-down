@@ -72,7 +72,10 @@ func _check_sheet() -> void:
 	Input.action_press("stat_sheet")
 	await get_tree().process_frame
 	hud._process(0.016)
-	_check("held Tab shows the sheet", hud._sheet.visible, true)
+	_check("Tab opens the sheet", hud._sheet.visible, true)
+	Input.action_release("stat_sheet")
+	hud._process(0.016)
+	_check("... and it stays when the key is let go", hud._sheet.visible, true)
 	_check("... with the drop hint", hud._sheet._drop_hint.visible, true)
 	await get_tree().process_frame
 	hud._sheet.hover(_center_of(hud._sheet, "armor_plate"))
@@ -91,7 +94,15 @@ func _check_sheet() -> void:
 	hud._process(0.016)
 	hud._sheet._input(drop)
 	_check("not under the in-game menu", [hud._sheet.visible, dropped], [false, []])
+	Input.action_release("stat_sheet")
 	hud.menu_open = false
+	hud._process(0.016)
+	_check("... nor back by itself after it", hud._sheet.visible, false)
+	await _tab(hud)
+	_check("Tab opens it again", hud._sheet.visible, true)
+	await _tab(hud)
+	_check("... and closes it", hud._sheet.visible, false)
+	await _tab(hud)
 	_world.run_over = true
 	hud._process(0.016)
 	hud._sheet._input(drop)
@@ -100,6 +111,19 @@ func _check_sheet() -> void:
 	Input.action_release("stat_sheet")
 	remove_child(hud)
 	hud.queue_free()
+
+
+## One press of the sheet's key, whether it was down before or not.
+func _tab(hud: Hud) -> void:
+	for down: bool in [false, true, false]:
+		if down:
+			Input.action_press("stat_sheet")
+		else:
+			Input.action_release("stat_sheet")
+		# A press counts for the whole frame it came in.
+		await get_tree().process_frame
+		await get_tree().process_frame
+	hud._process(0.016)
 
 
 func _center_of(sheet: StatSheet, item_id: String) -> Vector2:
@@ -128,7 +152,7 @@ func _check_hover() -> void:
 		await get_tree().process_frame
 	var sheet := hud._sheet
 	_check("no effects: nothing at the top", sheet._effects.visible, false)
-	_check_sheet_numbers(sheet, me)
+	await _check_sheet_numbers(sheet, me)
 	Effects.apply(_world, {"kind": "none"}, {"kind": "player", "id": 1}, "armor_break", -1.0, 1.0, 2)
 	Barriers.add(_world, {"kind": "player", "id": 1}, 35.0)
 	for id: String in Content.effects:
@@ -171,8 +195,7 @@ func _check_hover() -> void:
 	hud._last_life = -1.0  # no hit: this world has no enemies on screen to look for
 	hud._process(0.016)
 	_check("they are over: no chips, no tips", [sheet._chips.size(), sheet._effects.visible], [0, false])
-	Input.action_release("stat_sheet")
-	hud._process(0.016)
+	await _tab(hud)
 	_check("closed: the HUD is whole again", hud._covered.all(func(c: Control) -> bool: return c.visible), true)
 	remove_child(hud)
 	hud.queue_free()
@@ -189,6 +212,19 @@ func _check_sheet_numbers(sheet: StatSheet, me: Player) -> void:
 		(sheet._cells.find_key("nanobots") as StatSheet.ItemCell).gain], ["+8", "+1/с"])
 	_check("no item of the base pack is without it", sheet._cells.keys().filter(func(c: StatSheet.ItemCell) -> bool:
 		return c.gain == "" and Content.items[sheet._cells[c]].pack == "base"), [])
+	var stats := me.stats.duplicate()
+	me.stats["move_speed_pct"] = 77.0
+	me.stats["control_resist"] = 33.0
+	sheet.update(me)
+	_check("numbers follow while it is open", ["+77%" in _texts(sheet._headlines), "33%" in _texts(sheet._stats)], [true, true])
+	me.stats["move_speed_pct"] = 78.0
+	var entry := sheet._headlines.get_child(0)
+	sheet.update(me)
+	_check("... without making the list anew", ["+78%" in _texts(sheet._headlines), sheet._headlines.get_child(0) == entry], [true, true])
+	me.stats = stats
+	sheet.update(me)
+	await get_tree().process_frame
+	await get_tree().process_frame
 	var lists: Array = [sheet._headlines, sheet._stats, sheet._items]
 	for list: Control in lists:
 		var room := (list.get_parent() as Control).get_parent() if list == sheet._items else sheet._panels[0]
@@ -262,8 +298,7 @@ func _check_levels() -> void:
 		["Урон: 55 → 60 (+5 за уровень)", "stun: 1.1 с → 1.2 с (+0.1 с за уровень)", "Зарядов: 2 → 3 (+1 за уровень)"])
 	_check("... the ones the ability reads", spear.upgrade("damage", 1000), 5045.0)
 	spear.upgrades = {}
-	Input.action_release("stat_sheet")
-	hud._process(0.016)
+	await _tab(hud)
 	_check("closed: no tip, the mouse is the hero's", [hud._tip.visible, me.sheet_open], [false, false])
 	remove_child(hud)
 	hud.queue_free()

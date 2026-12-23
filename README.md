@@ -75,7 +75,7 @@ barrier for a minute.
 `--autoplay` makes a normal (visible) client play like a bot, e.g. for `--write-movie` recordings;
 `--test-spawn=X,Z` makes players appear at that point (e.g. past the map border, to see the fog there).
 `--weather=clear|rain|storm` (client) keeps one kind of weather all the time.
-`--hold=action,action` keeps input actions pressed (`--hold=stat_sheet` shows the character sheet).
+`--hold=action,action` keeps input actions pressed (`--hold=stat_sheet` opens the character sheet).
 
 ```bash
 godot --headless --path . -- --server --bench-enemies=300 --invulnerable --perf
@@ -83,7 +83,7 @@ godot --headless --path . -- --connect=127.0.0.1:27015 --bot
 godot --path . -- --connect=127.0.0.1:27015 --perf
 ```
 
-Controls: WASD, mouse, Space jump, Shift sprint, Ctrl crouch (land with it held to slide), Q strafe, LMB / RMB the character's weapons, R reload, E open chest, barrel or crate / take an item / wake the boss, Tab (hold) character sheet (you keep running, the cursor is free: point at an item, ability, stat or effect for its details; G drops one copy of the item under it), Alt (hold) the cursor without the sheet, for the details of the abilities, passives and items on the HUD, P pause / unpause, ` console, Esc menu.
+Controls: WASD, mouse, Space jump, Shift sprint, Ctrl crouch (land with it held to slide), Q strafe, LMB / RMB the character's weapons, R reload, E open chest, barrel or crate / take an item / wake the boss, Tab opens and closes the character sheet (you keep running, the cursor is free: point at an item, ability, stat or effect for its details; G drops one copy of the item under it), Alt (hold) the cursor without the sheet, for the details of the abilities, passives and items on the HUD, P pause / unpause, ` console, Esc menu.
 Abilities from items take Q, F, C, V, then 1–9.
 
 ## Console

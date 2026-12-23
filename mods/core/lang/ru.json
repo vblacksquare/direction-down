@@ -141,7 +141,7 @@
 	"ACTION_DROP_ITEM": "Выбросить предмет (с открытым листом)",
 	"ACTION_PAUSE": "Пауза для всех",
 	"ACTION_CONSOLE": "Консоль",
-	"ACTION_STAT_SHEET": "Характеристики (удерживать)",
+	"ACTION_STAT_SHEET": "Характеристики",
 	"ACTION_SHOW_CURSOR": "Курсор и подсказки (удерживать)",
 	"MOUSE_LEFT": "ЛКМ",
 	"MOUSE_RIGHT": "ПКМ",
