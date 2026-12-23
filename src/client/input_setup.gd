@@ -22,6 +22,7 @@ static func apply() -> void:
 	_key("interact", KEY_E)
 	_key("reload", KEY_R)
 	_key("stat_sheet", KEY_TAB)
+	_key("show_cursor", KEY_ALT)
 	_key("drop_item", KEY_G)
 	_key("pause", KEY_P)
 	_key("console", KEY_QUOTELEFT)

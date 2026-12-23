@@ -80,10 +80,30 @@ static func effect(def: EffectDef, stacks: int) -> PackedStringArray:
 		lines.append(t("EFFECT_DAMAGE_SHARE") % [amount(def.damage_percent_per_second * stacks, "%"),
 			t("DAMAGE_TYPE_" + def.damage_type.to_upper())])
 	for part: Array in [["EFFECT_MOVE_SPEED", def.move_speed_pct, "%"], ["EFFECT_ATTACK_SPEED", def.attack_speed_pct, "%"],
-			["EFFECT_HEALTH_REGEN", def.health_regen_pct, "%"], ["STAT_ARMOR", def.armor, ""]]:
+			["EFFECT_HEALTH_REGEN", def.health_regen_pct, "%"], ["STAT_ARMOR", def.armor, ""],
+			["EFFECT_PHYSICAL_RESIST", def.physical_resist, "%"]]:
 		if part[1] != 0.0:
 			lines.append("%s: %s" % [t(part[0]), amount(float(part[1]) * stacks, part[2], true)])
 	return lines
+
+
+## The status effects something puts on enemies (BBCode): the name of each, what its stacks do, how long it lasts.
+## `effects`: effect id -> stacks.
+static func inflicts(effects: Dictionary) -> String:
+	var lines: PackedStringArray = []
+	for id: String in effects:
+		var def: EffectDef = Content.effects.get(id)
+		if def == null:
+			continue
+		var stacks := int(effects[id])
+		lines.append("[color=#%s]%s: %s[/color]" % [def.color.lightened(0.25).to_html(false),
+			t("TIP_BUFF" if def.buff else "TIP_DEBUFF"), label(def.name_key, id) + (" ×%d" % stacks if stacks > 1 else "")])
+		lines.append_array(effect(def, stacks))
+		var lasts := t("TIP_LASTS") % amount(def.duration, "UNIT_SECONDS")
+		if def.max_stacks > 1:
+			lasts += " · " + t("TIP_MAX_STACKS") % def.max_stacks
+		lines.append(lasts)
+	return "\n".join(lines)
 
 
 ## Full item description (BBCode): stat bonuses for `stacks` copies, the behaviour text with its

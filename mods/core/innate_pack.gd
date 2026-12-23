@@ -49,7 +49,7 @@ func register(dash_distance: float) -> void:
 		"share": [CHAIN_DAMAGE * 100.0, 0.0, "%"], "effect": [CHAIN_EFFECT * 100.0, 0.0, "%"]})
 	_weapon("ghost_grasp", "ghost_grasp", PACK, {"radius": [GRASP_RADIUS, 0.0, "UNIT_METRES"],
 		"time": [GRASP_TIME, 0.0, "UNIT_SECONDS"], "stacks": GHOSTLY_STACKS})
-	_passive({"id": "ghost_tide", "mana_neutral": TIDE_NEUTRAL,
+	_passive({"id": "ghost_tide", "mana_neutral": TIDE_NEUTRAL, "hit_effects": {"ghostly": 1},
 		"mana_stats": {"move_speed_pct": 25.0, "attack_speed_pct": 25.0, "crit_chance": 30.0},
 		"values": {"neutral": [TIDE_NEUTRAL * 100.0, 0.0, "%"]}})
 	_passive({"id": "ghostliness", "values": {"resist": [GHOSTLY_RESIST, 0.0, "%"], "stacks": GHOSTLY_STACKS,

@@ -35,6 +35,10 @@ var armed := false
 var bind := ""
 ## A movement skill (the dash): the HUD shows it on its own, apart from the weapons and other abilities.
 var movement := false
+## The character's special: the HUD shows it last on the ability bar, after what works by itself.
+var special := false
+## Status effects it puts on whoever it hits: effect id -> stacks. Only described in its tip; `use` applies them.
+var effects: Dictionary = {}
 ## How far it reaches, metres; 0 = not aimed at anything. The test bot uses it to pick what to press.
 var reach := 0.0
 ## > 0: an enemy that carries the item uses it on its cooldown, at the nearest player within this many metres
@@ -76,6 +80,8 @@ func _init(d: Dictionary = {}, p_mod_id: String = "") -> void:
 	armed = bool(d.get("armed", attack))
 	bind = str(d.get("bind", bind))
 	movement = bool(d.get("movement", movement))
+	special = bool(d.get("special", special))
+	effects = d.get("effects", effects)
 	reach = float(d.get("reach", reach))
 	enemy_range = float(d.get("enemy_range", enemy_range))
 	predict = d.get("predict", predict)
