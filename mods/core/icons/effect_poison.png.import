@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://brrli72q17ua0"
-path="res://.godot/imported/effect_poison.svg-9263f50c92140942f64761a5b2573cdb.ctex"
+uid="uid://dq3gpg876kkyo"
+path="res://.godot/imported/effect_poison.png-60ad62acce18799ebdb8b96d97ae4f15.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://mods/core/icons/effect_poison.svg"
-dest_files=["res://.godot/imported/effect_poison.svg-9263f50c92140942f64761a5b2573cdb.ctex"]
+source_file="res://mods/core/icons/effect_poison.png"
+dest_files=["res://.godot/imported/effect_poison.png-60ad62acce18799ebdb8b96d97ae4f15.ctex"]
 
 [params]
 
@@ -41,6 +41,3 @@ process/hdr_as_srgb=false
 process/hdr_clamp_exposure=false
 process/size_limit=0
 detect_3d/compress_to=1
-svg/scale=1.0
-editor/scale_with_editor_scale=false
-editor/convert_colors_with_editor_theme=false

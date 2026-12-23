@@ -517,7 +517,9 @@ api.effect({"id": "frostbite", "color": Color(0.6, 0.9, 1.0), "duration": 4.0, "
 | `buff` | Whether the character sheet counts it as good. By default only what does not hurt, slow, stun or take armor or resistance away. The harmful ones show over enemies, see below |
 
 The bar over an enemy shows its harmful effects as signs in `color`: `icons/effect_<id>.svg` (white, like other icons) in your
-mod's folder, or without one the first letters of the name. The same signs show on the HUD for what the player has. The hook `enemy.bars` changes the bars themselves.
+mod's folder, or a picture `icons/effect_<id>.png` (shown at about 16 pixels: one simple bright shape), or without
+one the first letters of the name. The same signs show on the HUD for what the player has. The hook `enemy.bars`
+changes the bars themselves.
 
 The name is `EFFECT_<ID>_NAME`; `EFFECT_<ID>_DESC` is optional and says what your code adds to the numbers. Apply from a hook on the server:
 
