@@ -38,8 +38,23 @@ Instead every pose is baked in Blender and the vertex shader picks a frame per i
    /Applications/Godot.app/Contents/MacOS/Godot --headless --path . --import
    ```
 
-`golem_anim.py` is a complete example; `treant_anim.py` is a large one, with attack clips. The game needs no code for a new animated model: it finds
+`golem_anim.py` is a complete example; `treant_anim.py` is a large one, with attack clips, bearings, pieces that break
+off in death and poses written straight into the vertices. The game needs no code for a new animated model: it finds
 `<model>.anim.json` next to the `.glb` named in the enemy definition.
+
+## Looking at it
+
+`preview_vat.py` renders a built model as the game draws it (the frames of its `.vat`, cel shading, the ink outline,
+the first planet's cold light): turntable and silhouettes, views from a player's height at 5, 15 and 40 m, close-ups,
+every clip as a strip of frames, or all of them as an .mp4.
+
+```bash
+/Applications/Blender.app/Contents/MacOS/Blender --background --factory-startup \
+    --python tools/blender/preview_vat.py -- --model mods/core/models/treant --out /tmp/treant
+```
+
+`--what turn,views,close,strips,video`; strips take `--clips idle,walk`, `--frames`, `--side`, `--elev` (78 looks from
+above, to check the reach of a swing) and `--times`. The options are at the top of the script.
 
 ## `vat.py`
 
@@ -80,6 +95,8 @@ has none. `src/shared/anim_states.gd` (`AnimStates.FALLBACKS`) holds the table:
 | `hover` | holding still in the air, soaring (loop) | `fly_up`, `fly_down` |
 | `attack` | the basic attack (once) | — |
 | `hurt` | taking a hit (once) | nothing: the clip playing goes on |
+| `stagger` | reeling from a heavy blow (once; enemies, when they stand) | nothing |
+| `roar` | a new phase of a boss, or a worse bearing (once) | nothing |
 | `death` | dying (once, holds its last pose); the hero's ghostly parts leave him in it as gas (`PlayerAnimator.LAST_BREATH` has the times, in the clip's own seconds) | — |
 | `revive` | getting up after it (once; players) | nothing |
 | `appear` | coming into being as a run begins (once; players): the hero hangs curled up while he forms out of a cloud of gas and is flung open when it bursts, `PlayerAnimator.FORMS` has the times | nothing |
@@ -107,6 +124,9 @@ has none. `src/shared/anim_states.gd` (`AnimStates.FALLBACKS`) holds the table:
   once. These names are the mod's own, not states of the table.
 - An enemy with a `death` clip stays lying for a while when killed, then burns away. A boss also plays `roar`
   on a new phase (once it stands still); its arrival attack's clip is shown during the telegraph, before it is there.
+- Bearings (`EnemyDef.bearings`, shares of health): `idle@2`, `walk@3` and the like are a state's clip for a body worn
+  down to that bearing (1, the plain clip, is a whole body). A missing one falls back to the lower bearing. A walk of a
+  bearing needs its `speed` like any walk. Make `death` begin in the pose of the worst bearing.
 - What enemies play today: `idle`, `walk` (or `move`), `run` when the model has its own run and the enemy goes
   well over its walk's `speed`, `attack`, `hurt` on every hit, and for flyers (`fly_height` > 0) `fly_up`,
   `fly_down`, `hover`, and `walk` while flying along (also while climbing or sinking when the model has

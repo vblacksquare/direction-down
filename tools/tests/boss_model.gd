@@ -149,7 +149,10 @@ func _check_view() -> void:
 	_run(2.0)
 	_view.react(5, "roar")
 	_run(0.2)
-	_check("no clip for a new phase: nothing happens", _clip(5), _anim.idle)
+	_check("a new phase: it roars", _clip(5), _anim.clips["roar"])
+	_run(3.0)
+	_check("... and stands again", _clip(5), _anim.idle)
+	_check_bearings()
 
 	_show(6, "golem")
 	_run(0.2)
@@ -174,6 +177,38 @@ func _check_view() -> void:
 	_check("... for a while", _view.casts.figures.size(), 0)
 	_view.cur.clear()
 	_view.casts.clear()
+
+
+## The treant worn down (EnemyDef.bearings) and hit hard.
+func _check_bearings() -> void:
+	_view.jolt(5, Vector3.FORWARD, 1.0)
+	_run(0.1)
+	_check("a light blow does not make it reel", _clip(5), _anim.idle)
+	_view.jolt(5, Vector3.FORWARD, EnemyView.STAGGER_FROM)
+	_run(0.1)
+	_check("a heavy one does", _clip(5), _anim.clips["stagger"])
+	_run(2.0)
+	_view.jolt(5, Vector3.FORWARD, EnemyView.STAGGER_FROM)
+	_run(0.1)
+	_check("... but not again at once", _clip(5), _anim.idle)
+
+	_view.cur[5][4] = 0.5
+	_run(0.1)
+	_check("worn down, it roars", _clip(5), _anim.clips["roar"])
+	_run(3.0)
+	_check("... and stoops", _clip(5), _anim.clips["idle@2"])
+	_view.cur[5][4] = 0.2
+	_view.cur[5][11] = 2.7
+	_run(0.1)
+	_check("nearly dead and walking", _clip(5), _anim.clips["walk@3"])
+	_view.cur[5][11] = 0.0
+	_run(3.0)
+	_check("it roars once it stands", _clip(5) in [_anim.clips["roar"], _anim.clips["idle@3"]], true)
+	_run(3.0)
+	_check("... and can barely stand", _clip(5), _anim.clips["idle@3"])
+	_view.cur[5][4] = 1.0
+	_run(0.1)
+	_check("healed, it stands up", _clip(5), _anim.idle)
 
 
 func _check_boss_view() -> void:
