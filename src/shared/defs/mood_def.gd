@@ -16,7 +16,7 @@ var seconds := Vector2(2.0, 4.0)
 ## Whether the enemy starts its basic attack while in it. One that does not never follows another such, and ends as soon
 ## as the enemy is hurt.
 var strikes := true
-## How many times as fast its basic attack comes round in it.
+## How many times as fast a melee enemy's basic attack comes round in it (a ranged one shoots as ever).
 var haste := 1.0
 ## Taken only when a player runs straight at the enemy, by the "enemy_flee_chance" rule.
 var on_charge := false

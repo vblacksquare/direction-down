@@ -66,7 +66,7 @@ const RULES := {
 	# the chance that one runs off when charged; how many round one player make a swarm (0: never); and the seconds of
 	# its waves of attack and of the lulls between them (0: no lulls).
 	"enemy_mood_time": [1.0, 0.0, 10.0], "enemy_flee_chance": [0.12, 0.0, 1.0], "enemy_swarm_from": [8.0, 0.0, 1000.0],
-	"enemy_wave_time": [6.0, 1.0, 60.0], "enemy_lull_time": [1.2, 0.0, 30.0],
+	"enemy_wave_time": [6.0, 1.0, 60.0], "enemy_lull_time": [1.4, 0.0, 30.0],
 	# A climber goes round a spire that rises more than this over its prey (metres), where the way round is open.
 	"enemy_spire_over": [16.0, 0.0, 1000.0],
 	# Enemy attacks: seconds between two, before the first, and before a beam hits the same player again.

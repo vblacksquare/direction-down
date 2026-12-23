@@ -34,9 +34,9 @@ const SWARM_KEEP := 0.7
 ## A change of the swarm's plan spreads at this speed, m/s.
 const RIPPLE := 14.0
 ## In a wave the bites of a melee one come round this many times as fast: it makes up for the lulls.
-const WAVE_HASTE := 1.6
+const WAVE_HASTE := 1.75
 ## In a lull a melee enemy draws back to its reach and this, metres.
-const LULL_BACK := 1.6
+const LULL_BACK := 2.8
 ## Flankers go round to this far off the side the crowd is on (radians), at this distance, metres.
 const FLANK_ANGLE := 2.5
 const FLANK_RING := 3.2
@@ -260,7 +260,7 @@ func _plan(targets: Array) -> void:
 			var at: Vector3 = t[1]
 			var off := Vector2(p.x - at.x, p.z - at.z)
 			var d2 := off.length_squared()
-			if d2 < best_d2 and absf(p.y - at.y) < 3.0:
+			if d2 < best_d2 and absf(p.y - e.defs[e.etype[i]].fly_height - at.y) < 3.0:
 				best = t[0]
 				best_d2 = d2
 				from = off
@@ -332,7 +332,9 @@ func think(i: int, def: EnemyDef, p: Vector3, peer: int, target_pos: Vector3, di
 	lift[i] = 0.0
 	var hurt := e.hp[i] < _hp[i]
 	_hp[i] = e.hp[i]
-	if dist > AWARE or dist < 0.001 or absf(target_pos.y - p.y) >= LEVEL_DY or e.hunt.off_ground.has(peer) or e.posts.has(i):
+	# A flyer is as high as it hangs above whoever it is after.
+	if dist > AWARE or dist < 0.001 or absf(target_pos.y - p.y + def.fly_height) >= LEVEL_DY + def.fly_height * 0.5 \
+			or e.hunt.off_ground.has(peer) or e.posts.has(i):
 		wave[i] = -1
 		return
 	# A new shot: between shots it moves the other way.
@@ -370,7 +372,8 @@ func think(i: int, def: EnemyDef, p: Vector3, peer: int, target_pos: Vector3, di
 					break
 		_enter(i, pick, seconds)
 	var def_mood := moods[mood[i]]
-	haste[i] = def_mood.haste
+	# Only bites come round faster: a shot more is a shot more at any range.
+	haste[i] = def_mood.haste if def.projectile == "" else 1.0
 	_turn.world = _world
 	_turn.enemy = i
 	_turn.delta = THINK / 30.0
@@ -478,7 +481,7 @@ func _enter(i: int, k: int, seconds: float) -> void:
 	mood_from[i] = now
 	mood_until[i] = now + seconds
 	quiet[i] = 0.0 if moods[k].strikes else mood_until[i]
-	haste[i] = moods[k].haste
+	haste[i] = moods[k].haste if _enemies.defs[_enemies.etype[i]].projectile == "" else 1.0
 	side[i] = 1.0 if _world.rng.randf() < 0.5 else -1.0
 
 
@@ -513,7 +516,7 @@ func _swarm(i: int, def: EnemyDef, setup: Dictionary, plan: Dictionary, p: Vecto
 		var ring := keep if ranged else reach + LULL_BACK
 		forward = clampf((dist - ring) * 0.7, -1.0, 1.0)
 		# All the same way round.
-		sideways = -spin * 0.75
+		sideways = -spin * 0.85
 		faces = true
 	elif role[i] == 0:
 		if ranged:
