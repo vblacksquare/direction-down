@@ -59,6 +59,8 @@ func _check_cards() -> void:
 					wrong.append("a number is missing: " + short + " / " + full)
 				if RegEx.create_from_string("\\d").search(short) == null:
 					wrong.append("the short text has no number: " + short)
+			if HudStyle.icon(def.mod_id, def.id) == null:
+				wrong.append("icon")
 			if not def.chest_allowed:
 				wrong.append("not in chests")
 			for trigger: String in def.triggers:

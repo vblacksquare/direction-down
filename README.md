@@ -273,8 +273,9 @@ dead. When the run's difficulty has grown enough the planet raises the alarm: fr
 fauna (shield bearers, mortars, heralds that shield others, divers), on every planet after as well.
 
 Somewhere on each planet stand two terminals of the ancients, each with three cards for sale, and an exchanger that
-takes a copy of a card and gives another of the same rarity. Cards come in three packs: stat cards, "Жатва"
-(what happens on a hit and on a kill) and "На краю" (power for taking risks).
+takes a copy of a card and gives another of the same rarity. Cards come in packs: stat cards, "Жатва"
+(what happens on a hit and on a kill), "На краю" (power for taking risks) and the vows (each gives one thing and
+takes another). A chest draws the pack first, each with the same chance, then a card inside it.
 
 ## How enemies find their way
 

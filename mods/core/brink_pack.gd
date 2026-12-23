@@ -5,8 +5,6 @@ extends RefCounted
 
 const PACK := "brink"
 const COLOR := Color(0.72, 0.48, 1.0)
-## Its chance against the other packs when a chest gives an item (the base pack: 100).
-const WEIGHT := 35.0
 
 ## One stack of the two buffs, percent: what a card adds is so many stacks.
 const STEP := 5.0
@@ -16,7 +14,7 @@ const WARD := Color(0.35, 0.7, 1.0)
 
 
 static func register(api: ModApi) -> void:
-	api.pack({"id": PACK, "weight": WEIGHT, "color": COLOR})
+	api.pack({"id": PACK, "color": COLOR})
 	api.effect({"id": "fervor", "color": Color(1.0, 0.35, 0.4), "priority": 2, "duration": 1.0, "max_stacks": 200,
 		"attack_speed_pct": STEP})
 	api.effect({"id": "haste", "color": Color(0.55, 1.0, 0.85), "priority": 1, "duration": 3.0, "max_stacks": 200,

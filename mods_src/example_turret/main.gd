@@ -24,7 +24,7 @@ func _mod_init() -> void:
 		"view": _cart_view, "color": Color(1.0, 0.75, 0.3)})
 	api.ability({"id": "example_turret_deploy", "cooldown": 20.0, "mana_cost": 30.0, "use": _deploy,
 		"color": Color(0.4, 0.85, 1.0)})
-	api.pack({"id": "example_turret", "weight": 10.0})
+	api.pack({"id": "example_turret"})
 	api.item({"id": "example_turret_kit", "pack": "example_turret", "rarity": "green",
 		"ability": "example_turret_deploy", "enemy_allowed": false})
 	api.on("run.started", func(ctx: Dictionary) -> void: place_cart(ctx.world))

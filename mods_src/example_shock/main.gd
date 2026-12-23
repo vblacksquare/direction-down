@@ -10,7 +10,7 @@ const DAMAGE_PER_STACK := 0.4
 
 func _mod_init() -> void:
 	# Every item belongs to a pack: a chest draws the pack first, by its weight against the others.
-	api.pack({"id": PACK, "weight": 10.0})
+	api.pack({"id": PACK})
 	api.item({"id": ITEM, "pack": PACK, "rarity": "green"})
 	api.on("damage.after", _on_damage_after)
 	api.log("registered %s" % ITEM)

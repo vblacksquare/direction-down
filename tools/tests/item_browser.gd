@@ -54,8 +54,15 @@ func _check_pack() -> void:
 			_check("%s's %s is in the pack" % [id, item_id], Content.items[item_id].pack, "innate")
 	_check("the sprint says how fast", "50%" in Describe.item(Content.items.skill_sprint, 1), true)
 	_check("the strafe says how far", "5.4 м" in Describe.item(Content.items.skill_dash, 1), true)
-	# The base pack against the harvest's 45 and the brink's 35.
-	_check("chests never draw the pack", [ItemBrowser.chance("innate"), snappedf(ItemBrowser.chance("base"), 0.1)], [0.0, 55.6])
+	_check("chests never draw the pack", ItemBrowser.chance("innate"), 0.0)
+	_check("the other packs have the same chance", ["harvest", "brink"].map(func(id: String) -> bool:
+		return is_equal_approx(ItemBrowser.chance(id), ItemBrowser.chance("base"))), [true, true])
+	_check("... the vows too, once open", Content.pack_weights(),
+		{"base": 100.0, "innate": 0.0, "harvest": 100.0, "brink": 100.0, "vows": 100.0})
+	_check("every pack has a picture", Content.packs.values().filter(func(d: PackDef) -> bool:
+		return HudStyle.icon(d.mod_id, "pack_" + d.id) == null).map(func(d: PackDef) -> String: return d.id), [])
+	_check("every card to be found has one", Content.items.values().filter(func(d: ItemDef) -> bool:
+		return d.pack != "" and HudStyle.icon(d.mod_id, d.id) == null).map(func(d: ItemDef) -> String: return d.id), [])
 	_check("who has the bow", ItemBrowser.sources(Content.items.bow), PackedStringArray(["С начала забега есть у персонажей: Лучник."]))
 	_check("every rarity has a name", Content.rarities.keys().filter(
 		func(id: String) -> bool: return Content.rarity_name(id) == id), [])
@@ -89,6 +96,11 @@ func _check_browser() -> void:
 	var page := menu.open_items()
 	await _frames(2)
 	_check("a card for each pack", page._pack_cards.keys(), ["base", "innate", "harvest", "brink", "vows"])
+	_check("... whose name stays clear of the picture", page._pack_cards.values().filter(func(c: Control) -> bool:
+		var title: Label = c.find_children("*", "Label", true, false)[0]
+		return title.get_global_rect().position.y < (c.get_node("Picture") as Control).get_global_rect().end.y - 4.0).map(
+			func(c: Control) -> String: return c.pack.id), [])
+	_check("... with its picture", page._pack_cards.values().filter(func(c: Node) -> bool: return not c.has_node("Picture")), [])
 	_check("the first pack is open", [page._pack, page._item_cards.size()], ["base", 23])
 	_check("... on an item that is known", page._item, "armor_plate")
 	_check("mods hear of it", seen, [["armor_plate", true]])
@@ -128,10 +140,11 @@ func _check_mod_pack() -> void:
 	add_child(page)
 	_check("a mod's pack is there, an empty one is not", page._pack_cards.keys(),
 		["base", "innate", "harvest", "brink", "vows", "test_pack"])
+	_check("... a hand of its cards in place of a picture", page._pack_cards.test_pack.has_node("Picture"), false)
 	page.show_pack("test_pack")
 	await _frames(3)
 	_check("... and fits", _layout_faults(page), [])
-	_check("its chance", absf(ItemBrowser.chance("test_pack") - 12.2) < 0.05, true)
+	_check("its chance, a quarter of the base pack's", is_equal_approx(ItemBrowser.chance("test_pack") * 4.0, ItemBrowser.chance("base")), true)
 	page.queue_free()
 
 

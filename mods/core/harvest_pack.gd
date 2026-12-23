@@ -6,8 +6,6 @@ extends RefCounted
 
 const PACK := "harvest"
 const COLOR := Color(1.0, 0.55, 0.25)
-## Its chance against the other packs when a chest gives an item (the base pack: 100).
-const WEIGHT := 45.0
 
 ## Damage a second of one stack of the base game's effects, to turn a card's number into Effects.apply's `power`.
 const BURN := 4.0
@@ -23,7 +21,7 @@ const AILMENTS: Array[String] = ["burn", "poison", "bleed", "slow", "freeze", "a
 
 
 static func register(api: ModApi) -> void:
-	api.pack({"id": PACK, "weight": WEIGHT, "color": COLOR})
+	api.pack({"id": PACK, "color": COLOR})
 	# --- White ---
 	_card(api, "ember_round", "white", {"hit": _ember}, {"chance": [30.0, 0.0, "%"], "dps": [6.0, 6.0]},
 		{"hit_effects": {"burn": 1}})

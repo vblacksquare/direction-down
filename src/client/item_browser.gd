@@ -232,11 +232,13 @@ func _rich(bbcode: String) -> RichTextLabel:
 	return text
 
 
-## A pack: its name, how much of it is found and its chance, over three of its cards held like a hand.
+## A pack: its name, how much of it is found and its chance, under its picture (icons/pack_<id>.png of its mod). One
+## without a picture shows three of its cards held like a hand.
 class PackCard:
 	extends Button
 
-	const HEIGHT := 172.0
+	const HEIGHT := 184.0
+	const PICTURE := 84.0
 	const FAN := 58.0
 
 	var pack: PackDef
@@ -246,18 +248,11 @@ class PackCard:
 		pack = p_pack
 		UiTheme.card(self)
 		custom_minimum_size = Vector2(0, HEIGHT)
-		# The rarest known ones: the last in the pack's order. Silhouettes fill the hand up.
-		var hand: Array = known.slice(-3)
-		for def: ItemDef in items:
-			if hand.size() < 3 and def not in hand:
-				hand.push_front(def)
-		for i in hand.size():
-			var at := i - (hand.size() - 1) * 0.5
-			var icon := ItemBrowser._icon(hand[i], hand[i] in known, FAN)
-			icon.pivot_offset = Vector2(FAN * 0.5, FAN * 1.6)
-			icon.rotation = at * 0.2
-			icon.position = Vector2(PACKS_WIDTH * 0.5 - FAN * 0.5 + at * 40.0, 13.0)
-			add_child(icon)
+		var tex := HudStyle.icon(pack.mod_id, "pack_" + pack.id)
+		if tex:
+			add_child(_picture(tex))
+		else:
+			_hold_hand(items, known)
 		var box := VBoxContainer.new()
 		box.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		box.add_theme_constant_override("separation", -1)
@@ -284,6 +279,38 @@ class PackCard:
 		odds.text = Describe.t("ITEMS_PACK_CHANCE").format([Describe.number(snappedf(share, 0.1))]) if share > 0.0 \
 			else Describe.t("ITEMS_PACK_NEVER")
 		box.add_child(odds)
+
+	func _picture(tex: Texture2D) -> TextureRect:
+		var picture := TextureRect.new()
+		picture.name = "Picture"
+		picture.texture = tex
+		picture.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		picture.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		picture.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+		picture.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		# A sign (.svg) is white and takes the pack's colour.
+		if not HudStyle.is_picture(tex):
+			picture.modulate = pack.color
+		picture.set_anchors_preset(Control.PRESET_CENTER_TOP)
+		picture.offset_left = -PICTURE * 0.5
+		picture.offset_right = PICTURE * 0.5
+		picture.offset_top = 7.0
+		picture.offset_bottom = 7.0 + PICTURE
+		return picture
+
+	## The rarest known cards: the last in the pack's order. Silhouettes fill the hand up.
+	func _hold_hand(items: Array, known: Array) -> void:
+		var hand: Array = known.slice(-3)
+		for def: ItemDef in items:
+			if hand.size() < 3 and def not in hand:
+				hand.push_front(def)
+		for i in hand.size():
+			var at := i - (hand.size() - 1) * 0.5
+			var icon := ItemBrowser._icon(hand[i], hand[i] in known, FAN)
+			icon.pivot_offset = Vector2(FAN * 0.5, FAN * 1.6)
+			icon.rotation = at * 0.2
+			icon.position = Vector2(PACKS_WIDTH * 0.5 - FAN * 0.5 + at * 40.0, 13.0)
+			add_child(icon)
 
 	func set_chosen(on: bool) -> void:
 		_chosen = on
