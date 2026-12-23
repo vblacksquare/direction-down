@@ -24,6 +24,9 @@ var _gold: Label
 var _empty: Label
 var _wait := 0.0
 var _shown := ""
+## Closed by the interact key and waiting for it to be let go: the player would read the same press once the mouse is
+## caught again, and open the panel anew.
+var _closing := false
 
 
 ## Opens the panel of an object on the local player's screen, in place of any other. Null if there is nothing to show
@@ -100,6 +103,10 @@ func _ready() -> void:
 
 
 func _process(delta: float) -> void:
+	if _closing:
+		if not Input.is_action_pressed("interact"):
+			_leave()
+		return
 	if _over():
 		close()
 		return
@@ -111,7 +118,8 @@ func _process(delta: float) -> void:
 
 ## Ahead of the game's own reading of these keys: Esc closes the panel and does not open the menu.
 func _input(event: InputEvent) -> void:
-	if event.is_echo():
+	# A pad's button may be both the accept and the interact key: then it presses the focused button.
+	if _closing or event.is_echo() or event.is_action_pressed("ui_accept"):
 		return
 	if event.is_action_pressed("toggle_mouse") or event.is_action_pressed("ui_cancel") \
 			or event.is_action_pressed("interact"):
@@ -120,12 +128,21 @@ func _input(event: InputEvent) -> void:
 
 
 func close() -> void:
-	if is_queued_for_deletion():
+	if _closing or is_queued_for_deletion():
 		return
-	queue_free()
 	name = "TradePanelClosing"
+	if Input.is_action_pressed("interact"):
+		_closing = true
+		visible = false
+	else:
+		_leave()
+
+
+func _leave() -> void:
+	queue_free()
+	# Not under the game's menu or the end screen, nor when another panel has taken this one's place.
 	if world.hud and not world.hud.menu_open and not world.hud.console_open and not world.run_over \
-			and not OS.has_feature("movie"):
+			and world.hud.get_node_or_null("TradePanel") == null and not OS.has_feature("movie"):
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 
 

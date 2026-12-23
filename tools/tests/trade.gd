@@ -164,6 +164,18 @@ func _check_panel() -> void:
 	esc.pressed = true
 	panel._input(esc)
 	_check("Esc closes it", panel.is_queued_for_deletion(), true)
+	var held := TradePanel.new()
+	held.world = _world
+	held.object_id = object.id
+	add_child(held)
+	Input.action_press("interact")
+	held.close()
+	held._process(0.1)
+	_check("closed with the interact key, it waits for the key to be let go",
+		[held.visible, held.is_queued_for_deletion()], [false, false])
+	Input.action_release("interact")
+	held._process(0.1)
+	_check("... and then goes", held.is_queued_for_deletion(), true)
 	_world.local_player = null
 
 
