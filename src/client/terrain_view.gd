@@ -8,7 +8,7 @@ extends Node3D
 ## made of those same layers (terrain.gdshader); without them the vertex colours are the whole look.
 ## Colours, weights and meshes are computed on the worker threads (pure functions of the layout).
 
-const CHUNK := 20
+const CHUNK := 40
 ## Width of the sand beach round the water, metres.
 const SHORE := 2.5
 

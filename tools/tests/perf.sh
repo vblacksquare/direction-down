@@ -4,6 +4,7 @@
 # Usage: tools/tests/perf.sh server [enemies] [ticks] [players]   where the server's tick goes, and a checksum of the state
 #        tools/tests/perf.sh client [enemies] [frames]   CPU time of the client's scripts per frame
 #        tools/tests/perf.sh overload [enemies] [ms added]     what gives way when the server falls behind, and whether it returns
+#        tools/tests/perf.sh render                                what is in front of the camera on each planet
 #        tools/tests/perf.sh level [enemies] [stages]    a change of level: what stops, and the first ticks
 # GODOT=path overrides Godot. Numbers move with what else the machine does: compare two versions by several
 # alternating runs and their medians.
@@ -16,8 +17,9 @@ case ${1:-} in
 	client) count=frames ;;
 	level) count=stages ;;
 	levelhash) count=seeds ;;
+	render) count=none ;;
 	overload) count=added ;;
-	*) echo "usage: perf.sh server|client|level|levelhash|overload [enemies] [ticks|frames|stages] [players]" >&2; exit 2 ;;
+	*) echo "usage: perf.sh server|client|level|levelhash|overload|render [enemies] [ticks|frames|stages] [players]" >&2; exit 2 ;;
 esac
 args=(--enemies="${2:-300}")
 [ -n "${3:-}" ] && args+=(--$count="$3")
