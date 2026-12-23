@@ -260,6 +260,9 @@ func tick(delta: float) -> void:
 		return
 	for id: int in _moving.keys():
 		var m: Dictionary = _moving[id]
+		# A mod's `update` may have removed it on this very step.
+		if not list.has(id):
+			continue
 		var o: Dictionary = list[id]
 		m.time += delta
 		var share := 1.0 if m.seconds <= 0.0 else minf(m.time / m.seconds, 1.0)
@@ -276,7 +279,7 @@ func tick(delta: float) -> void:
 		if share >= 1.0:
 			o.erase("moving")
 			var def := def_of(o)
-			if def.obstacle and o.has("body"):
+			if def and def.obstacle and o.has("body"):
 				_stand_on_ground(o, def)
 				_make_room(o, def)
 			_update(o)
@@ -284,7 +287,7 @@ func tick(delta: float) -> void:
 
 func _update(o: Dictionary) -> void:
 	var def := def_of(o)
-	if o.has("node") and def.update.is_valid():
+	if o.has("node") and def and def.update.is_valid():
 		def.update.call(o.node, o)
 
 
