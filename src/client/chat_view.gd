@@ -25,6 +25,8 @@ var _feed: VBoxContainer
 var _page: Page
 var _log: RichTextLabel
 var _line: LineEdit
+## Whom a line goes to: everybody, or the team alone. Shown while this player is in a team.
+var _channel: Button
 var _phrases: HFlowContainer
 var _people: HFlowContainer
 ## [{"label": Label, "at": msec}], oldest first.
@@ -91,6 +93,7 @@ func open() -> void:
 	_recapture = Input.mouse_mode == Input.MOUSE_MODE_CAPTURED
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	_set_hud(true)
+	_channel.visible = _team() != ""
 	_fill_phrases()
 	_fill_people()
 	_line.grab_focus()
@@ -118,13 +121,24 @@ func submit(text: String) -> void:
 		chat.note(line)
 		console.submit(line.substr(1))
 	elif line != "":
-		chat.send(line)
+		chat.send(line, to_team())
 	close()
 
 
 func say_phrase(id: String) -> void:
 	if chat and enabled():
-		chat.send_phrase(id)
+		chat.send_phrase(id, to_team())
+
+
+## Whether what is said now goes to the team alone.
+func to_team() -> bool:
+	return _channel.button_pressed and _team() != ""
+
+
+## This player's team, "" without one.
+static func _team() -> String:
+	var world := ModMessages.world
+	return world.teams.team_of(world.local_player.peer_id) if world and world.local_player else ""
 
 
 ## The lines as they are on screen now, for tests.
@@ -150,7 +164,11 @@ static func colour_of(line: Dictionary) -> Color:
 
 static func written(line: Dictionary) -> String:
 	var words := Chat.text_of(line)
-	return "%s: %s" % [line.name, words] if line.kind in ["say", "phrase"] else words
+	if line.kind not in ["say", "phrase"]:
+		return words
+	# A line of the team says so in words, not by its colour alone.
+	var mark := "[%s] " % TranslationServer.translate("CHAT_TEAM") if line.get("team", "") != "" else ""
+	return "%s%s: %s" % [mark, line.name, words]
 
 
 func _on_line(line: Dictionary) -> void:
@@ -287,6 +305,12 @@ func _build_page() -> void:
 	_line.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_line.text_submitted.connect(submit)
 	row.add_child(_line)
+	_channel = _button("CHAT_ALL", func() -> void: pass)
+	_channel.name = "Channel"
+	_channel.toggle_mode = true
+	_channel.visible = false
+	_channel.toggled.connect(func(on: bool) -> void: _channel.text = "CHAT_TEAM" if on else "CHAT_ALL")
+	row.add_child(_channel)
 	var send := _button("CHAT_SEND", func() -> void: submit(_line.text))
 	send.name = "Send"
 	row.add_child(send)

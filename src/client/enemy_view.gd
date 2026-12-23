@@ -429,15 +429,29 @@ func _side_record(slot: int) -> Variant:
 	return s if s != null and c != null and s[0] == c[0] else null
 
 
-## Whether the enemy in `slot` fights for the players.
+## Whether the enemy in `slot` fights for the players: not for another team than this player's.
 func is_ally(slot: int) -> bool:
 	var s: Variant = _side_record(slot) if not sides.is_empty() else null
-	return s != null and s[1] == EnemySides.PLAYERS
+	return s != null and s[1] == EnemySides.PLAYERS and _team_stand(s[2]) >= 0
 
 
-## Whether the players' attacks, aim and marks pass over it: an ally, with friendly fire off.
+## Whether the players' attacks, aim and marks pass over it: an ally of one's own team, or any with friendly fire off.
 func spared(slot: int) -> bool:
-	return is_ally(slot) and sides[slot][3]
+	var s: Variant = _side_record(slot) if not sides.is_empty() else null
+	if s == null or s[1] != EnemySides.PLAYERS:
+		return false
+	var stand := _team_stand(s[2])
+	return stand > 0 or (stand == 0 and s[3])
+
+
+## How the team of an ally's owner stands to this player's: 1 the same, -1 another, 0 no teams to tell.
+func _team_stand(owner_id: int) -> int:
+	var world := get_parent() as World
+	if owner_id == 0 or world == null or not world.teams.active:
+		return 0
+	var mine := world.teams.team_of(multiplayer.get_unique_id())
+	var theirs := world.teams.team_of(owner_id)
+	return 0 if mine == "" or theirs == "" else 1 if mine == theirs else -1
 
 
 ## The peer id of the player an ally belongs to, 0 for none.

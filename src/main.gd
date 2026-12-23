@@ -446,6 +446,7 @@ func _open_lobby_screen() -> void:
 	_lobby_screen.character_chosen.connect(_lobby.send_character)
 	_lobby_screen.character_chosen.connect(func(id: String) -> void: Profile.set_choice("", id))
 	_lobby_screen.settings_changed.connect(_lobby.send_settings)
+	_lobby_screen.team_chosen.connect(_lobby.send_team)
 	_lobby_screen.leave_requested.connect(_leave_game, CONNECT_DEFERRED)
 	if chat_view:
 		chat_view.set_lobby(true)

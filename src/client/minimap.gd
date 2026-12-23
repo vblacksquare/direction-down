@@ -303,8 +303,9 @@ func _marks() -> Array:
 	for p: Player in world.players.values():
 		# A player who joined late is nowhere on the map.
 		if p != view and not p.waiting:
-			out.append({"kind": "player", "position": p.position, "alive": p.alive, "player": p.peer_id,
-				"color": UiStyle.bone if p == world.local_player else UiStyle.spirit, "inset": 7.0, "edge": true})
+			out.append(TeamLook.on_map(world, p, {"kind": "player", "position": p.position, "alive": p.alive,
+				"player": p.peer_id, "color": UiStyle.bone if p == world.local_player else UiStyle.spirit,
+				"inset": 7.0, "edge": true}))
 	# The local player, or the one it watches, is always in the middle, looking up.
 	out.append({"kind": "player", "position": view.position, "alive": view.alive, "player": view.peer_id,
 		"color": UiStyle.bone if view == world.local_player else UiStyle.spirit, "me": true})
@@ -341,7 +342,12 @@ func _draw_entry(m: Dictionary) -> void:
 		"boss":
 			_draw_boss(at)
 		"player":
-			_draw_player(at, color, bool(m.get("alive", true)))
+			# Of a team: its mark, which says it without the colour; the player in the middle keeps the arrow.
+			if m.has("team_mark") and not m.get("me", false):
+				Access.draw_mark(_icons, at, 4.6, str(m.team_mark),
+					color if bool(m.get("alive", true)) else Color(color, 0.4))
+			else:
+				_draw_player(at, color, bool(m.get("alive", true)))
 		_:
 			_draw_mark(at, color, float(m.get("size", 3.5)))
 
