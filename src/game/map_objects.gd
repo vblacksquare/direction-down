@@ -310,6 +310,8 @@ func use(p: Player, object: Dictionary) -> void:
 		if not object.used:
 			refresh(object)
 		return
+	var was_from := world.gain_from
+	world.gain_from = object.pos
 	# The dice are rolled only where there is a chance to lose, so that everything else draws as before.
 	var won: bool = ctx.chance >= 1.0 or world.rng.randf() < ctx.chance
 	var item_id := ""
@@ -318,7 +320,7 @@ func use(p: Player, object: Dictionary) -> void:
 		if int(object.wins) >= def.uses:
 			_spend(object, def)
 		if ctx.gold > 0:
-			world._share_gold(ctx.gold)
+			world._share_gold(ctx.gold, object.pos)
 		if ctx.item_chance >= 1.0 or world.rng.randf() < ctx.item_chance:
 			item_id = _reward_item(def, ctx.rarities, object, p)
 		if def.on_use.is_valid():
@@ -332,6 +334,7 @@ func use(p: Player, object: Dictionary) -> void:
 	ctx["won"] = won
 	ctx["item"] = item_id
 	Hooks.emit("object.used", ctx)
+	world.gain_from = was_from
 
 
 ## A use of an object with choices: it gets ready (`on_use`), everybody gets its state, the player its panel.
@@ -365,7 +368,10 @@ func choose(p: Player, id: int, key: Variant) -> String:
 		"position": object.pos, "key": key, "cancel": false}
 	if Hooks.emit("object.choose", ctx).cancel or object.used:
 		return "HUD_TRADE_GONE"
+	var was_from := world.gain_from
+	world.gain_from = object.pos
 	var result: Dictionary = def.choose.call(world, p, object, ctx.key)
+	world.gain_from = was_from
 	if result.has("error"):
 		if p.peer_id in world.ready_peers:
 			world.push_event(["msg", p.peer_id, result.error])
@@ -398,8 +404,10 @@ func complete(object: Dictionary, p: Player = null) -> void:
 		p = living[0] if not living.is_empty() else null
 	if int(object.wins) >= def.uses:
 		_spend(object, def)
+	var was_from := world.gain_from
+	world.gain_from = object.pos
 	if ctx.gold > 0:
-		world._share_gold(ctx.gold)
+		world._share_gold(ctx.gold, object.pos)
 	var item_id := ""
 	if p and (ctx.item_chance >= 1.0 or world.rng.randf() < ctx.item_chance):
 		item_id = _reward_item(def, ctx.rarities, object, p)
@@ -412,6 +420,7 @@ func complete(object: Dictionary, p: Player = null) -> void:
 	ctx["won"] = true
 	ctx["item"] = item_id
 	Hooks.emit("object.used", ctx)
+	world.gain_from = was_from
 
 
 ## Server: every client is told the tries, wins and `state` of an object again.

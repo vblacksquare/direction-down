@@ -456,6 +456,11 @@ world.currencies.spend(player, "echo", 3.0)         # server; false if there is 
 world.currencies.of(player, "echo")                 # server: anybody; client: this player
 ```
 
+A player who is paid sees it: the purse at the top left counts up and shows "+3". What a container or a camp pays also
+bursts out of it and flies to them (the effect `gain`, see [Effects](#effects)); that goes for a currency added from
+`object.used`, `camp.cleared` or an object's `choose`, and for `world.currencies.add(player, id, amount, reason, position)`
+with a place of your own.
+
 `keep` false leaves it behind with each planet; `always` true shows it even at zero. Everything is cleared when a run
 starts over.
 
@@ -1576,6 +1581,7 @@ same lookup, so a change reaches every use of them:
 | `shockwave` | The ring of a stamp on the ground | `radius` |
 | `ability` | The ring where an ability was used | |
 | `treasure` | A container falling open | |
+| `gain` | Money just paid: coins burst out of what paid and fly to the player, "+$25" over the spot (payments close by add up) | `amount, currency` ("" gold), `player` |
 | `ghost_lightning` | The bolt of the ghost hand and its chain | `from, to, hand, skin, power` |
 | `ghost_splash` | Ghostly liquid splashing off a body | `dir, power` |
 | `ghost_grasp` | The giant hand (`size` and `duration` do nothing: its times are the server's) | `radius, seconds, viewer, middle` |
@@ -2648,6 +2654,7 @@ and may be lost, so use them for effects, not for game state.
 | `unthrow` | peer id, position: a throw was cancelled |
 | `knife` | peer id |
 | `msg` | peer id, text key |
+| `gain` | currency id ("" gold), position, amount each got, peer ids: a container, a camp or a currency with a place has paid |
 | `ability` | peer id, ability index, position |
 | `vfx` | effect id, position, args (optional): a mod's own, see [Effects](#effects) |
 | `arcs` | from, ends (lightning) |

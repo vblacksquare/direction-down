@@ -6,7 +6,7 @@ class_name Fx
 ## The effects of the game a mod may draw over or recolour.
 const BUILTIN := ["damage_number", "tracer", "burst", "arcs", "impact", "shockwave", "ability", "treasure",
 	"ghost_lightning", "ghost_splash", "ghost_grasp", "projectile_impact", "dash_trail", "slide_ward", "slide_slick",
-	"slide_cut", "blade_trail"]
+	"slide_cut", "blade_trail", "gain"]
 
 const MAX_NUMBERS := 60
 
@@ -108,6 +108,12 @@ static func draw_builtin(id: String, parent: Node3D, args: Dictionary) -> Node:
 		"projectile_impact":
 			return ProjectileView.draw_impact(parent, at, _or(color, Color.WHITE), float(args.get("radius", 0.0)), size,
 				time, shine)
+		"gain":
+			var paid := str(args.get("currency", ""))
+			var def_of_paid: CurrencyDef = Content.currencies.get(paid)
+			return GoldBurst.pay(parent, at, float(args.get("amount", 1.0)), paid,
+				_or(color, def_of_paid.color if def_of_paid else HudStyle.GOLD), args.get("player") as Node3D, size, time,
+				shine, bool(args.get("warmup", false)))
 		"dash_trail":
 			var player := args.get("player") as Player
 			if player:

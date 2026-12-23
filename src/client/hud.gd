@@ -95,6 +95,8 @@ var menu_open := false
 var console_open := false
 ## CurrencyDef id -> its number beside the gold.
 var _currency_labels: Dictionary = {}
+## "" (gold) and CurrencyDef ids -> PurseCount.
+var _purses: Dictionary = {}
 var _objectives: ObjectivesView
 ## Parts that dim in combat.
 var _calm: Array[Control] = []
@@ -144,12 +146,15 @@ func _ready() -> void:
 	money.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	gold.add_child(money)
 	money.add_child(_gold_label)
+	_purses[""] = PurseCount.new(_gold_label, UiStyle.bone, func(n: int) -> String: return tr("HUD_GOLD") % n)
 	for id: String in Content.currencies:
+		var def: CurrencyDef = Content.currencies[id]
 		var label := HudStyle.caption(24)
 		label.name = id.to_pascal_case()
-		label.modulate = (Content.currencies[id] as CurrencyDef).color
+		label.modulate = def.color
 		money.add_child(label)
 		_currency_labels[id] = label
+		_purses[id] = PurseCount.new(label, def.color, func(n: int) -> String: return "%s %d" % [tr(def.name_key), n])
 	# Four to a row: a longer one would run under the boss's health.
 	_items_box = HFlowContainer.new()
 	_items_box.custom_minimum_size = Vector2(4 * HudWidgets.ItemIcon.SIDE + 3 * 5, 0)
@@ -562,13 +567,10 @@ func _update(delta: float) -> void:
 	_barrier_label.text = "+%d" % roundi(barrier)
 	_mana_bar.set_values(p.mana, p.stats["max_mana"])
 	_mana_label.text = str(floori(p.mana))
-	_gold_label.text = tr("HUD_GOLD") % int(p.gold)
+	(_purses[""] as PurseCount).update(int(p.gold), delta)
 	for id: String in _currency_labels:
-		var def: CurrencyDef = Content.currencies[id]
 		var amount := int(world.currencies.of(p, id))
-		var label: Label = _currency_labels[id]
-		label.visible = amount > 0 or def.always
-		label.text = "%s %d" % [tr(def.name_key), amount]
+		(_purses[id] as PurseCount).update(amount, delta, amount > 0 or (Content.currencies[id] as CurrencyDef).always)
 	_update_abilities(p, delta)
 	_effects.update(p.effects)
 	_update_combat(p, barrier, delta)
@@ -781,6 +783,9 @@ func _update_combat(p: Player, barrier: float, delta: float) -> void:
 	_calm_alpha = move_toward(_calm_alpha, target, delta * (3.0 if target < _calm_alpha else 0.8))
 	for c in _calm:
 		c.modulate.a = _calm_alpha
+	# Money coming in is seen in a fight too: a barrel is often shot open.
+	if _purses.values().any(func(purse: PurseCount) -> bool: return purse.busy()):
+		_calm[0].modulate.a = 1.0
 
 
 ## Whether the HUD is in combat mode (for tests).

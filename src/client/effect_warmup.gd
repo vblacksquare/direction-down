@@ -18,7 +18,7 @@ const SECONDS := 1.0
 ## The effects _play() draws itself; a mod's change to one of them is drawn by that. "dash_trail" needs a hero who
 ## runs, so it is not drawn at all.
 const DRAWN := ["damage_number", "tracer", "burst", "arcs", "impact", "shockwave", "ability", "treasure",
-	"ghost_lightning", "dash_trail"]
+	"ghost_lightning", "dash_trail", "gain"]
 
 var _world: World
 var _hero: Node3D
@@ -207,6 +207,7 @@ func _play() -> void:
 	Fx.shockwave(_stage, Vector3.ZERO, 1.0)
 	Fx.ability(_stage, Vector3.ZERO, Color.WHITE)
 	Fx.treasure(_stage, Vector3.ZERO, Color.WHITE)
+	Fx.show("gain", _stage, {"position": Vector3.ZERO, "amount": 1234567890.0, "warmup": true})
 	_play_mods(side)
 	# Every digit in both sizes, an ordinary hit's and a critical one's.
 	for crits: int in [0, 2]:
