@@ -43,6 +43,7 @@ var access_presets: Dictionary = {}  # id -> {"name_key", "values"}, the mods' r
 var actions: Dictionary = {}   # id -> ActionDef, keys of mods
 var damage_types: Dictionary = {}  # id -> DamageTypeDef, the mods' beside physical, magical and pure
 var currencies: Dictionary = {}  # id -> CurrencyDef, the mods' beside gold
+var threats: Dictionary = {}  # id -> ThreatDef, the stages the HUD names the difficulty by
 ## [kind, id, mod it was of, mod that replaced it] of every definition one mod took from another.
 var replaced: Array = []
 var screens: Dictionary = {}     # id -> {"title_key", "build", "width", "mod_id"}, pages of mods (ModScreen)
@@ -237,6 +238,11 @@ func register_ground_mark(def: GroundMarkDef) -> void:
 	ground_marks[def.id] = def
 
 
+func register_threat(def: ThreatDef) -> void:
+	_note_replaced("threat stage", threats.get(def.id), def)
+	threats[def.id] = def
+
+
 func register_vfx(def: VfxDef) -> void:
 	_note_replaced("effect look", vfx.get(def.id), def)
 	vfx[def.id] = def
@@ -428,6 +434,7 @@ func clear() -> void:
 	replaced.clear()
 	damage_types.clear()
 	currencies.clear()
+	threats.clear()
 	screens.clear()
 	stats.clear()
 	rarities.clear()

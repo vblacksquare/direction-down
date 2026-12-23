@@ -249,6 +249,7 @@ never checked. Private repositories are not supported.
 | `api.weather({...})` | A kind of weather, see [Weather](#weather) |
 | `api.dials({...})`, `api.dial({...})` | Turns time, sizes, damage and other multipliers of the game; adds one of your own, see [Dials](#dials) |
 | `api.mode({...})` | A game mode, see [Game modes and levels](#game-modes-and-levels) |
+| `api.threat({...})` | A stage of threat the HUD shows the difficulty by, see [Stages of threat](#stages-of-threat) |
 | `api.difficulty({...})`, `api.modifier({...})` | A difficulty of the run, a twist to play it with, see [Difficulty and run modifiers](#difficulty-and-run-modifiers) |
 | `api.action({...})`, `api.movement({...})`, `api.motor_state({...})` | A key, the numbers of the movement, state of a move of your own, see [Movement](#movement) |
 | `api.map_object({...})` | Something on the map that can be used once, see [Map objects](#map-objects) |
@@ -2255,6 +2256,24 @@ id counts. A modifier's `hooks` run only while it is on, on the server and on ev
 a body can do (`stats.compute`, `move.before`) must do the same on both, anything that changes the match belongs to the
 server's hooks. What the run is played with: `RunOptions.difficulty`, `RunOptions.modifiers`, `RunOptions.has(id)`;
 `level.rules` gets it as `options`.
+
+### Stages of threat
+
+The HUD does not show the difficulty as a number but as a named stage, its name in its colour and a stroke that fills
+towards the next one; pointing at it (with the sheet open or the cursor's key held) says what the stage does and what
+the next one will, and about how long until it. The stages are data, a `both` mod's:
+
+```gdscript
+api.threat({"id": "doom", "from": 6.0, "color": Color(0.7, 0.36, 0.55)})     # moves one of the game's
+api.threat({"id": "the_end", "from": 8.0, "color": Color(0.9, 0.2, 0.3)})    # a new one, name THREAT_THE_END
+```
+
+The game's (`mods/core/threats.gd`): `quiet` 1.0, `wary` 1.5, `danger` 2.2, `hunt` 3.0, `onslaught` 4.0, `doom` 5.5.
+A stage only names and colours a range of difficulty. The numbers the tip shows are worked out from what the game goes
+by: the rules `enemy_health_per_difficulty`, `director_rate_*`, `elite_chance_*`, `enemy_item_*`, `kill_gold_exponent`,
+`alarm_difficulty_scale`, the dials `enemy_health`, `enemy_damage`, `difficulty_growth`, `EnemyDef.min_difficulty`,
+`EliteDef.min_difficulty`, `Fauna` and `AlarmDef`. What a mod does in a hook (`difficulty.compute`, `director.rate`,
+`level.fauna`) is not in the tip, except that the time to the next stage follows the growth actually seen.
 
 ## Achievements and unlocks
 

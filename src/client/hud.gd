@@ -22,7 +22,9 @@ var _gold_label: Label
 var _items_box: HFlowContainer
 var _timer_label: Label
 var _difficulty_label: Label
-var _difficulty_bar: HudWidgets.DifficultyBar
+var _difficulty_bar: HudWidgets.ThreatBar
+## How fast the difficulty grows, for the tip that says when the next stage comes.
+var _threat := Threat.new()
 var _journey_label: JourneyLabel
 var _options_label: OptionsLabel
 var _minimap: Minimap
@@ -179,7 +181,7 @@ func _ready() -> void:
 	timer_row.add_child(danger)
 	_difficulty_label = HudStyle.caption(18, UiStyle.dim)
 	danger.add_child(_difficulty_label)
-	_difficulty_bar = HudWidgets.DifficultyBar.new()
+	_difficulty_bar = HudWidgets.ThreatBar.new()
 	danger.add_child(_difficulty_bar)
 	_journey_label = JourneyLabel.new()
 	danger.add_child(_journey_label)
@@ -356,6 +358,7 @@ func _ready() -> void:
 	root.add_child(_captions)
 
 	_sheet = StatSheet.new()
+	_sheet.difficulty_tip = threat_tip
 	_sheet.drop_requested.connect(func(item_id: String) -> void: world.request_drop(item_id))
 	root.add_child(_sheet)
 	_tip = HoverTip.new()
@@ -539,8 +542,7 @@ func _update(delta: float) -> void:
 	var t := int(world.run_time)
 	_timer_label.text = "%02d:%02d" % [t / 60, t % 60]
 	var stands := world.paused and not world.loading_level
-	_difficulty_label.text = (tr("HUD_PAUSED") if stands else tr("HUD_DIFFICULTY") % world.difficulty).to_upper()
-	_difficulty_bar.set_difficulty(world.difficulty)
+	_update_threat(stands)
 	_objectives.world = world
 	_objectives.update()
 	_journey_label.update(world)
@@ -609,6 +611,33 @@ func _update(delta: float) -> void:
 		_emit_update(p)
 
 
+## The name of the stage of threat at the top right, in its colour, and the stroke towards the next one.
+func _update_threat(stands: bool) -> void:
+	var list := Threat.stages()
+	var i := Threat.stage_at(world.difficulty)
+	var stage: ThreatDef = list[i] if i >= 0 else null
+	var words := tr(stage.name_key) if stage else tr("HUD_DIFFICULTY") % world.difficulty
+	_difficulty_label.text = (tr("HUD_PAUSED") if stands else words).to_upper()
+	var color: Color = stage.color if stage and not stands else UiStyle.dim
+	if _difficulty_label.get_theme_color("font_color") != color:
+		_difficulty_label.add_theme_color_override("font_color", color)
+	_difficulty_bar.set_difficulty(world.difficulty)
+	var info := world.level_info()
+	_threat.observe(world.run_time, world.difficulty,
+		Threat.rule_rate(world.run_player_count(), int(info.get("stage", 0))))
+
+
+## What the tip over the difficulty says (Threat.tip).
+func threat_tip() -> Dictionary:
+	var info := world.level_info()
+	var stage := int(info.get("stage", 0))
+	var players := world.run_player_count()
+	return Threat.tip({"difficulty": world.difficulty, "players": players, "alive": world.alive_player_count(),
+		"journey_stage": stage, "planet": PlanetDef.current.id if PlanetDef.current else "",
+		"raised": world.alarm_view.raised() if world.alarm_view else [],
+		"rate": _threat.rate(Threat.rule_rate(players, stage)), "options": info.get("options", {})})
+
+
 ## Everything the HUD shows of the player as plain data, for a mod that draws its own.
 func _emit_update(p: Player) -> void:
 	var abilities: Array = []
@@ -633,7 +662,12 @@ func _emit_update(p: Player) -> void:
 		"barrier": p.barrier[0] + p.barrier[1] + p.barrier[2], "mana": p.mana, "max_mana": p.stats["max_mana"],
 		"gold": p.gold, "currencies": money, "alive": p.alive}, "abilities": abilities, "items": p.items,
 		"effects": effects, "boss": boss, "hint": _hint_label.text if _hint.visible else "", "center": _center.text,
-		"run_time": world.run_time, "difficulty": world.difficulty})
+		"run_time": world.run_time, "difficulty": world.difficulty, "threat": _threat_id()})
+
+
+func _threat_id() -> String:
+	var i := Threat.stage_at(world.difficulty)
+	return (Threat.stages()[i] as ThreatDef).id if i >= 0 else ""
 
 
 func _update_sheet(p: Player) -> void:
@@ -680,7 +714,7 @@ func _update_sheet(p: Player) -> void:
 		for id: String in _currency_labels:
 			if (_currency_labels[id] as Label).visible:
 				owned += "  ·  " + (_currency_labels[id] as Label).text
-		_sheet.set_run(owned, _timer_label.text, _difficulty_label.text)
+		_sheet.set_run(owned, _timer_label.text, _difficulty_label.text, _difficulty_label.get_theme_color("font_color"))
 		_sheet.hover(at)
 	if pointing:
 		spot = _pointed(at)
@@ -697,6 +731,7 @@ func _pad_entries() -> Array:
 	var out: Array = _sheet.entries()
 	out.append_array(_tips.keys())
 	out.append(_barrier_label)
+	out.append((_parts["difficulty"] as HudPart).control)
 	return out
 
 
@@ -747,6 +782,9 @@ func _pointed(at: Vector2) -> Array:
 	var p := world.local_player if world else null
 	if p == null:
 		return []
+	var danger: Control = (_parts["difficulty"] as HudPart).control
+	if danger.is_visible_in_tree() and danger.get_global_rect().has_point(at):
+		return [threat_tip(), danger.get_global_rect(), false]
 	if _effects.is_visible_in_tree():
 		var hit := _effects.effect_at(at)
 		if not hit.is_empty() and p.effects.has(hit[0]):

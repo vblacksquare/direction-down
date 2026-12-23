@@ -194,41 +194,45 @@ class ThinBar:
 		Ink.paint_stroke(get_canvas_item(), r, color, 0.0, ratio, true, 1)
 
 
-## Difficulty as tally marks: one per step of 1.0 from difficulty 1, the current one filling from below.
-## Past the last mark all of them are blood.
-class DifficultyBar:
+## The difficulty under the name of its stage of threat: a stroke that fills towards the next stage, and at its end a
+## dab of the colour that comes then.
+class ThreatBar:
 	extends Control
 
-	const MARKS := 5
-	const MARK := Vector2(7, 18)
-	const GAP := 6.0
-	const LEAN := 5.0
+	const WIDTH := 132.0
+	const HEIGHT := 8.0
+	const NEXT := 9.0
+	const GAP := 4.0
 
-	var difficulty := 1.0
+	var ratio := 0.0
+	var color := Color.WHITE
+	## Transparent past the last stage.
+	var next_color := Color.TRANSPARENT
 
 	func _init() -> void:
 		mouse_filter = Control.MOUSE_FILTER_IGNORE
-		custom_minimum_size = Vector2(MARKS * MARK.x + (MARKS - 1) * GAP + LEAN, MARK.y)
+		custom_minimum_size = Vector2(WIDTH, HEIGHT)
+		size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 
-	func set_difficulty(d: float) -> void:
-		if absf(d - difficulty) > 0.002:
-			difficulty = d
+	func set_difficulty(difficulty: float) -> void:
+		var list := Threat.stages()
+		var i := Threat.stage_at(difficulty)
+		var now: Color = (list[i] as ThreatDef).color if i >= 0 else UiStyle.bone
+		var after: Color = (list[i + 1] as ThreatDef).color if i >= 0 and i + 1 < list.size() else Color.TRANSPARENT
+		var r := Threat.progress(difficulty) if i >= 0 else 0.0
+		if absf(r - ratio) > 0.004 or now != color or after != next_color:
+			ratio = r
+			color = now
+			next_color = after
 			queue_redraw()
 
 	func _draw() -> void:
-		var pos := maxf(difficulty - 1.0, 0.0)
-		for i in MARKS:
-			var at := Vector2(i * (MARK.x + GAP), 0.0)
-			_mark(at, 1.0, UiStyle.track)
-			_mark(at, clampf(pos - i, 0.0, 1.0), UiStyle.blood if pos >= MARKS else UiStyle.bone)
-
-	func _mark(at: Vector2, part: float, color: Color) -> void:
-		if part <= 0.05:
-			return
-		var y := MARK.y * (1.0 - part)
-		draw_colored_polygon(PackedVector2Array([
-			at + Vector2(LEAN * part, y), at + Vector2(LEAN * part + MARK.x, y),
-			at + Vector2(MARK.x, MARK.y), at + Vector2(0.0, MARK.y)]), color)
+		var item := get_canvas_item()
+		var r := Rect2(0.0, 0.0, size.x - NEXT - GAP, size.y)
+		Ink.paint_stroke(item, r, UiStyle.track, 0.0, 1.0, true, 1)
+		Ink.paint_stroke(item, r, color, 0.0, ratio, true, 1)
+		var dab := Rect2(size.x - NEXT, 0.0, NEXT, size.y)
+		Ink.paint_stroke(item, dab, next_color if next_color.a > 0.0 else color, 0.0, 1.0, true, 1)
 
 
 ## An item: its picture over a glow and a line in the rarity colour, or its sign (or two letters) in that

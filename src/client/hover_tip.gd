@@ -7,7 +7,8 @@ extends InkPanel
 ## A tip is a dictionary, every key but `title` optional: {title, color, icon (a texture), level or badge (a text in
 ## the level's place), kind (a line under the title), time ([seconds left, of how many]), about (BBCode), stats (lines
 ## of numbers), effects (what it puts on enemies: [{title, color, icon, text}]), upgrades (lines of Describe: what the
-## next level improves; empty says there are none), cost (mana), cooldown (seconds), lore, foot}.
+## next level improves; empty says there are none), next_title (the heading over upgrades instead of "next level"),
+## cost (mana), cooldown (seconds), lore, foot}.
 ## Hook "sheet.tip": mods may change it before it is shown.
 
 const WIDTH := 320.0
@@ -321,7 +322,7 @@ func _build() -> void:
 		_effects.add_child(_effect_block(effect, width))
 
 	var upgrades: PackedStringArray = tip.get("upgrades", PackedStringArray())
-	_next.text = tr("TIP_NEXT_LEVEL").to_upper()
+	_next.text = str(tip.get("next_title", tr("TIP_NEXT_LEVEL"))).to_upper()
 	_next.visible = not upgrades.is_empty()
 	_fill_rich(_lines, "\n".join(upgrades) if _next.visible else tr("TIP_NO_UPGRADES") if tip.has("upgrades") else "", width)
 	_price.set_price(float(tip.get("cost", 0.0)), float(tip.get("cooldown", 0.0)))

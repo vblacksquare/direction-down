@@ -488,6 +488,15 @@ func difficulty(d: Dictionary) -> DifficultyDef:
 	return def
 
 
+## A stage of threat the HUD shows the difficulty by (ThreatDef): "id", "from" (the difficulty it begins at), "color",
+## "name_key". An id that is there already replaces that stage. Clients read it: a both-side mod has to bring it.
+func threat(d: Dictionary) -> ThreatDef:
+	var def := ThreatDef.new(d, mod.id)
+	_check_fields("threat stage", def, d)
+	Content.register_threat(def)
+	return def
+
+
 ## A twist of the run, offered in the lobby (ModifierDef): "id", "dials", "rules", "hooks", which run only while it is
 ## on. Belongs in a both-side mod.
 func modifier(d: Dictionary) -> ModifierDef:

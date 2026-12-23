@@ -59,6 +59,11 @@ func reset() -> void:
 	_flares.clear()
 
 
+## Ids of the alarms that are up, as far as this client has been told.
+func raised() -> Array:
+	return _marks.keys()
+
+
 ## `quiet`: it went up before this player could see it.
 func raise(id: String, quiet: bool) -> void:
 	var def: AlarmDef = Content.alarms.get(id)
