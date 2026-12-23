@@ -460,9 +460,9 @@ static func _blow(parent: Node3D, args: Dictionary) -> Node:
 			motes.puff(p + Vector3(0.0, 0.4, 0.0), throw * 0.5 + Vector3(0.0, randf_range(0.5, 2.5), 0.0), DUST,
 				randf_range(1.6, 2.6), 1.2, randf_range(3.2, 5.0), 2.2, 0.35)
 		var splinter := i % 5 == 0
-		var size := Vector3(0.2, 0.16, randf_range(0.8, 1.6)) if splinter else _chunk(randf_range(0.14, 0.38))
+		var size := Vector3(0.2, 0.17, randf_range(0.5, 1.0)) if splinter else _chunk(randf_range(0.14, 0.38))
 		clods.fling(p + Vector3(0.0, 0.2, 0.0), throw + Vector3(0.0, randf_range(4.0, 11.0), 0.0),
-			WOOD if splinter else (STONE if i % 5 == 1 else EARTH), size, randf_range(1.4, 2.6), p.y)
+			WOOD.darkened(0.4) if splinter else (STONE if i % 5 == 1 else EARTH), size, randf_range(1.4, 2.6), p.y)
 	motes.lamp(at + _way(yaw) * reach * 0.6 + Vector3(0.0, 1.5, 0.0), args.get("color", LIGHT), 3.0, 9.0, 0.25)
 	return motes
 
@@ -486,9 +486,9 @@ static func _eruption(parent: Node3D, args: Dictionary) -> Node:
 		var out := Vector3(sin(a), 0.0, cos(a))
 		var p := _floor(world, at + out * radius * sqrt(randf()) * 0.9)
 		var splinter := i % 4 == 0
-		var size := Vector3(0.24, 0.2, randf_range(0.9, 1.9)) if splinter else _chunk(randf_range(0.14, 0.46) * sqrt(force))
+		var size := Vector3(0.24, 0.2, randf_range(0.55, 1.15)) if splinter else _chunk(randf_range(0.14, 0.46) * sqrt(force))
 		clods.fling(p + Vector3(0.0, 0.2, 0.0), out * randf_range(1.0, 8.0) + Vector3(0.0, randf_range(5.0, 15.0) * force, 0.0),
-			WOOD if splinter else (STONE if i % 5 == 1 else EARTH), size, randf_range(1.8, 3.2), p.y)
+			WOOD.darkened(0.4) if splinter else (STONE if i % 5 == 1 else EARTH), size, randf_range(1.8, 3.2), p.y)
 	var spikes := Spikes.new()
 	parent.add_child(spikes)
 	for i in 14:
@@ -542,7 +542,7 @@ static func _fall(parent: Node3D, args: Dictionary) -> Node:
 		var splinter := randf() < 0.5
 		var size := Vector3(0.18, 0.14, randf_range(0.5, 1.2)) if splinter else Vector3(0.45, 0.2, 0.65) * randf_range(0.5, 1.2)
 		clods.fling(p, Vector3(sin(a), randf_range(-0.5, 1.5), cos(a)) * randf_range(0.5, 2.0),
-			WOOD if splinter and i % 2 == 0 else BARK, size, randf_range(2.0, 3.5), floor_y, 12.0, 6.0)
+			WOOD.darkened(0.4) if splinter and i % 2 == 0 else BARK, size, randf_range(2.0, 3.5), floor_y, 12.0, 6.0)
 	return clods
 
 
