@@ -37,6 +37,7 @@ func _run() -> void:
 	DirAccess.make_dir_recursive_absolute(_dir)
 	_check("the mods load without complaints", [Mods.problems, Mods.check()], [[], []])
 	_check_content()
+	_close_cards()
 	_check_claim()
 	_check_migration()
 	_check_earning()
@@ -81,17 +82,17 @@ func _check_content() -> void:
 	for character: CharacterDef in Content.characters.values():
 		_check("%s is open with its kit" % character.id,
 			character.items.keys().filter(func(id: String) -> bool: return Unlocks.is_locked("item", id)), [])
-	_check("the old cards are open", Content.items.values().filter(func(d: ItemDef) -> bool:
-		return d.pack != "vows" and Unlocks.is_locked("item", d.id)).map(func(d: ItemDef) -> String: return d.id), [])
+	_check("every card is open", Content.items.values().filter(func(d: ItemDef) -> bool:
+		return Unlocks.is_locked("item", d.id)).map(func(d: ItemDef) -> String: return d.id), [])
 	_check("the old modifiers are open", ["no_jump", "volatile", "last_life"].filter(
 		func(id: String) -> bool: return Unlocks.is_locked("modifier", id)), [])
 	for def: ItemDef in Content.items.values():
 		if def.pack != "vows":
 			continue
 		var gives := def.stats.values().filter(func(v: float) -> bool: return v > 0.0).size()
-		_check("%s is earned, gives and takes, and says both" % def.id, [Unlocks.is_locked("item", def.id), gives > 0,
+		_check("%s gives and takes, and says both" % def.id, [gives > 0,
 			gives < def.stats.size(), "-" in Describe.short(def, 1), Describe.t(def.name_key) != def.name_key,
-			Describe.t(def.lore_key) != def.lore_key], [true, true, true, true, true, true])
+			Describe.t(def.lore_key) != def.lore_key], [true, true, true, true, true])
 	for def: KitDef in Content.kits.values():
 		_check("kit %s" % def.id, [Content.characters.has(def.character),
 			def.items.keys().filter(func(id: String) -> bool: return not Content.items.has(id)),
@@ -120,6 +121,16 @@ func _check_content() -> void:
 		Unlocks.is_locked("item", "armor_plate"), Achievements.earn(_profile_with({"kills": 5})).has("gone")],
 		[false, false, false, false])
 	Content.achievements.erase("gone")
+
+
+## The game closes no card, a mod may: the trade-off cards stand in for its cards in the checks below.
+func _close_cards() -> void:
+	var api := ModApi.new(ModInfo.new())
+	api.mod.id = "test"
+	api.achievement({"id": "test_hard", "fact": "win_difficulty:hard", "rewards": [["item", "vow_glass"]]})
+	api.achievement({"id": "test_stage", "fact": "stage", "goal": 4, "per_run": true, "rewards": [["item", "vow_blood"]]})
+	api.achievement({"id": "test_far", "fact": "planets", "goal": 1000,
+		"rewards": [["item", "vow_weight"], ["item", "vow_fever"], ["item", "vow_luck"]]})
 
 
 func _colour_of(model: Node, surface: String) -> Color:
@@ -304,7 +315,7 @@ func _check_screens() -> void:
 	_check("the page lists all but the secret ones", rows.size(), Achievements.all().size() - secret)
 	_check("... one that can be walked with a pad", (rows[0] as Button).focus_mode, Control.FOCUS_ALL)
 	_check("... with the progress and what it opens", AchievementsScreen.text_of(
-		Content.achievements.five_planets, Profile.data, false).split("\n").size(), 3)
+		Content.achievements.two_planets, Profile.data, false).split("\n").size(), 3)
 	page.queue_free()
 
 	var box := VBoxContainer.new()

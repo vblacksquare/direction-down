@@ -1,24 +1,29 @@
 class_name EnemyCrowds
 extends RefCounted
-## Tells which enemies of one type stand together as a crowd, so that EnemyBars gives them one bar. Crowds last:
-## whoever is in one stays until it is well away from the middle, so the bars don't flicker while a horde runs.
+## Tells which enemies stand together as a crowd, whatever their types, so that EnemyBars gives them one bar. Crowds
+## last: whoever is in one stays until it is well away from the middle, so the bars don't flicker while a horde runs.
 
 ## Fewer than this are no crowd.
 const MIN_SIZE := 3
 ## Metres from the middle: this near one joins a crowd, this far one leaves it.
 const JOIN := 7.0
 const LEAVE := 10.5
-## Two crowds of one type with their middles nearer than this become one.
+## Two crowds with their middles nearer than this become one.
 const MERGE := 5.6
+## A crowd of BIG_FROM gathers from BIG_REACH times as far, until fewer than BIG_UNTIL are left of it: with one number
+## for both, those at its edge would come and go with every death.
+const BIG_FROM := 50
+const BIG_UNTIL := 35
+const BIG_REACH := 2.0
 
 
 class Crowd:
 	var id := 0
-	## Index of the enemy type all of them are.
-	var type := 0
 	## slot -> [generation, full health]
 	var members: Dictionary = {}
 	var centre := Vector3.ZERO
+	## Times JOIN, LEAVE and MERGE.
+	var reach := 1.0
 	## Full health of the dead nobody has taken the place of: the bar runs down as the crowd dies.
 	var fallen := 0.0
 
@@ -50,7 +55,7 @@ func refresh(bodies: Dictionary, lives: Callable) -> void:
 func regroup(bodies: Dictionary, alone: Dictionary) -> void:
 	for crowd: Crowd in crowds.duplicate():
 		for slot: int in crowd.members.keys():
-			if alone.has(slot) or (bodies[slot][2] as Vector3).distance_to(crowd.centre) > LEAVE:
+			if alone.has(slot) or (bodies[slot][2] as Vector3).distance_to(crowd.centre) > LEAVE * crowd.reach:
 				_drop(crowd, slot)
 		_settle(crowd, bodies)
 	_merge(bodies)
@@ -61,12 +66,10 @@ func regroup(bodies: Dictionary, alone: Dictionary) -> void:
 			continue
 		var at: Vector3 = bodies[slot][2]
 		var best: Crowd = null
-		var near := JOIN
+		var near := INF
 		for crowd in crowds:
-			if crowd.type != bodies[slot][1]:
-				continue
 			var d := at.distance_to(crowd.centre)
-			if d <= near:
+			if d <= JOIN * crowd.reach and d < near:
 				near = d
 				best = crowd
 		if best:
@@ -83,7 +86,6 @@ func regroup(bodies: Dictionary, alone: Dictionary) -> void:
 			continue
 		var crowd := Crowd.new()
 		crowd.id = _next_id
-		crowd.type = bodies[slot][1]
 		_next_id += 1
 		crowds.append(crowd)
 		for s in group:
@@ -97,7 +99,7 @@ func clear() -> void:
 	of_slot.clear()
 
 
-## Enemies of no crowd within JOIN of the one in `slot` and of its type, itself too.
+## Enemies of no crowd within JOIN of the one in `slot`, itself too.
 func _around(slot: int, bodies: Dictionary, cells: Dictionary) -> Array[int]:
 	var out: Array[int] = []
 	var at: Vector3 = bodies[slot][2]
@@ -106,7 +108,7 @@ func _around(slot: int, bodies: Dictionary, cells: Dictionary) -> Array[int]:
 		for y in range(c.y - 1, c.y + 2):
 			for z in range(c.z - 1, c.z + 2):
 				for s: int in cells.get(Vector3i(x, y, z), []):
-					if not of_slot.has(s) and bodies[s][1] == bodies[slot][1] and at.distance_to(bodies[s][2]) <= JOIN:
+					if not of_slot.has(s) and at.distance_to(bodies[s][2]) <= JOIN:
 						out.append(s)
 	return out
 
@@ -118,9 +120,15 @@ func _merge(bodies: Dictionary) -> void:
 		while k < crowds.size():
 			var a := crowds[i]
 			var b := crowds[k]
-			if a.type != b.type or a.centre.distance_to(b.centre) >= MERGE:
+			if a.centre.distance_to(b.centre) >= MERGE * maxf(a.reach, b.reach):
 				k += 1
 				continue
+			# The bigger one stays, so that its bar does.
+			if b.members.size() > a.members.size():
+				crowds[i] = b
+				crowds[k] = a
+				a = crowds[i]
+				b = crowds[k]
 			for slot: int in b.members:
 				_add(a, slot, bodies[slot])
 			a.fallen += b.fallen
@@ -139,7 +147,7 @@ func _drop(crowd: Crowd, slot: int) -> void:
 	of_slot.erase(slot)
 
 
-## Finds the middle of a crowd, or ends it when it is none any more.
+## Finds the middle and the reach of a crowd, or ends it when it is none any more.
 func _settle(crowd: Crowd, bodies: Dictionary) -> void:
 	if crowd.members.size() < MIN_SIZE:
 		for slot: int in crowd.members:
@@ -150,6 +158,10 @@ func _settle(crowd: Crowd, bodies: Dictionary) -> void:
 	for slot: int in crowd.members:
 		sum += bodies[slot][2]
 	crowd.centre = sum / crowd.members.size()
+	if crowd.members.size() >= BIG_FROM:
+		crowd.reach = BIG_REACH
+	elif crowd.members.size() < BIG_UNTIL:
+		crowd.reach = 1.0
 
 
 func _cell(at: Vector3) -> Vector3i:
