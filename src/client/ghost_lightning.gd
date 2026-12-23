@@ -40,6 +40,7 @@ const COLOR := Color(0.3, 0.85, 1.0)  # of the drops
 const SHADER := preload("res://src/client/ghost_lightning.gdshader")
 
 var _look: ShaderMaterial
+var _color: Variant = null  # a mod's, or null
 var _hand: Callable  # () -> Vector3, where the hand is now; may be invalid
 var _from := Vector3.ZERO
 var _way := Vector3.ZERO  # from there to the target
@@ -68,6 +69,17 @@ static func strike(parent: Node3D, from: Vector3, to: Vector3, hand := Callable(
 	parent.add_child(bolt)
 	bolt._build(from, to)
 	return bolt
+
+
+## A mod's colour (Fx): the liquid, its splashes, its drops and its light.
+func tint(color: Color) -> void:
+	_color = color
+	_look.set_shader_parameter("tint", color)
+	if is_instance_valid(_hand_splash):
+		_hand_splash.tint(color)
+	_drops.material_override = Palette.unshaded(color)
+	for lamp: OmniLight3D in find_children("*", "OmniLight3D", false, false):
+		lamp.light_color = color
 
 
 ## The bolt's way, from zero to `to`: kinks thrown aside by turns, their corners rounded, as liquid would.
@@ -144,7 +156,9 @@ func _process(delta: float) -> void:
 		_splashed = true
 		var dir := _way / _length
 		var at := _way - dir * minf(_skin, _length * 0.5)
-		GhostSplash.burst(get_parent(), _from + at, dir, SPLASH * _power)
+		var splash := GhostSplash.burst(get_parent(), _from + at, dir, SPLASH * _power)
+		if _color != null:
+			splash.tint(_color)
 		_light(at - dir * 0.3)
 	if not _dripped and spent >= 0.0:
 		_dripped = true
@@ -156,7 +170,7 @@ func _light(at: Vector3) -> void:
 	if EffectLoad.level < LIGHT_LOAD:
 		return
 	var lamp := OmniLight3D.new()
-	lamp.light_color = COLOR
+	lamp.light_color = COLOR if _color == null else _color
 	lamp.omni_range = LIGHT_RANGE
 	lamp.light_energy = LIGHT * _power * float(Settings.values.effects_intensity)
 	add_child(lamp)

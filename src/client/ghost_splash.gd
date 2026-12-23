@@ -24,6 +24,13 @@ static func burst(parent: Node3D, at: Vector3, dir: Vector3, power: float = 1.0)
 	return splash
 
 
+## A mod's colour (Fx).
+func tint(color: Color) -> void:
+	_look.set_shader_parameter("tint", color)
+	for drops: CPUParticles3D in find_children("*", "CPUParticles3D", false, false):
+		drops.material_override = Palette.unshaded(color)
+
+
 func _build(dir: Vector3, power: float) -> void:
 	var size := SIZE * power
 	_look = ShaderMaterial.new()

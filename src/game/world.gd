@@ -1794,7 +1794,7 @@ func _client_event(e: Array) -> void:
 				Sfx.play("kill")
 		"shot":
 			if e[1] != me and not is_bot and _fx_roll([e[3]]):
-				Fx.tracer(_fx_root, e[2], e[3], EffectLoad.shine([e[3]]))
+				Fx.tracer(_fx_root, e[2], e[3], EffectLoad.shine([e[3]]), _vfx_id(e[1], "tracer"))
 		"bolt":
 			# The owner drew its own when its hand let go (see the hand bolt in mods/core).
 			if e[1] != me and not is_bot and players.has(e[1]) and _fx_roll([e[3]]):
@@ -1803,17 +1803,19 @@ func _client_event(e: Array) -> void:
 		"skybolt":
 			# Lightning that comes from above, not out of anybody's hand.
 			if not is_bot and _fx_roll([e[2]]):
-				GhostLightning.strike(_fx_root, e[1], e[2])
+				Fx.show("ghost_lightning", _fx_root, {"position": e[2], "from": e[1], "to": e[2]})
 			Sfx.play_at("chain_arc", e[2])
 		"chain":
 			var points: Array = e[1]
 			for i in range(1, points.size()):
 				if not is_bot and _fx_roll([points[i]]):
-					GhostLightning.strike(_fx_root, points[i - 1], points[i], Callable(), 0.0, CHAIN_LOOK)
+					Fx.show("ghost_lightning", _fx_root, {"position": points[i], "from": points[i - 1], "to": points[i],
+						"power": CHAIN_LOOK})
 			Sfx.play_at("chain_arc", points[1])
 		"grasp":
 			if not is_bot:
-				GhostGrasp.fall(_fx_root, e[1], e[2], e[3], view_player(), e[4])
+				Fx.show("ghost_grasp", _fx_root, {"position": e[1], "radius": e[2], "seconds": e[3],
+					"viewer": view_player(), "middle": e[4]})
 				if tracks:
 					tracks.leave("crater", e[1], Vector2.ONE * GhostGrasp.CRATER, randf() * TAU, "grasp", GhostGrasp.FALL)
 			Sfx.play_at("ghost_grasp", e[1])
@@ -1855,16 +1857,24 @@ func _client_event(e: Array) -> void:
 		"ability":
 			if not is_bot:
 				var def: AbilityDef = Abilities.table()[e[2]]
+				var other: Player = players.get(e[1]) if e[1] != me else null
 				if not def.play.is_valid():
 					var at: Vector3 = e[3] + Vector3(0.0, 0.9, 0.0)
 					if _fx_roll([at]):
-						Fx.ability(_fx_root, at, def.color, EffectLoad.shine([at]))
-				elif e[1] != me and players.has(e[1]):
-					# The owning client played it already, when it predicted it.
-					players[e[1]].motor["combo"] = e[4]  # the snapshot with it may come later than this
-					def.play.call(players[e[1]])
+						Fx.show(def.vfx.get("use", "ability"), _fx_root,
+							{"position": at, "color": def.color, "shine": EffectLoad.shine([at])})
+				elif other:
+					other.motor["combo"] = e[4]  # the snapshot with it may come later than this
+				# The owning client showed it already, when it predicted it.
+				if other:
+					other.show_ability(def)
 				if def.sound != "" and e[1] != me:
 					Sfx.play_at(def.sound, e[3] + Vector3(0.0, 0.9, 0.0))
+		"vfx":
+			# A mod's: world.push_event(["vfx", id, position, args]) on the server.
+			if not is_bot:
+				var args: Dictionary = e[3] if e.size() > 3 else {}
+				Fx.play(e[1], _fx_root, args.merged({"position": e[2]}, true))
 		"fx":
 			if not is_bot and _fx_roll([e[2]]):
 				Fx.burst(_fx_root, e[2], e[1], EffectLoad.shine([e[2]]))
@@ -1902,10 +1912,16 @@ func _client_event(e: Array) -> void:
 		"pellets":
 			if e[1] != me and not is_bot and _fx_roll([e[2]]):
 				for end: Vector3 in e[3]:
-					Fx.tracer(_fx_root, e[2], end, EffectLoad.shine([e[2]]))
+					Fx.tracer(_fx_root, e[2], end, EffectLoad.shine([e[2]]), _vfx_id(e[1], "tracer"))
 		"beam":
 			if e[1] != me and beam_view and players.has(e[1]):
 				beam_view.pulse(players[e[1]], Abilities.table()[e[2]], e[3])
+
+
+## The effect a player's character draws in place of the game's `slot`.
+func _vfx_id(peer: int, slot: String) -> String:
+	var p: Player = players.get(peer)
+	return p.vfx_id(slot) if p else slot
 
 
 ## Whether to show one more decorative effect touching `points`: the "effects intensity" setting and a busy
@@ -1998,17 +2014,19 @@ func _level_ray_end(origin: Vector3, dir: Vector3, reach: float) -> Vector3:
 ## Client: the local player's shot, drawn at once, before the server confirms.
 func fx_shot(p: Player, reach: float) -> void:
 	if not is_bot:
-		Fx.tracer(_fx_root, PlayerMotor.aim_origin(p.position, p.yaw, p.size_scale()), fx_aim_end(p, reach), EffectLoad.shine())
+		Fx.tracer(_fx_root, PlayerMotor.aim_origin(p.position, p.yaw, p.size_scale()), fx_aim_end(p, reach), EffectLoad.shine(),
+			p.vfx_id("tracer"))
 
 
 ## Client: the local player's pellets, drawn at once. The server scatters its own: these only look alike.
-func fx_pellets(p: Player, w: WeaponDef) -> void:
+func fx_pellets(p: Player, w: WeaponDef, def: AbilityDef = null) -> void:
 	if is_bot:
 		return
 	var origin := PlayerMotor.aim_origin(p.position, p.yaw, p.size_scale())
 	for dir in Weapons.cone(PlayerMotor.aim_dir(p.yaw, p.pitch), w.spread, w.pellets, randf() * TAU):
 		var end := _level_ray_end(origin, dir, w.reach)
-		Fx.tracer(_fx_root, origin, enemy_view.ray_end(origin, end) if enemy_view else end, EffectLoad.shine())
+		Fx.tracer(_fx_root, origin, enemy_view.ray_end(origin, end) if enemy_view else end, EffectLoad.shine(),
+			p.vfx_id("tracer", def))
 
 
 ## Client: where the local player's beam ends now.
@@ -2034,7 +2052,7 @@ func fx_melee(p: Player, reach: float, half_angle: float, dir: Vector3, power: f
 		if Settings.values.hit_flash:
 			enemy_view.flash(slot)
 		if shown < MAX_IMPACTS:  # a crowd: a few show it for all
-			Fx.impact(_fx_root, at - away * 0.2, dir, power, _fx_roll(), EffectLoad.shine())
+			Fx.impact(_fx_root, at - away * 0.2, dir, power, _fx_roll(), EffectLoad.shine(), p.vfx_id("impact"))
 			shown += 1
 	if not hits.is_empty() and sound != "":
 		Sfx.play(sound)
@@ -2045,7 +2063,8 @@ func fx_melee(p: Player, reach: float, half_angle: float, dir: Vector3, power: f
 ## Client: the ground shakes under a player's stamp.
 func fx_stamp(p: Player, radius: float) -> void:
 	if not is_bot and _fx_roll():
-		Fx.shockwave(_fx_root, p.visual.global_position - p.visual.global_basis.z * 0.5, radius, EffectLoad.shine())
+		Fx.shockwave(_fx_root, p.visual.global_position - p.visual.global_basis.z * 0.5, radius, EffectLoad.shine(),
+			p.vfx_id("shockwave"))
 
 
 ## Client: ghost lightning from the player's hand to the first wall or drawn enemy his aim meets, drawn at once.
@@ -2080,7 +2099,8 @@ func fx_root() -> Node3D:
 
 ## Client: ghostly liquid splashes off a body hit at `at` by something going along `dir`. Null if it is not shown.
 func fx_splash(at: Vector3, dir: Vector3) -> GhostSplash:
-	return null if is_bot or not _fx_roll([at]) else GhostSplash.burst(_fx_root, at, dir)
+	return null if is_bot or not _fx_roll([at]) else \
+		Fx.show("ghost_splash", _fx_root, {"position": at, "dir": dir}) as GhostSplash
 
 
 ## From `origin`, the player's aim, to `to` or the first enemy drawn before it, which is thrown back. True if there is
@@ -2096,8 +2116,8 @@ func _ghost_lightning(p: Player, origin: Vector3, to: Vector3, wide := 0.0) -> b
 			enemy_view.jolt(slot, Vector3(dir.x, 0.0, dir.z).normalized(), BOLT_JOLT)
 			if Settings.values.hit_flash:
 				enemy_view.flash(slot)
-	GhostLightning.strike(_fx_root, p.hand_position(origin), to, p.hand_position.bind(origin),
-		enemy_view.radius_of(slot) if slot >= 0 else 0.0)
+	Fx.show(p.vfx_id("ghost_lightning"), _fx_root, {"position": to, "from": p.hand_position(origin), "to": to,
+		"hand": p.hand_position.bind(origin), "skin": enemy_view.radius_of(slot) if slot >= 0 else 0.0})
 	return slot >= 0
 
 

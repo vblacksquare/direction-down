@@ -6,7 +6,7 @@ extends RefCounted
 ## on top when asked. A hit taken jolts the torso over all of it (FlinchLayer). It asks for states: a clip the model
 ## lacks is played by its nearest stand-in, idle at worst (AnimStates). A cast from the right hand is
 ## laid over the movement's upper body (CastLayer). Works the same for the local player and for others: it
-## goes by where the model is drawn, not by input.
+## goes by where the model is drawn, not by input. A mod's clip can take an action's place (AnimationDef, see _own).
 
 ## A light blow's blade crosses the front (see attack()).
 signal struck
@@ -87,6 +87,8 @@ const PACE := {"walk": WALK_SPEED, "run": RUN_SPEED, "crouch_walk": CROUCH_WALK_
 const WEAK := ["idle", "walk", "run"]
 ## Getting up gives way to a move, but not in its first moments: the teleport to the reviver looks like one.
 const GET_UP_HOLDS := 0.25
+## The library of the model's animation player the mods' clips are put into.
+const MOD_LIBRARY := "mod"
 ## The shoulders of whoever has none that are known, metres.
 const STANDING_SHOULDERS := 1.45
 ## A jump in the air plays at least this long: the smoothed speed still says he is falling when it begins.
@@ -131,16 +133,129 @@ var _clips: Dictionary = {}  # state -> the clip that plays it (AnimStates.resol
 var _crouching := false
 var _air_jump_left := 0.0  # seconds the jump in the air plays whatever the speed says
 var _strike_in := -1.0  # a model without the sweeps: seconds until its blow lands, below 0: none
+var _strike_delay := 0.0  # of the last light blow, seconds
+var _own: Dictionary = {}  # state -> the mod's clip that takes its place
+var _own_state: Dictionary = {}  # that clip -> the state
+var _defs: Dictionary = {}  # clip -> the AnimationDef whose speed and blending it takes
+var _release_in := -1.0  # a mod's throw clip: seconds until the polearm leaves the hand, below 0: none
+var _cast_in := -1.0  # the same for a mod's cast clip and its bolt
 
 
-func _init(p_player: AnimationPlayer) -> void:
+## character: whose animations it takes (CharacterDef.animations), besides those registered for everybody.
+func _init(p_player: AnimationPlayer, character: String = "") -> void:
 	player = p_player
 	for state: String in LOOPING:
 		for anim_name in AnimStates.variants(state, player.get_animation_list()):
 			player.get_animation(anim_name).loop_mode = Animation.LOOP_LINEAR
 	player.animation_finished.connect(_on_finished)
-	player.play(_clip("idle"))
-	_add_skeleton_layers()
+	_add_skeleton_layers()  # built from the model's own clips, before any of a mod's takes a place
+	_add_mod_clips(character)
+	player.play(_clip("idle"), -1.0, _speed(_clip("idle")))
+
+
+## Plays a mod's animation (AnimationDef id) once over the whole body, over whatever the arms are doing. False if
+## there is none, or he is dead or stunned.
+func play_action(id: String) -> bool:
+	var def: AnimationDef = Content.animations.get(id)
+	if def == null or _dead or _stunned:
+		return false
+	var clip := _install(def, "")
+	if clip == "":
+		return false
+	if _swing and _swing.swinging():
+		_strike_in = _strike_delay  # the blow it takes over from still lands
+	_take_body(clip, 1.0)
+	return true
+
+
+## A clip that has the whole body to itself until it ends.
+func _take_body(clip: String, speed: float) -> void:
+	_stop_getting_up()
+	if _cast:
+		_cast.stop()
+	if _swing:
+		_swing.cancel()
+	if _throw:
+		_throw.cancel()
+	_attack = clip
+	player.speed_scale = speed
+	_play(clip)
+	player.seek(0.0, true)
+
+
+## The clips that take the actions' places: the ones registered for a state (the last one wins), then the character's.
+func _add_mod_clips(character: String) -> void:
+	var by_state := {}
+	for def: AnimationDef in Content.animations.values():
+		if def.state != "":
+			by_state[def.state] = def
+	var own: CharacterDef = Content.characters.get(character)
+	if own:
+		for state: String in own.animations:
+			var def: AnimationDef = Content.animations.get(str(own.animations[state]))
+			if def:
+				by_state[state] = def
+	for state: String in by_state:
+		var def: AnimationDef = by_state[state]
+		if def.has_source():
+			var clip := _install(def, state)
+			if clip != "":
+				_own[state] = clip
+				_own_state[clip] = state
+		else:  # only its speed and blending, for the model's own clip
+			var clip := _clip(state)
+			if clip != "":
+				_defs[clip] = def
+	_clips.clear()
+
+
+## Puts the definition's clip into the model's animation player, under a name of its own, and returns that name; ""
+## if there is no such clip. One without a source of its own is the model's clip of its state.
+func _install(def: AnimationDef, state: String) -> String:
+	if not def.has_source():
+		return _clip(def.state) if def.state != "" else ""
+	var clip := "%s/%s" % [MOD_LIBRARY, def.id]
+	if not player.has_animation(clip):
+		var source := _source(def)
+		if source == null:
+			push_warning("[anim] %s: animation %s has no clip \"%s\"" % [def.mod_id, def.id, def.clip])
+			return ""
+		var anim := source.duplicate() as Animation
+		var looping: bool = def.loop if def.loop != null else (state if state != "" else def.state) in LOOPING
+		anim.loop_mode = Animation.LOOP_LINEAR if looping else Animation.LOOP_NONE
+		if not player.has_animation_library(MOD_LIBRARY):
+			player.add_animation_library(MOD_LIBRARY, AnimationLibrary.new())
+		player.get_animation_library(MOD_LIBRARY).add_animation(def.id, anim)
+	_defs[clip] = def
+	return clip
+
+
+func _source(def: AnimationDef) -> Animation:
+	if def.build.is_valid():
+		return def.build.call(player.get_node_or_null(player.root_node)) as Animation
+	if def.file == "":
+		return player.get_animation(def.clip) if player.has_animation(def.clip) else null
+	var scene := ModFiles.scene(def.file)
+	var root := scene.instantiate() if scene else null
+	if root == null:
+		return null
+	var found: Animation = null
+	for other: AnimationPlayer in root.find_children("*", "AnimationPlayer", true, false):
+		if other.has_animation(def.clip):
+			found = other.get_animation(def.clip)
+			break
+	root.free()
+	return found
+
+
+## The state a mod's clip plays; a clip of the model is named after its own.
+func _state_of(clip: String) -> String:
+	return _own_state.get(clip, clip)
+
+
+func _speed(clip: String) -> float:
+	var def: AnimationDef = _defs.get(clip)
+	return def.speed if def else 1.0
 
 
 ## One click, one sweep: the light attack lays a sweep over the movement (SwingLayer) and the next one
@@ -153,6 +268,15 @@ func attack(heavy: bool, speed: float = 1.0, step: int = -1, period: float = 0.0
 	_stop_getting_up()
 	if _cast:
 		_cast.stop()  # both arms swing the polearm
+	var mod_clip: String = _own.get("attack_heavy" if heavy else "attack", "")
+	if not heavy:
+		_strike_delay = SwingLayer.hit_delay(step if step >= 0 else _combo, period, speed)
+	if mod_clip != "":
+		if not heavy:  # the blow still lands when the server deals it
+			_strike_in = _strike_delay
+			_combo = ((step if step >= 0 else _combo) + 1) % SWINGS.size()
+		_take_body(mod_clip, speed)
+		return
 	if not heavy and _swing:
 		if step >= 0:
 			_combo = step % SWINGS.size()
@@ -191,6 +315,10 @@ func throw_weapon(which: int = -1, release: float = ThrowLayer.RELEASE) -> bool:
 		_cast.stop()  # the torso is the throw's
 	if _swing:
 		_swing.cancel()
+	if _own.has("throw"):
+		_release_in = release
+		_take_body(_own.throw, ThrowLayer.RELEASE / maxf(release, 0.01))
+		return true
 	_throw.throw(which, release)
 	return true
 
@@ -221,7 +349,7 @@ func let_down() -> void:
 func draw_weapon(seconds: float) -> void:
 	if _bursting or _dead or _stunned:
 		return
-	if _throw:
+	if _throw and not _own.has("draw"):
 		_throw.draw(seconds)
 		return
 	var clip := _clip("draw")
@@ -269,6 +397,10 @@ func cast(which: int = -1) -> bool:
 		return false
 	if _throw and _throw.winding():
 		return false  # the torso is the throw's
+	if _own.has("cast"):
+		_cast_in = CastLayer.RELEASE
+		_take_body(_own.cast, 1.0)
+		return true
 	if not _cast.start(which):
 		return false
 	if _swing:
@@ -279,11 +411,11 @@ func cast(which: int = -1) -> bool:
 ## A hit. The hero's torso is jolted, whatever he is doing (FlinchLayer); strength: how hard, 1 for a heavy one.
 ## On another model its hurt clip plays over the whole body, if it has one, but not in a dash, a slide or an attack.
 func hurt(strength: float = 1.0) -> void:
-	if _flinch:
+	if _flinch and not _own.has("hurt"):
 		if not _dead:
 			_flinch.start(strength)
 		return
-	var clip := AnimStates.pick("hurt", player.get_animation_list())
+	var clip: String = _own.get("hurt", AnimStates.pick("hurt", player.get_animation_list()))
 	if clip == "" or _dead or _bursting or _attack != "":
 		return
 	if _swing:
@@ -304,6 +436,8 @@ func die() -> void:
 	_getting_up = false
 	_stunned = false
 	_strike_in = -1.0
+	_release_in = -1.0
+	_cast_in = -1.0
 	if _flinch:
 		_flinch.stop()
 	if _cast:
@@ -313,7 +447,7 @@ func die() -> void:
 	if _throw:
 		_throw.stop()
 	player.speed_scale = 1.0
-	_play(AnimStates.pick("death", player.get_animation_list()))
+	_play(_own.get("death", AnimStates.pick("death", player.get_animation_list())))
 	player.seek(0.0, true)
 
 
@@ -334,7 +468,7 @@ func revive() -> void:
 	_attack = clip
 	_getting_up = true
 	player.speed_scale = 1.0
-	player.play(clip, 0.0)  # no fade: he does not rise from where he lay
+	player.play(clip, 0.0, _speed(clip))  # no fade: he does not rise from where he lay
 	player.seek(0.0, true)
 	_form("revive")
 
@@ -353,7 +487,7 @@ func appear() -> void:
 	_velocity = Vector3.ZERO
 	_raw_speed = 0.0
 	player.speed_scale = 1.0
-	player.play(clip, 0.0)
+	player.play(clip, 0.0, _speed(clip))
 	player.seek(0.0, true)
 	_form("appear")
 
@@ -415,7 +549,7 @@ func air_jump() -> void:
 
 ## True when the model has a death clip of its own, so a dead hero is worth showing.
 func shows_death() -> bool:
-	return AnimStates.has_own("death", player.get_animation_list())
+	return _own.has("death") or AnimStates.has_own("death", player.get_animation_list())
 
 
 ## Every frame: pos is where the model is drawn, facing its forward direction (-Z of its basis); burst
@@ -446,6 +580,14 @@ func update(delta: float, pos: Vector3, forward: Vector3, grounded: bool, burst:
 		_strike_in -= delta
 		if _strike_in < 0.0 and not _dead:
 			struck.emit()
+	if _release_in >= 0.0:
+		_release_in -= delta
+		if _release_in < 0.0 and not _dead:
+			thrown.emit()
+	if _cast_in >= 0.0:
+		_cast_in -= delta
+		if _cast_in < 0.0 and not _dead:
+			cast_released.emit(_palm())
 	if _flinch:
 		_flinch.advance(delta)
 	_air_jump_left = 0.0 if grounded else maxf(_air_jump_left - delta, 0.0)
@@ -542,11 +684,11 @@ func update(delta: float, pos: Vector3, forward: Vector3, grounded: bool, burst:
 			clip = now
 	else:
 		_dwell = 0.0
-	var pace: float = PACE.get(clip, 0.0)
+	var pace: float = PACE.get(_state_of(clip), 0.0)
 	if pace > 0.0:
 		var fastest := 2.0 if pace == WALK_SPEED else (1.6 if pace == CROUCH_WALK_SPEED else 1.8)
 		_go(clip, direction * clampf(speed / pace, 0.6, fastest))
-		if dashed and clip == "run" and now == "dash" and _fade:
+		if dashed and clip == "run" and now == "dash" and _fade:  # the game's own dash into its own run
 			player.seek(player.current_animation_length * 0.5, true)
 	else:
 		_go(clip, 1.0)
@@ -560,9 +702,12 @@ func ghost_presence(presence: float) -> float:
 ## Dying: what is ghostly in him leaves the body.
 func _breathe_last() -> void:
 	var clip := String(player.assigned_animation)
-	if _fade == null or not LAST_BREATH.has(clip):
+	if _fade == null or not LAST_BREATH.has(_state_of(clip)):
 		return
-	var breath: Vector2 = LAST_BREATH[clip]
+	var breath: Vector2 = LAST_BREATH[_state_of(clip)]
+	if _own_state.has(clip):  # a mod's death may be shorter than the game's
+		var length := player.get_animation(clip).length
+		breath = Vector2(minf(breath.x, length * 0.6), minf(breath.y, length))
 	var t := player.current_animation_position if player.is_playing() else player.get_animation(clip).length
 	_blaze = smoothstep(breath.x - BLAZE_TIME, breath.x, t)
 	_set_spirit(1.0 - smoothstep(breath.x, breath.y + GO_OUT_TIME, t))
@@ -583,6 +728,13 @@ func _set_spirit(left: float) -> void:
 		Models.set_neon(root, left)
 	if _steam:
 		_steam.strength = left
+
+
+## The middle of the right palm, in global space, for a cast played by a mod's clip.
+func _palm() -> Vector3:
+	var sk := _cast.get_skeleton()
+	var hand := sk.get_bone_global_pose(sk.find_bone("hand.R"))
+	return sk.global_transform * (hand.origin + hand.basis.y.normalized() * CastLayer.PALM)
 
 
 func _chest() -> Variant:
@@ -714,6 +866,8 @@ func _add_throw_layer(sk: Skeleton3D) -> void:
 ## The clip that plays a state on this model (AnimStates.resolve): its own, a stand-in, idle at worst;
 ## "" for a reaction (land, hurt, revive, appear) the model has nothing like.
 func _clip(state: String) -> String:
+	if _own.has(state):
+		return _own[state]
 	if not _clips.has(state):
 		_clips[state] = AnimStates.resolve(state, player.get_animation_list())
 	return _clips[state]
@@ -738,12 +892,18 @@ static func hold_of(anim_name: String) -> String:
 ## the player's own cross-fade does).
 func _play(anim_name: String) -> void:
 	var from := String(player.assigned_animation)
+	var def: AnimationDef = _defs.get(anim_name)
+	var blend := def.blend if def else -1.0
 	if _fade == null or not _fade.ready() or from == "":
-		player.play(anim_name, BLEND)
+		player.play(anim_name, blend if blend >= 0.0 else BLEND, _speed(anim_name))
 		return
 	var fade: Array = FADES.get("%s>%s" % [hold_of(from), hold_of(anim_name)], [BLEND, 0.0])
-	_fade.start(fade[0], fade[1], SNAP.get(anim_name, fade[2]))
-	player.play(anim_name, 0.0)
+	if blend >= 0.0:
+		_fade.start(blend, 0.0, blend)
+	else:
+		var rest: float = fade[2] if fade.size() > 2 else BLEND
+		_fade.start(fade[0], fade[1], SNAP.get(anim_name, rest))
+	player.play(anim_name, 0.0, _speed(anim_name))
 
 
 func _on_finished(anim_name: StringName) -> void:

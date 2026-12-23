@@ -183,6 +183,7 @@ never checked. Private repositories are not supported.
 | `api.map_object_group({...})` | Map objects sharing one count: `id`, `count` |
 | `api.level_piece({...})`, `api.level_blocks(folder)` | Pieces of the level, see [Level pieces](#level-pieces) |
 | `api.level_scatter(folder)`, `api.level_textures(folder)`, `api.level_vista(folder)` | Small things on the ground, terrain and water textures, far scenery: see [level-blocks.md](level-blocks.md) |
+| `api.vfx({...})`, `api.animation({...})` | A visual effect, or a change to one of the game's; an animation of the hero: see [Visual effects and hero animations](#visual-effects-and-hero-animations) |
 | `api.command({...})` | A command of the console, see [Console commands](#console-commands) |
 | `api.on(event, callable, priority)` | Hook handler; lower priority runs first |
 | `api.off(event, callable)` | Removes a handler |
@@ -657,6 +658,7 @@ func _use_leap(world: World, caster: Dictionary, _stacks: int) -> void:
 | `movement` | A movement skill (the strafe): the HUD shows it on its own at the bottom centre, with a bar per charge, apart from the ability bar |
 | `color` | HUD frame and use effect |
 | `sound` | Sound id played when it is used, at the same moments as `play` |
+| `vfx`, `animation` | Its own effects and the hero's animation on use, see [Visual effects and hero animations](#visual-effects-and-hero-animations) |
 
 `motor` offers `PlayerMotor.burst(motor, direction, speed, time, hover, windup)` for forced movement (`windup`
 seconds of a slow step come first, for a push-off) and
@@ -980,6 +982,85 @@ Everything is in `mods/core/models/player.mounts.json` and `player.armor.res`, w
 the model: run it again after rebuilding `player.glb`. Characters without a model of their own share it, so they share the places.
 Client switches show them in the menu and in a match: `--show-mounts` every point, `--show-armor` every piece of
 armour, `--show-areas=blade_edge,leg.L` sparks from these areas. Enemies do not show their items.
+
+## Visual effects and hero animations
+
+Looks only, on the clients: register them in a `client` or `both` mod. What a blow, a dash or a throw does, and when,
+stays the server's.
+
+```gdscript
+func _mod_init() -> void:
+	api.vfx({"id": "shockwave", "color": Color(1.0, 0.4, 0.2), "size": 1.5})   # recolour one of the game's
+	api.vfx({"id": "my_nova", "play": _nova})                                  # one of your own
+	api.animation({"id": "my_run", "state": "run", "file": "anims/run.glb", "speed": 1.1, "blend": 0.25})
+	api.ability({"id": "leap", "vfx": {"use": "my_nova"}, "animation": "my_leap", "use": _use_leap})
+	api.animation({"id": "my_leap", "file": "anims/leap.glb"})
+
+func _nova(parent: Node3D, args: Dictionary) -> Node:
+	var ring := Fx.draw_builtin("shockwave", parent, args.merged({"radius": 4.0}, true))  # the game's, and more
+	Fx.burst(parent, args.position, "shield", args.shine)
+	return ring
+```
+
+### Effects
+
+An effect has an id. The game's (`Fx.BUILTIN`) are drawn by `Fx`'s functions (`Fx.shockwave`...), which go through the
+same lookup, so a change reaches every use of them:
+
+| id | What | What `args` holds besides `position` |
+| --- | --- | --- |
+| `damage_number` | The number over a hit | `amount, crits, on_player, type` |
+| `tracer` | A shot's line (no `size`) | `from, to` |
+| `burst` | A flash (`fx` events); `burst_<kind>` changes one kind only | `kind` |
+| `arcs` | Lightning from one point to others | `from, targets` |
+| `impact` | A blade meeting a body | `dir, power, sparks` |
+| `shockwave` | The ring of a stamp on the ground | `radius` |
+| `ability` | The ring where an ability was used | |
+| `treasure` | A container falling open | |
+| `ghost_lightning` | The bolt of the ghost hand and its chain | `from, to, hand, skin, power` |
+| `ghost_splash` | Ghostly liquid splashing off a body | `dir, power` |
+| `ghost_grasp` | The giant hand (`size` and `duration` do nothing: its times are the server's) | `radius, seconds, viewer, middle` |
+| `projectile_impact` | Where a projectile ends | `radius` (of an area shot, else 0) |
+| `dash_trail` | What a dash leaves behind (`play` gets the player as `args.player`) | `player` |
+| `slide_ward`, `slide_slick`, `slide_cut`, `blade_trail` | What stays on the hero in a slide or a blow: `color` only | |
+
+`api.vfx` fields: `id`; `color`, `size`, `duration` (the last two multiply); `play`, a
+`func(parent: Node3D, args: Dictionary) -> Node` that draws it instead; `base`, to make a new effect out of one of the
+game's (`{"id": "my_fire", "base": "shockwave", "color": Color.ORANGE}`); `warmup`. Registering an id again changes only
+what it names.
+
+- `args` always has `position, size, duration, shine, color` (`Color.WHITE` if nobody gave one). Set the node's
+  `position` from `args.position`, scale by `size`, make it last `duration` times as long, dim it to `shine`
+  (`EffectLoad.dim`), and free it yourself.
+- `Fx.play(id, world.fx_root(), {"position": at})` draws any effect. Like the game's own it is left out by the
+  "effects intensity" setting and a busy fight; `"important": true` keeps it (a warning, the player's own). `Fx.show`
+  draws without that, for when you have decided already.
+- On the server, `world.push_event(["vfx", "my_nova", position, {"size": 2.0}])` plays one for every client.
+- Each mod effect is drawn once, out of sight, as a match loads, so its first use does not freeze the game
+  (`args.warmup` is true then and `args.player` is null: play no sounds). `"warmup": false` leaves it out.
+- The client hook `vfx.play` sees every effect before it is drawn and may change its `id` or `args`, or cancel it.
+- A character swaps effects for its own players: `"vfx": {"tracer": "my_tracer", "dash_trail": "my_trail"}`, for
+  `tracer`, `impact`, `shockwave`, `ghost_lightning` and `dash_trail`. An ability has `"vfx": {"use": id}` (where it is
+  used; without a `play` it replaces the ring) and, for a shotgun, `"tracer"` (seen by its owner).
+
+### Animations
+
+`api.animation` gives the hero a clip. With `state` it takes that action's place for every character: `idle`, `walk`,
+`run`, `crouch`, `crouch_walk`, `jump`, `air_jump`, `fall`, `land`, `dash`, `slide`, `stunned`, `death`, `revive`,
+`appear`, `hurt`, `draw`, `attack`, `attack_heavy`, `throw`, `cast`, and the flying and `weak_` states
+(`src/shared/anim_states.gd`). Without `state` it is named by id: a character's
+`"animations": {"run": "my_run"}` (only its players, before the ones for everybody), an ability's `"animation"` (once,
+when it is used) or `p.play_animation("my_leap")` in `play`.
+
+The clip is one of: `file` (a `.glb` of the mod with an animation on the model's skeleton; `clip` names it, else the
+id), `build` (`func(model: Node3D) -> Animation`), or `clip` alone (another clip the model has). With none, `speed` and
+`blend` tune the model's own clip of that state. `speed` multiplies (walk and run still follow the ground speed),
+`blend` is the seconds it fades in, `loop` repeats it (by default as the game's clip of the state does).
+
+- A clip for `attack`, `throw`, `cast` or `hurt` takes the whole body in place of the layered pose, so the legs stop
+  while it plays. Blows, throws and bolts happen at the game's moments whatever the clip's length.
+- The clips are made for the skeleton they are exported with: `player.glb`'s for the hero, your own for a model of
+  your own. The character selection shows them only when they are registered for a `state`.
 
 ## Map objects
 
@@ -1524,6 +1605,7 @@ mods.
 | `mods.page` | `screen, box, buttons`: the mods page was filled, anew after every change; `buttons` stay between calls |
 | `summary.shown` | `screen, summary` (RunStats.summary), `box` (lines for the team), `cards` (one per player, in the order of `summary.players`), `footer` (the buttons `Again`, `Lobby`, `Menu`): the end screen is filled; `box` and `cards` are anew every time, `footer` stays |
 | `client.event` | `world, kind, args, cancel`: an event from the server, see below; `cancel` skips the game's own effect |
+| `vfx.play` | `id, parent, args, cancel`: an effect is about to be drawn (Fx); change `id` or `args` (position, color, size, duration, shine...), or cancel it |
 | `client.run_started` | `world, joined` (true: this client just entered the match, maybe in the middle of a run; false: the next run of the same match): drop what you kept of the last run |
 | `client.tick` | `world, delta`: every frame of a match, also while it is paused (`world.paused`; `delta` is 0 then) |
 | `music.update` | `world` (null in the menu), `track, intensity` (0..1): both may be changed; every frame |
@@ -1562,6 +1644,7 @@ and may be lost, so use them for effects, not for game state.
 | `knife` | peer id |
 | `msg` | peer id, text key |
 | `ability` | peer id, ability index, position |
+| `vfx` | effect id, position, args (optional): a mod's own, see [Effects](#effects) |
 | `arcs` | from, ends (lightning) |
 | `chain` | points: ghost lightning running from each to the next |
 | `grasp` | position, radius, seconds, middle: the giant ghost hand falls at the position and holds whom it caught within the radius of the middle |

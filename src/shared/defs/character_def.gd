@@ -15,6 +15,11 @@ var color := Color(0.2, 0.95, 1.0)
 ## clips named like AnimStates' moves; one on the hero's skeleton with his clips also gets his combo, throws and
 ## casts (Models.HERO_BONES). In metres, standing on its origin, facing -Z.
 var model := ""
+## Animations of its own, state -> AnimationDef id; they stand before those registered for every character.
+var animations: Dictionary = {}
+## Effects of its own, the game's effect id -> the one drawn for this character: {"dash_trail": "my_trail"}. For
+## what a player of it does: "tracer", "impact", "shockwave", "ghost_lightning", "dash_trail".
+var vfx: Dictionary = {}
 var mod_id := ""
 
 
@@ -26,4 +31,6 @@ func _init(d: Dictionary = {}, p_mod_id: String = "") -> void:
 	items = d.get("items", {})
 	color = d.get("color", color)
 	model = str(d.get("model", model))
+	animations = d.get("animations", animations)
+	vfx = d.get("vfx", vfx)
 	mod_id = p_mod_id

@@ -80,6 +80,19 @@ static func run(subscriptions: Array) -> Array[String]:
 				var mark := str(def.get(field))
 				if mark != "" and not Content.ground_marks.has(mark):
 					out.append(_unknown(def.mod_id, "%s %s" % [group[0], def.id], "ground mark", mark, Content.ground_marks.keys()))
+	for def: AbilityDef in Content.abilities.values():
+		var what := "ability " + def.id
+		if def.animation != "" and not Content.animations.has(def.animation):
+			out.append(_unknown(def.mod_id, what, "animation", def.animation, Content.animations.keys()))
+		out.append_array(_looks(def.mod_id, what, def.vfx))
+	for def: CharacterDef in Content.characters.values():
+		var what := "character " + def.id
+		for state: String in def.animations:
+			if state not in AnimationDef.states():
+				out.append(_unknown(def.mod_id, what, "animation state", state, AnimationDef.states()))
+			if not Content.animations.has(str(def.animations[state])):
+				out.append(_unknown(def.mod_id, what, "animation", str(def.animations[state]), Content.animations.keys()))
+		out.append_array(_looks(def.mod_id, what, def.vfx))
 	# The names the game shows; descriptions may be left out.
 	for group: Array in [["pack", Content.packs], ["item", Content.items], ["ability", Content.abilities],
 			["effect", Content.effects],
@@ -100,6 +113,16 @@ static func hint(wrong: String, names: Array) -> String:
 			best = str(n)
 			best_score = score
 	return " (did you mean \"%s\"?)" % best if best != "" else ""
+
+
+## Effects a definition names by slot: {"tracer": id}.
+static func _looks(mod_id: String, what: String, named: Dictionary) -> Array[String]:
+	var out: Array[String] = []
+	var known: Array = Fx.BUILTIN + Content.vfx.keys()
+	for slot: String in named:
+		if str(named[slot]) not in known:
+			out.append(_unknown(mod_id, what, "effect look", str(named[slot]), known))
+	return out
 
 
 static func _unknown(mod_id: String, what: String, kind: String, id: String, names: Array) -> String:

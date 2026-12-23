@@ -55,6 +55,11 @@ var sound := ""
 ## What the hero does when the character selection shows the ability off: "attack" (the light polearm
 ## combo), "heavy", "throw", "cast" or "" (nothing to show). A weapon attack shows "attack" unless told otherwise.
 var preview := ""
+## Effects it has of its own, slot -> effect id (Content.vfx or Fx.BUILTIN): "use" (where it is used; without a
+## `play` it stands for the ring) and, for a shotgun, "tracer".
+var vfx: Dictionary = {}
+## AnimationDef id the hero plays when it is used; "" for none.
+var animation := ""
 var mod_id := ""
 
 
@@ -84,6 +89,8 @@ func _init(d: Dictionary = {}, p_mod_id: String = "") -> void:
 	sound = str(d.get("sound", sound))
 	preview = str(d.get("preview", "attack" if attack else ""))
 	upgrades = ItemDef.read_values(d.get("upgrades", {}))
+	vfx = d.get("vfx", vfx)
+	animation = str(d.get("animation", animation))
 	mod_id = p_mod_id
 	if weapon:
 		# By id: a function that holds the definition itself would keep it alive for ever.

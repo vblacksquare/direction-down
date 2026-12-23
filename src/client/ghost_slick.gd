@@ -30,6 +30,7 @@ var _splash: GPUParticles3D
 
 func _init() -> void:
 	super(preload("res://src/client/ghost_slick.gdshader"), HALF, 14)
+	(material_override as ShaderMaterial).set_shader_parameter("color", Fx.color_of("slide_slick", COLOR))
 	var look := material_override as ShaderMaterial
 	look.set_shader_parameter("front_shoe", FRONT_SHOE)
 	look.set_shader_parameter("rear_shoe", REAR_SHOE)

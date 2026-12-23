@@ -1,26 +1,190 @@
 class_name Fx
-## Small client-side visual effects: damage numbers, tracers, bursts.
+## Client-side visual effects, looked up by id. A mod changes one of the game's, or adds its own, with ModApi.vfx
+## (VfxDef, Content.vfx); Fx.play draws any of them by id. The functions named after an effect below draw it
+## through the same lookup, so a mod's change reaches them too.
+
+## The effects of the game a mod may draw over or recolour.
+const BUILTIN := ["damage_number", "tracer", "burst", "arcs", "impact", "shockwave", "ability", "treasure",
+	"ghost_lightning", "ghost_splash", "ghost_grasp", "projectile_impact", "dash_trail", "slide_ward", "slide_slick",
+	"slide_cut", "blade_trail"]
 
 const MAX_NUMBERS := 60
 
 static var _numbers := 0
 
 
+## Draws the effect `id` under `parent` (the world's fx_root(), or any node): one a mod registered, or one of the
+## game's. args: "position" and what that effect takes (docs/modding.md). Thinned out as the game's own effects are
+## by the "effects intensity" setting and a busy fight, unless args.important. Returns the node drawn, or null.
+static func play(id: String, parent: Node3D, args: Dictionary = {}) -> Node:
+	if not args.get("important", false):
+		var points: Array = [args.get("position", Vector3.ZERO)]
+		if not EffectLoad.roll(points, float(Settings.values.effects_intensity)):
+			return null
+		if not args.has("shine"):
+			args = args.merged({"shine": EffectLoad.shine(points)})
+	return show(id, parent, args)
+
+
+## The same without the thinning: for callers that have rolled already, and for what must be seen.
+static func show(id: String, parent: Node3D, args: Dictionary = {}) -> Node:
+	if Hooks.has_handlers("vfx.play"):
+		var ctx := Hooks.emit("vfx.play", {"id": id, "parent": parent, "args": args.duplicate(), "cancel": false})
+		if ctx.cancel:
+			return null
+		id = ctx.id
+		args = ctx.args
+	var def: VfxDef = Content.vfx.get(id)
+	var drawn := id
+	var a := args.duplicate()
+	if def:
+		if def.color != null:
+			a.color = def.color
+		a.size = float(a.get("size", 1.0)) * def.size
+		a.duration = float(a.get("duration", 1.0)) * def.duration
+		if def.base != "":
+			drawn = def.base
+	a.get_or_add("position", Vector3.ZERO)
+	a.get_or_add("size", 1.0)
+	a.get_or_add("duration", 1.0)
+	a.get_or_add("shine", 1.0)
+	if def and def.play.is_valid():
+		a.get_or_add("color", Color.WHITE)
+		return def.play.call(parent, a) as Node
+	return draw_builtin(drawn, parent, a)
+
+
+## The colour a mod gave an effect, or `normal`: for effects that stay on a model and are coloured once.
+static func color_of(id: String, normal: Color) -> Color:
+	var def: VfxDef = Content.vfx.get(id)
+	return def.color if def and def.color != null else normal
+
+
+## The game's own drawing of `id`, whatever a mod registered under it: for a mod's `play` that only adds to it.
+static func draw_builtin(id: String, parent: Node3D, args: Dictionary) -> Node:
+	var at: Vector3 = args.get("position", Vector3.ZERO)
+	var size := float(args.get("size", 1.0))
+	var time := float(args.get("duration", 1.0))
+	var shine := float(args.get("shine", 1.0))
+	var color: Variant = args.get("color")
+	match id:
+		"damage_number":
+			return _damage_number(parent, at, float(args.get("amount", 0.0)), int(args.get("crits", 0)),
+				bool(args.get("on_player", false)), str(args.get("type", "physical")), color, size, time)
+		"tracer":
+			return _tracer(parent, args.get("from", at), args.get("to", at), _or(color, Palette.PLAYER_NEON), time, shine)
+		"burst":
+			var kind := str(args.get("kind", ""))
+			var normal := Color(0.5, 0.7, 1.0) if kind == "shock" else \
+				Color(0.25, 0.55, 1.0) if kind == "shield" else Palette.PLAYER_NEON
+			return _burst(parent, at, _or(color, normal), size, time, shine)
+		"arcs":
+			return _arcs(parent, args.get("from", at), args.get("targets", []), _or(color, Color(0.65, 0.8, 1.0)), size,
+				time, shine)
+		"impact":
+			return _impact(parent, at, args.get("dir", Vector3.FORWARD), float(args.get("power", 1.0)) * size,
+				bool(args.get("sparks", true)), color, time, shine)
+		"shockwave":
+			return _shockwave(parent, at, float(args.get("radius", 1.0)) * size, _or(color, Color(0.7, 0.92, 1.0)), time,
+				shine)
+		"ability":
+			return _ability(parent, at, _or(color, Color.WHITE), size, time, shine)
+		"treasure":
+			return _treasure(parent, at, _or(color, Color.WHITE), size, time, shine)
+		"ghost_lightning":
+			var bolt := GhostLightning.strike(parent, args.get("from", at), args.get("to", at), args.get("hand", Callable()),
+				float(args.get("skin", 0.0)), float(args.get("power", 1.0)) * size)
+			if bolt and color != null:
+				bolt.tint(color)
+			return bolt
+		"ghost_splash":
+			var splash := GhostSplash.burst(parent, at, args.get("dir", Vector3.FORWARD), float(args.get("power", 1.0)) * size)
+			if color != null:
+				splash.tint(color)
+			return splash
+		"ghost_grasp":
+			return GhostGrasp.fall(parent, at, float(args.get("radius", 1.0)), float(args.get("seconds", 1.0)),
+				args.get("viewer"), args.get("middle", Vector3.INF), _or(color, GhostGrasp.COLOR))
+		"projectile_impact":
+			return ProjectileView.draw_impact(parent, at, _or(color, Color.WHITE), float(args.get("radius", 0.0)), size,
+				time, shine)
+		"dash_trail":
+			var player := args.get("player") as Player
+			if player:
+				player.arm_dash_trail(_or(color, GroundRibbon.COLOR), size, time)
+			return null
+		"slide_ward", "slide_slick", "slide_cut", "blade_trail":
+			return null  # they stay on the hero: only their colour is a mod's (color_of)
+	push_warning("[fx] no effect \"%s\"" % id)
+	return null
+
+
+static func _or(color: Variant, normal: Color) -> Color:
+	return color if color != null else normal
+
+
 static func damage_number(parent: Node3D, pos: Vector3, amount: float, crits: int, on_player: bool, dtype: String) -> void:
+	show("damage_number", parent, {"position": pos, "amount": amount, "crits": crits, "on_player": on_player,
+		"type": dtype})
+
+
+## `shine` here and below: how bright, 0.5 to 1 (EffectLoad.shine).
+static func tracer(parent: Node3D, from: Vector3, to: Vector3, shine: float = 1.0, id: String = "tracer") -> void:
+	show(id, parent, {"position": to, "from": from, "to": to, "shine": shine})
+
+
+static func burst(parent: Node3D, pos: Vector3, kind: String, shine: float = 1.0) -> void:
+	# A mod's "burst_<kind>" stands for that kind alone.
+	var id := "burst_" + kind if Content.vfx.has("burst_" + kind) else "burst"
+	show(id, parent, {"position": pos, "kind": kind, "shine": shine})
+
+
+## Jagged lightning from one point to each of the targets, raised so the bodies don't hide it.
+static func arcs(parent: Node3D, from: Vector3, targets: Array, shine: float = 1.0) -> void:
+	show("arcs", parent, {"position": from, "from": from, "targets": targets, "shine": shine})
+
+
+## A heavy blade meeting a body: a white streak along the cut and sparks thrown on past it. dir: the way the
+## blade moves; power 1 is an ordinary blow.
+static func impact(parent: Node3D, pos: Vector3, dir: Vector3, power: float, sparks: bool = true,
+		shine: float = 1.0, id: String = "impact") -> void:
+	show(id, parent, {"position": pos, "dir": dir, "power": power, "sparks": sparks, "shine": shine})
+
+
+## The ground answering a stamp: a low ring running out from pos.
+static func shockwave(parent: Node3D, pos: Vector3, radius: float, shine: float = 1.0, id: String = "shockwave") -> void:
+	show(id, parent, {"position": pos, "radius": radius, "shine": shine})
+
+
+## Expanding ring where an ability was used.
+static func ability(parent: Node3D, pos: Vector3, color: Color, shine: float = 1.0) -> void:
+	show("ability", parent, {"position": pos, "color": color, "shine": shine})
+
+
+## A container falling open: a flash that lights the ground, a short beam, and splinters of light of its colour
+## thrown up. parent: the container's node.
+static func treasure(parent: Node3D, pos: Vector3, color: Color, shine: float = 1.0) -> void:
+	show("treasure", parent, {"position": pos, "color": color, "shine": shine})
+
+
+static func _damage_number(parent: Node3D, pos: Vector3, amount: float, crits: int, on_player: bool, dtype: String,
+		color: Variant, size: float, time: float) -> Node:
 	if _numbers >= MAX_NUMBERS or amount < 0.5:
-		return
+		return null
 	_numbers += 1
 	var label := Label3D.new()
 	label.text = str(roundi(amount)) + ("!" if crits > 1 else "")
 	label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	label.no_depth_test = true
 	label.fixed_size = true
-	label.pixel_size = 0.0012
+	label.pixel_size = 0.0012 * size
 	label.font = HudStyle.display()
 	label.font_size = 40 if crits == 0 else 56
 	label.outline_size = 7
 	label.outline_modulate = Color(Ink.INK, 0.9)
-	if on_player:
+	if color != null:
+		label.modulate = color
+	elif on_player:
 		label.modulate = Ink.BLOOD
 	elif crits > 0:
 		label.modulate = HudStyle.GOLD
@@ -34,19 +198,19 @@ static func damage_number(parent: Node3D, pos: Vector3, amount: float, crits: in
 	label.position = pos + Vector3(randf_range(-0.3, 0.3), 0.3, randf_range(-0.3, 0.3))
 	var tw := label.create_tween()
 	tw.set_parallel(true)
-	tw.tween_property(label, "position", label.position + Vector3(0.0, 1.0, 0.0), 0.7)
-	tw.tween_property(label, "modulate:a", 0.0, 0.7).set_delay(0.25)
+	tw.tween_property(label, "position", label.position + Vector3(0.0, 1.0, 0.0), 0.7 * time)
+	tw.tween_property(label, "modulate:a", 0.0, 0.7 * time).set_delay(0.25 * time)
 	if crits > 0:
 		# Crits pop: start larger and settle.
 		label.scale = Vector3.ONE * 1.4
-		tw.tween_property(label, "scale", Vector3.ONE, 0.18)
+		tw.tween_property(label, "scale", Vector3.ONE, 0.18 * time)
 	tw.chain().tween_callback(label.queue_free)
+	return label
 
 
-## `shine` here and below: how bright, 0.5 to 1 (EffectLoad.shine).
-static func tracer(parent: Node3D, from: Vector3, to: Vector3, shine: float = 1.0) -> void:
+static func _tracer(parent: Node3D, from: Vector3, to: Vector3, color: Color, time: float, shine: float) -> Node:
 	var mesh := ImmediateMesh.new()
-	mesh.surface_begin(Mesh.PRIMITIVE_LINES, Palette.unshaded(EffectLoad.dim(Palette.PLAYER_NEON, shine)))
+	mesh.surface_begin(Mesh.PRIMITIVE_LINES, Palette.unshaded(EffectLoad.dim(color, shine)))
 	mesh.surface_add_vertex(from)
 	mesh.surface_add_vertex(to)
 	mesh.surface_end()
@@ -54,29 +218,31 @@ static func tracer(parent: Node3D, from: Vector3, to: Vector3, shine: float = 1.
 	mi.mesh = mesh
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	parent.add_child(mi)
-	parent.get_tree().create_timer(0.05).timeout.connect(mi.queue_free)
+	parent.get_tree().create_timer(0.05 * time).timeout.connect(mi.queue_free)
+	return mi
 
 
-static func burst(parent: Node3D, pos: Vector3, kind: String, shine: float = 1.0) -> void:
+static func _burst(parent: Node3D, pos: Vector3, color: Color, size: float, time: float, shine: float) -> Node:
 	var mi := MeshInstance3D.new()
 	var sphere := SphereMesh.new()
-	sphere.radius = 0.35
-	sphere.height = 0.7
+	sphere.radius = 0.35 * size
+	sphere.height = 0.7 * size
 	mi.mesh = sphere
-	mi.material_override = Palette.glow(Color(0.5, 0.7, 1.0) if kind == "shock" else \
-		Color(0.25, 0.55, 1.0) if kind == "shield" else Palette.PLAYER_NEON, 4.0 * shine)
+	mi.material_override = Palette.glow(color, 4.0 * shine)
 	parent.add_child(mi)
 	mi.position = pos
 	var tw := mi.create_tween()
-	tw.tween_property(mi, "scale", Vector3.ONE * 2.0, 0.15)
+	tw.tween_property(mi, "scale", Vector3.ONE * 2.0, 0.15 * time)
 	tw.tween_callback(mi.queue_free)
+	return mi
 
 
-## Jagged lightning from one point to each of the targets, raised so the bodies don't hide it.
-static func arcs(parent: Node3D, from: Vector3, targets: Array, shine: float = 1.0) -> void:
+static func _arcs(parent: Node3D, from: Vector3, targets: Array, color: Color, size: float, time: float,
+		shine: float) -> Node:
+	if targets.is_empty():
+		return null
 	var mesh := ImmediateMesh.new()
 	# Its own material: the shared glow materials are cel-shaded ShaderMaterials that cull back faces.
-	var color := Color(0.65, 0.8, 1.0)
 	var material := StandardMaterial3D.new()
 	material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	material.albedo_color = color
@@ -95,7 +261,7 @@ static func arcs(parent: Node3D, from: Vector3, targets: Array, shine: float = 1
 				p += Vector3(randf_range(-0.3, 0.3), randf_range(-0.2, 0.4), randf_range(-0.3, 0.3))
 			# Two crossed strips, so the bolt has width from any angle.
 			var along := (p - last).normalized()
-			var side := along.cross(Vector3.UP).normalized() * 0.04
+			var side := along.cross(Vector3.UP).normalized() * 0.04 * size
 			for w: Vector3 in [side, along.cross(side)]:
 				for v: Vector3 in [last - w, last + w, p + w, last - w, p + w, p - w]:
 					mesh.surface_add_vertex(v)
@@ -105,13 +271,12 @@ static func arcs(parent: Node3D, from: Vector3, targets: Array, shine: float = 1
 	mi.mesh = mesh
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	parent.add_child(mi)
-	parent.get_tree().create_timer(0.15).timeout.connect(mi.queue_free)
+	parent.get_tree().create_timer(0.15 * time).timeout.connect(mi.queue_free)
+	return mi
 
 
-## A heavy blade meeting a body: a white streak along the cut and sparks thrown on past it. dir: the way the
-## blade moves; power 1 is an ordinary blow.
-static func impact(parent: Node3D, pos: Vector3, dir: Vector3, power: float, sparks: bool = true,
-		shine: float = 1.0) -> void:
+static func _impact(parent: Node3D, pos: Vector3, dir: Vector3, power: float, sparks: bool, color: Variant,
+		time: float, shine: float) -> Node:
 	var cut := MeshInstance3D.new()
 	var streak := SphereMesh.new()
 	streak.radius = 0.5
@@ -119,7 +284,7 @@ static func impact(parent: Node3D, pos: Vector3, dir: Vector3, power: float, spa
 	streak.radial_segments = 8
 	streak.rings = 4
 	cut.mesh = streak
-	cut.material_override = Palette.unshaded(EffectLoad.dim(Color(0.9, 0.98, 1.0), shine))
+	cut.material_override = Palette.unshaded(EffectLoad.dim(_or(color, Color(0.9, 0.98, 1.0)), shine))
 	cut.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	parent.add_child(cut)
 	# Its long axis (X) along the cut, tipped a little, never twice the same.
@@ -128,20 +293,20 @@ static func impact(parent: Node3D, pos: Vector3, dir: Vector3, power: float, spa
 	cut.basis = Basis(along, side.cross(along), side) * Basis.from_scale(Vector3(1.9, 0.16, 0.16) * power)
 	cut.position = pos
 	var tw := cut.create_tween()
-	tw.tween_interval(0.04)
-	tw.tween_property(cut, "scale", Vector3(2.6 * power, 0.005, 0.005), 0.12).set_ease(Tween.EASE_IN)
+	tw.tween_interval(0.04 * time)
+	tw.tween_property(cut, "scale", Vector3(2.6 * power, 0.005, 0.005), 0.12 * time).set_ease(Tween.EASE_IN)
 	tw.tween_callback(cut.queue_free)
 	if not sparks:
-		return
+		return cut
 	var p := CPUParticles3D.new()
 	p.emitting = false
 	p.one_shot = true
 	p.explosiveness = 1.0
 	p.amount = Graphics.particles(roundi(12 * power))
-	p.lifetime = 0.35
+	p.lifetime = 0.35 * time
 	var shard := BoxMesh.new()
 	shard.size = Vector3(0.025, 0.22, 0.025)
-	shard.material = Palette.unshaded(EffectLoad.dim(Color(0.6, 0.9, 1.0), shine))
+	shard.material = Palette.unshaded(EffectLoad.dim(_or(color, Color(0.6, 0.9, 1.0)), shine))
 	p.mesh = shard
 	p.particle_flag_align_y = true
 	p.direction = (dir + Vector3(0.0, 0.45, 0.0)).normalized()
@@ -160,10 +325,10 @@ static func impact(parent: Node3D, pos: Vector3, dir: Vector3, power: float, spa
 	p.position = pos
 	p.finished.connect(p.queue_free)
 	p.emitting = true
+	return cut
 
 
-## The ground answering a stamp: a low ring running out from pos.
-static func shockwave(parent: Node3D, pos: Vector3, radius: float, shine: float = 1.0) -> void:
+static func _shockwave(parent: Node3D, pos: Vector3, radius: float, color: Color, time: float, shine: float) -> Node:
 	var mi := MeshInstance3D.new()
 	var ring := TorusMesh.new()
 	ring.inner_radius = 0.94
@@ -172,52 +337,51 @@ static func shockwave(parent: Node3D, pos: Vector3, radius: float, shine: float 
 	var material := StandardMaterial3D.new()
 	material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	material.albedo_color = Color(0.7, 0.92, 1.0, 0.5 * shine)
+	material.albedo_color = Color(color, 0.5 * shine)
 	mi.material_override = material
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	parent.add_child(mi)
 	mi.position = pos + Vector3(0.0, 0.05, 0.0)
 	mi.scale = Vector3(0.3, 0.3, 0.3)
 	var tw := mi.create_tween().set_parallel().set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_CUBIC)
-	tw.tween_property(mi, "scale", Vector3(radius, 0.3, radius), 0.32)
-	tw.tween_property(material, "albedo_color:a", 0.0, 0.32)
+	tw.tween_property(mi, "scale", Vector3(radius, 0.3, radius), 0.32 * time)
+	tw.tween_property(material, "albedo_color:a", 0.0, 0.32 * time)
 	tw.chain().tween_callback(mi.queue_free)
+	return mi
 
 
-## Expanding ring where an ability was used.
-static func ability(parent: Node3D, pos: Vector3, color: Color, shine: float = 1.0) -> void:
+static func _ability(parent: Node3D, pos: Vector3, color: Color, size: float, time: float, shine: float) -> Node:
 	var mi := MeshInstance3D.new()
 	var ring := TorusMesh.new()
-	ring.inner_radius = 0.55
-	ring.outer_radius = 0.7
+	ring.inner_radius = 0.55 * size
+	ring.outer_radius = 0.7 * size
 	mi.mesh = ring
 	mi.material_override = Palette.glow(color, 3.0 * shine)
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	parent.add_child(mi)
 	mi.position = pos
 	var tw := mi.create_tween()
-	tw.tween_property(mi, "scale", Vector3.ONE * 2.2, 0.25)
+	tw.tween_property(mi, "scale", Vector3.ONE * 2.2, 0.25 * time)
 	tw.tween_callback(mi.queue_free)
+	return mi
 
 
-## A container falling open: a flash that lights the ground, a short beam, and splinters of light of its colour
-## thrown up. parent: the container's node.
-static func treasure(parent: Node3D, pos: Vector3, color: Color, shine: float = 1.0) -> void:
+static func _treasure(parent: Node3D, pos: Vector3, color: Color, size: float, time: float, shine: float) -> Node:
 	var lamp := OmniLight3D.new()
 	lamp.light_color = color
-	lamp.omni_range = 5.0
+	lamp.omni_range = 5.0 * size
 	lamp.light_energy = 4.0 * shine
 	parent.add_child(lamp)
 	lamp.position = pos + Vector3(0.0, 0.6, 0.0)
 	var dim := lamp.create_tween()
-	dim.tween_property(lamp, "light_energy", 0.0, 0.8).set_ease(Tween.EASE_IN)
+	dim.tween_property(lamp, "light_energy", 0.0, 0.8 * time).set_ease(Tween.EASE_IN)
 	dim.tween_callback(lamp.queue_free)
 
 	var beam := MeshInstance3D.new()
 	var cone := CylinderMesh.new()
-	cone.bottom_radius = 0.24
-	cone.top_radius = 0.6
-	cone.height = 1.8
+	cone.bottom_radius = 0.24 * size
+	cone.top_radius = 0.6 * size
+	cone.height = 1.8 * size
 	cone.cap_top = false
 	cone.cap_bottom = false
 	beam.mesh = cone
@@ -230,10 +394,10 @@ static func treasure(parent: Node3D, pos: Vector3, color: Color, shine: float = 
 	beam.material_override = glow
 	beam.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	parent.add_child(beam)
-	beam.position = pos + Vector3(0.0, 0.9, 0.0)
+	beam.position = pos + Vector3(0.0, 0.9 * size, 0.0)
 	var tw := beam.create_tween().set_parallel()
-	tw.tween_property(beam, "scale", Vector3(1.3, 1.2, 1.3), 0.5).from(Vector3(0.5, 0.2, 0.5)).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_CUBIC)
-	tw.tween_property(glow, "albedo_color:a", 0.0, 0.5)
+	tw.tween_property(beam, "scale", Vector3(1.3, 1.2, 1.3), 0.5 * time).from(Vector3(0.5, 0.2, 0.5)).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_CUBIC)
+	tw.tween_property(glow, "albedo_color:a", 0.0, 0.5 * time)
 	tw.chain().tween_callback(beam.queue_free)
 
 	var p := CPUParticles3D.new()
@@ -241,9 +405,9 @@ static func treasure(parent: Node3D, pos: Vector3, color: Color, shine: float = 
 	p.one_shot = true
 	p.explosiveness = 0.85
 	p.amount = Graphics.particles(16)
-	p.lifetime = 0.9
+	p.lifetime = 0.9 * time
 	var splinter := BoxMesh.new()
-	splinter.size = Vector3(0.025, 0.12, 0.025)
+	splinter.size = Vector3(0.025, 0.12, 0.025) * size
 	p.mesh = splinter
 	p.material_override = Palette.glow(EffectLoad.dim(color, shine), 1.6)
 	p.particle_flag_rotate_y = true
@@ -264,3 +428,4 @@ static func treasure(parent: Node3D, pos: Vector3, color: Color, shine: float = 
 	p.position = pos
 	p.finished.connect(p.queue_free)
 	p.emitting = true
+	return p

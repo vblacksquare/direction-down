@@ -20,6 +20,7 @@ static func declare_all() -> void:
 	Hooks.declare("mods.page", "`screen, box, buttons`: the mods page was filled, anew after every change; `buttons` stay between calls", "client")
 	Hooks.declare("summary.shown", "`screen, summary` (RunStats.summary), `box` (lines for the team), `cards` (one per player, in the order of `summary.players`), `footer` (the buttons `Again`, `Lobby`, `Menu`): the end screen is filled; `box` and `cards` are anew every time, `footer` stays", "client")
 	Hooks.declare("client.event", "`world, kind, args, cancel`: an event from the server, see below; `cancel` skips the game's own effect", "client")
+	Hooks.declare("vfx.play", "`id, parent, args, cancel`: an effect is about to be drawn (Fx); change `id` or `args` (position, color, size, duration, shine...), or cancel it", "client")
 	Hooks.declare("client.run_started", "`world, joined` (true: this client just entered the match, maybe in the middle of a run; false: the next run of the same match): drop what you kept of the last run", "client")
 	Hooks.declare("client.tick", "`world, delta`: every frame of a match, also while it is paused (`world.paused`; `delta` is 0 then)", "client")
 	Hooks.declare("music.update", "`world` (null in the menu), `track, intensity` (0..1): both may be changed; every frame", "client")

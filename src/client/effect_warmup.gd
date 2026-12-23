@@ -3,7 +3,8 @@ extends SubViewport
 ## Client: draws once, out of sight, everything that otherwise first shows in the middle of a fight (shots, blows,
 ## lightning, slides, flames, enemies, what comes out of a container), and loads the icons and sounds that go with it.
 ## The first draw of a new kind of material makes the renderer build its pipelines, which froze the game for a moment
-## at the first use of every effect; here it happens as the match loads. A new effect belongs in here too.
+## at the first use of every effect; here it happens as the match loads. A new effect belongs in here too. The mods'
+## effects are drawn once as well (VfxDef.warmup).
 
 ## Far under the map: the camera of this viewport shares the world, and so its environment, with the player's.
 const PLACE := Vector3(0.0, -400.0, 0.0)
@@ -14,6 +15,10 @@ const PLAYS := 3
 ## It draws for at least this many frames and seconds, then goes.
 const FRAMES := 8
 const SECONDS := 1.0
+## The effects _play() draws itself; a mod's change to one of them is drawn by that. "dash_trail" needs a hero who
+## runs, so it is not drawn at all.
+const DRAWN := ["damage_number", "tracer", "burst", "arcs", "impact", "shockwave", "ability", "treasure",
+	"ghost_lightning", "dash_trail"]
 
 var _world: World
 var _hero: Node3D
@@ -197,6 +202,7 @@ func _play() -> void:
 	Fx.shockwave(_stage, Vector3.ZERO, 1.0)
 	Fx.ability(_stage, Vector3.ZERO, Color.WHITE)
 	Fx.treasure(_stage, Vector3.ZERO, Color.WHITE)
+	_play_mods(side)
 	# Every digit in both sizes, an ordinary hit's and a critical one's.
 	for crits: int in [0, 2]:
 		Fx.damage_number(_stage, Vector3.ZERO, 1234567890.0, crits, false, "physical")
@@ -205,13 +211,24 @@ func _play() -> void:
 	tiny.scale = Vector3.ONE / LightningStroke.HEIGHT
 	_stage.add_child(tiny)
 	LightningStroke.strike(tiny, Vector3.ZERO, Vector3(0.0, 0.0, 200.0), 1, 0.0)
-	GhostLightning.strike(_stage, PLACE - side, PLACE + side)
+	Fx.show("ghost_lightning", _stage, {"from": PLACE - side, "to": PLACE + side})
 	if _world.projectile_view:
 		_world.projectile_view.stop(-1, PLACE, 0.0)
 	var trail := BladeTrail.new()
 	_stage.add_child(trail)
 	for i in 3:
 		trail.push(PLACE + Vector3(0.2 * i, 0.0, 0.0), PLACE + Vector3(0.2 * i, 1.0, 0.0), 0.1 * i)
+
+
+## The mods' own drawings (VfxDef.play) that are not reached above. args.warmup tells them apart from the real
+## thing; there is no player. A change of colour or size alone brings nothing new to prepare.
+func _play_mods(side: Vector3) -> void:
+	for id: String in Content.vfx:
+		var def: VfxDef = Content.vfx[id]
+		if def.warmup and def.play.is_valid() and id not in DRAWN:
+			Fx.show(id, _stage, {"position": Vector3.ZERO, "from": -side, "to": side, "targets": [side],
+				"dir": Vector3.RIGHT, "power": 1.0, "radius": 1.0, "amount": 1.0, "color": Color.WHITE, "player": null,
+				"warmup": true})
 
 
 ## What a container may throw out.

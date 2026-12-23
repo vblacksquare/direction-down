@@ -644,8 +644,7 @@ func client_tick(delta: float) -> void:
 		for id in _predict(frame, delta):
 			_clicked.erase(id)
 			var def: AbilityDef = Content.abilities[id]
-			if def.play.is_valid():
-				def.play.call(self)
+			show_ability(def)
 			if def.sound != "":
 				Sfx.play(def.sound)
 	render_prev = shown
@@ -1073,6 +1072,37 @@ func _is_weak(was: bool) -> bool:
 	return alive and hp < float(stats.get("max_health", 100.0)) * (PlayerSounds.LOW_HEALTH + (0.05 if was else 0.0))
 
 
+## The look of an ability that was used: its `play`, the "use" effect and the animation it names. Clients only.
+## Without a `play` the ring (or the "use" effect in its place) is drawn by the world.
+func show_ability(def: AbilityDef) -> void:
+	if def.play.is_valid():
+		def.play.call(self)
+		if def.vfx.has("use") and not world.is_bot and world.fx_root():
+			var at := position + Vector3(0.0, 0.9, 0.0)
+			Fx.play(def.vfx.use, world.fx_root(), {"position": at, "color": def.color, "player": self, "important": is_local})
+	if def.animation != "":
+		play_animation(def.animation)
+
+
+## Plays a mod's animation (AnimationDef id) once over the whole body. Clients only, looks only.
+func play_animation(id: String) -> bool:
+	return animator != null and animator.play_action(id)
+
+
+## The effect drawn for this player in place of the game's `slot`: the ability's, else its character's, else it.
+func vfx_id(slot: String, def: AbilityDef = null) -> String:
+	if def and def.vfx.has(slot):
+		return def.vfx[slot]
+	var own: CharacterDef = Content.characters.get(character)
+	return own.vfx.get(slot, slot) if own else slot
+
+
+## Fx "dash_trail": the next push of a dash leaves its trail.
+func arm_dash_trail(color: Color, size: float, duration: float) -> void:
+	if _dash_trail:
+		_dash_trail.arm(color, size, duration)
+
+
 ## Plays a polearm attack on the model.
 func play_attack(heavy: bool) -> void:
 	if animator:
@@ -1093,8 +1123,8 @@ func play_swing(period: float, reach: float, half_angle: float, hit_sound: Strin
 ## The push of a dash (PlayerMotor.burst with `hover`) leaves a trail of this colour, and the owner's camera is thrown
 ## back by it. Clients only: for AbilityDef.play. The animation goes by the movement itself.
 func play_dash(color: Color = GroundRibbon.COLOR) -> void:
-	if _dash_trail:
-		_dash_trail.arm(color)
+	if world.fx_root():
+		Fx.show(vfx_id("dash_trail"), world.fx_root(), {"position": position, "color": color, "player": self})
 	kick_camera(Vector3(-14.0, 0.0, 0.0))
 
 
@@ -1218,7 +1248,7 @@ func _build_visual() -> void:
 			_dash_trail.setup(_skeleton, self)
 		var anim := Models.animation_player(model)
 		if anim:
-			animator = PlayerAnimator.new(anim)
+			animator = PlayerAnimator.new(anim, character)
 			animator.struck.connect(_on_struck)
 	else:
 		_build_plain_body()

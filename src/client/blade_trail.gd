@@ -19,6 +19,8 @@ func _init() -> void:
 	mesh = ImmediateMesh.new()
 	material_override = ShaderMaterial.new()
 	(material_override as ShaderMaterial).shader = SHADER
+	(material_override as ShaderMaterial).set_shader_parameter("color",
+		Fx.color_of("blade_trail", Color(0.35, 0.75, 1.0)))
 	cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	top_level = true
 	visible = false
