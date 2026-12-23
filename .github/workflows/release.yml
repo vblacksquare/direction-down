@@ -48,6 +48,15 @@ jobs:
           set -euo pipefail
           mkdir -p build/release
           out="$PWD/build/release"
+          # What a mod author needs beside the game.
+          docs="docs/modding.md docs/modding-tutorial.md docs/stable-api.md"
+          for build in windows linux server; do
+            mkdir -p "build/export/$build/docs"
+            cp $docs "build/export/$build/docs/"
+          done
+          mkdir -p build/export/macos/docs
+          cp $docs build/export/macos/docs/
+          (cd build/export/macos && zip -qr direction-down.zip docs)
           (cd build/export/windows && zip -qr "$out/direction-down-$GITHUB_REF_NAME-windows.zip" .)
           tar -C build/export/linux -czf "$out/direction-down-$GITHUB_REF_NAME-linux.tar.gz" .
           cp build/export/macos/direction-down.zip "$out/direction-down-$GITHUB_REF_NAME-macos.zip"

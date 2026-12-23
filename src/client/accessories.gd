@@ -23,12 +23,16 @@ static var _plate: BoxMesh
 var placed: Dictionary = {}
 ## Item id (or shown area) -> AreaParticles.
 var sparks: Dictionary = {}
+## The World the hero is in, for the views of items (ItemDef.view); null in a menu.
+var world: Node
+## A mod has switched the placeholders off for this body ("player.dressed").
+var off := false
 
 var _points: MountPoints
 var _skeleton: Skeleton3D
 var _skin: Skin
 var _bones: Dictionary = {}  # bone name -> BoneAttachment3D
-var _nodes: Dictionary = {}  # item id -> Array[MeshInstance3D]
+var _nodes: Dictionary = {}  # item id -> Array[Node3D]
 
 
 static func attach(sk: Skeleton3D, model_path: String) -> Accessories:
@@ -59,7 +63,7 @@ static func wearable(def: ItemDef) -> bool:
 
 ## Shows these items (item id -> copies). Copies of one item share its placeholder.
 func show_items(items: Dictionary) -> void:
-	if showing_all():
+	if showing_all() or off:
 		return
 	var ids := items.keys().filter(func(id: String) -> bool:
 		return int(items[id]) > 0 and wearable(Content.items.get(id)))
@@ -72,7 +76,9 @@ func show_items(items: Dictionary) -> void:
 	for id: String in now:
 		if not _nodes.has(id):
 			var color := _color_of(id)
-			_nodes[id] = now[id].map(func(p: MountPoints.Point) -> MeshInstance3D: return _put(p, color))
+			_nodes[id] = now[id].map(func(p: MountPoints.Point) -> Node3D:
+				var own := _own_node(id, p, color)
+				return own if own else _put(p, color))
 	placed = now
 	for id: String in sparks.keys():
 		if id not in ids:
@@ -99,7 +105,14 @@ func weapon_copies() -> Array[Node3D]:
 	for bone: BoneAttachment3D in _bones.values():
 		for node in bone.get_children():
 			if node.get_meta("part") == MountPoints.WEAPON and not node.is_queued_for_deletion():
-				out.append(node.duplicate() as Node3D)
+				if not node.has_meta("view_of"):
+					out.append(node.duplicate() as Node3D)
+					continue
+				# A node of a mod may hold what a copy would not: it is made anew.
+				var of: Array = node.get_meta("view_of")
+				var again := _view_node(of[0], of[1], of[2])
+				if again:
+					out.append(again)
 	return out
 
 
@@ -136,6 +149,33 @@ func _put(p: MountPoints.Point, color: Color) -> MeshInstance3D:
 		node.scale = p.size
 	_bone(p.bone).add_child(node)
 	return node
+
+
+## The node of the item's view at a mount point, null when it has none. Pieces of armour over the body (SHELL) are
+## the game's: a view has no bone to ride there.
+func _own_node(item_id: String, p: MountPoints.Point, color: Color) -> Node3D:
+	var def: ItemDef = Content.items.get(item_id)
+	if def == null or not def.view.is_valid() or p.kind == MountPoints.SHELL:
+		return null
+	var holder := _view_node(item_id, p, color)
+	if holder:
+		_bone(p.bone).add_child(holder)
+	return holder
+
+
+func _view_node(item_id: String, p: MountPoints.Point, color: Color) -> Node3D:
+	var holder := ViewNodes.make((Content.items[item_id] as ItemDef).view, world, {"kind": "worn",
+		"def_id": item_id, "point": p.id, "size": p.size, "color": color})
+	if holder == null:
+		return null
+	holder.name = p.id.replace(".", "_")
+	holder.set_meta("part", p.part)
+	holder.set_meta("worn", true)
+	holder.set_meta("view_of", [item_id, p, color])
+	holder.transform = p.transform
+	for mi: MeshInstance3D in holder.find_children("*", "MeshInstance3D", true, false):
+		mi.set_meta("worn", true)
+	return holder
 
 
 func _bone(bone: String) -> BoneAttachment3D:

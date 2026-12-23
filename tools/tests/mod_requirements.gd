@@ -17,6 +17,9 @@ func _ready() -> void:
 	_check_packs()
 	_check_order()
 	_check_menu()
+	_check_ranges()
+	_check_conflicts()
+	_check_has_mod()
 	for f in DirAccess.get_files_at(_dir):
 		DirAccess.remove_absolute(_dir.path_join(f))
 	DirAccess.remove_absolute(_dir)
@@ -90,6 +93,71 @@ func _check_menu() -> void:
 	var ids := Mods.discovered.map(func(m: ModInfo) -> String: return m.id)
 	_check("moved below its user it goes back up", ids.find("z_lib") < ids.find("a_user"), true)
 	_check("core stays first", ids[0], "core")
+
+
+func _check_ranges() -> void:
+	var cases := [["1.5.0", ">=1.2 <2.0"], ["2.0", ">=1.2 <2.0"], ["1.1.9", ">= 1.2 < 2.0"], ["3.0", "1.2"],
+		["1.1", "1.2"], ["1.3.0", "=1.3"], ["1.3.1", "==1.3"], ["1.3", ">1.3"], ["1.3", "<=1.3"], ["9", ""], ["9", "*"],
+		["1.0", ">>1"], ["1.0", "1.x"]]
+	_check("version ranges", cases.map(func(c: Array) -> bool: return ModRequirements.satisfies(c[0], c[1])),
+		[true, false, false, true, false, true, false, false, true, true, true, false, false])
+	_check("a range that cannot be read", [ModRequirements.valid_range(">=1.2 <2.0"), ModRequirements.valid_range("latest"),
+		ModRequirements.range_problem(_info("x", {"requires": {"y": "~1"}}))], [true, false, ["MODS_BAD_RANGE", "requires", "y", "~1"]])
+	var by_id := {"lib": _info("lib", {"version": "2.1.0"}),
+		"old_user": _info("old_user", {"requires": {"lib": ">=1.0 <2.0"}}),
+		"picky": _info("picky", {"optional": {"lib": "<2"}}),
+		"fine": _info("fine", {"optional": {"lib": ">=2", "absent": ">=9"}}),
+		"after": _info("after", {"optional": ["lib"]}),
+		"gone": _info("gone", {"requires": {"nowhere": ">=1 <2"}})}
+	_check("a range refuses, an absent or fitting optional mod does not",
+		ModRequirements.problems(by_id.values(), by_id),
+		{"old_user": ["MODS_NEEDS_VERSION", "lib", ">=1.0 <2.0", "2.1.0"],
+		"picky": ["MODS_OPTIONAL_VERSION", "lib", "<2", "2.1.0"],
+		"gone": ["MODS_NEEDS_MISSING_RANGE", "nowhere", ">=1 <2"]})
+	_check("an optional mod loads before", ModRequirements.ordered(["after", "lib"], by_id), ["lib", "after"])
+	var both := _info("both", {"optional": {"looks": "<1"}})
+	var looks := _info("looks", {"side": "client"})
+	_check("a both mod does not judge a client mod, or server and client would differ",
+		ModRequirements.problems([looks, both], {"looks": looks, "both": both}), {})
+
+
+func _check_conflicts() -> void:
+	var a := _info("a", {"conflicts": ["b"]})
+	var b := _info("b", {"version": "1.5.0"})
+	var c := _info("c", {"conflicts": {"b": "<1.0"}})
+	var on_b := _info("on_b", {"requires": {"a": "1.0"}})
+	var run := func(mods: Array) -> Dictionary:
+		var by_id := {}
+		for m: ModInfo in mods:
+			by_id[m.id] = m
+		return ModRequirements.problems(mods, by_id)
+	_check("the lower of two that conflict gives way, whoever says so", [run.call([a, b]), run.call([b, a])],
+		[{"b": ["MODS_CONFLICT", "a", "1.0.0"]}, {"a": ["MODS_CONFLICT", "b", "1.5.0"]}])
+	_check("another version does not conflict", run.call([b, c]), {})
+	_check("what needs the one that gave way goes with it", run.call([b, a, on_b]),
+		{"a": ["MODS_CONFLICT", "b", "1.5.0"], "on_b": ["MODS_NEEDS_OFF", "a"]})
+	_check("one refused for another reason conflicts with nobody",
+		run.call([_info("a", {"conflicts": ["b"], "requires": {"nowhere": "1"}}), b]).keys(), ["a"])
+	var client := _info("client", {"side": "client"})
+	_check("a mod of one side gives way to one of both",
+		run.call([client, _info("z", {"conflicts": ["client"]})]), {"client": ["MODS_CONFLICT", "z", "1.0.0"]})
+	_check("... and it reads in the log and the menu", [ModRequirements.describe(["MODS_CONFLICT", "a", "1.0.0"]),
+		tr("MODS_CONFLICT") % ["a", "1.0.0"]], ["cannot run beside the mod a 1.0.0: switch one of them off",
+		"несовместим с модом a 1.0.0: выключите один из них"])
+	var missing: Array = []
+	for reason: Array in [["MODS_NEEDS_MISSING_RANGE", "a", "1"], ["MODS_NEEDS_VERSION", "a", "1", "2"],
+			["MODS_OPTIONAL_VERSION", "a", "1", "2"], ["MODS_BAD_RANGE", "requires", "a", "~1"]]:
+		if tr(reason[0]) == reason[0] or ModRequirements.describe(reason).begins_with("["):
+			missing.append(reason[0])
+	_check("every reason has words", missing, [])
+
+
+func _check_has_mod() -> void:
+	var api := ModApi.new(_info("asker", {}))
+	_check("has_mod: what runs, with a version of the range", [api.has_mod("z_lib"), api.has_mod("z_lib", ">=1.2 <2.0"),
+		api.has_mod("z_lib", ">=2"), api.has_mod("future"), api.has_mod("nowhere"), api.has_mod("core")],
+		[true, true, false, false, false, true])
+	_check("... a bad range is no", api.has_mod("z_lib", "soon"), false)
 
 
 # --- Helpers -------------------------------------------------------------------

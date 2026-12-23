@@ -224,10 +224,19 @@ func _use_rail(world: World, caster: Dictionary, _stacks: int) -> void:
 		for i in world.enemies.size:
 			if world.enemies.alive[i] == 0 or first.enemy == i:
 				continue
-			var to := world.enemies.center_of(i) - from
-			var along := to.dot(way)
-			if along > 0.0 and along < far and (to - way * along).length() < world.enemies.radius_of(i) * 1.2 + RAIL_WIDE:
+			if EnemyBody.along(from, way, far, world.enemies.pos[i], world.enemies.height_of(i), world.enemies.radius_of(i),
+					RAIL_WIDE) > 0.0:
 				hits.append({"kind": "enemy", "id": i})
+		# Players of other teams stand in its way like enemies.
+		var team := world.team_of(caster.id)
+		if team != "":
+			for other: Player in world.players.values():
+				var body := {"kind": "player", "id": other.peer_id}
+				var to := other.middle() - from
+				var along := to.dot(way)
+				if other.alive and body != first.body and world.team_of(other.peer_id) not in ["", team] and along > 0.0 \
+						and along < far and (to - way * along).length() < FriendlyFire.RADIUS * other.size_scale() + RAIL_WIDE:
+					hits.append(body)
 		for body in hits:
 			Combat.deal(world, caster, body, RAIL_DAMAGE, "physical", 1.0, {"source": "walker_rail"})
 		_swapped(world, caster))

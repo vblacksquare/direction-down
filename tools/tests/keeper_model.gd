@@ -61,7 +61,7 @@ func _check_model() -> void:
 	_check("more detailed than the Rotten Tree (%d and %d triangles)" % [triangles, treant], triangles > treant, true)
 	_check("... and still low-poly", triangles < 11000, true)
 	_check("stands as tall as its definition says", _anim.height, _def.height, 0.8)
-	_check("... taller than the Rotten Tree", _def.height > (Content.enemies["rotten_treant"] as EnemyDef).height, true)
+	_check("... a giant: over three golems tall", _def.height > 3.0 * (Content.enemies["golem"] as EnemyDef).height, true)
 	_check("the vertex animation data reads", Models.vat_texture(_anim) != null, true)
 	var colored := 0
 	for i in mesh.get_surface_count():

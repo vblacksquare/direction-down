@@ -38,6 +38,13 @@ const ORBIT_RETURN_TIME := 0.5
 const TAG_HEIGHT := 2.2
 const LYING_HEIGHT := 0.25
 const LYING_TAG_HEIGHT := 0.9
+## Server: the ticks kept of where it was (_past), and over how many a carrier's speed is measured.
+const PAST := 32
+const VELOCITY_TICKS := 4
+## How see-through one who holds on to the body the camera is behind is drawn.
+const RIDER_FADE := 0.65
+## How thick a body that walks on its legs is to one that holds on to it, metres at its full size.
+const LEGS_RADIUS := 0.7
 
 var peer_id := 0
 var player_name := ""
@@ -58,6 +65,12 @@ var god := false
 ## Above 0 it flies through everything at this speed, m/s, and these stats hold whatever its items say (Cheats).
 var fly_speed := 0.0
 var stat_overrides: Dictionary = {}
+## What mods set on top of its items (World.set_modifier), source -> {stat id: value}; clients have a copy.
+## Server: the last character of theirs that can be picked (CharacterDef.selectable), to go back to from a form.
+var picked := ""
+var modifiers: Dictionary = {}
+## The effects whose stats are in `stats` (Effects.stat_key).
+var _effect_stats: Array = []
 ## Multipliers of its size and of how fast its own time runs, set by World.set_body on top of its stats and the dials.
 var own_size := 1.0
 var own_time := 1.0
@@ -95,6 +108,9 @@ var view_tick := 0
 ## The frame being simulated, and on the predicting client the backs round the body at each (see _backs).
 var _frame_seq := 0
 var _backs_then := {}  # seq -> BackField
+var _mates_then := {}  # seq -> {peer: mate()}
+var _past: Array = []  # server: [tick, position, yaw]
+var _held_at := 0  # server: the carrier's teleports when it was taken hold of
 ## How far round the body those are kept, metres past a back's reach.
 const BACKS_KEPT := 2.0
 
@@ -117,6 +133,9 @@ var snaps: Array = []
 var _stepped_at := 0
 ## Where another player is seen to aim.
 var _seen_aim := Vector3.FORWARD
+var _mount := {}  # client: the drawn body of the teammate held on to (mate()), {} on nobody
+var _mount_normal := Vector3.UP  # and which way is up where it sits on them
+var _faded := false
 
 var visual: Node3D
 ## Plays the model's animations (client only; null without the model).
@@ -177,6 +196,13 @@ var _held := HeldInput.new()
 var zone_aim: ZoneAim
 ## Owning client: how far the camera is turned away from the aim (yaw, pitch). Only a pause lets it.
 var orbit := Vector2.ZERO
+## Owning client: the way the movement keys call forward while a mod's camera has it its own way (ViewControl), else NAN.
+var move_yaw := NAN
+## Client: a mod's camera hides this body (first person).
+var camera_hidden := false
+var _camera_hides: Player
+## Owning client: what "camera.update" left this frame.
+var _view: Dictionary = {}
 var _sounds: PlayerSounds
 
 var _bot_timer := 0.0
@@ -224,7 +250,14 @@ func setup(p_world: World, p_peer_id: int, p_name: String, p_local: bool, with_v
 func recompute_stats() -> void:
 	var old_max := float(stats.get("max_health", 0.0))
 	var hero: CharacterDef = Content.characters.get(character)
-	stats = StatBlock.compute(hero.stats if hero else {}, items)
+	var extra := {}
+	for source: String in modifiers:
+		StatBlock.add(extra, modifiers[source])
+	if Effects.any_stats:
+		_effect_stats = Effects.stat_key(effects)
+		for i in range(0, _effect_stats.size(), 2):
+			StatBlock.add(extra, Effects.defs()[_effect_stats[i]].stats, int(_effect_stats[i + 1]))
+	stats = StatBlock.compute(hero.stats if hero else {}, items, false, extra, {"kind": "player", "id": peer_id}, world)
 	stats["max_health"] = float(stats["max_health"]) * Dials.of("player_health")
 	stats.merge(stat_overrides, true)
 	if old_max > 0.0:
@@ -240,6 +273,16 @@ func recompute_stats() -> void:
 	Abilities.sync(ability_state, items)
 	if accessories:
 		accessories.show_items(items)
+		PlayerDress.items_changed(self)
+
+
+## Computes the stats anew after an effect or a modifier changed them. The share of health stays, so what comes and
+## goes neither heals nor hurts; a client keeps what the server told.
+func restat() -> void:
+	var health := hp
+	var share := hp / maxf(float(stats.get("max_health", 0.0)), 0.001)
+	recompute_stats()
+	hp = minf(share, 1.0) * float(stats["max_health"]) if alive and world.is_server else health
 
 
 ## How big its body is next to an ordinary one: what its character is built to (CharacterDef.size), times growth().
@@ -324,8 +367,10 @@ func teleport(pos: Vector3) -> void:
 	render_cur = pos
 	snaps.clear()
 	teleports += 1
+	_past.clear()
 	SurfaceWalk.let_go(motor)  # a wall it held on to, or a leap, stays where it was
 	motor["on_back"] = false  # and so does an enemy it rode
+	motor["ride"] = []
 
 
 # --- Server ----------------------------------------------------------------
@@ -335,12 +380,15 @@ func save_state() -> Dictionary:
 	return {"character": character, "items": items.duplicate(), "gold": gold, "hp": hp, "mana": mana,
 		"alive": alive, "waiting": waiting, "position": position, "velocity": velocity, "yaw": yaw, "pitch": pitch,
 		"motor": motor.duplicate(), "barrier": barrier.duplicate(), "barrier_time": barrier_time.duplicate(),
-		"own_size": own_size, "own_time": own_time}
+		"own_size": own_size, "own_time": own_time, "modifiers": modifiers.duplicate(true),
+		"picked": picked, "peer": peer_id, "looks": world.looks_of({"kind": "player", "id": peer_id})}
 
 
 func restore_state(state: Dictionary) -> void:
 	character = state.character
 	items = state.items.duplicate()
+	modifiers = state.get("modifiers", {}).duplicate(true)
+	picked = state.get("picked", picked)
 	recompute_stats()
 	gold = state.gold
 	alive = state.alive
@@ -352,6 +400,7 @@ func restore_state(state: Dictionary) -> void:
 	yaw = state.yaw
 	pitch = state.pitch
 	motor = state.motor.duplicate()
+	motor["ride"] = []  # what they stood or sat on has gone on
 	own_size = state.get("own_size", 1.0)
 	own_time = state.get("own_time", 1.0)
 	barrier = state.barrier.duplicate()
@@ -382,6 +431,8 @@ func receive_input(frames: Array) -> void:
 		var mv := Vector2(float(f[1]), float(f[2])).limit_length(1.0)
 		input_queue.append([s, mv.x, mv.y, wrapf(float(f[3]), -PI, PI), clampf(float(f[4]), -1.5, 1.5), int(f[5]),
 			(f[NetConst.F_ABILITIES] as Array).slice(0, Abilities.MAX_PER_FRAME), int(f[NetConst.F_VIEW])])
+		if (f as Array).size() > NetConst.F_TIME:
+			input_queue[-1].append(float(f[NetConst.F_TIME]))
 	# Too far behind: drop the oldest frames but keep their "pressed" buttons.
 	while input_queue.size() > MAX_INPUT_QUEUE:
 		var dropped: Array = input_queue.pop_front()
@@ -392,9 +443,9 @@ func receive_input(frames: Array) -> void:
 
 ## Whether an input frame from the network is what a game sends: the types and only finite numbers.
 static func _well_formed(f: Variant) -> bool:
-	if typeof(f) != TYPE_ARRAY or f.size() != NetConst.FRAME_SIZE:
+	if typeof(f) != TYPE_ARRAY or f.size() != NetConst.FRAME_SIZE and f.size() != NetConst.F_TIME + 1:
 		return false
-	for i in NetConst.FRAME_SIZE:
+	for i in f.size():
 		if i == NetConst.F_ABILITIES:
 			if typeof(f[i]) != TYPE_ARRAY:
 				return false
@@ -413,10 +464,18 @@ func server_tick(delta: float) -> void:
 		var frame := _next_frame()
 		if alive:
 			_apply_frame(frame, delta)
-	if not alive and not waiting and (not bool(motor["grounded"]) or SurfaceWalk.normal(motor) != Vector3.ZERO):
+	if not alive and not waiting and (not bool(motor["grounded"]) or SurfaceWalk.normal(motor) != Vector3.ZERO
+			or TeammateHold.holding(motor)
+			or not (motor["ride"] as Array).is_empty()):  # a moving platform takes the body along
 		_fall(delta)
 	if alive:
-		hp = minf(hp + float(stats["health_regen"]) * regen_from_effects() * own, stats["max_health"])
+		var healed := float(stats["health_regen"]) * regen_from_effects() * own
+		if healed != 0.0 and Hooks.has_handlers("heal.before"):
+			var me := {"kind": "player", "id": peer_id}
+			world.ref_heal(me, healed, me, "regen")
+		else:
+			hp = minf(hp + healed, stats["max_health"])
+	_keep_past()
 
 
 ## A body killed in the air comes down, or nobody could reach it to revive it.
@@ -424,8 +483,8 @@ func _fall(delta: float) -> void:
 	_fit_body()
 	motor["time_rate"] = time_rate()
 	delta *= float(motor["time_rate"])
-	PlayerMotor.step(self, [0, 0.0, 0.0, yaw, pitch, 0, [], 0], stats, motor, delta, Callable(),
-		world.level.map_half, world.level.fog_depth())
+	motor["time"] = world.run_time
+	_move([0, 0.0, 0.0, yaw, pitch, 0, [], 0], delta, Callable())
 	if bool(motor["grounded"]):
 		velocity = Vector3.ZERO
 
@@ -442,6 +501,70 @@ func end_screen_tick(delta: float) -> void:
 		var frame := _next_frame()
 		if alive:
 			_simulate(frame, delta)
+	_keep_past()
+
+
+## Server: where it was at the last ticks, for those who hold on to it (mate).
+func _keep_past() -> void:
+	_past.append([world.tick, position, yaw])
+	if _past.size() > PAST:
+		_past.pop_front()
+
+
+## The teammates this body could take hold of (TeammateHold).
+func mates() -> Array:
+	var out: Array = []
+	for peer: int in world.players:
+		if peer != peer_id and world.players[peer].alive and not world.players[peer].waiting:
+			out.append(peer)
+	return out
+
+
+## The body of the teammate `peer` as this one finds it, or {} (TeammateHold). The server takes it where this player
+## sees it: where it was at the view tick of the frame under way, as long ago as this link can explain. The predicting
+## client takes the one it draws, and keeps what it took at each frame not yet answered for.
+func mate(peer: int) -> Dictionary:
+	var other: Player = world.players.get(peer)
+	if other == null or other == self or not other.alive or other.waiting \
+			or TeammateHold.rides(world.players, peer, peer_id):
+		return {}
+	if world.is_server:
+		# One who was moved to another place since it was taken hold of is let go.
+		if TeammateHold.carrier(motor) != peer:
+			_held_at = other.teleports
+		elif _held_at != other.teleports:
+			return {}
+		var age := 0
+		if view_tick > 0:
+			age = mini(maxi(world.tick - view_tick, 0), world.lag_comp.plausible_lag(peer_id, input_queue.size())) \
+				+ roundi(NetConst.INTERP_DELAY / NetConst.PHYS_DT)
+		var now := other._past_at(world.tick - age)
+		var before := other._past_at(world.tick - age - VELOCITY_TICKS)
+		return other._body(now[0], now[1], (now[0] - before[0]) / (VELOCITY_TICKS * NetConst.PHYS_DT))
+	var kept: Dictionary = _mates_then.get_or_add(_frame_seq, {})
+	if not kept.has(peer):
+		var t := Time.get_ticks_msec() / 1000.0 - NetConst.INTERP_DELAY
+		var now := other._seen_at(t)
+		var before := other._seen_at(t - VELOCITY_TICKS * NetConst.PHYS_DT)
+		kept[peer] = other._body(now[0], now[1], (now[0] - before[0]) / (VELOCITY_TICKS * NetConst.PHYS_DT))
+	return kept[peer]
+
+
+## Its body at a place, as TeammateHold takes it.
+func _body(at: Vector3, facing: float, speed: Vector3) -> Dictionary:
+	var size := size_scale()
+	var low := SurfaceWalk.can(stats)
+	# A body on legs is wider than what it collides with: it is held by its legs as well.
+	return {"position": at, "yaw": facing, "velocity": speed, "radius": (LEGS_RADIUS if low else 0.4) * size,
+		"height": (SurfaceWalk.BODY_HEIGHT if low else 1.8) * size}
+
+
+## Server: [position, yaw] at `tick`, the nearest kept.
+func _past_at(tick: int) -> Array:
+	for i in range(_past.size() - 1, -1, -1):
+		if _past[i][0] <= tick:
+			return [_past[i][1], _past[i][2]]
+	return [position, yaw] if _past.is_empty() else [_past[0][1], _past[0][2]]
 
 
 ## Input frames to run this tick: more than one to catch up when input piles up (jitter, clock drift).
@@ -454,6 +577,8 @@ func _next_frame() -> Array:
 		# The client's view moves on while its next frame is late.
 		if int(last_frame[NetConst.F_VIEW]) > 0:
 			last_frame[NetConst.F_VIEW] += 1
+		if last_frame.size() > NetConst.F_TIME:
+			last_frame[NetConst.F_TIME] += NetConst.PHYS_DT * MatchClock.speed()
 		var repeat: Array = last_frame.duplicate()
 		repeat[5] = int(repeat[5]) & ~ActionDef.edge_bits()
 		repeat[NetConst.F_ABILITIES] = Abilities.kept(repeat[NetConst.F_ABILITIES])
@@ -470,6 +595,8 @@ func _apply_frame(frame: Array, delta: float) -> void:
 		_count_crouch(frame, delta)
 	view_tick = int(frame[NetConst.F_VIEW])
 	var used := _simulate(frame, delta)
+	if not world.platforms.list.is_empty():
+		world.platforms.vehicles.server_drive(self, frame, delta * time_rate())
 	yaw = float(frame[3])
 	pitch = float(frame[4])
 	# yaw and pitch are this frame's now, so use() and the hook get the aim it was used with (World.ref_aim).
@@ -516,9 +643,23 @@ func _simulate(frame: Array, delta: float) -> Array[String]:
 	motor["ground_mult"] = world.level.ground_mult(position)
 	motor["drift"] = world.current_at(position)
 	_frame_seq = int(frame[0])
-	PlayerMotor.step(self, frame, stats, motor, delta, _backs, world.level.map_half, world.level.fog_depth())
-	mana = minf(mana + float(stats["mana_regen"]) * delta, stats["max_mana"])
+	motor["time"] = world.platforms.input_time(frame)
+	_move(frame, delta, _backs)
+	var regen := float(stats["mana_regen"]) * delta
+	if regen != 0.0 and Hooks.has_handlers("mana.before"):
+		var me := {"kind": "player", "id": peer_id}
+		regen = world.builds.gain("mana.before", me, me, "regen", regen)
+	mana = minf(mana + regen, stats["max_mana"])
 	return used
+
+
+## The motor's step, on moving platforms too (PlatformRide) while there are any.
+func _move(frame: Array, delta: float, backs: Callable) -> void:
+	if world.platforms.list.is_empty() and (motor["ride"] as Array).is_empty():
+		PlayerMotor.step(self, frame, stats, motor, delta, backs, world.level.map_half, world.level.fog_depth())
+	else:
+		PlatformRide.step(world.platforms, self, frame, stats, motor, delta, backs, world.level.map_half,
+			world.level.fog_depth())
 
 
 ## The enemies' backs round this body, for its step. The server takes them where its player sees them. The predicting
@@ -616,6 +757,13 @@ func _sync_motor_effects() -> void:
 	motor["stun_time"] = stun
 	motor["slow_mult"] = clampf(1.0 + move / 100.0, 0.1, 3.0)
 	motor["slow_time"] = 0.0 if move_time == INF else move_time
+	_sync_effect_stats()
+
+
+## The server after its effects changed, a client after a snapshot: the stats that come from them.
+func _sync_effect_stats() -> void:
+	if Effects.any_stats and Effects.stat_key(effects) != _effect_stats:
+		restat()
 
 
 # --- Barriers (server; see Barriers) ----------------------------------------------
@@ -695,6 +843,7 @@ func on_snapshot(s: Array, now: float) -> void:
 	effects.clear()
 	for entry: Array in s[12]:
 		effects[entry[0]] = [entry[2], entry[1], 0.0, 0]
+	_sync_effect_stats()
 	barrier.assign(s[13])
 	if is_local:
 		pending_state = s
@@ -716,6 +865,7 @@ func on_snapshot(s: Array, now: float) -> void:
 func stop_prediction() -> void:
 	history.clear()
 	_backs_then.clear()
+	_mates_then.clear()
 	render_prev = position
 	render_cur = position
 
@@ -731,11 +881,14 @@ func client_tick(delta: float) -> void:
 		render_cur = position
 		return
 	var frame := _sample_input(delta)
+	world.platforms.client_frame(self, frame)
 	yaw = frame[3]
 	pitch = frame[4]
 	history.append(frame)
 	if history.size() > 120:
-		_backs_then.erase(int(history.pop_front()[0]))
+		var old := int(history.pop_front()[0])
+		_backs_then.erase(old)
+		_mates_then.erase(old)
 	world.send_input(history.slice(maxi(0, history.size() - SEND_REDUNDANCY)))
 	if alive:
 		# Only this first run of the frame shows anything: replays after a correction stay silent.
@@ -754,11 +907,16 @@ func _reconcile(s: Array) -> void:
 	# The server moved the player on purpose (a new run, a revival): no prediction could have known.
 	var teleported: bool = s[15] != _teleports_seen
 	_teleports_seen = s[15]
+	for f: Array in history:
+		if int(f[0]) == acked:
+			world.platforms.synced(f)
+			break
 	while not history.is_empty() and int(history[0][0]) <= acked:
 		history.pop_front()
-	for old: int in _backs_then.keys():
-		if old <= acked:
-			_backs_then.erase(old)
+	for kept: Dictionary in [_backs_then, _mates_then]:
+		for old: int in kept.keys():
+			if old <= acked:
+				kept.erase(old)
 	var predicted := position
 	position = s[1]
 	velocity = s[2]
@@ -809,8 +967,13 @@ func _sample_input(delta: float) -> Array:
 	# A spectator's keys and buttons do nothing (the buttons switch who is watched, see _unhandled_input).
 	if not alive:
 		_clicked.clear()
-	elif Input.mouse_mode == Input.MOUSE_MODE_CAPTURED or sheet_open or Gamepad.controls_hero():
-		mv = Input.get_vector("move_left", "move_right", "move_forward", "move_back")
+	elif Input.mouse_mode == Input.MOUSE_MODE_CAPTURED or sheet_open or Gamepad.controls_hero() \
+			or InputCapture.holds("cursor") and not InputCapture.menu_over(world):
+		if InputCapture.holds("move"):
+			_held.drop("sprint")
+			_held.drop("crouch")
+		else:
+			mv = Input.get_vector("move_left", "move_right", "move_forward", "move_back")
 		if Gamepad.just_pressed("jump"):
 			buttons |= NetConst.BTN_JUMP
 		# Switched on by a press, a run ends where the walking does, and a jump stands him up.
@@ -819,7 +982,7 @@ func _sample_input(delta: float) -> Array:
 		if buttons & NetConst.BTN_JUMP:
 			_held.drop("crouch")
 		var toggles: bool = Settings.values.toggle_sprint
-		if _held.down("sprint", toggles) or (not toggles and Gamepad.sprint_latched):
+		if _held.down("sprint", toggles) or (not toggles and Gamepad.sprint_latched and not InputCapture.holds("move")):
 			buttons |= NetConst.BTN_SPRINT
 		if _held.down("crouch", Settings.values.toggle_crouch):
 			buttons |= NetConst.BTN_CROUCH
@@ -850,6 +1013,9 @@ func _sample_input(delta: float) -> Array:
 			var click := AbilityBinds.just_pressed(id)
 			if def.attack and click and not (def.weapon and def.weapon.follows_button()):
 				_clicked[id] = CLICK_BUFFER
+				# A weapon that a mod holds back says so; one that only lacks mana stays silent.
+				if Abilities.check(self, def, int(Abilities.owned(items).get(id, 1))).cancel:
+					Sfx.play("ability_denied")
 			elif click and _refused(def):
 				Sfx.play("ability_denied")
 			# A charged or heating shot may be switched: one press starts to draw it, the next lets it go.
@@ -862,6 +1028,10 @@ func _sample_input(delta: float) -> Array:
 	else:
 		_held.drop()
 		zone_aim.stop()
+	if InputCapture.holds("actions"):
+		_clicked.clear()
+	if not is_nan(move_yaw):
+		mv = mv.rotated(yaw - move_yaw)
 	return [seq, mv.x, mv.y, yaw, pitch, buttons, pressed, _view_tick()]
 
 
@@ -883,11 +1053,13 @@ func _choose_zone(def: AbilityDef, placed: bool) -> bool:
 	return false
 
 
-## Whether a press of the ability just now does nothing: no mana, or no charge left. A held ability is only
+## Whether a press of the ability just now does nothing: not allowed, no mana, or no charge left. A held ability is only
 ## waiting for its next turn.
 func _refused(def: AbilityDef) -> bool:
-	return (mana < def.mana_cost and not Abilities.infinite_mana) \
-		or (not def.hold and int(ability_state[def.id][0]) < 1)
+	if not def.hold and int(ability_state[def.id][0]) < 1:
+		return true
+	var terms := Abilities.check(self, def, int(Abilities.owned(items).get(def.id, 1)))
+	return terms.cancel or (mana < terms.mana and not Abilities.infinite_mana)
 
 
 ## The server tick of the enemies on screen, for the server's lag compensation.
@@ -989,7 +1161,7 @@ func _unhandled_input(event: InputEvent) -> void:
 			world.spectator.cycle(-1)
 	# Esc (the in-game menu) is handled by main.gd.
 	elif event is InputEventMouseButton and event.pressed and Input.mouse_mode != Input.MOUSE_MODE_CAPTURED \
-			and not world.run_over and not sheet_open:
+			and not world.run_over and not sheet_open and not InputCapture.holds("cursor"):
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 
 
@@ -1001,6 +1173,8 @@ func look(relative: Vector2) -> void:
 
 ## Turns the aim (radians). While paused only the camera turns, around the player who stands still.
 func turn_by(turn: float, tilt: float) -> void:
+	if InputCapture.holds("look"):
+		return
 	if _spectating():
 		world.spectator.look(turn, tilt)
 	elif world.paused:
@@ -1039,7 +1213,7 @@ func _process(delta: float) -> void:
 			animator.die()
 	# The body stays for teammates to revive; one who joined late has none.
 	visual.visible = (not _arriving if alive else not waiting) \
-		and not (world.evacuation_view and world.evacuation_view.took(self))
+		and not (world.evacuation_view and world.evacuation_view.took(self)) and not camera_hidden
 	if rig:
 		if _arriving and alive and _can_arrive(delta):
 			_arriving = false
@@ -1053,8 +1227,9 @@ func _process(delta: float) -> void:
 	_show_mana_on_ghost()
 	if is_local:
 		# Draw between the last two physics positions so motion is smooth at any frame rate.
-		var p := render_prev.lerp(render_cur, Engine.get_physics_interpolation_fraction())
+		var p: Vector3 = drawn_place()[0]
 		visual.global_transform = Transform3D(Basis(Vector3.UP, yaw), p)
+		_follow_mount()
 		_pose()
 		_sounds.advance(p, delta)
 		if camera_rig:
@@ -1072,10 +1247,13 @@ func _process(delta: float) -> void:
 			_update_camera(delta)
 			# While paused too: the camera can be turned then.
 			camera_rig.update(world.level.layout if world.level else null, real_delta)
+			# Over everything: a mod's or a cutscene's camera.
+			ViewControl.apply(self, world.view_player() if _spectating() else self, _view)
 			underwater.update(world.level, camera)
 		zone_aim.follow(world, peer_id, p - position)
 	else:
 		_interpolate_remote()
+		_follow_mount()
 		_pose()
 	_lie(delta)
 
@@ -1120,11 +1298,12 @@ func _update_camera(delta: float) -> void:
 	var followed := world.view_player() if _spectating() else self
 	var back := CAMERA_DISTANCE_SLIDE if followed.motor["slide_vel"] != Vector3.ZERO else CAMERA_DISTANCE
 	back *= followed.growth() * lerpf(1.0, followed.built_size(), CAMERA_OF_SIZE)
+	_view = {}
 	if Hooks.has_handlers("camera.update"):
-		var ctx := Hooks.emit("camera.update", {"world": world, "player": followed, "camera": camera, "distance": back,
-			"fov": fov, "delta": delta})
-		back = ctx.distance
-		fov = ctx.fov
+		_view = Hooks.emit("camera.update", ViewControl.offer({"world": world, "player": followed, "camera": camera,
+			"distance": back, "fov": fov, "delta": delta}, self, followed))
+		back = _view.distance
+		fov = _view.fov
 	camera.fov = clampf(fov, 1.0, 179.0)
 	camera_rig.length = lerpf(camera_rig.length, back, 1.0 - exp(-CAMERA_FOLLOW * delta))
 	camera.rotation_degrees = _kick
@@ -1142,6 +1321,19 @@ func _update_camera(delta: float) -> void:
 		_kick_speed += (_kick * -KICK_STIFFNESS - _kick_speed * KICK_DAMPING) * dt
 		_kick += _kick_speed * dt
 	camera.rotation_degrees = _kick
+
+
+## Owning client: hides `body` for the camera (ViewControl), and shows again the one hidden before.
+func hide_for_camera(body: Player) -> void:
+	if is_instance_valid(_camera_hides) and _camera_hides != body:
+		_camera_hides.camera_hidden = false
+		if _camera_hides.visual:
+			_camera_hides.visual.visible = true
+	_camera_hides = body
+	if body:
+		body.camera_hidden = true
+		if body.visual:
+			body.visual.visible = false
 
 
 ## Throws the camera off: degrees per second of pitch, yaw and roll; it swings back by itself.
@@ -1188,7 +1380,7 @@ func _pose(delta: float = get_process_delta_time()) -> void:
 
 
 func _move_rig(delta: float) -> void:
-	var hangs := SurfaceWalk.normal(motor)
+	var hangs := SurfaceWalk.normal(motor) if _mount.is_empty() else _mount_normal
 	rig.alive = alive
 	rig.stunned = alive and float(motor["stun_time"]) > 0.0
 	rig.weak = _is_weak(rig.weak)
@@ -1426,21 +1618,88 @@ func hand_position(fallback: Vector3) -> Vector3:
 func _interpolate_remote() -> void:
 	if snaps.is_empty():
 		return
-	var t := Time.get_ticks_msec() / 1000.0 - NetConst.INTERP_DELAY
-	var p: Vector3 = snaps[-1][1]
-	var y: float = snaps[-1][2]
-	var tilt: float = snaps[-1][3]
+	var seen := _seen_at(Time.get_ticks_msec() / 1000.0 - NetConst.INTERP_DELAY)
+	var p: Vector3 = drawn_place()[0] if TeammateHold.carrier(motor) != 0 and alive else _on_mover(seen[0])
+	visual.global_transform = Transform3D(Basis(Vector3.UP, seen[1]), p)
+	_seen_aim = PlayerMotor.aim_dir(seen[1], seen[2])
+
+
+## Client: [position, yaw, pitch] of another's body at the time `t`, from its snapshots.
+func _seen_at(t: float) -> Array:
+	if snaps.is_empty():
+		return [position, yaw, 0.0]
 	for i in range(snaps.size() - 1, 0, -1):
 		var a: Array = snaps[i - 1]
 		var b: Array = snaps[i]
 		if a[0] <= t and t <= b[0]:
 			var k: float = (t - float(a[0])) / maxf(float(b[0]) - float(a[0]), 0.0001)
-			p = (a[1] as Vector3).lerp(b[1], k)
-			y = lerp_angle(a[2], b[2], k)
-			tilt = lerpf(a[3], b[3], k)
-			break
-	visual.global_transform = Transform3D(Basis(Vector3.UP, y), p)
-	_seen_aim = PlayerMotor.aim_dir(y, tilt)
+			return [(a[1] as Vector3).lerp(b[1], k), lerp_angle(a[2], b[2], k), lerpf(a[3], b[3], k)]
+	return [snaps[-1][1], snaps[-1][2], snaps[-1][3]]
+
+
+## Client: [position, yaw] the body is drawn at this frame. One that holds on to a teammate is drawn on them as they are
+## drawn, not where its own snapshots put it.
+func drawn_place(depth: int = 0) -> Array:
+	var own: Array
+	if is_local:
+		own = [render_prev.lerp(render_cur, Engine.get_physics_interpolation_fraction()), yaw]
+	else:
+		own = _seen_at(Time.get_ticks_msec() / 1000.0 - NetConst.INTERP_DELAY)
+		own[0] = _on_mover(own[0])
+	var on := TeammateHold.carrier(motor) if alive else 0
+	var under: Player = world.players.get(on) if on != 0 else null
+	if under == null or depth >= world.players.size():
+		return own
+	var at := under.drawn_place(depth + 1)
+	var spot := TeammateHold.spot(under._body(at[0], at[1], Vector3.ZERO), motor["grip"][TeammateHold.HOLD],
+		SurfaceWalk.RIDE * size_scale())
+	return [spot.position, own[1]]
+
+
+## Client: where another's body is drawn while there are platforms.
+func _on_mover(at: Vector3) -> Vector3:
+	if world.level.movers == null:
+		return at
+	var ride: Array = motor["ride"]
+	# One sitting is on its seat of the platform as drawn; one standing on it goes with it.
+	if ride.size() == 4 and world.level.movers.list.has(ride[0]) and world.level.movers.list[ride[0]].has("drawn"):
+		return (world.level.movers.list[ride[0]].drawn as Transform3D) * (ride[2] as Vector3)
+	return world.level.movers.shown(at)
+
+
+## Client, every frame: a rig on a teammate goes along with them and feels them under its feet, and one who holds on to
+## the body the camera is behind is drawn see-through, so as not to fill the screen.
+func _follow_mount() -> void:
+	var on := TeammateHold.carrier(motor) if alive else 0
+	var under: Player = world.players.get(on) if on != 0 else null
+	var was := _mount
+	_mount = {}
+	if under:
+		var at := under.drawn_place()
+		_mount = under._body(at[0], at[1], Vector3.ZERO)
+		_mount_normal = TeammateHold.spot(_mount, motor["grip"][TeammateHold.HOLD], 0.0).normal
+	if rig:
+		if _mount.is_empty():
+			if not was.is_empty():
+				rig.probe = Callable()
+		else:
+			rig.probe = _feel_mount
+			if not was.is_empty():
+				rig.carried(Transform3D(Basis(Vector3.UP, _mount.yaw), _mount.position)
+					* Transform3D(Basis(Vector3.UP, was.yaw), was.position).affine_inverse())
+	var seen_through: Player = world.view_player()
+	var fade := under != null and seen_through != null and seen_through != self \
+		and TeammateHold.rides(world.players, peer_id, seen_through.peer_id)
+	if fade != _faded:
+		_faded = fade
+		for mesh: GeometryInstance3D in visual.find_children("*", "GeometryInstance3D", true, false):
+			mesh.transparency = RIDER_FADE if fade else 0.0
+	if _tag and fade:
+		_tag.visible = false
+
+
+func _feel_mount(from: Vector3, to: Vector3) -> Dictionary:
+	return TeammateHold.ray(_mount, from, to)
 
 
 ## Client: the bones of the drawn model, null without any.
@@ -1465,6 +1724,7 @@ func _build_visual() -> void:
 		_skeleton = skeletons[0] as Skeleton3D if not skeletons.is_empty() else null
 		if _skeleton:
 			accessories = Accessories.attach(_skeleton, path)
+			accessories.world = world
 			accessories.show_items(items)
 			_dash_trail = DashTrail.new()
 			_skeleton.add_child(_dash_trail)
@@ -1495,6 +1755,7 @@ func _build_visual() -> void:
 		label.modulate = Palette.PLAYER_NEON.lightened(0.4)
 		label.position.y = TAG_HEIGHT
 		visual.add_child(label)
+	PlayerDress.built(self)
 
 
 ## It becomes another character while it is in the match: on a client its model changes.
@@ -1528,6 +1789,8 @@ func _rebuild_visual() -> void:
 	_blow = {}
 	_ghost_shown = -1.0
 	_lying = false
+	_mount = {}
+	_faded = false
 	_build_visual()
 
 

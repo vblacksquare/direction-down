@@ -65,6 +65,8 @@ func mood(d: Dictionary) -> MoodDef:
 	var def := MoodDef.new(d, mod.id)
 	_check_fields("mood", def, d)
 	_check_values("mood %s: weights" % def.id, def.weights, MoodDef.KINDS)
+	if not def.steer.is_valid():
+		Mods.report("%s: mood %s: no steer (a static func, or a method of an object you keep)" % [mod.id, def.id])
 	Content.register_mood(def)
 	return def
 
@@ -103,6 +105,36 @@ func elite(d: Dictionary) -> EliteDef:
 	_check_fields("elite", def, d)
 	Content.register_elite(def)
 	return def
+
+
+## A look the server puts on bodies with world.set_look (LookDef): a tint, a glow, a model hung on them, a size.
+## A both-side mod has to bring it.
+func look(d: Dictionary) -> LookDef:
+	var def := LookDef.new(d, mod.id)
+	_check_fields("look", def, d)
+	if def.model != "":
+		def.model = _asset("look " + def.id, def.model)
+	Content.register_look(def)
+	return def
+
+
+## A ready `view` for an enemy, a projectile, an item or a weapon (ModelView): a .glb of the mod with its textures,
+## its AnimationPlayer's clips played by what the body is doing. No Blender baking.
+func model_view(path: String, options: Dictionary = {}) -> Callable:
+	for key: Variant in options:
+		if key not in ["height", "scale", "yaw", "corpse"]:
+			Mods.report("%s: model_view %s: unknown option \"%s\"%s" % [mod.id, path, key,
+				ModCheck.hint(str(key), ["height", "scale", "yaw", "corpse"])])
+	return ModelView.view_of(_asset("model_view", path), options)
+
+
+## The full path of a mod's file; one that isn't there is reported, and the path is "".
+func _asset(what: String, path: String) -> String:
+	var full := path if path.begins_with("res://") else mod.dir.path_join(path)
+	if ModFiles.exists(full):
+		return full
+	Mods.report("%s: %s: no file %s" % [mod.id, what, full])
+	return ""
 
 
 ## A new shape for enemy_attack (AttackShapeDef); register it before the attacks that use it. A both-side mod has to
@@ -343,12 +375,33 @@ func dial(d: Dictionary) -> DialDef:
 ## AbilityDef.predict, stays right after a correction. Belongs in a both-side mod.
 func motor_state(d: Dictionary) -> void:
 	for field: String in d:
-		if PlayerMotor.new_state().has(field):
+		# A mod that is run again declares its own anew.
+		if PlayerMotor.new_state().has(field) and Content.motor_owners.get(field) != mod.id:
 			Mods.report("%s: motor state \"%s\" is taken" % [mod.id, field])
 		elif typeof(d[field]) not in [TYPE_BOOL, TYPE_INT, TYPE_FLOAT, TYPE_VECTOR2, TYPE_VECTOR3]:
 			Mods.report("%s: motor state \"%s\" must be a bool, a number or a vector" % [mod.id, field])
 		else:
-			Content.register_motor_field(field, d[field])
+			Content.register_motor_field(field, d[field], mod.id)
+
+
+## A way for a moving platform to go, told by time (`world.platforms.add({"path": {"func": id, "args": ...}})`):
+## func(t, args) -> Vector3 (where its middle is), [Vector3, yaw] or {"center", "yaw"}; `t`: seconds since it set off.
+## It must give the same for the same `t` everywhere: no random numbers, nothing of the match. Belongs in a both-side mod.
+func platform_path(id: String, fn: Callable) -> void:
+	if not fn.is_valid() or not ModLint.takes(fn, 2):
+		Mods.report("%s: api.platform_path(\"%s\"): takes func(t, args)" % [mod.id, id])
+	else:
+		Content.platform_paths[id] = fn
+
+
+## What a driver's input does to a vehicle (`world.platforms.add({"drive": id})`): func(input, state, delta) changes
+## `state` {center, yaw, velocity, data}; the game then moves it. Run by the server, and by the driver's own client if
+## `predict` (then it must go by `input`, `state` and the level alone). Belongs in a both-side mod.
+func platform_drive(id: String, fn: Callable, predict: bool = true) -> void:
+	if not fn.is_valid() or not ModLint.takes(fn, 3):
+		Mods.report("%s: api.platform_drive(\"%s\"): takes func(input, state, delta)" % [mod.id, id])
+	else:
+		Content.platform_drives[id] = {"drive": fn, "predict": predict}
 
 
 ## A planet of its own for levels to lie on (PlanetDef): air and light, pieces, textures, far scenery, rules, a generator.
@@ -412,6 +465,13 @@ func setting_value(id: String) -> Variant:
 	return ModSettings.value("%s.%s" % [mod.id, id])
 
 
+## Sets the mod's setting `id` (since API 1.18). On the server a server setting's value in the match, told to every
+## client; on a client the player's own, as from the settings page. False if there is no such setting or a client that
+## does not host asks for a server's one.
+func set_setting(id: String, value: Variant) -> bool:
+	return ModSettings.set_by_mod("%s.%s" % [mod.id, id], value, Mods.side == "server")
+
+
 ## A kind of weather (WeatherDef). Belongs in a both-side mod; which one comes is worked out from the level's seed.
 ## A kind of damage beside "physical", "magical" and "pure" (DamageTypeDef): "id", "color", "defence" ("armor", "magic"
 ## or "none"), "resist_stat", "evadable", "barrier". Its name is DAMAGE_TYPE_<ID>.
@@ -433,16 +493,24 @@ func currency(d: Dictionary) -> CurrencyDef:
 	return def
 
 
-## A page of the mod's own, shown over the game or the menu and closed by Esc, B or its button (ModScreen.open(id,
-## data)): "id", "title_key", "build": func(box: VBoxContainer, data: Dictionary, screen: ModScreen), "width".
+## A page of the mod's own, shown over the game or the menu (ModScreen.open(id, data)): "id", "title_key", "build":
+## func(box: VBoxContainer, data: Dictionary, screen: ModScreen), "width", "kind" (ModScreen.KINDS: "modal", closed by
+## Esc, B or its button; "panel", beside the game, which goes on; "full", the whole screen) and a panel's "place".
 func screen(d: Dictionary) -> void:
 	var id := str(d.get("id", ""))
 	var build: Variant = d.get("build")
 	if id == "" or not (build is Callable and (build as Callable).is_valid()):
 		Mods.report("%s: screen %s: \"id\" and \"build\" are needed" % [mod.id, id])
 		return
+	var kind := str(d.get("kind", "modal"))
+	var place := str(d.get("place", "right"))
+	for pair: Array in [["kind", kind, ModScreen.KINDS], ["place", place, ModScreen.PLACES.keys()]]:
+		if pair[1] not in pair[2]:
+			Mods.report("%s: screen %s: unknown %s \"%s\"%s" % [mod.id, id, pair[0], pair[1],
+				ModCheck.hint(pair[1], pair[2])])
 	Content.screens[id] = {"title_key": str(d.get("title_key", "SCREEN_" + id.to_upper())), "build": build,
-		"width": float(d.get("width", Modal.WIDTH)), "mod_id": mod.id}
+		"width": float(d.get("width", Modal.WIDTH if kind == "modal" else ModScreen.PANEL_WIDTH)), "mod_id": mod.id,
+		"kind": kind if kind in ModScreen.KINDS else "modal", "place": place if ModScreen.PLACES.has(place) else "right"}
 
 
 func weather(d: Dictionary) -> WeatherDef:
@@ -493,6 +561,15 @@ func mode(d: Dictionary) -> GameModeDef:
 		on(event, func(ctx: Dictionary) -> void:
 			if GameModeDef.now() == def:
 				handler.call(ctx))
+	return def
+
+
+## A team of players (TeamDef): "id", "color", "name_key", "mark" (Access.MARKS). A mode names its teams in "teams";
+## World.set_team puts a player into one. Belongs in a both-side mod (since API 1.18).
+func team(d: Dictionary) -> TeamDef:
+	var def := TeamDef.new(d, mod.id)
+	_check_fields("team", def, d)
+	Content.register_team(def)
 	return def
 
 
@@ -701,6 +778,17 @@ func map_object(d: Dictionary) -> MapObjectDef:
 	return def
 
 
+## A networked thing of the mod's own: a turret, a payload, a totem, somebody to talk to (EntityDef). The server spawns
+## them (world.entities.spawn). The model is relative to the mod's folder.
+func entity(d: Dictionary) -> EntityDef:
+	var def := EntityDef.new(d, mod.id)
+	_check_fields("entity", def, d)
+	if def.model != "" and not def.model.begins_with("res://"):
+		def.model = mod.dir.path_join(def.model)
+	Content.register_entity(def)
+	return def
+
+
 ## Map objects sharing one count, rolled by their weights: {"id", "count"}.
 func map_object_group(d: Dictionary) -> void:
 	Content.map_object_groups[str(d.get("id", ""))] = {"count": int(d.get("count", 0)), "mod_id": mod.id}
@@ -880,6 +968,44 @@ func declare(event: String, description: String) -> void:
 	Hooks.declare(event, description)
 
 
+## Calls func() after `seconds` of the run's clock, and then every `seconds` if `repeat`; on both sides. The clock stands
+## still in a pause. The timer goes with the run's end, with leaving the match, when the mod runs again and with the
+## object `fn` belongs to. One made outside a match counts from the next one. `cancel()` on what is returned stops it.
+func after(seconds: float, fn: Callable, repeat: bool = false) -> ModTimer:
+	if not fn.is_valid() or not ModLint.takes(fn, 0):
+		Mods.report("%s: api.after: takes func()" % mod.id)
+		var none := ModTimer.new()
+		none.cancelled = true
+		return none
+	return ModTimers.add(mod.id, seconds, fn, repeat)
+
+
+## What this mod keeps on the server from run to run (ModStore), a copy: {} before anything was kept, and on a client.
+## Numbers come back as floats. Since a file is read each time, keep what you use often in a variable.
+func server_data() -> Dictionary:
+	if Mods.side == "client":
+		Mods.report("%s: server_data: kept by the server, a client has none" % mod.id)
+		return {}
+	return ModStore.read(mod.id)
+
+
+## Server: keeps `data` in the place of what was there. Plain values and text keys, at most ModStore.MAX_BYTES; false,
+## and the file as it was, if it is not.
+func set_server_data(data: Dictionary) -> bool:
+	if Mods.side == "client":
+		Mods.report("%s: set_server_data: kept by the server, a client has none" % mod.id)
+		return false
+	return ModStore.write(mod.id, data)
+
+
+## A dictionary the server writes and every client reads (SyncedState); the same one for the same name. `defaults` fill
+## the keys it does not have yet. Declare it in _mod_init on both sides: it belongs in a both-side mod.
+func synced(name: String, defaults: Dictionary = {}) -> SyncedState:
+	if mod.side != "both":
+		Mods.report("%s: api.synced: server and clients share it, so the mod has to be of side \"both\"" % mod.id)
+	return ModSynced.of(mod.id, name, defaults)
+
+
 ## Server: handles what this mod's clients send as `name` with send_to_server. func(ctx: {"world", "player" (body
 ## reference of the sender), "data"}). Never trust `data`: check its type and whether the player may do this.
 func receive_on_server(name: String, handler: Callable) -> void:
@@ -889,6 +1015,27 @@ func receive_on_server(name: String, handler: Callable) -> void:
 ## Client: handles what this mod's server sends as `name`. func(ctx: {"world", "data"}); world is null in the lobby.
 func receive_on_client(name: String, handler: Callable) -> void:
 	ModMessages.receive("client", mod.id, name, handler)
+
+
+## Whether the mod `id` runs on this side, in a version of `wanted` (">=1.2 <2.0", "1.2" for that or newer, "" for any):
+## for what a mod does only beside another one (mod.json "optional").
+func has_mod(id: String, wanted: String = "") -> bool:
+	if not ModRequirements.valid_range(wanted):
+		Mods.report("%s: api.has_mod(\"%s\"): \"%s\" is no version range" % [mod.id, id, wanted])
+		return false
+	return Mods.has(id, wanted)
+
+
+## Changes definitions that are already there, the game's or another mod's (ContentPatches): `target` is an id, "*" for
+## all of the kind, or func(def) -> bool that picks them; `fn` is func(def) and changes the definition in place. Applied
+## once every mod has registered, in load order, on the side the mod runs on. Call it from _mod_init.
+func patch(kind: String, target: Variant, fn: Callable) -> void:
+	ContentPatches.queue(mod, "patch", kind, target, fn)
+
+
+## Takes a definition away (ContentPatches.REMOVABLE), applied with the patches and in their order.
+func remove(kind: String, target: Variant) -> void:
+	ContentPatches.queue(mod, "remove", kind, target)
 
 
 ## Client: a reliable message to this mod on the server; `data` is any value without objects, at most

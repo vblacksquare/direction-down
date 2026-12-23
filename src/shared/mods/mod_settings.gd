@@ -15,6 +15,8 @@ static var defs: Dictionary = {}
 static var match_values: Dictionary = {}
 ## Client: the server's word on whether this player is its host.
 static var hosting := false
+## Goes up whenever a value that counts changes.
+static var revision := 0
 
 
 static func clear() -> void:
@@ -71,6 +73,25 @@ static func set_value(key: String, v: Variant) -> void:
 		send()
 	elif value(key) != before:
 		_tell(def, value(key))
+
+
+## A mod sets one of its settings (ModApi.set_setting): on a server a server setting's value that counts, told to
+## everybody; on a client as if the player had set it. False: no such setting, or it is the server's to say.
+static func set_by_mod(key: String, v: Variant, on_server: bool) -> bool:
+	var def: ModSettingDef = defs.get(key)
+	if def == null or def.type == "key":
+		push_warning("[mods] set_setting: no setting %s%s" % [key, ModCheck.hint(key, defs.keys())])
+		return false
+	if on_server and def.server:
+		if _apply(key, v):
+			var values := {key: value(key)}
+			for peer: int in Net.accepted_peers:
+				Net.send_to_mod(peer, CHANNEL, "values", {"values": values})
+		return true
+	if not may_change(def):
+		return false
+	set_value(key, v)
+	return true
 
 
 static func connected() -> bool:
@@ -173,5 +194,6 @@ static func _from_server(ctx: Dictionary) -> void:
 
 
 static func _tell(def: ModSettingDef, v: Variant) -> void:
+	revision += 1
 	if def.changed.is_valid():
 		def.changed.call(v)

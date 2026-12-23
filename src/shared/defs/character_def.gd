@@ -31,6 +31,9 @@ var without: Array = []
 ## {"turrets": {ability id: .glb of the turret it fires, relative to the mod's folder}, "first": the ability whose turret is
 ## up when nothing is fired, "step_sound": id of a sound}. Empty: the model plays its clips.
 var rig: Dictionary = {}
+## False: a form that is not picked, only turned into (World.set_character). The character selection, the lobby and
+## the command line do not offer it; a new run gives a player in it back the character they picked.
+var selectable := true
 var mod_id := ""
 
 
@@ -48,4 +51,5 @@ func _init(d: Dictionary = {}, p_mod_id: String = "") -> void:
 	vfx = d.get("vfx", vfx)
 	without = d.get("without", without)
 	rig = (d.get("rig", rig) as Dictionary).duplicate(true)
+	selectable = bool(d.get("selectable", true))
 	mod_id = p_mod_id

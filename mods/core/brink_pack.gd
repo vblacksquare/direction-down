@@ -116,7 +116,7 @@ static func _spring(t: ItemTriggers.Trigger) -> void:
 		s[1] = float(s[1]) - t.value("cut")
 		if s[1] <= 0.0:
 			s[0] = int(s[0]) + 1
-			s[1] = def.cooldown if s[0] < s[2] else 0.0
+			s[1] = Abilities.recharge_length(s, def) if s[0] < s[2] else 0.0
 
 
 static func _landing(t: ItemTriggers.Trigger) -> void:

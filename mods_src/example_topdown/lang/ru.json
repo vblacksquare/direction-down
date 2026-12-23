@@ -1,0 +1,10 @@
+{
+	"MODE_EXAMPLE_TOPDOWN": "Вид сверху",
+	"MODE_EXAMPLE_TOPDOWN_DESC": "Камера висит над героем, прицел идёт за курсором по земле",
+	"SETTING_EXAMPLE_TOPDOWN_HEIGHT": "Высота камеры",
+	"EXAMPLE_TOPDOWN_GUIDE": "Наблюдатель",
+	"EXAMPLE_TOPDOWN_LINE": "Отсюда видно всё, что к вам ползёт.",
+	"EXAMPLE_TOPDOWN_ASK": "Откуда смотреть?",
+	"EXAMPLE_TOPDOWN_NEAR": "Ближе к земле",
+	"EXAMPLE_TOPDOWN_FAR": "С высоты"
+}

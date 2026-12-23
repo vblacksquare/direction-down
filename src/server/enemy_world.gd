@@ -22,8 +22,8 @@ extends RefCounted
 ## While the straight way to its target is blocked, a ground enemy follows the swarm's shared path field
 ## (SwarmNav) instead, and an enemy with no shot closes in; checked every LOOK_EVERY steps.
 ##
-## A horde: with "horde_from" enemies after one player, the plain ones among them (an ordinary melee walker or climber with
-## nothing happening to it) have no tactics, and the further back in the crowd one is, the less it is simulated: by its
+## A horde: with very many enemies after one player (EnemyTactics.horde, the rule "enemy_horde_from"), the plain ones
+## among them (an ordinary melee walker or climber with nothing happening to it) have no tactics, and the further back in the crowd one is, the less it is simulated: by its
 ## rank in distance it takes the full step every step, the full step every few steps, or a cheap one (_horde_step) that
 ## follows the path field over plain ground and keeps off cells that are full. How many steps of each kind a tick takes is
 ## bounded (horde_full, horde_near, horde_deep), so a crowd of thousands costs little more than one of hundreds. Whatever
@@ -108,8 +108,6 @@ const HOLDING_UP := 0.6
 const PILE_MAX := 2.6
 const BODY_CELLS := 2
 const BODY_NEIGHBORS := 16
-## Enemies this near the player they are after (metres, flat) count towards making them a horde.
-const HORDE_RANGE := 30.0
 ## The full step every step for the front of a horde reaches this far at least, and no further than HORDE_NEAR (metres,
 ## flat): there bodies are kept apart and climb over what is in the way; beyond it a horde takes the cheap step.
 const HORDE_FRONT := 4.0
@@ -198,20 +196,16 @@ var look_at := PackedInt32Array()
 ## the one and raises the other while the server is over its tick budget).
 var far := FAR
 var lod_every := LOD_EVERY
-## A crowd of this many after one player is a horde (0: never).
-var horde_from := 40
 ## How many plain enemies of a horde take the full step every step, how many full steps a step those behind them share,
 ## and how many cheap steps a step the deepest share. Smaller is cheaper and coarser (LoadControl halves them at its worst).
 var horde_full := 600
 var horde_near := 600
 var horde_deep := 500
-## Per slot: the step a member of a horde is looked at again, the metres to its target it is counted at in _ranks (255:
-## not counted) and the peer it counts towards in _after (0: none).
+## Per slot: the step a member of a horde is looked at again, and the metres to its target it is counted at in _ranks
+## (255: not counted).
 var _next_step := PackedInt32Array()
 var _rank := PackedByteArray()
-var _aim := PackedInt32Array()
-## peer -> enemies after them within HORDE_RANGE, and per metre of distance the horde members that far from their target.
-var _after: Dictionary = {}
+## Per metre of distance, the horde members that far from their target.
 var _ranks := PackedInt32Array()
 ## Bodies per grid cell (those in nobody's way left out), for the cheap step.
 var _crowd := PackedInt32Array()
@@ -266,7 +260,11 @@ var shoves: EnemyShoves
 var hunt: EnemyHunt
 ## Moods and swarms: how they come at a player (EnemyDef.tactics).
 var tactics: EnemyTactics
+## Who each one fights for, and whom it goes for.
+var sides: EnemySides
 var stats: Array[Dictionary] = []
+## Slot -> source -> {stat id: value}: what mods set on top of the items (World.set_modifier).
+var modifiers: Dictionary = {}
 var items: Array[Dictionary] = []
 ## Status effects. fx_mask has bit e set while effect e is active on the enemy; the per-effect
 ## arrays are indexed by i * _fx_n + e. The other fx_* arrays cache what the mask adds up to.
@@ -371,6 +369,7 @@ func _init(p_world: World) -> void:
 	shoves = EnemyShoves.new(self)
 	hunt = EnemyHunt.new(p_world, self)
 	tactics = EnemyTactics.new(p_world, self)
+	sides = EnemySides.new(self)
 	for i in defs.size():
 		var delay := 0.0
 		var offset := Vector3(NAN, 0.0, 0.0)
@@ -398,6 +397,14 @@ func level_changed() -> void:
 	_head.fill(-1)
 	_crowd.resize(_grid_w * _grid_w)
 	nav = SwarmNav.new(world.level, defs)
+	world.level.heights_changed.connect(_on_heights_changed)
+
+
+## A wall was put up or taken down (LevelStamps): the paths round that square are searched anew, and everybody looks again
+## at the straight way.
+func _on_heights_changed(area: Rect2) -> void:
+	nav.invalidate(area)
+	look_at.fill(0)
 
 
 ## Enemy types in a stable order, identical wherever the same mods are loaded.
@@ -439,7 +446,6 @@ func spawn(def_id: String, at: Vector3, item_stacks: Dictionary, hp_mult: float,
 		carrier.append(-1)
 		_next_step.append(0)
 		_rank.append(255)
-		_aim.append(0)
 		_radius.append(0.0)
 		_height.append(0.0)
 		_weight.append(1.0)
@@ -500,6 +506,7 @@ func spawn(def_id: String, at: Vector3, item_stacks: Dictionary, hp_mult: float,
 	gen[i] = (gen[i] + 1) % 256
 	etype[i] = t
 	at.y = world.level.height_at(at.x, at.z) + def.fly_height
+	at = world.level.under_roof(at, def.height)
 	pos[i] = at
 	vel[i] = Vector3.ZERO
 	yaw[i] = 0.0
@@ -551,10 +558,15 @@ func spawn(def_id: String, at: Vector3, item_stacks: Dictionary, hp_mult: float,
 	hunt.reset(i)
 	tactics.reset(i)
 	alive_count += 1
+	sides.reset(i, def)
 	world.enemy_attacks.watch(i)
 	world.enemy_roles.watch(i)
+	# Asked before the hook: a mini-boss that a handler spawns meanwhile begins a fight of its own.
+	var called := world.boss_fight != null and world.boss_fight.take_spawn()
 	Hooks.emit("enemy.spawned", {"world": world, "enemy": i, "def_id": def_id, "items": item_stacks,
 		"elite": elite_id if mod > 0 else ""})
+	if def.is_mini() and not called and alive[i] == 1 and world.boss_fight:
+		world.boss_fight.adopt(i)
 	return i
 
 
@@ -587,6 +599,13 @@ func add_items(i: int, extra: Dictionary) -> void:
 func _set_items(i: int, item_stacks: Dictionary) -> void:
 	var def := defs[etype[i]]
 	items[i] = item_stacks
+	var extra := {}
+	for source: String in modifiers.get(i, {}):
+		StatBlock.add(extra, modifiers[i][source])
+	if Effects.any_stats:
+		for e in _fx_n:
+			if fx_mask[i] & (1 << e) != 0:
+				StatBlock.add(extra, Effects.defs()[e].stats, fx_stacks[i * _fx_n + e])
 	var s := StatBlock.compute(StatBlock.with_own({
 		"max_health": def.health * hp_mults[i],
 		"move_speed": def.speed,
@@ -594,11 +613,18 @@ func _set_items(i: int, item_stacks: Dictionary) -> void:
 		"max_mana": 0.0,
 		"mana_regen": 0.0,
 		"control_resist": def.control_resist + (elite_defs[elite[i] - 1].control_resist if elite[i] > 0 else 0.0),
-	}, def.stats), item_stacks, true)
+	}, def.stats), item_stacks, true, extra, {"kind": "enemy", "id": i}, world)
 	stats[i] = s
 	_refresh_effects(i)
 	regen[i] = float(s["health_regen"])
 	_refresh_body(i)
+
+
+## Computes the stats anew after an effect or a modifier changed them; the enemy keeps its share of health.
+func restat(i: int) -> void:
+	var share := hp[i] / maxf(max_hp[i], 0.001)
+	_set_items(i, items[i])
+	hp[i] = max_hp[i] * share
 
 
 ## What the stats, World.set_body and the dials make of the body.
@@ -631,19 +657,7 @@ func wake(i: int) -> void:
 
 ## Whether there is a horde after `peer`.
 func horde_after(peer: int) -> bool:
-	return horde_from > 0 and int(_after.get(peer, 0)) >= horde_from
-
-
-## Moves enemy i's count to the player it is after now (0: none).
-func _recount(i: int, peer: int) -> void:
-	var was := _aim[i]
-	if was != 0:
-		_after[was] -= 1
-		if _after[was] <= 0:
-			_after.erase(was)
-	if peer != 0:
-		_after[peer] = int(_after.get(peer, 0)) + 1
-	_aim[i] = peer
+	return tactics.horde.has(peer)
 
 
 ## Counts enemy i, a member of a horde, at `metres` from its target (255: not one).
@@ -704,12 +718,13 @@ func kill(i: int) -> void:
 		return
 	alive[i] = 0
 	appearing[i] = 0.0
-	_recount(i, 0)
 	_rerank(i, 255)
+	modifiers.erase(i)
 	posts.erase(i)
 	_clear_effects(i)
 	_clear_barriers(i)
 	alive_count -= 1
+	sides.forget(i)
 	_free.append(i)
 
 
@@ -751,8 +766,13 @@ func step(dt: float) -> void:
 	var targets := [] if world.enemies_frozen else world.alive_player_targets()
 	nav.step(targets)
 	hunt.look(targets)
+	var regen_heard := Hooks.has_handlers("heal.before")
+	# Sides, hidden players or a hook: each one asks whom to go for, else it is the nearest player.
+	var picking := sides.begin_step(targets, dt)
 	tactics.step(targets, dt)
 	var level := world.level
+	# With no tide nothing slows an enemy that water does not matter to: not worth two calls for each of them.
+	var dry := level.tide == null
 	var far2 := far * far
 	for i in size:
 		if alive[i] == 0:
@@ -763,7 +783,7 @@ func step(dt: float) -> void:
 			continue
 		var p := pos[i]
 
-		var best_peer := -1
+		var best_peer := 0
 		var best_d2 := INF
 		var target_pos := Vector3.ZERO
 		for t: Array in targets:
@@ -773,13 +793,16 @@ func step(dt: float) -> void:
 				best_peer = t[0]
 				target_pos = t[1]
 
-		# A plain member of a horde goes by its rank in the crowd (_shape_horde).
-		var flat_sq := Vector2(target_pos.x - p.x, target_pos.z - p.z).length_squared() if best_peer >= 0 else INF
-		var aim := best_peer if flat_sq < HORDE_RANGE * HORDE_RANGE else 0
-		if aim != _aim[i]:
-			_recount(i, aim)
-		var member := best_peer >= 0 and _plain[etype[i]] == 1 and horde_from > 0 and int(_after.get(best_peer, 0)) >= horde_from \
-				and fx_mask[i] == 0 and elite[i] == 0 and has_barrier[i] == 0 and tossed[i] == 0 and hold_time[i] <= 0.0 \
+		# A plain member of a horde goes by its rank in the crowd (_shape_horde). Whom it is after is the nearest
+		# player, unless enemies pick their targets (EnemySides): only one that picked a player is of its horde.
+		var goal := best_peer
+		var goal_pos := target_pos
+		if picking and not tactics.horde.is_empty() and not posts.has(i):
+			goal = sides.target_of(i) if sides.side[i] == EnemySides.HOSTILE else 0
+			if goal > 0:
+				goal_pos = sides.target_position
+		var flat_sq := Vector2(goal_pos.x - p.x, goal_pos.z - p.z).length_squared() if goal > 0 else INF
+		var member := goal > 0 and tactics.horde.has(goal) and _plain[etype[i]] == 1 and fx_mask[i] == 0 and elite[i] == 0 and has_barrier[i] == 0 and tossed[i] == 0 and hold_time[i] <= 0.0 \
 				and shoved[i] <= 0.0 and rooted[i] <= 0.0 and appearing[i] <= 0.0 and strike_wait[i] < 0.0 and hunt.flight[i] <= 0.0 \
 				and (posts.is_empty() or not posts.has(i)) and not world.enemy_attacks.carriers.has(i) \
 				and not world.enemy_roles.auras.has(i)
@@ -803,7 +826,7 @@ func step(dt: float) -> void:
 		if edt <= 0.0:
 			moved[i] = Vector3.ZERO
 			continue  # its time stands still
-		if every > 1 and flat_sq >= _near_sq and _horde_step(i, defs[etype[i]], p, edt, best_peer, target_pos):
+		if every > 1 and flat_sq >= _near_sq and _horde_step(i, defs[etype[i]], p, edt, goal, goal_pos):
 			continue
 
 		if fx_mask[i] != 0:
@@ -816,7 +839,11 @@ func step(dt: float) -> void:
 
 		var def := defs[etype[i]]
 		if regen[i] != 0.0:
-			hp[i] = minf(hp[i] + regen[i] * edt, max_hp[i])
+			if regen_heard:
+				var me := {"kind": "enemy", "id": i}
+				world.ref_heal(me, regen[i] * edt, me, "regen")
+			else:
+				hp[i] = minf(hp[i] + regen[i] * edt, max_hp[i])
 		if appearing[i] > 0.0 and _emerge(i, edt, best_peer, target_pos):
 			continue
 
@@ -852,18 +879,29 @@ func step(dt: float) -> void:
 					if alive[i] == 0:
 						continue
 		var post: Variant = posts.get(i) if not posts.is_empty() else null
+		if picking and post == null:
+			best_peer = sides.target_of(i)
+			if best_peer != 0:
+				target_pos = sides.target_position
+			elif not stunned and not still and sides.side[i] == EnemySides.PLAYERS:
+				desired = sides.follow(i, def, p)
 		if post != null:
-			best_peer = -1
+			best_peer = 0
 			if not stunned and not still:
 				var home: Vector3 = post - p
 				home.y = 0.0
 				if home.length_squared() > 1.0:
 					desired = home.normalized()
 
-		if best_peer >= 0 and not stunned and not still:
+		if best_peer != 0 and not stunned and not still:
 			var to := target_pos - p
 			to.y = 0.0
 			var dist := to.length()
+			# An enemy as the target is reached at its skin, not at a player's width from its middle.
+			if best_peer < 0:
+				var short := maxf(dist - sides.extra_reach(best_peer), 0.0)
+				to *= short / maxf(dist, 0.001)
+				dist = short
 			var own := false
 			if def.behavior.is_valid():
 				var life := gen[i]
@@ -894,7 +932,8 @@ func step(dt: float) -> void:
 			if alive[i] == 0:
 				continue
 			# Something in the way: round it with the swarm (flyers just close in and rise over it).
-			if not own and _look(i, def, p, target_pos, best_peer):
+			# (_look, not called in the steps between two looks)
+			if not own and (follow[i] == 1 if _step_count < look_at[i] else _look(i, def, p, target_pos, best_peer)):
 				var way := to / maxf(dist, 0.001)
 				if def.fly_height <= 0.0:
 					way = nav.direction(etype[i], p, best_peer)
@@ -909,7 +948,8 @@ func step(dt: float) -> void:
 					tactics.think(i, def, p, best_peer, target_pos, dist, desired)
 					if alive[i] == 0 or gen[i] != life:
 						continue
-				if tactics.use[i] != 0:
+				# With its bite ready and its prey this near, it goes straight in, whatever it was doing.
+				if tactics.use[i] != 0 and (attack_cd[i] > 0.0 or dist >= tactics.lunge[i]):
 					var m := tactics.mix[i]
 					if m.x > 0.0 and dist < tactics.near[i]:
 						m.x = 0.0
@@ -999,7 +1039,8 @@ func step(dt: float) -> void:
 			if _held_by >= 0 and not flies and not def.climbs and def.jump_height <= 0.0 and def.hop <= 0.0:
 				desired = _round(i, p, desired, _held_by, target_pos if best_peer >= 0 else p)
 			_stuck[i] = 1 if _held_by >= 0 else 0
-			steer = (desired + sep * 1.5).limit_length(1.0) * speed[i] * fx_speed[i] * pace_at(def, p)
+			var ground_pace := 1.0 if dry and def.water.is_empty() else pace_at(def, p)
+			steer = (desired + sep * 1.5).limit_length(1.0) * speed[i] * fx_speed[i] * ground_pace
 		var hv := Vector2(v.x, v.z).lerp(Vector2(steer.x, steer.z), blend)
 		# A jumper in the air keeps the line of its leap.
 		if (def.jump_height > 0.0 or def.hop > 0.0) and v.y != 0.0 and not flies:
@@ -1056,7 +1097,7 @@ func step(dt: float) -> void:
 				hunt.cling(i, p, target_pos, speed[i] * fx_speed[i], edt)
 			elif def.climbs:
 				if not hunt.walk_under(i, p, np, hv):
-					_climb(i, p, np, hv, speed[i] * fx_speed[i] * pace_at(def, p) * (0.0 if stunned else 1.0), edt, facing,
+					_climb(i, p, np, hv, speed[i] * fx_speed[i] * (1.0 if dry and def.water.is_empty() else pace_at(def, p)) * (0.0 if stunned else 1.0), edt, facing,
 						target_pos if best_peer >= 0 else p, best_peer)
 			else:
 				_walk(i, def, p, np, hv, v, edt, facing, stunned)
@@ -1123,7 +1164,8 @@ func _horde_step(i: int, def: EnemyDef, p: Vector3, edt: float, peer: int, targe
 		lean += Vector2.from_angle(i * 2.4)  # packed in: each its own way out
 	var v := vel[i]
 	var blend := clampf(edt * 8.0, 0.0, 1.0)
-	var steer := (way + lean).limit_length(1.0) * speed[i] * pace_at(def, p)
+	var ground_pace := 1.0 if level.tide == null and def.water.is_empty() else pace_at(def, p)
+	var steer := (way + lean).limit_length(1.0) * speed[i] * ground_pace
 	var hv := Vector2(v.x, v.z).lerp(steer, blend)
 	var np := Vector3(p.x + hv.x * edt, p.y, p.z + hv.y * edt)
 	var to_cell := clampi(floori((np.z + _half) / CELL), 1, w - 2) * w + clampi(floori((np.x + _half) / CELL), 1, w - 2)
@@ -1183,7 +1225,11 @@ func _horde_step(i: int, def: EnemyDef, p: Vector3, edt: float, peer: int, targe
 	moved[i] = np - p
 	attack_cd[i] -= edt
 	if regen[i] != 0.0:
-		hp[i] = minf(hp[i] + regen[i] * edt, max_hp[i])
+		if Hooks.has_handlers("heal.before"):
+			var me := {"kind": "enemy", "id": i}
+			world.ref_heal(me, regen[i] * edt, me, "regen")
+		else:
+			hp[i] = minf(hp[i] + regen[i] * edt, max_hp[i])
 	if hv.length_squared() > 0.01:
 		yaw[i] = atan2(-hv.x, -hv.y)
 	return true
@@ -1249,7 +1295,7 @@ func try_attack(i: int, peer: int, target_pos: Vector3, dist: float, targets: Ar
 		var t: int = world.projectiles.type_of.get(def.projectile, -1)
 		if t < 0:
 			return false
-		if _shot(center_of(i), target_pos, world.projectiles.defs[t], world.size_of_player(peer)) == Vector3.ZERO:
+		if _shot(center_of(i), target_pos, world.projectiles.defs[t], sides.size_of(peer)) == Vector3.ZERO:
 			attack_cd[i] = NO_SHOT_RETRY
 			return false
 	attack_cd[i] = def.attack_cooldown
@@ -1300,7 +1346,7 @@ func _stalled(i: int, def: EnemyDef, p: Vector3, target_pos: Vector3) -> bool:
 ## ground enemy cannot walk the straight way there.
 func _in_the_way(i: int, def: EnemyDef, p: Vector3, target_pos: Vector3, peer: int) -> bool:
 	if def.projectile != "" and Vector2(target_pos.x - p.x, target_pos.z - p.z).length() <= def.attack_range:
-		return not _line_clear(center_of(i), target_pos + Vector3(0.0, 1.1 * world.size_of_player(peer), 0.0))
+		return not _line_clear(center_of(i), target_pos + Vector3(0.0, 1.1 * sides.size_of(peer), 0.0))
 	return def.fly_height <= 0.0 and nav.blocked(def, p, target_pos)
 
 
@@ -1385,7 +1431,7 @@ func _ranged(i: int, def: EnemyDef, to: Vector3, dist: float, peer: int, target_
 	if t < 0:
 		return desired
 	# Checked from the centre: where the shot will leave from is only known once the enemy faces the target.
-	if _shot(center_of(i), target_pos, world.projectiles.defs[t], world.size_of_player(peer)) == Vector3.ZERO:
+	if _shot(center_of(i), target_pos, world.projectiles.defs[t], sides.size_of(peer)) == Vector3.ZERO:
 		# No shot from here: look again soon and close in.
 		attack_cd[i] = NO_SHOT_RETRY
 		return dir + desired * 0.5
@@ -1429,18 +1475,23 @@ func _strike(i: int, def: EnemyDef, targets: Array) -> void:
 			break
 	var p := pos[i]
 	var me := {"kind": "enemy", "id": i}
+	# A target that is an enemy or an entity is not among the players' places.
+	if peer < 0 and sides.body(peer).kind != "none":
+		target_pos = world.entities.info(Entities.id_of(peer)).position if peer <= -Entities.REF_BASE \
+			else pos[sides.slot_of(peer)]
+		found = true
 	if def.projectile == "":
 		var flat := Vector2(target_pos.x - p.x, target_pos.z - p.z)
-		if found and flat.length() <= attack_range_of(i) + MELEE_SLACK \
+		if found and flat.length() <= attack_range_of(i) + MELEE_SLACK + sides.extra_reach(peer) \
 				and absf(target_pos.y - p.y) < _reach_y(i):
-			Combat.deal(world, me, {"kind": "player", "id": peer}, def.damage, "physical")
+			Combat.deal(world, me, sides.body(peer), def.damage, "physical")
 		return
 	var t: int = world.projectiles.type_of.get(def.projectile, -1)
 	if t < 0:
 		return
 	var offset := _strike_offset[etype[i]]
 	var muzzle := center_of(i) if is_nan(offset.x) else p + Basis(Vector3.UP, yaw[i]) * offset * body_scale[i]
-	var v := _shot(muzzle, target_pos, world.projectiles.defs[t], world.size_of_player(peer))
+	var v := _shot(muzzle, target_pos, world.projectiles.defs[t], sides.size_of(peer))
 	if v == Vector3.ZERO:
 		return
 	if def.spread > 0.0:
@@ -1459,7 +1510,7 @@ func _line_clear(a: Vector3, b: Vector3) -> bool:
 	var level := world.level
 	for k in range(1, n):
 		var q := a.lerp(b, float(k) / n)
-		if level.height_at(q.x, q.z) > q.y:
+		if level.height_at(q.x, q.z) > q.y or (not level.roofs.is_empty() and level.in_roof(q)):
 			return false
 	return true
 
@@ -1691,8 +1742,18 @@ func _fly(i: int, def: EnemyDef, p: Vector3, np: Vector3, hv: Vector2, dt: float
 		np.z = p.z
 		hv = Vector2.ZERO
 	# A flyer's mood may take it lower or higher (not while it finds its way round).
-	var height := def.fly_height + (tactics.lift[i] if follow[i] == 0 else 0.0)
-	var vy := clampf((ground + height - p.y) * FLY_CLIMB_RATE, -FLY_MAX_SINK, FLY_MAX_CLIMB)
+	var aim := ground + def.fly_height + (tactics.lift[i] if follow[i] == 0 else 0.0)
+	# A flyer ducks under a roof at its edge; one already on top of it stays there.
+	if not level.roofs.is_empty() and not level.over_roof(p):
+		var tall := def.height * body_scale[i]
+		var roof := level.ceiling(np.x, np.z, tall)
+		if roof < INF:
+			aim = minf(aim, roof - tall - 0.2)
+			if p.y + tall > roof:
+				np.x = p.x
+				np.z = p.z
+				hv = Vector2.ZERO
+	var vy := clampf((aim - p.y) * FLY_CLIMB_RATE, -FLY_MAX_SINK, FLY_MAX_CLIMB)
 	np.y = p.y + vy * dt
 	pos[i] = np
 	vel[i] = Vector3(hv.x, vy, hv.y)
@@ -1720,6 +1781,8 @@ func add_effect(i: int, e: int, time: float, stacks: int, power: float, source: 
 	fx_time[k] = maxf(fx_time[k], time)
 	fx_source[k] = source
 	_refresh_effects(i)
+	if added > 0 and not def.stats.is_empty():
+		restat(i)
 
 
 func effect_stacks(i: int, e: int) -> int:
@@ -1743,6 +1806,7 @@ func _step_effects(i: int, dt: float) -> void:
 		fx_dot_timer[i] += Effects.TICK
 	var effect_defs := Effects.defs()
 	var changed := false
+	var stale := false
 	var mask := fx_mask[i]
 	var generation := gen[i]
 	for e in _fx_n:
@@ -1757,9 +1821,12 @@ func _step_effects(i: int, dt: float) -> void:
 		if fx_time[k] <= 0.0:
 			fx_mask[i] &= ~(1 << e)
 			changed = true
+			stale = stale or not effect_defs[e].stats.is_empty()
 			Effects.expired(world, {"kind": "enemy", "id": i}, e)
 	if changed:
 		_refresh_effects(i)
+	if stale and alive[i] == 1 and gen[i] == generation:
+		restat(i)
 
 
 func _refresh_effects(i: int) -> void:
@@ -1996,9 +2063,16 @@ func center_of(i: int) -> Vector3:
 	return pos[i] + Vector3(0.0, height_of(i) * 0.5, 0.0)
 
 
+## Where a blow or a shot at the height `y` meets the body of enemy i: the point of its axis nearest to it (EnemyBody).
+func core_at(i: int, y: float) -> Vector3:
+	return EnemyBody.core(pos[i], height_of(i), radius_of(i), y)
+
+
 ## Nearest enemy hit by a ray: [index, distance] or [].
 ## seen: where a player sees each slot (LagCompensation.seen_by), empty for where the enemies are.
 ## wide: with nobody right on the ray, one it passes this close to (metres from the body) is hit too.
+## Like in_cone() and nearest(), it passes over the allies of the players unless friendly fire is on; with teams, over
+## those of the team whose player's ability runs.
 func raycast(origin: Vector3, dir: Vector3, max_dist: float, seen := PackedVector3Array(), wide := 0.0) -> Array:
 	var direct := _raycast(origin, dir, max_dist, seen, 0.0)
 	return direct if wide <= 0.0 or not direct.is_empty() else _raycast(origin, dir, max_dist, seen, wide)
@@ -2007,20 +2081,43 @@ func raycast(origin: Vector3, dir: Vector3, max_dist: float, seen := PackedVecto
 func _raycast(origin: Vector3, dir: Vector3, max_dist: float, seen: PackedVector3Array, wide: float) -> Array:
 	var best := -1
 	var best_t := max_dist
+	var spare := sides.sparing()
 	for i in size:
-		if alive[i] == 0:
+		if alive[i] == 0 or (spare and sides.side[i] == EnemySides.PLAYERS and sides.spared(i)):
 			continue
-		var r := radius_of(i) * 1.2 + wide
 		if not seen.is_empty() and seen[i] == LagCompensation.UNSEEN:
 			continue
-		var oc := center_of(i) - origin if seen.is_empty() else seen[i] + Vector3(0.0, height_of(i) * 0.5, 0.0) - origin
-		var t := oc.dot(dir)
-		if t < 0.0 or t > best_t:
-			continue
-		if oc.length_squared() - t * t <= r * r:
+		var t := EnemyBody.along(origin, dir, best_t, pos[i] if seen.is_empty() else seen[i], height_of(i), radius_of(i), wide)
+		if t >= 0.0:
 			best = i
 			best_t = t
 	return [] if best < 0 else [best, best_t]
+
+
+## Who enemy i fights for: "" against the players, "players" with them, anything else a faction of its own that is
+## hostile to all the rest. owner_ref: the body it belongs to, {} for none; an ally with an owner follows it, and its
+## kills count for the owner. False: no such enemy, a boss, or no room for one more ally (rule "ally_max").
+func set_side(i: int, side: String, owner_ref: Dictionary = {}) -> bool:
+	return sides.set_side(i, side, owner_ref)
+
+
+func side_of(i: int) -> String:
+	return sides.side_of(i)
+
+
+## The body enemy i belongs to, {"kind": "none"} for none.
+func owner_of(i: int) -> Dictionary:
+	return sides.owner_of(i)
+
+
+## Whether the players' attacks pass over enemy i: an ally, with friendly fire off.
+func spared(i: int) -> bool:
+	return sides.spared(i)
+
+
+## Living enemies that are not allies of the players: what the director's limit counts.
+func hostile_count() -> int:
+	return alive_count - sides.allies
 
 
 ## Shoves an enemy (m/s): it slides about an eighth of that in metres before its own steering has it back.
@@ -2185,13 +2282,13 @@ func in_cone(origin: Vector3, forward: Vector3, reach: float, cos_half_angle: fl
 		seen := PackedVector3Array()) -> Array[int]:
 	var out: Array[int] = []
 	var flat := Vector3(forward.x, 0.0, forward.z).normalized()
+	var spare := sides.sparing()
 	for i in size:
-		if alive[i] == 0:
+		if alive[i] == 0 or (spare and sides.side[i] == EnemySides.PLAYERS and sides.spared(i)):
 			continue
 		if not seen.is_empty() and seen[i] == LagCompensation.UNSEEN:
 			continue
-		var d := center_of(i) - origin if seen.is_empty() \
-			else seen[i] + Vector3(0.0, height_of(i) * 0.5, 0.0) - origin
+		var d := EnemyBody.core(pos[i] if seen.is_empty() else seen[i], height_of(i), radius_of(i), origin.y) - origin
 		var dist := d.length()
 		if dist > reach + radius_of(i):
 			continue
@@ -2201,11 +2298,13 @@ func in_cone(origin: Vector3, forward: Vector3, reach: float, cos_half_angle: fl
 	return out
 
 
-## Up to `count` living enemies nearest to `p` within `radius`, excluding `exclude`.
-func nearest(p: Vector3, radius: float, count: int, exclude: Array = []) -> Array[int]:
+## Up to `count` living enemies nearest to `p` within `radius`, excluding `exclude`. The allies of the players are
+## left out unless friendly fire is on or `with_allies` asks for them.
+func nearest(p: Vector3, radius: float, count: int, exclude: Array = [], with_allies := false) -> Array[int]:
 	var found: Array = []
+	var spare := not with_allies and sides.sparing()
 	for i in size:
-		if alive[i] == 0 or i in exclude:
+		if alive[i] == 0 or i in exclude or (spare and sides.side[i] == EnemySides.PLAYERS and sides.spared(i)):
 			continue
 		var d2 := pos[i].distance_squared_to(p)
 		if d2 <= radius * radius:

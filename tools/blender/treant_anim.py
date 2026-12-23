@@ -1,7 +1,7 @@
 """Animations of the Rotten Tree (treant.py), baked by vat.py.
 
-Poses are computed here and the vertices moved by them (no armature): the hips carry the chest, the chest the arms and
-the head; arms and legs are solved by two-segment IK from where the hands and feet should be; the bark bends at the
+Poses are computed here and the vertices moved by them (no armature): the hips carry the chest, the chest the arms, the
+head and the two halves of its torn front; arms and legs are solved by two-segment IK from where the hands and feet should be; the bark bends at the
 joints, a vertex being held by two bones. What is heavy or loose follows late (FOLLOW), and what hangs hangs straight
 down and trails behind (the moss and the vines).
 Blender space: front +Y, up +Z, the creature's right is +X.
@@ -24,11 +24,11 @@ import vat
 
 IDLE_TIME = 6.0
 IDLE_TIMES = {1: IDLE_TIME, 2: 4.0, 3: 3.2}
-WALK_TIME = 1.6
-WALK_STRIDE = 2.75
+WALK_TIME = 2.0
 WALK_DUTY = 0.64
-ARRIVAL = 2.6  # the windups of the attacks in mods/core/boss.gd, and their recoveries
-ARRIVAL_END = 0.9
+WALK_STRIDE = 2.7 * WALK_DUTY * WALK_TIME  # its speed (mods/core/boss.gd): nothing that stands on the ground slides
+ARRIVAL = 3.6  # the windups of the attacks in mods/core/boss.gd, and their recoveries
+ARRIVAL_END = 1.6
 SWIPE = 0.95
 SWIPE_END = 0.75
 SLAM = 1.35
@@ -45,20 +45,20 @@ SIDES = g.SIDES
 TURNS = ("roll", "yaw", "twist", "lean", "look", "tilt", "sway")  # change sign in a mirrored pose
 # What follows late: bone -> (what carries it, where it turns, seconds behind, how much of the way it stays behind).
 FOLLOW = {
-    "crown": ("head", g.CROWN, 0.22, 0.75),
-    "bough": ("chest", g.BOUGH, 0.16, 0.6),
+    "crown": ("head", g.CROWN, 0.18, 0.55),
+    "bough": ("head", g.BOUGH, 0.24, 0.6),
     "branch": ("chest", g.BRANCH, 0.28, 0.9),
 }
 # Each arm's fingers trail its forearm.
 TRAIL = 0.1
 # Death: what breaks off, when, and how it goes: (bones, second it breaks, drift m/s, turn axis, turn radians/s).
 BREAKS = (
-    (("crown",), 1.15, (-2.4, -1.4, 1.6), (1.0, -0.6, 0.0), 1.7),
-    (("bough",), 1.9, (2.8, -0.8, 1.2), (0.0, 1.0, 0.2), 1.8),
-    (("fore_l", "hand_l", "fingers_l"), 2.45, (-1.9, 1.0, 0.8), (0.2, -1.0, 0.0), 1.2),
-    (("branch",), 3.05, (1.6, -2.2, 0.8), (-1.0, 0.3, 0.0), 1.2),
-    (("head", "jaw", "eye_r", "eye_l"), 3.5, (0.5, 2.4, 1.6), (-1.0, -0.25, 0.1), 2.0),
-    (("fore_r", "hand_r", "fingers_r"), 4.2, (1.5, 0.8, 0.5), (0.0, 1.0, 0.3), 0.9),
+    (("crown",), 1.15, (-3.0, -1.4, 1.6), (1.0, -0.6, 0.0), 1.3),
+    (("bough",), 1.9, (3.4, -0.8, 1.2), (0.0, 1.0, 0.2), 1.4),
+    (("fore_l", "hand_l", "fingers_l"), 2.45, (-2.2, 1.2, 0.8), (0.2, -1.0, 0.0), 0.9),
+    (("branch",), 3.05, (1.8, -2.8, 0.8), (-1.0, 0.3, 0.0), 1.0),
+    (("head", "jaw", "eye_r", "eye_l"), 3.5, (0.6, 2.8, 1.4), (-1.0, -0.25, 0.1), 1.4),
+    (("fore_r", "hand_r", "fingers_r"), 4.2, (1.8, 1.0, 0.5), (0.0, 1.0, 0.3), 0.7),
 )
 GRAVITY = 11.0
 # The lowest points of each hand and its fingers in the rest pose (Rig fills it): a hand that only hangs from the body
@@ -94,7 +94,7 @@ def _ring(t, start, decay, rate):
 
 
 def _rest():
-    """How it stands: hunched, the long arm hanging, the club a little forward."""
+    """How it stands: hunched far forward over its arms, the claws and the club on the ground."""
     pose = {
         "lift": 0.0,  # the whole tree off the ground, or down in it
         "offset": Vector(), "pitch": 0.0, "roll": 0.0, "yaw": 0.0,  # hips (+ pitch: leans back)
@@ -102,11 +102,12 @@ def _rest():
         "head": 0.0, "look": 0.0, "tilt": 0.0, "jaw": 0.0,
         "nod": 0.0, "sway": 0.0,  # the crown, against the head
         "heart": 1.0, "eyes": 1.0,  # how much of the light is there
+        "gape": 0.12,  # how far the torn front is spread
     }
     for side, s in SIDES.items():
         pose["hand_" + side] = Vector()  # where the wrist goes, from its rest place, riding the chest
         pose["to_" + side] = g.ARMS[side][2].copy()  # where it goes in the world...
-        pose["grip_" + side] = 0.0  # ...and how much that counts
+        pose["grip_" + side] = 1.0  # ...and how much that counts: standing, the hands are on the ground
         pose["elbow_" + side] = 0.0  # + swings the elbow out
         pose["curl_" + side] = 0.0  # + turns the hand forward and up
         pose["fist_" + side] = 0.0  # closes the fingers
@@ -226,6 +227,9 @@ def _bones(pose, pivots):
     out["bough"] = chest @ _rot(g.BOUGH, pose["nod"] * 0.5, pose["sway"] * 0.7)
     out["branch"] = chest @ _rot(g.BRANCH, pose["nod"] * -0.6, pose["sway"])
     out["heart"] = chest @ _scaled(pivots["heart"], pose["heart"])
+    for side, s in SIDES.items():
+        out["rib_" + side] = chest @ Matrix.Translation((s * 0.22 * pose["gape"], 0.0, 0.0)) \
+            @ _rot(g.RIBS[side], z=-0.8 * s * pose["gape"])
     for bone in ("eye_r", "eye_l"):
         out[bone] = head @ _scaled(pivots[bone], pose["eyes"])
 
@@ -239,7 +243,7 @@ def _bones(pose, pivots):
                                                        ("upper_" + side, "fore_" + side), pose["elbow_" + side] * s)
             hand = _place(end, Euler((pose["curl_" + side], 0.0, 0.0)).to_matrix() @ lower, wrist)
             out["hand_" + side] = hand
-            out["fingers_" + side] = hand @ _rot(wrist + Vector((0.0, 0.4, -0.6)), -pose["fist_" + side])
+            out["fingers_" + side] = hand @ _rot(wrist + Vector((0.0, 0.6, -0.9)), -pose["fist_" + side])
             # (a hand reaching for a place of its own, pose["grip_*"], may well be driven into the ground)
             low = min(((out[bone + side] @ point).z for bone, point in TIPS[side]), default=0.0)
             deep = -(low - lift.z + 0.05) * (1.0 - pose["grip_" + side])
@@ -331,7 +335,7 @@ class Rig:
         was = np.einsum("nij,nj->ni", old[:, :3, :3], self.anchors) + old[:, :3, 3]
         trail = (was - anchor) * 0.9 * settle
         length = np.linalg.norm(trail, axis=1, keepdims=True)
-        trail *= np.minimum(1.0, 0.55 / np.maximum(length, 1e-6))
+        trail *= np.minimum(1.0, 0.85 / np.maximum(length, 1e-6))
         # The strand's cross-section turns with its bone about the vertical, and it hangs down whatever that does.
         ahead = held[:, :3, 1]
         yaw = np.arctan2(-ahead[:, 0], ahead[:, 1])
@@ -341,8 +345,8 @@ class Rig:
         c, s = np.cos(yaw[i]), np.sin(yaw[i])
         down = self.hang[ids]
         flat = np.column_stack((c * d[:, 0] - s * d[:, 1], s * d[:, 0] + c * d[:, 1], d[:, 2]))
-        far = np.minimum(down / 1.4, 1.0)[:, None] ** 1.5
-        breeze = np.column_stack((0.05 * np.sin(t * math.tau / 3.0 + i * 1.7), 0.04 * np.sin(t * math.tau / 2.0 + i), 0 * down))
+        far = np.minimum(down / 2.2, 1.0)[:, None] ** 1.5
+        breeze = np.column_stack((0.09 * np.sin(t * math.tau / 3.0 + i * 1.7), 0.07 * np.sin(t * math.tau / 2.0 + i), 0 * down))
         hung = anchor[i] + flat + (trail[i] + breeze) * far
         # On the ground it lies.
         floor = np.minimum(anchor[i][:, 2], 0.03)
@@ -429,20 +433,24 @@ class Rig:
 
 # ---------------------------------------------------------------- how it stands and walks
 
+# Where the wrists rest, and a share of the height things are moved by.
+REST_R, REST_L = g.ARMS["r"][2], g.ARMS["l"][2]
+
 
 def _bearing(n):
-    """The pose it stands in: whole, hurt, or nearly dead."""
+    """The pose it stands in: whole; torn further open; nearly dead and at its worst."""
     if n == 2:
-        return _pose(offset=(0.2, 0.05, -0.34), bend=-0.25, lean=-0.14, roll=0.04, head=0.06, tilt=-0.19, jaw=0.3,
-                     hand_l=(0.0, 0.3, -0.35), hand_r=(0.05, 0.45, -0.1), fist=0.15, nod=-0.07)
+        return _pose(offset=(0.25, 0.3, -0.42), bend=-0.16, lean=-0.08, roll=0.03, head=0.1, tilt=-0.14, jaw=0.55,
+                     gape=0.55, heart=1.3, eyes=1.4, nod=-0.05)
     if n == 3:
-        return _pose(offset=(0.18, 0.08, -0.34), bend=-0.32, lean=-0.1, roll=0.05, head=0.14, tilt=-0.2, jaw=0.55,
-                     grip_l=0.85, to_l=(-2.6, 1.7, 1.25), curl_l=0.35, hand_r=(-0.25, 0.45, -0.25), fist_r=0.35, nod=-0.1)
+        return _pose(offset=(0.3, 0.45, -0.75), bend=-0.28, lean=-0.1, roll=0.07, head=0.2, tilt=-0.22, jaw=0.95,
+                     gape=1.0, heart=1.6, eyes=1.7, nod=-0.08, fist_r=-0.2)
     return _rest()
 
 
 def _idle(n):
-    """It stands as if the wind held it up: a slow breath, a creak, now and then a look round."""
+    """It stands over its arms and breathes like a bellows; a creak, a slow look round, a claw dragged through the
+    earth. Hurt, it heaves and cannot hold itself still."""
     base = _bearing(n)
     seconds = IDLE_TIMES[n]
     breaths = {1: 1, 2: 2, 3: 3}[n]
@@ -451,42 +459,44 @@ def _idle(n):
         w = math.tau * t / seconds
         breath = (1.0 - math.cos(w * breaths)) / 2
         p = dict(base)
-        p["offset"] = base["offset"] + Vector((0.2 * math.sin(w), 0.0, -0.17 * breath))
-        p["lean"] = base["lean"] + 0.065 * math.sin(w)
-        p["bend"] = base["bend"] + 0.14 * breath
-        p["head"] = base["head"] - 0.11 * breath
-        p["jaw"] = base["jaw"] + 0.25 * breath * (n / 2)
-        p["sway"] = 0.09 * math.sin(w)
-        p["nod"] = base["nod"] + 0.05 * math.sin(2 * w)
-        p["heart"] = 1.0 + 0.12 * breath * n - (0.45 if n == 3 else 0.0) * (_window(t, 1.9, 2.0, 2.15) + _window(t, 2.3, 2.38, 2.6))
-        for side, s in SIDES.items():
-            p["hand_" + side] = base["hand_" + side] + Vector((s * 0.22 * breath, 0.18 * math.sin(w) * s, 0.2 * breath))
-            p["fist_" + side] = base["fist_" + side] + 0.18 * math.sin(math.pi * t / seconds) ** 2 * (1.0 + s * 0.6) / 2
+        p["offset"] = base["offset"] + Vector((0.3 * math.sin(w), 0.1 * breath, -0.24 * breath))
+        p["lean"] = base["lean"] + 0.05 * math.sin(w)
+        p["bend"] = base["bend"] + 0.11 * breath
+        p["head"] = base["head"] - 0.12 * breath
+        p["jaw"] = base["jaw"] + 0.3 * breath * (0.6 + 0.3 * n)
+        p["gape"] = base["gape"] + 0.16 * breath * n
+        p["sway"] = 0.05 * math.sin(w)
+        p["nod"] = base["nod"] + 0.03 * math.sin(2 * w)
+        p["heart"] = base["heart"] * (1.0 + 0.14 * breath)
+        p["elbow_r"] = 0.12 * breath
+        p["elbow_l"] = 0.1 * breath
         if n == 1:
-            # a creak: the trunk settles with a jerk, and the crown is left shaking
-            creak = _window(t, 1.5, 1.62, 2.3)
-            p["twist"] += 0.07 * creak
-            p["lean"] += -0.04 * creak
-            p["offset"] = p["offset"] + Vector((0, 0, -0.07 * creak))
-            p["nod"] += 0.07 * _ring(t, 1.62, 3.0, 16.0) * _window(t, 1.6, 1.8, 3.0)
-            # it looks round, slowly, to one side and a little to the other
-            look = _window(t, 2.6, 3.5, 4.6) * 1.0 - _window(t, 4.2, 4.9, 5.8) * 0.55
-            p["look"] += 0.5 * look
-            p["twist"] += 0.13 * look
-            p["tilt"] += -0.08 * look
+            creak = _window(t, 1.4, 1.52, 2.2)
+            p["twist"] += 0.06 * creak
+            p["offset"] = p["offset"] + Vector((0, 0, -0.1 * creak))
+            p["nod"] += 0.05 * _ring(t, 1.52, 3.0, 16.0) * _window(t, 1.5, 1.7, 2.9)
+            look = _window(t, 2.4, 3.3, 4.4) - _window(t, 4.0, 4.7, 5.6) * 0.6
+            p["look"] += 0.55 * look
+            p["twist"] += 0.1 * look
+            p["tilt"] += -0.14 * look
+            # the claw lifts off the ground and is set down again, raking
+            lift = _window(t, 3.6, 4.3, 5.0)
+            drag = _window(t, 4.6, 5.0, 5.9)
+            p["to_r"] = REST_R + Vector((0.25 * drag, 0.55 * lift - 0.5 * drag, 0.75 * lift))
+            p["fist_r"] = -0.35 * lift + 0.3 * drag
         else:
-            # it cannot hold itself still
             twitch = _window(t, seconds * 0.55, seconds * 0.6, seconds * 0.72)
-            p["head"] += 0.16 * twitch
-            p["twist"] += (-0.06 if n == 2 else -0.1) * twitch
-            p["look"] += 0.14 * math.sin(w) * (n - 1)
+            p["head"] += 0.2 * twitch
+            p["jaw"] += 0.5 * twitch
+            p["twist"] += (-0.07 if n == 2 else -0.12) * twitch
+            p["look"] += 0.16 * math.sin(w) * (n - 1)
         return p
 
     return pose
 
 
 def _step(q, stride, duty, height):
-    """A foot at q in 0..1 from the moment it lands: (offset, how far through its swing, -1 on the ground)."""
+    """A foot (or a hand) at q in 0..1 from the moment it lands: (offset, how far through its swing, -1 on the ground)."""
     if q < duty:
         return Vector((0.0, stride * (0.5 - q / duty), 0.0)), -1.0
     u = (q - duty) / (1.0 - duty)
@@ -497,47 +507,52 @@ def _step(q, stride, duty, height):
 
 
 def _walk(n):
-    """A trudge: its weight goes over the leg that stands, each step lands with a thud, the arms swing late."""
+    """It comes on all fours, like something that has learnt to hunt: a foot, then the hand across from it, each tearing
+    out of the earth and coming down with its whole weight."""
     base = _bearing(n)
-    heavy = {1: 1.0, 2: 1.25, 3: 1.5}[n]
+    heavy = {1: 1.0, 2: 1.25, 3: 1.45}[n]
 
     def pose(t):
         p = (t / WALK_TIME) % 1.0
         w = math.tau * p
-        over = math.cos(w - math.tau * WALK_DUTY / 2)  # + over the right foot
-        rise = -math.cos(2 * (w - math.tau * WALK_DUTY / 2))  # low at each landing, high over the standing leg
-        thud = sum(math.exp(-((p - at) % 1.0) * 16.0) * min(1.0, ((p - at) % 1.0) * 40.0) for at in (0.0, 0.5))
+        over = math.cos(w - math.tau * WALK_DUTY / 2)
+        rise = -math.cos(2 * (w - math.tau * WALK_DUTY / 2))
+        thud = sum(math.exp(-((p - at) % 1.0) * 15.0) * min(1.0, ((p - at) % 1.0) * 40.0) for at in (0.0, 0.5))
         out = dict(base)
-        out["offset"] = base["offset"] * 0.6 + Vector((0.42 * over, 0.08, -0.3 + 0.13 * rise - 0.16 * thud * heavy))
-        out["pitch"] = -0.04
-        out["roll"] = base["roll"] + 0.11 * over
-        out["yaw"] = 0.12 * math.cos(w)
-        out["twist"] = -0.24 * math.cos(w - 0.3)
-        out["bend"] = base["bend"] - 0.12 - 0.07 * thud * heavy
-        out["lean"] = base["lean"] - 0.03 * over
-        out["head"] = base["head"] + 0.1 * thud - 0.02
+        out["offset"] = base["offset"] * 0.55 + Vector((0.34 * over, 0.05, -0.36 + 0.14 * rise - 0.2 * thud * heavy))
+        out["roll"] = base["roll"] + 0.08 * over
+        out["yaw"] = 0.08 * math.cos(w)
+        out["twist"] = -0.15 * math.cos(w - 0.3)
+        out["bend"] = base["bend"] * 0.55 - 0.05 - 0.07 * thud * heavy
+        out["lean"] = base["lean"] - 0.02 * over
+        out["head"] = base["head"] - 0.12 + 0.14 * thud  # it keeps its maw up, towards you
         out["tilt"] = base["tilt"] + 0.05 * over
-        out["jaw"] = base["jaw"] + 0.12 * thud
-        out["sway"] = 0.03 * over
-        out["nod"] = base["nod"] - 0.05 * thud
+        out["look"] = 0.1 * math.sin(w)
+        out["jaw"] = base["jaw"] + 0.2 * thud
+        out["gape"] = base["gape"] + 0.14 * thud
+        out["heart"] = base["heart"] * (1.0 + 0.2 * thud)
+        out["sway"] = 0.02 * over
+        out["nod"] = base["nod"] - 0.04 * thud
         for side, s in SIDES.items():
             phase = p if side == "r" else (p + 0.5) % 1.0
-            move, u = _step(phase, WALK_STRIDE, WALK_DUTY, 0.62 if n < 3 or side == "r" else 0.3)
+            move, u = _step(phase, WALK_STRIDE, WALK_DUTY, 0.95 if n < 3 or side == "r" else 0.4)
             out["foot_" + side] = move
             if u < 0.0:
                 out["toe_" + side] = 0.0
-                # they take hold: spread flat and dig in just after landing
                 out["roots_" + side] = -0.16 * _window(phase, 0.0, 0.07, 0.3)
             else:
                 out["toe_" + side] = -0.45 * math.sin(math.pi * min(1.0, u * 1.25)) + 0.12 * _window(u, 0.6, 0.82, 1.0)
                 out["roots_" + side] = math.sin(math.pi * u) ** 1.5
-            swing = math.cos(math.tau * phase - 0.5)
-            long = 1.15 if side == "r" else 0.7
-            out["hand_" + side] = base["hand_" + side] + Vector((s * 0.12, -0.75 * swing * long, 0.3 * abs(swing) * long))
-            out["fist_" + side] = base["fist_" + side] + 0.15 - 0.12 * swing
-            out["curl_" + side] = base["curl_" + side] - 0.12 * swing
-        if n == 3:  # the club drags
-            out["to_l"] = Vector((-2.7, 0.9 - 0.45 * math.cos(math.tau * ((p + 0.5) % 1.0) - 0.9), 1.2))
+            # the hand across from that foot, a little after it
+            reach = (phase + 0.5 - 0.1) % 1.0
+            move, u = _step(reach, WALK_STRIDE, WALK_DUTY, 1.45 if n < 3 or side == "r" else 0.5)
+            rest = REST_R if side == "r" else REST_L
+            out["to_" + side] = rest + Vector((0.0, 0.0 if side == "r" else -0.35, 0.0)) + move \
+                + Vector((s * 0.45 * math.sin(math.pi * max(0.0, u)), 0.0, 0.0))
+            lifted = math.sin(math.pi * u) if u > 0.0 else 0.0
+            out["curl_" + side] = -0.5 * lifted
+            out["fist_" + side] = 0.6 * lifted
+            out["elbow_" + side] = 0.35 * lifted
         return out
 
     return pose
@@ -547,24 +562,26 @@ def _walk(n):
 
 
 def _swipe(left=False):
-    """One arm is drawn far back, the trunk wound after it, and it sweeps the whole ground in front."""
-    wind = _pose(yaw=-0.18, twist=-0.62, bend=0.08, lean=-0.06, offset=(0.2, -0.24, -0.24), head=-0.02, look=0.5, jaw=0.4,
-                 grip_r=1.0, to_r=(4.3, -0.9, 3.9), curl_r=0.55, elbow_r=0.4, hand_l=(0.1, 0.7, 0.5), heart=1.25)
-    cocked = _pose(wind, twist=-0.86, bend=0.14, offset=(0.26, -0.38, -0.34), to_r=(3.9, -2.05, 4.3), jaw=0.6, fist_r=-0.25,
-                   heart=1.4)
-    reach = _pose(cocked, twist=-0.34, bend=-0.14, offset=(0.1, 0.05, -0.46), to_r=(4.7, 1.2, 2.9), head=0.1, look=0.25)
-    hit = _pose(yaw=0.08, twist=0.18, bend=-0.5, pitch=-0.1, lean=0.08, offset=(-0.05, 0.55, -0.78), head=0.22, look=-0.05,
-                jaw=0.85, grip_r=1.0, to_r=(1.0, 4.45, 1.55), curl_r=0.55, fist_r=-0.2, hand_l=(-0.45, -0.9, 0.7), heart=1.3)
-    through = _pose(hit, yaw=0.2, twist=0.72, bend=-0.4, lean=0.14, offset=(-0.22, 0.45, -0.66), to_r=(-2.2, 3.55, 1.75),
+    """One arm is drawn far out and back, the trunk wound after it, the chest tearing open, and it rakes the whole ground
+    in front."""
+    wind = _pose(yaw=-0.18, twist=-0.55, bend=0.1, lean=-0.06, offset=(0.3, -0.4, -0.35), head=-0.1, look=0.5, jaw=0.6,
+                 to_r=(6.3, -0.8, 4.9), curl_r=0.55, elbow_r=0.4, to_l=(-3.0, 2.2, 2.4), heart=1.35, gape=0.5)
+    cocked = _pose(wind, twist=-0.86, bend=0.2, offset=(0.4, -0.65, -0.4), to_r=(5.3, -2.7, 6.4), jaw=1.0, fist_r=-0.35,
+                   heart=1.6, gape=0.8)
+    reach = _pose(cocked, twist=-0.3, bend=-0.1, offset=(0.15, 0.1, -0.6), to_r=(6.5, 0.9, 3.8), head=0.05, look=0.25)
+    hit = _pose(yaw=0.08, twist=0.2, bend=-0.44, pitch=-0.08, lean=0.08, offset=(-0.1, 0.9, -1.15), head=0.1, look=-0.05,
+                jaw=1.25, to_r=(1.2, 5.9, 1.7), curl_r=0.5, fist_r=-0.25, to_l=(-3.9, -0.4, 4.6), heart=1.5, gape=0.95)
+    through = _pose(hit, yaw=0.2, twist=0.72, bend=-0.36, lean=0.12, offset=(-0.3, 0.75, -1.0), to_r=(-2.6, 5.0, 1.9),
                     look=0.1, fist_r=0.3)
-    over = _pose(through, twist=0.88, bend=-0.3, to_r=(-2.95, 2.35, 2.4), jaw=0.35, head=0.12)
-    drag = _pose(over, twist=0.62, bend=-0.34, offset=(-0.14, 0.25, -0.62), to_r=(-2.4, 2.3, 1.45), jaw=0.2, heart=1.0)
+    over = _pose(through, twist=0.9, bend=-0.26, to_r=(-3.9, 3.2, 3.0), jaw=0.6, head=0.0)
+    drag = _pose(over, twist=0.6, bend=-0.3, offset=(-0.2, 0.45, -0.95), to_r=(-3.1, 3.0, 1.7), jaw=0.3, heart=1.1,
+                 gape=0.4)
     if left:
-        # The club is heavier: lower, more of the trunk behind it, and it drags further.
-        wind = _pose(wind, to_r=(4.0, -0.8, 3.3), offset=(0.3, -0.26, -0.36), lean=-0.12)
-        cocked = _pose(cocked, to_r=(3.7, -1.85, 3.6), offset=(0.36, -0.4, -0.46), lean=-0.14, bend=0.06)
-        hit = _pose(hit, to_r=(0.8, 4.1, 1.45), offset=(-0.05, 0.6, -0.9), bend=-0.56)
-        drag = _pose(drag, offset=(-0.2, 0.2, -0.8), to_r=(-2.5, 2.0, 1.2), bend=-0.44)
+        # The ram is heavier: lower, more of the trunk behind it, and it drags further.
+        wind = _pose(wind, to_r=(5.8, -0.8, 4.0), offset=(0.4, -0.45, -0.5), lean=-0.12)
+        cocked = _pose(cocked, to_r=(5.0, -2.4, 5.2), offset=(0.5, -0.7, -0.6), lean=-0.14, bend=0.1)
+        hit = _pose(hit, to_r=(0.9, 5.3, 1.8), offset=(-0.1, 0.95, -1.3), bend=-0.5)
+        drag = _pose(drag, offset=(-0.3, 0.35, -1.15), to_r=(-3.2, 2.6, 1.6), bend=-0.4)
     poses = [_rest(), wind, cocked, reach, hit, through, over, drag, _rest()]
     if left:
         poses = [_rest()] + [_mirrored(p) for p in poses[1:-1]] + [_rest()]
@@ -575,42 +592,44 @@ def _swipe(left=False):
 
     def pose(t):
         p = keys(t)
-        shake = _window(t, 0.5, 0.66, 0.82)  # it strains at the top
-        p["twist"] += side * 0.025 * math.sin(t * 46.0) * shake
-        p["nod"] += 0.05 * math.sin(t * 38.0) * shake
+        shake = _window(t, 0.45, 0.66, 0.84)  # it strains at the top, trembling
+        p["twist"] += side * 0.035 * math.sin(t * 46.0) * shake
+        p["nod"] += 0.04 * math.sin(t * 38.0) * shake
+        p["jaw"] += 0.2 * math.sin(t * 29.0) * shake
+        p["gape"] += 0.08 * math.sin(t * 33.0) * shake
         return p
 
     return pose
 
 
 def _beaten():
-    """Both fists in the ground."""
-    return _pose(bend=-0.86, pitch=-0.18, offset=(0.0, 0.62, -1.05), head=0.42, jaw=0.6, nod=-0.14, grip=1.0,
-                 to_r=(1.15, 3.85, 1.6), to_l=(-1.0, 3.6, 1.35), curl=0.1, fist_r=0.85, fist_l=0.6, feet=(0.2, 0.0, 0.0),
-                 heart=1.5)
+    """Both arms driven into the ground before it, the chest split wide over them."""
+    return _pose(bend=-0.7, pitch=-0.14, offset=(0.0, 0.95, -1.35), head=0.2, jaw=1.1, nod=-0.1, to_r=(1.55, 5.0, 1.6),
+                 to_l=(-1.45, 4.7, 1.8), curl=0.1, fist_r=0.7, fist_l=0.5, feet=(0.3, 0.0, 0.0), heart=1.7, gape=1.0)
 
 
 def _slam():
-    """It gathers itself, both arms go up wide of the head, it creaks at the top, and down: the ground wave starts
-    where they land."""
-    gather = _pose(bend=-0.26, offset=(0.0, 0.0, -0.45), head=0.18, jaw=0.2, grip=1.0, to_r=(3.3, 1.2, 1.9),
-                   to_l=(-3.0, 1.2, 2.1), fist=0.5, elbows=0.3, heart=1.15)
-    wide = _pose(gather, bend=0.04, offset=(0.0, -0.1, -0.2), head=-0.05, to_r=(4.5, 0.6, 4.9), to_l=(-3.9, 0.6, 5.3),
-                 elbows=0.6, curl=0.3, jaw=0.45, heart=1.3)
-    up = _pose(wide, bend=0.3, offset=(0.0, -0.24, 0.02), head=-0.2, grip=1.0, to_r=(2.5, 0.0, 7.7), to_l=(-2.1, 0.2, 7.5),
-               elbows=0.9, jaw=0.7, fist=0.9, heart=1.5)
-    top = _pose(up, bend=0.46, pitch=0.08, offset=(0.0, -0.42, 0.06), to_r=(1.9, -0.8, 7.9), to_l=(-1.5, -0.6, 7.6),
-                head=-0.3, jaw=0.95, heart=1.8)
-    fall = _pose(top, bend=-0.2, pitch=-0.04, offset=(0.0, 0.1, -0.35), to_r=(2.2, 2.9, 5.9), to_l=(-1.9, 2.7, 5.6),
-                 head=0.05, elbows=0.6)
+    """It rears up on its roots to its full height, both arms over its antlers, the light blazing, and comes down with all
+    of it: the ground wave starts where they land."""
+    gather = _pose(bend=-0.24, offset=(0.0, 0.0, -0.75), head=0.2, jaw=0.35, to_r=(3.8, 2.4, 2.0), to_l=(-3.6, 2.4, 2.2),
+                   fist=0.5, elbows=0.3, heart=1.2, gape=0.3)
+    wide = _pose(gather, bend=0.16, offset=(0.0, -0.3, -0.2), head=-0.15, to_r=(6.6, 0.8, 7.0), to_l=(-6.0, 0.8, 7.0),
+                 elbows=0.6, curl=0.3, jaw=0.8, heart=1.45, gape=0.6)
+    up = _pose(wide, bend=0.42, pitch=0.12, offset=(0.0, -0.45, 0.25), head=-0.35, to_r=(3.4, 0.4, 11.2),
+               to_l=(-3.2, 0.4, 10.8), elbows=0.9, jaw=1.2, fist=0.9, heart=1.8, gape=0.9)
+    top = _pose(up, bend=0.55, pitch=0.18, offset=(0.0, -0.7, 0.4), to_r=(2.4, -1.2, 11.5), to_l=(-2.2, -1.1, 11.1),
+                head=-0.45, jaw=1.45, heart=2.1, gape=1.05)
+    fall = _pose(top, bend=-0.15, pitch=-0.02, offset=(0.0, 0.2, -0.5), to_r=(3.0, 4.2, 7.6), to_l=(-2.8, 3.9, 7.3),
+                 head=-0.05, elbows=0.6)
     keys = _keys([(0.0, _rest(), None), (0.3, gather, "smooth"), (0.62, wide, "in"), (0.92, up, "out"), (1.15, top, "smooth"),
                   (1.24, fall, "in"), (SLAM, _beaten(), "linear")])
 
     def pose(t):
         p = keys(t)
-        shake = _window(t, 0.95, 1.08, 1.2)
+        shake = _window(t, 0.92, 1.08, 1.22)
         p["lean"] += 0.035 * math.sin(t * 44.0) * shake
-        p["nod"] += 0.06 * math.sin(t * 35.0) * shake
+        p["nod"] += 0.05 * math.sin(t * 35.0) * shake
+        p["jaw"] += 0.2 * math.sin(t * 31.0) * shake
         return p
 
     return pose
@@ -618,49 +637,52 @@ def _slam():
 
 def _stuck(t, start):
     """How it shudders after the fists hit at `start`."""
-    return 0.16 * _ring(t, start, 7.0, 30.0)
+    return 0.24 * _ring(t, start, 7.0, 30.0)
 
 
 def _slam_loop(t):
     w = math.tau * t / SLAM_LOOP
     pose = _beaten()
-    pose["offset"] = pose["offset"] + Vector((0.0, 0.0, 0.05 * math.sin(w)))
+    pose["offset"] = pose["offset"] + Vector((0.0, 0.0, 0.08 * math.sin(w)))
     pose["bend"] += 0.03 * math.sin(w)
-    pose["nod"] += 0.07 * math.sin(2 * w)
-    pose["head"] += 0.03 * math.sin(2 * w)
-    pose["sway"] = 0.04 * math.sin(w)
-    pose["jaw"] += 0.15 * math.sin(w)
+    pose["nod"] += 0.05 * math.sin(2 * w)
+    pose["head"] += 0.04 * math.sin(2 * w)
+    pose["sway"] = 0.03 * math.sin(w)
+    pose["jaw"] += 0.2 * math.sin(w)
+    pose["gape"] += 0.06 * math.sin(w)
     return pose
 
 
 def _slam_end():
-    """It hauls the fists out, heavily, and only then stands up."""
-    strain = _pose(_beaten(), bend=-0.62, pitch=-0.06, offset=(0.0, 0.3, -0.85), head=0.5, jaw=0.3, heart=1.0)
-    free = _pose(bend=-0.3, offset=(0.0, 0.15, -0.5), head=0.3, jaw=0.25, grip=0.7, to_r=(2.2, 2.6, 2.3),
-                 to_l=(-2.1, 2.3, 2.1), fist=0.4, elbows=0.2)
-    sag = _pose(bend=-0.1, offset=(0.0, 0.0, -0.22), head=0.14, jaw=0.15)
+    """It hauls the arms out of the earth, heavily, and only then raises itself."""
+    strain = _pose(_beaten(), bend=-0.52, pitch=-0.04, offset=(0.0, 0.5, -1.15), head=0.3, jaw=0.5, heart=1.2)
+    free = _pose(bend=-0.26, offset=(0.0, 0.25, -0.7), head=0.2, jaw=0.4, to_r=(3.0, 3.4, 3.2), to_l=(-2.9, 3.1, 3.0),
+                 fist=0.4, elbows=0.2, gape=0.5)
+    sag = _pose(bend=-0.1, offset=(0.0, 0.0, -0.32), head=0.1, jaw=0.2, gape=0.25)
     return _keys([(0.0, _beaten(), None), (0.2, strain, "smooth"), (0.36, free, "in"), (0.54, sag, "out"),
                   (SLAM_END, _rest(), "smooth")])
 
 
 def _rooted():
-    """The hands are roots again: driven into the ground on both sides, the vines grow from them."""
-    return _pose(bend=-0.55, pitch=-0.08, offset=(0.0, 0.18, -1.05), head=-0.12, jaw=0.6, grip=1.0, to_r=(3.3, 2.2, 1.35),
-                 to_l=(-2.9, 2.0, 1.2), curl=-0.12, fist_r=-0.2, fist_l=-0.1, elbows=0.35, feet=(0.28, 0.0, 0.0), heart=1.5)
+    """Its arms are roots again: driven into the ground wide on both sides, the vines grow from them."""
+    return _pose(bend=-0.46, pitch=-0.08, offset=(0.0, 0.35, -1.4), head=-0.3, jaw=1.0, to_r=(5.2, 2.6, 1.6),
+                 to_l=(-4.7, 2.4, 1.8), curl=-0.12, fist_r=-0.2, fist_l=-0.1, elbows=0.35, feet=(0.4, 0.0, 0.0),
+                 heart=1.7, gape=0.85)
 
 
 def _vines():
-    rear = _pose(bend=0.3, offset=(0.0, -0.2, -0.05), head=-0.32, jaw=0.75, grip=1.0, to_r=(3.9, 0.7, 6.4),
-                 to_l=(-3.3, 0.9, 5.6), curl=0.6, elbows=0.5, nod=0.1, heart=1.3)
-    hang = _pose(rear, bend=0.4, offset=(0.0, -0.3, 0.0), to_r=(3.7, 0.3, 6.9), to_l=(-3.2, 0.6, 6.0), head=-0.4, jaw=0.95)
-    deep = _pose(_rooted(), offset=(0.0, 0.22, -1.22), bend=-0.64, head=0.2, heart=1.8)
+    rear = _pose(bend=0.34, pitch=0.08, offset=(0.0, -0.35, 0.15), head=-0.4, jaw=1.2, to_r=(6.2, 0.6, 9.0),
+                 to_l=(-5.4, 0.9, 8.2), curl=0.6, elbows=0.5, nod=0.08, heart=1.5, gape=0.8)
+    hang = _pose(rear, bend=0.46, offset=(0.0, -0.5, 0.25), to_r=(5.7, 0.0, 9.8), to_l=(-5.0, 0.4, 9.0), head=-0.5,
+                 jaw=1.45, gape=1.0)
+    deep = _pose(_rooted(), offset=(0.0, 0.45, -1.7), bend=-0.56, head=0.15, heart=2.0)
     keys = _keys([(0.0, _rest(), None), (0.42, rear, "smooth"), (0.66, hang, "out"), (0.84, deep, "snap"),
                   (1.1, _rooted(), "out"), (VINES, _rooted(), "smooth")])
 
     def pose(t):
         p = keys(t)
         p["offset"] = p["offset"] + Vector((0.0, 0.0, _stuck(t, 0.84) * (1.0 - _smooth(min(1.0, t / VINES)))))
-        p["nod"] += 0.6 * _stuck(t, 0.84) * (1.0 - _smooth(min(1.0, t / VINES)))
+        p["nod"] += 0.35 * _stuck(t, 0.84) * (1.0 - _smooth(min(1.0, t / VINES)))
         return p
 
     return pose
@@ -672,51 +694,61 @@ def _vines_loop(t):
     jerk = max(0.0, math.sin(2 * w)) ** 3
     pose = _rooted()
     pose["bend"] += 0.22 * jerk
-    pose["offset"] = pose["offset"] + Vector((0.0, -0.1 * jerk, 0.16 * jerk))
+    pose["offset"] = pose["offset"] + Vector((0.0, -0.15 * jerk, 0.24 * jerk))
     pose["head"] -= 0.26 * jerk
-    pose["jaw"] += 0.35 * jerk
+    pose["jaw"] += 0.45 * jerk
     pose["heart"] += 0.35 * jerk - 0.1 * math.sin(2 * w)
-    pose["twist"] = 0.16 * math.sin(w)
+    pose["gape"] += 0.15 * jerk
+    pose["twist"] = 0.14 * math.sin(w)
     pose["look"] = 0.22 * math.sin(w)
-    pose["sway"] = 0.05 * math.sin(w)
+    pose["sway"] = 0.04 * math.sin(w)
     return pose
 
 
 def _vines_end():
-    tear = _pose(_rooted(), bend=-0.36, offset=(0.0, 0.05, -0.75), head=0.2, jaw=0.4, heart=1.0)
-    free = _pose(bend=0.04, offset=(0.0, -0.1, -0.35), head=0.0, grip=0.6, to_r=(3.4, 1.6, 2.9), to_l=(-3.0, 1.4, 2.6),
-                 fist=0.45, roots=0.0)
+    tear = _pose(_rooted(), bend=-0.3, offset=(0.0, 0.1, -1.0), head=0.1, jaw=0.6, heart=1.2)
+    free = _pose(bend=0.04, offset=(0.0, -0.15, -0.45), head=0.0, to_r=(4.7, 2.0, 3.6), to_l=(-4.3, 1.9, 3.4),
+                 fist=0.45, gape=0.35)
     return _keys([(0.0, _rooted(), None), (0.18, tear, "smooth"), (0.42, free, "in"), (VINES_END, _rest(), "smooth")])
 
 
 def _arrival():
-    """A dead spar breaks through the ground, then a hand and the club; it hauls itself out, rears and strikes."""
-    under = _pose(lift=-8.6, bend=-0.3, head=0.3, grip=1.0, to_r=(2.6, 1.6, -2.4), to_l=(-2.4, 1.4, -2.6), curl=0.4, heart=0.0,
-                  eyes=0.0)
-    spar = _pose(under, lift=-6.3, roll=0.16, sway=0.1)
-    claw = _pose(spar, lift=-5.9, to_r=(3.2, 2.0, 2.2), curl_r=-0.3, roll=0.08, fist_r=-0.3)
-    grab = _pose(claw, lift=-5.75, to_r=(3.4, 2.4, 0.9), curl_r=0.1, fist_r=0.7)
-    club = _pose(grab, lift=-5.2, to_l=(-3.0, 1.8, 2.4), roll=-0.06)
-    plant = _pose(club, lift=-4.9, to_l=(-3.1, 2.2, 0.9), bend=-0.5)
-    strain = _pose(plant, lift=-4.2, bend=-0.62, head=0.45, jaw=0.4, eyes=1.0, heart=0.5)
-    half = _pose(strain, lift=-1.9, bend=-0.58, head=0.15, jaw=0.7, heart=1.0)
-    rear = _pose(lift=-0.15, bend=0.34, offset=(0.0, -0.2, 0.0), head=-0.3, jaw=0.9, grip=1.0, to_r=(3.0, 0.4, 7.2),
-                 to_l=(-2.6, 0.5, 6.7), elbows=0.7, fist=0.8, heart=1.5)
-    out = _pose(offset=(0.0, 0.35, -0.9), bend=-0.62, head=0.25, jaw=0.7, grip=1.0, to_r=(2.7, 3.0, 1.45),
-                to_l=(-2.4, 2.8, 1.25), curl=-0.1, feet=(0.22, 0.0, 0.0), heart=1.7)
-    moan = _pose(offset=(0.0, -0.12, -0.2), bend=0.24, head=-0.42, jaw=1.25, hands=(0.85, -0.2, 0.9), curl=0.4, heart=1.9)
-    keys = _keys([(0.0, under, None), (0.45, spar, "out"), (0.8, spar, "smooth"), (1.05, claw, "out"), (1.2, grab, "snap"),
-                  (1.45, club, "out"), (1.62, plant, "snap"), (1.8, strain, "smooth"), (2.14, half, "in"), (2.42, rear, "out"),
-                  (ARRIVAL, out, "snap"), (ARRIVAL + 0.16, _pose(out, bend=-0.5, offset=(0.0, 0.3, -0.78)), "out"),
-                  (ARRIVAL + 0.48, moan, "smooth"), (ARRIVAL + ARRIVAL_END, _rest(), "smooth")])
+    """The ground breaks. Its antlers rise through it; one claw comes out high and falls on the earth, then the ram; on
+    them it drags itself up out of the ground, rears to its full height, strikes, and bellows."""
+    under = _pose(lift=-13.0, bend=-0.3, head=0.35, to_r=(3.0, 2.0, -4.0), to_l=(-2.9, 2.0, -4.0), curl=0.4, heart=0.0,
+                  eyes=0.0, gape=0.0)
+    tines = _pose(under, lift=-10.2, roll=0.16, sway=0.08)
+    claw = _pose(tines, lift=-8.8, to_r=(3.8, 2.4, 3.9), curl_r=-0.5, fist_r=-0.5, roll=0.1)
+    grab = _pose(claw, lift=-8.4, to_r=(4.6, 3.7, 1.35), curl_r=0.1, fist_r=0.6)
+    ram = _pose(grab, lift=-7.9, to_l=(-3.6, 2.4, 4.2), curl_l=-0.4, roll=-0.06)
+    plant = _pose(ram, lift=-7.4, to_l=(-4.2, 3.4, 1.7), curl_l=0.1, bend=-0.45)
+    strain = _pose(plant, lift=-6.0, bend=-0.6, head=0.5, jaw=0.5, eyes=1.6, heart=0.7, gape=0.3)
+    half = _pose(strain, lift=-2.6, bend=-0.6, head=0.1, jaw=0.9, heart=1.3, gape=0.6)
+    rear = _pose(lift=0.0, bend=0.5, pitch=0.14, offset=(0.0, -0.55, 0.3), head=-0.4, jaw=1.3, to_r=(4.6, 0.2, 11.2),
+                 to_l=(-4.2, 0.4, 10.6), elbows=0.7, fist=0.8, heart=2.0, gape=1.0, eyes=1.8)
+    out = _pose(offset=(0.0, 0.7, -1.2), bend=-0.55, head=0.15, jaw=1.0, to_r=(3.8, 4.6, 1.6), to_l=(-3.6, 4.3, 1.8),
+                curl=-0.1, feet=(0.3, 0.0, 0.0), heart=1.9, gape=0.9, eyes=1.6)
+    draw = _pose(out, bend=-0.62, offset=(0.0, 0.5, -1.35), head=0.45, jaw=0.4, gape=0.4)
+    bellow = _pose(offset=(0.0, -0.1, -0.35), bend=0.34, pitch=0.08, head=-0.62, jaw=1.8, to_r=(6.4, 1.6, 7.6),
+                   to_l=(-5.9, 1.5, 7.0), curl=0.6, fist=-0.35, elbows=0.55, heart=2.3, gape=1.15, eyes=2.0,
+                   feet=(0.35, 0.0, 0.0), nod=0.1)
+    held = _pose(bellow, bend=0.22, head=-0.45, to_r=(5.9, 2.0, 6.6), to_l=(-5.5, 1.9, 6.1))
+    keys = _keys([(0.0, under, None), (0.9, _pose(under, lift=-11.6), "linear"), (1.35, tines, "out"),
+                  (1.75, claw, "out"), (2.0, grab, "snap"), (2.25, ram, "out"), (2.45, plant, "snap"), (2.65, strain, "smooth"),
+                  (3.05, half, "in"), (3.4, rear, "out"), (ARRIVAL, out, "snap"), (ARRIVAL + 0.25, draw, "smooth"),
+                  (ARRIVAL + 0.46, bellow, "snap"), (ARRIVAL + 1.05, held, "smooth"), (ARRIVAL + ARRIVAL_END, _rest(), "smooth")])
 
     def pose(t):
         p = keys(t)
-        pull = _window(t, 1.6, 1.9, 2.3)
+        pull = _window(t, 2.4, 2.8, 3.2)
         p["roll"] += 0.07 * math.sin(t * 19.0) * pull
         p["twist"] += 0.09 * math.sin(t * 13.0) * pull
         p["offset"] = p["offset"] + Vector((0.0, 0.0, _stuck(t, ARRIVAL)))
-        p["look"] += 0.07 * math.sin(t * 34.0) * _window(t, ARRIVAL + 0.3, ARRIVAL + 0.45, ARRIVAL + 0.75)
+        roar = _window(t, ARRIVAL + 0.4, ARRIVAL + 0.55, ARRIVAL + 1.15)
+        p["look"] += 0.2 * math.sin(t * 21.0) * roar
+        p["nod"] += 0.07 * math.sin(t * 34.0) * roar
+        p["jaw"] += 0.15 * math.sin(t * 27.0) * roar
+        p["gape"] += 0.08 * math.sin(t * 29.0) * roar
         return p
 
     return pose
@@ -726,65 +758,69 @@ def _arrival():
 
 
 def _roar():
-    """It draws itself up, and bellows with everything spread."""
-    draw = _pose(bend=-0.55, offset=(0.0, -0.1, -0.7), head=0.45, jaw=0.15, hands=(-0.75, 0.75, 0.35), fist=0.8, heart=0.6)
-    out = _pose(bend=0.44, pitch=0.08, offset=(0.0, 0.05, 0.02), head=-0.62, jaw=1.5, grip=1.0, to_r=(4.6, 0.7, 6.0),
-                to_l=(-4.0, 0.6, 5.5), curl=0.6, fist=-0.3, elbows=0.55, heart=2.1, eyes=1.7, feet=(0.3, 0.0, 0.0), nod=0.12)
-    hold = _pose(out, bend=0.24, pitch=0.03, offset=(0.0, 0.3, -0.35), head=-0.4, to_r=(4.3, 1.4, 5.0), to_l=(-3.8, 1.3, 4.5))
+    """It folds up round its own light, and then throws everything open and bellows."""
+    draw = _pose(bend=-0.55, offset=(0.0, 0.0, -1.1), head=0.55, jaw=0.2, grip=0.0, hands=(-1.3, 0.6, 0.6), fist=0.8,
+                 heart=0.7, gape=0.0)
+    out = _pose(bend=0.44, pitch=0.12, offset=(0.0, -0.15, 0.1), head=-0.65, jaw=1.85, to_r=(6.6, 1.4, 8.2),
+                to_l=(-6.1, 1.3, 7.6), curl=0.6, fist=-0.35, elbows=0.55, heart=2.5, eyes=2.0, feet=(0.4, 0.0, 0.0),
+                nod=0.1, gape=1.2)
+    hold = _pose(out, bend=0.22, pitch=0.03, offset=(0.0, 0.4, -0.5), head=-0.42, to_r=(6.0, 2.2, 6.4),
+                 to_l=(-5.6, 2.1, 5.9))
     keys = _keys([(0.0, _rest(), None), (0.5, draw, "smooth"), (0.72, out, "snap"), (1.6, hold, "smooth"),
                   (ROAR_TIME, _rest(), "heave")])
 
     def pose(t):
         p = keys(t)
         roar = _window(t, 0.66, 0.9, 1.75)
-        p["look"] += 0.26 * math.sin(t * 17.0) * roar
+        p["look"] += 0.24 * math.sin(t * 17.0) * roar
         p["twist"] += 0.08 * math.sin(t * 27.0) * roar
-        p["nod"] += 0.16 * math.sin(t * 31.0) * roar
-        p["jaw"] += 0.15 * math.sin(t * 23.0) * roar
+        p["nod"] += 0.1 * math.sin(t * 31.0) * roar
+        p["jaw"] += 0.2 * math.sin(t * 23.0) * roar
+        p["gape"] += 0.1 * math.sin(t * 37.0) * roar
         return p
 
     return pose
 
 
 def _stagger():
-    """Hit hard: thrown back, a knee giving, and it catches itself."""
-    hit = _pose(offset=(-0.2, -0.85, -0.3), pitch=0.18, bend=0.5, twist=0.42, lean=0.2, head=-0.6, tilt=0.24, jaw=1.1,
-                hand_r=(1.4, -0.5, 2.1), hand_l=(-0.6, 0.4, 1.5), fist=-0.3, heart=0.3, nod=0.2, foot_r=(0.1, -0.6, 0.45))
-    give = _pose(offset=(0.24, -0.7, -1.05), pitch=0.04, bend=-0.42, twist=0.2, lean=-0.12, head=0.45, jaw=0.6,
-                 hand_r=(0.6, 0.5, -0.2), hand_l=(-0.3, 0.3, -0.3), heart=0.6, nod=-0.14, foot_r=(0.15, -0.9, 0.0))
-    catch = _pose(give, offset=(0.12, -0.45, -0.75), bend=-0.3, head=0.2, jaw=0.35, nod=0.05)
-    step = _pose(offset=(-0.05, -0.1, -0.35), bend=-0.14, head=0.1, jaw=0.25, foot_r=(0.08, -0.4, 0.4))
+    """Hit hard: thrown back off its hands, a knee giving, and it catches itself."""
+    hit = _pose(offset=(-0.3, -1.2, -0.45), pitch=0.16, bend=0.45, twist=0.36, lean=0.18, head=-0.65, tilt=0.24, jaw=1.4,
+                grip=0.0, hand_r=(1.8, -0.7, 2.6), hand_l=(-0.8, 0.5, 1.9), fist=-0.3, heart=0.35, nod=0.14, gape=0.7,
+                foot_r=(0.15, -0.9, 0.65))
+    give = _pose(offset=(0.35, -1.0, -1.5), pitch=0.04, bend=-0.36, twist=0.18, lean=-0.1, head=0.5, jaw=0.8,
+                 grip=0.3, hand_r=(0.8, 0.6, 0.0), hand_l=(-0.4, 0.4, 0.0), heart=0.7, nod=-0.1, foot_r=(0.2, -1.3, 0.0))
+    catch = _pose(offset=(0.18, -0.65, -1.05), bend=-0.3, head=0.2, jaw=0.45, foot_r=(0.2, -1.3, 0.0))
+    step = _pose(offset=(-0.08, -0.15, -0.5), bend=-0.14, head=0.1, jaw=0.3, foot_r=(0.1, -0.55, 0.55))
     return _keys([(0.0, _rest(), None), (0.12, hit, "out"), (0.38, give, "in"), (0.62, catch, "smooth"),
                   (0.84, step, "smooth"), (STAGGER_TIME, _rest(), "smooth")])
 
 
 def _death():
-    """It tries to stay up while it comes apart: the spar breaks, the bough drops, its knees give, the club falls off,
-    the face splits from the trunk, and what is left folds forward. The light goes out last."""
-    hit = _pose(offset=(0.0, -0.4, -0.2), bend=0.4, lean=0.14, twist=0.2, head=-0.45, jaw=1.3, hands=(0.7, -0.2, 0.9),
-                nod=0.15, heart=1.8, eyes=1.5)
-    sway = _pose(offset=(0.22, -0.1, -0.35), bend=-0.14, lean=-0.14, head=0.25, tilt=-0.16, jaw=0.6, hands=(0.1, 0.2, -0.1),
-                 heart=0.8)
-    up = _pose(offset=(-0.14, -0.05, -0.2), bend=0.16, lean=0.08, head=-0.25, tilt=0.1, jaw=0.95, hand_r=(0.3, 0.2, 0.5),
-               heart=1.3)
-    knee = _pose(offset=(0.34, 0.15, -0.95), roll=0.14, bend=-0.3, lean=0.1, head=0.3, jaw=0.6, grip=1.0, to_r=(2.9, 1.9, 1.5),
-                 to_l=(-2.3, 1.4, 2.1), heart=0.7, eyes=0.8)
-    knees = _pose(knee, offset=(0.05, 0.3, -1.38), roll=0.02, bend=-0.42, lean=-0.06, head=0.45, to_r=(2.7, 2.6, 1.25),
-                  to_l=(-2.3, 2.2, 1.5), heart=0.85)
-    last = _pose(knees, offset=(0.0, 0.15, -1.3), bend=-0.2, head=-0.1, jaw=1.1, heart=1.1, eyes=1.0)
-    down = _pose(knees, offset=(0.35, 0.7, -1.9), pitch=-0.2, roll=0.34, bend=-1.34, lean=0.2, twist=0.3, head=0.45,
-                 jaw=0.9, to_r=(4.6, 3.0, 1.35), to_l=(-3.2, 2.0, 0.7), fist=-0.2, curl=0.3, heart=0.0, eyes=0.0, nod=-0.3,
-                 foot_r=(0.5, -0.5, 0.0), foot_l=(-0.3, -0.75, 0.0))
-    rest = _pose(down, offset=(0.36, 0.72, -1.95), bend=-1.38)
+    """It tries to stay up while it comes apart: an antler breaks, then the other, its knees give, the ram falls off, the
+    maw splits from the trunk, and what is left folds forward. The light goes out last."""
+    hit = _pose(offset=(0.0, -0.6, -0.3), bend=0.36, lean=0.12, twist=0.18, head=-0.5, jaw=1.6, grip=0.0,
+                hands=(1.0, -0.3, 1.2), nod=0.1, heart=2.2, eyes=1.8, gape=1.2)
+    sway = _pose(offset=(0.3, -0.15, -0.55), bend=-0.14, lean=-0.13, head=0.25, tilt=-0.16, jaw=0.8, heart=0.9, gape=0.8)
+    up = _pose(offset=(-0.2, -0.1, -0.3), bend=0.18, lean=0.08, head=-0.3, tilt=0.1, jaw=1.3, to_r=(4.4, 1.6, 4.2),
+               heart=1.5, gape=1.0)
+    knee = _pose(offset=(0.5, 0.3, -1.45), roll=0.13, bend=-0.3, lean=0.1, head=0.3, jaw=0.8, to_r=(4.2, 3.0, 1.6),
+                 to_l=(-3.4, 2.0, 2.2), heart=0.9, eyes=0.8, gape=0.8)
+    knees = _pose(knee, offset=(0.05, 0.55, -2.05), roll=0.02, bend=-0.38, lean=-0.06, head=0.45, to_r=(3.9, 3.9, 1.55),
+                  to_l=(-3.4, 3.2, 1.8), heart=1.0)
+    last = _pose(knees, offset=(0.0, 0.3, -1.9), bend=-0.18, head=-0.2, jaw=1.5, heart=1.4, eyes=1.0, gape=1.1)
+    down = _pose(knees, offset=(0.5, 1.2, -2.75), pitch=-0.2, roll=0.3, bend=-1.18, lean=0.18, twist=0.25, head=0.4,
+                 jaw=1.2, to_r=(6.6, 4.4, 1.6), to_l=(-4.6, 3.0, 1.0), fist=-0.2, curl=0.3, heart=0.0, eyes=0.0, nod=-0.2,
+                 foot_r=(0.7, -0.7, 0.0), foot_l=(-0.4, -1.1, 0.0), gape=0.3)
+    rest = _pose(down, offset=(0.52, 1.24, -2.82), bend=-1.22)
     # (it dies from how it stands when nearly dead)
     keys = _keys([(0.0, _bearing(3), None), (0.24, hit, "out"), (0.72, sway, "smooth"), (1.15, up, "smooth"), (1.5, sway, "smooth"),
-                  (2.05, knee, "in"), (2.3, _pose(knee, offset=(0.32, 0.15, -0.82)), "out"), (2.75, knees, "in"),
-                  (3.2, last, "smooth"), (4.15, down, "in"), (4.32, _pose(down, bend=-1.24), "out"), (4.52, rest, "in"),
+                  (2.05, knee, "in"), (2.3, _pose(knee, offset=(0.46, 0.3, -1.25)), "out"), (2.75, knees, "in"),
+                  (3.2, last, "smooth"), (4.15, down, "in"), (4.32, _pose(down, bend=-1.08), "out"), (4.52, rest, "in"),
                   (DEATH_TIME, rest, "smooth")])
 
     def pose(t):
         p = keys(t)
-        p["nod"] += 0.12 * _ring(t, 1.15, 4.0, 18.0) + 0.1 * _ring(t, 4.15, 5.0, 16.0)
+        p["nod"] += 0.09 * _ring(t, 1.15, 4.0, 18.0) + 0.08 * _ring(t, 4.15, 5.0, 16.0)
         p["twist"] += 0.05 * math.sin(t * 21.0) * _window(t, 0.3, 0.9, 2.0)
         # the light gutters as it dies
         flicker = _window(t, 1.3, 1.45, 1.6) + _window(t, 2.3, 2.42, 2.7) + _window(t, 3.45, 3.6, 3.85)
@@ -858,14 +894,16 @@ def _report(rig):
     walk = _walk(1)
     for n in (1, 2, 3):
         walk = _walk(n)
-        worst = 0.0
+        worst, hands = 0.0, 0.0
         for i in range(64):
             t = WALK_TIME * i / 64
             short = _bones(walk(t), rig.pivots)["short"]
             for side in SIDES:
                 if walk(t)["foot_" + side].z < 1e-4:
                     worst = max(worst, short["foot_" + side])
-        print("[treant] walk %d: a planted foot falls short by %.3f m at most" % (n, worst))
+                if walk(t)["to_" + side].z < g.ARMS[side][2].z + 1e-4:
+                    hands = max(hands, short["hand_" + side])
+        print("[treant] walk %d: planted feet fall short by %.3f m, hands by %.3f m at most" % (n, worst, hands))
 
 
 def _alias(path, name, of):

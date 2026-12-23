@@ -44,7 +44,7 @@ func _physics_process(_delta: float) -> void:
 	get_tree().quit(1 if _failed > 0 else 0)
 
 
-## Fewer than horde_from are no horde; more are, and only those further back wait their turn.
+## Fewer than the rule "enemy_horde_from" are no horde; more are, and only those further back wait their turn.
 func _check_switching() -> void:
 	var p := _start(true)
 	var e := _world.enemies
@@ -61,10 +61,11 @@ func _check_switching() -> void:
 	var before := _flat_distance(far, p.position)
 	_steps(30)
 	_check("one deep in the crowd still comes on", _flat_distance(far, p.position) < before - 1.0, true)
-	e.horde_from = 0
-	_steps(8)
-	_check("with horde_from 0 there is no horde", e.horde_after(PEER), false)
+	_world.set_rule("enemy_horde_from", 0.0, "test")
+	_steps(30)  # who is a horde is looked at twice a second
+	_check("with the rule at 0 there is no horde", e.horde_after(PEER), false)
 	_check("... and everybody steps every step", _waiting(0.0, 100.0), 0)
+	_world.reset_rule("enemy_horde_from", "test")
 	_end(p)
 
 
@@ -112,7 +113,7 @@ func _check_deep_is_reachable() -> void:
 	_check("one deep in the crowd dies as any", [e.alive[i], e.alive_count], [0, alive - 1])
 
 	e.clear()
-	_steps(1)
+	_steps(30)
 	_check("with all gone nothing is counted any more", [e.horde_after(PEER), _sum(e._ranks)], [false, 0])
 	_end(p)
 

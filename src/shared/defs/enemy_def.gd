@@ -56,9 +56,20 @@ var death := ""
 ## the model lacks falls back to a lower bearing, then to "<state>". Each change for the worse plays its "roar", if it
 ## has one. Looks only.
 var bearings: Array = []
+## A light inside it that rises before its blows: how bright the "charge*" materials of its model are, as a share of
+## the colour they are made with. {"rest": [0.35, 0.8, 1.3], "peak": 2.6}: at rest by bearing (the last stands for all
+## further), and at the top of a telegraphed attack's windup or a roar. Empty: the materials are as made. Looks only.
+var charge: Dictionary = {}
 ## func(world: World, death: Dictionary) -> bool. Clients, looks only: draws the death itself. True: nothing else is
 ## shown of the body. `death` holds "def_id", "position" (the feet), "yaw", "scale" and "elite" (id or empty).
 var death_view := Callable()
+## func(world: World, info: Dictionary) -> Node3D. Clients, looks only: the enemy is drawn as this node instead of
+## `model` (docs/modding.md, "A node of your own"); a ready one is api.model_view.
+var view := Callable()
+## At most this many of the type are nodes of `view` at once, the nearest within `view_range` metres of the camera;
+## the others are drawn from `model`.
+var view_limit := 48
+var view_range := 45.0
 ## Walks up and down walls of any height instead of being blocked by them (spiders). It also climbs over the
 ## enemies in its way, crowds and bigger bodies alike, and rides on their backs: a pressing horde piles up.
 var climbs := false
@@ -77,11 +88,17 @@ var pounce := 0.0
 ## "arrival": EnemyAttackDef id of the blow it arrives with, "director_rate": the director's pace meanwhile,
 ## "finale": what its death leads to, "victory" or "evacuation" (hook "finale.start"), "evacuation": changes to
 ## Evacuation.defaults, "line_key": the line shown as it arrives, "arrival_tide" and a phase's "tide": where it calls
-## the sea (BossFight.tide_height), "drops": {item id: copies each living player gets when it dies}}
+## the sea (BossFight.tide_height), "drops": {item id: copies each living player gets when it dies},
+## "mini": true for a mini-boss}
+## A mini-boss is bought by the director and guards camps like any enemy; wherever it appears it begins a fight of its
+## own (BossFight) with its phases and a small bar, without boss point, announcement, music or finale.
 var boss: Dictionary = {}
 ## Whose side it fights on, for the alarm (AlarmDef): the director buys a faction an alarm wakes only after that alarm.
 ## "" is never held back.
 var faction := ""
+## Whom it fights for as it spawns (EnemyWorld.set_side): "" against the players, "players" with them, anything else
+## a faction of its own, hostile to all the rest. Not `faction`, which only the alarms read. A boss takes no side.
+var side := ""
 ## Not empty: water matters to it. {"speed": share of its speed kept standing in water or the tide, instead of what the
 ## tide leaves everyone, "dry": share kept on dry ground, "effect": EffectDef id it is under while it stands in water,
 ## "tide": also under it wherever it is while the sea is coming or in}
@@ -109,6 +126,16 @@ var behavior := Callable()
 ## "appear" plays it, and its length is the time unless one is given here. Bosses never appear this way.
 var appear: Dictionary = {}
 var mod_id := ""
+
+
+## Whether it is a mini-boss (`boss` "mini").
+func is_mini() -> bool:
+	return bool(boss.get("mini", false))
+
+
+## Whether the director may buy it: anything but a boss that waits for its boss point or a call.
+func bought() -> bool:
+	return boss.is_empty() or is_mini()
 
 
 func _init(d: Dictionary = {}, p_mod_id: String = "") -> void:
@@ -141,7 +168,11 @@ func _init(d: Dictionary = {}, p_mod_id: String = "") -> void:
 	remains = str(d.get("remains", remains))
 	death = str(d.get("death", death))
 	death_view = d.get("death_view", death_view)
+	view = d.get("view", view)
+	view_limit = maxi(int(d.get("view_limit", view_limit)), 0)
+	view_range = float(d.get("view_range", view_range))
 	bearings = d.get("bearings", bearings)
+	charge = d.get("charge", charge)
 	climbs = bool(d.get("climbs", climbs))
 	jump_height = float(d.get("jump_height", jump_height))
 	hop = maxf(float(d.get("hop", hop)), 0.0)
@@ -150,6 +181,7 @@ func _init(d: Dictionary = {}, p_mod_id: String = "") -> void:
 	behavior = d.get("behavior", behavior)
 	tactics = d.get("tactics", tactics)
 	faction = str(d.get("faction", faction))
+	side = str(d.get("side", side))
 	water = d.get("water", water)
 	guard = d.get("guard", guard)
 	aura = d.get("aura", aura)

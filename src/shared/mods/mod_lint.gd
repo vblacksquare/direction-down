@@ -4,21 +4,24 @@ class_name ModLint
 
 ## Content registry -> {field with a handler: the arguments it is called with}.
 const HANDLERS := {
-	"abilities": {"predict": 4, "use": 3, "tick": 5, "gauge": 1, "play": 1},
+	"abilities": {"can_use": 2, "predict": 4, "use": 3, "tick": 5, "gauge": 1, "play": 1},
 	"animations": {"build": 1},
 	"attack_shapes": {"outline": 1, "aim": 2, "strike": 3, "draw": 2},
 	"camps": {"placement": 2},
 	"commands": {"run": 1},
 	"enemies": {"death_view": 2, "behavior": 1},
+	"entities": {"tick": 3, "on_hit": 3, "on_death": 3, "use": 3, "hint": 3, "view": 2, "update": 2},
 	"hints": {"text": 2, "when": 3, "done": 3},
+	"moods": {"steer": 1},
 	"map_objects": {"placement": 2, "on_use": 3, "can_use": 3, "hint": 3, "report": 4, "choices": 3, "choose": 4,
-		"look": 1},
+		"look": 1, "update": 2},
 	"vfx": {"play": 2},
 }
 const FILE_TYPES := ["glb", "gltf", "png", "jpg", "jpeg", "webp", "svg", "ogg", "wav", "mp3"]
 ## Content registry -> the word for one of its definitions.
 const KINDS := {"abilities": "ability", "animations": "animation", "attack_shapes": "attack shape", "camps": "camp",
-	"commands": "command", "enemies": "enemy", "hints": "hint", "map_objects": "map object", "vfx": "effect look"}
+	"commands": "command", "enemies": "enemy", "entities": "entity", "hints": "hint", "map_objects": "map object",
+	"moods": "mood", "vfx": "effect look"}
 
 
 ## subscriptions: [mod id, event, handler] of every api.on().
@@ -98,7 +101,7 @@ static func scripts(mod_dir: String) -> PackedStringArray:
 		if file.get_extension() in ["gd", "gdc"]:
 			out.append(mod_dir.path_join(file))
 	for sub in dir.get_directories():
-		if sub not in ["tools", "build"] and not sub.begins_with("."):
+		if sub not in ["tools", "build", ModPacker.STUBS] and not sub.begins_with("."):
 			out.append_array(scripts(mod_dir.path_join(sub)))
 	return out
 

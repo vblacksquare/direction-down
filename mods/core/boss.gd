@@ -4,6 +4,8 @@ extends RefCounted
 ## Whatever it hits is flung far away; its own kind too, but that does not hurt them. It has a single phase.
 ## Numbers are placeholders until balancing.
 
+const TreantFx := preload("treant_fx.gd")
+
 var api: ModApi
 
 
@@ -16,6 +18,7 @@ func register() -> void:
 	_attacks()
 	_items()
 	_treant()
+	TreantFx.register(api)
 
 
 ## Made by tools/sounds/make_sounds.py.
@@ -44,6 +47,19 @@ func _sounds() -> void:
 		"min_interval": 0.1, "priority": 1, "max_distance": 80.0})
 	api.sound({"id": "treant_vines", "subtitle": "CAPTION_VINES", "files": ["sounds/boss/treant_vines_01.wav", "sounds/boss/treant_vines_02.wav"],
 		"volume_db": 0.0, "pitch_random": 0.04, "max_voices": 2, "min_interval": 0.1, "priority": 1, "max_distance": 90.0})
+	# The Rotten Tree itself (tools/sounds/recorded.py): [id, files, subtitle, volume, voices, how far it carries].
+	for own: Array in [["step", 3, "", -1.0, 3, 90.0], ["creak", 3, "", 1.0, 2, 90.0],
+			["rumble", 2, "CAPTION_TREANT_RUMBLE", 1.0, 2, 320.0], ["erupt", 3, "", 1.5, 4, 220.0],
+			["ridge", 2, "", 0.5, 2, 110.0], ["roar", 3, "CAPTION_BOSS_ROAR", 0.5, 2, 320.0],
+			["roar_wounded", 2, "CAPTION_BOSS_ROAR", 1.0, 2, 320.0]]:
+		var files: Array = []
+		for i in int(own[1]):
+			files.append("sounds/boss/treant_%s_%02d.wav" % [own[0], i + 1])
+		var sound := {"id": "treant_" + str(own[0]), "files": files, "volume_db": own[3], "pitch_random": 0.04,
+			"max_voices": own[4], "min_interval": 0.06, "priority": 1, "max_distance": own[5]}
+		if own[2] != "":
+			sound.subtitle = own[2]
+		api.sound(sound)
 
 
 ## Windups and recoveries are those of its clips (tools/blender/treant_anim.py).
@@ -53,20 +69,24 @@ func _attacks() -> void:
 		api.enemy_attack(d)
 	# The blow it arrives with.
 	attack.call({"id": "treant_arrival", "anim": "arrival", "shape": "circle", "radius": 6.0, "damage": 20.0,
-		"windup": 2.6, "recover": 0.9, "knock": 14.0, "knock_up": 8.0, "warn_sound": "boss_call"})
+		"windup": 3.6, "recover": 1.6, "knock": 14.0, "knock_up": 8.0, "warn_sound": "boss_call", "hit_sound": "treant_erupt",
+		"warn_view": TreantFx.emerge, "strike_view": TreantFx.arrival})
 	# The common blow: an arm swept wide in front of it, the right one or the left.
 	for side: String in ["right", "left"]:
 		attack.call({"id": "treant_swipe_" + side, "anim": "swipe_" + side, "shape": "cone", "reach": 8.5, "angle": 75.0,
 			"damage": 30.0, "windup": 0.95, "recover": 0.75, "cooldown": 3.0, "max_range": 7.0, "knock": 14.0,
-			"knock_up": 7.0, "hit_sound": "treant_swing", "mark": ""})
+			"knock_up": 7.0, "hit_sound": "treant_swing", "mark": "", "warn_view": TreantFx.gather,
+			"strike_view": TreantFx.swipe})
 	# Both fists on the ground, and a wave running out from there, to be jumped over.
 	attack.call({"id": "treant_slam", "anim": "slam", "shape": "wave", "reach": 4.2, "radius": 4.5, "damage": 40.0,
 		"wave_damage": 22.0, "length": 20.0, "width": 1.2, "height": 0.8, "duration": 1.5, "windup": 1.35, "recover": 0.7,
-		"cooldown": 8.0, "max_range": 14.0, "knock": 15.0, "knock_up": 8.0, "warn_sound": "treant_warn_wave"})
+		"cooldown": 8.0, "max_range": 14.0, "knock": 15.0, "knock_up": 8.0, "warn_sound": "treant_warn_wave",
+		"warn_view": TreantFx.gather, "strike_view": TreantFx.slam, "wave_view": TreantFx.ridge})
 	# Vines seize those of its kind that are near, or pull spiders out of the ground, and throw them one by one.
 	attack.call({"id": "treant_vines", "anim": "vines", "shape": "vines", "radius": 24.0, "count": 3, "duration": 1.8,
 		"summon": {"spider": 3}, "throws": "treant_throw", "windup": 1.5, "recover": 0.7, "cooldown": 14.0, "min_range": 5.0,
-		"max_range": 60.0, "hit_sound": "treant_vines", "mark": "", "shove": false, "warn_sound": "treant_warn_vines"})
+		"max_range": 60.0, "hit_sound": "treant_vines", "mark": "", "shove": false, "warn_sound": "treant_warn_vines",
+		"warn_view": TreantFx.gather, "strike_view": TreantFx.rooting})
 	attack.call({"id": "treant_throw", "shape": "circle", "radius": 3.0, "damage": 26.0, "windup": 0.9, "recover": 0.6,
 		"knock": 12.0, "knock_up": 6.0, "warn_sound": ""})
 
@@ -89,7 +109,7 @@ func _treant() -> void:
 		"behavior": _walk,
 		"attack_range": 4.0,  # how near it comes
 		"radius": 2.4,
-		"height": 7.2,
+		"height": 10.6,
 		"cost": 0.0,
 		"weight": 0.0,
 		"gold": 200.0,
@@ -98,13 +118,17 @@ func _treant() -> void:
 		# tools/blender/treant.py; it stands as tall as modelled.
 		"model": "models/treant.glb",
 		"death_sound": "boss_death",
-		# It stoops, then can barely stand (the "@2" and "@3" clips).
+		"death_view": TreantFx.dies,
+		# Worn down it tears further open and stands worse (the "@2" and "@3" clips), and the light in it grows.
 		"bearings": [0.66, 0.33],
+		"charge": {"rest": [0.4, 1.2, 2.2], "peak": 3.2},
 		"boss": {
 			"phases": [{"below": 1.0, "items": {"treant_limbs": 1, "treant_vines": 1}}],
 			"health_per_player": 0.8,
 			"health_per_difficulty": 0.5,
 			"arrival": "treant_arrival",
+			"call": "boss_call",
+			"roar": "treant_roar",
 			"director_rate": 0.25,
 			# The numbers of the way off the planet: the rules evacuation_*.
 			"finale": "evacuation",

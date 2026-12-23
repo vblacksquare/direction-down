@@ -63,12 +63,16 @@ const RULES := {
 	# The share of melee climbers that go up after a player on a wall or a height; the rest wait below.
 	"enemy_climb_share": [0.6, 0.0, 1.0],
 	# Tactics (EnemyTactics): how long the moods of a lone enemy last, times this (0: no moods, straight at the player);
-	# the chance that one runs off when charged; how many round one player make a swarm (0: never); and the seconds of
-	# its waves of attack and of the lulls between them (0: no lulls).
+	# the chance that one runs off when charged; how many round one player make a swarm (0: never); how many after one
+	# make a horde, which has no tactics (0: never); and the seconds of a swarm's waves of attack and of the lulls
+	# between them (0: no lulls).
 	"enemy_mood_time": [1.0, 0.0, 10.0], "enemy_flee_chance": [0.12, 0.0, 1.0], "enemy_swarm_from": [8.0, 0.0, 1000.0],
-	"enemy_wave_time": [6.0, 1.0, 60.0], "enemy_lull_time": [1.2, 0.0, 30.0],
+	"enemy_horde_from": [40.0, 0.0, 100000.0],
+	"enemy_wave_time": [6.0, 1.0, 60.0], "enemy_lull_time": [1.4, 0.0, 30.0],
 	# A climber goes round a spire that rises more than this over its prey (metres), where the way round is open.
 	"enemy_spire_over": [16.0, 0.0, 1000.0],
+	# 0: a body that runs on walls cannot hold on to a teammate (TeammateHold).
+	"climb_teammates": [1.0, 0.0, 1.0],
 	# Enemy attacks: seconds between two, before the first, and before a beam hits the same player again.
 	"enemy_attack_pause": [1.2, 0.0, 30.0], "enemy_attack_first_delay": [1.0, 0.0, 30.0],
 	"enemy_beam_rehit": [0.8, 0.1, 30.0],
@@ -82,6 +86,14 @@ const RULES := {
 	"chests_on_heights": [1.0, 0.0, 1.0], "revival_allowed": [1.0, 0.0, 1.0],
 	# The boss point: metres from which a player activates it.
 	"boss_activate_range": [4.0, 1.0, 50.0],
+	# The most allies of the players alive at once (EnemyWorld.set_side), apart from the director's limit.
+	"ally_max": [40.0, 0.0, 500.0],
+	# The most networked things of mods at once (Entities).
+	"entity_max": [128.0, 0.0, 1000.0],
+	# Teams (ModApi.team): 1 yes, 0 no. Gold of a kill or an object goes to the team that earned it; items pass, and
+	# pings are seen, only within a team; the health of the other teams is shown.
+	"team_gold": [1.0, 0.0, 1.0], "team_items": [1.0, 0.0, 1.0], "team_pings": [1.0, 0.0, 1.0],
+	"team_health": [0.0, 0.0, 1.0],
 	# Evacuation (see Evacuation.defaults), read when the boss dies; evacuation_height is read as it goes.
 	"evacuation_charge": [3.0, 0.0, 60.0], "evacuation_radius": [9.0, 1.0, 100.0],
 	"evacuation_height": [12.0, 1.0, 200.0], "evacuation_time": [180.0, 1.0, 3600.0],

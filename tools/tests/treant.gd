@@ -53,7 +53,7 @@ func _check_data() -> void:
 	_check("the only boss", BossFight.bosses(), ["rotten_treant"] as Array[String])
 	var def: EnemyDef = Content.enemies.rotten_treant
 	_check("its name", tr(def.name_key), "Гнилое древо")
-	_check("three golems tall", def.height, 3.0 * (Content.enemies.golem as EnemyDef).height, 0.1)
+	_check("over four golems tall", def.height > 4.0 * (Content.enemies.golem as EnemyDef).height, true)
 	_check("one phase", (def.boss.phases as Array).size(), 1)
 	for item: String in def.boss.phases[0].items:
 		for id: String in (Content.items[item] as ItemDef).enemy_attacks:
@@ -68,7 +68,7 @@ func _check_fight() -> void:
 	_place(_a, fight.point() + Vector3(2.0, 0.0, 0.0))
 	_place(_b, fight.point() + Vector3(30.0, 0.0, 0.0))
 	_check("activated", fight.try_activate(_a), true)
-	for k in int(2.8 / DT):
+	for k in int((float((Content.enemy_attacks.treant_arrival as EnemyAttackDef).windup) + 0.2) / DT):
 		_world._server_tick(DT)
 	_check("it is there", [fight.stage, fight.phase], ["fight", 1])
 	_check("its arrival threw the player back", _flat(_a.position - fight.point()) > 4.0 or _a.velocity.length() > 5.0, true)

@@ -44,6 +44,9 @@ const SHOT_GROW := 0.09
 const SHOT_HOLD := 2.6
 const SHOT_FADE := 1.3
 const SHOT_RADIUS := 9.0
+## The shot's foot, metres it spreads over, and by how much of its radius.
+const SHOT_FOOT := 12.0
+const SHOT_FLARE := 1.3
 const ZONE_HEIGHT := 7.0
 ## ... and as the ship takes those in it.
 const LIFT_HEIGHT := 60.0
@@ -101,8 +104,10 @@ func _init() -> void:
 	funnel.top_radius = 3.0
 	_funnel = _shape(funnel, _look.cold, 1.5, {"fade_top": 1.0, "flow": 0.25}, BEACON_PRIORITY)
 	# A white core in a wide shaft of fire, over the flames it lights.
-	_shot.append(_shape(_shaft(24), _look.shot_core, 9.0, {"flow": 0.5}, Hellfire.PRIORITY + 2))
-	_shot.append(_shape(_shaft(32), _look.shot, 4.0, {"flow": 1.0}, Hellfire.PRIORITY + 2))
+	_shot.append(_shape(_footed(24), _look.shot_core, 9.0,
+		{"flow": 0.5, "foot": SHOT_FOOT * 0.6, "flare": SHOT_FLARE}, Hellfire.PRIORITY + 2))
+	_shot.append(_shape(_footed(40), _look.shot, 4.0,
+		{"flow": 1.0, "foot": SHOT_FOOT, "flare": SHOT_FLARE}, Hellfire.PRIORITY + 2))
 	_wall = _shape(_shaft(64), ZONE_COLOR, 1.6, {"soft": 0.0, "wall": 1.0}, BEACON_PRIORITY)
 	_beacon = _shape(_shaft(12), ZONE_COLOR, 1.8, {"fade_top": 1.0}, BEACON_PRIORITY)
 	_light = OmniLight3D.new()
@@ -200,11 +205,16 @@ func show_sight(deploy: float, lock_on: float, fade: float, alarm := 0.0, hush :
 		Vector3(0.0, lerpf(lerpf(KEY_LOW, KEY_HIGH, lift), LOCKED.y, _snap(still)) + 0.18 * sin(_time * 0.9) * (1.0 - still), 0.0))
 
 
+## How strong the shot is `since` seconds after the ship fired, 0 to 1.
+static func shot_share(since: float) -> float:
+	if since < 0.0:
+		return 0.0
+	return minf(since / SHOT_GROW, 1.0) * (1.0 - smoothstep(SHOT_HOLD, SHOT_HOLD + SHOT_FADE, since))
+
+
 ## since: seconds since the ship fired, below 0 before it has.
 func show_shot(since: float) -> void:
-	var share := 0.0
-	if since >= 0.0:
-		share = minf(since / SHOT_GROW, 1.0) * (1.0 - smoothstep(SHOT_HOLD, SHOT_HOLD + SHOT_FADE, since))
+	var share := shot_share(since)
 	var shiver := 1.0 + 0.06 * sin(_time * 71.0) + 0.04 * sin(_time * 113.0)
 	for i in _shot.size():
 		_shot[i].visible = share > 0.001
@@ -337,6 +347,33 @@ func _shaft(sides: int) -> CylinderMesh:
 	mesh.rings = 0
 	mesh.cap_top = false
 	mesh.cap_bottom = false
+	return mesh
+
+
+## A shaft as _shaft's, with its rows close together at the bottom, where the shader spreads it over the ground.
+func _footed(sides: int) -> ArrayMesh:
+	const ROWS := 28
+	var vertices := PackedVector3Array()
+	var normals := PackedVector3Array()
+	var indices := PackedInt32Array()
+	for row in ROWS + 1:
+		var y := pow(float(row) / ROWS, 4.0) - 0.5
+		for s in sides:
+			var a := TAU * s / sides
+			vertices.append(Vector3(sin(a), y, cos(a)))
+			normals.append(Vector3(sin(a), 0.0, cos(a)))
+	for row in ROWS:
+		for s in sides:
+			var a := row * sides + s
+			var b := row * sides + (s + 1) % sides
+			indices.append_array(PackedInt32Array([a, a + sides, b, b, a + sides, b + sides]))
+	var arrays: Array = []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = vertices
+	arrays[Mesh.ARRAY_NORMAL] = normals
+	arrays[Mesh.ARRAY_INDEX] = indices
+	var mesh := ArrayMesh.new()
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
 	return mesh
 
 

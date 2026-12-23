@@ -57,6 +57,9 @@ const TURN_MARGIN := 0.12
 const SLOW_FROM := 35.0
 ## Camera3D.get_frustum(): the planes of its left, top, right and bottom sides.
 const SIDE_PLANES: Array[int] = [2, 3, 4, 5]
+## EnemyDef.charge: how long the light takes to sink after a blow, and to go out in one that has died, seconds.
+const CHARGE_FADE := 0.7
+const CHARGE_DIES := 4.0
 
 
 ## Playback state of one animated enemy.
@@ -90,6 +93,9 @@ var _poses: Dictionary = {}  # slot -> Pose
 var casts := EnemyCasts.new()
 ## slot -> the last entry of cur the server dropped from it.
 var _gone: Dictionary = {}
+## slot -> [generation, 1 with the players or 2 a faction, owner's peer id, players' attacks pass over it], of the
+## enemies that took a side (World._s_sides).
+var sides: Dictionary = {}
 ## slot -> generation of an enemy known to be dead that the snapshots still carry: not drawn any more.
 var _dead: Dictionary = {}
 ## Per type: the baked animation, null for a static model.
@@ -145,8 +151,16 @@ var _no_frames: ImageTexture
 var _holds: Dictionary = {}  # slot -> seconds its animation still stands (hit stop)
 ## The enemies coming into the world now (EnemyAppear), and how their bodies are drawn meanwhile.
 var appearances := EnemyAppearView.new()
+## What bodies wear (World.set_look), null outside a World.
+var looks: Looks
+## Types with a view of their own (EnemyDef.view), null while there is none; and what looks add beside the instances,
+## null until a body wears one.
+var _own: EnemyNodes
+var _worn: EnemyLooks
 
 static var _shader: Shader
+## How far an ally's colour goes towards the players' neon.
+const ALLY_TINT := 0.45
 
 
 ## Settings.graphics_revision the layers were last dressed for.
@@ -156,19 +170,24 @@ var _graphics_revision := -1
 ## Not one enemy of the last level is left: the packets to come tell of those of the new one.
 func level_changed(level: Level) -> void:
 	_level = level
-	for of_slot: Dictionary in [cur, _gone, _dead, _poses, _effects, _full_health, _flash, _tilts, _jolts]:
+	for of_slot: Dictionary in [cur, _gone, _dead, _poses, _effects, _full_health, _flash, _tilts, _jolts, sides]:
 		of_slot.clear()
 	appearances.reset()
+	if _own:
+		_own.clear()
+	if _worn:
+		_worn.clear()
+	LookView.forget()
 	# Behind the loading screen.
 	for type: int in _unloaded.keys():
 		if comes_to(_defs[type], PlanetDef.current):
 			_load_animation(type)
 
 
-## Whether an enemy may come on a level of `planet`: anything but a boss that waits on another planet. A planet that
-## names no boss has those no planet names.
+## Whether an enemy may come on a level of `planet`: anything but a boss that waits on another planet (a mini-boss comes
+## like the rest). A planet that names no boss has those no planet names.
 static func comes_to(def: EnemyDef, planet: PlanetDef) -> bool:
-	if def.boss.is_empty():
+	if def.bought():
 		return true
 	if planet and not planet.bosses.is_empty():
 		return def.id in planet.bosses
@@ -185,6 +204,13 @@ func waiting_for(planet: PlanetDef) -> Array[EnemyAnim]:
 		if comes_to(_defs[type], planet):
 			out.append(_unloaded[type])
 	return out
+
+
+## Loads at once the animation of an enemy the level did not expect: a boss called from another planet.
+func need(def_id: String) -> void:
+	for type: int in _unloaded.keys():
+		if _defs[type].id == def_id:
+			_load_animation(type)
 
 
 func _load_animation(type: int) -> void:
@@ -207,6 +233,7 @@ func setup(with_visuals: bool, level: Level) -> void:
 	_visuals = with_visuals
 	_defs = EnemyWorld.type_table()
 	_elites = EliteDef.table()
+	LookView.forget()  # another match may come with other looks
 	for def in _defs:
 		_climbs.append(def.climbs)
 	if not _visuals:
@@ -257,7 +284,7 @@ void fragment() {
 		mm.use_colors = true
 		mm.use_custom_data = true  # the animation frames and the elite index
 		var mmi := MultiMeshInstance3D.new()
-		var model := Models.mesh(def.model) if not def.model.is_empty() else null
+		var model := Models.mesh(def.model, true) if not def.model.is_empty() else null
 		var anim := EnemyAnim.of(def.model) if model else null
 		var later := anim != null and not comes_to(def, PlanetDef.current) and FileAccess.file_exists(anim.data_path)
 		if later and _no_frames == null:
@@ -309,6 +336,11 @@ void fragment() {
 		var forming := appearances.add_layer(_layers.size() - 1, def, anim, mmi)
 		if forming:
 			add_child(forming)
+		if def.view.is_valid():
+			if _own == null:
+				_own = EnemyNodes.new()
+				add_child(_own)
+			_own.add_type(_layers.size() - 1, def)
 
 
 ## The ink outline round every enemy, as the graphics settings have it; or, for who needs them told from the
@@ -389,17 +421,74 @@ func elite_at(from: Vector3, to: Vector3) -> Dictionary:
 	var out := {}
 	for slot: int in cur:
 		var c: Array = cur[slot]
-		if c[1] >= _defs.size():
+		if c[1] >= _defs.size() or (not sides.is_empty() and spared(slot)):
 			continue
 		var def := _defs[c[1]]
 		var size := _drawn_scale(c)
-		var d := (c[5] as Vector3).lerp(c[2], _progress(c, now)) + Vector3(0.0, def.height * size * 0.5, 0.0) - from
-		var t := d.dot(dir)
-		var r := def.radius * 1.2 * size
-		if t >= 0.0 and t < best and d.length_squared() - t * t <= r * r:
+		var t := EnemyBody.along(from, dir, best, (c[5] as Vector3).lerp(c[2], _progress(c, now)), def.height * size,
+			def.radius * size)
+		if t >= 0.0:
 			best = t
 			out = {"type": c[1], "elite": c[12], "slot": slot} if c[12] > 0 else {}
 	return out
+
+
+## [slot, generation, side, owner, spared] of enemies that took a side, or gave it up (side 0).
+func set_sides(records: Array) -> void:
+	for r: Array in records:
+		if int(r[2]) == 0:
+			sides.erase(int(r[0]))
+		else:
+			sides[int(r[0])] = [int(r[1]), int(r[2]), int(r[3]), bool(r[4])]
+
+
+func _side_record(slot: int) -> Variant:
+	var s: Variant = sides.get(slot)
+	var c: Variant = cur.get(slot)
+	return s if s != null and c != null and s[0] == c[0] else null
+
+
+## The side (EnemySides) of the enemy in `slot`.
+func side_of(slot: int) -> int:
+	var s: Variant = _side_record(slot) if not sides.is_empty() else null
+	return EnemySides.HOSTILE if s == null else int(s[1])
+
+
+## Whether the enemy in `slot` fights for the players: not for another team than this player's.
+func is_ally(slot: int) -> bool:
+	var s: Variant = _side_record(slot) if not sides.is_empty() else null
+	return s != null and s[1] == EnemySides.PLAYERS and _team_stand(s[2]) >= 0
+
+
+## Whether the players' attacks, aim and marks pass over it: an ally of one's own team, or any with friendly fire off.
+func spared(slot: int) -> bool:
+	var s: Variant = _side_record(slot) if not sides.is_empty() else null
+	if s == null or s[1] != EnemySides.PLAYERS:
+		return false
+	var stand := _team_stand(s[2])
+	return stand > 0 or (stand == 0 and s[3])
+
+
+## How the team of an ally's owner stands to this player's: 1 the same, -1 another, 0 no teams to tell.
+func _team_stand(owner_id: int) -> int:
+	var world := get_parent() as World
+	if owner_id == 0 or world == null or not world.teams.active:
+		return 0
+	var mine := world.teams.team_of(multiplayer.get_unique_id())
+	var theirs := world.teams.team_of(owner_id)
+	return 0 if mine == "" or theirs == "" else 1 if mine == theirs else -1
+
+
+## The peer id of the player an ally belongs to, 0 for none.
+func owner_peer(slot: int) -> int:
+	var s: Variant = _side_record(slot) if not sides.is_empty() else null
+	return 0 if s == null else int(s[2])
+
+
+## The enemy of this generation left its slot: so does its side.
+func _forget_side(slot: int, gen: int) -> void:
+	if sides.has(slot) and sides[slot][0] == gen:
+		sides.erase(slot)
 
 
 ## One enemy packet (see EnemyCodec). Packets may arrive late, out of order or not at all.
@@ -416,6 +505,7 @@ func push(b: PackedByteArray, tick: int, now: float) -> void:
 		for slot: int in cur.keys():
 			if cur[slot][9] < tick and ((slot >> 3) >= mask.size() or not mask[slot >> 3] & (1 << (slot & 7))):
 				_gone[slot] = cur[slot]
+				_forget_side(slot, cur[slot][0])
 				cur.erase(slot)
 				_dead.erase(slot)
 	for r: Array in packet.records:
@@ -429,6 +519,7 @@ func push(b: PackedByteArray, tick: int, now: float) -> void:
 		elif tick > old[9]:
 			if old[0] != r[1]:
 				_gone[slot] = old
+				_forget_side(slot, old[0])
 				_dead.erase(slot)
 				cur[slot] = [r[1], r[2], r[3], r[4], r[5], r[3], r[4], now, 1.0 / 30.0, tick, r[6], 0.0, r[7], r[8], r[9]]
 				_fresh(r, now)
@@ -640,18 +731,18 @@ func interrupt(slot: int) -> void:
 	p.hurt = true
 
 
-## The enemies drawn in front of a point, like EnemyWorld.in_cone: slot -> the middle of its body.
+## The enemies drawn in front of a point, like EnemyWorld.in_cone: slot -> where the blow meets its body.
 func in_cone(origin: Vector3, forward: Vector3, reach: float, cos_half_angle: float) -> Dictionary:
 	var out := {}
 	var flat := Vector3(forward.x, 0.0, forward.z).normalized()
 	var now := Time.get_ticks_msec() / 1000.0
 	for slot: int in cur:
 		var c: Array = cur[slot]
-		if c[1] >= _defs.size():
+		if c[1] >= _defs.size() or (not sides.is_empty() and spared(slot)):
 			continue
 		var def := _defs[c[1]]
 		var size := _size(c)
-		var at := (c[5] as Vector3).lerp(c[2], _progress(c, now)) + Vector3(0.0, def.height * size * 0.5, 0.0)
+		var at := EnemyBody.core((c[5] as Vector3).lerp(c[2], _progress(c, now)), def.height * size, def.radius * size, origin.y)
 		var d := at - origin
 		if d.length() > reach + def.radius * size:
 			continue
@@ -667,6 +758,17 @@ func centre_of(slot: int) -> Variant:
 		return null
 	return (c[5] as Vector3).lerp(c[2], _progress(c, Time.get_ticks_msec() / 1000.0)) \
 			+ Vector3(0.0, _defs[c[1]].height * _size(c) * 0.5, 0.0)
+
+
+## The enemy in a slot as it is drawn now: {"def_id", "position" (its feet), "yaw", "size" (beside an ordinary one of its
+## type), "health" (0 to 1)}; {} if there is none.
+func drawn(slot: int) -> Dictionary:
+	var c: Variant = cur.get(slot)
+	if c == null or c[1] >= _defs.size() or _dead.get(slot, -1) == c[0]:
+		return {}
+	var a := _progress(c, Time.get_ticks_msec() / 1000.0)
+	return {"def_id": _defs[c[1]].id, "position": (c[5] as Vector3).lerp(c[2], a), "yaw": lerp_angle(c[6], c[3], a),
+		"size": _size(c), "health": float(c[4])}
 
 
 ## What GroundTracks needs of the enemy in a slot, as it is drawn now; {} if there is none.
@@ -700,17 +802,16 @@ func _ray_hit(from: Vector3, to: Vector3, wide: float) -> Array:
 	var now := Time.get_ticks_msec() / 1000.0
 	for slot: int in cur:
 		var c: Array = cur[slot]
-		if c[1] >= _defs.size():
+		if c[1] >= _defs.size() or (not sides.is_empty() and spared(slot)):
 			continue
 		var def := _defs[c[1]]
 		var size := _size(c)
-		var d := (c[5] as Vector3).lerp(c[2], _progress(c, now)) + Vector3(0.0, def.height * size * 0.5, 0.0) - from
-		var t := d.dot(dir)
-		var r := def.radius * size * 1.2 + wide
-		if t >= 0.0 and t < best and d.length_squared() - t * t <= r * r:
+		var feet := (c[5] as Vector3).lerp(c[2], _progress(c, now))
+		var t := EnemyBody.along(from, dir, best, feet, def.height * size, def.radius * size, wide)
+		if t >= 0.0:
 			best = t
 			met = slot
-			middle = from + d
+			middle = EnemyBody.core(feet, def.height * size, def.radius * size, from.y + dir.y * t)
 	var at := from + dir * best
 	return [middle + (at - middle).limit_length(radius_of(met)) if met >= 0 and wide > 0.0 else at, met]
 
@@ -725,6 +826,8 @@ func aim_targets(from: Vector3, reach: float, boss_view: BossView = null) -> Arr
 	var out: Array = []
 	var alive := living(from, reach)
 	for slot: int in alive:
+		if not sides.is_empty() and spared(slot):
+			continue
 		var entry: Array = alive[slot]
 		var def := _defs[entry[1]]
 		var middle: Vector3 = entry[2] + Vector3(0.0, def.height * 0.55 * float(entry[6]), 0.0)
@@ -741,6 +844,8 @@ func hurt(slot: int) -> void:
 	var p: Pose = _poses.get(slot)
 	if p:
 		p.hurt = true
+	if _own:
+		_own.hurt(slot)
 
 
 func _process(delta: float) -> void:
@@ -770,6 +875,14 @@ func _process(delta: float) -> void:
 	var sides: Array[Plane] = []
 	if camera:
 		sides = sides_of(camera)
+	if _own:
+		_own.begin(cur, camera, delta)
+	var worn: Dictionary = looks.enemies if looks else {}
+	if _worn == null and not worn.is_empty():
+		_worn = EnemyLooks.new()
+		add_child(_worn)
+	if _worn:
+		_worn.begin()
 	for slot in cur:
 		var c: Array = cur[slot]
 		var t: int = c[1]
@@ -778,9 +891,13 @@ func _process(delta: float) -> void:
 		var body := (float(c[13]) if c.size() > 13 else 1.0) * size_dial  # _size(c)
 		var a := _progress(c, now)
 		var p: Vector3 = (c[5] as Vector3).lerp(c[2], a)
+		if _level.movers:
+			p = _level.movers.shown(p)
 		var far := eye.distance_squared_to(p) if camera else 0.0
 		if far > KEEP_NEAR * KEEP_NEAR and not in_sight(sides, p, far, KEEP_MARGIN + _reaches[t] * body * _elite_scale(c[12])):
 			_pass_over(slot, c, t, delta, body)
+			if _own:
+				_own.hide_slot(slot, c[0])
 			continue
 		var y := lerp_angle(c[6], c[3], a)
 		if _unloaded.has(t):  # a mod brought it where it does not wait
@@ -817,9 +934,16 @@ func _process(delta: float) -> void:
 				if n >= mm.instance_count:
 					mm.instance_count = mm.instance_count * 2
 		var upright := basis  # before scaling
-		basis = basis.scaled_local(shape * (_scales[t] * size))
-		mm.set_instance_transform(n, Transform3D(basis, p + Vector3(0.0, _lifts[t] * size, 0.0)))
 		var color := _base_colors[t]
+		# An ally wears some of the players' neon (its bar says so in words and with a sign).
+		if not sides.is_empty() and is_ally(slot):
+			color = color.lerp(Palette.PLAYER_NEON, ALLY_TINT)
+		var look: LookView.Merged = null
+		if not worn.is_empty():
+			look = _look_of(slot, c[0])
+			if look:
+				size *= look.scale
+				color *= look.tint
 		var fx: Variant = _effects.get(slot)
 		if fx != null and fx[0] == c[0]:
 			# Brighter than the body so the tint reads through the glow, with a slow pulse.
@@ -827,7 +951,18 @@ func _process(delta: float) -> void:
 			if fx[2]:
 				burning.append([Transform3D(upright, p), _defs[t].radius * size, _defs[t].height * size, slot,
 					_flame_color(fx[1])])
-		mm.set_instance_color(n, Color(4.0, 4.0, 4.0) if _flash.has(slot) else color)
+		if _own and _own.takes(t) and _own.draw(get_parent(), slot, c, Transform3D(upright, p), size,
+				_elites[c[12] - 1].id if c[12] > 0 and c[12] <= _elites.size() else "", frozen or _paused, delta,
+				(float(c[14]) if c.size() > 14 else 1.0) * time_dial, casts,
+				fx[3] if fx != null and fx[0] == c[0] else PackedByteArray()):
+			if look or _own.node_of(slot).has_meta("look"):
+				LookView.dress(_own.node_of(slot), look, get_parent(), {"slot": slot, "enemy": _defs[t].id},
+					_defs[t].height)
+			continue
+		var placed := Transform3D(basis.scaled_local(shape * (_scales[t] * size)), p + Vector3(0.0, _lifts[t] * size, 0.0))
+		mm.set_instance_transform(n, placed)
+		if _flash.has(slot):
+			color = Color(4.0, 4.0, 4.0)
 		var data := Color(0.0, 0.0, 0.0, 0.0)
 		if _anims[t]:
 			var pose: Pose = _poses.get(slot)
@@ -838,6 +973,9 @@ func _process(delta: float) -> void:
 				var step := 0.0 if _paused or frozen else delta * (float(c[14]) if c.size() > 14 else 1.0) * time_dial
 				data = _animate(slot, c, _anims[t], _scales[t] * size, _defs[t].fly_height > 0.0, step * 2.0 if slow else step)
 				(_poses[slot] as Pose).data = data
+		if not _defs[t].charge.is_empty():
+			color.a = _charge(t, _bearing_of(t, c[4]), casts.casts.get(slot), _poses.get(slot), slot)
+		mm.set_instance_color(n, color)
 		data.a = c[12]
 		if born and born.forming() and appearances.layers.has(t):
 			data.a = EnemyBurn.data(c[12], EnemyAppearView.missing(born))
@@ -845,6 +983,10 @@ func _process(delta: float) -> void:
 		else:
 			counts[t] = n + 1
 		mm.set_instance_custom_data(n, data)
+		if look:
+			if not (born and born.forming()):
+				_worn.glow(t, look, _layers[t], placed, data)
+			_worn.hang(get_parent(), slot, c[0], look, Transform3D(upright, p), size, _defs[t])
 	casts.step(0.0 if _paused else delta, func(slot: int) -> float:
 		return _time_rate(cur[slot]) if cur.has(slot) else Dials.of("enemy_time"))
 	var burnt_counts: Array[int] = []
@@ -855,7 +997,24 @@ func _process(delta: float) -> void:
 		_burn_layers[t].multimesh.visible_instance_count = burnt_counts[t]
 	for t: int in appearances.layers:
 		(appearances.layers[t] as MultiMeshInstance3D).multimesh.visible_instance_count = forming_counts.get(t, 0)
+	if _own:
+		_own.end(_gone, delta)
+	if _worn:
+		_worn.end()
 	Perf.end("enemy_render", t0)
+
+
+## What the enemy of this generation in a slot wears, null for nothing.
+func _look_of(slot: int, gen: int) -> LookView.Merged:
+	var entry: Variant = looks.enemies.get(slot) if looks else null
+	if entry == null:
+		return null
+	if entry[0] == gen:
+		return LookView.merged(entry[1])
+	# Of a body long gone from the slot (a newer one than what is drawn has not arrived yet: that one is kept).
+	if posmod(gen - int(entry[0]), 256) < 128:
+		looks.enemies.erase(slot)
+	return null
 
 
 ## The planes of the camera's four sides, for in_sight().
@@ -922,7 +1081,8 @@ func _draw_figures(counts: Array[int], burnt_counts: Array[int], delta: float) -
 			var jolt := _jolted(figure.slot, figure.gen, t, delta, figure.size)
 			at += jolt[0]
 			upright = (jolt[1] as Basis) * upright
-		var size := _elite_scale(figure.elite) * figure.size
+		var look := _look_of(figure.slot, figure.gen) if _worn else null
+		var size := _elite_scale(figure.elite) * figure.size * (look.scale if look else 1.0)
 		var middle := at + Vector3(0.0, _lifts[t] * size, 0.0)
 		if figure.flight:
 			# Flung: turned about its middle.
@@ -930,14 +1090,51 @@ func _draw_figures(counts: Array[int], burnt_counts: Array[int], delta: float) -
 			var turn: Basis = pose[1]
 			middle = (pose[2] as Vector3) + turn * Vector3(0.0, _lifts[t] * size - figure.flight.height * 0.5, 0.0)
 			upright = turn * upright
-		mm.set_instance_transform(n, Transform3D(upright.scaled(Vector3.ONE * _scales[t] * size), middle))
+		var placed := Transform3D(upright.scaled(Vector3.ONE * _scales[t] * size), middle)
+		mm.set_instance_transform(n, placed)
+		var color := _base_colors[t] * (look.tint if look else Color.WHITE)
 		# The blow that killed it still flashes.
-		mm.set_instance_color(n, Color(4.0, 4.0, 4.0) if figure.corpse and _flash.has(figure.slot) else _base_colors[t])
+		color = Color(4.0, 4.0, 4.0) if figure.corpse and _flash.has(figure.slot) else color
+		if not _defs[t].charge.is_empty():
+			color.a = _charge_of_figure(figure)
+		mm.set_instance_color(n, color)
 		mm.set_instance_custom_data(n, data)
+		if look and not burns:
+			_worn.glow(t, look, _layers[t], placed, data)
 		if burns:
 			burnt_counts[t] = n + 1
 		else:
 			counts[t] = n + 1
+
+
+## How bright the "charge*" materials of an enemy are now (EnemyDef.charge): its rest for how worn it is, rising to the
+## peak while it winds up a telegraphed attack (and held while the attack lasts) or roars, then sinking again.
+func _charge(type: int, bearing: int, cast: EnemyCasts.Cast, pose: Pose, slot: int) -> float:
+	var charge := _defs[type].charge
+	var rests: Array = charge.get("rest", [1.0])
+	var rest := float(rests[clampi(bearing - 1, 0, rests.size() - 1)])
+	var up := 0.0
+	if cast:
+		var after := cast.time - cast.windup - cast.active
+		if cast.time < cast.windup:
+			up = pow(cast.time / maxf(cast.windup, 0.01), 2.0)
+		else:
+			up = clampf(1.0 - after / CHARGE_FADE, 0.0, 1.0)
+	elif pose and _anims[type] and _anims[type].has_own("roar") and pose.clip == _anims[type].clips.get("roar"):
+		up = sin(PI * clampf(pose.time / maxf(pose.clip.duration(), 0.01), 0.0, 1.0))
+	var breath := 1.0 + 0.14 * sin(MatchClock.now() * (1.3 + 0.8 * bearing) + slot)
+	return lerpf(rest * breath, float(charge.get("peak", rest)), up)
+
+
+## The same for one arriving (rising with it) or dead (guttering out).
+func _charge_of_figure(figure: EnemyCasts.Figure) -> float:
+	var def := _defs[figure.type]
+	var rests: Array = def.charge.get("rest", [1.0])
+	if not figure.corpse:
+		return _charge(figure.type, 1, figure.cast, null, 0)
+	var left := clampf(1.0 - figure.cast.time / CHARGE_DIES, 0.0, 1.0)
+	var flicker := 1.0 if sin(figure.cast.time * 23.0) + sin(figure.cast.time * 9.7) > -0.6 else 0.25
+	return float(rests.back()) * left * flicker
 
 
 ## What a blow does to an enemy's body now: [offset, turn, whether its animation stands still].
@@ -1079,12 +1276,20 @@ func die(slot: int, gen: int = -1, blow: Dictionary = {}) -> void:
 	var born := appearances.of(slot, c[0])
 	if born:
 		appearances.active.erase(slot)
-	if def.death_view.is_valid() and def.death_view.call(get_parent(), {"def_id": def.id, "position": figure.at,
-			"yaw": figure.yaw, "scale": _drawn_scale(c),
+	var told := {}
+	if def.death_view.is_valid() or (_own and _own.has(slot)):
+		told = {"def_id": def.id, "position": figure.at, "yaw": figure.yaw, "scale": _drawn_scale(c),
 			"elite": _elites[figure.elite - 1].id if figure.elite in range(1, _elites.size() + 1) else "",
-			"blow": blow.get("dir", Vector3.ZERO), "force": blow.get("force", 0)}):
+			"blow": blow.get("dir", Vector3.ZERO), "force": blow.get("force", 0)}
+	if def.death_view.is_valid() and def.death_view.call(get_parent(), told):
+		if _own:
+			_own.drop(slot)
 		return
 	if def.death == "none":
+		if _own:
+			_own.drop(slot)
+		return
+	if _own and _own.die(slot, c[0], told):
 		return
 	# Killed half way into the world, it burns as it was: no death of its own, nothing thrown.
 	var clip := "" if born else _death_clip(def, _anims[t], slot)
@@ -1162,11 +1367,18 @@ func arrive(def_id: String, anim_name: String, at: Vector3, yaw: float, windup: 
 			casts.figures.append(figure)
 
 
-## The arriving figure is the enemy in `slot`.
-func land(slot: int) -> void:
+## The arriving figure nearest to `at` (null: every one) is the enemy in `slot`.
+func land(slot: int, at: Variant = null) -> void:
+	var nearest: EnemyCasts.Figure
 	for figure in casts.figures:
 		if not figure.corpse:
-			figure.slot = slot
+			if at == null:
+				figure.slot = slot
+			elif figure.slot < 0 and (nearest == null
+					or figure.at.distance_squared_to(at) < nearest.at.distance_squared_to(at)):
+				nearest = figure
+	if nearest:
+		nearest.slot = slot
 
 
 ## A moment worth a reaction (a boss's new phase): plays the clip of `state` when the enemy next stands, if

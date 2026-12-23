@@ -1,0 +1,11 @@
+{
+	"id": "example_turret",
+	"name": "Example: Turret and cart (entities)",
+	"version": "1.0.0",
+	"author": "Direction Down",
+	"api": "1.18",
+	"side": "both",
+	"entry": "main.gd",
+	"languages": ["ru"],
+	"description": "Пример: разворачиваемая турель, которую бьют враги, и телега, которая едет, пока рядом кто-то стоит."
+}

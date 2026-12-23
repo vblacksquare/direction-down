@@ -56,6 +56,8 @@ const FRAME_WORK_MS := 12
 signal planned(placements: Array[Dictionary], total: int, ring: int)
 ## The work that begins now brings the level up to this share (0..1) of being built.
 signal step_begun(share: float)
+## The height map or the roofs have changed during play (LevelStamps), in this square of the world (x, z).
+signal heights_changed(area: Rect2)
 
 ## The rules the level was built with (LevelGenerator.DEFAULT_RULES, changed by mods).
 var rules: Dictionary = {}
@@ -80,6 +82,13 @@ var heights := PackedFloat32Array()
 ## Cell of `heights` -> its height without what a piece stacks above its boxes (PieceSolid.in_boxes), see hover_at.
 var _in_boxes := {}
 var _hsize := 0
+## Overhead solids (boxes that are not walkable): cell of `heights` -> Vector2(bottom, top). Projectiles and enemies'
+## shots stop in them, flying enemies stay under them; the ground below is what it was. One storey only.
+var roofs: Dictionary = {}
+## The moving platforms while there are any: projectiles stop on them, drawn things are moved with them.
+var movers: Platforms
+## What has been put on the level during play.
+var stamps: LevelStamps
 var _visuals := true
 var _env: Environment
 ## 0 inside the map, 1 far outside: how thick the fog is, following the player smoothly.
@@ -102,6 +111,8 @@ var tide: LevelTide
 var _tide_view: TideView
 var _weather_view: WeatherView
 var _run_seed := 0
+## The planet burning (show_burning): how far the air has turned, 0 to 1, and to what colours.
+var _burning := {}
 ## Settings.graphics_revision the level was last dressed for.
 var _graphics_revision := -1
 
@@ -201,6 +212,7 @@ func build(run_seed: int, with_visuals: bool, info: Dictionary = {}, spread: boo
 		_weather_view = WeatherView.new()
 		_weather_view.setup(self, air)
 		add_child(_weather_view)
+		LevelDress.apply(self)
 		if tide:
 			Perf.step("level: tide view")
 			_tide_view = TideView.new()
@@ -429,10 +441,12 @@ func apply_graphics() -> void:
 	for volume in _mist:
 		(volume as FogVolume).visible = mist
 	_env.volumetric_fog_enabled = mist
-	_border_mat.set_shader_parameter("steps", BORDER_STEPS if mist else BORDER_STEPS_LOW)
+	if _border_mat:
+		_border_mat.set_shader_parameter("steps", BORDER_STEPS if mist else BORDER_STEPS_LOW)
 	_env.glow_enabled = bool(Settings.values.bloom)
 	Graphics.apply_sun(_sun, SUN_SHADOW_DISTANCE, DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS)
-	_sky_mat.set_shader_parameter("planet_radius", air.planet_radius if _far_scenery() else 0.0)
+	if _sky_mat:  # null: a mod's sky is not a shader
+		_sky_mat.set_shader_parameter("planet_radius", air.planet_radius if _far_scenery() else 0.0)
 	if _far_scenery() and _vista == null:
 		Perf.step("level: vista")
 		_vista = LevelVista.new()
@@ -458,9 +472,44 @@ func update_outside(outside: float, delta: float) -> void:
 	_env.fog_light_color = air.fog_color.lerp(air.fog_color_lost, _fog_amount)
 	_env.fog_sky_affect = lerpf(0.5, 1.0, _fog_amount)
 	# Darkens along with the haze: the two stay one fog.
-	_border_mat.set_shader_parameter("color", air.border_color.lerp(air.fog_color_lost, _fog_amount * 0.7))
+	if _border_mat:
+		_border_mat.set_shader_parameter("color", air.border_color.lerp(air.fog_color_lost, _fog_amount * 0.7))
 	if _env.volumetric_fog_enabled:
 		_env.volumetric_fog_density = lerpf(air.mist_air, air.mist_air_lost, _fog_amount)
+	_turn_air()
+
+
+## Client: the air and the light of the planet burning, over the planet's own (Hellfire.air). look: {"amount": 0 to
+## 1, "haze": Color of what is far off, "light": Color of what falls on everything}.
+func show_burning(look: Dictionary) -> void:
+	if look.get("amount", 0.0) <= 0.0 and _burning.get("amount", 0.0) <= 0.0:
+		return
+	_burning = look
+	_turn_air()
+
+
+func _turn_air() -> void:
+	if _env == null or _burning.is_empty():
+		return
+	var turned: float = _burning.amount
+	var haze: Color = _burning.haze
+	var light: Color = _burning.light
+	_sun.light_color = air.sun_color.lerp(light, turned)
+	_sun.light_energy = air.sun_energy * lerpf(1.0, 0.55, turned)
+	# The cold sky no longer lights the shade: a dim warm light does.
+	_env.ambient_light_color = haze.lerp(light, 0.25)
+	_env.ambient_light_sky_contribution = 1.0 - turned
+	_env.ambient_light_energy = air.ambient_energy * lerpf(1.0, 0.7, turned)
+	var fog: Color = air.fog_color.lerp(air.fog_color_lost, _fog_amount)
+	_env.fog_light_color = fog.lerp(haze, turned)
+	_env.volumetric_fog_albedo = air.mist_color.lerp(haze, turned)
+	_env.volumetric_fog_density = lerpf(air.mist_air, air.mist_air_lost, _fog_amount) * lerpf(1.0, 0.2, turned)
+	_border_mat.set_shader_parameter("color",
+		air.border_color.lerp(air.fog_color_lost, _fog_amount * 0.7).lerp(haze, turned))
+	# The mist on the ground is burnt off.
+	if _mist_mat:
+		_mist_mat.density = air.mist_density * lerpf(1.0, 0.12, turned)
+		_mist_mat.albedo = air.mist_color.lerp(haze, turned)
 
 
 ## Client, for tests and screenshots: builds all the scatter round a point at once, instead of over frames.
@@ -522,15 +571,24 @@ func _build_props(pieces: Array[LevelPieceDef]) -> void:
 		var solid := PieceSolid.of(piece, _scene_of(piece))
 		if solid:
 			_static_model(solid, Transform3D(Basis(Vector3.UP, int(pl.rot) * LevelPieceDef.QUARTER), at))
+			for b: Array in piece.rotated_boxes(pl.rot):
+				if b.size() > 6 and not bool(b[6]):
+					_roof(at + Vector3(b[0], b[1], b[2]), Vector3(b[3], b[4], b[5]))
 			continue
 		for b: Array in piece.rotated_boxes(pl.rot):
 			var middle := at + Vector3(b[0], b[1], b[2])
 			var size := Vector3(b[3], b[4], b[5])
 			_static_box(middle, size)
-			_rasterize(middle, size)
+			if b.size() > 6 and not bool(b[6]):
+				_roof(middle, size)
+			else:
+				_rasterize(middle, size)
 	for b: Array in layout.drawn_boxes:
 		_static_box(Vector3(b[0], b[1], b[2]), Vector3(b[3], b[4], b[5]))
-		_rasterize(Vector3(b[0], b[1], b[2]), Vector3(b[3], b[4], b[5]))
+		if b.size() > 7 and not bool(b[7]):
+			_roof(Vector3(b[0], b[1], b[2]), Vector3(b[3], b[4], b[5]))
+		else:
+			_rasterize(Vector3(b[0], b[1], b[2]), Vector3(b[3], b[4], b[5]))
 
 
 func _static_model(solid: PieceSolid, place: Transform3D) -> void:
@@ -663,6 +721,106 @@ func _rasterize(center: Vector3, size: Vector3) -> void:
 		for x in range(x0, x1 + 1):
 			var k := z * _hsize + x
 			heights[k] = maxf(heights[k], top)
+
+
+# --- Roofs and boxes put during play ------------------------------------------------
+
+func cells_on_side() -> int:
+	return _hsize
+
+
+## Puts a box on the ground (or over it) during play, under a name of the caller's; put_box() with the same name
+## moves it.
+func put_box(key: String, center: Vector3, size: Vector3, yaw: float = 0.0, walkable: bool = true) -> void:
+	if stamps == null:
+		stamps = LevelStamps.new(self)
+	stamps.put(key, center, size, yaw, walkable)
+
+
+func take_box(key: String) -> void:
+	if stamps:
+		stamps.take(key)
+
+
+## Whether `p` is inside something overhead.
+func in_roof(p: Vector3) -> bool:
+	if roofs.is_empty():
+		return false
+	var k := _cell_of(p.x, p.z)
+	if k < 0:
+		return false
+	var r: Variant = roofs.get(k)
+	return r != null and p.y >= (r as Vector2).x and p.y <= (r as Vector2).y
+
+
+## Where the roof over (x, z) begins, for a body `tall` metres high to stay under; INF with no roof there, or with no
+## room under it (a roof resting on a wall).
+func ceiling(x: float, z: float, tall: float) -> float:
+	if roofs.is_empty():
+		return INF
+	var r: Variant = roofs.get(_cell_of(x, z))
+	if r == null or (r as Vector2).x - height_at(x, z) < tall + 0.3:
+		return INF
+	return (r as Vector2).x
+
+
+## Whether `p` is on top of (or above) a roof.
+func over_roof(p: Vector3) -> bool:
+	var r: Variant = roofs.get(_cell_of(p.x, p.z))
+	return r != null and p.y >= (r as Vector2).y
+
+
+## `p`, brought down under the roof over it if a body `tall` metres high would not fit under the roof from there.
+func under_roof(p: Vector3, tall: float) -> Vector3:
+	var roof := ceiling(p.x, p.z, tall)
+	if p.y + tall > roof:
+		p.y = roof - tall - 0.1
+	return p
+
+
+func _cell_of(x: float, z: float) -> int:
+	var cx := floori((x + outer_half) / HCELL)
+	var cz := floori((z + outer_half) / HCELL)
+	return -1 if cx < 0 or cz < 0 or cx >= _hsize or cz >= _hsize else cz * _hsize + cx
+
+
+func _roof(center: Vector3, size: Vector3) -> void:
+	write_box(LevelStamps.cells(self, center, size, 0.0), center, size, 0.0, false)
+
+
+## For LevelStamps: writes a box turned by `yaw` over the cells of `rect` whose middle it covers, onto the height map,
+## or onto the roofs if it is not walkable.
+func write_box(rect: Rect2i, center: Vector3, size: Vector3, yaw: float, walkable: bool) -> void:
+	var half := Vector2(maxf(size.x * 0.5, LevelStamps.MIN_HALF), maxf(size.z * 0.5, LevelStamps.MIN_HALF))
+	var top := center.y + size.y * 0.5
+	var bottom := center.y - size.y * 0.5
+	var c := cos(yaw)
+	var s := sin(yaw)
+	for z in range(rect.position.y, rect.end.y):
+		var dz := (z + 0.5) * HCELL - outer_half - center.z
+		for x in range(rect.position.x, rect.end.x):
+			var dx := (x + 0.5) * HCELL - outer_half - center.x
+			if absf(dx * c - dz * s) > half.x + 0.0001 or absf(dx * s + dz * c) > half.y + 0.0001:
+				continue
+			var k := z * _hsize + x
+			if walkable:
+				heights[k] = maxf(heights[k], top)
+			else:
+				var had: Variant = roofs.get(k)
+				roofs[k] = Vector2(bottom, top) if had == null \
+					else Vector2(minf((had as Vector2).x, bottom), maxf((had as Vector2).y, top))
+
+
+## For LevelStamps: the cells of `rect` as they were before anything was put on them.
+func restore_cells(rect: Rect2i, base: PackedFloat32Array, base_roofs: Dictionary) -> void:
+	for z in range(rect.position.y, rect.end.y):
+		for x in range(rect.position.x, rect.end.x):
+			var k := z * _hsize + x
+			heights[k] = base[k]
+			if base_roofs.has(k):
+				roofs[k] = base_roofs[k]
+			else:
+				roofs.erase(k)
 
 
 # --- Visuals (clients) ------------------------------------------------------------
@@ -843,9 +1001,10 @@ func show_air(p_air: Dictionary, with_sky: bool = true) -> void:
 		_mist_mat.albedo = air.mist_color
 	if _border_mat:
 		_border_mat.set_shader_parameter("density", air.border_density * BORDER_DENSITY)
-	if with_sky:
+	if with_sky and _sky_mat:
 		for p: String in LevelAtmosphere.SKY:
 			_sky_mat.set_shader_parameter(p, air[LevelAtmosphere.SKY[p]])
+	_turn_air()
 
 
 ## The fog past the border of the playable map, thickening so slowly that no edge shows (border_fog.gdshader).

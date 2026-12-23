@@ -34,6 +34,8 @@ func _ready() -> void:
 	_world.setup_server(1)
 	# Nothing moves on its own: no director, no AI but the steps run here, no snapshots.
 	_world.set_physics_process(false)
+	# Bodies and blows on a straight way here: no moods bending it (tools/tests/enemy_tactics.gd).
+	_world.set_rule("enemy_mood_time", 0.0, "test")
 
 
 func _physics_process(_delta: float) -> void:
@@ -210,7 +212,8 @@ func _check_horde_piles() -> void:
 		p.hp = p.stats.max_health
 		for i in spiders:
 			highest = maxf(highest, enemies.pos[i].y)
-			lowest = minf(lowest, enemies.pos[i].y)
+			# Against the ground under it: a flanking spider can leave the flattened patch.
+			lowest = minf(lowest, enemies.pos[i].y - _world.level.height_at(enemies.pos[i].x, enemies.pos[i].z))
 			if enemies.pos[i].y > 0.6 and enemies.carrier[i] >= 0:
 				riders += 1
 

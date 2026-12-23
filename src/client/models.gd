@@ -27,23 +27,66 @@ static var _parts: Dictionary = {}
 static var prepared_vat: Dictionary = {}
 
 
-## The first mesh of the model, or null when the file is missing or holds no mesh.
-static func mesh(path: String) -> Mesh:
-	if _meshes.has(path):
-		return _meshes[path]
+## The model as one mesh: every mesh of the file where it stands in it, the surfaces of one material drawn
+## together, textured surfaces with their own materials. Null when the file is missing or holds no mesh.
+## A node called "lid" is left out unless `whole`: a map object swings it by itself (part()).
+static func mesh(path: String, whole: bool = false) -> Mesh:
+	var key := path + "*" if whole else path
+	if _meshes.has(key):
+		return _meshes[key]
 	var found: Mesh = null
 	var scene := ModFiles.scene(path)
 	if scene:
 		var root := scene.instantiate()
-		var mi := _first_mesh_instance(root)
-		if mi:
-			found = mi.mesh
-			_toon_surfaces(found)
+		found = _joined(root, "" if whole else "lid")
+		if found:
+			# A model with baked animation has its vertex ids where the texture's UVs were.
+			_toon_surfaces(found, EnemyAnim.of(path) == null)
 		root.free()
 	if found == null:
 		push_warning("[models] no mesh in %s" % path)
-	_meshes[path] = found
+	_meshes[key] = found
 	return found
+
+
+## The meshes under `root` as one, but for the node called `skip`. A file of one mesh that stands at the origin gives
+## that mesh, with its levels of detail.
+static func _joined(root: Node, skip: String) -> Mesh:
+	var found := root.find_children("*", "MeshInstance3D", true, false)
+	if root is MeshInstance3D:
+		found.push_front(root)
+	found = found.filter(func(mi: MeshInstance3D) -> bool: return mi.mesh is ArrayMesh and String(mi.name) != skip)
+	if found.is_empty():
+		return null
+	var first: MeshInstance3D = found[0]
+	if found.size() == 1 and _placed(first, root).is_equal_approx(Transform3D.IDENTITY):
+		return first.mesh
+	var tools: Dictionary = {}  # [material, format] -> [SurfaceTool, material, surface name]
+	for mi: MeshInstance3D in found:
+		var at := _placed(mi, root)
+		for i in mi.mesh.get_surface_count():
+			var material := mi.get_active_material(i)
+			var key := [material, (mi.mesh as ArrayMesh).surface_get_format(i)]
+			if not tools.has(key):
+				tools[key] = [SurfaceTool.new(), material, (mi.mesh as ArrayMesh).surface_get_name(i)]
+			(tools[key][0] as SurfaceTool).append_from(mi.mesh, i, at)
+	var out := ArrayMesh.new()
+	for entry: Array in tools.values():
+		(entry[0] as SurfaceTool).commit(out)
+		out.surface_set_material(out.get_surface_count() - 1, entry[1])
+		out.surface_set_name(out.get_surface_count() - 1, entry[2])
+	return out
+
+
+## Where a node of a model stands in it, seen from its root.
+static func _placed(node: Node3D, root: Node) -> Transform3D:
+	var out := Transform3D.IDENTITY
+	var at: Node = node
+	while at != null and at != root:
+		if at is Node3D:
+			out = (at as Node3D).transform * out
+		at = at.get_parent()
+	return out
 
 
 ## The mesh node called `part` of a model made of several (the lid of a chest): {"mesh", "origin"}, or {}.
@@ -89,9 +132,17 @@ static func with_materials(m: Mesh, body: Material, neon: Material) -> ArrayMesh
 	var copy := m.duplicate() as ArrayMesh
 	for i in copy.get_surface_count():
 		var mat := _replacement(copy, i, body, neon)
+		if mat == null and _is_textured(copy.surface_get_material(i)):
+			# The instance colour (hit flash, effects, looks) reaches a textured surface as vertex colour.
+			mat = copy.surface_get_material(i).duplicate()
+			(mat as BaseMaterial3D).vertex_color_use_as_albedo = true
 		if mat:
 			copy.surface_set_material(i, mat)
 	return copy
+
+
+static func _is_textured(material: Material) -> bool:
+	return material is BaseMaterial3D and (material as BaseMaterial3D).albedo_texture != null
 
 
 ## A copy of the mesh playing the model's vertex animation on a MultiMesh: "body" and "neon" surfaces take
@@ -108,6 +159,7 @@ static func animated(m: Mesh, anim: EnemyAnim, texture: Texture2D, body: ShaderM
 				continue
 			mat = own.duplicate() as ShaderMaterial
 			mat.shader = TOON_VAT
+			mat.set_shader_parameter("charged", own.resource_name.begins_with("charge"))
 		set_vat(mat, anim, texture)
 		copy.surface_set_material(i, mat)
 	copy.custom_aabb = anim.bounds
@@ -221,7 +273,8 @@ static func _lods(m: Mesh, surface: int, vertex_count: int) -> Dictionary:
 static func has_own_colors(m: Mesh) -> bool:
 	for i in m.get_surface_count():
 		var name := _surface_name(m, i)
-		if not (name.is_empty() or name.begins_with("body") or name.begins_with("neon")):
+		if not (name.is_empty() or name.begins_with("body") or name.begins_with("neon")) \
+				or (name.is_empty() and _is_textured(m.surface_get_material(i))):
 			return true
 	return false
 
@@ -235,7 +288,7 @@ static func _replacement(m: Mesh, surface: int, body: Material, neon: Material) 
 	var name := _surface_name(m, surface)
 	if name.begins_with("neon"):
 		return neon
-	if name.begins_with("body") or name.is_empty():
+	if name.begins_with("body") or (name.is_empty() and not _is_textured(m.surface_get_material(surface))):
 		return body
 	return null
 
@@ -509,19 +562,13 @@ static func polearm(hero: Node) -> Node3D:
 	for mi in _drawn_under(hero):
 		if mi.skin == null:
 			continue
-		var sk := mi.get_node_or_null(mi.skeleton) as Skeleton3D
-		var bind := -1
-		for i in mi.skin.get_bind_count():
-			var bone := String(mi.skin.get_bind_name(i))
-			if bone == "" and sk and mi.skin.get_bind_bone(i) >= 0:
-				bone = sk.get_bone_name(mi.skin.get_bind_bone(i))
-			if bone == "polearm":
-				bind = i
+		var bind := _bind_of(mi, "polearm")
 		if bind < 0:
 			continue
-		if not mi.mesh.has_meta("polearm"):
-			mi.mesh.set_meta("polearm", _part_on(mi, bind))
-		var part: ArrayMesh = mi.mesh.get_meta("polearm")
+		var whole: Mesh = mi.get_meta("whole", mi.mesh)
+		if not whole.has_meta("polearm"):
+			whole.set_meta("polearm", _part_on(mi, whole, bind))
+		var part: ArrayMesh = whole.get_meta("polearm")
 		if part.get_surface_count() == 0:
 			continue
 		var own := MeshInstance3D.new()
@@ -533,13 +580,88 @@ static func polearm(hero: Node) -> Node3D:
 	return null
 
 
+## The bind of a skinned mesh's skin for a bone, -1 without one.
+static func _bind_of(mi: MeshInstance3D, bone_name: String) -> int:
+	var sk := mi.get_node_or_null(mi.skeleton) as Skeleton3D
+	for i in mi.skin.get_bind_count():
+		var bone := String(mi.skin.get_bind_name(i))
+		if bone == "" and sk and mi.skin.get_bind_bone(i) >= 0:
+			bone = sk.get_bone_name(mi.skin.get_bind_bone(i))
+		if bone == bone_name:
+			return i
+	return -1
+
+
+## Hides or shows again what of the hero's skinned model hangs on the "polearm" bone, for a weapon drawn in its place.
+## hero is what player() returned, or a parent of it.
+static func hide_polearm(hero: Node, hidden: bool) -> void:
+	for mi in _drawn_under(hero):
+		if mi.skin == null or hidden == mi.has_meta("whole"):
+			continue
+		var bind := _bind_of(mi, "polearm")
+		if bind < 0:
+			continue
+		var next: Mesh
+		if hidden:
+			var whole := mi.mesh
+			if not whole.has_meta("unarmed"):
+				whole.set_meta("unarmed", _without(whole as ArrayMesh, bind))
+			next = whole.get_meta("unarmed")
+			mi.set_meta("whole", whole)
+		else:
+			next = mi.get_meta("whole")
+			mi.remove_meta("whole")
+		var overrides: Array[Material] = []
+		for i in mi.mesh.get_surface_count():
+			overrides.append(mi.get_surface_override_material(i))
+		mi.mesh = next
+		for i in overrides.size():
+			mi.set_surface_override_material(i, overrides[i])
+
+
+## A copy of a skinned mesh whose triangles on one bind are shrunk to nothing, so that every surface keeps its place.
+static func _without(m: ArrayMesh, bind: int) -> ArrayMesh:
+	var out := ArrayMesh.new()
+	for s in m.get_surface_count():
+		var arrays := m.surface_get_arrays(s)
+		var count: int = arrays[Mesh.ARRAY_VERTEX].size()
+		var bones: PackedInt32Array = arrays[Mesh.ARRAY_BONES]
+		var weights: PackedFloat32Array = arrays[Mesh.ARRAY_WEIGHTS]
+		var per := bones.size() / count
+		var on := PackedByteArray()
+		on.resize(count)
+		for v in count:
+			for j in range(v * per, (v + 1) * per):
+				if bones[j] == bind and weights[j] > 0.5:
+					on[v] = 1
+					break
+		var index: PackedInt32Array = arrays[Mesh.ARRAY_INDEX]
+		for t in range(0, index.size(), 3):
+			if on[index[t]] and on[index[t + 1]] and on[index[t + 2]]:
+				index[t + 1] = index[t]
+				index[t + 2] = index[t]
+		arrays[Mesh.ARRAY_INDEX] = index
+		var format := m.surface_get_format(s)
+		var flags := 0
+		for i in 4:
+			flags |= format & (Mesh.ARRAY_FORMAT_CUSTOM_MASK << (Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT + i * Mesh.ARRAY_FORMAT_CUSTOM_BITS))
+		flags |= format & Mesh.ARRAY_FLAG_USE_8_BONE_WEIGHTS
+		out.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays, [], {}, flags)
+		out.surface_set_material(s, m.surface_get_material(s))
+		out.surface_set_name(s, m.surface_get_name(s))
+	for key: StringName in m.get_meta_list():
+		if key in [&"hero", &"toon"]:
+			out.set_meta(key, m.get_meta(key))
+	return out
+
+
 ## The triangles of a skinned mesh that go with one bind of its skin, unskinned, with the materials shown now. The
 ## ghost hand that rides the polearm is left out.
-static func _part_on(mi: MeshInstance3D, bind: int) -> ArrayMesh:
+static func _part_on(mi: MeshInstance3D, mesh_of: Mesh, bind: int) -> ArrayMesh:
 	var out := ArrayMesh.new()
-	for s in mi.mesh.get_surface_count():
+	for s in mesh_of.get_surface_count():
 		var mat := mi.get_active_material(s)
-		var arrays := mi.mesh.surface_get_arrays(s)
+		var arrays := mesh_of.surface_get_arrays(s)
 		if arrays.is_empty() or arrays[Mesh.ARRAY_BONES] == null or (mat and mat.resource_name == "ghost_hand"):
 			continue
 		var count: int = arrays[Mesh.ARRAY_VERTEX].size()
@@ -578,7 +700,7 @@ static func _part_on(mi: MeshInstance3D, bind: int) -> ArrayMesh:
 		part[Mesh.ARRAY_INDEX] = index
 		var custom := 0
 		for i in 4:
-			custom |= mi.mesh.surface_get_format(s) & (Mesh.ARRAY_FORMAT_CUSTOM_MASK << (Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT + i * Mesh.ARRAY_FORMAT_CUSTOM_BITS))
+			custom |= (mesh_of as ArrayMesh).surface_get_format(s) & (Mesh.ARRAY_FORMAT_CUSTOM_MASK << (Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT + i * Mesh.ARRAY_FORMAT_CUSTOM_BITS))
 		out.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, part, [], {}, custom)
 		out.surface_set_material(out.get_surface_count() - 1, mat)
 	return out
@@ -646,13 +768,3 @@ static func _middle(m: Mesh, surface: int) -> Vector3:
 	for v in verts.size():
 		box = AABB(verts[v], Vector3.ZERO) if v == 0 else box.expand(verts[v])
 	return box.get_center()
-
-
-static func _first_mesh_instance(node: Node) -> MeshInstance3D:
-	if node is MeshInstance3D:
-		return node
-	for child in node.get_children():
-		var found := _first_mesh_instance(child)
-		if found:
-			return found
-	return null

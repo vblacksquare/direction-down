@@ -1,11 +1,17 @@
 class_name BossBar
 extends VBoxContainer
-## The boss's health at the top centre of the HUD, with its name, phase (BossView.state) and the
-## harmful effects on it.
+## One bar of BossBars: a boss's health with its name, its phase and the harmful effects on it.
+## FULL is a lone boss's; TIGHT stands beside others, its phase on the line of the name; COMPACT is a name and a
+## thin bar.
+
+enum Size { FULL, TIGHT, COMPACT }
 
 const WIDTH := 640.0
 const SIGN := 24.0
+## Name's font and bar's height, per size.
+const LOOKS := {Size.FULL: [28, 14], Size.TIGHT: [20, 10], Size.COMPACT: [16, 6]}
 
+var size_of: Size
 var _name: Label
 var _phase: Label
 var _bar: HudWidgets.ThinBar
@@ -13,46 +19,64 @@ var _signs: Control
 var _effects: Array = []
 
 
-func _init() -> void:
+func _init(p_size: Size = Size.FULL) -> void:
+	size_of = p_size
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
-	custom_minimum_size = Vector2(WIDTH, 0)
-	add_theme_constant_override("separation", 2)
-	_name = HudStyle.caption(28)
+	add_theme_constant_override("separation", 2 if size_of == Size.FULL else 0)
+	var look: Array = LOOKS[size_of]
+	_name = HudStyle.caption(look[0])
 	_name.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	# A long name is cut, not let to push the bar off the screen.
+	_name.clip_text = true
+	_name.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	add_child(_name)
-	_bar = HudWidgets.ThinBar.new(UiStyle.blood, 14)
-	_bar.custom_minimum_size = Vector2(WIDTH, 14)
+	_bar = HudWidgets.ThinBar.new(UiStyle.blood, look[1])
 	add_child(_bar)
 	_phase = HudStyle.caption(18, UiStyle.dim)
 	_phase.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	add_child(_phase)
 	_signs = Control.new()
 	_signs.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_signs.custom_minimum_size = Vector2(WIDTH, SIGN + 4.0)
 	_signs.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	_signs.draw.connect(func() -> void: EnemyBars.paint_effects(_signs, _signs.size * 0.5, _effects, SIGN, 1.0))
 	_signs.visible = false
 	add_child(_signs)
-	visible = false
+	set_width(WIDTH)
 
 
-func update(state: Dictionary, view: EnemyView = null) -> void:
-	visible = state.stage == "fight"
-	if not visible:
+func set_width(width: float) -> void:
+	if custom_minimum_size.x == width:
 		return
-	var def: EnemyDef = Content.enemies.get(state.def_id)
+	custom_minimum_size = Vector2(width, 0)
+	_bar.custom_minimum_size = Vector2(width, LOOKS[size_of][1])
+	_signs.custom_minimum_size = Vector2(width, SIGN + 4.0)
+
+
+## `bar`: one of BossView.bars().
+func show_bar(bar: Dictionary, view: EnemyView = null) -> void:
+	visible = true
+	var def: EnemyDef = Content.enemies.get(bar.def_id)
 	if def == null:
 		return
-	_name.text = tr(def.name_key).to_upper()
-	_bar.set_ratio(float(state.hp) / maxf(state.max_hp, 1.0))
-	# A boss of one phase has none to count.
-	var text: PackedStringArray = [tr("HUD_BOSS_PHASE") % [state.phase, state.phases]] if state.phases > 1 else []
-	var phases: Array = def.boss.get("phases", [])
-	if state.phase > 0 and state.phase <= phases.size() and (phases[state.phase - 1] as Dictionary).has("name_key"):
-		text.append(tr(phases[state.phase - 1].name_key))
+	var title := tr(str(bar.name_key) if str(bar.name_key) != "" else def.name_key)
+	if int(bar.count) > 1:
+		title = "%s ×%d" % [title, bar.count]
+	_bar.set_ratio(float(bar.hp) / maxf(bar.max_hp, 1.0))
+	# A boss of one phase has none to count; nor do those that share a bar.
+	var text: PackedStringArray = []
+	if int(bar.count) == 1 and size_of != Size.COMPACT:
+		var phases: Array = def.boss.get("phases", [])
+		if bar.phases > 1:
+			text.append(tr("HUD_BOSS_PHASE") % [bar.phase, bar.phases])
+		if bar.phase > 0 and bar.phase <= phases.size() and (phases[bar.phase - 1] as Dictionary).has("name_key"):
+			text.append(tr(phases[bar.phase - 1].name_key))
+	if size_of == Size.TIGHT and not text.is_empty():
+		title += " · " + " · ".join(text)
+		text.clear()
+	_name.text = title.to_upper()
 	_phase.text = " · ".join(text).to_upper()
 	_phase.visible = not text.is_empty()
-	var effects := EnemyBars.effects_of(view, state.slot) if view else []
+	var effects := EnemyBars.effects_of(view, bar.slot) if view and size_of != Size.COMPACT else []
 	if effects != _effects:
 		_effects = effects
 		_signs.visible = not effects.is_empty()

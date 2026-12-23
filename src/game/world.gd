@@ -77,6 +77,8 @@ var alarm_view: AlarmView
 var camp_view: CampView
 var evacuation_view: EvacuationView
 var enemy_view: EnemyView
+## The looks bodies wear (set_look), on both sides.
+var looks: Looks
 ## Client: how blows are felt (flinch, hit stop, thrown bodies).
 var feel: CombatFeel
 var projectile_view: ProjectileView
@@ -88,7 +90,18 @@ var hud: Hud
 ## Chests, barrels and other map objects, and dropped items.
 var objects: MapObjects
 var pickups: Pickups
+## Characters of the players and what mods change of them.
+var builds: Builds
+## Walls, doors, roofs and bridges put into the level during the run.
+var solids: Solids
+## Moving platforms and vehicles, on server and clients.
+var platforms: Platforms
+var entities: Entities
 var pings: Pings
+## Cutscenes and dialogues of mods (play_scene).
+var scenes: Scenes
+## The mods' holds of the pause (set_pause).
+var pause_holds: PauseHolds
 ## The chat of this server or connection; null in a world of a test.
 var chat: Chat
 var run_time := 0.0
@@ -209,6 +222,10 @@ var _ready_after_build := false
 var loading_screen: LoadingScreen
 ## Client: makes ready, while a level loads, what the views need (MatchPrep); null for bots.
 var _prep_views: MatchPrep
+## Teams of players and who is hostile to whom, both sides.
+var teams: Teams
+## Where players appear, and the respawns of the fallen.
+var respawns: Respawns
 ## The mods' currencies and what the group is to do, both sides.
 var currencies: Currencies
 var objectives: Objectives
@@ -240,12 +257,30 @@ func _ready() -> void:
 	level = Level.new()
 	level.name = "Level"
 	add_child(level)
+	solids = Solids.new(self)
+	add_child(solids)
+	platforms = Platforms.new(self)
+	add_child(platforms)
+	entities = Entities.new(self)
+	add_child(entities)
+	teams = Teams.new()
+	teams.world = self
+	add_child(teams)
+	respawns = Respawns.new()
+	respawns.world = self
+	add_child(respawns)
 	currencies = Currencies.new(self)
 	add_child(currencies)
 	objectives = Objectives.new(self)
 	add_child(objectives)
 	pings = Pings.new()
 	add_child(pings)
+	builds = Builds.new(self)
+	add_child(builds)
+	scenes = Scenes.new()
+	add_child(scenes)
+	pause_holds = PauseHolds.new()
+	add_child(pause_holds)
 
 
 ## Enemies' backs as a floor for players (BackField): the server's enemies, or on a client the ones it draws.
@@ -259,6 +294,7 @@ func enemy_backs() -> BackField:
 func setup_server(p_seed: int, save: Dictionary = {}) -> void:
 	is_server = true
 	ModMessages.world = self
+	looks = Looks.attach(self)
 	invulnerable = Net.has_arg("invulnerable")
 	if Net.has_arg("test-barrier"):
 		Hooks.on("enemy.spawned", func(ctx: Dictionary) -> void:
@@ -309,6 +345,7 @@ func setup_client(info: Dictionary, p_bot: bool) -> void:
 	is_bot = p_bot
 	Achievements.start_run()
 	ModMessages.world = self
+	looks = Looks.attach(self)
 	autoplay = Net.has_arg("autoplay")
 	run_seed = int(info.get("seed", 0))
 	lobby_available = bool(info.get("lobby", false))
@@ -332,6 +369,7 @@ func setup_client(info: Dictionary, p_bot: bool) -> void:
 	Perf.step("client: enemy view")
 	enemy_view = EnemyView.new()
 	enemy_view.name = "Enemies"
+	enemy_view.looks = looks
 	add_child(enemy_view)
 	enemy_view.setup(not is_bot, level)
 	if not is_bot:
@@ -441,6 +479,8 @@ func _physics_process(delta: float) -> void:
 		load_control.record(Time.get_ticks_usec() - started)
 	else:
 		net_sim.pump()
+		if not paused:
+			objects.tick(delta)
 		if is_bot:
 			_bot_pause(delta)
 			_bot_drop(delta)
@@ -451,6 +491,7 @@ func _physics_process(delta: float) -> void:
 		if local_player:
 			local_player.client_tick(delta)
 			spectator.update()
+		platforms.client_tick()
 
 
 # === Server ================================================================
@@ -476,6 +517,7 @@ func _server_tick(delta: float) -> void:
 		# The clients go on predicting, so their input has to go on being run.
 		for p: Player in players.values():
 			p.end_screen_tick(delta)
+		platforms.server_tick(delta)
 		if restart_vote.step(delta, ready_peers.keys()):
 			# Somebody wants the lobby, or nobody is left: then the next players find it.
 			if lobby and lobby.enabled and (restart_vote.wants_lobby() or ready_peers.is_empty()):
@@ -488,6 +530,7 @@ func _server_tick(delta: float) -> void:
 			_run_begun = true
 			Hooks.emit("run.started", {"world": self, "seed": run_seed, "resumed": keeper.resuming})
 		run_time += delta
+		objects.tick(delta)
 		# What differs from the usual pace of growth counts from now on, not for the time already played.
 		var growth := Dials.of("difficulty_growth") * Dials.of("difficulty_per_minute") / DIFFICULTY_PER_MINUTE
 		growth_ahead += delta * (growth - 1.0)
@@ -503,7 +546,9 @@ func _server_tick(delta: float) -> void:
 		var t := Perf.begin()
 		for p: Player in players.values():
 			p.server_tick(delta)
+		platforms.server_tick(delta)
 		revival.step(delta)
+		respawns.step(delta)
 		_run_delayed(delta)
 		Perf.end("players", t)
 		if tick % NetConst.ENEMY_TICK_EVERY == 0:
@@ -528,6 +573,7 @@ func _server_tick(delta: float) -> void:
 			director.step(dt)
 			camps.step(dt)
 			Perf.end("director", t)
+		entities.step(delta)
 		stats.tick(delta)
 		_record_wait -= delta
 		if _record_wait <= 0.0:
@@ -561,7 +607,7 @@ func reset_rule(id: String, source: String = "mod") -> bool:
 ## Server: makes one body so many times as big, or its time run so many times as fast, for the rest of its life (a
 ## player: of the run). `body` is {"size", "time"}; what is left out stays. False if there is no such body.
 func set_body(r: Dictionary, body: Dictionary) -> bool:
-	if not ref_alive(r):
+	if r.get("kind") == "entity" or not ref_alive(r):
 		return false
 	var p: Player = players.get(r.id) if r.kind == "player" else null
 	var was := Vector2(p.own_size, p.own_time) if p else Vector2(enemies.own_size[r.id], enemies.own_time[r.id])
@@ -574,6 +620,17 @@ func set_body(r: Dictionary, body: Dictionary) -> bool:
 	else:
 		enemies.set_body(r.id, size, time)
 	return true
+
+
+## Server: puts a look (api.look) on one body, an enemy or a player, or with `on` false takes it off; every client
+## draws it, those who join later too. A body can wear several. False when there is no such body or look.
+func set_look(ref: Dictionary, look_id: String, on: bool = true) -> bool:
+	return looks != null and looks.set_look(ref, look_id, on)
+
+
+## The ids of the looks a body wears, as this side knows them.
+func looks_of(ref: Dictionary) -> PackedStringArray:
+	return looks.of(ref) if looks else PackedStringArray()
 
 
 ## How many times as big as an ordinary one a player is, 1 for one who is gone.
@@ -614,14 +671,19 @@ func _tick_paused(delta: float) -> void:
 	if resume_in > 0.0:
 		return
 	resume_in = 0.0
-	paused = false
+	pause_holds.player_paused = false
+	# A mod still holds the match (PauseHolds).
+	paused = pause_holds.holding()
 	_send_pause(ready_peers.keys())
+	if paused:
+		return
 	print("[server] resumed")
 	_end_run_if_nobody_alive()
 
 
 func _pause(by: String, disconnect: bool) -> void:
 	paused = true
+	pause_holds.player_paused = true
 	pause_by = by
 	pause_disconnect = disconnect
 	resume_in = 0.0
@@ -633,6 +695,7 @@ func _send_pause(peers: Array) -> void:
 	for rp: int in peers:
 		if _reachable(rp):
 			_s_pause.rpc_id(rp, paused, pause_by, pause_disconnect, resume_in)
+	pause_holds.send(peers)
 
 
 ## False for a peer ENet has already dropped but Godot has not reported yet.
@@ -643,7 +706,8 @@ func _reachable(peer: int) -> bool:
 
 ## A player who left or came back dead can leave a run with no one to carry it on.
 func _end_run_if_nobody_alive() -> void:
-	if not run_over and not players.is_empty() and alive_player_count() == 0 and GameModeDef.now().lose_when_all_dead:
+	if not run_over and not players.is_empty() and alive_player_count() == 0 and GameModeDef.now().lose_when_all_dead \
+			and not respawns.waiting():
 		_end_run(false)
 
 
@@ -718,6 +782,8 @@ func _on_peer_left(peer_id: int, pname: String) -> void:
 	ready_peers.erase(peer_id)
 	stages.forget(peer_id)
 	replicator.forget(peer_id)
+	scenes.peer_left(peer_id)
+	enemies.sides.forget_peer(peer_id)
 	var p: Player = players.get(peer_id)
 	if p:
 		Hooks.emit("player.left", {"world": self, "player": {"kind": "player", "id": peer_id}, "name": pname,
@@ -743,6 +809,8 @@ func _on_peer_left(peer_id: int, pname: String) -> void:
 		elif not p.waiting:
 			# Someone who only watched is missed by nobody: the others go on.
 			_pause(pname, true)
+	if players.is_empty():
+		pause_holds.release_all()
 	print("[server] %s left (%d players)" % [pname, players.size()])
 
 
@@ -799,6 +867,7 @@ func pick_enemy_spawn_point() -> Variant:
 		var dist := rng.randf_range(near, far)
 		p = level.clamp_inside(center + Vector3(cos(angle), 0.0, sin(angle)) * dist)
 		p.y = level.height_at(p.x, p.z) + 2.0
+		p = level.under_roof(p, 2.0)
 		# Ground enemies must not appear in the water: another spot.
 		if level.is_water(p.x, p.z, 0.6):
 			continue
@@ -854,6 +923,28 @@ func _give_test_barrier(body: Dictionary) -> void:
 	Barriers.add(self, body, float(spec.get_slice(":", 0)), spec.get_slice(":", 1) if ":" in spec else "any", 60.0)
 
 
+# --- Sides (EnemySides) ------------------------------------------------------
+
+## Server: a new enemy that fights for the players, of `owner` (a player or enemy reference, {} for none), which it
+## follows and whose kills its are. Its slot, or -1: no room left (rule "ally_max"), no such enemy, or a boss.
+## options: "items" {id: count}, "health_mult" (default: as the difficulty has it), "elite" (EliteDef id).
+func spawn_ally(def_id: String, position: Vector3, owner: Dictionary = {}, options: Dictionary = {}) -> int:
+	return enemies.sides.spawn_ally(def_id, position, owner, options)
+
+
+## Server: how enemies see a body (a player, or an enemy as a decoy). data: {"hidden": bool: nobody goes for it,
+## "weight": float: how much more it draws than others (2: from twice as far)}; {} takes back what `source` said.
+## Sources add up: hidden if any says so, weights multiply. Cleared with the level and a new run.
+func set_targeting(target: Dictionary, data: Dictionary, source: String) -> bool:
+	return enemies.sides.set_targeting(target, data, source)
+
+
+## Which enemies took a side ([slot, generation, side, owner]): on every change, and to a player who joins.
+@rpc("authority", "reliable")
+func _s_sides(records: Array) -> void:
+	enemy_view.set_sides(records)
+
+
 # --- References to bodies (see Combat) ---------------------------------------
 
 ## A body reference as one int, to remember who caused an effect.
@@ -863,13 +954,18 @@ func encode_ref(r: Dictionary) -> int:
 			return r.id
 		"enemy":
 			return -(int(r.id) + enemies.gen[r.id] * 65536 + 1)
+		"entity":
+			return Entities.code_of(r.id)
 	return 0
 
 
 func decode_ref(code: int) -> Dictionary:
 	if code > 0:
 		return {"kind": "player", "id": code}
-	if code < 0:
+	if code <= -Entities.REF_BASE:
+		if entities.list.has(Entities.id_of(code)):
+			return Entities.ref(Entities.id_of(code))
+	elif code < 0:
 		var v := -code - 1
 		var slot := v % 65536
 		# The slot may hold another enemy by now.
@@ -879,25 +975,27 @@ func decode_ref(code: int) -> Dictionary:
 
 
 func ref_invulnerable(r: Dictionary) -> bool:
+	if r.kind == "entity":
+		return float(entities.info(r.id).get("max_health", 0.0)) <= 0.0
 	if r.kind != "player":
 		return false
 	var p: Player = players.get(r.id)
 	return p != null and (p.god or float(p.motor["invuln_time"]) > 0.0
-		or (evacuation != null and evacuation.saved.has(r.id)))
+		or (evacuation != null and evacuation.saved.has(r.id)) or (scenes != null and scenes.shields(r.id)))
 
 
 ## Armor added (or removed) by status effects.
 func ref_effect_armor(r: Dictionary) -> float:
 	if r.kind == "player":
 		return (players[r.id] as Player).armor_from_effects()
-	return enemies.fx_armor[r.id]
+	return 0.0 if r.kind == "entity" else enemies.fx_armor[r.id]
 
 
 ## Physical resistance added (or removed) by status effects, percentage points.
 func ref_effect_resist(r: Dictionary) -> float:
 	if r.kind == "player":
 		return (players[r.id] as Player).resist_from_effects()
-	return enemies.fx_resist[r.id]
+	return 0.0 if r.kind == "entity" else enemies.fx_resist[r.id]
 
 
 func take_dot_number() -> bool:
@@ -911,11 +1009,13 @@ func ref_alive(r: Dictionary) -> bool:
 	if r.kind == "player":
 		var p: Player = players.get(r.id)
 		return p != null and p.alive
+	if r.kind == "entity":
+		return entities.alive(r.id)
 	return r.id < enemies.size and enemies.alive[r.id] == 1
 
 
 func ref_stats(r: Dictionary) -> Dictionary:
-	if r.is_empty() or r.kind == "none":
+	if r.is_empty() or r.kind == "none" or r.kind == "entity":
 		return {}
 	if r.kind == "player":
 		var p: Player = players.get(r.id)
@@ -927,6 +1027,8 @@ func ref_pos(r: Dictionary) -> Vector3:
 	if r.kind == "player":
 		var p: Player = players.get(r.id)
 		return p.middle() if p else Vector3.ZERO
+	if r.kind == "entity":
+		return entities.center_of(r.id)
 	return enemies.center_of(r.id)
 
 
@@ -940,6 +1042,8 @@ func ref_aim(r: Dictionary) -> Dictionary:
 			return {"origin": p.eye(), "dir": PlayerMotor.aim_dir(p.yaw, p.pitch)}
 	elif r.kind == "enemy" and r.id < enemies.size:
 		return {"origin": enemies.center_of(r.id), "dir": enemy_attacks.aim_of(r.id)}
+	elif r.kind == "entity" and entities.list.has(r.id):
+		return {"origin": entities.center_of(r.id), "dir": Vector3.FORWARD.rotated(Vector3.UP, entities.list[r.id].yaw)}
 	return {"origin": Vector3.ZERO, "dir": Vector3.FORWARD}
 
 
@@ -969,7 +1073,7 @@ func aim_ray(origin: Vector3, dir: Vector3, max_range: float, shooter: Dictionar
 	var dist := max_range if hit.is_empty() else origin.distance_to(hit.position)
 	var peer: int = shooter.id if shooter.get("kind") == "player" else lag_comp.shooter
 	# An enemy shoots past the others, and out of its own body.
-	var e := [] if shooter.get("kind") == "enemy" else enemies.raycast(origin, dir, dist, lag_comp.seen_by(peer), wide)
+	var e := [] if shooter.get("kind") in ["enemy", "entity"] else enemies.raycast(origin, dir, dist, lag_comp.seen_by(peer), wide)
 	if not e.is_empty():
 		dist = float(e[1])
 	return {"position": origin + dir * dist, "distance": dist, "enemy": int(e[0]) if not e.is_empty() else -1,
@@ -978,7 +1082,7 @@ func aim_ray(origin: Vector3, dir: Vector3, max_range: float, shooter: Dictionar
 
 ## Item copies held by a body: what item effects use to scale themselves.
 func ref_stacks(r: Dictionary, item_id: String) -> int:
-	if r.is_empty() or r.kind == "none":
+	if r.is_empty() or r.kind == "none" or r.kind == "entity":
 		return 0
 	if r.kind == "player":
 		var p: Player = players.get(r.id)
@@ -995,6 +1099,8 @@ func ref_apply_damage(r: Dictionary, amount: float) -> bool:
 		if invulnerable:
 			p.hp = maxf(p.hp, 1.0)
 		return p.hp <= 0.0
+	if r.kind == "entity":
+		return entities.apply_damage(r.id, amount)
 	enemies.hp[r.id] -= amount
 	return enemies.hp[r.id] <= 0.0
 
@@ -1002,34 +1108,64 @@ func ref_apply_damage(r: Dictionary, amount: float) -> bool:
 func ref_max_health(r: Dictionary) -> float:
 	if r.kind == "player":
 		return float((players[r.id] as Player).stats["max_health"])
+	if r.kind == "entity":
+		return float(entities.info(r.id).get("max_health", 0.0))
 	return enemies.max_hp[r.id]
 
 
-func ref_heal(r: Dictionary, amount: float) -> void:
+## source and reason ("heal", "regen", "lifesteal", a mod's own) are what "heal.before" is told; it may change the amount.
+func ref_heal(r: Dictionary, amount: float, source: Dictionary = {}, reason := "heal") -> void:
+	# Heals are for one's own.
+	if teams.withholds(source, r):
+		return
+	if Hooks.has_handlers("heal.before"):
+		amount = builds.gain("heal.before", r, source, reason, amount)
 	if r.kind == "player":
 		var p: Player = players[r.id]
 		p.hp = minf(p.hp + amount, p.stats["max_health"])
+	elif r.kind == "entity":
+		if entities.list.has(r.id):
+			entities.heal(r.id, amount)
 	else:
 		enemies.hp[r.id] = minf(enemies.hp[r.id] + amount, enemies.max_hp[r.id])
 
 
-func restore_mana(r: Dictionary, amount: float) -> void:
-	var p: Player = players.get(r.id)
+## source and reason ("restore", "regen", a mod's own) are what "mana.before" is told.
+func restore_mana(r: Dictionary, amount: float, source: Dictionary = {}, reason := "restore") -> void:
+	var p: Player = players.get(r.id) if r.get("kind") == "player" else null
 	if p:
+		if Hooks.has_handlers("mana.before"):
+			amount = builds.gain("mana.before", r, source, reason, amount)
 		p.mana = minf(p.mana + amount, p.stats["max_mana"])
 
 
 func on_killed(attacker: Dictionary, target: Dictionary, ctx: Dictionary) -> void:
-	if target.kind == "enemy":
+	if target.kind == "entity":
+		entities.died(target.id, attacker)
+	elif target.kind == "enemy":
+		var sides := enemies.sides
+		if sides.is_ally(target.id):
+			sides.ally_died(attacker, target.id)
+			return
 		var def: EnemyDef = enemies.defs[enemies.etype[target.id]]
 		var at := enemies.center_of(target.id)
-		counters.kills += 1
+		# Enemies fighting among themselves pay nobody; an ally's kill counts for its owner.
+		var plain: bool = sides.sided == 0 and attacker.kind != "entity"
+		var pays := plain or not sides.infight(attacker, target.id)
+		var killer := attacker if plain else sides.credit(attacker)
+		var tags: Dictionary = ctx.get("tags", {})
+		if killer != attacker or attacker.kind == "entity":
+			tags = tags.merged({"entity" if attacker.kind == "entity" else "ally": attacker.id})
 		var was_boss := boss_fight.is_boss(target.id)
 		var elite := enemies.elite_of(target.id)
-		_share_gold(def.gold * pow(difficulty, Dials.of("kill_gold_exponent")) * (elite.gold_mult if elite else 1.0))
-		Hooks.emit("enemy.killed", {"world": self, "attacker": attacker, "enemy": target.id,
-			"def_id": def.id, "tags": ctx.get("tags", {}), "position": at, "elite": elite.id if elite else ""})
+		if pays:
+			counters.kills += 1
+			_share_gold(def.gold * pow(difficulty, Dials.of("kill_gold_exponent")) * (elite.gold_mult if elite else 1.0),
+				Vector3.INF, teams.of_body(killer))
+		Hooks.emit("enemy.killed", {"world": self, "attacker": killer, "enemy": target.id,
+			"def_id": def.id, "tags": tags, "position": at, "elite": elite.id if elite else ""})
 		enemies.kill(target.id)
+		# No hit marker for what an ally did: the player struck no blow.
 		push_event(["kill", at, def.id, attacker.id if attacker.kind == "player" else 0, target.id,
 			enemies.gen[target.id]])
 		if was_boss:
@@ -1040,14 +1176,28 @@ func on_killed(attacker: Dictionary, target: Dictionary, ctx: Dictionary) -> voi
 		if Hooks.emit("player.dying", dying).cancel:
 			p.hp = clampf(dying.hp, 1.0, maxf(p.stats["max_health"], 1.0))
 			return
+		# The other player who brought them down, if one did; a minion's kill counts for its owner.
+		var by: Dictionary = enemies.sides.credit(attacker)
+		var killer: Player = players.get(by.id) if by.kind == "player" and by.id != target.id else null
+		var suffered := {}
+		if killer:
+			for e: int in p.effects:
+				suffered[Effects.defs()[e].id] = int(p.effects[e][1])
 		p.alive = false
 		p.hp = 0.0
 		p.effects.clear()
 		p.clear_barriers()
 		# Announced before the hook: a handler may revive the player at once.
-		push_event(["died", p.player_name])
+		push_event(["died", p.player_name, killer.player_name, teams.team_of(p.peer_id), teams.team_of(killer.peer_id)]
+			if killer else ["died", p.player_name])
 		print("[server] %s died" % p.player_name)
 		Hooks.emit("player.died", {"world": self, "player": target, "attacker": attacker})
+		if killer:
+			var how: Dictionary = ctx.get("tags", {})
+			if by != attacker:
+				how = how.merged({"entity" if attacker.kind == "entity" else "ally": attacker.id})
+			Hooks.emit("player.killed", {"world": self, "player": target, "attacker": by, "tags": how,
+				"effects": suffered})
 		_end_run_if_nobody_alive()
 		if not p.alive and not run_over:
 			spectators.started(p, "died")
@@ -1080,7 +1230,8 @@ func revive_player(target: Dictionary, by: Dictionary = {"kind": "none"}, health
 		# A step to the side that stops at walls.
 		p.move_and_collide(Basis(Vector3.UP, reviver.yaw) * Vector3.RIGHT * REVIVE_DISTANCE)
 	else:
-		p.teleport(level.player_spawn_point(rng))
+		respawns.place(p, "respawn", level.player_spawn_point(rng))
+	respawns.revived(p)
 	Hooks.emit("player.revived", {"world": self, "player": target, "by": by})
 	push_event(["revived", p.player_name])
 	print("[server] %s revived" % p.player_name)
@@ -1088,13 +1239,17 @@ func revive_player(target: Dictionary, by: Dictionary = {"kind": "none"}, health
 
 
 ## Currency is personal but every kill pays all living players equally. from: where it was paid, if that is to be
-## seen (a container, a camp): those paid are told their share.
-func _share_gold(amount: float, from: Vector3 = Vector3.INF) -> void:
+## seen (a container, a camp): those paid are told their share. team: the team that earned it, which alone is paid
+## (rule "team_gold"); "": everybody.
+func _share_gold(amount: float, from: Vector3 = Vector3.INF, team: String = "") -> void:
+	if team != "" and Dials.of("team_gold") < 0.5:
+		team = ""
 	if Hooks.has_handlers("gold.share"):
-		var ctx := {"world": self, "amount": amount}
+		var ctx := {"world": self, "amount": amount, "team": team}
 		Hooks.emit("gold.share", ctx)
 		amount = maxf(float(ctx.amount), 0.0)
-	var alive_players: Array = players.values().filter(func(p: Player) -> bool: return p.alive)
+	var alive_players: Array = players.values().filter(func(p: Player) -> bool:
+		return p.alive and (team == "" or teams.team_of(p.peer_id) == team))
 	var share := amount * Dials.of("gold") / maxi(alive_players.size(), 1)
 	for p: Player in alive_players:
 		p.gold += share
@@ -1110,39 +1265,56 @@ func announce_gain(currency: String, from: Vector3, amount: float, peers: Array)
 
 
 ## Server: the player becomes `character_id` (an unknown id: the default character) with its starting
-## items and nothing else, besides the ones every character gets from the game (ItemDef.innate).
-func set_character(p: Player, character_id: String) -> void:
-	var def := Content.character(character_id)
-	p.character = def.id if def else ""
-	p.items.clear()
-	p.items.merge(Content.innate_items(p.character))
-	if def:
-		var kit := unlocks.start_items(p, def)
-		for item_id: String in kit:
-			if Content.items.has(item_id):
-				p.items[item_id] = int(p.items.get(item_id, 0)) + int(kit[item_id])
-	p.recompute_stats()
-	unlocks.send_skins()
+## items and nothing else, besides the ones every character gets from the game (ItemDef.innate). keep_items: what it
+## has collected stays, only what the old character came with is swapped for the new one's, and it keeps its share
+## of health. Every client is told.
+func set_character(p: Player, character_id: String, keep_items := false) -> void:
+	builds.set_character(p, character_id, keep_items)
 
 
-func give_item(p: Player, item_id: String, count: int = 1) -> void:
-	p.items[item_id] = int(p.items.get(item_id, 0)) + count
-	p.recompute_stats()
-	Hooks.emit("item.picked", {"world": self, "player": {"kind": "player", "id": p.peer_id}, "item": item_id, "count": count})
-	for rp in ready_peers:
-		_s_player_items.rpc_id(rp, p.peer_id, p.items)
-	push_event(["pickup", p.peer_id, item_id])
+## Server: what a mod's `source` adds to the stats of a player or an enemy on top of its items ({stat id: value}),
+## until the next run or until it is set anew; an empty dictionary takes it away. The body keeps its share of health.
+## False if there is no such body.
+func set_modifier(ref: Dictionary, source: String, stats: Dictionary) -> bool:
+	return builds.set_modifier(ref, source, stats)
+
+
+## Server: gives a player copies of an item and returns how many it took: none, or fewer, if the item's max_copies or
+## characters or the hook "item.before_take" say so.
+func give_item(p: Player, item_id: String, count: int = 1) -> int:
+	if not Content.items.has(item_id):
+		push_warning("[items] no item '%s' to give: a mod may have removed it" % item_id)
+		return 0
+	var n: int = builds.terms(p, item_id, count, "give").count
+	if n > 0:
+		builds.add(p, item_id, n)
+	return n
+
+
+## Server: why a player could not be given this item now, a translation key; "" if it could.
+func take_refusal(p: Player, item_id: String, count: int = 1) -> String:
+	return builds.terms(p, item_id, count, "check").why
 
 
 ## Server: hands copies of an item from one player to another; false, and nothing changed, if it cannot be. It is
 ## not a find: "item.picked" is not emitted, "item.passed" is.
 func pass_item(from: Player, to: Player, item_id: String, count: int = 1) -> bool:
-	if from == null or to == null or from == to or not Content.items.has(item_id) or not take_item(from, item_id, count):
+	if from == null or to == null or from == to or not Content.items.has(item_id) or count < 1 \
+			or int(from.items.get(item_id, 0)) < count:
 		return false
+	if Teams.apart(teams.team_of(from.peer_id), teams.team_of(to.peer_id)) and Dials.of("team_items") > 0.5:
+		return false
+	var allowed := builds.terms(to, item_id, count, "pass")
+	count = mini(count, allowed.count)
+	if count < 1 or not take_item(from, item_id, count):
+		builds.tell(to, allowed.why)
+		return false
+	var before := to.items.duplicate()
 	to.items[item_id] = int(to.items.get(item_id, 0)) + count
 	to.recompute_stats()
 	for rp in ready_peers:
 		_s_player_items.rpc_id(rp, to.peer_id, to.items)
+	builds.changed(to, before)
 	Hooks.emit("item.passed", {"world": self, "from": {"kind": "player", "id": from.peer_id},
 		"to": {"kind": "player", "id": to.peer_id}, "item": item_id, "count": count})
 	return true
@@ -1154,6 +1326,7 @@ func take_item(p: Player, item_id: String, count: int = 1) -> bool:
 	if count < 1 or have < count:
 		return false
 	var health := p.hp
+	var before := p.items.duplicate()
 	if have == count:
 		p.items.erase(item_id)
 	else:
@@ -1162,6 +1335,7 @@ func take_item(p: Player, item_id: String, count: int = 1) -> bool:
 	p.hp = minf(health, float(p.stats["max_health"]))
 	for rp in ready_peers:
 		_s_player_items.rpc_id(rp, p.peer_id, p.items)
+	builds.changed(p, before)
 	return true
 
 
@@ -1183,15 +1357,43 @@ func melee_bodies(p: Player, reach: float, half_angle: float) -> Array[Dictionar
 	for i: int in melee_targets(p, reach, half_angle):
 		out.append({"kind": "enemy", "id": i})
 	out.append_array(FriendlyFire.in_cone(self, p, reach * p.growth(), half_angle))
+	if entities.targetable > 0:
+		out.append_array(entities.in_cone(p.position + Vector3(0.0, 0.9 * p.size_scale(), 0.0),
+			PlayerMotor.aim_dir(p.yaw, 0.0), reach * p.growth(), half_angle, EnemySides.PLAYERS, not friendly_fire,
+			teams.team_of(p.peer_id)))
 	return out
 
 
-## Server: aim_ray for the shot of `shooter`, with "body": what it hits (an enemy, with friendly fire another
-## player, or {"kind": "none"}). An enemy's shot hits players only.
+## Server: aim_ray for the shot of `shooter`, with "body": what it hits (an enemy, an entity of another side, with
+## friendly fire another player, or {"kind": "none"}).
 func shot_ray(shooter: Dictionary, origin: Vector3, dir: Vector3, max_range: float, wide := 0.0) -> Dictionary:
 	dir = dir.normalized()
-	var hit := aim_ray(origin, dir, max_range, shooter if shooter.get("kind") == "enemy" else {}, wide)
+	var best := _body_ray(shooter, origin, dir, max_range, wide)
+	if entities.targetable == 0:
+		return best
+	var kind: String = shooter.get("kind", "")
+	# A solid one has stopped the ray already, at its own side.
+	var limit: float = best.distance + (0.1 if best.body.kind == "none" else 0.0)
+	var found := entities.on_ray(origin, dir, limit, enemies.sides.team_of(shooter),
+		not (kind == "player" and friendly_fire), int(shooter.id) if kind == "entity" else 0, teams.of_body(shooter))
+	if found.is_empty():
+		return best
+	return {"position": origin + dir * float(found.distance), "distance": found.distance, "enemy": -1, "hit": true,
+		"body": Entities.ref(found.id)}
+
+
+func _body_ray(shooter: Dictionary, origin: Vector3, dir: Vector3, max_range: float, wide: float) -> Dictionary:
+	var other: bool = shooter.get("kind") in ["enemy", "entity"]
+	var hit := aim_ray(origin, dir, max_range, shooter if other else {}, wide)
+	# An ally's shot passes the players of its own by; an enemy's also stops in an enemy of another side.
 	var player := FriendlyFire.on_ray(self, shooter, origin, dir, hit.distance)
+	if shooter.get("kind") == "entity" or (shooter.get("kind") == "enemy" and enemies.sides.sided > 0):
+		var foe := enemies.sides.on_ray(enemies.sides.team_of(shooter),
+			int(shooter.id) if shooter.kind == "enemy" else -1, origin, dir, float(player.get("distance", hit.distance)),
+			teams.of_body(shooter))
+		if not foe.is_empty():
+			return {"position": origin + dir * float(foe.distance), "distance": foe.distance, "enemy": foe.slot,
+				"hit": true, "body": {"kind": "enemy", "id": foe.slot}}
 	if not player.is_empty():
 		return {"position": origin + dir * float(player.distance), "distance": player.distance, "enemy": -1,
 			"hit": true, "body": player.body}
@@ -1215,6 +1417,104 @@ func chain_targets(from: Vector3, reach: float, jumps: int, skip: Array = []) ->
 		out.append(next)
 		from = enemies.center_of(next)
 	return out
+
+
+## Server: chain_targets for a chain that also runs through hostile players (teams): body references. `skip` holds
+## body references too; `shooter` is whose chain it is.
+func chain_bodies(shooter: Dictionary, from: Vector3, reach: float, jumps: int, skip: Array = []) -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	if not teams.active:
+		var slots: Array = []
+		for body: Dictionary in skip:
+			if body.kind == "enemy":
+				slots.append(body.id)
+		for i in chain_targets(from, reach, jumps, slots):
+			out.append({"kind": "enemy", "id": i})
+		return out
+	for k in jumps:
+		var near: Array = []
+		for i in enemies.nearest(from, reach, enemies.size, [], true):
+			near.append([enemies.center_of(i), {"kind": "enemy", "id": i}])
+		for p: Player in players.values():
+			if p.alive and p.middle().distance_to(from) <= reach:
+				near.append([p.middle(), {"kind": "player", "id": p.peer_id}])
+		near.sort_custom(func(a: Array, b: Array) -> bool:
+			return from.distance_squared_to(a[0]) < from.distance_squared_to(b[0]))
+		var next: Array = []
+		for found: Array in near:
+			var body: Dictionary = found[1]
+			if body not in skip and body not in out and teams.hostile(shooter, body) \
+					and _level_ray_end(from, from.direction_to(found[0]), from.distance_to(found[0])).distance_to(found[0]) < 0.1:
+				next = found
+				break
+		if next.is_empty():
+			break
+		out.append(next[1])
+		from = next[0]
+	return out
+
+
+## Whether the attacks of body `a` go for body `b` and reach it: players of different teams and their minions, enemies
+## and players, allies and enemies; players of no team only with friendly fire. On a client: between players, and a
+## player and the enemies it sees.
+func hostile(a: Dictionary, b: Dictionary) -> bool:
+	return teams.hostile(a, b)
+
+
+## The team (ModApi.team) of a player, "" for none.
+func team_of(peer: int) -> String:
+	return teams.team_of(peer)
+
+
+## The peers of a team who are in the match.
+func team_members(id: String) -> Array[int]:
+	return teams.members(id)
+
+
+## Server: puts a player into a team, "" into none. False without such a player or team.
+func set_team(peer: int, team_id: String) -> bool:
+	return teams.set_team(peer, team_id)
+
+
+## Server: brings a dead player back after `options.delay` seconds of match time (0: at once) with `options.health`
+## (share, 1), at `options.position` or a spawn point; the player sees the countdown. False if there is nobody to bring
+## back.
+func respawn(target: Dictionary, options: Dictionary = {}) -> bool:
+	return respawns.respawn(target, options)
+
+
+## Client: takes the input from the game under `id` until release_input, a new level, the end of the run or a mod
+## reload. what: {"move", "look", "actions", "cursor"} (InputCapture).
+func capture_input(id: String, what: Dictionary) -> void:
+	if not is_server:
+		InputCapture.take(id, what)
+
+
+func release_input(id: String) -> void:
+	InputCapture.release(id)
+
+
+## Server: `source` holds the match still, or lets it go; `reason_key` is shown to the players (PauseHolds).
+func set_pause(source: String, on: bool, reason_key: String = "") -> bool:
+	return pause_holds.set_hold(source, on, reason_key)
+
+
+## Plays a cutscene or a dialogue (Scenes) and returns its id, 0 if nobody sees it. who: everybody by default.
+func play_scene(steps: Array, who: Variant = null, options: Dictionary = {}) -> int:
+	return scenes.play(steps, who, options)
+
+
+## Ends a scene, or every one with 0.
+func stop_scene(id: int = 0) -> void:
+	scenes.stop(id)
+
+
+## The host's peer id, 0 on a server that has none.
+func host_peer() -> int:
+	if lobby:
+		return lobby.host_peer()
+	var there := get_node_or_null("../Lobby") as Lobby
+	return there.host_peer() if there else 0
 
 
 ## Server: runs `fn` after `seconds` of match time. Waits while paused; a new run drops it.
@@ -1245,7 +1545,10 @@ func player_interact(p: Player) -> void:
 		return
 	var pickup := pickups.nearest(p.position)
 	var object := objects.nearest(p.position)
-	if not pickup.is_empty() and (object.is_empty()
+	var own := Interact.pick(self, p, pickup, object)
+	if not own.is_empty():
+		Interact.use(self, p, own)
+	elif not pickup.is_empty() and (object.is_empty()
 			or p.position.distance_squared_to(pickup.pos) <= p.position.distance_squared_to(object.pos)):
 		pickups.take(p, pickup)
 	elif not object.is_empty():
@@ -1254,10 +1557,11 @@ func player_interact(p: Player) -> void:
 		evacuation.try_leave(p)
 
 
-## For mods: ends the run (a finale of their own, after cancelling "finale.start").
-func finish_run(won: bool) -> void:
+## For mods: ends the run (a finale of their own, after cancelling "finale.start"). `winners`: a team id, or peer ids,
+## when only some have won: the run counts as won for them and as lost for everybody else.
+func finish_run(won: bool, winners: Variant = null) -> void:
 	if is_server and not run_over:
-		_end_run(won)
+		_end_run(won, teams.winners(winners))
 
 
 ## For mods: goes on to another level at the next tick, in the same run: players keep their items, gold and health, the
@@ -1274,33 +1578,47 @@ func level_info() -> Dictionary:
 
 
 ## The run is won or lost: players get the summary and vote for the next one. Once per run.
-func _end_run(won: bool) -> void:
-	if run_over or Hooks.emit("run.ending", {"world": self, "won": won, "cancel": false}).cancel:
+func _end_run(won: bool, won_by: Dictionary = {}) -> void:
+	if run_over or Hooks.emit("run.ending", {"world": self, "won": won, "cancel": false,
+			"winners": won_by.get("peers"), "team": won_by.get("team", "")}).cancel:
 		return
 	run_over = true
 	keeper.remove()
 	if won:
 		journey.clear_planet()
+	scenes.clear()
+	pause_holds.forget()
 	# A boss may die while the match is paused: the end screen is no place for a pause.
 	if paused:
 		paused = false
 		resume_in = 0.0
 		_send_pause(ready_peers.keys())
-	run_summary = stats.summary(won)
+	run_summary = teams.sum_up(stats.summary(won), won_by)
 	restart_vote.begin(_restart_timeout)
 	print("[server] run over (won=%s) at %.0fs" % [won, run_time])
 	_send_run_records(true, won)
 	for rp in ready_peers:
 		if _reachable(rp):
-			_s_run_over.rpc_id(rp, run_summary)
+			_s_run_over.rpc_id(rp, _summary_for(rp))
 	_send_restart_votes()
-	Hooks.emit("run.ended", {"world": self, "won": won, "time": run_time})
+	Hooks.emit("run.ended", {"world": self, "won": won, "time": run_time, "winners": won_by.get("peers"),
+		"team": won_by.get("team", "")})
+
+
+## The end of the run as `peer` is told it: with winners, "won" says whether it is one of them.
+func _summary_for(peer: int) -> Dictionary:
+	if not run_summary.has("winners"):
+		return run_summary
+	var out := run_summary.duplicate()
+	out.won = peer in run_summary.winners
+	return out
 
 
 ## Each player's own part of the run, for its profile.
 func _send_run_records(over: bool, won: bool) -> void:
 	for rp: int in ready_peers:
-		var record := stats.record_for(rp, over, won)
+		var winners: Variant = run_summary.get("winners")
+		var record := stats.record_for(rp, over, won if winners == null else rp in winners)
 		if not record.is_empty() and _reachable(rp):
 			_s_run_record.rpc_id(rp, record)
 
@@ -1322,9 +1640,11 @@ func restart_requested(peer: int, to_lobby: bool = false) -> void:
 
 ## Server settings from the lobby or the server's configuration.
 func apply_settings(settings: MatchSettings) -> void:
-	friendly_fire = settings.friendly_fire
 	var had_camps := GameModeDef.now().director
 	GameModeDef.select(settings.mode)
+	# A mode that says whether players hurt each other has the last word over the lobby's switch.
+	var mode_fire: Variant = GameModeDef.now().friendly_fire
+	friendly_fire = settings.friendly_fire if mode_fire == null else bool(mode_fire)
 	RunOptions.select(settings.run_options())
 	if is_server and had_camps != GameModeDef.now().director:
 		objects.spawn()
@@ -1341,6 +1661,8 @@ func remove_players() -> void:
 	ready_peers.clear()
 	events.clear()
 	_dead_time.clear()
+	pause_holds.forget()
+	respawns.clear()
 	paused = false
 	resume_in = 0.0
 	awaiting_players = false
@@ -1349,18 +1671,23 @@ func remove_players() -> void:
 
 ## Everything of this level that does not belong in the next one, or in the next run.
 func _clear_level() -> void:
+	scenes.clear()
 	enemies.clear()
 	projectiles.clear()
 	thrown.clear()
 	barrier_pulse.clear()
 	enemy_attacks.clear()
 	enemy_roles.clear()
+	enemies.sides.clear_targeting()
 	if camps:
 		camps.clear()
 	boss_fight.reset()
 	objectives.clear()
 	currencies.clear(false)
 	pickups.clear()
+	solids.clear()
+	platforms.clear()
+	entities.clear()
 	_delayed.clear()
 	revival.clear()
 	director.credits = 0.0
@@ -1379,7 +1706,8 @@ func enter_level(info: Dictionary, prep: LevelPrep = null, spread: bool = false)
 		# Also gives back what lies about in the old level: a thrown spear.
 		p.reset_status()
 		p.recompute_stats()
-		p.teleport(level.player_spawn_point(rng))
+		respawns.place(p, "level", level.player_spawn_point(rng))
+	entities.carry()
 	for state: Dictionary in saved_players.values():
 		state.position = level.player_spawn_point(rng)
 		state.velocity = Vector3.ZERO
@@ -1405,14 +1733,19 @@ func _replace_level(info: Dictionary, prep: LevelPrep = null, spread: bool = fal
 ## Server: what a peer that has built the level needs to know of it.
 func send_level_state(peer: int) -> void:
 	limit_timeout(peer)
+	solids.send_to(peer)
+	platforms.send_to(peer)
+	entities.send_to(peer)
 	_s_objects.rpc_id(peer, objects.pack())
 	_s_pickups.rpc_id(peer, pickups.pack())
 	boss_fight.send_to(peer)
 	evacuation.send_to(peer)
 	objectives.send_to(peer)
 	currencies.send_to(peer)
+	enemies.sides.send_to(peer)
 	_s_alarms.rpc_id(peer, director.alarms.raised)
 	_s_camps.rpc_id(peer, camps.pack())
+	looks.send_to(peer)
 
 
 ## Server: everybody has built the level.
@@ -1420,6 +1753,7 @@ func level_ready() -> void:
 	for rp: int in ready_peers:
 		if _reachable(rp):
 			_s_level_ready.rpc_id(rp)
+			looks.send_to(rp)  # what was put on this level while it was being built
 	if paused:
 		_send_pause(ready_peers.keys())
 
@@ -1428,12 +1762,17 @@ func level_ready() -> void:
 func _reset_run(choose: bool = true) -> void:
 	run_over = false
 	_run_begun = false
+	pause_holds.release_all()
+	pause_holds.player_paused = false
 	run_time = 0.0
 	difficulty = 1.0
 	difficulty_floor = 1.0
 	growth_ahead = 0.0
 	Dials.new_run()
 	_clear_level()
+	if looks:
+		looks.clear()
+	entities.clear(false)
 	stages.forget_request()
 	journey.reset()
 	keeper.forget_run()
@@ -1447,22 +1786,28 @@ func _reset_run(choose: bool = true) -> void:
 	objects.spawn()
 	if is_server:
 		camps.plan()
+	builds.new_run()
+	respawns.clear()
+	teams.new_run()
 	for p: Player in players.values():
 		p.reset_status()
 		p.own_size = 1.0
 		p.own_time = 1.0
-		set_character(p, p.character)
+		set_character(p, builds.next_run_character(p))
 		p.alive = true
 		p.waiting = false
 		p.gold = 0.0
 		p.hp = p.stats["max_health"]
 		p.mana = p.stats["max_mana"]
-		p.teleport(level.player_spawn_point(rng))
+		respawns.place(p, "start", level.player_spawn_point(rng))
 	spectators.reset()
 	for rp in ready_peers:
 		if not _reachable(rp):
 			continue
 		_s_new_run.rpc_id(rp)
+		solids.send_to(rp)
+		platforms.send_to(rp)
+		entities.send_to(rp)
 		_s_objects.rpc_id(rp, objects.pack())
 		_s_pickups.rpc_id(rp, pickups.pack())
 		_s_camps.rpc_id(rp, camps.pack())
@@ -1486,6 +1831,9 @@ func _c_look(n: int) -> void:
 	# While the server's own level is not there yet, there is nothing of it to show.
 	if Net.accepted_peers.has(peer) and not players.has(peer) and n == int(stages.info.n) and not stages.preparing():
 		_s_dials.rpc_id(peer, Dials.state())
+		solids.send_to(peer)
+		platforms.send_to(peer)
+		entities.send_to(peer)
 		_s_objects.rpc_id(peer, objects.pack())
 		_s_pickups.rpc_id(peer, pickups.pack())
 
@@ -1520,21 +1868,29 @@ func _ready_from(peer: int, character: String, n: int) -> void:
 	_s_dials.rpc_id(peer, Dials.state())
 	for p: Player in players.values():
 		_s_spawn_player.rpc_id(peer, p.peer_id, p.player_name, p.items, p.position, p.yaw, p.pitch, p.character)
+	solids.send_to(peer)
+	platforms.send_to(peer)
+	entities.send_to(peer)
 	_s_objects.rpc_id(peer, objects.pack())
 	_s_pickups.rpc_id(peer, pickups.pack())
 	boss_fight.send_to(peer)
 	evacuation.send_to(peer)
+	enemies.sides.send_to(peer)
 	_s_alarms.rpc_id(peer, director.alarms.raised)
 	_s_camps.rpc_id(peer, camps.pack())
 	ready_peers[peer] = true
 	var returning := saved_players.has(pname)
 	var np := _join_player(peer, pname, character)
+	teams.send_to(peer)
 	for rp in ready_peers:
 		if _reachable(rp):
 			_s_spawn_player.rpc_id(rp, np.peer_id, np.player_name, np.items, np.position, np.yaw, np.pitch,
 				np.character)
+	builds.entered(peer, np)
 	objectives.send_to(peer)
 	currencies.send_to(peer)
+	looks.send_to(peer)
+	respawns.send_to(peer)
 	entered.emit()
 	print("[server] %s entered the world (%d players)" % [pname, players.size()])
 	# Test switch (--test-items=id:count,id): starting items.
@@ -1547,7 +1903,7 @@ func _ready_from(peer: int, character: String, n: int) -> void:
 	Hooks.emit("player.joined", {"world": self, "player": {"kind": "player", "id": np.peer_id}, "name": pname,
 		"returning": returning})
 	if run_over:
-		_s_run_over.rpc_id(peer, run_summary)
+		_s_run_over.rpc_id(peer, _summary_for(peer))
 		_send_restart_votes()
 	elif paused:
 		_send_pause([peer])
@@ -1574,19 +1930,34 @@ func _set_timeout(peer: int, least: int, most: int) -> void:
 ## late watches (Spectators).
 func _join_player(peer: int, pname: String, character: String) -> Player:
 	var np := _create_player(peer, pname, false, level.player_spawn_point(rng))
-	set_character(np, character)
+	set_character(np, builds.joining(character, saved_players.get(pname, {})))
 	np.hp = np.stats["max_health"]
 	np.mana = np.stats["max_mana"]
 	var returning := saved_players.has(pname)
 	if returning:
+		var before := np.items.duplicate()
 		np.restore_state(saved_players[pname])
+		builds.changed(np, before)
+		_came_back(np)
 		saved_players.erase(pname)
 		# The character they left as may not be the one picked now.
 		unlocks.send_skins()
 		print("[server] restored %s: hp=%.0f mana=%.0f gold=%.0f items=%s at %s" % [
 			pname, np.hp, np.mana, np.gold, np.items, np.position])
+	teams.entered(peer, pname)
 	spectators.entered(np, returning)
+	if np.alive:
+		respawns.place(np, "joined" if _run_begun else "start", np.position)
 	return np
+
+
+## Server: what was on the body a player left with, or belonged to it, is theirs again under the new peer id.
+func _came_back(np: Player) -> void:
+	var left: Dictionary = saved_players[np.player_name]
+	for look_id: String in left.get("looks", []):
+		set_look({"kind": "player", "id": np.peer_id}, look_id)
+	if left.has("peer"):
+		enemies.sides.owner_returned(int(left.peer), np.peer_id)
 
 
 @rpc("any_peer", "reliable")
@@ -1607,9 +1978,13 @@ func _c_pause(want_paused: bool) -> void:
 		return
 	# The wanted state rather than a toggle: two players pressing at once do not cancel out.
 	if want_paused:
-		if not paused or resume_in > 0.0:
+		if not paused or resume_in > 0.0 or not pause_holds.player_paused and pause_holds.holding():
 			_pause(p.player_name, false)
 	elif paused and resume_in <= 0.0:
+		var held := pause_holds.holding() and not pause_holds.player_paused
+		pause_holds.lift(p.peer_id)
+		if held or not paused:
+			return
 		resume_in = RESUME_COUNTDOWN
 		pause_by = p.player_name
 		_send_pause(ready_peers.keys())
@@ -1759,6 +2134,21 @@ func _s_object_state(id: int, tries: int, wins: int, state: Dictionary) -> void:
 
 
 @rpc("authority", "reliable")
+func _s_object_added(entry: Array) -> void:
+	objects.apply_added(entry, not is_bot)
+
+
+@rpc("authority", "reliable")
+func _s_object_removed(id: int) -> void:
+	objects.apply_removed(id)
+
+
+@rpc("authority", "reliable")
+func _s_object_moved(id: int, from: Vector3, to: Vector3, seconds: float) -> void:
+	objects.apply_move(id, from, to, seconds)
+
+
+@rpc("authority", "reliable")
 func _s_object_note(id: int, key: String, values: Array) -> void:
 	objects.show_note(id, key, values)
 
@@ -1792,6 +2182,8 @@ func _s_pickup_removed(id: int) -> void:
 
 @rpc("authority", "reliable")
 func _s_run_over(summary: Dictionary) -> void:
+	scenes.clear()
+	InputCapture.clear()
 	run_over = true
 	run_summary = summary
 	print("[client] run over, won=%s players=%d" % [summary.won, summary.players.size()])
@@ -1820,6 +2212,7 @@ func _s_run_record(record: Dictionary) -> void:
 
 ## Left before the end, or the server is gone: what is known of the run still counts.
 func _exit_tree() -> void:
+	InputCapture.clear()
 	LevelPrep.drop_all()
 	if ModMessages.world == self:
 		ModMessages.world = null
@@ -1851,10 +2244,14 @@ func _s_new_run() -> void:
 	if not run_record.is_empty():
 		Profile.record_run(run_record)
 		run_record = {}
+	InputCapture.clear()
+	scenes.clear()
 	Achievements.start_run()
 	run_over = false
 	run_summary = {}
 	run_time = 0.0
+	if looks:
+		looks.clear()
 	print("[client] new run")
 	for p: Player in players.values():
 		p.arrive()
@@ -1936,6 +2333,9 @@ func _uncover() -> void:
 
 
 func _build_next_level() -> void:
+	scenes.clear()
+	platforms.clear()
+	InputCapture.clear()
 	_building = true
 	_set_stopped(true)
 	# The terminal it was open on is left behind with its level.
@@ -1954,6 +2354,8 @@ func _build_next_level() -> void:
 	_level_info = next
 	Perf.step("client: enemy view on the new level")
 	enemy_view.level_changed(level)
+	if looks:
+		looks.enemies.clear()
 	Perf.step("client: other views on the new level")
 	if feel:
 		feel.clear()
@@ -2137,7 +2539,7 @@ func _client_event(e: Array) -> void:
 			if alarm_view:
 				alarm_view.raise(e[1], e[2])
 		"bosshp":
-			boss_view.set_health(e[1], e[2])
+			boss_view.set_health(e[1], e[2], e[3] if e.size() > 3 else 0)
 		"bosssfx":
 			Sfx.play_at(e[1], e[2])
 		"dmg":
@@ -2148,13 +2550,13 @@ func _client_event(e: Array) -> void:
 				enemy_view.hurt(e[5])
 				if feel:
 					feel.hurt(e)
-			if not is_bot and (e[4] == me or e[5] < 0) and Settings.values.damage_numbers:
-				Fx.damage_number(_fx_root, e[1], e[2], e[3], e[5] < 0, e[6])
+			if not is_bot and (e[4] == me or e[5] == -1) and Settings.values.damage_numbers:
+				Fx.damage_number(_fx_root, e[1], e[2], e[3], e[5] == -1, e[6])
 			if e[6] != "dot":
 				# The local player's own hit, on an enemy or (friendly fire) on a teammate.
 				if hud and e[4] == me and not (e.size() > 7 and e[7] == me):
 					hud.hit_marker.show_mark(HitMarker.Kind.CRIT if e[3] > 0 else HitMarker.Kind.HIT)
-				if e[4] == me and e[5] >= 0:
+				if e[4] == me and e[5] != -1:
 					if e[3] > 0:
 						Sfx.play("hit_crit")
 					elif Time.get_ticks_msec() >= _hits_heard_until:
@@ -2231,7 +2633,8 @@ func _client_event(e: Array) -> void:
 				Sfx.play("hud_message")
 		"died":
 			if hud:
-				hud.toast(tr("HUD_PLAYER_DIED") % e[1], Palette.DANGER)
+				hud.toast(tr("HUD_PLAYER_DIED") % e[1] if e.size() < 3
+					else tr("HUD_PLAYER_KILLED") % [e[2], e[1]], Palette.DANGER)
 			Sfx.play("player_died" if local_player and e[1] == local_player.player_name else "ally_died")
 		"revived":
 			if hud:
@@ -2351,6 +2754,8 @@ func _unhandled_input(event: InputEvent) -> void:
 
 
 func _process(delta: float) -> void:
+	if not is_server and InputCapture.wants_mouse():
+		InputCapture.apply_mouse(self)
 	# The server only announces the countdown; clients count it down for the HUD.
 	if not is_server and resume_in > 0.0:
 		var shown := ceili(resume_in)
@@ -2496,6 +2901,26 @@ func fx_throw(p: Player, projectile_id: String, speed_mult: float = 1.0, charge:
 ## Client: what effects that live by themselves hang on.
 func fx_root() -> Node3D:
 	return _fx_root
+
+
+## Client: the enemy in a slot as it is drawn now: {"def_id", "position" (its feet), "yaw", "size" (beside an ordinary one
+## of its type), "health" (0 to 1)}; {} if none is drawn there.
+func drawn_enemy(slot: int) -> Dictionary:
+	return enemy_view.drawn(slot) if enemy_view and not is_bot else {}
+
+
+## Client: what it knows of a boss fight (0: the boss point's): `stage`, `def_id`, `slot`, `phase`, `hp`, `max_hp`; {} if
+## there is none.
+func boss_state(fight: int = 0) -> Dictionary:
+	if boss_view == null:
+		return {}
+	return (boss_view.state if fight == 0 else boss_view.fights.get(fight, {})).duplicate()
+
+
+## Client: leaves a mark (api.ground_mark) on the ground. size: metres across and along, zero for the mark's own; yaw: the
+## way it points. False if nothing was left.
+func leave_mark(mark_id: String, at: Vector3, size := Vector2.ZERO, yaw := 0.0) -> bool:
+	return tracks != null and tracks.leave(mark_id, at, size, yaw, "attack")
 
 
 ## Client: ghostly liquid splashes off a body hit at `at` by something going along `dir`. Null if it is not shown.

@@ -6,7 +6,7 @@ class_name SurfaceWalk
 ## it and comes down behind it, and gaps it can straddle do not count. Enemies (BackField) are bumps to it too: it walks
 ## over small ones and climbs up the side of big ones. In the air it moves like any other. It takes hold of a wall it walks, jumps or leaps into, goes round
 ## inner and outer edges, and is handed back to the ordinary step once it stands on something flat again. A jump pushes
-## off, crouch lets go.
+## off, crouch lets go. A teammate it takes hold of as well (TeammateHold).
 ##
 ## Its `position` stays RIDE below its middle whatever it hangs on, so nothing jumps when it changes surfaces.
 
@@ -112,6 +112,7 @@ static func let_go(motor: Dictionary) -> void:
 	g[NORMAL] = Vector3.ZERO
 	g[RESTING] = REST
 	g[LEAP_TIME] = 0.0
+	TeammateHold.drop(g)
 	motor["grip"] = g
 
 
@@ -167,11 +168,13 @@ static func step(body: CharacterBody3D, frame: Array, wish: Vector3, speed: floa
 	var bursting := float(state["burst_time"]) > 0.0
 	if float(state["stun_time"]) > 0.0 or not alive or bursting:
 		g[LEAP_TIME] = 0.0
+	var free := not alive or bursting or buttons & NetConst.BTN_CROUCH != 0
+	if body.has_method("mate") and TeammateHold.step(body, frame, wish, buttons, stats, state, g, delta, free):
+		return true
 	if float(g[LEAP_TIME]) > 0.0:
 		state["on_back"] = false
 		_fly(body, space, c, ride, state, g, delta)
 		return true
-	var free := not alive or bursting or buttons & NetConst.BTN_CROUCH != 0
 	var n: Vector3 = g[NORMAL]
 	if n != Vector3.ZERO and free:
 		body.velocity += n * 1.5
@@ -212,7 +215,7 @@ static func _glide(body: CharacterBody3D, space: PhysicsDirectSpaceState3D, c: V
 	var rise := body.velocity.y if g[CARRIED] else 0.0
 	if hooked and Hooks.has_handlers("move.velocity"):
 		var changed: Vector3 = Hooks.emit("move.velocity", {"body": body, "frame": frame, "stats": stats, "motor": state,
-			"delta": delta, "velocity": v}).velocity
+			"delta": delta, "velocity": v, "time": state.get("time", 0.0)}).velocity
 		if changed.y > 0.5:
 			body.velocity = changed
 			return false
@@ -370,7 +373,7 @@ static func _walk(body: CharacterBody3D, space: PhysicsDirectSpaceState3D, c: Ve
 			return
 	if hooked and Hooks.has_handlers("move.velocity"):
 		v = Hooks.emit("move.velocity", {"body": body, "frame": frame, "stats": stats, "motor": state, "delta": delta,
-			"velocity": v}).velocity
+			"velocity": v, "time": state.get("time", 0.0)}).velocity
 	var was := n
 	var fast := v.length()
 	var corner := {}

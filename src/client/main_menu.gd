@@ -78,6 +78,10 @@ func _ready() -> void:
 	_sync_stage()
 	show_home()
 	Hooks.emit("menu.ready", {"menu": self, "box": box})
+	# A mod may have moved or removed what had the focus.
+	var focus := pad_focus()
+	if focus:
+		focus.grab_focus()
 
 
 func show_home() -> void:
@@ -85,19 +89,25 @@ func show_home() -> void:
 	select.visible = false
 	_home.visible = true
 	_status.text = ""
-	_continue.disabled = false
+	if _there(_continue):
+		_continue.disabled = false
 	if stage:
 		stage.reset_view()
 		stage.set_shift(SHIFT_HOME)
 	_show_save()
-	pad_focus().grab_focus()
+	var focus := pad_focus()
+	if focus:
+		focus.grab_focus()
 
 
 ## The saved run: where it stands, or why it cannot be gone on with.
 func _show_save() -> void:
 	var path := RunSave.path_of(Net.args)
 	var there := RunSave.exists(path)
-	_continue.visible = there
+	if _there(_continue):
+		_continue.visible = there
+	if not _there(_save_text):
+		return
 	_save_text.visible = there
 	if not there:
 		return
@@ -114,12 +124,13 @@ func _on_continue() -> void:
 	if error != "":
 		set_failure(tr(RunSave.error_key(error)))
 		return
-	var pname := _name.text
+	var pname := _player_name()
 	var crew: Dictionary = found.save.players
 	# A run played alone is gone on with as whoever played it, however the name is spelled now.
 	if crew.size() == 1 and not crew.has(pname.strip_edges()):
 		pname = crew.keys()[0]
-	_continue.disabled = true
+	if _there(_continue):
+		_continue.disabled = true
 	continue_requested.emit(pname)
 
 
@@ -133,10 +144,12 @@ func _on_new_run() -> void:
 	add_child(page)
 	page.build("MENU_NEW_RUN_TITLE", 520.0)
 	page.add_text(tr("MENU_NEW_RUN_TEXT"))
-	page.add_text(_save_text.text, UiStyle.text_dim)
+	if _there(_save_text):
+		page.add_text(_save_text.text, UiStyle.text_dim)
 	var close := func() -> void:
 		page.queue_free()
-		_play.grab_focus()
+		if _there(_play):
+			_play.grab_focus()
 	page.add_button("MENU_NEW_RUN_CANCEL", close).grab_focus()
 	page.add_button("MENU_NEW_RUN_OK", func() -> void:
 		page.queue_free()
@@ -234,7 +247,8 @@ func set_status(text: String) -> void:
 ## The game did not start: says why and lets the player choose again.
 func set_failure(text: String) -> void:
 	select.unlock()
-	_continue.disabled = false
+	if _there(_continue):
+		_continue.disabled = false
 	_status.text = text
 
 
@@ -248,15 +262,31 @@ func _unhandled_input(event: InputEvent) -> void:
 	show_home()
 
 
+## Whether a part of the column is still in it: a mod may have removed it ("menu.ready").
+func _there(node: Variant) -> bool:
+	return is_instance_valid(node) and not (node as Node).is_queued_for_deletion() and (node as Node).is_inside_tree()
+
+
+func _player_name() -> String:
+	return _name.text if _there(_name) else Net.player_name
+
+
 func pad_focus() -> Control:
-	return _continue if _continue.visible and not _continue.disabled else _play
+	if _there(_continue) and _continue.visible and not _continue.disabled:
+		return _continue
+	if _there(_play) and _play.visible:
+		return _play
+	for control in PadNav.focusables(self):
+		return control
+	return null
 
 
 ## Gamepad B: puts the address line away.
 func pad_back() -> void:
-	if _join_row.visible:
+	if _there(_join_row) and _join_row.visible:
 		_join_row.visible = false
-		_connect.grab_focus()
+		if _there(_connect):
+			_connect.grab_focus()
 
 
 ## The stage shares the viewport with the match, so it exists only while the menu is on screen.
@@ -264,6 +294,7 @@ func _sync_stage() -> void:
 	if is_visible_in_tree() and stage == null:
 		stage = MenuStage.new()
 		add_child(stage)
+		_dress_stage()
 		stage.set_shift(SHIFT_SELECT if select.visible else SHIFT_HOME, true)
 	elif not is_visible_in_tree() and stage:
 		remove_child(stage)  # at once: the match brings its own sky and camera
@@ -272,11 +303,20 @@ func _sync_stage() -> void:
 	select.stage = stage
 
 
+## Lets a mod put its own scene behind the menu ("menu.stage").
+func _dress_stage() -> void:
+	if not Hooks.has_handlers("menu.stage"):
+		return
+	var ctx := Hooks.emit("menu.stage", {"menu": self, "stage": stage, "scene": null, "hero": true, "camera": null})
+	if ctx.scene is Node3D and is_instance_valid(ctx.scene) and (ctx.scene as Node).get_parent() == null:
+		stage.replace_scene(ctx.scene, bool(ctx.hero), ctx.camera)
+
+
 func _on_locked() -> void:
 	if _join_address == "":
-		play_requested.emit(_name.text)
+		play_requested.emit(_player_name())
 	else:
-		connect_requested.emit(_name.text, _join_address)
+		connect_requested.emit(_player_name(), _join_address)
 
 
 func _on_join() -> void:
@@ -322,7 +362,9 @@ func _build_home() -> VBoxContainer:
 	box.add_theme_constant_override("separation", 2)
 	scroll.add_child(box)
 
+	box.name = "Buttons"
 	var name_row := HBoxContainer.new()
+	name_row.name = "NameRow"
 	name_row.add_theme_constant_override("separation", 12)
 	var name_label := HudStyle.label(16, 400, UiStyle.text_dim)
 	name_label.text = tr("MENU_NAME")
@@ -333,7 +375,9 @@ func _build_home() -> VBoxContainer:
 	_name.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	name_row.add_child(_name)
 	box.add_child(name_row)
-	box.add_child(_gap(6))
+	var gap := _gap(6)
+	gap.name = "Gap"
+	box.add_child(gap)
 
 	_continue = _button("MENU_CONTINUE", _on_continue)
 	_continue.custom_minimum_size.y = 56
@@ -355,6 +399,7 @@ func _build_home() -> VBoxContainer:
 			_address.grab_focus())
 	box.add_child(_connect)
 	_join_row = HBoxContainer.new()
+	_join_row.name = "JoinRow"
 	_join_row.visible = false
 	_address = LineEdit.new()
 	_address.placeholder_text = tr("MENU_ADDRESS")

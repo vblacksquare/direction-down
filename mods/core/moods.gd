@@ -10,13 +10,13 @@ const ANGLE_BACK := 4.0
 
 func _init(api: ModApi) -> void:
 	# Straight on; a melee one sidesteps round its prey between bites, and comes round a little faster for it.
-	api.mood({"id": "press", "seconds": [3.0, 6.0], "haste": 1.15, "steer": _press,
-		"weights": {"melee": 6.0, "ranged": 0.7}})
-	api.mood({"id": "circle", "seconds": [1.5, 3.0], "haste": 1.1, "steer": _circle,
-		"weights": {"melee": 2.0, "ranged": 2.5, "flyer": 2.0}})
+	api.mood({"id": "press", "seconds": [3.0, 6.0], "haste": 1.22, "steer": _press,
+		"weights": {"melee": 5.0, "ranged": 0.7}})
+	api.mood({"id": "circle", "seconds": [1.5, 3.0], "haste": 1.15, "steer": _circle,
+		"weights": {"melee": 2.5, "ranged": 2.5, "flyer": 2.0}})
 	api.mood({"id": "follow", "seconds": [1.5, 2.5], "strikes": false, "steer": _follow,
-		"weights": {"melee": 0.8, "ranged": 0.4, "flyer": 0.3}})
-	api.mood({"id": "angle", "seconds": [1.2, 2.2], "haste": 1.1, "steer": _angle, "weights": {"melee": 1.2}})
+		"weights": {"melee": 0.6, "ranged": 0.4, "flyer": 0.3}})
+	api.mood({"id": "angle", "seconds": [1.2, 2.2], "haste": 1.2, "steer": _angle, "weights": {"melee": 1.2}})
 	api.mood({"id": "flee", "seconds": [0.8, 1.4], "strikes": false, "on_charge": true, "steer": _flee,
 		"weights": {"melee": 1.0, "ranged": 1.0, "flyer": 1.0}})
 	api.mood({"id": "reposition", "seconds": [2.5, 5.0], "steer": _reposition, "weights": {"ranged": 6.0}})
@@ -24,7 +24,7 @@ func _init(api: ModApi) -> void:
 	api.mood({"id": "swoop", "seconds": [1.6, 2.6], "haste": 1.1, "steer": _swoop, "weights": {"flyer": 2.0}})
 
 
-func _press(turn: EnemyTurn) -> void:
+static func _press(turn: EnemyTurn) -> void:
 	var to := turn.to_target()
 	if turn.keep > 0.0:
 		# A ranged one comes in closer than it likes to be.
@@ -36,15 +36,15 @@ func _press(turn: EnemyTurn) -> void:
 
 
 ## Round its prey: a melee one within its bite, so it snaps as it goes.
-func _circle(turn: EnemyTurn) -> void:
+static func _circle(turn: EnemyTurn) -> void:
 	var to := turn.to_target()
-	var ring := turn.keep if turn.keep > 0.0 else turn.reach * 0.85
+	var ring := turn.keep if turn.keep > 0.0 else turn.reach * 0.9
 	turn.direction = (to.cross(Vector3.UP) * turn.side + to * clampf((turn.distance - ring) * 0.6, -0.7, 1.0)).limit_length(1.0)
 	turn.facing = to
 
 
 ## Walks after its prey and does not strike; it shifts about rather than stand.
-func _follow(turn: EnemyTurn) -> void:
+static func _follow(turn: EnemyTurn) -> void:
 	var to := turn.to_target()
 	var ring := turn.keep * 0.9 if turn.keep > 0.0 else turn.reach + FOLLOW_BACK
 	turn.direction = to * clampf((turn.distance - ring) * 0.5, -0.4, 0.8) \
@@ -53,7 +53,7 @@ func _follow(turn: EnemyTurn) -> void:
 
 
 ## Hangs back and goes round, then dashes in from where it got to.
-func _angle(turn: EnemyTurn) -> void:
+static func _angle(turn: EnemyTurn) -> void:
 	var to := turn.to_target()
 	if turn.mood_time > 0.9:
 		turn.direction = to
@@ -63,13 +63,13 @@ func _angle(turn: EnemyTurn) -> void:
 
 
 ## A short way off from one who charges it, a little to the side.
-func _flee(turn: EnemyTurn) -> void:
+static func _flee(turn: EnemyTurn) -> void:
 	var to := turn.to_target()
 	turn.direction = (-to + to.cross(Vector3.UP) * turn.side * 0.35).normalized()
 
 
 ## Between shots: to the side, holding its range; a shot turns it round.
-func _reposition(turn: EnemyTurn) -> void:
+static func _reposition(turn: EnemyTurn) -> void:
 	var to := turn.to_target()
 	var off := clampf((turn.distance - turn.keep) / 3.0, -1.0, 1.0)
 	turn.direction = (to * off + to.cross(Vector3.UP) * turn.side * (1.0 - absf(off) * 0.4)).limit_length(1.0)
@@ -77,7 +77,7 @@ func _reposition(turn: EnemyTurn) -> void:
 
 
 ## Flyers: a slow weave round the target, bobbing.
-func _drift(turn: EnemyTurn) -> void:
+static func _drift(turn: EnemyTurn) -> void:
 	var to := turn.to_target()
 	var keep := turn.keep if turn.keep > 0.0 else 8.0
 	var weave := sin(turn.mood_time * 2.2 + turn.enemy)
@@ -88,7 +88,7 @@ func _drift(turn: EnemyTurn) -> void:
 
 
 ## Flyers: down and past the target, then up again.
-func _swoop(turn: EnemyTurn) -> void:
+static func _swoop(turn: EnemyTurn) -> void:
 	var to := turn.to_target()
 	turn.direction = (to * clampf((turn.distance - 4.0) / 3.0, 0.0, 1.0) + to.cross(Vector3.UP) * turn.side * 0.7).limit_length(1.0)
 	turn.lift = -2.0 if turn.mood_time < 1.4 else 0.0

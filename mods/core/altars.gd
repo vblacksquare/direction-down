@@ -151,7 +151,8 @@ static func _guard_spot(world: World, from: Vector3) -> Vector3:
 ## the run or the level, so nothing is left over.
 static func _watch(world: World, object: Dictionary) -> void:
 	var left: int = (object.guards as Array).filter(func(g: Array) -> bool:
-		return world.enemies.alive[g[0]] == 1 and world.enemies.gen[g[0]] == g[1]).size()
+		return world.enemies.alive[g[0]] == 1 and world.enemies.gen[g[0]] == g[1] \
+			and not world.enemies.sides.is_ally(g[0])).size()
 	if left == 0:
 		object.state = {}
 		world.objects.complete(object)

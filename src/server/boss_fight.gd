@@ -1,42 +1,79 @@
 class_name BossFight
 extends RefCounted
-## Server: the finale of a run. The boss point stands in the middle of the level's target site; a player
-## next to it activates it, the boss arrives, fights in phases, and its death ends the run as won, at once or by the
-## Evacuation, as its "finale" says.
+## Server: the boss fights of a run. The main one is the finale: the boss point stands in the middle of the level's
+## target site; a player next to it activates it, the boss arrives, fights in phases, and its death ends the run as won,
+## at once or by the Evacuation, as its "finale" says.
 ## Which boss waits on a planet (PlanetDef.bosses), its phases, its arrival, the sea it calls and what it leaves
 ## behind are data (EnemyDef.boss); hooks "boss.activate", "boss.spawned",
 ## "boss.phase", "boss.killed" and "finale.start" let mods change any of it.
+##
+## Besides it, any number of fights run at once: call_boss starts one anywhere, and a mini-boss (EnemyDef.boss "mini")
+## begins its own as soon as it is on the map. Each is a BossEncounter with its phases, its bar and its end.
+## `stage`, `def_id`, `slot`, `phase` and `attacks` are the main fight's.
 ##
 ## Test switch (--test-boss or --test-boss=HEALTH_MULT): players appear by the boss point and the fight
 ## starts when the first one joins, also in every new run.
 
 ## Where --test-boss puts the players, metres from the point.
 const TEST_DISTANCE := 3.0
-## Seconds between health updates to the clients.
-const HEALTH_EVERY := 0.2
+## The most fights called at once.
+const MAX_CALLED := 32
+## What call_boss may be told.
+const OPTIONS := ["finale", "health_mult", "count_players", "music", "name_key", "warning", "group"]
 
 var world: World
+## The fight of the boss point, id 0.
+var main: BossEncounter
 ## "idle" (not activated), "arriving", "fight" or "dead".
-var stage := "idle"
-var def_id := ""
+var stage: String:
+	get:
+		return main.stage
+	set(value):
+		main.stage = value
+var def_id: String:
+	get:
+		return main.def_id
+	set(value):
+		main.def_id = value
 ## The boss's slot while stage is "fight".
-var slot := -1
-var gen := 0
+var slot: int:
+	get:
+		return main.slot
+	set(value):
+		main.slot = value
+var gen: int:
+	get:
+		return main.gen
+	set(value):
+		main.gen = value
 ## 1 = the first phase.
-var phase := 0
+var phase: int:
+	get:
+		return main.phase
+	set(value):
+		main.phase = value
 ## The enemy attacks of the current phase ("attacks"), null for what its items give.
-var attacks: Variant = null
-var _immune := 0.0
+var attacks: Variant:
+	get:
+		return main.attacks
+	set(value):
+		main.attacks = value
 var test := false
 var test_health := 1.0
+## A fight is putting its own boss on the map: that one begins no fight of its own.
+var spawning := false
 ## The players' place by the point is ours to keep up (--test-boss without --test-spawn).
 var _test_spawn := false
-var _wait := 0.0
-var _health_wait := 0.0
+## The fights besides the main one, in the order they began. A dead one stays while its group fights on.
+var _others: Array[BossEncounter] = []
+## Slot -> the BossEncounter whose boss is in it.
+var _by_slot: Dictionary = {}
+var _next_id := 0
 
 
 func _init(p_world: World) -> void:
 	world = p_world
+	main = BossEncounter.new(world)
 	test = Net.has_arg("test-boss")
 	if test:
 		var mult := float(Net.arg("test-boss"))  # "true" reads as 0: full health
@@ -45,7 +82,7 @@ func _init(p_world: World) -> void:
 		level_changed()
 
 
-## Where the boss point stands and where the boss arrives.
+## Where the boss point stands and where its boss arrives.
 func point() -> Vector3:
 	var c := world.level.target_center()
 	c.y = world.level.height_at(c.x, c.z)
@@ -61,7 +98,8 @@ func level_changed() -> void:
 
 ## The bosses that may wait on the planet `planet_id` ("": the first one): those it names (PlanetDef.bosses) and those
 ## that name it (EnemyDef.boss "planets"), or, when there are none, those that name no planet and none names. None on a
-## planet without a boss point. "boss.activate" may still change which one comes.
+## planet without a boss point. A mini-boss waits at the point only where a planet names it. "boss.activate" may still
+## change which one comes.
 static func bosses(planet_id: String = "") -> Array[String]:
 	var claimed: Array[String] = []
 	for planet: PlanetDef in Content.planets.values():
@@ -76,7 +114,7 @@ static func bosses(planet_id: String = "") -> Array[String]:
 	var mine: Array[String] = []
 	var all: Array[String] = []
 	for def: EnemyDef in Content.enemies.values():
-		if def.boss.is_empty():
+		if def.boss.is_empty() or (def.is_mini() and def.id not in named):
 			continue
 		var only: Array = def.boss.get("planets", [])
 		if def.id in named or planet_id in only:
@@ -96,22 +134,117 @@ static func has_point() -> bool:
 	return GameModeDef.now().boss and not bosses(PlanetDef.current.id if PlanetDef.current else "").is_empty()
 
 
-## Whether `body` is the boss between two phases (a phase's "immune"), which nothing hurts.
-func shielded(body: Dictionary) -> bool:
-	return _immune > 0.0 and body.kind == "enemy" and is_boss(body.id)
+## Where a "tide" of the main fight's boss sends the sea (BossEncounter.tide_height).
+func tide_height(spec: Dictionary) -> float:
+	return BossEncounter.tide_height(world, spec, point())
 
 
-## How much health `body` may still lose: a boss stops at the edge of a phase with "gate".
-func room(body: Dictionary) -> float:
-	if body.kind != "enemy" or not is_boss(body.id):
-		return INF
-	var phases: Array = _data().get("phases", [])
-	if phase >= phases.size() or not bool((phases[phase] as Dictionary).get("gate", false)):
-		return INF
-	var e := world.enemies
-	# A hair past the edge, so that the phase does begin.
-	return maxf(e.hp[slot] - e.max_hp[slot] * float(phases[phase].get("below", 1.0)) * 0.9999, 0.0)
+# --- Calling, asking and ending ----------------------------------------------
 
+## Starts a fight of its own at `at`, beside whatever else is fought: the boss arrives there, with its phases, its bar
+## and its end. `options`: "finale" ("": nothing follows but the reward; "victory", "evacuation" or a mod's own for
+## "finale.start"), "health_mult" (1), "count_players" (true: health grows with the players; false; or a number of
+## them), "music" (a track, "": leave the music as it is), "name_key" (of the bar), "warning" (true: announced; false:
+## silently; or a translation key to announce it with, %s its name), "group" (fights of one share a bar, and their
+## finale waits for the last). Returns the fight's id, -1 if none began: no such boss, the run is over, or too many.
+func call_boss(p_def_id: String, at: Vector3, options: Dictionary = {}) -> int:
+	var def: EnemyDef = Content.enemies.get(p_def_id)
+	if def == null or def.boss.is_empty():
+		push_error("[boss] call_boss: \"%s\" is not a boss%s" % [p_def_id,
+			ModCheck.hint(p_def_id, Content.enemies.keys())])
+		return -1
+	for key: Variant in options:
+		if str(key) not in OPTIONS:
+			push_warning("[boss] call_boss: unknown option \"%s\"%s" % [key, ModCheck.hint(str(key), OPTIONS)])
+	if world.run_over or _others.size() >= MAX_CALLED:
+		return -1
+	_next_id += 1
+	var fight := BossEncounter.new(world, _next_id)
+	fight.group = str(options.get("group", ""))
+	fight.finale = str(options.get("finale", ""))
+	fight.health_mult = float(options.get("health_mult", 1.0))
+	fight.count_players = options.get("count_players", true)
+	fight.name_key = str(options.get("name_key", ""))
+	fight.music = options.get("music")
+	fight.warning = options.get("warning")
+	var ground := world.level.clamp_inside(at)
+	ground.y = world.level.height_at(ground.x, ground.z)
+	_others.append(fight)
+	fight.arrive(p_def_id, ground)
+	print("[server] boss %s called: fight %d" % [p_def_id, fight.id])
+	fight.send(world.ready_peers.keys())
+	return fight.id
+
+
+## Whether the enemy being put on the map is a fight's own boss: asked by EnemyWorld.spawn, once.
+func take_spawn() -> bool:
+	var out := spawning
+	spawning = false
+	return out
+
+
+## A mini-boss has been put on the map (EnemyWorld.spawn): its fight begins.
+func adopt(p_slot: int) -> void:
+	var stale: BossEncounter = _by_slot.get(p_slot)
+	if stale:
+		_lost(stale)
+	_next_id += 1
+	var fight := BossEncounter.new(world, _next_id)
+	_others.append(fight)
+	fight.take(p_slot)
+
+
+## The ids of the fights that are on (arriving or being fought), the main one first.
+func fights() -> Array[int]:
+	var out: Array[int] = []
+	for fight in _all():
+		if fight.running():
+			out.append(fight.id)
+	return out
+
+
+## One fight as it stands: `id, def_id, stage, slot, phase, phases, hp, max_hp, group, finale, mini, position`. {} for a
+## fight that is over and gone.
+func fight(p_id: int) -> Dictionary:
+	var f := _find(p_id)
+	if f == null:
+		return {}
+	var out := f.state()
+	out["finale"] = _finale_of(f)
+	return out
+
+
+## The id of the fight whose boss is in `p_slot`, -1 for none.
+func fight_of(p_slot: int) -> int:
+	var f: BossEncounter = _by_slot.get(p_slot)
+	return f.id if f and f.holds(p_slot) else -1
+
+
+## Takes a fight's boss off the map with no reward and no finale. False: no such fight is on.
+func end_fight(p_id: int) -> bool:
+	var f := _find(p_id)
+	if f == null or not f.running():
+		return false
+	if f.stage == "fight" and not f.gone():
+		world.enemies.kill(f.slot)
+	elif f.arrival_telegraph() >= 0:
+		world.enemy_attacks.end_casts_of(-1, f.arrival_telegraph())
+	_lost(f)
+	return true
+
+
+## Makes the boss point usable again once its fight is over, without touching the evacuation. False while that fight,
+## or its group's, is on.
+func rearm() -> bool:
+	if main.running() or (main.group != "" and _group_on(main.group)):
+		return false
+	if main.stage != "idle":
+		main.clear()
+		main.send(world.ready_peers.keys())
+	return true
+
+
+# --- The boss point ----------------------------------------------------------
 
 ## A player pressed "interact": activates the point if they stand by it.
 func try_activate(p: Player) -> bool:
@@ -131,19 +264,15 @@ func activate(by: Dictionary) -> bool:
 	if list.is_empty():
 		return false
 	var ctx := {"world": world, "player": by, "def_id": list[world.rng.randi() % list.size()],
-		"position": point(), "cancel": false}
+		"position": point(), "cancel": false, "fight": 0, "group": ""}
 	Hooks.emit("boss.activate", ctx)
 	if ctx.cancel or not Content.enemies.has(ctx.def_id):
 		return false
-	def_id = ctx.def_id
-	stage = "arriving"
-	var arrival: EnemyAttackDef = Content.enemy_attacks.get(str(_data().get("arrival", "")))
-	_wait = arrival.windup if arrival else 0.0
-	if arrival:
-		world.enemy_attacks.cast(arrival, -1, point())
-	_call_tide(_data().get("arrival_tide", {}))
+	main.group = str(ctx.group)
+	main.health_mult = test_health
+	main.arrive(ctx.def_id, point())
 	print("[server] boss point activated: %s" % def_id)
-	_send(world.ready_peers.keys())
+	main.send(world.ready_peers.keys())
 	return true
 
 
@@ -152,125 +281,210 @@ func player_entered() -> void:
 		activate({"kind": "none", "id": 0})
 
 
+# --- While they last ---------------------------------------------------------
+
 func step(dt: float) -> void:
-	if stage == "arriving":
-		_wait -= dt
-		if _wait <= 0.0:
-			_spawn()
-	if stage != "fight":
-		return
-	var e := world.enemies
-	if e.alive[slot] == 0 or e.gen[slot] != gen:
-		# Removed without being killed (a mod, a test): the point can be activated again.
-		reset()
-		return
-	var phases: Array = _data().get("phases", [])
-	if _immune > 0.0:
-		_immune -= dt
-		if _immune <= 0.0:
-			Hooks.emit("boss.phase_started", {"world": world, "enemy": slot, "def_id": def_id, "phase": phase})
-			_send(world.ready_peers.keys())
-	while phase < phases.size() and e.hp[slot] <= e.max_hp[slot] * float(phases[phase].get("below", 1.0)):
-		_enter_phase()
-	_health_wait -= dt
-	if _health_wait <= 0.0:
-		_health_wait = HEALTH_EVERY
-		world.push_event(["bosshp", e.hp[slot], e.max_hp[slot]])
+	_step_one(main, dt)
+	if not _others.is_empty():
+		for f: BossEncounter in _others.duplicate():
+			_step_one(f, dt)
 
 
+## Whether a slot holds a boss of any fight.
 func is_boss(p_slot: int) -> bool:
-	return stage == "fight" and p_slot == slot and world.enemies.gen[p_slot] == gen
+	var f: BossEncounter = _by_slot.get(p_slot)
+	return f != null and f.holds(p_slot)
 
 
-## The boss died: the finale.
+## The enemy attacks a fight's phase gives the boss in `p_slot`, null for what its items give.
+func attacks_for(p_slot: int) -> Variant:
+	var f: BossEncounter = _by_slot.get(p_slot)
+	return f.attacks if f != null and f.holds(p_slot) else null
+
+
+## Whether `body` is a boss between two phases (a phase's "immune"), which nothing hurts.
+func shielded(body: Dictionary) -> bool:
+	if _by_slot.is_empty() or body.kind != "enemy":
+		return false
+	var f: BossEncounter = _by_slot.get(body.id)
+	return f != null and f.immune() and f.holds(body.id)
+
+
+## How much health `body` may still lose: a boss stops at the edge of a phase with "gate".
+func room(body: Dictionary) -> float:
+	if _by_slot.is_empty() or body.kind != "enemy" or not is_boss(body.id):
+		return INF
+	return (_by_slot[body.id] as BossEncounter).room()
+
+
+## A fight's boss is in this slot now.
+func holds_slot(f: BossEncounter) -> void:
+	_by_slot[f.slot] = f
+
+
+## The boss in `p_slot` died: its fight's reward and, once its group has fallen, its finale.
 func defeated(p_slot: int) -> void:
-	if stage != "fight" or p_slot != slot:
+	var f: BossEncounter = _by_slot.get(p_slot)
+	if f == null or f.stage != "fight" or f.slot != p_slot:
 		return
-	stage = "dead"
-	world.enemy_attacks.end_casts()
-	world.release_tide(10.0)
-	_send(world.ready_peers.keys())
-	print("[server] boss %s defeated" % def_id)
-	_drop(p_slot)
-	Hooks.emit("boss.killed", {"world": world, "enemy": p_slot, "def_id": def_id})
-	if world.run_over:
-		return
-	var ctx := {"world": world, "finale": str(_data().get("finale", "victory")), "def_id": def_id, "cancel": false}
-	Hooks.emit("finale.start", ctx)
-	if ctx.cancel:
-		return
-	if ctx.finale == "evacuation":
-		world.evacuation.start(point(), _data().get("evacuation", {}))
-	else:
-		world.finish_run(true)
+	_by_slot.erase(p_slot)
+	f.fell()
+	_quiet_down(f, p_slot, 10.0)
+	f.send(world.ready_peers.keys())
+	print("[server] boss %s defeated" % f.def_id)
+	_drop(f, p_slot)
+	Hooks.emit("boss.killed", {"world": world, "enemy": p_slot, "def_id": f.def_id, "fight": f.id})
+	_settle(f)
 
 
-## For a new run.
+## For a new run or level.
 func reset() -> void:
-	_immune = 0.0
-	attacks = null
-	stage = "idle"
-	def_id = ""
-	slot = -1
-	phase = 0
+	for f in _others:
+		if f.stage == "fight" and not f.mini and not f.gone():
+			world.enemies.kill(f.slot)
+		f.stage = "idle"
+		f.send(world.ready_peers.keys())
+	_others.clear()
+	_by_slot.clear()
+	main.clear()
 	world.enemy_attacks.end_casts()
 	world.release_tide(3.0)
 	world.evacuation.reset()
-	_send(world.ready_peers.keys())
+	main.send(world.ready_peers.keys())
 	if test and not world.ready_peers.is_empty():
 		activate.call_deferred({"kind": "none", "id": 0})
 
 
-## The director's pace while the fight is on.
+## The director's pace while fights are on: that of the one that holds it back the most.
 func director_scale() -> float:
-	return float(_data().get("director_rate", 1.0)) if stage in ["arriving", "fight"] else 1.0
+	var out := INF
+	for f in _all():
+		if f.running():
+			out = minf(out, float(f.data().get("director_rate", 1.0)))
+	return 1.0 if out == INF else out
 
 
-## What clients know of the fight.
+## What clients know of the main fight.
 func state() -> Dictionary:
-	var out := {"stage": stage, "def_id": def_id, "slot": slot, "phase": phase,
-		"phases": (_data().get("phases", []) as Array).size(), "hp": 0.0, "max_hp": 1.0}
-	if stage == "fight":
-		out.hp = world.enemies.hp[slot]
-		out.max_hp = world.enemies.max_hp[slot]
-	return out
+	return main.state()
 
 
-## A player who joins (or comes back) gets the fight as it stands.
+## A player who joins (or comes back) gets the fights as they stand.
 func send_to(peer: int) -> void:
-	_send([peer])
+	main.send([peer])
+	for f in _others:
+		f.send([peer])
 	world.send_tide(peer)
 	for t: Dictionary in world.enemy_attacks.telegraphs():
 		world._s_telegraph.rpc_id(peer, t)
 
 
-func _send(peers: Array) -> void:
-	for rp: int in peers:
-		if world._reachable(rp):
-			world._s_boss.rpc_id(rp, state())
+func _all() -> Array[BossEncounter]:
+	var out: Array[BossEncounter] = [main]
+	out.append_array(_others)
+	return out
 
 
-## Where a "tide" of a boss sends the sea: {"above": metres over the ground at the boss point}, {"height": as the
-## planet's tide counts it} or {"low": true}, the planet's own low water. NAN for none or no tide here.
-func tide_height(spec: Dictionary) -> float:
-	if spec.is_empty() or world.level.tide == null:
-		return NAN
-	if spec.has("above"):
-		return point().y + float(spec.above)
-	if spec.has("height"):
-		return float(spec.height)
-	return float(world.level.tide.clock.rules.low) if spec.get("low", false) else NAN
+func _find(p_id: int) -> BossEncounter:
+	if p_id == 0:
+		return main
+	for f in _others:
+		if f.id == p_id:
+			return f
+	return null
 
 
-func _call_tide(spec: Dictionary) -> void:
-	var height := tide_height(spec)
-	if not is_nan(height):
-		world.call_tide(height, float(spec.get("seconds", 6.0)))
+func _step_one(f: BossEncounter, dt: float) -> void:
+	if f.gone():
+		# Removed without being killed (a mod, a test): the point can be activated again.
+		_lost(f)
+		return
+	f.step(dt)
+
+
+## Whether a fight of this group is still on.
+func _group_on(group: String) -> bool:
+	return _all().any(func(f: BossEncounter) -> bool: return f.group == group and f.running())
+
+
+## A fight that is no longer fought leaves its attacks and its sea behind: all of them once no other great fight is on,
+## its own boss's only while one is.
+func _quiet_down(f: BossEncounter, p_slot: int, tide_seconds: float) -> void:
+	if f.mini or _all().any(func(o: BossEncounter) -> bool: return o != f and o.running() and not o.mini):
+		if p_slot >= 0:
+			world.enemy_attacks.end_casts_of(p_slot)
+		return
+	world.enemy_attacks.end_casts()
+	world.release_tide(tide_seconds)
+
+
+## A fight ends without a death.
+func _lost(f: BossEncounter) -> void:
+	var was := f.slot
+	var group := f.group
+	# The slot may be another boss's by now.
+	if _by_slot.get(was) == f:
+		_by_slot.erase(was)
+	f.clear()
+	_quiet_down(f, was, 3.0)
+	f.send(world.ready_peers.keys())
+	if f != main:
+		_others.erase(f)
+	elif test and not world.ready_peers.is_empty():
+		activate.call_deferred({"kind": "none", "id": 0})
+	# The rest of its group may all be dead already.
+	if group != "" and not _group_on(group):
+		for o in _all():
+			if o.group == group and o.stage == "dead":
+				_settle(o)
+				return
+
+
+## After a death: the finale, once nobody of the group is left fighting.
+func _settle(f: BossEncounter) -> void:
+	if f.group != "" and _group_on(f.group):
+		return
+	var fallen: Array[BossEncounter] = []
+	for o in _all():
+		if o == f or (f.group != "" and o.group == f.group and o.stage == "dead"):
+			fallen.append(o)
+	# The finale of the first that has one, the main fight's before the others'.
+	var last := f
+	var what := ""
+	for o in fallen:
+		what = _finale_of(o)
+		if what != "":
+			last = o
+			break
+	for o in fallen:
+		if o != main:
+			_others.erase(o)
+		else:
+			# Its group is over: a later one of the same name does not bring the point's finale again.
+			main.group = ""
+	# The main fight tells "finale.start" even of no finale, as it always has: a mode may go on from there.
+	if world.run_over or (what == "" and not (f == main or main in fallen)):
+		return
+	var ctx := {"world": world, "finale": what, "def_id": last.def_id, "cancel": false, "fight": last.id}
+	Hooks.emit("finale.start", ctx)
+	if ctx.cancel or ctx.finale == "":
+		return
+	if ctx.finale == "evacuation":
+		if world.evacuation.stage == "none":
+			world.evacuation.start(point(), last.data().get("evacuation", {}))
+	else:
+		world.finish_run(true)
+
+
+## What a fight's death leads to: what was asked, else what the boss says; said nothing, the main fight wins the run and
+## every other one brings only its reward.
+func _finale_of(f: BossEncounter) -> String:
+	return str(f.finale) if f.finale != null else str(f.data().get("finale", "victory" if f == main else ""))
 
 
 ## What the boss leaves behind: every living player is thrown their own copies, from where it fell.
-func _drop(p_slot: int) -> void:
-	var drops: Dictionary = _data().get("drops", {})
+func _drop(f: BossEncounter, p_slot: int) -> void:
+	var drops: Dictionary = f.data().get("drops", {})
 	if drops.is_empty():
 		return
 	var at := world.enemies.pos[p_slot]
@@ -282,45 +496,3 @@ func _drop(p_slot: int) -> void:
 			if Content.items.has(id):
 				for k in int(drops[id]):
 					world.pickups.launch(id, at, p)
-
-
-func _data() -> Dictionary:
-	var def: EnemyDef = Content.enemies.get(def_id)
-	return def.boss if def else {}
-
-
-func _spawn() -> void:
-	var def: EnemyDef = Content.enemies[def_id]
-	var data := def.boss
-	var players := maxi(world.run_player_count(), 1)
-	var mult := (1.0 + float(data.get("health_per_difficulty", 0.0)) * maxf(world.difficulty - 1.0, 0.0)) \
-		* (1.0 + float(data.get("health_per_player", 0.0)) * (players - 1)) * test_health
-	slot = world.enemies.spawn(def_id, point(), {}, mult)
-	gen = world.enemies.gen[slot]
-	stage = "fight"
-	phase = 0
-	_health_wait = 0.0
-	print("[server] boss %s arrived: %.0f health for %d players" % [def_id, world.enemies.max_hp[slot], players])
-	Hooks.emit("boss.spawned", {"world": world, "enemy": slot, "def_id": def_id})
-	var phases: Array = data.get("phases", [])
-	if not phases.is_empty():
-		_enter_phase()
-	else:
-		_send(world.ready_peers.keys())
-
-
-func _enter_phase() -> void:
-	var data: Dictionary = (_data().phases as Array)[phase]
-	phase += 1
-	var ctx := {"world": world, "enemy": slot, "def_id": def_id, "phase": phase,
-		"items": (data.get("items", {}) as Dictionary).duplicate(), "tide": (data.get("tide", {}) as Dictionary).duplicate(),
-		"immune": float(data.get("immune", 0.0)), "attacks": data.get("attacks")}
-	Hooks.emit("boss.phase", ctx)
-	if ctx.attacks != null:
-		attacks = (ctx.attacks as Array).duplicate()
-	_immune = float(ctx.immune)
-	world.enemies.add_items(slot, ctx.items)
-	world.enemy_attacks.watch(slot)
-	_call_tide(ctx.tide)
-	print("[server] boss phase %d at %.0fs" % [phase, world.run_time])
-	_send(world.ready_peers.keys())
