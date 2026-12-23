@@ -167,10 +167,7 @@ func step(dt: float) -> void:
 		var nearest: Vector3 = foes[0][1] if e.sides.active else _nearest(e.pos[slot], foes)
 		var dist := Vector2(nearest.x - e.pos[slot].x, nearest.z - e.pos[slot].z).length()
 		if e.sides.active:
-			var at := 0
-			while foes[at][1] != nearest:
-				at += 1
-			dist = maxf(dist - e.sides.extra_reach(foes[at][0]), 0.0)
+			dist = maxf(dist - e.sides.extra_reach(foes[0][0]), 0.0)
 		var ready: Array[String] = []
 		for id: String in c.cooldowns:
 			var def: EnemyAttackDef = Content.enemy_attacks[id]
