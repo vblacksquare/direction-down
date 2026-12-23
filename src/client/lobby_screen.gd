@@ -1,8 +1,8 @@
 class_name LobbyScreen
 extends Control
-## The lobby: the players on the left with the address for friends, the hero in the middle, the server's
-## settings and mods on the right, the ready button at the bottom. Shows the state the server sends and reports
-## what the player does; Main carries it to the Lobby node.
+## The lobby: the players on the left with the address for friends, the hero in the middle, on the right a card of the
+## lobby's settings and one of the server's mods, the ready button at the bottom. Shows the state the server sends and
+## reports what the player does; Main carries it to the Lobby node.
 
 signal ready_toggled(ready: bool)
 signal character_chosen(character: String)
@@ -14,6 +14,13 @@ const MARGIN := 40.0
 const LIST_WIDTH := 290.0
 const INFO_WIDTH := 330.0
 const READY_WIDTH := 300.0
+## A canvas narrower than this (a small window, a large interface) has smaller margins and a narrower right side, so
+## that the ready button stays between the two.
+const NARROW := 1000.0
+## Narrower still: both sides give up some width of their own.
+const TIGHT := 860.0
+## The least height of a canvas with room for the large title and every address.
+const LOW := 560.0
 const PLAYER_STEP := 1
 const ENEMY_STEP := 25
 
@@ -34,8 +41,10 @@ var tab_cards: Dictionary = {}
 var mode_cards: Dictionary = {}
 ## DifficultyDef id -> its card; empty if there is only one.
 var difficulty_cards: Dictionary = {}
-## Modifier id -> its CheckButton.
-var modifier_buttons: Dictionary = {}
+## Opens the picker of run modifiers; hidden in a mode that takes none.
+var modifiers_button: Button
+## The picker, while it is open.
+var modifier_picker: ModifierPicker
 ## "max_players" / "max_enemies" -> [minus, value label, plus].
 var steppers: Dictionary = {}
 
@@ -47,17 +56,20 @@ var _status: Label
 var _settings: Dictionary = {}
 ## Tab -> the mode last shown on it: going back to a tab goes back to it.
 var _last_mode: Dictionary = {}
-## The modifiers, hidden in a mode that takes none.
+## The modifiers' button and the names of those chosen, hidden in a mode that takes none.
 var _modifiers: VBoxContainer
+var _modifier_names: Label
 var _own_ready := false
 var _own_character := ""
 var _countdown := 0.0
 var _waiting := ""
 ## The character to go back to if the selection is left without a choice.
 var _before := ""
-## Modifier id -> the line that says why it is closed.
-var _locked_notes: Dictionary = {}
 var _edits := false
+var _slab: InkPanel
+var _column: VBoxContainer
+var _side: ScrollContainer
+var _bottom: VBoxContainer
 
 
 func _init() -> void:
@@ -101,6 +113,9 @@ func _ready() -> void:
 	_build_players()
 	_build_server()
 	_build_bottom()
+	resized.connect(_arrange)
+	_arrange()
+	Hooks.on("unlocks.changed", _on_unlocks_changed)
 	Hooks.emit("lobby.ready", {"screen": self, "box": _mods.get_parent()})
 
 
@@ -220,24 +235,52 @@ func _unhandled_input(event: InputEvent) -> void:
 
 # --- Layout ------------------------------------------------------------------
 
+## The parts' places for the size of the canvas.
+func _arrange() -> void:
+	var narrow := size.x > 0.0 and size.x < NARROW
+	var low := size.y > 0.0 and size.y < LOW
+	var tight := size.x > 0.0 and size.x < TIGHT
+	var margin := MARGIN * (0.6 if narrow else 1.0)
+	var list_width := LIST_WIDTH - (60.0 if tight else 0.0)
+	var info_width := INFO_WIDTH - (50.0 if tight else 40.0 if narrow else 0.0)
+	# The players' card is as wide on the right of its column as on the left of it.
+	_slab.offset_right = margin * 2.0 + list_width
+	_column.offset_left = margin
+	_column.offset_right = margin + list_width
+	_column.offset_top = margin * (0.3 if low else 1.0)
+	_column.offset_bottom = -margin * (0.3 if low else 1.0)
+	# The scroll bar stands in the margin, against the edge of the screen.
+	_side.offset_left = -margin - info_width - 4.0
+	_side.offset_right = -6.0
+	_side.offset_top = margin
+	_side.offset_bottom = -margin
+	(_side.get_child(0) as MarginContainer).add_theme_constant_override("margin_right", int(margin - 6.0 - 8.0))
+	# The ready button between the two sides, in the middle of the screen where there is room.
+	var left := _slab.offset_right
+	var right := size.x - margin - info_width
+	var wide := clampf(right - left - 16.0, 170.0, READY_WIDTH)
+	var centre := clampf(size.x * 0.5, left + 8.0 + wide * 0.5, maxf(left + 8.0 + wide * 0.5, right - 8.0 - wide * 0.5))
+	_bottom.offset_left = centre - size.x * 0.5 - wide * 0.5
+	_bottom.offset_right = centre - size.x * 0.5 + wide * 0.5
+	_bottom.offset_top = -margin
+	_bottom.offset_bottom = -margin
+	_status.custom_minimum_size.x = wide
+
+
 func _build_players() -> void:
-	var slab := InkPanel.make(Vector4.ZERO, Vector2(0, 90), 23, Vector4(40, 30, 0, 30))
-	slab.name = "Slab"
-	slab.rough = 5.0
-	_page.add_child(slab)
-	slab.set_anchors_and_offsets_preset(Control.PRESET_LEFT_WIDE)
-	slab.offset_right = MARGIN + LIST_WIDTH + 70.0
-	var column := VBoxContainer.new()
+	_slab = InkPanel.make(Vector4.ZERO, Vector2.ZERO, 23, Vector4(40, 30, 0, 30))
+	_slab.name = "Slab"
+	_slab.rough = 4.0
+	_page.add_child(_slab)
+	_slab.set_anchors_and_offsets_preset(Control.PRESET_LEFT_WIDE)
+	_column = VBoxContainer.new()
+	var column := _column
 	column.name = "Players"
 	column.add_theme_constant_override("separation", 8)
 	_page.add_child(column)
 	# A low canvas (a large interface) keeps its height for the list of players.
-	var low := get_viewport_rect().size.y < 560.0
+	var low := get_viewport_rect().size.y < LOW
 	column.set_anchors_preset(Control.PRESET_LEFT_WIDE)
-	column.offset_left = MARGIN
-	column.offset_right = MARGIN + LIST_WIDTH
-	column.offset_top = MARGIN * (0.3 if low else 1.0)
-	column.offset_bottom = -MARGIN * (0.3 if low else 1.0)
 	column.add_child(UiTheme.heading(tr("LOBBY_TITLE"), 30 if low else 46))
 	column.add_child(UiTheme.rule())
 	var scroll := ScrollContainer.new()
@@ -257,8 +300,9 @@ func _build_players() -> void:
 		field.editable = false
 		field.text = line
 		column.add_child(field)
-	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", 8)
+	var row := HFlowContainer.new()  # one under the other where the column has no room for both
+	row.add_theme_constant_override("h_separation", 8)
+	row.add_theme_constant_override("v_separation", 8)
 	column.add_child(row)
 	leave_button = _button("RUN_MENU", leave_requested.emit)
 	leave_button.name = "Leave"
@@ -269,33 +313,37 @@ func _build_players() -> void:
 	var talk := _button("LOBBY_CHAT", chat_requested.emit)
 	talk.name = "Chat"
 	talk.visible = ChatView.enabled()
-	column.add_child(talk)
+	# A low canvas has no height to spare for a line of its own.
+	(row if low else column).add_child(talk)
+	if low:
+		row.move_child(talk, 1)
 
 
+## The right side: the card of the lobby's settings and under it the card of the server's mods, scrolled together.
 func _build_server() -> void:
-	var panel := PanelContainer.new()
-	panel.name = "Server"
-	_page.add_child(panel)
-	panel.set_anchors_preset(Control.PRESET_RIGHT_WIDE)
-	panel.offset_left = -MARGIN - INFO_WIDTH
-	panel.offset_right = -MARGIN
-	panel.offset_top = MARGIN
-	panel.offset_bottom = -MARGIN
-	var scroll := ScrollContainer.new()
-	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	panel.add_child(scroll)
-	var box := VBoxContainer.new()
-	box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	box.add_theme_constant_override("separation", 8)
-	scroll.add_child(box)
-	box.add_child(UiTheme.heading(tr("LOBBY_SERVER"), 30))
-	box.add_child(UiTheme.rule())
+	_side = ScrollContainer.new()
+	_side.name = "Server"
+	_side.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	_side.follow_focus = true
+	_page.add_child(_side)
+	_side.set_anchors_preset(Control.PRESET_RIGHT_WIDE)
+	var gap := MarginContainer.new()  # between the cards and the scroll bar
+	gap.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	gap.add_theme_constant_override("margin_left", 4)
+	_side.add_child(gap)
+	var cards := VBoxContainer.new()
+	cards.add_theme_constant_override("separation", 14)
+	gap.add_child(cards)
+	var box := _card(cards, "Settings", "LOBBY_SETTINGS", 30)
 	_host_note = _text("", 14, UiStyle.text_dim)
 	box.add_child(_host_note)
 	_build_modes(box)
 	_build_difficulty(box)
+	_build_modifiers(box)
+	box.add_child(UiTheme.rule())
 	box.add_child(_stepper("max_players", "LOBBY_MAX_PLAYERS", PLAYER_STEP,
 		MatchSettings.MIN_PLAYERS, MatchSettings.MAX_PLAYERS))
+	box.add_child(_stepper("max_enemies", "LOBBY_MAX_ENEMIES", ENEMY_STEP, ENEMY_STEP, MatchSettings.MAX_ENEMIES))
 	var fire := HBoxContainer.new()
 	var fire_label := _text(tr("LOBBY_FRIENDLY_FIRE"), 16, UiStyle.text)
 	fire_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -305,15 +353,28 @@ func _build_server() -> void:
 	friendly_fire.toggled.connect(func(on: bool) -> void: settings_changed.emit({"friendly_fire": on}))
 	fire.add_child(friendly_fire)
 	box.add_child(fire)
-	box.add_child(_stepper("max_enemies", "LOBBY_MAX_ENEMIES", ENEMY_STEP, ENEMY_STEP, MatchSettings.MAX_ENEMIES))
-	_build_modifiers(box)
-	box.add_child(UiTheme.rule())
-	box.add_child(UiTheme.heading(tr("LOBBY_MODS"), 24))
+	var mods_box := _card(cards, "Mods", "LOBBY_MODS", 22)
 	_mods = VBoxContainer.new()
 	_mods.add_theme_constant_override("separation", 4)
-	box.add_child(_mods)
+	mods_box.add_child(_mods)
 	for mod: Dictionary in server_mods:
 		_mods.add_child(_mod_row(mod))
+
+
+## A card of the right side with its heading; returns the column in it.
+func _card(cards: VBoxContainer, id: String, title: String, size_px: int) -> VBoxContainer:
+	var panel := PanelContainer.new()
+	panel.name = id
+	panel.add_theme_stylebox_override("panel", InkBox.make(UiStyle.ink, Vector2(18, 16), Vector2.ZERO, 4))
+	cards.add_child(panel)
+	var box := VBoxContainer.new()
+	box.add_theme_constant_override("separation", 8)
+	panel.add_child(box)
+	var heading := UiTheme.heading(tr(title), size_px)
+	heading.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	box.add_child(heading)
+	box.add_child(UiTheme.rule())
+	return box
 
 
 ## The tabs "story" and "trials" and, under them, a card for every mode of the tab.
@@ -410,46 +471,40 @@ static func _tier_part(key: String, value: String) -> String:
 	return "" if text == key or "%s" not in text else text % value
 
 
-## Everybody sees what is on and what it does; the host switches.
+## The button that opens the picker, and what is on: everybody sees it, the host switches.
 func _build_modifiers(box: VBoxContainer) -> void:
 	if Content.modifiers.is_empty():
 		return
 	_modifiers = VBoxContainer.new()
 	_modifiers.name = "Modifiers"
-	_modifiers.add_theme_constant_override("separation", 8)
+	_modifiers.add_theme_constant_override("separation", 4)
 	_modifiers.visible = false
 	box.add_child(_modifiers)
-	box = _modifiers
-	box.add_child(UiTheme.rule())
-	box.add_child(UiTheme.heading(tr("LOBBY_MODIFIERS"), 24))
-	for def: ModifierDef in Content.modifiers.values():
-		var row := HBoxContainer.new()
-		var label := _text(tr(def.name_key), 16, UiStyle.text)
-		label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		row.add_child(label)
-		var check := CheckButton.new()
-		check.name = "Modifier_" + def.id
-		check.disabled = true
-		check.toggled.connect(_toggle_modifier.bind(def.id))
-		row.add_child(check)
-		box.add_child(row)
-		box.add_child(_text(tr(def.desc_key), 13, UiStyle.text_dim))
-		modifier_buttons[def.id] = check
-		var note := _text("", 13, UiStyle.gold)
-		note.visible = false
-		box.add_child(note)
-		_locked_notes[def.id] = note
-	Hooks.on("unlocks.changed", _on_unlocks_changed)
+	modifiers_button = _button("LOBBY_MODIFIERS_BUTTON", open_modifiers)
+	modifiers_button.name = "OpenModifiers"
+	# A long word on a narrow card.
+	modifiers_button.add_theme_font_size_override("font_size", 18)
+	_modifiers.add_child(modifiers_button)
+	_modifier_names = _text("", 13, UiStyle.text_dim)
+	_modifiers.add_child(_modifier_names)
 
 
-func _toggle_modifier(on: bool, id: String) -> void:
-	if _settings.is_empty():
+func open_modifiers() -> void:
+	if modifier_picker or _settings.is_empty():
 		return
-	var chosen: Array = (_settings.get("modifiers", []) as Array).duplicate()
-	chosen.erase(id)
-	if on:
-		chosen.append(id)
-	settings_changed.emit({"modifiers": chosen})
+	modifier_picker = ModifierPicker.new()
+	modifier_picker.name = "ModifierPicker"
+	add_child(modifier_picker)
+	modifier_picker.changed.connect(func(chosen: Array) -> void: settings_changed.emit({"modifiers": chosen}))
+	modifier_picker.closed.connect(_on_picker_closed)
+	modifier_picker.show_settings(_settings.get("modifiers", []), _edits)
+	modifier_picker.focus_first()
+
+
+func _on_picker_closed() -> void:
+	modifier_picker = null
+	if modifiers_button.is_visible_in_tree():
+		modifiers_button.grab_focus()
 
 
 func _show_options(host: bool) -> void:
@@ -457,17 +512,22 @@ func _show_options(host: bool) -> void:
 		var card: ChoiceCard = difficulty_cards[id]
 		card.chosen = id == _settings.get("difficulty", RunOptions.NORMAL)
 		card.disabled = not host
-	for id: String in modifier_buttons:
-		var check: CheckButton = modifier_buttons[id]
-		var on: bool = id in _settings.get("modifiers", [])
-		# Closed until somebody here has earned it; one already on can still be turned off.
-		var givers := Unlocks.givers("modifier", id)
-		var closed := not givers.is_empty() and not Unlocks.team_modifiers.has(id)
-		check.set_pressed_no_signal(on)
-		check.disabled = not host or (closed and not on)
-		var note: Label = _locked_notes[id]
-		note.visible = closed
-		note.text = tr("LOBBY_LOCKED") % Describe.label(givers[0].desc_key, givers[0].id) if closed else ""
+	if _modifiers == null:
+		return
+	var chosen: Array = _settings.get("modifiers", [])
+	var names: PackedStringArray = []
+	for id: String in chosen:
+		var def: ModifierDef = Content.modifiers.get(id)
+		if def:
+			names.append(Describe.label(def.name_key, id))
+	modifiers_button.text = tr("LOBBY_MODIFIERS_BUTTON").to_upper() + (" · %d" % names.size() if not names.is_empty() else "")
+	_modifier_names.text = ", ".join(names) if not names.is_empty() else tr("LOBBY_MODIFIERS_NONE")
+	if modifier_picker:
+		# The host went to a chapter meanwhile: nothing here to pick.
+		if _modifiers.visible:
+			modifier_picker.show_settings(chosen, host)
+		else:
+			modifier_picker.close()
 
 
 func _on_unlocks_changed(_ctx: Dictionary) -> void:
@@ -476,7 +536,8 @@ func _on_unlocks_changed(_ctx: Dictionary) -> void:
 
 
 func _build_bottom() -> void:
-	var box := VBoxContainer.new()
+	_bottom = VBoxContainer.new()
+	var box := _bottom
 	box.name = "Bottom"
 	box.add_theme_constant_override("separation", 8)
 	box.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -484,14 +545,9 @@ func _build_bottom() -> void:
 	box.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
 	box.grow_horizontal = Control.GROW_DIRECTION_BOTH
 	box.grow_vertical = Control.GROW_DIRECTION_BEGIN
-	box.offset_left = -READY_WIDTH * 0.5
-	box.offset_right = READY_WIDTH * 0.5
-	box.offset_top = -MARGIN
-	box.offset_bottom = -MARGIN
 	_status = HudStyle.caption(22)
 	_status.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_status.custom_minimum_size.x = READY_WIDTH
 	box.add_child(_status)
 	character_button = _button("LOBBY_CHARACTER", open_select)
 	character_button.name = "Character"
@@ -501,7 +557,8 @@ func _build_bottom() -> void:
 		ready_toggled.emit(not _own_ready))
 	ready_button.name = "Ready"
 	ready_button.custom_minimum_size.y = 58
-	ready_button.add_theme_font_size_override("font_size", 36)
+	# A large text on a narrow canvas would push the button under the cards beside it.
+	ready_button.add_theme_font_size_override("font_size", 26 if get_viewport_rect().size.x < TIGHT else 36)
 	UiTheme.primary(ready_button)
 	box.add_child(ready_button)
 

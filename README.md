@@ -141,14 +141,16 @@ the starting weapons). All of it is data mods can add to ([docs/modding.md](docs
 
 ## The lobby
 
-Players who join wait in the lobby: the list of players with their characters and "Готов" marks, the address
-and port to give to friends, the server's mods (with a mark for one this game lacks) and its settings. The run
+Players who join wait in the lobby: on the left the list of players with their characters and "Готов" marks and
+the address and port to give to friends, on the right a card of the lobby's settings and a card of the server's mods
+(with a mark for one this game lacks). The run
 starts when everyone is ready, after a 3 s countdown that a player cancels by taking the ready back; a newcomer
 cancels it too. "Персонаж" opens the character selection again.
 
 The host first picks what to play on one of two tabs. «Сюжет» shows the chapters, so far one, «Начало»: only the
 difficulty is chosen for it. «Испытания» is the same run with any number of run modifiers on top (no jump, bursting
 bodies, no health regeneration, ambushes at chests, melting gold, a hunting elite, one life; each says its numbers).
+They are picked on a page that «Модификаторы» opens: what each does, what opens a closed one and how many are on.
 The other settings are the difficulty (Затишье, Обычная, Тяжёлая, Беспощадная, each a card with what it changes), the
 player limit, friendly fire (players' weapons, projectiles and chain lightning hurt other
 players, through the usual damage pipeline; off by default) and the enemy limit. Only the host changes them:

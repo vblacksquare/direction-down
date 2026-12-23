@@ -2591,7 +2591,7 @@ mods.
 | --- | --- |
 | `menu.ready` | `menu, box` (the main menu's column of buttons: add your own) |
 | `hud.ready` | `world, hud` (a CanvasLayer: add your own Controls) |
-| `lobby.ready` | `screen, box` (the lobby's column of server settings and mods: add your own) |
+| `lobby.ready` | `screen, box` (the column of the lobby's card of server mods: add your own) |
 | `ui.theme` | `theme` (Godot's default theme, in the game's look): change styleboxes, fonts, sizes and icons of all controls; the type `InkPanel` with a stylebox `panel` replaces the slabs of ink. Emitted at start and when UiStyle changes |
 | `hud.toast` | `world, hud, text, color, cancel`: a message is about to show at the top; change it or cancel it to show your own |
 | `hud.pickup` | `world, hud, item` (ItemDef), `cancel`: the band about an item just picked up is about to show |

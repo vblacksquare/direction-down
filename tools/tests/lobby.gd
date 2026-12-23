@@ -323,6 +323,7 @@ func _check_screen() -> void:
 		screen.show_state(state, 1)
 		await _frames(3)
 		_check_layout("lobby %s" % size, screen._page, screen.get_viewport_rect())
+		_check_cards("lobby %s" % size, screen)
 		screen.open_select()
 		await _frames(3)
 		_check_layout("lobby select %s" % size, screen.select, screen.get_viewport_rect())
@@ -340,6 +341,24 @@ func _check_screen() -> void:
 	summary.lobby_pressed.connect(func() -> void: asked.append(true))
 	summary.lobby_button.pressed.emit()
 	_check("asking for the lobby is one vote", [asked, summary.again_button.disabled], [[true], true])
+
+
+## The buttons by the address keep clear of the players' card's edge, as far from it on the right as on the left;
+## the ready button stands between the two sides.
+func _check_cards(at: String, screen: LobbyScreen) -> void:
+	var slab: Control = screen._page.get_node("Slab")
+	var column: Control = screen._page.get_node("Players")
+	var card := slab.get_global_rect()
+	var list := column.get_global_rect()
+	_check("%s: the players' card pads both sides alike" % at,
+		is_equal_approx(list.position.x - card.position.x, card.end.x - list.end.x), true)
+	for button: Button in column.find_children("*", "Button", true, false):
+		var r := button.get_global_rect()
+		if r.size.x > 0.0 and (r.position.x < list.position.x - 0.5 or r.end.x > list.end.x + 0.5):
+			_check("%s: %s stays in the players' column" % [at, button.name], r, list)
+	var ready := screen.ready_button.get_global_rect()
+	_check("%s: the ready button is between the players and the settings" % at,
+		[ready.position.x >= card.end.x, ready.end.x <= screen._side.get_global_rect().position.x], [true, true])
 
 
 ## The hero in the middle of the lobby is the one this player will play: the choice it came with, then what the server's

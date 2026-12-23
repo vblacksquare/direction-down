@@ -158,18 +158,27 @@ func _check_screens() -> void:
 	var state := {"open": true, "countdown": 0.0, "settings": settings.to_dict(), "host_known": true,
 		"members": [[1, "Host", "", false, true], [2, "Guest", "", false, false]]}
 	lobby.show_state(state, 2)
-	var volatile: CheckButton = lobby.modifier_buttons.volatile
+	lobby.modifiers_button.pressed.emit()
+	var picker: ModifierPicker = lobby.modifier_picker
+	var volatile: CheckButton = picker.checks.volatile
 	var chosen := func() -> Array:
 		return lobby.difficulty_cards.values().filter(func(c: ChoiceCard) -> bool: return c.chosen)
 	var hard: ChoiceCard = lobby.difficulty_cards.hard
 	_check("a guest sees what is chosen", [chosen.call(), volatile.button_pressed,
-		lobby.modifier_buttons.no_jump.button_pressed], [[hard], true, false])
+		picker.checks.no_jump.button_pressed], [[hard], true, false])
+	_check("... and how many are on", [picker._count.text, lobby.modifiers_button.text],
+		[(tr("LOBBY_MODIFIERS_ON") % [1, MODIFIERS.size()]).to_upper(), tr("LOBBY_MODIFIERS_BUTTON").to_upper() + " · 1"])
 	_check("... and cannot change it", [hard.disabled, volatile.disabled], [true, true])
 	lobby.show_state(state, 1)
 	_check("the host can", [hard.disabled, volatile.disabled], [false, false])
-	(lobby.modifier_buttons.no_jump as CheckButton).button_pressed = true
+	(picker.checks.no_jump as CheckButton).button_pressed = true
 	(lobby.difficulty_cards.calm as ChoiceCard).pressed.emit()
 	_check("... and says so to the server", sent, [{"modifiers": ["volatile", "no_jump"]}, {"difficulty": "calm"}])
+	state.settings.mode = "story"
+	state.settings.modifiers = []
+	lobby.show_state(state, 1)
+	_check("a chapter has no modifiers: the button and the picker go", [lobby.modifiers_button.is_visible_in_tree(),
+		lobby.modifier_picker], [false, null])
 	lobby.queue_free()
 
 	var label := RunOptions.text_of({"difficulty": "hard", "modifiers": ["volatile"]})
