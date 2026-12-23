@@ -16,7 +16,8 @@ my_mod/
 An icon is one of two kinds:
 
 - `.png`: a picture in its own colours on a transparent background (256×256 works well). It is shown as it is, over
-  a glow in the item's rarity colour. Items in a pack are drawn this way; the icons of one pack share a style.
+  a glow in the item's rarity colour; an ability's fills its slot. Items in a pack and the abilities are drawn
+  this way; the icons of one pack share a style.
 - `.svg`: a white sign (`stroke="#fff"` on a 24×24 view box works best), which the HUD tints in the item's rarity
   colour or the ability's colour. It goes first when there are both.
 
