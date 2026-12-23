@@ -237,8 +237,9 @@ func _show_fire() -> void:
 		fire.hide()
 		return
 	var share := Evacuation.fire_share(state, clock + _after)
-	# A little past the corners of the map: what lies round it burns too.
-	fire.show_fire(state.center, state.fog_from * share * 1.6, share)
+	# The server's own circle, and how fast it widens: the fire seen runs about it, and on past the map.
+	var spread := maxf(float(state.burn) * Evacuation.SPREAD, 0.01)
+	fire.show_fire(state.center, state.fog_from * share, _since - Evacuation.LIFT, state.fog_from / spread)
 
 
 ## How much of the sight should be unfolded now. It never folds back while the boss lives, even if that heals.

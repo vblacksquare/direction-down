@@ -1930,6 +1930,28 @@ change `immune` and `attacks`, and clients hear `boss.changed` for their own bar
 boss point at all (the planet is won some other way, see [Objectives](#objectives), since API 1.16). A boss may also
 name planets itself, `boss: {"planets": ["ashen_coast"]}`, and waits there beside the planet's own.
 
+**The finale's looks.** What the way off the planet looks like is the client's own and the client hook `finale.look`
+changes it: it runs as each part is made, with `part` and its `look` (mutable). The part `fire`, the planet burning
+after the ship's shot (`Hellfire.LOOK`):
+
+| Key | What |
+| --- | --- |
+| `noise`, `cracks` | Pictures, seamless: a path of the game's or of a mod's (`user://` PNG too) |
+| `char_color`, `ash_color` | The burnt ground |
+| `ember_color`, `ember_deep` | The glow in its cracks, hottest and cooled |
+| `flame_core`, `flame_color`, `flame_edge` | The flames from the root to the tips |
+| `smoke_color`, `sky_color`, `horizon_color`, `dust_color` | The smoke, the sky it takes, the glow under it, the dust of the shot |
+
+`noise` holds four patterns, one a channel (broad, fine, ridged, one that bends the others), `cracks` wide cracks, fine
+cracks, a number for every slab and broad patches; `tools/blender/fire_textures.py` makes both, start from it.
+
+```gdscript
+func _mod_init() -> void:
+	api.on("finale.look", func(ctx: Dictionary) -> void:
+		if ctx.part == "fire":
+			ctx.look.flame_color = Color(0.2, 0.5, 0.9))
+```
+
 **Finales.** When the boss dies, `finale.start` runs with the boss's `finale`. `victory` wins the run at once.
 `evacuation` is the Rotten Tree's: the ship in orbit locks its gun on the boss point through the sight that unfolded there during
 the fight and holds it, a landing zone opens, and once a player in it asks to leave, the void fog closes in on it. Whoever
@@ -2538,6 +2560,7 @@ during a run unless a handler lowers it.
 | `boss.phase` | `world, enemy, def_id, phase` (1 = the first) and mutable `items` (what the phase gives), `tide` (where the phase calls the sea), `immune` (seconds nothing hurts it) and `attacks` (EnemyAttackDef ids that replace what its items give; null: those) |
 | `boss.killed` | `world, enemy, def_id` |
 | `finale.start` | `world, finale` (the boss's, default `victory`), `def_id, cancel`: `victory` wins the run at once, `evacuation` brings the landing zone and the void fog; cancel to stage your own ending, and end the run yourself with `world.finish_run(true)` |
+| `finale.look` | `part, look` (client, mutable): the look of a part of the finale as it is made, `fire` for the burning land: see [the finale's looks](#bosses-and-finales) |
 | `evacuation.start` | `world, position, rules` (mutable: the rules `evacuation_*` and what the boss changed): the boss is dead and the ship aims |
 | `evacuation.open` | `world, position, radius`: the ship has locked on, the landing zone is open |
 | `evacuation.leave` | `world, player, time` (mutable: seconds until departure), `cancel`: a player in the zone wants to leave, the void fog is about to come |
