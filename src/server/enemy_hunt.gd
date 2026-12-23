@@ -38,17 +38,21 @@ const LEAP_PAUSE := 3.0
 const AROUND: Array[Vector2] = [Vector2(1.0, 0.0), Vector2(-1.0, 0.0), Vector2(0.0, 1.0), Vector2(0.0, -1.0),
 	Vector2(0.707, 0.707), Vector2(-0.707, 0.707), Vector2(0.707, -0.707), Vector2(-0.707, -0.707)]
 
-## Per enemy slot: seconds of a leap left (0: not leaping), and whether it is or was last under an overhang.
+## Per enemy slot: seconds of a leap left (0: not leaping), whether it is or was last under an overhang, and when (the
+## enemies' clock) it may leap again.
 var flight := PackedFloat64Array()
 var under := PackedByteArray()
+var _leap_at := PackedFloat64Array()
+## The players (peer -> true) that are not simply walked to, found once a step (look). A climber with any other has
+## nothing to plan unless it is high above it, so a level fight costs nothing here.
+var off_ground := {}
 ## What plan() found: the way to its prey, and the direction of the wall it clings to.
 var wall := Vector2.ZERO
 
 var _world: World
 var _enemies: EnemyWorld
-## peer -> [Prey, wall direction], looked at once a step.
+## peer -> [Prey, wall direction], as of this step.
 var _prey := {}
-var _prey_step := -1
 
 
 func _init(world: World, enemies: EnemyWorld) -> void:
@@ -59,11 +63,24 @@ func _init(world: World, enemies: EnemyWorld) -> void:
 func add_slot() -> void:
 	flight.append(0.0)
 	under.append(0)
+	_leap_at.append(0.0)
 
 
 func reset(i: int) -> void:
 	flight[i] = 0.0
 	under[i] = 0
+	_leap_at[i] = 0.0
+
+
+## Looks at every player [peer, position] at the start of a step.
+func look(targets: Array) -> void:
+	_prey.clear()
+	off_ground.clear()
+	for t: Array in targets:
+		var found := _look_at(t[1])
+		_prey[t[0]] = found
+		if found[0] != Prey.STANDING:
+			off_ground[t[0]] = true
 
 
 ## Whether enemy i is one of those that go up after their prey.
@@ -73,12 +90,13 @@ func hunts(i: int) -> bool:
 
 ## What enemy i, at `p`, does about a player `peer` at `at`. `reach_y`: how far up and down it bites. It may start a
 ## leap (then flight[i] is above 0).
-func plan(i: int, def: EnemyDef, p: Vector3, peer: int, at: Vector3, reach_y: float, dt: float) -> Way:
+func plan(i: int, def: EnemyDef, p: Vector3, peer: int, at: Vector3, reach_y: float) -> Way:
+	var prey: Array = _prey.get(peer, [])
+	if prey.is_empty():
+		return Way.GO
 	var up := at.y - p.y
 	var dist := Vector2(at.x - p.x, at.z - p.z).length()
-	var prey := _look_at(peer, at)
-	_enemies.jump_cd[i] -= dt
-	var ready := def.pounce > 0.0 and dist <= def.pounce and _enemies.jump_cd[i] <= 0.0 \
+	var ready := def.pounce > 0.0 and dist <= def.pounce and _enemies._clock >= _leap_at[i] \
 			and _enemies.attack_cd[i] <= 0.0 and _enemies.strike_wait[i] < 0.0
 	if prey[0] == Prey.UNDER:
 		# Got at only from below what is over it, by leaping in under it; over the top there is no way down to it.
@@ -120,13 +138,8 @@ func stays(p: Vector3, toward: Vector3, dist: float) -> bool:
 	return dist <= WAIT_NEAR or _world.level.height_at(p.x + toward.x, p.z + toward.z) > p.y + EnemyWorld.STEP_UP
 
 
-func _look_at(peer: int, at: Vector3) -> Array:
-	if _prey_step != _enemies._step_count:
-		_prey_step = _enemies._step_count
-		_prey.clear()
-	var found: Variant = _prey.get(peer)
-	if found != null:
-		return found
+## [Prey, the direction of the wall it hangs by] for a player at `at`.
+func _look_at(at: Vector3) -> Array:
 	var level := _world.level
 	var ground := level.height_at(at.x, at.z)
 	var out := [Prey.STANDING, Vector2.ZERO]
@@ -150,7 +163,6 @@ func _look_at(peer: int, at: Vector3) -> Array:
 			for d in AROUND:
 				if at.y - level.height_at(at.x + d.x * r, at.z + d.y * r) > PERCH:
 					out[0] = Prey.PERCHED
-	_prey[peer] = out
 	return out
 
 
@@ -166,7 +178,7 @@ func _leap(i: int, def: EnemyDef, p: Vector3, peer: int, at: Vector3) -> void:
 	_enemies.vel[i] = Vector3(to.x / t, rise, to.z / t)
 	flight[i] = t * 2.0
 	under[i] = 1 if _world.level.height_at(at.x, at.z) > at.y + 0.5 else 0
-	_enemies.jump_cd[i] = LEAP_PAUSE
+	_leap_at[i] = _enemies._clock + LEAP_PAUSE
 	_enemies.attack_cd[i] = def.attack_cooldown
 	_enemies.attack_count[i] = (_enemies.attack_count[i] + 1) % 256
 	_enemies.strike_peer[i] = peer

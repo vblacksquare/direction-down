@@ -37,6 +37,8 @@ const HEADWAY := 0.6
 const LOST := 6.0
 ## Separation looks at no more than this many touching neighbours (keeps dense crowds linear).
 const MAX_NEIGHBORS := 8
+## Nearer than this to a player (metres, squared) a jostled body looks for its neighbours every step.
+const CLOSE_SQ := 100.0
 ## Round giants neighbours are looked for this many grid cells away at most.
 const MAX_SPAN := 5
 ## A body wider than this may be touching one that does not see it in its one-cell search: it searches as far as it
@@ -648,6 +650,7 @@ func step(dt: float) -> void:
 	_rebuild_grid()
 	var targets := [] if world.enemies_frozen else world.alive_player_targets()
 	nav.step(targets)
+	hunt.look(targets)
 	var level := world.level
 	var far2 := far * far
 	for i in size:
@@ -778,8 +781,9 @@ func step(dt: float) -> void:
 				var aside := 1.0 if (i & 1) == 0 else -1.0
 				desired = Vector3(-desired.z * aside, 0.0, desired.x * aside)
 			# A climber after one it cannot walk to (EnemyHunt).
-			if not own and def.climbs and def.projectile == "":
-				way_up = hunt.plan(i, def, p, best_peer, target_pos, _reach_y(i), edt)
+			if not own and def.climbs and def.projectile == "" \
+					and (hunt.off_ground.has(best_peer) or p.y - target_pos.y >= MELEE_REACH_Y):
+				way_up = hunt.plan(i, def, p, best_peer, target_pos, _reach_y(i))
 				if way_up == EnemyHunt.Way.STRAIGHT:
 					desired = to / maxf(dist, 0.001)
 				elif way_up == EnemyHunt.Way.WAIT:
@@ -788,8 +792,8 @@ func step(dt: float) -> void:
 					if hunt.stays(p, desired, dist):
 						desired = Vector3.ZERO
 			# It does not walk after one that stands on its own back.
-			if not own and dist < radius_of(i) + BackField.MERGE and target_pos.y > p.y + height_of(i) - BACK_UNDER \
-					and target_pos.y < p.y + height_of(i) + BACK_UNDER and _on_a_back(best_peer):
+			if not own and target_pos.y > p.y + BACK_UNDER and dist < radius_of(i) + BackField.MERGE \
+					and absf(target_pos.y - p.y - height_of(i)) < BACK_UNDER and _on_a_back(best_peer):
 				desired = Vector3.ZERO
 
 		if hunt.flight[i] > 0.0:  # in the air on its own way
@@ -826,9 +830,10 @@ func step(dt: float) -> void:
 		# Not for one that gives way to nobody and has no smaller to hand a share to, nor for a jumper on its way over.
 		var leaping := _leaps[etype[i]] == 1 and v.y != 0.0
 		if not leaping and (_weight[i] < UNMOVABLE or _radius[i] > BIG_RADIUS):
-			if _calm[i] == 0 or (i + _step_count) & 1 == 0:
+			# Away from every player it is every other step too, however it stands.
+			if (_calm[i] == 0 and best_d2 < CLOSE_SQ) or (i + _step_count) & 1 == 0:
 				sep = _separation(i, c, ahead, _radius[i], _height[i], desired)
-				_calm[i] = 1 if _shift_x == 0.0 and _shift_z == 0.0 else 0
+				_calm[i] = 1 if absf(_shift_x) + absf(_shift_z) < SHUFFLE else 0
 				_sep[i] = sep
 				_held[i] = _held_by
 			else:
