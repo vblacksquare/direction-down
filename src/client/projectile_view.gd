@@ -35,8 +35,10 @@ class Shot:
 	var back := false
 
 
+## The server dropped everything in flight along with the last level.
 func level_changed(level: Level) -> void:
 	_level = level
+	_flying.clear()
 
 
 func setup(level: Level) -> void:

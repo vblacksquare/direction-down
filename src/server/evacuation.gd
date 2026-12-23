@@ -7,6 +7,9 @@ extends RefCounted
 ## in it. At the end those in the zone leave the planet, and only then the ship fires: hellfire runs from the zone over the
 ## whole sector and burns every enemy and every player who stayed behind. The run is won if anybody left.
 ##
+## In a mode with a journey (the story) the ship takes them on to the next planet instead (Journey), unless most of those
+## it takes voted to go home: "interact" in the zone during the countdown gives that vote or takes it back.
+##
 ## The numbers are the rules "evacuation_*" (Dials), changed by the boss (EnemyDef.boss "evacuation") and by the hook
 ## "evacuation.start".
 ## The clients know the times by the run's clock (World.run_time), so nothing has to be sent while it runs, and a
@@ -38,6 +41,10 @@ var _waits: Dictionary = {}
 ## Peer ids of those who left the planet: nothing hurts them any more; and of those still to burn.
 var saved: Array = []
 var _lost: Array = []
+## Peer id -> true: whoever wants the ship to take them home rather than on.
+var homeward: Dictionary = {}
+## Where it goes with them: decided as it leaves.
+var _home := false
 
 
 func _init(p_world: World) -> void:
@@ -75,6 +82,8 @@ func start(at: Vector3, changes: Dictionary = {}) -> void:
 	fog_from = _farthest_corner()
 	opens_at = world.run_time + float(rules.charge)
 	saved = []
+	homeward.clear()
+	_home = false
 	stage = "charge"
 	print("[server] evacuation: the ship has aimed in %.1fs" % rules.charge)
 	_send(world.ready_peers.keys())
@@ -96,8 +105,10 @@ func step(dt: float) -> void:
 		_depart()
 
 
-## A player pressed "interact": the countdown starts if they stand in the open zone.
+## A player pressed "interact": the countdown starts if they stand in the open zone, and while it runs it is their vote.
 func try_leave(p: Player) -> bool:
+	if stage == "leaving" and Journey.on():
+		return _vote(p)
 	if not can_leave(state(), p) or world.run_over:
 		return false
 	var ctx := {"world": world, "player": {"kind": "player", "id": p.peer_id}, "time": rules.time, "cancel": false}
@@ -113,10 +124,26 @@ func try_leave(p: Player) -> bool:
 	return true
 
 
+func _vote(p: Player) -> bool:
+	if world.run_over or not p.alive or not in_zone(state(), p.position):
+		return false
+	if not homeward.erase(p.peer_id):
+		homeward[p.peer_id] = true
+	print("[server] evacuation: %s votes to fly %s" % [p.player_name, "home" if homeward.has(p.peer_id) else "on"])
+	_send(world.ready_peers.keys())
+	return true
+
+
+## Whether the ship takes them home: more than half of those aboard (`present`) voted for it.
+static func goes_home(voters: Array, present: Array) -> bool:
+	return present.filter(func(id: int) -> bool: return id in voters).size() * 2 > present.size()
+
+
 func reset() -> void:
 	_waits.clear()
 	saved = []
 	_lost = []
+	homeward.clear()
 	if stage == "none":
 		return
 	stage = "none"
@@ -127,7 +154,7 @@ func reset() -> void:
 func state() -> Dictionary:
 	return {"stage": stage, "center": center, "radius": float(rules.radius), "opens_at": opens_at, "ends_at": ends_at,
 		"time": float(rules.time), "poison_time": float(rules.poison_time), "rush": float(rules.rush), "fog_from": fog_from,
-		"burn": float(rules.burn), "saved": saved}
+		"burn": float(rules.burn), "saved": saved, "home": homeward.keys()}
 
 
 func send_to(peer: int) -> void:
@@ -206,7 +233,10 @@ func _depart() -> void:
 	stage = "burning"
 	print("[server] evacuation: %d left the planet, %d stayed behind" % [saved.size(), _lost.size()])
 	_send(world.ready_peers.keys())
-	Hooks.emit("evacuation.end", {"world": world, "saved": saved.duplicate(), "lost": _lost.duplicate()})
+	var ctx := {"world": world, "saved": saved.duplicate(), "lost": _lost.duplicate(),
+		"home": not Journey.on() or goes_home(homeward.keys(), saved)}
+	Hooks.emit("evacuation.end", ctx)
+	_home = bool(ctx.home)
 
 
 ## The fire takes everybody it reaches; when it has burned long enough the run is over.
@@ -230,7 +260,10 @@ func _burn() -> void:
 		return
 	stage = "over"
 	_send(world.ready_peers.keys())
-	world.finish_run(not saved.is_empty())
+	if saved.is_empty() or not Journey.on():
+		world.finish_run(not saved.is_empty())
+	else:
+		world.journey.depart(_home)
 
 
 func _off(at: Vector3) -> float:

@@ -75,6 +75,18 @@ func _ready() -> void:
 	GhostHand.prepare()
 
 
+## Another level: what flew or stuck in the last one is gone.
+func level_changed() -> void:
+	for w: Weapon in _weapons.duplicate():
+		_remove(w)
+	for node: Node3D in _hands + _trails:
+		node.queue_free()
+	_hands.clear()
+	_trails.clear()
+	_drawing.clear()
+	_stowed.clear()
+
+
 ## charge: of the throw, 0 to 1: the more, the more liquid it tears along.
 func launch(p: Player, def: ProjectileDef, from: Vector3, velocity: Vector3, charge: float = 0.0,
 		size: float = 1.0) -> void:

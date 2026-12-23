@@ -174,11 +174,13 @@ never checked. Private repositories are not supported.
 | `api.character({...})` | Playable character, see below |
 | `api.sound({...})` | Sound, see below |
 | `api.music({...})` | A looping layer of a music track, see Music |
+| `api.intro({...})` | The opening before the first run, see [The intro](#the-intro) |
 | `api.planet({...})` | A planet for levels to lie on, see [Game modes and levels](#game-modes-and-levels) |
 | `api.ground_mark({...})` | A footprint, scorched earth, cracks, see [Marks on the ground](#marks-on-the-ground) |
 | `api.weather({...})` | A kind of weather, see [Weather](#weather) |
 | `api.dials({...})`, `api.dial({...})` | Turns time, sizes, damage and other multipliers of the game; adds one of your own, see [Dials](#dials) |
 | `api.mode({...})` | A game mode, see [Game modes and levels](#game-modes-and-levels) |
+| `api.difficulty({...})`, `api.modifier({...})` | A difficulty of the run, a twist to play it with, see [Difficulty and run modifiers](#difficulty-and-run-modifiers) |
 | `api.action({...})`, `api.movement({...})`, `api.motor_state({...})` | A key, the numbers of the movement, state of a move of your own, see [Movement](#movement) |
 | `api.map_object({...})` | Something on the map that can be used once, see [Map objects](#map-objects) |
 | `api.map_object_group({...})` | Map objects sharing one count: `id`, `count` |
@@ -1386,9 +1388,10 @@ When several set one rule, the values are not combined, one counts:
 
 1. the console (`rule revive_time 2`);
 2. else server code (`world.set_rule`), the latest set;
-3. else the mode's `rules`;
-4. else `api.rules`, of the mod loaded last (the log says who overrode whom; `load_after` in `mod.json` orders them);
-5. else the default.
+3. else the `rules` of the run's [difficulty and modifiers](#difficulty-and-run-modifiers);
+4. else the mode's `rules`;
+5. else `api.rules`, of the mod loaded last (the log says who overrode whom; `load_after` in `mod.json` orders them);
+6. else the default.
 
 A source taken away leaves the next one in place. A new run drops what server code set; the mode's, the mods' and the
 console's stay. A value outside the limits is kept within them.
@@ -1401,6 +1404,9 @@ console's stay. A value outside the limits is kept within them.
 | `late_join_grace` | 60 | 0-3600 | Second of the run until which a newcomer still spawns alive (`--late-join-grace` overrides it) |
 | `difficulty_per_minute` | 0.15 | 0-10 | Growth of the difficulty; a change counts from now on |
 | `difficulty_per_player` | 0.3 | 0-5 | How much faster it grows with every player after the first, as a share |
+| `difficulty_per_stage` | 0.2 | 0-5 | On a [journey](#the-journey) every further planet makes the difficulty this share higher |
+| `chests_on_heights` | 1 | 0-1 | 0: chests never stand on ledges that take a jump |
+| `revival_allowed` | 1 | 0-1 | 0: the fallen cannot be revived, also not by a journey's next planet |
 | `director_rate_base` | 1.5 | 0-100 | The director earns `(base + difficulty × per_difficulty) × (1 + per_player × other players)` a second |
 | `director_rate_per_difficulty` | 1.5 | 0-100 | See above |
 | `director_rate_per_player` | 0.5 | 0-10 | See above |
@@ -1457,6 +1463,7 @@ api.mode({"id": "journey", "hooks": {"finale.start": _go_on, "level.changed": _a
 | --- | --- |
 | `id`, `name_key`, `desc_key` | The texts are `MODE_<ID>` and `MODE_<ID>_DESC` unless given |
 | `lose_when_all_dead` | `true`: the run is lost once nobody is alive |
+| `journey` | `false`: after an evacuation the run goes on to the next planet ([the journey](#the-journey)) |
 | `boss` | `true`: the boss point stands on the target site |
 | `director` | `true`: enemies are spawned over time |
 | `planet` | Where its runs begin, see below |
@@ -1498,6 +1505,7 @@ api.mode({"id": "expedition", "planet": "ice"})
 | `blocks`, `textures`, `scatter`, `vista` | Folders as for `api.level_blocks` and the others, for this planet only. What it lacks comes from the first planet |
 | `common_pieces` | `true`: it is also built of the pieces made for no planet in particular. A piece names its own in `planets` |
 | `weather` | Weather id -> its chance here (`{"rain": 3, "storm": 1}`); what is not named never comes. Without it all kinds come |
+| `journey_order` | Where it stands in [the journey](#the-journey) (100); negative: the story does not come here |
 | `weather_change` | The chance that the weather changes, once, while the level is played (0.2); 0: never |
 | `generator` | `func(run_seed, pieces, rules) -> LevelGenerator.Layout` instead of the game's |
 
@@ -1512,6 +1520,56 @@ something incomplete is reported, and the game's generator steps in.
 `mods_src/example_ice_planet` is a planet with all of this.
 
 `mods_src/example_journey` is a mode of three levels in a row.
+
+### The journey
+
+In the story (and every mode with `"journey": true`) the evacuation after a boss does not end the run: the ship takes
+those in the landing zone on to the next planet. Items, gold and health stay with them, the fallen and those who only
+watched come back, the clock goes on, and every stage is harder (rule `difficulty_per_stage`). While the countdown runs,
+"interact" in the zone is a vote to go home instead; if more than half of those the ship takes have voted so, the run
+ends there, won. A boss with the finale `"victory"` still wins at once.
+
+The route is data. By default it is the first planet (`""`) and then every `api.planet` by its `journey_order` (100;
+equal ones in the order of registration), round and round; `"journey_order": -1` keeps a planet out of it. A mod may
+set the whole route instead:
+
+```gdscript
+api.planet({"id": "ice", "journey_order": 10, ...})       # right after the first planet
+api.journey(["ice", "", "ashen_coast"])                   # or the whole route; "" is the first planet
+```
+
+A mode with a `planet` of its own begins its journey there. `level.choose` may still change any stage, and the hook
+`evacuation.end` (`home`, mutable) may send the ship home or on whatever the players voted.
+
+## Difficulty and run modifiers
+
+The host picks a difficulty in the lobby and may switch on any number of modifiers (since API 1.9). A dedicated server
+takes them from `server.cfg` or the command line:
+
+```json
+{"settings": {"difficulty": "hard", "modifiers": ["no_jump", "volatile"]}}
+```
+
+`--difficulty=hard --modifiers=no_jump,volatile`
+
+The difficulties of the game are `calm`, `normal` (the game as it is), `hard` and `merciless`; the modifiers `no_jump`,
+`volatile`, `bloodthirst`, `ambush`, `melting_gold`, `hunted` and `last_life` (all in `mods/core/run_options.gd`). The
+end screen shows them and the profile counts runs and wins by each. A mod adds its own in a both-side mod:
+
+```gdscript
+# "order" places it in the list: calm 0, normal 1, hard 2, merciless 3.
+api.difficulty({"id": "nightmare", "order": 4, "dials": {"enemy_damage": 2.0}, "rules": {"elite_chance_max": 0.6}})
+
+api.modifier({"id": "moon", "dials": {"gravity": 0.4},
+    "hooks": {"run.started": func(ctx: Dictionary) -> void: print("low gravity")}})
+```
+
+Their names are `DIFFICULTY_<ID>` and `MODIFIER_<ID>`, their descriptions the same with `_DESC` (say what changes, with
+the numbers). `dials` and `rules` are as for a mode; several that turn one dial are multiplied, of one rule the last by
+id counts. A modifier's `hooks` run only while it is on, on the server and on every client: a handler that changes what
+a body can do (`stats.compute`, `move.before`) must do the same on both, anything that changes the match belongs to the
+server's hooks. What the run is played with: `RunOptions.difficulty`, `RunOptions.modifiers`, `RunOptions.has(id)`;
+`level.rules` gets it as `options`.
 
 ## Weather
 
@@ -1640,7 +1698,7 @@ during a run unless a handler lowers it.
 | `evacuation.start` | `world, position, rules` (mutable: the rules `evacuation_*` and what the boss changed): the boss is dead and the ship aims |
 | `evacuation.open` | `world, position, radius`: the ship has locked on, the landing zone is open |
 | `evacuation.leave` | `world, player, time` (mutable: seconds until departure), `cancel`: a player in the zone wants to leave, the void fog is about to come |
-| `evacuation.end` | `world, saved, lost` (peer ids of the living in the zone and outside): the countdown is over, those in the zone are gone; the ship burns the sector, then the run ends |
+| `evacuation.end` | `world, saved, lost` (peer ids of the living in the zone and outside): the countdown is over, those in the zone are gone; the ship burns the sector, then the run ends or, on a journey, goes on. `home` (mutable, a journey only): true ends the run as won, false flies to the next planet |
 | `enemy.telegraph` | `world, enemy` (slot, -1 for none), `attack` (id), `telegraph` (mutable: what the players are shown and what will be hit), `cancel` |
 | `enemy.strike` | `world, enemy, attack, telegraph, cancel`: a telegraphed attack lands |
 | `run.started` | `world, seed`: the first tick of a run, its players and map objects are there: drop what you kept of the last run and start your timers (`world.after`) |
@@ -1682,12 +1740,12 @@ mods.
 | `music.update` | `world` (null in the menu), `track, intensity` (0..1): both may be changed; every frame |
 | `profile.recorded` | `profile` (a copy), `run` (the record just credited): the local profile changed at a run's end or on leaving one |
 | `profile.page` | `screen, box, profile` (a copy): the statistics page; add your own Controls to `box` |
-| `sheet.tip` | `player, tip`: the character sheet (Tab) or the HUD (Alt) tells about what the cursor is on. Change `tip`: `title`, `color`, `level`, `icon` (a texture), `badge` (a text in the level's place), `kind` (the line under the title), `time` (`[seconds left, of how many]`), `about` (BBCode), `stats` (lines of numbers), `effects` (what it puts on enemies: `{title, color, icon, text}` each), `upgrades` (lines), `cost` (mana), `cooldown` (seconds), `lore`, `foot` |
+| `sheet.tip` | `player, tip`: the character sheet (Tab) tells about what the cursor is on. Change `tip`: `title`, `color`, `level`, `kind` (the line under the title), `about` (BBCode), `upgrades` (lines), `foot` |
 | `items.page` | `screen, item` (its ItemDef), `known` (false: not found yet, don't give it away), `box`: the item browser shows an item; add your own Controls to `box` |
-| `enemy.bars` | `world, bars`: every frame, before the health bars over enemies are drawn. Change, add or remove entries of `bars`: `key` (tells one bar from the others), `slots` (one enemy, or a crowd of one type), `count, name, color, share` (0..1), `text` (on the bar), `effects` ([effect index, number] each), `position` (above the head), `wide` |
+| `enemy.bars` | `world, bars`: every frame, before the health bars over enemies are drawn. Change, add or remove entries of `bars`: `key` (tells one bar from the others), `slots` (one enemy, or a crowd), `count, name, color, share` (0..1), `text` (on the bar), `effects` ([effect index, number] each), `position` (above the head), `wide` |
 | `projectile.draw` | `world` (the client's), `projectile` (its type), `thrown, owner, data, returning, age, dt, position, velocity` (the last two mutable): every frame of a drawn flight, looks only; to show what `projectile.fly` does on the server, register the same handler for both in a `both` mod |
 | `client.loading` | `world, screen, stage, planet, data`: a level starts to load behind `screen` (LoadingScreen, a CanvasLayer): add your own Controls, or change its `caption` or `plan` |
-| `planet.title` | `world, planet` (id), `title, line, cancel`: a level begins and the name of its planet is about to show, with a line under it; change them, or cancel to show your own |
+| `planet.title` | `world, planet` (id), `title, line, stage_line` (which stage of the journey, "" without one), `cancel`: a level begins and the name of its planet is about to show, with a line under it; change them, or cancel to show your own |
 | `border.words` | `world, planet` (id), `text, cancel`: the player is lost in the fog past the border of the map and words are about to show; change them, or cancel to show none |
 | `client.level_changed` | `world, stage, planet, data`: this client has built the next level (`world.level` is a new node): drop what you kept of the last one |
 | `level.atmosphere` | `level, air, seed, stage, planet, data`: the air and light of the level being built (`air`, mutable: LevelAtmosphere.DEFAULTS) |
@@ -1944,6 +2002,25 @@ api.command({
 | `target` | Array of body references: as `player`, or `enemies`, `aim` |
 | `a\|b\|c` | One of these words |
 | `item`, `enemy`, `elite`, `effect`, `stat` and the other kinds of `list` | An id of that kind |
+
+## The intro
+
+Before a player's first run the menu plays a short opening over its stage (mods replace it since API 1.10): a few lines, about 15 seconds, skipped by any
+key or button. It plays on that computer only, before anything is connected. The menu's "intro" button shows it again,
+the setting `intro` turns the automatic showing off, `--intro` forces it. A client or both-side mod replaces it:
+
+```gdscript
+# [translation key, seconds on screen]; an empty list removes the opening's words.
+api.intro({"lines": [["MYMOD_INTRO_1", 4.0], ["MYMOD_INTRO_2", 5.0]]})
+
+# Or draw your own: `build` gets the IntroScreen, a full-screen Control that ends itself after `length` seconds.
+api.intro({"length": 12.0, "build": func(screen: IntroScreen) -> void:
+    var picture := TextureRect.new()
+    picture.texture = ModFiles.texture(api.mod.dir.path_join("intro.png"))
+    screen.add_child(picture)})
+```
+
+No opening lasts longer than 20 seconds. `screen.time` is how far it is, `screen.finish()` ends it.
 
 ## Player settings
 

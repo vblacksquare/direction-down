@@ -29,6 +29,10 @@ var leave_button: Button
 var friendly_fire: CheckButton
 ## The game mode; there only if there is more than one.
 var mode_button: OptionButton
+## The difficulty; there only if there is more than one.
+var difficulty_button: OptionButton
+## Modifier id -> its CheckButton.
+var modifier_buttons: Dictionary = {}
 ## "max_players" / "max_enemies" -> [minus, value label, plus].
 var steppers: Dictionary = {}
 
@@ -38,6 +42,7 @@ var _mods: VBoxContainer
 var _host_note: Label
 var _status: Label
 var _settings: Dictionary = {}
+var _difficulty_note: Label
 var _own_ready := false
 var _own_character := ""
 var _countdown := 0.0
@@ -107,6 +112,7 @@ func show_state(state: Dictionary, own_peer: int) -> void:
 		mode_button.disabled = not host
 		var mode: GameModeDef = Content.modes.get(_settings.get("mode"))
 		mode_button.tooltip_text = tr(mode.desc_key) if mode and tr(mode.desc_key) != mode.desc_key else ""
+	_show_options(host)
 	for key: String in steppers:
 		(steppers[key][1] as Label).text = str(_settings[key])
 		(steppers[key][0] as Button).disabled = not host
@@ -255,6 +261,7 @@ func _build_server() -> void:
 		mode_button.disabled = true
 		box.add_child(_text(tr("LOBBY_MODE"), 16, UiStyle.text))
 		box.add_child(mode_button)
+	_build_difficulty(box)
 	box.add_child(_stepper("max_players", "LOBBY_MAX_PLAYERS", PLAYER_STEP,
 		MatchSettings.MIN_PLAYERS, MatchSettings.MAX_PLAYERS))
 	var fire := HBoxContainer.new()
@@ -267,6 +274,7 @@ func _build_server() -> void:
 	fire.add_child(friendly_fire)
 	box.add_child(fire)
 	box.add_child(_stepper("max_enemies", "LOBBY_MAX_ENEMIES", ENEMY_STEP, ENEMY_STEP, MatchSettings.MAX_ENEMIES))
+	_build_modifiers(box)
 	box.add_child(UiTheme.rule())
 	box.add_child(UiTheme.heading(tr("LOBBY_MODS"), 24))
 	_mods = VBoxContainer.new()
@@ -274,6 +282,67 @@ func _build_server() -> void:
 	box.add_child(_mods)
 	for mod: Dictionary in server_mods:
 		_mods.add_child(_mod_row(mod))
+
+
+func _build_difficulty(box: VBoxContainer) -> void:
+	var tiers := RunOptions.difficulties()
+	if tiers.size() < 2:
+		return
+	box.add_child(_text(tr("LOBBY_DIFFICULTY"), 16, UiStyle.text))
+	difficulty_button = OptionButton.new()
+	difficulty_button.name = "Difficulty"
+	for def: DifficultyDef in tiers:
+		difficulty_button.add_item(tr(def.name_key))
+	difficulty_button.item_selected.connect(func(i: int) -> void: settings_changed.emit({"difficulty": tiers[i].id}))
+	difficulty_button.disabled = true
+	box.add_child(difficulty_button)
+	_difficulty_note = _text("", 14, UiStyle.text_dim)
+	box.add_child(_difficulty_note)
+
+
+## Everybody sees what is on and what it does; the host switches.
+func _build_modifiers(box: VBoxContainer) -> void:
+	if Content.modifiers.is_empty():
+		return
+	box.add_child(UiTheme.rule())
+	box.add_child(UiTheme.heading(tr("LOBBY_MODIFIERS"), 24))
+	for def: ModifierDef in Content.modifiers.values():
+		var row := HBoxContainer.new()
+		var label := _text(tr(def.name_key), 16, UiStyle.text)
+		label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		row.add_child(label)
+		var check := CheckButton.new()
+		check.name = "Modifier_" + def.id
+		check.disabled = true
+		check.toggled.connect(_toggle_modifier.bind(def.id))
+		row.add_child(check)
+		box.add_child(row)
+		box.add_child(_text(tr(def.desc_key), 13, UiStyle.text_dim))
+		modifier_buttons[def.id] = check
+
+
+func _toggle_modifier(on: bool, id: String) -> void:
+	if _settings.is_empty():
+		return
+	var chosen: Array = (_settings.get("modifiers", []) as Array).duplicate()
+	chosen.erase(id)
+	if on:
+		chosen.append(id)
+	settings_changed.emit({"modifiers": chosen})
+
+
+func _show_options(host: bool) -> void:
+	if difficulty_button:
+		var tiers := RunOptions.difficulties()
+		var ids: Array = tiers.map(func(d: DifficultyDef) -> String: return d.id)
+		var at := ids.find(_settings.get("difficulty", RunOptions.NORMAL))
+		difficulty_button.select(at)
+		difficulty_button.disabled = not host
+		_difficulty_note.text = tr(tiers[at].desc_key) if at >= 0 else ""
+	for id: String in modifier_buttons:
+		var check: CheckButton = modifier_buttons[id]
+		check.set_pressed_no_signal(id in _settings.get("modifiers", []))
+		check.disabled = not host
 
 
 func _build_bottom() -> void:

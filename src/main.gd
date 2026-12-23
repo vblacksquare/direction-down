@@ -105,6 +105,7 @@ func _run_server() -> void:
 	world.name = "World"
 	add_child(world)
 	GameModeDef.select(settings.mode)
+	RunOptions.select(settings.to_dict())
 	world.setup_server(run_seed)
 	world.entered.connect(console.player_entered)
 	world.load_control.set_budget(settings.tick_budget_ms)
@@ -198,6 +199,8 @@ func _show_menu() -> void:
 			menu.open_stats()
 		elif Net.arg("menu") == "characters":
 			menu.show_select()
+		elif IntroScreen.due():
+			menu.play_intro()
 	menu.get_parent().visible = true
 
 

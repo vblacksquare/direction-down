@@ -10,6 +10,7 @@ const TICKS := 10
 var _title: Label
 var _time: Label
 var _about: Label
+var _course: Label
 var _shown := 0
 
 
@@ -20,6 +21,7 @@ func _init() -> void:
 	_title = _line(24, UiStyle.bone)
 	_time = _line(54, UiStyle.bone)
 	_about = _line(18, UiStyle.dim)
+	_course = _line(18, UiStyle.spirit)
 	visible = false
 
 
@@ -29,11 +31,14 @@ func update(view: EvacuationView, p: Player) -> void:
 	if not visible:
 		return
 	_time.visible = stage == "leaving"
+	_course.text = view.course()
+	_course.visible = _course.text != ""
 	match stage:
 		"charge":
 			_say("HUD_EVACUATION_CHARGE", "")
 		"open":
-			_say("HUD_EVACUATION_ZONE", "HUD_EVACUATION_ZONE_ABOUT")
+			_say("HUD_EVACUATION_ZONE", "HUD_EVACUATION_ZONE_ABOUT_JOURNEY" if Journey.on()
+				else "HUD_EVACUATION_ZONE_ABOUT")
 		"burning":
 			_say("HUD_EVACUATION_BURN", "")
 		"leaving":

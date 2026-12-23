@@ -19,12 +19,13 @@ const DEFAULT_PATH := "user://profile.json"
 const RECENT_RUNS := 8
 ## A mod's own data, as JSON text.
 const MOD_DATA_LIMIT := 65536
-const TOTALS := ["runs", "wins", "deaths", "kills", "damage", "play_time"]
+const TOTALS := ["runs", "wins", "planets", "deaths", "kills", "damage", "play_time"]
 ## fastest_win is 0 until a run is won.
-const BEST := ["longest_run", "highest_difficulty", "fastest_win"]
+const BEST := ["longest_run", "highest_difficulty", "fastest_win", "most_planets"]
 ## Per run, what was credited already.
-const CREDITED := ["kills", "damage", "deaths", "play_time"]
-const COUNTERS := ["enemies_killed", "bosses_beaten"]
+const CREDITED := ["kills", "damage", "deaths", "play_time", "planets"]
+const COUNTERS := ["enemies_killed", "bosses_beaten", "difficulty_runs", "difficulty_wins", "modifier_runs",
+	"modifier_wins"]
 
 static var data: Dictionary = empty()
 static var path := DEFAULT_PATH
@@ -39,12 +40,16 @@ static func empty() -> Dictionary:
 		"version": VERSION,
 		"name": "",
 		"character": "",
-		"totals": {"runs": 0, "wins": 0, "deaths": 0, "kills": 0, "damage": 0, "play_time": 0.0},
-		"best": {"longest_run": 0.0, "highest_difficulty": 0.0, "fastest_win": 0.0},
+		"totals": {"runs": 0, "wins": 0, "planets": 0, "deaths": 0, "kills": 0, "damage": 0, "play_time": 0.0},
+		"best": {"longest_run": 0.0, "highest_difficulty": 0.0, "fastest_win": 0.0, "most_planets": 0.0},
 		"characters": {},  # id -> {"runs", "wins"}
 		"items_found": [],
 		"enemies_killed": {},  # enemy id -> count
 		"bosses_beaten": {},  # boss id -> count
+		"difficulty_runs": {},  # difficulty id -> runs
+		"difficulty_wins": {},  # difficulty id -> runs won
+		"modifier_runs": {},  # modifier id -> runs
+		"modifier_wins": {},  # modifier id -> runs won
 		"unlocks": {},  # reserved: "<mod id>:<name>" -> anything. Nothing reads it yet.
 		"mods": {},  # mod id -> the mod's own data
 		"recent_runs": [],
@@ -215,6 +220,7 @@ static func record_run(record: Dictionary) -> bool:
 	var time: float = _number(record.get("time"), true)
 	data.best.longest_run = maxf(data.best.longest_run, time)
 	data.best.highest_difficulty = maxf(data.best.highest_difficulty, _number(record.get("difficulty"), true))
+	data.best.most_planets = maxf(data.best.most_planets, _number(record.get("planets"), true))
 	if bool(record.get("won", false)) and not bool(run.get("won", false)):
 		run.won = true
 		data.totals.wins += 1

@@ -23,6 +23,8 @@ var _items_box: HFlowContainer
 var _timer_label: Label
 var _difficulty_label: Label
 var _difficulty_bar: HudWidgets.DifficultyBar
+var _journey_label: JourneyLabel
+var _options_label: OptionsLabel
 var _minimap: Minimap
 var _boss_bar: BossBar
 var _evacuation_bar: EvacuationBar
@@ -150,6 +152,10 @@ func _ready() -> void:
 	danger.add_child(_difficulty_label)
 	_difficulty_bar = HudWidgets.DifficultyBar.new()
 	danger.add_child(_difficulty_bar)
+	_journey_label = JourneyLabel.new()
+	danger.add_child(_journey_label)
+	_options_label = OptionsLabel.new()
+	danger.add_child(_options_label)
 	_timer_label = HudStyle.caption(48)
 	timer_row.add_child(_timer_label)
 	_minimap = Minimap.new()
@@ -386,6 +392,8 @@ func _update(delta: float) -> void:
 	var stands := world.paused and not world.loading_level
 	_difficulty_label.text = (tr("HUD_PAUSED") if stands else tr("HUD_DIFFICULTY") % world.difficulty).to_upper()
 	_difficulty_bar.set_difficulty(world.difficulty)
+	_journey_label.update(world)
+	_options_label.update(world)
 	for o: Dictionary in world.objects.list.values():
 		if o.has("node"):
 			MapObjectView.update_cost(o.node, world.objects.cost_of(o))

@@ -113,8 +113,11 @@ static var _shader: Shader
 var _graphics_revision := -1
 
 
+## Not one enemy of the last level is left: the packets to come tell of those of the new one.
 func level_changed(level: Level) -> void:
 	_level = level
+	for of_slot: Dictionary in [cur, _gone, _dead, _poses, _effects, _full_health, _flash, _tilts, _jolts]:
+		of_slot.clear()
 
 
 func setup(with_visuals: bool, level: Level) -> void:

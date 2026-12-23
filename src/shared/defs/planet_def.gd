@@ -25,6 +25,9 @@ var scatter := ""
 var vista := ""
 ## Also built of the pieces that belong to no planet in particular.
 var common_pieces := true
+## Where it stands in the story's journey (Journey.route): after planets with a lower number, the first planet being 0;
+## negative: the story does not come here.
+var journey_order := 100
 ## func(run_seed: int, pieces: Array[LevelPieceDef], rules: Dictionary) -> LevelGenerator.Layout, instead of
 ## LevelGenerator.generate. The server and every client call it: the same arguments must give the same layout.
 var generator := Callable()
@@ -46,6 +49,7 @@ func _init(d: Dictionary = {}, p_mod_id: String = "") -> void:
 	scatter = str(d.get("scatter", ""))
 	vista = str(d.get("vista", ""))
 	common_pieces = bool(d.get("common_pieces", true))
+	journey_order = int(d.get("journey_order", journey_order))
 	generator = d.get("generator", Callable())
 	weather = d.get("weather", {})
 	weather_change = clampf(float(d.get("weather_change", weather_change)), 0.0, 1.0)

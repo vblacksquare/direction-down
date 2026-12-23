@@ -18,6 +18,7 @@ const GO := 1.3
 ## The stroke between them, pixels.
 const STROKE := Vector2(300.0, 5.0)
 
+var stage_line: Label
 var title: Label
 var line: Label
 var _box: VBoxContainer
@@ -29,11 +30,14 @@ var _time := 0.0
 ## Announces the planet of the level just built. Null if it has no name, or a mod does it its own way.
 static func announce(world: World) -> PlanetTitle:
 	var ctx := {"world": world, "planet": PlanetDef.current.id if PlanetDef.current else "",
-		"title": PlanetDef.title_of(PlanetDef.current), "line": PlanetDef.line_of(PlanetDef.current), "cancel": false}
+		"title": PlanetDef.title_of(PlanetDef.current), "line": PlanetDef.line_of(PlanetDef.current),
+		"stage_line": JourneyLabel.text_of(world.level_info()), "cancel": false}
 	Hooks.emit("planet.title", ctx)
 	if ctx.cancel or str(ctx.title) == "":
 		return null
 	var out := PlanetTitle.new()
+	out.stage_line.text = str(ctx.stage_line).to_upper()
+	out.stage_line.visible = out.stage_line.text != ""
 	out.title.text = str(ctx.title).to_upper()
 	out.line.text = str(ctx.line)
 	world.add_child(out)
@@ -50,6 +54,8 @@ func _init() -> void:
 	_box.anchor_top = TOP
 	_box.anchor_bottom = TOP
 	add_child(_box)
+	stage_line = _edged(HudStyle.caption(24, Color(UiStyle.bone, 0.75)), 6)
+	_box.add_child(stage_line)
 	title = _edged(HudStyle.caption(92), 10)
 	_box.add_child(title)
 	_rule = InkRule.new()
@@ -71,6 +77,7 @@ func _process(_delta: float) -> void:
 ## Moves everything on by `delta` real seconds.
 func advance(delta: float) -> void:
 	_time += delta
+	stage_line.modulate.a = _come(NAME_AT)
 	title.modulate.a = _come(NAME_AT)
 	_rule.modulate.a = _come((NAME_AT + LINE_AT) * 0.5)
 	line.modulate.a = _come(LINE_AT)

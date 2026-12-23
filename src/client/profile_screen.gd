@@ -16,6 +16,9 @@ func _ready() -> void:
 		add_text(tr("STATS_EMPTY"), UiStyle.text_dim)
 	_totals(data)
 	_characters(data)
+	_options("STATS_DIFFICULTIES", data.difficulty_runs, data.difficulty_wins,
+		RunOptions.difficulties().map(func(d: DifficultyDef) -> String: return d.id), Content.difficulties)
+	_options("STATS_MODIFIERS", data.modifier_runs, data.modifier_wins, Content.modifiers.keys(), Content.modifiers)
 	_items(data)
 	_counts("STATS_ENEMIES", data.enemies_killed)
 	_counts("STATS_BOSSES", data.bosses_beaten)
@@ -29,14 +32,15 @@ func _totals(data: Dictionary) -> void:
 	var t: Dictionary = data.totals
 	var best: Dictionary = data.best
 	var rows: Array = []
-	for key: String in ["runs", "wins", "deaths", "kills", "damage"]:
+	for key: String in ["runs", "wins", "planets", "deaths", "kills", "damage"]:
 		rows.append(["STATS_" + key.to_upper(), str(t[key])])
 	rows.append(["STATS_PLAY_TIME", _time(t.play_time)])
 	columns.add_child(_column("STATS_TOTALS", rows))
 	columns.add_child(_column("STATS_BEST", [
 		["STATS_LONGEST_RUN", _time(best.longest_run) if best.longest_run > 0.0 else "—"],
 		["STATS_HIGHEST_DIFFICULTY", "%.1f" % best.highest_difficulty if best.highest_difficulty > 0.0 else "—"],
-		["STATS_FASTEST_WIN", _time(best.fastest_win) if best.fastest_win > 0.0 else "—"]]))
+		["STATS_FASTEST_WIN", _time(best.fastest_win) if best.fastest_win > 0.0 else "—"],
+		["STATS_MOST_PLANETS", "%d" % best.most_planets if best.most_planets > 0.0 else "—"]]))
 
 
 func _column(title: String, rows: Array) -> Control:
@@ -62,6 +66,23 @@ func _characters(data: Dictionary) -> void:
 		var counts: Dictionary = data.characters.get(id, {"runs": 0, "wins": 0})
 		_row(grid, Describe.label(def.name_key, id) if def else id,
 			tr("STATS_CHARACTER").format([counts.runs, counts.wins]))
+
+
+## Runs and wins by difficulty or by modifier: those played, in the order of the lobby.
+func _options(title: String, runs: Dictionary, wins: Dictionary, order: Array, defs: Dictionary) -> void:
+	if runs.is_empty():
+		return
+	body.add_child(_section(tr(title)))
+	var grid := _grid(body)
+	var ids := order.filter(func(id: String) -> bool: return runs.has(id))
+	# One of a mod that is gone keeps its line.
+	for id: String in runs:
+		if id not in ids:
+			ids.append(id)
+	for id: String in ids:
+		var def: Variant = defs.get(id)
+		_row(grid, Describe.label(def.name_key, id) if def else id,
+			tr("STATS_CHARACTER").format([runs[id], int(wins.get(id, 0))]))
 
 
 func _items(data: Dictionary) -> void:

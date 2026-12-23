@@ -286,6 +286,15 @@ func planet(d: Dictionary) -> PlanetDef:
 	return def
 
 
+## The planets of the story in order, instead of their own "journey_order": PlanetDef ids, "" for the first planet. The
+## ship goes round them without end. An id nobody registers is left out. Belongs in a both-side mod.
+func journey(planet_ids: Array) -> void:
+	var route: Array[String] = []
+	for id: Variant in planet_ids:
+		route.append(str(id))
+	Content.journey_route = route
+
+
 ## A kind of weather (WeatherDef). Belongs in a both-side mod; which one comes is worked out from the level's seed.
 func weather(d: Dictionary) -> WeatherDef:
 	var def := WeatherDef.new(d, mod.id)
@@ -328,17 +337,61 @@ func _check_values(what: String, d: Dictionary, known: Array) -> void:
 func mode(d: Dictionary) -> GameModeDef:
 	var def := GameModeDef.new(d, mod.id)
 	_check_fields("mode", def, d)
-	for id: String in def.dials:
-		if not Dials.limits().has(id):
-			Mods.report("%s: mode %s: unknown dial \"%s\"%s" % [mod.id, def.id, id, ModCheck.hint(id, Dials.limits().keys())])
-	for id: String in def.rules:
-		_check_rule("mode " + def.id, Dials.rules(), id, def.rules[id])
+	_check_turned("mode " + def.id, def.dials, def.rules)
 	Content.register_mode(def)
 	for event: String in def.hooks:
 		var handler: Callable = def.hooks[event]
 		on(event, func(ctx: Dictionary) -> void:
 			if GameModeDef.now() == def:
 				handler.call(ctx))
+	return def
+
+
+## A difficulty the lobby offers (DifficultyDef): "id", "order", "dials", "rules". Belongs in a both-side mod.
+func difficulty(d: Dictionary) -> DifficultyDef:
+	var def := DifficultyDef.new(d, mod.id)
+	_check_fields("difficulty", def, d)
+	_check_turned("difficulty " + def.id, def.dials, def.rules)
+	Content.register_difficulty(def)
+	return def
+
+
+## A twist of the run, offered in the lobby (ModifierDef): "id", "dials", "rules", "hooks", which run only while it is
+## on. Belongs in a both-side mod.
+func modifier(d: Dictionary) -> ModifierDef:
+	var def := ModifierDef.new(d, mod.id)
+	_check_fields("modifier", def, d)
+	_check_turned("modifier " + def.id, def.dials, def.rules)
+	Content.register_modifier(def)
+	for event: String in def.hooks:
+		var handler: Callable = def.hooks[event]
+		on(event, func(ctx: Dictionary) -> void:
+			# The newest definition of the id counts.
+			if RunOptions.has(def.id) and Content.modifiers.get(def.id) == def:
+				handler.call(ctx))
+	return def
+
+
+## Reports the dials and rules of a definition that do not exist.
+func _check_turned(what: String, dials: Dictionary, rules: Dictionary) -> void:
+	for id: String in dials:
+		if not Dials.limits().has(id):
+			Mods.report("%s: %s: unknown dial \"%s\"%s" % [mod.id, what, id, ModCheck.hint(id, Dials.limits().keys())])
+	for id: String in rules:
+		_check_rule(what, Dials.rules(), id, rules[id])
+
+
+## The short opening before the first run (IntroDef): "lines", "build", "length". Replaces the one there is. A client's
+## matter: it is shown before anything is connected.
+func intro(d: Dictionary) -> IntroDef:
+	var def := IntroDef.new(d, mod.id)
+	_check_values("intro", d, ["lines", "build", "length"])
+	for entry: Variant in def.lines:
+		if not (entry is Array and entry.size() == 2 and entry[0] is String and (entry[1] is float or entry[1] is int)):
+			Mods.report("%s: intro: a line is [translation key, seconds], not %s" % [mod.id, entry])
+			def.lines = []
+			break
+	Content.register_intro(def)
 	return def
 
 

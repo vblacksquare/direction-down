@@ -168,6 +168,10 @@ var _bot_paused_for := 0.0
 var _bot_drop_in := 0.0
 ## Server: the level being played and the way to the next one.
 var stages: Stages
+## Server: the way from planet to planet.
+var journey: Journey
+## Client: Stages.info of the level it has built.
+var _level_info: Dictionary = {}
 ## Client: the match stands still because somebody is still building the new level.
 var loading_level := false
 ## Client: the level to build, and in how many ticks: the message about it has to be drawn first.
@@ -225,6 +229,7 @@ func setup_server(p_seed: int) -> void:
 			_give_test_barrier({"kind": "enemy", "id": ctx.enemy}))
 	run_seed = p_seed
 	rng.seed = p_seed
+	journey = Journey.new(self)
 	stages = Stages.new(self)
 	stages.info = stages.choose("run")
 	level.build(stages.info.seed, false, stages.info)
@@ -261,6 +266,8 @@ func setup_client(info: Dictionary, p_bot: bool) -> void:
 	lobby_available = bool(info.get("lobby", false))
 	var first: Dictionary = info.get("level", {})
 	GameModeDef.select(str(first.get("mode", GameModeDef.STORY)))
+	RunOptions.select(first.get("options", {}))
+	_level_info = first
 	_level_n = int(first.get("n", 0))
 	if not is_bot:
 		# Nothing here can run before what follows is made.
@@ -554,7 +561,10 @@ func _compute_difficulty() -> float:
 	var n := maxi(run_player_count(), 1)
 	_difficulty_floor = maxf(_difficulty_floor, 1.0 + (run_time + _growth_ahead) / 60.0 * DIFFICULTY_PER_MINUTE
 		* (1.0 + Dials.of("difficulty_per_player") * (n - 1)))
-	var ctx := {"world": self, "time": run_time, "players": n, "value": _difficulty_floor}
+	var value := _difficulty_floor
+	if Journey.on():
+		value *= 1.0 + Dials.of("difficulty_per_stage") * int(stages.info.stage)
+	var ctx := {"world": self, "time": run_time, "players": n, "value": value}
 	Hooks.emit("difficulty.compute", ctx)
 	return float(ctx.value)
 
@@ -1124,11 +1134,18 @@ func change_level(wanted: Dictionary = {}) -> void:
 		stages.request(wanted)
 
 
+## Which level is played (Stages.info), on the server and on clients.
+func level_info() -> Dictionary:
+	return stages.info if is_server else _level_info
+
+
 ## The run is won or lost: players get the summary and vote for the next one. Once per run.
 func _end_run(won: bool) -> void:
 	if run_over or Hooks.emit("run.ending", {"world": self, "won": won, "cancel": false}).cancel:
 		return
 	run_over = true
+	if won:
+		journey.clear_planet()
 	# A boss may die while the match is paused: the end screen is no place for a pause.
 	if paused:
 		paused = false
@@ -1172,6 +1189,7 @@ func restart_requested(peer: int, to_lobby: bool = false) -> void:
 func apply_settings(settings: MatchSettings) -> void:
 	friendly_fire = settings.friendly_fire
 	GameModeDef.select(settings.mode)
+	RunOptions.select(settings.to_dict())
 	director.max_enemies = maxi(settings.max_enemies, director.bench_enemies)
 
 
@@ -1201,6 +1219,7 @@ func _clear_level() -> void:
 	pickups.clear()
 	_delayed.clear()
 	revival.clear()
+	director.credits = 0.0
 
 
 ## Server: replaces the level (Stages.begin) and puts everybody into it.
@@ -1208,6 +1227,7 @@ func enter_level(info: Dictionary) -> void:
 	_clear_level()
 	_replace_level(info)
 	enemies.level_changed()
+	boss_fight.level_changed()
 	objects.spawn()
 	for p: Player in players.values():
 		# Also gives back what lies about in the old level: a thrown spear.
@@ -1264,12 +1284,12 @@ func _reset_run(choose: bool = true) -> void:
 	Dials.new_run()
 	_clear_level()
 	stages.forget_request()
+	journey.reset()
 	# State saved from the previous run must not come back into this one.
 	saved_players.clear()
 	stats.clear()
 	run_summary = {}
 	_record_wait = RECORD_EVERY
-	director.credits = 0.0
 	objects.spawn()
 	for p: Player in players.values():
 		p.reset_status()
@@ -1596,6 +1616,7 @@ func _exit_tree() -> void:
 	if ModMessages.world == self:
 		ModMessages.world = null
 		Dials.restore()
+		RunOptions.forget()
 	# Left while the next level was being built: the last one is out of the tree.
 	if level and level.get_parent() == null:
 		level.queue_free()
@@ -1673,14 +1694,18 @@ func _build_next_level() -> void:
 	# Another one may be named while this one is built.
 	var next := _next_level
 	GameModeDef.select(next.mode)
+	RunOptions.select(next.get("options", {}))
 	_level_n = next.n
 	await _replace_level(next)
 	_building = false
+	_level_info = next
 	enemy_view.level_changed(level)
 	boss_view.level_changed()
 	evacuation_view.level_changed()
 	if projectile_view:
 		projectile_view.level_changed(level)
+		thrown_view.level_changed()
+		beam_view.level_changed()
 	if tracks:
 		tracks.clear()
 	Hooks.emit("client.level_changed", {"world": self, "stage": next.stage, "planet": next.planet,

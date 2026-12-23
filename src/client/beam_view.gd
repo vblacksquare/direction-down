@@ -51,6 +51,13 @@ func pulse(p: Player, def: AbilityDef, end: Vector3) -> void:
 	_place(b)
 
 
+## Another level: no beam of the last one goes on into it.
+func level_changed() -> void:
+	for b: Beam in _beams.values():
+		b.node.queue_free()
+	_beams.clear()
+
+
 func shown(peer: int) -> bool:
 	return _beams.has(peer)
 

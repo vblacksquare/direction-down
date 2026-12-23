@@ -77,9 +77,20 @@ func record_for(peer: int, over: bool, won: bool) -> Dictionary:
 	found.merge(Content.visible_items(p.items))
 	return {"run_id": run_id, "over": over, "won": won, "played": true, "time": world.run_time,
 		"difficulty": world.difficulty, "character": p.character, "play_time": rec.play_time,
+		"planets": world.journey.cleared,
 		"kills": rec.kills, "damage": roundi(rec.damage), "deaths": rec.deaths,
 		"items_found": found.keys().slice(0, MAX_RECORD_IDS),
-		"enemies_killed": _bounded(rec.enemies_killed), "bosses_beaten": _bounded(rec.bosses_beaten)}
+		"enemies_killed": _bounded(rec.enemies_killed), "bosses_beaten": _bounded(rec.bosses_beaten),
+		# Counted by the profile like the two above: this run, and its win, by difficulty and by modifier.
+		"difficulty_runs": {RunOptions.difficulty: 1}, "difficulty_wins": {RunOptions.difficulty: 1} if won else {},
+		"modifier_runs": _once(RunOptions.modifiers), "modifier_wins": _once(RunOptions.modifiers) if won else {}}
+
+
+func _once(ids: Array) -> Dictionary:
+	var out := {}
+	for id: String in ids.slice(0, MAX_RECORD_IDS):
+		out[id] = 1
+	return out
 
 
 func _bounded(counts: Dictionary) -> Dictionary:
@@ -273,6 +284,7 @@ func summary(won: bool) -> Dictionary:
 			"picked": int(rec.get("picked", 0)), "items": items[0], "more_items": items[1], "best": best,
 			"killer": killer, "lines": _clean_lines(_lines_of(ctx.players, pname), MAX_PLAYER_LINES)})
 	return {"won": won, "time": world.run_time, "difficulty": world.difficulty, "players": out,
+		"stage": int(world.stages.info.stage), "planets": world.journey.cleared, "options": RunOptions.state(),
 		"lines": _clean_lines(ctx.lines, MAX_TEAM_LINES)}
 
 

@@ -51,11 +51,14 @@ const InnatePack := preload("innate_pack.gd")
 const Weather := preload("weather.gd")
 const Altars := preload("altars.gd")
 const GroundMarkKinds := preload("ground_marks.gd")
+const RunOptionsContent := preload("run_options.gd")
 ## Kept: its hook handlers live only as long as it does.
 var _elite_content: EliteContent
+var _run_options_content: RunOptionsContent
 
 
 func _mod_init() -> void:
+	api.intro({"lines": [["INTRO_LINE_ALIVE", 4.0], ["INTRO_LINE_ORDERS", 4.5], ["INTRO_LINE_DOWN", 3.5]]})
 	_register_sounds()
 	_register_music()
 	_register_stats()
@@ -224,7 +227,7 @@ func _register_level() -> void:
 
 ## The order here is the order of the character sheet.
 func _register_stats() -> void:
-	api.mode({"id": GameModeDef.STORY})
+	api.mode({"id": GameModeDef.STORY, "journey": true})
 	api.stat({"id": "max_health", "group": "body", "headline": true, "default": 100.0, "min": 1.0})
 	api.stat({"id": "health_regen", "group": "body", "default": 1.0, "unit": "UNIT_PER_SECOND"})
 	api.stat({"id": "max_mana", "group": "body", "default": 50.0, "min": 0.0})
@@ -348,6 +351,8 @@ func _register_rarities() -> void:
 func _register_items() -> void:
 	BasePack.new(api).register()
 	InnatePack.new(api).register(DASH_SPEED * DASH_TIME)
+	_run_options_content = RunOptionsContent.new(api)
+	_run_options_content.register()
 
 
 ## The first one is the default.

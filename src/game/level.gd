@@ -110,7 +110,7 @@ func build(run_seed: int, with_visuals: bool, info: Dictionary = {}, spread: boo
 	PlanetDef.current = planet
 	rules = LevelGenerator.complete_rules(planet.rules if planet else {})
 	Hooks.emit("level.rules", {"rules": rules, "seed": run_seed, "stage": info.get("stage", 0), "data": info.get("data", {}),
-		"planet": planet.id if planet else "", 		"mode": info.get("mode", GameModeDef.STORY)})
+		"planet": planet.id if planet else "", 		"mode": info.get("mode", GameModeDef.STORY), "options": info.get("options", {})})
 	rules = LevelGenerator.complete_rules(rules)
 	var pieces := PlanetDef.pieces_of(planet)
 	await _begin_step(0.5)
@@ -213,7 +213,10 @@ func player_spawn_point(r: RandomNumberGenerator) -> Vector3:
 ## Ground, or for `high_share` of the calls a platform top the default jump can reach ("secrets on
 ## height"). Never in water, on a prop or a steep slope, nor on the target site.
 func chest_point(r: RandomNumberGenerator, high_share: float = 0.35) -> Vector3:
-	var high := high_points()
+	# The rule "chests_on_heights" (a run without jumps) keeps them on the ground.
+	var high: Array[Vector3] = []
+	if Dials.of("chests_on_heights") > 0.5:
+		high = high_points()
 	if not high.is_empty() and r.randf() < high_share:
 		return high[r.randi() % high.size()]
 	return ground_point(r)

@@ -17,12 +17,16 @@ var enemy_attacks: Dictionary = {} # id -> EnemyAttackDef
 var attack_shapes: Dictionary = {} # id -> AttackShapeDef
 var elites: Dictionary = {}    # id -> EliteDef
 var music: Dictionary = {}     # id -> MusicDef, a layer of a track
+var intro: IntroDef            # the opening, null for none
 var planets: Dictionary = {}   # id -> PlanetDef
+var journey_route: Array[String] = []  # planet ids, "" the first; empty: by PlanetDef.journey_order
 ## Planet id -> what only it is dressed with: "textures", "scatter", "vista", as below (PlanetDef.dress).
 var planet_dress: Dictionary = {}
 var weathers: Dictionary = {}  # id -> WeatherDef
 var ground_marks: Dictionary = {}  # id -> GroundMarkDef
 var modes: Dictionary = {}     # id -> GameModeDef
+var difficulties: Dictionary = {}  # id -> DifficultyDef
+var modifiers: Dictionary = {}     # id -> ModifierDef
 var commands: Dictionary = {}  # id -> CommandDef, the mods' console commands
 var actions: Dictionary = {}   # id -> ActionDef, keys of mods
 ## Ids of the actions that travel in the input frame, sorted (ActionDef.bit).
@@ -199,6 +203,21 @@ func register_mode(def: GameModeDef) -> void:
 	modes[def.id] = def
 
 
+func register_difficulty(def: DifficultyDef) -> void:
+	_note_replaced("difficulty", difficulties.get(def.id), def)
+	difficulties[def.id] = def
+
+
+func register_modifier(def: ModifierDef) -> void:
+	_note_replaced("modifier", modifiers.get(def.id), def)
+	modifiers[def.id] = def
+
+
+func register_intro(def: IntroDef) -> void:
+	_note_replaced("intro", intro, def)
+	intro = def
+
+
 func register_action(def: ActionDef) -> void:
 	_note_replaced("action", actions.get(def.id), def)
 	actions[def.id] = def
@@ -323,8 +342,12 @@ func clear() -> void:
 	music.clear()
 	actions.clear()
 	commands.clear()
+	intro = null
 	modes.clear()
+	difficulties.clear()
+	modifiers.clear()
 	planets.clear()
+	journey_route.clear()
 	weathers.clear()
 	ground_marks.clear()
 	vfx.clear()

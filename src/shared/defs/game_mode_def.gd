@@ -17,6 +17,8 @@ var lose_when_all_dead := true
 var boss := true
 ## The director spawns enemies.
 var director := true
+## After an evacuation the run goes on to the next planet (Journey) instead of ending.
+var journey := false
 ## PlanetDef id its runs begin on, "" for the first planet.
 var planet := ""
 ## Dial id -> value while this mode is played (Dials).
@@ -35,6 +37,7 @@ func _init(d: Dictionary = {}, p_mod_id: String = "") -> void:
 	lose_when_all_dead = bool(d.get("lose_when_all_dead", true))
 	boss = bool(d.get("boss", true))
 	director = bool(d.get("director", true))
+	journey = bool(d.get("journey", false))
 	planet = str(d.get("planet", ""))
 	dials = d.get("dials", {})
 	rules = d.get("rules", {})

@@ -25,6 +25,8 @@ var gen := 0
 var phase := 0
 var test := false
 var test_health := 1.0
+## The players' place by the point is ours to keep up (--test-boss without --test-spawn).
+var _test_spawn := false
 var _wait := 0.0
 var _health_wait := 0.0
 
@@ -35,9 +37,8 @@ func _init(p_world: World) -> void:
 	if test:
 		var mult := float(Net.arg("test-boss"))  # "true" reads as 0: full health
 		test_health = mult if mult > 0.0 else 1.0
-		if not Net.has_arg("test-spawn"):
-			var p := point()
-			Net.args["test-spawn"] = "%f,%f" % [p.x + TEST_DISTANCE, p.z]
+		_test_spawn = not Net.has_arg("test-spawn")
+		level_changed()
 
 
 ## Where the boss point stands and where the boss arrives.
@@ -45,6 +46,13 @@ func point() -> Vector3:
 	var c := world.level.target_center()
 	c.y = world.level.height_at(c.x, c.z)
 	return c
+
+
+## Another level has its boss point elsewhere: the test players appear by that one.
+func level_changed() -> void:
+	if _test_spawn:
+		var p := point()
+		Net.args["test-spawn"] = "%f,%f" % [p.x + TEST_DISTANCE, p.z]
 
 
 ## The bosses a mod set offers; "boss.activate" may still change which one comes.

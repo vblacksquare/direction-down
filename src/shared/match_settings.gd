@@ -2,8 +2,9 @@ class_name MatchSettings
 extends RefCounted
 ## The server's settings of a match: player limit, friendly fire and enemy limit.
 ##
-## And the game mode. A dedicated server takes them from the "settings" object of its config file (server.cfg) and from
-## --max-players=N, --max-enemies=N and --friendly-fire[=false], --mode=ID, which win over the file. A local server's host
+## And the game mode, the difficulty and the modifiers (RunOptions). A dedicated server takes them from the "settings" object of its config file (server.cfg) and from
+## --max-players=N, --max-enemies=N and --friendly-fire[=false], --mode=ID, --difficulty=ID and --modifiers=ID,ID,
+## which win over the file. A local server's host
 ## changes them in the lobby. Mods may change them through the "server.settings" hook.
 
 const MIN_PLAYERS := 1
@@ -15,6 +16,9 @@ var friendly_fire := false
 var max_enemies := 300
 ## GameModeDef id.
 var mode := GameModeDef.STORY
+## DifficultyDef id and ModifierDef ids.
+var difficulty := RunOptions.NORMAL
+var modifiers: Array[String] = []
 ## Milliseconds a server tick may take before the server eases off (LoadControl); 0: never. Fixed at the start:
 ## the lobby does not show or change it.
 var tick_budget_ms := LoadControl.DEFAULT_BUDGET_MS
@@ -34,11 +38,15 @@ func merge(values: Dictionary) -> void:
 		friendly_fire = fire
 	if values.get("mode") is String and Content.modes.has(values.mode):
 		mode = values.mode
+	if values.get("difficulty") is String and Content.difficulties.has(values.difficulty):
+		difficulty = values.difficulty
+	if values.get("modifiers") is Array:
+		modifiers = RunOptions.clean(values).modifiers
 
 
 func to_dict() -> Dictionary:
 	return {"max_players": max_players, "friendly_fire": friendly_fire, "max_enemies": max_enemies,
-		"mode": mode}
+		"mode": mode, "difficulty": difficulty, "modifiers": modifiers.duplicate()}
 
 
 ## Lets mods have their say ("server.settings").
@@ -68,4 +76,13 @@ func load_from(config_path: String, args: Dictionary) -> void:
 		values["mode"] = str(args.mode)
 		if not Content.modes.has(values.mode):
 			printerr("[server] unknown --mode '%s'" % values.mode)
+	if args.has("difficulty"):
+		values["difficulty"] = str(args.difficulty)
+		if not Content.difficulties.has(values.difficulty):
+			printerr("[server] unknown --difficulty '%s'" % values.difficulty)
+	if args.has("modifiers"):
+		values["modifiers"] = Array(str(args.modifiers).split(",", false))
+		for id: String in values.modifiers:
+			if not Content.modifiers.has(id):
+				printerr("[server] unknown modifier '%s'" % id)
 	merge(values)

@@ -1,0 +1,26 @@
+class_name DifficultyDef
+extends RefCounted
+## How hard a run is, chosen in the lobby or in server.cfg: the dials and rules it turns (RunOptions). Exactly one is
+## played at a time; "normal" turns nothing.
+
+var id := ""
+var name_key := ""
+## What it changes, with the numbers.
+var desc_key := ""
+## Where it stands in the list, easiest first.
+var order := 100
+## Dial id -> value (Dials).
+var dials: Dictionary = {}
+## Rule id -> value (Dials.RULES).
+var rules: Dictionary = {}
+var mod_id := ""
+
+
+func _init(d: Dictionary = {}, p_mod_id: String = "") -> void:
+	id = str(d.get("id", ""))
+	name_key = str(d.get("name_key", "DIFFICULTY_" + id.to_upper()))
+	desc_key = str(d.get("desc_key", name_key + "_DESC"))
+	order = int(d.get("order", order))
+	dials = d.get("dials", {})
+	rules = d.get("rules", {})
+	mod_id = p_mod_id
