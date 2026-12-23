@@ -2035,7 +2035,7 @@ The part `fire`, the planet burning after the ship's shot (`Hellfire.LOOK`):
 | `noise`, `cracks` | Pictures, seamless: a path of the game's or of a mod's (`user://` PNG too) |
 | `char_color`, `ash_color` | The burnt ground: char, and the drifts of ash over it |
 | `ember_color`, `ember_deep` | The glow in its cracks and in the sparks, hottest and cooled |
-| `flame_core`, `flame_color`, `flame_edge` | A tongue of flame in three flat bands, from the heart at its root to the rim and tip |
+| `flame_core`, `flame_color`, `flame_edge` | A tongue of flame in three flat bands, from the heart at its root to the rim and tip; `flame_color` is also the light the fires throw on the ground and the sky |
 | `outline_color` | The line round the near flames |
 | `smoke_color`, `dust_color` | The clouds and columns of smoke; the ring of dust the shot throws out and the smoke at the beam's foot |
 | `zenith_color`, `sky_color`, `horizon_color` | The smoky sky from overhead down to the glow at its foot; `horizon_color` is also what far things and the level's fog turn into |
