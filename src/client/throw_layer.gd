@@ -315,6 +315,7 @@ func weapon_pose() -> Transform3D:
 func advance(delta: float) -> void:
 	_advance(delta)
 	_bundle.show_count(_stock - (1 if _taken and _stock > 0 else 0), _model)
+	_bundle.swing(delta)
 
 
 func _advance(delta: float) -> void:
