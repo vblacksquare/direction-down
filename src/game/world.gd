@@ -611,6 +611,7 @@ func _broadcast_snapshot() -> void:
 	var pl: Array = []
 	for p: Player in players.values():
 		pl.append(p.snapshot())
+	var seen := PlayerFeed.of_others(pl, tick)
 	replicator.prepare()
 	var bytes := 0
 	# The effects and the full health of enemies travel as events, 10 times a second.
@@ -618,12 +619,11 @@ func _broadcast_snapshot() -> void:
 		events.append_array(enemies.effect_changes())
 		events.append_array(enemies.health_events())
 	# Split so that no packet exceeds the MTU: a fragmented one is lost whole.
-	var player_parts := PacketSplit.by_size(pl, PLAYERS_PER_PACKET)
 	var event_parts := PacketSplit.by_size(events, EVENTS_PER_PACKET)
 	for peer in ready_peers:
 		if not _reachable(peer):
 			continue
-		for part in player_parts:
+		for part in PacketSplit.by_size(PlayerFeed.for_peer(pl, seen, peer), PLAYERS_PER_PACKET):
 			_s_snapshot.rpc_id(peer, tick, run_time, difficulty, part)
 		for packet in replicator.packets_for(peer, spectators.viewpoint(players[peer]), tick):
 			_s_enemies.rpc_id(peer, tick, packet)
