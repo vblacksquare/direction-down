@@ -49,6 +49,8 @@ func load_all(p_side: String) -> void:
 	subscriptions.clear()
 	ContentPatches.undo()
 	ContentPatches.clear()
+	ModTimers.clear()
+	ModSynced.clear()
 	UiStyle.reset()
 	for t: Translation in _texts.values():
 		TranslationServer.remove_translation(t)

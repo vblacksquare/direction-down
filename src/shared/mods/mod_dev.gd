@@ -76,6 +76,8 @@ static func rerun(id: String = "") -> Array:
 	ContentPatches.drop(id)
 	var before := _registered(id)
 	Hooks.drop(id)
+	ModTimers.forget(id)
+	ModSynced.disconnect_mod(id)
 	Mods.subscriptions = Mods.subscriptions.filter(func(s: Array) -> bool: return s[0] != id)
 	Mods.problems.assign(Mods.problems.filter(func(p: String) -> bool: return not p.begins_with(id + ":")))
 	ModSettings.forget(id)

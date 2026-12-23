@@ -863,6 +863,42 @@ func declare(event: String, description: String) -> void:
 	Hooks.declare(event, description)
 
 
+## Calls func() after `seconds` of the run's clock, and then every `seconds` if `repeat`; on both sides. The clock stands
+## still in a pause. The timer goes with the run's end, with leaving the match, when the mod runs again and with the
+## object `fn` belongs to. One made outside a match counts from the next one. `cancel()` on what is returned stops it.
+func after(seconds: float, fn: Callable, repeat: bool = false) -> ModTimer:
+	if not fn.is_valid() or not ModLint.takes(fn, 0):
+		Mods.report("%s: api.after: takes func()" % mod.id)
+		var none := ModTimer.new()
+		none.cancelled = true
+		return none
+	return ModTimers.add(mod.id, seconds, fn, repeat)
+
+
+## What this mod keeps on the server from run to run (ModStore), a copy: {} before anything was kept, and on a client.
+## Numbers come back as floats. Since a file is read each time, keep what you use often in a variable.
+func server_data() -> Dictionary:
+	if Mods.side == "client":
+		Mods.report("%s: server_data: kept by the server, a client has none" % mod.id)
+		return {}
+	return ModStore.read(mod.id)
+
+
+## Server: keeps `data` in the place of what was there. Plain values and text keys, at most ModStore.MAX_BYTES; false,
+## and the file as it was, if it is not.
+func set_server_data(data: Dictionary) -> bool:
+	if Mods.side == "client":
+		Mods.report("%s: set_server_data: kept by the server, a client has none" % mod.id)
+		return false
+	return ModStore.write(mod.id, data)
+
+
+## A dictionary the server writes and every client reads (SyncedState); the same one for the same name. `defaults` fill
+## the keys it does not have yet. Declare it in _mod_init on both sides: it belongs in a both-side mod.
+func synced(name: String, defaults: Dictionary = {}) -> SyncedState:
+	return ModSynced.of(mod.id, name, defaults)
+
+
 ## Server: handles what this mod's clients send as `name` with send_to_server. func(ctx: {"world", "player" (body
 ## reference of the sender), "data"}). Never trust `data`: check its type and whether the player may do this.
 func receive_on_server(name: String, handler: Callable) -> void:
