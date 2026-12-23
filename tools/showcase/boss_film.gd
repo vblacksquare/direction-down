@@ -56,6 +56,10 @@ var _crowd := 0
 var _frame_us := 0
 var _worst := 0.0
 var _times: PackedFloat32Array = []
+## Of the same frames, what does not depend on how busy the machine is: GPU time, draw calls, triangles.
+var _gpu: PackedFloat32Array = []
+var _draws: PackedFloat32Array = []
+var _tris: PackedFloat32Array = []
 var _mark := "start"
 
 
@@ -223,6 +227,13 @@ func _process(delta: float) -> void:
 	if _role != "client" or tick < 0:
 		return
 	var now := Time.get_ticks_usec()
+	if Net.has_arg("film-measure"):
+		var view := get_viewport().get_viewport_rid()
+		RenderingServer.viewport_set_measure_render_time(view, true)
+		if tick > PREROLL:
+			_gpu.append(RenderingServer.viewport_get_measured_render_time_gpu(view))
+			_draws.append(Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME))
+			_tris.append(Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME))
 	if tick > PREROLL and _frame_us > 0:
 		var ms := (now - _frame_us) / 1000.0
 		_times.append(ms)
@@ -251,5 +262,14 @@ func _report() -> void:
 	sorted.sort()
 	print("[measure] %-28s frames %4d  median %.1f ms  p95 %.1f ms  worst %.1f ms" % [_mark, sorted.size(),
 		sorted[sorted.size() / 2], sorted[int(sorted.size() * 0.95)], _worst])
+	if not _gpu.is_empty():
+		for values: PackedFloat32Array in [_gpu, _draws, _tris]:
+			values.sort()
+		print("[measure] %-28s gpu median %.2f p95 %.2f worst %.2f ms  draws %d max %d  triangles %dk max %dk" % [_mark,
+			_gpu[_gpu.size() / 2], _gpu[int(_gpu.size() * 0.95)], _gpu[-1], _draws[_draws.size() / 2], _draws[-1],
+			_tris[_tris.size() / 2] / 1000.0, _tris[-1] / 1000.0])
+		_gpu.clear()
+		_draws.clear()
+		_tris.clear()
 	_times.clear()
 	_worst = 0.0
