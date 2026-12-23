@@ -11,6 +11,7 @@ const HANDLERS := {
 	"commands": {"run": 1},
 	"enemies": {"death_view": 2, "behavior": 1},
 	"hints": {"text": 2, "when": 3, "done": 3},
+	"moods": {"steer": 1},
 	"map_objects": {"placement": 2, "on_use": 3, "can_use": 3, "hint": 3, "report": 4, "choices": 3, "choose": 4,
 		"look": 1},
 	"vfx": {"play": 2},
@@ -18,7 +19,8 @@ const HANDLERS := {
 const FILE_TYPES := ["glb", "gltf", "png", "jpg", "jpeg", "webp", "svg", "ogg", "wav", "mp3"]
 ## Content registry -> the word for one of its definitions.
 const KINDS := {"abilities": "ability", "animations": "animation", "attack_shapes": "attack shape", "camps": "camp",
-	"commands": "command", "enemies": "enemy", "hints": "hint", "map_objects": "map object", "vfx": "effect look"}
+	"commands": "command", "enemies": "enemy", "hints": "hint", "map_objects": "map object",
+	"moods": "mood", "vfx": "effect look"}
 
 
 ## subscriptions: [mod id, event, handler] of every api.on().
