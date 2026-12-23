@@ -37,7 +37,7 @@ func _check_first() -> void:
 	_check("it comes once, as the loading screen goes", _titles().size(), 1)
 	var shown: PlanetTitle = _titles()[0]
 	_check("the first planet has a name and a line", [shown.title.text, shown.line.text != "", "PLANET" in shown.line.text],
-		["ОТАВА", true, false])
+		["ТИХИЕ РАВНИНЫ", true, false])
 	_check("it is not there at once", shown.title.modulate.a, 0.0)
 	shown.advance(PlanetTitle.LINE_AT)
 	_check("the name comes before the line", [shown.title.modulate.a > 0.5, shown.line.modulate.a], [true, 0.0])
