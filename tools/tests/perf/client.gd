@@ -3,6 +3,7 @@ extends "res://tools/tests/perf/sim.gd"
 ## of the same process makes the packets; the client part (EnemyView, EnemyBars, GroundTracks, Flames, Minimap,
 ## the level's per-frame work) then plays them back at 60 frames and 30 snapshots a second. Rendering is not
 ## done headless: what is measured is the scripts, not the graphics card nor the engine's culling and drawing.
+## Frames follow each other at once (no sleeping, which lets the processor slow down and blurs the numbers).
 ##
 ## Usage: tools/tests/perf.sh client [enemies] [frames]
 
@@ -86,8 +87,6 @@ func _run() -> void:
 	var memory := OS.get_static_memory_usage()
 	var fed := 0
 	for n in frames:
-		# A frame's worth of real time, as the view moves enemies by the clock.
-		OS.delay_usec(int(delta * 1000000.0))
 		_counted = n >= 30
 		if n % 2 == 0 and fed < recorded.size():
 			var tick: int = recorded[fed][0]
