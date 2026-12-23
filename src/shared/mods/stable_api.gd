@@ -62,6 +62,13 @@ const LIST := {
 		"fx_bolt": "Client: the ghost hand's bolt",
 		"fx_melee": "Client: a blow and what it hits",
 		"fx_throw": "Client: throws a projectile's model",
+		"fx_root": "Client: the node effects hang on, for `Fx.play`",
+	}],
+	"Fx": ["res://src/client/fx.gd", "Client: visual effects by id, see `api.vfx`", {
+		"play": "Draws an effect, thinned like the game's", "show": "The same, without the thinning",
+		"draw_builtin": "The game's own drawing of an id", "color_of": "The colour a mod gave an id",
+		"damage_number": "", "tracer": "", "burst": "", "arcs": "", "impact": "", "shockwave": "", "ability": "",
+		"treasure": "",
 	}],
 	"Player": ["res://src/game/player.gd", "`world.players[id]`", {
 		"peer_id": "Its id in `world.players`", "player_name": "", "character": "CharacterDef id",
@@ -78,6 +85,7 @@ const LIST := {
 		"size_scale": "How many times as big as usual it is", "time_rate": "... and as fast its own time runs",
 		"teleport": "Server: puts it elsewhere, without a glide",
 		"play_attack": "Client: animations of the hero", "play_swing": "", "play_throw": "", "play_cast": "",
+		"play_animation": "Client: a mod's animation by id, see `api.animation`",
 		"hand_position": "Client: where its hand is", "kick_camera": "Client: jolts the owner's camera",
 	}],
 	"EnemyWorld": ["res://src/server/enemy_world.gd", "`world.enemies`; an enemy is a slot, an index of the arrays", {

@@ -210,20 +210,26 @@ func _impact(at: Vector3, color: Color, splash: float) -> void:
 	# The ring of an area shot shows where it hurt: it is never left out.
 	if splash <= 0.0 and not EffectLoad.roll([at]):
 		return
-	var shine := EffectLoad.shine([at])
+	if splash > 0.0:
+		at.y = _level.height_at(at.x, at.z) + 0.05
+	Fx.show("projectile_impact", self, {"position": at, "color": color, "radius": splash, "shine": EffectLoad.shine([at])})
+
+
+## The game's own look of it (Fx "projectile_impact"). radius 0: a ball, above: a flat ring of that size.
+static func draw_impact(parent: Node3D, at: Vector3, color: Color, radius: float, size: float, time: float,
+		shine: float) -> Node:
 	var mi := MeshInstance3D.new()
 	var mesh: PrimitiveMesh
-	if splash > 0.0:
+	if radius > 0.0:
 		var ring := CylinderMesh.new()
-		ring.top_radius = splash
-		ring.bottom_radius = splash
+		ring.top_radius = radius
+		ring.bottom_radius = radius
 		ring.height = 0.05
 		mesh = ring
-		at.y = _level.height_at(at.x, at.z) + 0.05
 	else:
 		var ball := SphereMesh.new()
-		ball.radius = 0.3
-		ball.height = 0.6
+		ball.radius = 0.3 * size
+		ball.height = 0.6 * size
 		mesh = ball
 	mi.mesh = mesh
 	# Its own material, since it fades out (the shared glow materials are cel-shaded and opaque).
@@ -236,11 +242,12 @@ func _impact(at: Vector3, color: Color, splash: float) -> void:
 	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	mi.material_override = mat
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	add_child(mi)
+	parent.add_child(mi)
 	mi.position = at
 	var tw := mi.create_tween()
 	tw.set_parallel(true)
-	if splash <= 0.0:
-		tw.tween_property(mi, "scale", Vector3.ONE * 1.8, IMPACT_TIME)
-	tw.tween_property(mat, "albedo_color:a", 0.0, IMPACT_TIME)
+	if radius <= 0.0:
+		tw.tween_property(mi, "scale", Vector3.ONE * 1.8, IMPACT_TIME * time)
+	tw.tween_property(mat, "albedo_color:a", 0.0, IMPACT_TIME * time)
 	tw.chain().tween_callback(mi.queue_free)
+	return mi

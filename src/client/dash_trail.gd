@@ -38,6 +38,8 @@ var _streaks: MeshInstance3D
 var _lines: Array[Dictionary] = []
 var _drops: GPUParticles3D
 var _color := GroundRibbon.COLOR
+var _size := 1.0  # of the streaks' width
+var _duration := 1.0  # how long it stays
 var _armed := 0.0
 var _pushed := false
 var _time := INF  # since the push
@@ -74,9 +76,11 @@ func setup(sk: Skeleton3D, world: Node) -> void:
 	active = false
 
 
-## The next push leaves a trail of this colour.
-func arm(color: Color) -> void:
+## The next push leaves a trail of this colour; size widens its streaks, duration makes it stay longer.
+func arm(color: Color, size: float = 1.0, duration: float = 1.0) -> void:
 	_armed = ARMED_FOR
+	_size = size
+	_duration = duration
 	_set_color(color)
 
 
@@ -90,6 +94,7 @@ func advance(delta: float, pushed: bool, way: Vector3, grounded: bool) -> void:
 	_pushed = pushed
 	if _time == INF:
 		return
+	delta /= _duration
 	_time += delta
 	for i in IMAGES:
 		_image_age[i] += delta
@@ -297,7 +302,7 @@ func _draw() -> void:
 				var tangent := (after - before).normalized() if after != before else _way
 				# Pointed at both ends.
 				var share := float(k) / (points.size() - 1)
-				var width: float = line.width * smoothstep(0.0, 0.5, share) * (1.0 - smoothstep(0.85, 1.0, share) * 0.8)
+				var width: float = line.width * _size * smoothstep(0.0, 0.5, share) * (1.0 - smoothstep(0.85, 1.0, share) * 0.8)
 				im.surface_set_normal(tangent)
 				im.surface_set_uv(Vector2(1.0 - float(points[k][1]) / STREAK_LIFE, corner.y))
 				im.surface_set_uv2(Vector2(width, next if corner.x == 1 else along))

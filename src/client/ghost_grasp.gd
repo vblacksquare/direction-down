@@ -54,6 +54,7 @@ var _radius := 0.0
 var _middle := Vector3.ZERO  # of the ring, from the hand's place
 var _seconds := 0.0
 var _turn := 0.0
+var _color := COLOR
 var _tips := 0.0
 var _time := 0.0
 var _struck := false
@@ -65,8 +66,9 @@ var _let_go := false
 ## It falls on `at` (global) and holds on for so many seconds. viewer: whose view the blow shakes, may be null. middle:
 ## of the ring it takes everyone from; `at` without one.
 static func fall(parent: Node3D, at: Vector3, radius: float, seconds: float, viewer: Player = null,
-		middle := Vector3.INF) -> GhostGrasp:
+		middle := Vector3.INF, color: Color = COLOR) -> GhostGrasp:
 	var grasp := GhostGrasp.new()
+	grasp._color = color
 	grasp._radius = radius
 	grasp._seconds = seconds
 	grasp._viewer = viewer
@@ -106,10 +108,10 @@ func _build() -> void:
 	_mark = Decal.new()
 	_mark.texture_albedo = _ring_texture()
 	_mark.texture_emission = _mark.texture_albedo
-	_mark.modulate = COLOR
+	_mark.modulate = _color
 	add_child(_mark)
 	_light = OmniLight3D.new()
-	_light.light_color = COLOR
+	_light.light_color = _color
 	_light.omni_range = _radius * 2.5
 	_light.position.y = HEIGHT
 	add_child(_light)

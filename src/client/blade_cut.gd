@@ -23,6 +23,7 @@ var _splash: GPUParticles3D
 
 func _init() -> void:
 	super(preload("res://src/client/blade_cut.gdshader"), HALF, 2)
+	(material_override as ShaderMaterial).set_shader_parameter("color", Fx.color_of("slide_cut", COLOR))
 	_spray = _drops(26, 0.4, 0.8, 0.05)
 	_splash = _drops(26, 0.45, 1.1, 0.05)
 	_splash.one_shot = true

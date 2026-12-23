@@ -25,6 +25,9 @@ float roll(float i, float what) {
 	return space_hash(vec3(i * 7.3 + 1.0, what * 3.1 + 2.0, seed + 5.0));
 }
 
+// A mod's colour (alpha 0: the liquid as it is).
+uniform vec4 tint : source_color = vec4(0.0);
+
 void vertex() {
 	vec3 to_eye = normalize((inverse(MODEL_MATRIX) * vec4(CAMERA_POSITION_WORLD, 1.0)).xyz);
 	vec3 side = cross(vec3(0.0, 1.0, 0.0), to_eye);
@@ -65,6 +68,7 @@ void fragment() {
 	float shine = space_cel(streak, 0.6) * smoothstep(0.1, 0.16, from_middle) * smoothstep(0.03, 0.06, inside);
 	vec3 c = sky * 1.2 + SPACE_GLOW * (0.12 + 0.9 * lip);
 	c = mix(c, vec3(0.75, 0.97, 1.0) * 1.3, shine * 0.75 * (1.0 - dry));
+	c = mix(c, dot(c, vec3(0.3, 0.6, 0.1)) * tint.rgb * 1.6, tint.a);
 	ALBEDO = c;
 	ALPHA = shape * mix(0.95, 0.7, dry);
 }

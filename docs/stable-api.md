@@ -79,6 +79,26 @@ another enemy after the first one's death: compare `gen` before using one you ke
 | `func fx_bolt(p: Player, reach: float, wide := 0.0) -> void` | Client: the ghost hand's bolt |
 | `func fx_melee(p: Player, reach: float, half_angle: float, dir: Vector3, power: float, sound: String) -> int` | Client: a blow and what it hits |
 | `func fx_throw(p: Player, projectile_id: String, speed_mult: float = 1.0, charge: float = 0.0) -> void` | Client: throws a projectile's model |
+| `func fx_root() -> Node3D` | Client: the node effects hang on, for `Fx.play` |
+
+### Fx
+
+Client: visual effects by id, see `api.vfx`.
+
+| Member | |
+| --- | --- |
+| `static func play(id: String, parent: Node3D, args: Dictionary = {}) -> Node` | Draws an effect, thinned like the game's |
+| `static func show(id: String, parent: Node3D, args: Dictionary = {}) -> Node` | The same, without the thinning |
+| `static func draw_builtin(id: String, parent: Node3D, args: Dictionary) -> Node` | The game's own drawing of an id |
+| `static func color_of(id: String, normal: Color) -> Color` | The colour a mod gave an id |
+| `static func damage_number(parent: Node3D, pos: Vector3, amount: float, crits: int, on_player: bool, dtype: String) -> void` |  |
+| `static func tracer(parent: Node3D, from: Vector3, to: Vector3, shine: float = 1.0, id: String = "tracer") -> void` |  |
+| `static func burst(parent: Node3D, pos: Vector3, kind: String, shine: float = 1.0) -> void` |  |
+| `static func arcs(parent: Node3D, from: Vector3, targets: Array, shine: float = 1.0) -> void` |  |
+| `static func impact(parent: Node3D, pos: Vector3, dir: Vector3, power: float, sparks: bool = true, shine: float = 1.0, id: String = "impact") -> void` |  |
+| `static func shockwave(parent: Node3D, pos: Vector3, radius: float, shine: float = 1.0, id: String = "shockwave") -> void` |  |
+| `static func ability(parent: Node3D, pos: Vector3, color: Color, shine: float = 1.0) -> void` |  |
+| `static func treasure(parent: Node3D, pos: Vector3, color: Color, shine: float = 1.0) -> void` |  |
 
 ### Player
 
@@ -110,6 +130,7 @@ another enemy after the first one's death: compare `gen` before using one you ke
 | `func play_swing(period: float, reach: float, half_angle: float, hit_sound: String) -> void` |  |
 | `func play_throw(throw_time: float = ThrowLayer.RELEASE) -> void` |  |
 | `func play_cast() -> bool` |  |
+| `func play_animation(id: String) -> bool` | Client: a mod's animation by id, see `api.animation` |
 | `func hand_position(fallback: Vector3) -> Vector3` | Client: where its hand is |
 | `func kick_camera(speed: Vector3) -> void` | Client: jolts the owner's camera |
 

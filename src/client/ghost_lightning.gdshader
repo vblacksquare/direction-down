@@ -31,6 +31,9 @@ float ripple(float x, float y) {
 	return space_noise(vec3(x, y, 0.5));
 }
 
+// A mod's colour (alpha 0: the liquid as it is).
+uniform vec4 tint : source_color = vec4(0.0);
+
 void vertex() {
 	vec3 way = normalize(NORMAL);
 	vec3 at = VERTEX + pull * (1.0 - smoothstep(0.0, PULLED, UV.x));
@@ -75,6 +78,7 @@ void fragment() {
 	float wander = (ripple(along * 5.0 - clock * 30.0, 11.0) - 0.5) * 0.9;
 	float thread = 1.0 - space_cel(abs(a - wander), 0.03 + 0.13 * charge);
 	c = mix(c, vec3(0.8, 0.98, 1.0) * (1.8 + 1.7 * charge), thread * smoothstep(0.0, 0.3, charge));
+	c = mix(c, dot(c, vec3(0.3, 0.6, 0.1)) * tint.rgb * 1.6, tint.a);
 	ALBEDO = c * (1.0 - 0.35 * dry);
 	ALPHA = shape * mix(0.95, 0.65, dry);
 }

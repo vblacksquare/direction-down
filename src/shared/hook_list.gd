@@ -9,6 +9,7 @@ static func declare_all() -> void:
 	Hooks.declare("hud.ready", "`world, hud` (a CanvasLayer: add your own Controls)", "client")
 	Hooks.declare("lobby.ready", "`screen, box` (the lobby's column of server settings and mods: add your own)", "client")
 	Hooks.declare("client.event", "`world, kind, args, cancel`: an event from the server, see below; `cancel` skips the game's own effect", "client")
+	Hooks.declare("vfx.play", "`id, parent, args, cancel`: an effect is about to be drawn (Fx); change `id` or `args` (position, color, size, duration, shine...), or cancel it", "client")
 	Hooks.declare("client.run_started", "`world, joined` (true: this client just entered the match, maybe in the middle of a run; false: the next run of the same match): drop what you kept of the last run", "client")
 	Hooks.declare("client.tick", "`world, delta`: every frame of a match, also while it is paused (`world.paused`; `delta` is 0 then)", "client")
 	Hooks.declare("music.update", "`world` (null in the menu), `track, intensity` (0..1): both may be changed; every frame", "client")

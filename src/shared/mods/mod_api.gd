@@ -156,6 +156,41 @@ func music(d: Dictionary) -> MusicDef:
 	return def
 
 
+## A visual effect (VfxDef), looks only: a new one, or a change to one of the game's (Fx.BUILTIN) by its id. Play
+## it with Fx.play(id, world.fx_root(), {"position": ...}).
+func vfx(d: Dictionary) -> VfxDef:
+	var id := str(d.get("id", ""))
+	var def := VfxDef.new(d, mod.id, Content.vfx.get(id))
+	_check_fields("effect look", def, d)
+	if def.base != "" and def.base not in Fx.BUILTIN:
+		Mods.report("%s: effect look %s: unknown base \"%s\"%s" % [mod.id, id, def.base, ModCheck.hint(def.base, Fx.BUILTIN)])
+		def.base = ""
+	if id not in Fx.BUILTIN and def.base == "" and not def.play.is_valid():
+		Mods.report("%s: effect look %s: no play and no base, and the game has none of this name%s" % [mod.id, id,
+			ModCheck.hint(id, Fx.BUILTIN)])
+		return def
+	Content.register_vfx(def)
+	return def
+
+
+## A hero animation (AnimationDef), looks only. Its `file` is relative to the mod's folder.
+func animation(d: Dictionary) -> AnimationDef:
+	var def := AnimationDef.new(d, mod.id)
+	_check_fields("animation", def, d)
+	if def.state != "" and def.state not in AnimationDef.states():
+		Mods.report("%s: animation %s: unknown state \"%s\"%s" % [mod.id, def.id, def.state,
+			ModCheck.hint(def.state, AnimationDef.states())])
+		return def
+	if def.file != "":
+		if not def.file.begins_with("res://"):
+			def.file = mod.dir.path_join(def.file)
+		if not ModFiles.exists(def.file):
+			Mods.report("%s: animation %s: no file %s" % [mod.id, def.id, def.file])
+			return def
+	Content.register_animation(def)
+	return def
+
+
 ## Changes how every player moves: PlayerMotor.TUNING key -> value ({"gravity": 12.0}). For one body instead, register a
 ## stat of that name. Belongs in a both-side mod: the clients predict with it.
 func movement(d: Dictionary) -> void:

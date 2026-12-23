@@ -21,7 +21,7 @@ static func play(p: Player, def: AbilityDef) -> void:
 						p.world.fx_throw(p, w.projectile, w.speed_mult(charge), charge))
 		"shotgun":
 			if p.is_local:
-				p.world.fx_pellets(p, w)
+				p.world.fx_pellets(p, w, def)
 			p.kick_camera(Vector3(34.0, randf_range(-8.0, 8.0), randf_range(-6.0, 6.0)))
 		"bow":
 			p.kick_camera(Vector3(12.0, 0.0, 0.0) * float(p.drawn.get(def.id, 1.0)))
