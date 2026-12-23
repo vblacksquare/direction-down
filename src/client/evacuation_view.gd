@@ -79,6 +79,7 @@ func level_changed() -> void:
 	deploy = 0.0
 	if sight:
 		sight.position = world.boss_view.point()
+		fire.settle(world.level.height_at, world.level.outer_half)
 
 
 func apply(p_state: Dictionary) -> void:

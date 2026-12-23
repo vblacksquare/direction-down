@@ -18,6 +18,8 @@ const EMBERS := 2600
 ## Where the columns of smoke stand: no nearer to the centre than this, spread out to this, metres.
 const COLUMNS_FROM := 75.0
 const COLUMNS_TO := 470.0
+## The ground's highest and lowest points are looked for this far apart, metres.
+const GROUND_SAMPLE := 8.0
 
 ## The keys of LOOK that are pictures -> the uniform each goes to.
 const PICTURES := {"noise": "noise_tex", "cracks": "crack_tex"}
@@ -73,6 +75,22 @@ func _init() -> void:
 	_embers.custom_aabb = custom_aabb
 	add_child(_embers)
 	visible = false
+
+
+## Takes the level's ground: `height` is func(x, z) of the world, `half` how far from the middle it reaches, metres.
+## Flames are walked from over its highest point down to under its lowest.
+func settle(height: Callable, half: float) -> void:
+	var low := INF
+	var high := -INF
+	var steps := ceili((half - 1.0) * 2.0 / GROUND_SAMPLE)
+	for i in steps + 1:
+		for j in steps + 1:
+			var h := float(height.call(lerpf(1.0 - half, half - 1.0, float(i) / steps),
+				lerpf(1.0 - half, half - 1.0, float(j) / steps)))
+			low = minf(low, h)
+			high = maxf(high, h)
+	_fire.set_shader_parameter("ground_low", low)
+	_fire.set_shader_parameter("ground_high", high)
 
 
 ## The land burns out to `front` metres from `center` (the server's circle; what is seen is ragged, and later runs on

@@ -11,6 +11,9 @@ render_mode unshaded, blend_mix, depth_test_disabled, depth_draw_never, cull_dis
 uniform int steps = 26;
 uniform sampler2D crack_tex : repeat_enable, filter_linear_mipmap_anisotropic;
 uniform sampler2D depth_tex : hint_depth_texture, repeat_disable, filter_nearest;
+// The lowest and highest ground of the level (Hellfire.settle): flames stand on all of it.
+uniform float ground_low = 0.0;
+uniform float ground_high = 0.0;
 // The columns of smoke, nearest first: where (world x, z), how thick, and the second after the shot it starts.
 uniform int column_count = 0;
 uniform vec4 columns[24];
@@ -27,7 +30,7 @@ uniform vec3 sky_color : source_color = vec3(0.13, 0.085, 0.11);
 uniform vec3 horizon_color : source_color = vec3(0.62, 0.2, 0.07);
 uniform vec3 dust_color : source_color = vec3(0.4, 0.29, 0.22);
 
-// No flame or bank of smoke is higher over the centre than this, metres, nor seen further off.
+// No flame or bank of smoke is higher over the ground than this, metres, nor seen further off.
 const float TOP = 32.0;
 const float REACH = 430.0;
 const vec2 WIND = vec2(0.82, 0.57);
@@ -223,14 +226,14 @@ void fragment() {
 	float waving = smoothstep(0.0, 0.12, since) * (1.0 - smoothstep(1.8, 3.6, since));
 	float limit = min(far, REACH);
 	float start = 0.0;
-	float roof = center.y + TOP;
+	float roof = max(center.y, ground_high) + TOP;
 	if (eye.y > roof) {
 		start = dir.y < -0.0001 ? (roof - eye.y) / dir.y : limit;
 	} else if (dir.y > 0.0001) {
 		limit = min(limit, (roof - eye.y) / dir.y);
 	}
 	if (dir.y < -0.0001) {
-		limit = min(limit, (center.y - 16.0 - eye.y) / dir.y);
+		limit = min(limit, (min(center.y, ground_low) - 16.0 - eye.y) / dir.y);
 	}
 	if (start < limit) {
 		// Level and rising rays are walked at the same distances whatever their slope, and cut where they leave the fire: steps
