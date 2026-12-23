@@ -12,18 +12,22 @@ const MAX_DOT_NUMBERS := 6
 
 static var _defs: Array[EffectDef] = []
 static var _index: Dictionary = {}
+## Whether any effect changes stats (EffectDef.stats): without one, nobody has to watch for it.
+static var any_stats := false
 
 
 ## Call once after mods are loaded.
 static func build_table() -> void:
 	_defs.clear()
 	_index.clear()
+	any_stats = false
 	for def: EffectDef in Content.effects.values():
 		if _defs.size() >= 63:
 			push_error("[effects] too many effects, '%s' ignored" % def.id)
 			continue
 		_index[def.id] = _defs.size()
 		_defs.append(def)
+		any_stats = any_stats or not def.stats.is_empty()
 
 
 static func defs() -> Array[EffectDef]:
@@ -43,6 +47,13 @@ static func apply(world: World, source: Dictionary, target: Dictionary, id: Stri
 	if e < 0 or not world.ref_alive(target) or world.ref_invulnerable(target):
 		return false
 	var def := _defs[e]
+	# Harmful ones are kept from allies as damage is (EnemySides.blocks).
+	if not def.buff and (world.enemies.sides.allies > 0 or world.teams.active or target.kind == "entity"
+			or source.get("kind") == "entity") and world.teams.spares(source, target):
+		return false
+	# Buffs, like heals, are for one's own.
+	if def.buff and world.teams.withholds(source, target):
+		return false
 	var ctx := {
 		"world": world, "source": source, "target": target, "effect": id,
 		"duration": def.duration if duration < 0.0 else duration,
@@ -59,6 +70,9 @@ static func apply(world: World, source: Dictionary, target: Dictionary, id: Stri
 	if target.kind == "player":
 		var p: Player = world.players[target.id]
 		p.add_effect(e, time, int(ctx.stacks), float(ctx.power), world.encode_ref(source))
+	elif target.kind == "entity":
+		if not world.entities.add_effect(target.id, e, time, int(ctx.stacks), float(ctx.power), world.encode_ref(source)):
+			return false
 	else:
 		world.enemies.add_effect(target.id, e, time, int(ctx.stacks), float(ctx.power), world.encode_ref(source))
 	world.counters.effects[id] = int(world.counters.effects.get(id, 0)) + 1
@@ -73,6 +87,8 @@ static func prolong(world: World, target: Dictionary, id: String, duration: floa
 	if target.kind == "player":
 		var p: Player = world.players[target.id]
 		p.add_effect(e, duration, 0, 0.0, p.effects[e][3])
+	elif target.kind == "entity":
+		world.entities.add_effect(target.id, e, duration, 0, 0.0, world.entities.effect(target.id, e)[3])
 	else:
 		var k := int(target.id) * Effects.defs().size() + e
 		world.enemies.add_effect(target.id, e, duration, 0, 0.0, world.enemies.fx_source[k])
@@ -85,7 +101,20 @@ static func stacks(world: World, body: Dictionary, id: String) -> int:
 	if body.kind == "player":
 		var s: Variant = (world.players[body.id] as Player).effects.get(e)
 		return 0 if s == null else int(s[1])
+	if body.kind == "entity":
+		var held := world.entities.effect(body.id, e)
+		return 0 if held.is_empty() else int(held[1])
 	return world.enemies.effect_stacks(body.id, e)
+
+
+## [effect index, stacks, ...] of those of a player's effects that change stats, to see when they do.
+static func stat_key(effects: Dictionary) -> Array:
+	var out: Array = []
+	for e: int in effects:
+		if not _defs[e].stats.is_empty():
+			out.append(e)
+			out.append(effects[e][1])
+	return out
 
 
 static func expired(world: World, target: Dictionary, e: int) -> void:

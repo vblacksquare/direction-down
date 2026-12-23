@@ -163,7 +163,7 @@ func _reset_hunt(_ctx: Dictionary) -> void:
 
 ## One of the enemies the difficulty allows, if there is room for it.
 func _spawn(world: World, at: Vector3, elite: String) -> void:
-	if world.enemies.alive_count >= world.director.max_enemies:
+	if world.enemies.hostile_count() >= world.director.max_enemies:
 		return
 	# Not the factions an alarm has yet to wake: the army does not come early through a chest.
 	var kinds: Array = Content.enemies.values().filter(func(e: EnemyDef) -> bool:

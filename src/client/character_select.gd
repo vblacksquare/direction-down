@@ -54,6 +54,8 @@ func _ready() -> void:
 	_arrange()
 	Hooks.emit("select.ready", {"screen": self, "box": _cards_box, "info": _info})
 	var def := Content.character(Net.arg("character"))
+	if def and not def.selectable:
+		def = Content.character("")
 	if def:
 		pick(def.id)
 	else:
@@ -63,7 +65,7 @@ func _ready() -> void:
 ## Shows a character and makes it the one to play: Net's "character" argument, which the server gets when
 ## joining.
 func pick(id: String) -> void:
-	if is_locked or not Content.characters.has(id):
+	if is_locked or not Content.characters.has(id) or not (Content.characters[id] as CharacterDef).selectable:
 		return
 	var changed := _chosen == null or _chosen.id != id
 	_chosen = Content.characters[id]
@@ -229,7 +231,7 @@ func _build_list() -> void:
 	cards.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	cards.add_theme_constant_override("separation", 8)
 	scroll.add_child(cards)
-	_ids = Content.characters.keys()
+	_ids = Content.characters.keys().filter(func(id: String) -> bool: return (Content.characters[id] as CharacterDef).selectable)
 	for id: String in _ids:
 		var card := _card(Content.characters[id])
 		card.name = id

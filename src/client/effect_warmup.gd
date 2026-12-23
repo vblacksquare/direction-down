@@ -139,6 +139,7 @@ func _add_pickup() -> void:
 
 func _add_pickup_view(items: Array[ItemDef]) -> void:
 	var pickup := PickupView.new()
+	pickup.set_meta("warmup", true)  # not a drop: mods are not told of it
 	pickup.setup(_world, items[0])
 	pickup.set_process(false)
 	_stage.add_child(pickup)

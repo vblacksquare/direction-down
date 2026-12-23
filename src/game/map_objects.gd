@@ -17,9 +17,11 @@ const SKIN := 0.1
 ## The most of its health a player can be asked for.
 const HEALTH_SHARE_MAX := 0.9
 
-## While spawn() fills the map; a change of the list is being sent.
+## While spawn() fills the map; ids added or removed that are about to be sent.
 var _spawning := false
-var _resending := false
+var _changed: Dictionary = {}
+## Id -> {from, to, time, seconds, follow (the ground)} of the objects on their way (move()).
+var _moving: Dictionary = {}
 var world: World
 ## id -> {id, pos, kind, used, tries, wins, state (plain values, the clients get them too), busy (server: a
 ## deferred deal is running), body (if solid), node (clients with visuals)}
@@ -95,6 +97,19 @@ func _make_solid(object: Dictionary) -> void:
 	body.transform = _seat(object.pos)
 	world.add_child(body)
 	object["body"] = body
+	if def.obstacle and not _moving.has(object.id):
+		_stand_on_ground(object, def)
+
+
+## An obstacle's box on the height map, where its body is.
+func _stand_on_ground(object: Dictionary, def: MapObjectDef) -> void:
+	var size := def.body_size * def.scale
+	world.level.put_box("object:%d" % object.id, object.pos + Vector3(0.0, size.y * 0.5, 0.0), size)
+
+
+func _off_ground(object: Dictionary) -> void:
+	if world.level:
+		world.level.take_box("object:%d" % object.id)
 
 
 ## An object that is gone once used stops nobody any more.
@@ -102,14 +117,24 @@ func _drop_body(object: Dictionary, def: MapObjectDef) -> void:
 	if def.remove_on_use and object.has("body"):
 		object.body.queue_free()
 		object.erase("body")
+		_off_ground(object)
 
 
 func _clear() -> void:
-	for o: Dictionary in list.values():
-		for part: String in ["body", "node"]:
-			if o.has(part):
-				o[part].queue_free()
-	list.clear()
+	for id: int in list.keys():
+		_discard(id)
+	_moving.clear()
+
+
+func _discard(id: int) -> void:
+	var object: Dictionary = list.get(id, {})
+	for part: String in ["body", "node"]:
+		if object.has(part):
+			object[part].queue_free()
+	if object.has("body"):
+		_off_ground(object)
+	_moving.erase(id)
+	list.erase(id)
 
 
 # --- Server ------------------------------------------------------------------
@@ -159,32 +184,111 @@ func add(kind: String, pos: Vector3) -> int:
 		id = maxi(id, taken + 1)
 	list[id] = {"id": id, "pos": pos, "kind": kind, "used": false, "tries": 0, "wins": 0, "state": {}}
 	_make_solid(list[id])
-	_resend()
+	var def := def_of(list[id])
+	if def and def.obstacle and not _spawning:
+		_make_room(list[id], def)
+	_resend(id)
 	return id
+
+
+func _make_room(object: Dictionary, def: MapObjectDef) -> void:
+	var size := def.body_size * def.scale
+	if size != Vector3.ZERO and world.solids:
+		world.solids.make_room(object.pos + Vector3(0.0, size.y * 0.5, 0.0), size, 0.0, true, true)
 
 
 ## Server: takes an object off the map.
 func remove(id: int) -> void:
-	var object: Dictionary = list.get(id, {})
-	if object.is_empty():
+	if not list.has(id):
 		return
-	for part: String in ["body", "node"]:
-		if object.has(part):
-			object[part].queue_free()
-	list.erase(id)
-	_resend()
+	_discard(id)
+	_resend(id)
 
 
-## The clients build the map anew from the whole list, once however many changed this frame.
-func _resend() -> void:
-	if _spawning or _resending or not world.is_server or world.ready_peers.is_empty():
+## The clients are told of each object added or removed, at the end of the frame, so that what the caller still sets in
+## it goes with it.
+func _resend(id: int) -> void:
+	if _spawning or not world.is_server or world.ready_peers.is_empty():
 		return
-	_resending = true
-	(func() -> void:
-		_resending = false
-		for peer: int in world.ready_peers:
-			if world._reachable(peer):
-				world._s_objects.rpc_id(peer, pack())).call_deferred()
+	if _changed.is_empty():
+		_send_changes.call_deferred()
+	_changed[id] = true
+
+
+func _send_changes() -> void:
+	var ids := _changed.keys()
+	_changed.clear()
+	for peer: int in world.ready_peers:
+		if not world._reachable(peer):
+			continue
+		for id: int in ids:
+			if list.has(id):
+				world._s_object_added.rpc_id(peer, _pack(list[id]))
+			else:
+				world._s_object_removed.rpc_id(peer, id)
+
+
+## Server: an object goes to `to` in `seconds` of the match, in a straight line, or along the ground if it stands on it at
+## both ends. An obstacle is off the ground on the way and on it again where it stops.
+func move(id: int, to: Vector3, seconds: float) -> void:
+	if not world.is_server or not list.has(id) or not to.is_finite() or not is_finite(seconds):
+		return
+	var from: Vector3 = list[id].pos
+	apply_move(id, from, to, maxf(seconds, 0.0))
+	for peer: int in world.ready_peers:
+		world._s_object_moved.rpc_id(peer, id, from, to, maxf(seconds, 0.0))
+
+
+## Both sides: starts a move; `tick` carries it on.
+func apply_move(id: int, from: Vector3, to: Vector3, seconds: float) -> void:
+	var o: Dictionary = list.get(id, {})
+	if o.is_empty():
+		return
+	_off_ground(o)
+	var layout := world.level.layout
+	var follow := absf(from.y - layout.terrain_at(from.x, from.z)) < 0.3 and absf(to.y - layout.terrain_at(to.x, to.z)) < 0.3
+	_moving[id] = {"from": from, "to": to, "time": 0.0, "seconds": seconds, "follow": follow}
+	var way := to - from
+	o["moving"] = Vector3(way.x, 0.0, way.z).normalized()
+	_update(o)
+	if seconds <= 0.0:
+		tick(0.0)
+
+
+func tick(delta: float) -> void:
+	if _moving.is_empty():
+		return
+	for id: int in _moving.keys():
+		var m: Dictionary = _moving[id]
+		# A mod's `update` may have removed it on this very step.
+		if not list.has(id):
+			continue
+		var o: Dictionary = list[id]
+		m.time += delta
+		var share := 1.0 if m.seconds <= 0.0 else minf(m.time / m.seconds, 1.0)
+		var at: Vector3 = (m.from as Vector3).lerp(m.to, share)
+		if share >= 1.0:
+			at = m.to
+			_moving.erase(id)
+		elif m.follow:
+			at.y = world.level.layout.terrain_at(at.x, at.z)
+		o.pos = at
+		for part: String in ["body", "node"]:
+			if o.has(part):
+				o[part].transform = _seat(at)
+		if share >= 1.0:
+			o.erase("moving")
+			var def := def_of(o)
+			if def and def.obstacle and o.has("body"):
+				_stand_on_ground(o, def)
+				_make_room(o, def)
+			_update(o)
+
+
+func _update(o: Dictionary) -> void:
+	var def := def_of(o)
+	if o.has("node") and def and def.update.is_valid():
+		def.update.call(o.node, o)
 
 
 ## What `object` costs `p`: {"currency" ("" gold), "price"}. Both sides ask; hook "object.price" may change it.
@@ -262,9 +366,14 @@ func _free(pos: Vector3) -> bool:
 
 ## What clients are sent.
 func pack() -> Array:
-	var out: Array = []
-	for o: Dictionary in list.values():
-		out.append([o.id, o.pos, o.kind, o.used, o.get("tries", 0), o.get("wins", 0), o.get("state", {})])
+	return list.values().map(_pack)
+
+
+func _pack(o: Dictionary) -> Array:
+	var out := [o.id, o.pos, o.kind, o.used, o.get("tries", 0), o.get("wins", 0), o.get("state", {})]
+	if _moving.has(o.id):
+		var m: Dictionary = _moving[o.id]
+		out.append([m.to, maxf(m.seconds - m.time, 0.0)])
 	return out
 
 
@@ -320,7 +429,7 @@ func use(p: Player, object: Dictionary) -> void:
 		if int(object.wins) >= def.uses:
 			_spend(object, def)
 		if ctx.gold > 0:
-			world._share_gold(ctx.gold, object.pos)
+			world._share_gold(ctx.gold, object.pos, world.team_of(p.peer_id))
 		if ctx.item_chance >= 1.0 or world.rng.randf() < ctx.item_chance:
 			item_id = _reward_item(def, ctx.rarities, object, p)
 		if def.on_use.is_valid():
@@ -407,7 +516,7 @@ func complete(object: Dictionary, p: Player = null) -> void:
 	var was_from := world.gain_from
 	world.gain_from = object.pos
 	if ctx.gold > 0:
-		world._share_gold(ctx.gold, object.pos)
+		world._share_gold(ctx.gold, object.pos, world.team_of(p.peer_id) if p else "")
 	var item_id := ""
 	if p and (ctx.item_chance >= 1.0 or world.rng.randf() < ctx.item_chance):
 		item_id = _reward_item(def, ctx.rarities, object, p)
@@ -464,10 +573,11 @@ func _reward_item(def: MapObjectDef, rarities: Dictionary, object: Dictionary, p
 		return ""
 	var takers: Array = [p]
 	if def.per_player:
-		takers = world.players.values().filter(func(q: Player) -> bool: return q.alive)
+		takers = world.players.values().filter(func(q: Player) -> bool:
+			return q.alive and not Teams.apart(world.team_of(p.peer_id), world.team_of(q.peer_id)))
 	var item_id := ""
 	for taker: Player in takers:
-		item_id = roll_item(def.roll_tier, rarities)
+		item_id = roll_item(def.roll_tier, rarities, [], taker)
 		if item_id == "":
 			break
 		var item: ItemDef = Content.items.get(item_id)
@@ -482,15 +592,18 @@ func _reward_item(def: MapObjectDef, rarities: Dictionary, object: Dictionary, p
 ## First the pack, by the chance of each (PackDef.weight), then an item inside it: its rarity by the weights of the
 ## object, then any item of that rarity. Packs and rarities that have nothing to give are left out of the draw;
 ## items in no pack never come out.
-func roll_item(tier: String, weights: Dictionary, without: Array = []) -> String:
-	var ctx := {"world": world, "tier": tier, "packs": Content.pack_weights(), "rarities": weights.duplicate(), "item": ""}
+## player: whom it is for, where there is one; "chest.roll" is told. An item nobody here may take any more of is not drawn.
+func roll_item(tier: String, weights: Dictionary, without: Array = [], player: Player = null) -> String:
+	var whom := {"kind": "player", "id": player.peer_id} if player else {"kind": "none", "id": 0}
+	var ctx := {"world": world, "tier": tier, "packs": Content.pack_weights(), "rarities": weights.duplicate(), "item": "",
+		"player": whom}
 	Hooks.emit("chest.roll", ctx)
 	if ctx.item != "" and ctx.item not in without:
 		return ctx.item
 	var cards := {}  # pack -> rarity -> [ItemDef]
 	for def: ItemDef in Content.items.values():
 		if def.chest_allowed and def.id not in without and float(ctx.packs.get(def.pack, 0.0)) > 0.0 \
-				and float(ctx.rarities.get(def.rarity, 0.0)) > 0.0 and world.unlocks.allows_item(def.id):
+				and float(ctx.rarities.get(def.rarity, 0.0)) > 0.0 and world.unlocks.allows_item(def.id) and _wanted(def):
 			var of_pack: Dictionary = cards.get_or_add(def.pack, {})
 			(of_pack.get_or_add(def.rarity, []) as Array).append(def)
 	if cards.is_empty():
@@ -498,6 +611,13 @@ func roll_item(tier: String, weights: Dictionary, without: Array = []) -> String
 	var inside: Dictionary = cards[_draw(cards.keys(), ctx.packs)]
 	var pool: Array = inside[_draw(inside.keys(), ctx.rarities)]
 	return (pool[world.rng.randi() % pool.size()] as ItemDef).id
+
+
+## Whether anyone in the run may still take a copy (ItemDef.max_copies, characters).
+func _wanted(def: ItemDef) -> bool:
+	if def.max_copies == 0 and def.characters.is_empty() or world.players.is_empty():
+		return true
+	return world.players.values().any(func(p: Player) -> bool: return def.room(p.character, int(p.items.get(def.id, 0))) > 0)
 
 
 ## One of `ids`, by its weight in `weights`.
@@ -555,21 +675,39 @@ func _breakable() -> Array:
 func apply(entries: Array, visuals: bool) -> void:
 	_clear()
 	for e: Array in entries:
-		var o := {"id": e[0], "pos": e[1], "kind": e[2], "used": e[3], "tries": e[4], "wins": e[5], "state": e[6]}
-		var def := def_of(o)
-		if def == null:
-			continue
-		if visuals:
-			o["node"] = MapObjectView.make(def)
-			world.add_child(o.node)
-			o.node.transform = _seat(o.pos)
-			if o.used:
-				MapObjectView.set_used(o.node, def)
-			elif def.health_cost > 0.0 or o.state.get("awake", false):
-				MapObjectView.show_state(o.node, def, o)
-		if not (o.used and def.remove_on_use):
-			_make_solid(o)
-		list[o.id] = o
+		_take_in(e, visuals)
+
+
+## Client: one more object.
+func apply_added(entry: Array, visuals: bool) -> void:
+	_discard(entry[0])
+	_take_in(entry, visuals)
+
+
+func apply_removed(id: int) -> void:
+	_discard(id)
+
+
+func _take_in(e: Array, visuals: bool) -> void:
+	var o := {"id": e[0], "pos": e[1], "kind": e[2], "used": e[3], "tries": e[4], "wins": e[5], "state": e[6]}
+	var def := def_of(o)
+	if def == null:
+		return
+	list[o.id] = o
+	if visuals:
+		o["node"] = MapObjectView.make(def)
+		world.add_child(o.node)
+		o.node.transform = _seat(o.pos)
+		if o.used:
+			MapObjectView.set_used(o.node, def)
+		elif def.health_cost > 0.0 or o.state.get("awake", false):
+			MapObjectView.show_state(o.node, def, o)
+	if not (o.used and def.remove_on_use):
+		_make_solid(o)
+	if e.size() > 7:
+		apply_move(o.id, o.pos, e[7][0], e[7][1])
+	else:
+		_update(o)
 
 
 ## Where an object stands: on open ground a little sunk and leaning with the slope, on a platform upright.
@@ -594,6 +732,7 @@ func apply_state(id: int, tries: int, wins: int, state: Dictionary) -> void:
 	o["wins"] = wins
 	o["state"] = state
 	var def := def_of(o)
+	_update(o)
 	if o.has("node"):
 		MapObjectView.show_state(o.node, def, o)
 		if tried:
@@ -619,5 +758,6 @@ func mark_used(id: int) -> void:
 	_drop_body(o, def)
 	if o.has("node"):
 		MapObjectView.open(o.node, def)
+	_update(o)
 	if def.sound != "":
 		Sfx.play_at(def.sound, o.pos)

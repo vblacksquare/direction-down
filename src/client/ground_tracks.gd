@@ -40,6 +40,7 @@ class Layer:
 
 ## A foot or two of a player: comes down, stays, is lifted again.
 class Walker:
+	var model := 0
 	var bones: Array[int] = []
 	var low: Array[float] = [INF, INF]
 	var top: Array[float] = [-INF, -INF]
@@ -166,8 +167,10 @@ func _follow_player(p: Player) -> void:
 	if p.visual == null:
 		return
 	var w: Walker = _feet.get(p.peer_id)
-	if w == null:
+	# Another character has another model (World.set_character).
+	if w == null or w.model != p.visual.get_instance_id():
 		w = Walker.new()
+		w.model = p.visual.get_instance_id()
 		var skeleton := p.skeleton()
 		for bone: String in ["foot.L", "foot.R"]:
 			if skeleton and skeleton.find_bone(bone) >= 0:

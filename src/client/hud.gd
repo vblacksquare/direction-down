@@ -28,7 +28,7 @@ var _threat := Threat.new()
 var _journey_label: JourneyLabel
 var _options_label: OptionsLabel
 var _minimap: Minimap
-var _boss_bar: BossBar
+var _boss_bar: BossBars
 var _evacuation_bar: EvacuationBar
 var _elite_tag: EliteTag
 ## Under all of the HUD.
@@ -93,6 +93,8 @@ var _own: Array[Control] = []
 var run_screen: RunSummaryScreen
 ## The in-game menu is open (set by the entry point): the mouse stays free for it.
 var menu_open := false
+## Where the crosshair's holder stood before a mod's camera moved it (place_crosshair), null while it has not.
+var _crosshair_home: Variant = null
 ## The console is open: the keys and the mouse are its.
 var console_open := false
 ## CurrencyDef id -> its number beside the gold.
@@ -283,7 +285,7 @@ func _ready() -> void:
 	_pickup.visible = false
 
 	# Top centre: the boss's health.
-	_boss_bar = BossBar.new()
+	_boss_bar = BossBars.new()
 	_pin(_boss_bar, Control.PRESET_CENTER_TOP, Vector2(0, 12), Control.GROW_DIRECTION_BOTH)
 	root.add_child(_boss_bar)
 	# In its place once the boss is dead: the way off the planet.
@@ -555,7 +557,7 @@ func _update(delta: float) -> void:
 	enemy_bars.update(world, delta)
 	_elite_tag.update(world, enemy_bars)
 	if world.boss_view:
-		_boss_bar.update(world.boss_view.state, world.enemy_view)
+		_update_boss_bars()
 	var p := world.local_player
 	if p == null:
 		return
@@ -603,6 +605,8 @@ func _update(delta: float) -> void:
 	# A pause itself is told by the timer and the in-game menu, not across the middle; only its end is counted there.
 	if world.paused and not world.loading_level and world.resume_in > 0.0:
 		_center.text = tr("HUD_RESUMING") % [ceili(world.resume_in), world.pause_by]
+	elif world.paused and world.pause_holds.reason_text() != "" and world.scenes.player == null:
+		_center.text = world.pause_holds.reason_text()
 	elif _center.text != "":
 		_center.text = ""
 	_center.text = _center.text.to_upper()
@@ -647,22 +651,49 @@ func _emit_update(p: Player) -> void:
 		var def: AbilityDef = Content.abilities[id]
 		var s: Array = p.ability_state[id]
 		abilities.append({"id": id, "name": tr(def.name_key), "key": AbilityBinds.tag_text(id), "charges": int(s[0]),
-			"max_charges": int(s[2]), "recharge": float(s[1]), "cooldown": def.cooldown, "mana_cost": def.mana_cost})
+			"max_charges": int(s[2]), "recharge": float(s[1]), "cooldown": Abilities.cooldown_of(def, p.stats),
+			"mana_cost": Abilities.cost_of(def, p.stats)})
 	var effects: Array = []
 	for e: int in p.effects:
 		effects.append({"id": Effects.defs()[e].id, "time": float(p.effects[e][0]), "stacks": int(p.effects[e][1])})
+	var bosses: Array = []
 	var boss := {}
-	if world.boss_view and world.boss_view.state.stage == "fight":
-		var state := world.boss_view.state
-		boss = {"def_id": state.def_id, "hp": state.hp, "max_hp": state.max_hp, "phase": state.phase, "phases": state.phases}
+	var nearest := INF
+	for fight: Dictionary in world.boss_view.all_states() if world.boss_view else []:
+		if fight.stage != "fight":
+			continue
+		var entry := {"fight": int(fight.get("id", 0)), "def_id": fight.def_id, "hp": fight.hp, "max_hp": fight.max_hp,
+			"phase": fight.phase, "phases": fight.phases, "group": fight.get("group", ""), "mini": fight.get("mini", false),
+			"name_key": fight.get("name_key", "")}
+		bosses.append(entry)
+		# The main fight's, else the nearest boss's; a mini-boss is not "the boss".
+		var at: Variant = world.boss_view.spot(fight)
+		var away := -1.0 if entry.fight == 0 else (p.position.distance_to(at) if at != null else 1.0e9)
+		if not entry.mini and away < nearest:
+			nearest = away
+			boss = entry
 	var money := {}
 	for id: String in Content.currencies:
 		money[id] = world.currencies.of(p, id)
 	Hooks.emit("hud.update", {"world": world, "player": p, "vitals": {"hp": p.hp, "max_hp": p.stats["max_health"],
 		"barrier": p.barrier[0] + p.barrier[1] + p.barrier[2], "mana": p.mana, "max_mana": p.stats["max_mana"],
 		"gold": p.gold, "currencies": money, "alive": p.alive}, "abilities": abilities, "items": p.items,
-		"effects": effects, "boss": boss, "hint": _hint_label.text if _hint.visible else "", "center": _center.text,
+		"effects": effects, "boss": boss, "bosses": bosses, "hint": _hint_label.text if _hint.visible else "", "center": _center.text,
 		"run_time": world.run_time, "difficulty": world.difficulty, "threat": _threat_id()})
+
+
+func _update_boss_bars() -> void:
+	var viewer := world.view_player()
+	# As wide as there is room for between the corners, and under the way off the planet when both are told.
+	if not (_parts["boss_bar"] as HudPart).moved():
+		var side := _root.size.x - _minimap.position.x
+		_boss_bar.set_width(clampf(_root.size.x - 2.0 * side - 24.0, 260.0, BossBar.WIDTH))
+		_drop_to(_boss_bar, 12.0 + (_evacuation_bar.size.y + 4.0 if _evacuation_bar.visible else 0.0))
+	_boss_bar.update(world.boss_view, viewer.position if viewer else Vector3.ZERO, world.enemy_view)
+	# The messages make way for as many bars as there are.
+	if not (_parts["toasts"] as HudPart).moved():
+		var below := _boss_bar.offset_top + _boss_bar.size.y * _boss_bar.scale.y + 4.0
+		_drop_to(_toasts, maxf(96.0, below if _boss_bar.visible else 96.0))
 
 
 func _threat_id() -> String:
@@ -765,6 +796,19 @@ func _free_mouse(on: bool, p: Player) -> void:
 
 
 ## The tip of what is at this spot of the screen, on the open sheet or on the HUD; {} when there is none.
+## Puts the crosshair at a point of the screen, for a camera whose middle is not where the hero aims (ViewControl);
+## null: back to the middle.
+func place_crosshair(at: Variant) -> void:
+	var holder := _crosshair.get_parent() as Control
+	if at is Vector2:
+		if _crosshair_home == null:
+			_crosshair_home = holder.position
+		holder.global_position = at
+	elif _crosshair_home != null:
+		holder.position = _crosshair_home
+		_crosshair_home = null
+
+
 func tip_at(at: Vector2) -> Dictionary:
 	var spot := _pointed(at)
 	return spot[0] if not spot.is_empty() else {}
@@ -936,12 +980,16 @@ func _update_abilities(p: Player, delta: float) -> void:
 		if w and w.winding(p.ability_state[id]):
 			charge = w.charge_of(float(p.ability_state[id][WeaponDef.GAUGE]))
 	_charge.show_charge(charge, delta)
+	var levels := Abilities.owned(p.items)
 	for id: String in _slots:
 		var s: Variant = p.ability_state.get(id)
 		if s == null:
 			continue
 		var def: AbilityDef = Content.abilities[id]
-		_slots[id].update(s, p.mana, delta, def.armed and (out or winding and def.weapon == null))
+		# What a mod holds back looks like what lacks its weapon, and costs what it would cost now.
+		var terms := Abilities.check(p, def, int(levels.get(id, 1)))
+		_slots[id].update(s, p.mana, delta, def.armed and (out or winding and def.weapon == null) or terms.cancel,
+			terms.mana)
 	if _passives:
 		for icon: HudWidgets.PassiveIcon in _passives.get_children():
 			icon.update(p.mana / maxf(p.stats["max_mana"], 1.0))
@@ -970,8 +1018,13 @@ func _update_team() -> void:
 			_team_box.add_child(row)
 			_team[peer] = {"strip": row, "name": name_label, "bar": bar, "state": state}
 		var t: Dictionary = _team[peer]
+		var team := TeamLook.of(world, peer)
+		# The list is of one's own: another team's players show only where their health may be seen.
+		(t.strip as Control).visible = TeammateInfo.health_shown(p)
+		(t.name as Label).add_theme_color_override("font_color", TeamLook.color_of(team) if team else UiStyle.bone)
 		var watched := world.spectator != null and world.spectator.target() == p
-		(t.name as Label).text = ("▶ " if watched else "") + p.player_name.to_upper()
+		(t.name as Label).text = ("▶ " if watched else "") + (TeamLook.sign_of(team) + " " if team else "") \
+			+ p.player_name.to_upper()
 		(t.state as Label).text = TeammateInfo.status(p).to_upper()
 		var share: float = p.hp / maxf(p.stats.get("max_health", 100.0), 1.0) if p.alive else 0.0
 		(t.bar as HudWidgets.ThinBar).set_ratio(share)

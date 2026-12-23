@@ -55,6 +55,9 @@ var zone := 0.0
 ## > 0: an enemy that carries the item uses it on its cooldown, at the nearest player within this many metres
 ## (EnemyAttacks). `use` then gets an enemy as its caster; the rest here is for players.
 var enemy_range := 0.0
+## func(player: Player, stacks: int) -> bool: whether it may be used now, asked before a charge and mana are spent, on the
+## server and in the owner's prediction, any number of times: only read what both have (stats, mana, effects, motor).
+var can_use := Callable()
 ## func(motor: Dictionary, frame: Array, stats: Dictionary, stacks: int)
 ## Movement part. Runs on the server AND on the owning client (prediction), so it may only
 ## read its arguments and change `motor` (see PlayerMotor.burst).
@@ -116,6 +119,7 @@ func _init(d: Dictionary = {}, p_mod_id: String = "") -> void:
 	reach = float(d.get("reach", reach))
 	zone = float(d.get("zone", zone))
 	enemy_range = float(d.get("enemy_range", enemy_range))
+	can_use = d.get("can_use", Callable())
 	predict = d.get("predict", predict)
 	tick = d.get("tick", Callable())
 	gauge = d.get("gauge", Callable())

@@ -136,10 +136,10 @@ func press(peer: int, origin: Vector3, dir: Vector3) -> int:
 	var found := resolve(p, origin, dir)
 	if not found.is_empty() and Content.ping_kinds[found.kind].order < FALLBACK_ORDER:
 		for m: Dictionary in list.values():
-			if m.kind == found.kind and m.ref == found.ref:
+			if m.kind == found.kind and m.ref == found.ref and _shown_to(m.owner, peer):
 				return _answer(m, p)
 	else:
-		var pointed := _pointed(origin, dir)
+		var pointed := _pointed(peer, origin, dir)
 		if not pointed.is_empty():
 			return _answer(pointed, p)
 	if found.is_empty():
@@ -209,11 +209,18 @@ func resolve(p: Player, origin: Vector3, dir: Vector3) -> Dictionary:
 	return best
 
 
+## Whether `peer` sees a mark of `owner`: with teams and the rule "team_pings", only their own team's.
+func _shown_to(owner: int, peer: int) -> bool:
+	return owner == 0 or Dials.of("team_pings") < 0.5 or world.teams.sees(owner, peer)
+
+
 ## The mark the ray points at, seen through anything, or {}.
-func _pointed(origin: Vector3, dir: Vector3) -> Dictionary:
+func _pointed(peer: int, origin: Vector3, dir: Vector3) -> Dictionary:
 	var best: Dictionary = {}
 	var best_angle := deg_to_rad(ANSWER_ANGLE)
 	for m: Dictionary in list.values():
+		if not _shown_to(m.owner, peer):
+			continue
 		var to := position_of(m) - origin
 		if to.length_squared() < 0.01:
 			continue
@@ -245,7 +252,7 @@ func _answer(m: Dictionary, p: Player) -> int:
 	else:
 		claims.erase(p.player_name)
 	for rp: int in _known:
-		if world._reachable(rp):
+		if world._reachable(rp) and _shown_to(m.owner, rp):
 			_s_claim.rpc_id(rp, id, claims, p.player_name, added)
 	changed.emit()
 	return id
@@ -275,7 +282,7 @@ func _add(owner: int, by: String, color: int, kind: String, ref: String, positio
 
 
 func _send(peer: int, m: Dictionary, fresh: bool) -> void:
-	if world._reachable(peer):
+	if world._reachable(peer) and _shown_to(m.owner, peer):
 		_s_add.rpc_id(peer, m.id, m.owner, m.name, m.color, m.kind, m.ref, m.position, m.data,
 			float(m.until) - world.run_time, m.claims, fresh)
 

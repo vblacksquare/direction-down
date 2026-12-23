@@ -94,6 +94,7 @@ func drop(p: Player, item_id: String) -> bool:
 		return false
 	_last_drop[p.peer_id] = world.run_time
 	var health := p.hp
+	var before := p.items.duplicate()
 	p.items[item_id] = int(p.items[item_id]) - 1
 	if p.items[item_id] <= 0:
 		p.items.erase(item_id)
@@ -101,6 +102,7 @@ func drop(p: Player, item_id: String) -> bool:
 	# Parting with an item never heals or hurts more than the new maximum asks.
 	p.hp = minf(health, p.stats["max_health"])
 	_send_items(p)
+	world.builds.changed(p, before)
 	var entry := {"id": _next_id, "item": item_id, "pos": _landing(p)}
 	_next_id += 1
 	list[entry.id] = entry
@@ -114,6 +116,9 @@ func drop(p: Player, item_id: String) -> bool:
 
 ## A container standing at `from` throws an item out in a random direction, for whoever takes it first.
 func launch(item_id: String, from: Vector3, opener: Player) -> void:
+	if not Content.items.has(item_id):
+		push_warning("[items] no item '%s' to throw: a mod may have removed it" % item_id)
+		return
 	var entry := {"id": _next_id, "item": item_id, "pos": _throw_spot(from, opener), "fresh": true,
 		"lands_at": world.run_time + LAUNCH_DELAY + FLIGHT}
 	_next_id += 1
@@ -122,21 +127,52 @@ func launch(item_id: String, from: Vector3, opener: Player) -> void:
 		world._s_pickup_launched.rpc_id(rp, entry.id, item_id, from, entry.pos)
 
 
-## Gone from the world before anybody else can reach for it: one item, one taker.
+## Server: puts an item at `at` for whoever takes it, new to them (no player or container behind it). Returns its id,
+## -1 if there is no such item, or it is hidden (hidden items are given straight to a player: world.give_item).
+func place(item_id: String, at: Vector3) -> int:
+	var def: ItemDef = Content.items.get(item_id)
+	if not world.is_server or def == null or def.hidden or not at.is_finite():
+		return -1
+	var entry := {"id": _next_id, "item": item_id, "pos": at, "fresh": true}
+	_next_id += 1
+	list[entry.id] = entry
+	for rp: int in world.ready_peers:
+		world._s_pickup_added.rpc_id(rp, entry.id, item_id, at)
+	return entry.id
+
+
+## Server: puts a pickup elsewhere (a wall has come up where it lay).
+func shift(id: int, at: Vector3) -> void:
+	var entry: Dictionary = list.get(id, {})
+	if not world.is_server or entry.is_empty():
+		return
+	entry.pos = at
+	for rp: int in world.ready_peers:
+		world._s_pickup_removed.rpc_id(rp, id)
+		world._s_pickup_added.rpc_id(rp, id, entry.item, at)
+
+
+## Gone from the world before anybody else can reach for it: one item, one taker. One who may not take it (ItemDef,
+## "item.before_take") is told why, and it stays.
 func take(p: Player, entry: Dictionary) -> bool:
 	if not list.has(entry.id):
+		return false
+	var item_id: String = entry.item
+	var allowed := world.builds.terms(p, item_id, 1, "pickup")
+	if allowed.count < 1:
+		world.builds.tell(p, allowed.why)
 		return false
 	list.erase(entry.id)
 	for rp: int in world.ready_peers:
 		world._s_pickup_removed.rpc_id(rp, entry.id)
-	var item_id: String = entry.item
 	if entry.get("fresh", false):
 		print("[server] %s took %s" % [p.player_name, item_id])
-		world.give_item(p, item_id)
+		world.builds.add(p, item_id, allowed.count)
 		return true
 	var health := p.hp
 	var before := p.ability_state.duplicate(true)
-	p.items[item_id] = int(p.items.get(item_id, 0)) + 1
+	var had_items := p.items.duplicate()
+	p.items[item_id] = int(p.items.get(item_id, 0)) + allowed.count
 	p.recompute_stats()
 	# A passed item brings no health and no ready charges, or passing it back and forth would refill both.
 	p.hp = minf(health, p.stats["max_health"])
@@ -147,8 +183,9 @@ func take(p: Player, entry: Dictionary) -> bool:
 			state[0] = had
 			var ability: AbilityDef = Content.abilities[id]
 			if state[1] <= 0.0:
-				state[1] = ability.weapon.reload_time if ability.weapon else ability.cooldown
+				state[1] = ability.weapon.reload_time if ability.weapon else Abilities.cooldown_of(ability, p.stats)
 	_send_items(p)
+	world.builds.changed(p, had_items)
 	world.push_event(["pickup", p.peer_id, item_id])
 	world.counters.takes += 1
 	print("[server] %s took %s" % [p.player_name, item_id])
@@ -233,8 +270,12 @@ func add(id: int, item_id: String, pos: Vector3, visuals: bool, from: Variant = 
 	list[id] = entry
 
 
+## Takes a pickup away; on the server for everybody (a mod may, without a player).
 func remove(id: int) -> void:
 	var entry: Dictionary = list.get(id, {})
+	if world.is_server and not entry.is_empty():
+		for rp: int in world.ready_peers:
+			world._s_pickup_removed.rpc_id(rp, id)
 	if entry.has("node"):
 		entry.node.queue_free()
 	list.erase(id)

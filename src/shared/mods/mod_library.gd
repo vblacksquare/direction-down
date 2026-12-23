@@ -60,21 +60,31 @@ static func picture(info: ModInfo) -> Texture2D:
 	return ImageTexture.create_from_image(image) if err == OK and not image.is_empty() else null
 
 
-## What the mod requires, and how each stands: [{"id", "least", "have" (version or ""), "state": "ok", "missing",
-## "old" or "off"}].
+## What the mod says of other mods: [{"id", "least" (the versions), "have", "state"}], those it requires first; for one
+## it works with or cannot run beside, also "key", the menu's line for it.
 static func dependencies(info: ModInfo) -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
-	for id: String in info.requires:
-		var least := str(info.requires[id])
+	for group: Array in [["MODS_NEED_", info.requires], ["MODS_OPTIONAL_", info.optional]]:
+		for id: String in group[1]:
+			var wanted := str(group[1][id])
+			var found := Mods.find(id)
+			var state := "ok"
+			if found == null:
+				state = "missing"
+			elif not ModRequirements.satisfies(found.version, wanted):
+				state = "old"
+			elif not found.enabled:
+				state = "off"
+			var entry := {"id": id, "least": wanted, "have": found.version if found else "", "state": state}
+			if group[0] != "MODS_NEED_":
+				entry["key"] = group[0] + state.to_upper()
+			out.append(entry)
+	for id: String in info.conflicts:
+		var wanted := str(info.conflicts[id])
 		var found := Mods.find(id)
-		var state := "ok"
-		if found == null:
-			state = "missing"
-		elif ModRequirements.compare(found.version, least) < 0:
-			state = "old"
-		elif not found.enabled:
-			state = "off"
-		out.append({"id": id, "least": least, "have": found.version if found else "", "state": state})
+		var on := found != null and found.enabled and ModRequirements.satisfies(found.version, wanted)
+		out.append({"key": "MODS_CONFLICTS_ON" if on else "MODS_CONFLICTS_OK", "id": id, "least": wanted,
+			"have": found.version if found else "", "state": "conflict" if on else "ok"})
 	return out
 
 
@@ -93,6 +103,18 @@ static func replaced_definitions(id: String) -> Array[Dictionary]:
 			continue
 		out.append({"kind": replaced[0], "id": replaced[1], "name": _name_of(replaced[0], replaced[1]),
 			"from": replaced[2]})
+	return out
+
+
+## What the loaded mod `id` changed or removed in others' definitions (ContentPatches):
+## [{"kind", "id", "name", "from", "fields" ("" when removed)}].
+static func changed_definitions(id: String) -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	for change: Array in ContentPatches.changes:
+		if change[3] != id or change[2] == id:
+			continue
+		out.append({"kind": change[0], "id": change[1], "name": _name_of(change[0], change[1]), "from": change[2],
+			"fields": change[4]})
 	return out
 
 

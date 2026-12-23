@@ -51,7 +51,9 @@ Pieces are built by `tools/blender/level_blocks.py` (headless Blender), which wr
   enemies' height map all use exactly this, so they agree with each other and with the Blender models.
 - `boxes` - optional solid props standing on the terrain (rocks, slabs), each
   `[cx, cy, cz, sx, sy, sz]`: centre and size in Godot space relative to the piece origin, axis-aligned.
-  They get box collision and go into the height map enemies walk on.
+  They get box collision and go into the height map enemies walk on. A seventh element `false` (since API 1.18) makes
+  one overhead, a roof or the top of a cave: it collides and is drawn but is not the ground (see
+  [modding.md](modding.md#roofs)).
 
 ### The .glb model
 

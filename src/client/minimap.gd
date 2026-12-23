@@ -25,12 +25,16 @@ var world: World
 var _field := EnemyField.new()
 ## Enemies in reach, (x, z), as of the last rebuild.
 var _points := PackedVector2Array()
+## Where the allies are on the map, drawn apart from the enemies' dots.
+var _allies := PackedVector2Array()
 var _zones: ImageTexture
 var _enemy_wait := 0.0
 var _center := Vector2.ZERO
 var _yaw := 0.0
 var _dots: Control
 var _icons: Control
+## A "minimap.marks" handler can leave the enemies off the map.
+var _show_enemies := true
 
 static var _dot: ImageTexture
 static var _blot_shape := PackedVector2Array()
@@ -173,12 +177,18 @@ static func at_edge(offset: Vector2, margin: float) -> Vector2:
 
 func _update_enemies() -> void:
 	var points := PackedVector2Array()
+	_allies.clear()
 	if world.enemy_view:
 		var reach := RANGE * sqrt(2.0) + EnemyField.CELL * 2.0
-		for e: Array in world.enemy_view.cur.values():
+		for slot: int in world.enemy_view.cur:
+			var e: Array = world.enemy_view.cur[slot]
 			var at := Vector2(e[2].x, e[2].z)
 			if at.distance_squared_to(_center) < reach * reach:
-				points.append(at)
+				# Allies are not part of the crowd: they have marks of their own.
+				if not world.enemy_view.sides.is_empty() and world.enemy_view.is_ally(slot):
+					_allies.append(at)
+				else:
+					points.append(at)
 	_field.build(points, _center)
 	var img := _field.image()
 	if _zones == null:
@@ -196,7 +206,7 @@ func _draw() -> void:
 		_draw_fog(middle)
 	# Which way he looks.
 	Ink.paint_slab(get_canvas_item(), Rect2(middle.x - 3.0, 0.0, 7.0, 9.0), UiStyle.bone, Vector2(2, 2), 1.0)
-	if _zones == null:
+	if _zones == null or not _show_enemies:
 		return
 	# A little inside the blot, so that zones never reach over its torn edge.
 	var ring := PackedVector2Array()
@@ -227,50 +237,124 @@ func _draw_dots() -> void:
 		var alpha := EnemyField.dot_alpha(_field.crowding(at))
 		if alpha > 0.02:
 			_dots.draw_texture_rect(tex, Rect2(at - s * 0.5, s), false, Color(UiStyle.blood, alpha))
+	# A hollow square each: not only the colour tells them from the enemies' dots.
+	for at in _allies:
+		if at.distance_squared_to(_center) <= reach * reach:
+			_dots.draw_rect(Rect2(at - s * 0.4, s * 0.8), Color(Palette.PLAYER_NEON, 0.9), false, s.x * 0.18)
 
 
 func _draw_icons() -> void:
 	if world == null or world.local_player == null:
 		return
+	var pinged := false
+	for m: Dictionary in _shown_marks():
+		# The pings lie over everything but the players.
+		if not pinged and m.get("kind", "") == "player":
+			PingView.draw_on_minimap(_icons, world, _center, _yaw)
+			pinged = true
+		_draw_entry(m)
+	if not pinged:
+		PingView.draw_on_minimap(_icons, world, _center, _yaw)
+
+
+## The marks to draw now, after "minimap.marks" had its say, which also says whether the enemies are on the map.
+func _shown_marks() -> Array:
+	var marks := _marks()
+	_show_enemies = true
+	if Hooks.has_handlers("minimap.marks"):
+		var ctx := Hooks.emit("minimap.marks", {"world": world, "marks": marks, "enemies": true})
+		marks = ctx.marks
+		_show_enemies = bool(ctx.enemies)
+	_dots.visible = _show_enemies
+	return marks
+
+
+## What the map shows besides the enemies and the pings, the undermost first: {"kind", "position" (world), "color",
+## "inset" (pixels from the rim), "edge" (kept on the rim when further off, else left out), and what its kind draws}.
+## "minimap.marks" handlers change this list; "icon" (a Texture2D) and "size" draw a picture instead.
+func _marks() -> Array:
+	var out: Array = []
 	for o: Dictionary in world.objects.list.values():
 		if o.used:
 			continue
 		var def := MapObjects.def_of(o)
-		var at := to_map(Vector2(o.pos.x, o.pos.z), _center, _yaw)
-		if def.mark == "" or at.length() >= SIDE * 0.5 - 10.0:
+		if def.mark == "":
 			continue
-		if def.mark == "chest":
-			_draw_chest(at)
-		else:
-			_draw_mark(at, def.glow, 5.0 if def.mark == "altar" else 2.5)
+		var chest := def.mark == "chest"
+		out.append({"kind": "chest" if chest else "object", "position": o.pos,
+			"color": UiStyle.bone if chest else def.glow, "size": 5.0 if def.mark == "altar" else 2.5, "inset": 10.0})
+	for e: Dictionary in world.entities.list.values():
+		var def := Entities.def_of(e)
+		if def.mark != "":
+			out.append({"kind": "entity", "position": e.position, "color": def.color, "entity": e.id, "size": 4.0,
+				"inset": 10.0})
 	if world.camp_view:
 		for camp: Dictionary in world.camp_view.marks():
-			var spot := to_map(Vector2(camp.pos.x, camp.pos.z), _center, _yaw)
-			if spot.length() < SIDE * 0.5 - 9.0:
-				_draw_camp(spot, camp.color, camp.mark, camp.cleared)
+			out.append({"kind": "camp", "position": camp.pos, "color": camp.color, "mark": camp.mark,
+				"cleared": camp.cleared, "inset": 9.0})
 	for entry: Dictionary in world.pickups.list.values():
-		var at := to_map(Vector2(entry.pos.x, entry.pos.z), _center, _yaw)
 		var item: ItemDef = Content.items.get(entry.item)
-		if item and at.length() < SIDE * 0.5 - 8.0:
-			if Access.marks():
-				Access.draw_mark(_icons, at, 3.8, Content.rarity_mark(item.rarity), Content.rarity_color(item.rarity))
-			else:
-				_draw_mark(at, Content.rarity_color(item.rarity), 3.5)
+		if item:
+			out.append({"kind": "pickup", "position": entry.pos, "color": Content.rarity_color(item.rarity),
+				"item": item.id, "rarity": item.rarity, "size": 3.5, "inset": 8.0})
 	if world.level.target_rect.has_area() and BossFight.has_point():
-		_draw_target(at_edge(to_map(world.level.target_rect.get_center(), _center, _yaw), 9.0),
-			_target_color())
-	if world.boss_view and world.boss_view.boss_position() != null:
-		var boss: Vector3 = world.boss_view.boss_position()
-		_draw_boss(at_edge(to_map(Vector2(boss.x, boss.z), _center, _yaw), 9.0))
-	PingView.draw_on_minimap(_icons, world, _center, _yaw)
+		var target := world.level.target_rect.get_center()
+		out.append({"kind": "target", "position": Vector3(target.x, 0.0, target.y), "color": _target_color(),
+			"inset": 9.0, "edge": true})
+	if world.boss_view:
+		for boss: Vector3 in world.boss_view.boss_positions():
+			out.append({"kind": "boss", "position": boss, "color": Palette.DANGER, "inset": 9.0, "edge": true})
 	var view := world.view_player()
 	for p: Player in world.players.values():
 		# A player who joined late is nowhere on the map.
 		if p != view and not p.waiting:
-			var at := at_edge(to_map(Vector2(p.position.x, p.position.z), _center, _yaw), 7.0)
-			_draw_player(at, UiStyle.bone if p == world.local_player else UiStyle.spirit, p.alive)
+			out.append(TeamLook.on_map(world, p, {"kind": "player", "position": p.position, "alive": p.alive,
+				"player": p.peer_id, "color": UiStyle.bone if p == world.local_player else UiStyle.spirit,
+				"inset": 7.0, "edge": true}))
 	# The local player, or the one it watches, is always in the middle, looking up.
-	_draw_player(Vector2.ZERO, UiStyle.bone if view == world.local_player else UiStyle.spirit, view.alive)
+	out.append({"kind": "player", "position": view.position, "alive": view.alive, "player": view.peer_id,
+		"color": UiStyle.bone if view == world.local_player else UiStyle.spirit, "me": true})
+	return out
+
+
+func _draw_entry(m: Dictionary) -> void:
+	var place: Vector3 = m.get("position", Vector3.ZERO)
+	var at := Vector2.ZERO if m.get("me", false) else to_map(Vector2(place.x, place.z), _center, _yaw)
+	var inset := float(m.get("inset", 8.0))
+	if m.get("edge", false):
+		at = at_edge(at, inset)
+	elif at.length() >= SIDE * 0.5 - inset:
+		return
+	var icon := m.get("icon") as Texture2D
+	if icon:
+		var side := float(m.get("size", 12.0))
+		_icons.draw_texture_rect(icon, Rect2(at - Vector2.ONE * side * 0.5, Vector2.ONE * side), false,
+			m.get("color", Color.WHITE))
+		return
+	var color: Color = m.get("color", UiStyle.bone)
+	match str(m.get("kind", "")):
+		"chest":
+			_draw_chest(at)
+		"camp":
+			_draw_camp(at, color, str(m.get("mark", "")), bool(m.get("cleared", false)))
+		"pickup":
+			if Access.marks():
+				Access.draw_mark(_icons, at, 3.8, Content.rarity_mark(str(m.get("rarity", ""))), color)
+			else:
+				_draw_mark(at, color, float(m.get("size", 3.5)))
+		"target":
+			_draw_target(at, color)
+		"boss":
+			_draw_boss(at)
+		"player":
+			# Of a team: its mark, which says it without the colour; the player in the middle keeps the arrow.
+			if m.has("team_mark") and not m.get("me", false):
+				Access.draw_mark(_icons, at, 4.6, str(m.team_mark),
+					color if bool(m.get("alive", true)) else Color(color, 0.4))
+			else:
+				_draw_player(at, color, bool(m.get("alive", true)))
+		_:
+			_draw_mark(at, color, float(m.get("size", 3.5)))
 
 
 ## A camp: a ring round a nest's three dots or an outpost's square; dim once cleared.

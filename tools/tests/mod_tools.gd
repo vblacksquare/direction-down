@@ -20,11 +20,13 @@ func _mod_init() -> void:
 	api.setting({"id": "speed", "type": "number", "default": %d, "min": 1, "max": 9, "step": 1, "server": true})
 	api.setting({"id": "mode", "type": "choice", "choices": ["calm", "wild"]})
 	api.setting({"id": "call", "type": "key", "bind": "K"})
+	api.motor_state({"devmod_held": 0.0})
+	api.effect({"id": "devmod_fx", "duration": float(VERSION)})
 %s
 """
 const TEXTS := {"SETTING_DEVMOD_LOUD": "a", "SETTING_DEVMOD_SPEED": "b", "SETTING_DEVMOD_MODE": "c",
 	"SETTING_DEVMOD_MODE_CALM": "d", "SETTING_DEVMOD_MODE_WILD": "e", "SETTING_DEVMOD_CALL": "f",
-	"ITEM_DEVMOD_PLATE_NAME": "g"}
+	"ITEM_DEVMOD_PLATE_NAME": "g", "EFFECT_DEVMOD_FX_NAME": "h", "EFFECT_DEVMOD_FX_DESC": "i"}
 
 var _failed := 0
 var _dir := OS.get_temp_dir().path_join("dd_tools_%d" % OS.get_process_id())
@@ -140,11 +142,14 @@ func _check_takes() -> void:
 
 
 func _check_reload() -> void:
+	Effects.build_table()
 	_write("main.gd", MOD % [2, 5, ""])
 	_write("lib.gd", "const N := 2\n")
 	var lines: Array = ModDev.rerun("devmod")
 	var keys: Array = lines.map(func(l: Array) -> String: return l[0])
 	_check("a changed mod is run again", keys[0], "MODDEV_RELOADED")
+	_check("... and may declare its motor state again", Array(Mods.problems), [])
+	_check("... its effects are the new ones", Effects.defs()[Effects.index_of("devmod_fx")].duration, 2.0)
 	var got: Array = []
 	Hooks.emit("devmod.ping", {"got": got})
 	_check("... its hooks once, with the new code, its other files too", got, [22])

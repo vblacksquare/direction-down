@@ -24,6 +24,14 @@ func send(action: Callable) -> void:
 		_queue.append([Time.get_ticks_usec() / 1e6 + lag, action])
 
 
+## Like send(), for what the real network never drops: it is only late, and stays in order with the rest.
+func delay(action: Callable) -> void:
+	if not active:
+		action.call()
+	else:
+		_queue.append([Time.get_ticks_usec() / 1e6 + lag, action])
+
+
 func pump() -> void:
 	var now := Time.get_ticks_usec() / 1e6
 	while not _queue.is_empty() and _queue[0][0] <= now:

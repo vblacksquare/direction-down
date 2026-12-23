@@ -21,6 +21,8 @@ var _level: Level
 var _defs: Array[ProjectileDef] = []
 var _layers: Array[MultiMeshInstance3D] = []
 var _graphics_revision := 0
+## Shots of types with a view of their own, null while there are none.
+var _own: ShotNodes
 ## network id -> Shot
 var _flying: Dictionary = {}
 
@@ -40,12 +42,26 @@ class Shot:
 	var spin := Vector3.RIGHT  # the axis a rock tumbles about
 	var turned := 0.0  # radians it had turned when it was thrown
 	var back := false
+	var node: Node3D  # of its type's view, in ShotNodes
 
 
 ## The server dropped everything in flight along with the last level.
 func level_changed(level: Level) -> void:
 	_level = level
+	for id: int in _flying.keys():
+		_end(id, false)
 	_flying.clear()
+
+
+## Takes a shot off the list; `seen`: its node is told it ended, else it just goes.
+func _end(id: int, seen: bool = true) -> void:
+	var f: Shot = _flying.get(id)
+	_flying.erase(id)
+	if f and f.node:
+		if seen:
+			_own.end(f.node, f.pos)
+		else:
+			_own.drop(f.node)
 
 
 func setup(level: Level) -> void:
@@ -81,13 +97,17 @@ func launch(id: int, type: int, from: Vector3, velocity: Vector3, gravity: float
 	var turn := id * 2.4
 	f.spin = Vector3(cos(turn), 0.5 * sin(turn * 1.7), sin(turn)).normalized()
 	f.turned = turn
-	f.owner = {"kind": "player", "id": shooter} if shooter >= 0 else {"kind": "enemy", "id": (-shooter - 1) % 65536}
+	if shooter <= -Entities.REF_BASE:
+		f.owner = Entities.ref(Entities.id_of(shooter))
+	else:
+		f.owner = {"kind": "player", "id": shooter} if shooter >= 0 else {"kind": "enemy", "id": (-shooter - 1) % 65536}
+	_end(id, false)
 	_flying[id] = f
 
 
 func stop(id: int, at: Vector3, splash: float) -> void:
 	hit(id, at, splash, Vector3.ZERO)
-	_flying.erase(id)
+	_end(id)
 
 
 ## It hit something at `at` and flies on with `velocity`.
@@ -106,6 +126,8 @@ func hit(id: int, at: Vector3, splash: float, velocity: Vector3) -> void:
 		f.pos = at
 		f.vel = velocity
 		f.waited = 0.0
+		if velocity != Vector3.ZERO:
+			ViewNodes.tell(f.node, &"on_hit", [at])
 		if def.mark != "" and world and world.tracks:
 			world.tracks.shot_hit(def, at, splash)
 	if look != "":
@@ -129,11 +151,12 @@ func turn_back(id: int, at: Vector3) -> void:
 	f.life = f.age + ProjectileWorld.RETURN_TIME
 	f.waited = 0.0
 	f.back = true
+	ViewNodes.tell(f.node, &"on_state", ["return", 0.0])
 
 
 ## It is back with its shooter, or lost: gone without an impact.
 func vanish(id: int) -> void:
-	_flying.erase(id)
+	_end(id)
 
 
 ## An explosion (ProjectileWorld.explode). look: an effect (Fx) that draws it, in place of the ring and the scorch.
@@ -188,11 +211,15 @@ func _home(shooter: Dictionary) -> Variant:
 		return null
 	if shooter.kind == "enemy":
 		return world.enemy_view.centre_of(shooter.id)
+	if shooter.kind == "entity":
+		return world.entities.center_of(shooter.id) if world.entities.list.has(shooter.id) else null
 	var p: Player = world.players.get(shooter.id)
 	return p.middle() if p else null
 
 
 func _process(delta: float) -> void:
+	if _own:
+		_own.process_mode = Node.PROCESS_MODE_DISABLED if paused else Node.PROCESS_MODE_INHERIT
 	if paused:
 		return
 	if _graphics_revision != Settings.graphics_revision:
@@ -204,7 +231,7 @@ func _process(delta: float) -> void:
 	for id: int in _flying.keys():
 		var f: Shot = _flying[id]
 		if not _advance(f, delta):
-			_flying.erase(id)
+			_end(id)
 			continue
 		var trail := _defs[f.type].trail_vfx
 		if trail != "" and f.waited == 0.0:
@@ -212,6 +239,15 @@ func _process(delta: float) -> void:
 			if f.trail >= TRAIL_EVERY:
 				f.trail = fmod(f.trail, TRAIL_EVERY)
 				Fx.play(trail, self, {"position": f.pos, "dir": f.vel})
+		var def := _defs[f.type]
+		if def.view.is_valid():
+			if _own == null:
+				_own = ShotNodes.new()
+				add_child(_own)
+			f.node = _own.place(world, def, f.node,
+				Transform3D(ShotNodes.along(f.vel).scaled(Vector3.ONE * f.size), f.pos))
+			if f.node:
+				continue
 		var mm := _layers[f.type].multimesh
 		var n := counts[f.type]
 		if n >= mm.instance_count:
@@ -244,7 +280,7 @@ func _stretch(v: Vector3) -> Basis:
 
 ## The impacts on screen now.
 func impact_count() -> int:
-	return get_child_count() - _layers.size() - (1 if has_node(FxMotes.NAME) else 0)
+	return get_child_count() - _layers.size() - (1 if has_node(FxMotes.NAME) else 0) - (1 if _own else 0)
 
 
 ## A flash where it hit; a flat ring the size of the splash for area shots.

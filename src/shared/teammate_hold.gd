@@ -122,7 +122,7 @@ static func _take(body: CharacterBody3D, size: float, ride: float, state: Dictio
 		g[SurfaceWalk.TURN] = 0.0
 		g[SurfaceWalk.CARRIED] = false
 		state["on_back"] = false
-		state["ride"] = Vector3.ZERO
+		state["back_ride"] = Vector3.ZERO
 		state["jump_buffer"] = 0.0
 		_put(body, mate, _surface(mate, out.normalized()), ride, state, g, NetConst.PHYS_DT)
 		return true

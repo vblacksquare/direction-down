@@ -473,6 +473,17 @@ func step(targets: Array) -> void:
 			_turn += 1
 
 
+## The height map has changed in this square of the world (x, z): the fields that reach it are built anew. Their last
+## result serves until then.
+func invalidate(area: Rect2) -> void:
+	for field: Field in _fields.values():
+		var corner := Vector2(field.ox, field.oz) if field.phase == Field.Phase.IDLE else Vector2(field._ox, field._oz)
+		var square := Rect2(corner * CELL - Vector2.ONE * level.outer_half, Vector2.ONE * (SIZE * CELL))
+		if square.intersects(area, true):
+			field.goals = PackedVector3Array()
+			field.phase = Field.Phase.IDLE
+
+
 ## The way on for an enemy of type `t` at p after the player `peer`, or ZERO if there is none (yet).
 func direction(t: int, p: Vector3, peer: int) -> Vector3:
 	var c := class_of[t]

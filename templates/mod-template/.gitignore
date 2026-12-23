@@ -1,2 +1,4 @@
 /build/
 .godot/
+# API stubs for the editor, written by the game (--make-stubs)
+/addons/dd_api/

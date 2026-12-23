@@ -21,11 +21,11 @@ static func weight(def: EnemyDef, planet_id: String) -> float:
 	return def.weight
 
 
-## Enemy id -> weight of everyone the director may buy on that planet (bosses are never bought).
+## Enemy id -> weight of everyone the director may buy on that planet (of the bosses only a mini-boss is bought).
 static func of(planet_id: String) -> Dictionary:
 	var out: Dictionary = {}
 	for def: EnemyDef in Content.enemies.values():
 		var w := weight(def, planet_id)
-		if w > 0.0 and def.boss.is_empty():
+		if w > 0.0 and def.bought():
 			out[def.id] = w
 	return out

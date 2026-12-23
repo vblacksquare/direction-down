@@ -1,0 +1,11 @@
+{
+	"id": "example_boss_rush",
+	"name": "Example: Boss rush",
+	"version": "1.0.0",
+	"author": "Direction Down",
+	"api": "1.18",
+	"side": "both",
+	"entry": "main.gd",
+	"languages": ["ru"],
+	"description": "Пример: два босса игры по очереди, потом оба сразу, с передышками между боями."
+}

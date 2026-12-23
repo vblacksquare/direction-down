@@ -39,8 +39,10 @@ var age := PackedFloat32Array()
 var damage := PackedFloat32Array()
 ## World.encode_ref of the shooter: stays valid (as "none") after it dies.
 var owner := PackedInt64Array()
-## 1 = fired by a player (hits enemies), 0 = fired by an enemy (hits players).
+## 1 = fired by a player or an ally (hits enemies), 0 = fired by an enemy (hits players).
 var by_player := PackedByteArray()
+## The side each was fired for (EnemySides): it does not hurt that side.
+var team := PackedInt32Array()
 ## Of this shot: a "projectile.launch" or "projectile.fly" handler may have changed its type's.
 var gravity := PackedFloat32Array()
 var life := PackedFloat32Array()
@@ -80,7 +82,8 @@ func spawn(def_id: String, shooter: Dictionary, from: Vector3, velocity: Vector3
 	var id := _next_id
 	_next_id = (_next_id + 1) % 65536
 	var def := defs[t]
-	var fired_by_player: bool = shooter.get("kind", "") == "player"
+	var side := world.enemies.sides.team_of(shooter)
+	var fired_by_player := side == EnemySides.PLAYERS
 	var ctx := ProjectileHooks.context(world, id, def, shooter, fired_by_player, p_data)
 	ctx.merge({"position": from, "velocity": velocity, "damage": p_damage, "gravity": def.gravity * Dials.of("gravity"), "life": def.life,
 		"size": Dials.of("projectile_size")})
@@ -99,6 +102,7 @@ func spawn(def_id: String, shooter: Dictionary, from: Vector3, velocity: Vector3
 	scale.append(maxf(float(ctx.size), 0.01))
 	owner.append(world.encode_ref(shooter))
 	by_player.append(1 if fired_by_player else 0)
+	team.append(side)
 	returning.append(0)
 	data.append(ctx.data)
 	met.append({})
@@ -253,6 +257,10 @@ func _context(i: int, def: ProjectileDef) -> Dictionary:
 
 
 func _body_at(i: int, p: Vector3, r: float, targets: Array) -> Dictionary:
+	if world.entities.targetable > 0:
+		var entity := _entity_body(i, p, r)
+		if not entity.is_empty():
+			return entity
 	if by_player[i] == 0:
 		for t: Array in targets:
 			var feet: Vector3 = t[1]
@@ -261,10 +269,12 @@ func _body_at(i: int, p: Vector3, r: float, targets: Array) -> Dictionary:
 			var reach := r + PLAYER_RADIUS * size
 			if p.distance_squared_to(Vector3(feet.x, axis_y, feet.z)) <= reach * reach:
 				var body := {"kind": "player", "id": t[0]}
-				if not world.ref_invulnerable(body) and not _has_met(i, body):
+				# A minion's shot flies past its own team.
+				if not world.ref_invulnerable(body) and not _has_met(i, body) \
+						and not (world.teams.active and world.teams.spares(world.decode_ref(owner[i]), body)):
 					return body
-		return {}
-	if world.friendly_fire:
+		return _side_body(i, p, r) if world.enemies.sides.sided > 0 or team[i] > EnemySides.PLAYERS else {}
+	if world.friendly_fire or world.teams.active:
 		for body in FriendlyFire.around(world, world.decode_ref(owner[i]), p, r):
 			if not world.ref_invulnerable(body) and not _has_met(i, body):
 				return body
@@ -275,9 +285,11 @@ func _body_at(i: int, p: Vector3, r: float, targets: Array) -> Dictionary:
 	var best := -1
 	var best_gap := 0.0
 	var far := r + enemies.max_radius * 1.2 + 0.01
+	# An ally's shots never stop in allies, a player's only with friendly fire. With teams, another team's are fair game.
+	var spare := enemies.sides.allies > 0 and (owner[i] < 0 or not world.friendly_fire or world.teams.active)
 	if count < INDEX_FROM:
 		for e in enemies.size:
-			if enemies.alive[e] == 0:
+			if enemies.alive[e] == 0 or (spare and enemies.sides.side[e] == EnemySides.PLAYERS and _passes(i, e)):
 				continue
 			var q := enemies.pos[e]
 			if absf(q.x - p.x) > far or absf(q.z - p.z) > far:
@@ -292,7 +304,7 @@ func _body_at(i: int, p: Vector3, r: float, targets: Array) -> Dictionary:
 		for cz in range(floori((p.z - far) / INDEX_CELL), floori((p.z + far) / INDEX_CELL) + 1):
 			for cx in range(floori((p.x - far) / INDEX_CELL), floori((p.x + far) / INDEX_CELL) + 1):
 				for e: int in _near.get(cz * INDEX_ROW + cx, []):
-					if enemies.alive[e] == 0:
+					if enemies.alive[e] == 0 or (spare and enemies.sides.side[e] == EnemySides.PLAYERS and _passes(i, e)):
 						continue
 					var q := enemies.pos[e]
 					if absf(q.x - p.x) > far or absf(q.z - p.z) > far:
@@ -302,6 +314,42 @@ func _body_at(i: int, p: Vector3, r: float, targets: Array) -> Dictionary:
 						best = e
 						best_gap = gap
 	return {} if best < 0 else {"kind": "enemy", "id": best}
+
+
+## The entity of another side that a shot flies into; a player with friendly fire hits those of the players too.
+func _entity_body(i: int, p: Vector3, r: float) -> Dictionary:
+	var own := Entities.id_of(owner[i])
+	var spare := not (owner[i] > 0 and world.friendly_fire)
+	var of_team := world.teams.of_body(world.decode_ref(owner[i]))
+	for body in world.entities.around(p, r, team[i], spare, of_team):
+		if body.id != own and not _has_met(i, body):
+			return body
+	return {}
+
+
+## Whether shot `i` of a player or an ally flies on through ally `e`.
+func _passes(i: int, e: int) -> bool:
+	if not world.teams.active:
+		return true
+	var shooter := world.decode_ref(owner[i])
+	if Teams.apart(world.teams.of_body(shooter), world.enemies.sides.team_id(e)):
+		return false
+	return owner[i] < 0 or not world.friendly_fire or world.teams.of_body(shooter) != ""
+
+
+## The enemy of another side that the shot of one side flies into.
+func _side_body(i: int, p: Vector3, r: float) -> Dictionary:
+	var enemies := world.enemies
+	var sides := enemies.sides
+	var among: Variant = sides.slots() if team[i] == EnemySides.HOSTILE else range(enemies.size)
+	# The team the shot flies for: the minions of another are of the same side and still foes.
+	var of_team := world.teams.of_body(world.decode_ref(owner[i])) if world.teams.active else ""
+	for e: int in among:
+		if enemies.alive[e] == 1 and (sides.side[e] != team[i] or Teams.apart(of_team, sides.team_id(e))) \
+				and enemies.center_of(e).distance_to(p) <= r + enemies.radius_of(e) * 1.2 \
+				and not _has_met(i, {"kind": "enemy", "id": e}):
+			return {"kind": "enemy", "id": e}
+	return {}
 
 
 func _index() -> void:
@@ -376,9 +424,16 @@ func _impact(i: int, def: ProjectileDef, from: Vector3, hit: Dictionary) -> Dict
 
 func _in_radius(shooter: Dictionary, at: Vector3, radius: float, hits_enemies: bool) -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
+	if world.entities.targetable > 0:
+		var spare: bool = not (shooter.get("kind") == "player" and world.friendly_fire)
+		out.append_array(world.entities.around(at, radius, world.enemies.sides.team_of(shooter), spare,
+			world.teams.of_body(shooter)))
 	if hits_enemies:
-		for e in world.enemies.nearest(at, radius, 64):
-			out.append({"kind": "enemy", "id": e})
+		var sides_on := world.enemies.sides
+		for e in world.enemies.nearest(at, radius, 64, [], world.teams.active):
+			if not world.teams.active or not sides_on.spared(e, shooter.id if shooter.kind == "player" else 0) \
+					or Teams.apart(world.teams.of_body(shooter), sides_on.team_id(e)):
+				out.append({"kind": "enemy", "id": e})
 		out.append_array(FriendlyFire.around(world, shooter, at, radius))
 		return out
 	for t: Array in world.alive_player_targets():
@@ -387,6 +442,9 @@ func _in_radius(shooter: Dictionary, at: Vector3, radius: float, hits_enemies: b
 		var axis_y := clampf(at.y, feet.y, feet.y + PLAYER_HIGH * size)
 		if at.distance_to(Vector3(feet.x, axis_y, feet.z)) <= radius + PLAYER_RADIUS * size:
 			out.append({"kind": "player", "id": t[0]})
+	var sides := world.enemies.sides
+	if sides.sided > 0 or sides.team_of(shooter) > EnemySides.PLAYERS:
+		out.append_array(sides.around(sides.team_of(shooter), at, radius))
 	return out
 
 
@@ -407,4 +465,4 @@ func _resize(size: int) -> void:
 
 ## Every per-projectile array (packed arrays are references inside a Variant: changing these changes the members).
 func _columns() -> Array:
-	return [ptype, pid, pos, vel, age, damage, gravity, life, scale, owner, by_player, returning, data, met]
+	return [ptype, pid, pos, vel, age, damage, gravity, life, scale, owner, by_player, team, returning, data, met]
