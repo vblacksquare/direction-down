@@ -1571,7 +1571,7 @@ behind it without losing speed.
 `SurfaceWalk.leap(motor, direction, speed, seconds)` in an ability's `predict` flies it straight on until it meets
 something, and there it holds on.
 
-Such a body also holds on to teammates (`TeammateHold`): when it jumps or leaps into one or comes down on one, never by
+Such a body also holds on to teammates (`TeammateHold`, since API 1.19): when it jumps or leaps into one or comes down on one, never by
 running into one. It crawls over them with the movement keys, is carried wherever they go, pushes off with a jump and lets
 go with crouch; it lets go as well when the carrier dies, leaves or is moved to another place. The carrier feels nothing of
 it, their friendly fire goes past the rider, and the rider is drawn see-through to them. `TeammateHold.carrier(motor)` is
@@ -2058,7 +2058,7 @@ api.character({"id": "berserker", "items": {"axe": 1, "armor_plate": 2}})
 `stats` gives the character's body values of its own instead of the stats' defaults (`"stats": {"move_speed": 4.5,
 "speed_up_time": 0.3}`: slower than the rest and gathering speed, as the spearman does); items add to them (since API 1.16, as are `speed_up_time` and a character's `rig` and `without`).
 
-`size` is how big the character's body is next to an ordinary one, 1 by default (since API 1.17; the Walker is 0.7):
+`size` is how big the character's body is next to an ordinary one, 1 by default (since API 1.19; the Walker is 0.7):
 it is drawn, collided with, hit and climbing at this size, and the camera comes a little closer to a small one. Its
 strength is not touched: its attacks reach as far as anyone's, and speed, jumps and health are its stats. The stat
 `size_pct`, `world.set_body` and the `player_size` dial multiply on top, and these grow the reach of attacks as they
@@ -3094,9 +3094,9 @@ player dodges does not fling him. A hook sees and may change it as `tags.knock` 
 - A telegraph's `safe`, `[[position, radius], ...]`, are circles the blow passes by: they are cut out of the red and
   ringed in a warm colour. A shape of your own sets them in `aim` (`t.safe = [...]`).
 - `"strike_view": func(world, telegraph)`: what the clients see at the moment the blow lands.
-- `"warn_view": func(world, telegraph, node)`: what they see as the telegraph appears. What is added under `node` shows
+- `"warn_view": func(world, telegraph, node)` (since API 1.19): what they see as the telegraph appears. What is added under `node` shows
   the blow coming and goes with the telegraph.
-- A `wave` may draw its own ring: `"wave_view": func(world, telegraph) -> GroundWave`, a `GroundWave` of your own with
+- A `wave` may draw its own ring (since API 1.19): `"wave_view": func(world, telegraph) -> GroundWave`, a `GroundWave` of your own with
   `run(seconds)`. Keep its front in the danger colour, so that the jump can be timed.
 
 **The Rotten Tree's looks** are `mods/core/treant_fx.gd`, all through these and the effects `treant_tremor`,
@@ -3138,7 +3138,7 @@ clients; neither touches what the server does.
   the clips `idle@2`, `walk@2` (and `run@2`, `hover@2`, ...), under the second `idle@3`, `walk@3`. A clip the model
   lacks falls back to the lower bearing, then to the plain one, so `idle@3` alone works. Each time the bearing gets
   worse the model's `roar` plays once it stands still. The Rotten Tree has three.
-- `"charge": {"rest": [0.4, 1.2, 2.2], "peak": 3.2}` on `api.enemy`: a light inside an animated model that rises
+- `"charge": {"rest": [0.4, 1.2, 2.2], "peak": 3.2}` on `api.enemy` (since API 1.19): a light inside an animated model that rises
   before its blows. The model's materials named `charge*` glow at the `rest` share of the colour they are made with (one
   value per bearing, the last for all further), rise to `peak` over the windup of a telegraphed attack or through a
   `roar`, sink again after it, and gutter out when it dies. The Rotten Tree's maw and cracks do this.
