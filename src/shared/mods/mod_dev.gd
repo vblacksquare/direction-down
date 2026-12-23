@@ -54,7 +54,7 @@ static func rerun(id: String = "") -> Array:
 		if rel.get_extension() == "gd" and not _compiles(source.path_join(rel)):
 			return [["MODDEV_BROKEN", id, rel]]
 	var lines: Array = []
-	for field: String in ["side", "requires", "load_after"]:
+	for field: String in ["side", "requires", "load_after", "optional", "conflicts"]:
 		if str(fresh.get(field)) != str(info.get(field)):
 			lines.append(["MODDEV_RESTART_FIELD", id, field])
 	if info.source != "":
@@ -68,7 +68,7 @@ static func rerun(id: String = "") -> Array:
 	if not instance is ModBase:
 		return [["MODDEV_BROKEN", id, fresh.entry]]
 	ModFiles.forget(info.dir)
-	for field: String in ["name", "version", "author", "entry", "languages", "api", "unknown"]:
+	for field: String in ["name", "version", "author", "entry", "languages", "api", "unknown", "save_from"]:
 		info.set(field, fresh.get(field))
 	Mods._load_translations(info)
 	# The patches of every mod come off, so that none is applied twice and none is lost with what is registered anew.

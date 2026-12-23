@@ -151,6 +151,7 @@ static func declare_all() -> void:
 	Hooks.declare("run.tick", "`world, delta, time` (seconds of the run): 60 times a second while the run goes on, not while it is paused, over or in the lobby")
 	Hooks.declare("run.ending", "`world, won, cancel`: the run is about to end; cancel and it goes on")
 	Hooks.declare("level.choose", "`world, reason, stage, seed, planet, data, mode`: which level comes, for a run (`reason` \"run\": by default the first one again) or after `world.change_level` (\"next\"); `stage`, `seed`, `planet` and `data` are mutable, the clients get them too")
+	Hooks.declare("run.migrate", "`world, mod, from, to, data, save`: a saved run made with an older version of `mod` is gone on with (its mod.json says `save_from`), before \"run.load\". `data` is what the mod kept in \"run.save\" under its id (mutable, plain values); `save` the whole save (mutable), to rename what its players hold")
 	Hooks.declare("level.changed", "`world, stage, seed, planet, data`: everybody has built the next level of the run and it goes on: the place for its enemies, timers, and reviving the dead")
 	Hooks.declare("planet.cleared", "`world, planet` (id, \"\" the first one), `stage` (0 the first): the players have got the better of a planet, once per level", "server")
 	Hooks.declare("run.ended", "`world, won, time` (seconds)")

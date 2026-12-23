@@ -874,6 +874,15 @@ func receive_on_client(name: String, handler: Callable) -> void:
 	ModMessages.receive("client", mod.id, name, handler)
 
 
+## Whether the mod `id` runs on this side, in a version of `wanted` (">=1.2 <2.0", "1.2" for that or newer, "" for any):
+## for what a mod does only beside another one (mod.json "optional").
+func has_mod(id: String, wanted: String = "") -> bool:
+	if not ModRequirements.valid_range(wanted):
+		Mods.report("%s: api.has_mod(\"%s\"): \"%s\" is no version range" % [mod.id, id, wanted])
+		return false
+	return Mods.has(id, wanted)
+
+
 ## Changes definitions that are already there, the game's or another mod's (ContentPatches): `target` is an id, "*" for
 ## all of the kind, or func(def) -> bool that picks them; `fn` is func(def) and changes the definition in place. Applied
 ## once every mod has registered, in load order, on the side the mod runs on. Call it from _mod_init.

@@ -60,21 +60,28 @@ static func picture(info: ModInfo) -> Texture2D:
 	return ImageTexture.create_from_image(image) if err == OK and not image.is_empty() else null
 
 
-## What the mod requires, and how each stands: [{"id", "least", "have" (version or ""), "state": "ok", "missing",
-## "old" or "off"}].
+## What the mod says of other mods: [{"key" (of the menu's line), "id", "least" (versions), "have", "state"}].
 static func dependencies(info: ModInfo) -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
-	for id: String in info.requires:
-		var least := str(info.requires[id])
+	for group: Array in [["MODS_NEED_", info.requires], ["MODS_OPTIONAL_", info.optional]]:
+		for id: String in group[1]:
+			var wanted := str(group[1][id])
+			var found := Mods.find(id)
+			var state := "ok"
+			if found == null:
+				state = "missing"
+			elif not ModRequirements.satisfies(found.version, wanted):
+				state = "old"
+			elif not found.enabled:
+				state = "off"
+			out.append({"key": group[0] + state.to_upper(), "id": id, "least": wanted,
+				"have": found.version if found else "", "state": state})
+	for id: String in info.conflicts:
+		var wanted := str(info.conflicts[id])
 		var found := Mods.find(id)
-		var state := "ok"
-		if found == null:
-			state = "missing"
-		elif ModRequirements.compare(found.version, least) < 0:
-			state = "old"
-		elif not found.enabled:
-			state = "off"
-		out.append({"id": id, "least": least, "have": found.version if found else "", "state": state})
+		var on := found != null and found.enabled and ModRequirements.satisfies(found.version, wanted)
+		out.append({"key": "MODS_CONFLICTS_ON" if on else "MODS_CONFLICTS_OK", "id": id, "least": wanted,
+			"have": found.version if found else "", "state": "conflict" if on else "ok"})
 	return out
 
 

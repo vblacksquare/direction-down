@@ -173,29 +173,42 @@ func _write() -> void:
 # --- Going on ----------------------------------------------------------------
 
 ## Whether everything a save names is here: "" or what is wrong. The mods are compared first, so that a mod that is
-## missing is not called a broken file.
+## missing is not called a broken file. What a mod removed, and what a newer version of a mod no longer has (save_from),
+## is taken out of the save instead (SaveContent); its players are looked at only after "run.migrate", in restore().
 static func unfit(save: Dictionary) -> String:
-	if not RunSave.mods_match(save.mods, RunSave.mods_here(), true):
+	var here := RunSave.mods_here()
+	if not RunSave.mods_match(save.mods, here, true):
 		return "mods"
+	var migrated := not RunSave.migrations(save.mods, here).is_empty()
+	SaveContent.clean_level(save, migrated)
 	var level: Dictionary = save.level
 	var options: Dictionary = level.options
 	if not Content.modes.has(level.mode) or (level.planet != "" and not Content.planets.has(level.planet)) \
 			or not (options.difficulty == RunOptions.NORMAL or Content.difficulties.has(options.difficulty)) \
 			or not options.modifiers.all(func(id: String) -> bool: return Content.modifiers.has(id)) \
-			or not save.alarms.all(func(id: String) -> bool: return Content.alarms.has(id)):
+			or not save.alarms.all(func(id: String) -> bool: return Content.alarms.has(id)) \
+			or not (migrated or SaveContent.players_fit(save)):
 		return "broken"
-	for state: Dictionary in save.players.values():
-		if not Content.characters.has(state.character) or not _known_items(state.items):
-			return "broken"
-	for rec: Dictionary in save.stats.values():
-		for foe: Dictionary in [rec.last_hit, rec.killer]:
-			if not foe.is_empty() and (not Content.enemies.has(foe.enemy) or not _known_items(foe.items)):
-				return "broken"
 	return ""
 
 
-static func _known_items(items: Dictionary) -> bool:
-	return items.keys().all(func(id: String) -> bool: return Content.items.has(id))
+## Lets the mods that changed since the save was made bring their part of it up to date ("run.migrate"), then takes out
+## what names content that is not there.
+func _migrate(save: Dictionary) -> void:
+	var migrations := RunSave.migrations(save.mods, RunSave.mods_here())
+	var data: Dictionary = save.get("mod_data", {})
+	for m: Array in migrations:
+		var ctx := {"world": world, "mod": m[0], "from": m[1], "to": m[2], "save": save,
+			"data": (data[m[0]] as Variant) if data.has(m[0]) else {}}
+		Hooks.emit("run.migrate", ctx)
+		var copy := RunSave.plain_copy(ctx.data)
+		if not copy.ok:
+			Mods.report("%s: \"run.migrate\" takes plain values only; what was saved stays as it was" % m[0])
+		elif data.has(m[0]) or not (copy.value is Dictionary and (copy.value as Dictionary).is_empty()):
+			data[m[0]] = copy.value
+		print("[server] the saved run goes from %s %s to %s" % m)
+	save.mod_data = data
+	SaveContent.clean_players(save, not migrations.is_empty())
 
 
 ## The level of a save, as Stages.info.
@@ -209,6 +222,7 @@ static func level_info(save: Dictionary) -> Dictionary:
 ## Puts the run of `save` (fit: unfit() said nothing) into a world that has built its level and placed its objects.
 ## Its players are those who have left and not come back yet, so each gets their own back on entering.
 func restore(save: Dictionary) -> void:
+	_migrate(save)
 	_loaded = save
 	_arrival = save.duplicate(true)
 	resuming = true

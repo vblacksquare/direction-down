@@ -95,7 +95,7 @@ func details(info: ModInfo) -> Array:
 	out.append([about if about != "" else menu.tr("MODS_NO_DESCRIPTION"), Color.WHITE if about != "" else UiStyle.text_dim])
 	out.append([menu.tr("MODS_VERSION") % [info.version, info.id], UiStyle.text_dim])
 	for need in ModLibrary.dependencies(info):
-		out.append([menu.tr("MODS_NEED_" + need.state.to_upper()) % [need.id, need.least, need.have],
+		out.append([menu.tr(need.key) % [need.id, need.least, need.have],
 			UiStyle.text_dim if need.state == "ok" else UiStyle.gold])
 	var files := ModLibrary.replaced_files(info)
 	if not files.is_empty():

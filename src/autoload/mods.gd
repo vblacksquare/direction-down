@@ -20,6 +20,8 @@ const LANGUAGE_NAME := "LANGUAGE_NAME"
 var discovered: Array[ModInfo] = []
 ## Activated mods, in load order.
 var loaded: Array[ModInfo] = []
+## Those that are to be activated, known before the first of them runs (has).
+var running: Array[ModInfo] = []
 ## .pck file table of each external mod, by id.
 var packs: Dictionary = {}
 ## Problems found in the loaded mods, one line each, starting with the mod's id (see ModCheck).
@@ -63,6 +65,7 @@ func load_all(p_side: String) -> void:
 			report("%s: not started: %s" % [info.id, ModRequirements.describe(info.refused)])
 		elif info.api == "":
 			report("%s: mod.json names no \"api\" version (this game has %s)" % [info.id, ModApi.VERSION])
+	running = found.running
 	for info: ModInfo in found.running:
 		_activate(info)
 	_fill_main_language()
@@ -178,6 +181,13 @@ func file_conflicts() -> Dictionary:
 
 func is_loaded(id: String) -> bool:
 	return loaded.any(func(m: ModInfo) -> bool: return m.id == id)
+
+
+## Whether the mod `id` runs in this process, in a version of `wanted` (ModRequirements.satisfies). Also true of one
+## lower in the load order that has not been activated yet.
+func has(id: String, wanted: String = "") -> bool:
+	return (running + loaded).any(func(m: ModInfo) -> bool:
+		return m.id == id and ModRequirements.satisfies(m.version, wanted))
 
 
 ## Mods that must match between server and client.
