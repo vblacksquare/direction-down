@@ -815,7 +815,7 @@ func step(dt: float) -> void:
 					goal_pos = sides.target_position
 			if goal > 0:
 				flat_sq = Vector2(goal_pos.x - p.x, goal_pos.z - p.z).length_squared()
-				member = tactics.horde.has(goal) and _plain[etype[i]] == 1 and fx_mask[i] == 0 and elite[i] == 0 \
+				member = tactics.horde.has(goal) and _plain[etype[i]] == 1 and sides.owner[i] == 0 and fx_mask[i] == 0 and elite[i] == 0 \
 						and has_barrier[i] == 0 and tossed[i] == 0 and hold_time[i] <= 0.0 and shoved[i] <= 0.0 \
 						and rooted[i] <= 0.0 and appearing[i] <= 0.0 and strike_wait[i] < 0.0 and hunt.flight[i] <= 0.0 \
 						and (posts.is_empty() or not posts.has(i)) and not world.enemy_attacks.carriers.has(i) \

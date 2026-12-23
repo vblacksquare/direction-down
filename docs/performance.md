@@ -87,38 +87,44 @@ At 1,000 the same parts cost about 1 us each or less: in a dense pack every enem
 
 ### What a horde does differently
 
-A horde is very many enemies after one player (`enemy_horde_from`, 40). It has no tactics (`EnemyTactics`), and its
-plain members (melee walkers and climbers with nothing happening to them) are simulated by their rank in distance:
+A horde is very many enemies after one player (`enemy_horde_from`, 40). It has no tactics (`EnemyTactics`), and with
+more than `horde_live` (300, the default limit of a match) enemies alive its plain members (melee walkers and climbers
+with nothing happening to them) are simulated by their rank in distance:
 
 - the nearest `horde_full` (600, always those within 4 m) take the full step every step;
 - those behind them, out to 15 m at most, take the full step every second or third step;
-- the rest take a cheap step every second to sixth step (`EnemyWorld._horde_step`): straight on or along the path
-  field, over plain ground only, kept off cells that are full, pushed out of two to four neighbours. No climbing, no
-  search for bodies. At a wall, a step or a box it takes the full step instead.
+- the rest take a cheap step every up to sixth step (`EnemyWorld._horde_step`): straight on or along the path field,
+  over plain ground only, kept off cells that are full (one or two bodies a square metre), pushed out of the few
+  neighbours it looks at. No climbing, no search for bodies. At a wall, a step or a box it takes the full step instead.
 
 The order comes from positions and counts only, so the same seed gives the same horde. Whatever happens to one (a
 hit, a push, fire, a hold, a toss) wakes it at once and it takes the full step while that lasts.
 
-Snapshots: a record is encoded only when it is sent; above 1,500 enemies only those near a player are looked at every
-snapshot and the rest in turns; a mask too long to share a packet goes on its own every third snapshot. Above about
-7,100 enemies the old code filled the packet with the mask and sent no positions at all.
+Snapshots, above 1,500 enemies:
+
+- a record is encoded only when it is sent; only those near a player are looked at every snapshot, the rest in turns;
+- the budget grows with the crowd to twice itself (1,800 bytes), and most of it goes to what is within 15 m;
+- an enemy of which only its place and facing changed is told in a **move** of 6 bytes (8 off the level) instead of a
+  record of 10 or 12;
+- the alive mask is sent in parts that each fit a packet, every sixth snapshot, apart from the budget (before, above
+  about 7,100 enemies the mask filled the whole budget and no positions were sent at all);
+- a client draws an enemy it hears of seldom further on before it stands still.
+
+This changed the enemy packet format: a server and a client of different builds do not understand each other.
+
+CLIENT_TABLE
 
 ### What is given up, and what is not done
 
-- **No tick under 33 ms at 10,000** without shedding load: the mean is about 50 ms, so the match would run slower than
-  real time there. `LoadControl` halves the budgets by itself when the server is over its budget, which brings it
-  near 30-40 ms.
-- **Bodies overlap more.** At 10,000 the enemies near a player sink into their neighbours about a third of the two
-  radii on average (before: a sixth with 10 players, a third with 2), and up to five or so bodies share a square metre.
-- **Deep in the crowd it is rough**: an enemy moves in steps of up to 0.2 s and does not climb over another.
-- **On a client** a snapshot holds 900 bytes, so a spider at 10,000 is told of about once a second when it is within
-  8 m of its player, every 2-3 s at 8-30 m and every 8 s further away (before: never, above 7,100). Clients blend over
-  0.25 s at most, so far ones move in jumps.
-- **The graphics card** was not measured (no window).
+- **A tick of 33 ms is not reached at 10,000** with several players: the match keeps real time up to 50 ms only if the
+  server's machine is as fast as this one. `LoadControl` halves the budgets by itself when the server is over its
+  budget, which makes it cheaper and coarser.
+- **Deep in the crowd it is rough**: beyond 15 m an enemy moves in steps of up to 0.2 s, does not climb over another
+  and overlaps its neighbours more than before.
+- **The graphics card** was not measured (no window). Neither was a real network: the figures are bytes before
+  compression.
 
-The client's scripts with 10,000 spiders take about 50 ms a frame here: about 20 ms to draw and animate them, 20 ms
-for the bars over them (`EnemyBars`). That is far from 60 FPS. Next to try: shorter bar reach in a horde, and moving
-the per-enemy part of `EnemyView._process` out of GDScript.
+CLIENT_SCRIPTS
 
 ## What was done
 
