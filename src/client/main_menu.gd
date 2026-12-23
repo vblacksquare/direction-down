@@ -162,6 +162,10 @@ func show_select(address: String = "") -> void:
 	_home.visible = false
 	select.visible = true
 	select.unlock()
+	# The choice may have been made elsewhere meanwhile (the lobby).
+	var chosen := Content.character(Net.arg("character"))
+	if chosen:
+		select.pick(chosen.id)
 	_status.text = ""
 	if stage:
 		stage.set_shift(SHIFT_SELECT)
@@ -260,9 +264,6 @@ func _sync_stage() -> void:
 	if is_visible_in_tree() and stage == null:
 		stage = MenuStage.new()
 		add_child(stage)
-		var def := Content.character(Net.arg("character"))
-		if def:
-			stage.set_accent(def.color)
 		stage.set_shift(SHIFT_SELECT if select.visible else SHIFT_HOME, true)
 	elif not is_visible_in_tree() and stage:
 		remove_child(stage)  # at once: the match brings its own sky and camera

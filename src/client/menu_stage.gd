@@ -57,13 +57,29 @@ func _ready() -> void:
 	_pivot = Node3D.new()
 	_pivot.position.y = PEDESTAL_HEIGHT
 	add_child(_pivot)
-	show_model(Models.PLAYER)
+	# Every stage starts with the player's own choice: the menu's, and the lobby's.
+	show_character(Net.arg("character"))
 	camera = Camera3D.new()
 	camera.fov = FOV
 	camera.far = 400.0
 	add_child(camera)
 	camera.make_current()
 	_place()
+
+
+## The hero of this character (Content.character: "" or an unknown one is the first) on the pedestal: its model, its
+## accent, the colours the player dressed it in and what it throws.
+func show_character(id: String) -> void:
+	var def := Content.character(id)
+	if def == null:
+		show_model(Models.PLAYER)
+		return
+	set_accent(def.color)
+	show_model(Models.path_of(def.id), def.rig)
+	dress(Achievements.skin_of(def.id))
+	set_thrower(Abilities.owned(def.items).keys().any(func(ability: String) -> bool:
+		var weapon := (Content.abilities[ability] as AbilityDef).weapon
+		return weapon != null and weapon.kind == "throwing"))
 
 
 ## The hero in other colours, null for the usual ones.

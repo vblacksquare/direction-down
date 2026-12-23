@@ -74,7 +74,7 @@ func holds_run() -> bool:
 func join(peer: int, character: String, secret: String = "") -> void:
 	if not Net.accepted_peers.has(peer) or members.has(peer):
 		return
-	members[peer] = {"character": _known_character(character), "ready": false,
+	members[peer] = {"character": _played_character(peer, character), "ready": false,
 		"host": host_secret != "" and secret == host_secret}
 	if open:
 		_evaluate()
@@ -103,7 +103,7 @@ func set_ready(peer: int, ready: bool) -> void:
 func set_character(peer: int, character: String) -> void:
 	if not members.has(peer):
 		return
-	members[peer].character = _known_character(character)
+	members[peer].character = _played_character(peer, character)
 	if open:
 		_broadcast()
 
@@ -189,6 +189,12 @@ func current_state() -> Dictionary:
 ## A saved run waits in the lobby or is being played: its settings are not to be changed.
 func _resumed() -> bool:
 	return world.keeper != null and world.keeper.resuming
+
+
+## Whom `peer` will play: who they were when they left this run (a saved run too), else whom they picked.
+func _played_character(peer: int, picked: String) -> String:
+	var saved: Dictionary = world.saved_players.get(Net.accepted_peers.get(peer, ""), {})
+	return _known_character(str(saved.get("character", picked)))
 
 
 func _known_character(id: String) -> String:

@@ -85,7 +85,6 @@ func _ready() -> void:
 	_build_players()
 	_build_server()
 	_build_bottom()
-	_show_character(Net.arg("character"))
 	Hooks.emit("lobby.ready", {"screen": self, "box": _mods.get_parent()})
 
 
@@ -146,6 +145,9 @@ func show_state(state: Dictionary, own_peer: int) -> void:
 	_countdown = state.countdown
 	_waiting = tr("LOBBY_WAITING") % [ready_count, state.members.size()]
 	_show_status()
+	# The server's list says who this player will play (a saved run gives everybody their own back).
+	if select == null:
+		stage.show_character(_own_character)
 
 
 ## The run may start while the selection is open: only a locked-in choice counts.
@@ -193,15 +195,10 @@ func _close_select(chosen: bool) -> void:
 	stage.face_camera(false)
 	if chosen:
 		character_chosen.emit(Net.arg("character"))
+		stage.show_character(Net.arg("character"))
 	else:
 		Net.args["character"] = _before
-	_show_character(Net.arg("character"))
-
-
-func _show_character(id: String) -> void:
-	var def := Content.character(id)
-	if def and stage:
-		stage.set_accent(def.color)
+		stage.show_character(_own_character if _own_character != "" else _before)
 
 
 func _unhandled_input(event: InputEvent) -> void:

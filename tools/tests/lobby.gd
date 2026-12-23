@@ -38,6 +38,7 @@ func _run() -> void:
 	_check_ready()
 	_check_host()
 	_check_back_to_lobby()
+	_check_saved_character()
 	_check_friendly_fire()
 	_check_start_deserted()
 	await _check_screen()
@@ -254,6 +255,20 @@ func _check_start_deserted() -> void:
 	_check("... for the next to start from", [_lobby.open, _lobby.holds_run()], [false, true])
 
 
+## A saved run gives its players their own characters back, whatever they pick: the list says so.
+func _check_saved_character() -> void:
+	Net.accepted_peers[2] = "T2"
+	_lobby.join(2, "")
+	_world.saved_players["T2"] = {"character": "walker"}
+	_lobby.set_character(2, "spearman")
+	_check("a player of the saved run is listed as who they were", _lobby.members[2].character, "walker")
+	_world.saved_players.erase("T2")
+	_lobby.set_character(2, "spearman")
+	_check("... and anybody else as who they picked", _lobby.members[2].character, "spearman")
+	_lobby.leave(2)
+	Net.accepted_peers.erase(2)
+
+
 func _check_screen() -> void:
 	var here := Mods.loaded[0]
 	var screen := LobbyScreen.new()
@@ -274,6 +289,8 @@ func _check_screen() -> void:
 	var members: Array = []
 	for i in 8:
 		members.append([i + 1, "Player%d_with_a_long_name" % i, "", i % 2 == 0, i == 0])
+	Net.args["character"] = "walker"
+	await _check_hero(layer)
 	var state := {"open": true, "countdown": 0.0, "host_known": true, "members": members,
 		"settings": {"max_players": 8, "friendly_fire": false, "max_enemies": 300, "mode": "story",
 			"difficulty": "normal", "modifiers": []}}
@@ -323,6 +340,37 @@ func _check_screen() -> void:
 	summary.lobby_pressed.connect(func() -> void: asked.append(true))
 	summary.lobby_button.pressed.emit()
 	_check("asking for the lobby is one vote", [asked, summary.again_button.disabled], [[true], true])
+
+
+## The hero in the middle of the lobby is the one this player will play: the choice it came with, then what the server's
+## list says, and the selection's choice.
+func _check_hero(layer: CanvasLayer) -> void:
+	var screen := LobbyScreen.new()
+	layer.add_child(screen)
+	_check("the lobby shows the chosen character", _hero(screen), [Models.path_of("walker"), true])
+	var state := {"open": true, "countdown": 0.0, "host_known": true, "members": [[1, "Me", "walker", false, true]],
+		"settings": {"max_players": 8, "friendly_fire": false, "max_enemies": 300, "mode": "story",
+			"difficulty": "normal", "modifiers": []}}
+	screen.show_state(state, 1)
+	_check("... and still does with the server's list", _hero(screen), [Models.path_of("walker"), true])
+	state.members[0][2] = "spearman"
+	screen.show_state(state, 1)
+	_check("... whose word counts", _hero(screen), [Models.path_of("spearman"), false])
+	screen.open_select()
+	await _frames(2)
+	screen.select.pick("walker")
+	screen.show_state(state, 1)
+	_check("an open selection keeps its pick on the stage", _hero(screen), [Models.path_of("walker"), true])
+	screen._close_select(false)
+	_check("... and left without a lock, the list's one is back", _hero(screen), [Models.path_of("spearman"), false])
+	layer.remove_child(screen)
+	screen.queue_free()
+	await _frames(1)
+	Net.args["character"] = ""
+
+
+func _hero(screen: LobbyScreen) -> Array:
+	return [screen.stage._model_path, screen.stage.rig != null]
 
 
 ## Every block of the page is on screen, and no two of them overlap (backgrounds aside).

@@ -23,6 +23,7 @@ func _ready() -> void:
 func _run() -> void:
 	var layer := CanvasLayer.new()
 	add_child(layer)
+	Net.args["character"] = "walker"  # as remembered from the last game
 	var menu := MainMenu.new()
 	layer.add_child(menu)
 	menu.play_requested.connect(func(n: String) -> void: _plays.append(n))
@@ -30,6 +31,15 @@ func _run() -> void:
 	await _frames(3)
 	_check("the menu has its stage", menu.stage != null and menu.stage.hero != null, true)
 	_check("the stage's camera is current", get_viewport().get_camera_3d() == menu.stage.camera, true)
+	_check("the remembered character stands on the stage", _on_stage(menu.stage), ["walker", true])
+	menu.show_select()
+	_check("... and in the selection", _on_stage(menu.stage), ["walker", true])
+	# Chosen elsewhere meanwhile (the lobby): the selection follows.
+	menu.show_home()
+	Net.args["character"] = "spearman"
+	menu.show_select()
+	_check("the selection shows the latest choice", [_on_stage(menu.stage), menu.select._chosen.id],
+		[["spearman", false], "spearman"])
 
 	for size in SIZES:
 		get_window().size = size
@@ -91,12 +101,22 @@ func _run() -> void:
 
 	layer.visible = false
 	_check("a hidden menu has no stage", menu.stage == null and get_viewport().get_camera_3d() == null, true)
+	Net.args["character"] = "walker"
 	layer.visible = true
 	menu.show_home()
 	await _frames(2)
 	_check("the stage is back with the menu", menu.stage != null and menu.select.stage == menu.stage, true)
+	_check("... with the chosen character on it", _on_stage(menu.stage), ["walker", true])
 	print("[test] menu: %s" % ("ok" if _failed == 0 else "%d failed" % _failed))
 	get_tree().quit(1 if _failed > 0 else 0)
+
+
+## [the character whose model stands there, whether it walks on a rig].
+func _on_stage(stage: MenuStage) -> Array:
+	for id: String in Content.characters:
+		if Models.path_of(id) == stage._model_path:
+			return [id, stage.rig != null]
+	return [stage._model_path, stage.rig != null]
 
 
 func _drag(select: CharacterSelect, pixels: float) -> void:
