@@ -28,17 +28,20 @@ const TARGET_COLOR := Color(1.0, 0.72, 0.15)
 
 ## The camera sees this far (the vista stands kilometres away); the haze hides most of it.
 const CAMERA_FAR := 6000.0
-## The fog wall marking the border of the playable map: curtains standing BORDER_LAYERS metres past the border
-## (each with its opacity), and, with volumetric fog on, a dense fog band BORDER_BAND metres deep just outside.
-const BORDER_LAYERS := [[-2.0, 0.35], [4.0, 0.5], [12.0, 0.65], [24.0, 0.8]]
-const BORDER_BASE := -12.0
-const BORDER_HEIGHT := 75.0
-const BORDER_BAND := 40.0
+## The fog past the border is drawn over the water (WATER_PRIORITY) but under every other see-through thing, so a hero's
+## ghostly parts are not lost before it.
+const BORDER_PRIORITY := -1
+const WATER_PRIORITY := -2
+## Its density at its thickest, per metre, for an air.border_density of 1.
+const BORDER_DENSITY := 0.35
+## Steps through it for every pixel, and with the volumetric fog switched off in the settings.
+const BORDER_STEPS := 14
+const BORDER_STEPS_LOW := 8
 ## Past the border the haze closes in: the fog ends this close when fully lost.
 const FOG_LOST_END := 55.0
 const FOG_LOST_BEGIN := 2.0
 const FOG_LOST_CURVE := 0.2
-const FOG_FADE_DISTANCE := 25.0
+const FOG_FADE_DISTANCE := 45.0
 ## How fast the fog follows the player (per second).
 const FOG_FOLLOW := 2.5
 ## Metres from the camera the sun's shadows reach at full quality.
@@ -86,8 +89,7 @@ var _sky_mat: ShaderMaterial
 ## The volumetric fog's volumes, once built.
 var _mist: Array[Node] = []
 var _mist_mat: FogMaterial
-var _border_mat: FogMaterial
-var _curtains: Array[ShaderMaterial] = []
+var _border_mat: ShaderMaterial
 var _ramp: GradientTexture1D
 ## Which weather comes when, on the server too; clients also draw it.
 var weather: WeatherClock
@@ -306,12 +308,12 @@ func apply_graphics() -> void:
 	if mist and _mist.is_empty():
 		var before := get_child_count()
 		add_child(_ground_mist())
-		_border_fog_volumes()
 		for i in range(before, get_child_count()):
 			_mist.append(get_child(i))
 	for volume in _mist:
 		(volume as FogVolume).visible = mist
 	_env.volumetric_fog_enabled = mist
+	_border_mat.set_shader_parameter("steps", BORDER_STEPS if mist else BORDER_STEPS_LOW)
 	_env.glow_enabled = bool(Settings.values.bloom)
 	Graphics.apply_sun(_sun, SUN_SHADOW_DISTANCE, DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS)
 	_sky_mat.set_shader_parameter("planet_radius", air.planet_radius if _far_scenery() else 0.0)
@@ -337,6 +339,8 @@ func update_outside(outside: float, delta: float) -> void:
 	_env.fog_density = lerpf(air.fog_max, 1.0, _fog_amount)
 	_env.fog_light_color = air.fog_color.lerp(air.fog_color_lost, _fog_amount)
 	_env.fog_sky_affect = lerpf(0.5, 1.0, _fog_amount)
+	# Darkens along with the haze: the two stay one fog.
+	_border_mat.set_shader_parameter("color", air.border_color.lerp(air.fog_color_lost, _fog_amount * 0.7))
 	if _env.volumetric_fog_enabled:
 		_env.volumetric_fog_density = lerpf(air.mist_air, air.mist_air_lost, _fog_amount)
 
@@ -653,7 +657,7 @@ func _environment() -> void:
 	_env.volumetric_fog_ambient_inject = 1.0
 	_env.volumetric_fog_anisotropy = 0.3
 	_env.volumetric_fog_sky_affect = 0.0
-	_border_fog_wall()
+	_border_fog()
 	show_air(air)
 	var we := WorldEnvironment.new()
 	we.environment = _env
@@ -678,63 +682,33 @@ func show_air(p_air: Dictionary, with_sky: bool = true) -> void:
 	_env.volumetric_fog_albedo = air.mist_color
 	if _view:
 		_view.show_water(air.water_color)
-	for m in _curtains:
-		m.set_shader_parameter("color", air.border_color)
 	if _mist_mat:
 		_mist_mat.density = air.mist_density
 		_mist_mat.albedo = air.mist_color
 	if _border_mat:
-		_border_mat.density = air.border_density
-		_border_mat.albedo = air.border_color
+		_border_mat.set_shader_parameter("density", air.border_density * BORDER_DENSITY)
 	if with_sky:
 		for p: String in LevelAtmosphere.SKY:
 			_sky_mat.set_shader_parameter(p, air[LevelAtmosphere.SKY[p]])
 
 
-## The curtains of fog round the playable map, so its border shows from inside: dense at the ground, thinning
-## upward, several layers deep.
-func _border_fog_wall() -> void:
-	var shader := preload("res://src/client/border_fog.gdshader")
-	for i in BORDER_LAYERS.size():
-		var layer: Array = BORDER_LAYERS[i]
-		var d: float = map_half + float(layer[0])
-		var mat := ShaderMaterial.new()
-		mat.shader = shader
-		_curtains.append(mat)
-		mat.set_shader_parameter("opacity", float(layer[1]))
-		mat.set_shader_parameter("base_y", BORDER_BASE)
-		mat.set_shader_parameter("height", BORDER_HEIGHT)
-		mat.set_shader_parameter("seed", float(i) * 3.1)
-		for side in 4:
-			var quad := QuadMesh.new()
-			quad.size = Vector2(d * 2.0, BORDER_HEIGHT)
-			var mi := MeshInstance3D.new()
-			mi.mesh = quad
-			mi.material_override = mat
-			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-			mi.rotation.y = side * PI * 0.5
-			mi.position = Vector3(0.0, BORDER_BASE + BORDER_HEIGHT * 0.5, 0.0) + mi.basis * Vector3(0.0, 0.0, -d)
-			add_child(mi)
-
-
-## With volumetric fog on: a dense band of fog just outside the border, all round the map.
-func _border_fog_volumes() -> void:
-	var mat := FogMaterial.new()
-	_border_mat = mat
-	mat.density = air.border_density
-	mat.albedo = air.border_color
-	mat.height_falloff = 0.04
-	mat.edge_fade = 0.35
-	var length := map_half * 2.0 + BORDER_BAND * 2.0
-	for side in 4:
-		var vol := FogVolume.new()
-		vol.shape = RenderingServer.FOG_VOLUME_SHAPE_BOX
-		vol.material = mat
-		vol.rotation.y = side * PI * 0.5
-		vol.size = Vector3(length, BORDER_HEIGHT, BORDER_BAND)
-		vol.position = Vector3(0.0, BORDER_BASE + BORDER_HEIGHT * 0.5, 0.0) \
-				+ vol.basis * Vector3(0.0, 0.0, -(map_half + BORDER_BAND * 0.5))
-		add_child(vol)
+## The fog past the border of the playable map, thickening so slowly that no edge shows (border_fog.gdshader).
+func _border_fog() -> void:
+	_border_mat = ShaderMaterial.new()
+	_border_mat.shader = preload("res://src/client/border_fog.gdshader")
+	_border_mat.render_priority = BORDER_PRIORITY
+	_border_mat.set_shader_parameter("noise_tex", VoidFog.noise())
+	_border_mat.set_shader_parameter("map_half", map_half)
+	var quad := QuadMesh.new()
+	quad.size = Vector2(2.0, 2.0)
+	var mi := MeshInstance3D.new()
+	mi.name = "BorderFog"
+	mi.mesh = quad
+	mi.material_override = _border_mat
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	# The shader puts it before the camera: always in view.
+	mi.custom_aabb = AABB(Vector3.ONE * -5000.0, Vector3.ONE * 10000.0)
+	add_child(mi)
 
 
 ## The patchy mist lying on the ground: one fog volume over the whole generated square, its density broken up

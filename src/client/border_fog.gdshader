@@ -1,36 +1,44 @@
 shader_type spatial;
-render_mode unshaded, blend_mix, depth_draw_never, cull_disabled, shadows_disabled, fog_disabled;
-// The fog wall at the border of the playable map: layers of vertical curtains standing round it. Dense at the
-// ground, thinning out upward, drifting slowly (cheap sine noise, no textures). Soft where it meets the ground
-// (from the depth buffer) and fading out right in front of the camera, so a player walks into it, not through
-// a sheet.
+render_mode unshaded, blend_mix, depth_test_disabled, depth_draw_never, cull_disabled, shadows_disabled, fog_disabled;
+// The fog past the border of the playable map (Level._border_fog): there is no line where it begins. It is next to
+// nothing at the border and thickens over many metres, in uneven billows. One quad over the whole screen; every pixel
+// walks along its ray through the fog as far as the scene behind it.
 
-uniform vec3 color : source_color = vec3(0.6, 0.65, 0.7);
-uniform float opacity = 0.5;
-uniform float base_y = -10.0;
-uniform float height = 70.0;
-uniform float seed = 0.0;
+uniform float map_half = 200.0;
+uniform float density = 0.056;
+uniform int steps = 14;
+uniform vec3 color : source_color = vec3(0.62, 0.67, 0.72);
+uniform sampler2D noise_tex : repeat_enable, filter_linear_mipmap;
 uniform sampler2D depth_tex : hint_depth_texture, repeat_disable, filter_nearest;
 
-varying vec3 world_pos;
+// Metres past the border where the fog begins (inside the map) and where it is at its thickest.
+const float BEGIN = -20.0;
+const float FULL = 70.0;
+// How far the billows push that in and out, metres.
+const float UNEVEN = 36.0;
+// It thins out upward between these heights, metres.
+const float TOP_FROM = 0.0;
+const float TOP = 80.0;
+// Beyond this many metres of fog nothing is seen anyway.
+const float REACH = 180.0;
 
 void vertex() {
-	world_pos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	POSITION = vec4(VERTEX.xy, 1.0, 1.0);
 }
 
-float wisps(vec2 p, float t) {
-	float n = 0.0;
-	n += sin(p.x * 0.045 + t * 0.07 + seed) * 0.5;
-	n += sin(p.x * 0.11 - p.y * 0.07 + t * 0.11 + seed * 1.7) * 0.3;
-	n += sin(p.x * 0.23 + p.y * 0.15 - t * 0.17 + seed * 2.3) * 0.2;
-	return n * 0.5 + 0.5;
+float billow(vec3 p, float time) {
+	vec2 a = vec2(p.x + p.y * 0.5, p.z - p.y * 0.3) * 0.005 + vec2(time * 0.003, -time * 0.002);
+	vec2 b = vec2(p.x - p.y * 0.6, p.z + p.y * 0.5) * 0.017 + vec2(-time * 0.006, time * 0.004);
+	return textureLod(noise_tex, a, 0.0).r * 0.7 + textureLod(noise_tex, b, 0.0).r * 0.3;
+}
+
+// How far past the border (below zero: inside the map), round at the corners.
+float past_border(vec2 p) {
+	vec2 q = abs(p) - vec2(map_half);
+	return length(max(q, vec2(0.0))) + min(max(q.x, q.y), 0.0);
 }
 
 void fragment() {
-	float h = clamp((world_pos.y - base_y) / height, 0.0, 1.0);
-	float vertical = 1.0 - smoothstep(0.25, 1.0, h);
-	float along = world_pos.x + world_pos.z;
-	float n = wisps(vec2(along, world_pos.y), TIME);
 	float depth = texture(depth_tex, SCREEN_UV).r;
 	// The OpenGL renderer's depth buffer runs from -1 to 1, the others' from 0 to 1.
 #if CURRENT_RENDERER == RENDERER_COMPATIBILITY
@@ -38,10 +46,42 @@ void fragment() {
 #else
 	vec3 ndc = vec3(SCREEN_UV * 2.0 - 1.0, depth);
 #endif
-	vec4 view_pos = INV_PROJECTION_MATRIX * vec4(ndc, 1.0);
-	view_pos.xyz /= view_pos.w;
-	float soft = clamp((VERTEX.z - view_pos.z) / 8.0, 0.0, 1.0);
-	float near = smoothstep(3.0, 25.0, length(world_pos - CAMERA_POSITION_WORLD));
-	ALBEDO = color;
-	ALPHA = opacity * vertical * mix(0.55, 1.0, n) * soft * near;
+	vec4 seen = INV_PROJECTION_MATRIX * vec4(ndc, 1.0);
+	vec3 to_seen = mat3(INV_VIEW_MATRIX) * (seen.xyz / seen.w);
+	float far = length(to_seen);
+	vec3 dir = to_seen / max(far, 0.001);
+	vec3 eye = CAMERA_POSITION_WORLD;
+
+	// From inside the map the fog starts where the ray leaves the part that is always clear.
+	float start = 0.0;
+	float clear = map_half + BEGIN - UNEVEN * 0.5;
+	if (max(abs(eye.x), abs(eye.z)) < clear) {
+		vec2 out_at = (vec2(clear) - eye.xz * sign(dir.xz)) / max(abs(dir.xz), vec2(0.000001));
+		start = min(out_at.x, out_at.y);
+	}
+	float alpha = 0.0;
+	vec3 glow = vec3(0.0);
+	if (start < far) {
+		float len = min(far - start, REACH);
+		// Every pixel starts a little elsewhere: the steps do not show as bands.
+		float jitter = fract(52.9829189 * fract(dot(FRAGCOORD.xy, vec2(0.06711056, 0.00583715))));
+		float left = 1.0;
+		float before = 0.0;
+		for (int i = 0; i < steps; i++) {
+			// Short steps near the eye, long ones far off.
+			float share = (float(i) + 1.0) / float(steps);
+			float after = share * share * len;
+			vec3 p = eye + dir * (start + mix(before, after, jitter));
+			float n = billow(p, TIME);
+			float body = smoothstep(BEGIN, FULL, past_border(p.xz) + (n - 0.5) * UNEVEN);
+			body *= 1.0 - smoothstep(TOP_FROM, TOP, p.y + (n - 0.5) * UNEVEN);
+			float hidden = 1.0 - exp(-body * density * (after - before));
+			glow += left * hidden * color * mix(0.86, 1.06, smoothstep(0.25, 0.75, n));
+			left *= 1.0 - hidden;
+			before = after;
+		}
+		alpha = 1.0 - left;
+	}
+	ALBEDO = glow / max(alpha, 0.001);
+	ALPHA = alpha;
 }

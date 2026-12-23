@@ -62,6 +62,12 @@ static func line_of(planet: PlanetDef) -> String:
 	return _text(planet.desc_key if planet else FIRST_NAME_KEY + "_DESC")
 
 
+## What the fog past the border of its map says (BorderWords): its own words under its name_key + "_BORDER", else everyone's.
+static func border_words_of(planet: PlanetDef) -> String:
+	var own := _text((planet.name_key if planet else FIRST_NAME_KEY) + "_BORDER")
+	return own if own != "" else _text("BORDER_WORDS")
+
+
 static func _text(key: String) -> String:
 	var text := str(TranslationServer.translate(key))
 	return "" if text == key else text

@@ -1,6 +1,6 @@
 extends Node
 ## The client side of the level, built headless (docs/level-blocks.md): the terrain and water meshes, the scatter,
-## the planet environment and the fog wall round the map. Nothing may error or hang, and the pieces must exist.
+## the planet environment and the fog round the map. Nothing may error or hang, and the pieces must exist.
 ## (A script run with --script directly cannot name the game's classes: the autoloads do not exist yet while it
 ## compiles, so it fails and never quits. Tests go through run.gd, which loads them afterwards.)
 ##
@@ -25,17 +25,8 @@ func _run(level: Level) -> void:
 	for path: String in ["terrain", "water", "grass", "plant", "relic", "relic_seam", "sky", "border_fog"]:
 		var shader := load("res://src/client/%s.gdshader" % path) as Shader
 		_check("%s.gdshader compiles" % path, shader != null and not shader.get_shader_uniform_list().is_empty(), true)
-	var curtains := 0
-	var volumes := 0
 	var terrain_chunks := 0
 	var water_meshes := 0
-	for c in level.get_children():
-		if c is FogVolume:
-			volumes += 1
-		if c is MeshInstance3D and c.material_override is ShaderMaterial:
-			var sh := (c.material_override as ShaderMaterial).shader
-			if sh and sh.resource_path.ends_with("border_fog.gdshader"):
-				curtains += 1
 	var view := level.get_node_or_null("Terrain")
 	_check("the terrain view exists", view != null, true)
 	if view:
@@ -56,15 +47,11 @@ func _run(level: Level) -> void:
 	_check("the water textures were found", LevelTextures.water().has("normal_large") and LevelTextures.water().has("foam"), true)
 	_check("the rivers have a flow", view.flow.size() == view.get_n() * view.get_n() and not _flow_is_zero(view), true)
 	_check("there is water", water_meshes, 1)
-	_check("the fog wall: 4 sides, one curtain per layer", curtains, 4 * Level.BORDER_LAYERS.size())
+	var fog: ShaderMaterial = level.get_node("BorderFog").material_override
+	_check("the border fog lies round this map", fog.get_shader_parameter("map_half"), level.map_half)
+	_check("... drawn over the water, under the rest", Level.WATER_PRIORITY < fog.render_priority and fog.render_priority < 0, true)
 	_check("a world environment", _has_env(level), true)
-	# Volumetric fog is off without a renderer, so build its parts by hand: a band of fog on each side of the map,
-	# and the patchy mist over the world.
-	level._border_fog_volumes()
-	for c in level.get_children():
-		if c is FogVolume:
-			volumes += 1
-	_check("the border fog bands: one per side", volumes, 4)
+	# Volumetric fog is off without a renderer, so build the patchy mist over the world by hand.
 	var mist := level._ground_mist()
 	_check("the ground mist covers the world", mist.size.x >= level.outer_half * 2.0, true)
 	mist.free()
@@ -77,7 +64,7 @@ func _run(level: Level) -> void:
 		level._scatter.visible_count(Vector3.ZERO) < level.scatter_count() * 0.6, true)
 	_check("... and the dense near layer is in range at the player", level._scatter.visible_count(Vector3.ZERO) > 1000, true)
 	_check_without_textures()
-	print("[test] level_visuals: %d scatter instances at the spawn, %d fog volumes" % [level.scatter_count(), volumes])
+	print("[test] level_visuals: %d scatter instances at the spawn" % level.scatter_count())
 	print("[test] level_visuals: %s" % ("ok" if _failed == 0 else "%d failed" % _failed))
 	get_tree().quit(1 if _failed > 0 else 0)
 

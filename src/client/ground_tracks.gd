@@ -290,7 +290,7 @@ static func _make(def: GroundMarkDef, on_terrain: bool) -> Layer:
 	l.def = def
 	l.look = ShaderMaterial.new()
 	l.look.shader = preload("res://src/client/ground_mark.gdshader")
-	l.look.render_priority = -1  # under everything else that is see-through
+	l.look.render_priority = Level.WATER_PRIORITY - 1  # under everything else that is see-through
 	l.look.set_shader_parameter("shape", maxi(GroundMarkDef.SHAPES.find(def.shape), 0))
 	for key: String in ["color", "glow", "glow_time", "life", "fade"]:
 		l.look.set_shader_parameter(key, def.get(key))

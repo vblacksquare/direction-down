@@ -218,7 +218,7 @@ which nobody has measured):
 
 | Preset | Grass patches | Other scatter | Triangles of scatter and vista | Scatter chunks | Fog volumes | Pixels |
 |---|---|---|---|---|---|---|
-| High | 21 310 | 3 175 | 3.13 M | 67 | 5 | 100% |
+| High | 21 310 | 3 175 | 3.13 M | 67 | 1 | 100% |
 | Medium | 13 846 | 1 490 | 1.49 M | 41 | 0 | 72% |
 | Low | 7 416 | 428 | 0.43 M | 20 | 0 | 49% |
 

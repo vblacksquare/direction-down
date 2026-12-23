@@ -32,6 +32,7 @@ static func declare_all() -> void:
 	Hooks.declare("projectile.draw", "`world` (the client's), `projectile` (its type), `thrown, owner, data, returning, age, dt, position, velocity` (the last two mutable): every frame of a drawn flight, looks only; to show what `projectile.fly` does on the server, register the same handler for both in a `both` mod", "client")
 	Hooks.declare("client.loading", "`world, screen, stage, planet, data`: a level starts to load behind `screen` (LoadingScreen, a CanvasLayer): add your own Controls, or change its `caption` or `plan`", "client")
 	Hooks.declare("planet.title", "`world, planet` (id), `title, line, cancel`: a level begins and the name of its planet is about to show, with a line under it; change them, or cancel to show your own", "client")
+	Hooks.declare("border.words", "`world, planet` (id), `text, cancel`: the player is lost in the fog past the border of the map and words are about to show; change them, or cancel to show none", "client")
 	Hooks.declare("client.level_changed", "`world, stage, planet, data`: this client has built the next level (`world.level` is a new node): drop what you kept of the last one", "client")
 	Hooks.declare("level.atmosphere", "`level, air, seed, stage, planet, data`: the air and light of the level being built (`air`, mutable: LevelAtmosphere.DEFAULTS)", "client")
 	Hooks.declare("weather.changed", "`world, weather, before` (WeatherDef ids), `seconds` (until the next one): another weather sets in", "client")
