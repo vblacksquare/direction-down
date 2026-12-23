@@ -154,11 +154,11 @@ The client's scripts a frame, ms, spiders after the player (`perf.sh horde_clien
 
 | Spiders | 300 | 1,000 | 2,500 | 3,000 | 10,000 |
 |---|---:|---:|---:|---:|---:|
-| Before | 2.7 | 3.8 | 7.5 | 9.1 | 28.1 |
-| After | 2.7 | 2.7 | 3.1 | 3.4 | 5.4 |
+| Before | 2.4 | 3.8 | 7.5 | 9.2 | 28.5 |
+| After | 2.1 | 2.6 | 3.3 | 3.6 | 5.9 |
 
-At 10,000 the drawing and animating went from 15.2 to 2.1 ms, the health bars from 8.6 to 0.2, decoding snapshots from
-0.3 to 0.8 (an enemy drawn by the graphics card costs its script time there).
+At 10,000 the drawing and animating went from 15.4 to 2.1 ms, the health bars from 8.8 to 0.4, decoding snapshots from
+0.3 to 0.9 (an enemy drawn by the graphics card costs its script time there).
 
 Above 600 enemies (until fewer than 450, `EnemyView.HORDE_FROM`):
 
