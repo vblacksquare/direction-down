@@ -787,6 +787,16 @@ Fields: `speed` (m/s), `gravity` (0 = straight; above 0 the shooter lobs it), `r
 (> 0: bursts on landing and hurts everyone in range), `color`, `hit_sound` (played where it hits), `mark` (what it leaves on the ground),
 `comes_back` (turns back to its shooter at the end instead of vanishing) and `return_speed`.
 
+How it looks in flight: `shape` is `"ball"` (the default) or `"rock"`, an irregular faceted stone that tumbles;
+`glow` is how bright it shines (8 by default, for shots of light and fire, whose ball is stretched into a streak).
+`"glow": 0.0` makes a solid thing of `color`, lit like the world, with an ink outline and a shadow. The two are free of
+each other: a glowing rock is a lump of lava, a ball that does not glow an iron shot.
+
+```gdscript
+api.projectile({"id": "cannonball", "speed": 30.0, "gravity": 14.0, "radius": 0.3,
+	"color": Color(0.25, 0.27, 0.3), "glow": 0.0})
+```
+
 Two more are looks, effect ids ([Effects](#effects)) a client draws: `impact_vfx` where it hits or bursts, in place of
 `projectile_impact` (`args` `radius` of the splash, `dir` its velocity), and `trail_vfx` behind it as it flies, many
 times a second (`args` `dir`, its velocity; keep it cheap). `projectiles.explode` takes such an id as its last argument

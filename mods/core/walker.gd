@@ -66,7 +66,7 @@ func register() -> void:
 	api.projectile({"id": "mortar_shell", "speed": 25.0, "gravity": MORTAR_GRAVITY, "radius": 0.22, "life": 6.0,
 		"damage_type": "physical", "effect": "slow", "effect_stacks": MORTAR_SLOW, "effect_duration": MORTAR_SLOW_TIME,
 		"splash_radius": MORTAR_RADIUS, "color": STEEL, "hit_sound": "boulder_impact", "mark": "crater",
-		"trail_vfx": "walker_shell_trail", "impact_vfx": "walker_mortar_blast"})
+		"trail_vfx": "walker_shell_trail", "impact_vfx": "walker_mortar_blast", "glow": 0.0})
 	looks.register(api)
 	_register_abilities()
 	_register_items()

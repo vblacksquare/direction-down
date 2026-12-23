@@ -3,6 +3,8 @@ extends RefCounted
 ## A projectile: a shot that flies for a while instead of hitting at once (thrown boulders, fireballs).
 ## Pure data. The server simulates it and deals the damage; clients only draw it.
 
+const SHAPES := ["ball", "rock"]
+
 var id := ""
 ## Launch speed, m/s.
 var speed := 20.0
@@ -26,6 +28,11 @@ var comes_back := false
 ## How fast it comes back, m/s.
 var return_speed := 45.0
 var color := Color(1.0, 0.5, 0.15)
+## What is drawn in flight: "ball", or "rock", an irregular faceted stone that tumbles.
+var shape := "ball"
+## How bright it glows (emission energy), for shots of light and fire; such a ball is stretched into a streak along
+## its flight. 0: a solid thing of `color`, lit like the world, with an ink outline and a shadow.
+var glow := 8.0
 ## Sound id (SoundDef) played where it hits or bursts; "" for none.
 var hit_sound := ""
 ## What it leaves on the ground where it hits (GroundMarkDef id); as wide as its splash, if it has one.
@@ -51,6 +58,8 @@ func _init(d: Dictionary = {}, p_mod_id: String = "") -> void:
 	comes_back = bool(d.get("comes_back", comes_back))
 	return_speed = maxf(float(d.get("return_speed", return_speed)), 1.0)
 	color = d.get("color", color)
+	shape = str(d.get("shape", shape))
+	glow = maxf(float(d.get("glow", glow)), 0.0)
 	hit_sound = str(d.get("hit_sound", hit_sound))
 	mark = str(d.get("mark", mark))
 	impact_vfx = str(d.get("impact_vfx", impact_vfx))

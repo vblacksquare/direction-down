@@ -156,6 +156,10 @@ func character(d: Dictionary) -> CharacterDef:
 func projectile(d: Dictionary) -> ProjectileDef:
 	var def := ProjectileDef.new(d, mod.id)
 	_check_fields("projectile", def, d)
+	if def.shape not in ProjectileDef.SHAPES:
+		Mods.report("%s: projectile %s: unknown shape \"%s\"%s" % [mod.id, def.id, def.shape,
+			ModCheck.hint(def.shape, ProjectileDef.SHAPES)])
+		def.shape = "ball"
 	Content.register_projectile(def)
 	return def
 
