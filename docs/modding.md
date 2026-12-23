@@ -2650,6 +2650,8 @@ during a run unless a handler lowers it.
 | `objective.done` | `world, id, objective`: an objective was marked done |
 | `currency.gain` | `world, player, id, reason` and mutable `amount, cancel`: a player is being paid a mod's currency (world.currencies.add) |
 | `object.pay` | `world, player, object, def_id, currency, price` and mutable `payers` ([{peer, amount}]), `cancel`: an object is being paid for; name others to share the price |
+| `item.before_take` | `world, player, item, reason` ("give": world.give_item, "pickup": off the ground, "pass": from another player, "check": world.take_refusal) and mutable `count, cancel, why` (translation key the player is told when refused): a player is about to get copies of an item. Also asked only to see, so do not count here: use "items.changed" |
+| `items.changed` | `world, player, item, before, after`: what a player has of an item changed, however: found, passed, dropped, taken, a new character |
 | `item.passed` | `world, from, to, item, count`: one player handed items to another (world.pass_item) |
 | `run.record` | `world, player, over` and mutable `record`: what a player's profile is about to be given; put what your mod keeps under `record.mods[your id]` |
 | `damage.before` | `world, attacker, target, amount, type ("physical"/"magical"/"pure"), proc, tags, crits, cancel` |
@@ -2674,7 +2676,7 @@ during a run unless a handler lowers it.
 | `server.load` | `level, spawn_scale, far, lod_every` (the last three mutable): the server's ticks run over budget (or no longer do) and it changes how much it eases off (see LoadControl.LEVELS) |
 | `director.spawn` | `world, enemy, elite, position, items, hp_mult, cancel`: `elite` is the chosen EliteDef id (empty: ordinary); change it to change the choice (the price is already paid), its items and health come on top of `items` and `hp_mult` |
 | `level.fauna` | `world, planet` (its id, empty: the first), `stage` (0: the first of a run), `weights` (enemy id -> weight, mutable): who the director may buy on this level, made once for it (`api.fauna`, a planet's `fauna`) |
-| `chest.roll` | `world, tier, packs` and `rarities` (weights, mutable; the pack is drawn first), `item` (set to force) |
+| `chest.roll` | `world, tier, player` (whom it is for; kind "none" when not known), `packs` and `rarities` (weights, mutable; the pack is drawn first), `item` (set to force) |
 | `object.spawn` | `world, def_id, position, cancel`: a map object is about to be placed; change `def_id` or `position` |
 | `object.use` | `world, player, id, def_id, position, cancel` and mutable `cost, gold, rarities, health` (share of health), `chance, item_chance`: a player uses a map object |
 | `object.used` | same, plus `won` (false: a paid try that gave nothing) and `item` (the id it threw out, may be empty; whoever takes it fires `item.picked`); for a deferred object, when it is completed |

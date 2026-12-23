@@ -1128,24 +1128,37 @@ func set_modifier(ref: Dictionary, source: String, stats: Dictionary) -> bool:
 	return builds.set_modifier(ref, source, stats)
 
 
-func give_item(p: Player, item_id: String, count: int = 1) -> void:
-	p.items[item_id] = int(p.items.get(item_id, 0)) + count
-	p.recompute_stats()
-	Hooks.emit("item.picked", {"world": self, "player": {"kind": "player", "id": p.peer_id}, "item": item_id, "count": count})
-	for rp in ready_peers:
-		_s_player_items.rpc_id(rp, p.peer_id, p.items)
-	push_event(["pickup", p.peer_id, item_id])
+## Server: gives a player copies of an item and returns how many it took: none, or fewer, if the item's max_copies or
+## characters or the hook "item.before_take" say so.
+func give_item(p: Player, item_id: String, count: int = 1) -> int:
+	var n: int = builds.terms(p, item_id, count, "give").count
+	if n > 0:
+		builds.add(p, item_id, n)
+	return n
+
+
+## Server: why a player could not be given this item now, a translation key; "" if it could.
+func take_refusal(p: Player, item_id: String, count: int = 1) -> String:
+	return builds.terms(p, item_id, count, "check").why
 
 
 ## Server: hands copies of an item from one player to another; false, and nothing changed, if it cannot be. It is
 ## not a find: "item.picked" is not emitted, "item.passed" is.
 func pass_item(from: Player, to: Player, item_id: String, count: int = 1) -> bool:
-	if from == null or to == null or from == to or not Content.items.has(item_id) or not take_item(from, item_id, count):
+	if from == null or to == null or from == to or not Content.items.has(item_id) or count < 1 \
+			or int(from.items.get(item_id, 0)) < count:
 		return false
+	var allowed := builds.terms(to, item_id, count, "pass")
+	count = mini(count, allowed.count)
+	if count < 1 or not take_item(from, item_id, count):
+		builds.tell(to, allowed.why)
+		return false
+	var before := to.items.duplicate()
 	to.items[item_id] = int(to.items.get(item_id, 0)) + count
 	to.recompute_stats()
 	for rp in ready_peers:
 		_s_player_items.rpc_id(rp, to.peer_id, to.items)
+	builds.changed(to, before)
 	Hooks.emit("item.passed", {"world": self, "from": {"kind": "player", "id": from.peer_id},
 		"to": {"kind": "player", "id": to.peer_id}, "item": item_id, "count": count})
 	return true
@@ -1157,6 +1170,7 @@ func take_item(p: Player, item_id: String, count: int = 1) -> bool:
 	if count < 1 or have < count:
 		return false
 	var health := p.hp
+	var before := p.items.duplicate()
 	if have == count:
 		p.items.erase(item_id)
 	else:
@@ -1165,6 +1179,7 @@ func take_item(p: Player, item_id: String, count: int = 1) -> bool:
 	p.hp = minf(health, float(p.stats["max_health"]))
 	for rp in ready_peers:
 		_s_player_items.rpc_id(rp, p.peer_id, p.items)
+	builds.changed(p, before)
 	return true
 
 
@@ -1584,8 +1599,10 @@ func _join_player(peer: int, pname: String, character: String) -> Player:
 	np.mana = np.stats["max_mana"]
 	var returning := saved_players.has(pname)
 	if returning:
+		var before := np.items.duplicate()
 		np.restore_state(saved_players[pname])
 		saved_players.erase(pname)
+		builds.changed(np, before)
 		# The character they left as may not be the one picked now.
 		unlocks.send_skins()
 		print("[server] restored %s: hp=%.0f mana=%.0f gold=%.0f items=%s at %s" % [

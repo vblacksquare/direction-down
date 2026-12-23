@@ -10,6 +10,9 @@ var _failed := 0
 var _api: ModApi
 ## What the hook "stats.compute" was last told: [body, world].
 var _told: Array = []
+var _double := false
+var _changes: Array = []
+var _rolled_for: Array = []
 
 
 func _ready() -> void:
@@ -35,6 +38,19 @@ func _register() -> void:
 		if ctx.ability == "t_bolt" and (ctx.body as Player).motor.get("combo_points", 0) > 0:
 			ctx.mana = 0.0
 			ctx.cooldown = 2.0)
+	_api.item({"id": "t_crown", "max_copies": 2, "hidden": true})
+	_api.item({"id": "t_bow_charm", "characters": ["archer"], "hidden": true})
+	_api.item({"id": "t_cursed", "hidden": true})
+	Hooks.on("item.before_take", func(ctx: Dictionary) -> void:
+		if ctx.item == "t_cursed":
+			ctx.why = "HUD_TOO_MANY_PICKUPS"
+			ctx.cancel = true
+		elif ctx.item == "armor_plate" and _double:
+			ctx.count *= 2)
+	Hooks.on("items.changed", func(ctx: Dictionary) -> void:
+		_changes.append([ctx.player.id, ctx.item, ctx.before, ctx.after]))
+	Hooks.on("chest.roll", func(ctx: Dictionary) -> void:
+		_rolled_for.append(ctx.player))
 	Hooks.on("stats.compute", func(ctx: Dictionary) -> void:
 		if not ctx.enemy:
 			_told = [ctx.body, ctx.world])
@@ -47,6 +63,7 @@ func _physics_process(_delta: float) -> void:
 	_check_effect_stats()
 	_check_modifiers()
 	_check_abilities()
+	_check_items()
 	DirAccess.remove_absolute(Settings.path)
 	print("[test] mod_builds: %s" % ("ok" if _failed == 0 else "%d failed" % _failed))
 	get_tree().quit(1 if _failed > 0 else 0)
@@ -158,6 +175,51 @@ func _check_abilities() -> void:
 	p.motor["combo_points"] = 0
 	_world.set_modifier(_me(p), "haste", {})
 	_world.take_item(p, "t_bolt_item")
+
+
+func _drop_at_feet(p: Player, item_id: String) -> Dictionary:
+	_world.pickups.launch(item_id, p.position, p)
+	var entry: Dictionary = _world.pickups.list.values().back()
+	entry.lands_at = 0.0
+	return entry
+
+
+func _check_items() -> void:
+	var p := _player(1)
+	var q := _player(2)
+	_changes.clear()
+	_check("an item's max_copies", [_world.give_item(p, "t_crown", 5), p.items.t_crown, _world.give_item(p, "t_crown")],
+		[2, 2, 0])
+	_check("... and why none", _world.take_refusal(p, "t_crown"), "HUD_ITEM_MAX")
+	_check("items.changed says before and after", _changes, [[1, "t_crown", 0, 2]])
+	var lying := _drop_at_feet(p, "t_crown")
+	_check("a refused pickup stays on the ground", [_world.pickups.take(p, lying), _world.pickups.list.has(lying.id)],
+		[false, true])
+	_check("... and another may take it", [_world.pickups.take(q, lying), q.items.t_crown], [true, 1])
+	_check("an item for some characters only", [_world.give_item(p, "t_bow_charm"), _world.take_refusal(p, "t_bow_charm")],
+		[0, "HUD_ITEM_CHARACTER"])
+	var archer := _player(3)
+	_world.set_character(archer, "archer")
+	_check("... and its own", _world.give_item(archer, "t_bow_charm"), 1)
+	_check("the hook refuses, with its own words", [_world.give_item(p, "t_cursed"), _world.take_refusal(p, "t_cursed")],
+		[0, "HUD_TOO_MANY_PICKUPS"])
+	_double = true
+	_check("... or changes the count", _world.give_item(p, "armor_plate"), 2)
+	_double = false
+	_check("a gift past the limit does not happen", [_world.pass_item(q, p, "t_crown"), q.items.t_crown, p.items.t_crown],
+		[false, 1, 2])
+	_changes.clear()
+	_world.take_item(p, "armor_plate", 2)
+	_world.pass_item(p, q, "t_crown")
+	_check("taking and passing are changes too", _changes, [[1, "armor_plate", 2, 0], [1, "t_crown", 2, 1],
+		[2, "t_crown", 1, 2]])
+	_rolled_for.clear()
+	_world.objects.roll_item("common", {"white": 1.0}, [], p)
+	_world.objects.roll_item("common", {"white": 1.0})
+	_check("chest.roll is told for whom", _rolled_for, [_me(p), {"kind": "none", "id": 0}])
+	_check("max_copies and characters are in the room left", [(Content.items.t_crown as ItemDef).room("spearman", 1),
+		(Content.items.t_bow_charm as ItemDef).room("spearman", 0), (Content.items.armor_plate as ItemDef).room("x", 9) > 1000],
+		[1, 0, true])
 
 
 func _check(what: String, got: Variant, want: Variant) -> void:

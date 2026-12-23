@@ -17,6 +17,7 @@ func set_character(p: Player, character_id: String, keep_items: bool) -> void:
 	var collected := _collected(p) if keep_items else {}
 	var full := float(p.stats.get("max_health", 0.0))
 	var share := p.hp / full if full > 0.0 else 1.0
+	var before := p.items.duplicate()
 	p.character = def.id if def else ""
 	p.items.clear()
 	p.items.merge(_starting(p, p.character))
@@ -29,6 +30,7 @@ func set_character(p: Player, character_id: String, keep_items: bool) -> void:
 	world.unlocks.send_skins()
 	for rp: int in world.ready_peers:
 		_s_character.rpc_id(rp, p.peer_id, p.character, p.items)
+	changed(p, before)
 
 
 ## What a character has before anything is found: the game's innate items and its own starting ones.
@@ -41,6 +43,58 @@ func _starting(p: Player, character_id: String) -> Dictionary:
 			if Content.items.has(item_id):
 				out[item_id] = int(out.get(item_id, 0)) + int(kit[item_id])
 	return out
+
+
+## Server: how many copies of an item a player may be given now, and why none ({"count": int, "why": translation key}):
+## ItemDef.max_copies and characters, then the hook "item.before_take". reason: "give", "pickup", "pass" or "check".
+func terms(p: Player, item_id: String, count: int, reason: String) -> Dictionary:
+	var def: ItemDef = Content.items.get(item_id)
+	var have := int(p.items.get(item_id, 0))
+	var room := def.room(p.character, have) if def else ItemDef.NO_LIMIT
+	var n := mini(count, room)
+	var why := "HUD_ITEM_MAX" if def == null or def.characters.is_empty() or p.character in def.characters \
+		else "HUD_ITEM_CHARACTER"
+	if n > 0 and Hooks.has_handlers("item.before_take"):
+		var ctx := {"world": world, "player": {"kind": "player", "id": p.peer_id}, "item": item_id, "count": n,
+			"reason": reason, "why": "HUD_ITEM_REFUSED", "cancel": false}
+		Hooks.emit("item.before_take", ctx)
+		n = 0 if ctx.cancel else mini(int(ctx.count), room)
+		why = str(ctx.why)
+	return {"count": maxi(n, 0), "why": why if n <= 0 else ""}
+
+
+## Server: a short line on the screen of the player: why it did not take something.
+func tell(p: Player, key: String) -> void:
+	if key != "":
+		world.push_event(["msg", p.peer_id, key])
+
+
+## Server: copies of an item become a player's, without asking `terms` again.
+func add(p: Player, item_id: String, count: int) -> void:
+	var before := p.items.duplicate()
+	p.items[item_id] = int(p.items.get(item_id, 0)) + count
+	p.recompute_stats()
+	Hooks.emit("item.picked", {"world": world, "player": {"kind": "player", "id": p.peer_id}, "item": item_id,
+		"count": count})
+	changed(p, before)
+	world.pickups._send_items(p)
+	world.push_event(["pickup", p.peer_id, item_id])
+
+
+## Server: emits "items.changed" for every item whose count is not what it was in `before`.
+func changed(p: Player, before: Dictionary) -> void:
+	if not Hooks.has_handlers("items.changed"):
+		return
+	var found: Array = []
+	for id: String in before:
+		if int(before[id]) != int(p.items.get(id, 0)):
+			found.append([id, int(before[id]), int(p.items.get(id, 0))])
+	for id: String in p.items:
+		if not before.has(id):
+			found.append([id, 0, int(p.items[id])])
+	for f: Array in found:
+		Hooks.emit("items.changed", {"world": world, "player": {"kind": "player", "id": p.peer_id}, "item": f[0],
+			"before": f[1], "after": f[2]})
 
 
 ## Server: see World.set_modifier.

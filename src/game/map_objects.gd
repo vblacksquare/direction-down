@@ -467,7 +467,7 @@ func _reward_item(def: MapObjectDef, rarities: Dictionary, object: Dictionary, p
 		takers = world.players.values().filter(func(q: Player) -> bool: return q.alive)
 	var item_id := ""
 	for taker: Player in takers:
-		item_id = roll_item(def.roll_tier, rarities)
+		item_id = roll_item(def.roll_tier, rarities, [], taker)
 		if item_id == "":
 			break
 		var item: ItemDef = Content.items.get(item_id)
@@ -482,15 +482,18 @@ func _reward_item(def: MapObjectDef, rarities: Dictionary, object: Dictionary, p
 ## First the pack, by the chance of each (PackDef.weight), then an item inside it: its rarity by the weights of the
 ## object, then any item of that rarity. Packs and rarities that have nothing to give are left out of the draw;
 ## items in no pack never come out.
-func roll_item(tier: String, weights: Dictionary, without: Array = []) -> String:
-	var ctx := {"world": world, "tier": tier, "packs": Content.pack_weights(), "rarities": weights.duplicate(), "item": ""}
+## player: whom it is for, where there is one; "chest.roll" is told. An item nobody here may take any more of is not drawn.
+func roll_item(tier: String, weights: Dictionary, without: Array = [], player: Player = null) -> String:
+	var whom := {"kind": "player", "id": player.peer_id} if player else {"kind": "none", "id": 0}
+	var ctx := {"world": world, "tier": tier, "packs": Content.pack_weights(), "rarities": weights.duplicate(), "item": "",
+		"player": whom}
 	Hooks.emit("chest.roll", ctx)
 	if ctx.item != "" and ctx.item not in without:
 		return ctx.item
 	var cards := {}  # pack -> rarity -> [ItemDef]
 	for def: ItemDef in Content.items.values():
 		if def.chest_allowed and def.id not in without and float(ctx.packs.get(def.pack, 0.0)) > 0.0 \
-				and float(ctx.rarities.get(def.rarity, 0.0)) > 0.0 and world.unlocks.allows_item(def.id):
+				and float(ctx.rarities.get(def.rarity, 0.0)) > 0.0 and world.unlocks.allows_item(def.id) and _wanted(def):
 			var of_pack: Dictionary = cards.get_or_add(def.pack, {})
 			(of_pack.get_or_add(def.rarity, []) as Array).append(def)
 	if cards.is_empty():
@@ -498,6 +501,13 @@ func roll_item(tier: String, weights: Dictionary, without: Array = []) -> String
 	var inside: Dictionary = cards[_draw(cards.keys(), ctx.packs)]
 	var pool: Array = inside[_draw(inside.keys(), ctx.rarities)]
 	return (pool[world.rng.randi() % pool.size()] as ItemDef).id
+
+
+## Whether anyone in the run may still take a copy (ItemDef.max_copies, characters).
+func _wanted(def: ItemDef) -> bool:
+	if def.max_copies == 0 and def.characters.is_empty() or world.players.is_empty():
+		return true
+	return world.players.values().any(func(p: Player) -> bool: return def.room(p.character, int(p.items.get(def.id, 0))) > 0)
 
 
 ## One of `ids`, by its weight in `weights`.

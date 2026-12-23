@@ -66,7 +66,8 @@ another enemy after the first one's death: compare `gen` before using one you ke
 | `var currencies: Currencies` | Currencies |
 | `var objectives: Objectives` | Objectives |
 | `func pass_item(from: Player, to: Player, item_id: String, count: int = 1) -> bool` | Server: hands items from one player to another; not a find |
-| `func give_item(p: Player, item_id: String, count: int = 1) -> void` | Server: gives a player an item |
+| `func give_item(p: Player, item_id: String, count: int = 1) -> int` | Server: gives a player an item; since API 1.18 returns how many it took |
+| `func take_refusal(p: Player, item_id: String, count: int = 1) -> String` | Server, since API 1.18: why a player could not be given an item now (translation key), or "" |
 | `func take_item(p: Player, item_id: String, count: int = 1) -> bool` | Server: takes copies of an item away from a player; false if they do not have so many |
 | `func set_character(p: Player, character_id: String, keep_items := false) -> void` | Server: makes a player another character and tells every client; `keep_items` (since API 1.18): what it collected stays |
 | `func set_modifier(ref: Dictionary, source: String, stats: Dictionary) -> bool` | Server, since API 1.18: stats a source adds to a player or enemy on top of its items |
@@ -306,7 +307,7 @@ Client: visual effects by id, see `api.vfx`.
 | `func tell(peer: int, object: Dictionary, key: String, values: Array = []) -> void` | Server: a short line on one player's screen, or everyone's |
 | `func remove(id: int) -> void` | Server: takes one off the map |
 | `func price_of(p: Player, object: Dictionary) -> Dictionary` | `{currency, price}` for a player ("object.price") |
-| `func roll_item(tier: String, weights: Dictionary, without: Array = []) -> String` | Server: draws an item as a chest would |
+| `func roll_item(tier: String, weights: Dictionary, without: Array = [], player: Player = null) -> String` | Server: draws an item as a chest would |
 
 ### Pings
 
