@@ -115,7 +115,9 @@ func add_telegraph(data: Dictionary) -> void:
 	var origin: Vector3 = data.points[0]
 	if data.sound != "":
 		Sfx.play_at(data.sound, origin)
-	_warn_hands(data)
+	var friendly: bool = data.get("friendly", false)
+	if not friendly:
+		_warn_hands(data)
 	var node := Node3D.new()
 	var fill := Node3D.new()
 	add_child(node)
@@ -171,7 +173,23 @@ func add_telegraph(data: Dictionary) -> void:
 	entry.fill = fill
 	if not (data.get("safe", []) as Array).is_empty():
 		_cut_safe(data.safe, node)
+	if friendly:
+		# An ally's attack: the players' neon and no filling in, so that nobody runs from it.
+		fill.visible = false
+		_tint(node, Palette.PLAYER_NEON)
 	_animate_attack(data)
+
+
+static func _tint(node: Node, color: Color) -> void:
+	var mi := node as MeshInstance3D
+	if mi:
+		var material := mi.material_override as StandardMaterial3D
+		if material == null and mi.mesh and mi.mesh.get_surface_count() > 0:
+			material = mi.mesh.surface_get_material(0) as StandardMaterial3D
+		if material:
+			material.albedo_color = Color(color, material.albedo_color.a * 0.6)
+	for child in node.get_children():
+		_tint(child, color)
 
 
 ## Under a tide a telegraph is drawn on the sea, which would hide it on the bed. Looks only: the server hits by the

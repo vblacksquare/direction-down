@@ -130,11 +130,12 @@ class Trigger:
 	## The bodies the owner fights within `radius` of a point, nearest or not, at most `most`.
 	func foes(at: Vector3, radius: float, most: int = 12, skip: Array = []) -> Array[Dictionary]:
 		var out: Array[Dictionary] = []
-		if is_player():
+		# An ally's items reach what a player's do.
+		if is_player() or world.enemies.sides.fights_for_players(owner):
 			var e := world.enemies
 			var r2 := radius * radius
 			for i in e.size:
-				if e.alive[i] == 1 and e.hp[i] > 0.0 and e.pos[i].distance_squared_to(at) <= r2:
+				if e.alive[i] == 1 and e.hp[i] > 0.0 and not e.spared(i) and e.pos[i].distance_squared_to(at) <= r2:
 					var body := {"kind": "enemy", "id": i}
 					if body not in skip:
 						out.append(body)
@@ -145,6 +146,11 @@ class Trigger:
 				var body := {"kind": "player", "id": p.peer_id}
 				if p.alive and p.position.distance_to(at) <= radius and body not in skip and out.size() < most:
 					out.append(body)
+			var sides := world.enemies.sides
+			if sides.sided > 0:
+				for body in sides.around(sides.team_of(owner), at, radius):
+					if body not in skip and out.size() < most:
+						out.append(body)
 		return out
 
 	## Damages everybody round a point; returns them.

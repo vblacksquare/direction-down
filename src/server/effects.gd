@@ -43,6 +43,9 @@ static func apply(world: World, source: Dictionary, target: Dictionary, id: Stri
 	if e < 0 or not world.ref_alive(target) or world.ref_invulnerable(target):
 		return false
 	var def := _defs[e]
+	# Harmful ones are kept from allies as damage is (EnemySides.blocks).
+	if not def.buff and world.enemies.sides.allies > 0 and world.enemies.sides.blocks(source, target):
+		return false
 	var ctx := {
 		"world": world, "source": source, "target": target, "effect": id,
 		"duration": def.duration if duration < 0.0 else duration,

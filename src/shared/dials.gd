@@ -69,6 +69,8 @@ const RULES := {
 	"chests_on_heights": [1.0, 0.0, 1.0], "revival_allowed": [1.0, 0.0, 1.0],
 	# The boss point: metres from which a player activates it.
 	"boss_activate_range": [4.0, 1.0, 50.0],
+	# The most allies of the players alive at once (EnemyWorld.set_side), apart from the director's limit.
+	"ally_max": [40.0, 0.0, 500.0],
 	# Evacuation (see Evacuation.defaults), read when the boss dies; evacuation_height is read as it goes.
 	"evacuation_charge": [3.0, 0.0, 60.0], "evacuation_radius": [9.0, 1.0, 100.0],
 	"evacuation_height": [12.0, 1.0, 200.0], "evacuation_time": [180.0, 1.0, 3600.0],

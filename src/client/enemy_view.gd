@@ -88,6 +88,9 @@ var _poses: Dictionary = {}  # slot -> Pose
 var casts := EnemyCasts.new()
 ## slot -> the last entry of cur the server dropped from it.
 var _gone: Dictionary = {}
+## slot -> [generation, 1 with the players or 2 a faction, owner's peer id, players' attacks pass over it], of the
+## enemies that took a side (World._s_sides).
+var sides: Dictionary = {}
 ## slot -> generation of an enemy known to be dead that the snapshots still carry: not drawn any more.
 var _dead: Dictionary = {}
 ## Per type: the baked animation, null for a static model.
@@ -143,6 +146,8 @@ var _no_frames: ImageTexture
 var _holds: Dictionary = {}  # slot -> seconds its animation still stands (hit stop)
 
 static var _shader: Shader
+## How far an ally's colour goes towards the players' neon.
+const ALLY_TINT := 0.45
 
 
 ## Settings.graphics_revision the layers were last dressed for.
@@ -152,7 +157,7 @@ var _graphics_revision := -1
 ## Not one enemy of the last level is left: the packets to come tell of those of the new one.
 func level_changed(level: Level) -> void:
 	_level = level
-	for of_slot: Dictionary in [cur, _gone, _dead, _poses, _effects, _full_health, _flash, _tilts, _jolts]:
+	for of_slot: Dictionary in [cur, _gone, _dead, _poses, _effects, _full_health, _flash, _tilts, _jolts, sides]:
 		of_slot.clear()
 	# Behind the loading screen.
 	for type: int in _unloaded.keys():
@@ -379,7 +384,7 @@ func elite_at(from: Vector3, to: Vector3) -> Dictionary:
 	var out := {}
 	for slot: int in cur:
 		var c: Array = cur[slot]
-		if c[1] >= _defs.size():
+		if c[1] >= _defs.size() or (not sides.is_empty() and spared(slot)):
 			continue
 		var def := _defs[c[1]]
 		var size := _drawn_scale(c)
@@ -390,6 +395,44 @@ func elite_at(from: Vector3, to: Vector3) -> Dictionary:
 			best = t
 			out = {"type": c[1], "elite": c[12], "slot": slot} if c[12] > 0 else {}
 	return out
+
+
+## [slot, generation, side, owner, spared] of enemies that took a side, or gave it up (side 0).
+func set_sides(records: Array) -> void:
+	for r: Array in records:
+		if int(r[2]) == 0:
+			sides.erase(int(r[0]))
+		else:
+			sides[int(r[0])] = [int(r[1]), int(r[2]), int(r[3]), bool(r[4])]
+
+
+func _side_record(slot: int) -> Variant:
+	var s: Variant = sides.get(slot)
+	var c: Variant = cur.get(slot)
+	return s if s != null and c != null and s[0] == c[0] else null
+
+
+## Whether the enemy in `slot` fights for the players.
+func is_ally(slot: int) -> bool:
+	var s: Variant = _side_record(slot) if not sides.is_empty() else null
+	return s != null and s[1] == EnemySides.PLAYERS
+
+
+## Whether the players' attacks, aim and marks pass over it: an ally, with friendly fire off.
+func spared(slot: int) -> bool:
+	return is_ally(slot) and sides[slot][3]
+
+
+## The peer id of the player an ally belongs to, 0 for none.
+func owner_peer(slot: int) -> int:
+	var s: Variant = _side_record(slot) if not sides.is_empty() else null
+	return 0 if s == null else int(s[2])
+
+
+## The enemy of this generation left its slot: so does its side.
+func _forget_side(slot: int, gen: int) -> void:
+	if sides.has(slot) and sides[slot][0] == gen:
+		sides.erase(slot)
 
 
 ## One enemy packet (see EnemyCodec). Packets may arrive late, out of order or not at all.
@@ -405,6 +448,7 @@ func push(b: PackedByteArray, tick: int, now: float) -> void:
 		for slot: int in cur.keys():
 			if cur[slot][9] < tick and ((slot >> 3) >= mask.size() or not mask[slot >> 3] & (1 << (slot & 7))):
 				_gone[slot] = cur[slot]
+				_forget_side(slot, cur[slot][0])
 				cur.erase(slot)
 				_dead.erase(slot)
 	for r: Array in packet.records:
@@ -417,6 +461,7 @@ func push(b: PackedByteArray, tick: int, now: float) -> void:
 		elif tick > old[9]:
 			if old[0] != r[1]:
 				_gone[slot] = old
+				_forget_side(slot, old[0])
 				_dead.erase(slot)
 				cur[slot] = [r[1], r[2], r[3], r[4], r[5], r[3], r[4], now, 1.0 / 30.0, tick, r[6], 0.0, r[7], r[8], r[9]]
 				continue
@@ -610,7 +655,7 @@ func in_cone(origin: Vector3, forward: Vector3, reach: float, cos_half_angle: fl
 	var now := Time.get_ticks_msec() / 1000.0
 	for slot: int in cur:
 		var c: Array = cur[slot]
-		if c[1] >= _defs.size():
+		if c[1] >= _defs.size() or (not sides.is_empty() and spared(slot)):
 			continue
 		var def := _defs[c[1]]
 		var size := _size(c)
@@ -663,7 +708,7 @@ func _ray_hit(from: Vector3, to: Vector3, wide: float) -> Array:
 	var now := Time.get_ticks_msec() / 1000.0
 	for slot: int in cur:
 		var c: Array = cur[slot]
-		if c[1] >= _defs.size():
+		if c[1] >= _defs.size() or (not sides.is_empty() and spared(slot)):
 			continue
 		var def := _defs[c[1]]
 		var size := _size(c)
@@ -688,6 +733,8 @@ func aim_targets(from: Vector3, reach: float, boss_view: BossView = null) -> Arr
 	var out: Array = []
 	var alive := living(from, reach)
 	for slot: int in alive:
+		if not sides.is_empty() and spared(slot):
+			continue
 		var entry: Array = alive[slot]
 		var def := _defs[entry[1]]
 		var middle: Vector3 = entry[2] + Vector3(0.0, def.height * 0.55 * float(entry[6]), 0.0)
@@ -769,6 +816,9 @@ func _process(delta: float) -> void:
 		basis = basis.scaled(Vector3.ONE * _scales[t] * size)
 		mm.set_instance_transform(n, Transform3D(basis, p + Vector3(0.0, _lifts[t] * size, 0.0)))
 		var color := _base_colors[t]
+		# An ally wears some of the players' neon (its bar says so in words and with a sign).
+		if not sides.is_empty() and is_ally(slot):
+			color = color.lerp(Palette.PLAYER_NEON, ALLY_TINT)
 		var fx: Variant = _effects.get(slot)
 		if fx != null and fx[0] == c[0]:
 			# Brighter than the body so the tint reads through the glow, with a slow pulse.

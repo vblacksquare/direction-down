@@ -85,6 +85,8 @@ static func declare_all() -> void:
 	Hooks.declare("enemy.push", "`world, enemy (slot), attacker, dir, push, lift` (m/s, before the body's mass), `force` (0-2), `interrupt, tags, cancel`: a direct hit is about to push and interrupt an enemy; change or cancel it")
 	Hooks.declare("enemy.spawned", "`world, enemy (slot), def_id, items, elite` (id, empty for an ordinary one)")
 	Hooks.declare("enemy.killed", "`world, attacker, enemy, def_id, tags, position, elite` (id or empty)")
+	Hooks.declare("enemy.target", "`world, enemy (slot)` and mutable `target` (body reference, kind \"none\" for nobody): an enemy picks whom to go for, about five times a second, only while somebody listens")
+	Hooks.declare("ally.died", "`world, attacker, enemy (slot), def_id, position, owner` (body reference): an ally of the players fell; no gold, no kill, no `enemy.killed`")
 	Hooks.declare("player.joined", "`world, player, name, returning` (true: gets back what they left with): a player entered the match, its client is ready for `api.send_to_client(ctx.player.id, ...)`")
 	Hooks.declare("player.left", "`world, player, name, on_purpose` (false: the connection was lost): a player is about to go, its body is still there")
 	Hooks.declare("player.dying", "`world, player, attacker, hp, cancel`: a player has run out of health; cancel and he lives on with `hp` (1)")

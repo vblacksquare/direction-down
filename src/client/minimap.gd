@@ -25,6 +25,8 @@ var world: World
 var _field := EnemyField.new()
 ## Enemies in reach, (x, z), as of the last rebuild.
 var _points := PackedVector2Array()
+## Where the allies are on the map, drawn apart from the enemies' dots.
+var _allies := PackedVector2Array()
 var _zones: ImageTexture
 var _enemy_wait := 0.0
 var _center := Vector2.ZERO
@@ -173,12 +175,18 @@ static func at_edge(offset: Vector2, margin: float) -> Vector2:
 
 func _update_enemies() -> void:
 	var points := PackedVector2Array()
+	_allies.clear()
 	if world.enemy_view:
 		var reach := RANGE * sqrt(2.0) + EnemyField.CELL * 2.0
-		for e: Array in world.enemy_view.cur.values():
+		for slot: int in world.enemy_view.cur:
+			var e: Array = world.enemy_view.cur[slot]
 			var at := Vector2(e[2].x, e[2].z)
 			if at.distance_squared_to(_center) < reach * reach:
-				points.append(at)
+				# Allies are not part of the crowd: they have marks of their own.
+				if not world.enemy_view.sides.is_empty() and world.enemy_view.is_ally(slot):
+					_allies.append(at)
+				else:
+					points.append(at)
 	_field.build(points, _center)
 	var img := _field.image()
 	if _zones == null:
@@ -227,6 +235,10 @@ func _draw_dots() -> void:
 		var alpha := EnemyField.dot_alpha(_field.crowding(at))
 		if alpha > 0.02:
 			_dots.draw_texture_rect(tex, Rect2(at - s * 0.5, s), false, Color(UiStyle.blood, alpha))
+	# A hollow square each: not only the colour tells them from the enemies' dots.
+	for at in _allies:
+		if at.distance_squared_to(_center) <= reach * reach:
+			_dots.draw_rect(Rect2(at - s * 0.4, s * 0.8), Color(Palette.PLAYER_NEON, 0.9), false, s.x * 0.18)
 
 
 func _draw_icons() -> void:
