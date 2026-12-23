@@ -24,6 +24,8 @@ const FIGHT_COUNT := 3
 const FIGHT_REACH := 18.0
 ## Plants make way for bodies this far from the player.
 const BEND_REACH := 24.0
+## ... and in a horde, only those this near: there are bodies enough for every place a plant can take.
+const BEND_NEAR := 6.0
 const PLAYER_BODY := 0.9
 const MOTES_PER_HOME := 6
 const HOME_REACH := 24.0
@@ -172,14 +174,31 @@ func _look_around(player: Node3D) -> void:
 	var near: Array = []
 	if world.enemy_view:
 		var cur: Dictionary = world.enemy_view.cur
-		for slot: int in cur:
+		var slots: Variant = cur
+		var crowded: bool = world.enemy_view.crowded()
+		if crowded:
+			# A horde: a frightener to each square of it, not thousands for every creature to look through; only those
+			# right about the player are asked about one by one, for the plants.
+			slots = world.enemy_view.around(at, BEND_NEAR)
+			var squares: Dictionary = world.enemy_view.squares()
+			for key: Vector2i in squares:
+				var middle := (Vector2(key) + Vector2(0.5, 0.5)) * EnemyCells.CELL
+				if middle.distance_squared_to(Vector2(at.x, at.z)) > THREAT_REACH * THREAT_REACH:
+					continue
+				for slot: int in squares[key]:
+					_threats.append(cur[slot][2])
+					break
+				if middle.distance_squared_to(Vector2(at.x, at.z)) <= FIGHT_REACH * FIGHT_REACH:
+					close += (squares[key] as Dictionary).size()
+		for slot: int in slots:
 			var feet: Vector3 = cur[slot][2]
 			var far := at.distance_squared_to(feet)
 			if far > THREAT_REACH * THREAT_REACH:
 				continue
-			_threats.append(feet)
-			if far <= FIGHT_REACH * FIGHT_REACH:
-				close += 1
+			if not crowded:
+				_threats.append(feet)
+				if far <= FIGHT_REACH * FIGHT_REACH:
+					close += 1
 			if far <= BEND_REACH * BEND_REACH:
 				near.append([far, slot])
 	fighting = close >= FIGHT_COUNT

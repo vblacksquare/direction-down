@@ -199,7 +199,7 @@ func _near_enemies() -> int:
 		return 0
 	var at := player.global_position
 	var near := 0
-	for slot: int in _world.enemy_view.cur:
+	for slot: int in _world.enemy_view.around(at, NEAR_RADIUS):
 		var record: Array = _world.enemy_view.cur[slot]
 		if at.distance_squared_to(record[2]) <= NEAR_RADIUS * NEAR_RADIUS and not _world.enemy_view.is_ally(slot):
 			near += 1

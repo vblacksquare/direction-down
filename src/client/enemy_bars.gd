@@ -2,6 +2,8 @@ class_name EnemyBars
 extends Control
 ## HUD: a bar over every enemy in sight with its name, health and the harmful effects on it. Three or more
 ## of one type standing together (EnemyCrowds) share one, which says how many they are and their health in all.
+## In a horde (EnemyView.crowded) only the nearest HORDE_BARS have one, with elites, allies, the one aimed at and those
+## struck lately; who they are is looked at every LOOK_TIME.
 ## Hook "enemy.bars": mods may change the bars before they are drawn.
 
 ## Metres: no bars further than this; they fade from FADE_FROM on.
@@ -9,6 +11,8 @@ const REACH := 50.0
 const FADE_FROM := 40.0
 ## Seconds between two looks at who stands with whom and what is behind a wall.
 const LOOK_TIME := 0.25
+## In a horde, how many of the nearest have a bar.
+const HORDE_BARS := 60
 ## How far round its enemy's feet a bar may still be in the picture, metres.
 const BAR_REACH := 6.0
 ## Metres between a head and its bar.
@@ -34,6 +38,8 @@ var crowds := EnemyCrowds.new()
 ## What was drawn last, see the hook.
 var bars: Array = []
 var _look_in := 0.0
+## In a horde, the slots the bars are of, as of the last look.
+var _picked: Array = []
 ## Bar key -> {"alpha", "seen" (not behind a wall), "lift" (pixels), "at" (metres)}
 var _state: Dictionary = {}
 ## Bars ready to draw: [bar, screen position, scale, alpha].
@@ -91,7 +97,15 @@ func build(from: Vector3, regroup: bool, sides: Array[Plane] = []) -> Array:
 	if locale != _titles_locale:
 		_titles_locale = locale
 		_titles.clear()
-	var bodies := view.living(from, REACH)
+	var picked: Variant = null
+	if view.crowded():
+		if regroup or _picked.is_empty():
+			_picked = view.notable(from, REACH, HORDE_BARS)
+			var aimed := _aimed()
+			if aimed >= 0 and aimed not in _picked:
+				_picked.append(aimed)
+		picked = _picked
+	var bodies := view.living(from, REACH, picked)
 	if not Settings.values.enemy_bars:
 		for slot: int in bodies.keys():
 			if not view.is_ally(slot):
@@ -116,6 +130,15 @@ func build(from: Vector3, regroup: bool, sides: Array[Plane] = []) -> Array:
 		if not crowds.of_slot.has(slot) and EnemyView.in_sight(sides, at, from.distance_squared_to(at), BAR_REACH):
 			out.append(_single_bar(slot, bodies[slot]))
 	return out
+
+
+## The slot of the enemy in the middle of the picture, -1 for none.
+func _aimed() -> int:
+	var camera := get_viewport().get_camera_3d() if is_inside_tree() else null
+	if camera == null:
+		return -1
+	var from := camera.global_position
+	return world.enemy_view.ray_hit(from, from - camera.global_basis.z * REACH)[1]
 
 
 ## A bar over every entity that can be hurt, as an ally has one; {"entity": id} instead of enemy slots. With enemy

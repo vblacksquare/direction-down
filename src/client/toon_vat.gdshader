@@ -8,7 +8,16 @@ void vertex() {
 	vec3 position;
 	vec3 normal;
 	vec3 outline_normal;
-	vat_sample(UV.x, INSTANCE_CUSTOM, position, normal, outline_normal);
+	vec4 frames = INSTANCE_CUSTOM;
+	vec4 back = vec4(0.0);
+	if (horde) {
+		horde_sample(INSTANCE_CUSTOM, frames, back);
+	}
+	vat_sample(UV.x, frames, position, normal, outline_normal);
+	if (horde) {
+		position = horde_place(position, back, MODEL_MATRIX);
+		normal = horde_turn(normal, back, MODEL_MATRIX);
+	}
 	VERTEX = position;
 	NORMAL = normal;
 }

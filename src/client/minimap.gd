@@ -13,6 +13,8 @@ const RANGE := 70.0
 const SCALE := SIDE * 0.5 / RANGE
 ## The enemy layer is rebuilt this often; it still moves and turns with the player every frame.
 const ENEMY_INTERVAL := 1.0 / 15.0
+## In a horde, enemies to a square of EnemyCells from which it is counted as one point: too crowded for dots.
+const DENSE := 12
 const DOT_SIZE := 5.0
 
 const MARK_EDGE := Color(0, 0, 0, 0.75)
@@ -65,11 +67,15 @@ class EnemyField:
 	var cells := PackedFloat32Array()
 	var _blank: Image
 
-	func build(points: PackedVector2Array, center: Vector2) -> void:
+	## weights: how many enemies each point stands for, one each without it.
+	func build(points: PackedVector2Array, center: Vector2, weights := PackedFloat32Array()) -> void:
 		origin = ((center / CELL).round() - Vector2.ONE * (SIDE / 2)) * CELL
 		var raw := PackedFloat32Array()
 		raw.resize(SIDE * SIDE)
-		for p in points:
+		var weighted := not weights.is_empty()
+		for n in points.size():
+			var p := points[n]
+			var w := weights[n] if weighted else 1.0
 			var g := (p - origin) / CELL
 			var i := floori(g.x)
 			var j := floori(g.y)
@@ -78,10 +84,10 @@ class EnemyField:
 			var fx := g.x - i
 			var fy := g.y - j
 			var k := j * SIDE + i
-			raw[k] += (1.0 - fx) * (1.0 - fy)
-			raw[k + 1] += fx * (1.0 - fy)
-			raw[k + SIDE] += (1.0 - fx) * fy
-			raw[k + SIDE + 1] += fx * fy
+			raw[k] += (1.0 - fx) * (1.0 - fy) * w
+			raw[k + 1] += fx * (1.0 - fy) * w
+			raw[k + SIDE] += (1.0 - fx) * fy * w
+			raw[k + SIDE + 1] += fx * fy * w
 		# Twice along each axis: close to a round, bell-shaped spread.
 		cells = _blur(_blur(_blur(_blur(raw, 1), 1), SIDE), SIDE)
 
@@ -177,19 +183,41 @@ static func at_edge(offset: Vector2, margin: float) -> Vector2:
 
 func _update_enemies() -> void:
 	var points := PackedVector2Array()
+	var weights := PackedFloat32Array()
 	_allies.clear()
-	if world.enemy_view:
+	var view := world.enemy_view
+	if view:
 		var reach := RANGE * sqrt(2.0) + EnemyField.CELL * 2.0
-		for slot: int in world.enemy_view.cur:
-			var e: Array = world.enemy_view.cur[slot]
+		var slots: Variant = view.cur
+		if view.crowded():
+			# A horde: a square packed beyond where dots are drawn counts as one point with its number.
+			slots = []
+			var squares: Dictionary = view.squares()
+			for key: Vector2i in squares:
+				var at := (Vector2(key) + Vector2(0.5, 0.5)) * EnemyCells.CELL
+				if at.distance_squared_to(_center) >= reach * reach:
+					continue
+				var in_it: Dictionary = squares[key]
+				if in_it.size() >= DENSE:
+					points.append(at)
+					weights.append(in_it.size())
+				else:
+					slots.append_array(in_it.keys())
+		for slot: int in slots:
+			var e: Array = view.cur[slot]
 			var at := Vector2(e[2].x, e[2].z)
 			if at.distance_squared_to(_center) < reach * reach:
 				# Allies are not part of the crowd: they have marks of their own.
-				if not world.enemy_view.sides.is_empty() and world.enemy_view.is_ally(slot):
+				if not view.sides.is_empty() and view.is_ally(slot):
 					_allies.append(at)
 				else:
 					points.append(at)
-	_field.build(points, _center)
+					if not weights.is_empty():
+						weights.append(1.0)
+	# Once a square is counted as one, each point needs its number.
+	if not weights.is_empty() and weights.size() < points.size():
+		weights.resize(points.size())
+	_field.build(points, _center, weights)
 	var img := _field.image()
 	if _zones == null:
 		_zones = ImageTexture.create_from_image(img)

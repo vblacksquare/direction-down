@@ -25,7 +25,8 @@ static func for_player(player: Player, moving: bool, delta: float) -> Dictionary
 		return out
 	var from := player.eye()
 	var space := player.get_world_3d().direct_space_state if player.is_inside_tree() else null
-	var targets: Array = world.enemy_view.aim_targets(from, RANGE, world.boss_view)
+	var targets: Array = world.enemy_view.aim_targets(from, RANGE, world.boss_view,
+		Basis.from_euler(Vector3(player.pitch, player.yaw, 0.0)) * Vector3.FORWARD)
 	# Players of other teams are aimed at like enemies.
 	if world.teams.active:
 		var mine := world.teams.team_of(player.peer_id)

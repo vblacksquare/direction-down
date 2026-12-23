@@ -28,7 +28,16 @@ void vertex() {
 	vec3 n = use_custom_normals ? CUSTOM0.xyz : NORMAL;
 	if (use_vat) {
 		vec3 surface_normal;
-		vat_sample(UV.x, INSTANCE_CUSTOM, position, surface_normal, n);
+		vec4 frames = INSTANCE_CUSTOM;
+		vec4 back = vec4(0.0);
+		if (horde) {
+			horde_sample(INSTANCE_CUSTOM, frames, back);
+		}
+		vat_sample(UV.x, frames, position, surface_normal, n);
+		if (horde) {
+			position = horde_place(position, back, MODEL_MATRIX);
+			n = horde_turn(n, back, MODEL_MATRIX);
+		}
 	}
 	vec4 clip = PROJECTION_MATRIX * (MODELVIEW_MATRIX * vec4(position, 1.0));
 	vec3 view_normal = normalize(mat3(MODELVIEW_MATRIX) * n);

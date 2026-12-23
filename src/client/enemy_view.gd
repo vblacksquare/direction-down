@@ -63,6 +63,21 @@ const SIDE_PLANES: Array[int] = [2, 3, 4, 5]
 ## EnemyDef.charge: how long the light takes to sink after a blow, and to go out in one that has died, seconds.
 const CHARGE_FADE := 0.7
 const CHARGE_DIES := 4.0
+## More enemies than this (and until there are fewer than HORDE_LEAVE) are a horde: those with nothing going on are drawn
+## by EnemyHordeView, whose movement costs no script time, and what asks for the few near a point goes by EnemyCells.
+## Up to here every enemy is animated and placed here every frame.
+const HORDE_FROM := 600
+const HORDE_LEAVE := 450
+## Within this of the camera (metres) an enemy of a horde under an effect is drawn here, pulsing and with its flames.
+const HORDE_EFFECTS := 25.0
+## In a horde, an enemy further than this from the camera and heard of seldom (this long between two words of it,
+## seconds) is carried on along its way till the next word of it, at most this long.
+const CARRY_FROM := 25.0
+const CARRY_AFTER := 0.3
+const CARRY_MOST := 3.0
+## In a horde, how long (seconds) a struck enemy stays among those worth a bar (notable()), and at most how many do.
+const STRUCK_TIME := 3.0
+const STRUCK_MOST := 24
 
 
 ## Playback state of one animated enemy.
@@ -153,6 +168,24 @@ var _jolts: Dictionary = {}  # slot -> [gen, seconds since the blow, direction, 
 var _unloaded: Dictionary = {}
 var _no_frames: ImageTexture
 var _holds: Dictionary = {}  # slot -> seconds its animation still stands (hit stop)
+## A horde (HORDE_FROM): who draws those with nothing going on (null without visuals), whether there is one, the slots
+## drawn here all the same, where everyone is, and a bit per slot with an entry in cur.
+var _horde: EnemyHordeView
+var _crowded := false
+var _busy: Dictionary = {}  # slot -> true
+var _cells := EnemyCells.new()
+var _present := PackedByteArray()
+## slot -> the newest position heard of, of one carried on (cur[slot][2] is ahead of it).
+var _told: Dictionary = {}
+## In a horde: the slots of its elites, and slot -> when it was last struck.
+var _elite_slots: Dictionary = {}
+var _struck: Dictionary = {}
+## Per type: may be drawn by EnemyHordeView; and its run clip, null for none.
+var _steadies: Array[bool] = []
+var _run_clips: Array = []
+## The size and time dials the horde was last drawn with.
+var _dials := Vector2.ZERO
+var _eye := Vector3.ZERO  # the camera's place last frame
 ## The enemies coming into the world now (EnemyAppear), and how their bodies are drawn meanwhile.
 var appearances := EnemyAppearView.new()
 ## What bodies wear (World.set_look), null outside a World.
@@ -174,6 +207,7 @@ var _graphics_revision := -1
 ## Not one enemy of the last level is left: the packets to come tell of those of the new one.
 func level_changed(level: Level) -> void:
 	_level = level
+	_set_crowded(false)
 	for of_slot: Dictionary in [cur, _gone, _dead, _poses, _effects, _full_health, _flash, _tilts, _jolts, sides]:
 		of_slot.clear()
 	appearances.reset()
@@ -261,7 +295,16 @@ void vertex() {
 		vec3 position;
 		vec3 normal;
 		vec3 outline_normal;
-		vat_sample(UV.x, INSTANCE_CUSTOM, position, normal, outline_normal);
+		vec4 frames = INSTANCE_CUSTOM;
+		vec4 back = vec4(0.0);
+		if (horde) {
+			horde_sample(INSTANCE_CUSTOM, frames, back);
+		}
+		vat_sample(UV.x, frames, position, normal, outline_normal);
+		if (horde) {
+			position = horde_place(position, back, MODEL_MATRIX);
+			normal = horde_turn(normal, back, MODEL_MATRIX);
+		}
 		VERTEX = position;
 		NORMAL = normal;
 	}
@@ -345,6 +388,11 @@ void fragment() {
 				_own = EnemyNodes.new()
 				add_child(_own)
 			_own.add_type(_layers.size() - 1, def)
+		_steadies.append(anim != null and def.fly_height <= 0.0 and def.bearings.is_empty() and def.charge.is_empty()
+			and not def.view.is_valid())
+		_run_clips.append(anim.clip("run") if anim and anim.has_own("run") else null)
+	_horde = EnemyHordeView.new()
+	add_child(_horde)
 
 
 ## The ink outline round every enemy, as the graphics settings have it; or, for who needs them told from the
@@ -362,6 +410,8 @@ func apply_graphics() -> void:
 			ink.set_shader_parameter("width", 5.0 if bright else 3.6)
 			ink.set_shader_parameter("far_width", 3.0 if bright else 1.4)
 		layer.material_overlay = ink if Settings.values.outlines or bright else null
+	if _horde:
+		_horde.apply_graphics(Settings.values.outlines or bright)
 
 
 ## What the outlines were last set up for.
@@ -423,7 +473,21 @@ func elite_at(from: Vector3, to: Vector3) -> Dictionary:
 	var dir := from.direction_to(to)
 	var now := Time.get_ticks_msec() / 1000.0
 	var out := {}
-	for slot: int in cur:
+	var slots: Variant = cur
+	if _crowded:
+		# Asked every frame: in a horde the bodies on the way are looked at only if an elite of it is there at all.
+		var there := false
+		for slot: int in _elite_slots:
+			var c: Array = cur[slot]
+			var size := _drawn_scale(c)
+			if c[1] < _defs.size() and EnemyBody.along(from, dir, best, (c[5] as Vector3).lerp(c[2], _progress(c, now)),
+					_defs[c[1]].height * size, _defs[c[1]].radius * size) >= 0.0:
+				there = true
+				break
+		if not there:
+			return out
+		slots = _cells.along(from, to)
+	for slot: int in slots:
 		var c: Array = cur[slot]
 		if c[1] >= _defs.size() or (not sides.is_empty() and spared(slot)):
 			continue
@@ -440,6 +504,7 @@ func elite_at(from: Vector3, to: Vector3) -> Dictionary:
 ## [slot, generation, side, owner, spared] of enemies that took a side, or gave it up (side 0).
 func set_sides(records: Array) -> void:
 	for r: Array in records:
+		wake(int(r[0]))
 		if int(r[2]) == 0:
 			sides.erase(int(r[0]))
 		else:
@@ -510,11 +575,13 @@ func push(b: PackedByteArray, tick: int, now: float) -> void:
 		# The slots this part speaks of; the last one also of every slot past the mask.
 		var first := part * 8
 		var past: int = (part + mask.size()) * 8 if part + mask.size() < packet.mask_size else 0x7FFFFFFF
-		for slot: int in cur.keys():
+		var slots: Array = _missing(part, mask, past == 0x7FFFFFFF) if _crowded else cur.keys()
+		for slot: int in slots:
 			if slot >= first and slot < past and cur[slot][9] < tick \
 					and ((slot >> 3) - part >= mask.size() or not mask[(slot >> 3) - part] & (1 << (slot & 7))):
 				_gone[slot] = cur[slot]
 				_forget_side(slot, cur[slot][0])
+				_left(slot)
 				cur.erase(slot)
 				_dead.erase(slot)
 	for r: Array in packet.records:
@@ -524,13 +591,16 @@ func push(b: PackedByteArray, tick: int, now: float) -> void:
 			if tick >= _mask_ticks.get((slot >> 3) / EnemyCodec.MASK_CHUNK * EnemyCodec.MASK_CHUNK, -1):
 				_tilts.erase(slot)
 				cur[slot] = [r[1], r[2], r[3], r[4], r[5], r[3], r[4], now, 1.0 / 30.0, tick, r[6], 0.0, r[7], r[8], r[9]]
+				_entered(slot)
 				_fresh(r, now)
 		elif tick > old[9]:
 			if old[0] != r[1]:
 				_gone[slot] = old
 				_forget_side(slot, old[0])
 				_dead.erase(slot)
+				_left(slot)
 				cur[slot] = [r[1], r[2], r[3], r[4], r[5], r[3], r[4], now, 1.0 / 30.0, tick, r[6], 0.0, r[7], r[8], r[9]]
+				_entered(slot)
 				_fresh(r, now)
 				continue
 			if r[6] != old[10] and _visuals:
@@ -554,13 +624,26 @@ func _go_on(slot: int, old: Array, head: Array, attacks: int, body: Array, tick:
 	var elapsed := (tick - int(old[9])) * NetConst.PHYS_DT
 	var duration := clampf(elapsed, 1.0 / 30.0, MAX_STEP_TIME)
 	var type: int = head[1]
-	var moved: Vector3 = (head[2] as Vector3) - (old[2] as Vector3)
+	var heard: Vector3 = head[2]
+	var last: Vector3 = old[2]
+	var goal := heard
+	if _crowded:
+		last = _told.get(slot, last)
+		_told.erase(slot)
+		# Heard of seldom and far off: on it goes, as far again by the next word of it as it came since the last.
+		if elapsed > CARRY_AFTER and _eye.distance_squared_to(heard) > CARRY_FROM * CARRY_FROM:
+			duration = minf(elapsed, CARRY_MOST)
+			goal = heard + Vector3(heard.x - last.x, 0.0, heard.z - last.z) * (duration / elapsed)
+			_told[slot] = heard
+	var moved := heard - last
 	# A climber on a wall walks up and down it.
 	var climbs: bool = type < _climbs.size() and _climbs[type]
 	var step := moved.length() if climbs else Vector2(moved.x, moved.z).length()
 	var speed := lerpf(old[11], step / elapsed, 1.0 - exp(-elapsed / SPEED_SMOOTHING))
-	cur[slot] = [head[0], type, head[2], head[3], head[4], from, from_yaw, now, duration, tick, attacks, speed, body[0],
+	cur[slot] = [head[0], type, goal, head[3], head[4], from, from_yaw, now, duration, tick, attacks, speed, body[0],
 		body[1], body[2]]
+	if _crowded:
+		_moved_in_horde(slot, old, cur[slot], now)
 
 
 ## A record heard of for the first time: if the server says it has only just spawned, it comes into the world here.
@@ -621,6 +704,8 @@ func set_effects(b: PackedByteArray, from: int, to: int) -> void:
 		var slot := b.decode_u16(o)
 		if _effects.has(slot):
 			before[slot] = _effects[slot][0]
+		if _crowded and before.get(slot, -1) != (b[o + 2] if b[o + 4] > 0 else -1):
+			wake(slot)
 		if b[o + 4] == 0:
 			_effects.erase(slot)
 		else:
@@ -629,6 +714,10 @@ func set_effects(b: PackedByteArray, from: int, to: int) -> void:
 			if _visuals and before.get(slot, -1) != b[o + 2]:
 				_effect_sound(slot, b[o + 2])
 		o = end
+	if _crowded:
+		for slot: int in before:
+			if not _effects.has(slot):
+				wake(slot)
 
 
 ## Records of EnemyWorld.health_events().
@@ -644,7 +733,7 @@ func lives(slot: int, gen: int) -> bool:
 
 ## The living enemies drawn within `reach` of a point, for EnemyBars: slot -> [generation, type, feet, share of
 ## health left, full health, elite, size next to its type (_size)].
-func living(from: Vector3, reach: float) -> Dictionary:
+func living(from: Vector3, reach: float, only: Variant = null) -> Dictionary:
 	var out := {}
 	var now := Time.get_ticks_msec() / 1000.0
 	# Once for all: a horde is thousands of these.
@@ -653,9 +742,10 @@ func living(from: Vector3, reach: float) -> Dictionary:
 	var sparse := 1.0 if _paused else SPARSE_OVERSHOOT
 	var within := reach * reach
 	var types := _defs.size()
-	for slot: int in cur:
-		var c: Array = cur[slot]
-		if c[1] >= types or _dead.get(slot, -1) == c[0]:
+	var slots: Variant = only if only != null else around(from, reach)
+	for slot: int in slots:
+		var c: Variant = cur.get(slot)
+		if c == null or c[1] >= types or _dead.get(slot, -1) == c[0]:
 			continue
 		var feet := (c[5] as Vector3).lerp(c[2], clampf((now - float(c[7])) / float(c[8]), 0.0,
 			sparse if float(c[8]) >= SPARSE_STEP else usual))  # _progress
@@ -663,6 +753,52 @@ func living(from: Vector3, reach: float) -> Dictionary:
 			out[slot] = [c[0], c[1], feet, c[4], _full_health_of(slot, c), c[12],
 				(float(c[13]) if c.size() > 13 else 1.0) * size_dial]  # _size
 	return out
+
+
+## Of a horde, the slots worth a bar over them as seen from `from`: the `count` nearest within `reach`, its elites,
+## those that took a side, and those struck lately.
+func notable(from: Vector3, reach: float, count: int) -> Array:
+	var near: Array = []
+	var radius := 8.0
+	while true:
+		near = _cells.near(from, radius, 0.0)
+		if near.size() >= count or radius >= reach:
+			break
+		radius = minf(radius * 2.0, reach)
+	var order := PackedInt64Array()
+	for slot: int in near:
+		order.append((int(from.distance_squared_to(cur[slot][2]) * 100.0) << 24) | slot)
+	order.sort()
+	var out := {}
+	for n in mini(count, order.size()):
+		out[order[n] & 0xFFFFFF] = true
+	for slot: int in _elite_slots:
+		out[slot] = true
+	for slot: int in sides:
+		out[slot] = true
+	var now := Time.get_ticks_msec() / 1000.0
+	var struck := _struck.keys()
+	for n in range(struck.size() - 1, maxi(struck.size() - 1 - STRUCK_MOST, -1), -1):
+		if now - float(_struck[struck[n]]) > STRUCK_TIME:
+			break
+		out[struck[n]] = true
+	return out.keys()
+
+
+## The slots of the enemies that may be within `radius` of a point, to be asked about one by one: all of cur, or in a
+## horde only those of the squares around.
+func around(point: Vector3, radius: float) -> Variant:
+	return _cells.near(point, radius) if _crowded else cur
+
+
+## Whether there are so many that the view draws and answers for them as a horde (HORDE_FROM).
+func crowded() -> bool:
+	return _crowded
+
+
+## The squares of a horde, Vector2i of EnemyCells.CELL metres -> {slot: true}; to be read only.
+func squares() -> Dictionary:
+	return _cells.squares()
 
 
 ## The full health the server told of; until it has, that of its type.
@@ -716,12 +852,17 @@ func _flame_color(e: int) -> Color:
 
 
 func flash(slot: int) -> void:
+	wake(slot)
 	_flash[slot] = FLASH_TIME
+	if _crowded:
+		_struck.erase(slot)  # to the end: the latest last
+		_struck[slot] = Time.get_ticks_msec() / 1000.0
 
 
 ## A heavy blow landed on an enemy, coming along `dir` (level, length 1): it shows on the whole body.
 func jolt(slot: int, dir: Vector3, power: float) -> void:
 	if cur.has(slot):
+		wake(slot)
 		_jolts[slot] = [cur[slot][0], 0.0, dir, power]
 		if power >= STAGGER_FROM:
 			stagger(slot)
@@ -745,16 +886,19 @@ func flinch(slot: int, dir: Vector3, power: float) -> void:
 	var last: Variant = _jolts.get(slot)
 	if last != null and last[0] == cur[slot][0] and last[1] < JOLT_HOLD + FLINCH_REST and last[3] >= power:
 		return
+	wake(slot)
 	_jolts[slot] = [cur[slot][0], JOLT_HOLD, dir, power]
 
 
 ## Hit stop: the animation of the enemy in `slot` stands still this long. It moves on as the snapshots have it.
 func hold(slot: int, seconds: float) -> void:
+	wake(slot)
 	_holds[slot] = maxf(float(_holds.get(slot, 0.0)), seconds)
 
 
 ## Its attack was broken off by a blow: the clip is let go of and the flinch of its model plays, if it has one.
 func interrupt(slot: int) -> void:
+	wake(slot)
 	var p: Pose = _poses.get(slot)
 	if p == null or not cur.has(slot):
 		return
@@ -769,7 +913,7 @@ func in_cone(origin: Vector3, forward: Vector3, reach: float, cos_half_angle: fl
 	var out := {}
 	var flat := Vector3(forward.x, 0.0, forward.z).normalized()
 	var now := Time.get_ticks_msec() / 1000.0
-	for slot: int in cur:
+	for slot: int in around(origin, reach):
 		var c: Array = cur[slot]
 		if c[1] >= _defs.size() or (not sides.is_empty() and spared(slot)):
 			continue
@@ -833,7 +977,7 @@ func _ray_hit(from: Vector3, to: Vector3, wide: float) -> Array:
 	var dir := from.direction_to(to)
 	var middle := Vector3.ZERO
 	var now := Time.get_ticks_msec() / 1000.0
-	for slot: int in cur:
+	for slot: int in (_cells.along(from, to) if _crowded else cur):
 		var c: Array = cur[slot]
 		if c[1] >= _defs.size() or (not sides.is_empty() and spared(slot)):
 			continue
@@ -854,10 +998,11 @@ func radius_of(slot: int) -> float:
 	return _defs[cur[slot][1]].radius * _size(cur[slot])
 
 
-## The enemies drawn within `reach` of a point, for AimAssist: [their middle, their radius] each.
-func aim_targets(from: Vector3, reach: float, boss_view: BossView = null) -> Array:
+## The enemies drawn within `reach` of a point, for AimAssist: [their middle, their radius] each. ahead: the way the
+## camera looks; in a horde only those about that line are given.
+func aim_targets(from: Vector3, reach: float, boss_view: BossView = null, ahead := Vector3.ZERO) -> Array:
 	var out: Array = []
-	var alive := living(from, reach)
+	var alive := living(from, reach, _cells.along(from, from + ahead * reach) if _crowded and ahead != Vector3.ZERO else null)
 	for slot: int in alive:
 		if not sides.is_empty() and spared(slot):
 			continue
@@ -874,6 +1019,7 @@ func aim_targets(from: Vector3, reach: float, boss_view: BossView = null) -> Arr
 
 ## An enemy took a hit: its hurt clip plays, if its model has one (AnimStates.KEEP_IF_MISSING).
 func hurt(slot: int) -> void:
+	wake(slot)
 	var p: Pose = _poses.get(slot)
 	if p:
 		p.hurt = true
@@ -901,6 +1047,11 @@ func _process(delta: float) -> void:
 	var effect_defs := Effects.defs()
 	var pulse_time := MatchClock.now() * 12.0
 	_frame += 1
+	if cur.size() > (HORDE_LEAVE if _crowded else HORDE_FROM):
+		if not _crowded:
+			_set_crowded(true)
+	elif _crowded:
+		_set_crowded(false)
 	appearances.step(0.0 if _paused else delta, cur, time_dial)
 	var forming_counts: Dictionary = {}  # type -> bodies on its forming layer
 	var camera := get_viewport().get_camera_3d() if is_inside_tree() else null
@@ -916,10 +1067,25 @@ func _process(delta: float) -> void:
 		add_child(_worn)
 	if _worn:
 		_worn.begin()
-	for slot in cur:
+	_eye = eye
+	# Who is drawn here: everyone, or of a horde those with something going on. Not where the ground moves (_level.movers):
+	# the horde's instances would not ride with it.
+	var horde := _crowded and _level.movers == null
+	var here: Variant = cur
+	if _crowded:
+		if Vector2(size_dial, time_dial) != _dials or not horde:
+			_dials = Vector2(size_dial, time_dial)
+			_wake_all()
+		for busy: Dictionary in [casts.casts, worn, appearances.active]:
+			for slot: int in busy:
+				wake(slot)
+		here = _busy.keys()
+	for slot: int in here:
 		var c: Array = cur[slot]
 		var t: int = c[1]
 		if t >= _layers.size() or _dead.get(slot, -1) == c[0]:
+			continue
+		if horde and not _paused and _steadies[t] and _settle(slot, c, t, worn, now, size_dial, time_dial):
 			continue
 		var body := (float(c[13]) if c.size() > 13 else 1.0) * size_dial  # _size(c)
 		var a := _progress(c, now)
@@ -1034,7 +1200,191 @@ func _process(delta: float) -> void:
 		_own.end(_gone, delta)
 	if _worn:
 		_worn.end()
+	if _horde and not _paused:
+		_horde.flush(now)
 	Perf.end("enemy_render", t0)
+
+
+func _set_crowded(on: bool) -> void:
+	if not on:
+		_wake_all()
+		if _horde:
+			_horde.clear()
+		_busy.clear()
+		_cells.clear()
+		_present.clear()
+		_told.clear()
+		_elite_slots.clear()
+		_struck.clear()
+	_crowded = on
+	if on:
+		for slot: int in cur:
+			_entered(slot)
+
+
+## A slot has a new entry in cur.
+func _entered(slot: int) -> void:
+	if not _crowded:
+		return
+	_busy[slot] = true
+	_place(slot, cur[slot])
+	if cur[slot][12] > 0:
+		_elite_slots[slot] = true
+	var byte := slot >> 3
+	if byte >= _present.size():
+		_present.resize(byte + 256)
+	_present[byte] |= 1 << (slot & 7)
+
+
+## The entry of a slot in cur goes.
+func _left(slot: int) -> void:
+	if not _crowded:
+		return
+	_told.erase(slot)
+	_busy.erase(slot)
+	_elite_slots.erase(slot)
+	_struck.erase(slot)
+	if _horde and _horde.has(slot):
+		_keep_stride(slot, Time.get_ticks_msec() / 1000.0)  # it may die where it stands
+		_horde.remove(slot)
+	_cells.remove(slot)
+	if slot >> 3 < _present.size():
+		_present[slot >> 3] &= ~(1 << (slot & 7)) & 255
+
+
+func _place(slot: int, c: Array) -> void:
+	var t: int = c[1]
+	# Half way along: it is drawn somewhere between where it comes from and where it goes.
+	_cells.place(slot, (c[5] as Vector3).lerp(c[2], 0.5), _defs[t].radius * _size(c) if t < _defs.size() else 0.0)
+
+
+## The slots with an entry that a part of the alive mask (from byte `part`; `last`: the end of it) does not have.
+func _missing(part: int, mask: PackedByteArray, last: bool) -> Array:
+	var out: Array = []
+	var past := _present.size() if last else mini(part + mask.size(), _present.size())
+	for b in range(part, past):
+		var gone := _present[b] & ~(mask[b - part] if b - part < mask.size() else 0)
+		if gone:
+			for bit in 8:
+				if gone & (1 << bit):
+					out.append(b * 8 + bit)
+	return out
+
+
+## The enemy in `slot` is drawn here again from this frame on, going on in its stride: something is about to happen to it.
+func wake(slot: int) -> void:
+	if not _crowded or _horde == null or not _horde.has(slot):
+		return
+	_keep_stride(slot, Time.get_ticks_msec() / 1000.0)
+	_horde.remove(slot)
+	_busy[slot] = true
+
+
+func _wake_all() -> void:
+	if _horde == null or _horde.size() == 0:
+		return
+	for slot: int in cur:
+		wake(slot)
+
+
+## Its animation, as the graphics card has been playing it, back into its pose.
+func _keep_stride(slot: int, now: float) -> void:
+	var p: Pose = _poses.get(slot)
+	if p == null:
+		return
+	var stride := _horde.stride_of(slot)
+	p.time = fposmod((now - _horde.base) * float(stride[1]) + float(stride[2]), p.clip.duration())
+
+
+## Hands an enemy with nothing going on to the horde's view; false while there is something to show of it here.
+func _settle(slot: int, c: Array, t: int, worn: Dictionary, now: float, size_dial: float, time_dial: float) -> bool:
+	if c[12] > 0 or _flash.has(slot) or _jolts.has(slot) or _holds.has(slot) or casts.casts.has(slot) \
+			or (not sides.is_empty() and sides.has(slot)) or (not worn.is_empty() and worn.has(slot)) \
+			or (not appearances.active.is_empty() and appearances.of(slot, c[0]) != null) or _unloaded.has(t):
+		return false
+	var fx: Variant = _effects.get(slot)
+	if fx != null and fx[0] == c[0] and _eye.distance_squared_to(c[2]) < HORDE_EFFECTS * HORDE_EFFECTS:
+		return false
+	var anim := _anims[t]
+	var size := _scales[t] * (float(c[13]) if c.size() > 13 else 1.0) * size_dial
+	var p: Pose = _poses.get(slot)
+	if p == null or p.gen != c[0]:
+		p = Pose.new()
+		p.gen = c[0]
+		p.attack = c[10]
+		p.clip = anim.idle
+		p.clip = anim.bearing_clip(_moving_state(p, c, anim, size, false), 1)
+		p.time = _phase(slot, p.clip)
+		_poses[slot] = p
+	elif p.attack != c[10] or p.hurt or p.fade < 1.0 or (p.wanted != "" and p.wanted_time > 0.0) \
+			or anim.bearing_clip(_moving_state(p, c, anim, size, false), 1) != p.clip:
+		return false
+	var index := 0 if p.clip == anim.idle else (1 if p.clip == anim.move else (2 if p.clip == _run_clips[t] else -1))
+	if index < 0:
+		return false
+	_horde.ready_type(t, _layers[t], anim)
+	_busy.erase(slot)
+	_send_to_horde(slot, c, t, p, index, now, size_dial, time_dial)
+	return true
+
+
+## Writes where an enemy of the horde goes and how it strides there.
+func _send_to_horde(slot: int, c: Array, t: int, p: Pose, index: int, now: float, size_dial: float,
+		time_dial: float) -> void:
+	var body := (float(c[13]) if c.size() > 13 else 1.0) * size_dial
+	var size := _scales[t] * body
+	var rate := 1.0
+	if p.clip.loop and p.clip.speed > 0.0:
+		rate = clampf(float(c[11]) / (p.clip.speed * size), 0.5, 2.0)
+	rate *= (float(c[14]) if c.size() > 14 else 1.0) * time_dial
+	var since := now - _horde.base
+	var at: Vector3 = c[2]
+	var yaw: float = c[3]
+	var basis := Basis(Vector3.UP, yaw)
+	if _climbs[t]:
+		# Off the ground it noses along its way, up a wall or a back and down again.
+		var tilt := 0.0
+		if at.y > _level.height_at(at.x, at.z) + ON_WALL:
+			var way := at - (c[5] as Vector3)
+			var flat := Vector2(way.x, way.z).length()
+			if absf(way.y) > 0.02 or flat > 0.02:
+				tilt = clampf(atan2(way.y, flat), -PI * 0.5, PI * 0.5)
+			else:
+				tilt = _tilts.get(slot, 0.0)
+		_tilts[slot] = tilt
+		basis = basis * Basis(Vector3.RIGHT, tilt)
+	var color := _base_colors[t]
+	var fx: Variant = _effects.get(slot)
+	if fx != null and fx[0] == c[0]:
+		color = Effects.defs()[fx[1]].color * 1.8
+	_horde.put(slot, t, Transform3D(basis.scaled_local(Vector3.ONE * size), at + Vector3(0.0, _lifts[t] * body, 0.0)),
+		color, (c[5] as Vector3) - at, wrapf(float(c[6]) - yaw, -PI, PI), float(c[7]) - _horde.base, float(c[8]), index,
+		rate, fposmod(p.time - since * rate, p.clip.duration()))
+
+
+## A horde's enemy was heard of (c: its entry now, old: the one before).
+func _moved_in_horde(slot: int, old: Array, c: Array, now: float) -> void:
+	_place(slot, c)
+	if _horde == null or not _horde.has(slot):
+		return
+	var t: int = c[1]
+	var p: Pose = _poses.get(slot)
+	if p == null or c[0] != old[0] or t != old[1] or c[10] != old[10] or c[12] > 0:
+		wake(slot)
+		return
+	var anim := _anims[t]
+	var size_dial := Dials.of("enemy_size")
+	var size := _scales[t] * (float(c[13]) if c.size() > 13 else 1.0) * size_dial
+	_keep_stride(slot, now)
+	var clip := anim.bearing_clip(_moving_state(p, c, anim, size, false), 1)
+	var fx: Variant = _effects.get(slot)
+	# It stops or sets off (the clips fade into each other here), or it comes near while something is on it.
+	if clip != p.clip or (fx != null and fx[0] == c[0]
+			and _eye.distance_squared_to(c[2]) < HORDE_EFFECTS * HORDE_EFFECTS):
+		wake(slot)
+		return
+	var index := 0 if clip == anim.idle else (1 if clip == anim.move else 2)
+	_send_to_horde(slot, c, t, p, index, now, size_dial, Dials.of("enemy_time"))
 
 
 ## What the enemy of this generation in a slot wears, null for nothing.
@@ -1079,6 +1429,15 @@ func _pass_over(slot: int, c: Array, type: int, delta: float, size: float) -> vo
 	if pose:
 		pose.attack = c[10]
 		pose.hurt = false
+		if _crowded and _steadies[type]:
+			# Unseen, it has no fade to finish: it goes straight to what it is doing, and so to the horde's view.
+			var anim := _anims[type]
+			var clip := anim.bearing_clip(_moving_state(pose, c, anim, _scales[type] * size, false), 1)
+			if pose.clip != clip:
+				pose.clip = clip
+				pose.time = _phase(slot, clip)
+			pose.fade = 1.0
+			pose.wanted = ""
 
 
 ## The arriving and dead figures, drawn with their type's enemies; the ones burning away on a layer of their own.
@@ -1201,7 +1560,7 @@ func backs() -> BackField:
 		var hero: Player = (parent as World).local_player if parent is World else null
 		var at := hero.position if hero else Vector3.ZERO
 		var within := BACKS_AROUND * BACKS_AROUND if hero else INF
-		for slot: int in cur:
+		for slot: int in (around(at, BACKS_AROUND) if hero else cur):
 			var c: Array = cur[slot]
 			var t: int = c[1]
 			var newest: Vector3 = c[2]
@@ -1242,18 +1601,17 @@ func _tilt(slot: int, type: int, p: Vector3, yaw: float, delta: float, size: flo
 ## 1 climbing the side of one it touches ahead, whose back is above it; 0 standing on a back; -1 neither.
 func _on_body(slot: int, p: Vector3, fwd: Vector3, radius: float) -> int:
 	var frame := Engine.get_process_frames()
-	if _bodies_frame != frame:
+	# In a horde only those of the squares around; gathering all of them each frame would cost more than the rest.
+	if _crowded:
+		_bodies.clear()
+		_bodies_frame = -1
+		for s: int in _cells.near(p, radius + 2.0, 0.0):
+			_add_body(s)
+	elif _bodies_frame != frame:
 		_bodies_frame = frame
 		_bodies.clear()
 		for s: int in cur:
-			var t: int = cur[s][1]
-			if t < _defs.size() and _defs[t].fly_height <= 0.0:
-				var q: Vector3 = cur[s][2]
-				var key := Vector2i(floori(q.x), floori(q.z))
-				if _bodies.has(key):
-					_bodies[key].append(s)
-				else:
-					_bodies[key] = [s]
+			_add_body(s)
 	var found := -1
 	var cx := floori(p.x)
 	var cz := floori(p.z)
@@ -1277,10 +1635,22 @@ func _on_body(slot: int, p: Vector3, fwd: Vector3, radius: float) -> int:
 	return found
 
 
+func _add_body(s: int) -> void:
+	var t: int = cur[s][1]
+	if t < _defs.size() and _defs[t].fly_height <= 0.0:
+		var q: Vector3 = cur[s][2]
+		var key := Vector2i(floori(q.x), floori(q.z))
+		if _bodies.has(key):
+			_bodies[key].append(s)
+		else:
+			_bodies[key] = [s]
+
+
 ## The enemy in `slot` died (`gen`: its generation, -1 for whichever was there last). It goes as EnemyDef.death
 ## and death_view say; by default its model's own death clip plays, or without one it burns away (EnemyBurn). blow:
 ## of the blow that killed it ({"dir", "force", "power", "stop"}, CombatFeel), which throws the body.
 func die(slot: int, gen: int = -1, blow: Dictionary = {}) -> void:
+	wake(slot)
 	var c: Variant = cur.get(slot)
 	if c == null or (gen >= 0 and c[0] != gen):
 		c = _gone.get(slot)
@@ -1417,6 +1787,7 @@ func land(slot: int, at: Variant = null) -> void:
 ## A moment worth a reaction (a boss's new phase): plays the clip of `state` when the enemy next stands, if
 ## its model has one of its own.
 func react(slot: int, state: String) -> void:
+	wake(slot)
 	var p: Pose = _poses.get(slot)
 	if p:
 		p.wanted = state

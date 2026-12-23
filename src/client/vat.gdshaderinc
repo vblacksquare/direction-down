@@ -27,3 +27,46 @@ void vat_sample(float id_uv, vec4 frames, out vec3 position, out vec3 normal, ou
 	normal = normalize(mix(vat_decode_normal(na.xy), vat_decode_normal(nb.xy), frames.z));
 	outline_normal = normalize(mix(vat_decode_normal(na.zw), vat_decode_normal(nb.zw), frames.z));
 }
+
+// A horde (EnemyHordeView): an instance stands where it was last heard to go and says which slot it is (x of its custom
+// data); how it gets there is here, two texels a slot: (way back to where it comes from, turn back), (when it set out,
+// for how long, clip * 8 + rate, phase). The same movement as EnemyView's on the CPU.
+uniform bool horde = false;
+uniform sampler2D horde_data : filter_nearest, repeat_disable;
+uniform float horde_now = 0.0;
+uniform vec3 horde_clips[3];  // idle, walk, run: first frame, frames, frames a second
+uniform vec3 horde_overshoot = vec3(0.12, 1.25, 2.0);  // EnemyView: SPARSE_STEP, MAX_OVERSHOOT, SPARSE_OVERSHOOT
+
+// frames: for vat_sample. back: how far this instance still is from where it is placed, metres and radians.
+void horde_sample(vec4 own, out vec4 frames, out vec4 back) {
+	int slot = int(own.x + 0.5);
+	ivec2 at = ivec2((slot % 256) * 2, slot / 256);
+	vec4 way = texelFetch(horde_data, at, 0);
+	vec4 clock = texelFetch(horde_data, at + ivec2(1, 0), 0);
+	float most = clock.y >= horde_overshoot.x ? horde_overshoot.z : horde_overshoot.y;
+	back = way * (1.0 - clamp((horde_now - clock.x) / clock.y, 0.0, most));
+	int clip = int(clock.z / 8.0);
+	float rate = clock.z - float(clip) * 8.0;
+	vec3 c = horde_clips[clip];
+	float x = mod((horde_now * rate + clock.w) * c.z, c.y);
+	float a = floor(x);
+	frames = vec4(c.x + a, c.x + mod(a + 1.0, c.y), x - a, 0.0);
+}
+
+vec3 horde_yaw(vec3 v, float angle) {
+	float s = sin(angle);
+	float c = cos(angle);
+	return vec3(c * v.x + s * v.z, v.y, -s * v.x + c * v.z);
+}
+
+// A direction of the model turned about the instance's own upright, and a point of it moved as well. `placed` is the
+// instance's MODEL_MATRIX: a turn and one scale, so that its transpose over the scale squared undoes it.
+vec3 horde_turn(vec3 v, vec4 back, mat4 placed) {
+	mat3 m = mat3(placed);
+	return horde_yaw(m * v, back.w) * m / dot(m[0], m[0]);
+}
+
+vec3 horde_place(vec3 v, vec4 back, mat4 placed) {
+	mat3 m = mat3(placed);
+	return (horde_yaw(m * v, back.w) + back.xyz) * m / dot(m[0], m[0]);
+}
