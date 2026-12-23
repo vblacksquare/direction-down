@@ -22,6 +22,7 @@ static func declare_all() -> void:
 	Hooks.declare("client.event", "`world, kind, args, cancel`: an event from the server, see below; `cancel` skips the game's own effect", "client")
 	Hooks.declare("vfx.play", "`id, parent, args, cancel`: an effect is about to be drawn (Fx); change `id` or `args` (position, color, size, duration, shine...), or cancel it", "client")
 	Hooks.declare("client.run_started", "`world, joined` (true: this client just entered the match, maybe in the middle of a run; false: the next run of the same match): drop what you kept of the last run", "client")
+	Hooks.declare("client.stats", "`world, lines`: the F3 overlay writes its text (twice a second); add lines of your own", "client")
 	Hooks.declare("client.tick", "`world, delta`: every frame of a match, also while it is paused (`world.paused`; `delta` is 0 then)", "client")
 	Hooks.declare("ambience.update", "`world, places` (name -> 0..1, see AmbienceDef.PLACES), `toll` (0..1, how much of the planet is spent), `fight` (0..1), `volume` (AmbienceDef id -> a factor, empty: fill it in), `planet, own, weather, difficulty`, all mutable: a few times a second, before the sound of the place is mixed", "client")
 	Hooks.declare("ambient_life.update", "`world, places, toll` (as in ambience.update), `share` (LifeDef id -> a factor of its number, empty: fill it in), `planet, own, weather, difficulty`, all mutable: a few times a second, before the life round the player is counted out", "client")
