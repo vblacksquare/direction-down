@@ -51,6 +51,7 @@ func _run() -> void:
 	await _check_calm()
 	await _check_held()
 	await _check_sight()
+	await _check_presets()
 	if FileAccess.file_exists(_path):
 		DirAccess.remove_absolute(_path)
 	print("[test] accessibility: %s" % ("ok" if _failed == 0 else "%d failed" % _failed))
@@ -253,6 +254,66 @@ func _check_sight() -> void:
 	drop.queue_free()
 
 
+# --- Presets and the first start -------------------------------------------------
+
+func _check_presets() -> void:
+	Settings.offered = false
+	_check("offered at the first start", AccessOffer.due(), true)
+	var offer := AccessOffer.new()
+	add_child(offer)
+	await _frames(2)
+	var switches := func() -> Array:
+		return offer.body.find_children("preset_*", "CheckButton", true, false)
+	_check("a switch for every preset", switches.call().size(), Access.presets().size())
+	for preset: String in Access.presets():
+		var before := {}
+		for setting: String in Access.presets()[preset].values:
+			if not Settings.SCHEMA.has(setting):
+				before[setting] = "unknown setting"
+		_check("%s sets only what there is" % preset, before, {})
+		_check("%s has its words" % preset, tr(Access.presets()[preset].name_key) != Access.presets()[preset].name_key, true)
+	var large: CheckButton = offer.body.find_child("preset_large", true, false)
+	large.grab_focus()
+	large.button_pressed = true
+	await _frames(2)
+	_check("a preset sets its values", [Settings.values.ui_scale, Settings.values.text_scale, Access.preset_on("large")],
+		[1.25, 1.25, true])
+	var sliders := offer.body.find_children("*", "HSlider", true, false)
+	_check("... the sizes show it", sliders.map(func(s: HSlider) -> float: return s.value), [1.25, 1.25])
+	var focus := get_viewport().gui_get_focus_owner()
+	_check("... and the focus stays on it", String(focus.name) if focus else "", "preset_large")
+	(offer.body.find_child("preset_large", true, false) as CheckButton).button_pressed = false
+	await _frames(2)
+	_check("off, the defaults are back", [Settings.values.ui_scale, Settings.values.text_scale], [1.0, 1.0])
+	Content.access_presets["test"] = {"name_key": "PRESET_CALM", "values": {"mono": true}}
+	Access.set_preset("test", true)
+	_check("a mod's preset works the same", [Settings.values.mono, Access.preset_on("test")], [true, true])
+	Access.set_preset("test", false)
+	Content.access_presets.erase("test")
+	var closed := [false]
+	offer.closed.connect(func() -> void: closed[0] = true)
+	offer.pad_back()
+	await _frames(2)
+	_check("B closes it, and it does not come again", [closed[0], Settings.offered, AccessOffer.due()], [true, true, false])
+	Settings.load_file(Settings.path)
+	_check("... also after a restart", Settings.offered, true)
+
+	var page := SettingsMenu.new()
+	add_child(page)
+	await _frames(2)
+	_check("the settings head the section with the presets",
+		page.body.find_children("preset_*", "CheckButton", true, false).size(), Access.presets().size())
+	var calm: CheckButton = page.body.find_child("calm", true, false)
+	calm.grab_focus()
+	calm.button_pressed = true
+	await _frames(3)
+	focus = get_viewport().gui_get_focus_owner()
+	_check("calm greys out what it holds, the focus stays", [(page.body.find_child("flashes", true, false) as CheckButton).disabled,
+		String(focus.name) if focus else ""], [true, "calm"])
+	Settings.set_value("calm", false)
+	page.queue_free()
+
+
 # --- Layout ----------------------------------------------------------------------
 
 func _check_layouts(at: String) -> void:
@@ -276,6 +337,12 @@ func _check_layouts(at: String) -> void:
 		if modal:
 			modal.queue_free()
 		await _frames(2)
+	var offer := AccessOffer.new()
+	menu.add_child(offer)
+	await _frames(3)
+	_fits(at, "first-start offer", offer)
+	offer.queue_free()
+	await _frames(1)
 	var dialog := menu.open_join_dialog({"missing": ["x"], "download": [{"id": "x", "version": "1.0.0", "repo": "a/b"}],
 		"enable": [], "disable": [], "mod_set": []})
 	await _frames(3)

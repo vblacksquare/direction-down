@@ -121,7 +121,9 @@ func _check_page() -> void:
 	var page := SettingsMenu.new()
 	add_child(page)
 	var sliders := page.find_children("*", "HSlider", true, false).size()
-	var switches := page.find_children("*", "CheckButton", true, false).size()
+	# The accessibility presets are switches too, but no settings of their own.
+	var switches := page.find_children("*", "CheckButton", true, false).filter(
+		func(b: CheckButton) -> bool: return not b.has_meta("preset")).size()
 	# The graphics preset is a list too, but no setting of its own.
 	var lists := page.find_children("*", "OptionButton", true, false).size() - 1
 	# The language has no row while there is only one to choose (languages.gd checks the row).

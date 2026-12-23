@@ -6,10 +6,22 @@ const WIDTH := 760.0
 
 var body: VBoxContainer
 var buttons: HBoxContainer
+## The content's column, the slab under it and the width they were built for.
+var _fitted: Array = []
 
 
 func _init() -> void:
 	add_to_group(PadNav.GROUP)
+
+
+func _fit() -> void:
+	var column: Control = _fitted[0]
+	var slab: Control = _fitted[1]
+	var wide := minf(_fitted[2], size.x - 80.0)
+	if wide > 0.0:
+		column.custom_minimum_size.x = wide
+		slab.offset_left = -wide * 0.5 - minf(110.0, (size.x - wide) * 0.5)
+		slab.offset_right = -slab.offset_left
 
 
 ## Gamepad B: the page's own button that leaves it, if it has one now.
@@ -46,15 +58,11 @@ func build(title_key: String, width: float = WIDTH, scrolls: bool = true) -> voi
 	margin.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	var column := VBoxContainer.new()
 	column.custom_minimum_size = Vector2(width, 0)
-	# A small canvas (a small window, a large interface) takes some of the width away.
-	var fit := func() -> void:
-		var wide := minf(width, size.x - 80.0)
-		if wide > 0.0:
-			column.custom_minimum_size.x = wide
-			slab.offset_left = -wide * 0.5 - minf(110.0, (size.x - wide) * 0.5)
-			slab.offset_right = -slab.offset_left
-	resized.connect(fit)
-	fit.call_deferred()
+	# A small canvas (a small window, a large interface) takes some of the width away. A method, not a lambda:
+	# the page may be freed before the deferred call.
+	_fitted = [column, slab, width]
+	resized.connect(_fit)
+	_fit.call_deferred()
 	column.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	column.add_theme_constant_override("separation", 12)
 	margin.add_child(column)
