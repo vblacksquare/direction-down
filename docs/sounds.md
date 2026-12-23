@@ -13,6 +13,18 @@ Effects are made by `tools/sounds/make_sounds.py`, the same files on every run, 
 `hit`, `hit_crit`, `kill`, `spear_swing`, `bolt_cast` and `spider_death` were chosen by ear out of three
 versions each; keep them. The others follow them but were only measured: judge them by ear.
 
+## No squeals
+
+A narrow tone that glides is heard as a squeal, and a cartoon or a toy laser at that. So:
+
+- Nothing that warns or shoots sweeps a tone (no saw sirens, no sine whistles, no rising "servos"). A falling shell
+  is noise resonating round it; a motor is a low rough hum under 450 Hz; a shriek is air.
+- What warns is told apart by what it is made of, not by its pitch: wood, roots, chain, water, horn, electricity.
+- What is big is low. Keep some of it above 300 Hz all the same, or a laptop plays silence.
+
+Pitch changes at playback only by `pitch_random` (no sound is sped up by the game's time), so 0.08 is the most
+a file can shift.
+
 ## The recordings
 
 They come from the Sonniss GDC 2024 bundle (https://sonniss.com/gameaudiogdc, about 28 GB unpacked) and are
@@ -77,6 +89,17 @@ up), one on `Music` that listens to `SFX` (the music steps back under loud blows
 | `slide` | while sliding on the ground (`PlayerSounds`) | a wet ghostly rush | loop |
 | `ability_denied` | a press with no mana or no charge | two dry low blips | 1 |
 
+The Walker is steel and hydraulics (all from recordings):
+
+| Id | When | Sounds like | Files |
+|---|---|---|---|
+| `walker_shot` | its twin guns | a short heavy shot, the barrel's iron, the recoil taken up | 4 |
+| `walker_rail` | the rail shot | the turret rising on a ram, then a dull electric discharge and a heavy blow | 2 |
+| `walker_mortar` | the mortar | a ram, then a hollow barrel thumping the shell out | 2 |
+| `walker_leap` | the leap | rams letting go and a push of air | 2 |
+| `walker_overrun` | the ultimate | straining rams, a blow at 0.38 s, the barrels beginning to turn | 1 |
+| `walker_step` | each foot (`rig.step_sound`) | three dull steel toes and the weight on them | 6 |
+
 ## Hits and the player's body
 
 `dmg` and `kill` client events; the rest is `src/client/player_sounds.gd`, which watches the local player.
@@ -114,20 +137,29 @@ Positional, with few voices each: with 300 enemies only the nearest few sound at
 | Id | When | Sounds like | Files |
 |---|---|---|---|
 | `spider_attack`, `spider_death` | the bite; the death | two fangs and a hiss; a shell snaps, a wet drop, a squeal | 4, 5 |
-| `golem_throw`, `golem_death` | the throw; the death | a heave from a stone throat; he comes apart stone by stone | 3, 3 |
+| `golem_throw`, `golem_death` | the throw; the death | stone grinding and a low strain, then the rock tears loose; he comes apart stone by stone | 3, 3 |
 | `boulder_impact` | his boulder lands | a heavy burst of rock | 4 |
-| `wisp_shot`, `wisp_death` | the shot; the death | fire spitting; it is sucked in, bursts and wails | 4, 3 |
+| `wisp_shot`, `wisp_death` | the shot; the death | its fire crackles as it gathers and leaves with a dull gulp; it is sucked in, bursts and wails | 4, 3 |
 | `fireball_impact` | its fireball hits | a burst of fire | 4 |
 | `army_strike`, `army_death` | a blow of the army; one of it falls | a heavy iron-shod thud; armour coming apart on the ground | 4, 5 |
 | `army_block` | a shield stops a hit | a flat clang | 4 |
-| `army_lob`, `army_shell_hit` | the mortar fires; its shell lands | a cough and a falling whistle; a blast and rubble | 3, 3 |
+| `army_lob`, `army_shell_hit` | the mortar fires; its shell lands | a far cough and a soft, breathy whistle coming down; a blast and rubble | 3, 3 |
 | `army_rally` | the banner pulses | two war drum blows and ringing iron | 3 |
-| `army_dive` | a stinger drops | a shriek and torn air | 3 |
+| `army_dive` | a stinger drops | a heavy rush of air growing to the blow over the beat of its motor | 3 |
 | `hopper_attack`, `hopper_death` | a hopper of the coast nips; one dies | a wet double click; a shell cracked underfoot | 4, 5 |
 | `grabber_warn`, `grabber_snap`, `grabber_death` | the grabber's ring opens; it seizes; it dies | water sucked down and a creak; the lid slams; the shell splits and drains | 3, 3, 3 |
 | `spitter_spit`, `spitter_splash`, `spitter_death` | a spitter lobs brine; it bursts; it dies | a wet hawk; a bladder bursting and hissing; a soft collapse | 4, 4, 3 |
 | `alarm_horn` | the planet raises the alarm | three long horn calls, each higher, over drums; over the whole map | 1 |
-| `boss_warning` | before every attack of the boss | two rising alarm notes; plays even when voices are short | 1 |
+| `boss_call` | the Rotten Tree is called: the telegraph of its arrival | a knock as of a felled trunk, old wood groaning and a drone from orbit that grows until it lands, 4.5 s | 2 |
+| `boss_warning` | a blow is coming (the Tree's sweep; what a mod's boss attack names) | a dry knock of wood and a short creak | 3 |
+| `treant_warn_wave` | the Tree raises both fists: jump | two hollow knocks, then the ground rumbles | 2 |
+| `treant_warn_vines` | vines are about to seize | a dry rustle and ticking of roots, growing, with no knock | 2 |
+| `keeper_call` | the Keeper is called | a buoy bell struck far down, the sea drawing back, iron groaning, over a growing drone | 1 |
+| `keeper_warn_blow` | its claw or anchor | a chain drawn taut and a dull clank | 3 |
+| `keeper_warn_spout` | the sea will burst under the players | a gulp of water and bubbles welling up | 2 |
+| `keeper_warn_wave` | the ninth wave or the maelstrom | one short low blast of the harbour's horn and shingle dragged back | 2 |
+| `keeper_warn_lamp` | its beams | a heavy switch, a mains hum swelling and crackling | 1 |
+| `tide_horn` | the sea is coming back (the coast) | two long low horn calls, very far off | 1 |
 | `boss_roar`, `boss_slam`, `boss_death` | arrival and phases; a blow lands; its death | a throat of stone; a huge impact; a long collapse | 3, 3, 1 |
 | `treant_swing`, `treant_vines` | the boss's arm sweeps past; its vines have seized their enemies | creaking wood and a wide rush of air; soil tearing, a wet stretch, wood straining | 3, 2 |
 | `keeper_roar`, `keeper_death` | the second planet's boss arrives and changes phase; it goes down | the harbour's fog horn over groaning iron and surf; the horn running down as the sea closes | 2, 1 |
@@ -139,8 +171,8 @@ Positional, with few voices each: with 300 enemies only the nearest few sound at
 
 | Id | When | Sounds like | Files |
 |---|---|---|---|
-| `sight_part` | a part of the ship's sight unfolds over the boss point; it aims and locks on | a servo and a latch of light | 2 |
-| `orbital_charge` | the last 3 seconds before the shot, round the departure | everything winds up | 1 |
+| `sight_part` | a part of the ship's sight unfolds over the boss point; it aims and locks on | dry catches, a heavy latch and a low note | 2 |
+| `orbital_charge` | the last 3 seconds before the shot, round the departure | a low weight gathering overhead, beating faster and faster | 1 |
 | `orbital_strike` | the shot that burns the sector | a crack, a blow, a column of fire | 1 |
 | `evacuation_alarm` | the void fog starts, and starts to kill | two horn calls falling a fifth | 1 |
 | `void_fog` | near the fog and in it | a hollow wind with faint crackles | loop |

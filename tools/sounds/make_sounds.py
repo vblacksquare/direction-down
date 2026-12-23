@@ -90,74 +90,6 @@ def ghost_grasp(rng, i):
         (ghost(rng, [E3, B3, E4], 1.9, 0.3), 0.22, 0.2)), 1.5, 40.0)
 
 
-# --- The six-legged machine: steel, a servo under it, nothing ghostly ---------
-
-def servo(rng, seconds, low, high):
-    """A small motor that runs up and stops."""
-    f = glide(seconds, (0, low), (seconds * 0.6, high), (seconds, low * 1.2))
-    return bandpass_noise(rng, seconds, f) * swell(seconds, seconds * 0.55, 1.2, 2.0)
-
-
-def bandpass_noise(rng, seconds, f):
-    return moving(noise(rng, seconds), f, 9.0)
-
-
-@sound("walker", variants=4)
-def walker_shot(rng, i):
-    k = spread(rng, 0.05)
-    snap = band(noise(rng, 0.12), 900, 7000) * decay(0.12, 0.014, 0.0005)
-    ring = struck(rng, 0.22, body(620 * k, [1.0, 2.7, 4.1]), 0.03, 0.4, 0.0005)
-    return finish(layers((snap, 0.9), (thump(0.18, 260 * k, 70, 0.018, 0.045), 1.0), (ring, 0.18)), 1.8, 60.0)
-
-
-@sound("walker", variants=2)
-def walker_rail(rng, i):
-    # The turret comes up for 0.2 s (WalkerRig.SWAP_TIME), then the shot.
-    k = spread(rng, 0.03)
-    crack = band(noise(rng, 0.5), 500, 9000) * decay(0.5, 0.05, 0.0005)
-    air = moving(noise(rng, 0.9), glide(0.9, (0, 3800), (0.9, 500)), 1.2) * decay(0.9, 0.22, 0.004)
-    ring = struck(rng, 0.9, body(330 * k, [1.0, 1.51, 2.76, 4.3]), 0.2, 0.4, 0.0005)
-    return finish(layers((servo(rng, 0.2, 500, 2600), 0.5), (crack, 0.9, 0.2), (thump(0.6, 190 * k, 42, 0.04, 0.16), 1.2, 0.2),
-        (air, 0.45, 0.2), (ring, 0.16, 0.2)), 1.7, 40.0)
-
-
-@sound("walker", variants=2)
-def walker_mortar(rng, i):
-    k = spread(rng, 0.04)
-    puff = lowpass(noise(rng, 0.5), 1400) * decay(0.5, 0.09, 0.003)
-    tube = struck(rng, 0.6, body(150 * k, [1.0, 2.1, 3.4]), 0.12, 0.4, 0.001)
-    return finish(layers((servo(rng, 0.2, 380, 1500), 0.5), (thump(0.7, 150 * k, 45, 0.05, 0.2), 1.3, 0.2), (puff, 0.7, 0.2),
-        (tube, 0.35, 0.2)), 1.5, 40.0)
-
-
-@sound("walker", variants=2)
-def walker_leap(rng, i):
-    push = thump(0.25, 170, 60, 0.03, 0.06)
-    air = moving(noise(rng, 0.5), glide(0.5, (0, 500), (0.15, 1900), (0.5, 600)), 1.4) * swell(0.5, 0.1, 1.2, 2.0)
-    return finish(layers((push, 0.9), (servo(rng, 0.16, 700, 2200), 0.4), (air, 0.7, 0.02)), 1.3, 60.0)
-
-
-@sound("walker")
-def walker_overrun(rng, i):
-    # Up on its hind legs, the blow at 0.38 s (WalkerRig.SLAM_AT), the barrels spinning up behind it.
-    crack = band(noise(rng, 0.5), 250, 3200) * decay(0.5, 0.07, 0.001)
-    ring = struck(rng, 1.2, body(110, [1.0, 2.3, 3.9, 5.2]), 0.3, 0.4, 0.001)
-    return finish(layers((servo(rng, 0.38, 260, 1300), 0.7), (thump(1.2, 120, 34, 0.07, 0.35), 1.4, 0.38), (crack, 0.8, 0.38),
-        (ring, 0.3, 0.38), (servo(rng, 1.1, 300, 1700), 0.4, 0.45)), 1.6, 35.0)
-
-
-@sound("walker", variants=6)
-def walker_step(rng, i):
-    # Three steel toes a few milliseconds apart.
-    out = []
-    for n in range(3):
-        k = spread(rng, 0.12)
-        toe = struck(rng, 0.09, body(880 * k, [1.0, 2.4, 3.8]), 0.012, 0.5, 0.0005)
-        out.append((toe, 0.3 * spread(rng, 0.3), n * 0.014 * spread(rng, 0.4)))
-        out.append((thump(0.08, 210 * k, 90, 0.012, 0.02), 0.8, n * 0.014))
-    return finish(layers(*out), 1.1, 70.0)
-
-
 @sound("weapons", loop=True)
 def slide(rng, i):
     # The hero glides on a layer of ghostly liquid: a wet rush, bubbles, a low hum under it.
@@ -240,17 +172,6 @@ def jump_double(rng, i):
 
 # --- The boss ----------------------------------------------------------------
 
-@sound("boss")
-def boss_warning(rng, i):
-    # Two rising alarm notes: something is about to land. It must cut through everything.
-    s = 0.17
-    def note(f):
-        x = drive(saw(glide(s, (0, f), (s, f * 1.12)), s) + saw(glide(s, (0, f * 1.5), (s, f * 1.68)), s), 2.0)
-        return layers((lowpass(x, 4500) * points(s, (0, 0), (0.006, 1), (0.12, 0.9), (s, 0)), 1.0), (thump(0.15, 180, 90, 0.03, 0.05), 0.5))
-    x = layers((note(E5), 0.85), (note(B5), 1.0, 0.2))
-    return finish(room(rng, x, 0.5, 0.25), 1.4, 90.0)
-
-
 @sound("boss", 3)
 def treant_swing(rng, i):
     # An arm as long as a tree sweeps past: old wood creaks as it lets go, then a wide low rush of air and rotten twigs.
@@ -276,21 +197,25 @@ def treant_vines(rng, i):
 
 @sound("evacuation", 2)
 def sight_part(rng, i):
-    # A piece of the sight snaps in place: a servo, then a latch of light.
+    # A piece of the sight snaps in place: two dry catches, a heavy latch and a low note of light.
     s = 0.34
-    servo = lowpass(saw(glide(s, (0, 190), (0.13, 420), (s, 400)), s), 2200) * points(s, (0, 0), (0.02, 0.8), (0.12, 0.7), (0.15, 0), (s, 0))
-    return finish(room(rng, layers((servo, 0.35), (click(rng, 0.02, 2500), 0.6, 0.14), (thump(0.2, 200, 80, 0.02, 0.05), 0.6, 0.14),
-        (bell(rng, (E5, B5)[i], 0.6, 0.12, 0.6), 0.55, 0.14)), 0.5, 0.3), 1.3, 70.0)
+    catch = band(noise(rng, 0.03), 600, 2600) * decay(0.03, 0.005, 0.0005)
+    slide_ = lowpass(noise(rng, 0.16), 900) * points(0.16, (0, 0), (0.05, 0.6), (0.13, 1), (0.16, 0))
+    return finish(room(rng, layers((catch, 0.45), (slide_, 0.3), (catch, 0.6, 0.07), (click(rng, 0.02, 1500), 0.4, 0.14),
+        (thump(s, 170, 70, 0.02, 0.07), 0.8, 0.14), (bell(rng, (E4, B4)[i], 0.6, 0.12, 0.3), 0.45, 0.14)), 0.5, 0.3), 1.3, 70.0,
+        bass=-3.0, presence=0.0)
 
 
 @sound("evacuation")
 def orbital_charge(rng, i):
-    # Three seconds until the shot (the rule evacuation_charge): everything winds up, faster and faster.
+    # Three seconds until the shot (the rule evacuation_charge): a low weight gathering overhead, beating faster and faster.
     s = 3.0
-    rise = lowpass(saw(glide(s, (0, E2), (s, E4)), s) + saw(glide(s, (0, B2), (s, B4)), s), 2600) * points(s, (0, 0), (0.4, 0.25), (2.9, 1), (s, 0))
-    air = moving(noise(rng, s), glide(s, (0, 300), (s, 5200)), 2.0) * points(s, (0, 0), (1.5, 0.3), (2.9, 1), (s, 0))
-    beats = [(click(rng, 0.03, 1800), 0.8, 2.9 * (1.0 - 0.82 ** k)) for k in range(18)]
-    return finish(room(rng, layers((rise, 0.5), (air, 0.5), (ghost(rng, [E3, B3, E4], s, 0.8), 0.25), *beats), 0.6, 0.25), 1.5, 40.0)
+    rise = lowpass(saw(glide(s, (0, E2), (s, E3)), s) + saw(glide(s, (0, B2 * 0.5), (s, B2)), s), 900) \
+        * points(s, (0, 0), (0.4, 0.25), (2.9, 1), (s, 0))
+    air = moving(noise(rng, s, -3.0), glide(s, (0, 150), (s, 1400)), 0.8) * points(s, (0, 0), (1.5, 0.3), (2.9, 1), (s, 0))
+    beats = [(thump(0.12, 190, 70, 0.012, 0.03), 0.7, 2.9 * (1.0 - 0.82 ** k)) for k in range(18)]
+    return finish(room(rng, layers((rise, 0.7), (air, 0.45), (ghost(rng, [E3, B3], s, 0.8), 0.12), *beats), 0.6, 0.25, 80.0, 2500.0),
+        1.5, 35.0, bass=-2.0, presence=-2.0)
 
 
 @sound("evacuation")
