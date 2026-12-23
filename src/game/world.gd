@@ -6,6 +6,8 @@ extends Node3D
 ## Server: owns all state (players, enemies, map objects, pickups, run timer, difficulty) and sends a snapshot
 ## to every client 30 times a second. Clients send input, predict their own player and draw the rest.
 
+## How far below the aim zone_point() looks for the ground, metres.
+const ZONE_DROP := 200.0
 ## Impacts drawn for one blow at most.
 const MAX_IMPACTS := 6
 ## How hard ghost lightning throws an enemy's body back (EnemyView.jolt), and how far past the end the server gave
@@ -835,6 +837,18 @@ func ref_aim(r: Dictionary) -> Dictionary:
 	elif r.kind == "enemy" and r.id < enemies.size:
 		return {"origin": enemies.center_of(r.id), "dir": enemy_attacks.aim_of(r.id)}
 	return {"origin": Vector3.ZERO, "dir": Vector3.FORWARD}
+
+
+## The ground an ability with a zone goes off on (AbilityDef.zone): under what the body aims at, past the enemies, no
+## farther than `reach` metres. The same on the server and on the client that shows the circle.
+func zone_point(r: Dictionary, reach: float) -> Vector3:
+	var aim := ref_aim(r)
+	var seen := aim_ray(aim.origin, aim.dir, reach, {"kind": "enemy", "id": -1})
+	# A little back, to come down in front of a wall and not in it.
+	var over: Vector3 = seen.position - (aim.dir as Vector3) * 0.3
+	var down := PhysicsRayQueryParameters3D.create(over, over + Vector3.DOWN * ZONE_DROP, 1)
+	var ground := get_world_3d().direct_space_state.intersect_ray(down)
+	return ground.position if not ground.is_empty() else Vector3(over.x, level.height_at(over.x, over.z), over.z)
 
 
 ## First thing along a ray, level or enemy, within `max_range`:

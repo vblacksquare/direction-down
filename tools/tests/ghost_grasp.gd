@@ -1,5 +1,5 @@
 extends Node
-## The spearman's giant ghost hand on a real server-side World: whom it takes, that they hang in its fist, stunned and
+## The spearman's giant ghost hand on a real server-side World: how its place is chosen, whom it takes, that they hang in its fist, stunned and
 ## as ghostly as can be, for its time and then fall, that a boss stays where it is, and that the spear goes through all
 ## of them; and the picture of the hand from the sky to its end. Exits with code 1 if a check fails.
 ##
@@ -40,35 +40,105 @@ func _physics_process(_delta: float) -> void:
 	_check_boss()
 	_check_text()
 	_check_look()
+	await _check_choice()
 	print("[test] ghost_grasp: %s" % ("ok" if _failed == 0 else "%d failed" % _failed))
 	get_tree().quit(1 if _failed > 0 else 0)
 
 
-## The ability itself: everyone round him, behind him too, wherever he looks, a moment later, and into a fist ahead.
+## The ability itself: everyone round the place he looks at, a moment later.
 func _check_aim() -> void:
 	_check("he has it", _hero.items.has("ghost_grasp"), true)
 	_world.enemies.clear()
-	_hero.pitch = 0.9  # up into the sky: it does not matter
-	var from := _hero.position - _at
-	var round_him: Array[int] = []
+	_look_at(_at)
+	var at := _world.zone_point(ME, 40.0)
+	_check("the place is where he looks (%.2f m off)" % at.distance_to(_at), at.distance_to(_at) < 1.0, true)
+	var round_it: Array[int] = []
 	for k in 4:
-		round_him.append(_enemy("spider", from + Vector3(0.0, 0.0, 12.0).rotated(Vector3.UP, k * PI * 0.5)))
-	var far := _enemy("spider", from + Vector3(0.0, 0.0, -16.0))
+		round_it.append(_enemy("spider", Vector3(0.0, 0.0, 11.0).rotated(Vector3.UP, k * PI * 0.5)))
+	var far := _enemy("spider", Vector3(0.0, 0.0, -17.0))
+	_check("an enemy in the way does not matter", _world.zone_point(ME, 40.0), at)
 	_world.ready_peers[1] = true  # nobody listening, but events are kept
 	_world.events.clear()
 	(Content.abilities["ghost_grasp"] as AbilityDef).use.call(_world, ME, 1)
-	var e: Array = _world.events[0]
-	var way: Vector3 = (e[1] - _hero.position) * Vector3(1.0, 0.0, 1.0)
-	_check("the fist is ahead of him", way.normalized().dot(Vector3.FORWARD.rotated(Vector3.UP, _hero.yaw)) > 0.99, true)
-	_check("... a throw away (%.1f m)" % way.length(), way.length() >= 3.0 and way.length() <= 9.01, true)
-	_check("the ring is round him", [e[0], e[2], e[4]], ["grasp", 14.0, _world.ref_pos(ME)])
-	_check("nobody is held while it falls", round_him.any(func(i: int) -> bool: return _world.enemies.hold_time[i] > 0.0), false)
+	_check("the hand falls there", _world.events[0], ["grasp", at, 14.0, 5.0, at])
+	_check("nobody is held while it falls", round_it.any(func(i: int) -> bool: return _world.enemies.hold_time[i] > 0.0), false)
 	_world._run_delayed(GhostGrasp.FALL)
-	_check("then all round him are", round_him.all(func(i: int) -> bool: return _world.enemies.hold_time[i] > 5.0), true)
+	_check("then all round it are", round_it.all(func(i: int) -> bool: return _world.enemies.hold_time[i] > 5.0), true)
 	_check("... but not the one farther off", _world.enemies.hold_time[far], 0.0)
 	var told := _world.events.filter(func(x: Array) -> bool: return x[0] == "seized")
 	_check("everybody sees them dragged in", [told.size(), told[0][2].size()], [1, 4])
 	_world.ready_peers.clear()
+	_hero.pitch = 0.2  # over the horizon
+	at = _world.zone_point(ME, 40.0)
+	var off := Vector2(at.x - _hero.position.x, at.z - _hero.position.z).length()
+	_check("looking up it is on the ground, no farther than it reaches (%.1f m)" % off, off < 41.5
+		and absf(at.y - _world.level.height_at(at.x, at.z)) < 1.0, true)
+
+
+## The key shows the circle, the left button uses it there, the right one or the key again puts it away; those clicks
+## do not throw the spear.
+func _check_choice() -> void:
+	InputSetup.apply()
+	_world.enemies.clear()
+	var p := _world._create_player(7, "Me", true, _at + Vector3(0.0, 0.0, 12.0))
+	_world.set_character(p, "spearman")
+	p.sheet_open = true  # headless the mouse is never captured
+	var grasp := Abilities.index_of("ghost_grasp")
+	var spear := Abilities.index_of("spear_throw")
+	var bolt := Abilities.index_of("hand_bolt")
+	var aim := p.zone_aim
+	for id: String in ["ghost_grasp", "spear_throw", "hand_bolt"]:
+		Binds.set_event(AbilityBinds.action(id), Binds.named((Content.abilities[id] as AbilityDef).bind))
+	_check("nothing yet", [await _frame(p), aim.active()], [[], false])
+	_check("the key only shows the circle", [await _press(p, "F"), aim.active()], [[], true])
+	aim.follow(_world, 7)
+	_check("... where it would fall", [aim.visible, aim._mark.size.x, aim.global_position.is_equal_approx(
+		_world.zone_point({"kind": "player", "id": 7}, 40.0))], [true, 28.0, true])
+	_check("it stays", [await _frame(p), aim.active()], [[], true])
+	_check("the left button uses it, and throws no spear", [await _press(p, "mouse_left", false), aim.active()], [[grasp], false])
+	_check("... nor while it is still held", await _frame(p), [])
+	await _let_go(p, "mouse_left")
+	_check("the next click is the spear's", await _press(p, "mouse_left"), [spear])
+	await _press(p, "F")
+	_check("the right button puts it away, without a bolt", [await _press(p, "mouse_right"), aim.active()], [[], false])
+	_check("the next one is the bolt's", bolt in await _press(p, "mouse_right"), true)
+	await _press(p, "F")
+	_check("the key again puts it away", [await _press(p, "F"), aim.active()], [[], false])
+	p.mana = 0.0
+	_check("no mana: no circle", [await _press(p, "F"), aim.active()], [[], false])
+	p.mana = 100.0
+	await _press(p, "F")
+	p.alive = false
+	_check("the dead choose nothing", [await _frame(p), aim.active()], [[], false])
+
+
+## The abilities the next input frame asks for.
+func _frame(p: Player) -> Array:
+	await get_tree().physics_frame
+	return p._sample_input(DT)[NetConst.F_ABILITIES]
+
+
+func _press(p: Player, button: String, let_go := true) -> Array:
+	_send(button, true)  # from inside a physics frame it counts as just pressed in the next one
+	await get_tree().physics_frame
+	var asked: Array = p._sample_input(DT)[NetConst.F_ABILITIES]
+	if let_go:
+		await _let_go(p, button)
+	return asked
+
+
+func _let_go(p: Player, button: String) -> void:
+	_send(button, false)
+	await get_tree().physics_frame
+	p._sample_input(DT)
+	p._clicked.clear()
+
+
+func _send(button: String, pressed: bool) -> void:
+	var e := Binds.named(button)
+	e.set("pressed", pressed)
+	Input.parse_input_event(e)
+	Input.flush_buffered_events()
 
 
 func _check_grasp() -> void:
@@ -108,10 +178,7 @@ func _check_spear() -> void:
 	_seize()
 	_step(GhostGrasp.CLOSE + 0.1)
 	var full := caught.map(func(i: int) -> float: return w.hp[i])
-	var origin: Vector3 = _world.ref_aim(ME).origin
-	var way := origin.direction_to(_at + Vector3.UP * GhostGrasp.HEIGHT)
-	_hero.yaw = atan2(-way.x, -way.z)
-	_hero.pitch = asin(way.y)
+	_look_at(_at + Vector3.UP * GhostGrasp.HEIGHT)
 	var ability: AbilityDef = Content.abilities["spear_throw"]
 	Weapons.use(_world, ME, ability)
 	for k in 90:
@@ -168,7 +235,15 @@ func _fist(hand: GhostHand) -> Vector3:
 
 
 func _seize() -> void:
-	Content.abilities["ghost_grasp"].use.get_object()._seize(_world, ME, _at, _at)
+	Content.abilities["ghost_grasp"].use.get_object()._seize(_world, ME, _at)
+
+
+## The aim starts beside him and turns with him: a few rounds settle it.
+func _look_at(to: Vector3) -> void:
+	for k in 4:
+		var way: Vector3 = (_world.ref_aim(ME).origin as Vector3).direction_to(to)
+		_hero.yaw = atan2(-way.x, -way.z)
+		_hero.pitch = asin(way.y)
 
 
 func _step(seconds: float) -> void:

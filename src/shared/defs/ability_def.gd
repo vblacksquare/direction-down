@@ -41,6 +41,9 @@ var special := false
 var effects: Dictionary = {}
 ## How far it reaches, metres; 0 = not aimed at anything. The test bot uses it to pick what to press.
 var reach := 0.0
+## > 0: it goes off in a circle of this radius, metres, that the player lays on the ground within `reach` first: the key
+## shows the circle, the left button uses the ability there (ZoneAim). `use` finds the place with World.zone_point.
+var zone := 0.0
 ## > 0: an enemy that carries the item uses it on its cooldown, at the nearest player within this many metres
 ## (EnemyAttacks). `use` then gets an enemy as its caster; the rest here is for players.
 var enemy_range := 0.0
@@ -88,6 +91,7 @@ func _init(d: Dictionary = {}, p_mod_id: String = "") -> void:
 	special = bool(d.get("special", special))
 	effects = d.get("effects", effects)
 	reach = float(d.get("reach", reach))
+	zone = float(d.get("zone", zone))
 	enemy_range = float(d.get("enemy_range", enemy_range))
 	predict = d.get("predict", predict)
 	use = d.get("use", use)

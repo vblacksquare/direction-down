@@ -22,7 +22,7 @@ const CHAIN_REACH := 8.0
 const CHAIN_DAMAGE := 0.5
 const CHAIN_EFFECT := 0.5
 
-## The ghost grasp: a giant ghost hand falls in front of the caster and takes everyone within GRASP_RADIUS of the caster
+## The ghost grasp: a giant ghost hand falls where the caster chose and takes everyone within GRASP_RADIUS of the place
 ## (metres) into its fist, for GRASP_TIME seconds.
 const GRASP_RADIUS := 14.0
 const GRASP_TIME := 5.0

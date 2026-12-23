@@ -1,6 +1,6 @@
 class_name GhostGrasp
 extends Node3D
-## A ghost hand as big as a house: a ring runs out round the caster to mark whom it takes, gas gathers where it is to
+## A ghost hand as big as a house: a ring runs out to mark whom it takes, gas gathers where it is to
 ## hang, and it falls out of the sky with its fingers spread. The ground cracks, the ring and everyone in it are drawn
 ## in (drag()), and it holds them up in its fist, squeezing, lightning running from it to the ground, until it bursts
 ## open and goes up in gas. Only the look: the server takes hold of the enemies (EnemyWorld.hold). Both go by the times
@@ -168,7 +168,7 @@ func _process(delta: float) -> void:
 	_hand.set_presence(lerpf(SOLID, THIN, closed))
 	_hand.set_shown(minf(1.0, _time / 0.12) * (1.0 - smoothstep(0.1, GONE, gone)))
 	_crackle(delta, strain)
-	# The ring runs out round the caster, then is drawn in under the fist with everyone in it.
+	# The ring runs out, then is drawn in under the fist with everyone in it.
 	var out := ease(minf(1.0, fallen / RING_OUT), 0.4)
 	var drawn := closed * closed
 	var wide := lerpf(_radius * out, RING_END, drawn) * 2.0
