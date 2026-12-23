@@ -66,6 +66,8 @@ const RunOptionsContent := preload("run_options.gd")
 const AshenCoast := preload("planet_ashen_coast.gd")
 const Hints := preload("hints.gd")
 const KeeperContent := preload("keeper.gd")
+const UnlockContent := preload("unlocks.gd")
+const JournalContent := preload("journal.gd")
 ## Kept: its hook handlers live only as long as it does.
 var _elite_content: EliteContent
 var _keeper_content: KeeperContent
@@ -105,6 +107,8 @@ func _mod_init() -> void:
 	AshenCoast.register(api)  # after them: it is made of their sounds
 	GroundMarkKinds.register(api)
 	Hints.register(api)
+	# After the other map objects: the stone takes its place once theirs are taken.
+	JournalContent.new(api).register()
 	# Knife kills restore a bit of mana.
 	api.on("enemy.killed", _on_enemy_killed)
 	api.on("damage.after", _on_damage_after)
@@ -389,6 +393,7 @@ func _register_items() -> void:
 	_run_options_content.register()
 	HarvestPack.register(api)
 	BrinkPack.register(api)
+	UnlockContent.new(api).register()
 
 
 ## The first one is the default.

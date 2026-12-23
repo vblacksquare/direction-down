@@ -31,6 +31,11 @@ var ground_marks: Dictionary = {}  # id -> GroundMarkDef
 var modes: Dictionary = {}     # id -> GameModeDef
 var difficulties: Dictionary = {}  # id -> DifficultyDef
 var modifiers: Dictionary = {}     # id -> ModifierDef
+var achievements: Dictionary = {}  # id -> AchievementDef
+var kits: Dictionary = {}          # id -> KitDef
+var skins: Dictionary = {}         # id -> SkinDef
+var records: Dictionary = {}       # id -> RecordDef
+var places: Dictionary = {}        # id -> PlaceDef
 var commands: Dictionary = {}  # id -> CommandDef, the mods' console commands
 var hints: Dictionary = {}     # id -> HintDef, hints for a newcomer (FirstHints)
 var actions: Dictionary = {}   # id -> ActionDef, keys of mods
@@ -238,6 +243,31 @@ func register_modifier(def: ModifierDef) -> void:
 	modifiers[def.id] = def
 
 
+func register_achievement(def: AchievementDef) -> void:
+	_note_replaced("achievement", achievements.get(def.id), def)
+	achievements[def.id] = def
+
+
+func register_kit(def: KitDef) -> void:
+	_note_replaced("kit", kits.get(def.id), def)
+	kits[def.id] = def
+
+
+func register_skin(def: SkinDef) -> void:
+	_note_replaced("skin", skins.get(def.id), def)
+	skins[def.id] = def
+
+
+func register_record(def: RecordDef) -> void:
+	_note_replaced("record", records.get(def.id), def)
+	records[def.id] = def
+
+
+func register_place(def: PlaceDef) -> void:
+	_note_replaced("place", places.get(def.id), def)
+	places[def.id] = def
+
+
 func register_intro(def: IntroDef) -> void:
 	_note_replaced("intro", intro, def)
 	intro = def
@@ -379,6 +409,11 @@ func clear() -> void:
 	modes.clear()
 	difficulties.clear()
 	modifiers.clear()
+	achievements.clear()
+	kits.clear()
+	skins.clear()
+	records.clear()
+	places.clear()
 	planets.clear()
 	journey_route.clear()
 	weathers.clear()

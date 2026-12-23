@@ -110,6 +110,8 @@ var spectators: Spectators
 var border_words: BorderWords
 ## Server: players reviving their fallen teammates.
 var revival: Revival
+## Server: what the players of the match have open (RunUnlocks).
+var unlocks: RunUnlocks
 ## Client: whom the local player watches while not alive.
 var spectator: Spectator
 ## The end of the run as sent to clients (RunStats.summary), while run_over.
@@ -268,6 +270,7 @@ func setup_server(p_seed: int) -> void:
 	camps.plan()
 	spectators = Spectators.new(self)
 	revival = Revival.new(self)
+	unlocks = RunUnlocks.new(self)
 	Net.peer_left.connect(_on_peer_left)
 	_dials_sent = Dials.revision
 
@@ -275,6 +278,7 @@ func setup_server(p_seed: int) -> void:
 ## Await it: a client with a picture builds the level over many frames, behind the loading screen. A bot is done on return.
 func setup_client(info: Dictionary, p_bot: bool) -> void:
 	is_bot = p_bot
+	Achievements.start_run()
 	ModMessages.world = self
 	autoplay = Net.has_arg("autoplay")
 	run_seed = int(info.get("seed", 0))
@@ -1048,10 +1052,12 @@ func set_character(p: Player, character_id: String) -> void:
 	p.items.clear()
 	p.items.merge(Content.innate_items())
 	if def:
-		for item_id: String in def.items:
+		var kit := unlocks.start_items(p, def)
+		for item_id: String in kit:
 			if Content.items.has(item_id):
-				p.items[item_id] = int(p.items.get(item_id, 0)) + int(def.items[item_id])
+				p.items[item_id] = int(p.items.get(item_id, 0)) + int(kit[item_id])
 	p.recompute_stats()
+	unlocks.send_skins()
 
 
 func give_item(p: Player, item_id: String, count: int = 1) -> void:
@@ -1705,8 +1711,10 @@ func _s_run_over(summary: Dictionary) -> void:
 @rpc("authority", "reliable")
 func _s_run_record(record: Dictionary) -> void:
 	run_record = record
-	if record.get("over", false):
+	if record.get("over", false) or Profile.would_earn(record):
 		Profile.record_run(record)
+	if hud:
+		Achievements.toast_fresh(hud)
 
 
 ## Left before the end, or the server is gone: what is known of the run still counts.
@@ -1741,6 +1749,7 @@ func _s_new_run() -> void:
 	if not run_record.is_empty():
 		Profile.record_run(run_record)
 		run_record = {}
+	Achievements.start_run()
 	run_over = false
 	run_summary = {}
 	run_time = 0.0

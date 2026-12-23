@@ -7,7 +7,8 @@ extends Node
 
 const DT := NetConst.PHYS_DT
 const NOBODY := {"kind": "none", "id": 0}
-const MODIFIERS := ["ambush", "bloodthirst", "hunted", "last_life", "melting_gold", "no_jump", "volatile"]
+const MODIFIERS := ["ambush", "bloodthirst", "giants", "haste", "hunted", "last_life", "melting_gold", "no_jump",
+	"swarm", "thin_air", "volatile"]
 ## A walker without a jump goes up at most this much from one height cell to the next: a 45 degree slope.
 const WALK_RISE := Level.HCELL * 1.05
 
@@ -44,7 +45,7 @@ func _check_definitions() -> void:
 		["calm", "normal", "hard", "merciless"])
 	var ids := Content.modifiers.keys()
 	ids.sort()
-	_check("seven modifiers", ids, MODIFIERS)
+	_check("the modifiers", ids, MODIFIERS)
 	var untranslated: Array = []
 	for def: RefCounted in Content.difficulties.values() + Content.modifiers.values():
 		for key: String in [def.name_key, def.desc_key]:
