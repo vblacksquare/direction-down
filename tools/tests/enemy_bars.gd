@@ -81,6 +81,10 @@ func _check_five_and_six() -> void:
 	_check("six share one", bars.map(func(b: Dictionary) -> int: return b.count), [6])
 	_check("... that says how many", bars[0].name, "×6  ПАУК")
 	_reset()
+	_spawn(5, "spider", Vector3(6.0, 0.0, 0.0))
+	_spawn(1, "spider", Vector3(6.0, 0.0, 6.0))
+	_check("... also when one stands six metres off", _build().map(func(b: Dictionary) -> int: return b.count), [6])
+	_reset()
 
 
 func _check_crowd() -> void:
