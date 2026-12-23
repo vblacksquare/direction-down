@@ -61,8 +61,10 @@ const GroundMarkKinds := preload("ground_marks.gd")
 const RunOptionsContent := preload("run_options.gd")
 const AshenCoast := preload("planet_ashen_coast.gd")
 const Hints := preload("hints.gd")
+const KeeperContent := preload("keeper.gd")
 ## Kept: its hook handlers live only as long as it does.
 var _elite_content: EliteContent
+var _keeper_content: KeeperContent
 var _run_options_content: RunOptionsContent
 var _army_content: ArmyContent
 var _camp_content: CampContent
@@ -88,6 +90,8 @@ func _mod_init() -> void:
 	_camp_content = CampContent.new(api)
 	_camp_content.register()
 	BossContent.new(api).register()
+	_keeper_content = KeeperContent.new(api)
+	_keeper_content.register()
 	_elite_content = EliteContent.new(api)
 	_elite_content.register()
 	_register_level()

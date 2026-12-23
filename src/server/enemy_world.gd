@@ -625,7 +625,8 @@ func step(dt: float) -> void:
 			v = Vector3(0.0, v.y, 0.0)
 		else:
 			sep = _separation(i, p, def.radius * body_scale[i], def.height * body_scale[i])
-			steer = (desired + sep * 1.5).limit_length(1.0) * speed[i] * fx_speed[i] * level.ground_mult(p)
+			var wading := 1.0 if def.tide_proof else level.ground_mult(p)
+			steer = (desired + sep * 1.5).limit_length(1.0) * speed[i] * fx_speed[i] * wading
 		var hv := Vector2(v.x, v.z).lerp(Vector2(steer.x, steer.z), clampf(edt * 8.0, 0.0, 1.0))
 		# A jumper in the air keeps the line of its leap.
 		if def.jump_height > 0.0 and v.y != 0.0:

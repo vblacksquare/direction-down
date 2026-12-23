@@ -81,6 +81,9 @@ func _announce(phase: String) -> void:
 			Sfx.play("tide_horn")
 		TideClock.RISING:
 			_say("TIDE_RISING", tr("TIDE_RISING_LINE") % roundi((1.0 - float(_tide.clock.rules.slow)) * 100.0))
+			# A sea that was called comes without a warning: the horn is its only one.
+			if not _tide.called.is_empty():
+				Sfx.play("tide_horn")
 		TideClock.FALLING:
 			_say("TIDE_FALLING", tr("TIDE_FALLING_LINE"))
 		_:

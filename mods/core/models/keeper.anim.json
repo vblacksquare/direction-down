@@ -1,0 +1,195 @@
+{
+	"version": 1,
+	"vertices": 12420,
+	"ids_per_row": 2048,
+	"rows_per_frame": 7,
+	"frames": 302,
+	"data": "keeper.vat",
+	"bounds": {
+		"position": [
+			-7.2487,
+			-10.5378,
+			-9.6375
+		],
+		"size": [
+			14.3885,
+			20.2565,
+			17.7823
+		]
+	},
+	"height": 8.7469,
+	"clips": {
+		"idle": {
+			"start": 0,
+			"frames": 24,
+			"fps": 5.0,
+			"loop": true,
+			"speed": 0.0
+		},
+		"walk": {
+			"start": 24,
+			"frames": 16,
+			"fps": 10.0,
+			"loop": true,
+			"speed": 2.604
+		},
+		"claw": {
+			"start": 40,
+			"frames": 20,
+			"fps": 11.176470588235295,
+			"loop": false,
+			"speed": 0.0
+		},
+		"anchor": {
+			"start": 60,
+			"frames": 23,
+			"fps": 10.0,
+			"loop": false,
+			"speed": 0.0
+		},
+		"spout": {
+			"start": 83,
+			"frames": 19,
+			"fps": 10.285714285714286,
+			"loop": false,
+			"speed": 0.0
+		},
+		"surge": {
+			"start": 102,
+			"frames": 34,
+			"fps": 7.0212765957446805,
+			"loop": false,
+			"speed": 0.0
+		},
+		"beacon": {
+			"start": 136,
+			"frames": 15,
+			"fps": 8.75,
+			"loop": false,
+			"speed": 0.0
+		},
+		"beacon_loop": {
+			"start": 151,
+			"frames": 22,
+			"fps": 6.111111111111111,
+			"loop": true,
+			"speed": 0.0
+		},
+		"beacon_end": {
+			"start": 173,
+			"frames": 7,
+			"fps": 8.571428571428571,
+			"loop": false,
+			"speed": 0.0
+		},
+		"maelstrom": {
+			"start": 180,
+			"frames": 42,
+			"fps": 8.913043478260871,
+			"loop": false,
+			"speed": 0.0
+		},
+		"arrival": {
+			"start": 222,
+			"frames": 33,
+			"fps": 6.9565217391304355,
+			"loop": false,
+			"speed": 0.0
+		},
+		"roar": {
+			"start": 255,
+			"frames": 17,
+			"fps": 8.0,
+			"loop": false,
+			"speed": 0.0
+		},
+		"death": {
+			"start": 272,
+			"frames": 30,
+			"fps": 6.904761904761904,
+			"loop": false,
+			"speed": 0.0
+		},
+		"attack": {
+			"start": 40,
+			"frames": 20,
+			"fps": 11.176470588235295,
+			"loop": false,
+			"speed": 0.0
+		}
+	},
+	"sockets": {
+		"claw": {
+			"clip": "claw",
+			"time": 1.0,
+			"position": [
+				0.0,
+				2.0,
+				-3.0
+			]
+		},
+		"anchor": {
+			"clip": "anchor",
+			"time": 1.4,
+			"position": [
+				0.0,
+				2.0,
+				-3.0
+			]
+		},
+		"spout": {
+			"clip": "spout",
+			"time": 1.25,
+			"position": [
+				0.0,
+				2.0,
+				-3.0
+			]
+		},
+		"surge": {
+			"clip": "surge",
+			"time": 3.8,
+			"position": [
+				0.0,
+				2.0,
+				-3.0
+			]
+		},
+		"beacon": {
+			"clip": "beacon",
+			"time": 1.6,
+			"position": [
+				0.0,
+				2.0,
+				-3.0
+			]
+		},
+		"maelstrom": {
+			"clip": "maelstrom",
+			"time": 3.6,
+			"position": [
+				0.0,
+				2.0,
+				-3.0
+			]
+		},
+		"arrival": {
+			"clip": "arrival",
+			"time": 3.6,
+			"position": [
+				0.0,
+				2.0,
+				-3.0
+			]
+		},
+		"attack": {
+			"clip": "attack",
+			"time": 1.0,
+			"position": [
+				0.0,
+				2.0,
+				-3.0
+			]
+		}
+	}
+}

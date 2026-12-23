@@ -6,8 +6,8 @@
 
     uv run tools/music/compose.py [out_dir [track ...]]      # default: mods/core/sounds/music, all tracks
 
-Writes menu.ogg, run_atmo.ogg, run_rhythm.ogg, run_guitar.ogg, run_perc.ogg and boss.ogg (stereo,
-44.1 kHz). The notes are here; the instruments are recordings from the sound library of Logic Pro, which
+Writes menu.ogg, run_atmo.ogg, run_rhythm.ogg, run_guitar.ogg, run_perc.ogg, boss.ogg and boss_sea.ogg
+(stereo, 44.1 kHz). The notes are here; the instruments are recordings from the sound library of Logic Pro, which
 must be installed with its content (tools/music/sampler.py), and the synths are computed. The sound is the
 same on every run, the files are not byte for byte: the Ogg stream number is random.
 
@@ -36,6 +36,7 @@ TRACKS = {
     "run_guitar": (120, 64, -21.5, -10.5),
     "run_perc": (120, 64, -24.0, -10.5),
     "boss": (150, 64, -15.5, -1.5),
+    "boss_sea": (108, 64, -15.5, -1.5),
 }
 STEPS = 16
 
@@ -650,8 +651,67 @@ def boss(loop, rng):
         + voices * fx.db(-7.0) + strings * fx.db(-9.0)
 
 
+# --- The boss of the dead sea ---------------------------------------------------
+#
+# The same chords and theme as the first boss, drowned: half the drive at 108 bpm, drums that come in like waves, the
+# theme an octave down, choir and cellos under all of it.
+
+def sea_riff():
+    out = []
+    for bar in range(64):
+        root = CHORDS[boss_chord(bar)][0]
+        if bar < FULL or CRUSH <= bar < END:
+            if bar % 2 == 0:
+                out.append((bar, 0, 30, root, False, 112))
+        elif LEAD <= bar < CRUSH:
+            out += [(bar, 0, 8, root, False, 120), (bar, 8, 6, root, False, 112), (bar, 14, 2, root, True, 110)]
+        else:
+            other = 41 if bar % 2 == 0 else 46
+            out += [(bar, 0, 6, 40, False, 125), (bar, 6, 2, 40, True, 114), (bar, 8, 6, other, False, 122),
+                (bar, 14, 2, 40, True, 112)]
+    return out
+
+
+def boss_sea(loop, rng):
+    riff = sea_riff()
+    guitars = twin_rhythm(loop, riff, rng, 30.0)
+    low = [(bar, step, length, root - 12 if root - 12 >= 28 else root, 116 if not muted else 104)
+        for bar, step, length, root, muted, _ in riff]
+    bass = stereo(fx.level(bass_guitar(loop, low, rng, 22.0), -18.0), 0.0)
+    theme = [(bar, step, length, note - 12, *slide) for bar, step, length, note, *slide in BOSS_MELODY]
+    lead = solo(loop, moved(theme, LEAD) + moved(theme, END), rng, -0.15, wet=0.45) \
+        + solo(loop, moved([(b, s, n, note - 12) for b, s, n, note in BOSS_HARMONY], END), rng, 0.45) * fx.db(-3.0)
+    hits, arp = [], []
+    for bar in range(64):
+        odd, last = bar % 2, bar % 8 == 7
+        if bar % 8 == 0:
+            hits += [(bar, 0, CRASH, 118), (bar, 0, CRASH_2, 104, 0.8)]
+        if bar < FULL or CRUSH <= bar < END:
+            # A swell of toms, rising and breaking on the next bar.
+            hits += [(bar, 0, KICK, 112), (bar, 0, TOMS[3], 112)]
+            if odd:
+                hits += [(bar, step, TOMS[3] if step < 12 else TOMS[2], 50 + step * 5) for step in range(8, 16)]
+        else:
+            hits += [(bar, step, KICK, 122) for step in ((0, 7) if not odd else (0, 3, 7, 10) if bar >= END else (0, 6))]
+            hits += [(bar, 8, SNARE, 126)]
+            hits += [(bar, step, RIDE if bar >= LEAD else OPEN_HAT, 100 if step == 0 else 82, 0.7) for step in range(0, 16, 4)]
+        if last:
+            fill = [TOMS[0], TOMS[0], TOMS[1], TOMS[1], TOMS[2], TOMS[2], TOMS[3], TOMS[3]]
+            hits += [(bar, 8 + i, drum, 100 + i * 3) for i, drum in enumerate(fill)]
+        a, _, c, d = CHORDS[boss_chord(bar)][2]
+        ladder = (a, c, d, a + 12, d, c, a, d)
+        arp += [(bar, step, ladder[step // 2] + 12, 1.0 if step % 8 == 0 else 0.6) for step in range(0, 16, 2)]
+    kit = fx.level(drums(loop, hits, rng, 0.35), -20.0)
+    synth = fx.echo(synth_arpeggio(loop, arp, rng, dark=450.0, bright=2000.0, swells=8), loop.step * 3, 0.5, 0.4)
+    held = [(bar, 2, CHORDS[boss_chord(bar)][2]) for bar in range(0, 64, 2)]
+    voices = fx.reverb(choir(loop, [(b, n, notes[-2:]) for b, n, notes in held]), fx.CHURCH, 0.6)
+    strings = fx.reverb(cellos(loop, [(b, n, notes[:2]) for b, n, notes in held], 104), fx.HALL, 0.45)
+    loop.sound += guitars * fx.db(-1.0) + bass * fx.db(1.0) + kit * fx.db(2.5) + lead * fx.db(-0.5) \
+        + synth * fx.db(-12.0) + voices * fx.db(-5.0) + strings * fx.db(-6.0)
+
+
 COMPOSERS = {"menu": menu, "run_atmo": run_atmo, "run_rhythm": run_rhythm, "run_guitar": run_guitar,
-    "run_perc": run_perc, "boss": boss}
+    "run_perc": run_perc, "boss": boss, "boss_sea": boss_sea}
 
 
 def master(sound, rms_db, peak_db):
