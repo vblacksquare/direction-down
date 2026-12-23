@@ -8,7 +8,7 @@ extends RefCounted
 ## stands in its lane towards it, and water bursting up under the players. "Flood": it calls the sea in over its arena,
 ## which slows all but it, and lets the ninth wave loose, which leaves only small dry circles. "Dead water": the sea
 ## rises higher, the lamp's beams sweep the arena and a maelstrom drags everybody to the middle.
-## Numbers are placeholders until balancing; tools/tests/keeper_balance.gd measures them against the Rotten Tree.
+## Numbers are placeholders until balancing; tools/tests/perf/boss_balance.gd measures them against the Rotten Tree.
 
 const KeeperFx := preload("keeper_fx.gd")
 
@@ -99,12 +99,12 @@ func _attacks() -> void:
 		"windup": 1.25, "cooldown": 6.5, "max_range": 60.0, "knock": 3.0, "knock_up": 12.0, "hit_sound": "keeper_spout",
 		"recover": 0.5, "strike_view": KeeperFx.spouts, "shove": false})
 	# The ninth wave over all but the dry circles.
-	attack.call({"id": "keeper_surge", "anim": "surge", "shape": "keeper_surge", "radius": SURGE_RADIUS, "damage": 40.0,
+	attack.call({"id": "keeper_surge", "anim": "surge", "shape": "keeper_surge", "radius": SURGE_RADIUS, "damage": 34.0,
 		"windup": 3.8, "recover": 0.9, "cooldown": 14.0, "max_range": 40.0, "knock": 11.0, "knock_up": 7.0,
 		"values": {"radius": SURGE_RADIUS}, "hit_sound": "keeper_surge", "strike_view": KeeperFx.surge})
 	# The lamp turns: beams over the arena, to be jumped over.
 	attack.call({"id": "keeper_beacon", "anim": "beacon", "shape": "beams", "count": 2, "length": 28.0, "width": 1.3,
-		"spin": 50.0, "duration": 4.5, "beam_height": 0.75, "damage": 26.0, "damage_type": "magical", "windup": 1.6,
+		"spin": 50.0, "duration": 4.5, "beam_height": 0.75, "damage": 21.0, "damage_type": "magical", "windup": 1.6,
 		"recover": 0.6, "cooldown": 13.0, "max_range": 80.0, "hit_sound": "keeper_lamp", "shove": false})
 	# A maelstrom: the sea drags everybody to it, and breaks over the middle.
 	attack.call({"id": "keeper_maelstrom", "anim": "maelstrom", "shape": "keeper_maelstrom", "radius": 7.5,
