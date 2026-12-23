@@ -103,6 +103,9 @@ static func _buy(world: World, p: Player, object: Dictionary, key: Variant) -> D
 	var price := MapObjects.price(offer[1], world.difficulty)
 	if p.gold < price:
 		return {"error": "HUD_NOT_ENOUGH_GOLD"}
+	var refused := world.take_refusal(p, offer[0])
+	if refused != "":
+		return {"error": refused}
 	p.gold -= price
 	offer[2] = p.player_name
 	world.give_item(p, offer[0])
@@ -155,9 +158,14 @@ static func _exchange(world: World, p: Player, object: Dictionary, key: Variant)
 		return {"error": "HUD_NOT_ENOUGH_GOLD"}
 	var def := MapObjects.def_of(object)
 	var rarity := (Content.items[key] as ItemDef).rarity
-	var got := world.objects.roll_item(def.roll_tier, {rarity: 1.0}, [key])
+	var full: Array = Content.items.values().filter(func(d: ItemDef) -> bool:
+		return d.room(p.character, int(p.items.get(d.id, 0))) < 1).map(func(d: ItemDef) -> String: return d.id)
+	var got := world.objects.roll_item(def.roll_tier, {rarity: 1.0}, [key] + full, p)
 	if got == "":
 		return {"error": "HUD_TRADE_GONE"}
+	var refused := world.take_refusal(p, got)
+	if refused != "":
+		return {"error": refused}
 	p.gold -= price
 	world.take_item(p, key)
 	world.give_item(p, got)

@@ -5,8 +5,10 @@ extends RefCounted
 
 
 ## `enemy`: the body is an enemy's, which hooks may treat otherwise (a player's base holds only what its character has
-## of its own).
-static func compute(base: Dictionary, items: Dictionary, enemy: bool = false) -> Dictionary:
+## of its own). `extra`: stat id -> what comes on top of the items (status effects, World.set_modifier). `body` (a body
+## reference) and `world`: for the hook, where they are known.
+static func compute(base: Dictionary, items: Dictionary, enemy: bool = false, extra: Dictionary = {},
+		body: Dictionary = {}, world: World = null) -> Dictionary:
 	var out: Dictionary = {}
 	for def: StatDef in Content.stats.values():
 		out[def.id] = def.default_value
@@ -19,12 +21,19 @@ static func compute(base: Dictionary, items: Dictionary, enemy: bool = false) ->
 		var stacks := int(items[item_id])
 		for stat_id in def.stats:
 			out[stat_id] = float(out.get(stat_id, 0.0)) + float(def.stats[stat_id]) * stacks
-	Hooks.emit("stats.compute", {"stats": out, "base": base, "items": items, "enemy": enemy})
+	add(out, extra)
+	Hooks.emit("stats.compute", {"stats": out, "base": base, "items": items, "enemy": enemy, "body": body, "world": world})
 	for id in out:
 		var def: StatDef = Content.stats.get(id)
 		if def:
 			out[id] = clampf(out[id], def.min_value, def.max_value)
 	return out
+
+
+## Adds `times` of the numbers of `more` to those of `into`.
+static func add(into: Dictionary, more: Dictionary, times: int = 1) -> void:
+	for id: String in more:
+		into[id] = float(into.get(id, 0.0)) + float(more[id]) * times
 
 
 ## `base` with what an enemy's definition adds of its own (EnemyDef.stats): on top of what `base` names, else of the

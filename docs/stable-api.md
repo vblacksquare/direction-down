@@ -95,11 +95,13 @@ What `api.after` returns.
 | `var currencies: Currencies` | Currencies |
 | `var objectives: Objectives` | Objectives |
 | `func pass_item(from: Player, to: Player, item_id: String, count: int = 1) -> bool` | Server: hands items from one player to another; not a find |
-| `func give_item(p: Player, item_id: String, count: int = 1) -> void` | Server: gives a player an item |
+| `func give_item(p: Player, item_id: String, count: int = 1) -> int` | Server: gives a player an item; since API 1.18 returns how many it took |
+| `func take_refusal(p: Player, item_id: String, count: int = 1) -> String` | Server, since API 1.18: why a player could not be given an item now (translation key), or "" |
 | `func spawn_ally(def_id: String, position: Vector3, owner: Dictionary = {}, options: Dictionary = {}) -> int` | Server: a new enemy that fights for the players, of an owner; its slot, or -1 |
 | `func set_targeting(target: Dictionary, data: Dictionary, source: String) -> bool` | Server: hides a body from the enemies, or has it draw them more (stealth, taunt, decoy) |
 | `func take_item(p: Player, item_id: String, count: int = 1) -> bool` | Server: takes copies of an item away from a player; false if they do not have so many |
-| `func set_character(p: Player, character_id: String) -> void` | Server: makes a player another character, with its starting items only |
+| `func set_character(p: Player, character_id: String, keep_items := false) -> void` | Server: makes a player another character and tells every client; `keep_items` (since API 1.18): what it collected stays |
+| `func set_modifier(ref: Dictionary, source: String, stats: Dictionary) -> bool` | Server, since API 1.18: stats a source adds to a player or enemy on top of its items |
 | `func alive_player_count() -> int` | Players alive |
 | `func alive_player_targets() -> Array` | Server: `[peer, position]` of every living player |
 | `func call_tide(height: float, seconds: float = 6.0) -> bool` | Server: calls the sea to a height over some seconds; false on a level without a tide |
@@ -122,8 +124,8 @@ What `api.after` returns.
 | `func ref_stacks(r: Dictionary, item_id: String) -> int` | ... how many of an item it has |
 | `func ref_pos(r: Dictionary) -> Vector3` | ... where its middle is |
 | `func ref_aim(r: Dictionary) -> Dictionary` | ... from where and in what direction it aims |
-| `func ref_heal(r: Dictionary, amount: float) -> void` | ... heals it |
-| `func restore_mana(r: Dictionary, amount: float) -> void` | ... gives it mana |
+| `func ref_heal(r: Dictionary, amount: float, source: Dictionary = {}, reason := "heal") -> void` | ... heals it ("heal.before"; `source` and `reason` since API 1.18) |
+| `func restore_mana(r: Dictionary, amount: float, source: Dictionary = {}, reason := "restore") -> void` | ... gives it mana ("mana.before"; `source` and `reason` since API 1.18) |
 | `func zone_point(r: Dictionary, reach: float) -> Vector3` | The ground an ability with a `zone` goes off on |
 | `func aim_ray(origin: Vector3, dir: Vector3, max_range: float, shooter: Dictionary = {}, wide := 0.0) -> Dictionary` | The first thing along a ray, level or enemy |
 | `func shot_ray(shooter: Dictionary, origin: Vector3, dir: Vector3, max_range: float, wide := 0.0) -> Dictionary` | The first thing a caster's shot hits |
@@ -171,6 +173,7 @@ Client: visual effects by id, see `api.vfx`.
 | `var gold` |  |
 | `var items: Dictionary` | Item id -> count; change it with `world.give_item` |
 | `var stats: Dictionary` | Stat id -> value, computed |
+| `var modifiers: Dictionary` | Since API 1.18: source -> {stat: value}, what `world.set_modifier` added; change it with that |
 | `var motor` | State of the movement, see Movement |
 | `var ability_state: Dictionary` | Ability id -> its charges and cooldown |
 | `var yaw` | Where it looks, radians |
@@ -348,7 +351,7 @@ Client: visual effects by id, see `api.vfx`.
 | `func tell(peer: int, object: Dictionary, key: String, values: Array = []) -> void` | Server: a short line on one player's screen, or everyone's |
 | `func remove(id: int) -> void` | Server: takes one off the map |
 | `func price_of(p: Player, object: Dictionary) -> Dictionary` | `{currency, price}` for a player ("object.price") |
-| `func roll_item(tier: String, weights: Dictionary, without: Array = []) -> String` | Server: draws an item as a chest would |
+| `func roll_item(tier: String, weights: Dictionary, without: Array = [], player: Player = null) -> String` | Server: draws an item as a chest would |
 | `func move(id: int, to: Vector3, seconds: float) -> void` | Server: moves one to a place over some seconds |
 
 ### Pings
@@ -452,6 +455,9 @@ Static.
 | --- | --- |
 | `static func held(frame: Array, id: String) -> bool` | Whether an ability's key is down in an input frame |
 | `static func index_of(id: String) -> int` |  |
+| `static func cost_of(def: AbilityDef, stats: Dictionary) -> float` | Since API 1.18: the mana a use costs a body with these stats |
+| `static func cooldown_of(def: AbilityDef, stats: Dictionary) -> float` | Since API 1.18: the seconds a charge takes to come back to it |
+| `static func recharge_length(s: Array, def: AbilityDef) -> float` | Since API 1.18: how long the recharge of an entry of `ability_state` takes |
 
 ### ProjectileWorld
 

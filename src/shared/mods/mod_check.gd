@@ -41,6 +41,9 @@ static func run(subscriptions: Array) -> Array[String]:
 				out.append(_unknown(def.mod_id, what, "stat", stat, Content.stats.keys()))
 		if def.ability != "" and not Content.abilities.has(def.ability):
 			out.append(_unknown(def.mod_id, what, "ability", def.ability, Content.abilities.keys()))
+		for character: Variant in def.characters:
+			if not Content.characters.has(character):
+				out.append(_unknown(def.mod_id, what, "character", str(character), Content.characters.keys()))
 		for trigger: Variant in def.triggers:
 			if str(trigger) not in ItemDef.TRIGGERS:
 				out.append(_unknown(def.mod_id, what, "trigger", str(trigger), ItemDef.TRIGGERS))
@@ -60,6 +63,9 @@ static func run(subscriptions: Array) -> Array[String]:
 		for item_id: String in def.items:
 			if not Content.items.has(item_id):
 				out.append(_unknown(def.mod_id, "character " + def.id, "item", item_id, Content.items.keys()))
+			elif (Content.items[item_id] as ItemDef).room(def.id, 0) < int(def.items[item_id]):
+				out.append("%s: character %s starts with more of %s than its max_copies or characters allow" % [def.mod_id,
+					def.id, item_id])
 		for stat: String in def.stats:
 			if not Content.stats.has(stat):
 				out.append(_unknown(def.mod_id, "character " + def.id, "stat", stat, Content.stats.keys()))
@@ -79,6 +85,9 @@ static func run(subscriptions: Array) -> Array[String]:
 	for def: EffectDef in Content.effects.values():
 		if def.damage_type not in types:
 			out.append(_unknown(def.mod_id, "effect " + def.id, "damage type", def.damage_type, types))
+		for stat: String in def.stats:
+			if not Content.stats.has(stat):
+				out.append(_unknown(def.mod_id, "effect " + def.id, "stat", stat, Content.stats.keys()))
 	for def: AbilityDef in Content.abilities.values():
 		if def.weapon == null:
 			continue

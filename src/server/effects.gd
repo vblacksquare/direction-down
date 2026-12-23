@@ -12,18 +12,22 @@ const MAX_DOT_NUMBERS := 6
 
 static var _defs: Array[EffectDef] = []
 static var _index: Dictionary = {}
+## Whether any effect changes stats (EffectDef.stats): without one, nobody has to watch for it.
+static var any_stats := false
 
 
 ## Call once after mods are loaded.
 static func build_table() -> void:
 	_defs.clear()
 	_index.clear()
+	any_stats = false
 	for def: EffectDef in Content.effects.values():
 		if _defs.size() >= 63:
 			push_error("[effects] too many effects, '%s' ignored" % def.id)
 			continue
 		_index[def.id] = _defs.size()
 		_defs.append(def)
+		any_stats = any_stats or not def.stats.is_empty()
 
 
 static func defs() -> Array[EffectDef]:
@@ -89,6 +93,16 @@ static func stacks(world: World, body: Dictionary, id: String) -> int:
 		var s: Variant = (world.players[body.id] as Player).effects.get(e)
 		return 0 if s == null else int(s[1])
 	return world.enemies.effect_stacks(body.id, e)
+
+
+## [effect index, stacks, ...] of those of a player's effects that change stats, to see when they do.
+static func stat_key(effects: Dictionary) -> Array:
+	var out: Array = []
+	for e: int in effects:
+		if not _defs[e].stats.is_empty():
+			out.append(e)
+			out.append(effects[e][1])
+	return out
 
 
 static func expired(world: World, target: Dictionary, e: int) -> void:

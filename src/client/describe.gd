@@ -62,12 +62,18 @@ static func stat_sources(def: StatDef, stats: Dictionary, items: Dictionary, eff
 		if not def.flag:
 			text += ": " + amount(gain, def.unit, true)
 		lines.append("[color=#%s]%s[/color]" % [Content.rarity_color(from.rarity).to_html(false), text])
-	# Mods change stats in the hook "stats.compute" too. At a limit the difference is only what was cut off.
+	for e: int in effects:
+		sum += float(Effects.defs()[e].stats.get(def.id, 0.0)) * int(effects[e][1])
+	# Mods change stats with World.set_modifier and in the hook "stats.compute" too. At a limit the difference is only what was cut off.
 	var limited := v <= def.min_value or v >= def.max_value
 	if not def.flag and not limited and not is_equal_approx(sum, v):
 		lines.append("%s: %s" % [t("STAT_FROM_OTHER"), amount(v - sum, def.unit, true)])
 	for e: int in effects:
 		var effect_def := Effects.defs()[e]
+		if effect_def.stats.has(def.id):
+			var more := float(effect_def.stats[def.id]) * int(effects[e][1])
+			lines.append("[color=#%s]%s: %s[/color]" % [effect_def.color.lightened(0.25).to_html(false),
+				label(effect_def.name_key, effect_def.id), amount(more, def.unit, true)])
 		var change := 0.0
 		match def.id:
 			"armor": change = effect_def.armor
@@ -102,6 +108,11 @@ static func effect(def: EffectDef, stacks: int) -> PackedStringArray:
 			["EFFECT_PHYSICAL_RESIST", def.physical_resist, "%"]]:
 		if part[1] != 0.0:
 			lines.append("%s: %s" % [t(part[0]), amount(float(part[1]) * stacks, part[2], true)] + each.call(float(part[1]), part[2]))
+	for stat_id: String in def.stats:
+		var stat: StatDef = Content.stats.get(stat_id)
+		if stat and not stat.flag:
+			var v := float(def.stats[stat_id])
+			lines.append("%s: %s" % [label(stat.name_key, stat_id), amount(v * stacks, stat.unit, true)] + each.call(v, stat.unit))
 	return lines
 
 

@@ -90,6 +90,8 @@ var hud: Hud
 ## Chests, barrels and other map objects, and dropped items.
 var objects: MapObjects
 var pickups: Pickups
+## Characters of the players and what mods change of them.
+var builds: Builds
 ## Walls, doors, roofs and bridges put into the level during the run.
 var solids: Solids
 var pings: Pings
@@ -256,6 +258,8 @@ func _ready() -> void:
 	add_child(objectives)
 	pings = Pings.new()
 	add_child(pings)
+	builds = Builds.new(self)
+	add_child(builds)
 	scenes = Scenes.new()
 	add_child(scenes)
 	pause_holds = PauseHolds.new()
@@ -1069,7 +1073,10 @@ func ref_max_health(r: Dictionary) -> float:
 	return enemies.max_hp[r.id]
 
 
-func ref_heal(r: Dictionary, amount: float) -> void:
+## source and reason ("heal", "regen", "lifesteal", a mod's own) are what "heal.before" is told; it may change the amount.
+func ref_heal(r: Dictionary, amount: float, source: Dictionary = {}, reason := "heal") -> void:
+	if Hooks.has_handlers("heal.before"):
+		amount = builds.gain("heal.before", r, source, reason, amount)
 	if r.kind == "player":
 		var p: Player = players[r.id]
 		p.hp = minf(p.hp + amount, p.stats["max_health"])
@@ -1077,9 +1084,12 @@ func ref_heal(r: Dictionary, amount: float) -> void:
 		enemies.hp[r.id] = minf(enemies.hp[r.id] + amount, enemies.max_hp[r.id])
 
 
-func restore_mana(r: Dictionary, amount: float) -> void:
+## source and reason ("restore", "regen", a mod's own) are what "mana.before" is told.
+func restore_mana(r: Dictionary, amount: float, source: Dictionary = {}, reason := "restore") -> void:
 	var p: Player = players.get(r.id)
 	if p:
+		if Hooks.has_handlers("mana.before"):
+			amount = builds.gain("mana.before", r, source, reason, amount)
 		p.mana = minf(p.mana + amount, p.stats["max_mana"])
 
 
@@ -1186,42 +1196,54 @@ func announce_gain(currency: String, from: Vector3, amount: float, peers: Array)
 
 
 ## Server: the player becomes `character_id` (an unknown id: the default character) with its starting
-## items and nothing else, besides the ones every character gets from the game (ItemDef.innate).
-func set_character(p: Player, character_id: String) -> void:
-	var def := Content.character(character_id)
-	p.character = def.id if def else ""
-	p.items.clear()
-	p.items.merge(Content.innate_items(p.character))
-	if def:
-		var kit := unlocks.start_items(p, def)
-		for item_id: String in kit:
-			if Content.items.has(item_id):
-				p.items[item_id] = int(p.items.get(item_id, 0)) + int(kit[item_id])
-	p.recompute_stats()
-	unlocks.send_skins()
+## items and nothing else, besides the ones every character gets from the game (ItemDef.innate). keep_items: what it
+## has collected stays, only what the old character came with is swapped for the new one's, and it keeps its share
+## of health. Every client is told.
+func set_character(p: Player, character_id: String, keep_items := false) -> void:
+	builds.set_character(p, character_id, keep_items)
 
 
-func give_item(p: Player, item_id: String, count: int = 1) -> void:
+## Server: what a mod's `source` adds to the stats of a player or an enemy on top of its items ({stat id: value}),
+## until the next run or until it is set anew; an empty dictionary takes it away. The body keeps its share of health.
+## False if there is no such body.
+func set_modifier(ref: Dictionary, source: String, stats: Dictionary) -> bool:
+	return builds.set_modifier(ref, source, stats)
+
+
+## Server: gives a player copies of an item and returns how many it took: none, or fewer, if the item's max_copies or
+## characters or the hook "item.before_take" say so.
+func give_item(p: Player, item_id: String, count: int = 1) -> int:
 	if not Content.items.has(item_id):
 		push_warning("[items] no item '%s' to give: a mod may have removed it" % item_id)
-		return
-	p.items[item_id] = int(p.items.get(item_id, 0)) + count
-	p.recompute_stats()
-	Hooks.emit("item.picked", {"world": self, "player": {"kind": "player", "id": p.peer_id}, "item": item_id, "count": count})
-	for rp in ready_peers:
-		_s_player_items.rpc_id(rp, p.peer_id, p.items)
-	push_event(["pickup", p.peer_id, item_id])
+		return 0
+	var n: int = builds.terms(p, item_id, count, "give").count
+	if n > 0:
+		builds.add(p, item_id, n)
+	return n
+
+
+## Server: why a player could not be given this item now, a translation key; "" if it could.
+func take_refusal(p: Player, item_id: String, count: int = 1) -> String:
+	return builds.terms(p, item_id, count, "check").why
 
 
 ## Server: hands copies of an item from one player to another; false, and nothing changed, if it cannot be. It is
 ## not a find: "item.picked" is not emitted, "item.passed" is.
 func pass_item(from: Player, to: Player, item_id: String, count: int = 1) -> bool:
-	if from == null or to == null or from == to or not Content.items.has(item_id) or not take_item(from, item_id, count):
+	if from == null or to == null or from == to or not Content.items.has(item_id) or count < 1 \
+			or int(from.items.get(item_id, 0)) < count:
 		return false
+	var allowed := builds.terms(to, item_id, count, "pass")
+	count = mini(count, allowed.count)
+	if count < 1 or not take_item(from, item_id, count):
+		builds.tell(to, allowed.why)
+		return false
+	var before := to.items.duplicate()
 	to.items[item_id] = int(to.items.get(item_id, 0)) + count
 	to.recompute_stats()
 	for rp in ready_peers:
 		_s_player_items.rpc_id(rp, to.peer_id, to.items)
+	builds.changed(to, before)
 	Hooks.emit("item.passed", {"world": self, "from": {"kind": "player", "id": from.peer_id},
 		"to": {"kind": "player", "id": to.peer_id}, "item": item_id, "count": count})
 	return true
@@ -1233,6 +1255,7 @@ func take_item(p: Player, item_id: String, count: int = 1) -> bool:
 	if count < 1 or have < count:
 		return false
 	var health := p.hp
+	var before := p.items.duplicate()
 	if have == count:
 		p.items.erase(item_id)
 	else:
@@ -1241,6 +1264,7 @@ func take_item(p: Player, item_id: String, count: int = 1) -> bool:
 	p.hp = minf(health, float(p.stats["max_health"]))
 	for rp in ready_peers:
 		_s_player_items.rpc_id(rp, p.peer_id, p.items)
+	builds.changed(p, before)
 	return true
 
 
@@ -1586,11 +1610,12 @@ func _reset_run(choose: bool = true) -> void:
 	objects.spawn()
 	if is_server:
 		camps.plan()
+	builds.new_run()
 	for p: Player in players.values():
 		p.reset_status()
 		p.own_size = 1.0
 		p.own_time = 1.0
-		set_character(p, p.character)
+		set_character(p, builds.next_run_character(p))
 		p.alive = true
 		p.waiting = false
 		p.gold = 0.0
@@ -1676,6 +1701,7 @@ func _ready_from(peer: int, character: String, n: int) -> void:
 		if _reachable(rp):
 			_s_spawn_player.rpc_id(rp, np.peer_id, np.player_name, np.items, np.position, np.yaw, np.pitch,
 				np.character)
+	builds.entered(peer, np)
 	objectives.send_to(peer)
 	currencies.send_to(peer)
 	looks.send_to(peer)
@@ -1718,13 +1744,15 @@ func _set_timeout(peer: int, least: int, most: int) -> void:
 ## late watches (Spectators).
 func _join_player(peer: int, pname: String, character: String) -> Player:
 	var np := _create_player(peer, pname, false, level.player_spawn_point(rng))
-	set_character(np, character)
+	set_character(np, builds.joining(character, saved_players.get(pname, {})))
 	np.hp = np.stats["max_health"]
 	np.mana = np.stats["max_mana"]
 	var returning := saved_players.has(pname)
 	if returning:
+		var before := np.items.duplicate()
 		np.restore_state(saved_players[pname])
 		saved_players.erase(pname)
+		builds.changed(np, before)
 		# The character they left as may not be the one picked now.
 		unlocks.send_skins()
 		print("[server] restored %s: hp=%.0f mana=%.0f gold=%.0f items=%s at %s" % [

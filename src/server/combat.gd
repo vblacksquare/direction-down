@@ -8,8 +8,8 @@ class_name Combat
 ## proc > 0 marks a real attack: it can crit, be evaded and trigger on-hit items.
 ## Item effects deal their extra damage with proc = 0 so they don't trigger each other endlessly.
 ##
-## Order: damage_pct and crits, "damage.before", evasion (physical attacks only), armor or magic
-## resist (pure ignores both), barriers, health, lifesteal ("lifesteal" for attacks, "spell_lifesteal"
+## Order: damage_pct and crits ("damage.crit" sets their chance), "damage.before", evasion (physical attacks only), armor
+## or magic resist (pure ignores both), "damage.apply", barriers, health, lifesteal ("lifesteal" for attacks, "spell_lifesteal"
 ## for the rest: abilities, item effects, damage over time), "damage.after".
 
 
@@ -32,12 +32,19 @@ static func deal(world: World, attacker: Dictionary, target: Dictionary, amount:
 	}
 	if proc > 0.0:
 		var chance := float(a_stats.get("crit_chance", 0.0)) / 100.0
+		var mult := float(a_stats.get("crit_mult", 2.0))
+		if Hooks.has_handlers("damage.crit"):
+			var rolled := {"world": world, "attacker": attacker, "target": target, "amount": ctx.amount, "type": dtype,
+				"proc": proc, "tags": tags, "chance": chance, "mult": mult, "cancel": false}
+			Hooks.emit("damage.crit", rolled)
+			chance = 0.0 if rolled.cancel else maxf(float(rolled.chance), 0.0)
+			mult = float(rolled.mult)
 		var crits := int(floor(chance))
 		if roll(world, attacker, chance - floor(chance)):
 			crits += 1
 		if crits > 0:
 			ctx.crits = crits
-			ctx.amount *= 1.0 + (float(a_stats.get("crit_mult", 2.0)) - 1.0) * crits
+			ctx.amount *= 1.0 + (mult - 1.0) * crits
 
 	# A shield bearer's cover: only against what a player strikes with.
 	if proc > 0.0 and target.kind == "enemy" and not tags.get("dot", false) and (attacker.get("kind") == "player"
@@ -65,6 +72,10 @@ static func deal(world: World, attacker: Dictionary, target: Dictionary, amount:
 	if own and own.resist_stat != "":
 		ctx.amount *= 1.0 - minf(float(t_stats.get(own.resist_stat, 0.0)), 100.0) / 100.0
 	ctx.amount = maxf(ctx.amount, 0.0)
+	Hooks.emit("damage.apply", ctx)
+	if ctx.cancel:
+		return ctx
+	ctx.amount = maxf(float(ctx.amount), 0.0)
 	# Barriers take their share first; `amount` stays the whole hit, `absorbed` is the barriers' part.
 	ctx.absorbed = Barriers.absorb(world, target, ctx.type, ctx.amount)
 	# A boss does not go past a phase that waits to be seen (EnemyDef.boss "gate").
@@ -92,7 +103,7 @@ static func deal(world: World, attacker: Dictionary, target: Dictionary, amount:
 
 	var lifesteal := float(a_stats.get("lifesteal" if proc > 0.0 else "spell_lifesteal", 0.0))
 	if lifesteal > 0.0 and world.ref_alive(attacker):
-		world.ref_heal(attacker, ctx.amount * lifesteal / 100.0)
+		world.ref_heal(attacker, ctx.amount * lifesteal / 100.0, attacker, "lifesteal")
 
 	Hooks.emit("damage.after", ctx)
 	if ctx.killed:
