@@ -15,6 +15,8 @@ const CARD_PADDING := 12
 const GAP := 10
 const MARGIN := 20
 const ICON_GAP := 5
+## Seconds before a gamepad can press a button here: the hero died with a thumb on A.
+const PAD_ARM := 1.0
 
 var again_button: Button
 var menu_button: Button
@@ -30,11 +32,13 @@ var _scroll: ScrollContainer
 var _ready_count := 0
 var _total := 0
 var _time_left := 0.0
+var _shown_for := 0.0
 
 
 func _init() -> void:
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	visible = false
+	add_to_group(PadNav.GROUP)
 
 
 func _ready() -> void:
@@ -131,6 +135,7 @@ func show_summary(summary: Dictionary, local_name: String = "") -> void:
 	_status.text = ""
 	_total = 0
 	_scroll.scroll_vertical = 0
+	_shown_for = 0.0
 	visible = true
 	Hooks.emit("summary.shown", {"screen": self, "summary": summary, "box": _team_lines, "cards": cards,
 		"footer": _footer})
@@ -144,7 +149,17 @@ func set_votes(ready_count: int, total: int, time_left: float) -> void:
 	_show_status()
 
 
+func pad_focus() -> Control:
+	return again_button
+
+
 func _process(delta: float) -> void:
+	if visible:
+		# Focus, and with it a gamepad, only for a pad in use and only after a moment.
+		_shown_for += MatchClock.real_delta(delta)
+		var mode := Control.FOCUS_ALL if Gamepad.active and _shown_for >= PAD_ARM else Control.FOCUS_NONE
+		for b: Button in [again_button, lobby_button, menu_button]:
+			b.focus_mode = mode
 	if visible and _total > 0:
 		_time_left = maxf(_time_left - delta, 0.0)
 		_show_status()

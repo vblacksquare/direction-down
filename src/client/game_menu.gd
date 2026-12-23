@@ -12,6 +12,14 @@ var _pause: Button
 var _note: Label
 
 
+func _init() -> void:
+	add_to_group(PadNav.GROUP)
+
+
+func pad_back() -> void:
+	resume_requested.emit()
+
+
 func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	# Darkens the game behind; also keeps clicks from reaching it, where a click would capture the mouse.
@@ -67,7 +75,7 @@ func _show_pause() -> void:
 	elif paused:
 		_note.text = tr("HUD_RESUMING") % [ceili(world.resume_in), world.pause_by]
 	else:
-		_note.text = tr("GAME_MENU_NOTE") % Binds.text(Binds.event_of("pause"))
+		_note.text = tr("GAME_MENU_NOTE") % Binds.hint("pause")
 
 
 func open_settings() -> SettingsMenu:

@@ -50,6 +50,7 @@ func _ready() -> void:
 	TranslationServer.set_locale(Mods.language(Settings.values.language))
 	InputSetup.apply_mods()
 	AbilityBinds.load_saved()
+	Gamepad.ensure_added(self).lost.connect(_on_pad_lost)
 	_open_console()
 	Net.welcomed.connect(_on_welcomed)
 	Net.rejected.connect(_on_rejected)
@@ -481,6 +482,12 @@ func _unhandled_input(event: InputEvent) -> void:
 	if _game_menu:
 		_close_game_menu()
 	else:
+		_open_game_menu()
+
+
+## The player whose gamepad is gone gets the menu; the match goes on for the others.
+func _on_pad_lost() -> void:
+	if world and not world.is_server and not world.is_bot and _game_menu == null:
 		_open_game_menu()
 
 

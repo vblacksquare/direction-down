@@ -766,6 +766,8 @@ func _pull(ctx: Dictionary) -> void:
 it, the player has to choose one), `hold`. A `both` mod's key travels with the player's input: `ActionDef.pressed(frame, id)` in the
 hooks above, and `action.pressed` on the server for one without `hold`. A `client` mod reads its own with
 `Input.is_action_just_pressed(def.action())`. The mods together have room for 24 keys the server knows.
+On a gamepad the action takes the button named in `pad` if it is free, else a free one of the d-pad's left and right,
+else it is on the ability wheel (see "Gamepad"); a `client` mod that reads the key itself gets all of these.
 
 Two stats change the slide, for any item (no item of the base game uses them now):
 
@@ -2050,7 +2052,9 @@ mods.
 | `music.update` | `world` (null in the menu), `track, intensity` (0..1): both may be changed; every frame |
 | `profile.recorded` | `profile` (a copy), `run` (the record just credited): the local profile changed at a run's end or on leaving one |
 | `profile.page` | `screen, box, profile` (a copy): the statistics page; add your own Controls to `box` |
-| `sheet.tip` | `player, tip`: the character sheet (Tab) tells about what the cursor is on. Change `tip`: `title`, `color`, `level`, `kind` (the line under the title), `about` (BBCode), `upgrades` (lines), `foot` |
+| `pad.rumble` | `kind` (`hurt`, `blow`, `quake`, `warning`, `roar`, or a mod's own), `weak, strong, seconds, cancel`: the gamepad is about to shake |
+| `pad.aim_assist` | `player, target` (position), `scale` (of the turning), `pull` (yaw and pitch of this frame), `strength, cancel`: the help in aiming is about to turn the camera |
+| `sheet.tip` | `player, tip`: the character sheet (Tab) or the HUD (Alt) tells about what the cursor is on. Change `tip`: `title`, `color`, `level`, `icon` (a texture), `badge` (a text in the level's place), `kind` (the line under the title), `time` (`[seconds left, of how many]`), `about` (BBCode), `stats` (lines of numbers), `effects` (what it puts on enemies: `{title, color, icon, text}` each), `upgrades` (lines), `cost` (mana), `cooldown` (seconds), `lore`, `foot` |
 | `items.page` | `screen, item` (its ItemDef), `known` (false: not found yet, don't give it away), `box`: the item browser shows an item; add your own Controls to `box` |
 | `enemy.bars` | `world, bars`: every frame, before the health bars over enemies are drawn. Change, add or remove entries of `bars`: `key` (tells one bar from the others), `slots` (one enemy, or a crowd), `count, name, color, share` (0..1), `text` (on the bar), `effects` ([effect index, number] each), `position` (above the head), `wide` |
 | `projectile.draw` | `world` (the client's), `projectile` (its type), `thrown, owner, data, returning, age, dt, position, velocity` (the last two mutable): every frame of a drawn flight, looks only; to show what `projectile.fly` does on the server, register the same handler for both in a `both` mod |
@@ -2186,6 +2190,7 @@ mods that change different ones work together; of two that replace the same one 
 | `crosshair`, `charge`, `hit_marker`, `damage_indicator` | the crosshair's lines, the charge round it, the mark of a hit, the side a hit came from |
 | `pickup`, `toasts`, `hint`, `center` | the picked up item's band; messages on top; the interact prompt; big messages |
 | `spectator` | the panel of a dead player |
+| `first_hints` | the newcomer's hint at the bottom |
 
 `hud.toast` and `hud.pickup` let a mod show messages and picked up items its own way (`ctx.cancel`).
 
@@ -2331,6 +2336,49 @@ api.intro({"length": 12.0, "build": func(screen: IntroScreen) -> void:
 ```
 
 No opening lasts longer than 20 seconds. `screen.time` is how far it is, `screen.finish()` ends it.
+
+## Gamepad
+
+A mod needs no code to work with a gamepad.
+
+- **Buttons.** An ability (`api.ability`) and an action (`api.action`) may name their default button in `pad`: `a`,
+  `b`, `x`, `y`, `lb`, `rb`, `lt`, `rt`, `l3`, `r3`, `view`, `dpad_up`, `dpad_down`, `dpad_left`, `dpad_right`.
+  Without it an ability goes by what it is (`bind` `mouse_left`: `rt`; `mouse_right`: `lt`; `movement`: `rb`;
+  `special`: `y`). The triggers are shared, as the mouse buttons are; a button that is taken gives way to another
+  free one, and what is left without one is on the **wheel** (held with `lb`), so there is no limit on abilities.
+  The player moves them about in the settings or on the wheel itself.
+- **Menus.** Buttons, sliders, lists, switches and text fields a mod adds to a page are reached with the d-pad like
+  the game's. A `Control` that shows something only under the mouse gets `focus_mode = Control.FOCUS_ALL` and a
+  `tooltip_text`, or the meta `"pad_tip"` (`func() -> Dictionary`, a `HoverTip`). A full-screen page of a mod's
+  own joins the group `"focus_screen"` (a `Modal` is in it already); it may have `pad_back()`, `pad_tab(step)`
+  (LB and RB), `pad_focus() -> Control`, `pad_look(stick, zoom, delta)` and `pad_reset()`.
+- **Hints.** Name a key with `Binds.hint(action)` (abilities: `AbilityBinds.key_text(id)`), not with a fixed
+  letter: it gives the key or the pad's button, whichever the player used last. `Gamepad.active` says which.
+- **Rumble and aim.** The client hooks `pad.rumble` and `pad.aim_assist` (see "Client hooks") change or cancel
+  them. A client mod shakes the pad with `Rumble.play(kind, scale)` and adds kinds to `Rumble.kinds`
+(`[weak, strong, seconds]`); the player's switch and strength hold for them too.
+
+## Hints for a newcomer
+
+`api.hint` adds a short hint at the bottom of the screen: it shows the first time it is needed, one at a time,
+goes once the thing was done, and is not shown to that player again (the local profile keeps the id). The player
+can turn hints off in the settings. The game's own are `move`, `abilities`, `chest`, `sheet` and `boss`
+(`mods/core/hints.gd`); a mod replaces one by adding a hint with its id.
+
+```gdscript
+api.hint({
+	"id": "mymod_shrine",  # kept in the profile: give it your mod's name
+	"order": 60,           # asked for first when several are due (the game's: 10 to 50)
+	"text_key": "HINT_MYMOD_SHRINE",  # "%s — помолиться"
+	"actions": ["interact"],          # their keys or gamepad buttons fill the "%s"
+	"when": func(world: World, p: Player, state: Dictionary) -> bool: return near_shrine(world, p),
+	"done": func(world: World, p: Player, state: Dictionary) -> bool: return p.effects.has("mymod_blessed"),
+})
+```
+
+`text` (`func(world, p) -> String`) instead of `text_key` words it anew every frame. `state` is the hint's own
+dictionary through a match. The hook `hint.show` changes or cancels any hint. For the conditions there are
+`FirstHints.enemy_near(world, p, metres)`, `boss_waiting(world)`, `boss_woken(world)` and `boss_distance(world, p)`.
 
 ## Player settings
 

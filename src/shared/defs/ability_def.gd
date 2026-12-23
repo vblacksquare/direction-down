@@ -33,6 +33,9 @@ var armed := false
 ## Key it gets when the player has not bound it: "mouse_left", "mouse_right", "mouse_middle" or a key
 ## name ("Q", "F"). Taken or empty: the first free key of AbilityBinds.DEFAULT_KEYS.
 var bind := ""
+## Default gamepad button, the same names as ActionDef.pad. "": by what it is (the primary attack RT, the
+## secondary LT, a movement skill RB, the special Y), else a free one; without one it is on the ability wheel.
+var pad := ""
 ## A movement skill (the dash): the HUD shows it on its own, apart from the weapons and other abilities.
 var movement := false
 ## The character's special: the HUD shows it last on the ability bar, after what works by itself.
@@ -87,6 +90,7 @@ func _init(d: Dictionary = {}, p_mod_id: String = "") -> void:
 	swing = bool(d.get("swing", swing))
 	armed = bool(d.get("armed", attack))
 	bind = str(d.get("bind", bind))
+	pad = str(d.get("pad", pad))
 	movement = bool(d.get("movement", movement))
 	special = bool(d.get("special", special))
 	effects = d.get("effects", effects)

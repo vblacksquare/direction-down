@@ -98,6 +98,7 @@ func _items(data: Dictionary) -> void:
 		var known: bool = def.id in data.items_found
 		var icon: HudWidgets.ItemIcon = HudWidgets.ItemIcon.new(def, 1) if known else Silhouette.new(def)
 		icon.mouse_filter = Control.MOUSE_FILTER_PASS
+		icon.focus_mode = Control.FOCUS_ALL  # a gamepad reads its tip by focusing it
 		icon.tooltip_text = Describe.label(def.name_key, def.id) if known else tr("STATS_UNKNOWN_ITEM")
 		if def.pack != "":
 			icon.tooltip_text += "\n" + Content.pack_name(def)
@@ -123,7 +124,13 @@ func _counts(title: String, counts: Dictionary) -> void:
 
 
 func _section(text: String) -> Label:
-	return UiTheme.heading(text, SECTION_SIZE)
+	var heading := UiTheme.heading(text, SECTION_SIZE)
+	heading.set_meta("section", true)
+	return heading
+
+
+func pad_tab(step: int) -> void:
+	jump_section(step)
 
 
 func _grid(parent: Control) -> GridContainer:

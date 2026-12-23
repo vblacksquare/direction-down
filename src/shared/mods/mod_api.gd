@@ -469,6 +469,18 @@ func action(d: Dictionary) -> ActionDef:
 	return def
 
 
+## A hint for a newcomer (HintDef): "id", "text_key" and the "actions" whose keys fill it (or "text"), "when" it is
+## needed, "done" when the thing was done, "order". The client shows them (FirstHints).
+func hint(d: Dictionary) -> HintDef:
+	var def := HintDef.new(d, mod.id)
+	_check_fields("hint", def, d)
+	if not def.when.is_valid() or (def.text_key == "" and not def.text.is_valid()):
+		Mods.report("%s: hint %s: \"when\" and \"text_key\" or \"text\" are needed" % [mod.id, def.id])
+		return def
+	Content.register_hint(def)
+	return def
+
+
 ## A command of the console (CommandDef): "id", "args", "side", "run". Its description is COMMAND_<ID>. One of the server
 ## can come from a `server` mod too; the players then only miss its completion.
 func command(d: Dictionary) -> CommandDef:

@@ -32,6 +32,7 @@ var modes: Dictionary = {}     # id -> GameModeDef
 var difficulties: Dictionary = {}  # id -> DifficultyDef
 var modifiers: Dictionary = {}     # id -> ModifierDef
 var commands: Dictionary = {}  # id -> CommandDef, the mods' console commands
+var hints: Dictionary = {}     # id -> HintDef, hints for a newcomer (FirstHints)
 var actions: Dictionary = {}   # id -> ActionDef, keys of mods
 ## Ids of the actions that travel in the input frame, sorted (ActionDef.bit).
 var shared_actions: Array[String] = []
@@ -251,6 +252,11 @@ func register_action(def: ActionDef) -> void:
 		shared_actions.sort()
 
 
+func register_hint(def: HintDef) -> void:
+	_note_replaced("hint", hints.get(def.id), def)
+	hints[def.id] = def
+
+
 func register_command(def: CommandDef) -> void:
 	_note_replaced("command", commands.get(def.id), def)
 	commands[def.id] = def
@@ -369,6 +375,7 @@ func clear() -> void:
 	actions.clear()
 	commands.clear()
 	intro = null
+	hints.clear()
 	modes.clear()
 	difficulties.clear()
 	modifiers.clear()

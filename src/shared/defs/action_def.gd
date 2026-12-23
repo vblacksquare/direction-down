@@ -14,6 +14,9 @@ var name_key := ""
 ## Default key: "mouse_left", "mouse_right", "mouse_middle" or a key name ("X"). Taken or empty: none until the player
 ## chooses one.
 var bind := ""
+## Default gamepad button ("a", "rt", "dpad_left"...: Binds.PAD_NAMES, PAD_TRIGGERS). Taken or empty: the d-pad's
+## left or right if free, else it is on the ability wheel.
+var pad := ""
 ## Down for as long as the key is; otherwise only in the frame it is pressed.
 var hold := false
 ## Whether it goes into the input frame: the server knows it too.
@@ -25,6 +28,7 @@ func _init(d: Dictionary = {}, p_mod_id: String = "") -> void:
 	id = str(d.get("id", ""))
 	name_key = str(d.get("name_key", "ACTION_" + id.to_upper()))
 	bind = str(d.get("bind", ""))
+	pad = str(d.get("pad", ""))
 	hold = bool(d.get("hold", false))
 	mod_id = p_mod_id
 

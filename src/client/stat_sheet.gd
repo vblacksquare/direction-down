@@ -176,6 +176,11 @@ func covers(at: Vector2) -> bool:
 	return _panels.any(func(c: Control) -> bool: return c.is_visible_in_tree() and c.get_global_rect().has_point(at))
 
 
+## Everything that can be pointed at, for a gamepad's cursor.
+func entries() -> Array:
+	return _tips.keys()
+
+
 ## The id of the item under the cursor, "" when there is none.
 func hovered_item() -> String:
 	return _cells.get(_hovered, "") if is_instance_valid(_hovered) else ""
@@ -360,7 +365,7 @@ func _list_items(p: Player) -> void:
 	_no_items.visible = _shown.is_empty()
 	_items.visible = not _shown.is_empty()
 	_drop_hint.visible = not _shown.is_empty() and p.alive
-	_drop_hint.text = tr("SHEET_DROP_HINT") % Binds.text(Binds.event_of("drop_item"))
+	_drop_hint.text = tr("SHEET_DROP_HINT") % Binds.hint("drop_item")
 	var copies := 0
 	for item_id: String in _shown:
 		var def: ItemDef = Content.items[item_id]
@@ -376,7 +381,7 @@ func _list_items(p: Player) -> void:
 func _drop_text(item_id: String) -> String:
 	if not _player.alive:
 		return ""
-	return tr("SHEET_DROP") % Binds.text(Binds.event_of("drop_item")) if Pickups.can_drop(_player.character, item_id) \
+	return tr("SHEET_DROP") % Binds.hint("drop_item") if Pickups.can_drop(_player.character, item_id) \
 		else tr("SHEET_KEPT")
 
 

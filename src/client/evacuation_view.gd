@@ -115,7 +115,7 @@ func apply(p_state: Dictionary) -> void:
 func prompt(p: Player) -> String:
 	if world.run_over:
 		return ""
-	var key := Binds.text(Binds.event_of("interact"))
+	var key := Binds.hint("interact")
 	if Journey.on() and state.stage == "leaving" and p.alive and Evacuation.in_zone(state, p.position):
 		return Describe.t("HUD_EVACUATION_VOTE_ON" if (state.get("home", []) as Array).has(p.peer_id)
 			else "HUD_EVACUATION_VOTE_HOME") % key

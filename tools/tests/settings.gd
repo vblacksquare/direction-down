@@ -128,7 +128,7 @@ func _check_page() -> void:
 	_check("a slider, a switch or a list for every setting", sliders + switches + lists, Settings.SCHEMA.size() - 1)
 	var keys := page.find_children("*", "Button", true, false).filter(func(b: Button) -> bool:
 		return not b is CheckButton and not b is OptionButton and b.get_parent() is HBoxContainer and b.get_parent().get_parent() == page.body)
-	_check("a key button for every action and ability", keys.size(), Binds.rebindable().size())
+	_check("a key button and a gamepad button for every action and ability", keys.size(), Binds.rebindable().size() * 2)
 
 	page._listen("sprint")
 	var ctrl := _key(KEY_CTRL, true)

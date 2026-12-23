@@ -190,6 +190,7 @@ func setup(p_world: World, p_peer_id: int, p_name: String, p_local: bool, with_v
 	if is_local:
 		zone_aim = ZoneAim.new()
 		add_child(zone_aim)
+		Gamepad.player = self
 	recompute_stats()
 	hp = stats["max_health"]
 	mana = stats["max_mana"]
@@ -614,6 +615,7 @@ func attack_speed() -> float:
 func on_snapshot(s: Array, now: float) -> void:
 	if is_local and float(s[8]) < hp:
 		shake = minf(shake + (hp - float(s[8])) / maxf(float(stats["max_health"]), 1.0) * 4.0, 1.0)
+		Rumble.play("hurt", clampf(0.6 + (hp - float(s[8])) / maxf(float(stats["max_health"]), 1.0) * 4.0, 0.6, 1.5))
 	hp = s[8]
 	gold = s[10]
 	alive = s[11]
@@ -731,23 +733,23 @@ func _sample_input(delta: float) -> Array:
 	# A spectator's keys and buttons do nothing (the buttons switch who is watched, see _unhandled_input).
 	if not alive:
 		_clicked.clear()
-	elif Input.mouse_mode == Input.MOUSE_MODE_CAPTURED or sheet_open:
+	elif Input.mouse_mode == Input.MOUSE_MODE_CAPTURED or sheet_open or Gamepad.controls_hero():
 		mv = Input.get_vector("move_left", "move_right", "move_forward", "move_back")
-		if Input.is_action_just_pressed("jump"):
+		if Gamepad.just_pressed("jump"):
 			buttons |= NetConst.BTN_JUMP
-		if Input.is_action_pressed("sprint"):
+		if Gamepad.pressed("sprint") or Gamepad.sprint_latched:
 			buttons |= NetConst.BTN_SPRINT
-		if Input.is_action_pressed("crouch"):
+		if Gamepad.pressed("crouch"):
 			buttons |= NetConst.BTN_CROUCH
-		if Input.is_action_just_pressed("interact"):
+		if Gamepad.just_pressed("interact"):
 			buttons |= NetConst.BTN_INTERACT
-		if Input.is_action_just_pressed("reload"):
+		if Gamepad.just_pressed("reload"):
 			buttons |= NetConst.BTN_RELOAD
-		if Input.is_action_pressed("interact"):
+		if Gamepad.pressed("interact"):
 			buttons |= NetConst.BTN_INTERACT_HELD
 		for id in Content.shared_actions:
 			var key: ActionDef = Content.actions[id]
-			if Input.is_action_pressed(key.action()) if key.hold else Input.is_action_just_pressed(key.action()):
+			if Gamepad.pressed(key.action()) if key.hold else Gamepad.just_pressed(key.action()):
 				buttons |= ActionDef.bit(id)
 		var placed := zone_aim.read_buttons()
 		if zone_aim.active() and not ability_state.has(zone_aim.ability):
@@ -902,11 +904,14 @@ func _unhandled_input(event: InputEvent) -> void:
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 
 
-## Turns the aim by a mouse movement. While paused only the camera turns, around the player who stands still.
+## Turns the aim by a mouse movement.
 func look(relative: Vector2) -> void:
 	var sens := MOUSE_SENSITIVITY * float(Settings.values.mouse_sensitivity)
-	var turn := -relative.x * sens
-	var tilt := -relative.y * sens * (-1.0 if Settings.values.invert_y else 1.0)
+	turn_by(-relative.x * sens, -relative.y * sens * (-1.0 if Settings.values.invert_y else 1.0))
+
+
+## Turns the aim (radians). While paused only the camera turns, around the player who stands still.
+func turn_by(turn: float, tilt: float) -> void:
 	if _spectating():
 		world.spectator.look(turn, tilt)
 	elif world.paused:
@@ -1229,6 +1234,8 @@ func _on_struck() -> void:
 		animator.hold(0.11 if finisher else 0.065)
 		kick_camera(Vector3(-26.0, 22.0 * way, 30.0 * way) * power)
 		shake = maxf(shake, 0.55 if finisher else 0.35)
+		if finisher:
+			Rumble.play("blow")
 
 
 ## Took a hit of this much damage: the body is jolted, the harder the more of its health that is.

@@ -7,9 +7,16 @@ class_name InputSetup
 ## choose a place for an ability share theirs with the weapons (ZoneAim).
 const FIXED: Array[String] = ["toggle_mouse", ZoneAim.CONFIRM, ZoneAim.CANCEL]
 
-## Actions in the order they were registered, and their default bindings.
+## Actions in the order they were registered, and their default bindings: keys and mouse buttons, gamepad.
 static var actions: Array[String] = []
 static var defaults: Dictionary = {}
+static var pad_defaults: Dictionary = {}
+## The gamepad defaults (Binds.pad_named; the movement is the left stick). The console needs a keyboard and the
+## free cursor a mouse (the character sheet does its job), so they have none.
+const PAD := {"jump": "a", "crouch": "b", "interact": "x", "sprint": "l3", "reload": "r3", "stat_sheet": "view",
+	"drop_item": "x", "pause": "dpad_up", "zone_confirm": "rt", "zone_cancel": "lt", "pad_wheel": "lb"}
+const MOVES := {"move_forward": [JOY_AXIS_LEFT_Y, -1.0], "move_back": [JOY_AXIS_LEFT_Y, 1.0],
+	"move_left": [JOY_AXIS_LEFT_X, -1.0], "move_right": [JOY_AXIS_LEFT_X, 1.0]}
 
 
 static func apply() -> void:
@@ -30,9 +37,45 @@ static func apply() -> void:
 	_key("toggle_mouse", KEY_ESCAPE)
 	_mouse(ZoneAim.CONFIRM, "mouse_left")
 	_mouse(ZoneAim.CANCEL, "mouse_right")
+	_ensure(PadWheel.ACTION)
+	defaults[PadWheel.ACTION] = null
+	for action in actions:
+		if action.begins_with(ActionDef.PREFIX):
+			continue  # apply_mods()
+		pad_defaults[action] = _pad_default(action)
+		Binds.set_pad(action, pad_defaults[action])
 	for action in rebindable():
 		if Settings.bindings.has(action):
 			Binds.set_event(action, Binds.decode(Settings.bindings[action]))
+		if Settings.pad_bindings.has(action):
+			Binds.set_pad(action, Binds.decode(Settings.pad_bindings[action]))
+	apply_dead_zones()
+
+
+static func _pad_default(action: String) -> InputEvent:
+	if MOVES.has(action):
+		var axis: int = MOVES[action][0]
+		if Settings.values.pad_swap_sticks:
+			axis += JOY_AXIS_RIGHT_X - JOY_AXIS_LEFT_X
+		return Binds.pad_axis(axis as JoyAxis, MOVES[action][1])
+	if action == "toggle_mouse":
+		return Binds.pad_button(JOY_BUTTON_START)
+	return Binds.pad_named(PAD.get(action, ""))
+
+
+## The southpaw setting changed: the movement the player has not rebound goes to the other stick.
+static func apply_sticks() -> void:
+	for action: String in MOVES:
+		pad_defaults[action] = _pad_default(action)
+		if not Settings.pad_bindings.has(action):
+			Binds.set_pad(action, pad_defaults[action])
+
+
+## The left stick's dead zone is the one of the movement actions, so the walk grows from nothing at its rim.
+static func apply_dead_zones() -> void:
+	for action: String in MOVES:
+		if InputMap.has_action(action):
+			InputMap.action_set_deadzone(action, float(Settings.values.pad_deadzone_left))
 
 
 ## The keys of mods; needs the mods loaded. A default key something else has is left to it: the player chooses another.
@@ -43,6 +86,15 @@ static func apply_mods() -> void:
 		var e := Binds.named(def.bind)
 		defaults[a] = e if e and Binds.action_with(e) in ["", a] else null
 		Binds.set_event(a, Binds.decode(Settings.bindings[a]) if Settings.bindings.has(a) else defaults[a])
+		# A button of its own if it asks for a free one, else one of the d-pad's; without one it is on the wheel.
+		var pad: InputEvent = null
+		for name: String in [def.pad, "dpad_left", "dpad_right"]:
+			var candidate := Binds.pad_named(name)
+			if candidate and Binds.pad_with(candidate) in ["", a]:
+				pad = candidate
+				break
+		pad_defaults[a] = pad
+		Binds.set_pad(a, Binds.decode(Settings.pad_bindings[a]) if Settings.pad_bindings.has(a) else pad)
 
 
 static func rebindable() -> Array[String]:
@@ -58,6 +110,8 @@ static func reset() -> void:
 	for action in rebindable():
 		Binds.set_event(action, defaults[action])
 		Settings.bindings.erase(action)
+		Binds.set_pad(action, pad_defaults.get(action))
+		Settings.pad_bindings.erase(action)
 
 
 static func _ensure(action: String) -> void:

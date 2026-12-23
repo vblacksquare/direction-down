@@ -60,6 +60,7 @@ var _pickup_name: Label
 var _pickup_text: Label
 var _pickup_tween: Tween
 var _hint: InkPanel
+var _first_hints: FirstHints
 var _hint_label: Label
 ## Under the hint: how far the teammate at the player's feet is revived.
 var _hint_bar: HudWidgets.ThinBar
@@ -72,6 +73,8 @@ var _sheet: StatSheet
 ## The sheet's key opens it and closes it again; the key was down in the last frame.
 var _sheet_on := false
 var _sheet_key := false
+var _pad := PadCursor.new()
+var _pad_seen := 0
 var _tip: HoverTip
 ## The open sheet or the held key of the cursor took the mouse from the game and gives it back afterwards.
 var _freed_mouse := false
@@ -314,6 +317,10 @@ func _ready() -> void:
 	root.add_child(spectator_panel)
 	_own.assign([vitals, _abilities, crosshair])
 
+	_first_hints = FirstHints.new()
+	_pin(_first_hints, Control.PRESET_CENTER_BOTTOM, Vector2(0, -24), Control.GROW_DIRECTION_BOTH, Control.GROW_DIRECTION_BEGIN)
+	root.add_child(_first_hints)
+
 	_sheet = StatSheet.new()
 	_sheet.drop_requested.connect(func(item_id: String) -> void: world.request_drop(item_id))
 	root.add_child(_sheet)
@@ -346,6 +353,7 @@ func _ready() -> void:
 	_part("movement", _movement, "abilities")
 	_part("pickup", _pickup)
 	_part("boss_bar", _boss_bar)
+	_part("first_hints", _first_hints)
 	_part("evacuation_bar", _evacuation_bar)
 	_part("toasts", _toasts)
 	_part("crosshair", lines, "", crosshair)
@@ -363,6 +371,11 @@ func _part(part_name: String, control: Control, block: String = "", outer: Contr
 	if block != "":
 		outer = (_parts[block] as HudPart).control
 	_parts[part_name] = HudPart.new(control, _root, _stash, _sheet, outer)
+
+
+## Whether the character sheet is open (a newcomer's hint about it is done with then).
+func sheet_shown() -> bool:
+	return _sheet.visible
 
 
 ## A part of the HUD by its name (part_names(), docs/modding.md), to hide, move, restyle or replace; null for a name
@@ -424,6 +437,7 @@ func _update(delta: float) -> void:
 		_evacuation_bar.update(world.evacuation_view, world.view_player())
 		_evacuation_bar.visible = _evacuation_bar.visible and not _sheet.visible
 	spectator_panel.update(world)
+	_first_hints.update(world, p, _sheet.visible or world.run_over, delta)
 	for c in _own:
 		c.visible = p.alive
 	var use_text := InteractHint.text(world, p)
@@ -440,8 +454,8 @@ func _update(delta: float) -> void:
 		_hint_label.text = boss_prompt.to_upper()
 	if p.zone_aim and p.zone_aim.active():
 		_hint.visible = true
-		_hint_label.text = (tr("HUD_ZONE_HINT") % [Binds.text(Binds.event_of(ZoneAim.CONFIRM)),
-			Binds.text(Binds.event_of(ZoneAim.CANCEL))]).to_upper()
+		_hint_label.text = (tr("HUD_ZONE_HINT") % [Binds.hint(ZoneAim.CONFIRM),
+			Binds.hint(ZoneAim.CANCEL)]).to_upper()
 	# A pause itself is told by the timer and the in-game menu, not across the middle; only its end is counted there.
 	if world.paused and not world.loading_level and world.resume_in > 0.0:
 		_center.text = tr("HUD_RESUMING") % [ceili(world.resume_in), world.pause_by]
@@ -454,7 +468,11 @@ func _update(delta: float) -> void:
 func _update_sheet(p: Player) -> void:
 	# Not under the in-game menu or the end screen: there G and the wheel belong to what is on top.
 	# A press that ends within the frame counts too.
-	var key := Input.is_action_pressed("stat_sheet") or Input.is_action_just_pressed("stat_sheet")
+	var key := Gamepad.pressed("stat_sheet") or Gamepad.just_pressed("stat_sheet")
+	# Key tags name the buttons of the device used last.
+	if _pad_seen != Gamepad.revision:
+		_pad_seen = Gamepad.revision
+		refresh_items()
 	if key and not _sheet_key:
 		_sheet_on = not _sheet_on
 	_sheet_key = key
@@ -478,6 +496,10 @@ func _update_sheet(p: Player) -> void:
 	var under_boss: bool = _boss_bar.is_visible_in_tree() and not (_parts["boss_bar"] as HudPart).moved()
 	_sheet.set_strip_top(_boss_bar.get_global_rect().end.y + 6.0 if under_boss else StatSheet.TOP)
 	var at := _sheet.get_global_mouse_position()
+	if sheet and Gamepad.active:
+		at = _pad.point(_pad_entries(), at)
+	elif not sheet:
+		_pad.reset()
 	var spot := []
 	if sheet:
 		_sheet.update(p)
@@ -491,6 +513,30 @@ func _update_sheet(p: Player) -> void:
 		_tip.point({}, Rect2())
 	else:
 		_tip.point(spot[0], spot[1], spot[2])
+
+
+## What the gamepad's cursor goes over.
+func _pad_entries() -> Array:
+	var out: Array = _sheet.entries()
+	out.append_array(_tips.keys())
+	out.append(_barrier_label)
+	return out
+
+
+## On the open sheet the d-pad moves a cursor over what has a tip, and B closes the sheet.
+func _input(event: InputEvent) -> void:
+	if not Gamepad.active or _sheet == null or not _sheet.visible or menu_open or console_open \
+			or not (event is InputEventJoypadButton and event.pressed):
+		return
+	var button := (event as InputEventJoypadButton).button_index
+	if PadNav.DIRECTIONS.has(button):
+		_pad.step(PadNav.DIRECTIONS[button], _pad_entries())
+	elif button == JOY_BUTTON_B:
+		_sheet_on = false
+	else:
+		return
+	Gamepad.take(event)
+	get_viewport().set_input_as_handled()
 
 
 ## The cursor is there to point at things while the sheet is open or its own key is held. The menu and the end
@@ -625,7 +671,7 @@ func _refresh_abilities(p: Player) -> void:
 	var has_movement := false
 	for id: String in p.ability_state:
 		var def: AbilityDef = Content.abilities[id]
-		var slot := HudWidgets.AbilitySlot.new(def, AbilityBinds.key_text(id), int(levels.get(id, 1)))
+		var slot := HudWidgets.AbilitySlot.new(def, AbilityBinds.tag_text(id), int(levels.get(id, 1)))
 		_bar_entries.append(slot)
 		if def.movement:
 			_movement.add_child(slot)

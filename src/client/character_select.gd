@@ -25,8 +25,15 @@ var _hint: Label
 var _lock: Button
 var _back: Button
 var _dragging := false
+## The gamepad's stick is turning the hero.
+var _spinning := false
+var _hint_revision := -1
 ## Counts locks, so the timer of a cancelled one does nothing.
 var _lock_turn := 0
+
+
+func _init() -> void:
+	add_to_group(PadNav.GROUP)
 
 
 func _ready() -> void:
@@ -92,6 +99,57 @@ func unlock() -> void:
 
 func focus_first() -> void:
 	_lock.grab_focus()
+
+
+# --- Gamepad (PadNav) ---------------------------------------------------------
+
+func pad_focus() -> Control:
+	return _lock
+
+
+func pad_back() -> void:
+	if not is_locked:
+		back_requested.emit()
+
+
+## LB and RB: the character before and after.
+func pad_tab(step: int) -> void:
+	if is_locked or _ids.is_empty():
+		return
+	var i := posmod(_ids.find(_chosen.id if _chosen else "") + step, _ids.size())
+	pick(_ids[i])
+	(_cards[_ids[i]] as Button).grab_focus()
+
+
+## The right stick turns the hero and scrolls what is written about them, the triggers come closer and back.
+func pad_look(stick: Vector2, zoom: float, delta: float) -> void:
+	var scroll := _info.get_parent() as ScrollContainer
+	scroll.scroll_vertical += int(roundf(stick.y * PadNav.SCROLL_SPEED * delta))
+	if stage == null or is_locked:
+		return
+	if stick.x != 0.0:
+		if not _spinning:
+			stage.release(false)
+		_spinning = true
+		stage.turn(stick.x * 900.0 * delta, delta)
+	elif _spinning:
+		_spinning = false
+		stage.release()
+	if absf(zoom) > 0.1:
+		stage.zoom(zoom * 5.0 * delta)
+
+
+func pad_reset() -> void:
+	if stage and not is_locked:
+		stage.release(false)
+		stage.reset_view()
+
+
+func _process(_delta: float) -> void:
+	if _hint_revision != Gamepad.revision:
+		_hint_revision = Gamepad.revision
+		_hint.text = tr("PAD_SELECT_HINT") % [PadGlyphs.button(JOY_BUTTON_LEFT_SHOULDER),
+			PadGlyphs.button(JOY_BUTTON_RIGHT_SHOULDER)] if Gamepad.active else tr("SELECT_HINT")
 
 
 func _refresh_lock() -> void:
