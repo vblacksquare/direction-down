@@ -213,6 +213,9 @@ func _check_text() -> void:
 func _check_look() -> void:
 	var grasp := GhostGrasp.fall(_world, _at, 14.0, 5.0, null, _at + Vector3(0.0, 0.0, 9.0))
 	var hand := grasp._hand
+	# The renderer adds the glow of a decal without its alpha: past the rim it has to be black.
+	var glow := (grasp._mark.texture_emission as GradientTexture2D).gradient
+	_check("the ring glows round, not square", [glow.sample(1.0).v, glow.sample(0.93).v > 0.5], [0.0, true])
 	_check("it starts in the sky", _fist(hand).y - _at.y > 25.0, true)
 	for k in 30:
 		grasp._process(1.0 / 60.0)

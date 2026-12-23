@@ -45,6 +45,7 @@ const DRAG_POWER := 0.6
 const LAST_BOLTS := 7
 
 static var _ring: GradientTexture2D
+static var _ring_glow: GradientTexture2D
 
 var _hand: GhostHand
 var _mark: Decal
@@ -92,7 +93,7 @@ static func sample(parent: Node3D, at: Vector3) -> void:
 	hand.set_shown(1.0)
 	var mark := Decal.new()
 	mark.texture_albedo = _ring_texture()
-	mark.texture_emission = mark.texture_albedo
+	mark.texture_emission = _glow_texture()
 	parent.add_child(mark)
 	var here := func() -> Variant: return at
 	GhostGas.gather(parent, here, 0.1)
@@ -107,7 +108,7 @@ func _build() -> void:
 	add_child(_hand)
 	_mark = Decal.new()
 	_mark.texture_albedo = _ring_texture()
-	_mark.texture_emission = _mark.texture_albedo
+	_mark.texture_emission = _glow_texture()
 	_mark.modulate = _color
 	add_child(_mark)
 	_light = OmniLight3D.new()
@@ -138,6 +139,18 @@ static func _ring_texture() -> GradientTexture2D:
 		_ring.fill_from = Vector2(0.5, 0.5)
 		_ring.fill_to = Vector2(1.0, 0.5)
 	return _ring
+
+
+## The same as light. A decal glows with the colour alone, whatever its alpha: what is clear in the ring is black here, or
+## the whole square would shine.
+static func _glow_texture() -> GradientTexture2D:
+	if _ring_glow == null:
+		_ring_glow = _ring_texture().duplicate()
+		var gradient: Gradient = _ring.gradient.duplicate()
+		for i in gradient.get_point_count():
+			gradient.set_color(i, Color.BLACK.lerp(Color.WHITE, gradient.get_color(i).a))
+		_ring_glow.gradient = gradient
+	return _ring_glow
 
 
 func _process(delta: float) -> void:
