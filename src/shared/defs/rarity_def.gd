@@ -9,6 +9,10 @@ var color := Color.WHITE
 var weight := 1.0
 ## Sound id (SoundDef) the player hears picking up an item of this rarity; "" for none.
 var pickup_sound := ""
+## A shape (Access.MARKS) that tells this rarity apart without its colour.
+var mark := "square"
+## The colour for players with colour blindness: "protan", "deutan", "tritan" -> Color; `color` where there is none.
+var blind_colors: Dictionary = {}
 var mod_id := ""
 
 
@@ -18,4 +22,6 @@ func _init(d: Dictionary = {}, p_mod_id: String = "") -> void:
 	color = d.get("color", Color.WHITE)
 	weight = float(d.get("weight", 1.0))
 	pickup_sound = str(d.get("pickup_sound", pickup_sound))
+	mark = str(d.get("mark", mark))
+	blind_colors = d.get("blind_colors", blind_colors)
 	mod_id = p_mod_id

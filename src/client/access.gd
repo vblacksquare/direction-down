@@ -129,7 +129,8 @@ static func set_preset(id: String, on: bool) -> void:
 			Settings.set_value(name, values[name] if on else Settings.SCHEMA[name][1])
 
 
-## The colours that follow the settings, anew.
+## The colours that follow the settings, anew. What is drawn once (icons of the HUD) is made again.
 static func apply_colors() -> void:
 	Palette.DANGER = danger(Palette.DANGER_NORMAL)
 	UiStyle.refresh()
+	Gamepad.revision += 1

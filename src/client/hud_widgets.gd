@@ -249,6 +249,7 @@ class ItemIcon:
 	var color := Color.WHITE
 	var count := 1
 	var side := SIDE
+	var mark := ""
 	var _seed := 0
 
 	func _init(def: ItemDef, n: int, p_side: float = SIDE) -> void:
@@ -259,6 +260,7 @@ class ItemIcon:
 		count = n
 		if def:
 			color = Content.rarity_color(def.rarity)
+			mark = Content.rarity_mark(def.rarity)
 			tex = HudStyle.icon(def.mod_id, def.id)
 			mono = HudStyle.monogram(Describe.label(def.name_key, def.id))
 			_seed = def.id.length()
@@ -271,6 +273,9 @@ class ItemIcon:
 			_draw_picture()
 		else:
 			HudWidgets.paint_icon(self, Rect2(0, 0, side, side), tex, mono, color, side * SIGN, _seed)
+		# The rarity's shape in a corner: the colour is not the only thing that tells it.
+		if mark != "" and Access.marks():
+			Access.draw_mark(self, Vector2(6.0, 6.0), side * 0.11, mark, color)
 		if count > 1:
 			var font := HudStyle.display()
 			var t := str(count)

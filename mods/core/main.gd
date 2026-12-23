@@ -354,12 +354,16 @@ func _register_abilities() -> void:
 
 
 func _register_rarities() -> void:
-	api.rarity({"id": "white", "color": Color(0.92, 0.92, 0.95), "weight": 80.0, "pickup_sound": "pickup_white"})
-	api.rarity({"id": "green", "color": Color(0.35, 1.0, 0.45), "weight": 18.0, "pickup_sound": "pickup_green"})
-	api.rarity({"id": "red", "color": Color(1.0, 0.3, 0.35), "weight": 2.0, "pickup_sound": "pickup_red"})
-	api.rarity({"id": "yellow", "color": Color(1.0, 0.85, 0.25), "weight": 0.0, "pickup_sound": "pickup_yellow"})
+	api.rarity({"id": "white", "color": Color(0.92, 0.92, 0.95), "weight": 80.0, "pickup_sound": "pickup_white",
+		"mark": "square"})
+	api.rarity({"id": "green", "color": Color(0.35, 1.0, 0.45), "weight": 18.0, "pickup_sound": "pickup_green",
+		"mark": "triangle", "blind_colors": {"protan": Color("#3d9bff"), "deutan": Color("#3d9bff"), "tritan": Color("#2fbf7a")}})
+	api.rarity({"id": "red", "color": Color(1.0, 0.3, 0.35), "weight": 2.0, "pickup_sound": "pickup_red",
+		"mark": "diamond", "blind_colors": {"protan": Color("#ff8c1a"), "deutan": Color("#ff8c1a")}})
+	api.rarity({"id": "yellow", "color": Color(1.0, 0.85, 0.25), "weight": 0.0, "pickup_sound": "pickup_yellow",
+		"mark": "star", "blind_colors": {"protan": Color("#fff27a"), "deutan": Color("#fff27a"), "tritan": Color("#ff9ad5")}})
 	# What a character has from the start: never rolled, so no weight and no pickup sound.
-	api.rarity({"id": InnatePack.RARITY, "color": InnatePack.COLOR, "weight": 0.0})
+	api.rarity({"id": InnatePack.RARITY, "color": InnatePack.COLOR, "weight": 0.0, "mark": "hexagon"})
 
 
 ## Stat bonuses describe themselves; texts only explain behaviour, with {name} for each of `values`.

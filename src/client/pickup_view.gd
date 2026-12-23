@@ -44,7 +44,10 @@ func setup(world: World, def: ItemDef) -> void:
 	_add_glow(color, true, Vector2(0.5, 2.6), 0.15, 1.3)
 	_add_lamp(color)
 	_add_motes(color)
-	_label = make_label(Describe.label(def.name_key, def.id), color)
+	var name := Describe.label(def.name_key, def.id)
+	if Access.marks():
+		name += "\n" + Content.rarity_name(def.rarity).to_lower()
+	_label = make_label(name, color)
 	_label.position.y = HEIGHT + 0.65
 	_label.visible = false
 	add_child(_label)

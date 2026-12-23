@@ -46,10 +46,45 @@ func _run() -> void:
 	Settings.set_value("text_scale", 1.0)
 	get_window().size = window
 	await _frames(2)
+	await _check_colors()
 	if FileAccess.file_exists(_path):
 		DirAccess.remove_absolute(_path)
 	print("[test] accessibility: %s" % ("ok" if _failed == 0 else "%d failed" % _failed))
 	get_tree().quit(1 if _failed > 0 else 0)
+
+
+# --- Colour ----------------------------------------------------------------------
+
+func _check_colors() -> void:
+	var rarities := ["white", "green", "red", "yellow"]
+	var marks := {}
+	for id: String in rarities:
+		marks[Content.rarity_mark(id)] = true
+	_check("every rarity has a shape of its own", marks.size(), rarities.size())
+	var plain := rarities.map(Content.rarity_color)
+	var danger := Palette.DANGER
+	Settings.set_value("colorblind", Access.DEUTAN)
+	_check("another palette for red-green blindness", [Content.rarity_color("green") != plain[1],
+		Content.rarity_color("red") != plain[2], Content.rarity_color("white") == plain[0]], [true, true, true])
+	_check("... and danger turns orange", [Palette.DANGER, UiStyle.blood], [Access.DANGER_CHOICES[0], Access.DANGER_CHOICES[0]])
+	Settings.set_value("colorblind", Access.TRITAN)
+	_check("another for blue-yellow blindness", Content.rarity_color("yellow") != plain[3], true)
+	_check("... where red stays", Palette.DANGER, danger)
+	for kind in 4:
+		Settings.set_value("colorblind", kind)
+		var colors := {}
+		for i in 8:
+			colors[Access.player_color(i).to_html()] = true
+		_check("eight players, eight colours (%d)" % kind, colors.size(), 8)
+	Settings.set_value("colorblind", Access.NONE)
+	Settings.set_value("danger_color", 3)
+	_check("the danger colour can be chosen", [Palette.DANGER, UiStyle.blood], [Access.DANGER_CHOICES[2], Access.DANGER_CHOICES[2]])
+	Settings.set_value("danger_color", 0)
+	_check("... and put back", [Palette.DANGER, UiStyle.blood], [danger, Ink.BLOOD])
+	var def: ItemDef = Content.items["armor_plate"]
+	var icon := HudWidgets.ItemIcon.new(def, 1)
+	_check("an item's icon carries its rarity's shape", icon.mark, Content.rarity_mark(def.rarity))
+	icon.free()
 
 
 # --- Layout ----------------------------------------------------------------------

@@ -353,7 +353,13 @@ func rarity_name(rarity: String) -> String:
 
 func rarity_color(rarity: String) -> Color:
 	var def: RarityDef = rarities.get(rarity)
-	return def.color if def else Color.WHITE
+	return Access.color(def.color, def.blind_colors) if def else Color.WHITE
+
+
+## The shape that goes with the colour.
+func rarity_mark(rarity: String) -> String:
+	var def: RarityDef = rarities.get(rarity)
+	return def.mark if def else "square"
 
 
 func clear() -> void:

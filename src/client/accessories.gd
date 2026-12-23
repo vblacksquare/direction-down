@@ -104,8 +104,7 @@ func weapon_copies() -> Array[Node3D]:
 
 
 func _color_of(item_id: String) -> Color:
-	var rarity: RarityDef = Content.rarities.get((Content.items[item_id] as ItemDef).rarity)
-	return rarity.color if rarity else Color.WHITE
+	return Content.rarity_color((Content.items[item_id] as ItemDef).rarity)
 
 
 func _spark(key: String, areas: Array, color: Color) -> void:

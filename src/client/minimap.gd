@@ -252,7 +252,10 @@ func _draw_icons() -> void:
 		var at := to_map(Vector2(entry.pos.x, entry.pos.z), _center, _yaw)
 		var item: ItemDef = Content.items.get(entry.item)
 		if item and at.length() < SIDE * 0.5 - 8.0:
-			_draw_mark(at, Content.rarity_color(item.rarity), 3.5)
+			if Access.marks():
+				Access.draw_mark(_icons, at, 3.8, Content.rarity_mark(item.rarity), Content.rarity_color(item.rarity))
+			else:
+				_draw_mark(at, Content.rarity_color(item.rarity), 3.5)
 	if world.level.target_rect.has_area() and GameModeDef.now().boss:
 		_draw_target(at_edge(to_map(world.level.target_rect.get_center(), _center, _yaw), 9.0),
 			_target_color())
@@ -343,6 +346,10 @@ func _draw_mark(at: Vector2, color: Color, half: float) -> void:
 
 
 func _draw_boss(at: Vector2) -> void:
+	if Access.marks():
+		# Not another dot: players are dots.
+		Access.draw_mark(_icons, at, 7.0, "star", Palette.DANGER)
+		return
 	_icons.draw_circle(at, 7.5, MARK_EDGE, true, -1.0, true)
 	_icons.draw_circle(at, 6.0, Palette.DANGER, true, -1.0, true)
 
