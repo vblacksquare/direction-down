@@ -136,7 +136,7 @@ func _keeper() -> void:
 		"behavior": _walk,
 		"attack_range": 6.0,
 		"radius": 2.8,
-		"height": 8.6,
+		"height": 9.4,
 		"cost": 0.0,
 		"weight": 0.0,
 		"gold": 220.0,

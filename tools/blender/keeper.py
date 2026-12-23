@@ -17,9 +17,9 @@ HEIGHT = 8.6
 
 # Materials: (linear RGB, emission). Used in the game as they are (not the recoloured "body" and "neon").
 MATERIALS = {
-    "keeper_shell": ((0.095, 0.12, 0.145), 0.0),
-    "keeper_claw": ((0.19, 0.165, 0.155), 0.0),
-    "keeper_shell_pale": ((0.2, 0.2, 0.19), 0.0),
+    "keeper_shell": ((0.052, 0.078, 0.108), 0.0),
+    "keeper_claw": ((0.2, 0.158, 0.138), 0.0),
+    "keeper_shell_pale": ((0.23, 0.22, 0.2), 0.0),
     "keeper_belly": ((0.25, 0.2, 0.165), 0.0),
     "keeper_barnacle": ((0.38, 0.38, 0.35), 0.0),
     "keeper_hollow": ((0.008, 0.01, 0.013), 0.0),
@@ -30,7 +30,7 @@ MATERIALS = {
     "keeper_cloth": ((0.24, 0.215, 0.18), 0.0),
     "keeper_timber": ((0.095, 0.068, 0.05), 0.0),
     "keeper_eye": ((0.45, 0.72, 0.62), 0.5),
-    "keeper_lamp": ((0.95, 0.47, 0.08), 1.7),
+    "keeper_lamp": ((1.0, 0.38, 0.03), 2.0),
     "keeper_seam": ((0.9, 0.46, 0.1), 1.0),
 }
 
@@ -522,14 +522,14 @@ def _tower(m, g):
                c + Vector((math.cos(a) * 0.3, math.sin(a) * 0.3, 8.42)), 0.05, 0.04, mat="keeper_rust", segments=4)
     g.give("tower", lean=True)
     # The light itself, and the hoods that open round it.
-    lathe([(0.24, 6.9), (0.5, 7.08), (0.56, 7.34), (0.5, 7.6), (0.24, 7.76)], 8, "keeper_lamp")
+    lathe([(0.3, 6.9), (0.62, 7.06), (0.7, 7.34), (0.62, 7.62), (0.3, 7.78)], 8, "keeper_lamp")
     for sx in (1, -1):  # two lenses, so that its turning shows
-        m.blob((0.14, 0.3, 0.3), c + Vector((sx * 0.55, 0.0, 7.34)), mat="keeper_lamp", detail=1)
+        m.blob((0.16, 0.36, 0.36), c + Vector((sx * 0.7, 0.0, 7.34)), mat="keeper_lamp", detail=1)
     g.give("lamp", lean=True)
     for i in range(SHUTTERS):
         before = set(m.bm.verts)
         frame = Matrix.Translation(c) @ Matrix.Rotation(math.tau * (i + 0.5) / SHUTTERS, 4, "Z")
-        m.curved_plate(frame, 0.93, 46.0, 7.0, 7.74, 0.06, mat="keeper_metal", segments=4, flare=0.04)
+        m.curved_plate(frame, 0.95, 34.0, 7.0, 7.74, 0.06, mat="keeper_metal", segments=4, flare=0.04)
         g.give("shutter_%d" % i, lean=True)
     g.barnacles((x + 1.35, y + 0.3, 3.8), (0.7, 0.2, 1), 0.14, "tower", 7, lean=True)
     g.barnacles((x - 0.9, y - 1.15, 3.75), (-0.5, -0.7, 0.8), 0.17, "tower", 6, lean=True)
