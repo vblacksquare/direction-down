@@ -48,6 +48,8 @@ const FLINCH_REST := 0.12
 ## costs its triangles. Kept all the same: whatever stands this near the camera (its shadow may fall in sight), and
 ## this many metres past the edges of the picture, more for a big body.
 const KEEP_NEAR := 9.0
+## Metres round the local player whose enemies' backs are gathered (backs()): far more than a body and a back reach.
+const BACKS_AROUND := 16.0
 const KEEP_MARGIN := 3.0
 ## ... and a little more the further off it is (metres a metre): the camera may still turn within the frame.
 const TURN_MARGIN := 0.12
@@ -523,13 +525,19 @@ func lives(slot: int, gen: int) -> bool:
 func living(from: Vector3, reach: float) -> Dictionary:
 	var out := {}
 	var now := Time.get_ticks_msec() / 1000.0
+	# Once for all: a horde is thousands of these.
+	var size_dial := Dials.of("enemy_size")
+	var most := 1.0 if _paused else MAX_OVERSHOOT
+	var within := reach * reach
+	var types := _defs.size()
 	for slot: int in cur:
 		var c: Array = cur[slot]
-		if c[1] >= _defs.size() or _dead.get(slot, -1) == c[0]:
+		if c[1] >= types or _dead.get(slot, -1) == c[0]:
 			continue
-		var feet := (c[5] as Vector3).lerp(c[2], _progress(c, now))
-		if from.distance_squared_to(feet) <= reach * reach:
-			out[slot] = [c[0], c[1], feet, c[4], _full_health_of(slot, c), c[12], _size(c)]
+		var feet := (c[5] as Vector3).lerp(c[2], clampf((now - float(c[7])) / float(c[8]), 0.0, most))  # _progress
+		if from.distance_squared_to(feet) <= within:
+			out[slot] = [c[0], c[1], feet, c[4], _full_health_of(slot, c), c[12],
+				(float(c[13]) if c.size() > 13 else 1.0) * size_dial]  # _size
 	return out
 
 
@@ -540,6 +548,11 @@ func _full_health_of(slot: int, c: Array) -> float:
 		return told[1]
 	var elite: int = c[12]
 	return _defs[c[1]].health * (_elites[elite - 1].health_mult if elite > 0 and elite <= _elites.size() else 1.0)
+
+
+## Whether any effect is on an enemy, a helpful one too: cheap to ask for each of a horde before debuffs_of().
+func has_effects(slot: int) -> bool:
+	return _effects.has(slot)
 
 
 ## The harmful effects an enemy is under: effect index -> stacks.
@@ -947,15 +960,23 @@ func _jolted(slot: int, gen: int, type: int, delta: float, size: float) -> Array
 
 ## Enemies' backs as one floor (BackField) for the predicted player, where they are drawn now: the player
 ## lands on what he sees. Built once a frame when first asked for, also for the replays after a correction.
+## It holds those within BACKS_AROUND of the local player (all of them while there is none): a horde is thousands.
 func backs() -> BackField:
 	var frame := Engine.get_process_frames()
 	if _backs_frame != frame:
 		_backs_frame = frame
 		_backs.clear()
 		var now := Time.get_ticks_msec() / 1000.0
+		var parent := get_parent()
+		var hero: Player = (parent as World).local_player if parent is World else null
+		var at := hero.position if hero else Vector3.ZERO
+		var within := BACKS_AROUND * BACKS_AROUND if hero else INF
 		for slot: int in cur:
 			var c: Array = cur[slot]
 			var t: int = c[1]
+			var newest: Vector3 = c[2]
+			if (newest.x - at.x) * (newest.x - at.x) + (newest.z - at.z) * (newest.z - at.z) > within:
+				continue
 			if t < _defs.size() and appearances.of(slot, c[0]) == null:
 				var a := _progress(c, now)
 				var moving: Vector3 = (c[2] - c[5]) / float(c[8]) if a < MAX_OVERSHOOT and not _paused else Vector3.ZERO

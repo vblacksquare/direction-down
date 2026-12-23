@@ -130,8 +130,9 @@ func _crowd_bar(crowd: EnemyCrowds.Crowd, bodies: Dictionary) -> Dictionary:
 		health += float(b[3]) * float(b[4])
 		full += b[4]
 		top = maxf(top, (b[2] as Vector3).y + view.height_of(b[1], b[5], b[6]))
-		for e: int in view.debuffs_of(slot):
-			effects[e] = int(effects.get(e, 0)) + 1
+		if view.has_effects(slot):
+			for e: int in view.debuffs_of(slot):
+				effects[e] = int(effects.get(e, 0)) + 1
 	var count := crowd.members.size()
 	var kind: int = crowd.type * 256
 	var title: String = _titles.get(kind, "")
