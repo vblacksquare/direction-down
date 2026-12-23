@@ -56,6 +56,11 @@ func _leave(slot: int, key: Vector2i) -> void:
 		_cells.erase(key)
 
 
+## The square of a slot (the far corner of nowhere for one not placed).
+func square_of(slot: int) -> Vector2i:
+	return _of.get(slot, Vector2i.MAX)
+
+
 ## The slots that may be within `radius` of `at` (flat): more than that, never fewer (with `spare` 0, of positions as
 ## heard of only). No particular order.
 func near(at: Vector3, radius: float, spare := SPARE) -> Array:

@@ -23,7 +23,7 @@ are unverified for everything here.
 | All players dead means defeat | done | `t/run_rules` |
 | Difficulty grows with time; items, events and mods add to it through a hook | done | `World._compute_difficulty`, `difficulty.compute` |
 | Finales given by content and mods; architecture allows looping levels | done † | `finale.start` hook (`t/boss`); the story goes from planet to planet and round again (`journey.gd`, `t/journey`, `t/journey_net`) |
-| Only unlocks persist between runs | done † | achievements open trade-off cards, starting kits, colours and run modifiers (`mods/core/unlocks.gd`, `t/unlocks`, `t/unlocks_net`); the profile also keeps statistics and the journal |
+| Only unlocks persist between runs | done † | achievements open starting kits, colours and run modifiers (`mods/core/unlocks.gd`, `t/unlocks`, `t/unlocks_net`); the profile also keeps statistics and the journal |
 
 ## 4. Scope of the first version
 
@@ -141,7 +141,7 @@ that part round bodies; client only, off in the low preset): `src/client/ambient
 | Abilities with keys and cooldowns, wrapping | changed † | bottom right, movement skills bottom centre; wraps (`t/screens`) |
 | Currency bottom right, items on the right | changed † | both top left; items wrap (`t/screens`) |
 | Run time and difficulty top right, boss health top centre | done † | `hud.gd`, `boss_bar.gd`, `t/boss` |
-| Enemies: name, health and harmful effects overhead, one bar for three or more of a type together | done † | `enemy_bars.gd`, `enemy_crowds.gd` (a setting), `t/enemy_bars` |
+| Enemies: name, health and harmful effects overhead, one bar for three or more ordinary ones together, elites keep their own | done † | `enemy_bars.gd`, `enemy_crowds.gd` (a setting), `t/enemy_bars` |
 | Allies: names and health overhead and as a list | done † | `teammate_info.gd`, `t/spectator` |
 | Crosshair; hit marker, a separate one for crits | done † | `hud.gd`, `hit_marker.gd` (hit, crit, kill; a setting), `t/hit_marker` |
 | Menu: play, connect, mods, settings, quit | done † | `main_menu.gd`, `t/menu`; plus statistics |

@@ -815,6 +815,11 @@ func squares() -> Dictionary:
 	return _cells.squares()
 
 
+## The square of squares() a slot of a horde is in.
+func square_of(slot: int) -> Vector2i:
+	return _cells.square_of(slot)
+
+
 ## The full health the server told of; until it has, that of its type.
 func _full_health_of(slot: int, c: Array) -> float:
 	var told: Variant = _full_health.get(slot)

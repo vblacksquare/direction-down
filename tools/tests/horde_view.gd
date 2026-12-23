@@ -190,8 +190,11 @@ func _shadowed_wrong() -> int:
 
 
 func _check_questions() -> void:
-	# Still: nothing moves between two askings once everyone has got where it was going.
-	OS.delay_msec(700)
+	# Still: nothing may move between two askings.
+	for slot: int in _view.cur:
+		var c: Array = _view.cur[slot]
+		c[5] = c[2]
+		_view._place(slot, c)
 	var from := Vector3(0.0, 1.2, 0.0)
 	var rays := 0
 	var same := 0
@@ -231,6 +234,23 @@ func _check_bars() -> void:
 		named.size() <= EnemyBars.HORDE_BARS + EnemyView.STRUCK_MOST + 2 and named.size() > 20, true)
 	var nearest := _nearest_member()
 	_check("... the nearest among them", named.has(nearest), true)
+	var picked := _view.notable(_camera.global_position, EnemyBars.REACH, EnemyBars.HORDE_BARS)
+	var bodies := _view.living(_camera.global_position, EnemyBars.REACH, picked)
+	var rest := bars._count_rest(bodies)
+	var others := 0
+	for count: int in rest.values():
+		others += count
+	var missed := 0
+	for slot: int in _view.cur:
+		var at: Vector3 = _view.cur[slot][2]
+		if not bodies.has(slot) and bars.crowds.crowds.any(func(c: EnemyCrowds.Crowd) -> bool:
+				return c.members.size() >= EnemyCrowds.BIG_UNTIL and Vector2(at.x - c.centre.x, at.z - c.centre.z).length() < 6.0):
+			missed += 1
+	var counted := 0
+	for bar: Dictionary in out:
+		counted += int(bar.count)
+	_check("... yet crowds count those about them that are not looked at (%d, at least %d; %d in all bars)"
+		% [others, missed, counted], others >= missed and others > 0 and counted <= _view.cur.size(), true)
 	# With the camera's sides, the nearest are those of the picture, not those behind it.
 	var planes := EnemyView.sides_of(_camera)
 	var seen := 0

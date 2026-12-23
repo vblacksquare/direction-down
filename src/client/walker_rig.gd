@@ -67,6 +67,9 @@ const JOLT := 0.6
 const INERTIA := 0.75
 const AIM_SPRING := Vector2(30.0, 0.72)
 const RECOIL_SPRING := Vector2(24.0, 0.55)
+## The turret's springs are too stiff for the step of a slow frame: under some 29 frames a second they would swing wider
+## and wider until the gun is nowhere. A longer frame is taken in steps of at most this, seconds.
+const SPRING_STEP := 1.0 / 60.0
 
 ## Seconds one turret takes to give its place to the next.
 const SWAP_TIME := 0.2
@@ -1091,18 +1094,29 @@ func _turn_turret(delta: float) -> void:
 		tilt = -0.25
 	if not alive:
 		turn = _turn
-	var way := wrapf(turn - _turn, -PI, PI)
-	_turn_speed += (way * AIM_SPRING.x * AIM_SPRING.x - _turn_speed * 2.0 * AIM_SPRING.x * AIM_SPRING.y) * delta
-	_turn_speed = clampf(_turn_speed, -28.0, 28.0)
-	_turn = wrapf(_turn + _turn_speed * delta, -PI, PI)
-	_tilt_speed += ((tilt - _tilt) * AIM_SPRING.x * AIM_SPRING.x - _tilt_speed * 2.0 * AIM_SPRING.x * AIM_SPRING.y) * delta
-	_tilt += _tilt_speed * delta
+	var steps := _spring_steps(delta)
+	var dt := delta / steps
+	for i in steps:
+		var way := wrapf(turn - _turn, -PI, PI)
+		_turn_speed += (way * AIM_SPRING.x * AIM_SPRING.x - _turn_speed * 2.0 * AIM_SPRING.x * AIM_SPRING.y) * dt
+		_turn_speed = clampf(_turn_speed, -28.0, 28.0)
+		_turn = wrapf(_turn + _turn_speed * dt, -PI, PI)
+		_tilt_speed += ((tilt - _tilt) * AIM_SPRING.x * AIM_SPRING.x - _tilt_speed * 2.0 * AIM_SPRING.x * AIM_SPRING.y) * dt
+		_tilt += _tilt_speed * dt
+
+
+## How many steps a frame of this length is taken in by the turret's springs.
+static func _spring_steps(delta: float) -> int:
+	return maxi(ceili(delta / SPRING_STEP - 0.01), 1)
 
 
 func _step_turrets(delta: float) -> void:
 	_since_shot += delta
-	_kick_speed += (-_kick * RECOIL_SPRING.x * RECOIL_SPRING.x - _kick_speed * 2.0 * RECOIL_SPRING.x * RECOIL_SPRING.y) * delta
-	_kick += _kick_speed * delta
+	var steps := _spring_steps(delta)
+	var dt := delta / steps
+	for i in steps:
+		_kick_speed += (-_kick * RECOIL_SPRING.x * RECOIL_SPRING.x - _kick_speed * 2.0 * RECOIL_SPRING.x * RECOIL_SPRING.y) * dt
+		_kick += _kick_speed * dt
 	spin_for = maxf(spin_for - delta, 0.0)
 	var goal := 34.0 if spin_for > 0.0 else 0.0
 	_spin = lerpf(_spin, goal, 1.0 - exp(-delta * (6.0 if goal > 0.0 else 1.6)))
@@ -1142,8 +1156,9 @@ func _step_turrets(delta: float) -> void:
 	if t.barrels:
 		t.barrels.rotate_object_local(Vector3.FORWARD, _spin * delta)
 	for i in t.slides.size():
-		t.back_speed[i] += (-t.back[i] * 676.0 - t.back_speed[i] * 31.0) * delta
-		t.back[i] = clampf(t.back[i] + t.back_speed[i] * delta, -0.02, 0.11)
+		for step in steps:
+			t.back_speed[i] += (-t.back[i] * 676.0 - t.back_speed[i] * 31.0) * dt
+			t.back[i] = clampf(t.back[i] + t.back_speed[i] * dt, -0.02, 0.11)
 		t.slides[i].position = t.rests[i] + Vector3(0.0, 0.0, t.back[i])
 	for turret: Turret in _turrets.values():
 		_cool(turret, delta)

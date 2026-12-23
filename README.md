@@ -273,8 +273,9 @@ dead. When the run's difficulty has grown enough the planet raises the alarm: fr
 fauna (shield bearers, mortars, heralds that shield others, divers), on every planet after as well.
 
 Somewhere on each planet stand two terminals of the ancients, each with three cards for sale, and an exchanger that
-takes a copy of a card and gives another of the same rarity. Cards come in three packs: stat cards, "Жатва"
-(what happens on a hit and on a kill) and "На краю" (power for taking risks).
+takes a copy of a card and gives another of the same rarity. Cards come in packs: stat cards, "Жатва"
+(what happens on a hit and on a kill), "На краю" (power for taking risks) and the vows (each gives one thing and
+takes another). A chest draws the pack first, each with the same chance, then a card inside it.
 
 ## How enemies find their way
 
@@ -336,7 +337,7 @@ watched player are never reduced. It multiplies with "effects intensity".
 ## Item browser
 
 Main menu (or Esc in a match) → Предметы: every pack with its cards by rarity, and the chosen card in full with where
-it comes from (`src/client/item_browser.gd`). Items the profile has not found yet are silhouettes. What characters
+it comes from (`src/client/item_browser.gd`). Every item is shown in full from the start. What characters
 start with, movement skills and weapons, is the pack "Врождённые способности" with a rarity of its own: no chest or
 enemy gives it (`mods/core/innate_pack.gd`).
 
@@ -361,9 +362,9 @@ and coming back to it. A player who only watched (joined too late) gets nothing.
 
 Only unlocks last between runs: there is no permanent growth of power. Main menu → Достижения (also in the pause menu)
 lists what there is to earn, the progress and what each one opens; secret ones are only counted until earned. What
-opens: trade-off cards that then may come out of chests («Пак обетов»), other starting kits and colours for the three
-characters (in the character selection), and run modifiers (in the lobby). The characters, their usual kits and the
-other cards are open from the start.
+opens: other starting kits and colours for the three characters (in the character selection), and run modifiers (in
+the lobby). The characters, their usual kits and all cards are open from the start; an achievement of a mod may still
+close a card.
 
 Unlocks belong to the player's profile. In co-op a closed card or modifier is in the match if at least one player
 has it open; kits and skins are each player's own. The server does not try to prove what a client says it has earned.

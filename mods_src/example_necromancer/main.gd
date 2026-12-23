@@ -20,7 +20,7 @@ func _mod_init() -> void:
 	api.ability({"id": "example_charm", "cooldown": 15.0, "mana_cost": 30.0, "use": _charm, "reach": CHARM_REACH,
 		"color": Color(1.0, 0.35, 0.45)})
 	# Every item belongs to a pack: a chest draws the pack first, by its weight against the others.
-	api.pack({"id": "example_necromancy", "weight": 10.0})
+	api.pack({"id": "example_necromancy"})
 	for pair: Array in [["example_bone_bell", "example_raise"], ["example_red_thread", "example_charm"]]:
 		api.item({"id": pair[0], "pack": "example_necromancy", "rarity": "green", "ability": pair[1],
 			"enemy_allowed": false})

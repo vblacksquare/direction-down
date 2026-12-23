@@ -2,8 +2,8 @@ class_name ItemBrowser
 extends Modal
 ## The item browser: the packs on the left, the chosen pack's cards by rarity in the middle, the chosen card in
 ## full on the right. Built from the content definitions, so packs, rarities and items of mods show up by
-## themselves; mods add to a card's page through "items.page". Items the local profile has not found yet are
-## silhouettes, as on the statistics page; what characters have from the start is always known.
+## themselves; mods add to a card's page through "items.page". Every item is shown in full, found before or not:
+## what the profile has found is on the statistics page.
 
 const PAGE_WIDTH := 1060.0
 const PACKS_WIDTH := 236.0
@@ -12,7 +12,6 @@ const GAP := 22
 ## Side of the picture on the card's own page.
 const PICTURE := 128.0
 
-var _found: Array = []
 var _pack := ""
 var _item := ""
 var _pack_cards: Dictionary = {}  # pack id -> PackCard
@@ -26,7 +25,6 @@ var _details_scroll: ScrollContainer
 func _ready() -> void:
 	build("ITEMS_TITLE", PAGE_WIDTH, false)
 	add_button("ITEMS_BACK", queue_free)
-	_found = Profile.snapshot().items_found
 	var row := HBoxContainer.new()
 	row.name = "Columns"
 	row.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -42,7 +40,7 @@ func _ready() -> void:
 		var items := items_of(pack.id)
 		if items.is_empty():
 			continue
-		var card := PackCard.new(pack, items, items.filter(is_known))
+		var card := PackCard.new(pack, items)
 		card.pressed.connect(show_pack.bind(pack.id))
 		_pack_cards[pack.id] = card
 		packs.add_child(card)
@@ -75,10 +73,6 @@ static func items_of(pack_id: String) -> Array:
 	return out
 
 
-func is_known(def: ItemDef) -> bool:
-	return def.hidden or def.innate or def.id in _found
-
-
 func show_pack(id: String) -> void:
 	_pack = id
 	for other: String in _pack_cards:
@@ -102,14 +96,12 @@ func show_pack(id: String) -> void:
 			flow.add_theme_constant_override("h_separation", 10)
 			flow.add_theme_constant_override("v_separation", 10)
 			_cards.add_child(flow)
-		var card := ItemCard.new(def, is_known(def))
+		var card := ItemCard.new(def)
 		card.pressed.connect(show_item.bind(def.id))
 		card.focus_entered.connect(show_item.bind(def.id))
 		_item_cards[def.id] = card
 		flow.add_child(card)
-	# A known card first: the page opens on something to read.
-	var known := items.filter(is_known)
-	show_item(((known if not known.is_empty() else items)[0] as ItemDef).id)
+	show_item((items[0] as ItemDef).id)
 
 
 func show_item(id: String) -> void:
@@ -119,29 +111,25 @@ func show_item(id: String) -> void:
 	Modal.clear(_details)
 	_details_scroll.scroll_vertical = 0
 	var def: ItemDef = Content.items[id]
-	var known := is_known(def)
 	var color := Content.rarity_color(def.rarity)
 	var picture := CenterContainer.new()
 	picture.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	picture.add_child(_icon(def, known, PICTURE))
+	picture.add_child(HudWidgets.ItemIcon.new(def, 1, PICTURE))
 	_details.add_child(picture)
-	_details.add_child(_wrapped(UiTheme.heading(Describe.label(def.name_key, id) if known else tr("ITEMS_UNKNOWN"), 34)))
+	_details.add_child(_wrapped(UiTheme.heading(Describe.label(def.name_key, id), 34)))
 	var kind := HudStyle.label(15, 600, color)
 	kind.text = "%s · %s" % [Content.rarity_name(def.rarity), Content.pack_name(def)]
 	_details.add_child(_wrapped(kind))
 	var rule := UiTheme.rule()
 	rule.color = Color(color, 0.7)
 	_details.add_child(rule)
-	if known:
-		var ability: AbilityDef = Content.abilities.get(def.ability)
-		if ability:
-			_details.add_child(_text(Describe.ability(ability, 1), UiStyle.text_dim))
-		_details.add_child(_rich(Describe.item(def, 1)))
-	else:
-		_details.add_child(_text(tr("ITEMS_UNKNOWN_DESC")))
+	var ability: AbilityDef = Content.abilities.get(def.ability)
+	if ability:
+		_details.add_child(_text(Describe.ability(ability, 1), UiStyle.text_dim))
+	_details.add_child(_rich(Describe.item(def, 1)))
 	for line in sources(def):
 		_details.add_child(_text(line, UiStyle.text_dim))
-	Hooks.emit("items.page", {"screen": self, "item": def, "known": known, "box": _details})
+	Hooks.emit("items.page", {"screen": self, "item": def, "known": true, "box": _details})
 
 
 ## Where the item comes from, a line for each way.
@@ -180,10 +168,6 @@ static func chance(pack_id: String) -> float:
 	return 100.0 * float(weights.get(pack_id, 0.0)) / total if total > 0.0 else 0.0
 
 
-static func _icon(def: ItemDef, known: bool, side: float) -> HudWidgets.ItemIcon:
-	return HudWidgets.ItemIcon.new(def, 1, side) if known else ProfileScreen.Silhouette.new(def, side)
-
-
 ## A scrolling column of the page; `width` 0 takes what the others leave.
 func _column(parent: Control, id: String, width: float, separation: int) -> VBoxContainer:
 	var scroll := ScrollContainer.new()
@@ -204,7 +188,7 @@ func _column(parent: Control, id: String, width: float, separation: int) -> VBox
 func _rarity_heading(rarity: String, items: Array) -> Label:
 	var of_it := items.filter(func(d: ItemDef) -> bool: return d.rarity == rarity)
 	var label := HudStyle.caption(22, Content.rarity_color(rarity))
-	label.text = "%s  %d/%d" % [Content.rarity_name(rarity).to_upper(), of_it.filter(is_known).size(), of_it.size()]
+	label.text = "%s  %d" % [Content.rarity_name(rarity).to_upper(), of_it.size()]
 	return label
 
 
@@ -232,32 +216,27 @@ func _rich(bbcode: String) -> RichTextLabel:
 	return text
 
 
-## A pack: its name, how much of it is found and its chance, over three of its cards held like a hand.
+## A pack: its name, how many cards it has and its chance, under its picture (icons/pack_<id>.png of its mod). One
+## without a picture shows three of its cards held like a hand.
 class PackCard:
 	extends Button
 
-	const HEIGHT := 172.0
+	const HEIGHT := 184.0
+	const PICTURE := 84.0
 	const FAN := 58.0
 
 	var pack: PackDef
 	var _chosen := false
 
-	func _init(p_pack: PackDef, items: Array, known: Array) -> void:
+	func _init(p_pack: PackDef, items: Array) -> void:
 		pack = p_pack
 		UiTheme.card(self)
 		custom_minimum_size = Vector2(0, HEIGHT)
-		# The rarest known ones: the last in the pack's order. Silhouettes fill the hand up.
-		var hand: Array = known.slice(-3)
-		for def: ItemDef in items:
-			if hand.size() < 3 and def not in hand:
-				hand.push_front(def)
-		for i in hand.size():
-			var at := i - (hand.size() - 1) * 0.5
-			var icon := ItemBrowser._icon(hand[i], hand[i] in known, FAN)
-			icon.pivot_offset = Vector2(FAN * 0.5, FAN * 1.6)
-			icon.rotation = at * 0.2
-			icon.position = Vector2(PACKS_WIDTH * 0.5 - FAN * 0.5 + at * 40.0, 13.0)
-			add_child(icon)
+		var tex := HudStyle.icon(pack.mod_id, "pack_" + pack.id)
+		if tex:
+			add_child(_picture(tex))
+		else:
+			_hold_hand(items)
 		var box := VBoxContainer.new()
 		box.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		box.add_theme_constant_override("separation", -1)
@@ -275,15 +254,42 @@ class PackCard:
 		title.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 		box.add_child(title)
 		var count := HudStyle.label(14, 400, UiStyle.dim)
-		var all_given := items.all(func(d: ItemDef) -> bool: return d.hidden or d.innate)
-		count.text = Describe.t("ITEMS_COUNT").format([items.size()]) if all_given \
-			else Describe.t("ITEMS_FOUND").format([known.size(), items.size()])
+		count.text = Describe.t("ITEMS_COUNT").format([items.size()])
 		box.add_child(count)
 		var odds := HudStyle.label(14, 400, UiStyle.dim)
 		var share := ItemBrowser.chance(pack.id)
 		odds.text = Describe.t("ITEMS_PACK_CHANCE").format([Describe.number(snappedf(share, 0.1))]) if share > 0.0 \
 			else Describe.t("ITEMS_PACK_NEVER")
 		box.add_child(odds)
+
+	func _picture(tex: Texture2D) -> TextureRect:
+		var picture := TextureRect.new()
+		picture.name = "Picture"
+		picture.texture = tex
+		picture.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		picture.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		picture.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+		picture.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		# A sign (.svg) is white and takes the pack's colour.
+		if not HudStyle.is_picture(tex):
+			picture.modulate = pack.color
+		picture.set_anchors_preset(Control.PRESET_CENTER_TOP)
+		picture.offset_left = -PICTURE * 0.5
+		picture.offset_right = PICTURE * 0.5
+		picture.offset_top = 7.0
+		picture.offset_bottom = 7.0 + PICTURE
+		return picture
+
+	## The rarest cards: the last in the pack's order.
+	func _hold_hand(items: Array) -> void:
+		var hand: Array = items.slice(-3)
+		for i in hand.size():
+			var at := i - (hand.size() - 1) * 0.5
+			var icon := HudWidgets.ItemIcon.new(hand[i], 1, FAN)
+			icon.pivot_offset = Vector2(FAN * 0.5, FAN * 1.6)
+			icon.rotation = at * 0.2
+			icon.position = Vector2(PACKS_WIDTH * 0.5 - FAN * 0.5 + at * 40.0, 13.0)
+			add_child(icon)
 
 	func set_chosen(on: bool) -> void:
 		_chosen = on
@@ -306,16 +312,16 @@ class ItemCard:
 	var _chosen := false
 	var _tween: Tween
 
-	func _init(def: ItemDef, known: bool) -> void:
+	func _init(def: ItemDef) -> void:
 		UiTheme.card(self)
 		custom_minimum_size = SIZE
 		pivot_offset = SIZE * 0.5
 		_color = Content.rarity_color(def.rarity)
-		var icon := ItemBrowser._icon(def, known, SIDE)
+		var icon := HudWidgets.ItemIcon.new(def, 1, SIDE)
 		icon.position = Vector2((SIZE.x - SIDE) * 0.5, 9.0)
 		add_child(icon)
-		var title := HudStyle.label(14, 600, UiStyle.bone if known else UiStyle.dim)
-		title.text = Describe.label(def.name_key, def.id) if known else "?"
+		var title := HudStyle.label(14, 600, UiStyle.bone)
+		title.text = Describe.label(def.name_key, def.id)
 		title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		title.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 		title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART

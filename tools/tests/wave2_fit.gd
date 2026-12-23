@@ -156,8 +156,8 @@ func _check_floods() -> void:
 		_world.unlocks._on_claim({"world": _world, "player": {"kind": "player", "id": 1}, "data": data})
 	for i in 40:
 		claim.call({"open": {}, "loadout": {}})
-	claim.call({"open": {"item": ["vow_blood"]}, "loadout": {}})
-	_check("claims past the limit are not looked at", _world.unlocks.allows_item("vow_blood"), false)
+	claim.call({"open": {"modifier": ["giants"]}, "loadout": {}})
+	_check("claims past the limit are not looked at", _world.unlocks.allows("modifier", "giants"), false)
 
 
 ## A peer the network has already dropped, though nothing has said so yet, is sent nothing.
