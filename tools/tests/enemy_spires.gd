@@ -22,6 +22,7 @@ func _run() -> void:
 	_over_a_corner()
 	_no_headway()
 	_round_a_spire()
+	_up_the_last_of_a_face()
 	for id: String in PIECES:
 		_on(id)
 	_finish("enemy_spires")
@@ -153,6 +154,30 @@ func _round_a_spire() -> void:
 			# (It may start up the face before the path field is there.)
 			_check("... and round one that only stands in the way (highest %.1f m)" % highest, [got, highest < 5.0], [true, true])
 		level._in_boxes.clear()
+
+
+## A step at a slant that only now and then reaches into the face does not leave it going up and down in one place.
+func _up_the_last_of_a_face() -> void:
+	_flatten(func(x: float, z: float) -> float: return 6.0 if absf(x) < 3.0 and z > 22.0 and z < 26.0 else 0.0)
+	_world.enemies.level_changed()
+	_clear()
+	var e := _world.enemies
+	var goal := Vector3(0.0, 6.0, 22.2)
+	var p := _player(goal)
+	var i := e.spawn("spider", Vector3(0.0, 0.0, 8.0), {}, 1.0)
+	e.attack_cd[i] = 1000.0
+	var reached := 0
+	for start: float in [21.55, 21.65, 21.75, 21.85]:
+		e.pos[i] = Vector3(0.0, 3.0, start)
+		e.vel[i] = Vector3.ZERO
+		for n in int(5.0 / DT):
+			p.hp = p.stats.max_health
+			p.position = goal
+			e.step(DT)
+			if absf(e.pos[i].y - goal.y) < e._reach_y(i) - 0.5:
+				reached += 1
+				break
+	_check("a climber short of the top of a face gets on up it", reached, 4)
 
 
 ## Lone climbers from random places round and on the piece to players at random places round and on it.
