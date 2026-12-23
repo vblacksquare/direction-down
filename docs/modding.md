@@ -988,6 +988,7 @@ func _pull(ctx: Dictionary) -> void:
 | `move.before` | `body` (the Player), `frame, stats, motor, delta, cancel`: a player is about to make one step of movement; change `motor` or `body.velocity`, or set `cancel` and move the body yourself |
 | `move.velocity` | same without `cancel`, plus `velocity` (mutable): what the game made of the keys, gravity, jumps and slides, right before the body moves by it |
 | `move.after` | `body, frame, stats, motor, delta`: the step is made; `motor.grounded` is this step's |
+| `ability.check` | `world, body` (the Player), `ability` (id), `stacks` and mutable `cancel, mana, cooldown`: a player is about to use an ability, before the charge and the mana are spent. The server and the predicting client both ask, any number of times (the HUD too), so only read what both have and register it in a `both` mod |
 | `dials.changed` | `world`: a dial or a rule has been changed (`Dials.of(id)`), on the server and then on every client |
 | `weather.choose` | `seed, stage, planet, data, n` (how many came before it), `time` (of the run, when it sets in), `before`, `weather` (id, mutable), `seconds` (mutable; `INF`: it stays): which weather comes next; go only by what is in here, or the players will have different weather |
 | `objective.changed` | `world, id, objective` (the Objectives entry, {} once removed): on the server and on every client |

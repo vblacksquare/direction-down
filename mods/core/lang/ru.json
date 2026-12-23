@@ -392,6 +392,8 @@
 	"HUD_OPEN_OBJECT_COST": "[%s] Открыть: %s — $%d",
 	"HUD_TAKE_ITEM": "[%s] Подобрать: %s",
 	"HUD_REVIVE": "[%s] Удерживать: поднять %s",
+	"STAT_COOLDOWN_PCT": "Перезарядка способностей",
+	"STAT_MANA_COST_PCT": "Расход маны",
 	"HUD_TOO_MANY_PICKUPS": "Слишком много предметов на земле",
 	"SHEET_DROP_HINT": "Наведите на предмет: подробности, [%s] — выбросить",
 	"SHEET_DROP": "[%s] выбросить",

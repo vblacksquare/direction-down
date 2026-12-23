@@ -14,6 +14,8 @@ var _told: Array = []
 
 func _ready() -> void:
 	TranslationServer.set_locale("ru")
+	# A file of its own for the key bindings saved on the way.
+	Settings.load_file("user://mod_builds_%d.cfg" % OS.get_process_id())
 	Mods.load_all("client")
 	InputSetup.apply()
 	_api = ModApi.new(ModInfo.from_file("res://mods_src/example_shock/mod.json"))
@@ -26,6 +28,13 @@ func _ready() -> void:
 
 func _register() -> void:
 	_api.effect({"id": "t_rage", "duration": 5.0, "max_stacks": 3, "stats": {"move_speed": 2.0, "max_health": 100.0}})
+	_api.ability({"id": "t_bolt", "mana_cost": 20.0, "cooldown": 10.0, "charges": 2,
+		"can_use": func(p: Player, _stacks: int) -> bool: return not p.motor.get("silenced", false)})
+	_api.item({"id": "t_bolt_item", "ability": "t_bolt", "hidden": true})
+	Hooks.on("ability.check", func(ctx: Dictionary) -> void:
+		if ctx.ability == "t_bolt" and (ctx.body as Player).motor.get("combo_points", 0) > 0:
+			ctx.mana = 0.0
+			ctx.cooldown = 2.0)
 	Hooks.on("stats.compute", func(ctx: Dictionary) -> void:
 		if not ctx.enemy:
 			_told = [ctx.body, ctx.world])
@@ -37,6 +46,8 @@ func _physics_process(_delta: float) -> void:
 		return
 	_check_effect_stats()
 	_check_modifiers()
+	_check_abilities()
+	DirAccess.remove_absolute(Settings.path)
 	print("[test] mod_builds: %s" % ("ok" if _failed == 0 else "%d failed" % _failed))
 	get_tree().quit(1 if _failed > 0 else 0)
 
@@ -112,6 +123,41 @@ func _check_modifiers() -> void:
 	var next := _enemy()
 	_check("... is gone with it", [next.id == foe.id, _world.ref_max_health(next)], [true, full])
 	_check("... and nobody's body takes none", _world.set_modifier({"kind": "none", "id": 0}, "x", {"armor": 1.0}), false)
+
+
+func _frame_with(id: String) -> Array:
+	return [1, 0.0, 0.0, 0.0, 0.0, 0, [Abilities.index_of(id)], 0]
+
+
+func _check_abilities() -> void:
+	var p := _player(1)
+	_world.give_item(p, "t_bolt_item")
+	p.mana = p.stats.max_mana
+	var full: float = p.mana
+	var def: AbilityDef = Content.abilities.t_bolt
+	p.motor["silenced"] = true
+	_check("can_use refuses", Abilities.activate(p, _frame_with("t_bolt")), [] as Array[String])
+	_check("... and spends nothing", [p.mana, p.ability_state.t_bolt], [full, [2, 0.0, 2]])
+	_check("... the press is answered as refused", p._refused(def), true)
+	p.motor["silenced"] = false
+	_world.set_modifier(_me(p), "haste", {"cooldown_pct": -50.0, "mana_cost_pct": -25.0})
+	_check("the stats change the cost and the cooldown", [Abilities.cost_of(def, p.stats), Abilities.cooldown_of(def, p.stats)],
+		[15.0, 5.0])
+	var weapons := Abilities.table().filter(func(d: AbilityDef) -> bool: return d.weapon != null)
+	_check("... weapons keep their pace", weapons.all(func(d: AbilityDef) -> bool:
+		return Abilities.cooldown_of(d, p.stats) == d.cooldown), true)
+	var tip := HoverTip.of_ability(def, p.items, p.stats)
+	_check("... and the tip says so", [tip.cost, tip.cooldown], [15.0, 5.0])
+	_check("it goes off", Abilities.activate(p, _frame_with("t_bolt")), ["t_bolt"] as Array[String])
+	_check("... at that price", [p.mana, p.ability_state.t_bolt], [full - 15.0, [1, 5.0, 2, 5.0]])
+	p.motor["combo_points"] = 3
+	Abilities.activate(p, _frame_with("t_bolt"))
+	_check("the hook's own price and cooldown", [p.mana, p.ability_state.t_bolt], [full - 15.0, [0, 5.0, 2, 2.0]])
+	Abilities.recharge(p.ability_state, 5.0)
+	_check("... for the charges that follow", p.ability_state.t_bolt, [1, 2.0, 2, 2.0])
+	p.motor["combo_points"] = 0
+	_world.set_modifier(_me(p), "haste", {})
+	_world.take_item(p, "t_bolt_item")
 
 
 func _check(what: String, got: Variant, want: Variant) -> void:

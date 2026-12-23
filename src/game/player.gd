@@ -837,6 +837,9 @@ func _sample_input(delta: float) -> Array:
 			var click := AbilityBinds.just_pressed(id)
 			if def.attack and click and not (def.weapon and def.weapon.follows_button()):
 				_clicked[id] = CLICK_BUFFER
+				# A weapon that a mod holds back says so; one that only lacks mana stays silent.
+				if Abilities.check(self, def, int(Abilities.owned(items).get(id, 1))).cancel:
+					Sfx.play("ability_denied")
 			elif click and _refused(def):
 				Sfx.play("ability_denied")
 			# A charged or heating shot may be switched: one press starts to draw it, the next lets it go.
@@ -870,11 +873,13 @@ func _choose_zone(def: AbilityDef, placed: bool) -> bool:
 	return false
 
 
-## Whether a press of the ability just now does nothing: no mana, or no charge left. A held ability is only
+## Whether a press of the ability just now does nothing: not allowed, no mana, or no charge left. A held ability is only
 ## waiting for its next turn.
 func _refused(def: AbilityDef) -> bool:
-	return (mana < def.mana_cost and not Abilities.infinite_mana) \
-		or (not def.hold and int(ability_state[def.id][0]) < 1)
+	if not def.hold and int(ability_state[def.id][0]) < 1:
+		return true
+	var terms := Abilities.check(self, def, int(Abilities.owned(items).get(def.id, 1)))
+	return terms.cancel or (mana < terms.mana and not Abilities.infinite_mana)
 
 
 ## The server tick of the enemies on screen, for the server's lag compensation.

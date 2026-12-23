@@ -4,7 +4,7 @@ class_name ModLint
 
 ## Content registry -> {field with a handler: the arguments it is called with}.
 const HANDLERS := {
-	"abilities": {"predict": 4, "use": 3, "tick": 5, "gauge": 1, "play": 1},
+	"abilities": {"can_use": 2, "predict": 4, "use": 3, "tick": 5, "gauge": 1, "play": 1},
 	"animations": {"build": 1},
 	"attack_shapes": {"outline": 1, "aim": 2, "strike": 3, "draw": 2},
 	"camps": {"placement": 2},

@@ -62,6 +62,7 @@ static func declare_all() -> void:
 	Hooks.declare("move.before", "`body` (the Player), `frame, stats, motor, delta, cancel`: a player is about to make one step of movement; change `motor` or `body.velocity`, or set `cancel` and move the body yourself", "both")
 	Hooks.declare("move.velocity", "same without `cancel`, plus `velocity` (mutable): what the game made of the keys, gravity, jumps and slides, right before the body moves by it", "both")
 	Hooks.declare("move.after", "`body, frame, stats, motor, delta`: the step is made; `motor.grounded` is this step's", "both")
+	Hooks.declare("ability.check", "`world, body` (the Player), `ability` (id), `stacks` and mutable `cancel, mana, cooldown`: a player is about to use an ability, before the charge and the mana are spent. The server and the predicting client both ask, any number of times (the HUD too), so only read what both have and register it in a `both` mod", "both")
 	Hooks.declare("revive.compute", "`world, player` (the reviver), `target, time, health` (both mutable): a tick of holding the key at a body; `time` is the seconds it takes as a whole, `health` the share the revived one gets")
 	Hooks.declare("gold.share", "`world, amount` (mutable): gold from a kill or an object is about to be shared among the living")
 	Hooks.declare("dials.changed", "`world`: a dial or a rule has been changed (`Dials.of(id)`), on the server and then on every client", "both")

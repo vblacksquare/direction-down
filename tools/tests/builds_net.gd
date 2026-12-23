@@ -21,6 +21,13 @@ const MOD := """extends ModBase
 
 func _mod_init() -> void:
 	api.effect({"id": "bt_haste", "duration": 60.0, "stats": {"move_speed": 3.0, "max_health": 80.0}})
+	api.motor_state({"bt_silent": 0.0})
+	api.ability({"id": "bt_spark", "mana_cost": 30.0, "cooldown": 6.0,
+		"can_use": func(p: Player, _stacks: int) -> bool: return p.motor.get("bt_silent", 0.0) < 1.0})
+	api.item({"id": "bt_spark_item", "ability": "bt_spark", "hidden": true})
+	api.on("ability.check", func(ctx: Dictionary) -> void:
+		if ctx.ability == "bt_spark":
+			ctx.mana *= 0.5)
 	api.receive_on_server("do", _do)
 
 
@@ -33,6 +40,14 @@ func _do(ctx: Dictionary) -> void:
 			p.effects.clear()
 		"talent":
 			ctx.world.set_modifier(ctx.player, "talent", {"move_speed": 2.0, "max_health": 40.0})
+		"learn":
+			ctx.world.give_item(p, "bt_spark_item")
+			ctx.world.set_modifier(ctx.player, "quick", {"cooldown_pct": -50.0,
+				"mana_regen": -float(p.stats["mana_regen"])})
+		"silence":
+			p.motor["bt_silent"] = 1.0
+		"mana":
+			p.mana = p.stats["max_mana"]
 """
 
 
@@ -74,6 +89,7 @@ func _run() -> void:
 	await _say("director off")
 	await _check_character()
 	await _check_stats()
+	await _check_abilities()
 	Net.disconnect_from_server()
 	Net.stop_local_server()
 	DirAccess.remove_absolute(Settings.path)
@@ -146,6 +162,36 @@ func _check_stats() -> void:
 	await _until(func() -> bool: return p.stats.move_speed > speed)
 	_check("whoever joins gets the modifiers", [p.stats.move_speed, p.stats.max_health], [speed + 2.0, health + 40.0])
 	await _say("resume")
+
+
+func _check_abilities() -> void:
+	var p := _world.local_player
+	_ask("learn")
+	await _until(func() -> bool: return p.ability_state.has("bt_spark"))
+	_ask("mana")
+	await get_tree().create_timer(0.5, true, false, true).timeout
+	var full := p.mana
+	await _settle()
+	await _press("bt_spark")
+	_check("the client predicts the price and the cooldown of an ability", [p.mana, p.ability_state.bt_spark[0],
+		p.ability_state.bt_spark[3]], [full - 15.0, 0, 3.0])
+	await get_tree().create_timer(1.0, true, false, true).timeout
+	_check("... as the server has them", [p.mana, p.ability_state.bt_spark[0], p.ability_state.bt_spark[3]],
+		[full - 15.0, 0, 3.0])
+	_ask("silence")
+	await _until(func() -> bool: return p.motor.get("bt_silent", 0.0) == 1.0 and p.ability_state.bt_spark[0] == 1)
+	await _press("bt_spark")
+	await get_tree().create_timer(0.5, true, false, true).timeout
+	_check("... and what it holds back", [p.mana, p.ability_state.bt_spark[0]], [full - 15.0, 1])
+
+
+## Presses an ability's key the way a click does, and gives the frames time to run.
+func _press(id: String) -> void:
+	var p := _world.local_player
+	p.sheet_open = true
+	p._clicked[id] = 0.1
+	await get_tree().create_timer(0.3, true, false, true).timeout
+	p.sheet_open = false
 
 
 ## Asks the test mod's server to do something.

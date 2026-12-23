@@ -210,6 +210,9 @@ const LIST := {
 	}],
 	"Abilities": ["res://src/shared/abilities.gd", "static", {
 		"held": "Whether an ability's key is down in an input frame", "index_of": "",
+		"cost_of": "Since API 1.18: the mana a use costs a body with these stats",
+		"cooldown_of": "Since API 1.18: the seconds a charge takes to come back to it",
+		"recharge_length": "Since API 1.18: how long the recharge of an entry of `ability_state` takes",
 	}],
 	"ProjectileWorld": ["res://src/server/projectile_world.gd", "`world.projectiles`", {
 		"spawn": "Fires one", "explode": "Damage to all in a radius",

@@ -291,6 +291,8 @@ func _register_stats() -> void:
 	api.stat({"id": "damage_pct", "group": "attack", "headline": true, "default": 0.0, "min": -90.0, "percent": true})
 	api.stat({"id": "attack_speed_pct", "group": "attack", "headline": true, "default": 0.0, "min": -90.0, "percent": true})
 	# No cap: above 100% the attack crits twice.
+	api.stat({"id": "cooldown_pct", "group": "attack", "default": 0.0, "min": -90.0, "percent": true})
+	api.stat({"id": "mana_cost_pct", "group": "attack", "default": 0.0, "min": -100.0, "percent": true})
 	api.stat({"id": "crit_chance", "group": "attack", "default": 0.0, "min": 0.0, "percent": true})
 	api.stat({"id": "crit_mult", "group": "attack", "default": 2.0, "min": 1.0})
 	# How many more times a chance of the attacker is tried (Combat.roll); a fraction counts in part.
