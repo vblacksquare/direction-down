@@ -40,9 +40,15 @@ class FakeEnemies extends RefCounted:
 
 class FakeState extends RefCounted:
 	var state: Dictionary
+	## As BossView's: a boss besides the main one.
+	var other := false
+	var fallen := 0
 
 	func _init(stage: String) -> void:
 		state = {"stage": stage}
+
+	func any_running() -> bool:
+		return other or state.stage in ["arriving", "fight"]
 
 
 var _frames := 0
@@ -292,6 +298,10 @@ func _check_node() -> void:
 	world.run_time = 1.0
 	scape.step(STEP)
 	_check("a new run forgets it all", [scape.kills, scape.mix.silence], [0, 0.0])
+	world.boss_view.state.stage = "idle"
+	world.boss_view.fallen = 1
+	scape.step(STEP)
+	_check("a boss besides the main one falls: silence again", scape.mix.silence > 0.0, true)
 	scape.free()
 	_check("its bus is left clean", AudioServer.get_bus_effect_count(bus), 0)
 	world.free()

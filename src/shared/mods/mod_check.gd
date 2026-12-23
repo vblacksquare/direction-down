@@ -9,6 +9,9 @@ class_name ModCheck
 const DAMAGE_TYPES := ["physical", "magical", "pure"]
 ## A name is suggested when it is at least this similar (String.similarity) to the wrong one.
 const SUGGEST := 0.5
+## The keys of EnemyDef.boss the game reads. A mod may keep its own there: only what looks like a typo is told.
+const BOSS_KEYS := ["phases", "health_per_player", "health_per_difficulty", "arrival", "director_rate", "finale",
+	"evacuation", "line_key", "arrival_tide", "drops", "planets", "roar", "music", "mini"]
 
 
 ## subscriptions: [mod id, event] of every api.on().
@@ -128,6 +131,13 @@ static func run(subscriptions: Array) -> Array[String]:
 	for def: EnemyAttackDef in Content.enemy_attacks.values():
 		if def.effect != "" and not Content.effects.has(def.effect):
 			out.append(_unknown(def.mod_id, "enemy attack " + def.id, "effect", def.effect, Content.effects.keys()))
+	for def: EnemyDef in Content.enemies.values():
+		for key: Variant in def.boss:
+			var meant := "" if str(key) in BOSS_KEYS else hint(str(key), BOSS_KEYS)
+			if meant != "":
+				out.append("%s: enemy %s: unknown boss key \"%s\"%s" % [def.mod_id, def.id, key, meant])
+		if def.boss.has("mini") and not def.boss.mini is bool:
+			out.append("%s: enemy %s: \"mini\" of a boss is true or false" % [def.mod_id, def.id])
 	for def: EnemyDef in Content.enemies.values():
 		var wet := str(def.water.get("effect", ""))
 		if wet != "" and not Content.effects.has(wet):

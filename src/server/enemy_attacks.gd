@@ -102,9 +102,9 @@ func aim_of(slot: int) -> Vector3:
 ## The attacks the enemy's items give it.
 func attacks_of(slot: int) -> Array[String]:
 	var out: Array[String] = []
-	var fight := world.boss_fight
-	if fight and fight.attacks != null and fight.is_boss(slot):
-		for id: Variant in fight.attacks as Array:
+	var given: Variant = world.boss_fight.attacks_for(slot) if world.boss_fight else null
+	if given != null:
+		for id: Variant in given as Array:
 			if Content.enemy_attacks.has(str(id)):
 				out.append(str(id))
 		return out
@@ -138,6 +138,18 @@ func end_casts() -> void:
 	for c in casts:
 		_let_go(c)
 	casts.clear()
+
+
+## Calls off the attacks of the enemy in `slot`, or with `id` >= 0 the one telegraph of that id.
+func end_casts_of(slot: int, id: int = -1) -> void:
+	var ids: Array = []
+	for i in range(casts.size() - 1, -1, -1):
+		var c := casts[i]
+		if (c.telegraph.id == id) if id >= 0 else c.slot == slot:
+			ids.append(c.telegraph.id)
+			casts.remove_at(i)
+			_let_go(c)
+	_end(ids)
 
 
 func step(dt: float) -> void:

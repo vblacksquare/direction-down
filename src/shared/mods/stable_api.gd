@@ -277,8 +277,11 @@ const LIST := {
 		"launch": "Throws a weapon that has to be fetched back", "out": "Whether something of a player's is out there",
 	}],
 	"BossFight": ["res://src/server/boss_fight.gd", "`world.boss_fight`", {
-		"stage": "`idle`, `arriving`, `fight` or `dead`", "point": "Where the boss arrives", "activate": "Calls the boss",
-		"is_boss": "Whether a slot is the boss",
+		"stage": "The main fight: `idle`, `arriving`, `fight` or `dead`", "point": "Where its boss arrives",
+		"activate": "Calls the boss of the boss point", "rearm": "Makes the boss point usable again once its fight is over",
+		"call_boss": "Starts one more fight anywhere; its id, or -1", "fights": "The ids of the fights that are on",
+		"fight": "One fight as it stands, {} once it is over", "fight_of": "The id of the fight whose boss is in a slot",
+		"end_fight": "Takes a fight's boss away with no reward", "is_boss": "Whether a slot holds a boss of any fight",
 	}],
 	"Evacuation": ["res://src/server/evacuation.gd", "`world.evacuation`", {
 		"stage": "`none`, `charge`, `open`, `leaving`, `burning` or `over`", "start": "Brings the landing zone; `changes` to its `DEFAULTS`",

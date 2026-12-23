@@ -32,6 +32,8 @@ var _level: Node
 var _ctx: Dictionary = {}
 var _think := 0.0
 var _boss_stage := "idle"
+## BossView.fallen as last heard.
+var _fallen := 0
 var _run_time := 0.0
 ## id -> {"player": AudioStreamPlayer, "loud": linear volume at full, "idle": seconds}
 var _loops: Dictionary = {}
@@ -90,7 +92,8 @@ func _look(player: Node3D) -> Dictionary:
 			if at.distance_squared_to(record[2]) <= reach and not world.enemy_view.is_ally(slot):
 				near += 1
 	var fighting := AmbienceMix.fight(near, Music.level)
-	if _boss_stage in ["arriving", "fight"] or (world.evacuation_view and world.evacuation_view.state.stage == "leaving"):
+	if _boss_stage in ["arriving", "fight"] or (world.boss_view and world.boss_view.any_running()) \
+			or (world.evacuation_view and world.evacuation_view.state.stage == "leaving"):
 		fighting = 1.0
 	var planet := PlanetDef.current
 	var weather := ""
@@ -126,10 +129,12 @@ func _forget() -> void:
 ## The boss dies: everything stops, the music too, and nothing is said for a moment.
 func _follow_boss() -> void:
 	var stage: String = world.boss_view.state.stage if world.boss_view else "idle"
-	if stage == "dead" and _boss_stage in ["arriving", "fight"]:
+	var fallen: int = world.boss_view.fallen if world.boss_view else 0
+	if (stage == "dead" and _boss_stage in ["arriving", "fight"]) or fallen > _fallen:
 		mix.silence_for(AmbienceMix.SILENCE)
 		Music.hush(AmbienceMix.SILENCE)
 	_boss_stage = stage
+	_fallen = fallen
 
 
 func _play_loops(delta: float) -> void:

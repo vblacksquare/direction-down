@@ -1,7 +1,7 @@
 class_name BossView
 extends Node3D
 ## Client: the boss point, the telegraphs of enemies' strong attacks, and what the HUD and the minimap show of
-## the boss fight. Everything comes from the server (BossFight.state(), EnemyAttacks); nothing here hits.
+## the boss fights. Everything comes from the server (BossFight, EnemyAttacks); nothing here hits.
 ## A test bot keeps the state and draws nothing.
 
 ## Telegraphs are drawn this far above the ground.
@@ -16,10 +16,20 @@ const SEGMENTS := 48
 ## How much a blow that flings people shakes the view next to it, and how many metres past its rim it is felt.
 const JOLT := 0.8
 const JOLT_REACH := 14.0
+## What a fight that has not been heard of looks like.
+const IDLE := {"stage": "idle", "def_id": "", "slot": -1, "phase": 0, "phases": 0, "hp": 0.0, "max_hp": 1.0}
+## A mini-boss has its bar this near to the player, metres.
+const MINI_REACH := 35.0
+## So many bars are shown in full; the rest are compact.
+const FULL_BARS := 3
 
 var world: World
-## As BossFight.state().
-var state := {"stage": "idle", "def_id": "", "slot": -1, "phase": 0, "phases": 0, "hp": 0.0, "max_hp": 1.0}
+## The main fight, the boss point's, as BossFight.state().
+var state := IDLE.duplicate()
+## The fights besides it: id -> the same. A dead one stays while its group fights on.
+var fights: Dictionary = {}
+## How often the last great fight besides the main one has ended with its boss dead (Soundscape falls silent).
+var fallen := 0
 ## id -> {"data": the telegraph, "time": seconds since it appeared, "node": Node3D or null, "fill": Node3D,
 ## "beams": Node3D, "wave": GroundWave, "vines": GrabVines}
 var telegraphs: Dictionary = {}
@@ -37,24 +47,143 @@ func point() -> Vector3:
 
 
 func apply(p_state: Dictionary) -> void:
-	var before := state
-	state = p_state
-	var stage: String = state.stage
-	if stage != before.stage or state.phase != before.phase:
-		print("[client] boss %s, phase %d/%d" % [stage, state.phase, state.phases])
-		_announce(before)
-		_animate(before)
-		Hooks.emit("boss.changed", {"world": world, "stage": stage, "def_id": state.def_id, "phase": state.phase,
-			"phases": state.phases})
-	var boss: EnemyDef = Content.enemies.get(state.def_id)
-	Music.set_boss(stage in ["arriving", "fight"], str(boss.boss.get("music", Music.BOSS)) if boss else Music.BOSS)
-	if stage in ["idle", "dead"]:
+	var id := int(p_state.get("id", 0))
+	var before: Dictionary = state if id == 0 else fights.get(id, IDLE)
+	if id == 0:
+		state = p_state
+	elif p_state.stage == "idle":
+		fights.erase(id)
+	else:
+		fights[id] = p_state
+	var stage: String = p_state.stage
+	if stage != before.stage or p_state.phase != before.phase:
+		print("[client] boss %s%s, phase %d/%d" % [stage, " (fight %d)" % id if id else "", p_state.phase,
+			p_state.phases])
+		_announce(before, p_state)
+		_animate(before, p_state)
+		Hooks.emit("boss.changed", {"world": world, "stage": stage, "def_id": p_state.def_id, "phase": p_state.phase,
+			"phases": p_state.phases, "fight": id})
+	var alone := not any_running()
+	if id != 0 and alone and stage == "dead" and great(p_state) and before.stage in ["arriving", "fight"]:
+		fallen += 1
+	_forget_dead()
+	# A mini-boss without music of its own leaves whatever plays alone.
+	if great(p_state) or str(p_state.get("music", "")) != "" or str(before.get("music", "")) != "":
+		_music()
+	# A mini-boss leaves the others' attacks alone: theirs end with their carriers (the server says so). So does the
+	# boss point made usable again, after a death.
+	if stage in ["idle", "dead"] and alone and great(p_state) and before.stage != "dead":
 		end_telegraphs(telegraphs.keys())
 
 
-func set_health(hp: float, max_hp: float) -> void:
-	state.hp = hp
-	state.max_hp = max_hp
+func set_health(hp: float, max_hp: float, id: int = 0) -> void:
+	var of: Dictionary = state if id == 0 else fights.get(id, {})
+	if not of.is_empty():
+		of.hp = hp
+		of.max_hp = max_hp
+
+
+## The main fight and the others.
+func all_states() -> Array:
+	return [state] + fights.values()
+
+
+## Whether a boss that is not a mini-boss is on its way or being fought.
+func any_running() -> bool:
+	return all_states().any(func(s: Dictionary) -> bool: return s.stage in ["arriving", "fight"] and great(s))
+
+
+static func great(fight: Dictionary) -> bool:
+	return not fight.get("mini", false)
+
+
+## The bars the HUD shows, seen from `from`: the main fight's first, then the other bosses by distance, then the
+## mini-bosses near by; fights of one group share one. {"key", "def_id", "name_key", "hp", "max_hp", "phase", "phases",
+## "slot", "count" (of the group), "mini", "full"}.
+func bars(from: Vector3 = Vector3.ZERO) -> Array:
+	var groups := {}
+	var out: Array = []
+	for fight: Dictionary in all_states():
+		var group: String = fight.get("group", "")
+		if fight.stage != "fight" and not (fight.stage == "dead" and group != ""):
+			continue
+		var id := int(fight.get("id", 0))
+		var at: Variant = spot(fight)
+		var away := INF if at == null else from.distance_to(at)
+		if not great(fight) and away > MINI_REACH:
+			continue
+		var bar: Dictionary = groups.get(group, {}) if group != "" else {}
+		if bar.is_empty():
+			bar = {"key": "g:" + group if group != "" else "f%d" % id, "def_id": fight.def_id,
+				"name_key": fight.get("name_key", ""), "hp": 0.0, "max_hp": 0.0, "phase": 0, "phases": 0, "slot": -1,
+				"count": 0, "mini": true, "order": INF, "live": false}
+			out.append(bar)
+			if group != "":
+				groups[group] = bar
+		bar.count += 1
+		bar.max_hp += float(fight.max_hp)
+		if fight.stage != "fight":
+			continue
+		bar.hp += float(fight.hp)
+		bar.mini = bar.mini and not great(fight)
+		# The main fight before every other, a mini-boss after every boss; else the nearest.
+		var order := -1.0 if id == 0 else away + (0.0 if great(fight) else 100000.0)
+		if not bar.live or order < bar.order:
+			bar.order = order
+			bar.merge({"def_id": fight.def_id, "name_key": fight.get("name_key", ""), "phase": fight.phase,
+				"phases": fight.phases, "slot": fight.slot, "live": true}, true)
+	out = out.filter(func(bar: Dictionary) -> bool: return bar.live)
+	out.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
+		return a.order < b.order or (a.order == b.order and a.key < b.key))
+	var full := 0
+	for bar: Dictionary in out:
+		bar["full"] = not bar.mini and full < FULL_BARS
+		full += int(bar.full)
+	return out
+
+
+## The slots of the bosses that have their bar at the top of the screen; a mini-boss keeps the one over its head too.
+func bar_slots() -> Array:
+	var out: Array = []
+	for fight: Dictionary in all_states():
+		if fight.stage == "fight" and great(fight):
+			out.append(fight.slot)
+	return out
+
+
+## Where a fight's boss is drawn now, else where it arrived; null if not known.
+func spot(fight: Dictionary) -> Variant:
+	var c: Variant = world.enemy_view.cur.get(fight.slot) if world and world.enemy_view else null
+	return c[2] if c != null else fight.get("position")
+
+
+## A dead fight is remembered only while its group has one still going.
+func _forget_dead() -> void:
+	var on := {}
+	for fight: Dictionary in all_states():
+		if fight.stage in ["arriving", "fight"]:
+			on[fight.get("group", "")] = true
+	for id: int in fights.keys():
+		var fight: Dictionary = fights[id]
+		var group: String = fight.get("group", "")
+		if fight.stage == "dead" and (group == "" or not on.has(group)):
+			fights.erase(id)
+
+
+## The boss music: that of the first fight that brings one, the main one before the others.
+func _music() -> void:
+	for fight: Dictionary in all_states():
+		if fight.stage not in ["arriving", "fight"]:
+			continue
+		var def: EnemyDef = Content.enemies.get(fight.def_id)
+		var track := str(fight.get("music", def.boss.get("music", Music.BOSS) if def else Music.BOSS))
+		if track != "":
+			Music.set_boss(true, track)
+			return
+	# The way off the planet has music of its own going.
+	if world and world.evacuation_view and world.evacuation_view.state.stage == "leaving":
+		return
+	Music.set_boss(false)
 
 
 ## What the player near the boss point is told ("" for nothing).
@@ -82,20 +211,32 @@ func current_at(feet: Vector3) -> Vector3:
 	return out
 
 
-## Where the boss is drawn now, or null.
+## Where the main fight's boss is drawn now, else the first other one's; null without any.
 func boss_position() -> Variant:
-	if state.stage != "fight" or world.enemy_view == null:
-		return null
-	var c: Variant = world.enemy_view.cur.get(state.slot)
-	return null if c == null else c[2]
+	var all := boss_positions()
+	return null if all.is_empty() else all[0]
+
+
+## Where every boss being fought is drawn, the mini-bosses left out.
+func boss_positions() -> Array:
+	var out: Array = []
+	if world.enemy_view == null:
+		return out
+	for fight: Dictionary in all_states():
+		if fight.stage == "fight" and great(fight):
+			var c: Variant = world.enemy_view.cur.get(fight.slot)
+			if c != null:
+				out.append(c[2])
+	return out
 
 
 ## Where a test bot should aim at the enemy in `slot` standing at `feet`: a boss is taller than the rest.
 func aim_at(slot: int, feet: Vector3) -> Vector3:
-	if state.stage != "fight" or slot != state.slot:
-		return feet
-	var def: EnemyDef = Content.enemies.get(state.def_id)
-	return feet + Vector3(0.0, def.height * 0.35 * Dials.of("enemy_size"), 0.0) if def else feet
+	for fight: Dictionary in all_states():
+		if fight.stage == "fight" and fight.slot == slot:
+			var def: EnemyDef = Content.enemies.get(fight.def_id)
+			return feet + Vector3(0.0, def.height * 0.35 * Dials.of("enemy_size"), 0.0) if def else feet
+	return feet
 
 
 func add_telegraph(data: Dictionary) -> void:
@@ -246,7 +387,7 @@ func _add_lob(data: Dictionary, node: Node3D) -> void:
 ## A blow of the boss on its way to the local player is felt on the gamepad before it lands.
 func _warn_hands(data: Dictionary) -> void:
 	var p: Player = world.local_player
-	if p == null or not p.alive or state.stage != "fight" or data.enemy != state.slot:
+	if p == null or not p.alive or int(data.enemy) not in bar_slots():
 		return
 	var reach := float(data.reach if data.shape == "cone" else data.radius) + 3.0
 	if (data.points as Array).any(func(at: Vector3) -> bool: return p.position.distance_to(at) <= reach):
@@ -420,49 +561,66 @@ func _animate_attack(data: Dictionary) -> void:
 		_show_arrival(data)
 
 
-## The telegraph of the boss's arrival: it is seen coming down. The telegraph and the fight's state come in
+## The telegraph of a boss's arrival: it is seen coming down. The telegraph and the fight's state come in
 ## either order, so both call this.
 func _show_arrival(data: Dictionary) -> void:
-	var boss: EnemyDef = Content.enemies.get(state.def_id)
 	var def: EnemyAttackDef = Content.enemy_attacks.get(data.get("attack", ""))
-	if state.stage == "arriving" and boss and def and def.id == str(boss.boss.get("arrival", "")):
-		world.enemy_view.arrive(boss.id, def.anim, data.points[0], data.yaw, data.windup)
+	for fight: Dictionary in all_states():
+		var boss: EnemyDef = Content.enemies.get(fight.def_id)
+		if fight.stage != "arriving" or boss == null or def == null or def.id != str(boss.boss.get("arrival", "")):
+			continue
+		# Twins arrive by the same blow: each telegraph is where its own comes down.
+		var at: Vector3 = data.points[0]
+		var there: Vector3 = fight.get("position", at)
+		if Vector2(there.x - at.x, there.z - at.z).length() > 1.0:
+			continue
+		world.enemy_view.need(boss.id)
+		world.enemy_view.arrive(boss.id, def.anim, at, data.yaw, data.windup)
+		return
 
 
-## What the fight's new state means for the boss's figure.
-func _animate(before: Dictionary) -> void:
+## What a fight's new state means for its boss's figure.
+func _animate(before: Dictionary, now: Dictionary) -> void:
 	var view := world.enemy_view
 	if view == null or world.is_bot:
 		return
-	match state.stage:
+	match now.stage:
 		"idle":
-			view.casts.clear()
+			if int(now.get("id", 0)) == 0 and not any_running():
+				view.casts.clear()
 		"arriving":
 			for entry: Dictionary in telegraphs.values():
 				_show_arrival(entry.data)
 		"fight":
-			view.land(state.slot)
-			if state.phase > 1 and state.phase != before.phase:
-				view.react(state.slot, "roar")
+			view.need(now.def_id)
+			if great(now):
+				view.land(now.slot, spot(now))
+			if now.phase > 1 and now.phase != before.phase:
+				view.react(now.slot, "roar")
 		"dead":
-			view.die(state.slot)
+			view.die(now.slot)
 
 
-func _announce(before: Dictionary) -> void:
-	if world.hud == null:
+func _announce(before: Dictionary, now: Dictionary) -> void:
+	if world.hud == null or not great(now):
 		return
-	var stage: String = state.stage
-	var def: EnemyDef = Content.enemies.get(state.def_id)
-	var boss_name := tr(def.name_key) if def else ""
-	if stage == "arriving":
-		world.hud.toast(tr("HUD_BOSS_ARRIVES") % boss_name, Palette.DANGER)
-		Sfx.play(str(def.boss.get("roar", "boss_roar")) if def else "boss_roar")
+	var stage: String = now.stage
+	var def: EnemyDef = Content.enemies.get(now.def_id)
+	var title := str(now.get("name_key", def.name_key if def else ""))
+	var boss_name := tr(title) if title != "" else ""
+	var warning: Variant = now.get("warning", true)
+	var warns: bool = warning is String or bool(warning)
+	var roar := str(def.boss.get("roar", "boss_roar")) if def else "boss_roar"
+	if stage == "arriving" and warns:
+		var line := tr(str(warning)) if warning is String else tr("HUD_BOSS_ARRIVES")
+		world.hud.toast(line % boss_name if line.contains("%s") else line, Palette.DANGER)
+		Sfx.play(roar)
 		Rumble.play("roar")
 		if def and def.boss.has("line_key"):
 			world.hud.toast(tr(def.boss.line_key))
-	elif stage == "fight" and state.phase > 1 and state.phase != before.phase:
+	elif stage == "fight" and now.phase > 1 and now.phase != before.phase:
 		world.hud.toast(tr("HUD_BOSS_PHASE_UP") % boss_name, Palette.DANGER)
-		Sfx.play(str(def.boss.get("roar", "boss_roar")) if def else "boss_roar")
+		Sfx.play(roar)
 		Rumble.play("roar")
 	elif stage == "dead":
 		world.hud.toast(tr("HUD_BOSS_DEFEATED") % boss_name)

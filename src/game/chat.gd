@@ -243,7 +243,7 @@ func _on_boss(ctx: Dictionary) -> void:
 	if ctx.world != world:
 		return
 	var def: EnemyDef = Content.enemies.get(ctx.def_id)
-	if def:
+	if def and not def.is_mini():
 		system("CHAT_BOSS_DOWN", [{"tr": def.name_key}])
 
 

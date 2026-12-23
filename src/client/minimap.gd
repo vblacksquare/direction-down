@@ -301,9 +301,9 @@ func _marks() -> Array:
 		var target := world.level.target_rect.get_center()
 		out.append({"kind": "target", "position": Vector3(target.x, 0.0, target.y), "color": _target_color(),
 			"inset": 9.0, "edge": true})
-	if world.boss_view and world.boss_view.boss_position() != null:
-		out.append({"kind": "boss", "position": world.boss_view.boss_position(), "color": Palette.DANGER,
-			"inset": 9.0, "edge": true})
+	if world.boss_view:
+		for boss: Vector3 in world.boss_view.boss_positions():
+			out.append({"kind": "boss", "position": boss, "color": Palette.DANGER, "inset": 9.0, "edge": true})
 	var view := world.view_player()
 	for p: Player in world.players.values():
 		# A player who joined late is nowhere on the map.
