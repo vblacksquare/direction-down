@@ -15,5 +15,6 @@ case ${1:-} in
 esac
 args=(--enemies="${2:-300}")
 [ -n "${3:-}" ] && args+=(--$count="$3")
+args+=("${@:4}")  # e.g. --planet=ashen_coast
 import_project
 "$godot" --headless --path "$root" --script res://tools/tests/run.gd -- "res://tools/tests/perf/$1.gd" "${args[@]}"
