@@ -63,7 +63,7 @@ func _sound(id: String, variants: int, volume_db: float, extra: Dictionary) -> v
 
 func _register_looks() -> void:
 	api.effect({"id": "sea_fed", "color": Color(0.62, 1.0, 0.86), "priority": 6, "duration": 0.8,
-		"attack_speed_pct": 35.0})
+		"buff": true, "attack_speed_pct": 35.0})
 	# Held by the grabber's arms: the legs are slow, a jump and the dash are not.
 	api.effect({"id": "grabbed", "color": Color(0.2, 0.75, 0.5), "priority": 55, "duration": 1.4, "control": true,
 		"move_speed_pct": -55.0})
