@@ -1244,6 +1244,11 @@ func set_ghost_presence(presence: float) -> void:
 		Models.set_ghost_presence(visual, presence)
 
 
+## How solid they are drawn now.
+func ghost_presence() -> float:
+	return clampf(_ghost_shown, 0.0, 1.0)
+
+
 ## The ghostly parts of the body are as solid as the mana is full (in percent of max mana); they go out in death.
 func _show_mana_on_ghost() -> void:
 	var full := float(stats.get("max_mana", 0.0))

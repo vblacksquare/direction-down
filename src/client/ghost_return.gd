@@ -10,6 +10,8 @@ const CAUGHT := 0.58
 const AT_BUNDLE := 0.86
 ## How long the hand takes to go when it is done, seconds.
 const FADE := 0.3
+## It is as solid as the ghostly parts of its owner, but never fainter than this.
+const FAINTEST := 0.45
 ## Where the hand comes up: metres round the owner's middle, metres above the shoulders, and how far to either side
 ## from straight ahead, radians. Not right behind: the camera is there.
 const AWAY := Vector2(0.55, 0.95)
@@ -61,6 +63,8 @@ func stowed() -> bool:
 ## True when the hand is gone too.
 func advance(delta: float) -> bool:
 	_time += delta
+	if is_instance_valid(whose) and whose is Player:
+		hand.set_presence(maxf((whose as Player).ghost_presence(), FAINTEST))
 	var t := _time / _seconds
 	if t >= 1.0:
 		var gone := (_time - _seconds) / FADE

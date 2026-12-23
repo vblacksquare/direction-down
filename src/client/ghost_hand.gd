@@ -158,9 +158,9 @@ func _init() -> void:
 		skin.add_bind(i, rests[i].affine_inverse())
 	_sk.reset_bone_poses()
 	var wrist := rests[1].origin
-	_look = Palette.ghost(wrist)
-	_look.set_shader_parameter("presence", 0.8)
-	_look.set_shader_parameter("surge", 0.35)
+	# As the hero's own arm at full mana, the sky centred on the palm.
+	_look = Palette.ghost((_made.shaft as Transform3D).origin)
+	_look.set_shader_parameter("presence", 1.0)
 	_look.set_shader_parameter("torn_from", wrist.lerp(rests[0].origin, TORN.x))
 	_look.set_shader_parameter("torn_to", wrist.lerp(rests[0].origin, TORN.y))
 	var mi := MeshInstance3D.new()
@@ -205,12 +205,10 @@ func set_shown(shown: float) -> void:
 		_look.set_shader_parameter("fade", clampf(shown, 0.0, 1.0))
 
 
-## Looks like the parts of the hero's body, without the blaze of the hand that flies off with the polearm, and with the
-## sky centred on the palm. For a hand on its own, together with turn_sky().
-func calm() -> void:
-	if _look:
-		_look.set_shader_parameter("surge", 0.0)
-		_look.set_shader_parameter("anchor", (_made.shaft as Transform3D).origin)
+func _turn_to_viewer() -> void:
+	var camera := get_viewport().get_camera_3d() if is_inside_tree() else null
+	if camera:
+		turn_sky(camera.global_position)
 
 
 ## Turns the space inside it to whoever looks from `eye` (global), as it lies in the hero seen from behind.
@@ -253,6 +251,7 @@ func hang(at: Vector3, turn: float, scale_by: float) -> void:
 	var own := Transform3D(Basis(side, up, side.cross(up)), shaft.origin)
 	global_transform = Transform3D(Basis(Vector3.UP, turn) * Basis.from_scale(Vector3.ONE * scale_by), at) \
 			* own.affine_inverse()
+	_turn_to_viewer()
 
 
 ## Puts the hand where it holds a polearm that is at `pole`, `along` metres from its origin toward the blade.
@@ -262,3 +261,4 @@ func hold(pole: Transform3D, along: float) -> void:
 	var shaft: Transform3D = _made.shaft
 	global_transform = pole.orthonormalized().translated_local(Vector3(0.0, along, 0.0)) \
 			* Transform3D(Basis().scaled(Vector3.ONE * SIZE), Vector3.ZERO) * shaft.affine_inverse()
+	_turn_to_viewer()
