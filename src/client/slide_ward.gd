@@ -29,6 +29,12 @@ func _init() -> void:
 	visible = false
 
 
+## For a hero whose node is not scaled with his size (a rig draws itself as big as it is).
+func fit(size: float) -> void:
+	scale = SIZE * size
+	position = Vector3(0.0, HEIGHT * size, 0.0)
+
+
 func advance(delta: float, warded: bool) -> void:
 	strength = move_toward(strength, 1.0 if warded else 0.0, delta / FADE)
 	visible = strength > 0.0

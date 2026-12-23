@@ -129,7 +129,8 @@ func _process(delta: float) -> void:
 	_label.outline_modulate.a = 0.9 * alpha
 	var goal := Vector3.INF
 	if is_instance_valid(_target) and _target.is_inside_tree():
-		goal = to_local(_target.global_position + Vector3(0.0, 1.1, 0.0))
+		var size := (_target as Player).size_scale() if _target is Player else 1.0
+		goal = to_local(_target.global_position + Vector3(0.0, 1.1 * size, 0.0))
 	for i in range(_coins.size() - 1, -1, -1):
 		var c: Dictionary = _coins[i]
 		var node: MeshInstance3D = c.node

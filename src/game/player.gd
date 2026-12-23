@@ -14,6 +14,9 @@ const MOUSE_SENSITIVITY := 0.0025
 const CAMERA_DISTANCE := 3.5
 const CAMERA_DISTANCE_SLIDE := 5.0
 const CAMERA_FOLLOW := 5.0
+## The share of a character's own size (CharacterDef.size) the camera's distance follows: a small one is seen somewhat
+## closer, but still looks smaller. What it has grown (growth) the camera follows in full.
+const CAMERA_OF_SIZE := 0.5
 ## A dash widens the view by this many degrees.
 const RUSH_FOV := 9.0
 ## How fast the model turns to the way of a dash and back to where the player looks, 1/s.
@@ -234,8 +237,21 @@ func recompute_stats() -> void:
 		accessories.show_items(items)
 
 
-## How many times as big as an ordinary body it is: its "size_pct" stat, World.set_body and the dial.
+## How big its body is next to an ordinary one: what its character is built to (CharacterDef.size), times growth().
+## For whatever goes by the body itself: what it collides with, where it is hit, what is drawn on and round it.
 func size_scale() -> float:
+	return growth() * built_size()
+
+
+## What its character is built to (CharacterDef.size).
+func built_size() -> float:
+	var hero: CharacterDef = Content.characters.get(character)
+	return hero.size if hero else 1.0
+
+
+## How many times as big as usual it is: its "size_pct" stat, World.set_body and the dial. For what reaches farther as
+## it grows: a character built small is not weaker for it.
+func growth() -> float:
 	return EnemyCodec.fit(maxf(1.0 + float(stats.get("size_pct", 0.0)) / 100.0, 0.0) * own_size) * Dials.of("player_size")
 
 
@@ -1068,7 +1084,8 @@ func _lie(delta: float) -> void:
 		_lies_facing = visual.global_transform.basis
 	visual.global_transform.basis = _lies_facing
 	if flat:
-		visual.global_transform *= Transform3D(Basis(Vector3.RIGHT, PI * 0.5), Vector3(0.0, LYING_HEIGHT, 0.0))
+		visual.global_transform *= Transform3D(Basis(Vector3.RIGHT, PI * 0.5),
+			Vector3(0.0, LYING_HEIGHT * built_size(), 0.0))
 
 
 ## Field of view, shake and the length of the camera's arm.
@@ -1076,7 +1093,7 @@ func _update_camera(delta: float) -> void:
 	var fov := float(Settings.values.fov) + (RUSH_FOV * _rush if Settings.values.camera_shake else 0.0)
 	var followed := world.view_player() if _spectating() else self
 	var back := CAMERA_DISTANCE_SLIDE if followed.motor["slide_vel"] != Vector3.ZERO else CAMERA_DISTANCE
-	back *= followed.size_scale()
+	back *= followed.growth() * lerpf(1.0, followed.built_size(), CAMERA_OF_SIZE)
 	if Hooks.has_handlers("camera.update"):
 		var ctx := Hooks.emit("camera.update", {"world": world, "player": followed, "camera": camera, "distance": back,
 			"fov": fov, "delta": delta})
@@ -1125,6 +1142,8 @@ func _pose(delta: float = get_process_delta_time()) -> void:
 	if _dash_trail:
 		_dash_trail.advance(delta, _dashing(), way, bool(motor["grounded"]))
 	if _ward:
+		if rig:  # not a child of a scaled figure
+			_ward.fit(size_scale())
 		_ward.advance(delta, alive and float(motor["invuln_time"]) > 0.0)
 	if rig:
 		_move_rig(delta)
@@ -1240,7 +1259,7 @@ func show_ability(def: AbilityDef) -> void:
 	if def.play.is_valid():
 		def.play.call(self)
 		if def.vfx.has("use") and not world.is_bot and world.fx_root():
-			var at := position + Vector3(0.0, 0.9, 0.0)
+			var at := position + Vector3(0.0, 0.9 * size_scale(), 0.0)
 			Fx.play(def.vfx.use, world.fx_root(), {"position": at, "color": def.color, "player": self, "important": is_local})
 	if def.animation != "":
 		play_animation(def.animation)
