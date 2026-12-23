@@ -67,6 +67,8 @@ another enemy after the first one's death: compare `gen` before using one you ke
 | `var objectives: Objectives` | Objectives |
 | `func pass_item(from: Player, to: Player, item_id: String, count: int = 1) -> bool` | Server: hands items from one player to another; not a find |
 | `func give_item(p: Player, item_id: String, count: int = 1) -> void` | Server: gives a player an item |
+| `func spawn_ally(def_id: String, position: Vector3, owner: Dictionary = {}, options: Dictionary = {}) -> int` | Server: a new enemy that fights for the players, of an owner; its slot, or -1 |
+| `func set_targeting(target: Dictionary, data: Dictionary, source: String) -> bool` | Server: hides a body from the enemies, or has it draw them more (stealth, taunt, decoy) |
 | `func take_item(p: Player, item_id: String, count: int = 1) -> bool` | Server: takes copies of an item away from a player; false if they do not have so many |
 | `func set_character(p: Player, character_id: String) -> void` | Server: makes a player another character, with its starting items only |
 | `func alive_player_count() -> int` | Players alive |
@@ -191,7 +193,12 @@ Client: visual effects by id, see `api.vfx`.
 | `func toss(i: int, push: Vector3) -> bool` | Flings it through the air, m/s, without hurting it; false for a boss |
 | `func throw_at(i: int, at: Vector3, seconds: float) -> bool` | Throws it to a place, where it lands after so many seconds; false for a boss |
 | `func hold(i: int, at: Vector3, seconds: float, pull: float = 0.0) -> bool` | Lifts it to a place in the air and holds it there for a time; false for a boss |
-| `func nearest(p: Vector3, radius: float, count: int, exclude: Array = []) -> Array[int]` | Slots round a point, nearest first |
+| `func nearest(p: Vector3, radius: float, count: int, exclude: Array = [], with_allies := false) -> Array[int]` | Slots round a point, nearest first; allies of the players only with friendly fire or if asked |
+| `func set_side(i: int, side: String, owner_ref: Dictionary = {}) -> bool` | Says whom it fights for: "", "players" or a faction, and whose it is |
+| `func side_of(i: int) -> String` | Whom it fights for |
+| `func owner_of(i: int) -> Dictionary` | The body it belongs to |
+| `func spared(i: int) -> bool` | Whether the players' attacks pass over it |
+| `func hostile_count() -> int` | Living enemies that are not allies of the players |
 
 ### Alarms
 

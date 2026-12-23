@@ -1,0 +1,11 @@
+{
+	"id": "example_necromancer",
+	"name": "Example: Necromancer (allies)",
+	"version": "1.0.0",
+	"author": "Direction Down",
+	"api": "1.18",
+	"side": "both",
+	"entry": "main.gd",
+	"languages": ["ru"],
+	"description": "Пример: колокол поднимает убитого врага служить вам, нить на десять секунд переманивает живого."
+}
