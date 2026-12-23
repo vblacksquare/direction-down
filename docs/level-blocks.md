@@ -152,6 +152,24 @@ Scale is the main tool. Things far bigger than a player (~1.8 m) everywhere the 
 
 The game also adds a huge planet or moon in the sky (a sky element, not a model).
 
+## The Ashen Coast, the second planet
+
+Its pieces (`ac_` prefix) come from `tools/blender/coast_blocks.py`, which uses the builders of `level_blocks.py`, and
+its ground textures from `tools/blender/coast_textures.py`; both write into `mods/core/level/ashen_coast/`. A piece of
+it is registered for that planet only, and the planet takes no common pieces (`common_pieces` false).
+
+```bash
+/Applications/Blender.app/Contents/MacOS/Blender --background --factory-startup --python tools/blender/coast_blocks.py
+```
+
+The shore is made by the planet's `shape` (`mods/core/planet_ashen_coast.gd`), not by the pieces: flats and channels are
+worn into the level ground and one side of the world drops into the sea, never deeper than a hero can wade and never
+under a piece, the spawn or the boss's site.
+
+Keep the cost at the first planet's: the rocks among the flats are drawn by the hundred, so they have one material (one
+draw call each) and as few triangles as their silhouette allows. `tools/dump_level.gd` (`--planet=ashen_coast`,
+`--tide=HEIGHT`) and `tools/blender/preview_level.py` show a level with its air and its sea without opening the game.
+
 ## Walkability
 
 The hero can jump; the generator relies on every piece being crossable on foot:

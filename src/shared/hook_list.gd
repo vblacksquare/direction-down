@@ -35,6 +35,8 @@ static func declare_all() -> void:
 	Hooks.declare("border.words", "`world, planet` (id), `text, cancel`: the player is lost in the fog past the border of the map and words are about to show; change them, or cancel to show none", "client")
 	Hooks.declare("client.level_changed", "`world, stage, planet, data`: this client has built the next level (`world.level` is a new node): drop what you kept of the last one", "client")
 	Hooks.declare("level.atmosphere", "`level, air, seed, stage, planet, data`: the air and light of the level being built (`air`, mutable: LevelAtmosphere.DEFAULTS)", "client")
+	Hooks.declare("level.tide", "`level, tide, seed, stage, planet, data`: the tide of a level of a planet that has one (`tide`, mutable: TideClock.DEFAULTS keys; empty it for none); go only by what is in here, or the players will have different seas", "both")
+	Hooks.declare("tide.changed", "`level, phase, height, time, n`: the sea of the level turned: `low`, `warning`, `rising`, `high` or `falling`", "both")
 	Hooks.declare("weather.changed", "`world, weather, before` (WeatherDef ids), `seconds` (until the next one): another weather sets in", "client")
 	Hooks.declare("weather.strike", "`world, position, seed, cancel`: lightning strikes (looks only; it is the same on every client, and the server can ask `world.level.weather.strikes(after, until)`)", "client")
 	Hooks.declare("ground.mark", "`world, mark` (GroundMarkDef id), `position, size` (metres, zero: the mark's own), `yaw`, all mutable, `source` (`step`, `projectile`, `burst`, `attack`, `effect`, `beam`, `remains` or a mod's own), `cancel`: something leaves a mark on the ground; looks only", "client")

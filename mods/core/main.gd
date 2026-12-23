@@ -52,6 +52,7 @@ const Weather := preload("weather.gd")
 const Altars := preload("altars.gd")
 const GroundMarkKinds := preload("ground_marks.gd")
 const RunOptionsContent := preload("run_options.gd")
+const AshenCoast := preload("planet_ashen_coast.gd")
 ## Kept: its hook handlers live only as long as it does.
 var _elite_content: EliteContent
 var _run_options_content: RunOptionsContent
@@ -76,6 +77,7 @@ func _mod_init() -> void:
 	_elite_content.register()
 	_register_level()
 	Weather.register(api)
+	AshenCoast.register(api)
 	GroundMarkKinds.register(api)
 	# Knife kills restore a bit of mana.
 	api.on("enemy.killed", _on_enemy_killed)

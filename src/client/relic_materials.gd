@@ -64,6 +64,7 @@ static func _textured(look: Array) -> ShaderMaterial:
 	m.set_shader_parameter("normal_strength", look[5])
 	m.set_shader_parameter("glow_color", GLOW)
 	m.set_shader_parameter("glow_energy", GLOW_ENERGY * float(look[4]) if tex.glow else 0.0)
+	GroundColors.apply(m)
 	return m
 
 

@@ -12,6 +12,7 @@ Several shots of one level: `--shots "name:eye:look;name:eye:look"` with `--out`
 
 The materials imitate the game's shaders (terrain, relic, grass, sky, haze) with Blender nodes: it shows the
 colours, the textures and the shapes, but it is not the game's renderer, so judge fine lighting in the game.
+The dump carries the planet's air and, on a planet with a tide, the height of the sea (dump_level --tide).
 """
 
 import json
@@ -32,6 +33,16 @@ HALF = META["half"]
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
 
 
+## The air of the planet of the dumped level (LevelAtmosphere keys).
+AIR = META.get("air", {})
+## Shader uniform -> the key of the air that overrides it.
+UNIFORMS = {"green_color": "meadow_green", "moss_color": "meadow_moss", "dry_color": "meadow_dry",
+            "soil_color": "soil_color", "zenith_color": "sky_zenith", "horizon_color": "sky_horizon",
+            "ground_color": "sky_ground", "cloud_color": "sky_cloud", "sun_color": "sky_sun",
+            "cloud_cover": "cloud_cover", "planet_dark": "planet_dark", "planet_light": "planet_light",
+            "planet_land": "planet_land", "atmosphere_color": "planet_air", "planet_radius": "planet_radius"}
+
+
 def raw(name, kind=np.float32):
     return np.fromfile(os.path.join(LEVEL, name + ".bin"), dtype=kind)
 
@@ -50,10 +61,15 @@ def uniforms(path):
     for name, value in re.findall(r"^uniform \w+ (\w+)[^=\n]*= ([^;]+);", open(os.path.join(ROOT, path)).read(), re.M):
         nums = [float(v) for v in re.findall(r"-?\d+\.?\d*", value.replace("vec3", "").replace("vec4", "").replace("vec2", ""))]
         out[name] = nums if len(nums) > 1 else nums[0] if nums else value
+        if UNIFORMS.get(name) in AIR:
+            out[name] = AIR[UNIFORMS[name]]
     return out
 
 
 LV = constants("src/game/level.gd")
+for key in ("fog_color", "fog_begin", "fog_end", "fog_curve", "fog_max", "sun_pitch", "sun_yaw", "sun_color", "sun_energy"):
+    if key in AIR:
+        LV[key.upper()] = AIR[key]
 TERRAIN = raw("terrain").reshape(N, N)
 
 
@@ -163,8 +179,23 @@ def fog_and_out(k, shader, sky=False):
     k.put(mix.inputs[0], f)
     k.t.links.new(shader, mix.inputs[1])
     k.t.links.new(em.outputs[0], mix.inputs[2])
+    last = mix.outputs[0]
+    if AIR.get("mist_density", 0.0) > 0.0:
+        z = k.xyz(k.new("ShaderNodeNewGeometry").outputs["Position"])[2]
+        low = k.m("SUBTRACT", 1.0, k.m("DIVIDE", k.m("MAXIMUM", z, 0.0), AIR["mist_height"]), clamp=True)
+        high = k.xyz(k.new("ShaderNodeNewGeometry").outputs["Incoming"])[2]  # how steeply the way down looks
+        inside = k.m("DIVIDE", AIR["mist_height"], k.m("MAXIMUM", k.m("MULTIPLY", cam, k.m("ABSOLUTE", high)), AIR["mist_height"]))
+        way = k.m("MULTIPLY", k.m("MINIMUM", cam, 90.0), k.m("MULTIPLY", k.m("MULTIPLY", low, inside), AIR["mist_density"] * -0.3))
+        thick = k.m("SUBTRACT", 1.0, k.m("POWER", math.e, way), clamp=True)
+        veil = k.new("ShaderNodeEmission")
+        veil.inputs[0].default_value = (*(srgb_linear(AIR["mist_color"]) * 0.42), 1.0)
+        over = k.new("ShaderNodeMixShader")
+        k.put(over.inputs[0], thick)
+        k.t.links.new(last, over.inputs[1])
+        k.t.links.new(veil.outputs[0], over.inputs[2])
+        last = over.outputs[0]
     out = k.new("ShaderNodeOutputMaterial")
-    k.t.links.new(mix.outputs[0], out.inputs[0])
+    k.t.links.new(last, out.inputs[0])
 
 
 def material(name):
@@ -400,6 +431,21 @@ def add_terrain():
         n.inputs["Strength"].default_value = 0.12
         fog_and_out(k, principled(k, (0.012, 0.018, 0.017), 0.08, n.outputs[0], spec=0.5))
         w.data.materials.append(m)
+
+
+def add_tide():
+    """The sheet of TideView, at the height the dump was made with."""
+    if "tide" not in META:
+        return
+    r, y = 6000.0, META["tide"]
+    co = [(-r, -r, y), (r, -r, y), (r, r, y), (-r, r, y)]
+    ob = mesh_from("tide", co, np.array([[0, 1, 2], [0, 2, 3]]))
+    m, k = material("tide_water")
+    n = k.new("ShaderNodeBump")
+    k.put(n.inputs["Height"], k.noise(k.new("ShaderNodeNewGeometry").outputs["Position"], 0.9, 3.0))
+    n.inputs["Strength"].default_value = 0.1
+    fog_and_out(k, principled(k, (0.01, 0.017, 0.022), 0.07, n.outputs[0], spec=0.6))
+    ob.data.materials.append(m)
 
 
 def add_far_ground():
@@ -786,7 +832,7 @@ def sky_image(to_sun, w=2048):
     col = lerp(col, cc, np.where(H > 0, cover * 0.72 * ss(0, 0.3, H), 0))
     col = lerp(col, u["horizon_color"] * ones, (1 - ss(0, 0.16, np.abs(H))) * 0.55)
     # What the sky gives a surface facing up and one facing down.
-    energy = float(re.search(r"ambient_light_energy = ([\d.]+)", open(os.path.join(ROOT, "src/game/level.gd")).read()).group(1))
+    energy = ambient_energy()
     for side, face in (("up", H), ("down", -H)):
         weight = np.maximum(face, 0) * np.cos(E)
         AMBIENT[side] = energy * (col * weight[..., None]).sum((0, 1)) / weight.sum()
@@ -794,6 +840,12 @@ def sky_image(to_sun, w=2048):
     img.colorspace_settings.name = "Linear Rec.709"
     img.pixels.foreach_set(np.concatenate([col, np.ones((h, w, 1))], -1).astype(np.float32).ravel())
     img.pack()
+
+
+def ambient_energy():
+    if "ambient_energy" in AIR:
+        return AIR["ambient_energy"]
+    return float(re.search(r"ambient_light_energy = ([\d.]+)", open(os.path.join(ROOT, "src/game/level.gd")).read()).group(1))
 
 
 def add_light(scene):
@@ -815,8 +867,7 @@ def add_light(scene):
     env.image = bpy.data.images["sky"]
     lit, seen = k.new("ShaderNodeBackground"), k.new("ShaderNodeBackground")
     k.put(lit.inputs[0], env.outputs[0])
-    ambient = re.search(r"ambient_light_energy = ([\d.]+)", open(os.path.join(ROOT, "src/game/level.gd")).read())
-    lit.inputs[1].default_value = float(ambient.group(1))
+    lit.inputs[1].default_value = ambient_energy()
     k.put(seen.inputs[0], k.mix(0.5 * LV["FOG_MAX"], env.outputs[0], srgb_linear(LV["FOG_COLOR"])))
     mix = k.new("ShaderNodeMixShader")
     k.put(mix.inputs[0], k.new("ShaderNodeLightPath").outputs["Is Camera Ray"])
@@ -829,10 +880,13 @@ def add_light(scene):
 
 def grade(path):
     """The colour adjustments of the environment (saturation, contrast, cool tint) and a soft glow."""
-    text = open(os.path.join(ROOT, "src/game/level.gd")).read()
-    sat = float(re.search(r"adjustment_saturation = ([\d.]+)", text).group(1))
-    con = float(re.search(r"adjustment_contrast = ([\d.]+)", text).group(1))
-    tint = [float(v) for v in re.search(r"set_color\(1, Color\(([^)]+)\)", text).group(1).split(",")]
+    if "saturation" in AIR:
+        sat, con, tint = AIR["saturation"], AIR["contrast"], AIR["tint"]
+    else:
+        text = open(os.path.join(ROOT, "src/game/level.gd")).read()
+        sat = float(re.search(r"adjustment_saturation = ([\d.]+)", text).group(1))
+        con = float(re.search(r"adjustment_contrast = ([\d.]+)", text).group(1))
+        tint = [float(v) for v in re.search(r"set_color\(1, Color\(([^)]+)\)", text).group(1).split(",")]
     img = bpy.data.images.load(path)
     w, h = img.size
     px = np.empty(w * h * 4, np.float32)
@@ -861,6 +915,7 @@ def main():
     sky_image(to_sun())
     add_terrain()
     add_far_ground()
+    add_tide()
     add_props()
     add_light(scene)
     cam = bpy.data.cameras.new("cam")

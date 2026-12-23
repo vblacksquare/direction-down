@@ -104,6 +104,8 @@ static func new_state() -> Dictionary:
 		"crouching": false,
 		# The share of its speed a drawn weapon leaves (Abilities.move_mult). Set before every step, so never sent.
 		"aim_mult": 1.0,
+		# The share of its speed the ground leaves (Level.ground_mult: water of a tide). Set before every step as well.
+		"ground_mult": 1.0,
 		# How fast this body's own time runs (Player.time_rate): `delta` is already that much. Set before every step too.
 		"time_rate": 1.0,
 	}
@@ -230,6 +232,7 @@ static func step(body: CharacterBody3D, frame: Array, stats: Dictionary, state: 
 	if float(state["slow_time"]) > 0.0:
 		speed *= float(state["slow_mult"])
 	speed *= float(state.get("aim_mult", 1.0))
+	speed *= float(state.get("ground_mult", 1.0))
 	if float(state["cap_time"]) > 0.0:
 		speed = minf(speed, float(state["cap_speed"]))
 	speed *= fog_share(body.position, aim, map_half, fog_depth)

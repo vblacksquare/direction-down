@@ -305,6 +305,16 @@ func _colour_row(j: int) -> void:
 			mud = mud * (1.0 - wet) + wet * (1.0 - beach)
 			sand = wet * beach
 			density *= 1.0 - LevelNoise.smooth(0.05, 0.6, sh)
+		# What the tide washes: wet silt and black shingle, nothing growing.
+		var washed := 1.0 - LevelNoise.smooth(-0.45, 0.2, h - _layout.wet_below + (fine - 0.5) * 0.25)
+		if washed > 0.0:
+			var deep := LevelNoise.smooth(0.0, 0.9, _layout.wet_below - h)
+			c = c.lerp(MUD.lerp(SAND, 1.0 - deep), washed)
+			moss *= 1.0 - washed
+			straw *= 1.0 - washed
+			mud = mud * (1.0 - washed) + washed * deep
+			sand = sand * (1.0 - washed) + washed * (1.0 - deep)
+			density *= 1.0 - washed
 		# The old paving: broken up by noise, buried in the wet, bare slabs here and there far from any structure.
 		var worn := LevelNoise.fbm(x + 11.0, z - 37.0, 8.0, 3, SEED_RELIC)
 		var relic := LevelNoise.smooth(0.42, 0.7, paving[k] * (0.45 + 1.1 * worn))
@@ -352,7 +362,7 @@ func _colour_row(j: int) -> void:
 			v *= 1.0 - 0.3 * near
 			c = Color(v * (1.0 + warm) / 1.5, v / 1.5, v * (1.0 - warm) / 1.5)
 		out_c[i] = c
-		out_g[i] = clampf(density, 0.0, 1.0)
+		out_g[i] = clampf(density, 0.0, 1.0) * GroundColors.grass_amount
 		out_n[i] = Vector3(-gx, 1.0, -gz).normalized()
 	_rows[j] = [out_c, out_g, out_n, out_a, out_b]
 
@@ -559,6 +569,7 @@ func _textured_material() -> Material:
 	m.set_shader_parameter("splat_b", splat_texture(splat_b))
 	m.set_shader_parameter("splat_origin", _layout.outer_half() + 0.5)
 	m.set_shader_parameter("splat_size", side)
+	GroundColors.apply(m)
 	return m
 
 
@@ -574,6 +585,11 @@ func grass_texture() -> ImageTexture:
 	for k in bytes.size():
 		bytes[k] = roundi(grass[k] * 255.0)
 	return ImageTexture.create_from_image(Image.create_from_data(_n, _n, false, Image.FORMAT_R8, bytes))
+
+
+## The water of this level, for what draws more of it (TideView).
+func water_material() -> Material:
+	return _water_mat()
 
 
 ## One water material for the whole level (see water.gdshader).

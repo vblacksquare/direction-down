@@ -1,0 +1,67 @@
+{
+  "models": [
+    {
+      "file": "light_great.glb",
+      "min_distance": 800,
+      "max_distance": 2200,
+      "count": [
+        1,
+        1
+      ]
+    },
+    {
+      "file": "spire_drowned.glb",
+      "min_distance": 1600,
+      "max_distance": 3800,
+      "count": [
+        0,
+        1
+      ]
+    },
+    {
+      "file": "stacks_a.glb",
+      "min_distance": 700,
+      "max_distance": 2200,
+      "count": [
+        2,
+        2
+      ]
+    },
+    {
+      "file": "stacks_b.glb",
+      "min_distance": 620,
+      "max_distance": 1500,
+      "count": [
+        1,
+        2
+      ]
+    },
+    {
+      "file": "cliffs_a.glb",
+      "min_distance": 1600,
+      "max_distance": 3600,
+      "count": [
+        1,
+        1
+      ]
+    },
+    {
+      "file": "arches_a.glb",
+      "min_distance": 900,
+      "max_distance": 2600,
+      "count": [
+        1,
+        1
+      ]
+    },
+    {
+      "file": "wreck_a.glb",
+      "min_distance": 750,
+      "max_distance": 2000,
+      "count": [
+        1,
+        1
+      ]
+    }
+  ]
+}

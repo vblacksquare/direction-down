@@ -31,6 +31,12 @@ var journey_order := 100
 ## func(run_seed: int, pieces: Array[LevelPieceDef], rules: Dictionary) -> LevelGenerator.Layout, instead of
 ## LevelGenerator.generate. The server and every client call it: the same arguments must give the same layout.
 var generator := Callable()
+## func(layout: LevelGenerator.Layout, pieces: Array[LevelPieceDef], rules: Dictionary, run_seed: int) -> void: reshapes
+## the ground of a layout once it is made (also one of `generator`). The server and every client call it, maybe on a
+## worker thread: pure data, the same arguments must give the same ground.
+var shape := Callable()
+## A sea that comes and goes and slows whoever stands in it: TideClock.DEFAULTS key -> value. {}: no tide.
+var tide: Dictionary = {}
 ## WeatherDef id -> its chance here; what is not named never comes. Empty: every weather by its own `weight`.
 var weather: Dictionary = {}
 ## The chance, 0 to 1, that the weather turns into another one, once, while the level is played.
@@ -51,6 +57,8 @@ func _init(d: Dictionary = {}, p_mod_id: String = "") -> void:
 	common_pieces = bool(d.get("common_pieces", true))
 	journey_order = int(d.get("journey_order", journey_order))
 	generator = d.get("generator", Callable())
+	shape = d.get("shape", Callable())
+	tide = d.get("tide", {})
 	weather = d.get("weather", {})
 	weather_change = clampf(float(d.get("weather_change", weather_change)), 0.0, 1.0)
 	mod_id = p_mod_id

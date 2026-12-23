@@ -278,6 +278,10 @@ func planet(d: Dictionary) -> PlanetDef:
 		if LevelAtmosphere.DEFAULTS.has(key) and not LevelAtmosphere.fits(key, def.atmosphere[key]):
 			Mods.report("%s: planet %s: atmosphere: %s has the wrong type" % [mod.id, def.id, key])
 	_check_values("planet %s: rules" % def.id, def.rules, LevelGenerator.DEFAULT_RULES.keys())
+	_check_values("planet %s: tide" % def.id, def.tide, TideClock.DEFAULTS.keys())
+	for key: String in def.tide:
+		if TideClock.DEFAULTS.has(key) and not TideClock.fits(key, def.tide[key]):
+			Mods.report("%s: planet %s: tide: %s has the wrong type" % [mod.id, def.id, key])
 	Content.register_planet(def)
 	for loader: Array in [[def.blocks, level_blocks], [def.textures, level_textures], [def.scatter, level_scatter],
 			[def.vista, level_vista]]:
