@@ -71,6 +71,8 @@ static func _apply_to(target: String, patches: Array) -> PackedStringArray:
 		return none
 	var script := load(target) as GDScript
 	if script == null or not script.can_instantiate():
+		for entry: Array in patches:
+			_refuse(entry[0], target, "the script itself does not compile")
 		return all
 	var source := script.source_code
 	if source == "":
@@ -90,6 +92,7 @@ static func _apply_to(target: String, patches: Array) -> PackedStringArray:
 			continue
 		var patch := load(path) as GDScript
 		if patch == null or not patch.can_instantiate():
+			_refuse(info, target, "%s does not compile" % path.get_file())
 			broken.append(info.id)
 			continue
 		var methods := _methods(info, target, script, patch, functions, source)
@@ -136,9 +139,12 @@ static func _apply_to(target: String, patches: Array) -> PackedStringArray:
 		print("[mods] %s is in use, its patches take effect when the game starts" % target)
 		return broken
 	script.reload()
-	for id in used:
-		if id not in broken:
-			broken.append(id)
+	for entry: Array in patches:
+		var info: ModInfo = entry[0]
+		if info.id in used:
+			_refuse(info, target, "the patched script does not compile")
+			if info.id not in broken:
+				broken.append(info.id)
 	return broken
 
 

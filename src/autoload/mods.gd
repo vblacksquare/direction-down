@@ -55,8 +55,7 @@ func load_all(p_side: String) -> void:
 		found = ModSet.find(Net.args, side)
 		found.running = found.running.filter(ModSet.mount)
 		ModResourceLoader.start(found)
-		for id in ModPatches.apply(found):
-			push_error("[mods] %s: its patches do not compile" % id)
+		ModPatches.apply(found)
 	discovered = found.discovered
 	packs = found.packs
 	for info: ModInfo in found.wanted:

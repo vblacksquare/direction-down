@@ -1,6 +1,7 @@
+class_name ModChecker
 extends Node
-## The checker behind tools/check_mod.sh: loads the mod of the first --mod-dev folder as the game would and prints
-## what is wrong with it. Exits with 1 if there are problems; notes alone leave it 0.
+## The checker behind --check-mod (and tools/check_mod.sh): loads the mod of the first folder as the game would and
+## prints what is wrong with it. Exits with 1 if there are problems; notes alone leave it 0.
 
 var _problems: Array[String] = []
 var _notes: Array[String] = []

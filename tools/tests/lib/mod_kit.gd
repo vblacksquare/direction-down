@@ -60,8 +60,11 @@ func clean() -> void:
 
 
 func _remove(dir: String) -> void:
-	for sub in DirAccess.get_directories_at(dir):
-		_remove(dir.path_join(sub))
-	for file in DirAccess.get_files_at(dir):
-		DirAccess.remove_absolute(dir.path_join(file))
+	var here := DirAccess.open(dir)
+	if here:
+		here.include_hidden = true
+		for file in here.get_files():
+			DirAccess.remove_absolute(dir.path_join(file))
+		for sub in here.get_directories():
+			_remove(dir.path_join(sub))
 	DirAccess.remove_absolute(dir)

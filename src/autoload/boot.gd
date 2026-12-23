@@ -5,6 +5,8 @@ extends Node
 ## Only Boot itself and the few scripts it needs for this cannot be replaced or patched (ModPatches.CLOSED).
 
 const MAIN := "res://src/main.gd"
+## Switches that make the game a tool for mod authors (ModToolRun) instead of a game.
+const TOOLS := ["check-mod", "pack-mod", "new-mod", "make-stubs"]
 
 var _args: Dictionary = {}
 ## What was found and mounted, until Mods takes it.
@@ -18,6 +20,10 @@ func _init() -> void:
 	if Engine.is_editor_hint() or "--script" in OS.get_cmdline_args() or "-s" in OS.get_cmdline_args():
 		return
 	_args = parse_args(OS.get_cmdline_user_args())
+	if TOOLS.any(func(tool_name: String) -> bool: return _args.has(tool_name)):
+		if not _args.has("check-mod"):
+			return  # no mod has to run for it
+		_args = check_args(_args)
 	_found = ModSet.find(_args, "server" if _args.has("server") else "client")
 	_found.running = _found.running.filter(ModSet.mount)
 	ModResourceLoader.start(_found)
@@ -28,6 +34,12 @@ func _init() -> void:
 
 func _ready() -> void:
 	if _found == null:
+		return
+	if _args.has("check-mod"):
+		# The checker says what is wrong itself, but it cannot run if the game does not start.
+		if not _compiles(MAIN):
+			printerr("[check] the game does not compile with this mod's overrides and patches (see SCRIPT ERROR above)")
+			get_tree().quit(1)
 		return
 	var broken := _broken_mods()
 	if not broken.is_empty():
@@ -43,6 +55,33 @@ static func parse_args(list: PackedStringArray) -> Dictionary:
 		var kv := a.substr(2).split("=", true, 1)
 		out[kv[0]] = kv[1] if kv.size() > 1 else "true"
 	return out
+
+
+## The arguments of a game that runs only the folders named by --check-mod, and none of the player's own mods.
+static func check_args(args: Dictionary) -> Dictionary:
+	var folders := PackedStringArray()
+	for part: String in str(args.get("check-mod", "")).split(",", false):
+		folders.append(absolute(part))
+	var out := args.duplicate()
+	out["mod-dev"] = ",".join(folders)
+	out["mods-dir"] = "user://check_mods_none"
+	out["mods-cfg"] = "user://check_mods.cfg"
+	var json := folders[0].path_join("mod.json") if not folders.is_empty() else ""
+	var info: Variant = JSON.parse_string(FileAccess.get_file_as_string(json)) if FileAccess.file_exists(json) else null
+	if info is Dictionary and str(info.get("side", "")) == "server":
+		out["server"] = "true"
+	return out
+
+
+## A path typed on the command line: relative to the folder the game was started from.
+static func absolute(path: String) -> String:
+	if path.is_absolute_path():
+		return path.simplify_path().trim_suffix("/")
+	var from := OS.get_environment("PWD")
+	if from == "":
+		from = ProjectSettings.globalize_path("res://") if OS.has_feature("editor") \
+			else OS.get_executable_path().get_base_dir()
+	return from.path_join(path).simplify_path().trim_suffix("/")
 
 
 ## The mods already mounted for `side`, once; null if there are none and Mods has to look for them itself.
