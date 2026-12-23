@@ -52,9 +52,12 @@ func _run() -> void:
 
 func _check_route() -> void:
 	_check("the story is a journey", [GameModeDef.now().id, Journey.on()], ["story", true])
+	_check("the base game goes from the first planet to the coast", Journey.route(), ["", "ashen_coast"])
+	var coast: PlanetDef = Content.planets["ashen_coast"]
+	Content.planets.erase("ashen_coast")
 	_check("with one planet the route is that one", [Journey.route(), Journey.planet_at(0), Journey.planet_at(5)],
 		[[""], "", ""])
-	Content.register_planet(PlanetDef.new({"id": "ashen_coast"}))
+	Content.planets["ashen_coast"] = coast
 	Content.register_planet(PlanetDef.new({"id": "early", "journey_order": 10}))
 	Content.register_planet(PlanetDef.new({"id": "own_mode_only", "journey_order": -1}))
 	_check("registered planets join it, by their order", Journey.route(), ["", "early", "ashen_coast"])
