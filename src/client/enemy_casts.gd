@@ -34,6 +34,7 @@ class Figure:
 	var burn_from := 0.0
 	var burn_time := 1.0
 	var frames := Color()  # the pose it burns in when it plays no clip: EnemyView's instance data
+	var flight: BodyThrow  # a corpse thrown by the blow that killed it, null for one that just drops
 
 	## How much of it has burnt, 0..1.
 	func burnt() -> float:

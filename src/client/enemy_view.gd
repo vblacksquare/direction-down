@@ -34,6 +34,8 @@ const JOLT_HOLD := 0.07
 const JOLT_TIME := 0.42
 const JOLT_PUSH := 0.3
 const JOLT_TILT := 0.5
+## A flinch (flinch()) is a jolt without the freeze; a new one as strong waits this long into the last.
+const FLINCH_REST := 0.12
 
 
 ## Playback state of one animated enemy.
@@ -105,6 +107,7 @@ var _full_health: Dictionary = {}  # slot -> [gen, full health]
 ## colour of the flames] each.
 var burning: Array = []
 var _jolts: Dictionary = {}  # slot -> [gen, seconds since the blow, direction, power]
+var _holds: Dictionary = {}  # slot -> seconds its animation still stands (hit stop)
 
 static var _shader: Shader
 
@@ -457,6 +460,32 @@ func jolt(slot: int, dir: Vector3, power: float) -> void:
 		_jolts[slot] = [cur[slot][0], 0.0, dir, power]
 
 
+## A blow along `dir` (level, length 1) that is felt but no jolt: the body gives way and comes back. power: 1 a jolt.
+func flinch(slot: int, dir: Vector3, power: float) -> void:
+	if not cur.has(slot):
+		return
+	var last: Variant = _jolts.get(slot)
+	if last != null and last[0] == cur[slot][0] and last[1] < JOLT_HOLD + FLINCH_REST and last[3] >= power:
+		return
+	_jolts[slot] = [cur[slot][0], JOLT_HOLD, dir, power]
+
+
+## Hit stop: the animation of the enemy in `slot` stands still this long. It moves on as the snapshots have it.
+func hold(slot: int, seconds: float) -> void:
+	_holds[slot] = maxf(float(_holds.get(slot, 0.0)), seconds)
+
+
+## Its attack was broken off by a blow: the clip is let go of and the flinch of its model plays, if it has one.
+func interrupt(slot: int) -> void:
+	var p: Pose = _poses.get(slot)
+	if p == null or not cur.has(slot):
+		return
+	var t: int = cur[slot][1]
+	if t < _anims.size() and _anims[t] and p.clip == _anims[t].attack:
+		_play(p, _anims[t].idle, 0.0)
+	p.hurt = true
+
+
 ## The enemies drawn in front of a point, like EnemyWorld.in_cone: slot -> the middle of its body.
 func in_cone(origin: Vector3, forward: Vector3, reach: float, cos_half_angle: float) -> Dictionary:
 	var out := {}
@@ -585,6 +614,11 @@ func _process(delta: float) -> void:
 			frozen = jolt[2]
 			p += jolt[0]
 			basis = (jolt[1] as Basis) * basis
+		if not _holds.is_empty() and _holds.has(slot):
+			frozen = true
+			_holds[slot] -= delta
+			if _holds[slot] <= 0.0:
+				_holds.erase(slot)
 		var size := _elite_scale(c[12]) * body  # _drawn_scale(c)
 		var upright := basis  # before scaling
 		basis = basis.scaled(Vector3.ONE * _scales[t] * size)
@@ -648,8 +682,14 @@ func _draw_figures(counts: Array[int], burnt_counts: Array[int], delta: float) -
 			at += jolt[0]
 			upright = (jolt[1] as Basis) * upright
 		var size := _elite_scale(figure.elite) * figure.size
-		mm.set_instance_transform(n, Transform3D(upright.scaled(Vector3.ONE * _scales[t] * size),
-				at + Vector3(0.0, _lifts[t] * size, 0.0)))
+		var middle := at + Vector3(0.0, _lifts[t] * size, 0.0)
+		if figure.flight:
+			# Flung: turned about its middle.
+			var pose := figure.flight.pose(figure.cast.time)
+			var turn: Basis = pose[1]
+			middle = (pose[2] as Vector3) + turn * Vector3(0.0, _lifts[t] * size - figure.flight.height * 0.5, 0.0)
+			upright = turn * upright
+		mm.set_instance_transform(n, Transform3D(upright.scaled(Vector3.ONE * _scales[t] * size), middle))
 		# The blow that killed it still flashes.
 		mm.set_instance_color(n, Color(4.0, 4.0, 4.0) if figure.corpse and _flash.has(figure.slot) else _base_colors[t])
 		mm.set_instance_custom_data(n, data)
@@ -758,8 +798,9 @@ func _on_body(slot: int, p: Vector3, fwd: Vector3, radius: float) -> int:
 
 
 ## The enemy in `slot` died (`gen`: its generation, -1 for whichever was there last). It goes as EnemyDef.death
-## and death_view say; by default its model's own death clip plays, or without one it burns away (EnemyBurn).
-func die(slot: int, gen: int = -1) -> void:
+## and death_view say; by default its model's own death clip plays, or without one it burns away (EnemyBurn). blow:
+## of the blow that killed it ({"dir", "force", "power", "stop"}, CombatFeel), which throws the body.
+func die(slot: int, gen: int = -1, blow: Dictionary = {}) -> void:
 	var c: Variant = cur.get(slot)
 	if c == null or (gen >= 0 and c[0] != gen):
 		c = _gone.get(slot)
@@ -784,9 +825,11 @@ func die(slot: int, gen: int = -1) -> void:
 	figure.elite = c[12]
 	figure.size = _size(c)
 	casts.casts.erase(slot)
+	_holds.erase(slot)
 	if def.death_view.is_valid() and def.death_view.call(get_parent(), {"def_id": def.id, "position": figure.at,
 			"yaw": figure.yaw, "scale": _drawn_scale(c),
-			"elite": _elites[figure.elite - 1].id if figure.elite in range(1, _elites.size() + 1) else ""}):
+			"elite": _elites[figure.elite - 1].id if figure.elite in range(1, _elites.size() + 1) else "",
+			"blow": blow.get("dir", Vector3.ZERO), "force": blow.get("force", 0)}):
 		return
 	if def.death == "none":
 		return
@@ -800,10 +843,40 @@ func die(slot: int, gen: int = -1) -> void:
 		var p: Pose = _poses.get(slot)
 		if _anims[t]:
 			figure.frames = _instance_data(p) if p and p.gen == c[0] else _still(_anims[t])
+	var rests := figure.at
+	if not blow.is_empty() and def.boss.is_empty() and _may_throw(figure.at):
+		figure.flight = BodyThrow.make(_level, figure.at, blow.dir, blow.force, _mass(def, figure.size),
+			def.radius * _drawn_scale(c), def.height * _drawn_scale(c), clip == "", blow.get("power", 1.0))
+		figure.flight.delay = blow.get("stop", 0.0)
+		figure.burn_from = maxf(figure.burn_from, figure.flight.delay + figure.flight.flight() + BodyThrow.REST)
+		rests = figure.flight.landing()
 	casts.add_corpse(figure)
 	var tracks: GroundTracks = (get_parent() as World).tracks if get_parent() is World else null
 	if tracks:
-		tracks.burnt_down(def, figure.at, _drawn_scale(c), figure.burn_from)
+		tracks.burnt_down(def, rests, _drawn_scale(c), figure.burn_from)
+
+
+## Bodies in the air now.
+func flying() -> int:
+	var n := 0
+	for figure in casts.figures:
+		if figure.flight and figure.flight.flying(figure.cast.time):
+			n += 1
+	return n
+
+
+## Whether one more body may be thrown: the "thrown bodies" setting and a busy fight (EffectLoad) limit them.
+func _may_throw(at: Vector3) -> bool:
+	var share := float(Settings.values.thrown_bodies)
+	return share > 0.0 and EffectLoad.roll([at], share) and flying() < ceili(BodyThrow.MAX_FLYING * EffectLoad.level * share)
+
+
+## As EnemyShoves.mass_of has it, for the looks.
+func _mass(def: EnemyDef, size: float) -> float:
+	if def.mass > 0.0:
+		return def.mass * size * size
+	var wide := def.radius * size / EnemyShoves.UNIT_RADIUS
+	return maxf(wide * wide, 1.0)
 
 
 ## The clip an enemy dies with, "" for none: it burns.
