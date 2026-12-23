@@ -59,17 +59,31 @@ A mod is a folder `res://mods/<id>/` with a `mod.json` and an entry script. The 
   - [Machines with legs](#machines-with-legs)
   - [Weapon classes](#weapon-classes)
 - [Accessories](#accessories)
+- [Looks of your own](#looks-of-your-own)
+  - [Models](#models)
+  - [A node of your own: `view`](#a-node-of-your-own-view)
+  - [A ready view: `api.model_view`](#a-ready-view-apimodel_view)
+  - [A look on one body: `api.look` and `world.set_look`](#a-look-on-one-body-apilook-and-worldset_look)
+  - [The level: `level.dressed`](#the-level-leveldressed)
+  - [What is drawn over the game](#what-is-drawn-over-the-game)
 - [Visual effects and hero animations](#visual-effects-and-hero-animations)
   - [Effects](#effects)
   - [Animations](#animations)
 - [Map objects](#map-objects)
   - [Altars](#altars)
   - [Trade](#trade)
+- [Builds](#builds)
+  - [Stats without items](#stats-without-items)
+  - [Whether an ability may be used, and its price](#whether-an-ability-may-be-used-and-its-price)
+  - [Forms](#forms)
+  - [What a player may take](#what-a-player-may-take)
+  - [Healing, mana and the last word on damage](#healing-mana-and-the-last-word-on-damage)
 - [Building during a run](#building-during-a-run)
   - [Roofs](#roofs)
   - [Things to use with the interact key](#things-to-use-with-the-interact-key)
   - [Map objects and items during a run](#map-objects-and-items-during-a-run)
 - [Moving platforms and vehicles](#moving-platforms-and-vehicles)
+- [Entities](#entities)
 - [Passing items](#passing-items)
 - [Elites](#elites)
 - [Bosses and finales](#bosses-and-finales)
@@ -479,6 +493,7 @@ never checked. Private repositories are not supported.
 | `api.action({...})`, `api.movement({...})`, `api.motor_state({...})` | A key, the numbers of the movement, state of a move of your own, see [Movement](#movement) |
 | `api.map_object({...})` | Something on the map that can be used once, see [Map objects](#map-objects) |
 | `api.map_object_group({...})` | Map objects sharing one count: `id`, `count` |
+| `api.entity({...})` | A networked thing of your own: a turret, a payload, a totem, see [Entities](#entities) (since API 1.18) |
 | `api.level_piece({...})`, `api.level_blocks(folder)` | Pieces of the level, see [Level pieces](#level-pieces) |
 | `api.level_scatter(folder)`, `api.level_textures(folder)`, `api.level_vista(folder)` | Small things on the ground, terrain and water textures, far scenery: see [level-blocks.md](level-blocks.md) |
 | `api.vfx({...})`, `api.animation({...})` | A visual effect, or a change to one of the game's; an animation of the hero: see [Visual effects and hero animations](#visual-effects-and-hero-animations) |
@@ -525,12 +540,12 @@ again after a reload, with `ctx.reload`).
 Kinds: `stat, rarity, pack, item, enemy, effect, ability, character, projectile, sound, enemy attack, attack shape,
 alarm, camp, elite, music, ambience, ambient life, planet, weather, ground mark, mode, difficulty, modifier,
 achievement, kit, skin, record, place, command, hint, action, damage type, currency, threat stage, ping kind, phrase,
-level piece, effect look, animation, map object`.
+level piece, effect look, look, animation, map object, entity`.
 
 `api.remove` takes away: `pack` (its cards are no longer given), `item, enemy, elite, map object, planet, camp, alarm,
 character` (one always stays), `kit, skin, achievement, record, place, mode` (not `story` or `trial`), `difficulty,
-modifier, sound, music, ambience, ambient life, weather, ground mark, effect look, animation, hint, phrase, command,
-threat stage`. Only a `both` mod may remove what matters to play; a `client` mod may remove looks and sounds. The rest
+modifier, sound, music, ambience, ambient life, weather, ground mark, effect look, look, animation, hint, phrase, command,
+threat stage, entity`. Only a `both` mod may remove what matters to play; a `client` mod may remove looks and sounds. The rest
 of the content goes along: camps lose removed guards (and go, if none is left), characters and elites lose removed
 items, a removed planet is skipped on the journey and its boss does not move elsewhere. Saved runs go on without what
 was removed. What your own code, or another mod's, names by id may be gone: ask `Content.items.has(id)`.
@@ -545,7 +560,8 @@ abilities and effects without a name text.
 ## Stats and item texts
 
 A body's stats are the stat defaults, then its own values (enemy definition), then the bonus of every
-item copy, then `stats.compute` handlers, then each stat's `min`/`max`. Players and enemies use the same
+item copy (and what effects and `world.set_modifier` add, see [Builds](#builds)), then `stats.compute` handlers,
+then each stat's `min`/`max`. Players and enemies use the same
 stats. The base ones: `max_health`, `health_regen`, `max_mana`, `mana_regen`, `armor`, `magic_resist`,
 `evasion`, `damage_pct`, `attack_speed_pct`, `crit_chance`, `crit_mult`, `luck` (see below), `lifesteal` (from attacks),
 `spell_lifesteal` (from everything else), `move_speed`, `move_speed_pct`, `sprint`, `slide`,
@@ -678,6 +694,10 @@ Barriers.amount(world, target)                       # all pools; or pass a type
 
 `damage.after` reports `absorbed` (the barriers' part); `amount` is still the whole hit. `barrier.add`
 can change or cancel a barrier before it is given.
+
+A target or an attacker is `{"kind": "player" | "enemy" | "entity", "id"}`, an attacker also `{"kind": "none"}`. Ask
+for the kind you mean before you use the id: with [entities](#entities) about, "not a player" is not yet "an enemy"
+(since API 1.18).
 
 `tags` is a dictionary that travels with the hit. Set `source` to the id of the item (or of the ability it
 grants) behind your damage, so that the end screen can name the most useful item:
@@ -1477,12 +1497,15 @@ and in a replay. Use it, not `world.run_time`, for a move that goes by the clock
 | `move.before` | `body` (the Player), `frame, stats, motor, delta, cancel`: a player is about to make one step of movement; change `motor` or `body.velocity`, or set `cancel` and move the body yourself. `time`: the server's clock at this input, the same in a replay |
 | `move.velocity` | same without `cancel`, plus `velocity` (mutable): what the game made of the keys, gravity, jumps and slides, right before the body moves by it |
 | `move.after` | `body, frame, stats, motor, delta`: the step is made; `motor.grounded` is this step's |
+| `ability.check` | `world, body` (the Player), `ability` (id), `stacks` and mutable `cancel, mana, cooldown`: a player is about to use an ability, before the charge and the mana are spent. The server and the predicting client both ask, any number of times (the HUD too), so only read what both have and register it in a `both` mod |
 | `dials.changed` | `world`: a dial or a rule has been changed (`Dials.of(id)`), on the server and then on every client |
 | `weather.choose` | `seed, stage, planet, data, n` (how many came before it), `time` (of the run, when it sets in), `before`, `weather` (id, mutable), `seconds` (mutable; `INF`: it stays): which weather comes next; go only by what is in here, or the players will have different weather |
 | `interact.find` | `world, player` (a Player), `candidates` (mutable): the interact key and its hint ask what of a mod's is in reach; append `{position, reach` (metres, 2.5), `hint` (text or translation key), `key` (any value of yours), `use}`, with `use.call(world, player, candidate)` run by the server for the nearest one in reach |
 | `objective.changed` | `world, id, objective` (the Objectives entry, {} once removed): on the server and on every client |
 | `object.price` | `world, player, object, def_id` and mutable `currency` ("" gold), `price`: what an object costs this player; asked on both sides, so register it in a `both` mod |
 | `mods.reloaded` | `id, world` (or null): a mod was run again from its folder (`reload` in the console); build anew what you keep of it |
+| `mana.before` | `world, target, source, reason` ("restore": world.restore_mana; "regen": by itself, every input frame, only while somebody listens) and mutable `amount, cancel`: a player is about to get mana. "regen" is predicted by the owning client too: register in a `both` mod and only read what both have |
+| `stats.compute` | `stats` (mutable), `base`, `items`, `enemy` (false for a player), `body` (its reference, {} if unknown), `world` (null if unknown); `stats` already holds what effects and `world.set_modifier` add |
 | `scene.choice` | `world, scene` (id), `name` (the `id` option), `step` (index), `choice` (id), `player` (body reference): a watcher of a scene picked an answer; on a client for a scene of its own (since API 1.18) |
 | `scene.ended` | `world, scene, name, skipped, players` (peers who watched it): a scene is over, run through, skipped or stopped (since API 1.18) |
 <!-- move-hooks:end -->
@@ -1551,7 +1574,8 @@ seconds of a slow step come first, for a push-off) and
 `motor["invuln_time"]` for invulnerability. Texts: `ABILITY_<ID>_NAME`, `ABILITY_<ID>_DESC`.
 
 The server checks charges and mana, spends them and runs `predict` in the same input frame as the
-owning client, so the client moves at once and the server agrees. Everything else goes into `use`.
+owning client, so the client moves at once and the server agrees. Everything else goes into `use`. `can_use` and the
+stats that change costs and cooldowns are described under [Builds](#builds).
 
 ### Numbers in the tip
 
@@ -2079,6 +2103,136 @@ the model: run it again after rebuilding `player.glb`. Characters without a mode
 Client switches show them in the menu and in a match: `--show-mounts` every point, `--show-armor` every piece of
 armour, `--show-areas=blade_edge,leg.L` sparks from these areas. Enemies do not show their items.
 
+## Looks of your own
+
+Since API 1.18. All of this is drawn on clients alone: hits, sizes and timing stay the server's. The example mod
+`mods_src/example_looks` shows an animated enemy without baking, a gilded look and another sky.
+
+### Models
+
+A mod's `.glb` (`model` of an enemy, a map object, a hero) keeps its textures, and every mesh of the file is drawn
+where it stands in it. A surface named `body…` still takes the body's colour of the definition and one named `neon…`
+glows; a textured surface keeps its picture and is tinted when the body flashes. A map object swings its node `lid` by
+itself. An enemy drawn from `model` alone stands in its file's pose: for motion give it a `view` (below), or bake the
+animation (`tools/blender/ANIMATION.md`; a baked model has no textures, its UVs hold the vertex ids).
+
+### A node of your own: `view`
+
+`view` of an enemy, a projectile, an item or a weapon (and `beam_view` of a beam weapon) is
+`func(world, info) -> Node3D`, called on clients. The game places your node, turns it, scales it, hides it and frees
+it, and draws nothing of its own in its place. Your node's own transform stays yours. `world` can be null in a menu.
+
+| Where | `info` | Space of the node |
+|---|---|---|
+| `api.enemy` `view` | `kind: "enemy", def_id, slot, elite, height, radius, color` | origin at the feet, facing -Z |
+| `api.projectile` `view` | `kind: "projectile", def_id, radius, color` | -Z along the flight |
+| `api.item` `view` | `kind: "pickup", def_id, rarity, color, height` | the middle of what floats; it turns and bobs |
+| `api.item` `view` on a hero | `kind: "worn", def_id, point, size, color` | at the mount point, on its bone |
+| `weapon` `view` | `kind: "held", def_id, player` | the grip at the origin, +Y along the shaft |
+| thrown (`view` of the projectile, else of the weapon) | `kind: "thrown", def_id, player, color` | as in the hand; the point is 1.54 m up |
+| `weapon` `beam_view` | `kind: "beam", def_id, player, color` | at the hand, -Z to the end |
+
+An item needs `mounts` to be worn; pieces of armour over the body stay the game's. A weapon with a `view` takes the
+place of the polearm in the hand.
+
+The node is told what happens to it, by whichever of these methods it has:
+
+| Method | Called |
+|---|---|
+| `on_state(clip, time)` | enemies: what the body does changed: `idle`, `walk`, `run`, `hover`, `fly_up`, `fly_down`, `attack` or an attack's `anim`; a projectile turning back: `return` |
+| `on_hit()` / `on_hit(at)` | an enemy was hit / a projectile or thrown weapon hit something |
+| `on_death(info) -> float` | it died or ended: return the seconds to keep the node (0 or nothing: gone at once) |
+| `on_effect(effects)` | an enemy's status effects changed: `{effect id: stacks}` |
+| `on_rate(rate)` | an enemy's pace of time changed |
+| `on_beam(from, to)` | a beam moved; without it the node is scaled along -Z by the length, so make it 1 m long |
+| `clip_length(clip) -> float` | how long the node shows an `attack` |
+
+Enemies and projectiles as nodes cost far more than the game's instances, so only so many are nodes at once:
+`view_limit` (48 enemies, 64 projectiles per type) and, for enemies, `view_range` metres from the camera (45). The
+nearest get the nodes; the others are drawn from `model` (a projectile: as the game's ball). An enemy with `view` and
+no `model` shows the plain shape beyond the limit.
+
+```gdscript
+api.projectile({"id": "my_orb", "speed": 20.0, "view": func(_world: World, info: Dictionary) -> Node3D:
+	var ball := MeshInstance3D.new()
+	ball.mesh = SphereMesh.new()
+	ball.scale = Vector3.ONE * info.radius * 2.0
+	return ball})
+```
+
+### A ready view: `api.model_view`
+
+`api.model_view(path, options)` is a `view` from a `.glb` of the mod: textures as in the file, and the clips of its
+`AnimationPlayer` played by what the body does. Name the clips `idle`, `walk`, `run`, `attack`, `hurt`, `death`,
+`hover`… (or like an attack's `anim`); one that is missing has a stand-in. No Blender baking.
+
+```gdscript
+api.enemy({"id": "my_beast", "health": 40.0, "height": 0.9, "model": "beast.glb",
+	"view": api.model_view("beast.glb"), "view_limit": 32})
+```
+
+Options: `height` (metres to scale to; the body's by default, 0: as in the file), `scale`, `yaw` (degrees, for a model
+that does not face -Z), `corpse` (seconds a dead one lies after its `death` clip, 3 by default).
+
+### A look on one body: `api.look` and `world.set_look`
+
+A look is registered once and put by the server on any enemy or player; every client draws it, also those who join
+later. A body wears as many as you put on it, and they go with the body.
+
+```gdscript
+func _mod_init() -> void:
+	api.look({"id": "my_gilded", "tint": Color(1.6, 1.15, 0.35), "glow": Color(1.0, 0.7, 0.15), "scale": 1.12})
+	api.on("enemy.spawned", func(ctx: Dictionary) -> void:
+		if randi() % 10 == 0:
+			ctx.world.set_look({"kind": "enemy", "id": ctx.enemy}, "my_gilded"))
+```
+
+| Field of `api.look` | What it does |
+|---|---|
+| `tint` | multiplies the body's colour, above 1 brightens; alpha: how much of it |
+| `glow`, `glow_energy` | light along the edges |
+| `model`, `model_scale` | a `.glb` of the mod hung on the body |
+| `view` | a node of your own instead of `model` (`info`: `kind: "look", def_id`) |
+| `point` | where it hangs: `"head"`, `"center"`, `"feet"`, a `Vector3` from the feet, or a hero's mount point (`"crown"`) |
+| `scale` | the body is drawn this much bigger; hits stay as they were |
+
+`world.set_look(ref, id, false)` takes it off, `world.looks_of(ref)` lists what a body wears. A look is for looks: for
+a body that is really bigger or faster use `world.set_body`.
+
+### The level: `level.dressed`
+
+After every level is built: `environment` (the `Environment`), `sun`, and `materials` with `sky`, `terrain`, `water`
+and `border_fog`, each of which you may replace (`null`: no water, no fog past the border). The game goes on feeding
+the weather into uniforms of the same names as its own shaders' (`src/client/sky.gdshader`, `water.gdshader`), and a
+new sky is told `sun_dir` and `planet_dir`. The weather also sets the fog, the sun's light and the exposure again when
+it changes.
+
+```gdscript
+api.on("level.dressed", func(ctx: Dictionary) -> void:
+	var sky := ShaderMaterial.new()
+	sky.shader = Shader.new()
+	sky.shader.code = "shader_type sky;\nvoid sky() { COLOR = mix(vec3(0.1, 0.0, 0.1), vec3(0.0), EYEDIR.y); }"
+	ctx.materials.sky = sky)
+```
+
+### What is drawn over the game
+
+A client mod restyles or switches off each of these (see "Client hooks"):
+
+| Hook | Switch off with |
+|---|---|
+| `telegraph.draw`: the ground marks of enemies' attacks; `color` recolours the flat shapes, `node` takes your own | `ctx.cancel = true` (the sound and the motion stay) |
+| `minimap.marks`: every mark is `{kind, position, color, size, inset, edge}`; add `{position, color}` or `{position, icon, size}` | `ctx.marks = []`, `ctx.enemies = false` |
+| `nameplate.show`: the text over a teammate's head, every frame | `ctx.visible = false` |
+| `pickup.show`: an item on the ground: `color`, `name`, `body`, `glow`, `light`, `particles` | those set to `false`, or `ctx.cancel = true` |
+| `player.dressed`: a hero's body is built: `visual`, `figure`, `skeleton`, `nameplate` | `ctx.worn = false` (no placeholders of items); `ctx.figure.visible = false` |
+
+```gdscript
+api.on("minimap.marks", func(ctx: Dictionary) -> void:
+	ctx.marks = ctx.marks.filter(func(m: Dictionary) -> bool: return m.kind != "pickup")
+	ctx.enemies = false)
+```
+
 ## Visual effects and hero animations
 
 Looks only, on the clients: register them in a `client` or `both` mod. What a blow, a dash or a throw does, and when,
@@ -2316,6 +2470,94 @@ sells, `object.choose` sees or stops a choice, `chest.roll` sees each card drawn
 `world.take_item(player, id, count)` takes copies away, `world.objects.roll_item(tier, rarity weights, without)` draws a
 card as a chest does.
 
+## Builds
+
+Since API 1.18. A player's numbers, abilities, items and healing are open to mods. The complete example is
+`mods_src/example_shapeshifter`: a second form with another character's body and weapons, a resource that
+`can_use` spends and an effect that carries stats.
+
+### Stats without items
+
+```gdscript
+# An effect gives stats for as long as it lasts, per stack.
+api.effect({"id": "war_cry", "duration": 8.0, "max_stacks": 3, "stats": {"damage_pct": 10.0, "move_speed": 0.5}})
+
+# Server: stats that last until you take them back, one set per source. {} removes it.
+world.set_modifier(player_ref, "my_talents", {"max_health": 40.0, "cooldown_pct": -15.0})
+```
+
+Both work on players and enemies, and reach the owning client, so its prediction holds. Modifiers follow a player
+through a reconnect and are gone with a new run; a saved run does not keep them (store what they come from with
+`run.save` and set them again). `stats.compute` also gets `body` (a ref) and `world` where they are known.
+Negative `stats` make an effect a harmful one unless it says `"buff": true`.
+
+### Whether an ability may be used, and its price
+
+```gdscript
+api.ability({"id": "finisher", "cooldown": 1.0, "can_use": _can_finish, "predict": _spend, "use": _strike})
+
+func _can_finish(player: Player, _stacks: int) -> bool:
+	return int(player.motor.get("combo", 0)) >= 3    # motor state: the server and the owner's client both have it
+
+# A silence, a discount: the same question for every ability of every player.
+api.on("ability.check", func(ctx: Dictionary) -> void:
+	var who := {"kind": "player", "id": ctx.body.peer_id}
+	if Effects.stacks(ctx.world, who, "silence") > 0:
+		ctx.cancel = true)
+```
+
+`can_use` and `ability.check` run before a charge and mana are spent, on the server and on the predicting client
+(and for the HUD), many times over: only read what both have (stats, mana, effects, `motor`), and register them in a
+`both` mod. A refused press gets the usual sound, and the HUD slot shows the ability held back. `ability.check` may
+change `mana` and `cooldown`. The stats `cooldown_pct` (a weapon keeps its own pace) and `mana_cost_pct` change every
+ability of a player; the HUD and the tips show the result (`Abilities.cost_of`, `cooldown_of`).
+
+### Forms
+
+`world.set_character(player, "bear", true)` turns a player into another character: with `keep_items` what was
+collected stays, only what the old character started with is swapped, and the share of health is kept. The abilities
+of the new form arrive ready. A character with `"selectable": false` is such a form: the character selection does not
+offer it, who reconnects comes back in it, and a new run gives the player the character they picked.
+
+### What a player may take
+
+```gdscript
+api.item({"id": "crown", "max_copies": 1})                     # one is all a player holds
+api.item({"id": "quiver", "characters": ["archer"]})           # nobody else takes it
+
+api.on("item.before_take", func(ctx: Dictionary) -> void:      # also: count, why (a translation key), cancel
+	if ctx.item == "greed_idol" and ctx.world.players[ctx.player.id].gold < 100.0:
+		ctx.why = "HUD_GREED_TOO_POOR"
+		ctx.cancel = true)
+
+api.on("items.changed", func(ctx: Dictionary) -> void:         # found, passed, dropped, taken, a new character
+	print(ctx.item, ": ", ctx.before, " -> ", ctx.after))
+```
+
+`max_copies` and `characters` count for chests, pickups, gifts from other players, trades and `world.give_item`
+(which returns how many were taken), not for enemies. A refused pickup stays on the ground and the player is told
+why; `world.take_refusal(player, item)` asks the same without giving. A chest does not roll an item that nobody in the
+run may take, and `chest.roll` is told whom it is for (`player`).
+
+### Healing, mana and the last word on damage
+
+```gdscript
+api.on("heal.before", func(ctx: Dictionary) -> void:           # reason: "heal", "regen", "lifesteal" or a mod's own
+	if ctx.reason == "lifesteal" and ctx.world.ref_stacks(ctx.target, "anti_heal") > 0:
+		ctx.cancel = true)
+
+api.on("damage.crit", func(ctx: Dictionary) -> void:           # before the roll: chance (1 = sure), mult, cancel
+	if "backstab" in ctx.tags:
+		ctx.chance = 1.0)
+
+api.on("damage.apply", func(ctx: Dictionary) -> void:          # after armor and resistances, before barriers
+	if ctx.target.kind == "player":
+		ctx.amount = minf(ctx.amount, 50.0))                   # no hit takes more than 50
+```
+
+`world.ref_heal(ref, amount, source, reason)` and `world.restore_mana(ref, amount, source, reason)` say who gives and
+why. `mana.before` is the same for mana; its `"regen"` is predicted by the owner's client too, so register it in a
+`both` mod. Regeneration asks only while somebody listens.
 ## Building during a run
 
 Since API 1.18. `world.solids` puts boxes into the level while the run goes on: walls, doors, roofs, bridges. The
@@ -2489,6 +2731,90 @@ Things to know:
   `level.changed`.
 - A vehicle stops at the level and at solids, not at enemies or players: it pushes them.
 - A passenger standing (not seated) on a vehicle another drives may be set back a little when it turns sharply.
+## Entities
+
+A thing of the mod's own that stands in the world and is neither an enemy nor a map object (since API 1.18): a turret,
+a payload to escort, a totem, a trap, somebody to talk to. It is registered on both sides, the server spawns and moves
+it, and the clients are told and draw it, those who join late too.
+
+```gdscript
+api.entity({"id": "my_totem", "health": 120.0, "radius": 0.5, "height": 1.6, "solid": true, "lifetime": 20.0,
+	"model": "models/totem.glb",
+	"tick": func(world: World, e: Dictionary, delta: float) -> void:
+		e.memory.wait = float(e.memory.get("wait", 0.0)) - delta
+		if e.memory.wait <= 0.0:
+			e.memory.wait = 1.0
+			for i: int in world.enemies.nearest(e.position, 6.0, 8):
+				Combat.deal(world, Entities.ref(e.id), {"kind": "enemy", "id": i}, 5.0, "magical", 0.0)})
+
+# On the server, say in an ability:
+world.entities.spawn("my_totem", at, {"owner": caster})
+```
+
+| Field | |
+| --- | --- |
+| `id`, `name_key` | The name over its bar and by the interact key: `ENTITY_<ID>_NAME` in `lang/ru.json` |
+| `radius`, `height` | The upright cylinder on its position that shots, blows and enemies meet, metres |
+| `health` | 0 (default): it cannot be hurt, nothing targets it, no bar |
+| `side` | As [sides](#sides-and-allies): `"players"` (default), `""` hostile, or a faction |
+| `solid` | Players and enemies run into it; shots that strike at once, thrown weapons and the camera stop at it, the players' own too. Projectiles pass through, unless it can be hurt and is not of their side |
+| `speed` | Metres a second of `move` without a time |
+| `lifetime` | Seconds until it is removed; 0: none |
+| `keep` | It goes on to the next level, near its owner; anything else is gone with the level |
+| `tick` | Server: `func(world, entity, delta)`, every enemy step |
+| `on_hit`, `on_death` | Server: `func(world, entity, hit)` with `attacker, amount, type, tags, killed`; `func(world, entity, attacker)`. `on_death` may give it health again (`world.ref_heal`), and it stays |
+| `use`, `hint`, `use_reach` | The interact key: server `func(world, player, entity)`; the line shown, a text key or on the client `func(world, player, entity) -> String` (`""`: nothing to do); metres from its side |
+| `view`, `model`, `scale` | `func(def, entity) -> Node3D`, or a `.glb` with its origin on the ground; without either a plain cylinder of `color` |
+| `update` | Client: `func(node, entity)` when it appears and when its state or health changes or a move starts or ends |
+| `mark`, `color` | `"dot"` (default) or `""` on the minimap, in this colour |
+| `values` | Numbers of your own |
+
+**The server** works through `world.entities`:
+
+```gdscript
+var id := world.entities.spawn("my_cart", at, {"owner": ctx.player, "yaw": 0.0, "state": {"load": 0},
+	"side": "players", "health": 300.0, "lifetime": 0.0})  # -1: no such entity, or no room
+world.entities.move(id, to, 4.0)          # in 4 seconds; without the time at its `speed`
+world.entities.move(id, to, 0.0)          # there at once; to where it is: stop
+world.entities.turn(id, yaw)              # radians, 0 faces -Z
+world.entities.set_state(id, {"load": 3}) # plain values, at most 4096 bytes, replaces the lot
+world.entities.hurt(id, 25.0)             # returns the health it took
+world.entities.remove(id)
+world.entities.info(id)                   # {} once it is gone
+world.entities.near(point, 8.0, func(e: Dictionary) -> bool: return e.def == "my_cart")  # ids, nearest first
+```
+
+An entity is a dictionary: `id, def, position, yaw, side, team, owner, health, max_health, state, memory, left, keep`,
+and `moving` (the way it goes) while it moves. Read it, and change it through the methods; only `memory` is yours to
+write, and only the server has it. `state` is what the clients see. `owner` is a number (`world.encode_ref`): a peer
+id when a player owns it, 0 for nobody.
+
+**A body like any other.** `{"kind": "entity", "id": id}` (`Entities.ref(id)`) goes wherever a
+[body reference](#damage-and-barriers) does:
+
+- `Combat.deal` hurts it and `world.ref_heal` heals it; as an attacker it deals damage for its side. Its own side is
+  spared, by a player too unless friendly fire is on; one of the players never hurts them.
+- The players' bullets, pellets, beams, thrown weapons, projectiles, blasts, melee sweeps and item effects reach the
+  hostile ones and pass over their own. Enemies of another side go for it (bosses keep to the players), and their
+  melee, shots and telegraphed attacks hit it. `world.set_targeting` hides it or makes it draw more.
+- `world.shot_ray`, `world.projectiles.spawn` and `world.ref_aim` take it as the shooter: a turret fires as anyone
+  does, and what it kills counts for the player who owns it (`enemy.killed`, `tags.entity`). A kill by one that is
+  nobody's or of a faction pays nobody.
+- Effects that deal damage burn on it; slows, stuns and buffs do not take. It has no barriers, is not pushed, and has
+  no size or pace to change (`world.set_body` answers false).
+- Not by itself: aim assist, `world.aim_ray`, `world.melee_targets` and `world.chain_targets` see enemies only, lag
+  compensation does not rewind entities, and enemies find no way round walls to one: they walk straight at it.
+
+**The network** carries events, never a path: it appeared, it goes from here to there in so many seconds, its state,
+its health (in hundredths, a few times a second), it is gone. At most `entity_max` (a [rule](#rules), 128) at once.
+Entities are not part of a saved run.
+
+**Hooks.** Server: `entity.spawned` (`world, entity`), `entity.hurt` (`world, entity, attacker, amount, type, tags`),
+`entity.died` (`world, entity, attacker`). Client: `entity.view` (`world, entity, node, cancel`), to dress another
+mod's entity or replace its look.
+
+`mods_src/example_turret` puts these together: a turret put down by an ability, which shoots for its owner and which
+enemies attack, and a cart that rolls along points while somebody stands by it, with an objective in the HUD.
 
 ## Passing items
 
@@ -2865,6 +3191,7 @@ console's stay. A value outside the limits is kept within them.
 | `barrier_pulse_time` | 4 | 0.1-120 | ... how long each lasts |
 | `boss_activate_range` | 4 | 1-50 | Metres from which a player activates the boss point |
 | `ally_max` | 40 | 0-500 | The most allies of the players alive at once (since API 1.18, see [sides](#sides-and-allies)) |
+| `entity_max` | 128 | 0-1000 | The most [entities](#entities) of mods at once (since API 1.18) |
 | `evacuation_charge` | 3 | 0-60 | Seconds from the boss's death until the landing zone opens |
 | `evacuation_radius` | 9 | 1-100 | Metres of the landing zone |
 | `evacuation_height` | 12 | 1-200 | Metres above or below the zone's ground that still count as in it |
@@ -3336,14 +3663,22 @@ during a run unless a handler lowers it.
 | --- | --- |
 | `revive.compute` | `world, player` (the reviver), `target, time, health` (both mutable): a tick of holding the key at a body; `time` is the seconds it takes as a whole, `health` the share the revived one gets |
 | `gold.share` | `world, amount` (mutable): gold from a kill or an object is about to be shared among the living |
+| `entity.spawned` | `world, entity`: an entity (world.entities.spawn) has appeared |
+| `entity.hurt` | `world, entity, attacker, amount, type, tags`: an entity has taken damage |
+| `entity.died` | `world, entity, attacker`: an entity's health ran out; it is removed after, unless a handler gives it health |
 | `server.settings` | `max_players, friendly_fire, max_enemies` (all mutable): at the server's start and after every change by the host |
 | `boss.phase_started` | `world, enemy, def_id, phase`: the "immune" time of a boss phase is over and it can be hurt again |
 | `objective.done` | `world, id, objective`: an objective was marked done |
 | `currency.gain` | `world, player, id, reason` and mutable `amount, cancel`: a player is being paid a mod's currency (world.currencies.add) |
 | `object.pay` | `world, player, object, def_id, currency, price` and mutable `payers` ([{peer, amount}]), `cancel`: an object is being paid for; name others to share the price |
+| `item.before_take` | `world, player, item, reason` ("give": world.give_item, "pickup": off the ground, "pass": from another player, "check": world.take_refusal) and mutable `count, cancel, why` (translation key the player is told when refused): a player is about to get copies of an item. Also asked only to see, so do not count here: use "items.changed" |
+| `items.changed` | `world, player, item, before, after`: what a player has of an item changed, however: found, passed, dropped, taken, a new character |
 | `item.passed` | `world, from, to, item, count`: one player handed items to another (world.pass_item) |
 | `run.record` | `world, player, over` and mutable `record`: what a player's profile is about to be given; put what your mod keeps under `record.mods[your id]` |
 | `damage.before` | `world, attacker, target, amount, type ("physical"/"magical"/"pure"), proc, tags, crits, cancel` |
+| `damage.crit` | `world, attacker, target, amount` (before crits), `type, proc, tags` and mutable `chance` (of a crit: 1 is one for sure, 1.5 one and maybe a second), `mult, cancel` (no crit): an attack (`proc` above 0) is about to roll for a critical hit |
+| `damage.apply` | as "damage.before", after evasion, armor and resistances: mutable `amount` is what barriers and health are about to take; `cancel` and nothing happens |
+| `heal.before` | `world, target, source` (bodies; `source` may be `none`), `reason` ("heal", "regen": health coming back by itself, every tick, only while somebody listens; "lifesteal", or a mod's own) and mutable `amount, cancel`: a body is about to get health |
 | `damage.after` | same, plus `killed`, `evaded`, `absorbed` (taken by barriers); `amount` is final, barriers' part included |
 | `enemy.push` | `world, enemy (slot), attacker, dir, push, lift` (m/s, before the body's mass), `force` (0-2), `interrupt, tags, cancel`: a direct hit is about to push and interrupt an enemy; change or cancel it |
 | `enemy.spawned` | `world, enemy (slot), def_id, items, elite` (id, empty for an ordinary one) |
@@ -3362,13 +3697,12 @@ during a run unless a handler lowers it.
 | `item.picked` | `world, player, item, count`: a player got a new item; one from a chest counts when it is taken off the ground |
 | `ability.used` | `world, caster, ability` (id), `stacks`; after its `use`, aim: `world.ref_aim(caster)` |
 | `action.pressed` | `world, player, action` (id): a player pressed a key of a `both` mod (`api.action`, not a `hold` one) |
-| `stats.compute` | `stats` (mutable), `base`, `items`, `enemy` (false for a player) |
 | `difficulty.compute` | `world, time, players, value` |
 | `director.rate` | `world, rate` |
 | `server.load` | `level, spawn_scale, far, lod_every` (the last three mutable): the server's ticks run over budget (or no longer do) and it changes how much it eases off (see LoadControl.LEVELS) |
 | `director.spawn` | `world, enemy, elite, position, items, hp_mult, cancel`: `elite` is the chosen EliteDef id (empty: ordinary); change it to change the choice (the price is already paid), its items and health come on top of `items` and `hp_mult` |
 | `level.fauna` | `world, planet` (its id, empty: the first), `stage` (0: the first of a run), `weights` (enemy id -> weight, mutable): who the director may buy on this level, made once for it (`api.fauna`, a planet's `fauna`) |
-| `chest.roll` | `world, tier, packs` and `rarities` (weights, mutable; the pack is drawn first), `item` (set to force) |
+| `chest.roll` | `world, tier, player` (whom it is for; kind "none" when not known), `packs` and `rarities` (weights, mutable; the pack is drawn first), `item` (set to force) |
 | `object.spawn` | `world, def_id, position, cancel`: a map object is about to be placed; change `def_id` or `position` |
 | `object.use` | `world, player, id, def_id, position, cancel` and mutable `cost, gold, rarities, health` (share of health), `chance, item_chance`: a player uses a map object |
 | `object.used` | same, plus `won` (false: a paid try that gave nothing) and `item` (the id it threw out, may be empty; whoever takes it fires `item.picked`); for a deferred object, when it is completed |
@@ -3447,6 +3781,12 @@ mods.
 | `mods.page` | `screen, box, buttons`: the mods page was filled, anew after every change; `buttons` stay between calls |
 | `mods.details` | `screen, info` (ModInfo), `box` (a column): a mod's details were opened on the mods page; add lines to `box` |
 | `summary.shown` | `screen, summary` (RunStats.summary), `box` (lines for the team), `cards` (one per player, in the order of `summary.players`), `footer` (the buttons `Again`, `Lobby`, `Menu`): the end screen is filled; `box` and `cards` are anew every time, `footer` stays |
+| `level.dressed` | `level, environment` (Environment), `sun` (DirectionalLight3D), `materials` (`{sky, terrain, water, border_fog}`, each replaceable): a level has been built |
+| `telegraph.draw` | `world, id, attack` (EnemyAttackDef id), `shape, data, node, color, cancel`: the ground marks of an enemy's attack were made; recolour, hide with `cancel` or add to `node` |
+| `minimap.marks` | `world, marks` (`{kind, position, color, size, inset, edge, icon}`), `enemies` (false: no dots or zones): every frame the map is drawn; add, change or remove marks |
+| `nameplate.show` | `world, player, label` (Label3D), `text, color, visible`: every frame, before the text over a teammate's head |
+| `pickup.show` | `world, item, node` (PickupView), `color, name, body, glow, light, particles, cancel`: an item appears on the ground; switch off any part |
+| `player.dressed` | `world, player, local, character, visual, figure, skeleton, nameplate, worn` (false: no placeholders of items): a hero's body has been built |
 | `client.event` | `world, kind, args, cancel`: an event from the server, see below; `cancel` skips the game's own effect |
 | `vfx.play` | `id, parent, args, cancel`: an effect is about to be drawn (Fx); change `id` or `args` (position, color, size, duration, shine...), or cancel it |
 | `client.run_started` | `world, joined` (true: this client just entered the match, maybe in the middle of a run; false: the next run of the same match): drop what you kept of the last run |
@@ -3486,6 +3826,7 @@ mods.
 | `platform.draw` | `world, platform` (the Platforms entry), `node` (at the middle of the platform, moves with it), `cancel`: a moving platform appears; add your own meshes to `node` and set `cancel` to leave out the box or model |
 | `solid.draw` | `world, solid` (the Solids entry), `node` (at the middle of the box, turned), `cancel`: a runtime solid appears; add your own meshes to `node` and set `cancel` to leave out the box or model |
 | `solid.changed` | `world, solid, node, open, cancel`: a door has opened or closed; `cancel` leaves out the sinking or rising |
+| `entity.view` | `world, entity` (the Entities entry), `node` (on its position, turned), `cancel`: an entity appears; add your own meshes to `node` and set `cancel` to leave out its view or model |
 | `boss.changed` | `world, stage, def_id, phase, phases`: the boss fight moved on, as this computer learns it |
 | `currency.changed` | `world, player, id, amount, before`: what a player has of a mod's currency changed |
 | `hud.update` | `world, player, vitals, abilities, items, effects, boss, hint, center, run_time, difficulty, threat`: every frame, what the HUD shows of the player, for a HUD of a mod's own |

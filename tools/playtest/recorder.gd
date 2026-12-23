@@ -51,6 +51,8 @@ static func _add(into: Dictionary, key: String, amount: float) -> void:
 
 
 func _damage(ctx: Dictionary) -> void:
+	if ctx.target.kind == "entity":
+		return
 	var amount := float(ctx.amount) - float(ctx.absorbed)
 	var tags: Dictionary = ctx.tags
 	if ctx.target.kind == "enemy":

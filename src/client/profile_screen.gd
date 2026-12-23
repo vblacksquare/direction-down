@@ -56,7 +56,8 @@ func _column(title: String, rows: Array) -> Control:
 func _characters(data: Dictionary) -> void:
 	body.add_child(_section(tr("STATS_CHARACTERS")))
 	var grid := _grid(body)
-	var ids: Array = Content.characters.keys()
+	var ids: Array = Content.characters.keys().filter(func(id: String) -> bool:
+		return (Content.characters[id] as CharacterDef).selectable or data.characters.has(id))
 	# One of a mod that is gone keeps its line.
 	for id: String in data.characters:
 		if id not in ids:

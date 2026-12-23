@@ -55,6 +55,12 @@ var god := false
 ## Above 0 it flies through everything at this speed, m/s, and these stats hold whatever its items say (Cheats).
 var fly_speed := 0.0
 var stat_overrides: Dictionary = {}
+## What mods set on top of its items (World.set_modifier), source -> {stat id: value}; clients have a copy.
+## Server: the last character of theirs that can be picked (CharacterDef.selectable), to go back to from a form.
+var picked := ""
+var modifiers: Dictionary = {}
+## The effects whose stats are in `stats` (Effects.stat_key).
+var _effect_stats: Array = []
 ## Multipliers of its size and of how fast its own time runs, set by World.set_body on top of its stats and the dials.
 var own_size := 1.0
 var own_time := 1.0
@@ -223,7 +229,14 @@ func setup(p_world: World, p_peer_id: int, p_name: String, p_local: bool, with_v
 func recompute_stats() -> void:
 	var old_max := float(stats.get("max_health", 0.0))
 	var hero: CharacterDef = Content.characters.get(character)
-	stats = StatBlock.compute(hero.stats if hero else {}, items)
+	var extra := {}
+	for source: String in modifiers:
+		StatBlock.add(extra, modifiers[source])
+	if Effects.any_stats:
+		_effect_stats = Effects.stat_key(effects)
+		for i in range(0, _effect_stats.size(), 2):
+			StatBlock.add(extra, Effects.defs()[_effect_stats[i]].stats, int(_effect_stats[i + 1]))
+	stats = StatBlock.compute(hero.stats if hero else {}, items, false, extra, {"kind": "player", "id": peer_id}, world)
 	stats["max_health"] = float(stats["max_health"]) * Dials.of("player_health")
 	stats.merge(stat_overrides, true)
 	if old_max > 0.0:
@@ -239,6 +252,16 @@ func recompute_stats() -> void:
 	Abilities.sync(ability_state, items)
 	if accessories:
 		accessories.show_items(items)
+		PlayerDress.items_changed(self)
+
+
+## Computes the stats anew after an effect or a modifier changed them. The share of health stays, so what comes and
+## goes neither heals nor hurts; a client keeps what the server told.
+func restat() -> void:
+	var health := hp
+	var share := hp / maxf(float(stats.get("max_health", 0.0)), 0.001)
+	recompute_stats()
+	hp = minf(share, 1.0) * float(stats["max_health"]) if alive and world.is_server else health
 
 
 ## How many times as big as an ordinary body it is: its "size_pct" stat, World.set_body and the dial.
@@ -321,12 +344,15 @@ func save_state() -> Dictionary:
 	return {"character": character, "items": items.duplicate(), "gold": gold, "hp": hp, "mana": mana,
 		"alive": alive, "waiting": waiting, "position": position, "velocity": velocity, "yaw": yaw, "pitch": pitch,
 		"motor": motor.duplicate(), "barrier": barrier.duplicate(), "barrier_time": barrier_time.duplicate(),
-		"own_size": own_size, "own_time": own_time}
+		"own_size": own_size, "own_time": own_time, "modifiers": modifiers.duplicate(true),
+		"picked": picked}
 
 
 func restore_state(state: Dictionary) -> void:
 	character = state.character
 	items = state.items.duplicate()
+	modifiers = state.get("modifiers", {}).duplicate(true)
+	picked = state.get("picked", picked)
 	recompute_stats()
 	gold = state.gold
 	alive = state.alive
@@ -406,7 +432,12 @@ func server_tick(delta: float) -> void:
 			or not (motor["ride"] as Array).is_empty()):  # a moving platform takes the body along
 		_fall(delta)
 	if alive:
-		hp = minf(hp + float(stats["health_regen"]) * regen_from_effects() * own, stats["max_health"])
+		var healed := float(stats["health_regen"]) * regen_from_effects() * own
+		if healed != 0.0 and Hooks.has_handlers("heal.before"):
+			var me := {"kind": "player", "id": peer_id}
+			world.ref_heal(me, healed, me, "regen")
+		else:
+			hp = minf(hp + healed, stats["max_health"])
 
 
 ## A body killed in the air comes down, or nobody could reach it to revive it.
@@ -511,7 +542,11 @@ func _simulate(frame: Array, delta: float) -> Array[String]:
 	motor["drift"] = world.current_at(position)
 	motor["time"] = world.platforms.input_time(frame)
 	_move(frame, delta, world.enemy_backs)
-	mana = minf(mana + float(stats["mana_regen"]) * delta, stats["max_mana"])
+	var regen := float(stats["mana_regen"]) * delta
+	if regen != 0.0 and Hooks.has_handlers("mana.before"):
+		var me := {"kind": "player", "id": peer_id}
+		regen = world.builds.gain("mana.before", me, me, "regen", regen)
+	mana = minf(mana + regen, stats["max_mana"])
 	return used
 
 
@@ -604,6 +639,13 @@ func _sync_motor_effects() -> void:
 	motor["stun_time"] = stun
 	motor["slow_mult"] = clampf(1.0 + move / 100.0, 0.1, 3.0)
 	motor["slow_time"] = 0.0 if move_time == INF else move_time
+	_sync_effect_stats()
+
+
+## The server after its effects changed, a client after a snapshot: the stats that come from them.
+func _sync_effect_stats() -> void:
+	if Effects.any_stats and Effects.stat_key(effects) != _effect_stats:
+		restat()
 
 
 # --- Barriers (server; see Barriers) ----------------------------------------------
@@ -683,6 +725,7 @@ func on_snapshot(s: Array, now: float) -> void:
 	effects.clear()
 	for entry: Array in s[12]:
 		effects[entry[0]] = [entry[2], entry[1], 0.0, 0]
+	_sync_effect_stats()
 	barrier.assign(s[13])
 	if is_local:
 		pending_state = s
@@ -844,6 +887,9 @@ func _sample_input(delta: float) -> Array:
 			var click := AbilityBinds.just_pressed(id)
 			if def.attack and click and not (def.weapon and def.weapon.follows_button()):
 				_clicked[id] = CLICK_BUFFER
+				# A weapon that a mod holds back says so; one that only lacks mana stays silent.
+				if Abilities.check(self, def, int(Abilities.owned(items).get(id, 1))).cancel:
+					Sfx.play("ability_denied")
 			elif click and _refused(def):
 				Sfx.play("ability_denied")
 			# A charged or heating shot may be switched: one press starts to draw it, the next lets it go.
@@ -881,11 +927,13 @@ func _choose_zone(def: AbilityDef, placed: bool) -> bool:
 	return false
 
 
-## Whether a press of the ability just now does nothing: no mana, or no charge left. A held ability is only
+## Whether a press of the ability just now does nothing: not allowed, no mana, or no charge left. A held ability is only
 ## waiting for its next turn.
 func _refused(def: AbilityDef) -> bool:
-	return (mana < def.mana_cost and not Abilities.infinite_mana) \
-		or (not def.hold and int(ability_state[def.id][0]) < 1)
+	if not def.hold and int(ability_state[def.id][0]) < 1:
+		return true
+	var terms := Abilities.check(self, def, int(Abilities.owned(items).get(def.id, 1)))
+	return terms.cancel or (mana < terms.mana and not Abilities.infinite_mana)
 
 
 ## The server tick of the enemies on screen, for the server's lag compensation.
@@ -1485,6 +1533,7 @@ func _build_visual() -> void:
 		_skeleton = skeletons[0] as Skeleton3D if not skeletons.is_empty() else null
 		if _skeleton:
 			accessories = Accessories.attach(_skeleton, path)
+			accessories.world = world
 			accessories.show_items(items)
 			_dash_trail = DashTrail.new()
 			_skeleton.add_child(_dash_trail)
@@ -1515,6 +1564,7 @@ func _build_visual() -> void:
 		label.modulate = Palette.PLAYER_NEON.lightened(0.4)
 		label.position.y = TAG_HEIGHT
 		visual.add_child(label)
+	PlayerDress.built(self)
 
 
 ## It becomes another character while it is in the match: on a client its model changes.

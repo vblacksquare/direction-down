@@ -77,6 +77,8 @@ var alarm_view: AlarmView
 var camp_view: CampView
 var evacuation_view: EvacuationView
 var enemy_view: EnemyView
+## The looks bodies wear (set_look), on both sides.
+var looks: Looks
 ## Client: how blows are felt (flinch, hit stop, thrown bodies).
 var feel: CombatFeel
 var projectile_view: ProjectileView
@@ -88,10 +90,13 @@ var hud: Hud
 ## Chests, barrels and other map objects, and dropped items.
 var objects: MapObjects
 var pickups: Pickups
+## Characters of the players and what mods change of them.
+var builds: Builds
 ## Walls, doors, roofs and bridges put into the level during the run.
 var solids: Solids
 ## Moving platforms and vehicles, on server and clients.
 var platforms: Platforms
+var entities: Entities
 var pings: Pings
 ## Cutscenes and dialogues of mods (play_scene).
 var scenes: Scenes
@@ -252,12 +257,16 @@ func _ready() -> void:
 	add_child(solids)
 	platforms = Platforms.new(self)
 	add_child(platforms)
+	entities = Entities.new(self)
+	add_child(entities)
 	currencies = Currencies.new(self)
 	add_child(currencies)
 	objectives = Objectives.new(self)
 	add_child(objectives)
 	pings = Pings.new()
 	add_child(pings)
+	builds = Builds.new(self)
+	add_child(builds)
 	scenes = Scenes.new()
 	add_child(scenes)
 	pause_holds = PauseHolds.new()
@@ -275,6 +284,7 @@ func enemy_backs() -> BackField:
 func setup_server(p_seed: int, save: Dictionary = {}) -> void:
 	is_server = true
 	ModMessages.world = self
+	looks = Looks.attach(self)
 	invulnerable = Net.has_arg("invulnerable")
 	if Net.has_arg("test-barrier"):
 		Hooks.on("enemy.spawned", func(ctx: Dictionary) -> void:
@@ -325,6 +335,7 @@ func setup_client(info: Dictionary, p_bot: bool) -> void:
 	is_bot = p_bot
 	Achievements.start_run()
 	ModMessages.world = self
+	looks = Looks.attach(self)
 	autoplay = Net.has_arg("autoplay")
 	run_seed = int(info.get("seed", 0))
 	lobby_available = bool(info.get("lobby", false))
@@ -348,6 +359,7 @@ func setup_client(info: Dictionary, p_bot: bool) -> void:
 	Perf.step("client: enemy view")
 	enemy_view = EnemyView.new()
 	enemy_view.name = "Enemies"
+	enemy_view.looks = looks
 	add_child(enemy_view)
 	enemy_view.setup(not is_bot, level)
 	if not is_bot:
@@ -550,6 +562,7 @@ func _server_tick(delta: float) -> void:
 			director.step(dt)
 			camps.step(dt)
 			Perf.end("director", t)
+		entities.step(delta)
 		stats.tick(delta)
 		_record_wait -= delta
 		if _record_wait <= 0.0:
@@ -583,7 +596,7 @@ func reset_rule(id: String, source: String = "mod") -> bool:
 ## Server: makes one body so many times as big, or its time run so many times as fast, for the rest of its life (a
 ## player: of the run). `body` is {"size", "time"}; what is left out stays. False if there is no such body.
 func set_body(r: Dictionary, body: Dictionary) -> bool:
-	if not ref_alive(r):
+	if r.get("kind") == "entity" or not ref_alive(r):
 		return false
 	var p: Player = players.get(r.id) if r.kind == "player" else null
 	var was := Vector2(p.own_size, p.own_time) if p else Vector2(enemies.own_size[r.id], enemies.own_time[r.id])
@@ -596,6 +609,17 @@ func set_body(r: Dictionary, body: Dictionary) -> bool:
 	else:
 		enemies.set_body(r.id, size, time)
 	return true
+
+
+## Server: puts a look (api.look) on one body, an enemy or a player, or with `on` false takes it off; every client
+## draws it, those who join later too. A body can wear several. False when there is no such body or look.
+func set_look(ref: Dictionary, look_id: String, on: bool = true) -> bool:
+	return looks != null and looks.set_look(ref, look_id, on)
+
+
+## The ids of the looks a body wears, as this side knows them.
+func looks_of(ref: Dictionary) -> PackedStringArray:
+	return looks.of(ref) if looks else PackedStringArray()
 
 
 ## How many times as big as an ordinary one a player is, 1 for one who is gone.
@@ -918,13 +942,18 @@ func encode_ref(r: Dictionary) -> int:
 			return r.id
 		"enemy":
 			return -(int(r.id) + enemies.gen[r.id] * 65536 + 1)
+		"entity":
+			return Entities.code_of(r.id)
 	return 0
 
 
 func decode_ref(code: int) -> Dictionary:
 	if code > 0:
 		return {"kind": "player", "id": code}
-	if code < 0:
+	if code <= -Entities.REF_BASE:
+		if entities.list.has(Entities.id_of(code)):
+			return Entities.ref(Entities.id_of(code))
+	elif code < 0:
 		var v := -code - 1
 		var slot := v % 65536
 		# The slot may hold another enemy by now.
@@ -934,6 +963,8 @@ func decode_ref(code: int) -> Dictionary:
 
 
 func ref_invulnerable(r: Dictionary) -> bool:
+	if r.kind == "entity":
+		return float(entities.info(r.id).get("max_health", 0.0)) <= 0.0
 	if r.kind != "player":
 		return false
 	var p: Player = players.get(r.id)
@@ -945,14 +976,14 @@ func ref_invulnerable(r: Dictionary) -> bool:
 func ref_effect_armor(r: Dictionary) -> float:
 	if r.kind == "player":
 		return (players[r.id] as Player).armor_from_effects()
-	return enemies.fx_armor[r.id]
+	return 0.0 if r.kind == "entity" else enemies.fx_armor[r.id]
 
 
 ## Physical resistance added (or removed) by status effects, percentage points.
 func ref_effect_resist(r: Dictionary) -> float:
 	if r.kind == "player":
 		return (players[r.id] as Player).resist_from_effects()
-	return enemies.fx_resist[r.id]
+	return 0.0 if r.kind == "entity" else enemies.fx_resist[r.id]
 
 
 func take_dot_number() -> bool:
@@ -966,11 +997,13 @@ func ref_alive(r: Dictionary) -> bool:
 	if r.kind == "player":
 		var p: Player = players.get(r.id)
 		return p != null and p.alive
+	if r.kind == "entity":
+		return entities.alive(r.id)
 	return r.id < enemies.size and enemies.alive[r.id] == 1
 
 
 func ref_stats(r: Dictionary) -> Dictionary:
-	if r.is_empty() or r.kind == "none":
+	if r.is_empty() or r.kind == "none" or r.kind == "entity":
 		return {}
 	if r.kind == "player":
 		var p: Player = players.get(r.id)
@@ -982,6 +1015,8 @@ func ref_pos(r: Dictionary) -> Vector3:
 	if r.kind == "player":
 		var p: Player = players.get(r.id)
 		return p.middle() if p else Vector3.ZERO
+	if r.kind == "entity":
+		return entities.center_of(r.id)
 	return enemies.center_of(r.id)
 
 
@@ -995,6 +1030,8 @@ func ref_aim(r: Dictionary) -> Dictionary:
 			return {"origin": p.eye(), "dir": PlayerMotor.aim_dir(p.yaw, p.pitch)}
 	elif r.kind == "enemy" and r.id < enemies.size:
 		return {"origin": enemies.center_of(r.id), "dir": enemy_attacks.aim_of(r.id)}
+	elif r.kind == "entity" and entities.list.has(r.id):
+		return {"origin": entities.center_of(r.id), "dir": Vector3.FORWARD.rotated(Vector3.UP, entities.list[r.id].yaw)}
 	return {"origin": Vector3.ZERO, "dir": Vector3.FORWARD}
 
 
@@ -1024,7 +1061,7 @@ func aim_ray(origin: Vector3, dir: Vector3, max_range: float, shooter: Dictionar
 	var dist := max_range if hit.is_empty() else origin.distance_to(hit.position)
 	var peer: int = shooter.id if shooter.get("kind") == "player" else lag_comp.shooter
 	# An enemy shoots past the others, and out of its own body.
-	var e := [] if shooter.get("kind") == "enemy" else enemies.raycast(origin, dir, dist, lag_comp.seen_by(peer), wide)
+	var e := [] if shooter.get("kind") in ["enemy", "entity"] else enemies.raycast(origin, dir, dist, lag_comp.seen_by(peer), wide)
 	if not e.is_empty():
 		dist = float(e[1])
 	return {"position": origin + dir * dist, "distance": dist, "enemy": int(e[0]) if not e.is_empty() else -1,
@@ -1033,7 +1070,7 @@ func aim_ray(origin: Vector3, dir: Vector3, max_range: float, shooter: Dictionar
 
 ## Item copies held by a body: what item effects use to scale themselves.
 func ref_stacks(r: Dictionary, item_id: String) -> int:
-	if r.is_empty() or r.kind == "none":
+	if r.is_empty() or r.kind == "none" or r.kind == "entity":
 		return 0
 	if r.kind == "player":
 		var p: Player = players.get(r.id)
@@ -1050,6 +1087,8 @@ func ref_apply_damage(r: Dictionary, amount: float) -> bool:
 		if invulnerable:
 			p.hp = maxf(p.hp, 1.0)
 		return p.hp <= 0.0
+	if r.kind == "entity":
+		return entities.apply_damage(r.id, amount)
 	enemies.hp[r.id] -= amount
 	return enemies.hp[r.id] <= 0.0
 
@@ -1057,25 +1096,38 @@ func ref_apply_damage(r: Dictionary, amount: float) -> bool:
 func ref_max_health(r: Dictionary) -> float:
 	if r.kind == "player":
 		return float((players[r.id] as Player).stats["max_health"])
+	if r.kind == "entity":
+		return float(entities.info(r.id).get("max_health", 0.0))
 	return enemies.max_hp[r.id]
 
 
-func ref_heal(r: Dictionary, amount: float) -> void:
+## source and reason ("heal", "regen", "lifesteal", a mod's own) are what "heal.before" is told; it may change the amount.
+func ref_heal(r: Dictionary, amount: float, source: Dictionary = {}, reason := "heal") -> void:
+	if Hooks.has_handlers("heal.before"):
+		amount = builds.gain("heal.before", r, source, reason, amount)
 	if r.kind == "player":
 		var p: Player = players[r.id]
 		p.hp = minf(p.hp + amount, p.stats["max_health"])
+	elif r.kind == "entity":
+		if entities.list.has(r.id):
+			entities.heal(r.id, amount)
 	else:
 		enemies.hp[r.id] = minf(enemies.hp[r.id] + amount, enemies.max_hp[r.id])
 
 
-func restore_mana(r: Dictionary, amount: float) -> void:
-	var p: Player = players.get(r.id)
+## source and reason ("restore", "regen", a mod's own) are what "mana.before" is told.
+func restore_mana(r: Dictionary, amount: float, source: Dictionary = {}, reason := "restore") -> void:
+	var p: Player = players.get(r.id) if r.get("kind") == "player" else null
 	if p:
+		if Hooks.has_handlers("mana.before"):
+			amount = builds.gain("mana.before", r, source, reason, amount)
 		p.mana = minf(p.mana + amount, p.stats["max_mana"])
 
 
 func on_killed(attacker: Dictionary, target: Dictionary, ctx: Dictionary) -> void:
-	if target.kind == "enemy":
+	if target.kind == "entity":
+		entities.died(target.id, attacker)
+	elif target.kind == "enemy":
 		var sides := enemies.sides
 		if sides.is_ally(target.id):
 			sides.ally_died(attacker, target.id)
@@ -1083,11 +1135,12 @@ func on_killed(attacker: Dictionary, target: Dictionary, ctx: Dictionary) -> voi
 		var def: EnemyDef = enemies.defs[enemies.etype[target.id]]
 		var at := enemies.center_of(target.id)
 		# Enemies fighting among themselves pay nobody; an ally's kill counts for its owner.
-		var pays := sides.sided == 0 or not sides.infight(attacker, target.id)
-		var killer := attacker if sides.sided == 0 else sides.credit(attacker)
+		var plain: bool = sides.sided == 0 and attacker.kind != "entity"
+		var pays := plain or not sides.infight(attacker, target.id)
+		var killer := attacker if plain else sides.credit(attacker)
 		var tags: Dictionary = ctx.get("tags", {})
-		if killer != attacker:
-			tags = tags.merged({"ally": attacker.id})
+		if killer != attacker or attacker.kind == "entity":
+			tags = tags.merged({"entity" if attacker.kind == "entity" else "ally": attacker.id})
 		var was_boss := boss_fight.is_boss(target.id)
 		var elite := enemies.elite_of(target.id)
 		if pays:
@@ -1177,42 +1230,54 @@ func announce_gain(currency: String, from: Vector3, amount: float, peers: Array)
 
 
 ## Server: the player becomes `character_id` (an unknown id: the default character) with its starting
-## items and nothing else, besides the ones every character gets from the game (ItemDef.innate).
-func set_character(p: Player, character_id: String) -> void:
-	var def := Content.character(character_id)
-	p.character = def.id if def else ""
-	p.items.clear()
-	p.items.merge(Content.innate_items(p.character))
-	if def:
-		var kit := unlocks.start_items(p, def)
-		for item_id: String in kit:
-			if Content.items.has(item_id):
-				p.items[item_id] = int(p.items.get(item_id, 0)) + int(kit[item_id])
-	p.recompute_stats()
-	unlocks.send_skins()
+## items and nothing else, besides the ones every character gets from the game (ItemDef.innate). keep_items: what it
+## has collected stays, only what the old character came with is swapped for the new one's, and it keeps its share
+## of health. Every client is told.
+func set_character(p: Player, character_id: String, keep_items := false) -> void:
+	builds.set_character(p, character_id, keep_items)
 
 
-func give_item(p: Player, item_id: String, count: int = 1) -> void:
+## Server: what a mod's `source` adds to the stats of a player or an enemy on top of its items ({stat id: value}),
+## until the next run or until it is set anew; an empty dictionary takes it away. The body keeps its share of health.
+## False if there is no such body.
+func set_modifier(ref: Dictionary, source: String, stats: Dictionary) -> bool:
+	return builds.set_modifier(ref, source, stats)
+
+
+## Server: gives a player copies of an item and returns how many it took: none, or fewer, if the item's max_copies or
+## characters or the hook "item.before_take" say so.
+func give_item(p: Player, item_id: String, count: int = 1) -> int:
 	if not Content.items.has(item_id):
 		push_warning("[items] no item '%s' to give: a mod may have removed it" % item_id)
-		return
-	p.items[item_id] = int(p.items.get(item_id, 0)) + count
-	p.recompute_stats()
-	Hooks.emit("item.picked", {"world": self, "player": {"kind": "player", "id": p.peer_id}, "item": item_id, "count": count})
-	for rp in ready_peers:
-		_s_player_items.rpc_id(rp, p.peer_id, p.items)
-	push_event(["pickup", p.peer_id, item_id])
+		return 0
+	var n: int = builds.terms(p, item_id, count, "give").count
+	if n > 0:
+		builds.add(p, item_id, n)
+	return n
+
+
+## Server: why a player could not be given this item now, a translation key; "" if it could.
+func take_refusal(p: Player, item_id: String, count: int = 1) -> String:
+	return builds.terms(p, item_id, count, "check").why
 
 
 ## Server: hands copies of an item from one player to another; false, and nothing changed, if it cannot be. It is
 ## not a find: "item.picked" is not emitted, "item.passed" is.
 func pass_item(from: Player, to: Player, item_id: String, count: int = 1) -> bool:
-	if from == null or to == null or from == to or not Content.items.has(item_id) or not take_item(from, item_id, count):
+	if from == null or to == null or from == to or not Content.items.has(item_id) or count < 1 \
+			or int(from.items.get(item_id, 0)) < count:
 		return false
+	var allowed := builds.terms(to, item_id, count, "pass")
+	count = mini(count, allowed.count)
+	if count < 1 or not take_item(from, item_id, count):
+		builds.tell(to, allowed.why)
+		return false
+	var before := to.items.duplicate()
 	to.items[item_id] = int(to.items.get(item_id, 0)) + count
 	to.recompute_stats()
 	for rp in ready_peers:
 		_s_player_items.rpc_id(rp, to.peer_id, to.items)
+	builds.changed(to, before)
 	Hooks.emit("item.passed", {"world": self, "from": {"kind": "player", "id": from.peer_id},
 		"to": {"kind": "player", "id": to.peer_id}, "item": item_id, "count": count})
 	return true
@@ -1224,6 +1289,7 @@ func take_item(p: Player, item_id: String, count: int = 1) -> bool:
 	if count < 1 or have < count:
 		return false
 	var health := p.hp
+	var before := p.items.duplicate()
 	if have == count:
 		p.items.erase(item_id)
 	else:
@@ -1232,6 +1298,7 @@ func take_item(p: Player, item_id: String, count: int = 1) -> bool:
 	p.hp = minf(health, float(p.stats["max_health"]))
 	for rp in ready_peers:
 		_s_player_items.rpc_id(rp, p.peer_id, p.items)
+	builds.changed(p, before)
 	return true
 
 
@@ -1253,19 +1320,39 @@ func melee_bodies(p: Player, reach: float, half_angle: float) -> Array[Dictionar
 	for i: int in melee_targets(p, reach, half_angle):
 		out.append({"kind": "enemy", "id": i})
 	out.append_array(FriendlyFire.in_cone(self, p, reach * p.size_scale(), half_angle))
+	if entities.targetable > 0:
+		out.append_array(entities.in_cone(p.position + Vector3(0.0, 0.9 * p.size_scale(), 0.0),
+			PlayerMotor.aim_dir(p.yaw, 0.0), reach * p.size_scale(), half_angle, EnemySides.PLAYERS, not friendly_fire))
 	return out
 
 
-## Server: aim_ray for the shot of `shooter`, with "body": what it hits (an enemy, with friendly fire another
-## player, or {"kind": "none"}). An enemy's shot hits players only.
+## Server: aim_ray for the shot of `shooter`, with "body": what it hits (an enemy, an entity of another side, with
+## friendly fire another player, or {"kind": "none"}).
 func shot_ray(shooter: Dictionary, origin: Vector3, dir: Vector3, max_range: float, wide := 0.0) -> Dictionary:
 	dir = dir.normalized()
-	var hit := aim_ray(origin, dir, max_range, shooter if shooter.get("kind") == "enemy" else {}, wide)
+	var best := _body_ray(shooter, origin, dir, max_range, wide)
+	if entities.targetable == 0:
+		return best
+	var kind: String = shooter.get("kind", "")
+	# A solid one has stopped the ray already, at its own side.
+	var limit: float = best.distance + (0.1 if best.body.kind == "none" else 0.0)
+	var found := entities.on_ray(origin, dir, limit, enemies.sides.team_of(shooter),
+		not (kind == "player" and friendly_fire), int(shooter.id) if kind == "entity" else 0)
+	if found.is_empty():
+		return best
+	return {"position": origin + dir * float(found.distance), "distance": found.distance, "enemy": -1, "hit": true,
+		"body": Entities.ref(found.id)}
+
+
+func _body_ray(shooter: Dictionary, origin: Vector3, dir: Vector3, max_range: float, wide: float) -> Dictionary:
+	var other: bool = shooter.get("kind") in ["enemy", "entity"]
+	var hit := aim_ray(origin, dir, max_range, shooter if other else {}, wide)
 	# An ally's shot passes players by; an enemy's also stops in an enemy of another side.
 	var player := {} if enemies.sides.fights_for_players(shooter) \
 		else FriendlyFire.on_ray(self, shooter, origin, dir, hit.distance)
-	if shooter.get("kind") == "enemy" and enemies.sides.sided > 0:
-		var foe := enemies.sides.on_ray(shooter.id, origin, dir, float(player.get("distance", hit.distance)))
+	if shooter.get("kind") == "entity" or (shooter.get("kind") == "enemy" and enemies.sides.sided > 0):
+		var foe := enemies.sides.on_ray(enemies.sides.team_of(shooter),
+			int(shooter.id) if shooter.kind == "enemy" else -1, origin, dir, float(player.get("distance", hit.distance)))
 		if not foe.is_empty():
 			return {"position": origin + dir * float(foe.distance), "distance": foe.distance, "enemy": foe.slot,
 				"hit": true, "body": {"kind": "enemy", "id": foe.slot}}
@@ -1484,6 +1571,7 @@ func _clear_level() -> void:
 	pickups.clear()
 	solids.clear()
 	platforms.clear()
+	entities.clear()
 	_delayed.clear()
 	revival.clear()
 	director.credits = 0.0
@@ -1503,6 +1591,7 @@ func enter_level(info: Dictionary, prep: LevelPrep = null, spread: bool = false)
 		p.reset_status()
 		p.recompute_stats()
 		p.teleport(level.player_spawn_point(rng))
+	entities.carry()
 	for state: Dictionary in saved_players.values():
 		state.position = level.player_spawn_point(rng)
 		state.velocity = Vector3.ZERO
@@ -1530,6 +1619,7 @@ func send_level_state(peer: int) -> void:
 	limit_timeout(peer)
 	solids.send_to(peer)
 	platforms.send_to(peer)
+	entities.send_to(peer)
 	_s_objects.rpc_id(peer, objects.pack())
 	_s_pickups.rpc_id(peer, pickups.pack())
 	boss_fight.send_to(peer)
@@ -1539,6 +1629,7 @@ func send_level_state(peer: int) -> void:
 	enemies.sides.send_to(peer)
 	_s_alarms.rpc_id(peer, director.alarms.raised)
 	_s_camps.rpc_id(peer, camps.pack())
+	looks.send_to(peer)
 
 
 ## Server: everybody has built the level.
@@ -1546,6 +1637,7 @@ func level_ready() -> void:
 	for rp: int in ready_peers:
 		if _reachable(rp):
 			_s_level_ready.rpc_id(rp)
+			looks.send_to(rp)  # what was put on this level while it was being built
 	if paused:
 		_send_pause(ready_peers.keys())
 
@@ -1562,6 +1654,9 @@ func _reset_run(choose: bool = true) -> void:
 	growth_ahead = 0.0
 	Dials.new_run()
 	_clear_level()
+	if looks:
+		looks.clear()
+	entities.clear(false)
 	stages.forget_request()
 	journey.reset()
 	keeper.forget_run()
@@ -1575,11 +1670,12 @@ func _reset_run(choose: bool = true) -> void:
 	objects.spawn()
 	if is_server:
 		camps.plan()
+	builds.new_run()
 	for p: Player in players.values():
 		p.reset_status()
 		p.own_size = 1.0
 		p.own_time = 1.0
-		set_character(p, p.character)
+		set_character(p, builds.next_run_character(p))
 		p.alive = true
 		p.waiting = false
 		p.gold = 0.0
@@ -1593,6 +1689,7 @@ func _reset_run(choose: bool = true) -> void:
 		_s_new_run.rpc_id(rp)
 		solids.send_to(rp)
 		platforms.send_to(rp)
+		entities.send_to(rp)
 		_s_objects.rpc_id(rp, objects.pack())
 		_s_pickups.rpc_id(rp, pickups.pack())
 		_s_camps.rpc_id(rp, camps.pack())
@@ -1618,6 +1715,7 @@ func _c_look(n: int) -> void:
 		_s_dials.rpc_id(peer, Dials.state())
 		solids.send_to(peer)
 		platforms.send_to(peer)
+		entities.send_to(peer)
 		_s_objects.rpc_id(peer, objects.pack())
 		_s_pickups.rpc_id(peer, pickups.pack())
 
@@ -1654,6 +1752,7 @@ func _ready_from(peer: int, character: String, n: int) -> void:
 		_s_spawn_player.rpc_id(peer, p.peer_id, p.player_name, p.items, p.position, p.yaw, p.pitch, p.character)
 	solids.send_to(peer)
 	platforms.send_to(peer)
+	entities.send_to(peer)
 	_s_objects.rpc_id(peer, objects.pack())
 	_s_pickups.rpc_id(peer, pickups.pack())
 	boss_fight.send_to(peer)
@@ -1668,8 +1767,10 @@ func _ready_from(peer: int, character: String, n: int) -> void:
 		if _reachable(rp):
 			_s_spawn_player.rpc_id(rp, np.peer_id, np.player_name, np.items, np.position, np.yaw, np.pitch,
 				np.character)
+	builds.entered(peer, np)
 	objectives.send_to(peer)
 	currencies.send_to(peer)
+	looks.send_to(peer)
 	entered.emit()
 	print("[server] %s entered the world (%d players)" % [pname, players.size()])
 	# Test switch (--test-items=id:count,id): starting items.
@@ -1709,13 +1810,15 @@ func _set_timeout(peer: int, least: int, most: int) -> void:
 ## late watches (Spectators).
 func _join_player(peer: int, pname: String, character: String) -> Player:
 	var np := _create_player(peer, pname, false, level.player_spawn_point(rng))
-	set_character(np, character)
+	set_character(np, builds.joining(character, saved_players.get(pname, {})))
 	np.hp = np.stats["max_health"]
 	np.mana = np.stats["max_mana"]
 	var returning := saved_players.has(pname)
 	if returning:
+		var before := np.items.duplicate()
 		np.restore_state(saved_players[pname])
 		saved_players.erase(pname)
+		builds.changed(np, before)
 		# The character they left as may not be the one picked now.
 		unlocks.send_skins()
 		print("[server] restored %s: hp=%.0f mana=%.0f gold=%.0f items=%s at %s" % [
@@ -2014,6 +2117,8 @@ func _s_new_run() -> void:
 	run_over = false
 	run_summary = {}
 	run_time = 0.0
+	if looks:
+		looks.clear()
 	print("[client] new run")
 	for p: Player in players.values():
 		p.arrive()
@@ -2116,6 +2221,8 @@ func _build_next_level() -> void:
 	_level_info = next
 	Perf.step("client: enemy view on the new level")
 	enemy_view.level_changed(level)
+	if looks:
+		looks.enemies.clear()
 	Perf.step("client: other views on the new level")
 	if feel:
 		feel.clear()
@@ -2310,13 +2417,13 @@ func _client_event(e: Array) -> void:
 				enemy_view.hurt(e[5])
 				if feel:
 					feel.hurt(e)
-			if not is_bot and (e[4] == me or e[5] < 0) and Settings.values.damage_numbers:
-				Fx.damage_number(_fx_root, e[1], e[2], e[3], e[5] < 0, e[6])
+			if not is_bot and (e[4] == me or e[5] == -1) and Settings.values.damage_numbers:
+				Fx.damage_number(_fx_root, e[1], e[2], e[3], e[5] == -1, e[6])
 			if e[6] != "dot":
 				# The local player's own hit, on an enemy or (friendly fire) on a teammate.
 				if hud and e[4] == me and not (e.size() > 7 and e[7] == me):
 					hud.hit_marker.show_mark(HitMarker.Kind.CRIT if e[3] > 0 else HitMarker.Kind.HIT)
-				if e[4] == me and e[5] >= 0:
+				if e[4] == me and e[5] != -1:
 					if e[3] > 0:
 						Sfx.play("hit_crit")
 					elif Time.get_ticks_msec() >= _hits_heard_until:

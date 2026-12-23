@@ -211,7 +211,10 @@ func _resumed() -> bool:
 ## Whom `peer` will play: who they were when they left this run (a saved run too), else whom they picked.
 func _played_character(peer: int, picked: String) -> String:
 	var saved: Dictionary = world.saved_players.get(Net.accepted_peers.get(peer, ""), {})
-	return _known_character(str(saved.get("character", picked)))
+	if saved.has("character"):
+		return _known_character(str(saved.character))
+	var def := Content.character(picked)
+	return def.id if def and def.selectable else ""
 
 
 func _known_character(id: String) -> String:

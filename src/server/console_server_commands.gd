@@ -249,16 +249,12 @@ static func _stat(ctx: Dictionary) -> Variant:
 
 static func _character(ctx: Dictionary) -> Array:
 	var world: World = ctx.world
-	var cheats: Cheats = ctx.console.shared_cheats()
 	for p: Player in ctx.args.player:
 		world.set_character(p, ctx.args.character)
 		p.hp = p.stats["max_health"] if p.alive else 0.0
 		p.mana = p.stats["max_mana"]
-		world.pickups._send_items(p)
-		cheats.characters[p.peer_id] = p.character
 		if world.lobby:
 			world.lobby.set_character(p.peer_id, p.character)
-	ctx.console.share_cheats()
 	return _value(_names(ctx.args.player), ctx.args.character)
 
 
@@ -339,7 +335,8 @@ static func _give(ctx: Dictionary) -> Variant:
 	if ctx.args.count < 1:
 		return Commands.error("CONSOLE_NOT_NUMBER", [ctx.args.count])
 	for p: Player in ctx.args.player:
-		ctx.world.give_item(p, ctx.args.item, ctx.args.count)
+		if ctx.world.give_item(p, ctx.args.item, ctx.args.count) == 0:
+			return Commands.error("CONSOLE_REFUSED_ITEM", [p.player_name, ctx.args.item])
 	return ["CONSOLE_GAVE", ctx.args.item, ctx.args.count, _names(ctx.args.player)]
 
 
@@ -348,21 +345,25 @@ static func _give_all(ctx: Dictionary) -> Array:
 	var ids: Array = Content.items.values().filter(func(d: ItemDef) -> bool: return d.pack != "" and not d.hidden) \
 		.map(func(d: ItemDef) -> String: return d.id)
 	for p: Player in ctx.args.player:
+		var before := p.items.duplicate()
 		for id: String in ids:
 			p.items[id] = int(p.items.get(id, 0)) + 1
 		p.recompute_stats()
 		ctx.world.pickups._send_items(p)
+		ctx.world.builds.changed(p, before)
 	return ["CONSOLE_GAVE", ", ".join(ids), 1, _names(ctx.args.player)]
 
 
 static func _take(ctx: Dictionary) -> Array:
 	var id: String = ctx.args.item
 	for p: Player in ctx.args.player:
+		var before := p.items.duplicate()
 		p.items[id] = int(p.items.get(id, 0)) - maxi(ctx.args.count, 0)
 		if p.items[id] <= 0:
 			p.items.erase(id)
 		p.recompute_stats()
 		ctx.world.pickups._send_items(p)
+		ctx.world.builds.changed(p, before)
 	return ["CONSOLE_TOOK", id, ctx.args.count, _names(ctx.args.player)]
 
 

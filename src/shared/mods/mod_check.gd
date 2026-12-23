@@ -41,6 +41,9 @@ static func run(subscriptions: Array) -> Array[String]:
 				out.append(_unknown(def.mod_id, what, "stat", stat, Content.stats.keys()))
 		if def.ability != "" and not Content.abilities.has(def.ability):
 			out.append(_unknown(def.mod_id, what, "ability", def.ability, Content.abilities.keys()))
+		for character: Variant in def.characters:
+			if not Content.characters.has(character):
+				out.append(_unknown(def.mod_id, what, "character", str(character), Content.characters.keys()))
 		for trigger: Variant in def.triggers:
 			if str(trigger) not in ItemDef.TRIGGERS:
 				out.append(_unknown(def.mod_id, what, "trigger", str(trigger), ItemDef.TRIGGERS))
@@ -60,6 +63,9 @@ static func run(subscriptions: Array) -> Array[String]:
 		for item_id: String in def.items:
 			if not Content.items.has(item_id):
 				out.append(_unknown(def.mod_id, "character " + def.id, "item", item_id, Content.items.keys()))
+			elif (Content.items[item_id] as ItemDef).room(def.id, 0) < int(def.items[item_id]):
+				out.append("%s: character %s starts with more of %s than its max_copies or characters allow" % [def.mod_id,
+					def.id, item_id])
 		for stat: String in def.stats:
 			if not Content.stats.has(stat):
 				out.append(_unknown(def.mod_id, "character " + def.id, "stat", stat, Content.stats.keys()))
@@ -79,6 +85,9 @@ static func run(subscriptions: Array) -> Array[String]:
 	for def: EffectDef in Content.effects.values():
 		if def.damage_type not in types:
 			out.append(_unknown(def.mod_id, "effect " + def.id, "damage type", def.damage_type, types))
+		for stat: String in def.stats:
+			if not Content.stats.has(stat):
+				out.append(_unknown(def.mod_id, "effect " + def.id, "stat", stat, Content.stats.keys()))
 	for def: AbilityDef in Content.abilities.values():
 		if def.weapon == null:
 			continue
@@ -151,7 +160,8 @@ static func run(subscriptions: Array) -> Array[String]:
 	# The names the game shows; descriptions may be left out.
 	for group: Array in [["pack", Content.packs], ["item", Content.items], ["ability", Content.abilities],
 			["effect", Content.effects], ["damage type", Content.damage_types], ["currency", Content.currencies],
-			["character", Content.characters], ["map object", Content.map_objects], ["elite", Content.elites]]:
+			["character", Content.characters], ["map object", Content.map_objects], ["elite", Content.elites],
+			["entity", Content.entities]]:
 		for def in (group[1] as Dictionary).values():
 			if String(TranslationServer.translate(def.name_key)) == def.name_key:
 				out.append("%s: %s %s has no text %s" % [def.mod_id, group[0], def.id, def.name_key])
@@ -171,6 +181,12 @@ static func run(subscriptions: Array) -> Array[String]:
 					def.mod_id, def.id, key])
 		if def.friendly_fire != null and not def.friendly_fire is bool:
 			out.append("%s: mode %s: \"friendly_fire\" is true, false or left out" % [def.mod_id, def.id])
+	for def: LookDef in Content.looks.values():
+		# Where a model hangs: a place of any body, or a mount point of the hero's.
+		var points := MountPoints.of(Models.PLAYER)
+		if def.point is String and def.point not in ["head", "center", "feet"] and points.named(def.point).is_empty():
+			out.append(_unknown(def.mod_id, "look " + def.id, "point", def.point,
+				["head", "center", "feet"] + points.points.keys()))
 	out.append_array(ModLint.run(subscriptions))
 	# A name of something a mod removed is no typo.
 	return out.filter(func(line: String) -> bool: return line != "")

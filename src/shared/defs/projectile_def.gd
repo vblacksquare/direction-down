@@ -34,6 +34,11 @@ var mark := ""
 var impact_vfx := ""
 ## Effect drawn behind it as it flies (ProjectileView.TRAIL_EVERY); "" for none.
 var trail_vfx := ""
+## func(world: World, info: Dictionary) -> Node3D. Clients, looks only: drawn as this node instead of the ball, or
+## of the weapon in flight (docs/modding.md, "A node of your own").
+var view := Callable()
+## At most this many of the type are nodes of `view` at once; the others are the game's ball.
+var view_limit := 64
 var mod_id := ""
 
 
@@ -55,4 +60,6 @@ func _init(d: Dictionary = {}, p_mod_id: String = "") -> void:
 	mark = str(d.get("mark", mark))
 	impact_vfx = str(d.get("impact_vfx", impact_vfx))
 	trail_vfx = str(d.get("trail_vfx", trail_vfx))
+	view = d.get("view", view)
+	view_limit = maxi(int(d.get("view_limit", view_limit)), 0)
 	mod_id = p_mod_id

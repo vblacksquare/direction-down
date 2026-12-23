@@ -132,10 +132,11 @@ static func of_ability(def: AbilityDef, items: Dictionary, hero: Dictionary = {}
 				inflicted.merge(item.hit_effects)
 	var tip := {"title": Describe.label(def.name_key, def.id), "level": level, "icon": HudStyle.icon(def.mod_id, def.id),
 		"kind": Describe.t("TIP_KEY") % AbilityBinds.key_text(def.id), "about": desc if desc != def.desc_key else "",
-		"stats": Describe.ability_stats(def, level, Describe.damage_mult(hero)), "effects": effect_blocks(inflicted), "cost": def.mana_cost,
+		"stats": Describe.ability_stats(def, level, Describe.damage_mult(hero)), "effects": effect_blocks(inflicted),
+		"cost": Abilities.cost_of(def, hero),
 		"upgrades": Describe.ability_upgrades(def, items)}
 	if def.weapon == null:
-		tip["cooldown"] = def.cooldown
+		tip["cooldown"] = Abilities.cooldown_of(def, hero)
 	return tip
 
 
@@ -159,9 +160,9 @@ static func of_item(def: ItemDef, stacks: int, foot: String = "", hero: Dictiona
 	var ability: AbilityDef = Content.abilities.get(def.ability)
 	if ability:
 		tip.stats = Describe.ability_stats(ability, stacks, Describe.damage_mult(hero)) + tip.stats
-		tip["cost"] = ability.mana_cost
+		tip["cost"] = Abilities.cost_of(ability, hero)
 		if ability.weapon == null:
-			tip["cooldown"] = ability.cooldown
+			tip["cooldown"] = Abilities.cooldown_of(ability, hero)
 	return tip
 
 

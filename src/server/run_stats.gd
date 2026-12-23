@@ -165,6 +165,9 @@ func _on_damage(ctx: Dictionary) -> void:
 		return
 	var attacker: Dictionary = ctx.attacker
 	var target: Dictionary = ctx.target
+	# An entity is neither a kill nor a wound of anybody.
+	if target.kind == "entity":
+		return
 	if target.kind == "enemy":
 		if attacker.kind != "player":
 			return

@@ -13,10 +13,8 @@ var movement: Dictionary = {}
 var flying: Dictionary = {}
 ## Peer id -> {stat id: value}, in place of what its items add up to.
 var stats: Dictionary = {}
-## Peer id -> CharacterDef id it has become during the match.
-var characters: Dictionary = {}
 
-const FIELDS: Array[String] = ["no_cooldowns", "infinite_mana", "weather", "movement", "flying", "stats", "characters"]
+const FIELDS: Array[String] = ["no_cooldowns", "infinite_mana", "weather", "movement", "flying", "stats"]
 ## Sprinting in flight.
 const FAST := 3.0
 
@@ -46,7 +44,7 @@ func from_dict(d: Dictionary) -> void:
 
 
 func forget(peer: int) -> void:
-	for by_peer: Dictionary in [flying, stats, characters]:
+	for by_peer: Dictionary in [flying, stats]:
 		by_peer.erase(peer)
 
 
@@ -71,8 +69,6 @@ func apply(world: World) -> void:
 		if own != p.stat_overrides:
 			p.stat_overrides = own.duplicate()
 			p.recompute_stats()
-		if characters.has(p.peer_id):
-			p.change_character(characters[p.peer_id])
 
 
 ## Everything back to how it was before the first change (the client leaves the match).

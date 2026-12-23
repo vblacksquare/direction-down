@@ -118,7 +118,7 @@ func _pulse(slot: int, aura: Dictionary) -> void:
 			continue
 		var ref := {"kind": "enemy", "id": i}
 		if heal > 0.0 and e.hp[i] < e.max_hp[i]:
-			world.ref_heal(ref, e.max_hp[i] * heal)
+			world.ref_heal(ref, e.max_hp[i] * heal, {"kind": "enemy", "id": slot})
 		if effect != "":
 			Effects.apply(world, {"kind": "enemy", "id": slot}, ref, effect, float(aura.get("duration", -1.0)))
 	# Clients play the attack animation: the banner is struck on the ground.

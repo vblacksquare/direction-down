@@ -92,6 +92,36 @@ func elite(d: Dictionary) -> EliteDef:
 	return def
 
 
+## A look the server puts on bodies with world.set_look (LookDef): a tint, a glow, a model hung on them, a size.
+## A both-side mod has to bring it.
+func look(d: Dictionary) -> LookDef:
+	var def := LookDef.new(d, mod.id)
+	_check_fields("look", def, d)
+	if def.model != "":
+		def.model = _asset("look " + def.id, def.model)
+	Content.register_look(def)
+	return def
+
+
+## A ready `view` for an enemy, a projectile, an item or a weapon (ModelView): a .glb of the mod with its textures,
+## its AnimationPlayer's clips played by what the body is doing. No Blender baking.
+func model_view(path: String, options: Dictionary = {}) -> Callable:
+	for key: Variant in options:
+		if key not in ["height", "scale", "yaw", "corpse"]:
+			Mods.report("%s: model_view %s: unknown option \"%s\"%s" % [mod.id, path, key,
+				ModCheck.hint(str(key), ["height", "scale", "yaw", "corpse"])])
+	return ModelView.view_of(_asset("model_view", path), options)
+
+
+## The full path of a mod's file; one that isn't there is reported, and the path is "".
+func _asset(what: String, path: String) -> String:
+	var full := path if path.begins_with("res://") else mod.dir.path_join(path)
+	if ModFiles.exists(full):
+		return full
+	Mods.report("%s: %s: no file %s" % [mod.id, what, full])
+	return ""
+
+
 ## A new shape for enemy_attack (AttackShapeDef); register it before the attacks that use it. A both-side mod has to
 ## bring it.
 func attack_shape(d: Dictionary) -> AttackShapeDef:
@@ -716,6 +746,17 @@ func map_object(d: Dictionary) -> MapObjectDef:
 	if def.model != "" and not def.model.begins_with("res://"):
 		def.model = mod.dir.path_join(def.model)
 	Content.register_map_object(def)
+	return def
+
+
+## A networked thing of the mod's own: a turret, a payload, a totem, somebody to talk to (EntityDef). The server spawns
+## them (world.entities.spawn). The model is relative to the mod's folder.
+func entity(d: Dictionary) -> EntityDef:
+	var def := EntityDef.new(d, mod.id)
+	_check_fields("entity", def, d)
+	if def.model != "" and not def.model.begins_with("res://"):
+		def.model = mod.dir.path_join(def.model)
+	Content.register_entity(def)
 	return def
 
 

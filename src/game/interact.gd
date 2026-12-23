@@ -6,6 +6,8 @@ class_name Interact
 ## The candidates for `p`: {"position": Vector3, "reach": float, "hint": String, "key": Variant, "use": Callable}.
 static func candidates(world: World, p: Player) -> Array:
 	var found: Array = []
+	if not world.entities.list.is_empty():
+		world.entities.offer(p, found)
 	if Hooks.has_handlers("interact.find"):
 		Hooks.emit("interact.find", {"world": world, "player": p, "candidates": found})
 	return found
