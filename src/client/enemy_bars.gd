@@ -1,7 +1,7 @@
 class_name EnemyBars
 extends Control
-## HUD: a bar over every enemy in sight with its name, health and the harmful effects on it. More than five
-## standing together (EnemyCrowds) share one, which says how many they are and what health they have in all.
+## HUD: a bar over every enemy in sight with its name, health and the harmful effects on it. Three or more
+## of one type standing together (EnemyCrowds) share one, which says how many they are and their health in all.
 ## Hook "enemy.bars": mods may change the bars before they are drawn.
 
 ## Metres: no bars further than this; they fade from FADE_FROM on.
@@ -105,29 +105,21 @@ func _single_bar(slot: int, b: Array) -> Dictionary:
 
 func _crowd_bar(crowd: EnemyCrowds.Crowd, bodies: Dictionary) -> Dictionary:
 	var view := world.enemy_view
-	var types := {}  # type -> how many
 	var effects := {}  # effect index -> how many are under it
 	var health := 0.0
 	var full := crowd.fallen
 	var top := -INF
 	for slot: int in crowd.members:
 		var b: Array = bodies[slot]
-		types[b[1]] = int(types.get(b[1], 0)) + 1
 		health += float(b[3]) * float(b[4])
 		full += b[4]
 		top = maxf(top, (b[2] as Vector3).y + view.height_of(b[1], b[5], b[6]))
 		for e: int in view.debuffs_of(slot):
 			effects[e] = int(effects.get(e, 0)) + 1
 	var count := crowd.members.size()
-	var order := types.keys()
-	order.sort_custom(func(a: int, b: int) -> bool: return types[a] > types[b] or (types[a] == types[b] and a < b))
-	var parts: Array[String] = []
-	for type: int in order:
-		var def: EnemyDef = view.types()[type]
-		var title := Describe.label(def.name_key, def.id).to_upper()
-		parts.append(title if order.size() == 1 else "%s %d" % [title, types[type]])
+	var title := Describe.enemy_name(view.types()[crowd.type], null).to_upper()
 	return {"key": "c%d" % crowd.id, "slots": crowd.members.keys(), "count": count,
-		"name": "×%d  %s" % [count, ", ".join(parts)], "color": UiStyle.bone, "share": health / maxf(full, 1.0),
+		"name": "×%d  %s" % [count, title], "color": UiStyle.bone, "share": health / maxf(full, 1.0),
 		"text": "%d / %d" % [ceili(health), ceili(full)], "effects": _sorted(effects),
 		"position": Vector3(crowd.centre.x, top + ABOVE, crowd.centre.z), "wide": true}
 

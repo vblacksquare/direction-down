@@ -1,6 +1,6 @@
 extends Node
-## The bars over enemies: the server tells every enemy's full health and all its effects, up to five standing
-## together have a bar each, more share one with their number and health in all, elites and the boss stay out of it,
+## The bars over enemies: the server tells every enemy's full health and all its effects, up to two of a type
+## standing together have a bar each, more share one with their number and health in all, other types, elites and the boss stay out of it,
 ## and harmful effects show. Exits with code 1 if a check fails.
 ##
 ## Usage: godot --headless --path . --script res://tools/tests/run.gd -- res://tools/tests/enemy_bars.gd
@@ -39,8 +39,9 @@ func _physics_process(_delta: float) -> void:
 	_bars.world = _world
 	add_child(_bars)
 	_check_health()
-	_check_five_and_six()
+	_check_two_and_three()
 	_check_crowd()
+	_check_types()
 	_check_apart()
 	_check_effects()
 	_check_drawing()
@@ -66,10 +67,10 @@ func _check_health() -> void:
 	_reset()
 
 
-func _check_five_and_six() -> void:
-	_spawn(5, "spider", Vector3(6.0, 0.0, 0.0))
+func _check_two_and_three() -> void:
+	_spawn(2, "spider", Vector3(6.0, 0.0, 0.0))
 	var bars := _build()
-	_check("five have a bar each", bars.map(func(b: Dictionary) -> int: return b.count), [1, 1, 1, 1, 1])
+	_check("two have a bar each", bars.map(func(b: Dictionary) -> int: return b.count), [1, 1])
 	_check("... with the name", bars[0].name, "МЕРЗКИЙ ШКРЯБУН")
 	var low: float = bars[0].position.y
 	Dials.set_value("enemy_size", 3.0, "test")
@@ -78,23 +79,23 @@ func _check_five_and_six() -> void:
 	Dials.clear("test")
 	_spawn(1, "spider", Vector3(6.0, 0.0, 1.0))
 	bars = _build()
-	_check("six share one", bars.map(func(b: Dictionary) -> int: return b.count), [6])
-	_check("... that says how many", bars[0].name, "×6  МЕРЗКИЙ ШКРЯБУН")
+	_check("three share one", bars.map(func(b: Dictionary) -> int: return b.count), [3])
+	_check("... that says how many", bars[0].name, "×3  МЕРЗКИЙ ШКРЯБУН")
 	_reset()
-	_spawn(5, "spider", Vector3(6.0, 0.0, 0.0))
+	_spawn(2, "spider", Vector3(6.0, 0.0, 0.0))
 	_spawn(1, "spider", Vector3(6.0, 0.0, 6.0))
-	_check("... also when one stands six metres off", _build().map(func(b: Dictionary) -> int: return b.count), [6])
+	_check("... also when one stands six metres off", _build().map(func(b: Dictionary) -> int: return b.count), [3])
 	_reset()
 
 
 func _check_crowd() -> void:
-	var slots := _spawn(8, "spider", Vector3(6.0, 0.0, 0.0)) + _spawn(2, "golem", Vector3(6.0, 0.0, 1.0))
+	var slots := _spawn(10, "spider", Vector3(6.0, 0.0, 0.0))
 	var e := _world.enemies
 	var full := 0.0
 	for s in slots:
 		full += roundf(e.max_hp[s])
 	var bar: Dictionary = _build()[0]
-	_check("a mixed crowd names all in it", bar.name, "×10  МЕРЗКИЙ ШКРЯБУН 8, МАЛЫШ БУЛДЫГАН 2")
+	_check("a crowd says how many it is", bar.name, "×10  МЕРЗКИЙ ШКРЯБУН")
 	_check("... and its health in all", bar.text, "%d / %d" % [ceili(full), ceili(full)])
 	var key: String = bar.key
 	e.hp[slots[9]] = 0.5 * e.max_hp[slots[9]]
@@ -109,9 +110,24 @@ func _check_crowd() -> void:
 	_spawn(1, "spider", Vector3(6.5, 0.0, 0.0))
 	bar = _build()[0]
 	_check("another takes the place of the dead", [bar.count, is_equal_approx(bar.share, 1.0)], [10, true])
-	for s in slots.slice(1, 6):
+	for s in slots.slice(1, 9):
 		e.kill(s)
-	_check("five left: a bar each again", _build().size(), 5)
+	_check("two left: a bar each again", _build().size(), 2)
+	_reset()
+
+
+## Only enemies of one type share a bar, however close the others stand.
+func _check_types() -> void:
+	_spawn(2, "spider", Vector3(6.0, 0.0, 0.0))
+	_spawn(2, "golem", Vector3(6.0, 0.0, 0.5))
+	var counts := func(b: Dictionary) -> int: return b.count
+	_check("two and two of another type share none", _build().map(counts), [1, 1, 1, 1])
+	_spawn(1, "spider", Vector3(6.0, 0.0, 1.0))
+	_check("a third spider: the spiders share one", _build().map(counts), [3, 1, 1])
+	_spawn(1, "golem", Vector3(6.0, 0.0, 1.0))
+	var names := _build().map(func(b: Dictionary) -> String: return b.name)
+	_check("a third golem: a bar for each type", names, ["×3  МЕРЗКИЙ ШКРЯБУН", "×3  МАЛЫШ БУЛДЫГАН"])
+	_check("... and they stay two", _build().map(counts), [3, 3])
 	_reset()
 
 
@@ -164,7 +180,7 @@ func _check_drawing() -> void:
 	camera.make_current()
 	var ground := _world.level.height_at(0.0, 0.0)
 	camera.look_at_from_position(Vector3(0.0, ground + 30.0, 0.0), Vector3(1.0, ground, 0.0))
-	var slots := _spawn(3, "spider", Vector3(1.0, 0.0, 0.0))
+	var slots := _spawn(2, "spider", Vector3(1.0, 0.0, 0.0)) + _spawn(1, "golem", Vector3(1.6, 0.0, 0.0))
 	_send()
 	for i in 60:
 		_bars.update(_world, 0.05)
