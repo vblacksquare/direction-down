@@ -11,8 +11,14 @@ extends RefCounted
 const DEFAULT_BUDGET := 900
 ## Largest single packet: stays under the ENet MTU together with RPC overhead.
 const MAX_PACKET := 1150
-## [distance limit, priority gained per snapshot]
-const RINGS := [[6.0, 3.0], [20.0, 1.0], [45.0, 0.34], [INF, 0.17]]
+## Priority gained per snapshot by distance: up to NEAR metres, up to MID, up to FAR, further.
+const NEAR := 6.0
+const MID := 20.0
+const FAR := 45.0
+const NEAR_GAIN := 3.0
+const MID_GAIN := 1.0
+const FAR_GAIN := 0.34
+const FAREST_GAIN := 0.17
 ## Enemies behind the player (further than this) matter less.
 const BEHIND_DISTANCE := 8.0
 const BEHIND_WEIGHT := 0.5
@@ -97,10 +103,8 @@ func packets_for(peer: int, viewer: Player, tick: int) -> Array[PackedByteArray]
 		if sent_gen[i] == e.gen[i]:
 			var d := e.pos[i] - from
 			var dist := d.length()
-			for ring: Array in RINGS:
-				if dist <= ring[0]:
-					gain = ring[1]
-					break
+			# Not a loop over a table: that cost more than the rest of this, for every enemy and client.
+			gain = NEAR_GAIN if dist <= NEAR else (MID_GAIN if dist <= MID else (FAR_GAIN if dist <= FAR else FAREST_GAIN))
 			if dist > BEHIND_DISTANCE and d.dot(forward) < 0.0:
 				gain *= BEHIND_WEIGHT
 			if sent_key[i] == _keys[i] and tick - sent_tick[i] < UNCHANGED_REFRESH_TICKS:
