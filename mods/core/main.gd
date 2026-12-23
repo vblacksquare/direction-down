@@ -656,7 +656,8 @@ func _use_grasp(world: World, caster: Dictionary, _stacks: int) -> void:
 	world.after(GhostGrasp.FALL, func() -> void: _seize(world, caster, at))
 
 
-## Everyone round `at` turns as ghostly as can be and is packed into the fist over it. A boss is too big for it.
+## Everyone round `at` turns as ghostly as can be and is packed into the fist over it. A boss is too big for it, and
+## a nest or a beacon stays where it was built.
 func _seize(world: World, caster: Dictionary, at: Vector3) -> void:
 	var enemies := world.enemies
 	var caught: Array[int] = []
@@ -665,7 +666,7 @@ func _seize(world: World, caster: Dictionary, at: Vector3) -> void:
 		if Vector2(way.x, way.z).length() > InnatePack.GRASP_RADIUS or absf(way.y) > GRASP_REACH_Y:
 			continue
 		Effects.apply(world, caster, {"kind": "enemy", "id": i}, "ghostly", -1.0, 1.0, InnatePack.GHOSTLY_STACKS, "ghostliness")
-		if enemies.defs[enemies.etype[i]].boss.is_empty():
+		if enemies.movable(i):
 			caught.append(i)
 	var time := GhostGrasp.CLOSE + InnatePack.GRASP_TIME
 	if not caught.is_empty():

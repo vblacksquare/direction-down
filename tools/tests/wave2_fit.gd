@@ -49,6 +49,7 @@ func _physics_process(_delta: float) -> void:
 	_check_trade()
 	_check_zone()
 	_check_planet()
+	_check_built()
 	_check_sea()
 	print("[test] wave2_fit: %s" % ("ok" if _failed == 0 else "%d failed" % _failed))
 	get_tree().quit(1 if _failed > 0 else 0)
@@ -99,6 +100,23 @@ func _check_planet() -> void:
 	_world.journey.clear_planet()
 	_check("a planet left is told", _said(), ["CHAT_PLANET_CLEARED"])
 	_check("... a dry one counts", _facts().get("dry_planets"), 1)
+
+
+## What was built where it stands (a camp's nest or beacon) is not carried off by a blow or a grasp.
+func _check_built() -> void:
+	var enemies := _world.enemies
+	for id: String in ["nest_heart", "army_beacon"]:
+		var at := _world.level.clamp_inside(Vector3(-20.0, 0.0, 20.0))
+		var i := enemies.spawn(id, at, {}, 1.0)
+		var from := enemies.pos[i]
+		enemies.knock(i, Vector3(20.0, 0.0, 0.0))
+		_check("%s: no shove moves it" % id, enemies.vel[i].x, 0.0)
+		_check("... it cannot be tossed, held or thrown", [enemies.toss(i, Vector3(10.0, 8.0, 0.0)),
+			enemies.hold(i, from + Vector3(0.0, 3.0, 0.0), 1.0), enemies.throw_at(i, from + Vector3(5.0, 0.0, 0.0), 1.0)],
+			[false, false, false])
+		enemies.kill(i)
+	var golem := enemies.spawn("golem", _world.level.clamp_inside(Vector3(-25.0, 0.0, 20.0)), {}, 1.0)
+	_check("a body still can be", enemies.hold(golem, enemies.pos[golem] + Vector3(0.0, 3.0, 0.0), 1.0), true)
 
 
 func _check_sea() -> void:
