@@ -85,6 +85,9 @@ var glow := Color(1.0, 0.75, 0.3)
 var look: Callable
 ## Mark on the minimap: "chest", "altar", "dot" or "" (none).
 var mark := "dot"
+## The kind of mark (PingDef) a player pointing at it puts on it: "" picks "chest", "terminal" or "object",
+## "-" makes it nothing to point at.
+var ping := ""
 ## Sound id played where it is used.
 var sound := ""
 var mod_id := ""
@@ -131,5 +134,6 @@ func _init(d: Dictionary = {}, p_mod_id: String = "") -> void:
 	glow = d.get("glow", glow)
 	look = d.get("look", Callable())
 	mark = str(d.get("mark", "dot"))
+	ping = str(d.get("ping", ""))
 	sound = str(d.get("sound", ""))
 	mod_id = p_mod_id

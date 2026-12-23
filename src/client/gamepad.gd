@@ -25,6 +25,8 @@ static var revision := 0
 static var device := 0
 static var player: Player
 static var sprint_latched := false
+## Something else reads the camera stick now (the wheel of phrases).
+static var camera_held := false
 ## Gamepad inputs a screen or the wheel used up, until they are let go: token -> physics frame it was let go, or -1.
 static var _taken: Dictionary = {}
 
@@ -68,6 +70,7 @@ func _exit_tree() -> void:
 		instance = null
 		set_active(false)
 		sprint_latched = false
+		camera_held = false
 		_taken.clear()
 
 
@@ -169,7 +172,7 @@ static func shape(v: Vector2, dead: float, curve: float) -> Vector2:
 
 func _process(delta: float) -> void:
 	if not is_instance_valid(player) or not player.is_inside_tree() or player.world == null \
-			or player.world.is_bot or not controls_hero() or wheel.is_open():
+			or player.world.is_bot or not controls_hero() or wheel.is_open() or camera_held:
 		return
 	# A pause stops the engine's time and a dial slows it: the camera turns in real seconds.
 	var real := MatchClock.real_delta(delta) if Engine.time_scale == 0.0 else delta / Engine.time_scale

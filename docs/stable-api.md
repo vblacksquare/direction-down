@@ -46,6 +46,8 @@ another enemy after the first one's death: compare `gen` before using one you ke
 | `var thrown: ThrownWeapons` | Server: ThrownWeapons |
 | `var objects: MapObjects` | MapObjects |
 | `var pickups: Pickups` | Pickups |
+| `var pings: Pings` | Pings: the marks of the group |
+| `var chat: Chat` | Chat, or null in a world without one |
 | `var boss_fight: BossFight` | Server: BossFight |
 | `var enemy_attacks: EnemyAttacks` | Server: EnemyAttacks |
 | `var evacuation: Evacuation` | Server: Evacuation |
@@ -289,6 +291,38 @@ Client: visual effects by id, see `api.vfx`.
 | `func complete(object: Dictionary, p: Player = null) -> void` | Server: hands out the reward of a deferred deal |
 | `func refresh(object: Dictionary) -> void` | Server: sends an object's `state` to the clients |
 | `func tell(peer: int, object: Dictionary, key: String, values: Array = []) -> void` | Server: a short line on one player's screen, or everyone's |
+
+### Pings
+
+`world.pings`, on server and clients.
+
+| Member | |
+| --- | --- |
+| `var list: Dictionary` | Id -> {id, owner, name, color, kind, ref, position, data, claims, until} |
+| `func mark(kind: String, position: Vector3, ref: String = "", data: Dictionary = {}, by: String = "", seconds: float = -1.0) -> int` | Server: a mark of the game's or a mod's own, seen by everyone; returns its id |
+| `func remove(id: int) -> void` | Server: takes one away |
+| `func press(peer: int, origin: Vector3, dir: Vector3) -> int` | Server: what a player's press of the key does |
+| `func position_of(mark: Dictionary) -> Vector3` | Where a mark is now |
+| `func label_of(mark: Dictionary) -> String` | Its words, on a client |
+| `static func color_of(mark: Dictionary) -> Color` | The colour it is drawn with |
+| `static func along(origin: Vector3, dir: Vector3, center: Vector3, radius: float) -> float` | For a kind's `find`: how far along the ray a point lies, -1 if the ray passes it by |
+| `func enemy_spot(slot: int, gen: int) -> Variant` | Where the feet of an enemy are, or null once it is gone |
+| `func boss_waits() -> bool` | Whether the boss has not been called yet |
+
+### Chat
+
+`world.chat`, on server and clients.
+
+| Member | |
+| --- | --- |
+| `func system(key: String, values: Array = [], but: int = 0) -> void` | Server: a notice to everyone, a translation key and what fills its "%s" |
+| `func tell(peer: int, key: String, values: Array = []) -> void` | ... to one player |
+| `func say(peer: int, text: String) -> bool` | Server: a line as if the player had typed it |
+| `func say_phrase(peer: int, id: String) -> bool` | Server: ... a quick phrase |
+| `func note(text: String, failed: bool = false) -> void` | Client: a line only this computer sees |
+| `var lines: Array[Dictionary]` | Client: what is in the chat, oldest first |
+| `func is_muted(player_name: String) -> bool` | Client: whether this computer mutes a player |
+| `static func clean(text: String) -> String` | A text without control and formatting characters |
 
 ### Pickups
 

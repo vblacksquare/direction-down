@@ -223,7 +223,7 @@ func _check_server() -> void:
 	var vows := func() -> int:
 		var found := 0
 		for i in 4000:
-			var id: String = _world.objects._roll_item("large", {"white": 50.0, "green": 40.0, "red": 10.0})
+			var id: String = _world.objects.roll_item("large", {"white": 50.0, "green": 40.0, "red": 10.0})
 			found += int((Content.items[id] as ItemDef).pack == "vows")
 		return found
 	_check("chests keep the closed cards in", vows.call(), 0)

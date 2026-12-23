@@ -12,6 +12,8 @@ var args := ""
 var side := "server"
 ## Only for the host of a local server, whatever the server allows the others.
 var host_only := false
+## Anybody may give it, on any server, from the console or the chat ("/id"). For what harms nobody.
+var everyone := false
 ## func(ctx: {"world", "player" (Player or null), "peer", "args" (name -> value), "console"}) -> what to answer: a String,
 ## an Array [translation key, values...], or null for nothing. See Commands.error for a refusal.
 var run := Callable()
@@ -24,6 +26,7 @@ func _init(d: Dictionary = {}, p_mod_id: String = "") -> void:
 	args = str(d.get("args", ""))
 	side = str(d.get("side", "server"))
 	host_only = bool(d.get("host_only", false))
+	everyone = bool(d.get("everyone", false))
 	run = d.get("run", run)
 	mod_id = p_mod_id
 

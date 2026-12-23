@@ -118,6 +118,11 @@ func _ready() -> void:
 	root.add_child(enemy_bars)
 	enemy_bars.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 
+	# The group's marks, over the enemies' bars.
+	var marks := PingView.new()
+	marks.hud = self
+	root.add_child(marks)
+
 	_hit = HudWidgets.HitIndicator.new()
 	root.add_child(_hit)
 	_hit.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -334,6 +339,7 @@ func _ready() -> void:
 	run_screen.menu_pressed.connect(func() -> void: world.leave_requested.emit())
 
 	_part("enemy_bars", enemy_bars)
+	_part("pings", marks)
 	_part("damage_indicator", _hit)
 	_part("gold", gold)
 	_part("items", _items_box)

@@ -198,8 +198,11 @@ func _check_packs() -> void:
 	var small: Dictionary = Content.map_objects.chest_small.rarities
 	var got := _draws(small)
 	var total := 0.0
-	for weight: float in Content.pack_weights().values():
-		total += weight
+	# Only packs with a card that is open: nobody here has earned the locked ones.
+	var packs := Content.pack_weights()
+	for id: String in packs:
+		if Content.items.values().any(func(d: ItemDef) -> bool: return d.pack == id and _world.unlocks.allows_item(d.id)):
+			total += float(packs[id])
 	_check("small chest: base pack", got.packs.get("base", 0.0), 100.0 / total, 0.015)
 	_check("... a second pack by its weight", got.packs.get("test_pack", 0.0), 50.0 / total, 0.015)
 	_check("... items in no pack never", got.packs.has(""), false)

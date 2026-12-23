@@ -179,7 +179,12 @@ func _check_spouts() -> void:
 	_check("water under each player, and elsewhere", (t.points as Array).size(), 2 + 2 + 1)
 	_check("... under them", [(t.points[0] as Vector3).distance_to(_a.position) < 0.5,
 		(t.points[1] as Vector3).distance_to(_b.position) < 0.5], [true, true])
-	_place(_a, _a.position + Vector3(0.0, 0.0, 4.0))
+	# The extra spouts fall at random: step to a side none of them covers.
+	for k in 8:
+		var to := _a.position + Vector3(0.0, 0.0, 4.0).rotated(Vector3.UP, TAU * k / 8.0)
+		if (t.points as Array).all(func(at: Vector3) -> bool: return Vector2(at.x - to.x, at.z - to.z).length() > 3.6):
+			_place(_a, to)
+			break
 	_strike()
 	_check("stepping out is enough", [_hurt(_a), _hurt(_b)], [false, true])
 	_check("... who stays is thrown up", _b.velocity.y > 9.0, true)

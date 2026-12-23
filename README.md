@@ -161,6 +161,15 @@ A dedicated server has no host: it takes them from `server.cfg` and its argument
 average. Over it, the server eases off a level at a time: the director spawns less often and far enemies think
 less often; with room again, both come back. Only the server's start sets it, not the lobby.
 
+**Finding servers.** "Серверы" in the main menu lists the favourites (with names of your own), the servers joined
+lately and those of the local network, each with its state and ping; a new one is added by address there too. The
+list of this computer is in `user://servers.cfg` (`--servers=PATH`). A server answers the question "who is there"
+on the first free UDP port of 26990–26999: its name (`"server_name"` in `"settings"`, or `--server-name=NAME`), how
+many play, the mode, level, difficulty, version and mods. `"announce": false` or `--no-announce` turns that off; a
+server on the internet needs these ports open as well for those who saved it to see its state (joining needs only
+the game port). The client asks the local network by broadcast, and beyond it only the servers the player saved.
+When joining fails the game says why and offers to try again.
+
 The local server listens on every network interface, so friends in the same network connect to the address the
 lobby shows (the system firewall may ask once). It exits after 30 s with nobody connected, or after 10 minutes
 if the last player of a run was lost without a goodbye (a crash, a dead connection) and may come back.
