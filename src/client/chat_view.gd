@@ -213,13 +213,13 @@ func _input(event: InputEvent) -> void:
 		open()
 
 
-## Not while something else is being typed, nor with the in-game menu or a page over the screen: there the key is
-## theirs.
+## Not while something else is being typed, nor with the in-game menu, a trade panel or a page over the screen: there
+## the key is theirs.
 func _free_to_open() -> bool:
 	if get_viewport().gui_get_focus_owner() is LineEdit:
 		return false
 	return not get_tree().get_nodes_in_group(PadNav.GROUP).any(func(screen: Node) -> bool:
-		return (screen is Modal or screen is GameMenu) and (screen as Control).is_visible_in_tree())
+		return (screen is Modal or screen is GameMenu or screen is TradePanel) and (screen as Control).is_visible_in_tree())
 
 
 func _scroll(by: float) -> void:
