@@ -112,6 +112,9 @@ const LIST := {
 		"fx_melee": "Client: a blow and what it hits",
 		"fx_throw": "Client: throws a projectile's model",
 		"fx_root": "Client: the node effects hang on, for `Fx.play`",
+		"drawn_enemy": "Client, since 1.19: an enemy as it is drawn now: `{\"def_id\", \"position\", \"yaw\", \"size\", \"health\"}`, or {}",
+		"boss_state": "Client, since 1.19: what it knows of a boss fight: `stage`, `def_id`, `slot`, `phase`, `hp`, `max_hp`, or {}",
+		"leave_mark": "Client, since 1.19: leaves a mark (`api.ground_mark`) on the ground",
 	}],
 	"Fx": ["res://src/client/fx.gd", "Client: visual effects by id, see `api.vfx`", {
 		"play": "Draws an effect, thinned like the game's", "show": "The same, without the thinning",
@@ -153,6 +156,7 @@ const LIST := {
 		"spawn": "Places one; returns its slot, -1 if there is no such enemy",
 		"kill": "Removes one: no reward and no `enemy.killed`", "add_items": "", "elite_of": "Its EliteDef, or null",
 		"center_of": "The middle of its body",
+		"core_at": "Where a shot or a blow at a height meets its body, on its axis (since 1.19)",
 		"scale_of": "How many times as big as its type it is", "time_of": "... and as fast its own time runs",
 		"radius_of": "", "height_of": "", "knock": "Shoves it, m/s",
 		"toss": "Flings it through the air, m/s, without hurting it; false for a boss or one still appearing",

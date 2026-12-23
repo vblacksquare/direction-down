@@ -2903,6 +2903,26 @@ func fx_root() -> Node3D:
 	return _fx_root
 
 
+## Client: the enemy in a slot as it is drawn now: {"def_id", "position" (its feet), "yaw", "size" (beside an ordinary one
+## of its type), "health" (0 to 1)}; {} if none is drawn there.
+func drawn_enemy(slot: int) -> Dictionary:
+	return enemy_view.drawn(slot) if enemy_view and not is_bot else {}
+
+
+## Client: what it knows of a boss fight (0: the boss point's): `stage`, `def_id`, `slot`, `phase`, `hp`, `max_hp`; {} if
+## there is none.
+func boss_state(fight: int = 0) -> Dictionary:
+	if boss_view == null:
+		return {}
+	return (boss_view.state if fight == 0 else boss_view.fights.get(fight, {})).duplicate()
+
+
+## Client: leaves a mark (api.ground_mark) on the ground. size: metres across and along, zero for the mark's own; yaw: the
+## way it points. False if nothing was left.
+func leave_mark(mark_id: String, at: Vector3, size := Vector2.ZERO, yaw := 0.0) -> bool:
+	return tracks != null and tracks.leave(mark_id, at, size, yaw, "attack")
+
+
 ## Client: ghostly liquid splashes off a body hit at `at` by something going along `dir`. Null if it is not shown.
 func fx_splash(at: Vector3, dir: Vector3) -> GhostSplash:
 	return null if is_bot or not _fx_roll([at]) else \

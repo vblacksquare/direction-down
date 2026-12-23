@@ -135,7 +135,7 @@ static func register(api: ModApi) -> void:
 ## While it fights, something of it is always falling, its steps shake the ground, and worn down it leaks its light.
 static func _boss_changed(ctx: Dictionary) -> void:
 	var world: World = ctx.world
-	if world == null or world.is_bot or world.fx_root() == null:
+	if world == null or world.fx_root() == null:
 		return
 	# One for each boss fight ("fight" 0 is the boss point's): another boss's news leaves it alone.
 	var fight := int(ctx.get("fight", 0))
@@ -178,7 +178,7 @@ static func dies(world: World, death: Dictionary) -> bool:
 		Sfx.play_at("treant_erupt", p, 1.0)
 		GroundMarks.press(p, 7.0)
 		_play(world, "treant_shafts", {"position": p, "radius": 4.0 * size, "count": 9, "height": 8.0 * size, "seconds": 2.4})
-		world.tracks.leave("crater", _floor(world, p), Vector2.ONE * 10.0 * size, yaw, "attack")
+		world.leave_mark("crater", _floor(world, p), Vector2.ONE * 10.0 * size, yaw)
 		_shake(world, p, 1.0, 70.0))
 	# the light leaves it
 	later.after(4.4, func() -> void:
@@ -218,7 +218,7 @@ static func swipe(world: World, data: Dictionary) -> void:
 	for i in 7:
 		var a := yaw + lerpf(-half, half, i / 6.0) * 0.85
 		var p := at + _way(a) * reach * randf_range(0.62, 0.82)
-		world.tracks.leave("crater", _floor(world, p), Vector2(1.4, 3.4), a + 0.9, "attack")
+		world.leave_mark("crater", _floor(world, p), Vector2(1.4, 3.4), a + 0.9)
 		GroundMarks.press(p, 1.6)
 	_shake(world, at + _way(yaw) * reach * 0.6, 0.9, 22.0)
 
@@ -232,7 +232,7 @@ static func slam(world: World, data: Dictionary) -> void:
 	_play(world, "treant_shafts", {"position": at, "radius": radius, "count": 12, "height": 5.0, "seconds": 1.1})
 	for i in 6:
 		var a := TAU * i / 6.0 + randf() * 0.6
-		world.tracks.leave("crater", _floor(world, at + _way(a) * radius * 0.6), Vector2.ONE * radius * 0.9, a, "attack")
+		world.leave_mark("crater", _floor(world, at + _way(a) * radius * 0.6), Vector2.ONE * radius * 0.9, a)
 	GroundMarks.press(at, radius + 2.0)
 	Sfx.play_at("treant_erupt", at)
 	_shake(world, at, 1.0, 40.0)
@@ -343,10 +343,10 @@ static func _floor(world: Variant, p: Vector3) -> Vector3:
 ## [where it stands, which way it faces, how large it is] for a telegraph of the boss's.
 static func _caster(world: World, data: Dictionary) -> Array:
 	var slot := int(data.get("enemy", -1))
-	var c: Variant = world.enemy_view.cur.get(slot) if world.enemy_view and slot >= 0 else null
-	if c == null:
+	var c := world.drawn_enemy(slot)
+	if c.is_empty():
 		return [data.points[0], float(data.get("yaw", 0.0)), Dials.of("enemy_size")]
-	return [c[2], float(c[3]), EnemyView._size(c)]
+	return [c.position, float(c.yaw), float(c.size)]
 
 
 ## Shakes the local player's view: `strength` at the place, nothing `reach` metres away.
@@ -576,19 +576,18 @@ class Aura extends Node3D:
 		add_child(_light)
 
 	func _process(delta: float) -> void:
-		if world.paused or world.enemy_view == null or world.boss_view == null:
+		if world.paused:
 			return
-		var state: Dictionary = world.boss_view.state if fight == 0 else (world.boss_view.get("fights") as Dictionary).get(fight, {})
-		var c: Variant = world.enemy_view.cur.get(int(state.get("slot", -1)))
-		if c == null:
+		var c := world.drawn_enemy(int(world.boss_state(fight).get("slot", -1)))
+		if c.is_empty():
 			_light.light_energy = 0.0
 			return
 		_time += delta
 		var Me := preload("treant_fx.gd")
-		var def: EnemyDef = EnemyWorld.type_table()[c[1]]
-		var size := EnemyView._size(c)
-		var at: Vector3 = c[2]
-		var yaw: float = c[3]
+		var def: EnemyDef = Content.enemies[c.def_id]
+		var size: float = c.size
+		var at: Vector3 = c.position
+		var yaw: float = c.yaw
 		if _last != Vector3.INF:
 			_gone += Vector2(at.x - _last.x, at.z - _last.z).length()
 		_last = at
@@ -598,7 +597,7 @@ class Aura extends Node3D:
 			_footfall(at + (Me._way(yaw) * 1.2 + Me._way(yaw - PI / 2.0) * WIDE * _side) * size)
 		var bearing := 1
 		for below: float in def.bearings:
-			if float(c[4]) < below:
+			if float(c.health) < below:
 				bearing += 1
 		if bearing > _bearing:
 			_worse(at, size)
@@ -671,7 +670,8 @@ class Later extends Node3D:
 			entry[0] -= delta
 			if entry[0] <= 0.0:
 				_left.erase(entry)
-				(entry[1] as Callable).call()
+				if (entry[1] as Callable).is_valid():  # what it was asked by may have gone meanwhile
+					(entry[1] as Callable).call()
 		if _left.is_empty():
 			queue_free()
 
@@ -1098,7 +1098,7 @@ class Emergence extends Node3D:
 			_steps.append([float(hand[2]) * windup / 3.6, func() -> void:
 				Me._play(world, "treant_eruption", {"position": p, "radius": 2.2, "force": 0.55})
 				GroundMarks.press(p, 3.0)
-				world.tracks.leave("crater", p, Vector2.ONE * 4.0, randf() * TAU, "attack")
+				world.leave_mark("crater", p, Vector2.ONE * 4.0, randf() * TAU)
 				Sfx.play_at("treant_erupt", p, -4.0)
 				Me._shake(world, p, 0.75, Me.FELT)])
 		_steps.append([1.15 * windup / 3.6, _roots])
