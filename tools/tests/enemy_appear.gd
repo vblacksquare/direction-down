@@ -21,7 +21,7 @@ var _director_off := true
 func _ready() -> void:
 	Mods.load_all("server")
 	# Two whose model has no "appear" clip; registered before the world, which fixes the enemy type table.
-	var bare: String = Content.enemies["keeper_lamp"].model
+	var bare: String = Content.enemies["drowned_keeper"].model
 	Content.register_enemy(EnemyDef.new({"id": "test_bare", "height": 1.9, "model": bare}, "test"))
 	Content.register_enemy(EnemyDef.new({"id": "test_bare_flyer", "fly_height": 5.0, "model": bare}, "test"))
 	Hooks.on("director.spawn", func(ctx: Dictionary) -> void: ctx.cancel = _director_off)
