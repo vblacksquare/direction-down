@@ -182,6 +182,9 @@ const LIST := {
 	"RunOptions": ["res://src/shared/run_options.gd", "static, on both sides; the difficulty and modifiers of the run", {
 		"has": "Whether a modifier is on", "state": "`{difficulty, modifiers}`: what was chosen",
 	}],
+	"IntroScreen": ["res://src/client/intro_screen.gd", "client; given to the `build` of `api.intro`", {
+		"time": "Seconds gone", "length": "Seconds it lasts", "finish": "Ends it now",
+	}],
 	"PlayerMotor": ["res://src/shared/player_motor.gd", "static, on both sides", {
 		"tuned": "One of `TUNING` for these stats", "burst": "A dash", "limit_speed": "Holds the speed down for a time",
 		"next_blow": "The next blow of a combo", "carried": "Whether speed of a slide or jump carries the body",

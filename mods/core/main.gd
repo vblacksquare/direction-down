@@ -58,6 +58,7 @@ var _run_options_content: RunOptionsContent
 
 
 func _mod_init() -> void:
+	api.intro({"lines": [["INTRO_LINE_ALIVE", 4.0], ["INTRO_LINE_ORDERS", 4.5], ["INTRO_LINE_DOWN", 3.5]]})
 	_register_sounds()
 	_register_music()
 	_register_stats()

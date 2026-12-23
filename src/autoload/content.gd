@@ -17,6 +17,7 @@ var enemy_attacks: Dictionary = {} # id -> EnemyAttackDef
 var attack_shapes: Dictionary = {} # id -> AttackShapeDef
 var elites: Dictionary = {}    # id -> EliteDef
 var music: Dictionary = {}     # id -> MusicDef, a layer of a track
+var intro: IntroDef            # the opening, null for none
 var planets: Dictionary = {}   # id -> PlanetDef
 var journey_route: Array[String] = []  # planet ids, "" the first; empty: by PlanetDef.journey_order
 ## Planet id -> what only it is dressed with: "textures", "scatter", "vista", as below (PlanetDef.dress).
@@ -212,6 +213,11 @@ func register_modifier(def: ModifierDef) -> void:
 	modifiers[def.id] = def
 
 
+func register_intro(def: IntroDef) -> void:
+	_note_replaced("intro", intro, def)
+	intro = def
+
+
 func register_action(def: ActionDef) -> void:
 	_note_replaced("action", actions.get(def.id), def)
 	actions[def.id] = def
@@ -336,6 +342,7 @@ func clear() -> void:
 	music.clear()
 	actions.clear()
 	commands.clear()
+	intro = null
 	modes.clear()
 	difficulties.clear()
 	modifiers.clear()

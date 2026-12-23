@@ -379,6 +379,16 @@ Static, on both sides; the difficulty and modifiers of the run.
 | `static func has(modifier: String) -> bool` | Whether a modifier is on |
 | `static func state() -> Dictionary` | `{difficulty, modifiers}`: what was chosen |
 
+### IntroScreen
+
+Client; given to the `build` of `api.intro`.
+
+| Member | |
+| --- | --- |
+| `var time` | Seconds gone |
+| `var length` | Seconds it lasts |
+| `func finish() -> void` | Ends it now |
+
 ### PlayerMotor
 
 Static, on both sides.

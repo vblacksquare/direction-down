@@ -18,6 +18,8 @@ const SCHEMA := {
 	"invert_y": ["controls", false],
 	"fov": ["screen", 80.0, 60.0, 110.0, 1.0],
 	"fullscreen": ["screen", false],
+	# The opening before the first run (IntroScreen).
+	"intro": ["screen", true],
 	"vsync": ["screen", true],
 	# 0: no limit.
 	"max_fps": ["screen", 0, 0, 300, 10],

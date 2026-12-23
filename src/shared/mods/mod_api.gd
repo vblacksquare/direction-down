@@ -381,6 +381,20 @@ func _check_turned(what: String, dials: Dictionary, rules: Dictionary) -> void:
 		_check_rule(what, Dials.rules(), id, rules[id])
 
 
+## The short opening before the first run (IntroDef): "lines", "build", "length". Replaces the one there is. A client's
+## matter: it is shown before anything is connected.
+func intro(d: Dictionary) -> IntroDef:
+	var def := IntroDef.new(d, mod.id)
+	_check_values("intro", d, ["lines", "build", "length"])
+	for entry: Variant in def.lines:
+		if not (entry is Array and entry.size() == 2 and entry[0] is String and (entry[1] is float or entry[1] is int)):
+			Mods.report("%s: intro: a line is [translation key, seconds], not %s" % [mod.id, entry])
+			def.lines = []
+			break
+	Content.register_intro(def)
+	return def
+
+
 ## A key of the mod's own (ActionDef): "id", "bind", "hold". Its name is ACTION_<ID>.
 func action(d: Dictionary) -> ActionDef:
 	var def := ActionDef.new(d, mod.id)

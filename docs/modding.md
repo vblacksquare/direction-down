@@ -174,6 +174,7 @@ never checked. Private repositories are not supported.
 | `api.character({...})` | Playable character, see below |
 | `api.sound({...})` | Sound, see below |
 | `api.music({...})` | A looping layer of a music track, see Music |
+| `api.intro({...})` | The opening before the first run, see [The intro](#the-intro) |
 | `api.planet({...})` | A planet for levels to lie on, see [Game modes and levels](#game-modes-and-levels) |
 | `api.ground_mark({...})` | A footprint, scorched earth, cracks, see [Marks on the ground](#marks-on-the-ground) |
 | `api.weather({...})` | A kind of weather, see [Weather](#weather) |
@@ -2001,6 +2002,25 @@ api.command({
 | `target` | Array of body references: as `player`, or `enemies`, `aim` |
 | `a\|b\|c` | One of these words |
 | `item`, `enemy`, `elite`, `effect`, `stat` and the other kinds of `list` | An id of that kind |
+
+## The intro
+
+Before a player's first run the menu plays a short opening over its stage (mods replace it since API 1.10): a few lines, about 15 seconds, skipped by any
+key or button. It plays on that computer only, before anything is connected. The menu's "intro" button shows it again,
+the setting `intro` turns the automatic showing off, `--intro` forces it. A client or both-side mod replaces it:
+
+```gdscript
+# [translation key, seconds on screen]; an empty list removes the opening's words.
+api.intro({"lines": [["MYMOD_INTRO_1", 4.0], ["MYMOD_INTRO_2", 5.0]]})
+
+# Or draw your own: `build` gets the IntroScreen, a full-screen Control that ends itself after `length` seconds.
+api.intro({"length": 12.0, "build": func(screen: IntroScreen) -> void:
+    var picture := TextureRect.new()
+    picture.texture = ModFiles.texture(api.mod.dir.path_join("intro.png"))
+    screen.add_child(picture)})
+```
+
+No opening lasts longer than 20 seconds. `screen.time` is how far it is, `screen.finish()` ends it.
 
 ## Player settings
 

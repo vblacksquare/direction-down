@@ -199,6 +199,8 @@ func _show_menu() -> void:
 			menu.open_stats()
 		elif Net.arg("menu") == "characters":
 			menu.show_select()
+		elif IntroScreen.due():
+			menu.play_intro()
 	menu.get_parent().visible = true
 
 

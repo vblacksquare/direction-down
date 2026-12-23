@@ -17,6 +17,8 @@ const SHIFT_SELECT := -0.1
 
 var stage: MenuStage
 var select: CharacterSelect
+## The opening while it plays.
+var intro: IntroScreen
 var _home: Control
 var _name: LineEdit
 var _address: LineEdit
@@ -58,6 +60,10 @@ func _ready() -> void:
 	_status.grow_vertical = Control.GROW_DIRECTION_BEGIN
 
 	visibility_changed.connect(_sync_stage)
+	# A match that starts meanwhile (the console) ends the opening.
+	visibility_changed.connect(func() -> void:
+		if intro and not is_visible_in_tree():
+			intro.finish())
 	_sync_stage()
 	show_home()
 	Hooks.emit("menu.ready", {"menu": self, "box": box})
@@ -72,6 +78,19 @@ func show_home() -> void:
 		stage.reset_view()
 		stage.set_shift(SHIFT_HOME)
 	_play.grab_focus()
+
+
+## The opening over the stage, instead of the buttons until it ends or is skipped.
+func play_intro() -> void:
+	if intro or Content.intro == null or not is_visible_in_tree():
+		return
+	show_home()
+	_home.visible = false
+	intro = IntroScreen.new(Content.intro, stage)
+	intro.finished.connect(func() -> void:
+		intro = null
+		show_home())
+	add_child(intro)
 
 
 ## The character selection. `address`: the server to connect to after the lock, "" for a local game.
@@ -240,6 +259,8 @@ func _build_home() -> VBoxContainer:
 	box.add_child(_button("MENU_STATS", open_stats))
 	box.add_child(_button("MENU_MODS", open_mods))
 	box.add_child(_button("MENU_SETTINGS", open_settings))
+	if Content.intro:
+		box.add_child(_button("MENU_INTRO", play_intro))
 	box.add_child(_button("MENU_QUIT", func() -> void: get_tree().quit()))
 	return box
 
