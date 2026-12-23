@@ -162,7 +162,6 @@ func build(run_seed: int, with_visuals: bool, info: Dictionary = {}, spread: boo
 	await _build_collision(prep.chunks)
 	_hsize = int(outer_half * 2.0 / HCELL)
 	heights = prep.heights
-	_in_boxes.clear()
 	await _build_props(pieces)
 	if _visuals:
 		await _begin_step(0.9)
@@ -310,6 +309,20 @@ func height_at(x: float, z: float) -> float:
 	return heights[cz * _hsize + cx]
 
 
+## True where (x, z) is under water (a pond, the river). Chests and enemy spawns are kept out of it;
+## heroes and ground enemies wade.
+func is_water(x: float, z: float, margin: float = 0.0) -> bool:
+	return layout.is_water(x, z, margin)
+
+
+## How thickly grass grows at (x, z), 0 to 1; 0 on a level built without a picture.
+func grass_at(x: float, z: float) -> float:
+	var n := layout.samples()
+	var i := clampi(roundi(x + outer_half), 0, n - 1)
+	var j := clampi(roundi(z + outer_half), 0, n - 1)
+	return _view.grass[j * n + i] if _view and _view.grass.size() == n * n else 0.0
+
+
 ## height_at without the masts and spires that go on up from a piece's boxes: what a flyer keeps over. It passes
 ## through those rather than rising a hundred metres over each.
 func hover_at(x: float, z: float) -> float:
@@ -323,20 +336,6 @@ func hover_at(x: float, z: float) -> float:
 ## Whether height_at here is that of something a piece stacks above its boxes.
 func stacked_at(x: float, z: float) -> bool:
 	return not _in_boxes.is_empty() and _in_boxes.has(floori((z + outer_half) / HCELL) * _hsize + floori((x + outer_half) / HCELL))
-
-
-## True where (x, z) is under water (a pond, the river). Chests and enemy spawns are kept out of it;
-## heroes and ground enemies wade.
-func is_water(x: float, z: float, margin: float = 0.0) -> bool:
-	return layout.is_water(x, z, margin)
-
-
-## How thickly grass grows at (x, z), 0 to 1; 0 on a level built without a picture.
-func grass_at(x: float, z: float) -> float:
-	var n := layout.samples()
-	var i := clampi(roundi(x + outer_half), 0, n - 1)
-	var j := clampi(roundi(z + outer_half), 0, n - 1)
-	return _view.grass[j * n + i] if _view and _view.grass.size() == n * n else 0.0
 
 
 ## How far p is past the border of the playable map, metres; 0 inside it.
@@ -475,6 +474,7 @@ func _build_collision(chunks: Array) -> void:
 ## What stands on the pieces, into the collision and onto the height map: the model of the piece as it is seen
 ## (PieceSolid), or its boxes when it has none. And the boxes a mod's generator put down by itself (Layout.add_box).
 func _build_props(pieces: Array[LevelPieceDef]) -> void:
+	_in_boxes.clear()
 	var by_id: Dictionary = {}
 	for p in pieces:
 		by_id[p.id] = p
