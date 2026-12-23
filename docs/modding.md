@@ -1478,6 +1478,7 @@ api.mode({"id": "expedition", "planet": "ice"})
 
 | Field | Meaning |
 | --- | --- |
+| `name_key`, `desc_key` | Its name and a line about it, shown as a level begins: `PLANET_<ID>` and `PLANET_<ID>_DESC` unless given. Without a name nothing is shown; the client hook `planet.title` changes it |
 | `atmosphere` | Air, light, sky and colours: the keys of `LevelAtmosphere.DEFAULTS`. The client hook `level.atmosphere` changes them level by level |
 | `rules` | The keys of `LevelGenerator.DEFAULT_RULES`, before `level.rules` |
 | `blocks`, `textures`, `scatter`, `vista` | Folders as for `api.level_blocks` and the others, for this planet only. What it lacks comes from the first planet |
@@ -1672,6 +1673,7 @@ mods.
 | `enemy.bars` | `world, bars`: every frame, before the health bars over enemies are drawn. Change, add or remove entries of `bars`: `key` (tells one bar from the others), `slots` (one enemy, or a crowd of one type), `count, name, color, share` (0..1), `text` (on the bar), `effects` ([effect index, number] each), `position` (above the head), `wide` |
 | `projectile.draw` | `world` (the client's), `projectile` (its type), `thrown, owner, data, returning, age, dt, position, velocity` (the last two mutable): every frame of a drawn flight, looks only; to show what `projectile.fly` does on the server, register the same handler for both in a `both` mod |
 | `client.loading` | `world, screen, stage, planet, data`: a level starts to load behind `screen` (LoadingScreen, a CanvasLayer): add your own Controls, or change its `caption` or `plan` |
+| `planet.title` | `world, planet` (id), `title, line, cancel`: a level begins and the name of its planet is about to show, with a line under it; change them, or cancel to show your own |
 | `client.level_changed` | `world, stage, planet, data`: this client has built the next level (`world.level` is a new node): drop what you kept of the last one |
 | `level.atmosphere` | `level, air, seed, stage, planet, data`: the air and light of the level being built (`air`, mutable: LevelAtmosphere.DEFAULTS) |
 | `weather.changed` | `world, weather, before` (WeatherDef ids), `seconds` (until the next one): another weather sets in |
