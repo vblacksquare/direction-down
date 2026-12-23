@@ -9,8 +9,8 @@ pids=()
 trap 'kill "${pids[@]}" 2>/dev/null; wait 2>/dev/null; rm -rf "$work"' EXIT
 owner_home=$HOME
 use_home "$work/home"
-port=$((28000 + RANDOM % 1000))
-http=$((port + 1000))
+port=${PORT:-$((28000 + RANDOM % 1000))}
+http=${HTTP_PORT:-$((port + 1000))}
 
 cmp "$root/tools/pack_mod.gd" "$root/templates/mod-template/tools/pack_mod.gd"
 "$godot" --headless --path "$root" --import >/dev/null 2>&1
@@ -59,6 +59,7 @@ for _ in $(seq 20); do
 	sleep 1
 done
 [ -f "$work/client_mods/example_shock.pck" ] || fail "pack not downloaded"
+grep -q 'example_shock="test/shock@v1.0.0"' "$work/client_mods.cfg" || fail "where the pack came from is not kept"
 grep -q "restarting with mods: example_shock" "$work/client.log" || fail "no restart"
 grep -q "joined as Tester" "$work/server.log" || fail "server did not accept the client"
 grep -q "\[report\] client Tester" "$work/client.log" || fail "client did not play"

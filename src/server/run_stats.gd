@@ -84,7 +84,8 @@ func record_for(peer: int, over: bool, won: bool) -> Dictionary:
 	# What it holds counts as found too: a starting weapon is never picked up.
 	var found: Dictionary = rec.found.duplicate()
 	found.merge(Content.visible_items(p.items))
-	return {"run_id": run_id, "over": over, "won": won, "played": true, "time": world.run_time,
+	var record := {"run_id": run_id, "over": over, "won": won, "played": true, "time": world.run_time,
+		"mode": GameModeDef.now().id, "mods": {},
 		"difficulty": world.difficulty, "character": p.character, "play_time": rec.play_time,
 		"planets": world.journey.cleared,
 		"kills": rec.kills, "damage": roundi(rec.damage), "deaths": rec.deaths,
@@ -94,6 +95,12 @@ func record_for(peer: int, over: bool, won: bool) -> Dictionary:
 		"difficulty_runs": {RunOptions.difficulty: 1}, "difficulty_wins": {RunOptions.difficulty: 1} if won else {},
 		"modifier_runs": _once(RunOptions.modifiers), "modifier_wins": _once(RunOptions.modifiers) if won else {},
 		"facts": facts.record(p, rec, won)}
+	# A mode that does not count (GameModeDef.records) leaves the player's totals alone.
+	if not GameModeDef.now().records:
+		return {}
+	# Mods add what they keep between runs under record.mods[their id]; it reaches "profile.recorded" on the client.
+	Hooks.emit("run.record", {"world": world, "player": {"kind": "player", "id": peer}, "record": record, "over": over})
+	return record
 
 
 func _once(ids: Array) -> Dictionary:
@@ -269,7 +276,7 @@ func summary(won: bool) -> Dictionary:
 			bodies[pname] = world.saved_players[pname].items
 	var names: Array = bodies.keys().slice(0, MAX_PLAYERS)
 
-	var ctx := {"world": world, "won": won, "lines": [], "players": []}
+	var ctx := {"world": world, "won": won, "title": "", "facts": [], "lines": [], "players": []}
 	for pname: String in names:
 		ctx.players.append({"name": pname, "peer_id": int(peers.get(pname, 0)), "lines": []})
 	Hooks.emit("run.summary", ctx)
@@ -296,10 +303,19 @@ func summary(won: bool) -> Dictionary:
 		out.append({"name": pname, "kills": int(rec.get("kills", 0)), "damage": roundi(rec.get("damage", 0.0)),
 			"taken": roundi(rec.get("taken", 0.0)), "deaths": int(rec.get("deaths", 0)),
 			"picked": int(rec.get("picked", 0)), "items": items[0], "more_items": items[1], "best": best,
-			"killer": killer, "lines": _clean_lines(_lines_of(ctx.players, pname), MAX_PLAYER_LINES)})
+			"killer": killer, "lines": _clean_lines(_lines_of(ctx.players, pname), MAX_PLAYER_LINES),
+			"currencies": _currencies_of(pname)})
 	return {"won": won, "time": world.run_time, "difficulty": world.difficulty, "players": out,
 		"stage": int(world.stages.info.stage), "planets": world.journey.cleared, "options": RunOptions.state(),
+		"mode": GameModeDef.now().id, "title": str(ctx.title), "facts": _clean_lines(ctx.facts, MAX_TEAM_LINES),
 		"lines": _clean_lines(ctx.lines, MAX_TEAM_LINES)}
+
+
+func _currencies_of(pname: String) -> Dictionary:
+	for p: Player in world.players.values():
+		if p.player_name == pname:
+			return world.currencies.all_of(p)
+	return {}
 
 
 ## [[[id, count]] without hidden items, how many kinds did not fit].

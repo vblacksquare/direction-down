@@ -21,6 +21,10 @@ static func text(world: World, p: Player) -> String:
 	var name := Describe.label(def.name_key, def.id)
 	if def.hint.is_valid():
 		return "[%s] %s" % [key, def.hint.call(world, p, object)]
-	if def.cost > 0.0:
-		return Describe.t("HUD_OPEN_OBJECT_COST") % [key, name, world.objects.cost_of(object)]
+	var asked := world.objects.price_of(p, object)
+	if asked.price > 0:
+		var currency: CurrencyDef = Content.currencies.get(asked.currency)
+		if currency:
+			return Describe.t("HUD_OPEN_OBJECT_CURRENCY") % [key, name, asked.price, Describe.t(currency.name_key)]
+		return Describe.t("HUD_OPEN_OBJECT_COST") % [key, name, asked.price]
 	return Describe.t("HUD_OPEN_OBJECT") % [key, name]

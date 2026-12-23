@@ -6,5 +6,6 @@
 	"api": "1.0",
 	"side": "both",
 	"entry": "main.gd",
-	"languages": ["ru"]
+	"languages": ["ru"],
+	"description": "Базовая игра: всё, что есть без модов."
 }

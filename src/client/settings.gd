@@ -102,6 +102,8 @@ static var values: Dictionary = defaults()
 static var bindings: Dictionary = {}
 ## The same for the gamepad ("joy:0", "axis:5:1").
 static var pad_bindings: Dictionary = {}
+## Mods' own settings, "mod.id" -> value as saved (ModSettings cleans them). Those of a mod that is off are kept.
+static var mods: Dictionary = {}
 static var path := DEFAULT_PATH
 static var read_only := false
 ## Grows with every change of a graphics setting; whoever draws by them compares it to the last one seen.
@@ -122,6 +124,7 @@ static func load_file(p: String = "") -> void:
 	values = defaults()
 	bindings = {}
 	pad_bindings = {}
+	mods = {}
 	graphics_revision += 1
 	if read_only:
 		return
@@ -139,6 +142,9 @@ static func load_file(p: String = "") -> void:
 	if cfg.has_section("keys"):
 		for action in cfg.get_section_keys("keys"):
 			bindings[action] = str(cfg.get_value("keys", action))
+	if cfg.has_section("mods"):
+		for key in cfg.get_section_keys("mods"):
+			mods[key] = cfg.get_value("mods", key)
 	if cfg.has_section("pad_keys"):
 		for action in cfg.get_section_keys("pad_keys"):
 			pad_bindings[action] = str(cfg.get_value("pad_keys", action))
@@ -155,6 +161,8 @@ static func save() -> void:
 		cfg.set_value("keys", action, bindings[action])
 	for action: String in pad_bindings:
 		cfg.set_value("pad_keys", action, pad_bindings[action])
+	for key: String in mods:
+		cfg.set_value("mods", key, mods[key])
 	var err := cfg.save(path)
 	if err != OK:
 		push_warning("cannot save settings to %s: %s" % [path, error_string(err)])

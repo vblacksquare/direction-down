@@ -25,6 +25,15 @@ static func compute(base: Dictionary, items: Dictionary) -> Dictionary:
 	return out
 
 
+## `base` with what a definition adds of its own (EnemyDef.stats, CharacterDef.stats): on top of what `base` names,
+## else of the stat's default.
+static func with_own(base: Dictionary, own: Dictionary) -> Dictionary:
+	for id: String in own:
+		var def: StatDef = Content.stats.get(id)
+		base[id] = float(base.get(id, def.default_value if def else 0.0)) + float(own[id])
+	return base
+
+
 ## Fraction of physical damage blocked by armor (Dota 2 formula; negative armor amplifies).
 static func armor_reduction(armor: float) -> float:
 	var strength := Dials.of("armor_strength")

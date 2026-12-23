@@ -44,7 +44,8 @@ static func amount(world: World, body: Dictionary, type: String = "") -> float:
 
 ## Takes `amount` of `dtype` damage out of the target's barriers; returns how much they soaked up.
 static func absorb(world: World, target: Dictionary, dtype: String, amount: float) -> float:
-	var own := TYPES.find(dtype)
+	var def: DamageTypeDef = Content.damage_types.get(dtype)
+	var own := TYPES.find(def.barrier if def else dtype)
 	var order: Array[int] = [ANY]
 	if own >= 0 and own != ANY:
 		order.push_front(own)

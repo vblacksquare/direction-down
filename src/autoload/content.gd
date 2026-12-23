@@ -39,6 +39,11 @@ var places: Dictionary = {}        # id -> PlaceDef
 var commands: Dictionary = {}  # id -> CommandDef, the mods' console commands
 var hints: Dictionary = {}     # id -> HintDef, hints for a newcomer (FirstHints)
 var actions: Dictionary = {}   # id -> ActionDef, keys of mods
+var damage_types: Dictionary = {}  # id -> DamageTypeDef, the mods' beside physical, magical and pure
+var currencies: Dictionary = {}  # id -> CurrencyDef, the mods' beside gold
+## [kind, id, mod it was of, mod that replaced it] of every definition one mod took from another.
+var replaced: Array = []
+var screens: Dictionary = {}     # id -> {"title_key", "build", "width", "mod_id"}, pages of mods (ModScreen)
 var ping_kinds: Dictionary = {} # id -> PingDef, what players can mark (Pings)
 var phrases: Dictionary = {}   # id -> PhraseDef, quick phrases of the chat
 ## Ids of the actions that travel in the input frame, sorted (ActionDef.bit).
@@ -140,6 +145,7 @@ func character(id: String) -> CharacterDef:
 ## which explains a lot when two mods disagree.
 func _note_replaced(kind: String, old: Variant, def: Variant) -> void:
 	if old != null and old.mod_id != def.mod_id:
+		replaced.append([kind, def.id, old.mod_id, def.mod_id])
 		print("[content] %s %s from %s replaced by %s" % [kind, def.id, old.mod_id, def.mod_id])
 func register_map_object(def: MapObjectDef) -> void:
 	_note_replaced("map object", map_objects.get(def.id), def)
@@ -207,6 +213,16 @@ func register_ambient_life(def: LifeDef) -> void:
 func register_planet(def: PlanetDef) -> void:
 	_note_replaced("planet", planets.get(def.id), def)
 	planets[def.id] = def
+
+
+func register_damage_type(def: DamageTypeDef) -> void:
+	_note_replaced("damage type", damage_types.get(def.id), def)
+	damage_types[def.id] = def
+
+
+func register_currency(def: CurrencyDef) -> void:
+	_note_replaced("currency", currencies.get(def.id), def)
+	currencies[def.id] = def
 
 
 func register_weather(def: WeatherDef) -> void:
@@ -398,6 +414,11 @@ func rarity_color(rarity: String) -> Color:
 
 
 func clear() -> void:
+	ModSettings.clear()
+	replaced.clear()
+	damage_types.clear()
+	currencies.clear()
+	screens.clear()
 	stats.clear()
 	rarities.clear()
 	packs.clear()

@@ -199,6 +199,9 @@ var _building := false
 var _ready_after_build := false
 ## Client: covers the picture while a level loads; null otherwise.
 var loading_screen: LoadingScreen
+## The mods' currencies and what the group is to do, both sides.
+var currencies: Currencies
+var objectives: Objectives
 var _players_root: Node3D
 ## Server: [seconds left, Callable] run by after().
 var _delayed: Array = []
@@ -227,6 +230,10 @@ func _ready() -> void:
 	level = Level.new()
 	level.name = "Level"
 	add_child(level)
+	currencies = Currencies.new(self)
+	add_child(currencies)
+	objectives = Objectives.new(self)
+	add_child(objectives)
 	pings = Pings.new()
 	add_child(pings)
 
@@ -1074,6 +1081,20 @@ func give_item(p: Player, item_id: String, count: int = 1) -> void:
 	push_event(["pickup", p.peer_id, item_id])
 
 
+## Server: hands copies of an item from one player to another; false, and nothing changed, if it cannot be. It is
+## not a find: "item.picked" is not emitted, "item.passed" is.
+func pass_item(from: Player, to: Player, item_id: String, count: int = 1) -> bool:
+	if from == null or to == null or from == to or not Content.items.has(item_id) or not take_item(from, item_id, count):
+		return false
+	to.items[item_id] = int(to.items.get(item_id, 0)) + count
+	to.recompute_stats()
+	for rp in ready_peers:
+		_s_player_items.rpc_id(rp, to.peer_id, to.items)
+	Hooks.emit("item.passed", {"world": self, "from": {"kind": "player", "id": from.peer_id},
+		"to": {"kind": "player", "id": to.peer_id}, "item": item_id, "count": count})
+	return true
+
+
 ## Server: takes copies of an item away from a player; false if they do not have so many.
 func take_item(p: Player, item_id: String, count: int = 1) -> bool:
 	var have := int(p.items.get(item_id, 0))
@@ -1283,6 +1304,8 @@ func _clear_level() -> void:
 	if camps:
 		camps.clear()
 	boss_fight.reset()
+	objectives.clear()
+	currencies.clear(false)
 	pickups.clear()
 	_delayed.clear()
 	revival.clear()
@@ -1330,6 +1353,8 @@ func send_level_state(peer: int) -> void:
 	_s_pickups.rpc_id(peer, pickups.pack())
 	boss_fight.send_to(peer)
 	evacuation.send_to(peer)
+	objectives.send_to(peer)
+	currencies.send_to(peer)
 	_s_alarms.rpc_id(peer, director.alarms.raised)
 	_s_camps.rpc_id(peer, camps.pack())
 
@@ -1357,6 +1382,7 @@ func _reset_run(choose: bool = true) -> void:
 	journey.reset()
 	# State saved from the previous run must not come back into this one.
 	saved_players.clear()
+	currencies.clear(true)
 	stats.clear()
 	run_summary = {}
 	_record_wait = RECORD_EVERY
@@ -1443,6 +1469,8 @@ func _c_ready(character: String, n: int) -> void:
 		if _reachable(rp):
 			_s_spawn_player.rpc_id(rp, np.peer_id, np.player_name, np.items, np.position, np.yaw, np.pitch,
 				np.character)
+	objectives.send_to(peer)
+	currencies.send_to(peer)
 	entered.emit()
 	print("[server] %s entered the world (%d players)" % [pname, players.size()])
 	# Test switch (--test-items=id:count,id): starting items.

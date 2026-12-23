@@ -17,6 +17,9 @@ const SKIN := 0.1
 ## The most of its health a player can be asked for.
 const HEALTH_SHARE_MAX := 0.9
 
+## While spawn() fills the map; a change of the list is being sent.
+var _spawning := false
+var _resending := false
 var world: World
 ## id -> {id, pos, kind, used, tries, wins, state (plain values, the clients get them too), busy (server: a
 ## deferred deal is running), body (if solid), node (clients with visuals)}
@@ -114,11 +117,12 @@ func _clear() -> void:
 ## Fills the map anew: first the groups in the order of their registration, then the rest.
 func spawn() -> void:
 	_clear()
+	_spawning = true
 	for group_id: String in Content.map_object_groups:
 		var members: Array[MapObjectDef] = []
 		var total := 0.0
 		for def: MapObjectDef in Content.map_objects.values():
-			if def.group == group_id:
+			if def.group == group_id and _belongs(def):
 				members.append(def)
 				total += def.weight
 		if members.is_empty():
@@ -133,18 +137,91 @@ func spawn() -> void:
 					break
 			_place(chosen)
 	for def: MapObjectDef in Content.map_objects.values():
-		if def.group == "" or not Content.map_object_groups.has(def.group):
+		if (def.group == "" or not Content.map_object_groups.has(def.group)) and _belongs(def):
 			for i in def.count:
 				_place(def)
+	_spawning = false
 
 
-## Adds one object at a position of the caller's choice (mods: from a hook on the server, before the
-## players arrive). Returns its id.
+## Whether this level and this mode are among those the object is placed in by itself.
+func _belongs(def: MapObjectDef) -> bool:
+	var planet := PlanetDef.current
+	return (def.planets.is_empty() or (planet.id if planet else "") in def.planets) \
+		and (def.modes.is_empty() or GameModeDef.now().id in def.modes)
+
+
+## Server: adds one object at a position of the caller's choice (mods, from a hook); during a match everybody
+## sees it appear. Returns its id.
 func add(kind: String, pos: Vector3) -> int:
-	var id := list.size()
+	var id := 0
+	for taken: int in list:
+		id = maxi(id, taken + 1)
 	list[id] = {"id": id, "pos": pos, "kind": kind, "used": false, "tries": 0, "wins": 0, "state": {}}
 	_make_solid(list[id])
+	_resend()
 	return id
+
+
+## Server: takes an object off the map.
+func remove(id: int) -> void:
+	var object: Dictionary = list.get(id, {})
+	if object.is_empty():
+		return
+	for part: String in ["body", "node"]:
+		if object.has(part):
+			object[part].queue_free()
+	list.erase(id)
+	_resend()
+
+
+## The clients build the map anew from the whole list, once however many changed this frame.
+func _resend() -> void:
+	if _spawning or _resending or not world.is_server or world.ready_peers.is_empty():
+		return
+	_resending = true
+	(func() -> void:
+		_resending = false
+		for peer: int in world.ready_peers:
+			if world._reachable(peer):
+				world._s_objects.rpc_id(peer, pack())).call_deferred()
+
+
+## What `object` costs `p`: {"currency" ("" gold), "price"}. Both sides ask; hook "object.price" may change it.
+func price_of(p: Player, object: Dictionary) -> Dictionary:
+	var def := def_of(object)
+	var out := {"currency": def.currency, "price": cost_of(object)}
+	if Hooks.has_handlers("object.price"):
+		var ctx := {"world": world, "player": p, "object": object, "def_id": def.id, "currency": out.currency,
+			"price": out.price}
+		Hooks.emit("object.price", ctx)
+		out = {"currency": str(ctx.currency), "price": maxi(int(ctx.price), 0)}
+	return out
+
+
+## Server: takes the price from those who pay it: the user, unless hook "object.pay" names others. False, and
+## nothing taken, if one of them has too little.
+func _pay(p: Player, object: Dictionary, currency: String, price: int) -> bool:
+	var ctx := {"world": world, "player": p, "object": object, "def_id": object.kind, "currency": currency,
+		"price": price, "payers": [{"peer": p.peer_id, "amount": price}], "cancel": false}
+	if price > 0 and Hooks.has_handlers("object.pay"):
+		Hooks.emit("object.pay", ctx)
+	if ctx.cancel:
+		return false
+	var owed: Dictionary = {}
+	for share: Dictionary in ctx.payers:
+		var who: Player = world.players.get(int(share.get("peer", 0)))
+		if who == null or float(share.get("amount", -1.0)) < 0.0:
+			return false
+		owed[who] = float(owed.get(who, 0.0)) + float(share.amount)
+	for who: Player in owed:
+		if (who.gold if ctx.currency == "" else world.currencies.of(who, ctx.currency)) < owed[who]:
+			return false
+	for who: Player in owed:
+		if ctx.currency == "":
+			who.gold -= owed[who]
+		else:
+			world.currencies.spend(who, ctx.currency, owed[who])
+	return true
 
 
 func _place(def: MapObjectDef) -> void:
@@ -208,17 +285,18 @@ func use(p: Player, object: Dictionary) -> void:
 	if refusal == "" and def.choose.is_valid():
 		_offer(p, object, def)
 		return
-	if refusal == "" and p.gold < ctx.cost:
-		refusal = "HUD_NOT_ENOUGH_GOLD"
+	var asked := price_of(p, object)
+	ctx.cost = asked.price
 	var health := 0.0
 	if refusal == "" and ctx.health > 0.0:
 		health = health_price(p.hp, minf(ctx.health, HEALTH_SHARE_MAX))
 		if health <= 0.0:
 			refusal = "HUD_NOT_ENOUGH_HEALTH"
+	if refusal == "" and not _pay(p, object, asked.currency, int(ctx.cost)):
+		refusal = "HUD_NOT_ENOUGH_GOLD" if asked.currency == "" else "HUD_NOT_ENOUGH_CURRENCY"
 	if refusal != "":
 		world.push_event(["msg", p.peer_id, refusal])
 		return
-	p.gold -= ctx.cost
 	p.hp -= health
 	object["tries"] = int(object.get("tries", 0)) + 1
 	if def.deferred:

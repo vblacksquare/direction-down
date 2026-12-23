@@ -69,6 +69,7 @@ func _refresh() -> void:
 		if section == "graphics":
 			_restart_note = add_text(tr("SETTINGS_RESTART_PENDING"), UiStyle.text_dim)
 			_restart_note.visible = Graphics.renderer_pending()
+	ModSettingsRows.add_to(self)
 	Hooks.emit("settings.page", {"screen": self, "box": body, "buttons": buttons})
 
 
@@ -118,6 +119,11 @@ func _change(name: String, v: Variant) -> void:
 		_restart_note.visible = Graphics.renderer_pending()
 
 
+func _change_mod(key: String, v: Variant) -> void:
+	ModSettings.set_value(key, v)
+	_unsaved = true
+
+
 func _keys() -> void:
 	_status = add_text(tr("SETTINGS_KEYS_HINT"), UiStyle.text_dim)
 	var columns := _row("")
@@ -129,8 +135,11 @@ func _keys() -> void:
 		columns.add_child(head)
 	_end(columns)
 	body.add_child(columns)
+	var of_mods := ModSettings.defs.values().filter(func(d: ModSettingDef) -> bool: return d.type == "key") \
+		.map(func(d: ModSettingDef) -> String: return d.action())
 	for action in InputSetup.rebindable():
-		body.add_child(_key_row(action))
+		if action not in of_mods:  # under the mod's own heading
+			body.add_child(_key_row(action))
 	_header("SETTINGS_ABILITIES", 20)
 	if AbilityBinds.order.is_empty():
 		add_text(tr("SETTINGS_NO_ABILITIES"), UiStyle.text_dim)
@@ -213,8 +222,8 @@ func _format(name: String, v: Variant) -> String:
 	return "%d%%" % roundi(float(v) * 100.0)
 
 
-func _key_row(action: String) -> Control:
-	var row := _row(Binds.action_name(action))
+func _key_row(action: String, title: String = "") -> Control:
+	var row := _row(title if title != "" else Binds.action_name(action))
 	for pad: bool in [false, true]:
 		var b := Button.new()
 		b.custom_minimum_size = Vector2(170, 34)
@@ -333,10 +342,14 @@ func _reset() -> void:
 
 
 func _header(key: String, size: int = 27) -> void:
+	_header_text(tr(key), size)
+
+
+func _header_text(text: String, size: int = 27) -> void:
 	var gap := Control.new()
 	gap.custom_minimum_size = Vector2(0, 10)
 	body.add_child(gap)
-	var heading := UiTheme.heading(tr(key), size)
+	var heading := UiTheme.heading(text, size)
 	heading.set_meta("section", true)
 	body.add_child(heading)
 

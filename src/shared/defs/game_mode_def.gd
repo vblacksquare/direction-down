@@ -15,6 +15,8 @@ var desc_key := ""
 var lose_when_all_dead := true
 ## The boss point stands on the target site.
 var boss := true
+## Whether its runs count in the player's profile and statistics.
+var records := true
 ## The director spawns enemies.
 var director := true
 ## After an evacuation the run goes on to the next planet (Journey) instead of ending.
@@ -36,6 +38,7 @@ func _init(d: Dictionary = {}, p_mod_id: String = "") -> void:
 	desc_key = str(d.get("desc_key", name_key + "_DESC"))
 	lose_when_all_dead = bool(d.get("lose_when_all_dead", true))
 	boss = bool(d.get("boss", true))
+	records = bool(d.get("records", true))
 	director = bool(d.get("director", true))
 	journey = bool(d.get("journey", false))
 	planet = str(d.get("planet", ""))

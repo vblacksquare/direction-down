@@ -188,6 +188,8 @@ static func _damage_number(parent: Node3D, pos: Vector3, amount: float, crits: i
 		label.modulate = Ink.BLOOD
 	elif crits > 0:
 		label.modulate = HudStyle.GOLD
+	elif Content.damage_types.has(dtype):
+		label.modulate = (Content.damage_types[dtype] as DamageTypeDef).color
 	elif dtype == "magical":
 		label.modulate = Ink.SPIRIT
 	else:

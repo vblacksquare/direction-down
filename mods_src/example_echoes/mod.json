@@ -1,0 +1,11 @@
+{
+	"id": "example_echoes",
+	"name": "Example: Echoes (a second currency)",
+	"version": "1.0.0",
+	"author": "Direction Down",
+	"api": "1.13",
+	"side": "both",
+	"entry": "main.gd",
+	"languages": ["ru"],
+	"description": "Пример: вторая валюта «Эхо», колодец и сундуки за неё."
+}

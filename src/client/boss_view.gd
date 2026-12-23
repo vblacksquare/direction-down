@@ -70,11 +70,13 @@ func apply(p_state: Dictionary) -> void:
 	state = p_state
 	var stage: String = state.stage
 	if _marker:
-		_marker.visible = stage == "idle" and GameModeDef.now().boss
+		_marker.visible = stage == "idle" and BossFight.has_point()
 	if stage != before.stage or state.phase != before.phase:
 		print("[client] boss %s, phase %d/%d" % [stage, state.phase, state.phases])
 		_announce(before)
 		_animate(before)
+		Hooks.emit("boss.changed", {"world": world, "stage": stage, "def_id": state.def_id, "phase": state.phase,
+			"phases": state.phases})
 	var boss: EnemyDef = Content.enemies.get(state.def_id)
 	Music.set_boss(stage in ["arriving", "fight"], str(boss.boss.get("music", Music.BOSS)) if boss else Music.BOSS)
 	if stage in ["idle", "dead"]:
@@ -88,7 +90,7 @@ func set_health(hp: float, max_hp: float) -> void:
 
 ## What the player near the boss point is told ("" for nothing).
 func prompt(p: Player) -> String:
-	if state.stage != "idle" or world.run_over or not p.alive or not GameModeDef.now().boss:
+	if state.stage != "idle" or world.run_over or not p.alive or not BossFight.has_point():
 		return ""
 	var at := point()
 	if Vector2(p.position.x - at.x, p.position.z - at.z).length() > Dials.of("boss_activate_range") \

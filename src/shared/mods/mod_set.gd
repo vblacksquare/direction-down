@@ -75,7 +75,9 @@ func _find() -> void:
 	var by_id: Dictionary = {}
 	for info in _discover_builtin():
 		by_id[info.id] = info
-	for info in _discover_packs():
+	for info in _discover_dev() + _discover_packs():
+		if by_id.has(info.id) and (by_id[info.id] as ModInfo).source != "":
+			continue  # run from its source folder instead
 		if by_id.has(info.id):
 			push_error("[mods] %s: a built-in mod cannot be replaced by a pack" % info.id)
 			continue
@@ -119,6 +121,7 @@ func _discover_packs() -> Array[ModInfo]:
 	var d := DirAccess.open(dir)
 	if d == null:
 		return out
+	_swap_updates(dir)
 	var files := d.get_files()
 	files.sort()
 	for f in files:
@@ -140,6 +143,40 @@ func _discover_packs() -> Array[ModInfo]:
 	return out
 
 
+## The source folders of --mod-dev=folder,folder, packed: they stand for the same mod of the mods folder.
+func _discover_dev() -> Array[ModInfo]:
+	var out: Array[ModInfo] = []
+	for part: String in str(args.get("mod-dev", "")).split(",", false):
+		var folder := part if part.is_absolute_path() else ProjectSettings.globalize_path("res://").path_join(part)
+		folder = folder.simplify_path().trim_suffix("/")
+		var pack_path := ModPacker.pack(folder)
+		if pack_path == "":
+			continue
+		var reader := PckReader.open(pack_path)
+		var id := str(JSON.parse_string(FileAccess.get_file_as_string(folder.path_join("mod.json"))).id)
+		var info := reader.mod_info(id) if reader else null
+		if info == null:
+			push_error("[mods] --mod-dev: %s does not make a mod" % folder)
+			continue
+		info.pack_path = pack_path
+		info.source = folder
+		packs[info.id] = reader
+		out.append(info)
+	return out
+
+
+## An update of a mod that was loaded waits beside its pack as <id>.pck.new (ModDownloader) and takes its place
+## here, before anything is mounted. Not in a server the client started: that client still reads the old one.
+func _swap_updates(dir: String) -> void:
+	if args.has("local"):
+		return
+	for f in DirAccess.get_files_at(dir):
+		if f.ends_with(".pck.new"):
+			var err := DirAccess.rename_absolute(dir.path_join(f), dir.path_join(f.trim_suffix(".new")))
+			if err != OK:
+				push_error("[mods] cannot put %s in place: %s" % [f, error_string(err)])
+
+
 ## core first, then the user's saved order, then the rest alphabetically; a mod always after those it requires.
 func _order(by_id: Dictionary) -> void:
 	var cfg := ConfigFile.new()
@@ -159,5 +196,5 @@ func _order(by_id: Dictionary) -> void:
 			order.append(id)
 	for id: String in ModRequirements.ordered(order, by_id):
 		var info: ModInfo = by_id[id]
-		info.enabled = id == CORE_ID or id not in disabled
+		info.enabled = id == CORE_ID or info.source != "" or id not in disabled
 		discovered.append(info)

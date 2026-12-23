@@ -9,6 +9,8 @@ var name_key := ""
 var desc_key := ""
 ## item id -> copies the character starts every run with.
 var items: Dictionary = {}
+## Stat id -> what the character has of its own, on top of the stat's default: {"max_health": 30, "armor": -2}.
+var stats: Dictionary = {}
 ## Its colour in the character selection: the card, the pedestal and the light behind it.
 var color := Color(0.2, 0.95, 1.0)
 ## .glb of its own, relative to the mod's folder; "" is the game's hero. Any figure will do, a skinned one with
@@ -29,6 +31,7 @@ func _init(d: Dictionary = {}, p_mod_id: String = "") -> void:
 	name_key = str(d.get("name_key", key + "_NAME"))
 	desc_key = str(d.get("desc_key", key + "_DESC"))
 	items = d.get("items", {})
+	stats = d.get("stats", {})
 	color = d.get("color", color)
 	model = str(d.get("model", model))
 	animations = d.get("animations", animations)

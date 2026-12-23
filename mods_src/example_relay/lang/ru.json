@@ -1,0 +1,8 @@
+{
+	"PLANET_EXAMPLE_RELAY": "Ретранслятор",
+	"PLANET_EXAMPLE_RELAY_DESC": "Захватите три маяка, и корабль вас найдёт",
+	"OBJECT_EXAMPLE_BEACON_NAME": "Маяк",
+	"EXAMPLE_RELAY_POINT": "Маяк {0}",
+	"EXAMPLE_RELAY_SHIP": "Доберитесь до корабля",
+	"EXAMPLE_RELAY_STAND": "Стойте рядом, чтобы захватить"
+}

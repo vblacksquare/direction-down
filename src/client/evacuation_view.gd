@@ -216,7 +216,7 @@ func _show_sight(delta: float) -> void:
 	elif state.stage != "none":
 		lock_on = 1.0
 	# Before the fight only the mark is there, and only where a boss will come.
-	var mark := 1.0 if deploy > 0.0 or (stage == "idle" and GameModeDef.now().boss) else 0.0
+	var mark := 1.0 if deploy > 0.0 or (stage == "idle" and BossFight.has_point()) else 0.0
 	var left := 1.0 - smoothstep(0.0, SIGHT_FADE, shot)
 	sight.show_sight(deploy, lock_on, mark * left, smoothstep(-ALARM_TIME, 0.0, shot))
 	sight.show_shot(shot)

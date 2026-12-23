@@ -404,14 +404,14 @@ func add_items(i: int, extra: Dictionary) -> void:
 func _set_items(i: int, item_stacks: Dictionary) -> void:
 	var def := defs[etype[i]]
 	items[i] = item_stacks
-	var s := StatBlock.compute({
+	var s := StatBlock.compute(StatBlock.with_own({
 		"max_health": def.health * hp_mults[i],
 		"move_speed": def.speed,
 		"health_regen": 0.0,
 		"max_mana": 0.0,
 		"mana_regen": 0.0,
 		"control_resist": def.control_resist + (elite_defs[elite[i] - 1].control_resist if elite[i] > 0 else 0.0),
-	}, item_stacks)
+	}, def.stats), item_stacks)
 	stats[i] = s
 	_refresh_effects(i)
 	regen[i] = float(s["health_regen"])

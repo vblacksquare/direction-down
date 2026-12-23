@@ -11,6 +11,8 @@ var control: Control
 ## What a mod put in its place, or null.
 var replacement: Control
 var hidden := false
+## The parts inside this one's block.
+var nested: Array[HudPart] = []
 
 var _root: Control
 ## A part taken out of its block goes under this one: the sheet and the end screen stay on top.
@@ -66,6 +68,10 @@ func place(preset: Control.LayoutPreset, offset: Vector2 = Vector2.ZERO) -> void
 ## Shows `c` instead of the game's control, in the same spot and of its own size; place() moves it.
 func replace(c: Control) -> void:
 	_take_slot()
+	# What another mod has put inside this block does not leave the screen with it.
+	for inner in nested:
+		if inner.replacement and not inner._moved:
+			inner._lift()
 	if replacement:
 		replacement.queue_free()
 	else:
@@ -80,6 +86,18 @@ func replace(c: Control) -> void:
 
 func moved() -> bool:
 	return _moved
+
+
+## The control that stands for the part where it is.
+func holder() -> Control:
+	return _slot if _slot else control
+
+
+## Takes the part out of its block to the spot it has on the screen now.
+func _lift() -> void:
+	var at := _slot.global_position - _root.global_position
+	place(Control.PRESET_TOP_LEFT, at)
+	_outer = null
 
 
 ## The HUD calls this every frame, after it has updated its own controls.

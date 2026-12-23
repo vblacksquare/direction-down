@@ -3,6 +3,35 @@
 A mod is a folder `res://mods/<id>/` with a `mod.json` and an entry script. The base game is the mod
 `mods/core` and works exactly the same way, so it is the best example.
 
+## Making a mod
+
+```bash
+tools/new_mod.sh my_mod                     # a new mod from templates/mod-template, in mods_src/my_mod
+godot --path . -- --mod-dev=mods_src/my_mod  # play it straight from its folder
+tools/check_mod.sh mods_src/my_mod          # what is wrong with it
+```
+
+`--mod-dev=folder,folder` runs mods from their source folders, on the client and on the server it starts; such a mod is
+on whatever the menu says, and stands for a packed one of the same id. In the console:
+
+- `reload` (or `reload my_mod`) reads the folder again and runs the mod anew, here and on your server: its
+  definitions are registered over the old ones, its hooks subscribed again, its texts and files read again
+  (`mods.reloaded` tells the mod). A script that does not compile is not taken: the old one runs on. What a reload
+  cannot do it says: something no longer registered stays, `side` and `requires` of `mod.json`, level pieces and
+  scenery, and `overrides/` of what is already loaded need a restart, and what the mod built on `hud.ready` or
+  `menu.ready` is rebuilt with the next match or menu.
+- `mods` lists for every mod its errors (each place once), the problems found in it and the time its hook handlers
+  took, here and on the server.
+
+The server answers these two for its host only (or anybody on a `--cheats` server).
+
+**The checker** loads the mod as the game would and lists, with file, line and what was probably meant: unknown keys
+of `mod.json` and fields of definitions, unknown hooks, handlers that take the wrong number of arguments, ids used
+twice, names without texts, files that are not there, and scripts that don't compile. Give it the folders of the mods
+yours requires after its own. The game runs the same checks as it loads mods and writes them to the log.
+
+An error in a mod's code is reported once, with the mod's name; the other mods and the game go on.
+
 ## Files
 
 ```
@@ -110,7 +139,7 @@ works for the game's sounds, music, textures, icons and models too, except the h
 
 Replacing a script is the way to change what no definition or hook reaches. Packs are mounted before the game's scripts
 are loaded, so every one of them can be replaced, autoloads too, but for the few that find the mods (`boot.gd`,
-`mod_set.gd`, `mod_info.gd`, `mod_requirements.gd`, `pck_reader.gd`). Mind the price: of two mods that replace the same script only one
+`mod_set.gd`, `mod_info.gd`, `mod_requirements.gd`, `pck_reader.gd`, `mod_packer.gd`). Mind the price: of two mods that replace the same script only one
 works, and an update of the game may break yours, so prefer a hook where there is one. Start from the script of the very
 version of the game you write for, and make the mod `both` if the server and the clients run it. If a replaced script does not
 compile, a server stops with the reason, and a client starts without the mod and says so in the "Моды" menu. Pack such a mod
@@ -120,6 +149,38 @@ Load order and disabled mods are set in the "Моды" menu and stored in `user:
 (`[mods] order=[...] disabled=[...]`); `core` always loads first, the mod lower in the order wins.
 Changes apply on restart. The menu warns when two enabled packs contain the same file: it reads each
 pack's file table without mounting it, so no manifest is needed.
+
+## In the mods menu
+
+`mod.json` may say more about the mod (since API 1.15):
+
+```json
+"description": {"ru": "Что делает мод", "en": "What the mod does"},
+"picture": "picture.png",
+"repo": "owner/repository"
+```
+
+`description` is a text or a text per language, `picture` a `.png`, `.jpg`, `.webp` or `.svg` in the mod (shown also
+while the mod is off). `repo` is where its releases are, for a pack copied by hand; a downloaded one is remembered
+anyway.
+
+The menu shows for each mod its details: description, picture, version, what it requires and what of that is missing,
+the game's files it replaces and, for a running one, the definitions it took over from other mods. It also:
+
+- installs by `owner/repository` (the latest release) or `owner/repository@tag`: every `<id>.pck` the release holds;
+- checks the mods installed from GitHub for a newer latest release and updates them (a running mod takes the new pack
+  at the next start, as everything in this menu does);
+- keeps profiles, named sets of mods with their order, exported and imported as text:
+
+```
+direction-down mod profile
+name: Hard run
++ core 0.1.0
++ my_mod 1.2.0 owner/repo@v1.2.0
+- other_mod 0.1.0
+```
+
+`--mods-api=URL` points the downloads elsewhere than `https://api.github.com` (mirrors, tests).
 
 ## Publish and share with a server
 
@@ -172,6 +233,9 @@ never checked. Private repositories are not supported.
 | `api.projectile({...})` | Projectile, see below |
 | `api.effect({...})` | Status effect, see below |
 | `api.ability({...})` | Active ability, see below |
+| `api.damage_type({...})` | A kind of damage with its own colour, see [Damage types](#damage-types) |
+| `api.currency({...})` | A second kind of money, see [Currencies and prices](#currencies-and-prices) |
+| `api.screen({...})` | A page of the mod's own, see [Pages and HUD parts of your own](#pages-and-hud-parts-of-your-own) |
 | `api.character({...})` | Playable character, see below |
 | `api.sound({...})` | Sound, see below |
 | `api.music({...})` | A looping layer of a music track, see Music |
@@ -356,6 +420,94 @@ Damage over time carries the item given to `Effects.apply` (see [Status effects]
 the tags `dot` and `effect`. The jumps of the ghost hand's lightning have `chain` (1 for the first) and `effect_power`,
 the strength (0 to 1) that effects put on by this hit should have.
 
+## Damage types
+
+The game's own types are `physical`, `magical` and `pure`. A mod adds more (since API 1.13, a `both` mod); its name is
+`DAMAGE_TYPE_<ID>` in the mod's texts.
+
+```gdscript
+api.stat({"id": "frost_resist", "max": 100.0, "percent": true})
+api.damage_type({"id": "frost", "color": Color(0.5, 0.8, 1.0), "resist_stat": "frost_resist"})
+Combat.deal(world, attacker, target, 20.0, "frost", 0.5)
+```
+
+| Field | Meaning |
+| --- | --- |
+| `color` | Of its damage numbers |
+| `defence` | `"magic"` (default): magic resistance counts; `"armor"`: armor; `"none"`: neither |
+| `resist_stat` | A stat that takes that percent off, on players and enemies (give it to an enemy in its `stats`) |
+| `evadable` | Evasion works against it, as against physical attacks |
+| `barrier` | The barrier pool that takes it before `any`: `""` (only `any`), `"physical"`, `"magical"`, or the type's own id |
+
+The type is usable wherever a type is named: effects, weapons, projectiles, enemy attacks and `damage.before`, which
+sees it as `ctx.type`.
+
+## Currencies and prices
+
+A currency (since API 1.13) is money beside gold: the server keeps what each player has, clients are told their own, and
+the HUD, the character sheet and the end screen show it. Its name is `CURRENCY_<ID>`.
+
+```gdscript
+api.currency({"id": "echo", "color": Color(0.55, 0.9, 1.0), "start": 0.0, "keep": true})
+world.currencies.add(player, "echo", 3.0, "kill")   # server; "currency.gain" may change or cancel it
+world.currencies.spend(player, "echo", 3.0)         # server; false if there is not enough
+world.currencies.of(player, "echo")                 # server: anybody; client: this player
+```
+
+`keep` false leaves it behind with each planet; `always` true shows it even at zero. Everything is cleared when a run
+starts over.
+
+An object may cost it: `api.map_object({..., "cost": 9.0, "currency": "echo"})`. Two hooks say more:
+
+* `object.price` (server and clients, so register it in a `both` mod) may change what an object costs this player, in
+  what currency (`""`: gold). The price tag and the prompt follow it.
+* `object.pay` (server) names who pays: change `payers` (`[{peer, amount}]`) to share a price, or cancel.
+
+Players can hand each other items with `world.pass_item(from, to, item_id, count)` (server): innate and undroppable items
+stay, the other one does not count it as found (`item.passed`, not `item.picked`).
+
+## Objectives
+
+A goal shown to everybody (since API 1.13): a line in the HUD with its progress, a mark in the world with the distance.
+Any way of winning is made of these, `world.finish_run` and `world.evacuation.start`; `mods_src/example_relay` is the
+full example.
+
+```gdscript
+world.objectives.set_objective("beacon", {"text": "MY_BEACON", "values": [1], "position": at, "progress": 0.0})  # server
+world.objectives.set_objective("beacon", {"progress": 0.6})   # only what changed
+world.objectives.set_objective("beacon", {"done": true})      # "objective.done"
+world.objectives.remove("beacon")
+```
+
+The fields: `text` (a key, `{0}` from `values`), `position`, `progress` (0 to 1), `done`, `color`, `order`. At most 16;
+they are cleared with the level. `objective.changed` runs on the server and on every client, so a mod can draw them its
+own way (the HUD parts `objectives` and `objective_marks` are the game's).
+
+## Pages and HUD parts of your own
+
+`api.screen` (since API 1.13, any side that draws) registers a page; `ModScreen.open(id, data)` shows it over the game or
+the menu. While it is open the mouse is free and the hero takes no input, Esc, gamepad B and its button close it, and the
+gamepad reaches its controls by focus. Its title is `SCREEN_<ID>`.
+
+```gdscript
+api.screen({"id": "bank", "build": _build_bank})
+
+func _build_bank(box: VBoxContainer, data: Dictionary, screen: ModScreen) -> void:
+	var button := Button.new()
+	button.text = "OK"
+	button.pressed.connect(func() -> void: api.send_to_server("bank", data.get("amount", 0)); screen.close())
+	box.add_child(button)
+
+api.receive_on_client("open_bank", func(ctx: Dictionary) -> void: ModScreen.open("bank", ctx.data))
+```
+
+`screen.refresh(data)` builds the body again; `ModScreen.close_screen(id)` closes it from elsewhere.
+
+`world.hud.add(name, control, after)` adds a part of your own, beside the part `after` or over the whole screen; other
+mods find it with `world.hud.part(name)`. For a HUD drawn all by a mod, `hud.update` gives every frame what the game's
+own shows (vitals with currencies, abilities with keys and cooldowns, items, effects, the boss, the hint in the middle),
+so nothing has to be dug out of the game's classes; hide the game's parts with `world.hud.part(name).hide()`.
+
 ## End screen
 
 `run.summary` runs on the server when a run ends, before the summary is sent: add lines for the whole team
@@ -369,6 +521,11 @@ api.on("run.summary", func(ctx: Dictionary) -> void:
 	for p: Dictionary in ctx.players:
 		p.lines.append("MY_MEDAL"))
 ```
+
+A mode or a mod may also give the screen its own `title` (a translation key, instead of won or lost) and `facts`
+(beside the time). Currencies are listed on each player's card by themselves. What a mod wants in the profile goes into
+`run.record` (server, since API 1.13): put it under `record.mods[your id]`; a mode with `"records": false` leaves no
+record at all.
 
 ## Player profile
 
@@ -770,6 +927,9 @@ func _pull(ctx: Dictionary) -> void:
 | `move.after` | `body, frame, stats, motor, delta`: the step is made; `motor.grounded` is this step's |
 | `dials.changed` | `world`: a dial or a rule has been changed (`Dials.of(id)`), on the server and then on every client |
 | `weather.choose` | `seed, stage, planet, data, n` (how many came before it), `time` (of the run, when it sets in), `before`, `weather` (id, mutable), `seconds` (mutable; `INF`: it stays): which weather comes next; go only by what is in here, or the players will have different weather |
+| `objective.changed` | `world, id, objective` (the Objectives entry, {} once removed): on the server and on every client |
+| `object.price` | `world, player, object, def_id` and mutable `currency` ("" gold), `price`: what an object costs this player; asked on both sides, so register it in a `both` mod |
+| `mods.reloaded` | `id, world` (or null): a mod was run again from its folder (`reload` in the console); build anew what you keep of it |
 <!-- move-hooks:end -->
 
 **Keys.** `api.action` adds a key to the settings page: `id`, `bind` (default key, as for abilities; if something has
@@ -1381,6 +1541,14 @@ id), `build` (`func(model: Node3D) -> Animation`), or `clip` alone (another clip
 - The clips are made for the skeleton they are exported with: `player.glb`'s for the hero, your own for a model of
   your own. The character selection shows them only when they are registered for a `state`.
 
+**Held keys and a gauge** (since API 1.13). `"tick": func(motor, frame, held, delta, player)` runs every frame on the
+server and the owning client for every ability a player has, with whether its key is down: charging, channelling,
+overheating. Keep its state in `motor`. `"gauge": func(player) -> Dictionary` (`{value: 0..1, color, text}`) is drawn in
+the ability's slot.
+
+**Stats in a definition.** `api.character` and `api.enemy` take `"stats": {"frost_resist": 50.0}`: what the body has
+before any item (since API 1.13).
+
 ## Map objects
 
 Chests, barrels and crates are map objects (`_register_map_objects` in core): the server places them when a
@@ -1397,6 +1565,8 @@ api.map_object({"id": "my_chest", "group": "chest", "weight": 10.0, "cost": 60.0
 | Field | Meaning |
 | --- | --- |
 | `count` | How many on the map. Members of a group use the group's count instead |
+| `planets`, `modes` | Placed only on these planets (`""`: the first) or in these modes; empty: in all |
+| `currency` | What `cost` is paid in, see [Currencies and prices](#currencies-and-prices); left out: gold |
 | `group`, `weight` | Objects of one group share its count and are rolled by weight (core: group `chest`) |
 | `placement` | `"ground"` (default), `"high"` (on a prop the default jump can reach: platforms, stair steps, tower floors), `"mixed"` (`high_share` of them high, the rest on the ground), or `func(level, rng) -> Variant` (a `Vector3`, or `null` to leave it out) |
 | `cost` | Price at difficulty 1; grows as `difficulty^1.25` |
@@ -1662,6 +1832,15 @@ recovery, a socket marking the strike), for beams, waves and vines also `slam_lo
 whose model is animated; a model without them plays its `attack` clip. The boss's `arrival` attack is seen
 during its telegraph the same way, and a boss model with `roar` and `death` clips bellows on a new phase and
 stays lying for a while when killed. See `tools/blender/ANIMATION.md`.
+
+**Phases that count.** A phase may hold the boss at its threshold and change more than items (since API 1.13):
+`"gate": true` (one great blow stops there instead of jumping over the phase), `"immune": 2.0` (seconds nothing hurts it,
+then `boss.phase_started`) and `"attacks": ["frost_ring"]` (replaces what its items gave; `[]` none). `boss.phase` may
+change `immune` and `attacks`, and clients hear `boss.changed` for their own bar.
+
+**Which bosses a planet has.** A planet's `"boss": "frost_queen"` (or an array) names them; `"boss": []` leaves no
+boss point at all (the planet is won some other way, see [Objectives](#objectives), since API 1.13). A boss may also
+name planets itself, `boss: {"planets": ["ashen_coast"]}`, and waits there beside the planet's own.
 
 **Finales.** When the boss dies, `finale.start` runs with the boss's `finale`. `victory` wins the run at once.
 `evacuation` is the Rotten Tree's: the ship in orbit locks its gun on the boss point through the sight that unfolded there during
@@ -2215,6 +2394,12 @@ during a run unless a handler lowers it.
 | `revive.compute` | `world, player` (the reviver), `target, time, health` (both mutable): a tick of holding the key at a body; `time` is the seconds it takes as a whole, `health` the share the revived one gets |
 | `gold.share` | `world, amount` (mutable): gold from a kill or an object is about to be shared among the living |
 | `server.settings` | `max_players, friendly_fire, max_enemies` (all mutable): at the server's start and after every change by the host |
+| `boss.phase_started` | `world, enemy, def_id, phase`: the "immune" time of a boss phase is over and it can be hurt again |
+| `objective.done` | `world, id, objective`: an objective was marked done |
+| `currency.gain` | `world, player, id, reason` and mutable `amount, cancel`: a player is being paid a mod's currency (world.currencies.add) |
+| `object.pay` | `world, player, object, def_id, currency, price` and mutable `payers` ([{peer, amount}]), `cancel`: an object is being paid for; name others to share the price |
+| `item.passed` | `world, from, to, item, count`: one player handed items to another (world.pass_item) |
+| `run.record` | `world, player, over` and mutable `record`: what a player's profile is about to be given; put what your mod keeps under `record.mods[your id]` |
 | `damage.before` | `world, attacker, target, amount, type ("physical"/"magical"/"pure"), proc, tags, crits, cancel` |
 | `damage.after` | same, plus `killed`, `evaded`, `absorbed` (taken by barriers); `amount` is final, barriers' part included |
 | `enemy.push` | `world, enemy (slot), attacker, dir, push, lift` (m/s, before the body's mass), `force` (0-2), `interrupt, tags, cancel`: a direct hit is about to push and interrupt an enemy; change or cancel it |
@@ -2250,7 +2435,7 @@ during a run unless a handler lowers it.
 | `effect.apply` | `world, source, target, effect, duration, power, stacks, item` (the item behind it, may be empty), `cancel` |
 | `effect.tick` | `world, target, effect, stacks, damage, cancel` (damage over time) |
 | `effect.expire` | `world, target, effect`; not emitted when the body dies |
-| `run.summary` | `world, won, lines` (for the team), `players` (`name, peer_id` (0: left), `lines`): add lines to the end screen; a line is a text or translation key, or `[key, values...]` for `{0}`, `{1}` |
+| `run.summary` | `world, won`, mutable `title` (a translation key instead of the won or lost one), `facts` (beside the time), `lines` (for the team), `players` (`name, peer_id` (0: left), `lines`): add to the end screen; a line is a text or translation key, or `[key, values...]` for `{0}`, `{1}` |
 | `barrier.add` | `world, target, type ("physical"/"magical"/"any"), amount, duration, cancel` |
 | `level.rules` | `rules, seed, stage, planet, data, mode`: the level's generation rules (see LevelGenerator.DEFAULT_RULES), change them before the level is built, going only by what is in here; emitted on the server and on every client, so the mod has to be `both` |
 | `projectile.launch` | every projectile hook has `world, id` (-1: a thrown weapon), `projectile` (its type), `thrown, owner, by_player` (it hurts enemies), `data` (a dictionary of your own that stays with this projectile), `returning`; here also `position, velocity, damage, gravity, life, size` (1: as its type; all mutable), `cancel` |
@@ -2260,7 +2445,7 @@ during a run unless a handler lowers it.
 | `projectile.back` | a returning projectile reached its owner: `position, damage` |
 | `boss.activate` | `world, player, def_id, position, cancel`: a player activated the boss point; change `def_id` to bring another boss |
 | `boss.spawned` | `world, enemy (slot), def_id` |
-| `boss.phase` | `world, enemy, def_id, phase` (1 = the first), `items` (mutable: what the phase gives), `tide` (mutable: where the phase calls the sea) |
+| `boss.phase` | `world, enemy, def_id, phase` (1 = the first) and mutable `items` (what the phase gives), `tide` (where the phase calls the sea), `immune` (seconds nothing hurts it) and `attacks` (EnemyAttackDef ids that replace what its items give; null: those) |
 | `boss.killed` | `world, enemy, def_id` |
 | `finale.start` | `world, finale` (the boss's, default `victory`), `def_id, cancel`: `victory` wins the run at once, `evacuation` brings the landing zone and the void fog; cancel to stage your own ending, and end the run yourself with `world.finish_run(true)` |
 | `evacuation.start` | `world, position, rules` (mutable: the rules `evacuation_*` and what the boss changed): the boss is dead and the ship aims |
@@ -2309,6 +2494,7 @@ mods.
 | `pause.ready` | `menu, box` (the column of buttons of the in-game menu, Esc) |
 | `settings.page` | `screen, box, buttons`: the settings page was filled, anew after "Defaults" or a preset; `buttons` stay between calls |
 | `mods.page` | `screen, box, buttons`: the mods page was filled, anew after every change; `buttons` stay between calls |
+| `mods.details` | `screen, info` (ModInfo), `box` (a column): a mod's details were opened on the mods page; add lines to `box` |
 | `summary.shown` | `screen, summary` (RunStats.summary), `box` (lines for the team), `cards` (one per player, in the order of `summary.players`), `footer` (the buttons `Again`, `Lobby`, `Menu`): the end screen is filled; `box` and `cards` are anew every time, `footer` stays |
 | `client.event` | `world, kind, args, cancel`: an event from the server, see below; `cancel` skips the game's own effect |
 | `vfx.play` | `id, parent, args, cancel`: an effect is about to be drawn (Fx); change `id` or `args` (position, color, size, duration, shine...), or cancel it |
@@ -2344,6 +2530,9 @@ mods.
 | `weather.strike` | `world, position, seed, cancel`: lightning strikes (looks only; it is the same on every client, and the server can ask `world.level.weather.strikes(after, until)`) |
 | `ground.mark` | `world, mark` (GroundMarkDef id), `position, size` (metres, zero: the mark's own), `yaw`, all mutable, `source` (`step`, `projectile`, `burst`, `attack`, `effect`, `beam`, `remains` or a mod's own), `cancel`: something leaves a mark on the ground; looks only |
 | `camera.update` | `world, player` (the one the camera follows), `camera, distance, fov, delta`: every frame; `distance` (metres behind the shoulder, reached smoothly) and `fov` are mutable |
+| `boss.changed` | `world, stage, def_id, phase, phases`: the boss fight moved on, as this computer learns it |
+| `currency.changed` | `world, player, id, amount, before`: what a player has of a mod's currency changed |
+| `hud.update` | `world, player, vitals, abilities, items, effects, boss, hint, center, run_time, difficulty`: every frame, what the HUD shows of the player, for a HUD of a mod's own |
 <!-- client-hooks:end -->
 
 `client.event` gets everything the server shows players, as `kind` and `args`. Events are sent unreliably
@@ -2657,6 +2846,33 @@ api.hint({
 `text` (`func(world, p) -> String`) instead of `text_key` words it anew every frame. `state` is the hint's own
 dictionary through a match. The hook `hint.show` changes or cancels any hint. For the conditions there are
 `FirstHints.enemy_near(world, p, metres)`, `boss_waiting(world)`, `boss_woken(world)` and `boss_distance(world, p)`.
+
+## Settings of your own
+
+A mod declares a setting in one call (since API 1.14); it is listed on the settings page under the mod's name, kept
+with the player's settings and reached by gamepad like the game's own.
+
+```gdscript
+func _mod_init() -> void:
+	api.setting({"id": "shout", "type": "switch", "default": true})
+	api.setting({"id": "hold_time", "type": "number", "default": 20.0, "min": 5.0, "max": 60.0, "step": 5.0,
+		"server": true})
+	api.setting({"id": "style", "type": "choice", "choices": ["calm", "wild"]})
+	api.setting({"id": "call", "type": "key", "bind": "K", "pad": "dpad_up"})
+
+# anywhere later
+if api.setting_value("shout") and Input.is_action_just_pressed(api.setting_value("call")):
+```
+
+| Field | Meaning |
+| --- | --- |
+| `type` | `switch` (bool), `number` (float), `choice` (one of `choices`), `key` (a rebindable key; its value is the input action's name) |
+| `server` | The server's: the host's value counts for everybody and reaches the server as they join or change it. A dedicated server takes it from `"mod_settings": {"my_mod": {"hold_time": 30}}` in its config, or `--mod-setting=my_mod.hold_time=30` |
+| `changed` | `func(value)`, when what counts changes |
+| `shared` | A key the server has to know is down, like `"shared"` of `api.action` (a `both` mod) |
+
+The texts are `SETTING_<MOD>_<ID>`, for a choice `SETTING_<MOD>_<ID>_<CHOICE>` too, and `SETTING_<MOD>_<ID>_DESC` as an
+optional tooltip.
 
 ## Player settings
 

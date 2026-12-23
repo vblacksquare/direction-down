@@ -165,10 +165,12 @@ static func open(node: Node3D, def: MapObjectDef) -> void:
 			_set_neon(mi, _spent(def)))
 
 
-static func update_cost(node: Node3D, cost: int) -> void:
+static func update_cost(node: Node3D, cost: int, currency: CurrencyDef = null) -> void:
 	var label := node.get_node_or_null("Cost") as Label3D
 	if label and label.visible:
-		label.text = "$%d" % cost
+		label.text = str(cost) if currency else "$%d" % cost
+		if currency:
+			label.modulate = currency.color
 
 
 ## The trodden, damp earth it has stood on for ages: a decal on the terrain alone.

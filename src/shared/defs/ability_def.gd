@@ -54,6 +54,13 @@ var enemy_range := 0.0
 ## Movement part. Runs on the server AND on the owning client (prediction), so it may only
 ## read its arguments and change `motor` (see PlayerMotor.burst).
 var predict := Callable()
+## func(motor: Dictionary, frame: Array, held: bool, delta: float, player: Player): every input frame while the player
+## has the ability, on the server and in the owner's prediction, which may run it again: keep what it remembers in
+## `motor` (ModApi.motor_state). `held`: its key is down now, and the player is neither stunned nor crouched.
+var tick := Callable()
+## Client: func(player: Player) -> {"value": 0 to 1, "color": Color, "text": String}: what its HUD slot shows filled
+## along the bottom, like the draw of a bow or the heat of a beam; {} for nothing.
+var gauge := Callable()
 ## func(world: World, caster: Dictionary, stacks: int). Server only: damage, effects, spawns.
 var use := Callable()
 ## func(player: Player). Clients only, looks only: animation, sound, effects. Runs on the owning client the
@@ -100,6 +107,8 @@ func _init(d: Dictionary = {}, p_mod_id: String = "") -> void:
 	zone = float(d.get("zone", zone))
 	enemy_range = float(d.get("enemy_range", enemy_range))
 	predict = d.get("predict", predict)
+	tick = d.get("tick", Callable())
+	gauge = d.get("gauge", Callable())
 	use = d.get("use", use)
 	play = d.get("play", play)
 	sound = str(d.get("sound", sound))

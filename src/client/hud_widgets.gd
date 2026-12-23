@@ -393,6 +393,7 @@ class AbilitySlot:
 	var _blocked := false
 	var _flash := 0.0
 	var _gauge := 0.0  # of a weapon: how far a bow is drawn, how hot a beam is
+	var _own_gauge: Dictionary = {}  # AbilityDef.gauge
 
 	func _init(p_def: AbilityDef, key_text: String, level: int = 1) -> void:
 		def = p_def
@@ -419,6 +420,11 @@ class AbilitySlot:
 		_cd = float(state[1])
 		_max_charges = int(state[2])
 		_gauge = float(state[WeaponDef.GAUGE]) if def.weapon else 0.0
+		_own_gauge = {}
+		if def.gauge.is_valid() and is_instance_valid(Gamepad.player):
+			var shown: Variant = def.gauge.call(Gamepad.player)
+			if shown is Dictionary:
+				_own_gauge = shown
 		_no_mana = mana < def.mana_cost
 		if _charges > had and is_inside_tree():
 			_flash = 1.0
@@ -455,6 +461,14 @@ class AbilitySlot:
 
 	func _draw_stroke(line: Rect2, usable: bool, brief: bool, done: float) -> void:
 		var item := _box.get_canvas_item()
+		if not _own_gauge.is_empty():
+			Ink.paint_stroke(item, line, UiStyle.dim, 0.0, 1.0, false, 2)
+			Ink.paint_stroke(item, line, _own_gauge.get("color", UiStyle.spirit), 0.0,
+				clampf(float(_own_gauge.get("value", 0.0)), 0.0, 1.0), false, 2)
+			var text := str(_own_gauge.get("text", ""))
+			if text != "":
+				_middle(text, 18, _own_gauge.get("color", UiStyle.bone))
+			return
 		if _gauge > 0.0 and done <= 0.0:
 			# A bow being drawn, or the heat of a beam.
 			var hot := def.weapon.heat_time > 0.0 and _gauge > 0.75

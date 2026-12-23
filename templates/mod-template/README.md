@@ -13,6 +13,15 @@ A mod for Direction Down. The API and the list of hooks are in the game's `docs/
 
 ## Try it locally
 
+With the game's repository at hand, run the mod straight from this folder and check it:
+
+```bash
+godot --path <game> -- --mod-dev="$PWD"   # `reload` in the console after a change
+<game>/tools/check_mod.sh "$PWD"
+```
+
+Or pack it:
+
 ```bash
 godot --headless --script tools/pack_mod.gd -- "$PWD" "$PWD/build"
 ```
@@ -28,7 +37,8 @@ git tag v1.0.0
 git push origin v1.0.0
 ```
 
-The workflow builds `<id>.pck` and attaches it to the release. A server adds it to `server.cfg`:
+The workflow builds `<id>.pck` and attaches it to the release. Players install it in the game's mods menu by
+`owner/repo`; `description`, `picture` and `repo` in `mod.json` are shown there. A server adds it to `server.cfg`:
 
 ```json
 {"id": "my_mod", "repo": "owner/repo@v1.0.0", "side": "both"}
