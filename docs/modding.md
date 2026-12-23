@@ -226,7 +226,7 @@ never checked. Private repositories are not supported.
 | `api.access_preset({...})` | A ready set of accessibility settings: `id`, `name_key`, `values` (setting → value), offered with the game's own (see [Accessibility](#accessibility), since API 1.16) |
 | `api.rarity({...})` | Rarity: `id` (its name is `RARITY_<ID>` in `lang/ru.json`), `color`, `weight` (how often enemies get its items; chests have their own weights), `pickup_sound`, `mark` and `blind_colors` (see [Accessibility](#accessibility)) |
 | `api.pack({...})` | Pack of cards: `id`, `weight` (its chance against the other packs in a chest, default 100; 0: never), `color` (its accent in the item browser); its name is `PACK_<ID>` in `lang/ru.json`, a description `PACK_<ID>_DESC` is optional. Core has `base`, the cards that only raise stats (`mods/core/base_pack.gd`), `harvest`, on hit and on kill (`mods/core/harvest_pack.gd`), `brink`, risk, movement and abilities (`mods/core/brink_pack.gd`), and `innate`, what characters start with (`mods/core/innate_pack.gd`). Every pack with items gets a page in the item browser (hook `items.page`) |
-| `api.item({...})` | Item (a card): `id`, `pack` (id of the pack it belongs to; without one neither chests nor the director give it, which is right only for the own items of elites and bosses, made `hidden`), `rarity`, `stats` (value per copy), `mana_stats` and `mana_neutral` (see [Stats and item texts](#stats-and-item-texts)), `values` (numbers of its behaviour), `triggers` (what it does, see [Items that act](#items-that-act)), `enemy_allowed`, `chest_allowed`, `droppable` (see Passing items), `ability` (id of the ability it grants), `enemy_attacks` (attacks an enemy carrying it uses, see Bosses), `hidden`, `innate` (see Movement), `mounts`, `particles`, `particle_color` (see [Accessories](#accessories)) |
+| `api.item({...})` | Item (a card): `id`, `pack` (id of the pack it belongs to; without one neither chests nor the director give it, which is right only for the own items of elites and bosses, made `hidden`), `rarity`, `stats` (value per copy), `mana_stats` and `mana_neutral` (see [Stats and item texts](#stats-and-item-texts)), `values` (numbers of its behaviour), `triggers` (what it does, see [Items that act](#items-that-act)), `enemy_allowed`, `chest_allowed`, `droppable` (see Passing items), `ability` (id of the ability it grants), `counts` (id of another item whose copies the HUD counts on this passive's icon, "+24": what it has gathered; since API 1.16), `enemy_attacks` (attacks an enemy carrying it uses, see Bosses), `hidden`, `innate` (see Movement), `mounts`, `particles`, `particle_color` (see [Accessories](#accessories)) |
 | `api.enemy({...})` | Enemy: `id`, `health`, `speed`, `damage`, `attack_range`, `attack_cooldown`, `radius`, `height`, `cost`, `gold`, `min_difficulty`, `weight`, `color`, `control_resist`, `mass` (how hard it is to push, see [Weight of blows](#weight-of-blows)), `model` (.glb; an animated one times the attack, see `tools/blender/ANIMATION.md`); ranged: `projectile`, `preferred_range`, `spread` (degrees); flying: `fly_height`; climbing walls of any height and over other enemies (a pressing horde piles up, riders move with what they stand on): `climbs`; leaping onto ledges and onto enemies in the way, then running over their backs: `jump_height` (metres); sounds: `attack_sound`, `death_sound`; marks on the ground: `tracks`, `remains`; how its body goes: `death`, `death_view`, see [Enemy deaths](#enemy-deaths); a boss: `boss`, see Bosses; its own mind: `behavior`, see [Enemy behaviour](#enemy-behaviour) |
 | `api.enemy_attack({...})` | Telegraphed attack of an enemy, see Bosses |
 | `api.fauna(planet_id, {id: weight})` | Who lives on a planet, see [Who lives where](#who-lives-where) |
@@ -862,6 +862,7 @@ api.effect({"id": "frostbite", "color": Color(0.6, 0.9, 1.0), "duration": 4.0, "
 | `move_speed_pct`, `attack_speed_pct` | Negative slows down |
 | `armor` | Added armor; negative breaks it |
 | `physical_resist` | Percentage points of physical damage blocked on top of armor; negative makes even a body without armor take more. Scaled by `power` |
+| `magic_resist` | The same for magical damage, on top of the stat of that name, and for types of your own with `"defence": "magic"` (since API 1.16) |
 | `stuns` | No movement, attacks or abilities |
 | `sound` | Sound id played where the effect takes hold of a body |
 | `color`, `priority` | Tint of an affected enemy; the highest priority wins |
@@ -881,7 +882,7 @@ Effects.apply(world, attacker, target, "frostbite")  # optional: duration, power
 Effects.stacks(world, target, "frostbite")
 ```
 
-`power` multiplies damage over time and `physical_resist`; `item` is the id of the item behind the effect, which the end screen
+`power` multiplies damage over time, `physical_resist` and `magic_resist`; `item` is the id of the item behind the effect, which the end screen
 credits with that damage. Base effects: `burn`, `poison`, `bleed`, `slow`, `freeze`,
 `stun`, `armor_break`, `ghostly`, `void_poison`. At most 63 effects can be registered.
 
@@ -938,7 +939,14 @@ behind it without losing speed.
 `SurfaceWalk.leap(motor, direction, speed, seconds)` in an ability's `predict` flies it straight on until it meets
 something, and there it holds on.
 
-**Moves of your own** (a grappling hook, a wall run, flight) take part in the step itself. The server and the owning
+**Flight** (since API 1.16). `flight` (> 0) lets a body hang in the air instead of falling: the jump key held takes it up,
+crouch down, without them it keeps its height, and it moves in the air as fast as on the ground. It neither crouches nor
+slides, and a stun drops it. It climbs no higher than `flight_ceiling` metres above what is under it; `flight_climb`,
+`flight_sink` and `flight_accel` are the other numbers, all in `PlayerMotor.TUNING`. Any item can give it:
+`"stats": {"flight": 1.0}`. `PlayerMotor.flies(player.stats)` tells who has it, and the model plays its flying clips by
+itself. `mods/core/mage.gd` is a character built on it.
+
+**Moves of your own** (a grappling hook, a wall run) take part in the step itself. The server and the owning
 client run every step, and the client runs its latest ones again after each correction, so a handler may only read its
 arguments and the level, and change `motor` and the velocity: no effects, no sounds, no random numbers, no enemies.
 What a move has to remember goes into `motor`, in fields the mod adds; a variable of the mod would not go back
@@ -1498,9 +1506,9 @@ api.ability({"id": "axe_throw", "bind": "mouse_left", "reach": 20.0, "swing": tr
 | `throwing` | A magazine of things to throw. After a throw the next one is taken out of the bundle at the waist. They go through what they kill, stick in the first body that lives or in the level, and the reload brings them all back into the bundle | `projectile` (how fast it flies is its `speed`), `magazine`, `draw_time` (taking the next one), `throw_time` (click to release), `reload_time` (all of them); a throw that can be held back: `charge_time` (press to full charge, more than `throw_time`), `charge_speed` (how many times its speed at full charge, 2 by default), `charge_move` (share of the walking speed meanwhile), `charged_sound` |
 | `shotgun` | A cone of pellets; those that meet one body are one hit. Shells go in one by one and a shot breaks the reload off | `pellets` (each deals `damage`), `spread` (half angle, degrees), `reach`, `recoil` (m/s, felt in the air), `magazine`, `interval`, `reload_time` (per shell), `reload_single` |
 | `bow` | Drawn while held, shoots when let go. Crouching, a stun or a pause lets it down | `projectile`, `charge_time`, `min_power` (share of damage and speed of the weakest shot), `pierce` (bodies a full draw goes through), `charge_move` (share of the walking speed while drawn), `interval` |
-| `beam` | Pulses while held, stronger the longer it stays on one body; overheats and then has to cool down fully | `reach`, `interval` (between pulses), `ramp_time`, `ramp_damage` (how many times the first pulse), `heat_time`, `cool_time`, `loop_sound`, `mark` (what its end leaves on the ground) |
+| `beam` | Pulses while held, stronger the longer it stays on one body; overheats and then has to cool down fully | `reach`, `interval` (between pulses), `ramp_time`, `ramp_damage` (how many times the first pulse), `heat_time`, `cool_time`, `loop_sound`, `mark` (what its end leaves on the ground). With `"heat_time": 0` (since API 1.16) it never overheats and runs for as long as it is held and paid for: the ability's `mana_cost` is that of one pulse. `"vfx": {"beam": id}` of the ability draws another beam: `play` returns a `Node3D` one metre long along Y round its origin, which is stretched from the hand to the end (`mods/core/mage_fx.gd`, `beam`) |
 
-All of them: `damage`, `damage_type`, `proc` (as in `Combat.deal`, and the weight of on-hit chances of items, see
+All of them: `damage`, `scaling` (stat id → damage added per point of it the wielder has: `{"max_mana": 0.02}`; since API 1.16), `damage_type`, `proc` (as in `Combat.deal`, and the weight of on-hit chances of items, see
 [Items that act](#items-that-act); give what hits many times a second less, what hits seldom more),
 `knock` and `lift` (m/s along the ground and up, see [Weight of blows](#weight-of-blows)) and `on_hit`: `func(world, caster, body, hit)`, server only, after a hit that was not evaded (not for
 the bow: its arrow is a projectile, use `projectile.hit`).
@@ -1541,8 +1549,8 @@ their colour, and the ones named `body` and `neon` take the game's.
   `death`, `revive`, `appear` (entering the world), `stunned`, and `weak_idle`, `weak_walk`, `weak_run` under a quarter of the health. A
   missing one is played by the nearest it has (`src/shared/anim_states.gd`). `walk` is made for 1 m/s, `run` for 5,
   `crouch_walk` for 2.5. `play_swing` plays `attack`, and the blow still lands when the server deals it.
-- A mod that makes players fly sets `player.stance = "fly"` on the clients (`""` to stop): in the air the model then
-  plays `takeoff`, `fly_up`, `fly_down` and `hover` instead of jumping and falling. It changes the looks only.
+- A body with the `flight` stat flies by itself. A mod that makes players fly in its own way sets `player.stance = "fly"` on
+  the clients (`""` to stop): in the air the model then plays `takeoff`, `fly_up`, `fly_down`, `hover` and `fly` instead of jumping and falling. It changes the looks only.
 - *On the hero's skeleton* (`Models.HERO_BONES`) with the clips of `player.glb`, it also gets his combo, throws, casts and the bundle at the waist.
 - Items show on it if there is a `<model>.mounts.json` beside it (see [Accessories](#accessories)).
 
@@ -1683,6 +1691,8 @@ id), `build` (`func(model: Node3D) -> Animation`), or `clip` alone (another clip
   the blow goes where the clip has it however far the body leans. `"aim": true` turns the torso and the arms up and down
   with the look on top. For models of your own with the bones `hips` and `spine` (`hips` its parent), not for the hero's
   skeleton; of a `hurt` only the jolt is laid over the pose.
+- `"held": 0.35` with `upper` (since API 1.16) repeats the clip, and playing it again only prolongs it: it goes on for that many
+  seconds after the last time. For what is held, like a beam, which plays its `animation` with every pulse.
 - The clips are made for the skeleton they are exported with: `player.glb`'s for the hero, your own for a model of
   your own. The character selection plays a character's own ones too, and the one an ability names when it is picked there.
 

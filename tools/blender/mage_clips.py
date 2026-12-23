@@ -11,7 +11,7 @@ author(skeleton) puts one NLA track per clip on the armature; mage.py exports th
 
 The game does the rest while it plays them, so none of it is in the clips: how far she leans into her flight
 (src/client/flight_lean.gd), the cloak's swing (CharacterDef.swings; the clips only say how it hangs and flutters), and
-`cast`, `lance` and `call` are laid over whatever the legs are doing (src/client/clip_layer.gd).
+`cast`, `call` and `channel` are laid over whatever the legs are doing (src/client/clip_layer.gd).
 """
 
 import math
@@ -374,15 +374,23 @@ SWEPT = {**twist(-34, 4), **hand(".R", (0.53, 0.20, 1.52), (0.3, -0.7, -0.7), (0
          **hand(".L", (-0.20, 0.26, 1.14), (-1, -0.4, -0.2), (0.4, 0.8, -0.2), (0.5, -0.1, -0.8), 16)}
 cast_2 = act(hover, (0.0, {}), (0.09, SWEEP_BACK), (RELEASE, SWEEP), (0.28, SWEPT), (0.66, {}))
 
-# Blood is torn out of her own forearm and thrust ahead: at RELEASE both arms and the shoulders are one line, the lance.
-TEAR = {**twist(14, -20), **pair("shoulder", 0, 4, 8), **hand(".R", (-0.02, 0.29, 1.33), (1, 0.2, 0.1), (-1, 0.15, -0.35), (0, -0.2, -1), 46, 12),
-        **hand(".L", (0.05, 0.26, 1.22), (-1, 0.1, -0.6), (1, 0.25, 0.1), (0, 0.1, 1), 26)}
-THRUST = {**twist(56, -14), "shoulder.R": (0, 0, 10), "shoulder.L": (0, 0, 8), **hand(".R", (0.06, 0.66, 1.42), (0.6, 0, -1), (0, 1, 0.02), (-1, 0, -0.2), -2, 4),
-          **hand(".L", (-0.12, -0.66, 1.30), (-0.6, 0, 0.4), (-0.05, -1, -0.15), (1, 0, 0), -6)}
-THRUST_ON = {**THRUST, **twist(63, -18), **hand(".R", (0.05, 0.70, 1.40), (0.6, 0, -1), (0, 1, 0), (-1, 0, -0.2), -4, 4)}
-THRUST_EASES = {**THRUST, **twist(38, -7), **hand(".R", (0.13, 0.52, 1.47), (0.7, 0, -1), (0.05, 1, 0.2), (-1, 0, -0.3), 14),
-                **hand(".L", (-0.24, -0.42, 1.18), (-0.5, -0.6, 0.4), (-0.1, -0.7, -0.6), (1, 0, 0), 8)}
-lance = act(hover, (0.0, {}), (0.10, TEAR), (RELEASE, THRUST), (0.25, THRUST_ON), (0.38, THRUST_EASES), (0.70, {}))
+# Blood is driven out of her own arm for as long as she holds it: the left hand wrings the right forearm, the right palm is
+# thrust ahead. Each beat of the heart kicks through both (its two knocks as in mods/core/mage_beam.gdshader).
+BEAT = 1.0 / 1.5
+
+
+def knock(t):
+    u = (t / BEAT) % 1.0
+    return math.exp(-((u - 0.14) / 0.09) ** 2) + 0.5 * math.exp(-((u - 0.42) / 0.11) ** 2)
+
+
+def channel(t):
+    k, s, f = knock(t), wave(t, 3 * BEAT), wave(t, 1.5 * BEAT, "fingers")
+    back = 0.035 * k
+    return {**hover(0.0), **twist(27 - 5 * k + 1.5 * s, -9 + 6 * k), "shoulder.R": (0, -2 * k, 7), "shoulder.L": (0, 3, 9),
+            **hand(".R", (0.09 + 0.006 * s, 0.575 - back, 1.43 + 0.3 * back), (0.6, 0, -1), (0.05, 0.42 - 0.1 * k, 0.9), (0, 0.9, -0.4), -10 - 6 * k + 3 * f, -10),
+            **hand(".L", (0.02 + 0.006 * s, 0.31 - 0.8 * back, 1.36), (-1, 0.1, -0.7), (1, 0.3, 0.12), (0, 0.12, 1), 34 + 8 * k)}
+
 
 # She reaches down, takes hold of the fire under the ground and tears it up; at CALL_AT the hand is on high, runes round it.
 CALL_AT = 0.45
@@ -473,7 +481,7 @@ CLIPS = {
     "hover": (6.0, hover), "fly": (2.0, lambda t: along(t, 2.0, 1.0)), "fly_up": (1.6, fly_up), "fly_down": (2.4, fly_down),
     "takeoff": (0.50, takeoff), "land": (0.80, land), "stunned": (4.0, stunned), "hurt": (0.40, hurt), "death": (2.0, death),
     "revive": (1.55, revive), "appear": (1.60, appear),
-    "cast": (0.66, cast), "cast_2": (0.66, cast_2), "lance": (0.70, lance), "call": (1.10, call), "burst": (1.10, burst),
+    "cast": (0.66, cast), "cast_2": (0.66, cast_2), "channel": (3 * BEAT, channel), "call": (1.10, call), "burst": (1.10, burst),
 }
 
 # When she is on the ground, 0 to 1 at the seconds between: her lowest point is laid on it.

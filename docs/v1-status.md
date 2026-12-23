@@ -54,9 +54,9 @@ are unverified for everything here.
 
 | Requirement | Status | Proof |
 |---|---|---|
-| Cyborg with pistol and knives as the starting character | changed | the spearman starts; the cyborg (now shotgun and heat ray), the archer and the Walker (a six-legged machine) are the other choices |
+| Cyborg with pistol and knives as the starting character | changed | the spearman starts; the cyborg (now shotgun and heat ray), the archer, the Walker (a six-legged machine) and the mage (she flies) are the other choices |
 | Knife kills restore mana | done | `_on_enemy_killed`, `KNIFE_KILL_MANA`; no character starts with the knives any more |
-| Sprint, dash, slide and extra jumps only from items | changed | sprint, slide, dash and jump are innate (`skill_*` items; the Walker has neither sprint, slide nor dash, it leaps); walking turns into a run by itself after 0.7 s |
+| Sprint, dash, slide and extra jumps only from items | changed | sprint, slide, dash and jump are innate (`skill_*` items; the Walker has neither sprint, slide nor dash, it leaps; the mage has none of them either, she flies); walking turns into a run by itself after 0.7 s |
 
 ## 7. Combat and movement
 
@@ -218,6 +218,7 @@ Merged on 2026-12-23. All † (headless only), and no balance of any of it has b
 | Two card packs, harvest and brink (15 cards each), and triggers items act by | `harvest_pack.gd`, `brink_pack.gd`, `item_triggers.gd`, `t/effect_packs` |
 | Saving a run on each arrival and going on with it: "Продолжить" in the menu, `--continue` for a dedicated server, one save that goes when the run ends | `run_save.gd`, `run_keeper.gd`, `t/run_save`, `t/run_save_net` |
 | The Walker, a playable six-legged machine that runs on walls and ceilings, with legs moved by code and four weapons of its own | `walker.gd`, `surface_walk.gd`, `walker_rig.gd`, `t/surface_walk`, `t/walker_kit`, `t/walker_rig` |
+| The mage of fire and blood, a playable character who flies and has spells instead of a basic attack: fire round her, a held beam of blood paid for with mana, defilement, and a sea of blood where one fire lights all; flight is a stat any item can give | `mage.gd`, `mage_fx.gd`, `player_motor.gd`, `t/mage_kit`, `t/prediction` |
 | Deeper mods: currencies, goals, screens, damage types, settings and held keys of a mod's own, a catalogue of published mods, a new-mod script, a checker and hot reload | `docs/modding.md`, `t/mod_gaps`, `t/mod_tools`, `t/mod_catalogue` |
 | Cheaper journeys and networking: levels prepared off the main thread, compressed packets, other players sent less often, an overlay with the numbers | `docs/performance.md`, `level_prep.gd`, `player_feed.gd`, `t/level_prep`, `t/player_feed` |
 | Bots that play a run to measure the balance, and what they found (nothing changed in the numbers yet) | `tools/playtest/`, `docs/balance.md`, `t/playtest_bot` |
@@ -234,5 +235,8 @@ Merged on 2026-12-23. All † (headless only), and no balance of any of it has b
 - Marks, chat and the server list have only been exercised headless: how they look and how a pad reaches the chat
   line (only from the lobby) is for a player to judge.
 - With its three new buttons the main menu scrolls on a window 648 pixels high.
+- The mage's numbers are first guesses: nobody has played her. Staying 12 m up costs nothing, which may be too safe
+  against enemies that only bite. Her looks have only been seen in Blender and her
+  spells' shaders in a browser, not in the game's own window.
 - The Walker has no achievement, kit or skin of its own, and nobody has played it together with the rest: how it
   moves for another player (its wall is sent 10 times a second) is only checked by a headless test.

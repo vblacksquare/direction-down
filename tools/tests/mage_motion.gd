@@ -22,7 +22,7 @@ const FLIGHT := [
 	[1.0, Vector3(6, 0, 0), 0.0, "right"],
 	[1.0, Vector3(-6, 0, 0), 0.0, "left"],
 	[1.2, Vector3(0, 0, 6), 0.0, "back"],
-	[0.8, Vector3(0, 0, 6), 0.0, "mage_lance"],
+	[0.8, Vector3(0, 0, 6), 0.0, "mage_channel"],
 	[0.8, Vector3.ZERO, 2.4, "turn"],
 	[1.3, Vector3(0, 0, -6), 0.0, "bank", 2.2],
 	[0.6, Vector3.ZERO, 2.4, "turn_back"],
@@ -84,6 +84,8 @@ func _process(_delta: float) -> void:
 		_parts.append([FLIGHT[_part][3], _frames.size()])
 		_begin(FLIGHT[_part][3])
 	var part: Array = FLIGHT[_part]
+	if part[3] == "mage_channel" and (_frames.size() - int(_parts[_part][1])) % 6 == 5:
+		_animator.play_action("mage_channel")  # every pulse of the beam plays it again
 	_yaw = rotate_toward(_yaw, part[2], (part[4] if part.size() > 4 else 9.0) * STEP)
 	_velocity = _velocity.move_toward(Basis(Vector3.UP, _yaw) * (part[1] as Vector3), HARD * STEP)
 	_model.position += _velocity * STEP
@@ -143,19 +145,27 @@ func _check_carriage() -> void:
 
 ## The hand is where the spell leaves it when it leaves it, and the legs fly on.
 func _check_spells() -> void:
-	var before := {"mage_cast": MageDef.RELEASE, "mage_lance": MageDef.RELEASE}
+	var before := {"mage_cast": MageDef.RELEASE, "mage_channel": 0.6}
 	for part in _parts.size():
 		var what: String = _parts[part][0]
 		if before.has(what):
 			var i := _first(part) + roundi(float(before[what]) * 60.0)
 			var ahead := maxf(-(_at(i, "hand.L") - _at(i, "chest")).z, -(_at(i, "hand.R") - _at(i, "chest")).z)
 			_check("%s (%d): a hand is thrown forward as the spell leaves" % [what, part], ahead > 0.3, true, ahead)
-	var call := _first(_index("mage_call")) + roundi(MageDef.CALL_AT * 60.0)
+	var call := _first(_index("mage_call")) + roundi(MageDef.FIRE_AT * 60.0)
 	var raised := maxf(_at(call, "hand.L").y, _at(call, "hand.R").y) - _at(call, "neck").y
-	_check("the hand is up as the pillar rises", raised > 0.15, true, raised)
+	_check("the hand is up as the fire rises", raised > 0.15, true, raised)
 	var open := _first(_index("mage_burst")) + roundi(MageDef.BURST_AT * 60.0) + 3
 	var least := minf(_at(open, "hand.L").y, _at(open, "hand.R").y) - _at(open, "neck").y
 	_check("both arms are thrown open in the burst", least > 0.1, true, least)
+	var held := _index("mage_channel")
+	var drift := 0.0
+	for i in range(_first(held) + 20, _last(held)):
+		drift = maxf(drift, (_at(i, "hand.R") - _at(i, "chest")).distance_to(_at(i - 1, "hand.R") - _at(i - 1, "chest")))
+	_check("held, the beam's hand stays out and does not start over", drift < 0.05, true, drift)
+	_check("the left hand wrings the right arm", _at(_end("mage_channel"), "hand.L").distance_to(
+			Geometry3D.get_closest_point_to_segment(_at(_end("mage_channel"), "hand.L"), _at(_end("mage_channel"), "forearm.R"),
+			_at(_end("mage_channel"), "hand.R"))) < 0.2, true)
 	var stretched := _knee(_end("fly"))
 	for part in [_index("fly") + 1, _index("mage_call")]:  # the casts in the middle of the flight
 		var least_back := INF
@@ -296,7 +306,7 @@ func _check_light() -> void:
 						true, hand)
 				_check("the shader knows where a point of her is at rest", (mi.mesh.surface_get_format(i) & Mesh.ARRAY_FORMAT_CUSTOM0) != 0, true)
 	_check("steel and cloth are cel shaded with their pictures", seen, {"mage_steel": true, "mage_cloth": true})
-	for spell: String in ["mage_cast", "mage_call", "mage_lance", "mage_burst"]:
+	for spell: String in ["mage_cast", "mage_call", "mage_channel", "mage_burst"]:
 		var at := _first(_index(spell)) + 12
 		_check("she flares up for " + spell, _lights[at], Vector2.ONE)
 	_check("... and it dies down", [_lights[_end("fly")].x, _lights[_end("stop")].x], [0.0, 0.0])
@@ -309,7 +319,7 @@ func _check_menu() -> void:
 	var stage := MenuStage.new()
 	add_child(stage)
 	stage.show_model(Models.path_of("mage"), {}, "mage")
-	for ability: String in ["fire_orb", "blood_lance", "fire_pillar"]:
+	for ability: String in ["ignition", "artery"]:
 		stage.preview("cast", ability)
 		_check("the menu shows her " + ability, stage.animator._over.playing(), true)
 		stage.animator._over.stop()
@@ -319,7 +329,7 @@ func _check_menu() -> void:
 	for i in 20:
 		stage.animator.update(STEP, Vector3.ZERO, Vector3.FORWARD, true)
 	_check("... and leaves her hand", from.size() == 1 and from[0].y > 0.5, true, from)
-	stage.preview("heavy", "blood_burst")
+	stage.preview("heavy", "blood_sea")
 	_check("the menu shows her burst", stage.animator.player.current_animation, "mod/mage_burst")
 	stage.show_model(Models.path_of("mage"), {}, "mage")
 	stage.preview("heavy")

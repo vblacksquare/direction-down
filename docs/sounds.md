@@ -75,6 +75,10 @@ up), one on `Music` that listens to `SFX` (the music steps back under loud blows
 | `bolt_cast` | the ghost hand | a laser and a zap, a breath of glass and voices | 4 |
 | `dash` | the strafe | a push, and a take-off 0.12 s in | 3 |
 | `slide` | while sliding on the ground (`PlayerSounds`) | a wet ghostly rush | loop |
+| `mage_fire` | the mage's fire (leaves the ground 0.28 s in) | a rising hum, a thump and a roar all round | 3 |
+| `mage_spread` | fire running over her sea of blood | a wide soft whoosh, wet crackle under it | 2 |
+| `mage_beam` | while her beam of blood is held (`WeaponDef.loop_sound`) | a wet jet that swells with the two knocks of a heart | loop |
+| `mage_sea` | her ultimate (0.3 s in) | a breath in, a deep thick gulp, slow bubbles and a low ring | 1 |
 | `ability_denied` | a press with no mana or no charge | two dry low blips | 1 |
 
 ## Hits and the player's body

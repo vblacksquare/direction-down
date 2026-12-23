@@ -185,20 +185,32 @@ func play_action(id: String) -> bool:
 	var clip := _install(def, "")
 	if clip == "":
 		return false
+	if def.held > 0.0 and def.upper and _over and _hold_on(def, clip):
+		return true
 	if _swing and _swing.swinging():
 		_strike_in = _strike_delay  # the blow it takes over from still lands
 	_perform(def, clip)
 	return true
 
 
+## Whether a clip that is held (AnimationDef.held) has nothing to begin: it is playing and goes on, or something done once
+## has the body and it comes after that.
+func _hold_on(def: AnimationDef, clip: String) -> bool:
+	if _over.holds(player.get_animation(clip)):
+		_over.keep(def.held)
+		_flare_for = def.held
+		return true
+	return _over.playing() and not _over.holds() or _attack != ""
+
+
 ## Starts a definition's clip: from the waist up, over the movement (AnimationDef.upper), or over the whole body.
 func _perform(def: AnimationDef, clip: String, speed: float = 1.0) -> void:
 	clip = _another_take(def, clip)
 	_flaring = def
-	_flare_for = player.get_animation(clip).length / (def.speed * speed) - FLARE_DOWN
+	_flare_for = def.held if def.held > 0.0 else player.get_animation(clip).length / (def.speed * speed) - FLARE_DOWN
 	if def.upper and _over:
 		_stop_getting_up()
-		_over.start(player.get_animation(clip), def.speed * speed, def.blend if def.blend >= 0.0 else BLEND, def.aim)
+		_over.start(player.get_animation(clip), def.speed * speed, def.blend if def.blend >= 0.0 else BLEND, def.aim, def.held)
 	else:
 		_take_body(clip, speed)
 

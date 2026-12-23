@@ -32,7 +32,7 @@ static func _throw(world: World, caster: Dictionary, def: AbilityDef) -> void:
 			world.thrown.launch(world.players[caster.id], def.id, w.projectile, func(body: Dictionary, dir: Vector3) -> Dictionary:
 				var about := {"charge": charge, "nth": met[0], "position": world.ref_pos(body)}
 				met[0] += 1
-				return hit(world, caster, def, body, w.damage, dir, 1.0, about), charge))
+				return hit(world, caster, def, body, w.damage_of(world.ref_stats(caster)), dir, 1.0, about), charge))
 
 
 ## All pellets go at once. Those that meet the same body are one hit: one number, one roll for a crit.
@@ -54,7 +54,7 @@ static func _blast(world: World, caster: Dictionary, def: AbilityDef) -> void:
 	world.push_event(["pellets", caster.id, aim.origin, ends])
 	for entry: Array in met.values():
 		var share := float(entry[1]) / w.pellets
-		hit(world, caster, def, entry[0], w.damage * entry[1], aim.dir, share)
+		hit(world, caster, def, entry[0], w.damage_of(world.ref_stats(caster)) * entry[1], aim.dir, share)
 
 
 ## Directions spread evenly over a cone, turned about its axis by `turn`: a shot is never all to one side.
@@ -79,7 +79,7 @@ static func _loose(world: World, caster: Dictionary, def: AbilityDef) -> void:
 	var target: Vector3 = world.shot_ray(caster, aim.origin, aim.dir, ThrownWeapons.AIM_RANGE).position
 	world.counters.shots += 1
 	world.projectiles.spawn(w.projectile, caster, aim.origin,
-		ThrownWeapons.launch_velocity(aim.origin, target, arrow, arrow.speed * power), w.damage * power,
+		ThrownWeapons.launch_velocity(aim.origin, target, arrow, arrow.speed * power), w.damage_of(world.ref_stats(caster)) * power,
 		{"pierce": w.pierce if drawn >= 1.0 else 0, "proc": w.proc,
 			"tags": {"source": def.id, "weapon": w.kind, "push_share": drawn}})
 
@@ -100,7 +100,7 @@ static func _burn(world: World, caster: Dictionary, def: AbilityDef) -> void:
 			pulses = int(p.beam_target[1]) + 1
 		p.beam_target = [target, pulses, world.run_time]
 	if ray.body.kind != "none":
-		hit(world, caster, def, ray.body, w.damage * w.ramp(pulses), aim.dir)
+		hit(world, caster, def, ray.body, w.damage_of(world.ref_stats(caster)) * w.ramp(pulses), aim.dir)
 
 
 ## Deals a weapon's damage and what comes with it (its push too, EnemyShoves). push: the share of the weapon that met

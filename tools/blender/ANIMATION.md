@@ -78,6 +78,7 @@ has none. `src/shared/anim_states.gd` (`AnimStates.FALLBACKS`) holds the table:
 | `fly_up` | flying and climbing (loop) | `takeoff`, `hover`, `jump` |
 | `fly_down` | flying and losing height (loop) | `fall`, `hover` |
 | `hover` | holding still in the air, soaring (loop) | `fly_up`, `fly_down` |
+| `fly` | flying along at a run's speed (loop) | `hover`, `fly_up`, `fly_down` |
 | `attack` | the basic attack (once) | — |
 | `hurt` | taking a hit (once) | nothing: the clip playing goes on |
 | `death` | dying (once, holds its last pose); the hero's ghostly parts leave him in it as gas (`PlayerAnimator.LAST_BREATH` has the times, in the clip's own seconds) | — |
@@ -101,8 +102,8 @@ has none. `src/shared/anim_states.gd` (`AnimStates.FALLBACKS`) holds the table:
   down at `PlayerAnimator.DASH_LANDS`, then half a cycle of `run`, which the game goes on with from its middle.
 - One clip of the hero is rebuilt without the base mesh by `tools/blender/hero_clips.py` (`--only dash`): it changes that
   clip in `player.glb` and leaves the rest of the file as it is.
-- The mage's clips are written in `tools/blender/mage_clips.py` and put on her model by `mage.py`. `cast`, `cast_2`, `lance`,
-  `call` and `hurt` are laid over her flight from the waist up (`AnimationDef.upper`), so their legs are not seen. A spell
+- The mage's clips are written in `tools/blender/mage_clips.py` and put on her model by `mage.py`. `cast`, `cast_2`, `call`,
+  `channel` (held with her beam, it repeats) and `hurt` are laid over her flight from the waist up (`AnimationDef.upper`), so their legs are not seen. A spell
   leaves at `RELEASE`, `CALL_AT` or `BURST_AT`, the same numbers in the clips and in `mods/core/mage.gd`. What a clip does
   with the cloak is only what the springs pull it back to. `render_mage.py --only strip` shows a clip as it is;
   `tools/tests/mage_motion.gd --dump=<json>` records what the game makes of it, with the lean, the layers and the swinging

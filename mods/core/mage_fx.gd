@@ -1,5 +1,6 @@
 extends RefCounted
-## The light of the mage's spells: rings of runes, the lance and the burst of blood, the pillar of fire. Clients only.
+## The light of the mage's spells: rings of runes, the wave of fire, the beam of arterial blood and the sea of venous
+## blood. Clients only. What lies on the ground follows it by itself: its shaders read the terrain's height (GroundBlend).
 
 ## The glyphs of the runes: strokes in a unit box.
 const GLYPHS := [
@@ -14,9 +15,31 @@ const GLYPHS := [
 ]
 const RING_GLYPHS := 16
 const HAND_RING := 0.34
+## Tongues of a wave of fire.
+const FLAMES := 520
+const FLAMES_FEW := 200
+const WAVE_TIME := 0.75
+## The jet: rows along it and corners round it, drops that fly with it and that splash where it ends.
+const JET_ROWS := 72
+const JET_SIDES := 9
+const DROPS := 46
+const SPLASH := 26
+## The sea: rings and corners of its disc, and seconds it takes to flood the ground and to drain away.
+const SEA_RINGS := 30
+const SEA_CORNERS := 112
+const SEA_RISES := 0.9
+const SEA_DRAINS := 2.2
+
+const FIRE_SHADER := preload("mage_fire.gdshader")
+const EMBERS_SHADER := preload("mage_embers.gdshader")
+const RUNES_SHADER := preload("mage_runes.gdshader")
+const BEAM_SHADER := preload("mage_beam.gdshader")
+const SEA_SHADER := preload("mage_sea.gdshader")
 
 static var _ring_mesh: ArrayMesh
-static var _tongue_mesh: ArrayMesh
+static var _flames_mesh: ArrayMesh
+static var _jet_mesh: ArrayMesh
+static var _disc_mesh: ArrayMesh
 
 
 ## A flat ring of runes between two lines, of radius 1, facing +Z.
@@ -46,22 +69,6 @@ static func _line(st: SurfaceTool, a: Vector2, b: Vector2, width: float) -> void
 	b += along * width * 0.3
 	for v: Vector2 in [a - n, b - n, b + n, a - n, b + n, a + n]:
 		st.add_vertex(Vector3(v.x, v.y, 0.0))
-
-
-## A tongue of flame, or a spike of blood: a four-sided point of height 1 standing on the origin.
-static func tongue_mesh() -> ArrayMesh:
-	if _tongue_mesh:
-		return _tongue_mesh
-	var st := SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	for k in 4:
-		var a := Vector3(cos(TAU * k / 4.0), 0.0, sin(TAU * k / 4.0)) * 0.5
-		var b := Vector3(cos(TAU * (k + 1) / 4.0), 0.0, sin(TAU * (k + 1) / 4.0)) * 0.5
-		var belt := Vector3(0.0, 0.3, 0.0)
-		for v: Vector3 in [Vector3.ZERO, a + belt, b + belt, a + belt, Vector3.UP, b + belt]:
-			st.add_vertex(v)
-	_tongue_mesh = st.commit()
-	return _tongue_mesh
 
 
 static func light(color: Color, shine: float = 1.0) -> StandardMaterial3D:
@@ -104,119 +111,161 @@ static func hand_ring(parent: Node3D, args: Dictionary) -> Node:
 	return root
 
 
-## Where a pillar of fire will rise: a circle of runes on the ground.
-static func circle(parent: Node3D, args: Dictionary) -> Node:
-	var radius := float(args.get("radius", 4.0))
-	var seconds := float(args.get("duration", 0.45))
-	var material := light(args.get("color", Color.ORANGE_RED), float(args.get("shine", 1.0)))
-	var ring := _part(parent, ring_mesh(), material)
-	ring.position = args.position + Vector3.UP * 0.12
-	var tw := ring.create_tween()
-	tw.tween_method(func(t: float) -> void:
-		var grown := radius * lerpf(0.55, 1.0, ease(t, 0.3))
-		ring.basis = Basis(Vector3.UP, t * 1.6) * Basis(Vector3.RIGHT, -PI * 0.5).scaled(Vector3.ONE * grown), 0.0, 1.0, seconds)
-	tw.tween_property(material, "albedo_color:a", 0.0, 0.35)
-	tw.tween_callback(ring.queue_free)
-	return ring
+## Something that lies on the ground: its corners are moved by the shader, so it is never culled by where they were.
+static func _on_ground(parent: Node3D, mesh: Mesh, shader: Shader, at: Vector3, radius: float) -> MeshInstance3D:
+	var material := ShaderMaterial.new()
+	material.shader = shader
+	material.set_shader_parameter("radius", radius)
+	GroundBlend.register(material)
+	var mi := _part(parent, mesh, material)
+	mi.position = at
+	mi.custom_aabb = AABB(Vector3(-radius, -30.0, -radius) * 1.1, Vector3(radius * 2.0, 60.0, radius * 2.0) * 1.1)
+	return mi
 
 
-## Tongues of fire shoot up all over the circle, highest in the middle.
-static func pillar(parent: Node3D, args: Dictionary) -> Node:
-	var radius := float(args.get("radius", 4.0))
-	var color: Color = args.get("color", Color.ORANGE_RED)
-	var root := Node3D.new()
-	parent.add_child(root)
-	root.position = args.position
-	var shine := float(args.get("shine", 1.0))
-	var skins := [light(color, 0.75 * shine), light(Color(1.0, 0.7, 0.25), 0.8 * shine)]
-	var tongues: Array = []
-	for i in maxi(Graphics.particles(26), 8):
-		var out := sqrt(randf())
-		var mi := _part(root, tongue_mesh(), skins[i % 2])
-		var at := Vector2.from_angle(randf() * TAU) * out * radius * 0.85
-		mi.position = Vector3(at.x, 0.0, at.y)
-		mi.rotation.y = randf() * TAU
-		tongues.append([mi, lerpf(6.5, 1.8, out) * randf_range(0.8, 1.2), lerpf(1.3, 0.7, out), randf() * 0.25])
-	var tw := root.create_tween()
-	tw.tween_method(func(t: float) -> void:
-		for f: Array in tongues:
-			var u := clampf((t - float(f[3])) / 0.75, 0.0, 1.0)
-			var high := sin(PI * pow(u, 0.55))
-			(f[0] as Node3D).scale = Vector3(float(f[2]) * (1.0 - 0.6 * u), float(f[1]), float(f[2]) * (1.0 - 0.6 * u)) \
-				* maxf(high, 0.001)
-			(f[0] as Node3D).position.y = u * u * 2.0, 0.0, 1.0, 0.8)
-	tw.tween_callback(root.queue_free)
-	return root
-
-
-## The lance: a straight spike of blood with a thread of it winding round, thinning out where it flew.
-static func lance(parent: Node3D, args: Dictionary) -> Node:
-	var from: Vector3 = args.get("from", args.position)
-	var to: Vector3 = args.get("to", args.position)
-	var far := from.distance_to(to)
-	if far < 0.1:
-		return null
-	var way := from.direction_to(to)
-	var side := way.cross(Vector3.UP if absf(way.y) < 0.95 else Vector3.RIGHT).normalized()
-	var root := Node3D.new()
-	parent.add_child(root)
-	root.transform = Transform3D(Basis(side, way, side.cross(way)), from)
-	var skin := light(Color(0.75, 0.03, 0.05), float(args.get("shine", 1.0)))
-	var spike := _part(root, tongue_mesh(), skin)
+## Tongues of fire strewn over a circle of radius 1. UV: how far out, the turn (0 to 1); UV2: its seed, height in it.
+static func flames_mesh() -> ArrayMesh:
+	if _flames_mesh:
+		return _flames_mesh
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var steps := clampi(roundi(far * 2.0), 8, 90)
-	for k in steps:
-		var rows: Array[Vector3] = []
-		for j in 2:
-			var t := float(k + j) / steps
-			var a := t * far * 1.4
-			var r := 0.18 * sin(PI * t)
-			rows.append(Vector3(cos(a) * r, t * far, sin(a) * r))
-			rows.append(Vector3(cos(a) * r * 1.35, t * far + 0.05, sin(a) * r * 1.35))
-		for v: Vector3 in [rows[0], rows[1], rows[3], rows[0], rows[3], rows[2]]:
-			st.add_vertex(v)
-	var thread := _part(root, st.commit(), light(Color(1.0, 0.28, 0.08), 0.8))
-	var time := 0.32 * float(args.get("duration", 1.0))
-	var tw := root.create_tween()
-	tw.tween_method(func(t: float) -> void:
-		spike.scale = Vector3(0.16 * (1.0 - t) + 0.001, far, 0.16 * (1.0 - t) + 0.001)
-		thread.scale = Vector3(1.0 + 2.0 * t, 1.0, 1.0 + 2.0 * t)
-		skin.albedo_color.a = 1.0 - t
-		(thread.material_override as StandardMaterial3D).albedo_color.a = 0.8 * (1.0 - t), 0.0, 1.0, time)
-	tw.tween_callback(root.queue_free)
-	return root
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 7
+	for i in FLAMES:
+		# The first ones alone (a weak machine draws FLAMES_FEW) are spread over the whole circle too.
+		var out := sqrt(fposmod(i * 0.618034 + 0.07, 1.0))
+		var turn := fposmod(i * 0.754878, 1.0)
+		var seed := rng.randf()
+		var twist := rng.randf() * TAU
+		for k in 3:
+			var a := Vector3(cos(TAU * k / 3.0 + twist), 0.0, sin(TAU * k / 3.0 + twist)) * 0.5
+			var b := Vector3(cos(TAU * (k + 1) / 3.0 + twist), 0.0, sin(TAU * (k + 1) / 3.0 + twist)) * 0.5
+			var belt := Vector3(0.0, 0.2, 0.0)
+			for v: Vector3 in [a * 0.6, a + belt, b + belt, a + belt, Vector3.UP, b + belt]:
+				st.set_uv(Vector2(out, turn))
+				st.set_uv2(Vector2(seed, v.y))
+				st.add_vertex(v)
+	_flames_mesh = st.commit()
+	return _flames_mesh
 
 
-## Spikes of blood fly out of her in all directions and a ring of runes runs out to where they reach.
-static func burst(parent: Node3D, args: Dictionary) -> Node:
+## A wave of fire runs out over the ground from args.position to args.radius metres, a ring of runes ahead of it. args.lift: how high
+## over the ground its sheet of flame lies, for what floods it.
+static func wave(parent: Node3D, args: Dictionary) -> Node:
 	var radius := float(args.get("radius", 10.0))
 	var root := Node3D.new()
 	parent.add_child(root)
 	root.position = args.position
-	var shine := float(args.get("shine", 1.0))
-	var skin := light(Color(0.75, 0.03, 0.05), shine)
-	var fire := light(Color(1.0, 0.32, 0.08), shine)
-	var ring := _part(root, ring_mesh(), fire)
-	var spikes: Array = []
-	var count := maxi(Graphics.particles(44), 14)
-	for i in count:
-		# Evenly over a ball, along a spiral.
-		var y := 1.0 - 2.0 * (i + 0.5) / count
-		var way := Vector3(0.0, y, sqrt(1.0 - y * y)).rotated(Vector3.UP, i * 2.4)
-		var mi := _part(root, tongue_mesh(), skin if i % 4 else fire)
-		var turn := Basis(Quaternion(Vector3.UP, way)) if way.y > -0.99 else Basis(Vector3.RIGHT, PI)
-		spikes.append([mi, way, turn, randf_range(0.8, 1.6)])
+	var fire := _on_ground(root, flames_mesh(), FIRE_SHADER, Vector3.ZERO, radius).material_override as ShaderMaterial
+	var embers := _on_ground(root, disc_mesh(), EMBERS_SHADER, Vector3.ZERO, radius).material_override as ShaderMaterial
+	var runes := _on_ground(root, ring_mesh(), RUNES_SHADER, Vector3.ZERO, radius).material_override as ShaderMaterial
+	embers.set_shader_parameter("lift", args.get("lift", 0.06))
+	fire.set_shader_parameter("share", 1.0 if Graphics.particles(100) >= 100 else float(FLAMES_FEW) / FLAMES)
+	runes.set_shader_parameter("color", args.get("tint", Color(1.0, 0.42, 0.1)))
+	if args.has("sound"):
+		Sfx.play_at(args.sound, args.position)
 	var tw := root.create_tween()
 	tw.tween_method(func(t: float) -> void:
-		var out := ease(t, 0.35)
-		ring.basis = Basis(Vector3.UP, t * 1.2) * Basis(Vector3.RIGHT, -PI * 0.5).scaled(Vector3.ONE * maxf(radius * out, 0.01))
-		for s: Array in spikes:
-			var mi: MeshInstance3D = s[0]
-			var thin := 0.22 * (1.0 - t) + 0.001
-			mi.transform = Transform3D((s[2] as Basis) * Basis.from_scale(Vector3(thin, float(s[3]) * (1.0 - 0.5 * t), thin)),
-				(s[1] as Vector3) * radius * 0.85 * out)
-		skin.albedo_color.a = shine * clampf((1.0 - t) * 2.0, 0.0, 1.0)
-		fire.albedo_color.a = shine * clampf((1.0 - t) * 1.6, 0.0, 1.0), 0.0, 1.0, 0.65)
+		fire.set_shader_parameter("time", t)
+		embers.set_shader_parameter("time", t)
+		runes.set_shader_parameter("grown", ease(minf(t * 1.7, 1.0), 0.45))
+		runes.set_shader_parameter("turn", t * 0.7)
+		runes.set_shader_parameter("strength", clampf((1.0 - t) * 2.2, 0.0, 1.0)), 0.0, 1.0,
+		WAVE_TIME * sqrt(radius / 10.0) * float(args.get("duration", 1.0)))
+	tw.tween_callback(root.queue_free)
+	return root
+
+
+## A metre of jet along Y round the origin (the shader keeps its thickness however far it is stretched), and drops of it.
+## UV2.x says what a corner belongs to: 0 the jet, 1 a drop that flies along, 2 one that splashes at the end. Of the jet UV
+## is the turn round it and how far along; of a drop UV and UV2.y are three random numbers.
+static func jet_mesh() -> ArrayMesh:
+	if _jet_mesh:
+		return _jet_mesh
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var corner := func(row: int, side: int) -> void:
+		var turn := float(side) / JET_SIDES
+		var out := Vector3(cos(turn * TAU), 0.0, sin(turn * TAU))
+		st.set_normal(out)
+		st.set_uv(Vector2(turn, float(row) / JET_ROWS))
+		st.set_uv2(Vector2.ZERO)
+		st.add_vertex(out + Vector3.UP * (float(row) / JET_ROWS - 0.5))
+	for row in JET_ROWS:
+		for side in JET_SIDES:
+			for at: Vector2i in [Vector2i(row, side), Vector2i(row, side + 1), Vector2i(row + 1, side + 1),
+					Vector2i(row, side), Vector2i(row + 1, side + 1), Vector2i(row + 1, side)]:
+				corner.call(at.x, at.y)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 11
+	for i in DROPS + SPLASH:
+		var own := Vector2(rng.randf(), rng.randf())
+		var kind := Vector2(1.0 if i < DROPS else 2.0, rng.randf())
+		for half: float in [1.0, -1.0]:
+			for k in 4:
+				var a := Vector3(cos(TAU * k / 4.0), 0.0, sin(TAU * k / 4.0))
+				var b := Vector3(cos(TAU * (k + 1) / 4.0), 0.0, sin(TAU * (k + 1) / 4.0))
+				for v: Vector3 in [a, b, Vector3.UP * half]:
+					st.set_normal(v)
+					st.set_uv(own)
+					st.set_uv2(kind)
+					st.add_vertex(v)
+	_jet_mesh = st.commit()
+	return _jet_mesh
+
+
+## The beam of arterial blood (AbilityDef.vfx "beam"): bright scarlet, it spurts with the beats of a heart.
+static func beam(parent: Node3D, _args: Dictionary) -> Node:
+	var material := ShaderMaterial.new()
+	material.shader = BEAM_SHADER
+	var jet := _part(parent, jet_mesh(), material)
+	# Its drops fly wider than the metre it is made of.
+	jet.custom_aabb = AABB(Vector3(-2.0, -0.6, -2.0), Vector3(4.0, 1.2, 4.0))
+	return jet
+
+
+## A flat disc of radius 1. UV.x: how far out.
+static func disc_mesh() -> ArrayMesh:
+	if _disc_mesh:
+		return _disc_mesh
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var corner := func(ring: int, k: int) -> void:
+		var out := float(ring) / SEA_RINGS
+		st.set_uv(Vector2(out, float(k) / SEA_CORNERS))
+		st.add_vertex(Vector3(cos(TAU * k / SEA_CORNERS), 0.0, sin(TAU * k / SEA_CORNERS)) * out)
+	for ring in SEA_RINGS:
+		for k in SEA_CORNERS:
+			for at: Vector2i in [Vector2i(ring, k), Vector2i(ring + 1, k), Vector2i(ring + 1, k + 1),
+					Vector2i(ring, k), Vector2i(ring + 1, k + 1), Vector2i(ring, k + 1)]:
+				corner.call(at.x, at.y)
+	_disc_mesh = st.commit()
+	return _disc_mesh
+
+
+## The ground in args.radius metres sinks in venous blood for args.duration seconds: dark, thick, slow, with runes that
+## smoulder along its edge as it comes.
+static func sea(parent: Node3D, args: Dictionary) -> Node:
+	var radius := float(args.get("radius", 18.0))
+	var seconds := maxf(float(args.get("duration", 15.0)), SEA_RISES + SEA_DRAINS + 0.1)
+	var root := Node3D.new()
+	parent.add_child(root)
+	root.position = args.position
+	var blood := _on_ground(root, disc_mesh(), SEA_SHADER, Vector3.ZERO, radius).material_override as ShaderMaterial
+	var runes := _on_ground(root, ring_mesh(), RUNES_SHADER, Vector3.ZERO, radius).material_override as ShaderMaterial
+	runes.set_shader_parameter("color", Color(0.9, 0.05, 0.08))
+	runes.set_shader_parameter("lift", 0.3)
+	blood.set_shader_parameter("flood", 0.0)
+	var tw := root.create_tween()
+	tw.tween_method(func(t: float) -> void:
+		blood.set_shader_parameter("flood", ease(t, 0.35))
+		runes.set_shader_parameter("grown", ease(t, 0.35))
+		runes.set_shader_parameter("turn", t * 0.25), 0.0, 1.0, SEA_RISES)
+	tw.tween_method(func(t: float) -> void:
+		runes.set_shader_parameter("turn", 0.25 + t * 0.6)
+		runes.set_shader_parameter("strength", clampf(1.3 - t * 4.0, 0.22, 1.0)), 0.0, 1.0, seconds - SEA_RISES - SEA_DRAINS)
+	tw.tween_method(func(t: float) -> void:
+		blood.set_shader_parameter("drained", t)
+		runes.set_shader_parameter("strength", 0.22 * (1.0 - t)), 0.0, 1.0, SEA_DRAINS)
 	tw.tween_callback(root.queue_free)
 	return root

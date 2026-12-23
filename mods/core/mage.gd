@@ -1,58 +1,64 @@
 extends RefCounted
 ## The mage: a faceless metal heroine of fire and blood who floats instead of walking. She has no weapon, no sprint, slide
-## or strafe: every blow is a spell with a cooldown, paid for with mana or with her own blood. Her movement is the
-## "flight" stat (PlayerMotor), her looks tools/blender/mage.py, the light of her spells MageFx.
+## or strafe. Fire lights everyone round her; a beam of arterial blood runs for as long as it is held and paid for with
+## mana; what her blood hurts is defiled: slow, and weak against magic. What burns to death defiled leaves her mana for the
+## rest of the run, and with it a stronger beam. Her ultimate sinks the ground in venous blood, where one fire lights all.
+## Her movement is the "flight" stat (PlayerMotor), her looks tools/blender/mage.py, the light of her spells MageFx.
 
 const MageFx := preload("mage_fx.gd")
 
 const FIRE := Color(1.0, 0.36, 0.08)
-const BLOOD := Color(0.85, 0.05, 0.07)
+## Arterial blood, full of air, and venous blood, dark and thick.
+const BLOOD := Color(0.95, 0.04, 0.05)
+const VEIN := Color(0.42, 0.02, 0.07)
 
-## Seconds from the click until the fire leaves the hand, the hand is flung up, the arms are thrown open
-## (tools/blender/mage_clips.py: cast and lance, call, burst).
-const RELEASE := 0.18
+## Seconds from the click until the fire is torn out of the ground and until the arms are thrown open: in the clips
+## (tools/blender/mage_clips.py: CALL_AT, BURST_AT), and how much faster the game plays the first.
 const CALL_AT := 0.45
+const CALL_SPEED := 1.6
+const FIRE_AT := CALL_AT / CALL_SPEED
 const BURST_AT := 0.30
+## The spells of items (Player.play_cast) leave her hand then (cast in the clips).
+const RELEASE := 0.18
 
 ## More mana comes back than others get: she has no weapon that would bring any.
 const MANA_REGEN := 3.0
 
-const ORB_DAMAGE := 40.0
-const ORB_RADIUS := 3.0
-const ORB_SPEED := 34.0
-const ORB_BURN := 2
-const ORB_MANA := 6.0
-const ORB_COOLDOWN := 2.0
-const ORB_CHARGES := 2
+const FIRE_DAMAGE := 15.0
+const FIRE_RADIUS := 10.0
+const FIRE_BURN := 2
+const FIRE_COOLDOWN := 2.5
+## Lights many at once: it sets off what items do on a hit half as often.
+const FIRE_PROC := 0.5
+## Metres up and down that her circles still reach: she may be at the ceiling of her flight.
+const REACH_UP := 16.0
 
-const LANCE_DAMAGE := 60.0
-const LANCE_REACH := 45.0
-## Metres beside its line at which the lance still catches a body.
-const LANCE_WIDE := 0.5
-const LANCE_BLEED := 3
-## Health it costs, never the last of it, and how much every body it pierces gives back, at most so many of them.
-const LANCE_PRICE := 8.0
-const LANCE_HEAL := 4.0
-const LANCE_FED := 5
-const LANCE_COOLDOWN := 4.0
+## Per second, the second a share of her full mana, percent.
+const BEAM_DAMAGE := 30.0
+const BEAM_SHARE := 20.0
+const BEAM_MANA := 8.0
+const BEAM_REACH := 30.0
+## Seconds between its pulses.
+const BEAM_PULSE := 0.1
 
-const PILLAR_DAMAGE := 85.0
-const PILLAR_RADIUS := 4.5
-const PILLAR_REACH := 40.0
-const PILLAR_BURN := 4
-const PILLAR_MANA := 14.0
-const PILLAR_COOLDOWN := 8.0
+## Defilement: what a stack does, percent, how many there may be, how long they last and how often her blood adds one to
+## the same body, seconds.
+const DEFILED_SLOW := 15.0
+const DEFILED_MAGIC := 10.0
+const DEFILED_STACKS := 5
+const DEFILED_TIME := 8.0
+const DEFILED_EVERY := 2.0
 
-const BURST_DAMAGE := 90.0
-const BURST_RADIUS := 10.0
-const BURST_BLEED := 5
-const BURST_HEAL := 5.0
-const BURST_FED := 10
-const BURST_MANA := 20.0
-const BURST_COOLDOWN := 30.0
+## Full mana for every defiled enemy her fire kills. Handed out together this often, seconds: a horde dies at once.
+const HOARD := 1.0
+const HOARD_EVERY := 1.0
 
-## More damage from her to whoever burns and bleeds at once, percent.
-const UNION := 30.0
+const SEA_RADIUS := 18.0
+const SEA_TIME := 15.0
+const SEA_COOLDOWN := 45.0
+const SEA_BURN := 1
+## Seconds between two waves of fire drawn over the same blood.
+const SEA_WAVE := 0.5
 
 ## How she is carried in the air (CharacterDef.lean) and how her cloak hangs (CharacterDef.swings).
 const LEAN := {"forward": 34.0, "back": 16.0, "side": 20.0, "bank": 14.0, "climb": 10.0, "speed": 5.0, "ground": 0.45, "look": 0.5}
@@ -68,6 +74,15 @@ const CLOAK := {"chains": ["cloak_in_0.R", "cloak_out_0.R", "cloak_in_0.L", "clo
 	"off": {"hips": 0.11, "thigh.R": 0.085, "thigh.L": 0.085, "shin.R": 0.06, "shin.L": 0.06}}
 
 var api: ModApi
+## [player, body] (World.encode_ref) -> run time from which her blood adds the next stack.
+var _defiles_at: Dictionary = {}
+## Peer id -> mana won and not handed out yet.
+var _won: Dictionary = {}
+## The ground sunk in blood: {"world", "at", "until": run time, "lit": encoded body -> true: set on fire this tick,
+## "drawn": run time of its last wave of fire}.
+var _seas: Array[Dictionary] = []
+## The fire runs over the blood now: what it lights lights nobody.
+var _running := false
 
 
 func _init(p_api: ModApi) -> void:
@@ -75,17 +90,19 @@ func _init(p_api: ModApi) -> void:
 
 
 func register() -> void:
-	api.projectile({"id": "mage_orb", "speed": ORB_SPEED, "gravity": 0.0, "radius": 0.3, "life": 2.5,
-		"damage_type": "magical", "effect": "burn", "effect_stacks": ORB_BURN, "splash_radius": ORB_RADIUS,
-		"color": FIRE, "hit_sound": "fireball_impact", "mark": "scorch"})
-	api.vfx({"id": "mage_lance", "play": MageFx.lance})
+	api.damage_type({"id": "blood", "color": Color(1.0, 0.24, 0.24), "defence": "magic", "barrier": "magical"})
+	# Not control: what resists control would not be weaker against magic either.
+	api.effect({"id": "defiled", "color": Color(0.55, 0.01, 0.07), "priority": 35, "duration": DEFILED_TIME,
+		"max_stacks": DEFILED_STACKS, "move_speed_pct": -DEFILED_SLOW, "magic_resist": -DEFILED_MAGIC, "mark": "blood"})
+	api.ground_mark({"id": "blood", "size": 0.7, "color": Color(0.2, 0.006, 0.014, 0.9), "life": 18.0, "dry": 0.5, "wash": 1.5, "count": 256})
 	api.vfx({"id": "mage_ring", "play": MageFx.hand_ring})
-	api.vfx({"id": "mage_circle", "play": MageFx.circle})
-	api.vfx({"id": "mage_pillar", "play": MageFx.pillar})
-	api.vfx({"id": "mage_burst", "play": MageFx.burst})
-	# The spells of one hand are cast from the waist up while she flies on; the burst takes all of her.
-	for clip: String in ["cast", "lance", "call"]:
-		api.animation({"id": "mage_" + clip, "clip": clip, "blend": 0.1, "upper": true, "aim": true, "flare": 1.0})
+	api.vfx({"id": "mage_wave", "play": MageFx.wave})
+	api.vfx({"id": "mage_beam", "play": MageFx.beam})
+	api.vfx({"id": "mage_sea", "play": MageFx.sea})
+	# The spells of one hand are cast from the waist up while she flies on; the ultimate takes all of her.
+	api.animation({"id": "mage_cast", "clip": "cast", "blend": 0.1, "upper": true, "aim": true, "flare": 1.0})
+	api.animation({"id": "mage_call", "clip": "call", "speed": CALL_SPEED, "blend": 0.08, "upper": true, "flare": 1.0})
+	api.animation({"id": "mage_channel", "clip": "channel", "blend": 0.12, "upper": true, "aim": true, "flare": 1.0, "held": 0.35})
 	api.animation({"id": "mage_burst", "clip": "burst", "blend": 0.08, "flare": 1.0})
 	api.animation({"id": "mage_hurt", "clip": "hurt", "upper": true})
 	_register_abilities()
@@ -94,37 +111,43 @@ func register() -> void:
 		"without": ["skill_sprint", "skill_slide", "skill_dash"],
 		"animations": {"hurt": "mage_hurt", "cast": "mage_cast", "attack_heavy": "mage_burst"}, "lean": LEAN, "swings": [CLOAK],
 		"surfaces": LOOK,
-		"items": {"mage_orb": 1, "mage_lance": 1, "mage_pillar": 1, "mage_levitation": 1, "mage_union": 1, "mage_burst": 1}})
-	api.on("damage.before", _on_damage_before)
+		"items": {"mage_fire": 1, "mage_beam": 1, "mage_levitation": 1, "mage_defilement": 1, "mage_hoard": 1, "mage_sea": 1}})
+	api.on("damage.after", _on_damage_after)
+	api.on("effect.apply", _on_effect, 100)
+	api.on("enemy.killed", _on_kill)
+	api.on("run.started", _on_run)
+	api.on("level.changed", _forget)
 
 
 func _register_abilities() -> void:
-	api.ability({"id": "fire_orb", "bind": "mouse_left", "mana_cost": ORB_MANA, "cooldown": ORB_COOLDOWN, "charges": ORB_CHARGES,
-		"charges_per_extra_copy": 1, "reach": 60.0, "color": FIRE, "effects": {"burn": ORB_BURN}, "use": _use_orb,
-		"play": _play_orb, "animation": "mage_cast", "preview": "cast", "sound": "mage_orb"})
-	api.ability({"id": "blood_lance", "bind": "mouse_right", "cooldown": LANCE_COOLDOWN, "reach": LANCE_REACH, "color": BLOOD,
-		"effects": {"bleed": LANCE_BLEED}, "use": _use_lance, "play": _play_lance, "animation": "mage_lance", "preview": "cast",
-		"sound": "mage_lance"})
-	api.ability({"id": "fire_pillar", "bind": "C", "mana_cost": PILLAR_MANA, "cooldown": PILLAR_COOLDOWN, "reach": PILLAR_REACH,
-		"zone": PILLAR_RADIUS, "color": FIRE, "effects": {"burn": PILLAR_BURN}, "use": _use_pillar, "play": _play_pillar,
-		"animation": "mage_call", "preview": "cast", "sound": "mage_pillar"})
-	api.ability({"id": "blood_burst", "special": true, "bind": "F", "mana_cost": BURST_MANA, "cooldown": BURST_COOLDOWN,
-		"reach": BURST_RADIUS, "color": BLOOD, "effects": {"bleed": BURST_BLEED}, "use": _use_burst, "play": _play_burst,
-		"animation": "mage_burst", "preview": "heavy", "sound": "mage_burst"})
+	api.ability({"id": "ignition", "bind": "mouse_left", "hold": true, "cooldown": FIRE_COOLDOWN, "reach": FIRE_RADIUS, "color": FIRE,
+		"effects": {"burn": FIRE_BURN}, "use": _use_fire, "play": _play_fire, "animation": "mage_call", "preview": "cast",
+		"sound": "mage_fire"})
+	api.ability({"id": "artery", "bind": "mouse_right", "armed": false, "mana_cost": BEAM_MANA * BEAM_PULSE, "reach": BEAM_REACH,
+		"color": BLOOD, "effects": {"defiled": 1}, "vfx": {"beam": "mage_beam"}, "animation": "mage_channel", "preview": "cast",
+		"impact": {"force": "light", "stop": 0.0},  # a stream: it never stops anything
+		"weapon": {"class": "beam", "damage": BEAM_DAMAGE * BEAM_PULSE, "scaling": {"max_mana": BEAM_SHARE / 100.0 * BEAM_PULSE},
+			"damage_type": "blood", "proc": 0.25, "reach": BEAM_REACH, "interval": BEAM_PULSE, "heat_time": 0.0, "ramp_damage": 1.0,
+			"loop_sound": "mage_beam", "mark": "blood"}})
+	api.ability({"id": "blood_sea", "special": true, "bind": "F", "cooldown": SEA_COOLDOWN, "reach": SEA_RADIUS, "color": VEIN,
+		"use": _use_sea, "play": _play_sea, "animation": "mage_burst", "preview": "heavy", "sound": "mage_sea"})
 
 
 func _register_items() -> void:
-	_item("mage_orb", {"ability": "fire_orb", "values": {"damage": ORB_DAMAGE, "radius": [ORB_RADIUS, 0.0, "UNIT_METRES"],
-		"burn": ORB_BURN}})
-	_item("mage_lance", {"ability": "blood_lance", "values": {"damage": LANCE_DAMAGE, "price": LANCE_PRICE, "heal": LANCE_HEAL,
-		"bleed": LANCE_BLEED}})
-	_item("mage_pillar", {"ability": "fire_pillar", "values": {"damage": PILLAR_DAMAGE,
-		"radius": [PILLAR_RADIUS, 0.0, "UNIT_METRES"], "burn": PILLAR_BURN}})
+	_item("mage_fire", {"ability": "ignition", "values": {"damage": FIRE_DAMAGE, "radius": [FIRE_RADIUS, 0.0, "UNIT_METRES"],
+		"burn": FIRE_BURN}})
+	_item("mage_beam", {"ability": "artery", "values": {"damage": BEAM_DAMAGE, "share": [BEAM_SHARE, 0.0, "%"], "mana": BEAM_MANA,
+		"every": [DEFILED_EVERY, 0.0, "UNIT_SECONDS"]}})
 	_item("mage_levitation", {"stats": {"flight": 1.0, "mana_regen": MANA_REGEN},
 		"values": {"height": [PlayerMotor.FLIGHT_CEILING, 0.0, "UNIT_METRES"], "mana": MANA_REGEN}})
-	_item("mage_union", {"values": {"damage": [UNION, 0.0, "%"]}})
-	_item("mage_burst", {"ability": "blood_burst", "values": {"damage": BURST_DAMAGE,
-		"radius": [BURST_RADIUS, 0.0, "UNIT_METRES"], "bleed": BURST_BLEED, "heal": BURST_HEAL}})
+	_item("mage_defilement", {"values": {"slow": [DEFILED_SLOW, 0.0, "%"], "magic": [DEFILED_MAGIC, 0.0, "%"],
+		"stacks": DEFILED_STACKS, "time": [DEFILED_TIME, 0.0, "UNIT_SECONDS"]}})
+	_item("mage_hoard", {"counts": "mage_hoarded", "values": {"mana": HOARD}})
+	_item("mage_sea", {"ability": "blood_sea", "values": {"radius": [SEA_RADIUS, 0.0, "UNIT_METRES"],
+		"time": [SEA_TIME, 0.0, "UNIT_SECONDS"], "burn": SEA_BURN}})
+	# What the hoard has gathered: an item, so that it is saved with the run and both sides count the same full mana. In no
+	# pack: nobody is told of it, the hoard's icon shows how many there are.
+	api.item({"id": "mage_hoarded", "rarity": "innate", "hidden": true, "droppable": false, "stats": {"max_mana": HOARD}})
 
 
 func _item(id: String, d: Dictionary) -> void:
@@ -132,14 +155,15 @@ func _item(id: String, d: Dictionary) -> void:
 	api.item(d)
 
 
-## Fire and blood feed each other.
-func _on_damage_before(ctx: Dictionary) -> void:
-	if ctx.attacker.kind != "player":
-		return
-	var world: World = ctx.world
-	if world.ref_stacks(ctx.attacker, "mage_union") > 0 and Effects.stacks(world, ctx.target, "burn") > 0 \
-			and Effects.stacks(world, ctx.target, "bleed") > 0:
-		ctx.amount *= 1.0 + UNION / 100.0
+## Nothing of the last run or level goes on.
+func _forget(ctx: Dictionary) -> void:
+	_defiles_at.clear()
+	_seas = _seas.filter(func(sea: Dictionary) -> bool: return is_instance_valid(sea.world) and sea.world != ctx.world)
+
+
+func _on_run(ctx: Dictionary) -> void:
+	_forget(ctx)
+	_won.clear()
 
 
 ## Server: runs fn(player) after `seconds`, if the caster is still alive then.
@@ -159,102 +183,124 @@ func _later(p: Player, seconds: float, fn: Callable) -> void:
 			fn.call())
 
 
-## Client: rings of runes round the hand that casts.
-func _ring(p: Player, color: Color, seconds: float) -> void:
-	if p.world.fx_root():
-		Fx.play("mage_ring", p.world.fx_root(), {"position": p.hand_position(p.middle()), "color": color, "duration": seconds,
-			"player": p, "important": p.is_local})
+## Where the ground is under a player, however high she is.
+func _under(p: Player) -> Vector3:
+	return Vector3(p.position.x, p.world.level.height_at(p.position.x, p.position.z), p.position.z)
+
+
+## The enemies in a circle on the ground, at whatever height in it.
+func _around(world: World, at: Vector3, radius: float) -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	for i in world.enemies.size:
+		if world.enemies.alive[i] == 1 and _within(world, i, at, radius):
+			out.append({"kind": "enemy", "id": i})
+	return out
+
+
+func _within(world: World, i: int, at: Vector3, radius: float) -> bool:
+	var way := world.enemies.center_of(i) - at
+	return absf(way.y) <= REACH_UP and Vector2(way.x, way.z).length() <= radius + world.enemies.radius_of(i)
 
 
 # --- Fire --------------------------------------------------------------------
 
-func _use_orb(world: World, caster: Dictionary, _stacks: int) -> void:
-	_cast(world, caster, RELEASE, func(_p: Player) -> void:
-		var aim := world.ref_aim(caster)
-		world.projectiles.spawn("mage_orb", caster, aim.origin, (aim.dir as Vector3) * ORB_SPEED, ORB_DAMAGE,
-			{"tags": {"source": "mage_orb"}}))
+func _use_fire(world: World, caster: Dictionary, _stacks: int) -> void:
+	_cast(world, caster, FIRE_AT, func(p: Player) -> void:
+		for body in _around(world, _under(p), FIRE_RADIUS):
+			Combat.deal(world, caster, body, FIRE_DAMAGE, "magical", FIRE_PROC, {"source": "mage_fire", "explosion": true})
+			Effects.apply(world, caster, body, "burn", -1.0, 1.0, FIRE_BURN, "mage_fire"))
 
 
-func _play_orb(p: Player) -> void:
-	_ring(p, FIRE, 0.42)
-	_later(p, RELEASE, func() -> void: p.kick_camera(Vector3(12.0, randf_range(-4.0, 4.0), 0.0)))
-
-
-func _use_pillar(world: World, caster: Dictionary, _stacks: int) -> void:
-	var at := world.zone_point(caster, PILLAR_REACH)
-	world.push_event(["vfx", "mage_circle", at, {"radius": PILLAR_RADIUS, "duration": CALL_AT, "color": FIRE, "important": true}])
-	_cast(world, caster, CALL_AT, func(_p: Player) -> void:
-		world.push_event(["vfx", "mage_pillar", at, {"radius": PILLAR_RADIUS, "color": FIRE}])
-		for body in _around(world, at + Vector3.UP, PILLAR_RADIUS):
-			Combat.deal(world, caster, body, PILLAR_DAMAGE, "magical", 1.0, {"source": "mage_pillar", "explosion": true})
-			Effects.apply(world, caster, body, "burn", -1.0, 1.0, PILLAR_BURN, "mage_pillar"))
-
-
-func _play_pillar(p: Player) -> void:
-	_ring(p, FIRE, 0.75)
+func _play_fire(p: Player) -> void:
+	if p.world.fx_root() == null:
+		return
+	Fx.play("mage_ring", p.world.fx_root(), {"position": p.hand_position(p.middle()), "color": FIRE, "duration": 0.55, "player": p,
+		"important": p.is_local})
+	_later(p, FIRE_AT, func() -> void:
+		Fx.play("mage_wave", p.world.fx_root(), {"position": _under(p), "radius": FIRE_RADIUS, "important": p.is_local})
+		p.kick_camera(Vector3(-14.0, 0.0, randf_range(-4.0, 4.0))))
 
 
 # --- Blood -------------------------------------------------------------------
 
-func _use_lance(world: World, caster: Dictionary, _stacks: int) -> void:
-	var payer: Player = world.players.get(caster.id)
-	if payer:
-		payer.hp = maxf(payer.hp - LANCE_PRICE, minf(payer.hp, 1.0))
-	_cast(world, caster, RELEASE, func(p: Player) -> void:
-		world.counters.shots += 1
-		var aim := world.ref_aim(caster)
-		var from: Vector3 = aim.origin
-		var way: Vector3 = aim.dir
-		var wall := p.get_world_3d().direct_space_state.intersect_ray(
-			PhysicsRayQueryParameters3D.create(from, from + way * LANCE_REACH, 1))
-		var far := LANCE_REACH if wall.is_empty() else from.distance_to(wall.position)
-		world.objects.strike_ray(p, from, from + way * far)
-		world.push_event(["shot", caster.id, from, from + way * far, "mage_lance"])
-		# The first as the player saw it, the ones behind where they stand.
-		var first := world.shot_ray(caster, from, way, far, LANCE_WIDE)
-		var hits: Array[Dictionary] = []
-		if first.body.kind != "none":
-			hits.append(first.body)
-		for i in world.enemies.size:
-			if world.enemies.alive[i] == 0 or first.enemy == i:
-				continue
-			var to := world.enemies.center_of(i) - from
-			var along := to.dot(way)
-			if along > 0.0 and along < far and (to - way * along).length() < world.enemies.radius_of(i) * 1.2 + LANCE_WIDE:
-				hits.append({"kind": "enemy", "id": i})
-		for body in hits:
-			Combat.deal(world, caster, body, LANCE_DAMAGE, "magical", 1.0, {"source": "mage_lance"})
-			Effects.apply(world, caster, body, "bleed", -1.0, 1.0, LANCE_BLEED, "mage_lance")
-		world.ref_heal(caster, LANCE_HEAL * mini(hits.size(), LANCE_FED)))
+## Whatever her blood hurts is defiled, by one stack in DEFILED_EVERY seconds however often it is hit.
+func _on_damage_after(ctx: Dictionary) -> void:
+	if ctx.type != "blood" or ctx.killed or ctx.evaded or ctx.amount <= 0.0:
+		return
+	var world: World = ctx.world
+	if world.ref_stacks(ctx.attacker, "mage_defilement") == 0:
+		return
+	var key := [world.encode_ref(ctx.attacker), world.encode_ref(ctx.target)]
+	# A clean body may be another one in the same slot.
+	if Effects.stacks(world, ctx.target, "defiled") > 0 and world.run_time < float(_defiles_at.get(key, 0.0)):
+		return
+	if Effects.apply(world, ctx.attacker, ctx.target, "defiled", -1.0, 1.0, 1, "mage_defilement"):
+		_defiles_at[key] = world.run_time + DEFILED_EVERY
 
 
-func _play_lance(p: Player) -> void:
-	_ring(p, BLOOD, 0.42)
-	_later(p, RELEASE, func() -> void:
-		if p.is_local:  # the others draw the server's "shot"
-			p.world.fx_shot(p, LANCE_REACH, "mage_lance")
-			p.kick_camera(Vector3(20.0, randf_range(-6.0, 6.0), 0.0)))
+## A defiled enemy killed by her fire, by its touch or by the burning, leaves her mana.
+func _on_kill(ctx: Dictionary) -> void:
+	if ctx.attacker.get("kind") != "player":
+		return
+	var world: World = ctx.world
+	var burnt: bool = ctx.tags.get("effect", "") == "burn" or ctx.tags.get("source", "") == "mage_fire"
+	if not burnt or world.ref_stacks(ctx.attacker, "mage_hoard") == 0 \
+			or Effects.stacks(world, {"kind": "enemy", "id": ctx.enemy}, "defiled") == 0:
+		return
+	var peer: int = ctx.attacker.id
+	var key := [world.get_instance_id(), peer]
+	_won[key] = int(_won.get(key, 0)) + 1
+	if _won[key] == 1:
+		world.after(HOARD_EVERY, func() -> void:
+			var won := int(_won.get(key, 0))
+			_won.erase(key)
+			var p: Player = world.players.get(peer)
+			if p and won > 0 and int(p.items.get("mage_hoard", 0)) > 0:
+				world.give_item(p, "mage_hoarded", won))
 
 
-func _use_burst(world: World, caster: Dictionary, _stacks: int) -> void:
+# --- The sea of blood --------------------------------------------------------
+
+func _use_sea(world: World, caster: Dictionary, _stacks: int) -> void:
 	_cast(world, caster, BURST_AT, func(p: Player) -> void:
-		var at := p.middle()
-		world.push_event(["vfx", "mage_burst", at, {"radius": BURST_RADIUS, "color": BLOOD, "important": true}])
-		var bodies := _around(world, at, BURST_RADIUS)
-		for body in bodies:
-			Combat.deal(world, caster, body, BURST_DAMAGE, "magical", 1.0, {"source": "mage_burst", "explosion": true})
-			Effects.apply(world, caster, body, "bleed", -1.0, 1.0, BURST_BLEED, "mage_burst")
-		world.ref_heal(caster, BURST_HEAL * mini(bodies.size(), BURST_FED)))
+		var at := _under(p)
+		_seas.append({"world": world, "at": at, "until": world.run_time + SEA_TIME, "lit": {}, "drawn": -INF})
+		world.push_event(["vfx", "mage_sea", at, {"radius": SEA_RADIUS, "duration": SEA_TIME, "important": true}]))
 
 
-func _play_burst(p: Player) -> void:
+func _play_sea(p: Player) -> void:
 	_later(p, BURST_AT, func() -> void: p.kick_camera(Vector3(-40.0, 0.0, 10.0)))
 
 
-## The enemies a blast of this radius reaches.
-func _around(world: World, at: Vector3, radius: float) -> Array[Dictionary]:
-	var out: Array[Dictionary] = []
-	for i in world.enemies.size:
-		if world.enemies.alive[i] == 1 and world.enemies.center_of(i).distance_to(at) <= radius + world.enemies.radius_of(i):
-			out.append({"kind": "enemy", "id": i})
-	return out
+## Somebody is set on fire, by whatever a player does: if he stands in the blood, the fire runs over all of it.
+func _on_effect(ctx: Dictionary) -> void:
+	if ctx.effect != "burn" or _seas.is_empty() or _running or ctx.cancel or ctx.source.get("kind") != "player" \
+			or ctx.target.get("kind") != "enemy" or int(ctx.stacks) <= 0:
+		return
+	var world: World = ctx.world
+	_seas = _seas.filter(func(sea: Dictionary) -> bool: return is_instance_valid(sea.world) and sea.until > sea.world.run_time)
+	for sea in _seas:
+		if sea.world != world or not _within(world, ctx.target.id, sea.at, SEA_RADIUS):
+			continue
+		sea.lit[ctx.target.id] = true
+		if sea.lit.size() == 1:
+			var source: Dictionary = ctx.source
+			# On the next tick, once for all who were lit in this one: a circle of fire is one spark, not twenty.
+			world.after(0.0, func() -> void: _run_fire(world, sea, source))
+
+
+## One more stack of burning for everyone in the blood; only for the others, if it was one body that caught fire.
+func _run_fire(world: World, sea: Dictionary, source: Dictionary) -> void:
+	var lit: Dictionary = sea.lit
+	sea.lit = {}
+	var bodies := _around(world, sea.at, SEA_RADIUS).filter(func(body: Dictionary) -> bool:
+		return lit.size() > 1 or not lit.has(body.id))
+	if bodies.is_empty():
+		return
+	_running = true
+	for body: Dictionary in bodies:
+		Effects.apply(world, source, body, "burn", -1.0, 1.0, SEA_BURN, "mage_sea")
+	_running = false
+	if world.run_time - float(sea.drawn) >= SEA_WAVE:
+		sea.drawn = world.run_time
+		world.push_event(["vfx", "mage_wave", sea.at, {"radius": SEA_RADIUS, "lift": 0.26, "sound": "mage_spread"}])

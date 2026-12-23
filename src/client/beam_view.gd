@@ -1,6 +1,7 @@
 class_name BeamView
 extends Node3D
-## Client: the beams players hold (WeaponDef "beam"), each a glowing shaft from the hand to where it ends. A beam is a
+## Client: the beams players hold (WeaponDef "beam"), each a glowing shaft from the hand to where it ends, or what the
+## ability draws in its place (AbilityDef.vfx "beam"). A beam is a
 ## row of pulses; it is drawn for a little longer than the time to the next one, so it looks unbroken. The local
 ## player's follows the aim every frame, the others' glide to where the server's last pulse ended.
 
@@ -20,7 +21,7 @@ class Beam:
 	var end := Vector3.ZERO
 	var goal := Vector3.ZERO
 	var left := 0.0
-	var node: MeshInstance3D
+	var node: Node3D
 	var mark := ""  # what it burns into the ground
 
 
@@ -30,17 +31,7 @@ func pulse(p: Player, def: AbilityDef, end: Vector3) -> void:
 		b = Beam.new()
 		b.player = p
 		b.end = end
-		b.node = MeshInstance3D.new()
-		var mesh := CylinderMesh.new()
-		mesh.top_radius = RADIUS
-		mesh.bottom_radius = RADIUS
-		mesh.height = 1.0
-		mesh.radial_segments = 6
-		mesh.rings = 0
-		b.node.mesh = mesh
-		b.node.material_override = Palette.glow(def.color, 6.0)
-		b.node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		add_child(b.node)
+		b.node = _draw(p, def)
 		if def.weapon.loop_sound != "":
 			Sfx.loop(def.weapon.loop_sound, b.node)
 		_beams[p.peer_id] = b
@@ -77,6 +68,27 @@ func _process(delta: float) -> void:
 		_place(b)
 		if world.tracks:
 			world.tracks.beam(peer, b.mark, b.end)
+
+
+## A metre of beam along Y round the origin: _place stretches it from the hand to the end.
+func _draw(p: Player, def: AbilityDef) -> Node3D:
+	var own := p.vfx_id("beam", def)
+	if Content.vfx.has(own):
+		var drawn := Fx.show(own, self, {"color": def.color, "player": p}) as Node3D
+		if drawn:
+			return drawn
+	var shaft := MeshInstance3D.new()
+	var mesh := CylinderMesh.new()
+	mesh.top_radius = RADIUS
+	mesh.bottom_radius = RADIUS
+	mesh.height = 1.0
+	mesh.radial_segments = 6
+	mesh.rings = 0
+	shaft.mesh = mesh
+	shaft.material_override = Palette.glow(def.color, 6.0)
+	shaft.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(shaft)
+	return shaft
 
 
 func _place(b: Beam) -> void:

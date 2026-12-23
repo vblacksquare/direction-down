@@ -32,6 +32,8 @@ var hit_effects: Dictionary = {}
 ## What the item does, by what sets it off: trigger name -> func(t: ItemTriggers.Trigger). Server only; the names are
 ## TRIGGERS and the class ItemTriggers says when each is called.
 var triggers: Dictionary = {}
+## Id of another item whose copies the HUD counts on this one's icon, "" for none: what a passive has gathered so far.
+var counts := ""
 ## Id of the active ability this item grants, or "".
 var ability := ""
 ## Ids of the telegraphed attacks (EnemyAttackDef) an enemy carrying this item uses; players get nothing from it.
@@ -79,6 +81,7 @@ func _init(d: Dictionary = {}, p_mod_id: String = "") -> void:
 	chest_allowed = bool(d.get("chest_allowed", not hidden))
 	hit_effects = d.get("hit_effects", {})
 	triggers = d.get("triggers", {})
+	counts = str(d.get("counts", ""))
 	ability = str(d.get("ability", ""))
 	mounts = d.get("mounts", [])
 	particles = d.get("particles", [])

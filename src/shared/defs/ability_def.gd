@@ -73,7 +73,8 @@ var sound := ""
 ## combo), "heavy", "throw", "cast" or "" (nothing to show). A weapon attack shows "attack" unless told otherwise.
 var preview := ""
 ## Effects it has of its own, slot -> effect id (Content.vfx or Fx.BUILTIN): "use" (where it is used; without a
-## `play` it stands for the ring) and, for a shotgun, "tracer".
+## `play` it stands for the ring), for a shotgun "tracer", for a beam "beam": its `play` returns a Node3D one metre
+## long along Y round its origin, which is stretched from the hand to where the beam ends for as long as it is held.
 var vfx: Dictionary = {}
 ## AnimationDef id the hero plays when it is used; "" for none.
 var animation := ""

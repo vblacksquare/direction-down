@@ -5,7 +5,8 @@ extends RefCounted
 ##   `charge_time` is thrown when the button is let go, and flies the faster the longer it was held;
 ## - "shotgun": distance: a cone of pellets, a magazine filled one shell at a time;
 ## - "bow": time: held it is drawn, let go it shoots, the stronger the longer it was drawn;
-## - "beam": heat instead of a magazine; the longer it stays on one body, the more it hurts.
+## - "beam": heat instead of a magazine; the longer it stays on one body, the more it hurts. Without heat (`heat_time`
+##   0) it runs as long as it is held and paid for: the ability's `mana_cost` is that of one pulse.
 ##
 ## Pure data and the state that both the server and the predicting client run (Abilities). Weapons deals the
 ## damage, WeaponFx draws. All times are at attack speed 1: a faster hand shortens every one of them.
@@ -27,6 +28,8 @@ const LET_GO := 0.35
 
 var kind := ""
 var damage := 10.0
+## Stat id -> damage added per point of it the wielder has: {"max_mana": 0.02} is 2% of the full mana.
+var scaling: Dictionary = {}
 var damage_type := "physical"
 ## Combat.deal's proc: above 0 it crits, and the chances of on-hit items are this many times theirs. Weapons that hit
 ## many times a second have less than 1, slow and heavy ones more.
@@ -66,7 +69,7 @@ var charged_sound := ""
 var min_power := 0.25
 var pierce := 0
 var charge_move := 1.0
-## Beam: seconds of firing until it overheats (above 0 makes it a weapon that heats), seconds it takes to cool
+## Beam: seconds of firing until it overheats (0: never), seconds it takes to cool
 ## down fully, seconds on one body until the damage is `ramp_damage` times the first.
 var heat_time := 0.0
 var cool_time := 2.0
@@ -87,6 +90,7 @@ func _init(d: Dictionary = {}) -> void:
 	if kind not in CLASSES:
 		push_error("[weapons] unknown weapon class '%s'" % kind)
 	damage = float(d.get("damage", damage))
+	scaling = d.get("scaling", scaling)
 	damage_type = str(d.get("damage_type", damage_type))
 	proc = float(d.get("proc", proc))
 	reach = float(d.get("reach", reach))
@@ -120,7 +124,9 @@ func _init(d: Dictionary = {}) -> void:
 			pierce = maxi(int(d.get("pierce", pierce)), 0)
 			charge_move = clampf(float(d.get("charge_move", 0.6)), 0.0, 1.0)
 		"beam":
-			heat_time = maxf(float(d.get("heat_time", 4.0)), interval)
+			heat_time = float(d.get("heat_time", 4.0))
+			if heat_time > 0.0:
+				heat_time = maxf(heat_time, interval)
 			cool_time = maxf(float(d.get("cool_time", cool_time)), 0.05)
 			ramp_time = maxf(float(d.get("ramp_time", ramp_time)), 0.05)
 			ramp_damage = float(d.get("ramp_damage", 3.0))
@@ -133,14 +139,22 @@ func top(extra: int) -> int:
 	return magazine + extra if magazine > 0 else 1
 
 
-## Holding the button does something a press doesn't: a charge builds, or heat.
+## What one hit deals in the hands of a body with these stats.
+func damage_of(stats: Dictionary) -> float:
+	var out := damage
+	for stat: String in scaling:
+		out += float(scaling[stat]) * float(stats.get(stat, 0.0))
+	return out
+
+
+## Holding the button does something a press doesn't: a charge builds, or a beam goes on.
 func charges_by_holding() -> bool:
-	return charge_time > 0.0 or heat_time > 0.0
+	return charge_time > 0.0 or kind == "beam"
 
 
 ## Held down it does not simply repeat: a click must not go on for longer than the button does.
 func follows_button() -> bool:
-	return (charge_time > 0.0 and kind != "throwing") or heat_time > 0.0
+	return (charge_time > 0.0 and kind != "throwing") or kind == "beam"
 
 
 func ready(s: Array) -> bool:
@@ -199,6 +213,8 @@ func recharge(s: Array, time: float) -> void:
 	# What is on its way out of the hand or the barrel first: nothing cools or reloads meanwhile.
 	var idle := float(s[WAIT]) <= 0.0
 	s[WAIT] = maxf(float(s[WAIT]) - time, 0.0)
+	if kind == "beam" and heat_time <= 0.0 and s[WAIT] < 0.0001:
+		s[WAIT] = 0.0  # six ticks are a tenth of a second: what rounding leaves of it must not cost a seventh
 	if heat_time > 0.0:
 		if idle:
 			s[GAUGE] = maxf(float(s[GAUGE]) - time / cool_time, 0.0)

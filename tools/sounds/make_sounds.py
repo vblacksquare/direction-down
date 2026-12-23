@@ -159,44 +159,47 @@ def walker_step(rng, i):
 
 
 @sound("mage", variants=3)
-def mage_orb(rng, i):
-    # Runes wake for 0.18 s (Mage.RELEASE), then the fire leaves the hand.
+def mage_fire(rng, i):
+    # She takes hold of the fire under the ground; it bursts out all round her at 0.28 s (Mage.FIRE_AT).
     k = spread(rng, 0.05)
-    wake = moving(noise(rng, 0.2), glide(0.2, (0, 500), (0.2, 2600)), 2.0) * swell(0.2, 0.16, 1.5, 1.0)
-    roar = moving(noise(rng, 0.7), glide(0.7, (0, 1700 * k), (0.7, 260)), 0.9) * decay(0.7, 0.17, 0.006)
-    return finish(layers((wake, 0.5), (thump(0.4, 150 * k, 52, 0.04, 0.12), 1.0, 0.18), (roar, 0.9, 0.18)), 1.5, 45.0)
+    hum = moving(noise(rng, 0.28), glide(0.28, (0, 180), (0.28, 1100)), 3.5) * swell(0.28, 0.25, 1.8, 1.0)
+    roar = moving(noise(rng, 1.0), glide(1.0, (0, 2400 * k), (1.0, 240)), 0.8) * decay(1.0, 0.24, 0.008)
+    spit = grains(rng, 0.9, 90, 1200, 6000, 0.003) * decay(0.9, 0.3, 0.02)
+    return finish(layers((hum, 0.6), (thump(0.7, 130 * k, 40, 0.05, 0.2), 1.1, 0.28), (roar, 1.0, 0.28), (spit, 0.3, 0.32)), 1.6, 36.0)
 
 
 @sound("mage", variants=2)
-def mage_lance(rng, i):
-    # Wet and sharp: a splash drawn out into a whistle.
-    k = spread(rng, 0.04)
-    wet = moving(noise(rng, 0.2), glide(0.2, (0, 300), (0.2, 1100)), 2.5) * swell(0.2, 0.15, 1.4, 1.0)
-    whistle = moving(noise(rng, 0.6), glide(0.6, (0, 5200 * k), (0.6, 1300)), 6.0) * decay(0.6, 0.13, 0.002)
-    stab = band(noise(rng, 0.25), 400, 5000) * decay(0.25, 0.03, 0.0005)
-    ring = struck(rng, 0.8, body(247 * k, [1.0, 2.76, 5.4]), 0.16, 0.4, 0.0005)
-    return finish(layers((wet, 0.7), (stab, 0.9, 0.18), (whistle, 0.6, 0.18), (thump(0.3, 180, 60, 0.03, 0.08), 0.9, 0.18),
-        (ring, 0.15, 0.18)), 1.6, 45.0)
+def mage_spread(rng, i):
+    # Fire runs over blood: a wide soft whoosh that grows and is gone, wet crackle under it.
+    k = spread(rng, 0.05)
+    rush = moving(noise(rng, 0.9), glide(0.9, (0, 420), (0.35, 1900 * k), (0.9, 500)), 0.9) * swell(0.9, 0.28, 1.4, 1.6)
+    wet = bubbles(rng, 0.8, 40, 260, 900, 0.03) * swell(0.8, 0.3, 1.0, 1.4)
+    return finish(layers((rush, 1.0), (wet, 0.35, 0.05), (thump(0.5, 95, 38, 0.05, 0.16), 0.6, 0.08)), 1.4, 36.0)
 
 
-@sound("mage", variants=2)
-def mage_pillar(rng, i):
-    # The circle hums up, the ground opens at 0.45 s (Mage.CALL_AT).
-    k = spread(rng, 0.03)
-    hum = moving(noise(rng, 0.45), glide(0.45, (0, 160), (0.45, 900)), 4.0) * swell(0.45, 0.4, 1.8, 1.0)
-    roar = moving(noise(rng, 1.4), glide(1.4, (0, 2200 * k), (1.4, 200)), 0.8) * decay(1.4, 0.35, 0.01)
-    return finish(layers((hum, 0.8), (thump(1.1, 120 * k, 34, 0.06, 0.3), 1.3, 0.45), (roar, 1.0, 0.45)), 1.6, 32.0)
+@sound("mage", loop=True)
+def mage_beam(rng, i):
+    # Arterial blood under pressure: a hiss that swells with the two knocks of a heart, 90 beats a minute (mage_beam.gdshader).
+    beats = 3
+    s = beats / 1.5
+    u = np.mod(times(s) * 1.5, 1.0)
+    drive_of = 0.35 + np.exp(-((u - 0.14) / 0.09) ** 2) + 0.5 * np.exp(-((u - 0.42) / 0.11) ** 2)
+    jet = loop_noise(rng, s, bump(1900, 1.0)) * drive_of
+    body_of = loop_noise(rng, s, bump(420, 0.8)) * drive_of
+    wet = bubbles(rng, s, 60, 300, 1300, 0.018, loop=True) * (0.4 + 0.6 * drive_of)
+    heart = loop_sine(E2, s) * np.maximum(drive_of - 0.35, 0.0)
+    return blend((jet, 0.8), (body_of, 0.55), (wet, 0.4), (heart, 0.45))
 
 
 @sound("mage")
-def mage_burst(rng, i):
-    # Breath in, out at 0.3 s (Mage.BURST_AT).
-    pull = moving(noise(rng, 0.3), glide(0.3, (0, 2400), (0.3, 300)), 1.6) * swell(0.3, 0.26, 2.0, 1.0)
-    wet = band(noise(rng, 0.9), 180, 2600) * decay(0.9, 0.12, 0.001)
-    drops = moving(noise(rng, 1.2), glide(1.2, (0, 3600), (1.2, 700)), 3.0) * decay(1.2, 0.3, 0.02)
-    ring = struck(rng, 1.8, body(82.4, [1.0, 1.5, 2.76, 4.1]), 0.5, 0.4, 0.001)
-    return finish(layers((pull, 0.7), (thump(1.4, 110, 30, 0.07, 0.4), 1.5, 0.3), (wet, 1.0, 0.3), (drops, 0.35, 0.34),
-        (ring, 0.3, 0.3)), 1.6, 30.0)
+def mage_sea(rng, i):
+    # Breath in; at 0.3 s (Mage.BURST_AT) the ground gives way: a deep heavy gulp, thick slow bubbles, a low ring.
+    pull = moving(noise(rng, 0.3), glide(0.3, (0, 2000), (0.3, 260)), 1.6) * swell(0.3, 0.26, 2.0, 1.0)
+    gulp = moving(noise(rng, 1.6), glide(1.6, (0, 900), (0.5, 240), (1.6, 120)), 1.4) * decay(1.6, 0.45, 0.03)
+    slow = bubbles(rng, 2.2, 16, 90, 380, 0.09) * swell(2.2, 0.5, 1.0, 1.5)
+    ring = struck(rng, 2.4, body(61.7, [1.0, 1.5, 2.76, 4.1]), 0.7, 0.35, 0.002)
+    return finish(layers((pull, 0.6), (thump(1.6, 95, 27, 0.09, 0.5), 1.5, 0.3), (gulp, 1.0, 0.3), (slow, 0.6, 0.4),
+        (ring, 0.3, 0.3)), 1.6, 28.0)
 
 
 @sound("weapons", loop=True)

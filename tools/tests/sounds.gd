@@ -56,7 +56,7 @@ func _check_files() -> void:
 
 ## Every sound id the base game's definitions name.
 func _named() -> Array:
-	var out: Array = ["boss_roar", "item_drop"]
+	var out: Array = ["boss_roar", "item_drop", "mage_spread"]  # named in code: World, the mage's sea of blood
 	for group: Array in [[Content.abilities, ["sound"]], [Content.enemies, ["attack_sound", "death_sound"]],
 			[Content.projectiles, ["hit_sound"]], [Content.rarities, ["pickup_sound"]], [Content.map_objects, ["sound"]],
 			[Content.effects, ["sound"]], [Content.ping_kinds, ["sound"]], [Content.phrases, ["sound"]],

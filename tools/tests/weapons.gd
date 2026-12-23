@@ -46,7 +46,7 @@ func _check_content() -> void:
 			if ability.weapon:
 				held[ability.weapon.kind] = true
 				var text := Describe.ability(ability, 1)
-				_check("%s says what it is: %s" % [id, text], text.contains("WEAPON_") or text.contains("%"), false)
+				_check("%s says what it is: %s" % [id, text], text.contains("WEAPON_") or text.contains("%s") or text.contains("%d"), false)
 	for kind in WeaponDef.CLASSES:
 		_check("somebody has a %s" % kind, held.has(kind), true)
 

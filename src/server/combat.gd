@@ -54,7 +54,7 @@ static func deal(world: World, attacker: Dictionary, target: Dictionary, amount:
 			ctx.amount *= 1.0 - StatBlock.armor_reduction(float(t_stats.get("armor", 0.0)) + world.ref_effect_armor(target)) \
 				- world.ref_effect_resist(target) / 100.0
 		"magic", "magical":
-			ctx.amount *= 1.0 - float(t_stats.get("magic_resist", 0.0)) / 100.0
+			ctx.amount *= 1.0 - (float(t_stats.get("magic_resist", 0.0)) + world.ref_effect_magic_resist(target)) / 100.0
 		_:
 			pass  # "pure" ignores defences
 	if own and own.resist_stat != "":

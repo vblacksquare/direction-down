@@ -624,6 +624,13 @@ func resist_from_effects() -> float:
 	return resist
 
 
+func magic_resist_from_effects() -> float:
+	var resist := 0.0
+	for e in effects:
+		resist += Effects.defs()[e].magic_resist * float(effects[e][2])
+	return resist
+
+
 ## How much of the healing over time the status effects leave, 0 for none.
 func regen_from_effects() -> float:
 	var pct := 100.0

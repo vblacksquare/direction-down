@@ -29,6 +29,7 @@ var _speed := 1.0
 var _fade_in := 0.08
 var _aims := false
 var _time := -1.0
+var _left := INF  # seconds a held clip still goes on; INF: it plays once
 var _from: Dictionary = {}  # bone -> the pose the clip before this one had it in
 var _now: Dictionary = {}
 
@@ -64,14 +65,26 @@ func playing() -> bool:
 	return _time >= 0.0
 
 
-## fade: seconds it takes to take the body over. aims: the torso and the arms follow the look.
-func start(anim: Animation, speed: float = 1.0, fade: float = 0.08, aims: bool = false) -> void:
+## Whether a clip that is held is playing: this one, or any.
+func holds(anim: Animation = null) -> bool:
+	return playing() and _left < INF and (anim == null or anim == _anim)
+
+
+## The held clip goes on for at least this long.
+func keep(seconds: float) -> void:
+	_left = maxf(_left, seconds)
+
+
+## fade: seconds it takes to take the body over. aims: the torso and the arms follow the look. held: above 0 it repeats, for
+## this many seconds after the last keep().
+func start(anim: Animation, speed: float = 1.0, fade: float = 0.08, aims: bool = false, held: float = 0.0) -> void:
 	_from = _now.duplicate() if playing() else {}
 	_anim = anim
 	_speed = speed
 	_fade_in = maxf(fade, 0.001)
 	_aims = aims
 	_time = 0.0
+	_left = held if held > 0.0 else INF
 	if not _tracks.has(anim):
 		var found := {}
 		for i in anim.get_track_count():
@@ -91,14 +104,15 @@ func advance(delta: float) -> void:
 	if not playing():
 		return
 	_time += delta * _speed
-	if _time >= _anim.length:
+	_left -= delta
+	if _left <= 0.0 or _left == INF and _time >= _anim.length:
 		stop()
 
 
 func _process_modification() -> void:
 	if not playing():
 		return
-	var out := 1.0 - smoothstep(_anim.length - FADE_OUT, _anim.length, _time)
+	var out := smoothstep(0.0, FADE_OUT, _left) if _left < INF else 1.0 - smoothstep(_anim.length - FADE_OUT, _anim.length, _time)
 	var weight := (1.0 if not _from.is_empty() else smoothstep(0.0, _fade_in, _time)) * out
 	var hips := _clip_pose(_hips)
 	var above := _sk.get_bone_parent(_hips)
@@ -118,7 +132,7 @@ func _process_modification() -> void:
 
 func _clip_pose(bone: int) -> Quaternion:
 	var track: int = _tracks[_anim].get(bone, -1)
-	return _anim.rotation_track_interpolate(track, _time) if track >= 0 else _sk.get_bone_rest(bone).basis.get_rotation_quaternion()
+	return _anim.rotation_track_interpolate(track, fmod(_time, _anim.length)) if track >= 0 else _sk.get_bone_rest(bone).basis.get_rotation_quaternion()
 
 
 ## Turns a bone to its pose in the clip, coming out of the one the clip before it had.

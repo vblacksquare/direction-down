@@ -863,6 +863,13 @@ func ref_effect_resist(r: Dictionary) -> float:
 	return enemies.fx_resist[r.id]
 
 
+## The same against magic.
+func ref_effect_magic_resist(r: Dictionary) -> float:
+	if r.kind == "player":
+		return (players[r.id] as Player).magic_resist_from_effects()
+	return enemies.fx_magic_resist[r.id]
+
+
 func take_dot_number() -> bool:
 	_dot_numbers += 1
 	return _dot_numbers <= Effects.MAX_DOT_NUMBERS
