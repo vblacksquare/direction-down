@@ -50,6 +50,7 @@ func _run() -> void:
 	await _check_captions()
 	await _check_calm()
 	await _check_held()
+	await _check_sight()
 	if FileAccess.file_exists(_path):
 		DirAccess.remove_absolute(_path)
 	print("[test] accessibility: %s" % ("ok" if _failed == 0 else "%d failed" % _failed))
@@ -197,6 +198,59 @@ func _check_held() -> void:
 	_check("mono folds both ears into one", both.call(), [[0.0, true]])
 	Settings.set_value("mono", false)
 	_check("... and lets go", both.call(), [[0.0, false]])
+
+
+# --- Crosshair and outlines ------------------------------------------------------
+
+func _check_sight() -> void:
+	var cross := Control.new()
+	cross.draw.connect(Hud.draw_crosshair.bind(cross))
+	add_child(cross)
+	Settings.set_value("crosshair_size", 2.0)
+	Settings.set_value("crosshair_color", 2)
+	Settings.set_value("crosshair_outline", 0.0)
+	cross.queue_redraw()
+	await _frames(2)
+	_check("the crosshair takes the chosen colour", Access.crosshair_color(UiStyle.bone), Access.CROSSHAIR_CHOICES[1])
+	cross.queue_free()
+	Settings.set_value("crosshair_size", 1.0)
+	Settings.set_value("crosshair_color", 0)
+	Settings.set_value("crosshair_outline", 1.0)
+
+	var view := EnemyView.new()
+	_world.add_child(view)
+	view.setup(true, _world.level)
+	await _frames(1)
+	var outlines: bool = Settings.values.outlines
+	Settings.values.outlines = false
+	view.apply_graphics()
+	var overlays := func() -> Array:
+		return view.get_children().filter(func(n: Node) -> bool: return n is MultiMeshInstance3D and n.material_overlay != null)
+	_check("no outlines asked for, none drawn", overlays.call().size(), 0)
+	Settings.set_value("enemy_outline", true)
+	await _frames(2)
+	var lit: Array = overlays.call()
+	_check("enemies are outlined in the danger colour", not lit.is_empty() and lit.all(func(n: MultiMeshInstance3D) -> bool:
+		return (n.material_overlay as ShaderMaterial).get_shader_parameter("color") in [Palette.DANGER, null]), true)
+	Settings.set_value("enemy_outline", false)
+	await _frames(2)
+	_check("... and not any more", overlays.call().size(), 0)
+	Settings.values.outlines = outlines
+	view.queue_free()
+
+	var drop := PickupView.new()
+	_world.add_child(drop)
+	drop.setup(_world, Content.items["armor_plate"])
+	Settings.set_value("pickup_outline", true)
+	await _frames(2)
+	var rings := func() -> int:
+		return drop.get_children().filter(func(n: Node) -> bool:
+			return n is MeshInstance3D and n.mesh == PickupView._ring_mesh and not n.is_queued_for_deletion()).size()
+	_check("an item on the ground gets its ring", rings.call(), 1)
+	Settings.set_value("pickup_outline", false)
+	await _frames(2)
+	_check("... and loses it", rings.call(), 0)
+	drop.queue_free()
 
 
 # --- Layout ----------------------------------------------------------------------

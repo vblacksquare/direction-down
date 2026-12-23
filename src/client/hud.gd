@@ -62,6 +62,8 @@ var _pickup_tween: Tween
 var _hint: InkPanel
 var _first_hints: FirstHints
 var _captions: Captions
+var _crosshair: Control
+var _crosshair_look: Array = []
 var _hint_label: Label
 ## Under the hint: how far the teammate at the player's feet is revived.
 var _hint_bar: HudWidgets.ThinBar
@@ -275,10 +277,8 @@ func _ready() -> void:
 	crosshair.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var lines := Control.new()
 	lines.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	lines.draw.connect(func() -> void:
-		for d: Vector2 in [Vector2.UP, Vector2.DOWN, Vector2.LEFT, Vector2.RIGHT]:
-			lines.draw_line(d * 6.0, d * 13.0, Color(0, 0, 0, 0.5), 4.0)
-			lines.draw_line(d * 6.0, d * 13.0, UiStyle.bone, 2.0))
+	lines.draw.connect(draw_crosshair.bind(lines))
+	_crosshair = lines
 	crosshair.add_child(lines)
 	_charge = HudWidgets.ChargeArc.new()
 	crosshair.add_child(_charge)
@@ -379,6 +379,19 @@ func _part(part_name: String, control: Control, block: String = "", outer: Contr
 	_parts[part_name] = HudPart.new(control, _root, _stash, _sheet, outer)
 
 
+## The four strokes round the middle, as large, coloured and edged as the settings have them.
+static func draw_crosshair(on: Control) -> void:
+	var k: float = Settings.values.crosshair_size
+	var edge: float = Settings.values.crosshair_outline
+	var color := Access.crosshair_color(UiStyle.bone)
+	for d: Vector2 in [Vector2.UP, Vector2.DOWN, Vector2.LEFT, Vector2.RIGHT]:
+		if edge > 0.0:
+			var over := maxf(edge - 1.0, 0.0)
+			on.draw_line(d * (6.0 * k - over), d * (13.0 * k + over), Color(0, 0, 0, 0.5 if edge <= 1.0 else 0.85),
+				2.0 * k + 2.0 * edge)
+		on.draw_line(d * 6.0 * k, d * 13.0 * k, color, 2.0 * k)
+
+
 ## Room for what has grown (large interface or texts): the minimap and the item strip go below the blocks over
 ## them, a long strip takes more to a row and then shrinks, and the newcomer's hint goes above the corner blocks
 ## when there is no room between them. A part a mod has placed stays where it was put.
@@ -461,6 +474,10 @@ func _process(delta: float) -> void:
 func _update(delta: float) -> void:
 	_minimap.world = world
 	_captions.world = world
+	var look := [Settings.values.crosshair_size, Settings.values.crosshair_color, Settings.values.crosshair_outline]
+	if look != _crosshair_look:
+		_crosshair_look = look
+		_crosshair.queue_redraw()
 	_arrange()
 	var t := int(world.run_time)
 	_timer_label.text = "%02d:%02d" % [t / 60, t % 60]
