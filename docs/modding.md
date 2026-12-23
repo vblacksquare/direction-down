@@ -188,7 +188,7 @@ my_mod/
   mod.json
   main.gd
   lang/ru.json
-  icons/          optional: <item or ability id>.svg (or .png)
+  icons/          optional: <item or ability id>.svg (or .png), pack_<pack id>.svg (or .png)
 ```
 
 An icon is one of two kinds:
@@ -199,7 +199,8 @@ An icon is one of two kinds:
 - `.svg`: a white sign (`stroke="#fff"` on a 24×24 view box works best), which the HUD tints in the item's rarity
   colour or the ability's colour. It goes first when there are both.
 
-An item or ability without an icon shows the first letters of its name instead. The base pack's pictures are
+An item or ability without an icon shows the first letters of its name instead. A pack's picture on its page in the
+item browser is `icons/pack_<id>.png`; without one the page shows three of its cards. The pictures of the game's packs are
 generated: simple chunky low-poly objects, matte shading, faded cold colours, light from the upper left, a
 little large-scale wear, one faint glow, a transparent background. `tools/icons/cut_sheet.gd` cuts a sheet of
 such items into 256x256 icons.
@@ -470,7 +471,7 @@ never checked. Private repositories are not supported.
 | `api.stat({...})` | Stat: `id`, `default`, `min`, `max`, `percent`, `unit`, `flag`, `group`, `headline` |
 | `api.access_preset({...})` | A ready set of accessibility settings: `id`, `name_key`, `values` (setting → value), offered with the game's own (see [Accessibility](#accessibility), since API 1.16) |
 | `api.rarity({...})` | Rarity: `id` (its name is `RARITY_<ID>` in `lang/ru.json`), `color`, `weight` (how often enemies get its items; chests have their own weights), `pickup_sound`, `mark` and `blind_colors` (see [Accessibility](#accessibility)) |
-| `api.pack({...})` | Pack of cards: `id`, `weight` (its chance against the other packs in a chest, default 100; 0: never), `color` (its accent in the item browser); its name is `PACK_<ID>` in `lang/ru.json`, a description `PACK_<ID>_DESC` is optional. Core has `base`, the cards that only raise stats (`mods/core/base_pack.gd`), `harvest`, on hit and on kill (`mods/core/harvest_pack.gd`), `brink`, risk, movement and abilities (`mods/core/brink_pack.gd`), and `innate`, what characters start with (`mods/core/innate_pack.gd`). Every pack with items gets a page in the item browser (hook `items.page`) |
+| `api.pack({...})` | Pack of cards: `id`, `weight` (its chance against the other packs in a chest, default 100, as all of the game's that chests give; 0: never), `color` (its accent in the item browser); its picture is `icons/pack_<id>.png`, its name is `PACK_<ID>` in `lang/ru.json`, a description `PACK_<ID>_DESC` is optional. Core has `base`, the cards that only raise stats (`mods/core/base_pack.gd`), `harvest`, on hit and on kill (`mods/core/harvest_pack.gd`), `brink`, risk, movement and abilities (`mods/core/brink_pack.gd`), and `innate`, what characters start with (`mods/core/innate_pack.gd`). Every pack with items gets a page in the item browser (hook `items.page`) |
 | `api.item({...})` | Item (a card): `id`, `pack` (id of the pack it belongs to; without one neither chests nor the director give it, which is right only for the own items of elites and bosses, made `hidden`), `rarity`, `stats` (value per copy), `mana_stats` and `mana_neutral` (see [Stats and item texts](#stats-and-item-texts)), `values` (numbers of its behaviour), `triggers` (what it does, see [Items that act](#items-that-act)), `enemy_allowed`, `chest_allowed`, `droppable` (see Passing items), `ability` (id of the ability it grants), `enemy_attacks` (attacks an enemy carrying it uses, see Bosses), `hidden`, `innate` (see Movement), `mounts`, `particles`, `particle_color` (see [Accessories](#accessories)) |
 | `api.enemy({...})` | Enemy: `id`, `health`, `speed`, `damage`, `attack_range`, `attack_cooldown`, `radius`, `height`, `cost`, `gold`, `min_difficulty`, `weight`, `color`, `control_resist`, `mass` (how hard it is to push, see [Weight of blows](#weight-of-blows)), `model` (.glb; an animated one times the attack, see `tools/blender/ANIMATION.md`); ranged: `projectile`, `preferred_range`, `spread` (degrees); flying: `fly_height`; climbing walls of any height and over other enemies (a pressing horde piles up, riders move with what they stand on): `climbs`; how far such a melee climber leaps at a player hanging within it, or down onto one below: `pounce` (metres, 0: never); leaping onto ledges and onto enemies in the way, then running over their backs: `jump_height` (metres); a short scramble over a body in its way, for one that does not leap: `hop` (metres, see [Enemy movement](#enemy-movement)); sounds: `attack_sound`, `death_sound`; how it comes into the world: `appear`, see [Coming into the world](#coming-into-the-world); marks on the ground: `tracks`, `remains`; how its body goes: `death`, `death_view`, see [Enemy deaths](#enemy-deaths); how it holds itself when worn down: `bearings`, see [Worn down and hit hard](#worn-down-and-hit-hard); a boss: `boss`, see Bosses; its own mind: `behavior`, see [Enemy behaviour](#enemy-behaviour); how it comes at players, alone and in a crowd: `tactics` (since API 1.19), see [Moods and swarms](#moods-and-swarms) |
 | `api.mood({...})` | Since API 1.19: a way for a lone enemy to act for a few seconds, see [Moods and swarms](#moods-and-swarms) |

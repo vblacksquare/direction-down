@@ -13,7 +13,7 @@ func _init(p_api: ModApi) -> void:
 
 
 func register() -> void:
-	api.pack({"id": PACK, "weight": 100.0})
+	api.pack({"id": PACK})
 	_white()
 	_green()
 	_red()

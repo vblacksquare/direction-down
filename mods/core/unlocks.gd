@@ -22,7 +22,7 @@ func register() -> void:
 
 
 func _cards() -> void:
-	api.pack({"id": PACK, "weight": 30.0, "color": Color("#b08a6a")})
+	api.pack({"id": PACK, "color": Color("#b08a6a")})
 	_card("vow_weight", "white", {"armor": 10.0, "move_speed_pct": -10.0})
 	_card("vow_fever", "white", {"attack_speed_pct": 30.0, "max_health": -20.0})
 	_card("vow_glass", "green", {"damage_pct": 35.0, "max_health": -25.0})
