@@ -71,7 +71,7 @@ func _check_two_and_three() -> void:
 	_spawn(2, "spider", Vector3(6.0, 0.0, 0.0))
 	var bars := _build()
 	_check("two have a bar each", bars.map(func(b: Dictionary) -> int: return b.count), [1, 1])
-	_check("... with the name", bars[0].name, "МЕРЗКИЙ ШКРЯБУН")
+	_check("... with the name", bars[0].name, "ШКРЕБУНОК")
 	var low: float = bars[0].position.y
 	Dials.set_value("enemy_size", 3.0, "test")
 	var height := _world.enemy_view.height_of(_world.enemy_view.cur.values()[0][1], 0)
@@ -80,7 +80,7 @@ func _check_two_and_three() -> void:
 	_spawn(1, "spider", Vector3(6.0, 0.0, 1.0))
 	bars = _build()
 	_check("three share one", bars.map(func(b: Dictionary) -> int: return b.count), [3])
-	_check("... that says how many", bars[0].name, "×3  МЕРЗКИЙ ШКРЯБУН")
+	_check("... that says how many", bars[0].name, "×3  ШКРЕБУНОК")
 	_reset()
 	_spawn(2, "spider", Vector3(6.0, 0.0, 0.0))
 	_spawn(1, "spider", Vector3(6.0, 0.0, 6.0))
@@ -95,7 +95,7 @@ func _check_crowd() -> void:
 	for s in slots:
 		full += roundf(e.max_hp[s])
 	var bar: Dictionary = _build()[0]
-	_check("a crowd says how many it is", bar.name, "×10  МЕРЗКИЙ ШКРЯБУН")
+	_check("a crowd says how many it is", bar.name, "×10  ШКРЕБУНОК")
 	_check("... and its health in all", bar.text, "%d / %d" % [ceili(full), ceili(full)])
 	var key: String = bar.key
 	e.hp[slots[9]] = 0.5 * e.max_hp[slots[9]]
@@ -126,7 +126,7 @@ func _check_types() -> void:
 	_check("a third spider: the spiders share one", _build().map(counts), [3, 1, 1])
 	_spawn(1, "golem", Vector3(6.0, 0.0, 1.0))
 	var names := _build().map(func(b: Dictionary) -> String: return b.name)
-	_check("a third golem: a bar for each type", names, ["×3  МЕРЗКИЙ ШКРЯБУН", "×3  МАЛЫШ БУЛДЫГАН"])
+	_check("a third golem: a bar for each type", names, ["×3  ШКРЕБУНОК", "×3  МАЛЫШ БУЛДЫГАН"])
 	_check("... and they stay two", _build().map(counts), [3, 3])
 	_reset()
 
@@ -138,7 +138,7 @@ func _check_apart() -> void:
 	_spawn(1, "spider", Vector3(6.0, 0.0, 0.5), 1.0, "fiery")
 	var elite: Dictionary = _build()[2]
 	_check("an elite in a crowd keeps its own, its epithet in front", [elite.count, elite.name, elite.color],
-		[1, "ПОДГОРЕВШИЙ МЕРЗКИЙ ШКРЯБУН", _world.enemy_view.elites()[_world.enemies.elite[14] - 1].color])
+		[1, "ПОДГОРЕВШИЙ ШКРЕБУНОК", _world.enemy_view.elites()[_world.enemies.elite[14] - 1].color])
 	var fiery: EliteDef = Content.elites["fiery"]
 	_check("... in the gender of the name", Describe.enemy_name(Content.enemies["wisp"], fiery), "Подгоревшая Огненная плотня")
 	_check("... an ordinary one has none", Describe.enemy_name(Content.enemies["golem"], null), "Малыш булдыган")
@@ -204,9 +204,9 @@ func _check_drawing() -> void:
 
 ## Draws a crowd, an elite and one under effects with and without a sign; an error fails the test.
 func _check_paint() -> void:
-	var one := {"key": "1/1", "slots": [1], "count": 1, "name": "МЕРЗКИЙ ШКРЯБУН", "color": Ink.BONE, "share": 0.4, "text": "",
+	var one := {"key": "1/1", "slots": [1], "count": 1, "name": "ШКРЕБУНОК", "color": Ink.BONE, "share": 0.4, "text": "",
 		"effects": [[0, 1], [1, 12]], "position": Vector3.ZERO, "wide": false}
-	var crowd := one.merged({"name": "×12  МЕРЗКИЙ ШКРЯБУН", "share": 0.0, "text": "0 / 600", "wide": true}, true)
+	var crowd := one.merged({"name": "×12  ШКРЕБУНОК", "share": 0.0, "text": "0 / 600", "wide": true}, true)
 	_bars._placed = [[one, Vector2(300.0, 200.0), 1.0, 1.0, 5.0], [crowd, Vector2(300.0, 400.0), 0.7, 0.5, 5.0]]
 	var drawn := [0]
 	_bars.draw.connect(func() -> void: drawn[0] += 1)

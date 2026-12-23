@@ -1777,7 +1777,7 @@ api.elite({"id": "armored", "items": {"thorn_hide": 1}, "color": Color(0.7, 0.45
 # lang/ru.json: "ELITE_ARMORED_NAME": "Ржавый|Ржавая|Ржавое"
 ```
 
-The name is an epithet put in front of the enemy's: «Ржавый Мерзкий шкрябун». In a language with genders give its
+The name is an epithet put in front of the enemy's: «Ржавый Шкребунок». In a language with genders give its
 masculine, feminine and neuter forms with `|` between them; one form alone suits every enemy. An enemy whose name is
 not masculine says so in the text `ENEMY_<ID>_GENDER`: `"f"` or `"n"`.
 
