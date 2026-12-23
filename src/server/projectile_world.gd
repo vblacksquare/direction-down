@@ -265,7 +265,9 @@ func _body_at(i: int, p: Vector3, r: float, targets: Array) -> Dictionary:
 			var reach := r + PLAYER_RADIUS * size
 			if p.distance_squared_to(Vector3(feet.x, axis_y, feet.z)) <= reach * reach:
 				var body := {"kind": "player", "id": t[0]}
-				if not world.ref_invulnerable(body) and not _has_met(i, body):
+				# A minion's shot flies past its own team.
+				if not world.ref_invulnerable(body) and not _has_met(i, body) \
+						and not (world.teams.active and world.teams.spares(world.decode_ref(owner[i]), body)):
 					return body
 		return _side_body(i, p, r) if world.enemies.sides.sided > 0 else {}
 	if world.friendly_fire or world.teams.active:
@@ -325,8 +327,10 @@ func _side_body(i: int, p: Vector3, r: float) -> Dictionary:
 	var enemies := world.enemies
 	var sides := enemies.sides
 	var among: Variant = sides.slots() if team[i] == EnemySides.HOSTILE else range(enemies.size)
+	# The team the shot flies for: the minions of another are of the same side and still foes.
+	var of_team := world.teams.of_body(world.decode_ref(owner[i])) if world.teams.active else ""
 	for e: int in among:
-		if enemies.alive[e] == 1 and sides.side[e] != team[i] \
+		if enemies.alive[e] == 1 and (sides.side[e] != team[i] or Teams.apart(of_team, sides.team_id(e))) \
 				and enemies.center_of(e).distance_to(p) <= r + enemies.radius_of(e) * 1.2 \
 				and not _has_met(i, {"kind": "enemy", "id": e}):
 			return {"kind": "enemy", "id": e}

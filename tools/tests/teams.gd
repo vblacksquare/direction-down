@@ -181,6 +181,17 @@ func _check_shots() -> void:
 	_check("a shot flies past a teammate into the other team", [_c.hp, _b.hp < 1000.0], [1000.0, true])
 	var shot := _world.shot_ray(A, _a.middle(), Vector3.FORWARD, 30.0)
 	_check("... and so does a ray", shot.body, B)
+	_reset()
+	var mine := _world.spawn_ally("t_still", HOME + Vector3(8.0, 0.0, 0.0), A)
+	var other := _world.spawn_ally("t_still", HOME + Vector3(8.0, 0.0, -4.0), B)
+	var e := _world.enemies
+	_c.position = e.pos[mine] + Vector3(0.0, 0.0, -2.0)
+	_world.projectiles.spawn("t_bolt", _body(mine), e.pos[mine] + Vector3(0.0, 0.9, -0.6), Vector3.FORWARD * 40.0, 10.0)
+	for k in 30:
+		_world.projectiles.step(DT)
+	_check("a minion's shot flies past its team into the other's minion", [_c.hp, e.hp[other]], [1000.0, 90.0])
+	_reset()
+	_b.position = HOME + Vector3(0.0, 0.0, -5.0)
 	_check("a blast reaches the other team alone",
 		_world.projectiles.explode(A, true, _b.position, 5.0, 10.0, "physical", 0.0), [B])
 
