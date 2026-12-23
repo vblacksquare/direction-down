@@ -166,7 +166,6 @@ var _restart_timeout := RestartVote.DEFAULT_TIMEOUT
 ## --test-end-run=SEC[:won]: ends the run at that run time.
 var _test_end_run := 0.0
 var _dot_numbers := 0
-var _sent_enemy_effects := false
 var _test_effects := false
 var _test_effect_timer := 0.0
 ## Test switch (--revive-after=SEC): dead players come back on their own. Peer id -> seconds dead.
@@ -616,11 +615,7 @@ func _broadcast_snapshot() -> void:
 	var bytes := 0
 	# The effects and the full health of enemies travel as events, 10 times a second.
 	if tick % (NetConst.SNAPSHOT_EVERY * 3) == 0:
-		var fx := enemies.effect_events()
-		var any := not (fx[0][1] as PackedByteArray).is_empty()
-		if any or _sent_enemy_effects:
-			events.append_array(fx)
-		_sent_enemy_effects = any
+		events.append_array(enemies.effect_changes())
 		events.append_array(enemies.health_events())
 	# Split so that no packet exceeds the MTU: a fragmented one is lost whole.
 	var player_parts := PacketSplit.by_size(pl, PLAYERS_PER_PACKET)

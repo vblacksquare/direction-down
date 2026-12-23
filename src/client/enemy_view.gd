@@ -382,20 +382,28 @@ func _progress(c: Array, now: float) -> float:
 	return clampf((now - float(c[7])) / float(c[8]), 0.0, 1.0 if _paused else MAX_OVERSHOOT)
 
 
-## Replaces the effects of the enemies in slots [from, to) (EnemyWorld.effect_events).
+## Replaces the effects of the enemies in slots [from, to) (EnemyWorld.effect_events) and of those the records are of
+## (EnemyWorld.effect_changes): a record without effects leaves its enemy with none.
 func set_effects(b: PackedByteArray, from: int, to: int) -> void:
 	var before := {}  # slot -> the effect it showed
-	for slot: int in _effects.keys():
-		if slot >= from and slot < to:
-			before[slot] = _effects[slot][0]
-			_effects.erase(slot)
+	if to > from:
+		for slot: int in _effects.keys():
+			if slot >= from and slot < to:
+				before[slot] = _effects[slot][0]
+				_effects.erase(slot)
 	var o := 0
 	while o + EnemyWorld.EFFECT_HEADER <= b.size():
 		var end := o + EnemyWorld.EFFECT_HEADER + b[o + 4] * 2
-		_effects[b.decode_u16(o)] = [b[o + 2], b[o + 3] & ~EnemyWorld.EFFECT_FLAMES,
-			b[o + 3] & EnemyWorld.EFFECT_FLAMES != 0, b.slice(o + EnemyWorld.EFFECT_HEADER, end)]
-		if _visuals and before.get(b.decode_u16(o), -1) != b[o + 2]:
-			_effect_sound(b.decode_u16(o), b[o + 2])
+		var slot := b.decode_u16(o)
+		if _effects.has(slot):
+			before[slot] = _effects[slot][0]
+		if b[o + 4] == 0:
+			_effects.erase(slot)
+		else:
+			_effects[slot] = [b[o + 2], b[o + 3] & ~EnemyWorld.EFFECT_FLAMES, b[o + 3] & EnemyWorld.EFFECT_FLAMES != 0,
+				b.slice(o + EnemyWorld.EFFECT_HEADER, end)]
+			if _visuals and before.get(slot, -1) != b[o + 2]:
+				_effect_sound(slot, b[o + 2])
 		o = end
 
 

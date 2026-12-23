@@ -91,6 +91,8 @@ const EFFECT_FLAMES := 0x80
 ## Bytes of an "ehp" record, and in how many calls of health_events() everybody has been told again.
 const HEALTH_RECORD := 7
 const HEALTH_ROUND := 20
+## In how many calls of effect_changes() everybody's effects have been told again.
+const EFFECT_ROUND := 20
 
 var world: World
 var defs: Array[EnemyDef] = []
@@ -107,6 +109,9 @@ var hp := PackedFloat32Array()
 var max_hp := PackedFloat32Array()
 ## The full health clients were last told (health_events), 0 for a new enemy.
 var _told_health := PackedFloat32Array()
+## Per slot: hash of the effect record effect_changes() told of last, 0 for no effects.
+var _told_effects := PackedInt64Array()
+var _effect_turn := 0
 var _health_turn := 0
 var attack_cd := PackedFloat32Array()
 ## Counts attacks as they start, so clients know when to play the animation (EnemyCodec sends it mod 4).
@@ -1253,6 +1258,39 @@ func effect_events() -> Array:
 			b = PackedByteArray()
 		b.append_array(r)
 	out.append(["efx", b, from, MAX_SLOT])
+	return out
+
+
+## What effect_events() would tell that is news: ["efx", records, 0, 0] events, which replace the slots of their records
+## only; a record without effects clears its slot. Told: whoever's effects changed since the last call and, every call, a
+## further part of all the others, for lost packets and newcomers.
+func effect_changes() -> Array:
+	var out: Array = []
+	var b := PackedByteArray()
+	var now := {}  # slot -> record
+	for r in _effect_records():
+		now[r.decode_u16(0)] = r
+	_effect_turn = (_effect_turn + 1) % EFFECT_ROUND
+	if _told_effects.size() < size:
+		_told_effects.resize(size)
+	for i in size:
+		if alive[i] == 0:
+			_told_effects[i] = 0
+			continue
+		var r: Variant = now.get(i)
+		var key := 0 if r == null else hash(r)
+		if _told_effects[i] == key and i % EFFECT_ROUND != _effect_turn:
+			continue
+		_told_effects[i] = key
+		if r == null:
+			r = PackedByteArray([0, 0, gen[i], 0, 0])
+			r.encode_u16(0, i)
+		if b.size() + r.size() > EFFECT_EVENT_BYTES:
+			out.append(["efx", b, 0, 0])
+			b = PackedByteArray()
+		b.append_array(r)
+	if not b.is_empty():
+		out.append(["efx", b, 0, 0])
 	return out
 
 

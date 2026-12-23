@@ -27,6 +27,7 @@ func _physics_process(_delta: float) -> void:
 	if _frames != 3:
 		return
 	_check_effect_events()
+	_check_effect_changes()
 	_check_split()
 	_check_enemy_packets()
 	print("[test] packets: %s" % ("ok" if _failed == 0 else "%d failed" % _failed))
@@ -68,6 +69,45 @@ func _check_effect_events() -> void:
 	var none := enemies.effect_events()
 	_check("no tints: one empty event for all slots", [none.size(), none[0][1].size(), none[0][2], none[0][3]],
 		[1, 0, 0, EnemyWorld.MAX_SLOT])
+
+
+## What the server really sends: only what changed, with everybody told again now and then.
+func _check_effect_changes() -> void:
+	var enemies := _world.enemies
+	var slots: Array[int] = []
+	for i in ENEMIES:
+		slots.append(enemies.spawn("spider", Vector3(i % 40, 0.0, i / 40), {}, 1.0))
+		if i % 2 == 0:
+			enemies.add_effect(slots[i], 0, 60.0, 1, 1.0, 0)
+	var view := EnemyView.new()
+	view.setup(false, _world.level)
+	var bytes := func(events: Array) -> int:
+		var n := 0
+		for e: Array in events:
+			view.set_effects(e[1], e[2], e[3])
+			n += (e[1] as PackedByteArray).size()
+		return n
+	var all: int = bytes.call(enemies.effect_changes())
+	_check("the first call tells of everybody with an effect", view._effects.size(), ENEMIES / 2)
+	var quiet: int = bytes.call(enemies.effect_changes())
+	_check("then only the turn's share is repeated (%d of %d B)" % [quiet, all], quiet < all / 8, true)
+	_check("... and nothing is lost by it", view._effects.size(), ENEMIES / 2)
+	enemies.add_effect(slots[1], 0, 60.0, 1, 1.0, 0)
+	bytes.call(enemies.effect_changes())
+	_check("a new effect is told at once", view._effects.has(slots[1]), true)
+	enemies._clear_effects(slots[1])
+	bytes.call(enemies.effect_changes())
+	_check("... and its end", view._effects.has(slots[1]), false)
+	var late := EnemyView.new()
+	late.setup(false, _world.level)
+	for n in EnemyWorld.EFFECT_ROUND:
+		for e: Array in enemies.effect_changes():
+			late.set_effects(e[1], e[2], e[3])
+	_check("whoever joins has it all after a round", late._effects.size(), view._effects.size())
+	view.free()
+	late.free()
+	for i in enemies.size:
+		enemies.kill(i)
 
 
 func _check_split() -> void:

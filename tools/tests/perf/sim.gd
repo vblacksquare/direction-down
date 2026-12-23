@@ -157,7 +157,7 @@ func _snapshot() -> Array:
 	_time("replicator.prepare", t)
 	if _tick % 3 == 0:
 		t = Time.get_ticks_usec()
-		_world.events.append_array(_world.enemies.effect_events())
+		_world.events.append_array(_world.enemies.effect_changes())
 		_time("effect_events", t)
 		t = Time.get_ticks_usec()
 		_world.events.append_array(_world.enemies.health_events())
