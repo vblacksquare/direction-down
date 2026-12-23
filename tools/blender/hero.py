@@ -1963,48 +1963,6 @@ def belt(body, mats, tree):
     return out
 
 
-def thigh_sheath(body, mats):
-    """A sheath strapped to the outside of the right thigh, the grip of a spare knife sticking out."""
-    coll = body.users_collection[0]
-    out = []
-    for z0 in (0.755, 0.625):
-        lo, hi = z0, z0 + 0.026
-        strap = _region_copy(body, "thigh_strap", [((0, 0, 1), (0, 0, lo)), ((0, 0, 1), (0, 0, hi))],
-                             lambda co, lo=lo, hi=hi: 0.01 < co.x < 0.25 and lo < co.z < hi, min_faces=8)
-        _loosen(strap, lambda co: _jeans_offset(co) + 0.007, smooth=1)
-        strap.modifiers["thickness"].thickness = 0.005
-        strap.data.materials.append(mats["belt"])
-        out.append(strap)
-    top, tip = Vector((0.197, -0.014, 0.81)), Vector((0.19, 0.022, 0.565))
-    pts = [top + (tip - top) * (k / 12) for k in range(13)]
-    sheath = _sweep(pts, lambda t: [(0.009 * (1 - 0.4 * t) * math.cos(a), (0.027 * (1 - t) ** 0.5 + 0.005) * math.sin(a))
-                                    for a in (2 * math.pi * i / 12 for i in range(12))], (1, 0, 0))
-    out.append(_solid("sheath", *sheath, coll, [mats["belt"]], smooth=True))
-    axis = (top - tip).normalized()
-    throat = _sweep([top - axis * 0.012, top + axis * 0.004],
-                    lambda t: [(0.012 * math.cos(a), 0.031 * math.sin(a)) for a in (2 * math.pi * i / 12 for i in range(12))],
-                    (1, 0, 0))
-    out.append(_solid("sheath_throat", *throat, coll, [mats["steel"]], smooth=True))
-    grip = _sweep([top + axis * 0.004, top + axis * 0.085], lambda t: _circle(0.0115, 10), (1, 0, 0))
-    pommel = _sweep([top + axis * 0.085, top + axis * 0.097], lambda t: _circle(0.014 * (1 - 0.4 * t), 10), (1, 0, 0))
-    out.append(_solid("spare_grip", *grip, coll, [mats["grip"]], smooth=True))
-    out.append(_solid("spare_pommel", *pommel, coll, [mats["steel"]], smooth=True))
-    # a glowing line down the front edge of the sheath
-    edge = [p + _sheath_edge(p, top, tip) for p in pts[1:-2]]
-    out.append(_solid("sheath_neon", *_sweep(edge, lambda t: _rect(0.0035, 0.0015), (1, 0, 0)), coll, [mats["neon"]]))
-    return out
-
-
-def _sheath_edge(p, top, tip):
-    """From a point on the sheath's axis to its front edge (the sheath is widest across, along Y)."""
-    t = (p - top).length / (tip - top).length
-    axis = (tip - top).normalized()
-    across = Vector((1, 0, 0)).cross(axis).normalized()
-    if across.y < 0:
-        across = -across
-    return across * ((0.027 * (1 - t) ** 0.5 + 0.005) + 0.0005)
-
-
 def jeans_cuffs(body, mats):
     """The left leg of the jeans rolled up once at the hem (the right one is torn)."""
     cuts = [((0, 0, 1), (0, 0, JEANS_HEM)), ((0, 0, 1), (0, 0, JEANS_HEM + 0.04))]
@@ -2076,13 +2034,12 @@ def sling(body, mats, tree):
 
 
 def gear(body, mats):
-    """Sneakers, belt and pouches, the thigh sheath, rolled cuffs, dog tags."""
+    """Sneakers, belt and pouches, rolled cuffs, dog tags."""
     tree = _body_tree(body)
     out = []
     for side, sx in (("L", -1), ("R", 1)):
         out += sneaker(body, side, sx, mats)
     out += belt(body, mats, tree)
-    out += thigh_sheath(body, mats)
     out += jeans_cuffs(body, mats)
     out += dog_tags(body, mats, tree)
     out += sling(body, mats, tree)

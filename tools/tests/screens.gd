@@ -44,6 +44,7 @@ func _run() -> void:
 	await _check_looked_at_character()
 	await _check_damage_numbers()
 	_check_key_hints()
+	_check_pause()
 	_check_packed_icon()
 	await _check_full_bars()
 	await _check_mod_warning()
@@ -72,7 +73,10 @@ func _check_sheet() -> void:
 	Input.action_press("stat_sheet")
 	await get_tree().process_frame
 	hud._process(0.016)
-	_check("held Tab shows the sheet", hud._sheet.visible, true)
+	_check("Tab opens the sheet", hud._sheet.visible, true)
+	Input.action_release("stat_sheet")
+	hud._process(0.016)
+	_check("... and it stays when the key is let go", hud._sheet.visible, true)
 	_check("... with the drop hint", hud._sheet._drop_hint.visible, true)
 	await get_tree().process_frame
 	hud._sheet.hover(_center_of(hud._sheet, "armor_plate"))
@@ -91,7 +95,15 @@ func _check_sheet() -> void:
 	hud._process(0.016)
 	hud._sheet._input(drop)
 	_check("not under the in-game menu", [hud._sheet.visible, dropped], [false, []])
+	Input.action_release("stat_sheet")
 	hud.menu_open = false
+	hud._process(0.016)
+	_check("... nor back by itself after it", hud._sheet.visible, false)
+	await _tab(hud)
+	_check("Tab opens it again", hud._sheet.visible, true)
+	await _tab(hud)
+	_check("... and closes it", hud._sheet.visible, false)
+	await _tab(hud)
 	_world.run_over = true
 	hud._process(0.016)
 	hud._sheet._input(drop)
@@ -100,6 +112,19 @@ func _check_sheet() -> void:
 	Input.action_release("stat_sheet")
 	remove_child(hud)
 	hud.queue_free()
+
+
+## One press of the sheet's key, whether it was down before or not.
+func _tab(hud: Hud) -> void:
+	for down: bool in [false, true, false]:
+		if down:
+			Input.action_press("stat_sheet")
+		else:
+			Input.action_release("stat_sheet")
+		# A press counts for the whole frame it came in.
+		await get_tree().process_frame
+		await get_tree().process_frame
+	hud._process(0.016)
 
 
 func _center_of(sheet: StatSheet, item_id: String) -> Vector2:
@@ -128,7 +153,7 @@ func _check_hover() -> void:
 		await get_tree().process_frame
 	var sheet := hud._sheet
 	_check("no effects: nothing at the top", sheet._effects.visible, false)
-	_check_sheet_numbers(sheet, me)
+	await _check_sheet_numbers(sheet, me)
 	Effects.apply(_world, {"kind": "none"}, {"kind": "player", "id": 1}, "armor_break", -1.0, 1.0, 2)
 	Barriers.add(_world, {"kind": "player", "id": 1}, 35.0)
 	for id: String in Content.effects:
@@ -171,8 +196,7 @@ func _check_hover() -> void:
 	hud._last_life = -1.0  # no hit: this world has no enemies on screen to look for
 	hud._process(0.016)
 	_check("they are over: no chips, no tips", [sheet._chips.size(), sheet._effects.visible], [0, false])
-	Input.action_release("stat_sheet")
-	hud._process(0.016)
+	await _tab(hud)
 	_check("closed: the HUD is whole again", hud._covered.all(func(c: Control) -> bool: return c.visible), true)
 	remove_child(hud)
 	hud.queue_free()
@@ -189,10 +213,27 @@ func _check_sheet_numbers(sheet: StatSheet, me: Player) -> void:
 		(sheet._cells.find_key("nanobots") as StatSheet.ItemCell).gain], ["+8", "+1/с"])
 	_check("no item of the base pack is without it", sheet._cells.keys().filter(func(c: StatSheet.ItemCell) -> bool:
 		return c.gain == "" and Content.items[sheet._cells[c]].pack == "base"), [])
+	var stats := me.stats.duplicate()
+	me.stats["move_speed_pct"] = 77.0
+	me.stats["control_resist"] = 33.0
+	sheet.update(me)
+	_check("numbers follow while it is open", ["+77%" in _texts(sheet._headlines), "33%" in _texts(sheet._stats)], [true, true])
+	me.stats["move_speed_pct"] = 78.0
+	var entry := sheet._headlines.get_child(0)
+	sheet.update(me)
+	_check("... without making the list anew", ["+78%" in _texts(sheet._headlines), sheet._headlines.get_child(0) == entry], [true, true])
+	me.stats = stats
+	sheet.update(me)
+	await get_tree().process_frame
+	await get_tree().process_frame
 	var lists: Array = [sheet._headlines, sheet._stats, sheet._items]
 	for list: Control in lists:
 		var room := (list.get_parent() as Control).get_parent() if list == sheet._items else sheet._panels[0]
 		_check("%s keeps inside its panel's width" % list.name, list.get_global_rect().end.x <= (room as Control).get_global_rect().end.x, true)
+	var left := sheet._panels[0] as InkPanel
+	var right := sheet._panels[1] as InkPanel
+	_check("the text keeps off the leaning sides", [left.get_theme_constant("margin_right") - left.cut.y >= 20.0,
+		right.get_theme_constant("margin_left") - right.cut.x >= 20.0], [true, true])
 	var first_row := sheet._cells.keys().filter(func(c: Control) -> bool: return c.position.y == 0.0)
 	_check("five items to a row, the scroll bar beside them", first_row.size(), 5)
 
@@ -262,8 +303,7 @@ func _check_levels() -> void:
 		["Урон: 55 → 60 (+5 за уровень)", "stun: 1.1 с → 1.2 с (+0.1 с за уровень)", "Зарядов: 2 → 3 (+1 за уровень)"])
 	_check("... the ones the ability reads", spear.upgrade("damage", 1000), 5045.0)
 	spear.upgrades = {}
-	Input.action_release("stat_sheet")
-	hud._process(0.016)
+	await _tab(hud)
 	_check("closed: no tip, the mouse is the hero's", [hud._tip.visible, me.sheet_open], [false, false])
 	remove_child(hud)
 	hud.queue_free()
@@ -473,14 +513,47 @@ func _check_damage_numbers() -> void:
 ## The hints name the key the action is bound to.
 func _check_key_hints() -> void:
 	var me := _world.local_player
-	_check("the default key", _hints(me), ["E", "E", "P", "P"])
+	_check("the default key", _hints(me), ["E", "E", "P"])
 	Binds.set_event("interact", _key(KEY_T))
 	Binds.set_event("pause", _key(KEY_O))
-	_check("a rebound key", _hints(me), ["T", "T", "O", "O"])
+	_check("a rebound key", _hints(me), ["T", "T", "O"])
 	InputSetup.reset()
 
 
-## The keys named by: the hint at a map object, at the boss point, on the pause screen, in the in-game menu.
+## The menu pauses and goes on; over the game a pause is only a word at the timer.
+func _check_pause() -> void:
+	var hud := Hud.new()
+	add_child(hud)
+	hud.world = _world
+	var menu := GameMenu.new()
+	menu.world = _world
+	add_child(menu)
+	var state := func() -> Array:
+		hud._process(0.016)
+		menu._process(0.016)
+		return [menu._pause.text, menu._note.text, hud._difficulty_label.text == "ПАУЗА", hud._center_band.visible]
+	_check("the menu has a pause", [menu._pause.visible, state.call()[0], state.call()[2]], [true, "ПАУЗА", false])
+	_world.paused = true
+	_world.pause_by = "Me"
+	_check("paused: it can be ended, no band across the screen", state.call(), ["СНЯТЬ ПАУЗУ", "Пауза: Me", true, false])
+	_world.pause_disconnect = true
+	_check("... who was lost", state.call()[1], "Пауза: Me отключился")
+	_world.pause_disconnect = false
+	_world.resume_in = 2.5
+	_check("the end of it is counted", state.call(), ["ПАУЗА", "Продолжаем через 3 (Me)", true, true])
+	_world.resume_in = 0.0
+	_world.paused = false
+	_check("over: nothing is left of it", state.call().slice(2), [false, false])
+	_world.run_over = true
+	menu._process(0.016)
+	_check("a finished run has no pause", menu._pause.visible, false)
+	_world.run_over = false
+	for c: Node in [hud, menu]:
+		remove_child(c)
+		c.queue_free()
+
+
+## The keys named by: the hint at a map object, at the boss point, in the in-game menu.
 func _hints(me: Player) -> Array:
 	var object: Dictionary = _world.objects.list.values()[0]
 	me.position = object.pos
@@ -490,15 +563,6 @@ func _hints(me: Player) -> Array:
 	me.position = view.point()
 	out.append(_keys_in(view.prompt(me)))
 	view.free()
-	var hud := Hud.new()
-	add_child(hud)
-	hud.world = _world
-	_world.paused = true
-	hud._process(0.016)
-	out.append(_keys_in(hud._center.text))
-	_world.paused = false
-	remove_child(hud)
-	hud.queue_free()
 	var menu := GameMenu.new()
 	add_child(menu)
 	var note: Array = menu.find_children("*", "Label", true, false).filter(

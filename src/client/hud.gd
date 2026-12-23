@@ -67,6 +67,9 @@ var _hit: HudWidgets.HitIndicator
 ## The mark round the crosshair when the local player's hit lands.
 var hit_marker: HitMarker
 var _sheet: StatSheet
+## The sheet's key opens it and closes it again; the key was down in the last frame.
+var _sheet_on := false
+var _sheet_key := false
 var _tip: HoverTip
 ## The open sheet or the held key of the cursor took the mouse from the game and gives it back afterwards.
 var _freed_mouse := false
@@ -290,7 +293,7 @@ func _ready() -> void:
 	hint_box.add_child(_hint_bar)
 	_hint.visible = false
 
-	# Big messages (death, pause): a slab of ink across the middle.
+	# Big messages (death, the end of a pause): a slab of ink across the middle.
 	_center_band = InkPanel.make(Vector4(80, 12, 80, 16), Vector2(40, 40), 6)
 	_pin(_center_band, Control.PRESET_CENTER, Vector2(0, -110), Control.GROW_DIRECTION_BOTH, Control.GROW_DIRECTION_BOTH)
 	root.add_child(_center_band)
@@ -380,7 +383,8 @@ func _update(delta: float) -> void:
 	_minimap.world = world
 	var t := int(world.run_time)
 	_timer_label.text = "%02d:%02d" % [t / 60, t % 60]
-	_difficulty_label.text = (tr("HUD_DIFFICULTY") % world.difficulty).to_upper()
+	var stands := world.paused and not world.loading_level
+	_difficulty_label.text = (tr("HUD_PAUSED") if stands else tr("HUD_DIFFICULTY") % world.difficulty).to_upper()
 	_difficulty_bar.set_difficulty(world.difficulty)
 	for o: Dictionary in world.objects.list.values():
 		if o.has("node"):
@@ -430,13 +434,9 @@ func _update(delta: float) -> void:
 		_hint.visible = true
 		_hint_label.text = (tr("HUD_ZONE_HINT") % [Binds.text(Binds.event_of(ZoneAim.CONFIRM)),
 			Binds.text(Binds.event_of(ZoneAim.CANCEL))]).to_upper()
-	if world.paused and not world.loading_level:
-		if world.resume_in > 0.0:
-			_center.text = tr("HUD_RESUMING") % [ceili(world.resume_in), world.pause_by]
-		else:
-			var key := "HUD_PAUSED_DISCONNECT" if world.pause_disconnect else "HUD_PAUSED_BY"
-			_center.text = "%s\n%s" % [tr(key) % world.pause_by,
-				tr("HUD_PAUSE_HINT") % Binds.text(Binds.event_of("pause"))]
+	# A pause itself is told by the timer and the in-game menu, not across the middle; only its end is counted there.
+	if world.paused and not world.loading_level and world.resume_in > 0.0:
+		_center.text = tr("HUD_RESUMING") % [ceili(world.resume_in), world.pause_by]
 	elif _center.text != "":
 		_center.text = ""
 	_center.text = _center.text.to_upper()
@@ -445,7 +445,14 @@ func _update(delta: float) -> void:
 
 func _update_sheet(p: Player) -> void:
 	# Not under the in-game menu or the end screen: there G and the wheel belong to what is on top.
-	var sheet := Input.is_action_pressed("stat_sheet") and not menu_open and not console_open and not world.run_over
+	# A press that ends within the frame counts too.
+	var key := Input.is_action_pressed("stat_sheet") or Input.is_action_just_pressed("stat_sheet")
+	if key and not _sheet_key:
+		_sheet_on = not _sheet_on
+	_sheet_key = key
+	if menu_open or console_open or world.run_over:
+		_sheet_on = false
+	var sheet := _sheet_on
 	if sheet and not _sheet.visible:
 		_sheet.refresh(p)
 	_sheet.visible = sheet

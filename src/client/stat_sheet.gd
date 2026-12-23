@@ -1,6 +1,6 @@
 class_name StatSheet
 extends Control
-## Character sheet, shown while Tab is held. The middle of the screen stays clear, so the hero can run on. On the left
+## Character sheet, opened and closed with Tab. The middle of the screen stays clear, so the hero can run on. On the left
 ## the few stats that matter most in large digits (StatDef.headline) and under them only those that something has
 ## changed; on the right the items found, the rarest first, each with what it gives under it. Effects float at the top
 ## while there are any. Abilities and passives are not repeated: the HUD's bar stays in sight, with the same tips.
@@ -15,6 +15,9 @@ const TOP := 12.0
 ## Left free under the panels: the health on the left, the abilities on the right.
 const BOTTOM := 128.0
 const EFFECTS_WIDTH := 340.0
+## How far the inner side of a panel leans in, and what is left between it and the text where it is nearest.
+const LEAN := 14.0
+const EDGE := 22.0
 const STAT_FONT := 16
 const HEADLINE_FONT := 40
 
@@ -25,6 +28,11 @@ var _panels: Array[Control] = []
 var _headlines: GridContainer
 var _stats: VBoxContainer
 var _unchanged: Label
+## Stat id -> its value label, and for a headline the label of its change.
+var _values: Dictionary = {}
+var _changes: Dictionary = {}
+## Stat id -> what it is without anything found.
+var _usual: Dictionary = {}
 var _gold: Label
 var _time: Label
 var _difficulty: Label
@@ -56,7 +64,7 @@ func _ready() -> void:
 	add_child(bg)
 	bg.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 
-	var left := _panel(Vector4(26, 14, 22, 12), Vector2(0, 26), Vector4(40, 0, 0, 0), STATS_WIDTH, false)
+	var left := _panel(Vector4(26, 14, LEAN + EDGE, 12), Vector2(0, LEAN), Vector4(40, 0, 0, 0), STATS_WIDTH, false)
 	var facts := _list(left, 0)
 	_headlines = GridContainer.new()
 	_headlines.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -72,7 +80,7 @@ func _ready() -> void:
 	facts.add_child(_gap(6))
 	_unchanged = _note(facts, "SHEET_UNCHANGED")
 
-	var right := _panel(Vector4(22, 14, 20, 12), Vector2(26, 0), Vector4(0, 0, 40, 0), RIGHT_WIDTH, true)
+	var right := _panel(Vector4(LEAN + EDGE, 14, 20, 12), Vector2(LEAN, 0), Vector4(0, 0, 40, 0), RIGHT_WIDTH, true)
 	var run := HBoxContainer.new()
 	run.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	run.alignment = BoxContainer.ALIGNMENT_END
@@ -186,7 +194,7 @@ func set_strip_top(y: float) -> void:
 	_effects.offset_bottom = y
 
 
-## Builds the sheet anew. What changes by itself (effects, barriers) is in update().
+## Builds the sheet anew. What changes by itself (effects, barriers, stats that go by the mana) is in update().
 func refresh(p: Player) -> void:
 	_player = p
 	_hovered = null
@@ -200,8 +208,9 @@ func refresh(p: Player) -> void:
 	update(p)
 
 
-## The strip of buffs and debuffs: called every frame while the sheet is open.
+## The numbers, buffs and debuffs: called every frame while the sheet is open.
 func update(p: Player) -> void:
+	_update_stats(p)
 	var now: Dictionary = {}
 	for buff: bool in [true, false]:
 		for e: int in p.effects:
@@ -240,22 +249,19 @@ func _effect_tip(key: Variant) -> Dictionary:
 func _list_stats(p: Player) -> void:
 	Modal.clear(_headlines)
 	Modal.clear(_stats)
+	_values.clear()
+	_changes.clear()
 	var innate := _innate_stats()
-	var left_out := false
 	var groups: Dictionary = {}  # group -> rows
 	for def: StatDef in Content.stats.values():
-		var v := float(p.stats.get(def.id, def.default_value))
 		# What every character gets from the game (the movement skills) is not a change.
-		var usual := def.default_value + float(innate.get(def.id, 0.0))
-		var entry: Control
-		if def.headline:
-			entry = _headline(def, v, usual)
-			_headlines.add_child(entry)
-		elif is_equal_approx(v, usual):
-			left_out = true
+		_usual[def.id] = def.default_value + float(innate.get(def.id, 0.0))
+		if not _is_listed(def, p):
 			continue
+		var entry := _headline(def) if def.headline else _stat_row(def)
+		if def.headline:
+			_headlines.add_child(entry)
 		else:
-			entry = _stat_row(def, v)
 			if not groups.has(def.group):
 				groups[def.group] = []
 			groups[def.group].append(entry)
@@ -265,17 +271,50 @@ func _list_stats(p: Player) -> void:
 			_stats.add_child(_gap(6))
 		for row: Control in rows:
 			_stats.add_child(row)
-	_unchanged.visible = left_out
+	_unchanged.visible = _values.size() < Content.stats.size()
+
+
+func _is_listed(def: StatDef, p: Player) -> bool:
+	return def.headline or not is_equal_approx(_value(def, p), _usual[def.id])
+
+
+static func _value(def: StatDef, p: Player) -> float:
+	return float(p.stats.get(def.id, def.default_value))
+
+
+## Writes the numbers into their labels; lists the stats anew only when others than before have changed.
+func _update_stats(p: Player) -> void:
+	for def: StatDef in Content.stats.values():
+		if _is_listed(def, p) != _values.has(def.id):
+			for list: Control in [_headlines, _stats]:
+				for entry in list.get_children():
+					_tips.erase(entry)
+			_hovered = null
+			_list_stats(p)
+			break
+	for def: StatDef in Content.stats.values():
+		if not _values.has(def.id):
+			continue
+		var v := _value(def, p)
+		var value_label: Label = _values[def.id]
+		if not def.headline:
+			value_label.text = Describe.stat_value(def, _rounded(v))
+			continue
+		value_label.text = Describe.amount(_rounded(v), def.unit, is_zero_approx(def.default_value))
+		var usual: float = _usual[def.id]
+		var change: Label = _changes[def.id]
+		change.visible = not is_equal_approx(v, usual) and not is_zero_approx(usual)
+		change.text = Describe.amount(_rounded(v - usual), def.unit, true)
 
 
 ## A stat in large digits, its short name under it and next to that how far it is from the usual, unless that is 0:
 ## then the digits say it themselves.
-func _headline(def: StatDef, v: float, usual: float) -> Control:
+func _headline(def: StatDef) -> Control:
 	var box := _box(-6)
 	box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	var value := HudStyle.caption(HEADLINE_FONT)
-	value.text = Describe.amount(_rounded(v), def.unit, is_zero_approx(def.default_value))
 	box.add_child(value)
+	_values[def.id] = value
 	var under := HBoxContainer.new()
 	under.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	under.add_theme_constant_override("separation", 6)
@@ -283,10 +322,9 @@ func _headline(def: StatDef, v: float, usual: float) -> Control:
 	var name_label := HudStyle.label(STAT_FONT, 400, UiStyle.text_dim)
 	name_label.text = Describe.stat_short(def)
 	under.add_child(name_label)
-	if not is_equal_approx(v, usual) and not is_zero_approx(usual):
-		var change := HudStyle.label(STAT_FONT, 600, UiStyle.spirit)
-		change.text = Describe.amount(_rounded(v - usual), def.unit, true)
-		under.add_child(change)
+	var change := HudStyle.label(STAT_FONT, 600, UiStyle.spirit)
+	under.add_child(change)
+	_changes[def.id] = change
 	return box
 
 
@@ -295,7 +333,7 @@ static func _rounded(v: float) -> float:
 	return snappedf(v, 1.0 if absf(v) >= 10.0 else 0.01)
 
 
-func _stat_row(def: StatDef, v: float) -> Control:
+func _stat_row(def: StatDef) -> Control:
 	var row := HBoxContainer.new()
 	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var name_label := HudStyle.label(STAT_FONT)
@@ -304,8 +342,8 @@ func _stat_row(def: StatDef, v: float) -> Control:
 	name_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	row.add_child(name_label)
 	var value_label := HudStyle.label(STAT_FONT, 600, UiStyle.spirit)
-	value_label.text = Describe.stat_value(def, _rounded(v))
 	row.add_child(value_label)
+	_values[def.id] = value_label
 	return row
 
 

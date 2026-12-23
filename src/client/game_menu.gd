@@ -1,10 +1,15 @@
 class_name GameMenu
 extends Control
-## In-game menu (Esc): back to the game, the item browser, settings, leave the run. The run goes on meanwhile: the
-## server doesn't stop for one player (P pauses the match for everybody).
+## In-game menu (Esc): back to the game, pause, the item browser, settings, leave the run. The run goes on meanwhile:
+## the server doesn't stop for one player; "Pause" (or P) stops the match for everybody, and says here who did.
 
 signal resume_requested
 signal leave_requested
+
+## The match the menu is over; without one there is nothing to pause.
+var world: World
+var _pause: Button
+var _note: Label
 
 
 func _ready() -> void:
@@ -33,16 +38,36 @@ func _ready() -> void:
 	gap.custom_minimum_size = Vector2(0, 6)
 	box.add_child(gap)
 	box.add_child(_button("GAME_MENU_RESUME", resume_requested.emit))
+	_pause = _button("GAME_MENU_PAUSE", func() -> void: world.request_pause_toggle())
+	box.add_child(_pause)
 	box.add_child(_button("GAME_MENU_ITEMS", open_items))
 	box.add_child(_button("GAME_MENU_SETTINGS", open_settings))
 	box.add_child(_button("GAME_MENU_LEAVE", leave_requested.emit))
-	var note := Label.new()
-	note.text = tr("GAME_MENU_NOTE") % Binds.text(Binds.event_of("pause"))
-	note.add_theme_color_override("font_color", UiStyle.text_dim)
-	note.add_theme_font_size_override("font_size", 15)
-	note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	box.add_child(note)
+	_note = Label.new()
+	_note.add_theme_color_override("font_color", UiStyle.text_dim)
+	_note.add_theme_font_size_override("font_size", 15)
+	_note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	box.add_child(_note)
+	_show_pause()
 	Hooks.emit("pause.ready", {"menu": self, "box": box})
+
+
+func _process(_delta: float) -> void:
+	_show_pause()
+
+
+## Another player may pause or go on while the menu is open.
+func _show_pause() -> void:
+	_pause.visible = world != null and world.local_player != null and not world.run_over and not world.loading_level
+	var paused := _pause.visible and world.paused
+	var stands := paused and world.resume_in <= 0.0
+	_pause.text = tr("GAME_MENU_UNPAUSE" if stands else "GAME_MENU_PAUSE").to_upper()
+	if stands:
+		_note.text = tr("HUD_PAUSED_DISCONNECT" if world.pause_disconnect else "HUD_PAUSED_BY") % world.pause_by
+	elif paused:
+		_note.text = tr("HUD_RESUMING") % [ceili(world.resume_in), world.pause_by]
+	else:
+		_note.text = tr("GAME_MENU_NOTE") % Binds.text(Binds.event_of("pause"))
 
 
 func open_settings() -> SettingsMenu:

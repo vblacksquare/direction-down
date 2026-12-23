@@ -232,7 +232,7 @@ api.item({"id": "my_focus", "rarity": "green", "mana_stats": {"move_speed_pct": 
 # full mana: +20%, half: 0, empty: -20%
 ```
 
-Hold Tab in the game for the character sheet: the main and the changed stats, the items and the effects, each told about
+Press Tab in the game for the character sheet: the main and the changed stats, the items and the effects, each told about
 in full when the cursor is on it, as are the abilities on the HUD's bar beside it (hook `sheet.tip` changes these texts). Hold Alt for the same tips over the abilities, passives and
 items on the HUD, the effects over the health and the barrier. An item whose owner's damage leaves status effects names them in `hit_effects`, `{effect id: stacks}`:
 its tip and those of the owner's abilities with a `reach` describe them (your code applies them). Item descriptions are built from data:
@@ -912,7 +912,7 @@ the bow: its arrow is a projectile, use `projectile.hit`).
 - `p.play_throw()` throws the hero's polearm in one of five ways at random (`ThrowLayer.THROWS`; `p.play_cast()` has
   five too, `CastLayer.CASTS`).
 - Every character with a `throwing` weapon looks the same around it, with nothing to set up: what is in store hangs in
-  a roped bundle at the left side of the waist (`WeaponBundle`, at most 5 are drawn), `draw_time` is the hand taking the
+  a roped bundle at the left side of the waist (`WeaponBundle`, at most 5 are drawn; an empty one is a rope hanging down), `draw_time` is the hand taking the
   next one out of it (`ThrowLayer.draw`), and in a reload a ghost hand comes out of nothing above the shoulders for each
   thrown one, catches it and puts it away (`GhostReturn`). The return takes 1.2 s before the last `draw_time` of the
   reload, less if the reload is shorter. More copies of the item add to the bundle with `charges_per_extra_copy`.
