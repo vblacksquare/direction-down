@@ -418,8 +418,9 @@ func debuffs_of(slot: int) -> Dictionary:
 	if fx == null or not cur.has(slot) or fx[0] != cur[slot][0]:
 		return out
 	var list: PackedByteArray = fx[3]
+	var effect_defs := Effects.defs()
 	for k in range(0, list.size() - 1, 2):
-		if list[k] < Effects.defs().size() and not Effects.defs()[list[k]].buff:
+		if list[k] < effect_defs.size() and not effect_defs[list[k]].buff:
 			out[list[k]] = list[k + 1]
 	return out
 
