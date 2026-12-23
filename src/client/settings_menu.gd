@@ -9,7 +9,7 @@ extends Modal
 
 signal closed
 
-const SECTIONS: Array[String] = ["controls", "keys", "gamepad", "screen", "graphics", "sound", "effects"]
+const SECTIONS: Array[String] = ["access", "controls", "keys", "gamepad", "screen", "graphics", "sound", "effects"]
 
 ## The action waiting for its new key, or "".
 var _listening := ""
@@ -116,6 +116,9 @@ func _change(name: String, v: Variant) -> void:
 	if Settings.SCHEMA[name][0] == "graphics":
 		_show_preset()
 		_restart_note.visible = Graphics.renderer_pending()
+	# The switches "calm" holds off show it at once.
+	if name == "calm":
+		_refresh_keeping_scroll.call_deferred()
 
 
 func _keys() -> void:
@@ -162,6 +165,7 @@ func _value_row(name: String) -> Control:
 		var check := CheckButton.new()
 		check.button_pressed = Settings.values[name]
 		check.toggled.connect(func(on: bool) -> void: _change(name, on))
+		check.disabled = bool(Settings.values.calm) and Settings.CALMED.has(name)
 		row.add_child(check)
 		_end(row)
 		return row
@@ -175,6 +179,7 @@ func _value_row(name: String) -> Control:
 	var label := Label.new()
 	label.custom_minimum_size = Vector2(70, 0)
 	label.text = _format(name, Settings.values[name])
+	slider.editable = not (bool(Settings.values.calm) and Settings.CALMED.has(name))
 	slider.value_changed.connect(func(v: float) -> void:
 		_change(name, v)
 		label.text = _format(name, Settings.values[name]))
@@ -202,7 +207,7 @@ func _format(name: String, v: Variant) -> String:
 	match name:
 		"pad_sens_x", "pad_sens_y":
 			return "%.2f×" % float(v)
-		"pad_curve":
+		"pad_curve", "crosshair_outline":
 			return "%.1f" % float(v)
 		"fov":
 			return "%d°" % int(v)
@@ -324,7 +329,7 @@ func _input(event: InputEvent) -> void:
 
 func _reset() -> void:
 	_stop_listening()
-	Settings.values = Settings.defaults()
+	Settings.reset_values()
 	InputSetup.reset()
 	AbilityBinds.reset()
 	Settings.apply()
@@ -354,5 +359,8 @@ func _row(text: String) -> HBoxContainer:
 	var label := Label.new()
 	label.text = text
 	label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	# A narrow page (large interface or texts) takes the name onto a second line.
+	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	label.custom_minimum_size = Vector2(150, 0)
 	row.add_child(label)
 	return row

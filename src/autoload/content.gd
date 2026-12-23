@@ -33,6 +33,7 @@ var difficulties: Dictionary = {}  # id -> DifficultyDef
 var modifiers: Dictionary = {}     # id -> ModifierDef
 var commands: Dictionary = {}  # id -> CommandDef, the mods' console commands
 var hints: Dictionary = {}     # id -> HintDef, hints for a newcomer (FirstHints)
+var access_presets: Dictionary = {}  # id -> {"name_key", "values"}, the mods' ready sets of accessibility settings
 var actions: Dictionary = {}   # id -> ActionDef, keys of mods
 ## Ids of the actions that travel in the input frame, sorted (ActionDef.bit).
 var shared_actions: Array[String] = []
@@ -376,6 +377,7 @@ func clear() -> void:
 	commands.clear()
 	intro = null
 	hints.clear()
+	access_presets.clear()
 	modes.clear()
 	difficulties.clear()
 	modifiers.clear()

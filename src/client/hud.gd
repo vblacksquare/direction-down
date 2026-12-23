@@ -373,6 +373,50 @@ func _part(part_name: String, control: Control, block: String = "", outer: Contr
 	_parts[part_name] = HudPart.new(control, _root, _stash, _sheet, outer)
 
 
+## Room for what has grown (large interface or texts): the minimap and the item strip go below the blocks over
+## them, a long strip takes more to a row and then shrinks, and the newcomer's hint goes above the corner blocks
+## when there is no room between them. A part a mod has placed stays where it was put.
+func _arrange() -> void:
+	var timer: Control = (_parts["timer"] as HudPart).control
+	var gold: Control = (_parts["gold"] as HudPart).control
+	var vitals: Control = (_parts["vitals"] as HudPart).control
+	var canvas := _root.size
+	if not (_parts["minimap"] as HudPart).moved():
+		_drop_to(_minimap, maxf(92.0, timer.position.y + timer.size.y + 4.0))
+	if not (_parts["first_hints"] as HudPart).moved():
+		# Between the corner blocks if there is room, else above them and narrow enough to pass the minimap.
+		var side := maxf(vitals.position.x + vitals.size.x, canvas.x - _abilities.position.x)
+		var narrow := canvas.x * 0.5 - (FirstHints.WIDTH * 0.5 + 22.0) < side + 8.0
+		var between := canvas.x - 2.0 * (canvas.x - _minimap.position.x) - 60.0
+		_first_hints.set_width(clampf(between, 260.0, FirstHints.WIDTH) if narrow else FirstHints.WIDTH)
+		var bottom := -(maxf(vitals.size.y, _abilities.size.y) + 30.0) if narrow else -24.0
+		if _first_hints.offset_bottom != bottom:
+			_first_hints.offset_top = bottom
+			_first_hints.offset_bottom = bottom
+	if not (_parts["items"] as HudPart).moved():
+		var top := maxf(66.0, gold.position.y + gold.size.y + 2.0)
+		_drop_to(_items_box, top)
+		var cell := HudWidgets.ItemIcon.SIDE + 5.0
+		var count := _items_box.get_child_count()
+		var floor_y := vitals.position.y
+		if _first_hints.visible:
+			floor_y = minf(floor_y, _first_hints.position.y)
+		var room := maxf(floor_y - top - 10.0, cell)
+		var across := 4
+		while ceilf(float(count) / across) * cell > room and across < 8:
+			across += 1
+		var wide := across * cell - 5.0
+		if _items_box.custom_minimum_size.x != wide:
+			_items_box.custom_minimum_size.x = wide
+		_items_box.scale = Vector2.ONE * minf(1.0, room / maxf(ceilf(float(count) / across) * cell, 1.0))
+
+
+func _drop_to(c: Control, top: float) -> void:
+	if c.offset_top != top:
+		c.offset_bottom += top - c.offset_top
+		c.offset_top = top
+
+
 ## Whether the character sheet is open (a newcomer's hint about it is done with then).
 func sheet_shown() -> bool:
 	return _sheet.visible
@@ -400,6 +444,7 @@ func _process(delta: float) -> void:
 
 func _update(delta: float) -> void:
 	_minimap.world = world
+	_arrange()
 	var t := int(world.run_time)
 	_timer_label.text = "%02d:%02d" % [t / 60, t % 60]
 	var stands := world.paused and not world.loading_level

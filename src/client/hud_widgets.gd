@@ -312,7 +312,13 @@ static func paint_icon(on: Control, r: Rect2, tex: Texture2D, mono: String, colo
 ## Draws a line of text in the middle of `r`.
 static func centered(on: Control, r: Rect2, text: String, font_size: int, color: Color) -> void:
 	var font := HudStyle.display()
+	# As large as the player likes it (TextScale), but no wider than its box.
+	var asked := font_size
+	font_size = TextScale.px(asked)
 	var w := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x
+	while font_size > asked and w > r.size.x:
+		font_size -= 1
+		w = font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x
 	on.draw_string(font, Vector2(r.get_center().x - w * 0.5, r.get_center().y + font_size * 0.35), text,
 		HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, color)
 
@@ -321,6 +327,7 @@ static func centered(on: Control, r: Rect2, text: String, font_size: int, color:
 ## `from_right`.
 static func outlined(on: Control, at: Vector2, text: String, font_size: int, color: Color, from_right := false) -> void:
 	var font := HudStyle.display()
+	font_size = TextScale.px(font_size)
 	if from_right:
 		at.x -= font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x
 	on.draw_string_outline(font, at, text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, 5, Color(UiStyle.ink, color.a))

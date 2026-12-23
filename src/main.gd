@@ -50,6 +50,7 @@ func _ready() -> void:
 	TranslationServer.set_locale(Mods.language(Settings.values.language))
 	InputSetup.apply_mods()
 	AbilityBinds.load_saved()
+	TextScale.ensure_added(self)
 	Gamepad.ensure_added(self).lost.connect(_on_pad_lost)
 	_open_console()
 	Net.welcomed.connect(_on_welcomed)

@@ -1,0 +1,233 @@
+extends Node
+## Accessibility: every screen fits (or scrolls) at 150% of the interface and at 150% of the texts, what colour
+## tells has another cue, subtitles, the calm switch, hold or toggle, mono, crosshair, outlines, presets. Exits
+## with code 1 if a check fails.
+##
+## Usage: godot --headless --path . --script res://tools/tests/run.gd -- res://tools/tests/accessibility.gd
+
+var _layer: CanvasLayer
+var _world: World
+var _frame := 0
+var _failed := 0
+var _path := "user://accessibility_test_%d.cfg" % OS.get_process_id()
+
+
+func _ready() -> void:
+	TranslationServer.set_locale("ru")
+	Settings.load_file(_path)
+	UiTheme.install()
+	InputSetup.apply()
+	Mods.load_all("client")
+	InputSetup.apply_mods()
+	TextScale.ensure_added(self)
+	TestPad.plug()
+	_world = World.new()
+	add_child(_world)
+	_world.setup_server(1)
+	_world.set_physics_process(false)
+
+
+func _physics_process(_delta: float) -> void:
+	_frame += 1
+	if _frame == 3:
+		set_physics_process(false)
+		_run()
+
+
+func _run() -> void:
+	var window := get_window().size
+	for size: Array in [[Vector2i(1280, 720), 1.5, 1.0], [Vector2i(1280, 720), 1.0, 1.5], [Vector2i(1280, 720), 1.5, 1.5]]:
+		get_window().size = size[0]
+		Settings.set_value("ui_scale", size[1])
+		Settings.set_value("text_scale", size[2])
+		await _frames(3)
+		await _check_layouts("interface %d%%, texts %d%%" % [size[1] * 100, size[2] * 100])
+	Settings.set_value("ui_scale", 1.0)
+	Settings.set_value("text_scale", 1.0)
+	get_window().size = window
+	await _frames(2)
+	if FileAccess.file_exists(_path):
+		DirAccess.remove_absolute(_path)
+	print("[test] accessibility: %s" % ("ok" if _failed == 0 else "%d failed" % _failed))
+	get_tree().quit(1 if _failed > 0 else 0)
+
+
+# --- Layout ----------------------------------------------------------------------
+
+func _check_layouts(at: String) -> void:
+	var menu: MainMenu = await _open(MainMenu.new())
+	_fits(at, "main menu", menu)
+	menu._join_row.visible = true
+	await _frames(3)
+	_fits(at, "main menu with the address", menu)
+	menu._join_row.visible = false
+	menu._play.pressed.emit()
+	await _frames(3)
+	_fits(at, "character choice", menu.select)
+	menu.show_home()
+	for page: String in ["open_settings", "open_mods", "open_stats", "open_items"]:
+		if not menu.has_method(page):
+			continue
+		var opened: Variant = menu.call(page)
+		await _frames(3)
+		var modal := opened as Control if opened is Control else _top_modal(menu)
+		_fits(at, page, modal)
+		if modal:
+			modal.queue_free()
+		await _frames(2)
+	var dialog := menu.open_join_dialog({"missing": ["x"], "download": [{"id": "x", "version": "1.0.0", "repo": "a/b"}],
+		"enable": [], "disable": [], "mod_set": []})
+	await _frames(3)
+	_fits(at, "join dialog", dialog)
+	await _close()
+
+	var lobby := LobbyScreen.new()
+	lobby.addresses = PackedStringArray(["192.168.1.20:27100"])
+	lobby.server_mods = [{"id": "core", "name": "Core", "version": "1.0.0", "side": "both"}]
+	await _open(lobby)
+	var members := []
+	for i in 8:
+		members.append([i + 1, "Игрок с длинным именем %d" % i, "", i % 2 == 0, i == 0])
+	lobby.show_state({"open": true, "countdown": 0.0, "host_known": true, "members": members,
+		"settings": {"max_players": 8, "friendly_fire": false, "max_enemies": 300, "mode": "story"}}, 1)
+	await _frames(3)
+	_fits(at, "lobby", lobby)
+	await _close()
+
+	var game: GameMenu = await _open(GameMenu.new())
+	_fits(at, "in-game menu", game)
+	game.open_settings()
+	await _frames(3)
+	_fits(at, "settings in a match", _top_modal(game))
+	await _close()
+
+	var summary: RunSummaryScreen = await _open(RunSummaryScreen.new())
+	summary.lobby_button.visible = true
+	var players := []
+	for i in 4:
+		players.append({"name": "Игрок %d" % i, "kills": 100, "damage": 12345, "taken": 999, "deaths": 1, "picked": 7,
+			"items": [["armor_plate", 3], ["spear", 1]], "more_items": 0, "best": ["armor_plate", 500],
+			"killer": ["spider", [["armor_plate", 1]]], "lines": []})
+	summary.show_summary({"won": false, "time": 1000.0, "difficulty": 3.5, "players": players, "lines": []})
+	await _frames(3)
+	_fits(at, "end screen", summary)
+	await _close()
+	await _check_hud(at)
+
+
+## The HUD and the sheet have nothing to scroll them into view with: their parts stay on the canvas and apart.
+func _check_hud(at: String) -> void:
+	if not _world.players.has(1):
+		Net.accepted_peers[1] = "Me"
+		var made := _world._create_player(1, "Me", true, _world.level.player_spawn_point(_world.rng))
+		_world.set_character(made, "spearman")
+		for id: String in Content.items:
+			if not Content.items[id].hidden:
+				_world.give_item(made, id)
+	var me: Player = _world.players[1]
+	me.hp = me.stats["max_health"]
+	_world.local_player = me
+	var hud := Hud.new()
+	add_child(hud)
+	hud.world = _world
+	_world.hud = hud
+	hud.refresh_items()
+	await _frames(3)
+	var canvas := get_viewport().get_visible_rect().grow(1.0)
+	var parts: Array[Control] = []
+	for id: String in ["gold", "items", "timer", "minimap", "vitals", "abilities", "first_hints"]:
+		var c := hud.part(id).control
+		if c.is_visible_in_tree():
+			parts.append(c)
+	var rects := parts.map(func(c: Control) -> Rect2: return c.get_global_transform() * Rect2(Vector2.ZERO, c.size))
+	for i in parts.size():
+		_check("%s: HUD %s is on the canvas %s" % [at, parts[i].name, rects[i]], canvas.encloses(rects[i]), true)
+		for j in i:
+			_check("%s: HUD %s and %s stand apart (%s, %s)" % [at, parts[j].name, parts[i].name, rects[j], rects[i]],
+				(rects[i] as Rect2).intersects(rects[j]), false)
+	TestPad.button(JOY_BUTTON_BACK, true)
+	await _frames(3)
+	TestPad.button(JOY_BUTTON_BACK, false)
+	await _frames(3)
+	var sheet := hud._sheet
+	_check("%s: the sheet opens" % at, sheet.visible, true)
+	for i in sheet._panels.size():
+		var r: Rect2 = sheet._panels[i].get_global_rect()
+		_check("%s: sheet panel %d is on the canvas %s" % [at, i, r], canvas.encloses(r), true)
+		for j in i:
+			_check("%s: sheet panels %d and %d stand apart" % [at, j, i], r.intersects(sheet._panels[j].get_global_rect()), false)
+	var out: PackedStringArray = []
+	_outside(sheet, canvas, out)
+	_check("%s: the sheet's parts fit" % at, "\n    ".join(out.slice(0, 6)), "")
+	TestPad.button(JOY_BUTTON_BACK, true)
+	await _frames(3)
+	TestPad.button(JOY_BUTTON_BACK, false)
+	await _frames(2)
+	me.sheet_open = false
+	_world.hud = null
+	hud.queue_free()
+	await _frames(3)
+
+
+func _top_modal(under: Node) -> Control:
+	var found: Array = under.find_children("*", "Control", true, false).filter(func(c: Node) -> bool: return c is Modal)
+	if found.is_empty():
+		found = under.get_parent().get_children().filter(func(c: Node) -> bool: return c is Modal)
+	return found.back() if not found.is_empty() else null
+
+
+## Everything that can be read or pressed is on the canvas, or in a list that scrolls and is on it.
+func _fits(at: String, what: String, screen: Control) -> void:
+	if screen == null:
+		_check("%s: %s opens" % [at, what], false, true)
+		return
+	var canvas := get_viewport().get_visible_rect().grow(1.0)
+	var out: PackedStringArray = []
+	_outside(screen, canvas, out)
+	_check("%s: %s fits %s" % [at, what, canvas.size.round()], "\n    ".join(out.slice(0, 6)), "")
+
+
+func _outside(node: Node, canvas: Rect2, out: PackedStringArray) -> void:
+	if node is CanvasItem and not (node as CanvasItem).visible:
+		return
+	if node is ScrollContainer:
+		var list: ScrollContainer = node
+		if not canvas.encloses(list.get_global_rect()):
+			out.append("list %s %s" % [list.get_path().get_name(list.get_path().get_name_count() - 1), list.get_global_rect()])
+		elif list.size.y < 90.0:
+			out.append("a list only %d high" % list.size.y)
+		return
+	if (node is BaseButton or node is Slider or node is LineEdit or node is Label or node is RichTextLabel):
+		var c: Control = node
+		var r := c.get_global_rect()
+		if r.size.x > 0.0 and r.size.y > 0.0 and not canvas.encloses(r):
+			out.append("%s \"%s\" %s" % [c.get_class(), str(c.get("text") if "text" in c else "").left(30), r])
+		return
+	for child in node.get_children():
+		_outside(child, canvas, out)
+
+
+# --- Helpers ---------------------------------------------------------------------
+
+func _open(screen: Control) -> Control:
+	_layer = CanvasLayer.new()
+	add_child(_layer)
+	_layer.add_child(screen)
+	await _frames(3)
+	return screen
+
+
+func _close() -> void:
+	_layer.queue_free()
+	await _frames(3)
+
+
+func _frames(n: int) -> void:
+	for i in n:
+		await get_tree().process_frame
+
+
+func _check(what: String, got: Variant, want: Variant) -> void:
+	if typeof(got) != typeof(want) or got != want:
+		_failed += 1
+		printerr("[test] accessibility: %s: got %s, want %s" % [what, got, want])

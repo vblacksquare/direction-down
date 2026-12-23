@@ -14,6 +14,32 @@ const DEFAULT_PATH := "user://settings.cfg"
 const SCHEMA := {
 	# A locale of Mods.languages(), "": the system's.
 	"language": ["screen", ""],
+	# Accessibility (Access). Sizes of the interface and of the texts.
+	"ui_scale": ["access", 1.0, 0.8, 1.5, 0.05],
+	"text_scale": ["access", 1.0, 0.8, 1.5, 0.05],
+	# Turns off what CALMED names; their own values are kept for when it is off again.
+	"calm": ["access", false],
+	"flashes": ["access", true],
+	"distortions": ["access", true],
+	"menu_motion": ["access", true],
+	# Access.NONE, PROTAN, DEUTAN, TRITAN.
+	"colorblind": ["access", 0, 0, 3, 1],
+	# 0: the game's own, then Access.DANGER_CHOICES.
+	"danger_color": ["access", 0, 0, 5, 1],
+	"color_marks": ["access", true],
+	"subtitles": ["access", false],
+	"crosshair_size": ["access", 1.0, 0.5, 3.0, 0.1],
+	# 0: the interface's, then Access.CROSSHAIR_CHOICES.
+	"crosshair_color": ["access", 0, 0, 5, 1],
+	"crosshair_outline": ["access", 1.0, 0.0, 3.0, 0.5],
+	"enemy_outline": ["access", false],
+	"pickup_outline": ["access", false],
+	# Keys that are pressed once to start and again to stop, instead of held.
+	"toggle_sprint": ["controls", false],
+	"toggle_crouch": ["controls", false],
+	"toggle_aim": ["controls", false],
+	"toggle_sheet": ["controls", true],
+	"toggle_wheel": ["controls", false],
 	"mouse_sensitivity": ["controls", 1.0, 0.1, 5.0, 0.05],
 	"invert_y": ["controls", false],
 	# FirstHints: what to press, shown the first time it is needed.
@@ -65,6 +91,7 @@ const SCHEMA := {
 	"music_volume": ["sound", 1.0, 0.0, 1.0, 0.05],
 	"sfx_volume": ["sound", 1.0, 0.0, 1.0, 0.05],
 	"ambience_volume": ["sound", 1.0, 0.0, 1.0, 0.05],
+	"mono": ["sound", false],
 	"damage_numbers": ["effects", true],
 	"enemy_bars": ["effects", true],
 	"hit_marker": ["effects", true],
@@ -74,12 +101,21 @@ const SCHEMA := {
 	# EffectLoad: fewer and dimmer decorative effects when a fight gets too busy.
 	"auto_effects": ["effects", true],
 }
+## What "calm" turns off: setting -> its value then. Names that are no setting here are skipped.
+const CALMED := {"flashes": false, "distortions": false, "menu_motion": false, "camera_shake": false,
+	"hit_flash": false, "camera_kick": 0.0, "hit_stop": 0.0}
 ## Numbers shown as a list to choose from: name -> translation keys, one per value from 0.
 const CHOICES := {
 	"shadows": ["SETTING_SHADOWS_OFF", "SETTING_SHADOWS_LOW", "SETTING_SHADOWS_HIGH"],
 	"antialiasing": ["SETTING_ANTIALIASING_OFF", "SETTING_ANTIALIASING_2X", "SETTING_ANTIALIASING_4X"],
 	"renderer": ["SETTING_RENDERER_FORWARD", "SETTING_RENDERER_MOBILE"],
 	"pad_glyphs": ["SETTING_PAD_GLYPHS_AUTO", "SETTING_PAD_GLYPHS_XBOX", "SETTING_PAD_GLYPHS_PS"],
+	"colorblind": ["SETTING_COLORBLIND_OFF", "SETTING_COLORBLIND_PROTAN", "SETTING_COLORBLIND_DEUTAN",
+		"SETTING_COLORBLIND_TRITAN"],
+	"danger_color": ["SETTING_DANGER_COLOR_GAME", "COLOR_ORANGE", "COLOR_YELLOW", "COLOR_MAGENTA", "COLOR_CYAN",
+		"COLOR_WHITE"],
+	"crosshair_color": ["SETTING_DANGER_COLOR_GAME", "COLOR_WHITE", "COLOR_GREEN", "COLOR_YELLOW", "COLOR_CYAN",
+		"COLOR_MAGENTA"],
 }
 ## Settings that take effect with the next start of the game.
 const RESTART: Array[String] = ["renderer", "language"]
@@ -99,6 +135,10 @@ static var path := DEFAULT_PATH
 static var read_only := false
 ## Grows with every change of a graphics setting; whoever draws by them compares it to the last one seen.
 static var graphics_revision := 0
+## The player offered the accessibility presets already (at the first start); kept in the file's "meta".
+static var offered := false
+## While "calm" is on: what the player chose for the settings it turns off.
+static var _chosen: Dictionary = {}
 
 
 static func defaults() -> Dictionary:
@@ -115,6 +155,8 @@ static func load_file(p: String = "") -> void:
 	values = defaults()
 	bindings = {}
 	pad_bindings = {}
+	_chosen = {}
+	offered = false
 	graphics_revision += 1
 	if read_only:
 		return
@@ -135,6 +177,8 @@ static func load_file(p: String = "") -> void:
 	if cfg.has_section("pad_keys"):
 		for action in cfg.get_section_keys("pad_keys"):
 			pad_bindings[action] = str(cfg.get_value("pad_keys", action))
+	offered = bool(cfg.get_value("meta", "access_offered", false))
+	_apply_calm()
 
 
 static func save() -> void:
@@ -142,8 +186,9 @@ static func save() -> void:
 		return
 	var cfg := ConfigFile.new()
 	cfg.set_value("meta", "version", VERSION)
+	cfg.set_value("meta", "access_offered", offered)
 	for name: String in SCHEMA:
-		cfg.set_value(SCHEMA[name][0], name, values[name])
+		cfg.set_value(SCHEMA[name][0], name, _chosen.get(name, values[name]))
 	for action: String in bindings:
 		cfg.set_value("keys", action, bindings[action])
 	for action: String in pad_bindings:
@@ -173,8 +218,31 @@ static func clean(name: String, v: Variant) -> Variant:
 	return def
 
 
+static func _apply_calm() -> void:
+	if values.calm:
+		for name: String in CALMED:
+			if SCHEMA.has(name):
+				if not _chosen.has(name):
+					_chosen[name] = values[name]
+				values[name] = CALMED[name]
+	else:
+		for name: String in _chosen:
+			values[name] = _chosen[name]
+		_chosen.clear()
+
+
+## Forgets every choice (the settings page's "Defaults").
+static func reset_values() -> void:
+	values = defaults()
+	_chosen.clear()
+
+
 static func set_value(name: String, v: Variant) -> void:
 	values[name] = clean(name, v)
+	if values.calm and CALMED.has(name):
+		_chosen[name] = values[name]
+	if name == "calm" or CALMED.has(name):
+		_apply_calm()
 	_apply_values()
 	if name == "renderer":
 		_sync_renderer()
@@ -194,6 +262,10 @@ static func set_value(name: String, v: Variant) -> void:
 			InputSetup.apply_sticks()
 		"pad_glyphs":
 			Gamepad.revision += 1
+		"text_scale":
+			TextScale.refresh()
+		"colorblind", "danger_color":
+			Access.apply_colors()
 
 
 ## Sets every setting of a graphics preset (Graphics.PRESETS).
@@ -219,9 +291,15 @@ static func apply() -> void:
 	_apply_values()
 	_apply_window_mode()
 	_apply_vsync()
+	TextScale.refresh()
+	Access.apply_colors()
 
 
 static func _apply_values() -> void:
+	var tree := Engine.get_main_loop() as SceneTree
+	if tree and tree.root:
+		tree.root.content_scale_factor = float(values.ui_scale)
+	_apply_mono()
 	for name: String in BUSES:
 		_set_bus(BUSES[name], float(values[name]))
 	_mix()
@@ -249,11 +327,29 @@ static func _apply_vsync() -> void:
 	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_ENABLED if vsync else DisplayServer.VSYNC_DISABLED)
 
 
+## One ear hears everything: the stereo of the whole mix is folded together at the end of the Master bus.
+static func _apply_mono() -> void:
+	var master := 0
+	var at := -1
+	for i in AudioServer.get_bus_effect_count(master):
+		if AudioServer.get_bus_effect(master, i) is AudioEffectStereoEnhance:
+			at = i
+	if at < 0:
+		if not values.mono:
+			return
+		var effect := AudioEffectStereoEnhance.new()
+		effect.pan_pullout = 0.0
+		AudioServer.add_bus_effect(master, effect)
+		at = AudioServer.get_bus_effect_count(master) - 1
+	AudioServer.set_bus_effect_enabled(master, at, values.mono)
+
+
 ## What keeps a horde's worth of sounds together, once: the effects press each other down a little instead of
 ## piling up, the music steps back under the loud ones, and nothing clips at the end.
 static func _mix() -> void:
-	if AudioServer.get_bus_effect_count(0) > 0:
-		return
+	for i in AudioServer.get_bus_effect_count(0):
+		if AudioServer.get_bus_effect(0, i) is AudioEffectHardLimiter:
+			return
 	var glue := AudioEffectCompressor.new()
 	glue.threshold = -14.0
 	glue.ratio = 3.0

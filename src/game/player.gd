@@ -890,7 +890,8 @@ func _unhandled_input(event: InputEvent) -> void:
 		return
 	if event is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
 		var motion: InputEventMouseMotion = event
-		look(motion.relative)
+		# The interface's size is no business of the mouse's: a move turns the camera the same at any.
+		look(motion.relative * get_window().content_scale_factor)
 	elif event is InputEventMouseButton and event.pressed and _spectating() \
 			and (Input.mouse_mode == Input.MOUSE_MODE_CAPTURED or sheet_open):
 		var button := (event as InputEventMouseButton).button_index

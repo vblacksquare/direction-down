@@ -40,7 +40,8 @@ func _ready() -> void:
 	box.offset_left = 72
 	box.offset_right = 72 + 340
 	add_child(box)
-	box.add_child(UiTheme.heading(tr("GAME_MENU_TITLE"), 64))
+	# A low canvas (a large interface) has no room for the big title.
+	box.add_child(UiTheme.heading(tr("GAME_MENU_TITLE"), 64 if get_viewport_rect().size.y >= 560.0 else 40))
 	box.add_child(UiTheme.rule())
 	var gap := Control.new()
 	gap.custom_minimum_size = Vector2(0, 6)

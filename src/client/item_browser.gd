@@ -32,10 +32,11 @@ func _ready() -> void:
 	row.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	row.add_theme_constant_override("separation", GAP)
 	body.add_child(row)
-	var packs := _column(row, "Packs", PACKS_WIDTH, 10)
+	var canvas := get_viewport_rect().size.x
+	var packs := _column(row, "Packs", minf(PACKS_WIDTH, canvas * 0.24), 10)
 	_cards = _column(row, "Cards", 0.0, 10)
 	_cards_scroll = _cards.get_parent()
-	_details = _column(row, "Details", DETAILS_WIDTH, 8)
+	_details = _column(row, "Details", minf(DETAILS_WIDTH, canvas * 0.3), 8)
 	_details_scroll = _details.get_parent()
 	for pack: PackDef in Content.packs.values():
 		var items := items_of(pack.id)

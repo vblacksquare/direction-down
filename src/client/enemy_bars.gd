@@ -224,7 +224,7 @@ func _rect_of(bar: Dictionary, scale: float) -> Rect2:
 
 
 static func _font_size(wide: bool) -> int:
-	return 21 if wide else 16
+	return TextScale.px(21 if wide else 16)
 
 
 ## Text widths are asked for every frame.
