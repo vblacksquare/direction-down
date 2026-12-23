@@ -286,6 +286,14 @@ func is_water(x: float, z: float, margin: float = 0.0) -> bool:
 	return layout.is_water(x, z, margin)
 
 
+## How thickly grass grows at (x, z), 0 to 1; 0 on a level built without a picture.
+func grass_at(x: float, z: float) -> float:
+	var n := layout.samples()
+	var i := clampi(roundi(x + outer_half), 0, n - 1)
+	var j := clampi(roundi(z + outer_half), 0, n - 1)
+	return _view.grass[j * n + i] if _view and _view.grass.size() == n * n else 0.0
+
+
 ## How far p is past the border of the playable map, metres; 0 inside it.
 func distance_outside(p: Vector3) -> float:
 	return Vector2(maxf(absf(p.x) - map_half, 0.0), maxf(absf(p.z) - map_half, 0.0)).length()
@@ -320,6 +328,11 @@ func update_local(p: Vector3, delta: float, time: float = 0.0) -> void:
 ## Share of its speed kept by whoever has its feet at `p`: the sea holds those who stand in it (Level.tide).
 func ground_mult(p: Vector3) -> float:
 	return tide.share_at(p) if tide else 1.0
+
+
+## Client: where up to `limit` bushes and flowers stand within `reach` of `p`.
+func plants_near(p: Vector3, reach: float, limit: int) -> PackedVector3Array:
+	return _scatter.plants_near(p, reach, limit) if _scatter else PackedVector3Array()
 
 
 ## Client: how hard it rains, 0 to 1.

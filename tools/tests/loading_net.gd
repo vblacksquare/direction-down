@@ -47,6 +47,7 @@ func _run() -> void:
 	await get_tree().create_timer(1.5, true, false, true).timeout
 	_check("... for good", is_instance_valid(screen), false)
 	_console.submit("director off")
+	_check("the sound and the life of the place follow the player", await _alive(), true)
 
 	var first := _world.level
 	_console.submit("level - 77")
@@ -65,6 +66,7 @@ func _run() -> void:
 	_check("... the last one is gone", is_instance_valid(first), false)
 	var p := _world.local_player
 	_check("... with ground under the player", p.position.y > _world.level.height_at(p.position.x, p.position.z) - 0.5, true)
+	_check("... and sound and life again", await _alive(), true)
 
 	# Another level is named before this one is built; the server's word that all is ready comes in between.
 	_console.submit("level - 78")
@@ -82,6 +84,7 @@ func _run() -> void:
 	_leave()
 	await get_tree().create_timer(0.5, true, false, true).timeout
 	_check("left halfway", [is_instance_valid(world), Engine.time_scale], [false, 1.0])
+	_check("... no plants left bent", PlantBend.count(), 0)
 	_check("mods hear of every loading", _hooked.size(), 5)
 
 	Net.stop_local_server()
@@ -135,3 +138,15 @@ func _check(what: String, got: Variant, want: Variant) -> void:
 	print("%s %s (got %s, want %s)" % ["  ok  " if ok else "FAILED", what, got, want])
 	if not ok:
 		_failed += 1
+
+
+## True once both have looked round the player and have something out.
+func _alive() -> bool:
+	for i in 40:
+		await get_tree().create_timer(0.1, true, false, true).timeout
+		if not _world.soundscape.places.is_empty() and not _world.ambient_life.herds.is_empty():
+			print("  life round the player: %s, sounding: %s" % [_world.ambient_life.herds.keys(),
+				_world.soundscape.mix.levels.keys().filter(func(id: String) -> bool:
+					return _world.soundscape.mix.levels[id] > 0.0)])
+			return true
+	return false

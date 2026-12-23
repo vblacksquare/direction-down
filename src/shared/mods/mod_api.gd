@@ -184,6 +184,36 @@ func music(d: Dictionary) -> MusicDef:
 	return def
 
 
+## A layer of the sound of a place (AmbienceDef): a loop that follows the listener's surroundings, or a call heard now
+## and then ("kind": "call"). Looks only, so any mod may bring one. `"sound": ""` removes the one under this id.
+func ambience(d: Dictionary) -> AmbienceDef:
+	var def := AmbienceDef.new(d, mod.id)
+	_check_fields("ambience", def, d)
+	if def.sound == "":
+		Content.ambiences.erase(def.id)
+		return def
+	if def.kind not in [AmbienceDef.LOOP, AmbienceDef.CALL]:
+		Mods.report("%s: ambience %s: kind is \"loop\" or \"call\", not \"%s\"" % [mod.id, def.id, def.kind])
+		def.kind = AmbienceDef.LOOP
+	Content.register_ambience(def)
+	return def
+
+
+## Harmless life or small motion round the players (LifeDef): creatures that flee, motes among the plants, birds far
+## off, flakes on the wind. Looks only, so any mod may bring some. `"model": ""` removes the one under this id.
+func ambient_life(d: Dictionary) -> LifeDef:
+	var def := LifeDef.new(d, mod.id)
+	_check_fields("ambient life", def, d)
+	if def.model == "":
+		Content.ambient_life.erase(def.id)
+		return def
+	if def.kind not in LifeDef.KINDS:
+		Mods.report("%s: ambient life %s: unknown kind \"%s\"%s" % [mod.id, def.id, def.kind, ModCheck.hint(def.kind, LifeDef.KINDS)])
+		def.kind = LifeDef.CRAWLER
+	Content.register_ambient_life(def)
+	return def
+
+
 ## A visual effect (VfxDef), looks only: a new one, or a change to one of the game's (Fx.BUILTIN) by its id. Play
 ## it with Fx.play(id, world.fx_root(), {"position": ...}).
 func vfx(d: Dictionary) -> VfxDef:

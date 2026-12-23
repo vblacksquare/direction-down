@@ -52,7 +52,7 @@ Every file is about equally loud; `volume_db` puts it in its place. The place is
 | −13 to −15 | `spear_hit`, `hit_crit`, `hurt`, golems, `wisp_death`, chests, `pickup_green`, `pickup_red`, `ally_died` |
 | −16 to −21 | weapons, `hit`, `kill`, spiders, shots, barrels, `barrier_*`, `chain_arc`, pauses |
 | −22 to −28 | status effects, landings and jumps, `slide`, `low_health`, `gold`, `ui_click` |
-| −30 to −32 | `step`, `ui_hover`, `ui_slider`, ambience |
+| −30 to −36 | `step`, `ui_hover`, `ui_slider`, the loops of the place (calls −25 to −28) |
 
 `Settings._mix` adds three effects: a compressor on `SFX` (a horde presses itself down instead of piling
 up), one on `Music` that listens to `SFX` (the music steps back under loud blows) and a limiter on `Master`.
@@ -148,19 +148,50 @@ Positional, with few voices each: with 300 enemies only the nearest few sound at
 | `pickup_white`, `_green`, `_red`, `_yellow` | an item is picked up: the rarer, the longer the run of notes | 1 each |
 | `hud_message` (`chest_denied`) | a message for the player, such as not enough gold | 1 |
 | `ally_died`, `pause`, `countdown_tick`, `run_won`, `run_lost` | the HUD's news; the ticks count down to the end of a pause | 1 each |
-| `toast` | nothing yet: for mods | 1 |
+| `toast` | a player joins or leaves (and for mods) | 1 |
 | `ui_hover`, `ui_click`, `ui_slider` | every button and slider | 1, 2, 1 |
 | `ui_back`, `ui_error` | back, close and cancel buttons; a failed mod download | 1 each |
-| `amb_planet` | the level: wind, a drone on E, far groans (stereo) | loop |
 | `amb_pillar` | near a glowing crystal | loop |
 | `amb_rain`, `amb_storm` | the weather (`WeatherDef.sound`), over `amb_planet`: rain on leaves, a downpour with howling wind (stereo, from recordings) | loop |
 | `thunder` | after a stroke of lightning, later and fainter the further it is (`WeatherDef.thunder_sound`) | 4 |
 
+## The sound of the place
+
+Mixed by `src/client/soundscape.gd` from the layers in `mods/core/ambience.gd` (docs/modding.md, The sound of a place),
+on the `Ambience` bus with its own volume slider. Recipes: `tools/sounds/ambience.py` (`amb_planet` in
+`make_sounds.py`). `Level` is the file's loudness plus `volume_db`, near LUFS.
+
+| Loop | Heard | Made of | Level |
+|---|---|---|---|
+| `amb_planet` | everywhere: wind, a drone on E, far groans | synthesis | −31 |
+| `amb_field` | open ground | dry grass, low air | −34 |
+| `amb_growth` | tall growth | gusts in leaves | −33 |
+| `amb_insects` | tall growth and water, not in rain; hushes in a fight, gone late | short trills | −36 |
+| `amb_water` | by water | a brook, a lapping shore | −30 |
+| `amb_ruins` | among towers and ruins | wind in hollow pipes on E | −31 |
+| `amb_height` | high over the ground round about; grows late | howling wind | −31 |
+| `amb_border` | near the fog round the map | low beating, breath | −31 |
+| `amb_underwater` | under water (with a low pass on the rest) | weight and bubbles | −28 |
+
+Calls, three takes each, every one already "far" (dull, in a big space) and played only with a direction:
+
+| Call | Heard | Level |
+|---|---|---|
+| `call_beast` | open, growth, height: a great animal's long note; gone late | −25 |
+| `call_bird` | open, height, ruins: a cry from high up; gone late | −28 |
+| `call_water` | by water: something surfaces; gone late | −27 |
+| `call_stone` | open, ruins, height: stone groans and cracks | −26 |
+| `call_collapse` | anywhere, rare: something falls far off | −25 |
+| `call_metal` | ruins: old metal under load | −27 |
+| `call_howl` | ruins, height, border: the wind in the towers; more late | −27 |
+
+The weather's loops (`amb_rain`, `amb_storm`, `thunder`) are on the same bus. At the start a call comes about every
+14 to 30 s, late in a run every 50 to 105 s; `tools/tests/soundscape.gd` prints a simulated 20-minute run.
+
 ## Not made yet
 
 Sprint steps with a servo, a crawling swarm and a hovering wisp (loops that follow the nearest enemies), the
-boss's beams, the start of a run, the difficulty going up, separate chest sounds per tier, calls of distant
-fauna, lifesteal.
+boss's beams, the start of a run, the difficulty going up, separate chest sounds per tier, lifesteal.
 
 ## Music (spec section 12)
 
@@ -206,7 +237,7 @@ How mods add and replace tracks and layers: docs/modding.md, Music.
 
 ## Formats and layout
 
-- Effects: WAV 16-bit 44.1 kHz mono (`amb_planet` and the weather stereo). Music: OGG, stereo 44.1 kHz (`Music` turns looping on
+- Effects: WAV 16-bit 44.1 kHz mono (`amb_planet` and the weather stereo); the sound of the place: OGG. Music: OGG, stereo 44.1 kHz (`Music` turns looping on
   and sets the tempo, the import settings don't matter).
 - Files: `mods/core/sounds/<group>/<id>_01.wav`, loops `<id>_loop.wav`.
 - Nothing plays on the headless server or for bots.

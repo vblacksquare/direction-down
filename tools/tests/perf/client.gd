@@ -82,6 +82,9 @@ func _run() -> void:
 	flames.world = _world
 	add_child(flames)
 	flames.set_process(false)
+	var life := AmbientLife.new(_world)
+	_world.add_child(life)
+	life.set_process(false)
 
 	var delta := 1.0 / 60.0
 	var memory := OS.get_static_memory_usage()
@@ -125,6 +128,9 @@ func _run() -> void:
 		t = Time.get_ticks_usec()
 		level.update_local(at, delta, n * delta)
 		_time("level (weather, scatter)", t)
+		t = Time.get_ticks_usec()
+		life.step(delta)
+		_time("ambient life", t)
 		# Only asked for while the local player is in the air: a frame of a jump.
 		view._backs_frame = -1
 		t = Time.get_ticks_usec()
@@ -148,6 +154,10 @@ func _run() -> void:
 		total += ms
 		print("  %-26s %7.3f ms/frame" % [section, ms])
 	print("  %-26s %7.3f ms/frame" % ["TOTAL", total])
+	var herds := {}
+	for id: String in life.herds:
+		herds[id] = life.count_of(id)
+	print("  ambient life out: %s, plants bent by %d bodies" % [herds, PlantBend.count()])
 	_bar_parts(view, bars, camera)
 	print("  loading: level with visuals %.0f ms, enemy models %.0f ms" % [load_level, load_view])
 	print("  static memory: %.1f MB, grown %.2f MB over the frames" % [OS.get_static_memory_usage() / 1e6,

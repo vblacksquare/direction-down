@@ -1,7 +1,7 @@
 #!/usr/bin/env -S uv run
 # /// script
 # requires-python = ">=3.10"
-# dependencies = ["numpy==2.4.6", "scipy==1.17.1"]
+# dependencies = ["numpy==2.4.6", "scipy==1.17.1", "soundfile==0.14.0"]
 # ///
 """Makes every sound effect of the base game.
 
@@ -24,8 +24,10 @@ import wave
 import zlib
 
 import numpy as np
+import soundfile
 
 from measure import loudness
+import ambience  # noqa: F401: registers its recipes
 import recorded
 from kit import *  # noqa: F403: the vocabulary of this file
 from kit import RECIPES, bell, ghost, sound, spread
@@ -448,6 +450,15 @@ def amb_pillar(rng, i):
 
 def write(path, x):
     os.makedirs(os.path.dirname(path), exist_ok=True)
+    if path.endswith(".ogg"):
+        channels = 1 if x.ndim == 1 else x.shape[1]
+        # Loops are kept closer to the original: what the codec gets wrong at the two ends is what clicks.
+        with soundfile.SoundFile(path, "w", SR, channels, format="OGG", subtype="VORBIS",
+                compression_level=0.3 if path.endswith("_loop.ogg") else 0.6) as out:
+            # libvorbis overflows its stack on a very long single write.
+            for at in range(0, len(x), 4096):
+                out.write(np.clip(x[at:at + 4096], -1.0, 1.0))
+        return
     data = np.round(np.clip(x, -1.0, 1.0) * 32767.0).astype("<i2")
     with wave.open(path, "wb") as f:
         f.setnchannels(1 if x.ndim == 1 else x.shape[1])
@@ -457,15 +468,21 @@ def write(path, x):
 
 
 def make(name, out):
-    path, variants, recipe, loop, seed = RECIPES[name]
+    path, variants, recipe, loop, seed, ext = RECIPES[name]
     made = [recipe(np.random.default_rng(zlib.crc32(f"{seed}{i}".encode())), i) for i in range(variants)]
     if loop:
         made = [x / np.max(np.abs(x)) * db(-3.0) for x in made]
     # One volume_db serves all variants, so none may stick out: the loud ones come down to the quietest.
     heard = [loudness(x.reshape(len(x), -1), SR) for x in made]
     for i, x in enumerate(made):
-        write(os.path.join(out, path + ("_loop" if loop else "_%02d" % (i + 1)) + ".wav"), x * db(min(heard) - heard[i]))
+        write(os.path.join(out, path + ("_loop" if loop else "_%02d" % (i + 1)) + ext), x * db(min(heard) - heard[i]))
     return variants
+
+
+def recordings_of(name):
+    """Whether the recipe cuts the recordings."""
+    recipe = RECIPES[name][2]
+    return recipe.__module__ == "recorded" or getattr(recipe, "recordings", False)
 
 
 def main():
@@ -478,7 +495,7 @@ def main():
         raise SystemExit("no such sound: " + ", ".join(unknown))
     names = args.names or list(RECIPES)
     if not recorded.available():
-        needed = [n for n in names if RECIPES[n][2].__module__ == "recorded"]
+        needed = [n for n in names if recordings_of(n)]
         if args.names and needed:
             raise SystemExit("%s: made from recordings, which are not under %s (set DD_SOUND_LIBRARY)"
                 % (", ".join(needed), recorded.library()))

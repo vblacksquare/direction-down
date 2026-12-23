@@ -20,6 +20,8 @@ var camps: Dictionary = {}  # id -> CampDef
 var elites: Dictionary = {}    # id -> EliteDef
 var music: Dictionary = {}     # id -> MusicDef, a layer of a track
 var intro: IntroDef            # the opening, null for none
+var ambiences: Dictionary = {} # id -> AmbienceDef, the sound of the place
+var ambient_life: Dictionary = {} # id -> LifeDef, the harmless life round the players
 var planets: Dictionary = {}   # id -> PlanetDef
 var journey_route: Array[String] = []  # planet ids, "" the first; empty: by PlanetDef.journey_order
 ## Planet id -> what only it is dressed with: "textures", "scatter", "vista", as below (PlanetDef.dress).
@@ -182,6 +184,16 @@ func register_level_scatter(kind: String, paths: Array, planet: String = "") -> 
 		if str(p) not in list:
 			list.append(str(p))
 	into[kind] = list
+
+
+func register_ambience(def: AmbienceDef) -> void:
+	_note_replaced("ambience", ambiences.get(def.id), def)
+	ambiences[def.id] = def
+
+
+func register_ambient_life(def: LifeDef) -> void:
+	_note_replaced("ambient life", ambient_life.get(def.id), def)
+	ambient_life[def.id] = def
 
 
 func register_planet(def: PlanetDef) -> void:

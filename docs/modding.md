@@ -175,6 +175,8 @@ never checked. Private repositories are not supported.
 | `api.sound({...})` | Sound, see below |
 | `api.music({...})` | A looping layer of a music track, see Music |
 | `api.intro({...})` | The opening before the first run, see [The intro](#the-intro) |
+| `api.ambience({...})` | A layer of the sound of a place, see [The sound of a place](#the-sound-of-a-place) |
+| `api.ambient_life({...})` | Harmless creatures and small motion, see [Life and small motion](#life-and-small-motion) |
 | `api.planet({...})` | A planet for levels to lie on, see [Game modes and levels](#game-modes-and-levels) |
 | `api.ground_mark({...})` | A footprint, scorched earth, cracks, see [Marks on the ground](#marks-on-the-ground) |
 | `api.weather({...})` | A kind of weather, see [Weather](#weather) |
@@ -856,7 +858,7 @@ api.sound({"id": "spike_hit", "files": ["sounds/spike_01.wav", "sounds/spike_02.
 | `pitch_random`, `volume_random_db` | Random change per play: pitch by up to this fraction (0.06 = ±6%), volume by up to this many dB |
 | `max_voices` | Copies sounding at once at most; a new one stops the oldest (default 4) |
 | `min_interval` | Seconds: a play this soon after the last one is dropped (default 0.03) |
-| `bus` | `"SFX"` (default) or `"Music"`, so the player's volume sliders reach it |
+| `bus` | `"SFX"` (default), `"Ambience"` (the sound of the place) or `"Music"`, so the player's volume sliders reach it |
 | `loop` | Plays until stopped (only through `Sfx.loop`) |
 | `max_distance` | Metres a sound played at a point carries (default 40) |
 | `priority` | Above 0 it plays even when the game is short of voices (48 at once) |
@@ -882,8 +884,9 @@ again replaces that sound everywhere:
 | `gold` | The local player's gold grows |
 | `ability_denied` | A press of an ability with no mana or no charge |
 | `countdown_tick` | Every second before a pause ends |
+| `toast` | A player joins or leaves |
 | `sight_part`, `orbital_charge`, `orbital_strike`, `evacuation_alarm`, `void_fog` | The way off the planet: the sight, the shot that burns the sector, the fog (`void_fog` loops) |
-| `amb_planet`, `amb_pillar` | Ambience loops: the level, the glowing crystals |
+| `amb_pillar` | An ambience loop for a glowing crystal |
 | `ui_hover`, `ui_click`, `ui_slider` | Every button and slider in menus and the HUD |
 | `ui_back`, `ui_error` | Back, close and cancel buttons; a failed mod download |
 
@@ -897,6 +900,89 @@ var hum := Sfx.loop("amb_pillar", node) # loops until freed; positional under a 
 
 A control with the meta `silent` (`button.set_meta("silent", true)` before adding it) gets no menu
 sounds; the meta `click_sound` with a sound id replaces `ui_click` on a button.
+
+## The sound of a place
+
+What is heard all round follows where the listener is and how the run goes (`src/client/soundscape.gd`): **loops** that
+fade in and out with the surroundings, and **calls**, single sounds from far off with quiet between them. The base game's
+are in `mods/core/ambience.gd`. It is sound only, decided by each client, so any mod may bring its own.
+
+```gdscript
+# A loop by the water, only in the rain.
+api.sound({"id": "frogs", "files": ["sounds/frogs.ogg"], "loop": true, "bus": "Ambience", "volume_db": -14.0})
+api.ambience({"id": "frogs", "sound": "frogs", "places": ["water"], "weather": ["rain"], "fades": 1.0})
+# A call late in a run, high over the ruins.
+api.sound({"id": "bell", "files": ["sounds/bell_1.ogg", "sounds/bell_2.ogg", "sounds/bell_3.ogg"], "bus": "Ambience"})
+api.ambience({"id": "bell", "kind": "call", "sound": "bell", "places": ["ruins"], "min_difficulty": 2.5,
+	"height": Vector2(20.0, 40.0), "cooldown": 90.0})
+```
+
+| Field | Meaning |
+| --- | --- |
+| `kind` | `"loop"` (default) or `"call"` |
+| `sound` | SoundDef id (default: the `id`); a looping one for a loop, on the `"Ambience"` bus. A call with 3 files or more never plays the same file twice in a row. `""` removes the layer of this `id` |
+| `places` | Where: `any` (default), `open`, `growth` (tall grass), `water`, `ruins`, `height`, `underwater`, `border` (near the fog round the map). As loud (a call: as likely) as the most there is of any of them. Under water, layers without `underwater` are faint |
+| `weather`, `not_weather` | Only in these WeatherDef ids; not in these |
+| `planets` | Only on these PlanetDef ids (`""`: the first planet); empty: on any |
+| `min_difficulty`, `max_difficulty` | Only while the run's difficulty is between these |
+| `volume_db` | On top of the sound's own |
+| `weight`, `cooldown` | A call's chance against the others (default 1), and the seconds before it may be heard again (40) |
+| `distance`, `height` | A call: `Vector2` of metres from the listener (30 to 80) and above them (0 to 6) |
+| `shy` | 0 to 1: how much a fight hushes it (default: 1 for a call, 0 for a loop) |
+| `fades` | -1 to 1: how much of it is gone once the planet is spent; below 0 it comes out more. 1 for the living, below 0 for wind |
+
+A planet may name its own set: `api.planet({"id": "ice", "ambience": ["planet", "frogs"], ...})` hears those and no
+others (their `planets` do not matter then); without the list it hears every layer that names no planet, or names it.
+
+The planet answers to the run. How much of it is **spent** (`toll`, 0 to 1) grows with the difficulty and the kills:
+calls get further apart, what `fades` goes, and late in a run little but the wind is left. A **fight** (enemies within
+30 m, heavy music, the boss, the way off) hushes what is shy; it comes back only after some calm, slowly. When the
+boss dies everything falls silent for a few seconds, the music too (`Music.hush(seconds)`).
+
+The hook `ambience.update` lets a mod change what is heard, a few times a second: `places` (add a place of your own
+here), `toll`, `fight`, and `volume` (layer id to a factor). `ambience.call` tells of a call about to sound, with its
+`position`, and can cancel it.
+
+```gdscript
+api.on("ambience.update", func(ctx: Dictionary) -> void:
+	ctx.places["ice_field"] = 1.0 if ctx.world.view_player().position.y > 12.0 else 0.0
+	ctx.volume["planet"] = 0.5)
+```
+
+## Life and small motion
+
+Harmless things move round the player (`src/client/ambient_life.gd`): creatures that keep away from trouble, motes
+among the plants, birds far off, flakes on the wind; and grass, flowers and bushes make way for players and enemies.
+The base game's are in `mods/core/life.gd`, their models in `tools/blender/build_life.py`. It is looks only, drawn by
+each client with a MultiMesh a kind: nothing of it is on the server or the network, nothing can be hit or picked up.
+The player's "ambient life" graphics setting turns it off (the low preset does, and so does the simplified renderer).
+
+```gdscript
+api.ambient_life({"id": "snail", "model": "models/snail.glb", "count": 6, "places": ["water"],
+	"weather": ["rain"], "speed": 0.1, "flee": 2.0, "fades": 1.0})
+# A planet of its own: only these.
+api.planet({"id": "ice", "ambient_life": ["snail", "ash"]})
+```
+
+| Field | Meaning |
+| --- | --- |
+| `kind` | `"crawler"` (default: walks or hops, burrows away), `"flyer"` (flutters low, flies off), `"swarm"` (a cloud of tiny things among the plants, or over water if `places` has `water`), `"flock"` (birds circling far off), `"drift"` (flakes carried by the wind) |
+| `model` | A `.glb` of one mesh with vertex colours, front at -Z, origin on the ground (fliers: at its centre). Wings lie along X: they flap by distance from the middle. `""` removes the kind of this `id` |
+| `color`, `glow`, `size` | Multiplies the colours; its own light, 0 to 1 (keep it low, or it looks like a pickup); `Vector2` of scales |
+| `count`, `group` | How many at once at the start of a run at full quality; `Vector2i` of how many come together (crawlers, flyers, flocks) |
+| `places` | As for a sound of the place: how many there are follows how much of these there is around |
+| `weather`, `not_weather`, `planets`, `min_difficulty`, `max_difficulty` | As for a sound of the place |
+| `speed`, `flee` | Metres a second (drift: how hard the wind takes it); how near a body frightens a crawler or a flyer |
+| `hop`, `height`, `rise` | Crawler: height of a hop; flyer, swarm, flock, drift: `Vector2` of height above the ground; swarm: how far a mote floats up before starting again |
+| `fades` | -1 to 1: how much of it is gone once the planet is spent; below 0 that much is missing at first |
+
+The hook `ambient_life.update` changes what there is, a few times a second: `share` (kind id to a factor of its
+number), `places`, `toll`, `weather`.
+
+```gdscript
+api.on("ambient_life.update", func(ctx: Dictionary) -> void:
+	ctx.share["duskmoth"] = 2.0 if ctx.difficulty < 2.0 else 0.0)
+```
 
 ## Music
 
@@ -1859,6 +1945,9 @@ mods.
 | `vfx.play` | `id, parent, args, cancel`: an effect is about to be drawn (Fx); change `id` or `args` (position, color, size, duration, shine...), or cancel it |
 | `client.run_started` | `world, joined` (true: this client just entered the match, maybe in the middle of a run; false: the next run of the same match): drop what you kept of the last run |
 | `client.tick` | `world, delta`: every frame of a match, also while it is paused (`world.paused`; `delta` is 0 then) |
+| `ambience.update` | `world, places` (name -> 0..1, see AmbienceDef.PLACES), `toll` (0..1, how much of the planet is spent), `fight` (0..1), `volume` (AmbienceDef id -> a factor, empty: fill it in), `planet, own, weather, difficulty`, all mutable: a few times a second, before the sound of the place is mixed |
+| `ambient_life.update` | `world, places, toll` (as in ambience.update), `share` (LifeDef id -> a factor of its number, empty: fill it in), `planet, own, weather, difficulty`, all mutable: a few times a second, before the life round the player is counted out |
+| `ambience.call` | `world, id` (AmbienceDef), `sound, position` (both mutable), `cancel`: a call is about to be heard from far away |
 | `music.update` | `world` (null in the menu), `track, intensity` (0..1): both may be changed; every frame |
 | `profile.recorded` | `profile` (a copy), `run` (the record just credited): the local profile changed at a run's end or on leaving one |
 | `profile.page` | `screen, box, profile` (a copy): the statistics page; add your own Controls to `box` |

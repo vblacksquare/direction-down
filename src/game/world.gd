@@ -94,6 +94,10 @@ var fixed_difficulty := 0.0
 ## Server: enemies only stand there (the console's "freeze").
 var enemies_frozen := false
 var run_over := false
+## Client: the sound of the place (null on the server and for bots).
+var soundscape: Soundscape
+## Client: the harmless life round the player (null on the server and for bots).
+var ambient_life: AmbientLife
 ## Server: what players did this run, and who wants the next one.
 var stats: RunStats
 var restart_vote := RestartVote.new()
@@ -334,7 +338,10 @@ func setup_client(info: Dictionary, p_bot: bool) -> void:
 	add_child(evacuation_view)
 	evacuation_view.setup(self)
 	if not is_bot:
-		Sfx.loop("amb_planet", self)
+		soundscape = Soundscape.new(self)
+		add_child(soundscape)
+		ambient_life = AmbientLife.new(self)
+		add_child(ambient_life)
 		Music.follow(self)
 		hud = Hud.new()
 		add_child(hud)
@@ -1537,6 +1544,7 @@ func _s_spawn_player(peer_id: int, pname: String, p_items: Dictionary, pos: Vect
 			_warm_up(p.visual)
 	elif hud:
 		hud.toast(tr("HUD_PLAYER_JOINED") % pname)
+		Sfx.play("toast")
 
 
 ## Once a match, before the hero is there: what would freeze the game at its first use. Null if it has been done.
@@ -1558,6 +1566,7 @@ func _s_despawn_player(peer_id: int, pname: String) -> void:
 		p.queue_free()
 	if hud:
 		hud.toast(tr("HUD_PLAYER_LEFT") % pname)
+		Sfx.play("toast")
 
 
 @rpc("authority", "reliable")
@@ -1907,6 +1916,8 @@ func _client_event(e: Array) -> void:
 				Sfx.play_at(killed.death_sound, e[1])
 			if enemy_view and e.size() > 5:
 				enemy_view.die(e[4], e[5])
+			if soundscape:
+				soundscape.heard_kill()
 			# Also a kill by the player's fire or other damage over time.
 			if hud and e.size() > 3 and e[3] == me:
 				hud.hit_marker.show_mark(HitMarker.Kind.KILL)

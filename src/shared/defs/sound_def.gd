@@ -21,7 +21,7 @@ var max_voices := 4
 ## A second play within this many seconds of the last one is dropped (one hit sound for a sweep that
 ## hits five enemies at once).
 var min_interval := 0.03
-## "SFX" or "Music" (Settings.BUSES), so the volume sliders reach it.
+## "SFX", "Ambience" (the sound of the place) or "Music" (Settings.BUSES), so the volume sliders reach it.
 var bus := "SFX"
 ## Plays until stopped (ambience, hums); only Sfx.loop() plays it.
 var loop := false
