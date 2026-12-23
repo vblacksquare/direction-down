@@ -21,7 +21,7 @@ func _ready() -> void:
 	var away: Array = view._unloaded.keys()
 	_check("some boss waits elsewhere", away.is_empty(), false)
 	_check("only bosses are left out", away.all(func(t: int) -> bool: return not defs[t].boss.is_empty()), true)
-	_check("... and none of this planet's", away.any(func(t: int) -> bool: return view._boss_of_here(defs[t])), false)
+	_check("... and none of this planet's", away.any(func(t: int) -> bool: return EnemyView.comes_to(defs[t], PlanetDef.current)), false)
 
 	var here: PlanetDef = PlanetDef.current
 	var boss: int = away[0]

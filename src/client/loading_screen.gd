@@ -9,6 +9,8 @@ const LAYER := 9
 const FADE := 0.4
 ## Seconds the plan takes to complete itself once the level is ready.
 const CLOSING := 0.35
+## The most one frame moves anything on: after a long frame the picture goes on from where it was, without a jump.
+const MAX_STEP := 0.05
 
 var caption: Label
 var plan: MapPlan
@@ -33,6 +35,8 @@ class MapPlan:
 	const JITTER := 0.16
 	## Without pieces (a mod's own generator) the plan is made of squares this many blocks on a side.
 	const PLAIN := 3
+	## Seconds between two rings that go out from the spawn: they move while the plan waits for the work.
+	const PING := 1.6
 
 	## [Rect2 in blocks, Mark, inside the map?, seconds since it came (-1: not yet), its turn], in the order they come.
 	var pieces: Array[Array] = []
@@ -41,6 +45,9 @@ class MapPlan:
 	## How much of the plan is there, and how much of it the work now going on may bring (0..1).
 	var shown := 0.0
 	var goal := 0.0
+	## Seconds the plan has been up, and the block the rings go out from (the middle until the spawn is known).
+	var time := 0.0
+	var heart := Vector2(-1.0, -1.0)
 
 	func _init() -> void:
 		mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -58,6 +65,7 @@ class MapPlan:
 				pieces.append([cells, _mark_of(pl), false, -1.0, 0.0])
 		if spawn.has_area():
 			pieces.append([spawn, Mark.SPAWN, false, -1.0, 0.0])
+			heart = spawn.get_center()
 		if pieces.is_empty():
 			for z in range(0, total, PLAIN):
 				for x in range(0, total, PLAIN):
@@ -77,6 +85,7 @@ class MapPlan:
 		settle(delta)
 
 	func settle(delta: float) -> void:
+		time += delta
 		var there := ceili(shown * pieces.size())
 		for i in there:
 			pieces[i][3] = maxf(pieces[i][3], 0.0) + delta
@@ -96,6 +105,7 @@ class MapPlan:
 		var side := minf(size.x, size.y) * SHARE
 		var origin := (size - Vector2.ONE * side) * 0.5 - Vector2(0.0, size.y * 0.04)
 		_draw_frame(Rect2(origin, Vector2.ONE * side), side / total)
+		_draw_ping(origin, side / total)
 		for piece in pieces:
 			if piece[3] < 0.0:
 				break
@@ -110,6 +120,13 @@ class MapPlan:
 			var inward := (Vector2(0.5, 0.5) - corner) * 2.0 * arm
 			draw_line(at, at + Vector2(inward.x, 0.0), Color(UiStyle.bone, 0.7), 2.0)
 			draw_line(at, at + Vector2(0.0, inward.y), Color(UiStyle.bone, 0.7), 2.0)
+
+	## A faint ring that widens and fades, again and again: the one thing that moves however long a step takes.
+	func _draw_ping(origin: Vector2, block: float) -> void:
+		var age := fposmod(time / PING, 1.0)
+		var at := heart if heart.x >= 0.0 else Vector2.ONE * total * 0.5
+		var radius := (total - 2 * ring) * block * 0.55 * age
+		draw_arc(origin + at * block, radius, 0.0, TAU, 72, Color(UiStyle.spirit, 0.35 * (1.0 - age) * minf(age * 6.0, 1.0)), 2.0)
 
 	func _draw_piece(piece: Array, origin: Vector2, block: float) -> void:
 		var age := clampf(piece[3] / SETTLE, 0.0, 1.0)
@@ -184,7 +201,7 @@ func finish() -> void:
 
 func _process(_delta: float) -> void:
 	var now := Time.get_ticks_usec()
-	advance((now - _at) / 1e6)
+	advance(minf((now - _at) / 1e6, MAX_STEP))
 	_at = now
 
 
