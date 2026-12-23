@@ -18,6 +18,7 @@ var attack_shapes: Dictionary = {} # id -> AttackShapeDef
 var alarms: Dictionary = {}    # id -> AlarmDef
 var camps: Dictionary = {}  # id -> CampDef
 var elites: Dictionary = {}    # id -> EliteDef
+var looks: Dictionary = {}     # id -> LookDef, what the server puts on a body (World.set_look)
 var music: Dictionary = {}     # id -> MusicDef, a layer of a track
 var intro: IntroDef            # the opening, null for none
 var ambiences: Dictionary = {} # id -> AmbienceDef, the sound of the place
@@ -120,6 +121,11 @@ func register_alarm(def: AlarmDef) -> void:
 func register_elite(def: EliteDef) -> void:
 	_note_replaced("elite", elites.get(def.id), def)
 	elites[def.id] = def
+
+
+func register_look(def: LookDef) -> void:
+	_note_replaced("look", looks.get(def.id), def)
+	looks[def.id] = def
 
 
 func register_effect(def: EffectDef) -> void:
@@ -452,6 +458,7 @@ func clear() -> void:
 	alarms.clear()
 	camps.clear()
 	elites.clear()
+	looks.clear()
 	music.clear()
 	actions.clear()
 	commands.clear()

@@ -52,6 +52,8 @@ const LIST := {
 		"reset_rule": "Server: takes a source's value of a rule back",
 		"set_body": "Server: the size and the pace of time of one body, as multipliers: `{\"size\": 2.0, \"time\": 0.5}`",
 		"size_of_player": "How many times as big as usual a player is",
+		"set_look": "Server: puts a look (`api.look`) on an enemy or a player, or takes it off (since 1.18)",
+		"looks_of": "The ids of the looks a body wears (since 1.18)",
 		"after": "Server: calls `fn` later in match time",
 		"push_event": "Server: an effect for every client; may be lost",
 		"finish_run": "Server: ends the run",

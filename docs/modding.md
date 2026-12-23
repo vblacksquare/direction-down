@@ -59,6 +59,13 @@ A mod is a folder `res://mods/<id>/` with a `mod.json` and an entry script. The 
   - [Machines with legs](#machines-with-legs)
   - [Weapon classes](#weapon-classes)
 - [Accessories](#accessories)
+- [Looks of your own](#looks-of-your-own)
+  - [Models](#models)
+  - [A node of your own: `view`](#a-node-of-your-own-view)
+  - [A ready view: `api.model_view`](#a-ready-view-apimodel_view)
+  - [A look on one body: `api.look` and `world.set_look`](#a-look-on-one-body-apilook-and-worldset_look)
+  - [The level: `level.dressed`](#the-level-leveldressed)
+  - [What is drawn over the game](#what-is-drawn-over-the-game)
 - [Visual effects and hero animations](#visual-effects-and-hero-animations)
   - [Effects](#effects)
   - [Animations](#animations)
@@ -523,11 +530,11 @@ again after a reload, with `ctx.reload`).
 Kinds: `stat, rarity, pack, item, enemy, effect, ability, character, projectile, sound, enemy attack, attack shape,
 alarm, camp, elite, music, ambience, ambient life, planet, weather, ground mark, mode, difficulty, modifier,
 achievement, kit, skin, record, place, command, hint, action, damage type, currency, threat stage, ping kind, phrase,
-level piece, effect look, animation, map object`.
+level piece, effect look, look, animation, map object`.
 
 `api.remove` takes away: `pack` (its cards are no longer given), `item, enemy, elite, map object, planet, camp, alarm,
 character` (one always stays), `kit, skin, achievement, record, place, mode` (not `story` or `trial`), `difficulty,
-modifier, sound, music, ambience, ambient life, weather, ground mark, effect look, animation, hint, phrase, command,
+modifier, sound, music, ambience, ambient life, weather, ground mark, effect look, look, animation, hint, phrase, command,
 threat stage`. Only a `both` mod may remove what matters to play; a `client` mod may remove looks and sounds. The rest
 of the content goes along: camps lose removed guards (and go, if none is left), characters and elites lose removed
 items, a removed planet is skipped on the journey and its boss does not move elsewhere. Saved runs go on without what
@@ -2074,6 +2081,136 @@ the model: run it again after rebuilding `player.glb`. Characters without a mode
 Client switches show them in the menu and in a match: `--show-mounts` every point, `--show-armor` every piece of
 armour, `--show-areas=blade_edge,leg.L` sparks from these areas. Enemies do not show their items.
 
+## Looks of your own
+
+Since API 1.18. All of this is drawn on clients alone: hits, sizes and timing stay the server's. The example mod
+`mods_src/example_looks` shows an animated enemy without baking, a gilded look and another sky.
+
+### Models
+
+A mod's `.glb` (`model` of an enemy, a map object, a hero) keeps its textures, and every mesh of the file is drawn
+where it stands in it. A surface named `body…` still takes the body's colour of the definition and one named `neon…`
+glows; a textured surface keeps its picture and is tinted when the body flashes. A map object swings its node `lid` by
+itself. An enemy drawn from `model` alone stands in its file's pose: for motion give it a `view` (below), or bake the
+animation (`tools/blender/ANIMATION.md`; a baked model has no textures, its UVs hold the vertex ids).
+
+### A node of your own: `view`
+
+`view` of an enemy, a projectile, an item or a weapon (and `beam_view` of a beam weapon) is
+`func(world, info) -> Node3D`, called on clients. The game places your node, turns it, scales it, hides it and frees
+it, and draws nothing of its own in its place. Your node's own transform stays yours. `world` can be null in a menu.
+
+| Where | `info` | Space of the node |
+|---|---|---|
+| `api.enemy` `view` | `kind: "enemy", def_id, slot, elite, height, radius, color` | origin at the feet, facing -Z |
+| `api.projectile` `view` | `kind: "projectile", def_id, radius, color` | -Z along the flight |
+| `api.item` `view` | `kind: "pickup", def_id, rarity, color, height` | the middle of what floats; it turns and bobs |
+| `api.item` `view` on a hero | `kind: "worn", def_id, point, size, color` | at the mount point, on its bone |
+| `weapon` `view` | `kind: "held", def_id, player` | the grip at the origin, +Y along the shaft |
+| thrown (`view` of the projectile, else of the weapon) | `kind: "thrown", def_id, player, color` | as in the hand; the point is 1.54 m up |
+| `weapon` `beam_view` | `kind: "beam", def_id, player, color` | at the hand, -Z to the end |
+
+An item needs `mounts` to be worn; pieces of armour over the body stay the game's. A weapon with a `view` takes the
+place of the polearm in the hand.
+
+The node is told what happens to it, by whichever of these methods it has:
+
+| Method | Called |
+|---|---|
+| `on_state(clip, time)` | enemies: what the body does changed: `idle`, `walk`, `run`, `hover`, `fly_up`, `fly_down`, `attack` or an attack's `anim`; a projectile turning back: `return` |
+| `on_hit()` / `on_hit(at)` | an enemy was hit / a projectile or thrown weapon hit something |
+| `on_death(info) -> float` | it died or ended: return the seconds to keep the node (0 or nothing: gone at once) |
+| `on_effect(effects)` | an enemy's status effects changed: `{effect id: stacks}` |
+| `on_rate(rate)` | an enemy's pace of time changed |
+| `on_beam(from, to)` | a beam moved; without it the node is scaled along -Z by the length, so make it 1 m long |
+| `clip_length(clip) -> float` | how long the node shows an `attack` |
+
+Enemies and projectiles as nodes cost far more than the game's instances, so only so many are nodes at once:
+`view_limit` (48 enemies, 64 projectiles per type) and, for enemies, `view_range` metres from the camera (45). The
+nearest get the nodes; the others are drawn from `model` (a projectile: as the game's ball). An enemy with `view` and
+no `model` shows the plain shape beyond the limit.
+
+```gdscript
+api.projectile({"id": "my_orb", "speed": 20.0, "view": func(_world: World, info: Dictionary) -> Node3D:
+	var ball := MeshInstance3D.new()
+	ball.mesh = SphereMesh.new()
+	ball.scale = Vector3.ONE * info.radius * 2.0
+	return ball})
+```
+
+### A ready view: `api.model_view`
+
+`api.model_view(path, options)` is a `view` from a `.glb` of the mod: textures as in the file, and the clips of its
+`AnimationPlayer` played by what the body does. Name the clips `idle`, `walk`, `run`, `attack`, `hurt`, `death`,
+`hover`… (or like an attack's `anim`); one that is missing has a stand-in. No Blender baking.
+
+```gdscript
+api.enemy({"id": "my_beast", "health": 40.0, "height": 0.9, "model": "beast.glb",
+	"view": api.model_view("beast.glb"), "view_limit": 32})
+```
+
+Options: `height` (metres to scale to; the body's by default, 0: as in the file), `scale`, `yaw` (degrees, for a model
+that does not face -Z), `corpse` (seconds a dead one lies after its `death` clip, 3 by default).
+
+### A look on one body: `api.look` and `world.set_look`
+
+A look is registered once and put by the server on any enemy or player; every client draws it, also those who join
+later. A body wears as many as you put on it, and they go with the body.
+
+```gdscript
+func _mod_init() -> void:
+	api.look({"id": "my_gilded", "tint": Color(1.6, 1.15, 0.35), "glow": Color(1.0, 0.7, 0.15), "scale": 1.12})
+	api.on("enemy.spawned", func(ctx: Dictionary) -> void:
+		if randi() % 10 == 0:
+			ctx.world.set_look({"kind": "enemy", "id": ctx.enemy}, "my_gilded"))
+```
+
+| Field of `api.look` | What it does |
+|---|---|
+| `tint` | multiplies the body's colour, above 1 brightens; alpha: how much of it |
+| `glow`, `glow_energy` | light along the edges |
+| `model`, `model_scale` | a `.glb` of the mod hung on the body |
+| `view` | a node of your own instead of `model` (`info`: `kind: "look", def_id`) |
+| `point` | where it hangs: `"head"`, `"center"`, `"feet"`, a `Vector3` from the feet, or a hero's mount point (`"crown"`) |
+| `scale` | the body is drawn this much bigger; hits stay as they were |
+
+`world.set_look(ref, id, false)` takes it off, `world.looks_of(ref)` lists what a body wears. A look is for looks: for
+a body that is really bigger or faster use `world.set_body`.
+
+### The level: `level.dressed`
+
+After every level is built: `environment` (the `Environment`), `sun`, and `materials` with `sky`, `terrain`, `water`
+and `border_fog`, each of which you may replace (`null`: no water, no fog past the border). The game goes on feeding
+the weather into uniforms of the same names as its own shaders' (`src/client/sky.gdshader`, `water.gdshader`), and a
+new sky is told `sun_dir` and `planet_dir`. The weather also sets the fog, the sun's light and the exposure again when
+it changes.
+
+```gdscript
+api.on("level.dressed", func(ctx: Dictionary) -> void:
+	var sky := ShaderMaterial.new()
+	sky.shader = Shader.new()
+	sky.shader.code = "shader_type sky;\nvoid sky() { COLOR = mix(vec3(0.1, 0.0, 0.1), vec3(0.0), EYEDIR.y); }"
+	ctx.materials.sky = sky)
+```
+
+### What is drawn over the game
+
+A client mod restyles or switches off each of these (see "Client hooks"):
+
+| Hook | Switch off with |
+|---|---|
+| `telegraph.draw`: the ground marks of enemies' attacks; `color` recolours the flat shapes, `node` takes your own | `ctx.cancel = true` (the sound and the motion stay) |
+| `minimap.marks`: every mark is `{kind, position, color, size, inset, edge}`; add `{position, color}` or `{position, icon, size}` | `ctx.marks = []`, `ctx.enemies = false` |
+| `nameplate.show`: the text over a teammate's head, every frame | `ctx.visible = false` |
+| `pickup.show`: an item on the ground: `color`, `name`, `body`, `glow`, `light`, `particles` | those set to `false`, or `ctx.cancel = true` |
+| `player.dressed`: a hero's body is built: `visual`, `figure`, `skeleton`, `nameplate` | `ctx.worn = false` (no placeholders of items); `ctx.figure.visible = false` |
+
+```gdscript
+api.on("minimap.marks", func(ctx: Dictionary) -> void:
+	ctx.marks = ctx.marks.filter(func(m: Dictionary) -> bool: return m.kind != "pickup")
+	ctx.enemies = false)
+```
+
 ## Visual effects and hero animations
 
 Looks only, on the clients: register them in a `client` or `both` mod. What a blow, a dash or a throw does, and when,
@@ -3353,6 +3490,12 @@ mods.
 | `mods.page` | `screen, box, buttons`: the mods page was filled, anew after every change; `buttons` stay between calls |
 | `mods.details` | `screen, info` (ModInfo), `box` (a column): a mod's details were opened on the mods page; add lines to `box` |
 | `summary.shown` | `screen, summary` (RunStats.summary), `box` (lines for the team), `cards` (one per player, in the order of `summary.players`), `footer` (the buttons `Again`, `Lobby`, `Menu`): the end screen is filled; `box` and `cards` are anew every time, `footer` stays |
+| `level.dressed` | `level, environment` (Environment), `sun` (DirectionalLight3D), `materials` (`{sky, terrain, water, border_fog}`, each replaceable): a level has been built |
+| `telegraph.draw` | `world, id, attack` (EnemyAttackDef id), `shape, data, node, color, cancel`: the ground marks of an enemy's attack were made; recolour, hide with `cancel` or add to `node` |
+| `minimap.marks` | `world, marks` (`{kind, position, color, size, inset, edge, icon}`), `enemies` (false: no dots or zones): every frame the map is drawn; add, change or remove marks |
+| `nameplate.show` | `world, player, label` (Label3D), `text, color, visible`: every frame, before the text over a teammate's head |
+| `pickup.show` | `world, item, node` (PickupView), `color, name, body, glow, light, particles, cancel`: an item appears on the ground; switch off any part |
+| `player.dressed` | `world, player, local, character, visual, figure, skeleton, nameplate, worn` (false: no placeholders of items): a hero's body has been built |
 | `client.event` | `world, kind, args, cancel`: an event from the server, see below; `cancel` skips the game's own effect |
 | `vfx.play` | `id, parent, args, cancel`: an effect is about to be drawn (Fx); change `id` or `args` (position, color, size, duration, shine...), or cancel it |
 | `client.run_started` | `world, joined` (true: this client just entered the match, maybe in the middle of a run; false: the next run of the same match): drop what you kept of the last run |

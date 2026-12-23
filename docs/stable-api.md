@@ -85,6 +85,8 @@ What `api.after` returns.
 | `func reset_rule(id: String, source: String = "mod") -> bool` | Server: takes a source's value of a rule back |
 | `func set_body(r: Dictionary, body: Dictionary) -> bool` | Server: the size and the pace of time of one body, as multipliers: `{"size": 2.0, "time": 0.5}` |
 | `func size_of_player(peer: int) -> float` | How many times as big as usual a player is |
+| `func set_look(ref: Dictionary, look_id: String, on: bool = true) -> bool` | Server: puts a look (`api.look`) on an enemy or a player, or takes it off (since 1.18) |
+| `func looks_of(ref: Dictionary) -> PackedStringArray` | The ids of the looks a body wears (since 1.18) |
 | `func after(seconds: float, fn: Callable) -> void` | Server: calls `fn` later in match time |
 | `func push_event(e: Array) -> void` | Server: an effect for every client; may be lost |
 | `func finish_run(won: bool) -> void` | Server: ends the run |

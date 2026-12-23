@@ -20,7 +20,8 @@ class Beam:
 	var end := Vector3.ZERO
 	var goal := Vector3.ZERO
 	var left := 0.0
-	var node: MeshInstance3D
+	var node: Node3D
+	var own_view := false  # node is of the weapon's beam_view
 	var mark := ""  # what it burns into the ground
 
 
@@ -30,16 +31,12 @@ func pulse(p: Player, def: AbilityDef, end: Vector3) -> void:
 		b = Beam.new()
 		b.player = p
 		b.end = end
-		b.node = MeshInstance3D.new()
-		var mesh := CylinderMesh.new()
-		mesh.top_radius = RADIUS
-		mesh.bottom_radius = RADIUS
-		mesh.height = 1.0
-		mesh.radial_segments = 6
-		mesh.rings = 0
-		b.node.mesh = mesh
-		b.node.material_override = Palette.glow(def.color, 6.0)
-		b.node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		if def.weapon.beam_view.is_valid():
+			b.node = ViewNodes.make(def.weapon.beam_view, world, {"kind": "beam", "def_id": def.id,
+				"color": def.color, "player": p.peer_id})
+			b.own_view = b.node != null
+		if b.node == null:
+			b.node = _shaft(def.color)
 		add_child(b.node)
 		if def.weapon.loop_sound != "":
 			Sfx.loop(def.weapon.loop_sound, b.node)
@@ -79,10 +76,33 @@ func _process(delta: float) -> void:
 			world.tracks.beam(peer, b.mark, b.end)
 
 
+static func _shaft(color: Color) -> MeshInstance3D:
+	var node := MeshInstance3D.new()
+	var mesh := CylinderMesh.new()
+	mesh.top_radius = RADIUS
+	mesh.bottom_radius = RADIUS
+	mesh.height = 1.0
+	mesh.radial_segments = 6
+	mesh.rings = 0
+	node.mesh = mesh
+	node.material_override = Palette.glow(color, 6.0)
+	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	return node
+
+
+## A mod's beam stands at the hand and looks at the end with -Z; on_beam(from, to) stretches it, or else it is
+## scaled along -Z to the length, so that a model a metre long reaches.
 func _place(b: Beam) -> void:
 	var from := b.player.hand_position(b.player.eye())
 	var way := b.end - from
 	b.node.visible = way.length() > 0.05
-	if b.node.visible:
+	if b.node.visible and b.own_view:
+		var told: bool = b.node.get_child(0).has_method(&"on_beam")
+		var basis_to := ShotNodes.along(way)
+		b.node.global_transform = Transform3D(basis_to if told else basis_to * Basis.from_scale(
+			Vector3(1.0, 1.0, way.length())), from)
+		if told:
+			ViewNodes.tell(b.node, &"on_beam", [from, b.end])
+	elif b.node.visible:
 		var turn := ThrownView.facing(way)
 		b.node.global_transform = Transform3D(Basis(turn.x, turn.y * way.length(), turn.z), from + way * 0.5)
