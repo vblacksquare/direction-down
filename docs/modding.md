@@ -1416,6 +1416,12 @@ api.character({"id": "berserker", "items": {"axe": 1, "armor_plate": 2}})
 `stats` gives the character's body values of its own instead of the stats' defaults (`"stats": {"move_speed": 4.5,
 "speed_up_time": 0.3}`: slower than the rest and gathering speed, as the spearman does); items add to them (since API 1.16, as are `speed_up_time` and a character's `rig` and `without`).
 
+`size` is how big the character's body is next to an ordinary one, 1 by default (since API 1.17; the Walker is 0.7):
+it is drawn, collided with, hit and climbing at this size, and the camera comes a little closer to a small one. Its
+strength is not touched: its attacks reach as far as anyone's, and speed, jumps and health are its stats. The stat
+`size_pct`, `world.set_body` and the `player_size` dial multiply on top, and these grow the reach of attacks as they
+always did. In a mod's ability, take `p.size_scale()` for a place on the body and `p.growth()` for a reach.
+
 A weapon swung with the hero's combo gets its weight from three calls (the knives in `mods/core/main.gd` are the
 full example):
 
@@ -1517,8 +1523,8 @@ on an ability says what its "show" button makes the hero do: `"attack"` (the def
 `"throw"`, `"cast"` or `""` (no button).
 
 **A model of its own.** `"model": "models/knight.glb"` on a character replaces the hero in the match, for every player,
-and in the character selection. It is drawn in metres as it was exported, standing on its origin and facing -Z; the body
-that is hit stays 1.8 m high and 0.8 m wide. A surface with a texture keeps its material; the others are cel shaded in
+and in the character selection. It is drawn in metres as it was exported, standing on its origin and facing -Z, times the
+character's `size`; the body that is hit is 1.8 m high and 0.8 m wide, times `size` too. A surface with a texture keeps its material; the others are cel shaded in
 their colour, and the ones named `body` and `neon` take the game's.
 
 - *Any figure* with an `AnimationPlayer` plays its clips by name: `idle` (without it nothing moves), `walk`, `run`,

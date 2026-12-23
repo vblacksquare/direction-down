@@ -14,9 +14,10 @@ const BRASS := Color(0.34, 0.25, 0.1)
 ## A bit's alpha is how hot it leaves (mote_bit.gdshader): stone is cold.
 const STONE := Color(0.1, 0.1, 0.112, 0.0)
 
-## How far behind its muzzle the guns throw out their casings, metres.
-const BREECH := 0.5
-## The rails of the rail turret, from the muzzle back, and half the gap between them (tools/blender/spider_robot.py).
+## How far behind its muzzle the guns throw out their casings, metres, of the machine at its size (walker.gd SIZE).
+const BREECH := 0.35
+## The rails of the rail turret, from the muzzle back, and half the gap between them, as modelled
+## (tools/blender/spider_robot.py): times the size it is drawn at.
 const RAILS := 0.78
 const RAIL_GAP := 0.046
 ## Metres beside the rail's line at which it still shows a body it went through (walker.gd catches them so).
@@ -1181,7 +1182,10 @@ class Charge extends MeshInstance3D:
 		var t := rig.muzzle_transform(at) if is_instance_valid(rig) else Transform3D(Basis.IDENTITY, at)
 		var ahead := -t.basis.z
 		var up := t.basis.y
-		var breech := t.origin - ahead * RAILS
+		var built := rig.size_scale() if is_instance_valid(rig) else 1.0
+		var rails := RAILS * built
+		var gap := RAIL_GAP * built
+		var breech := t.origin - ahead * rails
 		var tip := breech.lerp(t.origin, k)
 		var shine := lerpf(0.4, 1.0, Access.flash())
 		_mesh.clear_surfaces()
@@ -1189,10 +1193,10 @@ class Charge extends MeshInstance3D:
 		# The gap between the rails fills with light from the breech.
 		_band(breech, tip, t.basis.x, up, 0.012 + 0.025 * k, Color(color, 1.0), shine * (1.0 + k))
 		for bolt in 3:
-			var last := breech.lerp(tip, randf()) + up * RAIL_GAP * (1.0 if bolt % 2 else -1.0)
+			var last := breech.lerp(tip, randf()) + up * gap * (1.0 if bolt % 2 else -1.0)
 			for i in range(1, 4):
-				var share := clampf(((last - breech).dot(ahead) / RAILS) + randf_range(0.02, 0.12), 0.0, k)
-				var next := breech + ahead * share * RAILS + up * RAIL_GAP * (1.0 if (i + bolt) % 2 else -1.0) \
+				var share := clampf(((last - breech).dot(ahead) / rails) + randf_range(0.02, 0.12), 0.0, k)
+				var next := breech + ahead * share * rails + up * gap * (1.0 if (i + bolt) % 2 else -1.0) \
 					+ t.basis.x * randf_range(-0.05, 0.05)
 				_band(last, next, t.basis.x, up, 0.006, Color(color, 1.0), shine * 1.6)
 				last = next

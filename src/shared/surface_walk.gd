@@ -348,7 +348,7 @@ static func _walk(body: CharacterBody3D, space: PhysicsDirectSpaceState3D, c: Ve
 		var to: Vector3 = near.normal
 		if to.dot(n) < 0.8:
 			# In an inner edge the other surface may be as near: stay on this one while it is there.
-			var under := _ray(space, c, c - n * (ride + REACH))
+			var under := _ray(space, c, c - n * (ride + REACH * ride / RIDE))
 			if not under.is_empty() and (under.normal as Vector3).dot(n) > 0.5:
 				near = under
 				to = under.normal
@@ -383,7 +383,7 @@ static func _fly(body: CharacterBody3D, space: PhysicsDirectSpaceState3D, c: Vec
 	var way := v.normalized()
 	var hit := _ray(space, c, c + v * delta + way * ride)
 	if hit.is_empty():
-		hit = _nearest(space, c + v * delta, ride + 0.1)
+		hit = _nearest(space, c + v * delta, ride + 0.1 * ride / RIDE)
 	if not hit.is_empty() and (hit.normal as Vector3).dot(way) < -0.1:
 		var n: Vector3 = hit.normal
 		c += v * delta

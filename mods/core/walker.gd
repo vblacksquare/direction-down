@@ -3,6 +3,8 @@ extends RefCounted
 ## weapon. Its movement is SurfaceWalk (the "surface_walk" stat), its animation WalkerRig (CharacterDef.rig).
 
 const MODEL := "models/spider_robot"
+## Its body next to an ordinary one (CharacterDef.size); its strength is that of anyone.
+const SIZE := 0.7
 const WalkerFx := preload("res://src/client/walker_fx.gd")
 
 ## Faster than others walk, slower than they sprint: it has no sprint and no slide.
@@ -70,7 +72,7 @@ func register() -> void:
 	looks.register(api)
 	_register_abilities()
 	_register_items()
-	api.character({"id": "walker", "color": STEEL, "model": MODEL + ".glb", "without": ["skill_sprint", "skill_slide", "skill_dash"],
+	api.character({"id": "walker", "color": STEEL, "model": MODEL + ".glb", "size": SIZE, "without": ["skill_sprint", "skill_slide", "skill_dash"],
 		"items": {"walker_guns": 1, "walker_rail": 1, "walker_mortar": 1, "walker_leap": 1, "surface_grip": 1, "hot_swap": 1,
 			"walker_overrun": 1},
 		"vfx": {"tracer": "walker_tracer"},
@@ -237,7 +239,7 @@ func _play_rail(p: Player) -> void:
 		p.rig.brace(1.6, SWAP)
 	var root := WalkerFx.root(p)
 	if root:
-		Fx.play("walker_rail_charge", root, {"position": p.middle() + Vector3.UP * 0.6, "rig": p.rig,
+		Fx.play("walker_rail_charge", root, {"position": p.middle() + Vector3.UP * 0.6 * p.size_scale(), "rig": p.rig,
 			"seconds": SWAP, "important": p.is_local})
 	if p.is_local:  # the others draw the server's "shot"
 		_later(p, SWAP, func() -> void:

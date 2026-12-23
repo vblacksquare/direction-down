@@ -11,6 +11,9 @@ var desc_key := ""
 var items: Dictionary = {}
 ## Stat id -> what its body has instead of the stat's default, before any items.
 var stats: Dictionary = {}
+## How big its body is next to an ordinary one: drawn, collided with, hit and climbing at this size. Its strength stays:
+## attacks reach as far as anyone's. The "size_pct" stat, World.set_body and the dial multiply on top (Player.growth).
+var size := 1.0
 ## Its colour in the character selection: the card, the pedestal and the light behind it.
 var color := Color(0.2, 0.95, 1.0)
 ## .glb of its own, relative to the mod's folder; "" is the game's hero. Any figure will do, a skinned one with
@@ -38,6 +41,7 @@ func _init(d: Dictionary = {}, p_mod_id: String = "") -> void:
 	desc_key = str(d.get("desc_key", key + "_DESC"))
 	items = d.get("items", {})
 	stats = d.get("stats", {})
+	size = clampf(float(d.get("size", size)), 0.25, 4.0)
 	color = d.get("color", color)
 	model = str(d.get("model", model))
 	animations = d.get("animations", animations)

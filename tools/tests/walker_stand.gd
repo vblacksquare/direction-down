@@ -1,8 +1,8 @@
 extends Node
 ## A character with a rig (WalkerRig) that stands still stands still: on the flat, on slopes, at an edge, against a step,
 ## on a wall and a ceiling, for its owner and for those who only see it, no foot takes a step and no joint jumps. Only
-## the body breathes. It still puts its feet right after a walk and a turn on the spot. Exits with code 1 if a check
-## fails.
+## the body breathes. It still puts its feet right after a walk and a turn on the spot. All of it at the size the Walker
+## is built and at full size. Exits with code 1 if a check fails.
 ##
 ## Usage: godot --headless --path . --script res://tools/tests/run.gd -- res://tools/tests/walker_stand.gd
 
@@ -21,13 +21,23 @@ const LEDGE := Vector3(-30.0, 0.0, 0.0)
 const WALL := Vector3(30.0, 0.0, -30.0)
 const ROOM := Vector3(-30.0, 0.0, -40.0)
 
+## The body the movement moves, as big as Player.size_scale() would say.
+class Sized extends CharacterBody3D:
+	var size := 1.0
+
+	func size_scale() -> float:
+		return size
+
+
 ## One Walker as one of those at the match sees it.
 class Seen:
 	var model: Node3D
 	var rig: WalkerRig
 	var motor := PlayerMotor.new_state()
 
-var _body: CharacterBody3D
+var _size := 1.0
+var _shape: CollisionShape3D
+var _body: Sized
 var _state := {}
 var _stats := {}
 var _own: Seen
@@ -54,16 +64,12 @@ func _ready() -> void:
 	_box(WALL + Vector3(0.0, 4.0, -7.0), Vector3(9.0, 8.0, 6.0))
 	_box(ROOM + Vector3(0.0, 3.0, 8.5), Vector3(12.0, 6.0, 1.0))
 	_box(ROOM + Vector3(0.0, 4.5, 4.0), Vector3(12.0, 1.0, 8.0))
-	_body = CharacterBody3D.new()
+	_body = Sized.new()
 	_body.collision_layer = 2
 	_body.collision_mask = 1
-	var shape := CollisionShape3D.new()
-	var capsule := CapsuleShape3D.new()
-	capsule.radius = 0.4
-	capsule.height = SurfaceWalk.BODY_HEIGHT
-	shape.shape = capsule
-	shape.position.y = SurfaceWalk.RIDE
-	_body.add_child(shape)
+	_shape = CollisionShape3D.new()
+	_shape.shape = CapsuleShape3D.new()
+	_body.add_child(_shape)
 	add_child(_body)
 	_stats = StatBlock.compute({}, Content.innate_items())
 	_stats["surface_walk"] = 1.0
@@ -73,6 +79,24 @@ func _physics_process(_delta: float) -> void:
 	_frames += 1
 	if _frames != 3:
 		return
+	for size: float in [(Content.characters["walker"] as CharacterDef).size, 1.0]:
+		_resize(size)
+		print("[test] walker_stand: at size %.2f" % size)
+		await _check_all()
+	print("[test] walker_stand: %s" % ("ok" if _failed == 0 else "%d failed" % _failed))
+	get_tree().quit(1 if _failed > 0 else 0)
+
+
+func _resize(size: float) -> void:
+	_size = size
+	_body.size = size
+	var capsule := _shape.shape as CapsuleShape3D
+	capsule.radius = 0.4 * size
+	capsule.height = SurfaceWalk.BODY_HEIGHT * size
+	_shape.position.y = SurfaceWalk.RIDE * size
+
+
+func _check_all() -> void:
 	_check_still("on the flat", Vector3(20.0, 0.0, 0.0), 0.0)
 	for i in 3:
 		_check_still("on a slope of %d degrees" % (10 * (i + 1)), Vector3(SLOPES_X + i * 50.0, 0.3, 0.0), 0.0)
@@ -88,8 +112,6 @@ func _physics_process(_delta: float) -> void:
 	_check_turning()
 	await _check_gone()
 	_check_dead()
-	print("[test] walker_stand: %s" % ("ok" if _failed == 0 else "%d failed" % _failed))
-	get_tree().quit(1 if _failed > 0 else 0)
 
 
 ## Put there and left alone.
@@ -118,11 +140,11 @@ func _check_turning() -> void:
 	_check_rest("after the turn")
 	# Each foot is near its place again.
 	var rig := _own.rig
-	var stands := Transform3D(WalkerRig._axes_of(rig.up(), rig._heading), rig._centre - rig.up() * SurfaceWalk.RIDE)
+	var stands := Transform3D(WalkerRig._axes_of(rig.up(), rig._heading), rig._centre - rig.up() * SurfaceWalk.RIDE * _size)
 	var far := 0.0
 	for leg in rig.legs:
-		far = maxf(far, leg.at.distance_to(stands * rig._home(leg)))
-	_check("... and every foot is by its place (farthest, m: %.3f)" % far, far < WalkerRig.TIDY + 0.01, true)
+		far = maxf(far, leg.at.distance_to(stands * (rig._home(leg) * _size)))
+	_check("... and every foot is by its place (farthest, m: %.3f)" % far, far < (WalkerRig.TIDY + 0.01) * _size, true)
 
 
 ## Something a foot stands on is taken away: it steps down, once.
@@ -161,7 +183,7 @@ func _check_rest(where: String) -> void:
 		var got: Dictionary = seen[i]
 		_check("%s, to %s: no steps" % [where, who], got.steps, 0)
 		_check("%s, to %s: the toes stay (most in a frame, m: %.4f)" % [where, who, got.toes], got.toes < 0.0001, true)
-		_check("%s, to %s: no joint jumps (%.4f)" % [where, who, got.jerk], got.jerk < SMOOTH, true)
+		_check("%s, to %s: no joint jumps (%.4f)" % [where, who, got.jerk], got.jerk < SMOOTH * _size, true)
 
 
 ## Stands (or walks) without being watched.
@@ -255,8 +277,8 @@ func _snap() -> void:
 
 func _draw(who: Seen, at: Vector3, yaw: float, motor: Dictionary) -> void:
 	var hangs := SurfaceWalk.normal(motor)
-	who.rig.update(DT, at + Vector3.UP * SurfaceWalk.RIDE, hangs if hangs != Vector3.ZERO else Vector3.UP,
-		PlayerMotor.aim_dir(yaw, 0.0), bool(motor["grounded"]), 1.0, SurfaceWalk.leaping(motor))
+	who.rig.update(DT, at + Vector3.UP * SurfaceWalk.RIDE * _size, hangs if hangs != Vector3.ZERO else Vector3.UP,
+		PlayerMotor.aim_dir(yaw, 0.0), bool(motor["grounded"]), _size, SurfaceWalk.leaping(motor))
 
 
 func _box(center: Vector3, size: Vector3, turn: Vector3 = Vector3.ZERO) -> StaticBody3D:

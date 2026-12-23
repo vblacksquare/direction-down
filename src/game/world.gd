@@ -1169,7 +1169,7 @@ func take_item(p: Player, item_id: String, count: int = 1) -> bool:
 ## `half_angle` degrees to either side, where that player sees them (LagCompensation).
 func melee_targets(p: Player, reach: float, half_angle: float) -> Array:
 	var origin := p.position + Vector3(0.0, 0.9 * p.size_scale(), 0.0)
-	reach *= p.size_scale()
+	reach *= p.growth()
 	# A blow that sweeps the front also breaks what can be broken there.
 	objects.strike_cone(p, reach, half_angle)
 	return enemies.in_cone(origin, PlayerMotor.aim_dir(p.yaw, 0.0), reach, cos(deg_to_rad(half_angle)),
@@ -1182,7 +1182,7 @@ func melee_bodies(p: Player, reach: float, half_angle: float) -> Array[Dictionar
 	var out: Array[Dictionary] = []
 	for i: int in melee_targets(p, reach, half_angle):
 		out.append({"kind": "enemy", "id": i})
-	out.append_array(FriendlyFire.in_cone(self, p, reach * p.size_scale(), half_angle))
+	out.append_array(FriendlyFire.in_cone(self, p, reach * p.growth(), half_angle))
 	return out
 
 
@@ -2441,7 +2441,7 @@ func fx_melee(p: Player, reach: float, half_angle: float, dir: Vector3, power: f
 	if is_bot or enemy_view == null:
 		return 0
 	var origin := p.position + Vector3(0.0, 0.9 * p.size_scale(), 0.0)
-	reach *= p.size_scale()
+	reach *= p.growth()
 	var hits := enemy_view.in_cone(origin, PlayerMotor.aim_dir(p.yaw, 0.0), reach, cos(deg_to_rad(half_angle)))
 	var shown := 0
 	for slot: int in hits:
