@@ -137,6 +137,7 @@ var _figure: Node3D
 var _capsule: CapsuleShape3D
 var _capsule_node: CollisionShape3D
 var _fitted := 1.0
+var _fitted_low := false  # as low as whoever runs on walls has to be
 ## The items it carries, shown on the model.
 var accessories: Accessories
 ## Presence of the ghostly parts last set on the model (it follows the mana, see _show_mana_on_ghost).
@@ -227,6 +228,19 @@ func size_scale() -> float:
 	return EnemyCodec.fit(maxf(1.0 + float(stats.get("size_pct", 0.0)) / 100.0, 0.0) * own_size) * Dials.of("player_size")
 
 
+## Where it aims from: the shoulder the camera turns round. It leaves a wall or ceiling the body runs on. at, toward: of
+## the body and the view, where they are drawn; by default where they are.
+func eye(at: Vector3 = position, toward: float = yaw) -> Vector3:
+	return SurfaceWalk.eye(at, toward, size_scale(), motor)
+
+
+## The middle of the body.
+func middle() -> Vector3:
+	var hangs := SurfaceWalk.normal(motor)
+	return position + (Vector3(0.0, 1.2, 0.0) if hangs == Vector3.ZERO \
+		else Vector3.UP * SurfaceWalk.RIDE + hangs * 0.3) * size_scale()
+
+
 ## How fast its own time runs next to the match's: its moves, abilities, effects and animations.
 func time_rate() -> float:
 	return EnemyCodec.fit(maxf(1.0 + float(stats.get("time_pct", 0.0)) / 100.0, 0.0) * own_time) * Dials.of("player_time")
@@ -235,12 +249,15 @@ func time_rate() -> float:
 ## Makes the body what it collides with as big as it is.
 func _fit_body() -> void:
 	var size := size_scale()
-	if size == _fitted or _capsule == null:
+	var low := SurfaceWalk.can(stats)
+	if size == _fitted and low == _fitted_low or _capsule == null:
 		return
 	_fitted = size
+	_fitted_low = low
+	var height := SurfaceWalk.BODY_HEIGHT if low else 1.8
 	_capsule.radius = 0.4 * size
-	_capsule.height = 1.8 * size
-	_capsule_node.position.y = 0.9 * size
+	_capsule.height = height * size
+	_capsule_node.position.y = height * 0.5 * size
 
 
 ## Brings the stats that depend on the mana (ItemDef.mana_stats) up to date with it. The server and the predicting
@@ -362,7 +379,7 @@ func server_tick(delta: float) -> void:
 		var frame := _next_frame()
 		if alive:
 			_apply_frame(frame, delta)
-	if not alive and not waiting and not bool(motor["grounded"]):
+	if not alive and not waiting and (not bool(motor["grounded"]) or SurfaceWalk.normal(motor) != Vector3.ZERO):
 		_fall(delta)
 	if alive:
 		hp = minf(hp + float(stats["health_regen"]) * regen_from_effects() * own, stats["max_health"])
@@ -485,6 +502,7 @@ func knock(push: Vector3) -> void:
 	if not alive or push.is_zero_approx():
 		return
 	velocity = push
+	SurfaceWalk.let_go(motor)
 	motor["grounded"] = false
 	motor["carry"] = true
 	for timer: String in ["coyote_time", "jump_buffer", "burst_time", "burst_wait", "cap_time", "hop_time"]:
@@ -845,7 +863,7 @@ func _bot_input(delta: float) -> Array:
 			buttons |= NetConst.BTN_INTERACT
 			_bot_interact_cd = 0.5
 	elif target != null:
-		var aim_from := PlayerMotor.aim_origin(position, yaw, size_scale())
+		var aim_from := eye()
 		var aim_at: Vector3 = target + Vector3(0.0, 0.3, 0.0)
 		b_yaw = PlayerMotor.yaw_to(aim_from, aim_at)
 		var d := aim_at - aim_from
@@ -957,7 +975,7 @@ func _process(delta: float) -> void:
 			_return_orbit(real_delta)
 			var cam_yaw := yaw + orbit.x
 			var own := Transform3D(Basis.from_euler(Vector3(pitch + orbit.y, cam_yaw, 0.0)),
-				PlayerMotor.aim_origin(p, cam_yaw, size_scale()))
+				eye(p, cam_yaw))
 			if world.spectator:
 				world.spectator.place(camera_rig, own, real_delta)
 			else:

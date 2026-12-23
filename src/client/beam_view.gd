@@ -73,8 +73,7 @@ func _process(delta: float) -> void:
 
 
 func _place(b: Beam) -> void:
-	var from := b.player.hand_position(PlayerMotor.aim_origin(b.player.position, b.player.yaw,
-		b.player.size_scale()))
+	var from := b.player.hand_position(b.player.eye())
 	var way := b.end - from
 	b.node.visible = way.length() > 0.05
 	if b.node.visible:

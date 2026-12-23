@@ -826,7 +826,7 @@ func ref_stats(r: Dictionary) -> Dictionary:
 func ref_pos(r: Dictionary) -> Vector3:
 	if r.kind == "player":
 		var p: Player = players.get(r.id)
-		return p.position + Vector3(0.0, 1.2 * p.size_scale(), 0.0) if p else Vector3.ZERO
+		return p.middle() if p else Vector3.ZERO
 	return enemies.center_of(r.id)
 
 
@@ -837,7 +837,7 @@ func ref_aim(r: Dictionary) -> Dictionary:
 	if r.kind == "player":
 		var p: Player = players.get(r.id)
 		if p:
-			return {"origin": PlayerMotor.aim_origin(p.position, p.yaw, p.size_scale()), "dir": PlayerMotor.aim_dir(p.yaw, p.pitch)}
+			return {"origin": p.eye(), "dir": PlayerMotor.aim_dir(p.yaw, p.pitch)}
 	elif r.kind == "enemy" and r.id < enemies.size:
 		return {"origin": enemies.center_of(r.id), "dir": enemy_attacks.aim_of(r.id)}
 	return {"origin": Vector3.ZERO, "dir": Vector3.FORWARD}
@@ -2040,7 +2040,7 @@ func _bot_pause(delta: float) -> void:
 ## Client: where the local player's aim ends within `reach` metres, walls only (enemies are the
 ## server's). For effects drawn before the server confirms.
 func fx_aim_end(p: Player, reach: float) -> Vector3:
-	var origin := PlayerMotor.aim_origin(p.position, p.yaw, p.size_scale())
+	var origin := p.eye()
 	return _level_ray_end(origin, PlayerMotor.aim_dir(p.yaw, p.pitch), reach)
 
 
@@ -2053,7 +2053,7 @@ func _level_ray_end(origin: Vector3, dir: Vector3, reach: float) -> Vector3:
 ## Client: the local player's shot, drawn at once, before the server confirms.
 func fx_shot(p: Player, reach: float) -> void:
 	if not is_bot:
-		Fx.tracer(_fx_root, PlayerMotor.aim_origin(p.position, p.yaw, p.size_scale()), fx_aim_end(p, reach), EffectLoad.shine(),
+		Fx.tracer(_fx_root, p.eye(), fx_aim_end(p, reach), EffectLoad.shine(),
 			p.vfx_id("tracer"))
 
 
@@ -2061,7 +2061,7 @@ func fx_shot(p: Player, reach: float) -> void:
 func fx_pellets(p: Player, w: WeaponDef, def: AbilityDef = null) -> void:
 	if is_bot:
 		return
-	var origin := PlayerMotor.aim_origin(p.position, p.yaw, p.size_scale())
+	var origin := p.eye()
 	for dir in Weapons.cone(PlayerMotor.aim_dir(p.yaw, p.pitch), w.spread, w.pellets, randf() * TAU):
 		var end := _level_ray_end(origin, dir, w.reach)
 		Fx.tracer(_fx_root, origin, enemy_view.ray_end(origin, end) if enemy_view else end, EffectLoad.shine(),
@@ -2071,7 +2071,7 @@ func fx_pellets(p: Player, w: WeaponDef, def: AbilityDef = null) -> void:
 ## Client: where the local player's beam ends now.
 func fx_beam_end(p: Player, reach: float) -> Vector3:
 	var end := fx_aim_end(p, reach)
-	return enemy_view.ray_end(PlayerMotor.aim_origin(p.position, p.yaw, p.size_scale()), end) if enemy_view else end
+	return enemy_view.ray_end(p.eye(), end) if enemy_view else end
 
 
 ## Client: the local player's blade lands, before the server confirms: every enemy drawn within `reach` metres
@@ -2111,7 +2111,7 @@ func fx_stamp(p: Player, radius: float) -> void:
 func fx_bolt(p: Player, reach: float, wide := 0.0) -> void:
 	if is_bot:
 		return
-	var origin := PlayerMotor.aim_origin(p.position, p.yaw, p.size_scale())
+	var origin := p.eye()
 	var hit := _ghost_lightning(p, origin, fx_aim_end(p, reach), wide)
 	# It kicks back, and jars the view when it meets a body.
 	p.kick_camera(Vector3(24.0, -8.0, -10.0))
@@ -2125,7 +2125,7 @@ func fx_throw(p: Player, projectile_id: String, speed_mult: float = 1.0, charge:
 	if thrown_view == null:
 		return
 	var def: ProjectileDef = Content.projectiles[projectile_id]
-	var origin := PlayerMotor.aim_origin(p.position, p.yaw, p.size_scale())
+	var origin := p.eye()
 	var end := enemy_view.ray_end(origin, fx_aim_end(p, ThrownWeapons.AIM_RANGE))
 	thrown_view.launch(p, def, origin, ThrownWeapons.launch_velocity(origin, end, def, def.speed * speed_mult), charge,
 		Dials.of("projectile_size"))
