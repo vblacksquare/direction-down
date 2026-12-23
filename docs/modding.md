@@ -38,6 +38,7 @@ A mod is a folder `res://mods/<id>/` with a `mod.json` and an entry script. The 
   - [Who lives where](#who-lives-where)
   - [Factions, shields, auras and alarms](#factions-shields-auras-and-alarms)
 - [Sides and allies](#sides-and-allies)
+- [Teams](#teams)
 - [Camps](#camps)
 - [Level pieces](#level-pieces)
 - [Projectiles](#projectiles)
@@ -1211,6 +1212,72 @@ world.set_targeting({"kind": "enemy", "id": doll}, {"weight": 4.0}, "my_mod:deco
 Clients are told of every side, late joiners included: an ally wears the players' neon, its bar says so and carries a
 sign (and stays with enemy bars off), the minimap draws it as a square of its own. `mods_src/example_necromancer`
 raises the dead and charms the living.
+
+## Teams
+
+Teams of players (since API 1.18). A mod registers them, a [mode](#game-modes-and-levels) names which it is played with:
+
+```gdscript
+api.team({"id": "duel_red", "color": Color("#e8503a"), "mark": "triangle"})
+api.team({"id": "duel_blue", "color": Color("#3a8fe8"), "mark": "square"})
+api.mode({"id": "duel", "teams": ["duel_red", "duel_blue"], "team_choice": "pick"})
+```
+
+A team has `id`, `name_key` (`TEAM_<ID>`), `color`, `mark` (the shape that tells it apart without colour: `circle`,
+`triangle`, `diamond`, `star`, `square`, `hexagon` or `cross`) and optionally `blind_colors`, as a damage type does. It
+belongs in a `both` mod.
+
+| Mode field | Meaning |
+| --- | --- |
+| `teams` | The ids of the teams the mode is played with |
+| `team_choice` | `"auto"`: the server deals and keeps them even; `"pick"`: everybody chooses in the lobby |
+| `keep_teams` | `true`: teams stay into the next run; otherwise they are dealt anew |
+
+The server may move anybody at any time, in any mode: `world.set_team(peer, "duel_red")` (`""`: none).
+`world.team_of(peer)` and `world.team_members(id)` answer on both sides. Teams are told to every client and to late
+joiners, and a player who reconnects comes back to theirs.
+
+**Who is hostile.** `world.hostile(a, b)` (body references) is the one answer, and everything asks it: teammates never
+hurt each other and members of other teams always do, whatever `friendly_fire` says. With no team on either side it is
+as ever. This holds for damage, harmful effects, melee, rays, projectiles, thrown weapons, blasts, chains, items and
+aim assist. An [ally](#sides-and-allies) belongs to its owner's team, fights the other teams and their allies, and is
+spared by its own. Heals and buffs reach one's own only, and only a teammate can revive.
+
+A mode with its own hits asks the same: `if world.hostile(caster, body): ...`, and `world.chain_bodies(caster, at,
+reach, jumps, skip)` is `chain_targets` through hostile players too.
+
+**Kills of players.** `player.killed` (`world, player, attacker, tags, effects`) comes when another player, or their
+ally, brought somebody down. Items' kill triggers count it between teams, and everybody reads who did it.
+
+**Where players appear, and coming back.** `player.place` (`world, player, reason`: `"start"`, `"respawn"`, `"level"`
+or `"joined"`; mutable `position, yaw`) moves them. `world.respawn(player, {"delay", "position", "health"})` brings a
+dead player back after a countdown on their screen; the run is not lost while somebody is on the way.
+
+```gdscript
+api.on("player.died", func(ctx: Dictionary) -> void: ctx.world.respawn(ctx.player, {"delay": 5.0}))
+api.on("player.place", func(ctx: Dictionary) -> void:
+	if ctx.world.team_of(ctx.player.id) == "duel_red":
+		ctx.position = Vector3(-40.0, ctx.position.y, 0.0))
+```
+
+**Winning.** `world.finish_run(true, "duel_red")` ends the run with one team (or a list of peers) winning. The end screen
+says who won and shows the players by team, and only the winners' profiles record a win.
+
+**What is per team** is a [rule](#rules) the mode or the mod may change:
+
+| Rule | Default | What it is |
+| --- | --- | --- |
+| `team_gold` | 1 | Gold of kills and objects is shared by the team that earned it |
+| `team_items` | 1 | Items are passed and shared within a team only |
+| `team_pings` | 1 | Pings are seen by one's own team only |
+| `team_health` | 0 | 1: the health of other teams is shown |
+
+**What players see:** the team's colour and mark on name plates and the minimap, an outline round other players, their
+own team in the teammate list, a team channel in the chat, and the team in the lobby and on the end screen. The
+colour-blind palettes apply, and the mark and the name say it without colour.
+
+`mods_src/example_arena` is two teams against each other: each at its own end, the fallen back after five seconds, the
+first to the lobby's score wins.
 
 ## Camps
 
@@ -3007,6 +3074,10 @@ console's stay. A value outside the limits is kept within them.
 | `barrier_pulse_time` | 4 | 0.1-120 | ... how long each lasts |
 | `boss_activate_range` | 4 | 1-50 | Metres from which a player activates the boss point |
 | `ally_max` | 40 | 0-500 | The most allies of the players alive at once (since API 1.18, see [sides](#sides-and-allies)) |
+| `team_gold` | 1 | 0-1 | 1: gold is shared by the team that earned it (since API 1.18, see [teams](#teams)) |
+| `team_items` | 1 | 0-1 | 1: items are passed and shared within a team only |
+| `team_pings` | 1 | 0-1 | 1: pings are seen by one's own team only |
+| `team_health` | 0 | 0-1 | 1: the health of other teams is shown |
 | `evacuation_charge` | 3 | 0-60 | Seconds from the boss's death until the landing zone opens |
 | `evacuation_radius` | 9 | 1-100 | Metres of the landing zone |
 | `evacuation_height` | 12 | 1-200 | Metres above or below the zone's ground that still count as in it |
@@ -3477,7 +3548,7 @@ during a run unless a handler lowers it.
 | Event | Context |
 | --- | --- |
 | `revive.compute` | `world, player` (the reviver), `target, time, health` (both mutable): a tick of holding the key at a body; `time` is the seconds it takes as a whole, `health` the share the revived one gets |
-| `gold.share` | `world, amount` (mutable): gold from a kill or an object is about to be shared among the living |
+| `gold.share` | `world, amount` (mutable): gold from a kill or an object is about to be shared among the living; `team`: the team that earned it and alone is paid, "" everybody |
 | `server.settings` | `max_players, friendly_fire, max_enemies` (all mutable): at the server's start and after every change by the host |
 | `boss.phase_started` | `world, enemy, def_id, phase`: the "immune" time of a boss phase is over and it can be hurt again |
 | `objective.done` | `world, id, objective`: an objective was marked done |
@@ -3502,9 +3573,11 @@ during a run unless a handler lowers it.
 | `player.dying` | `world, player, attacker, hp, cancel`: a player has run out of health; cancel and he lives on with `hp` (1) |
 | `player.died` | `world, player, attacker` |
 | `player.revived` | `world, player, by` (the reviver, may be `none`) |
+| `player.killed` | `world, player, attacker` (the other player who brought them down, or whose ally did), `tags` (of the blow; `ally`: the slot), `effects` (id -> stacks they died with): after `player.died` (since API 1.18) |
+| `player.place` | `world, player, reason` ("start": a run begins, "respawn", "level": the next level, "joined": into a run under way) and mutable `position, yaw`: a player is about to appear (since API 1.18) |
 | `player.spectating` | `world, player, reason` ("died", "joined": too late into the run, "rejoined": came back dead): the player starts to watch; not emitted when the death ends the run |
 | `server.announce` | `world`, mutable `info` (`name`, `mode`, `difficulty` and the rest of the answer): a server is asked who it is, by somebody looking for servers |
-| `chat.message` | `world` (null on a server without a match), `peer, name` and mutable `text, cancel`: a player says something; `phrase` is its id when it is a quick phrase (PhraseDef), else "" |
+| `chat.message` | `world` (null on a server without a match), `peer, name` and mutable `text, cancel`, `team` ("" to everybody, else heard by that team alone): a player says something; `phrase` is its id when it is a quick phrase (PhraseDef), else "" |
 | `ping.place` | `world, player, ref` and mutable `kind, position, data, cancel`: a player is about to mark something (Pings) |
 | `item.picked` | `world, player, item, count`: a player got a new item; one from a chest counts when it is taken off the ground |
 | `ability.used` | `world, caster, ability` (id), `stacks`; after its `use`, aim: `world.ref_aim(caster)` |
@@ -3557,14 +3630,14 @@ during a run unless a handler lowers it.
 | `run.started` | `world, seed, resumed`: the first tick of a run, its players and map objects are there: drop what you kept of the last run and start your timers (`world.after`). `resumed`: a saved run goes on; give out nothing a run is given once, "run.load" follows |
 | `run.save` | `world, data`: the run is being saved, as everybody has arrived on a planet: put what your mod keeps of the run into `data[api.id]`, plain values only (no objects, text keys) |
 | `run.load` | `world, data`: a saved run goes on: take `data.get(api.id)` back. Numbers come back as floats. After "run.started" |
-| `lobby.changed` | `world, mode, difficulty, options` ("mod.id" -> value, the mode's `options`), `players` (`peer, name, character, ready, host`): in the lobby, whenever one of these has changed (since API 1.18) |
+| `lobby.changed` | `world, mode, difficulty, options` ("mod.id" -> value, the mode's `options`), `players` (`peer, name, character, ready, host, team`): in the lobby, whenever one of these has changed (since API 1.18) |
 | `run.tick` | `world, delta, time` (seconds of the run): 60 times a second while the run goes on, not while it is paused, over or in the lobby |
-| `run.ending` | `world, won, cancel`: the run is about to end; cancel and it goes on |
+| `run.ending` | `world, won, cancel`, `winners` (peers, or null) and `team` (the winning one, or ""): the run is about to end; cancel and it goes on |
 | `level.choose` | `world, reason, stage, seed, planet, data, mode`: which level comes, for a run (`reason` "run": by default the first one again) or after `world.change_level` ("next"); `stage`, `seed`, `planet` and `data` are mutable, the clients get them too |
 | `run.migrate` | `world, mod, from, to, data, save`: a saved run made with an older version of `mod` is gone on with (its mod.json says `save_from`), before "run.load". `data` is what the mod kept in "run.save" under its id (mutable, plain values); `save` the whole save (mutable), to rename what its players hold |
 | `level.changed` | `world, stage, seed, planet, data`: everybody has built the next level of the run and it goes on: the place for its enemies, timers, and reviving the dead |
 | `planet.cleared` | `world, planet` (id, "" the first one), `stage` (0 the first): the players have got the better of a planet, once per level |
-| `run.ended` | `world, won, time` (seconds) |
+| `run.ended` | `world, won, time` (seconds), `winners` (peers, or null), `team` |
 <!-- hooks:end -->
 
 `proc > 0` marks a real attack (can crit and trigger on-hit items). Deal extra damage from item effects with
