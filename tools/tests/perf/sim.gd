@@ -4,7 +4,6 @@ extends Node
 ## the same work and end in the same state (the checksum): a change that must not alter the game is checked by it.
 
 const DT := 1.0 / 30.0
-const PEERS := [1, 2]
 
 var _world: World
 var _frames := 0
@@ -12,6 +11,8 @@ var _tick := 0
 var _starts: Array[Vector3] = []
 var _times: Dictionary = {}  # section -> microseconds
 var _counted := false
+## The players' peer ids: --players=N (2 by default).
+var PEERS: Array = range(1, arg("players", 2) + 1)
 
 
 func _ready() -> void:
@@ -54,6 +55,18 @@ func _setup_match(enemies: int) -> void:
 	_world.difficulty = 3.0  # enemies with items: elites and telegraphed attacks too
 	_world.director.bench_enemies = enemies
 	_world.director.max_enemies = enemies
+	# --coast=1: on the second planet, with its tide and its boss's land. --items=N: N of every item on each player, so
+	# that what items set off is paid for too.
+	if arg("coast", 0) > 0:
+		_world.stages.info = _world.stages.choose("next", {"planet": "ashen_coast", "stage": 1})
+		_world.enter_level(_world.stages.info)
+		_starts.clear()
+		for peer: int in PEERS:
+			_starts.append((_world.players[peer] as Player).position)
+	if arg("items", 0) > 0:
+		for peer: int in PEERS:
+			for id: String in Content.items:
+				_world.give_item(_world.players[peer], id, arg("items", 0))
 
 
 func _time(section: String, started: int) -> void:

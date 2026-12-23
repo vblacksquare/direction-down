@@ -200,6 +200,8 @@ var _widest := 0.0
 ## No living enemy's radius is above this: what a search by distance may skip without looking at the body.
 ## Exact after a step, raised at once by a new or grown one.
 var max_radius := 0.0
+## Counts every spawn: whoever keeps an index of where the enemies are (ProjectileWorld) knows when it is out of date.
+var born := 0
 ## Per type: how long after its start an attack strikes, and the attack socket in the enemy's own space
 ## (scaled; facing -Z), or a NAN x for none: then a projectile leaves from the enemy's centre.
 var _strike_delay := PackedFloat32Array()
@@ -428,6 +430,7 @@ func _refresh_body(i: int) -> void:
 	body_scale[i] = EnemyCodec.decode_code(size_code[i]) * Dials.of("enemy_size")
 	body_time[i] = EnemyCodec.decode_code(time_code[i]) * Dials.of("enemy_time")
 	max_radius = maxf(max_radius, radius_of(i))
+	born += 1
 
 
 ## Sets one enemy's own multipliers (World.set_body).

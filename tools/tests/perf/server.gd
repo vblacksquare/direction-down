@@ -20,6 +20,8 @@ func _run() -> void:
 		_counted = n >= warmup
 		if n == warmup:
 			memory = OS.get_static_memory_usage()
+		if _world.level.tide:
+			_world.level.tide.advance(_world.run_time)
 		_step_world(projectile)
 		var sent := _snapshot()
 		var e := _world.enemies
@@ -33,7 +35,7 @@ func _run() -> void:
 			state_hash = hash([state_hash, var_to_bytes(part)])
 			if _counted:
 				bytes.events += var_to_bytes(part).size()
-	print("[profile server] enemies=%d alive=%d ticks=%d" % [enemies, _world.enemies.alive_count, ticks])
+	print("[profile server] enemies=%d alive=%d ticks=%d players=%d" % [enemies, _world.enemies.alive_count, ticks, PEERS.size()])
 	var total := 0.0
 	for section: String in _times:
 		var ms: float = _times[section] / 1000.0 / ticks
