@@ -68,7 +68,7 @@ another enemy after the first one's death: compare `gen` before using one you ke
 | `func pass_item(from: Player, to: Player, item_id: String, count: int = 1) -> bool` | Server: hands items from one player to another; not a find |
 | `func give_item(p: Player, item_id: String, count: int = 1) -> void` | Server: gives a player an item |
 | `func take_item(p: Player, item_id: String, count: int = 1) -> bool` | Server: takes copies of an item away from a player; false if they do not have so many |
-| `func set_character(p: Player, character_id: String) -> void` | Server: makes a player another character, with its starting items only |
+| `func set_character(p: Player, character_id: String, keep_items := false) -> void` | Server: makes a player another character and tells every client; `keep_items` (since API 1.18): what it collected stays |
 | `func alive_player_count() -> int` | Players alive |
 | `func alive_player_targets() -> Array` | Server: `[peer, position]` of every living player |
 | `func call_tide(height: float, seconds: float = 6.0) -> bool` | Server: calls the sea to a height over some seconds; false on a level without a tide |

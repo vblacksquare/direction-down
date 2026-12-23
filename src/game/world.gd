@@ -88,6 +88,8 @@ var hud: Hud
 ## Chests, barrels and other map objects, and dropped items.
 var objects: MapObjects
 var pickups: Pickups
+## Characters of the players and what mods change of them.
+var builds: Builds
 var pings: Pings
 ## The chat of this server or connection; null in a world of a test.
 var chat: Chat
@@ -246,6 +248,8 @@ func _ready() -> void:
 	add_child(objectives)
 	pings = Pings.new()
 	add_child(pings)
+	builds = Builds.new(self)
+	add_child(builds)
 
 
 ## Enemies' backs as a floor for players (BackField): the server's enemies, or on a client the ones it draws.
@@ -1110,19 +1114,11 @@ func announce_gain(currency: String, from: Vector3, amount: float, peers: Array)
 
 
 ## Server: the player becomes `character_id` (an unknown id: the default character) with its starting
-## items and nothing else, besides the ones every character gets from the game (ItemDef.innate).
-func set_character(p: Player, character_id: String) -> void:
-	var def := Content.character(character_id)
-	p.character = def.id if def else ""
-	p.items.clear()
-	p.items.merge(Content.innate_items(p.character))
-	if def:
-		var kit := unlocks.start_items(p, def)
-		for item_id: String in kit:
-			if Content.items.has(item_id):
-				p.items[item_id] = int(p.items.get(item_id, 0)) + int(kit[item_id])
-	p.recompute_stats()
-	unlocks.send_skins()
+## items and nothing else, besides the ones every character gets from the game (ItemDef.innate). keep_items: what it
+## has collected stays, only what the old character came with is swapped for the new one's, and it keeps its share
+## of health. Every client is told.
+func set_character(p: Player, character_id: String, keep_items := false) -> void:
+	builds.set_character(p, character_id, keep_items)
 
 
 func give_item(p: Player, item_id: String, count: int = 1) -> void:

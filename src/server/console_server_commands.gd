@@ -249,16 +249,12 @@ static func _stat(ctx: Dictionary) -> Variant:
 
 static func _character(ctx: Dictionary) -> Array:
 	var world: World = ctx.world
-	var cheats: Cheats = ctx.console.shared_cheats()
 	for p: Player in ctx.args.player:
 		world.set_character(p, ctx.args.character)
 		p.hp = p.stats["max_health"] if p.alive else 0.0
 		p.mana = p.stats["max_mana"]
-		world.pickups._send_items(p)
-		cheats.characters[p.peer_id] = p.character
 		if world.lobby:
 			world.lobby.set_character(p.peer_id, p.character)
-	ctx.console.share_cheats()
 	return _value(_names(ctx.args.player), ctx.args.character)
 
 

@@ -50,7 +50,7 @@ const LIST := {
 		"pass_item": "Server: hands items from one player to another; not a find",
 		"give_item": "Server: gives a player an item",
 		"take_item": "Server: takes copies of an item away from a player; false if they do not have so many",
-		"set_character": "Server: makes a player another character, with its starting items only",
+		"set_character": "Server: makes a player another character and tells every client; `keep_items` (since API 1.18): what it collected stays",
 		"alive_player_count": "Players alive",
 		"alive_player_targets": "Server: `[peer, position]` of every living player",
 		"call_tide": "Server: calls the sea to a height over some seconds; false on a level without a tide",

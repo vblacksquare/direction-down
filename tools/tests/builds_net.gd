@@ -1,0 +1,166 @@
+extends Node
+## What mods change of a player's build, over the network against a real local server process: a new character
+## (World.set_character) reaches the client and its prediction holds, and so does one who joins later. Exits with code 1
+## if a check fails.
+##
+## Usage: godot --headless --path . --script res://tools/tests/run.gd -- res://tools/tests/builds_net.gd
+
+var _failed := 0
+var _welcomed: Array = []
+var _said: Array = []
+var _main: Node
+var _lobby: Lobby
+var _console: Console
+var _world: World
+var _port := 0
+
+
+func _ready() -> void:
+	TranslationServer.set_locale("ru")
+	# A file of its own for the key bindings saved on the way.
+	Settings.load_file("user://builds_net_test_%d.cfg" % OS.get_process_id())
+	Mods.load_all("client")
+	InputSetup.apply()
+	InputSetup.apply_mods()
+	# The RPCs need the same paths as in the game.
+	_main = Node.new()
+	_main.name = "Main"
+	get_tree().root.add_child.call_deferred(_main)
+	_console = Console.new()
+	_main.add_child(_console)
+	_lobby = Lobby.new()
+	_main.add_child(_lobby)
+	_run()
+
+
+func _run() -> void:
+	await get_tree().process_frame
+	Net.welcomed.connect(func(info: Dictionary) -> void: _welcomed.append(info))
+	_console.answered.connect(func(text: String, failed: bool) -> void: _said.append([text, failed]))
+	_lobby.start_requested.connect(_enter)
+	_port = int(OS.get_environment("PORT")) if OS.get_environment("PORT") != "" else Net.find_free_port()
+	Net.args["no-lobby"] = "true"
+	_check("the local server starts", Net.launch_local_server(_port), true)
+	await _join()
+	await _say("director off")
+	await _check_character()
+	Net.disconnect_from_server()
+	Net.stop_local_server()
+	DirAccess.remove_absolute(Settings.path)
+	print("[test] builds_net: %s" % ("ok" if _failed == 0 else "%d failed" % _failed))
+	get_tree().quit(1 if _failed > 0 else 0)
+
+
+func _join() -> void:
+	_check("the host connects", await _connect(), true)
+	_lobby.send_join("", Net.host_secret_for("127.0.0.1:%d" % _port))
+	await _until(func() -> bool: return _world != null and _world.local_player != null and _world.hud != null, 40.0)
+
+
+func _check_character() -> void:
+	var p := _world.local_player
+	await _say("eval world.give_item(world.players.values()[0], \"armor_plate\", 2)")
+	await _until(func() -> bool: return int(p.items.get("armor_plate", 0)) == 2)
+	_world.autoplay = true
+	await _say("eval world.set_character(world.players.values()[0], \"walker\", true)")
+	await _until(func() -> bool: return p.character == "walker")
+	var walker: CharacterDef = Content.characters["walker"]
+	_check("a new character comes to its client", p.character, "walker")
+	_check("... with its items, and what was collected stays", [p.items.has(walker.items.keys()[0]),
+		p.items.get("armor_plate"), p.items.has("bone_spear")], [true, 2, false])
+	await _say_value("eval world.players.values()[0].stats.max_health", str(p.stats["max_health"]))
+	_check("... its body is the server's", p.size_scale(), 1.0)
+	await _settle()
+	await get_tree().create_timer(3.0, true, false, true).timeout
+	_check("... and the client predicts it", _corrected(), true)
+	await _say("eval world.set_character(world.players.values()[0], \"spearman\")")
+	await _until(func() -> bool: return p.character == "spearman")
+	_check("without keep_items the collected go", [p.character, p.items.has("armor_plate")], ["spearman", false])
+	await _say("eval world.set_character(world.players.values()[0], \"walker\", true)")
+	await _until(func() -> bool: return p.character == "walker")
+	_world.autoplay = false
+	# A player who joins now is told the character it has.
+	_leave()
+	await get_tree().create_timer(0.5).timeout
+	await _join()
+	p = _world.local_player
+	_check("whoever joins gets the character", [p.character, p.items.has(walker.items.keys()[0])], ["walker", true])
+	await _say("resume")
+
+
+## The change itself surprises the prediction: count from after it.
+func _settle() -> void:
+	await get_tree().create_timer(0.7, true, false, true).timeout
+	_world.local_player.corrections = 0
+	_world.local_player.max_correction = 0.0
+
+
+## Some corrections come with a busy machine: input that arrives late.
+func _corrected() -> bool:
+	var p := _world.local_player
+	print("       corrections %d, at most %.2f m" % [p.corrections, p.max_correction])
+	return p.corrections < 20
+
+
+func _enter() -> void:
+	_world = World.new()
+	_world.name = "World"
+	_main.add_child(_world)
+	var info: Dictionary = _welcomed.back()
+	info["level"] = _lobby.level_info
+	_world.setup_client(info, false)
+
+
+## As main.gd does it.
+func _leave() -> void:
+	Net.disconnect_from_server()
+	_main.remove_child(_world)
+	_world.queue_free()
+	_world = null
+	_console.left_match()
+
+
+## Sends a command and returns the answer.
+func _say(line: String) -> Array:
+	var before := _said.size()
+	_console.submit(line)
+	if line == "resume":
+		await get_tree().create_timer(0.5, true, false, true).timeout
+		return []
+	await _until(func() -> bool: return _said.size() > before)
+	var answer: Array = _said.back() if _said.size() > before else ["no answer", true]
+	if answer[1]:
+		_check("command '%s'" % line, answer[0], "")
+	return answer
+
+
+func _say_value(line: String, want: String) -> void:
+	var answer := await _say(line)
+	_check(line, str(answer[0]).ends_with(want), true)
+
+
+func _connect() -> bool:
+	var before := _welcomed.size()
+	for attempt in 40:
+		if Net.connect_to("127.0.0.1", _port) != OK:
+			continue
+		for i in 20:
+			await get_tree().create_timer(0.1).timeout
+			if _welcomed.size() > before:
+				return true
+		Net.disconnect_from_server()
+	return false
+
+
+func _until(done: Callable, seconds := 10.0) -> void:
+	for i in int(seconds * 10.0):
+		if done.call():
+			return
+		await get_tree().create_timer(0.1, true, false, true).timeout
+
+
+func _check(what: String, got: Variant, want: Variant) -> void:
+	var ok: bool = got == want
+	print("%s %s (got %s, want %s)" % ["  ok  " if ok else "FAILED", what, got, want])
+	if not ok:
+		_failed += 1
