@@ -249,6 +249,7 @@ never checked. Private repositories are not supported.
 | `api.weather({...})` | A kind of weather, see [Weather](#weather) |
 | `api.dials({...})`, `api.dial({...})` | Turns time, sizes, damage and other multipliers of the game; adds one of your own, see [Dials](#dials) |
 | `api.mode({...})` | A game mode, see [Game modes and levels](#game-modes-and-levels) |
+| `api.threat({...})` | A stage of threat the HUD shows the difficulty by, see [Stages of threat](#stages-of-threat) |
 | `api.difficulty({...})`, `api.modifier({...})` | A difficulty of the run, a twist to play it with, see [Difficulty and run modifiers](#difficulty-and-run-modifiers) |
 | `api.action({...})`, `api.movement({...})`, `api.motor_state({...})` | A key, the numbers of the movement, state of a move of your own, see [Movement](#movement) |
 | `api.map_object({...})` | Something on the map that can be used once, see [Map objects](#map-objects) |
@@ -455,6 +456,11 @@ world.currencies.add(player, "echo", 3.0, "kill")   # server; "currency.gain" ma
 world.currencies.spend(player, "echo", 3.0)         # server; false if there is not enough
 world.currencies.of(player, "echo")                 # server: anybody; client: this player
 ```
+
+A player who is paid sees it: the purse at the top left counts up and shows "+3". What a container or a camp pays also
+bursts out of it and flies to them (the effect `gain`, see [Effects](#effects)); that goes for a currency added from
+`object.used`, `camp.cleared` or an object's `choose`, and for `world.currencies.add(player, id, amount, reason, position)`
+with a place of your own.
 
 `keep` false leaves it behind with each planet; `always` true shows it even at zero. Everything is cleared when a run
 starts over.
@@ -1023,6 +1029,7 @@ func _use_leap(world: World, caster: Dictionary, _stacks: int) -> void:
 | `mana_cost`, `cooldown` | Cooldown restores one charge |
 | `charges`, `charges_per_extra_copy` | Base charges and extra ones per item copy after the first |
 | `upgrades` | What its level improves, see [Levels](#levels) |
+| `facts` | The numbers its tip and the character selection tell, see [Numbers in the tip](#numbers-in-the-tip) |
 | `predict` | `func(motor, frame, stats, stacks)`. Runs on both sides, so it may only read its arguments and change `motor` |
 | `use` | `func(world, caster, stacks)`, server only |
 | `enemy_range` | > 0: enemies carrying the item use it too, at a player within this many metres |
@@ -1048,6 +1055,30 @@ seconds of a slow step come first, for a push-off) and
 
 The server checks charges and mana, spends them and runs `predict` in the same input frame as the
 owning client, so the client moves at once and the server agrees. Everything else goes into `use`.
+
+### Numbers in the tip
+
+A tip lists what the weapon definition already says (damage, rounds, times, range) and the mana and cooldown. Every
+other number goes into `facts`, filled from the constants the code uses, so the two cannot differ:
+
+```gdscript
+const DAMAGE := 40.0
+const RADIUS := 5.0
+api.ability({"id": "nova", "use": _use_nova, "facts": [
+	{"name": "damage", "value": DAMAGE},
+	{"name": "radius", "value": RADIUS, "unit": "UNIT_METRES"}]})
+```
+
+| Key | Meaning |
+| --- | --- |
+| `name` | Its words are `ABILITY_<ID>_<NAME>`, else `FACT_<NAME>`, with `%s` for the number. The game has `DAMAGE`, `ROUND_DAMAGE`, `CHARGED_DAMAGE`, `CHAIN_DAMAGE`, `RANGE`, `RADIUS`, `DISTANCE`, `TIME`, `STUN_TIME`, `SLOW_TIME`, `JUMPS`, `CHAIN_REACH`, `MANA_HIT` |
+| `value` | The number |
+| `unit` | A translation key or plain text after it (`UNIT_METRES`, `UNIT_SECONDS`, `%`) |
+| `count` | Above 1 it reads `3×7`: so many of them at once |
+| `damage` | A blow: in a run the tip shows it with the hero's `damage_pct` and the `player_damage` dial, in the menu as it is. True by default for the name `damage` |
+
+`reach` of a definition is not shown: it tells the test bot how far to press from. Say `range` in `facts` if the
+player should know it. A tip can't know what a hook does to a blow, so say that in the description.
 
 ### Levels
 
@@ -1576,6 +1607,7 @@ same lookup, so a change reaches every use of them:
 | `shockwave` | The ring of a stamp on the ground | `radius` |
 | `ability` | The ring where an ability was used | |
 | `treasure` | A container falling open | |
+| `gain` | Money just paid: coins burst out of what paid and fly to the player, "+$25" over the spot (payments close by add up) | `amount, currency` ("" gold), `player` |
 | `ghost_lightning` | The bolt of the ghost hand and its chain | `from, to, hand, skin, power` |
 | `ghost_splash` | Ghostly liquid splashing off a body | `dir, power` |
 | `ghost_grasp` | The giant hand (`size` and `duration` do nothing: its times are the server's) | `radius, seconds, viewer, middle` |
@@ -2250,6 +2282,24 @@ a body can do (`stats.compute`, `move.before`) must do the same on both, anythin
 server's hooks. What the run is played with: `RunOptions.difficulty`, `RunOptions.modifiers`, `RunOptions.has(id)`;
 `level.rules` gets it as `options`.
 
+### Stages of threat
+
+The HUD does not show the difficulty as a number but as a named stage, its name in its colour and a stroke that fills
+towards the next one; pointing at it (with the sheet open or the cursor's key held) says what the stage does and what
+the next one will, and about how long until it. The stages are data, a `both` mod's:
+
+```gdscript
+api.threat({"id": "doom", "from": 6.0, "color": Color(0.7, 0.36, 0.55)})     # moves one of the game's
+api.threat({"id": "the_end", "from": 8.0, "color": Color(0.9, 0.2, 0.3)})    # a new one, name THREAT_THE_END
+```
+
+The game's (`mods/core/threats.gd`): `quiet` 1.0, `wary` 1.5, `danger` 2.2, `hunt` 3.0, `onslaught` 4.0, `doom` 5.5.
+A stage only names and colours a range of difficulty. The numbers the tip shows are worked out from what the game goes
+by: the rules `enemy_health_per_difficulty`, `director_rate_*`, `elite_chance_*`, `enemy_item_*`, `kill_gold_exponent`,
+`alarm_difficulty_scale`, the dials `enemy_health`, `enemy_damage`, `difficulty_growth`, `EnemyDef.min_difficulty`,
+`EliteDef.min_difficulty`, `Fauna` and `AlarmDef`. What a mod does in a hook (`difficulty.compute`, `director.rate`,
+`level.fauna`) is not in the tip, except that the time to the next stage follows the growth actually seen.
+
 ## Achievements and unlocks
 
 Only unlocks last between runs: nothing earned makes a hero stronger, it only gives something else to play with
@@ -2626,7 +2676,7 @@ mods.
 | `camera.update` | `world, player` (the one the camera follows), `camera, distance, fov, delta`: every frame; `distance` (metres behind the shoulder, reached smoothly) and `fov` are mutable |
 | `boss.changed` | `world, stage, def_id, phase, phases`: the boss fight moved on, as this computer learns it |
 | `currency.changed` | `world, player, id, amount, before`: what a player has of a mod's currency changed |
-| `hud.update` | `world, player, vitals, abilities, items, effects, boss, hint, center, run_time, difficulty`: every frame, what the HUD shows of the player, for a HUD of a mod's own |
+| `hud.update` | `world, player, vitals, abilities, items, effects, boss, hint, center, run_time, difficulty, threat`: every frame, what the HUD shows of the player, for a HUD of a mod's own |
 <!-- client-hooks:end -->
 
 `client.event` gets everything the server shows players, as `kind` and `args`. Events are sent unreliably
@@ -2648,6 +2698,7 @@ and may be lost, so use them for effects, not for game state.
 | `unthrow` | peer id, position: a throw was cancelled |
 | `knife` | peer id |
 | `msg` | peer id, text key |
+| `gain` | currency id ("" gold), position, amount each got, peer ids: a container, a camp or a currency with a place has paid |
 | `ability` | peer id, ability index, position |
 | `vfx` | effect id, position, args (optional): a mod's own, see [Effects](#effects) |
 | `arcs` | from, ends (lightning) |

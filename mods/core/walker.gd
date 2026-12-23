@@ -26,6 +26,7 @@ const MORTAR_MANA := 15.0
 const MORTAR_COOLDOWN := 6.0
 const MORTAR_GRAVITY := 20.0
 const MORTAR_SLOW := 2
+const MORTAR_SLOW_TIME := 3.0
 ## Seconds the next turret takes to come up before a heavy shot.
 const SWAP := WalkerRig.SWAP_TIME
 
@@ -60,7 +61,7 @@ func register() -> void:
 	api.effect({"id": "overdrive", "color": STEEL, "priority": 4, "duration": OVERDRIVE_TIME, "attack_speed_pct": OVERDRIVE})
 	api.effect({"id": "rotary", "color": LIGHT, "priority": 6, "duration": ROTARY_TIME, "buff": true})
 	api.projectile({"id": "mortar_shell", "speed": 25.0, "gravity": MORTAR_GRAVITY, "radius": 0.22, "life": 6.0,
-		"damage_type": "physical", "effect": "slow", "effect_stacks": MORTAR_SLOW, "effect_duration": 3.0,
+		"damage_type": "physical", "effect": "slow", "effect_stacks": MORTAR_SLOW, "effect_duration": MORTAR_SLOW_TIME,
 		"splash_radius": MORTAR_RADIUS, "color": LIGHT, "hit_sound": "boulder_impact", "mark": "crater"})
 	api.vfx({"id": "rail_beam", "play": _draw_rail})
 	_register_abilities()
@@ -76,17 +77,30 @@ func register() -> void:
 
 func _register_abilities() -> void:
 	api.ability({"id": "twin_guns", "attack": true, "hold": true, "bind": "mouse_left", "cooldown": GUN_COOLDOWN,
-		"reach": GUN_REACH, "color": STEEL, "use": _use_guns, "play": _play_guns, "preview": "attack", "sound": "walker_shot"})
+		"reach": GUN_REACH, "color": STEEL, "use": _use_guns, "play": _play_guns, "preview": "attack", "sound": "walker_shot",
+		"facts": [{"name": "damage", "value": GUN_DAMAGE}, {"name": "range", "value": GUN_REACH, "unit": "UNIT_METRES"},
+			{"name": "mana_hit", "value": GUN_MANA}]})
 	api.ability({"id": "rail_shot", "bind": "mouse_right", "mana_cost": RAIL_MANA, "cooldown": RAIL_COOLDOWN,
-		"reach": RAIL_REACH, "color": LIGHT, "use": _use_rail, "play": _play_rail, "preview": "cast", "sound": "walker_rail"})
+		"reach": RAIL_REACH, "color": LIGHT, "use": _use_rail, "play": _play_rail, "preview": "cast", "sound": "walker_rail",
+		"facts": [{"name": "damage", "value": RAIL_DAMAGE}, {"name": "range", "value": RAIL_REACH, "unit": "UNIT_METRES"}]})
 	api.ability({"id": "mortar_shot", "bind": "C", "mana_cost": MORTAR_MANA, "cooldown": MORTAR_COOLDOWN,
 		"reach": MORTAR_REACH, "zone": MORTAR_RADIUS, "color": LIGHT, "effects": {"slow": MORTAR_SLOW},
-		"use": _use_mortar, "play": _play_mortar, "preview": "cast", "sound": "walker_mortar"})
+		"use": _use_mortar, "play": _play_mortar, "preview": "cast", "sound": "walker_mortar",
+		"facts": [{"name": "damage", "value": MORTAR_DAMAGE},
+			{"name": "radius", "value": MORTAR_RADIUS, "unit": "UNIT_METRES"},
+			{"name": "range", "value": MORTAR_REACH, "unit": "UNIT_METRES"},
+			{"name": "slow_time", "value": MORTAR_SLOW_TIME, "unit": "UNIT_SECONDS"}]})
 	api.ability({"id": "wall_leap", "movement": true, "bind": "Q", "mana_cost": LEAP_MANA, "cooldown": LEAP_COOLDOWN,
-		"charges_per_extra_copy": 1, "color": STEEL, "predict": _predict_leap, "sound": "walker_leap"})
+		"charges_per_extra_copy": 1, "color": STEEL, "predict": _predict_leap, "sound": "walker_leap",
+		"facts": [{"name": "distance", "value": LEAP_SPEED * LEAP_TIME, "unit": "UNIT_METRES"}]})
 	api.ability({"id": "overrun", "special": true, "bind": "F", "mana_cost": ULT_MANA, "cooldown": ULT_COOLDOWN,
 		"reach": SLAM_RADIUS, "color": LIGHT, "effects": {"stun": 1}, "use": _use_overrun, "play": _play_overrun,
-		"preview": "heavy", "sound": "walker_overrun"})
+		"preview": "heavy", "sound": "walker_overrun",
+		"facts": [{"name": "damage", "value": SLAM_DAMAGE},
+			{"name": "radius", "value": SLAM_RADIUS, "unit": "UNIT_METRES"},
+			{"name": "stun_time", "value": SLAM_STUN, "unit": "UNIT_SECONDS"},
+			{"name": "time", "value": ROTARY_TIME, "unit": "UNIT_SECONDS"},
+			{"name": "round_damage", "value": ROTARY_DAMAGE, "count": ROTARY_ROUNDS, "damage": true}]})
 
 
 func _register_items() -> void:

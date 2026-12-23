@@ -36,6 +36,8 @@ var _usual: Dictionary = {}
 var _gold: Label
 var _time: Label
 var _difficulty: Label
+## func() -> Dictionary: the tip over the difficulty (the HUD's).
+var difficulty_tip := Callable()
 var _count: Label
 var _items: HFlowContainer
 var _items_scroll: ScrollContainer
@@ -186,11 +188,12 @@ func hovered_item() -> String:
 	return _cells.get(_hovered, "") if is_instance_valid(_hovered) else ""
 
 
-## What the HUD says at the top of the screen, where the panels are now: currency, time, difficulty.
-func set_run(gold: String, time: String, difficulty: String) -> void:
+## What the HUD says at the top of the screen, where the panels are now: currency, time, the stage of threat.
+func set_run(gold: String, time: String, difficulty: String, color: Color = UiStyle.text_dim) -> void:
 	_gold.text = gold
 	_time.text = time
 	_difficulty.text = difficulty
+	_difficulty.add_theme_color_override("font_color", color)
 
 
 ## Where the strip of effects starts: lower while the boss's health is above it.
@@ -210,6 +213,8 @@ func refresh(p: Player) -> void:
 	Modal.clear(_effects)
 	_list_stats(p)
 	_list_items(p)
+	if difficulty_tip.is_valid():
+		_tips[_difficulty] = difficulty_tip
 	update(p)
 
 
@@ -376,7 +381,7 @@ func _list_items(p: Player) -> void:
 		var cell := ItemCell.new(def, stacks)
 		_items.add_child(cell)
 		_cells[cell] = item_id
-		_tips[cell] = func() -> Dictionary: return HoverTip.of_item(def, stacks, _drop_text(item_id))
+		_tips[cell] = func() -> Dictionary: return HoverTip.of_item(def, stacks, _drop_text(item_id), _player.stats)
 	_count.text = str(copies) if copies > 0 else ""
 
 

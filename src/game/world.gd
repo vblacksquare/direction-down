@@ -141,6 +141,11 @@ var resume_in := 0.0
 var tick := 0
 ## Server: events collected during the tick, sent with the next snapshot.
 var events: Array = []
+## Server: where what is paid now comes from (a container or a camp is paying), Vector3.INF for anywhere else; a
+## mod's currency paid meanwhile is shown flying from there.
+var gain_from := Vector3.INF
+## The last payment announced with a place, [currency, from, amount each, peers]: for tests and mods.
+var last_gain: Array = []
 var replicator: EnemyReplicator
 ## Server: eases off while ticks run over budget.
 var load_control: LoadControl
@@ -1050,15 +1055,26 @@ func revive_player(target: Dictionary, by: Dictionary = {"kind": "none"}, health
 	return true
 
 
-## Currency is personal but every kill pays all living players equally.
-func _share_gold(amount: float) -> void:
+## Currency is personal but every kill pays all living players equally. from: where it was paid, if that is to be
+## seen (a container, a camp): those paid are told their share.
+func _share_gold(amount: float, from: Vector3 = Vector3.INF) -> void:
 	if Hooks.has_handlers("gold.share"):
 		var ctx := {"world": self, "amount": amount}
 		Hooks.emit("gold.share", ctx)
 		amount = maxf(float(ctx.amount), 0.0)
 	var alive_players: Array = players.values().filter(func(p: Player) -> bool: return p.alive)
+	var share := amount * Dials.of("gold") / maxi(alive_players.size(), 1)
 	for p: Player in alive_players:
-		p.gold += amount * Dials.of("gold") / alive_players.size()
+		p.gold += share
+	if from.is_finite() and share > 0.0 and not alive_players.is_empty():
+		announce_gain("", from, share, alive_players.map(func(p: Player) -> int: return p.peer_id))
+
+
+## Server: the players `peers` were each paid `amount` of `currency` ("" gold) by what stands at `from`; their
+## clients show it flying to them (Fx "gain").
+func announce_gain(currency: String, from: Vector3, amount: float, peers: Array) -> void:
+	last_gain = [currency, from, amount, peers]
+	push_event(["gain", currency, from, amount, peers])
 
 
 ## Server: the player becomes `character_id` (an unknown id: the default character) with its starting
@@ -2133,6 +2149,9 @@ func _client_event(e: Array) -> void:
 						Sfx.play(rarity.pickup_sound)
 			if e[1] == me:
 				print("[client] picked up %s" % e[2])
+		"gain":
+			if not is_bot and local_player and me in e[4]:
+				Fx.show("gain", _fx_root, {"currency": e[1], "position": e[2], "amount": e[3], "player": local_player})
 		"msg":
 			if e[1] == me and hud:
 				hud.toast(tr(e[2]))
