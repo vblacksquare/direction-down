@@ -85,6 +85,8 @@ var _lifts: PackedFloat32Array = []
 ## drawn in the game's body and neon materials; white for creatures painted in their own colours (stone,
 ## chitin, fire), which the instance colour would otherwise dye.
 var _base_colors: PackedColorArray = []
+## Per type: the model has a run of its own. Asked once: EnemyAnim.has_own() goes through all the clips.
+var _runs: Array[bool] = []
 var _flash: Dictionary = {}  # slot -> seconds left
 ## Per type: walks up walls (EnemyDef.climbs). Per climbing enemy: its pitch now, radians (+ nose up).
 var _climbs: Array[bool] = []
@@ -176,6 +178,7 @@ void fragment() {
 		if texture == null:
 			anim = null
 		_anims.append(anim)
+		_runs.append(anim != null and anim.has_own("run"))
 		if model:
 			if anim:
 				var outline := Palette.animated_outline()
@@ -855,7 +858,7 @@ func _animate(slot: int, c: Array, anim: EnemyAnim, size: float, flies: bool, de
 		_poses[slot] = p
 	var speed: float = c[11]
 	p.wanted_time -= delta
-	var cast := casts.pose(slot, c[0], anim)
+	var cast := casts.pose(slot, c[0], anim) if casts.casts.has(slot) else []
 	if not cast.is_empty():
 		# The telegraphed attack is the whole show: the server counts it as an attack too.
 		p.attack = c[10]
@@ -923,7 +926,7 @@ func _moving_state(p: Pose, c: Array, anim: EnemyAnim, size: float, flies: bool)
 	if not moving:
 		return "idle"
 	# A model with a run of its own runs when it goes much faster than its walk was made for.
-	if anim.move.speed > 0.0 and anim.has_own("run") and speed > anim.move.speed * size * RUN_FROM:
+	if anim.move.speed > 0.0 and speed > anim.move.speed * size * RUN_FROM and _runs[c[1]]:
 		return "run"
 	return "walk"
 
