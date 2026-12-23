@@ -137,8 +137,10 @@ func _look_at(peer: int, at: Vector3) -> Array:
 		# A wall beside it that reaches it: the nearest, along x or z first.
 		for r: float in [0.75, 1.25]:
 			for d in AROUND:
-				var top := level.height_at(at.x + d.x * r, at.z + d.y * r)
-				if top >= at.y - 0.3 and top < Level.WALL_HEIGHT * 4.0:
+				var x := at.x + d.x * r
+				var z := at.z + d.y * r
+				# (Not the wall round the level, which the height map puts outside the square.)
+				if level.height_at(x, z) >= at.y - 0.3 and maxf(absf(x), absf(z)) < level.outer_half:
 					out = [Prey.ON_WALL, d]
 					break
 			if out[0] == Prey.ON_WALL:

@@ -75,6 +75,8 @@ var _high_known := false
 ## Top surface height per HCELL x HCELL cell (terrain and box props; no overhangs). Ground enemies use it
 ## instead of physics rays; outside the generated square it reads as wall.
 var heights := PackedFloat32Array()
+## Cell of `heights` -> its height without what a piece stacks above its boxes (PieceSolid.in_boxes), see hover_at.
+var _in_boxes := {}
 var _hsize := 0
 var _visuals := true
 var _env: Environment
@@ -160,6 +162,7 @@ func build(run_seed: int, with_visuals: bool, info: Dictionary = {}, spread: boo
 	await _build_collision(prep.chunks)
 	_hsize = int(outer_half * 2.0 / HCELL)
 	heights = prep.heights
+	_in_boxes.clear()
 	await _build_props(pieces)
 	if _visuals:
 		await _begin_step(0.9)
@@ -305,6 +308,21 @@ func height_at(x: float, z: float) -> float:
 	if cx < 0 or cz < 0 or cx >= _hsize or cz >= _hsize:
 		return WALL_HEIGHT
 	return heights[cz * _hsize + cx]
+
+
+## height_at without the masts and spires that go on up from a piece's boxes: what a flyer keeps over. It passes
+## through those rather than rising a hundred metres over each.
+func hover_at(x: float, z: float) -> float:
+	var h := height_at(x, z)
+	if _in_boxes.is_empty():
+		return h
+	var k := floori((z + outer_half) / HCELL) * _hsize + floori((x + outer_half) / HCELL)
+	return _in_boxes.get(k, h)
+
+
+## Whether height_at here is that of something a piece stacks above its boxes.
+func stacked_at(x: float, z: float) -> bool:
+	return not _in_boxes.is_empty() and _in_boxes.has(floori((z + outer_half) / HCELL) * _hsize + floori((x + outer_half) / HCELL))
 
 
 ## True where (x, z) is under water (a pond, the river). Chests and enemy spawns are kept out of it;
@@ -499,6 +517,10 @@ func _static_model(solid: PieceSolid, place: Transform3D) -> void:
 			var middle := solid.cell_middle(i, j)
 			var p := place * Vector3(middle.x, top, middle.y)
 			var k := floori((p.z + outer_half) / HCELL) * _hsize + floori((p.x + outer_half) / HCELL)
+			var cell := j * solid.columns + i
+			if solid.in_boxes.has(cell):
+				var low: float = p.y - (top - float(solid.in_boxes[cell]))
+				_in_boxes[k] = maxf(_in_boxes.get(k, heights[k]), low)
 			heights[k] = maxf(heights[k], p.y)
 
 

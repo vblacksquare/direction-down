@@ -1961,7 +1961,9 @@ api.on("finale.start", func(ctx: Dictionary) -> void:
 
 An enemy's definition decides how it gets to players; nothing else needs setting:
 
-- `climbs: true` — goes up walls; its path leads over walls up to 6 m and round taller ones.
+- `climbs: true` — goes up walls; its path leads over walls up to 6 m and round taller ones. It follows a player up
+  anything, to the top of a spire or a tower. A spire that only stands in the way and rises more than
+  `enemy_spire_over` metres (16) over its target is walked round where the way is open.
 - `fly_height > 0` — flies over what is in the way, with no path.
 - neither — walks: up ledges of 0.7 m (or its `jump_height`), down any drop. With `radius` 0.8 or more it
   keeps one metre clear of walls, with 1.6 or more two, so it does not try gaps it can't use.
@@ -2095,6 +2097,7 @@ console's stay. A value outside the limits is kept within them.
 | `enemy_overlap` | 0.1 | 0-1 | Share of their two radii living enemies may sink into each other; 1: they are not pushed apart |
 | `enemy_stall_time` | 2 | 0-30 | Seconds a melee enemy may get no closer to its target before it tries another way; 0: never |
 | `enemy_climb_share` | 0.6 | 0-1 | Share of melee climbers that go up after a player on a wall or a height; the rest wait below |
+| `enemy_spire_over` | 16 | 0-1000 | A climber goes round, not over, a spire that rises more than this above its target (metres) |
 | `kill_gold_exponent` | 1 | 0-3 | A kill pays the enemy's gold × difficulty to this power; 0: the same all run |
 | `armor_strength` | 0.06 | 0-1 | Armor blocks `k·armor / (1 + k·|armor|)` of physical damage |
 | `barrier_pulse_period` | 8 | 0.5-120 | Seconds between the barriers of the stat `barrier_pulse_pct` |

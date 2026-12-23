@@ -4,18 +4,23 @@ extends RefCounted
 ## players, shots and the camera; and its tops on the enemies' height grid. Built once per model and shared by
 ## every place the piece stands in, the same on server and clients.
 ##
-## The grid only holds what stands in the piece's boxes (LevelPieceDef.boxes): enemies walk under the
-## parts higher up. Nodes called `*_decor` (reeds) and `terrain` are not solid.
+## The grid holds what stands on the piece's boxes (LevelPieceDef.boxes): the model within them and the rock or metal
+## that goes on up from there, so that a climber can follow a player to the top of it. What only hangs over them
+## (an arch, a lintel) is left out, and enemies walk under it. Nodes called `*_decor` (reeds) and `terrain` are not solid.
 
 const NO_TOP := -INF
 ## The mesh may stick out of its boxes by this much (level_blocks.py, TRIM_REACH), with a margin.
 const TRIM := 0.06
+## Open air of this height over what the boxes hold, or more, ends it: what is above that hangs over it.
+const GAP := 1.0
 
 static var _made: Dictionary = {}  # path of the model -> PieceSolid, or null without a mesh
 
 var shape: ConcavePolygonShape3D
 ## Highest solid point over each Level.HCELL cell of the unturned footprint (NO_TOP for none), row by row.
 var tops := PackedFloat32Array()
+## Cell of `tops` -> how high the model goes within the boxes alone, for the cells where it goes on above them.
+var in_boxes := {}
 var columns := 0
 var rows := 0
 
@@ -76,6 +81,7 @@ func _find_tops(boxes: Array, faces: PackedVector3Array) -> void:
 		for j in range(r.position.y, r.end.y):
 			for i in range(r.position.x, r.end.x):
 				limit[j * columns + i] = maxf(limit[j * columns + i], b[1] + b[4] * 0.5 + TRIM)
+	var above := {}  # cell -> the faces over its boxes: Vector2(height, 1 turned up, -1 turned down)
 	for f in range(0, faces.size(), 3):
 		var a := faces[f]
 		var b := faces[f + 1]
@@ -96,6 +102,61 @@ func _find_tops(boxes: Array, faces: PackedVector3Array) -> void:
 				var k := j * columns + i
 				if y <= limit[k]:
 					tops[k] = maxf(tops[k], y)
+				elif limit[k] != NO_TOP:
+					if not above.has(k):
+						above[k] = []
+					above[k].append(Vector2(y, signf(area)))
+	for k: int in above:
+		if tops[k] != NO_TOP:
+			_go_up(k, above[k])
+	for k: int in above:
+		if tops[k] != NO_TOP:
+			_fill_crack(k, above[k])
+
+
+## Raises a cell's top over what goes on up from it without a break: a face turned down more than GAP above the last
+## solid point, with open air under it, hangs there.
+func _go_up(k: int, hits: Array) -> void:
+	hits.sort()
+	var top := tops[k]
+	var inside := 0
+	for hit: Vector2 in hits:
+		if hit.y > 0.0:
+			top = hit.x
+			inside = maxi(inside - 1, 0)
+		else:
+			if inside == 0 and hit.x - top > GAP:
+				break
+			inside += 1
+	if top > tops[k]:
+		in_boxes[k] = tops[k]
+		tops[k] = top
+
+
+## A slot one cell wide with rock over it, between cells raised higher, is no pit to fall into: the cell is raised to the
+## surface of its own stone nearest under them, or the first above. `hits` are sorted (_go_up).
+func _fill_crack(k: int, hits: Array) -> void:
+	var i := k % columns
+	var j := k / columns
+	var sides := NO_TOP
+	if i > 0 and i < columns - 1:
+		sides = maxf(sides, minf(tops[k - 1], tops[k + 1]))
+	if j > 0 and j < rows - 1:
+		sides = maxf(sides, minf(tops[k - columns], tops[k + columns]))
+	if sides <= tops[k] + GAP:
+		return
+	var filled := tops[k]
+	for hit: Vector2 in hits:
+		if hit.y > 0.0:
+			if hit.x > sides and filled > tops[k] + GAP:
+				break
+			filled = hit.x
+			if filled > sides:
+				break
+	if filled > tops[k]:
+		if not in_boxes.has(k):
+			in_boxes[k] = tops[k]
+		tops[k] = filled
 
 
 ## The cells whose middles lie in a rectangle (metres from the piece's origin).
