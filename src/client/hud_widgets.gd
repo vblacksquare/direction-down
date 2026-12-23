@@ -125,6 +125,20 @@ class EffectRow:
 		custom_minimum_size = Vector2(0.0, ceilf(float(effects.size()) / COLUMNS) * STEP.y)
 		queue_redraw()
 
+	## The effect at this point (global) and the place it takes up: [effect number, Rect2], or [].
+	func effect_at(at: Vector2) -> Array:
+		var i := 0
+		for e: int in _effects:
+			var r := Rect2(global_position + _spot(i), STEP - Vector2(4.0, 2.0))
+			if r.has_point(at):
+				return [e, r]
+			i += 1
+		return []
+
+	func _spot(i: int) -> Vector2:
+		@warning_ignore("integer_division")
+		return Vector2(i % COLUMNS, i / COLUMNS) * STEP
+
 	func _draw() -> void:
 		var defs := Effects.defs()
 		var font := HudStyle.display()
@@ -134,8 +148,7 @@ class EffectRow:
 			var left := float(_effects[e][0])
 			var stacks := int(_effects[e][1])
 			var color := def.color.lightened(0.25)
-			@warning_ignore("integer_division")
-			var at := Vector2(i % COLUMNS, i / COLUMNS) * STEP
+			var at := _spot(i)
 			i += 1
 			Ink.paint_slab(get_canvas_item(), Rect2(at, CHIP), UiStyle.ink, Vector2(3, 3), 1.5, e)
 			var box := Rect2(at + Vector2(4.0, 2.0), Vector2.ONE * SIGN)
