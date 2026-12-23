@@ -322,9 +322,9 @@ func _check_network() -> void:
 
 
 ## A World with a multiplayer of its own, at the same path under its root as the real one.
-func _side(name_: String) -> Dictionary:
+func _side(side: String) -> Dictionary:
 	var root := Node.new()
-	root.name = name_
+	root.name = side
 	get_tree().root.add_child(root)
 	var api := SceneMultiplayer.new()
 	get_tree().set_multiplayer(api, root.get_path())
