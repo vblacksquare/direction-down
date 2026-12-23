@@ -27,6 +27,7 @@ func _physics_process(_delta: float) -> void:
 	if _frames != 3:
 		return
 	_check_camera()
+	_check_example()
 	print("[test] mod_camera: %s" % ("ok" if _failed == 0 else "%d failed" % _failed))
 	get_tree().quit(1 if _failed > 0 else 0)
 
@@ -142,6 +143,47 @@ func _check_camera() -> void:
 	_world.players.erase(1)
 	_world.local_player = null
 	_world.is_server = true
+
+
+## mods_src/example_topdown: what it registers holds up, its camera hangs above, a run opens with its scene and the
+## answer moves the camera.
+func _check_example() -> void:
+	var before := Mods.problems.size()
+	var info := ModInfo.from_file("res://mods_src/example_topdown/mod.json")
+	info.dir = "res://mods_src/example_topdown"
+	Mods._activate(info)
+	_check("the example loads without a complaint", [Mods.problems.slice(before), ModCheck.run([])], [[], []])
+	var mode: GameModeDef = Content.modes.get("example_topdown")
+	_check("its mode with an option on the card", mode.options if mode else [], ["example_topdown.height"])
+	GameModeDef.select("example_topdown")
+
+	var p := Player.new()
+	_world.add_child(p)
+	p.setup(_world, 1, "T", true, true)
+	p.set_process(false)
+	p.teleport(Vector3(10.0, 50.0, 10.0))
+	p.render_prev = p.position
+	p.render_cur = p.position
+	_world.players[1] = p
+	_world.local_player = p
+	_world.is_server = false
+	p._process(DT)
+	_check("the camera hangs above the hero", p.camera.global_position.y - p.position.y > 12.0, true)
+	_check("... and the mouse is a cursor", [InputCapture.holds("cursor"), InputCapture.holds("look")], [true, true])
+	_world.is_server = true
+
+	_world.ready_peers[1] = true
+	Hooks.emit("run.started", {"world": _world, "seed": 1, "resumed": false})
+	var id: int = _world.scenes._playing.keys().back() if not _world.scenes._playing.is_empty() else 0
+	_check("a run opens with its scene", id > 0, true)
+	_check("the answer is taken", _world.scenes.take_choice(1, id, 3, "far"), true)
+	_check("... and lifts the camera", ModSettings.value("example_topdown.height"), 20.0)
+	_world.stop_scene()
+	_world.ready_peers.clear()
+	_world.players.erase(1)
+	_world.local_player = null
+	InputCapture.clear()
+	GameModeDef.select(GameModeDef.STORY)
 
 
 func _check(what: String, got: Variant, want: Variant) -> void:

@@ -238,6 +238,7 @@ never checked. Private repositories are not supported.
 | `api.damage_type({...})` | A kind of damage with its own colour, see [Damage types](#damage-types) |
 | `api.currency({...})` | A second kind of money, see [Currencies and prices](#currencies-and-prices) |
 | `api.screen({...})` | A page of the mod's own, see [Pages and HUD parts of your own](#pages-and-hud-parts-of-your-own) |
+| `api.set_setting(id, value)` | Sets the mod's own setting (since API 1.18), see [Options on the lobby's card](#options-on-the-lobbys-card) |
 | `api.character({...})` | Playable character, see below |
 | `api.sound({...})` | Sound, see below |
 | `api.music({...})` | A looping layer of a music track, see Music |
@@ -511,10 +512,169 @@ api.receive_on_client("open_bank", func(ctx: Dictionary) -> void: ModScreen.open
 
 `screen.refresh(data)` builds the body again; `ModScreen.close_screen(id)` closes it from elsewhere.
 
+Since API 1.18 a page has a `"kind"`:
+
+| `kind` | What it is |
+| --- | --- |
+| `"modal"` | The page described above (default) |
+| `"panel"` | A slab beside the game, which goes on: the mouse stays with the hero, nothing is taken away from the input and only the mod closes it. `"place"`: `"left"`, `"right"` (default), `"top"`, `"bottom"` or `"center"`; `"width"`: 320 by default |
+| `"full"` | The whole screen with nothing of the game's around `box`, over a dim backdrop; Esc and gamepad B close it |
+
+```gdscript
+api.screen({"id": "quest", "kind": "panel", "place": "left", "build": _build_quest})
+api.screen({"id": "map", "kind": "full", "build": _build_map})
+```
+
+A panel that wants clicks or keys takes them itself: `world.capture_input("quest", {"cursor": true})`.
+
 `world.hud.add(name, control, after)` adds a part of your own, beside the part `after` or over the whole screen; other
 mods find it with `world.hud.part(name)`. For a HUD drawn all by a mod, `hud.update` gives every frame what the game's
 own shows (vitals with currencies, abilities with keys and cooldowns, items, effects, the boss, the hint in the middle),
 so nothing has to be dug out of the game's classes; hide the game's parts with `world.hud.part(name).hide()`.
+
+## Camera, aim and input
+
+Since API 1.18. All of this is on the client: it changes what one player sees and presses, nothing on the server.
+
+### A camera of your own
+
+Besides `distance` and `fov`, the hook `camera.update` takes:
+
+| Key | Meaning |
+| --- | --- |
+| `transform` | A `Transform3D`: where the camera stands and looks. It is applied after everything the game does with the camera (walls, shake, the pause orbit) |
+| `hide_hero` | `true`: the followed hero is not drawn (first person) |
+| `aim` | A point the hero aims at, instead of the look of the mouse |
+| `aim_dir` | A direction to aim in |
+| `aim_cursor` | `true`: aim at the ground under the cursor; on a gamepad where the right stick points, else where the left stick walks |
+| `aim_height` | How high above that ground (1 m). An ability placed on a zone is aimed at the ground itself |
+| `move_yaw` | Which way the movement keys call "forward" (radians). With `transform` and an `aim*` key it is the camera's heading, so W walks up the screen |
+
+To read: `at` (the followed hero as drawn), `eye` (where its shots leave from), `yaw`, `pitch`, `pad`, `stick` (the right
+stick) and `placing` (an ability is choosing its ground). The aim goes to the server as it always did, so abilities,
+hits and lag compensation work from any camera, and the crosshair moves to the aimed point.
+
+```gdscript
+# First person: the mouse looks as usual, the camera sits in the eyes.
+api.on("camera.update", func(ctx: Dictionary) -> void:
+	ctx.transform = Transform3D(Basis.from_euler(Vector3(ctx.pitch, ctx.yaw, 0.0)), ctx.eye)
+	ctx.hide_hero = true
+	ctx.fov = 90.0)
+
+# Top-down, aiming with the mouse.
+api.on("camera.update", func(ctx: Dictionary) -> void:
+	var at: Vector3 = ctx.at
+	ctx.transform = Transform3D(Basis.IDENTITY, at + Vector3(0, 16, 7)).looking_at(at, Vector3.UP)
+	ctx.aim_cursor = true
+	(ctx.world as World).capture_input("topdown", {"look": true, "cursor": true}))
+```
+
+`mods_src/example_topdown` is a whole mode seen from above.
+
+### Taking the input
+
+`world.capture_input(id, what)` takes a part of the player's input from the game until `world.release_input(id)`, so a
+dialogue, an inventory or a minigame can use the same keys. `what` holds any of:
+
+| Key | Taken |
+| --- | --- |
+| `move` | Walking, jumping, sprinting, crouching |
+| `look` | Turning the camera by mouse or stick |
+| `actions` | Abilities, "interact" and every other button of the hero's |
+| `cursor` | The mouse is free and shows a cursor; the hero still obeys the keys that are not taken |
+
+Several captures work at once, under their own ids. All of them end with the level, with the run and when a mod is
+reloaded. Esc and the game menu, the pause key, the chat and the console stay the player's. The hero is still in the
+world: capturing does not protect it.
+
+```gdscript
+world.capture_input("backpack", {"actions": true, "look": true, "cursor": true})
+ModScreen.open("backpack")
+# ... and when it closes:
+world.release_input("backpack")
+```
+
+## Scenes and dialogue
+
+Since API 1.18. `world.play_scene(steps, who, options)` on the server plays a cutscene or a dialogue for players
+(`who`: nothing for everybody, a peer id, a player reference or a list of them) and returns its id; on a client it plays
+for that client alone. A player who joins later is not part of it. `world.stop_scene(id)` ends it early.
+
+A step is a Dictionary:
+
+| Key | Meaning |
+| --- | --- |
+| `camera` | A `Transform3D`, or `{"at": Vector3, "look": Vector3}` |
+| `fov` | The camera's field of view |
+| `move` | Seconds the camera takes to get there (1.5; 0: a cut) |
+| `ease` | `"in_out"` (default), `"in"`, `"out"`, `"linear"` |
+| `time` | Seconds the step lasts; without it a step with `text` or `choices` waits for the player |
+| `speaker`, `text` | Translation keys of a line; `values` fills its `%s` |
+| `choices` | `[{"id": "yes", "text": "MYMOD_YES"}, ...]`: the step waits for an answer |
+
+| Option | Default | Meaning |
+| --- | --- | --- |
+| `id` | `""` | A name of your own, given back to the hooks |
+| `skippable` | `true` | Players may skip it. Over the network everybody watching has to vote |
+| `safe` | `true` | Watchers take no damage until it ends |
+| `letterbox` | `true` | Black bars |
+| `hide_hud` | `true` | The HUD is put away |
+| `hide_hero` | `false` | The own hero is not drawn |
+
+While it plays the watcher's input is taken. The hook `scene.choice` hears every answer (`ctx.player`, `ctx.choice`,
+`ctx.step`, `ctx.scene`, `ctx.name`), `scene.ended` the end. A scene nobody finishes ends by itself. The motion and text
+size settings of the player are kept: with calm menus the camera cuts instead of gliding.
+
+```gdscript
+api.on("run.started", func(ctx: Dictionary) -> void:
+	var here: Vector3 = ctx.world.alive_player_targets()[0][1]
+	ctx.world.play_scene([
+		{"camera": {"at": here + Vector3(0, 9, 7), "look": here}, "time": 3.0},
+		{"speaker": "MYMOD_GUIDE", "text": "MYMOD_ASK", "choices": [{"id": "yes"}, {"id": "no"}]},
+	], null, {"id": "opening"}))
+
+api.on("scene.choice", func(ctx: Dictionary) -> void:
+	if ctx.name == "opening" and ctx.choice == "yes":
+		ctx.world.finish_run(true))
+```
+
+## Pausing from a mod
+
+Since API 1.18. `world.set_pause(source, on, reason_key)` on the server holds the match still under the name `source`,
+or lets it go. It is beside the players' own pause: the match goes on when no mod holds it and no player paused it.
+`reason_key` is shown to everybody. The host (on a server without one, anybody) sees who holds it and lifts every hold
+with the pause key; the end of the run, going back to the lobby, the last player leaving and reloading a mod drop them
+all. It returns false when nothing was done, e.g. on an empty match or after the run is over.
+
+```gdscript
+ctx.world.set_pause("mymod_vote", true, "MYMOD_PAUSE_VOTE")
+# ... when the votes are in:
+ctx.world.set_pause("mymod_vote", false)
+```
+
+`world.after` and everything else that goes by match time stands still with the match, so end such a hold from a message
+of a client (`api.receive_on_server`) or a hook that still runs.
+
+## The main menu
+
+Since API 1.18. The hook `menu.stage` replaces what stands behind the menu: set `scene` to a `Node3D` of your own (with
+its lights and environment), `hero` to false to leave the hero out, and `camera` to a `Transform3D` to look from
+elsewhere. It runs each time the menu comes back, so build a new node every time.
+
+`menu.ready` may move and remove the game's own parts of `box`. They are its children by name: `NameRow`, `Gap`,
+`Continue`, `SaveText`, `Play`, `Connect`, `JoinRow`, `Servers`, `Items`, `Stats`, `Achievements`, `Journal`, `Mods`,
+`Settings`, `Intro`, `Quit` (some are there only when the game has what they show: ask with `box.has_node`).
+
+```gdscript
+api.on("menu.stage", func(ctx: Dictionary) -> void:
+	ctx.scene = (load(api.mod.dir.path_join("menu.tscn")) as PackedScene).instantiate()
+	ctx.hero = false)
+
+api.on("menu.ready", func(ctx: Dictionary) -> void:
+	var box: VBoxContainer = ctx.box
+	box.get_node("Intro").queue_free()
+	box.move_child(box.get_node("Mods"), box.get_node("Play").get_index()))
+```
 
 ## End screen
 
@@ -2353,6 +2513,30 @@ api.journey(["ice", "", "ashen_coast"])                   # or the whole route; 
 
 A mode with a `planet` of its own begins its journey there. `level.choose` may still change any stage, and the hook
 `evacuation.end` (`home`, mutable) may send the ship home or on whatever the players voted.
+
+### Options on the lobby's card
+
+Since API 1.18. `"options"` names settings of the mod (or `"other_mod.setting"`) that stand on the lobby's card while
+the mode is chosen: the host changes them there, the others see them. They have to be `"server": true` and not keys.
+`"friendly_fire": true` or `false` makes that the mode's own rule, whatever the lobby's switch says.
+
+```gdscript
+api.setting({"id": "rounds", "type": "number", "min": 1, "max": 9, "default": 3, "server": true})
+api.mode({"id": "duel", "options": ["rounds"], "friendly_fire": true})
+```
+
+`api.set_setting(id, value)` changes a setting from code: on the server a server setting's value in the match, told to
+every client; on a client the player's own. The hook `lobby.changed` (server) tells of every change of the mode, the
+difficulty, the mode's options and the players, with `host` marked; `world.host_peer()` is the host's peer id, 0 when a
+server has none.
+
+```gdscript
+api.on("lobby.changed", func(ctx: Dictionary) -> void:
+	if ctx.mode == "duel" and ctx.players.size() > 2:
+		for p: Dictionary in ctx.players:
+			if p.host:
+				api.send_to_client(p.peer, "crowded", ctx.players.size()))
+```
 
 ## Difficulty and run modifiers
 
