@@ -88,7 +88,7 @@ At 1,000 the same parts cost about 1 us each or less: in a dense pack every enem
 ### What a horde does differently
 
 A horde is very many enemies after one player (`enemy_horde_from`, 40). It has no tactics (`EnemyTactics`), and with
-more than `horde_live` (300, the default limit of a match) enemies alive its plain members (melee walkers and climbers
+more than `horde_live` (600) enemies alive its plain members (melee walkers and climbers
 with nothing happening to them) are simulated by their rank in distance:
 
 - the nearest `horde_full` (600, always those within 4 m) take the full step every step;

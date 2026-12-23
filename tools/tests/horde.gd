@@ -265,6 +265,7 @@ func _start(coarse: bool) -> Player:
 		e.horde_full = 40
 		e.horde_near = 40
 		e.horde_deep = 40
+		e.horde_live = 40
 	else:
 		e.horde_full = 100000
 		e.horde_near = 100000

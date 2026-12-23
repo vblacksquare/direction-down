@@ -1113,7 +1113,7 @@ From `enemy_horde_from` (40) after one player there are no tactics at all: the *
 moods, roles, waves or lulls, and costs nothing more however big it gets. It stops being one below three quarters of that.
 Past a few hundred enemies the counts are estimates from a sample of them.
 
-With more than `world.enemies.horde_live` (300) enemies alive the server also simulates a horde more coarsely the
+With more than `world.enemies.horde_live` (600) enemies alive the server also simulates a horde more coarsely the
 deeper in the crowd an enemy is (see [performance.md](performance.md#a-horde-of-thousands)). That touches only plain
 melee walkers and climbers: an enemy
 with a behaviour, an elite, a boss, a flyer, a shooter, one with an owner, an attack of its own, an aura, an effect or a barrier
