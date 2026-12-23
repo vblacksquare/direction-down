@@ -530,6 +530,26 @@ func update(delta: float, centre: Vector3, n: Vector3, aim: Vector3, grounded: b
 	_shine(delta)
 
 
+## What it holds on to has moved and turned (a teammate): it goes along, feet and all, so that only its own movement over
+## that is left for its legs. Call before update().
+func carried(move: Transform3D) -> void:
+	if not _placed:
+		return
+	var turn := move.basis
+	_centre = move * _centre
+	_heading = turn * _heading
+	_up = turn * _up
+	for leg in legs:
+		leg.at = move * leg.at
+		leg.from = move * leg.from
+		leg.to = move * leg.to
+		leg.goal = move * leg.goal
+		leg.aimed = move * leg.aimed
+		leg.normal = turn * leg.normal
+		leg.from_normal = turn * leg.from_normal
+		leg.to_normal = turn * leg.to_normal
+
+
 func _place(centre: Vector3, n: Vector3, aim: Vector3) -> void:
 	_placed = true
 	_centre = centre

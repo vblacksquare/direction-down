@@ -994,6 +994,13 @@ behind it without losing speed.
 `SurfaceWalk.leap(motor, direction, speed, seconds)` in an ability's `predict` flies it straight on until it meets
 something, and there it holds on.
 
+Such a body also holds on to teammates (`TeammateHold`): when it jumps or leaps into one or comes down on one, never by
+running into one. It crawls over them with the movement keys, is carried wherever they go, pushes off with a jump and lets
+go with crouch; it lets go as well when the carrier dies, leaves or is moved to another place. The carrier feels nothing of
+it, their friendly fire goes past the rider, and the rider is drawn see-through to them. `TeammateHold.carrier(motor)` is
+the peer held on to (0: nobody); `SurfaceWalk.normal` stays zero there, so what counts hanging on walls does not count it.
+The rule `climb_teammates` (0) turns it off.
+
 **Moves of your own** (a grappling hook, a wall run, flight) take part in the step itself. The server and the owning
 client run every step, and the client runs its latest ones again after each correction, so a handler may only read its
 arguments and the level, and change `motor` and the velocity: no effects, no sounds, no random numbers, no enemies.
@@ -2273,6 +2280,7 @@ console's stay. A value outside the limits is kept within them.
 | `enemy_overlap` | 0.1 | 0-1 | Share of their two radii living enemies may sink into each other; 1: they are not pushed apart |
 | `enemy_stall_time` | 2 | 0-30 | Seconds a melee enemy may get no closer to its target before it tries another way; 0: never |
 | `enemy_climb_share` | 0.6 | 0-1 | Share of melee climbers that go up after a player on a wall or a height; the rest wait below |
+| `climb_teammates` | 1 | 0-1 | A body that runs on walls can hold on to a teammate (see [Movement](#movement)); 0: it cannot |
 | `enemy_spire_over` | 16 | 0-1000 | A climber goes round, not over, a spire that rises more than this above its target (metres) |
 | `kill_gold_exponent` | 1 | 0-3 | A kill pays the enemy's gold × difficulty to this power; 0: the same all run |
 | `armor_strength` | 0.06 | 0-1 | Armor blocks `k·armor / (1 + k·|armor|)` of physical damage |
