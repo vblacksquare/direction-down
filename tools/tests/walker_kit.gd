@@ -28,7 +28,7 @@ func _physics_process(_delta: float) -> void:
 	if _frames != 3:
 		return
 	for check: Callable in [_check_character, _check_guns, _check_rail, _check_mortar, _check_leap, _check_ultimate,
-			_check_look]:
+			_check_look, _check_menu]:
 		check.call()
 		_world.enemies.clear()
 		_world.projectiles.clear()
@@ -168,6 +168,28 @@ func _check_look() -> void:
 	for i in 90:
 		_draw(p)
 	_check("dead it is folded up and dark", [p.rig._fold, p.rig._light], [1.0, 0.0])
+
+
+## On the pedestal of the menu it stands on its feet and shows off every turret.
+func _check_menu() -> void:
+	var stage := MenuStage.new()
+	add_child(stage)
+	stage.show_model(Models.path_of("walker"), (Content.characters["walker"] as CharacterDef).rig)
+	_check("it stands on the pedestal", stage.rig != null, true)
+	for i in 120:
+		stage._process(DT)
+	var floor_at: float = stage._pivot.global_position.y
+	_check("all feet on it", stage.rig.legs.all(func(l: WalkerRig.Leg) -> bool:
+		return not l.planted or absf(l.at.y - floor_at) < 0.01), true)
+	for shown: Array in [["cast", "rail_shot"], ["cast", "mortar_shot"], ["attack", "twin_guns"], ["heavy", "overrun"]]:
+		stage.preview(shown[0], shown[1])
+		for i in 20:
+			stage._process(DT)
+		_check("shows off %s" % shown[1], stage.rig._shown, shown[1])
+	stage.preview("heavy")
+	stage.show_model(Models.PLAYER)
+	_check("and makes way for another", [stage.rig == null, stage.animator != null], [true, true])
+	stage.free()
 
 
 func _draw(p: Player) -> void:

@@ -66,6 +66,8 @@ func _named() -> Array:
 		if def.weapon:
 			out.append(def.weapon.loop_sound)
 			out.append(def.weapon.charged_sound)
+	for def: CharacterDef in Content.characters.values():
+		out.append(def.rig.get("step_sound", ""))
 	return out
 
 

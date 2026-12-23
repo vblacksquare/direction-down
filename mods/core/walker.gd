@@ -242,10 +242,10 @@ func _draw_rail(parent: Node3D, args: Dictionary) -> Node:
 	parent.add_child(line)
 	var way := from.direction_to(to)
 	var side := way.cross(Vector3.UP if absf(way.y) < 0.95 else Vector3.RIGHT).normalized()
-	line.global_transform = Transform3D(Basis(side, way * from.distance_to(to), side.cross(way)), (from + to) * 0.5)
+	line.transform = Transform3D(Basis(side, way * from.distance_to(to), side.cross(way)), (from + to) * 0.5)
 	var thin := line.create_tween()
 	thin.tween_method(func(k: float) -> void:
-		line.global_basis = Basis(side * k, way * from.distance_to(to), side.cross(way) * k), 1.0, 0.02, 0.28 * float(args.duration))
+		line.basis = Basis(side * k, way * from.distance_to(to), side.cross(way) * k), 1.0, 0.02, 0.28 * float(args.duration))
 	thin.tween_callback(line.queue_free)
 	return line
 
