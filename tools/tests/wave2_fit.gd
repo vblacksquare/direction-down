@@ -52,6 +52,7 @@ func _physics_process(_delta: float) -> void:
 	_check_built()
 	_check_sea()
 	_check_floods()
+	_check_dropped_peer()
 	print("[test] wave2_fit: %s" % ("ok" if _failed == 0 else "%d failed" % _failed))
 	get_tree().quit(1 if _failed > 0 else 0)
 
@@ -155,6 +156,32 @@ func _check_floods() -> void:
 		claim.call({"open": {}, "loadout": {}})
 	claim.call({"open": {"item": ["vow_blood"]}, "loadout": {}})
 	_check("claims past the limit are not looked at", _world.unlocks.allows_item("vow_blood"), false)
+
+
+## A peer the network has already dropped, though nothing has said so yet, is sent nothing.
+func _check_dropped_peer() -> void:
+	var server := ENetMultiplayerPeer.new()
+	var port := 0
+	for i in 200:
+		port = 41000 + (OS.get_process_id() + i) % 2000
+		if server.create_server(port) == OK:
+			break
+	multiplayer.multiplayer_peer = server
+	var client := ENetMultiplayerPeer.new()
+	client.create_client("127.0.0.1", port)
+	var until := Time.get_ticks_msec() + 3000
+	while multiplayer.get_peers().is_empty() and Time.get_ticks_msec() < until:
+		client.poll()
+		multiplayer.poll()
+		OS.delay_msec(5)
+	var peers := multiplayer.get_peers()
+	_check("somebody connects", peers.size(), 1)
+	if peers.size() == 1:
+		server.get_peer(peers[0]).reset()
+		_check("... and once dropped is not sent to", Net.send_to_mod(peers[0], "game:test", "x", 1), false)
+	client.close()
+	server.close()
+	multiplayer.multiplayer_peer = OfflineMultiplayerPeer.new()
 
 
 func _facts() -> Dictionary:

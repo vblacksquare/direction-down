@@ -252,6 +252,9 @@ func send_to_mod(peer: int, mod_id: String, message: String, data: Variant) -> b
 	if line == null or line is OfflineMultiplayerPeer \
 			or line.get_connection_status() != MultiplayerPeer.CONNECTION_CONNECTED or peer not in multiplayer.get_peers():
 		return false
+	# ENet may have dropped a peer that Godot has not reported yet: two leaving at once, one is told of the other.
+	if line is ENetMultiplayerPeer and (line as ENetMultiplayerPeer).get_peer(peer).get_state() != ENetPacketPeer.STATE_CONNECTED:
+		return false
 	_to_mod.rpc_id(peer, mod_id, message, data)
 	return true
 
