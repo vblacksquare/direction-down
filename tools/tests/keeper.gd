@@ -42,6 +42,7 @@ func _physics_process(_delta: float) -> void:
 	_a = _player(1)
 	_b = _player(2)
 	_check_data()
+	_check_arenas()
 	_check_arrival_and_tides()
 	_check_claw()
 	_check_anchor()
@@ -77,6 +78,36 @@ func _check_data() -> void:
 		["yellow", false, false, false])
 	_check("its short text has numbers", "%" in Describe.short(drop, 1), true)
 	_check("the mods are in order", ModCheck.run([]).filter(func(s: String) -> bool: return "keeper" in s), [])
+
+
+## Its arena on many seeds: the Keeper fits, the ground is flat enough to dodge on, the natural sea never covers it and
+## the sea it calls is waded, not swum. (That the site is walked to from the spawn is checked by ashen_coast.gd.)
+func _check_arenas() -> void:
+	var rules: Dictionary = Content.planets[PLANET].tide
+	var sizes: Array = []
+	var uneven := 0.0
+	var natural := 0.0
+	var called := 0.0
+	for s in range(1, 13):
+		var level := Level.new()
+		add_child(level)
+		level.build(s, false, {"planet": PLANET})
+		var c := level.target_center()
+		c.y = level.height_at(c.x, c.z)
+		sizes.append(minf(level.target_rect.size.x, level.target_rect.size.y))
+		for i in range(-14, 15):
+			for j in range(-14, 15):
+				if i * i + j * j > 196:
+					continue
+				var y := level.height_at(c.x + i, c.z + j)
+				uneven = maxf(uneven, absf(y - c.y))
+				natural = maxf(natural, float(rules.high) - y)
+				called = maxf(called, c.y + Keeper.DEAD_WATER - y)
+		level.free()
+	_check("twelve seeds: a site wide enough for it", sizes.min() >= 28.0, true)
+	_check("... flat for 14 m round", uneven <= 0.5, true)
+	_check("... dry when the sea is left to itself", natural <= 0.0, true)
+	_check("... waded, not swum, in the sea it calls", called <= 1.0, true)
 
 
 func _check_arrival_and_tides() -> void:
