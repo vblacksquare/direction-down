@@ -295,6 +295,7 @@ func _on_welcomed(info: Dictionary) -> void:
 	# Before joining: what is open goes into the run from its first moment.
 	Unlocks.forget()
 	Achievements.send_claim()
+	Journal.listen()
 	_lobby.send_join(Net.arg("character"), secret)
 
 

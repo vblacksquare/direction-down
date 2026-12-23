@@ -32,6 +32,8 @@ var _names: Dictionary = {}
 var run_id := ""
 ## What achievements count beyond the numbers here.
 var facts: RunFacts
+## What the players come across, for their journals.
+var journal: RunJournal
 
 
 func _init(p_world: World) -> void:
@@ -44,6 +46,7 @@ func _init(p_world: World) -> void:
 	Hooks.on("boss.killed", _on_boss_killed, EARLY)
 	Hooks.on("effect.apply", _on_effect, LATE)
 	facts = RunFacts.new(world)
+	journal = RunJournal.new(world)
 	_new_id()
 
 
@@ -51,6 +54,7 @@ func clear() -> void:
 	_players.clear()
 	_names.clear()
 	facts.clear()
+	journal.clear()
 	_new_id()
 
 
@@ -60,6 +64,7 @@ func _new_id() -> void:
 
 ## Time in the run, for everybody who has been more than a late joiner watching.
 func tick(delta: float) -> void:
+	journal.tick(delta)
 	for p: Player in world.players.values():
 		if p.waiting:
 			continue

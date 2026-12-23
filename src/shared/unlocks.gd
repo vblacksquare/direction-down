@@ -23,11 +23,16 @@ static var skins: Dictionary = {}
 
 ## False while content the achievement needs is missing.
 static func active(def: AchievementDef) -> bool:
-	for registry: String in def.needs:
+	return met(def.needs)
+
+
+## Whether the content a definition needs is there: registry of Content -> ids.
+static func met(needs: Dictionary) -> bool:
+	for registry: String in needs:
 		var content: Variant = Content.get(registry)
 		if not content is Dictionary:
 			return false
-		for id: Variant in def.needs[registry]:
+		for id: Variant in needs[registry]:
 			if not content.has(id):
 				return false
 	return true

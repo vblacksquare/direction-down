@@ -53,6 +53,7 @@ const Altars := preload("altars.gd")
 const GroundMarkKinds := preload("ground_marks.gd")
 const RunOptionsContent := preload("run_options.gd")
 const UnlockContent := preload("unlocks.gd")
+const JournalContent := preload("journal.gd")
 ## Kept: its hook handlers live only as long as it does.
 var _elite_content: EliteContent
 var _run_options_content: RunOptionsContent
@@ -78,6 +79,8 @@ func _mod_init() -> void:
 	_register_level()
 	Weather.register(api)
 	GroundMarkKinds.register(api)
+	# After the other map objects: the stone takes its place once theirs are taken.
+	JournalContent.new(api).register()
 	# Knife kills restore a bit of mana.
 	api.on("enemy.killed", _on_enemy_killed)
 	api.on("damage.after", _on_damage_after)

@@ -19,6 +19,9 @@ const DEFAULT_PATH := "user://profile.json"
 const RECENT_RUNS := 8
 ## A mod's own data, as JSON text.
 const MOD_DATA_LIMIT := 65536
+## The most deeds the journal keeps, and the longest one.
+const MAX_DEEDS := 4096
+const MAX_DEED_LENGTH := 128
 const TOTALS := ["runs", "wins", "planets", "deaths", "kills", "damage", "play_time"]
 ## fastest_win is 0 until a run is won.
 const BEST := ["longest_run", "highest_difficulty", "fastest_win", "most_planets"]
@@ -54,6 +57,8 @@ static func empty() -> Dictionary:
 		"facts_best": {},  # fact of the runs -> the most in one run
 		"unlocks": {},  # achievement id -> when it was earned, unix time
 		"loadout": {},  # character id -> {"kit": id, "skin": id}
+		# What the journal holds: deeds (RunJournal) -> 1, and records found -> when.
+		"journal": {"deeds": {}, "records": {}},
 		"mods": {},  # mod id -> the mod's own data
 		"recent_runs": [],
 	}
@@ -175,6 +180,11 @@ static func migrate(raw: Dictionary) -> Dictionary:
 				chosen[part] = value
 		if not chosen.is_empty():
 			out.loadout[id] = chosen
+	var journal := _dict(d.get("journal"))
+	for part: String in ["deeds", "records"]:
+		var had := _dict(journal.get(part))
+		for id: String in had:
+			out.journal[part][id] = _int(had[id])
 	out.mods = _dict(d.get("mods"))
 	for run: Variant in _array(d.get("recent_runs")):
 		if run is Dictionary and run.get("id") is String:
@@ -302,6 +312,33 @@ static func set_choice(player_name: String, character: String) -> void:
 		changed = true
 	if changed:
 		save()
+
+
+## Puts what the server said happened (RunJournal) into the journal. Returns the records found by it: of the records
+## with one deed, each time it happens finds the next.
+static func add_journal(deeds: Array) -> Array[String]:
+	var found: Array[String] = []
+	if read_only or newer:
+		return found
+	_reload()
+	var journal: Dictionary = data.journal
+	var changed := false
+	var records := Journal.records()
+	for deed: Variant in deeds:
+		if not deed is String or deed == "" or (deed as String).length() > MAX_DEED_LENGTH:
+			continue
+		if not journal.deeds.has(deed) and journal.deeds.size() < MAX_DEEDS:
+			journal.deeds[deed] = 1
+			changed = true
+		for def in records:
+			if def.found_by == deed and not journal.records.has(def.id):
+				journal.records[def.id] = int(Time.get_unix_time_from_system())
+				found.append(def.id)
+				changed = true
+				break
+	if changed:
+		save()
+	return found
 
 
 ## The starting kit and the skin the player wears as `character`; "" for the usual ones.

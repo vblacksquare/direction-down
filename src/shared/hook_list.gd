@@ -29,6 +29,8 @@ static func declare_all() -> void:
 	Hooks.declare("achievement.earned", "`id`, `def` (AchievementDef): the player's profile has just earned an achievement", "client")
 	Hooks.declare("achievements.page", "`screen, box, profile` (a copy): the achievements page; add your own Controls to `box`", "client")
 	Hooks.declare("unlocks.changed", "nothing: what is open for this player, or for somebody in the match, is other than it was", "client")
+	Hooks.declare("record.found", "`id`, `def` (RecordDef): a record of the journal has just been found", "client")
+	Hooks.declare("journal.page", "`screen, tab` (\"creatures\", \"places\", \"records\"), `list, details`: a tab of the journal is filled; add your own Controls", "client")
 	Hooks.declare("sheet.tip", "`player, tip`: the character sheet (Tab) tells about what the cursor is on. Change `tip`: `title`, `color`, `level`, `kind` (the line under the title), `about` (BBCode), `upgrades` (lines), `foot`", "client")
 	Hooks.declare("items.page", "`screen, item` (its ItemDef), `known` (false: not found yet, don't give it away), `box`: the item browser shows an item; add your own Controls to `box`", "client")
 	Hooks.declare("enemy.bars", "`world, bars`: every frame, before the health bars over enemies are drawn. Change, add or remove entries of `bars`: `key` (tells one bar from the others), `slots` (one enemy, or a crowd), `count, name, color, share` (0..1), `text` (on the bar), `effects` ([effect index, number] each), `position` (above the head), `wide`", "client")

@@ -314,7 +314,7 @@ mod. On a server they are empty.
 
 - `api.profile()`: a copy of the whole profile: `name`, `character`, `totals`, `best`, `characters`,
   `items_found`, `enemies_killed`, `bosses_beaten`, `difficulty_runs`, `difficulty_wins`, `modifier_runs`,
-  `modifier_wins`, `facts`, `facts_best`, `unlocks`, `loadout`, `mods`.
+  `modifier_wins`, `facts`, `facts_best`, `unlocks`, `loadout`, `journal`, `mods`.
 - `api.profile_data()` / `api.set_profile_data(dict)`: your mod's own data, kept under your mod's id. JSON
   types only (numbers come back as floats after a restart), at most 64 KiB. `set_profile_data` returns false if
   nothing was saved: not JSON, too large, or a run of the game that saves no profile (a bot, a test).
@@ -1626,6 +1626,30 @@ Hooks: `achievement.earned` and `achievements.page` on the client, `planet.clear
 For testing, the console command `unlocks open|close|reset|list` opens or closes everything for as long as the game
 runs, without touching the profile.
 
+## Journal
+
+The journal (main menu and pause) lists creatures, cards, places and records. Every `api.enemy` is in it by itself,
+with `<name_key>_LORE` as its lines when the mod has that translation; every card is in its item browser; every
+`api.planet` is a place, with `<name_key>_DESC`. A mod adds records and other places:
+
+```gdscript
+api.record({"id": "drowned_bell", "order": 100, "found_by": "object:mymod_bell"})
+api.place({"id": "bell_tower", "order": 100, "found_by": "object:mymod_bell"})
+```
+
+Names are `RECORD_<ID>_TITLE` and `_TEXT`, `PLACE_<ID>_NAME` and `_DESC`. `"needs"` works as for achievements: while
+the content is missing the entry is not listed.
+
+`found_by` is a **deed**, a short string the server tells a player: `planet:<id>` (`planet:first` for the first one),
+`seen:<enemy>` (within 35 m), `carried:<enemy>:<item>`, `object:<map object>` (used by anyone in the team),
+`camp:<camp>`, `boss:<boss>`, `cleared:<planets cleared in this run>`, `died`, `revived` (stood up by another
+player), `won`. A mod tells its own from the server with `api.deed(peer, "mymod:rang_the_bell")`. When several
+records name one deed, each time it happens finds the next of them by `order`: the base game's stone of the ancients
+(`object:record_stone`) gives its records this way, and a mod's records may join that queue.
+
+Records, deeds and places are the player's own (`journal` in the profile: `deeds` and `records`), and change nothing
+in a run. Hooks: `record.found` and `journal.page` on the client.
+
 ## Weather
 
 The base game has `clear`, `rain` and `storm` (`mods/core/weather.gd`). A level keeps the weather
@@ -1799,6 +1823,8 @@ mods.
 | `achievement.earned` | `id`, `def` (AchievementDef): the player's profile has just earned an achievement |
 | `achievements.page` | `screen, box, profile` (a copy): the achievements page; add your own Controls to `box` |
 | `unlocks.changed` | nothing: what is open for this player, or for somebody in the match, is other than it was |
+| `record.found` | `id`, `def` (RecordDef): a record of the journal has just been found |
+| `journal.page` | `screen, tab` ("creatures", "places", "records"), `list, details`: a tab of the journal is filled; add your own Controls |
 | `sheet.tip` | `player, tip`: the character sheet (Tab) tells about what the cursor is on. Change `tip`: `title`, `color`, `level`, `kind` (the line under the title), `about` (BBCode), `upgrades` (lines), `foot` |
 | `items.page` | `screen, item` (its ItemDef), `known` (false: not found yet, don't give it away), `box`: the item browser shows an item; add your own Controls to `box` |
 | `enemy.bars` | `world, bars`: every frame, before the health bars over enemies are drawn. Change, add or remove entries of `bars`: `key` (tells one bar from the others), `slots` (one enemy, or a crowd), `count, name, color, share` (0..1), `text` (on the bar), `effects` ([effect index, number] each), `position` (above the head), `wide` |

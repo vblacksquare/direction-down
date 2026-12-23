@@ -269,6 +269,18 @@ has it open; kits and skins are each player's own. The server does not try to pr
 The console command `unlocks open|close|reset|list` opens or closes everything for testing without touching the
 profile. Definitions: `mods/core/unlocks.gd`; for mods see "Achievements and unlocks" in `docs/modding.md`.
 
+## Journal
+
+Main menu → Журнал (also in the pause menu) keeps what the player has come across, between runs: the creatures met,
+with a few lines about each, how many were killed and what they were seen carrying; the cards (the item browser); the
+planets and places visited; and the records that tell the story, 23 of them in the base game. What has not been met
+is a blank line, and a whole page is walked with the keys or a gamepad.
+
+Records are found by what happens (a first landing, a planet cleared, a boss beaten, an altar used, a fall, a
+revival) and at the stone of the ancients: one stands on every level far from the landing, and each reading gives the
+next record. Content: `mods/core/journal.gd`, texts in `mods/core/lang/ru.json`, the stone's model is built by
+`tools/blender/build_journal.py`.
+
 ## Spectating
 
 A dead player watches the living ones until a revival or the next run: a third-person camera behind a

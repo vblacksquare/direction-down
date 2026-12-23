@@ -30,6 +30,8 @@ var modifiers: Dictionary = {}     # id -> ModifierDef
 var achievements: Dictionary = {}  # id -> AchievementDef
 var kits: Dictionary = {}          # id -> KitDef
 var skins: Dictionary = {}         # id -> SkinDef
+var records: Dictionary = {}       # id -> RecordDef
+var places: Dictionary = {}        # id -> PlaceDef
 var commands: Dictionary = {}  # id -> CommandDef, the mods' console commands
 var actions: Dictionary = {}   # id -> ActionDef, keys of mods
 ## Ids of the actions that travel in the input frame, sorted (ActionDef.bit).
@@ -231,6 +233,16 @@ func register_skin(def: SkinDef) -> void:
 	skins[def.id] = def
 
 
+func register_record(def: RecordDef) -> void:
+	_note_replaced("record", records.get(def.id), def)
+	records[def.id] = def
+
+
+func register_place(def: PlaceDef) -> void:
+	_note_replaced("place", places.get(def.id), def)
+	places[def.id] = def
+
+
 func register_intro(def: IntroDef) -> void:
 	_note_replaced("intro", intro, def)
 	intro = def
@@ -367,6 +379,8 @@ func clear() -> void:
 	achievements.clear()
 	kits.clear()
 	skins.clear()
+	records.clear()
+	places.clear()
 	planets.clear()
 	journey_route.clear()
 	weathers.clear()

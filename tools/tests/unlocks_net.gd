@@ -1,7 +1,8 @@
 extends Node
 ## Unlocks over the network: a server process and this process as a client with a profile of its own that has earned
 ## a starting kit, a skin and a run modifier. The claim goes with the join: the hero starts with the kit and wears the
-## skin, and the host is told the modifier is open. Exits with code 1 if a check fails.
+## skin, the host is told the modifier is open, and the server tells the journal where the player has landed. Exits
+## with code 1 if a check fails.
 ##
 ## Usage: godot --headless --path . --script res://tools/tests/run.gd -- res://tools/tests/unlocks_net.gd
 
@@ -46,6 +47,7 @@ func _run() -> void:
 	_check("connected", connected, true)
 	if connected:
 		Achievements.send_claim()
+		Journal.listen()
 		_lobby.send_join("cyborg", "")
 		await _until(func() -> bool: return _world != null and _world.local_player != null, 30.0)
 		var p: Player = _world.local_player if _world else null
@@ -57,6 +59,9 @@ func _run() -> void:
 			_check("wearing the skin", Unlocks.skins.get(p.peer_id), "bone")
 			await _until(func() -> bool: return Unlocks.team_modifiers.has("thin_air"), 10.0)
 			_check("the open modifier is known, no other", Unlocks.team_modifiers.keys(), ["thin_air"])
+			await _until(func() -> bool: return Journal.has_record("briefing"), 10.0)
+			_check("the landing is in the journal", [Journal.did("planet:first"), Journal.has_record("briefing")],
+				[true, true])
 	for pid in _pids:
 		OS.kill(pid)
 	for file in DirAccess.get_files_at(_dir):

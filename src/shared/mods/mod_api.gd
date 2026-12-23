@@ -423,6 +423,35 @@ func count(peer: int, fact: String, amount: int = 1) -> void:
 		ModMessages.world.stats.facts.add(peer, fact, amount)
 
 
+## A record of the journal (RecordDef): "id", "order", "found_by" (a deed, RunJournal); RECORD_<ID>_TITLE and _TEXT.
+## Creatures and cards of a mod are in the journal by themselves.
+func record(d: Dictionary) -> RecordDef:
+	var def := RecordDef.new(d, mod.id)
+	_check_fields("record", def, d)
+	if def.found_by == "":
+		Mods.report("%s: record %s: no found_by" % [mod.id, def.id])
+	Content.register_record(def)
+	return def
+
+
+## A place of the journal (PlaceDef): "id", "order", "found_by"; PLACE_<ID>_NAME and _DESC. Planets are there by
+## themselves.
+func place(d: Dictionary) -> PlaceDef:
+	var def := PlaceDef.new(d, mod.id)
+	_check_fields("place", def, d)
+	if def.found_by == "":
+		Mods.report("%s: place %s: no found_by" % [mod.id, def.id])
+	Content.register_place(def)
+	return def
+
+
+## Server: a deed of the player of this peer, for records and places to be found by (RunJournal). Name your own
+## "<mod id>:<name>".
+func deed(peer: int, what: String) -> void:
+	if ModMessages.world and ModMessages.world.stats:
+		ModMessages.world.stats.journal.add(peer, what)
+
+
 ## The short opening before the first run (IntroDef): "lines", "build", "length". Replaces the one there is. A client's
 ## matter: it is shown before anything is connected.
 func intro(d: Dictionary) -> IntroDef:
