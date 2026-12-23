@@ -43,9 +43,9 @@ func _draw() -> void:
 	if kind == Kind.NONE:
 		return
 	var age: float = 1.0 - _left / TIME[kind]
-	var color: Color = [Ink.BONE, Ink.BONE, HudStyle.GOLD, Ink.BLOOD][kind]
+	var color: Color = [UiStyle.bone, UiStyle.bone, UiStyle.gold, UiStyle.blood][kind]
 	color.a = clampf((1.0 - age) / 0.4, 0.0, 1.0)
-	var ink := Color(Ink.INK, color.a * 0.8)
+	var ink := Color(UiStyle.ink, color.a * 0.8)
 	# Crits and kills start larger and settle.
 	var pop := 1.0 if kind == Kind.HIT else 1.0 + 0.4 * maxf(1.0 - age * 4.0, 0.0)
 	var shape: Array = SHAPE[kind]

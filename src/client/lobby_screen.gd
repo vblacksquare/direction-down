@@ -206,7 +206,7 @@ func _build_players() -> void:
 	_players.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_players.add_theme_constant_override("separation", 6)
 	scroll.add_child(_players)
-	var address := _text("", 15, UiTheme.TEXT_DIM)
+	var address := _text("", 15, UiStyle.text_dim)
 	address.text = tr("LOBBY_ADDRESS") if not addresses.is_empty() else tr("LOBBY_NO_ADDRESS")
 	column.add_child(address)
 	for line in addresses.slice(0, 3):
@@ -219,8 +219,11 @@ func _build_players() -> void:
 	row.add_theme_constant_override("separation", 8)
 	column.add_child(row)
 	leave_button = _button("RUN_MENU", leave_requested.emit)
+	leave_button.name = "Leave"
 	row.add_child(leave_button)
-	row.add_child(_button("MENU_SETTINGS", func() -> void: add_child(SettingsMenu.new())))
+	var settings := _button("MENU_SETTINGS", func() -> void: add_child(SettingsMenu.new()))
+	settings.name = "Settings"
+	row.add_child(settings)
 
 
 func _build_server() -> void:
@@ -241,7 +244,7 @@ func _build_server() -> void:
 	scroll.add_child(box)
 	box.add_child(UiTheme.heading(tr("LOBBY_SERVER"), 30))
 	box.add_child(UiTheme.rule())
-	_host_note = _text("", 14, UiTheme.TEXT_DIM)
+	_host_note = _text("", 14, UiStyle.text_dim)
 	box.add_child(_host_note)
 	if Content.modes.size() > 1:
 		mode_button = OptionButton.new()
@@ -250,12 +253,12 @@ func _build_server() -> void:
 			mode_button.add_item(tr(mode.name_key))
 		mode_button.item_selected.connect(func(i: int) -> void: settings_changed.emit({"mode": Content.modes.keys()[i]}))
 		mode_button.disabled = true
-		box.add_child(_text(tr("LOBBY_MODE"), 16, UiTheme.TEXT))
+		box.add_child(_text(tr("LOBBY_MODE"), 16, UiStyle.text))
 		box.add_child(mode_button)
 	box.add_child(_stepper("max_players", "LOBBY_MAX_PLAYERS", PLAYER_STEP,
 		MatchSettings.MIN_PLAYERS, MatchSettings.MAX_PLAYERS))
 	var fire := HBoxContainer.new()
-	var fire_label := _text(tr("LOBBY_FRIENDLY_FIRE"), 16, UiTheme.TEXT)
+	var fire_label := _text(tr("LOBBY_FRIENDLY_FIRE"), 16, UiStyle.text)
 	fire_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	fire.add_child(fire_label)
 	friendly_fire = CheckButton.new()
@@ -292,10 +295,12 @@ func _build_bottom() -> void:
 	_status.custom_minimum_size.x = READY_WIDTH
 	box.add_child(_status)
 	character_button = _button("LOBBY_CHARACTER", open_select)
+	character_button.name = "Character"
 	box.add_child(character_button)
 	ready_button = _button("LOBBY_READY", func() -> void:
 		ready_button.disabled = true  # until the server answers
 		ready_toggled.emit(not _own_ready))
+	ready_button.name = "Ready"
 	ready_button.custom_minimum_size.y = 58
 	ready_button.add_theme_font_size_override("font_size", 36)
 	UiTheme.primary(ready_button)
@@ -305,7 +310,7 @@ func _build_bottom() -> void:
 func _stepper(key: String, title: String, step: int, low: int, high: int) -> Control:
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 6)
-	var label := _text(tr(title), 16, UiTheme.TEXT)
+	var label := _text(tr(title), 16, UiStyle.text)
 	label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	row.add_child(label)
 	var value := HudStyle.caption(24)
@@ -331,7 +336,7 @@ func _stepper(key: String, title: String, step: int, low: int, high: int) -> Con
 ## A player: name, character, host, ready or not.
 func _player_row(row: Array, own: bool) -> Control:
 	var panel := PanelContainer.new()
-	panel.add_theme_stylebox_override("panel", InkBox.make(UiTheme.RAISED, Vector2(12, 6), Vector2(6, 6), 31))
+	panel.add_theme_stylebox_override("panel", InkBox.make(UiStyle.raised, Vector2(12, 6), Vector2(6, 6), 31))
 	var line := HBoxContainer.new()
 	line.add_theme_constant_override("separation", 8)
 	panel.add_child(line)
@@ -339,7 +344,7 @@ func _player_row(row: Array, own: bool) -> Control:
 	column.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	column.add_theme_constant_override("separation", -4)
 	line.add_child(column)
-	var title := HudStyle.caption(24, Ink.SPIRIT if own else Ink.BONE)
+	var title := HudStyle.caption(24, UiStyle.spirit if own else UiStyle.bone)
 	title.text = str(row[1]).to_upper()
 	title.clip_text = true
 	column.add_child(title)
@@ -347,11 +352,11 @@ func _player_row(row: Array, own: bool) -> Control:
 	var facts := Describe.label(def.name_key, def.id) if def else str(row[2])
 	if row[4]:
 		facts += " · " + tr("LOBBY_HOST")
-	var sub := HudStyle.label(14, 400, UiTheme.TEXT_DIM)
+	var sub := HudStyle.label(14, 400, UiStyle.text_dim)
 	sub.text = facts
 	sub.clip_text = true
 	column.add_child(sub)
-	var mark := HudStyle.caption(18, Ink.SPIRIT if row[3] else Color(Ink.BONE, 0.4))
+	var mark := HudStyle.caption(18, UiStyle.spirit if row[3] else Color(UiStyle.bone, 0.4))
 	mark.text = tr("LOBBY_IS_READY" if row[3] else "LOBBY_NOT_READY").to_upper()
 	mark.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	line.add_child(mark)
@@ -362,7 +367,7 @@ func _player_row(row: Array, own: bool) -> Control:
 func _mod_row(mod: Dictionary) -> Control:
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 8)
-	var label := HudStyle.label(14, 400, UiTheme.TEXT)
+	var label := HudStyle.label(14, 400, UiStyle.text)
 	label.text = "%s %s" % [mod.name, mod.version]
 	label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	label.clip_text = true
@@ -371,7 +376,7 @@ func _mod_row(mod: Dictionary) -> Control:
 	var have: bool = info != null and Mods.is_loaded(mod.id) and info.version == mod.version
 	var note := "LOBBY_MOD_SERVER" if mod.side == "server" else "LOBBY_MOD_HAVE" if have else "LOBBY_MOD_MISSING"
 	var mark := HudStyle.label(14, 700 if note == "LOBBY_MOD_MISSING" else 400,
-		Ink.BLOOD if note == "LOBBY_MOD_MISSING" else UiTheme.TEXT_DIM)
+		UiStyle.blood if note == "LOBBY_MOD_MISSING" else UiStyle.text_dim)
 	mark.name = "Mark"
 	mark.text = tr(note)
 	row.add_child(mark)

@@ -44,6 +44,7 @@ func load_all(p_side: String) -> void:
 	packs.clear()
 	problems.clear()
 	subscriptions.clear()
+	UiStyle.reset()
 	for t: Translation in _texts.values():
 		TranslationServer.remove_translation(t)
 	_texts.clear()

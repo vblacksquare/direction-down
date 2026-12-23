@@ -3,7 +3,7 @@ extends StyleBox
 ## A slab of ink (see Ink) as a style box, for buttons, panels and fields; or, with `underline`, only a brush
 ## stroke along the bottom.
 
-var color := Ink.INK
+var color := UiStyle.ink
 var cut := Vector2.ZERO
 var rough := 2.5
 var seed := 0

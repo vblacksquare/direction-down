@@ -118,12 +118,12 @@ func show_item(id: String) -> void:
 	if known:
 		var ability: AbilityDef = Content.abilities.get(def.ability)
 		if ability:
-			_details.add_child(_text(Describe.ability(ability, 1), UiTheme.TEXT_DIM))
+			_details.add_child(_text(Describe.ability(ability, 1), UiStyle.text_dim))
 		_details.add_child(_rich(Describe.item(def, 1)))
 	else:
 		_details.add_child(_text(tr("ITEMS_UNKNOWN_DESC")))
 	for line in sources(def):
-		_details.add_child(_text(line, UiTheme.TEXT_DIM))
+		_details.add_child(_text(line, UiStyle.text_dim))
 	Hooks.emit("items.page", {"screen": self, "item": def, "known": known, "box": _details})
 
 
@@ -183,7 +183,7 @@ func _rarity_heading(rarity: String, items: Array) -> Label:
 	return label
 
 
-func _text(text: String, color: Color = UiTheme.TEXT) -> Label:
+func _text(text: String, color: Color = UiStyle.text) -> Label:
 	var label := HudStyle.label(16, 400, color)
 	label.text = text
 	return _wrapped(label)
@@ -249,12 +249,12 @@ class PackCard:
 		title.add_theme_constant_override("line_spacing", -8)
 		title.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 		box.add_child(title)
-		var count := HudStyle.label(14, 400, HudStyle.DIM)
+		var count := HudStyle.label(14, 400, UiStyle.dim)
 		var all_given := items.all(func(d: ItemDef) -> bool: return d.hidden or d.innate)
 		count.text = Describe.t("ITEMS_COUNT").format([items.size()]) if all_given \
 			else Describe.t("ITEMS_FOUND").format([known.size(), items.size()])
 		box.add_child(count)
-		var odds := HudStyle.label(14, 400, HudStyle.DIM)
+		var odds := HudStyle.label(14, 400, UiStyle.dim)
 		var share := ItemBrowser.chance(pack.id)
 		odds.text = Describe.t("ITEMS_PACK_CHANCE").format([Describe.number(snappedf(share, 0.1))]) if share > 0.0 \
 			else Describe.t("ITEMS_PACK_NEVER")
@@ -289,7 +289,7 @@ class ItemCard:
 		var icon := ItemBrowser._icon(def, known, SIDE)
 		icon.position = Vector2((SIZE.x - SIDE) * 0.5, 9.0)
 		add_child(icon)
-		var title := HudStyle.label(14, 600, Ink.BONE if known else HudStyle.DIM)
+		var title := HudStyle.label(14, 600, UiStyle.bone if known else UiStyle.dim)
 		title.text = Describe.label(def.name_key, def.id) if known else "?"
 		title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		title.vertical_alignment = VERTICAL_ALIGNMENT_CENTER

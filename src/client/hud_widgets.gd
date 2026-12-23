@@ -47,14 +47,14 @@ class VitalBar:
 		var r := Rect2(Vector2.ZERO, size)
 		var f := clampf(value / max_value, 0.0, 1.0)
 		var t := clampf(trail / max_value, 0.0, 1.0)
-		Ink.paint_stroke(item, r, HudStyle.TRACK)
-		Ink.paint_stroke(item, r, HudStyle.HP_TRAIL, f, t)
-		Ink.paint_stroke(item, r, Ink.BLOOD if is_low() else HudStyle.HP, 0.0, f)
+		Ink.paint_stroke(item, r, UiStyle.track)
+		Ink.paint_stroke(item, r, UiStyle.hp_trail, f, t)
+		Ink.paint_stroke(item, r, UiStyle.blood if is_low() else UiStyle.hp, 0.0, f)
 		if barrier > 0.0:
 			# After the health while there is room, over its end when there isn't.
 			var b := clampf(barrier / max_value, 0.0, 1.0)
 			var start := minf(maxf(f, t), 1.0 - b)
-			Ink.paint_stroke(item, r, HudStyle.BARRIER, start, start + b)
+			Ink.paint_stroke(item, r, UiStyle.barrier, start, start + b)
 
 
 ## A thin stroke that runs dry to the right.
@@ -83,7 +83,7 @@ class ThinBar:
 
 	func _draw() -> void:
 		var r := Rect2(Vector2.ZERO, size)
-		Ink.paint_stroke(get_canvas_item(), r, HudStyle.TRACK, 0.0, 1.0, true, 1)
+		Ink.paint_stroke(get_canvas_item(), r, UiStyle.track, 0.0, 1.0, true, 1)
 		Ink.paint_stroke(get_canvas_item(), r, color, 0.0, ratio, true, 1)
 
 
@@ -112,8 +112,8 @@ class DifficultyBar:
 		var pos := maxf(difficulty - 1.0, 0.0)
 		for i in MARKS:
 			var at := Vector2(i * (MARK.x + GAP), 0.0)
-			_mark(at, 1.0, HudStyle.TRACK)
-			_mark(at, clampf(pos - i, 0.0, 1.0), Ink.BLOOD if pos >= MARKS else Ink.BONE)
+			_mark(at, 1.0, UiStyle.track)
+			_mark(at, clampf(pos - i, 0.0, 1.0), UiStyle.blood if pos >= MARKS else UiStyle.bone)
 
 	func _mark(at: Vector2, part: float, color: Color) -> void:
 		if part <= 0.05:
@@ -169,12 +169,12 @@ class ItemIcon:
 			var t := str(count)
 			var w := font.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, 18).x
 			var p := Vector2(side - w - 1.0, side - 1.0)
-			draw_string_outline(font, p, t, HORIZONTAL_ALIGNMENT_LEFT, -1, 18, 6, Ink.INK)
-			draw_string(font, p, t, HORIZONTAL_ALIGNMENT_LEFT, -1, 18, Ink.BONE)
+			draw_string_outline(font, p, t, HORIZONTAL_ALIGNMENT_LEFT, -1, 18, 6, UiStyle.ink)
+			draw_string(font, p, t, HORIZONTAL_ALIGNMENT_LEFT, -1, 18, UiStyle.bone)
 
 	func _draw_picture() -> void:
 		var r := Rect2(0, 0, side, side)
-		Ink.paint_slab(get_canvas_item(), r, Ink.INK, Vector2(4, 4), 2.5, _seed)
+		Ink.paint_slab(get_canvas_item(), r, UiStyle.ink, Vector2(4, 4), 2.5, _seed)
 		# The glow rises from the line and fades out towards the top.
 		var low := Color(color, 0.5)
 		var high := Color(color, 0.06)
@@ -187,7 +187,7 @@ class ItemIcon:
 ## A scrap of ink with an icon in its middle, or the letters `mono` when there is none.
 static func paint_icon(on: Control, r: Rect2, tex: Texture2D, mono: String, color: Color, icon_size: float,
 		seed: int = 0) -> void:
-	Ink.paint_slab(on.get_canvas_item(), r, Ink.INK, Vector2(4, 4), 2.5, seed)
+	Ink.paint_slab(on.get_canvas_item(), r, UiStyle.ink, Vector2(4, 4), 2.5, seed)
 	if tex:
 		on.draw_texture_rect(tex, Rect2(r.get_center() - Vector2.ONE * icon_size * 0.5, Vector2.ONE * icon_size), false, color)
 	else:
@@ -264,32 +264,32 @@ class AbilitySlot:
 		var recharging := _charges < _max_charges and _cd > 0.0 and (w != null or not def.attack)
 		var brief := def.attack and w == null
 		var usable := (_charges > 0 or brief) and not _no_mana and not _blocked
-		var icon_color := Color(Ink.BONE, 1.0 if usable else 0.25)
+		var icon_color := Color(UiStyle.bone, 1.0 if usable else 0.25)
 		if _flash > 0.0 and usable and not brief:
-			icon_color = Ink.BONE.lerp(Ink.SPIRIT, _flash)
+			icon_color = UiStyle.bone.lerp(UiStyle.spirit, _flash)
 		HudWidgets.paint_icon(_box, r, _tex, _mono, icon_color, 36.0, def.id.length())
 		var line := Rect2(3.0, SIZE - 6.0, SIZE - 8.0, 7.0)
 		if recharging:
 			var whole := def.cooldown
 			if w:
 				whole = w.cool_time if w.heat_time > 0.0 else w.reload_time
-			Ink.paint_stroke(item, line, HudStyle.DIM, 0.0,
+			Ink.paint_stroke(item, line, UiStyle.dim, 0.0,
 				1.0 - clampf(_cd / maxf(whole, 0.01), 0.0, 1.0), false, 2)
 			if _charges == 0:
-				HudWidgets.centered(_box, r, "%.1f" % _cd, 36, Ink.BONE)
+				HudWidgets.centered(_box, r, "%.1f" % _cd, 36, UiStyle.bone)
 		elif _gauge > 0.0:
 			# A bow being drawn, or the heat of a beam.
 			var hot := w.heat_time > 0.0 and _gauge > 0.75
-			Ink.paint_stroke(item, line, HudStyle.DIM, 0.0, 1.0, false, 2)
-			Ink.paint_stroke(item, line, Ink.BLOOD if hot else Ink.SPIRIT, 0.0, _gauge, false, 2)
+			Ink.paint_stroke(item, line, UiStyle.dim, 0.0, 1.0, false, 2)
+			Ink.paint_stroke(item, line, UiStyle.blood if hot else UiStyle.spirit, 0.0, _gauge, false, 2)
 		elif usable:
 			var grow := _flash * 5.0 if not brief else 0.0
-			Ink.paint_stroke(item, line.grow_individual(0.0, grow * 0.5, 0.0, grow * 0.5), Ink.SPIRIT, 0.0, 1.0, false, 2)
+			Ink.paint_stroke(item, line.grow_individual(0.0, grow * 0.5, 0.0, grow * 0.5), UiStyle.spirit, 0.0, 1.0, false, 2)
 		var font := HudStyle.display()
-		_box.draw_string_outline(font, Vector2(4.0, 15.0), _level, HORIZONTAL_ALIGNMENT_LEFT, -1, 14, 5, Ink.INK)
-		_box.draw_string(font, Vector2(4.0, 15.0), _level, HORIZONTAL_ALIGNMENT_LEFT, -1, 14, HudStyle.DIM)
+		_box.draw_string_outline(font, Vector2(4.0, 15.0), _level, HORIZONTAL_ALIGNMENT_LEFT, -1, 14, 5, UiStyle.ink)
+		_box.draw_string(font, Vector2(4.0, 15.0), _level, HORIZONTAL_ALIGNMENT_LEFT, -1, 14, UiStyle.dim)
 		if _max_charges > 1:
-			HudWidgets.centered(_box, Rect2(SIZE - 22.0, 2.0, 18.0, 20.0), str(_charges), 18, Ink.SPIRIT)
+			HudWidgets.centered(_box, Rect2(SIZE - 22.0, 2.0, 18.0, 20.0), str(_charges), 18, UiStyle.spirit)
 
 
 ## The charge of a throw round the crosshair: an arc on either side that grows from below; full, both flare up and
@@ -324,9 +324,9 @@ class ChargeArc:
 		for side: float in [0.0, PI]:
 			var from := side + (HALF_ARC if side == 0.0 else -HALF_ARC)
 			var way := -1.0 if side == 0.0 else 1.0
-			draw_arc(Vector2.ZERO, radius, from, from + way * HALF_ARC * 2.0, 24, Color(Ink.INK, 0.55), 6.0, true)
+			draw_arc(Vector2.ZERO, radius, from, from + way * HALF_ARC * 2.0, 24, Color(UiStyle.ink, 0.55), 6.0, true)
 			draw_arc(Vector2.ZERO, radius, from, from + way * HALF_ARC * 2.0 * _charge, 24,
-				Ink.SPIRIT if full else Color(Ink.BONE, 0.85), 5.0 if full else 3.0, true)
+				UiStyle.spirit if full else Color(UiStyle.bone, 0.85), 5.0 if full else 3.0, true)
 
 
 ## A movement skill (AbilityDef.movement: the strafe), apart from the ability bar: a stroke per charge that is
@@ -386,22 +386,22 @@ class MovementGauge:
 		for i in _max_charges:
 			var r := Rect2(x + i * (PIP.x + GAP), 0.0, PIP.x, PIP.y)
 			# Ink under the stroke keeps it readable over bright ground.
-			Ink.paint_stroke(item, r.grow(2.5), Color(Ink.INK, 0.7), 0.0, 1.0, false, i)
+			Ink.paint_stroke(item, r.grow(2.5), Color(UiStyle.ink, 0.7), 0.0, 1.0, false, i)
 			if i < _charges:
 				var grow := _flash * 4.0 if i == _charges - 1 else 0.0
 				Ink.paint_stroke(item, r.grow_individual(0.0, grow * 0.5, 0.0, grow * 0.5),
-					HudStyle.DIM if _no_mana else Ink.SPIRIT, 0.0, 1.0, false, i)
+					UiStyle.dim if _no_mana else UiStyle.spirit, 0.0, 1.0, false, i)
 			elif i == _charges and _cd > 0.0:
-				Ink.paint_stroke(item, r, HudStyle.DIM, 0.0,
+				Ink.paint_stroke(item, r, UiStyle.dim, 0.0,
 					1.0 - clampf(_cd / maxf(def.cooldown, 0.01), 0.0, 1.0), false, i)
 		var font := HudStyle.display()
 		var w := _width(_key, KEY_FONT) + LEVEL_GAP
 		var p := Vector2((size.x - w - _width(_level, LEVEL_FONT)) / 2.0, HEIGHT - 5.0)
-		draw_string_outline(font, p, _key, HORIZONTAL_ALIGNMENT_LEFT, -1, KEY_FONT, 5, Color(Ink.INK, 0.7))
-		draw_string(font, p, _key, HORIZONTAL_ALIGNMENT_LEFT, -1, KEY_FONT, Ink.BONE)
+		draw_string_outline(font, p, _key, HORIZONTAL_ALIGNMENT_LEFT, -1, KEY_FONT, 5, Color(UiStyle.ink, 0.7))
+		draw_string(font, p, _key, HORIZONTAL_ALIGNMENT_LEFT, -1, KEY_FONT, UiStyle.bone)
 		p.x += w
-		draw_string_outline(font, p, _level, HORIZONTAL_ALIGNMENT_LEFT, -1, LEVEL_FONT, 5, Color(Ink.INK, 0.7))
-		draw_string(font, p, _level, HORIZONTAL_ALIGNMENT_LEFT, -1, LEVEL_FONT, HudStyle.DIM)
+		draw_string_outline(font, p, _level, HORIZONTAL_ALIGNMENT_LEFT, -1, LEVEL_FONT, 5, Color(UiStyle.ink, 0.7))
+		draw_string(font, p, _level, HORIZONTAL_ALIGNMENT_LEFT, -1, LEVEL_FONT, UiStyle.dim)
 
 
 ## A torn slash of blood round the middle of the screen, on the side a hit came from. Fades out.
@@ -447,4 +447,4 @@ class HitIndicator:
 			inner.append(size * 0.5 + dir * (radius - half * (1.0 + 0.35 * Ink.noise(41, i))))
 		inner.reverse()
 		outer.append_array(inner)
-		draw_colored_polygon(outer, Color(Ink.BLOOD, _alpha * 0.9))
+		draw_colored_polygon(outer, Color(UiStyle.blood, _alpha * 0.9))

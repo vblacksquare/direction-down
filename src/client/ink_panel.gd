@@ -2,12 +2,17 @@ class_name InkPanel
 extends MarginContainer
 ## A slab of ink that holds other controls; without any it is only a background.
 
-var color := Ink.INK
+var color := UiStyle.ink
 var cut := Vector2.ZERO
 var rough := 3.0
 var seed := 0
 ## How far the slab reaches past the control on each side (left, top, right, bottom): lets it run off the screen.
 var bleed := Vector4.ZERO
+
+
+func _init() -> void:
+	# A theme type of its own: a stylebox "panel" of "InkPanel" replaces the slab of ink.
+	theme_type_variation = "InkPanel"
 
 
 ## `margins`: left, top, right, bottom. `p_cut`: see Ink.slab().
@@ -26,8 +31,11 @@ static func make(margins: Vector4 = Vector4.ZERO, p_cut: Vector2 = Vector2.ZERO,
 
 
 func _draw() -> void:
-	Ink.paint_slab(get_canvas_item(), Rect2(-bleed.x, -bleed.y, size.x + bleed.x + bleed.z,
-		size.y + bleed.y + bleed.w), color, cut, rough, seed)
+	var r := Rect2(-bleed.x, -bleed.y, size.x + bleed.x + bleed.z, size.y + bleed.y + bleed.w)
+	if has_theme_stylebox("panel", "InkPanel"):
+		draw_style_box(get_theme_stylebox("panel", "InkPanel"), r)
+	else:
+		Ink.paint_slab(get_canvas_item(), r, color, cut, rough, seed)
 
 
 func _notification(what: int) -> void:

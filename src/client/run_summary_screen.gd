@@ -24,6 +24,7 @@ var cards: HFlowContainer
 var _title: Label
 var _facts: Label
 var _team_lines: VBoxContainer
+var _footer: HBoxContainer
 var _status: Label
 var _scroll: ScrollContainer
 var _ready_count := 0
@@ -54,7 +55,7 @@ func _ready() -> void:
 	_title = UiTheme.heading("", 46)
 	_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	column.add_child(_title)
-	_facts = HudStyle.caption(20, HudStyle.DIM)
+	_facts = HudStyle.caption(20, UiStyle.dim)
 	_facts.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	column.add_child(_facts)
 	column.add_child(UiTheme.rule())
@@ -84,25 +85,29 @@ func _ready() -> void:
 	_status.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	_status.clip_text = true
 	footer.add_child(_status)
+	_footer = footer
 	again_button = _button("RUN_AGAIN", func() -> void:
 		_disable_votes()
 		restart_pressed.emit())
 	UiTheme.primary(again_button)
+	again_button.name = "Again"
 	footer.add_child(again_button)
 	# Shown when the server has a lobby: a vote for it, before the next run.
 	lobby_button = _button("RUN_LOBBY", func() -> void:
 		_disable_votes()
 		lobby_pressed.emit())
 	lobby_button.visible = false
+	lobby_button.name = "Lobby"
 	footer.add_child(lobby_button)
 	menu_button = _button("RUN_MENU", menu_pressed.emit)
+	menu_button.name = "Menu"
 	footer.add_child(menu_button)
 
 
 ## `local_name` marks this player's own card.
 func show_summary(summary: Dictionary, local_name: String = "") -> void:
 	_title.text = tr("RUN_WON" if summary.won else "RUN_LOST").to_upper()
-	_title.add_theme_color_override("font_color", Ink.SPIRIT if summary.won else Ink.BLOOD)
+	_title.add_theme_color_override("font_color", UiStyle.spirit if summary.won else UiStyle.blood)
 	var t := int(summary.time)
 	_facts.text = ("%s · %s" % [tr("RUN_TIME") % ("%02d:%02d" % [t / 60, t % 60]),
 		tr("HUD_DIFFICULTY") % summary.difficulty]).to_upper()
@@ -120,6 +125,8 @@ func show_summary(summary: Dictionary, local_name: String = "") -> void:
 	_total = 0
 	_scroll.scroll_vertical = 0
 	visible = true
+	Hooks.emit("summary.shown", {"screen": self, "summary": summary, "box": _team_lines, "cards": cards,
+		"footer": _footer})
 
 
 ## Who has asked for the next run, and the seconds until it starts anyway.
@@ -159,12 +166,12 @@ func _card(entry: Dictionary, own: bool) -> Control:
 	var card := PanelContainer.new()
 	card.custom_minimum_size = Vector2(CARD_WIDTH, 0)
 	card.add_theme_stylebox_override("panel",
-		InkBox.make(UiTheme.RAISED, Vector2(CARD_PADDING, CARD_PADDING), Vector2(6, 6), cards.get_child_count() + 31))
+		InkBox.make(UiStyle.raised, Vector2(CARD_PADDING, CARD_PADDING), Vector2(6, 6), cards.get_child_count() + 31))
 	var box := VBoxContainer.new()
 	box.add_theme_constant_override("separation", 2)
 	card.add_child(box)
 
-	var name_label := HudStyle.caption(26, Ink.SPIRIT if own else Ink.BONE)
+	var name_label := HudStyle.caption(26, UiStyle.spirit if own else UiStyle.bone)
 	name_label.text = str(entry.name).to_upper()
 	name_label.clip_text = true
 	box.add_child(name_label)
@@ -175,7 +182,7 @@ func _card(entry: Dictionary, own: bool) -> Control:
 	box.add_child(grid)
 	for row: Array in [["RUN_KILLS", "kills"], ["RUN_DAMAGE", "damage"], ["RUN_TAKEN", "taken"],
 			["RUN_DEATHS", "deaths"], ["RUN_PICKED", "picked"]]:
-		var key := HudStyle.label(15, 400, HudStyle.DIM)
+		var key := HudStyle.label(15, 400, UiStyle.dim)
 		key.text = tr(row[0])
 		key.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		grid.add_child(key)
@@ -199,7 +206,7 @@ func _card(entry: Dictionary, own: bool) -> Control:
 		item_name.text = Describe.label(def.name_key, def.id).to_upper()
 		item_name.clip_text = true
 		text.add_child(item_name)
-		var dealt := HudStyle.label(14, 400, HudStyle.DIM)
+		var dealt := HudStyle.label(14, 400, UiStyle.dim)
 		dealt.text = tr("RUN_BEST_DAMAGE") % best[1]
 		dealt.clip_text = true
 		text.add_child(dealt)
@@ -215,7 +222,7 @@ func _card(entry: Dictionary, own: bool) -> Control:
 		row.add_theme_constant_override("separation", 8)
 		box.add_child(row)
 		row.add_child(_section("RUN_KILLER"))
-		var who := HudStyle.caption(19, Ink.BLOOD)
+		var who := HudStyle.caption(19, UiStyle.blood)
 		who.text = (Describe.label(enemy.name_key, enemy.id) if enemy else str(killer[0])).to_upper()
 		var elite: EliteDef = Content.elites.get(killer[2]) if killer.size() > 2 else null
 		if elite:
@@ -244,7 +251,7 @@ func _item_names(items: Array) -> String:
 
 
 func _section(key: String) -> Label:
-	var l := HudStyle.caption(16, HudStyle.DIM)
+	var l := HudStyle.caption(16, UiStyle.dim)
 	l.text = tr(key).to_upper()
 	return l
 
@@ -259,7 +266,7 @@ func _icons(items: Array, more: int) -> HFlowContainer:
 			HudWidgets.ItemIcon.SMALL)
 		flow.add_child(icon)
 	if more > 0:
-		var rest := HudStyle.caption(20, HudStyle.DIM)
+		var rest := HudStyle.caption(20, UiStyle.dim)
 		rest.text = "+%d" % more
 		flow.add_child(rest)
 	return flow
@@ -268,7 +275,7 @@ func _icons(items: Array, more: int) -> HFlowContainer:
 ## A mod's line: a text or translation key, or [key, values...].
 func _line(line: Variant) -> Label:
 	var text := tr(line) if line is String else tr(line[0]).format(line.slice(1))
-	var l := HudStyle.label(14, 400, Ink.BONE)
+	var l := HudStyle.label(14, 400, UiStyle.bone)
 	l.text = text
 	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	l.custom_minimum_size.x = CARD_WIDTH - CARD_PADDING * 2

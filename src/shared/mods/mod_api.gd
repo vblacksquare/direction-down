@@ -471,6 +471,38 @@ func level_vista(folder: String, planet: String = "") -> int:
 	return added
 
 
+# --- Interface ---------------------------------------------------------------
+
+## Client: the colours and fonts of the whole interface (UiStyle): {"colors": {"bone": Color}, "fonts": {"display":
+## "fonts/my.ttf"}}. Names: UiStyle.COLORS and UiStyle.FONTS; files are relative to the mod's folder. Later mods win.
+## Styleboxes, sizes and icons are changed in the hook "ui.theme", single parts of the HUD in "hud.ready" (Hud.part).
+func ui_theme(d: Dictionary) -> void:
+	_check_values("ui theme", d, ["colors", "fonts"])
+	var colors: Dictionary = d.get("colors", {})
+	_check_values("ui theme: colors", colors, Array(UiStyle.COLORS))
+	var good_colors := {}
+	for key: String in colors:
+		if key in UiStyle.COLORS:
+			if typeof(colors[key]) == TYPE_COLOR:
+				good_colors[key] = colors[key]
+			else:
+				Mods.report("%s: ui theme: color %s is not a Color" % [mod.id, key])
+	var fonts: Dictionary = d.get("fonts", {})
+	_check_values("ui theme: fonts", fonts, Array(UiStyle.FONTS))
+	var good_fonts := {}
+	for key: String in fonts:
+		if key not in UiStyle.FONTS:
+			continue
+		var path := str(fonts[key])
+		if not path.begins_with("res://"):
+			path = mod.dir.path_join(path)
+		if ModFiles.exists(path) or ResourceLoader.exists(path):
+			good_fonts[key] = path
+		else:
+			Mods.report("%s: ui theme: no file %s" % [mod.id, path])
+	UiStyle.change(good_colors, good_fonts)
+
+
 ## Subscribes to a game hook. See docs/modding.md for the list of hooks and their context keys.
 func on(event: String, handler: Callable, priority: int = 0) -> void:
 	Mods.subscriptions.append([mod.id, event])

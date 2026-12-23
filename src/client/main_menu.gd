@@ -203,7 +203,7 @@ func _build_home() -> VBoxContainer:
 
 	var name_row := HBoxContainer.new()
 	name_row.add_theme_constant_override("separation", 12)
-	var name_label := HudStyle.label(16, 400, UiTheme.TEXT_DIM)
+	var name_label := HudStyle.label(16, 400, UiStyle.text_dim)
 	name_label.text = tr("MENU_NAME")
 	name_row.add_child(name_label)
 	_name = LineEdit.new()
@@ -256,4 +256,5 @@ func _button(key: String, action: Callable) -> Button:
 	UiTheme.entry(b)
 	b.custom_minimum_size = Vector2(0, 42)
 	b.pressed.connect(action)
+	b.name = key.trim_prefix("MENU_").to_pascal_case()
 	return b

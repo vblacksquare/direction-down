@@ -16,6 +16,7 @@ const MARGIN := 40.0
 var stage: MenuStage
 var is_locked := false
 var _ids: Array = []
+var _cards_box: VBoxContainer
 var _chosen: CharacterDef
 var _cards: Dictionary = {}  # character id -> Button
 var _view: Control
@@ -35,6 +36,7 @@ func _ready() -> void:
 	_build_list()
 	_build_info()
 	_build_bottom()
+	Hooks.emit("select.ready", {"screen": self, "box": _cards_box, "info": _info})
 	var def := Content.character(Net.arg("character"))
 	if def:
 		pick(def.id)
@@ -166,8 +168,10 @@ func _build_list() -> void:
 	_ids = Content.characters.keys()
 	for id: String in _ids:
 		var card := _card(Content.characters[id])
+		card.name = id
 		_cards[id] = card
 		cards.add_child(card)
+	_cards_box = cards
 
 
 ## A character in the list: its name and the icons of its weapons; a ghostly stroke marks the chosen one.
@@ -180,7 +184,7 @@ func _card(def: CharacterDef) -> Button:
 	UiTheme.card(card)
 	var mark := InkRule.new()
 	mark.name = "Mark"
-	mark.color = Ink.SPIRIT
+	mark.color = UiStyle.spirit
 	card.add_child(mark)
 	mark.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
 	mark.offset_left = 10
@@ -203,7 +207,7 @@ func _card(def: CharacterDef) -> Button:
 	icons.add_theme_constant_override("separation", 8)
 	box.add_child(icons)
 	for item: ItemDef in _shown_items(def):
-		icons.add_child(_icon(item.mod_id, item.id, Describe.label(item.name_key, item.id), 24.0, UiTheme.TEXT_DIM))
+		icons.add_child(_icon(item.mod_id, item.id, Describe.label(item.name_key, item.id), 24.0, UiStyle.text_dim))
 	return card
 
 
@@ -230,10 +234,11 @@ func _fill_info() -> void:
 	_info.add_child(UiTheme.heading(Describe.label(_chosen.name_key, _chosen.id), 38))
 	var desc := tr(_chosen.desc_key)
 	if desc != _chosen.desc_key:
-		_info.add_child(_text(desc, 16, UiTheme.TEXT))
+		_info.add_child(_text(desc, 16, UiStyle.text))
 	_info.add_child(UiTheme.rule())
 	for item: ItemDef in _shown_items(_chosen):
 		_info.add_child(_item_row(item, int(_chosen.items[item.id])))
+	Hooks.emit("select.picked", {"screen": self, "character": _chosen, "box": _info})
 
 
 ## A starting item: icon, name, key and text. A click on one whose attack can be seen makes the hero do it.
@@ -241,7 +246,7 @@ func _item_row(item: ItemDef, stacks: int) -> Control:
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 12)
 	var ability: AbilityDef = Content.abilities.get(item.ability)
-	var tint := Ink.BONE if ability else Content.rarity_color(item.rarity)
+	var tint := UiStyle.bone if ability else Content.rarity_color(item.rarity)
 	var icon := _icon(item.mod_id, item.id, Describe.label(item.name_key, item.id), 40.0, tint)
 	icon.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
 	row.add_child(icon)
@@ -262,7 +267,7 @@ func _item_row(item: ItemDef, stacks: int) -> Control:
 		facts.append(tr("SELECT_COOLDOWN") % Describe.amount(ability.cooldown, "UNIT_SECONDS"))
 		if ability.reach > 0.0:
 			facts.append(tr("SELECT_REACH") % Describe.amount(ability.reach, "UNIT_METRES"))
-		column.add_child(_text(" · ".join(facts), 14, UiTheme.TEXT_DIM))
+		column.add_child(_text(" · ".join(facts), 14, UiStyle.text_dim))
 	var desc := RichTextLabel.new()
 	desc.bbcode_enabled = true
 	desc.fit_content = true
@@ -285,7 +290,7 @@ func _item_row(item: ItemDef, stacks: int) -> Control:
 
 
 func _build_bottom() -> void:
-	_hint = HudStyle.label(15, 400, UiTheme.TEXT_DIM)
+	_hint = HudStyle.label(15, 400, UiStyle.text_dim)
 	_hint.name = "Hint"
 	_hint.text = tr("SELECT_HINT")
 	_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
