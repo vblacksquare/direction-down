@@ -166,6 +166,7 @@ never checked. Private repositories are not supported.
 | `api.item({...})` | Item (a card): `id`, `pack` (id of the pack it belongs to; without one neither chests nor the director give it, which is right only for the own items of elites and bosses, made `hidden`), `rarity`, `stats` (value per copy), `mana_stats` and `mana_neutral` (see [Stats and item texts](#stats-and-item-texts)), `values` (numbers of its behaviour), `triggers` (what it does, see [Items that act](#items-that-act)), `enemy_allowed`, `chest_allowed`, `droppable` (see Passing items), `ability` (id of the ability it grants), `enemy_attacks` (attacks an enemy carrying it uses, see Bosses), `hidden`, `innate` (see Movement), `mounts`, `particles`, `particle_color` (see [Accessories](#accessories)) |
 | `api.enemy({...})` | Enemy: `id`, `health`, `speed`, `damage`, `attack_range`, `attack_cooldown`, `radius`, `height`, `cost`, `gold`, `min_difficulty`, `weight`, `color`, `control_resist`, `model` (.glb; an animated one times the attack, see `tools/blender/ANIMATION.md`); ranged: `projectile`, `preferred_range`, `spread` (degrees); flying: `fly_height`; climbing walls of any height and over other enemies (a pressing horde piles up, riders move with what they stand on): `climbs`; leaping onto ledges and onto enemies in the way, then running over their backs: `jump_height` (metres); sounds: `attack_sound`, `death_sound`; marks on the ground: `tracks`, `remains`; how its body goes: `death`, `death_view`, see [Enemy deaths](#enemy-deaths); a boss: `boss`, see Bosses; its own mind: `behavior`, see [Enemy behaviour](#enemy-behaviour) |
 | `api.enemy_attack({...})` | Telegraphed attack of an enemy, see Bosses |
+| `api.fauna(planet_id, {id: weight})` | Who lives on a planet, see [Who lives where](#who-lives-where) |
 | `api.attack_shape({...})` | A new shape for them: `id`, `outline`, `aim`, `strike`, `draw`, see Bosses |
 | `api.elite({...})` | Elite modifier, see [Elites](#elites) |
 | `api.projectile({...})` | Projectile, see below |
@@ -462,6 +463,40 @@ func _pop(world: World, death: Dictionary) -> bool:
 
 For an enemy of the game: `Content.enemies["spider"].death = "none"`, also from a `client` mod.
 
+### Who lives where
+
+Each planet has its own creatures. `"fauna"` of a planet names them with their weights, as `"weather"` names its
+weathers: of the enemies with `"faction": "fauna"` only those named are bought there, at those weights. Enemies of other
+factions (the army, a mod's machines) and of none go everywhere, at their own `weight`. A planet without a list, like the
+first one, has every enemy at its own `weight`; so give a creature `"weight": 0.0` when it lives only where it is named.
+(Since API 1.12.)
+
+```gdscript
+api.planet({"id": "ice", "fauna": {"frost_tick": 1.0, "yeti": 0.3}})  # no spiders, wisps or golems there
+api.fauna("ice", {"spider": 0.2})             # one more on a planet, the game's or another mod's ("" is the first)
+api.fauna("ashen_coast", {"coast_hopper": 0.0})  # one less
+```
+
+`api.fauna` outweighs the planet's own list. The hook `level.fauna` changes `weights` for one level, after all of that:
+it is how a mod would have the coast's creatures come home with the party (`ctx.stage` counts the levels of a run).
+The game does not: on every turn of the [journey](#the-journey) each planet keeps its own, and what grows is the
+difficulty. `world.director.weight(def)` is the answer for the level being played, on the server.
+
+The game's coast (`mods/core/coast_fauna.gd`, a file to copy from) has the hopper, the grabber and the spitter.
+
+**Water.** `water` on an enemy makes the sea matter to it:
+
+```gdscript
+api.enemy({"id": "eel", "water": {
+	"speed": 1.4,        # share of its speed kept in water, instead of the slowing of the tide
+	"dry": 0.5,          # ... and out of it
+	"effect": "sea_fed", # an EffectDef it is under while its feet are in water
+	"tide": false}})     # true: also wherever it is while the sea is coming or in
+```
+
+In water means the tide over its feet, or a river or a pool. Players see the effect's colour on it, so what the sea
+does to a creature is seen.
+
 ### Factions, shields, auras and alarms
 
 The natives' army of the game is made of these; it is all in `mods/core/army.gd`, a good file to copy from
@@ -529,6 +564,7 @@ api.camp({"id": "grove", "count": 2, "core": "totem", "guards": {"spider": 8}, "
 | Field | Default | What it is |
 |---|---|---|
 | `count` | 1 | How many a level gets (times the rule `camp_count_scale`) |
+| `planets` | [] | Planet ids it stands on (`""`: the first). Empty: wherever some of its guards of the fauna [live](#who-lives-where); a camp with none of those, anywhere |
 | `min_from_start`, `spacing` | 35, 35 | Metres from the middle of the map and from another camp |
 | `guards`, `per_player` | {}, 0.5 | Enemy id -> how many; that share more for every player after the first |
 | `core` | "" | The thing in the middle, an enemy; the camp is cleared when it and every guard are dead |
@@ -1526,6 +1562,13 @@ server decides who is still inside. `shape`:
 | `wave` | A blow on the ground ahead, then a ring running out from it over the ground (not up cliffs), to be jumped over | `reach` (how far ahead), `radius` (of the blow), `length`, `width`, `duration` (of the ring), `height`, `wave_damage` (of the ring; left out: `damage`) |
 | `vines` | Seizes the nearest enemies, holds them up and throws them at the players in turn; bosses are never taken | `radius` (how far it reaches), `count`, `per_player`, `duration` (of all `count` throws), `summon` (whom it pulls out of the ground when too few are near), `throws` (id of the `circle` attack a thrown enemy comes down as) |
 
+**An effect on the hit.** `"effect": "<effect id>"` is left on every player the attack hits and does not dodge, for
+`effect_time` seconds (without it, the effect's own `duration`; since API 1.12). The grabber's `grabbed` slows the legs
+and leaves the jump and the dash.
+
+A telegraph lying where the tide covers the ground is drawn on the sea above it, so that it is seen; the hit is still
+judged from the ground.
+
 **A lobbed shell.** `"lob": "<projectile id>"` shows that projectile arcing from the caster into the first circle over
 the windup. It is only a picture: the circle is what hits.
 
@@ -1783,6 +1826,7 @@ api.mode({"id": "expedition", "planet": "ice"})
 | `blocks`, `textures`, `scatter`, `vista` | Folders as for `api.level_blocks` and the others, for this planet only. What it lacks comes from the first planet |
 | `common_pieces` | `true`: it is also built of the pieces made for no planet in particular. A piece names its own in `planets` |
 | `weather` | Weather id -> its chance here (`{"rain": 3, "storm": 1}`); what is not named never comes. Without it all kinds come |
+| `fauna` | Enemy id -> its weight here: of the creatures only these live on the planet, see [Who lives where](#who-lives-where) |
 | `journey_order` | Where it stands in [the journey](#the-journey) (100); negative: the story does not come here |
 | `weather_change` | The chance that the weather changes, once, while the level is played (0.2); 0: never |
 | `generator` | `func(run_seed, pieces, rules) -> LevelGenerator.Layout` instead of the game's |
@@ -1978,6 +2022,7 @@ during a run unless a handler lowers it.
 | `director.rate` | `world, rate` |
 | `server.load` | `level, spawn_scale, far, lod_every` (the last three mutable): the server's ticks run over budget (or no longer do) and it changes how much it eases off (see LoadControl.LEVELS) |
 | `director.spawn` | `world, enemy, elite, position, items, hp_mult, cancel`: `elite` is the chosen EliteDef id (empty: ordinary); change it to change the choice (the price is already paid), its items and health come on top of `items` and `hp_mult` |
+| `level.fauna` | `world, planet` (its id, empty: the first), `stage` (0: the first of a run), `weights` (enemy id -> weight, mutable): who the director may buy on this level, made once for it (`api.fauna`, a planet's `fauna`) |
 | `chest.roll` | `world, tier, packs` and `rarities` (weights, mutable; the pack is drawn first), `item` (set to force) |
 | `object.spawn` | `world, def_id, position, cancel`: a map object is about to be placed; change `def_id` or `position` |
 | `object.use` | `world, player, id, def_id, position, cancel` and mutable `cost, gold, rarities, health` (share of health), `chance, item_chance`: a player uses a map object |
