@@ -191,6 +191,14 @@ static func run(subscriptions: Array) -> Array[String]:
 					def.mod_id, def.id, key])
 		if def.friendly_fire != null and not def.friendly_fire is bool:
 			out.append("%s: mode %s: \"friendly_fire\" is true, false or left out" % [def.mod_id, def.id])
+		for team: Variant in def.teams:
+			if not Content.teams.has(str(team)):
+				out.append(_unknown(def.mod_id, "mode " + def.id, "team", str(team), Content.teams.keys()))
+		if def.team_choice not in ["auto", "pick"]:
+			out.append("%s: mode %s: \"team_choice\" is \"auto\" or \"pick\"" % [def.mod_id, def.id])
+	for def: TeamDef in Content.teams.values():
+		if def.mark != "" and def.mark not in Access.MARKS:
+			out.append(_unknown(def.mod_id, "team " + def.id, "mark", def.mark, Array(Access.MARKS)))
 	for def: LookDef in Content.looks.values():
 		# Where a model hangs: a place of any body, or a mount point of the hero's.
 		var points := MountPoints.of(Models.PLAYER)

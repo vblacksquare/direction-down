@@ -7,6 +7,7 @@ extends Control
 signal ready_toggled(ready: bool)
 signal character_chosen(character: String)
 signal settings_changed(values: Dictionary)
+signal team_chosen(team: String)
 signal leave_requested
 signal chat_requested
 
@@ -63,6 +64,7 @@ var _modifiers: VBoxContainer
 var _modifier_names: Label
 ## The options of the chosen mode, under the mode cards; what they were built for, and the settings they show.
 var _options: VBoxContainer
+var _teams: VBoxContainer
 var _options_for := ""
 var _options_revision := -1
 var _own_ready := false
@@ -170,6 +172,7 @@ func show_state(state: Dictionary, own_peer: int) -> void:
 	friendly_fire.set_pressed_no_signal(_settings.friendly_fire if said == null else bool(said))
 	friendly_fire.disabled = not edits or said != null
 	_show_modes(edits)
+	_show_teams(state.members, own_peer)
 	_show_mode_options(edits)
 	_show_options(edits)
 	for key: String in steppers:
@@ -352,6 +355,10 @@ func _build_server() -> void:
 	_host_note = _text("", 14, UiStyle.text_dim)
 	box.add_child(_host_note)
 	_build_modes(box)
+	_teams = VBoxContainer.new()
+	_teams.name = "Teams"
+	_teams.visible = false
+	box.add_child(_teams)
 	_options = VBoxContainer.new()
 	_options.name = "Options"
 	_options.add_theme_constant_override("separation", 6)
@@ -670,11 +677,48 @@ func _player_row(row: Array, own: bool) -> Control:
 	sub.text = facts
 	sub.clip_text = true
 	column.add_child(sub)
+	var team: TeamDef = Content.teams.get(row[5]) if row.size() > 5 else null
+	if team:
+		var of_team := HudStyle.label(14, 700, TeamLook.color_of(team))
+		of_team.name = "Team"
+		of_team.text = "%s %s" % [TeamLook.sign_of(team), tr(team.name_key)]
+		of_team.clip_text = true
+		column.add_child(of_team)
 	var mark := HudStyle.caption(18, UiStyle.spirit if row[3] else Color(UiStyle.bone, 0.4))
 	mark.text = tr("LOBBY_IS_READY" if row[3] else "LOBBY_NOT_READY").to_upper()
 	mark.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	line.add_child(mark)
 	return panel
+
+
+## In a mode with teams: who deals them, or a button for each to pick one's own.
+func _show_teams(list: Array, own_peer: int) -> void:
+	Modal.clear(_teams)
+	var mode: GameModeDef = Content.modes.get(_settings.get("mode"))
+	var ids: Array = mode.teams.filter(func(id: Variant) -> bool: return Content.teams.has(id)) if mode else []
+	_teams.visible = not ids.is_empty()
+	if ids.is_empty():
+		return
+	var pick := mode.team_choice == "pick"
+	_teams.add_child(_text(tr("LOBBY_TEAM_PICK" if pick else "LOBBY_TEAM_AUTO"), 14, UiStyle.text_dim))
+	if not pick:
+		return
+	var own := ""
+	for row: Array in list:
+		if row[0] == own_peer and row.size() > 5:
+			own = row[5]
+	var buttons := HFlowContainer.new()
+	_teams.add_child(buttons)
+	for id: String in ids:
+		var team: TeamDef = Content.teams[id]
+		var button := Button.new()
+		button.name = "Team_" + id
+		button.text = "%s %s" % [TeamLook.sign_of(team), tr(team.name_key)]
+		button.toggle_mode = true
+		button.button_pressed = id == own
+		button.add_theme_color_override("font_color", TeamLook.color_of(team))
+		button.pressed.connect(func() -> void: team_chosen.emit(id))
+		buttons.add_child(button)
 
 
 ## A mod of the server, and whether this game has it.

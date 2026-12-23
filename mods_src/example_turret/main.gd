@@ -68,6 +68,17 @@ func _turret_tick(world: World, e: Dictionary, delta: float) -> void:
 		world.projectiles.spawn(BOLT, me, muzzle, to.normalized() * 45.0, DAMAGE)
 		e.memory.wait = SHOT_EVERY
 		return
+	# In a mode with teams the players of the others are fair game too.
+	for p: Player in world.players.values():
+		var body := {"kind": "player", "id": p.peer_id}
+		var to := p.middle() - muzzle
+		if not p.alive or to.length() > RANGE or not world.hostile(me, body) \
+				or world.shot_ray(me, muzzle, to, to.length() + 1.0).body != body:
+			continue
+		world.entities.turn(e.id, atan2(-to.x, -to.z))
+		world.projectiles.spawn(BOLT, me, muzzle, to.normalized() * 45.0, DAMAGE)
+		e.memory.wait = SHOT_EVERY
+		return
 
 
 func _turret_broke(world: World, e: Dictionary, _attacker: Dictionary) -> void:

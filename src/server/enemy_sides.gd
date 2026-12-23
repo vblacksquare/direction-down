@@ -4,6 +4,8 @@ extends RefCounted
 ## its owner. All of it rests until somebody takes a side, a player is hidden or taunting (World.set_targeting) or a
 ## mod listens to "enemy.target".
 ##
+## With teams of players (Teams) an ally belongs to its owner's team and fights the other teams and their allies.
+##
 ## A side: "" hostile, "players" with them, any other string a faction of its own, hostile to all the rest. A target
 ## is a body as one number (World.encode_ref): a peer id above 0, an enemy or an entity (Entities) below 0, 0 for
 ## nobody. Entities that can be hurt have a side too and are targets like enemies of it.
@@ -152,9 +154,36 @@ func is_ally(i: int) -> bool:
 	return i >= 0 and i < side.size() and side[i] == PLAYERS and enemies.alive[i] == 1
 
 
-## Whether a player's attacks pass over the enemy.
-func spared(i: int) -> bool:
-	return side[i] == PLAYERS and not enemies.world.friendly_fire
+## Whether a player's attacks pass over the enemy. peer: whose, by default whoever's ability is running.
+func spared(i: int, peer: int = 0) -> bool:
+	if side[i] != PLAYERS:
+		return false
+	var teams := enemies.world.teams
+	if teams.active:
+		var mine := teams.team_of(peer if peer != 0 else enemies.world.lag_comp.shooter)
+		var own := team_id(i)
+		if mine != "" and own != "":
+			return mine == own
+	return not enemies.world.friendly_fire
+
+
+## Whether any ally may be passed over at all.
+func sparing() -> bool:
+	return allies > 0 and (not enemies.world.friendly_fire or enemies.world.teams.active)
+
+
+## The team an ally belongs to: its owner's, "" for none, no ally or no teams.
+func team_id(i: int) -> String:
+	var teams := enemies.world.teams
+	if not teams.active or i < 0 or i >= side.size() or side[i] != PLAYERS:
+		return ""
+	var held: int = owner[i]
+	if held > 0:
+		return teams.team_of(held)
+	if held <= -Entities.REF_BASE:
+		return enemies.world.entities.team_id(Entities.id_of(held))
+	var j := slot_of(held) if held < 0 else -1
+	return team_id(j) if j >= 0 and j != i else ""
 
 
 func has_room() -> bool:
@@ -231,7 +260,9 @@ func _count(i: int, id: int) -> void:
 
 ## [slot, generation, 0 hostile, 1 with the players, 2 a faction, owner's peer id or 0, players' attacks pass over it]
 func _record(i: int) -> Array:
-	return [i, int(enemies.gen[i]), mini(side[i], 2), maxi(owner[i], 0), spared(i)]
+	# Who of a team passes over it each client works out itself (EnemyView.spared).
+	return [i, int(enemies.gen[i]), mini(side[i], 2), maxi(owner[i], 0),
+		side[i] == PLAYERS and not enemies.world.friendly_fire]
 
 
 func _tell(i: int) -> void:
@@ -276,9 +307,18 @@ func fights_for_players(body: Dictionary) -> bool:
 	return body.get("kind") == "enemy" and body.id < side.size() and side[body.id] == PLAYERS
 
 
-## Whether two enemies are of different sides.
+## Whether two enemies are of different sides, or allies of different teams.
 func opposed(a: int, b: int) -> bool:
-	return a < side.size() and b < side.size() and side[a] != side[b]
+	if a >= side.size() or b >= side.size():
+		return false
+	if side[a] != side[b]:
+		return true
+	return side[a] == PLAYERS and enemies.world.teams.active and Teams.apart(team_id(a), team_id(b))
+
+
+## Whether an ally of `team` goes for a player: one of another team.
+func _foreign(team: String, peer: int) -> bool:
+	return team != "" and Teams.apart(team, enemies.world.teams.team_of(peer))
 
 
 ## Who a kill by `attacker` counts for: the player an ally or an entity belongs to, else the attacker itself.
@@ -455,8 +495,11 @@ func _choose(i: int) -> int:
 	var mine := side[i]
 	var best := 0
 	var best_score := INF
-	if mine != PLAYERS:
+	var team := team_id(i)
+	if mine != PLAYERS or team != "":
 		for peer: int in _players:
+			if mine == PLAYERS and (not _foreign(team, peer) or here.distance_to(_players[peer]) > ALLY_REACH):
+				continue
 			var score := here.distance_to(_players[peer]) / _weight(peer)
 			if score < best_score:
 				best = peer
@@ -468,7 +511,7 @@ func _choose(i: int) -> int:
 	if (sided > 0 or not _targeting.is_empty()) and not boss:
 		var among: Variant = slots() if mine == HOSTILE else range(enemies.size)
 		for j: int in among:
-			if enemies.alive[j] == 0 or side[j] == mine:
+			if enemies.alive[j] == 0 or (side[j] == mine and (team == "" or not opposed(i, j))):
 				continue
 			# An ally starts no fight with a camp that sleeps.
 			if mine == PLAYERS and enemies.posts.has(j):
@@ -486,7 +529,7 @@ func _choose(i: int) -> int:
 				best = code_of(j)
 				best_score = score
 	if enemies.world.entities.targetable > 0 and not boss:
-		for e: Dictionary in enemies.world.entities.foes(mine):
+		for e: Dictionary in enemies.world.entities.foes(mine, team):
 			var at: Vector3 = e.position
 			var code := Entities.code_of(e.id)
 			if is_hidden(code) or (not lead.is_empty() and (lead[1] as Vector3).distance_to(at) > LEASH):
@@ -506,14 +549,14 @@ func _choose(i: int) -> int:
 
 # --- Attacks ------------------------------------------------------------------
 
-## The enemies of another side than `mine` that an attack of that side looks at.
-func _others(mine: int) -> Array:
+## The enemies of another side than `mine` (or of another team's than `team`) that an attack of that side looks at.
+func _others(mine: int, team: String = "") -> Array:
 	var out: Array = []
 	if sided == 0:
 		return out
 	var among: Variant = slots() if mine == HOSTILE else range(enemies.size)
 	for j: int in among:
-		if enemies.alive[j] == 1 and side[j] != mine:
+		if enemies.alive[j] == 1 and (side[j] != mine or (team != "" and Teams.apart(team, team_id(j)))):
 			out.append(j)
 	return out
 
@@ -526,15 +569,16 @@ func aimed(slot: int, players: Array) -> Array:
 	var mine := side[slot] if slot >= 0 else HOSTILE
 	var out: Array = []
 	var from := enemies.pos[slot] if slot >= 0 else Vector3.ZERO
-	if mine != PLAYERS:
+	var team := team_id(slot)
+	if mine != PLAYERS or team != "":
 		for t: Array in players:
-			if not is_hidden(t[0]):
+			if not is_hidden(t[0]) and (mine != PLAYERS or _foreign(team, t[0])):
 				out.append(t)
 	if slot >= 0:
-		for j: int in _others(mine):
+		for j: int in _others(mine, team):
 			if from.distance_to(enemies.pos[j]) <= FOE_REACH and not is_hidden(code_of(j)):
 				out.append([code_of(j), enemies.pos[j]])
-		for e: Dictionary in enemies.world.entities.foes(mine):
+		for e: Dictionary in enemies.world.entities.foes(mine, team):
 			if from.distance_to(e.position) <= FOE_REACH and not is_hidden(Entities.code_of(e.id)):
 				out.append([Entities.code_of(e.id), e.position])
 	if slot < 0 or out.size() < 2:
@@ -557,10 +601,12 @@ func victims(slot: int, players: Array) -> Array:
 	if sided == 0 and enemies.world.entities.targetable == 0:
 		return players
 	var mine := side[slot] if slot >= 0 else HOSTILE
-	var out: Array = [] if mine == PLAYERS else players.duplicate()
-	for j: int in _others(mine):
+	var team := team_id(slot)
+	var out: Array = players.duplicate() if mine != PLAYERS else [] if team == "" \
+		else players.filter(func(t: Array) -> bool: return _foreign(team, t[0]))
+	for j: int in _others(mine, team):
 		out.append([code_of(j), enemies.pos[j]])
-	for e: Dictionary in enemies.world.entities.foes(mine):
+	for e: Dictionary in enemies.world.entities.foes(mine, team):
 		out.append([Entities.code_of(e.id), e.position])
 	return out
 
@@ -587,12 +633,12 @@ func around(team: int, at: Vector3, radius: float) -> Array[Dictionary]:
 
 
 ## The first enemy of another side than `mine` along a ray, closer than `max_range`, past the one in `except`:
-## {"slot", "distance"}, or empty.
-func on_ray(mine: int, except: int, origin: Vector3, dir: Vector3, max_range: float) -> Dictionary:
+## {"slot", "distance"}, or empty. team: the team of players the ray is of, whose foes the allies of others are.
+func on_ray(mine: int, except: int, origin: Vector3, dir: Vector3, max_range: float, team: String = "") -> Dictionary:
 	var best := {}
 	var far := max_range
 	# With nobody sided every enemy is hostile, and so a foe of any other side.
-	var among: Variant = _others(mine) if sided > 0 or mine == HOSTILE else range(enemies.size)
+	var among: Variant = _others(mine, team) if sided > 0 or mine == HOSTILE else range(enemies.size)
 	for j: int in among:
 		if enemies.alive[j] == 0:
 			continue
@@ -624,8 +670,9 @@ func _lead(i: int) -> Array:
 	if p and p.alive:
 		return [held, p.position]
 	var best: Array = []
+	var team := team_id(i)
 	for other: Player in world.players.values():
-		if other.alive and (best.is_empty()
+		if other.alive and not _foreign(team, other.peer_id) and (best.is_empty()
 				or enemies.pos[i].distance_squared_to(other.position) < enemies.pos[i].distance_squared_to(best[1])):
 			best = [other.peer_id, other.position]
 	return best

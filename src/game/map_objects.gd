@@ -429,7 +429,7 @@ func use(p: Player, object: Dictionary) -> void:
 		if int(object.wins) >= def.uses:
 			_spend(object, def)
 		if ctx.gold > 0:
-			world._share_gold(ctx.gold, object.pos)
+			world._share_gold(ctx.gold, object.pos, world.team_of(p.peer_id))
 		if ctx.item_chance >= 1.0 or world.rng.randf() < ctx.item_chance:
 			item_id = _reward_item(def, ctx.rarities, object, p)
 		if def.on_use.is_valid():
@@ -516,7 +516,7 @@ func complete(object: Dictionary, p: Player = null) -> void:
 	var was_from := world.gain_from
 	world.gain_from = object.pos
 	if ctx.gold > 0:
-		world._share_gold(ctx.gold, object.pos)
+		world._share_gold(ctx.gold, object.pos, world.team_of(p.peer_id) if p else "")
 	var item_id := ""
 	if p and (ctx.item_chance >= 1.0 or world.rng.randf() < ctx.item_chance):
 		item_id = _reward_item(def, ctx.rarities, object, p)
@@ -573,7 +573,8 @@ func _reward_item(def: MapObjectDef, rarities: Dictionary, object: Dictionary, p
 		return ""
 	var takers: Array = [p]
 	if def.per_player:
-		takers = world.players.values().filter(func(q: Player) -> bool: return q.alive)
+		takers = world.players.values().filter(func(q: Player) -> bool:
+			return q.alive and not Teams.apart(world.team_of(p.peer_id), world.team_of(q.peer_id)))
 	var item_id := ""
 	for taker: Player in takers:
 		item_id = roll_item(def.roll_tier, rarities, [], taker)

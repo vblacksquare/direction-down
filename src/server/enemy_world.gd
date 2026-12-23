@@ -1430,7 +1430,8 @@ func center_of(i: int) -> Vector3:
 ## Nearest enemy hit by a ray: [index, distance] or [].
 ## seen: where a player sees each slot (LagCompensation.seen_by), empty for where the enemies are.
 ## wide: with nobody right on the ray, one it passes this close to (metres from the body) is hit too.
-## Like in_cone() and nearest(), it passes over the allies of the players unless friendly fire is on.
+## Like in_cone() and nearest(), it passes over the allies of the players unless friendly fire is on; with teams, over
+## those of the team whose player's ability runs.
 func raycast(origin: Vector3, dir: Vector3, max_dist: float, seen := PackedVector3Array(), wide := 0.0) -> Array:
 	var direct := _raycast(origin, dir, max_dist, seen, 0.0)
 	return direct if wide <= 0.0 or not direct.is_empty() else _raycast(origin, dir, max_dist, seen, wide)
@@ -1439,9 +1440,9 @@ func raycast(origin: Vector3, dir: Vector3, max_dist: float, seen := PackedVecto
 func _raycast(origin: Vector3, dir: Vector3, max_dist: float, seen: PackedVector3Array, wide: float) -> Array:
 	var best := -1
 	var best_t := max_dist
-	var spare := sides.allies > 0 and not world.friendly_fire
+	var spare := sides.sparing()
 	for i in size:
-		if alive[i] == 0 or (spare and sides.side[i] == EnemySides.PLAYERS):
+		if alive[i] == 0 or (spare and sides.side[i] == EnemySides.PLAYERS and sides.spared(i)):
 			continue
 		var r := radius_of(i) * 1.2 + wide
 		if not seen.is_empty() and seen[i] == LagCompensation.UNSEEN:
@@ -1616,9 +1617,9 @@ func in_cone(origin: Vector3, forward: Vector3, reach: float, cos_half_angle: fl
 		seen := PackedVector3Array()) -> Array[int]:
 	var out: Array[int] = []
 	var flat := Vector3(forward.x, 0.0, forward.z).normalized()
-	var spare := sides.allies > 0 and not world.friendly_fire
+	var spare := sides.sparing()
 	for i in size:
-		if alive[i] == 0 or (spare and sides.side[i] == EnemySides.PLAYERS):
+		if alive[i] == 0 or (spare and sides.side[i] == EnemySides.PLAYERS and sides.spared(i)):
 			continue
 		if not seen.is_empty() and seen[i] == LagCompensation.UNSEEN:
 			continue
@@ -1637,9 +1638,9 @@ func in_cone(origin: Vector3, forward: Vector3, reach: float, cos_half_angle: fl
 ## left out unless friendly fire is on or `with_allies` asks for them.
 func nearest(p: Vector3, radius: float, count: int, exclude: Array = [], with_allies := false) -> Array[int]:
 	var found: Array = []
-	var spare := not with_allies and sides.allies > 0 and not world.friendly_fire
+	var spare := not with_allies and sides.sparing()
 	for i in size:
-		if alive[i] == 0 or i in exclude or (spare and sides.side[i] == EnemySides.PLAYERS):
+		if alive[i] == 0 or i in exclude or (spare and sides.side[i] == EnemySides.PLAYERS and sides.spared(i)):
 			continue
 		var d2 := pos[i].distance_squared_to(p)
 		if d2 <= radius * radius:

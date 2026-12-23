@@ -19,8 +19,9 @@ static func deal(world: World, attacker: Dictionary, target: Dictionary, amount:
 			or (world.boss_fight and world.boss_fight.shielded(target)):
 		return {}
 	var sides := world.enemies.sides
+	# One's own: teammates, allies, entities.
 	var entity: bool = target.kind == "entity" or attacker.get("kind") == "entity"
-	if (sides.allies > 0 or entity) and sides.blocks(attacker, target):
+	if (sides.allies > 0 or entity or world.teams.active) and world.teams.spares(attacker, target):
 		return {}
 	var a_stats: Dictionary = world.ref_stats(attacker)
 	var t_stats: Dictionary = world.ref_stats(target)

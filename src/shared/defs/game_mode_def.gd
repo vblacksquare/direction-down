@@ -45,6 +45,12 @@ var rules: Dictionary = {}
 var options: Array = []
 ## Whether players hurt each other in this mode, whatever the lobby's switch says; null: the switch decides.
 var friendly_fire: Variant = null
+## Team ids (ModApi.team) the mode is played with, in their order; empty: no teams.
+var teams: Array = []
+## "auto": the server balances the teams; "pick": each player picks one in the lobby.
+var team_choice := "auto"
+## Teams stay as they are into the next run; otherwise they are dealt anew.
+var keep_teams := false
 ## Hook -> handler, as for ModApi.on.
 var hooks: Dictionary = {}
 var mod_id := ""
@@ -71,6 +77,9 @@ func _init(d: Dictionary = {}, p_mod_id: String = "") -> void:
 	hooks = d.get("hooks", {})
 	mod_id = p_mod_id
 	friendly_fire = d.get("friendly_fire")
+	teams = d.get("teams", []).duplicate() if d.get("teams", []) is Array else []
+	team_choice = str(d.get("team_choice", "auto"))
+	keep_teams = bool(d.get("keep_teams", false))
 	for option: Variant in d.get("options", []):
 		options.append(str(option) if "." in str(option) else "%s.%s" % [p_mod_id, option])
 

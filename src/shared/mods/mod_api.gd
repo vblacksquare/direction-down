@@ -545,6 +545,15 @@ func mode(d: Dictionary) -> GameModeDef:
 	return def
 
 
+## A team of players (TeamDef): "id", "color", "name_key", "mark" (Access.MARKS). A mode names its teams in "teams";
+## World.set_team puts a player into one. Belongs in a both-side mod (since API 1.18).
+func team(d: Dictionary) -> TeamDef:
+	var def := TeamDef.new(d, mod.id)
+	_check_fields("team", def, d)
+	Content.register_team(def)
+	return def
+
+
 ## A difficulty the lobby offers (DifficultyDef): "id", "order", "dials", "rules". Belongs in a both-side mod.
 func difficulty(d: Dictionary) -> DifficultyDef:
 	var def := DifficultyDef.new(d, mod.id)

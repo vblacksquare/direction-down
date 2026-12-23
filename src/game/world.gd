@@ -222,6 +222,10 @@ var _ready_after_build := false
 var loading_screen: LoadingScreen
 ## Client: makes ready, while a level loads, what the views need (MatchPrep); null for bots.
 var _prep_views: MatchPrep
+## Teams of players and who is hostile to whom, both sides.
+var teams: Teams
+## Where players appear, and the respawns of the fallen.
+var respawns: Respawns
 ## The mods' currencies and what the group is to do, both sides.
 var currencies: Currencies
 var objectives: Objectives
@@ -259,6 +263,12 @@ func _ready() -> void:
 	add_child(platforms)
 	entities = Entities.new(self)
 	add_child(entities)
+	teams = Teams.new()
+	teams.world = self
+	add_child(teams)
+	respawns = Respawns.new()
+	respawns.world = self
+	add_child(respawns)
 	currencies = Currencies.new(self)
 	add_child(currencies)
 	objectives = Objectives.new(self)
@@ -538,6 +548,7 @@ func _server_tick(delta: float) -> void:
 			p.server_tick(delta)
 		platforms.server_tick(delta)
 		revival.step(delta)
+		respawns.step(delta)
 		_run_delayed(delta)
 		Perf.end("players", t)
 		if tick % NetConst.ENEMY_TICK_EVERY == 0:
@@ -695,7 +706,8 @@ func _reachable(peer: int) -> bool:
 
 ## A player who left or came back dead can leave a run with no one to carry it on.
 func _end_run_if_nobody_alive() -> void:
-	if not run_over and not players.is_empty() and alive_player_count() == 0 and GameModeDef.now().lose_when_all_dead:
+	if not run_over and not players.is_empty() and alive_player_count() == 0 and GameModeDef.now().lose_when_all_dead \
+			and not respawns.waiting():
 		_end_run(false)
 
 
@@ -1103,6 +1115,9 @@ func ref_max_health(r: Dictionary) -> float:
 
 ## source and reason ("heal", "regen", "lifesteal", a mod's own) are what "heal.before" is told; it may change the amount.
 func ref_heal(r: Dictionary, amount: float, source: Dictionary = {}, reason := "heal") -> void:
+	# Heals are for one's own.
+	if teams.withholds(source, r):
+		return
 	if Hooks.has_handlers("heal.before"):
 		amount = builds.gain("heal.before", r, source, reason, amount)
 	if r.kind == "player":
@@ -1145,7 +1160,8 @@ func on_killed(attacker: Dictionary, target: Dictionary, ctx: Dictionary) -> voi
 		var elite := enemies.elite_of(target.id)
 		if pays:
 			counters.kills += 1
-			_share_gold(def.gold * pow(difficulty, Dials.of("kill_gold_exponent")) * (elite.gold_mult if elite else 1.0))
+			_share_gold(def.gold * pow(difficulty, Dials.of("kill_gold_exponent")) * (elite.gold_mult if elite else 1.0),
+				Vector3.INF, teams.of_body(killer))
 		Hooks.emit("enemy.killed", {"world": self, "attacker": killer, "enemy": target.id,
 			"def_id": def.id, "tags": tags, "position": at, "elite": elite.id if elite else ""})
 		enemies.kill(target.id)
@@ -1160,14 +1176,28 @@ func on_killed(attacker: Dictionary, target: Dictionary, ctx: Dictionary) -> voi
 		if Hooks.emit("player.dying", dying).cancel:
 			p.hp = clampf(dying.hp, 1.0, maxf(p.stats["max_health"], 1.0))
 			return
+		# The other player who brought them down, if one did; a minion's kill counts for its owner.
+		var by: Dictionary = enemies.sides.credit(attacker)
+		var killer: Player = players.get(by.id) if by.kind == "player" and by.id != target.id else null
+		var suffered := {}
+		if killer:
+			for e: int in p.effects:
+				suffered[Effects.defs()[e].id] = int(p.effects[e][1])
 		p.alive = false
 		p.hp = 0.0
 		p.effects.clear()
 		p.clear_barriers()
 		# Announced before the hook: a handler may revive the player at once.
-		push_event(["died", p.player_name])
+		push_event(["died", p.player_name, killer.player_name, teams.team_of(p.peer_id), teams.team_of(killer.peer_id)]
+			if killer else ["died", p.player_name])
 		print("[server] %s died" % p.player_name)
 		Hooks.emit("player.died", {"world": self, "player": target, "attacker": attacker})
+		if killer:
+			var how: Dictionary = ctx.get("tags", {})
+			if by != attacker:
+				how = how.merged({"entity" if attacker.kind == "entity" else "ally": attacker.id})
+			Hooks.emit("player.killed", {"world": self, "player": target, "attacker": by, "tags": how,
+				"effects": suffered})
 		_end_run_if_nobody_alive()
 		if not p.alive and not run_over:
 			spectators.started(p, "died")
@@ -1200,7 +1230,8 @@ func revive_player(target: Dictionary, by: Dictionary = {"kind": "none"}, health
 		# A step to the side that stops at walls.
 		p.move_and_collide(Basis(Vector3.UP, reviver.yaw) * Vector3.RIGHT * REVIVE_DISTANCE)
 	else:
-		p.teleport(level.player_spawn_point(rng))
+		respawns.place(p, "respawn", level.player_spawn_point(rng))
+	respawns.revived(p)
 	Hooks.emit("player.revived", {"world": self, "player": target, "by": by})
 	push_event(["revived", p.player_name])
 	print("[server] %s revived" % p.player_name)
@@ -1208,13 +1239,17 @@ func revive_player(target: Dictionary, by: Dictionary = {"kind": "none"}, health
 
 
 ## Currency is personal but every kill pays all living players equally. from: where it was paid, if that is to be
-## seen (a container, a camp): those paid are told their share.
-func _share_gold(amount: float, from: Vector3 = Vector3.INF) -> void:
+## seen (a container, a camp): those paid are told their share. team: the team that earned it, which alone is paid
+## (rule "team_gold"); "": everybody.
+func _share_gold(amount: float, from: Vector3 = Vector3.INF, team: String = "") -> void:
+	if team != "" and Dials.of("team_gold") < 0.5:
+		team = ""
 	if Hooks.has_handlers("gold.share"):
-		var ctx := {"world": self, "amount": amount}
+		var ctx := {"world": self, "amount": amount, "team": team}
 		Hooks.emit("gold.share", ctx)
 		amount = maxf(float(ctx.amount), 0.0)
-	var alive_players: Array = players.values().filter(func(p: Player) -> bool: return p.alive)
+	var alive_players: Array = players.values().filter(func(p: Player) -> bool:
+		return p.alive and (team == "" or teams.team_of(p.peer_id) == team))
 	var share := amount * Dials.of("gold") / maxi(alive_players.size(), 1)
 	for p: Player in alive_players:
 		p.gold += share
@@ -1266,6 +1301,8 @@ func take_refusal(p: Player, item_id: String, count: int = 1) -> String:
 func pass_item(from: Player, to: Player, item_id: String, count: int = 1) -> bool:
 	if from == null or to == null or from == to or not Content.items.has(item_id) or count < 1 \
 			or int(from.items.get(item_id, 0)) < count:
+		return false
+	if Teams.apart(teams.team_of(from.peer_id), teams.team_of(to.peer_id)) and Dials.of("team_items") > 0.5:
 		return false
 	var allowed := builds.terms(to, item_id, count, "pass")
 	count = mini(count, allowed.count)
@@ -1322,7 +1359,8 @@ func melee_bodies(p: Player, reach: float, half_angle: float) -> Array[Dictionar
 	out.append_array(FriendlyFire.in_cone(self, p, reach * p.size_scale(), half_angle))
 	if entities.targetable > 0:
 		out.append_array(entities.in_cone(p.position + Vector3(0.0, 0.9 * p.size_scale(), 0.0),
-			PlayerMotor.aim_dir(p.yaw, 0.0), reach * p.size_scale(), half_angle, EnemySides.PLAYERS, not friendly_fire))
+			PlayerMotor.aim_dir(p.yaw, 0.0), reach * p.size_scale(), half_angle, EnemySides.PLAYERS, not friendly_fire,
+			teams.team_of(p.peer_id)))
 	return out
 
 
@@ -1337,7 +1375,7 @@ func shot_ray(shooter: Dictionary, origin: Vector3, dir: Vector3, max_range: flo
 	# A solid one has stopped the ray already, at its own side.
 	var limit: float = best.distance + (0.1 if best.body.kind == "none" else 0.0)
 	var found := entities.on_ray(origin, dir, limit, enemies.sides.team_of(shooter),
-		not (kind == "player" and friendly_fire), int(shooter.id) if kind == "entity" else 0)
+		not (kind == "player" and friendly_fire), int(shooter.id) if kind == "entity" else 0, teams.of_body(shooter))
 	if found.is_empty():
 		return best
 	return {"position": origin + dir * float(found.distance), "distance": found.distance, "enemy": -1, "hit": true,
@@ -1347,12 +1385,12 @@ func shot_ray(shooter: Dictionary, origin: Vector3, dir: Vector3, max_range: flo
 func _body_ray(shooter: Dictionary, origin: Vector3, dir: Vector3, max_range: float, wide: float) -> Dictionary:
 	var other: bool = shooter.get("kind") in ["enemy", "entity"]
 	var hit := aim_ray(origin, dir, max_range, shooter if other else {}, wide)
-	# An ally's shot passes players by; an enemy's also stops in an enemy of another side.
-	var player := {} if enemies.sides.fights_for_players(shooter) \
-		else FriendlyFire.on_ray(self, shooter, origin, dir, hit.distance)
+	# An ally's shot passes the players of its own by; an enemy's also stops in an enemy of another side.
+	var player := FriendlyFire.on_ray(self, shooter, origin, dir, hit.distance)
 	if shooter.get("kind") == "entity" or (shooter.get("kind") == "enemy" and enemies.sides.sided > 0):
 		var foe := enemies.sides.on_ray(enemies.sides.team_of(shooter),
-			int(shooter.id) if shooter.kind == "enemy" else -1, origin, dir, float(player.get("distance", hit.distance)))
+			int(shooter.id) if shooter.kind == "enemy" else -1, origin, dir, float(player.get("distance", hit.distance)),
+			teams.of_body(shooter))
 		if not foe.is_empty():
 			return {"position": origin + dir * float(foe.distance), "distance": foe.distance, "enemy": foe.slot,
 				"hit": true, "body": {"kind": "enemy", "id": foe.slot}}
@@ -1379,6 +1417,70 @@ func chain_targets(from: Vector3, reach: float, jumps: int, skip: Array = []) ->
 		out.append(next)
 		from = enemies.center_of(next)
 	return out
+
+
+## Server: chain_targets for a chain that also runs through hostile players (teams): body references. `skip` holds
+## body references too; `shooter` is whose chain it is.
+func chain_bodies(shooter: Dictionary, from: Vector3, reach: float, jumps: int, skip: Array = []) -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	if not teams.active:
+		var slots: Array = []
+		for body: Dictionary in skip:
+			if body.kind == "enemy":
+				slots.append(body.id)
+		for i in chain_targets(from, reach, jumps, slots):
+			out.append({"kind": "enemy", "id": i})
+		return out
+	for k in jumps:
+		var near: Array = []
+		for i in enemies.nearest(from, reach, enemies.size, [], true):
+			near.append([enemies.center_of(i), {"kind": "enemy", "id": i}])
+		for p: Player in players.values():
+			if p.alive and p.middle().distance_to(from) <= reach:
+				near.append([p.middle(), {"kind": "player", "id": p.peer_id}])
+		near.sort_custom(func(a: Array, b: Array) -> bool:
+			return from.distance_squared_to(a[0]) < from.distance_squared_to(b[0]))
+		var next: Array = []
+		for found: Array in near:
+			var body: Dictionary = found[1]
+			if body not in skip and body not in out and teams.hostile(shooter, body) \
+					and _level_ray_end(from, from.direction_to(found[0]), from.distance_to(found[0])).distance_to(found[0]) < 0.1:
+				next = found
+				break
+		if next.is_empty():
+			break
+		out.append(next[1])
+		from = next[0]
+	return out
+
+
+## Whether the attacks of body `a` go for body `b` and reach it: players of different teams and their minions, enemies
+## and players, allies and enemies; players of no team only with friendly fire. On a client: between players, and a
+## player and the enemies it sees.
+func hostile(a: Dictionary, b: Dictionary) -> bool:
+	return teams.hostile(a, b)
+
+
+## The team (ModApi.team) of a player, "" for none.
+func team_of(peer: int) -> String:
+	return teams.team_of(peer)
+
+
+## The peers of a team who are in the match.
+func team_members(id: String) -> Array[int]:
+	return teams.members(id)
+
+
+## Server: puts a player into a team, "" into none. False without such a player or team.
+func set_team(peer: int, team_id: String) -> bool:
+	return teams.set_team(peer, team_id)
+
+
+## Server: brings a dead player back after `options.delay` seconds of match time (0: at once) with `options.health`
+## (share, 1), at `options.position` or a spawn point; the player sees the countdown. False if there is nobody to bring
+## back.
+func respawn(target: Dictionary, options: Dictionary = {}) -> bool:
+	return respawns.respawn(target, options)
 
 
 ## Client: takes the input from the game under `id` until release_input, a new level, the end of the run or a mod
@@ -1455,10 +1557,11 @@ func player_interact(p: Player) -> void:
 		evacuation.try_leave(p)
 
 
-## For mods: ends the run (a finale of their own, after cancelling "finale.start").
-func finish_run(won: bool) -> void:
+## For mods: ends the run (a finale of their own, after cancelling "finale.start"). `winners`: a team id, or peer ids,
+## when only some have won: the run counts as won for them and as lost for everybody else.
+func finish_run(won: bool, winners: Variant = null) -> void:
 	if is_server and not run_over:
-		_end_run(won)
+		_end_run(won, teams.winners(winners))
 
 
 ## For mods: goes on to another level at the next tick, in the same run: players keep their items, gold and health, the
@@ -1475,8 +1578,9 @@ func level_info() -> Dictionary:
 
 
 ## The run is won or lost: players get the summary and vote for the next one. Once per run.
-func _end_run(won: bool) -> void:
-	if run_over or Hooks.emit("run.ending", {"world": self, "won": won, "cancel": false}).cancel:
+func _end_run(won: bool, won_by: Dictionary = {}) -> void:
+	if run_over or Hooks.emit("run.ending", {"world": self, "won": won, "cancel": false,
+			"winners": won_by.get("peers"), "team": won_by.get("team", "")}).cancel:
 		return
 	run_over = true
 	keeper.remove()
@@ -1489,21 +1593,32 @@ func _end_run(won: bool) -> void:
 		paused = false
 		resume_in = 0.0
 		_send_pause(ready_peers.keys())
-	run_summary = stats.summary(won)
+	run_summary = teams.sum_up(stats.summary(won), won_by)
 	restart_vote.begin(_restart_timeout)
 	print("[server] run over (won=%s) at %.0fs" % [won, run_time])
 	_send_run_records(true, won)
 	for rp in ready_peers:
 		if _reachable(rp):
-			_s_run_over.rpc_id(rp, run_summary)
+			_s_run_over.rpc_id(rp, _summary_for(rp))
 	_send_restart_votes()
-	Hooks.emit("run.ended", {"world": self, "won": won, "time": run_time})
+	Hooks.emit("run.ended", {"world": self, "won": won, "time": run_time, "winners": won_by.get("peers"),
+		"team": won_by.get("team", "")})
+
+
+## The end of the run as `peer` is told it: with winners, "won" says whether it is one of them.
+func _summary_for(peer: int) -> Dictionary:
+	if not run_summary.has("winners"):
+		return run_summary
+	var out := run_summary.duplicate()
+	out.won = peer in run_summary.winners
+	return out
 
 
 ## Each player's own part of the run, for its profile.
 func _send_run_records(over: bool, won: bool) -> void:
 	for rp: int in ready_peers:
-		var record := stats.record_for(rp, over, won)
+		var winners: Variant = run_summary.get("winners")
+		var record := stats.record_for(rp, over, won if winners == null else rp in winners)
 		if not record.is_empty() and _reachable(rp):
 			_s_run_record.rpc_id(rp, record)
 
@@ -1547,6 +1662,7 @@ func remove_players() -> void:
 	events.clear()
 	_dead_time.clear()
 	pause_holds.forget()
+	respawns.clear()
 	paused = false
 	resume_in = 0.0
 	awaiting_players = false
@@ -1590,7 +1706,7 @@ func enter_level(info: Dictionary, prep: LevelPrep = null, spread: bool = false)
 		# Also gives back what lies about in the old level: a thrown spear.
 		p.reset_status()
 		p.recompute_stats()
-		p.teleport(level.player_spawn_point(rng))
+		respawns.place(p, "level", level.player_spawn_point(rng))
 	entities.carry()
 	for state: Dictionary in saved_players.values():
 		state.position = level.player_spawn_point(rng)
@@ -1671,6 +1787,8 @@ func _reset_run(choose: bool = true) -> void:
 	if is_server:
 		camps.plan()
 	builds.new_run()
+	respawns.clear()
+	teams.new_run()
 	for p: Player in players.values():
 		p.reset_status()
 		p.own_size = 1.0
@@ -1681,7 +1799,7 @@ func _reset_run(choose: bool = true) -> void:
 		p.gold = 0.0
 		p.hp = p.stats["max_health"]
 		p.mana = p.stats["max_mana"]
-		p.teleport(level.player_spawn_point(rng))
+		respawns.place(p, "start", level.player_spawn_point(rng))
 	spectators.reset()
 	for rp in ready_peers:
 		if not _reachable(rp):
@@ -1763,6 +1881,7 @@ func _ready_from(peer: int, character: String, n: int) -> void:
 	ready_peers[peer] = true
 	var returning := saved_players.has(pname)
 	var np := _join_player(peer, pname, character)
+	teams.send_to(peer)
 	for rp in ready_peers:
 		if _reachable(rp):
 			_s_spawn_player.rpc_id(rp, np.peer_id, np.player_name, np.items, np.position, np.yaw, np.pitch,
@@ -1771,6 +1890,7 @@ func _ready_from(peer: int, character: String, n: int) -> void:
 	objectives.send_to(peer)
 	currencies.send_to(peer)
 	looks.send_to(peer)
+	respawns.send_to(peer)
 	entered.emit()
 	print("[server] %s entered the world (%d players)" % [pname, players.size()])
 	# Test switch (--test-items=id:count,id): starting items.
@@ -1783,7 +1903,7 @@ func _ready_from(peer: int, character: String, n: int) -> void:
 	Hooks.emit("player.joined", {"world": self, "player": {"kind": "player", "id": np.peer_id}, "name": pname,
 		"returning": returning})
 	if run_over:
-		_s_run_over.rpc_id(peer, run_summary)
+		_s_run_over.rpc_id(peer, _summary_for(peer))
 		_send_restart_votes()
 	elif paused:
 		_send_pause([peer])
@@ -1824,7 +1944,10 @@ func _join_player(peer: int, pname: String, character: String) -> Player:
 		unlocks.send_skins()
 		print("[server] restored %s: hp=%.0f mana=%.0f gold=%.0f items=%s at %s" % [
 			pname, np.hp, np.mana, np.gold, np.items, np.position])
+	teams.entered(peer, pname)
 	spectators.entered(np, returning)
+	if np.alive:
+		respawns.place(np, "joined" if _run_begun else "start", np.position)
 	return np
 
 
@@ -2510,7 +2633,8 @@ func _client_event(e: Array) -> void:
 				Sfx.play("hud_message")
 		"died":
 			if hud:
-				hud.toast(tr("HUD_PLAYER_DIED") % e[1], Palette.DANGER)
+				hud.toast(tr("HUD_PLAYER_DIED") % e[1] if e.size() < 3
+					else tr("HUD_PLAYER_KILLED") % [e[2], e[1]], Palette.DANGER)
 			Sfx.play("player_died" if local_player and e[1] == local_player.player_name else "ally_died")
 		"revived":
 			if hud:

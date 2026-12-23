@@ -1,6 +1,7 @@
 class_name FriendlyFire
-## Server: which other players a player's attack reaches when friendly fire is on. The damage itself goes
-## through Combat like any other. All of these return nothing while friendly fire is off.
+## Server: which other players an attack reaches: those the attacker is hostile to (World.hostile), with friendly
+## fire on or of another team. The damage itself goes through Combat like any other. All of these return nothing while
+## friendly fire is off and nobody is in a team.
 
 ## A player's body: a capsule from feet + LOW to feet + HIGH, RADIUS thick (as ProjectileWorld's).
 const RADIUS := 0.4
@@ -8,21 +9,16 @@ const LOW := 0.4
 const HIGH := 1.4
 
 
-## The living players other than `shooter`.
-static func _others(world: World, shooter: Dictionary) -> Array[Player]:
+## The living players the attacks of `shooter` reach. The attacks of a hostile enemy or entity find them their own way
+## (enemy_shot: all but the ray).
+static func _others(world: World, shooter: Dictionary, enemy_shot: bool = false) -> Array[Player]:
 	var out: Array[Player] = []
-	if not world.friendly_fire or shooter.get("kind") != "player":
+	var kind: String = shooter.get("kind", "none")
+	if kind == "none" or (kind == "player" and not world.friendly_fire and not world.teams.active) \
+			or (kind in ["enemy", "entity"] and not enemy_shot and not world.teams.active):
 		return out
 	for p: Player in world.players.values():
-		if p.alive and p.peer_id != shooter.id:
-			out.append(p)
-	return out
-
-
-static func _living(world: World) -> Array[Player]:
-	var out: Array[Player] = []
-	for p: Player in world.players.values():
-		if p.alive:
+		if p.alive and world.teams.hostile(shooter, {"kind": "player", "id": p.peer_id}):
 			out.append(p)
 	return out
 
@@ -43,11 +39,11 @@ static func in_cone(world: World, p: Player, reach: float, half_angle: float) ->
 	return out
 
 
-## The nearest player along a ray (the ray of an enemy or an entity reaches them with friendly fire off too), closer than `max_range`: {"body", "distance"}, or an empty dictionary.
-## `dir` has unit length.
+## The nearest player along a ray (that of an enemy or an entity reaches them with friendly fire off too), closer than
+## `max_range`: {"body", "distance"}, or an empty dictionary. `dir` has unit length.
 static func on_ray(world: World, shooter: Dictionary, origin: Vector3, dir: Vector3, max_range: float) -> Dictionary:
 	var best := {}
-	for other in _living(world) if shooter.get("kind") in ["enemy", "entity"] else _others(world, shooter):
+	for other in _others(world, shooter, true):
 		var size := other.size_scale()
 		var near := Geometry3D.get_closest_points_between_segments(origin, origin + dir * max_range,
 			other.position + Vector3(0.0, LOW * size, 0.0), other.position + Vector3(0.0, HIGH * size, 0.0))

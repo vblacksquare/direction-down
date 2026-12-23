@@ -141,13 +141,25 @@ class Trigger:
 		if is_player() or world.enemies.sides.fights_for_players(owner):
 			var e := world.enemies
 			var r2 := radius * radius
+			var team := world.teams.of_body(owner)
+			var peer: int = owner.id if is_player() else 0
 			for i in e.size:
-				if e.alive[i] == 1 and e.hp[i] > 0.0 and not e.spared(i) and e.pos[i].distance_squared_to(at) <= r2:
+				if e.alive[i] == 1 and e.hp[i] > 0.0 and e.pos[i].distance_squared_to(at) <= r2:
+					var theirs := e.sides.team_id(i)
+					if theirs == team if team != "" and theirs != "" else e.sides.spared(i, peer):
+						continue
 					var body := {"kind": "enemy", "id": i}
 					if body not in skip:
 						out.append(body)
 						if out.size() >= most:
 							break
+			# Players of other teams are foes too.
+			if team != "":
+				for p: Player in world.players.values():
+					var body := {"kind": "player", "id": p.peer_id}
+					if p.alive and Teams.apart(team, world.teams.team_of(p.peer_id)) \
+							and p.position.distance_to(at) <= radius and body not in skip and out.size() < most:
+						out.append(body)
 		else:
 			for p: Player in world.players.values():
 				var body := {"kind": "player", "id": p.peer_id}
@@ -159,7 +171,8 @@ class Trigger:
 					if body not in skip and out.size() < most:
 						out.append(body)
 		if world.entities.targetable > 0:
-			for body in world.entities.around(at, radius, world.enemies.sides.team_of(owner), true):
+			for body in world.entities.around(at, radius, world.enemies.sides.team_of(owner), true,
+					world.teams.of_body(owner)):
 				if body not in skip and out.size() < most:
 					out.append(body)
 		return out
@@ -235,6 +248,7 @@ func _init(p_world: World) -> void:
 	Hooks.on("damage.before", _on_damage_before, -100)
 	Hooks.on("damage.after", _on_damage_after)
 	Hooks.on("enemy.killed", _on_kill)
+	Hooks.on("player.killed", _on_player_killed)
 	Hooks.on("ability.used", _on_ability)
 	Hooks.on("player.dying", _on_dying)
 	Hooks.on("run.tick", _on_tick)
@@ -386,6 +400,16 @@ func _on_kill(ctx: Dictionary) -> void:
 			effects[def.id] = n
 	_kills.append([chain, ctx.attacker.id, ctx.position,
 		world.enemies.max_hp[slot], effects, str(ctx.elite)])
+
+
+## A player brought down counts for the kill triggers only where the teams are enemies.
+func _on_player_killed(ctx: Dictionary) -> void:
+	if ctx.world != world or _kills.size() >= MAX_KILLS_QUEUED or ctx.attacker.kind != "player" \
+			or not Teams.apart(world.teams.team_of(ctx.attacker.id), world.teams.team_of(ctx.player.id)):
+		return
+	var victim: Player = world.players[ctx.player.id]
+	_kills.append([int((ctx.tags as Dictionary).get("chain_depth", 0)), ctx.attacker.id, victim.middle(),
+		float(victim.stats["max_health"]), ctx.effects, ""])
 
 
 func _on_ability(ctx: Dictionary) -> void:

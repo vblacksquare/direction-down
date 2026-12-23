@@ -119,11 +119,12 @@ func build(from: Vector3, regroup: bool, sides: Array[Plane] = []) -> Array:
 
 
 ## A bar over every entity that can be hurt, as an ally has one; {"entity": id} instead of enemy slots. With enemy
-## bars off only those of the players' side.
+## bars off only those of the players' side. Another team's is a foe's.
 func _entity_bars(from: Vector3) -> Array:
 	var out: Array = []
 	for e: Dictionary in world.entities.list.values():
-		var ally: bool = e.team == EnemySides.PLAYERS
+		var ally: bool = e.team == EnemySides.PLAYERS \
+			and not Teams.apart(world.teams.team_of(multiplayer.get_unique_id()), world.teams.of_body(Entities.ref(e.id)))
 		var at: Vector3 = e.position
 		if e.max_health <= 0.0 or not (ally or Settings.values.enemy_bars) or from.distance_to(at) > REACH:
 			continue

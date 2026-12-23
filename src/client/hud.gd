@@ -1018,8 +1018,13 @@ func _update_team() -> void:
 			_team_box.add_child(row)
 			_team[peer] = {"strip": row, "name": name_label, "bar": bar, "state": state}
 		var t: Dictionary = _team[peer]
+		var team := TeamLook.of(world, peer)
+		# The list is of one's own: another team's players show only where their health may be seen.
+		(t.strip as Control).visible = TeammateInfo.health_shown(p)
+		(t.name as Label).add_theme_color_override("font_color", TeamLook.color_of(team) if team else UiStyle.bone)
 		var watched := world.spectator != null and world.spectator.target() == p
-		(t.name as Label).text = ("▶ " if watched else "") + p.player_name.to_upper()
+		(t.name as Label).text = ("▶ " if watched else "") + (TeamLook.sign_of(team) + " " if team else "") \
+			+ p.player_name.to_upper()
 		(t.state as Label).text = TeammateInfo.status(p).to_upper()
 		var share: float = p.hp / maxf(p.stats.get("max_health", 100.0), 1.0) if p.alive else 0.0
 		(t.bar as HudWidgets.ThinBar).set_ratio(share)

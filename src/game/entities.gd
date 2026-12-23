@@ -174,11 +174,11 @@ func count() -> int:
 
 ## The bodies in a blow's sweep: within `reach` of `origin` and `half_angle` degrees of the level `forward`.
 func in_cone(origin: Vector3, forward: Vector3, reach: float, half_angle: float, team: int,
-		spare: bool) -> Array[Dictionary]:
+		spare: bool, players: String = "") -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
 	var ahead := Vector2(forward.x, forward.z).normalized()
 	for e: Dictionary in list.values():
-		if e.max_health <= 0.0 or e.health <= 0.0 or (spare and e.team == team) or gap(e, origin) > reach:
+		if e.max_health <= 0.0 or e.health <= 0.0 or spares(e, team, spare, players) or gap(e, origin) > reach:
 			continue
 		var to := Vector2(e.position.x - origin.x, e.position.z - origin.z)
 		if to.length() < def_of(e).radius + 0.8 or to.normalized().dot(ahead) >= cos(deg_to_rad(half_angle)):
@@ -328,24 +328,46 @@ func effect(id: int, e: int) -> Array:
 
 # --- Targets (server) -----------------------------------------------------------
 
-## The entities of another side than `team` that can be hurt and are there.
-func foes(team: int) -> Array:
+## The team of players (Teams) an entity of theirs belongs to: its owner's, "" for none.
+func team_id(id: int) -> String:
+	var e: Dictionary = list.get(id, {})
+	if not world.teams.active or e.is_empty() or e.team != EnemySides.PLAYERS:
+		return ""
+	if e.owner > 0:
+		return world.teams.team_of(e.owner)
+	if e.owner <= -REF_BASE:
+		return team_id(id_of(e.owner)) if id_of(e.owner) != id else ""
+	return world.enemies.sides.team_id(world.enemies.sides.slot_of(e.owner)) if e.owner < 0 and world.enemies else ""
+
+
+## Whether an attack for the side `team` passes over an entity: one of that side, if `spare`. `players` is the team of
+## players it is of: what belongs to another team is never passed over, what belongs to the same one always.
+func spares(e: Dictionary, team: int, spare: bool, players: String) -> bool:
+	if e.team != team:
+		return false
+	var theirs := team_id(e.id) if players != "" else ""
+	return spare if theirs == "" else theirs == players
+
+
+## The entities of another side than `team` (or of another team's than `players`) that can be hurt and are there.
+func foes(team: int, players: String = "") -> Array:
 	var out: Array = []
 	if targetable == 0:
 		return out
 	for e: Dictionary in list.values():
-		if e.team != team and e.max_health > 0.0 and e.health > 0.0:
+		if not spares(e, team, true, players) and e.max_health > 0.0 and e.health > 0.0:
 			out.append(e)
 	return out
 
 
-## The first one a shot of `team` meets along a ray, closer than `max_range`: {"id", "distance"}, or empty. spare: those
-## of `team` are passed over.
-func on_ray(origin: Vector3, dir: Vector3, max_range: float, team: int, spare: bool, except: int = 0) -> Dictionary:
+## The first one a shot of `team` meets along a ray, closer than `max_range`: {"id", "distance"}, or empty. spare,
+## players: as in spares().
+func on_ray(origin: Vector3, dir: Vector3, max_range: float, team: int, spare: bool, except: int = 0,
+		players: String = "") -> Dictionary:
 	var best := {}
 	var far := max_range
 	for e: Dictionary in list.values():
-		if e.max_health <= 0.0 or e.health <= 0.0 or e.id == except or (spare and e.team == team):
+		if e.max_health <= 0.0 or e.health <= 0.0 or e.id == except or spares(e, team, spare, players):
 			continue
 		var t := ray_distance(e, origin, dir)
 		if t >= 0.0 and t <= far:
@@ -354,11 +376,12 @@ func on_ray(origin: Vector3, dir: Vector3, max_range: float, team: int, spare: b
 	return best
 
 
-## Bodies of those that can be hurt within `radius` of a point, the nearest first. spare: those of `team` are left out.
-func around(point: Vector3, radius: float, team: int, spare: bool) -> Array[Dictionary]:
+## Bodies of those that can be hurt within `radius` of a point, the nearest first. spare, players: as in spares().
+func around(point: Vector3, radius: float, team: int, spare: bool,
+		players: String = "") -> Array[Dictionary]:
 	var found: Array = []
 	for e: Dictionary in list.values():
-		if e.max_health <= 0.0 or e.health <= 0.0 or (spare and e.team == team):
+		if e.max_health <= 0.0 or e.health <= 0.0 or spares(e, team, spare, players):
 			continue
 		var away := gap(e, point)
 		if away <= radius:

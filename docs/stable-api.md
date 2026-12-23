@@ -91,7 +91,13 @@ What `api.after` returns.
 | `func looks_of(ref: Dictionary) -> PackedStringArray` | The ids of the looks a body wears (since 1.18) |
 | `func after(seconds: float, fn: Callable) -> void` | Server: calls `fn` later in match time |
 | `func push_event(e: Array) -> void` | Server: an effect for every client; may be lost |
-| `func finish_run(won: bool) -> void` | Server: ends the run |
+| `func finish_run(won: bool, winners: Variant = null) -> void` | Server: ends the run; since 1.18 `winners` (a team id or peers) when only some have won |
+| `func hostile(a: Dictionary, b: Dictionary) -> bool` | Since 1.18: whether the attacks of one body go for another and reach it |
+| `func team_of(peer: int) -> String` | Since 1.18: the team of a player, "" for none |
+| `func team_members(id: String) -> Array[int]` | Since 1.18: the peers of a team |
+| `func set_team(peer: int, team_id: String) -> bool` | Server, since 1.18: puts a player into a team, "" into none |
+| `func respawn(target: Dictionary, options: Dictionary = {}) -> bool` | Server, since 1.18: brings a dead player back after a countdown: `{"delay", "position", "health"}` |
+| `func chain_bodies(shooter: Dictionary, from: Vector3, reach: float, jumps: int, skip: Array = []) -> Array[Dictionary]` | Server, since 1.18: `chain_targets` as body references, through hostile players too |
 | `func change_level(wanted: Dictionary = {}) -> void` | Server: goes on to another level |
 | `func revive_player(target: Dictionary, by: Dictionary = {"kind": "none"}, health_fraction := -1.0, in_place := false) -> bool` | Server: brings a dead player back |
 | `var currencies: Currencies` | Currencies |
@@ -381,8 +387,8 @@ Client: visual effects by id, see `api.vfx`.
 | --- | --- |
 | `func system(key: String, values: Array = [], but: int = 0) -> void` | Server: a notice to everyone, a translation key and what fills its "%s" |
 | `func tell(peer: int, key: String, values: Array = []) -> void` | ... to one player |
-| `func say(peer: int, text: String) -> bool` | Server: a line as if the player had typed it |
-| `func say_phrase(peer: int, id: String) -> bool` | Server: ... a quick phrase |
+| `func say(peer: int, text: String, team_only: bool = false) -> bool` | Server: a line as if the player had typed it (since 1.18 optionally for their team only) |
+| `func say_phrase(peer: int, id: String, team_only: bool = false) -> bool` | Server: ... a quick phrase |
 | `func note(text: String, failed: bool = false) -> void` | Client: a line only this computer sees |
 | `var lines: Array[Dictionary]` | Client: what is in the chat, oldest first |
 | `func is_muted(player_name: String) -> bool` | Client: whether this computer mutes a player |

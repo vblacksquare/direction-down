@@ -31,6 +31,7 @@ var planet_dress: Dictionary = {}
 var weathers: Dictionary = {}  # id -> WeatherDef
 var ground_marks: Dictionary = {}  # id -> GroundMarkDef
 var modes: Dictionary = {}     # id -> GameModeDef
+var teams: Dictionary = {}     # id -> TeamDef
 var difficulties: Dictionary = {}  # id -> DifficultyDef
 var modifiers: Dictionary = {}     # id -> ModifierDef
 var achievements: Dictionary = {}  # id -> AchievementDef
@@ -275,6 +276,11 @@ func register_mode(def: GameModeDef) -> void:
 	modes[def.id] = def
 
 
+func register_team(def: TeamDef) -> void:
+	_note_replaced("team", teams.get(def.id), def)
+	teams[def.id] = def
+
+
 func register_difficulty(def: DifficultyDef) -> void:
 	_note_replaced("difficulty", difficulties.get(def.id), def)
 	difficulties[def.id] = def
@@ -479,6 +485,7 @@ func clear() -> void:
 	phrases.clear()
 	access_presets.clear()
 	modes.clear()
+	teams.clear()
 	difficulties.clear()
 	modifiers.clear()
 	achievements.clear()

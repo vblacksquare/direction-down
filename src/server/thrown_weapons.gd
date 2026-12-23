@@ -314,7 +314,7 @@ func _bodies(p: Player, f: Flight, from: Vector3, to: Vector3) -> Array:
 	var out: Array = []
 	var enemies := world.enemies
 	for e in enemies.size:
-		if enemies.alive[e] == 0 or enemies.spared(e):
+		if enemies.alive[e] == 0 or enemies.sides.spared(e, p.peer_id):
 			continue
 		var centre := enemies.center_of(e)
 		var near := Geometry3D.get_closest_point_to_segment(centre, from, to)
@@ -323,7 +323,8 @@ func _bodies(p: Player, f: Flight, from: Vector3, to: Vector3) -> Array:
 			if not f.met.has(world.encode_ref(body)):
 				out.append([from.distance_to(near), body])
 	for e: Dictionary in world.entities.list.values():
-		if e.max_health <= 0.0 or e.health <= 0.0 or (e.team == EnemySides.PLAYERS and not world.friendly_fire):
+		if e.max_health <= 0.0 or e.health <= 0.0 or world.entities.spares(e, EnemySides.PLAYERS,
+				not world.friendly_fire, world.teams.team_of(p.peer_id)):
 			continue
 		var along := Entities.ray_distance(e, from, from.direction_to(to))
 		var body := Entities.ref(e.id)

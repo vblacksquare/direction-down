@@ -29,13 +29,14 @@ var open := false
 var host_secret := ""
 var countdown := 0.0
 var countdown_length := COUNTDOWN
-## Peer id -> {"character": String, "ready": bool, "host": bool}. Everybody who joined, lobby open or not.
+## Peer id -> {"character": String, "ready": bool, "host": bool, "team": String, "picked": bool}. Everybody who joined,
+## lobby open or not. The team is that of a mode with teams (Teams), "" otherwise; "picked": chosen by the player.
 var members: Dictionary = {}
 
 # --- Client ------------------------------------------------------------------
 
 ## The server's last word: {"open", "countdown", "settings", "host_known",
-## "members": [[peer, name, character, ready, host]]}.
+## "members": [[peer, name, character, ready, host, team (only with one)]]}.
 var state: Dictionary = {}
 ## The level to build on entering the World (Stages.info).
 var level_info: Dictionary = {}
@@ -83,7 +84,7 @@ func join(peer: int, character: String, secret: String = "") -> void:
 	if not Net.accepted_peers.has(peer) or members.has(peer):
 		return
 	members[peer] = {"character": _played_character(peer, character), "ready": false,
-		"host": host_secret != "" and secret == host_secret}
+		"host": host_secret != "" and secret == host_secret, "team": "", "picked": false}
 	_send_host()
 	if open:
 		_evaluate()
@@ -118,6 +119,22 @@ func set_character(peer: int, character: String) -> void:
 		_broadcast()
 
 
+## A player picks a team, in a mode whose "team_choice" is "pick". False: refused.
+func set_team(peer: int, team: String) -> bool:
+	if not open or not members.has(peer) or GameModeDef.now().team_choice != "pick" or team not in Teams.of_mode():
+		return false
+	members[peer].team = team
+	members[peer].picked = true
+	_broadcast()
+	return true
+
+
+## Deals everybody into the mode's teams (Teams.deal), while the lobby is open.
+func _deal() -> void:
+	if open:
+		Teams.deal(Teams.of_mode(), members, GameModeDef.now().team_choice != "pick")
+
+
 ## The host changes settings. False: refused (not the host, or the lobby is closed).
 func change_settings(peer: int, values: Dictionary) -> bool:
 	if not open or not members.has(peer) or not members[peer].host:
@@ -147,6 +164,7 @@ func apply_settings() -> void:
 
 ## Everybody was ready long enough: the run begins.
 func start() -> void:
+	_deal()
 	open = false
 	countdown = 0.0
 	world.awaiting_players = true
@@ -196,7 +214,11 @@ func current_state() -> Dictionary:
 	var list: Array = []
 	for peer: int in members:
 		var m: Dictionary = members[peer]
-		list.append([peer, Net.accepted_peers.get(peer, "?"), m.character, m.ready, m.host])
+		var row := [peer, Net.accepted_peers.get(peer, "?"), m.character, m.ready, m.host]
+		# A sixth entry only in a mode with teams.
+		if m.get("team", "") != "":
+			row.append(m.team)
+		list.append(row)
 	var shown := settings.to_dict()
 	shown.modifiers = settings.run_options().modifiers
 	return {"open": open, "countdown": countdown, "settings": shown,
@@ -228,6 +250,7 @@ func _connected(peer: int) -> bool:
 
 
 func _broadcast() -> void:
+	_deal()
 	var now := current_state()
 	for peer: int in members:
 		if _connected(peer):
@@ -264,7 +287,7 @@ func _tell_hooks() -> void:
 	for peer: int in members:
 		var m: Dictionary = members[peer]
 		list.append({"peer": peer, "name": Net.accepted_peers.get(peer, "?"), "character": m.character,
-			"ready": m.ready, "host": m.host})
+			"ready": m.ready, "host": m.host, "team": m.get("team", "")})
 	var now := [settings.mode, settings.difficulty, options, list].hash()
 	if now == _told:
 		return
@@ -304,6 +327,12 @@ func _c_set_character(character: String) -> void:
 
 
 @rpc("any_peer", "reliable")
+func _c_set_team(team: String) -> void:
+	if world:
+		set_team(multiplayer.get_remote_sender_id(), team)
+
+
+@rpc("any_peer", "reliable")
 func _c_set_settings(values: Dictionary) -> void:
 	if world:
 		change_settings(multiplayer.get_remote_sender_id(), values)
@@ -322,6 +351,10 @@ func send_ready(ready: bool) -> void:
 
 func send_character(character: String) -> void:
 	_c_set_character.rpc_id(1, character)
+
+
+func send_team(team: String) -> void:
+	_c_set_team.rpc_id(1, team)
 
 
 func send_settings(values: Dictionary) -> void:
