@@ -43,7 +43,9 @@ func _run() -> void:
 	_lobby.start_requested.connect(_enter)
 	Net.args["autoplay"] = "true"
 	_port = Net.find_free_port()
-	_spawn(["--server", "--local", "--no-lobby", "--port=%d" % _port, "--test-boss=0.02", "--test-evacuation=3",
+	# Long enough for every bot to get aboard, through the Keeper's flood too: this client's own press in the zone is a
+	# vote to fly home, and left alone aboard it would end the run.
+	_spawn(["--server", "--local", "--no-lobby", "--port=%d" % _port, "--test-boss=0.02", "--test-evacuation=7",
 		"--invulnerable", "--max-enemies=15", "--tick-budget=0", "--seed=1", "--quit-after-sec=110"])
 	_check("connected", await _connect(), true)
 	for i in BOTS:
