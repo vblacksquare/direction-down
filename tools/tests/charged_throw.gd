@@ -76,8 +76,10 @@ func _check_lightning() -> void:
 		_throw(p, c[1])
 		for i in 40:
 			_tick(p, [])
-		var bolts := _world.events.filter(func(e: Array) -> bool: return e[0] == "skybolt")
-		_check("%s: bolts from the sky" % c[0], bolts.size(), c[3])
+		var bolts := _world.events.filter(func(e: Array) -> bool: return e[0] == "spear_bolt")
+		_check("%s: bursts of lightning" % c[0], bolts.size(), c[3])
+		_check("%s: ... each in the body, going level" % c[0],
+			bolts.all(func(e: Array) -> bool: return is_zero_approx((e[2] as Vector3).y)), true)
 		_check("%s: the one beside it is hurt" % c[0], _world.enemies.hp[beside] < 100000.0, c[3] == 1)
 		if c[3] == 1 and c[2] > 1.0:
 			var lost: float = c[2] - _world.enemies.hp[first]
@@ -92,7 +94,7 @@ func _check_lightning() -> void:
 	for i in 40:
 		_tick(p, [])
 	_check("one throw is one bolt, however many it goes through",
-		_world.events.filter(func(e: Array) -> bool: return e[0] == "skybolt").size(), 1)
+		_world.events.filter(func(e: Array) -> bool: return e[0] == "spear_bolt").size(), 1)
 	_world.enemies.clear()
 	_world.thrown.clear()
 
@@ -117,7 +119,7 @@ func _check_fist() -> void:
 	for i in 60:
 		_tick(p, [])
 	_check("it goes through all in the fist", caught.filter(func(i: int) -> bool: return _world.enemies.hp[i] < 100000.0 - 50.0).size(), 6)
-	_check("... with one bolt", _world.events.filter(func(e: Array) -> bool: return e[0] == "skybolt").size(), 1)
+	_check("... with one bolt", _world.events.filter(func(e: Array) -> bool: return e[0] == "spear_bolt").size(), 1)
 	_world.enemies.clear()
 	_world.thrown.clear()
 
