@@ -41,9 +41,9 @@ are unverified for everything here.
 | Requirement | Status | Proof |
 |---|---|---|
 | Sci-fi setting, players are the invaders | done | item lore in `mods/core/lang/ru.json` |
-| Fauna first, the natives' army as difficulty grows | partly | enemies have `min_difficulty`; one army type (wisp), no "alarm" moment |
+| Fauna first, the natives' army as difficulty grows | done | four army enemies (`mods/core/army.gd`) join when the alarm goes up at difficulty 2.2 (`AlarmDef`); not yet seen in play |
 | Short intro | missing | nothing in the menu or at a run's start |
-| Lore in item and enemy descriptions | partly | items have lore; enemies have no descriptions |
+| Lore in item and enemy descriptions | partly | items and the army's enemies have lore; the fauna has none |
 | Unlockable records | missing | deferred with unlocks |
 
 ## 6. Character

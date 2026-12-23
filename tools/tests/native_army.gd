@@ -36,6 +36,7 @@ func _physics_process(_delta: float) -> void:
 	_check_herald()
 	_check_mortar()
 	_check_stinger()
+	_check_client()
 	print("[test] native army: %s" % ("ok" if _failed == 0 else "%d failed" % _failed))
 	get_tree().quit(1 if _failed > 0 else 0)
 
@@ -172,6 +173,43 @@ func _check_stinger() -> void:
 	_check("the stinger flies", high > 3.0, true)
 	_check("... comes down to strike", low < 0.6, true)
 	_check("... and hurts who stays", _p.hp < hp, true)
+
+
+## What a client shows: the alarm's mark and flares, and the mortar's shell flying into its circle.
+func _check_client() -> void:
+	var client := World.new()
+	client.name = "Client"
+	add_child(client)
+	client.hud = Hud.new()
+	client.add_child(client.hud)
+	var view := AlarmView.new()
+	client.add_child(view)
+	view.setup(client)
+	client.alarm_view = view
+	client._client_event(["alarm", "natives", false])
+	_check("the alarm is shown", [view._marks.keys(), view._flares.size()], [["natives"], 9])
+	_check("... and told in words", client.hud._toasts.get_child_count(), 1)
+	view._process(0.5)
+	view.reset()
+	_check("a new run takes the mark away", view._marks.keys(), [])
+	client._s_alarms(["natives"])
+	_check("one who joins gets the mark alone", [view._marks.keys(), view._flares.size()], [["natives"], 0])
+
+	_clear()
+	var i := _spawn("army_mortar", Vector3(0.0, 0.0, -16.0))
+	_world.enemy_attacks.cast(Content.enemy_attacks["army_lob"], i, _world.enemies.pos[i])
+	var telegraph: Dictionary = _world.enemy_attacks.telegraphs()[0]
+	client.boss_view = BossView.new()
+	client.add_child(client.boss_view)
+	client.boss_view.setup(client)
+	client.boss_view.add_telegraph(telegraph)
+	var lobs := client.boss_view.find_children("*", "Node3D", true, false).filter(func(n: Node) -> bool: return n is LobView)
+	_check("the shell is seen flying", lobs.size(), 1)
+	var lob: LobView = lobs[0]
+	lob._process(float(telegraph.windup) * 0.5)
+	_check("... high on the way", lob._balls[0].position.y > 3.0, true)
+	lob._process(float(telegraph.windup))
+	_check("... and lands in the circle", lob._balls[0].position.distance_to(telegraph.points[0]) < 0.1, true)
 
 
 func _check(what: String, got: Variant, want: Variant) -> void:
