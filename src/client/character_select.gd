@@ -62,6 +62,8 @@ func pick(id: String) -> void:
 	for card_id: String in _cards:
 		(_cards[card_id] as Button).set_pressed_no_signal(card_id == id)
 		(_cards[card_id].get_node("Mark") as Control).visible = card_id == id
+	# The pickers and buttons on the right lie nearer than the list: the pad's way to it is up from "back".
+	_back.focus_neighbor_top = _back.get_path_to(_cards[id])
 	if stage:
 		stage.set_accent(_chosen.color)
 		stage.show_model(Models.path_of(id))
