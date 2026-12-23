@@ -148,7 +148,33 @@ Snapshots, above 1,500 enemies:
 
 This changed the enemy packet format: a server and a client of different builds do not understand each other.
 
-CLIENT_TABLE
+### The client with a horde
+
+The client's scripts a frame, ms, spiders after the player (`perf.sh horde_client`, best of three runs):
+
+| Spiders | 300 | 1,000 | 2,500 | 3,000 | 10,000 |
+|---|---:|---:|---:|---:|---:|
+| Before | 2.7 | 3.8 | 7.5 | 9.1 | 28.1 |
+| After | 2.7 | 2.7 | 3.1 | 3.4 | 5.4 |
+
+At 10,000 the drawing and animating went from 15.2 to 2.1 ms, the health bars from 8.6 to 0.2, decoding snapshots from
+0.3 to 0.8 (an enemy drawn by the graphics card costs its script time there).
+
+Above 600 enemies (until fewer than 450, `EnemyView.HORDE_FROM`):
+
+- an enemy with nothing going on is drawn by `EnemyHordeView`: the graphics card moves it between two words of the
+  server and plays its stride, by the same sum as the script path, so it looks the same. Whatever happens to it (a hit,
+  a shove, an attack, an effect close by, an appearance, a mod's look) brings it back to the script path for as long as
+  it shows. Elites, flyers, chargers, types drawn by a mod's scene and allies stay there, as do all of them while the
+  ground moves under them (a level with movers);
+- what asks for the enemies near a point goes by a grid (`EnemyCells`);
+- only those within 30 m of the camera cast shadows: all of them in every shadow cascade cost the graphics card several
+  times what drawing them does;
+- health bars are of the 60 nearest, the elites, the allies, the one aimed at and those just struck;
+- beyond 25 m an enemy under an effect keeps its tint but neither pulses nor has flames;
+- the minimap counts a square of 4 m with a dozen or more as one point;
+- a far enemy heard of seldom is carried on along its last way till the next word of it, so the crowd flows; one that
+  turned meanwhile swings over to where it is.
 
 ### What is given up, and what is not done
 
@@ -159,10 +185,10 @@ CLIENT_TABLE
   and up to 19 bodies in a square metre against 6. Up to 6,000 the two are alike.
 - **Deep in the crowd it is rough**: beyond 15 m an enemy moves in steps of up to 0.2 s, does not climb over another
   and overlaps its neighbours more than before.
-- **The graphics card** was not measured (no window). Neither was a real network: the figures are bytes before
-  compression.
-
-CLIENT_SCRIPTS
+- **The graphics card** is now what limits a client at 10,000 (measured windowless on an Apple GPU). Drawing a horde
+  by squares of ground costs it somewhat more than the script path, which left out every body not in sight: on one and
+  the same scene about 25 ms against 21.
+- **A real network** was not measured: the figures are bytes before compression.
 
 ## What was done
 
