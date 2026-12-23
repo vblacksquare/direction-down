@@ -67,6 +67,45 @@ const DEFAULT_RULES := {
 	## Relief that is continuous over the whole world: peak height (m) and wavelength (m) of the first layer.
 	"macro_amplitude": 4.0,
 	"macro_wavelength": 150.0,
+	## Real differences in height, drawn by every run from its seed (LevelRelief); false: none, the level as above.
+	## A planet of its own has them only when its rules say "relief": true (planet_rules).
+	"relief": true,
+	## The share of runs that stay as flat as that. The others multiply the macro relief's peak by `relief_scale` and
+	## its wavelength by `relief_stretch` (longer, so that twice the height is not twice as steep), and get raised
+	## land of one of `highland_shapes`.
+	"relief_flat_chance": 0.2,
+	"relief_scale": 2.0,
+	"relief_stretch": 1.3,
+	## The raised land: the share of the map that is high, and how high above the low land, metres (give or take
+	## `highland_height_spread` of it from run to run).
+	"highland_share": 0.3,
+	"highland_height": 12.0,
+	"highland_height_spread": 0.15,
+	## The shapes a run draws from, by id: {"weight", "form" (LevelRelief.FORMS), "share" and "height" (a multiplier)
+	## for this shape alone, "count" for "spots"}; or "field" instead of "form", a Callable (LevelRelief.field).
+	"highland_shapes": {
+		"edge": {"weight": 1.0, "form": "side"},
+		"two_edges": {"weight": 0.8, "form": "sides"},
+		"plateau": {"weight": 1.0, "form": "centre"},
+		"hollow": {"weight": 0.8, "form": "rim", "share": 0.55},
+		"terrace": {"weight": 0.8, "form": "diagonal", "share": 0.4},
+		"mesas": {"weight": 0.8, "form": "spots", "count": 2, "share": 0.2},
+	},
+	## How far noise moves the border of the high land, metres.
+	"highland_wander": 45.0,
+	## The hillside runs over this many metres: the shortest is steep, rock showing; the longest a gentle way up.
+	## Ramps of `highland_ramp_run`, `highland_ramp_width` wide, stand no further than `highland_ramp_spacing` apart
+	## along the border.
+	"highland_run_min": 20.0,
+	"highland_run_max": 55.0,
+	"highland_ramp_run": 62.0,
+	"highland_ramp_width": 70.0,
+	"highland_ramp_spacing": 100.0,
+	## Under structures, ponds, big pieces with props and the boss's site the ground is flat; round them it climbs or
+	## falls by no more than this much per metre.
+	"relief_pad_slope": 0.4,
+	## Test switch (--relief=KIND): a kind the run takes whatever it drew: "flat", a shape id, "raised" (any shape).
+	"relief_force": "",
 	## Around the spawn and the target the ground blends into flat over this many metres.
 	"flatten_distance": 24.0,
 	## The rivers: on or off, how many (side by side, edge to edge of the world, `river_spacing` metres apart), half
@@ -109,6 +148,13 @@ class Layout:
 	var boxes: Array = []
 	## Explosion craters, Vector4(x, z, radius, depth).
 	var craters: Array[Vector4] = []
+	## What the run drew of the relief: "" without the rules' relief, LevelRelief.KIND_FLAT, or a shape id.
+	var relief_kind := ""
+	## The raised land, null on a flat run.
+	var relief: LevelRelief
+	## The lowest and highest ground, metres; both 0 unless there is raised land.
+	var lowest := 0.0
+	var highest := 0.0
 	## The first river: its centre line every 2 m, half width and water surface height at each point; empty
 	## when there is none.
 	var river_points := PackedVector2Array()
@@ -166,9 +212,11 @@ class Layout:
 	func samples() -> int:
 		return total * LevelPieceDef.STEPS + 1
 
-	## The continuous low-frequency relief at (x, z), metres: a few metres up and down, gentle slopes.
+	## The continuous low-frequency relief at (x, z), metres: swells of a few metres, and on a run with raised land
+	## that too (0 at the spawn then). Under what is kept flat the ground differs from it (LevelTerrain).
 	func macro_offset(x: float, z: float) -> float:
-		return macro_amplitude * (LevelNoise.fbm(x, z, macro_wavelength, 2, macro_seed) - 0.5) * 4.0
+		var swell := macro_amplitude * (LevelNoise.fbm(x, z, macro_wavelength, 2, macro_seed) - 0.5) * 4.0
+		return swell + relief.at(x, z) - relief.base if relief else swell
 
 	## Terrain height under (x, z): the surface of the triangles the collision and the mesh use
 	## (each metre square is cut along its (x0, z0) - (x1, z1) diagonal). 0 outside the square.
@@ -213,9 +261,20 @@ static func triangle_height(h00: float, h10: float, h01: float, h11: float, fx: 
 
 ## The rules with the defaults filled in for whatever `rules` leaves out.
 static func complete_rules(rules: Dictionary) -> Dictionary:
-	var out := DEFAULT_RULES.duplicate()
+	var out := DEFAULT_RULES.duplicate(true)
 	for k: String in rules:
 		out[k] = rules[k]
+	return out
+
+
+## The complete rules a planet starts from (null: the first planet). Its relief stays its own unless its rules ask
+## for the relief of the run.
+static func planet_rules(planet: PlanetDef) -> Dictionary:
+	if planet == null:
+		return complete_rules({})
+	var out := complete_rules(planet.rules)
+	if not planet.rules.has("relief"):
+		out.relief = false
 	return out
 
 
@@ -306,7 +365,19 @@ class _Run:
 		layout.macro_seed = (run_seed * 7 + 13) & 0x7FFFFFFF
 		layout.macro_amplitude = float(rules.macro_amplitude)
 		layout.macro_wavelength = float(rules.macro_wavelength)
+		_raise(run_seed)
 		LevelTerrain.compose(layout, pieces_by_id, rules, run_seed, parallel)
+
+	## The relief this run draws: more swell, and raised land of one shape.
+	func _raise(run_seed: int) -> void:
+		layout.relief_kind = LevelRelief.draw(run_seed, rules)
+		if layout.relief_kind == "" or layout.relief_kind == LevelRelief.KIND_FLAT:
+			return
+		layout.macro_amplitude *= float(rules.relief_scale)
+		layout.macro_wavelength *= float(rules.relief_stretch)
+		var relief := LevelRelief.make(layout, rules, run_seed, layout.relief_kind, parallel)
+		relief.base = relief.at(0.0, 0.0) + layout.macro_offset(0.0, 0.0)
+		layout.relief = relief
 
 	func _sort_pieces(pieces: Array[LevelPieceDef]) -> void:
 		flat = LevelBuiltinPieces.flat()

@@ -10,9 +10,10 @@ extends Node3D
 ## props), the height map enemies walk on, and, on clients, the visuals (TerrainView, LevelScatter).
 
 const BLOCK := LevelPieceDef.BLOCK
-## What enemies and projectiles see beyond the generated square.
+## What enemies and projectiles see beyond the generated square, above y = 0 or above the highest ground.
 const WALL_HEIGHT := 8.0
-## The invisible wall players run into at the very edge, and how far below y = 0 it reaches.
+## The invisible wall players run into at the very edge, and how far below y = 0 it reaches. On a run with relief it
+## grows with the land: as far above the highest ground and below the lowest.
 const WALL_BODY_HEIGHT := 60.0
 const WALL_DEPTH := 12.0
 ## A prop's top this much above the ground counts as "on height", if it is at least HIGH_SIZE wide.
@@ -106,7 +107,11 @@ var _graphics_revision := -1
 static func rules_of(run_seed: int, info: Dictionary) -> Dictionary:
 	var planet: PlanetDef = Content.planets.get(info.get("planet", ""))
 	PlanetDef.current = planet
-	var out := LevelGenerator.complete_rules(planet.rules if planet else {})
+	var out := LevelGenerator.planet_rules(planet)
+	# Forced by the server (--relief, Stages.choose), so that it travels to the clients with the level.
+	var forced: Variant = info.get("data", {}).get("relief")
+	if forced != null:
+		out.relief_force = str(forced)
 	Hooks.emit("level.rules", {"rules": out, "seed": run_seed, "stage": info.get("stage", 0), "data": info.get("data", {}),
 		"planet": planet.id if planet else "", 		"mode": info.get("mode", GameModeDef.STORY), "options": info.get("options", {})})
 	return LevelGenerator.complete_rules(out)
@@ -241,7 +246,7 @@ static func own_layout(planet: PlanetDef, run_seed: int, pieces: Array[LevelPiec
 ## Centre of the target site on the ground.
 func target_center() -> Vector3:
 	var c := target_rect.get_center()
-	return Vector3(c.x, 0.0, c.y)
+	return Vector3(c.x, layout.terrain_at(c.x, c.y) if layout else 0.0, c.y)
 
 
 func player_spawn_point(r: RandomNumberGenerator) -> Vector3:
@@ -298,13 +303,18 @@ func high_points() -> Array[Vector3]:
 	return _high
 
 
-## Surface height under (x, z); WALL_HEIGHT outside the generated square.
+## Surface height under (x, z); outer_wall_height() outside the generated square.
 func height_at(x: float, z: float) -> float:
 	var cx := floori((x + outer_half) / HCELL)
 	var cz := floori((z + outer_half) / HCELL)
 	if cx < 0 or cz < 0 or cx >= _hsize or cz >= _hsize:
-		return WALL_HEIGHT
+		return outer_wall_height()
 	return heights[cz * _hsize + cx]
+
+
+## The height the edge of the world stands at for enemies and projectiles: WALL_HEIGHT over the highest ground.
+func outer_wall_height() -> float:
+	return WALL_HEIGHT + (maxf(layout.highest, 0.0) if layout else 0.0)
 
 
 ## True where (x, z) is under water (a pond, the river). Chests and enemy spawns are kept out of it;
@@ -444,8 +454,10 @@ func _chest_spot_ok(p: Vector3) -> bool:
 ## The terrain as trimesh chunks (terrain_chunks), and the invisible wall round the generated square.
 func _build_collision(chunks: Array) -> void:
 	var side := outer_half * 2.0
-	var wall_mid := (WALL_BODY_HEIGHT - WALL_DEPTH) * 0.5
-	var wall_h := WALL_BODY_HEIGHT + WALL_DEPTH
+	var wall_top := WALL_BODY_HEIGHT + maxf(layout.highest, 0.0)
+	var wall_depth := maxf(WALL_DEPTH, WALL_HEIGHT - layout.lowest)
+	var wall_mid := (wall_top - wall_depth) * 0.5
+	var wall_h := wall_top + wall_depth
 	for side_sign in [-1.0, 1.0]:
 		_static_box(Vector3(side_sign * (outer_half + 1.0), wall_mid, 0.0), Vector3(2.0, wall_h, side + 4.0))
 		_static_box(Vector3(0.0, wall_mid, side_sign * (outer_half + 1.0)), Vector3(side + 4.0, wall_h, 2.0))
@@ -828,8 +840,12 @@ func _ground_mist() -> FogVolume:
 	mat.density_texture = tex
 	var vol := FogVolume.new()
 	vol.shape = RenderingServer.FOG_VOLUME_SHAPE_BOX
-	vol.size = Vector3(outer_half * 2.0, air.mist_height, outer_half * 2.0)
-	vol.position = Vector3(0.0, air.mist_height * 0.5 - 6.0, 0.0)
+	# Ground below the usual box (a run with relief) is inside it too: the box grows both ways, its middle (the
+	# height the mist thins out from) stays where it was.
+	var middle: float = air.mist_height * 0.5 - 6.0
+	var tall := maxf(air.mist_height, (middle - layout.lowest + 1.0) * 2.0)
+	vol.size = Vector3(outer_half * 2.0, tall, outer_half * 2.0)
+	vol.position = Vector3(0.0, middle, 0.0)
 	vol.material = mat
 	return vol
 

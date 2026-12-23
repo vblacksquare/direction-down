@@ -241,7 +241,9 @@ The pieces are only the starting point: their heights are written into one 1 m g
   (the bed is clamped to a wade under the surface), 3 m + 1.5 m per extra block for structures (up to 12 m), 9 m
   for rocks and hills with a boulder: water planes stay level, stair steps stay 0.5 m, props are lifted by
   that offset (`placement.lift`), also in the model.
-* **Spawn and target** blend to y = 0 with a smooth falloff over `flatten_distance` (24 m).
+* **Relief** (see below): raised land added on top, on a run that draws it.
+* **Spawn and target** blend to y = 0 with a smooth falloff over `flatten_distance` (24 m). On a run with relief the
+  spawn still lies at y = 0 and the target site is level at whatever height it has (its pad).
 * **Rivers** (`river`, `river_count` 2): meandering lines edge to edge, each the best of 1200 random lines (the
   second runs the same way and at least `river_spacing` 45 m from the first; it is dropped when
   nothing fits, so a map may have one) over the lowest ground, away from the spawn and target by 20 m, never
@@ -256,6 +258,56 @@ The pieces are only the starting point: their heights are written into one 1 m g
 * **Water** is data: `Layout.water` is the surface height per sample (`WATER_NONE` where there is none); water
   is shown where the terrain is below it. Ponds fill the core of their footprint (3 m in from the border) at
   `lift + water_level`. `Layout.is_water`, `water_depth`. Wading depth never exceeds 1.5 m.
+
+#### Relief (`LevelRelief`)
+
+Each run of the first planet draws from its seed what kind of ground it gets. `relief_flat_chance` (0.2) of the runs
+are flat: the levels are the same as with `relief` off, bit for bit. The others get twice the swell
+(`relief_scale` 2.0 times `macro_amplitude`, over a `relief_stretch` 1.3 times longer wavelength) and raised land of
+one shape: `highland_share` (0.3) of the map is higher than the rest by `highland_height` (12 m, give or take
+`highland_height_spread`). `Layout.relief_kind` says which (`""`: the planet has no relief rules, `"flat"`, or a shape
+id), `Layout.relief` holds the shape (`at(x, z)`), `Layout.lowest`/`highest` the range of the ground.
+
+The shapes are data (`highland_shapes`, by id: `weight`, `form`, and for this shape only `share`, `height` as a
+multiplier, `count`):
+
+| id | form | what it looks like |
+|---|---|---|
+| `edge` | `side` | one edge of the map is high |
+| `two_edges` | `sides` | two opposite edges are high, a valley between them |
+| `plateau` | `centre` | the middle is a plateau |
+| `hollow` | `rim` | the middle is a hollow, the land round it high (`share` 0.55) |
+| `terrace` | `diagonal` | a diagonal terrace (`share` 0.4) |
+| `mesas` | `spots` | one or two separate mesas (`share` 0.2) |
+
+A shape of a mod's own has a `field` instead of a `form`: `func(p: Vector2, map_half: float, seed: int) -> float`,
+how far into the high land the point (x, z in metres) lies, in any units of length and with any origin. It must be
+pure and deterministic (`LevelNoise`, `+ - * /`, `sqrt`; it is run by the server and every client, on any thread). The
+generator takes the threshold so that `highland_share` of the map comes out high.
+
+```gdscript
+Hooks.connect("level.rules", func(ctx: Dictionary) -> void:
+	ctx.rules.highland_shapes = {"ridge": {"weight": 1.0, "field": func(p: Vector2, _half: float, _seed: int) -> float:
+		return -absf(p.x)}})
+```
+
+* The border wanders with noise (`highland_wander`, 45 m), and the hillside runs over `highland_run_min` (20 m: steep,
+  rock showing) to `highland_run_max` (55 m: gentle) metres, changing along the border. A ramp `highland_ramp_run`
+  (62 m) long and `highland_ramp_width` (70 m) wide stands at least every `highland_ramp_spacing` (100 m), so there is
+  never a wall all round: ground enemies (`EnemyWorld.STEP_UP`) and heroes walk up from several sides.
+* The height is shifted so that the spawn lies at y = 0 (a plateau round the spawn means the low land is below 0).
+* **Pads**: structures, ponds, giants (`giant_prefixes`) and the target site stand on level ground; round them the
+  relief climbs or falls by no more than `relief_pad_slope` (0.4 per metre). Smaller pieces with props keep level
+  only round their props, and lose the props if the ground changes by more than 2.5 m across them.
+* **Rivers** keep to level ground: a line that climbs a slope is not taken (lines that run slanted are tried too), so a
+  run with relief may have one river or none. **Craters** are only made where the ground is level enough.
+* The border wall, the far ground (`FarGround` runs back to level over 150-520 m), the mist and `height_at` outside
+  the square follow `lowest` and `highest`.
+
+Everything is a rule of `LevelGenerator.DEFAULT_RULES`, so a planet, a game mode, the hook `level.rules` or a mod can
+change it. A planet of its own (a `PlanetDef`) has no relief unless its `rules` contain `"relief": true`; the Ashen
+Coast has none, its sea depends on the heights. `--relief=KIND` on the server (and `tools/dump_level.gd`) forces a kind
+for looking at it: `flat`, a shape id, or `raised` (any shape).
 
 The result (`LevelGenerator.Layout`) holds the placements, the terrain and water grids, the props in level
 coordinates, craters, river, and `target_rect` / `spawn_rect` (x, z in metres), also exposed on `Level`.

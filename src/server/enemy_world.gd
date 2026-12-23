@@ -677,7 +677,8 @@ func step(dt: float) -> void:
 ## Whether feet at `p` are in water: the tide over them, or a pool or river.
 func wet_at(p: Vector3) -> bool:
 	var level := world.level
-	return (level.tide != null and level.tide.depth_at(p) > WET_DEPTH) or (p.y < -WET_DEPTH and level.is_water(p.x, p.z))
+	return (level.tide != null and level.tide.depth_at(p) > WET_DEPTH) \
+		or (level.is_water(p.x, p.z) and p.y < level.layout.water_at(p.x, p.z) - WET_DEPTH)
 
 
 ## Share of its speed an enemy of `def` keeps with its feet at `p`: what the tide leaves everyone, unless water matters

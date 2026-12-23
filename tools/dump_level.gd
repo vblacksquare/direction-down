@@ -3,7 +3,7 @@ extends Node
 ## level without opening a Godot window. Meshes, texture weights and the scatter are the ones the client builds.
 ##
 ## Usage: HOME=$(mktemp -d) godot --headless --path . --script res://tools/tests/run.gd -- res://tools/dump_level.gd \
-##     --out=/tmp/level --seed=7 [--planet=ID] [--at=X,Z] [--radius=70] [--tide=HEIGHT]
+##     --out=/tmp/level --seed=7 [--planet=ID] [--at=X,Z] [--radius=70] [--tide=HEIGHT] [--relief=KIND]
 ## Without --at the scatter is written round the structure nearest to the spawn.
 
 var _out := ""
@@ -16,7 +16,10 @@ func _ready() -> void:
 	DirAccess.make_dir_recursive_absolute(_out)
 	var level := Level.new()
 	add_child(level)
-	level.build(run_seed, true, {"planet": Net.arg("planet", "")})
+	var info := {"planet": Net.arg("planet", "")}
+	if Net.has_arg("relief"):
+		info["data"] = {"relief": Net.arg("relief")}
+	level.build(run_seed, true, info)
 	var layout := level.layout
 	var view: TerrainView = level.get_node("Terrain")
 	var meta := {"seed": run_seed, "n": layout.samples(), "half": layout.outer_half(), "placements": [], "groups": [],

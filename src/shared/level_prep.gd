@@ -78,7 +78,7 @@ static func expect(info: Dictionary) -> void:
 	if planet and planet.generator.is_valid():
 		return
 	var run_seed := int(info.get("seed", 0))
-	var rules := LevelGenerator.complete_rules(planet.rules if planet else {})
+	var rules := LevelGenerator.planet_rules(planet)
 	if _expected and _expected.fits(run_seed, str(info.get("planet", "")), rules):
 		return
 	give_up(_expected)
