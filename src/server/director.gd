@@ -6,11 +6,12 @@ extends RefCounted
 ##
 ## As difficulty grows some of them are elites (EliteDef), which cost more.
 ##
-## How much it earns, how hard enemies get and how many are elites are rules (Dials.RULES). Which factions it may
-## buy, and how often, the alarms of the run say (Alarms).
+## How much it earns, how hard enemies get and how many are elites are rules (Dials.RULES). Who lives on the planet of
+## the level the planet and the mods say (Fauna); which factions it may buy, and how often, the alarms of the run say
+## (Alarms).
 ##
 ## Hooks: "director.rate" (ctx.rate), "director.spawn" (ctx.enemy, ctx.elite, ctx.position, ctx.items,
-## ctx.hp_mult, ctx.cancel).
+## ctx.hp_mult, ctx.cancel), "level.fauna" (ctx.weights, once a level).
 
 var world: World
 var alarms: Alarms
@@ -29,6 +30,9 @@ var forced_elite := ""
 ## What the director is saving up for.
 var _next: EnemyDef
 var _next_elite: EliteDef
+## Who lives on the level being played: enemy id -> weight, and the [planet, level] it was made for.
+var _fauna: Dictionary = {}
+var _fauna_of: Array = []
 
 
 func _init(p_world: World) -> void:
@@ -68,6 +72,7 @@ func step(dt: float) -> void:
 			break
 		# Picked anew also when the difficulty no longer allows it (a new run).
 		if _next == null or _next.min_difficulty > world.difficulty or not alarms.allows(_next) \
+				or (forced_enemies.is_empty() and weight(_next) <= 0.0) \
 				or (_next_elite and forced_elite == "" and _next_elite.min_difficulty > world.difficulty):
 			_next = _pick()
 			_next_elite = _pick_elite()
@@ -125,6 +130,19 @@ func _spawn(def: EnemyDef, mod: EliteDef, at: Vector3) -> int:
 	return world.enemies.spawn(spawn.enemy, spawn.position, spawn.items, spawn.hp_mult, spawn.elite)
 
 
+## The weight of an enemy on the level being played, 0 where it does not live (Fauna, hook "level.fauna").
+func weight(def: EnemyDef) -> float:
+	var planet := PlanetDef.current.id if PlanetDef.current else ""
+	var key := [planet, int(world.stages.info.get("n", 0))]
+	if key != _fauna_of:
+		_fauna_of = key
+		var ctx := {"world": world, "planet": planet, "stage": int(world.stages.info.get("stage", 0)),
+			"weights": Fauna.of(planet)}
+		Hooks.emit("level.fauna", ctx)
+		_fauna = ctx.weights
+	return float(_fauna.get(def.id, 0.0))
+
+
 ## A random enemy type allowed at the current difficulty, by weight.
 func _pick() -> EnemyDef:
 	if not forced_enemies.is_empty():
@@ -133,9 +151,10 @@ func _pick() -> EnemyDef:
 	var options: Array[EnemyDef] = []
 	var weights := PackedFloat32Array()
 	for def: EnemyDef in Content.enemies.values():
-		if def.min_difficulty <= world.difficulty and def.weight > 0.0 and def.boss.is_empty() and alarms.allows(def):
+		var lives := weight(def)
+		if def.min_difficulty <= world.difficulty and lives > 0.0 and def.boss.is_empty() and alarms.allows(def):
 			options.append(def)
-			weights.append(def.weight * alarms.weight(def))
+			weights.append(lives * alarms.weight(def))
 			total += weights[-1]
 	if options.is_empty():
 		return null

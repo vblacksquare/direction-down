@@ -95,6 +95,9 @@ const AIR := {
 }
 
 
+## Who lives here (coast_fauna.gd): the swarm, the one on the harbour works and the one under the sand.
+const FAUNA := {"coast_hopper": 1.0, "coast_spitter": 0.45, "coast_grabber": 0.3}
+
 ## What is heard and what moves on the coast (PlanetDef.ambience, ambient_life): the sea, the wind and the harbours'
 ## creaking, and none of the first planet's meadow.
 const AMBIENCE := ["planet", "coast_surf", "coast_wind", "ruins", "height", "underwater", "border", "coast_harbour",
@@ -108,7 +111,7 @@ static func register(api: ModApi) -> void:
 		"pitch_random": 0.0, "volume_random_db": 0.0})
 	api.planet({"id": ID, "atmosphere": AIR, "rules": RULES, "common_pieces": false, "blocks": DIR,
 		"textures": DIR + "/textures", "scatter": DIR + "/scatter", "vista": DIR + "/vista", "tide": TIDE,
-		"ambience": AMBIENCE, "ambient_life": LIFE,
+		"ambience": AMBIENCE, "ambient_life": LIFE, "fauna": FAUNA,
 		"weather": {"clear": 2.0, "rain": 4.0, "storm": 2.5}, "shape": shape})
 	_surroundings(api)
 

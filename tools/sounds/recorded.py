@@ -142,6 +142,89 @@ def army_death(rng, i):
         (thump(0.35, 170, 45, 0.03, 0.1), 0.6, 0.04)), size=0.45, wet=0.12)
 
 
+# --- The fauna of the coast ----------------------------------------------------
+
+@sound("enemies", 4)
+def hopper_attack(rng, i):
+    # A wet double click of small nippers.
+    j = rng.uniform(-1.5, 1.5)
+    return mix(rng, 1.5, *even(
+        (cut(SNAP, take(i, 0.36, 0.58, 1.42), 0.09, j + 6, 0.03), 0.9),
+        (cut(BONE, take(i, 0.41, 0.8, 1.09), 0.09, j + 5, 0.03), 0.7, 0.05),
+        (part(SLIME, take(i, 0.3, 1.1, 2.0, 2.7), 0.16, j + 7, 0.01, 0.05), 0.4)), size=0.3, wet=0.08)
+
+
+@sound("enemies", 5)
+def hopper_death(rng, i):
+    # A shell cracked underfoot.
+    j = rng.uniform(-1.5, 1.5)
+    return mix(rng, 1.5, *even(
+        (cut(SNAP, take(i, 1.42, 0.36, 0.58), 0.22, j + 3, 0.07), 1.0),
+        (cut(SPLAT, 0.05, 0.3, j + 5, 0.08), 0.5, 0.02),
+        (cut(SHARDS, take(i, 0.1, 0.5, 0.9), 0.3, j - 2, 0.09), 0.25, 0.03)), size=0.3, wet=0.1)
+
+
+@sound("enemies", 3)
+def grabber_warn(rng, i):
+    # The sand boils: water sucked down and something heavy creaking open. Move.
+    j = rng.uniform(-1.0, 1.0)
+    return mix(rng, 1.7, *even(
+        (part(SPLASH, take(i, 0.1, 0.6, 1.1), 0.9, j - 9, 0.35, lp=4000), 1.0),
+        (part(CREATURE, take(i, 0.3, 0.5, 0.7), 0.8, j - 9, 0.3, lp=2500), 0.6, 0.1),
+        (cut(STONE_B, take(i, 0.11, 0.3, 0.48), 0.25, j - 10, 0.06), 0.35, 0.75)), size=0.5, wet=0.12)
+
+
+@sound("enemies", 3)
+def grabber_snap(rng, i):
+    # The lid slams and the water comes out from between the teeth.
+    j = rng.uniform(-1.0, 1.0)
+    return mix(rng, 1.8, *even(
+        (cut(STONE, 0.31, 0.3, j + 3, 0.08), 0.9),
+        (cut(BONE, take(i, 0.41, 0.8, 4.04), 0.2, j - 9, 0.07, lp=5000), 0.8),
+        (part(SPLASH, take(i, 0.2, 0.7, 1.2), 0.45, j - 3, 0.01, 0.14), 0.6, 0.02),
+        (thump(0.25, 150, 48, 0.03, 0.09), 0.5)), size=0.45, wet=0.12)
+
+
+@sound("enemies", 3)
+def grabber_death(rng, i):
+    # The shell splits and settles, the brine drains out of it.
+    j = rng.uniform(-1.0, 1.0)
+    return mix(rng, 1.8, *even(
+        (cut(STONE, 0.31, 0.8, j - 4, 0.2), 0.8),
+        (cut(SHARDS, take(i, 0.1, 0.5, 0.9), 0.8, j - 6, 0.25), 0.4, 0.05),
+        (part(SLIME, take(i, 0.3, 1.1, 2.0), 1.1, j - 7, 0.03, 0.45), 0.8),
+        (part(ROAR, take(i, 0.1, 0.6, 1.0), 0.8, j - 9, 0.05, 0.25, lp=2200), 0.45)), size=0.7, wet=0.15)
+
+
+@sound("enemies", 4)
+def spitter_spit(rng, i):
+    j = rng.uniform(-1.5, 1.5)
+    return mix(rng, 1.6, *even(
+        (part(SNORT, 0.04, 0.3, j + 2, 0.01, 0.08, hp=250), 0.8),
+        (whoosh(FIZZY, 0.45, 0.05, j - 3, 150, 0.11), 1.0),
+        (cut(SPLAT, 0.05, 0.25, j - 2, 0.07), 0.45)), size=0.4, wet=0.1)
+
+
+@sound("enemies", 4)
+def spitter_splash(rng, i):
+    # A bladder of brine bursts on stone and hisses.
+    j = rng.uniform(-1.5, 1.5)
+    return mix(rng, 1.6, *even(
+        (cut(SPLAT, 0.05, 0.4, j - 3, 0.11), 1.0),
+        (part(SPLASH, take(i, 0.1, 0.5, 0.9, 1.3), 0.4, j + 2, 0.01, 0.12), 0.7),
+        (part(SMOKE, 0.0, 0.4, j + 3, 0.02, 0.12, hp=1500), 0.3, 0.05)), size=0.4, wet=0.1)
+
+
+@sound("enemies", 3)
+def spitter_death(rng, i):
+    j = rng.uniform(-1.0, 1.0)
+    return mix(rng, 1.7, *even(
+        (cut(FLESH, take(i, 0.07, 2.26, 7.13), 0.5, j - 4, 0.14), 1.0),
+        (cut(SHARDS, take(i, 0.1, 0.5, 0.9), 0.5, j - 4, 0.16), 0.45, 0.06),
+        (part(SLIME, take(i, 0.3, 1.1, 2.0), 0.6, j - 3, 0.02, 0.2), 0.7),
+        (part(SNORT, 0.04, 0.5, j - 8, 0.01, 0.14), 0.4)), size=0.5, wet=0.12)
+
+
 # --- Cutting recordings ------------------------------------------------------
 
 def library():

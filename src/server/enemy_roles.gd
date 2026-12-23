@@ -9,6 +9,9 @@ extends RefCounted
 ##
 ## An aura (EnemyDef.aura) is a pulse every few seconds: the enemies round its owner are healed and given an effect.
 ##
+## Water (EnemyDef.water): an enemy standing in it, or anywhere while the sea is coming and in, is under the effect named
+## there, so that it is seen what the sea does to it.
+##
 ## Hooks: "enemy.guard" (ctx.reduction, ctx.cancel), "enemy.aura" (ctx.targets, ctx.cancel).
 
 ## A shield covers enemies whose middle is no higher than this over the guard's head.
@@ -17,11 +20,16 @@ const COVER_ABOVE := 0.6
 const SELF_DEPTH := 0.4
 ## Seconds between two sparks of one shield.
 const SPARK_EVERY := 0.15
+## Seconds between two looks at who stands in water, and how long the effect it gives holds.
+const SOAK_EVERY := 0.4
+const SOAKED := 0.8
 
 var world: World
 ## slot -> its generation, for the living enemies with a guard or an aura (dead ones are dropped when met).
 var guards: Dictionary = {}
 var auras: Dictionary = {}
+var swimmers: Dictionary = {}
+var _soak := 0.0
 ## slot -> seconds until its aura pulses, and until its shield may spark again.
 var _wait: Dictionary = {}
 var _spark: Dictionary = {}
@@ -38,6 +46,9 @@ func watch(slot: int) -> void:
 	var def := e.defs[e.etype[slot]]
 	guards.erase(slot)
 	auras.erase(slot)
+	swimmers.erase(slot)
+	if str(def.water.get("effect", "")) != "":
+		swimmers[slot] = e.gen[slot]
 	if not def.guard.is_empty():
 		guards[slot] = e.gen[slot]
 		_spark[slot] = 0.0
@@ -50,6 +61,7 @@ func watch(slot: int) -> void:
 func clear() -> void:
 	guards.clear()
 	auras.clear()
+	swimmers.clear()
 	_wait.clear()
 	_spark.clear()
 
@@ -57,6 +69,10 @@ func clear() -> void:
 func step(dt: float) -> void:
 	_clock += dt
 	var e := world.enemies
+	_soak -= dt
+	if _soak <= 0.0 and not swimmers.is_empty():
+		_soak = SOAK_EVERY
+		_soak_all()
 	for slot: int in auras.keys():
 		if e.alive[slot] == 0 or e.gen[slot] != auras[slot]:
 			auras.erase(slot)
@@ -68,6 +84,20 @@ func step(dt: float) -> void:
 		var aura := e.defs[e.etype[slot]].aura
 		_wait[slot] = float(aura.get("every", 4.0))
 		_pulse(slot, aura)
+
+
+## Who stands in water, or has the sea on its side, is under its water effect.
+func _soak_all() -> void:
+	var e := world.enemies
+	var tide: LevelTide = world.level.tide
+	var coming := tide != null and tide.phase in [TideClock.RISING, TideClock.HIGH]
+	for slot: int in swimmers.keys():
+		if e.alive[slot] == 0 or e.gen[slot] != swimmers[slot]:
+			swimmers.erase(slot)
+			continue
+		var water := e.defs[e.etype[slot]].water
+		if (coming and water.get("tide", false)) or e.wet_at(e.pos[slot]):
+			Effects.apply(world, {"kind": "enemy", "id": slot}, {"kind": "enemy", "id": slot}, str(water.effect), SOAKED)
 
 
 func _pulse(slot: int, aura: Dictionary) -> void:

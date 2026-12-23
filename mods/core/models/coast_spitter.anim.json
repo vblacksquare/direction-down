@@ -1,0 +1,55 @@
+{
+	"version": 1,
+	"vertices": 1756,
+	"ids_per_row": 1756,
+	"rows_per_frame": 1,
+	"frames": 103,
+	"data": "coast_spitter.vat",
+	"bounds": {
+		"position": [
+			-1.0292,
+			-0.0105,
+			-1.0831
+		],
+		"size": [
+			2.0584,
+			2.1324,
+			2.1981
+		]
+	},
+	"height": 2.05,
+	"clips": {
+		"idle": {
+			"start": 0,
+			"frames": 56,
+			"fps": 20.0,
+			"loop": true,
+			"speed": 0.0
+		},
+		"move": {
+			"start": 56,
+			"frames": 18,
+			"fps": 20.0,
+			"loop": true,
+			"speed": 1.8
+		},
+		"attack": {
+			"start": 74,
+			"frames": 29,
+			"fps": 20.0,
+			"loop": false,
+			"speed": 0.0
+		}
+	},
+	"sockets": {
+		"strike": {
+			"clip": "attack",
+			"time": 0.72,
+			"position": [
+				0.0,
+				1.8,
+				-0.45
+			]
+		}
+	}
+}

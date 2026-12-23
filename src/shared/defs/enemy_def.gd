@@ -63,6 +63,10 @@ var boss: Dictionary = {}
 ## Whose side it fights on, for the alarm (AlarmDef): the director buys a faction an alarm wakes only after that alarm.
 ## "" is never held back.
 var faction := ""
+## Not empty: water matters to it. {"speed": share of its speed kept standing in water or the tide, instead of what the
+## tide leaves everyone, "dry": share kept on dry ground, "effect": EffectDef id it is under while it stands in water,
+## "tide": also under it wherever it is while the sea is coming or in}
+var water: Dictionary = {}
 ## Not empty: it carries a shield (EnemyRoles). Direct hits of players that come from its front, at it or at enemies
 ## close behind it, are weakened. {"angle": half angle of the front, degrees, "width": of the shield, metres, "reach": how
 ## far behind it others are covered, metres, "reduction": share of the damage taken off, "sound", "vfx": effect id,
@@ -110,6 +114,7 @@ func _init(d: Dictionary = {}, p_mod_id: String = "") -> void:
 	boss = d.get("boss", boss)
 	behavior = d.get("behavior", behavior)
 	faction = str(d.get("faction", faction))
+	water = d.get("water", water)
 	guard = d.get("guard", guard)
 	aura = d.get("aura", aura)
 	mod_id = p_mod_id

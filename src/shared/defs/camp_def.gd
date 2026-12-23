@@ -7,6 +7,9 @@ extends RefCounted
 var id := ""
 ## Translation key of its name.
 var name_key := ""
+## PlanetDef ids it stands on, "" being the first planet. Empty: wherever its guards of the fauna live (Fauna), and one
+## without such guards anywhere.
+var planets: Array = []
 ## How many of them a level gets.
 var count := 1
 ## No camp stands nearer than this to the middle of the map (the players appear there), metres.
@@ -47,6 +50,7 @@ func _init(d: Dictionary = {}, p_mod_id: String = "") -> void:
 	id = str(d.get("id", ""))
 	name_key = str(d.get("name_key", "CAMP_" + id.to_upper()))
 	count = int(d.get("count", 1))
+	planets = d.get("planets", [])
 	min_from_start = float(d.get("min_from_start", 35.0))
 	spacing = float(d.get("spacing", 35.0))
 	guards = d.get("guards", {})

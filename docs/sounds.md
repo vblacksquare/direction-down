@@ -123,6 +123,9 @@ Positional, with few voices each: with 300 enemies only the nearest few sound at
 | `army_lob`, `army_shell_hit` | the mortar fires; its shell lands | a cough and a falling whistle; a blast and rubble | 3, 3 |
 | `army_rally` | the banner pulses | two war drum blows and ringing iron | 3 |
 | `army_dive` | a stinger drops | a shriek and torn air | 3 |
+| `hopper_attack`, `hopper_death` | a hopper of the coast nips; one dies | a wet double click; a shell cracked underfoot | 4, 5 |
+| `grabber_warn`, `grabber_snap`, `grabber_death` | the grabber's ring opens; it seizes; it dies | water sucked down and a creak; the lid slams; the shell splits and drains | 3, 3, 3 |
+| `spitter_spit`, `spitter_splash`, `spitter_death` | a spitter lobs brine; it bursts; it dies | a wet hawk; a bladder bursting and hissing; a soft collapse | 4, 4, 3 |
 | `alarm_horn` | the planet raises the alarm | three long horn calls, each higher, over drums; over the whole map | 1 |
 | `boss_warning` | before every attack of the boss | two rising alarm notes; plays even when voices are short | 1 |
 | `boss_roar`, `boss_slam`, `boss_death` | arrival and phases; a blow lands; its death | a throat of stone; a huge impact; a long collapse | 3, 3, 1 |
