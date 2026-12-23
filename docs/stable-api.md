@@ -45,6 +45,7 @@ another enemy after the first one's death: compare `gen` before using one you ke
 | `var projectiles: ProjectileWorld` | Server: ProjectileWorld |
 | `var thrown: ThrownWeapons` | Server: ThrownWeapons |
 | `var objects: MapObjects` | MapObjects |
+| `var solids: Solids` | Solids: walls, doors, roofs put up during the run |
 | `var pickups: Pickups` | Pickups |
 | `var pings: Pings` | Pings: the marks of the group |
 | `var chat: Chat` | Chat, or null in a world without one |
@@ -243,6 +244,8 @@ Client: visual effects by id, see `api.vfx`.
 | `func clamp_inside(p: Vector3, margin: float = 3.0) -> Vector3` |  |
 | `func distance_outside(p: Vector3) -> float` | Metres past the border |
 | `var weather: WeatherClock` | WeatherClock |
+| `func in_roof(p: Vector3) -> bool` | Whether a point is inside something overhead: a roof or another box that is not walkable |
+| `func ceiling(x: float, z: float, tall: float) -> float` | Where the roof over (x, z) begins for a body so tall to stay under; `INF` with none |
 
 ### Hud
 
@@ -293,7 +296,7 @@ Client: visual effects by id, see `api.vfx`.
 | Member | |
 | --- | --- |
 | `var list: Dictionary` | Id -> {id, pos, kind, used} |
-| `func add(kind: String, pos: Vector3) -> int` | Server: places one; before the players arrive, or in `level.changed` |
+| `func add(kind: String, pos: Vector3) -> int` | Server: places one, at any time |
 | `func nearest(pos: Vector3, max_dist: float = RANGE) -> Dictionary` | The nearest unused one, or {} |
 | `func cost_of(object: Dictionary) -> int` |  |
 | `func strike_ray(p: Player, from: Vector3, to: Vector3) -> void` | Server: a player's hit breaks what is on the line |
@@ -305,6 +308,7 @@ Client: visual effects by id, see `api.vfx`.
 | `func remove(id: int) -> void` | Server: takes one off the map |
 | `func price_of(p: Player, object: Dictionary) -> Dictionary` | `{currency, price}` for a player ("object.price") |
 | `func roll_item(tier: String, weights: Dictionary, without: Array = []) -> String` | Server: draws an item as a chest would |
+| `func move(id: int, to: Vector3, seconds: float) -> void` | Server: moves one to a place over some seconds |
 
 ### Pings
 
@@ -348,6 +352,20 @@ Client: visual effects by id, see `api.vfx`.
 | `func nearest(pos: Vector3, max_dist: float = MapObjects.RANGE) -> Dictionary` |  |
 | `func launch(item_id: String, from: Vector3, opener: Player) -> void` | Server: throws an item out of something for `opener` |
 | `static func can_drop(character_id: String, item_id: String) -> bool` | Whether an item may be dropped or handed over |
+| `func place(item_id: String, at: Vector3) -> int` | Server: puts an item on the ground, without a player; returns its id, -1 if there is no such item |
+| `func remove(id: int) -> void` | Server: takes one away |
+
+### Solids
+
+`world.solids`, on server and clients.
+
+| Member | |
+| --- | --- |
+| `var list: Dictionary` | Id -> {id, center, size, yaw, color, model, walkable, players, open, data} |
+| `func add(d: Dictionary) -> int` | Server: puts a box into the level; returns its id |
+| `func remove(id: int) -> void` | Server: takes it away |
+| `func open(id: int, is_open_now: bool = true) -> void` | Server: a door: opens it, or shuts it again |
+| `func is_open(id: int) -> bool` |  |
 
 ### Currencies
 
