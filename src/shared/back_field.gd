@@ -9,32 +9,40 @@ extends RefCounted
 const CELL := 0.5
 const MERGE := 0.25
 
-var _tops: Dictionary = {}  # Vector2i cell -> height of the highest back over it
+## The backs as added: the floor is asked for under one player, a few times a step, so a question looks through
+## them rather than every back being laid into cells beforehand.
+var _at := PackedVector2Array()
+var _reach := PackedFloat64Array()
+var _top := PackedFloat64Array()
 
 
 func clear() -> void:
-	_tops.clear()
+	_at.clear()
+	_reach.clear()
+	_top.clear()
 
 
 ## The back of an enemy standing at `p` with this radius and height.
 func add(p: Vector3, radius: float, height: float) -> void:
-	var r := radius + MERGE
-	var top := p.y + height
-	for cz in range(floori((p.z - r) / CELL), floori((p.z + r) / CELL) + 1):
-		for cx in range(floori((p.x - r) / CELL), floori((p.x + r) / CELL) + 1):
-			var dx := (cx + 0.5) * CELL - p.x
-			var dz := (cz + 0.5) * CELL - p.z
-			if dx * dx + dz * dz > r * r:
-				continue
-			var key := Vector2i(cx, cz)
-			if top > float(_tops.get(key, -INF)):
-				_tops[key] = top
+	_at.append(Vector2(p.x, p.z))
+	_reach.append(radius + MERGE)
+	_top.append(p.y + height)
 
 
-## Height of the highest back over (x, z), or -INF where there is none.
+## Height of the highest back over the cell of (x, z), or -INF where there is none.
 func top_at(x: float, z: float) -> float:
-	return float(_tops.get(Vector2i(floori(x / CELL), floori(z / CELL)), -INF))
+	var cx := (floori(x / CELL) + 0.5) * CELL
+	var cz := (floori(z / CELL) + 0.5) * CELL
+	var best := -INF
+	for i in _at.size():
+		var at := _at[i]
+		var r := _reach[i]
+		var dx := cx - at.x
+		var dz := cz - at.y
+		if dx * dx + dz * dz <= r * r and _top[i] > best:
+			best = _top[i]
+	return best
 
 
 func is_empty() -> bool:
-	return _tops.is_empty()
+	return _at.is_empty()
