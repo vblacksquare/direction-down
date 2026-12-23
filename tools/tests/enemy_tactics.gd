@@ -57,6 +57,7 @@ func _run() -> void:
 	_check_ranged()
 	_check_swarm()
 	_check_horde()
+	_check_sides()
 	_check_damage()
 	_check_same()
 	_check_mods()
@@ -301,6 +302,38 @@ func _check_horde() -> void:
 		_step()
 	_check("%d of them are counted by a sample and are a horde all the same" % e.size,
 		[e.size > EnemyTactics.SAMPLE, e.tactics.horde.has(1)], [true, true])
+
+
+## With sides: an ally of the players has no tactics and runs from nobody; enemies after one another have moods but make
+## no swarm or horde round the player who stands by.
+func _check_sides() -> void:
+	var e := _fresh(13)
+	var allies := _crowd(["spider"], 4, 26.0)
+	for i in allies:
+		e.set_side(i, "players", {"kind": "player", "id": 1})
+		# They outlast the test: with them gone the others would turn on the player.
+		e.max_hp[i] = 1.0e6
+		e.hp[i] = 1.0e6
+	var foes: Array[int] = []
+	for k in 12:
+		foes.append(e.spawn("spider", Vector3((k % 6 - 2.5) * 1.5, 0.0, 18.0 - k / 6 * 1.5), {}, 1.0))
+		e.set_side(foes[-1], "rats")
+	var tricks := 0
+	var moods := {}
+	for n in 300:
+		_step()
+		# The player runs about among them.
+		_p.position = AT + Vector3(sin(n * DT * 4.0) * 3.0, 0.0, 0.0)
+		for i in allies:
+			if e.alive[i] == 1 and (e.tactics.mood_of(i) != "" or e.tactics.role_of(i) != "" or e.tactics.use[i] != 0):
+				tricks += 1
+		for i in foes:
+			if e.alive[i] == 1 and e.tactics.mood_of(i) != "":
+				moods[e.tactics.mood_of(i)] = true
+	_check("an ally of the players has no mood or role (%d enemy steps with one)" % tricks, tricks, 0)
+	_check("... those after an ally have moods (%s)" % ", ".join(moods.keys()), moods.size() > 0, true)
+	_check("... and are no swarm round the player, being after others",
+		[_turns.size(), e.tactics.horde.is_empty()], [0, true])
 
 
 ## What a standing player takes in a minute, with tactics against without, over a few seeds.

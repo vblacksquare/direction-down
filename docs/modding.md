@@ -1111,7 +1111,7 @@ From `enemy_horde_from` (40) after one player there are no tactics at all: the *
 moods, roles, waves or lulls, and costs nothing more however big it gets. It stops being one below three quarters of that.
 Past a few hundred enemies the counts are estimates from a sample of them.
 
-An enemy going for another enemy or an entity (see sides) has its moods against that one, but no swarm or horde forms
+An enemy going for another enemy or an entity ([sides](#sides-and-allies)) has its moods against that one, but no swarm or horde forms
 round it, and nothing but a player can scare it off. One that fights for the players has no tactics at all.
 
 `tactics` of an enemy changes any of it, every field optional:
