@@ -422,7 +422,9 @@ func _quiet_down(f: BossEncounter, p_slot: int, tide_seconds: float) -> void:
 func _lost(f: BossEncounter) -> void:
 	var was := f.slot
 	var group := f.group
-	_by_slot.erase(was)
+	# The slot may be another boss's by now.
+	if _by_slot.get(was) == f:
+		_by_slot.erase(was)
 	f.clear()
 	_quiet_down(f, was, 3.0)
 	f.send(world.ready_peers.keys())
@@ -457,6 +459,9 @@ func _settle(f: BossEncounter) -> void:
 	for o in fallen:
 		if o != main:
 			_others.erase(o)
+		else:
+			# Its group is over: a later one of the same name does not bring the point's finale again.
+			main.group = ""
 	# The main fight tells "finale.start" even of no finale, as it always has: a mode may go on from there.
 	if world.run_over or (what == "" and not (f == main or main in fallen)):
 		return

@@ -58,6 +58,7 @@ func _physics_process(_delta: float) -> void:
 	_check_group()
 	_check_end_and_loss()
 	_check_mini()
+	_check_point_moves()
 	_check_checker()
 	_check_example()
 	await _check_client()
@@ -153,6 +154,23 @@ func _check_group() -> void:
 	_kill(boss.fight(two).slot)
 	_check("the last of the group brings its finale", _finales, [["mine", two]])
 	_check("... and both are gone", [boss.fight(one), boss.fight(two)], [{}, {}])
+	# The boss point's boss can be one of a group too; once the group has fallen it is not counted again.
+	var join := func(ctx: Dictionary) -> void: ctx.group = "pack"
+	Hooks.on("boss.activate", join)
+	boss.activate({"kind": "none", "id": 0})
+	var mate := boss.call_boss("rotten_treant", at + Vector3(12.0, 0.0, 0.0), {"group": "pack"})
+	_tick(4.0)
+	_finales.clear()
+	_kill(boss.slot)
+	_check("the point's boss waits for its group", [_finales, boss.stage], [[], "dead"])
+	_kill(boss.fight(mate).slot)
+	_check("... then its finale comes", _finales, [["evacuation", 0]])
+	Hooks.off("boss.activate", join)
+	var later := boss.call_boss("rotten_treant", at, {"group": "pack"})
+	_tick(3.0)
+	_finales.clear()
+	_kill(boss.fight(later).slot)
+	_check("... and only once", _finales, [])
 	_cancel_finale = false
 	_clear()
 
@@ -210,6 +228,18 @@ func _check_mini() -> void:
 	var called := boss.call_boss("test_brute", boss.point())
 	_tick(0.1)
 	_check("a called mini-boss has one fight, not two", boss.fights(), [called] as Array[int])
+	_clear()
+
+
+func _check_point_moves() -> void:
+	var boss := _world.boss_fight
+	boss.activate({"kind": "none", "id": 0})
+	# As after a level change that the call came before (--test-boss does that).
+	boss.main.position += Vector3(60.0, 0.0, 0.0)
+	_tick(4.0)
+	var at := _world.enemies.pos[boss.slot]
+	_check("the point's boss comes where the point is now", Vector2(at.x - boss.point().x, at.z - boss.point().z).length(),
+		0.0, 1.0)
 	_clear()
 
 

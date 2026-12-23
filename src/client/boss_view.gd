@@ -67,9 +67,12 @@ func apply(p_state: Dictionary) -> void:
 	if id != 0 and alone and stage == "dead" and great(p_state) and before.stage in ["arriving", "fight"]:
 		fallen += 1
 	_forget_dead()
-	_music()
-	# A mini-boss leaves the others' attacks alone: theirs end with their carriers (the server says so).
-	if stage in ["idle", "dead"] and alone and great(p_state):
+	# A mini-boss without music of its own leaves whatever plays alone.
+	if great(p_state) or str(p_state.get("music", "")) != "" or str(before.get("music", "")) != "":
+		_music()
+	# A mini-boss leaves the others' attacks alone: theirs end with their carriers (the server says so). So does the
+	# boss point made usable again, after a death.
+	if stage in ["idle", "dead"] and alone and great(p_state) and before.stage != "dead":
 		end_telegraphs(telegraphs.keys())
 
 
