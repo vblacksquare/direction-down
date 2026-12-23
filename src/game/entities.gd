@@ -39,7 +39,6 @@ var _warned := false
 func _init(p_world: World) -> void:
 	name = "Entities"
 	world = p_world
-	set_physics_process(false)
 
 
 static func ref(id: int) -> Dictionary:
@@ -564,8 +563,6 @@ func _drop(id: int) -> void:
 	_sent.erase(id)
 	if world.is_server:
 		world.enemies.sides.forget_code(code_of(id))
-	if list.is_empty() and not world.is_server:
-		set_physics_process(false)
 
 
 func _place(e: Dictionary, at: Vector3) -> void:
@@ -646,11 +643,11 @@ func _take_in(x: Array) -> void:
 		_start_move(e, e.position, x[12][0], x[12][1])
 	else:
 		_update(e)
-	set_physics_process(true)
 
 
+## Client only (a server moves them in step()); the engine turns this on by itself, whatever _init asked for.
 func _physics_process(delta: float) -> void:
-	if world.paused:
+	if world.is_server or world.paused:
 		return
 	_advance(delta)
 	for e: Dictionary in list.values():

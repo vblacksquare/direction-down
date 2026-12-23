@@ -1,0 +1,14 @@
+{
+	"PACK_EXAMPLE_TURRET": "Инженер",
+	"ITEM_EXAMPLE_TURRET_KIT_NAME": "Складная турель",
+	"ITEM_EXAMPLE_TURRET_KIT_SHORT": "Ставит турель на 30 секунд",
+	"ITEM_EXAMPLE_TURRET_KIT_DESC": "Ставит перед вами турель: 30 секунд она стреляет по врагам, убийства идут вам. Враги её атакуют.",
+	"ITEM_EXAMPLE_TURRET_KIT_LORE": "Собирается быстрее, чем читается инструкция.",
+	"ABILITY_EXAMPLE_TURRET_DEPLOY_NAME": "Турель",
+	"ABILITY_EXAMPLE_TURRET_DEPLOY_DESC": "Ставит турель перед вами.",
+	"ENTITY_EXAMPLE_TURRET_NAME": "турель",
+	"ENTITY_EXAMPLE_CART_NAME": "телега",
+	"EXAMPLE_TURRET_PICK_UP": "Забрать турель",
+	"EXAMPLE_CART_OBJECTIVE": "Доведите телегу: стойте рядом",
+	"EXAMPLE_CART_DONE": "Телега на месте"
+}
