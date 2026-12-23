@@ -14,9 +14,10 @@ var percent := false
 var unit := ""
 ## Only whether it is above 0 matters (sprint): descriptions say "yes" / "no" instead of a number.
 var flag := false
-## The heading it stands under on the character sheet: "body", "attack", "movement", "other" or a mod's own
-## (its name is STAT_GROUP_<GROUP>).
+## The stats of a group stand together on the character sheet: "body", "attack", "movement", "other" or a mod's own.
 var group := "other"
+## Among the few the character sheet shows in large digits, whether changed or not. STAT_<ID>_SHORT names it there.
+var headline := false
 var mod_id := ""
 
 
@@ -30,4 +31,5 @@ func _init(d: Dictionary = {}, p_mod_id: String = "") -> void:
 	unit = str(d.get("unit", "%" if percent else ""))
 	flag = bool(d.get("flag", false))
 	group = str(d.get("group", group))
+	headline = bool(d.get("headline", false))
 	mod_id = p_mod_id

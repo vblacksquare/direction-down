@@ -127,7 +127,8 @@ func _check_hover() -> void:
 	for i in 3:
 		await get_tree().process_frame
 	var sheet := hud._sheet
-	_check("no effects: the sheet says so", [sheet._no_effects.visible, sheet._effects.visible], [true, false])
+	_check("no effects: nothing at the top", sheet._effects.visible, false)
+	_check_sheet_numbers(sheet, me)
 	Effects.apply(_world, {"kind": "none"}, {"kind": "player", "id": 1}, "armor_break", -1.0, 1.0, 2)
 	Barriers.add(_world, {"kind": "player", "id": 1}, 35.0)
 	for id: String in Content.effects:
@@ -169,12 +170,38 @@ func _check_hover() -> void:
 	me.clear_barriers()
 	hud._last_life = -1.0  # no hit: this world has no enemies on screen to look for
 	hud._process(0.016)
-	_check("they are over: no chips, no tips", [sheet._chips.size(), sheet._no_effects.visible], [0, true])
+	_check("they are over: no chips, no tips", [sheet._chips.size(), sheet._effects.visible], [0, false])
 	Input.action_release("stat_sheet")
 	hud._process(0.016)
 	_check("closed: the HUD is whole again", hud._covered.all(func(c: Control) -> bool: return c.visible), true)
 	remove_child(hud)
 	hud.queue_free()
+
+
+## Few numbers in large digits, only what has changed under them, and under each item what it gives.
+func _check_sheet_numbers(sheet: StatSheet, me: Player) -> void:
+	var health := "%s %s" % [Describe.number(me.stats["max_health"]), Describe.t("STAT_MAX_HEALTH_SHORT")]
+	_check("the main stats stand out", _texts(sheet._headlines).size() >= 8 and health in " ".join(_texts(sheet._headlines)), true)
+	var rows := _texts(sheet._stats)
+	_check("under them what has changed", [Describe.t("STAT_ARMOR") in rows, Describe.t("STAT_CONTROL_RESIST") in rows,
+		Describe.t("STAT_MAX_HEALTH") in rows, sheet._unchanged.visible], [true, false, false, true])
+	_check("an item says what all its copies give", [(sheet._cells.find_key("armor_plate") as StatSheet.ItemCell).gain,
+		(sheet._cells.find_key("nanobots") as StatSheet.ItemCell).gain], ["+8", "+1/с"])
+	_check("no item of the base pack is without it", sheet._cells.keys().filter(func(c: StatSheet.ItemCell) -> bool:
+		return c.gain == "" and Content.items[sheet._cells[c]].pack == "base"), [])
+	var lists: Array = [sheet._headlines, sheet._stats, sheet._items]
+	for list: Control in lists:
+		var room := (list.get_parent() as Control).get_parent() if list == sheet._items else sheet._panels[0]
+		_check("%s keeps inside its panel's width" % list.name, list.get_global_rect().end.x <= (room as Control).get_global_rect().end.x, true)
+	var first_row := sheet._cells.keys().filter(func(c: Control) -> bool: return c.position.y == 0.0)
+	_check("five items to a row, the scroll bar beside them", first_row.size(), 5)
+
+
+func _texts(of: Node) -> PackedStringArray:
+	var out: PackedStringArray = []
+	for l: Label in of.find_children("*", "Label", true, false):
+		out.append(l.text)
+	return out
 
 
 func _strip_clears_boss(hud: Hud) -> bool:
@@ -213,16 +240,16 @@ func _check_levels() -> void:
 		await get_tree().process_frame
 	_check("two copies are level 2 on the HUD", [hud._slots["spear_throw"]._level, hud._slots["dash"]._level], ["Ур. 2", "Ур. 1"])
 	_check("the hero knows the sheet has the mouse", me.sheet_open, true)
-	var tips: Array = hud._sheet._tips.values().map(func(t: Callable) -> Dictionary: return t.call())
+	var tips: Array = hud._tips.values().map(func(t: Callable) -> Dictionary: return t.call())
 	var titles: Array = tips.filter(func(t: Dictionary) -> bool: return t.has("level")).map(
 		func(t: Dictionary) -> String: return "%s %d" % [t.title, t.level])
 	titles.sort()
-	_check("the sheet lists every innate skill with its level", titles, ["Бег 1", "Бросок копья 2", "Призрачная молния 1", "Призрачная хватка 1",
+	_check("beside the open sheet the bar tells about every innate skill with its level", titles, ["Бег 1", "Бросок копья 2", "Призрачная молния 1", "Призрачная хватка 1",
 		"Призрачность 1", "Призрачный прилив 1",
 		"Прыжок 1", "Скольжение 1", "Стрейф 1"])
 	var over := func(id: String) -> Dictionary: return hud.tip_at(hud._slots[id].get_global_rect().get_center())
 	_check("over the strafe: one more charge", Array(over.call("dash").get("upgrades", [])), ["Зарядов: 1 → 2 (+1 за уровень)"])
-	var entry: Control = hud._sheet._inborn.get_child(0)
+	var entry: Control = hud._sheet._headlines.get_child(0)
 	_check("over an entry of the sheet: its tip", hud.tip_at(entry.get_global_rect().get_center()), hud._sheet._tips[entry].call())
 	_check("over nothing: none", hud.tip_at(Vector2(2, 2)), {})
 	for i in 3:

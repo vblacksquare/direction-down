@@ -1,41 +1,39 @@
 class_name StatSheet
 extends Control
-## Character sheet, shown while Tab is held. The middle of the screen stays clear, so the hero can run on: stats in a
-## panel on the left, abilities and items as icons in a panel on the right, buffs and debuffs in a strip at the
-## top. The cursor is free; whatever it is on is told about in full by a HoverTip (the HUD shows it).
-## What the character has from the start (Content.inborn_items) stands apart from the items found. Built from the
-## content definitions, so the stats, items and abilities of mods show up here too.
+## Character sheet, shown while Tab is held. The middle of the screen stays clear, so the hero can run on. On the left
+## the few stats that matter most in large digits (StatDef.headline) and under them only those that something has
+## changed; on the right the items found, the rarest first, each with what it gives under it. Effects float at the top
+## while there are any. Abilities and passives are not repeated: the HUD's bar stays in sight, with the same tips.
+## The cursor is free; whatever it is on is told about in full by a HoverTip (the HUD shows it). Built from the
+## content definitions, so the stats and items of mods show up here too.
 
-const STATS_WIDTH := 270.0
-## Six items to a row.
-const RIGHT_WIDTH := 330.0
-const ITEM_SIDE := 50.0
-const ABILITY_SIDE := 44.0
-const GAP := 6
+const STATS_WIDTH := 236.0
+## Five items to a row, and room for the scroll bar.
+const RIGHT_WIDTH := 302.0
+const GAP := 5
 const TOP := 12.0
 ## Left free under the panels: the health on the left, the abilities on the right.
 const BOTTOM := 128.0
 const EFFECTS_WIDTH := 340.0
-const STAT_FONT := 15
+const STAT_FONT := 16
+const HEADLINE_FONT := 40
 
 ## The player wants to drop one copy of the item under the cursor ("drop_item").
 signal drop_requested(item_id: String)
 
 var _panels: Array[Control] = []
+var _headlines: GridContainer
 var _stats: VBoxContainer
-var _run: Label
-var _inborn_title: Label
-var _inborn: HFlowContainer
-var _abilities_title: Label
-var _abilities: HFlowContainer
-var _items_title: Label
+var _unchanged: Label
+var _gold: Label
+var _time: Label
+var _difficulty: Label
+var _count: Label
 var _items: HFlowContainer
 var _items_scroll: ScrollContainer
 var _no_items: Label
 var _drop_hint: Label
-var _strip: Control
 var _effects: HFlowContainer
-var _no_effects: Label
 ## Chips of the strip, by effect index or barrier type.
 var _chips: Dictionary = {}
 ## Whatever can be pointed at -> func() -> Dictionary, its tip (HoverTip).
@@ -58,40 +56,61 @@ func _ready() -> void:
 	add_child(bg)
 	bg.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 
-	var left := _panel(Vector4(24, 12, 20, 12), Vector2(0, 26), Vector4(40, 0, 0, 0), STATS_WIDTH, false)
-	_stats = _list(left, 0)
+	var left := _panel(Vector4(26, 14, 22, 12), Vector2(0, 26), Vector4(40, 0, 0, 0), STATS_WIDTH, false)
+	var facts := _list(left, 0)
+	_headlines = GridContainer.new()
+	_headlines.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_headlines.columns = 2
+	_headlines.add_theme_constant_override("h_separation", 8)
+	_headlines.add_theme_constant_override("v_separation", 6)
+	facts.add_child(_headlines)
+	facts.add_child(_gap(8))
+	facts.add_child(UiTheme.rule())
+	facts.add_child(_gap(6))
+	_stats = _box(1)
+	facts.add_child(_stats)
+	facts.add_child(_gap(6))
+	_unchanged = _note(facts, "SHEET_UNCHANGED")
 
-	var right := _panel(Vector4(22, 12, 20, 12), Vector2(26, 0), Vector4(0, 0, 40, 0), RIGHT_WIDTH, true)
-	_run = HudStyle.caption(19, UiStyle.text_dim)
-	_run.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	right.add_child(_run)
+	var right := _panel(Vector4(22, 14, 20, 12), Vector2(26, 0), Vector4(0, 0, 40, 0), RIGHT_WIDTH, true)
+	var run := HBoxContainer.new()
+	run.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	run.alignment = BoxContainer.ALIGNMENT_END
+	run.add_theme_constant_override("separation", 12)
+	right.add_child(run)
+	_gold = HudStyle.caption(19, UiStyle.gold)
+	_time = HudStyle.caption(19)
+	_difficulty = HudStyle.caption(19, UiStyle.text_dim)
+	for part: Label in [_gold, _time, _difficulty]:
+		run.add_child(part)
+	right.add_child(UiTheme.rule())
+	var title := HBoxContainer.new()
+	title.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	right.add_child(title)
+	var title_text := HudStyle.caption(21)
+	title_text.text = tr("SHEET_ITEMS").to_upper()
+	title_text.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	title.add_child(title_text)
+	_count = HudStyle.caption(21, UiStyle.text_dim)
+	title.add_child(_count)
 	var list := _list(right, 6)
 	_items_scroll = list.get_parent()
-	_inborn_title = _heading(list, "SHEET_INBORN")
-	_inborn = _flow(list)
-	_abilities_title = _heading(list, "SHEET_ABILITIES")
-	_abilities = _flow(list)
-	_items_title = _heading(list, "SHEET_ITEMS")
 	_items = _flow(list)
+	_items.add_theme_constant_override("v_separation", 10)
 	_no_items = _note(list, "SHEET_NO_ITEMS")
 	_drop_hint = _note(right, "")
 
-	var strip := InkPanel.make(Vector4(26, 6, 26, 8), Vector2(14, 14), 9)
-	add_child(strip)
-	strip.set_anchors_preset(Control.PRESET_CENTER_TOP)
-	strip.grow_horizontal = Control.GROW_DIRECTION_BOTH
-	strip.offset_left = 0.0
-	strip.offset_right = 0.0
-	_panels.append(strip)
-	_strip = strip
+	# No slab under the effects: like the health of the HUD they are readable over the world.
+	_effects = _flow(self)
+	_effects.alignment = FlowContainer.ALIGNMENT_CENTER
+	_effects.add_theme_constant_override("h_separation", 18)
+	_effects.custom_minimum_size = Vector2(EFFECTS_WIDTH, 0)
+	_effects.set_anchors_preset(Control.PRESET_CENTER_TOP)
+	_effects.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	_effects.offset_left = 0.0
+	_effects.offset_right = 0.0
+	_panels.append(_effects)
 	set_strip_top(TOP)
-	var box := _box(3)
-	box.custom_minimum_size = Vector2(EFFECTS_WIDTH, 0)
-	strip.add_child(box)
-	_heading(box, "SHEET_EFFECTS", 18)
-	_effects = _flow(box)
-	_effects.add_theme_constant_override("h_separation", 14)
-	_no_effects = _note(box, "SHEET_NO_EFFECTS")
 
 	_mark = Control.new()
 	_mark.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -141,12 +160,12 @@ func tip_at(at: Vector2) -> Dictionary:
 
 ## Whether an entry is one of the effects at the top, not of the lists at the sides.
 func in_strip(entry: Control) -> bool:
-	return _strip.is_ancestor_of(entry)
+	return _effects.is_ancestor_of(entry)
 
 
 ## Whether `at` (global) is over one of the sheet's panels, which hide what the HUD has under them.
 func covers(at: Vector2) -> bool:
-	return _panels.any(func(c: Control) -> bool: return c.get_global_rect().has_point(at))
+	return _panels.any(func(c: Control) -> bool: return c.is_visible_in_tree() and c.get_global_rect().has_point(at))
 
 
 ## The id of the item under the cursor, "" when there is none.
@@ -155,14 +174,16 @@ func hovered_item() -> String:
 
 
 ## What the HUD says at the top of the screen, where the panels are now: currency, time, difficulty.
-func set_run(text: String) -> void:
-	_run.text = text
+func set_run(gold: String, time: String, difficulty: String) -> void:
+	_gold.text = gold
+	_time.text = time
+	_difficulty.text = difficulty
 
 
 ## Where the strip of effects starts: lower while the boss's health is above it.
 func set_strip_top(y: float) -> void:
-	_strip.offset_top = y
-	_strip.offset_bottom = y
+	_effects.offset_top = y
+	_effects.offset_bottom = y
 
 
 ## Builds the sheet anew. What changes by itself (effects, barriers) is in update().
@@ -175,7 +196,6 @@ func refresh(p: Player) -> void:
 	_chips.clear()
 	Modal.clear(_effects)
 	_list_stats(p)
-	_list_abilities(p)
 	_list_items(p)
 	update(p)
 
@@ -187,14 +207,13 @@ func update(p: Player) -> void:
 		for e: int in p.effects:
 			var def := Effects.defs()[e]
 			if def.buff == buff:
-				var sign_text := "+ " if buff else "− "
 				var stacks := int(p.effects[e][1])
-				now[e] = [sign_text + Describe.label(def.name_key, def.id) + (" ×%d" % stacks if stacks > 1 else ""),
-					def.color.lightened(0.25), float(p.effects[e][0]), def.duration]
+				now[e] = [HudStyle.icon(def.mod_id, "effect_" + def.id),
+					Describe.label(def.name_key, def.id) + (" ×%d" % stacks if stacks > 1 else ""), def.color.lightened(0.25), float(p.effects[e][0]), def.duration]
 		if buff:
 			for k in Barriers.TYPES.size():
 				if p.barrier[k] >= 1.0:
-					now[Barriers.TYPES[k]] = ["+ %s %d" % [tr("TIP_BARRIER"), ceili(p.barrier[k])], UiStyle.barrier, 0.0, 0.0]
+					now[Barriers.TYPES[k]] = [null, "%s %d" % [tr("TIP_BARRIER"), ceili(p.barrier[k])], UiStyle.barrier, 0.0, 0.0]
 	for key: Variant in _chips.keys():
 		if not now.has(key):
 			var gone: Control = _chips[key]
@@ -209,7 +228,6 @@ func update(p: Player) -> void:
 			_chips[key] = chip
 			_tips[chip] = _effect_tip.bind(key)
 		(_chips[key] as EffectChip).callv("show_state", now[key])
-	_no_effects.visible = now.is_empty()
 	_effects.visible = not now.is_empty()
 
 
@@ -220,80 +238,75 @@ func _effect_tip(key: Variant) -> Dictionary:
 
 
 func _list_stats(p: Player) -> void:
+	Modal.clear(_headlines)
 	Modal.clear(_stats)
 	var innate := _innate_stats()
+	var left_out := false
 	var groups: Dictionary = {}  # group -> rows
 	for def: StatDef in Content.stats.values():
 		var v := float(p.stats.get(def.id, def.default_value))
 		# What every character gets from the game (the movement skills) is not a change.
-		var changed := not is_equal_approx(v, def.default_value + float(innate.get(def.id, 0.0)))
-		# A flag as everybody has it says nothing: the skill behind it is among the abilities.
-		if def.flag and not changed:
+		var usual := def.default_value + float(innate.get(def.id, 0.0))
+		var entry: Control
+		if def.headline:
+			entry = _headline(def, v, usual)
+			_headlines.add_child(entry)
+		elif is_equal_approx(v, usual):
+			left_out = true
 			continue
-		if not groups.has(def.group):
-			groups[def.group] = []
-		groups[def.group].append(_stat_row(def, v, changed))
-	for group: String in groups:
-		var title := HudStyle.caption(19)
-		title.text = Describe.label("STAT_GROUP_" + group.to_upper(), group).to_upper()
-		_stats.add_child(title)
-		for row: Control in groups[group]:
+		else:
+			entry = _stat_row(def, v)
+			if not groups.has(def.group):
+				groups[def.group] = []
+			groups[def.group].append(entry)
+		_tips[entry] = func() -> Dictionary: return HoverTip.of_stat(def, _player)
+	for rows: Array in groups.values():
+		if _stats.get_child_count() > 0:
+			_stats.add_child(_gap(6))
+		for row: Control in rows:
 			_stats.add_child(row)
+	_unchanged.visible = left_out
 
 
-func _stat_row(def: StatDef, v: float, changed: bool) -> Control:
+## A stat in large digits, its short name under it and next to that how far it is from the usual, unless that is 0:
+## then the digits say it themselves.
+func _headline(def: StatDef, v: float, usual: float) -> Control:
+	var box := _box(-6)
+	box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var value := HudStyle.caption(HEADLINE_FONT)
+	value.text = Describe.amount(_rounded(v), def.unit, is_zero_approx(def.default_value))
+	box.add_child(value)
+	var under := HBoxContainer.new()
+	under.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	under.add_theme_constant_override("separation", 6)
+	box.add_child(under)
+	var name_label := HudStyle.label(STAT_FONT, 400, UiStyle.text_dim)
+	name_label.text = Describe.stat_short(def)
+	under.add_child(name_label)
+	if not is_equal_approx(v, usual) and not is_zero_approx(usual):
+		var change := HudStyle.label(STAT_FONT, 600, UiStyle.spirit)
+		change.text = Describe.amount(_rounded(v - usual), def.unit, true)
+		under.add_child(change)
+	return box
+
+
+## Without the fractions that only make a number harder to read; the tip has it exactly.
+static func _rounded(v: float) -> float:
+	return snappedf(v, 1.0 if absf(v) >= 10.0 else 0.01)
+
+
+func _stat_row(def: StatDef, v: float) -> Control:
 	var row := HBoxContainer.new()
 	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var name_label := HudStyle.label(STAT_FONT, 400, UiStyle.text if changed else UiStyle.text_dim)
+	var name_label := HudStyle.label(STAT_FONT)
 	name_label.text = Describe.label(def.name_key, def.id)
 	name_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	name_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	row.add_child(name_label)
-	# Stats that items changed are bright, in the accent colour; the rest dim.
-	var value_label := HudStyle.label(STAT_FONT, 600 if changed else 400, UiStyle.spirit if changed else UiStyle.text_dim)
-	value_label.text = Describe.stat_value(def, v)
+	var value_label := HudStyle.label(STAT_FONT, 600, UiStyle.spirit)
+	value_label.text = Describe.stat_value(def, _rounded(v))
 	row.add_child(value_label)
-	_tips[row] = func() -> Dictionary: return HoverTip.of_stat(def, _player)
 	return row
-
-
-func _list_abilities(p: Player) -> void:
-	var owned := Abilities.owned(p.items)
-	Modal.clear(_inborn)
-	var inborn := Content.inborn_items(p.items)
-	for item_id: String in inborn:
-		var def: ItemDef = Content.items[item_id]
-		var ability: AbilityDef = Content.abilities.get(def.ability)
-		if ability:
-			_add_ability(_inborn, ability, int(owned.get(def.ability, 1)))
-			# Told about here, not once more among the other abilities.
-			owned.erase(def.ability)
-		else:
-			_add_skill(_inborn, def, int(inborn[item_id]))
-	_inborn_title.visible = not inborn.is_empty()
-	_inborn.visible = _inborn_title.visible
-	Modal.clear(_abilities)
-	for id: String in owned:
-		_add_ability(_abilities, Content.abilities[id], owned[id])
-	# Innate skills of mods that work by themselves and are in no pack.
-	for item_id: String in p.items:
-		var def: ItemDef = Content.items.get(item_id)
-		if def and def.innate and def.ability == "" and not inborn.has(item_id):
-			_add_skill(_abilities, def, int(p.items[item_id]))
-	_abilities_title.visible = _abilities.get_child_count() > 0
-	_abilities.visible = _abilities_title.visible
-
-
-func _add_ability(to: Control, def: AbilityDef, level: int) -> void:
-	var icon := AbilityIcon.new(def.mod_id, def.id, def.name_key, level, AbilityBinds.key_text(def.id))
-	to.add_child(icon)
-	_tips[icon] = func() -> Dictionary: return HoverTip.of_ability(def, _player.items)
-
-
-func _add_skill(to: Control, def: ItemDef, level: int) -> void:
-	var icon := AbilityIcon.new(def.mod_id, def.id, def.name_key, level, "")
-	to.add_child(icon)
-	_tips[icon] = func() -> Dictionary: return HoverTip.of_skill(def, level)
 
 
 func _list_items(p: Player) -> void:
@@ -310,13 +323,16 @@ func _list_items(p: Player) -> void:
 	_items.visible = not _shown.is_empty()
 	_drop_hint.visible = not _shown.is_empty() and p.alive
 	_drop_hint.text = tr("SHEET_DROP_HINT") % Binds.text(Binds.event_of("drop_item"))
+	var copies := 0
 	for item_id: String in _shown:
 		var def: ItemDef = Content.items[item_id]
 		var stacks := int(shown[item_id])
-		var cell := HudWidgets.ItemIcon.new(def, stacks, ITEM_SIDE)
+		copies += stacks
+		var cell := ItemCell.new(def, stacks)
 		_items.add_child(cell)
 		_cells[cell] = item_id
 		_tips[cell] = func() -> Dictionary: return HoverTip.of_item(def, stacks, _drop_text(item_id))
+	_count.text = str(copies) if copies > 0 else ""
 
 
 func _drop_text(item_id: String) -> String:
@@ -383,11 +399,11 @@ func _flow(parent: Control) -> HFlowContainer:
 	return flow
 
 
-func _heading(parent: Control, key: String, size_px: int = 21) -> Label:
-	var label := UiTheme.heading(tr(key), size_px)
-	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	parent.add_child(label)
-	return label
+func _gap(height: float) -> Control:
+	var gap := Control.new()
+	gap.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	gap.custom_minimum_size = Vector2(0, height)
+	return gap
 
 
 func _note(parent: Control, key: String) -> Label:
@@ -398,40 +414,39 @@ func _note(parent: Control, key: String) -> Label:
 	return label
 
 
-## An ability's icon on a scrap of ink, its level in one corner and its key in the other.
-class AbilityIcon:
+## An item's icon and under it the first thing all its copies give, so that the list is readable without pointing.
+class ItemCell:
 	extends Control
 
-	var _tex: Texture2D
-	var _mono := ""
-	var _level := ""
-	var _key := ""
+	const WIDTH := 54.0
+	const FONT := 17
+	const LINE := 18.0
 
-	func _init(mod_id: String, id: String, name_key: String, level: int, key: String) -> void:
-		custom_minimum_size = Vector2(ABILITY_SIDE, ABILITY_SIDE)
-		texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	var gain := ""
+
+	func _init(def: ItemDef, stacks: int) -> void:
 		mouse_filter = Control.MOUSE_FILTER_IGNORE
-		_tex = HudStyle.icon(mod_id, id)
-		_mono = HudStyle.monogram(Describe.label(name_key, id))
-		_level = str(level) if level > 1 else ""
-		_key = key
+		var side := HudWidgets.ItemIcon.SIDE
+		custom_minimum_size = Vector2(WIDTH, side + LINE)
+		var icon := HudWidgets.ItemIcon.new(def, stacks)
+		icon.position.x = (WIDTH - side) * 0.5
+		add_child(icon)
+		gain = Describe.gain(def, stacks)
 
 	func _draw() -> void:
-		HudWidgets.paint_icon(self, Rect2(Vector2.ZERO, size), _tex, _mono, UiStyle.bone, ABILITY_SIDE * 0.64)
-		_corner(_level, Vector2(2.0, 14.0), UiStyle.bone)
-		var w := HudStyle.display().get_string_size(_key, HORIZONTAL_ALIGNMENT_LEFT, -1, 15).x
-		_corner(_key, Vector2(size.x - w, size.y - 1.0), UiStyle.spirit)
-
-	func _corner(text: String, at: Vector2, color: Color) -> void:
-		var font := HudStyle.display()
-		draw_string_outline(font, at, text, HORIZONTAL_ALIGNMENT_LEFT, -1, 15, 6, UiStyle.ink)
-		draw_string(font, at, text, HORIZONTAL_ALIGNMENT_LEFT, -1, 15, color)
+		# A long one is set smaller rather than run into its neighbour.
+		var width := HudStyle.display().get_string_size(gain, HORIZONTAL_ALIGNMENT_LEFT, -1, FONT).x
+		var font_size := int(FONT * minf(1.0, WIDTH / maxf(width, 1.0)))
+		HudWidgets.centered(self, Rect2(0, size.y - LINE + 2.0, WIDTH, LINE), gain, font_size, UiStyle.bone)
 
 
-## A buff or a debuff: its name in its colour, the seconds left and a stroke that runs out with them.
+## A buff or a debuff: its sign, its name in its colour, the seconds left and a stroke that runs out with them.
 class EffectChip:
 	extends VBoxContainer
 
+	const SIGN := 24.0
+
+	var _icon: TextureRect
 	var _name: Label
 	var _time: Label
 	var _bar: HudWidgets.ThinBar
@@ -443,6 +458,13 @@ class EffectChip:
 		row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		row.add_theme_constant_override("separation", 7)
 		add_child(row)
+		_icon = TextureRect.new()
+		_icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_icon.custom_minimum_size = Vector2(SIGN, SIGN)
+		_icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		_icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		_icon.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+		row.add_child(_icon)
 		_name = HudStyle.caption(18)
 		row.add_child(_name)
 		_time = HudStyle.caption(18, UiStyle.text_dim)
@@ -451,7 +473,11 @@ class EffectChip:
 		add_child(_bar)
 
 	## `left` of `whole` seconds; 0 of 0 for what has no known end.
-	func show_state(text: String, color: Color, left: float, whole: float) -> void:
+	func show_state(picture: Texture2D, text: String, color: Color, left: float, whole: float) -> void:
+		_icon.texture = picture
+		_icon.visible = picture != null
+		# A sign that is no picture is white, to be tinted.
+		_icon.self_modulate = Color.WHITE if picture == null or HudStyle.is_picture(picture) else color
 		_name.text = text.to_upper()
 		_name.add_theme_color_override("font_color", color)
 		_time.visible = whole > 0.0

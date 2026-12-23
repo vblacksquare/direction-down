@@ -227,7 +227,7 @@ func _register_level() -> void:
 ## The order here is the order of the character sheet.
 func _register_stats() -> void:
 	api.mode({"id": GameModeDef.STORY})
-	api.stat({"id": "max_health", "group": "body", "default": 100.0, "min": 1.0})
+	api.stat({"id": "max_health", "group": "body", "headline": true, "default": 100.0, "min": 1.0})
 	api.stat({"id": "health_regen", "group": "body", "default": 1.0, "unit": "UNIT_PER_SECOND"})
 	api.stat({"id": "max_mana", "group": "body", "default": 50.0, "min": 0.0})
 	api.stat({"id": "mana_regen", "group": "body", "default": 1.0, "unit": "UNIT_PER_SECOND"})
@@ -235,8 +235,8 @@ func _register_stats() -> void:
 	api.stat({"id": "magic_resist", "group": "body", "default": 0.0, "max": 90.0, "percent": true})
 	# Defensive caps are placeholders until balancing (spec section 18).
 	api.stat({"id": "evasion", "group": "body", "default": 0.0, "min": 0.0, "max": 75.0, "percent": true})
-	api.stat({"id": "damage_pct", "group": "attack", "default": 0.0, "min": -90.0, "percent": true})
-	api.stat({"id": "attack_speed_pct", "group": "attack", "default": 0.0, "min": -90.0, "percent": true})
+	api.stat({"id": "damage_pct", "group": "attack", "headline": true, "default": 0.0, "min": -90.0, "percent": true})
+	api.stat({"id": "attack_speed_pct", "group": "attack", "headline": true, "default": 0.0, "min": -90.0, "percent": true})
 	# No cap: above 100% the attack crits twice.
 	api.stat({"id": "crit_chance", "group": "attack", "default": 0.0, "min": 0.0, "percent": true})
 	api.stat({"id": "crit_mult", "group": "attack", "default": 2.0, "min": 1.0})
@@ -246,7 +246,7 @@ func _register_stats() -> void:
 	api.stat({"id": "lifesteal", "group": "attack", "default": 0.0, "min": 0.0, "percent": true})
 	api.stat({"id": "spell_lifesteal", "group": "attack", "default": 0.0, "min": 0.0, "percent": true})
 	api.stat({"id": "move_speed", "group": "movement", "default": 5.0, "min": 0.0, "unit": "UNIT_METRES_PER_SECOND"})
-	api.stat({"id": "move_speed_pct", "group": "movement", "default": 0.0, "min": -90.0, "percent": true})
+	api.stat({"id": "move_speed_pct", "group": "movement", "headline": true, "default": 0.0, "min": -90.0, "percent": true})
 	# Movement the game gives every character through hidden items (_register_items): without them a body
 	# can only walk. > 0 unlocks sprinting.
 	api.stat({"id": "sprint", "group": "movement", "default": 0.0, "min": 0.0, "flag": true})

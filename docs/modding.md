@@ -160,7 +160,7 @@ never checked. Private repositories are not supported.
 
 | Call | Registers |
 | --- | --- |
-| `api.stat({...})` | Stat: `id`, `default`, `min`, `max`, `percent`, `unit`, `flag`, `group` |
+| `api.stat({...})` | Stat: `id`, `default`, `min`, `max`, `percent`, `unit`, `flag`, `group`, `headline` |
 | `api.rarity({...})` | Rarity: `id` (its name is `RARITY_<ID>` in `lang/ru.json`), `color`, `weight` (how often enemies get its items; chests have their own weights), `pickup_sound` |
 | `api.pack({...})` | Pack of cards: `id`, `weight` (its chance against the other packs in a chest, default 100; 0: never), `color` (its accent in the item browser); its name is `PACK_<ID>` in `lang/ru.json`, a description `PACK_<ID>_DESC` is optional. Core has `base`, the cards that only raise stats (`mods/core/base_pack.gd`), and `innate`, what characters start with (`mods/core/innate_pack.gd`). Every pack with items gets a page in the item browser (hook `items.page`) |
 | `api.item({...})` | Item (a card): `id`, `pack` (id of the pack it belongs to; without one neither chests nor the director give it, which is right only for the own items of elites and bosses, made `hidden`), `rarity`, `stats` (value per copy), `mana_stats` and `mana_neutral` (see [Stats and item texts](#stats-and-item-texts)), `values` (numbers of its behaviour), `enemy_allowed`, `chest_allowed`, `droppable` (see Passing items), `ability` (id of the ability it grants), `enemy_attacks` (attacks an enemy carrying it uses, see Bosses), `hidden`, `innate` (see Movement), `mounts`, `particles`, `particle_color` (see [Accessories](#accessories)) |
@@ -218,8 +218,10 @@ A stat is named by `STAT_<ID>`. `percent: true` shows it with `%`; `unit` puts a
 number (a translation key such as `UNIT_PER_SECOND`, `UNIT_METRES_PER_SECOND`, `UNIT_SECONDS`, or plain
 text); `flag: true` shows "yes" / "no" instead of a number and leaves the stat out of item texts.
 
-`group` is the heading it stands under on the character sheet: `body`, `attack`, `movement`, `other` (the default) or
-your own, named by `STAT_GROUP_<GROUP>`. An optional `STAT_<ID>_DESC` says there what the stat is for.
+The character sheet shows the stats that something has changed; those of one `group` stand together: `body`, `attack`,
+`movement`, `other` (the default) or your own. `headline: true` puts a stat among the few in large digits at the top,
+changed or not, under the name `STAT_<ID>_SHORT` (else its usual one). An optional `STAT_<ID>_DESC` says in the tip what
+the stat is for. Under each item stands the first of its `stats` (else of its `mana_stats`): put the main one first.
 
 An item's `mana_stats` add to a player's stats by how full the mana is: the whole value (per copy) when it is full,
 nothing at `mana_neutral` (a share of max mana, 0 by default), and below that a penalty on the same straight line. The
@@ -230,8 +232,8 @@ api.item({"id": "my_focus", "rarity": "green", "mana_stats": {"move_speed_pct": 
 # full mana: +20%, half: 0, empty: -20%
 ```
 
-Hold Tab in the game for the character sheet: every stat, item, ability and effect, each told about in full when the
-cursor is on it (hook `sheet.tip` changes these texts). Hold Alt for the same tips over the abilities, passives and
+Hold Tab in the game for the character sheet: the main and the changed stats, the items and the effects, each told about
+in full when the cursor is on it, as are the abilities on the HUD's bar beside it (hook `sheet.tip` changes these texts). Hold Alt for the same tips over the abilities, passives and
 items on the HUD, the effects over the health and the barrier. An item whose owner's damage leaves status effects names them in `hit_effects`, `{effect id: stacks}`:
 its tip and those of the owner's abilities with a `reach` describe them (your code applies them). Item descriptions are built from data:
 
