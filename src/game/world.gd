@@ -8,6 +8,8 @@ extends Node3D
 
 ## How far below the aim zone_point() looks for the ground, metres.
 const ZONE_DROP := 200.0
+## How big the burst of a fully charged spear is (GhostSplash.burst).
+const SPEAR_BOLT_SPLASH := 2.0
 ## Impacts drawn for one blow at most.
 const MAX_IMPACTS := 6
 ## How hard ghost lightning throws an enemy's body back (EnemyView.jolt), and how far past the end the server gave
@@ -1829,11 +1831,12 @@ func _client_event(e: Array) -> void:
 			if e[1] != me and not is_bot and players.has(e[1]) and _fx_roll([e[3]]):
 				# A little further: the server's bolt ends in the middle of the enemy, who is drawn a bit behind.
 				_ghost_lightning(players[e[1]], e[2], e[3] + (e[2] as Vector3).direction_to(e[3]) * BOLT_PAST)
-		"skybolt":
-			# Lightning that comes from above, not out of anybody's hand.
-			if not is_bot and _fx_roll([e[2]]):
-				Fx.show("ghost_lightning", _fx_root, {"position": e[2], "from": e[1], "to": e[2]})
-			Sfx.play_at("chain_arc", e[2])
+		"spear_bolt":
+			# A fully charged spear bursts in the body it hit; the lightning to the next ones is the "chain".
+			if not is_bot and _fx_roll([e[1]]):
+				var way: Vector3 = e[2] if e[2] != Vector3.ZERO else Vector3.FORWARD
+				Fx.show("ghost_splash", _fx_root, {"position": e[1], "dir": way, "power": SPEAR_BOLT_SPLASH})
+			Sfx.play_at("chain_arc", e[1])
 		"chain":
 			var points: Array = e[1]
 			for i in range(1, points.size()):

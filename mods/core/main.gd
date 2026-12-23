@@ -18,8 +18,6 @@ const SPEAR_HIT_MANA := 6.0
 const SPEAR_THROW_TIME := 0.4
 const SPEAR_CHARGE := 3.0
 const SPEAR_CHARGE_SPEED := 2.0
-## Where that lightning comes from, metres above the body and back along the way of the spear.
-const SPEAR_BOLT_FROM := Vector2(7.0, 2.0)
 const BOLT_DAMAGE := 40.0
 const BOLT_RANGE := 80.0
 const BOLT_MANA := 8.0
@@ -506,14 +504,13 @@ func _on_spear_hit(world: World, caster: Dictionary, body: Dictionary, hit: Dict
 		_strike_spear(world, caster, body, hit.position)
 
 
-## Ghost lightning strikes the body a fully charged spear has hit, and runs on from it like the hand's own. It does so
+## Ghost lightning bursts out of the body a fully charged spear has hit, and runs on from it like the hand's own. It does so
 ## even if the spear has killed that one.
 func _strike_spear(world: World, caster: Dictionary, body: Dictionary, at: Vector3) -> void:
-	var back := (world.ref_pos(caster) - at) * Vector3(1.0, 0.0, 1.0)
-	var from := at + Vector3.UP * SPEAR_BOLT_FROM.x + back.normalized() * SPEAR_BOLT_FROM.y
+	var way := (at - world.ref_pos(caster)) * Vector3(1.0, 0.0, 1.0)
 	var chain := world.chain_targets(at, InnatePack.CHAIN_REACH, InnatePack.CHAIN_JUMPS,
 		[body.id] if body.kind == "enemy" else [])
-	world.push_event(["skybolt", from, at])
+	world.push_event(["spear_bolt", at, way.normalized()])
 	if world.ref_alive(body):
 		Combat.deal(world, caster, body, BOLT_DAMAGE, "magical", 1.0, {"source": "spear_throw", "charged": true})
 	_chain_bolt(world, caster, at, chain, "spear_throw")
