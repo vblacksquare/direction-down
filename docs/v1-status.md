@@ -3,9 +3,9 @@
 Checked on 2026-12-22 on `fix/v1-spec-audit` (the merged `feature/v1-integration` plus the client fixes of the
 audit), by reading the code and running headless tests. Section numbers are the spec's.
 
-Updated on 2026-12-23 on `integration/night-december-23`: the branches of that night's first round are merged into it
-(not into `main`), with the rows below changed and [what goes beyond the spec](#beyond-the-spec) listed at the end.
-All of it was checked headless only.
+Updated on 2026-12-23 on `integration/night-december-23`: the branches of that night's first and second round are
+merged into it (not into `main`), with the rows below changed and [what goes beyond the spec](#beyond-the-spec) listed
+at the end. All of it was checked headless only.
 
 Status: **done**, **partly**, **missing**, **changed** (differs on purpose: a later decision in the code).
 
@@ -23,7 +23,7 @@ are unverified for everything here.
 | All players dead means defeat | done | `t/run_rules` |
 | Difficulty grows with time; items, events and mods add to it through a hook | done | `World._compute_difficulty`, `difficulty.compute` |
 | Finales given by content and mods; architecture allows looping levels | done † | `finale.start` hook (`t/boss`); the story goes from planet to planet and round again (`journey.gd`, `t/journey`, `t/journey_net`) |
-| Only unlocks persist between runs | changed † | no unlocks yet, a profile with statistics (`t/profile`) |
+| Only unlocks persist between runs | done † | achievements open trade-off cards, starting kits, colours and run modifiers (`mods/core/unlocks.gd`, `t/unlocks`, `t/unlocks_net`); the profile also keeps statistics and the journal |
 
 ## 4. Scope of the first version
 
@@ -37,7 +37,7 @@ are unverified for everything here.
 | Simple or free graphics, minimal sound | done † | `mods/core/models`, `mods/core/sounds` (placeholders), `t/sounds` |
 | 1 character with two attacks and a dash | changed | spearman (default) and cyborg, `mods/core/main.gd` |
 | 3 enemy types: melee, ranged, flying | done | spider, golem, wisp; `t/enemies` |
-| 1 boss, 10 stacking items, 1 map with a finale | done † | the Rotten Tree, then the way off the planet (`src/server/evacuation.gd`, `t/evacuation`); the 23 cards of the base pack, 30 more in two others; both planets have the same boss |
+| 1 boss, 10 stacking items, 1 map with a finale | done † | the Rotten Tree, then the way off the planet (`src/server/evacuation.gd`, `t/evacuation`); the 23 cards of the base pack, 30 more in two others; each planet has a boss of its own |
 | Not doing: PvP, consoles, payments, open world, HTML5, crafting | done | export presets: Windows, Linux, macOS, Linux server |
 
 ## 5. World and story
@@ -47,8 +47,8 @@ are unverified for everything here.
 | Sci-fi setting, players are the invaders | done | item lore in `mods/core/lang/ru.json` |
 | Fauna first, the natives' army as difficulty grows | done | four army enemies (`mods/core/army.gd`) join when the alarm goes up at difficulty 2.2 (`AlarmDef`); not yet seen in play |
 | Short intro | done † | three lines over the menu's stage before a player's first run, skippable, a setting (`intro_screen.gd`, `t/intro`) |
-| Lore in item and enemy descriptions | partly | items and the army's enemies have lore; the fauna has none |
-| Unlockable records | missing | deferred with unlocks |
+| Lore in item and enemy descriptions | done † | items and enemies have their lines (`t/journal`) |
+| Unlockable records | done † | 23 records, found by deeds and at the stone of the ancients (`journal.gd`, `t/journal`) |
 
 ## 6. Character
 
@@ -162,7 +162,7 @@ that part round bodies; client only, off in the low preset): `src/client/ambient
 | Player limit set by the host, mods can change it | done † | `server.settings`, `t/lobby`; default 8, at most 64 |
 | End screen with more than 8 players | done † | the summary holds up to 64 players and the cards scroll (`t/run_summary`) |
 | Single player is a local server; server always headless and authoritative | done | `t/local_server` |
-| Join by IP:port | done | `main_menu.gd` |
+| Join by IP:port | done | `main_menu.gd`; plus a server list with favourites, recent and the local network (`server_browser.gd`, `t/server_list`) |
 | Join mid-run as a spectator | changed † | joiners in the first minute play, later ones watch (`t/spectator`) |
 | Dead players spectate; `player.died` and `player.revived` hooks | done † | `t/spectator`, `t/revive` |
 | Anyone pauses; auto pause on disconnect; return with items; 3-2-1 | done † | `t/run_rules`, `t/pause_camera` |
@@ -209,6 +209,10 @@ Merged on 2026-12-23. All † (headless only), and no balance of any of it has b
 | The natives' army: four units with shields, mortars, auras and dives, and the planet's alarm that wakes them | `army.gd`, `alarms.gd`, `t/native_army` |
 | Nests and outposts: a core, guards, reinforcements and a locked cache | `camps.gd`, `t/camps` |
 | A terminal that sells cards and an exchanger that swaps them | `trade.gd`, `t/trade`, `t/trade_net` |
+| The Keeper of the Drowned Harbour, the coast's own boss: three phases on the planet's tide, and a yellow card it leaves | `keeper.gd`, `t/keeper`, `t/keeper_model` |
+| Weight of blows: pushes, heavy blows that break a swing off or lift a body, deaths that fall or fly apart | `impact.gd`, `t/combat_feel`, `t/heavy_blows`, `t/enemy_deaths` |
+| Achievements with what they open, and a journal of creatures, cards, places and records | `unlocks.gd`, `journal.gd`, `t/unlocks`, `t/journal` |
+| Marks, quick phrases, typed chat, and a list of servers with what answers in the local network | `pings.gd`, `chat.gd`, `announcer.gd`, `t/pings`, `t/chat`, `t/server_list` |
 | Two card packs, harvest and brink (15 cards each), and triggers items act by | `harvest_pack.gd`, `brink_pack.gd`, `item_triggers.gd`, `t/effect_packs` |
 
 ### Known weak spots
@@ -220,4 +224,7 @@ Merged on 2026-12-23. All † (headless only), and no balance of any of it has b
   late may appear next to players.
 - The server stands still for 1.2 to 1.9 s while it builds the next level (the same as building the first one). The
   clients are behind a loading screen then.
-- Both planets end with the same boss.
+- The Keeper's numbers are placeholders: measured against the Rotten Tree by a script, never fought by a person.
+- Marks, chat and the server list have only been exercised headless: how they look and how a pad reaches the chat
+  line (only from the lobby) is for a player to judge.
+- With its three new buttons the main menu scrolls on a window 648 pixels high.

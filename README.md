@@ -199,6 +199,29 @@ It fights the same way to its end, and killing it opens the way off the planet (
 
 ![The Rotten Tree](docs/images/boss.png)
 
+On the Ashen Coast waits another: the Keeper of the Drowned Harbour («Бакенщик»), a beacon on a crab's shell and legs
+with a chain and anchor for an arm. It fights in three phases by its health and by the planet's sea: at ebb it claws,
+drags whoever stands in the anchor's lane to it and bursts water up under the players; then it calls the sea over its
+arena and sends a ninth wave that only small dry circles escape; at "dead water" the lamp's beams sweep the ground, to
+be jumped over, and a maelstrom drags everybody to the middle. It leaves each living player a yellow card of its own,
+the Keeper's Chain.
+
+## The weight of blows
+
+A direct hit pushes an enemy back, a light one less than a heavy one; a heavy blow also breaks off its swing and may
+lift a small body off its feet. Heavy bodies barely move, bosses, nests and beacons not at all. The dead fall the way
+the blow went, or fly apart, and the last of a heavy hit is felt in the camera and in the hero's hands. "Отлетающие
+тела" in the settings turns the flying bodies off.
+
+## Pings, chat and phrases
+
+Middle mouse (D-pad right) marks what the player looks at for everybody: an enemy, the boss, a fallen teammate, a card
+on the ground, a chest with its price, a terminal, the boss point, the landing zone with its votes to fly home, or just
+a spot. Pressing it on a mark says "mine", or takes one's own mark back. Holding T (D-pad left) opens the wheel of
+quick phrases, read by each in their own language. Enter writes a line (`/` for a console command); the chat also
+tells who joined, left, fell or was revived, took a rare card, beat a boss, cleared a camp or a planet and voted to fly
+home. Anyone can be muted on one's own computer, and the server limits how often each may speak or mark.
+
 ## The journey
 
 The ship does not end the run: it takes those in the landing zone on to the next planet. While the countdown runs,
@@ -319,7 +342,7 @@ profile. Definitions: `mods/core/unlocks.gd`; for mods see "Achievements and unl
 
 Main menu → Журнал (also in the pause menu) keeps what the player has come across, between runs: the creatures met,
 with a few lines about each, how many were killed and what they were seen carrying; the cards (the item browser); the
-planets and places visited; and the records that tell the story, 23 of them in the base game. What has not been met
+planets and places visited (the stone of the ancients, the altars, camps, terminals); and the records that tell the story, 23 of them in the base game. What has not been met
 is a blank line, and a whole page is walked with the keys or a gamepad.
 
 Records are found by what happens (a first landing, a planet cleared, a boss beaten, an altar used, a fall, a
