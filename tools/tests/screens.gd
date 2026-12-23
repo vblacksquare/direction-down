@@ -38,6 +38,7 @@ func _run() -> void:
 	get_window().size = Vector2i(1152, 648)
 	await _check_levels()
 	await _check_hover()
+	await _check_cursor_key()
 	get_window().size = window
 	await _check_settings_saved()
 	await _check_looked_at_character()
@@ -144,7 +145,7 @@ func _check_hover() -> void:
 	var cell: Control = sheet._cells.find_key("armor_plate")
 	sheet._items_scroll.ensure_control_visible(cell)
 	await get_tree().process_frame
-	var item := hud.tip_at(me, _center_of(sheet, "armor_plate"))
+	var item := hud.tip_at(_center_of(sheet, "armor_plate"))
 	_check("an item in full, with both copies", ["×2" in item.title, "Броня +8" in item.about], [true, true])
 	_check("... and how to drop it", item.foot, "[G] выбросить")
 	for entry: Control in sheet._tips:
@@ -218,11 +219,11 @@ func _check_levels() -> void:
 	_check("the sheet lists every innate skill with its level", titles, ["Бег 1", "Бросок копья 2", "Призрачная молния 1", "Призрачная хватка 1",
 		"Призрачность 1", "Призрачный прилив 1",
 		"Прыжок 1", "Скольжение 1", "Стрейф 1"])
-	var over := func(id: String) -> Dictionary: return hud.tip_at(me, hud._slots[id].get_global_rect().get_center())
+	var over := func(id: String) -> Dictionary: return hud.tip_at(hud._slots[id].get_global_rect().get_center())
 	_check("over the strafe: one more charge", Array(over.call("dash").get("upgrades", [])), ["Зарядов: 1 → 2 (+1 за уровень)"])
 	var entry: Control = hud._sheet._inborn.get_child(0)
-	_check("over an entry of the sheet: its tip", hud.tip_at(me, entry.get_global_rect().get_center()), hud._sheet._tips[entry].call())
-	_check("over nothing: none", hud.tip_at(me, Vector2(2, 2)), {})
+	_check("over an entry of the sheet: its tip", hud.tip_at(entry.get_global_rect().get_center()), hud._sheet._tips[entry].call())
+	_check("over nothing: none", hud.tip_at(Vector2(2, 2)), {})
 	for i in 3:
 		hud._tip.point(HoverTip.of_ability(Content.abilities["hand_bolt"], me.items), Vector2(5000, 5000))
 		await get_tree().process_frame
@@ -237,6 +238,52 @@ func _check_levels() -> void:
 	Input.action_release("stat_sheet")
 	hud._process(0.016)
 	_check("closed: no tip, the mouse is the hero's", [hud._tip.visible, me.sheet_open], [false, false])
+	remove_child(hud)
+	hud.queue_free()
+
+
+## The ability bar with what works by itself before the special, and its tips under the cursor of the held key.
+func _check_cursor_key() -> void:
+	var me: Player = _world.players[1]
+	_world.set_character(me, "")
+	_world.give_item(me, "armor_plate")
+	me.reset_status()
+	me.recompute_stats()
+	_world.local_player = me
+	var hud := Hud.new()
+	add_child(hud)
+	hud.world = _world
+	hud.refresh_items()
+	hud._process(0.016)
+	for i in 3:
+		await get_tree().process_frame
+	_check("the bar: weapons, passives, the special", hud._abilities.get_children(),
+		[hud._slots["spear_throw"], hud._slots["hand_bolt"], hud._passives, hud._slots["ghost_grasp"]])
+	_check("... all in one row", hud._slots["ghost_grasp"].position.y, hud._slots["spear_throw"].position.y)
+	_check("... with every inborn skill without a key", hud._passives.get_child_count(), 5)
+	_check("... and it stands no taller for them", hud._passives.get_combined_minimum_size().y
+		<= hud._slots["spear_throw"].get_combined_minimum_size().y + 1.0, true)
+	_check("the cursor is the hero's", me.sheet_open, false)
+	Input.action_press("show_cursor")
+	hud._process(0.016)
+	_check("the key frees the cursor without the sheet", [me.sheet_open, hud._sheet.visible, hud._minimap.modulate.a], [true, false, 1.0])
+	var over := func(c: Control) -> Dictionary: return hud.tip_at(c.get_global_rect().get_center())
+	for entry: Control in hud._tips:
+		var tip: Dictionary = over.call(entry)
+		_check("a tip over each part", tip.get("title", ""), hud._tips[entry].call().title)
+		_check_text(tip)
+	var grasp: String = over.call(hud._slots["ghost_grasp"]).about
+	_check("the special names its debuffs", ["Дебаф: Схвачен" in grasp, "Дебаф: Призрачность ×3" in grasp,
+		"Физическая защита: -30%" in grasp, "Длится 20 с" in grasp], [true, true, true, true])
+	_check("a weapon names what the passive adds to it", "Дебаф: Призрачность[" in over.call(hud._slots["spear_throw"]).about, true)
+	_check("the strafe hits nobody", "Дебаф" in over.call(hud._slots["dash"]).about, false)
+	hud.menu_open = true
+	hud._process(0.016)
+	_check("not under the in-game menu", [me.sheet_open, hud._tip.visible], [false, false])
+	hud.menu_open = false
+	Input.action_release("show_cursor")
+	hud._process(0.016)
+	_check("let go: the mouse is the hero's again", me.sheet_open, false)
 	remove_child(hud)
 	hud.queue_free()
 

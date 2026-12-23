@@ -1,7 +1,7 @@
 class_name HoverTip
 extends InkPanel
 ## Everything about what the cursor is on, next to it: an item, an ability, a stat or an effect. The HUD shows it
-## while the character sheet is open: the cursor is free only then.
+## while the cursor is free: with the character sheet open or the key of the cursor held.
 ##
 ## A tip is a dictionary, every key but `title` optional: {title, color, level, kind (a line under the title), about
 ## (BBCode), upgrades (lines of Describe: what the next level improves; empty says there are none), foot}.
@@ -75,13 +75,24 @@ static func of_ability(def: AbilityDef, items: Dictionary) -> Dictionary:
 	if desc != def.desc_key:
 		about.append(desc)
 	about.append(Describe.ability(def, level))
+	var effects := def.effects.duplicate()
+	if def.reach > 0.0:
+		for item_id: String in items:
+			var item: ItemDef = Content.items.get(item_id)
+			if item:
+				effects.merge(item.hit_effects)
+	if not effects.is_empty():
+		about.append(Describe.inflicts(effects))
 	return {"title": Describe.label(def.name_key, def.id), "level": level, "about": "\n".join(about),
 		"kind": Describe.t("TIP_KEY") % AbilityBinds.key_text(def.id), "upgrades": Describe.ability_upgrades(def, items)}
 
 
 ## What works by itself: jump, slide, sprint.
 static func of_skill(def: ItemDef, stacks: int) -> Dictionary:
-	return {"title": Describe.label(def.name_key, def.id), "level": stacks, "about": _dim_lore(Describe.item(def, stacks)),
+	var about := _dim_lore(Describe.item(def, stacks))
+	if not def.hit_effects.is_empty():
+		about += "\n" + Describe.inflicts(def.hit_effects)
+	return {"title": Describe.label(def.name_key, def.id), "level": stacks, "about": about.strip_edges(),
 		"kind": Describe.t("TIP_PASSIVE"), "upgrades": Describe.skill_upgrades(def, stacks)}
 
 
@@ -94,6 +105,8 @@ static func of_item(def: ItemDef, stacks: int, foot: String = "") -> Dictionary:
 	var ability: AbilityDef = Content.abilities.get(def.ability)
 	if ability:
 		about = Describe.ability(ability, stacks) + "\n" + about
+	if not def.hit_effects.is_empty():
+		about += "\n" + Describe.inflicts(def.hit_effects)
 	return {"title": Describe.label(def.name_key, def.id) + (" ×%d" % stacks if stacks > 1 else ""),
 		"color": Content.rarity_color(def.rarity), "kind": kind, "about": about.strip_edges(), "foot": foot}
 

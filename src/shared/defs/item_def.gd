@@ -24,6 +24,9 @@ var mana_neutral := 0.0
 ## Numbers of the item's behaviour: name -> [first copy, each further copy, unit]. The mod's code reads
 ## them with value() and the description shows them through {name} in its text, so both always agree.
 var values: Dictionary = {}
+## Status effects the owner's damage leaves on enemies: effect id -> stacks. Only described, in the tips of this item
+## and of the owner's abilities that reach enemies (AbilityDef.reach); the mod's code applies them.
+var hit_effects: Dictionary = {}
 ## Id of the active ability this item grants, or "".
 var ability := ""
 ## Ids of the telegraphed attacks (EnemyAttackDef) an enemy carrying this item uses; players get nothing from it.
@@ -69,6 +72,7 @@ func _init(d: Dictionary = {}, p_mod_id: String = "") -> void:
 	droppable = bool(d.get("droppable", true))
 	enemy_allowed = bool(d.get("enemy_allowed", not hidden))
 	chest_allowed = bool(d.get("chest_allowed", not hidden))
+	hit_effects = d.get("hit_effects", {})
 	ability = str(d.get("ability", ""))
 	mounts = d.get("mounts", [])
 	particles = d.get("particles", [])

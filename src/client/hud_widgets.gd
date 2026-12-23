@@ -292,6 +292,35 @@ class AbilitySlot:
 			HudWidgets.centered(_box, Rect2(SIZE - 22.0, 2.0, 18.0, 20.0), str(_charges), 18, Ink.SPIRIT)
 
 
+## An inborn skill that works by itself: a smaller icon without a key or a stroke, for there is nothing to press.
+class PassiveIcon:
+	extends Control
+
+	## Two of them, one over the other, are as tall as an AbilitySlot with its key.
+	const SIDE := 44.0
+	const GAP := 6
+	const MAX_COLUMNS := 5
+
+	var _tex: Texture2D
+	var _mono := ""
+	var _level := ""
+	var _seed := 0
+
+	func _init(def: ItemDef, level: int) -> void:
+		mouse_filter = Control.MOUSE_FILTER_IGNORE
+		custom_minimum_size = Vector2(SIDE, SIDE)
+		_tex = HudStyle.icon(def.mod_id, def.id)
+		_mono = HudStyle.monogram(Describe.label(def.name_key, def.id))
+		_level = str(level) if level > 1 else ""
+		_seed = def.id.length()
+
+	func _draw() -> void:
+		HudWidgets.paint_icon(self, Rect2(0, 0, SIDE, SIDE), _tex, _mono, Color(Ink.BONE, 0.8), 26.0, _seed)
+		var font := HudStyle.display()
+		draw_string_outline(font, Vector2(3.0, 13.0), _level, HORIZONTAL_ALIGNMENT_LEFT, -1, 14, 5, Ink.INK)
+		draw_string(font, Vector2(3.0, 13.0), _level, HORIZONTAL_ALIGNMENT_LEFT, -1, 14, HudStyle.DIM)
+
+
 ## The charge of a throw round the crosshair: an arc on either side that grows from below; full, both flare up and
 ## stay bright.
 class ChargeArc:
