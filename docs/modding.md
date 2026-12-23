@@ -1186,6 +1186,7 @@ first: with something to fight it gets its turn as any enemy does (`turn.target`
 
 **Limits.** At most `ally_max` (a [rule](#rules), 40) allies at once; they do not count against the director's limit
 of enemies, so they never starve a run of them. An ally holds no camp, altar or objective, and goes with its level.
+An owner who reconnects gets their allies back.
 
 **The hook `enemy.target`** (server: `world, enemy`, mutable `target`) sees each choice, about five times a second per
 enemy, and only while somebody listens. Bosses keep to the players, though their attacks hit allies too.
@@ -2166,7 +2167,7 @@ that does not face -Z), `corpse` (seconds a dead one lies after its `death` clip
 ### A look on one body: `api.look` and `world.set_look`
 
 A look is registered once and put by the server on any enemy or player; every client draws it, also those who join
-later. A body wears as many as you put on it, and they go with the body.
+later. A body wears as many as you put on it, and they go with the body; a player who reconnects keeps them.
 
 ```gdscript
 func _mod_init() -> void:

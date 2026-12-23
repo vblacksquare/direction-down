@@ -52,6 +52,7 @@ func _physics_process(_delta: float) -> void:
 	_check_targeting()
 	_check_hook()
 	_check_cap()
+	_check_reconnect()
 	print("[test] sides: %s" % ("ok" if _failed == 0 else "%d failed" % _failed))
 	get_tree().quit(1 if _failed > 0 else 0)
 
@@ -309,6 +310,21 @@ func _check_cap() -> void:
 	_check("no more allies than the rule allows", [a >= 0, b >= 0, c, _world.enemies.set_side(foe, "players")],
 		[true, true, -1, false])
 	Dials.set_rule("ally_max", float(rule), "test")
+
+
+func _check_reconnect() -> void:
+	_clear()
+	_api.look({"id": "t_mark", "tint": Color.GREEN})
+	var who := _world._create_player(5, "T5", false, HOME)
+	var mine := _world.spawn_ally("t_brute", HOME, {"kind": "player", "id": 5})
+	_world.set_look({"kind": "player", "id": 5}, "t_mark")
+	_world._on_peer_left(who.peer_id, who.player_name)
+	_world._join_player(6, "T5", "")
+	_check("a player who reconnects keeps the look they wore", _world.looks_of({"kind": "player", "id": 6}),
+		PackedStringArray(["t_mark"]))
+	_check("... and the ally that was theirs", _world.enemies.owner_of(mine), {"kind": "player", "id": 6})
+	_world.players[6].queue_free()
+	_world.players.erase(6)
 
 
 # --- Helpers -------------------------------------------------------------------

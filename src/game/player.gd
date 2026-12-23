@@ -344,7 +344,7 @@ func save_state() -> Dictionary:
 		"alive": alive, "waiting": waiting, "position": position, "velocity": velocity, "yaw": yaw, "pitch": pitch,
 		"motor": motor.duplicate(), "barrier": barrier.duplicate(), "barrier_time": barrier_time.duplicate(),
 		"own_size": own_size, "own_time": own_time, "modifiers": modifiers.duplicate(true),
-		"picked": picked}
+		"picked": picked, "peer": peer_id, "looks": world.looks_of({"kind": "player", "id": peer_id})}
 
 
 func restore_state(state: Dictionary) -> void:
