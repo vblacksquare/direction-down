@@ -79,8 +79,9 @@ func _break_out(at: Vector3) -> void:
 	for i in FxMotes.some(14.0, at):
 		var out := Vector3(randf_range(-1.0, 1.0), 0.0, randf_range(-1.0, 1.0))
 		motes.puff(at, out * 3.0 + Vector3(0.0, randf_range(0.5, 3.0), 0.0), DUST, randf_range(0.9, 1.6), 0.7, 2.4, 2.6, 0.3)
+		# torn splinters, long and thin: a cube in the air reads as a die
 		motes.bit(at, out * 4.0 + Vector3(0.0, randf_range(3.0, 9.0), 0.0), Color(COLOR, 0.0),
-			Vector3.ONE * randf_range(0.12, 0.34), 1.8, at.y - 0.3)
+			Vector3(randf_range(0.04, 0.09), randf_range(0.03, 0.06), randf_range(0.2, 0.55)), 1.8, at.y - 0.3)
 
 
 ## The enemy in `slot` was thrown.
