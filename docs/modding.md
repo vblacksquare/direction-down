@@ -1643,9 +1643,10 @@ api.on("ability.used", func(ctx: Dictionary) -> void:
 		world.ref_heal(ctx.caster, 5.0 * stacks))
 ```
 
-There is no `ability.before`: the owning client has already moved by the time the server would ask,
-so cancelling there would snap the player back. To block abilities, take the charges or mana away
-(or stun the player) before the frame arrives.
+There is no `ability.before` here: the owning client has already moved by the time the server would ask,
+so cancelling there would snap the player back. To refuse an ability or change its price, use
+`ability.check`, which both sides ask before anything happens (see
+[Whether an ability may be used](#whether-an-ability-may-be-used-and-its-price)).
 
 Weapons aim the same way; for melee there is `world.melee_targets(player, reach, half_angle)`, and
 `world.after(seconds, callable)` runs something later in match time (it waits while paused), e.g. when
@@ -3167,7 +3168,8 @@ A mode with a `planet` of its own begins its journey there. `level.choose` may s
 ### Options on the lobby's card
 
 Since API 1.18. `"options"` names settings of the mod (or `"other_mod.setting"`) that stand on the lobby's card while
-the mode is chosen: the host changes them there, the others see them. They have to be `"server": true` and not keys.
+the mode is chosen: the host changes them there, the others see them. They have to be `"server": true` and not keys,
+and have texts as any setting does (`SETTING_<MOD>_<ID>`, see [Settings of your own](#settings-of-your-own)).
 `"friendly_fire": true` or `false` makes that the mode's own rule, whatever the lobby's switch says.
 
 ```gdscript
@@ -3484,8 +3486,8 @@ during a run unless a handler lowers it.
 | `objective.done` | `world, id, objective`: an objective was marked done |
 | `currency.gain` | `world, player, id, reason` and mutable `amount, cancel`: a player is being paid a mod's currency (world.currencies.add) |
 | `object.pay` | `world, player, object, def_id, currency, price` and mutable `payers` ([{peer, amount}]), `cancel`: an object is being paid for; name others to share the price |
-| `item.before_take` | `world, player, item, reason` ("give": world.give_item, "pickup": off the ground, "pass": from another player, "check": world.take_refusal) and mutable `count, cancel, why` (translation key the player is told when refused): a player is about to get copies of an item. Also asked only to see, so do not count here: use "items.changed" |
-| `items.changed` | `world, player, item, before, after`: what a player has of an item changed, however: found, passed, dropped, taken, a new character |
+| `item.before_take` | `world, player` (body reference), `item, reason` ("give": world.give_item, "pickup": off the ground, "pass": from another player, "check": world.take_refusal) and mutable `count, cancel, why` (translation key the player is told when refused): a player is about to get copies of an item. Also asked only to see, so do not count here: use "items.changed" |
+| `items.changed` | `world, player` (body reference), `item, before, after`: what a player has of an item changed, however: found, passed, dropped, taken, a new character |
 | `item.passed` | `world, from, to, item, count`: one player handed items to another (world.pass_item) |
 | `run.record` | `world, player, over` and mutable `record`: what a player's profile is about to be given; put what your mod keeps under `record.mods[your id]` |
 | `damage.before` | `world, attacker, target, amount, type ("physical"/"magical"/"pure"), proc, tags, crits, cancel` |
