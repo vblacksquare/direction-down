@@ -134,7 +134,7 @@ Some registered sounds are never played (barrier, double jump, countdown tick an
 | Abilities with keys and cooldowns, wrapping | changed † | bottom right, movement skills bottom centre; wraps (`t/screens`) |
 | Currency bottom right, items on the right | changed † | both top left; items wrap (`t/screens`) |
 | Run time and difficulty top right, boss health top centre | done † | `hud.gd`, `boss_bar.gd`, `t/boss` |
-| Enemies: name, health and harmful effects overhead, one bar for a crowd | done † | `enemy_bars.gd`, `enemy_crowds.gd` (a setting), `t/enemy_bars` |
+| Enemies: name, health and harmful effects overhead, one bar for three or more of a type together | done † | `enemy_bars.gd`, `enemy_crowds.gd` (a setting), `t/enemy_bars` |
 | Allies: names and health overhead and as a list | done † | `teammate_info.gd`, `t/spectator` |
 | Crosshair; hit marker, a separate one for crits | done † | `hud.gd`, `hit_marker.gd` (hit, crit, kill; a setting), `t/hit_marker` |
 | Menu: play, connect, mods, settings, quit | done † | `main_menu.gd`, `t/menu`; plus statistics |
