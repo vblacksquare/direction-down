@@ -48,6 +48,8 @@ func _do(ctx: Dictionary) -> void:
 			p.motor["bt_silent"] = 1.0
 		"mana":
 			p.mana = p.stats["max_mana"]
+		"essence":
+			p.motor["shapeshifter_essence"] = 80.0
 """
 
 
@@ -62,7 +64,8 @@ func _ready() -> void:
 	FileAccess.open(_dir.path_join("mod/main.gd"), FileAccess.WRITE).store_string(MOD)
 	Net.args["mods-dir"] = _dir.path_join("mods")
 	Net.args["mods-cfg"] = _dir.path_join("mods.cfg")
-	Net.args["mod-dev"] = _dir.path_join("mod")
+	# The example of a form runs beside it.
+	Net.args["mod-dev"] = _dir.path_join("mod") + ",mods_src/example_shapeshifter"
 	Mods.load_all("client")
 	InputSetup.apply()
 	InputSetup.apply_mods()
@@ -90,6 +93,7 @@ func _run() -> void:
 	await _check_character()
 	await _check_stats()
 	await _check_abilities()
+	await _check_form()
 	Net.disconnect_from_server()
 	Net.stop_local_server()
 	DirAccess.remove_absolute(Settings.path)
@@ -142,6 +146,9 @@ func _check_stats() -> void:
 	_ask("haste")
 	await _until(func() -> bool: return p.stats.move_speed > speed)
 	_check("an effect's stats reach the client", [p.stats.move_speed, p.stats.max_health], [speed + 3.0, health + 80.0])
+	# What a gate on both sides asks about.
+	_check("... and the client can ask about the effect", Effects.stacks(_world, {"kind": "player", "id": p.peer_id},
+		"bt_haste"), 1)
 	await _settle()
 	await get_tree().create_timer(3.0, true, false, true).timeout
 	_check("... which predicts with them", _corrected(), true)
@@ -172,10 +179,10 @@ func _check_abilities() -> void:
 	await get_tree().create_timer(0.5, true, false, true).timeout
 	var full := p.mana
 	await _settle()
-	await _press("bt_spark")
+	await _press("bt_spark", func() -> bool: return p.ability_state.bt_spark[0] == 0)
 	_check("the client predicts the price and the cooldown of an ability", [p.mana, p.ability_state.bt_spark[0],
 		p.ability_state.bt_spark[3]], [full - 15.0, 0, 3.0])
-	await get_tree().create_timer(1.0, true, false, true).timeout
+	await get_tree().create_timer(0.5, true, false, true).timeout
 	_check("... as the server has them", [p.mana, p.ability_state.bt_spark[0], p.ability_state.bt_spark[3]],
 		[full - 15.0, 0, 3.0])
 	_ask("silence")
@@ -185,13 +192,40 @@ func _check_abilities() -> void:
 	_check("... and what it holds back", [p.mana, p.ability_state.bt_spark[0]], [full - 15.0, 1])
 
 
-## Presses an ability's key the way a click does, and gives the frames time to run.
-func _press(id: String) -> void:
+## The example mod's change of form, as its player sees it.
+func _check_form() -> void:
 	var p := _world.local_player
-	p.sheet_open = true
-	p._clicked[id] = 0.1
-	await get_tree().create_timer(0.3, true, false, true).timeout
-	p.sheet_open = false
+	await _say("eval world.set_character(world.players.values()[0], \"shapeshifter\")")
+	await _until(func() -> bool: return p.character == "shapeshifter" and p.ability_state.has("shift"))
+	_ask("essence")
+	await _until(func() -> bool: return float(p.motor.get("shapeshifter_essence", 0.0)) == 80.0)
+	await _settle()
+	await _press("shift", func() -> bool: return p.character == "shifted_machine")
+	_check("the example's hero turns into the machine", [p.character, p.ability_state.has("twin_guns"),
+		p.motor.shapeshifter_essence, p.stats.attack_speed_pct], ["shifted_machine", true, 30.0, 40.0])
+	_world.autoplay = true
+	await _settle()
+	await get_tree().create_timer(3.0, true, false, true).timeout
+	_check("... which its player predicts", _corrected(), true)
+	_world.autoplay = false
+	await _press("shift_back", func() -> bool: return p.character == "shapeshifter")
+	_check("... and back", [p.character, p.ability_state.has("shift")], ["shapeshifter", true])
+
+
+## Presses an ability's key the way a click does, and gives the server time to answer. With no window the mouse is never
+## captured, so the cursor key is held: the HUD then keeps the input open, as for a character sheet. `done`: what shows
+## that it went off; a busy server drops old input frames, a press with them, so it is pressed again.
+func _press(id: String, done := Callable()) -> void:
+	var p := _world.local_player
+	Input.action_press("show_cursor")
+	await get_tree().process_frame
+	for attempt in 3:
+		p._clicked[id] = 0.3
+		await get_tree().create_timer(0.8, true, false, true).timeout
+		p._clicked.erase(id)
+		if not done.is_valid() or done.call():
+			break
+	Input.action_release("show_cursor")
 
 
 ## Asks the test mod's server to do something.

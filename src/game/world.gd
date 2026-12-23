@@ -1476,7 +1476,7 @@ func _reset_run(choose: bool = true) -> void:
 		p.reset_status()
 		p.own_size = 1.0
 		p.own_time = 1.0
-		set_character(p, p.character)
+		set_character(p, builds.next_run_character(p))
 		p.alive = true
 		p.waiting = false
 		p.gold = 0.0
@@ -1600,7 +1600,7 @@ func _set_timeout(peer: int, least: int, most: int) -> void:
 ## late watches (Spectators).
 func _join_player(peer: int, pname: String, character: String) -> Player:
 	var np := _create_player(peer, pname, false, level.player_spawn_point(rng))
-	set_character(np, character)
+	set_character(np, builds.joining(character, saved_players.get(pname, {})))
 	np.hp = np.stats["max_health"]
 	np.mana = np.stats["max_mana"]
 	var returning := saved_players.has(pname)

@@ -12,6 +12,7 @@ var _api: ModApi
 var _told: Array = []
 var _double := false
 var _listening := false
+var _example: ModBase
 var _factor := 1.0
 var _heals: Array = []
 var _seen: Array = []
@@ -55,6 +56,10 @@ func _register() -> void:
 		_changes.append([ctx.player.id, ctx.item, ctx.before, ctx.after]))
 	Hooks.on("chest.roll", func(ctx: Dictionary) -> void:
 		_rolled_for.append(ctx.player))
+	# The example mod, registered the way the loader would.
+	_example = preload("res://mods_src/example_shapeshifter/main.gd").new()
+	_example.api = ModApi.new(ModInfo.from_file("res://mods_src/example_shapeshifter/mod.json"))
+	_example._mod_init()
 	Hooks.on("heal.before", func(ctx: Dictionary) -> void:
 		if not _listening:
 			return
@@ -88,6 +93,7 @@ func _physics_process(_delta: float) -> void:
 	_check_items()
 	_check_healing()
 	_check_damage()
+	_check_forms()
 	DirAccess.remove_absolute(Settings.path)
 	print("[test] mod_builds: %s" % ("ok" if _failed == 0 else "%d failed" % _failed))
 	get_tree().quit(1 if _failed > 0 else 0)
@@ -289,6 +295,36 @@ func _check_damage() -> void:
 	_check("damage.apply has the last word", [dealt.amount, _world.enemies.hp[foe.id]], [5.0, 995.0])
 	dealt = Combat.deal(_world, me, foe, 40.0, "pure", 1.0, {"sure": false})
 	_check("... or no crit at all", [dealt.amount, dealt.crits], [40.0, 0])
+
+
+func _press_ability(p: Player, id: String) -> void:
+	p._apply_frame(_frame_with(id), 1.0 / 60.0)
+
+
+func _check_forms() -> void:
+	var p := _player(4)
+	_world.set_character(p, "shapeshifter")
+	_check("the example's hero", [p.character, p.picked, p.ability_state.has("shift")], ["shapeshifter", "shapeshifter", true])
+	_world.give_item(p, "armor_plate", 2)
+	_press_ability(p, "shift")
+	_check("no essence, no change", [p.character, p.ability_state.shift[0]], ["shapeshifter", 1])
+	var foe := _enemy()
+	_world.enemies.hp[foe.id] = 1000.0
+	_world.enemies.max_hp[foe.id] = 1000.0
+	Combat.deal(_world, _me(p), foe, 240.0, "pure", 0.0)
+	_check("hurting enemies gives essence", p.motor.shapeshifter_essence, 60.0)
+	p.hp = p.stats.max_health * 0.5
+	_press_ability(p, "shift")
+	_check("... which the change spends", [p.character, p.motor.shapeshifter_essence], ["shifted_machine", 10.0])
+	_check("... into another body with its weapons, keeping what was collected", [p.ability_state.has("twin_guns"),
+		p.ability_state.has("shift"), p.items.armor_plate], [true, false, 2])
+	_check("... and its share of health", p.hp / p.stats.max_health, 0.5)
+	_check("... and an effect that carries stats", p.stats.attack_speed_pct, 40.0)
+	_check("a form is not picked", [_world.builds.joining("shifted_machine", {}),
+		_world.builds.joining("shapeshifter", p.save_state()), _world.builds.next_run_character(p)],
+		["", "shifted_machine", "shapeshifter"])
+	_press_ability(p, "shift_back")
+	_check("back again", [p.character, p.items.armor_plate, p.items.has("walker_guns")], ["shapeshifter", 2, false])
 
 
 func _check(what: String, got: Variant, want: Variant) -> void:

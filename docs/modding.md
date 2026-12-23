@@ -278,7 +278,8 @@ abilities and effects without a name text.
 ## Stats and item texts
 
 A body's stats are the stat defaults, then its own values (enemy definition), then the bonus of every
-item copy, then `stats.compute` handlers, then each stat's `min`/`max`. Players and enemies use the same
+item copy (and what effects and `world.set_modifier` add, see [Builds](#builds)), then `stats.compute` handlers,
+then each stat's `min`/`max`. Players and enemies use the same
 stats. The base ones: `max_health`, `health_regen`, `max_mana`, `mana_regen`, `armor`, `magic_resist`,
 `evasion`, `damage_pct`, `attack_speed_pct`, `crit_chance`, `crit_mult`, `luck` (see below), `lifesteal` (from attacks),
 `spell_lifesteal` (from everything else), `move_speed`, `move_speed_pct`, `sprint`, `slide`,
@@ -1062,7 +1063,8 @@ seconds of a slow step come first, for a push-off) and
 `motor["invuln_time"]` for invulnerability. Texts: `ABILITY_<ID>_NAME`, `ABILITY_<ID>_DESC`.
 
 The server checks charges and mana, spends them and runs `predict` in the same input frame as the
-owning client, so the client moves at once and the server agrees. Everything else goes into `use`.
+owning client, so the client moves at once and the server agrees. Everything else goes into `use`. `can_use` and the
+stats that change costs and cooldowns are described under [Builds](#builds).
 
 ### Numbers in the tip
 
@@ -1824,6 +1826,95 @@ pack is then drawn as in a chest) and `prices` (by rarity, at difficulty 1; they
 sells, `object.choose` sees or stops a choice, `chest.roll` sees each card drawn (`tier` "terminal" or "exchanger").
 `world.take_item(player, id, count)` takes copies away, `world.objects.roll_item(tier, rarity weights, without)` draws a
 card as a chest does.
+
+## Builds
+
+Since API 1.18. A player's numbers, abilities, items and healing are open to mods. The complete example is
+`mods_src/example_shapeshifter`: a second form with another character's body and weapons, a resource that
+`can_use` spends and an effect that carries stats.
+
+### Stats without items
+
+```gdscript
+# An effect gives stats for as long as it lasts, per stack.
+api.effect({"id": "war_cry", "duration": 8.0, "max_stacks": 3, "stats": {"damage_pct": 10.0, "move_speed": 0.5}})
+
+# Server: stats that last until you take them back, one set per source. {} removes it.
+world.set_modifier(player_ref, "my_talents", {"max_health": 40.0, "cooldown_pct": -15.0})
+```
+
+Both work on players and enemies, and reach the owning client, so its prediction holds. Modifiers follow a player
+through a reconnect and are gone with a new run; a saved run does not keep them (store what they come from with
+`run.save` and set them again). `stats.compute` also gets `body` (a ref) and `world` where they are known.
+Negative `stats` make an effect a harmful one unless it says `"buff": true`.
+
+### Whether an ability may be used, and its price
+
+```gdscript
+api.ability({"id": "finisher", "cooldown": 1.0, "can_use": _can_finish, "predict": _spend, "use": _strike})
+
+func _can_finish(player: Player, _stacks: int) -> bool:
+	return int(player.motor.get("combo", 0)) >= 3    # motor state: the server and the owner's client both have it
+
+# A silence, a discount: the same question for every ability of every player.
+api.on("ability.check", func(ctx: Dictionary) -> void:
+	var who := {"kind": "player", "id": ctx.body.peer_id}
+	if Effects.stacks(ctx.world, who, "silence") > 0:
+		ctx.cancel = true)
+```
+
+`can_use` and `ability.check` run before a charge and mana are spent, on the server and on the predicting client
+(and for the HUD), many times over: only read what both have (stats, mana, effects, `motor`), and register them in a
+`both` mod. A refused press gets the usual sound, and the HUD slot shows the ability held back. `ability.check` may
+change `mana` and `cooldown`. The stats `cooldown_pct` (a weapon keeps its own pace) and `mana_cost_pct` change every
+ability of a player; the HUD and the tips show the result (`Abilities.cost_of`, `cooldown_of`).
+
+### Forms
+
+`world.set_character(player, "bear", true)` turns a player into another character: with `keep_items` what was
+collected stays, only what the old character started with is swapped, and the share of health is kept. The abilities
+of the new form arrive ready. A character with `"selectable": false` is such a form: the character selection does not
+offer it, who reconnects comes back in it, and a new run gives the player the character they picked.
+
+### What a player may take
+
+```gdscript
+api.item({"id": "crown", "max_copies": 1})                     # one is all a player holds
+api.item({"id": "quiver", "characters": ["archer"]})           # nobody else takes it
+
+api.on("item.before_take", func(ctx: Dictionary) -> void:      # also: count, why (a translation key), cancel
+	if ctx.item == "greed_idol" and ctx.world.players[ctx.player.id].gold < 100.0:
+		ctx.why = "HUD_GREED_TOO_POOR"
+		ctx.cancel = true)
+
+api.on("items.changed", func(ctx: Dictionary) -> void:         # found, passed, dropped, taken, a new character
+	print(ctx.item, ": ", ctx.before, " -> ", ctx.after))
+```
+
+`max_copies` and `characters` count for chests, pickups, gifts from other players, trades and `world.give_item`
+(which returns how many were taken), not for enemies. A refused pickup stays on the ground and the player is told
+why; `world.take_refusal(player, item)` asks the same without giving. A chest does not roll an item that nobody in the
+run may take, and `chest.roll` is told whom it is for (`player`).
+
+### Healing, mana and the last word on damage
+
+```gdscript
+api.on("heal.before", func(ctx: Dictionary) -> void:           # reason: "heal", "regen", "lifesteal" or a mod's own
+	if ctx.reason == "lifesteal" and ctx.world.ref_stacks(ctx.target, "anti_heal") > 0:
+		ctx.cancel = true)
+
+api.on("damage.crit", func(ctx: Dictionary) -> void:           # before the roll: chance (1 = sure), mult, cancel
+	if "backstab" in ctx.tags:
+		ctx.chance = 1.0)
+
+api.on("damage.apply", func(ctx: Dictionary) -> void:          # after armor and resistances, before barriers
+	if ctx.target.kind == "player":
+		ctx.amount = minf(ctx.amount, 50.0))                   # no hit takes more than 50
+```
+
+`world.ref_heal(ref, amount, source, reason)` and `world.restore_mana(ref, amount, source, reason)` say who gives and
+why. `mana.before` is the same for mana; its `"regen"` is predicted by the owner's client too, so register it in a
+`both` mod. Regeneration asks only while somebody listens.
 
 ## Passing items
 

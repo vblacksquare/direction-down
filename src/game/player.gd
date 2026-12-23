@@ -56,6 +56,8 @@ var god := false
 var fly_speed := 0.0
 var stat_overrides: Dictionary = {}
 ## What mods set on top of its items (World.set_modifier), source -> {stat id: value}; clients have a copy.
+## Server: the last character of theirs that can be picked (CharacterDef.selectable), to go back to from a form.
+var picked := ""
 var modifiers: Dictionary = {}
 ## The effects whose stats are in `stats` (Effects.stat_key).
 var _effect_stats: Array = []
@@ -333,13 +335,15 @@ func save_state() -> Dictionary:
 	return {"character": character, "items": items.duplicate(), "gold": gold, "hp": hp, "mana": mana,
 		"alive": alive, "waiting": waiting, "position": position, "velocity": velocity, "yaw": yaw, "pitch": pitch,
 		"motor": motor.duplicate(), "barrier": barrier.duplicate(), "barrier_time": barrier_time.duplicate(),
-		"own_size": own_size, "own_time": own_time, "modifiers": modifiers.duplicate(true)}
+		"own_size": own_size, "own_time": own_time, "modifiers": modifiers.duplicate(true),
+		"picked": picked}
 
 
 func restore_state(state: Dictionary) -> void:
 	character = state.character
 	items = state.items.duplicate()
 	modifiers = state.get("modifiers", {}).duplicate(true)
+	picked = state.get("picked", picked)
 	recompute_stats()
 	gold = state.gold
 	alive = state.alive

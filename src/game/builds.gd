@@ -19,6 +19,8 @@ func set_character(p: Player, character_id: String, keep_items: bool) -> void:
 	var share := p.hp / full if full > 0.0 else 1.0
 	var before := p.items.duplicate()
 	p.character = def.id if def else ""
+	if def and def.selectable:
+		p.picked = def.id
 	p.items.clear()
 	p.items.merge(_starting(p, p.character))
 	for item_id: String in collected:
@@ -31,6 +33,22 @@ func set_character(p: Player, character_id: String, keep_items: bool) -> void:
 	for rp: int in world.ready_peers:
 		_s_character.rpc_id(rp, p.peer_id, p.character, p.items)
 	changed(p, before)
+
+
+## Server: the character of one who enters. A form (CharacterDef.selectable) cannot be picked; who left as one comes
+## back as it.
+func joining(picked: String, left: Dictionary) -> String:
+	var was: CharacterDef = Content.characters.get(str(left.get("character", "")))
+	if was and not was.selectable:
+		return was.id
+	var def: CharacterDef = Content.characters.get(picked)
+	return picked if def == null or def.selectable else ""
+
+
+## Server: whom a player starts the next run as: not as a form.
+func next_run_character(p: Player) -> String:
+	var def: CharacterDef = Content.characters.get(p.character)
+	return p.picked if def and not def.selectable else p.character
 
 
 ## What a character has before anything is found: the game's innate items and its own starting ones.
