@@ -26,7 +26,8 @@ extends RefCounted
 ## among them (an ordinary melee walker or climber with nothing happening to it) have no tactics, and the further back in the crowd one is, the less it is simulated: by its
 ## rank in distance it takes the full step every step, the full step every few steps, or a cheap one (_horde_step) that
 ## follows the path field over plain ground and keeps off cells that are full. How many steps of each kind a tick takes is
-## bounded (horde_full, horde_near, horde_deep), so a crowd of thousands costs little more than one of hundreds. Whatever
+## bounded (horde_full, horde_near, horde_deep), and with no more than horde_live enemies in all everyone takes the full
+## step every step, so a crowd of thousands costs little more than one of hundreds. Whatever
 ## happens to one (hit, pushed, set on fire, held) wakes it at once, and it takes the full step from then on.
 
 ## Neighbour grid cell, metres.
@@ -200,6 +201,8 @@ var lod_every := LOD_EVERY
 ## How many plain enemies of a horde take the full step every step, how many full steps a step those behind them share,
 ## and how many cheap steps a step the deepest share. Smaller is cheaper and coarser (LoadControl halves them at its worst).
 var horde_full := 600
+## Enemies alive up to which nobody is simulated coarsely, in a horde or not.
+var horde_live := 300
 var horde_near := 600
 var horde_deep := 500
 ## Per slot: the step a member of a horde is looked at again, and the metres to its target it is counted at in _ranks
@@ -210,6 +213,8 @@ var _rank := PackedByteArray()
 var _ranks := PackedInt32Array()
 ## Bodies per grid cell (those in nobody's way left out), for the cheap step.
 var _crowd := PackedInt32Array()
+## Whether this step has enough enemies for hordes to be simulated coarsely.
+var _coarse := false
 ## Per type: whether it may be a plain member of a horde, read anew each step (a mod may change it).
 var _plain := PackedByteArray()
 ## This step's shape of a horde: nearer than these (squared) it takes the full step every step, the full step every
@@ -762,8 +767,10 @@ func step(dt: float) -> void:
 	_overlap = Dials.of("enemy_overlap")
 	_stall_time = Dials.of("enemy_stall_time")
 	_spire_over = Dials.of("enemy_spire_over")
+	_coarse = alive_count > horde_live
 	_rebuild_grid()
-	_shape_horde()
+	if _coarse:
+		_shape_horde()
 	var targets := [] if world.enemies_frozen else world.alive_player_targets()
 	nav.step(targets)
 	hunt.look(targets)
@@ -798,23 +805,28 @@ func step(dt: float) -> void:
 		# player, unless enemies pick their targets (EnemySides): only one that picked a player is of its horde.
 		var goal := best_peer
 		var goal_pos := target_pos
-		if picking and not tactics.horde.is_empty() and not posts.has(i):
-			goal = sides.target_of(i) if sides.side[i] == EnemySides.HOSTILE else 0
-			if goal > 0:
-				goal_pos = sides.target_position
-		var flat_sq := Vector2(goal_pos.x - p.x, goal_pos.z - p.z).length_squared() if goal > 0 else INF
-		var member := goal > 0 and tactics.horde.has(goal) and _plain[etype[i]] == 1 and fx_mask[i] == 0 and elite[i] == 0 and has_barrier[i] == 0 and tossed[i] == 0 and hold_time[i] <= 0.0 \
-				and shoved[i] <= 0.0 and rooted[i] <= 0.0 and appearing[i] <= 0.0 and strike_wait[i] < 0.0 and hunt.flight[i] <= 0.0 \
-				and (posts.is_empty() or not posts.has(i)) and not world.enemy_attacks.carriers.has(i) \
-				and not world.enemy_roles.auras.has(i)
-		var metres := mini(int(sqrt(flat_sq)), 63) if member else 255
-		if metres != _rank[i]:
-			_rerank(i, metres)
+		var flat_sq := INF
+		var member := false
 		var every := 1
-		if member and flat_sq >= _front_sq and flat_sq >= 4.0 * attack_range_of(i) * attack_range_of(i):
-			every = _near_every if flat_sq < _near_sq else _deep_every
-			if every > 1:
-				_next_step[i] = _step_count + 1 + posmod(-(_step_count + 1 + i), every)  # each its own phase
+		if _coarse:
+			if picking and not tactics.horde.is_empty() and not posts.has(i):
+				goal = sides.target_of(i) if sides.side[i] == EnemySides.HOSTILE else 0
+				if goal > 0:
+					goal_pos = sides.target_position
+			if goal > 0:
+				flat_sq = Vector2(goal_pos.x - p.x, goal_pos.z - p.z).length_squared()
+				member = tactics.horde.has(goal) and _plain[etype[i]] == 1 and fx_mask[i] == 0 and elite[i] == 0 \
+						and has_barrier[i] == 0 and tossed[i] == 0 and hold_time[i] <= 0.0 and shoved[i] <= 0.0 \
+						and rooted[i] <= 0.0 and appearing[i] <= 0.0 and strike_wait[i] < 0.0 and hunt.flight[i] <= 0.0 \
+						and (posts.is_empty() or not posts.has(i)) and not world.enemy_attacks.carriers.has(i) \
+						and not world.enemy_roles.auras.has(i)
+			var metres := mini(int(sqrt(flat_sq)), 63) if member else 255
+			if metres != _rank[i]:
+				_rerank(i, metres)
+			if member and flat_sq >= _front_sq and flat_sq >= 4.0 * attack_range_of(i) * attack_range_of(i):
+				every = _near_every if flat_sq < _near_sq else _deep_every
+				if every > 1:
+					_next_step[i] = _step_count + 1 + posmod(-(_step_count + 1 + i), every)  # each its own phase
 		# Level of detail: far enemies update every LOD_EVERY ticks with the accumulated time
 		# (riders every tick, so they keep up with what carries them).
 		if not member and best_d2 > far2 and carrier[i] < 0 and tossed[i] == 0 and (i + _step_count) % lod_every != 0:
@@ -2319,7 +2331,8 @@ func nearest(p: Vector3, radius: float, count: int, exclude: Array = [], with_al
 
 func _rebuild_grid() -> void:
 	_head.fill(-1)
-	_crowd.fill(0)
+	if _coarse:
+		_crowd.fill(0)
 	if _next.size() < size:
 		_next.resize(size)
 	_widest = 0.0
@@ -2348,7 +2361,7 @@ func _rebuild_grid() -> void:
 		var c := clampi(floori((p.z + _half) / CELL), 0, side - 1) * side + clampi(floori((p.x + _half) / CELL), 0, side - 1)
 		_next[i] = _head[c]
 		_head[c] = i
-		if _weight[i] >= 0.0:
+		if _coarse and _weight[i] >= 0.0:
 			_crowd[c] += 1
 
 
