@@ -933,6 +933,8 @@ jumps or leaps into and of a ceiling it jumps up to, goes round inner and outer 
 to the ordinary step on something flat. A jump pushes off, crouch lets go, a blow or a dash throws it off. Such a body is
 lower (`SurfaceWalk.BODY_HEIGHT`) wherever it stands. `SurfaceWalk.normal(player.motor)` is the surface it is on, zero on
 the ground, on clients too; aim from `player.eye()`, not from `PlayerMotor.aim_origin`, which knows no walls.
+On the ground its legs carry it over whatever is lower than `SurfaceWalk.STEP_UP`: it rises before a bump and comes down
+behind it without losing speed.
 `SurfaceWalk.leap(motor, direction, speed, seconds)` in an ability's `predict` flies it straight on until it meets
 something, and there it holds on.
 

@@ -2,7 +2,8 @@ class_name SurfaceWalk
 ## Running on walls and ceilings, for a body with the "surface_walk" stat. A part of PlayerMotor.step, so the server and
 ## the predicting client run the same: it goes only by the body, the frame, the stats and the level.
 ##
-## On ordinary ground such a body moves like any other. It takes hold of a wall it walks, jumps or leaps into, goes round
+## On the ground its legs carry it over whatever is lower than they reach (_glide): it sees the bump coming, rises before
+## it and comes down behind it, and gaps it can straddle do not count. In the air it moves like any other. It takes hold of a wall it walks, jumps or leaps into, goes round
 ## inner and outer edges, and is handed back to the ordinary step once it stands on something flat again. A jump pushes
 ## off, crouch lets go.
 ##
@@ -37,6 +38,21 @@ const SHOULDER_SIDE := 0.6
 ## The share of a leap's speed that is left when it meets nothing.
 const LEAP_LEFT := 0.45
 
+## What the legs step over on the ground: this much higher than where they stand, and this much lower, metres.
+const STEP_UP := 1.0
+const STEP_DOWN := 0.8
+## The ground is felt along the way at these distances, metres, and beside it at SIDES. A bump counts for less the farther
+## it is: by BEND times the square of the distance, so the body goes over an edge in an arc.
+const FEELERS := [-0.9, -0.6, -0.3, 0.0, 0.3, 0.6, 0.9, 1.2]
+const SIDES := [-0.45, 0.45]
+const BEND := 0.6
+## How fast the body follows the height it should have, radians a second (a spring without a swing).
+const RISE := 17.0
+## It never comes closer to what is under it or beside it than this, metres.
+const CLEAR := 0.3
+## A body that comes down is carried by its legs once its middle is no farther than this over RIDE, metres.
+const TOUCH := 0.2
+
 # What is in motor["grip"]. It is empty for a body without the stat, which costs nothing in a snapshot. Never changed in
 # place: a copy is stored after each step.
 const NORMAL := 0     ## of the surface it holds on to; zero: none
@@ -46,10 +62,11 @@ const YAW := 3        ## the view's yaw of the last step
 const RESTING := 4    ## seconds until it may take hold again
 const LEAP_TIME := 5  ## seconds left of a leap
 const LEAP_VEL := 6
+const CARRIED := 7    ## the legs carry it over the ground (_glide)
 
 
 static func fresh() -> Array:
-	return [Vector3.ZERO, Vector3.UP, 0.0, 0.0, 0.0, 0.0, Vector3.ZERO]
+	return [Vector3.ZERO, Vector3.UP, 0.0, 0.0, 0.0, 0.0, Vector3.ZERO, false]
 
 
 static func can(stats: Dictionary) -> bool:
@@ -155,7 +172,8 @@ static func step(body: CharacterBody3D, frame: Array, wish: Vector3, speed: floa
 		n = Vector3.ZERO
 	if n == Vector3.ZERO and not free and float(g[RESTING]) <= 0.0:
 		var hit := _wall_ahead(space, c, ride, wish, body.velocity, delta)
-		if not hit.is_empty():
+		if not hit.is_empty() and not (state["grounded"] and _steps_over(space, c, ride, hit)):
+			g[CARRIED] = false
 			n = hit.normal
 			c += n * (ride - (c - hit.position).dot(n))
 			g[YAW] = float(frame[3])
@@ -165,8 +183,120 @@ static func step(body: CharacterBody3D, frame: Array, wish: Vector3, speed: floa
 				+ Vector3.UP * maxf(body.velocity.y, 0.0) * (1.0 - absf(n.y))
 	if n == Vector3.ZERO:
 		g[UP] = turned(g[UP], Vector3.UP, UP_TURN * delta)
+		if alive and not bursting and _glide(body, space, c, ride, frame, wish, speed, buttons, stats, state, g, delta, hooked):
+			return true
+		g[CARRIED] = false
 		return false
 	_walk(body, space, c, n, ride, frame, wish, speed, buttons, stats, state, g, delta, hooked)
+	return true
+
+
+## One step over the ground on its legs. False: it is in the air, or jumps, and the ordinary step is to be made.
+static func _glide(body: CharacterBody3D, space: PhysicsDirectSpaceState3D, c: Vector3, ride: float, frame: Array,
+		wish: Vector3, speed: float, buttons: int, stats: Dictionary, state: Dictionary, g: Array, delta: float,
+		hooked: bool) -> bool:
+	if not state["grounded"] or buttons & NetConst.BTN_JUMP or float(state["jump_buffer"]) > 0.0:
+		return false
+	var size := ride / RIDE
+	var v := Vector3(body.velocity.x, 0.0, body.velocity.z)
+	v = v.move_toward(wish * speed, PlayerMotor.tuned(stats, "ground_accel") * delta)
+	var rise := body.velocity.y if g[CARRIED] else 0.0
+	if hooked and Hooks.has_handlers("move.velocity"):
+		var changed: Vector3 = Hooks.emit("move.velocity", {"body": body, "frame": frame, "stats": stats, "motor": state,
+			"delta": delta, "velocity": v}).velocity
+		if changed.y > 0.5:
+			body.velocity = changed
+			return false
+		v = Vector3(changed.x, 0.0, changed.z)
+	var under := _ground(space, c, c, ride)
+	if not g[CARRIED] and (is_nan(under) or c.y - under > ride + TOUCH * size):
+		return false
+	# Where it will be by the time the spring has caught up.
+	var way := v.normalized() if v.length_squared() > 0.04 else Vector3.ZERO
+	var goal := _height(space, c, v * (2.0 / RISE), way, ride)
+	if is_nan(goal):
+		return false
+	goal += ride
+	rise += ((goal - c.y) * RISE * RISE - rise * 2.0 * RISE) * delta
+	var from := c
+	c += (v + (state.get("drift", Vector3.ZERO) as Vector3)) * delta * float(state.get("time_rate", 1.0))
+	c.y += rise * delta
+	# Up over what it has not risen from in time, and out of what is beside it.
+	under = _ground(space, from, c, ride)
+	if not is_nan(under) and c.y < under + CLEAR * size:
+		c.y = minf(under + CLEAR * size, c.y + 6.0 * delta)
+	c = _keep_clear(space, c, CLEAR * size)
+	# What stops it takes its speed too.
+	var went := (c - from) / delta
+	if way != Vector3.ZERO and went.dot(way) < v.length() * 0.5:
+		v = v.limit_length(maxf(went.dot(way), 0.0) + 1.0)
+	body.velocity = Vector3(v.x, rise, v.z)
+	body.position = c - Vector3.UP * ride
+	g[CARRIED] = true
+	g[NORMAL] = Vector3.ZERO
+	state["grounded"] = true
+	state["air_jumps"] = 0
+	state["coyote_time"] = PlayerMotor.tuned(stats, "coyote_time")
+	state["carry"] = false
+	state["slide_vel"] = Vector3.ZERO
+	state["slide_push"] = 0.0
+	return true
+
+
+## How high the ground is that carries a body at `c` once it has gone `lead` farther: no lower than any bump round it, less
+## how far away that is. NAN: nothing carries it.
+static func _height(space: PhysicsDirectSpaceState3D, c: Vector3, lead: Vector3, way: Vector3, ride: float) -> float:
+	var size := ride / RIDE
+	var best := NAN
+	var before := false
+	var behind := false
+	var at := lead.dot(way)
+	var points: Array[Vector2] = []
+	if way == Vector3.ZERO:
+		way = Vector3.FORWARD
+	for far: float in FEELERS:
+		points.append(Vector2(at + far * size, 0.0))
+	points.append(Vector2.ZERO)
+	for side: float in SIDES:
+		points.append(Vector2(at, side * size))
+	var across := way.cross(Vector3.UP)
+	for p in points:
+		var top := _ground(space, c, c + way * p.x + across * p.y, ride)
+		if is_nan(top):
+			continue
+		var share := top - BEND * Vector2(p.x - at, p.y).length_squared() / size
+		if is_nan(best) or share > best:
+			best = share
+		if absf(p.x) < 0.2 * size:
+			before = true
+			behind = true
+		elif p.x > 0.0:
+			before = true
+		else:
+			behind = true
+	return best if before and behind else NAN
+
+
+## The top of the ground at `at`, as far as the legs of a body at `c` reach up and down; NAN if there is none, or a wall
+## is in between.
+static func _ground(space: PhysicsDirectSpaceState3D, c: Vector3, at: Vector3, ride: float) -> float:
+	var size := ride / RIDE
+	var over := Vector3(at.x, c.y + (STEP_UP - RIDE + 0.1) * size, at.z)
+	if not over.is_equal_approx(c) and not _ray(space, c + Vector3.UP * (STEP_UP - RIDE) * size, over).is_empty():
+		return NAN
+	var hit := _ray(space, over, Vector3(at.x, c.y - ride - STEP_DOWN * size, at.z))
+	return (hit.position as Vector3).y if not hit.is_empty() and (hit.normal as Vector3).y > 0.05 else NAN
+
+
+## Whether what the body runs into is low enough for its legs: the ground goes on right behind its edge.
+static func _steps_over(space: PhysicsDirectSpaceState3D, c: Vector3, ride: float, hit: Dictionary) -> bool:
+	var into := (hit.normal as Vector3) * Vector3(-1.0, 0.0, -1.0)
+	if into.length_squared() < 0.01:
+		return false
+	into = into.normalized()
+	for far: float in [0.1, 0.35]:
+		if is_nan(_ground(space, c, hit.position + into * far * ride / RIDE, ride)):
+			return false
 	return true
 
 

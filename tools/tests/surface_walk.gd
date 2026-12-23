@@ -1,7 +1,7 @@
 extends Node
 ## Running on walls and ceilings (SurfaceWalk): up a wall, over its top, along a ceiling, round inner and outer edges, off
 ## it by a jump, by crouch, by a blow and by death, the leap, and that the server and a client that starts over after a
-## correction agree on all of it. Exits with code 1 if a check fails.
+## correction agree on all of it; and over ledges on the ground. Exits with code 1 if a check fails.
 ##
 ## Usage: godot --headless --path . --script res://tools/tests/run.gd -- res://tools/tests/surface_walk.gd
 
@@ -12,6 +12,9 @@ const WALL_Z := -4.0
 const WALL_TOP := 5.0
 const ROOF_Z := 14.0
 const ROOF_Y := 4.0
+## A row of ledges to run over: how high each is.
+const LEDGES := [0.15, 0.3, 0.45, 0.6, 0.9]
+const LEDGES_X := -30.0
 const PILLAR := Vector3(30.0, 0.0, 0.0)
 
 var _body: CharacterBody3D
@@ -32,6 +35,8 @@ func _ready() -> void:
 	_box(level, Vector3(0.0, 3.0, ROOF_Z + 0.5), Vector3(12.0, 6.0, 1.0))
 	_box(level, Vector3(0.0, ROOF_Y + 0.5, ROOF_Z - 4.0), Vector3(12.0, 1.0, 8.0))
 	_box(level, PILLAR + Vector3(0.0, 5.0, 0.0), Vector3(2.0, 10.0, 2.0))
+	for i in LEDGES.size():
+		_box(level, Vector3(LEDGES_X, LEDGES[i] * 0.5, -5.0 - i * 4.6), Vector3(8.0, LEDGES[i], 1.4))
 	_body = CharacterBody3D.new()
 	_body.collision_layer = 2
 	_body.collision_mask = 1
@@ -51,6 +56,7 @@ func _physics_process(_delta: float) -> void:
 		return
 	_check_wall()
 	_check_ceiling()
+	_check_ledges()
 	_check_pillar()
 	_check_letting_go()
 	_check_leap()
@@ -125,6 +131,32 @@ func _check_ceiling() -> void:
 
 
 ## Round a pillar's four sides and back to the first: outer edges only.
+## What is lower than its legs reach does not stop it, slow it down or throw it about.
+func _check_ledges() -> void:
+	_reset(Vector3(LEDGES_X, 0.0, 0.0))
+	_steps(40, FORWARD)
+	var full := Vector2(_body.velocity.x, _body.velocity.z).length()
+	var slowest := INF
+	var lowest := INF
+	var hardest := 0.0
+	var left := 0
+	var rise := 0.0
+	while _body.position.z > -28.0 and left < 900:
+		left += 1
+		var before := _body.position
+		_steps(1, FORWARD)
+		slowest = minf(slowest, (before.z - _body.position.z) / DT)
+		hardest = maxf(hardest, absf((_body.position.y - before.y) / DT - rise))
+		rise = (_body.position.y - before.y) / DT
+		var ledge := roundi((-5.0 - _body.position.z) / 4.6)
+		if ledge in range(LEDGES.size()) and absf(-5.0 - ledge * 4.6 - _body.position.z) < 0.6:
+			lowest = minf(lowest, _body.position.y - LEDGES[ledge])
+	_check("ledges do not slow it down (%.1f of %.1f m/s)" % [slowest, full], slowest > full * 0.9, true)
+	_check("it goes over them, not through (%.2f m)" % lowest, lowest > -0.3, true)
+	_check("in an arc (its rise changes by %.1f m/s at most in a step)" % hardest, hardest < 3.0, true)
+	_check("and is back on the ground", absf(_body.position.y) < 0.08, true)
+
+
 func _check_pillar() -> void:
 	_reset(PILLAR + Vector3(0.0, 0.0, 4.0))
 	_steps(75, FORWARD)
