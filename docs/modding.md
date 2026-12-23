@@ -1112,6 +1112,15 @@ From `enemy_horde_from` (40) after one player there are no tactics at all: the *
 moods, roles, waves or lulls, and costs nothing more however big it gets. It stops being one below three quarters of that.
 Past a few hundred enemies the counts are estimates from a sample of them.
 
+The server also simulates a horde more coarsely the deeper in the crowd an enemy is (see
+[performance.md](performance.md#a-horde-of-thousands)). That touches only plain melee walkers and climbers: an enemy
+with a behaviour, an elite, a boss, a flyer, a shooter, one with an attack of its own, an aura, an effect or a barrier
+takes the full step, and whatever is done to one (a hit, a push, fire, a hold) wakes it at once. A mod that writes
+`world.enemies.pos` or `vel` itself calls `world.enemies.wake(slot)`, or the enemy may take up to 0.2 s to go on from
+there. `world.enemies.horde_full`, `horde_near` and `horde_deep` (600, 600, 500) bound how many plain members of hordes
+are simulated a step in full, in full now and then, and cheaply: smaller is cheaper and coarser.
+`world.enemies.horde_after(peer)` says whether there is a horde after that player.
+
 An enemy going for another enemy or an entity ([sides](#sides-and-allies)) has its moods against that one, but no swarm or horde forms
 round it, and nothing but a player can scare it off. One that fights for the players has no tactics at all.
 

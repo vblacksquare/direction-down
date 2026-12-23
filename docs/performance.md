@@ -16,6 +16,8 @@ been measured**: run `tools/fps.sh` for that.
 | `tools/tests/bench.sh` | the server's tick with 300 enemies and two bots; fails over its limit (CI) |
 | `tools/tests/perf.sh server [enemies] [ticks] [players]` | where an enemy tick goes, bytes to each client, a checksum of the state (`--coast=1`, `--items=N`, `--kinds=1` when run by hand) |
 | `tools/tests/perf.sh client [enemies] [frames]` | CPU time of the client's scripts per frame |
+| `tools/tests/perf.sh horde [last size] [players]` | the server's tick with a growing pack of spiders (to 10,000) after running players: a CSV row per size, the best of `RUNS=3` runs; `--picture=PATH` draws the pack from above, `--load=3` runs it as an overloaded server does |
+| `tools/tests/perf.sh horde_client [enemies] [frames]` | CPU time of the client's scripts per frame with such a pack |
 | `tools/tests/perf.sh level [enemies] [stages]` | a change of level: how long each part takes and the longest frame |
 | `tools/tests/perf.sh levelhash [seeds]` | checksums of the worlds made of some seeds, to prove a change did not alter them |
 | `tools/tests/perf.sh render` | draw calls, triangles, materials and lights in front of a camera on both planets |
@@ -56,6 +58,67 @@ two versions by several alternating runs.
 The enemies' own step is 1.7-2.0 ms of it at 300 and 3.7-3.9 ms at 600; the server has 33 ms between enemy ticks and
 starts to ease off at an average of 12 ms (`LoadControl`). Camps, auras, the tide and what items set off add about
 1 ms together at worst.
+
+## A horde of thousands
+
+Measured on 23 December 2026 with `perf.sh horde`: spiders only, on the first planet, players running in a circle, a
+player's projectiles in the air. "Before" is dea90e4 with the profile added (c65cfd4). Other work ran on the machine;
+before and after ran side by side and each figure is the best of three runs of the same tick.
+
+HORDE_TABLES
+
+### Where the time went before
+
+10,000 spiders, 2 players, microseconds per enemy and step (the timers themselves add a few percent):
+
+| Part of the step | us | ms a tick |
+|---|---|---|
+| Looking for bodies to climb (`_scan_bodies`) | 6.2 | 62 |
+| Pushing apart (`_separation`) | 2.6 | 26 |
+| Walking, climbing, flying | 2.3 | 23 |
+| Is the straight way blocked, the path field | 1.2 | 12 |
+| Steering, setting back | 1.1 | 11 |
+| Tactics | 0.9 | 9 |
+| Attack decision | 0.65 | 6 |
+| The rest of the step | 2.5 | 25 |
+| Snapshots, outside the step | | 16 |
+
+At 1,000 the same parts cost about 1 us each or less: in a dense pack every enemy has many neighbours.
+
+### What a horde does differently
+
+A horde is very many enemies after one player (`enemy_horde_from`, 40). It has no tactics (`EnemyTactics`), and its
+plain members (melee walkers and climbers with nothing happening to them) are simulated by their rank in distance:
+
+- the nearest `horde_full` (600, always those within 4 m) take the full step every step;
+- those behind them, out to 15 m at most, take the full step every second or third step;
+- the rest take a cheap step every second to sixth step (`EnemyWorld._horde_step`): straight on or along the path
+  field, over plain ground only, kept off cells that are full, pushed out of two to four neighbours. No climbing, no
+  search for bodies. At a wall, a step or a box it takes the full step instead.
+
+The order comes from positions and counts only, so the same seed gives the same horde. Whatever happens to one (a
+hit, a push, fire, a hold, a toss) wakes it at once and it takes the full step while that lasts.
+
+Snapshots: a record is encoded only when it is sent; above 1,500 enemies only those near a player are looked at every
+snapshot and the rest in turns; a mask too long to share a packet goes on its own every third snapshot. Above about
+7,100 enemies the old code filled the packet with the mask and sent no positions at all.
+
+### What is given up, and what is not done
+
+- **No tick under 33 ms at 10,000** without shedding load: the mean is about 50 ms, so the match would run slower than
+  real time there. `LoadControl` halves the budgets by itself when the server is over its budget, which brings it
+  near 30-40 ms.
+- **Bodies overlap more.** At 10,000 the enemies near a player sink into their neighbours about a third of the two
+  radii on average (before: a sixth with 10 players, a third with 2), and up to five or so bodies share a square metre.
+- **Deep in the crowd it is rough**: an enemy moves in steps of up to 0.2 s and does not climb over another.
+- **On a client** a snapshot holds 900 bytes, so a spider at 10,000 is told of about once a second when it is within
+  8 m of its player, every 2-3 s at 8-30 m and every 8 s further away (before: never, above 7,100). Clients blend over
+  0.25 s at most, so far ones move in jumps.
+- **The graphics card** was not measured (no window).
+
+The client's scripts with 10,000 spiders take about 50 ms a frame here: about 20 ms to draw and animate them, 20 ms
+for the bars over them (`EnemyBars`). That is far from 60 FPS. Next to try: shorter bar reach in a horde, and moving
+the per-enemy part of `EnemyView._process` out of GDScript.
 
 ## What was done
 
@@ -162,7 +225,8 @@ default "high" preset. If `tools/fps.sh` on such a card falls short of 60, try t
 
 ## Would Rust (gdext) pay for the enemies' step?
 
-Not now.
+Not for up to a couple of thousand. For 10,000 it is the next step, if a tick of 33 ms is wanted there
+([a horde of thousands](#a-horde-of-thousands)); no prototype was built.
 
 - The step takes 2 ms at 300 enemies and 3.8 ms at 600, 30 times a second: 6-12% of one core here, perhaps 2-3 times
   that on an i5-8400 (estimate), and the server is a process of its own on another core.
@@ -171,5 +235,5 @@ Not now.
 - It costs a second language, a build for every system and processor the game ships on, and a border that the hooks
   inside the step would have to cross for mods to keep working.
 
-Look again if the target grows to 1000 enemies or more, or if the server's tick on a real weak host averages near the
-12 ms at which it starts to ease off. The overlay and `--perf` show that.
+Look again if the server's tick on a real weak host averages near the 12 ms at which it starts to ease off. The overlay
+and `--perf` show that.
