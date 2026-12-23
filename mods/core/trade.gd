@@ -131,7 +131,9 @@ static func _tradable(p: Player, item_id: String) -> bool:
 	var packs := Content.pack_weights()
 	var another := func(other: ItemDef) -> bool:
 		return (other.id != item_id and other.rarity == item.rarity and other.chest_allowed
-			and float(packs.get(other.pack, 0.0)) > 0.0 and p.world.unlocks.allows_item(other.id))
+			and float(packs.get(other.pack, 0.0)) > 0.0
+			# The server's to say: a client's panel only lists what may be given up.
+			and (p.world.unlocks == null or p.world.unlocks.allows_item(other.id)))
 	return Content.items.values().any(another)
 
 
