@@ -1,12 +1,13 @@
 class_name ProjectileView
 extends Node3D
 ## Client side of ProjectileWorld: flies every launched projectile itself (ProjectileMotion)
-## and draws each type with one MultiMesh. The server's "pend" event stops it where it really hit; "phit" and "pback"
-## send it on from a hit or back to its shooter. At the ground or when its life runs out a projectile waits for that
-## word, and vanishes if none comes. What is drawn between those events is only a picture: the server decides the hits.
+## and draws each type with one MultiMesh (ProjectileLook). The server's "pend" event stops it where it really hit;
+## "phit" and "pback" send it on from a hit or back to its shooter. At the ground or when its life runs out a
+## projectile waits for that word, and vanishes if none comes. What is drawn between those events is only a picture:
+## the server decides the hits.
 
 const IMPACT_TIME := 0.25
-## Drawn bigger than the hit radius and stretched along the flight, so a shot reads at a distance.
+## Drawn bigger than the hit radius, so a shot reads at a distance; a glowing ball is stretched along the flight too.
 const DRAW_SCALE := 1.6
 const STRETCH_PER_SPEED := 0.12
 ## Seconds a projectile waits for the server's word where its own flight ended.
@@ -19,6 +20,7 @@ var paused := false
 var _level: Level
 var _defs: Array[ProjectileDef] = []
 var _layers: Array[MultiMeshInstance3D] = []
+var _graphics_revision := 0
 ## network id -> Shot
 var _flying: Dictionary = {}
 
@@ -35,6 +37,8 @@ class Shot:
 	var data: Dictionary = {}  # for "projectile.draw" handlers
 	var waited := 0.0  # for the server's word, where its flight ended
 	var trail := 0.0  # seconds of flight its trail is behind
+	var spin := Vector3.RIGHT  # the axis a rock tumbles about
+	var turned := 0.0  # radians it had turned when it was thrown
 	var back := false
 
 
@@ -48,22 +52,17 @@ func setup(level: Level) -> void:
 	_level = level
 	_defs = ProjectileMotion.type_table()
 	for def in _defs:
-		var sphere := SphereMesh.new()
-		sphere.radius = def.radius
-		sphere.height = def.radius * 2.0
-		sphere.radial_segments = 8
-		sphere.rings = 4
 		var mm := MultiMesh.new()
 		mm.transform_format = MultiMesh.TRANSFORM_3D
-		mm.mesh = sphere
+		mm.mesh = ProjectileLook.mesh(def, def.radius)
 		mm.instance_count = 32
 		mm.visible_instance_count = 0
 		var mmi := MultiMeshInstance3D.new()
 		mmi.multimesh = mm
-		mmi.material_override = Palette.glow(def.color, 8.0)
-		mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		ProjectileLook.dress(mmi, def)
 		add_child(mmi)
 		_layers.append(mmi)
+	_graphics_revision = Settings.graphics_revision
 
 
 ## `shooter`: World.encode_ref of whoever fired it.
@@ -78,6 +77,10 @@ func launch(id: int, type: int, from: Vector3, velocity: Vector3, gravity: float
 	f.gravity = gravity
 	f.life = life
 	f.size = size
+	# By its id, so that no two stones in the air turn alike.
+	var turn := id * 2.4
+	f.spin = Vector3(cos(turn), 0.5 * sin(turn * 1.7), sin(turn)).normalized()
+	f.turned = turn
 	f.owner = {"kind": "player", "id": shooter} if shooter >= 0 else {"kind": "enemy", "id": (-shooter - 1) % 65536}
 	_flying[id] = f
 
@@ -192,6 +195,10 @@ func _home(shooter: Dictionary) -> Variant:
 func _process(delta: float) -> void:
 	if paused:
 		return
+	if _graphics_revision != Settings.graphics_revision:
+		_graphics_revision = Settings.graphics_revision
+		for t in _layers.size():
+			ProjectileLook.dress(_layers[t], _defs[t])
 	var counts: Array[int] = []
 	counts.resize(_layers.size())
 	for id: int in _flying.keys():
@@ -209,11 +216,20 @@ func _process(delta: float) -> void:
 		var n := counts[f.type]
 		if n >= mm.instance_count:
 			mm.instance_count *= 2
-		mm.set_instance_transform(n, Transform3D(_stretch(f.vel).scaled(Vector3.ONE * f.size), f.pos))
+		mm.set_instance_transform(n, Transform3D(_pose(f, _defs[f.type]), f.pos))
 		counts[f.type] = n + 1
 	for t in _layers.size():
 		_layers[t].multimesh.visible_instance_count = counts[t]
 	Perf.value("projectiles", _flying.size())
+
+
+## How a shot is turned and scaled now.
+func _pose(f: Shot, def: ProjectileDef) -> Basis:
+	if def.shape == "rock":
+		return ProjectileLook.tumble(f.spin, f.turned, f.age).scaled(Vector3.ONE * DRAW_SCALE * f.size)
+	if def.glow <= 0.0:
+		return Basis().scaled(Vector3.ONE * DRAW_SCALE * f.size)
+	return _stretch(f.vel).scaled(Vector3.ONE * f.size)
 
 
 ## Scales the ball into a streak along the velocity.

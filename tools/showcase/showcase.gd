@@ -46,7 +46,7 @@ var _waves := [
 	[15.0, "spider", 150, 62.0, -192.0, 18.0, -110.0],
 	[27.0, "spider", 60, 50.0, -172.0, 10.0, -110.0],
 	[36.0, "wisp", 2, 30.0, -152.0, 8.0, -110.0],
-	# Late: a golem's boulder glows white and up close covers half the frame.
+	# Late: up close a golem's boulder covers half the frame.
 	[70.0, "golem", 5, 40.0, -160.0, 6.0, -115.0],
 ]
 ## The horde closes in from all round HORDE_ON: from, to (s), spiders a second; no more than HORDE_MOST at once.

@@ -488,7 +488,8 @@ func _register_projectiles() -> void:
 		"damage_type": "physical", "color": Color(0.55, 0.9, 0.7), "hit_sound": "hit"})
 	# Thrown rock: lobbed, bursts where it lands and hurts everyone close by.
 	api.projectile({"id": "boulder", "speed": 17.0, "gravity": 14.0, "radius": 0.45, "life": 4.0,
-		"damage_type": "physical", "splash_radius": 2.2, "color": Color(0.55, 0.45, 0.35), "hit_sound": "boulder_impact", "mark": "crater"})
+		"damage_type": "physical", "splash_radius": 2.2, "color": Color(0.68, 0.65, 0.61), "hit_sound": "boulder_impact", "mark": "crater",
+		"shape": "rock", "glow": 0.0})
 	# A ball of the wisp's own fire: straight, single target, sets it alight.
 	api.projectile({"id": "fireball", "speed": 18.0, "radius": 0.25, "life": 2.5,
 		"damage_type": "magical", "effect": "burn", "effect_stacks": 1, "color": Color(1.0, 0.45, 0.08), "hit_sound": "fireball_impact",
