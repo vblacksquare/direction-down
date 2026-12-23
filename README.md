@@ -88,6 +88,8 @@ godot --headless --path . -- --connect=127.0.0.1:27015 --bot
 godot --path . -- --connect=127.0.0.1:27015 --perf
 ```
 
+Heroes: the spearman, the cyborg, the archer and the Walker, a six-legged machine that runs on walls and ceilings (it walks into a wall to take hold of it, Space pushes off, Ctrl lets go; it has no sprint, slide or dash and leaps instead).
+
 Controls: WASD, mouse, Space jump, walking turns into a run by itself after a moment (Shift: at once), Ctrl crouch (land with it held to slide), Q strafe, LMB / RMB the character's weapons, R reload, E open chest, barrel or crate / take an item / wake the boss, Tab opens and closes the character sheet (you keep running, the cursor is free: point at an item, ability, stat or effect for its details; G drops one copy of the item under it), Alt (hold) the cursor without the sheet, for the details of the abilities, passives and items on the HUD, P pause / unpause, ` console, Esc menu.
 Abilities from items take Q, F, C, V, then 1–9.
 

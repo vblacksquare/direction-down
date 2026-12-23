@@ -54,9 +54,9 @@ are unverified for everything here.
 
 | Requirement | Status | Proof |
 |---|---|---|
-| Cyborg with pistol and knives as the starting character | changed | the spearman starts; the cyborg (now shotgun and heat ray) and the archer are the other choices |
+| Cyborg with pistol and knives as the starting character | changed | the spearman starts; the cyborg (now shotgun and heat ray), the archer and the Walker (a six-legged machine) are the other choices |
 | Knife kills restore mana | done | `_on_enemy_killed`, `KNIFE_KILL_MANA`; no character starts with the knives any more |
-| Sprint, dash, slide and extra jumps only from items | changed | sprint, slide, dash and jump are innate (`skill_*` items) |
+| Sprint, dash, slide and extra jumps only from items | changed | sprint, slide, dash and jump are innate (`skill_*` items; the Walker has neither sprint, slide nor dash, it leaps); walking turns into a run by itself after 0.7 s |
 
 ## 7. Combat and movement
 
@@ -217,6 +217,10 @@ Merged on 2026-12-23. All † (headless only), and no balance of any of it has b
 | Marks, quick phrases, typed chat, and a list of servers with what answers in the local network | `pings.gd`, `chat.gd`, `announcer.gd`, `t/pings`, `t/chat`, `t/server_list` |
 | Two card packs, harvest and brink (15 cards each), and triggers items act by | `harvest_pack.gd`, `brink_pack.gd`, `item_triggers.gd`, `t/effect_packs` |
 | Saving a run on each arrival and going on with it: "Продолжить" in the menu, `--continue` for a dedicated server, one save that goes when the run ends | `run_save.gd`, `run_keeper.gd`, `t/run_save`, `t/run_save_net` |
+| The Walker, a playable six-legged machine that runs on walls and ceilings, with legs moved by code and four weapons of its own | `walker.gd`, `surface_walk.gd`, `walker_rig.gd`, `t/surface_walk`, `t/walker_kit`, `t/walker_rig` |
+| Deeper mods: currencies, goals, screens, damage types, settings and held keys of a mod's own, a catalogue of published mods, a new-mod script, a checker and hot reload | `docs/modding.md`, `t/mod_gaps`, `t/mod_tools`, `t/mod_catalogue` |
+| Cheaper journeys and networking: levels prepared off the main thread, compressed packets, other players sent less often, an overlay with the numbers | `docs/performance.md`, `level_prep.gd`, `player_feed.gd`, `t/level_prep`, `t/player_feed` |
+| Bots that play a run to measure the balance, and what they found (nothing changed in the numbers yet) | `tools/playtest/`, `docs/balance.md`, `t/playtest_bot` |
 
 ### Known weak spots
 
@@ -225,9 +229,10 @@ Merged on 2026-12-23. All † (headless only), and no balance of any of it has b
 - From about 6 players the guards of all nests and outposts add up to more than the third of the enemy limit they may
   take, and every camp gets the same share of them: with 16 players a camp is about as strong as with 7. With a very
   low enemy limit some camps still wait until others are cleared, and guards who come late may appear next to players.
-- The server stands still for 1.2 to 1.9 s while it builds the next level (the same as building the first one). The
-  clients are behind a loading screen then.
+- How long the server stands still on a change of level: see `docs/performance.md`.
 - The Keeper's numbers are placeholders: measured against the Rotten Tree by a script, never fought by a person.
 - Marks, chat and the server list have only been exercised headless: how they look and how a pad reaches the chat
   line (only from the lobby) is for a player to judge.
 - With its three new buttons the main menu scrolls on a window 648 pixels high.
+- The Walker has no achievement, kit or skin of its own, and nobody has played it together with the rest: how it
+  moves for another player (its wall is sent 10 times a second) is only checked by a headless test.
