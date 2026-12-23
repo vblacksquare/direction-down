@@ -232,7 +232,7 @@ api.item({"id": "my_focus", "rarity": "green", "mana_stats": {"move_speed_pct": 
 
 Hold Tab in the game for the character sheet: every stat, item, ability and effect, each told about in full when the
 cursor is on it (hook `sheet.tip` changes these texts). Hold Alt for the same tips over the abilities, passives and
-items on the HUD. An item whose owner's damage leaves status effects names them in `hit_effects`, `{effect id: stacks}`:
+items on the HUD, the effects over the health and the barrier. An item whose owner's damage leaves status effects names them in `hit_effects`, `{effect id: stacks}`:
 its tip and those of the owner's abilities with a `reach` describe them (your code applies them). Item descriptions are built from data:
 
 - each entry of `stats` becomes a line "Armor +30 (+10 per copy)" (`flag` stats are left out: say what they do in
@@ -1667,7 +1667,7 @@ mods.
 | `music.update` | `world` (null in the menu), `track, intensity` (0..1): both may be changed; every frame |
 | `profile.recorded` | `profile` (a copy), `run` (the record just credited): the local profile changed at a run's end or on leaving one |
 | `profile.page` | `screen, box, profile` (a copy): the statistics page; add your own Controls to `box` |
-| `sheet.tip` | `player, tip`: the character sheet (Tab) or the HUD (Alt) tells about what the cursor is on. Change `tip`: `title`, `color`, `level`, `kind` (the line under the title), `about` (BBCode), `upgrades` (lines), `foot` |
+| `sheet.tip` | `player, tip`: the character sheet (Tab) or the HUD (Alt) tells about what the cursor is on. Change `tip`: `title`, `color`, `level`, `icon` (a texture), `badge` (a text in the level's place), `kind` (the line under the title), `time` (`[seconds left, of how many]`), `about` (BBCode), `stats` (lines of numbers), `effects` (what it puts on enemies: `{title, color, icon, text}` each), `upgrades` (lines), `cost` (mana), `cooldown` (seconds), `lore`, `foot` |
 | `items.page` | `screen, item` (its ItemDef), `known` (false: not found yet, don't give it away), `box`: the item browser shows an item; add your own Controls to `box` |
 | `enemy.bars` | `world, bars`: every frame, before the health bars over enemies are drawn. Change, add or remove entries of `bars`: `key` (tells one bar from the others), `slots` (one enemy, or a crowd), `count, name, color, share` (0..1), `text` (on the bar), `effects` ([effect index, number] each), `position` (above the head), `wide` |
 | `projectile.draw` | `world` (the client's), `projectile` (its type), `thrown, owner, data, returning, age, dt, position, velocity` (the last two mutable): every frame of a drawn flight, looks only; to show what `projectile.fly` does on the server, register the same handler for both in a `both` mod |

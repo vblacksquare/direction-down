@@ -139,6 +139,11 @@ func tip_at(at: Vector2) -> Dictionary:
 	return (_tips[entry] as Callable).call() if entry else {}
 
 
+## Whether an entry is one of the effects at the top, not of the lists at the sides.
+func in_strip(entry: Control) -> bool:
+	return _strip.is_ancestor_of(entry)
+
+
 ## Whether `at` (global) is over one of the sheet's panels, which hide what the HUD has under them.
 func covers(at: Vector2) -> bool:
 	return _panels.any(func(c: Control) -> bool: return c.get_global_rect().has_point(at))

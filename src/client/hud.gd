@@ -459,16 +459,19 @@ func _update_sheet(p: Player) -> void:
 	var under_boss: bool = _boss_bar.is_visible_in_tree() and not (_parts["boss_bar"] as HudPart).moved()
 	_sheet.set_strip_top(_boss_bar.get_global_rect().end.y + 6.0 if under_boss else StatSheet.TOP)
 	var at := _sheet.get_global_mouse_position()
-	var tip := {}
+	var spot := []
 	if sheet:
 		_sheet.update(p)
 		_sheet.set_run("%s   %s   %s" % [_gold_label.text, _timer_label.text, _difficulty_label.text])
 		_sheet.hover(at)
 	if pointing:
-		tip = tip_at(at)
-		if not tip.is_empty():
-			Hooks.emit("sheet.tip", {"player": p, "tip": tip})
-	_tip.point(tip, at)
+		spot = _pointed(at)
+		if not spot.is_empty():
+			Hooks.emit("sheet.tip", {"player": p, "tip": spot[0]})
+	if spot.is_empty():
+		_tip.point({}, Rect2())
+	else:
+		_tip.point(spot[0], spot[1], spot[2])
 
 
 ## The cursor is there to point at things while the sheet is open or its own key is held. The menu and the end
@@ -486,12 +489,31 @@ func _free_mouse(on: bool, p: Player) -> void:
 
 ## The tip of what is at this spot of the screen, on the open sheet or on the HUD; {} when there is none.
 func tip_at(at: Vector2) -> Dictionary:
+	var spot := _pointed(at)
+	return spot[0] if not spot.is_empty() else {}
+
+
+## What is at this spot: [its tip, its place on the screen, whether it is an entry of a list at the side], or [].
+func _pointed(at: Vector2) -> Array:
 	if _sheet.visible and _sheet.covers(at):
-		return _sheet.tip_at(at)
+		var listed := _sheet.entry_at(at)
+		var about := _sheet.tip_at(at)
+		return [about, listed.get_global_rect(), not _sheet.in_strip(listed)] if not about.is_empty() else []
 	for entry: Control in _tips:
 		if entry.is_visible_in_tree() and entry.get_global_rect().has_point(at):
-			return (_tips[entry] as Callable).call()
-	return {}
+			return [(_tips[entry] as Callable).call(), entry.get_global_rect(), false]
+	var p := world.local_player if world else null
+	if p == null:
+		return []
+	if _effects.is_visible_in_tree():
+		var hit := _effects.effect_at(at)
+		if not hit.is_empty() and p.effects.has(hit[0]):
+			return [HoverTip.of_effect(Effects.defs()[hit[0]], p.effects[hit[0]]), hit[1], false]
+	if _barrier_label.is_visible_in_tree() and _barrier_label.get_global_rect().has_point(at):
+		var barriers := HoverTip.of_barriers(p.barrier)
+		if not barriers.is_empty():
+			return [barriers, _barrier_label.get_global_rect(), false]
+	return []
 
 
 ## Combat mode: a hit taken (health or barrier lost), a shot or an ability keeps it on.

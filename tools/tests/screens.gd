@@ -146,7 +146,7 @@ func _check_hover() -> void:
 	sheet._items_scroll.ensure_control_visible(cell)
 	await get_tree().process_frame
 	var item := hud.tip_at(_center_of(sheet, "armor_plate"))
-	_check("an item in full, with both copies", ["×2" in item.title, "Броня +8" in item.about], [true, true])
+	_check("an item in full, with both copies", ["×2" in item.title, "Броня +8" in "\n".join(item.stats)], [true, true])
 	_check("... and how to drop it", item.foot, "[G] выбросить")
 	for entry: Control in sheet._tips:
 		var tip: Dictionary = sheet._tips[entry].call()
@@ -190,7 +190,8 @@ func _strip_clears_boss(hud: Hud) -> bool:
 
 ## No missing translation, number or placeholder in a tip.
 func _check_text(tip: Dictionary) -> void:
-	var text := "%s %s %s" % [tip.title, tip.get("kind", ""), tip.get("about", "")]
+	var text := "%s %s %s %s %s %s" % [tip.title, tip.get("kind", ""), tip.get("about", ""), "\n".join(tip.get("stats", [])),
+		tip.get("lore", ""), tip.get("effects", []).map(func(e: Dictionary) -> String: return e.title + " " + e.text)]
 	var bad := RegEx.create_from_string("(STAT|TIP|EFFECT|DAMAGE|ITEM|DESC)_[A-Z]|%[sd]|\\{").search(text)
 	_check("the text of '%s'" % tip.title, bad.get_string() if bad else "", "")
 
@@ -225,11 +226,10 @@ func _check_levels() -> void:
 	_check("over an entry of the sheet: its tip", hud.tip_at(entry.get_global_rect().get_center()), hud._sheet._tips[entry].call())
 	_check("over nothing: none", hud.tip_at(Vector2(2, 2)), {})
 	for i in 3:
-		hud._tip.point(HoverTip.of_ability(Content.abilities["hand_bolt"], me.items), Vector2(5000, 5000))
+		hud._tip.point(HoverTip.of_ability(Content.abilities["hand_bolt"], me.items), Rect2(5000, 5000, 10, 10))
 		await get_tree().process_frame
 	_check("no upgrades yet: the tip says so", hud._tip._lines.text, "Улучшения пока не заданы.")
-	await get_tree().process_frame
-	_check("the tip stays on the screen", hud.get_viewport().get_visible_rect().grow(1.0).encloses(hud._tip.get_global_rect()), true)
+	_check("the tip stays on the screen", hud.get_viewport().get_visible_rect().encloses(_tip_rect(hud._tip)), true)
 	spear.upgrades = ItemDef.read_values({"damage": [50, 5], "stun": [1.0, 0.1, "UNIT_SECONDS"]})
 	_check("upgrades show the numbers at this level and the next", Array(Describe.ability_upgrades(spear, me.items)),
 		["Урон: 55 → 60 (+5 за уровень)", "stun: 1.1 с → 1.2 с (+0.1 с за уровень)", "Зарядов: 2 → 3 (+1 за уровень)"])
@@ -285,11 +285,15 @@ func _check_cursor_key() -> void:
 		var tip: Dictionary = over.call(entry)
 		_check("a tip over each part", tip.get("title", ""), hud._tips[entry].call().title)
 		_check_text(tip)
-	var grasp: String = over.call(hud._slots["ghost_grasp"]).about
-	_check("the special names its debuffs", ["Дебаф: Схвачен" in grasp, "Дебаф: Призрачность ×3" in grasp,
-		"Физическая защита: -30%" in grasp, "Длится 20 с" in grasp], [true, true, true, true])
-	_check("a weapon names what the passive adds to it", "Дебаф: Призрачность[" in over.call(hud._slots["spear_throw"]).about, true)
-	_check("the strafe hits nobody", "Дебаф" in over.call(hud._slots["dash"]).about, false)
+	var grasp: Dictionary = over.call(hud._slots["ghost_grasp"])
+	_check("the special names its debuffs", grasp.effects.map(func(e: Dictionary) -> String: return e.title), ["Схвачен", "Призрачность ×3"])
+	_check("... and what they do", ["Физическая защита: -30% (-10% за заряд)" in grasp.effects[1].text, "Длится 20 с" in grasp.effects[1].text],
+		[true, true])
+	_check("... with its price", [grasp.cost, grasp.cooldown], [20.0, 20.0])
+	_check("a weapon names what the passive adds to it", over.call(hud._slots["spear_throw"]).effects[0].title, "Призрачность")
+	_check("the strafe hits nobody", over.call(hud._slots["dash"]).effects, [])
+	await _check_tips_fit(hud)
+	await _check_effect_tips(hud, me)
 	hud.menu_open = true
 	hud._process(0.016)
 	_check("not under the in-game menu", [me.sheet_open, hud._tip.visible], [false, false])
@@ -299,6 +303,66 @@ func _check_cursor_key() -> void:
 	_check("let go: the mouse is the hero's again", me.sheet_open, false)
 	remove_child(hud)
 	hud.queue_free()
+
+
+func _tip_rect(tip: HoverTip) -> Rect2:
+	return Rect2(tip.global_position, tip.size * tip.scale)
+
+
+## Every tip of the bar is on the screen and off what it is about, also with a build that leaves every effect there is.
+func _check_tips_fit(hud: Hud) -> void:
+	var laden := ItemDef.new({"id": "screens_laden", "hidden": true})
+	var many := AbilityDef.new({"id": "screens_tall"}, "core")
+	many.upgrades = {}
+	for i in 40:
+		many.upgrades["line_%d" % i] = [1.0, 1.0, ""]
+	for id: String in Content.effects:
+		laden.hit_effects[id] = 2
+	Content.items[laden.id] = laden
+	var me := _world.local_player
+	me.items[laden.id] = 1
+	var bad: Array[String] = []
+	var screen := hud.get_viewport().get_visible_rect()
+	var tips: Array = hud._tips.keys().map(func(c: Control) -> Array: return [hud._tips[c].call(), c.get_global_rect(), false])
+	var corner := Rect2(1100, 600, 40, 40)
+	tips.append([HoverTip.of_ability(many, me.items), corner, false])
+	tips.append([HoverTip.of_ability(many, me.items), corner, true])
+	tips.append([HoverTip.of_ability(many, me.items), Rect2(10, 10, 40, 40), false])
+	for t: Array in tips:
+		hud._tip.point({}, Rect2())
+		for i in 12:
+			hud._tip.point(t[0], t[1], t[2])
+			await get_tree().process_frame
+		hud._tip.point(t[0], t[1], t[2])
+		var r := _tip_rect(hud._tip)
+		if not screen.encloses(r) or r.intersects(t[1]) or hud._tip.modulate.a < 1.0:
+			bad.append("%s %s" % [t[0].title, r])
+	_check("every tip is on the screen, beside its subject", bad, [] as Array[String])
+	var spear: Array = HoverTip.of_ability(Content.abilities["spear_throw"], me.items).effects
+	_check("a dozen effects: a few in full, the rest by name", [spear.size(), spear[-1].title], [HoverTip.FULL_EFFECTS + 1, "И ещё"])
+	me.items.erase(laden.id)
+	Content.items.erase(laden.id)
+
+
+## The effects over the health, and the barrier, are told about like the abilities.
+func _check_effect_tips(hud: Hud, me: Player) -> void:
+	var broken := Effects.index_of("armor_break")
+	me.effects[broken] = [2.5, 3, 1.0, 0]
+	me.barrier[0] = 35.0
+	for i in 3:
+		hud._process(0.016)
+		await get_tree().process_frame
+	var tip := hud.tip_at(hud._effects.global_position + Vector2(10, 10))
+	_check("an effect on the HUD: how much, how long, what it does", [tip.get("title"), tip.get("badge"), tip.get("time", [0.0])[0],
+		"Броня: -12 (-4 за заряд)" in tip.get("about", "")], ["Пробитая броня", "×3", 2.5, true])
+	_check_text(tip)
+	var barrier := hud.tip_at(hud._barrier_label.get_global_rect().get_center())
+	_check("the barrier too", [barrier.get("badge"), "35" in barrier.get("about", "")], ["35", true])
+	me.effects.clear()
+	me.clear_barriers()
+	hud._last_life = -1.0  # no hit: this world has no enemies on screen to look for
+	hud._process(0.016)
+	_check("over: no tip", hud.tip_at(hud._effects.global_position + Vector2(10, 10)), {})
 
 
 ## Every passive tells its level; the one that follows the mana, what it gives now.

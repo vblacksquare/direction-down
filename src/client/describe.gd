@@ -65,26 +65,34 @@ static func stat_sources(def: StatDef, stats: Dictionary, items: Dictionary, eff
 	return lines
 
 
-## What a status effect does to a body with this many stacks, a line each.
+## What a status effect does to a body with this many stacks, a line each; with several also what one of them does.
 static func effect(def: EffectDef, stacks: int) -> PackedStringArray:
 	var lines: PackedStringArray = []
 	var desc := t(def.desc_key)
 	if desc != def.desc_key:
 		lines.append(desc)
+	var each := func(v: float, unit: String) -> String:
+		return " " + t("DESC_PER_STACK") % amount(v, unit, true) if stacks > 1 else ""
 	if def.stuns:
 		lines.append(t("EFFECT_STUNS"))
 	if def.damage_per_second > 0.0:
 		lines.append(t("EFFECT_DAMAGE") % [amount(def.damage_per_second * stacks, "UNIT_PER_SECOND"),
-			t("DAMAGE_TYPE_" + def.damage_type.to_upper())])
+			t("DAMAGE_TYPE_" + def.damage_type.to_upper())] + each.call(def.damage_per_second, "UNIT_PER_SECOND"))
 	if def.damage_percent_per_second > 0.0:
 		lines.append(t("EFFECT_DAMAGE_SHARE") % [amount(def.damage_percent_per_second * stacks, "%"),
-			t("DAMAGE_TYPE_" + def.damage_type.to_upper())])
+			t("DAMAGE_TYPE_" + def.damage_type.to_upper())] + each.call(def.damage_percent_per_second, "%"))
 	for part: Array in [["EFFECT_MOVE_SPEED", def.move_speed_pct, "%"], ["EFFECT_ATTACK_SPEED", def.attack_speed_pct, "%"],
 			["EFFECT_HEALTH_REGEN", def.health_regen_pct, "%"], ["STAT_ARMOR", def.armor, ""],
 			["EFFECT_PHYSICAL_RESIST", def.physical_resist, "%"]]:
 		if part[1] != 0.0:
-			lines.append("%s: %s" % [t(part[0]), amount(float(part[1]) * stacks, part[2], true)])
+			lines.append("%s: %s" % [t(part[0]), amount(float(part[1]) * stacks, part[2], true)] + each.call(float(part[1]), part[2]))
 	return lines
+
+
+## "Длится 20 с · складывается до 3"
+static func effect_length(def: EffectDef) -> String:
+	var lasts := t("TIP_LASTS") % amount(def.duration, "UNIT_SECONDS")
+	return lasts + " · " + t("TIP_MAX_STACKS") % def.max_stacks if def.max_stacks > 1 else lasts
 
 
 ## {rule_id} in a text: what that rule stands at now.
@@ -95,28 +103,21 @@ static func _rule_numbers() -> Dictionary:
 	return out
 
 
-## The status effects something puts on enemies (BBCode): the name of each, what its stacks do, how long it lasts.
-## `effects`: effect id -> stacks.
-static func inflicts(effects: Dictionary) -> String:
-	var lines: PackedStringArray = []
-	for id: String in effects:
-		var def: EffectDef = Content.effects.get(id)
-		if def == null:
-			continue
-		var stacks := int(effects[id])
-		lines.append("[color=#%s]%s: %s[/color]" % [def.color.lightened(0.25).to_html(false),
-			t("TIP_BUFF" if def.buff else "TIP_DEBUFF"), label(def.name_key, id) + (" ×%d" % stacks if stacks > 1 else "")])
-		lines.append_array(effect(def, stacks))
-		var lasts := t("TIP_LASTS") % amount(def.duration, "UNIT_SECONDS")
-		if def.max_stacks > 1:
-			lasts += " · " + t("TIP_MAX_STACKS") % def.max_stacks
-		lines.append(lasts)
-	return "\n".join(lines)
-
-
 ## Full item description (BBCode): stat bonuses for `stacks` copies, the behaviour text with its
 ## numbers, the lore in italics (unless `with_lore` is off). Parts without a translation are left out.
 static func item(def: ItemDef, stacks: int, with_lore: bool = true) -> String:
+	var lines := item_stats(def, stacks)
+	var desc := item_text(def, stacks)
+	if desc != "":
+		lines.append(desc)
+	var lore := item_lore(def)
+	if with_lore and lore != "":
+		lines.append("[i]%s[/i]" % lore)
+	return "\n".join(lines)
+
+
+## The stat bonuses of an item for `stacks` copies, a line each.
+static func item_stats(def: ItemDef, stacks: int) -> PackedStringArray:
 	var lines: PackedStringArray = []
 	for stat_id: String in def.stats:
 		var stat: StatDef = Content.stats.get(stat_id)
@@ -132,13 +133,18 @@ static func item(def: ItemDef, stacks: int, with_lore: bool = true) -> String:
 		if stat:
 			lines.append(t("DESC_FULL_MANA") % [label(stat.name_key, stat_id),
 				amount(float(def.mana_stats[stat_id]) * stacks, stat.unit, true)])
+	return lines
+
+
+## What an item does beyond its stats, with its numbers; "" when it says nothing.
+static func item_text(def: ItemDef, stacks: int) -> String:
 	var desc := t(def.desc_key)
-	if desc != def.desc_key:
-		lines.append(desc.format(_numbers(def, stacks)).format(_rule_numbers()))
+	return desc.format(_numbers(def, stacks)).format(_rule_numbers()) if desc != def.desc_key else ""
+
+
+static func item_lore(def: ItemDef) -> String:
 	var lore := t(def.lore_key)
-	if with_lore and lore != def.lore_key:
-		lines.append("[i]%s[/i]" % lore)
-	return "\n".join(lines)
+	return lore if lore != def.lore_key else ""
 
 
 ## What an item just picked up does, as plain text: its short phrase, then what this copy raised and by how much,
@@ -196,8 +202,26 @@ static func ability(def: AbilityDef, stacks: int) -> String:
 		amount(def.cooldown, "UNIT_SECONDS"), def.max_charges(stacks)]
 
 
+## The numbers of an ability for `stacks` copies, a line each. Its mana and its cooldown are told apart from them.
+static func ability_stats(def: AbilityDef, stacks: int) -> PackedStringArray:
+	var lines: PackedStringArray = []
+	if def.weapon:
+		for part in weapon_parts(def, stacks):
+			lines.append(part[0].to_upper() + part.substr(1))
+	elif def.max_charges(stacks) > 1:
+		lines.append("%s: %d" % [t("UPGRADE_CHARGES"), def.max_charges(stacks)])
+	return lines
+
+
 ## A weapon's line: its class, damage and what that class is played with.
 static func weapon(def: AbilityDef, stacks: int) -> String:
+	var parts := weapon_parts(def, stacks)
+	if def.mana_cost > 0.0:
+		parts.append(t("WEAPON_MANA") % number(def.mana_cost))
+	return " · ".join(parts)
+
+
+static func weapon_parts(def: AbilityDef, stacks: int) -> PackedStringArray:
 	var w := def.weapon
 	var sec := func(v: float) -> String: return amount(v, "UNIT_SECONDS")
 	var parts: PackedStringArray = [t("WEAPON_CLASS_" + w.kind.to_upper())]
@@ -223,9 +247,7 @@ static func weapon(def: AbilityDef, stacks: int) -> String:
 		parts.append(t("WEAPON_SPEED") % amount(flies.speed, "UNIT_METRES_PER_SECOND"))
 	if w.magazine > 0:
 		parts.append(t("WEAPON_RELOAD_ONE" if w.reload_single else "WEAPON_RELOAD") % sec.call(w.reload_time))
-	if def.mana_cost > 0.0:
-		parts.append(t("WEAPON_MANA") % number(def.mana_cost))
-	return " · ".join(parts)
+	return parts
 
 
 static func level(n: int) -> String:
