@@ -118,8 +118,9 @@ Positional, with few voices each: with 300 enemies only the nearest few sound at
 | `boulder_impact` | his boulder lands | a heavy burst of rock | 4 |
 | `wisp_shot`, `wisp_death` | the shot; the death | fire spitting; it is sucked in, bursts and wails | 4, 3 |
 | `fireball_impact` | its fireball hits | a burst of fire | 4 |
-| `boss_warning` | before every attack of the guardian | two rising alarm notes; plays even when voices are short | 1 |
+| `boss_warning` | before every attack of the boss | two rising alarm notes; plays even when voices are short | 1 |
 | `boss_roar`, `boss_slam`, `boss_death` | arrival and phases; a blow lands; its death | a throat of stone; a huge impact; a long collapse | 3, 3, 1 |
+| `treant_swing`, `treant_vines` | the boss's arm sweeps past; its vines have seized their enemies | creaking wood and a wide rush of air; soil tearing, a wet stretch, wood straining | 3, 2 |
 
 ## The way off the planet
 

@@ -1216,7 +1216,7 @@ api.enemy({"id": "frost_queen", "health": 2500.0, "radius": 1.5, "height": 4.0, 
 	"control_resist": 80.0, "model": "models/queen.glb", "boss": {
 		"phases": [
 			{"below": 1.0, "items": {"frost_heart": 1}, "name_key": "PHASE_COLD"},
-			{"below": 0.4, "items": {"guardian_eye": 1}, "name_key": "PHASE_EYE"},  # the guardian's beams
+			{"below": 0.4, "items": {"treant_vines": 1}, "name_key": "PHASE_VINES"},  # the Rotten Tree's vines
 		],
 		"health_per_player": 0.8,      # share of health added per further player
 		"health_per_difficulty": 0.5,  # and per point of difficulty above 1
@@ -1229,7 +1229,7 @@ api.enemy({"id": "frost_queen", "health": 2500.0, "radius": 1.5, "height": 4.0, 
 
 **Phases are items.** Under `below` (share of health left) the boss gains that phase's items: their stats apply
 and their `enemy_attacks` join its attacks. Any enemy given such an item attacks the same way, so a mod can put
-a boss's attack on a golem (`--test-enemy-item=guardian_eye` to try).
+a boss's attack on a golem (`--test-enemy-item=treant_limbs` to try).
 
 **Attacks** are telegraphed in the danger colour, warn with `warn_sound` and land `windup` seconds later; the
 server decides who is still inside. `shape`:
@@ -1241,6 +1241,14 @@ server decides who is still inside. `shape`:
 | `leap` | A circle where the nearest player stands; the enemy jumps there | `radius` |
 | `beams` | Beams turning round the enemy for `duration` seconds, to be jumped over | `count`, `length`, `width`, `spin` (°/s), `beam_height`, `duration` |
 | `summon` | Enemies appear round it | `summon` (id → number for one player), `per_player` |
+| `wave` | A blow on the ground ahead, then a ring running out from it over the ground (not up cliffs), to be jumped over | `reach` (how far ahead), `radius` (of the blow), `length`, `width`, `duration` (of the ring), `height`, `wave_damage` (of the ring; left out: `damage`) |
+| `vines` | Seizes the nearest enemies, holds them up and throws them at the players in turn; bosses are never taken | `radius` (how far it reaches), `count`, `per_player`, `duration` (of all `count` throws), `summon` (whom it pulls out of the ground when too few are near), `throws` (id of the `circle` attack a thrown enemy comes down as) |
+
+**Knockback.** `knock` and `knock_up` (m/s, along the ground and up) fling the players an attack of any shape hits. With
+`"shove": true` it flings the other enemies in it too, without hurting them; wide ones and those with `control_resist` fly
+less far, bosses stand. What a player dodges does not fling him. A hook sees and may change it as `tags.knock` in
+`damage.before` and `damage.after`; the dial `knockback` scales it all. In code: `player.knock(push)`,
+`world.enemies.toss(slot, push)` and `world.enemies.throw_at(slot, position, seconds)`.
 
 **Shapes of your own.** `outline` gives the area on the ground round each point of the attack, in metres: x to the right
 of the enemy, y ahead of it. The server hits who stands in it and the clients draw it, so the mod has to be `both`.
@@ -1261,13 +1269,13 @@ to the blow (projectiles, effects), `draw(telegraph, node)` adds to what the cli
 work as for `circle`.
 
 **Animations.** `"anim": "slam"` on an attack plays the caster's own clips of that name: `slam` (windup and
-recovery, a socket marking the strike), for beams also `slam_loop` and `slam_end`. It works for any enemy
+recovery, a socket marking the strike), for beams, waves and vines also `slam_loop` and `slam_end`. It works for any enemy
 whose model is animated; a model without them plays its `attack` clip. The boss's `arrival` attack is seen
 during its telegraph the same way, and a boss model with `roar` and `death` clips bellows on a new phase and
 stays lying for a while when killed. See `tools/blender/ANIMATION.md`.
 
 **Finales.** When the boss dies, `finale.start` runs with the boss's `finale`. `victory` wins the run at once.
-`evacuation` is the guardian's: the ship in orbit fires through the sight that unfolded over the boss point during the
+`evacuation` is the Rotten Tree's: the ship in orbit fires through the sight that unfolded over the boss point during the
 fight, a landing zone opens, and once a player in it asks to leave, the void fog closes in on it. Whoever is in the zone
 at the end is saved; the run is won if anybody is. Its numbers (`src/server/evacuation.gd`, changed by the boss's
 `evacuation` or the hook `evacuation.start`):
@@ -1527,7 +1535,7 @@ context only. On clients `weather.changed` and `weather.strike` tell what goes o
 
 Prints, scorched earth and cracks. Every client lays its own from what it draws anyway: nothing is sent and nothing in the
 game depends on them. They lie on the terrain, not on rocks and ruins. The base game's are in `mods/core/ground_marks.gd`:
-`footprint` (the players'), `spider_track`, `golem_track`, `guardian_track`, `scorch`, `singe`, `ashes`, `crater`.
+`footprint` (the players'), `spider_track`, `golem_track`, `treant_track`, `scorch`, `singe`, `ashes`, `crater`.
 
 ```gdscript
 api.ground_mark({"id": "frost", "color": Color(0.7, 0.85, 1.0, 0.6), "size": 2.5, "life": 20.0})

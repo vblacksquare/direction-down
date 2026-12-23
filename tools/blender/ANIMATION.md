@@ -38,7 +38,7 @@ Instead every pose is baked in Blender and the vertex shader picks a frame per i
    /Applications/Godot.app/Contents/MacOS/Godot --headless --path . --import
    ```
 
-`golem_anim.py` is a complete example; `guardian_anim.py` is a large one, with attack clips. The game needs no code for a new animated model: it finds
+`golem_anim.py` is a complete example; `treant_anim.py` is a large one, with attack clips. The game needs no code for a new animated model: it finds
 `<model>.anim.json` next to the `.glb` named in the enemy definition.
 
 ## `vat.py`

@@ -128,6 +128,7 @@ Client: visual effects by id, see `api.vfx`.
 | `func size_scale() -> float` | How many times as big as usual it is |
 | `func time_rate() -> float` | ... and as fast its own time runs |
 | `func teleport(pos: Vector3) -> void` | Server: puts it elsewhere, without a glide |
+| `func knock(push: Vector3) -> void` | Server: flings it, m/s |
 | `func play_attack(heavy: bool) -> void` | Client: animations of the hero |
 | `func play_swing(period: float, reach: float, half_angle: float, hit_sound: String) -> void` |  |
 | `func play_throw(throw_time: float = ThrowLayer.RELEASE) -> void` |  |
@@ -165,6 +166,8 @@ Client: visual effects by id, see `api.vfx`.
 | `func radius_of(i: int) -> float` |  |
 | `func height_of(i: int) -> float` |  |
 | `func knock(i: int, push: Vector3) -> void` | Shoves it, m/s |
+| `func toss(i: int, push: Vector3) -> bool` | Flings it through the air, m/s, without hurting it; false for a boss |
+| `func throw_at(i: int, at: Vector3, seconds: float) -> bool` | Throws it to a place, where it lands after so many seconds; false for a boss |
 | `func hold(i: int, at: Vector3, seconds: float, pull: float = 0.0) -> bool` | Lifts it to a place in the air and holds it there for a time; false for a boss |
 | `func nearest(p: Vector3, radius: float, count: int, exclude: Array = []) -> Array[int]` | Slots round a point, nearest first |
 

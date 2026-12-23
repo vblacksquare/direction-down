@@ -11,7 +11,7 @@ static func register(api: ModApi) -> void:
 		"life": 22.0, "dry": 0.4, "wash": 2.0, "stride": 0.8, "side": 0.0, "count": 512})
 	api.ground_mark({"id": "golem_track", "shape": "block", "size": Vector2(0.6, 0.75), "color": Color(0.055, 0.052, 0.048, 0.9),
 		"life": 50.0, "dry": 0.65, "stride": 1.1, "side": 0.45, "press": true, "count": 192})
-	api.ground_mark({"id": "guardian_track", "shape": "block", "size": Vector2(1.3, 1.6), "color": Color(0.05, 0.047, 0.045, 0.92),
+	api.ground_mark({"id": "treant_track", "shape": "block", "size": Vector2(1.3, 1.6), "color": Color(0.05, 0.047, 0.045, 0.92),
 		"life": 70.0, "dry": 0.8, "stride": 2.4, "side": 0.95, "press": true, "count": 64})
 	# Fire: soot, embers in its cracks for a while, and the grass is gone.
 	api.ground_mark({"id": "scorch", "size": 2.0, "color": SOOT, "life": 60.0, "glow_time": 5.0, "wash": 0.6, "burn": true, "count": 192})

@@ -77,7 +77,7 @@ func _check_spawn() -> void:
 		float(e.stats[plain]["control_resist"]) + def.control_resist)
 	e.add_items(elite, {"nanobots": 1})
 	_check("... which it keeps when it gains items", float(e.stats[elite]["control_resist"]), 80.0)
-	var boss := e.spawn("planet_guardian", Vector3.ZERO, {}, 1.0, "fiery")
+	var boss := e.spawn("rotten_treant", Vector3.ZERO, {}, 1.0, "fiery")
 	_check("a boss is never elite", [e.elite[boss], e.items[boss]], [0, {}])
 	e.clear()
 

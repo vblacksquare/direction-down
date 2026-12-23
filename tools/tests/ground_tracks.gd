@@ -86,7 +86,7 @@ func _check_attacks() -> void:
 	_check("an explosion scorches", _tracks.count("scorch"), 2)
 	_tracks.burnt_down(Content.enemies.spider, _soil[2], 1.0, 0.0)
 	_check("a burnt body leaves ashes", _tracks.count("ashes"), 1)
-	_tracks.blow(Content.enemy_attacks.guardian_quake, {"shape": "circle", "yaw": 0.0, "radius": 3.0,
+	_tracks.blow(Content.enemy_attacks.treant_throw, {"shape": "circle", "yaw": 0.0, "radius": 3.0,
 		"points": [_soil[3], _soil[4]]})
 	_check("a blow under each player", _tracks.count("crater"), 3)
 	for i in 10:

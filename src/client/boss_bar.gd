@@ -45,11 +45,13 @@ func update(state: Dictionary, view: EnemyView = null) -> void:
 		return
 	_name.text = tr(def.name_key).to_upper()
 	_bar.set_ratio(float(state.hp) / maxf(state.max_hp, 1.0))
-	var text := tr("HUD_BOSS_PHASE") % [state.phase, state.phases]
+	# A boss of one phase has none to count.
+	var text: PackedStringArray = [tr("HUD_BOSS_PHASE") % [state.phase, state.phases]] if state.phases > 1 else []
 	var phases: Array = def.boss.get("phases", [])
 	if state.phase > 0 and state.phase <= phases.size() and (phases[state.phase - 1] as Dictionary).has("name_key"):
-		text += " · " + tr(phases[state.phase - 1].name_key)
-	_phase.text = text.to_upper()
+		text.append(tr(phases[state.phase - 1].name_key))
+	_phase.text = " · ".join(text).to_upper()
+	_phase.visible = not text.is_empty()
 	var effects := EnemyBars.effects_of(view, state.slot) if view else []
 	if effects != _effects:
 		_effects = effects
