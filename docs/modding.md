@@ -262,7 +262,7 @@ func _on_damage_after(ctx: Dictionary) -> void:
 
 ## Items that act
 
-An item that does something names what it reacts to in `triggers`. The game listens to its own hooks once and calls
+An item that does something names what it reacts to in `triggers` (since API 1.8). The game listens to its own hooks once and calls
 the triggers of the items a body carries, players and enemies alike, so a card is a table of numbers and one function.
 `mods/core/harvest_pack.gd` and `mods/core/brink_pack.gd` are thirty examples.
 
