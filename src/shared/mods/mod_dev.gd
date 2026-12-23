@@ -102,6 +102,9 @@ static func rerun(id: String = "") -> Array:
 			"textures.json", "vista.json"]):
 		lines.append(["MODDEV_LEVELS", id])
 	Mods.apply_changes(true)
+	# The game reads these two once a match; a new effect could not be applied, a changed look would be drawn as before.
+	Effects.build_table()
+	LookView.forget()
 	if Mods.side == "client":
 		InputSetup.apply_mods()
 	Mods.check()
