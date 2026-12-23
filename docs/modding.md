@@ -1401,6 +1401,7 @@ console's stay. A value outside the limits is kept within them.
 | `late_join_grace` | 60 | 0-3600 | Second of the run until which a newcomer still spawns alive (`--late-join-grace` overrides it) |
 | `difficulty_per_minute` | 0.15 | 0-10 | Growth of the difficulty; a change counts from now on |
 | `difficulty_per_player` | 0.3 | 0-5 | How much faster it grows with every player after the first, as a share |
+| `difficulty_per_stage` | 0.2 | 0-5 | On a [journey](#the-journey) every further planet makes the difficulty this share higher |
 | `director_rate_base` | 1.5 | 0-100 | The director earns `(base + difficulty × per_difficulty) × (1 + per_player × other players)` a second |
 | `director_rate_per_difficulty` | 1.5 | 0-100 | See above |
 | `director_rate_per_player` | 0.5 | 0-10 | See above |
@@ -1457,6 +1458,7 @@ api.mode({"id": "journey", "hooks": {"finale.start": _go_on, "level.changed": _a
 | --- | --- |
 | `id`, `name_key`, `desc_key` | The texts are `MODE_<ID>` and `MODE_<ID>_DESC` unless given |
 | `lose_when_all_dead` | `true`: the run is lost once nobody is alive |
+| `journey` | `false`: after an evacuation the run goes on to the next planet ([the journey](#the-journey)) |
 | `boss` | `true`: the boss point stands on the target site |
 | `director` | `true`: enemies are spawned over time |
 | `planet` | Where its runs begin, see below |
@@ -1498,6 +1500,7 @@ api.mode({"id": "expedition", "planet": "ice"})
 | `blocks`, `textures`, `scatter`, `vista` | Folders as for `api.level_blocks` and the others, for this planet only. What it lacks comes from the first planet |
 | `common_pieces` | `true`: it is also built of the pieces made for no planet in particular. A piece names its own in `planets` |
 | `weather` | Weather id -> its chance here (`{"rain": 3, "storm": 1}`); what is not named never comes. Without it all kinds come |
+| `journey_order` | Where it stands in [the journey](#the-journey) (100); negative: the story does not come here |
 | `weather_change` | The chance that the weather changes, once, while the level is played (0.2); 0: never |
 | `generator` | `func(run_seed, pieces, rules) -> LevelGenerator.Layout` instead of the game's |
 
@@ -1512,6 +1515,26 @@ something incomplete is reported, and the game's generator steps in.
 `mods_src/example_ice_planet` is a planet with all of this.
 
 `mods_src/example_journey` is a mode of three levels in a row.
+
+### The journey
+
+In the story (and every mode with `"journey": true`) the evacuation after a boss does not end the run: the ship takes
+those in the landing zone on to the next planet. Items, gold and health stay with them, the fallen and those who only
+watched come back, the clock goes on, and every stage is harder (rule `difficulty_per_stage`). While the countdown runs,
+"interact" in the zone is a vote to go home instead; if more than half of those the ship takes have voted so, the run
+ends there, won. A boss with the finale `"victory"` still wins at once.
+
+The route is data. By default it is the first planet (`""`) and then every `api.planet` by its `journey_order` (100;
+equal ones in the order of registration), round and round; `"journey_order": -1` keeps a planet out of it. A mod may
+set the whole route instead:
+
+```gdscript
+api.planet({"id": "ice", "journey_order": 10, ...})       # right after the first planet
+api.journey(["ice", "", "ashen_coast"])                   # or the whole route; "" is the first planet
+```
+
+A mode with a `planet` of its own begins its journey there. `level.choose` may still change any stage, and the hook
+`evacuation.end` (`home`, mutable) may send the ship home or on whatever the players voted.
 
 ## Weather
 
@@ -1640,7 +1663,7 @@ during a run unless a handler lowers it.
 | `evacuation.start` | `world, position, rules` (mutable: the rules `evacuation_*` and what the boss changed): the boss is dead and the ship aims |
 | `evacuation.open` | `world, position, radius`: the ship has locked on, the landing zone is open |
 | `evacuation.leave` | `world, player, time` (mutable: seconds until departure), `cancel`: a player in the zone wants to leave, the void fog is about to come |
-| `evacuation.end` | `world, saved, lost` (peer ids of the living in the zone and outside): the countdown is over, those in the zone are gone; the ship burns the sector, then the run ends |
+| `evacuation.end` | `world, saved, lost` (peer ids of the living in the zone and outside): the countdown is over, those in the zone are gone; the ship burns the sector, then the run ends or, on a journey, goes on. `home` (mutable, a journey only): true ends the run as won, false flies to the next planet |
 | `enemy.telegraph` | `world, enemy` (slot, -1 for none), `attack` (id), `telegraph` (mutable: what the players are shown and what will be hit), `cancel` |
 | `enemy.strike` | `world, enemy, attack, telegraph, cancel`: a telegraphed attack lands |
 | `run.started` | `world, seed`: the first tick of a run, its players and map objects are there: drop what you kept of the last run and start your timers (`world.after`) |
@@ -1682,12 +1705,12 @@ mods.
 | `music.update` | `world` (null in the menu), `track, intensity` (0..1): both may be changed; every frame |
 | `profile.recorded` | `profile` (a copy), `run` (the record just credited): the local profile changed at a run's end or on leaving one |
 | `profile.page` | `screen, box, profile` (a copy): the statistics page; add your own Controls to `box` |
-| `sheet.tip` | `player, tip`: the character sheet (Tab) or the HUD (Alt) tells about what the cursor is on. Change `tip`: `title`, `color`, `level`, `icon` (a texture), `badge` (a text in the level's place), `kind` (the line under the title), `time` (`[seconds left, of how many]`), `about` (BBCode), `stats` (lines of numbers), `effects` (what it puts on enemies: `{title, color, icon, text}` each), `upgrades` (lines), `cost` (mana), `cooldown` (seconds), `lore`, `foot` |
+| `sheet.tip` | `player, tip`: the character sheet (Tab) tells about what the cursor is on. Change `tip`: `title`, `color`, `level`, `kind` (the line under the title), `about` (BBCode), `upgrades` (lines), `foot` |
 | `items.page` | `screen, item` (its ItemDef), `known` (false: not found yet, don't give it away), `box`: the item browser shows an item; add your own Controls to `box` |
-| `enemy.bars` | `world, bars`: every frame, before the health bars over enemies are drawn. Change, add or remove entries of `bars`: `key` (tells one bar from the others), `slots` (one enemy, or a crowd of one type), `count, name, color, share` (0..1), `text` (on the bar), `effects` ([effect index, number] each), `position` (above the head), `wide` |
+| `enemy.bars` | `world, bars`: every frame, before the health bars over enemies are drawn. Change, add or remove entries of `bars`: `key` (tells one bar from the others), `slots` (one enemy, or a crowd), `count, name, color, share` (0..1), `text` (on the bar), `effects` ([effect index, number] each), `position` (above the head), `wide` |
 | `projectile.draw` | `world` (the client's), `projectile` (its type), `thrown, owner, data, returning, age, dt, position, velocity` (the last two mutable): every frame of a drawn flight, looks only; to show what `projectile.fly` does on the server, register the same handler for both in a `both` mod |
 | `client.loading` | `world, screen, stage, planet, data`: a level starts to load behind `screen` (LoadingScreen, a CanvasLayer): add your own Controls, or change its `caption` or `plan` |
-| `planet.title` | `world, planet` (id), `title, line, cancel`: a level begins and the name of its planet is about to show, with a line under it; change them, or cancel to show your own |
+| `planet.title` | `world, planet` (id), `title, line, stage_line` (which stage of the journey, "" without one), `cancel`: a level begins and the name of its planet is about to show, with a line under it; change them, or cancel to show your own |
 | `border.words` | `world, planet` (id), `text, cancel`: the player is lost in the fog past the border of the map and words are about to show; change them, or cancel to show none |
 | `client.level_changed` | `world, stage, planet, data`: this client has built the next level (`world.level` is a new node): drop what you kept of the last one |
 | `level.atmosphere` | `level, air, seed, stage, planet, data`: the air and light of the level being built (`air`, mutable: LevelAtmosphere.DEFAULTS) |

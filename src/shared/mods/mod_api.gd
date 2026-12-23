@@ -286,6 +286,15 @@ func planet(d: Dictionary) -> PlanetDef:
 	return def
 
 
+## The planets of the story in order, instead of their own "journey_order": PlanetDef ids, "" for the first planet. The
+## ship goes round them without end. An id nobody registers is left out. Belongs in a both-side mod.
+func journey(planet_ids: Array) -> void:
+	var route: Array[String] = []
+	for id: Variant in planet_ids:
+		route.append(str(id))
+	Content.journey_route = route
+
+
 ## A kind of weather (WeatherDef). Belongs in a both-side mod; which one comes is worked out from the level's seed.
 func weather(d: Dictionary) -> WeatherDef:
 	var def := WeatherDef.new(d, mod.id)

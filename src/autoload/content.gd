@@ -18,6 +18,7 @@ var attack_shapes: Dictionary = {} # id -> AttackShapeDef
 var elites: Dictionary = {}    # id -> EliteDef
 var music: Dictionary = {}     # id -> MusicDef, a layer of a track
 var planets: Dictionary = {}   # id -> PlanetDef
+var journey_route: Array[String] = []  # planet ids, "" the first; empty: by PlanetDef.journey_order
 ## Planet id -> what only it is dressed with: "textures", "scatter", "vista", as below (PlanetDef.dress).
 var planet_dress: Dictionary = {}
 var weathers: Dictionary = {}  # id -> WeatherDef
@@ -325,6 +326,7 @@ func clear() -> void:
 	commands.clear()
 	modes.clear()
 	planets.clear()
+	journey_route.clear()
 	weathers.clear()
 	ground_marks.clear()
 	vfx.clear()

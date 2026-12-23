@@ -206,7 +206,7 @@ func _check_once() -> void:
 	Profile.record_run(_record("b", {"over": true, "won": true, "time": 200.0, "difficulty": 4.5, "character": "other"}))
 	Profile.record_run(_record("c", {"time": 900.0, "difficulty": 1.5}))
 	_check("best results", Profile.data.best,
-		{"longest_run": 900.0, "highest_difficulty": 4.5, "fastest_win": 200.0})
+		{"longest_run": 900.0, "highest_difficulty": 4.5, "fastest_win": 200.0, "most_planets": 0.0})
 	_check("a run left early is no win", [Profile.data.totals.runs, Profile.data.totals.wins], [3, 2])
 	_check("who only watched has no run", Profile.record_run(_record("d", {"played": false})), false)
 	for i in Profile.RECENT_RUNS + 3:

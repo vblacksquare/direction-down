@@ -83,7 +83,10 @@ func level_changed() -> void:
 
 func apply(p_state: Dictionary) -> void:
 	var before: String = state.stage
+	var voters: Array = state.get("home", [])
 	state = p_state
+	if state.get("home", []).size() > voters.size():
+		_toast("HUD_EVACUATION_VOTED", Palette.PLAYER_NEON)
 	if state.stage == before:
 		return
 	clock = world.run_time
@@ -110,9 +113,35 @@ func apply(p_state: Dictionary) -> void:
 
 ## What the player in the zone is told ("" for nothing).
 func prompt(p: Player) -> String:
-	if world.run_over or not Evacuation.can_leave(state, p):
+	if world.run_over:
 		return ""
-	return Describe.t("HUD_EVACUATION_LEAVE") % [Binds.text(Binds.event_of("interact")), time_text(state.time)]
+	var key := Binds.text(Binds.event_of("interact"))
+	if Journey.on() and state.stage == "leaving" and p.alive and Evacuation.in_zone(state, p.position):
+		return Describe.t("HUD_EVACUATION_VOTE_ON" if (state.get("home", []) as Array).has(p.peer_id)
+			else "HUD_EVACUATION_VOTE_HOME") % key
+	if not Evacuation.can_leave(state, p):
+		return ""
+	return Describe.t("HUD_EVACUATION_LEAVE_NEXT" if Journey.on() else "HUD_EVACUATION_LEAVE") % [key,
+		time_text(state.time)]
+
+
+## Where the ship is bound, as the HUD words it ("" without a journey or before the countdown): the vote of those in
+## the zone, which are those it would take now.
+func course() -> String:
+	if not Journey.on() or state.stage not in ["leaving", "burning"]:
+		return ""
+	var aboard: Array = state.get("saved", [])
+	if state.stage == "leaving":
+		aboard = []
+		for p: Player in world.players.values():
+			if p.alive and Evacuation.in_zone(state, p.position):
+				aboard.append(p.peer_id)
+	var voters: Array = state.get("home", [])
+	var votes := aboard.filter(func(id: int) -> bool: return id in voters).size()
+	var home := Evacuation.goes_home(voters, aboard)
+	if state.stage == "burning":
+		return Describe.t("HUD_EVACUATION_BOUND_HOME" if home else "HUD_EVACUATION_BOUND_NEXT")
+	return Describe.t("HUD_EVACUATION_COURSE_HOME" if home else "HUD_EVACUATION_COURSE_NEXT") % [votes, aboard.size()]
 
 
 ## Whether this player has left the planet: nobody sees them any more.

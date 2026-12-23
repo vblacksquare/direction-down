@@ -821,7 +821,10 @@ func _bot_input(delta: float) -> Array:
 	if _bot_timer <= 0.0:
 		_bot_timer = randf_range(1.0, 3.0)
 		_bot_move = Vector2(randf_range(-1.0, 1.0), randf_range(-1.0, 1.0))
-	var chest: Variant = world.bot_find_loot(self)
+	# Once the boss point is activated it stays with the fight and the way off.
+	var chest: Variant = null
+	if world.boss_view == null or world.boss_view.state.stage == "idle":
+		chest = world.bot_find_loot(self)
 	var target: Variant = world.bot_find_enemy(position)
 	var pressed: Array = []
 	var fallen := world.bot_find_fallen(self)

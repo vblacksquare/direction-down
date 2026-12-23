@@ -1,0 +1,99 @@
+class_name Journey
+extends RefCounted
+## The story after the first planet: once the boss is dead and the ship has taken those in the landing zone, the run goes
+## on to the next planet instead of ending, unless most of them voted to go home. A mode says whether it does that
+## (GameModeDef.journey); which planets come in which order is data: PlanetDef.journey_order, or the route a mod sets
+## with ModApi.journey. The route goes round without end; every further stage is harder (rule "difficulty_per_stage").
+##
+## The object is the server's (World.journey); the static functions serve both sides.
+
+var world: World
+## Planets cleared in this run.
+var cleared := 0
+## Stages.info.n of the level counted last: a planet counts once.
+var _counted := -1
+## The ship is on its way: the dead come back when the next level is there.
+var _flying := false
+
+
+func _init(p_world: World) -> void:
+	world = p_world
+
+
+static func on() -> bool:
+	return GameModeDef.now().journey
+
+
+## The planets of the story in order, "" being the first one. Never empty.
+static func route() -> Array[String]:
+	var out: Array[String] = []
+	for id: String in Content.journey_route:
+		if id == "" or Content.planets.has(id):
+			out.append(id)
+	if not out.is_empty():
+		return out
+	# [order, place of registration, id]
+	var sorted: Array = [[0, -1, ""]]
+	var n := 0
+	for def: PlanetDef in Content.planets.values():
+		if def.journey_order >= 0:
+			sorted.append([def.journey_order, n, def.id])
+		n += 1
+	sorted.sort_custom(func(a: Array, b: Array) -> bool: return a[0] < b[0] or (a[0] == b[0] and a[1] < b[1]))
+	for entry: Array in sorted:
+		out.append(entry[2])
+	return out
+
+
+## The planet of stage `stage` (0: the first of a run). A mode with a planet of its own starts there.
+static func planet_at(stage: int) -> String:
+	var ids := route()
+	var start := GameModeDef.now().planet
+	if start == "":
+		return ids[stage % ids.size()]
+	var from := ids.find(start)
+	if from < 0:
+		return start if stage == 0 else ids[(stage - 1) % ids.size()]
+	return ids[(from + stage) % ids.size()]
+
+
+func reset() -> void:
+	cleared = 0
+	_counted = -1
+	_flying = false
+
+
+func clear_planet() -> void:
+	if int(world.stages.info.n) == _counted:
+		return
+	_counted = int(world.stages.info.n)
+	cleared += 1
+
+
+## The ship has left and the sector has burned: on to the next planet, or home with the run won.
+func depart(home: bool) -> void:
+	clear_planet()
+	if home:
+		world.finish_run(true)
+		return
+	_flying = true
+	var stage := int(world.stages.info.stage) + 1
+	print("[server] the journey goes on: stage %d, %d cleared" % [stage + 1, cleared])
+	world.change_level({"stage": stage, "planet": planet_at(stage)})
+
+
+## Everybody has built the next planet: the fallen come back, those who only watched enter play.
+func arrived() -> void:
+	if not _flying:
+		return
+	_flying = false
+	# Those who are gone for the moment come back alive too.
+	for state: Dictionary in world.saved_players.values():
+		if not state.alive or state.waiting:
+			state.alive = true
+			state.waiting = false
+			state.hp = INF  # cut to the full health as it is restored
+	for id: int in world.players:
+		world.revive_player({"kind": "player", "id": id}, {"kind": "none"}, 1.0)
+	# The planet has just begun: who joins now plays at once, as at the start of a run.
+	world.spectators.arrived()

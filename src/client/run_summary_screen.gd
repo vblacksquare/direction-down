@@ -109,8 +109,12 @@ func show_summary(summary: Dictionary, local_name: String = "") -> void:
 	_title.text = tr("RUN_WON" if summary.won else "RUN_LOST").to_upper()
 	_title.add_theme_color_override("font_color", UiStyle.spirit if summary.won else UiStyle.blood)
 	var t := int(summary.time)
-	_facts.text = ("%s · %s" % [tr("RUN_TIME") % ("%02d:%02d" % [t / 60, t % 60]),
-		tr("HUD_DIFFICULTY") % summary.difficulty]).to_upper()
+	var facts: PackedStringArray = [tr("RUN_TIME") % ("%02d:%02d" % [t / 60, t % 60]),
+		tr("HUD_DIFFICULTY") % summary.difficulty]
+	if Journey.on():
+		facts.append(tr("RUN_STAGE") % (int(summary.get("stage", 0)) + 1))
+		facts.append(tr("RUN_PLANETS") % int(summary.get("planets", 0)))
+	_facts.text = " · ".join(facts).to_upper()
 	Modal.clear(cards)
 	for entry: Dictionary in summary.players:
 		cards.add_child(_card(entry, entry.name == local_name))

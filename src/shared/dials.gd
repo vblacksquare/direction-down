@@ -35,6 +35,8 @@ const RULES := {
 	"late_join_grace": [60.0, 0.0, 3600.0],
 	# Difficulty: per minute, and how much faster with every player after the first (a share of that).
 	"difficulty_per_minute": [0.15, 0.0, 10.0], "difficulty_per_player": [0.3, 0.0, 5.0],
+	# On a journey every further planet makes the difficulty this share higher.
+	"difficulty_per_stage": [0.2, 0.0, 5.0],
 	# The director's income a second: base + per difficulty, times 1 + per player after the first; and how many
 	# enemies it may buy in one tick.
 	"director_rate_base": [1.5, 0.0, 100.0], "director_rate_per_difficulty": [1.5, 0.0, 100.0],

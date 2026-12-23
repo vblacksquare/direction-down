@@ -157,6 +157,8 @@ func _check_end() -> void:
 	_leave()
 	_ended.clear()
 	_ends.clear()
+	# In the story the ship flies on unless told otherwise (tools/tests/journey.gd): this crew goes home.
+	_world.player_interact(_a)
 	_place(_a, Vector3(2.0, 0.0, 0.0))
 	_place(_b, Vector3(40.0, 0.0, 0.0))
 	_world.run_time = _evac.ends_at - 0.1

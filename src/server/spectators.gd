@@ -17,6 +17,12 @@ func _init(p_world: World) -> void:
 	late_join_grace = float(Net.arg("late-join-grace", "-1"))
 
 
+## The run has reached another planet: the grace for newcomers begins anew (Journey).
+func arrived() -> void:
+	if _run_started_at >= 0.0:
+		_run_started_at = world.run_time
+
+
 ## For a new run.
 func reset() -> void:
 	_run_started_at = -1.0 if world.players.is_empty() else 0.0
