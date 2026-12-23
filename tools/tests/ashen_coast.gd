@@ -335,6 +335,13 @@ func _check_client() -> void:
 		t += 0.5
 		level.update_local(Vector3.ZERO, 0.5, t)
 	_check("the sea it shows stands at the tide's height", snappedf(view.get_node("Sea").position.y, 0.001), float(_planet.tide.high))
+	var ground: ShaderMaterial = level.get_node("Terrain").terrain_material()
+	_check("... and wets the ground up to it", snappedf(ground.get_shader_parameter("sea_mark"), 0.001), float(_planet.tide.high))
+	while level.tide.phase != TideClock.LOW and t < 400.0:
+		t += 0.5
+		level.update_local(Vector3.ZERO, 0.5, t)
+	_check("... which stays wet for a while once the sea has gone",
+		float(ground.get_shader_parameter("sea_mark")) > level.tide.height + 0.3, true)
 	level.free()
 
 

@@ -24,8 +24,9 @@ func of(p: Player, id: String) -> float:
 	return float(_purses.get(_key(p), {}).get(id, def.start))
 
 
-## Server: pays `p`; returns what was paid. `reason`: a word of the caller's for the hook.
-func add(p: Player, id: String, amount: float, reason: String = "") -> float:
+## Server: pays `p`; returns what was paid. `reason`: a word of the caller's for the hook. `from`: where it was paid,
+## shown flying to the player from there; left out: the container or camp that is paying now, if one is.
+func add(p: Player, id: String, amount: float, reason: String = "", from: Vector3 = Vector3.INF) -> float:
 	if not world.is_server or p == null or not Content.currencies.has(id) or amount <= 0.0 or not is_finite(amount):
 		return 0.0
 	var ctx := {"world": world, "player": {"kind": "player", "id": p.peer_id}, "id": id, "amount": amount,
@@ -34,6 +35,9 @@ func add(p: Player, id: String, amount: float, reason: String = "") -> float:
 	if ctx.cancel or float(ctx.amount) <= 0.0 or not is_finite(float(ctx.amount)):
 		return 0.0
 	_store(p, id, of(p, id) + float(ctx.amount))
+	var at := from if from.is_finite() else world.gain_from
+	if at.is_finite():
+		world.announce_gain(id, at, float(ctx.amount), [p.peer_id])
 	return float(ctx.amount)
 
 

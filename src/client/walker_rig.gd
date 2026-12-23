@@ -15,6 +15,12 @@ signal stepped(at: Vector3, strength: float)
 signal swapped()
 ## The front legs come down (slam()).
 signal slammed()
+## The feet leave the ground (a jump, a leap, an edge): they are still where they stood.
+signal took_off()
+## A leap begins, from the ground or in the air.
+signal leapt()
+## The body meets a surface again. hard: 0 to 1.
+signal landed(hard: float)
 
 # The gait: two sets of three legs in turn. How far the body goes in one round of all legs, metres, standing start and at
 # FULL_SPEED, and the share of the round a foot stays down.
@@ -39,8 +45,10 @@ const UNEVEN := 0.08
 ## Ground steeper than this against the body (cosine) is stepped on only if there is none better within CHOICE metres.
 const STEEP := 0.75
 const CHOICE := 0.24
-## A foot this far from its place, metres, is put right when the body stands.
+## A foot whose place has moved this far since it stepped to it, metres, is put right when the body stands.
 const TIDY := 0.1
+## The body stands: it goes slower than this, metres a second.
+const STILL := 0.1
 ## A foot never lands farther from its place than this, metres.
 const LEAD_MOST := 0.8
 ## How far over and under a foot's place its ground is looked for, metres.
@@ -70,6 +78,10 @@ const SLAM_AT := 0.38
 const FOLD_TIME := 1.1
 const UNFOLD_TIME := 0.95
 const NEVER := 1.0e9
+## Barrel heat, 0 to 1, lost in a second.
+const COOLING := 0.22
+const HEAT_SHADER := preload("res://src/client/walker_heat.gdshader")
+const SEAM_SHADER := preload("res://src/client/walker_seams.gdshader")
 
 
 class Leg:
@@ -101,11 +113,14 @@ class Leg:
 	var over := 0.0  # the least lift that passes over what is in its way
 	var shown_lift := 0.2
 	var upright := 0.0  # 1: the foot stands straight up, to pass its shin over an edge
+	var caught := false  # its shin has met something since the foot was put down
 	var knee := Vector3.ZERO
 	var ankle := Vector3.ZERO
 	var peel := Vector3.ZERO  # how the foot is tipped in a step: heel first off, toes first down
 	var stray := Vector3.ZERO  # how far this step misses its place
 	var held := false  # what it steps to is ground, not air
+	var aimed := Vector3.ZERO  # the place it last stepped to, before the ground was felt there
+	var felt := false  # it found something right under its toes when it was put down
 	var before := 0.0  # the gait's phase the frame before
 	# In the air: the toes in the body's space, on a spring.
 	var loose := Vector3.ZERO
@@ -118,6 +133,14 @@ class Turret:
 	var gun_rest := Transform3D.IDENTITY
 	var barrels: Node3D
 	var muzzles: Array[Node3D] = []
+	# Barrels of their own ("Barrel_<n>", with Muzzle_<n>): each kicks back as it fires.
+	var slides: Array[Node3D] = []
+	var rests: Array[Vector3] = []
+	var back: Array[float] = []
+	var back_speed: Array[float] = []
+	var heat := 0.0  # 0 to 1: how red its barrels are
+	var hot: Array[MeshInstance3D] = []
+	var glows: Array[ShaderMaterial] = []  # the overlay of each of `hot`
 
 
 ## func(from: Vector3, to: Vector3) -> {"position", "normal"} or {}: what the feet feel. The level, by default.
@@ -132,6 +155,9 @@ var spin_for := 0.0
 var idles := false
 ## Sound of a foot coming down (ModApi.sound).
 var step_sound := "step"
+## Running over its usual pace (overdrive): its lights burn harder and the seams of its hull glow.
+var overdriven := false
+var drive_color := Color(0.55, 0.88, 1.0)
 
 var legs: Array[Leg] = []
 var _model: Node3D
@@ -185,7 +211,10 @@ var _kick := 0.0
 var _kick_speed := 0.0
 var _spin := 0.0
 var _muzzle := 0
-var _shots: Array = []  # recoils to come: [seconds left, power, muzzle]
+var _shots: Array = []  # recoils to come: [seconds left, power, is a shove of the whole body]
+var _drive := 0.0
+var _seams: Array = []  # [mesh, surface, material] the glow of the seams is laid on
+var _was_leaping := false
 
 
 ## A rig for the model, or null if it has no legs to move. rig: CharacterDef.rig.
@@ -206,6 +235,10 @@ static func make(model: Node3D, rig: Dictionary) -> WalkerRig:
 	if out._first == "" and not out._turrets.is_empty():
 		out._first = out._turrets.keys()[0]
 	out._show(out._first)
+	# What draws its own effects on it (walker_fx.gd) hooks itself on: func(rig: WalkerRig).
+	var attach: Variant = rig.get("attach")
+	if attach is Callable and (attach as Callable).is_valid():
+		(attach as Callable).call(out)
 	return out
 
 
@@ -309,6 +342,13 @@ func _add_turret(ability: String, path: String) -> void:
 	t.barrels = node.find_child("Barrels", true, false)
 	for m: Node3D in node.find_children("Muzzle_*", "Node3D", true, false):
 		t.muzzles.append(m)
+	for barrel: Node3D in node.find_children("Barrel_*", "Node3D", true, false):
+		t.slides.append(barrel)
+		t.rests.append(barrel.position)
+		t.back.append(0.0)
+		t.back_speed.append(0.0)
+	for mi: MeshInstance3D in node.find_children("Barrel*", "MeshInstance3D", true, false):
+		t.hot.append(mi)
 	for mi: MeshInstance3D in node.find_children("*", "MeshInstance3D", true, false):
 		_light_up(mi)
 	_turrets[ability] = t
@@ -327,7 +367,73 @@ func fire(ability: String, power: float = 1.0, delay: float = 0.0) -> void:
 	if delay <= 0.0:
 		_recoil(power)
 	else:
-		_shots.append([delay, power])
+		_shots.append([delay, power, false])
+
+
+## A blow of its own gun so heavy that the whole machine gives on its legs: pushed back and down, in `delay` seconds.
+func brace(power: float, delay: float = 0.0) -> void:
+	if delay <= 0.0:
+		_shove(power)
+	else:
+		_shots.append([delay, power, true])
+
+
+## Its barrels get this much hotter (0 to 1 is cold to red).
+func warm(ability: String, amount: float) -> void:
+	var t: Turret = _turrets.get(ability)
+	if t:
+		t.heat = minf(t.heat + amount, 1.0)
+
+
+## How hot the barrels of the turret that is up are.
+func heat() -> float:
+	var t: Turret = _turrets.get(_shown)
+	return t.heat if t else 0.0
+
+
+## Seconds since it last fired.
+func quiet() -> float:
+	return _since_shot
+
+
+## Where the next shot leaves the turret and the way its barrel points (-Z), or the given place looking along the aim.
+func muzzle_transform(fallback: Vector3) -> Transform3D:
+	var t: Turret = _turrets.get(_next)
+	if t == null or t.muzzles.is_empty() or not _placed:
+		return Transform3D(Basis.looking_at(_aim) if absf(_aim.y) < 0.99 else Basis.IDENTITY, fallback)
+	return t.muzzles[_muzzle % t.muzzles.size()].global_transform.orthonormalized()
+
+
+## A point of the model at rest, on the body as it hangs now (a vent, a seam).
+func on_body(point: Vector3) -> Vector3:
+	return _body.global_transform * (_body_rest.affine_inverse() * point)
+
+
+func up() -> Vector3:
+	return _up
+
+
+func size_scale() -> float:
+	return _scale
+
+
+## Where the toes are now; only of the front legs with `front`.
+func feet(front: bool = false) -> Array[Vector3]:
+	var out: Array[Vector3] = []
+	for leg in legs:
+		if not front or leg.front > 0.0:
+			out.append(leg.at)
+	return out
+
+
+## The ground under each foot: [place, normal]; a foot with none under it is left out.
+func footholds() -> Array:
+	var out: Array = []
+	for leg in legs:
+		var hit := _probe(leg.at + _up * 0.6 * _scale, leg.at - _up * 0.7 * _scale)
+		if not hit.is_empty():
+			out.append([hit.position, hit.normal])
+	return out
 
 
 ## Where the next shot leaves the turret, or `fallback`.
@@ -348,7 +454,7 @@ func slam(ability: String = "") -> void:
 
 ## A blow of this strength (about 1) from `way`.
 func jolt(way: Vector3, power: float) -> void:
-	_off_speed += way.normalized() * 1.6 * power
+	_off_speed += way.normalized() * 1.6 * power * _scale
 	_lean_speed += way.normalized() * 2.2 * power
 
 
@@ -357,6 +463,11 @@ func arrive() -> void:
 	_fold = 1.0
 	_light = 0.0
 	_placed = false
+
+
+func _shove(power: float) -> void:
+	_off_speed -= (_aim * 1.1 * power + _up * 0.9 * power) * _scale
+	_lean_speed -= (_aim - _up * _aim.dot(_up)) * 1.7 * power
 
 
 func _show(ability: String) -> void:
@@ -369,8 +480,11 @@ func _show(ability: String) -> void:
 
 func _recoil(power: float) -> void:
 	_kick_speed += 4.2 * power
-	_off_speed -= _aim * 0.75 * power
+	_off_speed -= _aim * 0.75 * power * _scale
 	_lean_speed -= _aim * 0.9 * power
+	var t: Turret = _turrets.get(_next)
+	if t and not t.slides.is_empty():
+		t.back_speed[_muzzle % t.slides.size()] += 3.6 * minf(power * 2.0, 1.4)
 
 
 # --- Every frame ---------------------------------------------------------------
@@ -392,6 +506,9 @@ func update(delta: float, centre: Vector3, n: Vector3, aim: Vector3, grounded: b
 	_steer(delta, n, leaping)
 	_step_state(delta)
 	var place := _body_place(delta)
+	if leaping and not _was_leaping:
+		leapt.emit()
+	_was_leaping = leaping
 	if grounded:
 		if not _was_grounded:
 			_land()
@@ -400,6 +517,7 @@ func update(delta: float, centre: Vector3, n: Vector3, aim: Vector3, grounded: b
 	else:
 		if _was_grounded:
 			_take_off(place)
+			took_off.emit()
 		_air_time += delta
 		_dangle(delta, place, leaping)
 	_was_grounded = grounded
@@ -433,6 +551,8 @@ func _place(centre: Vector3, n: Vector3, aim: Vector3) -> void:
 		var spot := _feel(place, leg, place * (leg.loose * _scale))
 		leg.at = spot.position
 		leg.normal = spot.normal
+		leg.aimed = place * (leg.loose * _scale)
+		leg.felt = _touches(leg)
 
 
 func _feel_motion(delta: float, centre: Vector3) -> void:
@@ -442,8 +562,8 @@ func _feel_motion(delta: float, centre: Vector3) -> void:
 		v = _velocity
 	var was := _velocity
 	var change := v - _raw_velocity
-	if _was_grounded and _grounded and change.length() > JOLT * _scale and change.length() < 25.0 * _scale:
-		_off_speed -= (change - change.limit_length(JOLT * _scale)) * INERTIA
+	if _was_grounded and _grounded and change.length() > JOLT and change.length() < 25.0:
+		_off_speed -= (change - change.limit_length(JOLT)) * INERTIA * _scale
 	_raw_velocity = v
 	_velocity = _velocity.lerp(v, 1.0 - exp(-delta * 28.0))
 	_pull = _pull.lerp(((_velocity - was) / delta).limit_length(90.0), 1.0 - exp(-delta * 16.0))
@@ -500,7 +620,7 @@ func _step_state(delta: float) -> void:
 		var before := _slam
 		_slam += delta
 		if before < SLAM_AT and _slam >= SLAM_AT:
-			_off_speed -= _up * 4.0
+			_off_speed -= _up * 4.0 * _scale
 			_lean_speed += _heading * 5.0
 			slammed.emit()
 		if _slam > SLAM_AT + 0.25:
@@ -508,7 +628,10 @@ func _step_state(delta: float) -> void:
 	for shot: Array in _shots.duplicate():
 		shot[0] -= delta
 		if shot[0] <= 0.0:
-			_recoil(shot[1])
+			if shot[2]:
+				_shove(shot[1])
+			else:
+				_recoil(shot[1])
 			_shots.erase(shot)
 	if idles:
 		_fidget -= delta
@@ -630,7 +753,10 @@ func _walk(delta: float, place: Transform3D) -> void:
 	var along := _velocity - _up * _velocity.dot(_up)
 	var speed := along.length() / s + absf(_turning) * 0.9
 	var run := clampf(speed / FULL_SPEED, 0.0, 1.0)
-	var stride := lerpf(STRIDE_SLOW, STRIDE_FAST, sqrt(run))
+	# One drawn smaller than it was built has farther to go for its legs: at a run it reaches out longer for its size, or
+	# it would only scuttle.
+	var short := lerpf(1.0, sqrt(minf(s, 1.0)), run)
+	var stride := lerpf(STRIDE_SLOW, STRIDE_FAST, sqrt(run)) / short
 	var rate := speed / stride
 	var duty := lerpf(DUTY_SLOW, DUTY_FAST, run)
 	var moving := speed > 0.35
@@ -644,17 +770,22 @@ func _walk(delta: float, place: Transform3D) -> void:
 		var p := fposmod(_phase + leg.phase, 1.0)
 		if leg.planted:
 			var away := leg.at.distance_to(home)
+			# How far its place has gone since it stepped there. Not how far the foot is from it: the ground is rarely
+			# just there, and a step to the same spot would put the foot where it already is.
+			var moved := leg.aimed.distance_to(home)
 			# Its turn, unless it has only just come down out of turn.
 			var due := moving and p < leg.before and away > stride * duty * 0.2 * s
 			# Out of reach: at once if enough others stand, and whoever else is in the air once it cannot hold on.
 			var reach := leg.at.distance_to(place * (leg.hip * s)) / ((leg.lengths.x + leg.lengths.y + leg.lengths.z) * s)
-			var torn := reach > 0.93 and swinging < 3 or reach > 0.985
-			var untidy := not moving and away > TIDY * s and swinging < 3 and not _neighbour_steps(leg)
+			# What it stood on is there no more (a container that has been opened).
+			var bare := not moving and leg.felt and swinging < 3 and not _touches(leg)
+			var torn := (reach > 0.93 and swinging < 3 or reach > 0.985) and moved > TIDY * 0.5 * s
+			var untidy := not moving and moved > TIDY * s and swinging < 3 and not _neighbour_steps(leg)
 			if _slam >= 0.0 and leg.front > 0.0 and _slam < SLAM_AT * 0.5:
 				_begin_step(leg, SLAM_AT - _slam, 0.95)
 				swinging += 1
-			elif alive and (due or torn or untidy) or not alive and away > 0.25 * s and swinging < 4:
-				var time := clampf((1.0 - duty) / maxf(rate, 0.01), SWING_LEAST, SWING_MOST)
+			elif alive and (due or torn or untidy or bare) or not alive and moved > 0.25 * s and swinging < 4:
+				var time := clampf((1.0 - duty) / maxf(rate, 0.01), SWING_LEAST * short, SWING_MOST)
 				_begin_step(leg, time if moving else 0.2, lerpf(LIFT_SLOW, LIFT_FAST, run) * (0.55 if weak and leg.order < 0.35 else 1.0))
 				swinging += 1
 		leg.before = p
@@ -674,6 +805,7 @@ func _walk(delta: float, place: Transform3D) -> void:
 			leg.goal = ground.position
 			leg.to_normal = ground.normal
 			leg.held = ground.held
+			leg.aimed = spot
 		leg.to = leg.to.lerp(leg.goal, 1.0 if leg.swing < 0.4 else 1.0 - exp(-delta * 50.0))
 		_clear(leg)
 		_swing(leg, place.basis * leg.out)
@@ -700,6 +832,7 @@ func _begin_step(leg: Leg, time: float, lift: float) -> void:
 	leg.to_normal = leg.normal
 	leg.held = false
 	leg.over = 0.0
+	leg.caught = false
 	leg.stray = Vector3(randf_range(-1.0, 1.0), randf_range(-1.0, 1.0), randf_range(-1.0, 1.0)) * STRAY
 	leg.time *= 1.0 - randf() * UNEVEN
 
@@ -758,14 +891,21 @@ func _set_down(leg: Leg, run: float) -> void:
 	leg.at = leg.to
 	leg.normal = leg.to_normal
 	leg.peel = Vector3.ZERO
+	leg.felt = _touches(leg)
 	if not leg.held:
 		return
 	var strength := lerpf(0.35, 1.0, run)
 	# The body gives a little to each step, over the leg that takes it.
-	_off_speed -= _up * 0.09 * strength * (2.2 if weak and leg.order < 0.35 else 1.0)
+	_off_speed -= _up * 0.09 * strength * (2.2 if weak and leg.order < 0.35 else 1.0) * _scale
 	var side := leg.at - _centre
 	_lean_speed += (side - _up * side.dot(_up)).normalized() * 0.1 * strength
 	stepped.emit(leg.at, strength)
+
+
+## Whether there is anything right where the toes are.
+func _touches(leg: Leg) -> bool:
+	var off := leg.normal * 0.05 * _scale
+	return not _probe(leg.at + off, leg.at - off).is_empty()
 
 
 ## The ground for a foot at `spot`: under it, round the edge if there is none, or on the wall in its way.
@@ -805,18 +945,20 @@ func _take_off(place: Transform3D) -> void:
 		leg.loose = back * leg.at / _scale
 		# The legs push off to their full length before they come up.
 		leg.loose_speed = Vector3.DOWN * (3.4 - leg.front * 0.8) + leg.out * -0.6
-	_off_speed += _up * 0.6
+	_off_speed += _up * 0.6 * _scale
 
 
 func _land() -> void:
-	var hard := clampf(-_velocity.dot(_up) / (12.0 * _scale), 0.12, 1.0)
-	if _velocity.length() > 14.0 * _scale:
+	# How hard it comes down is the fall's speed, whatever the size; how far it gives is the body's.
+	var hard := clampf(-_velocity.dot(_up) / 12.0, 0.12, 1.0)
+	if _velocity.length() > 14.0:
 		hard = 1.0
-	_off_speed -= _up * lerpf(1.2, 5.2, hard)
+	_off_speed -= _up * lerpf(1.2, 5.2, hard) * _scale
 	_lean_speed += _pull.limit_length(1.0) * -1.5 * hard
 	_phase = 0.0
 	for leg in legs:
 		_begin_step(leg, lerpf(0.05, 0.11, leg.order), 0.04)
+	landed.emit(hard)
 
 
 ## In the air the legs hang on springs: stretched by the jump, drawn up, spread to land.
@@ -867,12 +1009,13 @@ func _bend(leg: Leg, place: Transform3D) -> void:
 	var home := (hip - toes).normalized()
 	var stands := (leg.normal * 0.85 + up * 0.35 + home * 0.3 + leg.peel
 		+ (up + out * 0.5) * leg.upright * 2.5).normalized()
+	# Tipped no more than it takes to bring the ankle within reach, and no less: by steps the knee would jump each time
+	# the breathing of the body takes a stretched leg across one.
+	var reach := (l1 + l2) * 0.985
+	var span := toes.distance_to(hip)
+	var tip := (span * span + l3 * l3 - reach * reach) / maxf(2.0 * span * l3, 0.000001)
+	stands = SurfaceWalk.turned(home, stands, acos(clampf(tip, -1.0, 1.0)))
 	var ankle := toes + stands * l3
-	for i in 6:
-		if ankle.distance_to(hip) <= (l1 + l2) * 0.985:
-			break
-		stands = stands.lerp(home, 0.3 + 0.1 * i).normalized()
-		ankle = toes + stands * l3
 	var way := ankle - hip
 	var far := clampf(way.length(), absf(l1 - l2) + 0.02 * s, (l1 + l2) * 0.998)
 	way = way.normalized() if way.length_squared() > 0.000001 else out
@@ -894,7 +1037,12 @@ func _bend(leg: Leg, place: Transform3D) -> void:
 func _clear_shin(leg: Leg, delta: float) -> void:
 	var cut := _grounded and leg.held and (not _probe(leg.knee, leg.ankle).is_empty()
 		or not _probe(leg.ankle, leg.ankle.lerp(leg.at, 0.7)).is_empty())
-	leg.upright = lerpf(leg.upright, 1.0, 1.0 - exp(-delta * 25.0)) if cut else move_toward(leg.upright, 0.0, delta * 1.2)
+	if cut:
+		leg.upright = lerpf(leg.upright, 1.0, 1.0 - exp(-delta * 25.0))
+		leg.caught = leg.planted
+	# Standing, a shin that has been caught stays up: let down again it would only be caught again, over and over.
+	elif not (leg.caught and leg.planted and _velocity.length() < STILL * _scale):
+		leg.upright = move_toward(leg.upright, 0.0, delta * 1.2)
 
 
 func _aim_segment(leg: Leg, i: int, node: Node3D, at: Vector3, way: Vector3, across: Vector3) -> void:
@@ -947,7 +1095,7 @@ func _step_turrets(delta: float) -> void:
 				(_turrets[_shown] as Turret).node.visible = false
 			_shown = _next
 			(_turrets[_shown] as Turret).node.visible = true
-			_off_speed -= _up * 0.7  # it snaps into the socket
+			_off_speed -= _up * 0.7 * _scale  # it snaps into the socket
 	var t: Turret = _turrets.get(_shown)
 	if t == null:
 		return
@@ -973,6 +1121,53 @@ func _step_turrets(delta: float) -> void:
 		t.gun.translate_object_local(Vector3(0.0, 0.0, clampf(_kick, -0.05, 0.3)))
 	if t.barrels:
 		t.barrels.rotate_object_local(Vector3.FORWARD, _spin * delta)
+	for i in t.slides.size():
+		t.back_speed[i] += (-t.back[i] * 676.0 - t.back_speed[i] * 31.0) * delta
+		t.back[i] = clampf(t.back[i] + t.back_speed[i] * delta, -0.02, 0.11)
+		t.slides[i].position = t.rests[i] + Vector3(0.0, 0.0, t.back[i])
+	for turret: Turret in _turrets.values():
+		_cool(turret, delta)
+
+
+## Red barrels: an overlay of light from their tips down, there only while they are warm.
+func _cool(t: Turret, delta: float) -> void:
+	if t.heat <= 0.0:
+		return
+	t.heat = maxf(t.heat - delta * COOLING, 0.0)
+	var shows := t.heat > 0.12
+	if shows and t.glows.is_empty():
+		for mi in t.hot:
+			var look := ShaderMaterial.new()
+			look.shader = HEAT_SHADER
+			var box := mi.mesh.get_aabb()
+			look.set_shader_parameter("tip", box.position.z)
+			look.set_shader_parameter("root", box.end.z)
+			t.glows.append(look)
+	for i in t.glows.size():
+		t.hot[i].material_overlay = t.glows[i] if shows else null
+		t.glows[i].set_shader_parameter("heat", t.heat)
+
+
+## The seams of the hull light up when it runs over its pace: a second pass on its dark surfaces.
+func _show_seams() -> void:
+	var on := _drive > 0.01
+	if on and _seams.is_empty() and _body is MeshInstance3D:
+		var body := _body as MeshInstance3D
+		for i in body.mesh.get_surface_count():
+			var mat := body.get_active_material(i) as ShaderMaterial
+			if mat == null or not mat.resource_name.contains("frame"):
+				continue
+			var own := mat.duplicate() as ShaderMaterial
+			var glow := ShaderMaterial.new()
+			glow.shader = SEAM_SHADER
+			own.next_pass = glow
+			_seams.append([body, i, own])
+	for seam: Array in _seams:
+		var mesh := seam[0] as MeshInstance3D
+		mesh.set_surface_override_material(seam[1], seam[2] if on else null)
+		var glow := (seam[2] as ShaderMaterial).next_pass as ShaderMaterial
+		glow.set_shader_parameter("amount", _drive)
+		glow.set_shader_parameter("tint", drive_color)
 
 
 static func _overshoot(k: float) -> float:
@@ -990,6 +1185,11 @@ func _shine(delta: float) -> void:
 	elif weak:
 		light *= 0.55 + 0.45 * absf(sin(_clock * 4.0))
 	light += clampf(_kick, 0.0, 0.3) * 1.5 + (_spin / 34.0) * 0.5
+	var drive := 1.0 if overdriven and alive else 0.0
+	if drive > 0.0 or _drive > 0.0:
+		_drive = move_toward(_drive, drive, delta * (4.0 if drive > 0.0 else 1.4))
+		light *= 1.0 + _drive * (1.2 + 0.4 * sin(_clock * 11.0))
+		_show_seams()
 	for i in _glows.size():
 		_glows[i].set_shader_parameter("emission_energy", _glow_full[i] * light)
 

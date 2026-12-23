@@ -13,6 +13,15 @@ static var _sections: Dictionary = {}
 ## name -> [sum, max, count] for arbitrary values (bytes, counts)
 static var _values: Dictionary = {}
 static var _last_report := 0.0
+## A test measures the loading (tools/tests/loading_gaps.gd): the steps of it are noted down.
+static var tracing := false
+## [usec, the work that begins then; "" when the main thread lets a frame go]
+static var steps: Array = []
+
+
+static func step(name: String = "") -> void:
+	if tracing:
+		steps.append([Time.get_ticks_usec(), name])
 
 
 static func begin() -> int:

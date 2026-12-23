@@ -53,6 +53,11 @@ const DEFAULTS := {
 	# The water seen from inside it: the colour of its murk, and how far one sees in it (2 is twice as far).
 	"water_color": Color(0.16, 0.3, 0.34),
 	"water_clarity": 1.0,
+	# The surface of the water (water.gdshader): how much it moves, how much foam it throws and how fast a river is
+	# seen to run; 1 is as made, 0 none of it. Looks only.
+	"water_waves": 1.0,
+	"water_foam": 1.0,
+	"water_flow": 1.0,
 	# Rocks and structures without a model.
 	"rock_color": Color(0.36, 0.37, 0.4),
 	"structure_color": Color(0.22, 0.23, 0.26),

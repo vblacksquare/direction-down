@@ -81,33 +81,99 @@ static func reset() -> void:
 	RelicMaterials.reset()
 
 
+## The same as terrain(), made over frames: the pictures are read a set at a time (`rest` is awaited between them) and
+## brought to size on the worker threads. terrain() answers at once afterwards.
+static func build_ahead(rest: Callable) -> void:
+	if _tried:
+		return
+	var planet := _planet
+	var entries := _layer_entries()
+	var sources: Array[Array] = []
+	for entry: Dictionary in _distinct(entries):
+		sources.append(_load_entry(entry))
+		if rest.is_valid():
+			await rest.call()
+	var made: Array = []
+	made.resize(sources.size())
+	var group := WorkerThreadPool.add_group_task(func(i: int) -> void: made[i] = _made_of(sources[i]), sources.size(), -1,
+		false, "terrain textures")
+	while not WorkerThreadPool.is_group_task_completed(group):
+		await (Engine.get_main_loop() as SceneTree).process_frame
+	WorkerThreadPool.wait_for_group_task_completion(group)
+	# Somebody asked meanwhile, or another planet's are wanted now.
+	if _tried or planet != _planet:
+		return
+	_tried = true
+	_terrain = _pack(entries, made)
+
+
 static func _build_terrain() -> Dictionary:
+	var entries := _layer_entries()
+	var made: Array = []
+	for entry: Dictionary in _distinct(entries):
+		made.append(_made_of(_load_entry(entry)))
+	return _pack(entries, made)
+
+
+## The set of every layer in order; empty when the mods bring no usable terrain textures.
+static func _layer_entries() -> Array[Dictionary]:
 	var sets: Dictionary = PlanetDef.dress("textures").get("terrain", {})
-	if sets.is_empty():
+	var out: Array[Dictionary] = []
+	for id: String in LAYERS:
+		var entry := _entry_for(id, sets) if not sets.is_empty() else {}
+		if entry.is_empty():
+			return [] as Array[Dictionary]
+		out.append(entry)
+	return out
+
+
+## One entry for every albedo: layers that fall back to the same set share what is made of it.
+static func _distinct(entries: Array[Dictionary]) -> Array[Dictionary]:
+	var seen := {}
+	var out: Array[Dictionary] = []
+	for entry in entries:
+		if not seen.has(entry.albedo):
+			seen[entry.albedo] = true
+			out.append(entry)
+	return out
+
+
+## The pictures of a set as they lie on disk: [path, albedo, normal or null, ORM or null].
+static func _load_entry(entry: Dictionary) -> Array:
+	var albedo := ModFiles.image(entry.albedo)
+	if albedo == null:
+		push_warning("[level] no terrain texture %s, the terrain keeps its vertex colours" % entry.albedo)
+		return [entry.albedo, null, null, null]
+	return [entry.albedo, albedo, _optional(entry.normal), _optional(entry.orm)]
+
+
+## [path, the three layers made of them]. Arithmetic alone: on any thread.
+static func _made_of(source: Array) -> Array:
+	if source[1] == null:
+		return [source[0]]
+	return [source[0], _prepare(source[1], Image.FORMAT_RGBA8),
+		_flat_normal() if source[2] == null else _prepare(source[2], Image.FORMAT_RG8),
+		_default_orm() if source[3] == null else _prepare(source[3], Image.FORMAT_RG8)]
+
+
+static func _pack(entries: Array[Dictionary], made: Array) -> Dictionary:
+	if entries.is_empty():
 		return {}
+	var sets: Dictionary = PlanetDef.dress("textures").get("terrain", {})
+	var by_path := {}
+	for m: Array in made:
+		if m.size() < 4:
+			return {}
+		by_path[m[0]] = m
 	var albedo: Array[Image] = []
 	var normal: Array[Image] = []
 	var orm: Array[Image] = []
 	var tiles: Array[float] = []
-	var cache := {}
-	for id: String in LAYERS:
-		var entry := _entry_for(id, sets)
-		if entry.is_empty():
-			return {}
-		var key: String = entry.albedo
-		if not cache.has(key):
-			var a := ModFiles.image(entry.albedo)
-			if a == null:
-				push_warning("[level] no terrain texture %s, the terrain keeps its vertex colours" % entry.albedo)
-				return {}
-			var n := _optional(entry.normal)
-			var o := _optional(entry.orm)
-			cache[key] = [_prepare(a, Image.FORMAT_RGBA8), _flat_normal() if n == null else _prepare(n, Image.FORMAT_RG8),
-				_default_orm() if o == null else _prepare(o, Image.FORMAT_RG8)]
-		var made: Array = cache[key]
-		albedo.append(made[0])
-		normal.append(made[1])
-		orm.append(made[2])
+	for entry in entries:
+		var layer: Array = by_path[entry.albedo]
+		albedo.append(layer[1])
+		normal.append(layer[2])
+		orm.append(layer[3])
 		tiles.append(float(entry.tile))
 	var out := {"flip_green": bool(PlanetDef.dress("textures").get("flip_green", false))}
 	out["albedo"] = _array(albedo)

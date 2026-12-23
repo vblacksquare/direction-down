@@ -51,12 +51,12 @@ func _hint(_world: World, _player: Player, object: Dictionary) -> String:
 
 
 func _register_camps() -> void:
-	api.camp({"id": "nest", "count": 3, "min_from_start": 35.0, "spacing": 32.0, "radius": 6.0, "wake": 20.0,
+	api.camp({"id": "nest", "count": 2, "min_from_start": 45.0, "spacing": 60.0, "radius": 6.0, "wake": 20.0,
 		"leash": 32.0, "core": "nest_heart", "guards": {"spider": 6, "wisp": 2}, "per_player": 0.5,
 		"cache": "nest_cache", "gold": 30.0, "mark": "nest", "color": Color(1.0, 0.55, 0.12),
 		"reinforce": {"first": 3.0, "every": 9.0, "squad": {"spider": 3}, "max": 6, "waves": 4,
 			"sound": "spider_attack"}})
-	api.camp({"id": "outpost", "count": 2, "min_from_start": 55.0, "spacing": 45.0, "radius": 7.0, "wake": 26.0,
+	api.camp({"id": "outpost", "count": 1, "min_from_start": 70.0, "spacing": 80.0, "radius": 7.0, "wake": 26.0,
 		"leash": 40.0, "core": "army_beacon",
 		"guards": {"army_bulwark": 2, "army_mortar": 1, "army_herald": 1, "army_stinger": 2}, "per_player": 0.34,
 		"cache": "outpost_cache", "gold": 70.0, "mark": "outpost", "color": Color(1.0, 0.12, 0.55),

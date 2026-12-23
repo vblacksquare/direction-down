@@ -67,6 +67,7 @@ const Altars := preload("altars.gd")
 const Trade := preload("trade.gd")
 const GroundMarkKinds := preload("ground_marks.gd")
 const RunOptionsContent := preload("run_options.gd")
+const Threats := preload("threats.gd")
 const AshenCoast := preload("planet_ashen_coast.gd")
 const Hints := preload("hints.gd")
 const KeeperContent := preload("keeper.gd")
@@ -168,11 +169,11 @@ func _register_sounds() -> void:
 	s.call("bolt_cast", "weapons", 4, -4.0)
 	s.call("ghost_grasp", "weapons", 1, -2.0, {"priority": 1, "max_distance": 90.0})
 	s.call("dash", "weapons", 3, -9.0)
-	s.call("walker_shot", "walker", 4, -8.0, {"max_voices": 5})
+	s.call("walker_shot", "walker", 4, -9.0, {"max_voices": 5})
 	s.call("walker_rail", "walker", 2, -3.0, {"max_voices": 3, "priority": 1, "subtitle": "CAPTION_WALKER_RAIL"})
-	s.call("walker_mortar", "walker", 2, -3.0, {"max_voices": 3, "priority": 1, "subtitle": "CAPTION_WALKER_MORTAR"})
+	s.call("walker_mortar", "walker", 2, -3.5, {"max_voices": 3, "priority": 1, "subtitle": "CAPTION_WALKER_MORTAR"})
 	s.call("walker_leap", "walker", 2, -8.0, {"subtitle": "CAPTION_WALKER_LEAP"})
-	s.call("walker_overrun", "walker", 1, -1.0, {"priority": 1, "max_distance": 70.0, "subtitle": "CAPTION_WALKER_OVERRUN"})
+	s.call("walker_overrun", "walker", 1, -3.0, {"priority": 1, "max_distance": 70.0, "subtitle": "CAPTION_WALKER_OVERRUN"})
 	s.call("walker_step", "walker", 6, -15.0, {"pitch_random": 0.08, "max_voices": 6})
 	s.call("ability_denied", "weapons", 1, -8.0, {"pitch_random": 0.0, "min_interval": 0.25})
 	s.call("slide", "weapons", 0, -13.0)
@@ -205,7 +206,7 @@ func _register_sounds() -> void:
 	# Enemies (EnemyDef.attack_sound, death_sound, ProjectileDef.hit_sound). Hordes: few voices each.
 	s.call("spider_attack", "enemies", 4, -5.5, {"max_voices": 3, "min_interval": 0.08, "max_distance": 25.0, "subtitle": "CAPTION_CREATURE"})
 	s.call("spider_death", "enemies", 5, -0.5, {"max_voices": 4, "min_interval": 0.05})
-	s.call("golem_throw", "enemies", 3, -4.0, {"max_voices": 3, "min_interval": 0.1, "max_distance": 50.0, "subtitle": "CAPTION_GOLEM_THROW"})
+	s.call("golem_throw", "enemies", 3, -3.0, {"max_voices": 3, "min_interval": 0.1, "max_distance": 50.0, "subtitle": "CAPTION_GOLEM_THROW"})
 	s.call("boulder_impact", "enemies", 4, -2.5, {"max_voices": 3, "min_interval": 0.08, "max_distance": 50.0, "subtitle": "CAPTION_BOULDER"})
 	s.call("golem_death", "enemies", 3, 1.0, {"max_voices": 3, "max_distance": 60.0})
 	s.call("wisp_shot", "enemies", 4, -4.5, {"max_voices": 3, "min_interval": 0.08, "max_distance": 50.0, "subtitle": "CAPTION_FIRE_SHOT"})
@@ -233,8 +234,8 @@ func _register_sounds() -> void:
 	s.call("run_won", "hud", 1, -0.5, {"pitch_random": 0.0, "priority": 1})
 	s.call("run_lost", "hud", 1, -1.0, {"pitch_random": 0.0, "priority": 1})
 	# The way off the planet (EvacuationView).
-	s.call("sight_part", "evacuation", 2, -4.0, {"pitch_random": 0.0, "max_distance": 120.0})
-	s.call("orbital_charge", "evacuation", 1, -1.0, {"pitch_random": 0.0, "priority": 1, "max_distance": 300.0, "subtitle": "CAPTION_ORBITAL_CHARGE"})
+	s.call("sight_part", "evacuation", 2, -4.5, {"pitch_random": 0.0, "max_distance": 120.0})
+	s.call("orbital_charge", "evacuation", 1, -1.5, {"pitch_random": 0.0, "priority": 1, "max_distance": 300.0, "subtitle": "CAPTION_ORBITAL_CHARGE"})
 	s.call("orbital_strike", "evacuation", 1, 0.0, {"priority": 1, "max_distance": 400.0, "subtitle": "CAPTION_ORBITAL_STRIKE"})
 	s.call("evacuation_alarm", "evacuation", 1, -4.0, {"pitch_random": 0.0, "priority": 1, "subtitle": "CAPTION_EVACUATION_ALARM"})
 	s.call("void_fog", "evacuation", 0, -7.0, {"pitch_random": 0.0, "volume_random_db": 0.0})
@@ -278,7 +279,7 @@ func _register_level() -> void:
 
 ## The order here is the order of the character sheet.
 func _register_stats() -> void:
-	api.mode({"id": GameModeDef.STORY, "journey": true})
+	api.mode({"id": GameModeDef.STORY, "tab": "story", "order": 0, "journey": true})
 	api.stat({"id": "max_health", "group": "body", "headline": true, "default": 100.0, "min": 1.0})
 	api.stat({"id": "health_regen", "group": "body", "default": 1.0, "unit": "UNIT_PER_SECOND"})
 	api.stat({"id": "max_mana", "group": "body", "default": 50.0, "min": 0.0})
@@ -362,7 +363,10 @@ func _register_abilities() -> void:
 		"weapon": {"class": "throwing", "projectile": "spear", "damage": 60.0, "knock": 8.0, "lift": 4.5, "magazine": 1, "proc": 2.0,
 			"draw_time": 0.8, "throw_time": SPEAR_THROW_TIME, "reload_time": 3.0, "on_hit": _on_spear_hit,
 			"charge_time": SPEAR_THROW_TIME * SPEAR_CHARGE, "charge_speed": SPEAR_CHARGE_SPEED,
-			"charged_sound": "spear_charged"}})
+			"charged_sound": "spear_charged"},
+		"facts": [{"name": "charged_damage", "value": BOLT_DAMAGE, "damage": true},
+			{"name": "chain_damage", "value": BOLT_DAMAGE * InnatePack.CHAIN_DAMAGE, "damage": true},
+			{"name": "jumps", "value": InnatePack.CHAIN_JUMPS}, {"name": "mana_hit", "value": SPEAR_HIT_MANA}]})
 	api.ability({"id": "shotgun_blast", "bind": "mouse_left", "reach": 12.0, "color": Color(1.0, 0.55, 0.25),
 		"preview": "", "sound": "shotgun_shot",
 		# Push and lift go by the pellets that met the body: up close it throws, far off it only nudges.
@@ -385,22 +389,33 @@ func _register_abilities() -> void:
 	api.ability({"id": "hand_bolt", "armed": true, "hold": true, "bind": "mouse_right", "mana_cost": BOLT_MANA,
 		"cooldown": BOLT_COOLDOWN, "reach": BOLT_RANGE, "color": Color(0.2, 0.95, 1.0),
 		"use": _use_bolt, "play": _play_bolt, "preview": "cast", "sound": "bolt_cast",
+		"facts": [{"name": "damage", "value": BOLT_DAMAGE},
+			{"name": "chain_damage", "value": BOLT_DAMAGE * InnatePack.CHAIN_DAMAGE, "damage": true},
+			{"name": "jumps", "value": InnatePack.CHAIN_JUMPS},
+			{"name": "chain_reach", "value": InnatePack.CHAIN_REACH, "unit": "UNIT_METRES"},
+			{"name": "range", "value": BOLT_RANGE, "unit": "UNIT_METRES"}],
 		"impact": {"push": 4.0, "force": "normal"}})
 	api.ability({"id": "ghost_grasp", "bind": "F", "mana_cost": GRASP_MANA, "cooldown": GRASP_COOLDOWN,
 		"reach": GRASP_REACH, "zone": InnatePack.GRASP_RADIUS, "color": Color(0.35, 0.85, 1.0), "special": true,
 		"effects": {"grasped": 1, "ghostly": InnatePack.GHOSTLY_STACKS},
-		"use": _use_grasp, "play": _play_grasp, "preview": "cast"})
+		"use": _use_grasp, "play": _play_grasp, "preview": "cast",
+		"facts": [{"name": "range", "value": GRASP_REACH, "unit": "UNIT_METRES"},
+			{"name": "radius", "value": InnatePack.GRASP_RADIUS, "unit": "UNIT_METRES"},
+			{"name": "time", "value": InnatePack.GRASP_TIME, "unit": "UNIT_SECONDS"}]})
 	api.ability({"id": "pistol_shot", "attack": true, "hold": true, "bind": "mouse_left",
 		"cooldown": PISTOL_COOLDOWN, "reach": PISTOL_RANGE, "color": Color(0.2, 0.95, 1.0),
 		"use": _use_pistol, "play": _play_pistol, "preview": "", "sound": "pistol_shot",
+		"facts": [{"name": "damage", "value": PISTOL_DAMAGE}, {"name": "range", "value": PISTOL_RANGE, "unit": "UNIT_METRES"}],
 		"impact": {"push": 1.5, "force": "light", "kick": Vector3(5.0, 0.0, 0.0)}})
 	api.ability({"id": "knife_combo", "attack": true, "swing": true, "hold": true, "bind": "mouse_right",
 		"cooldown": KNIFE_COOLDOWN, "reach": KNIFE_REACH, "color": Color(0.2, 0.95, 1.0),
 		"use": _use_knives, "play": _play_knives, "predict": _predict_knives, "sound": "knife_swing",
+		"facts": [{"name": "damage", "value": KNIFE_DAMAGE}, {"name": "range", "value": KNIFE_REACH, "unit": "UNIT_METRES"}],
 		"impact": {"push": 3.0, "force": "normal"}})
 	# The strafe: every character has it (skill_dash), each more copy of an item with it adds a charge.
 	api.ability({"id": "dash", "mana_cost": 10.0, "cooldown": 3.0, "charges_per_extra_copy": 1, "bind": "Q",
 		"movement": true, "color": Color(0.2, 0.95, 1.0), "predict": _predict_dash,
+		"facts": [{"name": "distance", "value": DASH_SPEED * DASH_TIME, "unit": "UNIT_METRES"}],
 		"play": _play_dash, "sound": "dash"})
 
 
@@ -423,6 +438,7 @@ func _register_items() -> void:
 	InnatePack.new(api).register(DASH_SPEED * DASH_TIME)
 	_run_options_content = RunOptionsContent.new(api)
 	_run_options_content.register()
+	Threats.register(api)
 	HarvestPack.register(api)
 	BrinkPack.register(api)
 	UnlockContent.new(api).register()

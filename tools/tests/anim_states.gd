@@ -25,6 +25,7 @@ func _check_fallbacks() -> void:
 	_check("hover without a clip is idle", AnimStates.resolve("hover", enemy), "idle")
 	_check("death without a clip is idle", AnimStates.resolve("death", enemy), "idle")
 	_check("hurt without a clip changes nothing", AnimStates.resolve("hurt", enemy), "")
+	_check("... nor does a heavy blow", AnimStates.resolve("stagger", enemy), "")
 	var hero := ["idle", "walk", "run", "jump", "fall", "land", "slide", "dash"]
 	_check("the hero has its own run", AnimStates.resolve("run", hero), "run")
 	_check("a slide without its clip crouches", AnimStates.resolve("slide", ["idle", "crouch"]), "crouch")

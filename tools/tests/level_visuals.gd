@@ -14,7 +14,7 @@ func _ready() -> void:
 	var level := Level.new()
 	add_child(level)
 	var t := Time.get_ticks_msec()
-	level.build(7, true)
+	level.build(1, true)
 	print("[test] level_visuals: client build took %d ms" % (Time.get_ticks_msec() - t))
 	call_deferred("_run", level)
 
@@ -48,6 +48,7 @@ func _run(level: Level) -> void:
 	_check("the water textures were found", LevelTextures.water().has("normal_large") and LevelTextures.water().has("foam"), true)
 	_check("the rivers have a flow", view.flow.size() == view.get_n() * view.get_n() and not _flow_is_zero(view), true)
 	_check("there is water", water_meshes, 1)
+	_check_shore(level)
 	var fog: ShaderMaterial = level.get_node("BorderFog").material_override
 	_check("the border fog lies round this map", fog.get_shader_parameter("map_half"), level.map_half)
 	_check("... drawn over the water, under the rest", Level.WATER_PRIORITY < fog.render_priority and fog.render_priority < 0, true)
@@ -68,6 +69,51 @@ func _run(level: Level) -> void:
 	print("[test] level_visuals: %d scatter instances at the spawn" % level.scatter_count())
 	print("[test] level_visuals: %s" % ("ok" if _failed == 0 else "%d failed" % _failed))
 	get_tree().quit(1 if _failed > 0 else 0)
+
+
+## The water's mesh covers all the server has wet and reaches under its banks; the shaders know the ground under it, and a
+## river runs faster in its middle than at its edges.
+func _check_shore(level: Level) -> void:
+	var view: TerrainView = level.get_node("Terrain")
+	var layout := level.layout
+	var mesh: Mesh = (view.get_node("Water") as MeshInstance3D).mesh
+	var verts: PackedVector3Array = mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
+	var n := view.get_n()
+	var half := layout.outer_half()
+	var covered := PackedByteArray()
+	covered.resize(n * n)
+	for v in verts:
+		covered[roundi(v.z + half) * n + roundi(v.x + half)] = 1
+	var bare := 0
+	var under_bank := 0
+	var flooded := 0
+	for v in verts:
+		var k := roundi(v.z + half) * n + roundi(v.x + half)
+		if layout.water[k] <= LevelGenerator.WATER_NONE:
+			under_bank += 1
+			# Where the server has no water and the ground is low, the mesh goes under the ground.
+			if layout.terrain[k] < v.y - 0.03:
+				flooded += 1
+	for j in range(1, n - 1):
+		for i in range(1, n - 1):
+			var k := j * n + i
+			var w := layout.water[k]
+			if w > LevelGenerator.WATER_NONE and layout.terrain[k] < w - 0.05 and covered[k] == 0:
+				bare += 1
+	_check("every wet sample is under the mesh", bare, 0)
+	_check("... which reaches under the banks", under_bank > 100, true)
+	_check("... and shows no water where the server has none", flooded, 0)
+	for material: ShaderMaterial in [view.water_material(), view.terrain_material()]:
+		_check("the ground under the water is known to %s" % material.shader.resource_path.get_file(),
+			[material.get_shader_parameter("shore_half"), material.get_shader_parameter("shore_tex") != null], [half, true])
+	var river: Dictionary = layout.rivers[0]
+	var mid := (river.points as PackedVector2Array).size() / 2
+	var at: Vector2 = river.points[mid]
+	var side: Vector2 = (river.points[mid + 1] - at).orthogonal().normalized() * float(river.half[mid])
+	var speeds: Array[float] = []
+	for p: Vector2 in [at, at + side]:
+		speeds.append(view.flow[roundi(p.y + half) * n + roundi(p.x + half)].length())
+	_check("a river runs faster in its middle than at its edge", speeds[0] > speeds[1] + 0.2, true)
 
 
 ## The structures wear the textured materials of the ancients, and old paving shows in the ground round them.

@@ -7,7 +7,8 @@ extends InkPanel
 ## A tip is a dictionary, every key but `title` optional: {title, color, icon (a texture), level or badge (a text in
 ## the level's place), kind (a line under the title), time ([seconds left, of how many]), about (BBCode), stats (lines
 ## of numbers), effects (what it puts on enemies: [{title, color, icon, text}]), upgrades (lines of Describe: what the
-## next level improves; empty says there are none), cost (mana), cooldown (seconds), lore, foot}.
+## next level improves; empty says there are none), next_title (the heading over upgrades instead of "next level"),
+## cost (mana), cooldown (seconds), lore, foot}.
 ## Hook "sheet.tip": mods may change it before it is shown.
 
 const WIDTH := 320.0
@@ -119,7 +120,8 @@ func _init() -> void:
 	_box.add_child(_foot)
 
 
-static func of_ability(def: AbilityDef, items: Dictionary) -> Dictionary:
+## `hero`: the stats of who has it, for the damage with its bonuses; empty for the damage as it is.
+static func of_ability(def: AbilityDef, items: Dictionary, hero: Dictionary = {}) -> Dictionary:
 	var level := maxi(int(Abilities.owned(items).get(def.id, 1)), 1)
 	var desc := Describe.t(def.desc_key)
 	var inflicted := def.effects.duplicate()
@@ -130,7 +132,7 @@ static func of_ability(def: AbilityDef, items: Dictionary) -> Dictionary:
 				inflicted.merge(item.hit_effects)
 	var tip := {"title": Describe.label(def.name_key, def.id), "level": level, "icon": HudStyle.icon(def.mod_id, def.id),
 		"kind": Describe.t("TIP_KEY") % AbilityBinds.key_text(def.id), "about": desc if desc != def.desc_key else "",
-		"stats": Describe.ability_stats(def, level), "effects": effect_blocks(inflicted), "cost": def.mana_cost,
+		"stats": Describe.ability_stats(def, level, Describe.damage_mult(hero)), "effects": effect_blocks(inflicted), "cost": def.mana_cost,
 		"upgrades": Describe.ability_upgrades(def, items)}
 	if def.weapon == null:
 		tip["cooldown"] = def.cooldown
@@ -145,8 +147,8 @@ static func of_skill(def: ItemDef, stacks: int) -> Dictionary:
 		"upgrades": Describe.skill_upgrades(def, stacks)}
 
 
-## `foot`: what the player can do with it.
-static func of_item(def: ItemDef, stacks: int, foot: String = "") -> Dictionary:
+## `foot`: what the player can do with it. `hero`: see of_ability.
+static func of_item(def: ItemDef, stacks: int, foot: String = "", hero: Dictionary = {}) -> Dictionary:
 	var kind := Content.rarity_name(def.rarity)
 	if def.pack != "":
 		kind += " · " + Content.pack_name(def)
@@ -156,7 +158,7 @@ static func of_item(def: ItemDef, stacks: int, foot: String = "") -> Dictionary:
 		"effects": effect_blocks(def.hit_effects), "lore": Describe.item_lore(def), "foot": foot}
 	var ability: AbilityDef = Content.abilities.get(def.ability)
 	if ability:
-		tip.stats = Describe.ability_stats(ability, stacks) + tip.stats
+		tip.stats = Describe.ability_stats(ability, stacks, Describe.damage_mult(hero)) + tip.stats
 		tip["cost"] = ability.mana_cost
 		if ability.weapon == null:
 			tip["cooldown"] = ability.cooldown
@@ -321,7 +323,7 @@ func _build() -> void:
 		_effects.add_child(_effect_block(effect, width))
 
 	var upgrades: PackedStringArray = tip.get("upgrades", PackedStringArray())
-	_next.text = tr("TIP_NEXT_LEVEL").to_upper()
+	_next.text = str(tip.get("next_title", tr("TIP_NEXT_LEVEL"))).to_upper()
 	_next.visible = not upgrades.is_empty()
 	_fill_rich(_lines, "\n".join(upgrades) if _next.visible else tr("TIP_NO_UPGRADES") if tip.has("upgrades") else "", width)
 	_price.set_price(float(tip.get("cost", 0.0)), float(tip.get("cooldown", 0.0)))

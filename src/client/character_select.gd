@@ -12,6 +12,11 @@ const LOCK_TIME := 0.9
 const LIST_WIDTH := 236.0
 const INFO_WIDTH := 316.0
 const MARGIN := 40.0
+## The least width of the lock button and of the description, on a canvas too narrow for all of it (a small window, a
+## large interface).
+const LOCK_MIN := 170.0
+const INFO_MIN := 260.0
+const TIGHT := 860.0
 
 var stage: MenuStage
 var is_locked := false
@@ -21,6 +26,8 @@ var _chosen: CharacterDef
 var _cards: Dictionary = {}  # character id -> Button
 var _view: Control
 var _info: VBoxContainer
+var _info_scroll: ScrollContainer
+var _info_panel: PanelContainer
 var _hint: Label
 var _lock: Button
 var _back: Button
@@ -43,6 +50,8 @@ func _ready() -> void:
 	_build_list()
 	_build_info()
 	_build_bottom()
+	resized.connect(_arrange)
+	_arrange()
 	Hooks.emit("select.ready", {"screen": self, "box": _cards_box, "info": _info})
 	var def := Content.character(Net.arg("character"))
 	if def:
@@ -65,12 +74,7 @@ func pick(id: String) -> void:
 	# The pickers and buttons on the right lie nearer than the list: the pad's way to it is up from "back".
 	_back.focus_neighbor_top = _back.get_path_to(_cards[id])
 	if stage:
-		stage.set_accent(_chosen.color)
-		stage.show_model(Models.path_of(id), _chosen.rig)
-		stage.dress(Achievements.skin_of(id))
-		stage.set_thrower(Abilities.owned(_chosen.items).keys().any(func(ability: String) -> bool:
-			var weapon := (Content.abilities[ability] as AbilityDef).weapon
-			return weapon != null and weapon.kind == "throwing"))
+		stage.show_character(id)
 	if changed:
 		_fill_info()
 
@@ -126,8 +130,7 @@ func pad_tab(step: int) -> void:
 
 ## The right stick turns the hero and scrolls what is written about them, the triggers come closer and back.
 func pad_look(stick: Vector2, zoom: float, delta: float) -> void:
-	var scroll := _info.get_parent() as ScrollContainer
-	scroll.scroll_vertical += int(roundf(stick.y * PadNav.SCROLL_SPEED * delta))
+	_info_scroll.scroll_vertical += int(roundf(stick.y * PadNav.SCROLL_SPEED * delta))
 	if stage == null or is_locked:
 		return
 	if stick.x != 0.0:
@@ -274,6 +277,7 @@ func _card(def: CharacterDef) -> Button:
 
 func _build_info() -> void:
 	var panel := PanelContainer.new()
+	_info_panel = panel
 	panel.name = "Info"
 	add_child(panel)
 	panel.set_anchors_preset(Control.PRESET_RIGHT_WIDE)
@@ -281,13 +285,36 @@ func _build_info() -> void:
 	panel.offset_right = -MARGIN
 	panel.offset_top = MARGIN
 	panel.offset_bottom = -MARGIN
-	var scroll := ScrollContainer.new()
-	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	panel.add_child(scroll)
+	# The scroll bar stands at the very edge of the panel, apart from the text.
+	var slab := InkBox.make(UiStyle.ink, Vector2(28, 20), Vector2(14, 0), 4)
+	slab.content_margin_right = 5.0
+	panel.add_theme_stylebox_override("panel", slab)
+	_info_scroll = ScrollContainer.new()
+	_info_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	panel.add_child(_info_scroll)
+	var gap := MarginContainer.new()
+	gap.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	gap.add_theme_constant_override("margin_right", 18)
+	_info_scroll.add_child(gap)
 	_info = VBoxContainer.new()
-	_info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_info.add_theme_constant_override("separation", 10)
-	scroll.add_child(_info)
+	gap.add_child(_info)
+
+
+## The description and the lock button's place for the width of the canvas: the button stands between the list and
+## the description, in the middle of the screen where there is room.
+func _arrange() -> void:
+	if size.x <= 0.0:
+		return
+	var left := MARGIN + LIST_WIDTH
+	var info_width := clampf(size.x - MARGIN - left - LOCK_MIN - 16.0, INFO_MIN, INFO_WIDTH)
+	_info_panel.offset_left = -MARGIN - info_width
+	var right := size.x - MARGIN - info_width
+	_hint.offset_right = -MARGIN - info_width
+	var wide := clampf(right - left - 16.0, LOCK_MIN, 300.0)
+	var centre := clampf(size.x * 0.5, left + 8.0 + wide * 0.5, maxf(left + 8.0 + wide * 0.5, right - 8.0 - wide * 0.5))
+	_lock.offset_left = centre - size.x * 0.5 - wide * 0.5
+	_lock.offset_right = centre - size.x * 0.5 + wide * 0.5
 
 
 func _fill_info() -> void:
@@ -338,9 +365,10 @@ func _item_row(item: ItemDef, stacks: int) -> Control:
 		var facts: PackedStringArray = []
 		if ability.mana_cost > 0.0:
 			facts.append(tr("HUD_ABILITY_COST") % int(ability.mana_cost))
-		facts.append(tr("SELECT_COOLDOWN") % Describe.amount(ability.cooldown, "UNIT_SECONDS"))
-		if ability.reach > 0.0:
-			facts.append(tr("SELECT_REACH") % Describe.amount(ability.reach, "UNIT_METRES"))
+		# A weapon's time between shots and its reload are among its own numbers.
+		if ability.weapon == null:
+			facts.append(tr("SELECT_COOLDOWN") % Describe.amount(ability.cooldown, "UNIT_SECONDS"))
+		facts.append_array(Describe.ability_stats(ability, stacks))
 		column.add_child(_text(" · ".join(facts), 14, UiStyle.text_dim))
 	var desc := RichTextLabel.new()
 	desc.bbcode_enabled = true
@@ -374,11 +402,13 @@ func _build_bottom() -> void:
 	_hint.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
 	_hint.offset_left = MARGIN + LIST_WIDTH
 	_hint.offset_right = -MARGIN - INFO_WIDTH
+	# Above the button, growing upwards where it takes two lines.
 	_hint.offset_top = -124.0
 	_hint.offset_bottom = -100.0
 	_lock = Button.new()
 	_lock.name = "Lock"
-	_lock.add_theme_font_size_override("font_size", 36)
+	# A large text on a narrow canvas would push the button under the panels beside it.
+	_lock.add_theme_font_size_override("font_size", 26 if get_viewport_rect().size.x < TIGHT else 36)
 	UiTheme.primary(_lock)
 	_lock.pressed.connect(lock_in)
 	add_child(_lock)

@@ -11,6 +11,8 @@ const DRAW_SCALE := 1.6
 const STRETCH_PER_SPEED := 0.12
 ## Seconds a projectile waits for the server's word where its own flight ended.
 const WAIT := 0.4
+## Seconds between two puffs of a trail (ProjectileDef.trail_vfx).
+const TRAIL_EVERY := 0.022
 
 var world: World
 var paused := false
@@ -32,6 +34,7 @@ class Shot:
 	var owner: Dictionary = {}
 	var data: Dictionary = {}  # for "projectile.draw" handlers
 	var waited := 0.0  # for the server's word, where its flight ended
+	var trail := 0.0  # seconds of flight its trail is behind
 	var back := false
 
 
@@ -88,9 +91,13 @@ func stop(id: int, at: Vector3, splash: float) -> void:
 func hit(id: int, at: Vector3, splash: float, velocity: Vector3) -> void:
 	var f: Shot = _flying.get(id)
 	var color := Color.WHITE
+	var look := ""
+	var came := Vector3.ZERO
 	if f != null:
 		var def := _defs[f.type]
 		color = def.color
+		look = def.impact_vfx
+		came = f.vel
 		if def.hit_sound != "":
 			Sfx.play_at(def.hit_sound, at)
 		f.pos = at
@@ -98,7 +105,12 @@ func hit(id: int, at: Vector3, splash: float, velocity: Vector3) -> void:
 		f.waited = 0.0
 		if def.mark != "" and world and world.tracks:
 			world.tracks.shot_hit(def, at, splash)
-	_impact(at, color, splash)
+	if look != "":
+		# Its own effect, where it really hit: an area's is never left out.
+		if splash > 0.0 or EffectLoad.roll([at]):
+			Fx.show(look, self, {"position": at, "color": color, "radius": splash, "dir": came, "shine": EffectLoad.shine([at])})
+	else:
+		_impact(at, color, splash)
 	# A burst that lands near shakes the view.
 	if splash > 0.0:
 		CombatFeel.quake(world, at, 0.35, splash * 5.0)
@@ -121,8 +133,11 @@ func vanish(id: int) -> void:
 	_flying.erase(id)
 
 
-## An explosion (ProjectileWorld.explode).
-func burst(at: Vector3, radius: float, color: Color) -> void:
+## An explosion (ProjectileWorld.explode). look: an effect (Fx) that draws it, in place of the ring and the scorch.
+func burst(at: Vector3, radius: float, color: Color, look: String = "") -> void:
+	if look != "":
+		Fx.show(look, self, {"position": at, "color": color, "radius": radius, "shine": EffectLoad.shine([at])})
+		return
 	_impact(at, color, radius)
 	if world and world.tracks:
 		world.tracks.burst(at, radius)
@@ -184,6 +199,12 @@ func _process(delta: float) -> void:
 		if not _advance(f, delta):
 			_flying.erase(id)
 			continue
+		var trail := _defs[f.type].trail_vfx
+		if trail != "" and f.waited == 0.0:
+			f.trail += delta
+			if f.trail >= TRAIL_EVERY:
+				f.trail = fmod(f.trail, TRAIL_EVERY)
+				Fx.play(trail, self, {"position": f.pos, "dir": f.vel})
 		var mm := _layers[f.type].multimesh
 		var n := counts[f.type]
 		if n >= mm.instance_count:
@@ -207,7 +228,7 @@ func _stretch(v: Vector3) -> Basis:
 
 ## The impacts on screen now.
 func impact_count() -> int:
-	return get_child_count() - _layers.size()
+	return get_child_count() - _layers.size() - (1 if has_node(FxMotes.NAME) else 0)
 
 
 ## A flash where it hit; a flat ring the size of the splash for area shots.

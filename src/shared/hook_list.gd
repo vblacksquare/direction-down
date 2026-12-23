@@ -7,7 +7,7 @@ static func declare_all() -> void:
 	# On each client, for the visuals, sounds and interface of client and both mods.
 	Hooks.declare("menu.ready", "`menu, box` (the main menu's column of buttons: add your own)", "client")
 	Hooks.declare("hud.ready", "`world, hud` (a CanvasLayer: add your own Controls)", "client")
-	Hooks.declare("lobby.ready", "`screen, box` (the lobby's column of server settings and mods: add your own)", "client")
+	Hooks.declare("lobby.ready", "`screen, box` (the column of the lobby's card of server mods: add your own)", "client")
 	# The interface (docs/modding.md, "Changing the interface").
 	Hooks.declare("ui.theme", "`theme` (Godot's default theme, in the game's look): change styleboxes, fonts, sizes and icons of all controls; the type `InkPanel` with a stylebox `panel` replaces the slabs of ink. Emitted at start and when UiStyle changes", "client")
 	Hooks.declare("hud.toast", "`world, hud, text, color, cancel`: a message is about to show at the top; change it or cancel it to show your own", "client")
@@ -47,7 +47,7 @@ static func declare_all() -> void:
 	Hooks.declare("items.page", "`screen, item` (its ItemDef), `known` (false: not found yet, don't give it away), `box`: the item browser shows an item; add your own Controls to `box`", "client")
 	Hooks.declare("enemy.bars", "`world, bars`: every frame, before the health bars over enemies are drawn. Change, add or remove entries of `bars`: `key` (tells one bar from the others), `slots` (one enemy, or a crowd), `count, name, color, share` (0..1), `text` (on the bar), `effects` ([effect index, number] each), `position` (above the head), `wide`", "client")
 	Hooks.declare("projectile.draw", "`world` (the client's), `projectile` (its type), `thrown, owner, data, returning, age, dt, position, velocity` (the last two mutable): every frame of a drawn flight, looks only; to show what `projectile.fly` does on the server, register the same handler for both in a `both` mod", "client")
-	Hooks.declare("client.loading", "`world, screen, stage, planet, data`: a level starts to load behind `screen` (LoadingScreen, a CanvasLayer): add your own Controls, or change its `caption` or `plan`", "client")
+	Hooks.declare("client.loading", "`world, screen, stage, planet, data, work_ms`: a level starts to load behind `screen` (LoadingScreen, a CanvasLayer): add your own Controls, or change its `caption` or `plan`. `work_ms` (mutable, 6): milliseconds of each frame the loading may work; more loads sooner and moves the screen less smoothly", "client")
 	Hooks.declare("planet.title", "`world, planet` (id), `title, line, stage_line` (which stage of the journey, \"\" without one), `cancel`: a level begins and the name of its planet is about to show, with a line under it; change them, or cancel to show your own", "client")
 	Hooks.declare("border.words", "`world, planet` (id), `text, cancel`: the player is lost in the fog past the border of the map and words are about to show; change them, or cancel to show none", "client")
 	Hooks.declare("client.level_changed", "`world, stage, planet, data`: this client has built the next level (`world.level` is a new node): drop what you kept of the last one", "client")
@@ -129,6 +129,7 @@ static func declare_all() -> void:
 	Hooks.declare("boss.phase", "`world, enemy, def_id, phase` (1 = the first) and mutable `items` (what the phase gives), `tide` (where the phase calls the sea), `immune` (seconds nothing hurts it) and `attacks` (EnemyAttackDef ids that replace what its items give; null: those)")
 	Hooks.declare("boss.killed", "`world, enemy, def_id`")
 	Hooks.declare("finale.start", "`world, finale` (the boss's, default `victory`), `def_id, cancel`: `victory` wins the run at once, `evacuation` brings the landing zone and the void fog; cancel to stage your own ending, and end the run yourself with `world.finish_run(true)`")
+	Hooks.declare("finale.look", "`part, look` (mutable): the looks of the finale as they are made, `sight` (the gun's sight: `OrbitalSight.LOOK`) or `fire` (the burning land: `Hellfire.LOOK`); change colours, pictures or the model in `look`", "client")
 	Hooks.declare("evacuation.start", "`world, position, rules` (mutable: the rules `evacuation_*` and what the boss changed): the boss is dead and the ship aims")
 	Hooks.declare("evacuation.open", "`world, position, radius`: the ship has locked on, the landing zone is open")
 	Hooks.declare("evacuation.leave", "`world, player, time` (mutable: seconds until departure), `cancel`: a player in the zone wants to leave, the void fog is about to come")

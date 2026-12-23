@@ -241,7 +241,9 @@ The pieces are only the starting point: their heights are written into one 1 m g
   (the bed is clamped to a wade under the surface), 3 m + 1.5 m per extra block for structures (up to 12 m), 9 m
   for rocks and hills with a boulder: water planes stay level, stair steps stay 0.5 m, props are lifted by
   that offset (`placement.lift`), also in the model.
-* **Spawn and target** blend to y = 0 with a smooth falloff over `flatten_distance` (24 m).
+* **Relief** (see below): raised land added on top, on a run that draws it.
+* **Spawn and target** blend to y = 0 with a smooth falloff over `flatten_distance` (24 m). On a run with relief the
+  spawn still lies at y = 0 and the target site is level at whatever height it has (its pad).
 * **Rivers** (`river`, `river_count` 2): meandering lines edge to edge, each the best of 1200 random lines (the
   second runs the same way and at least `river_spacing` 45 m from the first; it is dropped when
   nothing fits, so a map may have one) over the lowest ground, away from the spawn and target by 20 m, never
@@ -256,6 +258,56 @@ The pieces are only the starting point: their heights are written into one 1 m g
 * **Water** is data: `Layout.water` is the surface height per sample (`WATER_NONE` where there is none); water
   is shown where the terrain is below it. Ponds fill the core of their footprint (3 m in from the border) at
   `lift + water_level`. `Layout.is_water`, `water_depth`. Wading depth never exceeds 1.5 m.
+
+#### Relief (`LevelRelief`)
+
+Each run of the first planet draws from its seed what kind of ground it gets. `relief_flat_chance` (0.2) of the runs
+are flat: the levels are the same as with `relief` off, bit for bit. The others get twice the swell
+(`relief_scale` 2.0 times `macro_amplitude`, over a `relief_stretch` 1.3 times longer wavelength) and raised land of
+one shape: `highland_share` (0.3) of the map is higher than the rest by `highland_height` (12 m, give or take
+`highland_height_spread`). `Layout.relief_kind` says which (`""`: the planet has no relief rules, `"flat"`, or a shape
+id), `Layout.relief` holds the shape (`at(x, z)`), `Layout.lowest`/`highest` the range of the ground.
+
+The shapes are data (`highland_shapes`, by id: `weight`, `form`, and for this shape only `share`, `height` as a
+multiplier, `count`):
+
+| id | form | what it looks like |
+|---|---|---|
+| `edge` | `side` | one edge of the map is high |
+| `two_edges` | `sides` | two opposite edges are high, a valley between them |
+| `plateau` | `centre` | the middle is a plateau |
+| `hollow` | `rim` | the middle is a hollow, the land round it high (`share` 0.55) |
+| `terrace` | `diagonal` | a diagonal terrace (`share` 0.4) |
+| `mesas` | `spots` | one or two separate mesas (`share` 0.2) |
+
+A shape of a mod's own has a `field` instead of a `form`: `func(p: Vector2, map_half: float, seed: int) -> float`,
+how far into the high land the point (x, z in metres) lies, in any units of length and with any origin. It must be
+pure and deterministic (`LevelNoise`, `+ - * /`, `sqrt`; it is run by the server and every client, on any thread). The
+generator takes the threshold so that `highland_share` of the map comes out high.
+
+```gdscript
+Hooks.connect("level.rules", func(ctx: Dictionary) -> void:
+	ctx.rules.highland_shapes = {"ridge": {"weight": 1.0, "field": func(p: Vector2, _half: float, _seed: int) -> float:
+		return -absf(p.x)}})
+```
+
+* The border wanders with noise (`highland_wander`, 45 m), and the hillside runs over `highland_run_min` (20 m: steep,
+  rock showing) to `highland_run_max` (55 m: gentle) metres, changing along the border. A ramp `highland_ramp_run`
+  (62 m) long and `highland_ramp_width` (70 m) wide stands at least every `highland_ramp_spacing` (100 m), so there is
+  never a wall all round: ground enemies (`EnemyWorld.STEP_UP`) and heroes walk up from several sides.
+* The height is shifted so that the spawn lies at y = 0 (a plateau round the spawn means the low land is below 0).
+* **Pads**: structures, ponds, giants (`giant_prefixes`) and the target site stand on level ground; round them the
+  relief climbs or falls by no more than `relief_pad_slope` (0.4 per metre). Smaller pieces with props keep level
+  only round their props, and lose the props if the ground changes by more than 2.5 m across them.
+* **Rivers** keep to level ground: a line that climbs a slope is not taken (lines that run slanted are tried too), so a
+  run with relief may have one river or none. **Craters** are only made where the ground is level enough.
+* The border wall, the far ground (`FarGround` runs back to level over 150-520 m), the mist and `height_at` outside
+  the square follow `lowest` and `highest`.
+
+Everything is a rule of `LevelGenerator.DEFAULT_RULES`, so a planet, a game mode, the hook `level.rules` or a mod can
+change it. A planet of its own (a `PlanetDef`) has no relief unless its `rules` contain `"relief": true`; the Ashen
+Coast has none, its sea depends on the heights. `--relief=KIND` on the server (and `tools/dump_level.gd`) forces a kind
+for looking at it: `flat`, a shape id, or `raised` (any shape).
 
 The result (`LevelGenerator.Layout`) holds the placements, the terrain and water grids, the props in level
 coordinates, craters, river, and `target_rect` / `spawn_rect` (x, z in metres), also exposed on `Level`.
@@ -309,7 +361,7 @@ The shader maps everything from world coordinates (the chunks leave no seams) an
   its relief. Grass, moss and straw take the colour of the meadow instead (`meadow_color` in `meadow.gdshaderinc`:
   broad withered patches with painted edges), the same the blades on them have; between the islands of grass lie a
   few bare spots of soil. Rock has a sample 5.3 times larger as light and shade, against visible repeats;
-* only damp stretches of bare ground have a faint sheen, nothing else shines;
+* only damp stretches of bare ground and the wet strip by the water have a faint sheen, nothing else shines;
 * the vertex colour is a near-neutral tone variation (x1.5) giving the large-scale patchiness.
 
 Per fragment: at most the sets that have weight (usually 2-3) at 6 fetches each close up, 3 far away; rock
@@ -318,21 +370,42 @@ carry the old vertex colours in a plain material.
 
 #### Water (`water.gdshader`)
 
-One material for every pond and river. Waves are two scrolling normal maps (`normal_large` 24 m swell,
-`normal_small` 5 m ripples), or sine waves without them. On a river they run with the current: the water mesh
-carries a flow vector per vertex (`TerrainView.flow`, along the river towards its low end, slower at the banks)
-and the maps are advected in two half-cycle phases cross-faded, so the scroll never stretches. The bed is read
-from the screen texture and bent by the waves (never to something standing in front of the water), and tinted by
-the depth the view ray crosses with a per-channel absorption (red first: murky green-grey); a fresnel reflection of
-the sky; foam on the shore from the depth buffer and on fast water from `foam` (or stripes). No SSR (too
-costly for the target hardware); the sky radiance gives the reflection.
+One material for every pond, the river and the sea of a planet with a tide. The mesh does not decide where the water
+ends: `TerrainView` carries the server's water three samples further under the banks (`BANK_REACH`; over a dip the
+server has dry it goes under the ground, so nothing shows wet that is not) and writes a **shore map**, one texel per
+metre: the height of the ground, its slope and the height of the water. The shader takes the depth under every pixel
+from it, so what is wet or deep for the game is exactly what it was.
+
+* **The edge**: thin and clear, the ground seen through it and darkening in three calm tones (to about 0.2 m, 0.45 m
+  and beyond), their borders broken by noise. The waterline wobbles by a few centimetres and laps up the bank and back:
+  the sea the most (the mesh is drawn 8 cm over the water for that), a river a little, a pond hardly.
+* **Foam**: soft lines that run towards the bank and fade out, of no even width (strong on the sea, faint on a river and
+  a pond), froth at the lapping edge, and a ring round whatever stands in the water, found from the depth buffer (little
+  water between it and the eye where the bed is well below).
+* **Current**: per vertex, the flow (`TerrainView.flow`, along the river towards its low end, turning smoothly round
+  the bends, a quarter of the speed at the water's edge) and where the sample lies along and across the course
+  (the mesh's UV). Two normal maps (`normal_large` 24 m, `normal_small` 5 m; sine waves without
+  them) are carried by the flow in two half-cycle phases, shifted from place to place so the river never pulses as one,
+  and pale streaks are drawn in the course's own coordinates, so they follow the bends and never slide over the bank.
+* **The sea** (vertex alpha 0, the sheet of `TideView`) has slow swells coming in from its open side. The ground the
+  tide leaves stays dark and wet, drying at 3 cm of height a second.
+* **The surface**: the sky at a low angle, sparse glints of the sun, calmer and rougher with distance against moire,
+  rain rings, a rougher face in the wind.
+* **The wet strip**: the terrain reads the same shore map (`shore_wet.gdshaderinc`) and is dark and faintly glossy just
+  over the water.
+
+The bed is read from the screen texture and bent by the waves (never to something standing in front of the water): one
+screen and two depth reads a pixel, as before, and it is the same on every graphics preset. No SSR (too costly for the
+target hardware); the sky radiance gives the reflection.
 
 Seen from below the surface is a rippling mirror of the murk, with the world above showing through the steeper one
 looks up. `UnderwaterView` (child of the player's camera) draws the rest once the lens touches the water: two passes over
 the screen take the red out and add the murk by the metres each view ray runs through water (`underwater_dim`,
 `underwater_haze`), so the waterline crosses the picture as the eye goes under; the bed gets a moving net of light; and
 `underwater_lens` makes the finished picture sway under the HUD (held still when camera shake is off in the settings).
-The colour and the clarity are `water_color` and `water_clarity` of `LevelAtmosphere`: a planet or a weather can change them.
+The colour and the clarity are `water_color` and `water_clarity` of `LevelAtmosphere`; the surface takes its tones from
+`water_color` too, and `water_waves`, `water_foam` and `water_flow` say how much it moves, how much foam it throws and how
+fast a river is seen to run: a planet, a weather or a mod's `level.atmosphere` can change them.
 
 #### Structures (`relic.gdshader`, `RelicMaterials`)
 

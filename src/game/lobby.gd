@@ -74,7 +74,7 @@ func holds_run() -> bool:
 func join(peer: int, character: String, secret: String = "") -> void:
 	if not Net.accepted_peers.has(peer) or members.has(peer):
 		return
-	members[peer] = {"character": _known_character(character), "ready": false,
+	members[peer] = {"character": _played_character(peer, character), "ready": false,
 		"host": host_secret != "" and secret == host_secret}
 	if open:
 		_evaluate()
@@ -103,7 +103,7 @@ func set_ready(peer: int, ready: bool) -> void:
 func set_character(peer: int, character: String) -> void:
 	if not members.has(peer):
 		return
-	members[peer].character = _known_character(character)
+	members[peer].character = _played_character(peer, character)
 	if open:
 		_broadcast()
 
@@ -115,7 +115,12 @@ func change_settings(peer: int, values: Dictionary) -> bool:
 		return false
 	if _resumed():
 		return false
-	settings.merge(world.unlocks.filter_settings(values, settings.modifiers))
+	var asked := world.unlocks.filter_settings(values, settings.modifiers)
+	# The story takes no modifiers: a change of them there is dropped, those chosen for a trial wait.
+	var mode: Variant = asked.get("mode")
+	if not GameModeDef.takes_modifiers(mode if mode is String and Content.modes.has(mode) else settings.mode):
+		asked.erase("modifiers")
+	settings.merge(asked)
 	apply_settings()
 	_broadcast()
 	return true
@@ -182,13 +187,21 @@ func current_state() -> Dictionary:
 	for peer: int in members:
 		var m: Dictionary = members[peer]
 		list.append([peer, Net.accepted_peers.get(peer, "?"), m.character, m.ready, m.host])
-	return {"open": open, "countdown": countdown, "settings": settings.to_dict(),
+	var shown := settings.to_dict()
+	shown.modifiers = settings.run_options().modifiers
+	return {"open": open, "countdown": countdown, "settings": shown,
 		"host_known": host_secret != "", "members": list, "resumed": _resumed()}
 
 
 ## A saved run waits in the lobby or is being played: its settings are not to be changed.
 func _resumed() -> bool:
 	return world.keeper != null and world.keeper.resuming
+
+
+## Whom `peer` will play: who they were when they left this run (a saved run too), else whom they picked.
+func _played_character(peer: int, picked: String) -> String:
+	var saved: Dictionary = world.saved_players.get(Net.accepted_peers.get(peer, ""), {})
+	return _known_character(str(saved.get("character", picked)))
 
 
 func _known_character(id: String) -> String:

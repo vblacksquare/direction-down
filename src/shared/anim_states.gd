@@ -43,13 +43,15 @@ const FALLBACKS := {
 	"attack": [],
 	"draw": [],  # taking the next thing to throw
 	"hurt": [],
+	"stagger": [],  # hit hard: it reels
+	"roar": [],
 	"death": [],
 	"revive": [],
 	"appear": [],
 }
 
 ## States that keep the current clip, rather than idle, when the model has nothing like them.
-const KEEP_IF_MISSING := ["draw", "hurt", "land", "revive", "appear"]
+const KEEP_IF_MISSING := ["draw", "hurt", "stagger", "roar", "land", "revive", "appear"]
 
 
 ## The clip to play for `state` among the clip names `clips` (anything `has()` works on: Array,

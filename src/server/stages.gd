@@ -36,7 +36,15 @@ func choose(reason: String, wanted: Dictionary = {}) -> Dictionary:
 		ctx.seed = hash([info.seed, ctx.stage])
 		ctx.planet = info.planet
 	ctx.merge(wanted, true)
+	# Test switches (--test-planet=id, --test-next-planet=id): a run begins on the one, its next level is on the other.
+	# Empty names the first planet, which the console cannot ("level" takes registered planets only).
+	var test := "test-planet" if reason == "run" else "test-next-planet"
+	if Net.has_arg(test):
+		ctx.planet = Net.arg(test)
 	Hooks.emit("level.choose", ctx)
+	# Test switch (--relief=flat|raised|SHAPE): every level takes that kind of relief (LevelRelief).
+	if Net.has_arg("relief"):
+		ctx.data = ctx.data.merged({"relief": Net.arg("relief")}, true)
 	return {"n": int(info.get("n", 0)) + 1, "seed": int(ctx.seed), "stage": int(ctx.stage), "planet": str(ctx.planet), "data": ctx.data,
 		"cleared": world.journey.cleared if reason == "next" else 0, "mode": GameModeDef.now().id, "time": world.run_time if reason == "next" else 0.0,
 		"options": RunOptions.state()}

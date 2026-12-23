@@ -3,6 +3,10 @@ class_name LevelTerrain
 ## block grid leaves no trace: the pieces' relief, plus a low-frequency macro relief that runs over the whole
 ## world, a smooth flat spawn and target site, a meandering river, and explosion craters. Pure data and
 ## deterministic (LevelNoise, + - * / sqrt only), the same on the server and every client.
+##
+## On a run with raised land (LevelRelief, part of the macro relief then) what has to stand level is not blended into
+## a patch of its own: the relief round it is bent so that it climbs or falls away from it no faster than
+## `relief_pad_slope` (_plan_pads).
 
 ## A piece with props or water keeps one relief offset over its footprint, so its props stand on the ground
 ## they were built for; that offset blends into the continuous relief over this many metres at the border.
@@ -22,9 +26,25 @@ const RIVER_KEEP_OFF := 20.0
 const CRATER_TRIES := 40
 const CRATER_REACH := 1.6
 const CRATER_GAP := 3.0
+## On raised land a crater keeps to ground that climbs or falls by no more than this per metre across it.
+const CRATER_SLOPE := 0.2
 const NO_RIVER := 1.0e9
 ## Cell of the coarse masks (metres) that keep rivers off things and off each other.
 const MASK_CELL := 4.0
+## Raised land: structures, ponds and giants stand on ground that is level all over their footprint. Other pieces with
+## props (rocks, a hill with a boulder) only round their props, PAD_AROUND metres and blending over PAD_BLEND; where
+## the ground falls or climbs by more than PAD_DROP metres across them, their props are left out.
+const PAD_DROP := 2.5
+const PAD_AROUND := 1.0
+const PAD_BLEND := 7.0
+## The most the clamp round what stands level is rounded off, metres.
+const PAD_ROUND := 2.0
+## A river takes a line along which the raised land changes by at most this share of its height, read this far to
+## either side of it as well: it runs along the low land (or the high), never up or down a hillside.
+const RIVER_CLIMB := 0.25
+const RIVER_SIDE := 16.0
+const RIVER_PAST := 50.0
+const RIVER_SLANT := 7.0
 
 
 ## Fills layout.terrain, water, boxes, craters and the river from layout.placements.
@@ -32,6 +52,10 @@ static func compose(layout: LevelGenerator.Layout, pieces_by_id: Dictionary, rul
 		parallel: bool = true) -> void:
 	var n := layout.samples()
 	var half := layout.outer_half()
+	# Twice the swell can put a river twice as far under the ground beside it: its banks are as much wider.
+	if layout.relief:
+		rules = rules.duplicate()
+		rules.river_bank = float(rules.river_bank) * float(rules.relief_scale)
 	var base := PackedFloat32Array()
 	base.resize(n * n)
 	var raw_boxes: Array = []
@@ -60,14 +84,27 @@ static func compose(layout: LevelGenerator.Layout, pieces_by_id: Dictionary, rul
 			raw_boxes.append([c.x + b[0], b[1], c.z + b[2], b[3], b[4], b[5], k])
 
 	# The noise of the relief is most of the work of a level: a row is arithmetic alone, so the rows can be shared out.
+	# Raised land: how high and low the ground may be round what has to stand level.
+	var pads: _Pads = _plan_pads(layout, pieces_by_id, rules) if layout.relief else null
 	var rows: Array = []
 	rows.resize(n)
+	# The pieces' own relief, row by row as the hillsides leave it.
+	var own_rows: Array = []
+	own_rows.resize(n)
 	each(n, func(j: int) -> void:
 		var row := PackedFloat32Array()
 		row.resize(n)
 		var z := -half + j
-		for i in n:
-			row[i] = layout.macro_offset(-half + i, z)
+		if pads == null:
+			for i in n:
+				row[i] = layout.macro_offset(-half + i, z)
+		else:
+			for i in n:
+				row[i] = layout.macro_amplitude * (LevelNoise.fbm(-half + i, z, layout.macro_wavelength, 2, layout.macro_seed) - 0.5) * 4.0
+			var own := base.slice(j * n, (j + 1) * n)
+			layout.relief.add_row(row, z, own)
+			own_rows[j] = own
+			pads.clamp_row(row, j)
 		rows[j] = row, parallel)
 	var macro := PackedFloat32Array()
 	for row: PackedFloat32Array in rows:
@@ -75,15 +112,23 @@ static func compose(layout: LevelGenerator.Layout, pieces_by_id: Dictionary, rul
 	var pond_rects: Array[Rect2] = []
 	var prop_rects: Array[Rect2] = []
 	var big_rects: Array[Rect2] = []
+	if pads:
+		_lift_pads(layout, pieces_by_id, macro, pads, turned_cache)
 	_flat_offsets(layout, pieces_by_id, macro, pond_rects, prop_rects, big_rects)
 
+	# The pieces' own mounds give way on a hillside (_settle still compares with the pieces as they are).
+	var ground := base
+	if pads:
+		ground = PackedFloat32Array()
+		for row: PackedFloat32Array in own_rows:
+			ground.append_array(row)
 	var terrain := PackedFloat32Array()
 	terrain.resize(n * n)
 	for k in n * n:
-		terrain[k] = base[k] + macro[k]
+		terrain[k] = ground[k] + macro[k]
 	var fade := float(rules.flatten_distance)
-	_flatten(layout, terrain, layout.spawn_rect, fade)
-	_flatten(layout, terrain, layout.target_rect, fade)
+	_flatten(layout, terrain, layout.spawn_rect, fade, 0.0)
+	_flatten(layout, terrain, layout.target_rect, fade, pads.site if pads else 0.0)
 
 	var water := PackedFloat32Array()
 	water.resize(n * n)
@@ -105,6 +150,12 @@ static func compose(layout: LevelGenerator.Layout, pieces_by_id: Dictionary, rul
 	_ponds(layout, pieces_by_id, water, terrain)
 	_settle(layout, pieces_by_id, raw_boxes, base, terrain)
 	_props(layout, raw_boxes, rd, rhw, float(rules.river_bank))
+	if layout.relief:
+		# Every third sample both ways, with a margin, is close enough for what reads it (Level).
+		for j in range(0, n, 3):
+			for i in range(0, n, 3):
+				layout.lowest = minf(layout.lowest, terrain[j * n + i] - 2.0)
+				layout.highest = maxf(layout.highest, terrain[j * n + i] + 2.0)
 	layout.terrain = terrain
 	layout.water = water
 
@@ -127,7 +178,9 @@ static func _flat_offsets(layout: LevelGenerator.Layout, pieces_by_id: Dictionar
 	var n := layout.samples()
 	for pl: Dictionary in layout.placements:
 		var c: Vector3 = pl.center
-		pl["lift"] = layout.macro_offset(c.x, c.z)
+		# Raised land: _lift_pads has already lifted it and levelled the ground.
+		if not layout.relief:
+			pl["lift"] = layout.macro_offset(c.x, c.z)
 		if pl.kind != "piece":
 			continue
 		var piece: LevelPieceDef = pieces_by_id[pl.id]
@@ -143,12 +196,13 @@ static func _flat_offsets(layout: LevelGenerator.Layout, pieces_by_id: Dictionar
 		var gz0: int = pl.cell.y * LevelPieceDef.STEPS
 		var gx1 := gx0 + sz.x * LevelPieceDef.STEPS
 		var gz1 := gz0 + sz.y * LevelPieceDef.STEPS
-		for j in range(gz0, gz1 + 1):
-			for i in range(gx0, gx1 + 1):
-				var edge := mini(mini(i - gx0, gx1 - i), mini(j - gz0, gz1 - j))
-				var w := LevelNoise.smooth(0.0, blend, float(edge))
-				var k := j * n + i
-				macro[k] = macro[k] + (float(pl.lift) - macro[k]) * w
+		if not layout.relief:
+			for j in range(gz0, gz1 + 1):
+				for i in range(gx0, gx1 + 1):
+					var edge := mini(mini(i - gx0, gx1 - i), mini(j - gz0, gz1 - j))
+					var w := LevelNoise.smooth(0.0, blend, float(edge))
+					var k := j * n + i
+					macro[k] = macro[k] + (float(pl.lift) - macro[k]) * w
 		var rect := Rect2(c.x - sz.x * 5.0, c.z - sz.y * 5.0, sz.x * 10.0, sz.y * 10.0)
 		if piece.has_water():
 			pond_rects.append(rect)
@@ -159,8 +213,220 @@ static func _flat_offsets(layout: LevelGenerator.Layout, pieces_by_id: Dictionar
 			big_rects.append(rect)
 
 
-## Blends the ground into flat (y = 0) over `fade` metres round a rectangle.
-static func _flatten(layout: LevelGenerator.Layout, terrain: PackedFloat32Array, rect: Rect2, fade: float) -> void:
+## Raised land: what has to stand level, and the least and most the ground round it may be.
+class _Pads:
+	extends RefCounted
+	var rects: Array[Rect2] = []
+	## Height of the ground under each rect, and the placement it is of (-1: the spawn, -2: the boss's site).
+	var values: Array[float] = []
+	var owners: Array[int] = []
+	var small: Array[int] = []
+	var site := 0.0
+	var side := 0
+	## The bounds on a grid of LevelRelief.CELL metres (the block grid lies on it).
+	var lo := PackedFloat32Array()
+	var hi := PackedFloat32Array()
+
+	## Keeps a row of the relief within the bounds.
+	func clamp_row(row: PackedFloat32Array, j: int) -> void:
+		var last := side - 1.001
+		var gz := minf(j / LevelRelief.CELL, last)
+		var cj := int(gz)
+		var fz := gz - cj
+		var least_row := PackedFloat32Array()
+		var most_row := PackedFloat32Array()
+		least_row.resize(side)
+		most_row.resize(side)
+		for i in side:
+			var k := cj * side + i
+			least_row[i] = lo[k] + (lo[k + side] - lo[k]) * fz
+			most_row[i] = hi[k] + (hi[k + side] - hi[k]) * fz
+		for n in row.size():
+			var gx := minf(n / LevelRelief.CELL, last)
+			var i := int(gx)
+			var fx := gx - i
+			var least := least_row[i] + (least_row[i + 1] - least_row[i]) * fx
+			var most := maxf(most_row[i] + (most_row[i + 1] - most_row[i]) * fx, least)
+			var v := row[n]
+			# Eased where it meets them, and exactly them where they are one.
+			var soft := minf(LevelTerrain.PAD_ROUND, (most - least) * 0.5)
+			if soft <= 0.0:
+				row[n] = least
+			elif v > most - soft or v < least + soft:
+				var over := maxf(soft - absf(v - most), 0.0)
+				v = minf(v, most) - over * over / (4.0 * soft)
+				var under := maxf(soft - absf(v - least), 0.0)
+				row[n] = maxf(v, least) + under * under / (4.0 * soft)
+
+
+## Raised land: the spawn stays at 0; the boss's site, structures, ponds and big prop pieces take the height of the
+## relief at their middle, but no further from those placed before than `relief_pad_slope` allows. The bounds keep
+## the ground within that slope of all of them, so it is level under each and never steps. Small prop pieces level
+## only the ground round their props (_lift_pads).
+static func _plan_pads(layout: LevelGenerator.Layout, pieces_by_id: Dictionary, rules: Dictionary) -> _Pads:
+	var out := _Pads.new()
+	var half := layout.outer_half()
+	var slope := maxf(float(rules.relief_pad_slope), 0.05)
+	var cell := LevelRelief.CELL
+	var side := int(2.0 * half / cell) + 1
+	out.side = side
+	# What the relief spans, near enough.
+	var low := 0.0
+	var high := 0.0
+	for j in range(0, side, 4):
+		for i in range(0, side, 4):
+			var h := layout.macro_offset(-half + i * cell, -half + j * cell)
+			low = minf(low, h)
+			high = maxf(high, h)
+	low -= 4.0
+	high += 4.0
+	out.lo.resize(side * side)
+	out.hi.resize(side * side)
+	out.lo.fill(low)
+	out.hi.fill(high)
+
+	var big: Array[int] = []
+	for k in layout.placements.size():
+		var pl: Dictionary = layout.placements[k]
+		if pl.kind != "piece":
+			continue
+		var piece: LevelPieceDef = pieces_by_id[pl.id]
+		if piece.is_structure() or piece.has_water() or (piece.needs_flat_offset() and _is_giant(piece, rules)):
+			big.append(k)
+		elif piece.needs_flat_offset():
+			out.small.append(k)
+	big.sort_custom(func(a: int, b: int) -> bool:
+		var area_a: int = layout.placements[a].size.x * layout.placements[a].size.y
+		var area_b: int = layout.placements[b].size.x * layout.placements[b].size.y
+		return area_a > area_b if area_a != area_b else a < b)
+
+	out.rects.append(layout.spawn_rect)
+	out.owners.append(-1)
+	if layout.target_rect.size != Vector2.ZERO:
+		out.rects.append(layout.target_rect)
+		out.owners.append(-2)
+	for k in big:
+		var pl: Dictionary = layout.placements[k]
+		var size := Vector2(pl.size) * LevelPieceDef.BLOCK
+		out.rects.append(Rect2(Vector2(pl.center.x, pl.center.z) - size * 0.5, size))
+		out.owners.append(k)
+	for p in out.rects.size():
+		var rect := out.rects[p]
+		var value := 0.0
+		if p > 0:
+			var middle := rect.get_center()
+			var least := -INF
+			var most := INF
+			for q in p:
+				var room := slope * _rect_gap(rect, out.rects[q])
+				least = maxf(least, out.values[q] - room)
+				most = minf(most, out.values[q] + room)
+			value = clampf(layout.macro_offset(middle.x, middle.y), least, most)
+		out.values.append(value)
+		if out.owners[p] == -2:
+			out.site = value
+		var reach := maxf(value - low, high - value) / slope
+		var i0 := maxi(floori((rect.position.x - reach + half) / cell), 0)
+		var i1 := mini(ceili((rect.end.x + reach + half) / cell), side - 1)
+		var j0 := maxi(floori((rect.position.y - reach + half) / cell), 0)
+		var j1 := mini(ceili((rect.end.y + reach + half) / cell), side - 1)
+		for j in range(j0, j1 + 1):
+			var z := -half + j * cell
+			var dz := maxf(maxf(rect.position.y - z, z - rect.end.y), 0.0)
+			for i in range(i0, i1 + 1):
+				var x := -half + i * cell
+				var dx := maxf(maxf(rect.position.x - x, x - rect.end.x), 0.0)
+				var room := slope * sqrt(dx * dx + dz * dz)
+				var k := j * side + i
+				out.lo[k] = maxf(out.lo[k], value - room)
+				out.hi[k] = minf(out.hi[k], value + room)
+	return out
+
+
+## Levels the ground round the props of the small pieces, and lifts every placement onto the relief.
+static func _lift_pads(layout: LevelGenerator.Layout, pieces_by_id: Dictionary, macro: PackedFloat32Array, pads: _Pads,
+		turned_cache: Dictionary) -> void:
+	var n := layout.samples()
+	var half := layout.outer_half()
+	var taken := PackedByteArray()
+	taken.resize(n * n)
+	for rect in pads.rects:
+		for j in range(maxi(roundi(rect.position.y + half), 0), mini(roundi(rect.end.y + half) + 1, n)):
+			for i in range(maxi(roundi(rect.position.x + half), 0), mini(roundi(rect.end.x + half) + 1, n)):
+				taken[j * n + i] = 1
+	var levels := {}
+	for k in pads.small:
+		var pl: Dictionary = layout.placements[k]
+		var piece: LevelPieceDef = pieces_by_id[pl.id]
+		var turned: Dictionary = turned_cache["%s#%d" % [piece.id, pl.rot]]
+		var around := Rect2()
+		var first := true
+		for b: Array in turned.boxes:
+			var foot := Rect2(pl.center.x + b[0] - b[3] * 0.5, pl.center.z + b[2] - b[5] * 0.5, b[3], b[5])
+			around = foot if first else around.merge(foot)
+			first = false
+		around = around.grow(PAD_AROUND)
+		var middle := around.get_center()
+		var value := _sample(macro, n, half, middle.x, middle.y)
+		var across := 0.0
+		for corner: Vector2 in [around.position, around.end, Vector2(around.position.x, around.end.y),
+				Vector2(around.end.x, around.position.y)]:
+			across = maxf(across, absf(_sample(macro, n, half, corner.x, corner.y) - value))
+		if across * 2.0 > PAD_DROP:
+			pl["props"] = false
+			continue
+		levels[k] = value
+		# What stands level near by keeps its own ground: this levelling fades out towards it, or there would be a step.
+		var near: Array[Rect2] = pads.rects.filter(func(r: Rect2) -> bool: return r.grow(PAD_BLEND).intersects(around.grow(PAD_BLEND)))
+		var j1 := mini(ceili(around.end.y + PAD_BLEND + half) + 1, n)
+		var i1 := mini(ceili(around.end.x + PAD_BLEND + half) + 1, n)
+		for j in range(maxi(floori(around.position.y - PAD_BLEND + half), 0), j1):
+			var z := -half + j
+			var dz := maxf(maxf(around.position.y - z, z - around.end.y), 0.0)
+			for i in range(maxi(floori(around.position.x - PAD_BLEND + half), 0), i1):
+				var at := j * n + i
+				if taken[at] != 0:
+					continue
+				var x := -half + i
+				var dx := maxf(maxf(around.position.x - x, x - around.end.x), 0.0)
+				var w := 1.0 - LevelNoise.smooth(0.0, PAD_BLEND, sqrt(dx * dx + dz * dz))
+				for r in near:
+					var rx := maxf(maxf(r.position.x - x, x - r.end.x), 0.0)
+					var rz := maxf(maxf(r.position.y - z, z - r.end.y), 0.0)
+					w *= LevelNoise.smooth(0.0, PAD_BLEND, sqrt(rx * rx + rz * rz))
+				macro[at] = macro[at] + (value - macro[at]) * w
+
+	for k in layout.placements.size():
+		var c: Vector3 = layout.placements[k].center
+		layout.placements[k]["lift"] = levels.get(k, _sample(macro, n, half, c.x, c.z))
+	for p in pads.owners.size():
+		if pads.owners[p] >= 0:
+			layout.placements[pads.owners[p]]["lift"] = pads.values[p]
+
+
+## One of the giant forms of the rules (LevelGenerator.DEFAULT_RULES "giant_prefixes").
+static func _is_giant(piece: LevelPieceDef, rules: Dictionary) -> bool:
+	for prefix: String in rules.giant_prefixes:
+		if piece.id.begins_with(prefix):
+			return true
+	return false
+
+
+## Metres between two rectangles, 0 where they meet.
+static func _rect_gap(a: Rect2, b: Rect2) -> float:
+	var dx := maxf(maxf(b.position.x - a.end.x, a.position.x - b.end.x), 0.0)
+	var dz := maxf(maxf(b.position.y - a.end.y, a.position.y - b.end.y), 0.0)
+	return sqrt(dx * dx + dz * dz)
+
+
+## The value of a grid of the level's samples at the sample nearest to (x, z).
+static func _sample(grid: PackedFloat32Array, n: int, half: float, x: float, z: float) -> float:
+	return grid[clampi(roundi(z + half), 0, n - 1) * n + clampi(roundi(x + half), 0, n - 1)]
+
+
+## Blends the ground into flat (y = `level`) over `fade` metres round a rectangle.
+static func _flatten(layout: LevelGenerator.Layout, terrain: PackedFloat32Array, rect: Rect2, fade: float,
+		level: float) -> void:
 	if rect.size == Vector2.ZERO:
 		return
 	var n := layout.samples()
@@ -177,7 +443,7 @@ static func _flatten(layout: LevelGenerator.Layout, terrain: PackedFloat32Array,
 			var dx := maxf(maxf(rect.position.x - x, x - rect.end.x), 0.0)
 			var w := 1.0 - LevelNoise.smooth(0.0, fade, sqrt(dx * dx + dz * dz))
 			var k := j * n + i
-			terrain[k] = terrain[k] * (1.0 - w)
+			terrain[k] = terrain[k] * (1.0 - w) + level * w
 
 
 # --- River -------------------------------------------------------------------------------
@@ -197,7 +463,7 @@ static func _river(layout: LevelGenerator.Layout, rules: Dictionary, run_seed: i
 	taken.resize(_mask_side(half) * _mask_side(half))
 	taken.fill(0)
 	for river_no in maxi(int(rules.river_count), 1):
-		var best := _river_candidates(layout, rng, count, half, ponds, structures, taken, river_no, parallel)
+		var best := _river_candidates(layout, rng, count, half, macro, ponds, structures, taken, river_no, parallel)
 		if best.is_empty():
 			break
 		var width_seed := rng.randi() & 0xFFFF
@@ -207,7 +473,8 @@ static func _river(layout: LevelGenerator.Layout, rules: Dictionary, run_seed: i
 		low.resize(count)
 		for k in count:
 			hw[k] = float(rules.river_half_width) * (0.8 + 0.6 * LevelNoise.fbm(k * RIVER_STEP, 5.0, 70.0, 2, width_seed))
-			low[k] = layout.macro_offset(best[k].x, best[k].y)
+			low[k] = _sample(macro, layout.samples(), half, best[k].x, best[k].y) if layout.relief \
+				else layout.macro_offset(best[k].x, best[k].y)
 		# The surface sits a bit under the lowest ground near each point, smoothed so it flows.
 		var surface := _smooth(_window_min(low, 6), 6)
 		for k in count:
@@ -217,7 +484,7 @@ static func _river(layout: LevelGenerator.Layout, rules: Dictionary, run_seed: i
 			layout.river_points = best
 			layout.river_half = hw
 			layout.river_y = surface
-		_rasterize_river(layout, best, hw, surface, rd, rhw, ry, bank)
+		_rasterize_river(layout, best, hw, surface, rd, rhw, ry, bank, parallel)
 		_mark_taken(taken, best, half, float(rules.river_spacing))
 	if layout.rivers.is_empty():
 		return
@@ -243,38 +510,73 @@ static func _river(layout: LevelGenerator.Layout, rules: Dictionary, run_seed: i
 			water[k] = yw
 
 
-## Distance to the river's centre line, half width and surface height at every sample near it.
+## Distance to the river's centre line, half width and surface height at every sample near it. Row by row: each row
+## takes the segments that reach it in their order along the line, so the rows can be shared out.
 static func _rasterize_river(layout: LevelGenerator.Layout, pts: PackedVector2Array, halves: PackedFloat32Array,
 		surface: PackedFloat32Array, rd: PackedFloat32Array, rhw: PackedFloat32Array, ry: PackedFloat32Array,
-		bank: float) -> void:
+		bank: float, parallel: bool) -> void:
 	var n := layout.samples()
 	var half := layout.outer_half()
+	# The segments that reach each row, and the columns each of them covers.
+	var reaching: Array = []
+	reaching.resize(n)
+	var first := PackedInt32Array()
+	var last := PackedInt32Array()
+	first.resize(pts.size())
+	last.resize(pts.size())
 	for k in pts.size() - 1:
 		var ax := pts[k].x
 		var az := pts[k].y
 		var abx := pts[k + 1].x - ax
 		var abz := pts[k + 1].y - az
-		var len2 := abx * abx + abz * abz
-		var hw0 := halves[k]
-		var hw1 := halves[k + 1]
-		var reach := maxf(hw0, hw1) + bank + RIVER_FADE + 1.0
-		var i0 := maxi(floori(minf(ax, ax + abx) - reach + half), 0)
-		var i1 := mini(ceili(maxf(ax, ax + abx) + reach + half), n - 1)
+		var reach := maxf(halves[k], halves[k + 1]) + bank + RIVER_FADE + 1.0
+		first[k] = maxi(floori(minf(ax, ax + abx) - reach + half), 0)
+		last[k] = mini(ceili(maxf(ax, ax + abx) + reach + half), n - 1)
 		var j0 := maxi(floori(minf(az, az + abz) - reach + half), 0)
 		var j1 := mini(ceili(maxf(az, az + abz) + reach + half), n - 1)
 		for j in range(j0, j1 + 1):
+			if reaching[j] == null:
+				reaching[j] = PackedInt32Array()
+			reaching[j].append(k)
+	var rows: Array = []
+	rows.resize(n)
+	each(n, func(j: int) -> void:
+		if reaching[j] == null:
+			return
+		var near := rd.slice(j * n, (j + 1) * n)
+		var wide := rhw.slice(j * n, (j + 1) * n)
+		var level := ry.slice(j * n, (j + 1) * n)
+		for k: int in reaching[j]:
+			var ax := pts[k].x
+			var az := pts[k].y
+			var abx := pts[k + 1].x - ax
+			var abz := pts[k + 1].y - az
+			var len2 := abx * abx + abz * abz
+			var hw0 := halves[k]
+			var hw1 := halves[k + 1]
 			var pz := -half + j - az
-			for i in range(i0, i1 + 1):
+			for i in range(first[k], last[k] + 1):
 				var px := -half + i - ax
 				var t := clampf((px * abx + pz * abz) / len2, 0.0, 1.0)
 				var dx := px - abx * t
 				var dz := pz - abz * t
 				var d := sqrt(dx * dx + dz * dz)
-				var idx := j * n + i
-				if d < rd[idx]:
-					rd[idx] = d
-					rhw[idx] = hw0 + (hw1 - hw0) * t
-					ry[idx] = surface[k] + (surface[k + 1] - surface[k]) * t
+				if d < near[i]:
+					near[i] = d
+					wide[i] = hw0 + (hw1 - hw0) * t
+					level[i] = surface[k] + (surface[k + 1] - surface[k]) * t
+		rows[j] = [near, wide, level], parallel)
+	for j in n:
+		if rows[j] == null:
+			continue
+		var near: PackedFloat32Array = rows[j][0]
+		var wide: PackedFloat32Array = rows[j][1]
+		var level: PackedFloat32Array = rows[j][2]
+		var at := j * n
+		for i in n:
+			rd[at + i] = near[i]
+			rhw[at + i] = wide[i]
+			ry[at + i] = level[i]
 
 
 ## Side (cells) of the coarse masks used to keep rivers off things and off each other.
@@ -316,7 +618,7 @@ static func _mark_rect(mask: PackedByteArray, rect: Rect2, half: float) -> void:
 ## neighbourhood of the rivers already laid, which also fixes the direction of the next ones). Without such a
 ## line it may come close to the ponds (a pond is never crossed), the structures and the spawn never.
 static func _river_candidates(layout: LevelGenerator.Layout, rng: RandomNumberGenerator, count: int, half: float,
-		ponds: Array[Rect2], structures: Array[Rect2], taken: PackedByteArray, river_no: int,
+		macro: PackedFloat32Array, ponds: Array[Rect2], structures: Array[Rect2], taken: PackedByteArray, river_no: int,
 		parallel: bool) -> PackedVector2Array:
 	var side := _mask_side(half)
 	var scale := maxf(layout.map_half() / 105.0, 1.0)
@@ -352,9 +654,18 @@ static func _river_candidates(layout: LevelGenerator.Layout, rng: RandomNumberGe
 			var amp: float = drawn[2]
 			var slant: float = drawn[3]
 			var s: int = drawn[4]
+			# Raised land: every other line may run across the world at a slant, along a border that does.
+			if layout.relief and attempt % 2 == 1:
+				slant *= RIVER_SLANT
 			var pts := PackedVector2Array()
 			pts.resize(count)
 			var score := 0.0
+			var relief := layout.relief
+			var climb_low := INF
+			var climb_high := -INF
+			var n := layout.samples()
+			# As far out as a player comes: into the ring, short of where the fog holds him.
+			var walked := layout.map_half() + RIVER_PAST
 			for k in count:
 				var t := -half + k * RIVER_STEP
 				var off := clampf(p0 + (LevelNoise.fbm(t, 0.0, 130.0 * sqrt(scale), 2, s) - 0.5) * 3.0 * amp + t / half * slant,
@@ -365,7 +676,20 @@ static func _river_candidates(layout: LevelGenerator.Layout, rng: RandomNumberGe
 				var cj := roundi((p.y + half) / MASK_CELL)
 				if forbidden[clampi(cj, 0, side - 1) * side + clampi(ci, 0, side - 1)] != 0:
 					return
-				score += layout.macro_offset(p.x, p.y)
+				if relief == null:
+					score += layout.macro_offset(p.x, p.y)
+					continue
+				score += _sample(macro, n, half, p.x, p.y)
+				# Where players come; further out the river may take what it finds.
+				if k % 4 != 0 or absf(p.x) > walked or absf(p.y) > walked:
+					continue
+				var aside := Vector2(RIVER_SIDE, 0.0) if along_z else Vector2(0.0, RIVER_SIDE)
+				for q: Vector2 in [p - aside, p, p + aside]:
+					var h := relief.at(q.x, q.y)
+					climb_low = minf(climb_low, h)
+					climb_high = maxf(climb_high, h)
+				if climb_high - climb_low > RIVER_CLIMB * relief.height:
+					return
 			lines[attempt] = pts
 			scores[attempt] = score, parallel)
 		var best := PackedVector2Array()
@@ -433,7 +757,7 @@ static func _craters(layout: LevelGenerator.Layout, rules: Dictionary, run_seed:
 			var inside_map := absf(c.x) < layout.map_half() and absf(c.y) < layout.map_half()
 			if inside_map != (zone == 0):
 				continue
-			if not _crater_fits(layout, c, r, reach, rd, rhw, keep_off, bank, fade):
+			if not _crater_fits(layout, c, r, reach, terrain, rd, rhw, keep_off, bank, fade):
 				continue
 			var depth := clampf(0.28 * r, 0.9, 3.2)
 			layout.craters.append(Vector4(c.x, c.y, r, depth))
@@ -441,8 +765,8 @@ static func _craters(layout: LevelGenerator.Layout, rules: Dictionary, run_seed:
 			placed += 1
 
 
-static func _crater_fits(layout: LevelGenerator.Layout, c: Vector2, r: float, reach: float, rd: PackedFloat32Array,
-		rhw: PackedFloat32Array, keep_off: Array[Rect2], bank: float, fade: float) -> bool:
+static func _crater_fits(layout: LevelGenerator.Layout, c: Vector2, r: float, reach: float, terrain: PackedFloat32Array,
+		rd: PackedFloat32Array, rhw: PackedFloat32Array, keep_off: Array[Rect2], bank: float, fade: float) -> bool:
 	if layout.spawn_rect.grow(reach + fade * 0.5).has_point(c) or layout.target_rect.grow(reach + fade * 0.5).has_point(c):
 		return false
 	for rect in keep_off:
@@ -455,6 +779,12 @@ static func _crater_fits(layout: LevelGenerator.Layout, c: Vector2, r: float, re
 	var half := layout.outer_half()
 	var i := clampi(roundi(c.x + half), 0, n - 1)
 	var j := clampi(roundi(c.y + half), 0, n - 1)
+	# Not on a hillside, where the bowl would be a notch and its rim a step.
+	if layout.relief:
+		var mid := terrain[j * n + i]
+		for q: Vector2 in [Vector2(r, 0.0), Vector2(-r, 0.0), Vector2(0.0, r), Vector2(0.0, -r)]:
+			if absf(_sample(terrain, n, half, c.x + q.x, c.y + q.y) - mid) > r * CRATER_SLOPE:
+				return false
 	var d := rd[j * n + i]
 	return d >= NO_RIVER or d - rhw[j * n + i] - bank - RIVER_FADE > reach
 
@@ -516,7 +846,7 @@ static func _settle(layout: LevelGenerator.Layout, pieces_by_id: Dictionary, raw
 	for b: Array in raw_boxes:
 		var pl: Dictionary = layout.placements[b[6]]
 		var piece: LevelPieceDef = pieces_by_id[pl.id]
-		if piece.is_structure() or piece.has_water():
+		if piece.is_structure() or piece.has_water() or not pl.props:
 			continue
 		var i0 := clampi(floori(b[0] - b[3] * 0.5 + half), 0, n - 1)
 		var i1 := clampi(ceili(b[0] + b[3] * 0.5 + half), 0, n - 1)
@@ -548,6 +878,8 @@ static func _props(layout: LevelGenerator.Layout, raw_boxes: Array, rd: PackedFl
 	var half := layout.outer_half()
 	var lost := {}
 	for b: Array in raw_boxes:
+		if not layout.placements[b[6]].props:
+			continue
 		var cx: float = b[0]
 		var cz: float = b[2]
 		var size := maxf(float(b[3]), float(b[5])) * 0.5

@@ -359,11 +359,15 @@ func _cleared(camp: Dictionary, def: CampDef) -> void:
 	if not object.is_empty():
 		object.state["open"] = true
 		world.objects.refresh(object)
+	var from: Vector3 = object.pos if not object.is_empty() else camp.center
+	var was_from := world.gain_from
+	world.gain_from = from
 	if def.gold > 0.0:
-		world._share_gold(MapObjects.price(def.gold, world.difficulty))
+		world._share_gold(MapObjects.price(def.gold, world.difficulty), from)
 	world.push_event(["camp", camp.id])
 	print("[server] camp %d (%s) cleared" % [camp.id, camp.kind])
 	Hooks.emit("camp.cleared", {"world": world, "id": camp.id, "camp": camp.kind, "position": camp.center})
+	world.gain_from = was_from
 
 
 static func _flat(a: Vector3, b: Vector3) -> float:

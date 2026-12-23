@@ -10,9 +10,10 @@ extends Node3D
 ## props), the height map enemies walk on, and, on clients, the visuals (TerrainView, LevelScatter).
 
 const BLOCK := LevelPieceDef.BLOCK
-## What enemies and projectiles see beyond the generated square.
+## What enemies and projectiles see beyond the generated square, above y = 0 or above the highest ground.
 const WALL_HEIGHT := 8.0
-## The invisible wall players run into at the very edge, and how far below y = 0 it reaches.
+## The invisible wall players run into at the very edge, and how far below y = 0 it reaches. On a run with relief it
+## grows with the land: as far above the highest ground and below the lowest.
 const WALL_BODY_HEIGHT := 60.0
 const WALL_DEPTH := 12.0
 ## A prop's top this much above the ground counts as "on height", if it is at least HIGH_SIZE wide.
@@ -47,7 +48,8 @@ const FOG_FOLLOW := 2.5
 ## Metres from the camera the sun's shadows reach at full quality.
 const SUN_SHADOW_DISTANCE := 140.0
 
-## A client that shows the loading builds the level over many frames, working this long in each (ms).
+## A server that builds the next level while it runs works this long in each frame (ms). A client that shows the
+## loading keeps to LoadBudget.
 const FRAME_WORK_MS := 12
 
 ## A client building over many frames: every piece has its place (LevelGenerator.Layout.placements, total, ring_blocks).
@@ -108,7 +110,11 @@ var _graphics_revision := -1
 static func rules_of(run_seed: int, info: Dictionary) -> Dictionary:
 	var planet: PlanetDef = Content.planets.get(info.get("planet", ""))
 	PlanetDef.current = planet
-	var out := LevelGenerator.complete_rules(planet.rules if planet else {})
+	var out := LevelGenerator.planet_rules(planet)
+	# Forced by the server (--relief, Stages.choose), so that it travels to the clients with the level.
+	var forced: Variant = info.get("data", {}).get("relief")
+	if forced != null:
+		out.relief_force = str(forced)
 	Hooks.emit("level.rules", {"rules": out, "seed": run_seed, "stage": info.get("stage", 0), "data": info.get("data", {}),
 		"planet": planet.id if planet else "", 		"mode": info.get("mode", GameModeDef.STORY), "options": info.get("options", {})})
 	return LevelGenerator.complete_rules(out)
@@ -118,6 +124,7 @@ static func rules_of(run_seed: int, info: Dictionary) -> Dictionary:
 ## `spread`: over many frames, so that the loading screen can move: await it. Otherwise it is all done on return.
 ## `prep`: the arithmetic of exactly this level, made beforehand (LevelPrep.of_level).
 func build(run_seed: int, with_visuals: bool, info: Dictionary = {}, spread: bool = false, prep: LevelPrep = null) -> void:
+	Perf.step("level: rules and pieces")
 	_visuals = with_visuals
 	_spread = spread
 	_rested_at = Time.get_ticks_msec()
@@ -145,7 +152,9 @@ func build(run_seed: int, with_visuals: bool, info: Dictionary = {}, spread: boo
 			prep.make(pieces, shape, true, Callable(), own)
 	_prep = prep
 	while _spread and not prep.done():
+		Perf.step()
 		await get_tree().process_frame
+	Perf.step("level: layout ready")
 	prep.finish()
 	_prep = null
 	layout = prep.layout
@@ -159,9 +168,11 @@ func build(run_seed: int, with_visuals: bool, info: Dictionary = {}, spread: boo
 	if tide:
 		layout.wet_below = float(tide.clock.rules.high)
 	await _begin_step(0.65)
+	Perf.step("level: collision")
 	await _build_collision(prep.chunks)
 	_hsize = int(outer_half * 2.0 / HCELL)
 	heights = prep.heights
+	Perf.step("level: props")
 	await _build_props(pieces)
 	if _visuals:
 		await _begin_step(0.9)
@@ -169,23 +180,31 @@ func build(run_seed: int, with_visuals: bool, info: Dictionary = {}, spread: boo
 		air = LevelAtmosphere.complete(planet.atmosphere if planet else {})
 		air = LevelAtmosphere.complete(Hooks.emit("level.atmosphere", {"level": self, "air": air, "seed": run_seed,
 			"stage": info.get("stage", 0), "planet": planet.id if planet else "", "data": info.get("data", {})}).air)
+		Perf.step("level: air and ground colours")
 		LevelTextures.follow_planet()
 		GroundColors.use(air)
 		# Held until the views are made of them, so that they are not loaded twice.
 		var textures: Array[Resource] = []
 		if _spread:
+			Perf.step("level: textures fetch")
 			textures = await _fetch(LevelTextures.files())
+			Perf.step("level: terrain textures")
+			await LevelTextures.build_ahead(_rest)
 		await _build_visuals(pieces, run_seed)
 		textures.clear()
 		await _begin_step(1.0)
+		Perf.step("level: environment")
 		_environment()
+		Perf.step("level: graphics")
 		apply_graphics()
+		Perf.step("level: weather view")
 		_weather_view = WeatherView.new()
 		_weather_view.setup(self, air)
 		add_child(_weather_view)
 		if tide:
+			Perf.step("level: tide view")
 			_tide_view = TideView.new()
-			_tide_view.setup(tide, _view.water_material())
+			_tide_view.setup(tide, _view.water_material(), _view.terrain_material())
 			add_child(_tide_view)
 
 
@@ -197,6 +216,7 @@ func _fetch(paths: PackedStringArray) -> Array[Resource]:
 		ResourceLoader.load_threaded_request(path)
 	for path in paths:
 		while ResourceLoader.load_threaded_get_status(path) == ResourceLoader.THREAD_LOAD_IN_PROGRESS:
+			Perf.step()
 			await get_tree().process_frame
 		var got := ResourceLoader.load_threaded_get(path)
 		if got:
@@ -209,14 +229,18 @@ func _fetch(paths: PackedStringArray) -> Array[Resource]:
 func _begin_step(share: float) -> void:
 	step_begun.emit(share)
 	if _spread:
+		Perf.step()
 		await get_tree().process_frame
 		_rested_at = Time.get_ticks_msec()
 
 
 ## Called between small pieces of work: lets a frame be drawn when this one has worked long enough.
 func _rest() -> void:
-	if _spread and Time.get_ticks_msec() - _rested_at >= FRAME_WORK_MS:
+	if _spread and (LoadBudget.spent() if _visuals else Time.get_ticks_msec() - _rested_at >= FRAME_WORK_MS):
+		var doing: String = Perf.steps[-1][1] if Perf.tracing and not Perf.steps.is_empty() else ""
+		Perf.step()
 		await get_tree().process_frame
+		Perf.step(doing)
 		_rested_at = Time.get_ticks_msec()
 
 
@@ -243,7 +267,7 @@ static func own_layout(planet: PlanetDef, run_seed: int, pieces: Array[LevelPiec
 ## Centre of the target site on the ground.
 func target_center() -> Vector3:
 	var c := target_rect.get_center()
-	return Vector3(c.x, 0.0, c.y)
+	return Vector3(c.x, layout.terrain_at(c.x, c.y) if layout else 0.0, c.y)
 
 
 func player_spawn_point(r: RandomNumberGenerator) -> Vector3:
@@ -300,13 +324,18 @@ func high_points() -> Array[Vector3]:
 	return _high
 
 
-## Surface height under (x, z); WALL_HEIGHT outside the generated square.
+## Surface height under (x, z); outer_wall_height() outside the generated square.
 func height_at(x: float, z: float) -> float:
 	var cx := floori((x + outer_half) / HCELL)
 	var cz := floori((z + outer_half) / HCELL)
 	if cx < 0 or cz < 0 or cx >= _hsize or cz >= _hsize:
-		return WALL_HEIGHT
+		return outer_wall_height()
 	return heights[cz * _hsize + cx]
+
+
+## The height the edge of the world stands at for enemies and projectiles: WALL_HEIGHT over the highest ground.
+func outer_wall_height() -> float:
+	return WALL_HEIGHT + (maxf(layout.highest, 0.0) if layout else 0.0)
 
 
 ## True where (x, z) is under water (a pond, the river). Chests and enemy spawns are kept out of it;
@@ -405,12 +434,14 @@ func apply_graphics() -> void:
 	Graphics.apply_sun(_sun, SUN_SHADOW_DISTANCE, DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS)
 	_sky_mat.set_shader_parameter("planet_radius", air.planet_radius if _far_scenery() else 0.0)
 	if _far_scenery() and _vista == null:
+		Perf.step("level: vista")
 		_vista = LevelVista.new()
 		_vista.name = "Vista"
 		add_child(_vista)
 		_vista.build(_run_seed, outer_half)
 	if _vista:
 		_vista.visible = _far_scenery()
+	Perf.step("level: scatter configure")
 	_scatter.configure()
 
 
@@ -461,8 +492,10 @@ func _chest_spot_ok(p: Vector3) -> bool:
 ## The terrain as trimesh chunks (terrain_chunks), and the invisible wall round the generated square.
 func _build_collision(chunks: Array) -> void:
 	var side := outer_half * 2.0
-	var wall_mid := (WALL_BODY_HEIGHT - WALL_DEPTH) * 0.5
-	var wall_h := WALL_BODY_HEIGHT + WALL_DEPTH
+	var wall_top := WALL_BODY_HEIGHT + maxf(layout.highest, 0.0)
+	var wall_depth := maxf(WALL_DEPTH, WALL_HEIGHT - layout.lowest)
+	var wall_mid := (wall_top - wall_depth) * 0.5
+	var wall_h := wall_top + wall_depth
 	for side_sign in [-1.0, 1.0]:
 		_static_box(Vector3(side_sign * (outer_half + 1.0), wall_mid, 0.0), Vector3(2.0, wall_h, side + 4.0))
 		_static_box(Vector3(0.0, wall_mid, side_sign * (outer_half + 1.0)), Vector3(side + 4.0, wall_h, 2.0))
@@ -635,6 +668,7 @@ func _rasterize(center: Vector3, size: Vector3) -> void:
 # --- Visuals (clients) ------------------------------------------------------------
 
 func _build_visuals(pieces: Array[LevelPieceDef], run_seed: int) -> void:
+	Perf.step("level: terrain view")
 	_view = TerrainView.new()
 	_view.name = "Terrain"
 	add_child(_view)
@@ -643,16 +677,20 @@ func _build_visuals(pieces: Array[LevelPieceDef], run_seed: int) -> void:
 		by_id[p.id] = p
 	await _view.build(layout, _structure_sites(by_id), _rest if _spread else Callable())
 	await _begin_step(0.97)
+	Perf.step("level: ground blend")
 	GroundBlend.use(layout, _view)
+	Perf.step("level: far ground")
 	var land := FarGround.new()
 	land.build(layout)
 	add_child(land)
+	Perf.step("level: piece visuals")
 	for pl: Dictionary in layout.placements:
 		if pl.kind != "piece":
 			continue
 		var piece: LevelPieceDef = by_id.get(pl.id, LevelBuiltinPieces.flat())
 		_piece_visual(piece, pl)
 		await _rest()
+	Perf.step("level: layout models and boxes")
 	for m: Dictionary in layout.models:
 		var scene := ModFiles.scene(str(m.path))
 		if scene == null:
@@ -663,6 +701,7 @@ func _build_visuals(pieces: Array[LevelPieceDef], run_seed: int) -> void:
 		add_child(node)
 	for d: Array in layout.drawn_boxes:
 		_draw_box(Vector3(d[0], d[1], d[2]), Vector3(d[3], d[4], d[5]), d[6])
+	Perf.step("level: scatter setup")
 	_scatter = LevelScatter.new()
 	_scatter.name = "Scatter"
 	add_child(_scatter)
@@ -798,7 +837,7 @@ func show_air(p_air: Dictionary, with_sky: bool = true) -> void:
 		_ramp.gradient.set_color(1, air.tint)
 	_env.volumetric_fog_albedo = air.mist_color
 	if _view:
-		_view.show_water(air.water_color)
+		_view.show_water(air)
 	if _mist_mat:
 		_mist_mat.density = air.mist_density
 		_mist_mat.albedo = air.mist_color
@@ -850,8 +889,12 @@ func _ground_mist() -> FogVolume:
 	mat.density_texture = tex
 	var vol := FogVolume.new()
 	vol.shape = RenderingServer.FOG_VOLUME_SHAPE_BOX
-	vol.size = Vector3(outer_half * 2.0, air.mist_height, outer_half * 2.0)
-	vol.position = Vector3(0.0, air.mist_height * 0.5 - 6.0, 0.0)
+	# Ground below the usual box (a run with relief) is inside it too: the box grows both ways, its middle (the
+	# height the mist thins out from) stays where it was.
+	var middle: float = air.mist_height * 0.5 - 6.0
+	var tall := maxf(air.mist_height, (middle - layout.lowest + 1.0) * 2.0)
+	vol.size = Vector3(outer_half * 2.0, tall, outer_half * 2.0)
+	vol.position = Vector3(0.0, middle, 0.0)
 	vol.material = mat
 	return vol
 

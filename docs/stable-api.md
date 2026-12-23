@@ -57,7 +57,7 @@ another enemy after the first one's death: compare `gen` before using one you ke
 | `func set_rule(id: String, value: float, source: String = "mod") -> bool` | Server: sets a rule (Dials) for one source until the run ends |
 | `func reset_rule(id: String, source: String = "mod") -> bool` | Server: takes a source's value of a rule back |
 | `func set_body(r: Dictionary, body: Dictionary) -> bool` | Server: the size and the pace of time of one body, as multipliers: `{"size": 2.0, "time": 0.5}` |
-| `func size_of_player(peer: int) -> float` | How many times as big as usual a player is |
+| `func size_of_player(peer: int) -> float` | How many times as big as usual a player's body is |
 | `func after(seconds: float, fn: Callable) -> void` | Server: calls `fn` later in match time |
 | `func push_event(e: Array) -> void` | Server: an effect for every client; may be lost |
 | `func finish_run(won: bool) -> void` | Server: ends the run |
@@ -142,8 +142,9 @@ Client: visual effects by id, see `api.vfx`.
 | `var visual: Node3D` | Client: the node of the model, or null |
 | `func recompute_stats() -> void` | Computes the stats anew (`stats.compute`) |
 | `func attack_speed() -> float` | Attacks per second relative to normal |
-| `func size_scale() -> float` | How many times as big as usual it is |
-| `func time_rate() -> float` | ... and as fast its own time runs |
+| `func size_scale() -> float` | How big its body is next to an ordinary one: `growth()` times its character's `size` |
+| `func growth() -> float` | ... without the character's `size`: what the reach of its attacks grows by |
+| `func time_rate() -> float` | How many times as fast as usual its own time runs |
 | `func teleport(pos: Vector3) -> void` | Server: puts it elsewhere, without a glide |
 | `func knock(push: Vector3) -> void` | Server: flings it, m/s |
 | `func play_attack(heavy: bool) -> void` | Client: animations of the hero |
@@ -356,7 +357,7 @@ Client: visual effects by id, see `api.vfx`.
 | Member | |
 | --- | --- |
 | `func of(p: Player, id: String) -> float` | What a player has |
-| `func add(p: Player, id: String, amount: float, reason: String = "") -> float` | Server: pays a player ("currency.gain") |
+| `func add(p: Player, id: String, amount: float, reason: String = "", from: Vector3 = Vector3.INF) -> float` | Server: pays a player ("currency.gain") |
 | `func spend(p: Player, id: String, amount: float) -> bool` | Server: takes it; false if they have less |
 
 ### Objectives
@@ -400,7 +401,7 @@ Static.
 | Member | |
 | --- | --- |
 | `func spawn(def_id: String, shooter: Dictionary, from: Vector3, velocity: Vector3, p_damage: float, p_data: Dictionary = {}) -> int` | Fires one |
-| `func explode(shooter: Dictionary, hits_enemies: bool, at: Vector3, radius: float, p_damage: float, damage_type: String = "physical", proc: float = 0.0, color: Color = Color(1.0, 0.5, 0.15)) -> Array[Dictionary]` | Damage to all in a radius |
+| `func explode(shooter: Dictionary, hits_enemies: bool, at: Vector3, radius: float, p_damage: float, damage_type: String = "physical", proc: float = 0.0, color: Color = Color(1.0, 0.5, 0.15), look: String = "") -> Array[Dictionary]` | Damage to all in a radius |
 
 ### ThrownWeapons
 

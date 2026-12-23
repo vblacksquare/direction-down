@@ -22,6 +22,13 @@ const SPEED_SMOOTHING := 0.2
 const REACT_WAIT := 3.0
 ## Cross-fade between two clips of an animated enemy.
 const FADE_TIME := 0.15
+## ... and for one worn down (EnemyDef.bearings), whose stance is far from where its attacks start and end.
+const BEARING_FADE := 0.4
+## A blow this heavy (jolt()'s power) makes a model with a "stagger" clip reel, no more often than every STAGGER_REST
+## seconds, and only if it is standing within STAGGER_WAIT of it: a walking body would slide.
+const STAGGER_FROM := 1.5
+const STAGGER_REST := 6.0
+const STAGGER_WAIT := 0.5
 ## Climbers: how high above the ground under them counts as being on a wall, and how fast they turn onto
 ## it and back (1 / seconds).
 const ON_WALL := 0.1
@@ -58,6 +65,9 @@ class Pose:
 	var attack := 0  # the server's attack counter last seen
 	var from := 0.0  # texture frame the cross-fade starts from
 	var fade := 1.0
+	var fade_time := 0.15
+	var bearing := 1  # EnemyDef.bearings
+	var stagger_rest := 0.0
 	var hurt := false  # hit since the last frame: the hurt clip starts
 	var reaction: EnemyAnim.Clip  # the hurt clip being played, plays to its end
 	var wanted := ""  # a state to react with when it can
@@ -146,21 +156,30 @@ func level_changed(level: Level) -> void:
 		of_slot.clear()
 	# Behind the loading screen.
 	for type: int in _unloaded.keys():
-		if _boss_of_here(_defs[type]):
+		if comes_to(_defs[type], PlanetDef.current):
 			_load_animation(type)
 
 
-## Whether an enemy may come on the level there is now: anything but a boss that waits on another planet. A planet
-## that names no boss has those no planet names.
-func _boss_of_here(def: EnemyDef) -> bool:
+## Whether an enemy may come on a level of `planet`: anything but a boss that waits on another planet. A planet that
+## names no boss has those no planet names.
+static func comes_to(def: EnemyDef, planet: PlanetDef) -> bool:
 	if def.boss.is_empty():
 		return true
-	if PlanetDef.current and not PlanetDef.current.bosses.is_empty():
-		return def.id in PlanetDef.current.bosses
-	for planet: PlanetDef in Content.planets.values():
-		if def.id in planet.bosses:
+	if planet and not planet.bosses.is_empty():
+		return def.id in planet.bosses
+	for other: PlanetDef in Content.planets.values():
+		if def.id in other.bosses:
 			return false
 	return true
+
+
+## The animations not loaded yet that a level of `planet` brings.
+func waiting_for(planet: PlanetDef) -> Array[EnemyAnim]:
+	var out: Array[EnemyAnim] = []
+	for type: int in _unloaded:
+		if comes_to(_defs[type], planet):
+			out.append(_unloaded[type])
+	return out
 
 
 func _load_animation(type: int) -> void:
@@ -235,7 +254,7 @@ void fragment() {
 		var mmi := MultiMeshInstance3D.new()
 		var model := Models.mesh(def.model) if not def.model.is_empty() else null
 		var anim := EnemyAnim.of(def.model) if model else null
-		var later := anim != null and not _boss_of_here(def) and FileAccess.file_exists(anim.data_path)
+		var later := anim != null and not comes_to(def, PlanetDef.current) and FileAccess.file_exists(anim.data_path)
 		if later and _no_frames == null:
 			_no_frames = ImageTexture.create_from_image(Image.create_empty(1, 1, false, Image.FORMAT_RGBAH))
 		var texture: ImageTexture = _no_frames if later else (Models.vat_texture(anim) if anim else null)
@@ -543,6 +562,19 @@ func flash(slot: int) -> void:
 func jolt(slot: int, dir: Vector3, power: float) -> void:
 	if cur.has(slot):
 		_jolts[slot] = [cur[slot][0], 0.0, dir, power]
+		if power >= STAGGER_FROM:
+			stagger(slot)
+
+
+## It was hit hard: its "stagger" clip plays, if its model has one (see STAGGER_FROM).
+func stagger(slot: int) -> void:
+	var p: Pose = _poses.get(slot)
+	if p == null or p.stagger_rest > 0.0 or not cur.has(slot):
+		return
+	var anim: EnemyAnim = _anims[cur[slot][1]]
+	if anim and anim.has_own("stagger"):
+		p.wanted = "stagger"
+		p.wanted_time = STAGGER_WAIT
 
 
 ## A blow along `dir` (level, length 1) that is felt but no jolt: the body gives way and comes back. power: 1 a jolt.
@@ -1081,16 +1113,24 @@ func react(slot: int, state: String) -> void:
 ## "idle", "walk" or "run" by the enemy's speed on the ground, and for a flyer "fly_up" or "fly_down" when it
 ## climbs or sinks, "walk" when it flies along, "hover" when it holds still.
 func _animate(slot: int, c: Array, anim: EnemyAnim, size: float, flies: bool, delta: float) -> Color:
+	var bearing := _bearing_of(c[1], c[4])
 	var p: Pose = _poses.get(slot)
 	if p == null or p.gen != c[0]:
 		p = Pose.new()
 		p.gen = c[0]
 		p.attack = c[10]
-		p.clip = anim.idle
-		p.time = _phase(slot, anim.idle)
+		p.bearing = bearing
+		p.clip = anim.bearing_clip("idle", bearing)
+		p.time = _phase(slot, p.clip)
 		_poses[slot] = p
+	elif bearing != p.bearing:
+		if bearing > p.bearing:
+			p.wanted = "roar"
+			p.wanted_time = REACT_WAIT
+		p.bearing = bearing
 	var speed: float = c[11]
 	p.wanted_time -= delta
+	p.stagger_rest -= delta
 	var cast := casts.pose(slot, c[0], anim) if casts.casts.has(slot) else []
 	if not cast.is_empty():
 		# The telegraphed attack is the whole show: the server counts it as an attack too.
@@ -1099,7 +1139,7 @@ func _animate(slot: int, c: Array, anim: EnemyAnim, size: float, flies: bool, de
 		if p.clip != cast[0]:
 			_play(p, cast[0], cast[1])
 		p.time = cast[1]
-		p.fade = minf(p.fade + delta / FADE_TIME, 1.0)
+		p.fade = minf(p.fade + delta / p.fade_time, 1.0)
 		return _instance_data(p)
 	# A one-shot clip (the attack, a hurt) plays to its end before the movement takes over again.
 	var one_shot := (p.clip == anim.attack or p.clip == p.reaction) and not p.clip.loop \
@@ -1120,10 +1160,12 @@ func _animate(slot: int, c: Array, anim: EnemyAnim, size: float, flies: bool, de
 	elif p.wanted != "" and p.wanted_time > 0.0 and not one_shot and speed < WALK_SPEED \
 			and anim.has_own(p.wanted):
 		p.reaction = anim.pick(p.wanted, slot + p.gen)
+		if p.wanted == "stagger":
+			p.stagger_rest = STAGGER_REST
 		p.wanted = ""
 		_play(p, p.reaction, 0.0)
 	elif not one_shot:
-		var next := anim.clip(_moving_state(p, c, anim, size, flies))
+		var next := anim.bearing_clip(_moving_state(p, c, anim, size, flies), p.bearing)
 		if next != p.clip:
 			_play(p, next, _phase(slot, next) if next.loop else 0.0)
 	# Feet keep pace with the ground: a slowed enemy walks slowly, a big one takes longer strides.
@@ -1131,7 +1173,7 @@ func _animate(slot: int, c: Array, anim: EnemyAnim, size: float, flies: bool, de
 	if p.clip.loop and p.clip.speed > 0.0:
 		rate = clampf(speed / (p.clip.speed * size), 0.5, 2.0)
 	p.time += delta * rate
-	p.fade = minf(p.fade + delta / FADE_TIME, 1.0)
+	p.fade = minf(p.fade + delta / p.fade_time, 1.0)
 	return _instance_data(p)
 
 
@@ -1146,7 +1188,7 @@ func _instance_data(p: Pose) -> Color:
 ## The movement state of an enemy now (see _animate).
 func _moving_state(p: Pose, c: Array, anim: EnemyAnim, size: float, flies: bool) -> String:
 	var speed: float = c[11]
-	var walking := p.clip == anim.move or p.clip == anim.clip("run")
+	var walking := p.clip == anim.move or p.clip == anim.clip("run") or p.clip.speed > 0.0
 	var moving := speed > (STOP_SPEED if walking else WALK_SPEED)
 	if flies:
 		var climb: float = ((c[2] as Vector3).y - (c[5] as Vector3).y) / maxf(float(c[8]), 0.001)
@@ -1169,8 +1211,18 @@ func _play(p: Pose, clip: EnemyAnim.Clip, time: float) -> void:
 		var f := p.clip.frames_at(p.time)
 		p.from = f.y if f.z > 0.5 else f.x
 	p.fade = 0.0
+	p.fade_time = BEARING_FADE if p.bearing > 1 else FADE_TIME
 	p.clip = clip
 	p.time = time
+
+
+## How worn down an enemy of `type` with `health` (share) left looks: 1 whole, 2 under the first of its bearings...
+func _bearing_of(type: int, health: float) -> int:
+	var out := 1
+	for below: float in _defs[type].bearings:
+		if health < below:
+			out += 1
+	return out
 
 
 ## Spreads a looping clip over a crowd, so it doesn't step and breathe as one.

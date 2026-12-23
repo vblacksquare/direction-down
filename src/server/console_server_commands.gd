@@ -695,9 +695,13 @@ static func _lobby(ctx: Dictionary) -> Variant:
 
 ## The mode of a run is chosen at its start: a new one begins.
 static func _mode(ctx: Dictionary) -> Variant:
-	if ctx.world.lobby:
-		ctx.world.lobby.settings.mode = ctx.args.mode
+	var lobby: Lobby = ctx.world.lobby
+	if lobby:
+		lobby.settings.mode = ctx.args.mode
 	GameModeDef.select(ctx.args.mode)
+	# The modifiers chosen are played only by a mode that takes them.
+	if lobby:
+		RunOptions.select(lobby.settings.run_options())
 	return _restart(ctx)
 
 

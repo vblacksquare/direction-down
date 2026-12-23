@@ -73,6 +73,17 @@ RAIN_LEAVES = "RAINVege_Rain Mixed Forest"
 RAIN_HEAVY = "RAIN_Weather, Rain, Heavy with Distant Thunders"
 THUNDER = "RAIN_Distant Thunder and Rain Long Thunderstorm"
 HOWL = "WIND_Wind, Soft Wind Howling"
+CREAK = "Wooden Door, Opening and Closing 09"
+KNOCK = "Wooden Door, Door Slams, Impacts, 3"
+TREE_FALL = "Large Tree Heavy Fall"
+WOOD_MOVE = "FoleyMovement01_InMotionAudio_Wood"
+GEO_DRONE = "Geofon17"
+GEO_AIR = "Geofon24"
+GROAN = "Haunted Metal Vol 2_08"
+BARREL = "Oil Barrel - HIT - Hammer"
+CHAIN_HIT = "stone_impact_steel_bar_01_010"
+HUM = "transformer_hum_low_003"
+QUAKE = "rock_collapse_earthquake_rumble_large_005"
 
 
 # --- The natives' army ---------------------------------------------------------
@@ -96,16 +107,23 @@ def army_block(rng, i):
         (thump(0.2, 260, 110, 0.02, 0.05), 0.35)), size=0.4, wet=0.15)
 
 
+def falling_air(rng, seconds, start, end, q):
+    """A shell's voice: air resonating round it, sagging as it comes down. Breathy, not a tone."""
+    return moving(noise(rng, seconds, -3.0), glide(seconds, (0, start), (seconds, end)), q)
+
+
 @sound("enemies", 3)
 def army_lob(rng, i):
-    # The mortar coughs, and the shell whistles up: move.
+    # The mortar coughs far off, and the shell comes down on you with a soft falling whistle: move.
     j = rng.uniform(-1.0, 1.0)
     s = 1.5
-    whistle = sine(glide(s, (0, 1900 + 120 * i), (s, 650)), s) * points(s, (0, 0), (0.25, 0.15), (1.2, 1.0), (s, 0))
-    return mix(rng, 1.6, *even(
-        (cut(CANNON, 0.0, 0.5, j - 2, 0.1), 0.9),
-        (thump(0.35, 150, 45, 0.04, 0.12), 0.8),
-        (whistle, 0.35, 0.15)), size=0.8, wet=0.15)
+    shell = falling_air(rng, s, 880 - 50 * i, 300 + 20 * i, 4.0) * points(s, (0, 0), (0.5, 0.25), (1.35, 1.0), (s, 0))
+    rush = lowpass(noise(rng, s, -3.0), 700) * points(s, (0, 0), (0.6, 0.15), (1.38, 1.0), (s, 0))
+    return mix(rng, 1.4, *even(
+        (cut(CANNON, 0.0, 0.45, j - 4, 0.09, lp=2000), 0.9),
+        (thump(0.35, 130, 45, 0.04, 0.11), 0.6),
+        (shell, 0.45, 0.2),
+        (rush, 0.35, 0.2)), size=0.8, wet=0.15)
 
 
 @sound("enemies", 3)
@@ -131,13 +149,16 @@ def army_rally(rng, i):
 
 @sound("enemies", 3)
 def army_dive(rng, i):
-    # A shriek and the air torn open as it drops.
+    # It folds its vanes and drops: a heavy rush of air that grows to the blow, over the beat of its motor.
     j = rng.uniform(-1.0, 1.0)
-    s = 0.9
-    shriek = drive(saw(glide(s, (0, 900 + 90 * i), (0.35, 1500), (s, 520)), s), 2.0)
-    return mix(rng, 1.7, *even(
-        (lowpass(highpass(shriek, 500), 5000) * points(s, (0, 0), (0.05, 1), (0.6, 0.7), (s, 0)), 0.6),
-        (whoosh(FAST, 0.8, 0.45, j + 2, 300, 0.2), 1.0)), size=0.6, wet=0.15)
+    s = 1.3
+    air = moving(noise(rng, s, -3.0), glide(s, (0, 240), (1.05, 720 + 60 * i), (s, 300)), 1.0) * swell(s, 1.05, 2.0, 1.5)
+    motor = lowpass(drive(saw(58.0 + 4 * i, s) + saw(61.5 + 4 * i, s), 1.6), 320) * swell(s, 0.9, 1.2, 1.4)
+    return mix(rng, 1.5, *even(
+        (air, 1.0),
+        (whoosh(GUST, 1.2, 0.95, j - 5, 90, 0.16), 0.8),
+        (whoosh(FAST, 0.7, 0.4, j - 9, 80, 0.14), 0.5, 0.65),
+        (motor, 0.35)), size=0.6, wet=0.15)
 
 
 @sound("enemies", 5)
@@ -318,9 +339,9 @@ def whoosh(key, length, peak=0.21, semi=0.0, hp=None, fall=0.12):
     return x * np.exp(-np.maximum(np.arange(len(x)) / SR - peak - 0.05, 0) / fall)
 
 
-def mix(rng, push, *parts, size=0.3, wet=0.1):
+def mix(rng, push, *parts, size=0.3, wet=0.1, bass=-1.0):
     """Layers the parts, puts them in a place and levels them. The recordings keep their own balance."""
-    return finish(room(rng, layers(*parts), size, wet), push, 35.0, bass=-1.0, presence=1.0)
+    return finish(room(rng, layers(*parts), size, wet), push, 35.0, bass=bass, presence=1.0)
 
 
 def even(*layers_):
@@ -582,12 +603,17 @@ def spider_death(rng, i):
 
 @sound("enemies", 3)
 def golem_throw(rng, i):
+    # He strains, stone grinding on stone inside him, and the rock tears loose.
     j = rng.uniform(-1.0, 1.0)
-    return mix(rng, 1.7, *even(
-        (part(SNORT, 0.04, 0.65, j - 7, 0.01, 0.16), 1.0),
-        (part(ROAR, take(i, 0.1, 0.6, 1.0), 0.6, j - 6, 0.03, 0.15), 0.6),
-        (cut(STONE_B, take(i, 0.11, 0.3, 0.48), 0.4, j - 7, 0.12), 0.5),
-        (whoosh(GUST, 0.6, 0.12, j + 6, None, 0.12), 0.6)), size=0.6, wet=0.15)
+    grind = part(QUAKE, take(i, 0.6, 1.9, 3.1), 0.7, j - 2, 0.12, hp=90, lp=2800)
+    grind = grind * swell(len(grind) / SR, 0.45, 1.3, 1.5)[:len(grind)]
+    strain = part(ROAR, take(i, 0.1, 0.6, 1.0), 0.55, j - 13, 0.1, lp=600)
+    return mix(rng, 1.6, *even(
+        (grind, 1.0),
+        (strain, 0.55),
+        (cut(STONE_B, take(i, 0.11, 0.3, 0.48), 0.35, j - 8, 0.09, lp=5000), 0.7, 0.36),
+        (cut(ROCK, 0.03, 0.3, j - 6, 0.08), 0.35, 0.44),
+        (whoosh(GUST, 0.5, 0.08, j - 2, 90, 0.1), 0.35, 0.34)), size=0.6, wet=0.14)
 
 
 @sound("enemies", 4)
@@ -614,11 +640,16 @@ def golem_death(rng, i):
 
 @sound("enemies", 4)
 def wisp_shot(rng, i):
+    # Its fire crackles as it gathers, then leaves it with a dull gulp of flame.
     j = rng.uniform(-1.5, 1.5)
-    return mix(rng, 1.6, *even(
-        (cut(FLARE, 0.07, 0.5, j + 5, 0.11), 1.0),
-        (part(SMOKE, 0.0, 0.5, j - 4, 0.01, 0.13), 0.45),
-        (whoosh(FIZZY, 0.5, 0.06, j + 3, 200, 0.12), 0.5)), size=0.5, wet=0.12)
+    gather = grains(rng, 0.22, points(0.22, (0, 30), (0.2, 260)), 500, 2600, 0.004) * points(0.22, (0, 0.2), (0.18, 1), (0.22, 0.3))
+    catch = part(FIRE, take(i, 2.0, 2.75, 3.2, 4.0), 0.45, j - 5, 0.12, hp=80, lp=3000)
+    return mix(rng, 1.5, *even(
+        (gather, 0.5),
+        (catch, 0.7),
+        (cut(FLARE, 0.07, 0.4, j - 4, 0.09, lp=2800), 1.0, 0.18),
+        (whoosh(GUST, 0.4, 0.06, j - 3, 100, 0.09), 0.45, 0.17),
+        (thump(0.25, 160, 60, 0.03, 0.07), 0.5, 0.18)), size=0.5, wet=0.12)
 
 
 @sound("enemies", 4)
@@ -638,6 +669,78 @@ def wisp_death(rng, i):
         (cut(FLARE, 0.07, 0.7, j - 1, 0.2), 0.6),
         (part(SCREECH, take(i, 0.1, 0.49, 1.22), 0.9, j - 7, 0.04, 0.3), 0.3),
         (part(FIRE, take(i, 2.0, 2.4, 4.0), 1.1, j - 5, 0.05), 0.35)), size=0.8, wet=0.18)
+
+
+# --- The boss: its call and its warnings ---------------------------------------
+
+def deep(rng, push, *parts, size=1.6, wet=0.24, air=-6.0, bass=0.0):
+    """mix() for what is felt more than heard: the bass is left in and the top is taken off."""
+    return finish(room(rng, layers(*parts), size, wet, 60.0, 1400.0), push, 30.0, bass=bass, presence=air)
+
+
+def rising(x, peak, rise=1.6, fall=1.5):
+    """A stretch that grows to `peak` s and dies by its end."""
+    return x * swell(len(x) / SR, peak, rise, fall)[:len(x)]
+
+
+@sound("boss", 2)
+def boss_call(rng, i):
+    # Somebody has called it: a knock as of a felled trunk, old wood groaning, and a drone coming down from orbit
+    # that grows until the blow it lands with (the arrival's windup, 2.6 s).
+    j = take(i, 0.0, -1.0)
+    s = 4.0
+    orbit = lowpass(drive(saw(glide(s, (0, 36), (2.6, 47), (s, 41)), s) + saw(glide(s, (0, 54.5), (2.6, 71), (s, 61)), s), 1.4), 260)
+    groan = part(CREAK, take(i, 3.55, 3.7), 0.95, j - 23, 0.25, hp=45, lp=1200)
+    trunk = part(TREE_FALL, take(i, 5.7, 6.1), 2.6, j - 6, 0.3, hp=35, lp=1100)
+    return deep(rng, 1.5, *even(
+        (rising(orbit, 2.6, 1.7, 1.3), 0.8),
+        (rising(part(GROAN, 1.6, s, j, 0.5, lp=1100), 2.5, 1.2, 1.4), 0.9),
+        (rising(part(GEO_DRONE, take(i, 4.0, 17.0), s, -3, 1.0), 2.7), 0.5),
+        (cut(KNOCK, take(i, 0.01, 6.07), 1.2, j - 11, 0.35, lp=900), 0.75),
+        (rising(groan, 1.2, 1.3, 1.2), 0.9, 0.35),
+        (rising(trunk, 1.9, 1.2, 1.2), 0.45, 1.0)), size=1.2, wet=0.26)
+
+
+def wood_creak(i, semi, at, length, lp):
+    """A bough under load, far lower than the door it was recorded from."""
+    return part(CREAK, at, length, semi, 0.04, 0.2, hp=60, lp=lp)
+
+
+@sound("boss", 3)
+def boss_warning(rng, i):
+    # A blow is coming: a dry knock of wood and a short creak as the arm is drawn back.
+    j = rng.uniform(-0.7, 0.7)
+    return mix(rng, 1.6, *even(
+        (cut(KNOCK, take(i, 0.01, 2.27, 8.53), 0.4, j - 4, 0.09), 1.0),
+        (cut(BRANCHES, take(i, 0.06, 0.55, 0.72), 0.2, j - 11, 0.06), 0.5, 0.02),
+        (wood_creak(i, j - 17, take(i, 3.7, 3.95, 4.2), 0.5, 1800), 0.7, 0.14),
+        (part(WOOD_MOVE, take(i, 1.4, 1.7, 2.3), 0.5, j - 9, 0.03, 0.2, lp=2500), 0.45, 0.1)), size=0.6, wet=0.14)
+
+
+@sound("boss", 2)
+def treant_warn_wave(rng, i):
+    # Both fists are going up: two hollow knocks, then the ground rumbles. Jump.
+    j = rng.uniform(-0.5, 0.5)
+    knock = lambda at: cut(KNOCK, at, 0.6, j - 7, 0.14, lp=3000)
+    return deep(rng, 1.7, *even(
+        (knock(take(i, 0.01, 6.07)), 0.9),
+        (knock(take(i, 2.27, 8.53)), 1.0, 0.34),
+        (rising(part(QUAKE, take(i, 0.8, 2.4), 1.0, j - 3, 0.2, lp=450), 0.75, 2.0, 1.2), 0.7, 0.45),
+        (rising(lowpass(saw(glide(0.9, (0, 52), (0.9, 66)), 0.9), 240), 0.65), 0.3, 0.5)), size=0.9, wet=0.18, air=0.0, bass=-6.0)
+
+
+@sound("boss", 2)
+def treant_warn_vines(rng, i):
+    # Roots stir under you: a dry rustle and ticking, growing, with no knock to it.
+    j = rng.uniform(-1.0, 1.0)
+    s = 1.4
+    soil = grains(rng, s, points(s, (0, 25), (1.1, 170), (s, 30)), 250, 1600, 0.009) * swell(s, 1.05, 1.2, 1.4)
+    roots = part(TREE_FALL, take(i, 0.6, 1.2), s, j - 7, 0.15, hp=180, lp=2600)
+    move = part(WOOD_MOVE, take(i, 0.1, 1.2), 1.0, j - 10, 0.1, hp=150, lp=2200)
+    return mix(rng, 1.5, *even(
+        (soil, 0.8),
+        (rising(roots, 1.0, 1.2, 1.4), 0.9),
+        (rising(move, 0.6), 0.6, 0.25)), size=0.7, wet=0.16)
 
 
 # --- The boss ----------------------------------------------------------------
@@ -756,6 +859,169 @@ def keeper_death(rng, i):
         (cut(WAVE_HIT, 0.0, 3.0, -8, 1.0), 0.9, 2.2),
         (part(SURF, 16.5, 4.0, -3, 0.6), 0.5, 2.4),
         (cut(BELL, 0.05, 4.0, -12, 1.8), 0.6, 3.6)), size=2.2, wet=0.26)
+
+
+# --- The Keeper's call and warnings, and the tide -------------------------------
+
+@sound("keeper")
+def keeper_call(rng, i):
+    # Called out of the harbour: a buoy bell struck far down, the sea drawing back and iron groaning, over a drone
+    # that grows until it lands (the arrival's windup, 3.6 s).
+    s = 4.5
+    drone = lowpass(drive(saw(glide(s, (0, 44), (3.6, 49), (s, 46)), s) + saw(glide(s, (0, 46.8), (3.6, 52), (s, 49)), s), 1.3), 240)
+    buoy = struck(rng, 2.4, body(174.0, [0.5, 1.0, 1.19, 1.5, 2.0, 2.74, 3.76]), 1.1, 0.35, 0.002)  # a bell's partials
+    return deep(rng, 1.5, *even(
+        (buoy, 0.8),
+        (buoy, 0.55, 1.8),
+        (rising(drone, 3.6, 1.5, 1.3), 0.7),
+        (rising(part(ROCKS_SURF, 3.0, s, -9, 1.0, lp=600), 3.4), 0.8),
+        (rising(part(HAUNTED_METAL, 4.6, 2.9, -10, 0.4, lp=800), 1.8), 0.55, 1.4)), size=1.2, wet=0.26)
+
+
+@sound("keeper", 3)
+def keeper_warn_blow(rng, i):
+    # Claw or anchor: iron dragged taut and a dull clank.
+    j = rng.uniform(-0.8, 0.8)
+    return mix(rng, 1.6, *even(
+        (cut(SCRAP, 0.0, 0.7, j - 10, 0.22, lp=2600), 0.8),
+        (cut(CHAIN_HIT, 0.0, 0.5, j - 12, 0.14, lp=2400), 1.0, take(i, 0.16, 0.2, 0.24)),
+        (cut(BARREL, take(i, 0.01, 2.14, 4.55), 0.6, j - 9, 0.14, lp=1500), 0.6, 0.02)), size=0.7, wet=0.16)
+
+
+@sound("keeper", 2)
+def keeper_warn_spout(rng, i):
+    # The sea gathers under your feet: a gulp of water and bubbles welling up.
+    j = rng.uniform(-1.0, 1.0)
+    s = 1.1
+    well = lowpass(bubbles(rng, s, points(s, (0, 12), (0.9, 70), (s, 10)), 120, 420, 0.045), 1100) * swell(s, 0.85, 1.0, 1.5)
+    slosh = part(SLOSH, take(i, 0.1, 0.5), 1.0, j - 6, 0.05, lp=2600)
+    return mix(rng, 1.5, *even(
+        (well, 1.0),
+        (slosh, 0.8),
+        (thump(0.3, 120, 55, 0.05, 0.09), 0.45)), size=0.6, wet=0.15)
+
+
+@sound("keeper", 2)
+def keeper_warn_wave(rng, i):
+    # The sea draws itself up: one short low blast of the harbour's horn and the shingle dragged back.
+    j = take(i, 0.0, -1.0)
+    s = 1.8
+    return deep(rng, 1.7, *even(
+        (rising(part(HORN, 0.45, 1.3, j - 2, 0.12, lp=900), 0.5, 0.6, 1.5), 1.0),
+        (rising(part(ROCKS_SURF, take(i, 5.0, 9.0), s, -5, 0.2, hp=90, lp=1500), 1.35, 1.8, 1.2), 0.7, 0.25)),
+        size=1.2, wet=0.2, air=-3.0)
+
+
+@sound("keeper")
+def keeper_warn_lamp(rng, i):
+    # The lamps are being lit: a heavy switch, then a mains hum swelling and crackling.
+    s = 1.5
+    hum = rising(part(HUM, 6.0, s, -2, 0.05, lp=900), 1.2, 1.4, 1.6)
+    return mix(rng, 1.6, *even(
+        (cut(LEVER, 0.25, 0.5, -9, 0.12, lp=2500), 0.9),
+        (hum, 0.9, 0.08),
+        (rising(part(ARC, 0.9, 1.1, -10, 0.1, lp=1800), 0.85), 0.45, 0.3)), size=0.7, wet=0.16)
+
+
+@sound("world")
+def tide_horn(rng, i):
+    # The harbour's horn, very far off: two long low calls. The sea is coming back.
+    call = lambda semi: rising(part(HORN, 0.4, 1.7, semi, 0.25, lp=650), 0.7, 0.7, 1.4)
+    return deep(rng, 1.4, *even(
+        (call(-3), 1.0),
+        (call(-4), 0.85, 1.75),
+        (rising(part(ROCKS_SURF, 12.0, 3.6, -6, 0.8, lp=500), 2.2), 0.25)), size=3.0, wet=0.4, air=-4.0)
+
+
+# --- The Walker: steel and hydraulics -------------------------------------------
+
+def hydraulic(at, length, semi, attack=0.02, tau=None, lp=2200):
+    """A ram moving: the hiss of its valve, with the sharp top off."""
+    return part(STEAM, at, length, semi, attack, tau, hp=110, lp=lp)
+
+
+def motor(seconds, low, high):
+    """A heavy motor taking up the load: a low rough hum, nothing that whistles."""
+    f = glide(seconds, (0, low), (seconds * 0.6, high), (seconds, low * 1.1))
+    x = drive(saw(f, seconds) + 0.7 * saw(f * 1.013, seconds), 2.0)
+    return lowpass(x, 420) * swell(seconds, seconds * 0.6, 0.8, 1.6)
+
+
+@sound("walker", variants=4)
+def walker_shot(rng, i):
+    # A short heavy gun: the charge, the barrel's iron and the recoil taken up.
+    j = rng.uniform(-0.8, 0.8)
+    return mix(rng, 1.9, *even(
+        (cut(CANNON, 0.0, 0.16, j + 1, 0.035, lp=6000), 1.0),
+        (cut(IRON, take(i, 1.81, 3.6, 5.36, 7.04), 0.14, j - 4, 0.03, lp=5000), 0.6),
+        (thump(0.18, 180, 58, 0.018, 0.045), 0.6),
+        (hydraulic(take(i, 0.03, 2.43, 4.85, 7.23), 0.13, j - 4, 0.01, 0.04, 2400), 0.25, 0.03)), size=0.25, wet=0.08, bass=-5.0)
+
+
+@sound("walker", variants=2)
+def walker_rail(rng, i):
+    # The turret comes up for 0.2 s (WalkerRig.SWAP_TIME), then a dull discharge that shakes the frame.
+    j = rng.uniform(-0.5, 0.5)
+    return mix(rng, 1.8, *even(
+        (hydraulic(take(i, 0.05, 2.45), 0.22, j - 3, 0.03), 0.3),
+        (cut(CHAIN_HIT, 0.0, 0.15, j - 9, 0.04, lp=2500), 0.3, 0.13),
+        (cut(CANNON, 0.06, 0.8, j - 5, 0.2, lp=4000), 1.0, 0.2),
+        (cut(ARC, 0.06, 0.8, j - 7, 0.18, hp=150, lp=3500), 1.0, 0.2),
+        (thump(0.6, 150, 36, 0.05, 0.17), 0.6, 0.2),
+        (cut(IRON, take(i, 8.71, 10.36), 0.7, j - 8, 0.2, lp=4000), 0.55, 0.21)), size=0.8, wet=0.15, bass=-6.0)
+
+
+@sound("walker", variants=2)
+def walker_mortar(rng, i):
+    # Rams set the tube, then it thumps the shell out, hollow as a barrel.
+    j = rng.uniform(-0.6, 0.6)
+    return mix(rng, 1.6, *even(
+        (hydraulic(take(i, 2.4, 4.83), 0.22, j - 6, 0.03), 0.3),
+        (cut(BARREL, take(i, 6.86, 9.14), 0.8, j - 6, 0.2, lp=4000), 1.0, 0.2),
+        (cut(CANNON, 0.0, 0.5, j - 7, 0.12, lp=2200), 0.7, 0.2),
+        (thump(0.7, 130, 42, 0.05, 0.2), 0.65, 0.2),
+        (part(SMOKE, 0.0, 0.5, j - 5, 0.01, 0.14, lp=2600), 0.4, 0.22)), size=0.6, wet=0.14, bass=-5.0)
+
+
+@sound("walker", variants=2)
+def walker_leap(rng, i):
+    # Six rams let go at once and the weight of it leaves the ground.
+    j = rng.uniform(-0.6, 0.6)
+    return mix(rng, 1.5, *even(
+        (cut(LEVER, 0.25, 0.3, j - 6, 0.08, lp=2500), 0.7),
+        (hydraulic(take(i, 0.02, 7.22), 0.45, j - 4, 0.01, 0.13, 2600), 0.7),
+        (thump(0.3, 150, 55, 0.03, 0.08), 0.8),
+        (whoosh(GUST, 0.5, 0.14, j - 2, 80, 0.12), 0.7, 0.03)), size=0.5, wet=0.12)
+
+
+@sound("walker")
+def walker_overrun(rng, i):
+    # Up on its hind legs on straining rams, the blow at 0.38 s (WalkerRig.SLAM_AT), then the barrels start to turn.
+    spin = motor(1.1, 48.0, 92.0)
+    rattle = cut(SCRAP, 0.0, 0.7, -5, 0.3, lp=2400)
+    return mix(rng, 1.8, *even(
+        (hydraulic(2.42, 0.4, -7, 0.1), 0.4),
+        (motor(0.38, 42.0, 75.0), 0.45),
+        (cut(BARREL, 0.01, 1.0, -9, 0.3, lp=3500), 0.8, 0.38),
+        (cut(STONE, 0.31, 1.0, -7, 0.22), 0.8, 0.38),
+        (cut(BOOM, 0.05, 1.2, -2, 0.35), 0.6, 0.38),
+        (thump(1.1, 120, 34, 0.07, 0.3), 0.7, 0.38),
+        (spin, 0.4, 0.5),
+        (rattle, 0.3, 0.55),
+        (rattle, 0.24, 0.9)), size=0.9, wet=0.16, bass=-5.0)
+
+
+@sound("walker", variants=6)
+def walker_step(rng, i):
+    # Three steel toes a few milliseconds apart, dull on the ground.
+    j = rng.uniform(-1.5, 1.5)
+    toe = lambda n: cut(IRON, take(i + n, 1.81, 3.6, 5.36, 7.04, 8.71, 10.36), 0.09, j - 7 - n, 0.012, lp=2200)
+    return mix(rng, 1.2, *even(
+        (toe(0), 0.5),
+        (toe(1), 0.35, 0.014 * spread(rng, 0.4)),
+        (toe(2), 0.4, 0.028 * spread(rng, 0.3)),
+        (thump(0.09, 190, 80, 0.012, 0.022), 0.8),
+        (cut(ROCK, 0.03, 0.08, j - 5, 0.02, lp=1800), 0.3, 0.01)), size=0.2, wet=0.06, bass=-3.0)
 
 
 # --- World -------------------------------------------------------------------

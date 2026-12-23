@@ -31,6 +31,7 @@ var _model_path := ""
 var animator: PlayerAnimator
 var rig: WalkerRig
 var _rig_spec: Dictionary = {}  # CharacterDef.rig of the one that stands there
+var _size := 1.0  # ... and its CharacterDef.size
 var camera: Camera3D
 var _pivot: Node3D
 var _ring: MeshInstance3D
@@ -57,13 +58,29 @@ func _ready() -> void:
 	_pivot = Node3D.new()
 	_pivot.position.y = PEDESTAL_HEIGHT
 	add_child(_pivot)
-	show_model(Models.PLAYER)
+	# Every stage starts with the player's own choice: the menu's, and the lobby's.
+	show_character(Net.arg("character"))
 	camera = Camera3D.new()
 	camera.fov = FOV
 	camera.far = 400.0
 	add_child(camera)
 	camera.make_current()
 	_place()
+
+
+## The hero of this character (Content.character: "" or an unknown one is the first) on the pedestal: its model, its
+## accent, the colours the player dressed it in and what it throws.
+func show_character(id: String) -> void:
+	var def := Content.character(id)
+	if def == null:
+		show_model(Models.PLAYER)
+		return
+	set_accent(def.color)
+	show_model(Models.path_of(def.id), def.rig, def.size)
+	dress(Achievements.skin_of(def.id))
+	set_thrower(Abilities.owned(def.items).keys().any(func(ability: String) -> bool:
+		var weapon := (Content.abilities[ability] as AbilityDef).weapon
+		return weapon != null and weapon.kind == "throwing"))
 
 
 ## The hero in other colours, null for the usual ones.
@@ -74,15 +91,16 @@ func dress(wear: SkinDef) -> void:
 	var path := _model_path
 	_model_path = ""
 	if path != "":
-		show_model(path, _rig_spec)
+		show_model(path, _rig_spec, _size)
 
 
-## Puts the character with this model (Models.path_of) on the pedestal. p_rig: its CharacterDef.rig.
-func show_model(path: String, p_rig: Dictionary = {}) -> void:
+## Puts the character with this model (Models.path_of) on the pedestal. p_rig, p_size: its CharacterDef.rig and .size.
+func show_model(path: String, p_rig: Dictionary = {}, p_size: float = 1.0) -> void:
 	if path == _model_path:
 		return
 	_model_path = path
 	_rig_spec = p_rig
+	_size = p_size
 	if _thrown:
 		_thrown.kill()
 	_drop_spear()
@@ -106,6 +124,8 @@ func show_model(path: String, p_rig: Dictionary = {}) -> void:
 	if anim:
 		animator = PlayerAnimator.new(anim)
 	rig = WalkerRig.make(hero, p_rig)
+	if rig == null:  # a rig draws itself as big as it is
+		hero.scale *= _size
 	if rig:
 		rig.idles = true
 		rig.probe = _pedestal_under
@@ -133,7 +153,7 @@ func _process(delta: float) -> void:
 		animator.update(delta, _pivot.global_position, -_pivot.global_basis.z, true)
 	if rig:
 		var up := _pivot.global_basis.y
-		rig.update(delta, _pivot.global_position + up * SurfaceWalk.RIDE, up, -_pivot.global_basis.z, true)
+		rig.update(delta, _pivot.global_position + up * SurfaceWalk.RIDE * _size, up, -_pivot.global_basis.z, true, _size)
 	if is_instance_valid(_return) and not _return.is_queued_for_deletion() and _return.advance(delta):
 		_return.queue_free()
 

@@ -53,6 +53,7 @@ func _run() -> void:
 
 
 func _check_saving_and_going_on() -> void:
+	GameModeDef.select("trial")
 	RunOptions.select({"difficulty": "hard", "modifiers": ["last_life"]})
 	_make_world({})
 	await _frames(3)
@@ -121,7 +122,7 @@ func _check_saving_and_going_on() -> void:
 	var lobby := Lobby.new()
 	add_child(lobby)
 	var settings := MatchSettings.new()
-	settings.merge({"difficulty": "hard", "modifiers": ["last_life"]})
+	settings.merge({"mode": "trial", "difficulty": "hard", "modifiers": ["last_life"]})
 	lobby.setup_server(_world, settings, true, "secret")
 	lobby.members[9] = {"character": "", "ready": false, "host": true}
 	_check("its settings are not to be changed in the lobby", [lobby.change_settings(9, {"difficulty": "normal"}),
@@ -237,6 +238,13 @@ func _check_files() -> void:
 		var save := good.duplicate(true)
 		_put(save, bad[1], bad[2])
 		_check("%s is broken" % bad[0], _load(save).error, "broken")
+	var old := good.duplicate(true)
+	old.level.mode = "story"
+	old.level.options.modifiers = ["last_life"]
+	_check("a story saved with modifiers, from before the trials, goes on as a trial",
+		[_load(old).save.level.mode, _load(old).save.level.options.modifiers], ["trial", ["last_life"]])
+	old.level.options.modifiers = []
+	_check("... one without stays the story", _load(old).save.level.mode, "story")
 	var deep: Variant = 1
 	for i in RunSave.MAX_DEPTH + 2:
 		deep = [deep]
@@ -360,7 +368,7 @@ func _check_menu() -> void:
 	screen.show_state({"open": true, "countdown": 0.0, "settings": settings, "host_known": true,
 		"members": [[1, "Anna", "cyborg", false, true]], "resumed": true}, 1)
 	_check("the lobby of a saved run: nothing to set, even for the host", [screen.friendly_fire.disabled,
-		screen.difficulty_button.disabled, screen._host_note.text], [true, true,
+		screen.difficulty_cards.normal.disabled, screen._host_note.text], [true, true,
 		str(TranslationServer.translate("LOBBY_RESUMED"))])
 	screen.queue_free()
 	Net.args.erase("run-save")

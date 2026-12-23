@@ -107,7 +107,7 @@ const LIFE := ["shellback", "farwing", "coast_spray", "ash"]
 
 static func register(api: ModApi) -> void:
 	# The horn that says the sea is coming back.
-	api.sound({"id": "tide_horn", "subtitle": "CAPTION_TIDE_HORN", "files": ["sounds/boss/boss_warning_01.wav"], "volume_db": -9.0, "priority": 1,
+	api.sound({"id": "tide_horn", "subtitle": "CAPTION_TIDE_HORN", "files": ["sounds/world/tide_horn_01.wav"], "volume_db": -6.5, "priority": 1,
 		"pitch_random": 0.0, "volume_random_db": 0.0})
 	api.planet({"id": ID, "atmosphere": AIR, "rules": RULES, "common_pieces": false, "blocks": DIR,
 		"textures": DIR + "/textures", "scatter": DIR + "/scatter", "vista": DIR + "/vista", "tide": TIDE,

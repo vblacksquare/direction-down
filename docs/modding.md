@@ -227,7 +227,7 @@ never checked. Private repositories are not supported.
 | `api.rarity({...})` | Rarity: `id` (its name is `RARITY_<ID>` in `lang/ru.json`), `color`, `weight` (how often enemies get its items; chests have their own weights), `pickup_sound`, `mark` and `blind_colors` (see [Accessibility](#accessibility)) |
 | `api.pack({...})` | Pack of cards: `id`, `weight` (its chance against the other packs in a chest, default 100; 0: never), `color` (its accent in the item browser); its name is `PACK_<ID>` in `lang/ru.json`, a description `PACK_<ID>_DESC` is optional. Core has `base`, the cards that only raise stats (`mods/core/base_pack.gd`), `harvest`, on hit and on kill (`mods/core/harvest_pack.gd`), `brink`, risk, movement and abilities (`mods/core/brink_pack.gd`), and `innate`, what characters start with (`mods/core/innate_pack.gd`). Every pack with items gets a page in the item browser (hook `items.page`) |
 | `api.item({...})` | Item (a card): `id`, `pack` (id of the pack it belongs to; without one neither chests nor the director give it, which is right only for the own items of elites and bosses, made `hidden`), `rarity`, `stats` (value per copy), `mana_stats` and `mana_neutral` (see [Stats and item texts](#stats-and-item-texts)), `values` (numbers of its behaviour), `triggers` (what it does, see [Items that act](#items-that-act)), `enemy_allowed`, `chest_allowed`, `droppable` (see Passing items), `ability` (id of the ability it grants), `enemy_attacks` (attacks an enemy carrying it uses, see Bosses), `hidden`, `innate` (see Movement), `mounts`, `particles`, `particle_color` (see [Accessories](#accessories)) |
-| `api.enemy({...})` | Enemy: `id`, `health`, `speed`, `damage`, `attack_range`, `attack_cooldown`, `radius`, `height`, `cost`, `gold`, `min_difficulty`, `weight`, `color`, `control_resist`, `mass` (how hard it is to push, see [Weight of blows](#weight-of-blows)), `model` (.glb; an animated one times the attack, see `tools/blender/ANIMATION.md`); ranged: `projectile`, `preferred_range`, `spread` (degrees); flying: `fly_height`; climbing walls of any height and over other enemies (a pressing horde piles up, riders move with what they stand on): `climbs`; how far such a melee climber leaps at a player hanging within it, or down onto one below: `pounce` (metres, 0: never); leaping onto ledges and onto enemies in the way, then running over their backs: `jump_height` (metres); a short scramble over a body in its way, for one that does not leap: `hop` (metres, see [Enemy movement](#enemy-movement)); sounds: `attack_sound`, `death_sound`; marks on the ground: `tracks`, `remains`; how its body goes: `death`, `death_view`, see [Enemy deaths](#enemy-deaths); a boss: `boss`, see Bosses; its own mind: `behavior`, see [Enemy behaviour](#enemy-behaviour) |
+| `api.enemy({...})` | Enemy: `id`, `health`, `speed`, `damage`, `attack_range`, `attack_cooldown`, `radius`, `height`, `cost`, `gold`, `min_difficulty`, `weight`, `color`, `control_resist`, `mass` (how hard it is to push, see [Weight of blows](#weight-of-blows)), `model` (.glb; an animated one times the attack, see `tools/blender/ANIMATION.md`); ranged: `projectile`, `preferred_range`, `spread` (degrees); flying: `fly_height`; climbing walls of any height and over other enemies (a pressing horde piles up, riders move with what they stand on): `climbs`; how far such a melee climber leaps at a player hanging within it, or down onto one below: `pounce` (metres, 0: never); leaping onto ledges and onto enemies in the way, then running over their backs: `jump_height` (metres); a short scramble over a body in its way, for one that does not leap: `hop` (metres, see [Enemy movement](#enemy-movement)); sounds: `attack_sound`, `death_sound`; marks on the ground: `tracks`, `remains`; how its body goes: `death`, `death_view`, see [Enemy deaths](#enemy-deaths); how it holds itself when worn down: `bearings`, see [Worn down and hit hard](#worn-down-and-hit-hard); a boss: `boss`, see Bosses; its own mind: `behavior`, see [Enemy behaviour](#enemy-behaviour) |
 | `api.enemy_attack({...})` | Telegraphed attack of an enemy, see Bosses |
 | `api.fauna(planet_id, {id: weight})` | Who lives on a planet, see [Who lives where](#who-lives-where) |
 | `api.attack_shape({...})` | A new shape for them: `id`, `outline`, `aim`, `strike`, `draw`, see Bosses |
@@ -249,6 +249,7 @@ never checked. Private repositories are not supported.
 | `api.weather({...})` | A kind of weather, see [Weather](#weather) |
 | `api.dials({...})`, `api.dial({...})` | Turns time, sizes, damage and other multipliers of the game; adds one of your own, see [Dials](#dials) |
 | `api.mode({...})` | A game mode, see [Game modes and levels](#game-modes-and-levels) |
+| `api.threat({...})` | A stage of threat the HUD shows the difficulty by, see [Stages of threat](#stages-of-threat) |
 | `api.difficulty({...})`, `api.modifier({...})` | A difficulty of the run, a twist to play it with, see [Difficulty and run modifiers](#difficulty-and-run-modifiers) |
 | `api.action({...})`, `api.movement({...})`, `api.motor_state({...})` | A key, the numbers of the movement, state of a move of your own, see [Movement](#movement) |
 | `api.map_object({...})` | Something on the map that can be used once, see [Map objects](#map-objects) |
@@ -455,6 +456,11 @@ world.currencies.add(player, "echo", 3.0, "kill")   # server; "currency.gain" ma
 world.currencies.spend(player, "echo", 3.0)         # server; false if there is not enough
 world.currencies.of(player, "echo")                 # server: anybody; client: this player
 ```
+
+A player who is paid sees it: the purse at the top left counts up and shows "+3". What a container or a camp pays also
+bursts out of it and flies to them (the effect `gain`, see [Effects](#effects)); that goes for a currency added from
+`object.used`, `camp.cleared` or an object's `choose`, and for `world.currencies.add(player, id, amount, reason, position)`
+with a place of your own.
 
 `keep` false leaves it behind with each planet; `always` true shows it even at zero. Everything is cleared when a run
 starts over.
@@ -781,6 +787,11 @@ Fields: `speed` (m/s), `gravity` (0 = straight; above 0 the shooter lobs it), `r
 (> 0: bursts on landing and hurts everyone in range), `color`, `hit_sound` (played where it hits), `mark` (what it leaves on the ground),
 `comes_back` (turns back to its shooter at the end instead of vanishing) and `return_speed`.
 
+Two more are looks, effect ids ([Effects](#effects)) a client draws: `impact_vfx` where it hits or bursts, in place of
+`projectile_impact` (`args` `radius` of the splash, `dir` its velocity), and `trail_vfx` behind it as it flies, many
+times a second (`args` `dir`, its velocity; keep it cheap). `projectiles.explode` takes such an id as its last argument
+to draw its burst with (`args` `radius`), in place of the ring and the scorch.
+
 An enemy with `"projectile": "<id>"` becomes ranged: it keeps `preferred_range` from its target, circles it, and
 fires when the target is within `attack_range` and in sight; `damage` is the projectile's damage. With an
 animated model the shot leaves from the attack's socket when the animation throws it. Projectiles
@@ -1023,6 +1034,7 @@ func _use_leap(world: World, caster: Dictionary, _stacks: int) -> void:
 | `mana_cost`, `cooldown` | Cooldown restores one charge |
 | `charges`, `charges_per_extra_copy` | Base charges and extra ones per item copy after the first |
 | `upgrades` | What its level improves, see [Levels](#levels) |
+| `facts` | The numbers its tip and the character selection tell, see [Numbers in the tip](#numbers-in-the-tip) |
 | `predict` | `func(motor, frame, stats, stacks)`. Runs on both sides, so it may only read its arguments and change `motor` |
 | `use` | `func(world, caster, stacks)`, server only |
 | `enemy_range` | > 0: enemies carrying the item use it too, at a player within this many metres |
@@ -1048,6 +1060,30 @@ seconds of a slow step come first, for a push-off) and
 
 The server checks charges and mana, spends them and runs `predict` in the same input frame as the
 owning client, so the client moves at once and the server agrees. Everything else goes into `use`.
+
+### Numbers in the tip
+
+A tip lists what the weapon definition already says (damage, rounds, times, range) and the mana and cooldown. Every
+other number goes into `facts`, filled from the constants the code uses, so the two cannot differ:
+
+```gdscript
+const DAMAGE := 40.0
+const RADIUS := 5.0
+api.ability({"id": "nova", "use": _use_nova, "facts": [
+	{"name": "damage", "value": DAMAGE},
+	{"name": "radius", "value": RADIUS, "unit": "UNIT_METRES"}]})
+```
+
+| Key | Meaning |
+| --- | --- |
+| `name` | Its words are `ABILITY_<ID>_<NAME>`, else `FACT_<NAME>`, with `%s` for the number. The game has `DAMAGE`, `ROUND_DAMAGE`, `CHARGED_DAMAGE`, `CHAIN_DAMAGE`, `RANGE`, `RADIUS`, `DISTANCE`, `TIME`, `STUN_TIME`, `SLOW_TIME`, `JUMPS`, `CHAIN_REACH`, `MANA_HIT` |
+| `value` | The number |
+| `unit` | A translation key or plain text after it (`UNIT_METRES`, `UNIT_SECONDS`, `%`) |
+| `count` | Above 1 it reads `3×7`: so many of them at once |
+| `damage` | A blow: in a run the tip shows it with the hero's `damage_pct` and the `player_damage` dial, in the menu as it is. True by default for the name `damage` |
+
+`reach` of a definition is not shown: it tells the test bot how far to press from. Say `range` in `facts` if the
+player should know it. A tip can't know what a hook does to a blow, so say that in the description.
 
 ### Levels
 
@@ -1380,6 +1416,12 @@ api.character({"id": "berserker", "items": {"axe": 1, "armor_plate": 2}})
 `stats` gives the character's body values of its own instead of the stats' defaults (`"stats": {"move_speed": 4.5,
 "speed_up_time": 0.3}`: slower than the rest and gathering speed, as the spearman does); items add to them (since API 1.16, as are `speed_up_time` and a character's `rig` and `without`).
 
+`size` is how big the character's body is next to an ordinary one, 1 by default (since API 1.17; the Walker is 0.7):
+it is drawn, collided with, hit and climbing at this size, and the camera comes a little closer to a small one. Its
+strength is not touched: its attacks reach as far as anyone's, and speed, jumps and health are its stats. The stat
+`size_pct`, `world.set_body` and the `player_size` dial multiply on top, and these grow the reach of attacks as they
+always did. In a mod's ability, take `p.size_scale()` for a place on the body and `p.growth()` for a reach.
+
 A weapon swung with the hero's combo gets its weight from three calls (the knives in `mods/core/main.gd` are the
 full example):
 
@@ -1420,6 +1462,15 @@ A turret is a scene of its own: `Gun` tilts, `Muzzle_1`, `Muzzle_2`... on it are
 `p.world.fx_shot(p, reach)` draws the shot from its muzzle. `p.rig.slam()` rears up and strikes the ground
 `WalkerRig.SLAM_AT` seconds later. Walking, jumping, landing, being hurt, dying and getting up need nothing.
 Materials with `glow` in their name go out with it.
+
+For the look of firing: a gun with barrels of its own, `Barrel_1`, `Barrel_2`... (in the order of the muzzles), kicks
+back the one that fires; `p.rig.warm(ability, 0.05)` heats that ability's barrels, and meshes named `Barrel...` glow red
+until they cool; `p.rig.brace(power, delay)` shoves the whole machine back on its legs for a heavy blow;
+`p.rig.muzzle_transform(fallback)` is the next muzzle and the way it points (-Z); `p.rig.jolt(way, power)` rocks it.
+`p.rig.overdriven = true` lights the seams of its hull. A `rig` may also carry `"attach": func(rig: WalkerRig)`, called
+once when the model is built, to hang effects of your own on it: the signals `took_off`, `leapt`, `landed(hard)`,
+`rig.footholds()` (`[place, normal]` under each foot), `rig.on_body(point)` (a point of the model at rest, on the body as
+it hangs now) and `rig.up()`.
 
 ### Weapon classes
 
@@ -1472,8 +1523,8 @@ on an ability says what its "show" button makes the hero do: `"attack"` (the def
 `"throw"`, `"cast"` or `""` (no button).
 
 **A model of its own.** `"model": "models/knight.glb"` on a character replaces the hero in the match, for every player,
-and in the character selection. It is drawn in metres as it was exported, standing on its origin and facing -Z; the body
-that is hit stays 1.8 m high and 0.8 m wide. A surface with a texture keeps its material; the others are cel shaded in
+and in the character selection. It is drawn in metres as it was exported, standing on its origin and facing -Z, times the
+character's `size`; the body that is hit is 1.8 m high and 0.8 m wide, times `size` too. A surface with a texture keeps its material; the others are cel shaded in
 their colour, and the ones named `body` and `neon` take the game's.
 
 - *Any figure* with an `AnimationPlayer` plays its clips by name: `idle` (without it nothing moves), `walk`, `run`,
@@ -1576,6 +1627,7 @@ same lookup, so a change reaches every use of them:
 | `shockwave` | The ring of a stamp on the ground | `radius` |
 | `ability` | The ring where an ability was used | |
 | `treasure` | A container falling open | |
+| `gain` | Money just paid: coins burst out of what paid and fly to the player, "+$25" over the spot (payments close by add up) | `amount, currency` ("" gold), `player` |
 | `ghost_lightning` | The bolt of the ghost hand and its chain | `from, to, hand, skin, power` |
 | `ghost_splash` | Ghostly liquid splashing off a body | `dir, power` |
 | `ghost_grasp` | The giant hand (`size` and `duration` do nothing: its times are the server's) | `radius, seconds, viewer, middle` |
@@ -1601,6 +1653,27 @@ what it names.
 - A character swaps effects for its own players: `"vfx": {"tracer": "my_tracer", "dash_trail": "my_trail"}`, for
   `tracer`, `impact`, `shockwave`, `ghost_lightning` and `dash_trail`. An ability has `"vfx": {"use": id}` (where it is
   used; without a `play` it replaces the ring) and, for a shotgun, `"tracer"` (seen by its owner).
+
+The Walker's effects are effects of the mod `core` (`src/client/walker_fx.gd`), so registering one of these ids again
+recolours, resizes or redraws it:
+
+| id | What | What `args` holds besides `position` |
+| --- | --- | --- |
+| `walker_tracer`, `walker_round` | A round of the twin guns, of the rotary: flash, casing, line and hit | `from, to` |
+| `walker_rail_charge` | Light gathering on the rails before the shot | `rig, seconds` |
+| `rail_beam` | The rail's line, its wake, the hole and the bursts out of bodies | `from, to` |
+| `walker_mortar_fire` | The shot of the mortar | `dir, ground` |
+| `walker_shell_trail`, `walker_mortar_mark`, `walker_mortar_blast` | The shell's trail; where it will land (its shooter only); the explosion | `dir`; `radius, seconds`; `radius` |
+| `walker_push_off`, `walker_landing`, `walker_smear` | The leap: the claws push off, bite in, and the light dragged in the air | `footholds, up`; `footholds, up, hard`; `lines` |
+| `walker_overrun`, `walker_overrun_burst` | The ultimate's blow on the ground; the bodies it throws | `radius, up, dir, claws`; `radius` |
+| `walker_vent` | Steam from a vent, smoke off hot barrels | `dir` |
+
+The blows that show an area (`radius`) are drawn as wide as the area: keep it so in a redraw.
+
+`FxMotes.of(parent)` throws the small things such effects are made of, pooled, one draw call a kind, moved on the GPU:
+`spark`, `puff` (smoke, dust, steam), `bit` (a casing, a chip of stone), `tracer`, `star` (a muzzle flash) and `lamp` (a
+short light). Thin their number with `FxMotes.some(count, at)`, which follows the particle and intensity settings and a
+busy fight (`src/client/fx_motes.gd`).
 
 ### Animations
 
@@ -1857,7 +1930,10 @@ clock. A level without a tide ignores all of it, so such a boss works anywhere. 
 slow it.
 
 **Attacks** are telegraphed in the danger colour, warn with `warn_sound` and land `windup` seconds later; the
-server decides who is still inside. `shape`:
+server decides who is still inside. Each kind of attack of the base bosses has a warning of its own, so that a player
+learns it: `boss_call` (a boss arriving), `boss_warning` (a blow), `treant_warn_wave` (jump), `treant_warn_vines`,
+`keeper_call`, `keeper_warn_blow`, `keeper_warn_spout`, `keeper_warn_wave`, `keeper_warn_lamp`. A mod names any of them
+or brings its own; registering an id again (`api.sound`) replaces that warning. `shape`:
 
 | Shape | What it does | Keys besides `damage`, `damage_type`, `windup`, `cooldown`, `recover`, `min_range`, `max_range` |
 | --- | --- | --- |
@@ -1921,6 +1997,21 @@ whose model is animated; a model without them plays its `attack` clip. The boss'
 during its telegraph the same way, and a boss model with `roar` and `death` clips bellows on a new phase and
 stays lying for a while when killed. See `tools/blender/ANIMATION.md`.
 
+### Worn down and hit hard
+
+Any animated enemy, boss or not, may show how much it has left and reel from a heavy blow. Both are looks only, on the
+clients; neither touches what the server does.
+
+- `"bearings": [0.66, 0.33]` on `api.enemy`: shares of full health, highest first. Under the first its movement takes
+  the clips `idle@2`, `walk@2` (and `run@2`, `hover@2`, ...), under the second `idle@3`, `walk@3`. A clip the model
+  lacks falls back to the lower bearing, then to the plain one, so `idle@3` alone works. Each time the bearing gets
+  worse the model's `roar` plays once it stands still. The Rotten Tree has three.
+- A model with a `stagger` clip plays it when a heavy blow lands (a finisher, a heavy hit or ability) on an enemy that
+  stands: at most once in 6 seconds (`EnemyView.STAGGER_REST`). Without the clip the body is only jolted.
+
+An enemy that dies nearly dead starts its `death` from that stance: make the clip begin in the pose of `idle@3`, or the
+body straightens at once before it falls.
+
 **Phases that count.** A phase may hold the boss at its threshold and change more than items (since API 1.16):
 `"gate": true` (one great blow stops there instead of jumping over the phase), `"immune": 2.0` (seconds nothing hurts it,
 then `boss.phase_started`) and `"attacks": ["frost_ring"]` (replaces what its items gave; `[]` none). `boss.phase` may
@@ -1929,6 +2020,39 @@ change `immune` and `attacks`, and clients hear `boss.changed` for their own bar
 **Which bosses a planet has.** A planet's `"boss": "frost_queen"` (or an array) names them; `"boss": []` leaves no
 boss point at all (the planet is won some other way, see [Objectives](#objectives), since API 1.16). A boss may also
 name planets itself, `boss: {"planets": ["ashen_coast"]}`, and waits there beside the planet's own.
+
+**The finale's looks.** What the way off the planet looks like is the client's own and the client hook `finale.look`
+changes it: it runs as each part is made, with `part` and its `look` (mutable).
+
+The part `sight`, what stands on the boss point and unfolds into the gun's sight (`OrbitalSight.LOOK`):
+
+| Key | What |
+| --- | --- |
+| `model` | A .glb with the mesh nodes `petal` (one of the five stones; its point is toward -Z, its face toward -Y), `dish`, `lens` and `key` (the broken ring). Surfaces whose material is named `sight_...` are the light; `native_stone` is painted as the towers are. `tools/blender/gun_sight.py` makes the game's |
+| `cold`, `locked` | The light while the gun is taking aim, and once it has it |
+| `shot`, `shot_core` | The shaft of fire of the shot and its core |
+
+What lies on the ground there has no collision: keep it no higher than a step.
+
+The part `fire`, the planet burning after the ship's shot (`Hellfire.LOOK`):
+
+| Key | What |
+| --- | --- |
+| `noise`, `cracks` | Pictures, seamless: a path of the game's or of a mod's (`user://` PNG too) |
+| `char_color`, `ash_color` | The burnt ground |
+| `ember_color`, `ember_deep` | The glow in its cracks, hottest and cooled |
+| `flame_core`, `flame_color`, `flame_edge` | The flames from the root to the tips |
+| `smoke_color`, `sky_color`, `horizon_color`, `dust_color` | The smoke, the sky it takes, the glow under it, the dust of the shot |
+
+`noise` holds four patterns, one a channel (broad, fine, ridged, one that bends the others), `cracks` wide cracks, fine
+cracks, a number for every slab and broad patches; `tools/blender/fire_textures.py` makes both, start from it.
+
+```gdscript
+func _mod_init() -> void:
+	api.on("finale.look", func(ctx: Dictionary) -> void:
+		if ctx.part == "fire":
+			ctx.look.flame_color = Color(0.2, 0.5, 0.9))
+```
 
 **Finales.** When the boss dies, `finale.start` runs with the boss's `finale`. `victory` wins the run at once.
 `evacuation` is the Rotten Tree's: the ship in orbit locks its gun on the boss point through the sight that unfolded there during
@@ -2126,16 +2250,22 @@ In the console: `rules`, `rule revive_time 2`, `rule revive_time reset`; `reset`
 
 ## Game modes and levels
 
-A match is played by a mode. The game has the story (`story`); a mod adds its own, and with more than one the host
-chooses in the lobby (a dedicated server: `"mode"` in `settings` of its config file, or `--mode=<id>`).
+A match is played by a mode. The lobby sorts the modes into two tabs, the story's chapters and the trials, and shows
+each as a card; the host chooses (a dedicated server: `"mode"` in `settings` of its config file, or `--mode=<id>`). The
+game has one chapter, «Начало» (`story`, the default), and one trial (`trial`): the same journey, with run modifiers.
+A mod adds its own of either kind.
 
 ```gdscript
 api.mode({"id": "journey", "hooks": {"finale.start": _go_on, "level.changed": _arrive}})
+api.mode({"id": "chapter_two", "tab": "story", "order": 1, "planet": "ice", "journey": true})  # a chapter
 ```
 
 | Field | Meaning |
 | --- | --- |
 | `id`, `name_key`, `desc_key` | The texts are `MODE_<ID>` and `MODE_<ID>_DESC` unless given |
+| `tab` | `"trial"`: the lobby's tab it is offered on; `"story"` makes it a chapter |
+| `order` | Where its card stands on the tab, lowest first (100); equal ones by id |
+| `run_modifiers` | Whether it is played with the [run modifiers](#difficulty-and-run-modifiers); `true` for a trial, `false` for a chapter |
 | `lose_when_all_dead` | `true`: the run is lost once nobody is alive |
 | `journey` | `false`: after an evacuation the run goes on to the next planet ([the journey](#the-journey)) |
 | `boss` | `true`: the boss point stands on the target site |
@@ -2159,6 +2289,16 @@ stands still until everybody has built it, then `level.changed` comes. The dead 
 - `level.choose` decides which level a new run begins on (by default the same as before) and may change any other choice.
 - `level.rules` gets `seed`, `stage`, `planet`, `data` and `mode`: build a different level by them. It runs on every computer, so go
   by nothing else, or the players will stand in different worlds.
+- The land itself is rules too: whether a run is flat (`relief_flat_chance`), how high the raised land is
+  (`highland_height`), how much of the map it takes (`highland_share`) and which shapes a run draws from
+  (`highland_shapes`, with shapes of your own). See [Relief](level-blocks.md#relief-levelrelief):
+
+```gdscript
+Hooks.connect("level.rules", func(ctx: Dictionary) -> void:
+	ctx.rules.relief_flat_chance = 0.0
+	ctx.rules.highland_height = 18.0)
+```
+
 - `world.level` is a new node after a change: do not keep the old one.
 
 **Planets.** A level lies on a planet: `api.planet` describes one, and the server names it for each level: the mode's
@@ -2174,8 +2314,8 @@ api.mode({"id": "expedition", "planet": "ice"})
 | Field | Meaning |
 | --- | --- |
 | `name_key`, `desc_key` | Its name and a line about it, shown as a level begins: `PLANET_<ID>` and `PLANET_<ID>_DESC` unless given. Without a name nothing is shown; the client hook `planet.title` changes it. `<name_key>_BORDER`, if translated, is what the fog past the border of its map says instead of `BORDER_WORDS` (hook `border.words`) |
-| `atmosphere` | Air, light, sky and colours: the keys of `LevelAtmosphere.DEFAULTS`, the ground's own too (`meadow_green`, `meadow_moss`, `meadow_dry`, `soil_color`, `grass_amount` 0 to 1). The client hook `level.atmosphere` changes them level by level |
-| `rules` | The keys of `LevelGenerator.DEFAULT_RULES`, before `level.rules` |
+| `atmosphere` | Air, light, sky and colours: the keys of `LevelAtmosphere.DEFAULTS`, the ground's own too (`meadow_green`, `meadow_moss`, `meadow_dry`, `soil_color`, `grass_amount` 0 to 1) and the water's: `water_color`, `water_clarity`, `water_waves`, `water_foam`, `water_flow` (1 as made, 0 none; looks only, nothing changes what is wet or deep). The client hook `level.atmosphere` changes them level by level |
+| `rules` | The keys of `LevelGenerator.DEFAULT_RULES`, before `level.rules`. A planet of its own has no [relief](level-blocks.md#relief-levelrelief) unless these say `"relief": true` |
 | `blocks`, `textures`, `scatter`, `vista` | Folders as for `api.level_blocks` and the others, for this planet only. What it lacks comes from the first planet |
 | `common_pieces` | `true`: it is also built of the pieces made for no planet in particular. A piece names its own in `planets` |
 | `weather` | Weather id -> its chance here (`{"rain": 3, "storm": 1}`); what is not named never comes. Without it all kinds come |
@@ -2245,14 +2385,15 @@ A mode with a `planet` of its own begins its journey there. `level.choose` may s
 
 ## Difficulty and run modifiers
 
-The host picks a difficulty in the lobby and may switch on any number of modifiers (since API 1.11). A dedicated server
-takes them from `server.cfg` or the command line:
+The host picks a difficulty in the lobby (since API 1.11) and, in a trial, may switch on any number of modifiers. A
+chapter of the story takes none: the server plays it without them however they are asked for, and keeps the choice for
+the next trial. A dedicated server takes them from `server.cfg` or the command line:
 
 ```json
-{"settings": {"difficulty": "hard", "modifiers": ["no_jump", "volatile"]}}
+{"settings": {"mode": "trial", "difficulty": "hard", "modifiers": ["no_jump", "volatile"]}}
 ```
 
-`--difficulty=hard --modifiers=no_jump,volatile`
+`--mode=trial --difficulty=hard --modifiers=no_jump,volatile`
 
 The difficulties of the game are `calm`, `normal` (the game as it is), `hard` and `merciless`; the modifiers `no_jump`,
 `volatile`, `bloodthirst`, `ambush`, `melting_gold`, `hunted` and `last_life` (all in `mods/core/run_options.gd`). The
@@ -2262,11 +2403,19 @@ army early. A mod adds its own in a both-side mod:
 
 ```gdscript
 # "order" places it in the list: calm 0, normal 1, hard 2, merciless 3.
-api.difficulty({"id": "nightmare", "order": 4, "dials": {"enemy_damage": 2.0}, "rules": {"elite_chance_max": 0.6}})
+api.difficulty({"id": "nightmare", "order": 4, "color": Color(0.6, 0.45, 0.85), "symbol": "skull",
+    "dials": {"enemy_damage": 2.0}, "rules": {"elite_chance_max": 0.6}})
 
 api.modifier({"id": "moon", "dials": {"gravity": 0.4},
     "hooks": {"run.started": func(ctx: Dictionary) -> void: print("low gravity")}})
 ```
+
+The lobby shows each difficulty as a card. `color` is its colour, `symbol` its sign: `"wave"`, `"diamond"` (the
+default), `"chevrons"`, `"skull"`, or the name of a picture in the mod's `icons` folder. The line on the card is made of
+the numbers themselves, «урон врагов +50% · рост угрозы +70%»: a dial's words are the text `TIER_<ID>` with `%s` for the
+change, a rule's `TIER_RULE_<ID>` with `%s` for the value (one between 0 and 1 is written as a percentage). The game has
+words for `enemy_damage`, `enemy_health`, `difficulty_growth` and `revive_health`; when one of a difficulty's dials or
+rules has none, its card shows the description instead.
 
 Their names are `DIFFICULTY_<ID>` and `MODIFIER_<ID>`, their descriptions the same with `_DESC` (say what changes, with
 the numbers). `dials` and `rules` are as for a mode; several that turn one dial are multiplied, of one rule the last by
@@ -2274,6 +2423,24 @@ id counts. A modifier's `hooks` run only while it is on, on the server and on ev
 a body can do (`stats.compute`, `move.before`) must do the same on both, anything that changes the match belongs to the
 server's hooks. What the run is played with: `RunOptions.difficulty`, `RunOptions.modifiers`, `RunOptions.has(id)`;
 `level.rules` gets it as `options`.
+
+### Stages of threat
+
+The HUD does not show the difficulty as a number but as a named stage, its name in its colour and a stroke that fills
+towards the next one; pointing at it (with the sheet open or the cursor's key held) says what the stage does and what
+the next one will, and about how long until it. The stages are data, a `both` mod's:
+
+```gdscript
+api.threat({"id": "doom", "from": 6.0, "color": Color(0.7, 0.36, 0.55)})     # moves one of the game's
+api.threat({"id": "the_end", "from": 8.0, "color": Color(0.9, 0.2, 0.3)})    # a new one, name THREAT_THE_END
+```
+
+The game's (`mods/core/threats.gd`): `quiet` 1.0, `wary` 1.5, `danger` 2.2, `hunt` 3.0, `onslaught` 4.0, `doom` 5.5.
+A stage only names and colours a range of difficulty. The numbers the tip shows are worked out from what the game goes
+by: the rules `enemy_health_per_difficulty`, `director_rate_*`, `elite_chance_*`, `enemy_item_*`, `kill_gold_exponent`,
+`alarm_difficulty_scale`, the dials `enemy_health`, `enemy_damage`, `difficulty_growth`, `EnemyDef.min_difficulty`,
+`EliteDef.min_difficulty`, `Fauna` and `AlarmDef`. What a mod does in a hook (`difficulty.compute`, `director.rate`,
+`level.fauna`) is not in the tip, except that the time to the next stage follows the growth actually seen.
 
 ## Achievements and unlocks
 
@@ -2563,6 +2730,7 @@ during a run unless a handler lowers it.
 | `boss.phase` | `world, enemy, def_id, phase` (1 = the first) and mutable `items` (what the phase gives), `tide` (where the phase calls the sea), `immune` (seconds nothing hurts it) and `attacks` (EnemyAttackDef ids that replace what its items give; null: those) |
 | `boss.killed` | `world, enemy, def_id` |
 | `finale.start` | `world, finale` (the boss's, default `victory`), `def_id, cancel`: `victory` wins the run at once, `evacuation` brings the landing zone and the void fog; cancel to stage your own ending, and end the run yourself with `world.finish_run(true)` |
+| `finale.look` | `part, look` (client, mutable): the look of a part of the finale as it is made, `sight` for the gun's sight, `fire` for the burning land: see [the finale's looks](#bosses-and-finales) |
 | `evacuation.start` | `world, position, rules` (mutable: the rules `evacuation_*` and what the boss changed): the boss is dead and the ship aims |
 | `evacuation.open` | `world, position, radius`: the ship has locked on, the landing zone is open |
 | `evacuation.leave` | `world, player, time` (mutable: seconds until departure), `cancel`: a player in the zone wants to leave, the void fog is about to come |
@@ -2601,7 +2769,7 @@ mods.
 | --- | --- |
 | `menu.ready` | `menu, box` (the main menu's column of buttons: add your own) |
 | `hud.ready` | `world, hud` (a CanvasLayer: add your own Controls) |
-| `lobby.ready` | `screen, box` (the lobby's column of server settings and mods: add your own) |
+| `lobby.ready` | `screen, box` (the column of the lobby's card of server mods: add your own) |
 | `ui.theme` | `theme` (Godot's default theme, in the game's look): change styleboxes, fonts, sizes and icons of all controls; the type `InkPanel` with a stylebox `panel` replaces the slabs of ink. Emitted at start and when UiStyle changes |
 | `hud.toast` | `world, hud, text, color, cancel`: a message is about to show at the top; change it or cancel it to show your own |
 | `hud.pickup` | `world, hud, item` (ItemDef), `cancel`: the band about an item just picked up is about to show |
@@ -2640,7 +2808,7 @@ mods.
 | `items.page` | `screen, item` (its ItemDef), `known` (false: not found yet, don't give it away), `box`: the item browser shows an item; add your own Controls to `box` |
 | `enemy.bars` | `world, bars`: every frame, before the health bars over enemies are drawn. Change, add or remove entries of `bars`: `key` (tells one bar from the others), `slots` (one enemy, or a crowd), `count, name, color, share` (0..1), `text` (on the bar), `effects` ([effect index, number] each), `position` (above the head), `wide` |
 | `projectile.draw` | `world` (the client's), `projectile` (its type), `thrown, owner, data, returning, age, dt, position, velocity` (the last two mutable): every frame of a drawn flight, looks only; to show what `projectile.fly` does on the server, register the same handler for both in a `both` mod |
-| `client.loading` | `world, screen, stage, planet, data`: a level starts to load behind `screen` (LoadingScreen, a CanvasLayer): add your own Controls, or change its `caption` or `plan` |
+| `client.loading` | `world, screen, stage, planet, data, work_ms`: a level starts to load behind `screen` (LoadingScreen, a CanvasLayer): add your own Controls, or change its `caption` or `plan`. `work_ms` (mutable, 6): milliseconds of each frame the loading may work; more loads sooner and moves the screen less smoothly |
 | `planet.title` | `world, planet` (id), `title, line, stage_line` (which stage of the journey, "" without one), `cancel`: a level begins and the name of its planet is about to show, with a line under it; change them, or cancel to show your own |
 | `border.words` | `world, planet` (id), `text, cancel`: the player is lost in the fog past the border of the map and words are about to show; change them, or cancel to show none |
 | `client.level_changed` | `world, stage, planet, data`: this client has built the next level (`world.level` is a new node): drop what you kept of the last one |
@@ -2651,7 +2819,7 @@ mods.
 | `camera.update` | `world, player` (the one the camera follows), `camera, distance, fov, delta`: every frame; `distance` (metres behind the shoulder, reached smoothly) and `fov` are mutable |
 | `boss.changed` | `world, stage, def_id, phase, phases`: the boss fight moved on, as this computer learns it |
 | `currency.changed` | `world, player, id, amount, before`: what a player has of a mod's currency changed |
-| `hud.update` | `world, player, vitals, abilities, items, effects, boss, hint, center, run_time, difficulty`: every frame, what the HUD shows of the player, for a HUD of a mod's own |
+| `hud.update` | `world, player, vitals, abilities, items, effects, boss, hint, center, run_time, difficulty, threat`: every frame, what the HUD shows of the player, for a HUD of a mod's own |
 <!-- client-hooks:end -->
 
 `client.event` gets everything the server shows players, as `kind` and `args`. Events are sent unreliably
@@ -2673,6 +2841,7 @@ and may be lost, so use them for effects, not for game state.
 | `unthrow` | peer id, position: a throw was cancelled |
 | `knife` | peer id |
 | `msg` | peer id, text key |
+| `gain` | currency id ("" gold), position, amount each got, peer ids: a container, a camp or a currency with a place has paid |
 | `ability` | peer id, ability index, position |
 | `vfx` | effect id, position, args (optional): a mod's own, see [Effects](#effects) |
 | `arcs` | from, ends (lightning) |

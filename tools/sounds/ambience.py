@@ -185,10 +185,13 @@ def call_beast(rng, i):
 @from_recordings
 @sound("ambience", 3, ogg=True)
 def call_bird(rng, i):
-    # A thin cry from high up: a bird of prey, pitched down until it is nobody's.
+    # One short cry from very high up: a bird of prey, far more than an octave down and dulled until it is nobody's,
+    # with the rush of air round it.
     at = [0.2, 5.45, 12.85][i]
-    x = recorded.part(KITE, at, 2.1 * 1.3, semi=-5.0 - i, hp=500.0)
-    return far(rng, x, 2.6, 0.9, 3800.0, 300.0)
+    x = recorded.part(KITE, at, 1.3, semi=-18.0 - i, attack=0.12, tau=0.45, hp=250.0, lp=1100.0)
+    x = x / (np.max(np.abs(x)) + 1e-9)
+    air = band(noise(rng, 1.3), 350, 900) * swell(1.3, 0.35, 1.0, 1.5)
+    return far(rng, layers((x, 0.55), (air, 0.55)), 2.6, 1.1, 1200.0, 200.0)
 
 
 @sound("ambience", 3, ogg=True)

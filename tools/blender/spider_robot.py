@@ -383,11 +383,16 @@ def turret_twin():
         p.hull([(x + w, y, z) for w in (-0.042, 0.042) for y in (-0.15, 0.08) for z in (0.13, 0.165)],
                PLATE, 0.008, 1.12)
         p.lathe([(0.066, 0.19), (0.066, 0.25), (0.056, 0.262)], "Y", (x, 0, 0.025), 12, FRAME, 1.2)
-        p.barrel([(0.046, 0.24), (0.042, 0.50), (0.062, 0.515), (0.066, 0.53), (0.066, 0.605), (0.058, 0.62)],
-                 0.040, 0.05, (x, 0, 0.025))
-        p.lathe([(0.052, 0.36), (0.052, 0.39)], "Y", (x, 0, 0.025), 12, FRAME, 1.2)
         p.box((0.09, 0.02, 0.06), (x, -0.252, 0.035), mat=FRAME, bevel=0.0, tone=0.6)
-    muzzles(p.build(*p.place), [(s * 0.105, 0.63, 0.025) for s in (-1, 1)])
+    obj = p.build(*p.place)
+    for number, s in enumerate((-1, 1), 1):  # each barrel kicks on its own, as its muzzle fires
+        x = s * 0.105
+        b = Part("Barrel_%d" % number)
+        b.barrel([(0.046, 0.24), (0.042, 0.50), (0.062, 0.515), (0.066, 0.53), (0.066, 0.605), (0.058, 0.62)],
+                 0.040, 0.05, (x, 0, 0.025))
+        b.lathe([(0.052, 0.36), (0.052, 0.39)], "Y", (x, 0, 0.025), 12, FRAME, 1.2)
+        b.build(obj)
+    muzzles(obj, [(s * 0.105, 0.63, 0.025) for s in (-1, 1)])
     return base
 
 

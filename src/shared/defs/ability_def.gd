@@ -17,6 +17,11 @@ var charges_per_extra_copy := 0
 ## items that grant it (Abilities.owned, `stacks` below) and has no top. The mod's code reads the numbers with
 ## upgrade() and the HUD's tip shows them, so both always agree.
 var upgrades: Dictionary = {}
+## The numbers its tip and the character selection tell, in this order, after those of its weapon:
+## {"name": String, "value": float, "unit": String = "", "count": int = 1, "damage": bool = name == "damage"}.
+## "damage" marks a blow: the tip of a run shows it with the hero's damage bonus. Fill them from the constants the
+## ability's code uses, so that they cannot differ. The words are ABILITY_<ID>_<NAME>, else FACT_<NAME>, with a %s.
+var facts: Array[Dictionary] = []
 ## Held down, it goes off again as soon as it is ready (weapons). Otherwise once per press.
 var hold := false
 ## A weapon attack: attack speed shortens its cooldown.
@@ -103,6 +108,11 @@ func _init(d: Dictionary = {}, p_mod_id: String = "") -> void:
 	movement = bool(d.get("movement", movement))
 	special = bool(d.get("special", special))
 	effects = d.get("effects", effects)
+	for fact: Variant in d.get("facts", []):
+		if fact is Dictionary and fact.has("name") and fact.has("value"):
+			facts.append(fact)
+		else:
+			push_error("[abilities] '%s': a fact needs a name and a value: %s" % [id, fact])
 	reach = float(d.get("reach", reach))
 	zone = float(d.get("zone", zone))
 	enemy_range = float(d.get("enemy_range", enemy_range))
@@ -125,6 +135,18 @@ func _init(d: Dictionary = {}, p_mod_id: String = "") -> void:
 			use = func(world: World, caster: Dictionary, _stacks: int) -> void: Weapons.use(world, caster, Content.abilities[own])
 		if not play.is_valid():
 			play = func(p: Player) -> void: WeaponFx.play(p, Content.abilities[own])
+
+
+## What one blow of it can deal before the hero's bonuses, as its tip lists them: its weapon's damage (of one pellet, of
+## one pulse of a beam) and every fact marked "damage".
+func damages() -> Array[float]:
+	var out: Array[float] = []
+	if weapon:
+		out.append(weapon.damage)
+	for fact in facts:
+		if bool(fact.get("damage", fact.name == "damage")):
+			out.append(float(fact.value))
+	return out
 
 
 ## A number of `upgrades` at this level.

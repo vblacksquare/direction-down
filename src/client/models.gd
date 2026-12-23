@@ -23,6 +23,8 @@ const TOON_VAT := preload("res://src/client/toon_vat.gdshader")
 
 static var _meshes: Dictionary = {}
 static var _parts: Dictionary = {}
+## Animation textures made ahead (MatchPrep), by data path; each is taken once.
+static var prepared_vat: Dictionary = {}
 
 
 ## The first mesh of the model, or null when the file is missing or holds no mesh.
@@ -121,6 +123,16 @@ static func set_vat(mat: ShaderMaterial, anim: EnemyAnim, texture: Texture2D) ->
 
 ## The vertex animation texture of a model, or null when its data is missing or damaged.
 static func vat_texture(anim: EnemyAnim) -> ImageTexture:
+	if prepared_vat.has(anim.data_path):
+		var made: ImageTexture = prepared_vat[anim.data_path]
+		prepared_vat.erase(anim.data_path)
+		return made
+	var image := vat_image(anim)
+	return ImageTexture.create_from_image(image) if image else null
+
+
+## The pixels of it, unpacked. Arithmetic and reading alone: on any thread.
+static func vat_image(anim: EnemyAnim) -> Image:
 	var width := anim.ids_per_row * 2
 	var height := anim.frames * anim.rows_per_frame
 	var size := width * height * 8  # RGBA half floats
@@ -129,7 +141,7 @@ static func vat_texture(anim: EnemyAnim) -> ImageTexture:
 	if data.size() != size:
 		push_warning("[models] bad vertex animation in %s" % anim.data_path)
 		return null
-	return ImageTexture.create_from_image(Image.create_from_data(width, height, false, Image.FORMAT_RGBAH, data))
+	return Image.create_from_data(width, height, false, Image.FORMAT_RGBAH, data)
 
 
 ## A copy of the mesh carrying, in CUSTOM0, normals averaged over every vertex at the same place across all
@@ -236,6 +248,30 @@ static func _surface_name(m: Mesh, surface: int) -> String:
 	return name
 
 
+## What player() makes of the hero's mesh once and keeps with it, in two steps that each fit a frame: MatchPrep does
+## them ahead of the first hero. A mod's own character is dressed as it is built.
+static func player_steps(path: String) -> Array[Callable]:
+	if (path != PLAYER and path != "") or not ResourceLoader.exists(PLAYER):
+		return []
+	var each := func(work: Callable) -> void:
+		var scene := load(PLAYER) as PackedScene
+		if scene == null:
+			return
+		var root := scene.instantiate()
+		for mi: MeshInstance3D in root.find_children("*", "MeshInstance3D", true, false):
+			work.call(mi.mesh)
+		root.free()
+	return [each.bind(_dress_hero), each.bind(with_rest_positions)]
+
+
+static func _dress_hero(m: Mesh) -> void:
+	if m.has_meta("toon"):
+		return
+	_toon_surfaces(m)
+	_hero_skin(m)
+	m.set_meta("toon", true)
+
+
 ## The hero: its skinned model (tools/blender/hero.py) with the skeleton, the AnimationPlayer holding its
 ## animations (see PlayerAnimator), "body" and "neon" surfaces set to the given materials, and the bone
 ## chains of the hair and of the jeans' rags swinging on SpringBoneSimulator3D nodes, kept off the body by
@@ -260,10 +296,7 @@ static func player(body: Material, neon: Material, path: String = PLAYER) -> Nod
 		root.free()
 		return null
 	for mi: MeshInstance3D in meshes:
-		if not mi.mesh.has_meta("toon"):
-			_toon_surfaces(mi.mesh)
-			_hero_skin(mi.mesh)
-			mi.mesh.set_meta("toon", true)
+		_dress_hero(mi.mesh)
 		mi.mesh = with_rest_positions(mi.mesh)
 		mi.mesh.set_meta("hero", true)
 		set_materials(mi, body, neon)
