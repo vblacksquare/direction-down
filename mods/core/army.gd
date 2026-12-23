@@ -107,6 +107,7 @@ func _register_enemies() -> void:
 		"min_difficulty": 2.0,
 		"weight": 0.3,
 		"control_resist": 30.0,
+		"mass": 4.0,  # it holds its ground
 		"color": WARM,
 		"model": "models/army_bulwark.glb",
 		"guard": {"angle": 65.0, "width": 3.2, "reach": 5.0, "reduction": 0.75, "sound": "army_block", "vfx": "burst",

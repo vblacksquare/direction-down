@@ -27,6 +27,9 @@ var color := Color(0.4, 1.0, 0.3)
 var model := ""
 ## Percent cut from the duration of control effects (bosses, elites). Damage over time is unaffected.
 var control_resist := 0.0
+## How hard it is to push, against a weapon's blow: 1 a spider. Up to EnemyShoves.LIGHT_MASS it can be lifted and
+## its attack interrupted. 0: by the size of its body. Bosses are never moved.
+var mass := 0.0
 ## Ranged attack: id of a ProjectileDef fired instead of hitting in melee ("" = melee).
 var projectile := ""
 ## A ranged enemy tries to stay this far from its target, metres (0 = 70% of attack_range).
@@ -95,6 +98,7 @@ func _init(d: Dictionary = {}, p_mod_id: String = "") -> void:
 	color = d.get("color", color)
 	model = str(d.get("model", model))
 	control_resist = float(d.get("control_resist", control_resist))
+	mass = maxf(float(d.get("mass", mass)), 0.0)
 	projectile = str(d.get("projectile", projectile))
 	preferred_range = float(d.get("preferred_range", preferred_range))
 	spread = float(d.get("spread", spread))

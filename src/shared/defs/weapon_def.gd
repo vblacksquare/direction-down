@@ -34,8 +34,9 @@ var proc := 1.0
 var reach := 30.0
 ## What flies (throwing, bow): its speed and drop are the projectile's own.
 var projectile := ""
-## How hard it shoves what it hits, m/s.
+## How hard it shoves what it hits and lifts it off the ground, m/s, before the body's mass (EnemyShoves).
 var knock := 0.0
+var lift := 0.0
 ## Rounds it holds; 0: never reloads.
 var magazine := 0
 ## Seconds the whole magazine takes, or each round if `reload_single`.
@@ -90,6 +91,7 @@ func _init(d: Dictionary = {}) -> void:
 	reach = float(d.get("reach", reach))
 	projectile = str(d.get("projectile", projectile))
 	knock = float(d.get("knock", knock))
+	lift = float(d.get("lift", lift))
 	reload_time = maxf(float(d.get("reload_time", reload_time)), 0.05)
 	on_hit = d.get("on_hit", on_hit)
 	interval = maxf(float(d.get("interval", 0.1 if kind == "beam" else interval)), 0.05)

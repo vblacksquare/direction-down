@@ -58,14 +58,21 @@ static func deal(world: World, attacker: Dictionary, target: Dictionary, amount:
 	# Barriers take their share first; `amount` stays the whole hit, `absorbed` is the barriers' part.
 	ctx.absorbed = Barriers.absorb(world, target, ctx.type, ctx.amount)
 	ctx.killed = world.ref_apply_damage(target, ctx.amount - ctx.absorbed)
+	# The push, the interrupted attack and how the blow is to look (EnemyShoves).
+	var blow := 0
+	if target.kind == "enemy" and not tags.get("dot", false):
+		blow = world.enemies.shoves.hit(attacker, target.id, ctx)
 
 	var attacker_peer: int = attacker.id if attacker.kind == "player" else 0
 	# Damage over time ticks on many bodies at once: only a few of its numbers are sent.
 	var dot: bool = ctx.tags.get("dot", false)
 	if not dot or world.take_dot_number():
-		world.push_event(["dmg", world.ref_pos(target), ctx.amount, ctx.crits, attacker_peer,
+		var event := ["dmg", world.ref_pos(target), ctx.amount, ctx.crits, attacker_peer,
 			target.id if target.kind == "enemy" else -1, "dot" if dot else ctx.type,
-			target.id if target.kind == "player" else 0])
+			target.id if target.kind == "player" else 0]
+		if blow != 0:
+			event.append(blow)
+		world.push_event(event)
 
 	var lifesteal := float(a_stats.get("lifesteal" if proc > 0.0 else "spell_lifesteal", 0.0))
 	if lifesteal > 0.0 and world.ref_alive(attacker):

@@ -80,7 +80,8 @@ static func _loose(world: World, caster: Dictionary, def: AbilityDef) -> void:
 	world.counters.shots += 1
 	world.projectiles.spawn(w.projectile, caster, aim.origin,
 		ThrownWeapons.launch_velocity(aim.origin, target, arrow, arrow.speed * power), w.damage * power,
-		{"pierce": w.pierce if drawn >= 1.0 else 0, "tags": {"source": def.id, "weapon": w.kind}})
+		{"pierce": w.pierce if drawn >= 1.0 else 0,
+			"tags": {"source": def.id, "weapon": w.kind, "push_share": drawn}})
 
 
 ## One pulse of the beam.
@@ -102,20 +103,19 @@ static func _burn(world: World, caster: Dictionary, def: AbilityDef) -> void:
 		hit(world, caster, def, ray.body, w.damage * w.ramp(pulses), aim.dir)
 
 
-## Deals a weapon's damage and what comes with it. push: the share of the weapon's knock. about: what WeaponDef.on_hit
+## Deals a weapon's damage and what comes with it (its push too, EnemyShoves). push: the share of the weapon that met
+## this body, for its knock and lift. about: what WeaponDef.on_hit
 ## is told besides Combat.deal's result, which this returns.
 static func hit(world: World, caster: Dictionary, def: AbilityDef, body: Dictionary, amount: float, dir: Vector3,
 		push: float = 1.0, about: Dictionary = {}) -> Dictionary:
 	var w := def.weapon
-	var tags := {"source": def.id, "weapon": w.kind}
+	var tags := {"source": def.id, "weapon": w.kind, "dir": dir, "push_share": push}
 	if about.has("charge"):
 		tags["charge"] = about.charge
 	var res := Combat.deal(world, caster, body, amount, w.damage_type, w.proc, tags)
 	if res.is_empty() or res.evaded:
 		return res
 	res.merge(about)
-	if w.knock > 0.0 and body.kind == "enemy" and not res.killed:
-		world.enemies.knock(body.id, dir * w.knock * push)
 	if w.on_hit.is_valid():
 		w.on_hit.call(world, caster, body, res)
 	return res
