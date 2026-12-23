@@ -98,6 +98,16 @@ func clip(state: String) -> Clip:
 	return clips.get(name) if name != "" else null
 
 
+## As clip() for a body worn down to bearing `bearing` (EnemyDef.bearings, 1 whole): "<state>@<bearing>", or that of a
+## lower bearing, or the state's own.
+func bearing_clip(state: String, bearing: int) -> Clip:
+	for n in range(bearing, 1, -1):
+		var worn: Clip = clips.get("%s@%d" % [state, n])
+		if worn:
+			return worn
+	return clip(state)
+
+
 ## As clip(), picking one of the state's variants (death, death_2...) by seed.
 func pick(state: String, seed: int) -> Clip:
 	var name := AnimStates.pick(state, clips, seed)

@@ -51,6 +51,11 @@ var remains := ""
 ## How its body goes when it dies: "" plays the model's own `death` clip, or without one burns it away like paper;
 ## "burn" burns it even so; "none" removes it at once; anything else is the name of a clip to play instead.
 var death := ""
+## How it bears itself as it is worn down: shares of its full health, highest first ([0.66, 0.33]). Under the first of
+## them its movement takes the clips "<state>@2" ("idle@2", "walk@2"), under the second "<state>@3", and so on; a clip
+## the model lacks falls back to a lower bearing, then to "<state>". Each change for the worse plays its "roar", if it
+## has one. Looks only.
+var bearings: Array = []
 ## func(world: World, death: Dictionary) -> bool. Clients, looks only: draws the death itself. True: nothing else is
 ## shown of the body. `death` holds "def_id", "position" (the feet), "yaw", "scale" and "elite" (id or empty).
 var death_view := Callable()
@@ -120,6 +125,7 @@ func _init(d: Dictionary = {}, p_mod_id: String = "") -> void:
 	remains = str(d.get("remains", remains))
 	death = str(d.get("death", death))
 	death_view = d.get("death_view", death_view)
+	bearings = d.get("bearings", bearings)
 	climbs = bool(d.get("climbs", climbs))
 	jump_height = float(d.get("jump_height", jump_height))
 	boss = d.get("boss", boss)
