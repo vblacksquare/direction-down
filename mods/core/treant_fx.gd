@@ -137,14 +137,17 @@ static func _boss_changed(ctx: Dictionary) -> void:
 	var world: World = ctx.world
 	if world == null or world.is_bot or world.fx_root() == null:
 		return
-	var aura := world.fx_root().get_node_or_null("TreantAura")
+	# One for each boss fight ("fight" 0 is the boss point's): another boss's news leaves it alone.
+	var fight := int(ctx.get("fight", 0))
+	var aura := world.fx_root().get_node_or_null("TreantAura%d" % fight)
 	if ctx.stage != "fight" or ctx.def_id != "rotten_treant":
 		if aura:
 			aura.queue_free()
 		return
 	if aura == null or aura.is_queued_for_deletion():
 		var made := Aura.new()
-		made.name = "TreantAura"
+		made.name = "TreantAura%d" % fight
+		made.fight = fight
 		made.world = world
 		world.fx_root().add_child(made)
 
@@ -261,7 +264,7 @@ static func arrival(world: World, data: Dictionary) -> void:
 	var later := Later.new()
 	world.fx_root().add_child(later)
 	later.after(0.46, func() -> void:
-		var caster := _caster(world, {"enemy": world.boss_view.state.get("slot", -1), "points": [at], "yaw": data.yaw})
+		var caster := _caster(world, data)
 		_play(world, "treant_roar", {"position": caster[0], "radius": 34.0})
 		Sfx.play_at("treant_roar", caster[0] + Vector3(0.0, 7.0, 0.0), 2.0)
 		Sfx.play("treant_roar", -9.0)  # heard wherever one stands
@@ -554,6 +557,8 @@ class Aura extends Node3D:
 	const WIDE := 1.9
 
 	var world: World
+	## Which boss fight it goes with.
+	var fight := 0
 	var _light := OmniLight3D.new()
 	var _last := Vector3.INF
 	var _gone := 0.0
@@ -573,7 +578,8 @@ class Aura extends Node3D:
 	func _process(delta: float) -> void:
 		if world.paused or world.enemy_view == null or world.boss_view == null:
 			return
-		var c: Variant = world.enemy_view.cur.get(int(world.boss_view.state.get("slot", -1)))
+		var state: Dictionary = world.boss_view.state if fight == 0 else (world.boss_view.get("fights") as Dictionary).get(fight, {})
+		var c: Variant = world.enemy_view.cur.get(int(state.get("slot", -1)))
 		if c == null:
 			_light.light_energy = 0.0
 			return
@@ -581,7 +587,7 @@ class Aura extends Node3D:
 		var Me := preload("treant_fx.gd")
 		var def: EnemyDef = EnemyWorld.type_table()[c[1]]
 		var size := EnemyView._size(c)
-		var at: Vector3 = world.boss_view.boss_position() if world.boss_view.boss_position() != null else c[2]
+		var at: Vector3 = c[2]
 		var yaw: float = c[3]
 		if _last != Vector3.INF:
 			_gone += Vector2(at.x - _last.x, at.z - _last.z).length()
