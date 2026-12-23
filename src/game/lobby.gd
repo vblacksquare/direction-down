@@ -36,7 +36,7 @@ var members: Dictionary = {}
 # --- Client ------------------------------------------------------------------
 
 ## The server's last word: {"open", "countdown", "settings", "host_known",
-## "members": [[peer, name, character, ready, host, team]]}.
+## "members": [[peer, name, character, ready, host, team (only with one)]]}.
 var state: Dictionary = {}
 ## The level to build on entering the World (Stages.info).
 var level_info: Dictionary = {}
@@ -214,7 +214,11 @@ func current_state() -> Dictionary:
 	var list: Array = []
 	for peer: int in members:
 		var m: Dictionary = members[peer]
-		list.append([peer, Net.accepted_peers.get(peer, "?"), m.character, m.ready, m.host, m.get("team", "")])
+		var row := [peer, Net.accepted_peers.get(peer, "?"), m.character, m.ready, m.host]
+		# A sixth entry only in a mode with teams.
+		if m.get("team", "") != "":
+			row.append(m.team)
+		list.append(row)
 	var shown := settings.to_dict()
 	shown.modifiers = settings.run_options().modifiers
 	return {"open": open, "countdown": countdown, "settings": shown,
