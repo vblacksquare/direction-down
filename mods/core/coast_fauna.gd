@@ -8,7 +8,7 @@ extends RefCounted
 ## What the sea does to them is seen: standing in water they glow (the effect "sea_fed"), and strike faster.
 
 ## The grabber seizes from within this, metres, and lies waiting for whoever is nearer than LURK_FAR, at most this long.
-const GRAB_REACH := 8.0
+const GRAB_REACH := 9.0
 const LURK_FAR := 16.0
 const PATIENCE := 12.0
 ## The spitter looks for a perch this often, seconds, this far round, at least this much above its target and the
@@ -67,15 +67,15 @@ func _register_looks() -> void:
 	# Held by the grabber's arms: the legs are slow, a jump and the dash are not.
 	api.effect({"id": "grabbed", "color": Color(0.2, 0.75, 0.5), "priority": 55, "duration": 1.4, "control": true,
 		"move_speed_pct": -55.0})
-	api.projectile({"id": "coast_brine", "speed": 15.0, "gravity": 10.0, "radius": 0.35, "life": 4.0,
-		"damage_type": "magical", "splash_radius": 1.8, "effect": "slow", "effect_stacks": 1, "color": FOAM,
+	api.projectile({"id": "coast_brine", "speed": 19.0, "gravity": 11.0, "radius": 0.4, "life": 4.0,
+		"damage_type": "magical", "splash_radius": 1.8, "color": FOAM,
 		"hit_sound": "spitter_splash"})
 
 
 func _register_attacks() -> void:
 	# Out of the ground under the nearest player: warned by the ring, low enough to jump over.
-	api.enemy_attack({"id": "coast_grab", "shape": "circle", "at": "target", "radius": 2.2, "damage": 16.0,
-		"windup": 1.0, "cooldown": 4.5, "recover": 0.9, "max_range": GRAB_REACH, "height": 0.9,
+	api.enemy_attack({"id": "coast_grab", "shape": "circle", "at": "target", "radius": 2.4, "damage": 28.0,
+		"windup": 0.85, "cooldown": 3.0, "recover": 0.9, "max_range": GRAB_REACH, "height": 0.9,
 		"effect": "grabbed", "warn_sound": "grabber_warn", "hit_sound": "grabber_snap"})
 
 
@@ -83,10 +83,10 @@ func _register_enemies() -> void:
 	api.enemy({
 		"id": "coast_hopper",
 		"faction": Fauna.FACTION,
-		"health": 26.0,
-		"speed": 4.2,
-		"damage": 4.0,
-		"attack_range": 1.3,
+		"health": 30.0,
+		"speed": 5.0,
+		"damage": 5.0,
+		"attack_range": 1.4,
 		"attack_cooldown": 0.8,
 		"radius": 0.45,
 		"height": 0.95,
@@ -96,7 +96,7 @@ func _register_enemies() -> void:
 		"color": FOAM,
 		"model": "models/coast_hopper.glb",
 		"jump_height": 1.6,
-		"water": {"speed": 1.6, "dry": 0.7, "effect": "sea_fed"},
+		"water": {"speed": 1.4, "dry": 0.7, "effect": "sea_fed"},
 		"attack_sound": "hopper_attack",
 		"death_sound": "hopper_death",
 		"remains": "ashes",
@@ -105,10 +105,10 @@ func _register_enemies() -> void:
 		"id": "coast_grabber",
 		"faction": Fauna.FACTION,
 		"health": 150.0,
-		"speed": 2.2,
-		"damage": 9.0,
-		"attack_range": 1.9,
-		"attack_cooldown": 2.0,
+		"speed": 2.8,
+		"damage": 12.0,
+		"attack_range": 2.0,
+		"attack_cooldown": 1.6,
 		"radius": 0.85,
 		"height": 1.95,
 		"cost": 18.0,
@@ -128,18 +128,18 @@ func _register_enemies() -> void:
 		"id": "coast_spitter",
 		"faction": Fauna.FACTION,
 		"health": 65.0,
-		"speed": 3.0,
-		"damage": 10.0,
+		"speed": 3.8,
+		"damage": 16.0,
 		"attack_range": 23.0,
 		"preferred_range": 15.0,
-		"attack_cooldown": 2.4,
+		"attack_cooldown": 2.8,
 		"projectile": "coast_brine",
 		"spread": 2.0,
 		"radius": 0.65,
 		"height": 2.0,
 		"cost": 14.0,
 		"gold": 10.0,
-		"min_difficulty": 1.4,
+		"min_difficulty": 1.6,
 		"weight": 0.0,
 		"color": FOAM,
 		"model": "models/coast_spitter.glb",

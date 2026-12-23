@@ -209,7 +209,7 @@ func _check_water() -> void:
 	var enemies := _world.enemies
 	var hopper: EnemyDef = Content.enemies["coast_hopper"]
 	_sea(TideClock.HIGH)
-	_check("a hopper is quick in the water", enemies.pace_at(hopper, _flats), 1.6)
+	_check("a hopper is quick in the water", enemies.pace_at(hopper, _flats), 1.4)
 	_check("... and clumsy on dry ground", enemies.pace_at(hopper, _dry), 0.7)
 	_check("a spider is slowed by the tide as before", enemies.pace_at(Content.enemies["spider"], _flats),
 		_world.level.ground_mult(_flats))

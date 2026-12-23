@@ -96,7 +96,7 @@ const AIR := {
 
 
 ## Who lives here (coast_fauna.gd): the swarm, the one on the harbour works and the one under the sand.
-const FAUNA := {"coast_hopper": 1.0, "coast_spitter": 0.45, "coast_grabber": 0.3}
+const FAUNA := {"coast_hopper": 1.0, "coast_spitter": 0.45, "coast_grabber": 0.45}
 
 ## What is heard and what moves on the coast (PlanetDef.ambience, ambient_life): the sea, the wind and the harbours'
 ## creaking, and none of the first planet's meadow.
