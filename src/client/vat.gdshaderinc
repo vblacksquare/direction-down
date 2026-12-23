@@ -35,7 +35,8 @@ uniform bool horde = false;
 uniform sampler2D horde_data : filter_nearest, repeat_disable;
 uniform float horde_now = 0.0;
 uniform vec3 horde_clips[3];  // idle, walk, run: first frame, frames, frames a second
-uniform vec3 horde_overshoot = vec3(0.12, 1.25, 2.0);  // EnemyView: SPARSE_STEP, MAX_OVERSHOOT, SPARSE_OVERSHOOT
+// EnemyView: SPARSE_STEP, MAX_OVERSHOOT, SPARSE_OVERSHOOT, MAX_STEP_TIME
+uniform vec4 horde_overshoot = vec4(0.12, 1.25, 2.0, 0.25);
 
 // frames: for vat_sample. back: how far this instance still is from where it is placed, metres and radians.
 void horde_sample(vec4 own, out vec4 frames, out vec4 back) {
@@ -43,8 +44,11 @@ void horde_sample(vec4 own, out vec4 frames, out vec4 back) {
 	ivec2 at = ivec2((slot % 256) * 2, slot / 256);
 	vec4 way = texelFetch(horde_data, at, 0);
 	vec4 clock = texelFetch(horde_data, at + ivec2(1, 0), 0);
-	float most = clock.y >= horde_overshoot.x ? horde_overshoot.z : horde_overshoot.y;
-	back = way * (1.0 - clamp((horde_now - clock.x) / clock.y, 0.0, most));
+	bool sparse = clock.y >= horde_overshoot.x && clock.y <= horde_overshoot.w + 0.001;
+	float done = clamp((horde_now - clock.x) / clock.y, 0.0, sparse ? horde_overshoot.z : horde_overshoot.y);
+	back = way * (1.0 - done);
+	// Past where it goes to it carries on over the ground only (EnemyView._along).
+	back.y = way.y * (1.0 - min(done, 1.0));
 	int clip = int(clock.z / 8.0);
 	float rate = clock.z - float(clip) * 8.0;
 	vec3 c = horde_clips[clip];

@@ -2,7 +2,7 @@ class_name EnemyBars
 extends Control
 ## HUD: a bar over every enemy in sight with its name, health and the harmful effects on it. Three or more
 ## of one type standing together (EnemyCrowds) share one, which says how many they are and their health in all.
-## In a horde (EnemyView.crowded) only the nearest HORDE_BARS have one, with elites, allies, the one aimed at and those
+## In a horde (EnemyView.crowded) only the nearest HORDE_BARS in the picture have one, with elites, allies, the one aimed at and those
 ## struck lately; who they are is looked at every LOOK_TIME.
 ## Hook "enemy.bars": mods may change the bars before they are drawn.
 
@@ -12,7 +12,7 @@ const FADE_FROM := 40.0
 ## Seconds between two looks at who stands with whom and what is behind a wall.
 const LOOK_TIME := 0.25
 ## In a horde, how many of the nearest have a bar.
-const HORDE_BARS := 60
+const HORDE_BARS := 200
 ## How far round its enemy's feet a bar may still be in the picture, metres.
 const BAR_REACH := 6.0
 ## Metres between a head and its bar.
@@ -100,7 +100,7 @@ func build(from: Vector3, regroup: bool, sides: Array[Plane] = []) -> Array:
 	var picked: Variant = null
 	if view.crowded():
 		if regroup or _picked.is_empty():
-			_picked = view.notable(from, REACH, HORDE_BARS)
+			_picked = view.notable(from, REACH, HORDE_BARS, sides)
 			var aimed := _aimed()
 			if aimed >= 0 and aimed not in _picked:
 				_picked.append(aimed)

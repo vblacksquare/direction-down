@@ -91,8 +91,8 @@ func _dress(mat: ShaderMaterial, anim: EnemyAnim) -> void:
 	mat.set_shader_parameter("horde", true)
 	mat.set_shader_parameter("horde_clips", clips)
 	mat.set_shader_parameter("horde_data", _texture)
-	mat.set_shader_parameter("horde_overshoot", Vector3(EnemyView.SPARSE_STEP, EnemyView.MAX_OVERSHOOT,
-		EnemyView.SPARSE_OVERSHOOT))
+	mat.set_shader_parameter("horde_overshoot", Vector4(EnemyView.SPARSE_STEP, EnemyView.MAX_OVERSHOOT,
+		EnemyView.SPARSE_OVERSHOOT, EnemyView.MAX_STEP_TIME))
 
 
 ## The outlines as the graphics settings have them now (the types' own layers have been set up).

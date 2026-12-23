@@ -46,6 +46,7 @@ func _physics_process(_delta: float) -> void:
 	_check_placed_where_drawn()
 	_check_woken()
 	_check_shadows()
+	_check_heights()
 	_check_questions()
 	_check_bars()
 	_check_carried_on()
@@ -108,13 +109,17 @@ func _check_placed_where_drawn() -> void:
 			continue
 		var k := slot * EnemyHordeView.FLOATS
 		var data := horde._data
-		var most := EnemyView.SPARSE_OVERSHOOT if data[k + 5] >= EnemyView.SPARSE_STEP else EnemyView.MAX_OVERSHOOT
+		var most := EnemyView.SPARSE_OVERSHOOT \
+			if data[k + 5] >= EnemyView.SPARSE_STEP and data[k + 5] <= EnemyView.MAX_STEP_TIME + 0.001 \
+			else EnemyView.MAX_OVERSHOOT
 		var drawn: Vector3 = _view.drawn(slot).position
 		var now := Time.get_ticks_msec() / 1000.0
 		var left := 1.0 - clampf((now - horde.base - data[k + 4]) / data[k + 5], 0.0, most)
 		var placed: Transform3D = horde._placed[slot]
-		var at := placed.origin + Vector3(data[k], data[k + 1], data[k + 2]) * left
-		worst = maxf(worst, Vector2(at.x - drawn.x, at.z - drawn.z).length())
+		var at := placed.origin + Vector3(data[k], data[k + 1] if left > 0.0 else 0.0, data[k + 2]) \
+			* Vector3(left, maxf(left, 0.0) if left > 0.0 else 1.0, left)
+		var lift := placed.origin.y - (_view.cur[slot][2] as Vector3).y  # a model's feet above its place
+		worst = maxf(worst, (at - Vector3(0.0, lift, 0.0)).distance_to(drawn))
 	_check("an instance comes to where the view draws its enemy (%.3f m off at worst)" % worst, worst < 0.05, true)
 
 
@@ -140,6 +145,20 @@ func _check_woken() -> void:
 	_world.enemies.attack_count[attacking] = (_world.enemies.attack_count[attacking] + 1) & 0xFF
 	_run(2, false)
 	_check("one that attacks is animated here", horde.has(attacking), false)
+
+
+## Past where one was heard to go it goes on over the ground, never up or down.
+func _check_heights() -> void:
+	var slot := _nearest_member()
+	var c: Array = _view.cur[slot]
+	var kept: Array = c.duplicate()
+	c[5] = Vector3(0.0, 0.0, 0.0)
+	c[2] = Vector3(1.0, 2.0, 0.0)
+	c[7] = Time.get_ticks_msec() / 1000.0 - 10.0
+	c[8] = 0.2
+	var at: Vector3 = _view.drawn(slot).position
+	_check("one that climbed goes on along the ground, at the height it reached", [at.x, at.y], [2.0, 2.0])
+	_view.cur[slot] = kept
 
 
 ## Only those near the camera cast shadows, and which those are goes with the camera.
@@ -212,6 +231,18 @@ func _check_bars() -> void:
 		named.size() <= EnemyBars.HORDE_BARS + EnemyView.STRUCK_MOST + 2 and named.size() > 20, true)
 	var nearest := _nearest_member()
 	_check("... the nearest among them", named.has(nearest), true)
+	# With the camera's sides, the nearest are those of the picture, not those behind it.
+	var planes := EnemyView.sides_of(_camera)
+	var seen := 0
+	var unseen := 0
+	for slot: int in _view.notable(_camera.global_position, EnemyBars.REACH, 40, planes):
+		var at: Vector3 = _view.cur[slot][2]
+		if EnemyView.in_sight(planes, at + Vector3.UP, _camera.global_position.distance_squared_to(at), 0.0):
+			seen += 1
+		else:
+			unseen += 1
+	_check("... of those in the picture when its sides are given (%d, %d out)" % [seen, unseen],
+		[seen >= 40, unseen <= EnemyView.STRUCK_MOST], [true, true])
 	bars.queue_free()
 
 

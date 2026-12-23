@@ -480,7 +480,7 @@ func elite_at(from: Vector3, to: Vector3) -> Dictionary:
 		for slot: int in _elite_slots:
 			var c: Array = cur[slot]
 			var size := _drawn_scale(c)
-			if c[1] < _defs.size() and EnemyBody.along(from, dir, best, (c[5] as Vector3).lerp(c[2], _progress(c, now)),
+			if c[1] < _defs.size() and EnemyBody.along(from, dir, best, _along(c, _progress(c, now)),
 					_defs[c[1]].height * size, _defs[c[1]].radius * size) >= 0.0:
 				there = true
 				break
@@ -493,7 +493,7 @@ func elite_at(from: Vector3, to: Vector3) -> Dictionary:
 			continue
 		var def := _defs[c[1]]
 		var size := _drawn_scale(c)
-		var t := EnemyBody.along(from, dir, best, (c[5] as Vector3).lerp(c[2], _progress(c, now)), def.height * size,
+		var t := EnemyBody.along(from, dir, best, _along(c, _progress(c, now)), def.height * size,
 			def.radius * size)
 		if t >= 0.0:
 			best = t
@@ -619,7 +619,7 @@ func push(b: PackedByteArray, tick: int, now: float) -> void:
 ## position, yaw, health], `body` [elite, size, time].
 func _go_on(slot: int, old: Array, head: Array, attacks: int, body: Array, tick: int, now: float) -> void:
 	var a := _progress(old, now)
-	var from: Vector3 = (old[5] as Vector3).lerp(old[2], a)
+	var from: Vector3 = _along(old, a)
 	var from_yaw := lerp_angle(old[6], old[3], a)
 	var elapsed := (tick - int(old[9])) * NetConst.PHYS_DT
 	var duration := clampf(elapsed, 1.0 / 30.0, MAX_STEP_TIME)
@@ -686,7 +686,17 @@ func _progress(c: Array, now: float) -> float:
 func _most(c: Array) -> float:
 	if _paused:
 		return 1.0
-	return SPARSE_OVERSHOOT if float(c[8]) >= SPARSE_STEP else MAX_OVERSHOOT
+	# (Longer than MAX_STEP_TIME: one of a horde carried on already, see _go_on.)
+	return SPARSE_OVERSHOOT if float(c[8]) >= SPARSE_STEP and float(c[8]) <= MAX_STEP_TIME else MAX_OVERSHOOT
+
+
+## Where an enemy is drawn at `a` of the way (_progress).
+func _along(c: Array, a: float) -> Vector3:
+	var p: Vector3 = (c[5] as Vector3).lerp(c[2], a)
+	# Past where it was heard to go, a horde goes on over the ground only: up and down it would sail off.
+	if a > 1.0 and _crowded:
+		p.y = (c[2] as Vector3).y
+	return p
 
 
 ## Replaces the effects of the enemies in slots [from, to) (EnemyWorld.effect_events) and of those the records are of
@@ -747,27 +757,31 @@ func living(from: Vector3, reach: float, only: Variant = null) -> Dictionary:
 		var c: Variant = cur.get(slot)
 		if c == null or c[1] >= types or _dead.get(slot, -1) == c[0]:
 			continue
-		var feet := (c[5] as Vector3).lerp(c[2], clampf((now - float(c[7])) / float(c[8]), 0.0,
-			sparse if float(c[8]) >= SPARSE_STEP else usual))  # _progress
+		var feet := _along(c, clampf((now - float(c[7])) / float(c[8]), 0.0,
+			sparse if float(c[8]) >= SPARSE_STEP and float(c[8]) <= MAX_STEP_TIME else usual))  # _progress
 		if from.distance_squared_to(feet) <= within:
 			out[slot] = [c[0], c[1], feet, c[4], _full_health_of(slot, c), c[12],
 				(float(c[13]) if c.size() > 13 else 1.0) * size_dial]  # _size
 	return out
 
 
-## Of a horde, the slots worth a bar over them as seen from `from`: the `count` nearest within `reach`, its elites,
-## those that took a side, and those struck lately.
-func notable(from: Vector3, reach: float, count: int) -> Array:
-	var near: Array = []
+## Of a horde, the slots worth a bar over them as seen from `from`: the `count` nearest within `reach` that are in the
+## picture (`planes`: the camera's sides, see sides_of; none: all count), its elites, those that took a side, and those
+## struck lately.
+func notable(from: Vector3, reach: float, count: int, planes: Array[Plane] = []) -> Array:
+	var order := PackedInt64Array()
 	var radius := 8.0
 	while true:
-		near = _cells.near(from, radius, 0.0)
-		if near.size() >= count or radius >= reach:
+		order.clear()
+		for slot: int in _cells.near(from, radius, 0.0):
+			var at: Vector3 = cur[slot][2]
+			var far := from.distance_squared_to(at)
+			# The bar is over its head, a metre or so up.
+			if planes.is_empty() or in_sight(planes, at + Vector3.UP, far, 0.0):
+				order.append((int(far * 100.0) << 24) | slot)
+		if order.size() >= count or radius >= reach:
 			break
 		radius = minf(radius * 2.0, reach)
-	var order := PackedInt64Array()
-	for slot: int in near:
-		order.append((int(from.distance_squared_to(cur[slot][2]) * 100.0) << 24) | slot)
 	order.sort()
 	var out := {}
 	for n in mini(count, order.size()):
@@ -919,7 +933,7 @@ func in_cone(origin: Vector3, forward: Vector3, reach: float, cos_half_angle: fl
 			continue
 		var def := _defs[c[1]]
 		var size := _size(c)
-		var at := EnemyBody.core((c[5] as Vector3).lerp(c[2], _progress(c, now)), def.height * size, def.radius * size, origin.y)
+		var at := EnemyBody.core(_along(c, _progress(c, now)), def.height * size, def.radius * size, origin.y)
 		var d := at - origin
 		if d.length() > reach + def.radius * size:
 			continue
@@ -933,7 +947,7 @@ func centre_of(slot: int) -> Variant:
 	var c: Variant = cur.get(slot)
 	if c == null or c[1] >= _defs.size():
 		return null
-	return (c[5] as Vector3).lerp(c[2], _progress(c, Time.get_ticks_msec() / 1000.0)) \
+	return _along(c, _progress(c, Time.get_ticks_msec() / 1000.0)) \
 			+ Vector3(0.0, _defs[c[1]].height * _size(c) * 0.5, 0.0)
 
 
@@ -944,7 +958,7 @@ func drawn(slot: int) -> Dictionary:
 	if c == null or c[1] >= _defs.size() or _dead.get(slot, -1) == c[0]:
 		return {}
 	var a := _progress(c, Time.get_ticks_msec() / 1000.0)
-	return {"def_id": _defs[c[1]].id, "position": (c[5] as Vector3).lerp(c[2], a), "yaw": lerp_angle(c[6], c[3], a),
+	return {"def_id": _defs[c[1]].id, "position": _along(c, a), "yaw": lerp_angle(c[6], c[3], a),
 		"size": _size(c), "health": float(c[4])}
 
 
@@ -955,7 +969,7 @@ func walk_of(slot: int) -> Dictionary:
 		return {}
 	var fx: Variant = _effects.get(slot)
 	return {"gen": c[0], "def": _defs[c[1]], "scale": _drawn_scale(c),
-		"position": (c[5] as Vector3).lerp(c[2], _progress(c, Time.get_ticks_msec() / 1000.0)),
+		"position": _along(c, _progress(c, Time.get_ticks_msec() / 1000.0)),
 		"effect_mark": Effects.defs()[fx[1]].mark if fx != null and fx[0] == c[0] else ""}
 
 
@@ -983,7 +997,7 @@ func _ray_hit(from: Vector3, to: Vector3, wide: float) -> Array:
 			continue
 		var def := _defs[c[1]]
 		var size := _size(c)
-		var feet := (c[5] as Vector3).lerp(c[2], _progress(c, now))
+		var feet := _along(c, _progress(c, now))
 		var t := EnemyBody.along(from, dir, best, feet, def.height * size, def.radius * size, wide)
 		if t >= 0.0:
 			best = t
@@ -1091,7 +1105,7 @@ func _process(delta: float) -> void:
 			continue
 		var body := (float(c[13]) if c.size() > 13 else 1.0) * size_dial  # _size(c)
 		var a := _progress(c, now)
-		var p: Vector3 = (c[5] as Vector3).lerp(c[2], a)
+		var p: Vector3 = _along(c, a)
 		if _level.movers:
 			p = _level.movers.shown(p)
 		var far := eye.distance_squared_to(p) if camera else 0.0
@@ -1571,7 +1585,7 @@ func backs() -> BackField:
 			if t < _defs.size() and appearances.of(slot, c[0]) == null:
 				var a := _progress(c, now)
 				var moving: Vector3 = (c[2] - c[5]) / float(c[8]) if a < _most(c) and not _paused else Vector3.ZERO
-				_backs.add((c[5] as Vector3).lerp(c[2], a), _defs[t].radius * _size(c), _defs[t].height * _size(c), moving)
+				_backs.add(_along(c, a), _defs[t].radius * _size(c), _defs[t].height * _size(c), moving)
 	return _backs
 
 
@@ -1670,7 +1684,7 @@ func die(slot: int, gen: int = -1, blow: Dictionary = {}) -> void:
 	var a := _progress(c, Time.get_ticks_msec() / 1000.0)
 	var figure := EnemyCasts.Figure.new()
 	figure.type = t
-	figure.at = (c[5] as Vector3).lerp(c[2], a)
+	figure.at = _along(c, a)
 	figure.yaw = lerp_angle(c[6], c[3], a)
 	figure.slot = slot
 	figure.gen = c[0]

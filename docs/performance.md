@@ -170,7 +170,7 @@ Above 600 enemies (until fewer than 450, `EnemyView.HORDE_FROM`):
 - what asks for the enemies near a point goes by a grid (`EnemyCells`);
 - only those within 30 m of the camera cast shadows: all of them in every shadow cascade cost the graphics card several
   times what drawing them does;
-- health bars are of the 60 nearest, the elites, the allies, the one aimed at and those just struck;
+- health bars are of the 200 nearest in the picture, the elites, the allies, the one aimed at and those just struck;
 - beyond 25 m an enemy under an effect keeps its tint but neither pulses nor has flames;
 - the minimap counts a square of 4 m with a dozen or more as one point;
 - a far enemy heard of seldom is carried on along its last way till the next word of it, so the crowd flows; one that
