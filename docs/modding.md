@@ -607,11 +607,12 @@ func _pull(ctx: Dictionary) -> void:
 <!-- move-hooks:begin -->
 | Event | Context |
 | --- | --- |
+| `level.tide` | `level, tide, seed, stage, planet, data`: the tide of a level of a planet that has one (`tide`, mutable: TideClock.DEFAULTS keys; empty it for none); go only by what is in here, or the players will have different seas |
+| `tide.changed` | `level, phase, height, time, n`: the sea of the level turned: `low`, `warning`, `rising`, `high` or `falling` |
 | `move.before` | `body` (the Player), `frame, stats, motor, delta, cancel`: a player is about to make one step of movement; change `motor` or `body.velocity`, or set `cancel` and move the body yourself |
 | `move.velocity` | same without `cancel`, plus `velocity` (mutable): what the game made of the keys, gravity, jumps and slides, right before the body moves by it |
 | `move.after` | `body, frame, stats, motor, delta`: the step is made; `motor.grounded` is this step's |
 | `dials.changed` | `world`: a dial or a rule has been changed (`Dials.of(id)`), on the server and then on every client |
-| `tide.changed` | `level, phase, height, time, n`: the sea turned: `low`, `warning`, `rising`, `high` or `falling`. On the server and on clients |
 | `weather.choose` | `seed, stage, planet, data, n` (how many came before it), `time` (of the run, when it sets in), `before`, `weather` (id, mutable), `seconds` (mutable; `INF`: it stays): which weather comes next; go only by what is in here, or the players will have different weather |
 <!-- move-hooks:end -->
 
@@ -1512,7 +1513,7 @@ climb on, `layout.models` (`{"path", "transform"}`) what is only seen, `layout.w
 generator that ignores the seed. It may also call `LevelGenerator.generate` and change the result. One that returns
 something incomplete is reported, and the game's generator steps in.
 
-**Tides.** A planet with a `tide` has a sea that stands out, is announced, rises, stays and falls, round and round.
+**Tides** (since API 1.8, as are `shape` and the ground's colours). A planet with a `tide` has a sea that stands out, is announced, rises, stays and falls, round and round.
 Whoever has its feet in it, heroes and enemies alike, is slower. It follows from the level's seed and the time of the
 run, so everybody has the same sea and nothing is sent; chests and other objects are never put where it reaches.
 
@@ -1716,7 +1717,6 @@ mods.
 | `border.words` | `world, planet` (id), `text, cancel`: the player is lost in the fog past the border of the map and words are about to show; change them, or cancel to show none |
 | `client.level_changed` | `world, stage, planet, data`: this client has built the next level (`world.level` is a new node): drop what you kept of the last one |
 | `level.atmosphere` | `level, air, seed, stage, planet, data`: the air and light of the level being built (`air`, mutable: LevelAtmosphere.DEFAULTS) |
-| `level.tide` | `level, tide, seed, stage, planet, data`: the tide of a level of a planet that has one (`tide`, mutable: TideClock.DEFAULTS keys; empty it for none). Runs on every computer |
 | `weather.changed` | `world, weather, before` (WeatherDef ids), `seconds` (until the next one): another weather sets in |
 | `weather.strike` | `world, position, seed, cancel`: lightning strikes (looks only; it is the same on every client, and the server can ask `world.level.weather.strikes(after, until)`) |
 | `ground.mark` | `world, mark` (GroundMarkDef id), `position, size` (metres, zero: the mark's own), `yaw`, all mutable, `source` (`step`, `projectile`, `burst`, `attack`, `effect`, `beam`, `remains` or a mod's own), `cancel`: something leaves a mark on the ground; looks only |
