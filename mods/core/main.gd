@@ -68,6 +68,8 @@ const Hints := preload("hints.gd")
 const KeeperContent := preload("keeper.gd")
 const UnlockContent := preload("unlocks.gd")
 const JournalContent := preload("journal.gd")
+const PingKinds := preload("pings.gd")
+const Phrases := preload("phrases.gd")
 ## Kept: its hook handlers live only as long as it does.
 var _elite_content: EliteContent
 var _keeper_content: KeeperContent
@@ -109,6 +111,8 @@ func _mod_init() -> void:
 	Hints.register(api)
 	# After the other map objects: the stone takes its place once theirs are taken.
 	JournalContent.new(api).register()
+	PingKinds.register(api)
+	Phrases.register(api)
 	# Knife kills restore a bit of mana.
 	api.on("enemy.killed", _on_enemy_killed)
 	api.on("damage.after", _on_damage_after)
@@ -204,6 +208,10 @@ func _register_sounds() -> void:
 	s.call("hud_message", "world/chest_denied", 1, -4.5, {"pitch_random": 0.0, "min_interval": 0.3, "priority": 1})
 	s.call("ally_died", "hud", 1, -2.0, {"pitch_random": 0.0, "priority": 1})
 	s.call("toast", "hud", 1, -10.0, {"pitch_random": 0.0, "min_interval": 0.2})
+	s.call("chat_line", "hud", 1, -13.0, {"pitch_random": 0.0, "min_interval": 0.15})
+	s.call("ping", "hud", 1, -8.0, {"pitch_random": 0.0, "min_interval": 0.1, "priority": 1})
+	s.call("ping_enemy", "hud", 1, -6.5, {"pitch_random": 0.0, "min_interval": 0.1, "priority": 1})
+	s.call("ping_claim", "hud", 1, -9.0, {"pitch_random": 0.0, "min_interval": 0.1})
 	s.call("countdown_tick", "hud", 1, -1.5, {"pitch_random": 0.0, "priority": 1})
 	s.call("pause", "hud", 1, -3.5, {"pitch_random": 0.0, "priority": 1})
 	s.call("run_won", "hud", 1, -0.5, {"pitch_random": 0.0, "priority": 1})
@@ -379,7 +387,8 @@ func _register_abilities() -> void:
 func _register_rarities() -> void:
 	api.rarity({"id": "white", "color": Color(0.92, 0.92, 0.95), "weight": 80.0, "pickup_sound": "pickup_white"})
 	api.rarity({"id": "green", "color": Color(0.35, 1.0, 0.45), "weight": 18.0, "pickup_sound": "pickup_green"})
-	api.rarity({"id": "red", "color": Color(1.0, 0.3, 0.35), "weight": 2.0, "pickup_sound": "pickup_red"})
+	api.rarity({"id": "red", "color": Color(1.0, 0.3, 0.35), "weight": 2.0, "pickup_sound": "pickup_red",
+		"announce": true})
 	api.rarity({"id": "yellow", "color": Color(1.0, 0.85, 0.25), "weight": 0.0, "pickup_sound": "pickup_yellow"})
 	# What a character has from the start: never rolled, so no weight and no pickup sound.
 	api.rarity({"id": InnatePack.RARITY, "color": InnatePack.COLOR, "weight": 0.0})
@@ -647,7 +656,8 @@ func _use_grasp(world: World, caster: Dictionary, _stacks: int) -> void:
 	world.after(GhostGrasp.FALL, func() -> void: _seize(world, caster, at))
 
 
-## Everyone round `at` turns as ghostly as can be and is packed into the fist over it. A boss is too big for it.
+## Everyone round `at` turns as ghostly as can be and is packed into the fist over it. A boss is too big for it, and
+## a nest or a beacon stays where it was built.
 func _seize(world: World, caster: Dictionary, at: Vector3) -> void:
 	var enemies := world.enemies
 	var caught: Array[int] = []
@@ -656,7 +666,7 @@ func _seize(world: World, caster: Dictionary, at: Vector3) -> void:
 		if Vector2(way.x, way.z).length() > InnatePack.GRASP_RADIUS or absf(way.y) > GRASP_REACH_Y:
 			continue
 		Effects.apply(world, caster, {"kind": "enemy", "id": i}, "ghostly", -1.0, 1.0, InnatePack.GHOSTLY_STACKS, "ghostliness")
-		if enemies.defs[enemies.etype[i]].boss.is_empty():
+		if enemies.movable(i):
 			caught.append(i)
 	var time := GhostGrasp.CLOSE + InnatePack.GRASP_TIME
 	if not caught.is_empty():

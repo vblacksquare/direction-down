@@ -140,7 +140,8 @@ from the project, or `--config=PATH`):
 
 The same file may hold the server's settings, `"settings": {"max_players": 8, "friendly_fire": false,
 "max_enemies": 300}` (the command line wins over it). A mod changes them with the `server.settings` hook, and
-adds to the lobby screen with `lobby.ready`.
+adds to the lobby screen with `lobby.ready`. What a server tells those who look for one (its name, players, mode,
+level, mods) a mod changes with `server.announce` (since API 1.12).
 
 Weapons of your own should hit what `world.melee_bodies(player, reach, half_angle)` and
 `world.shot_ray(caster, origin, dir, range).body` return (body references): enemies, and with friendly fire on
@@ -189,6 +190,8 @@ never checked. Private repositories are not supported.
 | `api.level_piece({...})`, `api.level_blocks(folder)` | Pieces of the level, see [Level pieces](#level-pieces) |
 | `api.level_scatter(folder)`, `api.level_textures(folder)`, `api.level_vista(folder)` | Small things on the ground, terrain and water textures, far scenery: see [level-blocks.md](level-blocks.md) |
 | `api.vfx({...})`, `api.animation({...})` | A visual effect, or a change to one of the game's; an animation of the hero: see [Visual effects and hero animations](#visual-effects-and-hero-animations) |
+| `api.ping_kind({...})` | A kind of mark players put on the world, see [Pings](#pings) |
+| `api.phrase({...})` | A quick phrase of the chat, see [Chat](#chat) |
 | `api.command({...})` | A command of the console, see [Console commands](#console-commands) |
 | `api.on(event, callable, priority)` | Hook handler; lower priority runs first |
 | `api.off(event, callable)` | Removes a handler |
@@ -452,7 +455,7 @@ with a `death` clip of its own plays that instead, lies there for a while and on
 - `"none"`: is gone at once.
 
 Unless it is a boss, the body is thrown by the blow that killed it: it tumbles, lies where it lands and then
-burns (`src/client/body_throw.gd`, since API 1.11). A model with a `death` clip slides instead of tumbling.
+burns (`src/client/body_throw.gd`, since API 1.12). A model with a `death` clip slides instead of tumbling.
 
 `death_view` draws a death in code instead, on the clients. It gets `def_id`, `position` (the feet), `yaw`, `scale`,
 `elite` (id or empty), `blow` (the way the killing blow went, zero if unknown) and `force` (0 light to 2 heavy); return `true` when the game should show nothing of its own, `false` to add to it:
@@ -773,8 +776,8 @@ func _pull(ctx: Dictionary) -> void:
 it, the player has to choose one), `hold`. A `both` mod's key travels with the player's input: `ActionDef.pressed(frame, id)` in the
 hooks above, and `action.pressed` on the server for one without `hold`. A `client` mod reads its own with
 `Input.is_action_just_pressed(def.action())`. The mods together have room for 24 keys the server knows.
-On a gamepad the action takes the button named in `pad` if it is free, else a free one of the d-pad's left and right,
-else it is on the ability wheel (see "Gamepad"); a `client` mod that reads the key itself gets all of these.
+On a gamepad the action takes the button named in `pad` if it is free, else a free one of the d-pad's down, left and
+right (the game's quick phrases are on left and its ping on right), else it is on the ability wheel (see "Gamepad"); a `client` mod that reads the key itself gets all of these.
 
 Two stats change the slide, for any item (no item of the base game uses them now):
 
@@ -910,7 +913,7 @@ now, and `ref_pos`, `enemies.nearest` (chain lightning, splashes) and projectile
 
 ## Weight of blows
 
-A direct hit does more than damage (since API 1.11): it pushes the body, a heavy one lifts it and breaks off its
+A direct hit does more than damage (since API 1.12): it pushes the body, a heavy one lifts it and breaks off its
 attack, the body flinches, a heavy blow holds for a moment, and what dies is thrown. The server decides what moves
 (`src/server/enemy_shoves.gd`); the rest is looks only (`src/client/combat_feel.gd`).
 
@@ -1409,6 +1412,7 @@ api.map_object({"id": "my_chest", "group": "chest", "weight": 10.0, "cost": 60.0
 | `lid_turn`, `lid_move` | A mesh node named `lid` in the .glb opens: from where it stood it turns by `lid_turn` (degrees, `Vector3`, about its own origin: put that on the hinge; default `(112, 0, 0)`, back over the rear edge) and moves by `lid_move` (metres). Light and sparks come by themselves |
 | `look` | `func(def) -> Node3D`, a look of your own (client) |
 | `mark` | On the minimap: `"chest"`, `"altar"` (a bigger diamond), `"dot"` (default) or `""` |
+| `ping` | The kind of mark a ping on it makes, see [Pings](#pings); `""` (default): `chest`, `terminal` or `object` by what it is; `"-"`: it cannot be marked |
 | `sound` | Played where it is used |
 
 The name is `OBJECT_<ID>_NAME`. Map objects need a `both` mod. The hooks `object.spawn`, `object.use` (price,
@@ -1557,7 +1561,7 @@ example.
 A boss is an enemy with a `boss` dictionary. The director never rolls it; the point brings one of the bosses of the
 planet the level is on (`boss.activate` can choose another).
 
-**Which boss waits where** (since API 1.11) is data of the planet: `"boss"` is one enemy id or an array of them, and the
+**Which boss waits where** (since API 1.12) is data of the planet: `"boss"` is one enemy id or an array of them, and the
 point then names the boss before anybody calls it. A planet that names none gets one of the bosses no planet names, so
 a mod that only adds a boss still sees it on the first planet. The base game's second planet, the Ashen Coast, names
 `drowned_keeper`; the first keeps the Rotten Tree.
@@ -1580,7 +1584,7 @@ api.enemy({"id": "frost_queen", "health": 2500.0, "radius": 1.5, "height": 4.0, 
 		"health_per_difficulty": 0.5,  # and per point of difficulty above 1
 		"arrival": "frost_ring",       # the blow it arrives with; its windup is the arrival time
 		"director_rate": 0.25,         # the director's pace during the fight
-		"drops": {"frost_crown": 1},   # what every living player is thrown when it falls (since API 1.11)
+		"drops": {"frost_crown": 1},   # what every living player is thrown when it falls (since API 1.12)
 		"roar": "boss_roar",           # the sound of its arrival and of a new phase
 		"line_key": "FROST_LINE",      # a line of its story, told as it arrives
 		"music": "boss",               # the music track of the fight
@@ -1593,7 +1597,7 @@ api.enemy({"id": "frost_queen", "health": 2500.0, "radius": 1.5, "height": 4.0, 
 and their `enemy_attacks` join its attacks. Any enemy given such an item attacks the same way, so a mod can put
 a boss's attack on a golem (`--test-enemy-item=treant_limbs` to try).
 
-**A boss and the sea** (since API 1.11). On a planet with a [tide](#game-modes-and-levels) a phase may call the sea:
+**A boss and the sea** (since API 1.12). On a planet with a [tide](#game-modes-and-levels) a phase may call the sea:
 `"tide": {"above": 0.45, "seconds": 7.0}` under it brings it that many metres over the ground at the boss point,
 `{"height": -0.2}` to a height as the planet's tide counts it, `{"low": true}` out to the planet's low water. The boss's
 `arrival_tide` does the same while it arrives. When the boss dies, or the run is reset, the sea goes back to its own
@@ -1620,12 +1624,12 @@ the windup. It is only a picture: the circle is what hits.
 
 **Knockback.** `knock` and `knock_up` (m/s, along the ground and up) fling the players an attack of any shape hits. With
 `"shove": true` it flings the other enemies in it too, without hurting them; wide ones and those with `control_resist` fly
-less far, bosses stand. A negative `knock` drags towards the middle of the attack instead (since API 1.11). What a
+less far, bosses stand. A negative `knock` drags towards the middle of the attack instead (since API 1.12). What a
 player dodges does not fling him. A hook sees and may change it as `tags.knock` in
 `damage.before` and `damage.after`; the dial `knockback` scales it all. In code: `player.knock(push)`,
 `world.enemies.toss(slot, push)` and `world.enemies.throw_at(slot, position, seconds)`.
 
-**Currents, dry places and looks** (since API 1.11).
+**Currents, dry places and looks** (since API 1.12).
 
 - `"current": 1.8, "current_radius": 22.0` on an attack: while it is under way, whoever stands that near its first point
   is carried towards it, m/s. The server moves them and the client predicts it (`world.current_at(feet)`).
@@ -1981,7 +1985,7 @@ server's hooks. What the run is played with: `RunOptions.difficulty`, `RunOption
 ## Achievements and unlocks
 
 Only unlocks last between runs: nothing earned makes a hero stronger, it only gives something else to play with
-(since API 1.11). An achievement says what to count and what it opens. Its progress is read from the player's own
+(since API 1.12). An achievement says what to count and what it opens. Its progress is read from the player's own
 profile; what it names among its rewards stays closed until it is earned, and everything no achievement names is open
 from the start.
 
@@ -2113,6 +2117,79 @@ cancels every one.
 | `stride`, `side` | Steps of enemies: metres between two, and how far beside the way they lie |
 | `count` | At most so many at once, the oldest go first; the setting "particle amount" lowers it |
 
+## Pings
+
+A player points at something with the ping key (middle mouse, D-pad right) and everybody sees a mark on it: through
+walls, with the distance, at the edge of the screen when it is out of view, and on the minimap. The server decides
+what was marked from the definitions of the kinds (`mods/core/pings.gd`), limits how often one may press, keeps at
+most three marks a player, and takes a mark away when its time is over or the thing is gone. A second press on a
+marked thing takes it back (its owner) or says "mine" (anybody else). Kinds of a mod's own: since API 1.12.
+
+The game's kinds, in the order they are asked: `boss`, `enemy`, `fallen` (a dead teammate), `item`, `object` (and
+`chest`, `terminal`), `boss_point` and `place`. Of what several find, the nearest is marked; `place` speaks only
+when nothing else does. A mod adds a kind, or replaces one by registering its id:
+
+```gdscript
+api.ping_kind({
+	"id": "my_egg", "order": 25, "icon": "ring", "color": Color(0.6, 0.9, 0.5), "seconds": 30.0,
+	# On the server: what of this kind lies under the crosshair, or {}.
+	"find": func(world: World, player: Player, origin: Vector3, dir: Vector3, reach: float) -> Dictionary:
+		var at: Vector3 = eggs.position_in(world)
+		var t := Pings.along(origin, dir, at, 0.8)
+		return {} if t <= 0.0 else {"ref": "egg", "position": at, "distance": t, "radius": 0.8},
+	# On the server and on clients: where the thing is now, or null once it is gone.
+	"where": func(world: World, mark: Dictionary) -> Variant: return eggs.position_in(world),
+	"label": func(world: World, mark: Dictionary) -> String: return world.tr("MY_EGG")})
+```
+
+| Field | Meaning |
+| --- | --- |
+| `order` | Kinds are asked from low to high; from 1000 on only when nothing else found anything |
+| `find` | `func(world, player, origin, dir, reach) -> Dictionary` (server): `ref` (tells one thing from another, so a second press finds its mark), `position` (where the sign hangs), `distance` along the ray, `radius`, and optionally `data` (goes to every client with the mark) and `kind` (mark it as another kind). Something behind a wall is dropped |
+| `where` | `func(world, mark) -> Variant`, both sides: the sign's place now, or `null` when the thing is gone. Without it the mark stays where it was put. Nothing about it goes over the network: each side follows the thing it already knows |
+| `label` | `func(world, mark) -> String`, clients: the words under the sign; without it the text of `name_key` (default `PING_<ID>`) |
+| `icon` | `diamond`, `cross`, `circle`, `triangle`, `square` or `ring` |
+| `color` | Left out: the colour of the player who marked |
+| `sound` | A sound id played when the mark arrives (`""`: none) |
+| `seconds` | How long it stays |
+
+A map object chooses its kind with its `ping` field. The server can put a mark of its own with
+`world.pings.mark(kind, position, ref, data, by, seconds)` and take it away with `world.pings.remove(id)`; the
+other members of `world.pings` are in [stable-api.md](stable-api.md). The hook `ping.place` (server) changes or
+cancels a player's mark, `ping.shown` (client) can hide one on this computer. A kind needs a `both` mod.
+
+## Chat
+
+Players talk in the lobby and in the run: Enter opens the chat (the match goes on, the hero stands still), and holding
+T or D-pad left opens a wheel of quick phrases. The server strips control characters and formatting from what a
+player types, limits the length (200) and how often lines come, and adds its own notices: who joined, left, died,
+was revived, or took a card of a rarity with `announce` (red). A player can mute another on their own computer.
+The setting "Chat and quick phrases" hides it all.
+
+A quick phrase travels as its id, so everyone reads it in their own language (since API 1.12):
+
+```gdscript
+api.phrase({"id": "my_cheese", "order": 65, "text_key": "MY_PHRASE_CHEESE"})  # default key PHRASE_<ID>
+```
+
+`order` places it on the wheel (the game's own are `come` 10, `help` 20, ... `nice` 100), `sound` is a sound id heard
+instead of the chat's usual one. A rarity of a mod's with `"announce": true` is told of in the chat too.
+
+`world.chat` (on the server and on clients; null in a world without a chat) sends lines: `system(key, values)` to
+everyone and `tell(peer, key, values)` to one, where each `%s` of the text is filled by a string or by
+`{"tr": key}`; `note(text)` on a client writes a line only that computer sees. Its other members are in
+[stable-api.md](stable-api.md). The hook `chat.message` (server) changes or cancels what a player says, `chat.line`
+(client) changes or hides a line about to show.
+
+A line that starts with `/` is a command of the console. A command with `"everyone": true` may be given by anybody on
+any server, so a mod can offer its own to the chat:
+
+```gdscript
+api.command({"id": "roll", "everyone": true, "run": func(ctx: Dictionary) -> Variant:
+	ctx.world.chat.system("MY_ROLL", [ctx.player.player_name, str(ctx.world.rng.randi_range(1, 100))])
+	return null})
+```
+
 ## Hooks
 
 These run on the server (client hooks are further down). Handlers receive one dictionary and may change it; `ctx.cancel = true` stops `.before` events.
@@ -2149,6 +2226,9 @@ during a run unless a handler lowers it.
 | `player.died` | `world, player, attacker` |
 | `player.revived` | `world, player, by` (the reviver, may be `none`) |
 | `player.spectating` | `world, player, reason` ("died", "joined": too late into the run, "rejoined": came back dead): the player starts to watch; not emitted when the death ends the run |
+| `server.announce` | `world`, mutable `info` (`name`, `mode`, `difficulty` and the rest of the answer): a server is asked who it is, by somebody looking for servers |
+| `chat.message` | `world` (null on a server without a match), `peer, name` and mutable `text, cancel`: a player says something; `phrase` is its id when it is a quick phrase (PhraseDef), else "" |
+| `ping.place` | `world, player, ref` and mutable `kind, position, data, cancel`: a player is about to mark something (Pings) |
 | `item.picked` | `world, player, item, count`: a player got a new item; one from a chest counts when it is taken off the ground |
 | `ability.used` | `world, caster, ability` (id), `stacks`; after its `use`, aim: `world.ref_aim(caster)` |
 | `action.pressed` | `world, player, action` (id): a player pressed a key of a `both` mod (`api.action`, not a `hold` one) |
@@ -2186,6 +2266,7 @@ during a run unless a handler lowers it.
 | `evacuation.start` | `world, position, rules` (mutable: the rules `evacuation_*` and what the boss changed): the boss is dead and the ship aims |
 | `evacuation.open` | `world, position, radius`: the ship has locked on, the landing zone is open |
 | `evacuation.leave` | `world, player, time` (mutable: seconds until departure), `cancel`: a player in the zone wants to leave, the void fog is about to come |
+| `evacuation.vote` | `world, player, home`: on a journey, a player in the zone gave their vote to fly home (`home` true) or took it back |
 | `evacuation.end` | `world, saved, lost` (peer ids of the living in the zone and outside): the countdown is over, those in the zone are gone; the ship burns the sector, then the run ends or, on a journey, goes on. `home` (mutable, a journey only): true ends the run as won, false flies to the next planet |
 | `enemy.telegraph` | `world, enemy` (slot, -1 for none), `attack` (id), `telegraph` (mutable: what the players are shown and what will be hit), `cancel` |
 | `enemy.guard` | `world, enemy` (the shield bearer's slot), `target` (slot), `attacker, reduction` (mutable), `cancel`: a shield weakens a hit (EnemyDef.guard) |
@@ -2248,6 +2329,8 @@ mods.
 | `journal.page` | `screen, tab` ("creatures", "places", "records"), `list, details`: a tab of the journal is filled; add your own Controls |
 | `pad.rumble` | `kind` (`hurt`, `blow`, `quake`, `warning`, `roar`, or a mod's own), `weak, strong, seconds, cancel`: the gamepad is about to shake |
 | `pad.aim_assist` | `player, target` (position), `scale` (of the turning), `pull` (yaw and pitch of this frame), `strength, cancel`: the help in aiming is about to turn the camera |
+| `chat.line` | `line` (`kind`: `say`, `phrase`, `system`, `note` or `error`; `name, text, key, values`), mutable `cancel`: a line is about to show in this computer's chat |
+| `ping.shown` | `world, mark` (the Pings entry), `cancel`: a mark of a player's (or the game's) arrived; cancel not to show it here |
 | `hint.show` | `world, id, text, cancel`: a hint for a newcomer is about to show; change its `text` or cancel it |
 | `sheet.tip` | `player, tip`: the character sheet (Tab) or the HUD (Alt) tells about what the cursor is on. Change `tip`: `title`, `color`, `level`, `icon` (a texture), `badge` (a text in the level's place), `kind` (the line under the title), `time` (`[seconds left, of how many]`), `about` (BBCode), `stats` (lines of numbers), `effects` (what it puts on enemies: `{title, color, icon, text}` each), `upgrades` (lines), `cost` (mana), `cooldown` (seconds), `lore`, `foot` |
 | `items.page` | `screen, item` (its ItemDef), `known` (false: not found yet, don't give it away), `box`: the item browser shows an item; add your own Controls to `box` |
@@ -2386,6 +2469,7 @@ mods that change different ones work together; of two that replace the same one 
 | `pickup`, `toasts`, `hint`, `center` | the picked up item's band; messages on top; the interact prompt; big messages |
 | `spectator` | the panel of a dead player |
 | `first_hints` | the newcomer's hint at the bottom |
+| `pings` | the signs of the marks over the world and at the screen's edge |
 
 `hud.toast` and `hud.pickup` let a mod show messages and picked up items its own way (`ctx.cancel`).
 

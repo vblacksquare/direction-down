@@ -7,6 +7,8 @@ extends RefCounted
 var world: World
 ## Peer id -> clean claim.
 var _claims: Dictionary = {}
+## A client's claims: one costs a look through the achievements and a message to everybody.
+var _limit := RateLimit.new(8.0, 1.0)
 
 
 func _init(p_world: World) -> void:
@@ -16,17 +18,21 @@ func _init(p_world: World) -> void:
 
 
 func _on_claim(ctx: Dictionary) -> void:
-	if ctx.world == world:
+	if ctx.world == world and _limit.allow(ctx.player.id):
 		set_claim(ctx.player.id, ctx.data)
 
 
 ## Takes a player's claim; also for tests and mods.
 func set_claim(peer: int, raw: Variant) -> void:
-	_claims[peer] = Unlocks.clean_claim(raw)
+	var claim := Unlocks.clean_claim(raw)
+	if _claims.get(peer) == claim:
+		return
+	_claims[peer] = claim
 	_send_team()
 
 
 func _on_left(peer: int, _player_name: String = "") -> void:
+	_limit.forget(peer)
 	if _claims.erase(peer):
 		_send_team()
 

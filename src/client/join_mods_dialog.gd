@@ -4,6 +4,8 @@ extends Modal
 ## and asks before doing anything.
 
 signal confirmed
+## Some mod can't be had: the player may have put it in place meanwhile.
+signal retry_requested
 
 ## Result of Modpack.plan().
 var plan: Dictionary
@@ -13,6 +15,9 @@ func _ready() -> void:
 	build("JOIN_MODS_TITLE")
 	if not plan.missing.is_empty():
 		add_text(tr("JOIN_MODS_MISSING") % ", ".join(plan.missing), UiStyle.blood)
+		add_button("JOIN_FAILED_RETRY", func() -> void:
+			retry_requested.emit()
+			queue_free()).name = "Retry"
 		add_button("JOIN_MODS_CLOSE", queue_free)
 		return
 	if not plan.download.is_empty():

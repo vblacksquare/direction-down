@@ -1380,15 +1380,21 @@ func launch_blown(i: int, v: Vector3) -> void:
 	_launch(i, v, BLOWN)
 
 
+## Whether enemy i can be carried off at all: a boss is too big, and what nothing controls (a nest, a beacon) stands
+## where it was built.
+func movable(i: int) -> bool:
+	return defs[etype[i]].boss.is_empty() and float(stats[i]["control_resist"]) < 100.0
+
+
 ## The clock of the enemies' cooldowns, seconds.
 func clock() -> float:
 	return _clock
 
 
 ## Lifts an enemy off the ground and holds it there for so many seconds: its feet are drawn to `at` within the first
-## `pull` of them. It neither moves nor attacks until it is let go and falls. Not for bosses: false.
+## `pull` of them. It neither moves nor attacks until it is let go and falls. Not for what cannot be moved: false.
 func hold(i: int, at: Vector3, seconds: float, pull: float = 0.0) -> bool:
-	if alive[i] == 0 or not defs[etype[i]].boss.is_empty():
+	if alive[i] == 0 or not movable(i):
 		return false
 	hold_time[i] = seconds
 	hold_at[i] = at
@@ -1421,9 +1427,9 @@ func toss(i: int, push: Vector3) -> bool:
 
 
 ## Throws an enemy, whatever its weight, so that its feet come down at `at` in so many seconds. Lets go of one that was
-## held. Not for bosses: false.
+## held. Not for what cannot be moved: false.
 func throw_at(i: int, at: Vector3, seconds: float) -> bool:
-	if alive[i] == 0 or seconds <= 0.0 or not defs[etype[i]].boss.is_empty():
+	if alive[i] == 0 or seconds <= 0.0 or not movable(i):
 		return false
 	at.y += defs[etype[i]].fly_height
 	var way := at - pos[i]

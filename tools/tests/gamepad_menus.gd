@@ -146,7 +146,8 @@ func _check_settings() -> void:
 
 func _check_other_pages() -> void:
 	var menu: MainMenu = await _open(MainMenu.new())
-	for pair: Array in [["Mods", "mods"], ["Stats", "statistics"], ["Items", "item browser"]]:
+	for pair: Array in [["Mods", "mods"], ["Stats", "statistics"], ["Items", "item browser"],
+			["Servers", "server list"], ["Achievements", "achievements"], ["Journal", "journal"]]:
 		var opener := menu.find_child(pair[0], true, false) as Button
 		opener.grab_focus()
 		TestPad.tap(JOY_BUTTON_A)

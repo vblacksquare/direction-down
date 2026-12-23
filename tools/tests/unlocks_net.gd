@@ -18,6 +18,8 @@ var _pids: Array[int] = []
 
 func _ready() -> void:
 	TranslationServer.set_locale("ru")
+	# A file of its own for the key bindings saved on the way.
+	Settings.load_file("user://unlocks_net_test_%d.cfg" % OS.get_process_id())
 	InputSetup.apply()
 	Mods.load_all("client")
 	DirAccess.make_dir_recursive_absolute(_dir)
@@ -68,6 +70,7 @@ func _run() -> void:
 		DirAccess.remove_absolute(_dir + "/" + file)
 	DirAccess.remove_absolute(_dir)
 	print("[test] unlocks_net: %s" % ("ok" if _failed == 0 else "%d failed" % _failed))
+	DirAccess.remove_absolute(Settings.path)
 	get_tree().quit(1 if _failed > 0 else 0)
 
 
