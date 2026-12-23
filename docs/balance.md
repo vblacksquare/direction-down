@@ -21,6 +21,8 @@ HOME=/tmp/playtest-home godot --headless --fixed-fps 60 --path . --script res://
 | `--modifiers=a,b` | none | Run modifiers |
 | `--planets=N`, `--minutes=M` | 5, 60 | Where the run is cut off: a journey has no end of its own |
 | `--give=card:n,...` | none | Cards every hero starts with |
+| `--rules=id:value,...`, `--dials=id:value,...` | none | Try other numbers without touching the game |
+| `--more=group:count` | none | Another number of a map object group's members (`chest:72`) |
 | `--trace` | off | Says every 10 s what each bot goes for and shoots at |
 
 A run ends as `dead` (all fell), `home` (they flew home), `cap` or `time` (cut off), or `stuck` (nothing moved or

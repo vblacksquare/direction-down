@@ -13,7 +13,7 @@ var world: World
 var bots: Array = []
 var recorder: Recorder
 var options := {"seed": 1, "team": ["spearman"], "skill": "middling", "difficulty": "normal", "modifiers": [],
-	"planets": 5, "minutes": 60.0, "give": [], "out": "", "trace": false}
+	"planets": 5, "minutes": 60.0, "give": [], "rules": [], "dials": [], "more": [], "out": "", "trace": false}
 var _senses: Senses
 var _team: Dictionary = {}
 var _level_n := -1
@@ -33,7 +33,7 @@ static func parse(args: PackedStringArray, into: Dictionary) -> Dictionary:
 				into[key] = int(value)
 			"minutes":
 				into[key] = float(value)
-			"team", "modifiers", "give":
+			"team", "modifiers", "give", "rules", "dials", "more":
 				into[key] = Array(value.split(",", false))
 			"skill", "difficulty", "out":
 				into[key] = value
@@ -57,6 +57,15 @@ func start() -> void:
 	world = World.new()
 	world.name = "World"
 	add_child(world)
+	# To try other numbers without touching the game: "id:value" each.
+	for rule: String in options.rules:
+		Dials.set_rule(rule.get_slice(":", 0), float(rule.get_slice(":", 1)), "console")
+	for dial: String in options.dials:
+		Dials.set_value(dial.get_slice(":", 0), float(dial.get_slice(":", 1)), "console")
+	# "group:count": a map object group of that many instead.
+	for more: String in options.more:
+		var group: Dictionary = Content.map_object_groups[more.get_slice(":", 0)]
+		group.count = int(more.get_slice(":", 1))
 	world.setup_server(options.seed)
 	# A busy machine must not change the run.
 	world.load_control.set_budget(0.0)
@@ -139,7 +148,8 @@ func _finish(outcome: String) -> void:
 	_done = true
 	var data := recorder.finish(outcome)
 	data.merge({"seed": options.seed, "team": options.team, "skill": options.skill, "difficulty": options.difficulty,
-		"modifiers": options.modifiers, "give": options.give, "planets_cap": options.planets}, true)
+		"modifiers": options.modifiers, "give": options.give, "rules": options.rules, "dials": options.dials,
+		"more": options.more, "planets_cap": options.planets}, true)
 	var line := JSON.stringify(data)
 	if options.out == "":
 		print(line)
