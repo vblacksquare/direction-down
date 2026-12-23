@@ -1181,12 +1181,15 @@ func _climb(i: int, p: Vector3, np: Vector3, hv: Vector2, pace: float, dt: float
 			hv = Vector2.ZERO
 		ahead = level.height_at(np.x, np.z)
 	elif p.y > here + STEP_UP:
-		# On a spire and still making for it: a short step at a slant does not reach into it, yet it is not to let go.
+		# On a face and still making for it: a short step at a slant does not reach into it, yet it is not to let go.
+		# Not for one that goes on far over the prey, unless it is a spire: that is a roof over it.
 		var into := _wall_dir(p, p.y)
-		var x := p.x + into.x * Level.HCELL
-		var z := p.z + into.y * Level.HCELL
-		if into != Vector2.ZERO and hv.dot(into) > 0.0 and level.stacked_at(x, z):
-			ahead = maxf(ahead, level.height_at(x, z))
+		if into != Vector2.ZERO and hv.dot(into) > 0.0:
+			var x := p.x + into.x * Level.HCELL
+			var z := p.z + into.y * Level.HCELL
+			var face_top := level.height_at(x, z)
+			if face_top <= prey.y + STEP_UP or level.stacked_at(x, z):
+				ahead = maxf(ahead, face_top)
 	var floor_y := ahead if _foot < 0 else maxf(ahead, _top(_foot))
 	var face := Vector2.ZERO  # where the enemy looks while on a wall
 	var vy := NAN  # set while it drops; otherwise the vertical speed is what it climbed
