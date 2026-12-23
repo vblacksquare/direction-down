@@ -128,7 +128,11 @@ func _check_air() -> void:
 		var air: Dictionary = Content.weathers[id].over(base)
 		_check("%s is darker" % id, air.sky_horizon.get_luminance() < base.sky_horizon.get_luminance() and air.sun_energy < base.sun_energy, true)
 		_check("%s keeps the numbers in range" % id, air.cloud_cover <= 1.0 and air.fog_max <= 1.0, true)
-	var rain: Color = Content.weathers.rain.over(base).fog_color
+	var wet_air: Dictionary = Content.weathers.rain.over(base)
+	var storm_air: Dictionary = Content.weathers.storm.over(base)
+	_check("rain lies between a clear sky and a storm", wet_air.sky_horizon.get_luminance() > storm_air.sky_horizon.get_luminance()
+		and wet_air.sun_energy > storm_air.sun_energy and wet_air.fog_end > storm_air.fog_end, true)
+	var rain: Color = wet_air.fog_color
 	_check("rain keeps the cold light", rain.b > rain.r * 1.15, true)
 
 
