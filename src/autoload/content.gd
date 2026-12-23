@@ -285,6 +285,17 @@ func inborn_items(owned: Dictionary) -> Dictionary:
 	return out
 
 
+## The owned items that are inborn skills working by themselves (sprint, a passive): nothing to press.
+func inborn_passives(owned: Dictionary) -> Dictionary:
+	var out: Dictionary = {}
+	var inborn := inborn_items(owned)
+	for item_id: String in owned:
+		var def: ItemDef = items.get(item_id)
+		if def and def.ability == "" and (inborn.has(item_id) or def.innate):
+			out[item_id] = owned[item_id]
+	return out
+
+
 func rarity_name(rarity: String) -> String:
 	var def: RarityDef = rarities.get(rarity)
 	return Describe.label(def.name_key, def.id) if def else rarity

@@ -43,6 +43,10 @@ var _charge: HudWidgets.ChargeArc
 var _movement: HBoxContainer
 ## ability id -> AbilitySlot, or MovementGauge for a movement skill
 var _slots: Dictionary = {}
+## Inborn skills that work by themselves, on the ability bar before the special.
+var _passives: GridContainer
+## What of the HUD can be pointed at -> func() -> Dictionary, its tip (HoverTip).
+var _tips: Dictionary = {}
 var _toasts: VBoxContainer
 var _pickup: InkPanel
 var _pickup_icon: Control
@@ -60,7 +64,7 @@ var _hit: HudWidgets.HitIndicator
 var hit_marker: HitMarker
 var _sheet: StatSheet
 var _tip: HoverTip
-## The open sheet took the mouse from the game and gives it back when it closes.
+## The open sheet or the held key of the cursor took the mouse from the game and gives it back afterwards.
 var _freed_mouse := false
 ## Hidden while the sheet is open: its panels take their place and say the same.
 var _covered: Array[Control] = []
@@ -449,7 +453,9 @@ func _update_sheet(p: Player) -> void:
 	if sheet and not _sheet.visible:
 		_sheet.refresh(p)
 	_sheet.visible = sheet
-	_free_mouse(sheet, p)
+	var pointing := sheet or (Input.is_action_pressed("show_cursor") and not menu_open and not console_open
+		and not world.run_over)
+	_free_mouse(pointing, p)
 	for c in _covered:
 		c.visible = not sheet
 	enemy_bars.visible = not sheet
@@ -466,33 +472,33 @@ func _update_sheet(p: Player) -> void:
 		_sheet.update(p)
 		_sheet.set_run("%s   %s   %s" % [_gold_label.text, _timer_label.text, _difficulty_label.text])
 		_sheet.hover(at)
-		tip = tip_at(p, at)
+	if pointing:
+		tip = tip_at(at)
 		if not tip.is_empty():
 			Hooks.emit("sheet.tip", {"player": p, "tip": tip})
 	_tip.point(tip, at)
 
 
-## The cursor is there to point at things while the sheet is open. The menu and the end screen, which close the
-## sheet, keep it.
-func _free_mouse(sheet: bool, p: Player) -> void:
-	p.sheet_open = sheet
-	if sheet and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
+## The cursor is there to point at things while the sheet is open or its own key is held. The menu and the end
+## screen, which end both, keep it.
+func _free_mouse(on: bool, p: Player) -> void:
+	p.sheet_open = on
+	if on and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
 		_freed_mouse = true
 		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
-	elif not sheet and _freed_mouse:
+	elif not on and _freed_mouse:
 		_freed_mouse = false
 		if not menu_open and not console_open and not world.run_over:
 			Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 
 
-## The tip of what is at this spot of the screen, on the sheet or on the HUD beside it; {} when there is none.
-func tip_at(p: Player, at: Vector2) -> Dictionary:
-	if _sheet.covers(at):
+## The tip of what is at this spot of the screen, on the open sheet or on the HUD; {} when there is none.
+func tip_at(at: Vector2) -> Dictionary:
+	if _sheet.visible and _sheet.covers(at):
 		return _sheet.tip_at(at)
-	for id: String in _slots:
-		var slot: Control = _slots[id]
-		if slot.is_visible_in_tree() and slot.get_global_rect().has_point(at):
-			return HoverTip.of_ability(Content.abilities[id], p.items)
+	for entry: Control in _tips:
+		if entry.is_visible_in_tree() and entry.get_global_rect().has_point(at):
+			return (_tips[entry] as Callable).call()
 	return {}
 
 
@@ -533,12 +539,16 @@ func refresh_items() -> void:
 		_sheet.refresh(world.local_player)
 	for c in _items_box.get_children():
 		c.queue_free()
+	_tips.clear()
 	var p := world.local_player
 	if p == null:
 		return
 	var shown := Content.visible_items(p.items)
 	for item_id: String in shown:
-		_items_box.add_child(HudWidgets.ItemIcon.new(Content.items[item_id], shown[item_id]))
+		var def: ItemDef = Content.items[item_id]
+		var icon := HudWidgets.ItemIcon.new(def, shown[item_id])
+		_items_box.add_child(icon)
+		_tips[icon] = HoverTip.of_item.bind(def, int(shown[item_id]))
 	_refresh_abilities(p)
 	if _sheet.visible:
 		_sheet.refresh(p)
@@ -569,11 +579,13 @@ func pickup(def: ItemDef) -> void:
 	_pickup_tween.tween_callback(func() -> void: _pickup.visible = false)
 
 
+## The bar in order: what is pressed, what works by itself, the special.
 func _refresh_abilities(p: Player) -> void:
 	for c in _abilities.get_children() + _movement.get_children():
 		c.queue_free()
 	_slots.clear()
 	var levels := Abilities.owned(p.items)
+	var specials: Array[Control] = []
 	for id: String in p.ability_state:
 		var def: AbilityDef = Content.abilities[id]
 		var slot: Control
@@ -583,8 +595,32 @@ func _refresh_abilities(p: Player) -> void:
 			_movement.add_child(slot)
 		else:
 			slot = HudWidgets.AbilitySlot.new(def, AbilityBinds.key_text(id), level)
-			_abilities.add_child(slot)
+			if def.special:
+				specials.append(slot)
+			else:
+				_abilities.add_child(slot)
 		_slots[id] = slot
+		_tips[slot] = func() -> Dictionary: return HoverTip.of_ability(def, p.items)
+	_add_passives(p)
+	for slot in specials:
+		_abilities.add_child(slot)
+
+
+func _add_passives(p: Player) -> void:
+	var passives := Content.inborn_passives(p.items)
+	_passives = GridContainer.new()
+	_passives.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_passives.columns = clampi(ceili(passives.size() / 2.0), 1, HudWidgets.PassiveIcon.MAX_COLUMNS)
+	_passives.add_theme_constant_override("h_separation", HudWidgets.PassiveIcon.GAP)
+	_passives.add_theme_constant_override("v_separation", HudWidgets.PassiveIcon.GAP)
+	_passives.visible = not passives.is_empty()
+	_abilities.add_child(_passives)
+	for item_id: String in passives:
+		var def: ItemDef = Content.items[item_id]
+		var level := int(passives[item_id])
+		var icon := HudWidgets.PassiveIcon.new(def, level)
+		_passives.add_child(icon)
+		_tips[icon] = HoverTip.of_skill.bind(def, level)
 
 
 func _update_abilities(p: Player, delta: float) -> void:

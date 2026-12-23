@@ -150,7 +150,7 @@ var _kick := Vector3.ZERO
 var _kick_speed := Vector3.ZERO
 ## The combo blow under way: what play_swing was called with, for the moment it lands.
 var _blow: Dictionary = {}
-## Owning client: the character sheet is open and has the cursor. The hero still walks and
+## Owning client: the cursor is free, for the open character sheet or by its own key. The hero still walks and
 ## attacks; the mouse points instead of turning him.
 var sheet_open := false
 ## Owning client: weapons clicked but not used yet: ability id -> seconds the click still counts (CLICK_BUFFER).
