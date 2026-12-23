@@ -1,0 +1,135 @@
+class_name ClipLayer
+extends SkeletonModifier3D
+## Lays a clip over whatever the body is doing (AnimationDef.upper): it plays from the waist up while the legs go on
+## running or flying. The torso takes the clip's direction in the model, not relative to the hips, so a blow goes forward
+## however far the body leans, and the hips give in half of the way. With `aim` the torso and the arms follow the look up
+## and down. Bones that hang on springs (SpringBoneSimulator3D) are left to them. Time runs through advance(), driven by
+## PlayerAnimator.
+
+const FADE_OUT := 0.2
+## A clip that begins during another starts from where that one had the body and is clear of it after this.
+const TAKE_OVER := 0.08
+## How far the hips come to the clip's own.
+const HIPS := 0.5
+## Each one's part of the look up and down; the arms' comes on top of the torso's.
+const AIM := {"spine": 0.22, "chest": 0.26, "shoulder.L": 0.52, "shoulder.R": 0.52, "head": 0.3}
+## Looking further up or down than this moves the body no more, radians.
+const AIM_MOST := 1.2
+
+## Where he looks, radians up from level. Set every frame.
+var aim := 0.0
+var _sk: Skeleton3D
+var _hips := -1
+var _spine := -1
+var _upper: PackedInt32Array = []  # every bone above the spine, parents first
+var _aiming: Dictionary = {}  # bone -> its part of the look
+var _tracks: Dictionary = {}  # Animation -> {bone: rotation track}
+var _anim: Animation
+var _speed := 1.0
+var _fade_in := 0.08
+var _aims := false
+var _time := -1.0
+var _from: Dictionary = {}  # bone -> the pose the clip before this one had it in
+var _now: Dictionary = {}
+
+
+## Whether a skeleton has what it takes.
+static func fits(sk: Skeleton3D) -> bool:
+	return sk.find_bone("hips") >= 0 and sk.find_bone("spine") >= 0 \
+			and sk.get_bone_parent(sk.find_bone("spine")) == sk.find_bone("hips")
+
+
+## Call it once the layer and the simulators are on the skeleton.
+func setup(sk: Skeleton3D) -> void:
+	_sk = sk
+	_hips = sk.find_bone("hips")
+	_spine = sk.find_bone("spine")
+	var hanging := {}
+	for sim: SpringBoneSimulator3D in sk.find_children("*", "SpringBoneSimulator3D", false, false):
+		for i in sim.setting_count:
+			hanging[sim.get_root_bone(i)] = true
+	var left: Array[int] = [_spine]
+	while not left.is_empty():
+		var bone: int = left.pop_front()
+		for child in sk.get_bone_children(bone):
+			if not hanging.has(child):
+				_upper.append(child)
+				left.append(child)
+	for bone_name: String in AIM:
+		if sk.find_bone(bone_name) >= 0:
+			_aiming[sk.find_bone(bone_name)] = AIM[bone_name]
+
+
+func playing() -> bool:
+	return _time >= 0.0
+
+
+## fade: seconds it takes to take the body over. aims: the torso and the arms follow the look.
+func start(anim: Animation, speed: float = 1.0, fade: float = 0.08, aims: bool = false) -> void:
+	_from = _now.duplicate() if playing() else {}
+	_anim = anim
+	_speed = speed
+	_fade_in = maxf(fade, 0.001)
+	_aims = aims
+	_time = 0.0
+	if not _tracks.has(anim):
+		var found := {}
+		for i in anim.get_track_count():
+			var bone := _sk.find_bone(anim.track_get_path(i).get_concatenated_subnames())
+			if bone >= 0 and anim.track_get_type(i) == Animation.TYPE_ROTATION_3D:
+				found[bone] = i
+		_tracks[anim] = found
+
+
+## Gives the body back at once (something else needs it).
+func stop() -> void:
+	_time = -1.0
+	_now.clear()
+
+
+func advance(delta: float) -> void:
+	if not playing():
+		return
+	_time += delta * _speed
+	if _time >= _anim.length:
+		stop()
+
+
+func _process_modification() -> void:
+	if not playing():
+		return
+	var out := 1.0 - smoothstep(_anim.length - FADE_OUT, _anim.length, _time)
+	var weight := (1.0 if not _from.is_empty() else smoothstep(0.0, _fade_in, _time)) * out
+	var hips := _clip_pose(_hips)
+	var above := _sk.get_bone_parent(_hips)
+	var ground := _sk.get_bone_global_pose(above).basis.get_rotation_quaternion() if above >= 0 else Quaternion.IDENTITY
+	var torso := ground * hips * _clip_pose(_spine)
+	_sk.set_bone_pose_rotation(_hips, _sk.get_bone_pose_rotation(_hips).slerp(hips, HIPS * weight))
+	var carried := _sk.get_bone_global_pose(_hips).basis.get_rotation_quaternion()
+	_turn(_spine, carried.inverse() * torso, weight)
+	for bone in _upper:
+		_turn(bone, _clip_pose(bone), weight)
+	if _aims:
+		var look := clampf(aim, -AIM_MOST, AIM_MOST) * weight
+		for bone: int in _aiming:
+			var tilt := Quaternion(Vector3.RIGHT, look * float(_aiming[bone]))
+			_set_global(bone, tilt * _sk.get_bone_global_pose(bone).basis.get_rotation_quaternion())
+
+
+func _clip_pose(bone: int) -> Quaternion:
+	var track: int = _tracks[_anim].get(bone, -1)
+	return _anim.rotation_track_interpolate(track, _time) if track >= 0 else _sk.get_bone_rest(bone).basis.get_rotation_quaternion()
+
+
+## Turns a bone to its pose in the clip, coming out of the one the clip before it had.
+func _turn(bone: int, to: Quaternion, weight: float) -> void:
+	if _from.has(bone) and _time < TAKE_OVER:
+		to = (_from[bone] as Quaternion).slerp(to, smoothstep(0.0, TAKE_OVER, _time))
+	_now[bone] = to
+	_sk.set_bone_pose_rotation(bone, _sk.get_bone_pose_rotation(bone).slerp(to, weight))
+
+
+func _set_global(bone: int, to: Quaternion) -> void:
+	var parent := _sk.get_bone_parent(bone)
+	var carried := _sk.get_bone_global_pose(parent).basis.get_rotation_quaternion() if parent >= 0 else Quaternion.IDENTITY
+	_sk.set_bone_pose_rotation(bone, carried.inverse() * to)

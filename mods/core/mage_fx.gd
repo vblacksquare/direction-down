@@ -82,27 +82,26 @@ static func _part(parent: Node3D, mesh: Mesh, material: Material) -> MeshInstanc
 	return mi
 
 
-## Two rings of runes turn round the casting hand for `seconds`.
-static func hand_ring(p: Player, color: Color, seconds: float) -> void:
-	if p.world.is_bot or p.world.fx_root() == null:
-		return
+## Two rings of runes turn round the casting hand of args.player for args.duration seconds.
+static func hand_ring(parent: Node3D, args: Dictionary) -> Node:
 	var root := Node3D.new()
-	p.world.fx_root().add_child(root)
-	root.global_position = p.hand_position(p.middle())
-	var material := light(color, EffectLoad.shine([root.global_position]))
+	parent.add_child(root)
+	root.position = args.position
+	var shine := float(args.get("shine", 1.0))
+	var material := light(args.get("color", Color.ORANGE_RED), shine)
 	var rings: Array[MeshInstance3D] = [_part(root, ring_mesh(), material), _part(root, ring_mesh(), material)]
 	var turn := root.create_tween()
 	turn.tween_method(func(t: float) -> void:
-		if not is_instance_valid(p):
-			return
-		root.global_position = p.hand_position(p.middle())
-		var way := PlayerMotor.aim_dir(p.yaw, p.pitch)
-		root.global_basis = Basis.looking_at(way, Vector3.UP)
-		var size := HAND_RING * ease(clampf(t * 5.0, 0.0, 1.0), 0.4)
+		if is_instance_valid(args.get("player")):
+			var p: Player = args.player
+			root.global_position = p.hand_position(p.middle())
+			root.global_basis = Basis.looking_at(PlayerMotor.aim_dir(p.yaw, p.pitch), Vector3.UP)
+		var size := HAND_RING * float(args.get("size", 1.0)) * maxf(ease(clampf(t * 5.0, 0.0, 1.0), 0.4), 0.01)
 		rings[0].basis = Basis(Vector3.BACK, t * 5.0).scaled(Vector3.ONE * size)
 		rings[1].basis = Basis(Vector3.RIGHT, 1.2) * Basis(Vector3.BACK, -t * 7.0).scaled(Vector3.ONE * size * 1.25)
-		material.albedo_color.a = clampf((1.0 - t) * 3.0, 0.0, 1.0), 0.0, 1.0, seconds)
+		material.albedo_color.a = shine * clampf((1.0 - t) * 3.0, 0.0, 1.0), 0.0, 1.0, float(args.get("duration", 0.42)))
 	turn.tween_callback(root.queue_free)
+	return root
 
 
 ## Where a pillar of fire will rise: a circle of runes on the ground.

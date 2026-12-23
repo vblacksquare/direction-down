@@ -101,6 +101,12 @@ has none. `src/shared/anim_states.gd` (`AnimStates.FALLBACKS`) holds the table:
   down at `PlayerAnimator.DASH_LANDS`, then half a cycle of `run`, which the game goes on with from its middle.
 - One clip of the hero is rebuilt without the base mesh by `tools/blender/hero_clips.py` (`--only dash`): it changes that
   clip in `player.glb` and leaves the rest of the file as it is.
+- The mage's clips are written in `tools/blender/mage_clips.py` and put on her model by `mage.py`. `cast`, `cast_2`, `lance`,
+  `call` and `hurt` are laid over her flight from the waist up (`AnimationDef.upper`), so their legs are not seen. A spell
+  leaves at `RELEASE`, `CALL_AT` or `BURST_AT`, the same numbers in the clips and in `mods/core/mage.gd`. What a clip does
+  with the cloak is only what the springs pull it back to. `render_mage.py --only strip` shows a clip as it is;
+  `tools/tests/mage_motion.gd --dump=<json>` records what the game makes of it, with the lean, the layers and the swinging
+  cloak: `--only motion` draws the record as strips, `--only film` as the frames of a film.
 - Telegraphed attacks (`EnemyAttackDef.anim`, `src/shared/cast_anim.gd`): clip `<anim>` holds windup and
   recovery, its first socket marks the strike and is lined up with the telegraph's end (a changed windup
   stretches the clip before it). While an attack stays active, `<anim>_loop` repeats, then `<anim>_end` plays

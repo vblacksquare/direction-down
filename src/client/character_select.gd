@@ -66,7 +66,7 @@ func pick(id: String) -> void:
 	_back.focus_neighbor_top = _back.get_path_to(_cards[id])
 	if stage:
 		stage.set_accent(_chosen.color)
-		stage.show_model(Models.path_of(id), _chosen.rig)
+		stage.show_model(Models.path_of(id), _chosen.rig, id)
 		stage.dress(Achievements.skin_of(id))
 		stage.set_thrower(Abilities.owned(_chosen.items).keys().any(func(ability: String) -> bool:
 			var weapon := (Content.abilities[ability] as AbilityDef).weapon

@@ -3,14 +3,22 @@
     /Applications/Blender.app/Contents/MacOS/Blender --background --factory-startup \
         --python tools/blender/render_mage.py -- --out /tmp/mage --only sheet,face,poses
 
---only    sheet (front, side, back, three quarters), face, torso, poses, strip
+--only    sheet (front, side, back, three quarters), face, torso, poses, strip, motion, film
 --light   concept (the soft studio of the drawing), level (the game's day), menu (the game's menu)
 --clips   the poses of `poses`: idle:0,cast:0.18 (clip:seconds)
 --strip   the clip of `strip`, --frames of it side by side from its first to its last
+--motion  what tools/tests/mage_motion.gd --dump wrote: her flight as the game shows it, layers and springs in it.
+          --part names a part of the flight, or its number (all of them by default), --span from:to seconds of it, --frames of it
 --turn    degrees she is turned by in `poses` and `strip`; --height the picture's height in pixels
+--wide    metres each figure of `motion` has for herself
+
+`film` draws the whole of --motion: every --every-th frame of it (2: thirty a second) from the front and from behind her, as the
+player sees her, over a floor with a grid. --piece 0/6 draws a sixth of it, for several Blenders at a time. The pictures
+are front_<n>.png and behind_<n>.png, for ffmpeg to put together.
 """
 
 import importlib.util
+import json
 import math
 import os
 import sys
@@ -119,9 +127,78 @@ def still(angle, x):
 def pose(clip, second):
     for track in skeleton.animation_data.nla_tracks:
         track.mute = track.name != clip
-    scene.frame_set(0)
     whole = second * scene.render.fps
+    scene.frame_set(int(whole) + 1)  # a frame it is already on would not be looked at again
     scene.frame_set(int(whole), subframe=whole % 1)
+
+
+ENGINE = Matrix(((1, 0, 0, 0), (0, 0, 1, 0), (0, -1, 0, 0), (0, 0, 0, 1)))  # Blender's axes to the engine's
+
+
+def as_drawn(names, frame):
+    """Puts the skeleton as the engine had it: every bone's place in the model, twelve numbers each."""
+    for track in skeleton.animation_data.nla_tracks:
+        track.mute = True
+    placed = {}
+    for name, n in zip(names, frame):
+        there = Matrix(((n[0], n[3], n[6], n[9]), (n[1], n[4], n[7], n[10]), (n[2], n[5], n[8], n[11]), (0, 0, 0, 1)))
+        placed[name] = ENGINE.inverted() @ there
+    for b in skeleton.pose.bones:
+        rest = b.bone.matrix_local if b.parent is None else b.parent.bone.matrix_local.inverted() @ b.bone.matrix_local
+        carried = placed[b.name] if b.parent is None else placed[b.parent.name].inverted() @ placed[b.name]
+        b.matrix_basis = rest.inverted() @ carried
+
+
+def floor():
+    """The ground she flies over: a grid of metres."""
+    bpy.ops.mesh.primitive_plane_add(size=400)
+    plane = bpy.context.object
+    material = bpy.data.materials.new("floor")
+    material.use_nodes = True
+    nodes, links = material.node_tree.nodes, material.node_tree.links
+    coord, grid = nodes.new("ShaderNodeTexCoord"), nodes.new("ShaderNodeTexBrick")
+    grid.offset, grid.squash = 0.0, 1.0
+    for name, value in (("Scale", 1.0), ("Mortar Size", 0.012), ("Mortar Smooth", 0.4), ("Brick Width", 1.0), ("Row Height", 1.0)):
+        grid.inputs[name].default_value = value
+    for name, color in (("Color1", (0.47, 0.46, 0.45)), ("Color2", (0.48, 0.47, 0.46)), ("Mortar", (0.60, 0.59, 0.57))):
+        grid.inputs[name].default_value = (*linear(color), 1)
+    links.new(coord.outputs["Object"], grid.inputs["Vector"])
+    links.new(grid.outputs["Color"], nodes["Principled BSDF"].inputs["Base Color"])
+    nodes["Principled BSDF"].inputs["Roughness"].default_value = 0.95
+    plane.data.materials.append(material)
+
+
+def film(record, every, piece, pieces):
+    """The recorded flight in the world, each picture twice: from the front and from behind."""
+    floor()
+    body.hide_render = False
+    scene.eevee.taa_render_samples = 20
+    scene.render.resolution_x, scene.render.resolution_y = round(height * 0.72), height
+    eyes = {}
+    for name, lens in (("front", 66), ("behind", 48)):
+        data = bpy.data.cameras.new(name)
+        data.sensor_fit, data.sensor_height, data.lens = "VERTICAL", 36, lens
+        eyes[name] = bpy.data.objects.new(name, data)
+        scene.collection.objects.link(eyes[name])
+    facing = 0.0
+    for k, (carried, bones) in enumerate(record["frames"]):
+        there = Matrix(((carried[0], carried[3], carried[6], carried[9]), (carried[1], carried[4], carried[7], carried[10]),
+                        (carried[2], carried[5], carried[8], carried[11]), (0, 0, 0, 1)))
+        at = ENGINE.inverted() @ there @ ENGINE
+        yaw = at.to_euler().z
+        facing += (((yaw - facing + math.pi) % (2 * math.pi)) - math.pi) * 0.08  # the cameras come round after her
+        if k % every or (k // every) % pieces != piece:
+            continue
+        as_drawn(record["bones"], bones)
+        skeleton.matrix_world = at
+        round_her = Matrix.Translation(at.translation) @ Matrix.Rotation(facing, 4, "Z")
+        for name, eye, aim in (("front", (-2.3, 4.0, 1.25), (0, 0, 0.92)), ("behind", (0.7, -3.9, 2.0), (0.05, 0.6, 0.92))):
+            eye, aim = round_her @ Vector(eye), round_her @ Vector(aim)
+            eyes[name].location = eye
+            eyes[name].rotation_euler = (aim - eye).to_track_quat("-Z", "Y").to_euler()
+            scene.camera = eyes[name]
+            scene.render.filepath = os.path.join(out, "%s_%04d.png" % (name, k // every))
+            bpy.ops.render.render(write_still=True)
 
 
 def shoot(name, stills, middle, tall, wide):
@@ -140,6 +217,8 @@ def shoot(name, stills, middle, tall, wide):
 
 
 body.hide_render = True
+pose("idle", 0.5)  # the first pose after loading comes out as the rest pose now and then: it is not used
+bpy.data.objects.remove(still(0, 0))
 pose("", 0)
 if "sheet" in only:  # front, her left side, back, three quarters
     shoot("sheet", [still(a, 1.17 - 0.78 * i) for i, a in enumerate((0, 90, 180, -35))], 0.93, 1.92, 3.2)
@@ -161,4 +240,21 @@ if "strip" in only:
         pose(clip, clips.CLIPS[clip][0] * i / (frames - 1))
         stills.append(still(turn, 1.0 * ((frames - 1) / 2 - i)))
     shoot("strip_" + clip, stills, 0.95, 2.3, 1.0 * frames)
+if "motion" in only:
+    record = json.load(open(opts["--motion"]))
+    starts = [first for name, first in record["parts"]] + [len(record["frames"])]
+    count, apart = int(opts.get("--frames", "10")), float(opts.get("--wide", "1"))
+    for i, (name, first) in enumerate(record["parts"]):
+        if not {name, str(i)} & set(opts.get("--part", name).split(",")):
+            continue
+        a, b = (float(v) for v in opts.get("--span", "0:%f" % ((starts[i + 1] - 1 - first) / 60)).split(":"))
+        stills = []
+        for k in range(count):
+            at = first + round(60 * (a + (b - a) * k / max(count - 1, 1)))
+            as_drawn(record["bones"], record["frames"][min(at, len(record["frames"]) - 1)][1])
+            stills.append(still(turn, apart * ((count - 1) / 2 - k)))
+        shoot("motion_%02d_%s" % (i, name), stills, 0.95, 2.3, apart * count)
+if "film" in only:
+    nth, of = (int(v) for v in opts.get("--piece", "0/1").split("/"))
+    film(json.load(open(opts["--motion"])), int(opts.get("--every", "2")), nth, of)
 print("[render] ->", out)

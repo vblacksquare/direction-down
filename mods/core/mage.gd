@@ -8,8 +8,8 @@ const MageFx := preload("mage_fx.gd")
 const FIRE := Color(1.0, 0.36, 0.08)
 const BLOOD := Color(0.85, 0.05, 0.07)
 
-## Seconds from the click until the fire leaves the hand, the raised hand comes down, the arms are thrown open
-## (tools/blender/mage_clips.py: cast, call, burst).
+## Seconds from the click until the fire leaves the hand, the hand is flung up, the arms are thrown open
+## (tools/blender/mage_clips.py: cast and lance, call, burst).
 const RELEASE := 0.18
 const CALL_AT := 0.45
 const BURST_AT := 0.30
@@ -54,6 +54,12 @@ const BURST_COOLDOWN := 30.0
 ## More damage from her to whoever burns and bleeds at once, percent.
 const UNION := 30.0
 
+## How she is carried in the air (CharacterDef.lean) and how her cloak hangs (CharacterDef.swings).
+const LEAN := {"forward": 34.0, "back": 16.0, "side": 20.0, "bank": 14.0, "climb": 10.0, "speed": 5.0, "ground": 0.45, "look": 0.5}
+const CLOAK := {"chains": ["cloak_in_0.R", "cloak_out_0.R", "cloak_in_0.L", "cloak_out_0.L"], "stiffness": 1.4, "drag": 0.22,
+	"gravity": 0.9, "radius": 0.02, "tip": 0.16, "floor": 0.07, "behind": {"hips": 0.03},
+	"off": {"hips": 0.11, "thigh.R": 0.085, "thigh.L": 0.085, "shin.R": 0.06, "shin.L": 0.06}}
+
 var api: ModApi
 
 
@@ -66,15 +72,20 @@ func register() -> void:
 		"damage_type": "magical", "effect": "burn", "effect_stacks": ORB_BURN, "splash_radius": ORB_RADIUS,
 		"color": FIRE, "hit_sound": "fireball_impact", "mark": "scorch"})
 	api.vfx({"id": "mage_lance", "play": MageFx.lance})
+	api.vfx({"id": "mage_ring", "play": MageFx.hand_ring})
 	api.vfx({"id": "mage_circle", "play": MageFx.circle})
 	api.vfx({"id": "mage_pillar", "play": MageFx.pillar})
 	api.vfx({"id": "mage_burst", "play": MageFx.burst})
-	for clip: String in ["cast", "call", "burst"]:
-		api.animation({"id": "mage_" + clip, "clip": clip, "blend": 0.06})
+	# The spells of one hand are cast from the waist up while she flies on; the burst takes all of her.
+	for clip: String in ["cast", "lance", "call"]:
+		api.animation({"id": "mage_" + clip, "clip": clip, "blend": 0.1, "upper": true, "aim": true})
+	api.animation({"id": "mage_burst", "clip": "burst", "blend": 0.08})
+	api.animation({"id": "mage_hurt", "clip": "hurt", "upper": true})
 	_register_abilities()
 	_register_items()
 	api.character({"id": "mage", "color": FIRE, "model": "models/mage.glb",
 		"without": ["skill_sprint", "skill_slide", "skill_dash"],
+		"animations": {"hurt": "mage_hurt", "cast": "mage_cast", "attack_heavy": "mage_burst"}, "lean": LEAN, "swings": [CLOAK],
 		"items": {"mage_orb": 1, "mage_lance": 1, "mage_pillar": 1, "mage_levitation": 1, "mage_union": 1, "mage_burst": 1}})
 	api.on("damage.before", _on_damage_before)
 
@@ -84,7 +95,7 @@ func _register_abilities() -> void:
 		"charges_per_extra_copy": 1, "reach": 60.0, "color": FIRE, "effects": {"burn": ORB_BURN}, "use": _use_orb,
 		"play": _play_orb, "animation": "mage_cast", "preview": "cast", "sound": "mage_orb"})
 	api.ability({"id": "blood_lance", "bind": "mouse_right", "cooldown": LANCE_COOLDOWN, "reach": LANCE_REACH, "color": BLOOD,
-		"effects": {"bleed": LANCE_BLEED}, "use": _use_lance, "play": _play_lance, "animation": "mage_cast", "preview": "cast",
+		"effects": {"bleed": LANCE_BLEED}, "use": _use_lance, "play": _play_lance, "animation": "mage_lance", "preview": "cast",
 		"sound": "mage_lance"})
 	api.ability({"id": "fire_pillar", "bind": "C", "mana_cost": PILLAR_MANA, "cooldown": PILLAR_COOLDOWN, "reach": PILLAR_REACH,
 		"zone": PILLAR_RADIUS, "color": FIRE, "effects": {"burn": PILLAR_BURN}, "use": _use_pillar, "play": _play_pillar,
@@ -140,6 +151,13 @@ func _later(p: Player, seconds: float, fn: Callable) -> void:
 			fn.call())
 
 
+## Client: rings of runes round the hand that casts.
+func _ring(p: Player, color: Color, seconds: float) -> void:
+	if p.world.fx_root():
+		Fx.play("mage_ring", p.world.fx_root(), {"position": p.hand_position(p.middle()), "color": color, "duration": seconds,
+			"player": p, "important": p.is_local})
+
+
 # --- Fire --------------------------------------------------------------------
 
 func _use_orb(world: World, caster: Dictionary, _stacks: int) -> void:
@@ -150,7 +168,7 @@ func _use_orb(world: World, caster: Dictionary, _stacks: int) -> void:
 
 
 func _play_orb(p: Player) -> void:
-	MageFx.hand_ring(p, FIRE, 0.42)
+	_ring(p, FIRE, 0.42)
 	_later(p, RELEASE, func() -> void: p.kick_camera(Vector3(12.0, randf_range(-4.0, 4.0), 0.0)))
 
 
@@ -165,7 +183,7 @@ func _use_pillar(world: World, caster: Dictionary, _stacks: int) -> void:
 
 
 func _play_pillar(p: Player) -> void:
-	MageFx.hand_ring(p, FIRE, 0.75)
+	_ring(p, FIRE, 0.75)
 
 
 # --- Blood -------------------------------------------------------------------
@@ -203,7 +221,7 @@ func _use_lance(world: World, caster: Dictionary, _stacks: int) -> void:
 
 
 func _play_lance(p: Player) -> void:
-	MageFx.hand_ring(p, BLOOD, 0.42)
+	_ring(p, BLOOD, 0.42)
 	_later(p, RELEASE, func() -> void:
 		if p.is_local:  # the others draw the server's "shot"
 			p.world.fx_shot(p, LANCE_REACH, "mage_lance")

@@ -1137,6 +1137,7 @@ func _pose(delta: float = get_process_delta_time()) -> void:
 		animator.set_empty(world.thrown_view != null and Abilities.hand_empty(ability_state))
 		animator.set_stock(world.thrown_view.stock(self) if world.thrown_view else -1)
 		animator.weak = _is_weak(animator.weak)
+		animator.look = pitch if is_local else asin(clampf(_seen_aim.y, -1.0, 1.0))
 		_show_windup(delta)
 		animator.update(delta * time_rate(), t.origin, -t.basis.z, bool(motor["grounded"]), burst,
 			bool(motor.get("crouching", false)), "stunned" if float(motor["stun_time"]) > 0.0 else _stance())
@@ -1255,7 +1256,7 @@ func show_ability(def: AbilityDef) -> void:
 		play_animation(def.animation)
 
 
-## Plays a mod's animation (AnimationDef id) once over the whole body. Clients only, looks only.
+## Plays a mod's animation (AnimationDef id) once, over the whole body or from the waist up. Clients only, looks only.
 func play_animation(id: String) -> bool:
 	return animator != null and animator.play_action(id)
 

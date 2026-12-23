@@ -1421,6 +1421,38 @@ A turret is a scene of its own: `Gun` tilts, `Muzzle_1`, `Muzzle_2`... on it are
 `WalkerRig.SLAM_AT` seconds later. Walking, jumping, landing, being hurt, dying and getting up need nothing.
 Materials with `glow` in their name go out with it.
 
+### Cloaks, tails and bodies that float
+
+A character's model can hang and lean by itself (since API 1.16; `mods/core/mage.gd` is the full example):
+
+```gdscript
+api.character({"id": "witch", "model": "models/witch.glb", "items": {"broom": 1},
+	"swings": [{"chains": ["cloak_0.L", "cloak_0.R"], "drag": 0.22, "off": {"thigh.L": 0.09, "thigh.R": 0.09},
+		"behind": {"hips": 0.03}, "floor": 0.07}],
+	"lean": {"forward": 34.0, "side": 20.0}})
+```
+
+`swings` lets chains of bones swing on springs. A chain is named by its first bone and goes down as long as each bone has one
+child. The clips still pose it: the springs pull it back to that pose.
+
+| Key of an entry | Meaning |
+| --- | --- |
+| `chains` | The first bones |
+| `stiffness` | How hard it keeps the clip's pose (1.5) |
+| `drag` | How much the air holds it back (0.4). With more of it a cloak streams further behind and swings less |
+| `gravity` | How hard it hangs down (0.6) |
+| `radius`, `tip` | How thick it is (0.02) and how far its last bone reaches (0.1), metres |
+| `centre` | A bone whose own motion it does not feel. Without one it feels all of it, a run and a fall too |
+| `off` | `{bone: radius}`: it stays that far from the bone, all along it |
+| `behind` | `{bone: metres}`: it stays behind the bone, that far back, so no wind blows it through the body |
+| `floor` | How high over the ground it lies down on it, metres; 0: it does not |
+
+`lean` tilts a body that floats into the way it goes; its legs follow like a pendulum and its head stays level. In degrees:
+`forward`, `back`, `side` at `speed` metres a second, `bank` more in a turn, `climb` more in a dive and as much less in a climb.
+`ground` is the share of it left on the ground, `look` how far the head follows the look up and down. The defaults are
+`FlightLean.DEFAULTS`. It needs the bone `hips` and takes `chest`, `neck`, `head`, `thigh.L` and `thigh.R` where there are
+any; a model on the hero's skeleton does not lean.
+
 ### Weapon classes
 
 A weapon that is not swung is an ability with a `weapon`. Its class brings the magazine, the timing, the damage, the
@@ -1614,12 +1646,17 @@ when it is used) or `p.play_animation("my_leap")` in `play`.
 The clip is one of: `file` (a `.glb` of the mod with an animation on the model's skeleton; `clip` names it, else the
 id), `build` (`func(model: Node3D) -> Animation`), or `clip` alone (another clip the model has). With none, `speed` and
 `blend` tune the model's own clip of that state. `speed` multiplies (walk and run still follow the ground speed),
-`blend` is the seconds it fades in, `loop` repeats it (by default as the game's clip of the state does).
+`blend` is the seconds it fades in, `loop` repeats it (by default as the game's clip of the state does). If the model has
+`cast`, `cast_2`... and `clip` names the first, any of them but the last one plays each time.
 
 - A clip for `attack`, `throw`, `cast` or `hurt` takes the whole body in place of the layered pose, so the legs stop
   while it plays. Blows, throws and bolts happen at the game's moments whatever the clip's length.
+- `"upper": true` (since API 1.16) plays it from the waist up, over whatever the body is doing: the legs run or fly on, and
+  the blow goes where the clip has it however far the body leans. `"aim": true` turns the torso and the arms up and down
+  with the look on top. For models of your own with the bones `hips` and `spine` (`hips` its parent), not for the hero's
+  skeleton; of a `hurt` only the jolt is laid over the pose.
 - The clips are made for the skeleton they are exported with: `player.glb`'s for the hero, your own for a model of
-  your own. The character selection shows them only when they are registered for a `state`.
+  your own. The character selection plays a character's own ones too, and the one an ability names when it is picked there.
 
 **Held keys and a gauge** (since API 1.16). `"tick": func(motor, frame, held, delta, player)` runs every frame on the
 server and the owning client for every ability a player has, with whether its key is down: charging, channelling,

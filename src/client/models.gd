@@ -19,6 +19,9 @@ const RAG_COLLIDERS := {"rag_col_0": 0.062, "rag_col_1": 0.055, "rag_col_2": 0.0
 const HERO_BONES: Array[String] = ["hips", "spine", "chest", "neck", "head", "polearm",
 		"shoulder.L", "upper_arm.L", "forearm.L", "hand.L", "shoulder.R", "upper_arm.R", "forearm.R", "hand.R",
 		"thigh.L", "shin.L", "foot.L", "toe.L", "thigh.R", "shin.R", "foot.R", "toe.R"]
+## What a chain of CharacterDef.swings does if it does not say: a light cloth.
+const SWINGS := {"stiffness": 1.5, "drag": 0.4, "gravity": 0.6, "radius": 0.02, "tip": 0.1, "centre": "", "off": {},
+	"behind": {}, "floor": 0.0}
 const TOON_VAT := preload("res://src/client/toon_vat.gdshader")
 
 static var _meshes: Dictionary = {}
@@ -324,7 +327,67 @@ static func _character(path: String, body: Material, neon: Material) -> Node3D:
 			var part := mi.mesh.surface_get_material(i) as ShaderMaterial
 			if part and part.resource_name in GHOSTLY:
 				mi.set_surface_override_material(i, part.duplicate())
+	for def: CharacterDef in Content.characters.values():
+		if def.model == path and not def.swings.is_empty():
+			_hang(root, def.swings)
+			break
 	return root
+
+
+## Lets the chains of CharacterDef.swings swing, each entry on a simulator of its own.
+static func _hang(root: Node, swings: Array) -> void:
+	var skeletons := root.find_children("*", "Skeleton3D", true, false)
+	if skeletons.is_empty():
+		return
+	var sk := skeletons[0] as Skeleton3D
+	for entry: Dictionary in swings:
+		var spec := SWINGS.merged(entry, true)
+		var first: Array = (spec.get("chains", []) as Array).filter(func(bone: String) -> bool: return sk.find_bone(bone) >= 0)
+		var sim := SpringBoneSimulator3D.new()
+		sim.setting_count = first.size()
+		for i in first.size():
+			var last := sk.find_bone(first[i])
+			while sk.get_bone_children(last).size() == 1:
+				last = sk.get_bone_children(last)[0]
+			sim.set_root_bone_name(i, first[i])
+			sim.set_end_bone_name(i, sk.get_bone_name(last))
+			sim.set_extend_end_bone(i, true)
+			sim.set_end_bone_length(i, spec.tip)
+			sim.set_radius(i, spec.radius)
+			sim.set_stiffness(i, spec.stiffness)
+			sim.set_drag(i, spec.drag)
+			sim.set_gravity(i, spec.gravity)
+			if spec.centre != "":
+				sim.set_center_from(i, SpringBoneSimulator3D.CENTER_FROM_BONE)
+				sim.set_center_bone_name(i, spec.centre)
+		for bone_name: String in spec.off:
+			var bone := sk.find_bone(bone_name)
+			if bone < 0:
+				continue
+			# Down the bone to where the next one begins.
+			var next := sk.get_bone_children(bone)
+			var long := sk.get_bone_rest(next[0]).origin.length() if not next.is_empty() else 0.0
+			var body := SpringBoneCollisionCapsule3D.new()
+			body.bone_name = bone_name
+			body.radius = spec.off[bone_name]
+			body.height = long + 2.0 * body.radius
+			body.position_offset = Vector3(0.0, long * 0.5, 0.0)
+			sim.add_child(body)
+		for bone_name: String in spec.behind:
+			var bone := sk.find_bone(bone_name)
+			if bone < 0:
+				continue
+			var inward := sk.get_bone_global_rest(bone).basis.orthonormalized().inverse()
+			var back := SpringBoneCollisionPlane3D.new()
+			back.bone_name = bone_name
+			back.position_offset = inward * (Vector3.BACK * float(spec.behind[bone_name]))
+			back.rotation_offset = Quaternion(Vector3.UP, inward * Vector3.BACK)
+			sim.add_child(back)
+		if spec.floor > 0.0:  # PlayerAnimator takes it away while the body is in the air
+			var ground := SpringBoneCollisionPlane3D.new()
+			ground.position.y = spec.floor
+			sim.add_child(ground)
+		sk.add_child(sim)
 
 
 ## Cel shades a model of a mod's: a surface with a texture keeps the material it came with.
