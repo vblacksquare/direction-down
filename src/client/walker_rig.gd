@@ -19,29 +19,44 @@ signal slammed()
 # The gait: two sets of three legs in turn. How far the body goes in one round of all legs, metres, standing start and at
 # FULL_SPEED, and the share of the round a foot stays down.
 const STRIDE_SLOW := 0.75
-const STRIDE_FAST := 1.9
+const STRIDE_FAST := 2.3
 const FULL_SPEED := 7.0
 const DUTY_SLOW := 0.68
-const DUTY_FAST := 0.52
+const DUTY_FAST := 0.56
 ## The feet of a set come down one after the other, not as one: front first, by this share of the round.
 const RIPPLE := 0.045
 ## Seconds a step takes, at least and at most.
 const SWING_LEAST := 0.1
-const SWING_MOST := 0.26
+const SWING_MOST := 0.3
 const LIFT_SLOW := 0.15
-const LIFT_FAST := 0.3
+const LIFT_FAST := 0.26
+## The foot passes over what lies between its places by this much, metres, and swings this far out to the side.
+const PASS_OVER := 0.14
+const ROUND_ABOUT := 0.1
+## No two steps are alike: a foot misses its place by up to this, metres, and is down by up to this share of its time earlier.
+const STRAY := 0.05
+const UNEVEN := 0.08
+## Ground steeper than this against the body (cosine) is stepped on only if there is none better within CHOICE metres.
+const STEEP := 0.75
+const CHOICE := 0.24
 ## A foot this far from its place, metres, is put right when the body stands.
 const TIDY := 0.1
 ## A foot never lands farther from its place than this, metres.
-const LEAD_MOST := 0.6
+const LEAD_MOST := 0.8
 ## How far over and under a foot's place its ground is looked for, metres.
 const FEEL_UP := 0.75
 const FEEL_DOWN := 0.75
 
 # Springs: how fast (radians a second) and how damped (1: not a swing).
-const BODY_SPRING := Vector2(15.0, 0.42)
-const LEAN_SPRING := Vector2(11.0, 0.42)
+const BODY_SPRING := Vector2(14.0, 0.55)
+const LEAN_SPRING := Vector2(10.0, 0.62)
 const FOOT_SPRING := Vector2(17.0, 0.5)
+## The body turns to another surface no faster than this, radians a second, and gets up to it in about a tenth of one.
+const TURN_MOST := 7.0
+## Its weight goes on when what it moves for changes its pace by more than this in a moment, metres a second: that share of
+## the rest the springs take up.
+const JOLT := 0.6
+const INERTIA := 0.75
 const AIM_SPRING := Vector2(30.0, 0.72)
 const RECOIL_SPRING := Vector2(24.0, 0.55)
 
@@ -80,8 +95,16 @@ class Leg:
 	var from := Vector3.ZERO
 	var from_normal := Vector3.UP
 	var to := Vector3.ZERO
+	var goal := Vector3.ZERO  # where `to` is on its way to
 	var to_normal := Vector3.UP
 	var lift := 0.2
+	var over := 0.0  # the least lift that passes over what is in its way
+	var shown_lift := 0.2
+	var upright := 0.0  # 1: the foot stands straight up, to pass its shin over an edge
+	var knee := Vector3.ZERO
+	var ankle := Vector3.ZERO
+	var peel := Vector3.ZERO  # how the foot is tipped in a step: heel first off, toes first down
+	var stray := Vector3.ZERO  # how far this step misses its place
 	var held := false  # what it steps to is ground, not air
 	var before := 0.0  # the gait's phase the frame before
 	# In the air: the toes in the body's space, on a spring.
@@ -122,8 +145,10 @@ var _glow_full: Array[float] = []
 var _placed := false
 var _centre := Vector3.ZERO
 var _velocity := Vector3.ZERO
+var _raw_velocity := Vector3.ZERO
 var _pull := Vector3.ZERO  # smoothed acceleration
 var _up := Vector3.UP
+var _up_speed := 0.0
 var _heading := Vector3.FORWARD
 var _turning := 0.0  # radians a second
 var _turn_to_aim := false
@@ -381,6 +406,7 @@ func update(delta: float, centre: Vector3, n: Vector3, aim: Vector3, grounded: b
 	_set_body(place)
 	for leg in legs:
 		_bend(leg, place)
+		_clear_shin(leg, delta)
 	_turn_turret(delta)
 	_step_turrets(delta)
 	_shine(delta)
@@ -390,6 +416,8 @@ func _place(centre: Vector3, n: Vector3, aim: Vector3) -> void:
 	_placed = true
 	_centre = centre
 	_velocity = Vector3.ZERO
+	_raw_velocity = Vector3.ZERO
+	_up_speed = 0.0
 	_pull = Vector3.ZERO
 	_up = n
 	_heading = _level(aim, n, _heading)
@@ -413,6 +441,10 @@ func _feel_motion(delta: float, centre: Vector3) -> void:
 	if v.length() > 60.0:
 		v = _velocity
 	var was := _velocity
+	var change := v - _raw_velocity
+	if _was_grounded and _grounded and change.length() > JOLT * _scale and change.length() < 25.0 * _scale:
+		_off_speed -= (change - change.limit_length(JOLT * _scale)) * INERTIA
+	_raw_velocity = v
 	_velocity = _velocity.lerp(v, 1.0 - exp(-delta * 28.0))
 	_pull = _pull.lerp(((_velocity - was) / delta).limit_length(90.0), 1.0 - exp(-delta * 16.0))
 
@@ -425,7 +457,9 @@ func _steer(delta: float, n: Vector3, leaping: bool) -> void:
 		var ahead := _probe(_centre, _centre + _velocity * (0.45 if leaping else 0.3))
 		want = ahead.normal if not ahead.is_empty() else Vector3.UP
 	var pace := 13.0 if _grounded or leaping else 5.0
-	var up := SurfaceWalk.turned(_up, want, _up.angle_to(want) * (1.0 - exp(-delta * pace)))
+	var most := minf(_up.angle_to(want) * pace, TURN_MOST)
+	_up_speed = minf(lerpf(_up_speed, most, 1.0 - exp(-delta * 22.0)), most)
+	var up := SurfaceWalk.turned(_up, want, _up_speed * delta)
 	_heading = (Quaternion(_up, up) * _heading if _up.dot(up) > -0.99 else _heading)
 	_up = up
 	_heading = _level(_heading, _up, Vector3.FORWARD)
@@ -501,6 +535,9 @@ func _body_place(delta: float) -> Transform3D:
 	var run := clampf(speed / (FULL_SPEED * s), 0.0, 1.0)
 	var rise := smoothstep(0.0, 1.0, 1.0 - _fold)
 	var height := sin(_clock * 1.9) * 0.012 * (1.0 - run) - 0.05 * run
+	# Twice a round the weight goes from three legs to the other three: it sinks into them and is pushed up again.
+	if _grounded:
+		height += cos(_phase * 2.0 * TAU) * 0.035 * smoothstep(0.05, 0.6, run)
 	if weak and alive:
 		height += -0.09 + sin(_clock * 23.0) * 0.006
 	if stunned:
@@ -510,7 +547,7 @@ func _body_place(delta: float) -> Transform3D:
 	height -= 0.6 * (1.0 - rise)
 	var goal := _up * height * s
 	if _grounded:
-		goal += _sway() * 0.4
+		goal += _sway() * 0.6
 	if _slam >= 0.0 and _slam < SLAM_AT:
 		goal += _up * 0.16 * s
 	_off_speed += ((goal - _off) * BODY_SPRING.x * BODY_SPRING.x - _off_speed * 2.0 * BODY_SPRING.x * BODY_SPRING.y) * delta
@@ -607,9 +644,11 @@ func _walk(delta: float, place: Transform3D) -> void:
 		var p := fposmod(_phase + leg.phase, 1.0)
 		if leg.planted:
 			var away := leg.at.distance_to(home)
-			var due := moving and p < leg.before
-			# Out of reach: at once, whoever else is in the air.
-			var torn := leg.at.distance_to(place * (leg.hip * s)) > (leg.lengths.x + leg.lengths.y + leg.lengths.z) * 0.95 * s
+			# Its turn, unless it has only just come down out of turn.
+			var due := moving and p < leg.before and away > stride * duty * 0.2 * s
+			# Out of reach: at once if enough others stand, and whoever else is in the air once it cannot hold on.
+			var reach := leg.at.distance_to(place * (leg.hip * s)) / ((leg.lengths.x + leg.lengths.y + leg.lengths.z) * s)
+			var torn := reach > 0.93 and swinging < 3 or reach > 0.985
 			var untidy := not moving and away > TIDY * s and swinging < 3 and not _neighbour_steps(leg)
 			if _slam >= 0.0 and leg.front > 0.0 and _slam < SLAM_AT * 0.5:
 				_begin_step(leg, SLAM_AT - _slam, 0.95)
@@ -628,12 +667,16 @@ func _walk(delta: float, place: Transform3D) -> void:
 		var lead := along * ahead
 		var turn := clampf(_turning * ahead, -0.6, 0.6)
 		var spot := stands.origin + (home - stands.origin).rotated(_up, turn) + lead.limit_length(LEAD_MOST * s)
+		if moving:
+			spot += (leg.stray - _up * leg.stray.dot(_up)) * s
 		if leg.swing < 0.75 or not leg.held:
-			var ground := _feel(stands, leg, spot)
-			leg.to = leg.to.lerp(ground.position, 1.0 if leg.swing < 0.4 else 1.0 - exp(-delta * 40.0))
+			var ground := _foothold(stands, leg, spot, along)
+			leg.goal = ground.position
 			leg.to_normal = ground.normal
 			leg.held = ground.held
-		_swing(leg)
+		leg.to = leg.to.lerp(leg.goal, 1.0 if leg.swing < 0.4 else 1.0 - exp(-delta * 50.0))
+		_clear(leg)
+		_swing(leg, place.basis * leg.out)
 		if leg.swing >= 1.0:
 			_set_down(leg, run)
 
@@ -653,32 +696,75 @@ func _begin_step(leg: Leg, time: float, lift: float) -> void:
 	leg.from = leg.at
 	leg.from_normal = leg.normal
 	leg.to = leg.at
+	leg.goal = leg.at
 	leg.to_normal = leg.normal
 	leg.held = false
+	leg.over = 0.0
+	leg.stray = Vector3(randf_range(-1.0, 1.0), randf_range(-1.0, 1.0), randf_range(-1.0, 1.0)) * STRAY
+	leg.time *= 1.0 - randf() * UNEVEN
+
+
+## Where a foot is best put near `spot`: not on the side of a bump when there is a flat place beside it.
+func _foothold(place: Transform3D, leg: Leg, spot: Vector3, along: Vector3) -> Dictionary:
+	var best := _feel(place, leg, spot)
+	if best.held and (best.normal as Vector3).dot(_up) > STEEP:
+		return best
+	var forward := along.normalized() if along.length_squared() > 0.1 else _heading
+	var worth: float = (best.normal as Vector3).dot(_up) if best.held else -1.0
+	for way: Vector3 in [forward, -forward, place.basis * -leg.out, place.basis * leg.out]:
+		var other := _feel(place, leg, spot + way * CHOICE * _scale)
+		if other.held and (other.normal as Vector3).dot(_up) > worth + 0.15:
+			best = other
+			worth = (other.normal as Vector3).dot(_up)
+	return best
+
+
+## How high the foot has to go to pass over what lies between its places.
+func _clear(leg: Leg) -> void:
+	if leg.swing > 0.6:
+		return
+	var up := _up
+	for share: float in [0.3, 0.55, 0.8]:
+		if share < leg.swing:
+			continue
+		var at := leg.from.lerp(leg.to, share)
+		var hit := _probe(at + up * FEEL_UP * _scale, at)
+		if not hit.is_empty():
+			var needs := ((hit.position as Vector3) - at).dot(up) + PASS_OVER * _scale
+			leg.over = maxf(leg.over, needs / (_scale * maxf(sin(PI * pow(share, 0.78)), 0.3)))
+	leg.over = minf(leg.over, 1.0)
 
 
 ## The foot is off quickly, reaches out in an arc and stabs down.
-func _swing(leg: Leg) -> void:
+func _swing(leg: Leg, out: Vector3) -> void:
 	var w := leg.swing
-	var over := smoothstep(0.0, 1.0, clampf(w * 1.12, 0.0, 1.0))
+	# It leaves the ground before it goes forward and is over its place before it comes down.
+	var over := clampf((w - 0.06) / 0.86, 0.0, 1.0)
+	over = over * over * over * (over * (over * 6.0 - 15.0) + 10.0)
 	var rise := sin(PI * pow(w, 0.78))
 	var up := leg.from_normal.lerp(leg.to_normal, w)
 	up = up.normalized() if up.length_squared() > 0.01 else _up
-	leg.at = leg.from.lerp(leg.to, over) + (up * 0.55 + _up * 0.45) * rise * leg.lift * _scale
+	leg.shown_lift = maxf(leg.lift, leg.over) if w < 0.1 else lerpf(leg.shown_lift, maxf(leg.lift, leg.over), 0.35)
+	var way := leg.to - leg.from
+	leg.at = leg.from.lerp(leg.to, over) + (up * 0.4 + _up * 0.6) * rise * leg.shown_lift * _scale
+	leg.at += out * sin(PI * w) * ROUND_ABOUT * minf(way.length() / _scale, 1.0) * _scale
+	leg.peel = way.limit_length(1.0) * sin(TAU * w) * 0.55
 	leg.normal = up
 
 
 func _set_down(leg: Leg, run: float) -> void:
 	leg.planted = true
+	leg.to = leg.goal
 	leg.at = leg.to
 	leg.normal = leg.to_normal
+	leg.peel = Vector3.ZERO
 	if not leg.held:
 		return
 	var strength := lerpf(0.35, 1.0, run)
 	# The body gives a little to each step, over the leg that takes it.
-	_off_speed -= _up * 0.13 * strength * (2.2 if weak and leg.order < 0.35 else 1.0)
+	_off_speed -= _up * 0.09 * strength * (2.2 if weak and leg.order < 0.35 else 1.0)
 	var side := leg.at - _centre
-	_lean_speed += (side - _up * side.dot(_up)).normalized() * 0.16 * strength
+	_lean_speed += (side - _up * side.dot(_up)).normalized() * 0.1 * strength
 	stepped.emit(leg.at, strength)
 
 
@@ -759,6 +845,7 @@ func _dangle(delta: float, place: Transform3D, leaping: bool) -> void:
 		leg.loose += leg.loose_speed * delta
 		leg.at = place * (leg.loose * s)
 		leg.normal = place.basis.y
+		leg.peel = Vector3.ZERO
 		leg.planted = false
 		leg.swing = 1.0
 
@@ -778,7 +865,8 @@ func _bend(leg: Leg, place: Transform3D) -> void:
 		toes = hip + (toes - hip).normalized() * full
 	# The foot stands on the ground, tipped towards the hip; the farther it has to reach, the more.
 	var home := (hip - toes).normalized()
-	var stands := (leg.normal * 0.85 + up * 0.35 + home * 0.3).normalized()
+	var stands := (leg.normal * 0.85 + up * 0.35 + home * 0.3 + leg.peel
+		+ (up + out * 0.5) * leg.upright * 2.5).normalized()
 	var ankle := toes + stands * l3
 	for i in 6:
 		if ankle.distance_to(hip) <= (l1 + l2) * 0.985:
@@ -795,9 +883,18 @@ func _bend(leg: Leg, place: Transform3D) -> void:
 	var knee := hip + way * near * l1 + pole * sqrt(1.0 - near * near) * l1
 	ankle = hip + way * far
 	var across := way.cross(pole).normalized()
+	leg.knee = knee
+	leg.ankle = ankle
 	_aim_segment(leg, 0, leg.thigh, hip, knee - hip, across)
 	_aim_segment(leg, 1, leg.shin, knee, ankle - knee, across)
 	_aim_segment(leg, 2, leg.foot, ankle, toes - ankle, across)
+
+
+## A leg over an edge stands its foot up until the edge is no longer in its shin.
+func _clear_shin(leg: Leg, delta: float) -> void:
+	var cut := _grounded and leg.held and (not _probe(leg.knee, leg.ankle).is_empty()
+		or not _probe(leg.ankle, leg.ankle.lerp(leg.at, 0.7)).is_empty())
+	leg.upright = lerpf(leg.upright, 1.0, 1.0 - exp(-delta * 25.0)) if cut else move_toward(leg.upright, 0.0, delta * 1.2)
 
 
 func _aim_segment(leg: Leg, i: int, node: Node3D, at: Vector3, way: Vector3, across: Vector3) -> void:

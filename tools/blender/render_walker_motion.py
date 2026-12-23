@@ -100,10 +100,12 @@ def main():
         kind = next((k for k in files if k and "Turret_" + k.capitalize() in path), "")
         parts.append(files[kind][path.split("/")[-1]])
     ground = checked((0.085, 0.125, 0.165), (0.10, 0.145, 0.19))
-    for centre, extent in dump["blocks"]:
-        bpy.ops.mesh.primitive_cube_add(size=1, location=point(centre))
+    for block in dump["blocks"]:  # centre, size and, for a tilted one, its turn (radians about x, y, z)
+        bpy.ops.mesh.primitive_cube_add(size=1)
         box = bpy.context.object
-        box.scale = (extent[0], extent[2], extent[1])
+        x, y, z = block[2] if len(block) > 2 else (0.0, 0.0, 0.0)
+        turn = Matrix.Rotation(y, 4, "Y") @ Matrix.Rotation(x, 4, "X") @ Matrix.Rotation(z, 4, "Z")
+        box.matrix_world = Matrix.Translation(point(block[0])) @ TURN @ turn @ Matrix.Diagonal((*block[1], 1.0)) @ TURN.inverted()
         box.data.materials.append(ground)
     sun = bpy.data.lights.new("sun", "SUN")
     sun.energy, sun.color, sun.angle = 3.2, (0.86, 0.93, 1.0), 0.05
