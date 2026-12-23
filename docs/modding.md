@@ -183,6 +183,7 @@ never checked. Private repositories are not supported.
 | `api.map_object_group({...})` | Map objects sharing one count: `id`, `count` |
 | `api.level_piece({...})`, `api.level_blocks(folder)` | Pieces of the level, see [Level pieces](#level-pieces) |
 | `api.level_scatter(folder)`, `api.level_textures(folder)`, `api.level_vista(folder)` | Small things on the ground, terrain and water textures, far scenery: see [level-blocks.md](level-blocks.md) |
+| `api.vfx({...})`, `api.animation({...})` | A visual effect, or a change to one of the game's; an animation of the hero: see [Visual effects and hero animations](#visual-effects-and-hero-animations) |
 | `api.command({...})` | A command of the console, see [Console commands](#console-commands) |
 | `api.on(event, callable, priority)` | Hook handler; lower priority runs first |
 | `api.off(event, callable)` | Removes a handler |
@@ -604,7 +605,7 @@ func _pull(ctx: Dictionary) -> void:
 | `move.before` | `body` (the Player), `frame, stats, motor, delta, cancel`: a player is about to make one step of movement; change `motor` or `body.velocity`, or set `cancel` and move the body yourself |
 | `move.velocity` | same without `cancel`, plus `velocity` (mutable): what the game made of the keys, gravity, jumps and slides, right before the body moves by it |
 | `move.after` | `body, frame, stats, motor, delta`: the step is made; `motor.grounded` is this step's |
-| `dials.changed` | `world`: a dial has been turned (`Dials.of(id)`), on the server and then on every client |
+| `dials.changed` | `world`: a dial or a rule has been changed (`Dials.of(id)`), on the server and then on every client |
 | `weather.choose` | `seed, stage, planet, data, n` (how many came before it), `time` (of the run, when it sets in), `before`, `weather` (id, mutable), `seconds` (mutable): which weather comes next; go only by what is in here, or the players will have different weather |
 <!-- move-hooks:end -->
 
@@ -661,6 +662,7 @@ func _use_leap(world: World, caster: Dictionary, _stacks: int) -> void:
 | `effects` | Status effects it puts on whoever it hits, `{effect id: stacks}`: its tip describes them. `use` still has to apply them |
 | `color` | HUD frame and use effect |
 | `sound` | Sound id played when it is used, at the same moments as `play` |
+| `vfx`, `animation` | Its own effects and the hero's animation on use, see [Visual effects and hero animations](#visual-effects-and-hero-animations) |
 
 `motor` offers `PlayerMotor.burst(motor, direction, speed, time, hover, windup)` for forced movement (`windup`
 seconds of a slow step come first, for a push-off) and
@@ -985,10 +987,89 @@ the model: run it again after rebuilding `player.glb`. Characters without a mode
 Client switches show them in the menu and in a match: `--show-mounts` every point, `--show-armor` every piece of
 armour, `--show-areas=blade_edge,leg.L` sparks from these areas. Enemies do not show their items.
 
+## Visual effects and hero animations
+
+Looks only, on the clients: register them in a `client` or `both` mod. What a blow, a dash or a throw does, and when,
+stays the server's.
+
+```gdscript
+func _mod_init() -> void:
+	api.vfx({"id": "shockwave", "color": Color(1.0, 0.4, 0.2), "size": 1.5})   # recolour one of the game's
+	api.vfx({"id": "my_nova", "play": _nova})                                  # one of your own
+	api.animation({"id": "my_run", "state": "run", "file": "anims/run.glb", "speed": 1.1, "blend": 0.25})
+	api.ability({"id": "leap", "vfx": {"use": "my_nova"}, "animation": "my_leap", "use": _use_leap})
+	api.animation({"id": "my_leap", "file": "anims/leap.glb"})
+
+func _nova(parent: Node3D, args: Dictionary) -> Node:
+	var ring := Fx.draw_builtin("shockwave", parent, args.merged({"radius": 4.0}, true))  # the game's, and more
+	Fx.burst(parent, args.position, "shield", args.shine)
+	return ring
+```
+
+### Effects
+
+An effect has an id. The game's (`Fx.BUILTIN`) are drawn by `Fx`'s functions (`Fx.shockwave`...), which go through the
+same lookup, so a change reaches every use of them:
+
+| id | What | What `args` holds besides `position` |
+| --- | --- | --- |
+| `damage_number` | The number over a hit | `amount, crits, on_player, type` |
+| `tracer` | A shot's line (no `size`) | `from, to` |
+| `burst` | A flash (`fx` events); `burst_<kind>` changes one kind only | `kind` |
+| `arcs` | Lightning from one point to others | `from, targets` |
+| `impact` | A blade meeting a body | `dir, power, sparks` |
+| `shockwave` | The ring of a stamp on the ground | `radius` |
+| `ability` | The ring where an ability was used | |
+| `treasure` | A container falling open | |
+| `ghost_lightning` | The bolt of the ghost hand and its chain | `from, to, hand, skin, power` |
+| `ghost_splash` | Ghostly liquid splashing off a body | `dir, power` |
+| `ghost_grasp` | The giant hand (`size` and `duration` do nothing: its times are the server's) | `radius, seconds, viewer, middle` |
+| `projectile_impact` | Where a projectile ends | `radius` (of an area shot, else 0) |
+| `dash_trail` | What a dash leaves behind (`play` gets the player as `args.player`) | `player` |
+| `slide_ward`, `slide_slick`, `slide_cut`, `blade_trail` | What stays on the hero in a slide or a blow: `color` only | |
+
+`api.vfx` fields: `id`; `color`, `size`, `duration` (the last two multiply); `play`, a
+`func(parent: Node3D, args: Dictionary) -> Node` that draws it instead; `base`, to make a new effect out of one of the
+game's (`{"id": "my_fire", "base": "shockwave", "color": Color.ORANGE}`); `warmup`. Registering an id again changes only
+what it names.
+
+- `args` always has `position, size, duration, shine, color` (`Color.WHITE` if nobody gave one). Set the node's
+  `position` from `args.position`, scale by `size`, make it last `duration` times as long, dim it to `shine`
+  (`EffectLoad.dim`), and free it yourself.
+- `Fx.play(id, world.fx_root(), {"position": at})` draws any effect. Like the game's own it is left out by the
+  "effects intensity" setting and a busy fight; `"important": true` keeps it (a warning, the player's own). `Fx.show`
+  draws without that, for when you have decided already.
+- On the server, `world.push_event(["vfx", "my_nova", position, {"size": 2.0}])` plays one for every client.
+- Each mod effect is drawn once, out of sight, as a match loads, so its first use does not freeze the game
+  (`args.warmup` is true then and `args.player` is null: play no sounds). `"warmup": false` leaves it out.
+- The client hook `vfx.play` sees every effect before it is drawn and may change its `id` or `args`, or cancel it.
+- A character swaps effects for its own players: `"vfx": {"tracer": "my_tracer", "dash_trail": "my_trail"}`, for
+  `tracer`, `impact`, `shockwave`, `ghost_lightning` and `dash_trail`. An ability has `"vfx": {"use": id}` (where it is
+  used; without a `play` it replaces the ring) and, for a shotgun, `"tracer"` (seen by its owner).
+
+### Animations
+
+`api.animation` gives the hero a clip. With `state` it takes that action's place for every character: `idle`, `walk`,
+`run`, `crouch`, `crouch_walk`, `jump`, `air_jump`, `fall`, `land`, `dash`, `slide`, `stunned`, `death`, `revive`,
+`appear`, `hurt`, `draw`, `attack`, `attack_heavy`, `throw`, `cast`, and the flying and `weak_` states
+(`src/shared/anim_states.gd`). Without `state` it is named by id: a character's
+`"animations": {"run": "my_run"}` (only its players, before the ones for everybody), an ability's `"animation"` (once,
+when it is used) or `p.play_animation("my_leap")` in `play`.
+
+The clip is one of: `file` (a `.glb` of the mod with an animation on the model's skeleton; `clip` names it, else the
+id), `build` (`func(model: Node3D) -> Animation`), or `clip` alone (another clip the model has). With none, `speed` and
+`blend` tune the model's own clip of that state. `speed` multiplies (walk and run still follow the ground speed),
+`blend` is the seconds it fades in, `loop` repeats it (by default as the game's clip of the state does).
+
+- A clip for `attack`, `throw`, `cast` or `hurt` takes the whole body in place of the layered pose, so the legs stop
+  while it plays. Blows, throws and bolts happen at the game's moments whatever the clip's length.
+- The clips are made for the skeleton they are exported with: `player.glb`'s for the hero, your own for a model of
+  your own. The character selection shows them only when they are registered for a `state`.
+
 ## Map objects
 
 Chests, barrels and crates are map objects (`_register_map_objects` in core): the server places them when a
-run starts, a player uses one with the interact key, once.
+run starts, a player uses one with the interact key, once (or as many times as its `uses`, see [Altars](#altars)).
 
 ```gdscript
 api.map_object({"id": "my_urn", "count": 10, "gold": 8.0, "breakable": true,
@@ -1015,11 +1096,11 @@ api.map_object({"id": "my_chest", "group": "chest", "weight": 10.0, "cost": 60.0
 | surface `weeds` | Grass round the foot of the model: takes the colour of the ground it stands on. On open ground an object leans with the slope and stands 5 cm deep in worn earth, so let the model reach a little below y = 0 |
 | `lid_turn`, `lid_move` | A mesh node named `lid` in the .glb opens: from where it stood it turns by `lid_turn` (degrees, `Vector3`, about its own origin: put that on the hinge; default `(112, 0, 0)`, back over the rear edge) and moves by `lid_move` (metres). Light and sparks come by themselves |
 | `look` | `func(def) -> Node3D`, a look of your own (client) |
-| `mark` | On the minimap: `"chest"`, `"dot"` (default) or `""` |
+| `mark` | On the minimap: `"chest"`, `"altar"` (a bigger diamond), `"dot"` (default) or `""` |
 | `sound` | Played where it is used |
 
 The name is `OBJECT_<ID>_NAME`. Map objects need a `both` mod. The hooks `object.spawn`, `object.use` (price,
-gold and rarities can be changed, or the use cancelled) and `object.used` run on the server for every object,
+gold, rarities and the odds can be changed, or the use cancelled) and `object.used` run on the server for every object,
 and `chest.roll` for every object that gives an item. An item is drawn in two
 steps: first the pack, by the `weight` of each (an item in no pack never comes out), then a card inside it: its rarity by the object's `rarities`, then any card of that
 rarity. A pack without a card of the object's rarities is left out; a rarity the pack lacks gives its share to
@@ -1028,6 +1109,49 @@ the others. `world.objects.add(id, position)` places one by hand.
 The item does not go to the player who opened the object: it is thrown out to a random side, lands within 3 m, and
 lies there turning and glowing in its rarity's colour (as the mod's `icons/<id>.png` or `.svg`; without an icon, a shard)
 until anybody takes it with the interact key. That fires `item.picked`. A `hidden` item goes to the opener at once.
+
+### Altars
+
+An altar is a map object with a deal. Core has three (`mods/core/altars.gd`), made with the calls below:
+blood (health for currency, sometimes an item), chance (currency for a chance at an item) and challenge
+(guards rise; beating them pays every player). Map objects of all kinds take these fields:
+
+| Field | Meaning |
+| --- | --- |
+| `uses` | Times it gives its reward before it is spent (default 1) |
+| `cost_growth` | Every paid try multiplies `cost` and `health_cost` by this |
+| `health_cost` | Price as a share (0..1) of the player's current health, at most 0.9. The last point is never taken |
+| `chance` | Chance a paid try gives anything; a miss takes the price and does not count against `uses` |
+| `item_chance` | Chance the item of `rarities` comes with a successful try |
+| `deferred` | The reward waits: the object is busy until you call `world.objects.complete(object)` |
+| `per_player` | The item is thrown out once for every living player |
+| `params` | Numbers of your own for your functions |
+| `can_use` | `func(world, player, object) -> String`, server: a text key why it refuses, `""` to go on. For a price of your own, check it here and take it in `on_use` |
+| `hint` | `func(world, player, object) -> String`, client: the line after the interact key. Say the price and the reward with numbers |
+| `report` | `func(world, player, object, result) -> Array`, server: `[text key, values...]` the player is told after a try (`result`: `won, cost, health, gold, item, spent`) |
+| `bot` | `false`: test bots leave it alone |
+
+```gdscript
+# Trade 10 mana for a white item, twice.
+api.map_object({"id": "mana_shrine", "count": 2, "uses": 2, "mark": "altar", "bot": false,
+	"model": "models/shrine.glb", "rarities": {"white": 1.0},
+	"can_use": func(_world, player, _object) -> String: return "" if player.mana >= 10.0 else "HUD_NO_MANA",
+	"on_use": func(_world, player, _object) -> void: player.mana -= 10.0,
+	"hint": func(_world, _player, _object) -> String: return "Святилище: 10 маны за белый предмет"})
+# lang/ru.json: "OBJECT_MANA_SHRINE_NAME": "святилище маны", "HUD_NO_MANA": "Не хватает маны"
+```
+
+A `deferred` object takes the price, calls `on_use` and waits. Keep what its clients must know in `object.state`
+(plain values; late joiners get it too) and send changes with `world.objects.refresh(object)`; `state.awake = true`
+turns its light to the colour of danger. `world.objects.tell(peer, object, key, values)` says a line to one player
+(peer 0: everybody). `world.objects.complete(object)` then gives the `gold` and the item and spends one use.
+Wait with `world.after`, which stops in a pause and is dropped with the run or the level (the challenge altar does).
+
+`hint` runs on the client, where `object` has `tries`, `wins` and `state`, but not what hooks on the server changed:
+a handler that changes `chance` or `health` in `object.use` should change the text too.
+
+To change a core altar, edit its definition (`Content.map_objects.altar_chance.chance = 0.6`, after core has
+loaded) or register its id again with every field. `object.use` changes a single deal.
 
 ## Passing items
 
@@ -1097,7 +1221,7 @@ api.enemy({"id": "frost_queen", "health": 2500.0, "radius": 1.5, "height": 4.0, 
 		"arrival": "frost_ring",       # the blow it arrives with; its windup is the arrival time
 		"director_rate": 0.25,         # the director's pace during the fight
 		"finale": "evacuation",        # "victory" (the default): the run is won at once
-		"evacuation": {"time": 120.0}, # changes to Evacuation.DEFAULTS
+		"evacuation": {"time": 120.0}, # changes to the rules evacuation_*
 	}})
 ```
 
@@ -1225,6 +1349,80 @@ its size.
 
 In the console: `dials`, `dial enemy_size 2`, `dial enemy_size reset`, `size 3 aim`, `pace 0.5 enemies`, `speed 0.5`.
 
+## Rules
+
+A rule is a plain number of the run's rules: seconds, metres, chances (since API 1.6). Unlike a [dial](#dials) it does not
+multiply a value, it says what the value is. The server decides; every client gets the rules that were changed, also one
+who joins late, so hints and predictions go by them.
+
+```gdscript
+api.rules({"revive_time": 2.0, "enemy_spawn_near": 15.0})             # as long as the mod is on
+api.mode({"id": "hardcore", "rules": {"revive_health": 0.2, "elite_chance_max": 0.6}})  # while the mode is played
+ctx.world.set_rule("evacuation_time", 60.0, "my_mod")                 # server, any moment; ends with the run
+ctx.world.reset_rule("evacuation_time", "my_mod")                     # ... or with this
+```
+
+When several set one rule, the values are not combined, one counts:
+
+1. the console (`rule revive_time 2`);
+2. else server code (`world.set_rule`), the latest set;
+3. else the mode's `rules`;
+4. else `api.rules`, of the mod loaded last (the log says who overrode whom; `load_after` in `mod.json` orders them);
+5. else the default.
+
+A source taken away leaves the next one in place. A new run drops what server code set; the mode's, the mods' and the
+console's stay. A value outside the limits is kept within them.
+
+| Rule | Default | Limits | What it is |
+| --- | --- | --- | --- |
+| `revive_time` | 4 | 0.1-60 | Seconds the key is held |
+| `revive_range` | 2.5 | 0.5-30 | Metres from the body |
+| `revive_health` | 0.5 | 0.01-1 | Share of health a revived player gets (also `world.revive_player` without a share) |
+| `late_join_grace` | 60 | 0-3600 | Second of the run until which a newcomer still spawns alive (`--late-join-grace` overrides it) |
+| `difficulty_per_minute` | 0.15 | 0-10 | Growth of the difficulty; a change counts from now on |
+| `difficulty_per_player` | 0.3 | 0-5 | How much faster it grows with every player after the first, as a share |
+| `director_rate_base` | 1.5 | 0-100 | The director earns `(base + difficulty × per_difficulty) × (1 + per_player × other players)` a second |
+| `director_rate_per_difficulty` | 1.5 | 0-100 | See above |
+| `director_rate_per_player` | 0.5 | 0-10 | See above |
+| `spawn_burst` | 8 | 1-64 | Most enemies bought in one tick |
+| `enemy_spawn_near` | 25 | 0-200 | Metres from a player: the nearest place an enemy appears |
+| `enemy_spawn_far` | 40 | 1-200 | ... the farthest; never less than `near` |
+| `enemy_spawn_tries` | 12 | 1-64 | Tries to find a place nobody sees |
+| `enemy_spawn_view_angle` | 70 | 0-180 | Half of the view cone in degrees that counts as seen |
+| `enemy_health_per_difficulty` | 0.4 | 0-10 | Health of enemies grows by this share for each point of difficulty above 1 (summoned ones too) |
+| `elite_chance_per_difficulty` | 0.1 | 0-1 | Chance of an elite for each point of difficulty above 1 |
+| `elite_chance_max` | 0.3 | 0-1 | ... at most |
+| `enemy_item_chance_per_difficulty` | 0.15 | 0-1 | Chance of one item roll, for each point of difficulty above 1 |
+| `enemy_item_chance_max` | 0.8 | 0-1 | ... at most |
+| `enemy_item_rolls_per_difficulty` | 1 | 0-5 | Item rolls of an enemy for each point of difficulty |
+| `enemy_attack_pause` | 1.2 | 0-30 | Seconds between two attacks of one enemy |
+| `enemy_attack_first_delay` | 1 | 0-30 | ... and before its first |
+| `enemy_beam_rehit` | 0.8 | 0.1-30 | Seconds before a beam hits the same player again |
+| `kill_gold_exponent` | 1 | 0-3 | A kill pays the enemy's gold × difficulty to this power; 0: the same all run |
+| `armor_strength` | 0.06 | 0-1 | Armor blocks `k·armor / (1 + k·|armor|)` of physical damage |
+| `barrier_pulse_period` | 8 | 0.5-120 | Seconds between the barriers of the stat `barrier_pulse_pct` |
+| `barrier_pulse_time` | 4 | 0.1-120 | ... how long each lasts |
+| `boss_activate_range` | 4 | 1-50 | Metres from which a player activates the boss point |
+| `evacuation_charge` | 3 | 0-60 | Seconds from the boss's death to the shot |
+| `evacuation_radius` | 9 | 1-100 | Metres of the landing zone |
+| `evacuation_height` | 12 | 1-200 | Metres above or below the zone's ground that still count as in it |
+| `evacuation_time` | 180 | 1-3600 | Seconds of the countdown |
+| `evacuation_poison_time` | 60 | 0-3600 | ... how many of the last ones the void fog poisons |
+| `evacuation_poison_every` | 10 | 0.5-600 | Seconds between two stacks of the poison |
+| `evacuation_rush` | 1.6 | 0.1-10 | How the fog comes: 1 evenly, above 1 fast at first |
+
+Read a rule with `Dials.of(id)`. A text of an item may name one: `{barrier_pulse_period}`. The hook `dials.changed`
+comes after every change.
+
+**Your own.** `api.dial` with a `default` adds a rule: `api.dial({"id": "meteor_every", "default": 30.0, "min": 5.0,
+"max": 600.0})`; it is set and read like the game's. Its description is `DIAL_<ID>` unless `desc_key` says otherwise.
+
+**Where a number is not enough**, use a hook: `difficulty.compute`, `director.rate`, `director.spawn` (elite, items,
+health), `revive.compute` (time and health by who revives whom), `gold.share`, `evacuation.start`, `object.use`.
+
+The evacuation's rules are read when the boss dies; what the boss says (`EnemyDef.boss` "evacuation") counts over them.
+In the console: `rules`, `rule revive_time 2`, `rule revive_time reset`; `reset` takes back everything the console set.
+
 ## Game modes and levels
 
 A match is played by a mode. The game has the story (`story`); a mod adds its own, and with more than one the host
@@ -1242,6 +1440,7 @@ api.mode({"id": "journey", "hooks": {"finale.start": _go_on, "level.changed": _a
 | `director` | `true`: enemies are spawned over time |
 | `planet` | Where its runs begin, see below |
 | `dials` | Dial -> value while this mode is played, see [Dials](#dials) |
+| `rules` | Rule -> value while this mode is played, see [Rules](#rules) |
 | `hooks` | Hook -> handler, like `api.on`, but they run only while this mode is played |
 
 `GameModeDef.now().id` is the mode being played, on the server and on clients. A mode has to be in a `both` mod.
@@ -1355,8 +1554,8 @@ Bodies are referenced as `{"kind": "player" | "enemy", "id": int}` (an attacker 
 be `{"kind": "none"}`); use `World.ref_stats/ref_stacks/ref_pos/ref_heal`.
 
 A dead player spectates until the next run unless something revives them. A living teammate does by standing next
-to the body and holding the interact key for 4 s (`src/server/revival.gd`; letting go starts over). From a mod,
-`world.revive_player(target, by, health_fraction)` brings the player `target` back with that share of its health (half by default), next to
+to the body and holding the interact key for 4 s (`src/server/revival.gd`; letting go starts over; [rules](#rules)). From a mod,
+`world.revive_player(target, by, health_fraction)` brings the player `target` back with that share of its health (the rule `revive_health`, half by default), next to
 `by` if that is a player, at a spawn point otherwise. It returns `false` if the target is alive or the run
 is over, and emits `player.revived`. The run ends when the last living player dies, after the `player.died`
 handlers, so one of them can still revive.
@@ -1370,6 +1569,8 @@ during a run unless a handler lowers it.
 <!-- hooks:begin -->
 | Event | Context |
 | --- | --- |
+| `revive.compute` | `world, player` (the reviver), `target, time, health` (both mutable): a tick of holding the key at a body; `time` is the seconds it takes as a whole, `health` the share the revived one gets |
+| `gold.share` | `world, amount` (mutable): gold from a kill or an object is about to be shared among the living |
 | `server.settings` | `max_players, friendly_fire, max_enemies` (all mutable): at the server's start and after every change by the host |
 | `damage.before` | `world, attacker, target, amount, type ("physical"/"magical"/"pure"), proc, tags, crits, cancel` |
 | `damage.after` | same, plus `killed`, `evaded`, `absorbed` (taken by barriers); `amount` is final, barriers' part included |
@@ -1391,8 +1592,8 @@ during a run unless a handler lowers it.
 | `director.spawn` | `world, enemy, elite, position, items, hp_mult, cancel`: `elite` is the chosen EliteDef id (empty: ordinary); change it to change the choice (the price is already paid), its items and health come on top of `items` and `hp_mult` |
 | `chest.roll` | `world, tier, packs` and `rarities` (weights, mutable; the pack is drawn first), `item` (set to force) |
 | `object.spawn` | `world, def_id, position, cancel`: a map object is about to be placed; change `def_id` or `position` |
-| `object.use` | `world, player, id, def_id, position, cost, gold, rarities, cancel`: a player uses a map object; `cost`, `gold` and `rarities` are mutable |
-| `object.used` | same, plus `item` (the id it threw out, may be empty; whoever takes it fires `item.picked`) |
+| `object.use` | `world, player, id, def_id, position, cancel` and mutable `cost, gold, rarities, health` (share of health), `chance, item_chance`: a player uses a map object |
+| `object.used` | same, plus `won` (false: a paid try that gave nothing) and `item` (the id it threw out, may be empty; whoever takes it fires `item.picked`); for a deferred object, when it is completed |
 | `item.drop` | `world, player, item, cancel`: a player is about to drop one copy |
 | `item.dropped` | `world, player, item, position` |
 | `item.taken` | `world, player, item`: a dropped item was picked up (not `item.picked`, which is for new items) |
@@ -1412,7 +1613,7 @@ during a run unless a handler lowers it.
 | `boss.phase` | `world, enemy, def_id, phase` (1 = the first), `items` (mutable: what the phase gives) |
 | `boss.killed` | `world, enemy, def_id` |
 | `finale.start` | `world, finale` (the boss's, default `victory`), `def_id, cancel`: `victory` wins the run at once, `evacuation` brings the landing zone and the void fog; cancel to stage your own ending, and end the run yourself with `world.finish_run(true)` |
-| `evacuation.start` | `world, position, rules` (mutable: Evacuation.DEFAULTS and what the boss changed): the boss is dead and the ship aims |
+| `evacuation.start` | `world, position, rules` (mutable: the rules `evacuation_*` and what the boss changed): the boss is dead and the ship aims |
 | `evacuation.open` | `world, position, radius`: the ship has fired, the landing zone is open |
 | `evacuation.leave` | `world, player, time` (mutable: seconds until departure), `cancel`: a player in the zone wants to leave, the void fog is about to come |
 | `evacuation.end` | `world, saved, lost` (peer ids of the living in the zone and outside): the countdown is over, the run ends right after |
@@ -1440,7 +1641,18 @@ mods.
 | `menu.ready` | `menu, box` (the main menu's column of buttons: add your own) |
 | `hud.ready` | `world, hud` (a CanvasLayer: add your own Controls) |
 | `lobby.ready` | `screen, box` (the lobby's column of server settings and mods: add your own) |
+| `ui.theme` | `theme` (Godot's default theme, in the game's look): change styleboxes, fonts, sizes and icons of all controls; the type `InkPanel` with a stylebox `panel` replaces the slabs of ink. Emitted at start and when UiStyle changes |
+| `hud.toast` | `world, hud, text, color, cancel`: a message is about to show at the top; change it or cancel it to show your own |
+| `hud.pickup` | `world, hud, item` (ItemDef), `cancel`: the band about an item just picked up is about to show |
+| `spectator.changed` | `world, panel, box, player` (the watched Player or null): the panel of a dead player appears or watches another; `box` stays between calls |
+| `select.ready` | `screen, box` (the column of characters), `info` (the panel on the right): the character selection is built |
+| `select.picked` | `screen, character` (CharacterDef), `box`: the panel on the right was filled anew for a character; add your own Controls to `box` |
+| `pause.ready` | `menu, box` (the column of buttons of the in-game menu, Esc) |
+| `settings.page` | `screen, box, buttons`: the settings page was filled, anew after "Defaults" or a preset; `buttons` stay between calls |
+| `mods.page` | `screen, box, buttons`: the mods page was filled, anew after every change; `buttons` stay between calls |
+| `summary.shown` | `screen, summary` (RunStats.summary), `box` (lines for the team), `cards` (one per player, in the order of `summary.players`), `footer` (the buttons `Again`, `Lobby`, `Menu`): the end screen is filled; `box` and `cards` are anew every time, `footer` stays |
 | `client.event` | `world, kind, args, cancel`: an event from the server, see below; `cancel` skips the game's own effect |
+| `vfx.play` | `id, parent, args, cancel`: an effect is about to be drawn (Fx); change `id` or `args` (position, color, size, duration, shine...), or cancel it |
 | `client.run_started` | `world, joined` (true: this client just entered the match, maybe in the middle of a run; false: the next run of the same match): drop what you kept of the last run |
 | `client.tick` | `world, delta`: every frame of a match, also while it is paused (`world.paused`; `delta` is 0 then) |
 | `music.update` | `world` (null in the menu), `track, intensity` (0..1): both may be changed; every frame |
@@ -1479,6 +1691,7 @@ and may be lost, so use them for effects, not for game state.
 | `knife` | peer id |
 | `msg` | peer id, text key |
 | `ability` | peer id, ability index, position |
+| `vfx` | effect id, position, args (optional): a mod's own, see [Effects](#effects) |
 | `arcs` | from, ends (lightning) |
 | `chain` | points: ghost lightning running from each to the next |
 | `grasp` | position, radius, seconds, middle: the giant ghost hand falls at the position and holds whom it caught within the radius of the middle |
@@ -1527,6 +1740,94 @@ func _on_event(ctx: Dictionary) -> void:
 
 The tables are generated from the `Hooks.declare(...)` calls (`src/shared/hook_list.gd`):
 `godot --headless --path . --script res://tools/gen_hook_docs.gd`.
+
+## Changing the interface
+
+What is already on screen is changed without replacing scripts, in three places. Each is for `client` and `both` mods.
+
+**Colours and fonts, the whole interface at once.** `api.ui_theme` takes `colors` and `fonts`, both optional:
+
+```gdscript
+api.ui_theme({
+	"colors": {"bone": Color("#ffd9a0"), "mana": Color("#66aaff")},
+	"fonts": {"display": "fonts/heading.ttf"},  # a file of the mod
+})
+```
+
+| Colour | What it paints |
+| --- | --- |
+| `ink` | slabs, and text on a light slab |
+| `bone` | text, icons, health |
+| `spirit` | what is ready, the focus |
+| `blood` | danger |
+| `gold`, `raised` | notices; fields, buttons and cards |
+| `text`, `text_dim`, `dim`, `track`, `hp`, `hp_trail`, `barrier`, `mana` | follow `bone`, `blood` or `spirit` unless set |
+
+The fonts are `regular`, `semibold`, `bold` (running text) and `display` (headings, buttons, numbers). Of two mods
+that set the same colour the later one wins.
+
+**Shapes of the controls.** The hook `ui.theme` gets Godot's default theme with the game's look in it: change any
+stylebox, font size or icon. A stylebox `panel` of the type `InkPanel` replaces the slabs of ink of the HUD.
+
+**Parts of the HUD.** In `hud.ready`, `ctx.hud.part(name)` returns a `HudPart`:
+
+- `hide()`, `show()`;
+- `place(preset, offset)`: pins it elsewhere, `offset` pixels from that point of the screen;
+- `replace(control)`: your Control stands in its place, sized by its `custom_minimum_size`; updating it is up to you
+  (`client.tick`, `client.event`);
+- `control`: the game's own Control, to restyle (`modulate`, theme overrides).
+
+The game goes on updating a part that is hidden or replaced, and a replacement or a moved part is shown and dimmed
+when the original would be (not while dead, under the sheet, without a boss). Parts don't depend on each other, so
+mods that change different ones work together; of two that replace the same one the later wins.
+
+| Name | |
+| --- | --- |
+| `vitals` | the block bottom left; inside it `health_number`, `health_max`, `health_bar`, `barrier`, `effects`, `mana` |
+| `abilities`, `movement` | ability slots bottom right; movement skills bottom centre |
+| `gold`, `items` | money and the item strip |
+| `timer` | the block top right; inside it `difficulty` and `time` |
+| `minimap`, `team` | the map; the other players |
+| `boss_bar`, `evacuation_bar`, `elite_tag`, `enemy_bars` | the boss's health; the way off the planet; the aimed elite's name; bars over enemies |
+| `crosshair`, `charge`, `hit_marker`, `damage_indicator` | the crosshair's lines, the charge round it, the mark of a hit, the side a hit came from |
+| `pickup`, `toasts`, `hint`, `center` | the picked up item's band; messages on top; the interact prompt; big messages |
+| `spectator` | the panel of a dead player |
+
+`hud.toast` and `hud.pickup` let a mod show messages and picked up items its own way (`ctx.cancel`).
+
+```gdscript
+extends ModBase
+## A plain health bar at the top of the screen instead of the game's, and no minimap.
+
+var _bar := ProgressBar.new()
+
+
+func _mod_init() -> void:
+	api.on("hud.ready", _on_hud_ready)
+	api.on("client.tick", _on_tick)
+
+
+func _on_hud_ready(ctx: Dictionary) -> void:
+	_bar = ProgressBar.new()
+	_bar.custom_minimum_size = Vector2(320, 18)
+	ctx.hud.part("health_bar").replace(_bar)
+	ctx.hud.part("health_bar").place(Control.PRESET_CENTER_TOP, Vector2(0, 8))
+	ctx.hud.part("minimap").hide()
+
+
+func _on_tick(ctx: Dictionary) -> void:
+	var p: Player = ctx.world.local_player
+	if p and is_instance_valid(_bar):
+		_bar.max_value = p.stats["max_health"]
+		_bar.value = p.hp
+```
+
+**Screens** have their own hooks, each with the boxes to add to: `menu.ready`, `lobby.ready`, `select.ready` and
+`select.picked`, `pause.ready`, `settings.page`, `mods.page`, `profile.page`, `items.page`, `summary.shown`,
+`spectator.changed`, `client.loading`. Buttons can be found by name, to hide or restyle them:
+`ctx.box.get_node("Quit").hide()`. The main menu has `Play`, `Connect`, `Items`, `Stats`, `Mods`, `Settings`, `Quit`;
+the in-game menu `Resume`, `Items`, `Settings`, `Leave`; the lobby (`ctx.screen.find_child(name, true, false)`) `Leave`,
+`Settings`, `Character`, `Ready`; the end screen's `footer` `Again`, `Lobby`, `Menu`.
 
 ## State and timers of a mod
 

@@ -17,9 +17,9 @@ func _init() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	custom_minimum_size = Vector2(WIDTH, 0)
 	add_theme_constant_override("separation", -4)
-	_title = _line(24, Ink.BONE)
-	_time = _line(54, Ink.BONE)
-	_about = _line(18, HudStyle.DIM)
+	_title = _line(24, UiStyle.bone)
+	_time = _line(54, UiStyle.bone)
+	_about = _line(18, UiStyle.dim)
 	visible = false
 
 
@@ -44,7 +44,7 @@ func update(view: EvacuationView, p: Player) -> void:
 			_say("HUD_EVACUATION_LEAVING", about)
 			var left := view.time_left()
 			_time.text = EvacuationView.time_text(left)
-			_time.modulate = Ink.BLOOD if kills else Color.WHITE
+			_time.modulate = UiStyle.blood if kills else Color.WHITE
 			if ceili(left) != _shown:
 				_shown = ceili(left)
 				if _shown in range(1, TICKS + 1):

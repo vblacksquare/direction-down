@@ -30,10 +30,13 @@ var shared_actions: Array[String] = []
 var movement: Dictionary = {}  # PlayerMotor.TUNING key -> value
 var dials: Dictionary = {}     # id -> DialDef, the mods' own (the game's: Dials.GAME)
 var dial_base: Dictionary = {} # mod id -> {dial id: value}, what mods set as they load
+var rule_base: Dictionary = {} # mod id -> {rule id: value}, the same for rules; in load order
 ## What mods add to the predicted movement state: name -> its value at first, and the names, sorted.
 var motor_state: Dictionary = {}
 var motor_fields: Array = []
 var level_pieces: Dictionary = {} # id -> LevelPieceDef
+var vfx: Dictionary = {}        # id -> VfxDef, the mods' visual effects and changes to the game's (Fx)
+var animations: Dictionary = {} # id -> AnimationDef, the mods' hero animations
 var map_objects: Dictionary = {} # id -> MapObjectDef
 var map_object_groups: Dictionary = {} # id -> {"count", "mod_id"}
 ## Far scenery models the client places beyond the world edge: {"path", "min_distance", "max_distance", "count_min", "count_max"}.
@@ -180,6 +183,17 @@ func register_ground_mark(def: GroundMarkDef) -> void:
 	ground_marks[def.id] = def
 
 
+func register_vfx(def: VfxDef) -> void:
+	_note_replaced("effect look", vfx.get(def.id), def)
+	vfx[def.id] = def
+
+
+func register_animation(def: AnimationDef) -> void:
+	_note_replaced("animation", animations.get(def.id), def)
+	animations.erase(def.id)  # the last one registered for a state wins: keep the order
+	animations[def.id] = def
+
+
 func register_mode(def: GameModeDef) -> void:
 	_note_replaced("mode", modes.get(def.id), def)
 	modes[def.id] = def
@@ -313,11 +327,14 @@ func clear() -> void:
 	planets.clear()
 	weathers.clear()
 	ground_marks.clear()
+	vfx.clear()
+	animations.clear()
 	planet_dress.clear()
 	shared_actions.clear()
 	movement.clear()
 	dials.clear()
 	dial_base.clear()
+	rule_base.clear()
 	Dials.refresh()
 	motor_state.clear()
 	motor_fields.clear()

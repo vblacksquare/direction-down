@@ -19,6 +19,8 @@ static func text(world: World, p: Player) -> String:
 		return world.evacuation_view.prompt(p) if world.evacuation_view else ""
 	var def := MapObjects.def_of(object)
 	var name := Describe.label(def.name_key, def.id)
+	if def.hint.is_valid():
+		return "[%s] %s" % [key, def.hint.call(world, p, object)]
 	if def.cost > 0.0:
 		return Describe.t("HUD_OPEN_OBJECT_COST") % [key, name, world.objects.cost_of(object)]
 	return Describe.t("HUD_OPEN_OBJECT") % [key, name]

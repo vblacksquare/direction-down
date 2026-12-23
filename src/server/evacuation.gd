@@ -6,34 +6,21 @@ extends RefCounted
 ## closes in from the edges of the map and reaches the zone in the last second. In the last minute it poisons whoever is
 ## in it. At the end the run is won by those in the zone; whoever is outside stays behind.
 ##
-## The numbers are DEFAULTS, changed by the boss (EnemyDef.boss "evacuation") and by the hook "evacuation.start".
+## The numbers are the rules "evacuation_*" (Dials), changed by the boss (EnemyDef.boss "evacuation") and by the hook
+## "evacuation.start".
 ## The clients know the times by the run's clock (World.run_time), so nothing has to be sent while it runs, and a
 ## pause holds it all.
 ##
 ## Test switch (--test-evacuation=SECONDS): the countdown takes that long, the poisonous part of it a third.
 
-const DEFAULTS := {
-	# Seconds from the boss's death to the shot.
-	"charge": 3.0,
-	# The landing zone, metres.
-	"radius": 9.0,
-	# Seconds from the first wish to leave to the end, and how many of the last ones the fog poisons.
-	"time": 180.0,
-	"poison_time": 60.0,
-	# Every so many seconds in the fog a player gets one more stack of this effect.
-	"poison_every": 10.0,
-	"poison": "void_poison",
-	# How the fog comes: 1 evenly, above 1 fast at first and slower near the zone.
-	"rush": 1.6,
-}
-## How far over or under the zone's ground still counts as in it, metres.
-const HEIGHT := 12.0
+## The effect the fog gives; its other numbers are rules.
+const POISON := "void_poison"
 const NOBODY := {"kind": "none", "id": 0}
 
 var world: World
 ## "none", "charge" (the ship aims), "open" (the zone waits), "leaving" (the countdown) or "over".
 var stage := "none"
-var rules: Dictionary = DEFAULTS.duplicate()
+var rules: Dictionary = defaults()
 var center := Vector3.ZERO
 ## World.run_time of the shot, and of the end of the countdown.
 var fires_at := 0.0
@@ -48,8 +35,26 @@ func _init(p_world: World) -> void:
 	world = p_world
 
 
+## What an evacuation starts with before the boss and the hook have their say.
+static func defaults() -> Dictionary:
+	return {
+		# Seconds from the boss's death to the shot.
+		"charge": Dials.of("evacuation_charge"),
+		# The landing zone, metres.
+		"radius": Dials.of("evacuation_radius"),
+		# Seconds from the first wish to leave to the end, and how many of the last ones the fog poisons.
+		"time": Dials.of("evacuation_time"),
+		"poison_time": Dials.of("evacuation_poison_time"),
+		# Every so many seconds in the fog a player gets one more stack of this effect.
+		"poison_every": Dials.of("evacuation_poison_every"),
+		"poison": POISON,
+		# How the fog comes: 1 evenly, above 1 fast at first and slower near the zone.
+		"rush": Dials.of("evacuation_rush"),
+	}
+
+
 func start(at: Vector3, changes: Dictionary = {}) -> void:
-	rules = DEFAULTS.duplicate()
+	rules = defaults()
 	rules.merge(changes, true)
 	if Net.has_arg("test-evacuation"):
 		rules.time = maxf(float(Net.arg("test-evacuation")), 1.0)
@@ -117,7 +122,8 @@ static func can_leave(s: Dictionary, p: Player) -> bool:
 
 
 static func in_zone(s: Dictionary, at: Vector3) -> bool:
-	return absf(at.y - s.center.y) <= HEIGHT and Vector2(at.x - s.center.x, at.z - s.center.z).length() <= s.radius
+	return absf(at.y - s.center.y) <= Dials.of("evacuation_height") \
+		and Vector2(at.x - s.center.x, at.z - s.center.z).length() <= s.radius
 
 
 ## Seconds until the end of the countdown.

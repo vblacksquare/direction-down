@@ -31,6 +31,8 @@ const LIST := {
 		"stages": "Server: Stages",
 		"hud": "Client: the HUD, or null",
 		"set_dial": "Server: turns a dial (Dials) for one source until the run ends; 1 takes it back",
+		"set_rule": "Server: sets a rule (Dials) for one source until the run ends",
+		"reset_rule": "Server: takes a source's value of a rule back",
 		"set_body": "Server: the size and the pace of time of one body, as multipliers: `{\"size\": 2.0, \"time\": 0.5}`",
 		"size_of_player": "How many times as big as usual a player is",
 		"after": "Server: calls `fn` later in match time",
@@ -62,6 +64,13 @@ const LIST := {
 		"fx_bolt": "Client: the ghost hand's bolt",
 		"fx_melee": "Client: a blow and what it hits",
 		"fx_throw": "Client: throws a projectile's model",
+		"fx_root": "Client: the node effects hang on, for `Fx.play`",
+	}],
+	"Fx": ["res://src/client/fx.gd", "Client: visual effects by id, see `api.vfx`", {
+		"play": "Draws an effect, thinned like the game's", "show": "The same, without the thinning",
+		"draw_builtin": "The game's own drawing of an id", "color_of": "The colour a mod gave an id",
+		"damage_number": "", "tracer": "", "burst": "", "arcs": "", "impact": "", "shockwave": "", "ability": "",
+		"treasure": "",
 	}],
 	"Player": ["res://src/game/player.gd", "`world.players[id]`", {
 		"peer_id": "Its id in `world.players`", "player_name": "", "character": "CharacterDef id",
@@ -78,6 +87,7 @@ const LIST := {
 		"size_scale": "How many times as big as usual it is", "time_rate": "... and as fast its own time runs",
 		"teleport": "Server: puts it elsewhere, without a glide",
 		"play_attack": "Client: animations of the hero", "play_swing": "", "play_throw": "", "play_cast": "",
+		"play_animation": "Client: a mod's animation by id, see `api.animation`",
 		"hand_position": "Client: where its hand is", "kick_camera": "Client: jolts the owner's camera",
 	}],
 	"EnemyWorld": ["res://src/server/enemy_world.gd", "`world.enemies`; an enemy is a slot, an index of the arrays", {
@@ -104,6 +114,15 @@ const LIST := {
 		"clamp_inside": "", "distance_outside": "Metres past the border",
 		"weather": "WeatherClock",
 	}],
+	"Hud": ["res://src/client/hud.gd", "`world.hud` and `ctx.hud` of \"hud.ready\", on clients", {
+		"part": "A named part (HudPart), to hide, move, restyle or replace",
+		"part_names": "All the names", "toast": "Shows a message at the top",
+	}],
+	"HudPart": ["res://src/client/hud_part.gd", "`world.hud.part(name)`", {
+		"control": "The game's own Control, to restyle", "replacement": "What a mod put in its place, or null",
+		"hidden": "", "hide": "", "show": "", "place": "Pins it to a point of the screen",
+		"replace": "Shows a Control of the mod's own instead",
+	}],
 	"GroundTracks": ["res://src/client/ground_tracks.gd", "`world.tracks`, on clients that draw; null elsewhere", {
 		"leave": "Leaves a mark (GroundMarkDef id) on the terrain; false if there is no ground near",
 	}],
@@ -114,6 +133,9 @@ const LIST := {
 	"MapObjects": ["res://src/game/map_objects.gd", "`world.objects`", {
 		"list": "Id -> {id, pos, kind, used}", "add": "Server: places one; before the players arrive, or in `level.changed`",
 		"nearest": "The nearest unused one, or {}", "cost_of": "", "strike_ray": "Server: a player's hit breaks what is on the line",
+		"health_share": "The share of current health the next try asks", "health_price": "... and the points of it",
+		"complete": "Server: hands out the reward of a deferred deal", "refresh": "Server: sends an object's `state` to the clients",
+		"tell": "Server: a short line on one player's screen, or everyone's",
 	}],
 	"Pickups": ["res://src/game/pickups.gd", "`world.pickups`", {
 		"list": "Id -> {id, item, pos}", "nearest": "", "launch": "Server: throws an item out of something for `opener`",
@@ -143,6 +165,8 @@ const LIST := {
 	"Dials": ["res://src/shared/dials.gd", "static, on both sides; the server turns them", {
 		"of": "What a dial stands at: the product of all who turn it, 1 by default",
 		"set_value": "Turns one for one source; `world.set_dial` is the same", "limits": "Every dial -> [least, most]",
+		"set_rule": "`world.set_rule` is the same", "reset_rule": "`world.reset_rule` is the same",
+		"rules": "Every rule -> [default, least, most]",
 	}],
 	"PlayerMotor": ["res://src/shared/player_motor.gd", "static, on both sides", {
 		"tuned": "One of `TUNING` for these stats", "burst": "A dash", "limit_speed": "Holds the speed down for a time",

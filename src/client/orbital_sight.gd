@@ -67,7 +67,7 @@ func _init() -> void:
 	add_child(_light)
 	show_sight(0.0, 0.0, 0.0)
 	show_shot(-1.0)
-	show_zone(0.0, Evacuation.DEFAULTS.radius)
+	show_zone(0.0, Dials.of("evacuation_radius"))
 
 
 ## deploy, lock_on: 0 to 1. fade: how bright it still is.

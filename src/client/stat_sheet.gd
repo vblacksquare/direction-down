@@ -62,7 +62,7 @@ func _ready() -> void:
 	_stats = _list(left, 0)
 
 	var right := _panel(Vector4(22, 12, 20, 12), Vector2(26, 0), Vector4(0, 0, 40, 0), RIGHT_WIDTH, true)
-	_run = HudStyle.caption(19, UiTheme.TEXT_DIM)
+	_run = HudStyle.caption(19, UiStyle.text_dim)
 	_run.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	right.add_child(_run)
 	var list := _list(right, 6)
@@ -96,7 +96,7 @@ func _ready() -> void:
 	_mark = Control.new()
 	_mark.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_mark.draw.connect(func() -> void:
-		Ink.paint_stroke(_mark.get_canvas_item(), Rect2(0, _mark.size.y - 3.0, _mark.size.x, 5.0), Ink.SPIRIT))
+		Ink.paint_stroke(_mark.get_canvas_item(), Rect2(0, _mark.size.y - 3.0, _mark.size.x, 5.0), UiStyle.spirit))
 	_mark.resized.connect(_mark.queue_redraw)
 	add_child(_mark)
 
@@ -189,7 +189,7 @@ func update(p: Player) -> void:
 		if buff:
 			for k in Barriers.TYPES.size():
 				if p.barrier[k] >= 1.0:
-					now[Barriers.TYPES[k]] = ["+ %s %d" % [tr("TIP_BARRIER"), ceili(p.barrier[k])], HudStyle.BARRIER, 0.0, 0.0]
+					now[Barriers.TYPES[k]] = ["+ %s %d" % [tr("TIP_BARRIER"), ceili(p.barrier[k])], UiStyle.barrier, 0.0, 0.0]
 	for key: Variant in _chips.keys():
 		if not now.has(key):
 			var gone: Control = _chips[key]
@@ -239,13 +239,13 @@ func _list_stats(p: Player) -> void:
 func _stat_row(def: StatDef, v: float, changed: bool) -> Control:
 	var row := HBoxContainer.new()
 	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var name_label := HudStyle.label(STAT_FONT, 400, UiTheme.TEXT if changed else UiTheme.TEXT_DIM)
+	var name_label := HudStyle.label(STAT_FONT, 400, UiStyle.text if changed else UiStyle.text_dim)
 	name_label.text = Describe.label(def.name_key, def.id)
 	name_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	name_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	row.add_child(name_label)
 	# Stats that items changed are bright, in the accent colour; the rest dim.
-	var value_label := HudStyle.label(STAT_FONT, 600 if changed else 400, Ink.SPIRIT if changed else UiTheme.TEXT_DIM)
+	var value_label := HudStyle.label(STAT_FONT, 600 if changed else 400, UiStyle.spirit if changed else UiStyle.text_dim)
 	value_label.text = Describe.stat_value(def, v)
 	row.add_child(value_label)
 	_tips[row] = func() -> Dictionary: return HoverTip.of_stat(def, _player)
@@ -386,7 +386,7 @@ func _heading(parent: Control, key: String, size_px: int = 21) -> Label:
 
 
 func _note(parent: Control, key: String) -> Label:
-	var label := HudStyle.label(15, 400, UiTheme.TEXT_DIM)
+	var label := HudStyle.label(15, 400, UiStyle.text_dim)
 	label.text = tr(key) if key != "" else ""
 	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	parent.add_child(label)
@@ -411,14 +411,14 @@ class AbilityIcon:
 		_key = key
 
 	func _draw() -> void:
-		HudWidgets.paint_icon(self, Rect2(Vector2.ZERO, size), _tex, _mono, Ink.BONE, ABILITY_SIDE * 0.64)
-		_corner(_level, Vector2(2.0, 14.0), Ink.BONE)
+		HudWidgets.paint_icon(self, Rect2(Vector2.ZERO, size), _tex, _mono, UiStyle.bone, ABILITY_SIDE * 0.64)
+		_corner(_level, Vector2(2.0, 14.0), UiStyle.bone)
 		var w := HudStyle.display().get_string_size(_key, HORIZONTAL_ALIGNMENT_LEFT, -1, 15).x
-		_corner(_key, Vector2(size.x - w, size.y - 1.0), Ink.SPIRIT)
+		_corner(_key, Vector2(size.x - w, size.y - 1.0), UiStyle.spirit)
 
 	func _corner(text: String, at: Vector2, color: Color) -> void:
 		var font := HudStyle.display()
-		draw_string_outline(font, at, text, HORIZONTAL_ALIGNMENT_LEFT, -1, 15, 6, Ink.INK)
+		draw_string_outline(font, at, text, HORIZONTAL_ALIGNMENT_LEFT, -1, 15, 6, UiStyle.ink)
 		draw_string(font, at, text, HORIZONTAL_ALIGNMENT_LEFT, -1, 15, color)
 
 
@@ -439,9 +439,9 @@ class EffectChip:
 		add_child(row)
 		_name = HudStyle.caption(18)
 		row.add_child(_name)
-		_time = HudStyle.caption(18, UiTheme.TEXT_DIM)
+		_time = HudStyle.caption(18, UiStyle.text_dim)
 		row.add_child(_time)
-		_bar = HudWidgets.ThinBar.new(Ink.BONE, 5)
+		_bar = HudWidgets.ThinBar.new(UiStyle.bone, 5)
 		add_child(_bar)
 
 	## `left` of `whole` seconds; 0 of 0 for what has no known end.

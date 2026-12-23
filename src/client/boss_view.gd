@@ -84,7 +84,7 @@ func prompt(p: Player) -> String:
 	if state.stage != "idle" or world.run_over or not p.alive or not GameModeDef.now().boss:
 		return ""
 	var at := point()
-	if Vector2(p.position.x - at.x, p.position.z - at.z).length() > BossFight.ACTIVATE_RANGE \
+	if Vector2(p.position.x - at.x, p.position.z - at.z).length() > Dials.of("boss_activate_range") \
 			or absf(p.position.y - at.y) > 3.0:
 		return ""
 	return tr("HUD_BOSS_ACTIVATE") % Binds.text(Binds.event_of("interact"))

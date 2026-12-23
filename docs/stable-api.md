@@ -48,13 +48,15 @@ another enemy after the first one's death: compare `gen` before using one you ke
 | `var stages: Stages` | Server: Stages |
 | `var hud: Hud` | Client: the HUD, or null |
 | `func set_dial(id: String, value: float, source: String = "mod") -> bool` | Server: turns a dial (Dials) for one source until the run ends; 1 takes it back |
+| `func set_rule(id: String, value: float, source: String = "mod") -> bool` | Server: sets a rule (Dials) for one source until the run ends |
+| `func reset_rule(id: String, source: String = "mod") -> bool` | Server: takes a source's value of a rule back |
 | `func set_body(r: Dictionary, body: Dictionary) -> bool` | Server: the size and the pace of time of one body, as multipliers: `{"size": 2.0, "time": 0.5}` |
 | `func size_of_player(peer: int) -> float` | How many times as big as usual a player is |
 | `func after(seconds: float, fn: Callable) -> void` | Server: calls `fn` later in match time |
 | `func push_event(e: Array) -> void` | Server: an effect for every client; may be lost |
 | `func finish_run(won: bool) -> void` | Server: ends the run |
 | `func change_level(wanted: Dictionary = {}) -> void` | Server: goes on to another level |
-| `func revive_player(target: Dictionary, by: Dictionary = {"kind": "none"}, health_fraction := 0.5, in_place := false) -> bool` | Server: brings a dead player back |
+| `func revive_player(target: Dictionary, by: Dictionary = {"kind": "none"}, health_fraction := -1.0, in_place := false) -> bool` | Server: brings a dead player back |
 | `func give_item(p: Player, item_id: String, count: int = 1) -> void` | Server: gives a player an item |
 | `func set_character(p: Player, character_id: String) -> void` | Server: makes a player another character, with its starting items only |
 | `func alive_player_count() -> int` | Players alive |
@@ -79,6 +81,26 @@ another enemy after the first one's death: compare `gen` before using one you ke
 | `func fx_bolt(p: Player, reach: float, wide := 0.0) -> void` | Client: the ghost hand's bolt |
 | `func fx_melee(p: Player, reach: float, half_angle: float, dir: Vector3, power: float, sound: String) -> int` | Client: a blow and what it hits |
 | `func fx_throw(p: Player, projectile_id: String, speed_mult: float = 1.0, charge: float = 0.0) -> void` | Client: throws a projectile's model |
+| `func fx_root() -> Node3D` | Client: the node effects hang on, for `Fx.play` |
+
+### Fx
+
+Client: visual effects by id, see `api.vfx`.
+
+| Member | |
+| --- | --- |
+| `static func play(id: String, parent: Node3D, args: Dictionary = {}) -> Node` | Draws an effect, thinned like the game's |
+| `static func show(id: String, parent: Node3D, args: Dictionary = {}) -> Node` | The same, without the thinning |
+| `static func draw_builtin(id: String, parent: Node3D, args: Dictionary) -> Node` | The game's own drawing of an id |
+| `static func color_of(id: String, normal: Color) -> Color` | The colour a mod gave an id |
+| `static func damage_number(parent: Node3D, pos: Vector3, amount: float, crits: int, on_player: bool, dtype: String) -> void` |  |
+| `static func tracer(parent: Node3D, from: Vector3, to: Vector3, shine: float = 1.0, id: String = "tracer") -> void` |  |
+| `static func burst(parent: Node3D, pos: Vector3, kind: String, shine: float = 1.0) -> void` |  |
+| `static func arcs(parent: Node3D, from: Vector3, targets: Array, shine: float = 1.0) -> void` |  |
+| `static func impact(parent: Node3D, pos: Vector3, dir: Vector3, power: float, sparks: bool = true, shine: float = 1.0, id: String = "impact") -> void` |  |
+| `static func shockwave(parent: Node3D, pos: Vector3, radius: float, shine: float = 1.0, id: String = "shockwave") -> void` |  |
+| `static func ability(parent: Node3D, pos: Vector3, color: Color, shine: float = 1.0) -> void` |  |
+| `static func treasure(parent: Node3D, pos: Vector3, color: Color, shine: float = 1.0) -> void` |  |
 
 ### Player
 
@@ -110,6 +132,7 @@ another enemy after the first one's death: compare `gen` before using one you ke
 | `func play_swing(period: float, reach: float, half_angle: float, hit_sound: String) -> void` |  |
 | `func play_throw(throw_time: float = ThrowLayer.RELEASE) -> void` |  |
 | `func play_cast() -> bool` |  |
+| `func play_animation(id: String) -> bool` | Client: a mod's animation by id, see `api.animation` |
 | `func hand_position(fallback: Vector3) -> Vector3` | Client: where its hand is |
 | `func kick_camera(speed: Vector3) -> void` | Client: jolts the owner's camera |
 
@@ -168,6 +191,30 @@ another enemy after the first one's death: compare `gen` before using one you ke
 | `func distance_outside(p: Vector3) -> float` | Metres past the border |
 | `var weather: WeatherClock` | WeatherClock |
 
+### Hud
+
+`world.hud` and `ctx.hud` of "hud.ready", on clients.
+
+| Member | |
+| --- | --- |
+| `func part(part_name: String) -> HudPart` | A named part (HudPart), to hide, move, restyle or replace |
+| `func part_names() -> PackedStringArray` | All the names |
+| `func toast(text: String, color: Color = UiStyle.bone) -> void` | Shows a message at the top |
+
+### HudPart
+
+`world.hud.part(name)`.
+
+| Member | |
+| --- | --- |
+| `var control: Control` | The game's own Control, to restyle |
+| `var replacement: Control` | What a mod put in its place, or null |
+| `var hidden` |  |
+| `func hide() -> void` |  |
+| `func show() -> void` |  |
+| `func place(preset: Control.LayoutPreset, offset: Vector2 = Vector2.ZERO) -> void` | Pins it to a point of the screen |
+| `func replace(c: Control) -> void` | Shows a Control of the mod's own instead |
+
 ### GroundTracks
 
 `world.tracks`, on clients that draw; null elsewhere.
@@ -196,6 +243,11 @@ another enemy after the first one's death: compare `gen` before using one you ke
 | `func nearest(pos: Vector3, max_dist: float = RANGE) -> Dictionary` | The nearest unused one, or {} |
 | `func cost_of(object: Dictionary) -> int` |  |
 | `func strike_ray(p: Player, from: Vector3, to: Vector3) -> void` | Server: a player's hit breaks what is on the line |
+| `static func health_share(object: Dictionary) -> float` | The share of current health the next try asks |
+| `static func health_price(hp: float, share: float) -> float` | ... and the points of it |
+| `func complete(object: Dictionary, p: Player = null) -> void` | Server: hands out the reward of a deferred deal |
+| `func refresh(object: Dictionary) -> void` | Server: sends an object's `state` to the clients |
+| `func tell(peer: int, object: Dictionary, key: String, values: Array = []) -> void` | Server: a short line on one player's screen, or everyone's |
 
 ### Pickups
 
@@ -291,6 +343,9 @@ Static, on both sides; the server turns them.
 | `static func of(id: String) -> float` | What a dial stands at: the product of all who turn it, 1 by default |
 | `static func set_value(id: String, value: float, source: String = "mod") -> bool` | Turns one for one source; `world.set_dial` is the same |
 | `static func limits() -> Dictionary` | Every dial -> [least, most] |
+| `static func set_rule(id: String, value: float, source: String = "mod") -> bool` | `world.set_rule` is the same |
+| `static func reset_rule(id: String, source: String = "mod") -> bool` | `world.reset_rule` is the same |
+| `static func rules() -> Dictionary` | Every rule -> [default, least, most] |
 
 ### PlayerMotor
 

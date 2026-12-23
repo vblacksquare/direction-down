@@ -23,7 +23,7 @@ func _init() -> void:
 	position = Vector3(0.0, HEIGHT, 0.0)
 	var look := ShaderMaterial.new()
 	look.shader = preload("res://src/client/slide_ward.gdshader")
-	look.set_shader_parameter("color", GroundRibbon.COLOR)
+	look.set_shader_parameter("color", Fx.color_of("slide_ward", GroundRibbon.COLOR))
 	material_override = look
 	cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	visible = false

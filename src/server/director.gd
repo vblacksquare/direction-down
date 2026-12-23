@@ -6,12 +6,10 @@ extends RefCounted
 ##
 ## As difficulty grows some of them are elites (EliteDef), which cost more.
 ##
+## How much it earns, how hard enemies get and how many are elites are rules (Dials.RULES).
+##
 ## Hooks: "director.rate" (ctx.rate), "director.spawn" (ctx.enemy, ctx.elite, ctx.position, ctx.items,
 ## ctx.hp_mult, ctx.cancel).
-
-## Share of elites among new enemies: grows from nothing at difficulty 1 by this much a point, up to the cap.
-const ELITE_CHANCE_PER_DIFFICULTY := 0.1
-const ELITE_CHANCE_MAX := 0.3
 
 var world: World
 var credits := 0.0
@@ -53,14 +51,15 @@ func step(dt: float) -> void:
 	var n_players := world.alive_player_count()
 	if n_players == 0 or not enabled or not GameModeDef.now().director:
 		return
-	var ctx := {"world": world, "rate": (1.5 + world.difficulty * 1.5) * (1.0 + 0.5 * (n_players - 1))}
+	var rate := Dials.of("director_rate_base") + world.difficulty * Dials.of("director_rate_per_difficulty")
+	var ctx := {"world": world, "rate": rate * (1.0 + Dials.of("director_rate_per_player") * (n_players - 1))}
 	ctx.rate = float(ctx.rate) * world.boss_fight.director_scale() * world.load_control.spawn_scale \
 		* Dials.of("spawn_rate")
 	Hooks.emit("director.rate", ctx)
 	credits += dt * float(ctx.rate)
 	if bench_enemies > 0:
 		credits = INF if world.enemies.alive_count < bench_enemies else 0.0
-	for attempt in (40 if bench_enemies > 0 else 8):
+	for attempt in (40 if bench_enemies > 0 else int(Dials.of("spawn_burst"))):
 		if world.enemies.alive_count >= max_enemies:
 			break
 		# Picked anew also when the difficulty no longer allows it (a new run).
@@ -82,7 +81,7 @@ func step(dt: float) -> void:
 			break
 		var spawn := {
 			"world": world, "enemy": def.id, "elite": mod.id if mod else "", "position": spawn_pos, "items": _roll_items(),
-			"hp_mult": 1.0 + (world.difficulty - 1.0) * 0.4, "cancel": false,
+			"hp_mult": 1.0 + (world.difficulty - 1.0) * Dials.of("enemy_health_per_difficulty"), "cancel": false,
 		}
 		Hooks.emit("director.spawn", spawn)
 		if spawn.cancel:
@@ -115,7 +114,8 @@ func _pick() -> EnemyDef:
 func _pick_elite() -> EliteDef:
 	if forced_elite != "":
 		return Content.elites[forced_elite]
-	var chance := clampf((world.difficulty - 1.0) * ELITE_CHANCE_PER_DIFFICULTY, 0.0, ELITE_CHANCE_MAX)
+	var chance := clampf((world.difficulty - 1.0) * Dials.of("elite_chance_per_difficulty"), 0.0,
+		Dials.of("elite_chance_max"))
 	var options: Array[EliteDef] = []
 	var total := 0.0
 	for def: EliteDef in world.enemies.elite_defs:
@@ -140,8 +140,9 @@ func _roll_items() -> Dictionary:
 	var pool: Array = Content.items.values().filter(func(d: ItemDef) -> bool: return d.enemy_allowed and d.pack != "")
 	if pool.is_empty():
 		return out
-	var chance := clampf((world.difficulty - 1.0) * 0.15, 0.0, 0.8)
-	for roll in int(world.difficulty):
+	var chance := clampf((world.difficulty - 1.0) * Dials.of("enemy_item_chance_per_difficulty"), 0.0,
+		Dials.of("enemy_item_chance_max"))
+	for roll in int(world.difficulty * Dials.of("enemy_item_rolls_per_difficulty")):
 		if world.rng.randf() < chance:
 			var def := _roll_item(pool)
 			if def == null:

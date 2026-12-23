@@ -156,6 +156,41 @@ func music(d: Dictionary) -> MusicDef:
 	return def
 
 
+## A visual effect (VfxDef), looks only: a new one, or a change to one of the game's (Fx.BUILTIN) by its id. Play
+## it with Fx.play(id, world.fx_root(), {"position": ...}).
+func vfx(d: Dictionary) -> VfxDef:
+	var id := str(d.get("id", ""))
+	var def := VfxDef.new(d, mod.id, Content.vfx.get(id))
+	_check_fields("effect look", def, d)
+	if def.base != "" and def.base not in Fx.BUILTIN:
+		Mods.report("%s: effect look %s: unknown base \"%s\"%s" % [mod.id, id, def.base, ModCheck.hint(def.base, Fx.BUILTIN)])
+		def.base = ""
+	if id not in Fx.BUILTIN and def.base == "" and not def.play.is_valid():
+		Mods.report("%s: effect look %s: no play and no base, and the game has none of this name%s" % [mod.id, id,
+			ModCheck.hint(id, Fx.BUILTIN)])
+		return def
+	Content.register_vfx(def)
+	return def
+
+
+## A hero animation (AnimationDef), looks only. Its `file` is relative to the mod's folder.
+func animation(d: Dictionary) -> AnimationDef:
+	var def := AnimationDef.new(d, mod.id)
+	_check_fields("animation", def, d)
+	if def.state != "" and def.state not in AnimationDef.states():
+		Mods.report("%s: animation %s: unknown state \"%s\"%s" % [mod.id, def.id, def.state,
+			ModCheck.hint(def.state, AnimationDef.states())])
+		return def
+	if def.file != "":
+		if not def.file.begins_with("res://"):
+			def.file = mod.dir.path_join(def.file)
+		if not ModFiles.exists(def.file):
+			Mods.report("%s: animation %s: no file %s" % [mod.id, def.id, def.file])
+			return def
+	Content.register_animation(def)
+	return def
+
+
 ## Changes how every player moves: PlayerMotor.TUNING key -> value ({"gravity": 12.0}). For one body instead, register a
 ## stat of that name. Belongs in a both-side mod: the clients predict with it.
 func movement(d: Dictionary) -> void:
@@ -179,15 +214,43 @@ func dials(d: Dictionary) -> void:
 	Dials.refresh()
 
 
-## A dial of the mod's own (DialDef: "id", "min", "max"), to be turned like the game's, also from the console. Read it
-## with Dials.of(id). Belongs in a both-side mod if the clients read it.
+## Sets rules of the game (Dials.RULES): {"revive_time": 2.0, "enemy_spawn_near": 15.0}, plain values. Of several mods
+## that set one rule, the one loaded last counts; a mode (GameModeDef.rules), World.set_rule and the console override it.
+func rules(d: Dictionary) -> void:
+	var known := Dials.rules()
+	var own: Dictionary = Content.rule_base.get_or_add(mod.id, {})
+	for id: String in d:
+		if not _check_rule("rules", known, id, d[id]):
+			continue
+		for other: String in Content.rule_base:
+			if other != mod.id and Content.rule_base[other].has(id):
+				print("[mods] rule %s: %s overrides %s" % [id, mod.id, other])
+		own[id] = float(d[id])
+	Dials.refresh()
+
+
+func _check_rule(what: String, known: Dictionary, id: String, value: Variant) -> bool:
+	if not known.has(id):
+		Mods.report("%s: %s: unknown rule \"%s\"%s" % [mod.id, what, id, ModCheck.hint(id, known.keys())])
+		return false
+	if typeof(value) not in [TYPE_INT, TYPE_FLOAT] or not is_finite(value):
+		Mods.report("%s: %s: rule %s must be a number" % [mod.id, what, id])
+		return false
+	if value < known[id][1] or value > known[id][2]:
+		Mods.report("%s: %s: rule %s is kept within %s..%s" % [mod.id, what, id, known[id][1], known[id][2]])
+	return true
+
+
+## A dial of the mod's own (DialDef: "id", "min", "max"), to be turned like the game's, also from the console; with a
+## "default" it is a rule. Read it with Dials.of(id). Belongs in a both-side mod if the clients read it.
 func dial(d: Dictionary) -> DialDef:
 	var def := DialDef.new(d, mod.id)
-	_check_fields("dial", def, d, ["min", "max"])
-	if Dials.GAME.has(def.id):
+	_check_fields("dial", def, d, ["min", "max", "default"])
+	if Dials.GAME.has(def.id) or Dials.RULES.has(def.id):
 		Mods.report("%s: dial %s: the game has one of this name" % [mod.id, def.id])
 		return def
 	Content.dials[def.id] = def
+	Dials.refresh()
 	return def
 
 
@@ -268,6 +331,8 @@ func mode(d: Dictionary) -> GameModeDef:
 	for id: String in def.dials:
 		if not Dials.limits().has(id):
 			Mods.report("%s: mode %s: unknown dial \"%s\"%s" % [mod.id, def.id, id, ModCheck.hint(id, Dials.limits().keys())])
+	for id: String in def.rules:
+		_check_rule("mode " + def.id, Dials.rules(), id, def.rules[id])
 	Content.register_mode(def)
 	for event: String in def.hooks:
 		var handler: Callable = def.hooks[event]
@@ -439,6 +504,38 @@ func level_vista(folder: String, planet: String = "") -> int:
 			"count_min": int(count[0]) if count.size() > 0 else 1, "count_max": int(count[count.size() - 1]) if count.size() > 0 else 1}, planet)
 		added += 1
 	return added
+
+
+# --- Interface ---------------------------------------------------------------
+
+## Client: the colours and fonts of the whole interface (UiStyle): {"colors": {"bone": Color}, "fonts": {"display":
+## "fonts/my.ttf"}}. Names: UiStyle.COLORS and UiStyle.FONTS; files are relative to the mod's folder. Later mods win.
+## Styleboxes, sizes and icons are changed in the hook "ui.theme", single parts of the HUD in "hud.ready" (Hud.part).
+func ui_theme(d: Dictionary) -> void:
+	_check_values("ui theme", d, ["colors", "fonts"])
+	var colors: Dictionary = d.get("colors", {})
+	_check_values("ui theme: colors", colors, Array(UiStyle.COLORS))
+	var good_colors := {}
+	for key: String in colors:
+		if key in UiStyle.COLORS:
+			if typeof(colors[key]) == TYPE_COLOR:
+				good_colors[key] = colors[key]
+			else:
+				Mods.report("%s: ui theme: color %s is not a Color" % [mod.id, key])
+	var fonts: Dictionary = d.get("fonts", {})
+	_check_values("ui theme: fonts", fonts, Array(UiStyle.FONTS))
+	var good_fonts := {}
+	for key: String in fonts:
+		if key not in UiStyle.FONTS:
+			continue
+		var path := str(fonts[key])
+		if not path.begins_with("res://"):
+			path = mod.dir.path_join(path)
+		if ModFiles.exists(path) or ResourceLoader.exists(path):
+			good_fonts[key] = path
+		else:
+			Mods.report("%s: ui theme: no file %s" % [mod.id, path])
+	UiStyle.change(good_colors, good_fonts)
 
 
 ## Subscribes to a game hook. See docs/modding.md for the list of hooks and their context keys.

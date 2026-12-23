@@ -221,7 +221,7 @@ static func amount(text: String, now: float, top: float = INF) -> float:
 static func ids() -> Dictionary:
 	return {"item": Content.items, "enemy": Content.enemies, "elite": Content.elites, "effect": Content.effects,
 		"stat": Content.stats, "object": Content.map_objects, "planet": Content.planets, "weather": Content.weathers, "mode": Content.modes,
-		"character": Content.characters, "movement": PlayerMotor.TUNING, "dial": Dials.limits(), "setting": Settings.SCHEMA, "command": all()}
+		"character": Content.characters, "movement": PlayerMotor.TUNING, "dial": Dials.limits(), "rule": Dials.rules(), "setting": Settings.SCHEMA, "command": all()}
 
 
 ## What can be written for an argument of this kind; empty if anything can. `world` may be null.

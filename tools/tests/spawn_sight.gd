@@ -76,12 +76,12 @@ func _check_cover() -> void:
 	var a := _player(1, _wall_at + Vector3(0.0, 50.0, 0.0), 0.0)
 	var behind := a.position + Vector3(0.0, 2.0, -30.0)
 	var beside := a.position + Vector3(30.0, 2.0, -18.0)
-	_check("in front and behind a wall: out of sight", SpawnSight.hidden(_world, behind, World.SPAWN_NEAR), true)
-	_check("in front with nothing between: in sight", SpawnSight.hidden(_world, beside, World.SPAWN_NEAR), false)
+	_check("in front and behind a wall: out of sight", SpawnSight.hidden(_world, behind, Dials.of("enemy_spawn_near")), true)
+	_check("in front with nothing between: in sight", SpawnSight.hidden(_world, beside, Dials.of("enemy_spawn_near")), false)
 	_check("too close is never preferred, even behind the player",
-		SpawnSight.hidden(_world, a.position + Vector3(0.0, 2.0, 5.0), World.SPAWN_NEAR), false)
+		SpawnSight.hidden(_world, a.position + Vector3(0.0, 2.0, 5.0), Dials.of("enemy_spawn_near")), false)
 	a.alive = false
-	_check("a dead player sees nothing", SpawnSight.hidden(_world, beside, World.SPAWN_NEAR), true)
+	_check("a dead player sees nothing", SpawnSight.hidden(_world, beside, Dials.of("enemy_spawn_near")), true)
 
 
 func _player(peer: int, at: Vector3, yaw: float) -> Player:
@@ -114,7 +114,7 @@ func _seen(point: Vector3) -> bool:
 func _in_range(point: Vector3, centre: Vector3) -> bool:
 	var d := Vector2(point.x - centre.x, point.z - centre.z).length()
 	# A second player may stand a few metres off the first.
-	return d >= World.SPAWN_NEAR - 4.0 and d <= World.SPAWN_FAR + 4.0
+	return d >= Dials.of("enemy_spawn_near") - 4.0 and d <= Dials.of("enemy_spawn_far") + 4.0
 
 
 func _check(what: String, got: Variant, want: Variant) -> void:

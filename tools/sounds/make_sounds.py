@@ -168,7 +168,7 @@ def sight_part(rng, i):
 
 @sound("evacuation")
 def orbital_charge(rng, i):
-    # Three seconds until the shot (Evacuation.DEFAULTS.charge): everything winds up, faster and faster.
+    # Three seconds until the shot (the rule evacuation_charge): everything winds up, faster and faster.
     s = 3.0
     rise = lowpass(saw(glide(s, (0, E2), (s, E4)), s) + saw(glide(s, (0, B2), (s, B4)), s), 2600) * points(s, (0, 0), (0.4, 0.25), (2.9, 1), (s, 0))
     air = moving(noise(rng, s), glide(s, (0, 300), (s, 5200)), 2.0) * points(s, (0, 0), (1.5, 0.3), (2.9, 1), (s, 0))
@@ -216,6 +216,16 @@ def chest_denied(rng, i):
     buzz = lambda f: lowpass(drive(saw(f, s) + saw(f * 1.012, s), 2.0), 1500) * points(s, (0, 0), (0.005, 1), (0.1, 0.8), (s, 0))
     x = layers((buzz(B2), 0.9), (buzz(E2 * 1.0595), 1.0, 0.15), (struck(rng, 0.15, body(320, PLATE), 0.02), 0.3))
     return finish(x, 1.3, 70.0)
+
+
+@sound("world", 2)
+def altar_use(rng, i):
+    # An old stone taking its price: a deep knock, a cracked bell over it, voices dying away below.
+    note = (E3, B2)[i]
+    x = layers((thump(0.9, 110, 40, 0.05, 0.22), 0.9), (bell(rng, note * 2.0, 1.8, 0.5, 1.6), 0.55, 0.04),
+        (bell(rng, note * 2.0 * 1.0595, 1.4, 0.3, 1.2), 0.2, 0.1), (ghost(rng, [E3, B3, E4], 1.8, 0.25), 0.2, 0.08),
+        (grains(rng, 0.5, 90, 300, 1800, 0.006), 0.25))
+    return finish(room(rng, x, 1.4, 0.35, 200.0, 4500.0), 1.2, 45.0)
 
 
 @sound("world", 2)

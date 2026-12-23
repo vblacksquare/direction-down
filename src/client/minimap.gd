@@ -15,8 +15,6 @@ const SCALE := SIDE * 0.5 / RANGE
 const ENEMY_INTERVAL := 1.0 / 15.0
 const DOT_SIZE := 5.0
 
-const ENEMY := Ink.BLOOD
-const BACK := Color(Ink.INK, 0.86)
 const MARK_EDGE := Color(0, 0, 0, 0.75)
 ## A chest's silhouette round its middle: the lid, then the body with a notch for the lock.
 const CHEST_PARTS: Array[Rect2] = [
@@ -116,7 +114,7 @@ class EnemyField:
 		if _blank == null:
 			# Red everywhere, see-through: only the opacity is written below.
 			_blank = Image.create(SIDE, SIDE, false, Image.FORMAT_RGBA8)
-			_blank.fill(Color(ENEMY, 0.0))
+			_blank.fill(Color(UiStyle.blood, 0.0))
 		var data := _blank.get_data()
 		for k in SIDE * SIDE:
 			if cells[k] > ZONE_FROM:
@@ -193,11 +191,11 @@ func _update_enemies() -> void:
 
 func _draw() -> void:
 	var middle := size * 0.5
-	Ink.paint(get_canvas_item(), _blot(), middle, BACK)
+	Ink.paint(get_canvas_item(), _blot(), middle, Color(UiStyle.ink, 0.86))
 	if world:
 		_draw_fog(middle)
 	# Which way he looks.
-	Ink.paint_slab(get_canvas_item(), Rect2(middle.x - 3.0, 0.0, 7.0, 9.0), Ink.BONE, Vector2(2, 2), 1.0)
+	Ink.paint_slab(get_canvas_item(), Rect2(middle.x - 3.0, 0.0, 7.0, 9.0), UiStyle.bone, Vector2(2, 2), 1.0)
 	if _zones == null:
 		return
 	# A little inside the blot, so that zones never reach over its torn edge.
@@ -228,7 +226,7 @@ func _draw_dots() -> void:
 			continue
 		var alpha := EnemyField.dot_alpha(_field.crowding(at))
 		if alpha > 0.02:
-			_dots.draw_texture_rect(tex, Rect2(at - s * 0.5, s), false, Color(ENEMY, alpha))
+			_dots.draw_texture_rect(tex, Rect2(at - s * 0.5, s), false, Color(UiStyle.blood, alpha))
 
 
 func _draw_icons() -> void:
@@ -244,7 +242,7 @@ func _draw_icons() -> void:
 		if def.mark == "chest":
 			_draw_chest(at)
 		else:
-			_draw_mark(at, def.glow, 2.5)
+			_draw_mark(at, def.glow, 5.0 if def.mark == "altar" else 2.5)
 	for entry: Dictionary in world.pickups.list.values():
 		var at := to_map(Vector2(entry.pos.x, entry.pos.z), _center, _yaw)
 		var item: ItemDef = Content.items.get(entry.item)
@@ -261,9 +259,9 @@ func _draw_icons() -> void:
 		# A player who joined late is nowhere on the map.
 		if p != view and not p.waiting:
 			var at := at_edge(to_map(Vector2(p.position.x, p.position.z), _center, _yaw), 7.0)
-			_draw_player(at, Ink.BONE if p == world.local_player else Ink.SPIRIT, p.alive)
+			_draw_player(at, UiStyle.bone if p == world.local_player else UiStyle.spirit, p.alive)
 	# The local player, or the one it watches, is always in the middle, looking up.
-	_draw_player(Vector2.ZERO, Ink.BONE if view == world.local_player else Ink.SPIRIT, view.alive)
+	_draw_player(Vector2.ZERO, UiStyle.bone if view == world.local_player else UiStyle.spirit, view.alive)
 
 
 func _target_color() -> Color:
@@ -316,7 +314,7 @@ func _draw_chest(at: Vector2) -> void:
 	for part in CHEST_PARTS:
 		_icons.draw_rect(Rect2(at + part.position, part.size).grow(1.0), MARK_EDGE)
 	for part in CHEST_PARTS:
-		_icons.draw_rect(Rect2(at + part.position, part.size), Ink.BONE)
+		_icons.draw_rect(Rect2(at + part.position, part.size), UiStyle.bone)
 
 
 ## A small diamond.

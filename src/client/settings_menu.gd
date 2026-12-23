@@ -61,8 +61,9 @@ func _refresh() -> void:
 			if Settings.SCHEMA[name][0] == section:
 				body.add_child(_value_row(name))
 		if section == "graphics":
-			_restart_note = add_text(tr("SETTINGS_RESTART_PENDING"), UiTheme.TEXT_DIM)
+			_restart_note = add_text(tr("SETTINGS_RESTART_PENDING"), UiStyle.text_dim)
 			_restart_note.visible = Graphics.renderer_pending()
+	Hooks.emit("settings.page", {"screen": self, "box": body, "buttons": buttons})
 
 
 ## Choosing a preset sets all its settings; "custom" is only shown, when they match none.
@@ -112,12 +113,12 @@ func _change(name: String, v: Variant) -> void:
 
 
 func _keys() -> void:
-	_status = add_text(tr("SETTINGS_KEYS_HINT"), UiTheme.TEXT_DIM)
+	_status = add_text(tr("SETTINGS_KEYS_HINT"), UiStyle.text_dim)
 	for action in InputSetup.rebindable():
 		body.add_child(_key_row(action))
 	_header("SETTINGS_ABILITIES", 20)
 	if AbilityBinds.order.is_empty():
-		add_text(tr("SETTINGS_NO_ABILITIES"), UiTheme.TEXT_DIM)
+		add_text(tr("SETTINGS_NO_ABILITIES"), UiStyle.text_dim)
 	for action in AbilityBinds.actions():
 		body.add_child(_key_row(action))
 

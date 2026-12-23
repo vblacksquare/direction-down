@@ -126,7 +126,7 @@ Positional, with few voices each: with 300 enemies only the nearest few sound at
 | Id | When | Sounds like | Files |
 |---|---|---|---|
 | `sight_part` | a part of the ship's sight unfolds over the boss point | a servo and a latch of light | 2 |
-| `orbital_charge` | the boss is dead, the ship aims: exactly as long as `charge` in `Evacuation.DEFAULTS` | everything winds up | 1 |
+| `orbital_charge` | the boss is dead, the ship aims: exactly as long as the rule `evacuation_charge` | everything winds up | 1 |
 | `orbital_strike` | the shot | a crack, a blow, a column of fire | 1 |
 | `evacuation_alarm` | the void fog starts, and starts to kill | two horn calls falling a fifth | 1 |
 | `void_fog` | near the fog and in it | a hollow wind with sparks going out | loop |
@@ -136,6 +136,7 @@ Positional, with few voices each: with 300 enemies only the nearest few sound at
 | Id | When | Files |
 |---|---|---|
 | `chest_open`, `barrel_break`, `crate_break` | a chest opens, a barrel or a crate breaks (`MapObjectDef.sound`) | 3 each |
+| `altar_use` | an altar takes a price (`MapObjectDef.sound`) | 2 |
 | `item_drop`, `gold` | an item lands; the player's gold grows | 2, 4 |
 | `pickup_white`, `_green`, `_red`, `_yellow` | an item is picked up: the rarer, the longer the run of notes | 1 each |
 | `hud_message` (`chest_denied`) | a message for the player, such as not enough gold | 1 |

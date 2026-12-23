@@ -20,10 +20,10 @@ func _init() -> void:
 	_name = HudStyle.caption(28)
 	_name.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	add_child(_name)
-	_bar = HudWidgets.ThinBar.new(Ink.BLOOD, 14)
+	_bar = HudWidgets.ThinBar.new(UiStyle.blood, 14)
 	_bar.custom_minimum_size = Vector2(WIDTH, 14)
 	add_child(_bar)
-	_phase = HudStyle.caption(18, HudStyle.DIM)
+	_phase = HudStyle.caption(18, UiStyle.dim)
 	_phase.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	add_child(_phase)
 	_signs = Control.new()

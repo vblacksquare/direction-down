@@ -11,9 +11,9 @@ func _ready() -> void:
 	add_button("STATS_BACK", queue_free)
 	var data := Profile.snapshot()
 	if Profile.newer:
-		add_text(tr("STATS_NEWER"), HudStyle.GOLD)
+		add_text(tr("STATS_NEWER"), UiStyle.gold)
 	if data.totals.runs == 0:
-		add_text(tr("STATS_EMPTY"), UiTheme.TEXT_DIM)
+		add_text(tr("STATS_EMPTY"), UiStyle.text_dim)
 	_totals(data)
 	_characters(data)
 	_items(data)
@@ -86,7 +86,7 @@ func _items(data: Dictionary) -> void:
 func _counts(title: String, counts: Dictionary) -> void:
 	body.add_child(_section(tr(title)))
 	if counts.is_empty():
-		add_text(tr("STATS_NONE"), UiTheme.TEXT_DIM)
+		add_text(tr("STATS_NONE"), UiStyle.text_dim)
 		return
 	var grid := _grid(body)
 	var ids := counts.keys()
@@ -110,7 +110,7 @@ func _grid(parent: Control) -> GridContainer:
 
 
 func _row(grid: GridContainer, key: String, value: String) -> void:
-	var name_label := HudStyle.label(16, 400, HudStyle.DIM)
+	var name_label := HudStyle.label(16, 400, UiStyle.dim)
 	name_label.text = key
 	name_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	grid.add_child(name_label)
@@ -134,7 +134,7 @@ class Silhouette:
 
 	func _init(def: ItemDef, p_side: float = SIDE) -> void:
 		super(def, 1, p_side)
-		color = Color(Ink.BONE, 0.16)
+		color = Color(UiStyle.bone, 0.16)
 		mono = "?"
 		if tex and HudStyle.is_picture(tex):
 			tex = HudStyle.shape_of(tex)

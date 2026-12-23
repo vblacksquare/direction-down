@@ -1,11 +1,10 @@
 class_name BarrierPulse
 extends RefCounted
 ## Server: the "barrier_pulse_pct" stat. A body that has it gets a barrier of that share of its maximum
-## health every PERIOD seconds, which lasts DURATION: it is shielded part of the time. Enemies and players alike.
+## health every "barrier_pulse_period" seconds, which lasts "barrier_pulse_time" (rules): it is shielded part of the
+## time. Enemies and players alike.
 
 const STAT := "barrier_pulse_pct"
-const PERIOD := 8.0
-const DURATION := 4.0
 ## Bodies are looked at this often, seconds.
 const CHECK := 0.25
 
@@ -33,12 +32,12 @@ func step(dt: float) -> void:
 	for i in e.size:
 		if e.alive[i] == 1 and float(e.stats[i].get(STAT, 0.0)) > 0.0:
 			if _due(Vector2i(1, i), e.gen[i], passed) and Barriers.add(world, {"kind": "enemy", "id": i},
-					e.max_hp[i] * float(e.stats[i][STAT]) / 100.0, "any", DURATION):
+					e.max_hp[i] * float(e.stats[i][STAT]) / 100.0, "any", Dials.of("barrier_pulse_time")):
 				world.push_event(["fx", "shield", e.center_of(i)])
 	for p: Player in world.players.values():
 		if p.alive and float(p.stats.get(STAT, 0.0)) > 0.0 and _due(Vector2i(0, p.peer_id), 0, passed):
 			Barriers.add(world, {"kind": "player", "id": p.peer_id},
-				float(p.stats["max_health"]) * float(p.stats[STAT]) / 100.0, "any", DURATION)
+				float(p.stats["max_health"]) * float(p.stats[STAT]) / 100.0, "any", Dials.of("barrier_pulse_time"))
 
 
 ## Whether the body's next barrier is due; the first one comes at once.
@@ -51,5 +50,5 @@ func _due(key: Vector2i, gen: int, passed: float) -> bool:
 		s[1] -= passed
 	if s[1] > 0.0:
 		return false
-	s[1] += PERIOD
+	s[1] += Dials.of("barrier_pulse_period")
 	return true

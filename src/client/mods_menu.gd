@@ -13,17 +13,18 @@ func _ready() -> void:
 func _refresh() -> void:
 	Modal.clear(body)
 	add_text(tr("MODS_HINT"))
-	add_text(tr("MODS_TRUST"), HudStyle.GOLD)
+	add_text(tr("MODS_TRUST"), UiStyle.gold)
 	var problems := Mods.requirement_problems()
 	for i in Mods.discovered.size():
 		body.add_child(_row(i))
 		var reason: Array = problems.get(Mods.discovered[i].id, [])
 		if not reason.is_empty():
-			add_text(tr("MODS_REFUSED") % [Mods.discovered[i].name, tr(reason[0]) % reason.slice(1)], HudStyle.GOLD)
+			add_text(tr("MODS_REFUSED") % [Mods.discovered[i].name, tr(reason[0]) % reason.slice(1)], UiStyle.gold)
 	var conflicts := Mods.file_conflicts()
 	for path: String in conflicts:
 		var ids: Array = conflicts[path]
-		add_text(tr("MODS_CONFLICT") % [", ".join(ids), path, ids[-1]], HudStyle.GOLD)
+		add_text(tr("MODS_CONFLICT") % [", ".join(ids), path, ids[-1]], UiStyle.gold)
+	Hooks.emit("mods.page", {"screen": self, "box": body, "buttons": buttons})
 
 
 func _row(i: int) -> Control:

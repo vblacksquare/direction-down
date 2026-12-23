@@ -5,6 +5,11 @@ class_name Dials
 ## A dial is turned by several at once: each source (a mod, the mode, the console, whoever calls set_value) has a value of
 ## its own, and they are multiplied. So two mods that both touch one dial do not undo each other, and taking a source
 ## away leaves the rest as they were. The product stays within the dial's limits.
+##
+## A rule is the other kind of number the match goes by: a plain value with its own default (seconds, metres,
+## chances), read the same way (of). Plain values cannot be multiplied together, so the one with the highest rank
+## counts: the console's over what server code set (the latest of those), over the mode's, over the mods' as they
+## load (the one loaded last), over the default. Sources, replication and what outlives a run are as for dials.
 
 ## The game's own: id -> [least, most]. Mods add theirs with ModApi.dial.
 const GAME := {
@@ -21,6 +26,44 @@ const GAME := {
 	# The run.
 	"spawn_rate": [0.0, 20.0], "gold": [0.0, 100.0], "difficulty_growth": [0.0, 20.0],
 }
+## The game's own rules: id -> [default, least, most]. Each has a description, RULE_<ID>. Mods add theirs with
+## ModApi.dial and a "default".
+const RULES := {
+	# Revival: seconds of holding the key, metres from the body, share of health.
+	"revive_time": [4.0, 0.1, 60.0], "revive_range": [2.5, 0.5, 30.0], "revive_health": [0.5, 0.01, 1.0],
+	# Joining: seconds of the run during which a newcomer still spawns alive.
+	"late_join_grace": [60.0, 0.0, 3600.0],
+	# Difficulty: per minute, and how much faster with every player after the first (a share of that).
+	"difficulty_per_minute": [0.15, 0.0, 10.0], "difficulty_per_player": [0.3, 0.0, 5.0],
+	# The director's income a second: base + per difficulty, times 1 + per player after the first; and how many
+	# enemies it may buy in one tick.
+	"director_rate_base": [1.5, 0.0, 100.0], "director_rate_per_difficulty": [1.5, 0.0, 100.0],
+	"director_rate_per_player": [0.5, 0.0, 10.0], "spawn_burst": [8.0, 1.0, 64.0],
+	# Where enemies appear: metres from a player, tries to find a place out of sight, and half the view cone
+	# (degrees) that counts as sight.
+	"enemy_spawn_near": [25.0, 0.0, 200.0], "enemy_spawn_far": [40.0, 1.0, 200.0],
+	"enemy_spawn_tries": [12.0, 1.0, 64.0], "enemy_spawn_view_angle": [70.0, 0.0, 180.0],
+	# Enemies as difficulty grows above 1: health, elites, items.
+	"enemy_health_per_difficulty": [0.4, 0.0, 10.0],
+	"elite_chance_per_difficulty": [0.1, 0.0, 1.0], "elite_chance_max": [0.3, 0.0, 1.0],
+	"enemy_item_chance_per_difficulty": [0.15, 0.0, 1.0], "enemy_item_chance_max": [0.8, 0.0, 1.0],
+	"enemy_item_rolls_per_difficulty": [1.0, 0.0, 5.0],
+	# Enemy attacks: seconds between two, before the first, and before a beam hits the same player again.
+	"enemy_attack_pause": [1.2, 0.0, 30.0], "enemy_attack_first_delay": [1.0, 0.0, 30.0],
+	"enemy_beam_rehit": [0.8, 0.1, 30.0],
+	# Gold for a kill is the enemy's gold times difficulty to this power.
+	"kill_gold_exponent": [1.0, 0.0, 3.0],
+	# Fighting: how much each point of armor counts, and the periodic barrier of "barrier_pulse_pct".
+	"armor_strength": [0.06, 0.0, 1.0],
+	"barrier_pulse_period": [8.0, 0.5, 120.0], "barrier_pulse_time": [4.0, 0.1, 120.0],
+	# The boss point: metres from which a player activates it.
+	"boss_activate_range": [4.0, 1.0, 50.0],
+	# Evacuation (see Evacuation.defaults), read when the boss dies; evacuation_height is read as it goes.
+	"evacuation_charge": [3.0, 0.0, 60.0], "evacuation_radius": [9.0, 1.0, 100.0],
+	"evacuation_height": [12.0, 1.0, 200.0], "evacuation_time": [180.0, 1.0, 3600.0],
+	"evacuation_poison_time": [60.0, 0.0, 3600.0], "evacuation_poison_every": [10.0, 0.5, 600.0],
+	"evacuation_rush": [1.6, 0.1, 10.0],
+}
 ## The sources that outlive a run; the others are gone with it.
 const LASTING: Array[String] = ["console", "mode"]
 
@@ -30,20 +73,97 @@ static var revision := 0
 static var _turned: Dictionary = {}
 ## On a client: the server's Content.dial_base, which counts instead of its own. Null: its own.
 static var _served_base: Variant = null
-## Dial id -> the product, only of those that are not 1.
+## Dial id -> the product, only of those that are not 1; rule id -> its value, only of those turned or a mod's own.
 static var _values: Dictionary = {}
+## Rule id -> {source: value}, the latest set last, besides what mods set as they load (Content.rule_base).
+static var _ruled: Dictionary = {}
+## Rule id -> value, those of _values that are rules. A client is sent these instead of working them out.
+static var _rules: Dictionary = {}
+static var _served_rules: Variant = null
 
 
+## What a dial or a rule stands at.
 static func of(id: String) -> float:
-	return _values.get(id, 1.0)
+	var value: Variant = _values.get(id)
+	if value != null:
+		return value
+	var rule: Variant = RULES.get(id)
+	return 1.0 if rule == null else rule[0]
 
 
 ## Every dial there is: id -> [least, most].
 static func limits() -> Dictionary:
 	var out := GAME.duplicate()
 	for def: DialDef in Content.dials.values():
-		out[def.id] = [def.min_value, def.max_value]
+		if not def.rule:
+			out[def.id] = [def.min_value, def.max_value]
 	return out
+
+
+## Every rule there is: id -> [default, least, most].
+static func rules() -> Dictionary:
+	var out := RULES.duplicate()
+	for def: DialDef in Content.dials.values():
+		if def.rule:
+			out[def.id] = [def.default_value, def.min_value, def.max_value]
+	return out
+
+
+## The translation key of what a rule is for.
+static func rule_desc_key(id: String) -> String:
+	var def: DialDef = Content.dials.get(id)
+	return def.desc_key if def else "RULE_" + id.to_upper()
+
+
+## Sets a rule for one source. False if there is no such rule or the value is no number.
+static func set_rule(id: String, value: float, source: String = "mod") -> bool:
+	if not rules().has(id) or not is_finite(value):
+		push_error("[dials] no rule '%s', or a bad value %s" % [id, value])
+		return false
+	var own: Dictionary = _ruled.get(id, {})
+	if own.get(source) == value and own.keys().back() == source:
+		return true
+	own.erase(source)
+	own[source] = value
+	_ruled[id] = own
+	refresh()
+	return true
+
+
+## Takes back what a source set a rule to.
+static func reset_rule(id: String, source: String = "mod") -> bool:
+	if not rules().has(id):
+		push_error("[dials] no rule '%s'" % id)
+		return false
+	if _drop_rule(id, source):
+		refresh()
+	return true
+
+
+static func _drop_rule(id: String, source: String) -> bool:
+	var own: Dictionary = _ruled.get(id, {})
+	if not own.erase(source):
+		return false
+	if own.is_empty():
+		_ruled.erase(id)
+	return true
+
+
+## Every rule a source sets, in place of what it set before (a mode's).
+static func set_all_rules(values: Dictionary, source: String) -> void:
+	if _served_rules != null:
+		return
+	var had := {}
+	for id: String in _ruled:
+		if _ruled[id].has(source):
+			had[id] = _ruled[id][source]
+	if had == values:
+		return
+	for id: String in had:
+		_drop_rule(id, source)
+	for id: String in values:
+		set_rule(id, float(values[id]), source)
+	refresh()
 
 
 ## Turns a dial for one source; 1 takes that source's part back. False if there is no such dial or the value is no number.
@@ -77,14 +197,21 @@ static func set_all(values: Dictionary, source: String) -> void:
 	refresh()
 
 
+## Takes back everything a source has set, dials and rules.
 static func clear(source: String) -> void:
-	if _turned.erase(source):
+	var changed := _turned.erase(source)
+	for id: String in _ruled.keys():
+		changed = _drop_rule(id, source) or changed
+	if changed:
 		refresh()
 
 
 ## Another run: what was turned during the last one is back.
 static func new_run() -> void:
-	for source: String in _turned.keys():
+	var sources: Array = _turned.keys()
+	for own: Dictionary in _ruled.values():
+		sources.append_array(own.keys())
+	for source: String in sources:
 		if source not in LASTING:
 			clear(source)
 
@@ -93,17 +220,20 @@ static func new_run() -> void:
 static func restore() -> void:
 	_turned = {}
 	_served_base = null
+	_ruled = {}
+	_served_rules = null
 	refresh()
 
 
 static func state() -> Dictionary:
-	return {"base": Content.dial_base, "turned": _turned}
+	return {"base": Content.dial_base, "turned": _turned, "rules": _rules}
 
 
 ## Client: the server's dials.
 static func take_state(s: Dictionary) -> void:
 	_served_base = s.base
 	_turned = s.turned
+	_served_rules = s.rules
 	refresh()
 
 
@@ -119,5 +249,33 @@ static func refresh() -> void:
 		# A server mod's own dial has no limits here: the server keeps to them, and its value is only read there.
 		if known.has(id):
 			_values[id] = clampf(_values[id], known[id][0], known[id][1])
+	_refresh_rules()
 	revision += 1
 	MatchClock.set_speed(of("time"))
+
+
+static func _refresh_rules() -> void:
+	var known := rules()
+	_rules = {}
+	for id: String in known:
+		var own_def: bool = not RULES.has(id)
+		var value: float = known[id][0]
+		if _served_rules != null:
+			value = _served_rules.get(id, value)
+		else:
+			value = clampf(_resolve_rule(id, value), known[id][1], known[id][2])
+		if own_def or value != known[id][0]:
+			_rules[id] = value
+	# A server mod's own rule is unknown to a client: nothing there reads it.
+	_values.merge(_rules)
+
+
+static func _resolve_rule(id: String, value: float) -> float:
+	for own: Dictionary in Content.rule_base.values():
+		value = own.get(id, value)
+	var set_by: Dictionary = _ruled.get(id, {})
+	value = set_by.get("mode", value)
+	for source: String in set_by:
+		if source not in LASTING:
+			value = set_by[source]
+	return set_by.get("console", value)

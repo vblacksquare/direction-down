@@ -2,7 +2,7 @@ class_name InkRule
 extends Control
 ## A brush stroke across a page, under a heading.
 
-var color := Color(Ink.BONE, 0.4)
+var color := Color(UiStyle.bone, 0.4)
 var seed := 0
 
 

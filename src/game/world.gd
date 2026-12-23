@@ -21,6 +21,8 @@ const CHAIN_LOOK := 0.55
 const CHAIN_TRIES := 6
 ## Seconds between "unpause" and the match running again.
 const RESUME_COUNTDOWN := 3.0
+## What the rule "difficulty_per_minute" is measured against.
+const DIFFICULTY_PER_MINUTE: float = Dials.RULES.difficulty_per_minute[0]
 ## How far to the side of the reviver a revived player appears.
 const REVIVE_DISTANCE := 1.2
 ## ENet drops a silent peer after 3-8 s (default is up to 30): a crashed client should pause the
@@ -40,10 +42,6 @@ const LOCAL_IDLE_EXIT := 30.0
 const LOCAL_LOST_WAIT := 600.0
 ## How often each player gets its own record of the run for its profile, seconds.
 const RECORD_EVERY := 5.0
-## Enemies appear this far from a living player, metres, and this many spots are tried for one out of sight.
-const SPAWN_NEAR := 25.0
-const SPAWN_FAR := 40.0
-const SPAWN_TRIES := 12
 
 var is_server := false
 var is_bot := false
@@ -387,7 +385,9 @@ func _server_tick(delta: float) -> void:
 			_run_begun = true
 			Hooks.emit("run.started", {"world": self, "seed": run_seed})
 		run_time += delta
-		_growth_ahead += delta * (Dials.of("difficulty_growth") - 1.0)
+		# What differs from the usual pace of growth counts from now on, not for the time already played.
+		var growth := Dials.of("difficulty_growth") * Dials.of("difficulty_per_minute") / DIFFICULTY_PER_MINUTE
+		_growth_ahead += delta * (growth - 1.0)
 		difficulty = _compute_difficulty()
 		if Hooks.has_handlers("run.tick"):
 			Hooks.emit("run.tick", {"world": self, "delta": delta, "time": run_time})
@@ -440,6 +440,15 @@ func _server_tick(delta: float) -> void:
 ## run ends with it.
 func set_dial(id: String, value: float, source: String = "mod") -> bool:
 	return Dials.set_value(id, value, source)
+
+
+## Server: sets a rule of the match (Dials.RULES) for one source, until the run ends or reset_rule.
+func set_rule(id: String, value: float, source: String = "mod") -> bool:
+	return Dials.set_rule(id, value, source)
+
+
+func reset_rule(id: String, source: String = "mod") -> bool:
+	return Dials.reset_rule(id, source)
 
 
 ## Server: makes one body so many times as big, or its time run so many times as fast, for the rest of its life (a
@@ -537,7 +546,8 @@ func _compute_difficulty() -> float:
 	if fixed_difficulty > 0.0:
 		return fixed_difficulty
 	var n := maxi(run_player_count(), 1)
-	_difficulty_floor = maxf(_difficulty_floor, 1.0 + (run_time + _growth_ahead) / 60.0 * 0.15 * (1.0 + 0.3 * (n - 1)))
+	_difficulty_floor = maxf(_difficulty_floor, 1.0 + (run_time + _growth_ahead) / 60.0 * DIFFICULTY_PER_MINUTE
+		* (1.0 + Dials.of("difficulty_per_player") * (n - 1)))
 	var ctx := {"world": self, "time": run_time, "players": n, "value": _difficulty_floor}
 	Hooks.emit("difficulty.compute", ctx)
 	return float(ctx.value)
@@ -667,8 +677,8 @@ func alive_player_count() -> int:
 	return n
 
 
-## SPAWN_NEAR..SPAWN_FAR metres off a random living player, inside the level and if possible where no living
-## player sees it (SpawnSight). After SPAWN_TRIES spots that would all be seen, the first dry one of them.
+## enemy_spawn_near..enemy_spawn_far metres (rules) off a random living player, inside the level and if possible where
+## no living player sees it (SpawnSight). After enemy_spawn_tries spots that would all be seen, the first dry one of them.
 func pick_enemy_spawn_point() -> Variant:
 	var targets := alive_player_targets()
 	if targets.is_empty():
@@ -676,16 +686,18 @@ func pick_enemy_spawn_point() -> Variant:
 	var center: Vector3 = targets[rng.randi() % targets.size()][1]
 	var p := center
 	var fallback: Variant = null
-	for attempt in SPAWN_TRIES:
+	var near := Dials.of("enemy_spawn_near")
+	var far := maxf(Dials.of("enemy_spawn_far"), near)
+	for attempt in int(Dials.of("enemy_spawn_tries")):
 		var angle := rng.randf() * TAU
-		var dist := rng.randf_range(SPAWN_NEAR, SPAWN_FAR)
+		var dist := rng.randf_range(near, far)
 		p = level.clamp_inside(center + Vector3(cos(angle), 0.0, sin(angle)) * dist)
 		p.y = level.height_at(p.x, p.z) + 2.0
 		# Ground enemies must not appear in the water: another spot.
 		if level.is_water(p.x, p.z, 0.6):
 			continue
-		# A spot the level's edge pulled closer than SPAWN_NEAR is never preferred.
-		if SpawnSight.hidden(self, p, SPAWN_NEAR):
+		# A spot the level's edge pulled closer than that is never preferred.
+		if SpawnSight.hidden(self, p, near):
 			return p
 		if fallback == null:
 			fallback = p
@@ -893,7 +905,7 @@ func on_killed(attacker: Dictionary, target: Dictionary, ctx: Dictionary) -> voi
 		counters.kills += 1
 		var was_boss := boss_fight.is_boss(target.id)
 		var elite := enemies.elite_of(target.id)
-		_share_gold(def.gold * difficulty * (elite.gold_mult if elite else 1.0))
+		_share_gold(def.gold * pow(difficulty, Dials.of("kill_gold_exponent")) * (elite.gold_mult if elite else 1.0))
 		Hooks.emit("enemy.killed", {"world": self, "attacker": attacker, "enemy": target.id,
 			"def_id": def.id, "tags": ctx.get("tags", {}), "position": at, "elite": elite.id if elite else ""})
 		enemies.kill(target.id)
@@ -921,9 +933,9 @@ func on_killed(attacker: Dictionary, target: Dictionary, ctx: Dictionary) -> voi
 
 
 ## Brings a dead player back into the running match: next to `by` if that is a player, otherwise at a
-## spawn point; `in_place`: where its body lies. `target` and `by` are body references. Returns false if there is nobody to revive or
-## the run is over.
-func revive_player(target: Dictionary, by: Dictionary = {"kind": "none"}, health_fraction := 0.5,
+## spawn point; `in_place`: where its body lies. `target` and `by` are body references. Without `health_fraction` the
+## rule "revive_health" gives it. Returns false if there is nobody to revive or the run is over.
+func revive_player(target: Dictionary, by: Dictionary = {"kind": "none"}, health_fraction := -1.0,
 		in_place := false) -> bool:
 	if run_over or target.get("kind") != "player":
 		return false
@@ -936,6 +948,8 @@ func revive_player(target: Dictionary, by: Dictionary = {"kind": "none"}, health
 	p.reset_status()
 	# reset_status() forgot the abilities: this gives back the ones the items grant.
 	p.recompute_stats()
+	if health_fraction < 0.0:
+		health_fraction = Dials.of("revive_health")
 	p.hp = clampf(p.stats["max_health"] * health_fraction, 1.0, p.stats["max_health"])
 	var reviver: Player = players.get(by.id) if by.get("kind") == "player" else null
 	if in_place:
@@ -954,6 +968,10 @@ func revive_player(target: Dictionary, by: Dictionary = {"kind": "none"}, health
 
 ## Currency is personal but every kill pays all living players equally.
 func _share_gold(amount: float) -> void:
+	if Hooks.has_handlers("gold.share"):
+		var ctx := {"world": self, "amount": amount}
+		Hooks.emit("gold.share", ctx)
+		amount = maxf(float(ctx.amount), 0.0)
 	var alive_players: Array = players.values().filter(func(p: Player) -> bool: return p.alive)
 	for p: Player in alive_players:
 		p.gold += amount * Dials.of("gold") / alive_players.size()
@@ -1490,6 +1508,16 @@ func _s_object_used(id: int) -> void:
 
 
 @rpc("authority", "reliable")
+func _s_object_state(id: int, tries: int, wins: int, state: Dictionary) -> void:
+	objects.apply_state(id, tries, wins, state)
+
+
+@rpc("authority", "reliable")
+func _s_object_note(id: int, key: String, values: Array) -> void:
+	objects.show_note(id, key, values)
+
+
+@rpc("authority", "reliable")
 func _s_pickups(list: Array) -> void:
 	if not list.is_empty() and list == _shown_pickups:
 		_shown_pickups = []
@@ -1776,7 +1804,7 @@ func _client_event(e: Array) -> void:
 				Sfx.play("kill")
 		"shot":
 			if e[1] != me and not is_bot and _fx_roll([e[3]]):
-				Fx.tracer(_fx_root, e[2], e[3], EffectLoad.shine([e[3]]))
+				Fx.tracer(_fx_root, e[2], e[3], EffectLoad.shine([e[3]]), _vfx_id(e[1], "tracer"))
 		"bolt":
 			# The owner drew its own when its hand let go (see the hand bolt in mods/core).
 			if e[1] != me and not is_bot and players.has(e[1]) and _fx_roll([e[3]]):
@@ -1785,17 +1813,19 @@ func _client_event(e: Array) -> void:
 		"skybolt":
 			# Lightning that comes from above, not out of anybody's hand.
 			if not is_bot and _fx_roll([e[2]]):
-				GhostLightning.strike(_fx_root, e[1], e[2])
+				Fx.show("ghost_lightning", _fx_root, {"position": e[2], "from": e[1], "to": e[2]})
 			Sfx.play_at("chain_arc", e[2])
 		"chain":
 			var points: Array = e[1]
 			for i in range(1, points.size()):
 				if not is_bot and _fx_roll([points[i]]):
-					GhostLightning.strike(_fx_root, points[i - 1], points[i], Callable(), 0.0, CHAIN_LOOK)
+					Fx.show("ghost_lightning", _fx_root, {"position": points[i], "from": points[i - 1], "to": points[i],
+						"power": CHAIN_LOOK})
 			Sfx.play_at("chain_arc", points[1])
 		"grasp":
 			if not is_bot:
-				GhostGrasp.fall(_fx_root, e[1], e[2], e[3], view_player(), e[4])
+				Fx.show("ghost_grasp", _fx_root, {"position": e[1], "radius": e[2], "seconds": e[3],
+					"viewer": view_player(), "middle": e[4]})
 				if tracks:
 					tracks.leave("crater", e[1], Vector2.ONE * GhostGrasp.CRATER, randf() * TAU, "grasp", GhostGrasp.FALL)
 			Sfx.play_at("ghost_grasp", e[1])
@@ -1837,16 +1867,24 @@ func _client_event(e: Array) -> void:
 		"ability":
 			if not is_bot:
 				var def: AbilityDef = Abilities.table()[e[2]]
+				var other: Player = players.get(e[1]) if e[1] != me else null
 				if not def.play.is_valid():
 					var at: Vector3 = e[3] + Vector3(0.0, 0.9, 0.0)
 					if _fx_roll([at]):
-						Fx.ability(_fx_root, at, def.color, EffectLoad.shine([at]))
-				elif e[1] != me and players.has(e[1]):
-					# The owning client played it already, when it predicted it.
-					players[e[1]].motor["combo"] = e[4]  # the snapshot with it may come later than this
-					def.play.call(players[e[1]])
+						Fx.show(def.vfx.get("use", "ability"), _fx_root,
+							{"position": at, "color": def.color, "shine": EffectLoad.shine([at])})
+				elif other:
+					other.motor["combo"] = e[4]  # the snapshot with it may come later than this
+				# The owning client showed it already, when it predicted it.
+				if other:
+					other.show_ability(def)
 				if def.sound != "" and e[1] != me:
 					Sfx.play_at(def.sound, e[3] + Vector3(0.0, 0.9, 0.0))
+		"vfx":
+			# A mod's: world.push_event(["vfx", id, position, args]) on the server.
+			if not is_bot:
+				var args: Dictionary = e[3] if e.size() > 3 else {}
+				Fx.play(e[1], _fx_root, args.merged({"position": e[2]}, true))
 		"fx":
 			if not is_bot and _fx_roll([e[2]]):
 				Fx.burst(_fx_root, e[2], e[1], EffectLoad.shine([e[2]]))
@@ -1884,10 +1922,16 @@ func _client_event(e: Array) -> void:
 		"pellets":
 			if e[1] != me and not is_bot and _fx_roll([e[2]]):
 				for end: Vector3 in e[3]:
-					Fx.tracer(_fx_root, e[2], end, EffectLoad.shine([e[2]]))
+					Fx.tracer(_fx_root, e[2], end, EffectLoad.shine([e[2]]), _vfx_id(e[1], "tracer"))
 		"beam":
 			if e[1] != me and beam_view and players.has(e[1]):
 				beam_view.pulse(players[e[1]], Abilities.table()[e[2]], e[3])
+
+
+## The effect a player's character draws in place of the game's `slot`.
+func _vfx_id(peer: int, slot: String) -> String:
+	var p: Player = players.get(peer)
+	return p.vfx_id(slot) if p else slot
 
 
 ## Whether to show one more decorative effect touching `points`: the "effects intensity" setting and a busy
@@ -1980,17 +2024,19 @@ func _level_ray_end(origin: Vector3, dir: Vector3, reach: float) -> Vector3:
 ## Client: the local player's shot, drawn at once, before the server confirms.
 func fx_shot(p: Player, reach: float) -> void:
 	if not is_bot:
-		Fx.tracer(_fx_root, PlayerMotor.aim_origin(p.position, p.yaw, p.size_scale()), fx_aim_end(p, reach), EffectLoad.shine())
+		Fx.tracer(_fx_root, PlayerMotor.aim_origin(p.position, p.yaw, p.size_scale()), fx_aim_end(p, reach), EffectLoad.shine(),
+			p.vfx_id("tracer"))
 
 
 ## Client: the local player's pellets, drawn at once. The server scatters its own: these only look alike.
-func fx_pellets(p: Player, w: WeaponDef) -> void:
+func fx_pellets(p: Player, w: WeaponDef, def: AbilityDef = null) -> void:
 	if is_bot:
 		return
 	var origin := PlayerMotor.aim_origin(p.position, p.yaw, p.size_scale())
 	for dir in Weapons.cone(PlayerMotor.aim_dir(p.yaw, p.pitch), w.spread, w.pellets, randf() * TAU):
 		var end := _level_ray_end(origin, dir, w.reach)
-		Fx.tracer(_fx_root, origin, enemy_view.ray_end(origin, end) if enemy_view else end, EffectLoad.shine())
+		Fx.tracer(_fx_root, origin, enemy_view.ray_end(origin, end) if enemy_view else end, EffectLoad.shine(),
+			p.vfx_id("tracer", def))
 
 
 ## Client: where the local player's beam ends now.
@@ -2016,7 +2062,7 @@ func fx_melee(p: Player, reach: float, half_angle: float, dir: Vector3, power: f
 		if Settings.values.hit_flash:
 			enemy_view.flash(slot)
 		if shown < MAX_IMPACTS:  # a crowd: a few show it for all
-			Fx.impact(_fx_root, at - away * 0.2, dir, power, _fx_roll(), EffectLoad.shine())
+			Fx.impact(_fx_root, at - away * 0.2, dir, power, _fx_roll(), EffectLoad.shine(), p.vfx_id("impact"))
 			shown += 1
 	if not hits.is_empty() and sound != "":
 		Sfx.play(sound)
@@ -2027,7 +2073,8 @@ func fx_melee(p: Player, reach: float, half_angle: float, dir: Vector3, power: f
 ## Client: the ground shakes under a player's stamp.
 func fx_stamp(p: Player, radius: float) -> void:
 	if not is_bot and _fx_roll():
-		Fx.shockwave(_fx_root, p.visual.global_position - p.visual.global_basis.z * 0.5, radius, EffectLoad.shine())
+		Fx.shockwave(_fx_root, p.visual.global_position - p.visual.global_basis.z * 0.5, radius, EffectLoad.shine(),
+			p.vfx_id("shockwave"))
 
 
 ## Client: ghost lightning from the player's hand to the first wall or drawn enemy his aim meets, drawn at once.
@@ -2062,7 +2109,8 @@ func fx_root() -> Node3D:
 
 ## Client: ghostly liquid splashes off a body hit at `at` by something going along `dir`. Null if it is not shown.
 func fx_splash(at: Vector3, dir: Vector3) -> GhostSplash:
-	return null if is_bot or not _fx_roll([at]) else GhostSplash.burst(_fx_root, at, dir)
+	return null if is_bot or not _fx_roll([at]) else \
+		Fx.show("ghost_splash", _fx_root, {"position": at, "dir": dir}) as GhostSplash
 
 
 ## From `origin`, the player's aim, to `to` or the first enemy drawn before it, which is thrown back. True if there is
@@ -2078,8 +2126,8 @@ func _ghost_lightning(p: Player, origin: Vector3, to: Vector3, wide := 0.0) -> b
 			enemy_view.jolt(slot, Vector3(dir.x, 0.0, dir.z).normalized(), BOLT_JOLT)
 			if Settings.values.hit_flash:
 				enemy_view.flash(slot)
-	GhostLightning.strike(_fx_root, p.hand_position(origin), to, p.hand_position.bind(origin),
-		enemy_view.radius_of(slot) if slot >= 0 else 0.0)
+	Fx.show(p.vfx_id("ghost_lightning"), _fx_root, {"position": to, "from": p.hand_position(origin), "to": to,
+		"hand": p.hand_position.bind(origin), "skin": enemy_view.radius_of(slot) if slot >= 0 else 0.0})
 	return slot >= 0
 
 
@@ -2095,7 +2143,7 @@ func bot_find_loot(p: Player) -> Variant:
 	for o: Dictionary in objects.list.values():
 		var d2 := p.position.distance_squared_to(o.pos)
 		var free := MapObjects.def_of(o).cost <= 0.0
-		if o.used or d2 >= best_d2 or objects.cost_of(o) > p.gold or (free and d2 > 20.0 * 20.0) \
+		if o.used or not MapObjects.def_of(o).bot or d2 >= best_d2 or objects.cost_of(o) > p.gold or (free and d2 > 20.0 * 20.0) \
 				or o.pos.y - p.position.y > 1.0:
 			continue
 		best_d2 = d2
