@@ -24,7 +24,7 @@ static func advance(p: Vector3, v: Vector3, gravity: float, dt: float) -> Array:
 ## True when the point is inside the ground, a wall or outside the world (the map and the ring round it).
 static func blocked(level: Level, p: Vector3) -> bool:
 	return absf(p.x) > level.outer_half or absf(p.z) > level.outer_half or p.y <= level.height_at(p.x, p.z) \
-		or (not level.roofs.is_empty() and level.in_roof(p))
+		or (not level.roofs.is_empty() and level.in_roof(p)) or (level.movers != null and level.movers.blocks(p))
 
 
 ## Velocity of a projectile on its way back to `to`.

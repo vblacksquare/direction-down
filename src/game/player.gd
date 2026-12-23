@@ -334,6 +334,7 @@ func teleport(pos: Vector3) -> void:
 	snaps.clear()
 	teleports += 1
 	SurfaceWalk.let_go(motor)  # a wall it held on to, or a leap, stays where it was
+	motor["ride"] = []
 
 
 # --- Server ----------------------------------------------------------------
@@ -363,6 +364,7 @@ func restore_state(state: Dictionary) -> void:
 	yaw = state.yaw
 	pitch = state.pitch
 	motor = state.motor.duplicate()
+	motor["ride"] = []  # what they stood or sat on has gone on
 	own_size = state.get("own_size", 1.0)
 	own_time = state.get("own_time", 1.0)
 	barrier = state.barrier.duplicate()
@@ -393,6 +395,8 @@ func receive_input(frames: Array) -> void:
 		var mv := Vector2(float(f[1]), float(f[2])).limit_length(1.0)
 		input_queue.append([s, mv.x, mv.y, wrapf(float(f[3]), -PI, PI), clampf(float(f[4]), -1.5, 1.5), int(f[5]),
 			(f[NetConst.F_ABILITIES] as Array).slice(0, Abilities.MAX_PER_FRAME), int(f[NetConst.F_VIEW])])
+		if (f as Array).size() > NetConst.F_TIME:
+			input_queue[-1].append(float(f[NetConst.F_TIME]))
 	# Too far behind: drop the oldest frames but keep their "pressed" buttons.
 	while input_queue.size() > MAX_INPUT_QUEUE:
 		var dropped: Array = input_queue.pop_front()
@@ -403,9 +407,9 @@ func receive_input(frames: Array) -> void:
 
 ## Whether an input frame from the network is what a game sends: the types and only finite numbers.
 static func _well_formed(f: Variant) -> bool:
-	if typeof(f) != TYPE_ARRAY or f.size() != NetConst.FRAME_SIZE:
+	if typeof(f) != TYPE_ARRAY or f.size() != NetConst.FRAME_SIZE and f.size() != NetConst.F_TIME + 1:
 		return false
-	for i in NetConst.FRAME_SIZE:
+	for i in f.size():
 		if i == NetConst.F_ABILITIES:
 			if typeof(f[i]) != TYPE_ARRAY:
 				return false
@@ -424,7 +428,8 @@ func server_tick(delta: float) -> void:
 		var frame := _next_frame()
 		if alive:
 			_apply_frame(frame, delta)
-	if not alive and not waiting and (not bool(motor["grounded"]) or SurfaceWalk.normal(motor) != Vector3.ZERO):
+	if not alive and not waiting and (not bool(motor["grounded"]) or SurfaceWalk.normal(motor) != Vector3.ZERO
+			or not (motor["ride"] as Array).is_empty()):  # a moving platform takes the body along
 		_fall(delta)
 	if alive:
 		var healed := float(stats["health_regen"]) * regen_from_effects() * own
@@ -440,8 +445,8 @@ func _fall(delta: float) -> void:
 	_fit_body()
 	motor["time_rate"] = time_rate()
 	delta *= float(motor["time_rate"])
-	PlayerMotor.step(self, [0, 0.0, 0.0, yaw, pitch, 0, [], 0], stats, motor, delta, Callable(),
-		world.level.map_half, world.level.fog_depth())
+	motor["time"] = world.run_time
+	_move([0, 0.0, 0.0, yaw, pitch, 0, [], 0], delta, Callable())
 	if bool(motor["grounded"]):
 		velocity = Vector3.ZERO
 
@@ -470,6 +475,8 @@ func _next_frame() -> Array:
 		# The client's view moves on while its next frame is late.
 		if int(last_frame[NetConst.F_VIEW]) > 0:
 			last_frame[NetConst.F_VIEW] += 1
+		if last_frame.size() > NetConst.F_TIME:
+			last_frame[NetConst.F_TIME] += NetConst.PHYS_DT * MatchClock.speed()
 		var repeat: Array = last_frame.duplicate()
 		repeat[5] = int(repeat[5]) & ~ActionDef.edge_bits()
 		repeat[NetConst.F_ABILITIES] = Abilities.kept(repeat[NetConst.F_ABILITIES])
@@ -486,6 +493,8 @@ func _apply_frame(frame: Array, delta: float) -> void:
 		_count_crouch(frame, delta)
 	view_tick = int(frame[NetConst.F_VIEW])
 	var used := _simulate(frame, delta)
+	if not world.platforms.list.is_empty():
+		world.platforms.vehicles.server_drive(self, frame, delta * time_rate())
 	yaw = float(frame[3])
 	pitch = float(frame[4])
 	# yaw and pitch are this frame's now, so use() and the hook get the aim it was used with (World.ref_aim).
@@ -531,13 +540,23 @@ func _simulate(frame: Array, delta: float) -> Array[String]:
 	motor["aim_mult"] = Abilities.move_mult(ability_state)
 	motor["ground_mult"] = world.level.ground_mult(position)
 	motor["drift"] = world.current_at(position)
-	PlayerMotor.step(self, frame, stats, motor, delta, world.enemy_backs, world.level.map_half, world.level.fog_depth())
+	motor["time"] = world.platforms.input_time(frame)
+	_move(frame, delta, world.enemy_backs)
 	var regen := float(stats["mana_regen"]) * delta
 	if regen != 0.0 and Hooks.has_handlers("mana.before"):
 		var me := {"kind": "player", "id": peer_id}
 		regen = world.builds.gain("mana.before", me, me, "regen", regen)
 	mana = minf(mana + regen, stats["max_mana"])
 	return used
+
+
+## The motor's step, on moving platforms too (PlatformRide) while there are any.
+func _move(frame: Array, delta: float, backs: Callable) -> void:
+	if world.platforms.list.is_empty() and (motor["ride"] as Array).is_empty():
+		PlayerMotor.step(self, frame, stats, motor, delta, backs, world.level.map_half, world.level.fog_depth())
+	else:
+		PlatformRide.step(world.platforms, self, frame, stats, motor, delta, backs, world.level.map_half,
+			world.level.fog_depth())
 
 
 func snapshot() -> Array:
@@ -742,6 +761,7 @@ func client_tick(delta: float) -> void:
 		render_cur = position
 		return
 	var frame := _sample_input(delta)
+	world.platforms.client_frame(self, frame)
 	yaw = frame[3]
 	pitch = frame[4]
 	history.append(frame)
@@ -765,6 +785,10 @@ func _reconcile(s: Array) -> void:
 	# The server moved the player on purpose (a new run, a revival): no prediction could have known.
 	var teleported: bool = s[15] != _teleports_seen
 	_teleports_seen = s[15]
+	for f: Array in history:
+		if int(f[0]) == acked:
+			world.platforms.synced(f)
+			break
 	while not history.is_empty() and int(history[0][0]) <= acked:
 		history.pop_front()
 	var predicted := position
@@ -1476,6 +1500,13 @@ func _interpolate_remote() -> void:
 			y = lerp_angle(a[2], b[2], k)
 			tilt = lerpf(a[3], b[3], k)
 			break
+	if world.level.movers:
+		var ride: Array = motor["ride"]
+		# One sitting is on its seat of the platform as drawn; one standing on it goes with it.
+		if ride.size() == 4 and world.level.movers.list.has(ride[0]) and world.level.movers.list[ride[0]].has("drawn"):
+			p = (world.level.movers.list[ride[0]].drawn as Transform3D) * (ride[2] as Vector3)
+		else:
+			p = world.level.movers.shown(p)
 	visual.global_transform = Transform3D(Basis(Vector3.UP, y), p)
 	_seen_aim = PlayerMotor.aim_dir(y, tilt)
 

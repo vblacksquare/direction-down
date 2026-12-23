@@ -364,6 +364,26 @@ func motor_state(d: Dictionary) -> void:
 			Content.register_motor_field(field, d[field])
 
 
+## A way for a moving platform to go, told by time (`world.platforms.add({"path": {"func": id, "args": ...}})`):
+## func(t, args) -> Vector3 (where its middle is), [Vector3, yaw] or {"center", "yaw"}; `t`: seconds since it set off.
+## It must give the same for the same `t` everywhere: no random numbers, nothing of the match. Belongs in a both-side mod.
+func platform_path(id: String, fn: Callable) -> void:
+	if not fn.is_valid() or not ModLint.takes(fn, 2):
+		Mods.report("%s: api.platform_path(\"%s\"): takes func(t, args)" % [mod.id, id])
+	else:
+		Content.platform_paths[id] = fn
+
+
+## What a driver's input does to a vehicle (`world.platforms.add({"drive": id})`): func(input, state, delta) changes
+## `state` {center, yaw, velocity, data}; the game then moves it. Run by the server, and by the driver's own client if
+## `predict` (then it must go by `input`, `state` and the level alone). Belongs in a both-side mod.
+func platform_drive(id: String, fn: Callable, predict: bool = true) -> void:
+	if not fn.is_valid() or not ModLint.takes(fn, 3):
+		Mods.report("%s: api.platform_drive(\"%s\"): takes func(input, state, delta)" % [mod.id, id])
+	else:
+		Content.platform_drives[id] = {"drive": fn, "predict": predict}
+
+
 ## A planet of its own for levels to lie on (PlanetDef): air and light, pieces, textures, far scenery, rules, a generator.
 ## A level goes there when the server names it: a mode's "planet", World.change_level({"planet": id}), or the hook
 ## "level.choose". Belongs in a both-side mod.

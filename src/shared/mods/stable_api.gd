@@ -39,6 +39,7 @@ const LIST := {
 		"thrown": "Server: ThrownWeapons",
 		"objects": "MapObjects",
 		"solids": "Solids: walls, doors, roofs put up during the run",
+		"platforms": "Platforms: moving platforms and vehicles",
 		"entities": "Entities: turrets, payloads, totems and the like of mods",
 		"pickups": "Pickups",
 		"pings": "Pings: the marks of the group",
@@ -232,6 +233,15 @@ const LIST := {
 		"list": "Id -> {id, center, size, yaw, color, model, walkable, players, open, data}",
 		"add": "Server: puts a box into the level; returns its id", "remove": "Server: takes it away",
 		"open": "Server: a door: opens it, or shuts it again", "is_open": "",
+	}],
+	"Platforms": ["res://src/game/platforms.gd", "`world.platforms`, on server and clients", {
+		"list": "Id -> {id, size, shape, color, model, data, seats, exit_jump, turn_view, drive, driver, state}",
+		"add": "Server: puts a moving platform into the level; returns its id", "remove": "Server: takes it away",
+		"set_path": "Server: another way to go", "stop": "Server: stops it",
+		"pose": "Where it is at a time of the run", "velocity_at": "How fast a point of it moves",
+		"under": "The platform whose top is at a point, -1 for none",
+		"sit": "Server: seats a player", "drive": "Server: gives a player the wheel of a vehicle; 0: nobody",
+		"leave": "Server: gets a player off their seat", "driver_of": "Peer id of the driver, 0 for none",
 	}],
 	"Entities": ["res://src/game/entities.gd", "`world.entities`, on server and clients (since API 1.18)", {
 		"list": "Id -> {id, def, position, yaw, side, team, owner, health, max_health, state, memory, left, keep, moving}",

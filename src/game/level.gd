@@ -83,6 +83,8 @@ var _hsize := 0
 ## Overhead solids (boxes that are not walkable): cell of `heights` -> Vector2(bottom, top). Projectiles and enemies'
 ## shots stop in them, flying enemies stay under them; the ground below is what it was. One storey only.
 var roofs: Dictionary = {}
+## The moving platforms while there are any: projectiles stop on them, drawn things are moved with them.
+var movers: Platforms
 ## What has been put on the level during play.
 var stamps: LevelStamps
 var _visuals := true

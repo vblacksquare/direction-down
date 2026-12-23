@@ -119,6 +119,10 @@ static func new_state() -> Dictionary:
 		"time_rate": 1.0,
 		# What a body that runs on walls holds on to, and its leap (SurfaceWalk); empty for all others.
 		"grip": [],
+		# On a moving platform, or just off one (PlatformRide); empty for all others.
+		"ride": [],
+		# The server's clock at the input of the step (Platforms.input_time). Set before every step, so never sent.
+		"time": 0.0,
 	}
 	state.merge(Content.motor_state)
 	return state
@@ -127,7 +131,7 @@ static func new_state() -> Dictionary:
 const _REPLICATED := ["grounded", "air_jumps", "coyote_time", "jump_buffer", "stun_time", "slow_mult",
 	"slow_time", "burst_time", "burst_vel", "burst_hover", "burst_wait", "invuln_time", "cap_speed", "cap_time",
 	"slide_vel", "slide_push", "slide_rest", "slide_time", "hop_time", "carry", "crouching", "combo", "run_time",
-	"grip"]
+	"grip", "ride"]
 
 
 ## The names of everything replicated: the game's, then what mods added (ModApi.motor_state), by name, so the order the
@@ -217,7 +221,8 @@ static func step(body: CharacterBody3D, frame: Array, stats: Dictionary, state: 
 	# body only falls.
 	var hooked: bool = body.get("alive") != false
 	if hooked and Hooks.has_handlers("move.before"):
-		var ctx := {"body": body, "frame": frame, "stats": stats, "motor": state, "delta": delta, "cancel": false}
+		var ctx := {"body": body, "frame": frame, "stats": stats, "motor": state, "delta": delta, "cancel": false,
+			"time": state.get("time", 0.0)}
 		if Hooks.emit("move.before", ctx).cancel:
 			_run_timers(state, delta, false)
 			_moved(body, frame, stats, state, delta)
@@ -330,7 +335,7 @@ static func step(body: CharacterBody3D, frame: Array, stats: Dictionary, state: 
 		v.z = going.y
 	if hooked and Hooks.has_handlers("move.velocity"):
 		v = Hooks.emit("move.velocity", {"body": body, "frame": frame, "stats": stats, "motor": state, "delta": delta,
-			"velocity": v}).velocity
+			"velocity": v, "time": state.get("time", 0.0)}).velocity
 	var fall := -v.y
 	body.velocity = v
 	# move_and_slide snaps to the floor according to where its own previous call ended. A replay
@@ -422,7 +427,8 @@ static func _run_timers(state: Dictionary, delta: float, winding: bool) -> void:
 
 static func _moved(body: CharacterBody3D, frame: Array, stats: Dictionary, state: Dictionary, delta: float) -> void:
 	if Hooks.has_handlers("move.after"):
-		Hooks.emit("move.after", {"body": body, "frame": frame, "stats": stats, "motor": state, "delta": delta})
+		Hooks.emit("move.after", {"body": body, "frame": frame, "stats": stats, "motor": state, "delta": delta,
+			"time": state.get("time", 0.0)})
 
 
 ## Velocity a slide starts with on landing: the way the body was going (else where the keys or the view
