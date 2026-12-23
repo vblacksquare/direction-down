@@ -34,8 +34,8 @@ void fragment() {
 	float beat = 0.75 + 0.25 * sin(TIME * 9.0 - UV.x * 14.0);
 	// dark torn earth, a little of the light on its walls, and the light itself deep down the middle
 	vec3 torn = vec3(0.012, 0.01, 0.008) + light.rgb * 0.07 * smoothstep(0.3, 0.8, across);
-	float core = smoothstep(0.6, 0.9, across);
-	ALBEDO = mix(torn, light.rgb * (0.55 * beat + 0.75 * front), core);
+	float core = smoothstep(0.72, 0.95, across);
+	ALBEDO = mix(torn, light.rgb * (0.38 * beat + 0.7 * front), core);
 	ALPHA = smoothstep(0.0, 0.35, across) * fade;
 }
 """,
@@ -851,12 +851,14 @@ class Cracks extends MeshInstance3D:
 		var arms := 9
 		for i in arms:
 			var a := TAU * i / arms + rng.randf_range(-0.25, 0.25)
-			_arm(st, world, rng, at, a, 0.6, radius * rng.randf_range(0.65, 1.0), radius, 0.48)
+			_arm(st, world, rng, at, a, 0.6, radius * rng.randf_range(0.65, 1.0), radius, 0.44)
 		mesh = st.commit()
 		# (the grass lies down round them, or it would hide them; not in the loading's warm-up, which has no world)
 		if world is World:
 			GroundMarks.press(at, radius * 0.9)
 		_look = preload("treant_fx.gd")._material("cracks")
+		# drawn before the other see-through things on the ground: a red warning lies over them, never under
+		_look.render_priority = -1
 		_look.set_shader_parameter("light", args.get("color", preload("treant_fx.gd").LIGHT))
 		material_override = _look
 		cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
