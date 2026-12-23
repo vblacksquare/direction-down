@@ -35,6 +35,8 @@ func _ready() -> void:
 	_world.setup_server(1)
 	_world.set_physics_process(false)
 	_world.invulnerable = true
+	# These are about the paths: no moods bending them (tools/tests/enemy_tactics.gd).
+	_world.set_rule("enemy_mood_time", 0.0, "test")
 
 
 func _physics_process(_delta: float) -> void:

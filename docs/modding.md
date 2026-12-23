@@ -35,6 +35,7 @@ A mod is a folder `res://mods/<id>/` with a `mod.json` and an entry script. The 
 - [Enemies](#enemies)
   - [Coming into the world](#coming-into-the-world)
   - [Enemy behaviour](#enemy-behaviour)
+  - [Moods and swarms](#moods-and-swarms)
   - [Enemy deaths](#enemy-deaths)
   - [Who lives where](#who-lives-where)
   - [Factions, shields, auras and alarms](#factions-shields-auras-and-alarms)
