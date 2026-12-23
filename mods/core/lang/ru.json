@@ -337,6 +337,8 @@
 	"HUD_PLAYER_JOINED": "%s подключился",
 	"HUD_PLAYER_LEFT": "%s отключился",
 	"LOADING_MAP": "Загружаем карту…",
+	"PLANET_FIRST": "Тихие Равнины",
+	"PLANET_FIRST_DESC": "Здесь было громко.",
 	"HUD_PAUSED_BY": "Пауза: %s",
 	"HUD_PAUSED_DISCONNECT": "Пауза: %s отключился",
 	"HUD_PAUSE_HINT": "[%s] — продолжить",

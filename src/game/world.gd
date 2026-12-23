@@ -1653,11 +1653,12 @@ func _show_loading(info: Dictionary) -> void:
 		"planet": info.get("planet", ""), "data": info.get("data", {})})
 
 
-## Client: the level is there to be seen: the loading screen goes.
+## Client: the level is there to be seen: the loading screen goes, and the planet is named.
 func _uncover() -> void:
 	if loading_screen and not loading_level:
 		loading_screen.finish()
 		loading_screen = null
+		PlanetTitle.announce(self)
 
 
 func _build_next_level() -> void:

@@ -3,10 +3,16 @@ extends RefCounted
 ## Where a level lies: its air and light, what it is made and dressed of, and what lays it out. The server names the planet
 ## of each level (Stages.info); "" is the first planet, which is whatever the mods registered without one.
 
+## The name_key of the first planet, which has no PlanetDef.
+const FIRST_NAME_KEY := "PLANET_FIRST"
+
 ## The planet of the level this process built last; null for the first one.
 static var current: PlanetDef
 
 var id := ""
+## Texts: its name and the line under it, shown as a level begins (PlanetTitle).
+var name_key := ""
+var desc_key := ""
 ## LevelAtmosphere.DEFAULTS key -> value: what differs from the first planet.
 var atmosphere: Dictionary = {}
 ## LevelGenerator.DEFAULT_RULES key -> value; "level.rules" may still change them.
@@ -31,6 +37,8 @@ var mod_id := ""
 
 func _init(d: Dictionary = {}, p_mod_id: String = "") -> void:
 	id = str(d.get("id", ""))
+	name_key = str(d.get("name_key", "PLANET_" + id.to_upper()))
+	desc_key = str(d.get("desc_key", name_key + "_DESC"))
 	atmosphere = d.get("atmosphere", {})
 	rules = d.get("rules", {})
 	blocks = str(d.get("blocks", ""))
@@ -42,6 +50,21 @@ func _init(d: Dictionary = {}, p_mod_id: String = "") -> void:
 	weather = d.get("weather", {})
 	weather_change = clampf(float(d.get("weather_change", weather_change)), 0.0, 1.0)
 	mod_id = p_mod_id
+
+
+## The name of `planet` (null: the first), "" if nobody has written one.
+static func title_of(planet: PlanetDef) -> String:
+	return _text(planet.name_key if planet else FIRST_NAME_KEY)
+
+
+## The line under its name, "" for none.
+static func line_of(planet: PlanetDef) -> String:
+	return _text(planet.desc_key if planet else FIRST_NAME_KEY + "_DESC")
+
+
+static func _text(key: String) -> String:
+	var text := str(TranslationServer.translate(key))
+	return "" if text == key else text
 
 
 ## The pieces a level of `planet` (null: the first) is built of.
