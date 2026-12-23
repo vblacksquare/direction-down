@@ -18,6 +18,8 @@ const STEEP := 0.72
 const FLAT := 0.93
 ## How squarely it has to run into a wall to take hold of it: minus the cosine to the wall's normal.
 const HEAD_ON := 0.35
+## Slower than this the way it wants to go, m/s, it is held up by something and takes hold of whatever is nearest.
+const BLOCKED := 1.0
 ## How much farther than RIDE the wall ahead may be, and how far a surface may fall away before the body loses it, metres.
 const GRAB := 0.15
 const REACH := 0.35
@@ -300,6 +302,11 @@ static func _wall_ahead(space: PhysicsDirectSpaceState3D, c: Vector3, ride: floa
 		var hit := _ray(space, from, from + way * far)
 		if not hit.is_empty() and (hit.normal as Vector3).y < STEEP and (hit.normal as Vector3).dot(way) < -HEAD_ON:
 			return hit
+	# Brought to a stop by something the rays pass by.
+	if v.dot(way) < BLOCKED:
+		var near := _nearest(space, c, ride + REACH * ride / RIDE)
+		if not near.is_empty() and (near.normal as Vector3).y < STEEP and (near.normal as Vector3).dot(way) < -HEAD_ON:
+			return near
 	return {}
 
 
