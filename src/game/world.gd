@@ -1508,6 +1508,16 @@ func _s_object_used(id: int) -> void:
 
 
 @rpc("authority", "reliable")
+func _s_object_state(id: int, tries: int, wins: int, state: Dictionary) -> void:
+	objects.apply_state(id, tries, wins, state)
+
+
+@rpc("authority", "reliable")
+func _s_object_note(id: int, key: String, values: Array) -> void:
+	objects.show_note(id, key, values)
+
+
+@rpc("authority", "reliable")
 func _s_pickups(list: Array) -> void:
 	if not list.is_empty() and list == _shown_pickups:
 		_shown_pickups = []
@@ -2133,7 +2143,7 @@ func bot_find_loot(p: Player) -> Variant:
 	for o: Dictionary in objects.list.values():
 		var d2 := p.position.distance_squared_to(o.pos)
 		var free := MapObjects.def_of(o).cost <= 0.0
-		if o.used or d2 >= best_d2 or objects.cost_of(o) > p.gold or (free and d2 > 20.0 * 20.0) \
+		if o.used or not MapObjects.def_of(o).bot or d2 >= best_d2 or objects.cost_of(o) > p.gold or (free and d2 > 20.0 * 20.0) \
 				or o.pos.y - p.position.y > 1.0:
 			continue
 		best_d2 = d2

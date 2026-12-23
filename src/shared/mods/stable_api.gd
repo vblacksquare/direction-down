@@ -133,6 +133,9 @@ const LIST := {
 	"MapObjects": ["res://src/game/map_objects.gd", "`world.objects`", {
 		"list": "Id -> {id, pos, kind, used}", "add": "Server: places one; before the players arrive, or in `level.changed`",
 		"nearest": "The nearest unused one, or {}", "cost_of": "", "strike_ray": "Server: a player's hit breaks what is on the line",
+		"health_share": "The share of current health the next try asks", "health_price": "... and the points of it",
+		"complete": "Server: hands out the reward of a deferred deal", "refresh": "Server: sends an object's `state` to the clients",
+		"tell": "Server: a short line on one player's screen, or everyone's",
 	}],
 	"Pickups": ["res://src/game/pickups.gd", "`world.pickups`", {
 		"list": "Id -> {id, item, pos}", "nearest": "", "launch": "Server: throws an item out of something for `opener`",

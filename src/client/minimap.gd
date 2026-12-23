@@ -242,7 +242,7 @@ func _draw_icons() -> void:
 		if def.mark == "chest":
 			_draw_chest(at)
 		else:
-			_draw_mark(at, def.glow, 2.5)
+			_draw_mark(at, def.glow, 5.0 if def.mark == "altar" else 2.5)
 	for entry: Dictionary in world.pickups.list.values():
 		var at := to_map(Vector2(entry.pos.x, entry.pos.z), _center, _yaw)
 		var item: ItemDef = Content.items.get(entry.item)

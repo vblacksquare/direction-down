@@ -14,9 +14,15 @@ const PLACE_ATTEMPTS := 8
 const START_CLEAR := 7.0
 ## A shot that stopped this close to an object's body hit it.
 const SKIN := 0.1
+## The most of its health a player can be asked for.
+const HEALTH_SHARE_MAX := 0.9
 
 var world: World
-var list: Dictionary = {}  # id -> {id, pos, kind, used, body (if solid), node (clients with visuals)}
+## id -> {id, pos, kind, used, tries, wins, state (plain values, the clients get them too), busy (server: a
+## deferred deal is running), body (if solid), node (clients with visuals)}
+var list: Dictionary = {}
+## The last line a deal said, [object id, key, values]: for tests and mods.
+var last_note: Array = []
 
 
 func _init(p_world: World) -> void:
@@ -33,7 +39,22 @@ static func def_of(object: Dictionary) -> MapObjectDef:
 
 
 func cost_of(object: Dictionary) -> int:
-	return price(def_of(object).cost, world.difficulty)
+	var def := def_of(object)
+	return price(def.cost * pow(def.cost_growth, int(object.get("tries", 0))), world.difficulty)
+
+
+## The share of its current health (0..1) the next try asks of a player.
+static func health_share(object: Dictionary) -> float:
+	var def := def_of(object)
+	if def.health_cost <= 0.0:
+		return 0.0
+	return minf(def.health_cost * pow(def.cost_growth, int(object.get("tries", 0))), HEALTH_SHARE_MAX)
+
+
+## The health a try takes from a player with `hp` of it, 0 if it cannot be paid: at least one point always stays.
+static func health_price(hp: float, share: float) -> float:
+	var pay := floorf(hp * share)
+	return pay if pay >= 1.0 and hp - pay >= 1.0 else 0.0
 
 
 ## The nearest object still to be used within max_dist, or {}.
@@ -119,7 +140,7 @@ func spawn() -> void:
 ## players arrive). Returns its id.
 func add(kind: String, pos: Vector3) -> int:
 	var id := list.size()
-	list[id] = {"id": id, "pos": pos, "kind": kind, "used": false}
+	list[id] = {"id": id, "pos": pos, "kind": kind, "used": false, "tries": 0, "wins": 0, "state": {}}
 	_make_solid(list[id])
 	return id
 
@@ -163,23 +184,129 @@ func _free(pos: Vector3) -> bool:
 func pack() -> Array:
 	var out: Array = []
 	for o: Dictionary in list.values():
-		out.append([o.id, o.pos, o.kind, o.used])
+		out.append([o.id, o.pos, o.kind, o.used, o.get("tries", 0), o.get("wins", 0), o.get("state", {})])
 	return out
 
 
-## The player opens an object (interact, or a hit on a breakable one).
+## The player uses an object (interact, or a hit on a breakable one).
 func use(p: Player, object: Dictionary) -> void:
+	if p == null or not p.alive or object.used or world.paused or world.run_over:
+		return
 	var def := def_of(object)
 	var ctx := {"world": world, "player": {"kind": "player", "id": p.peer_id}, "id": object.id,
-		"def_id": def.id, "position": object.pos, "cost": price(def.cost, world.difficulty),
-		"gold": price(def.gold, world.difficulty), "rarities": def.rarities.duplicate(), "cancel": false}
+		"def_id": def.id, "position": object.pos, "cost": cost_of(object),
+		"gold": price(def.gold, world.difficulty), "rarities": def.rarities.duplicate(),
+		"health": health_share(object), "chance": def.chance, "item_chance": def.item_chance, "cancel": false}
 	Hooks.emit("object.use", ctx)
 	if ctx.cancel or object.used:
 		return
-	if p.gold < ctx.cost:
-		world.push_event(["msg", p.peer_id, "HUD_NOT_ENOUGH_GOLD"])
+	var refusal := "HUD_OBJECT_BUSY" if object.get("busy", false) else ""
+	if refusal == "" and def.can_use.is_valid():
+		refusal = str(def.can_use.call(world, p, object))
+	if refusal == "" and p.gold < ctx.cost:
+		refusal = "HUD_NOT_ENOUGH_GOLD"
+	var health := 0.0
+	if refusal == "" and ctx.health > 0.0:
+		health = health_price(p.hp, minf(ctx.health, HEALTH_SHARE_MAX))
+		if health <= 0.0:
+			refusal = "HUD_NOT_ENOUGH_HEALTH"
+	if refusal != "":
+		world.push_event(["msg", p.peer_id, refusal])
 		return
 	p.gold -= ctx.cost
+	p.hp -= health
+	object["tries"] = int(object.get("tries", 0)) + 1
+	if def.deferred:
+		object["busy"] = true
+		object["deal"] = ctx
+		if def.on_use.is_valid():
+			def.on_use.call(world, p, object)
+		print("[server] %s started %s" % [p.player_name, def.id])
+		# The handler may have completed it at once.
+		if not object.used:
+			refresh(object)
+		return
+	# The dice are rolled only where there is a chance to lose, so that everything else draws as before.
+	var won: bool = ctx.chance >= 1.0 or world.rng.randf() < ctx.chance
+	var item_id := ""
+	if won:
+		object["wins"] = int(object.get("wins", 0)) + 1
+		if int(object.wins) >= def.uses:
+			_spend(object, def)
+		if ctx.gold > 0:
+			world._share_gold(ctx.gold)
+		if ctx.item_chance >= 1.0 or world.rng.randf() < ctx.item_chance:
+			item_id = _reward_item(def, ctx.rarities, object, p)
+		if def.on_use.is_valid():
+			def.on_use.call(world, p, object)
+	if not object.used:
+		refresh(object)
+	print("[server] %s used %s (cost %d, health %d, %s, gold %d, item %s)" % [p.player_name, def.id, ctx.cost, health,
+		"won" if won else "lost", ctx.gold if won else 0, item_id if item_id else "-"])
+	_report(p, object, def, {"won": won, "cost": ctx.cost, "health": int(health), "gold": ctx.gold if won else 0,
+		"item": item_id, "spent": object.used})
+	ctx["won"] = won
+	ctx["item"] = item_id
+	Hooks.emit("object.used", ctx)
+
+
+## Server: a deferred deal (MapObjectDef.deferred) is done: what `object.use` had promised is handed out and one use
+## is gone. `p` is the player told and thrown the item (null: any living one).
+func complete(object: Dictionary, p: Player = null) -> void:
+	if not object.get("busy", false) or object.used:
+		return
+	var def := def_of(object)
+	var ctx: Dictionary = object.deal
+	object["busy"] = false
+	object.erase("deal")
+	object["wins"] = int(object.get("wins", 0)) + 1
+	var living: Array = world.players.values().filter(func(q: Player) -> bool: return q.alive)
+	if p == null or not p.alive:
+		p = living[0] if not living.is_empty() else null
+	if int(object.wins) >= def.uses:
+		_spend(object, def)
+	if ctx.gold > 0:
+		world._share_gold(ctx.gold)
+	var item_id := ""
+	if p and (ctx.item_chance >= 1.0 or world.rng.randf() < ctx.item_chance):
+		item_id = _reward_item(def, ctx.rarities, object, p)
+	if not object.used:
+		refresh(object)
+	if p:
+		_report(p, object, def, {"won": true, "cost": ctx.cost, "health": 0, "gold": ctx.gold, "item": item_id,
+			"spent": object.used})
+	ctx["player"] = {"kind": "player", "id": p.peer_id if p else 0}
+	ctx["won"] = true
+	ctx["item"] = item_id
+	Hooks.emit("object.used", ctx)
+
+
+## Server: every client is told the tries, wins and `state` of an object again.
+func refresh(object: Dictionary) -> void:
+	for rp: int in world.ready_peers:
+		world._s_object_state.rpc_id(rp, object.id, int(object.get("tries", 0)), int(object.get("wins", 0)),
+			object.get("state", {}))
+
+
+## Server: a short line on the screen of one player, or of everyone (peer 0). `key` is a translation key,
+## `values` fill its %d and %s.
+func tell(peer: int, object: Dictionary, key: String, values: Array = []) -> void:
+	last_note = [object.id, key, values]
+	for rp: int in world.ready_peers:
+		if peer == 0 or rp == peer:
+			world._s_object_note.rpc_id(rp, object.id, key, values)
+
+
+func _report(p: Player, object: Dictionary, def: MapObjectDef, result: Dictionary) -> void:
+	if not def.report.is_valid():
+		return
+	var note: Array = def.report.call(world, p, object, result)
+	if not note.is_empty():
+		tell(p.peer_id, object, note[0], note.slice(1))
+
+
+## The object has given all it had.
+func _spend(object: Dictionary, def: MapObjectDef) -> void:
 	object.used = true
 	_drop_body(object, def)
 	if def.group == "chest":
@@ -187,23 +314,27 @@ func use(p: Player, object: Dictionary) -> void:
 	world.counters.objects_used += 1
 	for rp: int in world.ready_peers:
 		world._s_object_used.rpc_id(rp, object.id)
-	if ctx.gold > 0:
-		world._share_gold(ctx.gold)
+
+
+## Draws the item of a reward and hands it out; returns the last one drawn, "" for none.
+func _reward_item(def: MapObjectDef, rarities: Dictionary, object: Dictionary, p: Player) -> String:
+	if rarities.is_empty():
+		return ""
+	var takers: Array = [p]
+	if def.per_player:
+		takers = world.players.values().filter(func(q: Player) -> bool: return q.alive)
 	var item_id := ""
-	if not (ctx.rarities as Dictionary).is_empty():
-		item_id = _roll_item(def.roll_tier, ctx.rarities)
-		if item_id != "":
-			var item: ItemDef = Content.items.get(item_id)
-			# A hidden item is never seen as a pickup: the player gets it at once.
-			if item == null or item.hidden:
-				world.give_item(p, item_id)
-			else:
-				world.pickups.launch(item_id, object.pos, p)
-	if def.on_use.is_valid():
-		def.on_use.call(world, p, object)
-	print("[server] %s used %s (gold %d, item %s)" % [p.player_name, def.id, ctx.gold, item_id if item_id else "-"])
-	ctx["item"] = item_id
-	Hooks.emit("object.used", ctx)
+	for taker: Player in takers:
+		item_id = _roll_item(def.roll_tier, rarities)
+		if item_id == "":
+			break
+		var item: ItemDef = Content.items.get(item_id)
+		# A hidden item is never seen as a pickup: the player gets it at once.
+		if item == null or item.hidden:
+			world.give_item(taker, item_id)
+		else:
+			world.pickups.launch(item_id, object.pos, taker)
+	return item_id
 
 
 ## First the pack, by the chance of each (PackDef.weight), then an item inside it: its rarity by the weights of the
@@ -281,7 +412,7 @@ func _breakable() -> Array:
 func apply(entries: Array, visuals: bool) -> void:
 	_clear()
 	for e: Array in entries:
-		var o := {"id": e[0], "pos": e[1], "kind": e[2], "used": e[3]}
+		var o := {"id": e[0], "pos": e[1], "kind": e[2], "used": e[3], "tries": e[4], "wins": e[5], "state": e[6]}
 		var def := def_of(o)
 		if def == null:
 			continue
@@ -291,6 +422,8 @@ func apply(entries: Array, visuals: bool) -> void:
 			o.node.transform = _seat(o.pos)
 			if o.used:
 				MapObjectView.set_used(o.node, def)
+			elif def.health_cost > 0.0 or o.state.get("awake", false):
+				MapObjectView.show_state(o.node, def, o)
 		if not (o.used and def.remove_on_use):
 			_make_solid(o)
 		list[o.id] = o
@@ -306,6 +439,32 @@ func _seat(pos: Vector3) -> Transform3D:
 			layout.terrain_at(pos.x, pos.z - d) - layout.terrain_at(pos.x, pos.z + d)).normalized()
 	var basis := Basis(Quaternion(Vector3.UP, up))
 	return Transform3D(basis, Vector3(pos.x, layout.terrain_at(pos.x, pos.z) - SUNK, pos.z))
+
+
+## Client: a try that did not spend the object, or a change of its state.
+func apply_state(id: int, tries: int, wins: int, state: Dictionary) -> void:
+	var o: Dictionary = list.get(id, {})
+	if o.is_empty():
+		return
+	var tried: bool = tries > int(o.get("tries", 0))
+	o["tries"] = tries
+	o["wins"] = wins
+	o["state"] = state
+	var def := def_of(o)
+	if o.has("node"):
+		MapObjectView.show_state(o.node, def, o)
+		if tried:
+			MapObjectView.pulse(o.node, def)
+	if tried and def.sound != "":
+		Sfx.play_at(def.sound, o.pos)
+
+
+## Client: the line a deal says.
+func show_note(id: int, key: String, values: Array) -> void:
+	last_note = [id, key, values]
+	if world.hud:
+		world.hud.toast(String(TranslationServer.translate(key)) % values)
+		Sfx.play("hud_message")
 
 
 func mark_used(id: int) -> void:
