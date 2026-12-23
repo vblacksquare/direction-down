@@ -141,7 +141,7 @@ from the project, or `--config=PATH`):
 The same file may hold the server's settings, `"settings": {"max_players": 8, "friendly_fire": false,
 "max_enemies": 300}` (the command line wins over it). A mod changes them with the `server.settings` hook, and
 adds to the lobby screen with `lobby.ready`. What a server tells those who look for one (its name, players, mode,
-level, mods) a mod changes with `server.announce` (since API 1.10).
+level, mods) a mod changes with `server.announce` (since API 1.12).
 
 Weapons of your own should hit what `world.melee_bodies(player, reach, half_angle)` and
 `world.shot_ray(caster, origin, dir, range).body` return (body references): enemies, and with friendly fire on
@@ -455,7 +455,7 @@ with a `death` clip of its own plays that instead, lies there for a while and on
 - `"none"`: is gone at once.
 
 Unless it is a boss, the body is thrown by the blow that killed it: it tumbles, lies where it lands and then
-burns (`src/client/body_throw.gd`, since API 1.11). A model with a `death` clip slides instead of tumbling.
+burns (`src/client/body_throw.gd`, since API 1.12). A model with a `death` clip slides instead of tumbling.
 
 `death_view` draws a death in code instead, on the clients. It gets `def_id`, `position` (the feet), `yaw`, `scale`,
 `elite` (id or empty), `blow` (the way the killing blow went, zero if unknown) and `force` (0 light to 2 heavy); return `true` when the game should show nothing of its own, `false` to add to it:
@@ -913,7 +913,7 @@ now, and `ref_pos`, `enemies.nearest` (chain lightning, splashes) and projectile
 
 ## Weight of blows
 
-A direct hit does more than damage (since API 1.11): it pushes the body, a heavy one lifts it and breaks off its
+A direct hit does more than damage (since API 1.12): it pushes the body, a heavy one lifts it and breaks off its
 attack, the body flinches, a heavy blow holds for a moment, and what dies is thrown. The server decides what moves
 (`src/server/enemy_shoves.gd`); the rest is looks only (`src/client/combat_feel.gd`).
 
@@ -1561,7 +1561,7 @@ example.
 A boss is an enemy with a `boss` dictionary. The director never rolls it; the point brings one of the bosses of the
 planet the level is on (`boss.activate` can choose another).
 
-**Which boss waits where** (since API 1.11) is data of the planet: `"boss"` is one enemy id or an array of them, and the
+**Which boss waits where** (since API 1.12) is data of the planet: `"boss"` is one enemy id or an array of them, and the
 point then names the boss before anybody calls it. A planet that names none gets one of the bosses no planet names, so
 a mod that only adds a boss still sees it on the first planet. The base game's second planet, the Ashen Coast, names
 `drowned_keeper`; the first keeps the Rotten Tree.
@@ -1584,7 +1584,7 @@ api.enemy({"id": "frost_queen", "health": 2500.0, "radius": 1.5, "height": 4.0, 
 		"health_per_difficulty": 0.5,  # and per point of difficulty above 1
 		"arrival": "frost_ring",       # the blow it arrives with; its windup is the arrival time
 		"director_rate": 0.25,         # the director's pace during the fight
-		"drops": {"frost_crown": 1},   # what every living player is thrown when it falls (since API 1.11)
+		"drops": {"frost_crown": 1},   # what every living player is thrown when it falls (since API 1.12)
 		"roar": "boss_roar",           # the sound of its arrival and of a new phase
 		"line_key": "FROST_LINE",      # a line of its story, told as it arrives
 		"music": "boss",               # the music track of the fight
@@ -1597,7 +1597,7 @@ api.enemy({"id": "frost_queen", "health": 2500.0, "radius": 1.5, "height": 4.0, 
 and their `enemy_attacks` join its attacks. Any enemy given such an item attacks the same way, so a mod can put
 a boss's attack on a golem (`--test-enemy-item=treant_limbs` to try).
 
-**A boss and the sea** (since API 1.11). On a planet with a [tide](#game-modes-and-levels) a phase may call the sea:
+**A boss and the sea** (since API 1.12). On a planet with a [tide](#game-modes-and-levels) a phase may call the sea:
 `"tide": {"above": 0.45, "seconds": 7.0}` under it brings it that many metres over the ground at the boss point,
 `{"height": -0.2}` to a height as the planet's tide counts it, `{"low": true}` out to the planet's low water. The boss's
 `arrival_tide` does the same while it arrives. When the boss dies, or the run is reset, the sea goes back to its own
@@ -1624,12 +1624,12 @@ the windup. It is only a picture: the circle is what hits.
 
 **Knockback.** `knock` and `knock_up` (m/s, along the ground and up) fling the players an attack of any shape hits. With
 `"shove": true` it flings the other enemies in it too, without hurting them; wide ones and those with `control_resist` fly
-less far, bosses stand. A negative `knock` drags towards the middle of the attack instead (since API 1.11). What a
+less far, bosses stand. A negative `knock` drags towards the middle of the attack instead (since API 1.12). What a
 player dodges does not fling him. A hook sees and may change it as `tags.knock` in
 `damage.before` and `damage.after`; the dial `knockback` scales it all. In code: `player.knock(push)`,
 `world.enemies.toss(slot, push)` and `world.enemies.throw_at(slot, position, seconds)`.
 
-**Currents, dry places and looks** (since API 1.11).
+**Currents, dry places and looks** (since API 1.12).
 
 - `"current": 1.8, "current_radius": 22.0` on an attack: while it is under way, whoever stands that near its first point
   is carried towards it, m/s. The server moves them and the client predicts it (`world.current_at(feet)`).
@@ -1985,7 +1985,7 @@ server's hooks. What the run is played with: `RunOptions.difficulty`, `RunOption
 ## Achievements and unlocks
 
 Only unlocks last between runs: nothing earned makes a hero stronger, it only gives something else to play with
-(since API 1.11). An achievement says what to count and what it opens. Its progress is read from the player's own
+(since API 1.12). An achievement says what to count and what it opens. Its progress is read from the player's own
 profile; what it names among its rewards stays closed until it is earned, and everything no achievement names is open
 from the start.
 
@@ -2123,7 +2123,7 @@ A player points at something with the ping key (middle mouse, D-pad right) and e
 walls, with the distance, at the edge of the screen when it is out of view, and on the minimap. The server decides
 what was marked from the definitions of the kinds (`mods/core/pings.gd`), limits how often one may press, keeps at
 most three marks a player, and takes a mark away when its time is over or the thing is gone. A second press on a
-marked thing takes it back (its owner) or says "mine" (anybody else). Kinds of a mod's own: since API 1.8.
+marked thing takes it back (its owner) or says "mine" (anybody else). Kinds of a mod's own: since API 1.12.
 
 The game's kinds, in the order they are asked: `boss`, `enemy`, `fallen` (a dead teammate), `item`, `object` (and
 `chest`, `terminal`), `boss_point` and `place`. Of what several find, the nearest is marked; `place` speaks only
@@ -2166,7 +2166,7 @@ player types, limits the length (200) and how often lines come, and adds its own
 was revived, or took a card of a rarity with `announce` (red). A player can mute another on their own computer.
 The setting "Chat and quick phrases" hides it all.
 
-A quick phrase travels as its id, so everyone reads it in their own language (since API 1.9):
+A quick phrase travels as its id, so everyone reads it in their own language (since API 1.12):
 
 ```gdscript
 api.phrase({"id": "my_cheese", "order": 65, "text_key": "MY_PHRASE_CHEESE"})  # default key PHRASE_<ID>
