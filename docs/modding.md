@@ -412,7 +412,8 @@ get round it. Damage over time goes through, and a stunned or flung bearer cover
 ```gdscript
 api.enemy({"id": "wall", "guard": {"angle": 65.0,  # half angle of the front, for hits on the bearer itself, degrees
 	"width": 3.2, "reach": 5.0,  # of the shield, and how far behind it others are covered, metres
-	"reduction": 0.75, "sound": "army_block", "vfx": "army_block"}})
+	"reduction": 0.75, "sound": "army_block",
+	"vfx": "burst", "look": {"color": Color(0.3, 0.9, 1.0), "size": 0.7}}})  # an effect and what it is told
 ```
 
 **An aura** is a pulse every few seconds that heals and strengthens the enemies round its owner (bosses and other aura
@@ -422,7 +423,8 @@ bearers are left out):
 api.enemy({"id": "drummer", "aura": {"every": 4.0, "radius": 9.0, "count": 12,
 	"heal": 0.08,  # share of each one's full health
 	"effect": "rallied", "duration": 4.5,  # an EffectDef
-	"sound": "army_rally", "vfx": "army_rally", "rooted": 0.6}})  # seconds the bearer stands for it
+	"sound": "army_rally", "vfx": "shockwave", "look": {"duration": 1.6},
+	"rooted": 0.6}})  # seconds the bearer stands for it
 ```
 
 **Alarms.** `faction` names an enemy's side. An alarm goes up once a run, when difficulty reaches it: from then on the

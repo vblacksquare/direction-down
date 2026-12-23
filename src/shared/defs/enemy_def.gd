@@ -65,10 +65,12 @@ var boss: Dictionary = {}
 var faction := ""
 ## Not empty: it carries a shield (EnemyRoles). Direct hits of players that come from its front, at it or at enemies
 ## close behind it, are weakened. {"angle": half angle of the front, degrees, "width": of the shield, metres, "reach": how
-## far behind it others are covered, metres, "reduction": share of the damage taken off, "sound", "vfx": VfxDef id}
+## far behind it others are covered, metres, "reduction": share of the damage taken off, "sound", "vfx": effect id,
+## "look": what that effect is told (color, size, duration)}
 var guard: Dictionary = {}
 ## Not empty: now and then it helps the enemies round it (EnemyRoles). {"every": seconds, "radius": metres, "count":
-## at most so many, "heal": share of their full health, "effect": EffectDef id, "duration": seconds, "sound", "vfx"}
+## at most so many, "heal": share of their full health, "effect": EffectDef id, "duration": seconds, "sound", "vfx",
+## "look", as for a guard}
 var aura: Dictionary = {}
 ## func(turn: EnemyTurn) -> bool. Server only: decides where the enemy goes and what it does, at every update of it
 ## while a player lives. False leaves this update to the game's own behaviour.

@@ -79,8 +79,6 @@ func _register_looks() -> void:
 		"attack_speed_pct": 20.0})
 	# Only seen: the mortar's shell, flying into its circle (EnemyAttackDef.lob).
 	api.projectile({"id": "army_shell", "radius": 0.28, "color": HOT})
-	api.vfx({"id": "army_block", "base": "burst", "color": WARM, "size": 0.7})
-	api.vfx({"id": "army_rally", "base": "shockwave", "color": HOT, "duration": 1.6})
 
 
 func _register_attacks() -> void:
@@ -111,7 +109,8 @@ func _register_enemies() -> void:
 		"control_resist": 30.0,
 		"color": WARM,
 		"model": "models/army_bulwark.glb",
-		"guard": {"angle": 65.0, "width": 3.2, "reach": 5.0, "reduction": 0.75, "sound": "army_block", "vfx": "army_block"},
+		"guard": {"angle": 65.0, "width": 3.2, "reach": 5.0, "reduction": 0.75, "sound": "army_block", "vfx": "burst",
+			"look": {"color": WARM, "size": 0.7}},
 		"behavior": _bulwark,
 		"attack_sound": "army_strike",
 		"death_sound": "army_death",
@@ -132,6 +131,7 @@ func _register_enemies() -> void:
 		"min_difficulty": 2.0,
 		"weight": 0.25,
 		"color": HOT,
+		"preferred_range": MORTAR_FAR,
 		"model": "models/army_mortar.glb",
 		"behavior": _mortar,
 		"death_sound": "army_death",
@@ -153,9 +153,10 @@ func _register_enemies() -> void:
 		"min_difficulty": 2.0,
 		"weight": 0.12,
 		"color": HOT,
+		"preferred_range": HERALD_FAR,
 		"model": "models/army_herald.glb",
 		"aura": {"every": 4.0, "radius": 9.0, "count": 12, "heal": 0.08, "effect": "rallied", "duration": 4.5,
-			"sound": "army_rally", "vfx": "army_rally"},
+			"sound": "army_rally", "vfx": "shockwave", "look": {"color": HOT, "duration": 1.6}},
 		"behavior": _herald,
 		"attack_sound": "army_strike",
 		"death_sound": "army_death",

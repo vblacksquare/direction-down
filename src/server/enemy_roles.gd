@@ -98,7 +98,8 @@ func _pulse(slot: int, aura: Dictionary) -> void:
 		world.push_event(["bosssfx", sound, e.center_of(slot)])
 	var vfx := str(aura.get("vfx", ""))
 	if vfx != "":
-		world.push_event(["vfx", vfx, e.pos[slot], {"radius": radius}])
+		var args: Dictionary = {"radius": radius}.merged(aura.get("look", {}))
+		world.push_event(["vfx", vfx, e.pos[slot], args])
 
 
 ## Takes off ctx.amount (Combat.deal) what a shield stops of this hit.
@@ -166,7 +167,7 @@ func _clank(slot: int, shield: Dictionary, from: Vector3) -> void:
 		world.push_event(["bosssfx", sound, at])
 	var vfx := str(shield.get("vfx", ""))
 	if vfx != "":
-		world.push_event(["vfx", vfx, at, {}])
+		world.push_event(["vfx", vfx, at, shield.get("look", {})])
 
 
 ## The nearest living guard within `reach` metres of `p` that is not `but`, -1 for none: for those who shelter.
