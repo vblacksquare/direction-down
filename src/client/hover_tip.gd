@@ -26,6 +26,7 @@ var _foot: Label
 
 
 func _init() -> void:
+	super()
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	visible = false
 	cut = Vector2(12, 12)
@@ -45,9 +46,9 @@ func _init() -> void:
 	_title = _wrapped(HudStyle.caption(21))
 	_title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	top.add_child(_title)
-	_level = HudStyle.caption(19, Ink.SPIRIT)
+	_level = HudStyle.caption(19, UiStyle.spirit)
 	top.add_child(_level)
-	_kind = _wrapped(HudStyle.label(15, 400, UiTheme.TEXT_DIM))
+	_kind = _wrapped(HudStyle.label(15, 400, UiStyle.text_dim))
 	box.add_child(_kind)
 	box.add_child(UiTheme.rule())
 	_about = RichTextLabel.new()
@@ -60,11 +61,11 @@ func _init() -> void:
 		_about.add_theme_font_size_override(face + "_font_size", 16)
 	_about.add_theme_constant_override("line_separation", 2)
 	box.add_child(_about)
-	_head = HudStyle.label(15, 400, UiTheme.TEXT_DIM)
+	_head = HudStyle.label(15, 400, UiStyle.text_dim)
 	box.add_child(_head)
 	_lines = _wrapped(HudStyle.label(16))
 	box.add_child(_lines)
-	_foot = _wrapped(HudStyle.label(15, 400, UiTheme.TEXT_DIM))
+	_foot = _wrapped(HudStyle.label(15, 400, UiStyle.text_dim))
 	box.add_child(_foot)
 
 
@@ -116,7 +117,7 @@ static func of_effect(def: EffectDef, state: Array) -> Dictionary:
 
 ## `type`: of Barriers.TYPES.
 static func of_barrier(type: String, amount: float) -> Dictionary:
-	return {"title": Describe.t("TIP_BARRIER"), "color": HudStyle.BARRIER, "kind": Describe.t("TIP_BUFF"),
+	return {"title": Describe.t("TIP_BARRIER"), "color": UiStyle.barrier, "kind": Describe.t("TIP_BUFF"),
 		"about": Describe.t("TIP_BARRIER_" + type.to_upper()) % ceili(amount)}
 
 
@@ -130,7 +131,7 @@ func point(tip: Dictionary, at: Vector2) -> void:
 			_settling = SETTLE
 		_shown = tip
 		_title.text = str(tip.title).to_upper()
-		_title.add_theme_color_override("font_color", tip.get("color", Ink.BONE))
+		_title.add_theme_color_override("font_color", tip.get("color", UiStyle.bone))
 		_level.visible = tip.has("level")
 		_level.text = Describe.level(tip.get("level", 1))
 		_fill(_kind, str(tip.get("kind", "")))

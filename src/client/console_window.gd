@@ -33,7 +33,7 @@ func _ready() -> void:
 	add_child(_root)
 	_root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	var slab := InkPanel.make(Vector4(28, 16, 28, 18), Vector2(0, 12), 31, Vector4(20, 20, 20, 0))
-	slab.color = Color(Ink.INK, 0.94)
+	slab.color = Color(UiStyle.ink, 0.94)
 	_root.add_child(slab)
 	slab.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	slab.anchor_bottom = HEIGHT
@@ -47,7 +47,7 @@ func _ready() -> void:
 	_log.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	box.add_child(_log)
 	_hint = Label.new()
-	_hint.add_theme_color_override("font_color", UiTheme.TEXT_DIM)
+	_hint.add_theme_color_override("font_color", UiStyle.text_dim)
 	_hint.clip_text = true
 	box.add_child(_hint)
 	_line = LineEdit.new()
@@ -88,7 +88,7 @@ func close() -> void:
 
 
 func show_answer(text: String, failed: bool = false) -> void:
-	_log.push_color(Ink.BLOOD.lightened(0.25) if failed else UiTheme.TEXT)
+	_log.push_color(UiStyle.blood.lightened(0.25) if failed else UiStyle.text)
 	_log.add_text(text + "\n")
 	_log.pop()
 
@@ -159,7 +159,7 @@ func _enter(line: String) -> void:
 	if line == "clear":
 		_log.clear()
 		return
-	_log.push_color(Ink.SPIRIT)
+	_log.push_color(UiStyle.spirit)
 	_log.add_text("> " + line + "\n")
 	_log.pop()
 	console.submit(line)

@@ -104,6 +104,15 @@ const LIST := {
 		"clamp_inside": "", "distance_outside": "Metres past the border",
 		"weather": "WeatherClock",
 	}],
+	"Hud": ["res://src/client/hud.gd", "`world.hud` and `ctx.hud` of \"hud.ready\", on clients", {
+		"part": "A named part (HudPart), to hide, move, restyle or replace",
+		"part_names": "All the names", "toast": "Shows a message at the top",
+	}],
+	"HudPart": ["res://src/client/hud_part.gd", "`world.hud.part(name)`", {
+		"control": "The game's own Control, to restyle", "replacement": "What a mod put in its place, or null",
+		"hidden": "", "hide": "", "show": "", "place": "Pins it to a point of the screen",
+		"replace": "Shows a Control of the mod's own instead",
+	}],
 	"GroundTracks": ["res://src/client/ground_tracks.gd", "`world.tracks`, on clients that draw; null elsewhere", {
 		"leave": "Leaves a mark (GroundMarkDef id) on the terrain; false if there is no ground near",
 	}],

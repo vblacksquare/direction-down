@@ -3,16 +3,10 @@ class_name HudStyle
 
 ## Side of the textures shape_of() makes, pixels.
 const SHAPE_SIZE := 64
-const HP := Ink.BONE
 ## Below this share of health the bar and the number turn to blood.
 const LOW_HP := 0.3
-## Health just lost, still shown for a moment behind the bar.
-const HP_TRAIL := Color(Ink.BLOOD, 0.85)
-const BARRIER := Ink.SPIRIT
-const MANA := Ink.SPIRIT
+## Gold of the labels in the world; the interface takes UiStyle.gold.
 const GOLD := Color("#e8c56a")
-const TRACK := Color(Ink.BONE, 0.16)
-const DIM := Color(Ink.BONE, 0.6)
 
 ## Fonts shipped with the game, if any, else a narrow system font, else Godot's default.
 const FONT_FILES := {
@@ -38,9 +32,11 @@ static var _shapes: Dictionary = {}
 static func font(weight: int = 400) -> Font:
 	if _fonts.has(weight):
 		return _fonts[weight]
-	var f: Font
+	var f: Font = _mod_font({600: "semibold", 700: "bold"}.get(weight, "regular"))
 	var file: String = FONT_FILES.get(weight, FONT_FILES[400])
-	if ResourceLoader.exists(file):
+	if f:
+		pass
+	elif ResourceLoader.exists(file):
 		f = load(file)
 	else:
 		var sf := SystemFont.new()
@@ -58,14 +54,31 @@ static func display() -> Font:
 	if _display == null:
 		var ts := TextServerManager.get_primary_interface()
 		_display = FontVariation.new()
-		_display.base_font = load(DISPLAY_FILE)
+		var own := _mod_font("display")
+		_display.base_font = own if own else load(DISPLAY_FILE)
 		_display.variation_opentype = {ts.name_to_tag("wght"): 900}
 		_display.opentype_features = {ts.name_to_tag("tnum"): 1}
 	return _display
 
 
+## The mods have changed the faces: load them anew.
+static func forget_fonts() -> void:
+	_fonts.clear()
+	_display = null
+
+
+static func _mod_font(face: String) -> Font:
+	var path := UiStyle.font_path(face)
+	if path == "":
+		return null
+	if ResourceLoader.exists(path):
+		return load(path)
+	var f := FontFile.new()
+	return f if f.load_dynamic_font(path) == OK else null
+
+
 ## A HUD label: narrow font and a soft shadow instead of a hard outline.
-static func label(size: int, weight: int = 400, color: Color = Ink.BONE) -> Label:
+static func label(size: int, weight: int = 400, color: Color = UiStyle.bone) -> Label:
 	var l := Label.new()
 	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	l.add_theme_font_override("font", font(weight))
@@ -83,7 +96,7 @@ static func shadow(c: Control) -> void:
 
 
 ## A label in the display face. Set the text with .to_upper().
-static func caption(size: int, color: Color = Ink.BONE) -> Label:
+static func caption(size: int, color: Color = UiStyle.bone) -> Label:
 	var l := label(size, 700, color)
 	l.add_theme_font_override("font", display())
 	return l

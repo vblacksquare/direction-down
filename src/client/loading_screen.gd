@@ -108,8 +108,8 @@ class MapPlan:
 		for corner: Vector2 in [Vector2(0, 0), Vector2(1, 0), Vector2(0, 1), Vector2(1, 1)]:
 			var at := map.position + map.size * corner
 			var inward := (Vector2(0.5, 0.5) - corner) * 2.0 * arm
-			draw_line(at, at + Vector2(inward.x, 0.0), Color(Ink.BONE, 0.7), 2.0)
-			draw_line(at, at + Vector2(0.0, inward.y), Color(Ink.BONE, 0.7), 2.0)
+			draw_line(at, at + Vector2(inward.x, 0.0), Color(UiStyle.bone, 0.7), 2.0)
+			draw_line(at, at + Vector2(0.0, inward.y), Color(UiStyle.bone, 0.7), 2.0)
 
 	func _draw_piece(piece: Array, origin: Vector2, block: float) -> void:
 		var age := clampf(piece[3] / SETTLE, 0.0, 1.0)
@@ -134,23 +134,23 @@ class MapPlan:
 					draw_line(Vector2(rect.position.x, y), Vector2(rect.end.x, y), _bone(0.3 * light), 1.0)
 					y += block * 0.4
 			Mark.SPAWN:
-				draw_rect(rect, Color(Ink.SPIRIT, 0.9), false, 2.0)
-				draw_circle(rect.get_center(), block * 0.45 * eased, Ink.SPIRIT)
+				draw_rect(rect, Color(UiStyle.spirit, 0.9), false, 2.0)
+				draw_circle(rect.get_center(), block * 0.45 * eased, UiStyle.spirit)
 			Mark.TARGET:
-				draw_rect(rect, Color(Ink.BLOOD, 0.9), false, 2.0)
-				draw_line(rect.position, rect.end, Color(Ink.BLOOD, 0.9), 2.0)
+				draw_rect(rect, Color(UiStyle.blood, 0.9), false, 2.0)
+				draw_line(rect.position, rect.end, Color(UiStyle.blood, 0.9), 2.0)
 				draw_line(Vector2(rect.end.x, rect.position.y), Vector2(rect.position.x, rect.end.y),
-					Color(Ink.BLOOD, 0.9), 2.0)
+					Color(UiStyle.blood, 0.9), 2.0)
 
 	static func _bone(alpha: float) -> Color:
-		return Color(Ink.BONE, minf(alpha, 1.0))
+		return Color(UiStyle.bone, minf(alpha, 1.0))
 
 
 func _init() -> void:
 	name = "Loading"
 	layer = LAYER
 	_back = ColorRect.new()
-	_back.color = Ink.INK
+	_back.color = UiStyle.ink
 	_back.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_back.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_back)

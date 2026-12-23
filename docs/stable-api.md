@@ -168,6 +168,30 @@ another enemy after the first one's death: compare `gen` before using one you ke
 | `func distance_outside(p: Vector3) -> float` | Metres past the border |
 | `var weather: WeatherClock` | WeatherClock |
 
+### Hud
+
+`world.hud` and `ctx.hud` of "hud.ready", on clients.
+
+| Member | |
+| --- | --- |
+| `func part(part_name: String) -> HudPart` | A named part (HudPart), to hide, move, restyle or replace |
+| `func part_names() -> PackedStringArray` | All the names |
+| `func toast(text: String, color: Color = UiStyle.bone) -> void` | Shows a message at the top |
+
+### HudPart
+
+`world.hud.part(name)`.
+
+| Member | |
+| --- | --- |
+| `var control: Control` | The game's own Control, to restyle |
+| `var replacement: Control` | What a mod put in its place, or null |
+| `var hidden` |  |
+| `func hide() -> void` |  |
+| `func show() -> void` |  |
+| `func place(preset: Control.LayoutPreset, offset: Vector2 = Vector2.ZERO) -> void` | Pins it to a point of the screen |
+| `func replace(c: Control) -> void` | Shows a Control of the mod's own instead |
+
 ### GroundTracks
 
 `world.tracks`, on clients that draw; null elsewhere.

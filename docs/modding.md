@@ -1436,6 +1436,16 @@ mods.
 | `menu.ready` | `menu, box` (the main menu's column of buttons: add your own) |
 | `hud.ready` | `world, hud` (a CanvasLayer: add your own Controls) |
 | `lobby.ready` | `screen, box` (the lobby's column of server settings and mods: add your own) |
+| `ui.theme` | `theme` (Godot's default theme, in the game's look): change styleboxes, fonts, sizes and icons of all controls; the type `InkPanel` with a stylebox `panel` replaces the slabs of ink. Emitted at start and when UiStyle changes |
+| `hud.toast` | `world, hud, text, color, cancel`: a message is about to show at the top; change it or cancel it to show your own |
+| `hud.pickup` | `world, hud, item` (ItemDef), `cancel`: the band about an item just picked up is about to show |
+| `spectator.changed` | `world, panel, box, player` (the watched Player or null): the panel of a dead player appears or watches another; `box` stays between calls |
+| `select.ready` | `screen, box` (the column of characters), `info` (the panel on the right): the character selection is built |
+| `select.picked` | `screen, character` (CharacterDef), `box`: the panel on the right was filled anew for a character; add your own Controls to `box` |
+| `pause.ready` | `menu, box` (the column of buttons of the in-game menu, Esc) |
+| `settings.page` | `screen, box, buttons`: the settings page was filled, anew after "Defaults" or a preset; `buttons` stay between calls |
+| `mods.page` | `screen, box, buttons`: the mods page was filled, anew after every change; `buttons` stay between calls |
+| `summary.shown` | `screen, summary` (RunStats.summary), `box` (lines for the team), `cards` (one per player, in the order of `summary.players`), `footer` (the buttons `Again`, `Lobby`, `Menu`): the end screen is filled; `box` and `cards` are anew every time, `footer` stays |
 | `client.event` | `world, kind, args, cancel`: an event from the server, see below; `cancel` skips the game's own effect |
 | `client.run_started` | `world, joined` (true: this client just entered the match, maybe in the middle of a run; false: the next run of the same match): drop what you kept of the last run |
 | `client.tick` | `world, delta`: every frame of a match, also while it is paused (`world.paused`; `delta` is 0 then) |
@@ -1523,6 +1533,94 @@ func _on_event(ctx: Dictionary) -> void:
 
 The tables are generated from the `Hooks.declare(...)` calls (`src/shared/hook_list.gd`):
 `godot --headless --path . --script res://tools/gen_hook_docs.gd`.
+
+## Changing the interface
+
+What is already on screen is changed without replacing scripts, in three places. Each is for `client` and `both` mods.
+
+**Colours and fonts, the whole interface at once.** `api.ui_theme` takes `colors` and `fonts`, both optional:
+
+```gdscript
+api.ui_theme({
+	"colors": {"bone": Color("#ffd9a0"), "mana": Color("#66aaff")},
+	"fonts": {"display": "fonts/heading.ttf"},  # a file of the mod
+})
+```
+
+| Colour | What it paints |
+| --- | --- |
+| `ink` | slabs, and text on a light slab |
+| `bone` | text, icons, health |
+| `spirit` | what is ready, the focus |
+| `blood` | danger |
+| `gold`, `raised` | notices; fields, buttons and cards |
+| `text`, `text_dim`, `dim`, `track`, `hp`, `hp_trail`, `barrier`, `mana` | follow `bone`, `blood` or `spirit` unless set |
+
+The fonts are `regular`, `semibold`, `bold` (running text) and `display` (headings, buttons, numbers). Of two mods
+that set the same colour the later one wins.
+
+**Shapes of the controls.** The hook `ui.theme` gets Godot's default theme with the game's look in it: change any
+stylebox, font size or icon. A stylebox `panel` of the type `InkPanel` replaces the slabs of ink of the HUD.
+
+**Parts of the HUD.** In `hud.ready`, `ctx.hud.part(name)` returns a `HudPart`:
+
+- `hide()`, `show()`;
+- `place(preset, offset)`: pins it elsewhere, `offset` pixels from that point of the screen;
+- `replace(control)`: your Control stands in its place, sized by its `custom_minimum_size`; updating it is up to you
+  (`client.tick`, `client.event`);
+- `control`: the game's own Control, to restyle (`modulate`, theme overrides).
+
+The game goes on updating a part that is hidden or replaced, and a replacement or a moved part is shown and dimmed
+when the original would be (not while dead, under the sheet, without a boss). Parts don't depend on each other, so
+mods that change different ones work together; of two that replace the same one the later wins.
+
+| Name | |
+| --- | --- |
+| `vitals` | the block bottom left; inside it `health_number`, `health_max`, `health_bar`, `barrier`, `effects`, `mana` |
+| `abilities`, `movement` | ability slots bottom right; movement skills bottom centre |
+| `gold`, `items` | money and the item strip |
+| `timer` | the block top right; inside it `difficulty` and `time` |
+| `minimap`, `team` | the map; the other players |
+| `boss_bar`, `evacuation_bar`, `elite_tag`, `enemy_bars` | the boss's health; the way off the planet; the aimed elite's name; bars over enemies |
+| `crosshair`, `charge`, `hit_marker`, `damage_indicator` | the crosshair's lines, the charge round it, the mark of a hit, the side a hit came from |
+| `pickup`, `toasts`, `hint`, `center` | the picked up item's band; messages on top; the interact prompt; big messages |
+| `spectator` | the panel of a dead player |
+
+`hud.toast` and `hud.pickup` let a mod show messages and picked up items its own way (`ctx.cancel`).
+
+```gdscript
+extends ModBase
+## A plain health bar at the top of the screen instead of the game's, and no minimap.
+
+var _bar := ProgressBar.new()
+
+
+func _mod_init() -> void:
+	api.on("hud.ready", _on_hud_ready)
+	api.on("client.tick", _on_tick)
+
+
+func _on_hud_ready(ctx: Dictionary) -> void:
+	_bar = ProgressBar.new()
+	_bar.custom_minimum_size = Vector2(320, 18)
+	ctx.hud.part("health_bar").replace(_bar)
+	ctx.hud.part("health_bar").place(Control.PRESET_CENTER_TOP, Vector2(0, 8))
+	ctx.hud.part("minimap").hide()
+
+
+func _on_tick(ctx: Dictionary) -> void:
+	var p: Player = ctx.world.local_player
+	if p and is_instance_valid(_bar):
+		_bar.max_value = p.stats["max_health"]
+		_bar.value = p.hp
+```
+
+**Screens** have their own hooks, each with the boxes to add to: `menu.ready`, `lobby.ready`, `select.ready` and
+`select.picked`, `pause.ready`, `settings.page`, `mods.page`, `profile.page`, `items.page`, `summary.shown`,
+`spectator.changed`, `client.loading`. Buttons can be found by name, to hide or restyle them:
+`ctx.box.get_node("Quit").hide()`. The main menu has `Play`, `Connect`, `Items`, `Stats`, `Mods`, `Settings`, `Quit`;
+the in-game menu `Resume`, `Items`, `Settings`, `Leave`; the lobby (`ctx.screen.find_child(name, true, false)`) `Leave`,
+`Settings`, `Character`, `Ready`; the end screen's `footer` `Again`, `Lobby`, `Menu`.
 
 ## State and timers of a mod
 

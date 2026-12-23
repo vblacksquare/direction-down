@@ -40,12 +40,13 @@ func _ready() -> void:
 	if Net.has_arg("server"):
 		_run_server()
 		return
-	UiTheme.install()
 	Settings.load_file()
 	Profile.load_file()
 	Settings.apply()
 	InputSetup.apply()
 	Mods.load_all("client")
+	# After the mods: theirs is the look it puts in.
+	UiTheme.install()
 	TranslationServer.set_locale(Mods.language(Settings.values.language))
 	InputSetup.apply_mods()
 	AbilityBinds.load_saved()

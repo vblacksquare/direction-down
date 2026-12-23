@@ -81,6 +81,11 @@ var _calm_alpha := 1.0
 var _last_life := -1.0
 ## ability id -> charges last frame
 var _last_charges: Dictionary = {}
+## name -> HudPart
+var _parts: Dictionary = {}
+var _root: Control
+## Out of sight: the controls a mod has replaced.
+var _stash: Control
 
 
 func _ready() -> void:
@@ -88,6 +93,10 @@ func _ready() -> void:
 	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(root)
 	root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_root = root
+	_stash = Control.new()
+	_stash.visible = false
+	add_child(_stash)
 
 	enemy_bars = EnemyBars.new()
 	root.add_child(enemy_bars)
@@ -126,7 +135,7 @@ func _ready() -> void:
 	danger.add_theme_constant_override("separation", 0)
 	danger.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	timer_row.add_child(danger)
-	_difficulty_label = HudStyle.caption(18, HudStyle.DIM)
+	_difficulty_label = HudStyle.caption(18, UiStyle.dim)
 	danger.add_child(_difficulty_label)
 	_difficulty_bar = HudWidgets.DifficultyBar.new()
 	danger.add_child(_difficulty_bar)
@@ -167,9 +176,9 @@ func _ready() -> void:
 	facts.add_theme_constant_override("separation", 10)
 	facts.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	vbox.add_child(facts)
-	_hp_max_label = HudStyle.caption(18, HudStyle.DIM)
+	_hp_max_label = HudStyle.caption(18, UiStyle.dim)
 	facts.add_child(_hp_max_label)
-	_barrier_label = HudStyle.caption(18, HudStyle.BARRIER)
+	_barrier_label = HudStyle.caption(18, UiStyle.barrier)
 	facts.add_child(_barrier_label)
 	_effects_label = RichTextLabel.new()
 	_effects_label.bbcode_enabled = true
@@ -189,11 +198,11 @@ func _ready() -> void:
 	mana_row.add_theme_constant_override("separation", 8)
 	mana_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	vbox.add_child(mana_row)
-	_mana_bar = HudWidgets.ThinBar.new(HudStyle.MANA, 9)
+	_mana_bar = HudWidgets.ThinBar.new(UiStyle.mana, 9)
 	_mana_bar.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_mana_bar.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	mana_row.add_child(_mana_bar)
-	_mana_label = HudStyle.caption(18, HudStyle.MANA)
+	_mana_label = HudStyle.caption(18, UiStyle.mana)
 	mana_row.add_child(_mana_label)
 
 	# Bottom right: abilities, five to a row, further rows above (a mod may add any number).
@@ -233,7 +242,7 @@ func _ready() -> void:
 	pick_row.add_child(pick_text)
 	_pickup_name = HudStyle.caption(21)
 	pick_text.add_child(_pickup_name)
-	_pickup_text = HudStyle.label(15, 400, Color(Ink.BONE, 0.8))
+	_pickup_text = HudStyle.label(15, 400, Color(UiStyle.bone, 0.8))
 	pick_text.add_child(_pickup_text)
 	_pickup.visible = false
 
@@ -255,10 +264,13 @@ func _ready() -> void:
 
 	var crosshair := Control.new()
 	crosshair.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	crosshair.draw.connect(func() -> void:
+	var lines := Control.new()
+	lines.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	lines.draw.connect(func() -> void:
 		for d: Vector2 in [Vector2.UP, Vector2.DOWN, Vector2.LEFT, Vector2.RIGHT]:
-			crosshair.draw_line(d * 6.0, d * 13.0, Color(0, 0, 0, 0.5), 4.0)
-			crosshair.draw_line(d * 6.0, d * 13.0, Ink.BONE, 2.0))
+			lines.draw_line(d * 6.0, d * 13.0, Color(0, 0, 0, 0.5), 4.0)
+			lines.draw_line(d * 6.0, d * 13.0, UiStyle.bone, 2.0))
+	crosshair.add_child(lines)
 	_charge = HudWidgets.ChargeArc.new()
 	crosshair.add_child(_charge)
 	crosshair.set_anchors_preset(Control.PRESET_CENTER)
@@ -278,7 +290,7 @@ func _ready() -> void:
 	hint_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_hint.add_child(hint_box)
 	hint_box.add_child(_hint_label)
-	_hint_bar = HudWidgets.ThinBar.new(Ink.SPIRIT, 8)
+	_hint_bar = HudWidgets.ThinBar.new(UiStyle.spirit, 8)
 	hint_box.add_child(_hint_bar)
 	_hint.visible = false
 
@@ -309,10 +321,66 @@ func _ready() -> void:
 	run_screen.lobby_pressed.connect(func() -> void: world.request_lobby())
 	run_screen.menu_pressed.connect(func() -> void: world.leave_requested.emit())
 
+	_part("enemy_bars", enemy_bars)
+	_part("damage_indicator", _hit)
+	_part("gold", gold)
+	_part("items", _items_box)
+	_part("timer", timer_strip)
+	_part("difficulty", danger, "timer")
+	_part("time", _timer_label, "timer")
+	_part("minimap", _minimap)
+	_part("team", _team_box)
+	_part("vitals", vitals)
+	_part("health_number", _hp_label, "vitals")
+	_part("health_max", _hp_max_label, "vitals")
+	_part("barrier", _barrier_label, "vitals")
+	_part("effects", _effects_label, "vitals")
+	_part("health_bar", _hp_bar, "vitals")
+	_part("mana", mana_row, "vitals")
+	_part("abilities", _abilities)
+	_part("movement", _movement)
+	_part("pickup", _pickup)
+	_part("boss_bar", _boss_bar)
+	_part("evacuation_bar", _evacuation_bar)
+	_part("toasts", _toasts)
+	_part("crosshair", lines, "", crosshair)
+	_part("charge", _charge, "", crosshair)
+	_part("hit_marker", hit_marker, "", crosshair)
+	_part("elite_tag", _elite_tag)
+	_part("hint", _hint)
+	_part("center", _center_band)
+	_part("spectator", spectator_panel)
+
+
+## `block`: the part it sits in, "" for none; `outer`: the same as a control that is no part.
+func _part(part_name: String, control: Control, block: String = "", outer: Control = null) -> void:
+	control.name = part_name.to_pascal_case()
+	if block != "":
+		outer = (_parts[block] as HudPart).control
+	_parts[part_name] = HudPart.new(control, _root, _stash, _sheet, outer)
+
+
+## A part of the HUD by its name (part_names(), docs/modding.md), to hide, move, restyle or replace; null for a name
+## there is no part of.
+func part(part_name: String) -> HudPart:
+	if not _parts.has(part_name):
+		Mods.report("hud: no part \"%s\"%s" % [part_name, ModCheck.hint(part_name, _parts.keys())])
+	return _parts.get(part_name)
+
+
+func part_names() -> PackedStringArray:
+	return PackedStringArray(_parts.keys())
+
 
 func _process(delta: float) -> void:
 	if world == null:
 		return
+	_update(delta)
+	for p: HudPart in _parts.values():
+		p.sync()
+
+
+func _update(delta: float) -> void:
 	_minimap.world = world
 	var t := int(world.run_time)
 	_timer_label.text = "%02d:%02d" % [t / 60, t % 60]
@@ -333,7 +401,7 @@ func _process(delta: float) -> void:
 	var barrier: float = p.barrier[0] + p.barrier[1] + p.barrier[2]
 	_hp_bar.set_values(p.hp, max_hp, barrier, delta)
 	_hp_label.text = str(ceili(p.hp))
-	_hp_label.modulate = Ink.BLOOD if _hp_bar.is_low() else Color.WHITE
+	_hp_label.modulate = UiStyle.blood if _hp_bar.is_low() else Color.WHITE
 	_hp_max_label.text = "/ %d" % roundi(max_hp)
 	_barrier_label.visible = barrier >= 1.0
 	_barrier_label.text = "+%d" % roundi(barrier)
@@ -390,7 +458,8 @@ func _update_sheet(p: Player) -> void:
 	# Between the panels.
 	_boss_bar.pivot_offset = Vector2(_boss_bar.size.x * 0.5, 0.0)
 	_boss_bar.scale = Vector2.ONE * (BOSS_BAR_SHRUNK if sheet else 1.0)
-	_sheet.set_strip_top(_boss_bar.get_global_rect().end.y + 6.0 if _boss_bar.visible else StatSheet.TOP)
+	var under_boss: bool = _boss_bar.is_visible_in_tree() and not (_parts["boss_bar"] as HudPart).moved()
+	_sheet.set_strip_top(_boss_bar.get_global_rect().end.y + 6.0 if under_boss else StatSheet.TOP)
 	var at := _sheet.get_global_mouse_position()
 	var tip := {}
 	if sheet:
@@ -477,6 +546,8 @@ func refresh_items() -> void:
 
 ## The band at the bottom: the item's icon, name in its rarity colour, its short phrase and what it raised by how much.
 func pickup(def: ItemDef) -> void:
+	if Hooks.emit("hud.pickup", {"world": world, "hud": self, "item": def, "cancel": false}).get("cancel", false):
+		return
 	var p := world.local_player if world else null
 	var stacks: int = p.items.get(def.id, 1) if p else 1
 	var color := Content.rarity_color(def.rarity)
@@ -563,11 +634,11 @@ func _update_team() -> void:
 			row.add_child(box)
 			var name_label := HudStyle.caption(20)
 			box.add_child(name_label)
-			var bar := HudWidgets.ThinBar.new(HudStyle.HP, 7)
+			var bar := HudWidgets.ThinBar.new(UiStyle.hp, 7)
 			bar.custom_minimum_size.x = 120
 			bar.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 			box.add_child(bar)
-			var state := HudStyle.caption(14, HudStyle.DIM)
+			var state := HudStyle.caption(14, UiStyle.dim)
 			box.add_child(state)
 			_team_box.add_child(row)
 			_team[peer] = {"strip": row, "name": name_label, "bar": bar, "state": state}
@@ -577,7 +648,7 @@ func _update_team() -> void:
 		(t.state as Label).text = TeammateInfo.status(p).to_upper()
 		var share: float = p.hp / maxf(p.stats.get("max_health", 100.0), 1.0) if p.alive else 0.0
 		(t.bar as HudWidgets.ThinBar).set_ratio(share)
-		(t.bar as HudWidgets.ThinBar).set_color(Ink.BLOOD if share < HudStyle.LOW_HP else HudStyle.HP)
+		(t.bar as HudWidgets.ThinBar).set_color(UiStyle.blood if share < HudStyle.LOW_HP else UiStyle.hp)
 		(t.strip as Control).modulate.a = 1.0 if p.alive else 0.45
 	for peer: int in _team.keys():
 		if not world.players.has(peer):
@@ -585,9 +656,13 @@ func _update_team() -> void:
 			_team.erase(peer)
 
 
-func toast(text: String, color: Color = Ink.BONE) -> void:
-	var label := HudStyle.caption(24, color)
-	label.text = text.to_upper()
+func toast(text: String, color: Color = UiStyle.bone) -> void:
+	var ctx := {"world": world, "hud": self, "text": text, "color": color, "cancel": false}
+	Hooks.emit("hud.toast", ctx)
+	if ctx.cancel:
+		return
+	var label := HudStyle.caption(24, ctx.color)
+	label.text = str(ctx.text).to_upper()
 	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_toasts.add_child(label)
 	var tw := label.create_tween().set_ignore_time_scale()  # news come in a pause too

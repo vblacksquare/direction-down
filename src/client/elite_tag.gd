@@ -14,7 +14,7 @@ func _init() -> void:
 	horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	add_theme_font_override("font", HudStyle.display())
 	add_theme_font_size_override("font_size", 22)
-	add_theme_color_override("font_outline_color", Ink.INK)
+	add_theme_color_override("font_outline_color", UiStyle.ink)
 	add_theme_constant_override("outline_size", 8)
 	set_anchors_preset(Control.PRESET_CENTER)
 	grow_horizontal = Control.GROW_DIRECTION_BOTH
