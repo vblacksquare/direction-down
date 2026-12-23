@@ -1684,6 +1684,8 @@ mods.
 | `music.update` | `world` (null in the menu), `track, intensity` (0..1): both may be changed; every frame |
 | `profile.recorded` | `profile` (a copy), `run` (the record just credited): the local profile changed at a run's end or on leaving one |
 | `profile.page` | `screen, box, profile` (a copy): the statistics page; add your own Controls to `box` |
+| `pad.rumble` | `kind` (`hurt`, `blow`, `quake`, `warning`, `roar`, or a mod's own), `weak, strong, seconds, cancel`: the gamepad is about to shake |
+| `pad.aim_assist` | `player, target` (position), `scale` (of the turning), `pull` (yaw and pitch of this frame), `strength, cancel`: the help in aiming is about to turn the camera |
 | `sheet.tip` | `player, tip`: the character sheet (Tab) or the HUD (Alt) tells about what the cursor is on. Change `tip`: `title`, `color`, `level`, `icon` (a texture), `badge` (a text in the level's place), `kind` (the line under the title), `time` (`[seconds left, of how many]`), `about` (BBCode), `stats` (lines of numbers), `effects` (what it puts on enemies: `{title, color, icon, text}` each), `upgrades` (lines), `cost` (mana), `cooldown` (seconds), `lore`, `foot` |
 | `items.page` | `screen, item` (its ItemDef), `known` (false: not found yet, don't give it away), `box`: the item browser shows an item; add your own Controls to `box` |
 | `enemy.bars` | `world, bars`: every frame, before the health bars over enemies are drawn. Change, add or remove entries of `bars`: `key` (tells one bar from the others), `slots` (one enemy, or a crowd of one type), `count, name, color, share` (0..1), `text` (on the bar), `effects` ([effect index, number] each), `position` (above the head), `wide` |
@@ -1964,14 +1966,8 @@ A mod needs no code to work with a gamepad.
   (LB and RB), `pad_focus() -> Control`, `pad_look(stick, zoom, delta)` and `pad_reset()`.
 - **Hints.** Name a key with `Binds.hint(action)` (abilities: `AbilityBinds.key_text(id)`), not with a fixed
   letter: it gives the key or the pad's button, whichever the player used last. `Gamepad.active` says which.
-- **Looks of it.** Client hooks:
-
-| Hook | Data |
-|---|---|
-| `pad.rumble` | `kind` (`hurt`, `blow`, `quake`, `warning`, `roar`, or a mod's own), `weak, strong, seconds, cancel`: the gamepad is about to shake |
-| `pad.aim_assist` | `player, target` (position), `scale` (of the turning), `pull` (yaw, pitch this frame), `strength, cancel`: the help in aiming is about to turn the camera |
-
-A client mod shakes the pad with `Rumble.play(kind, scale)` and adds kinds to `Rumble.kinds`
+- **Rumble and aim.** The client hooks `pad.rumble` and `pad.aim_assist` (see "Client hooks") change or cancel
+  them. A client mod shakes the pad with `Rumble.play(kind, scale)` and adds kinds to `Rumble.kinds`
 (`[weak, strong, seconds]`); the player's switch and strength hold for them too.
 
 ## Player settings

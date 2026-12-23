@@ -301,6 +301,12 @@ func _check_rumble() -> void:
 	Rumble.play("quake")
 	_check("... as strong as set", snappedf(Rumble.last[2], 0.001), 0.425)
 	Settings.values.pad_rumble_strength = 1.0
+	var calm := func(ctx: Dictionary) -> void: ctx.cancel = true
+	Hooks.on("pad.rumble", calm)
+	Rumble.last = []
+	Rumble.play("hurt")
+	_check("... and a mod can stop it", Rumble.last, [])
+	Hooks.off("pad.rumble", calm)
 	Rumble.last = []
 	TestPad.key(KEY_Z)
 	Rumble.play("hurt")
