@@ -18,6 +18,9 @@ longer matches them.
 Only the server decides: change the state of the match there, not on a client. A slot of `EnemyWorld` is taken by
 another enemy after the first one's death: compare `gen` before using one you kept.
 
+The members below are also the safe ones to [patch](modding.md#patching-methods): a patch of any other method
+works, but an update may rename or change it.
+
 <!-- api:begin -->
 
 ### World

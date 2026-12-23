@@ -166,9 +166,13 @@ func _check_patched() -> void:
 	sources.append(_kit.source("toy", {}, {"toy.gd": TOY_SCRIPT, "child.gd": CHILD_SCRIPT}))
 	for letter: String in ["a", "b"]:
 		var wrap := WRAP.replace("%s_EXTRA", "1" if letter == "a" else "2").replace("%s", letter).replace("%%", "%")
-		sources.append(_kit.source("wrap_" + letter, {"requires": {"toy": "1.0.0"},
-			"patches": {TOY: "patches/toy.gd", COMBAT: "patches/combat.gd"}},
-			{"patches/toy.gd": wrap, "patches/combat.gd": WRAP_COMBAT % [2 if letter == "a" else 3, letter]}))
+		var patches := {TOY: "patches/toy.gd", COMBAT: "patches/combat.gd"}
+		if letter == "a":
+			# An autoload, whose instance is there before the patch.
+			patches["res://src/autoload/sfx.gd"] = "patches/sfx.gd"
+		sources.append(_kit.source("wrap_" + letter, {"requires": {"toy": "1.0.0"}, "patches": patches},
+			{"patches/toy.gd": wrap, "patches/combat.gd": WRAP_COMBAT % [2 if letter == "a" else 3, letter],
+			"patches/sfx.gd": "extends RefCounted\n\n\nfunc before_reset(self_, _args) -> void:\n\tself_.set_meta(\"reset\", true)\n"}))
 	var bad := {
 		"bad_name": [{TOY: "p.gd"}, "func before_plains(_s, _a) -> void:\n\tpass\n",
 			"it has no method \"plains\" (did you mean \"plain\"?)"],
@@ -231,6 +235,9 @@ func _check_patched() -> void:
 	var child: Object = load("res://mods/toy/child.gd").new()
 	_check("a script that extends a patched one runs its patches through super()", child.plain(1),
 		"child a(b(3 2 x, )))+a+b")
+
+	Sfx.reset()
+	_check("in this process an autoload in use is patched too", Sfx.get_meta("reset", false), true)
 
 	var world := World.new()
 	add_child(world)

@@ -32,6 +32,20 @@ static func find(p_args: Dictionary, p_side: String) -> ModSet:
 	return out
 
 
+## A folder typed on the command line: a relative one is from where the game was started (on Windows, where that is not
+## known, from the game's folder), and when it runs from source also from the project.
+static func absolute(path: String) -> String:
+	if not path.is_absolute_path():
+		var from := OS.get_environment("PWD")
+		if OS.has_feature("editor"):
+			if from == "" or not DirAccess.dir_exists_absolute(from.path_join(path)):
+				from = ProjectSettings.globalize_path("res://")
+		elif from == "":
+			from = OS.get_executable_path().get_base_dir()
+		path = from.path_join(path)
+	return path.simplify_path().trim_suffix("/")
+
+
 ## Folder with external .pck mods.
 static func external_dir(p_args: Dictionary) -> String:
 	if p_args.has("mods-dir"):
@@ -147,8 +161,7 @@ func _discover_packs() -> Array[ModInfo]:
 func _discover_dev() -> Array[ModInfo]:
 	var out: Array[ModInfo] = []
 	for part: String in str(args.get("mod-dev", "")).split(",", false):
-		var folder := part if part.is_absolute_path() else ProjectSettings.globalize_path("res://").path_join(part)
-		folder = folder.simplify_path().trim_suffix("/")
+		var folder := absolute(part)
 		var pack_path := ModPacker.pack(folder)
 		if pack_path == "":
 			continue

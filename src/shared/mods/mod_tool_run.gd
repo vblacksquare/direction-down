@@ -19,11 +19,11 @@ func _ready() -> void:
 		return
 	var failed := ""
 	if Net.has_arg("pack-mod"):
-		failed = _pack(Boot.absolute(Net.arg("pack-mod")))
+		failed = _pack(ModSet.absolute(Net.arg("pack-mod")))
 	elif Net.has_arg("new-mod"):
 		failed = _new(Net.arg("new-mod"))
 	elif Net.has_arg("make-stubs"):
-		var folder := Boot.absolute(Net.arg("make-stubs"))
+		var folder := ModSet.absolute(Net.arg("make-stubs"))
 		var count := ModStubs.write(folder)
 		if count > 0:
 			print("[stubs] wrote %d classes into %s" % [count, folder.path_join("addons").path_join(ModPacker.STUBS)])
@@ -38,7 +38,7 @@ func _pack(folder: String) -> String:
 	var id := ModPacker.id_of(folder)
 	if id == "":
 		return "no valid mod.json with an id in %s" % folder
-	var into := Boot.absolute(Net.arg("out")) if Net.has_arg("out") else folder.path_join("build")
+	var into := ModSet.absolute(Net.arg("out")) if Net.has_arg("out") else folder.path_join("build")
 	DirAccess.make_dir_recursive_absolute(into)
 	var out := into.path_join(id + ".pck")
 	if not ModPacker.pack_to(folder, out):
@@ -50,7 +50,7 @@ func _pack(folder: String) -> String:
 func _new(id: String) -> String:
 	var beside := ProjectSettings.globalize_path("res://") if OS.has_feature("editor") \
 		else OS.get_executable_path().get_base_dir()
-	var folder := Boot.absolute(Net.arg("out")) if Net.has_arg("out") else beside.path_join("mods_src").path_join(id)
+	var folder := ModSet.absolute(Net.arg("out")) if Net.has_arg("out") else beside.path_join("mods_src").path_join(id)
 	var failed := ModScaffold.make(id, folder)
 	if failed != "":
 		return failed

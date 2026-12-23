@@ -49,6 +49,8 @@ func _check_json(folder: String) -> ModInfo:
 	if str(data.get("side", "both")) not in ModInfo.SIDES:
 		_problems.append("mod.json: \"side\" is one of %s%s" % [", ".join(ModInfo.SIDES),
 			ModCheck.hint(str(data.side), ModInfo.SIDES)])
+	if not data.get("patches", {}) is Dictionary:
+		_problems.append("mod.json: \"patches\" must be {\"res://script.gd\": \"patch.gd\"}")
 	if str(data.get("api", "")) == "":
 		_problems.append("mod.json: no \"api\" version (this game has %s)" % ModApi.VERSION)
 	var info := ModInfo.from_json(JSON.stringify(data), "res://mods".path_join(id).path_join("mod.json"))

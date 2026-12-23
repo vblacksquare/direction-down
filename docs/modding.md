@@ -1,9 +1,97 @@
 # Modding
 
 A mod is a folder `res://mods/<id>/` with a `mod.json` and an entry script. The base game is the mod
-`mods/core` and works exactly the same way, so it is the best example.
+`mods/core` and works exactly the same way, so it is the best example. New here? Follow
+[the tutorial](modding-tutorial.md): from nothing to a packed mod.
+
+## Contents
+
+<!-- toc:begin -->
+- [Making a mod](#making-a-mod)
+- [Tools](#tools)
+- [Files](#files)
+  - [Other languages](#other-languages)
+- [Build and install](#build-and-install)
+- [Patching methods](#patching-methods)
+- [In the mods menu](#in-the-mods-menu)
+- [Publish and share with a server](#publish-and-share-with-a-server)
+- [API (`api`)](#api-api)
+- [Stats and item texts](#stats-and-item-texts)
+- [Items that act](#items-that-act)
+- [Damage and barriers](#damage-and-barriers)
+- [Damage types](#damage-types)
+- [Currencies and prices](#currencies-and-prices)
+- [Objectives](#objectives)
+- [Pages and HUD parts of your own](#pages-and-hud-parts-of-your-own)
+- [End screen](#end-screen)
+- [Player profile](#player-profile)
+- [Enemies](#enemies)
+  - [Enemy behaviour](#enemy-behaviour)
+  - [Enemy deaths](#enemy-deaths)
+  - [Who lives where](#who-lives-where)
+  - [Factions, shields, auras and alarms](#factions-shields-auras-and-alarms)
+- [Camps](#camps)
+- [Level pieces](#level-pieces)
+- [Projectiles](#projectiles)
+  - [Hooks along the flight](#hooks-along-the-flight)
+- [Status effects](#status-effects)
+- [Movement](#movement)
+- [Abilities](#abilities)
+  - [Numbers in the tip](#numbers-in-the-tip)
+  - [Levels](#levels)
+  - [Aiming](#aiming)
+  - [Reacting to abilities](#reacting-to-abilities)
+  - [Lag compensation](#lag-compensation)
+- [Weight of blows](#weight-of-blows)
+- [Sounds](#sounds)
+- [The sound of a place](#the-sound-of-a-place)
+- [Life and small motion](#life-and-small-motion)
+- [Music](#music)
+- [Characters](#characters)
+  - [Machines with legs](#machines-with-legs)
+  - [Weapon classes](#weapon-classes)
+- [Accessories](#accessories)
+- [Visual effects and hero animations](#visual-effects-and-hero-animations)
+  - [Effects](#effects)
+  - [Animations](#animations)
+- [Map objects](#map-objects)
+  - [Altars](#altars)
+  - [Trade](#trade)
+- [Passing items](#passing-items)
+- [Elites](#elites)
+- [Bosses and finales](#bosses-and-finales)
+  - [Worn down and hit hard](#worn-down-and-hit-hard)
+- [Enemy movement](#enemy-movement)
+- [Dials](#dials)
+- [Rules](#rules)
+- [Game modes and levels](#game-modes-and-levels)
+  - [The journey](#the-journey)
+- [Difficulty and run modifiers](#difficulty-and-run-modifiers)
+  - [Stages of threat](#stages-of-threat)
+- [Achievements and unlocks](#achievements-and-unlocks)
+- [Journal](#journal)
+- [Weather](#weather)
+- [Marks on the ground](#marks-on-the-ground)
+- [Pings](#pings)
+- [Chat](#chat)
+- [Hooks](#hooks)
+  - [Client hooks](#client-hooks)
+- [Changing the interface](#changing-the-interface)
+- [State and timers of a mod](#state-and-timers-of-a-mod)
+  - [Keeping it with a saved run](#keeping-it-with-a-saved-run)
+- [Messages between server and clients](#messages-between-server-and-clients)
+- [Console commands](#console-commands)
+- [The intro](#the-intro)
+- [Gamepad](#gamepad)
+- [Hints for a newcomer](#hints-for-a-newcomer)
+- [Settings of your own](#settings-of-your-own)
+- [Player settings](#player-settings)
+- [Accessibility](#accessibility)
+<!-- toc:end -->
 
 ## Making a mod
+
+With the installed game alone, see [Tools](#tools); with its sources:
 
 ```bash
 tools/new_mod.sh my_mod                     # a new mod from templates/mod-template, in mods_src/my_mod
@@ -31,6 +119,30 @@ twice, names without texts, files that are not there, and scripts that don't com
 yours requires after its own. The game runs the same checks as it loads mods and writes them to the log.
 
 An error in a mod's code is reported once, with the mod's name; the other mods and the game go on.
+
+## Tools
+
+You need neither the sources of the game nor Godot to make a mod: the installed game is the tool (since API 1.18).
+Run its program with `--headless` and one of these after `--` (on macOS the program is
+`Direction Down.app/Contents/MacOS/Direction Down`, on Windows run it from a terminal):
+
+```bash
+direction-down --headless -- --new-mod=my_mod            # a new mod in mods_src/my_mod beside the game
+direction-down --headless -- --new-mod=my_mod --out=~/mods_src/my_mod
+direction-down --headless -- --check-mod=my_mod          # what is wrong with it; more folders: what it requires
+direction-down --headless -- --pack-mod=my_mod           # my_mod/build/my_mod.pck (--out=<folder> for elsewhere)
+direction-down --headless -- --make-stubs=my_mod         # the API stubs again, after an update of the game
+```
+
+Each exits with 1 when it fails or finds problems. A relative path is from the folder you run it from (on Windows,
+from the game's folder: give full paths there). `--check-mod` runs
+only the folders you name, none of your installed mods. With the sources, `tools/new_mod.sh` and `tools/check_mod.sh`
+do the same.
+
+**API stubs.** `--new-mod` also puts `addons/dd_api/` and a `project.godot` into the folder: open it as a project in
+Godot 4.8 and the editor completes and documents `ModApi`, `ModBase`, the definitions and the
+[stable members](stable-api.md) of `World` and the rest. They are declarations only, written from the game's own
+scripts, so they are as new as the game that wrote them. They are never packed into the mod.
 
 ## Files
 
@@ -84,6 +196,7 @@ such items into 256x256 icons.
   `"requires": {"other_mod": "1.2.0"}`. They start before yours whatever the order in the menu; if one is missing,
   too old, switched off or refused itself, yours is not started. A `both` mod can only require `both` mods.
 - `load_after` (optional): `["other_mod"]`, mods that have to come before yours if they are there.
+- `patches` (optional): methods of scripts your mod runs code with, see [Patching methods](#patching-methods).
 
 The joining player gets only the mods in the server's modpack, so list there what your mod requires, too.
 
@@ -133,14 +246,30 @@ Godot's import does not run on these files, so what it would have done does not 
 read, models get no levels of detail and no handling of node name suffixes such as `-col`, and textures are
 not compressed in video memory (they do get mipmaps). Each file is read once, when the game first needs it.
 
+**Files of a mod are ordinary resources** (since API 1.18). `load()` and `preload()` read the pictures (`.png`, `.jpg`,
+`.webp`, `.svg`), fonts (`.ttf`, `.otf`, `.woff`, `.woff2`), models (`.glb`, `.gltf`, as a `PackedScene`) and sounds
+(`.wav`, `.ogg`, `.mp3`) of a pack and of a `--mod-dev` folder, and so do the scenes (`.tscn`) and resources (`.tres`)
+that name them:
+
+```gdscript
+const ICON := preload("art/icon.png")                       # beside the script
+var panel: PackedScene = load(api.mod.dir.path_join("ui/panel.tscn"))
+```
+
+In a scene saved by the editor with your mod's folder as its project, the packers turn `res://art/icon.png` into the
+file's path in the game (`res://mods/<id>/art/icon.png`). Paths written in scripts are not touched: write them relative
+to the script, or from `api.mod.dir`. Under `--mod-dev` such a scene is packed the same way.
+
 Files under `overrides/` in the mod folder replace game files (`overrides/src/x.gd` → `res://src/x.gd`). This
 works for the game's sounds, music, textures, icons and models too, except the hero's model
 (`mods/core/models/player.glb`): give the characters another one instead, see [Characters](#characters).
 
-Replacing a script is the way to change what no definition or hook reaches. Packs are mounted before the game's scripts
-are loaded, so every one of them can be replaced, autoloads too, but for the few that find the mods (`boot.gd`,
-`mod_set.gd`, `mod_info.gd`, `mod_requirements.gd`, `pck_reader.gd`, `mod_packer.gd`). Mind the price: of two mods that replace the same script only one
-works, and an update of the game may break yours, so prefer a hook where there is one. Start from the script of the very
+Replacing a script is the last way to change what no definition or hook reaches; try a
+[patch of one method](#patching-methods) first. Packs are mounted before the game's scripts are loaded, so every one of
+them can be replaced, autoloads too, but for the few that find, mount and patch the mods (`boot.gd`, `mod_set.gd`,
+`mod_info.gd`, `mod_requirements.gd`, `pck_reader.gd`, `mod_packer.gd`, `mod_source.gd`, `mod_patches.gd`,
+`mod_patch_run.gd`, `mod_resource_loader.gd`). Mind the price: of two mods that replace the same script only one
+works, and an update of the game may break yours. Start from the script of the very
 version of the game you write for, and make the mod `both` if the server and the clients run it. If a replaced script does not
 compile, a server stops with the reason, and a client starts without the mod and says so in the "Моды" menu. Pack such a mod
 with the current `tools/pack_mod.gd`: an older one makes packs whose scripts an exported game ignores.
@@ -149,6 +278,69 @@ Load order and disabled mods are set in the "Моды" menu and stored in `user:
 (`[mods] order=[...] disabled=[...]`); `core` always loads first, the mod lower in the order wins.
 Changes apply on restart. The menu warns when two enabled packs contain the same file: it reads each
 pack's file table without mounting it, so no manifest is needed.
+
+## Patching methods
+
+A patch runs code of your mod before, after or around one method of a script of the game, and leaves the rest of the
+script alone, so several mods can change the same method (since API 1.18). Name the script and your patch in `mod.json`:
+
+```json
+{"id": "my_mod", "api": "1.18", "patches": {"res://src/server/combat.gd": "patches/combat.gd"}}
+```
+
+```gdscript
+# patches/combat.gd: a plain script. For a method X: before_X, after_X, around_X.
+var hits := 0
+
+
+# Before the method. Change args to change what it gets: Combat.deal(world, attacker, target, amount, dtype, proc, tags).
+func before_deal(_self, args: Array) -> void:
+	if args[1].get("kind") == "enemy":
+		args[3] *= 1.5
+
+
+# Around it: `next.call(args)` runs the other mods' patches and the method, and returns what it returned.
+func around_deal(next: Callable, _self, args: Array) -> Dictionary:
+	var out: Dictionary = next.call(args)
+	if out.get("killed", false):
+		hits += 1
+	return out
+
+
+# After it. Return something to replace the result, nothing (null) to leave it.
+func after_deal(_self, _args: Array, _result: Dictionary) -> void:
+	pass
+```
+
+| Patch method | |
+| --- | --- |
+| `before_X(self_, args)` | Every mod's, in load order |
+| `around_X(next, self_, args)` | The first mod's is outermost. Its return value is the method's; without `next.call(args)` the method does not run, nor the `around_` of later mods |
+| `after_X(self_, args, result)` | Every mod's, in load order, each given the result so far |
+
+- `self_` is the object whose method runs, or for a `static func` its script. `args` holds every parameter, defaults
+  filled in; `before_`, `around_` and `after_` see the same array.
+- The patch script has one instance, so its variables keep values between calls. It may use `Hooks`, `Content` and the
+  game's classes like any script of a mod.
+- For a method that awaits, `await next.call(args)` in `around_`; `before_` and `after_` may await too. A patch of a
+  method that does not await must not: the mod is refused that patch.
+- A typed method (`-> int`) wants the same type back from `around_`. For `-> void` the `result` of `after_` is null.
+- Only methods the script declares itself: an inherited one is patched where it is declared, and inner classes cannot
+  be. A subclass that overrides the method without `super` does not run your patch.
+- Any `res://` script can be patched, another mod's too (`res://mods/their_id/x.gd`), and one that a mod replaces with
+  `overrides/`: the patch then goes onto the replacement. Not the few that find and mount the mods (see above).
+- A patch runs in the processes that run your mod: a method only the server calls (`src/server/`) is patched by a
+  `both` or `server` mod, a picture's by `both` or `client`.
+- Only a patched method costs anything, and patched scripts alone are changed. `reload` does not apply a changed patch:
+  restart the game.
+- A patch of a script or method that is not there, with the wrong arguments or otherwise impossible, is refused as a
+  whole (that script's), with the reason and the closest name, in the log, the console's `mods` and `--check-mod`; the
+  mod runs without it. A patch that does not compile works like a replaced script that does not: a server stops, a
+  client starts without the mod.
+- `ModPatches.of("res://src/server/combat.gd", "deal")` lists the mods that patch a method.
+
+The methods in [stable-api.md](stable-api.md) keep their names and arguments, so patches of them last. Any other method
+may change with an update of the game; a refused patch tells you.
 
 ## In the mods menu
 

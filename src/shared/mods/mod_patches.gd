@@ -14,7 +14,7 @@ const CLOSED := ["res://src/autoload/boot.gd", "res://src/shared/mods/mod_set.gd
 	"res://src/shared/mods/mod_requirements.gd", "res://src/shared/mods/pck_reader.gd",
 	"res://src/shared/mods/mod_packer.gd", "res://src/shared/mods/mod_source.gd",
 	"res://src/shared/mods/mod_patches.gd", "res://src/shared/mods/mod_patch_run.gd",
-	"res://src/shared/mods/mod_resource_loader.gd", "res://src/shared/mods/mod_files.gd"]
+	"res://src/shared/mods/mod_resource_loader.gd"]
 ## A name is suggested when it is at least this similar (String.similarity) to the wrong one.
 const SUGGEST := 0.5
 
@@ -126,19 +126,15 @@ static func _apply_to(target: String, patches: Array) -> PackedStringArray:
 		ModPatchRun.chains.append(chain)
 		edits[method] = {"info": info, "as": moved, "call": call}
 	script.source_code = ModSource.rewrite(source, edits)
-	var err := script.reload()
-	if err == OK and script.can_instantiate():
+	# Keeping its state: tools and tests patch scripts that are in use already.
+	if script.reload(true) == OK and script.can_instantiate():
 		_patched[target] = [script, source]
 		applied[target] = by
 		print("[mods] patched %s: %s" % [target, ", ".join(by.keys().map(func(method: String) -> String:
 			return "%s (%s)" % [method, ", ".join(by[method])]))])
 		return broken
 	script.source_code = source
-	if err == ERR_ALREADY_IN_USE:
-		# Only where Boot did not apply them: tools and tests, whose autoloads are there already.
-		print("[mods] %s is in use, its patches take effect when the game starts" % target)
-		return broken
-	script.reload()
+	script.reload(true)
 	for entry: Array in patches:
 		var info: ModInfo = entry[0]
 		if info.id in used:
@@ -228,8 +224,7 @@ static func _revert() -> void:
 	for target: String in _patched:
 		var script: GDScript = _patched[target][0]
 		script.source_code = _patched[target][1]
-		if script.reload() != OK:
-			script.reload(true)
+		script.reload(true)
 	_patched.clear()
 	applied.clear()
 	ModPatchRun.clear()

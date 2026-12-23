@@ -61,7 +61,7 @@ static func parse_args(list: PackedStringArray) -> Dictionary:
 static func check_args(args: Dictionary) -> Dictionary:
 	var folders := PackedStringArray()
 	for part: String in str(args.get("check-mod", "")).split(",", false):
-		folders.append(absolute(part))
+		folders.append(ModSet.absolute(part))
 	var out := args.duplicate()
 	out["mod-dev"] = ",".join(folders)
 	out["mods-dir"] = "user://check_mods_none"
@@ -71,17 +71,6 @@ static func check_args(args: Dictionary) -> Dictionary:
 	if info is Dictionary and str(info.get("side", "")) == "server":
 		out["server"] = "true"
 	return out
-
-
-## A path typed on the command line: relative to the folder the game was started from.
-static func absolute(path: String) -> String:
-	if path.is_absolute_path():
-		return path.simplify_path().trim_suffix("/")
-	var from := OS.get_environment("PWD")
-	if from == "":
-		from = ProjectSettings.globalize_path("res://") if OS.has_feature("editor") \
-			else OS.get_executable_path().get_base_dir()
-	return from.path_join(path).simplify_path().trim_suffix("/")
 
 
 ## The mods already mounted for `side`, once; null if there are none and Mods has to look for them itself.
