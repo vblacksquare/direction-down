@@ -127,6 +127,7 @@ func _register_enemies() -> void:
 		"attack_range": 1.5,
 		"radius": 0.6,
 		"height": 1.5,
+		"hop": 1.0,  # over the small in its way
 		"cost": 16.0,
 		"gold": 12.0,
 		"min_difficulty": 2.0,
@@ -149,6 +150,7 @@ func _register_enemies() -> void:
 		"attack_cooldown": 1.3,
 		"radius": 0.5,
 		"height": 2.3,
+		"hop": 1.0,
 		"cost": 20.0,
 		"gold": 18.0,
 		"min_difficulty": 2.0,

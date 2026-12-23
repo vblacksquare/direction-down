@@ -924,6 +924,7 @@
 	"EFFECT_FERVOR_NAME": "Горячка",
 	"EFFECT_HASTE_NAME": "Порыв",
 	"RULE_ITEM_PROC_ENEMY_SHARE": "доля урона и эффектов предметов у врагов по сравнению с игроком",
+	"RULE_ENEMY_OVERLAP": "на какую долю радиусов враги могут входить друг в друга (1 — не расталкиваются)",
 	"ITEM_EMBER_ROUND_NAME": "Тлеющий патрон",
 	"ITEM_EMBER_ROUND_SHORT": "Поджигает: {dps} урона в секунду.",
 	"ITEM_EMBER_ROUND_DESC": "С шансом {chance} попадание поджигает на 3 с: {dps} урона в секунду за стак, до 5 стаков.",

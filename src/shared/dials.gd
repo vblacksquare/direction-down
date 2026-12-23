@@ -56,6 +56,8 @@ const RULES := {
 	"camp_count_scale": [1.0, 0.0, 5.0],
 	# What the behaviour of items (damage, effects) is worth on an enemy that carries them, next to a player.
 	"item_proc_enemy_share": [0.35, 0.0, 10.0],
+	# The share of their two radii enemies may sink into each other before they are moved apart (1: not at all).
+	"enemy_overlap": [0.1, 0.0, 1.0],
 	# Enemy attacks: seconds between two, before the first, and before a beam hits the same player again.
 	"enemy_attack_pause": [1.2, 0.0, 30.0], "enemy_attack_first_delay": [1.0, 0.0, 30.0],
 	"enemy_beam_rehit": [0.8, 0.1, 30.0],
