@@ -20,13 +20,3 @@ static func register(api: ModApi) -> void:
 			"border_color": 0.44, "saturation": 0.88, "contrast": 1.03, "water_color": 0.5},
 		"fall": {"count": 16000, "length": 0.95, "speed": 21.0, "wind": 7.5, "splashes": 1500,
 			"color": Color(0.62, 0.72, 0.84, 0.42)}})
-	# Something out there burned down: a dull, colourless day, flakes sinking slowly, here and there one still glowing.
-	api.weather({"id": "ash", "weight": 2.2, "min_time": 110.0, "max_time": 190.0, "cover": 0.62,
-		"cover_color": Color(0.36, 0.36, 0.38), "wind": 0.6, "sound": "amb_ash",
-		"air": {"sky_zenith": Color(0.92, 0.74, 0.6), "sky_horizon": Color(0.76, 0.68, 0.63), "sky_cloud": Color(0.68, 0.62, 0.59),
-			"sky_sun": 0.5, "cloud_cover": 1.5, "planet_light": 0.55, "planet_land": 0.55, "planet_air": 0.4, "sun_energy": 0.5,
-			"fog_color": Color(0.74, 0.67, 0.62), "fog_end": 0.32, "fog_max": 1.06, "mist_density": 1.8,
-			"mist_color": Color(0.72, 0.69, 0.67), "border_color": Color(0.72, 0.67, 0.64), "saturation": 0.72,
-			"water_color": Color(0.85, 0.76, 0.72), "water_clarity": 0.8},
-		"fall": {"count": 13000, "width": 0.055, "length": 0.055, "vary": 0.55, "speed": 1.1, "wind": 0.9, "sway": 0.45, "embers": 0.03,
-			"color": Color(0.46, 0.46, 0.48, 0.9)}})

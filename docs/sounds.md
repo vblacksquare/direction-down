@@ -146,7 +146,7 @@ Positional, with few voices each: with 300 enemies only the nearest few sound at
 | `ui_back`, `ui_error` | back, close and cancel buttons; a failed mod download | 1 each |
 | `amb_planet` | the level: wind, a drone on E, far groans (stereo) | loop |
 | `amb_pillar` | near a glowing crystal | loop |
-| `amb_rain`, `amb_storm`, `amb_ash` | the weather (`WeatherDef.sound`), over `amb_planet`: rain on leaves, a downpour with howling wind, an empty wind with ticking cinders (stereo, from recordings) | loop |
+| `amb_rain`, `amb_storm` | the weather (`WeatherDef.sound`), over `amb_planet`: rain on leaves, a downpour with howling wind (stereo, from recordings) | loop |
 | `thunder` | after a stroke of lightning, later and fainter the further it is (`WeatherDef.thunder_sound`) | 4 |
 
 ## Not made yet
