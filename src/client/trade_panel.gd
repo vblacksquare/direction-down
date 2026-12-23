@@ -1,8 +1,9 @@
 class_name TradePanel
 extends Control
 ## Client: the choices of a map object that sells or takes something (MapObjectDef.choices), as a panel over the game:
-## a card per choice, all of them focusable buttons, so mouse, keyboard and a pad work alike. It shows what the object
-## and the player's items say now, and closes on Esc, the interact key, walking away or the object being spent.
+## a card per choice, all of them focusable buttons, so mouse, keyboard and a pad work alike: it is a screen of the
+## gamepad's (PadNav), so the d-pad goes over the cards and the hero stays still. It shows what the object and the
+## player's items say now, and closes on Esc, the interact key, walking away or the object being spent.
 ## The server decides every choice (MapObjects.choose).
 
 const CARD := Vector2(230, 250)
@@ -46,6 +47,19 @@ static func open(p_world: World, id: int) -> TradePanel:
 	if not OS.has_feature("movie"):
 		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	return panel
+
+
+func _init() -> void:
+	add_to_group(PadNav.GROUP)
+
+
+func pad_focus() -> Control:
+	return cards.get_child(0) as Control if cards.get_child_count() > 0 else close_button
+
+
+## Gamepad B.
+func pad_back() -> void:
+	close()
 
 
 func _ready() -> void:
@@ -94,7 +108,6 @@ func _ready() -> void:
 	column.add_child(_empty)
 
 	close_button = Button.new()
-	close_button.text = Describe.t("TRADE_CLOSE")
 	close_button.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	close_button.pressed.connect(close)
 	column.add_child(close_button)
@@ -124,6 +137,9 @@ func _input(event: InputEvent) -> void:
 	if event.is_action_pressed("toggle_mouse") or event.is_action_pressed("ui_cancel") \
 			or event.is_action_pressed("interact"):
 		get_viewport().set_input_as_handled()
+		# Closing is all this press does: the hero gets no crouch or use out of it.
+		if Binds.is_pad(event):
+			Gamepad.take(event)
 		close()
 
 
@@ -172,6 +188,8 @@ func refresh() -> void:
 	var def := MapObjects.def_of(o)
 	var now: Array = def.choices.call(world, p, o) if def.choices.is_valid() else []
 	_gold.text = Describe.t("TRADE_GOLD") % int(p.gold)
+	# The key or the button, whichever the player holds now.
+	close_button.text = "%s  [%s]" % [Describe.t("TRADE_CLOSE"), Binds.hint("interact")]
 	var seen := str(now)
 	if seen == _shown:
 		return

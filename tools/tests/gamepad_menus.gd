@@ -36,6 +36,7 @@ func _run() -> void:
 	await _check_other_pages()
 	await _check_lobby()
 	await _check_in_match()
+	await _check_intro()
 	print("[test] gamepad_menus: %s" % ("ok" if _failed == 0 else "%d failed" % _failed))
 	get_tree().quit(1 if _failed > 0 else 0)
 
@@ -252,6 +253,26 @@ func _check_in_match() -> void:
 	window.queue_free()
 	console.queue_free()
 	await _frames(2)
+
+
+## The opening over the main menu: a button skips it and presses nothing behind it.
+func _check_intro() -> void:
+	var menu: MainMenu = await _open(MainMenu.new())
+	menu.show_home()
+	var over := CanvasLayer.new()
+	over.layer = _layer.layer + 1
+	add_child(over)
+	var intro := IntroScreen.new(Content.intro)
+	var finished := [0]
+	intro.finished.connect(func() -> void: finished[0] += 1)
+	over.add_child(intro)
+	await _frames(3)
+	TestPad.tap(JOY_BUTTON_A)
+	await _frames(3)
+	_check("A skips the intro", finished[0], 1)
+	_check("... and presses nothing behind it", menu.select.visible, false)
+	over.queue_free()
+	await _close()
 
 
 # --- Helpers -------------------------------------------------------------------

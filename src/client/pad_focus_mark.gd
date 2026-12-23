@@ -38,7 +38,8 @@ func _ready() -> void:
 ## Each frame. `screen` null hides it all.
 func show_for(screen: Node, control: Control, hints: bool) -> void:
 	_control = control
-	_bar.visible = hints and screen != null
+	# A screen with its own word about the buttons (pad_quiet) gets no bar.
+	_bar.visible = hints and screen != null and not screen.has_method("pad_quiet")
 	if _bar.visible:
 		var parts: PackedStringArray = [
 			"%s %s" % [PadGlyphs.button(JOY_BUTTON_A), tr("PAD_HINT_ACCEPT")]]

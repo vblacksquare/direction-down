@@ -45,6 +45,8 @@ func _init(p_def: IntroDef = null, p_stage: MenuStage = null) -> void:
 	_def = p_def if p_def else IntroDef.new()
 	_stage = p_stage
 	name = "Intro"
+	# Over the menu for the gamepad too: no press may reach the buttons behind it.
+	add_to_group(PadNav.GROUP)
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	var lines_time := 0.0
 	for entry: Array in _def.lines:
@@ -122,6 +124,15 @@ func finish() -> void:
 	_done = true
 	finished.emit()
 	queue_free()
+
+
+## The intro reads the gamepad itself (PadNav), and shows its own line about skipping.
+func pad_captures() -> bool:
+	return true
+
+
+func pad_quiet() -> bool:
+	return true
 
 
 ## Any key, mouse button or gamepad button skips; moving the mouse or a stick does not.

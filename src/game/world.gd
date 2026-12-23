@@ -1790,6 +1790,10 @@ func _uncover() -> void:
 func _build_next_level() -> void:
 	_building = true
 	_set_stopped(true)
+	# The terminal it was open on is left behind with its level.
+	var trade := hud.get_node_or_null("TradePanel") as TradePanel if hud else null
+	if trade:
+		trade.close()
 	# Another one may be named while this one is built.
 	var next := _next_level
 	GameModeDef.select(next.mode)

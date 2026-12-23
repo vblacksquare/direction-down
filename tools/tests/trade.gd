@@ -28,6 +28,7 @@ func _physics_process(_delta: float) -> void:
 	_check_terminal()
 	_check_exchanger()
 	_check_panel()
+	await _check_pad()
 	await _check_fit()
 	print("[test] trade: %s" % ("ok" if _failed == 0 else "%d failed" % _failed))
 	get_tree().quit(1 if _failed > 0 else 0)
@@ -176,6 +177,35 @@ func _check_panel() -> void:
 	Input.action_release("interact")
 	held._process(0.1)
 	_check("... and then goes", held.is_queued_for_deletion(), true)
+	_world.local_player = null
+
+
+## The panel with a gamepad alone: the d-pad goes over the cards, B closes it, and the hero gets no crouch out of it.
+func _check_pad() -> void:
+	TestPad.plug()
+	var pad := Gamepad.ensure_added(self)
+	var p := _player(1)
+	var object := _place("terminal", Vector3(0, 0, 45))
+	p.position = object.pos + Vector3(1.5, 0, 0)
+	p.gold = 45.0
+	p.items = {}
+	_world.objects.use(p, object)
+	_world.local_player = p
+	var panel := TradePanel.new()
+	panel.world = _world
+	panel.object_id = object.id
+	add_child(panel)
+	for i in 3:
+		await get_tree().process_frame
+	_check("it is the gamepad's screen", pad.nav.top() == panel, true)
+	TestPad.tap(JOY_BUTTON_DPAD_RIGHT)
+	await get_tree().process_frame
+	_check("the d-pad goes to the next card", get_viewport().gui_get_focus_owner() == panel.cards.get_child(1), true)
+	TestPad.tap(JOY_BUTTON_B)
+	await get_tree().process_frame
+	_check("B closes it", not is_instance_valid(panel) or panel.is_queued_for_deletion(), true)
+	_check("... and the hero gets no crouch out of it", Gamepad.taken("crouch"), true)
+	pad.queue_free()
 	_world.local_player = null
 
 
