@@ -659,6 +659,8 @@ func step(dt: float) -> void:
 	hunt.look(targets)
 	tactics.step(targets, dt)
 	var level := world.level
+	# With no tide nothing slows an enemy that water does not matter to: not worth two calls for each of them.
+	var dry := level.tide == null
 	var far2 := far * far
 	for i in size:
 		if alive[i] == 0:
@@ -776,7 +778,8 @@ func step(dt: float) -> void:
 			if alive[i] == 0:
 				continue
 			# Something in the way: round it with the swarm (flyers just close in and rise over it).
-			if not own and _look(i, def, p, target_pos, best_peer):
+			# (_look, not called in the steps between two looks)
+			if not own and (follow[i] == 1 if _step_count < look_at[i] else _look(i, def, p, target_pos, best_peer)):
 				var way := to / maxf(dist, 0.001)
 				if def.fly_height <= 0.0:
 					way = nav.direction(etype[i], p, best_peer)
@@ -880,7 +883,8 @@ func step(dt: float) -> void:
 			if _held_by >= 0 and not flies and not def.climbs and def.jump_height <= 0.0 and def.hop <= 0.0:
 				desired = _round(i, p, desired, _held_by, target_pos if best_peer >= 0 else p)
 			_stuck[i] = 1 if _held_by >= 0 else 0
-			steer = (desired + sep * 1.5).limit_length(1.0) * speed[i] * fx_speed[i] * pace_at(def, p)
+			var ground_pace := 1.0 if dry and def.water.is_empty() else pace_at(def, p)
+			steer = (desired + sep * 1.5).limit_length(1.0) * speed[i] * fx_speed[i] * ground_pace
 		var hv := Vector2(v.x, v.z).lerp(Vector2(steer.x, steer.z), blend)
 		# A jumper in the air keeps the line of its leap.
 		if (def.jump_height > 0.0 or def.hop > 0.0) and v.y != 0.0 and not flies:
@@ -920,7 +924,7 @@ func step(dt: float) -> void:
 			hunt.cling(i, p, target_pos, speed[i] * fx_speed[i], edt)
 		elif def.climbs:
 			if not hunt.walk_under(i, p, np, hv):
-				_climb(i, p, np, hv, speed[i] * fx_speed[i] * pace_at(def, p) * (0.0 if stunned else 1.0), edt, facing,
+				_climb(i, p, np, hv, speed[i] * fx_speed[i] * (1.0 if dry and def.water.is_empty() else pace_at(def, p)) * (0.0 if stunned else 1.0), edt, facing,
 					target_pos if best_peer >= 0 else p, best_peer)
 		else:
 			_walk(i, def, p, np, hv, v, edt, facing, stunned)
