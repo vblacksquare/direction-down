@@ -35,6 +35,7 @@ func _physics_process(_delta: float) -> void:
 	_check_loops()
 	_check_credit()
 	_check_mod_card()
+	_check_army_and_camps()
 	_check_crowd()
 	print("[test] effect_packs: %s" % ("ok" if _failed == 0 else "%d failed" % _failed))
 	get_tree().quit(1 if _failed > 0 else 0)
@@ -382,6 +383,62 @@ func _check_mod_card() -> void:
 
 ## 300 enemies and four players, each with two of every card, hitting into the crowd through the server's own tick
 ## while burns tick, shots fly and corpses burst. The same crowd with the stat cards alone is what it is measured by.
+## The army and the camps with every card in hand: each of them takes the cards' blows and dies by them, and a camp
+## whose guards fall so is cleared.
+func _check_army_and_camps() -> void:
+	_clear()
+	var all := {}
+	for def: ItemDef in Content.items.values():
+		if def.pack in ["base", "harvest", "brink"]:
+			all[def.id] = 3
+	var a := _player(1, all)
+	var survivors: Array[String] = []
+	var tried := 0
+	for def: EnemyDef in Content.enemies.values():
+		if def.faction != "army" and def.id != "nest_heart":
+			continue
+		tried += 1
+		var foe := _world.enemies.spawn(def.id, Vector3(0.0, _world.level.height_at(0.0, 8.0), 8.0), {}, 1.0)
+		for n in 300:
+			if not _world.enemies.alive[foe]:
+				break
+			_revive(a)
+			Combat.deal(_world, _ref(a), {"kind": "enemy", "id": foe}, 60.0, "physical", 1.0)
+			_tick()
+		if _world.enemies.alive[foe]:
+			survivors.append(def.id)
+		_clear()
+	_check("the army's units and the camps' hearts are there to be hit", tried >= 5, true)
+	_check("... and all of them die by hand with every card", survivors, [] as Array[String])
+
+	# The first tick with a hero starts the run, which lays out the level's camps.
+	_world._server_tick(DT)
+	_clear()
+	_world.objects.spawn()
+	_world.camps.plan()
+	var uncleared: Array[String] = []
+	for camp: Dictionary in _world.camps.list:
+		var home := a.position
+		for n in 400:
+			if camp.cleared:
+				break
+			_revive(a)
+			a.position = (camp.center as Vector3) + Vector3(3.0, 0.5, 0.0)
+			for member: Dictionary in camp.members:
+				if _world.enemies.alive[member.slot] and _world.enemies.gen[member.slot] == member.gen:
+					Combat.deal(_world, _ref(a), {"kind": "enemy", "id": member.slot}, 400.0, "physical", 1.0)
+			_world._server_tick(DT)
+			_world.events.clear()
+		a.position = home
+		if not camp.cleared:
+			uncleared.append(camp.kind)
+		_clear()
+	_check("... and every camp of the level is cleared that way", [_world.camps.list.is_empty(), uncleared],
+		[false, [] as Array[String]])
+	_world.camps.clear()
+	_clear()
+
+
 func _check_crowd() -> void:
 	var plain := _crowd(["base"])
 	var full := _crowd(["base", "harvest", "brink"])
