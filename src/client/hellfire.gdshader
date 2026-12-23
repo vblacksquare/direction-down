@@ -246,7 +246,7 @@ void fragment() {
 			float part = (float(i) + 1.0) / float(steps);
 			float after = mix(mix(part, part * (2.0 - part), 0.6), part * mix(part, 1.0, 0.35), level) * len;
 			float way = after - before;
-			float t = start + before + way * (0.5 + (jitter - 0.5) * 0.3);
+			float t = start + before + way * (0.5 + (jitter - 0.5) * 0.14);
 			before = after;
 			if (t > limit) {
 				break;
@@ -260,7 +260,7 @@ void fragment() {
 			}
 			float inside = run - arrival(q, floor_here - center.y);
 			// A long step reads a blurrier picture and never turns solid at once: no grain between the pixels.
-			float lod = clamp(log2(max(t * pixel, way * 0.22) / 0.05), 0.0, 5.5);
+			float lod = clamp(log2(max(t * pixel, way * 0.45) / 0.05), 0.0, 5.5);
 			float thick_way = min(way, 9.0);
 			// Gone smoothly at the end of the walk: no edge out there.
 			float fade = 1.0 - smoothstep(REACH * 0.55, REACH, t);
