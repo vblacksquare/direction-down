@@ -1,7 +1,7 @@
 extends RefCounted
-## What the base game lets a player earn, and what that opens: trade-off cards, other starting kits, colours for the
-## heroes and twists of a run. The characters, their usual kits and the cards of the other packs are open from the
-## start, and nothing here is stronger than what is: each thing opened is another way to play.
+## What the base game lets a player earn, and what that opens: other starting kits, colours for the heroes and twists
+## of a run. The characters, their usual kits and every card, the trade-off cards registered here too, are open from
+## the start, and nothing here is stronger than what is: each thing opened is another way to play.
 
 ## The pack of cards that each take something for what they give.
 const PACK := "vows"
@@ -84,18 +84,18 @@ var _order := 0
 
 func _achievements() -> void:
 	_achievement("first_blood", "kills", 1, [])
-	_achievement("first_planet", "planets", 1, [["item", "vow_weight"]])
+	_achievement("first_planet", "planets", 1, [])
 	_achievement("two_planets", "planets_run", 2, [["modifier", "giants"]], {"per_run": true})
-	_achievement("five_planets", "planets", 5, [["item", "vow_fever"]])
-	_achievement("stage_four", "stage", 4, [["item", "vow_blood"]], {"per_run": true})
+	_achievement("five_planets", "planets", 5, [])
+	_achievement("stage_four", "stage", 4, [], {"per_run": true})
 	_achievement("win_spearman", "win:spearman", 1, [["kit", "spearman_hollow"], ["skin", "deep"]])
 	_achievement("win_cyborg", "win:cyborg", 1, [["kit", "cyborg_salvaged"], ["skin", "bone"]])
 	_achievement("win_archer", "win:archer", 1, [["kit", "archer_cold"], ["skin", "dusk"]])
 	_achievement("win_all", "characters_won", 3, [["modifier", "haste"]])
-	_achievement("win_hard", "win_difficulty:hard", 1, [["item", "vow_glass"]])
+	_achievement("win_hard", "win_difficulty:hard", 1, [])
 	_achievement("win_merciless", "win_difficulty:merciless", 1, [["skin", "ash"]])
 	_achievement("win_twisted", "win_modifiers", 2, [["modifier", "swarm"]], {"per_run": true})
-	_achievement("win_deathless", "deathless_win", 1, [["item", "vow_luck"]])
+	_achievement("win_deathless", "deathless_win", 1, [])
 	_achievement("win_together", "team_win", 1, [["skin", "rust"]])
 	_achievement("revive", "revives", 1, [["modifier", "thin_air"]])
 	_achievement("revive_many", "revives", 15, [])

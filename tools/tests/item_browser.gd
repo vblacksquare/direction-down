@@ -1,6 +1,6 @@
 extends Node
 ## The pack of inborn abilities and the item browser: what is in the pack and where it shows, that nobody finds
-## its cards, the browser's packs, cards and details, unfound items as silhouettes, and its layout at several
+## its cards, the browser's packs, cards and details, items never found shown in full, and its layout at several
 ## window sizes. Exits with code 1 if a check fails.
 ##
 ## Usage: godot --headless --path . --script res://tools/tests/run.gd -- res://tools/tests/item_browser.gd
@@ -54,8 +54,8 @@ func _check_pack() -> void:
 			_check("%s's %s is in the pack" % [id, item_id], Content.items[item_id].pack, "innate")
 	_check("the sprint says how fast", "50%" in Describe.item(Content.items.skill_sprint, 1), true)
 	_check("the strafe says how far", "5.4 м" in Describe.item(Content.items.skill_dash, 1), true)
-	# The base pack against the harvest's 45 and the brink's 35.
-	_check("chests never draw the pack", [ItemBrowser.chance("innate"), snappedf(ItemBrowser.chance("base"), 0.1)], [0.0, 55.6])
+	# The base pack against the harvest's 45, the brink's 35 and the vows' 30.
+	_check("chests never draw the pack", [ItemBrowser.chance("innate"), snappedf(ItemBrowser.chance("base"), 0.1)], [0.0, 47.6])
 	_check("who has the bow", ItemBrowser.sources(Content.items.bow), PackedStringArray(["С начала забега есть у персонажей: Лучник."]))
 	_check("every rarity has a name", Content.rarities.keys().filter(
 		func(id: String) -> bool: return Content.rarity_name(id) == id), [])
@@ -90,16 +90,17 @@ func _check_browser() -> void:
 	await _frames(2)
 	_check("a card for each pack", page._pack_cards.keys(), ["base", "innate", "harvest", "brink", "vows"])
 	_check("the first pack is open", [page._pack, page._item_cards.size()], ["base", 23])
-	_check("... on an item that is known", page._item, "armor_plate")
-	_check("mods hear of it", seen, [["armor_plate", true]])
-	_check("unfound items are silhouettes", _silhouettes(page._cards), 21)
+	var first: String = page._item_cards.keys()[0]
+	_check("... on its first item", page._item, first)
+	_check("mods hear of it", seen, [[first, true]])
+	_check("no item is a silhouette", _silhouettes(page), 0)
+	page.show_item("armor_plate")
 	_check("the item is described", _says(page._details, "Броня +4"), true)
 	page.show_item("star_reactor")
-	_check("an unfound one is not given away", [_says(page._details, "ЕЩЁ НЕ НАЙДЕН"), _says(page._details, "Бонус урона"),
-		_says(page._details, Describe.t("ITEM_STAR_REACTOR_NAME").to_upper()), seen.back()], [true, false, false, ["star_reactor", false]])
+	_check("one never found is too", [_says(page._details, Describe.t("ITEM_STAR_REACTOR_NAME").to_upper()),
+		seen.back()], [true, ["star_reactor", true]])
 	(page._pack_cards.innate as Button).pressed.emit()
 	_check("a click opens the other pack", [page._pack, page._item_cards.size()], ["innate", INBORN.size()])
-	_check("... all of it known", _silhouettes(page._cards), 0)
 	for size in SIZES:
 		get_window().size = size
 		get_window().content_scale_size = Vector2i.ZERO
@@ -131,7 +132,7 @@ func _check_mod_pack() -> void:
 	page.show_pack("test_pack")
 	await _frames(3)
 	_check("... and fits", _layout_faults(page), [])
-	_check("its chance", absf(ItemBrowser.chance("test_pack") - 12.2) < 0.05, true)
+	_check("its chance", absf(ItemBrowser.chance("test_pack") - 10.6) < 0.05, true)
 	page.queue_free()
 
 
