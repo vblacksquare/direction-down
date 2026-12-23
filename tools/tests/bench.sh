@@ -15,7 +15,7 @@
 # This measures the server only. A headless client renders nothing, so client FPS cannot be measured
 # here; check it by hand with a window (`godot --path . -- --connect=... --perf`).
 #
-# Usage: tools/tests/bench.sh      PORT (27130), DURATION (seconds of play, 45), MAX_TICK_MS,
+# Usage: tools/tests/bench.sh      ENEMIES (300), PORT (27130), DURATION (seconds of play, 45), MAX_TICK_MS,
 #                                  TEST_LOGS=dir keeps the logs.
 set -uo pipefail
 root=$(cd "$(dirname "$0")/../.." && pwd)
@@ -23,7 +23,7 @@ source "$root/tools/tests/lib/common.sh"
 port=${PORT:-27130}
 duration=${DURATION:-45}
 max_tick=${MAX_TICK_MS:-25}
-enemies=300
+enemies=${ENEMIES:-300}
 work=$(mktemp -d "${TMPDIR:-/tmp}/ddbench.XXXXXX")
 logs=${TEST_LOGS:-$work}
 mkdir -p "$logs"
