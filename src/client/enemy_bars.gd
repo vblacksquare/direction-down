@@ -23,7 +23,7 @@ const NEAR := 12.0
 const FAR_SCALE := 0.62
 const FADE_RATE := 7.0
 const MOVE_RATE := 12.0
-const TRACK := Color(Ink.INK, 0.72)
+const TRACK_ALPHA := 0.72
 
 var world: World
 var crowds := EnemyCrowds.new()
@@ -95,7 +95,7 @@ func _single_bar(slot: int, b: Array) -> Dictionary:
 	var view := world.enemy_view
 	var def: EnemyDef = view.types()[b[1]]
 	var title := Describe.label(def.name_key, def.id).to_upper()
-	var color := Ink.BONE
+	var color := UiStyle.bone
 	if b[5] > 0 and b[5] <= view.elites().size():
 		var elite := view.elites()[b[5] - 1]
 		title += " · " + Describe.label(elite.name_key, elite.id).to_upper()
@@ -129,7 +129,7 @@ func _crowd_bar(crowd: EnemyCrowds.Crowd, bodies: Dictionary) -> Dictionary:
 		var title := Describe.label(def.name_key, def.id).to_upper()
 		parts.append(title if order.size() == 1 else "%s %d" % [title, types[type]])
 	return {"key": "c%d" % crowd.id, "slots": crowd.members.keys(), "count": count,
-		"name": "×%d  %s" % [count, ", ".join(parts)], "color": Ink.BONE, "share": health / maxf(full, 1.0),
+		"name": "×%d  %s" % [count, ", ".join(parts)], "color": UiStyle.bone, "share": health / maxf(full, 1.0),
 		"text": "%d / %d" % [ceili(health), ceili(full)], "effects": _sorted(effects),
 		"position": Vector3(crowd.centre.x, top + ABOVE, crowd.centre.z), "wide": true}
 
@@ -244,11 +244,11 @@ func _draw() -> void:
 func _draw_bar(bar: Dictionary, alpha: float) -> void:
 	var size := CROWD if bar.wide else ONE
 	var share := clampf(bar.share, 0.0, 1.0)
-	_stroke(Rect2(-size.x * 0.5 - 1.5, -size.y - 1.5, size.x + 3.0, size.y + 3.0), Color(TRACK, TRACK.a * alpha))
+	_stroke(Rect2(-size.x * 0.5 - 1.5, -size.y - 1.5, size.x + 3.0, size.y + 3.0), Color(UiStyle.ink, TRACK_ALPHA * alpha))
 	if share > 0.0:
-		_stroke(Rect2(-size.x * 0.5, -size.y, maxf(size.x * share, 2.0), size.y), Color(Ink.BLOOD, alpha))
+		_stroke(Rect2(-size.x * 0.5, -size.y, maxf(size.x * share, 2.0), size.y), Color(UiStyle.blood, alpha))
 	if bar.text != "":
-		_text(bar.text, -1.0, 14, Ink.BONE, alpha)
+		_text(bar.text, -1.0, 14, UiStyle.bone, alpha)
 	var font_size := _font_size(bar.wide)
 	_text(bar.name, -size.y - 5.0, font_size, bar.color, alpha)
 	var side := CROWD_SIGN if bar.wide else SIGN
@@ -265,7 +265,7 @@ func _stroke(r: Rect2, color: Color) -> void:
 ## A line of text in the middle, standing on `y`.
 func _text(text: String, y: float, size: int, color: Color, alpha: float) -> void:
 	var at := Vector2(-_width(text, size) * 0.5, y)
-	draw_string_outline(HudStyle.display(), at, text, HORIZONTAL_ALIGNMENT_LEFT, -1, size, 5, Color(Ink.INK, alpha))
+	draw_string_outline(HudStyle.display(), at, text, HORIZONTAL_ALIGNMENT_LEFT, -1, size, 5, Color(UiStyle.ink, alpha))
 	draw_string(HudStyle.display(), at, text, HORIZONTAL_ALIGNMENT_LEFT, -1, size, Color(color, alpha))
 
 
@@ -277,7 +277,7 @@ static func paint_effects(c: CanvasItem, middle: Vector2, effects: Array, side: 
 		var def := Effects.defs()[entry[0]]
 		var color := Color(def.color.lightened(0.25), alpha)
 		var box := Rect2(x, middle.y - side * 0.5, side, side)
-		c.draw_rect(box, Color(TRACK, TRACK.a * alpha))
+		c.draw_rect(box, Color(UiStyle.ink, TRACK_ALPHA * alpha))
 		c.draw_rect(Rect2(x, box.end.y - 1.5, side, 1.5), color)
 		var icon := HudStyle.icon(def.mod_id, "effect_" + def.id)
 		if icon:
@@ -288,6 +288,6 @@ static func paint_effects(c: CanvasItem, middle: Vector2, effects: Array, side: 
 		if int(entry[1]) > 1:
 			var number := str(entry[1])
 			var at := Vector2(box.end.x - 5.0, box.end.y + 2.0)
-			c.draw_string_outline(font, at, number, HORIZONTAL_ALIGNMENT_LEFT, -1, 13, 4, Color(Ink.INK, alpha))
-			c.draw_string(font, at, number, HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color(Ink.BONE, alpha))
+			c.draw_string_outline(font, at, number, HORIZONTAL_ALIGNMENT_LEFT, -1, 13, 4, Color(UiStyle.ink, alpha))
+			c.draw_string(font, at, number, HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color(UiStyle.bone, alpha))
 		x += side + SIGN_GAP
