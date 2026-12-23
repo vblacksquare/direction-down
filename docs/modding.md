@@ -656,6 +656,10 @@ From `enemy_swarm_from` (8) enemies round one player they go by one plan instead
 back, some hold off; waves of attack take turns with short lulls in which all draw back and circle the same way, and each
 change spreads from one of them to the rest. All of it is decided on the server; clients see only where enemies are.
 
+From `enemy_horde_from` (40) after one player there are no tactics at all: the **horde** rushes straight in, with no
+moods, roles, waves or lulls, and costs nothing more however big it gets. It stops being one below three quarters of that.
+Past a few hundred enemies the counts are estimates from a sample of them.
+
 `tactics` of an enemy changes any of it, every field optional:
 
 ```gdscript
@@ -705,9 +709,10 @@ bring a flyer lower or higher, metres). `attack()` is not for a mood: the game s
 strikes, a melee enemy whose bite is ready goes straight in from within 2.5 times its reach, whatever `steer` said.
 
 `world.enemies.tactics` tells and changes: `mood_of(slot)`, `set_mood(slot, id, seconds)`, `role_of(slot)` (in a swarm),
-`plans` (peer -> the swarm's plan). The hooks `enemy.mood` and `enemy.swarm` see and change each mood taken up and each
-wave and lull. The rules `enemy_mood_time`, `enemy_flee_chance`, `enemy_swarm_from`, `enemy_wave_time` and
-`enemy_lull_time` set the common numbers (see [Dials](#dials)).
+`plans` (peer -> the swarm's plan), `horde` (peer -> true while that player's enemies are one; only those are in it, and
+`set_mood` does not hold on them). The hooks `enemy.mood` and `enemy.swarm` see and change each mood taken up and each
+wave and lull. The rules `enemy_mood_time`, `enemy_flee_chance`, `enemy_swarm_from`, `enemy_horde_from`,
+`enemy_wave_time` and `enemy_lull_time` set the common numbers (see [Dials](#dials)).
 
 ### Enemy deaths
 
@@ -2337,6 +2342,7 @@ console's stay. A value outside the limits is kept within them.
 | `enemy_mood_time` | 1 | 0-10 | Moods of a lone enemy last this many times as long; 0: no moods, see [Moods and swarms](#moods-and-swarms) |
 | `enemy_flee_chance` | 0.12 | 0-1 | Chance that a lone enemy runs off when a player charges it |
 | `enemy_swarm_from` | 8 | 0-1000 | So many enemies round one player act by one plan; 0: never |
+| `enemy_horde_from` | 40 | 0-100000 | So many enemies after one player are a horde with no tactics at all; 0: never |
 | `enemy_wave_time` | 6 | 1-60 | Seconds of a swarm's wave of attack |
 | `enemy_lull_time` | 1.4 | 0-30 | Seconds of the lull between two waves; 0: none |
 | `enemy_climb_share` | 0.6 | 0-1 | Share of melee climbers that go up after a player on a wall or a height; the rest wait below |

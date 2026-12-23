@@ -10,6 +10,9 @@ extends RefCounted
 ## straight in, go round the sides and back, hold off), and waves of attack take turns with short lulls in which all draw
 ## back and circle the same way. A change of plan spreads from one of them to the rest.
 ##
+## With very many after one player ("enemy_horde_from") there are no tactics at all: the horde rushes straight in. No
+## moods, roles or waves, and next to no work: what this costs does not grow with the crowd (`horde`, SAMPLE).
+##
 ## An enemy is left alone by all this if it is a boss, has tactics "none" (EnemyDef.tactics) or a behaviour that takes
 ## the update (EnemyDef.behavior), goes round something by the path, or hunts a player on a wall or a height (EnemyHunt).
 ##
@@ -33,6 +36,13 @@ const SCARE_PAUSE := 5.0
 ## Who counts towards a swarm: this near its player, metres, level. It breaks up below this share of what makes one.
 const SWARM_RANGE := 22.0
 const SWARM_KEEP := 0.7
+## A horde breaks up below this share of what makes one.
+const HORDE_KEEP := 0.75
+## Enemy steps till one of a horde is looked at again, and one too far off to have tactics (AWARE).
+const HORDE_THINK := 90
+const FAR_THINK := 30
+## The most slots one plan looks at. With more enemies than this it counts a sample of them, a different one each time.
+const SAMPLE := 400
 ## A change of the swarm's plan spreads at this speed, m/s.
 const RIPPLE := 14.0
 ## A melee enemy whose bite is ready goes straight in from within this many times its reach: on its own in a mood that
@@ -93,6 +103,10 @@ var _setups: Array = []
 ## Peer -> the plan of the swarm round that player: {"active", "count", "wave", "lull", "spin", "since", "until",
 ## "origin", "front" (radians), and "was_wave", "was_lull", "was_spin" for those the change has not reached yet}.
 var plans: Dictionary = {}
+## Peer -> true while the enemies after that player are a horde; only those players are in it. Decided once a plan.
+## For an enemy going for one of them `use`, `lunge`, `haste`, `quiet`, `lift`, `mood` and `wave` mean nothing.
+var horde: Dictionary = {}
+var _looked := 0
 ## Peer -> [position, velocity] of each living player.
 var _moving: Dictionary = {}
 
@@ -104,6 +118,7 @@ var _wait := 0
 var _mood_time := 1.0
 var _flee := 0.12
 var _swarm_from := 8.0
+var _horde_from := 40.0
 
 
 func _init(world: World, enemies: EnemyWorld) -> void:
@@ -235,6 +250,7 @@ func step(targets: Array, dt: float) -> void:
 	_mood_time = Dials.of("enemy_mood_time")
 	_flee = Dials.of("enemy_flee_chance")
 	_swarm_from = Dials.of("enemy_swarm_from")
+	_horde_from = Dials.of("enemy_horde_from")
 	var moving := {}
 	for t: Array in targets:
 		var was: Variant = _moving.get(t[0])  # [position, velocity]
@@ -252,34 +268,44 @@ func step(targets: Array, dt: float) -> void:
 		_plan(targets)
 
 
-## Who is round each player, and whether the swarm there presses or draws back.
+## Who is round each player: a horde, a swarm (and whether it presses or draws back) or too few for either.
 func _plan(targets: Array) -> void:
-	if _swarm_from <= 0.0 or targets.is_empty():
+	if (_swarm_from <= 0.0 and _horde_from <= 0.0) or targets.is_empty():
 		plans.clear()
+		horde.clear()
 		return
-	var found := {}  # peer -> [count, sum of the ways from the player to them, one of them]
+	# peer -> [near enough for a swarm, sum of the ways from the player to them, one of them, all that are after it]
+	var found := {}
 	var e := _enemies
 	var rng := _world.rng
 	for t: Array in targets:
-		found[t[0]] = [0, Vector2.ZERO, t[1]]
-	for i in e.size:
-		if e.alive[i] == 0 or on[i] == 0 or e.appearing[i] > 0.0 or e.defs[e.etype[i]].behavior.is_valid() or e.posts.has(i):
+		found[t[0]] = [0, Vector2.ZERO, t[1], 0]
+	var stride := maxi(ceili(e.size / float(SAMPLE)), 1)
+	_looked += 1
+	for i in range(_looked % stride, e.size, stride):
+		if e.alive[i] == 0 or e.posts.has(i):
 			continue
 		var p := e.pos[i]
 		var best := -1
-		var best_d2 := SWARM_RANGE * SWARM_RANGE
+		var best_d2 := AWARE * AWARE
 		var from := Vector2.ZERO
+		var height := 0.0
 		for t: Array in targets:
 			var at: Vector3 = t[1]
 			var off := Vector2(p.x - at.x, p.z - at.z)
 			var d2 := off.length_squared()
-			if d2 < best_d2 and absf(p.y - e.defs[e.etype[i]].fly_height - at.y) < 3.0:
+			if d2 < best_d2:
 				best = t[0]
 				best_d2 = d2
 				from = off
+				height = p.y - at.y
 		if best < 0:
 			continue
 		var f: Array = found[best]
+		f[3] += 1
+		if best_d2 >= SWARM_RANGE * SWARM_RANGE or on[i] == 0 or e.appearing[i] > 0.0 \
+				or e.defs[e.etype[i]].behavior.is_valid() or absf(height - e.defs[e.etype[i]].fly_height) >= 3.0:
+			continue
 		f[0] += 1
 		f[1] += from.normalized()
 		if rng.randi() % int(f[0]) == 0:  # each as likely as any to be the one a change starts at
@@ -288,10 +314,24 @@ func _plan(targets: Array) -> void:
 	for peer: int in plans.keys():
 		if not found.has(peer):
 			plans.erase(peer)
+	for peer: int in horde.keys():
+		if not found.has(peer):
+			horde.erase(peer)
 	for t: Array in targets:
 		var peer: int = t[0]
 		var f: Array = found[peer]
-		var count: int = f[0]
+		var all: int = f[3] * stride
+		if _horde_from > 0.0 and all >= _horde_from * (HORDE_KEEP if horde.has(peer) else 1.0):
+			if not horde.has(peer):
+				horde[peer] = true
+				_stand_down()
+			plans.erase(peer)
+			continue
+		horde.erase(peer)
+		if _swarm_from <= 0.0:
+			plans.erase(peer)
+			continue
+		var count: int = f[0] * stride
 		var plan: Dictionary = plans.get(peer, {})
 		if plan.is_empty():
 			plan = {"active": false, "count": 0, "wave": 0, "lull": false, "spin": 1.0, "since": 0.0, "until": 0.0,
@@ -299,7 +339,7 @@ func _plan(targets: Array) -> void:
 			plans[peer] = plan
 		plan.count = count
 		var crowd: Vector2 = f[1]
-		if crowd.length_squared() > 0.25 * count * count:  # they come from one side
+		if crowd.length_squared() > 0.25 * f[0] * f[0]:  # they come from one side
 			plan.front = crowd.angle()
 		if not plan.active:
 			if count >= _swarm_from:
@@ -311,6 +351,18 @@ func _plan(targets: Array) -> void:
 		elif now >= plan.until:
 			var lull: bool = not plan.lull and Dials.of("enemy_lull_time") > 0.0
 			_turn_plan(peer, plan, lull, f[2], now)
+
+
+## As a horde forms everybody is put at rest: its members are not looked at for a while, and nothing of an old mood or
+## role may be left on them. (Enemies of another player's small crowd simply decide again at their next look.)
+func _stand_down() -> void:
+	use.fill(0)
+	lunge.fill(0.0)
+	haste.fill(1.0)
+	quiet.fill(0.0)
+	lift.fill(0.0)
+	mood.fill(-1)
+	wave.fill(-1)
 
 
 ## The swarm round a player changes its mind, starting at `origin`.
@@ -338,6 +390,17 @@ func _turn_plan(peer: int, plan: Dictionary, lull: bool, origin: Vector3, now: f
 ## the game would take it. Sets use, mix, near, haste, quiet and lift.
 func think(i: int, def: EnemyDef, p: Vector3, peer: int, target_pos: Vector3, dist: float, desired: Vector3) -> void:
 	var e := _enemies
+	if horde.has(peer):
+		# One of a horde: straight on, and not another thought for a while.
+		think_at[i] = e._step_count + HORDE_THINK
+		use[i] = 0
+		lunge[i] = 0.0
+		haste[i] = 1.0
+		quiet[i] = 0.0
+		lift[i] = 0.0
+		mood[i] = -1
+		wave[i] = -1
+		return
 	think_at[i] = e._step_count + THINK
 	var setup: Dictionary = _setups[e.etype[i]]
 	use[i] = 0
@@ -350,6 +413,8 @@ func think(i: int, def: EnemyDef, p: Vector3, peer: int, target_pos: Vector3, di
 	if dist > AWARE or dist < 0.001 or absf(target_pos.y - p.y + def.fly_height) >= LEVEL_DY + def.fly_height * 0.5 \
 			or e.hunt.off_ground.has(peer) or e.posts.has(i):
 		wave[i] = -1
+		if dist > AWARE:
+			think_at[i] = e._step_count + FAR_THINK
 		return
 	# A new shot: between shots it moves the other way.
 	if _shots[i] != e.attack_count[i]:

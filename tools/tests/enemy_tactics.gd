@@ -1,7 +1,8 @@
 extends "res://tools/tests/lib/enemy_ground.gd"
 ## Tactics (EnemyTactics) on a real server-side World: moods of lone enemies vary and are not in step, running off is rare,
-## ranged ones keep shooting and move between shots, a crowd surrounds its player and attacks in waves, a standing player
-## takes about what they did without any of it, the same seed gives the same fight, and mods can change all of it.
+## ranged ones keep shooting and move between shots, a pack surrounds its player and attacks in waves, a horde drops all
+## of it and presses straight on, a standing player takes about what they did without any of it from a few or a pack, the
+## same seed gives the same fight, and mods can change all of it.
 ## Exits with code 1 if a check fails.
 ##
 ## Usage: godot --headless --path . --script res://tools/tests/run.gd -- res://tools/tests/enemy_tactics.gd
@@ -55,6 +56,7 @@ func _run() -> void:
 	_check_flee()
 	_check_ranged()
 	_check_swarm()
+	_check_horde()
 	_check_damage()
 	_check_same()
 	_check_mods()
@@ -252,10 +254,59 @@ func _check_swarm() -> void:
 	_check("... and with %d it takes over" % (from + 1), _turns.size() > 0 and e.tactics.role_of(crowd[0]) != "", true)
 
 
+## Too many for tactics: no moods, roles or waves, straight in; and back to them once it has thinned out.
+func _check_horde() -> void:
+	var from := int(Dials.of("enemy_horde_from"))
+	var e := _fresh(10)
+	var crowd := _crowd(["spider"], from + 20, 24.0)
+	var begin := 0.0
+	for i in crowd:
+		begin += e.pos[i].distance_to(AT)
+	for n in 45:
+		_step()
+	var after := 0.0
+	for i in crowd:
+		after += e.pos[i].distance_to(AT)
+	var tricks := crowd.filter(func(i: int) -> bool:
+		return e.tactics.mood_of(i) != "" or e.tactics.role_of(i) != "" or e.tactics.use[i] != 0 \
+				or e.tactics.haste[i] != 1.0 or e.tactics.quiet[i] != 0.0).size()
+	_check("%d after one player are a horde" % crowd.size(), e.tactics.horde.has(1), true)
+	_check("... with no mood, role or wave among them (%d with one), and no plan" % tricks,
+		[tricks, _turns.size(), e.tactics.plans.has(1)], [0, 0, false])
+	_check("... pressing straight on (%.1f m nearer each in 1.5 s)" % ((begin - after) / crowd.size()),
+		(begin - after) / crowd.size() > 3.0, true)
+	for n in 450:
+		_step()
+	_check("... and biting (%.0f damage in 15 s)" % _damage, _damage > 0.0, true)
+	var still := int(from * 0.8)
+	for k in crowd.size() - still:
+		e.kill(crowd[k])
+	for n in 150:
+		_step()
+	_check("it is still one a little below what made it", e.tactics.horde.has(1), true)
+	var few := int(from * 0.5)
+	for k in range(crowd.size() - still, crowd.size() - few):
+		e.kill(crowd[k])
+	for n in 150:
+		_step()
+	var left := crowd.filter(func(i: int) -> bool: return e.alive[i] == 1 and e.tactics.role_of(i) != "").size()
+	_check("thinned out to %d it is a swarm with a plan again (%d in a role)" % [few, left],
+		[e.tactics.horde.has(1), e.tactics.plans.has(1), left > 0], [false, true, true])
+
+	# Past SAMPLE enemies a plan counts only some of them: still a horde.
+	e = _fresh(10)
+	for k in 3:
+		_crowd(["spider"], 300, 24.0 - k * 2.0)
+	for n in 45:
+		_step()
+	_check("%d of them are counted by a sample and are a horde all the same" % e.size,
+		[e.size > EnemyTactics.SAMPLE, e.tactics.horde.has(1)], [true, true])
+
+
 ## What a standing player takes in a minute, with tactics against without, over a few seeds.
 func _check_damage() -> void:
 	for case: Array in [["spider", 1], ["golem", 1], ["wisp", 1], ["coast_hopper", 1], ["spider", 5], ["spider", 12],
-			["spider", 40], ["golem", 8], ["coast_hopper", 10]]:
+			["spider", 35], ["golem", 8], ["coast_hopper", 10]]:
 		var dealt := [0.0, 0.0]
 		for with: int in [0, 1]:
 			for seed_: int in ([11, 12, 13, 14] if case[1] < 30 else [11, 12]):

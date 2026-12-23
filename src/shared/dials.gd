@@ -63,9 +63,11 @@ const RULES := {
 	# The share of melee climbers that go up after a player on a wall or a height; the rest wait below.
 	"enemy_climb_share": [0.6, 0.0, 1.0],
 	# Tactics (EnemyTactics): how long the moods of a lone enemy last, times this (0: no moods, straight at the player);
-	# the chance that one runs off when charged; how many round one player make a swarm (0: never); and the seconds of
-	# its waves of attack and of the lulls between them (0: no lulls).
+	# the chance that one runs off when charged; how many round one player make a swarm (0: never); how many after one
+	# make a horde, which has no tactics (0: never); and the seconds of a swarm's waves of attack and of the lulls
+	# between them (0: no lulls).
 	"enemy_mood_time": [1.0, 0.0, 10.0], "enemy_flee_chance": [0.12, 0.0, 1.0], "enemy_swarm_from": [8.0, 0.0, 1000.0],
+	"enemy_horde_from": [40.0, 0.0, 100000.0],
 	"enemy_wave_time": [6.0, 1.0, 60.0], "enemy_lull_time": [1.4, 0.0, 30.0],
 	# A climber goes round a spire that rises more than this over its prey (metres), where the way round is open.
 	"enemy_spire_over": [16.0, 0.0, 1000.0],
