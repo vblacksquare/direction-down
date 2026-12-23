@@ -56,10 +56,10 @@ func register() -> void:
 func _register_sounds() -> void:
 	_sound("army_strike", "enemies", 4, -5.0, {"max_voices": 3, "min_interval": 0.08, "max_distance": 30.0})
 	_sound("army_block", "enemies", 4, -6.0, {"max_voices": 3, "min_interval": 0.12, "max_distance": 40.0})
-	_sound("army_lob", "enemies", 3, -5.0, {"max_voices": 3, "min_interval": 0.15, "max_distance": 50.0, "subtitle": "CAPTION_ARMY_LOB"})
+	_sound("army_lob", "enemies", 3, -3.5, {"max_voices": 3, "min_interval": 0.15, "max_distance": 50.0, "subtitle": "CAPTION_ARMY_LOB"})
 	_sound("army_shell_hit", "enemies", 3, -3.0, {"max_voices": 3, "min_interval": 0.08, "max_distance": 60.0, "subtitle": "CAPTION_EXPLOSION"})
 	_sound("army_rally", "enemies", 3, -5.0, {"max_voices": 2, "min_interval": 0.3, "max_distance": 45.0, "subtitle": "CAPTION_ARMY_RALLY"})
-	_sound("army_dive", "enemies", 3, -6.0, {"max_voices": 3, "min_interval": 0.15, "max_distance": 45.0})
+	_sound("army_dive", "enemies", 3, -4.5, {"max_voices": 3, "min_interval": 0.15, "max_distance": 45.0})
 	_sound("army_death", "enemies", 5, -2.0, {"max_voices": 4, "min_interval": 0.05})
 	# Over the whole map (AlarmView).
 	_sound("alarm_horn", "world", 1, -2.0, {"pitch_random": 0.0, "volume_random_db": 0.0, "priority": 1, "subtitle": "CAPTION_HORN"})

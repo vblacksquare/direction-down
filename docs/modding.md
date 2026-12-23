@@ -1889,7 +1889,10 @@ clock. A level without a tide ignores all of it, so such a boss works anywhere. 
 slow it.
 
 **Attacks** are telegraphed in the danger colour, warn with `warn_sound` and land `windup` seconds later; the
-server decides who is still inside. `shape`:
+server decides who is still inside. Each kind of attack of the base bosses has a warning of its own, so that a player
+learns it: `boss_call` (a boss arriving), `boss_warning` (a blow), `treant_warn_wave` (jump), `treant_warn_vines`,
+`keeper_call`, `keeper_warn_blow`, `keeper_warn_spout`, `keeper_warn_wave`, `keeper_warn_lamp`. A mod names any of them
+or brings its own; registering an id again (`api.sound`) replaces that warning. `shape`:
 
 | Shape | What it does | Keys besides `damage`, `damage_type`, `windup`, `cooldown`, `recover`, `min_range`, `max_range` |
 | --- | --- | --- |

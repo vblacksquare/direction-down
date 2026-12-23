@@ -52,6 +52,14 @@ func _sounds() -> void:
 		return out
 	api.sound({"id": "keeper_roar", "subtitle": "CAPTION_KEEPER_ROAR", "files": take.call("keeper_roar", 2), "volume_db": 0.0, "pitch_random": 0.03,
 		"priority": 1, "max_distance": 150.0})
+	# Its call, and a cue of its own for each kind of attack.
+	api.sound({"id": "keeper_call", "subtitle": "CAPTION_KEEPER_CALL", "files": take.call("keeper_call", 1), "volume_db": 0.5,
+		"pitch_random": 0.0, "max_voices": 1, "priority": 1, "max_distance": 200.0})
+	var warnings := {"keeper_warn_blow": [3, -0.5, "CAPTION_KEEPER_WARN_BLOW"], "keeper_warn_spout": [2, -2.5, "CAPTION_KEEPER_WARN_SPOUT"],
+		"keeper_warn_wave": [2, -3.5, "CAPTION_KEEPER_WARN_WAVE"], "keeper_warn_lamp": [1, -4.0, "CAPTION_KEEPER_WARN_LAMP"]}
+	for id: String in warnings:
+		api.sound({"id": id, "subtitle": warnings[id][2], "files": take.call(id, warnings[id][0]), "volume_db": warnings[id][1],
+			"pitch_random": 0.02, "max_voices": 2, "min_interval": 0.1, "priority": 1, "max_distance": 90.0})
 	api.sound({"id": "keeper_swing", "subtitle": "CAPTION_KEEPER_SWING", "files": take.call("keeper_swing", 3), "volume_db": 0.0, "pitch_random": 0.05,
 		"max_voices": 2, "min_interval": 0.1, "priority": 1, "max_distance": 80.0})
 	api.sound({"id": "keeper_chain", "subtitle": "CAPTION_KEEPER_CHAIN", "files": take.call("keeper_chain", 3), "volume_db": -1.0, "pitch_random": 0.06,
@@ -79,11 +87,11 @@ func _shapes() -> void:
 
 func _attacks() -> void:
 	var attack := func(d: Dictionary) -> void:
-		d.merge({"warn_sound": "boss_warning", "hit_sound": "boss_slam", "mark": "", "shove": true})
+		d.merge({"warn_sound": "keeper_warn_blow", "hit_sound": "boss_slam", "mark": "", "shove": true})
 		api.enemy_attack(d)
 	# It comes up out of the sea.
 	attack.call({"id": "keeper_arrival", "anim": "arrival", "shape": "circle", "radius": 8.0, "damage": 26.0,
-		"windup": 3.6, "recover": 1.0, "knock": 13.0, "knock_up": 8.0, "hit_sound": "keeper_surge",
+		"windup": 3.6, "recover": 1.0, "knock": 13.0, "knock_up": 8.0, "hit_sound": "keeper_surge", "warn_sound": "keeper_call",
 		"strike_view": KeeperFx.surfacing})
 	# The big claw swept wide in front of it.
 	attack.call({"id": "keeper_claw", "anim": "claw", "shape": "cone", "reach": 9.5, "angle": 70.0, "damage": 34.0,
@@ -97,20 +105,22 @@ func _attacks() -> void:
 	# The sea bursts up under everybody's feet.
 	attack.call({"id": "keeper_spout", "anim": "spout", "shape": "keeper_spouts", "radius": 2.8, "damage": 26.0,
 		"windup": 1.25, "cooldown": 6.5, "max_range": 60.0, "knock": 3.0, "knock_up": 12.0, "hit_sound": "keeper_spout",
-		"recover": 0.5, "strike_view": KeeperFx.spouts, "shove": false})
+		"recover": 0.5, "strike_view": KeeperFx.spouts, "shove": false, "warn_sound": "keeper_warn_spout"})
 	# The ninth wave over all but the dry circles.
 	attack.call({"id": "keeper_surge", "anim": "surge", "shape": "keeper_surge", "radius": SURGE_RADIUS, "damage": 34.0,
 		"windup": 3.8, "recover": 0.9, "cooldown": 14.0, "max_range": 40.0, "knock": 11.0, "knock_up": 7.0,
-		"values": {"radius": SURGE_RADIUS}, "hit_sound": "keeper_surge", "strike_view": KeeperFx.surge})
+		"values": {"radius": SURGE_RADIUS}, "hit_sound": "keeper_surge", "strike_view": KeeperFx.surge,
+		"warn_sound": "keeper_warn_wave"})
 	# The lamp turns: beams over the arena, to be jumped over.
 	attack.call({"id": "keeper_beacon", "anim": "beacon", "shape": "beams", "count": 2, "length": 28.0, "width": 1.3,
 		"spin": 50.0, "duration": 4.5, "beam_height": 0.75, "damage": 21.0, "damage_type": "magical", "windup": 1.6,
-		"recover": 0.6, "cooldown": 13.0, "max_range": 80.0, "hit_sound": "keeper_lamp", "shove": false})
+		"recover": 0.6, "cooldown": 13.0, "max_range": 80.0, "hit_sound": "keeper_lamp", "shove": false,
+		"warn_sound": "keeper_warn_lamp"})
 	# A maelstrom: the sea drags everybody to it, and breaks over the middle.
 	attack.call({"id": "keeper_maelstrom", "anim": "maelstrom", "shape": "keeper_maelstrom", "radius": 7.5,
 		"damage": 46.0, "windup": 3.6, "recover": 1.0, "cooldown": 17.0, "max_range": 24.0, "knock": 12.0,
 		"knock_up": 10.0, "current": 1.8, "current_radius": 22.0, "values": {"radius": 7.5}, "hit_sound": "keeper_surge",
-		"strike_view": KeeperFx.maelstrom_break})
+		"strike_view": KeeperFx.maelstrom_break, "warn_sound": "keeper_warn_wave"})
 
 
 func _items() -> void:

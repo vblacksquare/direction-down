@@ -22,8 +22,18 @@ func register() -> void:
 func _sounds() -> void:
 	var roars := ["sounds/boss/boss_roar_01.wav", "sounds/boss/boss_roar_02.wav", "sounds/boss/boss_roar_03.wav"]
 	var slams := ["sounds/boss/boss_slam_01.wav", "sounds/boss/boss_slam_02.wav", "sounds/boss/boss_slam_03.wav"]
-	api.sound({"id": "boss_warning", "subtitle": "CAPTION_BOSS_WARNING", "files": ["sounds/boss/boss_warning_01.wav"], "volume_db": -2.5,
-		"pitch_random": 0.0, "max_voices": 3, "min_interval": 0.1, "priority": 1, "max_distance": 80.0})
+	# What is coming: the call of a boss, then a cue of its own for each kind of attack, so that it can be learnt.
+	api.sound({"id": "boss_call", "subtitle": "CAPTION_BOSS_CALL", "files": ["sounds/boss/boss_call_01.wav", "sounds/boss/boss_call_02.wav"],
+		"volume_db": -0.5, "pitch_random": 0.02, "max_voices": 1, "priority": 1, "max_distance": 200.0})
+	var blows := ["sounds/boss/boss_warning_01.wav", "sounds/boss/boss_warning_02.wav", "sounds/boss/boss_warning_03.wav"]
+	api.sound({"id": "boss_warning", "subtitle": "CAPTION_BOSS_WARNING", "files": blows, "volume_db": 1.5,
+		"pitch_random": 0.03, "max_voices": 3, "min_interval": 0.1, "priority": 1, "max_distance": 80.0})
+	api.sound({"id": "treant_warn_wave", "subtitle": "CAPTION_TREANT_WAVE", "files": ["sounds/boss/treant_warn_wave_01.wav",
+		"sounds/boss/treant_warn_wave_02.wav"], "volume_db": 3.5, "pitch_random": 0.02, "max_voices": 2, "min_interval": 0.1,
+		"priority": 1, "max_distance": 90.0})
+	api.sound({"id": "treant_warn_vines", "subtitle": "CAPTION_TREANT_VINES", "files": ["sounds/boss/treant_warn_vines_01.wav",
+		"sounds/boss/treant_warn_vines_02.wav"], "volume_db": 0.0, "pitch_random": 0.03, "max_voices": 2, "min_interval": 0.1,
+		"priority": 1, "max_distance": 90.0})
 	api.sound({"id": "boss_roar", "subtitle": "CAPTION_BOSS_ROAR", "files": roars, "volume_db": -1.0, "pitch_random": 0.05, "priority": 1})
 	api.sound({"id": "boss_slam", "subtitle": "CAPTION_BOSS_SLAM", "files": slams, "volume_db": 1.0, "max_voices": 3,
 		"min_interval": 0.1, "priority": 1, "max_distance": 80.0})
@@ -43,7 +53,7 @@ func _attacks() -> void:
 		api.enemy_attack(d)
 	# The blow it arrives with.
 	attack.call({"id": "treant_arrival", "anim": "arrival", "shape": "circle", "radius": 6.0, "damage": 20.0,
-		"windup": 2.6, "recover": 0.9, "knock": 14.0, "knock_up": 8.0})
+		"windup": 2.6, "recover": 0.9, "knock": 14.0, "knock_up": 8.0, "warn_sound": "boss_call"})
 	# The common blow: an arm swept wide in front of it, the right one or the left.
 	for side: String in ["right", "left"]:
 		attack.call({"id": "treant_swipe_" + side, "anim": "swipe_" + side, "shape": "cone", "reach": 8.5, "angle": 75.0,
@@ -52,11 +62,11 @@ func _attacks() -> void:
 	# Both fists on the ground, and a wave running out from there, to be jumped over.
 	attack.call({"id": "treant_slam", "anim": "slam", "shape": "wave", "reach": 4.2, "radius": 4.5, "damage": 40.0,
 		"wave_damage": 22.0, "length": 20.0, "width": 1.2, "height": 0.8, "duration": 1.5, "windup": 1.35, "recover": 0.7,
-		"cooldown": 8.0, "max_range": 14.0, "knock": 15.0, "knock_up": 8.0})
+		"cooldown": 8.0, "max_range": 14.0, "knock": 15.0, "knock_up": 8.0, "warn_sound": "treant_warn_wave"})
 	# Vines seize those of its kind that are near, or pull spiders out of the ground, and throw them one by one.
 	attack.call({"id": "treant_vines", "anim": "vines", "shape": "vines", "radius": 24.0, "count": 3, "duration": 1.8,
 		"summon": {"spider": 3}, "throws": "treant_throw", "windup": 1.5, "recover": 0.7, "cooldown": 14.0, "min_range": 5.0,
-		"max_range": 60.0, "hit_sound": "treant_vines", "mark": "", "shove": false})
+		"max_range": 60.0, "hit_sound": "treant_vines", "mark": "", "shove": false, "warn_sound": "treant_warn_vines"})
 	attack.call({"id": "treant_throw", "shape": "circle", "radius": 3.0, "damage": 26.0, "windup": 0.9, "recover": 0.6,
 		"knock": 12.0, "knock_up": 6.0, "warn_sound": ""})
 

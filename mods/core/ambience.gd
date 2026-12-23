@@ -35,7 +35,7 @@ static func _sounds(api: ModApi) -> void:
 		api.sound({"id": id, "files": files, "volume_db": volume_db, "bus": "Ambience", "pitch_random": 0.08,
 			"volume_random_db": 2.5, "max_voices": 2})
 	far.call("call_beast", -13.0)
-	far.call("call_bird", -22.0)
+	far.call("call_bird", -20.0)
 	far.call("call_water", -15.0)
 	far.call("call_stone", -16.0)
 	far.call("call_collapse", -11.0)

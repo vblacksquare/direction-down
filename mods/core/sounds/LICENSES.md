@@ -1,7 +1,8 @@
 # Sound licences
 
-- **From recordings**: the files of the sounds in `tools/sounds/recorded.py` (weapons, hits, enemies, both bosses, most
-  effects, steps, jumps, landings, chests, barrels, crates, weather and thunder). Edited and layered from the Sonniss "Game Audio GDC
+- **From recordings**: the files of the sounds in `tools/sounds/recorded.py` (weapons, the Walker, hits, enemies,
+  both bosses with their calls and warnings, the tide's horn, most effects, steps, jumps, landings, chests, barrels,
+  crates, weather and thunder). Edited and layered from the Sonniss "Game Audio GDC
   Bundle 2024", https://sonniss.com/gameaudiogdc, licence https://sonniss.com/gdc-bundle-license: royalty-free,
   commercial use allowed, no credit required. **Not CC0**: they may be used in the game, but not passed on or
   sold as sounds, and not used to train AI. Which recording is in which sound: the names at the top of
