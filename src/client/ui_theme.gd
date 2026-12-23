@@ -18,7 +18,7 @@ static func install() -> void:
 static func apply() -> void:
 	var t := ThemeDB.get_default_theme()
 	t.default_font = HudStyle.font(400)
-	t.default_font_size = 17
+	t.default_font_size = TextScale.px(17)
 	# The slabs of the HUD (InkPanel) are a type of their own: a stylebox "panel" a mod gives them replaces the ink.
 	t.set_type_variation("InkPanel", "MarginContainer")
 
@@ -31,7 +31,7 @@ static func apply() -> void:
 	var focus := InkBox.line(UiStyle.spirit, pad)
 	for type in ["Button", "OptionButton"]:
 		t.set_font("font", type, HudStyle.display())
-		t.set_font_size("font_size", type, 22)
+		t.set_font_size("font_size", type, TextScale.px(22))
 		t.set_stylebox("normal", type, InkBox.make(UiStyle.raised, pad, lean, 1))
 		t.set_stylebox("hover", type, InkBox.make(UiStyle.bone, pad, lean, 1))
 		t.set_stylebox("pressed", type, InkBox.make(UiStyle.spirit, pad, lean, 1))

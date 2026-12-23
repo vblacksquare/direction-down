@@ -54,6 +54,11 @@ static func reset() -> void:
 	_apply()
 
 
+## After a setting that colours depend on has changed.
+static func refresh() -> void:
+	_apply()
+
+
 ## The font file a mod gave this face, or "".
 static func font_path(face: String) -> String:
 	return _fonts.get(face, "")
@@ -63,7 +68,7 @@ static func _apply() -> void:
 	ink = _colors.get("ink", Ink.INK)
 	bone = _colors.get("bone", Ink.BONE)
 	spirit = _colors.get("spirit", Ink.SPIRIT)
-	blood = _colors.get("blood", Ink.BLOOD)
+	blood = Access.danger(_colors.get("blood", Ink.BLOOD))
 	gold = _colors.get("gold", Color("#e8c56a"))
 	raised = _colors.get("raised", Color("#1c1e25"))
 	text = _colors.get("text", bone)

@@ -50,7 +50,8 @@ func update(view: EvacuationView, p: Player) -> void:
 				about = "HUD_EVACUATION_KILLS"
 			_say("HUD_EVACUATION_LEAVING", about)
 			var left := view.time_left()
-			_time.text = EvacuationView.time_text(left)
+			# Red, and marked for who can't tell: the time kills.
+			_time.text = ("! " if kills and Access.marks() else "") + EvacuationView.time_text(left)
 			_time.modulate = UiStyle.blood if kills else Color.WHITE
 			if ceili(left) != _shown:
 				_shown = ceili(left)

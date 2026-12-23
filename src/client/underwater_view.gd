@@ -45,7 +45,7 @@ func update(level: Level, camera: Camera3D) -> void:
 		m.set_shader_parameter("surface", surface)
 		m.set_shader_parameter("clarity", level.air.water_clarity)
 	_haze.set_shader_parameter("water_color", level.air.water_color)
-	_lens.set_shader_parameter("strength", smoothstep(0.0, SWAY_DEPTH, depth))
+	_lens.set_shader_parameter("strength", smoothstep(0.0, SWAY_DEPTH, depth) if Settings.values.distortions else 0.0)
 	_lens.set_shader_parameter("sway", 1.0 if Settings.values.camera_shake else 0.0)
 
 

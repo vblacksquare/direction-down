@@ -9,7 +9,7 @@ extends Modal
 
 signal closed
 
-const SECTIONS: Array[String] = ["controls", "keys", "gamepad", "screen", "graphics", "sound", "effects"]
+const SECTIONS: Array[String] = ["access", "controls", "keys", "gamepad", "screen", "graphics", "sound", "effects"]
 
 ## The action waiting for its new key, or "".
 var _listening := ""
@@ -61,6 +61,8 @@ func _refresh() -> void:
 			continue
 		if section == "graphics":
 			body.add_child(_preset_row())
+		if section == "access":
+			AccessOffer.preset_rows(body, _after_preset)
 		for name: String in Settings.SCHEMA:
 			if name == "language" and Mods.languages().size() < 2:
 				continue  # nothing to choose from: only mods bring other languages
@@ -103,10 +105,22 @@ func _on_preset(index: int) -> void:
 	_refresh_keeping_scroll.call_deferred()
 
 
+## An accessibility preset has set its values.
+func _after_preset() -> void:
+	_unsaved = true
+	_refresh_keeping_scroll.call_deferred()
+
+
 func _refresh_keeping_scroll() -> void:
 	var scroll := body.get_parent() as ScrollContainer
 	var at := scroll.scroll_vertical
+	# The control under the focus is made anew: the focus goes on to it.
+	var focus := get_viewport().gui_get_focus_owner()
+	var held := String(focus.name) if focus and body.is_ancestor_of(focus) else ""
 	_refresh()
+	var again := body.find_child(held, true, false) as Control if held != "" else null
+	if again:
+		again.grab_focus()
 	await get_tree().process_frame
 	scroll.scroll_vertical = at
 
@@ -117,6 +131,9 @@ func _change(name: String, v: Variant) -> void:
 	if Settings.SCHEMA[name][0] == "graphics":
 		_show_preset()
 		_restart_note.visible = Graphics.renderer_pending()
+	# The switches "calm" holds off show it at once.
+	if name == "calm":
+		_refresh_keeping_scroll.call_deferred()
 
 
 func _change_mod(key: String, v: Variant) -> void:
@@ -153,12 +170,14 @@ func _value_row(name: String) -> Control:
 	if name in Settings.RESTART:
 		label_text += " " + tr("SETTING_NEEDS_RESTART")
 	var row := _row(label_text)
+	row.name = "row_" + name
 	if name == "language":
 		row.add_child(_language_list())
 		_end(row)
 		return row
 	if Settings.CHOICES.has(name):
 		var list := OptionButton.new()
+		list.name = name
 		list.custom_minimum_size = Vector2(260, 34)
 		for key: String in Settings.CHOICES[name]:
 			list.add_item(tr(key))
@@ -169,12 +188,15 @@ func _value_row(name: String) -> Control:
 		return row
 	if typeof(spec[1]) == TYPE_BOOL:
 		var check := CheckButton.new()
+		check.name = name
 		check.button_pressed = Settings.values[name]
 		check.toggled.connect(func(on: bool) -> void: _change(name, on))
+		check.disabled = bool(Settings.values.calm) and Settings.CALMED.has(name)
 		row.add_child(check)
 		_end(row)
 		return row
 	var slider := HSlider.new()
+	slider.name = name
 	slider.min_value = spec[2]
 	slider.max_value = spec[3]
 	slider.step = spec[4]
@@ -184,9 +206,10 @@ func _value_row(name: String) -> Control:
 	var label := Label.new()
 	label.custom_minimum_size = Vector2(70, 0)
 	label.text = _format(name, Settings.values[name])
-	slider.value_changed.connect(func(v: float) -> void:
+	slider.editable = not (bool(Settings.values.calm) and Settings.CALMED.has(name))
+	AccessOffer.apply_on_release(slider, func(v: float) -> void:
 		_change(name, v)
-		label.text = _format(name, Settings.values[name]))
+		label.text = _format(name, Settings.values[name]), name == "ui_scale")
 	row.add_child(slider)
 	row.add_child(label)
 	_end(row)
@@ -211,7 +234,7 @@ func _format(name: String, v: Variant) -> String:
 	match name:
 		"pad_sens_x", "pad_sens_y":
 			return "%.2f×" % float(v)
-		"pad_curve":
+		"pad_curve", "crosshair_outline":
 			return "%.1f" % float(v)
 		"fov":
 			return "%d°" % int(v)
@@ -333,7 +356,7 @@ func _input(event: InputEvent) -> void:
 
 func _reset() -> void:
 	_stop_listening()
-	Settings.values = Settings.defaults()
+	Settings.reset_values()
 	InputSetup.reset()
 	AbilityBinds.reset()
 	Settings.apply()
@@ -367,5 +390,8 @@ func _row(text: String) -> HBoxContainer:
 	var label := Label.new()
 	label.text = text
 	label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	# A narrow page (large interface or texts) takes the name onto a second line.
+	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	label.custom_minimum_size = Vector2(150, 0)
 	row.add_child(label)
 	return row

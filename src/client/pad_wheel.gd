@@ -61,7 +61,9 @@ func _physics_process(_delta: float) -> void:
 		if Gamepad.just_pressed(ACTION):
 			open(p)
 		return
-	if not Gamepad.pressed(ACTION):
+	# Held: letting go chooses. Switched (Settings.toggle_wheel): the next press does.
+	var done := Gamepad.just_pressed(ACTION) if Settings.values.toggle_wheel else not Gamepad.pressed(ACTION)
+	if done:
 		var chosen := entries[pointed] if pointed >= 0 and pointed < entries.size() else ""
 		close()
 		if chosen != "":

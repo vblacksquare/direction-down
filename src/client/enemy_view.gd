@@ -100,6 +100,9 @@ var _lifts: PackedFloat32Array = []
 ## drawn in the game's body and neon materials; white for creatures painted in their own colours (stone,
 ## chitin, fire), which the instance colour would otherwise dye.
 var _base_colors: PackedColorArray = []
+var _marked: Array = []
+## The outline shader's own colour.
+const OUTLINE_INK := Color(0.02, 0.012, 0.02)
 ## Per type: the model has a run of its own. Asked once: EnemyAnim.has_own() goes through all the clips.
 var _runs: Array[bool] = []
 var _flash: Dictionary = {}  # slot -> seconds left
@@ -281,11 +284,24 @@ void fragment() {
 		_burn_layers.append(burn)
 
 
-## The ink outline round every enemy, as the graphics settings have it.
+## The ink outline round every enemy, as the graphics settings have it; or, for who needs them told from the
+## land (Settings.enemy_outline), a wide line in the danger colour.
 func apply_graphics() -> void:
 	_graphics_revision = Settings.graphics_revision
+	_marked = _mark()
+	var bright: bool = Settings.values.enemy_outline
 	for layer: MultiMeshInstance3D in _layers + _burn_layers:
-		layer.material_overlay = layer.get_meta("ink") if Settings.values.outlines else null
+		var ink := layer.get_meta("ink") as ShaderMaterial
+		if layer in _layers and ink:
+			ink.set_shader_parameter("color", Palette.DANGER if bright else OUTLINE_INK)
+			ink.set_shader_parameter("width", 5.0 if bright else 3.6)
+			ink.set_shader_parameter("far_width", 3.0 if bright else 1.4)
+		layer.material_overlay = ink if Settings.values.outlines or bright else null
+
+
+## What the outlines were last set up for.
+func _mark() -> Array:
+	return [Settings.values.enemy_outline, Palette.DANGER]
 
 
 func _material(albedo: float, glow: float) -> ShaderMaterial:
@@ -659,7 +675,7 @@ func hurt(slot: int) -> void:
 
 
 func _process(delta: float) -> void:
-	if _graphics_revision != Settings.graphics_revision:
+	if _graphics_revision != Settings.graphics_revision or _marked != _mark():
 		apply_graphics()
 	if not _visuals:
 		return

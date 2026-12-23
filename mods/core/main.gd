@@ -175,7 +175,7 @@ func _register_sounds() -> void:
 	s.call("player_revived", "hits", 1, -5.5, {"pitch_random": 0.0, "priority": 1})
 	s.call("barrier_gain", "hits", 1, -9.5)
 	s.call("barrier_hit", "hits", 3, -6.0, {"max_voices": 2, "min_interval": 0.08})
-	s.call("barrier_break", "hits", 1, -4.5, {"priority": 1})
+	s.call("barrier_break", "hits", 1, -4.5, {"priority": 1, "subtitle": "CAPTION_BARRIER_BREAK"})
 	# Status effects (EffectDef.sound) and item procs. Hordes: few voices each.
 	s.call("chain_arc", "effects", 4, -5.0, {"max_voices": 2, "min_interval": 0.08})
 	s.call("burn", "effects", 2, -14.0, {"max_voices": 2, "min_interval": 0.12, "max_distance": 25.0})
@@ -191,26 +191,26 @@ func _register_sounds() -> void:
 	s.call("jump_double", "movement", 2, -12.0)
 	s.call("land", "movement", 4, -7.0, {"min_interval": 0.2})
 	# Enemies (EnemyDef.attack_sound, death_sound, ProjectileDef.hit_sound). Hordes: few voices each.
-	s.call("spider_attack", "enemies", 4, -5.5, {"max_voices": 3, "min_interval": 0.08, "max_distance": 25.0})
+	s.call("spider_attack", "enemies", 4, -5.5, {"max_voices": 3, "min_interval": 0.08, "max_distance": 25.0, "subtitle": "CAPTION_CREATURE"})
 	s.call("spider_death", "enemies", 5, -0.5, {"max_voices": 4, "min_interval": 0.05})
-	s.call("golem_throw", "enemies", 3, -4.0, {"max_voices": 3, "min_interval": 0.1, "max_distance": 50.0})
-	s.call("boulder_impact", "enemies", 4, -2.5, {"max_voices": 3, "min_interval": 0.08, "max_distance": 50.0})
+	s.call("golem_throw", "enemies", 3, -4.0, {"max_voices": 3, "min_interval": 0.1, "max_distance": 50.0, "subtitle": "CAPTION_GOLEM_THROW"})
+	s.call("boulder_impact", "enemies", 4, -2.5, {"max_voices": 3, "min_interval": 0.08, "max_distance": 50.0, "subtitle": "CAPTION_BOULDER"})
 	s.call("golem_death", "enemies", 3, 1.0, {"max_voices": 3, "max_distance": 60.0})
-	s.call("wisp_shot", "enemies", 4, -4.5, {"max_voices": 3, "min_interval": 0.08, "max_distance": 50.0})
+	s.call("wisp_shot", "enemies", 4, -4.5, {"max_voices": 3, "min_interval": 0.08, "max_distance": 50.0, "subtitle": "CAPTION_FIRE_SHOT"})
 	s.call("fireball_impact", "enemies", 4, -7.0, {"max_voices": 3, "min_interval": 0.08})
 	s.call("wisp_death", "enemies", 3, -4.0, {"max_voices": 3, "max_distance": 60.0})
 	# World, items, HUD.
 	s.call("chest_open", "world", 3, -5.0)
 	s.call("barrel_break", "world", 3, -4.5, {"min_interval": 0.08})
 	s.call("crate_break", "world", 3, -4.0, {"min_interval": 0.08})
-	s.call("item_drop", "world", 2, -8.0, {"min_interval": 0.1})
+	s.call("item_drop", "world", 2, -8.0, {"min_interval": 0.1, "subtitle": "CAPTION_ITEM_DROP"})
 	s.call("gold", "world", 4, -14.0, {"pitch_random": 0.0, "max_voices": 3, "min_interval": 0.12})
 	s.call("pickup_white", "world", 1, -6.0, {"pitch_random": 0.0, "priority": 1})
 	s.call("pickup_green", "world", 1, -6.0, {"pitch_random": 0.0, "priority": 1})
 	s.call("pickup_red", "world", 1, -4.5, {"pitch_random": 0.0, "priority": 1})
 	s.call("pickup_yellow", "world", 1, -2.5, {"pitch_random": 0.0, "priority": 1})
 	s.call("hud_message", "world/chest_denied", 1, -4.5, {"pitch_random": 0.0, "min_interval": 0.3, "priority": 1})
-	s.call("ally_died", "hud", 1, -2.0, {"pitch_random": 0.0, "priority": 1})
+	s.call("ally_died", "hud", 1, -2.0, {"pitch_random": 0.0, "priority": 1, "subtitle": "CAPTION_ALLY_DIED"})
 	s.call("toast", "hud", 1, -10.0, {"pitch_random": 0.0, "min_interval": 0.2})
 	s.call("chat_line", "hud", 1, -13.0, {"pitch_random": 0.0, "min_interval": 0.15})
 	s.call("ping", "hud", 1, -8.0, {"pitch_random": 0.0, "min_interval": 0.1, "priority": 1})
@@ -222,9 +222,9 @@ func _register_sounds() -> void:
 	s.call("run_lost", "hud", 1, -1.0, {"pitch_random": 0.0, "priority": 1})
 	# The way off the planet (EvacuationView).
 	s.call("sight_part", "evacuation", 2, -4.0, {"pitch_random": 0.0, "max_distance": 120.0})
-	s.call("orbital_charge", "evacuation", 1, -1.0, {"pitch_random": 0.0, "priority": 1, "max_distance": 300.0})
-	s.call("orbital_strike", "evacuation", 1, 0.0, {"priority": 1, "max_distance": 400.0})
-	s.call("evacuation_alarm", "evacuation", 1, -4.0, {"pitch_random": 0.0, "priority": 1})
+	s.call("orbital_charge", "evacuation", 1, -1.0, {"pitch_random": 0.0, "priority": 1, "max_distance": 300.0, "subtitle": "CAPTION_ORBITAL_CHARGE"})
+	s.call("orbital_strike", "evacuation", 1, 0.0, {"priority": 1, "max_distance": 400.0, "subtitle": "CAPTION_ORBITAL_STRIKE"})
+	s.call("evacuation_alarm", "evacuation", 1, -4.0, {"pitch_random": 0.0, "priority": 1, "subtitle": "CAPTION_EVACUATION_ALARM"})
 	s.call("void_fog", "evacuation", 0, -7.0, {"pitch_random": 0.0, "volume_random_db": 0.0})
 	# Menus: every button and slider (Sfx).
 	s.call("ui_hover", "ui", 1, -12.5, {"pitch_random": 0.0, "min_interval": 0.05, "priority": 1})
@@ -389,13 +389,16 @@ func _register_abilities() -> void:
 
 
 func _register_rarities() -> void:
-	api.rarity({"id": "white", "color": Color(0.92, 0.92, 0.95), "weight": 80.0, "pickup_sound": "pickup_white"})
-	api.rarity({"id": "green", "color": Color(0.35, 1.0, 0.45), "weight": 18.0, "pickup_sound": "pickup_green"})
+	api.rarity({"id": "white", "color": Color(0.92, 0.92, 0.95), "weight": 80.0, "pickup_sound": "pickup_white",
+		"mark": "square"})
+	api.rarity({"id": "green", "color": Color(0.35, 1.0, 0.45), "weight": 18.0, "pickup_sound": "pickup_green",
+		"mark": "triangle", "blind_colors": {"protan": Color("#3d9bff"), "deutan": Color("#3d9bff"), "tritan": Color("#2fbf7a")}})
 	api.rarity({"id": "red", "color": Color(1.0, 0.3, 0.35), "weight": 2.0, "pickup_sound": "pickup_red",
-		"announce": true})
-	api.rarity({"id": "yellow", "color": Color(1.0, 0.85, 0.25), "weight": 0.0, "pickup_sound": "pickup_yellow"})
+		"mark": "diamond", "blind_colors": {"protan": Color("#ff8c1a"), "deutan": Color("#ff8c1a")}, "announce": true})
+	api.rarity({"id": "yellow", "color": Color(1.0, 0.85, 0.25), "weight": 0.0, "pickup_sound": "pickup_yellow",
+		"mark": "star", "blind_colors": {"protan": Color("#fff27a"), "deutan": Color("#fff27a"), "tritan": Color("#ff9ad5")}})
 	# What a character has from the start: never rolled, so no weight and no pickup sound.
-	api.rarity({"id": InnatePack.RARITY, "color": InnatePack.COLOR, "weight": 0.0})
+	api.rarity({"id": InnatePack.RARITY, "color": InnatePack.COLOR, "weight": 0.0, "mark": "hexagon"})
 
 
 ## Stat bonuses describe themselves; texts only explain behaviour, with {name} for each of `values`.

@@ -39,6 +39,7 @@ var records: Dictionary = {}       # id -> RecordDef
 var places: Dictionary = {}        # id -> PlaceDef
 var commands: Dictionary = {}  # id -> CommandDef, the mods' console commands
 var hints: Dictionary = {}     # id -> HintDef, hints for a newcomer (FirstHints)
+var access_presets: Dictionary = {}  # id -> {"name_key", "values"}, the mods' ready sets of accessibility settings
 var actions: Dictionary = {}   # id -> ActionDef, keys of mods
 var damage_types: Dictionary = {}  # id -> DamageTypeDef, the mods' beside physical, magical and pure
 var currencies: Dictionary = {}  # id -> CurrencyDef, the mods' beside gold
@@ -411,7 +412,13 @@ func rarity_name(rarity: String) -> String:
 
 func rarity_color(rarity: String) -> Color:
 	var def: RarityDef = rarities.get(rarity)
-	return def.color if def else Color.WHITE
+	return Access.color(def.color, def.blind_colors) if def else Color.WHITE
+
+
+## The shape that goes with the colour.
+func rarity_mark(rarity: String) -> String:
+	var def: RarityDef = rarities.get(rarity)
+	return def.mark if def else "square"
 
 
 func clear() -> void:
@@ -442,6 +449,7 @@ func clear() -> void:
 	hints.clear()
 	ping_kinds.clear()
 	phrases.clear()
+	access_presets.clear()
 	modes.clear()
 	difficulties.clear()
 	modifiers.clear()

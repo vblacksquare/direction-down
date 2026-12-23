@@ -372,7 +372,7 @@ static func _treasure(parent: Node3D, pos: Vector3, color: Color, size: float, t
 	var lamp := OmniLight3D.new()
 	lamp.light_color = color
 	lamp.omni_range = 5.0 * size
-	lamp.light_energy = 4.0 * shine
+	lamp.light_energy = 4.0 * shine * Access.flash()
 	parent.add_child(lamp)
 	lamp.position = pos + Vector3(0.0, 0.6, 0.0)
 	var dim := lamp.create_tween()

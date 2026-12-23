@@ -102,7 +102,7 @@ func advance(delta: float, pole: Transform3D, now: float, held: bool) -> bool:
 			GhostSplash.burst(splashes if splashes else get_parent(), global_transform * Vector3(0.0, TIP, 0.0), -global_basis.y, SPLASH)
 	elif _full_for >= 0.0:
 		_full_for += delta
-	var flash := 1.0 - smoothstep(0.0, FLASH_TIME, _full_for) if _full_for >= 0.0 else 0.0
+	var flash := 1.0 - smoothstep(0.0, FLASH_TIME, _full_for) if _full_for >= 0.0 and Settings.values.flashes else 0.0
 	var spread := lerpf(FULL_SPREAD, FLASH_SPREAD, flash) if _full_for >= 0.0 else 1.0
 	_strands.scale = Vector3(spread, 1.0, spread)
 	_look.set_shader_parameter("clock", _clock)
@@ -112,7 +112,8 @@ func advance(delta: float, pole: Transform3D, now: float, held: bool) -> bool:
 	_look.set_shader_parameter("dry", 1.0 - _shown)
 	var bright := LIGHT * charge
 	if _full_for >= 0.0:
-		bright = lerpf(LIGHT_FULL * (0.85 + 0.15 * sin(_clock * 31.0)), LIGHT_FLASH, flash)
+		var flicker := 0.15 * sin(_clock * 31.0) if Settings.values.flashes else 0.0
+		bright = lerpf(LIGHT_FULL * (0.85 + flicker), LIGHT_FLASH, flash)
 	_light.light_energy = bright * _shown * float(Settings.values.effects_intensity)
 	_drops.emitting = _full_for >= 0.0 and held
 	return just

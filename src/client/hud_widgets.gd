@@ -249,6 +249,7 @@ class ItemIcon:
 	var color := Color.WHITE
 	var count := 1
 	var side := SIDE
+	var mark := ""
 	var _seed := 0
 
 	func _init(def: ItemDef, n: int, p_side: float = SIDE) -> void:
@@ -259,6 +260,7 @@ class ItemIcon:
 		count = n
 		if def:
 			color = Content.rarity_color(def.rarity)
+			mark = Content.rarity_mark(def.rarity)
 			tex = HudStyle.icon(def.mod_id, def.id)
 			mono = HudStyle.monogram(Describe.label(def.name_key, def.id))
 			_seed = def.id.length()
@@ -271,6 +273,9 @@ class ItemIcon:
 			_draw_picture()
 		else:
 			HudWidgets.paint_icon(self, Rect2(0, 0, side, side), tex, mono, color, side * SIGN, _seed)
+		# The rarity's shape in a corner: the colour is not the only thing that tells it.
+		if mark != "" and Access.marks():
+			Access.draw_mark(self, Vector2(6.0, 6.0), side * 0.11, mark, color)
 		if count > 1:
 			var font := HudStyle.display()
 			var t := str(count)
@@ -312,7 +317,13 @@ static func paint_icon(on: Control, r: Rect2, tex: Texture2D, mono: String, colo
 ## Draws a line of text in the middle of `r`.
 static func centered(on: Control, r: Rect2, text: String, font_size: int, color: Color) -> void:
 	var font := HudStyle.display()
+	# As large as the player likes it (TextScale), but no wider than its box.
+	var asked := font_size
+	font_size = TextScale.px(asked)
 	var w := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x
+	while font_size > asked and w > r.size.x:
+		font_size -= 1
+		w = font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x
 	on.draw_string(font, Vector2(r.get_center().x - w * 0.5, r.get_center().y + font_size * 0.35), text,
 		HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, color)
 
@@ -321,6 +332,7 @@ static func centered(on: Control, r: Rect2, text: String, font_size: int, color:
 ## `from_right`.
 static func outlined(on: Control, at: Vector2, text: String, font_size: int, color: Color, from_right := false) -> void:
 	var font := HudStyle.display()
+	font_size = TextScale.px(font_size)
 	if from_right:
 		at.x -= font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x
 	on.draw_string_outline(font, at, text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, 5, Color(UiStyle.ink, color.a))
@@ -426,7 +438,7 @@ class AbilitySlot:
 			if shown is Dictionary:
 				_own_gauge = shown
 		_no_mana = mana < def.mana_cost
-		if _charges > had and is_inside_tree():
+		if _charges > had and is_inside_tree() and Settings.values.flashes:
 			_flash = 1.0
 		_flash = maxf(_flash - delta * 2.2, 0.0)
 		_box.queue_redraw()
@@ -474,6 +486,9 @@ class AbilitySlot:
 			var hot := def.weapon.heat_time > 0.0 and _gauge > 0.75
 			Ink.paint_stroke(item, line, UiStyle.dim, 0.0, 1.0, false, 2)
 			Ink.paint_stroke(item, line, UiStyle.blood if hot else UiStyle.spirit, 0.0, _gauge, false, 2)
+			# Close to overheating: not the colour alone.
+			if hot and Access.marks():
+				HudWidgets.outlined(_box, Vector2(line.end.x, line.position.y - 2.0), "!", 18, UiStyle.blood, true)
 			return
 		var pieces := _max_charges if _max_charges <= MAX_PIECES else 1
 		var full := _charges if pieces > 1 else int(_charges > 0 or brief)

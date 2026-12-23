@@ -633,6 +633,19 @@ func phrase(d: Dictionary) -> PhraseDef:
 	return def
 
 
+## A ready set of accessibility settings (Access): "id", "name_key" and "values" (setting name -> value). It is
+## offered with the game's own, in the settings and at the first start; one with a game's id replaces it.
+func access_preset(d: Dictionary) -> void:
+	var id := str(d.get("id", ""))
+	if id == "" or not d.get("values") is Dictionary or (d.values as Dictionary).is_empty():
+		Mods.report("%s: access_preset %s: \"id\" and \"values\" are needed" % [mod.id, id])
+		return
+	for name: Variant in d.values:
+		if not Settings.SCHEMA.has(str(name)):
+			Mods.report("%s: access_preset %s: no setting \"%s\"%s" % [mod.id, id, name, ModCheck.hint(str(name), Settings.SCHEMA.keys())])
+	Content.access_presets[id] = {"name_key": str(d.get("name_key", "PRESET_" + id.to_upper())), "values": d.values}
+
+
 ## A command of the console (CommandDef): "id", "args", "side", "run". Its description is COMMAND_<ID>. One of the server
 ## can come from a `server` mod too; the players then only miss its completion.
 func command(d: Dictionary) -> CommandDef:

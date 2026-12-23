@@ -157,6 +157,8 @@ var _blow: Dictionary = {}
 var sheet_open := false
 ## Owning client: weapons clicked but not used yet: ability id -> seconds the click still counts (CLICK_BUFFER).
 var _clicked: Dictionary = {}
+## Held buttons the player may have set to switch by a press.
+var _held := HeldInput.new()
 ## Owning client: the place being chosen for an ability with a zone.
 var zone_aim: ZoneAim
 ## Owning client: how far the camera is turned away from the aim (yaw, pitch). Only a pause lets it.
@@ -726,6 +728,7 @@ func _sample_input(delta: float) -> Array:
 	# The dead, and everybody on the end screen, send frames that ask for nothing.
 	if not alive or world.run_over:
 		_clicked.clear()
+		_held.drop()
 		zone_aim.stop()
 		return [seq, 0.0, 0.0, yaw, pitch, 0, [], 0]
 	if world.is_bot or world.autoplay:
@@ -744,9 +747,15 @@ func _sample_input(delta: float) -> Array:
 		mv = Input.get_vector("move_left", "move_right", "move_forward", "move_back")
 		if Gamepad.just_pressed("jump"):
 			buttons |= NetConst.BTN_JUMP
-		if Gamepad.pressed("sprint") or Gamepad.sprint_latched:
+		# Switched on by a press, a run ends where the walking does, and a jump stands him up.
+		if mv == Vector2.ZERO:
+			_held.drop("sprint")
+		if buttons & NetConst.BTN_JUMP:
+			_held.drop("crouch")
+		var toggles: bool = Settings.values.toggle_sprint
+		if _held.down("sprint", toggles) or (not toggles and Gamepad.sprint_latched):
 			buttons |= NetConst.BTN_SPRINT
-		if Gamepad.pressed("crouch"):
+		if _held.down("crouch", Settings.values.toggle_crouch):
 			buttons |= NetConst.BTN_CROUCH
 		if Gamepad.just_pressed("interact"):
 			buttons |= NetConst.BTN_INTERACT
@@ -777,9 +786,15 @@ func _sample_input(delta: float) -> Array:
 				_clicked[id] = CLICK_BUFFER
 			elif click and _refused(def):
 				Sfx.play("ability_denied")
-			if click or _clicked.has(id) or (def.hold and AbilityBinds.pressed(id)):
+			# A charged or heating shot may be switched: one press starts to draw it, the next lets it go.
+			if Settings.values.toggle_aim and def.weapon and def.weapon.charges_by_holding():
+				_clicked.erase(id)
+				if _held.down(AbilityBinds.action(id), true):
+					pressed.append(Abilities.index_of(id))
+			elif click or _clicked.has(id) or (def.hold and AbilityBinds.pressed(id)):
 				pressed.append(Abilities.index_of(id))
 	else:
+		_held.drop()
 		zone_aim.stop()
 	return [seq, mv.x, mv.y, yaw, pitch, buttons, pressed, _view_tick()]
 
@@ -897,7 +912,8 @@ func _unhandled_input(event: InputEvent) -> void:
 		return
 	if event is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
 		var motion: InputEventMouseMotion = event
-		look(motion.relative)
+		# The interface's size is no business of the mouse's: a move turns the camera the same at any.
+		look(motion.relative * get_window().content_scale_factor)
 	elif event is InputEventMouseButton and event.pressed and _spectating() \
 			and (Input.mouse_mode == Input.MOUSE_MODE_CAPTURED or sheet_open):
 		var button := (event as InputEventMouseButton).button_index

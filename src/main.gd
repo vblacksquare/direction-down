@@ -63,6 +63,7 @@ func _ready() -> void:
 	TranslationServer.set_locale(Mods.language(Settings.values.language))
 	InputSetup.apply_mods()
 	AbilityBinds.load_saved()
+	TextScale.ensure_added(self)
 	Gamepad.ensure_added(self).lost.connect(_on_pad_lost)
 	_open_console()
 	add_child(StatsOverlay.new(func() -> World: return world))
@@ -271,6 +272,13 @@ func _show_menu() -> void:
 			menu.open_stats()
 		elif Net.arg("menu") == "characters":
 			menu.show_select()
+		elif AccessOffer.due():
+			# Before the intro: what it offers (subtitles, fewer flashes) is for the intro too.
+			var offer := AccessOffer.new()
+			offer.closed.connect(func() -> void:
+				if IntroScreen.due():
+					menu.play_intro())
+			menu.add_child(offer)
 		elif IntroScreen.due():
 			menu.play_intro()
 	menu.get_parent().visible = true

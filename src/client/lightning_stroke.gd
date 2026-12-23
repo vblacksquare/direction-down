@@ -107,7 +107,10 @@ func _process(delta: float) -> void:
 		queue_free()
 		return
 	var now := beat(_age) * _shine
+	if not Settings.values.flashes:
+		# No flicker and no light on the land: the stroke shows faintly and fades.
+		now = Access.FAINT * _shine * (1.0 - _age / LIFE)
 	for m in _materials:
 		m.set_shader_parameter("power", now)
-	_lamp.light_energy = FLASH * now
+	_lamp.light_energy = FLASH * now * (1.0 if Settings.values.flashes else 0.0)
 	_lamp.visible = now * FLASH > 0.01

@@ -153,7 +153,7 @@ func _process(delta: float) -> void:
 	for e: Array in _emitters:
 		(e[0] as GPUParticles3D).emitting = _age >= e[1] and _age < e[2]
 	var rise := smoothstep(0.0, _peak, _age)
-	_light.light_energy = _energy * rise * (1.0 - smoothstep(_peak, _lasts * 0.8, _age))
+	_light.light_energy = _energy * rise * (1.0 - smoothstep(_peak, _lasts * 0.8, _age)) * Access.flash()
 
 
 func _follow() -> void:

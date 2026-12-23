@@ -368,6 +368,8 @@ func _build_bottom() -> void:
 	_hint.name = "Hint"
 	_hint.text = tr("SELECT_HINT")
 	_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_hint.grow_vertical = Control.GROW_DIRECTION_BEGIN
 	add_child(_hint)
 	_hint.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
 	_hint.offset_left = MARGIN + LIST_WIDTH

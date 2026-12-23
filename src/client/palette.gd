@@ -15,8 +15,9 @@ const FAUNA := Color(0.45, 1.0, 0.2)
 const FAUNA_ALT := Color(0.95, 0.9, 0.2)
 ## Native army: warm neon.
 const NATIVE := Color(1.0, 0.5, 0.15)
-## Danger only.
-const DANGER := Color(1.0, 0.12, 0.12)
+## Danger only. The player may choose another colour (Access.apply_colors).
+const DANGER_NORMAL := Color(1.0, 0.12, 0.12)
+static var DANGER := DANGER_NORMAL
 const CHEST := Color(0.16, 0.16, 0.2)
 
 static var _cache: Dictionary = {}

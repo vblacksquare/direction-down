@@ -57,6 +57,13 @@ static func boss_distance(world: World, p: Player) -> float:
 	return p.position.distance_to(world.boss_view.point()) if world.boss_view else INF
 
 
+## How wide the text is before it wraps (the HUD narrows it on a small canvas).
+func set_width(width: float) -> void:
+	if _label.custom_minimum_size.x != width:
+		_label.custom_minimum_size.x = width
+		reset_size()
+
+
 ## Every frame of the HUD. `quiet`: a menu, the sheet or the end screen is over the game.
 func update(world: World, p: Player, quiet: bool, delta: float) -> void:
 	if not Settings.values.hints or p == null:

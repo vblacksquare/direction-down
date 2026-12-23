@@ -25,6 +25,9 @@ static var _glows: Dictionary = {}
 
 var _world: World
 var _body: MeshInstance3D
+## Settings.pickup_outline: a bright ring round the item, or null.
+var _ring: MeshInstance3D
+static var _ring_mesh: ArrayMesh
 var _label: Label3D
 var _time := 0.0
 var _from := Vector3.ZERO
@@ -44,7 +47,10 @@ func setup(world: World, def: ItemDef) -> void:
 	_add_glow(color, true, Vector2(0.5, 2.6), 0.15, 1.3)
 	_add_lamp(color)
 	_add_motes(color)
-	_label = make_label(Describe.label(def.name_key, def.id), color)
+	var name := Describe.label(def.name_key, def.id)
+	if Access.marks():
+		name += "\n" + Content.rarity_name(def.rarity).to_lower()
+	_label = make_label(name, color)
 	_label.position.y = HEIGHT + 0.65
 	_label.visible = false
 	add_child(_label)
@@ -63,6 +69,8 @@ func _process(delta: float) -> void:
 	_time += delta
 	if _flight < 0.0:
 		scale = Vector3.ONE * Dials.of("pickup_size")
+	if bool(Settings.values.pickup_outline) != (_ring != null):
+		_mark_out(_ring == null)
 	_body.rotation.y = _time * TURN
 	_body.position.y = HEIGHT + sin(_time * BOB_SPEED) * BOB
 	if _flight >= 0.0:
@@ -98,6 +106,41 @@ static func make_label(text: String, color: Color) -> Label3D:
 	label.outline_modulate = Color(Ink.INK, 0.9)
 	label.modulate = color
 	return label
+
+
+func _mark_out(on: bool) -> void:
+	if not on:
+		_ring.queue_free()
+		_ring = null
+		return
+	_ring = MeshInstance3D.new()
+	_ring.mesh = _outline_ring()
+	_ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_ring.position.y = HEIGHT
+	add_child(_ring)
+
+
+## A white ring between two of ink, facing the camera: it reads over dark and bright ground alike.
+static func _outline_ring() -> ArrayMesh:
+	if _ring_mesh:
+		return _ring_mesh
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for band: Array in [[0.40, 0.44, Ink.INK], [0.44, 0.49, Color.WHITE], [0.49, 0.53, Ink.INK]]:
+		for i in 32:
+			var a := Vector2.from_angle(TAU * i / 32.0)
+			var b := Vector2.from_angle(TAU * (i + 1) / 32.0)
+			for c: Vector2 in [a * band[0], a * band[1], b * band[1], a * band[0], b * band[1], b * band[0]]:
+				st.set_color(band[2])
+				st.add_vertex(Vector3(c.x, c.y, 0.0))
+	var m := StandardMaterial3D.new()
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	m.vertex_color_use_as_albedo = true
+	m.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
+	m.cull_mode = BaseMaterial3D.CULL_DISABLED
+	st.set_material(m)
+	_ring_mesh = st.commit()
+	return _ring_mesh
 
 
 static func _make_body(def: ItemDef, color: Color) -> MeshInstance3D:

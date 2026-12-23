@@ -133,6 +133,11 @@ func top(extra: int) -> int:
 	return magazine + extra if magazine > 0 else 1
 
 
+## Holding the button does something a press doesn't: a charge builds, or heat.
+func charges_by_holding() -> bool:
+	return charge_time > 0.0 or heat_time > 0.0
+
+
 ## Held down it does not simply repeat: a click must not go on for longer than the button does.
 func follows_button() -> bool:
 	return (charge_time > 0.0 and kind != "throwing") or heat_time > 0.0

@@ -61,6 +61,9 @@ var _pickup_text: Label
 var _pickup_tween: Tween
 var _hint: InkPanel
 var _first_hints: FirstHints
+var _captions: Captions
+var _crosshair: Control
+var _crosshair_look: Array = []
 var _hint_label: Label
 ## Under the hint: how far the teammate at the player's feet is revived.
 var _hint_bar: HudWidgets.ThinBar
@@ -292,10 +295,8 @@ func _ready() -> void:
 	crosshair.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var lines := Control.new()
 	lines.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	lines.draw.connect(func() -> void:
-		for d: Vector2 in [Vector2.UP, Vector2.DOWN, Vector2.LEFT, Vector2.RIGHT]:
-			lines.draw_line(d * 6.0, d * 13.0, Color(0, 0, 0, 0.5), 4.0)
-			lines.draw_line(d * 6.0, d * 13.0, UiStyle.bone, 2.0))
+	lines.draw.connect(draw_crosshair.bind(lines))
+	_crosshair = lines
 	crosshair.add_child(lines)
 	_charge = HudWidgets.ChargeArc.new()
 	crosshair.add_child(_charge)
@@ -345,6 +346,10 @@ func _ready() -> void:
 	_pin(_first_hints, Control.PRESET_CENTER_BOTTOM, Vector2(0, -24), Control.GROW_DIRECTION_BOTH, Control.GROW_DIRECTION_BEGIN)
 	root.add_child(_first_hints)
 
+	_captions = Captions.new()
+	_pin(_captions, Control.PRESET_CENTER_BOTTOM, Vector2(0, -200), Control.GROW_DIRECTION_BOTH, Control.GROW_DIRECTION_BEGIN)
+	root.add_child(_captions)
+
 	_sheet = StatSheet.new()
 	_sheet.drop_requested.connect(func(item_id: String) -> void: world.request_drop(item_id))
 	root.add_child(_sheet)
@@ -379,6 +384,7 @@ func _ready() -> void:
 	_part("pickup", _pickup)
 	_part("boss_bar", _boss_bar)
 	_part("first_hints", _first_hints)
+	_part("captions", _captions)
 	_part("evacuation_bar", _evacuation_bar)
 	_part("toasts", _toasts)
 	_part("crosshair", lines, "", crosshair)
@@ -400,6 +406,73 @@ func _part(part_name: String, control: Control, block: String = "", outer: Contr
 	_parts[part_name] = HudPart.new(control, _root, _stash, _sheet, outer)
 	if block != "":
 		(_parts[block] as HudPart).nested.append(_parts[part_name])
+
+
+## The four strokes round the middle, as large, coloured and edged as the settings have them.
+static func draw_crosshair(on: Control) -> void:
+	var k: float = Settings.values.crosshair_size
+	var edge: float = Settings.values.crosshair_outline
+	var color := Access.crosshair_color(UiStyle.bone)
+	for d: Vector2 in [Vector2.UP, Vector2.DOWN, Vector2.LEFT, Vector2.RIGHT]:
+		if edge > 0.0:
+			var over := maxf(edge - 1.0, 0.0)
+			on.draw_line(d * (6.0 * k - over), d * (13.0 * k + over), Color(0, 0, 0, 0.5 if edge <= 1.0 else 0.85),
+				2.0 * k + 2.0 * edge)
+		on.draw_line(d * 6.0 * k, d * 13.0 * k, color, 2.0 * k)
+
+
+## Room for what has grown (large interface or texts): the minimap and the item strip go below the blocks over
+## them, a long strip takes more to a row and then shrinks, and the newcomer's hint goes above the corner blocks
+## when there is no room between them. A part a mod has placed stays where it was put.
+func _arrange() -> void:
+	var timer: Control = (_parts["timer"] as HudPart).control
+	var gold: Control = (_parts["gold"] as HudPart).control
+	var vitals: Control = (_parts["vitals"] as HudPart).control
+	var canvas := _root.size
+	if not (_parts["minimap"] as HudPart).moved():
+		_drop_to(_minimap, maxf(92.0, timer.position.y + timer.size.y + 4.0))
+	if not (_parts["first_hints"] as HudPart).moved():
+		# Between the corner blocks if there is room, else above them and narrow enough to pass the minimap.
+		var side := maxf(vitals.position.x + vitals.size.x, canvas.x - _abilities.position.x)
+		var narrow := canvas.x * 0.5 - (FirstHints.WIDTH * 0.5 + 22.0) < side + 8.0
+		var between := canvas.x - 2.0 * (canvas.x - _minimap.position.x) - 60.0
+		_first_hints.set_width(clampf(between, 260.0, FirstHints.WIDTH) if narrow else FirstHints.WIDTH)
+		var bottom := -(maxf(vitals.size.y, _abilities.size.y) + 30.0) if narrow else -24.0
+		if _first_hints.offset_bottom != bottom:
+			_first_hints.offset_top = bottom
+			_first_hints.offset_bottom = bottom
+	if not (_parts["captions"] as HudPart).moved():
+		# Over the picked up item's band; on a small canvas over the hint, clear of the crosshair.
+		var low := -200.0
+		if canvas.y < 560.0:
+			low = -(maxf(vitals.size.y, _abilities.size.y) + 30.0)
+			if _first_hints.visible:
+				low = _first_hints.position.y - canvas.y - 4.0
+		if _captions.offset_bottom != low:
+			_captions.offset_top = low
+			_captions.offset_bottom = low
+	if not (_parts["items"] as HudPart).moved():
+		var top := maxf(66.0, gold.position.y + gold.size.y + 2.0)
+		_drop_to(_items_box, top)
+		var cell := HudWidgets.ItemIcon.SIDE + 5.0
+		var count := _items_box.get_child_count()
+		var floor_y := vitals.position.y
+		if _first_hints.visible:
+			floor_y = minf(floor_y, _first_hints.position.y)
+		var room := maxf(floor_y - top - 10.0, cell)
+		var across := 4
+		while ceilf(float(count) / across) * cell > room and across < 8:
+			across += 1
+		var wide := across * cell - 5.0
+		if _items_box.custom_minimum_size.x != wide:
+			_items_box.custom_minimum_size.x = wide
+		_items_box.scale = Vector2.ONE * minf(1.0, room / maxf(ceilf(float(count) / across) * cell, 1.0))
+
+
+func _drop_to(c: Control, top: float) -> void:
+	if c.offset_top != top:
+		c.offset_bottom += top - c.offset_top
+		c.offset_top = top
 
 
 ## Whether the character sheet is open (a newcomer's hint about it is done with then).
@@ -452,6 +525,12 @@ func _process(delta: float) -> void:
 
 func _update(delta: float) -> void:
 	_minimap.world = world
+	_captions.world = world
+	var look := [Settings.values.crosshair_size, Settings.values.crosshair_color, Settings.values.crosshair_outline]
+	if look != _crosshair_look:
+		_crosshair_look = look
+		_crosshair.queue_redraw()
+	_arrange()
 	var t := int(world.run_time)
 	_timer_label.text = "%02d:%02d" % [t / 60, t % 60]
 	var stands := world.paused and not world.loading_level
@@ -563,7 +642,9 @@ func _update_sheet(p: Player) -> void:
 	if _pad_seen != Gamepad.revision:
 		_pad_seen = Gamepad.revision
 		refresh_items()
-	if key and not _sheet_key:
+	if not Settings.values.toggle_sheet:
+		_sheet_on = key
+	elif key and not _sheet_key:
 		_sheet_on = not _sheet_on
 	_sheet_key = key
 	if menu_open or console_open or world.run_over:
