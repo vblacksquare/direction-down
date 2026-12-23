@@ -125,6 +125,11 @@ func _check_travel() -> void:
 		_world.pickups.list[9999] = {"id": 9999, "item": "skill_sprint", "pos": Vector3.ZERO}
 		_world.after(999.0, func() -> void: pass)
 		_world.director.credits = 500.0
+		(_world.objects.list.values()[0] as Dictionary).used = true
+		_world.item_triggers._ready_at[[1, "x"]] = 1.0e9
+		_world.item_triggers._memory["x"] = 7
+		if stage == 0:
+			_check("the natives raise the alarm", _world.director.alarms.raise("natives"), true)
 		_world.run_time = _world.evacuation.ends_at - 0.01
 		_skip(Evacuation.LIFT + float(_world.evacuation.rules.burn) + 0.3)
 		_check("... the run goes on", [_world.run_over, _ended], [false, []])
@@ -150,6 +155,20 @@ func _check_travel() -> void:
 		_check("... the boss and the way off", [_world.boss_fight.stage, _world.evacuation.stage,
 			_world.evacuation.homeward.size(), _world.evacuation.saved], ["idle", "none", 0, []])
 		_check("... no handler more than at the start", _hooks(), hooks)
+		var camped := _world.camps.list.filter(func(c: Dictionary) -> bool:
+			return c.cache >= 0 and int(_world.objects.list.get(c.cache, {}).get("state", {}).get("camp", -1)) == c.id)
+		var guards := 0
+		for c: Dictionary in _world.camps.list:
+			guards += c.members.size()
+		_check("... nests and outposts are the new level's, caches and all", [_world.camps.list.is_empty(),
+			camped.size() == _world.camps.list.size(), _world.enemies.posts.size() <= guards], [false, true, true])
+		_check("... terminals, altars and chests are fresh",
+			_world.objects.list.values().filter(func(o: Dictionary) -> bool: return o.used), [])
+		_check("... item cooldowns and counters start over",
+			[_world.item_triggers._ready_at.size(), _world.item_triggers._memory.size()], [0, 0])
+		_check("... the sea comes only on the coast", _world.level.tide != null,
+			_world.stages.info.planet == "ashen_coast")
+		_check("... the alarm stays raised: the planet's people are warned", _world.director.alarms.raised, ["natives"] as Array[String])
 		counts.append(_counts())
 		_world.saved_players.clear()
 	_check("the stages came in order", _changed.map(func(c: Array) -> int: return c[0]), [1, 2, 3, 4])
@@ -163,6 +182,7 @@ func _check_travel() -> void:
 	_same_level = false
 	_world._reset_run()
 	await _frames(3)
+	_check("a new run starts with no alarm", _world.director.alarms.raised, [] as Array[String])
 
 
 ## Three of four vote for home: the run ends there, won, with the planets counted.
