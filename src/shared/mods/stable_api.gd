@@ -90,6 +90,9 @@ const LIST := {
 		"knock": "Server: flings it, m/s",
 		"play_attack": "Client: animations of the hero", "play_swing": "", "play_throw": "", "play_cast": "",
 		"play_animation": "Client: a mod's animation by id, see `api.animation`",
+		"eye": "Where it aims from: the shoulder the camera turns round, on a wall too", "middle": "The middle of its body",
+		"rig": "Client: the WalkerRig that moves a model with legs, or null", "fire_turret": "Client: fires a turret of the rig",
+		"muzzle": "Client: where a shot leaves the rig's turret",
 		"hand_position": "Client: where its hand is", "kick_camera": "Client: jolts the owner's camera",
 	}],
 	"EnemyWorld": ["res://src/server/enemy_world.gd", "`world.enemies`; an enemy is a slot, an index of the arrays", {
@@ -171,6 +174,15 @@ const LIST := {
 		"set_value": "Turns one for one source; `world.set_dial` is the same", "limits": "Every dial -> [least, most]",
 		"set_rule": "`world.set_rule` is the same", "reset_rule": "`world.reset_rule` is the same",
 		"rules": "Every rule -> [default, least, most]",
+	}],
+	"SurfaceWalk": ["res://src/shared/surface_walk.gd", "static, on both sides; for a body with the stat `surface_walk`", {
+		"normal": "Of the wall or ceiling it holds on to, or zero", "up": "Which way is up for the body",
+		"leap": "Flies it straight on and onto what it meets, for `AbilityDef.predict`", "leaping": "Whether it does",
+		"let_go": "Lets go of the surface",
+	}],
+	"WalkerRig": ["res://src/client/walker_rig.gd", "`player.rig`, on clients", {
+		"fire": "Fires a turret, which takes the place of the one that is up", "muzzle": "Where the next shot leaves it",
+		"slam": "Rears up and brings the front legs down", "jolt": "Shakes the body", "spin_for": "Seconds the barrels go on turning",
 	}],
 	"PlayerMotor": ["res://src/shared/player_motor.gd", "static, on both sides", {
 		"tuned": "One of `TUNING` for these stats", "burst": "A dash", "limit_speed": "Holds the speed down for a time",

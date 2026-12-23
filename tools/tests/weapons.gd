@@ -41,7 +41,8 @@ func _check_content() -> void:
 	for def: CharacterDef in Content.characters.values():
 		for id: String in Abilities.owned(def.items):
 			var ability: AbilityDef = Content.abilities[id]
-			_check("%s: %s is no melee weapon" % [def.id, id], ability.reach > 5.0, true)
+			if not ability.movement:
+				_check("%s: %s is no melee weapon" % [def.id, id], ability.reach > 5.0, true)
 			if ability.weapon:
 				held[ability.weapon.kind] = true
 				var text := Describe.ability(ability, 1)

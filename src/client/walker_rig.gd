@@ -393,7 +393,7 @@ func _place(centre: Vector3, n: Vector3, aim: Vector3) -> void:
 	_pull = Vector3.ZERO
 	_up = n
 	_heading = _level(aim, n, _heading)
-	_off = Vector3.ZERO
+	_off = n * -0.6 * _fold * _scale
 	_off_speed = Vector3.ZERO
 	_lean = Vector3.ZERO
 	_lean_speed = Vector3.ZERO
@@ -402,7 +402,7 @@ func _place(centre: Vector3, n: Vector3, aim: Vector3) -> void:
 	for leg in legs:
 		leg.planted = true
 		leg.loose = _home(leg)
-		var spot := _feel(place, leg, place * (leg.home * _scale))
+		var spot := _feel(place, leg, place * (leg.loose * _scale))
 		leg.at = spot.position
 		leg.normal = spot.normal
 
@@ -521,7 +521,7 @@ func _body_place(delta: float) -> Transform3D:
 	if _grounded:
 		lean += _slope() * 0.55
 	if _slam >= 0.0 and _slam < SLAM_AT:
-		lean -= _heading * 0.5 * smoothstep(0.0, 0.2, _slam)
+		lean -= _heading * 0.7 * smoothstep(0.0, 0.2, _slam)
 	if weak and alive:
 		lean += _heading.cross(_up) * (0.09 + 0.03 * sin(_clock * 3.1)) + _heading * 0.05
 	if stunned:
@@ -529,7 +529,7 @@ func _body_place(delta: float) -> Transform3D:
 	if not alive:
 		lean += _heading.cross(_up) * 0.24 * _fold + _heading * 0.1 * _fold
 	lean -= _up * lean.dot(_up)
-	lean = lean.limit_length(0.55)
+	lean = lean.limit_length(0.6)
 	_lean_speed += ((lean - _lean) * LEAN_SPRING.x * LEAN_SPRING.x - _lean_speed * 2.0 * LEAN_SPRING.x * LEAN_SPRING.y) * delta
 	_lean += _lean_speed * delta
 	_lean -= _up * _lean.dot(_up)

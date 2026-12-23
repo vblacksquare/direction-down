@@ -555,7 +555,7 @@ api.item({"id": "skill_jump", "hidden": true, "innate": true, "stats": {"jump_he
 | `hidden` | Not shown as an item: not on the HUD's item strip, among the items of the character sheet or as a pickup. One that is in a pack still shows in the item browser and under "Врождённые способности" in the sheet, and on the ability bar if it grants no ability: put what your characters start with into the pack `innate`, with the rarity `innate`. Chests and enemies don't get it unless `chest_allowed` / `enemy_allowed` say so |
 | `innate` | Every character starts every run with one copy, besides its own starting items |
 
-To take a skill away from everyone, replace its item with one without the stat; to change it, edit the
+`"without": ["skill_slide"]` on a character keeps it from getting one of them. To take a skill away from everyone, replace its item with one without the stat; to change it, edit the
 item's `stats` (`Content.items["skill_jump"].stats["jump_height"] = 2.0`).
 
 Crouch (Ctrl by default) halves the walking speed on the ground. Landing with it held (falling at least
@@ -572,6 +572,14 @@ bunny hop: it adds `HOP_GAIN` m/s, up to `HOP_MAX_MULT` times the walking or spr
 **Numbers.** `api.movement({"gravity": 12.0, "air_accel": 40.0})` changes them for everybody; the names are the keys of
 `PlayerMotor.TUNING`. To let items change one, register a stat of that name with the game's value as its default
 (`api.stat({"id": "gravity", "default": 24.0, "min": 1.0})`): then each body goes by its own.
+
+**Walls and ceilings.** `surface_walk` (> 0) lets a body run on them (`SurfaceWalk`): it takes hold of a wall it walks,
+jumps or leaps into and of a ceiling it jumps up to, goes round inner and outer edges with the same key held, and is back
+to the ordinary step on something flat. A jump pushes off, crouch lets go, a blow or a dash throws it off. Such a body is
+lower (`SurfaceWalk.BODY_HEIGHT`) wherever it stands. `SurfaceWalk.normal(player.motor)` is the surface it is on, zero on
+the ground, on clients too; aim from `player.eye()`, not from `PlayerMotor.aim_origin`, which knows no walls.
+`SurfaceWalk.leap(motor, direction, speed, seconds)` in an ability's `predict` flies it straight on until it meets
+something, and there it holds on.
 
 **Moves of your own** (a grappling hook, a wall run, flight) take part in the step itself. The server and the owning
 client run every step, and the client runs its latest ones again after each correction, so a handler may only read its
@@ -872,6 +880,30 @@ full example):
 A dash is `PlayerMotor.burst(motor, direction, speed, time, true, windup)` in `predict`: the hero plays `dash` by himself.
 `p.play_dash(color)` in `play` gives it the trail of the game's own dash (images of the hero, streaks, liquid kicked
 back from under his foot: `DashTrail`), let go when the windup is over, instead of the ring.
+
+### Machines with legs
+
+A model without clips can be moved by code: give the character a `rig` (`WalkerRig`; `mods/core/walker.gd` is the full
+example). Every foot stays where it was put down until its turn to step and finds the floor, a wall or an edge by itself,
+the body hangs between the feet on springs, and the turret on top points where the player aims.
+
+```gdscript
+api.character({"id": "crab", "model": "models/crab.glb", "items": {"cannon": 1}, "without": ["skill_slide"],
+	"rig": {"first": "cannon_shot", "step_sound": "clank", "turrets": {"cannon_shot": "models/cannon.glb"}}})
+```
+
+| Part of the model | What it is |
+| --- | --- |
+| `Body` | Everything that hangs between the legs; the origin of the model is on the ground under it, its front is -Z |
+| `Leg_<name>_Thigh` > `Leg_<name>_Shin` > `Leg_<name>_Foot` | A leg, each node with its origin in its joint, the toes at y = 0. Names start with `L` or `R` and a number from the front: `L1`, `R1`, `L2`... |
+| `TurretMount` | On the body: where the turrets stand |
+
+A turret is a scene of its own: `Gun` tilts, `Muzzle_1`, `Muzzle_2`... on it are where shots leave in turn, `Barrels` spins.
+`turrets` says which one belongs to which ability, `first` which is up when nothing is fired. In an ability's `play`,
+`p.fire_turret("cannon_shot", power, delay)` brings it up (in `WalkerRig.SWAP_TIME` seconds) and kicks it, and
+`p.world.fx_shot(p, reach)` draws the shot from its muzzle. `p.rig.slam()` rears up and strikes the ground
+`WalkerRig.SLAM_AT` seconds later. Walking, jumping, landing, being hurt, dying and getting up need nothing.
+Materials with `glow` in their name go out with it.
 
 ### Weapon classes
 
