@@ -12,6 +12,8 @@ extends Node
 const MAX_TEXT := 200
 ## More than this is not even looked at.
 const MAX_RAW := 2000
+## Times the tags are taken out of one text.
+const TAG_PASSES := 4
 ## Lines a client keeps to scroll back through.
 const MAX_LINES := 100
 ## Values one notice can carry.
@@ -68,11 +70,15 @@ static func clean(text: String) -> String:
 			out += String.chr(c)
 	if _tag_re == null:
 		_tag_re = RegEx.create_from_string("(?i)\\[/?(%s)([= ][^\\[\\]]*)?\\]" % TAGS)
-	# Again until nothing is left: what is around a tag can make another one.
-	var before := ""
-	while before != out:
-		before = out
-		out = _tag_re.sub(out, "", true)
+	# Again while a tag is left: what is around one can make another. A text built to take pass after pass loses its
+	# brackets instead: cleaning has to stay cheap.
+	for i in TAG_PASSES:
+		var next := _tag_re.sub(out, "", true)
+		if next == out:
+			break
+		out = next
+	if _tag_re.search(out):
+		out = out.replace("[", "").replace("]", "")
 	while out.contains("  "):
 		out = out.replace("  ", " ")
 	return out.strip_edges().left(MAX_TEXT).strip_edges()
@@ -118,12 +124,13 @@ func setup_server(p_world: World) -> void:
 
 ## A player says something. False if it goes nowhere.
 func say(peer: int, text: String) -> bool:
-	return _say(peer, clean(text), "")
+	# Counted before the text is looked at: whoever floods must not buy the cleaning.
+	return _may_talk(peer) and _say(peer, clean(text), "")
 
 
 ## A player says a quick phrase.
 func say_phrase(peer: int, id: String) -> bool:
-	return Content.phrases.has(id) and _say(peer, "", id)
+	return Content.phrases.has(id) and _may_talk(peer) and _say(peer, "", id)
 
 
 ## A notice to everyone: a translation key and what goes into its "%s", strings or {"tr": key}.
@@ -139,12 +146,19 @@ func tell(peer: int, key: String, values: Array = []) -> void:
 		_s_system.rpc_id(peer, key, values.slice(0, MAX_VALUES))
 
 
-func _say(peer: int, text: String, phrase: String) -> bool:
-	if not Net.accepted_peers.has(peer) or (text == "" and phrase == ""):
+## Whether this peer is one of the players and has not said too much; counts it.
+func _may_talk(peer: int) -> bool:
+	if not Net.accepted_peers.has(peer):
 		return false
-	if not _limit.allow(peer):
-		if _warn_limit.allow(peer):
-			tell(peer, "CHAT_SLOW")
+	if _limit.allow(peer):
+		return true
+	if _warn_limit.allow(peer):
+		tell(peer, "CHAT_SLOW")
+	return false
+
+
+func _say(peer: int, text: String, phrase: String) -> bool:
+	if text == "" and phrase == "":
 		return false
 	var ctx := {"world": world, "peer": peer, "name": clean(Net.accepted_peers[peer]), "text": text, "phrase": phrase,
 		"cancel": false}

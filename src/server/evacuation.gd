@@ -45,6 +45,8 @@ var _lost: Array = []
 var homeward: Dictionary = {}
 ## Where it goes with them: decided as it leaves.
 var _home := false
+## A vote goes to everybody: a key can't be hammered into a flood.
+var _votes := RateLimit.new(4.0, 1.0)
 
 
 func _init(p_world: World) -> void:
@@ -125,7 +127,7 @@ func try_leave(p: Player) -> bool:
 
 
 func _vote(p: Player) -> bool:
-	if world.run_over or not p.alive or not in_zone(state(), p.position):
+	if world.run_over or not p.alive or not in_zone(state(), p.position) or not _votes.allow(p.peer_id):
 		return false
 	if not homeward.erase(p.peer_id):
 		homeward[p.peer_id] = true

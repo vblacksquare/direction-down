@@ -127,7 +127,8 @@ func press(peer: int, origin: Vector3, dir: Vector3) -> int:
 	var p: Player = world.players.get(peer)
 	if p == null or world.run_over or not world.stages.loading.is_empty():
 		return 0
-	if not origin.is_finite() or not dir.is_finite() or dir.length_squared() < 0.25 or not _plausible(p, origin):
+	if not origin.is_finite() or not dir.is_finite() or dir.length_squared() < 0.25 \
+			or dir.length_squared() > 4.0 or not _plausible(p, origin):
 		return 0
 	if not _limit.allow(peer):
 		return 0

@@ -1891,6 +1891,12 @@ func current_at(feet: Vector3) -> Vector3:
 	return boss_view.current_at(feet) if boss_view else Vector3.ZERO
 
 
+## Server: whether chests and the like may give this card: not locked, or somebody in the match has earned it. A
+## client does not know and takes every card for open.
+func item_open(id: String) -> bool:
+	return unlocks == null or unlocks.allows_item(id)
+
+
 ## The evacuation as this side knows it (Evacuation.state), stage "none" while there is none.
 func evacuation_state() -> Dictionary:
 	return evacuation.state() if is_server else evacuation_view.state
