@@ -171,7 +171,7 @@ func _home(shooter: Dictionary) -> Variant:
 	if shooter.kind == "enemy":
 		return world.enemy_view.centre_of(shooter.id)
 	var p: Player = world.players.get(shooter.id)
-	return p.position + Vector3(0.0, 1.2 * p.size_scale(), 0.0) if p else null
+	return p.middle() if p else null
 
 
 func _process(delta: float) -> void:

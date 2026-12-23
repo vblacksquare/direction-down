@@ -1,7 +1,7 @@
 class_name PhraseWheel
 extends Control
 ## The wheel of quick phrases: held open with its key (action "phrase_wheel": T, D-pad left), the mouse or the
-## right stick points at a phrase, letting the key go says it. The mouse wheel and d-pad up and down turn the
+## right stick points at a phrase, letting the key go says it (or the next press, Settings.toggle_wheel). The mouse wheel and d-pad up and down turn the
 ## pages, the right button and B put it away. The last place of the first page opens the chat to type. The match goes on.
 
 const ACTION := "phrase_wheel"
@@ -88,7 +88,8 @@ func _process(_delta: float) -> void:
 		if Gamepad.just_pressed(ACTION):
 			open()
 		return
-	if not Gamepad.pressed(ACTION):
+	# Held: letting go says it. Switched (Settings.toggle_wheel): the next press does.
+	if Gamepad.just_pressed(ACTION) if Settings.values.toggle_wheel else not Gamepad.pressed(ACTION):
 		choose()
 		return
 	var stick := Gamepad.stick(true) if Gamepad.active else Vector2.ZERO

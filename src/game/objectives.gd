@@ -65,6 +65,49 @@ func send_to(peer: int) -> void:
 		_s_objective.rpc_id(peer, id, list[id])
 
 
+## Server: the list as a saved run holds it, in plain values (RunKeeper).
+func state() -> Dictionary:
+	var out := {}
+	for id: String in list:
+		var o: Dictionary = (list[id] as Dictionary).duplicate()
+		if o.get("position") is Vector3:
+			o.position = [o.position.x, o.position.y, o.position.z]
+		if o.get("color") is Color:
+			o.color = (o.color as Color).to_html()
+		var copy := RunSave.plain_copy(o)
+		if copy.ok:
+			out[id] = copy.value
+		else:
+			Mods.report("objective %s: its \"values\" are not plain, so a saved run does not keep it" % id)
+	return out
+
+
+## Server: what a saved run had takes the place of what the mods set up as it went on. Nothing is "done" anew: a
+## reward for it was given the first time.
+func restore(saved: Dictionary) -> void:
+	for id: String in saved:
+		if not list.has(id) and list.size() >= MAX:
+			break
+		var o := {}
+		for key: String in FIELDS:
+			if (saved[id] as Dictionary).has(key):
+				o[key] = saved[id][key]
+		var at: Variant = o.get("position")
+		if at is Array and at.size() == 3 and at.all(func(v: Variant) -> bool: return v is float or v is int):
+			o.position = Vector3(at[0], at[1], at[2])
+		else:
+			o.erase("position")
+		if o.has("color"):
+			o.color = Color.from_string(str(o.color), Color.WHITE)
+		if o.has("progress"):
+			o.progress = clampf(float(o.progress), 0.0, 1.0) if o.progress is float or o.progress is int else 0.0
+		if o.has("values") and not o.values is Array:
+			o.erase("values")
+		list[id] = o
+		_tell(id)
+		Hooks.emit("objective.changed", {"world": world, "id": id, "objective": o})
+
+
 ## Those to show, in their order.
 func sorted() -> Array[String]:
 	var out: Array[String] = []

@@ -65,6 +65,20 @@ func clear(run: bool) -> void:
 		send_player(p)
 
 
+## Server: the purses of these players, by name, for a saved run (RunKeeper).
+func state(names: Array) -> Dictionary:
+	var out := {}
+	for pname: String in names:
+		if _purses.has(pname) and not (_purses[pname] as Dictionary).is_empty():
+			out[pname] = (_purses[pname] as Dictionary).duplicate()
+	return out
+
+
+## Server: what a saved run had; each player learns theirs on entering (send_to).
+func restore(saved: Dictionary) -> void:
+	_purses = saved.duplicate(true)
+
+
 ## Server: everybody learns what `p` has.
 func send_player(p: Player) -> void:
 	if Content.currencies.is_empty():

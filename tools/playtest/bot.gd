@@ -22,7 +22,8 @@ const SKILLS := {
 }
 ## Metres kept from the nearest enemy, by the class of the main weapon: closer it backs off, farther it closes in.
 const DISTANCE := {"throwing": Vector2(7.0, 15.0), "shotgun": Vector2(4.0, 8.0), "bow": Vector2(10.0, 22.0),
-	"beam": Vector2(9.0, 18.0), "": Vector2(5.0, 12.0)}
+	"beam": Vector2(9.0, 18.0),
+	"guns": Vector2(8.0, 18.0), "": Vector2(5.0, 12.0)}
 ## What the minimap shows, metres.
 const MAP_RANGE := 70.0
 ## Half the width of the camera's view, radians, and how near an enemy is noticed all round.
@@ -204,7 +205,7 @@ func _pick_target() -> void:
 	var best_score := -INF
 	var tried := 0
 	var space := p.get_world_3d().direct_space_state
-	var eye := PlayerMotor.aim_origin(p.position, yaw, p.size_scale())
+	var eye := p.eye(p.position, yaw)
 	for t: Dictionary in threats:
 		if t.dist > reach:
 			continue
@@ -714,8 +715,12 @@ func _keep() -> Vector2:
 	var kind := ""
 	for id: String in p.ability_state:
 		var def: AbilityDef = Content.abilities[id]
-		if def.weapon and def.bind == "mouse_left":
+		if def.bind != "mouse_left":
+			continue
+		if def.weapon:
 			kind = def.weapon.kind
+		elif def.hold and def.reach > 0.0:
+			kind = "guns"  # fired by an ability of its own, as the Walker's twin guns are
 	var keep: Vector2 = DISTANCE.get(kind, DISTANCE[""])
 	if not target.is_empty() and target.boss:
 		keep = Vector2(maxf(keep.x, 8.0), maxf(keep.y, 14.0))
@@ -808,7 +813,7 @@ func _aim() -> void:
 		if _move != Vector3.ZERO:
 			_turn(atan2(-_move.x, -_move.z), 0.0)
 		return
-	var origin := PlayerMotor.aim_origin(p.position, yaw, p.size_scale())
+	var origin := p.eye(p.position, yaw)
 	if weapon_speed > 0.0:
 		var flight := origin.distance_to(point) / weapon_speed
 		point += target.vel * flight * (0.9 if skill.focus else 0.5)
@@ -830,7 +835,7 @@ func _turn(to_yaw: float, to_pitch: float) -> void:
 func _on_target(slack: float) -> bool:
 	if target.is_empty():
 		return false
-	var origin := PlayerMotor.aim_origin(p.position, yaw, p.size_scale())
+	var origin := p.eye(p.position, yaw)
 	var to: Vector3 = target.at - origin
 	var off := PlayerMotor.aim_dir(yaw, pitch).angle_to(to)
 	return off < atan2(float(target.radius) + slack, maxf(to.length(), 0.5)) + skill.aim
@@ -901,7 +906,7 @@ func _throw_grasp(id: String, def: AbilityDef, pressed: Array) -> void:
 		if _grasp.id != id:
 			return
 		_grasp.wait -= 1
-		var origin := PlayerMotor.aim_origin(p.position, yaw, p.size_scale())
+		var origin := p.eye(p.position, yaw)
 		if PlayerMotor.aim_dir(yaw, pitch).angle_to(_grasp.at - origin) < 0.08 or _grasp.wait <= 0:
 			_press_ability(id, pressed)
 			_grasp = {}

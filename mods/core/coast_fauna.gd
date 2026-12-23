@@ -42,13 +42,13 @@ func register() -> void:
 
 ## Built by tools/sounds (recorded.py). Swarms: few voices each.
 func _register_sounds() -> void:
-	_sound("hopper_attack", 4, -7.0, {"max_voices": 3, "min_interval": 0.08, "max_distance": 25.0})
+	_sound("hopper_attack", 4, -7.0, {"max_voices": 3, "min_interval": 0.08, "max_distance": 25.0, "subtitle": "CAPTION_HOPPER"})
 	_sound("hopper_death", 5, -4.0, {"max_voices": 4, "min_interval": 0.05})
-	_sound("grabber_warn", 3, -2.0, {"max_voices": 3, "min_interval": 0.15, "max_distance": 45.0, "priority": 1})
-	_sound("grabber_snap", 3, -3.0, {"max_voices": 3, "min_interval": 0.08, "max_distance": 45.0})
+	_sound("grabber_warn", 3, -2.0, {"max_voices": 3, "min_interval": 0.15, "max_distance": 45.0, "priority": 1, "subtitle": "CAPTION_GRABBER_WARN"})
+	_sound("grabber_snap", 3, -3.0, {"max_voices": 3, "min_interval": 0.08, "max_distance": 45.0, "subtitle": "CAPTION_GRABBER_SNAP"})
 	_sound("grabber_death", 3, -1.0, {"max_voices": 3, "max_distance": 60.0})
-	_sound("spitter_spit", 4, -4.0, {"max_voices": 3, "min_interval": 0.08, "max_distance": 50.0})
-	_sound("spitter_splash", 4, -6.0, {"max_voices": 3, "min_interval": 0.08, "max_distance": 50.0})
+	_sound("spitter_spit", 4, -4.0, {"max_voices": 3, "min_interval": 0.08, "max_distance": 50.0, "subtitle": "CAPTION_SPITTER_SPIT"})
+	_sound("spitter_splash", 4, -6.0, {"max_voices": 3, "min_interval": 0.08, "max_distance": 50.0, "subtitle": "CAPTION_SPITTER_SPLASH"})
 	_sound("spitter_death", 3, -3.0, {"max_voices": 3, "max_distance": 60.0})
 
 

@@ -23,7 +23,7 @@ const FALLBACK_ORDER := 1000
 const CHECK_EVERY := 0.2
 ## The camera a press comes from is no further than this from the player (or, for one who watches, from a teammate).
 const ORIGIN_SLACK := 15.0
-## The colours players mark with, in the order they mark first.
+## The colours players mark with, in the order they mark first (Access.PLAYERS has them for colour blindness).
 const COLORS: Array[Color] = [Color8(126, 196, 255), Color8(240, 184, 96), Color8(150, 214, 160), Color8(232, 140, 160),
 	Color8(182, 158, 240), Color8(226, 214, 170), Color8(104, 208, 200), Color8(240, 132, 104)]
 
@@ -60,7 +60,7 @@ static func color_of(mark: Dictionary) -> Color:
 	if def and def.color.a > 0.0:
 		return def.color
 	var i := int(mark.get("color", -1))
-	return UiStyle.bone if i < 0 else COLORS[i % COLORS.size()]
+	return UiStyle.bone if i < 0 else Access.player_color(i)
 
 
 ## How far along the ray `center` lies, if the ray passes within `radius` of it (a little wider far away); else -1.

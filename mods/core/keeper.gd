@@ -50,17 +50,17 @@ func _sounds() -> void:
 		for i in count:
 			out.append("sounds/keeper/%s_%02d.wav" % [id, i + 1])
 		return out
-	api.sound({"id": "keeper_roar", "files": take.call("keeper_roar", 2), "volume_db": 0.0, "pitch_random": 0.03,
+	api.sound({"id": "keeper_roar", "subtitle": "CAPTION_KEEPER_ROAR", "files": take.call("keeper_roar", 2), "volume_db": 0.0, "pitch_random": 0.03,
 		"priority": 1, "max_distance": 150.0})
-	api.sound({"id": "keeper_swing", "files": take.call("keeper_swing", 3), "volume_db": 0.0, "pitch_random": 0.05,
+	api.sound({"id": "keeper_swing", "subtitle": "CAPTION_KEEPER_SWING", "files": take.call("keeper_swing", 3), "volume_db": 0.0, "pitch_random": 0.05,
 		"max_voices": 2, "min_interval": 0.1, "priority": 1, "max_distance": 80.0})
-	api.sound({"id": "keeper_chain", "files": take.call("keeper_chain", 3), "volume_db": -1.0, "pitch_random": 0.06,
+	api.sound({"id": "keeper_chain", "subtitle": "CAPTION_KEEPER_CHAIN", "files": take.call("keeper_chain", 3), "volume_db": -1.0, "pitch_random": 0.06,
 		"max_voices": 3, "min_interval": 0.08, "priority": 1, "max_distance": 90.0})
-	api.sound({"id": "keeper_spout", "files": take.call("keeper_spout", 3), "volume_db": 0.0, "pitch_random": 0.06,
+	api.sound({"id": "keeper_spout", "subtitle": "CAPTION_KEEPER_SPOUT", "files": take.call("keeper_spout", 3), "volume_db": 0.0, "pitch_random": 0.06,
 		"max_voices": 3, "min_interval": 0.08, "priority": 1, "max_distance": 90.0})
-	api.sound({"id": "keeper_surge", "files": take.call("keeper_surge", 1), "volume_db": 1.0, "pitch_random": 0.0,
+	api.sound({"id": "keeper_surge", "subtitle": "CAPTION_KEEPER_SURGE", "files": take.call("keeper_surge", 1), "volume_db": 1.0, "pitch_random": 0.0,
 		"priority": 1, "max_distance": 150.0})
-	api.sound({"id": "keeper_lamp", "files": take.call("keeper_lamp", 1), "volume_db": -2.0, "pitch_random": 0.02,
+	api.sound({"id": "keeper_lamp", "subtitle": "CAPTION_KEEPER_LAMP", "files": take.call("keeper_lamp", 1), "volume_db": -2.0, "pitch_random": 0.02,
 		"max_voices": 2, "priority": 1, "max_distance": 120.0})
 	api.sound({"id": "keeper_death", "files": take.call("keeper_death", 1), "volume_db": 0.0, "pitch_random": 0.0,
 		"priority": 1, "max_distance": 180.0})

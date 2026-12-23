@@ -11,6 +11,7 @@ var _world: World
 var _failed := 0
 var _path := "user://run_save_test_%d.json" % OS.get_process_id()
 var _loads: Array = []
+var _done_said := 0
 var _started: Array = []
 var _bad_mod := false
 
@@ -28,6 +29,13 @@ func _ready() -> void:
 		if _bad_mod:
 			ctx.data["bad_mod"] = {"node": self})
 	Hooks.on("run.load", func(ctx: Dictionary) -> void: _loads.append(ctx.data.get("test_mod")))
+	# A mod's currency and its objectives: set up anew on every planet, filled as it is played.
+	ModApi.new(ModInfo.new()).currency({"id": "t_coin", "start": 1.0, "keep": true})
+	Hooks.on("level.changed", func(ctx: Dictionary) -> void:
+		ctx.world.objectives.set_objective("t_goal", {"text": "T_GOAL", "progress": 0.0, "position": Vector3(1.0, 2.0, 3.0),
+			"color": Color.RED, "values": [int(ctx.stage)]})
+		ctx.world.objectives.set_objective("t_run", {"text": "T_RUN", "progress": 0.5, "done": true}))
+	Hooks.on("objective.done", func(_ctx: Dictionary) -> void: _done_said += 1)
 	_run()
 
 
@@ -66,6 +74,7 @@ func _check_saving_and_going_on() -> void:
 	boris.hp = 41.0
 	_world.stats.record_of("Anna").kills = 12
 	_world.stats.facts.add(anna.peer_id, "elites", 3)
+	_world.currencies.add(anna, "t_coin", 6.0)
 	_world.on_killed(NOBODY, {"kind": "player", "id": clara.peer_id}, {})
 	_check("mid-planet nothing is written", _saved().players.Anna.gold, first.players.Anna.gold)
 	_world.director.alarms.raise("natives")
@@ -84,7 +93,10 @@ func _check_saving_and_going_on() -> void:
 		save.players.Boris.hp], [["Anna", "Clara", "Boris"], false, 41.0])
 	_check("... what a mod keeps, and nothing of one that hands over an object", [save.mod_data.has("test_mod"),
 		save.mod_data.has("bad_mod")], [true, false])
+	_check("... a mod's currency and the objectives of the planet", [save.purses, save.objectives.keys(),
+		save.objectives.t_run.done], [{"Anna": {"t_coin": 7.0}}, ["t_goal", "t_run"], true])
 	var before := _picture()
+	var done_before := _done_said
 
 	# The server dies here. What happened since the arrival is lost with it.
 	_world.give_item(anna, "skill_sprint", 5)
@@ -127,10 +139,15 @@ func _check_saving_and_going_on() -> void:
 	var again := _join(4, "Anna", "archer")
 	var dead := _join(5, "Clara", "archer")
 	_check("Anna gets her own back, character and all", _entry(again), save.players.Anna)
+	_check("... with her mod's currency", _world.currencies.of(again, "t_coin"), 7.0)
 	_check("... and stands on the ground of the planet", absf(again.position.y - _world.level.height_at(again.position.x, again.position.z)) < 2.0, true)
 	_check("Clara, who was dead, still is", [dead.alive, _entry(dead)], [false, save.players.Clara])
 	var written: int = _saved().saved_at
 	_tick()
+	var goal: Dictionary = _world.objectives.list.get("t_goal", {})
+	_check("the objectives come back with their progress and place", [goal.get("position"), goal.get("color"),
+		_world.objectives.list.get("t_run", {}).get("progress")], [Vector3(1.0, 2.0, 3.0), Color.RED, 0.5])
+	_check("... and nothing is done a second time", _done_said, done_before)
 	_check("the mods are told and get their own back", [_started, _loads.size(), _loads[0]],
 		[[true], 1, {"fame": 7.0, "seen": ["a", "b"], "nested": {"yes": true}}])
 	_check("... and nothing is written anew", [_saved().saved_at, _saved().players], [written, save.players])

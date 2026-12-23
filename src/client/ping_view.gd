@@ -78,6 +78,9 @@ func _draw() -> void:
 		var def: PingDef = Content.ping_kinds.get(m.kind)
 		var grow := lerpf(POP, 1.0, clampf(float(_age.get(m.id, 0.0)) / POP_TIME, 0.0, 1.0))
 		draw_icon(self, point, def.icon if def else "diamond", color, RADIUS * grow)
+		# Who marked it, by shape beside colour.
+		if Access.marks() and int(m.get("color", -1)) >= 0:
+			Access.draw_mark(self, point + Vector2(RADIUS + 5.0, -RADIUS - 1.0), 4.5, player_shape(int(m.color)), color)
 		var metres := Describe.t("PING_METRES") % roundi(viewer.position.distance_to(at)) if viewer else ""
 		if spot.off:
 			_arrow(point, spot.way, color)
@@ -91,6 +94,11 @@ func _draw() -> void:
 		_text(font, point - Vector2(0.0, RADIUS + 12.0), line, 16, color)
 		if not (m.claims as Array).is_empty():
 			_text(font, point + Vector2(0.0, RADIUS + 32.0), Describe.t("PING_MINE") % ", ".join(m.claims), 14, UiStyle.bone)
+
+
+## The shape that goes with the colour of the player with this index (Pings), for colour-blind eyes.
+static func player_shape(index: int) -> String:
+	return Access.MARKS[posmod(index, Access.MARKS.size())]
 
 
 ## The marks on the minimap, whose middle is `canvas`'s origin; those further than it reaches wait at its edge.

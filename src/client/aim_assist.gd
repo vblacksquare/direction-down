@@ -22,7 +22,7 @@ static func for_player(player: Player, moving: bool, delta: float) -> Dictionary
 	var world := player.world
 	if strength <= 0.0 or not player.alive or world.paused or world.enemy_view == null:
 		return out
-	var from := PlayerMotor.aim_origin(player.position, player.yaw, player.size_scale())
+	var from := player.eye()
 	var space := player.get_world_3d().direct_space_state if player.is_inside_tree() else null
 	var target := pick(from, player.yaw, player.pitch, world.enemy_view.aim_targets(from, RANGE, world.boss_view), space)
 	if target.is_empty():

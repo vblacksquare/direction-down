@@ -232,6 +232,26 @@ static func check(raw: Dictionary) -> Dictionary:
 		facts[r.text(pname, MAX_NAME)] = r.counts(counted[pname], -1000000000)
 	save["facts"] = facts
 
+	# A save made before mods' currencies and objectives were kept has neither.
+	var purses := {}
+	var held := r.table(raw.get("purses", {}), MAX_PLAYERS)
+	for pname: Variant in held:
+		var purse := {}
+		var of_one := r.table(held[pname])
+		for id: Variant in of_one:
+			purse[r.text(id)] = r.number(of_one[id])
+		purses[r.text(pname, MAX_NAME)] = purse
+	save["purses"] = purses
+	var objectives := {}
+	var set_up := r.table(raw.get("objectives", {}), Objectives.MAX)
+	var room := [MAX_VALUES]
+	for id: Variant in set_up:
+		var fields: Variant = _plain(r, set_up[id], 0, room)
+		if not fields is Dictionary:
+			r.fail()
+		objectives[r.text(id)] = fields
+	save["objectives"] = objectives
+
 	var budget := [MAX_VALUES]
 	var mod_data := {}
 	var kept := r.table(raw.get("mod_data"))

@@ -59,7 +59,9 @@ func _on_started(ctx: Dictionary) -> void:
 	if ctx.world != world:
 		return
 	if resuming:
-		# The mods have just forgotten the last run; now they get this one's back.
+		# The mods have just forgotten the last run; now they get this one's back. The objectives first: a mod's own
+		# handler of "run.load" may say otherwise.
+		world.objectives.restore(_loaded.get("objectives", {}))
 		Hooks.emit("run.load", {"world": world, "data": (_loaded.mod_data as Dictionary).duplicate(true)})
 		return
 	_take()
@@ -78,6 +80,7 @@ func _on_joined(ctx: Dictionary) -> void:
 	if p == null or not p.alive or _arrival.players.has(p.player_name) or _arrival.players.size() >= RunSave.MAX_PLAYERS:
 		return
 	_arrival.players[p.player_name] = player_entry(p.save_state())
+	_arrival.purses.merge(world.currencies.state([p.player_name]), true)
 	_write()
 
 
@@ -118,6 +121,7 @@ func gather() -> Dictionary:
 		"settings": {"friendly_fire": world.friendly_fire, "max_players": Net.player_limit if Net.player_limit > 0
 			else MatchSettings.MAX_PLAYERS, "max_enemies": world.director.max_enemies},
 		"alarms": world.director.alarms.raised.duplicate(), "players": players,
+		"purses": world.currencies.state(players.keys()), "objectives": world.objectives.state(),
 		"stats": stats, "facts": facts, "mod_data": _mod_data()}
 
 
@@ -221,6 +225,7 @@ func restore(save: Dictionary) -> void:
 		state.merge({"position": world.level.player_spawn_point(world.rng), "velocity": Vector3.ZERO, "yaw": 0.0,
 			"pitch": 0.0, "motor": PlayerMotor.new_state()})
 		world.saved_players[pname] = state
+	world.currencies.restore(save.get("purses", {}))
 	world.stats.restore(save.run_id, save.stats)
 	world.stats.facts.restore(save.facts)
 	print("[server] going on with the run: stage %d at %.0fs, %d players saved" % [
