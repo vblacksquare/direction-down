@@ -97,6 +97,17 @@ func changed(p: Player, before: Dictionary) -> void:
 			"before": f[1], "after": f[2]})
 
 
+## How much of `amount` of health ("heal.before") or mana ("mana.before") a body is to get, after the mods. On the
+## server, and for mana that comes back by itself on the owning client too.
+func gain(event: String, target: Dictionary, source: Dictionary, reason: String, amount: float) -> float:
+	var ctx := {"world": world, "target": target, "source": source if not source.is_empty() else {"kind": "none", "id": 0},
+		"reason": reason, "amount": amount, "cancel": false}
+	Hooks.emit(event, ctx)
+	if ctx.cancel:
+		return 0.0
+	return maxf(float(ctx.amount), 0.0) if amount >= 0.0 else float(ctx.amount)
+
+
 ## Server: see World.set_modifier.
 func set_modifier(ref: Dictionary, source: String, stats: Dictionary) -> bool:
 	var known := {}

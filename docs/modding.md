@@ -994,6 +994,7 @@ func _pull(ctx: Dictionary) -> void:
 | `objective.changed` | `world, id, objective` (the Objectives entry, {} once removed): on the server and on every client |
 | `object.price` | `world, player, object, def_id` and mutable `currency` ("" gold), `price`: what an object costs this player; asked on both sides, so register it in a `both` mod |
 | `mods.reloaded` | `id, world` (or null): a mod was run again from its folder (`reload` in the console); build anew what you keep of it |
+| `mana.before` | `world, target, source, reason` ("restore": world.restore_mana; "regen": by itself, every input frame, only while somebody listens) and mutable `amount, cancel`: a player is about to get mana. "regen" is predicted by the owning client too: register in a `both` mod and only read what both have |
 | `stats.compute` | `stats` (mutable), `base`, `items`, `enemy` (false for a player), `body` (its reference, {} if unknown), `world` (null if unknown); `stats` already holds what effects and `world.set_modifier` add |
 <!-- move-hooks:end -->
 
@@ -2655,6 +2656,9 @@ during a run unless a handler lowers it.
 | `item.passed` | `world, from, to, item, count`: one player handed items to another (world.pass_item) |
 | `run.record` | `world, player, over` and mutable `record`: what a player's profile is about to be given; put what your mod keeps under `record.mods[your id]` |
 | `damage.before` | `world, attacker, target, amount, type ("physical"/"magical"/"pure"), proc, tags, crits, cancel` |
+| `damage.crit` | `world, attacker, target, amount` (before crits), `type, proc, tags` and mutable `chance` (of a crit: 1 is one for sure, 1.5 one and maybe a second), `mult, cancel` (no crit): an attack (`proc` above 0) is about to roll for a critical hit |
+| `damage.apply` | as "damage.before", after evasion, armor and resistances: mutable `amount` is what barriers and health are about to take; `cancel` and nothing happens |
+| `heal.before` | `world, target, source` (bodies; `source` may be `none`), `reason` ("heal", "regen": health coming back by itself, every tick, only while somebody listens; "lifesteal", or a mod's own) and mutable `amount, cancel`: a body is about to get health |
 | `damage.after` | same, plus `killed`, `evaded`, `absorbed` (taken by barriers); `amount` is final, barriers' part included |
 | `enemy.push` | `world, enemy (slot), attacker, dir, push, lift` (m/s, before the body's mass), `force` (0-2), `interrupt, tags, cancel`: a direct hit is about to push and interrupt an enemy; change or cancel it |
 | `enemy.spawned` | `world, enemy (slot), def_id, items, elite` (id, empty for an ordinary one) |

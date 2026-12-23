@@ -183,7 +183,7 @@ class Trigger:
 
 	func heal(p_amount: float) -> void:
 		if world.ref_alive(owner):
-			world.ref_heal(owner, p_amount)
+			world.ref_heal(owner, p_amount, owner)
 
 	## Draws an effect of the game on every client (Fx.play: thinned in a busy fight), a few a tick.
 	func show(vfx: String, at: Vector3, args: Dictionary = {}) -> void:

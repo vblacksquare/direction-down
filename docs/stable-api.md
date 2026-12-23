@@ -87,8 +87,8 @@ another enemy after the first one's death: compare `gen` before using one you ke
 | `func ref_stacks(r: Dictionary, item_id: String) -> int` | ... how many of an item it has |
 | `func ref_pos(r: Dictionary) -> Vector3` | ... where its middle is |
 | `func ref_aim(r: Dictionary) -> Dictionary` | ... from where and in what direction it aims |
-| `func ref_heal(r: Dictionary, amount: float) -> void` | ... heals it |
-| `func restore_mana(r: Dictionary, amount: float) -> void` | ... gives it mana |
+| `func ref_heal(r: Dictionary, amount: float, source: Dictionary = {}, reason := "heal") -> void` | ... heals it ("heal.before"; `source` and `reason` since API 1.18) |
+| `func restore_mana(r: Dictionary, amount: float, source: Dictionary = {}, reason := "restore") -> void` | ... gives it mana ("mana.before"; `source` and `reason` since API 1.18) |
 | `func zone_point(r: Dictionary, reach: float) -> Vector3` | The ground an ability with a `zone` goes off on |
 | `func aim_ray(origin: Vector3, dir: Vector3, max_range: float, shooter: Dictionary = {}, wide := 0.0) -> Dictionary` | The first thing along a ray, level or enemy |
 | `func shot_ray(shooter: Dictionary, origin: Vector3, dir: Vector3, max_range: float, wide := 0.0) -> Dictionary` | The first thing a caster's shot hits |

@@ -415,7 +415,12 @@ func server_tick(delta: float) -> void:
 	if not alive and not waiting and (not bool(motor["grounded"]) or SurfaceWalk.normal(motor) != Vector3.ZERO):
 		_fall(delta)
 	if alive:
-		hp = minf(hp + float(stats["health_regen"]) * regen_from_effects() * own, stats["max_health"])
+		var healed := float(stats["health_regen"]) * regen_from_effects() * own
+		if healed != 0.0 and Hooks.has_handlers("heal.before"):
+			var me := {"kind": "player", "id": peer_id}
+			world.ref_heal(me, healed, me, "regen")
+		else:
+			hp = minf(hp + healed, stats["max_health"])
 
 
 ## A body killed in the air comes down, or nobody could reach it to revive it.
@@ -515,7 +520,11 @@ func _simulate(frame: Array, delta: float) -> Array[String]:
 	motor["ground_mult"] = world.level.ground_mult(position)
 	motor["drift"] = world.current_at(position)
 	PlayerMotor.step(self, frame, stats, motor, delta, world.enemy_backs, world.level.map_half, world.level.fog_depth())
-	mana = minf(mana + float(stats["mana_regen"]) * delta, stats["max_mana"])
+	var regen := float(stats["mana_regen"]) * delta
+	if regen != 0.0 and Hooks.has_handlers("mana.before"):
+		var me := {"kind": "player", "id": peer_id}
+		regen = world.builds.gain("mana.before", me, me, "regen", regen)
+	mana = minf(mana + regen, stats["max_mana"])
 	return used
 
 

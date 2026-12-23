@@ -1009,7 +1009,10 @@ func ref_max_health(r: Dictionary) -> float:
 	return enemies.max_hp[r.id]
 
 
-func ref_heal(r: Dictionary, amount: float) -> void:
+## source and reason ("heal", "regen", "lifesteal", a mod's own) are what "heal.before" is told; it may change the amount.
+func ref_heal(r: Dictionary, amount: float, source: Dictionary = {}, reason := "heal") -> void:
+	if Hooks.has_handlers("heal.before"):
+		amount = builds.gain("heal.before", r, source, reason, amount)
 	if r.kind == "player":
 		var p: Player = players[r.id]
 		p.hp = minf(p.hp + amount, p.stats["max_health"])
@@ -1017,9 +1020,12 @@ func ref_heal(r: Dictionary, amount: float) -> void:
 		enemies.hp[r.id] = minf(enemies.hp[r.id] + amount, enemies.max_hp[r.id])
 
 
-func restore_mana(r: Dictionary, amount: float) -> void:
+## source and reason ("restore", "regen", a mod's own) are what "mana.before" is told.
+func restore_mana(r: Dictionary, amount: float, source: Dictionary = {}, reason := "restore") -> void:
 	var p: Player = players.get(r.id)
 	if p:
+		if Hooks.has_handlers("mana.before"):
+			amount = builds.gain("mana.before", r, source, reason, amount)
 		p.mana = minf(p.mana + amount, p.stats["max_mana"])
 
 

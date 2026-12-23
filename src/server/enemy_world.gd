@@ -523,6 +523,7 @@ func step(dt: float) -> void:
 	_rebuild_grid()
 	var targets := [] if world.enemies_frozen else world.alive_player_targets()
 	nav.step(targets)
+	var regen_heard := Hooks.has_handlers("heal.before")
 	var level := world.level
 	var far2 := far * far
 	for i in size:
@@ -563,7 +564,11 @@ func step(dt: float) -> void:
 
 		var def := defs[etype[i]]
 		if regen[i] != 0.0:
-			hp[i] = minf(hp[i] + regen[i] * edt, max_hp[i])
+			if regen_heard:
+				var me := {"kind": "enemy", "id": i}
+				world.ref_heal(me, regen[i] * edt, me, "regen")
+			else:
+				hp[i] = minf(hp[i] + regen[i] * edt, max_hp[i])
 
 		if hold_time[i] > 0.0:
 			_hang(i, edt)

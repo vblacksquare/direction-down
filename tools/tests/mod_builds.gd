@@ -11,6 +11,10 @@ var _api: ModApi
 ## What the hook "stats.compute" was last told: [body, world].
 var _told: Array = []
 var _double := false
+var _listening := false
+var _factor := 1.0
+var _heals: Array = []
+var _seen: Array = []
 var _changes: Array = []
 var _rolled_for: Array = []
 
@@ -51,6 +55,24 @@ func _register() -> void:
 		_changes.append([ctx.player.id, ctx.item, ctx.before, ctx.after]))
 	Hooks.on("chest.roll", func(ctx: Dictionary) -> void:
 		_rolled_for.append(ctx.player))
+	Hooks.on("heal.before", func(ctx: Dictionary) -> void:
+		if not _listening:
+			return
+		_heals.append([ctx.reason, ctx.source.kind, ctx.target.id])
+		ctx.amount *= _factor)
+	Hooks.on("mana.before", func(ctx: Dictionary) -> void:
+		if not _listening:
+			return
+		_heals.append(["mana " + ctx.reason, ctx.source.kind, ctx.target.id])
+		ctx.amount *= _factor)
+	Hooks.on("damage.apply", func(ctx: Dictionary) -> void:
+		if ctx.tags.get("capped", false):
+			_seen = [ctx.amount, ctx.crits]
+			ctx.amount = minf(ctx.amount, 5.0))
+	Hooks.on("damage.crit", func(ctx: Dictionary) -> void:
+		if ctx.tags.has("sure"):
+			ctx.chance = 1.0 if ctx.tags.sure else 0.0
+			ctx.mult = 3.0)
 	Hooks.on("stats.compute", func(ctx: Dictionary) -> void:
 		if not ctx.enemy:
 			_told = [ctx.body, ctx.world])
@@ -64,6 +86,8 @@ func _physics_process(_delta: float) -> void:
 	_check_modifiers()
 	_check_abilities()
 	_check_items()
+	_check_healing()
+	_check_damage()
 	DirAccess.remove_absolute(Settings.path)
 	print("[test] mod_builds: %s" % ("ok" if _failed == 0 else "%d failed" % _failed))
 	get_tree().quit(1 if _failed > 0 else 0)
@@ -220,6 +244,51 @@ func _check_items() -> void:
 	_check("max_copies and characters are in the room left", [(Content.items.t_crown as ItemDef).room("spearman", 1),
 		(Content.items.t_bow_charm as ItemDef).room("spearman", 0), (Content.items.armor_plate as ItemDef).room("x", 9) > 1000],
 		[1, 0, true])
+
+
+func _check_healing() -> void:
+	var p := _player(1)
+	_listening = true
+	_factor = 2.0
+	var me := _me(p)
+	p.hp = 10.0
+	_world.ref_heal(me, 5.0)
+	_check("heal.before changes a heal", [p.hp, _heals], [20.0, [["heal", "none", 1]]])
+	_heals.clear()
+	p.hp = 10.0
+	p.server_tick(0.5)
+	_check("... and regeneration", [p.hp, ["regen", "player", 1] in _heals], [10.0 + p.stats.health_regen, true])
+	_heals.clear()
+	_world.set_modifier(me, "vamp", {"lifesteal": 100.0})
+	p.hp = 10.0
+	var drained := Combat.deal(_world, me, _enemy(), 4.0, "pure", 1.0, {"sure": false})
+	_check("... and lifesteal", [p.hp, _heals], [10.0 + drained.amount * 2.0, [["lifesteal", "player", 1]]])
+	_world.set_modifier(me, "vamp", {})
+	_heals.clear()
+	p.mana = 0.0
+	_world.restore_mana(me, 5.0)
+	_check("mana.before changes what is restored", [p.mana, _heals], [10.0, [["mana restore", "none", 1]]])
+	p.mana = 0.0
+	p._simulate([1, 0.0, 0.0, 0.0, 0.0, 0, [], 0], 1.0)
+	_check("... and what comes back by itself", p.mana, p.stats.mana_regen * 2.0)
+	_factor = -1.0
+	p.hp = 10.0
+	_world.ref_heal(me, 5.0)
+	_check("a heal cannot be turned into harm", p.hp, 10.0)
+	_listening = false
+
+
+func _check_damage() -> void:
+	var p := _player(1)
+	var me := _me(p)
+	var foe := _enemy()
+	_world.enemies.hp[foe.id] = 1000.0
+	_world.enemies.max_hp[foe.id] = 1000.0
+	var dealt := Combat.deal(_world, me, foe, 40.0, "pure", 1.0, {"capped": true, "sure": true})
+	_check("damage.crit makes it a sure crit", [_seen, dealt.crits], [[120.0, 1], 1])
+	_check("damage.apply has the last word", [dealt.amount, _world.enemies.hp[foe.id]], [5.0, 995.0])
+	dealt = Combat.deal(_world, me, foe, 40.0, "pure", 1.0, {"sure": false})
+	_check("... or no crit at all", [dealt.amount, dealt.crits], [40.0, 0])
 
 
 func _check(what: String, got: Variant, want: Variant) -> void:
