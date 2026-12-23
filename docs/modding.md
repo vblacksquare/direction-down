@@ -611,6 +611,7 @@ func _pull(ctx: Dictionary) -> void:
 | `move.velocity` | same without `cancel`, plus `velocity` (mutable): what the game made of the keys, gravity, jumps and slides, right before the body moves by it |
 | `move.after` | `body, frame, stats, motor, delta`: the step is made; `motor.grounded` is this step's |
 | `dials.changed` | `world`: a dial or a rule has been changed (`Dials.of(id)`), on the server and then on every client |
+| `tide.changed` | `level, phase, height, time, n`: the sea turned: `low`, `warning`, `rising`, `high` or `falling`. On the server and on clients |
 | `weather.choose` | `seed, stage, planet, data, n` (how many came before it), `time` (of the run, when it sets in), `before`, `weather` (id, mutable), `seconds` (mutable; `INF`: it stays): which weather comes next; go only by what is in here, or the players will have different weather |
 <!-- move-hooks:end -->
 
@@ -1493,13 +1494,15 @@ api.mode({"id": "expedition", "planet": "ice"})
 | Field | Meaning |
 | --- | --- |
 | `name_key`, `desc_key` | Its name and a line about it, shown as a level begins: `PLANET_<ID>` and `PLANET_<ID>_DESC` unless given. Without a name nothing is shown; the client hook `planet.title` changes it. `<name_key>_BORDER`, if translated, is what the fog past the border of its map says instead of `BORDER_WORDS` (hook `border.words`) |
-| `atmosphere` | Air, light, sky and colours: the keys of `LevelAtmosphere.DEFAULTS`. The client hook `level.atmosphere` changes them level by level |
+| `atmosphere` | Air, light, sky and colours: the keys of `LevelAtmosphere.DEFAULTS`, the ground's own too (`meadow_green`, `meadow_moss`, `meadow_dry`, `soil_color`, `grass_amount` 0 to 1). The client hook `level.atmosphere` changes them level by level |
 | `rules` | The keys of `LevelGenerator.DEFAULT_RULES`, before `level.rules` |
 | `blocks`, `textures`, `scatter`, `vista` | Folders as for `api.level_blocks` and the others, for this planet only. What it lacks comes from the first planet |
 | `common_pieces` | `true`: it is also built of the pieces made for no planet in particular. A piece names its own in `planets` |
 | `weather` | Weather id -> its chance here (`{"rain": 3, "storm": 1}`); what is not named never comes. Without it all kinds come |
 | `weather_change` | The chance that the weather changes, once, while the level is played (0.2); 0: never |
 | `generator` | `func(run_seed, pieces, rules) -> LevelGenerator.Layout` instead of the game's |
+| `shape` | `func(layout, pieces, rules, run_seed)`: reshapes the ground once the layout is made (the game's or a generator's), same rules as a generator: pure data, it may run on a worker thread |
+| `tide` | A sea that comes and goes: see below |
 
 A generator runs on the server and on every client and must make the same of the same arguments: take random numbers
 from a `RandomNumberGenerator` with that seed only. `LevelGenerator.blank(map_blocks, ring_blocks)` is flat ground to
@@ -1509,7 +1512,29 @@ climb on, `layout.models` (`{"path", "transform"}`) what is only seen, `layout.w
 generator that ignores the seed. It may also call `LevelGenerator.generate` and change the result. One that returns
 something incomplete is reported, and the game's generator steps in.
 
-`mods_src/example_ice_planet` is a planet with all of this.
+**Tides.** A planet with a `tide` has a sea that stands out, is announced, rises, stays and falls, round and round.
+Whoever has its feet in it, heroes and enemies alike, is slower. It follows from the level's seed and the time of the
+run, so everybody has the same sea and nothing is sent; chests and other objects are never put where it reaches.
+
+```gdscript
+api.planet({"id": "ice", "tide": {"low": -1.2, "high": -0.15, "slow": 0.5, "warning": 15.0, "hold": Vector2(20, 30)}})
+```
+
+| Key | Meaning (default) |
+| --- | --- |
+| `low`, `high` | Height of the sea when it is out and when it is in, metres; flat ground is 0 (-1.15, -0.15) |
+| `slow`, `full_depth` | Share of the speed kept at `full_depth` metres of water, less of the loss in less (0.6, 0.45) |
+| `first`, `calm` | Seconds before the first warning of a level, and between two tides; a `Vector2(least, most)` is drawn each time (45-65, 55-80) |
+| `warning`, `rise`, `hold`, `fall` | Seconds of the warning, the rise, the sea being in and the fall (12, 14, 28-42, 14) |
+
+The ground has to go low enough for the sea to reach it: use `shape`. The hook `level.tide` changes or removes the tide
+of one level (go only by what is in `ctx`), `tide.changed` tells of every turn, `world.level.tide` says where the sea is
+(`phase`, `height`, `depth_at(pos)`, `floods(pos)`) and `world.level.ground_mult(pos)` what it takes from a walker.
+The words are `TIDE_WARNING`, `TIDE_WARNING_LINE` (`%d`: seconds), `TIDE_RISING`, `TIDE_RISING_LINE` (`%d`: per cent
+slower), `TIDE_FALLING`, `TIDE_FALLING_LINE`; the horn is the sound `tide_horn`.
+
+`mods_src/example_ice_planet` is a planet with all of this but `shape` and `tide`. The base game's second planet,
+`ashen_coast` (`mods/core/planet_ashen_coast.gd`), has those too.
 
 `mods_src/example_journey` is a mode of three levels in a row.
 
@@ -1691,6 +1716,7 @@ mods.
 | `border.words` | `world, planet` (id), `text, cancel`: the player is lost in the fog past the border of the map and words are about to show; change them, or cancel to show none |
 | `client.level_changed` | `world, stage, planet, data`: this client has built the next level (`world.level` is a new node): drop what you kept of the last one |
 | `level.atmosphere` | `level, air, seed, stage, planet, data`: the air and light of the level being built (`air`, mutable: LevelAtmosphere.DEFAULTS) |
+| `level.tide` | `level, tide, seed, stage, planet, data`: the tide of a level of a planet that has one (`tide`, mutable: TideClock.DEFAULTS keys; empty it for none). Runs on every computer |
 | `weather.changed` | `world, weather, before` (WeatherDef ids), `seconds` (until the next one): another weather sets in |
 | `weather.strike` | `world, position, seed, cancel`: lightning strikes (looks only; it is the same on every client, and the server can ask `world.level.weather.strikes(after, until)`) |
 | `ground.mark` | `world, mark` (GroundMarkDef id), `position, size` (metres, zero: the mark's own), `yaw`, all mutable, `source` (`step`, `projectile`, `burst`, `attack`, `effect`, `beam`, `remains` or a mod's own), `cancel`: something leaves a mark on the ground; looks only |
