@@ -72,6 +72,7 @@ What `api.after` returns.
 | `var thrown: ThrownWeapons` | Server: ThrownWeapons |
 | `var objects: MapObjects` | MapObjects |
 | `var solids: Solids` | Solids: walls, doors, roofs put up during the run |
+| `var entities: Entities` | Entities: turrets, payloads, totems and the like of mods |
 | `var pickups: Pickups` | Pickups |
 | `var pings: Pings` | Pings: the marks of the group |
 | `var chat: Chat` | Chat, or null in a world without one |
@@ -405,6 +406,25 @@ Client: visual effects by id, see `api.vfx`.
 | `func remove(id: int) -> void` | Server: takes it away |
 | `func open(id: int, is_open_now: bool = true) -> void` | Server: a door: opens it, or shuts it again |
 | `func is_open(id: int) -> bool` |  |
+
+### Entities
+
+`world.entities`, on server and clients (since API 1.18).
+
+| Member | |
+| --- | --- |
+| `var list: Dictionary` | Id -> {id, def, position, yaw, side, team, owner, health, max_health, state, memory, left, keep, moving} |
+| `func spawn(def_id: String, position: Vector3, options: Dictionary = {}) -> int` | Server: a new one; returns its id, -1 for none |
+| `func remove(id: int, reason: String = "removed") -> bool` | Server: takes it away |
+| `func info(id: int) -> Dictionary` | The entity, {} for none |
+| `func near(position: Vector3, reach: float, filter: Callable = Callable()) -> Array[int]` | Ids within reach of a point, the nearest first |
+| `func move(id: int, to: Vector3, seconds: float = -1.0) -> bool` | Server: takes it somewhere over a time |
+| `func turn(id: int, yaw: float) -> bool` | Server: faces it |
+| `func set_state(id: int, state: Dictionary) -> bool` | Server: replaces its state, which the clients get |
+| `func hurt(id: int, amount: float, attacker: Dictionary = {}, type: String = "pure") -> float` | Server: damages it; the health it took |
+| `func count() -> int` | How many there are |
+| `static func ref(id: int) -> Dictionary` | Its body reference |
+| `static func def_of(entity: Dictionary) -> EntityDef` | Its EntityDef |
 
 ### Currencies
 

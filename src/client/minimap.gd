@@ -255,6 +255,11 @@ func _draw_icons() -> void:
 			_draw_chest(at)
 		else:
 			_draw_mark(at, def.glow, 5.0 if def.mark == "altar" else 2.5)
+	for e: Dictionary in world.entities.list.values():
+		var def := Entities.def_of(e)
+		var at := to_map(Vector2(e.position.x, e.position.z), _center, _yaw)
+		if def.mark != "" and at.length() < SIDE * 0.5 - 10.0:
+			_draw_mark(at, def.color, 4.0)
 	if world.camp_view:
 		for camp: Dictionary in world.camp_view.marks():
 			var spot := to_map(Vector2(camp.pos.x, camp.pos.z), _center, _yaw)

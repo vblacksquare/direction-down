@@ -699,6 +699,17 @@ func map_object(d: Dictionary) -> MapObjectDef:
 	return def
 
 
+## A networked thing of the mod's own: a turret, a payload, a totem, somebody to talk to (EntityDef). The server spawns
+## them (world.entities.spawn). The model is relative to the mod's folder.
+func entity(d: Dictionary) -> EntityDef:
+	var def := EntityDef.new(d, mod.id)
+	_check_fields("entity", def, d)
+	if def.model != "" and not def.model.begins_with("res://"):
+		def.model = mod.dir.path_join(def.model)
+	Content.register_entity(def)
+	return def
+
+
 ## Map objects sharing one count, rolled by their weights: {"id", "count"}.
 func map_object_group(d: Dictionary) -> void:
 	Content.map_object_groups[str(d.get("id", ""))] = {"count": int(d.get("count", 0)), "mod_id": mod.id}

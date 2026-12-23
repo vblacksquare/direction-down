@@ -1,8 +1,8 @@
 class_name Combat
 ## Damage pipeline, the same for players and enemies (server only).
 ##
-## A reference to a body is {"kind": "player" | "enemy", "id": int}
-## (peer id for players, slot index for enemies). The attacker may also be {"kind": "none"}
+## A reference to a body is {"kind": "player" | "enemy" | "entity", "id": int}
+## (peer id for players, slot index for enemies, Entities' id). The attacker may also be {"kind": "none"}
 ## (damage left behind by a body that no longer exists).
 ##
 ## proc > 0 marks a real attack: it can crit, be evaded and trigger on-hit items.
@@ -19,14 +19,16 @@ static func deal(world: World, attacker: Dictionary, target: Dictionary, amount:
 			or (world.boss_fight and world.boss_fight.shielded(target)):
 		return {}
 	var sides := world.enemies.sides
-	if sides.allies > 0 and sides.blocks(attacker, target):
+	var entity: bool = target.kind == "entity" or attacker.get("kind") == "entity"
+	if (sides.allies > 0 or entity) and sides.blocks(attacker, target):
 		return {}
 	var a_stats: Dictionary = world.ref_stats(attacker)
 	var t_stats: Dictionary = world.ref_stats(target)
 	var ctx := {
 		"world": world, "attacker": attacker, "target": target,
 		"amount": amount * (1.0 + float(a_stats.get("damage_pct", 0.0)) / 100.0)
-			* _dial("player" if sides.allies > 0 and sides.fights_for_players(attacker) else attacker.get("kind", "none")),
+			* _dial("player" if (sides.allies > 0 or entity) and sides.fights_for_players(attacker)
+				else attacker.get("kind", "none")),
 		"type": dtype, "proc": proc, "tags": tags,
 		"crits": 0, "evaded": false, "absorbed": 0.0, "killed": false, "cancel": false,
 	}
@@ -83,8 +85,9 @@ static func deal(world: World, attacker: Dictionary, target: Dictionary, amount:
 	# "quiet": no damage number for this one (items in a horde show only a few).
 	if not ctx.tags.get("quiet", false) and (not dot or world.take_dot_number()):
 		var event := ["dmg", world.ref_pos(target), ctx.amount, ctx.crits, attacker_peer,
-			# A mod's type keeps its colour over time as well.
-			target.id if target.kind == "enemy" else -1, "dot" if dot and not Content.damage_types.has(ctx.type) else ctx.type,
+			# A mod's type keeps its colour over time as well. -1: a player was hit, -2: an entity.
+			target.id if target.kind == "enemy" else (-2 if target.kind == "entity" else -1),
+			"dot" if dot and not Content.damage_types.has(ctx.type) else ctx.type,
 			target.id if target.kind == "player" else 0]
 		if blow != 0:
 			event.append(blow)
@@ -95,6 +98,8 @@ static func deal(world: World, attacker: Dictionary, target: Dictionary, amount:
 		world.ref_heal(attacker, ctx.amount * lifesteal / 100.0)
 
 	Hooks.emit("damage.after", ctx)
+	if target.kind == "entity":
+		world.entities.struck(target.id, ctx)
 	if ctx.killed:
 		world.on_killed(attacker, target, ctx)
 	return ctx

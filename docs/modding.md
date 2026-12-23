@@ -3242,6 +3242,9 @@ during a run unless a handler lowers it.
 | --- | --- |
 | `revive.compute` | `world, player` (the reviver), `target, time, health` (both mutable): a tick of holding the key at a body; `time` is the seconds it takes as a whole, `health` the share the revived one gets |
 | `gold.share` | `world, amount` (mutable): gold from a kill or an object is about to be shared among the living |
+| `entity.spawned` | `world, entity`: an entity (world.entities.spawn) has appeared |
+| `entity.hurt` | `world, entity, attacker, amount, type, tags`: an entity has taken damage |
+| `entity.died` | `world, entity, attacker`: an entity's health ran out; it is removed after, unless a handler gives it health |
 | `server.settings` | `max_players, friendly_fire, max_enemies` (all mutable): at the server's start and after every change by the host |
 | `boss.phase_started` | `world, enemy, def_id, phase`: the "immune" time of a boss phase is over and it can be hurt again |
 | `objective.done` | `world, id, objective`: an objective was marked done |
@@ -3391,6 +3394,7 @@ mods.
 | `camera.update` | `world, player` (the one the camera follows), `camera, distance, fov, delta`: every frame; `distance` (metres behind the shoulder, reached smoothly) and `fov` are mutable. Since API 1.18 also mutable `transform` (Transform3D or null: where the camera stands and looks, applied last), `hide_hero`, `aim` (Vector3 point or null), `aim_dir` (Vector3 or null), `aim_cursor` (aim at the ground under the cursor, or where a gamepad's right stick points), `aim_height` (metres above that ground), `move_yaw` (float or null: which way the movement keys call forward), and read-only `at` (the followed hero as drawn), `eye` (where it aims from), `yaw`, `pitch`, `pad`, `stick`, `placing` |
 | `solid.draw` | `world, solid` (the Solids entry), `node` (at the middle of the box, turned), `cancel`: a runtime solid appears; add your own meshes to `node` and set `cancel` to leave out the box or model |
 | `solid.changed` | `world, solid, node, open, cancel`: a door has opened or closed; `cancel` leaves out the sinking or rising |
+| `entity.view` | `world, entity` (the Entities entry), `node` (on its position, turned), `cancel`: an entity appears; add your own meshes to `node` and set `cancel` to leave out its view or model |
 | `boss.changed` | `world, stage, def_id, phase, phases`: the boss fight moved on, as this computer learns it |
 | `currency.changed` | `world, player, id, amount, before`: what a player has of a mod's currency changed |
 | `hud.update` | `world, player, vitals, abilities, items, effects, boss, hint, center, run_time, difficulty, threat`: every frame, what the HUD shows of the player, for a HUD of a mod's own |

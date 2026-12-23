@@ -912,9 +912,10 @@ func _strike(i: int, def: EnemyDef, targets: Array) -> void:
 			break
 	var p := pos[i]
 	var me := {"kind": "enemy", "id": i}
-	# A target that is an enemy is not among the players' places.
-	if peer < 0 and sides.slot_of(peer) >= 0:
-		target_pos = pos[sides.slot_of(peer)]
+	# A target that is an enemy or an entity is not among the players' places.
+	if peer < 0 and sides.body(peer).kind != "none":
+		target_pos = world.entities.info(Entities.id_of(peer)).position if peer <= -Entities.REF_BASE \
+			else pos[sides.slot_of(peer)]
 		found = true
 	if def.projectile == "":
 		var flat := Vector2(target_pos.x - p.x, target_pos.z - p.z)

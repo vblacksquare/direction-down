@@ -78,7 +78,10 @@ func launch(id: int, type: int, from: Vector3, velocity: Vector3, gravity: float
 	f.gravity = gravity
 	f.life = life
 	f.size = size
-	f.owner = {"kind": "player", "id": shooter} if shooter >= 0 else {"kind": "enemy", "id": (-shooter - 1) % 65536}
+	if shooter <= -Entities.REF_BASE:
+		f.owner = Entities.ref(Entities.id_of(shooter))
+	else:
+		f.owner = {"kind": "player", "id": shooter} if shooter >= 0 else {"kind": "enemy", "id": (-shooter - 1) % 65536}
 	_flying[id] = f
 
 
@@ -185,6 +188,8 @@ func _home(shooter: Dictionary) -> Variant:
 		return null
 	if shooter.kind == "enemy":
 		return world.enemy_view.centre_of(shooter.id)
+	if shooter.kind == "entity":
+		return world.entities.center_of(shooter.id) if world.entities.list.has(shooter.id) else null
 	var p: Player = world.players.get(shooter.id)
 	return p.middle() if p else null
 

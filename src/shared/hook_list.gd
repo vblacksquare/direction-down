@@ -71,7 +71,11 @@ static func declare_all() -> void:
 	Hooks.declare("interact.find", "`world, player` (a Player), `candidates` (mutable): the interact key and its hint ask what of a mod's is in reach; append `{position, reach` (metres, 2.5), `hint` (text or translation key), `key` (any value of yours), `use}`, with `use.call(world, player, candidate)` run by the server for the nearest one in reach", "both")
 	Hooks.declare("solid.draw", "`world, solid` (the Solids entry), `node` (at the middle of the box, turned), `cancel`: a runtime solid appears; add your own meshes to `node` and set `cancel` to leave out the box or model", "client")
 	Hooks.declare("solid.changed", "`world, solid, node, open, cancel`: a door has opened or closed; `cancel` leaves out the sinking or rising", "client")
+	Hooks.declare("entity.view", "`world, entity` (the Entities entry), `node` (on its position, turned), `cancel`: an entity appears; add your own meshes to `node` and set `cancel` to leave out its view or model", "client")
 	# On the server.
+	Hooks.declare("entity.spawned", "`world, entity`: an entity (world.entities.spawn) has appeared")
+	Hooks.declare("entity.hurt", "`world, entity, attacker, amount, type, tags`: an entity has taken damage")
+	Hooks.declare("entity.died", "`world, entity, attacker`: an entity's health ran out; it is removed after, unless a handler gives it health")
 	Hooks.declare("server.settings", "`max_players, friendly_fire, max_enemies` (all mutable): at the server's start and after every change by the host")
 	Hooks.declare("boss.phase_started", '`world, enemy, def_id, phase`: the "immune" time of a boss phase is over and it can be hurt again')
 	Hooks.declare("boss.changed", '`world, stage, def_id, phase, phases`: the boss fight moved on, as this computer learns it', "client")

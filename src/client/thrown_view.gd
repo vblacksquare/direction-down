@@ -121,7 +121,10 @@ func stick(peer: int, at: Vector3, dir: Vector3, body: int, loose: bool) -> void
 	w.offset = Vector3.ZERO
 	w.since = 0.0
 	w.fell = loose
-	if body < 0:
+	if body <= -Entities.REF_BASE:
+		# An entity may move away or go: what hits one drops at its side.
+		w.fell = true
+	elif body < 0:
 		w.slot = (-body - 1) % 65536
 		var centre: Variant = world.enemy_view.centre_of(w.slot)
 		if centre == null:

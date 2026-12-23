@@ -5,7 +5,8 @@ extends RefCounted
 ## mod listens to "enemy.target".
 ##
 ## A side: "" hostile, "players" with them, any other string a faction of its own, hostile to all the rest. A target
-## is a body as one number (World.encode_ref): a peer id above 0, an enemy below 0, 0 for nobody.
+## is a body as one number (World.encode_ref): a peer id above 0, an enemy or an entity (Entities) below 0, 0 for
+## nobody. Entities that can be hurt have a side too and are targets like enemies of it.
 
 const HOSTILE := 0
 const PLAYERS := 1
@@ -197,6 +198,11 @@ func slots() -> PackedInt32Array:
 	return _slots
 
 
+## The number of a side by its name.
+func team_named(p_side: String) -> int:
+	return _intern(p_side)
+
+
 func _intern(p_side: String) -> int:
 	var id := names.find(p_side)
 	if id < 0:
@@ -244,6 +250,10 @@ func send_to(peer: int) -> void:
 func blocks(attacker: Dictionary, target: Dictionary) -> bool:
 	if attacker == target:
 		return false
+	# With an entity on either end it is plainly the sides: one's own are spared, but by a player with friendly fire.
+	if attacker.get("kind") == "entity" or target.get("kind") == "entity":
+		return attacker.get("kind", "none") != "none" and team_of(attacker) == team_of(target) \
+			and not (attacker.kind == "player" and enemies.world.friendly_fire)
 	var from_ally: bool = attacker.get("kind") == "enemy" and attacker.id < side.size() and side[attacker.id] == PLAYERS
 	if target.kind == "player":
 		return from_ally
@@ -253,6 +263,8 @@ func blocks(attacker: Dictionary, target: Dictionary) -> bool:
 
 
 func fights_for_players(body: Dictionary) -> bool:
+	if body.get("kind") == "entity":
+		return team_of(body) == PLAYERS
 	return body.get("kind") == "enemy" and body.id < side.size() and side[body.id] == PLAYERS
 
 
@@ -261,16 +273,18 @@ func opposed(a: int, b: int) -> bool:
 	return a < side.size() and b < side.size() and side[a] != side[b]
 
 
-## Who a kill by `attacker` counts for: the player an ally belongs to, else the attacker itself.
+## Who a kill by `attacker` counts for: the player an ally or an entity belongs to, else the attacker itself.
 func credit(attacker: Dictionary) -> Dictionary:
-	if attacker.get("kind") != "enemy" or not fights_for_players(attacker):
+	if not fights_for_players(attacker):
 		return attacker
-	var held: int = owner[attacker.id]
+	var held: int = owner[attacker.id] if attacker.kind == "enemy" else int(enemies.world.entities.info(attacker.id).owner)
 	return {"kind": "player", "id": held} if held > 0 and enemies.world.players.has(held) else attacker
 
 
 ## Whether a kill is one of enemies fighting among themselves, which pays nobody.
 func infight(attacker: Dictionary, target: int) -> bool:
+	if attacker.get("kind") == "entity":
+		return team_of(attacker) != PLAYERS
 	return attacker.get("kind") == "enemy" and attacker.id < side.size() and side[attacker.id] != PLAYERS \
 		and opposed(attacker.id, target)
 
@@ -284,7 +298,7 @@ func code_of(i: int) -> int:
 
 ## The slot of an enemy's code, -1 once it is gone.
 func slot_of(code: int) -> int:
-	if code >= 0:
+	if code >= 0 or code <= -Entities.REF_BASE:
 		return -1
 	var v := -code - 1
 	var i := v % 65536
@@ -294,6 +308,9 @@ func slot_of(code: int) -> int:
 func body(code: int) -> Dictionary:
 	if code > 0:
 		return {"kind": "player", "id": code}
+	if code <= -Entities.REF_BASE:
+		var entity := Entities.id_of(code)
+		return Entities.ref(entity) if enemies.world.entities.alive(entity) else {"kind": "none", "id": 0}
 	var i := slot_of(code)
 	return {"kind": "enemy", "id": i} if i >= 0 else {"kind": "none", "id": 0}
 
@@ -303,6 +320,9 @@ func body(code: int) -> Dictionary:
 func size_of(code: int) -> float:
 	if code >= 0:
 		return enemies.world.size_of_player(code)
+	if code <= -Entities.REF_BASE:
+		var entity := enemies.world.entities.info(Entities.id_of(code))
+		return 1.0 if entity.is_empty() else Entities.def_of(entity).height / PLAYER_HEIGHT
 	var i := slot_of(code)
 	return enemies.height_of(i) / PLAYER_HEIGHT if i >= 0 else 1.0
 
@@ -310,6 +330,9 @@ func size_of(code: int) -> float:
 func width_of(code: int) -> float:
 	if code >= 0:
 		return PLAYER_RADIUS * enemies.world.size_of_player(code)
+	if code <= -Entities.REF_BASE:
+		var entity := enemies.world.entities.info(Entities.id_of(code))
+		return PLAYER_RADIUS if entity.is_empty() else Entities.def_of(entity).radius
 	var i := slot_of(code)
 	return enemies.radius_of(i) if i >= 0 else PLAYER_RADIUS
 
@@ -349,8 +372,13 @@ func set_targeting(target: Dictionary, data: Dictionary, source: String) -> bool
 
 ## A player left the match.
 func forget_peer(peer: int) -> void:
-	_targeting.erase(peer)
-	_combined.erase(peer)
+	forget_code(peer)
+
+
+## A body that is gone for good.
+func forget_code(code: int) -> void:
+	_targeting.erase(code)
+	_combined.erase(code)
 
 
 ## For a new run.
@@ -370,7 +398,8 @@ func _weight(code: int) -> float:
 ## Once a step, before the enemies move. True: they ask target_of() instead of taking the nearest player.
 func begin_step(targets: Array, dt: float) -> bool:
 	_step += 1
-	active = sided > 0 or not _targeting.is_empty() or Hooks.has_handlers("enemy.target")
+	active = sided > 0 or not _targeting.is_empty() or enemies.world.entities.targetable > 0 \
+		or Hooks.has_handlers("enemy.target")
 	if not active:
 		return false
 	_players.clear()
@@ -399,11 +428,18 @@ func _valid(code: int) -> bool:
 	if code > 0:
 		var p: Player = enemies.world.players.get(code)
 		return p != null and p.alive and not is_hidden(code)
+	if code <= -Entities.REF_BASE:
+		var entity := enemies.world.entities.info(Entities.id_of(code))
+		return not entity.is_empty() and entity.health > 0.0 and not is_hidden(code)
 	return slot_of(code) >= 0 and not is_hidden(code)
 
 
 func _position(code: int) -> Vector3:
-	return (enemies.world.players[code] as Player).position if code > 0 else enemies.pos[slot_of(code)]
+	if code > 0:
+		return (enemies.world.players[code] as Player).position
+	if code <= -Entities.REF_BASE:
+		return enemies.world.entities.info(Entities.id_of(code)).position
+	return enemies.pos[slot_of(code)]
 
 
 func _choose(i: int) -> int:
@@ -418,9 +454,10 @@ func _choose(i: int) -> int:
 				best = peer
 				best_score = score
 	# A boss keeps to the players: its fight is made for them.
-	if (sided > 0 or not _targeting.is_empty()) and enemies.defs[enemies.etype[i]].boss.is_empty():
-		var reach := ALLY_REACH if mine == PLAYERS else FOE_REACH
-		var lead := _lead(i) if mine == PLAYERS else []
+	var boss := not enemies.defs[enemies.etype[i]].boss.is_empty()
+	var reach := ALLY_REACH if mine == PLAYERS else FOE_REACH
+	var lead := _lead(i) if mine == PLAYERS and not boss else []
+	if (sided > 0 or not _targeting.is_empty()) and not boss:
 		var among: Variant = slots() if mine == HOSTILE else range(enemies.size)
 		for j: int in among:
 			if enemies.alive[j] == 0 or side[j] == mine:
@@ -439,6 +476,16 @@ func _choose(i: int) -> int:
 				score /= _weight(code)
 			if score <= reach and score < best_score:
 				best = code_of(j)
+				best_score = score
+	if enemies.world.entities.targetable > 0 and not boss:
+		for e: Dictionary in enemies.world.entities.foes(mine):
+			var at: Vector3 = e.position
+			var code := Entities.code_of(e.id)
+			if is_hidden(code) or (not lead.is_empty() and (lead[1] as Vector3).distance_to(at) > LEASH):
+				continue
+			var score := here.distance_to(at) / _weight(code)
+			if score <= reach and score < best_score:
+				best = code
 				best_score = score
 	if Hooks.has_handlers("enemy.target"):
 		var world := enemies.world
@@ -479,6 +526,9 @@ func aimed(slot: int, players: Array) -> Array:
 		for j: int in _others(mine):
 			if from.distance_to(enemies.pos[j]) <= FOE_REACH and not is_hidden(code_of(j)):
 				out.append([code_of(j), enemies.pos[j]])
+		for e: Dictionary in enemies.world.entities.foes(mine):
+			if from.distance_to(e.position) <= FOE_REACH and not is_hidden(Entities.code_of(e.id)):
+				out.append([Entities.code_of(e.id), e.position])
 	if slot < 0 or out.size() < 2:
 		return out
 	var held: int = pick[slot]
@@ -496,12 +546,14 @@ func aimed(slot: int, players: Array) -> Array:
 
 ## Whom the attacks of enemy `slot` (-1: nobody's) hurt: [[code, feet], ...], hidden players too.
 func victims(slot: int, players: Array) -> Array:
-	if sided == 0:
+	if sided == 0 and enemies.world.entities.targetable == 0:
 		return players
 	var mine := side[slot] if slot >= 0 else HOSTILE
 	var out: Array = [] if mine == PLAYERS else players.duplicate()
 	for j: int in _others(mine):
 		out.append([code_of(j), enemies.pos[j]])
+	for e: Dictionary in enemies.world.entities.foes(mine):
+		out.append([Entities.code_of(e.id), e.position])
 	return out
 
 
@@ -512,6 +564,8 @@ func team_of(shooter: Dictionary) -> int:
 			return PLAYERS
 		"enemy":
 			return side[shooter.id] if shooter.id < side.size() else HOSTILE
+		"entity":
+			return int(enemies.world.entities.info(shooter.id).get("team", HOSTILE))
 	return HOSTILE
 
 
@@ -524,17 +578,20 @@ func around(team: int, at: Vector3, radius: float) -> Array[Dictionary]:
 	return out
 
 
-## The first enemy of another side than the enemy `shooter` along a ray, closer than `max_range`: {"slot",
-## "distance"}, or empty.
-func on_ray(shooter: int, origin: Vector3, dir: Vector3, max_range: float) -> Dictionary:
+## The first enemy of another side than `mine` along a ray, closer than `max_range`, past the one in `except`:
+## {"slot", "distance"}, or empty.
+func on_ray(mine: int, except: int, origin: Vector3, dir: Vector3, max_range: float) -> Dictionary:
 	var best := {}
-	var mine := side[shooter]
 	var far := max_range
-	for j: int in _others(mine):
+	# With nobody sided every enemy is hostile, and so a foe of any other side.
+	var among: Variant = _others(mine) if sided > 0 or mine == HOSTILE else range(enemies.size)
+	for j: int in among:
+		if enemies.alive[j] == 0:
+			continue
 		var to := enemies.center_of(j) - origin
 		var t := to.dot(dir)
 		var r := enemies.radius_of(j) * 1.2
-		if j != shooter and t >= 0.0 and t < far and to.length_squared() - t * t <= r * r:
+		if j != except and t >= 0.0 and t < far and to.length_squared() - t * t <= r * r:
 			best = {"slot": j, "distance": t}
 			far = t
 	return best
@@ -546,6 +603,9 @@ func on_ray(shooter: int, origin: Vector3, dir: Vector3, max_range: float) -> Di
 ## down or gone, nobody without an owner.
 func _lead(i: int) -> Array:
 	var held: int = owner[i]
+	if held <= -Entities.REF_BASE:
+		var entity := enemies.world.entities.info(Entities.id_of(held))
+		return [] if entity.is_empty() else [0, entity.position]
 	if held < 0:
 		var j := slot_of(held)
 		return [] if j < 0 else [0, enemies.pos[j]]
