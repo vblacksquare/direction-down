@@ -2,24 +2,26 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://d27ilofk3pn6n"
-path="res://.godot/imported/mage_mage_cloth_color.png-c5ac05663983b8df001c016a9295150f.ctex"
+uid="uid://csstkqvt3q1e2"
+path.bptc="res://.godot/imported/mage_mage_cloth_color.jpg-6e0cb0207afe43e3b1193db929015b04.bptc.ctex"
+path.astc="res://.godot/imported/mage_mage_cloth_color.jpg-6e0cb0207afe43e3b1193db929015b04.astc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 generator_parameters={
-"md5": "38829eb0e63b0d6c833c59d5bd1e46e8"
+"md5": "da1a13199b5c31302c276382a303d231"
 }
 
 [deps]
 
-source_file="res://mods/core/models/mage_mage_cloth_color.png"
-dest_files=["res://.godot/imported/mage_mage_cloth_color.png-c5ac05663983b8df001c016a9295150f.ctex"]
+source_file="res://mods/core/models/mage_mage_cloth_color.jpg"
+dest_files=["res://.godot/imported/mage_mage_cloth_color.jpg-6e0cb0207afe43e3b1193db929015b04.bptc.ctex", "res://.godot/imported/mage_mage_cloth_color.jpg-6e0cb0207afe43e3b1193db929015b04.astc.ctex"]
 
 [params]
 
-compress/mode=0
-compress/high_quality=false
+compress/mode=2
+compress/high_quality=true
 compress/high_quality_mode=0
 compress/lossy_quality=0.7
 compress/uastc_level=0

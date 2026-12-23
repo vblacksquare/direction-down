@@ -2,23 +2,25 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://b8q1mh5k4d286"
-path="res://.godot/imported/mage_mage_steel_glow.jpg-494358f1dfc50bf57d3a33ab467418dc.ctex"
+uid="uid://byddnm2h54c35"
+path.s3tc="res://.godot/imported/mage_mage_steel_glow.jpg-494358f1dfc50bf57d3a33ab467418dc.s3tc.ctex"
+path.etc2="res://.godot/imported/mage_mage_steel_glow.jpg-494358f1dfc50bf57d3a33ab467418dc.etc2.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 generator_parameters={
-"md5": "470224006417c3bcc9f385fed6dc4462"
+"md5": "0d938e3e3516b4018cdf1dfc90007ef1"
 }
 
 [deps]
 
 source_file="res://mods/core/models/mage_mage_steel_glow.jpg"
-dest_files=["res://.godot/imported/mage_mage_steel_glow.jpg-494358f1dfc50bf57d3a33ab467418dc.ctex"]
+dest_files=["res://.godot/imported/mage_mage_steel_glow.jpg-494358f1dfc50bf57d3a33ab467418dc.s3tc.ctex", "res://.godot/imported/mage_mage_steel_glow.jpg-494358f1dfc50bf57d3a33ab467418dc.etc2.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/high_quality_mode=0
 compress/lossy_quality=0.7

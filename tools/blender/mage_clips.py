@@ -8,7 +8,7 @@ knee, -Y takes the right arm away from the body. pair() mirrors a pose of the ri
 import math
 
 import bpy
-from mathutils import Euler, Vector
+from mathutils import Euler, Quaternion, Vector
 
 FPS = 30
 STEP = 2  # frames between keys
@@ -53,7 +53,7 @@ def floating(t, period, lift=0.05, knee=1.0):
         "thigh.R": (16 * knee + 2 * late, -2, 0), "shin.R": (-34 * knee - 3 * late, 0, 0), "foot.R": (-14, 0, 0),
         "thigh.L": (3 * knee + 1.5 * b, 3, 0), "shin.L": (-12 * knee - 2 * b, 0, 0), "foot.L": (-10, 0, 0),
         **pair("upper_arm", -6 + 2 * late, -9 - 2 * b), **pair("forearm", 20 + 3 * late, 0), **pair("hand", 6, 6),
-        **fingers(14 + 3 * b), **cloak(t, period, 9, 4.0, 4),
+        **fingers(14 + 3 * b), **cloak(t, period, 9, 4.0, 0),
     }
 
 
@@ -70,7 +70,7 @@ def weak_idle(t):
 def hover(t):
     p = floating(t, 3.0, 0.0, 1.35)
     return {**p, **pair("upper_arm", -10 + 2 * wave(t, 3.0), -22 - 4 * wave(t, 3.0)), **pair("forearm", 30, 0),
-            **pair("hand", 4, 14), **cloak(t, 3.0, 14, 6.0, 9)}
+            **pair("hand", 4, 14), **cloak(t, 3.0, 14, 6.0, 3)}
 
 
 def glide(lean, period, back):
@@ -83,7 +83,7 @@ def glide(lean, period, back):
             "thigh.R": (lean * 0.30 + 8 + 2 * b, -2, 0), "shin.R": (-26 - lean * 0.5, 0, 0), "foot.R": (-22, 0, 0),
             "thigh.L": (-lean * 0.05 + 2 * late, 2, 0), "shin.L": (-10 - 2 * late, 0, 0), "foot.L": (-22, 0, 0),
             **pair("upper_arm", -lean * 0.45 + 2 * late, -12 - lean * 0.12), **pair("forearm", 14 + 2 * b, 0),
-            **pair("hand", -8, 8), **fingers(10), **cloak(t, period, back, 7.0, 5),
+            **pair("hand", -8, 8), **fingers(10), **cloak(t, period, back, 7.0, 1),
         }
     return pose
 
@@ -135,8 +135,8 @@ THROW = {"chest": (-8, 0, 26), "spine": (-2, 0, 8), "head": (4, 0, -26), "upper_
 cast = over(calm, (0.0, {}), (0.09, WIND), (RELEASE, THROW), (0.32, THROW), (0.60, {}))
 
 # The hand goes up, runes round it: she calls something out of the ground or the sky. It comes at 0.45.
-RAISE = {"chest": (10, 0, 10), "head": (12, 0, -6), "upper_arm.R": (148, -20, 0), "forearm.R": (28, 0, 0),
-         "hand.R": (-20, 0, 0), "fingers.R": (0, 8, 0), "upper_arm.L": (-20, 34, 0), "forearm.L": (34, 0, 0),
+RAISE = {"chest": (10, 0, 10), "head": (12, 0, -6), "upper_arm.R": (66, 0, -42), "forearm.R": (96, 0, 0),
+         "hand.R": (-38, 0, 0), "fingers.R": (0, -6, 0), "upper_arm.L": (-20, 34, 0), "forearm.L": (34, 0, 0),
          "thigh.R": (34, -2, 0), "shin.R": (-62, 0, 0)}
 DROP = {**RAISE, "chest": (-14, 0, 14), "head": (4, 0, -10), "upper_arm.R": (74, -14, 0), "forearm.R": (14, 0, 0), "hand.R": (30, 0, 0)}
 call = over(calm, (0.0, {}), (0.26, RAISE), (0.36, RAISE), (0.46, DROP), (0.62, DROP), (0.95, {}))
@@ -161,9 +161,10 @@ def stunned(t):
             **pair("upper_arm", 12 + 4 * a, -5), **pair("forearm", 16, 0)}
 
 
-KNEEL = {"root": (0, 0.02, -0.50), "hips": (-6, 0, 0), "chest": (-24, 0, 0), "head": (-22, 0, 0), **pair("thigh", 22, 0),
-         **pair("shin", -112, 0), **pair("foot", -40, 0), **pair("upper_arm", 16, -8), **pair("forearm", 14, 0)}
-LIE = {"root": (0, 0.25, -0.88), "hips": (-86, 0, 10), "chest": (-4, 0, 6), "head": (8, 0, 40), "thigh.R": (6, -6, 0),
+KNEEL = {"root": (0, 0.02, -0.54), "hips": (-6, 0, 0), "chest": (-24, 0, 0), "head": (-22, 0, 0), **pair("thigh", 22, 0),
+         **pair("shin", -112, 0), **pair("foot", -40, 0), **pair("upper_arm", 16, -8), **pair("forearm", 14, 0),
+         **{"cloak_%s_%d%s" % (c, k, s): (-8, 0, 0) for c in ("in", "out") for k in range(4) for s in (".R", ".L")}}
+LIE = {"root": (0, 0.25, -0.84), "hips": (-86, 0, 10), "chest": (-4, 0, 6), "head": (8, 0, 40), "thigh.R": (6, -6, 0),
        "shin.R": (-20, 0, 0), "thigh.L": (-2, 8, 0), "shin.L": (-6, 0, 0), **pair("foot", -30, 0),
        "upper_arm.R": (150, -30, 0), "forearm.R": (30, 0, 0), "upper_arm.L": (-4, 42, 0), "forearm.L": (6, 0, 0)}
 
@@ -185,6 +186,17 @@ CLIPS = {
 }
 
 
+# Bones that turn a part of the way with the limb they sit on: the joints of metal and the shawl on her shoulders.
+PARTLY = {"elbow": ("forearm", 0.5), "wrist": ("hand", 0.5), "knee": ("shin", 0.5), "ankle": ("foot", 0.5), "drape": ("upper_arm", 0.75)}
+
+
+def turned(shape, name):
+    """The turn of a bone, round the armature's axes."""
+    limb, share = PARTLY.get(name[:-2], (name[:-2], 1.0))
+    q = Euler([math.radians(a) for a in shape.get(limb + name[-2:], (0, 0, 0))]).to_quaternion()
+    return Quaternion().slerp(q, share)
+
+
 def author(skeleton):
     bpy.context.scene.render.fps = FPS
     bones = skeleton.pose.bones
@@ -199,13 +211,12 @@ def author(skeleton):
         for frame in frames:
             shape = pose(min(frame / FPS, length))
             for b in bones:
-                turn = shape.get(b.name, (0, 0, 0))
                 rest = b.bone.matrix_local.to_3x3()
                 if b.name == "root":  # its three numbers are metres, not degrees
-                    b.location = rest.inverted() @ Vector(turn)
+                    b.location = rest.inverted() @ Vector(shape.get("root", (0, 0, 0)))
                     b.keyframe_insert("location", frame=frame)
                     continue
-                q = (rest.inverted() @ Euler([math.radians(a) for a in turn]).to_matrix() @ rest).to_quaternion()
+                q = (rest.inverted() @ turned(shape, b.name).to_matrix() @ rest).to_quaternion()
                 if b.name in last and last[b.name].dot(q) < 0:
                     q.negate()
                 last[b.name] = q

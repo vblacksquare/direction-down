@@ -1,7 +1,7 @@
 extends RefCounted
 ## The light of the mage's spells: rings of runes, the lance and the burst of blood, the pillar of fire. Clients only.
 
-## The glyphs of tools/blender/mage.py: strokes in a unit box.
+## The glyphs of the runes: strokes in a unit box.
 const GLYPHS := [
 	[[0.0, 0.0, 0.0, 1.0], [0.0, 1.0, 1.0, 0.6], [1.0, 0.6, 0.0, 0.3]],
 	[[0.5, 0.0, 0.5, 1.0], [0.5, 1.0, 1.0, 0.7], [0.5, 0.6, 0.0, 0.3]],
