@@ -171,7 +171,27 @@ func add_telegraph(data: Dictionary) -> void:
 	entry.fill = fill
 	if not (data.get("safe", []) as Array).is_empty():
 		_cut_safe(data.safe, node)
+	if Hooks.has_handlers("telegraph.draw"):
+		_restyle(id, data, node)
 	_animate_attack(data)
+
+
+## A mod's say in how a telegraph looks: hidden with `cancel` (its sound and the enemy's motion stay), or its flat
+## shapes in another `color`, or anything added to `node`.
+func _restyle(id: int, data: Dictionary, node: Node3D) -> void:
+	var ctx := Hooks.emit("telegraph.draw", {"world": world, "id": id, "attack": data.get("attack", ""),
+		"shape": data.shape, "data": data, "node": node, "color": Palette.DANGER, "cancel": false})
+	if ctx.cancel:
+		node.visible = false
+	elif ctx.color != Palette.DANGER:
+		for mi: MeshInstance3D in node.find_children("*", "MeshInstance3D", true, false):
+			var meshes: Mesh = mi.mesh
+			for i in (meshes.get_surface_count() if meshes else 0):
+				var m := mi.get_active_material(i) as StandardMaterial3D
+				if m and Color(m.albedo_color, 1.0).is_equal_approx(Color(Palette.DANGER, 1.0)):
+					m = m.duplicate()
+					m.albedo_color = Color(ctx.color, m.albedo_color.a * (ctx.color as Color).a)
+					mi.set_surface_override_material(i, m)
 
 
 ## Under a tide a telegraph is drawn on the sea, which would hide it on the bed. Looks only: the server hits by the

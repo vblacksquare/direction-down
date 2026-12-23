@@ -232,6 +232,7 @@ func recompute_stats() -> void:
 	Abilities.sync(ability_state, items)
 	if accessories:
 		accessories.show_items(items)
+		PlayerDress.items_changed(self)
 
 
 ## How many times as big as an ordinary body it is: its "size_pct" stat, World.set_body and the dial.
@@ -1420,6 +1421,7 @@ func _build_visual() -> void:
 		_skeleton = skeletons[0] as Skeleton3D if not skeletons.is_empty() else null
 		if _skeleton:
 			accessories = Accessories.attach(_skeleton, path)
+			accessories.world = world
 			accessories.show_items(items)
 			_dash_trail = DashTrail.new()
 			_skeleton.add_child(_dash_trail)
@@ -1450,6 +1452,7 @@ func _build_visual() -> void:
 		label.modulate = Palette.PLAYER_NEON.lightened(0.4)
 		label.position.y = TAG_HEIGHT
 		visual.add_child(label)
+	PlayerDress.built(self)
 
 
 ## It becomes another character while it is in the match: on a client its model changes.

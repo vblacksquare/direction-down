@@ -80,6 +80,11 @@ var mark := ""
 ## not evaded; `hit` is Combat.deal's result. Of a throwing weapon it also has "charge" (0 to 1), "nth" (which body of
 ## this throw it is, from 0) and "position" (the body's middle: a killed one can't be asked any more).
 var on_hit := Callable()
+## func(world: World, info: Dictionary) -> Node3D. Clients, looks only: the weapon in the hero's hand is this node
+## instead of the polearm, and so is what is thrown, unless its projectile has a `view` of its own.
+var view := Callable()
+## The same for a beam: a node from the hand to where the beam ends (docs/modding.md, "A node of your own").
+var beam_view := Callable()
 
 
 func _init(d: Dictionary = {}) -> void:
@@ -95,6 +100,8 @@ func _init(d: Dictionary = {}) -> void:
 	lift = float(d.get("lift", lift))
 	reload_time = maxf(float(d.get("reload_time", reload_time)), 0.05)
 	on_hit = d.get("on_hit", on_hit)
+	view = d.get("view", view)
+	beam_view = d.get("beam_view", beam_view)
 	interval = maxf(float(d.get("interval", 0.1 if kind == "beam" else interval)), 0.05)
 	match kind:
 		"throwing":

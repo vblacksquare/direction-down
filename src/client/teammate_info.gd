@@ -15,6 +15,9 @@ static func status(p: Player) -> String:
 
 static func show_tag(label: Label3D, p: Player) -> void:
 	var text := "%s\n%s" % [p.player_name.to_upper(), status(p).to_upper()]
-	if label.text != text:
+	var color := Palette.PLAYER_NEON.lightened(0.4) if p.alive else DEAD_COLOR
+	if Hooks.has_handlers("nameplate.show"):
+		PlayerDress.nameplate(label, p, text, color)
+	elif label.text != text:
 		label.text = text
-		label.modulate = Palette.PLAYER_NEON.lightened(0.4) if p.alive else DEAD_COLOR
+		label.modulate = color

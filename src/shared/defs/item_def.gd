@@ -56,6 +56,9 @@ var mounts: Array = []
 ## their colour (transparent: the rarity's).
 var particles: Array = []
 var particle_color := Color(0, 0, 0, 0)
+## func(world: World, info: Dictionary) -> Node3D. Clients, looks only: drawn as this node where it lies and where it
+## is worn (`mounts`), in place of the picture and the placeholders (docs/modding.md, "A node of your own").
+var view := Callable()
 var mod_id := ""
 
 
@@ -83,6 +86,7 @@ func _init(d: Dictionary = {}, p_mod_id: String = "") -> void:
 	mounts = d.get("mounts", [])
 	particles = d.get("particles", [])
 	particle_color = d.get("particle_color", particle_color)
+	view = d.get("view", view)
 	enemy_attacks = d.get("enemy_attacks", [])
 	mod_id = p_mod_id
 

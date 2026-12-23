@@ -59,6 +59,13 @@ var bearings: Array = []
 ## func(world: World, death: Dictionary) -> bool. Clients, looks only: draws the death itself. True: nothing else is
 ## shown of the body. `death` holds "def_id", "position" (the feet), "yaw", "scale" and "elite" (id or empty).
 var death_view := Callable()
+## func(world: World, info: Dictionary) -> Node3D. Clients, looks only: the enemy is drawn as this node instead of
+## `model` (docs/modding.md, "A node of your own"); a ready one is api.model_view.
+var view := Callable()
+## At most this many of the type are nodes of `view` at once, the nearest within `view_range` metres of the camera;
+## the others are drawn from `model`.
+var view_limit := 48
+var view_range := 45.0
 ## Walks up and down walls of any height instead of being blocked by them (spiders). It also climbs over the
 ## enemies in its way, crowds and bigger bodies alike, and rides on their backs: a pressing horde piles up.
 var climbs := false
@@ -125,6 +132,9 @@ func _init(d: Dictionary = {}, p_mod_id: String = "") -> void:
 	remains = str(d.get("remains", remains))
 	death = str(d.get("death", death))
 	death_view = d.get("death_view", death_view)
+	view = d.get("view", view)
+	view_limit = maxi(int(d.get("view_limit", view_limit)), 0)
+	view_range = float(d.get("view_range", view_range))
 	bearings = d.get("bearings", bearings)
 	climbs = bool(d.get("climbs", climbs))
 	jump_height = float(d.get("jump_height", jump_height))

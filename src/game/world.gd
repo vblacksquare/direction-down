@@ -77,6 +77,8 @@ var alarm_view: AlarmView
 var camp_view: CampView
 var evacuation_view: EvacuationView
 var enemy_view: EnemyView
+## The looks bodies wear (set_look), on both sides.
+var looks: Looks
 ## Client: how blows are felt (flinch, hit stop, thrown bodies).
 var feel: CombatFeel
 var projectile_view: ProjectileView
@@ -259,6 +261,7 @@ func enemy_backs() -> BackField:
 func setup_server(p_seed: int, save: Dictionary = {}) -> void:
 	is_server = true
 	ModMessages.world = self
+	looks = Looks.attach(self)
 	invulnerable = Net.has_arg("invulnerable")
 	if Net.has_arg("test-barrier"):
 		Hooks.on("enemy.spawned", func(ctx: Dictionary) -> void:
@@ -309,6 +312,7 @@ func setup_client(info: Dictionary, p_bot: bool) -> void:
 	is_bot = p_bot
 	Achievements.start_run()
 	ModMessages.world = self
+	looks = Looks.attach(self)
 	autoplay = Net.has_arg("autoplay")
 	run_seed = int(info.get("seed", 0))
 	lobby_available = bool(info.get("lobby", false))
@@ -332,6 +336,7 @@ func setup_client(info: Dictionary, p_bot: bool) -> void:
 	Perf.step("client: enemy view")
 	enemy_view = EnemyView.new()
 	enemy_view.name = "Enemies"
+	enemy_view.looks = looks
 	add_child(enemy_view)
 	enemy_view.setup(not is_bot, level)
 	if not is_bot:
@@ -574,6 +579,17 @@ func set_body(r: Dictionary, body: Dictionary) -> bool:
 	else:
 		enemies.set_body(r.id, size, time)
 	return true
+
+
+## Server: puts a look (api.look) on one body, an enemy or a player, or with `on` false takes it off; every client
+## draws it, those who join later too. A body can wear several. False when there is no such body or look.
+func set_look(ref: Dictionary, look_id: String, on: bool = true) -> bool:
+	return looks != null and looks.set_look(ref, look_id, on)
+
+
+## The ids of the looks a body wears, as this side knows them.
+func looks_of(ref: Dictionary) -> PackedStringArray:
+	return looks.of(ref) if looks else PackedStringArray()
 
 
 ## How many times as big as an ordinary one a player is, 1 for one who is gone.
@@ -1413,6 +1429,7 @@ func send_level_state(peer: int) -> void:
 	currencies.send_to(peer)
 	_s_alarms.rpc_id(peer, director.alarms.raised)
 	_s_camps.rpc_id(peer, camps.pack())
+	looks.send_to(peer)
 
 
 ## Server: everybody has built the level.
@@ -1420,6 +1437,7 @@ func level_ready() -> void:
 	for rp: int in ready_peers:
 		if _reachable(rp):
 			_s_level_ready.rpc_id(rp)
+			looks.send_to(rp)  # what was put on this level while it was being built
 	if paused:
 		_send_pause(ready_peers.keys())
 
@@ -1434,6 +1452,8 @@ func _reset_run(choose: bool = true) -> void:
 	growth_ahead = 0.0
 	Dials.new_run()
 	_clear_level()
+	if looks:
+		looks.clear()
 	stages.forget_request()
 	journey.reset()
 	keeper.forget_run()
@@ -1535,6 +1555,7 @@ func _ready_from(peer: int, character: String, n: int) -> void:
 				np.character)
 	objectives.send_to(peer)
 	currencies.send_to(peer)
+	looks.send_to(peer)
 	entered.emit()
 	print("[server] %s entered the world (%d players)" % [pname, players.size()])
 	# Test switch (--test-items=id:count,id): starting items.
@@ -1855,6 +1876,8 @@ func _s_new_run() -> void:
 	run_over = false
 	run_summary = {}
 	run_time = 0.0
+	if looks:
+		looks.clear()
 	print("[client] new run")
 	for p: Player in players.values():
 		p.arrive()
@@ -1954,6 +1977,8 @@ func _build_next_level() -> void:
 	_level_info = next
 	Perf.step("client: enemy view on the new level")
 	enemy_view.level_changed(level)
+	if looks:
+		looks.enemies.clear()
 	Perf.step("client: other views on the new level")
 	if feel:
 		feel.clear()

@@ -24,7 +24,9 @@ static var _plate: ArrayMesh
 static var _glows: Dictionary = {}
 
 var _world: World
-var _body: MeshInstance3D
+var _body: Node3D
+## A mod shows nothing of it ("pickup.show").
+var _cancelled := false
 ## Settings.pickup_outline: a bright ring round the item, or null.
 var _ring: MeshInstance3D
 static var _ring_mesh: ArrayMesh
@@ -39,17 +41,38 @@ var _flight := -1.0
 func setup(world: World, def: ItemDef) -> void:
 	_world = world
 	var color := Content.rarity_color(def.rarity)
-	_body = _make_body(def, color)
-	_body.position.y = HEIGHT
-	_body.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	add_child(_body)
-	_add_glow(color, false, Vector2(1.9, 1.9), 0.55, HEIGHT)
-	_add_glow(color, true, Vector2(0.5, 2.6), 0.15, 1.3)
-	_add_lamp(color)
-	_add_motes(color)
 	var name := Describe.label(def.name_key, def.id)
 	if Access.marks():
 		name += "\n" + Content.rarity_name(def.rarity).to_lower()
+	var shown := {"world": world, "item": def.id, "node": self, "color": color, "name": name, "body": true,
+		"glow": true, "light": true, "particles": true, "cancel": false}
+	if Hooks.has_handlers("pickup.show") and not has_meta("warmup"):
+		Hooks.emit("pickup.show", shown)
+		color = shown.color
+		name = str(shown.name)
+		if shown.cancel:
+			_cancelled = true
+			name = ""
+			for part: String in ["body", "glow", "light", "particles"]:
+				shown[part] = false
+	if not shown.body:
+		_body = Node3D.new()
+	elif def.view.is_valid():
+		_body = ViewNodes.make(def.view, world, {"kind": "pickup", "def_id": def.id, "rarity": def.rarity,
+			"color": color, "height": 0.6})
+	if _body == null:
+		var made := _make_body(def, color)
+		made.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		_body = made
+	_body.position.y = HEIGHT
+	add_child(_body)
+	if shown.glow:
+		_add_glow(color, false, Vector2(1.9, 1.9), 0.55, HEIGHT)
+		_add_glow(color, true, Vector2(0.5, 2.6), 0.15, 1.3)
+	if shown.light:
+		_add_lamp(color)
+	if shown.particles:
+		_add_motes(color)
 	_label = make_label(name, color)
 	_label.position.y = HEIGHT + 0.65
 	_label.visible = false
@@ -69,7 +92,7 @@ func _process(delta: float) -> void:
 	_time += delta
 	if _flight < 0.0:
 		scale = Vector3.ONE * Dials.of("pickup_size")
-	if bool(Settings.values.pickup_outline) != (_ring != null):
+	if not _cancelled and bool(Settings.values.pickup_outline) != (_ring != null):
 		_mark_out(_ring == null)
 	_body.rotation.y = _time * TURN
 	_body.position.y = HEIGHT + sin(_time * BOB_SPEED) * BOB
