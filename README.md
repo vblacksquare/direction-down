@@ -39,7 +39,8 @@ file; without it bots, `--autoplay`, `--write-movie` recordings and headless run
 Lobby and server settings: `--no-lobby` (server or menu game: joining players enter the match at once, e.g.
 for `--write-movie` recordings with `--connect`; `--autoplay` and bots get ready by themselves),
 `--lobby-countdown=SEC` (3), `--friendly-fire[=false]`, `--max-players=N` (8), `--max-enemies=N` (300),
-`--bot-to-lobby` (test bots ask for the lobby on the end screen instead of the next run).
+`--bot-to-lobby` (test bots ask for the lobby on the end screen instead of the next run),
+`--difficulty=calm|normal|hard|merciless` and `--modifiers=ID,ID` (below), `--intro` (client: show the opening again).
 
 `--show-mounts`, `--show-armor`, `--show-areas=blade_edge,leg.L` (client) show the heroes' accessory points (blue: body,
 orange: weapon), armour slots and particle areas, in the menu and in a match; `--test-items` shows how given items
@@ -86,6 +87,16 @@ godot --path . -- --connect=127.0.0.1:27015 --perf
 Controls: WASD, mouse, Space jump, Shift sprint, Ctrl crouch (land with it held to slide), Q strafe, LMB / RMB the character's weapons, R reload, E open chest, barrel or crate / take an item / wake the boss, Tab opens and closes the character sheet (you keep running, the cursor is free: point at an item, ability, stat or effect for its details; G drops one copy of the item under it), Alt (hold) the cursor without the sheet, for the details of the abilities, passives and items on the HUD, P pause / unpause, ` console, Esc menu.
 Abilities from items take Q, F, C, V, then 1–9.
 
+Gamepad (all of it can be rebound, and the game shows the pad's buttons once the pad is used): left stick move, right
+stick camera, A jump, B crouch, X open / take / wake, L3 sprint, R3 reload, RT / LT the weapons (they also place and
+cancel an aimed ability), RB and Y abilities, LB (hold) the ability wheel with everything that has no button, View the
+character sheet (X drops an item there), d-pad up pause, Start menu. Menus work with the d-pad, A, B and the bumpers.
+Settings has the stick sensitivity, dead zones, swapped sticks, aim assist and rumble. So far it has only been tried
+with simulated input.
+
+A player's first run opens with a few lines over the menu (any key or button skips them; a setting turns them off), and
+short hints name the key or button as each thing is first needed.
+
 ## Console
 
 The key `` ` `` (Ё on a Russian keyboard, rebindable) opens the console anywhere in the game: Tab completes commands,
@@ -129,7 +140,9 @@ and port to give to friends, the server's mods (with a mark for one this game la
 starts when everyone is ready, after a 3 s countdown that a player cancels by taking the ready back; a newcomer
 cancels it too. "Персонаж" opens the character selection again.
 
-The settings are the player limit, friendly fire (players' weapons, projectiles and chain lightning hurt other
+The settings are the difficulty (Затишье, Обычная, Тяжёлая, Беспощадная), any number of run modifiers (no jump,
+bursting bodies, no health regeneration, ambushes at chests, melting gold, a hunting elite, one life; each says its
+numbers), the player limit, friendly fire (players' weapons, projectiles and chain lightning hurt other
 players, through the usual damage pipeline; off by default) and the enemy limit. Only the host changes them:
 the player whose game started the local server, proven by a secret the game hands to that process (an
 environment variable), not by name or order of joining. A host whose game crashes is the host again: the game
@@ -171,10 +184,32 @@ them fling whoever they hit far away, its own kind too (which does not hurt them
 - its vines seize up to three enemies near it (or pull spiders out of the ground) and throw them at the players one by one
   — step out of the circle, or kill the thrown one in the air.
 
-It fights the same way to its end, and killing it opens the way off the planet. Each attack has its own animation
+It fights the same way to its end, and killing it opens the way off the planet (below). Each attack has its own animation
 (`tools/blender/treant.py`, `treant_anim.py`):
 
 ![The Rotten Tree](docs/images/boss.png)
+
+## The journey
+
+The ship does not end the run: it takes those in the landing zone on to the next planet. While the countdown runs,
+pressing interact in the zone votes to fly home instead; if more than half of those aboard vote so, the run ends there,
+won. Items and gold stay, the dead come back (unless the run has the "one life" modifier), those who joined too late
+to play come in, the clock goes on and every planet is harder than the last.
+
+There are two planets, taken in turn: the Quiet Plains and the Ashen Coast, a drowned harbour coast where the sea comes
+back on a timer, announced first, and slows whoever stands in it, heroes and enemies alike. Terminals, chests, altars
+and camps stand above the high water.
+
+## Camps, the alarm and trade
+
+Nests of the fauna and outposts of the natives stand about each planet: a core that calls reinforcements, guards that
+wake when somebody comes near or hits them, and a locked cache that opens, with gold for the party, once all of them are
+dead. When the run's difficulty has grown enough the planet raises the alarm: from then on the natives' army joins the
+fauna (shield bearers, mortars, heralds that shield others, divers), on every planet after as well.
+
+Somewhere on each planet stand two terminals of the ancients, each with three cards for sale, and an exchanger that
+takes a copy of a card and gives another of the same rarity. Cards come in three packs: stat cards, "Жатва"
+(what happens on a hit and on a kill) and "На краю" (power for taking risks).
 
 ## How enemies find their way
 
@@ -245,7 +280,8 @@ enemy gives it (`mods/core/innate_pack.gd`).
 Main menu → Статистика shows the player's local profile: totals (runs, wins, deaths, kills, damage, time
 played), best results (longest run, highest difficulty, fastest win), runs and wins per character, the items
 ever found (others as silhouettes), enemies killed by type and bosses beaten. It also keeps the last chosen
-name and character, which the menu starts with. Nothing in it affects play: there are no unlocks, only an empty
+name and character, which the menu starts with, and counts runs and wins by difficulty and modifier and the planets
+cleared. Nothing in it affects play: there are no unlocks, only an empty
 `unlocks` section reserved for them, keyed by `<mod id>:<name>`.
 
 It is `user://profile.json`, readable JSON with a `version` for migrations (`src/client/profile.gd`). Writes go

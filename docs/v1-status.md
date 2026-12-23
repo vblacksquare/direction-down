@@ -3,6 +3,10 @@
 Checked on 2026-12-22 on `fix/v1-spec-audit` (the merged `feature/v1-integration` plus the client fixes of the
 audit), by reading the code and running headless tests. Section numbers are the spec's.
 
+Updated on 2026-12-23 on `integration/night-december-23`: the branches of that night's first round are merged into it
+(not into `main`), with the rows below changed and [what goes beyond the spec](#beyond-the-spec) listed at the end.
+All of it was checked headless only.
+
 Status: **done**, **partly**, **missing**, **changed** (differs on purpose: a later decision in the code).
 
 **†** after a status: added by the fifteen merged branches or by this audit and only checked headless, so
@@ -18,14 +22,14 @@ are unverified for everything here.
 | Explore, collect, activate the boss point, kill the boss, win | done † | `t/boss`, `t/loot` |
 | All players dead means defeat | done | `t/run_rules` |
 | Difficulty grows with time; items, events and mods add to it through a hook | done | `World._compute_difficulty`, `difficulty.compute` |
-| Finales given by content and mods; architecture allows looping levels | partly † | `finale.start` hook (`t/boss`); no next-map transition |
+| Finales given by content and mods; architecture allows looping levels | done † | `finale.start` hook (`t/boss`); the story goes from planet to planet and round again (`journey.gd`, `t/journey`, `t/journey_net`) |
 | Only unlocks persist between runs | changed † | no unlocks yet, a profile with statistics (`t/profile`) |
 
 ## 4. Scope of the first version
 
 | Requirement | Status | Proof |
 |---|---|---|
-| One level with a finale: combat, enemies, items, difficulty over time, boss | done † | `t/boss`, `tools/tests/smoke.sh` |
+| One level with a finale: combat, enemies, items, difficulty over time, boss | done † | `t/boss`, `tools/tests/smoke.sh`; there are two planets now |
 | Death and revival | done † | death, spectating; a teammate revives by holding the interact key at the body (`src/server/revival.gd`, `t/revive`) |
 | Co-op: dedicated server plus clients | done | `smoke.sh`, `t/lobby_net` |
 | `mods/`, hooks, load order, base game as a built-in mod | done | `src/autoload/mods.gd`, `t/modding` |
@@ -33,7 +37,7 @@ are unverified for everything here.
 | Simple or free graphics, minimal sound | done † | `mods/core/models`, `mods/core/sounds` (placeholders), `t/sounds` |
 | 1 character with two attacks and a dash | changed | spearman (default) and cyborg, `mods/core/main.gd` |
 | 3 enemy types: melee, ranged, flying | done | spider, golem, wisp; `t/enemies` |
-| 1 boss, 10 stacking items, 1 map with a finale | done † | the Rotten Tree, then the way off the planet (`src/server/evacuation.gd`, `t/evacuation`); the 23 cards of the base pack |
+| 1 boss, 10 stacking items, 1 map with a finale | done † | the Rotten Tree, then the way off the planet (`src/server/evacuation.gd`, `t/evacuation`); the 23 cards of the base pack, 30 more in two others; both planets have the same boss |
 | Not doing: PvP, consoles, payments, open world, HTML5, crafting | done | export presets: Windows, Linux, macOS, Linux server |
 
 ## 5. World and story
@@ -42,7 +46,7 @@ are unverified for everything here.
 |---|---|---|
 | Sci-fi setting, players are the invaders | done | item lore in `mods/core/lang/ru.json` |
 | Fauna first, the natives' army as difficulty grows | done | four army enemies (`mods/core/army.gd`) join when the alarm goes up at difficulty 2.2 (`AlarmDef`); not yet seen in play |
-| Short intro | missing | nothing in the menu or at a run's start |
+| Short intro | done † | three lines over the menu's stage before a player's first run, skippable, a setting (`intro_screen.gd`, `t/intro`) |
 | Lore in item and enemy descriptions | partly | items and the army's enemies have lore; the fauna has none |
 | Unlockable records | missing | deferred with unlocks |
 
@@ -96,12 +100,12 @@ are unverified for everything here.
 
 | Requirement | Status | Proof |
 |---|---|---|
-| One generated map from handmade pieces; mods add pieces and rules | done | `t/level_pieces`, `t/level_seeds`, `docs/level-blocks.md` |
+| One generated map from handmade pieces; mods add pieces and rules | done † | `t/level_pieces`, `t/level_seeds`, `docs/level-blocks.md`; a planet has pieces of its own (`t/planets`) |
 | About 5 minutes on foot from edge to edge | changed | 410 m, under 2 minutes (`map_blocks` 41) |
-| Passable with the default jump | done | `t/level`, `src/game/reachability.gd` |
+| Passable with the default jump | done † | `t/level`, `src/game/reachability.gd`; the coast too (`t/ashen_coast`), also with no jump at all (`t/run_options`) |
 | Boss point activation wins the run | done † | `t/boss` |
 | 3 chest kinds, barrels, crates, secret chests up high | done † | `t/loot` |
-| Shrines and altars | missing | marked "later" |
+| Shrines and altars | done † | three altars (`mods/core/altars.gd`, `t/altars`) |
 
 ## 11. Graphics
 
@@ -192,3 +196,28 @@ that part round bodies; client only, off in the low preset): `src/client/ambient
 | Monorepo, CI on push: lint, tests, headless server with 2 bots | partly † | `.github/workflows/ci.yml`; own test runner, lint does not block, **never run on GitHub** |
 | Tag: client builds for 3 platforms and a Linux server in Releases | partly † | `release.yml`, never run |
 | CI benchmark with 300 enemies, failing on FPS or tick time | partly † | `bench.sh` checks the server tick; no FPS |
+
+## Beyond the spec
+
+Merged on 2026-12-23. All † (headless only), and no balance of any of it has been judged by a player.
+
+| What | Proof |
+|---|---|
+| The Ashen Coast, a second planet: its own pieces, scatter, weather odds, a tide that comes and goes by the run's clock and slows who stands in it, its own sound and life | `planet_ashen_coast.gd`, `t/ashen_coast`, `t/planets` |
+| The journey: the ship takes the party on to the next planet, or home with the run won if most of those aboard vote for it; items and gold stay, the fallen come back (not under "one life"), every stage is harder, a raised alarm stays up | `journey.gd`, `t/journey`, `t/journey_net` |
+| Four difficulties and seven run modifiers, chosen in the lobby, runs and wins by each counted in the profile | `run_options.gd`, `t/run_options` |
+| The natives' army: four units with shields, mortars, auras and dives, and the planet's alarm that wakes them | `army.gd`, `alarms.gd`, `t/native_army` |
+| Nests and outposts: a core, guards, reinforcements and a locked cache | `camps.gd`, `t/camps` |
+| A terminal that sells cards and an exchanger that swaps them | `trade.gd`, `t/trade`, `t/trade_net` |
+| Two card packs, harvest and brink (15 cards each), and triggers items act by | `harvest_pack.gd`, `brink_pack.gd`, `item_triggers.gd`, `t/effect_packs` |
+
+### Known weak spots
+
+- What a whole run over several planets feels like is unknown: nobody has played one. Bots are too weak to kill a boss,
+  so the long runs used one with 2% of its health.
+- With 8 players the guards of all nests and outposts add up to more than the third of the enemy limit they may take, so
+  some camps wait unmanned until others are cleared; with a low enemy limit some are never manned. Guards who come
+  late may appear next to players.
+- The server stands still for 1.2 to 1.9 s while it builds the next level (the same as building the first one). The
+  clients are behind a loading screen then.
+- Both planets end with the same boss.
