@@ -157,6 +157,12 @@ static func run(subscriptions: Array) -> Array[String]:
 		for key: String in missing:
 			if String(TranslationServer.translate(key)) == key:
 				out.append("%s: setting %s has no text %s" % [def.mod_id, def.id, key])
+	for def: LookDef in Content.looks.values():
+		# Where a model hangs: a place of any body, or a mount point of the hero's.
+		var points := MountPoints.of(Models.PLAYER)
+		if def.point is String and def.point not in ["head", "center", "feet"] and points.named(def.point).is_empty():
+			out.append(_unknown(def.mod_id, "look " + def.id, "point", def.point,
+				["head", "center", "feet"] + points.points.keys()))
 	out.append_array(ModLint.run(subscriptions))
 	return out
 
