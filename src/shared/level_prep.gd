@@ -1,0 +1,120 @@
+class_name LevelPrep
+extends RefCounted
+## The part of a level that is arithmetic alone: the layout, the height of the ground and the triangles of its collision.
+## It can be made on a thread of its own, so that neither the server nor the loading screen stands still meanwhile, and
+## before it is needed (`expect`: the next planet of a journey, while the ship is being boarded). What comes out is the
+## same bit for bit however it was made: Level.build only puts it together.
+
+var run_seed := 0
+var planet_id := ""
+## The complete rules of the level, after "level.rules" (Level.rules_of).
+var rules: Dictionary = {}
+var layout: LevelGenerator.Layout
+## The ground alone, without what stands on it (Level.heights before the props).
+var heights := PackedFloat32Array()
+## The terrain's collision, chunk by chunk: [gx0, gz0, faces].
+var chunks: Array = []
+var _thread: Thread
+
+## Made ahead for a level that may come next, and work nobody wants any more that has not ended yet.
+static var _expected: LevelPrep
+static var _left: Array[LevelPrep] = []
+
+
+func _init(p_seed: int, p_planet: String, p_rules: Dictionary) -> void:
+	run_seed = p_seed
+	planet_id = p_planet
+	rules = p_rules
+
+
+## Here and now. `own`: the layout a mod's generator has already made.
+func make(pieces: Array[LevelPieceDef], shape: Callable, parallel: bool, planned: Callable = Callable(),
+		own: LevelGenerator.Layout = null) -> void:
+	layout = own if own else LevelGenerator.generate(run_seed, pieces, rules, planned, parallel)
+	if shape.is_valid():
+		shape.call(layout, pieces, rules, run_seed)
+	heights = Level.terrain_heights(layout, parallel)
+	chunks = Level.terrain_chunks(layout, parallel)
+
+
+## On a thread of its own: wait until `done`, then `finish`.
+func start(pieces: Array[LevelPieceDef], shape: Callable, parallel: bool, planned: Callable = Callable(),
+		own: LevelGenerator.Layout = null) -> void:
+	_thread = Thread.new()
+	_thread.start(make.bind(pieces, shape, parallel, planned, own), Thread.PRIORITY_NORMAL if parallel else Thread.PRIORITY_LOW)
+
+
+func done() -> bool:
+	return _thread == null or not _thread.is_alive()
+
+
+func finish() -> void:
+	if _thread:
+		_thread.wait_to_finish()
+		_thread = null
+
+
+## The level a server or a client is about to build: what was made ahead if it fits, else begun now. Call it with the
+## level named (Stages.info); build with it once `done`.
+static func of_level(info: Dictionary) -> LevelPrep:
+	var run_seed := int(info.get("seed", 0))
+	var rules := Level.rules_of(run_seed, info)
+	var planet: PlanetDef = PlanetDef.current
+	var prep := taken(run_seed, str(info.get("planet", "")), rules)
+	if prep:
+		return prep
+	prep = LevelPrep.new(run_seed, str(info.get("planet", "")), rules)
+	var pieces := PlanetDef.pieces_of(planet)
+	var own := Level.own_layout(planet, run_seed, pieces, rules)
+	prep.start(pieces, planet.shape if planet else Callable(), true, Callable(), own)
+	return prep
+
+
+## Begins the level that will probably come next, on one thread, low in priority: the match goes on. If another one
+## comes after all, it is thrown away. A planet with a generator of a mod's own is not made ahead: that runs on the main
+## thread.
+static func expect(info: Dictionary) -> void:
+	var planet: PlanetDef = Content.planets.get(info.get("planet", ""))
+	if planet and planet.generator.is_valid():
+		return
+	var run_seed := int(info.get("seed", 0))
+	var rules := LevelGenerator.complete_rules(planet.rules if planet else {})
+	if _expected and _expected.fits(run_seed, str(info.get("planet", "")), rules):
+		return
+	give_up(_expected)
+	_expected = LevelPrep.new(run_seed, str(info.get("planet", "")), rules)
+	_expected.start(PlanetDef.pieces_of(planet), planet.shape if planet else Callable(), false)
+
+
+## What was made ahead for exactly this level, or null; anything else made ahead is given up.
+static func taken(p_seed: int, p_planet: String, p_rules: Dictionary) -> LevelPrep:
+	var prep := _expected
+	_expected = null
+	if prep and prep.fits(p_seed, p_planet, p_rules):
+		return prep
+	give_up(prep)
+	return null
+
+
+func fits(p_seed: int, p_planet: String, p_rules: Dictionary) -> bool:
+	return run_seed == p_seed and planet_id == p_planet and rules == p_rules
+
+
+## Nobody wants it: it is joined once it has ended.
+static func give_up(prep: LevelPrep) -> void:
+	if prep:
+		_left.append(prep)
+	for i in range(_left.size() - 1, -1, -1):
+		if _left[i].done():
+			_left[i].finish()
+			_left.remove_at(i)
+
+
+## Waits for every thread still at work: the match ends.
+static func drop_all() -> void:
+	if _expected:
+		_left.append(_expected)
+		_expected = null
+	for prep in _left:
+		prep.finish()
+	_left.clear()

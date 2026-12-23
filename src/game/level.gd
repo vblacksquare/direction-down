@@ -68,8 +68,8 @@ var target_rect := Rect2()
 var spawn_rect := Rect2()
 var _spread := false
 var _rested_at := 0
-## The generator's task on a worker thread, -1 when there is none.
-var _task := -1
+## What is being made on a thread for this level, null when nothing is.
+var _prep: LevelPrep
 var _high: Array[Vector3] = []
 var _high_known := false
 ## Top surface height per HCELL x HCELL cell (terrain and box props; no overhangs). Ground enemies use it
@@ -102,43 +102,64 @@ var _run_seed := 0
 var _graphics_revision := -1
 
 
+## The rules a level is built with: the planet's, then mods' ("level.rules"). Makes its planet the current one.
+static func rules_of(run_seed: int, info: Dictionary) -> Dictionary:
+	var planet: PlanetDef = Content.planets.get(info.get("planet", ""))
+	PlanetDef.current = planet
+	var out := LevelGenerator.complete_rules(planet.rules if planet else {})
+	Hooks.emit("level.rules", {"rules": out, "seed": run_seed, "stage": info.get("stage", 0), "data": info.get("data", {}),
+		"planet": planet.id if planet else "", 		"mode": info.get("mode", GameModeDef.STORY), "options": info.get("options", {})})
+	return LevelGenerator.complete_rules(out)
+
+
 ## info: what the server chose (Stages.info): "stage", "planet", "data" and "mode".
 ## `spread`: over many frames, so that the loading screen can move: await it. Otherwise it is all done on return.
-func build(run_seed: int, with_visuals: bool, info: Dictionary = {}, spread: bool = false) -> void:
+## `prep`: the arithmetic of exactly this level, made beforehand (LevelPrep.of_level).
+func build(run_seed: int, with_visuals: bool, info: Dictionary = {}, spread: bool = false, prep: LevelPrep = null) -> void:
 	_visuals = with_visuals
 	_spread = spread
 	_rested_at = Time.get_ticks_msec()
 	weather = WeatherClock.new(run_seed, info)
+	rules = prep.rules if prep else rules_of(run_seed, info)
 	var planet: PlanetDef = Content.planets.get(info.get("planet", ""))
 	PlanetDef.current = planet
-	rules = LevelGenerator.complete_rules(planet.rules if planet else {})
-	Hooks.emit("level.rules", {"rules": rules, "seed": run_seed, "stage": info.get("stage", 0), "data": info.get("data", {}),
-		"planet": planet.id if planet else "", 		"mode": info.get("mode", GameModeDef.STORY), "options": info.get("options", {})})
-	rules = LevelGenerator.complete_rules(rules)
 	var pieces := PlanetDef.pieces_of(planet)
 	await _begin_step(0.5)
-	layout = _own_layout(planet, run_seed, pieces) if planet and planet.generator.is_valid() else null
-	# The planet may reshape the ground it is given; on a thread, that is part of the thread's work.
-	var shape := planet.shape if planet else Callable()
-	if layout:
+	if prep == null:
+		prep = LevelPrep.taken(run_seed, str(info.get("planet", "")), rules)
+	# Said once every piece has its place: early by the thread that works it out, else when it is here.
+	var told := false
+	if prep == null:
+		prep = LevelPrep.new(run_seed, str(info.get("planet", "")), rules)
+		var own := own_layout(planet, run_seed, pieces, rules)
+		var shape := planet.shape if planet else Callable()
+		if _spread:
+			told = own == null
+			var total := int(rules.map_blocks) + 2 * int(rules.ring_blocks)
+			var ring := int(rules.ring_blocks)
+			prep.start(pieces, shape, true, func(placements: Array[Dictionary]) -> void:
+				planned.emit.call_deferred(placements, total, ring), own)
+		else:
+			prep.make(pieces, shape, true, Callable(), own)
+	_prep = prep
+	while _spread and not prep.done():
+		await get_tree().process_frame
+	prep.finish()
+	_prep = null
+	layout = prep.layout
+	if not told:
 		planned.emit(layout.placements, layout.total, layout.ring_blocks)
-	elif _spread:
-		await _generate_aside(run_seed, pieces, shape)
-		shape = Callable()
-	else:
-		layout = LevelGenerator.generate(run_seed, pieces, rules)
 	map_half = layout.map_half()
 	outer_half = layout.outer_half()
 	target_rect = layout.target_rect
 	spawn_rect = layout.spawn_rect
-	if shape.is_valid():
-		shape.call(layout, pieces, rules, run_seed)
 	tide = LevelTide.of(planet, self, run_seed, info)
 	if tide:
 		layout.wet_below = float(tide.clock.rules.high)
 	await _begin_step(0.65)
-	await _build_collision()
-	await _build_height_map()
+	await _build_collision(prep.chunks)
+	_hsize = int(outer_half * 2.0 / HCELL)
+	heights = prep.heights
 	await _build_props(pieces)
 	if _visuals:
 		await _begin_step(0.9)
@@ -176,37 +197,19 @@ func _rest() -> void:
 		_rested_at = Time.get_ticks_msec()
 
 
-## Runs the generator on a worker thread and waits for it frame by frame.
-func _generate_aside(run_seed: int, pieces: Array[LevelPieceDef], shape: Callable) -> void:
-	_task = WorkerThreadPool.add_task(_generate.bind(run_seed, pieces, shape), true, "level layout")
-	while not WorkerThreadPool.is_task_completed(_task):
-		await get_tree().process_frame
-	_finish_task()
-
-
-## On the worker thread.
-func _generate(run_seed: int, pieces: Array[LevelPieceDef], shape: Callable) -> void:
-	var total := int(rules.map_blocks) + 2 * int(rules.ring_blocks)
-	layout = LevelGenerator.generate(run_seed, pieces, rules, func(placements: Array[Dictionary]) -> void:
-		planned.emit.call_deferred(placements, total, int(rules.ring_blocks)))
-	if shape.is_valid():
-		shape.call(layout, pieces, rules, run_seed)
-
-
-func _finish_task() -> void:
-	if _task >= 0:
-		WorkerThreadPool.wait_for_task_completion(_task)
-		_task = -1
-
-
-## Left while it was being built: the thread works on this node.
+## Left while it was being built: the thread is waited for.
 func _exit_tree() -> void:
-	_finish_task()
+	if _prep:
+		LevelPrep.give_up(_prep)
+		_prep.finish()
+		_prep = null
 
 
-## What the planet's own generator makes of it; null, with a report, if that is no complete layout.
-func _own_layout(planet: PlanetDef, run_seed: int, pieces: Array[LevelPieceDef]) -> LevelGenerator.Layout:
-	var made: Variant = planet.generator.call(run_seed, pieces, rules)
+## What the planet's own generator makes of it; null if it has none, or, with a report, if that is no complete layout.
+static func own_layout(planet: PlanetDef, run_seed: int, pieces: Array[LevelPieceDef], p_rules: Dictionary) -> LevelGenerator.Layout:
+	if planet == null or not planet.generator.is_valid():
+		return null
+	var made: Variant = planet.generator.call(run_seed, pieces, p_rules)
 	if made is LevelGenerator.Layout and made.problem() == "":
 		return made
 	Mods.report("%s: planet %s: the generator %s" % [planet.mod_id, planet.id,
@@ -417,20 +420,17 @@ func _chest_spot_ok(p: Vector3) -> bool:
 
 # --- Collision and height map -------------------------------------------------
 
-## The terrain as trimesh chunks, and the invisible wall round the generated square.
-func _build_collision() -> void:
+## The terrain as trimesh chunks (terrain_chunks), and the invisible wall round the generated square.
+func _build_collision(chunks: Array) -> void:
 	var side := outer_half * 2.0
 	var wall_mid := (WALL_BODY_HEIGHT - WALL_DEPTH) * 0.5
 	var wall_h := WALL_BODY_HEIGHT + WALL_DEPTH
 	for side_sign in [-1.0, 1.0]:
 		_static_box(Vector3(side_sign * (outer_half + 1.0), wall_mid, 0.0), Vector3(2.0, wall_h, side + 4.0))
 		_static_box(Vector3(0.0, wall_mid, side_sign * (outer_half + 1.0)), Vector3(side + 4.0, wall_h, 2.0))
-	var n := layout.samples()
-	var quads := n - 1
-	for cz in range(0, quads, CHUNK):
-		for cx in range(0, quads, CHUNK):
-			add_child(_terrain_body(cx, cz, mini(CHUNK, quads - cx), mini(CHUNK, quads - cz), n))
-			await _rest()
+	for chunk: Array in chunks:
+		add_child(_terrain_body(chunk[0], chunk[1], chunk[2]))
+		await _rest()
 
 
 ## What stands on the pieces, into the collision and onto the height map: the model of the piece as it is seen
@@ -481,28 +481,8 @@ func _static_model(solid: PieceSolid, place: Transform3D) -> void:
 			heights[k] = maxf(heights[k], p.y)
 
 
-## A chunk of terrain (w x d metre squares from sample (gx0, gz0)) as a trimesh. The body sits at the chunk's
-## lowest corner. Each square is cut along its (x0, z0) - (x1, z1) diagonal, the same way the visuals, the
-## Blender models and the enemies' height map read it.
-func _terrain_body(gx0: int, gz0: int, w: int, d: int, n: int) -> StaticBody3D:
-	var t := layout.terrain
-	var faces := PackedVector3Array()
-	faces.resize(w * d * 6)
-	var f := 0
-	for j in d:
-		for i in w:
-			var k := (gz0 + j) * n + gx0 + i
-			var a := Vector3(i, t[k], j)
-			var b := Vector3(i + 1, t[k + 1], j)
-			var c := Vector3(i, t[k + n], j + 1)
-			var e := Vector3(i + 1, t[k + n + 1], j + 1)
-			faces[f] = a
-			faces[f + 1] = b
-			faces[f + 2] = e
-			faces[f + 3] = a
-			faces[f + 4] = e
-			faces[f + 5] = c
-			f += 6
+## A chunk's body sits at its lowest corner (terrain sample (gx0, gz0)).
+func _terrain_body(gx0: int, gz0: int, faces: PackedVector3Array) -> StaticBody3D:
 	var shape := ConcavePolygonShape3D.new()
 	shape.backface_collision = true
 	shape.set_faces(faces)
@@ -514,6 +494,40 @@ func _terrain_body(gx0: int, gz0: int, w: int, d: int, n: int) -> StaticBody3D:
 	cs.shape = shape
 	body.add_child(cs)
 	return body
+
+
+## The terrain's collision: [gx0, gz0, faces] for every square of CHUNK metres. Each metre square is cut along its
+## (x0, z0) - (x1, z1) diagonal, the same way the visuals, the Blender models and the enemies' height map read it.
+## Arithmetic alone: on any thread.
+static func terrain_chunks(p_layout: LevelGenerator.Layout, parallel: bool) -> Array:
+	var n := p_layout.samples()
+	var quads := n - 1
+	var across := ceili(float(quads) / CHUNK)
+	var t := p_layout.terrain
+	var out: Array = []
+	out.resize(across * across)
+	LevelTerrain.each(out.size(), func(index: int) -> void:
+		var gx0 := index % across * CHUNK
+		var gz0 := index / across * CHUNK
+		var w := mini(CHUNK, quads - gx0)
+		var d := mini(CHUNK, quads - gz0)
+		var faces := PackedVector3Array()
+		faces.resize(w * d * 6)
+		var f := 0
+		for j in d:
+			for i in w:
+				var k := (gz0 + j) * n + gx0 + i
+				var a := Vector3(i, t[k], j)
+				var e := Vector3(i + 1, t[k + n + 1], j + 1)
+				faces[f] = a
+				faces[f + 1] = Vector3(i + 1, t[k + 1], j)
+				faces[f + 2] = e
+				faces[f + 3] = a
+				faces[f + 4] = e
+				faces[f + 5] = Vector3(i, t[k + n], j + 1)
+				f += 6
+		out[index] = [gx0, gz0, faces], parallel)
+	return out
 
 
 func _static_box(center: Vector3, size: Vector3) -> StaticBody3D:
@@ -530,15 +544,19 @@ func _static_box(center: Vector3, size: Vector3) -> StaticBody3D:
 	return body
 
 
-## The enemies' height map: the terrain read exactly as the collision triangles (_build_props adds the props).
-func _build_height_map() -> void:
-	_hsize = int(outer_half * 2.0 / HCELL)
-	heights.resize(_hsize * _hsize)
-	heights.fill(0.0)
-	var t := layout.terrain
-	var n := layout.samples()
+## The enemies' height map without the props (_build_props adds them): the terrain read exactly as the collision
+## triangles. Arithmetic alone: on any thread.
+static func terrain_heights(p_layout: LevelGenerator.Layout, parallel: bool) -> PackedFloat32Array:
+	var t := p_layout.terrain
+	var n := p_layout.samples()
 	var per := int(1.0 / HCELL)
-	for j in n - 1:
+	var hsize := int(p_layout.outer_half() * 2.0 / HCELL)
+	# One metre of rows of cells to an index.
+	var strips: Array = []
+	strips.resize(n - 1)
+	LevelTerrain.each(n - 1, func(j: int) -> void:
+		var strip := PackedFloat32Array()
+		strip.resize(hsize * per)
 		for i in n - 1:
 			var k := j * n + i
 			var h00 := t[k]
@@ -547,10 +565,15 @@ func _build_height_map() -> void:
 			var h11 := t[k + n + 1]
 			for dz in per:
 				var fz := (dz + 0.5) / per
-				var row := (j * per + dz) * _hsize + i * per
+				var row := dz * hsize + i * per
 				for dx in per:
-					heights[row + dx] = LevelGenerator.triangle_height(h00, h10, h01, h11, (dx + 0.5) / per, fz)
-		await _rest()
+					strip[row + dx] = LevelGenerator.triangle_height(h00, h10, h01, h11, (dx + 0.5) / per, fz)
+		strips[j] = strip, parallel)
+	var out := PackedFloat32Array()
+	for strip: PackedFloat32Array in strips:
+		out.append_array(strip)
+	out.resize(hsize * hsize)
+	return out
 
 
 ## Writes the box top into every height cell whose centre lies inside the box footprint (where it is higher).

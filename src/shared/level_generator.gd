@@ -238,11 +238,15 @@ static func blank(map_blocks: int, ring_blocks: int) -> Layout:
 
 
 ## Builds the layout for `run_seed` from `pieces` (any order: they are sorted here) under `rules`. `planned`, if given,
-## gets a copy of the placements as soon as every piece has its place, long before the terrain is done.
-static func generate(run_seed: int, pieces: Array[LevelPieceDef], rules: Dictionary, planned: Callable = Callable()) -> Layout:
+## gets a copy of the placements as soon as every piece has its place, long before the terrain is done. Without
+## `parallel` the terrain is made on the calling thread alone (for work done ahead, while the match goes on); the result is
+## the same either way.
+static func generate(run_seed: int, pieces: Array[LevelPieceDef], rules: Dictionary, planned: Callable = Callable(),
+		parallel: bool = true) -> Layout:
 	rules = complete_rules(rules)
 	var gen := _Run.new()
 	gen.planned = planned
+	gen.parallel = parallel
 	gen.start(run_seed, pieces, rules)
 	return gen.layout
 
@@ -252,6 +256,7 @@ class _Run:
 	extends RefCounted
 	var layout := Layout.new()
 	var planned := Callable()
+	var parallel := true
 	var rng := RandomNumberGenerator.new()
 	var rules: Dictionary
 	var flat: LevelPieceDef
@@ -301,7 +306,7 @@ class _Run:
 		layout.macro_seed = (run_seed * 7 + 13) & 0x7FFFFFFF
 		layout.macro_amplitude = float(rules.macro_amplitude)
 		layout.macro_wavelength = float(rules.macro_wavelength)
-		LevelTerrain.compose(layout, pieces_by_id, rules, run_seed)
+		LevelTerrain.compose(layout, pieces_by_id, rules, run_seed, parallel)
 
 	func _sort_pieces(pieces: Array[LevelPieceDef]) -> void:
 		flat = LevelBuiltinPieces.flat()

@@ -3,17 +3,22 @@
 #
 # Usage: tools/tests/perf.sh server [enemies] [ticks]    where the server's tick goes, and a checksum of the state
 #        tools/tests/perf.sh client [enemies] [frames]   CPU time of the client's scripts per frame
+#        tools/tests/perf.sh level [enemies] [stages]    a change of level: what stops, and the first ticks
 # GODOT=path overrides Godot. Numbers move with what else the machine does: compare two versions by several
 # alternating runs and their medians.
 set -uo pipefail
 root=$(cd "$(dirname "$0")/../.." && pwd)
 source "$root/tools/tests/lib/common.sh"
+name=${1:-}
 case ${1:-} in
 	server) count=ticks ;;
 	client) count=frames ;;
-	*) echo "usage: perf.sh server|client [enemies] [ticks|frames]" >&2; exit 2 ;;
+	level) count=stages ;;
+	levelhash) count=seeds ;;
+	*) echo "usage: perf.sh server|client|level|levelhash [enemies] [ticks|frames|stages]" >&2; exit 2 ;;
 esac
 args=(--enemies="${2:-300}")
 [ -n "${3:-}" ] && args+=(--$count="$3")
+[ "$name" = levelhash ] && { args=(--seeds="${2:-4}"); name=level_hash; }
 import_project
-"$godot" --headless --path "$root" --script res://tools/tests/run.gd -- "res://tools/tests/perf/$1.gd" "${args[@]}"
+"$godot" --headless --path "$root" --script res://tools/tests/run.gd -- "res://tools/tests/perf/$name.gd" "${args[@]}"

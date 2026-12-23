@@ -398,7 +398,7 @@ func _server_tick(delta: float) -> void:
 			get_tree().quit()
 	if lobby and lobby.holds_run():
 		return
-	if not stages.loading.is_empty():
+	if stages.busy():
 		for p: Player in players.values():
 			p.discard_input()
 		stages.step(delta)
@@ -1275,10 +1275,11 @@ func _clear_level() -> void:
 	director.credits = 0.0
 
 
-## Server: replaces the level (Stages.begin) and puts everybody into it.
-func enter_level(info: Dictionary) -> void:
+## Server: replaces the level (Stages.begin) and puts everybody into it. `prep`: its ground, made beforehand. `spread`:
+## over many frames, so that the server does not stop for it: await it. Otherwise it is all done on return.
+func enter_level(info: Dictionary, prep: LevelPrep = null, spread: bool = false) -> void:
 	_clear_level()
-	_replace_level(info)
+	await _replace_level(info, prep, spread)
 	enemies.level_changed()
 	boss_fight.level_changed()
 	objects.spawn()
@@ -1293,7 +1294,7 @@ func enter_level(info: Dictionary) -> void:
 		state.velocity = Vector3.ZERO
 
 
-func _replace_level(info: Dictionary) -> void:
+func _replace_level(info: Dictionary, prep: LevelPrep = null, spread: bool = false) -> void:
 	# At once: two levels must not share the physics space, nor the viewport. `level` stays the old one until the new
 	# one is complete: it is asked for heights and the like in every frame.
 	var old := level
@@ -1304,7 +1305,7 @@ func _replace_level(info: Dictionary) -> void:
 	var drawn := not is_server and not is_bot
 	if drawn:
 		loading_screen.follow(next)
-	await next.build(info.seed, drawn, info, drawn)
+	await next.build(info.seed, drawn, info, drawn or spread, prep)
 	level = next
 	old.queue_free()
 
@@ -1386,7 +1387,8 @@ func _c_look(n: int) -> void:
 	if not is_server:
 		return
 	var peer := multiplayer.get_remote_sender_id()
-	if Net.accepted_peers.has(peer) and not players.has(peer) and n == int(stages.info.n):
+	# While the server's own level is not there yet, there is nothing of it to show.
+	if Net.accepted_peers.has(peer) and not players.has(peer) and n == int(stages.info.n) and not stages.preparing():
 		_s_dials.rpc_id(peer, Dials.state())
 		_s_objects.rpc_id(peer, objects.pack())
 		_s_pickups.rpc_id(peer, pickups.pack())
@@ -1395,13 +1397,19 @@ func _c_look(n: int) -> void:
 ## character: the CharacterDef id the player picked. n: the level it has built (Stages.info).
 @rpc("any_peer", "reliable")
 func _c_ready(character: String, n: int) -> void:
-	if not is_server:
-		return
-	var peer := multiplayer.get_remote_sender_id()
+	if is_server:
+		_ready_from(multiplayer.get_remote_sender_id(), character, n)
+
+
+func _ready_from(peer: int, character: String, n: int) -> void:
 	if players.has(peer):
 		stages.built(peer, n)
 		return
 	if not Net.accepted_peers.has(peer) or players.has(peer) or (lobby and lobby.open):
+		return
+	# It was quicker than the server: it enters once there is somewhere to enter.
+	if stages.preparing() and n == int(stages.info.n):
+		stages.hold(_ready_from.bind(peer, character, n))
 		return
 	if n != int(stages.info.n):
 		# The match went on to another level while this one was being built.
@@ -1708,6 +1716,7 @@ func _s_run_record(record: Dictionary) -> void:
 
 ## Left before the end, or the server is gone: what is known of the run still counts.
 func _exit_tree() -> void:
+	LevelPrep.drop_all()
 	if ModMessages.world == self:
 		ModMessages.world = null
 		Dials.restore()
@@ -1834,6 +1843,8 @@ func _s_level_ready() -> void:
 ## The way off the planet (Evacuation.state()); on join and on every change.
 @rpc("authority", "reliable")
 func _s_evacuation(state: Dictionary) -> void:
+	if state.get("stage", "") == "leaving" and Journey.on():
+		LevelPrep.expect(Stages.after(_level_info))
 	evacuation_view.apply(state)
 
 

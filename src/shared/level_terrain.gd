@@ -28,7 +28,8 @@ const MASK_CELL := 4.0
 
 
 ## Fills layout.terrain, water, boxes, craters and the river from layout.placements.
-static func compose(layout: LevelGenerator.Layout, pieces_by_id: Dictionary, rules: Dictionary, run_seed: int) -> void:
+static func compose(layout: LevelGenerator.Layout, pieces_by_id: Dictionary, rules: Dictionary, run_seed: int,
+		parallel: bool = true) -> void:
 	var n := layout.samples()
 	var half := layout.outer_half()
 	var base := PackedFloat32Array()
@@ -58,12 +59,19 @@ static func compose(layout: LevelGenerator.Layout, pieces_by_id: Dictionary, rul
 		for b: Array in turned.boxes:
 			raw_boxes.append([c.x + b[0], b[1], c.z + b[2], b[3], b[4], b[5], k])
 
-	var macro := PackedFloat32Array()
-	macro.resize(n * n)
-	for j in n:
+	# The noise of the relief is most of the work of a level: a row is arithmetic alone, so the rows can be shared out.
+	var rows: Array = []
+	rows.resize(n)
+	each(n, func(j: int) -> void:
+		var row := PackedFloat32Array()
+		row.resize(n)
 		var z := -half + j
 		for i in n:
-			macro[j * n + i] = layout.macro_offset(-half + i, z)
+			row[i] = layout.macro_offset(-half + i, z)
+		rows[j] = row, parallel)
+	var macro := PackedFloat32Array()
+	for row: PackedFloat32Array in rows:
+		macro.append_array(row)
 	var pond_rects: Array[Rect2] = []
 	var prop_rects: Array[Rect2] = []
 	var big_rects: Array[Rect2] = []
@@ -92,13 +100,24 @@ static func compose(layout: LevelGenerator.Layout, pieces_by_id: Dictionary, rul
 	keep_off.append_array(prop_rects)
 	keep_off.append_array(big_rects)
 	if bool(rules.river):
-		_river(layout, rules, run_seed, terrain, macro, water, rd, rhw, ry, pond_rects, prop_rects)
+		_river(layout, rules, run_seed, terrain, macro, water, rd, rhw, ry, pond_rects, prop_rects, parallel)
 	_craters(layout, rules, run_seed, terrain, rd, rhw, keep_off, float(rules.river_bank))
 	_ponds(layout, pieces_by_id, water, terrain)
 	_settle(layout, pieces_by_id, raw_boxes, base, terrain)
 	_props(layout, raw_boxes, rd, rhw, float(rules.river_bank))
 	layout.terrain = terrain
 	layout.water = water
+
+
+## Runs `fn(index)` for every index from 0 until `count`, on the worker threads when `parallel`, and returns when all are
+## done. What it does must not depend on the order: each index writes its own place in a list made beforehand, so the
+## result is the same bit for bit however many threads there are.
+static func each(count: int, fn: Callable, parallel: bool) -> void:
+	if parallel and OS.get_processor_count() > 1:
+		WorkerThreadPool.wait_for_group_task_completion(WorkerThreadPool.add_group_task(fn, count, -1, true, "level"))
+		return
+	for i in count:
+		fn.call(i)
 
 
 ## Lifts every placement's props by the macro relief at its centre, and keeps the relief offset flat under
@@ -168,7 +187,7 @@ static func _flatten(layout: LevelGenerator.Layout, terrain: PackedFloat32Array,
 ## the macro relief only (no hills), dips into a wading bed, and rises in smooth banks.
 static func _river(layout: LevelGenerator.Layout, rules: Dictionary, run_seed: int, terrain: PackedFloat32Array,
 		macro: PackedFloat32Array, water: PackedFloat32Array, rd: PackedFloat32Array, rhw: PackedFloat32Array,
-		ry: PackedFloat32Array, ponds: Array[Rect2], structures: Array[Rect2]) -> void:
+		ry: PackedFloat32Array, ponds: Array[Rect2], structures: Array[Rect2], parallel: bool) -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = run_seed ^ 0x52495645
 	var half := layout.outer_half()
@@ -178,7 +197,7 @@ static func _river(layout: LevelGenerator.Layout, rules: Dictionary, run_seed: i
 	taken.resize(_mask_side(half) * _mask_side(half))
 	taken.fill(0)
 	for river_no in maxi(int(rules.river_count), 1):
-		var best := _river_candidates(layout, rng, count, half, ponds, structures, taken, river_no)
+		var best := _river_candidates(layout, rng, count, half, ponds, structures, taken, river_no, parallel)
 		if best.is_empty():
 			break
 		var width_seed := rng.randi() & 0xFFFF
@@ -297,7 +316,8 @@ static func _mark_rect(mask: PackedByteArray, rect: Rect2, half: float) -> void:
 ## neighbourhood of the rivers already laid, which also fixes the direction of the next ones). Without such a
 ## line it may come close to the ponds (a pond is never crossed), the structures and the spawn never.
 static func _river_candidates(layout: LevelGenerator.Layout, rng: RandomNumberGenerator, count: int, half: float,
-		ponds: Array[Rect2], structures: Array[Rect2], taken: PackedByteArray, river_no: int) -> PackedVector2Array:
+		ponds: Array[Rect2], structures: Array[Rect2], taken: PackedByteArray, river_no: int,
+		parallel: bool) -> PackedVector2Array:
 	var side := _mask_side(half)
 	var scale := maxf(layout.map_half() / 105.0, 1.0)
 	var axis := -1
@@ -312,19 +332,28 @@ static func _river_candidates(layout: LevelGenerator.Layout, rng: RandomNumberGe
 			_mark_rect(forbidden, r.grow(RIVER_KEEP_OFF * 0.4), half)
 		for r in ponds:
 			_mark_rect(forbidden, r.grow(RIVER_KEEP_OFF * 0.4 if pass_no == 0 else 1.0), half)
-		var best := PackedVector2Array()
-		var best_score := INF
+		# Drawn one after another, so that the generator's numbers are used as ever; walked in any order.
+		var tries: Array = []
+		tries.resize(RIVER_TRIES)
 		for attempt in RIVER_TRIES:
 			var along_z := rng.randi() % 2 == 0
 			if axis >= 0:
 				along_z = axis == 0
-			var p0 := rng.randf_range(-0.8, 0.8) * layout.map_half()
-			var amp := rng.randf_range(20.0, 40.0) * scale
-			var slant := rng.randf_range(-30.0, 30.0) * scale
-			var s := rng.randi() & 0xFFFF
+			tries[attempt] = [along_z, rng.randf_range(-0.8, 0.8) * layout.map_half(), rng.randf_range(20.0, 40.0) * scale,
+				rng.randf_range(-30.0, 30.0) * scale, rng.randi() & 0xFFFF]
+		var lines: Array = []
+		var scores: Array = []
+		lines.resize(RIVER_TRIES)
+		scores.resize(RIVER_TRIES)
+		each(RIVER_TRIES, func(attempt: int) -> void:
+			var drawn: Array = tries[attempt]
+			var along_z: bool = drawn[0]
+			var p0: float = drawn[1]
+			var amp: float = drawn[2]
+			var slant: float = drawn[3]
+			var s: int = drawn[4]
 			var pts := PackedVector2Array()
 			pts.resize(count)
-			var ok := true
 			var score := 0.0
 			for k in count:
 				var t := -half + k * RIVER_STEP
@@ -335,12 +364,16 @@ static func _river_candidates(layout: LevelGenerator.Layout, rng: RandomNumberGe
 				var ci := roundi((p.x + half) / MASK_CELL)
 				var cj := roundi((p.y + half) / MASK_CELL)
 				if forbidden[clampi(cj, 0, side - 1) * side + clampi(ci, 0, side - 1)] != 0:
-					ok = false
-					break
+					return
 				score += layout.macro_offset(p.x, p.y)
-			if ok and score < best_score:
-				best_score = score
-				best = pts
+			lines[attempt] = pts
+			scores[attempt] = score, parallel)
+		var best := PackedVector2Array()
+		var best_score := INF
+		for attempt in RIVER_TRIES:
+			if lines[attempt] != null and float(scores[attempt]) < best_score:
+				best_score = scores[attempt]
+				best = lines[attempt]
 		if not best.is_empty():
 			return best
 	return PackedVector2Array()

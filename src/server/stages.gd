@@ -1,7 +1,8 @@
 class_name Stages
 extends RefCounted
 ## Server: which level is played, and the way to another one in the middle of a match. The match stands still until every
-## player has built the new level (or has gone, or took too long).
+## player has built the new level (or has gone, or took too long). With players to keep, the server does not stop for
+## its own build: the ground is made on a thread (LevelPrep) and the level is put together over many frames.
 ##
 ## `info` is all a client needs to build the same level: {"n": counts the levels of this match, "seed", "stage": 0 for the
 ## first of a run, "cleared": planets cleared before it, "planet": PlanetDef id, "data": a mod's own, "mode": GameModeDef id,
@@ -13,6 +14,11 @@ var info: Dictionary = {}
 var loading: Dictionary = {}
 var _asked: Dictionary = {}
 var _left := 0.0
+## The next level's ground, being made, and what came in meanwhile from the peers about it.
+var _prep: LevelPrep
+## The level is being put together on this side.
+var _putting := false
+var _held: Array[Callable] = []
 
 
 func _init(p_world: World) -> void:
@@ -34,6 +40,13 @@ func choose(reason: String, wanted: Dictionary = {}) -> Dictionary:
 	return {"n": int(info.get("n", 0)) + 1, "seed": int(ctx.seed), "stage": int(ctx.stage), "planet": str(ctx.planet), "data": ctx.data,
 		"cleared": world.journey.cleared if reason == "next" else 0, "mode": GameModeDef.now().id, "time": world.run_time if reason == "next" else 0.0,
 		"options": RunOptions.state()}
+
+
+## What a journey will most likely ask for after `p_info`, for work done ahead (LevelPrep.expect). Mods may still
+## choose something else: then the work is thrown away.
+static func after(p_info: Dictionary) -> Dictionary:
+	var stage := int(p_info.get("stage", 0)) + 1
+	return {"planet": Journey.planet_at(stage), "seed": hash([int(p_info.get("seed", 0)), stage])}
 
 
 func is_current(other: Dictionary) -> bool:
@@ -58,8 +71,27 @@ func forget_request() -> void:
 	_asked = {}
 
 
+## Whether the match stands still for a level.
+func busy() -> bool:
+	return preparing() or not loading.is_empty()
+
+
+## Whether the level named in `info` is not there yet: nothing of it can be told to anybody.
+func preparing() -> bool:
+	return _prep != null or _putting
+
+
+## Runs `then` once the level is there.
+func hold(then: Callable) -> void:
+	_held.append(then)
+
+
 ## Everybody in the match goes to this level.
 func begin(p_info: Dictionary) -> void:
+	# Half a level is no place to start the next one from: this one is finished first.
+	if _putting:
+		hold(begin.bind(p_info))
+		return
 	info = p_info
 	loading = {}
 	for rp: int in world.ready_peers:
@@ -73,13 +105,22 @@ func begin(p_info: Dictionary) -> void:
 		enet.host.flush()
 	_left = World.LOADING_TIMEOUT_MS / 1000.0
 	print("[server] level %d of the run, seed %d" % [info.stage + 1, info.seed])
-	world.enter_level(info)
+	# Another one was still being made: nobody wants it any more.
+	LevelPrep.give_up(_prep)
+	_prep = null
+	_held.clear()
 	if loading.is_empty():
+		world.enter_level(info)
 		_done()
+	else:
+		_prep = LevelPrep.of_level(info)
 
 
 ## A peer has built level `n`.
 func built(peer: int, n: int) -> void:
+	if preparing():
+		hold(built.bind(peer, n))
+		return
 	if n != int(info.n) or not loading.erase(peer):
 		return
 	world.send_level_state(peer)
@@ -88,15 +129,36 @@ func built(peer: int, n: int) -> void:
 
 
 func forget(peer: int) -> void:
-	if loading.erase(peer) and loading.is_empty():
+	if loading.erase(peer) and loading.is_empty() and not preparing():
 		_done()
 
 
 func step(delta: float) -> void:
+	if preparing():
+		if not _putting and _prep.done():
+			_arrive()
+		return
 	_left -= delta
 	if _left <= 0.0 and not loading.is_empty():
 		print("[server] %d players have not loaded the level in time" % loading.size())
 		loading = {}
+		_done()
+
+
+## The ground is made: the server's level is put together over frames, and what was held back goes on.
+func _arrive() -> void:
+	var prep := _prep
+	_prep = null
+	_putting = true
+	await world.enter_level(info, prep, true)
+	_putting = false
+	# Whoever was waited for may have gone meanwhile; else the last one's word, held back, ends the wait.
+	var nobody := loading.is_empty()
+	var held := _held
+	_held = []
+	for then in held:
+		then.call()
+	if nobody and not preparing():
 		_done()
 
 
