@@ -6,6 +6,9 @@
 #        tools/tests/perf.sh overload [enemies] [ms added]     what gives way when the server falls behind, and whether it returns
 #        tools/tests/perf.sh render                                what is in front of the camera on each planet
 #        tools/tests/perf.sh level [enemies] [stages]    a change of level: what stops, and the first ticks
+#        tools/tests/perf.sh horde [last size] [players]   the server's tick with a growing pack of spiders after running
+#                                                          players, the best of RUNS=3 runs, as CSV
+#        tools/tests/perf.sh horde_client [enemies] [frames]   the client's scripts a frame with such a pack
 # Arguments after the third that are no player count go to the profile, such as --planet=ashen_coast.
 # GODOT=path overrides Godot. Numbers move with what else the machine does: compare two versions by several
 # alternating runs and their medians.
@@ -16,21 +19,38 @@ name=${1:-}
 case ${1:-} in
 	server) count=ticks ;;
 	client) count=frames ;;
+	horde) count=none ;;
+	horde_client) count=frames ;;
 	level) count=stages ;;
 	levelhash) count=seeds ;;
 	render) count=none ;;
 	overload) count=added ;;
-	*) echo "usage: perf.sh server|client|level|levelhash|overload|render [enemies] [ticks|frames|stages] [players]" >&2; exit 2 ;;
+	*) echo "usage: perf.sh server|client|level|levelhash|overload|render|horde|horde_client [enemies] [ticks|frames|stages] [players]" >&2; exit 2 ;;
 esac
 args=(--enemies="${2:-300}")
-[ -n "${3:-}" ] && args+=(--$count="$3")
+if [ "$name" = horde ]; then
+	# The third argument is how many play, not a count.
+	args=(--enemies="${2:-10000}" --players="${3:-1}" "${@:4}")
+else
+	[ -n "${3:-}" ] && args+=(--$count="$3")
+fi
 # A number as the fourth argument is how many play; anything else goes through as it is (--planet=ashen_coast).
 extra=("${@:4}")
 [[ ${4:-} =~ ^[0-9]+$ ]] && extra=(--players="$4" "${@:5}")
-args+=(${extra[@]+"${extra[@]}"})
+[ "$name" = horde ] || args+=(${extra[@]+"${extra[@]}"})
 [ "$name" = levelhash ] && { args=(--seeds="${2:-4}"); name=level_hash; }
 work=$(mktemp -d "${TMPDIR:-/tmp}/ddperf.XXXXXX")
 trap 'rm -rf "$work"' EXIT
 use_home "$work/home"
 import_project
-"$godot" --headless --path "$root" --script res://tools/tests/run.gd -- "res://tools/tests/perf/$name.gd" "${args[@]}"
+profile() {
+	"$godot" --headless --path "$root" --script res://tools/tests/run.gd -- "res://tools/tests/perf/$name.gd" "${args[@]}"
+}
+if [ "$name" = horde ]; then
+	for run in $(seq "${RUNS:-3}"); do
+		profile >"$work/run$run.csv"
+	done
+	awk -f "$root/tools/tests/perf/horde_table.awk" "$work"/run*.csv
+else
+	profile
+fi
