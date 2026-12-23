@@ -50,9 +50,9 @@ func _check_model() -> void:
 		triangles += (mesh.surface_get_arrays(i)[Mesh.ARRAY_INDEX] as PackedInt32Array).size() / 3
 	var golem := Models.mesh((Content.enemies["golem"] as EnemyDef).model).get_faces().size() / 3
 	_check("more detailed than a golem (%d and %d triangles)" % [triangles, golem], triangles > golem * 3 / 2, true)
-	_check("... and still low-poly", triangles < 6500, true)
+	_check("... and still low-poly", triangles < 7000, true)
 	_check("stands as tall as modelled", _anim.height, _def.height, 0.05)
-	_check("three golems tall", [_def.radius, _def.height], [2.4, 7.2])
+	_check("towers over a golem", [_def.radius, _def.height], [2.4, 10.6])
 	_check("the vertex animation data reads", Models.vat_texture(_anim) != null, true)
 	var colored := 0
 	for i in mesh.get_surface_count():
@@ -64,6 +64,9 @@ func _check_model() -> void:
 			colored += 1
 			_check("%s is not danger red" % mat.resource_name, (glow as Color).g > 0.2 or (glow as Color).b > 0.4, true)
 	_check("only rot glows on it", colored, 2)
+	_check("... and both lights can wax and wane", range(mesh.get_surface_count()).filter(func(i: int) -> bool:
+		var mat := mesh.surface_get_material(i) as ShaderMaterial
+		return mat != null and mat.resource_name.begins_with("charge")).size(), 2)
 
 
 func _check_timings() -> void:
@@ -133,6 +136,12 @@ func _clip(slot: int) -> EnemyAnim.Clip:
 	return (_view._poses[slot] as EnemyView.Pose).clip
 
 
+## How bright the light inside the enemy in `slot` is drawn (EnemyDef.charge).
+func _light(slot: int) -> float:
+	var t: int = _view.cur[slot][1]
+	return _view._charge(t, _view._bearing_of(t, _view.cur[slot][4]), _view.casts.casts.get(slot), _view._poses.get(slot), slot)
+
+
 func _check_view() -> void:
 	_show(5, "rotten_treant")
 	_run(0.2)
@@ -141,8 +150,11 @@ func _check_view() -> void:
 	_show(5, "rotten_treant", 1)  # the server counts the cast as an attack
 	_run(0.5)
 	_check("a cast plays its clip, not the basic attack", _clip(5), _anim.clips["swipe_left"])
+	var rest: float = _def.charge.rest[0]
+	_check("... and its light rises to the blow", _light(5) > rest * 1.2, true)
 	_run(1.5)
 	_check("... and gives way to standing", _clip(5), _anim.idle)
+	_check("... the light sunk again", _light(5), rest, rest * 0.2)
 	_show(5, "rotten_treant", 2)
 	_run(0.2)
 	_check("a blow without a telegraph swipes", _clip(5), _anim.attack)
@@ -265,7 +277,7 @@ func _check_vines() -> void:
 	var vines: GrabVines = entry.vines
 	_check("a vine for every enemy seized", vines.vines.map(func(v: GrabVines.Vine) -> bool: return v.tip != Vector3.INF),
 		[true, false])
-	_check("... out of the ground", vines._mesh.get_surface_count(), 1)
+	_check("... out of the ground, thorns and all", vines._mesh.get_surface_count(), 2)
 	_check("... ending round it", vines._path(vines.vines[0], 1.0)[-1].distance_to(vines.vines[0].tip) < 1.0, true)
 	_boss_view.add_telegraph({"id": 9, "attack": "treant_throw", "enemy": 4, "shape": "circle", "flown": true,
 		"points": [_world.boss_fight.point()], "yaw": 0.0, "radius": 3.0, "windup": 0.9, "active": 0.0, "sound": ""})

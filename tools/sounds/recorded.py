@@ -743,6 +743,192 @@ def treant_warn_vines(rng, i):
         (rising(move, 0.6), 0.6, 0.25)), size=0.7, wet=0.16)
 
 
+# --- The first boss: the Rotten Tree itself ------------------------------------
+
+def held(x, seconds, fade=0.02):
+    """Exactly `seconds` long, faded out over its last `fade` seconds: for what has to fit an animation."""
+    out = np.zeros(samples(seconds))
+    out[:min(len(x), len(out))] = x[:len(out)]
+    n = samples(fade)
+    out[-n:] *= np.linspace(1.0, 0.0, n) ** 2
+    return out
+
+
+def slips(rng, seconds, rate, freqs, ring=0.012, jitter=0.35):
+    """Stick-slip: old wood giving way in jerks, `rate` a second (may change), each jerk ringing in the trunk."""
+    n = samples(seconds)
+    rate = np.broadcast_to(np.asarray(rate, float), n)
+    jerks = np.zeros(n)
+    at = 0.0
+    while at < seconds:
+        k = min(int(at * SR), n - 1)
+        jerks[k] = rng.uniform(0.3, 1.0)
+        at += max(1.0 + rng.uniform(-jitter, jitter), 0.2) / rate[k]
+    grain = struck(rng, ring * 6.0, freqs, ring, 0.6, 0.04)
+    return np.convolve(jerks, grain)[:n]
+
+
+@sound("boss", 3)
+def treant_step(rng, i):
+    # A foot like a root ball comes down: the ground takes the weight, grit jumps, the trunk above it creaks.
+    j = rng.uniform(-0.7, 0.7)
+    grit = grains(rng, 0.45, points(0.45, (0, 500), (0.1, 140), (0.45, 10)), 450, 3200, 0.006) * decay(0.45, 0.13, 0.004)
+    creak = slips(rng, 0.36, glide(0.36, (0, 34 + 4 * i), (0.36, 15)), [230.0, 470.0, 760.0, 1240.0]) * swell(0.36, 0.08, 1.0, 1.6)
+    x = layers(*even(
+        (thump(0.6, 105, 31, 0.05, 0.15, 3.0), 1.0),
+        (cut(STONE, 0.31, 0.5, j - 8, 0.11, lp=3200), 0.85),
+        (cut(BOX, 0.0, 0.45, j - 9, 0.1, lp=900), 0.45),
+        (grit, 0.55, 0.02),
+        (creak, 0.55, 0.13),
+        (wood_creak(i, j - 19, take(i, 3.7, 3.95, 4.2), 0.34, 2200), 0.45, 0.16)))
+    return finish(held(room(rng, x, 0.5, 0.14, 90.0, 3000.0), 0.7, 0.14), 1.7, 30.0, bass=-8.0, presence=4.0)
+
+
+@sound("boss", 3)
+def treant_creak(rng, i):
+    # The arm draws back: the wood groans in slow jerks that come faster, over a low weight that rises with it.
+    j = rng.uniform(-0.7, 0.7)
+    s = 1.0
+    slow = slips(rng, s, glide(s, (0, 9 + i), (0.6, 17), (s, 34 + 3 * i)), [190.0 + 14 * i, 410.0, 660.0, 1080.0], 0.016)
+    fibres = slips(rng, s, glide(s, (0, 17), (s, 62)), [640.0, 1150.0 + 60 * i, 1900.0], 0.005, 0.6)
+    low = lowpass(drive(saw(glide(s, (0, 33), (s, 49 + 2 * i)), s) + noise(rng, s, -6.0), 1.6), 210)
+    groan = part(CREAK, take(i, 3.55, 3.7, 4.1), 1.4, j - 21, 0.1, hp=60, lp=2400)[:samples(s)]
+    x = layers(*even(
+        (slow * points(s, (0, 0.55), (0.6, 0.75), (s, 1.0)), 1.0),
+        (fibres * points(s, (0, 0.0), (0.4, 0.2), (s, 1.0)), 0.34),
+        (low * points(s, (0, 0.08), (0.5, 0.35), (s, 1.0)), 0.6),
+        (groan * points(len(groan) / SR, (0, 0.4), (0.9, 1.0), (s, 1.0)), 0.65),
+        (cut(BRANCHES, take(i, 0.06, 0.55, 0.72), 0.2, j - 12, 0.07), 0.3, 0.7)))
+    return finish(held(room(rng, x, 0.5, 0.14, 90.0, 4000.0), s, 0.07), 1.5, 30.0, bass=-4.0, presence=2.0)
+
+
+@sound("boss", 2)
+def treant_rumble(rng, i):
+    # Something is coming up under you: the ground hums, stones crack, roots tear, all of it growing for 3.6 s
+    # to the moment it breaks out (the file ends at full strength).
+    j = rng.uniform(-0.5, 0.5)
+    s = 3.6
+    grow = points(s, (0, 0.2), (1.0, 0.3), (2.2, 0.52), (3.0, 0.75), (s, 1.0))
+    weight = drive(sine(wander(rng, s, 7.0, 31.0, 43.0), s) + lowpass(noise(rng, s, -6.0), 130) * 2.0, 1.8) * grow
+    quake = part(QUAKE, take(i, 0.4, 0.9), 5.6, j - 4, 0.02, lp=1500)[:samples(s)] * grow
+    soil = grains(rng, s, points(s, (0, 12), (2.0, 60), (s, 260)), 220, 1800, 0.01) * grow
+    roots = slips(rng, s, wander(rng, s, 3.0, 11.0, 38.0), [260.0, 520.0, 870.0, 1400.0], 0.012, 0.5)
+    roots *= points(s, (0, 0), (1.0, 0.1), (s, 1.0)) * wander(rng, s, 4.0, 0.15, 1.0)
+    parts = [(weight, 0.8), (quake, 0.9), (soil, 0.5), (roots, 0.45)]
+    for k, at in enumerate((0.55, 1.3, 1.95, 2.4, 2.8, 3.1, 3.32)):
+        key, near = take(k + i, (STONE_B, 0.11), (STONE_HAMMER, 0.05), (ROCK, 0.05))
+        parts.append((cut(key, near, 0.4, j - 5 - k % 3, 0.09), 0.3 + 0.07 * k, at + rng.uniform(-0.08, 0.08)))
+    for k, at in enumerate((1.5, 2.35, 2.95, 3.3)):
+        rip = cut(RIP, take(i, 0.05, 0.1), 0.45, j - 15 + k, 0.16, lp=4500)
+        parts.append((rip, 0.25 + 0.1 * k, at + rng.uniform(-0.06, 0.06)))
+    parts.append((part(TREE, take(i, 1.7, 2.1), 1.5, j - 7, 0.3, hp=150, lp=4000), 0.45, 2.1))
+    x = held(room(rng, layers(*even(*parts)), 0.8, 0.14, 70.0, 3000.0), s, 0.001)
+    return finish(x * points(s, (0, 0.55), (2.0, 0.75), (s, 1.0)), 1.6, 30.0, bass=-5.0, presence=2.0)
+
+
+@sound("boss", 3)
+def treant_erupt(rng, i):
+    # The earth bursts open: a blow from below, trunks splitting, then clods and stones coming down again.
+    j = rng.uniform(-1.0, 1.0)
+    s = 1.6
+    clods = grains(rng, 1.45, points(1.45, (0, 30), (0.25, 110), (0.8, 45), (1.45, 6)), 130, 800, 0.016)
+    clods *= points(1.45, (0, 0.3), (0.25, 1.0), (1.45, 0.25))
+    spray = grains(rng, 1.3, points(1.3, (0, 700), (0.3, 250), (1.3, 8)), 900, 5000, 0.003) * decay(1.3, 0.45, 0.003)
+    parts = [
+        (thump(0.9, 115, 29, 0.07, 0.27, 3.0), 1.0),
+        (cut(CANNON, 0.06, 1.3, j - 6, 0.28, lp=4500), 0.75),
+        (cut(STONE, 0.31, 1.1, j - 7, 0.26), 0.85),
+        (cut(CRASH, 0.02, 1.3, j - 5, 0.36), 0.8, 0.015),
+        (cut(TREE, take(i, 1.85, 2.3, 2.05), 0.8, j - 4, 0.22, hp=200), 0.45, 0.07),
+        (part(COLLAPSE, take(i, 0.6, 2.0, 3.1), 1.5, j - 2, 0.03, 0.45), 0.4, 0.05),
+        (clods, 0.5, 0.1),
+        (spray, 0.25, 0.03)]
+    for k in range(5):
+        stone = cut(take(k, STONE_B, ROCK), take(k, 0.11, 0.05), 0.3, rng.uniform(-6.0, 1.0), 0.06)
+        parts.append((stone, 0.4 - 0.05 * k, 0.4 + 0.19 * k + rng.uniform(-0.06, 0.06)))
+    x = room(rng, layers(*even(*parts)), 1.0, 0.18, 70.0, 4000.0)
+    return finish(held(x, s, 0.3), 1.9, 30.0, bass=-4.0, presence=2.0)
+
+
+@sound("boss", 2)
+def treant_ridge(rng, i):
+    # A ridge of earth and roots runs off along the ground: it breaks out again and again, each burst further
+    # away, so duller and weaker.
+    j = rng.uniform(-0.7, 0.7)
+    s = 1.5
+    roll = part(QUAKE, take(i, 1.2, 2.6), 2.2, j - 2, 0.03)[:samples(s)]
+    soil = grains(rng, s, points(s, (0, 420), (1.0, 220), (s, 40)), 250, 2600, 0.009)
+    roots = slips(rng, s, glide(s, (0, 46), (s, 20)), [280.0, 560.0, 930.0, 1500.0], 0.01, 0.5) * wander(rng, s, 8.0, 0.2, 1.0)
+    parts = [(roll, 0.8), (soil, 0.6), (roots, 0.45), (thump(0.6, 100, 33, 0.06, 0.17, 3.0), 0.8)]
+    at = 0.03
+    for k in range(9):
+        fade = 1.0 - 0.08 * k
+        parts.append((cut(STONE, 0.31, 0.35, j - 9 + rng.uniform(-2.0, 2.0), 0.08), 0.6 * fade, at))
+        parts.append((cut(RIP, take(i + k, 0.05, 0.1), 0.25, j - 13 + rng.uniform(-2.0, 2.0), 0.08, lp=5000), 0.3 * fade, at + 0.02))
+        if k % 3 == 1:
+            parts.append((cut(SNAP, take(k, 0.36, 0.58, 1.42), 0.2, j - 11, 0.06), 0.4 * fade, at + 0.05))
+        at += rng.uniform(0.1, 0.16)
+    x = held(room(rng, layers(*even(*parts)), 0.7, 0.16, 90.0, 4000.0), s, 0.001)
+    x = moving(x, glide(s, (0, 7000), (0.4, 3200), (s, 550)), 0.7, "low") * points(s, (0, 1.0), (0.5, 0.85), (1.1, 0.5), (s, 0.0))
+    return finish(x, 1.7, 30.0, bass=-4.0, presence=2.0)
+
+
+def trunk_roar(rng, i, wounded):
+    """The Rotten Tree's voice: breath blown through a hollow trunk, the wood itself shuddering in jerks as the
+    roar goes through it, a sub under it and splinters on top. Its resonances stay where they are (no squeal).
+    Wounded: higher strung, the voice breaking up, the trunk cracking."""
+    j = rng.uniform(-0.5, 0.5)
+    s = 2.2
+    up = 1.32 if wounded else 1.0
+    up *= 1.0 + 0.05 * (i - 1)
+    shudder = wander(rng, s, 34.0 if wounded else 24.0, 0.25 if wounded else 0.5, 1.0)
+    breath = noise(rng, s, -3.0)
+    hollow = sum(g * moving(breath, f * up * wander(rng, s, 5.0, 0.95, 1.05), q)
+        for f, q, g in ((135.0, 6.0, 1.0), (305.0, 8.0, 0.9), (545.0, 9.0, 0.75), (1180.0, 4.0, 0.35))) * shudder
+    rate = wander(rng, s, 9.0, 52.0, 84.0) if wounded else wander(rng, s, 5.0, 34.0, 50.0)
+    wood = slips(rng, s, rate, [f * up for f in (98.0, 163.0, 330.0, 540.0, 870.0)], 0.022, 0.3)
+    throat = voice(rng, 44.0 * up * wander(rng, s, 3.0, 0.94, 1.06), s,
+        [(170 * up, 90, 1.0), (410 * up, 130, 0.8), (930 * up, 300, 0.3)], 0.7, 0.35) * shudder
+    sub = drive(sine(wander(rng, s, 3.0, 36.0 * up, 42.0 * up), s), 2.0)
+    rasp = grains(rng, s, points(s, (0, 500), (0.4, 260), (1.5, 190), (s, 20)) * (2.0 if wounded else 1.0),
+        800, 4800, 0.004) * shudder
+    beast = part(ROAR, 0.0, 3.0, j - (9 if wounded else 14), 0.08, lp=2600 if wounded else 1600)[:samples(s)]
+    groan = part(CREAK, take(i, 3.55, 3.75, 4.05), 2.4, j - (17 if wounded else 23), 0.1, hp=60, lp=2600)[:samples(s)]
+    split = part(TREE, take(i, 1.6, 2.0, 1.8), 2.2, j - (6 if wounded else 10), 0.05, hp=500)[:samples(s)]
+    body_ = [(hollow, 1.0), (wood, 0.85), (throat, 0.7), (sub, 0.55), (beast, 0.4), (groan, 0.45),
+        (rasp, 0.4 if wounded else 0.28), (split, 0.45)]
+    swelling = points(s, (0, 0.0), (0.05, 0.45), (0.14 if wounded else 0.35, 1.0), (1.45, 0.85), (1.85, 0.4), (s, 0.0))
+    voiced = sum(x / np.max(np.abs(x)) * g for x, g in even_length(body_, s))
+    if wounded:
+        # The voice catches: it drops out for a moment and tears back in.
+        for at, long in ((0.52, 0.07), (1.02, 0.05), (1.33, 0.09)):
+            at += rng.uniform(-0.06, 0.06)
+            voiced *= points(s, (0, 1), (at - 0.015, 1), (at, 0.2), (at + long, 0.25), (at + long + 0.008, 1), (s, 1))
+    parts = [(voiced * swelling, 1.0),
+        (cut(CRASH, 0.02, 0.9, j - 7, 0.22), 0.35, 0.03)]
+    if wounded:
+        for k, at in enumerate((0.56, 1.06, 1.4)):
+            crack = cut(take(k + i, TREE, CRASH), take(k + i, 1.85, 0.02), 0.4, j - 2 - 2 * k, 0.09, hp=250)
+            parts.append((crack, 0.6, at + rng.uniform(-0.03, 0.03)))
+    x = room(rng, layers(*even(*parts)), 1.5, 0.24, 80.0, 4000.0)
+    return finish(held(x, s, 0.3), 2.3 if wounded else 2.0, 30.0, bass=-6.0, presence=4.0 if wounded else 3.0)
+
+
+def even_length(parts, seconds):
+    """Every (sound, gain) padded or cut to one length, to be summed."""
+    return [(held(x, seconds, 0.05), g) for x, g in parts]
+
+
+@sound("boss", 3)
+def treant_roar(rng, i):
+    return trunk_roar(rng, i, False)
+
+
+@sound("boss", 2)
+def treant_roar_wounded(rng, i):
+    return trunk_roar(rng, i, True)
+
+
 # --- The boss ----------------------------------------------------------------
 
 @sound("boss", 3)

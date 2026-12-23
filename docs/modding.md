@@ -1904,6 +1904,7 @@ api.enemy({"id": "frost_queen", "health": 2500.0, "radius": 1.5, "height": 4.0, 
 		"director_rate": 0.25,         # the director's pace during the fight
 		"drops": {"frost_crown": 1},   # what every living player is thrown when it falls (since API 1.12)
 		"roar": "boss_roar",           # the sound of its arrival and of a new phase
+		# "call": "boss_call",         # the sound of its arrival, when it should not bellow until it stands
 		"line_key": "FROST_LINE",      # a line of its story, told as it arrives
 		"music": "boss",               # the music track of the fight
 		"finale": "evacuation",        # "victory" (the default): the run is won at once
@@ -1964,6 +1965,14 @@ player dodges does not fling him. A hook sees and may change it as `tags.knock` 
 - A telegraph's `safe`, `[[position, radius], ...]`, are circles the blow passes by: they are cut out of the red and
   ringed in a warm colour. A shape of your own sets them in `aim` (`t.safe = [...]`).
 - `"strike_view": func(world, telegraph)`: what the clients see at the moment the blow lands.
+- `"warn_view": func(world, telegraph, node)`: what they see as the telegraph appears. What is added under `node` shows
+  the blow coming and goes with the telegraph.
+- A `wave` may draw its own ring: `"wave_view": func(world, telegraph) -> GroundWave`, a `GroundWave` of your own with
+  `run(seconds)`. Keep its front in the danger colour, so that the jump can be timed.
+
+**The Rotten Tree's looks** are `mods/core/treant_fx.gd`, all through these and the effects `treant_tremor`,
+`treant_cracks`, `treant_blow`, `treant_eruption`, `treant_roar`, `treant_flock`, `treant_fall` and `treant_shafts`: register one of
+those ids again (`api.vfx`) to redraw it, or an attack again to give it other looks.
 
 **Shapes of your own.** `outline` gives the area on the ground round each point of the attack, in metres: x to the right
 of the enemy, y ahead of it. The server hits who stands in it and the clients draw it, so the mod has to be `both`.
@@ -2000,6 +2009,10 @@ clients; neither touches what the server does.
   the clips `idle@2`, `walk@2` (and `run@2`, `hover@2`, ...), under the second `idle@3`, `walk@3`. A clip the model
   lacks falls back to the lower bearing, then to the plain one, so `idle@3` alone works. Each time the bearing gets
   worse the model's `roar` plays once it stands still. The Rotten Tree has three.
+- `"charge": {"rest": [0.4, 1.2, 2.2], "peak": 3.2}` on `api.enemy`: a light inside an animated model that rises
+  before its blows. The model's materials named `charge*` glow at the `rest` share of the colour they are made with (one
+  value per bearing, the last for all further), rise to `peak` over the windup of a telegraphed attack or through a
+  `roar`, sink again after it, and gutter out when it dies. The Rotten Tree's maw and cracks do this.
 - A model with a `stagger` clip plays it when a heavy blow lands (a finisher, a heavy hit or ability) on an enemy that
   stands: at most once in 6 seconds (`EnemyView.STAGGER_REST`). Without the clip the body is only jolted.
 

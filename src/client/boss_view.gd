@@ -147,7 +147,8 @@ func add_telegraph(data: Dictionary) -> void:
 			(entry.vines as GrabVines).setup(world, data)
 		_:
 			if data.shape == "wave":
-				entry.wave = GroundWave.new()
+				var def: EnemyAttackDef = Content.enemy_attacks.get(data.get("attack", ""))
+				entry.wave = def.wave_view.call(world, data) if def and def.wave_view.is_valid() else GroundWave.new()
 				node.add_child(entry.wave)
 				(entry.wave as GroundWave).setup(world.level, data)
 			var half := deg_to_rad(data.angle) if data.shape == "cone" else PI
@@ -172,6 +173,9 @@ func add_telegraph(data: Dictionary) -> void:
 	if not (data.get("safe", []) as Array).is_empty():
 		_cut_safe(data.safe, node)
 	_animate_attack(data)
+	var shown: EnemyAttackDef = Content.enemy_attacks.get(data.get("attack", ""))
+	if shown and shown.warn_view.is_valid():
+		shown.warn_view.call(world, data, node)
 
 
 ## Under a tide a telegraph is drawn on the sea, which would hide it on the bed. Looks only: the server hits by the
@@ -418,7 +422,8 @@ func _announce(before: Dictionary) -> void:
 	var boss_name := tr(def.name_key) if def else ""
 	if stage == "arriving":
 		world.hud.toast(tr("HUD_BOSS_ARRIVES") % boss_name, Palette.DANGER)
-		Sfx.play(str(def.boss.get("roar", "boss_roar")) if def else "boss_roar")
+		# One that bellows only once it stands may be announced by another sound ("call").
+		Sfx.play(str(def.boss.get("call", def.boss.get("roar", "boss_roar"))) if def else "boss_roar")
 		Rumble.play("roar")
 		if def and def.boss.has("line_key"):
 			world.hud.toast(tr(def.boss.line_key))
