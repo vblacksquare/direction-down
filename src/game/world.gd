@@ -847,9 +847,11 @@ func ref_aim(r: Dictionary) -> Dictionary:
 ## farther than `reach` metres. The same on the server and on the client that shows the circle.
 func zone_point(r: Dictionary, reach: float) -> Vector3:
 	var aim := ref_aim(r)
-	var seen := aim_ray(aim.origin, aim.dir, reach, {"kind": "enemy", "id": -1})
+	var end: Vector3 = aim.origin + (aim.dir as Vector3) * reach
+	# Against the level alone, not with aim_ray: a client has neither EnemyWorld nor LagCompensation.
+	var seen := get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(aim.origin, end, 1))
 	# A little back, to come down in front of a wall and not in it.
-	var over: Vector3 = seen.position - (aim.dir as Vector3) * 0.3
+	var over: Vector3 = (end if seen.is_empty() else seen.position) - (aim.dir as Vector3) * 0.3
 	var down := PhysicsRayQueryParameters3D.create(over, over + Vector3.DOWN * ZONE_DROP, 1)
 	var ground := get_world_3d().direct_space_state.intersect_ray(down)
 	return ground.position if not ground.is_empty() else Vector3(over.x, level.height_at(over.x, over.z), over.z)
