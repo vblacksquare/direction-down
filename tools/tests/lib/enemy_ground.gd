@@ -57,6 +57,7 @@ func _flatten(tops: Callable = Callable()) -> void:
 			var cx := floori((x + level.outer_half) / Level.HCELL)
 			var cz := floori((z + level.outer_half) / Level.HCELL)
 			level.heights[cz * level._hsize + cx] = tops.call(x, z) if tops.is_valid() else 0.0
+			level._in_boxes.erase(cz * level._hsize + cx)
 			x += Level.HCELL
 		z += Level.HCELL
 

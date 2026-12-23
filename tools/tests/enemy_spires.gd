@@ -10,7 +10,7 @@ const PIECES := ["mega_spire_3x3_a", "mega_spire_5x5_b", "tower_alien_2x2_a", "t
 	"tower_base_2x2_a"]
 const SEEDS := 4
 const TRIALS := 20
-const SECONDS := 25.0
+const SECONDS := 60.0  # a climb up a spire and back down is over two hundred metres of wall
 
 var _pieces := {}
 var _terrain := PackedFloat32Array()
@@ -21,9 +21,26 @@ func _run() -> void:
 		_pieces[piece.id] = piece
 	_over_a_corner()
 	_no_headway()
+	_round_a_spire()
 	for id: String in PIECES:
 		_on(id)
 	_finish("enemy_spires")
+
+
+## A place with a spire's wall close by on every side.
+func _walled_in(at: Vector3) -> bool:
+	var level := _world.level
+	for k in 8:
+		var dir := Vector2.from_angle(k * TAU / 8.0)
+		var open := true
+		for n in range(1, 13):
+			var p := Vector2(at.x, at.z) + dir * n * 0.5
+			if level.height_at(p.x, p.y) > at.y + Dials.of("enemy_spire_over") and level.stacked_at(p.x, p.y):
+				open = false
+				break
+		if open:
+			return false
+	return true
 
 
 ## The piece alone on the cleared ground, `turned` quarters.
@@ -99,6 +116,45 @@ func _no_headway() -> void:
 	_check("... and goes its own way again once it gets closer", e._tries[i] if "_tries" in e else -1, 0)
 
 
+## What a piece stacks above its boxes (a spire) is climbed to a player on top of it, but walked round on the way to one
+## on the ground beyond.
+func _round_a_spire() -> void:
+	for up: bool in [false, true]:
+		_flatten()
+		var level := _world.level
+		# A block of boxes 8 m high with a spire to 40 m on it, between the spider and the player.
+		var z := 16.25
+		while z < 28.0:
+			var x := -5.75
+			while x < 6.0:
+				var k := floori((z + level.outer_half) / Level.HCELL) * level._hsize + floori((x + level.outer_half) / Level.HCELL)
+				level.heights[k] = 40.0
+				level._in_boxes[k] = 8.0
+				x += Level.HCELL
+			z += Level.HCELL
+		_world.enemies.level_changed()
+		_clear()
+		var e := _world.enemies
+		var goal := Vector3(0.0, 40.0, 22.0) if up else Vector3(0.0, 0.0, 30.0)
+		var p := _player(goal)
+		var i := e.spawn("spider", Vector3(0.0, 0.0, 14.0), {}, 1.0)
+		e.attack_cd[i] = 1000.0
+		var highest := 0.0
+		var got := false
+		for n in int(20.0 / DT):
+			p.hp = p.stats.max_health
+			p.position = goal
+			e.step(DT)
+			highest = maxf(highest, e.pos[i].y)
+			got = got or (Vector2(e.pos[i].x - goal.x, e.pos[i].z - goal.z).length() < 1.6 and absf(e.pos[i].y - goal.y) < 2.0)
+		if up:
+			_check("a spider goes up a spire after a player on top of it", got, true)
+		else:
+			# (It may start up the face before the path field is there.)
+			_check("... and round one that only stands in the way (highest %.1f m)" % highest, [got, highest < 5.0], [true, true])
+		level._in_boxes.clear()
+
+
 ## Lone climbers from random places round and on the piece to players at random places round and on it.
 func _on(id: String) -> void:
 	var missed := []
@@ -114,6 +170,9 @@ func _on(id: String) -> void:
 			var x := -AREA_X + 1.25
 			while x < AREA_X - 1.0:
 				var spot := Vector3(x, level.height_at(x, z), z)
+				if _walled_in(spot):
+					x += 0.5
+					continue  # inside a spire: nobody gets there
 				spots.append(spot)
 				if spot.y > 1.0:
 					high.append(spot)
