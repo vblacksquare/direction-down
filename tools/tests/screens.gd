@@ -193,6 +193,10 @@ func _check_sheet_numbers(sheet: StatSheet, me: Player) -> void:
 	for list: Control in lists:
 		var room := (list.get_parent() as Control).get_parent() if list == sheet._items else sheet._panels[0]
 		_check("%s keeps inside its panel's width" % list.name, list.get_global_rect().end.x <= (room as Control).get_global_rect().end.x, true)
+	var left := sheet._panels[0] as InkPanel
+	var right := sheet._panels[1] as InkPanel
+	_check("the text keeps off the leaning sides", [left.get_theme_constant("margin_right") - left.cut.y >= 20.0,
+		right.get_theme_constant("margin_left") - right.cut.x >= 20.0], [true, true])
 	var first_row := sheet._cells.keys().filter(func(c: Control) -> bool: return c.position.y == 0.0)
 	_check("five items to a row, the scroll bar beside them", first_row.size(), 5)
 
