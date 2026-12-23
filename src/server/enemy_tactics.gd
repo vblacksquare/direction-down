@@ -33,6 +33,9 @@ const SWARM_RANGE := 22.0
 const SWARM_KEEP := 0.7
 ## A change of the swarm's plan spreads at this speed, m/s.
 const RIPPLE := 14.0
+## A melee enemy whose bite has been ready this long (s) in a mood that strikes, this near, goes straight in.
+const HUNGRY := 2.5
+const HUNGRY_NEAR := 6.0
 ## In a wave the bites of a melee one come round this many times as fast: it makes up for the lulls.
 const WAVE_HASTE := 1.75
 ## In a lull a melee enemy draws back to its reach and this, metres.
@@ -372,6 +375,10 @@ func think(i: int, def: EnemyDef, p: Vector3, peer: int, target_pos: Vector3, di
 					break
 		_enter(i, pick, seconds)
 	var def_mood := moods[mood[i]]
+	# Whatever a mood that strikes does, it is not to keep a melee enemy from ever getting its bite in.
+	if def_mood.strikes and def.projectile == "" and e.attack_cd[i] < -HUNGRY and dist < HUNGRY_NEAR:
+		haste[i] = def_mood.haste
+		return
 	# Only bites come round faster: a shot more is a shot more at any range.
 	haste[i] = def_mood.haste if def.projectile == "" else 1.0
 	_turn.world = _world

@@ -10,13 +10,13 @@ const ANGLE_BACK := 4.0
 
 func _init(api: ModApi) -> void:
 	# Straight on; a melee one sidesteps round its prey between bites, and comes round a little faster for it.
-	api.mood({"id": "press", "seconds": [3.0, 6.0], "haste": 1.35, "steer": _press,
+	api.mood({"id": "press", "seconds": [3.0, 6.0], "haste": 1.22, "steer": _press,
 		"weights": {"melee": 5.0, "ranged": 0.7}})
-	api.mood({"id": "circle", "seconds": [1.5, 3.0], "haste": 1.3, "steer": _circle,
+	api.mood({"id": "circle", "seconds": [1.5, 3.0], "haste": 1.15, "steer": _circle,
 		"weights": {"melee": 2.5, "ranged": 2.5, "flyer": 2.0}})
 	api.mood({"id": "follow", "seconds": [1.5, 2.5], "strikes": false, "steer": _follow,
 		"weights": {"melee": 0.6, "ranged": 0.4, "flyer": 0.3}})
-	api.mood({"id": "angle", "seconds": [1.2, 2.2], "haste": 1.25, "steer": _angle, "weights": {"melee": 1.2}})
+	api.mood({"id": "angle", "seconds": [1.2, 2.2], "haste": 1.2, "steer": _angle, "weights": {"melee": 1.2}})
 	api.mood({"id": "flee", "seconds": [0.8, 1.4], "strikes": false, "on_charge": true, "steer": _flee,
 		"weights": {"melee": 1.0, "ranged": 1.0, "flyer": 1.0}})
 	api.mood({"id": "reposition", "seconds": [2.5, 5.0], "steer": _reposition, "weights": {"ranged": 6.0}})
@@ -41,6 +41,9 @@ static func _circle(turn: EnemyTurn) -> void:
 	var ring := turn.keep if turn.keep > 0.0 else turn.reach * 0.95
 	turn.direction = (to.cross(Vector3.UP) * turn.side + to * clampf((turn.distance - ring) * 0.6, -0.7, 1.0)).limit_length(1.0)
 	turn.facing = to
+	# Its bite is ready: in it goes (going round would take it out of reach).
+	if turn.keep <= 0.0 and turn.world.enemies.attack_cd[turn.enemy] <= 0.3:
+		turn.direction = (to + to.cross(Vector3.UP) * turn.side * 0.35).normalized()
 
 
 ## Walks after its prey and does not strike; it shifts about rather than stand.

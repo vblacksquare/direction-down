@@ -94,39 +94,44 @@ func _step() -> void:
 
 
 func _check_moods() -> void:
-	var e := _fresh(1)
-	var six := _crowd(["spider"], 6)
+	# The longest a spider goes between two attacks once it has started one, without tactics and with them.
+	var quiet := [0, 0]
+	var e: EnemyWorld
+	var six: Array[int] = []
 	var seen := {}
-	var together := 0  # steps in which most of them are in one and the same mood since the same moment
+	var together := 0  # steps in which all of them are in one and the same mood
 	var began := {}  # step -> how many changed their mood in it
-	var last := {}
-	var quiet := 0  # longest a spider went without starting an attack once it had started one, steps
-	var since := {}
-	var count := {}
-	for n in 1800:
-		_step()
-		var moods := {}
-		for i in six:
-			var mood := e.tactics.mood_of(i)
-			if mood == "":
-				continue
-			seen[mood] = true
-			moods[mood] = int(moods.get(mood, 0)) + 1
-			if last.get(i, "") != mood:
-				began[n] = int(began.get(n, 0)) + 1
-				last[i] = mood
-			if count.get(i, 0) != e.attack_count[i]:
-				count[i] = e.attack_count[i]
-				since[i] = n
-			elif since.has(i):
-				quiet = maxi(quiet, n - since[i])
-		if moods.values().max() != null and moods.values().max() == six.size():
-			together += 1
+	for with: int in [0, 1]:
+		e = _fresh(1, with == 1)
+		six = _crowd(["spider"], 6)
+		var last := {}
+		var since := {}
+		var count := {}
+		for n in 1800:
+			_step()
+			var moods := {}
+			for i in six:
+				if count.get(i, 0) != e.attack_count[i]:
+					count[i] = e.attack_count[i]
+					since[i] = n
+				elif since.has(i):
+					quiet[with] = maxi(quiet[with], n - since[i])
+				var mood := e.tactics.mood_of(i)
+				if mood == "":
+					continue
+				seen[mood] = true
+				moods[mood] = int(moods.get(mood, 0)) + 1
+				if last.get(i, "") != mood:
+					began[n] = int(began.get(n, 0)) + 1
+					last[i] = mood
+			if moods.values().max() != null and moods.values().max() == six.size():
+				together += 1
 	var at_once := began.values().filter(func(k: int) -> bool: return k >= 3).size()
 	_check("a few lone spiders try several moods (%s)" % ", ".join(seen.keys()), seen.size() >= 4, true)
 	_check("... and not in step: %d of %d changes came three at a time, all six alike %d of 1800 steps"
 		% [at_once, began.size(), together], at_once <= began.size() / 10 and together < 360, true)
-	_check("... none leaves off attacking for long (%.1f s at most)" % (quiet * DT), quiet * DT < 8.0, true)
+	_check("... none leaves off attacking for much longer than without them (%.1f s at most, %.1f s without)"
+		% [quiet[1] * DT, quiet[0] * DT], quiet[1] <= quiet[0] + 6.0 / DT, true)
 	_check("with few of them there is no swarm", [_turns.size(), e.tactics.role_of(six[0])], [0, ""])
 
 
@@ -205,7 +210,6 @@ func _check_swarm() -> void:
 	var sectors := {}
 	var bites := {false: 0, true: 0}
 	var steps := {false: 0, true: 0}
-	var far := {false: 0.0, true: 0.0}
 	var counts := {}
 	var mixed := 0  # steps in which some have heard of the change and some have not yet
 	for n in 1800:
@@ -213,7 +217,6 @@ func _check_swarm() -> void:
 		if _turns.is_empty() or n < 150:
 			continue
 		var lull: bool = _turns[-1][1]
-		var age: float = e.clock() - float(_turns[-1][0])
 		var numbers := {}
 		steps[lull] += 1
 		for i in crowd:
@@ -225,11 +228,6 @@ func _check_swarm() -> void:
 			if counts.get(i, e.attack_count[i]) != e.attack_count[i]:
 				bites[lull] += 1
 			counts[i] = e.attack_count[i]
-			# Its distance once the change has had time to take hold.
-			if age > 0.7:
-				far[lull] += off.length() / crowd.size()
-		if age > 0.7:
-			far[not lull] += 0.0
 		mixed += 1 if numbers.size() > 1 else 0
 	var waves := _turns.filter(func(t: Array) -> bool: return not t[1]).size()
 	var lulls := _turns.size() - waves
