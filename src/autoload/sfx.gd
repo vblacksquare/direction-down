@@ -15,6 +15,9 @@ const MAX_VOICES := 48
 const UI_META := "silent"
 const CLICK_META := "click_sound"
 
+## A sound with a subtitle was asked for, at `at` (null: no place), whether or not it can be heard (Captions).
+signal sounded(def: SoundDef, at: Variant)
+
 var enabled := false
 ## id -> AudioStream ready to play (a randomizer over the files), null if none of its files loads.
 var _streams: Dictionary = {}
@@ -33,6 +36,7 @@ func _ready() -> void:
 
 ## Plays a sound with no position. Returns the player, or null when it didn't play.
 func play(id: String, volume_db := 0.0) -> AudioStreamPlayer:
+	_tell(id, null)
 	var def := _startable(id)
 	if def == null:
 		return null
@@ -46,6 +50,7 @@ func play(id: String, volume_db := 0.0) -> AudioStreamPlayer:
 
 ## Plays a sound from a point in the world. Returns the player, or null when it didn't play.
 func play_at(id: String, position: Vector3, volume_db := 0.0) -> AudioStreamPlayer3D:
+	_tell(id, position)
 	var def := _startable(id)
 	if def == null:
 		return null
@@ -97,6 +102,12 @@ func _player_3d(def: SoundDef, volume_db: float) -> AudioStreamPlayer3D:
 	p.unit_size = 6.0
 	p.attenuation_filter_cutoff_hz = 12000.0
 	return p
+
+
+func _tell(id: String, at: Variant) -> void:
+	var def: SoundDef = Content.sounds.get(id)
+	if def and def.subtitle != "":
+		sounded.emit(def, at)
 
 
 ## The definition if the sound may start now, else null.

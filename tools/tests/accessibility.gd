@@ -47,6 +47,7 @@ func _run() -> void:
 	get_window().size = window
 	await _frames(2)
 	await _check_colors()
+	await _check_captions()
 	if FileAccess.file_exists(_path):
 		DirAccess.remove_absolute(_path)
 	print("[test] accessibility: %s" % ("ok" if _failed == 0 else "%d failed" % _failed))
@@ -85,6 +86,49 @@ func _check_colors() -> void:
 	var icon := HudWidgets.ItemIcon.new(def, 1)
 	_check("an item's icon carries its rarity's shape", icon.mark, Content.rarity_mark(def.rarity))
 	icon.free()
+
+
+# --- Subtitles -------------------------------------------------------------------
+
+func _check_captions() -> void:
+	var me: Player = _world.players[1]
+	_world.local_player = me
+	me.yaw = 0.0
+	var hud := Hud.new()
+	add_child(hud)
+	hud.world = _world
+	await _frames(2)
+	var captions: Captions = hud.part("captions").control
+	var ahead := PlayerMotor.aim_dir(0.0, 0.0)
+	var right := ahead.cross(Vector3.UP)
+	Sfx.play_at("boss_roar", me.position + ahead * 10.0)
+	_check("off, nothing is written", captions.texts().size(), 0)
+	Settings.set_value("subtitles", true)
+	Sfx.play_at("spider_attack", me.position - ahead * 6.0)
+	Sfx.play_at("spider_attack", me.position - ahead * 7.0)
+	Sfx.play_at("golem_throw", me.position - right * 45.0)
+	Sfx.play_at("spider_attack", me.position + right * 60.0)
+	Sfx.play("evacuation_alarm")
+	Sfx.play_at("step", me.position)
+	_check("what is heard and from where, one line for a crowd", Array(captions.texts()), [
+		tr("CAPTION_FROM") % [tr("CAPTION_CREATURE"), tr("CAPTION_BEHIND")],
+		tr("CAPTION_FROM") % [tr("CAPTION_GOLEM_THROW"), tr("CAPTION_FAR") % tr("CAPTION_LEFT")],
+		tr("CAPTION_EVACUATION_ALARM")])
+	_check("ahead and to the right", [Captions.direction(ahead * 10.0, 0.0), Captions.direction(right * 10.0, 0.0)],
+		[tr("CAPTION_AHEAD"), tr("CAPTION_RIGHT")])
+	var calm := func(ctx: Dictionary) -> void: ctx.cancel = true
+	Hooks.on("caption.show", calm)
+	Sfx.play("orbital_strike")
+	Hooks.off("caption.show", calm)
+	_check("a mod can stop one", captions.texts().size(), 3)
+	captions._process(Captions.STAYS + 0.1)
+	_check("they leave", captions.texts().size(), 0)
+	Settings.set_value("subtitles", false)
+	var bare: Array = Content.sounds.values().filter(func(d: SoundDef) -> bool:
+		return d.subtitle != "" and tr(d.subtitle) == d.subtitle)
+	_check("every subtitle has its words", bare.map(func(d: SoundDef) -> String: return d.id), [])
+	hud.queue_free()
+	await _frames(2)
 
 
 # --- Layout ----------------------------------------------------------------------

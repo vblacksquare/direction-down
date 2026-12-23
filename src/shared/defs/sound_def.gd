@@ -29,6 +29,9 @@ var loop := false
 var max_distance := 40.0
 ## Above 0 it plays even when the game is short of voices (warnings of danger).
 var priority := 0
+## Translation key of what the sound tells ("A war horn"), shown as a subtitle with where it comes from
+## (Captions). "" for a sound that tells nothing the eyes don't.
+var subtitle := ""
 var mod_id := ""
 
 
@@ -45,4 +48,5 @@ func _init(d: Dictionary = {}, p_mod_id: String = "") -> void:
 	loop = bool(d.get("loop", loop))
 	max_distance = float(d.get("max_distance", max_distance))
 	priority = int(d.get("priority", priority))
+	subtitle = str(d.get("subtitle", subtitle))
 	mod_id = p_mod_id

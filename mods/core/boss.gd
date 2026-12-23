@@ -22,17 +22,17 @@ func register() -> void:
 func _sounds() -> void:
 	var roars := ["sounds/boss/boss_roar_01.wav", "sounds/boss/boss_roar_02.wav", "sounds/boss/boss_roar_03.wav"]
 	var slams := ["sounds/boss/boss_slam_01.wav", "sounds/boss/boss_slam_02.wav", "sounds/boss/boss_slam_03.wav"]
-	api.sound({"id": "boss_warning", "files": ["sounds/boss/boss_warning_01.wav"], "volume_db": -2.5,
+	api.sound({"id": "boss_warning", "subtitle": "CAPTION_BOSS_WARNING", "files": ["sounds/boss/boss_warning_01.wav"], "volume_db": -2.5,
 		"pitch_random": 0.0, "max_voices": 3, "min_interval": 0.1, "priority": 1, "max_distance": 80.0})
-	api.sound({"id": "boss_roar", "files": roars, "volume_db": -1.0, "pitch_random": 0.05, "priority": 1})
-	api.sound({"id": "boss_slam", "files": slams, "volume_db": 1.0, "max_voices": 3,
+	api.sound({"id": "boss_roar", "subtitle": "CAPTION_BOSS_ROAR", "files": roars, "volume_db": -1.0, "pitch_random": 0.05, "priority": 1})
+	api.sound({"id": "boss_slam", "subtitle": "CAPTION_BOSS_SLAM", "files": slams, "volume_db": 1.0, "max_voices": 3,
 		"min_interval": 0.1, "priority": 1, "max_distance": 80.0})
 	api.sound({"id": "boss_death", "files": ["sounds/boss/boss_death_01.wav"], "volume_db": 0.0, "pitch_random": 0.0,
 		"priority": 1, "max_distance": 150.0})
 	var swings := ["sounds/boss/treant_swing_01.wav", "sounds/boss/treant_swing_02.wav", "sounds/boss/treant_swing_03.wav"]
-	api.sound({"id": "treant_swing", "files": swings, "volume_db": 0.0, "pitch_random": 0.05, "max_voices": 2,
+	api.sound({"id": "treant_swing", "subtitle": "CAPTION_BOSS_SWING", "files": swings, "volume_db": 0.0, "pitch_random": 0.05, "max_voices": 2,
 		"min_interval": 0.1, "priority": 1, "max_distance": 80.0})
-	api.sound({"id": "treant_vines", "files": ["sounds/boss/treant_vines_01.wav", "sounds/boss/treant_vines_02.wav"],
+	api.sound({"id": "treant_vines", "subtitle": "CAPTION_VINES", "files": ["sounds/boss/treant_vines_01.wav", "sounds/boss/treant_vines_02.wav"],
 		"volume_db": 0.0, "pitch_random": 0.04, "max_voices": 2, "min_interval": 0.1, "priority": 1, "max_distance": 90.0})
 
 

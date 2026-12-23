@@ -61,6 +61,7 @@ var _pickup_text: Label
 var _pickup_tween: Tween
 var _hint: InkPanel
 var _first_hints: FirstHints
+var _captions: Captions
 var _hint_label: Label
 ## Under the hint: how far the teammate at the player's feet is revived.
 var _hint_bar: HudWidgets.ThinBar
@@ -321,6 +322,10 @@ func _ready() -> void:
 	_pin(_first_hints, Control.PRESET_CENTER_BOTTOM, Vector2(0, -24), Control.GROW_DIRECTION_BOTH, Control.GROW_DIRECTION_BEGIN)
 	root.add_child(_first_hints)
 
+	_captions = Captions.new()
+	_pin(_captions, Control.PRESET_CENTER_BOTTOM, Vector2(0, -200), Control.GROW_DIRECTION_BOTH, Control.GROW_DIRECTION_BEGIN)
+	root.add_child(_captions)
+
 	_sheet = StatSheet.new()
 	_sheet.drop_requested.connect(func(item_id: String) -> void: world.request_drop(item_id))
 	root.add_child(_sheet)
@@ -354,6 +359,7 @@ func _ready() -> void:
 	_part("pickup", _pickup)
 	_part("boss_bar", _boss_bar)
 	_part("first_hints", _first_hints)
+	_part("captions", _captions)
 	_part("evacuation_bar", _evacuation_bar)
 	_part("toasts", _toasts)
 	_part("crosshair", lines, "", crosshair)
@@ -393,6 +399,16 @@ func _arrange() -> void:
 		if _first_hints.offset_bottom != bottom:
 			_first_hints.offset_top = bottom
 			_first_hints.offset_bottom = bottom
+	if not (_parts["captions"] as HudPart).moved():
+		# Over the picked up item's band; on a small canvas over the hint, clear of the crosshair.
+		var low := -200.0
+		if canvas.y < 560.0:
+			low = -(maxf(vitals.size.y, _abilities.size.y) + 30.0)
+			if _first_hints.visible:
+				low = _first_hints.position.y - canvas.y - 4.0
+		if _captions.offset_bottom != low:
+			_captions.offset_top = low
+			_captions.offset_bottom = low
 	if not (_parts["items"] as HudPart).moved():
 		var top := maxf(66.0, gold.position.y + gold.size.y + 2.0)
 		_drop_to(_items_box, top)
@@ -444,6 +460,7 @@ func _process(delta: float) -> void:
 
 func _update(delta: float) -> void:
 	_minimap.world = world
+	_captions.world = world
 	_arrange()
 	var t := int(world.run_time)
 	_timer_label.text = "%02d:%02d" % [t / 60, t % 60]
