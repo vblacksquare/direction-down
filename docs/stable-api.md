@@ -62,6 +62,7 @@ another enemy after the first one's death: compare `gen` before using one you ke
 | `func change_level(wanted: Dictionary = {}) -> void` | Server: goes on to another level |
 | `func revive_player(target: Dictionary, by: Dictionary = {"kind": "none"}, health_fraction := -1.0, in_place := false) -> bool` | Server: brings a dead player back |
 | `func give_item(p: Player, item_id: String, count: int = 1) -> void` | Server: gives a player an item |
+| `func take_item(p: Player, item_id: String, count: int = 1) -> bool` | Server: takes copies of an item away from a player; false if they do not have so many |
 | `func set_character(p: Player, character_id: String) -> void` | Server: makes a player another character, with its starting items only |
 | `func alive_player_count() -> int` | Players alive |
 | `func run_player_count() -> int` | Players taking part in the run, the dead too |

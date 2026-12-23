@@ -48,6 +48,15 @@ var hint: Callable
 ## Server: func(world, player, object, result: Dictionary) -> Array: [text key, values...] the player is told after
 ## a try; [] for nothing. result: won, cost, health, gold, item, spent.
 var report: Callable
+# --- Choices (trade) ---------------------------------------------------------
+## With `choose`, a use costs nothing and opens a panel on the player's screen (TradePanel) after `on_use`.
+## Client: func(world, player, object) -> Array of rows {"key": int or String, "item": item id, "cost": int,
+## "enabled": bool, "note": String}; it reads object.state and the player's items.
+var choices: Callable
+## Server: func(world, player, object, key) -> Dictionary: the player has picked a row. {"error": text key} refuses;
+## anything else is a use: it counts against `uses` and reaches `report` and "object.used" (with "item" and "cost").
+## It takes the price itself. `key` comes from the client: check it.
+var choose: Callable
 ## Test bots use it.
 var bot := true
 ## Also opened by hitting it (weapons), within hit_radius metres of its centre.
@@ -105,6 +114,8 @@ func _init(d: Dictionary = {}, p_mod_id: String = "") -> void:
 	can_use = d.get("can_use", Callable())
 	hint = d.get("hint", Callable())
 	report = d.get("report", Callable())
+	choices = d.get("choices", Callable())
+	choose = d.get("choose", Callable())
 	bot = bool(d.get("bot", true))
 	breakable = bool(d.get("breakable", false))
 	hit_radius = float(d.get("hit_radius", 0.6))

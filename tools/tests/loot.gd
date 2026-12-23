@@ -212,7 +212,7 @@ func _check_packs() -> void:
 	Hooks.on("chest.roll", only)
 	_check("chest.roll can change the packs", _draws(small).packs.keys(), ["test_pack"])
 	Hooks.off("chest.roll", only)
-	_check("nothing to give: no item", _world.objects._roll_item("small", {"no_such": 1.0}), "")
+	_check("nothing to give: no item", _world.objects.roll_item("small", {"no_such": 1.0}), "")
 	for id: String in ["test_white", "test_red", "test_hidden_away", "test_loose"]:
 		Content.items.erase(id)
 	for id: String in ["test_pack", "test_never"]:
@@ -225,7 +225,7 @@ func _draws(rarities: Dictionary) -> Dictionary:
 	var green := 0
 	var red := 0
 	for i in DRAWS:
-		var def: ItemDef = Content.items[_world.objects._roll_item("small", rarities)]
+		var def: ItemDef = Content.items[_world.objects.roll_item("small", rarities)]
 		packs[def.pack] = int(packs.get(def.pack, 0)) + 1
 		green += int(def.pack == "base" and def.rarity == "green")
 		red += int(def.id == "test_red")

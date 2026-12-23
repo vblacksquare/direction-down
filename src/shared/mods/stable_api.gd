@@ -45,6 +45,7 @@ const LIST := {
 		"change_level": "Server: goes on to another level",
 		"revive_player": "Server: brings a dead player back",
 		"give_item": "Server: gives a player an item",
+		"take_item": "Server: takes copies of an item away from a player; false if they do not have so many",
 		"set_character": "Server: makes a player another character, with its starting items only",
 		"alive_player_count": "Players alive",
 		"run_player_count": "Players taking part in the run, the dead too",

@@ -971,5 +971,20 @@
 	"ITEM_LAST_STAND_NAME": "Отсрочка",
 	"ITEM_LAST_STAND_SHORT": "Смертельный удар оставляет {health} здоровья.",
 	"ITEM_LAST_STAND_DESC": "Смертельный удар оставляет вам {health} здоровья и {safe} неуязвимости. Не чаще раза в {wait}.",
-	"ITEM_LAST_STAND_LORE": "Кто-то наверху ещё не закрыл ваше дело."
+	"ITEM_LAST_STAND_LORE": "Кто-то наверху ещё не закрыл ваше дело.",
+
+	"OBJECT_TERMINAL_NAME": "терминал древних",
+	"OBJECT_TERMINAL_DESC": "Три карты из хранилища башни. Купленную не вернуть, и второй раз её никто не получит.",
+	"OBJECT_EXCHANGER_NAME": "обменник",
+	"OBJECT_EXCHANGER_DESC": "Отдайте копию карты — получите другую той же редкости. Какую именно, решаете не вы.",
+	"TRADE_TERMINAL_HINT": "%s: посмотреть карты",
+	"TRADE_EXCHANGER_HINT": "%s: карта за карту за %d золота (осталось обменов: %d)",
+	"TRADE_GOLD": "Ваше золото: %d",
+	"TRADE_PRICE": "%d золота",
+	"TRADE_SOLD": "Продано: %s",
+	"TRADE_NOTHING": "Отдавать нечего: годятся только карты из наборов, не врождённые.",
+	"TRADE_CLOSE": "Закрыть",
+	"TRADE_BOUGHT": "Куплено: %s за %d золота",
+	"TRADE_EXCHANGED": "Отдано: %s. Получено: %s",
+	"HUD_TRADE_GONE": "Этого здесь уже нет"
 }

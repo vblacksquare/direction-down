@@ -1392,6 +1392,41 @@ a handler that changes `chance` or `health` in `object.use` should change the te
 To change a core altar, edit its definition (`Content.map_objects.altar_chance.chance = 0.6`, after core has
 loaded) or register its id again with every field. `object.use` changes a single deal.
 
+### Trade
+
+Core's terminal and exchanger (`mods/core/trade.gd`, since API 1.8) are map objects that offer choices. The
+terminal sells three cards, each once: what is bought is the buyer's and everybody sees it is gone. The exchanger
+takes a copy of a card that may be passed on and gives a random other card of the same rarity.
+
+A map object with `choose` costs nothing to use: it calls `on_use` to get ready, then the player gets a panel of
+cards, all of them buttons for mouse, keyboard or pad. Two fields make it:
+
+| Field | Meaning |
+| --- | --- |
+| `choices` | `func(world, player, object) -> Array`, client: the rows now, from `object.state` and the player's items. A row: `{"key": int or String, "item": item id, "cost": int, "enabled": bool, "note": String}` |
+| `choose` | `func(world, player, object, key) -> Dictionary`, server: the player picked a row. `{"error": text key}` refuses; else it counts against `uses`, and `item` and `cost` in the result reach `report` and `object.used`. It takes the price itself. `key` comes from the client: check it |
+
+```gdscript
+# Sells an armor plate, as often as five times.
+api.map_object({"id": "smith", "count": 1, "uses": 5, "mark": "altar", "bot": false, "model": "models/smith.glb",
+	"choices": func(_world, player, _object) -> Array:
+		return [{"key": 0, "item": "armor_plate", "cost": 20, "enabled": player.gold >= 20}],
+	"choose": func(world, player, _object, _key) -> Dictionary:
+		if player.gold < 20:
+			return {"error": "HUD_NOT_ENOUGH_GOLD"}
+		player.gold -= 20
+		world.give_item(player, "armor_plate")
+		return {"item": "armor_plate", "cost": 20}})
+# lang/ru.json: "OBJECT_SMITH_NAME": "кузнец", "OBJECT_SMITH_DESC": "..." (the panel's line under the name, optional)
+```
+
+The terminal's numbers are in its `params`: `offers` (how many cards), `rarities` (weights of each card's rarity; the
+pack is then drawn as in a chest) and `prices` (by rarity, at difficulty 1; they grow with it like the chests').
+`Content.map_objects.terminal.params.prices.white = 20.0` changes one. The hook `trade.offers` changes what one terminal
+sells, `object.choose` sees or stops a choice, `chest.roll` sees each card drawn (`tier` "terminal" or "exchanger").
+`world.take_item(player, id, count)` takes copies away, `world.objects.roll_item(tier, rarity weights, without)` draws a
+card as a chest does.
+
 ## Passing items
 
 On the character sheet (Tab) G (`drop_item`) drops one copy of the item under the cursor. It lies in the
@@ -1939,6 +1974,8 @@ during a run unless a handler lowers it.
 | `object.use` | `world, player, id, def_id, position, cancel` and mutable `cost, gold, rarities, health` (share of health), `chance, item_chance`: a player uses a map object |
 | `object.used` | same, plus `won` (false: a paid try that gave nothing) and `item` (the id it threw out, may be empty; whoever takes it fires `item.picked`); for a deferred object, when it is completed |
 | `item.trigger` | `world, owner, item, trigger, stacks, cancel`: an item's behaviour is about to act (ItemDef.triggers); cancel to stop it |
+| `object.choose` | `world, player, id, def_id, position, key` (mutable), `cancel`: a player has picked a row of a map object's panel of choices; a use that goes through fires `object.used` |
+| `trade.offers` | `world, id, def_id, offers` (mutable): a terminal has drawn what it sells, `[item id, price at difficulty 1, buyer's name or empty]` each |
 | `item.drop` | `world, player, item, cancel`: a player is about to drop one copy |
 | `item.dropped` | `world, player, item, position` |
 | `item.taken` | `world, player, item`: a dropped item was picked up (not `item.picked`, which is for new items) |
