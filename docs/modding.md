@@ -152,7 +152,7 @@ pack's file table without mounting it, so no manifest is needed.
 
 ## In the mods menu
 
-`mod.json` may say more about the mod (since API 1.15):
+`mod.json` may say more about the mod (since API 1.16):
 
 ```json
 "description": {"ru": "Что делает мод", "en": "What the mod does"},
@@ -223,7 +223,7 @@ never checked. Private repositories are not supported.
 | Call | Registers |
 | --- | --- |
 | `api.stat({...})` | Stat: `id`, `default`, `min`, `max`, `percent`, `unit`, `flag`, `group`, `headline` |
-| `api.access_preset({...})` | A ready set of accessibility settings: `id`, `name_key`, `values` (setting → value), offered with the game's own (see [Accessibility](#accessibility), since API 1.12) |
+| `api.access_preset({...})` | A ready set of accessibility settings: `id`, `name_key`, `values` (setting → value), offered with the game's own (see [Accessibility](#accessibility), since API 1.16) |
 | `api.rarity({...})` | Rarity: `id` (its name is `RARITY_<ID>` in `lang/ru.json`), `color`, `weight` (how often enemies get its items; chests have their own weights), `pickup_sound`, `mark` and `blind_colors` (see [Accessibility](#accessibility)) |
 | `api.pack({...})` | Pack of cards: `id`, `weight` (its chance against the other packs in a chest, default 100; 0: never), `color` (its accent in the item browser); its name is `PACK_<ID>` in `lang/ru.json`, a description `PACK_<ID>_DESC` is optional. Core has `base`, the cards that only raise stats (`mods/core/base_pack.gd`), `harvest`, on hit and on kill (`mods/core/harvest_pack.gd`), `brink`, risk, movement and abilities (`mods/core/brink_pack.gd`), and `innate`, what characters start with (`mods/core/innate_pack.gd`). Every pack with items gets a page in the item browser (hook `items.page`) |
 | `api.item({...})` | Item (a card): `id`, `pack` (id of the pack it belongs to; without one neither chests nor the director give it, which is right only for the own items of elites and bosses, made `hidden`), `rarity`, `stats` (value per copy), `mana_stats` and `mana_neutral` (see [Stats and item texts](#stats-and-item-texts)), `values` (numbers of its behaviour), `triggers` (what it does, see [Items that act](#items-that-act)), `enemy_allowed`, `chest_allowed`, `droppable` (see Passing items), `ability` (id of the ability it grants), `enemy_attacks` (attacks an enemy carrying it uses, see Bosses), `hidden`, `innate` (see Movement), `mounts`, `particles`, `particle_color` (see [Accessories](#accessories)) |
@@ -424,7 +424,7 @@ the strength (0 to 1) that effects put on by this hit should have.
 
 ## Damage types
 
-The game's own types are `physical`, `magical` and `pure`. A mod adds more (since API 1.13, a `both` mod); its name is
+The game's own types are `physical`, `magical` and `pure`. A mod adds more (since API 1.16, a `both` mod); its name is
 `DAMAGE_TYPE_<ID>` in the mod's texts.
 
 ```gdscript
@@ -446,7 +446,7 @@ sees it as `ctx.type`.
 
 ## Currencies and prices
 
-A currency (since API 1.13) is money beside gold: the server keeps what each player has, clients are told their own, and
+A currency (since API 1.16) is money beside gold: the server keeps what each player has, clients are told their own, and
 the HUD, the character sheet and the end screen show it. Its name is `CURRENCY_<ID>`.
 
 ```gdscript
@@ -470,7 +470,7 @@ stay, the other one does not count it as found (`item.passed`, not `item.picked`
 
 ## Objectives
 
-A goal shown to everybody (since API 1.13): a line in the HUD with its progress, a mark in the world with the distance.
+A goal shown to everybody (since API 1.16): a line in the HUD with its progress, a mark in the world with the distance.
 Any way of winning is made of these, `world.finish_run` and `world.evacuation.start`; `mods_src/example_relay` is the
 full example.
 
@@ -487,7 +487,7 @@ own way (the HUD parts `objectives` and `objective_marks` are the game's).
 
 ## Pages and HUD parts of your own
 
-`api.screen` (since API 1.13, any side that draws) registers a page; `ModScreen.open(id, data)` shows it over the game or
+`api.screen` (since API 1.16, any side that draws) registers a page; `ModScreen.open(id, data)` shows it over the game or
 the menu. While it is open the mouse is free and the hero takes no input, Esc, gamepad B and its button close it, and the
 gamepad reaches its controls by focus. Its title is `SCREEN_<ID>`.
 
@@ -526,7 +526,7 @@ api.on("run.summary", func(ctx: Dictionary) -> void:
 
 A mode or a mod may also give the screen its own `title` (a translation key, instead of won or lost) and `facts`
 (beside the time). Currencies are listed on each player's card by themselves. What a mod wants in the profile goes into
-`run.record` (server, since API 1.13): put it under `record.mods[your id]`; a mode with `"records": false` leaves no
+`run.record` (server, since API 1.16): put it under `record.mods[your id]`; a mode with `"records": false` leaves no
 record at all.
 
 ## Player profile
@@ -635,7 +635,7 @@ Each planet has its own creatures. `"fauna"` of a planet names them with their w
 weathers: of the enemies with `"faction": "fauna"` only those named are bought there, at those weights. Enemies of other
 factions (the army, a mod's machines) and of none go everywhere, at their own `weight`. A planet without a list, like the
 first one, has every enemy at its own `weight`; so give a creature `"weight": 0.0` when it lives only where it is named.
-(Since API 1.12.)
+(Since API 1.16.)
 
 ```gdscript
 api.planet({"id": "ice", "fauna": {"frost_tick": 1.0, "yeti": 0.3}})  # no spiders, wisps or golems there
@@ -928,7 +928,7 @@ bunny hop: it adds `HOP_GAIN` m/s, up to `HOP_MAX_MULT` times the walking or spr
 `PlayerMotor.TUNING`. To let items change one, register a stat of that name with the game's value as its default
 (`api.stat({"id": "gravity", "default": 24.0, "min": 1.0})`): then each body goes by its own.
 
-**Walls and ceilings.** `surface_walk` (> 0) lets a body run on them (`SurfaceWalk`): it takes hold of a wall it walks,
+**Walls and ceilings** (since API 1.16). `surface_walk` (> 0) lets a body run on them (`SurfaceWalk`): it takes hold of a wall it walks,
 jumps or leaps into and of a ceiling it jumps up to, goes round inner and outer edges with the same key held, and is back
 to the ordinary step on something flat. A jump pushes off, crouch lets go, a blow or a dash throws it off. Such a body is
 lower (`SurfaceWalk.BODY_HEIGHT`) wherever it stands. `SurfaceWalk.normal(player.motor)` is the surface it is on, zero on
@@ -1204,7 +1204,7 @@ api.sound({"id": "spike_hit", "files": ["sounds/spike_01.wav", "sounds/spike_02.
 | `loop` | Plays until stopped (only through `Sfx.loop`) |
 | `max_distance` | Metres a sound played at a point carries (default 40) |
 | `priority` | Above 0 it plays even when the game is short of voices (48 at once) |
-| `subtitle` | Translation key of what the sound tells ("A war horn"), written with where it comes from when the player turned subtitles on (see [Accessibility](#accessibility), since API 1.12). Leave it out for a sound that tells nothing the eyes don't |
+| `subtitle` | Translation key of what the sound tells ("A war horn"), written with where it comes from when the player turned subtitles on (see [Accessibility](#accessibility), since API 1.16). Leave it out for a sound that tells nothing the eyes don't |
 
 Definitions name their sounds: `AbilityDef.sound`, `EnemyDef.attack_sound` and `death_sound`,
 `ProjectileDef.hit_sound`, `RarityDef.pickup_sound`, `EffectDef.sound` (where the effect takes hold). The game plays these ids by itself, so registering one
@@ -1376,7 +1376,7 @@ api.character({"id": "berserker", "items": {"axe": 1, "armor_plate": 2}})
 ```
 
 `stats` gives the character's body values of its own instead of the stats' defaults (`"stats": {"move_speed": 4.5,
-"speed_up_time": 0.3}`: slower than the rest and gathering speed, as the spearman does); items add to them.
+"speed_up_time": 0.3}`: slower than the rest and gathering speed, as the spearman does); items add to them (since API 1.16, as are `speed_up_time` and a character's `rig` and `without`).
 
 A weapon swung with the hero's combo gets its weight from three calls (the knives in `mods/core/main.gd` are the
 full example):
@@ -1397,7 +1397,7 @@ back from under his foot: `DashTrail`), let go when the windup is over, instead 
 
 ### Machines with legs
 
-A model without clips can be moved by code: give the character a `rig` (`WalkerRig`; `mods/core/walker.gd` is the full
+A model without clips can be moved by code (since API 1.16): give the character a `rig` (`WalkerRig`; `mods/core/walker.gd` is the full
 example). Every foot stays where it was put down until its turn to step and finds the floor, a wall or an edge by itself,
 the body hangs between the feet on springs, and the turret on top points where the player aims.
 
@@ -1619,13 +1619,13 @@ id), `build` (`func(model: Node3D) -> Animation`), or `clip` alone (another clip
 - The clips are made for the skeleton they are exported with: `player.glb`'s for the hero, your own for a model of
   your own. The character selection shows them only when they are registered for a `state`.
 
-**Held keys and a gauge** (since API 1.13). `"tick": func(motor, frame, held, delta, player)` runs every frame on the
+**Held keys and a gauge** (since API 1.16). `"tick": func(motor, frame, held, delta, player)` runs every frame on the
 server and the owning client for every ability a player has, with whether its key is down: charging, channelling,
 overheating. Keep its state in `motor`. `"gauge": func(player) -> Dictionary` (`{value: 0..1, color, text}`) is drawn in
 the ability's slot.
 
 **Stats in a definition.** `api.character` and `api.enemy` take `"stats": {"frost_resist": 50.0}`: what the body has
-before any item (since API 1.13). For a character the number stands instead of the stat's default; for an enemy it is
+before any item (since API 1.16). For a character the number stands instead of the stat's default; for an enemy it is
 added to what the game gives that body (its health, armour, speed and damage), else to the default.
 
 ## Map objects
@@ -1869,7 +1869,7 @@ server decides who is still inside. `shape`:
 | `vines` | Seizes the nearest enemies, holds them up and throws them at the players in turn; bosses are never taken | `radius` (how far it reaches), `count`, `per_player`, `duration` (of all `count` throws), `summon` (whom it pulls out of the ground when too few are near), `throws` (id of the `circle` attack a thrown enemy comes down as) |
 
 **An effect on the hit.** `"effect": "<effect id>"` is left on every player the attack hits and does not dodge, for
-`effect_time` seconds (without it, the effect's own `duration`; since API 1.12). The grabber's `grabbed` slows the legs
+`effect_time` seconds (without it, the effect's own `duration`; since API 1.16). The grabber's `grabbed` slows the legs
 and leaves the jump and the dash.
 
 A telegraph lying where the tide covers the ground is drawn on the sea above it, so that it is seen; the hit is still
@@ -1919,13 +1919,13 @@ whose model is animated; a model without them plays its `attack` clip. The boss'
 during its telegraph the same way, and a boss model with `roar` and `death` clips bellows on a new phase and
 stays lying for a while when killed. See `tools/blender/ANIMATION.md`.
 
-**Phases that count.** A phase may hold the boss at its threshold and change more than items (since API 1.13):
+**Phases that count.** A phase may hold the boss at its threshold and change more than items (since API 1.16):
 `"gate": true` (one great blow stops there instead of jumping over the phase), `"immune": 2.0` (seconds nothing hurts it,
 then `boss.phase_started`) and `"attacks": ["frost_ring"]` (replaces what its items gave; `[]` none). `boss.phase` may
 change `immune` and `attacks`, and clients hear `boss.changed` for their own bar.
 
 **Which bosses a planet has.** A planet's `"boss": "frost_queen"` (or an array) names them; `"boss": []` leaves no
-boss point at all (the planet is won some other way, see [Objectives](#objectives), since API 1.13). A boss may also
+boss point at all (the planet is won some other way, see [Objectives](#objectives), since API 1.16). A boss may also
 name planets itself, `boss: {"planets": ["ashen_coast"]}`, and waits there beside the planet's own.
 
 **Finales.** When the boss dies, `finale.start` runs with the boss's `finale`. `victory` wins the run at once.
@@ -2812,7 +2812,7 @@ func _rain(world: World) -> void:
 ### Keeping it with a saved run
 
 A run is saved as everybody arrives on a planet, and may be gone on with after the game was closed. Put what your mod
-keeps of the run into `run.save` and take it back in `run.load` (since API 1.13):
+keeps of the run into `run.save` and take it back in `run.load` (since API 1.16):
 
 ```gdscript
 func _mod_init() -> void:
@@ -2967,7 +2967,7 @@ dictionary through a match. The hook `hint.show` changes or cancels any hint. Fo
 
 ## Settings of your own
 
-A mod declares a setting in one call (since API 1.14); it is listed on the settings page under the mod's name, kept
+A mod declares a setting in one call (since API 1.16); it is listed on the settings page under the mod's name, kept
 with the player's settings and reached by gamepad like the game's own.
 
 ```gdscript
@@ -3015,7 +3015,7 @@ The player sets the size of the interface and of texts, a colour-blind palette, 
 "fewer flashes and motion", hold or switch for held buttons, the crosshair and outlines (the section
 "Доступность" of the settings). Most of it reaches a mod by itself: its controls scale with the interface, its
 theme font sizes and `Label3D`s with the text, its items take rarity colours and shapes, its items on the ground and
-enemies get the outlines. What a mod still does (since API 1.12):
+enemies get the outlines. What a mod still does (since API 1.16):
 
 ```gdscript
 # A sound that tells something: a subtitle, with its direction, for who can't hear it.

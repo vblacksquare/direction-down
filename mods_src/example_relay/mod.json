@@ -3,7 +3,7 @@
 	"name": "Example: The Relay (another way to win)",
 	"version": "1.0.0",
 	"author": "Direction Down",
-	"api": "1.13",
+	"api": "1.16",
 	"side": "both",
 	"entry": "main.gd",
 	"languages": ["ru"],
