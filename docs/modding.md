@@ -618,6 +618,8 @@ func _pull(ctx: Dictionary) -> void:
 it, the player has to choose one), `hold`. A `both` mod's key travels with the player's input: `ActionDef.pressed(frame, id)` in the
 hooks above, and `action.pressed` on the server for one without `hold`. A `client` mod reads its own with
 `Input.is_action_just_pressed(def.action())`. The mods together have room for 24 keys the server knows.
+On a gamepad the action takes the button named in `pad` if it is free, else a free one of the d-pad's left and right,
+else it is on the ability wheel (see "Gamepad"); a `client` mod that reads the key itself gets all of these.
 
 Two stats change the slide, for any item (no item of the base game uses them now):
 
@@ -1944,6 +1946,33 @@ api.command({
 | `target` | Array of body references: as `player`, or `enemies`, `aim` |
 | `a\|b\|c` | One of these words |
 | `item`, `enemy`, `elite`, `effect`, `stat` and the other kinds of `list` | An id of that kind |
+
+## Gamepad
+
+A mod needs no code to work with a gamepad.
+
+- **Buttons.** An ability (`api.ability`) and an action (`api.action`) may name their default button in `pad`: `a`,
+  `b`, `x`, `y`, `lb`, `rb`, `lt`, `rt`, `l3`, `r3`, `view`, `dpad_up`, `dpad_down`, `dpad_left`, `dpad_right`.
+  Without it an ability goes by what it is (`bind` `mouse_left`: `rt`; `mouse_right`: `lt`; `movement`: `rb`;
+  `special`: `y`). The triggers are shared, as the mouse buttons are; a button that is taken gives way to another
+  free one, and what is left without one is on the **wheel** (held with `lb`), so there is no limit on abilities.
+  The player moves them about in the settings or on the wheel itself.
+- **Menus.** Buttons, sliders, lists, switches and text fields a mod adds to a page are reached with the d-pad like
+  the game's. A `Control` that shows something only under the mouse gets `focus_mode = Control.FOCUS_ALL` and a
+  `tooltip_text`, or the meta `"pad_tip"` (`func() -> Dictionary`, a `HoverTip`). A full-screen page of a mod's
+  own joins the group `"focus_screen"` (a `Modal` is in it already); it may have `pad_back()`, `pad_tab(step)`
+  (LB and RB), `pad_focus() -> Control`, `pad_look(stick, zoom, delta)` and `pad_reset()`.
+- **Hints.** Name a key with `Binds.hint(action)` (abilities: `AbilityBinds.key_text(id)`), not with a fixed
+  letter: it gives the key or the pad's button, whichever the player used last. `Gamepad.active` says which.
+- **Looks of it.** Client hooks:
+
+| Hook | Data |
+|---|---|
+| `pad.rumble` | `kind` (`hurt`, `blow`, `quake`, `warning`, `roar`, or a mod's own), `weak, strong, seconds, cancel`: the gamepad is about to shake |
+| `pad.aim_assist` | `player, target` (position), `scale` (of the turning), `pull` (yaw, pitch this frame), `strength, cancel`: the help in aiming is about to turn the camera |
+
+A client mod shakes the pad with `Rumble.play(kind, scale)` and adds kinds to `Rumble.kinds`
+(`[weak, strong, seconds]`); the player's switch and strength hold for them too.
 
 ## Player settings
 

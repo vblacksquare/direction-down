@@ -17,6 +17,7 @@ var _first: Button
 
 
 func _init(p_field: LineEdit) -> void:
+	super()
 	field = p_field
 	name = "PadKeyboard"
 

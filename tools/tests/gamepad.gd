@@ -49,6 +49,7 @@ func _run() -> void:
 	await _check_sprint()
 	_check_hints()
 	await _check_wheel()
+	await _check_sheet()
 	_check_bindings()
 	_check_rumble()
 	await _check_disconnect()
@@ -208,6 +209,49 @@ func _check_wheel() -> void:
 	_check("nine abilities and more fit: eight a page", PadWheel.PAGE, 8)
 	Binds.rebind_pad(dash, Binds.pad_named("rb"))
 	Binds.rebind_pad(grasp, Binds.pad_named("y"))
+
+
+## The character sheet: View opens it, the d-pad goes over what has a tip, X drops the item under the cursor
+## (and does not interact), B closes it.
+func _check_sheet() -> void:
+	_world.give_item(_me, "armor_plate")
+	_me.hp = _me.stats["max_health"]
+	var hud := Hud.new()
+	add_child(hud)
+	hud.world = _world
+	var dropped: Array = []
+	hud._sheet.drop_requested.connect(func(id: String) -> void: dropped.append(id))
+	TestPad.button(JOY_BUTTON_BACK, true)
+	await _drawn()
+	TestPad.button(JOY_BUTTON_BACK, false)
+	await _drawn()
+	_check("View opens the sheet", hud._sheet.visible, true)
+	_check("... with a cursor on something", hud._tip.visible, true)
+	var found := false
+	var seen := {}
+	for dir: JoyButton in [JOY_BUTTON_DPAD_LEFT, JOY_BUTTON_DPAD_DOWN, JOY_BUTTON_DPAD_RIGHT, JOY_BUTTON_DPAD_UP,
+			JOY_BUTTON_DPAD_RIGHT, JOY_BUTTON_DPAD_DOWN]:
+		for i in 12:
+			if found:
+				break
+			TestPad.tap(dir)
+			await _drawn()
+			seen[hud._pad.current] = true
+			found = hud._sheet.hovered_item() == "armor_plate"
+	_check("the d-pad goes from entry to entry", seen.size() > 3, true)
+	_check("... and reaches the items", found, true)
+	TestPad.button(JOY_BUTTON_X, true)
+	await get_tree().physics_frame
+	_check("X drops it", dropped, ["armor_plate"])
+	_check("... and interacts with nothing", int(_frame()[NetConst.F_BUTTONS]) & NetConst.BTN_INTERACT, 0)
+	TestPad.button(JOY_BUTTON_X, false)
+	await _tick()
+	TestPad.tap(JOY_BUTTON_B)
+	await _drawn()
+	_check("B closes the sheet", hud._sheet.visible, false)
+	_me.sheet_open = false
+	hud.queue_free()
+	await _drawn()
 
 
 func _check_bindings() -> void:

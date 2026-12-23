@@ -59,7 +59,7 @@ are unverified for everything here.
 | Requirement | Status | Proof |
 |---|---|---|
 | Free aim over the shoulder | done | `src/game/player.gd`, `t/pause_camera` |
-| Gamepad aim assist | missing | marked "later" |
+| Gamepad aim assist | done † | slows and pulls near enemies, strength in settings, 0 off; `aim_assist.gd`, `t/gamepad`; feel not judged on a real pad |
 | Health, mana, regen, armor, magic resist, evasion, barriers, 3 damage types, lifesteal; mods add stats | done | `t/stats`, `api.stat` |
 | Crit chance without a cap (double crits), crit multiplier | done | `src/server/combat.gd`, `t/stats` |
 | Burn, poison, bleed, slow, freeze, stun, armor break; stacking; mods add effects | done | `mods/core/main.gd`, `t/stats` |
@@ -144,7 +144,7 @@ Some registered sounds are never played (barrier, double jump, countdown tick an
 | Full description on hovering an icon (pause or Tab) | done | holding Tab frees the cursor: items, abilities, stats and effects tell everything on hover |
 | End screen: result, time, difficulty, per player stats, killer with items, again / menu | done † | `run_summary_screen.gd`, `t/run_summary` |
 | Every key rebindable | done | `t/settings`; hints name the bound key (`t/screens`) |
-| Gamepad | missing | marked "later" |
+| Gamepad | done † | every action and menu, rebinding, ability wheel, hints, rumble; `gamepad.gd`, `pad_nav.gd`, `t/gamepad`, `t/gamepad_menus`; only tried with simulated events |
 | Russian only, all text through translation keys; mods add languages | partly | mod translations load, but there is no language setting (a mod has to call `set_locale`) |
 
 ## 14. Multiplayer

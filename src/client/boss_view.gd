@@ -124,6 +124,7 @@ func add_telegraph(data: Dictionary) -> void:
 	var origin: Vector3 = data.points[0]
 	if data.sound != "":
 		Sfx.play_at(data.sound, origin)
+	_warn_hands(data)
 	var node := Node3D.new()
 	var fill := Node3D.new()
 	add_child(node)
@@ -177,6 +178,16 @@ func add_telegraph(data: Dictionary) -> void:
 				fill.add_child(growing)
 	entry.fill = fill
 	_animate_attack(data)
+
+
+## A blow of the boss on its way to the local player is felt on the gamepad before it lands.
+func _warn_hands(data: Dictionary) -> void:
+	var p: Player = world.local_player
+	if p == null or not p.alive or state.stage != "fight" or data.enemy != state.slot:
+		return
+	var reach := float(data.reach if data.shape == "cone" else data.radius) + 3.0
+	if (data.points as Array).any(func(at: Vector3) -> bool: return p.position.distance_to(at) <= reach):
+		Rumble.play("warning")
 
 
 ## A mod's shape: its outline round every point, and the same growing to it.
@@ -288,7 +299,10 @@ func _jolt(def: EnemyAttackDef, data: Dictionary) -> void:
 			Fx.shockwave(world.fx_root(), at, data.radius, EffectLoad.shine([at]))
 		if p:
 			var reach := float(data.reach if data.shape == "cone" else data.radius) + JOLT_REACH
-			p.shake = maxf(p.shake, JOLT * clampf(1.0 - p.position.distance_to(at) / reach, 0.0, 1.0))
+			var near := clampf(1.0 - p.position.distance_to(at) / reach, 0.0, 1.0)
+			p.shake = maxf(p.shake, JOLT * near)
+			if near > 0.0:
+				Rumble.play("quake", near)
 
 
 ## How fast an attack of the enemy in `slot` (-1: nobody's) runs, as on the server (EnemyAttacks).
@@ -350,9 +364,11 @@ func _announce(before: Dictionary) -> void:
 	if stage == "arriving":
 		world.hud.toast(tr("HUD_BOSS_ARRIVES") % boss_name, Palette.DANGER)
 		Sfx.play("boss_roar")
+		Rumble.play("roar")
 	elif stage == "fight" and state.phase > 1 and state.phase != before.phase:
 		world.hud.toast(tr("HUD_BOSS_PHASE_UP") % boss_name, Palette.DANGER)
 		Sfx.play("boss_roar")
+		Rumble.play("roar")
 	elif stage == "dead":
 		world.hud.toast(tr("HUD_BOSS_DEFEATED") % boss_name)
 

@@ -192,24 +192,29 @@ func move(dir: Vector2) -> void:
 	if dir.x != 0.0 and owner is OptionButton:
 		_cycle(owner as OptionButton, int(dir.x))
 		return
-	var controls: Array[Control] = []
-	var rects: Array[Rect2] = []
+	# In a list first to its own end, then out of it: what is scrolled away lies, on paper, under the rest of the
+	# page. A list is entered at what shows of it.
+	var own := _scroll_of(owner, screen)
+	var inside: Array[Control] = []
+	var outside: Array[Control] = []
 	for c in focusables(screen):
 		if c == owner:
 			continue
-		# A list is entered at what shows of it, not at what is scrolled away under another part of the page.
 		var list := _scroll_of(c, screen)
-		if list and not list.is_ancestor_of(owner) and not list.get_global_rect().intersects(c.get_global_rect()):
-			continue
-		controls.append(c)
-		rects.append(c.get_global_rect())
-	var i := neighbour(owner.get_global_rect(), rects, dir)
-	if i >= 0:
-		_focus(controls[i])
-	elif dir.y != 0.0:
-		var scroll := _scroll_of(owner, screen)
-		if scroll:
-			scroll.scroll_vertical += int(dir.y * SCROLL_STEP)
+		if own and list == own:
+			inside.append(c)
+		elif list == null or list.get_global_rect().intersects(c.get_global_rect()):
+			outside.append(c)
+	for controls: Array[Control] in [inside, outside]:
+		var rects: Array[Rect2] = []
+		for c in controls:
+			rects.append(c.get_global_rect())
+		var i := neighbour(owner.get_global_rect(), rects, dir)
+		if i >= 0:
+			_focus(controls[i])
+			return
+	if dir.y != 0.0 and own:
+		own.scroll_vertical += int(dir.y * SCROLL_STEP)
 
 
 ## The rect that lies the way `dir` from `from`: the nearest ahead, one in the same row or column first.
@@ -225,7 +230,10 @@ static func neighbour(from: Rect2, rects: Array[Rect2], dir: Vector2) -> int:
 			continue
 		var gap := maxf(0.0, maxf(r.position[across] - from.end[across], from.position[across] - r.end[across]))
 		var run := maxf(0.0, r.position[along] - from.end[along] if dir[along] > 0.0 else from.position[along] - r.end[along])
-		var score := run + gap * 4.0 + ahead * 0.05 + absf(r.get_center()[across] - from.get_center()[across]) * 0.1
+		# Sideways keeps to its row. Up and down go to the next row, whichever side of the page its control is on:
+		# in a list of settings a switch at the right edge is not beside the slider over it.
+		var score := run + gap * (4.0 if across == 1 else 0.4) + ahead * 0.05 \
+			+ absf(r.get_center()[across] - from.get_center()[across]) * 0.05
 		if score < best_score:
 			best = i
 			best_score = score
@@ -238,6 +246,8 @@ func _accept(screen: Node, down: bool) -> void:
 		if down:
 			_restore(screen)
 		return
+	if down:
+		_remember(screen, owner)  # where to come back to, should the press open a page or the keyboard
 	if owner is OptionButton:
 		if down:
 			_cycle(owner as OptionButton, 1)
@@ -291,6 +301,10 @@ static func _scroll_of(control: Control, screen: Node) -> ScrollContainer:
 	return null
 
 
+func _remember(screen: Node, owner: Control) -> void:
+	_last[screen.get_instance_id()] = [owner, focusables(screen).find(owner)]
+
+
 ## The focus where it was on this screen, else the control now in that place, else the screen's first.
 func _restore(screen: Node) -> void:
 	var controls := focusables(screen)
@@ -330,7 +344,7 @@ func _process(delta: float) -> void:
 			_restore(screen)
 			owner = _focus_of(screen)
 		if owner != null:
-			_last[screen.get_instance_id()] = [owner, focusables(screen).find(owner)]
+			_remember(screen, owner)
 		if _held != Vector2.ZERO:
 			_repeat -= real
 			if _repeat <= 0.0:
