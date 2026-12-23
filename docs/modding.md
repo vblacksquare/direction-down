@@ -982,7 +982,7 @@ api.ambience({"id": "bell", "kind": "call", "sound": "bell", "places": ["ruins"]
 | --- | --- |
 | `kind` | `"loop"` (default) or `"call"` |
 | `sound` | SoundDef id (default: the `id`); a looping one for a loop, on the `"Ambience"` bus. A call with 3 files or more never plays the same file twice in a row. `""` removes the layer of this `id` |
-| `places` | Where: `any` (default), `open`, `growth` (tall grass), `water`, `ruins`, `height`, `underwater`, `border` (near the fog round the map). As loud (a call: as likely) as the most there is of any of them. Under water, layers without `underwater` are faint |
+| `places` | Where: `any` (default), `open`, `growth` (tall grass), `water`, `ruins`, `height`, `underwater`, `border` (near the fog round the map), `sea` (towards the open sea of a coast, or where its tide lies). As loud (a call: as likely) as the most there is of any of them. Under water, layers without `underwater` are faint |
 | `weather`, `not_weather` | Only in these WeatherDef ids; not in these |
 | `planets` | Only on these PlanetDef ids (`""`: the first planet); empty: on any |
 | `min_difficulty`, `max_difficulty` | Only while the run's difficulty is between these |
@@ -992,8 +992,9 @@ api.ambience({"id": "bell", "kind": "call", "sound": "bell", "places": ["ruins"]
 | `shy` | 0 to 1: how much a fight hushes it (default: 1 for a call, 0 for a loop) |
 | `fades` | -1 to 1: how much of it is gone once the planet is spent; below 0 it comes out more. 1 for the living, below 0 for wind |
 
-A planet may name its own set: `api.planet({"id": "ice", "ambience": ["planet", "frogs"], ...})` hears those and no
-others (their `planets` do not matter then); without the list it hears every layer that names no planet, or names it.
+A planet may name its own set: `api.planet({"id": "ice", "ambience": ["planet", "frogs"], ...})` hears those (their
+`planets` do not matter then) and whatever names it in `planets`, so another mod can add to it; without the list it
+hears every layer that names no planet, or names it. The base game's coast (`ashen_coast`) has its own set.
 
 The planet answers to the run. How much of it is **spent** (`toll`, 0 to 1) grows with the difficulty and the kills:
 calls get further apart, what `fades` goes, and late in a run little but the wind is left. A **fight** (enemies within
@@ -1021,7 +1022,7 @@ The player's "ambient life" graphics setting turns it off (the low preset does, 
 ```gdscript
 api.ambient_life({"id": "snail", "model": "models/snail.glb", "count": 6, "places": ["water"],
 	"weather": ["rain"], "speed": 0.1, "flee": 2.0, "fades": 1.0})
-# A planet of its own: only these.
+# A planet of its own: only these, and whatever names it.
 api.planet({"id": "ice", "ambient_life": ["snail", "ash"]})
 ```
 

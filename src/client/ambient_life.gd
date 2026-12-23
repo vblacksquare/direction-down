@@ -217,7 +217,7 @@ func _count_out(at: Vector3) -> void:
 	var boss_dead: bool = world.boss_view != null and world.boss_view.state.stage == "dead"
 	toll = AmbienceMix.toll(world.difficulty, kills, boss_dead)
 	var ctx := {"world": world, "places": places, "toll": toll, "share": {}, "planet": planet.id if planet else "",
-		"own": planet.ambient_life if planet else [], "weather": weather, "difficulty": world.difficulty}
+		"own": planet.ambient_life.duplicate() if planet else [], "weather": weather, "difficulty": world.difficulty}
 	if Hooks.has_handlers("ambient_life.update"):
 		Hooks.emit("ambient_life.update", ctx)
 	var under: bool = float(places.get("underwater", 0.0)) > 0.5

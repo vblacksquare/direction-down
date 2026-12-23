@@ -1,7 +1,7 @@
 class_name AmbiencePlaces
 extends RefCounted
 ## What surrounds a listener on a level, each as 0..1: "open", "growth", "water", "ruins", "height", "underwater",
-## "border" (AmbienceDef.PLACES). Read from the level's layout; a few samples a call, meant for a few calls a second.
+## "border", "sea" (AmbienceDef.PLACES). Read from the level's layout; a few samples a call, meant for a few calls a second.
 
 ## Water is looked for on rings this far out, metres; as loud as it gets within the first.
 const WATER_RINGS: Array[float] = [4.0, 10.0, 18.0]
@@ -9,6 +9,11 @@ const WATER_REACH := 24.0
 ## A tower or ruin is fully there this close to its footprint and gone this far from it, metres.
 const RUINS_NEAR := 4.0
 const RUINS_FAR := 30.0
+## The open sea (LevelGenerator.Layout.sea) is faintly heard everywhere and fully this close to its edge of the map,
+## metres, fading to the faint from this far.
+const SEA_FAINT := 0.3
+const SEA_NEAR := 20.0
+const SEA_FAR := 140.0
 ## Height over the ground round about (mean of a ring this wide) from which the wind picks up, and is at its full.
 const HEIGHT_RING := 24.0
 const HEIGHT_FROM := 3.0
@@ -42,8 +47,12 @@ func _init(level: Level) -> void:
 func around(p: Vector3, eye: Vector3) -> Dictionary:
 	var layout := _level.layout
 	var under := 0.0
-	var surface := layout.water_at(eye.x, eye.z)
-	if surface > LevelGenerator.WATER_NONE and layout.is_water(eye.x, eye.z):
+	var surface := layout.water_at(eye.x, eye.z) if layout.is_water(eye.x, eye.z) else LevelGenerator.WATER_NONE
+	# The tide's sea, where it has come over the ground.
+	var tide := _level.tide
+	if tide and tide.height > layout.terrain_at(eye.x, eye.z):
+		surface = maxf(surface, tide.height)
+	if surface > LevelGenerator.WATER_NONE:
 		under = clampf((surface - eye.y) / 0.4, 0.0, 1.0)
 	var water := _water(p)
 	var ruins := _ruins_near(p)
@@ -53,7 +62,7 @@ func around(p: Vector3, eye: Vector3) -> Dictionary:
 	var border := smoothstep(BORDER_REACH, 4.0, edge)
 	var open := clampf(1.0 - maxf(maxf(growth, ruins), water * 0.8), 0.0, 1.0)
 	return {"open": open, "growth": growth, "water": water, "ruins": ruins, "height": height,
-		"underwater": under, "border": border}
+		"underwater": under, "border": border, "sea": _sea(p)}
 
 
 func _water(p: Vector3) -> float:
@@ -66,6 +75,26 @@ func _water(p: Vector3) -> float:
 			if layout.is_water(p.x + cos(a) * ring, p.z + sin(a) * ring):
 				return clampf(1.0 - (ring - WATER_RINGS[0]) / (WATER_REACH - WATER_RINGS[0]), 0.0, 1.0)
 	return 0.0
+
+
+## The sea of a coast: the open one past the edge of the map, and the tide while it lies about the listener.
+func _sea(p: Vector3) -> float:
+	var layout := _level.layout
+	var out := 0.0
+	if layout.sea != Vector2.ZERO:
+		var edge := _level.map_half - Vector2(p.x, p.z).dot(layout.sea)
+		out = lerpf(SEA_FAINT, 1.0, smoothstep(SEA_FAR, SEA_NEAR, edge))
+	var tide := _level.tide
+	if tide == null:
+		return out
+	if tide.height > layout.terrain_at(p.x, p.z):
+		return 1.0
+	for ring in WATER_RINGS:
+		for i in 8:
+			var a := TAU * i / 8.0 + ring
+			if tide.height > layout.terrain_at(p.x + cos(a) * ring, p.z + sin(a) * ring):
+				return maxf(out, clampf(1.0 - (ring - WATER_RINGS[0]) / (WATER_REACH - WATER_RINGS[0]), 0.0, 1.0))
+	return out
 
 
 func _ruins_near(p: Vector3) -> float:

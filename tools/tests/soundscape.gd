@@ -102,7 +102,8 @@ func _check_filters() -> void:
 	_check("... too early and too late", [def.belongs("", [], "rain", 1.0), def.belongs("", [], "rain", 3.5)],
 		[false, false])
 	_check("a planet's own list takes it from anywhere", def.belongs("ash", ["x"], "rain", 2.5), true)
-	_check("... and keeps the rest out", def.belongs("", ["y"], "rain", 2.5), false)
+	_check("... and keeps the rest out", def.belongs("ash", ["y"], "rain", 2.5), false)
+	_check("... but for what names that planet", def.belongs("", ["y"], "rain", 2.5), true)
 	_check("it is as loud as the most there is of its places", def.presence({"water": 0.2, "ruins": 0.7}), 0.7)
 
 

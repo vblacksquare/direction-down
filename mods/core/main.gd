@@ -92,9 +92,9 @@ func _mod_init() -> void:
 	_elite_content.register()
 	_register_level()
 	Weather.register(api)
-	AshenCoast.register(api)
 	Ambience.register(api)
 	Life.register(api)
+	AshenCoast.register(api)  # after them: it is made of their sounds
 	GroundMarkKinds.register(api)
 	Hints.register(api)
 	# Knife kills restore a bit of mana.

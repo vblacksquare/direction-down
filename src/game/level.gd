@@ -242,11 +242,14 @@ func chest_point(r: RandomNumberGenerator, high_share: float = 0.35) -> Vector3:
 
 func ground_point(r: RandomNumberGenerator) -> Vector3:
 	var p := Vector3.ZERO
-	for attempt in 40:
+	for attempt in 200:
 		var x := r.randf_range(-map_half + 5.0, map_half - 5.0)
 		var z := r.randf_range(-map_half + 5.0, map_half - 5.0)
 		p = Vector3(x, layout.terrain_at(x, z), z)
 		if _chest_spot_ok(p):
+			break
+		# After 40 misses whatever is there will do, unless the sea comes over it: nothing is ever lost to the tide.
+		if attempt >= 39 and not (tide and tide.floods(p)):
 			break
 	return p
 
@@ -264,7 +267,7 @@ func high_points() -> Array[Vector3]:
 		# The box is only an outline: the stone itself may be lower there.
 		top.y = minf(top.y, height_at(top.x, top.z))
 		if top.y - layout.terrain_at(top.x, top.z) < HIGH_MIN or layout.is_water(top.x, top.z, 1.0) \
-				or target_rect.grow(3.0).has_point(Vector2(top.x, top.z)):
+				or target_rect.grow(3.0).has_point(Vector2(top.x, top.z)) or (tide and tide.floods(top)):
 			continue
 		if Reachability.from_ground(self, top):
 			_high.append(top)

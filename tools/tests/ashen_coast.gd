@@ -9,6 +9,7 @@ extends Node
 const ID := "ashen_coast"
 const SEEDS := [2, 11, 29]
 const SPOTS := 300
+const PLACEMENT_SEEDS := [2, 11, 29, 47, 88, 131, 700, 1234]
 const DT := 1.0 / 30.0
 
 var _world: World
@@ -38,6 +39,7 @@ func _physics_process(_delta: float) -> void:
 	_check_clock()
 	for s: int in SEEDS:
 		_check_seed(s)
+	_check_placements()
 	_check_slows()
 	_check_client()
 	print("[test] ashen_coast: %s" % ("ok" if _failed == 0 else "%d failed" % _failed))
@@ -59,6 +61,19 @@ func _check_registry() -> void:
 	_check("its own scatter and horizon", [str(PlanetDef.dress("scatter").bush[0]).contains("ashen_coast"),
 		str(PlanetDef.dress("vista")[0].path).contains("ashen_coast")], [true, true])
 	_check("weather of its own odds", WeatherClock.chances(_planet).storm > WeatherClock.chances(null).storm, true)
+	var heard := Content.ambiences.values().filter(func(d: AmbienceDef) -> bool:
+		return d.belongs(ID, _planet.ambience, "clear", 3.0)).map(func(d: AmbienceDef) -> String: return d.id)
+	var living := Content.ambient_life.values().filter(func(d: LifeDef) -> bool:
+		return d.belongs(ID, _planet.ambient_life, "clear", 3.0)).map(func(d: LifeDef) -> String: return d.id)
+	_check("it sounds of the sea, the wind and the harbours",
+		["coast_surf", "coast_wind", "coast_harbour"].filter(func(i: String) -> bool: return i not in heard), [])
+	_check("... and has spray and its shells", ["coast_spray", "shellback"].filter(func(i: String) -> bool:
+		return i not in living), [])
+	_check("no meadow by the sea: no insects, grass, moths or midges",
+		["field", "growth", "insects"].filter(func(i: String) -> bool: return i in heard)
+		+ ["midges", "spores", "hopper", "duskmoth"].filter(func(i: String) -> bool: return i in living), [])
+	_check("the first planet hears none of the coast's",
+		Content.ambiences["coast_surf"].belongs("", [], "clear", 3.0), false)
 
 
 func _check_clock() -> void:
@@ -128,6 +143,46 @@ func _check_seed(s: int) -> void:
 	_check(tag + "spots for chests are reached (lost at most 1 in 100)", lost <= SPOTS / 100, true)
 	_check(tag + "... and dry", wet, 0)
 	level.free()
+
+
+## Chests, terminals, the exchanger, altars, nests and outposts: nothing is put where the sea comes.
+func _check_placements() -> void:
+	var server := _world.level
+	var kinds := {}
+	var camps := 0
+	var wet: Array[String] = []
+	for s: int in PLACEMENT_SEEDS:
+		var level := Level.new()
+		_world.add_child(level)
+		level.build(s, false, {"planet": ID})
+		_world.level = level
+		_world.rng.seed = s
+		_world.stages.info.seed = s
+		_world.objects.spawn()
+		_world.camps.plan()
+		for o: Dictionary in _world.objects.list.values():
+			kinds[o.kind] = true
+			if level.tide.floods(o.pos):
+				wet.append("seed %d: %s at %s" % [s, o.kind, o.pos])
+		for camp: Dictionary in _world.camps.list:
+			camps += 1
+			var def: CampDef = Content.camps[camp.kind]
+			for k in Camps.RING_CHECKS:
+				var at: Vector3 = camp.center + Vector3(def.radius, 0.0, 0.0).rotated(Vector3.UP, TAU * k / Camps.RING_CHECKS)
+				at.y = level.height_at(at.x, at.z)
+				if level.tide.floods(at):
+					wet.append("seed %d: the ring of %s at %s" % [s, camp.kind, at])
+		_world.objects.spawn()
+		_world.camps.clear()
+		_world.level = server
+		level.free()
+	_world.stages.info.seed = SEEDS[0]
+	_world.objects.spawn()
+	_world.camps.plan()
+	_check("the terminals, the exchanger and the altars were looked at",
+		["terminal", "exchanger", "altar_blood", "altar_chance", "altar_challenge"].filter(func(k: String) -> bool: return not kinds.has(k)), [])
+	_check("... and nests and outposts", camps > 0, true)
+	_check("none of it stands where the sea comes", wet, [] as Array[String])
 
 
 func _target(level: Level) -> Vector3:

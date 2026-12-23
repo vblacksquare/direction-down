@@ -95,13 +95,35 @@ const AIR := {
 }
 
 
+## What is heard and what moves on the coast (PlanetDef.ambience, ambient_life): the sea, the wind and the harbours'
+## creaking, and none of the first planet's meadow.
+const AMBIENCE := ["planet", "coast_surf", "coast_wind", "ruins", "height", "underwater", "border", "coast_harbour",
+	"surfacing", "bird", "stone", "collapse", "howl"]
+const LIFE := ["shellback", "farwing", "coast_spray", "ash"]
+
+
 static func register(api: ModApi) -> void:
 	# The horn that says the sea is coming back.
 	api.sound({"id": "tide_horn", "files": ["sounds/boss/boss_warning_01.wav"], "volume_db": -9.0, "priority": 1,
 		"pitch_random": 0.0, "volume_random_db": 0.0})
 	api.planet({"id": ID, "atmosphere": AIR, "rules": RULES, "common_pieces": false, "blocks": DIR,
 		"textures": DIR + "/textures", "scatter": DIR + "/scatter", "vista": DIR + "/vista", "tide": TIDE,
+		"ambience": AMBIENCE, "ambient_life": LIFE,
 		"weather": {"clear": 2.0, "rain": 4.0, "storm": 2.5}, "shape": shape})
+	_surroundings(api)
+
+
+## The coast's own layers and life, made of the sounds and models the game has.
+static func _surroundings(api: ModApi) -> void:
+	api.ambience({"id": "coast_surf", "sound": "amb_water", "places": ["sea", "water"], "volume_db": 2.0,
+		"planets": [ID]})
+	api.ambience({"id": "coast_wind", "sound": "amb_height", "places": ["open", "border"], "volume_db": -6.0,
+		"fades": -0.3, "planets": [ID]})
+	api.ambience({"id": "coast_harbour", "kind": AmbienceDef.CALL, "sound": "call_metal", "places": ["ruins", "sea"],
+		"weight": 1.6, "cooldown": 28.0, "distance": Vector2(25.0, 70.0), "height": Vector2(0.0, 8.0), "planets": [ID]})
+	api.ambient_life({"id": "coast_spray", "kind": LifeDef.DRIFT, "model": "res://mods/core/models/life/mote.glb",
+		"count": 70, "places": ["sea"], "speed": 1.4, "color": Color(0.74, 0.78, 0.84), "height": Vector2(0.2, 2.6),
+		"size": Vector2(0.5, 1.0), "fades": -0.2, "planets": [ID]})
 
 
 ## PlanetDef.shape: wears the flat ground down to tidal flats and channels and drops one side of the world into the

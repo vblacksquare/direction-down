@@ -96,7 +96,7 @@ func _look(player: Node3D) -> Dictionary:
 	if world.level and world.level.weather:
 		weather = world.level.weather.at(world.run_time).weather
 	var ctx := {"world": world, "places": places, "toll": AmbienceMix.toll(world.difficulty, kills, _boss_stage == "dead"),
-		"fight": fighting, "volume": {}, "planet": planet.id if planet else "", "own": planet.ambience if planet else [],
+		"fight": fighting, "volume": {}, "planet": planet.id if planet else "", "own": planet.ambience.duplicate() if planet else [],
 		"weather": weather, "difficulty": world.difficulty}
 	if Hooks.has_handlers("ambience.update"):
 		Hooks.emit("ambience.update", ctx)

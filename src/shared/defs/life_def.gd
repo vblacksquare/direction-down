@@ -74,9 +74,10 @@ func _init(d: Dictionary = {}, p_mod_id: String = "") -> void:
 	mod_id = p_mod_id
 
 
-## Whether it belongs to this planet ("" the first), weather and difficulty. `own`: the planet's own list, if it has one.
+## Whether it belongs to this planet ("" the first), weather and difficulty. `own`: the planet's own list, if it has one;
+## what names the planet in its `planets` belongs to it too, so a mod can add to such a planet.
 func belongs(planet: String, own: Array, weather_id: String, difficulty: float) -> bool:
-	if not own.is_empty() and id not in own:
+	if not own.is_empty() and id not in own and planet not in planets:
 		return false
 	if own.is_empty() and not planets.is_empty() and planet not in planets:
 		return false
