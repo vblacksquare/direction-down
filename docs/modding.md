@@ -1694,7 +1694,7 @@ during a run unless a handler lowers it.
 | `projectile.back` | a returning projectile reached its owner: `position, damage` |
 | `boss.activate` | `world, player, def_id, position, cancel`: a player activated the boss point; change `def_id` to bring another boss |
 | `boss.spawned` | `world, enemy (slot), def_id` |
-| `boss.phase` | `world, enemy, def_id, phase` (1 = the first), `items` (mutable: what the phase gives) |
+| `boss.phase` | `world, enemy, def_id, phase` (1 = the first), `items` (mutable: what the phase gives), `tide` (mutable: where the phase calls the sea) |
 | `boss.killed` | `world, enemy, def_id` |
 | `finale.start` | `world, finale` (the boss's, default `victory`), `def_id, cancel`: `victory` wins the run at once, `evacuation` brings the landing zone and the void fog; cancel to stage your own ending, and end the run yourself with `world.finish_run(true)` |
 | `evacuation.start` | `world, position, rules` (mutable: the rules `evacuation_*` and what the boss changed): the boss is dead and the ship aims |
