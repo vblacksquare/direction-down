@@ -606,7 +606,7 @@ func _pull(ctx: Dictionary) -> void:
 | `move.velocity` | same without `cancel`, plus `velocity` (mutable): what the game made of the keys, gravity, jumps and slides, right before the body moves by it |
 | `move.after` | `body, frame, stats, motor, delta`: the step is made; `motor.grounded` is this step's |
 | `dials.changed` | `world`: a dial or a rule has been changed (`Dials.of(id)`), on the server and then on every client |
-| `weather.choose` | `seed, stage, planet, data, n` (how many came before it), `time` (of the run, when it sets in), `before`, `weather` (id, mutable), `seconds` (mutable): which weather comes next; go only by what is in here, or the players will have different weather |
+| `weather.choose` | `seed, stage, planet, data, n` (how many came before it), `time` (of the run, when it sets in), `before`, `weather` (id, mutable), `seconds` (mutable; `INF`: it stays): which weather comes next; go only by what is in here, or the players will have different weather |
 <!-- move-hooks:end -->
 
 **Keys.** `api.action` adds a key to the settings page: `id`, `bind` (default key, as for abilities; if something has
@@ -1476,6 +1476,7 @@ api.mode({"id": "expedition", "planet": "ice"})
 | `blocks`, `textures`, `scatter`, `vista` | Folders as for `api.level_blocks` and the others, for this planet only. What it lacks comes from the first planet |
 | `common_pieces` | `true`: it is also built of the pieces made for no planet in particular. A piece names its own in `planets` |
 | `weather` | Weather id -> its chance here (`{"rain": 3, "storm": 1}`); what is not named never comes. Without it all kinds come |
+| `weather_change` | The chance that the weather changes, once, while the level is played (0.2); 0: never |
 | `generator` | `func(run_seed, pieces, rules) -> LevelGenerator.Layout` instead of the game's |
 
 A generator runs on the server and on every client and must make the same of the same arguments: take random numbers
@@ -1492,7 +1493,8 @@ something incomplete is reported, and the game's generator steps in.
 
 ## Weather
 
-The base game has `clear`, `rain` and `storm` (`mods/core/weather.gd`). One turns into the next every few minutes.
+The base game has `clear`, `rain` and `storm` (`mods/core/weather.gd`). A level keeps the weather
+it begins with; with a chance of 20 % it turns once into another (`weather_change` of the planet).
 Which one comes follows from the level's seed and the time of the run, so everybody sees the same and nothing is sent.
 It changes looks and sound only; a mod that wants more asks `world.level.weather.at(world.run_time)`, on the server too.
 
@@ -1505,7 +1507,7 @@ api.weather({"id": "snow", "weight": 2.0, "cover": 0.9, "cover_color": Color(0.8
 | Field | Meaning |
 | --- | --- |
 | `weight` | Its chance against the others, unless the planet has its own; 0: only when `weather.choose` names it |
-| `min_time`, `max_time` | How long it lasts, seconds |
+| `min_time`, `max_time` | If a level begins with it and its weather changes: after how many seconds, between these two |
 | `air` | `LevelAtmosphere.DEFAULTS` key -> what the planet's own value is multiplied by, a number or a `Color`. It fits every planet; the sun stays where it is |
 | `fall` | What comes down, the keys of `WeatherDef.FALL`: `count`, `color`, `width`, `length` (as long as wide: a flake that tumbles), `speed`, `wind`, `sway`, `vary`, `splashes`, `embers` (share that glows), `ember_color`. Without it nothing falls |
 | `wet` | 0 to 1: the ground darkens, shines and gets puddles |
@@ -1514,7 +1516,7 @@ api.weather({"id": "snow", "weight": 2.0, "cover": 0.9, "cover_color": Color(0.8
 | `lightning` | Seconds between two strokes on average; 0: none |
 | `sound`, `thunder_sound` | A loop heard everywhere; the thunder |
 
-`weather.choose` may change every choice; it runs on every computer, so the mod has to be `both` and go by what is in the
+`weather.choose` may change every choice, and with `seconds` make the weather change more often; it runs on every computer, so the mod has to be `both` and go by what is in the
 context only. On clients `weather.changed` and `weather.strike` tell what goes on. A shader of a mod can include
 `res://src/client/weather_surface.gdshaderinc` (after `meadow.gdshaderinc`) to get wet and covered like the ground.
 `--weather=rain` keeps one kind all the time, for a look at it.

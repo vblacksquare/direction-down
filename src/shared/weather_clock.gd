@@ -1,10 +1,13 @@
 class_name WeatherClock
 extends RefCounted
-## When which weather comes on a level, and where its lightning strikes. It follows from the level's seed and the time of
+## When which weather comes on a level, and where its lightning strikes. A level keeps the weather it begins with, or
+## (PlanetDef.weather_change) it turns once into another. It follows from the level's seed and the time of
 ## the run alone, so the server and every client, also one that joins late, have the same weather and nothing is sent.
 
 ## Seconds one weather takes to turn into the next.
 const CHANGE := 14.0
+## The chance that the weather of a level changes at all, unless its planet has another.
+const CHANGE_CHANCE := 0.2
 ## No weather at all: what a level has when no mod registers any.
 const NONE := ""
 ## Lightning strikes this far (metres) from the middle of the map.
@@ -31,11 +34,12 @@ func _init(p_seed: int, info: Dictionary = {}) -> void:
 ## The weather at `time` seconds of the run: {"weather": id, "before": id, "blend": 0..1 of the way from `before`,
 ## "from", "to": when this spell began and ends, "n": how many came before it}.
 func at(time: float) -> Dictionary:
-	time = maxf(time, 0.0)
+	var start := float(_info.get("time", 0.0))
+	time = maxf(time, start)
 	if _now.is_empty() or time < _now.from:
 		_rng.seed = hash([_seed, "weather"])
 		_before = {}
-		_now = _next({}, 0.0)
+		_now = _next({}, start)
 	while time >= _now.to:
 		_before = _now
 		_now = _next(_now, _now.to)
@@ -89,7 +93,8 @@ func _next(last: Dictionary, from: float) -> Dictionary:
 	if picked == NONE:
 		picked = _pick(odds)
 	var def: WeatherDef = Content.weathers.get(picked)
-	var seconds := _rng.randf_range(def.min_time, def.max_time) if def else 600.0
+	var changes := _rng.randf() < (planet.weather_change if planet else CHANGE_CHANCE)
+	var seconds := _rng.randf_range(def.min_time, def.max_time) if def and n == 0 and changes else INF
 	var ctx := {"seed": _seed, "stage": _info.get("stage", 0), "planet": _info.get("planet", ""), "data": _info.get("data", {}),
 		"n": n, "time": from, "before": last.get("weather", NONE), "weather": picked, "seconds": seconds}
 	Hooks.emit("weather.choose", ctx)

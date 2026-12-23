@@ -38,42 +38,60 @@ func _check_clock() -> void:
 	var seen := {}
 	var last := ""
 	var twice := 0
-	var changes := 0
-	for s in 40:
+	var changed := 0
+	var most := 0
+	for s in 1000:
 		var clock := WeatherClock.new(s)
 		last = ""
 		var t := 0.0
-		while t < 1200.0:
+		var spells := 0
+		while t < 36000.0:
 			var now := clock.at(t)
 			if now.weather == last:
 				twice += 1
 			last = now.weather
 			seen[last] = int(seen.get(last, 0)) + 1
-			changes += 1
+			spells += 1
 			t = now.to
+		changed += int(spells > 1)
+		most = maxi(most, spells)
 	_check("all kinds come", seen.size(), 4)
 	_check("never the same twice running", twice, 0)
 	_check("rain comes most", seen.values().max(), seen.rain)
-	var c := WeatherClock.new(5)
+	_check("the weather changes once at most", most, 2)
+	_check("... on one level in five (%d of 1000)" % changed, changed > 160 and changed < 240, true)
+	var c := _changing()
 	var first := c.at(0.0)
 	_check("a run begins in full weather", first.blend, 1.0)
 	var next := c.at(first.to + WeatherClock.CHANGE * 0.5)
 	_check("one turns into the next", [next.before, next.blend > 0.3 and next.blend < 0.7], [first.weather, true])
 	_check("... completely", c.at(first.to + WeatherClock.CHANGE).blend, 1.0)
+	_check("... and stays", c.at(36000.0).weather, c.at(first.to).weather)
+	var later := WeatherClock.new(c._seed, {"time": 600.0})
+	_check("a later level of the run begins with its own first weather", later.at(600.0),
+		{"weather": first.weather, "before": first.weather, "blend": 1.0, "from": 600.0, "to": 600.0 + first.to, "n": 0})
+
+
+## A clock whose weather changes, into `into` if given.
+func _changing(into: String = "") -> WeatherClock:
+	for s in 10000:
+		var clock := WeatherClock.new(s)
+		var first := clock.at(0.0)
+		if first.to < INF and (into == "" or clock.at(first.to).weather == into):
+			return clock
+	return null
 
 
 func _check_lightning() -> void:
-	var clock := WeatherClock.new(1)
-	var t := 0.0
-	while clock.at(t).weather != "storm":
-		t = clock.at(t).to
-	var spell := clock.at(t)
-	var whole := clock.strikes(t, spell.to - 0.01)
+	var clock := _changing("storm")
+	var t: float = clock.at(0.0).to
+	var end := t + 150.0
+	var whole := clock.strikes(t, end)
 	_check("a storm has lightning", whole.size() > 4, true)
 	var parts: Array = []
 	var at := t
-	while at < spell.to - 0.01:
-		var to := minf(at + 0.37, spell.to - 0.01)
+	while at < end:
+		var to := minf(at + 0.37, end)
 		parts.append_array(clock.strikes(at, to))
 		at = to
 	_check("frame by frame none is lost or doubled", parts, whole)
@@ -85,6 +103,10 @@ func _check_chances() -> void:
 	Content.planets["wet"] = PlanetDef.new({"id": "wet", "weather": {"rain": 1.0}})
 	var clock := WeatherClock.new(3, {"planet": "wet"})
 	_check("a planet has its own weather", [clock.at(0.0).weather, clock.at(2000.0).weather], ["rain", "rain"])
+	for chance: float in [0.0, 1.0]:
+		Content.planets["wet"] = PlanetDef.new({"id": "wet", "weather_change": chance})
+		_check("... and its own chance of a change: %s" % chance, range(50).all(func(s: int) -> bool:
+			return (WeatherClock.new(s, {"planet": "wet"}).at(0.0).to < INF) == (chance > 0.0)), true)
 	Content.planets.erase("wet")
 	var force := func(ctx: Dictionary) -> void:
 		ctx.weather = "flakes"
@@ -111,6 +133,11 @@ func _check_air() -> void:
 
 
 func _check_client() -> void:
+	# All kinds in turn.
+	var turn := func(ctx: Dictionary) -> void:
+		ctx.weather = Content.weathers.keys()[ctx.n % Content.weathers.size()]
+		ctx.seconds = 120.0
+	Hooks.on("weather.choose", turn)
 	var level := Level.new()
 	add_child(level)
 	level.build(1, true)
@@ -154,6 +181,7 @@ func _check_client() -> void:
 				c._process(1.0)
 				c.free()
 	_check("lightning is drawn", strokes > 2, true)
+	Hooks.off("weather.choose", turn)
 	level.free()
 
 
