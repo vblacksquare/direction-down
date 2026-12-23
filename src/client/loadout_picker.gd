@@ -3,9 +3,18 @@ class_name LoadoutPicker
 ## listed too, with what opens it. Nothing is shown for a character that has neither.
 
 
-static func add_to(box: VBoxContainer, character: String, stage: MenuStage) -> void:
-	_add(box, character, "kit", stage)
-	_add(box, character, "skin", stage)
+## `changed` is called once a choice has been made and saved.
+static func add_to(box: VBoxContainer, character: String, stage: MenuStage, changed: Callable = Callable()) -> void:
+	_add(box, character, "kit", stage, changed)
+	_add(box, character, "skin", stage, changed)
+
+
+## What the character starts with here: its chosen kit, if that is open, else its usual items.
+static func start_items(def: CharacterDef) -> Dictionary:
+	var kit := str(Profile.data.loadout.get(def.id, {}).get("kit", ""))
+	if Content.kits.has(kit) and Achievements.is_open("kit", kit):
+		return (Content.kits[kit] as KitDef).items
+	return def.items
 
 
 ## The ids of a kind there are for the character.
@@ -17,7 +26,7 @@ static func choices(character: String, kind: String) -> Array:
 		func(d: SkinDef) -> String: return d.id)
 
 
-static func _add(box: VBoxContainer, character: String, kind: String, stage: MenuStage) -> void:
+static func _add(box: VBoxContainer, character: String, kind: String, stage: MenuStage, changed: Callable) -> void:
 	var ids := choices(character, kind)
 	if ids.is_empty():
 		return
@@ -53,7 +62,9 @@ static func _add(box: VBoxContainer, character: String, kind: String, stage: Men
 		_describe(note, kind, id)
 		if kind == "skin" and stage:
 			stage.dress(Achievements.skin_of(character))
-		Achievements.send_claim())
+		Achievements.send_claim()
+		if changed.is_valid():
+			changed.call())
 	box.add_child(choice)
 	box.add_child(note)
 

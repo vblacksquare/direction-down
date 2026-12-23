@@ -316,6 +316,17 @@ func _check_screens() -> void:
 	_check("the closed one is listed and cannot be taken", [kits.item_count, kits.is_item_disabled(1),
 		kits.selected], [2, true, 0])
 	box.queue_free()
+	var cyborg: CharacterDef = Content.characters.cyborg
+	var loadout: Variant = Profile.data.loadout.duplicate(true)
+	var override := Achievements.override
+	Profile.data.loadout = {"cyborg": {"kit": "cyborg_salvaged"}}
+	Achievements.override = "closed"
+	_check("the panel lists the usual items while the chosen kit is closed", LoadoutPicker.start_items(cyborg),
+		cyborg.items)
+	Achievements.override = "open"
+	_check("... and the kit's once it is open", LoadoutPicker.start_items(cyborg).has("pistol"), true)
+	Achievements.override = override
+	Profile.data.loadout = loadout
 
 	var list := UnlockList.new()
 	add_child(list)
