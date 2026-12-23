@@ -201,8 +201,9 @@ var lod_every := LOD_EVERY
 ## How many plain enemies of a horde take the full step every step, how many full steps a step those behind them share,
 ## and how many cheap steps a step the deepest share. Smaller is cheaper and coarser (LoadControl halves them at its worst).
 var horde_full := 600
-## Enemies alive up to which nobody is simulated coarsely, in a horde or not.
-var horde_live := 300
+## Enemies alive up to which nobody is simulated coarsely, in a horde or not. As horde_full: below that all take the full
+## step anyway, and ranking them would cost for nothing.
+var horde_live := 600
 var horde_near := 600
 var horde_deep := 500
 ## Per slot: the step a member of a horde is looked at again, and the metres to its target it is counted at in _ranks
