@@ -145,7 +145,7 @@ func _check_group() -> void:
 	var at := boss.point()
 	var one := boss.call_boss("rotten_treant", at + Vector3(12.0, 0.0, 0.0), {"group": "twins"})
 	var two := boss.call_boss("rotten_treant", at + Vector3(-12.0, 0.0, 0.0), {"group": "twins", "finale": "mine"})
-	_tick(3.0)
+	_tick(4.0)
 	_finales.clear()
 	_cancel_finale = true
 	_kill(boss.fight(one).slot)

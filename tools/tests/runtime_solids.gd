@@ -28,6 +28,8 @@ func _ready() -> void:
 	_api.map_object({"id": "test_watched", "body_size": Vector3.ZERO, "update": func(_node: Node3D, o: Dictionary) -> void:
 		_updates.append([o.id, o.state.get("on", false), o.used])})
 	_api.planet({"id": "test_hut", "generator": _lay_out})
+	# The checks act on what they spawn at once: nothing here waits for it to come into the world (enemy_appear.gd).
+	Hooks.on("enemy.spawned", func(ctx: Dictionary) -> void: ctx.world.enemies.settle(ctx.enemy))
 	_world = World.new()
 	add_child(_world)
 	_world.setup_server(1)

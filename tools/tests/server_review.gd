@@ -104,6 +104,24 @@ func _check_shots_at_big_enemies() -> void:
 	_check("a splash shot that hits it hurts it", _shoot_at("rotten_treant", "boulder", 1.8, at), 50.0)
 	_check("... a golem too", _shoot_at("golem", "boulder", 2.0, at), 50.0)
 	_check("... a spider once, not twice", _shoot_at("spider", "boulder", 0.35, at), 50.0)
+	# A tall body is hit at its feet and its head as in its middle, by whatever measures to it.
+	var e := _world.enemies
+	for id: String in ["rotten_treant", "army_beacon"]:
+		e.clear()
+		var i := e.spawn(id, at, {}, 1.0)
+		var tall := e.height_of(i)
+		var wide := e.radius_of(i)
+		var from := e.pos[i] - Vector3(wide + 6.0, 0.0, 0.0)
+		var met: Array = []
+		for y: float in [0.6, tall * 0.5, tall - 0.6, tall + 0.4]:
+			met.append(not e.raycast(from + Vector3(0.0, y, 0.0), Vector3.RIGHT, 40.0).is_empty())
+		_check("%s: a ray at its feet, middle and head, not over it" % id, met, [true, true, true, false])
+		_check("... one from above comes down on its head", e.raycast(e.pos[i] + Vector3(0.0, tall + 5.0, 0.0),
+			Vector3.DOWN, 40.0).size(), 2)
+		_check("... one past it does not meet it", e.raycast(from + Vector3(0.0, 1.0, wide * 1.2 + 0.2), Vector3.RIGHT, 40.0), [])
+		_check("... a blow from the ground beside it reaches", i in e.in_cone(e.pos[i] + Vector3(-wide - 1.5, 0.9, 0.0),
+			Vector3.RIGHT, 2.6, 0.5), true)
+	e.clear()
 
 
 ## A player's projectile flies level at `height` above a `def_id` standing at `at`; returns the damage done.

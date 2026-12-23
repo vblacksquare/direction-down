@@ -1786,6 +1786,11 @@ func center_of(i: int) -> Vector3:
 	return pos[i] + Vector3(0.0, height_of(i) * 0.5, 0.0)
 
 
+## Where a blow or a shot at the height `y` meets the body of enemy i: the point of its axis nearest to it (EnemyBody).
+func core_at(i: int, y: float) -> Vector3:
+	return EnemyBody.core(pos[i], height_of(i), radius_of(i), y)
+
+
 ## Nearest enemy hit by a ray: [index, distance] or [].
 ## seen: where a player sees each slot (LagCompensation.seen_by), empty for where the enemies are.
 ## wide: with nobody right on the ray, one it passes this close to (metres from the body) is hit too.
@@ -1803,14 +1808,10 @@ func _raycast(origin: Vector3, dir: Vector3, max_dist: float, seen: PackedVector
 	for i in size:
 		if alive[i] == 0 or (spare and sides.side[i] == EnemySides.PLAYERS and sides.spared(i)):
 			continue
-		var r := radius_of(i) * 1.2 + wide
 		if not seen.is_empty() and seen[i] == LagCompensation.UNSEEN:
 			continue
-		var oc := center_of(i) - origin if seen.is_empty() else seen[i] + Vector3(0.0, height_of(i) * 0.5, 0.0) - origin
-		var t := oc.dot(dir)
-		if t < 0.0 or t > best_t:
-			continue
-		if oc.length_squared() - t * t <= r * r:
+		var t := EnemyBody.along(origin, dir, best_t, pos[i] if seen.is_empty() else seen[i], height_of(i), radius_of(i), wide)
+		if t >= 0.0:
 			best = i
 			best_t = t
 	return [] if best < 0 else [best, best_t]
@@ -1989,8 +1990,7 @@ func in_cone(origin: Vector3, forward: Vector3, reach: float, cos_half_angle: fl
 			continue
 		if not seen.is_empty() and seen[i] == LagCompensation.UNSEEN:
 			continue
-		var d := center_of(i) - origin if seen.is_empty() \
-			else seen[i] + Vector3(0.0, height_of(i) * 0.5, 0.0) - origin
+		var d := EnemyBody.core(pos[i] if seen.is_empty() else seen[i], height_of(i), radius_of(i), origin.y) - origin
 		var dist := d.length()
 		if dist > reach + radius_of(i):
 			continue

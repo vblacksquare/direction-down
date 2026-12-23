@@ -119,7 +119,7 @@ func _check_character() -> void:
 	_check("... with its items, and what was collected stays", [p.items.has(walker.items.keys()[0]),
 		p.items.get("armor_plate"), p.items.has("bone_spear")], [true, 2, false])
 	await _say_value("eval world.players.values()[0].stats.max_health", str(p.stats["max_health"]))
-	_check("... its body is the server's", p.size_scale(), 1.0)
+	_check("... its body is the server's", p.size_scale(), walker.size)
 	await _settle()
 	await get_tree().create_timer(3.0, true, false, true).timeout
 	_check("... and the client predicts it", _corrected(), true)

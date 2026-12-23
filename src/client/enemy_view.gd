@@ -423,10 +423,9 @@ func elite_at(from: Vector3, to: Vector3) -> Dictionary:
 			continue
 		var def := _defs[c[1]]
 		var size := _drawn_scale(c)
-		var d := (c[5] as Vector3).lerp(c[2], _progress(c, now)) + Vector3(0.0, def.height * size * 0.5, 0.0) - from
-		var t := d.dot(dir)
-		var r := def.radius * 1.2 * size
-		if t >= 0.0 and t < best and d.length_squared() - t * t <= r * r:
+		var t := EnemyBody.along(from, dir, best, (c[5] as Vector3).lerp(c[2], _progress(c, now)), def.height * size,
+			def.radius * size)
+		if t >= 0.0:
 			best = t
 			out = {"type": c[1], "elite": c[12], "slot": slot} if c[12] > 0 else {}
 	return out
@@ -719,7 +718,7 @@ func interrupt(slot: int) -> void:
 	p.hurt = true
 
 
-## The enemies drawn in front of a point, like EnemyWorld.in_cone: slot -> the middle of its body.
+## The enemies drawn in front of a point, like EnemyWorld.in_cone: slot -> where the blow meets its body.
 func in_cone(origin: Vector3, forward: Vector3, reach: float, cos_half_angle: float) -> Dictionary:
 	var out := {}
 	var flat := Vector3(forward.x, 0.0, forward.z).normalized()
@@ -730,7 +729,7 @@ func in_cone(origin: Vector3, forward: Vector3, reach: float, cos_half_angle: fl
 			continue
 		var def := _defs[c[1]]
 		var size := _size(c)
-		var at := (c[5] as Vector3).lerp(c[2], _progress(c, now)) + Vector3(0.0, def.height * size * 0.5, 0.0)
+		var at := EnemyBody.core((c[5] as Vector3).lerp(c[2], _progress(c, now)), def.height * size, def.radius * size, origin.y)
 		var d := at - origin
 		if d.length() > reach + def.radius * size:
 			continue
@@ -746,6 +745,17 @@ func centre_of(slot: int) -> Variant:
 		return null
 	return (c[5] as Vector3).lerp(c[2], _progress(c, Time.get_ticks_msec() / 1000.0)) \
 			+ Vector3(0.0, _defs[c[1]].height * _size(c) * 0.5, 0.0)
+
+
+## The enemy in a slot as it is drawn now: {"def_id", "position" (its feet), "yaw", "size" (beside an ordinary one of its
+## type), "health" (0 to 1)}; {} if there is none.
+func drawn(slot: int) -> Dictionary:
+	var c: Variant = cur.get(slot)
+	if c == null or c[1] >= _defs.size() or _dead.get(slot, -1) == c[0]:
+		return {}
+	var a := _progress(c, Time.get_ticks_msec() / 1000.0)
+	return {"def_id": _defs[c[1]].id, "position": (c[5] as Vector3).lerp(c[2], a), "yaw": lerp_angle(c[6], c[3], a),
+		"size": _size(c), "health": float(c[4])}
 
 
 ## What GroundTracks needs of the enemy in a slot, as it is drawn now; {} if there is none.
@@ -783,13 +793,12 @@ func _ray_hit(from: Vector3, to: Vector3, wide: float) -> Array:
 			continue
 		var def := _defs[c[1]]
 		var size := _size(c)
-		var d := (c[5] as Vector3).lerp(c[2], _progress(c, now)) + Vector3(0.0, def.height * size * 0.5, 0.0) - from
-		var t := d.dot(dir)
-		var r := def.radius * size * 1.2 + wide
-		if t >= 0.0 and t < best and d.length_squared() - t * t <= r * r:
+		var feet := (c[5] as Vector3).lerp(c[2], _progress(c, now))
+		var t := EnemyBody.along(from, dir, best, feet, def.height * size, def.radius * size, wide)
+		if t >= 0.0:
 			best = t
 			met = slot
-			middle = from + d
+			middle = EnemyBody.core(feet, def.height * size, def.radius * size, from.y + dir.y * t)
 	var at := from + dir * best
 	return [middle + (at - middle).limit_length(radius_of(met)) if met >= 0 and wide > 0.0 else at, met]
 

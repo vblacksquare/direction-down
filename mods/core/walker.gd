@@ -224,9 +224,8 @@ func _use_rail(world: World, caster: Dictionary, _stacks: int) -> void:
 		for i in world.enemies.size:
 			if world.enemies.alive[i] == 0 or first.enemy == i:
 				continue
-			var to := world.enemies.center_of(i) - from
-			var along := to.dot(way)
-			if along > 0.0 and along < far and (to - way * along).length() < world.enemies.radius_of(i) * 1.2 + RAIL_WIDE:
+			if EnemyBody.along(from, way, far, world.enemies.pos[i], world.enemies.height_of(i), world.enemies.radius_of(i),
+					RAIL_WIDE) > 0.0:
 				hits.append({"kind": "enemy", "id": i})
 		# Players of other teams stand in its way like enemies.
 		var team := world.team_of(caster.id)

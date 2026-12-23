@@ -146,6 +146,9 @@ What `api.after` returns.
 | `func fx_melee(p: Player, reach: float, half_angle: float, dir: Vector3, power: float, sound: String) -> int` | Client: a blow and what it hits |
 | `func fx_throw(p: Player, projectile_id: String, speed_mult: float = 1.0, charge: float = 0.0) -> void` | Client: throws a projectile's model |
 | `func fx_root() -> Node3D` | Client: the node effects hang on, for `Fx.play` |
+| `func drawn_enemy(slot: int) -> Dictionary` | Client, since 1.19: an enemy as it is drawn now: `{"def_id", "position", "yaw", "size", "health"}`, or {} |
+| `func boss_state(fight: int = 0) -> Dictionary` | Client, since 1.19: what it knows of a boss fight: `stage`, `def_id`, `slot`, `phase`, `hp`, `max_hp`, or {} |
+| `func leave_mark(mark_id: String, at: Vector3, size := Vector2.ZERO, yaw := 0.0) -> bool` | Client, since 1.19: leaves a mark (`api.ground_mark`) on the ground |
 
 ### Fx
 
@@ -232,6 +235,7 @@ Client: visual effects by id, see `api.vfx`.
 | `func add_items(i: int, extra: Dictionary) -> void` |  |
 | `func elite_of(i: int) -> EliteDef` | Its EliteDef, or null |
 | `func center_of(i: int) -> Vector3` | The middle of its body |
+| `func core_at(i: int, y: float) -> Vector3` | Where a shot or a blow at a height meets its body, on its axis (since 1.19) |
 | `func scale_of(i: int) -> float` | How many times as big as its type it is |
 | `func time_of(i: int) -> float` | ... and as fast its own time runs |
 | `func radius_of(i: int) -> float` |  |

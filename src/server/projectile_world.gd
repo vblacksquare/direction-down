@@ -284,7 +284,7 @@ func _body_at(i: int, p: Vector3, r: float, targets: Array) -> Dictionary:
 	var enemies := world.enemies
 	var best := -1
 	var best_gap := 0.0
-	var far := r + enemies.max_radius * 1.2 + 0.01
+	var far := r + enemies.max_radius * EnemyBody.THICK + 0.01
 	# An ally's shots never stop in allies, a player's only with friendly fire. With teams, another team's are fair game.
 	var spare := enemies.sides.allies > 0 and (owner[i] < 0 or not world.friendly_fire or world.teams.active)
 	if count < INDEX_FROM:
@@ -294,7 +294,7 @@ func _body_at(i: int, p: Vector3, r: float, targets: Array) -> Dictionary:
 			var q := enemies.pos[e]
 			if absf(q.x - p.x) > far or absf(q.z - p.z) > far:
 				continue
-			var gap := enemies.center_of(e).distance_to(p) - r - enemies.radius_of(e) * 1.2
+			var gap := enemies.core_at(e, p.y).distance_to(p) - r - enemies.radius_of(e) * EnemyBody.THICK
 			if gap <= best_gap and not _has_met(i, {"kind": "enemy", "id": e}):
 				best = e
 				best_gap = gap
@@ -309,7 +309,7 @@ func _body_at(i: int, p: Vector3, r: float, targets: Array) -> Dictionary:
 					var q := enemies.pos[e]
 					if absf(q.x - p.x) > far or absf(q.z - p.z) > far:
 						continue
-					var gap := enemies.center_of(e).distance_to(p) - r - enemies.radius_of(e) * 1.2
+					var gap := enemies.core_at(e, p.y).distance_to(p) - r - enemies.radius_of(e) * EnemyBody.THICK
 					if (gap < best_gap or (gap == best_gap and e > best)) and not _has_met(i, {"kind": "enemy", "id": e}):
 						best = e
 						best_gap = gap
@@ -346,7 +346,7 @@ func _side_body(i: int, p: Vector3, r: float) -> Dictionary:
 	var of_team := world.teams.of_body(world.decode_ref(owner[i])) if world.teams.active else ""
 	for e: int in among:
 		if enemies.alive[e] == 1 and (sides.side[e] != team[i] or Teams.apart(of_team, sides.team_id(e))) \
-				and enemies.center_of(e).distance_to(p) <= r + enemies.radius_of(e) * 1.2 \
+				and enemies.core_at(e, p.y).distance_to(p) <= r + enemies.radius_of(e) * EnemyBody.THICK \
 				and not _has_met(i, {"kind": "enemy", "id": e}):
 			return {"kind": "enemy", "id": e}
 	return {}

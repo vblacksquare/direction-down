@@ -642,10 +642,8 @@ func on_ray(mine: int, except: int, origin: Vector3, dir: Vector3, max_range: fl
 	for j: int in among:
 		if enemies.alive[j] == 0:
 			continue
-		var to := enemies.center_of(j) - origin
-		var t := to.dot(dir)
-		var r := enemies.radius_of(j) * 1.2
-		if j != except and t >= 0.0 and t < far and to.length_squared() - t * t <= r * r:
+		var t := EnemyBody.along(origin, dir, far, enemies.pos[j], enemies.height_of(j), enemies.radius_of(j))
+		if j != except and t >= 0.0:
 			best = {"slot": j, "distance": t}
 			far = t
 	return best

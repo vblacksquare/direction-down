@@ -26,6 +26,8 @@ func _ready() -> void:
 	info.id = "test"
 	_api = ModApi.new(info)
 	_register()
+	# The checks act on what they spawn at once: nothing here waits for it to come into the world (enemy_appear.gd).
+	Hooks.on("enemy.spawned", func(ctx: Dictionary) -> void: ctx.world.enemies.settle(ctx.enemy))
 	Hooks.on("director.spawn", func(ctx: Dictionary) -> void: ctx.cancel = true)
 	Hooks.on("enemy.killed", func(ctx: Dictionary) -> void:
 		_killed.append([ctx.attacker.duplicate(), ctx.def_id, ctx.tags.get("ally", -1)]))
