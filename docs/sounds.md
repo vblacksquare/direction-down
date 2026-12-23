@@ -136,6 +136,7 @@ Positional, with few voices each: with 300 enemies only the nearest few sound at
 | Id | When | Files |
 |---|---|---|
 | `chest_open`, `barrel_break`, `crate_break` | a chest opens, a barrel or a crate breaks (`MapObjectDef.sound`) | 3 each |
+| `altar_use` | an altar takes a price (`MapObjectDef.sound`) | 2 |
 | `item_drop`, `gold` | an item lands; the player's gold grows | 2, 4 |
 | `pickup_white`, `_green`, `_red`, `_yellow` | an item is picked up: the rarer, the longer the run of notes | 1 each |
 | `hud_message` (`chest_denied`) | a message for the player, such as not enough gold | 1 |

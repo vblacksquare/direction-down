@@ -196,6 +196,11 @@ another enemy after the first one's death: compare `gen` before using one you ke
 | `func nearest(pos: Vector3, max_dist: float = RANGE) -> Dictionary` | The nearest unused one, or {} |
 | `func cost_of(object: Dictionary) -> int` |  |
 | `func strike_ray(p: Player, from: Vector3, to: Vector3) -> void` | Server: a player's hit breaks what is on the line |
+| `static func health_share(object: Dictionary) -> float` | The share of current health the next try asks |
+| `static func health_price(hp: float, share: float) -> float` | ... and the points of it |
+| `func complete(object: Dictionary, p: Player = null) -> void` | Server: hands out the reward of a deferred deal |
+| `func refresh(object: Dictionary) -> void` | Server: sends an object's `state` to the clients |
+| `func tell(peer: int, object: Dictionary, key: String, values: Array = []) -> void` | Server: a short line on one player's screen, or everyone's |
 
 ### Pickups
 

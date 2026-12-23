@@ -53,18 +53,54 @@ static func make(def: MapObjectDef) -> Node3D:
 			top = 0.7 * def.scale
 	root.add_child(_soil(def.scale))
 	if def.cost > 0.0:
-		var label := Label3D.new()
+		var label := _price_label(top)
 		label.name = "Cost"
-		label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-		label.pixel_size = 0.006
-		label.font = HudStyle.display()
-		label.font_size = 48
-		label.outline_size = 7
-		label.outline_modulate = Color(Ink.INK, 0.9)
 		label.modulate = HudStyle.GOLD
-		label.position.y = top + 0.5
 		root.add_child(label)
+	if def.health_cost > 0.0:
+		var price := _price_label(top)
+		price.name = "Price"
+		price.modulate = Palette.DANGER
+		price.text = "-%d%% HP" % roundi(def.health_cost * 100.0)
+		root.add_child(price)
 	return root
+
+
+static func _price_label(top: float) -> Label3D:
+	var label := Label3D.new()
+	label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	label.pixel_size = 0.006
+	label.font = HudStyle.display()
+	label.font_size = 48
+	label.outline_size = 7
+	label.outline_modulate = Color(Ink.INK, 0.9)
+	label.position.y = top + 0.5
+	return label
+
+
+## An object that is still in use: its health price as it stands, and its light while it is awake.
+static func show_state(node: Node3D, def: MapObjectDef, object: Dictionary) -> void:
+	var price := node.get_node_or_null("Price") as Label3D
+	if price:
+		price.text = "-%d%% HP" % roundi(MapObjects.health_share(object) * 100.0)
+	var awake: bool = object.get("state", {}).get("awake", false)
+	var glow := Palette.glow(Palette.DANGER, BURST_ENERGY * 0.6) if awake else Palette.glow(_glow_color(def), NEON_ENERGY)
+	for mi in _meshes(node):
+		_set_neon(mi, glow)
+
+
+## A try: the stone shudders and sparks burst out.
+static func pulse(node: Node3D, def: MapObjectDef) -> void:
+	var model := node.get_node_or_null("Model") as Node3D
+	if model == null or not node.is_inside_tree():
+		return
+	var full := Vector3.ONE * def.scale
+	var shudder := model.create_tween()
+	for k in 3:
+		shudder.tween_property(model, "scale", full * Vector3(1.025, 0.965, 1.025), WINDUP / 6.0)
+		shudder.tween_property(model, "scale", full, WINDUP / 6.0)
+	shudder.tween_callback(func() -> void:
+		Fx.treasure(node, Vector3(0.0, def.body_size.y * 0.7, 0.0), _glow_color(def), EffectLoad.shine([node.global_position])))
 
 
 ## Used some time ago (a player who joins late): open, dark, no price; or gone.
@@ -72,8 +108,9 @@ static func set_used(node: Node3D, def: MapObjectDef) -> void:
 	if def.remove_on_use:
 		node.visible = false
 		return
-	if node.has_node("Cost"):
-		node.get_node("Cost").visible = false
+	for label: String in ["Cost", "Price"]:
+		if node.has_node(label):
+			node.get_node(label).visible = false
 	if node.has_node("Strip"):
 		node.get_node("Strip").visible = false
 	var dark := _spent(def)
@@ -91,8 +128,9 @@ static func open(node: Node3D, def: MapObjectDef) -> void:
 	if def.remove_on_use or model == null or not node.is_inside_tree():
 		set_used(node, def)
 		return
-	if node.has_node("Cost"):
-		node.get_node("Cost").visible = false
+	for label: String in ["Cost", "Price"]:
+		if node.has_node(label):
+			node.get_node(label).visible = false
 	var color := _glow_color(def)
 	# Its own copy of the glow: the shared one lights every other object too.
 	var neon := Palette.glow(color, NEON_ENERGY).duplicate() as ShaderMaterial

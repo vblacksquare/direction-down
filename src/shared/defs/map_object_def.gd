@@ -1,6 +1,6 @@
 class_name MapObjectDef
 extends RefCounted
-## Something that stands on the map and can be used once: a chest, a barrel, anything a mod adds.
+## Something that stands on the map and is used with the interact key: a chest, a barrel, an altar, anything a mod adds.
 ## The server places, sells and opens them (MapObjects); clients draw them (MapObjectView).
 ##
 ## How many appear: with a `group` (see ModApi.map_object_group) the group has one count and its members
@@ -22,8 +22,34 @@ var gold := 0.0
 ## Rarity weights of the item it gives ({} = no item), and the tier "chest.roll" handlers are told.
 var rarities: Dictionary = {}
 var roll_tier := ""
-## Server: func(world: World, player: Player, object: Dictionary), after the rest was given.
+## Server: func(world: World, player: Player, object: Dictionary), after the rest was given (`deferred`: instead of it).
 var on_use: Callable
+# --- Deals (altars) ----------------------------------------------------------
+## Times it gives its reward before it is spent.
+var uses := 1
+## Every paid try multiplies the price and the health share by this.
+var cost_growth := 1.0
+## Price in health: this share (0..1) of what the player has now. It never takes the last point.
+var health_cost := 0.0
+## Chance a paid try gives anything at all; a miss takes the price and does not count against `uses`.
+var chance := 1.0
+## Chance the item of `rarities` comes along with a successful try.
+var item_chance := 1.0
+## The reward is not given at once: the object stays busy until the mod calls world.objects.complete().
+var deferred := false
+## The item is thrown out once for every living player.
+var per_player := false
+## Numbers of your own for your callables.
+var params: Dictionary = {}
+## Server: func(world, player, object) -> String: a text key why it refuses, "" to let the player pay.
+var can_use: Callable
+## Client: func(world, player, object) -> String: the line by the interact key, instead of "Open: name — price".
+var hint: Callable
+## Server: func(world, player, object, result: Dictionary) -> Array: [text key, values...] the player is told after
+## a try; [] for nothing. result: won, cost, health, gold, item, spent.
+var report: Callable
+## Test bots use it.
+var bot := true
 ## Also opened by hitting it (weapons), within hit_radius metres of its centre.
 var breakable := false
 var hit_radius := 0.6
@@ -48,7 +74,7 @@ var rarity := ""
 var glow := Color(1.0, 0.75, 0.3)
 ## func(def: MapObjectDef) -> Node3D: a look of the mod's own, instead of the model.
 var look: Callable
-## Mark on the minimap: "chest", "dot" or "" (none).
+## Mark on the minimap: "chest", "altar", "dot" or "" (none).
 var mark := "dot"
 ## Sound id played where it is used.
 var sound := ""
@@ -68,6 +94,18 @@ func _init(d: Dictionary = {}, p_mod_id: String = "") -> void:
 	rarities = d.get("rarities", {})
 	roll_tier = str(d.get("roll_tier", id))
 	on_use = d.get("on_use", Callable())
+	uses = maxi(int(d.get("uses", 1)), 1)
+	cost_growth = float(d.get("cost_growth", 1.0))
+	health_cost = float(d.get("health_cost", 0.0))
+	chance = float(d.get("chance", 1.0))
+	item_chance = float(d.get("item_chance", 1.0))
+	deferred = bool(d.get("deferred", false))
+	per_player = bool(d.get("per_player", false))
+	params = d.get("params", {})
+	can_use = d.get("can_use", Callable())
+	hint = d.get("hint", Callable())
+	report = d.get("report", Callable())
+	bot = bool(d.get("bot", true))
 	breakable = bool(d.get("breakable", false))
 	hit_radius = float(d.get("hit_radius", 0.6))
 	remove_on_use = bool(d.get("remove_on_use", false))

@@ -219,6 +219,16 @@ def chest_denied(rng, i):
 
 
 @sound("world", 2)
+def altar_use(rng, i):
+    # An old stone taking its price: a deep knock, a cracked bell over it, voices dying away below.
+    note = (E3, B2)[i]
+    x = layers((thump(0.9, 110, 40, 0.05, 0.22), 0.9), (bell(rng, note * 2.0, 1.8, 0.5, 1.6), 0.55, 0.04),
+        (bell(rng, note * 2.0 * 1.0595, 1.4, 0.3, 1.2), 0.2, 0.1), (ghost(rng, [E3, B3, E4], 1.8, 0.25), 0.2, 0.08),
+        (grains(rng, 0.5, 90, 300, 1800, 0.006), 0.25))
+    return finish(room(rng, x, 1.4, 0.35, 200.0, 4500.0), 1.2, 45.0)
+
+
+@sound("world", 2)
 def item_drop(rng, i):
     x = layers((thump(0.15, 180, 75, 0.02, 0.035), 0.7), (struck(rng, 0.25, body(690 * spread(rng, 0.06), BAR[:4]), 0.03, 0.6), 0.5),
         (bell(rng, (B5, E6)[i], 0.6, 0.12, 0.7), 0.45, 0.03))

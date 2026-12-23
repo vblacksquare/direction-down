@@ -984,7 +984,7 @@ armour, `--show-areas=blade_edge,leg.L` sparks from these areas. Enemies do not 
 ## Map objects
 
 Chests, barrels and crates are map objects (`_register_map_objects` in core): the server places them when a
-run starts, a player uses one with the interact key, once.
+run starts, a player uses one with the interact key, once (or as many times as its `uses`, see [Altars](#altars)).
 
 ```gdscript
 api.map_object({"id": "my_urn", "count": 10, "gold": 8.0, "breakable": true,
@@ -1011,11 +1011,11 @@ api.map_object({"id": "my_chest", "group": "chest", "weight": 10.0, "cost": 60.0
 | surface `weeds` | Grass round the foot of the model: takes the colour of the ground it stands on. On open ground an object leans with the slope and stands 5 cm deep in worn earth, so let the model reach a little below y = 0 |
 | `lid_turn`, `lid_move` | A mesh node named `lid` in the .glb opens: from where it stood it turns by `lid_turn` (degrees, `Vector3`, about its own origin: put that on the hinge; default `(112, 0, 0)`, back over the rear edge) and moves by `lid_move` (metres). Light and sparks come by themselves |
 | `look` | `func(def) -> Node3D`, a look of your own (client) |
-| `mark` | On the minimap: `"chest"`, `"dot"` (default) or `""` |
+| `mark` | On the minimap: `"chest"`, `"altar"` (a bigger diamond), `"dot"` (default) or `""` |
 | `sound` | Played where it is used |
 
 The name is `OBJECT_<ID>_NAME`. Map objects need a `both` mod. The hooks `object.spawn`, `object.use` (price,
-gold and rarities can be changed, or the use cancelled) and `object.used` run on the server for every object,
+gold, rarities and the odds can be changed, or the use cancelled) and `object.used` run on the server for every object,
 and `chest.roll` for every object that gives an item. An item is drawn in two
 steps: first the pack, by the `weight` of each (an item in no pack never comes out), then a card inside it: its rarity by the object's `rarities`, then any card of that
 rarity. A pack without a card of the object's rarities is left out; a rarity the pack lacks gives its share to
@@ -1024,6 +1024,49 @@ the others. `world.objects.add(id, position)` places one by hand.
 The item does not go to the player who opened the object: it is thrown out to a random side, lands within 3 m, and
 lies there turning and glowing in its rarity's colour (as the mod's `icons/<id>.png` or `.svg`; without an icon, a shard)
 until anybody takes it with the interact key. That fires `item.picked`. A `hidden` item goes to the opener at once.
+
+### Altars
+
+An altar is a map object with a deal. Core has three (`mods/core/altars.gd`), made with the calls below:
+blood (health for currency, sometimes an item), chance (currency for a chance at an item) and challenge
+(guards rise; beating them pays every player). Map objects of all kinds take these fields:
+
+| Field | Meaning |
+| --- | --- |
+| `uses` | Times it gives its reward before it is spent (default 1) |
+| `cost_growth` | Every paid try multiplies `cost` and `health_cost` by this |
+| `health_cost` | Price as a share (0..1) of the player's current health, at most 0.9. The last point is never taken |
+| `chance` | Chance a paid try gives anything; a miss takes the price and does not count against `uses` |
+| `item_chance` | Chance the item of `rarities` comes with a successful try |
+| `deferred` | The reward waits: the object is busy until you call `world.objects.complete(object)` |
+| `per_player` | The item is thrown out once for every living player |
+| `params` | Numbers of your own for your functions |
+| `can_use` | `func(world, player, object) -> String`, server: a text key why it refuses, `""` to go on. For a price of your own, check it here and take it in `on_use` |
+| `hint` | `func(world, player, object) -> String`, client: the line after the interact key. Say the price and the reward with numbers |
+| `report` | `func(world, player, object, result) -> Array`, server: `[text key, values...]` the player is told after a try (`result`: `won, cost, health, gold, item, spent`) |
+| `bot` | `false`: test bots leave it alone |
+
+```gdscript
+# Trade 10 mana for a white item, twice.
+api.map_object({"id": "mana_shrine", "count": 2, "uses": 2, "mark": "altar", "bot": false,
+	"model": "models/shrine.glb", "rarities": {"white": 1.0},
+	"can_use": func(_world, player, _object) -> String: return "" if player.mana >= 10.0 else "HUD_NO_MANA",
+	"on_use": func(_world, player, _object) -> void: player.mana -= 10.0,
+	"hint": func(_world, _player, _object) -> String: return "Святилище: 10 маны за белый предмет"})
+# lang/ru.json: "OBJECT_MANA_SHRINE_NAME": "святилище маны", "HUD_NO_MANA": "Не хватает маны"
+```
+
+A `deferred` object takes the price, calls `on_use` and waits. Keep what its clients must know in `object.state`
+(plain values; late joiners get it too) and send changes with `world.objects.refresh(object)`; `state.awake = true`
+turns its light to the colour of danger. `world.objects.tell(peer, object, key, values)` says a line to one player
+(peer 0: everybody). `world.objects.complete(object)` then gives the `gold` and the item and spends one use.
+Wait with `world.after`, which stops in a pause and is dropped with the run or the level (the challenge altar does).
+
+`hint` runs on the client, where `object` has `tries`, `wins` and `state`, but not what hooks on the server changed:
+a handler that changes `chance` or `health` in `object.use` should change the text too.
+
+To change a core altar, edit its definition (`Content.map_objects.altar_chance.chance = 0.6`, after core has
+loaded) or register its id again with every field. `object.use` changes a single deal.
 
 ## Passing items
 
@@ -1387,8 +1430,8 @@ during a run unless a handler lowers it.
 | `director.spawn` | `world, enemy, elite, position, items, hp_mult, cancel`: `elite` is the chosen EliteDef id (empty: ordinary); change it to change the choice (the price is already paid), its items and health come on top of `items` and `hp_mult` |
 | `chest.roll` | `world, tier, packs` and `rarities` (weights, mutable; the pack is drawn first), `item` (set to force) |
 | `object.spawn` | `world, def_id, position, cancel`: a map object is about to be placed; change `def_id` or `position` |
-| `object.use` | `world, player, id, def_id, position, cost, gold, rarities, cancel`: a player uses a map object; `cost`, `gold` and `rarities` are mutable |
-| `object.used` | same, plus `item` (the id it threw out, may be empty; whoever takes it fires `item.picked`) |
+| `object.use` | `world, player, id, def_id, position, cost, gold, rarities, health, chance, item_chance, cancel`: a player uses a map object; `cost`, `gold`, `rarities`, `health` (share of current health asked), `chance` and `item_chance` are mutable |
+| `object.used` | same, plus `won` (false: a paid try that gave nothing) and `item` (the id it threw out, may be empty; whoever takes it fires `item.picked`); for a deferred object, when it is completed |
 | `item.drop` | `world, player, item, cancel`: a player is about to drop one copy |
 | `item.dropped` | `world, player, item, position` |
 | `item.taken` | `world, player, item`: a dropped item was picked up (not `item.picked`, which is for new items) |
