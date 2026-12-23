@@ -54,6 +54,17 @@ func enemy(d: Dictionary) -> EnemyDef:
 	return def
 
 
+## An alarm the planet raises at a difficulty (AlarmDef): from then on the director buys the factions it wakes.
+func alarm(d: Dictionary) -> AlarmDef:
+	var def := AlarmDef.new(d, mod.id)
+	_check_fields("alarm", def, d)
+	if def.sound != "" and not Content.sounds.has(def.sound):
+		Mods.report("%s: alarm %s: unknown sound \"%s\"%s" % [mod.id, def.id, def.sound,
+			ModCheck.hint(def.sound, Content.sounds.keys())])
+	Content.register_alarm(def)
+	return def
+
+
 ## An elite modifier (EliteDef) the director can give an ordinary enemy. A both-side mod has to bring it.
 func elite(d: Dictionary) -> EliteDef:
 	var def := EliteDef.new(d, mod.id)

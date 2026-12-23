@@ -361,6 +361,7 @@ func spawn(def_id: String, at: Vector3, item_stacks: Dictionary, hp_mult: float,
 	shoved[i] = 0.0
 	alive_count += 1
 	world.enemy_attacks.watch(i)
+	world.enemy_roles.watch(i)
 	Hooks.emit("enemy.spawned", {"world": world, "enemy": i, "def_id": def_id, "items": item_stacks,
 		"elite": elite_id if mod > 0 else ""})
 	return i

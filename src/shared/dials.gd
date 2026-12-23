@@ -48,6 +48,8 @@ const RULES := {
 	"elite_chance_per_difficulty": [0.1, 0.0, 1.0], "elite_chance_max": [0.3, 0.0, 1.0],
 	"enemy_item_chance_per_difficulty": [0.15, 0.0, 1.0], "enemy_item_chance_max": [0.8, 0.0, 1.0],
 	"enemy_item_rolls_per_difficulty": [1.0, 0.0, 5.0],
+	# Alarms (AlarmDef) go up at their difficulty times this.
+	"alarm_difficulty_scale": [1.0, 0.1, 100.0],
 	# Enemy attacks: seconds between two, before the first, and before a beam hits the same player again.
 	"enemy_attack_pause": [1.2, 0.0, 30.0], "enemy_attack_first_delay": [1.0, 0.0, 30.0],
 	"enemy_beam_rehit": [0.8, 0.1, 30.0],

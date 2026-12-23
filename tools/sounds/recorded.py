@@ -67,6 +67,81 @@ THUNDER = "RAIN_Distant Thunder and Rain Long Thunderstorm"
 HOWL = "WIND_Wind, Soft Wind Howling"
 
 
+# --- The natives' army ---------------------------------------------------------
+
+@sound("enemies", 4)
+def army_strike(rng, i):
+    # A heavy iron-shod blow: a short rush and a dull ring.
+    j = rng.uniform(-1.0, 1.0)
+    return mix(rng, 1.6, *even(
+        (whoosh(FAST, 0.3, 0.1, j - 4, 120, 0.06), 0.6),
+        (cut(IRON, take(i, 1.81, 3.6, 5.36, 7.04), 0.3, j - 4, 0.07), 0.8, 0.08),
+        (thump(0.3, 180, 50, 0.03, 0.09), 0.6, 0.08)), size=0.35, wet=0.1)
+
+
+@sound("enemies", 4)
+def army_block(rng, i):
+    # The shield takes it: a flat clang that says "not from here".
+    j = rng.uniform(-1.0, 1.0)
+    return mix(rng, 1.8, *even(
+        (cut(SHIELD, take(i, 0.01, 2.46, 4.82, 7.35), 0.4, j - 4, 0.09), 1.0),
+        (thump(0.2, 260, 110, 0.02, 0.05), 0.35)), size=0.4, wet=0.15)
+
+
+@sound("enemies", 3)
+def army_lob(rng, i):
+    # The mortar coughs, and the shell whistles up: move.
+    j = rng.uniform(-1.0, 1.0)
+    s = 1.5
+    whistle = sine(glide(s, (0, 1900 + 120 * i), (s, 650)), s) * points(s, (0, 0), (0.25, 0.15), (1.2, 1.0), (s, 0))
+    return mix(rng, 1.6, *even(
+        (cut(CANNON, 0.0, 0.5, j - 2, 0.1), 0.9),
+        (thump(0.35, 150, 45, 0.04, 0.12), 0.8),
+        (whistle, 0.35, 0.15)), size=0.8, wet=0.15)
+
+
+@sound("enemies", 3)
+def army_shell_hit(rng, i):
+    # A shell into the ground: a close blast and what it threw up falling back.
+    j = rng.uniform(-1.0, 1.0)
+    return mix(rng, 2.0, *even(
+        (cut(BLAST, 0.01, 0.8, j + 2, 0.15), 1.0),
+        (cut(ROCK, 0.05, 0.6, j, 0.2), 0.35, 0.18)), size=0.8, wet=0.15)
+
+
+@sound("enemies", 3)
+def army_rally(rng, i):
+    # The banner struck on the ground: two war drum blows and iron rings on it.
+    j = rng.uniform(-0.5, 0.5)
+    drum = lambda: thump(0.6, 130, 62, 0.05, 0.2)
+    return mix(rng, 1.7, *even(
+        (drum(), 1.0),
+        (drum(), 0.8, 0.22),
+        (cut(PERCUSSION, 0, 0.3, j - 5, 0.08), 0.5),
+        (cut(SHIELD, take(i, 0.01, 2.46, 4.82), 0.5, j + 7, 0.14), 0.25, 0.22)), size=1.0, wet=0.25)
+
+
+@sound("enemies", 3)
+def army_dive(rng, i):
+    # A shriek and the air torn open as it drops.
+    j = rng.uniform(-1.0, 1.0)
+    s = 0.9
+    shriek = drive(saw(glide(s, (0, 900 + 90 * i), (0.35, 1500), (s, 520)), s), 2.0)
+    return mix(rng, 1.7, *even(
+        (lowpass(highpass(shriek, 500), 5000) * points(s, (0, 0), (0.05, 1), (0.6, 0.7), (s, 0)), 0.6),
+        (whoosh(FAST, 0.8, 0.45, j + 2, 300, 0.2), 1.0)), size=0.6, wet=0.15)
+
+
+@sound("enemies", 5)
+def army_death(rng, i):
+    # Its armour comes apart and hits the ground.
+    j = rng.uniform(-1.0, 1.0)
+    return mix(rng, 1.7, *even(
+        (cut(SCRAP, take(i, 0.03, 0.25, 0.41), 0.45, j - 3, 0.13), 1.0),
+        (cut(IRON, take(i, 5.36, 7.04, 1.81, 3.6, 8.71), 0.3, j - 7, 0.08), 0.45),
+        (thump(0.35, 170, 45, 0.03, 0.1), 0.6, 0.04)), size=0.45, wet=0.12)
+
+
 # --- Cutting recordings ------------------------------------------------------
 
 def library():

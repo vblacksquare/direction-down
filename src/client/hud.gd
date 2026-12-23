@@ -710,6 +710,11 @@ func _update_team() -> void:
 			_team.erase(peer)
 
 
+## Puts `mark` by the difficulty at the top right, for what stays true of it (an alarm that is up).
+func add_danger_mark(mark: Control) -> void:
+	_difficulty_label.get_parent().add_child(mark)
+
+
 func toast(text: String, color: Color = UiStyle.bone) -> void:
 	var ctx := {"world": world, "hud": self, "text": text, "color": color, "cancel": false}
 	Hooks.emit("hud.toast", ctx)

@@ -34,6 +34,9 @@ static func deal(world: World, attacker: Dictionary, target: Dictionary, amount:
 			ctx.crits = crits
 			ctx.amount *= 1.0 + (float(a_stats.get("crit_mult", 2.0)) - 1.0) * crits
 
+	# A shield bearer's cover: only against what a player strikes with.
+	if proc > 0.0 and attacker.get("kind") == "player" and target.kind == "enemy" and not tags.get("dot", false):
+		world.enemy_roles.guard(ctx)
 	Hooks.emit("damage.before", ctx)
 	if ctx.cancel:
 		return ctx

@@ -5,17 +5,20 @@ extends RefCounted
 ## An enemy uses the attacks of the items it carries (ItemDef.enemy_attacks), so any enemy given such an item
 ## attacks like its first owner did.
 ##
-## Shapes: "circle" (round the enemy, or under its targets with at = "players"), "cone" (in front, towards the
+## Shapes: "circle" (round the enemy, under its targets with at = "players", or under the nearest one with at =
+## "target"), "dive" (a circle where the nearest player stands; the enemy swoops down into it and stays low while it
+## recovers), "cone" (in front, towards the
 ## nearest player), "leap" (a circle where the nearest player stands; the enemy jumps there), "beams"
 ## (count beams from the enemy, turning while they are active), "summon" (more enemies appear round it), "wave" (a blow
 ## on the ground ahead, then a ring running out from it, to be jumped over) and "vines" (seizes the enemies round it and
 ## throws them at the players, one after another), and those mods add (AttackShapeDef).
 
-const SHAPES := ["circle", "cone", "leap", "beams", "summon", "wave", "vines"]
+const SHAPES := ["circle", "cone", "leap", "dive", "beams", "summon", "wave", "vines"]
 
 var id := ""
 var shape := "circle"
-## circle and mods' shapes: "self" or "players" (one circle under each player, up to count).
+## circle and mods' shapes: "self", "players" (one circle under each player, up to count) or "target" (circle: one
+## under the nearest player).
 var at := "self"
 var damage := 20.0
 var damage_type := "physical"
@@ -37,9 +40,12 @@ var angle := 45.0
 var height := 0.0
 ## Circles under players, beams, enemies vines throw (for one player; `per_player` adds): how many.
 var count := 3
+## Looks only: a ProjectileDef id whose shot is seen arcing from the caster into the first circle over the windup
+## (a mortar's shell). "" for none.
+var lob := ""
 ## Beams: length and width, metres; turn speed, degrees per second; seconds they burn; height above the ground.
 ## Wave: how far it runs and how thick the ring is, metres, and how many seconds it takes. Vines: `duration` is the
-## seconds all `count` throws take.
+## seconds all `count` throws take. Dive: how long the swoop takes, at the end of the windup.
 var length := 30.0
 var width := 1.2
 var spin := 35.0
@@ -103,5 +109,6 @@ func _init(d: Dictionary = {}, p_mod_id: String = "") -> void:
 	hit_sound = str(d.get("hit_sound", hit_sound))
 	mark = str(d.get("mark", mark))
 	anim = str(d.get("anim", anim))
+	lob = str(d.get("lob", lob))
 	values = d.get("values", {})
 	mod_id = p_mod_id

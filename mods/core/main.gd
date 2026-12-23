@@ -46,6 +46,7 @@ const DASH_WINDUP := 0.12  # the push off the right leg before the hero takes of
 const LEVEL_DIR := "level/planet1"
 const BossContent := preload("boss.gd")
 const EliteContent := preload("elites.gd")
+const ArmyContent := preload("army.gd")
 const BasePack := preload("base_pack.gd")
 const InnatePack := preload("innate_pack.gd")
 const Weather := preload("weather.gd")
@@ -53,6 +54,7 @@ const Altars := preload("altars.gd")
 const GroundMarkKinds := preload("ground_marks.gd")
 ## Kept: its hook handlers live only as long as it does.
 var _elite_content: EliteContent
+var _army_content: ArmyContent
 
 
 func _mod_init() -> void:
@@ -68,6 +70,8 @@ func _mod_init() -> void:
 	Altars.register(api)
 	_register_projectiles()
 	_register_enemies()
+	_army_content = ArmyContent.new(api)
+	_army_content.register()
 	BossContent.new(api).register()
 	_elite_content = EliteContent.new(api)
 	_elite_content.register()
@@ -408,6 +412,7 @@ func _register_enemies() -> void:
 	# scrambles over the pack (and up golems) when the way is jammed, so a horde piles up on its prey.
 	api.enemy({
 		"id": "spider",
+		"faction": "fauna",
 		"health": 40.0,
 		"speed": 4.0,
 		"damage": 6.0,
@@ -428,6 +433,7 @@ func _register_enemies() -> void:
 	# Flying, ranged: hovers out of reach and spits balls of its own fire.
 	api.enemy({
 		"id": "wisp",
+		"faction": "fauna",
 		"health": 45.0,
 		"speed": 5.0,
 		"damage": 7.0,
@@ -451,6 +457,7 @@ func _register_enemies() -> void:
 	# Heavy, ranged: slow and tough, keeps its distance and throws boulders that burst on landing.
 	api.enemy({
 		"id": "golem",
+		"faction": "fauna",
 		"health": 220.0,
 		"speed": 2.2,
 		"damage": 16.0,

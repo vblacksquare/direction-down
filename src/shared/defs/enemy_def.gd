@@ -60,6 +60,16 @@ var jump_height := 0.0
 ## "finale": what its death leads to, "victory" or "evacuation" (hook "finale.start"), "evacuation": changes to
 ## Evacuation.defaults}
 var boss: Dictionary = {}
+## Whose side it fights on, for the alarm (AlarmDef): the director buys a faction an alarm wakes only after that alarm.
+## "" is never held back.
+var faction := ""
+## Not empty: it carries a shield (EnemyRoles). Direct hits of players that come from its front, at it or at enemies
+## close behind it, are weakened. {"angle": half angle of the front, degrees, "width": of the shield, metres, "reach": how
+## far behind it others are covered, metres, "reduction": share of the damage taken off, "sound", "vfx": VfxDef id}
+var guard: Dictionary = {}
+## Not empty: now and then it helps the enemies round it (EnemyRoles). {"every": seconds, "radius": metres, "count":
+## at most so many, "heal": share of their full health, "effect": EffectDef id, "duration": seconds, "sound", "vfx"}
+var aura: Dictionary = {}
 ## func(turn: EnemyTurn) -> bool. Server only: decides where the enemy goes and what it does, at every update of it
 ## while a player lives. False leaves this update to the game's own behaviour.
 var behavior := Callable()
@@ -97,4 +107,7 @@ func _init(d: Dictionary = {}, p_mod_id: String = "") -> void:
 	jump_height = float(d.get("jump_height", jump_height))
 	boss = d.get("boss", boss)
 	behavior = d.get("behavior", behavior)
+	faction = str(d.get("faction", faction))
+	guard = d.get("guard", guard)
+	aura = d.get("aura", aura)
 	mod_id = p_mod_id

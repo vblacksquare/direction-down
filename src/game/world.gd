@@ -67,9 +67,11 @@ var director: Director
 var boss_fight: BossFight
 var evacuation: Evacuation
 var enemy_attacks: EnemyAttacks
+var enemy_roles: EnemyRoles
 var barrier_pulse: BarrierPulse
 ## Client: the boss point, the telegraphs and what the HUD shows of the fight.
 var boss_view: BossView
+var alarm_view: AlarmView
 var evacuation_view: EvacuationView
 var enemy_view: EnemyView
 var projectile_view: ProjectileView
@@ -235,6 +237,7 @@ func setup_server(p_seed: int) -> void:
 	stats = RunStats.new(self)
 	Effects.build_table()
 	enemy_attacks = EnemyAttacks.new(self)
+	enemy_roles = EnemyRoles.new(self)
 	enemies = EnemyWorld.new(self)
 	lag_comp = LagCompensation.new(self)
 	projectiles = ProjectileWorld.new(self)
@@ -306,6 +309,11 @@ func setup_client(info: Dictionary, p_bot: bool) -> void:
 	boss_view.name = "Boss"
 	add_child(boss_view)
 	boss_view.setup(self)
+	if not is_bot:
+		alarm_view = AlarmView.new()
+		alarm_view.name = "Alarm"
+		add_child(alarm_view)
+		alarm_view.setup(self)
 	evacuation_view = EvacuationView.new()
 	evacuation_view.name = "Evacuation"
 	add_child(evacuation_view)
@@ -415,6 +423,7 @@ func _server_tick(delta: float) -> void:
 			evacuation.step(dt)
 			if not enemies_frozen:
 				enemy_attacks.step(dt)
+				enemy_roles.step(dt)
 			barrier_pulse.step(dt)
 			Perf.end("enemies", t)
 			t = Perf.begin()
@@ -1197,6 +1206,7 @@ func _clear_level() -> void:
 	thrown.clear()
 	barrier_pulse.clear()
 	enemy_attacks.clear()
+	enemy_roles.clear()
 	boss_fight.reset()
 	pickups.clear()
 	_delayed.clear()
@@ -1242,6 +1252,7 @@ func send_level_state(peer: int) -> void:
 	_s_pickups.rpc_id(peer, pickups.pack())
 	boss_fight.send_to(peer)
 	evacuation.send_to(peer)
+	_s_alarms.rpc_id(peer, director.alarms.raised)
 
 
 ## Server: everybody has built the level.
@@ -1270,6 +1281,7 @@ func _reset_run(choose: bool = true) -> void:
 	run_summary = {}
 	_record_wait = RECORD_EVERY
 	director.credits = 0.0
+	director.alarms.reset()
 	objects.spawn()
 	for p: Player in players.values():
 		p.reset_status()
@@ -1340,6 +1352,7 @@ func _c_ready(character: String, n: int) -> void:
 	_s_pickups.rpc_id(peer, pickups.pack())
 	boss_fight.send_to(peer)
 	evacuation.send_to(peer)
+	_s_alarms.rpc_id(peer, director.alarms.raised)
 	ready_peers[peer] = true
 	var returning := saved_players.has(pname)
 	var np := _join_player(peer, pname, character)
@@ -1524,6 +1537,14 @@ func _s_objects(list: Array) -> void:
 	objects.apply(list, not is_bot)
 
 
+## The alarms up already, for one who joins or comes to a new level.
+@rpc("authority", "reliable")
+func _s_alarms(ids: Array) -> void:
+	if alarm_view:
+		for id: String in ids:
+			alarm_view.raise(id, true)
+
+
 @rpc("authority", "reliable")
 func _s_object_used(id: int) -> void:
 	objects.mark_used(id)
@@ -1630,6 +1651,8 @@ func _s_new_run() -> void:
 		p.arrive()
 	if hud:
 		hud.hide_run_summary()
+	if alarm_view:
+		alarm_view.reset()
 	Hooks.emit("client.run_started", {"world": self, "joined": false})
 
 
@@ -1790,6 +1813,9 @@ func _client_event(e: Array) -> void:
 			return
 	var me := multiplayer.get_unique_id()
 	match e[0]:
+		"alarm":
+			if alarm_view:
+				alarm_view.raise(e[1], e[2])
 		"bosshp":
 			boss_view.set_health(e[1], e[2])
 		"bosssfx":
