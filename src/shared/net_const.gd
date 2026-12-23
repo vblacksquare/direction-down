@@ -18,6 +18,8 @@ const BTN_RELOAD := 8
 const BTN_INTERACT := 16
 ## Held: the interact key is down, for what takes time (Revival).
 const BTN_INTERACT_HELD := 32
+## Held: the jump key is down, for a body that flies (PlayerMotor, the "flight" stat).
+const BTN_JUMP_HELD := 64
 # From ActionDef.FIRST_BIT on: the keys of mods.
 ## "Pressed this frame" bits: never repeated when the server reuses the last frame. The mods' ones are in
 ## ActionDef.edge_bits().

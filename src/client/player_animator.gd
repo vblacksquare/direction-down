@@ -1,7 +1,7 @@
 class_name PlayerAnimator
 extends RefCounted
 ## Plays the hero's animations (built by tools/blender/hero_anim.py) from how the player moves: idle,
-## walk, run, crouch and its walk, jump, fall, flight (takeoff, fly_up, fly_down, hover), an ability's dash or slide,
+## walk, run, crouch and its walk, jump, fall, flight (takeoff, fly_up, fly_down, hover, fly), an ability's dash or slide,
 ## a jump in the air, worn out (weak) and stunned, death and getting up from it, and the light and heavy attacks
 ## on top when asked. A hit taken jolts the torso over all of it (FlinchLayer). It asks for states: a clip the model
 ## lacks is played by its nearest stand-in, idle at worst (AnimStates). A cast from the right hand is
@@ -37,7 +37,7 @@ const LAND_FROM := 0.25
 ## with the blade behind (run, dash; crouched: "low", the hand out from the raised knee), or dragged by both
 ## hands with the blade in the ground behind (slide; the way in, slide_in, starts from the guard). PoseFade
 ## carries the polearm and the hands across a change of holds, so these changes take longer than the others.
-const CARRY := ["run", "dash", "weak_walk", "weak_run", "takeoff", "fly_up", "fly_down", "hover"]
+const CARRY := ["run", "dash", "weak_walk", "weak_run", "takeoff", "fly_up", "fly_down", "hover", "fly"]
 const DRAG := ["slide"]
 const LOW := ["crouch", "crouch_walk"]
 ## Seconds a change of clip takes, by hold: "from>to" -> [the arms and the polearm, how far the polearm
@@ -80,7 +80,7 @@ const BLADE_TIP := Vector3(0.087, 1.537, 0.002)
 ## after the first two, the polearm is thrown back to the carry: toss_a after swing_a, toss_b after swing_b.
 const SWINGS := ["swing_a", "swing_b", "swing_c"]
 const TOSSES := ["toss_a", "toss_b"]
-const LOOPING := ["idle", "walk", "run", "fall", "slide", "slide_left", "slide_right", "crouch", "crouch_walk", "fly_up", "fly_down", "hover",
+const LOOPING := ["idle", "walk", "run", "fall", "slide", "slide_left", "slide_right", "crouch", "crouch_walk", "fly_up", "fly_down", "hover", "fly",
 	"weak_idle", "weak_walk", "weak_run", "stunned"]
 ## What a clip was made to cover on the ground, m/s, so its pace can follow the real speed.
 const PACE := {"walk": WALK_SPEED, "run": RUN_SPEED, "crouch_walk": CROUCH_WALK_SPEED,
@@ -658,7 +658,7 @@ func update(delta: float, pos: Vector3, forward: Vector3, grounded: bool, burst:
 	if not grounded:
 		var state := "jump" if _velocity.y > RISE_FROM else "fall"
 		if stance == "fly":
-			state = "hover"
+			state = "fly" if _raw_speed > RUN_FROM else "hover"
 			if _velocity.y > RISE_FROM:
 				state = "takeoff" if took_off else "fly_up"
 			elif _velocity.y < -RISE_FROM:

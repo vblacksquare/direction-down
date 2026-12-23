@@ -158,6 +158,47 @@ def walker_step(rng, i):
     return finish(layers(*out), 1.1, 70.0)
 
 
+@sound("mage", variants=3)
+def mage_orb(rng, i):
+    # Runes wake for 0.18 s (Mage.RELEASE), then the fire leaves the hand.
+    k = spread(rng, 0.05)
+    wake = moving(noise(rng, 0.2), glide(0.2, (0, 500), (0.2, 2600)), 2.0) * swell(0.2, 0.16, 1.5, 1.0)
+    roar = moving(noise(rng, 0.7), glide(0.7, (0, 1700 * k), (0.7, 260)), 0.9) * decay(0.7, 0.17, 0.006)
+    return finish(layers((wake, 0.5), (thump(0.4, 150 * k, 52, 0.04, 0.12), 1.0, 0.18), (roar, 0.9, 0.18)), 1.5, 45.0)
+
+
+@sound("mage", variants=2)
+def mage_lance(rng, i):
+    # Wet and sharp: a splash drawn out into a whistle.
+    k = spread(rng, 0.04)
+    wet = moving(noise(rng, 0.2), glide(0.2, (0, 300), (0.2, 1100)), 2.5) * swell(0.2, 0.15, 1.4, 1.0)
+    whistle = moving(noise(rng, 0.6), glide(0.6, (0, 5200 * k), (0.6, 1300)), 6.0) * decay(0.6, 0.13, 0.002)
+    stab = band(noise(rng, 0.25), 400, 5000) * decay(0.25, 0.03, 0.0005)
+    ring = struck(rng, 0.8, body(247 * k, [1.0, 2.76, 5.4]), 0.16, 0.4, 0.0005)
+    return finish(layers((wet, 0.7), (stab, 0.9, 0.18), (whistle, 0.6, 0.18), (thump(0.3, 180, 60, 0.03, 0.08), 0.9, 0.18),
+        (ring, 0.15, 0.18)), 1.6, 45.0)
+
+
+@sound("mage", variants=2)
+def mage_pillar(rng, i):
+    # The circle hums up, the ground opens at 0.45 s (Mage.CALL_AT).
+    k = spread(rng, 0.03)
+    hum = moving(noise(rng, 0.45), glide(0.45, (0, 160), (0.45, 900)), 4.0) * swell(0.45, 0.4, 1.8, 1.0)
+    roar = moving(noise(rng, 1.4), glide(1.4, (0, 2200 * k), (1.4, 200)), 0.8) * decay(1.4, 0.35, 0.01)
+    return finish(layers((hum, 0.8), (thump(1.1, 120 * k, 34, 0.06, 0.3), 1.3, 0.45), (roar, 1.0, 0.45)), 1.6, 32.0)
+
+
+@sound("mage")
+def mage_burst(rng, i):
+    # Breath in, out at 0.3 s (Mage.BURST_AT).
+    pull = moving(noise(rng, 0.3), glide(0.3, (0, 2400), (0.3, 300)), 1.6) * swell(0.3, 0.26, 2.0, 1.0)
+    wet = band(noise(rng, 0.9), 180, 2600) * decay(0.9, 0.12, 0.001)
+    drops = moving(noise(rng, 1.2), glide(1.2, (0, 3600), (1.2, 700)), 3.0) * decay(1.2, 0.3, 0.02)
+    ring = struck(rng, 1.8, body(82.4, [1.0, 1.5, 2.76, 4.1]), 0.5, 0.4, 0.001)
+    return finish(layers((pull, 0.7), (thump(1.4, 110, 30, 0.07, 0.4), 1.5, 0.3), (wet, 1.0, 0.3), (drops, 0.35, 0.34),
+        (ring, 0.3, 0.3)), 1.6, 30.0)
+
+
 @sound("weapons", loop=True)
 def slide(rng, i):
     # The hero glides on a layer of ghostly liquid: a wet rush, bubbles, a low hum under it.

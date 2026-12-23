@@ -138,7 +138,7 @@ static func activate(p: Player, frame: Array) -> Array[String]:
 	var wanted: Array = frame[NetConst.F_ABILITIES]
 	var stunned := float(p.motor.get("stun_time", 0.0)) > 0.0
 	# Crouched, the weapons stay quiet (the polearm is carried at the side).
-	var crouched := PlayerMotor.crouching(p.motor, frame)
+	var crouched := PlayerMotor.crouching(p.motor, frame, p.stats)
 	_tend_weapons(p, frame, stunned or crouched, used)
 	if wanted.is_empty() or stunned:
 		return used

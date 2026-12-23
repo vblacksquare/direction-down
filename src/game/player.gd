@@ -444,7 +444,7 @@ func _next_frame() -> Array:
 
 func _apply_frame(frame: Array, delta: float) -> void:
 	var stunned := float(motor["stun_time"]) > 0.0
-	if PlayerMotor.crouching(motor, frame):
+	if PlayerMotor.crouching(motor, frame, stats):
 		_count_crouch(frame, delta)
 	view_tick = int(frame[NetConst.F_VIEW])
 	var used := _simulate(frame, delta)
@@ -771,6 +771,8 @@ func _sample_input(delta: float) -> Array:
 		mv = Input.get_vector("move_left", "move_right", "move_forward", "move_back")
 		if Gamepad.just_pressed("jump"):
 			buttons |= NetConst.BTN_JUMP
+		if Gamepad.pressed("jump"):
+			buttons |= NetConst.BTN_JUMP_HELD
 		# Switched on by a press, a run ends where the walking does, and a jump stands him up.
 		if mv == Vector2.ZERO:
 			_held.drop("sprint")
@@ -915,6 +917,8 @@ func _bot_input(delta: float) -> Array:
 		b_yaw += delta
 	if randf() < 0.01:
 		buttons |= NetConst.BTN_JUMP
+	if PlayerMotor.flies(stats) and fmod(position.x + position.z, 8.0) < 3.0:
+		buttons |= NetConst.BTN_JUMP_HELD
 	# In about half of its wandering spells it holds crouch in the air and through the slide that follows.
 	if _bot_move.x > 0.0 and (not bool(motor["grounded"]) or motor["slide_vel"] != Vector3.ZERO):
 		buttons |= NetConst.BTN_CROUCH
@@ -1135,11 +1139,16 @@ func _pose(delta: float = get_process_delta_time()) -> void:
 		animator.weak = _is_weak(animator.weak)
 		_show_windup(delta)
 		animator.update(delta * time_rate(), t.origin, -t.basis.z, bool(motor["grounded"]), burst,
-			bool(motor.get("crouching", false)), "stunned" if float(motor["stun_time"]) > 0.0 else stance)
+			bool(motor.get("crouching", false)), "stunned" if float(motor["stun_time"]) > 0.0 else _stance())
 		var air_jumps := int(motor["air_jumps"])
 		if air_jumps > _air_jumps_shown:
 			animator.air_jump()
 		_air_jumps_shown = air_jumps
+
+
+## The stance a mod or the console gave the body; one that can fly does so by itself.
+func _stance() -> String:
+	return "fly" if stance == "" and PlayerMotor.flies(stats) else stance
 
 
 func _move_rig(delta: float) -> void:

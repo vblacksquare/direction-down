@@ -34,11 +34,12 @@ const FALLBACKS := {
 	"air_jump": ["jump", "takeoff", "fly_up"],
 	"fall": ["fly_down"],
 	"land": [],
-	# Flight: taking off, climbing, sinking, holding still in the air.
+	# Flight: taking off, climbing, sinking, holding still in the air, going somewhere.
 	"takeoff": ["jump", "fly_up", "hover"],
 	"fly_up": ["takeoff", "hover", "jump"],
 	"fly_down": ["fall", "hover"],
 	"hover": ["fly_up", "fly_down"],
+	"fly": ["hover", "fly_up", "fly_down"],
 	# Reactions and the end.
 	"attack": [],
 	"draw": [],  # taking the next thing to throw

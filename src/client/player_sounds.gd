@@ -79,7 +79,7 @@ func _footsteps(pos: Vector3, delta: float, running: bool) -> void:
 		# A teleport or a dash is not walking.
 		if moved < 1.0 and float(_player.motor["burst_time"]) <= 0.0 and _player.motor["slide_vel"] == Vector3.ZERO:
 			_step_left -= moved
-			if _step_left <= 0.0 and _player.rig == null:  # a rig says itself when a foot comes down
+			if _step_left <= 0.0 and _player.rig == null and not PlayerMotor.flies(_player.stats):  # a rig says itself when a foot comes down
 				_step_left += STEP_LENGTH
 				Sfx.play("step")
 		_air_time = 0.0

@@ -60,6 +60,7 @@ const HarvestPack := preload("harvest_pack.gd")
 const BrinkPack := preload("brink_pack.gd")
 const InnatePack := preload("innate_pack.gd")
 const Walker := preload("walker.gd")
+const Mage := preload("mage.gd")
 const Weather := preload("weather.gd")
 const Ambience := preload("ambience.gd")
 const Life := preload("life.gd")
@@ -82,6 +83,7 @@ var _army_content: ArmyContent
 var _camp_content: CampContent
 var _coast_fauna: CoastFauna
 var _walker: Walker
+var _mage: Mage
 
 
 func _mod_init() -> void:
@@ -96,6 +98,8 @@ func _mod_init() -> void:
 	_register_characters()
 	_walker = Walker.new(api)
 	_walker.register()
+	_mage = Mage.new(api)
+	_mage.register()
 	_register_map_objects()
 	Altars.register(api)
 	Trade.register(api)
@@ -174,6 +178,10 @@ func _register_sounds() -> void:
 	s.call("walker_leap", "walker", 2, -8.0, {"subtitle": "CAPTION_WALKER_LEAP"})
 	s.call("walker_overrun", "walker", 1, -1.0, {"priority": 1, "max_distance": 70.0, "subtitle": "CAPTION_WALKER_OVERRUN"})
 	s.call("walker_step", "walker", 6, -15.0, {"pitch_random": 0.08, "max_voices": 6})
+	s.call("mage_orb", "mage", 3, -5.0, {"max_voices": 4})
+	s.call("mage_lance", "mage", 2, -4.0, {"max_voices": 3, "priority": 1, "subtitle": "CAPTION_MAGE_LANCE"})
+	s.call("mage_pillar", "mage", 2, -3.0, {"max_voices": 3, "priority": 1, "subtitle": "CAPTION_MAGE_PILLAR"})
+	s.call("mage_burst", "mage", 1, -1.0, {"priority": 1, "max_distance": 80.0, "subtitle": "CAPTION_MAGE_BURST"})
 	s.call("ability_denied", "weapons", 1, -8.0, {"pitch_random": 0.0, "min_interval": 0.25})
 	s.call("slide", "weapons", 0, -13.0)
 	# Played by the game: the local player's hits and what happens to the players. The notes in hit_crit, kill
@@ -306,6 +314,8 @@ func _register_stats() -> void:
 	api.stat({"id": "speed_up_time", "group": "movement", "default": 0.0, "min": 0.0, "unit": "UNIT_SECONDS"})
 	# > 0: runs on walls and ceilings (SurfaceWalk).
 	api.stat({"id": "surface_walk", "group": "movement", "default": 0.0, "min": 0.0, "flag": true})
+	# > 0: hangs in the air instead of falling, jump held takes it up, crouch down (PlayerMotor).
+	api.stat({"id": "flight", "group": "movement", "default": 0.0, "min": 0.0, "flag": true})
 	# > 0: landing with crouch held turns into a slide (PlayerMotor).
 	api.stat({"id": "slide", "group": "movement", "default": 0.0, "min": 0.0, "flag": true})
 	# Makes a slide take this much longer to lose its speed.
