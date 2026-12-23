@@ -49,6 +49,7 @@ func _run() -> void:
 	await _check_colors()
 	await _check_captions()
 	await _check_calm()
+	await _check_held()
 	if FileAccess.file_exists(_path):
 		DirAccess.remove_absolute(_path)
 	print("[test] accessibility: %s" % ("ok" if _failed == 0 else "%d failed" % _failed))
@@ -160,6 +161,42 @@ func _check_calm() -> void:
 	Settings.set_value("calm", false)
 	_check("off again, what was set before comes back", [Settings.values.camera_shake, Settings.values.flashes,
 		Settings.values.menu_motion], [true, true, true])
+
+
+# --- Hold or switch --------------------------------------------------------------
+
+func _check_held() -> void:
+	var held := HeldInput.new()
+	var down := []
+	Input.action_press("crouch")
+	await get_tree().physics_frame
+	down.append(held.down("crouch", true))
+	Input.action_release("crouch")
+	await get_tree().physics_frame
+	await get_tree().physics_frame
+	down.append(held.down("crouch", true))
+	Input.action_press("crouch")
+	await get_tree().physics_frame
+	down.append(held.down("crouch", true))
+	Input.action_release("crouch")
+	_check("a press switches on, the next one off", down, [true, true, false])
+	held.drop()
+	Input.action_press("sprint")
+	await get_tree().physics_frame
+	var now := held.down("sprint", false)
+	Input.action_release("sprint")
+	await get_tree().physics_frame
+	_check("held, it is down only while pressed", [now, held.down("sprint", false)], [true, false])
+	var both := func() -> Array:
+		var on := []
+		for i in AudioServer.get_bus_effect_count(0):
+			if AudioServer.get_bus_effect(0, i) is AudioEffectStereoEnhance:
+				on.append([AudioServer.get_bus_effect(0, i).pan_pullout, AudioServer.is_bus_effect_enabled(0, i)])
+		return on
+	Settings.set_value("mono", true)
+	_check("mono folds both ears into one", both.call(), [[0.0, true]])
+	Settings.set_value("mono", false)
+	_check("... and lets go", both.call(), [[0.0, false]])
 
 
 # --- Layout ----------------------------------------------------------------------

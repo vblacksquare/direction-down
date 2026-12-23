@@ -535,7 +535,9 @@ func _update_sheet(p: Player) -> void:
 	if _pad_seen != Gamepad.revision:
 		_pad_seen = Gamepad.revision
 		refresh_items()
-	if key and not _sheet_key:
+	if not Settings.values.toggle_sheet:
+		_sheet_on = key
+	elif key and not _sheet_key:
 		_sheet_on = not _sheet_on
 	_sheet_key = key
 	if menu_open or console_open or world.run_over:
