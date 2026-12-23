@@ -313,7 +313,7 @@ static func label(key: String, fallback: String) -> String:
 	return fallback if text == key else text
 
 
-## An enemy's name, an elite's with its epithet in front: "Трусливый Мерзкий шкрябун". `elite` may be null.
+## An enemy's name, an elite's with its epithet in front: "Трусливый Шкребунок". `elite` may be null.
 ## An epithet may have a form for each gender, "masculine|feminine|neuter"; the text <enemy's name key>_GENDER
 ## ("m", "f" or "n", masculine without one) says which the enemy takes.
 static func enemy_name(enemy: EnemyDef, elite: EliteDef) -> String:
