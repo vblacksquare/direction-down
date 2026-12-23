@@ -50,6 +50,7 @@ const BasePack := preload("base_pack.gd")
 const InnatePack := preload("innate_pack.gd")
 const Weather := preload("weather.gd")
 const Altars := preload("altars.gd")
+const Trade := preload("trade.gd")
 const GroundMarkKinds := preload("ground_marks.gd")
 ## Kept: its hook handlers live only as long as it does.
 var _elite_content: EliteContent
@@ -66,6 +67,7 @@ func _mod_init() -> void:
 	_register_characters()
 	_register_map_objects()
 	Altars.register(api)
+	Trade.register(api)
 	_register_projectiles()
 	_register_enemies()
 	BossContent.new(api).register()

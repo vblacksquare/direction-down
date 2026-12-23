@@ -23,6 +23,8 @@ var world: World
 var list: Dictionary = {}
 ## The last line a deal said, [object id, key, values]: for tests and mods.
 var last_note: Array = []
+## The last panel of choices opened, [object id, peer]: for tests.
+var last_panel: Array = []
 
 
 func _init(p_world: World) -> void:
@@ -203,6 +205,9 @@ func use(p: Player, object: Dictionary) -> void:
 	var refusal := "HUD_OBJECT_BUSY" if object.get("busy", false) else ""
 	if refusal == "" and def.can_use.is_valid():
 		refusal = str(def.can_use.call(world, p, object))
+	if refusal == "" and def.choose.is_valid():
+		_offer(p, object, def)
+		return
 	if refusal == "" and p.gold < ctx.cost:
 		refusal = "HUD_NOT_ENOUGH_GOLD"
 	var health := 0.0
@@ -248,6 +253,47 @@ func use(p: Player, object: Dictionary) -> void:
 	ctx["won"] = won
 	ctx["item"] = item_id
 	Hooks.emit("object.used", ctx)
+
+
+## A use of an object with choices: it gets ready (`on_use`), everybody gets its state, the player its panel.
+func _offer(p: Player, object: Dictionary, def: MapObjectDef) -> void:
+	if def.on_use.is_valid():
+		def.on_use.call(world, p, object)
+	refresh(object)
+	last_panel = [object.id, p.peer_id]
+	if p.peer_id in world.ready_peers:
+		world._s_object_panel.rpc_id(p.peer_id, object.id)
+
+
+## Server: a player has picked a row of an object's panel. Returns why not as a text key, "" once it is done.
+func choose(p: Player, id: int, key: Variant) -> String:
+	var object: Dictionary = list.get(id, {})
+	if p == null or not p.alive or object.is_empty() or object.used or world.paused or world.run_over:
+		return "HUD_TRADE_GONE"
+	var def := def_of(object)
+	# A little past the reach of the interact key: the player may have moved while the choice was on its way.
+	if not def.choose.is_valid() or p.position.distance_to(object.pos) > RANGE + TradePanel.LEASH:
+		return "HUD_TRADE_GONE"
+	var ctx := {"world": world, "player": {"kind": "player", "id": p.peer_id}, "id": id, "def_id": def.id,
+		"position": object.pos, "key": key, "cancel": false}
+	if Hooks.emit("object.choose", ctx).cancel or object.used:
+		return "HUD_TRADE_GONE"
+	var result: Dictionary = def.choose.call(world, p, object, ctx.key)
+	if result.has("error"):
+		if p.peer_id in world.ready_peers:
+			world.push_event(["msg", p.peer_id, result.error])
+		return result.error
+	object["tries"] = int(object.get("tries", 0)) + 1
+	object["wins"] = int(object.get("wins", 0)) + 1
+	if int(object.wins) >= def.uses:
+		_spend(object, def)
+	refresh(object)
+	result.merge({"won": true, "cost": 0, "health": 0, "gold": 0, "item": "", "spent": object.used})
+	print("[server] %s chose at %s (cost %d, item %s)" % [p.player_name, def.id, result.cost, result.item])
+	_report(p, object, def, result)
+	ctx.merge({"cost": result.cost, "item": result.item, "won": true}, true)
+	Hooks.emit("object.used", ctx)
+	return ""
 
 
 ## Server: a deferred deal (MapObjectDef.deferred) is done: what `object.use` had promised is handed out and one use
@@ -325,7 +371,7 @@ func _reward_item(def: MapObjectDef, rarities: Dictionary, object: Dictionary, p
 		takers = world.players.values().filter(func(q: Player) -> bool: return q.alive)
 	var item_id := ""
 	for taker: Player in takers:
-		item_id = _roll_item(def.roll_tier, rarities)
+		item_id = roll_item(def.roll_tier, rarities)
 		if item_id == "":
 			break
 		var item: ItemDef = Content.items.get(item_id)
@@ -340,14 +386,14 @@ func _reward_item(def: MapObjectDef, rarities: Dictionary, object: Dictionary, p
 ## First the pack, by the chance of each (PackDef.weight), then an item inside it: its rarity by the weights of the
 ## object, then any item of that rarity. Packs and rarities that have nothing to give are left out of the draw;
 ## items in no pack never come out.
-func _roll_item(tier: String, weights: Dictionary) -> String:
+func roll_item(tier: String, weights: Dictionary, without: Array = []) -> String:
 	var ctx := {"world": world, "tier": tier, "packs": Content.pack_weights(), "rarities": weights.duplicate(), "item": ""}
 	Hooks.emit("chest.roll", ctx)
-	if ctx.item != "":
+	if ctx.item != "" and ctx.item not in without:
 		return ctx.item
 	var cards := {}  # pack -> rarity -> [ItemDef]
 	for def: ItemDef in Content.items.values():
-		if def.chest_allowed and float(ctx.packs.get(def.pack, 0.0)) > 0.0 and float(ctx.rarities.get(def.rarity, 0.0)) > 0.0:
+		if def.chest_allowed and def.id not in without and float(ctx.packs.get(def.pack, 0.0)) > 0.0 and float(ctx.rarities.get(def.rarity, 0.0)) > 0.0:
 			var of_pack: Dictionary = cards.get_or_add(def.pack, {})
 			(of_pack.get_or_add(def.rarity, []) as Array).append(def)
 	if cards.is_empty():

@@ -1159,6 +1159,41 @@ a handler that changes `chance` or `health` in `object.use` should change the te
 To change a core altar, edit its definition (`Content.map_objects.altar_chance.chance = 0.6`, after core has
 loaded) or register its id again with every field. `object.use` changes a single deal.
 
+### Trade
+
+Core's terminal and exchanger (`mods/core/trade.gd`, since API 1.8) are map objects that offer choices. The
+terminal sells three cards, each once: what is bought is the buyer's and everybody sees it is gone. The exchanger
+takes a copy of a card that may be passed on and gives a random other card of the same rarity.
+
+A map object with `choose` costs nothing to use: it calls `on_use` to get ready, then the player gets a panel of
+cards, all of them buttons for mouse, keyboard or pad. Two fields make it:
+
+| Field | Meaning |
+| --- | --- |
+| `choices` | `func(world, player, object) -> Array`, client: the rows now, from `object.state` and the player's items. A row: `{"key": int or String, "item": item id, "cost": int, "enabled": bool, "note": String}` |
+| `choose` | `func(world, player, object, key) -> Dictionary`, server: the player picked a row. `{"error": text key}` refuses; else it counts against `uses`, and `item` and `cost` in the result reach `report` and `object.used`. It takes the price itself. `key` comes from the client: check it |
+
+```gdscript
+# Sells an armor plate, as often as five times.
+api.map_object({"id": "smith", "count": 1, "uses": 5, "mark": "altar", "bot": false, "model": "models/smith.glb",
+	"choices": func(_world, player, _object) -> Array:
+		return [{"key": 0, "item": "armor_plate", "cost": 20, "enabled": player.gold >= 20}],
+	"choose": func(world, player, _object, _key) -> Dictionary:
+		if player.gold < 20:
+			return {"error": "HUD_NOT_ENOUGH_GOLD"}
+		player.gold -= 20
+		world.give_item(player, "armor_plate")
+		return {"item": "armor_plate", "cost": 20}})
+# lang/ru.json: "OBJECT_SMITH_NAME": "кузнец", "OBJECT_SMITH_DESC": "..." (the panel's line under the name, optional)
+```
+
+The terminal's numbers are in its `params`: `offers` (how many cards), `rarities` (weights of each card's rarity; the
+pack is then drawn as in a chest) and `prices` (by rarity, at difficulty 1; they grow with it like the chests').
+`Content.map_objects.terminal.params.prices.white = 20.0` changes one. The hook `trade.offers` changes what one terminal
+sells, `object.choose` sees or stops a choice, `chest.roll` sees each card drawn (`tier` "terminal" or "exchanger").
+`world.take_item(player, id, count)` takes copies away, `world.objects.roll_item(tier, rarity weights, without)` draws a
+card as a chest does.
+
 ## Passing items
 
 On the character sheet (Tab) G (`drop_item`) drops one copy of the item under the cursor. It lies in the
@@ -1618,6 +1653,8 @@ during a run unless a handler lowers it.
 | `object.spawn` | `world, def_id, position, cancel`: a map object is about to be placed; change `def_id` or `position` |
 | `object.use` | `world, player, id, def_id, position, cancel` and mutable `cost, gold, rarities, health` (share of health), `chance, item_chance`: a player uses a map object |
 | `object.used` | same, plus `won` (false: a paid try that gave nothing) and `item` (the id it threw out, may be empty; whoever takes it fires `item.picked`); for a deferred object, when it is completed |
+| `object.choose` | `world, player, id, def_id, position, key` (mutable), `cancel`: a player has picked a row of a map object's panel of choices; a use that goes through fires `object.used` |
+| `trade.offers` | `world, id, def_id, offers` (mutable): a terminal has drawn what it sells, `[item id, price at difficulty 1, buyer's name or empty]` each |
 | `item.drop` | `world, player, item, cancel`: a player is about to drop one copy |
 | `item.dropped` | `world, player, item, position` |
 | `item.taken` | `world, player, item`: a dropped item was picked up (not `item.picked`, which is for new items) |
@@ -1682,9 +1719,9 @@ mods.
 | `music.update` | `world` (null in the menu), `track, intensity` (0..1): both may be changed; every frame |
 | `profile.recorded` | `profile` (a copy), `run` (the record just credited): the local profile changed at a run's end or on leaving one |
 | `profile.page` | `screen, box, profile` (a copy): the statistics page; add your own Controls to `box` |
-| `sheet.tip` | `player, tip`: the character sheet (Tab) or the HUD (Alt) tells about what the cursor is on. Change `tip`: `title`, `color`, `level`, `icon` (a texture), `badge` (a text in the level's place), `kind` (the line under the title), `time` (`[seconds left, of how many]`), `about` (BBCode), `stats` (lines of numbers), `effects` (what it puts on enemies: `{title, color, icon, text}` each), `upgrades` (lines), `cost` (mana), `cooldown` (seconds), `lore`, `foot` |
+| `sheet.tip` | `player, tip`: the character sheet (Tab) tells about what the cursor is on. Change `tip`: `title`, `color`, `level`, `kind` (the line under the title), `about` (BBCode), `upgrades` (lines), `foot` |
 | `items.page` | `screen, item` (its ItemDef), `known` (false: not found yet, don't give it away), `box`: the item browser shows an item; add your own Controls to `box` |
-| `enemy.bars` | `world, bars`: every frame, before the health bars over enemies are drawn. Change, add or remove entries of `bars`: `key` (tells one bar from the others), `slots` (one enemy, or a crowd of one type), `count, name, color, share` (0..1), `text` (on the bar), `effects` ([effect index, number] each), `position` (above the head), `wide` |
+| `enemy.bars` | `world, bars`: every frame, before the health bars over enemies are drawn. Change, add or remove entries of `bars`: `key` (tells one bar from the others), `slots` (one enemy, or a crowd), `count, name, color, share` (0..1), `text` (on the bar), `effects` ([effect index, number] each), `position` (above the head), `wide` |
 | `projectile.draw` | `world` (the client's), `projectile` (its type), `thrown, owner, data, returning, age, dt, position, velocity` (the last two mutable): every frame of a drawn flight, looks only; to show what `projectile.fly` does on the server, register the same handler for both in a `both` mod |
 | `client.loading` | `world, screen, stage, planet, data`: a level starts to load behind `screen` (LoadingScreen, a CanvasLayer): add your own Controls, or change its `caption` or `plan` |
 | `planet.title` | `world, planet` (id), `title, line, cancel`: a level begins and the name of its planet is about to show, with a line under it; change them, or cancel to show your own |

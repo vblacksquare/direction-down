@@ -1021,6 +1021,23 @@ func give_item(p: Player, item_id: String, count: int = 1) -> void:
 	push_event(["pickup", p.peer_id, item_id])
 
 
+## Server: takes copies of an item away from a player; false if they do not have so many.
+func take_item(p: Player, item_id: String, count: int = 1) -> bool:
+	var have := int(p.items.get(item_id, 0))
+	if count < 1 or have < count:
+		return false
+	var health := p.hp
+	if have == count:
+		p.items.erase(item_id)
+	else:
+		p.items[item_id] = have - count
+	p.recompute_stats()
+	p.hp = minf(health, float(p.stats["max_health"]))
+	for rp in ready_peers:
+		_s_player_items.rpc_id(rp, p.peer_id, p.items)
+	return true
+
+
 ## Server: enemies in front of the player (where it looks, level) within `reach` metres and
 ## `half_angle` degrees to either side, where that player sees them (LagCompensation).
 func melee_targets(p: Player, reach: float, half_angle: float) -> Array:
@@ -1432,6 +1449,17 @@ func _c_restart(to_lobby: bool) -> void:
 		restart_requested(multiplayer.get_remote_sender_id(), to_lobby)
 
 
+## A row of an object's panel of choices has been picked (TradePanel).
+func request_choice(id: int, key: Variant) -> void:
+	_c_object_choose.rpc_id(1, id, key)
+
+
+@rpc("any_peer", "reliable")
+func _c_object_choose(id: int, key: Variant) -> void:
+	if is_server:
+		objects.choose(players.get(multiplayer.get_remote_sender_id()), id, key)
+
+
 @rpc("any_peer", "reliable")
 func _c_drop(item_id: String) -> void:
 	if is_server:
@@ -1522,6 +1550,11 @@ func _s_objects(list: Array) -> void:
 		return
 	_shown_objects = list if _entrance else []
 	objects.apply(list, not is_bot)
+
+
+@rpc("authority", "reliable")
+func _s_object_panel(id: int) -> void:
+	TradePanel.open(self, id)
 
 
 @rpc("authority", "reliable")
