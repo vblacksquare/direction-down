@@ -5,7 +5,7 @@ extends RefCounted
 ##
 ## `info` is all a client needs to build the same level: {"n": counts the levels of this match, "seed", "stage": 0 for the
 ## first of a run, "cleared": planets cleared before it, "planet": PlanetDef id, "data": a mod's own, "mode": GameModeDef id,
-## "time": seconds of the run at which it begins}.
+## "time": seconds of the run at which it begins, "options": the difficulty and modifiers (RunOptions.state())}.
 
 var world: World
 var info: Dictionary = {}
@@ -32,11 +32,12 @@ func choose(reason: String, wanted: Dictionary = {}) -> Dictionary:
 	ctx.merge(wanted, true)
 	Hooks.emit("level.choose", ctx)
 	return {"n": int(info.get("n", 0)) + 1, "seed": int(ctx.seed), "stage": int(ctx.stage), "planet": str(ctx.planet), "data": ctx.data,
-		"cleared": world.journey.cleared if reason == "next" else 0, "mode": GameModeDef.now().id, "time": world.run_time if reason == "next" else 0.0}
+		"cleared": world.journey.cleared if reason == "next" else 0, "mode": GameModeDef.now().id, "time": world.run_time if reason == "next" else 0.0,
+		"options": RunOptions.state()}
 
 
 func is_current(other: Dictionary) -> bool:
-	return ["seed", "stage", "planet", "data", "mode"].all(func(k: String) -> bool: return other[k] == info.get(k))
+	return ["seed", "stage", "planet", "data", "mode", "options"].all(func(k: String) -> bool: return other[k] == info.get(k))
 
 
 func request(wanted: Dictionary) -> void:

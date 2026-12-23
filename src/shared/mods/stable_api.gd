@@ -27,6 +27,7 @@ const LIST := {
 		"objects": "MapObjects",
 		"pickups": "Pickups",
 		"boss_fight": "Server: BossFight",
+		"enemy_attacks": "Server: EnemyAttacks", "director": "Server: Director, which spawns the enemies",
 		"evacuation": "Server: Evacuation",
 		"stages": "Server: Stages",
 		"hud": "Client: the HUD, or null",
@@ -159,18 +160,27 @@ const LIST := {
 		"rules": "The numbers in use", "state": "What the static functions of the class take",
 	}],
 	"Stages": ["res://src/server/stages.gd", "`world.stages`", {
-		"info": "The level being played: `seed`, `stage`, `planet`, `data`, `mode`",
+		"info": "The level being played: `seed`, `stage`, `planet`, `data`, `mode`, `options`",
 	}],
 	"Combat": ["res://src/server/combat.gd", "static, on the server", {
 		"deal": "Damage with everything that belongs to it", "roll": "Whether a chance comes true, with the body's luck",
 	}],
 	"Effects": ["res://src/server/effects.gd", "static, on the server", {"apply": "", "stacks": ""}],
 	"Barriers": ["res://src/server/barriers.gd", "static, on the server", {"add": "", "amount": ""}],
+	"EnemyAttacks": ["res://src/server/enemy_attacks.gd", "`world.enemy_attacks`", {
+		"cast": "A telegraphed attack (EnemyAttackDef) from a place; `slot` -1: nobody's",
+	}],
+	"Director": ["res://src/server/director.gd", "`world.director`", {
+		"max_enemies": "The most enemies alive at once", "credits": "What it has to spend",
+	}],
 	"Dials": ["res://src/shared/dials.gd", "static, on both sides; the server turns them", {
 		"of": "What a dial stands at: the product of all who turn it, 1 by default",
 		"set_value": "Turns one for one source; `world.set_dial` is the same", "limits": "Every dial -> [least, most]",
 		"set_rule": "`world.set_rule` is the same", "reset_rule": "`world.reset_rule` is the same",
 		"rules": "Every rule -> [default, least, most]",
+	}],
+	"RunOptions": ["res://src/shared/run_options.gd", "static, on both sides; the difficulty and modifiers of the run", {
+		"has": "Whether a modifier is on", "state": "`{difficulty, modifiers}`: what was chosen",
 	}],
 	"PlayerMotor": ["res://src/shared/player_motor.gd", "static, on both sides", {
 		"tuned": "One of `TUNING` for these stats", "burst": "A dash", "limit_speed": "Holds the speed down for a time",

@@ -179,6 +179,7 @@ never checked. Private repositories are not supported.
 | `api.weather({...})` | A kind of weather, see [Weather](#weather) |
 | `api.dials({...})`, `api.dial({...})` | Turns time, sizes, damage and other multipliers of the game; adds one of your own, see [Dials](#dials) |
 | `api.mode({...})` | A game mode, see [Game modes and levels](#game-modes-and-levels) |
+| `api.difficulty({...})`, `api.modifier({...})` | A difficulty of the run, a twist to play it with, see [Difficulty and run modifiers](#difficulty-and-run-modifiers) |
 | `api.action({...})`, `api.movement({...})`, `api.motor_state({...})` | A key, the numbers of the movement, state of a move of your own, see [Movement](#movement) |
 | `api.map_object({...})` | Something on the map that can be used once, see [Map objects](#map-objects) |
 | `api.map_object_group({...})` | Map objects sharing one count: `id`, `count` |
@@ -1386,9 +1387,10 @@ When several set one rule, the values are not combined, one counts:
 
 1. the console (`rule revive_time 2`);
 2. else server code (`world.set_rule`), the latest set;
-3. else the mode's `rules`;
-4. else `api.rules`, of the mod loaded last (the log says who overrode whom; `load_after` in `mod.json` orders them);
-5. else the default.
+3. else the `rules` of the run's [difficulty and modifiers](#difficulty-and-run-modifiers);
+4. else the mode's `rules`;
+5. else `api.rules`, of the mod loaded last (the log says who overrode whom; `load_after` in `mod.json` orders them);
+6. else the default.
 
 A source taken away leaves the next one in place. A new run drops what server code set; the mode's, the mods' and the
 console's stay. A value outside the limits is kept within them.
@@ -1402,6 +1404,8 @@ console's stay. A value outside the limits is kept within them.
 | `difficulty_per_minute` | 0.15 | 0-10 | Growth of the difficulty; a change counts from now on |
 | `difficulty_per_player` | 0.3 | 0-5 | How much faster it grows with every player after the first, as a share |
 | `difficulty_per_stage` | 0.2 | 0-5 | On a [journey](#the-journey) every further planet makes the difficulty this share higher |
+| `chests_on_heights` | 1 | 0-1 | 0: chests never stand on ledges that take a jump |
+| `revival_allowed` | 1 | 0-1 | 0: the fallen cannot be revived, also not by a journey's next planet |
 | `director_rate_base` | 1.5 | 0-100 | The director earns `(base + difficulty × per_difficulty) × (1 + per_player × other players)` a second |
 | `director_rate_per_difficulty` | 1.5 | 0-100 | See above |
 | `director_rate_per_player` | 0.5 | 0-10 | See above |
@@ -1535,6 +1539,36 @@ api.journey(["ice", "", "ashen_coast"])                   # or the whole route; 
 
 A mode with a `planet` of its own begins its journey there. `level.choose` may still change any stage, and the hook
 `evacuation.end` (`home`, mutable) may send the ship home or on whatever the players voted.
+
+## Difficulty and run modifiers
+
+The host picks a difficulty in the lobby and may switch on any number of modifiers (since API 1.9). A dedicated server
+takes them from `server.cfg` or the command line:
+
+```json
+{"settings": {"difficulty": "hard", "modifiers": ["no_jump", "volatile"]}}
+```
+
+`--difficulty=hard --modifiers=no_jump,volatile`
+
+The difficulties of the game are `calm`, `normal` (the game as it is), `hard` and `merciless`; the modifiers `no_jump`,
+`volatile`, `bloodthirst`, `ambush`, `melting_gold`, `hunted` and `last_life` (all in `mods/core/run_options.gd`). The
+end screen shows them and the profile counts runs and wins by each. A mod adds its own in a both-side mod:
+
+```gdscript
+# "order" places it in the list: calm 0, normal 1, hard 2, merciless 3.
+api.difficulty({"id": "nightmare", "order": 4, "dials": {"enemy_damage": 2.0}, "rules": {"elite_chance_max": 0.6}})
+
+api.modifier({"id": "moon", "dials": {"gravity": 0.4},
+    "hooks": {"run.started": func(ctx: Dictionary) -> void: print("low gravity")}})
+```
+
+Their names are `DIFFICULTY_<ID>` and `MODIFIER_<ID>`, their descriptions the same with `_DESC` (say what changes, with
+the numbers). `dials` and `rules` are as for a mode; several that turn one dial are multiplied, of one rule the last by
+id counts. A modifier's `hooks` run only while it is on, on the server and on every client: a handler that changes what
+a body can do (`stats.compute`, `move.before`) must do the same on both, anything that changes the match belongs to the
+server's hooks. What the run is played with: `RunOptions.difficulty`, `RunOptions.modifiers`, `RunOptions.has(id)`;
+`level.rules` gets it as `options`.
 
 ## Weather
 

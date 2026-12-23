@@ -2,7 +2,8 @@ class_name Revival
 extends RefCounted
 ## Server: living players bring fallen teammates back by standing next to the body and holding the interact
 ## key. How far that has come is Player.revive_progress of the fallen one, which clients get with its snapshot.
-## The rules "revive_time", "revive_range" and "revive_health" (Dials) say how long, how near and with how much health;
+## The rules "revive_time", "revive_range" and "revive_health" (Dials) say how long, how near and with how much health,
+## "revival_allowed" whether at all;
 ## the hook "revive.compute" says it body by body.
 
 var world: World
@@ -23,7 +24,7 @@ func clear() -> void:
 ## Whether `fallen` left a body that `p` can reach. One who joined late (Player.waiting) has none.
 static func in_reach(p: Player, fallen: Player) -> bool:
 	var reach := Dials.of("revive_range")
-	return p.alive and not fallen.alive and not fallen.waiting \
+	return p.alive and not fallen.alive and not fallen.waiting and Dials.of("revival_allowed") > 0.5 \
 		and p.position.distance_squared_to(fallen.position) <= reach * reach
 
 

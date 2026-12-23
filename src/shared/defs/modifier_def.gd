@@ -1,0 +1,26 @@
+class_name ModifierDef
+extends RefCounted
+## A twist a run may be played with, any number of them at once, chosen in the lobby or in server.cfg (RunOptions):
+## dials and rules it turns, and handlers (`hooks`) that run only while it is on, on the server and on clients alike.
+
+var id := ""
+var name_key := ""
+## What it does, with the numbers.
+var desc_key := ""
+## Dial id -> value (Dials).
+var dials: Dictionary = {}
+## Rule id -> value (Dials.RULES).
+var rules: Dictionary = {}
+## Hook -> handler, as for ModApi.on.
+var hooks: Dictionary = {}
+var mod_id := ""
+
+
+func _init(d: Dictionary = {}, p_mod_id: String = "") -> void:
+	id = str(d.get("id", ""))
+	name_key = str(d.get("name_key", "MODIFIER_" + id.to_upper()))
+	desc_key = str(d.get("desc_key", name_key + "_DESC"))
+	dials = d.get("dials", {})
+	rules = d.get("rules", {})
+	hooks = d.get("hooks", {})
+	mod_id = p_mod_id

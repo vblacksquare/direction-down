@@ -114,6 +114,9 @@ func show_summary(summary: Dictionary, local_name: String = "") -> void:
 	if Journey.on():
 		facts.append(tr("RUN_STAGE") % (int(summary.get("stage", 0)) + 1))
 		facts.append(tr("RUN_PLANETS") % int(summary.get("planets", 0)))
+	var options := RunOptions.text_of(summary.get("options", {}))
+	if options != "":
+		facts.append(options)
 	_facts.text = " · ".join(facts).to_upper()
 	Modal.clear(cards)
 	for entry: Dictionary in summary.players:

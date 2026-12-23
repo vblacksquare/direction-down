@@ -51,8 +51,10 @@ const InnatePack := preload("innate_pack.gd")
 const Weather := preload("weather.gd")
 const Altars := preload("altars.gd")
 const GroundMarkKinds := preload("ground_marks.gd")
+const RunOptionsContent := preload("run_options.gd")
 ## Kept: its hook handlers live only as long as it does.
 var _elite_content: EliteContent
+var _run_options_content: RunOptionsContent
 
 
 func _mod_init() -> void:
@@ -348,6 +350,8 @@ func _register_rarities() -> void:
 func _register_items() -> void:
 	BasePack.new(api).register()
 	InnatePack.new(api).register(DASH_SPEED * DASH_TIME)
+	_run_options_content = RunOptionsContent.new(api)
+	_run_options_content.register()
 
 
 ## The first one is the default.

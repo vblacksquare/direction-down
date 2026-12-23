@@ -8,8 +8,8 @@ class_name Dials
 ##
 ## A rule is the other kind of number the match goes by: a plain value with its own default (seconds, metres,
 ## chances), read the same way (of). Plain values cannot be multiplied together, so the one with the highest rank
-## counts: the console's over what server code set (the latest of those), over the mode's, over the mods' as they
-## load (the one loaded last), over the default. Sources, replication and what outlives a run are as for dials.
+## counts: the console's over what server code set (the latest of those), over the run's difficulty and modifiers
+## ("options"), over the mode's, over the mods' as they load (the one loaded last), over the default. Sources, replication and what outlives a run are as for dials.
 
 ## The game's own: id -> [least, most]. Mods add theirs with ModApi.dial.
 const GAME := {
@@ -58,6 +58,9 @@ const RULES := {
 	# Fighting: how much each point of armor counts, and the periodic barrier of "barrier_pulse_pct".
 	"armor_strength": [0.06, 0.0, 1.0],
 	"barrier_pulse_period": [8.0, 0.5, 120.0], "barrier_pulse_time": [4.0, 0.1, 120.0],
+	# Whether chests may stand on platforms that are reached by jumping, and whether the living can revive the fallen
+	# (and a journey's next planet does): 1 yes, 0 no.
+	"chests_on_heights": [1.0, 0.0, 1.0], "revival_allowed": [1.0, 0.0, 1.0],
 	# The boss point: metres from which a player activates it.
 	"boss_activate_range": [4.0, 1.0, 50.0],
 	# Evacuation (see Evacuation.defaults), read when the boss dies; evacuation_height is read as it goes.
@@ -67,7 +70,7 @@ const RULES := {
 	"evacuation_rush": [1.6, 0.1, 10.0], "evacuation_burn": [5.0, 0.0, 60.0],
 }
 ## The sources that outlive a run; the others are gone with it.
-const LASTING: Array[String] = ["console", "mode"]
+const LASTING: Array[String] = ["console", "mode", "options"]
 
 ## Raised by every change: World sends the state and tells the bodies when it sees another number.
 static var revision := 0
@@ -277,6 +280,7 @@ static func _resolve_rule(id: String, value: float) -> float:
 		value = own.get(id, value)
 	var set_by: Dictionary = _ruled.get(id, {})
 	value = set_by.get("mode", value)
+	value = set_by.get("options", value)
 	for source: String in set_by:
 		if source not in LASTING:
 			value = set_by[source]

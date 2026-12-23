@@ -24,7 +24,8 @@ const TOTALS := ["runs", "wins", "planets", "deaths", "kills", "damage", "play_t
 const BEST := ["longest_run", "highest_difficulty", "fastest_win", "most_planets"]
 ## Per run, what was credited already.
 const CREDITED := ["kills", "damage", "deaths", "play_time", "planets"]
-const COUNTERS := ["enemies_killed", "bosses_beaten"]
+const COUNTERS := ["enemies_killed", "bosses_beaten", "difficulty_runs", "difficulty_wins", "modifier_runs",
+	"modifier_wins"]
 
 static var data: Dictionary = empty()
 static var path := DEFAULT_PATH
@@ -45,6 +46,10 @@ static func empty() -> Dictionary:
 		"items_found": [],
 		"enemies_killed": {},  # enemy id -> count
 		"bosses_beaten": {},  # boss id -> count
+		"difficulty_runs": {},  # difficulty id -> runs
+		"difficulty_wins": {},  # difficulty id -> runs won
+		"modifier_runs": {},  # modifier id -> runs
+		"modifier_wins": {},  # modifier id -> runs won
 		"unlocks": {},  # reserved: "<mod id>:<name>" -> anything. Nothing reads it yet.
 		"mods": {},  # mod id -> the mod's own data
 		"recent_runs": [],

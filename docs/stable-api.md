@@ -44,6 +44,8 @@ another enemy after the first one's death: compare `gen` before using one you ke
 | `var objects: MapObjects` | MapObjects |
 | `var pickups: Pickups` | Pickups |
 | `var boss_fight: BossFight` | Server: BossFight |
+| `var enemy_attacks: EnemyAttacks` | Server: EnemyAttacks |
+| `var director: Director` | Server: Director, which spawns the enemies |
 | `var evacuation: Evacuation` | Server: Evacuation |
 | `var stages: Stages` | Server: Stages |
 | `var hud: Hud` | Client: the HUD, or null |
@@ -309,7 +311,7 @@ Client: visual effects by id, see `api.vfx`.
 
 | Member | |
 | --- | --- |
-| `var info: Dictionary` | The level being played: `seed`, `stage`, `planet`, `data`, `mode` |
+| `var info: Dictionary` | The level being played: `seed`, `stage`, `planet`, `data`, `mode`, `options` |
 
 ### Combat
 
@@ -338,6 +340,23 @@ Static, on the server.
 | `static func add(world: World, target: Dictionary, amount: float, type: String = "any", duration: float = DURATION) -> bool` |  |
 | `static func amount(world: World, body: Dictionary, type: String = "") -> float` |  |
 
+### EnemyAttacks
+
+`world.enemy_attacks`.
+
+| Member | |
+| --- | --- |
+| `func cast(def: EnemyAttackDef, slot: int, from: Vector3) -> bool` | A telegraphed attack (EnemyAttackDef) from a place; `slot` -1: nobody's |
+
+### Director
+
+`world.director`.
+
+| Member | |
+| --- | --- |
+| `var max_enemies` | The most enemies alive at once |
+| `var credits` | What it has to spend |
+
 ### Dials
 
 Static, on both sides; the server turns them.
@@ -350,6 +369,15 @@ Static, on both sides; the server turns them.
 | `static func set_rule(id: String, value: float, source: String = "mod") -> bool` | `world.set_rule` is the same |
 | `static func reset_rule(id: String, source: String = "mod") -> bool` | `world.reset_rule` is the same |
 | `static func rules() -> Dictionary` | Every rule -> [default, least, most] |
+
+### RunOptions
+
+Static, on both sides; the difficulty and modifiers of the run.
+
+| Member | |
+| --- | --- |
+| `static func has(modifier: String) -> bool` | Whether a modifier is on |
+| `static func state() -> Dictionary` | `{difficulty, modifiers}`: what was chosen |
 
 ### PlayerMotor
 

@@ -337,11 +337,7 @@ func _check_values(what: String, d: Dictionary, known: Array) -> void:
 func mode(d: Dictionary) -> GameModeDef:
 	var def := GameModeDef.new(d, mod.id)
 	_check_fields("mode", def, d)
-	for id: String in def.dials:
-		if not Dials.limits().has(id):
-			Mods.report("%s: mode %s: unknown dial \"%s\"%s" % [mod.id, def.id, id, ModCheck.hint(id, Dials.limits().keys())])
-	for id: String in def.rules:
-		_check_rule("mode " + def.id, Dials.rules(), id, def.rules[id])
+	_check_turned("mode " + def.id, def.dials, def.rules)
 	Content.register_mode(def)
 	for event: String in def.hooks:
 		var handler: Callable = def.hooks[event]
@@ -349,6 +345,40 @@ func mode(d: Dictionary) -> GameModeDef:
 			if GameModeDef.now() == def:
 				handler.call(ctx))
 	return def
+
+
+## A difficulty the lobby offers (DifficultyDef): "id", "order", "dials", "rules". Belongs in a both-side mod.
+func difficulty(d: Dictionary) -> DifficultyDef:
+	var def := DifficultyDef.new(d, mod.id)
+	_check_fields("difficulty", def, d)
+	_check_turned("difficulty " + def.id, def.dials, def.rules)
+	Content.register_difficulty(def)
+	return def
+
+
+## A twist of the run, offered in the lobby (ModifierDef): "id", "dials", "rules", "hooks", which run only while it is
+## on. Belongs in a both-side mod.
+func modifier(d: Dictionary) -> ModifierDef:
+	var def := ModifierDef.new(d, mod.id)
+	_check_fields("modifier", def, d)
+	_check_turned("modifier " + def.id, def.dials, def.rules)
+	Content.register_modifier(def)
+	for event: String in def.hooks:
+		var handler: Callable = def.hooks[event]
+		on(event, func(ctx: Dictionary) -> void:
+			# The newest definition of the id counts.
+			if RunOptions.has(def.id) and Content.modifiers.get(def.id) == def:
+				handler.call(ctx))
+	return def
+
+
+## Reports the dials and rules of a definition that do not exist.
+func _check_turned(what: String, dials: Dictionary, rules: Dictionary) -> void:
+	for id: String in dials:
+		if not Dials.limits().has(id):
+			Mods.report("%s: %s: unknown dial \"%s\"%s" % [mod.id, what, id, ModCheck.hint(id, Dials.limits().keys())])
+	for id: String in rules:
+		_check_rule(what, Dials.rules(), id, rules[id])
 
 
 ## A key of the mod's own (ActionDef): "id", "bind", "hold". Its name is ACTION_<ID>.

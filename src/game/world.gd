@@ -266,6 +266,7 @@ func setup_client(info: Dictionary, p_bot: bool) -> void:
 	lobby_available = bool(info.get("lobby", false))
 	var first: Dictionary = info.get("level", {})
 	GameModeDef.select(str(first.get("mode", GameModeDef.STORY)))
+	RunOptions.select(first.get("options", {}))
 	_level_info = first
 	_level_n = int(first.get("n", 0))
 	if not is_bot:
@@ -1188,6 +1189,7 @@ func restart_requested(peer: int, to_lobby: bool = false) -> void:
 func apply_settings(settings: MatchSettings) -> void:
 	friendly_fire = settings.friendly_fire
 	GameModeDef.select(settings.mode)
+	RunOptions.select(settings.to_dict())
 	director.max_enemies = maxi(settings.max_enemies, director.bench_enemies)
 
 
@@ -1691,6 +1693,7 @@ func _build_next_level() -> void:
 	# Another one may be named while this one is built.
 	var next := _next_level
 	GameModeDef.select(next.mode)
+	RunOptions.select(next.get("options", {}))
 	_level_n = next.n
 	await _replace_level(next)
 	_building = false

@@ -87,13 +87,16 @@ func arrived() -> void:
 	if not _flying:
 		return
 	_flying = false
+	# Without revival (the rule "revival_allowed") the dead stay dead; those who joined late still come in.
+	var revives := Dials.of("revival_allowed") > 0.5
 	# Those who are gone for the moment come back alive too.
 	for state: Dictionary in world.saved_players.values():
-		if not state.alive or state.waiting:
+		if state.waiting or (revives and not state.alive):
 			state.alive = true
 			state.waiting = false
 			state.hp = INF  # cut to the full health as it is restored
 	for id: int in world.players:
-		world.revive_player({"kind": "player", "id": id}, {"kind": "none"}, 1.0)
+		if revives or (world.players[id] as Player).waiting:
+			world.revive_player({"kind": "player", "id": id}, {"kind": "none"}, 1.0)
 	# The planet has just begun: who joins now plays at once, as at the start of a run.
 	world.spectators.arrived()
