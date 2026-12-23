@@ -161,11 +161,12 @@ func _check_profile() -> void:
 ## Without a jump the boss site is still a walk away, and no chest waits on a ledge.
 func _check_passable() -> void:
 	RunOptions.select({"modifiers": ["no_jump"]})
-	for seed_ in [1, 4]:
+	for at: Array in [["", 1], ["", 4], ["ashen_coast", 2], ["ashen_coast", 11], ["ashen_coast", 29]]:
+		var seed_: int = at[1]
 		var level := Level.new()
 		add_child(level)
-		level.build(seed_, false, {})
-		_check("seed %d: the boss site is a walk from the landing" % seed_, _walkable(level), true)
+		level.build(seed_, false, {"planet": at[0]} if at[0] != "" else {})
+		_check("seed %d %s: the boss site is a walk from the landing" % [seed_, at[0]], _walkable(level), true)
 		var r := RandomNumberGenerator.new()
 		r.seed = seed_
 		var high := 0
