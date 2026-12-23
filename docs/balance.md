@@ -63,7 +63,18 @@ python3 tools/playtest/report.py /tmp/matrix --table stages minutes --set solo_ 
 A record is one line of JSON (`recorder.gd`): `minutes`, `stages`, `deaths`, `dealt` and `taken` by source,
 `objects`, `camps`, `heroes` with their cards, `ttk` by enemy, `abilities` used, `revives`.
 
-## Speed does not change the result
+## Weighing single cards
+
+```bash
+python3 tools/playtest/cards.py /tmp/cards --from /tmp/matrix
+python3 tools/playtest/cards.py /tmp/cards --table
+```
+
+Each card that turns up in the records is played with three copies from the start, on the same seeds as a run
+without it: seven minutes of the first planet. The table says how many times the damage, kills, time to kill and
+damage taken are of the run without it. `--cards a,b+c` names cards (or pairs) instead.
+
+
 
 `--fixed-fps 60` makes each frame one tick of the match and waits for no clock, and the server's load shedding is
 switched off for bot runs. Check it after touching anything that could read the wall clock:
