@@ -55,6 +55,10 @@ const OVERSHOOT := 1.4
 const SHOVES := 1.5
 ## One in the way counts as got to its target within its reach and this much more, metres.
 const NEARLY := 0.3
+## A spire is climbed however high while the prey is within this of its face (metres): hanging on it.
+const SPIRE_HANG := 3.0
+## A climber is right over its prey within this (metres, squared).
+const OVER_IT := 0.36
 ## The weight of a body that gives way to nobody (a boss, the rooted, what cannot be moved).
 const UNMOVABLE := 1e9
 ## Ranged enemies: how far off their preferred range they may drift, metres; how hard they circle
@@ -254,6 +258,7 @@ var _due_z := PackedFloat64Array()
 var _overlap := 0.1
 ## Seconds without getting closer before another way is tried ("enemy_stall_time"), read with it; 0: never.
 var _stall_time := 2.0
+var _spire_over := 16.0
 ## What _separation found for the enemy being moved besides the push: how far to set it back out of the bodies it sinks
 ## into, and the body ahead of it that holds it up (-1: none).
 var _shift_x := 0.0
@@ -599,6 +604,7 @@ func step(dt: float) -> void:
 	_clock += dt
 	_overlap = Dials.of("enemy_overlap")
 	_stall_time = Dials.of("enemy_stall_time")
+	_spire_over = Dials.of("enemy_spire_over")
 	_rebuild_grid()
 	var targets := [] if world.enemies_frozen else world.alive_player_targets()
 	nav.step(targets)
@@ -841,7 +847,8 @@ func step(dt: float) -> void:
 			hunt.cling(i, p, target_pos, speed[i] * fx_speed[i], edt)
 		elif def.climbs:
 			if not hunt.walk_under(i, p, np, hv):
-				_climb(i, p, np, hv, speed[i] * fx_speed[i] * pace_at(def, p) * (0.0 if stunned else 1.0), edt, facing)
+				_climb(i, p, np, hv, speed[i] * fx_speed[i] * pace_at(def, p) * (0.0 if stunned else 1.0), edt, facing,
+					target_pos if best_peer >= 0 else p, best_peer)
 		else:
 			_walk(i, def, p, np, hv, v, edt, facing, stunned)
 		if shoved[i] > 0.0:
@@ -1124,14 +1131,48 @@ func _line_clear(a: Vector3, b: Vector3) -> bool:
 ## (EnemyView turns it onto the wall). The outer walls of the level still block.
 ## Another enemy in the way (_scan_bodies) is a wall that moves: it is climbed facing it, carries the climber
 ## along, and its back is ground. Off a back with no wall beside, the climber drops.
-func _climb(i: int, p: Vector3, np: Vector3, hv: Vector2, pace: float, dt: float, facing: Vector3) -> void:
+func _climb(i: int, p: Vector3, np: Vector3, hv: Vector2, pace: float, dt: float, facing: Vector3, prey: Vector3,
+		peer: int) -> void:
 	var level := world.level
 	if absf(np.x) > _half - 0.5 or absf(np.z) > _half - 0.5:
 		np.x = p.x
 		np.z = p.z
 		hv = Vector2.ZERO
 	var here := level.height_at(p.x, p.z)
+	# On a face right over its prey it climbs down to it, rather than going after the few centimetres between them up
+	# the face and back down for ever.
+	if prey.y < p.y - MELEE_REACH_Y and p.y > here + STEP_UP and Vector2(prey.x - p.x, prey.z - p.z).length_squared() < OVER_IT:
+		var into := _wall_dir(p, p.y - STEP_UP)
+		if into != Vector2.ZERO:
+			hv = -into * pace
+			np.x = p.x + hv.x * dt
+			np.z = p.z + hv.y * dt
 	var ahead := level.height_at(np.x, np.z)
+	# A spire far taller than where its prey is, and not the one it hangs on, is walked round, not gone over, wherever the
+	# path field has a clear way on from here.
+	if ahead > p.y + STEP_UP and p.y <= here + STEP_UP and ahead > prey.y + _spire_over and level.stacked_at(np.x, np.z) \
+			and Vector2(prey.x - np.x, prey.z - np.z).length_squared() > SPIRE_HANG * SPIRE_HANG \
+			and _way_past(i, p, peer):
+		follow[i] = 1
+		# This step goes on along the side, where it only clips a corner.
+		if level.height_at(np.x, p.z) <= p.y + STEP_UP:
+			np.z = p.z
+			hv.y = 0.0
+		elif level.height_at(p.x, np.z) <= p.y + STEP_UP:
+			np.x = p.x
+			hv.x = 0.0
+		else:
+			np.x = p.x
+			np.z = p.z
+			hv = Vector2.ZERO
+		ahead = level.height_at(np.x, np.z)
+	elif p.y > here + STEP_UP:
+		# On a spire and still making for it: a short step at a slant does not reach into it, yet it is not to let go.
+		var into := _wall_dir(p, p.y)
+		var x := p.x + into.x * Level.HCELL
+		var z := p.z + into.y * Level.HCELL
+		if into != Vector2.ZERO and hv.dot(into) > 0.0 and level.stacked_at(x, z):
+			ahead = maxf(ahead, level.height_at(x, z))
 	var floor_y := ahead if _foot < 0 else maxf(ahead, _top(_foot))
 	var face := Vector2.ZERO  # where the enemy looks while on a wall
 	var vy := NAN  # set while it drops; otherwise the vertical speed is what it climbed
@@ -1171,6 +1212,12 @@ func _climb(i: int, p: Vector3, np: Vector3, hv: Vector2, pace: float, dt: float
 		yaw[i] = atan2(-facing.x, -facing.z)
 	elif hv.length_squared() > 0.01:
 		yaw[i] = atan2(-hv.x, -hv.y)
+
+
+## Whether the path field leads on from p to the player by a step that is not itself into a wall.
+func _way_past(i: int, p: Vector3, peer: int) -> bool:
+	var way := nav.direction(etype[i], p, peer)
+	return way != Vector3.ZERO and world.level.height_at(p.x + way.x * Level.HCELL, p.z + way.z * Level.HCELL) <= p.y + STEP_UP
 
 
 ## A climber on a face towards `face` (flat, unit length) stays where it met it, at height `y`, but still makes way for
@@ -1292,12 +1339,12 @@ func _wall_dir(p: Vector3, above: float) -> Vector2:
 ## Flying movement: holds fly_height above the ground ahead, rises over walls, never falls.
 func _fly(i: int, def: EnemyDef, p: Vector3, np: Vector3, hv: Vector2, dt: float) -> void:
 	var level := world.level
-	var ground := level.height_at(np.x, np.z)
+	var ground := level.hover_at(np.x, np.z)
 	if hv.length_squared() > 0.01:
 		var ahead := Vector2(np.x, np.z) + hv.normalized() * FLY_LOOKAHEAD
-		ground = maxf(ground, level.height_at(ahead.x, ahead.y))
+		ground = maxf(ground, level.hover_at(ahead.x, ahead.y))
 	# A wall higher than the flyer blocks it until it has climbed.
-	if level.height_at(np.x, np.z) > p.y - FLY_CLEARANCE:
+	if level.hover_at(np.x, np.z) > p.y - FLY_CLEARANCE:
 		np.x = p.x
 		np.z = p.z
 		hv = Vector2.ZERO

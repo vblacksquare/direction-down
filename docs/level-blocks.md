@@ -266,8 +266,10 @@ The terrain is cut into 20 m chunks, each one trimesh (`ConcavePolygonShape3D`, 
 wants square height maps and the diagonal of its triangles is not ours), built from the final height field.
 Props are `StaticBody3D`s on layer 1: the mesh of the piece's model as it is seen, to its very top (`PieceSolid`;
 `*_decor` nodes are not solid), or its `boxes` when it has no model. `Level.heights` (0.5 m cells) holds, per cell, the terrain at the cell
-centre read on the same triangles, and the top of any prop over it (of the mesh, within the boxes: enemies pass under what is higher); outside the generated square `height_at`
-reads as a wall. An invisible wall closes the generated square. Water is visual only (the hero wades);
+centre read on the same triangles, and the top of any prop over it: of the mesh within the boxes and of what goes on up
+from there without a break (a spire, a tower, the tip of a rock), so climbers follow a player to its top. What only hangs
+over the boxes (an arch, a lintel, the slab of a tier over open air) is not in it, and enemies pass under. Flyers go by
+the boxes alone (`Level.hover_at`). Outside the generated square `height_at` reads as a wall. An invisible wall closes the generated square. Water is visual only (the hero wades);
 `Level.is_water` keeps chests and enemy spawns out of it.
 
 ### Visuals (clients)

@@ -62,6 +62,8 @@ const RULES := {
 	"enemy_stall_time": [2.0, 0.0, 30.0],
 	# The share of melee climbers that go up after a player on a wall or a height; the rest wait below.
 	"enemy_climb_share": [0.6, 0.0, 1.0],
+	# A climber goes round a spire that rises more than this over its prey (metres), where the way round is open.
+	"enemy_spire_over": [16.0, 0.0, 1000.0],
 	# Enemy attacks: seconds between two, before the first, and before a beam hits the same player again.
 	"enemy_attack_pause": [1.2, 0.0, 30.0], "enemy_attack_first_delay": [1.0, 0.0, 30.0],
 	"enemy_beam_rehit": [0.8, 0.1, 30.0],

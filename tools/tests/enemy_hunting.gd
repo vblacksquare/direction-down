@@ -7,6 +7,7 @@ extends "res://tools/tests/lib/enemy_ground.gd"
 
 func _run() -> void:
 	_on_a_wall()
+	_on_a_spire()
 	_in_the_air()
 	_under_an_overhang()
 	_from_above()
@@ -48,6 +49,12 @@ func _chase(at: Vector3, n: int = 10, seconds: float = 12.0) -> Array:
 		if e.pos[i].y < 1.0:
 			below += 1
 	return [bites, high, below, first, pack]
+
+
+func _on_a_spire() -> void:
+	_block(60.0)
+	var got := _chase(Vector3(0.0, 40.0, 21.5), 10, 24.0)
+	_check("a player hanging high up a spire gets bitten too (bites in 24 s: %d, highest %.1f m)" % [got[0], got[1]], got[0] >= 3, true)
 
 
 func _on_a_wall() -> void:
