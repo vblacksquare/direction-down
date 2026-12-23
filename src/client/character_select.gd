@@ -338,9 +338,10 @@ func _item_row(item: ItemDef, stacks: int) -> Control:
 		var facts: PackedStringArray = []
 		if ability.mana_cost > 0.0:
 			facts.append(tr("HUD_ABILITY_COST") % int(ability.mana_cost))
-		facts.append(tr("SELECT_COOLDOWN") % Describe.amount(ability.cooldown, "UNIT_SECONDS"))
-		if ability.reach > 0.0:
-			facts.append(tr("SELECT_REACH") % Describe.amount(ability.reach, "UNIT_METRES"))
+		# A weapon's time between shots and its reload are among its own numbers.
+		if ability.weapon == null:
+			facts.append(tr("SELECT_COOLDOWN") % Describe.amount(ability.cooldown, "UNIT_SECONDS"))
+		facts.append_array(Describe.ability_stats(ability, stacks))
 		column.add_child(_text(" · ".join(facts), 14, UiStyle.text_dim))
 	var desc := RichTextLabel.new()
 	desc.bbcode_enabled = true

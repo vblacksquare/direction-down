@@ -120,7 +120,8 @@ func _init() -> void:
 	_box.add_child(_foot)
 
 
-static func of_ability(def: AbilityDef, items: Dictionary) -> Dictionary:
+## `hero`: the stats of who has it, for the damage with its bonuses; empty for the damage as it is.
+static func of_ability(def: AbilityDef, items: Dictionary, hero: Dictionary = {}) -> Dictionary:
 	var level := maxi(int(Abilities.owned(items).get(def.id, 1)), 1)
 	var desc := Describe.t(def.desc_key)
 	var inflicted := def.effects.duplicate()
@@ -131,7 +132,7 @@ static func of_ability(def: AbilityDef, items: Dictionary) -> Dictionary:
 				inflicted.merge(item.hit_effects)
 	var tip := {"title": Describe.label(def.name_key, def.id), "level": level, "icon": HudStyle.icon(def.mod_id, def.id),
 		"kind": Describe.t("TIP_KEY") % AbilityBinds.key_text(def.id), "about": desc if desc != def.desc_key else "",
-		"stats": Describe.ability_stats(def, level), "effects": effect_blocks(inflicted), "cost": def.mana_cost,
+		"stats": Describe.ability_stats(def, level, Describe.damage_mult(hero)), "effects": effect_blocks(inflicted), "cost": def.mana_cost,
 		"upgrades": Describe.ability_upgrades(def, items)}
 	if def.weapon == null:
 		tip["cooldown"] = def.cooldown
@@ -146,8 +147,8 @@ static func of_skill(def: ItemDef, stacks: int) -> Dictionary:
 		"upgrades": Describe.skill_upgrades(def, stacks)}
 
 
-## `foot`: what the player can do with it.
-static func of_item(def: ItemDef, stacks: int, foot: String = "") -> Dictionary:
+## `foot`: what the player can do with it. `hero`: see of_ability.
+static func of_item(def: ItemDef, stacks: int, foot: String = "", hero: Dictionary = {}) -> Dictionary:
 	var kind := Content.rarity_name(def.rarity)
 	if def.pack != "":
 		kind += " · " + Content.pack_name(def)
@@ -157,7 +158,7 @@ static func of_item(def: ItemDef, stacks: int, foot: String = "") -> Dictionary:
 		"effects": effect_blocks(def.hit_effects), "lore": Describe.item_lore(def), "foot": foot}
 	var ability: AbilityDef = Content.abilities.get(def.ability)
 	if ability:
-		tip.stats = Describe.ability_stats(ability, stacks) + tip.stats
+		tip.stats = Describe.ability_stats(ability, stacks, Describe.damage_mult(hero)) + tip.stats
 		tip["cost"] = ability.mana_cost
 		if ability.weapon == null:
 			tip["cooldown"] = ability.cooldown

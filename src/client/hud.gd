@@ -845,7 +845,8 @@ func refresh_items() -> void:
 		var def: ItemDef = Content.items[item_id]
 		var icon := HudWidgets.ItemIcon.new(def, shown[item_id])
 		_items_box.add_child(icon)
-		_tips[icon] = HoverTip.of_item.bind(def, int(shown[item_id]))
+		var count := int(shown[item_id])
+		_tips[icon] = func() -> Dictionary: return HoverTip.of_item(def, count, "", p.stats)
 	_refresh_abilities(p)
 	if _sheet.visible:
 		_sheet.refresh(p)
@@ -899,7 +900,7 @@ func _refresh_abilities(p: Player) -> void:
 		else:
 			_abilities.add_child(slot)
 		_slots[id] = slot
-		_tips[slot] = func() -> Dictionary: return HoverTip.of_ability(def, p.items)
+		_tips[slot] = func() -> Dictionary: return HoverTip.of_ability(def, p.items, p.stats)
 	_movement.visible = has_movement
 	for c: Node in kept:
 		_abilities.move_child(c, -1)

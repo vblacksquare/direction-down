@@ -1029,6 +1029,7 @@ func _use_leap(world: World, caster: Dictionary, _stacks: int) -> void:
 | `mana_cost`, `cooldown` | Cooldown restores one charge |
 | `charges`, `charges_per_extra_copy` | Base charges and extra ones per item copy after the first |
 | `upgrades` | What its level improves, see [Levels](#levels) |
+| `facts` | The numbers its tip and the character selection tell, see [Numbers in the tip](#numbers-in-the-tip) |
 | `predict` | `func(motor, frame, stats, stacks)`. Runs on both sides, so it may only read its arguments and change `motor` |
 | `use` | `func(world, caster, stacks)`, server only |
 | `enemy_range` | > 0: enemies carrying the item use it too, at a player within this many metres |
@@ -1054,6 +1055,30 @@ seconds of a slow step come first, for a push-off) and
 
 The server checks charges and mana, spends them and runs `predict` in the same input frame as the
 owning client, so the client moves at once and the server agrees. Everything else goes into `use`.
+
+### Numbers in the tip
+
+A tip lists what the weapon definition already says (damage, rounds, times, range) and the mana and cooldown. Every
+other number goes into `facts`, filled from the constants the code uses, so the two cannot differ:
+
+```gdscript
+const DAMAGE := 40.0
+const RADIUS := 5.0
+api.ability({"id": "nova", "use": _use_nova, "facts": [
+	{"name": "damage", "value": DAMAGE},
+	{"name": "radius", "value": RADIUS, "unit": "UNIT_METRES"}]})
+```
+
+| Key | Meaning |
+| --- | --- |
+| `name` | Its words are `ABILITY_<ID>_<NAME>`, else `FACT_<NAME>`, with `%s` for the number. The game has `DAMAGE`, `ROUND_DAMAGE`, `CHARGED_DAMAGE`, `CHAIN_DAMAGE`, `RANGE`, `RADIUS`, `DISTANCE`, `TIME`, `STUN_TIME`, `SLOW_TIME`, `JUMPS`, `CHAIN_REACH`, `MANA_HIT` |
+| `value` | The number |
+| `unit` | A translation key or plain text after it (`UNIT_METRES`, `UNIT_SECONDS`, `%`) |
+| `count` | Above 1 it reads `3×7`: so many of them at once |
+| `damage` | A blow: in a run the tip shows it with the hero's `damage_pct` and the `player_damage` dial, in the menu as it is. True by default for the name `damage` |
+
+`reach` of a definition is not shown: it tells the test bot how far to press from. Say `range` in `facts` if the
+player should know it. A tip can't know what a hook does to a blow, so say that in the description.
 
 ### Levels
 

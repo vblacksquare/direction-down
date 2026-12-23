@@ -363,7 +363,10 @@ func _register_abilities() -> void:
 		"weapon": {"class": "throwing", "projectile": "spear", "damage": 60.0, "knock": 8.0, "lift": 4.5, "magazine": 1, "proc": 2.0,
 			"draw_time": 0.8, "throw_time": SPEAR_THROW_TIME, "reload_time": 3.0, "on_hit": _on_spear_hit,
 			"charge_time": SPEAR_THROW_TIME * SPEAR_CHARGE, "charge_speed": SPEAR_CHARGE_SPEED,
-			"charged_sound": "spear_charged"}})
+			"charged_sound": "spear_charged"},
+		"facts": [{"name": "charged_damage", "value": BOLT_DAMAGE, "damage": true},
+			{"name": "chain_damage", "value": BOLT_DAMAGE * InnatePack.CHAIN_DAMAGE, "damage": true},
+			{"name": "jumps", "value": InnatePack.CHAIN_JUMPS}, {"name": "mana_hit", "value": SPEAR_HIT_MANA}]})
 	api.ability({"id": "shotgun_blast", "bind": "mouse_left", "reach": 12.0, "color": Color(1.0, 0.55, 0.25),
 		"preview": "", "sound": "shotgun_shot",
 		# Push and lift go by the pellets that met the body: up close it throws, far off it only nudges.
@@ -386,22 +389,33 @@ func _register_abilities() -> void:
 	api.ability({"id": "hand_bolt", "armed": true, "hold": true, "bind": "mouse_right", "mana_cost": BOLT_MANA,
 		"cooldown": BOLT_COOLDOWN, "reach": BOLT_RANGE, "color": Color(0.2, 0.95, 1.0),
 		"use": _use_bolt, "play": _play_bolt, "preview": "cast", "sound": "bolt_cast",
+		"facts": [{"name": "damage", "value": BOLT_DAMAGE},
+			{"name": "chain_damage", "value": BOLT_DAMAGE * InnatePack.CHAIN_DAMAGE, "damage": true},
+			{"name": "jumps", "value": InnatePack.CHAIN_JUMPS},
+			{"name": "chain_reach", "value": InnatePack.CHAIN_REACH, "unit": "UNIT_METRES"},
+			{"name": "range", "value": BOLT_RANGE, "unit": "UNIT_METRES"}],
 		"impact": {"push": 4.0, "force": "normal"}})
 	api.ability({"id": "ghost_grasp", "bind": "F", "mana_cost": GRASP_MANA, "cooldown": GRASP_COOLDOWN,
 		"reach": GRASP_REACH, "zone": InnatePack.GRASP_RADIUS, "color": Color(0.35, 0.85, 1.0), "special": true,
 		"effects": {"grasped": 1, "ghostly": InnatePack.GHOSTLY_STACKS},
-		"use": _use_grasp, "play": _play_grasp, "preview": "cast"})
+		"use": _use_grasp, "play": _play_grasp, "preview": "cast",
+		"facts": [{"name": "range", "value": GRASP_REACH, "unit": "UNIT_METRES"},
+			{"name": "radius", "value": InnatePack.GRASP_RADIUS, "unit": "UNIT_METRES"},
+			{"name": "time", "value": InnatePack.GRASP_TIME, "unit": "UNIT_SECONDS"}]})
 	api.ability({"id": "pistol_shot", "attack": true, "hold": true, "bind": "mouse_left",
 		"cooldown": PISTOL_COOLDOWN, "reach": PISTOL_RANGE, "color": Color(0.2, 0.95, 1.0),
 		"use": _use_pistol, "play": _play_pistol, "preview": "", "sound": "pistol_shot",
+		"facts": [{"name": "damage", "value": PISTOL_DAMAGE}, {"name": "range", "value": PISTOL_RANGE, "unit": "UNIT_METRES"}],
 		"impact": {"push": 1.5, "force": "light", "kick": Vector3(5.0, 0.0, 0.0)}})
 	api.ability({"id": "knife_combo", "attack": true, "swing": true, "hold": true, "bind": "mouse_right",
 		"cooldown": KNIFE_COOLDOWN, "reach": KNIFE_REACH, "color": Color(0.2, 0.95, 1.0),
 		"use": _use_knives, "play": _play_knives, "predict": _predict_knives, "sound": "knife_swing",
+		"facts": [{"name": "damage", "value": KNIFE_DAMAGE}, {"name": "range", "value": KNIFE_REACH, "unit": "UNIT_METRES"}],
 		"impact": {"push": 3.0, "force": "normal"}})
 	# The strafe: every character has it (skill_dash), each more copy of an item with it adds a charge.
 	api.ability({"id": "dash", "mana_cost": 10.0, "cooldown": 3.0, "charges_per_extra_copy": 1, "bind": "Q",
 		"movement": true, "color": Color(0.2, 0.95, 1.0), "predict": _predict_dash,
+		"facts": [{"name": "distance", "value": DASH_SPEED * DASH_TIME, "unit": "UNIT_METRES"}],
 		"play": _play_dash, "sound": "dash"})
 
 
