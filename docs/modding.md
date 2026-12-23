@@ -1492,7 +1492,7 @@ something incomplete is reported, and the game's generator steps in.
 
 ## Weather
 
-The base game has `clear`, `rain`, `storm` and `ash` (`mods/core/weather.gd`). One turns into the next every few minutes.
+The base game has `clear`, `rain` and `storm` (`mods/core/weather.gd`). One turns into the next every few minutes.
 Which one comes follows from the level's seed and the time of the run, so everybody sees the same and nothing is sent.
 It changes looks and sound only; a mod that wants more asks `world.level.weather.at(world.run_time)`, on the server too.
 

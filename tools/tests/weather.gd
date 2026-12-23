@@ -14,7 +14,10 @@ func _ready() -> void:
 	Mods.load_all("client")
 	Hooks.on("level.rules", func(ctx: Dictionary) -> void: ctx.rules.merge(SMALL, true))
 	_check("the mods have no problems", Mods.check(), [])
-	_check("the four kinds", Content.weathers.keys(), ["clear", "rain", "storm", "ash"])
+	_check("the three kinds", Content.weathers.keys(), ["clear", "rain", "storm"])
+	# None of them covers the ground, a mod's may.
+	Content.weathers["flakes"] = WeatherDef.new({"id": "flakes", "weight": 2.0, "cover": 0.6,
+		"fall": {"width": 0.05, "length": 0.05, "speed": 1.0}})
 	_check_clock()
 	_check_lightning()
 	_check_chances()
@@ -84,11 +87,11 @@ func _check_chances() -> void:
 	_check("a planet has its own weather", [clock.at(0.0).weather, clock.at(2000.0).weather], ["rain", "rain"])
 	Content.planets.erase("wet")
 	var force := func(ctx: Dictionary) -> void:
-		ctx.weather = "ash"
+		ctx.weather = "flakes"
 		ctx.seconds = 50.0
 	Hooks.on("weather.choose", force)
 	clock = WeatherClock.new(3)
-	_check("a mod chooses", [clock.at(0.0).weather, clock.at(0.0).to], ["ash", 50.0])
+	_check("a mod chooses", [clock.at(0.0).weather, clock.at(0.0).to], ["flakes", 50.0])
 	Hooks.off("weather.choose", force)
 	var kept := Content.weathers
 	Content.weathers = {}
@@ -99,7 +102,7 @@ func _check_chances() -> void:
 func _check_air() -> void:
 	var base := LevelAtmosphere.DEFAULTS
 	_check("clear is the planet's own air", Content.weathers.clear.over(base), base)
-	for id: String in ["rain", "storm", "ash"]:
+	for id: String in ["rain", "storm"]:
 		var air: Dictionary = Content.weathers[id].over(base)
 		_check("%s is darker" % id, air.sky_horizon.get_luminance() < base.sky_horizon.get_luminance() and air.sun_energy < base.sun_energy, true)
 		_check("%s keeps the numbers in range" % id, air.cloud_cover <= 1.0 and air.fog_max <= 1.0, true)
