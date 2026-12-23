@@ -88,6 +88,9 @@ var hud: Hud
 ## Chests, barrels and other map objects, and dropped items.
 var objects: MapObjects
 var pickups: Pickups
+var pings: Pings
+## The chat of this server or connection; null in a world of a test.
+var chat: Chat
 var run_time := 0.0
 var difficulty := 1.0
 ## Server: the highest difficulty of this run before the mods' say: it never falls, whoever leaves.
@@ -228,6 +231,8 @@ func _ready() -> void:
 	level = Level.new()
 	level.name = "Level"
 	add_child(level)
+	pings = Pings.new()
+	add_child(pings)
 
 
 ## Enemies' backs as a floor for players (BackField): the server's enemies, or on a client the ones it draws.
@@ -1870,6 +1875,11 @@ func current_at(feet: Vector3) -> Vector3:
 	if is_server:
 		return enemy_attacks.current_at(feet)
 	return boss_view.current_at(feet) if boss_view else Vector3.ZERO
+
+
+## The evacuation as this side knows it (Evacuation.state), stage "none" while there is none.
+func evacuation_state() -> Dictionary:
+	return evacuation.state() if is_server else evacuation_view.state
 
 
 ## Server: the sea of a level with a tide goes to `height` (metres, the flat ground is 0) over `seconds` and stays

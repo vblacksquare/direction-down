@@ -22,6 +22,10 @@ var modifiers: Array[String] = []
 ## Milliseconds a server tick may take before the server eases off (LoadControl); 0: never. Fixed at the start:
 ## the lobby does not show or change it.
 var tick_budget_ms := LoadControl.DEFAULT_BUDGET_MS
+## What the server calls itself to those who look for one ("server_name", --server-name=NAME); "": by its host's name.
+var server_name := ""
+## Whether it answers them at all ("announce": false, --no-announce). Both only at the start.
+var announce := true
 ## Go on with the saved run if there is one (RunSave): --continue, or "continue" among the settings of the config file.
 ## Fixed at the start like the budget.
 var continue_run := false
@@ -66,8 +70,16 @@ func load_from(config_path: String, args: Dictionary) -> void:
 			var budget: Variant = data.settings.get("tick_budget_ms")
 			if budget is int or budget is float:
 				tick_budget_ms = maxf(float(budget), 0.0)
+			if data.settings.get("server_name") is String:
+				server_name = Chat.clean(data.settings.server_name).left(Discovery.MAX_NAME)
+			if data.settings.get("announce") is bool:
+				announce = data.settings.announce
 			if data.settings.get("continue") is bool:
 				continue_run = data.settings.continue
+	if args.has("server-name"):
+		server_name = Chat.clean(str(args["server-name"])).left(Discovery.MAX_NAME)
+	if args.has("no-announce"):
+		announce = false
 	if args.has("continue"):
 		continue_run = str(args.continue) not in ["false", "0", "off"]
 	if args.has("tick-budget"):

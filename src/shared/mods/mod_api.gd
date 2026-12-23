@@ -552,6 +552,24 @@ func hint(d: Dictionary) -> HintDef:
 	return def
 
 
+## A kind of mark players put on the world (PingDef): "id", "find" (what is under the crosshair), "where", "label",
+## "icon", "sound", "seconds". A both-side mod has to bring it: the server and every client need it.
+func ping_kind(d: Dictionary) -> PingDef:
+	var def := PingDef.new(d, mod.id)
+	_check_fields("ping kind", def, d)
+	Content.register_ping_kind(def)
+	return def
+
+
+## A quick phrase of the chat (PhraseDef): "id", "text_key" (default PHRASE_<ID>), "order", "sound". A both-side mod
+## has to bring it.
+func phrase(d: Dictionary) -> PhraseDef:
+	var def := PhraseDef.new(d, mod.id)
+	_check_fields("phrase", def, d)
+	Content.register_phrase(def)
+	return def
+
+
 ## A command of the console (CommandDef): "id", "args", "side", "run". Its description is COMMAND_<ID>. One of the server
 ## can come from a `server` mod too; the players then only miss its completion.
 func command(d: Dictionary) -> CommandDef:

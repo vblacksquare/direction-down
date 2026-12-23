@@ -11,7 +11,8 @@ const GAME_SOUNDS := ["hit", "hit_crit", "hurt", "player_died", "ally_died", "pl
 	"chain_arc", "ghost_grasp", "chest_open", "run_won", "run_lost", "pause", "step", "land", "amb_planet", "amb_pillar",
 	"ui_hover", "ui_click", "ui_slider", "ui_back", "ui_error", "kill", "ability_denied", "countdown_tick", "gold",
 	"jump", "jump_double", "slide", "low_health", "barrier_gain", "barrier_hit", "barrier_break",
-	"sight_part", "orbital_charge", "orbital_strike", "evacuation_alarm", "void_fog", "tide_horn", "toast"]
+	"sight_part", "orbital_charge", "orbital_strike", "evacuation_alarm", "void_fog", "tide_horn", "toast",
+	"ping_claim", "chat_line"]
 ## Registered, but only for mods (every sound of the base game is played by it).
 const SPARE_SOUNDS := []
 
@@ -58,7 +59,8 @@ func _named() -> Array:
 	var out: Array = ["boss_roar", "item_drop"]
 	for group: Array in [[Content.abilities, ["sound"]], [Content.enemies, ["attack_sound", "death_sound"]],
 			[Content.projectiles, ["hit_sound"]], [Content.rarities, ["pickup_sound"]], [Content.map_objects, ["sound"]],
-			[Content.effects, ["sound"]], [Content.weathers, ["sound", "thunder_sound"]], [Content.ambiences, ["sound"]],
+			[Content.effects, ["sound"]], [Content.ping_kinds, ["sound"]], [Content.phrases, ["sound"]],
+			[Content.weathers, ["sound", "thunder_sound"]], [Content.ambiences, ["sound"]],
 			[Content.enemy_attacks, ["warn_sound", "hit_sound"]], [Content.alarms, ["sound"]]]:
 		for def: Variant in (group[0] as Dictionary).values():
 			for field: String in group[1]:

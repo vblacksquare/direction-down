@@ -44,6 +44,32 @@ def ability_denied(rng, i):
     return finish(x, 1.2, 80.0)
 
 
+@sound("hud")
+def ping(rng, i):
+    # A mark for the group: two soft glass notes, rising, short enough to hear twice in a fight.
+    return finish(layers((bell(rng, B5, 0.35, 0.09), 0.7), (bell(rng, E5 * 2, 0.4, 0.11), 0.5, 0.07),
+        (thump(0.08, 520, 300, 0.01, 0.02), 0.25)), 1.1, 60.0)
+
+
+@sound("hud")
+def ping_enemy(rng, i):
+    # The same voice, falling and darker: something to watch out for.
+    return finish(layers((bell(rng, B5, 0.3, 0.07), 0.6), (bell(rng, E5, 0.45, 0.13), 0.75, 0.08),
+        (thump(0.2, 160, 70, 0.02, 0.05), 0.5, 0.08)), 1.2, 60.0)
+
+
+@sound("hud")
+def ping_claim(rng, i):
+    # "Mine": one small answering note.
+    return finish(layers((bell(rng, E5 * 2, 0.25, 0.07), 0.55), (ghost(rng, [E4, B4], 0.25, 0.06), 0.1)), 1.0, 40.0)
+
+
+@sound("hud")
+def chat_line(rng, i):
+    # A word from somebody: a soft knock, well under the pings.
+    return finish(layers((bell(rng, B4, 0.18, 0.05), 0.4), (thump(0.08, 320, 180, 0.012, 0.02), 0.25)), 0.8, 30.0)
+
+
 @sound("weapons")
 def spear_charged(rng, i):
     # The throw is ready: the liquid on the shaft snaps taut. A glass fifth over a soft knock, voices rising out of it.

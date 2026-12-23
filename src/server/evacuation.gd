@@ -130,6 +130,8 @@ func _vote(p: Player) -> bool:
 	if not homeward.erase(p.peer_id):
 		homeward[p.peer_id] = true
 	print("[server] evacuation: %s votes to fly %s" % [p.player_name, "home" if homeward.has(p.peer_id) else "on"])
+	Hooks.emit("evacuation.vote", {"world": world, "player": {"kind": "player", "id": p.peer_id},
+		"home": homeward.has(p.peer_id)})
 	_send(world.ready_peers.keys())
 	return true
 

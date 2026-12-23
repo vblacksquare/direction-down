@@ -1,6 +1,7 @@
 class_name MainMenu
 extends Control
-## Main menu over a 3D stage with the hero: Play (local server), Connect (IP:port), Items, Statistics, Mods, Settings, Quit.
+## Main menu over a 3D stage with the hero: Play (local server), Connect (IP:port), Servers, Items, Statistics, Mods,
+## Settings, Quit.
 ## Play and Connect lead to the character selection; the game starts once a character is locked in.
 ## After joining comes the lobby (LobbyScreen).
 
@@ -201,6 +202,20 @@ func open_items() -> ItemBrowser:
 	return page
 
 
+func open_servers() -> ServerBrowser:
+	var page := ServerBrowser.new()
+	page.join_requested.connect(show_select)
+	add_child(page)
+	return page
+
+
+func open_join_failed(reason: String) -> JoinFailedDialog:
+	var dialog := JoinFailedDialog.new()
+	dialog.reason = reason
+	add_child(dialog)
+	return dialog
+
+
 func open_join_dialog(plan: Dictionary) -> JoinModsDialog:
 	var dialog := JoinModsDialog.new()
 	dialog.plan = plan
@@ -351,6 +366,7 @@ func _build_home() -> VBoxContainer:
 	next.pressed.connect(_on_join)
 	_join_row.add_child(next)
 	box.add_child(_join_row)
+	box.add_child(_button("MENU_SERVERS", open_servers))
 	box.add_child(_button("MENU_ITEMS", open_items))
 	box.add_child(_button("MENU_STATS", open_stats))
 	box.add_child(_button("MENU_ACHIEVEMENTS", open_achievements))

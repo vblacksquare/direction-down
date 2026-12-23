@@ -69,6 +69,8 @@ const SCHEMA := {
 	"ambience_volume": ["sound", 1.0, 0.0, 1.0, 0.05],
 	"damage_numbers": ["effects", true],
 	"enemy_bars": ["effects", true],
+	# The chat and its quick phrases.
+	"chat": ["effects", true],
 	"hit_marker": ["effects", true],
 	"hit_flash": ["effects", true],
 	"camera_shake": ["effects", true],
