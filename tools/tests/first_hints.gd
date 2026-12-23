@@ -61,6 +61,12 @@ func _run() -> void:
 	await _drawn()
 	_check("... the pad's stick and button once a pad is used",
 			[hints._label.text.contains(tr("PAD_STICK_LEFT")), hints._label.text.contains("W A S D")], [true, false])
+	var stats := _me.stats.duplicate()
+	_me.stats.jump_height = 0.0
+	_me.stats.extra_jumps = 0.0
+	await _drawn()
+	_check("... and no jump in a run without one", hints._label.text, tr("HINT_MOVE_GROUNDED") % tr("PAD_STICK_LEFT"))
+	_me.stats = stats
 	_me.position += Vector3(8.0, 0.0, 0.0)
 	await _drawn()
 	_check("walking does away with it", [Profile.hint_done("move"), hints.current != "move"], [true, true])

@@ -21,15 +21,19 @@ static func register(api: ModApi) -> void:
 		"done": func(w: World, _p: Player, _s: Dictionary) -> bool: return FirstHints.boss_woken(w)})
 
 
-static func _move_text(_world: World, _p: Player) -> String:
-	var jump := Binds.hint("jump")
+static func _move_text(_world: World, p: Player) -> String:
+	var walk := ""
 	if Gamepad.active:
-		var side := "PAD_STICK_RIGHT" if Settings.values.pad_swap_sticks else "PAD_STICK_LEFT"
-		return String(TranslationServer.translate("HINT_MOVE")) % [String(TranslationServer.translate(side)), jump]
-	var keys: PackedStringArray = []
-	for action: String in ["move_forward", "move_left", "move_back", "move_right"]:
-		keys.append(Binds.hint(action))
-	return String(TranslationServer.translate("HINT_MOVE")) % [" ".join(keys), jump]
+		walk = String(TranslationServer.translate("PAD_STICK_RIGHT" if Settings.values.pad_swap_sticks else "PAD_STICK_LEFT"))
+	else:
+		var keys: PackedStringArray = []
+		for action: String in ["move_forward", "move_left", "move_back", "move_right"]:
+			keys.append(Binds.hint(action))
+		walk = " ".join(keys)
+	# A run may take the jump away (the modifier no_jump): do not teach what is not there.
+	if float(p.stats.get("jump_height", 0.0)) <= 0.0 and float(p.stats.get("extra_jumps", 0.0)) <= 0.0:
+		return String(TranslationServer.translate("HINT_MOVE_GROUNDED")) % walk
+	return String(TranslationServer.translate("HINT_MOVE")) % [walk, Binds.hint("jump")]
 
 
 static func _walked(_world: World, p: Player, state: Dictionary) -> bool:

@@ -1029,6 +1029,7 @@
 	"SETTING_PAD_GLYPHS_PS": "PlayStation",
 	"SETTING_HINTS": "Подсказки новичку",
 	"HINT_MOVE": "%s — идти, %s — прыжок",
+	"HINT_MOVE_GROUNDED": "%s — идти",
 	"HINT_ABILITIES": "Умения",
 	"HINT_CHEST": "Сундуки открываются за деньги: подойдите и нажмите %s",
 	"HINT_SHEET": "%s — лист персонажа: что дают ваши предметы",
