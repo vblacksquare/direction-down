@@ -81,6 +81,7 @@ var hud: Hud
 ## Chests, barrels and other map objects, and dropped items.
 var objects: MapObjects
 var pickups: Pickups
+var pings: Pings
 var run_time := 0.0
 var difficulty := 1.0
 ## Server: the highest difficulty of this run before the mods' say: it never falls, whoever leaves.
@@ -207,6 +208,8 @@ func _ready() -> void:
 	level = Level.new()
 	level.name = "Level"
 	add_child(level)
+	pings = Pings.new()
+	add_child(pings)
 
 
 ## Enemies' backs as a floor for players (BackField): the server's enemies, or on a client the ones it draws.

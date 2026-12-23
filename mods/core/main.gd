@@ -52,6 +52,7 @@ const Weather := preload("weather.gd")
 const Altars := preload("altars.gd")
 const GroundMarkKinds := preload("ground_marks.gd")
 const Hints := preload("hints.gd")
+const PingKinds := preload("pings.gd")
 ## Kept: its hook handlers live only as long as it does.
 var _elite_content: EliteContent
 
@@ -76,6 +77,7 @@ func _mod_init() -> void:
 	Weather.register(api)
 	GroundMarkKinds.register(api)
 	Hints.register(api)
+	PingKinds.register(api)
 	# Knife kills restore a bit of mana.
 	api.on("enemy.killed", _on_enemy_killed)
 	api.on("damage.after", _on_damage_after)
@@ -171,6 +173,9 @@ func _register_sounds() -> void:
 	s.call("hud_message", "world/chest_denied", 1, -4.5, {"pitch_random": 0.0, "min_interval": 0.3, "priority": 1})
 	s.call("ally_died", "hud", 1, -2.0, {"pitch_random": 0.0, "priority": 1})
 	s.call("toast", "hud", 1, -10.0, {"pitch_random": 0.0, "min_interval": 0.2})
+	s.call("ping", "hud", 1, -8.0, {"pitch_random": 0.0, "min_interval": 0.1, "priority": 1})
+	s.call("ping_enemy", "hud", 1, -6.5, {"pitch_random": 0.0, "min_interval": 0.1, "priority": 1})
+	s.call("ping_claim", "hud", 1, -9.0, {"pitch_random": 0.0, "min_interval": 0.1})
 	s.call("countdown_tick", "hud", 1, -1.5, {"pitch_random": 0.0, "priority": 1})
 	s.call("pause", "hud", 1, -3.5, {"pitch_random": 0.0, "priority": 1})
 	s.call("run_won", "hud", 1, -0.5, {"pitch_random": 0.0, "priority": 1})

@@ -254,6 +254,7 @@ func _draw_icons() -> void:
 	if world.boss_view and world.boss_view.boss_position() != null:
 		var boss: Vector3 = world.boss_view.boss_position()
 		_draw_boss(at_edge(to_map(Vector2(boss.x, boss.z), _center, _yaw), 9.0))
+	PingView.draw_on_minimap(_icons, world, _center, _yaw)
 	var view := world.view_player()
 	for p: Player in world.players.values():
 		# A player who joined late is nowhere on the map.

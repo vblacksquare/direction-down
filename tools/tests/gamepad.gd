@@ -273,14 +273,14 @@ func _check_bindings() -> void:
 	var info := ModInfo.new()
 	info.id = "padtest"
 	var api := ModApi.new(info)
-	api.action({"id": "hook", "bind": "X", "pad": "dpad_right", "name_key": "PADTEST_HOOK"})
+	api.action({"id": "hook", "bind": "X", "pad": "dpad_left", "name_key": "PADTEST_HOOK"})
 	api.action({"id": "other", "bind": "B", "name_key": "PADTEST_OTHER", "pad": "a"})
 	InputSetup.apply_mods()
 	var ids := Content.actions.keys().filter(func(id: String) -> bool: return id.ends_with("hook") or id.ends_with("other"))
 	var hook := (Content.actions[ids[0]] as ActionDef).action()
 	var extra := (Content.actions[ids[1]] as ActionDef).action()
-	_check("a mod's action takes the button it asks for", PadGlyphs.text(Binds.pad_of(hook)), "D-pad →")
-	_check("... or a free one of the d-pad when that is taken", PadGlyphs.text(Binds.pad_of(extra)), "D-pad ←")
+	_check("a mod's action takes the button it asks for", PadGlyphs.text(Binds.pad_of(hook)), "D-pad ←")
+	_check("... none when that is taken and the d-pad is full", Binds.pad_of(extra), null)
 	_check("... and is on the wheel", extra in PadWheel.entries_of(_me), true)
 	for id: String in ids:
 		Content.actions.erase(id)

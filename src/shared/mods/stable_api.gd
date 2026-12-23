@@ -26,6 +26,7 @@ const LIST := {
 		"thrown": "Server: ThrownWeapons",
 		"objects": "MapObjects",
 		"pickups": "Pickups",
+		"pings": "Pings: the marks of the group",
 		"boss_fight": "Server: BossFight",
 		"evacuation": "Server: Evacuation",
 		"stages": "Server: Stages",
@@ -140,6 +141,15 @@ const LIST := {
 		"health_share": "The share of current health the next try asks", "health_price": "... and the points of it",
 		"complete": "Server: hands out the reward of a deferred deal", "refresh": "Server: sends an object's `state` to the clients",
 		"tell": "Server: a short line on one player's screen, or everyone's",
+	}],
+	"Pings": ["res://src/game/pings.gd", "`world.pings`, on server and clients", {
+		"list": "Id -> {id, owner, name, color, kind, ref, position, data, claims, until}",
+		"mark": "Server: a mark of the game's or a mod's own, seen by everyone; returns its id", "remove": "Server: takes one away",
+		"press": "Server: what a player's press of the key does", "position_of": "Where a mark is now",
+		"label_of": "Its words, on a client", "color_of": "The colour it is drawn with",
+		"along": "For a kind's `find`: how far along the ray a point lies, -1 if the ray passes it by",
+		"enemy_spot": "Where the feet of an enemy are, or null once it is gone",
+		"boss_waits": "Whether the boss has not been called yet",
 	}],
 	"Pickups": ["res://src/game/pickups.gd", "`world.pickups`", {
 		"list": "Id -> {id, item, pos}", "nearest": "", "launch": "Server: throws an item out of something for `opener`",

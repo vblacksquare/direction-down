@@ -14,7 +14,7 @@ static var pad_defaults: Dictionary = {}
 ## The gamepad defaults (Binds.pad_named; the movement is the left stick). The console needs a keyboard and the
 ## free cursor a mouse (the character sheet does its job), so they have none.
 const PAD := {"jump": "a", "crouch": "b", "interact": "x", "sprint": "l3", "reload": "r3", "stat_sheet": "view",
-	"drop_item": "x", "pause": "dpad_up", "zone_confirm": "rt", "zone_cancel": "lt", "pad_wheel": "lb"}
+	"drop_item": "x", "pause": "dpad_up", "ping": "dpad_right", "zone_confirm": "rt", "zone_cancel": "lt", "pad_wheel": "lb"}
 const MOVES := {"move_forward": [JOY_AXIS_LEFT_Y, -1.0], "move_back": [JOY_AXIS_LEFT_Y, 1.0],
 	"move_left": [JOY_AXIS_LEFT_X, -1.0], "move_right": [JOY_AXIS_LEFT_X, 1.0]}
 
@@ -35,6 +35,7 @@ static func apply() -> void:
 	_key("pause", KEY_P)
 	_key("console", KEY_QUOTELEFT)
 	_key("toggle_mouse", KEY_ESCAPE)
+	_mouse(Pings.ACTION, "mouse_middle")
 	_mouse(ZoneAim.CONFIRM, "mouse_left")
 	_mouse(ZoneAim.CANCEL, "mouse_right")
 	_ensure(PadWheel.ACTION)
