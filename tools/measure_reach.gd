@@ -3,7 +3,7 @@ extends Node
 ## target behind a wall, on a platform, across the river and among ruins, spawns enemies where the director
 ## would, runs the enemy simulation and counts who got within attack range in time and who is stuck.
 ##
-## Usage: godot --headless --path . --script res://tools/tests/run.gd -- res://tools/measure_reach.gd
+## Usage: HOME=$(mktemp -d) godot --headless --path . --script res://tools/tests/run.gd -- res://tools/measure_reach.gd
 ## Arguments: --seeds=1,2,3 --per-type=8 --seconds=30 --verbose (says where the stuck ones are)
 
 const DT := 1.0 / 30.0
