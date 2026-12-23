@@ -73,6 +73,8 @@ A mod is a folder `res://mods/<id>/` with a `mod.json` and an entry script. The 
 - [Elites](#elites)
 - [Bosses and finales](#bosses-and-finales)
   - [Worn down and hit hard](#worn-down-and-hit-hard)
+  - [Several fights](#several-fights)
+  - [Mini-bosses](#mini-bosses)
 - [Enemy movement](#enemy-movement)
 - [Dials](#dials)
 - [Rules](#rules)
@@ -2450,8 +2452,8 @@ In the middle of the level's target site stands the boss point. A player next to
 arrives, and killing it leads to the finale. Everything about it is data and hooks; `mods/core/boss.gd` is the full
 example.
 
-A boss is an enemy with a `boss` dictionary. The director never rolls it; the point brings one of the bosses of the
-planet the level is on (`boss.activate` can choose another).
+A boss is an enemy with a `boss` dictionary. The director never rolls it (but for a [mini-boss](#mini-bosses)); the
+point brings one of the bosses of the planet the level is on (`boss.activate` can choose another).
 
 **Which boss waits where** (since API 1.12) is data of the planet: `"boss"` is one enemy id or an array of them, and the
 point then names the boss before anybody calls it. A planet that names none gets one of the bosses no planet names, so
@@ -2648,6 +2650,69 @@ api.on("finale.start", func(ctx: Dictionary) -> void:
 	var world: World = ctx.world
 	world.after(20.0, world.finish_run.bind(true)))  # survive 20 more seconds
 ```
+
+### Several fights
+
+The boss point's fight is one of any number (since API 1.18). The server starts another anywhere, and each has its own
+phases, attacks, health bar and end:
+
+```gdscript
+var fight := world.boss_fight.call_boss("frost_queen", world.boss_fight.point() + Vector3(12.0, 0.0, 0.0),
+	{"health_mult": 0.5, "group": "sisters"})
+```
+
+`call_boss` returns the fight's id, or -1 if none began (no such boss, the run is over, or 32 are on already). The
+position is put on the ground. Options, all optional:
+
+| Option | Default | Meaning |
+| --- | --- | --- |
+| `finale` | `""` | What the death leads to: `""` nothing but the reward (gold, `drops`), `"victory"`, `"evacuation"` (its landing zone is at the boss point) or a word of your own for `finale.start` |
+| `health_mult` | 1 | Times the health the definition and the difficulty give |
+| `count_players` | `true` | `health_per_player` counts the players of the run; `false`: as for one; a number: as for that many |
+| `music` | the boss's | A music track; `""` leaves the music as it is |
+| `name_key` | the boss's name | The name on its bar |
+| `warning` | `true` | Announced like any boss; `false`: silently; or a translation key to announce it with (`%s`: its name) |
+| `group` | `""` | Fights of one group share one bar, and their finale runs when the last of them has fallen |
+
+`world.boss_fight` itself (`stage`, `def_id`, `slot`, `phase`, `activate`) is the main fight, id 0, the one of the boss
+point. Also on it:
+
+| Method | |
+| --- | --- |
+| `fights()` | The ids of the fights that are on (arriving or being fought) |
+| `fight(id)` | `{id, def_id, stage, slot, phase, phases, hp, max_hp, group, finale, mini, position}`; `{}` once it is over |
+| `fight_of(slot)`, `is_boss(slot)` | The fight whose boss is in a slot (-1: none) |
+| `end_fight(id)` | Takes its boss away, with no reward and no finale |
+| `rearm()` | Makes the boss point usable again once its fight is over; the evacuation goes on as it is |
+
+`boss.spawned`, `boss.phase`, `boss.phase_started`, `boss.killed`, `finale.start` and the client's `boss.changed` say
+which fight in `fight`. A handler of `boss.activate` may set `ctx.group`, so that fights it calls share the point's bar
+and finale. A boss put on the map with `world.enemies.spawn` is still just a big enemy: `call_boss` is what gives it a
+fight. Clients show up to three bars in full (the main fight's first, then the nearest) and the rest small; the client
+hook `hud.update` has `boss` (the main or nearest) and `bosses` (all of them). Fights are not part of a saved run: a
+saved run goes on from the arrival on a planet, where none is on. A mod that counts them keeps that itself
+(`run.save`).
+
+`mods_src/example_boss_rush` is a mode of three fights: the two bosses of the game one after the other, then both at
+once.
+
+### Mini-bosses
+
+`"mini": true` in `boss` makes a boss without ceremony (since API 1.18): no boss point, announcement, music or finale.
+The director buys it by its `cost` and `weight`, camps may name it among their `guards` or as their `core`, and
+`world.enemies.spawn` puts one anywhere. Wherever it appears it begins a fight of its own, with its phases, its `drops`
+and the `boss.*` hooks, and whoever stands within 35 m sees a small bar at the top of the screen.
+
+```gdscript
+api.enemy({"id": "brute", "health": 900.0, "cost": 40.0, "weight": 0.2, "min_difficulty": 2.0, "radius": 1.0,
+	"height": 3.0, "boss": {"mini": true, "phases": [
+		{"below": 1.0, "items": {"treant_limbs": 1}},
+		{"below": 0.4, "items": {"treant_vines": 1}},
+	]}})
+```
+
+Like every boss it is never elite, pushed about or won over. Its kills are counted under its own id (`boss:brute` in
+achievements), not among the bosses beaten.
 
 ## Enemy movement
 
@@ -3243,7 +3308,7 @@ during a run unless a handler lowers it.
 | `revive.compute` | `world, player` (the reviver), `target, time, health` (both mutable): a tick of holding the key at a body; `time` is the seconds it takes as a whole, `health` the share the revived one gets |
 | `gold.share` | `world, amount` (mutable): gold from a kill or an object is about to be shared among the living |
 | `server.settings` | `max_players, friendly_fire, max_enemies` (all mutable): at the server's start and after every change by the host |
-| `boss.phase_started` | `world, enemy, def_id, phase`: the "immune" time of a boss phase is over and it can be hurt again |
+| `boss.phase_started` | `world, enemy, def_id, phase, fight`: the "immune" time of a boss phase is over and it can be hurt again |
 | `objective.done` | `world, id, objective`: an objective was marked done |
 | `currency.gain` | `world, player, id, reason` and mutable `amount, cancel`: a player is being paid a mod's currency (world.currencies.add) |
 | `object.pay` | `world, player, object, def_id, currency, price` and mutable `payers` ([{peer, amount}]), `cancel`: an object is being paid for; name others to share the price |
@@ -3295,11 +3360,11 @@ during a run unless a handler lowers it.
 | `projectile.hit` | at every contact, before the damage: `target` (body or `{kind: "none"}` for the ground), `position, velocity, normal, damage, splash, fly_on` (set it to go on with `velocity`: pierce or bounce), `cancel` (no damage) |
 | `projectile.end` | the flight out is over, after the damage; also when a returning one is lost: `reason` ("hit", "expired", "stopped", "lost", "recalled": a thrown weapon called back in the air), `target, position, velocity, damage, comes_back` (mutable: turn back to the owner or vanish) |
 | `projectile.back` | a returning projectile reached its owner: `position, damage` |
-| `boss.activate` | `world, player, def_id, position, cancel`: a player activated the boss point; change `def_id` to bring another boss |
-| `boss.spawned` | `world, enemy (slot), def_id` |
-| `boss.phase` | `world, enemy, def_id, phase` (1 = the first) and mutable `items` (what the phase gives), `tide` (where the phase calls the sea), `immune` (seconds nothing hurts it) and `attacks` (EnemyAttackDef ids that replace what its items give; null: those) |
-| `boss.killed` | `world, enemy, def_id` |
-| `finale.start` | `world, finale` (the boss's, default `victory`), `def_id, cancel`: `victory` wins the run at once, `evacuation` brings the landing zone and the void fog; cancel to stage your own ending, and end the run yourself with `world.finish_run(true)` |
+| `boss.activate` | `world, player, def_id, position, cancel, fight` (0), `group` (mutable): a player activated the boss point; change `def_id` to bring another boss, `group` to share its bar and finale with fights you call |
+| `boss.spawned` | `world, enemy (slot), def_id, fight`: a boss is on the map (`fight` 0: the main one; else one called, or a mini-boss) |
+| `boss.phase` | `world, enemy, def_id, phase` (1 = the first), `fight` and mutable `items` (what the phase gives), `tide` (where the phase calls the sea), `immune` (seconds nothing hurts it) and `attacks` (EnemyAttackDef ids that replace what its items give; null: those) |
+| `boss.killed` | `world, enemy, def_id, fight` |
+| `finale.start` | `world, finale` (the boss's, default `victory`; empty: nothing follows but the reward), `def_id, fight, cancel`: the boss fell, and with it all of its group; `victory` wins the run at once, `evacuation` brings the landing zone and the void fog; cancel to stage your own ending, and end the run yourself with `world.finish_run(true)` |
 | `evacuation.start` | `world, position, rules` (mutable: the rules `evacuation_*` and what the boss changed): the boss is dead and the ship aims |
 | `evacuation.open` | `world, position, radius`: the ship has locked on, the landing zone is open |
 | `evacuation.leave` | `world, player, time` (mutable: seconds until departure), `cancel`: a player in the zone wants to leave, the void fog is about to come |
@@ -3391,9 +3456,9 @@ mods.
 | `camera.update` | `world, player` (the one the camera follows), `camera, distance, fov, delta`: every frame; `distance` (metres behind the shoulder, reached smoothly) and `fov` are mutable. Since API 1.18 also mutable `transform` (Transform3D or null: where the camera stands and looks, applied last), `hide_hero`, `aim` (Vector3 point or null), `aim_dir` (Vector3 or null), `aim_cursor` (aim at the ground under the cursor, or where a gamepad's right stick points), `aim_height` (metres above that ground), `move_yaw` (float or null: which way the movement keys call forward), and read-only `at` (the followed hero as drawn), `eye` (where it aims from), `yaw`, `pitch`, `pad`, `stick`, `placing` |
 | `solid.draw` | `world, solid` (the Solids entry), `node` (at the middle of the box, turned), `cancel`: a runtime solid appears; add your own meshes to `node` and set `cancel` to leave out the box or model |
 | `solid.changed` | `world, solid, node, open, cancel`: a door has opened or closed; `cancel` leaves out the sinking or rising |
-| `boss.changed` | `world, stage, def_id, phase, phases`: the boss fight moved on, as this computer learns it |
+| `boss.changed` | `world, stage, def_id, phase, phases, fight` (0: the main one): a boss fight moved on, as this computer learns it |
 | `currency.changed` | `world, player, id, amount, before`: what a player has of a mod's currency changed |
-| `hud.update` | `world, player, vitals, abilities, items, effects, boss, hint, center, run_time, difficulty, threat`: every frame, what the HUD shows of the player, for a HUD of a mod's own |
+| `hud.update` | `world, player, vitals, abilities, items, effects, boss, bosses, hint, center, run_time, difficulty, threat`: every frame, what the HUD shows of the player, for a HUD of a mod's own; `boss` is the main fight's, else the nearest boss's, or {}, and `bosses` every boss being fought |
 | `finale.look` | `part, look` (mutable): the looks of the finale as they are made, `sight` (the gun's sight: `OrbitalSight.LOOK`) or `fire` (the burning land: `Hellfire.LOOK`); change colours, pictures or the model in `look` |
 <!-- client-hooks:end -->
 

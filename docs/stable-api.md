@@ -475,10 +475,16 @@ Static.
 
 | Member | |
 | --- | --- |
-| `var stage` | `idle`, `arriving`, `fight` or `dead` |
-| `func point() -> Vector3` | Where the boss arrives |
-| `func activate(by: Dictionary) -> bool` | Calls the boss |
-| `func is_boss(p_slot: int) -> bool` | Whether a slot is the boss |
+| `var stage: String` | The main fight: `idle`, `arriving`, `fight` or `dead` |
+| `func point() -> Vector3` | Where its boss arrives |
+| `func activate(by: Dictionary) -> bool` | Calls the boss of the boss point |
+| `func rearm() -> bool` | Makes the boss point usable again once its fight is over |
+| `func call_boss(p_def_id: String, at: Vector3, options: Dictionary = {}) -> int` | Starts one more fight anywhere; its id, or -1 |
+| `func fights() -> Array[int]` | The ids of the fights that are on |
+| `func fight(p_id: int) -> Dictionary` | One fight as it stands, {} once it is over |
+| `func fight_of(p_slot: int) -> int` | The id of the fight whose boss is in a slot |
+| `func end_fight(p_id: int) -> bool` | Takes a fight's boss away with no reward |
+| `func is_boss(p_slot: int) -> bool` | Whether a slot holds a boss of any fight |
 
 ### Evacuation
 
