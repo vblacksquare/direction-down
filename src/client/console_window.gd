@@ -9,7 +9,7 @@ const MAX_SHOWN := 12
 const HEIGHT := 0.5
 
 var console: Console
-var _root: Control
+var _root: Page
 var _log: RichTextLabel
 var _hint: Label
 var _line: LineEdit
@@ -28,7 +28,9 @@ func _init(p_console: Console) -> void:
 
 
 func _ready() -> void:
-	_root = Control.new()
+	_root = Page.new()
+	_root.window = self
+	_root.add_to_group(PadNav.GROUP)
 	_root.mouse_filter = Control.MOUSE_FILTER_STOP  # a click must not reach the game, which would take the mouse
 	add_child(_root)
 	_root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -207,3 +209,13 @@ func _show_hint() -> void:
 	var options: Array[String] = _cycle.options if not _cycle.is_empty() else Commands.complete(text, ModMessages.world).options
 	var shown := "   ".join(options.slice(0, MAX_SHOWN)) + ("   …" if options.size() > MAX_SHOWN else "")
 	_hint.text = shown if def == null or (given.size() == 1 and not last.ends_with(" ")) else def.usage() + ("     " + shown if shown != "" else "")
+
+
+## What is on screen, a screen of its own for the gamepad (PadNav).
+class Page:
+	extends Control
+
+	var window: ConsoleWindow
+
+	func pad_back() -> void:
+		window.close()

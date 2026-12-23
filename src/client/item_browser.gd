@@ -50,6 +50,22 @@ func _ready() -> void:
 		(_pack_cards[_pack] as Button).grab_focus.call_deferred()
 
 
+func pad_focus() -> Control:
+	return _pack_cards.get(_pack)
+
+
+## Gamepad LB and RB: the pack before and after, on its first card.
+func pad_tab(step: int) -> void:
+	var ids: Array = _pack_cards.keys()
+	if ids.is_empty():
+		return
+	show_pack(ids[posmod(ids.find(_pack) + step, ids.size())])
+	var card: Control = _item_cards.get(_item)
+	if card:
+		card.grab_focus()
+		_cards_scroll.ensure_control_visible.call_deferred(card)
+
+
 ## The cards of a pack the player may see, the rarities in the order they were registered in.
 static func items_of(pack_id: String) -> Array:
 	var out: Array = []

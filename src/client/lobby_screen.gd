@@ -46,6 +46,22 @@ var _waiting := ""
 var _before := ""
 
 
+func _init() -> void:
+	add_to_group(PadNav.GROUP)
+
+
+func pad_focus() -> Control:
+	return ready_button
+
+
+## Gamepad B: to "Leave", and only from there out of the lobby.
+func pad_back() -> void:
+	if get_viewport().gui_get_focus_owner() == leave_button:
+		leave_button.pressed.emit()
+	else:
+		leave_button.grab_focus()
+
+
 func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE

@@ -537,6 +537,22 @@ func radius_of(slot: int) -> float:
 	return _defs[cur[slot][1]].radius * _size(cur[slot])
 
 
+## The enemies drawn within `reach` of a point, for AimAssist: [their middle, their radius] each.
+func aim_targets(from: Vector3, reach: float, boss_view: BossView = null) -> Array:
+	var out: Array = []
+	var alive := living(from, reach)
+	for slot: int in alive:
+		var entry: Array = alive[slot]
+		var def := _defs[entry[1]]
+		var middle: Vector3 = entry[2] + Vector3(0.0, def.height * 0.55 * float(entry[6]), 0.0)
+		if boss_view:
+			var boss := boss_view.aim_at(slot, entry[2])
+			if boss != entry[2]:
+				middle = boss
+		out.append([middle, radius_of(slot)])
+	return out
+
+
 ## An enemy took a hit: its hurt clip plays, if its model has one (AnimStates.KEEP_IF_MISSING).
 func hurt(slot: int) -> void:
 	var p: Pose = _poses.get(slot)

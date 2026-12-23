@@ -492,7 +492,8 @@ class AbilitySlot:
 		var tag := Rect2((SIZE - w) * 0.5, SIZE + TAG_GAP, w, TAG)
 		Ink.paint_slab(_box.get_canvas_item(), tag, UiStyle.bone if usable else UiStyle.bone.lerp(UiStyle.ink, 0.42),
 			Vector2(2, 2), 1.2, _key.length())
-		HudWidgets.centered(_box, tag, _key, font_size, UiStyle.ink)
+		if not PadGlyphs.draw_tag(_box, tag, _key, UiStyle.ink):
+			HudWidgets.centered(_box, tag, _key, font_size, UiStyle.ink)
 
 
 ## An inborn skill that works by itself: a smaller icon with its level and without a key, for there is nothing to press.

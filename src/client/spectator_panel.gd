@@ -60,7 +60,9 @@ func update(world: World) -> void:
 	_bar.set_ratio(share)
 	_bar.set_color(UiStyle.blood if share < HudStyle.LOW_HP else UiStyle.hp)
 	_health.text = TeammateInfo.status(p)
-	_hint.text = tr("HUD_SPECTATE_HINT").to_upper()
+	var hint := tr("HUD_SPECTATE_HINT") if not Gamepad.active else tr("PAD_SPECTATE_HINT") % [
+		PadGlyphs.button(JOY_BUTTON_LEFT_SHOULDER), PadGlyphs.button(JOY_BUTTON_RIGHT_SHOULDER)]
+	_hint.text = hint.to_upper()
 
 
 func _line(box: VBoxContainer, label: Label) -> Label:

@@ -5,7 +5,7 @@ class_name InteractHint
 
 
 static func text(world: World, p: Player) -> String:
-	var key := Binds.text(Binds.event_of("interact"))
+	var key := Binds.hint("interact")
 	var fallen := Revival.nearest(world, p)
 	if fallen:
 		return Describe.t("HUD_REVIVE") % [key, fallen.player_name]

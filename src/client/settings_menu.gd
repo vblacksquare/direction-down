@@ -4,18 +4,23 @@ extends Modal
 ## the file is saved on the way out, also when the screen under the page is closed. "Defaults" puts everything back, key bindings included.
 ## Rebinding: click an action's key, then press a key or mouse button (Esc cancels). If another
 ## action had it, the two swap.
+## The second button of a row is the gamepad's: it takes a button or a trigger (a stick for the movement), Menu
+## cancels, and the button the action already has takes it off, onto the ability wheel if it is an ability.
 
 signal closed
 
-const SECTIONS: Array[String] = ["controls", "keys", "screen", "graphics", "sound", "effects"]
+const SECTIONS: Array[String] = ["controls", "keys", "gamepad", "screen", "graphics", "sound", "effects"]
 
 ## The action waiting for its new key, or "".
 var _listening := ""
+## It waits for a gamepad button, not a key.
+var _listening_pad := false
 var _status: Label
 ## A value changed since the file was last saved (bindings save themselves).
 var _unsaved := false
 ## action -> its key button.
 var _key_buttons: Dictionary = {}
+var _pad_buttons: Dictionary = {}
 ## The graphics preset, and the note that the chosen renderer waits for a restart.
 var _preset: OptionButton
 var _restart_note: Label
@@ -48,6 +53,7 @@ func _save() -> void:
 func _refresh() -> void:
 	Modal.clear(body)
 	_key_buttons.clear()
+	_pad_buttons.clear()
 	for section in SECTIONS:
 		_header("SETTINGS_" + section.to_upper())
 		if section == "keys":
@@ -114,6 +120,15 @@ func _change(name: String, v: Variant) -> void:
 
 func _keys() -> void:
 	_status = add_text(tr("SETTINGS_KEYS_HINT"), UiStyle.text_dim)
+	var columns := _row("")
+	for key: String in ["SETTINGS_COLUMN_KEYS", "SETTINGS_COLUMN_PAD"]:
+		var head := HudStyle.label(14, 400, UiStyle.text_dim)
+		head.text = tr(key)
+		head.custom_minimum_size = Vector2(170, 0)
+		head.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		columns.add_child(head)
+	_end(columns)
+	body.add_child(columns)
 	for action in InputSetup.rebindable():
 		body.add_child(_key_row(action))
 	_header("SETTINGS_ABILITIES", 20)
@@ -185,6 +200,10 @@ func _language_list() -> OptionButton:
 
 func _format(name: String, v: Variant) -> String:
 	match name:
+		"pad_sens_x", "pad_sens_y":
+			return "%.2f×" % float(v)
+		"pad_curve":
+			return "%.1f" % float(v)
 		"fov":
 			return "%d°" % int(v)
 		"max_fps":
@@ -196,29 +215,90 @@ func _format(name: String, v: Variant) -> String:
 
 func _key_row(action: String) -> Control:
 	var row := _row(Binds.action_name(action))
-	var b := Button.new()
-	b.custom_minimum_size = Vector2(200, 34)
-	b.text = Binds.text(Binds.event_of(action))
-	b.pressed.connect(func() -> void: _listen(action))
-	row.add_child(b)
+	for pad: bool in [false, true]:
+		var b := Button.new()
+		b.custom_minimum_size = Vector2(170, 34)
+		b.clip_text = true
+		b.pressed.connect(_listen.bind(action, pad))
+		row.add_child(b)
+		(_pad_buttons if pad else _key_buttons)[action] = b
 	_end(row)
-	_key_buttons[action] = b
+	_show_binding(action)
 	return row
 
 
-func _listen(action: String) -> void:
+func _show_binding(action: String) -> void:
+	(_key_buttons[action] as Button).text = Binds.text(Binds.event_of(action))
+	var e := Binds.pad_of(action)
+	(_pad_buttons[action] as Button).text = tr("SETTINGS_ON_WHEEL") if e == null and Binds.on_wheel(action) \
+		else PadGlyphs.text(e)
+
+
+func _listen(action: String, pad: bool = false) -> void:
 	_stop_listening()
 	_listening = action
-	(_key_buttons[action] as Button).text = tr("SETTINGS_PRESS_KEY")
+	_listening_pad = pad
+	var b: Button = (_pad_buttons if pad else _key_buttons)[action]
+	b.text = tr("SETTINGS_PRESS_PAD" if pad else "SETTINGS_PRESS_KEY")
+	if pad:
+		_status.text = tr("SETTINGS_PAD_HINT") % PadGlyphs.button(JOY_BUTTON_START)
 
 
 func _stop_listening() -> void:
 	if _listening != "" and _key_buttons.has(_listening):
-		(_key_buttons[_listening] as Button).text = Binds.text(Binds.event_of(_listening))
+		_show_binding(_listening)
+		if _listening_pad:
+			_status.text = tr("SETTINGS_KEYS_HINT")
 	_listening = ""
 
 
+# --- Gamepad (PadNav) ---------------------------------------------------------
+
+func pad_captures() -> bool:
+	return _listening != "" and _listening_pad
+
+
+func pad_back() -> void:
+	if _listening != "":
+		_stop_listening()
+	else:
+		close()
+
+
+func pad_tab(step: int) -> void:
+	_stop_listening()
+	jump_section(step)
+
+
+## A gamepad event while a row waits for one.
+func _pad_chosen(event: InputEvent) -> void:
+	var motion := event as InputEventJoypadMotion
+	if motion:
+		var trigger := motion.axis in [JOY_AXIS_TRIGGER_LEFT, JOY_AXIS_TRIGGER_RIGHT]
+		if absf(motion.axis_value) < Binds.PAD_CHOOSE or not (trigger or _listening.begins_with("move_")):
+			return
+	elif not event.is_pressed():
+		return
+	Gamepad.take(event)
+	if not Binds.pad_bindable(event):
+		_stop_listening()
+		return
+	var clean := Binds.decode(Binds.encode(event))
+	var action := _listening
+	_listening = ""
+	# The button it has already takes it off.
+	var other := Binds.rebind_pad(action, null if Binds.same(Binds.pad_of(action), clean) else clean)
+	for a: String in _pad_buttons:
+		_show_binding(a)
+	_status.text = tr("SETTINGS_SWAPPED") % [Binds.action_name(other), PadGlyphs.text(Binds.pad_of(other))] \
+		if other != "" else tr("SETTINGS_KEYS_HINT")
+
+
 func _input(event: InputEvent) -> void:
+	if pad_captures() and Binds.is_pad(event):
+		get_viewport().set_input_as_handled()
+		_pad_chosen(event)
+		return
 	var key := event as InputEventKey
 	if key and key.pressed and not key.echo and key.physical_keycode == KEY_ESCAPE:
 		# Esc cancels a rebinding, or else leaves the page.
@@ -228,7 +308,7 @@ func _input(event: InputEvent) -> void:
 		else:
 			close()
 		return
-	if _listening == "" or not event.is_pressed() or event.is_echo() or not Binds.bindable(event):
+	if _listening == "" or _listening_pad or not event.is_pressed() or event.is_echo() or not Binds.bindable(event):
 		return
 	get_viewport().set_input_as_handled()
 	# Only the key or button: no modifiers, so Shift as a key binds Shift alone.
@@ -237,7 +317,7 @@ func _input(event: InputEvent) -> void:
 	_listening = ""
 	var other := Binds.rebind(action, clean)
 	for a: String in _key_buttons:
-		(_key_buttons[a] as Button).text = Binds.text(Binds.event_of(a))
+		_show_binding(a)
 	_status.text = tr("SETTINGS_SWAPPED") % [Binds.action_name(other), Binds.text(Binds.event_of(other))] \
 		if other != "" else tr("SETTINGS_KEYS_HINT")
 
@@ -256,7 +336,9 @@ func _header(key: String, size: int = 27) -> void:
 	var gap := Control.new()
 	gap.custom_minimum_size = Vector2(0, 10)
 	body.add_child(gap)
-	body.add_child(UiTheme.heading(tr(key), size))
+	var heading := UiTheme.heading(tr(key), size)
+	heading.set_meta("section", true)
+	body.add_child(heading)
 
 
 ## Room for the scroll bar at the end of a row.

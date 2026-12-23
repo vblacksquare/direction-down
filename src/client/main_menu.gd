@@ -22,9 +22,14 @@ var _name: LineEdit
 var _address: LineEdit
 var _join_row: Control
 var _play: Button
+var _connect: Button
 var _status: Label
 ## Connect to this address after the lock; "" starts a local server.
 var _join_address := ""
+
+
+func _init() -> void:
+	add_to_group(PadNav.GROUP)
 
 
 func _ready() -> void:
@@ -135,6 +140,17 @@ func _unhandled_input(event: InputEvent) -> void:
 	show_home()
 
 
+func pad_focus() -> Control:
+	return _play
+
+
+## Gamepad B: puts the address line away.
+func pad_back() -> void:
+	if _join_row.visible:
+		_join_row.visible = false
+		_connect.grab_focus()
+
+
 ## The stage shares the viewport with the match, so it exists only while the menu is on screen.
 func _sync_stage() -> void:
 	if is_visible_in_tree() and stage == null:
@@ -219,10 +235,11 @@ func _build_home() -> VBoxContainer:
 	UiTheme.primary(_play)
 	_play.add_theme_font_size_override("font_size", 40)
 	box.add_child(_play)
-	box.add_child(_button("MENU_CONNECT", func() -> void:
+	_connect = _button("MENU_CONNECT", func() -> void:
 		_join_row.visible = not _join_row.visible
 		if _join_row.visible:
-			_address.grab_focus()))
+			_address.grab_focus())
+	box.add_child(_connect)
 	_join_row = HBoxContainer.new()
 	_join_row.visible = false
 	_address = LineEdit.new()

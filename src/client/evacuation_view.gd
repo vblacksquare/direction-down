@@ -112,7 +112,7 @@ func apply(p_state: Dictionary) -> void:
 func prompt(p: Player) -> String:
 	if world.run_over or not Evacuation.can_leave(state, p):
 		return ""
-	return Describe.t("HUD_EVACUATION_LEAVE") % [Binds.text(Binds.event_of("interact")), time_text(state.time)]
+	return Describe.t("HUD_EVACUATION_LEAVE") % [Binds.hint("interact"), time_text(state.time)]
 
 
 ## Whether this player has left the planet: nobody sees them any more.

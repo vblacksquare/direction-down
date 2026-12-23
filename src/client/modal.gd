@@ -8,6 +8,19 @@ var body: VBoxContainer
 var buttons: HBoxContainer
 
 
+func _init() -> void:
+	add_to_group(PadNav.GROUP)
+
+
+## Gamepad B: the page's own button that leaves it, if it has one now.
+func pad_back() -> void:
+	for b: Node in buttons.get_children():
+		if b is Button and b.get_meta(Sfx.CLICK_META, "") == "ui_back" and (b as Button).visible \
+				and not (b as Button).disabled:
+			(b as Button).pressed.emit()
+			return
+
+
 ## `width`: of the page's content. Without `scrolls` the body is as high as the page, for pages that scroll in parts.
 func build(title_key: String, width: float = WIDTH, scrolls: bool = true) -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -58,6 +71,29 @@ func build(title_key: String, width: float = WIDTH, scrolls: bool = true) -> voi
 	buttons.alignment = BoxContainer.ALIGNMENT_END
 	buttons.add_theme_constant_override("separation", 12)
 	column.add_child(buttons)
+
+
+## Gamepad LB and RB on pages with sections (the children of the body with the meta "section"): to the heading
+## before or after, and its first control.
+func jump_section(step: int) -> void:
+	var scroll := body.get_parent() as ScrollContainer
+	var marks: Array = body.get_children().filter(func(c: Node) -> bool: return c.has_meta("section"))
+	if scroll == null or marks.is_empty():
+		return
+	var focused := get_viewport().gui_get_focus_owner()
+	var at := float(scroll.scroll_vertical)
+	if focused and body.is_ancestor_of(focused):
+		at = focused.global_position.y - body.global_position.y
+	var current := -1
+	for i in marks.size():
+		if (marks[i] as Control).position.y <= at + 1.0:
+			current = i
+	var mark: Control = marks[clampi(current + step, 0, marks.size() - 1)]
+	scroll.scroll_vertical = int(mark.position.y)
+	for c in PadNav.focusables(self):
+		if body.is_ancestor_of(c) and c.global_position.y >= mark.global_position.y:
+			c.grab_focus()
+			return
 
 
 func add_text(text: String, color: Color = Color.WHITE) -> Label:

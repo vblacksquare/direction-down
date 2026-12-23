@@ -45,12 +45,12 @@ func stop() -> void:
 
 ## Every input frame, before the abilities are read. True: the place is chosen.
 func read_buttons() -> bool:
-	_taken = _taken.filter(func(a: String) -> bool: return Input.is_action_pressed(a))
+	_taken = _taken.filter(func(a: String) -> bool: return Gamepad.pressed(a))
 	if not active():
 		return false
 	var chosen := false
 	for a: String in [CONFIRM, CANCEL]:
-		if Input.is_action_just_pressed(a):
+		if Gamepad.just_pressed(a):
 			_taken.append(a)
 			chosen = chosen or a == CONFIRM
 			if a == CANCEL:
@@ -60,8 +60,9 @@ func read_buttons() -> bool:
 
 ## Whether the ability's own button is busy with a zone.
 func takes(id: String) -> bool:
-	var own := Binds.event_of(AbilityBinds.action(id))
-	return _taken.any(func(a: String) -> bool: return Binds.same(Binds.event_of(a), own))
+	var own := AbilityBinds.action(id)
+	return _taken.any(func(a: String) -> bool:
+		return Binds.same(Binds.event_of(a), Binds.event_of(own)) or Binds.same(Binds.pad_of(a), Binds.pad_of(own)))
 
 
 ## Every drawn frame: the circle lies where the ability would go off now. drawn_off: how far from its

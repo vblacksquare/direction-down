@@ -16,6 +16,24 @@ const SCHEMA := {
 	"language": ["screen", ""],
 	"mouse_sensitivity": ["controls", 1.0, 0.1, 5.0, 0.05],
 	"invert_y": ["controls", false],
+	"pad_sens_x": ["gamepad", 1.0, 0.2, 3.0, 0.05],
+	"pad_sens_y": ["gamepad", 1.0, 0.2, 3.0, 0.05],
+	"pad_invert_x": ["gamepad", false],
+	"pad_invert_y": ["gamepad", false],
+	# The response of the camera stick: 1 linear, higher is finer near the middle.
+	"pad_curve": ["gamepad", 1.8, 1.0, 3.0, 0.1],
+	"pad_deadzone_left": ["gamepad", 0.2, 0.05, 0.5, 0.01],
+	"pad_deadzone_right": ["gamepad", 0.15, 0.05, 0.5, 0.01],
+	# The camera on the left stick, walking on the right one.
+	"pad_swap_sticks": ["gamepad", false],
+	# 0: off. Only with a gamepad; the client turns the camera, the server checks hits as ever.
+	"pad_aim_assist": ["gamepad", 0.5, 0.0, 1.0, 0.05],
+	# A click of the stick keeps running until the stick is let go.
+	"pad_sprint_toggle": ["gamepad", true],
+	"pad_rumble": ["gamepad", true],
+	"pad_rumble_strength": ["gamepad", 1.0, 0.0, 1.0, 0.05],
+	# PadGlyphs: by the pad's name, Xbox, PlayStation.
+	"pad_glyphs": ["gamepad", 0, 0, 2, 1],
 	"fov": ["screen", 80.0, 60.0, 110.0, 1.0],
 	"fullscreen": ["screen", false],
 	"vsync": ["screen", true],
@@ -55,6 +73,7 @@ const CHOICES := {
 	"shadows": ["SETTING_SHADOWS_OFF", "SETTING_SHADOWS_LOW", "SETTING_SHADOWS_HIGH"],
 	"antialiasing": ["SETTING_ANTIALIASING_OFF", "SETTING_ANTIALIASING_2X", "SETTING_ANTIALIASING_4X"],
 	"renderer": ["SETTING_RENDERER_FORWARD", "SETTING_RENDERER_MOBILE"],
+	"pad_glyphs": ["SETTING_PAD_GLYPHS_AUTO", "SETTING_PAD_GLYPHS_XBOX", "SETTING_PAD_GLYPHS_PS"],
 }
 ## Settings that take effect with the next start of the game.
 const RESTART: Array[String] = ["renderer", "language"]
@@ -67,6 +86,8 @@ const BUSES := {"master_volume": "Master", "music_volume": "Music", "sfx_volume"
 static var values: Dictionary = defaults()
 ## Input action -> saved binding (Binds.encode text, "" for none). Abilities are "ability_<id>".
 static var bindings: Dictionary = {}
+## The same for the gamepad ("joy:0", "axis:5:1").
+static var pad_bindings: Dictionary = {}
 static var path := DEFAULT_PATH
 static var read_only := false
 ## Grows with every change of a graphics setting; whoever draws by them compares it to the last one seen.
@@ -86,6 +107,7 @@ static func load_file(p: String = "") -> void:
 	path = p if p != "" else Net.arg("settings", DEFAULT_PATH)
 	values = defaults()
 	bindings = {}
+	pad_bindings = {}
 	graphics_revision += 1
 	if read_only:
 		return
@@ -103,6 +125,9 @@ static func load_file(p: String = "") -> void:
 	if cfg.has_section("keys"):
 		for action in cfg.get_section_keys("keys"):
 			bindings[action] = str(cfg.get_value("keys", action))
+	if cfg.has_section("pad_keys"):
+		for action in cfg.get_section_keys("pad_keys"):
+			pad_bindings[action] = str(cfg.get_value("pad_keys", action))
 
 
 static func save() -> void:
@@ -114,6 +139,8 @@ static func save() -> void:
 		cfg.set_value(SCHEMA[name][0], name, values[name])
 	for action: String in bindings:
 		cfg.set_value("keys", action, bindings[action])
+	for action: String in pad_bindings:
+		cfg.set_value("pad_keys", action, pad_bindings[action])
 	var err := cfg.save(path)
 	if err != OK:
 		push_warning("cannot save settings to %s: %s" % [path, error_string(err)])
@@ -154,6 +181,12 @@ static func set_value(name: String, v: Variant) -> void:
 			_apply_window_mode()
 		"vsync":
 			_apply_vsync()
+		"pad_deadzone_left":
+			InputSetup.apply_dead_zones()
+		"pad_swap_sticks":
+			InputSetup.apply_sticks()
+		"pad_glyphs":
+			Gamepad.revision += 1
 
 
 ## Sets every setting of a graphics preset (Graphics.PRESETS).
