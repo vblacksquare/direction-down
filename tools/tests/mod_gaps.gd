@@ -121,6 +121,7 @@ func _check_boss() -> void:
 		["example_relay", [] as Array[String], false])
 	var relay := PlanetDef.current
 	PlanetDef.current = null
+	_world.stages.info["planet"] = ""
 	_check("... elsewhere every boss comes", "test_boss" in BossFight.bosses(), true)
 	var def: EnemyDef = Content.enemies.test_boss
 	var phases: Array = def.boss.phases.duplicate(true)
@@ -147,6 +148,7 @@ func _check_boss() -> void:
 	fight.reset()
 	_world.enemies.clear()
 	PlanetDef.current = relay
+	_world.stages.info["planet"] = relay.id
 
 
 func _check_currency() -> void:
