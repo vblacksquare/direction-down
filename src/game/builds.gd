@@ -14,6 +14,8 @@ func _init(p_world: World) -> void:
 ## Server: see World.set_character.
 func set_character(p: Player, character_id: String, keep_items: bool) -> void:
 	var def := Content.character(character_id)
+	if character_id != "" and not Content.characters.has(character_id):
+		push_warning("[characters] no character '%s': %s gets the default one" % [character_id, p.player_name])
 	var collected := _collected(p) if keep_items else {}
 	var full := float(p.stats.get("max_health", 0.0))
 	var share := p.hp / full if full > 0.0 else 1.0
