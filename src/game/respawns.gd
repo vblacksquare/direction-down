@@ -133,7 +133,8 @@ func _s_face(yaw: float) -> void:
 func _process(delta: float) -> void:
 	if world == null or world.is_server or countdown <= 0.0:
 		return
-	if world.run_over or (world.local_player and world.local_player.alive):
+	# Only the server takes it back: the countdown may come before the death it belongs to.
+	if world.run_over:
 		countdown = 0.0
 	elif not world.paused:
 		# The last moment is the server's to say.
@@ -159,5 +160,5 @@ func _show() -> void:
 		_label.set_anchors_and_offsets_preset(Control.PRESET_HCENTER_WIDE)
 		_label.offset_top = 60.0
 		_label.offset_bottom = 110.0
-	_screen.visible = countdown > 0.0
+	_screen.visible = countdown > 0.0 and world.local_player != null and not world.local_player.alive
 	_label.text = (tr("HUD_RESPAWN") % ceili(countdown)).to_upper()
