@@ -261,6 +261,7 @@ static func _tidy() -> void:
 			if is_gone("character", def.character):
 				_remove(removed.character[def.character], "skin", def.id)
 		_tidy_packs()
+		_tidy_planets()
 		_tidy_enemies()
 		for def: CampDef in Content.camps.values():
 			if is_gone("map object", def.cache):
@@ -279,6 +280,21 @@ static func _tidy_packs() -> void:
 			_edit(removed.pack[def.pack], "item", def, func() -> void:
 				def.chest_allowed = false
 				def.enemy_allowed = false)
+
+
+## The boss of a planet that is gone stays that planet's: it must not come to another one as nobody's (BossFight.bosses).
+static func _tidy_planets() -> void:
+	var claimed: Array = []
+	for def: PlanetDef in Content.planets.values():
+		claimed.append_array(def.bosses)
+	for planet_id: String in removed.get("planet", {}):
+		for boss_id: String in (_taken.planet[planet_id] as PlanetDef).bosses:
+			var def: EnemyDef = Content.enemies.get(boss_id)
+			if def and boss_id not in claimed and not def.boss.is_empty():
+				_edit(removed.planet[planet_id], "enemy", def, func() -> void:
+					var boss: Dictionary = def.boss.duplicate()
+					boss["planets"] = (boss.get("planets", []) as Array) + [planet_id]
+					def.boss = boss)
 
 
 static func _tidy_enemies() -> void:
