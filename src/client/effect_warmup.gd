@@ -9,10 +9,13 @@ extends SubViewport
 ## Far under the map: the camera of this viewport shares the world, and so its environment, with the player's.
 const PLACE := Vector3(0.0, -400.0, 0.0)
 const SIDE := 64
-## The effects start anew in each of the first frames: some last a few hundredths of a second, and the frames of the
+## The effects start anew in each of a few frames: some last a few hundredths of a second, and the frames of the
 ## loading are longer than that.
 const PLAYS := 3
-## It draws for at least this many frames and seconds, then goes.
+## What is new in one frame is compiled in that frame: at most this many pieces of the preparation go into one, and it
+## stops sooner when the frame has been worked on long enough (LoadBudget).
+const STEPS_A_FRAME := 3
+## It draws for at least this many frames and seconds after that, then goes.
 const FRAMES := 8
 const SECONDS := 1.0
 ## The effects _play() draws itself; a mod's change to one of them is drawn by that. "dash_trail" needs a hero who
@@ -23,6 +26,10 @@ const DRAWN := ["damage_number", "tracer", "burst", "arcs", "impact", "shockwave
 var _world: World
 var _hero: Node3D
 var _stage: Node3D
+## What is still to be put on the stage, in the order it is done.
+var _todo: Array[Callable] = []
+## The effects to play, a group a frame (_group_plays).
+var _groups: Array[Callable] = []
 var _frames := 0
 var _time := 0.0
 ## What a hero leaves behind him in a slide: advanced every frame, as he would.
@@ -43,7 +50,6 @@ func setup(world: World, hero: Node3D = null) -> void:
 	size = Vector2i(SIDE, SIDE)
 	render_target_update_mode = SubViewport.UPDATE_ALWAYS
 	_match_window()
-	Sfx.prepare(_sounds())
 	_stage = Node3D.new()
 	_stage.position = PLACE
 	add_child(_stage)
@@ -52,24 +58,50 @@ func setup(world: World, hero: Node3D = null) -> void:
 	camera.far = 10.0
 	_stage.add_child(camera)
 	camera.make_current()
+	_todo.clear()
+	# A few sounds at a time: with a loading that read them aside (MatchPrep) this is quick.
+	var sounds := _sounds()
+	for i in range(0, sounds.size(), 8):
+		var some := sounds.slice(i, i + 8)
+		_todo.append(func() -> void: Sfx.prepare(some))
 	_add_pickup()
 	_add_crowds()
 	_add_lasting()
-	if _hero and _hero.get_parent() == null:
-		_stage.add_child(_hero)
-		Models.set_ghost_presence(_hero, 0.5)
-		Models.set_formed(_hero, 0.5)
 	_add_weather()
 	for def: GroundMarkDef in Content.ground_marks.values():
-		_stage.add_child(GroundTracks.sample(def))
+		_todo.append(func() -> void: _stage.add_child(GroundTracks.sample(def)))
+	_groups = _group_plays()
+
+
+## Whether everything is on the stage.
+func prepared() -> bool:
+	return _todo.is_empty()
+
+
+## Does all that is left of the preparation at once (tests).
+func prepare_now() -> void:
+	while not _todo.is_empty():
+		(_todo.pop_front() as Callable).call()
 
 
 func _process(delta: float) -> void:
+	if not _todo.is_empty():
+		var done := 0
+		while not _todo.is_empty() and done < STEPS_A_FRAME and (done == 0 or not LoadBudget.spent()):
+			Perf.step("warm-up: preparing")
+			(_todo.pop_front() as Callable).call()
+			done += 1
+		Perf.step()
+		return
 	_frames += 1
 	_time += delta
-	if _frames <= PLAYS:
-		_play()
-	elif _frames == PLAYS + 1 and _hero and _stage.is_ancestor_of(_hero):
+	Perf.step("warm-up: a frame of effects")
+	# Every group plays in PLAYS frames in a row, one group later than the one before.
+	for i in _groups.size():
+		if _frames > i and _frames <= i + PLAYS:
+			_groups[i].call()
+	var shown := _groups.size() + PLAYS
+	if _frames == shown and _hero and _stage.is_ancestor_of(_hero):
 		Models.set_formed(_hero, 1.0)
 	var at := PLACE + Vector3(0.0, 0.0, -0.1 * _frames)
 	_slick.advance(delta, true, at, Vector3.FORWARD)
@@ -77,8 +109,9 @@ func _process(delta: float) -> void:
 	_trail.follow(Transform3D(Basis.IDENTITY, at), 1.0)
 	_trail.advance(delta)
 	_charge.advance(delta, Transform3D(Basis.IDENTITY, PLACE), 1.0, true)
-	if _frames > FRAMES and _time > SECONDS:
+	if _frames > maxi(FRAMES, shown) and _time > SECONDS:
 		queue_free()
+	Perf.step()
 
 
 ## Pipelines belong to a format of the picture: it has to be that of the window.
@@ -96,8 +129,15 @@ func _add_pickup() -> void:
 	var items := _items()
 	if items.is_empty():
 		return
-	for def in items:
-		HudStyle.icon(def.mod_id, def.id)
+	for i in range(0, items.size(), 8):
+		var some := items.slice(i, i + 8)
+		_todo.append(func() -> void:
+			for def: ItemDef in some:
+				HudStyle.icon(def.mod_id, def.id))
+	_todo.append(_add_pickup_view.bind(items))
+
+
+func _add_pickup_view(items: Array[ItemDef]) -> void:
 	var pickup := PickupView.new()
 	pickup.setup(_world, items[0])
 	pickup.set_process(false)
@@ -118,8 +158,8 @@ func _add_crowds() -> void:
 		if view is MultiMeshInstance3D:
 			layers.append(view)
 		for layer: MultiMeshInstance3D in layers:
-			_add_one(layer.multimesh, layer)
-	_add_one(AreaParticles.make_multimesh(1), null)
+			_todo.append(func() -> void: _add_one(layer.multimesh, layer))
+	_todo.append(func() -> void: _add_one(AreaParticles.make_multimesh(1), null))
 
 
 func _add_one(crowd: MultiMesh, layer: MultiMeshInstance3D) -> void:
@@ -149,30 +189,51 @@ func _add_one(crowd: MultiMesh, layer: MultiMeshInstance3D) -> void:
 
 ## What stays until this goes.
 func _add_lasting() -> void:
-	_slick = GhostSlick.new()
-	_stage.add_child(_slick)
-	_cut = BladeCut.new()
-	_stage.add_child(_cut)
-	_trail = GhostTrail.new()
-	_stage.add_child(_trail)
-	var ward := SlideWard.new()
-	_stage.add_child(ward)
-	ward.advance(SlideWard.FADE * 0.5, true)
-	GhostGrasp.sample(_stage, PLACE)
-	ZoneAim.sample(_stage)
-	UnderwaterView.sample(_stage, PLACE)
-	_stage.add_child(BossView.sector(0.0, 1.0, PI, 0.3))
+	_todo.append(func() -> void:
+		if _hero and _hero.get_parent() == null:
+			_stage.add_child(_hero)
+			Models.set_ghost_presence(_hero, 0.5)
+			Models.set_formed(_hero, 0.5))
+	_todo.append(func() -> void:
+		_slick = GhostSlick.new()
+		_stage.add_child(_slick)
+		_cut = BladeCut.new()
+		_stage.add_child(_cut)
+		_trail = GhostTrail.new()
+		_stage.add_child(_trail))
+	_todo.append(func() -> void:
+		var ward := SlideWard.new()
+		_stage.add_child(ward)
+		ward.advance(SlideWard.FADE * 0.5, true)
+		GhostGrasp.sample(_stage, PLACE))
+	_todo.append(func() -> void:
+		ZoneAim.sample(_stage)
+		UnderwaterView.sample(_stage, PLACE)
+		_stage.add_child(BossView.sector(0.0, 1.0, PI, 0.3)))
 	_add_finale()
-	_charge = ThrowCharge.new()
-	_stage.add_child(_charge)
-	var weapon := Models.polearm(_hero) if _hero else null
-	if weapon:
-		_stage.add_child(weapon)
+	_todo.append(func() -> void:
+		_charge = ThrowCharge.new()
+		_stage.add_child(_charge)
+		var weapon := Models.polearm(_hero) if _hero else null
+		if weapon:
+			_stage.add_child(weapon))
 
 
 ## The sight, the shot and the landing zone, a hundredth of their size, and the void fog and the fire, which cover
 ## nothing yet.
 func _add_finale() -> void:
+	_todo.append(_add_sight)
+	_todo.append(func() -> void:
+		var fog := VoidFog.new()
+		_stage.add_child(fog)
+		fog.show())
+	_todo.append(func() -> void:
+		var fire := Hellfire.new()
+		_stage.add_child(fire)
+		fire.show())
+
+
+func _add_sight() -> void:
 	var sight := OrbitalSight.new()
 	sight.scale = Vector3.ONE * 0.01
 	_stage.add_child(sight)
@@ -182,49 +243,61 @@ func _add_finale() -> void:
 	# Its lights would light up the player's world too.
 	for light: Node3D in sight.find_children("*", "OmniLight3D", true, false):
 		light.hide()
-	var fog := VoidFog.new()
-	_stage.add_child(fog)
-	fog.show()
-	var fire := Hellfire.new()
-	_stage.add_child(fire)
-	fire.show()
 
 
 ## What every weather lets fall: it sets in in the middle of a fight. In view: their shaders put them round the camera.
 func _add_weather() -> void:
 	for def: WeatherDef in Content.weathers.values():
 		if not def.fall.is_empty():
-			var fall := WeatherFall.make(def, false)
-			_stage.add_child(fall)
-			fall.show_share(1.0)
+			_todo.append(func() -> void:
+				var fall := WeatherFall.make(def, false)
+				_stage.add_child(fall)
+				fall.show_share(1.0))
 
 
+## Plays every effect once (tests; the loading plays them a group a frame).
 func _play() -> void:
+	for group in _group_plays():
+		group.call()
+
+
+## The effects in groups of a few materials each.
+func _group_plays() -> Array[Callable]:
 	var side := Vector3(1.0, 0.5, 0.0)
-	Fx.tracer(_stage, -side, side)
-	Fx.arcs(_stage, Vector3.ZERO, [side])
-	Fx.burst(_stage, Vector3.ZERO, "shock")
-	Fx.impact(_stage, Vector3.ZERO, Vector3.RIGHT, 1.0)
-	Fx.shockwave(_stage, Vector3.ZERO, 1.0)
-	Fx.ability(_stage, Vector3.ZERO, Color.WHITE)
-	Fx.treasure(_stage, Vector3.ZERO, Color.WHITE)
-	Fx.show("gain", _stage, {"position": Vector3.ZERO, "amount": 1234567890.0, "warmup": true})
-	_play_mods(side)
-	# Every digit in both sizes, an ordinary hit's and a critical one's.
-	for crits: int in [0, 2]:
-		Fx.damage_number(_stage, Vector3.ZERO, 1234567890.0, crits, false, "physical")
-	# A bolt a metre high, without its flash, which would light up the player's world too.
-	var tiny := Node3D.new()
-	tiny.scale = Vector3.ONE / LightningStroke.HEIGHT
-	_stage.add_child(tiny)
-	LightningStroke.strike(tiny, Vector3.ZERO, Vector3(0.0, 0.0, 200.0), 1, 0.0)
-	Fx.show("ghost_lightning", _stage, {"from": PLACE - side, "to": PLACE + side})
-	if _world.projectile_view:
-		_world.projectile_view.stop(-1, PLACE, 0.0)
-	var trail := BladeTrail.new()
-	_stage.add_child(trail)
-	for i in 3:
-		trail.push(PLACE + Vector3(0.2 * i, 0.0, 0.0), PLACE + Vector3(0.2 * i, 1.0, 0.0), 0.1 * i)
+	var groups: Array[Callable] = [
+		func() -> void:
+			Fx.tracer(_stage, -side, side)
+			Fx.arcs(_stage, Vector3.ZERO, [side]),
+		func() -> void:
+			Fx.burst(_stage, Vector3.ZERO, "shock")
+			Fx.impact(_stage, Vector3.ZERO, Vector3.RIGHT, 1.0),
+		func() -> void:
+			Fx.shockwave(_stage, Vector3.ZERO, 1.0)
+			Fx.ability(_stage, Vector3.ZERO, Color.WHITE)
+			Fx.treasure(_stage, Vector3.ZERO, Color.WHITE),
+		func() -> void:
+			Fx.show("gain", _stage, {"position": Vector3.ZERO, "amount": 1234567890.0, "warmup": true}),
+		func() -> void: _play_mods(side),
+		func() -> void:
+			# Every digit in both sizes, an ordinary hit's and a critical one's.
+			for crits: int in [0, 2]:
+				Fx.damage_number(_stage, Vector3.ZERO, 1234567890.0, crits, false, "physical"),
+		func() -> void:
+			# A bolt a metre high, without its flash, which would light up the player's world too.
+			var tiny := Node3D.new()
+			tiny.scale = Vector3.ONE / LightningStroke.HEIGHT
+			_stage.add_child(tiny)
+			LightningStroke.strike(tiny, Vector3.ZERO, Vector3(0.0, 0.0, 200.0), 1, 0.0),
+		func() -> void: Fx.show("ghost_lightning", _stage, {"from": PLACE - side, "to": PLACE + side}),
+		func() -> void:
+			if _world.projectile_view:
+				_world.projectile_view.stop(-1, PLACE, 0.0)
+			var trail := BladeTrail.new()
+			_stage.add_child(trail)
+			for i in 3:
+				trail.push(PLACE + Vector3(0.2 * i, 0.0, 0.0), PLACE + Vector3(0.2 * i, 1.0, 0.0), 0.1 * i),
+	]
+	return groups
 
 
 ## The mods' own drawings (VfxDef.play) that are not reached above. args.warmup tells them apart from the real

@@ -21,6 +21,7 @@ been measured**: run `tools/fps.sh` for that.
 | `tools/tests/perf.sh render` | draw calls, triangles, materials and lights in front of a camera on both planets |
 | `tools/tests/perf.sh overload [enemies] [ms]` | what gives way when the server falls behind, and whether it returns |
 | `tools/tests/wire.sh [players]` | what the host uploads with that many players |
+| `tools/tests/run_all.sh loading_gaps` | the longest gaps between frames while the loading screen is up, and the step that made each ([the loading screen](#the-loading-screen)) |
 
 Timings move with what else the machine does (by 10-30%, with rare spikes of 50-180 ms under a heavy load): compare
 two versions by several alternating runs.
@@ -68,6 +69,46 @@ starts to ease off at an average of 12 ms (`LoadControl`). Camps, auras, the tid
   they change, and of the players a client does not control it gets motor state and abilities 10 times a second.
 - **Memory**: the animation of another planet's boss is not loaded until that boss shows up.
 - **Ground**: pieces of 40 m instead of 20.
+
+## The loading screen
+
+Nothing may hold the main thread while the loading screen is up, or the plan on it stands still. A client's loading
+gets `LoadBudget.work_ms` (6 ms; a mod changes it in `client.loading`) of every frame: the level, the terrain
+textures, the models, sounds and icons, and the effect warm-up all ask the same budget. What can run elsewhere does:
+files on Godot's loader threads, picture and animation data on worker threads. What the level does not decide is made
+while the first level loads (`MatchPrep`). Two cores stay free while the ground is made, so that the main thread
+is not left waiting for one.
+
+A new piece of loading work belongs behind the budget, with a `Perf.step("name")` before it: the measurement then
+names it. `loading_gaps` plays the game as a player does, headless at 60 frames a second (first start from the menu,
+next planet, rejoin), and fails if one step takes 90 ms in a frame. From the other planet:
+
+```bash
+godot --headless --path . --script res://tools/tests/run.gd -- res://tools/tests/loading_gaps.gd --planet=ashen_coast
+```
+
+`--steps` lists the longest each step took, `--fps=0` does not pace the frames.
+
+Measured on 23 December 2026 against the code before this, four alternating runs each, medians, with the machine
+under a load of 13 to 22 from other work (quieter runs stay near 25-35 ms):
+
+| Loading | Longest gap before | after | All of it before | after | What made the longest gap before |
+|---|---|---|---|---|---|
+| First start, first planet | 658 ms | 41 ms | 4.5 s | 3.8 s | enemy animations 190 ms, sounds 105, map objects 45, warm-up all in one frame |
+| Next planet, to the ashen coast | 211 ms | 40 ms | 3.1 s | 2.6 s | enemy animations of the new planet 165 ms |
+| Rejoin, ashen coast | 317 ms | 46 ms | 3.8 s | 3.6 s | enemy animations 210 ms, hero 27 |
+| First start, ashen coast | 728 ms | 61 ms | 4.7 s | 4.3 s | enemy animations 245 ms, sounds 100 |
+| Next planet, to the first one | 158 ms | 56 ms | 3.5 s | 3.5 s | enemy animations of the planet arrived at, 90 ms |
+| Rejoin, first planet | 308 ms | 45 ms | 4.2 s | 4.3 s | enemy animations |
+
+What is still over 33 ms under that load: frames that only wait while worker threads hold every core (the level's
+arithmetic, `level_prep.gd`), a row of props or of collision, and the first frame of the views and of the warm-up.
+
+**The graphics card** is not measured: without a window nothing is drawn. The renderer builds a pipeline at the first
+frame that draws a new kind of thing, so `EffectWarmup` draws every effect behind the loading screen, at most three
+new pieces a frame and one group of effects after the other. Forward+ and Mobile also precompile pipelines as meshes
+load and nodes are added (ubershaders, Godot 4.4 and later); Compatibility does not and needs that first draw, so the
+warm-up keeps everything in view of its camera.
 
 ## What the host uploads
 

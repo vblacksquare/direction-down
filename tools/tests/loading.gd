@@ -83,6 +83,21 @@ func _run() -> void:
 	_check("the screen goes", is_instance_valid(_screen), false)
 	level.free()
 
+	# After a long frame the picture goes on from where it was, and it moves while the work goes on.
+	var steady := LoadingScreen.new()
+	add_child(steady)
+	steady.set_process(false)
+	steady.plan.goal = 1.0
+	steady._at -= 2000000
+	steady._process(0.0)
+	_check("a long frame moves the plan no further than a short one",
+		steady.plan.shown <= 1.0 - exp(-LoadingScreen.MAX_STEP / LoadingScreen.MapPlan.PACE) + 0.001, true)
+	steady.plan.goal = steady.plan.shown
+	var was := steady.plan.time
+	steady.advance(0.1)
+	_check("... and something moves while the work goes on", steady.plan.time > was, true)
+	steady.free()
+
 	var plain := LoadingScreen.MapPlan.new()
 	plain.set_pieces([] as Array[Dictionary], 30, 4)
 	_check("a level without pieces has a plan too", plain.pieces.size(), 100)

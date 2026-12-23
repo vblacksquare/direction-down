@@ -60,6 +60,7 @@ func _ready() -> void:
 
 
 func _process(delta: float) -> void:
+	Perf.step("run entrance")
 	# The frame that built the level lasts for seconds: they do not count.
 	_time += minf(delta, LONGEST)
 	match phase:
@@ -76,6 +77,7 @@ func _process(delta: float) -> void:
 				finished.emit()
 		Phase.DONE:
 			_pivot.rotation.y += DRIFT * delta
+	Perf.step()
 
 
 ## Where the world is looked at from: the level's air follows it.

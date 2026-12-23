@@ -174,19 +174,30 @@ static func update_cost(node: Node3D, cost: int, currency: CurrencyDef = null) -
 
 
 ## The trodden, damp earth it has stood on for ages: a decal on the terrain alone.
-static func _soil(size: float) -> Decal:
+## The patch of bare earth round an object, painted once: MatchPrep has the pixels made on a worker thread while the
+## first level loads and hands them in.
+static func soil_texture(image: Image = null) -> ImageTexture:
 	if _soil_texture == null:
-		var img := Image.create_empty(128, 128, false, Image.FORMAT_RGBA8)
-		for j in 128:
-			for i in 128:
-				var p := Vector2(i - 63.5, j - 63.5) / 63.5
-				var ragged := LevelNoise.value(i * 0.07, j * 0.07, 91) * 0.6 + LevelNoise.value(i * 0.21, j * 0.21, 92) * 0.4
-				img.set_pixel(i, j, Color(SOIL, 1.0 - LevelNoise.smooth(0.42, 0.72, p.length() + (ragged - 0.5) * 0.5)))
-		img.generate_mipmaps()
-		_soil_texture = ImageTexture.create_from_image(img)
+		_soil_texture = ImageTexture.create_from_image(image if image else soil_image())
+	return _soil_texture
+
+
+## Arithmetic alone: on any thread.
+static func soil_image() -> Image:
+	var img := Image.create_empty(128, 128, false, Image.FORMAT_RGBA8)
+	for j in 128:
+		for i in 128:
+			var p := Vector2(i - 63.5, j - 63.5) / 63.5
+			var ragged := LevelNoise.value(i * 0.07, j * 0.07, 91) * 0.6 + LevelNoise.value(i * 0.21, j * 0.21, 92) * 0.4
+			img.set_pixel(i, j, Color(SOIL, 1.0 - LevelNoise.smooth(0.42, 0.72, p.length() + (ragged - 0.5) * 0.5)))
+	img.generate_mipmaps()
+	return img
+
+
+static func _soil(size: float) -> Decal:
 	var decal := Decal.new()
 	decal.name = "Soil"
-	decal.texture_albedo = _soil_texture
+	decal.texture_albedo = soil_texture()
 	decal.albedo_mix = 0.7
 	decal.size = Vector3(2.9, 1.2, 2.6) * size
 	decal.cull_mask = TerrainView.DECAL_LAYER

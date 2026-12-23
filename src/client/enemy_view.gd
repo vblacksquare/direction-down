@@ -156,21 +156,30 @@ func level_changed(level: Level) -> void:
 		of_slot.clear()
 	# Behind the loading screen.
 	for type: int in _unloaded.keys():
-		if _boss_of_here(_defs[type]):
+		if comes_to(_defs[type], PlanetDef.current):
 			_load_animation(type)
 
 
-## Whether an enemy may come on the level there is now: anything but a boss that waits on another planet. A planet
-## that names no boss has those no planet names.
-func _boss_of_here(def: EnemyDef) -> bool:
+## Whether an enemy may come on a level of `planet`: anything but a boss that waits on another planet. A planet that
+## names no boss has those no planet names.
+static func comes_to(def: EnemyDef, planet: PlanetDef) -> bool:
 	if def.boss.is_empty():
 		return true
-	if PlanetDef.current and not PlanetDef.current.bosses.is_empty():
-		return def.id in PlanetDef.current.bosses
-	for planet: PlanetDef in Content.planets.values():
-		if def.id in planet.bosses:
+	if planet and not planet.bosses.is_empty():
+		return def.id in planet.bosses
+	for other: PlanetDef in Content.planets.values():
+		if def.id in other.bosses:
 			return false
 	return true
+
+
+## The animations not loaded yet that a level of `planet` brings.
+func waiting_for(planet: PlanetDef) -> Array[EnemyAnim]:
+	var out: Array[EnemyAnim] = []
+	for type: int in _unloaded:
+		if comes_to(_defs[type], planet):
+			out.append(_unloaded[type])
+	return out
 
 
 func _load_animation(type: int) -> void:
@@ -245,7 +254,7 @@ void fragment() {
 		var mmi := MultiMeshInstance3D.new()
 		var model := Models.mesh(def.model) if not def.model.is_empty() else null
 		var anim := EnemyAnim.of(def.model) if model else null
-		var later := anim != null and not _boss_of_here(def) and FileAccess.file_exists(anim.data_path)
+		var later := anim != null and not comes_to(def, PlanetDef.current) and FileAccess.file_exists(anim.data_path)
 		if later and _no_frames == null:
 			_no_frames = ImageTexture.create_from_image(Image.create_empty(1, 1, false, Image.FORMAT_RGBAH))
 		var texture: ImageTexture = _no_frames if later else (Models.vat_texture(anim) if anim else null)

@@ -32,31 +32,45 @@ func _ready() -> void:
 	var warmup := EffectWarmup.new()
 	warmup.setup(world)
 	add_child(warmup)
+	# A few pieces a frame, so that no frame compiles everything at once.
+	var frames := 0
+	while not warmup.prepared():
+		await get_tree().process_frame
+		frames += 1
+	_check("prepared over several frames", frames >= 8)
 	for def in EffectWarmup._items():
 		_check("icon of %s" % def.id, HudStyle._icons.has("%s/%s" % [def.mod_id, def.id]))
 	for id in EffectWarmup._sounds():
 		_check("sound '%s'" % id, Sfx._streams.has(id))
-	for i in 4:
-		await get_tree().process_frame
+	await get_tree().process_frame
 	_check("shares the world of the player", warmup.find_world_3d() == get_viewport().find_world_3d())
 	var camera := warmup.get_camera_3d()
+	# The effects come a group a frame and some last no longer than a few: every frame of them is looked at.
 	var shaders := {}
-	var crowds := 0
-	for node: GeometryInstance3D in warmup.find_children("*", "GeometryInstance3D", true, false):
-		if node is Label3D and not node.visible:
-			continue  # the name of an item, shown from near only: its letters are in another label
-		var middle := node.global_transform * node.get_aabb().get_center()
-		if not node.is_visible_in_tree() or not camera.is_position_in_frustum(middle):
-			_check("%s %s in view" % [node.get_class(), node.name], node is GPUParticles3D or node is CPUParticles3D)
-			continue
-		if node is MultiMeshInstance3D:
-			crowds += 1
-		for m in _materials(node):
-			if m is ShaderMaterial:
-				shaders[m.shader.resource_path.get_file().get_basename()] = true
+	var crowds := {}
+	var out_of_view := {}
+	while is_instance_valid(warmup) and warmup._frames <= warmup._groups.size() + EffectWarmup.PLAYS:
+		for node: GeometryInstance3D in warmup.find_children("*", "GeometryInstance3D", true, false):
+			if node is Label3D and not node.visible:
+				continue  # the name of an item, shown from near only: its letters are in another label
+			if node is MeshInstance3D and node.mesh is ImmediateMesh and node.mesh.get_surface_count() == 0:
+				continue  # a trail with nothing in it yet
+			var middle := node.global_transform * node.get_aabb().get_center()
+			if not node.is_visible_in_tree() or not camera.is_position_in_frustum(middle):
+				if not (node is GPUParticles3D or node is CPUParticles3D):
+					out_of_view["%s %s" % [node.get_class(), node.name]] = node.get_instance_id()
+				continue
+			if node is MultiMeshInstance3D:
+				crowds[node.get_instance_id()] = true
+			for m in _materials(node):
+				if m is ShaderMaterial:
+					shaders[m.shader.resource_path.get_file().get_basename()] = true
+		await get_tree().process_frame
+	for what: String in out_of_view:
+		_check("%s in view" % what, false)
 	for name: String in SHADERS:
 		_check("shader %s is drawn" % name, shaders.has(name))
-	_check("every kind of enemy and shot is drawn", crowds >= layers)
+	_check("every kind of enemy and shot is drawn", crowds.size() >= layers)
 	await get_tree().create_timer(WAIT).timeout
 	_check("gone", not is_instance_valid(warmup))
 	world.free()

@@ -98,17 +98,14 @@ func build(layout: LevelGenerator.Layout, sites: Array[Vector3] = [], rest: Call
 	_layout = layout
 	_rest = rest
 	_n = layout.samples()
+	Perf.step("terrain: textures into arrays")
 	_textured = not LevelTextures.terrain().is_empty()
-	_scorch_from_craters()
-	await _take_rest()
-	_shore_from_water()
-	await _take_rest()
-	_pave(sites)
-	await _take_rest()
-	_feet()
-	await _take_rest()
+	# The four ground passes read the layout and each writes an array of its own: they run side by side.
+	var passes: Array[Callable] = [_scorch_from_craters, _shore_from_water, _pave.bind(sites), _feet]
+	await _run_parallel(func(i: int) -> void: passes[i].call(), passes.size())
 	_rows.resize(_n)
 	await _run_parallel(_colour_row, _n)
+	Perf.step("terrain: gather rows")
 	colors.clear()
 	grass.clear()
 	_normals.clear()
@@ -122,15 +119,18 @@ func build(layout: LevelGenerator.Layout, sites: Array[Vector3] = [], rest: Call
 		splat_b.append_array(row[4])
 		await _take_rest()
 	_rows.clear()
+	Perf.step("terrain: clear under props")
 	_clear_under_props()
 	_chunks_per_side = ceili(float(_n - 1) / CHUNK)
 	_chunks.resize(_chunks_per_side * _chunks_per_side)
 	await _run_parallel(_build_chunk_arrays, _chunks.size())
+	Perf.step("terrain: chunk meshes")
 	for idx in _chunks.size():
 		_add_chunk(idx)
 		await _take_rest()
 	_chunks.clear()
 	await _run_parallel(_water_arrays, 1)
+	Perf.step("terrain: water mesh")
 	_add_water()
 
 
@@ -141,8 +141,11 @@ func get_n() -> int:
 
 ## Runs `fn(index)` for index in 0 until count on the worker threads, and waits for all of it.
 func _run_parallel(fn: Callable, count: int) -> void:
-	_group = WorkerThreadPool.add_group_task(fn, count, -1, true, "level terrain")
+	# Over many frames: two cores stay free, or the frames of the loading screen wait for one.
+	var threads := maxi(1, OS.get_processor_count() - 2) if _rest.is_valid() else -1
+	_group = WorkerThreadPool.add_group_task(fn, count, threads, true, "level terrain")
 	while _rest.is_valid() and not WorkerThreadPool.is_group_task_completed(_group):
+		Perf.step()
 		await get_tree().process_frame
 	_finish_group()
 

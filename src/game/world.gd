@@ -207,6 +207,8 @@ var _building := false
 var _ready_after_build := false
 ## Client: covers the picture while a level loads; null otherwise.
 var loading_screen: LoadingScreen
+## Client: makes ready, while a level loads, what the views need (MatchPrep); null for bots.
+var _prep_views: MatchPrep
 ## The mods' currencies and what the group is to do, both sides.
 var currencies: Currencies
 var objectives: Objectives
@@ -303,6 +305,7 @@ func setup_server(p_seed: int, save: Dictionary = {}) -> void:
 
 ## Await it: a client with a picture builds the level over many frames, behind the loading screen. A bot is done on return.
 func setup_client(info: Dictionary, p_bot: bool) -> void:
+	Perf.step("client: match setup")
 	is_bot = p_bot
 	Achievements.start_run()
 	ModMessages.world = self
@@ -320,16 +323,23 @@ func setup_client(info: Dictionary, p_bot: bool) -> void:
 		set_physics_process(false)
 		_show_loading(first)
 	await level.build(int(first.get("seed", run_seed)), not is_bot, first, not is_bot)
-	set_process(true)
-	set_physics_process(true)
+	await _views_ready()
+	# The views are made over a few frames (_between_views): from here on the world's children are those.
+	var first_view := get_child_count()
+	Perf.step("client: effect table")
 	Effects.build_table()
 	EffectLoad.reset()
+	Perf.step("client: enemy view")
 	enemy_view = EnemyView.new()
 	enemy_view.name = "Enemies"
 	add_child(enemy_view)
 	enemy_view.setup(not is_bot, level)
+	if not is_bot:
+		await _between_views(first_view)
+	Perf.step("client: combat feel")
 	feel = null if is_bot else CombatFeel.new(self)
 	if not is_bot:
+		Perf.step("client: projectile, thrown and beam views")
 		projectile_view = ProjectileView.new()
 		projectile_view.name = "Projectiles"
 		projectile_view.world = self
@@ -343,6 +353,8 @@ func setup_client(info: Dictionary, p_bot: bool) -> void:
 		beam_view.name = "Beams"
 		beam_view.world = self
 		add_child(beam_view)
+		await _between_views(first_view)
+		Perf.step("client: ground tracks and flames")
 		tracks = GroundTracks.new()
 		tracks.name = "Tracks"
 		add_child(tracks)
@@ -352,6 +364,7 @@ func setup_client(info: Dictionary, p_bot: bool) -> void:
 		flames.name = "Flames"
 		flames.world = self
 		add_child(flames)
+	Perf.step("client: boss view")
 	net_sim = NetSim.new()
 	spectator = Spectator.new(self)
 	spectator.target_changed.connect(func(id: int) -> void: _c_watch.rpc_id(1, id))
@@ -360,6 +373,7 @@ func setup_client(info: Dictionary, p_bot: bool) -> void:
 	add_child(boss_view)
 	boss_view.setup(self)
 	if not is_bot:
+		Perf.step("client: alarm and camp views")
 		alarm_view = AlarmView.new()
 		alarm_view.name = "Alarm"
 		add_child(alarm_view)
@@ -368,38 +382,56 @@ func setup_client(info: Dictionary, p_bot: bool) -> void:
 		camp_view.name = "Camps"
 		add_child(camp_view)
 		camp_view.setup(self)
+		await _between_views(first_view)
+	Perf.step("client: evacuation view")
 	evacuation_view = EvacuationView.new()
 	evacuation_view.name = "Evacuation"
 	add_child(evacuation_view)
 	evacuation_view.setup(self)
 	if not is_bot:
+		Perf.step("client: soundscape, life and music")
 		soundscape = Soundscape.new(self)
 		add_child(soundscape)
 		ambient_life = AmbientLife.new(self)
 		add_child(ambient_life)
 		Music.follow(self)
+		await _between_views(first_view)
+		Perf.step("client: hud")
 		hud = Hud.new()
 		add_child(hud)
 		hud.world = self
 		Hooks.emit("hud.ready", {"world": self, "hud": hud})
+	for view: Node in get_children().slice(first_view):
+		if view.process_mode == Node.PROCESS_MODE_DISABLED:
+			view.process_mode = Node.PROCESS_MODE_INHERIT
+	set_process(true)
+	set_physics_process(true)
+	Perf.step("client: run started hooks")
 	Hooks.emit("client.run_started", {"world": self, "joined": true})
 	if is_bot:
 		_c_ready.rpc_id(1, Net.arg("character"), _level_n)
 	else:
+		# All of the match is there. The views get a first frame to themselves, then comes the hero.
+		Perf.step()
+		await get_tree().process_frame
 		_enter()
 
 
 ## Client: everything is loaded and the world left to itself for a moment before the server is asked for the hero.
 func _enter() -> void:
 	hud.visible = false
-	_c_look.rpc_id(1, _level_n)
+	Perf.step("client: hero model")
 	var path := Models.path_of(Net.arg("character"))
 	var model := Models.player(Palette.solid(Palette.PLAYER_BODY), Palette.glow(Palette.PLAYER_NEON, 2.5), path)
+	Perf.step("client: warm-up setup")
 	_entrance = RunEntrance.new()
 	_entrance.setup(self, _warm_up(model))
 	add_child(_entrance)
 	_entrance.loaded.connect(_uncover)
 	_entrance.finished.connect(func() -> void: _c_ready.rpc_id(1, Net.arg("character"), _level_n))
+	# What the server answers with is put into the world in a later frame.
+	_c_look.rpc_id(1, _level_n)
+	Perf.step()
 
 
 func _physics_process(delta: float) -> void:
@@ -1366,6 +1398,7 @@ func _replace_level(info: Dictionary, prep: LevelPrep = null, spread: bool = fal
 		loading_screen.follow(next)
 	await next.build(info.seed, drawn, info, drawn or spread, prep)
 	level = next
+	Perf.step("client: old level freed")
 	old.queue_free()
 
 
@@ -1691,6 +1724,7 @@ func _s_objects(list: Array) -> void:
 		_shown_objects = []
 		return
 	_shown_objects = list if _entrance else []
+	Perf.step("client: map objects")
 	objects.apply(list, not is_bot)
 
 
@@ -1735,6 +1769,7 @@ func _s_pickups(list: Array) -> void:
 		_shown_pickups = []
 		return
 	_shown_pickups = list if _entrance else []
+	Perf.step("client: map pickups")
 	pickups.apply(list, not is_bot)
 
 
@@ -1848,14 +1883,48 @@ func _s_level(info: Dictionary) -> void:
 
 ## Client: covers the picture until the level is built and the match goes on, or the entrance has loaded all (_uncover).
 func _show_loading(info: Dictionary) -> void:
+	Perf.step("client: loading screen")
 	if loading_screen:
 		loading_screen.queue_free()
 	loading_screen = LoadingScreen.new()
 	add_child(loading_screen)
 	if not loading_level:
 		loading_screen.follow(level)
-	Hooks.emit("client.loading", {"world": self, "screen": loading_screen, "stage": info.get("stage", 0),
-		"planet": info.get("planet", ""), "data": info.get("data", {})})
+	var loading := Hooks.emit("client.loading", {"world": self, "screen": loading_screen, "stage": info.get("stage", 0),
+		"planet": info.get("planet", ""), "data": info.get("data", {}), "work_ms": LoadBudget.DEFAULT_MS})
+	LoadBudget.work_ms = clampf(float(loading.work_ms), 1.0, 100.0)
+	if is_bot:
+		return
+	if _prep_views == null:
+		_prep_views = MatchPrep.new()
+		add_child(_prep_views)
+		_prep_views.for_match(info, Net.arg("character"))
+	else:
+		_prep_views.for_level(info, enemy_view)
+
+
+## Client, behind the loading screen: lets a frame be drawn if this one has worked long enough.
+func _breathe() -> void:
+	if LoadBudget.spent():
+		Perf.step()
+		await get_tree().process_frame
+
+
+## Client, while the views are made: as _breathe, and those made so far (the children from `first` on) hold still
+## until all of them are there.
+func _between_views(first: int) -> void:
+	if LoadBudget.spent():
+		for view: Node in get_children().slice(first):
+			view.process_mode = Node.PROCESS_MODE_DISABLED
+		Perf.step()
+		await get_tree().process_frame
+
+
+## Client: until what the views are made of is there.
+func _views_ready() -> void:
+	while _prep_views and not _prep_views.done:
+		Perf.step()
+		await get_tree().process_frame
 
 
 ## Client: the level is there to be seen: the loading screen goes, and the planet is named.
@@ -1874,14 +1943,18 @@ func _build_next_level() -> void:
 	if trade:
 		trade.close()
 	# Another one may be named while this one is built.
+	Perf.step("client: clear the old level")
 	var next := _next_level
 	GameModeDef.select(next.mode)
 	RunOptions.select(next.get("options", {}))
 	_level_n = next.n
 	await _replace_level(next)
+	await _views_ready()
 	_building = false
 	_level_info = next
+	Perf.step("client: enemy view on the new level")
 	enemy_view.level_changed(level)
+	Perf.step("client: other views on the new level")
 	if feel:
 		feel.clear()
 	evacuation_view.level_changed()
@@ -1891,6 +1964,7 @@ func _build_next_level() -> void:
 		beam_view.level_changed()
 	if tracks:
 		tracks.clear()
+	Perf.step("client: level changed hooks")
 	Hooks.emit("client.level_changed", {"world": self, "stage": next.stage, "planet": next.planet,
 		"data": next.data})
 	_c_ready.rpc_id(1, Net.arg("character"), _level_n)
