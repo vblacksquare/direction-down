@@ -95,12 +95,9 @@ func build(from: Vector3, regroup: bool) -> Array:
 func _single_bar(slot: int, b: Array) -> Dictionary:
 	var view := world.enemy_view
 	var def: EnemyDef = view.types()[b[1]]
-	var title := Describe.label(def.name_key, def.id).to_upper()
-	var color := UiStyle.bone
-	if b[5] > 0 and b[5] <= view.elites().size():
-		var elite := view.elites()[b[5] - 1]
-		title += " · " + Describe.label(elite.name_key, elite.id).to_upper()
-		color = elite.color
+	var elite: EliteDef = view.elites()[b[5] - 1] if b[5] > 0 and b[5] <= view.elites().size() else null
+	var title := Describe.enemy_name(def, elite).to_upper()
+	var color := elite.color if elite else UiStyle.bone
 	return {"key": "%d/%d" % [slot, b[0]], "slots": [slot], "count": 1, "name": title, "color": color,
 		"share": b[3], "text": "", "effects": _sorted(view.debuffs_of(slot)),
 		"position": (b[2] as Vector3) + Vector3(0.0, view.height_of(b[1], b[5], b[6]) + ABOVE, 0.0), "wide": false}

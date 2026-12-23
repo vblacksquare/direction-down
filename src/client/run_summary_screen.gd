@@ -223,10 +223,8 @@ func _card(entry: Dictionary, own: bool) -> Control:
 		box.add_child(row)
 		row.add_child(_section("RUN_KILLER"))
 		var who := HudStyle.caption(19, UiStyle.blood)
-		who.text = (Describe.label(enemy.name_key, enemy.id) if enemy else str(killer[0])).to_upper()
 		var elite: EliteDef = Content.elites.get(killer[2]) if killer.size() > 2 else null
-		if elite:
-			who.text = "%s · %s" % [who.text, Describe.label(elite.name_key, elite.id).to_upper()]
+		who.text = (Describe.enemy_name(enemy, elite) if enemy else str(killer[0])).to_upper()
 		who.clip_text = true
 		who.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		row.add_child(who)

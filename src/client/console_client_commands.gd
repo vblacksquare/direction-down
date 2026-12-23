@@ -38,7 +38,7 @@ static func _list(ctx: Dictionary) -> String:
 	for id: String in defs:
 		var name := ""
 		if defs[id] is Object and defs[id].get("name_key"):
-			name = String(TranslationServer.translate(defs[id].name_key))
+			name = String(TranslationServer.translate(defs[id].name_key)).get_slice("|", 0)  # an elite's has forms
 			name = "" if name == defs[id].name_key else name
 		if ctx.args.filter == null or str(ctx.args.filter).to_lower() in (id + " " + name).to_lower():
 			lines.append(id + (" — " + name if name != "" else ""))
