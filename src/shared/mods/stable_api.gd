@@ -151,7 +151,7 @@ const LIST := {
 		"is_boss": "Whether a slot is the boss",
 	}],
 	"Evacuation": ["res://src/server/evacuation.gd", "`world.evacuation`", {
-		"stage": "`none`, `charge`, `open`, `leaving` or `over`", "start": "Brings the landing zone; `changes` to its `DEFAULTS`",
+		"stage": "`none`, `charge`, `open`, `leaving`, `burning` or `over`", "start": "Brings the landing zone; `changes` to its `DEFAULTS`",
 		"rules": "The numbers in use", "state": "What the static functions of the class take",
 	}],
 	"Stages": ["res://src/server/stages.gd", "`world.stages`", {

@@ -520,6 +520,9 @@ func _sync_motor_effects() -> void:
 		if def.move_speed_pct != 0.0:
 			move += def.move_speed_pct * int(effects[e][1])
 			move_time = minf(move_time, effects[e][0])
+	# Off the planet: what is left here of who has gone neither walks nor fights.
+	if world.evacuation and world.evacuation.saved.has(peer_id):
+		stun = 1.0
 	motor["stun_time"] = stun
 	motor["slow_mult"] = clampf(1.0 + move / 100.0, 0.1, 3.0)
 	motor["slow_time"] = 0.0 if move_time == INF else move_time
@@ -887,7 +890,8 @@ func _process(delta: float) -> void:
 		else:
 			animator.die()
 	# The body stays for teammates to revive; one who joined late has none.
-	visual.visible = not _arriving if alive else not waiting
+	visual.visible = (not _arriving if alive else not waiting) \
+		and not (world.evacuation_view and world.evacuation_view.took(self))
 	_figure.scale = Vector3.ONE * size_scale()
 	if _tag:
 		TeammateInfo.show_tag(_tag, self)
@@ -908,6 +912,8 @@ func _process(delta: float) -> void:
 				world.spectator.place(camera_rig, own, real_delta)
 			else:
 				camera_rig.global_transform = own
+			if world.evacuation_view:
+				camera_rig.global_transform = world.evacuation_view.camera_from(camera_rig.global_transform, world.view_player())
 			_update_camera(delta)
 			# While paused too: the camera can be turned then.
 			camera_rig.update(world.level.layout if world.level else null)

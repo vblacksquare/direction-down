@@ -265,7 +265,7 @@ func _draw_icons() -> void:
 
 
 func _target_color() -> Color:
-	if world.evacuation_view and world.evacuation_view.state.stage in ["open", "leaving", "over"]:
+	if world.evacuation_view and world.evacuation_view.state.stage in ["open", "leaving"]:
 		return Palette.PLAYER_NEON
 	return Level.TARGET_COLOR if world.boss_view == null or world.boss_view.state.stage == "idle" else Palette.DANGER
 

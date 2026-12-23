@@ -1,8 +1,9 @@
 class_name EvacuationView
 extends Node3D
 ## Client: the way off the planet as the player sees it. During the boss fight the sight over the boss point unfolds with
-## the health the boss has lost (BossView.state); then come the shot, the landing zone and the void fog, all by
-## the run's clock from what the server sent once (Evacuation.state()). Nothing here hits or poisons.
+## the health the boss has lost (BossView.state) and locks on; then come the landing zone, the void fog, the departure and
+## the shot that burns the sector, all by the run's clock from what the server sent once (Evacuation.state()). Nothing
+## here hits or poisons.
 ## A test bot keeps the state and draws nothing.
 
 ## How much of the sight unfolds in a second, at most: a big hit plays out as a movement too. Faster once the boss is dead.
@@ -13,11 +14,18 @@ const FOLD_SPEED := 0.7
 const DEPLOY_FIRST := 0.1
 ## A part of the sight snaps in place at each of these (see orbital_sight.gdshader).
 const PARTS: Array[float] = [0.1, 0.32, 0.55, 0.78, 0.98]
-## Seconds: the sight is gone after the shot, the zone comes up under it, the fog appears.
+## Seconds: the sight and the zone are gone after the shot, the zone comes up, the fog appears.
 const SIGHT_FADE := 0.4
-const ZONE_FROM := 0.8
 const ZONE_TIME := 1.6
 const FOG_TIME := 3.0
+## The last seconds before the shot: the sight flares, and the gun is heard winding up (as long as its sound).
+const ALARM_TIME := 10.0
+const WINDUP := 3.0
+## Who leaves is gone this many seconds after the departure; the camera goes up with them to where the sector is seen
+## burning, metres behind and above the zone.
+const GONE_AFTER := 0.7
+const VIEW_BACK := 58.0
+const VIEW_UP := 46.0
 ## The shot shakes the camera, less the further away; metres.
 const SHAKE_REACH := 160.0
 ## The fog is heard from this many metres.
@@ -28,15 +36,20 @@ const FOG_COLOR := Color(0.62, 0.38, 1.0)
 
 var world: World
 ## As Evacuation.state().
-var state := {"stage": "none", "center": Vector3.ZERO, "radius": 9.0, "fires_at": 0.0, "ends_at": 0.0, "time": 1.0,
-	"poison_time": 0.0, "rush": 1.0, "fog_from": 0.0}
+var state := {"stage": "none", "center": Vector3.ZERO, "radius": 9.0, "opens_at": 0.0, "ends_at": 0.0, "time": 1.0,
+	"poison_time": 0.0, "rush": 1.0, "fog_from": 0.0, "burn": 1.0, "saved": []}
 var sight: OrbitalSight
 var fog: VoidFog
+var fire: Hellfire
 ## How much of the sight is unfolded, 0 to 1.
 var deploy := 0.0
 ## World.run_time, running on evenly between the snapshots.
 var clock := 0.0
 var _killing := false
+## Seconds since the run ended: the run's clock stands, the fire goes on.
+var _after := 0.0
+## Seconds since the departure in the last frame.
+var _since := -INF
 ## The fog's own sound, louder the nearer it is; null without sound.
 var _wind: AudioStreamPlayer
 var _wind_loud := 1.0
@@ -50,6 +63,8 @@ func setup(p_world: World) -> void:
 	add_child(sight)
 	fog = VoidFog.new()
 	add_child(fog)
+	fire = Hellfire.new()
+	add_child(fire)
 	var heard := Node.new()  # not a Node3D: it is heard from all round
 	add_child(heard)
 	_wind = Sfx.loop("void_fog", heard) as AudioStreamPlayer
@@ -73,21 +88,22 @@ func apply(p_state: Dictionary) -> void:
 		return
 	clock = world.run_time
 	_killing = Evacuation.fog_kills(state, clock)
+	_since = _since_departure()
 	print("[client] evacuation: %s" % state.stage)
 	if world.is_bot:
 		return
 	match state.stage:
 		"charge":
-			Sfx.play_at("orbital_charge", state.center)
+			Sfx.play_at("sight_part", state.center)
 		"open":
-			# Whoever joins later finds the zone there.
-			if before == "charge":
-				_strike()
+			Sfx.play_at("sight_part", state.center)
 			_toast("HUD_EVACUATION_OPEN", Palette.PLAYER_NEON)
 		"leaving":
 			_toast("HUD_EVACUATION_FOG", FOG_COLOR)
 			Sfx.play("evacuation_alarm")
 			Music.set_boss(true)
+		"burning":
+			_toast("HUD_EVACUATION_BURN", Palette.DANGER)
 	if before == "leaving":
 		Music.set_boss(false)
 
@@ -97,6 +113,23 @@ func prompt(p: Player) -> String:
 	if world.run_over or not Evacuation.can_leave(state, p):
 		return ""
 	return Describe.t("HUD_EVACUATION_LEAVE") % [Binds.text(Binds.event_of("interact")), time_text(state.time)]
+
+
+## Whether this player has left the planet: nobody sees them any more.
+func took(p: Player) -> bool:
+	return state.stage in ["burning", "over"] and state.saved.has(p.peer_id) and _since_departure() > GONE_AFTER
+
+
+## The camera of whoever left (or watches one who did) rises from `own` and looks down at the burning sector.
+func camera_from(own: Transform3D, followed: Player) -> Transform3D:
+	if state.stage not in ["burning", "over"] or not state.saved.has(followed.peer_id):
+		return own
+	var back := Vector3(own.basis.z.x, 0.0, own.basis.z.z).normalized()
+	if back == Vector3.ZERO:
+		back = Vector3.BACK
+	var eye: Vector3 = state.center + back * VIEW_BACK + Vector3.UP * VIEW_UP
+	var above := Transform3D(Basis.looking_at(state.center + Vector3.UP * 4.0 - eye), eye)
+	return own.interpolate_with(above, smoothstep(0.0, Evacuation.LIFT, _since_departure()))
 
 
 ## The void fog is everywhere further than this from the zone's centre; INF without fog.
@@ -123,11 +156,20 @@ func _process(delta: float) -> void:
 		clock = lerpf(clock, world.run_time, 1.0 - exp(-4.0 * delta))
 	if world.run_over:
 		clock = minf(clock, world.run_time)
+		_after += delta
+	else:
+		_after = 0.0
 	if world.is_bot:
 		return
 	sight.advance(delta)
 	_show_sight(delta)
 	_show_fog()
+	_show_fire()
+
+
+## Seconds since the ship took those in the zone; below 0 before it has.
+func _since_departure() -> float:
+	return clock + _after - float(state.ends_at) if state.stage in ["leaving", "burning", "over"] else -INF
 
 
 func _show_sight(delta: float) -> void:
@@ -137,20 +179,37 @@ func _show_sight(delta: float) -> void:
 	for part in PARTS:
 		if before < part and deploy >= part:
 			Sfx.play_at("sight_part", sight.position)
-	var marker := world.level.get_node_or_null("TargetMarker") as Node3D
-	if marker:
-		# The sight takes the place of the mark on the site.
-		marker.visible = stage == "idle" and deploy <= 0.0
-	var since := clock - float(state.fires_at)
-	var fired: bool = state.stage in ["open", "leaving", "over"]
+	var opened := clock - float(state.opens_at)
+	var shot := _since_departure() - Evacuation.LIFT
 	var lock_on := 0.0
 	if state.stage == "charge":
-		lock_on = smoothstep(-1.4, -0.1, since)
-	elif fired:
+		lock_on = smoothstep(-1.4, -0.1, opened)
+	elif state.stage != "none":
 		lock_on = 1.0
-	sight.show_sight(deploy, lock_on, 1.0 - smoothstep(0.0, SIGHT_FADE, since) if fired else 1.0)
-	sight.show_shot(since if fired else -1.0)
-	sight.show_zone(smoothstep(ZONE_FROM, ZONE_FROM + ZONE_TIME, since) if fired else 0.0, state.radius)
+	# Before the fight only the mark is there, and only where a boss will come.
+	var mark := 1.0 if deploy > 0.0 or (stage == "idle" and GameModeDef.now().boss) else 0.0
+	var left := 1.0 - smoothstep(0.0, SIGHT_FADE, shot)
+	sight.show_sight(deploy, lock_on, mark * left, smoothstep(-ALARM_TIME, 0.0, shot))
+	sight.show_shot(shot)
+	var zone := smoothstep(0.0, ZONE_TIME, opened) if state.stage in ["open", "leaving", "burning", "over"] else 0.0
+	sight.show_zone(zone * left, state.radius, smoothstep(0.0, Evacuation.LIFT * 0.6, _since_departure()))
+
+
+## The gun winds up, the shot lands, the fire runs over the sector.
+func _show_fire() -> void:
+	var before := _since
+	_since = _since_departure()
+	var windup := Evacuation.LIFT - WINDUP
+	if before < windup and _since >= windup and before > -INF:
+		Sfx.play_at("orbital_charge", state.center)
+	if before < Evacuation.LIFT and _since >= Evacuation.LIFT and before > -INF:
+		_strike()
+	if state.stage not in ["burning", "over"]:
+		fire.hide()
+		return
+	var share := Evacuation.fire_share(state, clock + _after)
+	# A little past the corners of the map: what lies round it burns too.
+	fire.show_fire(state.center, state.fog_from * share * 1.6, share)
 
 
 ## How much of the sight should be unfolded now. It never folds back while the boss lives, even if that heals.
@@ -174,6 +233,13 @@ func _deploy_speed() -> float:
 
 func _show_fog() -> void:
 	var front := fog_radius()
+	if state.stage == "burning":
+		# The fog goes before the fire comes.
+		var rest := 1.0 - smoothstep(0.0, Evacuation.LIFT, _since_departure())
+		fog.show_fog(state.center, state.radius, rest, rest, world.level.air.border_color)
+		if _wind:
+			_wind.volume_linear = _wind_loud * rest
+		return
 	if front == INF:
 		fog.hide()
 		if _wind:
@@ -197,7 +263,7 @@ func _show_fog() -> void:
 ## The shot lands.
 func _strike() -> void:
 	Sfx.play_at("orbital_strike", state.center)
-	Fx.shockwave(self, state.center, state.radius * 1.6)
+	Fx.shockwave(self, state.center, state.radius * 3.0)
 	var p := world.local_player
 	if p:
 		var near := 1.0 - clampf(p.position.distance_to(state.center) / SHAKE_REACH, 0.0, 1.0)

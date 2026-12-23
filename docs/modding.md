@@ -792,7 +792,7 @@ again replaces that sound everywhere:
 | `gold` | The local player's gold grows |
 | `ability_denied` | A press of an ability with no mana or no charge |
 | `countdown_tick` | Every second before a pause ends |
-| `sight_part`, `orbital_charge`, `orbital_strike`, `evacuation_alarm`, `void_fog` | The way off the planet: the sight, the shot, the fog (`void_fog` loops) |
+| `sight_part`, `orbital_charge`, `orbital_strike`, `evacuation_alarm`, `void_fog` | The way off the planet: the sight, the shot that burns the sector, the fog (`void_fog` loops) |
 | `amb_planet`, `amb_pillar` | Ambience loops: the level, the glowing crystals |
 | `ui_hover`, `ui_click`, `ui_slider` | Every button and slider in menus and the HUD |
 | `ui_back`, `ui_error` | Back, close and cancel buttons; a failed mod download |
@@ -1272,19 +1272,21 @@ during its telegraph the same way, and a boss model with `roar` and `death` clip
 stays lying for a while when killed. See `tools/blender/ANIMATION.md`.
 
 **Finales.** When the boss dies, `finale.start` runs with the boss's `finale`. `victory` wins the run at once.
-`evacuation` is the guardian's: the ship in orbit fires through the sight that unfolded over the boss point during the
-fight, a landing zone opens, and once a player in it asks to leave, the void fog closes in on it. Whoever is in the zone
-at the end is saved; the run is won if anybody is. Its numbers (`src/server/evacuation.gd`, changed by the boss's
+`evacuation` is the guardian's: the ship in orbit locks its gun on the boss point through the sight that unfolded there during
+the fight and holds it, a landing zone opens, and once a player in it asks to leave, the void fog closes in on it. Whoever
+is in the zone at the end is saved; then the ship fires and burns the whole sector with every enemy and player left in it.
+The run is won if anybody is saved. Its numbers (`src/server/evacuation.gd`, changed by the boss's
 `evacuation` or the hook `evacuation.start`):
 
 | Rule | Default | Meaning |
 | --- | --- | --- |
-| `charge` | 3 | Seconds from the boss's death to the shot |
+| `charge` | 3 | Seconds from the boss's death until the gun is locked on and the zone opens |
 | `radius` | 9 | The landing zone, metres |
 | `time` | 180 | Seconds from the first wish to leave to the departure |
 | `poison_time` | 60 | How many of the last seconds the fog poisons |
 | `poison`, `poison_every` | `void_poison`, 10 | The effect, and the seconds between its stacks |
 | `rush` | 1.6 | 1: the fog comes evenly; more: fast at first, slower near the zone |
+| `burn` | 5 | Seconds the sector burns after the shot, until the run ends |
 
 To stage an
 ending of your own, cancel it and call `world.finish_run(true)` when it is over:
@@ -1410,13 +1412,14 @@ console's stay. A value outside the limits is kept within them.
 | `barrier_pulse_period` | 8 | 0.5-120 | Seconds between the barriers of the stat `barrier_pulse_pct` |
 | `barrier_pulse_time` | 4 | 0.1-120 | ... how long each lasts |
 | `boss_activate_range` | 4 | 1-50 | Metres from which a player activates the boss point |
-| `evacuation_charge` | 3 | 0-60 | Seconds from the boss's death to the shot |
+| `evacuation_charge` | 3 | 0-60 | Seconds from the boss's death until the landing zone opens |
 | `evacuation_radius` | 9 | 1-100 | Metres of the landing zone |
 | `evacuation_height` | 12 | 1-200 | Metres above or below the zone's ground that still count as in it |
 | `evacuation_time` | 180 | 1-3600 | Seconds of the countdown |
 | `evacuation_poison_time` | 60 | 0-3600 | ... how many of the last ones the void fog poisons |
 | `evacuation_poison_every` | 10 | 0.5-600 | Seconds between two stacks of the poison |
 | `evacuation_rush` | 1.6 | 0.1-10 | How the fog comes: 1 evenly, above 1 fast at first |
+| `evacuation_burn` | 5 | 0-60 | Seconds the sector burns after the ship's shot |
 
 Read a rule with `Dials.of(id)`. A text of an item may name one: `{barrier_pulse_period}`. The hook `dials.changed`
 comes after every change.
@@ -1623,9 +1626,9 @@ during a run unless a handler lowers it.
 | `boss.killed` | `world, enemy, def_id` |
 | `finale.start` | `world, finale` (the boss's, default `victory`), `def_id, cancel`: `victory` wins the run at once, `evacuation` brings the landing zone and the void fog; cancel to stage your own ending, and end the run yourself with `world.finish_run(true)` |
 | `evacuation.start` | `world, position, rules` (mutable: the rules `evacuation_*` and what the boss changed): the boss is dead and the ship aims |
-| `evacuation.open` | `world, position, radius`: the ship has fired, the landing zone is open |
+| `evacuation.open` | `world, position, radius`: the ship has locked on, the landing zone is open |
 | `evacuation.leave` | `world, player, time` (mutable: seconds until departure), `cancel`: a player in the zone wants to leave, the void fog is about to come |
-| `evacuation.end` | `world, saved, lost` (peer ids of the living in the zone and outside): the countdown is over, the run ends right after |
+| `evacuation.end` | `world, saved, lost` (peer ids of the living in the zone and outside): the countdown is over, those in the zone are gone; the ship burns the sector, then the run ends |
 | `enemy.telegraph` | `world, enemy` (slot, -1 for none), `attack` (id), `telegraph` (mutable: what the players are shown and what will be hit), `cancel` |
 | `enemy.strike` | `world, enemy, attack, telegraph, cancel`: a telegraphed attack lands |
 | `run.started` | `world, seed`: the first tick of a run, its players and map objects are there: drop what you kept of the last run and start your timers (`world.after`) |

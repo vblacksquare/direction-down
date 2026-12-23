@@ -294,7 +294,7 @@ Client: visual effects by id, see `api.vfx`.
 
 | Member | |
 | --- | --- |
-| `var stage` | `none`, `charge`, `open`, `leaving` or `over` |
+| `var stage` | `none`, `charge`, `open`, `leaving`, `burning` or `over` |
 | `func start(at: Vector3, changes: Dictionary = {}) -> void` | Brings the landing zone; `changes` to its `DEFAULTS` |
 | `var rules: Dictionary` | The numbers in use |
 | `func state() -> Dictionary` | What the static functions of the class take |

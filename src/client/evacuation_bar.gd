@@ -25,7 +25,7 @@ func _init() -> void:
 
 func update(view: EvacuationView, p: Player) -> void:
 	var stage: String = view.state.stage
-	visible = stage in ["charge", "open", "leaving"] and not view.world.run_over
+	visible = stage in ["charge", "open", "leaving", "burning"] and not view.world.run_over
 	if not visible:
 		return
 	_time.visible = stage == "leaving"
@@ -34,6 +34,8 @@ func update(view: EvacuationView, p: Player) -> void:
 			_say("HUD_EVACUATION_CHARGE", "")
 		"open":
 			_say("HUD_EVACUATION_ZONE", "HUD_EVACUATION_ZONE_ABOUT")
+		"burning":
+			_say("HUD_EVACUATION_BURN", "")
 		"leaving":
 			var kills := Evacuation.fog_kills(view.state, view.clock)
 			var about := "HUD_EVACUATION_COMING"
