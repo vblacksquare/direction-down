@@ -40,6 +40,9 @@ var ability := ""
 var enemy_attacks: Array = []
 ## Whether the director may give this item to enemies.
 var enemy_allowed := true
+## Put away: chests, terminals and the director don't give it and the lists of items leave it out, but it still works for
+## whoever has it (a saved run, a character of a mod, the console). A mod brings one back with api.patch, see docs.
+var archived := false
 ## Whether chests may give it. Off for a character's own weapons (CharacterDef.items).
 var chest_allowed := true
 ## Not shown to the player as an item: not on the HUD's item strip, in the character sheet or as a pickup.
@@ -87,6 +90,10 @@ func _init(d: Dictionary = {}, p_mod_id: String = "") -> void:
 	droppable = bool(d.get("droppable", true))
 	enemy_allowed = bool(d.get("enemy_allowed", not hidden))
 	chest_allowed = bool(d.get("chest_allowed", not hidden))
+	archived = bool(d.get("archived", false))
+	if archived:
+		enemy_allowed = false
+		chest_allowed = false
 	hit_effects = d.get("hit_effects", {})
 	triggers = d.get("triggers", {})
 	ability = str(d.get("ability", ""))

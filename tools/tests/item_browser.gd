@@ -99,16 +99,16 @@ func _check_browser() -> void:
 		return title.get_global_rect().position.y < (c.get_node("Picture") as Control).get_global_rect().end.y - 4.0).map(
 			func(c: Control) -> String: return c.pack.id), [])
 	_check("... with its picture", page._pack_cards.values().filter(func(c: Node) -> bool: return not c.has_node("Picture")), [])
-	_check("the first pack is open", [page._pack, page._item_cards.size()], ["base", 23])
+	_check("the first pack is open", [page._pack, page._item_cards.size()], ["base", 14])
 	var first: String = page._item_cards.keys()[0]
 	_check("... on its first item", page._item, first)
 	_check("mods hear of it", seen, [[first, true]])
 	_check("no item is a silhouette", _silhouettes(page), 0)
 	page.show_item("armor_plate")
 	_check("the item is described", _says(page._details, "Броня +4"), true)
-	page.show_item("star_reactor")
-	_check("one never found is too", [_says(page._details, Describe.t("ITEM_STAR_REACTOR_NAME").to_upper()),
-		seen.back()], [true, ["star_reactor", true]])
+	page.show_item("fate_core")
+	_check("one never found is too", [_says(page._details, Describe.t("ITEM_FATE_CORE_NAME").to_upper()),
+		seen.back()], [true, ["fate_core", true]])
 	(page._pack_cards.innate as Button).pressed.emit()
 	_check("a click opens the other pack", [page._pack, page._item_cards.size()], ["innate", INBORN.size()])
 	for size in SIZES:

@@ -65,11 +65,11 @@ func pad_tab(step: int) -> void:
 		_cards_scroll.ensure_control_visible.call_deferred(card)
 
 
-## The cards of a pack the player may see, the rarities in the order they were registered in.
+## The cards of a pack the player may see (not the archived ones), the rarities in the order they were registered in.
 static func items_of(pack_id: String) -> Array:
 	var out: Array = []
 	for rarity: String in Content.rarities:
-		out.append_array(Content.items_of_rarity(rarity).filter(func(d: ItemDef) -> bool: return d.pack == pack_id))
+		out.append_array(Content.items_of_rarity(rarity).filter(func(d: ItemDef) -> bool: return d.pack == pack_id and not d.archived))
 	return out
 
 

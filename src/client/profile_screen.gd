@@ -87,7 +87,7 @@ func _options(title: String, runs: Dictionary, wins: Dictionary, order: Array, d
 
 
 func _items(data: Dictionary) -> void:
-	var defs: Array = Content.items.values().filter(func(d: ItemDef) -> bool: return not d.hidden)
+	var defs: Array = Content.items.values().filter(func(d: ItemDef) -> bool: return not d.hidden and not d.archived)
 	var found: int = defs.filter(func(d: ItemDef) -> bool: return d.id in data.items_found).size()
 	body.add_child(_section(tr("STATS_ITEMS").format([found, defs.size()])))
 	var flow := HFlowContainer.new()
