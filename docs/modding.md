@@ -1966,6 +1966,10 @@ An enemy's definition decides how it gets to players; nothing else needs setting
 - neither — walks: up ledges of 0.7 m (or its `jump_height`), down any drop. With `radius` 0.8 or more it
   keeps one metre clear of walls, with 1.6 or more two, so it does not try gaps it can't use.
 
+A melee enemy that gets no closer to its target for `enemy_stall_time` seconds (2; 0: never) tries another way:
+the other of straight and by the path, then sidelong. A climber on a wall keeps the way that took it there until
+it is off it.
+
 Living enemies do not stand in each other: after they move they are pushed apart, down to the rule
 `enemy_overlap` (0.1 of their two radii; 1 turns it off). The heavier one (`mass`, or its size) gives way less;
 a boss and what is rooted (`control_resist` 100) not at all. One held up by a slower or standing enemy gets
@@ -2080,6 +2084,7 @@ console's stay. A value outside the limits is kept within them.
 | `enemy_attack_first_delay` | 1 | 0-30 | ... and before its first |
 | `enemy_beam_rehit` | 0.8 | 0.1-30 | Seconds before a beam hits the same player again |
 | `enemy_overlap` | 0.1 | 0-1 | Share of their two radii living enemies may sink into each other; 1: they are not pushed apart |
+| `enemy_stall_time` | 2 | 0-30 | Seconds a melee enemy may get no closer to its target before it tries another way; 0: never |
 | `kill_gold_exponent` | 1 | 0-3 | A kill pays the enemy's gold × difficulty to this power; 0: the same all run |
 | `armor_strength` | 0.06 | 0-1 | Armor blocks `k·armor / (1 + k·|armor|)` of physical damage |
 | `barrier_pulse_period` | 8 | 0.5-120 | Seconds between the barriers of the stat `barrier_pulse_pct` |

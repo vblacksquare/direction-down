@@ -31,6 +31,10 @@ const FAR := 45.0
 const LOD_EVERY := 3
 ## Enemy steps between looks at whether the straight way to the target is still blocked.
 const LOOK_EVERY := 9
+## A melee enemy that has not got HEADWAY metres closer to its target for the "enemy_stall_time" rule tries another
+## way. A target LOST metres further off than it has been is a new chase.
+const HEADWAY := 0.6
+const LOST := 6.0
 ## Separation looks at no more than this many touching neighbours (keeps dense crowds linear).
 const MAX_NEIGHBORS := 8
 ## Round giants neighbours are looked for this many grid cells away at most.
@@ -235,12 +239,19 @@ var _side := PackedByteArray()
 var _calm := PackedByteArray()
 var _sep := PackedVector3Array()
 var _held := PackedInt32Array()
+## Per slot: the closest it has got to its target, when it last got closer, and the ways it has tried since:
+## 0 its own, 1 the other one (straight or round by the path), 2 sidelong.
+var _best := PackedFloat64Array()
+var _since := PackedFloat64Array()
+var _tries := PackedByteArray()
 ## Per slot: the wider body that set it back (-1: none), and how far that found it has to go (x, z), not yet done.
 var _due_by := PackedInt32Array()
 var _due_x := PackedFloat64Array()
 var _due_z := PackedFloat64Array()
 ## Share of the two radii bodies may sink into each other ("enemy_overlap"), read once a step.
 var _overlap := 0.1
+## Seconds without getting closer before another way is tried ("enemy_stall_time"), read with it; 0: never.
+var _stall_time := 2.0
 ## What _separation found for the enemy being moved besides the push: how far to set it back out of the bodies it sinks
 ## into, and the body ahead of it that holds it up (-1: none).
 var _shift_x := 0.0
@@ -354,6 +365,9 @@ func spawn(def_id: String, at: Vector3, item_stacks: Dictionary, hp_mult: float,
 		_calm.append(0)
 		_sep.append(Vector3.ZERO)
 		_held.append(-1)
+		_best.append(INF)
+		_since.append(0.0)
+		_tries.append(0)
 		_due_by.append(-1)
 		_due_x.append(0.0)
 		_due_z.append(0.0)
@@ -439,6 +453,9 @@ func spawn(def_id: String, at: Vector3, item_stacks: Dictionary, hp_mult: float,
 	_stuck[i] = 0
 	_side[i] = 0
 	_calm[i] = 0
+	_best[i] = INF
+	_since[i] = _clock
+	_tries[i] = 0
 	_due_by[i] = -1
 	_due_x[i] = 0.0
 	_due_z[i] = 0.0
@@ -576,6 +593,7 @@ func step(dt: float) -> void:
 	_step_count += 1
 	_clock += dt
 	_overlap = Dials.of("enemy_overlap")
+	_stall_time = Dials.of("enemy_stall_time")
 	_rebuild_grid()
 	var targets := [] if world.enemies_frozen else world.alive_player_targets()
 	nav.step(targets)
@@ -702,6 +720,9 @@ func step(dt: float) -> void:
 					desired = way
 					if strike_wait[i] < 0.0:
 						facing = Vector3.ZERO
+			if not own and _tries[i] == 2 and desired != Vector3.ZERO:
+				var aside := 1.0 if (i & 1) == 0 else -1.0
+				desired = Vector3(-desired.z * aside, 0.0, desired.x * aside)
 
 		# Riders move with the enemy they are on: it moved earlier this tick or at the end of the last one.
 		var c := carrier[i]
@@ -878,8 +899,31 @@ func cool_down(i: int, what: String, seconds: float) -> void:
 func _look(i: int, def: EnemyDef, p: Vector3, target_pos: Vector3, peer: int) -> bool:
 	if _step_count >= look_at[i]:
 		look_at[i] = _step_count + LOOK_EVERY
-		follow[i] = 1 if _in_the_way(i, def, p, target_pos, peer) else 0
+		# A climber on a wall keeps the way that took it there until it is off it: what is in the way of one at the foot
+		# is not in the way of one half up, and going by each in turn it would climb up and down for ever.
+		if not def.climbs or carrier[i] >= 0 or p.y <= world.level.height_at(p.x, p.z) + STEP_UP:
+			var round_it := _in_the_way(i, def, p, target_pos, peer)
+			if _stalled(i, def, p, target_pos):
+				round_it = not round_it
+			follow[i] = 1 if round_it else 0
 	return follow[i] == 1
+
+
+## Looked at with _look: whether enemy i, after a target it has not got closer to for a while, is to go the other way
+## this time. One held up by another is waiting its turn, not lost.
+func _stalled(i: int, def: EnemyDef, p: Vector3, target_pos: Vector3) -> bool:
+	if def.projectile != "" or _stall_time <= 0.0:
+		return false
+	var d := p.distance_to(target_pos)
+	if _stuck[i] == 1 or d < _best[i] - HEADWAY or d > _best[i] + LOST or d <= attack_range_of(i) + 1.0:
+		_best[i] = d
+		_since[i] = _clock
+		_tries[i] = 0
+	elif _clock - _since[i] >= _stall_time:
+		_best[i] = d
+		_since[i] = _clock
+		_tries[i] = (_tries[i] + 1) % 3
+	return _tries[i] == 1
 
 
 ## True if heading straight for the target would not do: an enemy in range has no line to shoot along, or a
@@ -1198,8 +1242,8 @@ func _leap(i: int, def: EnemyDef, p: Vector3, hv: Vector2) -> Vector3:
 	return Vector3(flat.x, up, flat.y)
 
 
-## Direction (along x or z: walls are box sides) to the highest neighbouring height cell that rises above
-## `above`, or ZERO if none does.
+## Direction (unit, flat) to the highest neighbouring height cell that rises above `above`, or ZERO if none does: along
+## x or z (walls are box sides), and at a corner, where neither has one, across it.
 func _wall_dir(p: Vector3, above: float) -> Vector2:
 	var level := world.level
 	var best := Vector2.ZERO
@@ -1209,6 +1253,14 @@ func _wall_dir(p: Vector3, above: float) -> Vector2:
 		if h > top:
 			top = h
 			best = d
+	if best != Vector2.ZERO:
+		return best
+	# At a corner the wall is only across it.
+	for d: Vector2 in [Vector2(1.0, 1.0), Vector2(-1.0, 1.0), Vector2(1.0, -1.0), Vector2(-1.0, -1.0)]:
+		var h := level.height_at(p.x + d.x * Level.HCELL, p.z + d.y * Level.HCELL)
+		if h > top:
+			top = h
+			best = d.normalized()
 	return best
 
 
