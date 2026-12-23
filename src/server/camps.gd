@@ -199,8 +199,8 @@ func _step_camp(camp: Dictionary, dt: float, targets: Array) -> void:
 			camp.members.remove_at(k)
 			lost = true
 	if camp.members.is_empty():
-		# The fire of the evacuation clears nothing: nobody earned it.
-		if world.evacuation.stage != "burning":
+		# The fire of the evacuation clears nothing: nobody earned it. It is "over" already in the tick it goes out.
+		if world.evacuation.stage not in ["burning", "over"]:
 			_cleared(camp, def)
 		return
 

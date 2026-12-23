@@ -39,6 +39,7 @@ func _physics_process(_delta: float) -> void:
 	_check_sleep()
 	_check_fight()
 	_check_clear()
+	_check_fire()
 	_check_client()
 	_check_new_run()
 	print("[test] camps: %s" % ("ok" if _failed == 0 else "%d failed" % _failed))
@@ -226,6 +227,37 @@ func _check_client() -> void:
 	_check("clearing is told and dims the mark", [client.hud._toasts.get_child_count(), view.marks()[0].cleared], [1, true])
 	client._s_camps(_world.camps.pack())
 	_check("what was seen is remembered when told again", view.marks().size(), 1)
+
+
+## The fire that ends a level takes the guards: nobody earned their camps, neither while it burns nor once it is out.
+func _check_fire() -> void:
+	var camp: Dictionary = _camps_of("nest")[0]
+	_p.position = camp.center + Vector3(0.0, 0.0, 10.0)
+	_step(1.0)
+	var paid: Array = []
+	var count := func(ctx: Dictionary) -> void: paid.append(ctx.camp)
+	Hooks.on("camp.cleared", count)
+	var evacuation := _world.evacuation
+	var zone := _world.boss_fight.point()
+	evacuation.start(zone)
+	_world.run_time = evacuation.opens_at
+	evacuation.step(DT)
+	_p.teleport(Vector3(zone.x, _world.level.height_at(zone.x, zone.z), zone.z))
+	var gold := _p.gold
+	_check("the ship leaves with the hero", [camp.manned and not camp.cleared, evacuation.try_leave(_p)], [true, true])
+	_world.run_time = evacuation.ends_at - DT
+	for i in int(60.0 / DT):
+		if evacuation.stage == "over":
+			break
+		_world.run_time += DT
+		evacuation.step(DT)
+		_world.camps.step(DT)
+	_step(0.5)
+	_check("the fire has gone out over the whole map", [evacuation.stage, camp.members.size()], ["over", 0])
+	_check("... and no camp is cleared or paid for by it", [paid, camp.cleared, _p.gold], [[], false, gold])
+	Hooks.off("camp.cleared", count)
+	evacuation.reset()
+	_world.stages.forget_request()
 
 
 func _check_new_run() -> void:
