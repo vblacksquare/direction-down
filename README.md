@@ -293,11 +293,12 @@ and clears them with each new run.
 
 ## Pause and reconnect
 
-Any player can pause the whole server, and a disconnect of someone taking part in the run (alive, or dead in
+Any player can pause the whole server ("Пауза" in the Esc menu, or P), and a disconnect of someone taking part in the run (alive, or dead in
 it) pauses it automatically; a late joiner who only watches may come and go. Any player can unpause; the
 match resumes after a 3-2-1 countdown. Everything drawn stands still meanwhile (`MatchClock` stops the engine's
 time: animations, effects, grass, water). While paused the mouse only turns the camera around the hero; it swings
-back to the aim as the countdown ends. There is no timeout. A player who comes back under the same name during
+back to the aim as the countdown ends. There is no timeout. The timer says "Пауза" and the
+Esc menu names who paused. A player who comes back under the same name during
 the same run gets their items, gold, health, mana and position back. The server drops a silent client after
 3–8 s.
 

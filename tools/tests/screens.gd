@@ -44,6 +44,7 @@ func _run() -> void:
 	await _check_looked_at_character()
 	await _check_damage_numbers()
 	_check_key_hints()
+	_check_pause()
 	_check_packed_icon()
 	await _check_full_bars()
 	await _check_mod_warning()
@@ -473,14 +474,47 @@ func _check_damage_numbers() -> void:
 ## The hints name the key the action is bound to.
 func _check_key_hints() -> void:
 	var me := _world.local_player
-	_check("the default key", _hints(me), ["E", "E", "P", "P"])
+	_check("the default key", _hints(me), ["E", "E", "P"])
 	Binds.set_event("interact", _key(KEY_T))
 	Binds.set_event("pause", _key(KEY_O))
-	_check("a rebound key", _hints(me), ["T", "T", "O", "O"])
+	_check("a rebound key", _hints(me), ["T", "T", "O"])
 	InputSetup.reset()
 
 
-## The keys named by: the hint at a map object, at the boss point, on the pause screen, in the in-game menu.
+## The menu pauses and goes on; over the game a pause is only a word at the timer.
+func _check_pause() -> void:
+	var hud := Hud.new()
+	add_child(hud)
+	hud.world = _world
+	var menu := GameMenu.new()
+	menu.world = _world
+	add_child(menu)
+	var state := func() -> Array:
+		hud._process(0.016)
+		menu._process(0.016)
+		return [menu._pause.text, menu._note.text, hud._difficulty_label.text == "ПАУЗА", hud._center_band.visible]
+	_check("the menu has a pause", [menu._pause.visible, state.call()[0], state.call()[2]], [true, "ПАУЗА", false])
+	_world.paused = true
+	_world.pause_by = "Me"
+	_check("paused: it can be ended, no band across the screen", state.call(), ["СНЯТЬ ПАУЗУ", "Пауза: Me", true, false])
+	_world.pause_disconnect = true
+	_check("... who was lost", state.call()[1], "Пауза: Me отключился")
+	_world.pause_disconnect = false
+	_world.resume_in = 2.5
+	_check("the end of it is counted", state.call(), ["ПАУЗА", "Продолжаем через 3 (Me)", true, true])
+	_world.resume_in = 0.0
+	_world.paused = false
+	_check("over: nothing is left of it", state.call().slice(2), [false, false])
+	_world.run_over = true
+	menu._process(0.016)
+	_check("a finished run has no pause", menu._pause.visible, false)
+	_world.run_over = false
+	for c: Node in [hud, menu]:
+		remove_child(c)
+		c.queue_free()
+
+
+## The keys named by: the hint at a map object, at the boss point, in the in-game menu.
 func _hints(me: Player) -> Array:
 	var object: Dictionary = _world.objects.list.values()[0]
 	me.position = object.pos
@@ -490,15 +524,6 @@ func _hints(me: Player) -> Array:
 	me.position = view.point()
 	out.append(_keys_in(view.prompt(me)))
 	view.free()
-	var hud := Hud.new()
-	add_child(hud)
-	hud.world = _world
-	_world.paused = true
-	hud._process(0.016)
-	out.append(_keys_in(hud._center.text))
-	_world.paused = false
-	remove_child(hud)
-	hud.queue_free()
 	var menu := GameMenu.new()
 	add_child(menu)
 	var note: Array = menu.find_children("*", "Label", true, false).filter(
