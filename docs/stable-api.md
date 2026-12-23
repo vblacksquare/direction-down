@@ -356,7 +356,7 @@ Client: visual effects by id, see `api.vfx`.
 | Member | |
 | --- | --- |
 | `func of(p: Player, id: String) -> float` | What a player has |
-| `func add(p: Player, id: String, amount: float, reason: String = "") -> float` | Server: pays a player ("currency.gain") |
+| `func add(p: Player, id: String, amount: float, reason: String = "", from: Vector3 = Vector3.INF) -> float` | Server: pays a player ("currency.gain") |
 | `func spend(p: Player, id: String, amount: float) -> bool` | Server: takes it; false if they have less |
 
 ### Objectives
