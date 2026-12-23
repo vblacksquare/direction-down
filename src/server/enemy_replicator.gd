@@ -6,6 +6,11 @@ extends RefCounted
 ## and is sent once it reaches 1.0: near enemies every snapshot, far ones a few times a second.
 ## A byte budget per snapshot caps the traffic; in a big crowd the highest priority goes first,
 ## so the update rate drops instead of the bandwidth growing. New enemies always go first.
+##
+## In a crowd of more than SLICE_FROM, those further than NEAR from a player are looked at in turns rather than every
+## snapshot, with as much priority at a time as they would have gathered, so that a snapshot costs about the same
+## however many there are. A record is encoded only once it is to be sent. A mask too big to share a packet with the
+## records goes in one of its own, less often.
 
 ## Bytes of enemy data per client per snapshot (30 snapshots per second).
 const DEFAULT_BUDGET := 900
@@ -27,15 +32,25 @@ const UNCHANGED_WEIGHT := 0.1
 const UNCHANGED_REFRESH_TICKS := 60
 const NEW_PRIORITY := 1000.0
 const _SLOT_BITS := 16
+## Above this many enemies the far ones are looked at in turns, about this many of them a snapshot, at most every
+## SLICE_MOST-th snapshot.
+const SLICE_FROM := 1500
+const SLICE_MOST := 8
+## A mask over this share of the budget goes in a packet of its own, every MASK_EVERY-th snapshot.
+const MASK_SHARE := 0.33
+const MASK_EVERY := 3
 
 var budget := DEFAULT_BUDGET
 var world: World
-## Records of the current snapshot, encoded once and shared by all clients.
+## Records of the current snapshot, encoded when first sent and shared by all clients, and per slot the snapshot each
+## was encoded for.
 var _records: Array[PackedByteArray] = []
-var _keys: Array[int] = []
+var _encoded := PackedInt32Array()
+var _snapshot := 0
 var _live: Array[int] = []
 var _mask := PackedByteArray()
-## peer id -> {priority, gen, key, tick, interval}, indexed by enemy slot.
+## peer id -> {priority, gen, pos, yaw, hp, attacks, tick, interval}, indexed by enemy slot, and "floor": in a big
+## crowd, the priority below which the last snapshot had no room.
 var _clients: Dictionary = {}
 
 
@@ -54,34 +69,44 @@ func intervals(peer: int) -> PackedByteArray:
 	return _clients[peer].interval if _clients.has(peer) else PackedByteArray()
 
 
-## Encodes the living enemies. Call once per snapshot, before packets_for().
+## Takes note of the living enemies. Call once per snapshot, before packets_for().
 func prepare() -> void:
 	var e := world.enemies
+	_snapshot += 1
 	_records.resize(e.size)
-	_keys.resize(e.size)
+	_encoded.resize(e.size)
 	_live.clear()
 	_mask = PackedByteArray()
 	_mask.resize((e.size + 7) >> 3)
 	for i in e.size:
 		if e.alive[i] == 0:
 			continue
-		var r := EnemyCodec.encode_record(world.level, i, e.gen[i], e.etype[i], e.pos[i], e.yaw[i],
-			e.hp[i] / maxf(e.max_hp[i], 0.001), e.attack_count[i], e.elite[i], e.size_code[i], e.time_code[i],
-			e.appearing[i] > 0.0)
-		_records[i] = r
-		_keys[i] = hash(r)
 		_live.append(i)
 		_mask[i >> 3] |= 1 << (i & 7)
 
 
-## Packets for one client. The first carries the alive mask.
+func _record(i: int) -> PackedByteArray:
+	if _encoded[i] != _snapshot:
+		var e := world.enemies
+		_records[i] = EnemyCodec.encode_record(world.level, i, e.gen[i], e.etype[i], e.pos[i], e.yaw[i],
+			e.hp[i] / maxf(e.max_hp[i], 0.001), e.attack_count[i], e.elite[i], e.size_code[i], e.time_code[i],
+			e.appearing[i] > 0.0)
+		_encoded[i] = _snapshot
+	return _records[i]
+
+
+## Packets for one client. The first carries the alive mask, unless it is so big that it has one of its own.
 func packets_for(peer: int, viewer: Player, tick: int) -> Array[PackedByteArray]:
 	var c: Dictionary = _clients.get_or_add(peer, {
-		"priority": PackedFloat32Array(), "gen": PackedInt32Array(), "key": PackedInt64Array(), "tick": PackedInt32Array(),
-		"interval": PackedByteArray()})
+		"priority": PackedFloat32Array(), "gen": PackedInt32Array(), "pos": PackedVector3Array(),
+		"yaw": PackedFloat32Array(), "hp": PackedFloat32Array(), "attacks": PackedByteArray(), "tick": PackedInt32Array(),
+		"interval": PackedByteArray(), "floor": 1.0})
 	var priority: PackedFloat32Array = c.priority
 	var sent_gen: PackedInt32Array = c.gen
-	var sent_key: PackedInt64Array = c.key
+	var sent_pos: PackedVector3Array = c.pos
+	var sent_yaw: PackedFloat32Array = c.yaw
+	var sent_hp: PackedFloat32Array = c.hp
+	var sent_attacks: PackedByteArray = c.attacks
 	var sent_tick: PackedInt32Array = c.tick
 	var interval: PackedByteArray = c.interval
 	var e := world.enemies
@@ -89,7 +114,10 @@ func packets_for(peer: int, viewer: Player, tick: int) -> Array[PackedByteArray]
 	if old < e.size:
 		priority.resize(e.size)
 		sent_gen.resize(e.size)
-		sent_key.resize(e.size)
+		sent_pos.resize(e.size)
+		sent_yaw.resize(e.size)
+		sent_hp.resize(e.size)
+		sent_attacks.resize(e.size)
 		sent_tick.resize(e.size)
 		interval.resize(e.size)
 		for i in range(old, e.size):
@@ -99,7 +127,18 @@ func packets_for(peer: int, viewer: Player, tick: int) -> Array[PackedByteArray]
 	var from := viewer.position
 	var forward := PlayerMotor.aim_dir(viewer.yaw, 0.0)
 	var queue := PackedInt64Array()
-	for i in _live:
+	var live := _live.size()
+	# In a big crowd the near ones are gathered first, every snapshot, and the rest in turns.
+	var stride := clampi(ceili(live / float(SLICE_FROM)), 1, SLICE_MOST)
+	var near := e.near_slots(from, NEAR) if stride > 1 else PackedInt32Array()
+	var least: float = c.floor if stride > 1 else 1.0
+	var turn := _snapshot % stride
+	var looked := near.size() + (live - turn + stride - 1) / stride
+	for k in looked:
+		var far_turn := k >= near.size()
+		var i := _live[turn + (k - near.size()) * stride] if far_turn else near[k]
+		if far_turn and stride > 1 and e.pos[i].distance_squared_to(from) <= NEAR * NEAR:
+			continue  # gathered already
 		var gain := NEW_PRIORITY
 		if sent_gen[i] == e.gen[i]:
 			var d := e.pos[i] - from
@@ -108,21 +147,27 @@ func packets_for(peer: int, viewer: Player, tick: int) -> Array[PackedByteArray]
 			gain = NEAR_GAIN if dist <= NEAR else (MID_GAIN if dist <= MID else (FAR_GAIN if dist <= FAR else FAREST_GAIN))
 			if dist > BEHIND_DISTANCE and d.dot(forward) < 0.0:
 				gain *= BEHIND_WEIGHT
-			if sent_key[i] == _keys[i] and tick - sent_tick[i] < UNCHANGED_REFRESH_TICKS:
+			if sent_pos[i] == e.pos[i] and sent_yaw[i] == e.yaw[i] and sent_hp[i] == e.hp[i] \
+					and sent_attacks[i] == e.attack_count[i] and tick - sent_tick[i] < UNCHANGED_REFRESH_TICKS:
 				gain *= UNCHANGED_WEIGHT
+			if far_turn:
+				gain *= stride
 		priority[i] += gain
-		if priority[i] >= 1.0:
+		if priority[i] >= least:
 			queue.append((int(priority[i] * 100.0) << _SLOT_BITS) | i)
 	queue.sort()
 
 	var packets: Array[PackedByteArray] = []
-	var packet := _new_packet(true)
+	var alone := _mask.size() > int(budget * MASK_SHARE)
+	var packet := _new_packet(not alone)
 	var count := 0
 	var used := packet.size()
+	var cut := 0.0  # the priority there was no room below
 	for k in range(queue.size() - 1, -1, -1):
 		var i := queue[k] & ((1 << _SLOT_BITS) - 1)
-		var r := _records[i]
+		var r := _record(i)
 		if used + r.size() > budget:
+			cut = priority[i]
 			break
 		if packet.size() + r.size() > MAX_PACKET:
 			packet.encode_u16(1, count)
@@ -138,14 +183,25 @@ func packets_for(peer: int, viewer: Player, tick: int) -> Array[PackedByteArray]
 		interval[i] = clampi(tick - sent_tick[i], NetConst.SNAPSHOT_EVERY, LagCompensation.MAX_REWIND_TICKS) \
 			if sent_gen[i] == e.gen[i] else NetConst.SNAPSHOT_EVERY
 		sent_gen[i] = e.gen[i]
-		sent_key[i] = _keys[i]
+		sent_pos[i] = e.pos[i]
+		sent_yaw[i] = e.yaw[i]
+		sent_hp[i] = e.hp[i]
+		sent_attacks[i] = e.attack_count[i]
 		sent_tick[i] = tick
 	packet.encode_u16(1, count)
 	packets.append(packet)
+	if alone and _snapshot % MASK_EVERY == 0:
+		var mask := _new_packet(true)
+		mask.encode_u16(1, 0)
+		packets.append(mask)
 	# Packed arrays are copied out of the dictionary, so store them back.
+	c.floor = clampf(cut * 0.8, 1.0, NEW_PRIORITY)
 	c.priority = priority
 	c.gen = sent_gen
-	c.key = sent_key
+	c.pos = sent_pos
+	c.yaw = sent_yaw
+	c.hp = sent_hp
+	c.attacks = sent_attacks
 	c.tick = sent_tick
 	c.interval = interval
 	return packets

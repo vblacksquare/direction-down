@@ -2162,6 +2162,24 @@ func _sail(i: int, def: EnemyDef, dt: float) -> void:
 			shoves.landed(i, np)
 
 
+## Living enemies whose slot stood within `radius` of `p` (flat) when the step began, by the grid: a cheap way to
+## the few near a point in a crowd. Those spawned since are not among them.
+func near_slots(p: Vector3, radius: float) -> PackedInt32Array:
+	var out := PackedInt32Array()
+	var span := ceili(radius / CELL)
+	var cx := clampi(floori((p.x + _half) / CELL), 0, _grid_w - 1)
+	var cz := clampi(floori((p.z + _half) / CELL), 0, _grid_w - 1)
+	var r2 := radius * radius
+	for z in range(maxi(cz - span, 0), mini(cz + span + 1, _grid_w)):
+		for x in range(maxi(cx - span, 0), mini(cx + span + 1, _grid_w)):
+			var j := _head[z * _grid_w + x]
+			while j >= 0:
+				if alive[j] == 1 and pos[j].distance_squared_to(p) <= r2:
+					out.append(j)
+				j = _next[j]
+	return out
+
+
 ## seen: as in raycast().
 func in_cone(origin: Vector3, forward: Vector3, reach: float, cos_half_angle: float,
 		seen := PackedVector3Array()) -> Array[int]:
