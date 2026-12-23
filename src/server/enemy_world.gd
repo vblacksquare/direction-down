@@ -140,9 +140,10 @@ var size_code := PackedByteArray()
 var time_code := PackedByteArray()
 var body_scale := PackedFloat32Array()
 var body_time := PackedFloat32Array()
-## radius_of() and height_of() of each, kept for the neighbour searches, which ask for them many times a step.
-var _radius := PackedFloat64Array()
-var _height := PackedFloat64Array()
+## Per type: the definition's radius and height, read anew each step (a mod may change them), so that the
+## neighbour search does not go through the definition for every pair.
+var _type_radius := PackedFloat64Array()
+var _type_height := PackedFloat64Array()
 ## The health multiplier each was spawned with, to recompute its stats when it gains items.
 var hp_mults := PackedFloat32Array()
 ## Elite modifiers (EliteDef.table()) and, per enemy, its index in that list + 1 (0: an ordinary enemy).
@@ -219,6 +220,8 @@ func _init(p_world: World) -> void:
 		_strike_delay.append(delay)
 		_strike_offset.append(offset)
 	_fx_n = Effects.defs().size()
+	_type_radius.resize(defs.size())
+	_type_height.resize(defs.size())
 	level_changed()
 
 
@@ -283,8 +286,6 @@ func spawn(def_id: String, at: Vector3, item_stacks: Dictionary, hp_mult: float,
 		time_code.append(EnemyCodec.CODE_ONE)
 		body_scale.append(1.0)
 		body_time.append(1.0)
-		_radius.append(0.0)
-		_height.append(0.0)
 		elite.append(0)
 		stats.append({})
 		items.append({})
@@ -404,9 +405,7 @@ func _refresh_body(i: int) -> void:
 	time_code[i] = EnemyCodec.code(maxf(1.0 + float(s.get("time_pct", 0.0)) / 100.0, 0.0) * own_time[i])
 	body_scale[i] = EnemyCodec.decode_code(size_code[i]) * Dials.of("enemy_size")
 	body_time[i] = EnemyCodec.decode_code(time_code[i]) * Dials.of("enemy_time")
-	_radius[i] = radius_of(i)
-	_height[i] = height_of(i)
-	max_radius = maxf(max_radius, _radius[i])
+	max_radius = maxf(max_radius, radius_of(i))
 
 
 ## Sets one enemy's own multipliers (World.set_body).
@@ -1359,14 +1358,13 @@ func _rebuild_grid() -> void:
 		_next.resize(size)
 	_widest = 0.0
 	max_radius = 0.0
+	for t in defs.size():
+		_type_radius[t] = defs[t].radius
+		_type_height[t] = defs[t].height
 	for i in size:
 		if alive[i] == 0:
 			continue
-		# Anew each step: a mod may change a definition.
-		var def := defs[etype[i]]
-		var radius := def.radius * body_scale[i]
-		_radius[i] = radius
-		_height[i] = def.height * body_scale[i]
+		var radius := _type_radius[etype[i]] * body_scale[i]
 		max_radius = maxf(max_radius, radius)
 		if body_scale[i] > 1.0:
 			_widest = maxf(_widest, radius)
@@ -1399,11 +1397,11 @@ func _separation(i: int, p: Vector3, radius: float, height: float) -> Vector3:
 			var j := _head[z * _grid_w + x]
 			while j >= 0:
 				var q := pos[j]
-				if j != i and q.y < p.y + height - 0.05 and p.y < q.y + _height[j] - 0.05:
+				if j != i and q.y < p.y + height - 0.05 and p.y < q.y + _type_height[etype[j]] * body_scale[j] - 0.05:
 					var d := p - q
 					d.y = 0.0
 					var l2 := d.length_squared()
-					var min_d := radius + _radius[j]
+					var min_d := radius + _type_radius[etype[j]] * body_scale[j]
 					if l2 < min_d * min_d and l2 > 0.0001:
 						var l := sqrt(l2)
 						push += d / l * (min_d - l) / min_d
