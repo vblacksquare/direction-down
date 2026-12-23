@@ -381,6 +381,48 @@ func _check_turned(what: String, dials: Dictionary, rules: Dictionary) -> void:
 		_check_rule(what, Dials.rules(), id, rules[id])
 
 
+## Something a player can earn and what it opens (AchievementDef): "id", "fact", "goal", "rewards". The progress is in
+## the player's profile. Belongs in a both-side mod: the server must know what is closed.
+func achievement(d: Dictionary) -> AchievementDef:
+	var def := AchievementDef.new(d, mod.id)
+	_check_fields("achievement", def, d)
+	if def.fact == "" and not def.check.is_valid():
+		Mods.report("%s: achievement %s: neither a fact nor a check" % [mod.id, def.id])
+	for reward: Variant in def.rewards:
+		if not (reward is Array and reward.size() == 2 and reward[0] in Unlocks.KINDS and reward[1] is String):
+			Mods.report("%s: achievement %s: a reward is [kind, id] with kind one of %s, not %s" % [mod.id, def.id,
+				", ".join(Unlocks.KINDS), reward])
+			def.rewards = []
+			break
+	Content.register_achievement(def)
+	return def
+
+
+## Another starting set for a character (KitDef): "id", "character", "items". Open from the start unless an achievement
+## names it. Belongs in a both-side mod.
+func kit(d: Dictionary) -> KitDef:
+	var def := KitDef.new(d, mod.id)
+	_check_fields("kit", def, d)
+	Content.register_kit(def)
+	return def
+
+
+## Other colours for a character's model (SkinDef): "id", "character" ("" every one), "colors" (surface name ->
+## Color), "neon". Open from the start unless an achievement names it. Belongs in a both-side mod.
+func skin(d: Dictionary) -> SkinDef:
+	var def := SkinDef.new(d, mod.id)
+	_check_fields("skin", def, d)
+	Content.register_skin(def)
+	return def
+
+
+## Server: adds to a fact of the player of this peer in the run under way (RunFacts), for achievements to count. Name
+## facts of your own "<mod id>:<name>".
+func count(peer: int, fact: String, amount: int = 1) -> void:
+	if ModMessages.world and ModMessages.world.stats:
+		ModMessages.world.stats.facts.add(peer, fact, amount)
+
+
 ## The short opening before the first run (IntroDef): "lines", "build", "length". Replaces the one there is. A client's
 ## matter: it is shown before anything is connected.
 func intro(d: Dictionary) -> IntroDef:

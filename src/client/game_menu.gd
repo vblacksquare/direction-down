@@ -41,6 +41,7 @@ func _ready() -> void:
 	_pause = _button("GAME_MENU_PAUSE", func() -> void: world.request_pause_toggle())
 	box.add_child(_pause)
 	box.add_child(_button("GAME_MENU_ITEMS", open_items))
+	box.add_child(_button("GAME_MENU_ACHIEVEMENTS", open_achievements))
 	box.add_child(_button("GAME_MENU_SETTINGS", open_settings))
 	box.add_child(_button("GAME_MENU_LEAVE", leave_requested.emit))
 	_note = Label.new()
@@ -72,6 +73,12 @@ func _show_pause() -> void:
 
 func open_settings() -> SettingsMenu:
 	var page := SettingsMenu.new()
+	add_child(page)
+	return page
+
+
+func open_achievements() -> AchievementsScreen:
+	var page := AchievementsScreen.new()
 	add_child(page)
 	return page
 

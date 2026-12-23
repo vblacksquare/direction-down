@@ -58,6 +58,7 @@ func pick(id: String) -> void:
 	if stage:
 		stage.set_accent(_chosen.color)
 		stage.show_model(Models.path_of(id))
+		stage.dress(Achievements.skin_of(id))
 		stage.set_thrower(Abilities.owned(_chosen.items).keys().any(func(ability: String) -> bool:
 			var weapon := (Content.abilities[ability] as AbilityDef).weapon
 			return weapon != null and weapon.kind == "throwing"))
@@ -238,6 +239,7 @@ func _fill_info() -> void:
 	_info.add_child(UiTheme.rule())
 	for item: ItemDef in _shown_items(_chosen):
 		_info.add_child(_item_row(item, int(_chosen.items[item.id])))
+	LoadoutPicker.add_to(_info, _chosen.id, stage)
 	Hooks.emit("select.picked", {"screen": self, "character": _chosen, "box": _info})
 
 

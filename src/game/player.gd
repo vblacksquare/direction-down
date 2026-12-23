@@ -40,6 +40,8 @@ var peer_id := 0
 var player_name := ""
 ## CharacterDef id.
 var character := ""
+## Client: the skin the model was built with.
+var _skin_id := ""
 var world: World
 var is_local := false
 var items: Dictionary = {}
@@ -1296,9 +1298,12 @@ func _build_visual() -> void:
 	_figure = Node3D.new()
 	visual.add_child(_figure)
 	var path := Models.path_of(character)
-	var model := Models.player(Palette.solid(Palette.PLAYER_BODY), Palette.glow(Palette.PLAYER_NEON, 2.5), path)
+	_skin_id = str(Unlocks.skins.get(peer_id, ""))
+	var skin: SkinDef = Content.skins.get(_skin_id)
+	var model := Models.player(Palette.solid(Palette.PLAYER_BODY), Skins.neon(skin), path)
 	if model:
 		_figure.add_child(model)
+		Skins.paint(model, skin)
 		var skeletons := model.find_children("*", "Skeleton3D", true, false)
 		_skeleton = skeletons[0] as Skeleton3D if not skeletons.is_empty() else null
 		if _skeleton:
@@ -1336,6 +1341,16 @@ func change_character(id: String) -> void:
 	if id == character:
 		return
 	character = id
+	_rebuild_visual()
+
+
+## The skin the server says this player wears has changed.
+func refresh_skin() -> void:
+	if str(Unlocks.skins.get(peer_id, "")) != _skin_id:
+		_rebuild_visual()
+
+
+func _rebuild_visual() -> void:
 	if visual == null:
 		return
 	remove_child(visual)

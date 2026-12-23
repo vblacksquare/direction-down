@@ -68,6 +68,8 @@ func clear_planet() -> void:
 		return
 	_counted = int(world.stages.info.n)
 	cleared += 1
+	Hooks.emit("planet.cleared", {"world": world, "planet": str(world.stages.info.get("planet", "")),
+		"stage": int(world.stages.info.stage)})
 
 
 ## The ship has left and the sector has burned: on to the next planet, or home with the run won.

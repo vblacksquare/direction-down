@@ -313,7 +313,8 @@ The player's local statistics (`Profile`, see the README) are client only; use t
 mod. On a server they are empty.
 
 - `api.profile()`: a copy of the whole profile: `name`, `character`, `totals`, `best`, `characters`,
-  `items_found`, `enemies_killed`, `bosses_beaten`, `unlocks`, `mods`.
+  `items_found`, `enemies_killed`, `bosses_beaten`, `difficulty_runs`, `difficulty_wins`, `modifier_runs`,
+  `modifier_wins`, `facts`, `facts_best`, `unlocks`, `loadout`, `mods`.
 - `api.profile_data()` / `api.set_profile_data(dict)`: your mod's own data, kept under your mod's id. JSON
   types only (numbers come back as floats after a restart), at most 64 KiB. `set_profile_data` returns false if
   nothing was saved: not JSON, too large, or a run of the game that saves no profile (a bot, a test).
@@ -1571,6 +1572,59 @@ a body can do (`stats.compute`, `move.before`) must do the same on both, anythin
 server's hooks. What the run is played with: `RunOptions.difficulty`, `RunOptions.modifiers`, `RunOptions.has(id)`;
 `level.rules` gets it as `options`.
 
+## Achievements and unlocks
+
+Only unlocks last between runs: nothing earned makes a hero stronger, it only gives something else to play with
+(since API 1.11). An achievement says what to count and what it opens. Its progress is read from the player's own
+profile; what it names among its rewards stays closed until it is earned, and everything no achievement names is open
+from the start.
+
+```gdscript
+func _mod_init() -> void:
+    # A way to play to open: another starting set for a character, and colours for one.
+    api.kit({"id": "my_mod_thrower", "character": "spearman", "items": {"spear": 1, "ghost_hand": 1, "ghostliness": 1}})
+    api.skin({"id": "my_mod_red", "character": "spearman", "colors": {"tank": Color(0.3, 0.05, 0.05)},
+        "neon": Color(1.0, 0.3, 0.2)})
+    api.achievement({"id": "my_mod_slayer", "fact": "kill:golem", "goal": 10, "rewards": [["kit", "my_mod_thrower"],
+        ["skin", "my_mod_red"]]})
+    # A fact of your own, counted on the server.
+    api.achievement({"id": "my_mod_jumper", "fact": "my_mod:pits", "goal": 3, "rewards": []})
+    api.on("player.died", func(ctx: Dictionary) -> void: api.count(ctx.player.id, "my_mod:pits"))
+```
+
+All of it belongs in a both-side mod: the server has to know what is closed.
+
+**Rewards** are `[kind, id]`, the kind one of `item` (a card, from chests and on enemies), `modifier` (a run modifier),
+`kit` (`api.kit`: the items a character starts with instead of its own, the inborn moves staying) and `skin`
+(`api.skin`: `colors` by the name of a surface of the character's model, `neon` for the glowing parts). The surfaces of
+the game's hero: `skin`, `jeans`, `tank`, `shoe`, `sole`, `grip`, `steel`, `belt`, `hair`, `gold`, `blade`.
+
+**What is counted** (`fact`, against `goal`):
+
+- statistics of the profile: `runs`, `wins`, `planets`, `deaths`, `kills`, `damage`, `play_time`, `items_found`,
+  `kinds_killed`, `characters_won`, `bosses`, `win:<character>`, `win_difficulty:<id>` (that one or harder),
+  `win_modifier:<id>`, `kill:<enemy>`, `boss:<boss>`;
+- facts of the runs, added up over all of them: `revives`, `chests`, `altars`, `elites`, `camps`, `camp:<id>`,
+  `dry_planets` (a planet with a tide cleared without being hurt in the water), `team_win`, `deathless_win`, and your
+  own, counted with `api.count(peer, fact, amount)`;
+- with `"per_run": true`, the most of a fact in one run: `stage` (1 the first planet), `planets_run`,
+  `items_carried`, `win_modifiers`, or any fact above.
+
+`"check": func(profile: Dictionary) -> float` gives the progress in place of `fact`. `"secret": true` lists it only
+once earned; `"order"` places it. `"needs": {"planets": ["my_planet"], "camps": ["outpost"]}` names content it is
+about (a registry of `Content` and ids): while that is missing, the achievement is not listed, never counted and closes
+nothing. Names are `ACHIEVEMENT_<ID>_NAME` and `_DESC` (say what to do), `KIT_<ID>_NAME` and `_DESC`,
+`SKIN_<ID>_NAME`.
+
+**In a match** unlocks belong to each player's profile. The client tells the server what it has open and chosen; the
+server takes only ids that exist and are locked, and does not try to prove the claim. A closed card or modifier is in
+the match as long as one player has it open; a kit and a skin are each player's own. A card closed to everybody is
+simply not drawn, and a pack with no open card has no chance in a chest.
+
+Hooks: `achievement.earned` and `achievements.page` on the client, `planet.cleared` on the server, `unlocks.changed`.
+For testing, the console command `unlocks open|close|reset|list` opens or closes everything for as long as the game
+runs, without touching the profile.
+
 ## Weather
 
 The base game has `clear`, `rain` and `storm` (`mods/core/weather.gd`). A level keeps the weather
@@ -1706,6 +1760,7 @@ during a run unless a handler lowers it.
 | `run.ending` | `world, won, cancel`: the run is about to end; cancel and it goes on |
 | `level.choose` | `world, reason, stage, seed, planet, data, mode`: which level comes, for a run (`reason` "run": by default the first one again) or after `world.change_level` ("next"); `stage`, `seed`, `planet` and `data` are mutable, the clients get them too |
 | `level.changed` | `world, stage, seed, planet, data`: everybody has built the next level of the run and it goes on: the place for its enemies, timers, and reviving the dead |
+| `planet.cleared` | `world, planet` (id, "" the first one), `stage` (0 the first): the players have got the better of a planet, once per level |
 | `run.ended` | `world, won, time` (seconds) |
 <!-- hooks:end -->
 
@@ -1738,8 +1793,11 @@ mods.
 | `client.run_started` | `world, joined` (true: this client just entered the match, maybe in the middle of a run; false: the next run of the same match): drop what you kept of the last run |
 | `client.tick` | `world, delta`: every frame of a match, also while it is paused (`world.paused`; `delta` is 0 then) |
 | `music.update` | `world` (null in the menu), `track, intensity` (0..1): both may be changed; every frame |
-| `profile.recorded` | `profile` (a copy), `run` (the record just credited): the local profile changed at a run's end or on leaving one |
+| `profile.recorded` | `profile` (a copy), `run` (the record just credited): the local profile changed at a run's end, on leaving one, or as something is earned in it |
 | `profile.page` | `screen, box, profile` (a copy): the statistics page; add your own Controls to `box` |
+| `achievement.earned` | `id`, `def` (AchievementDef): the player's profile has just earned an achievement |
+| `achievements.page` | `screen, box, profile` (a copy): the achievements page; add your own Controls to `box` |
+| `unlocks.changed` | nothing: what is open for this player, or for somebody in the match, is other than it was |
 | `sheet.tip` | `player, tip`: the character sheet (Tab) tells about what the cursor is on. Change `tip`: `title`, `color`, `level`, `kind` (the line under the title), `about` (BBCode), `upgrades` (lines), `foot` |
 | `items.page` | `screen, item` (its ItemDef), `known` (false: not found yet, don't give it away), `box`: the item browser shows an item; add your own Controls to `box` |
 | `enemy.bars` | `world, bars`: every frame, before the health bars over enemies are drawn. Change, add or remove entries of `bars`: `key` (tells one bar from the others), `slots` (one enemy, or a crowd), `count, name, color, share` (0..1), `text` (on the bar), `effects` ([effect index, number] each), `position` (above the head), `wide` |
