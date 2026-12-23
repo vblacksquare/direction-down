@@ -817,7 +817,8 @@ sounds; the meta `click_sound` with a sound id replaces `ui_click` on a button.
 
 A music definition is one looping layer of a track. Layers with the same `track` play together, in step,
 so give them one tempo and length; how much is going on decides which are heard. The game plays the tracks
-`menu`, `run` and `boss` (docs/sounds.md, Music, lists the base layers and what raises the intensity).
+`menu`, `run`, `boss` and `boss_sea` (the second planet's boss; a boss names its track with `"music"`)
+(docs/sounds.md, Music, lists the base layers and what raises the intensity).
 
 ```gdscript
 # A new layer for the run, heard when a lot is going on:
@@ -831,7 +832,7 @@ api.music({"id": "music_layer_rhythm", "file": ""})
 | Field | What |
 | --- | --- |
 | `id` | Registering an id again replaces that layer, a new id adds one |
-| `track` | `menu`, `run` (default) or `boss` |
+| `track` | `menu`, `run` (default), `boss`, `boss_sea` or one of your own |
 | `file` | OGG or WAV, relative to the mod's folder; `""` removes the layer |
 | `intensity` | 0..1: heard from this much going on; 0 (default) always |
 | `volume_db` | Its volume (the base layers use -6) |
@@ -1215,8 +1216,17 @@ In the middle of the level's target site stands the boss point. A player next to
 arrives, and killing it leads to the finale. Everything about it is data and hooks; `mods/core/boss.gd` is the full
 example.
 
-A boss is an enemy with a `boss` dictionary. The director never rolls it; the point picks one of the registered
-bosses (`boss.activate` can choose).
+A boss is an enemy with a `boss` dictionary. The director never rolls it; the point brings one of the bosses of the
+planet the level is on (`boss.activate` can choose another).
+
+**Which boss waits where** (since API 1.11) is data of the planet: `"boss"` is one enemy id or an array of them, and the
+point then names the boss before anybody calls it. A planet that names none gets one of the bosses no planet names, so
+a mod that only adds a boss still sees it on the first planet. The base game's second planet, the Ashen Coast, names
+`drowned_keeper`; the first keeps the Rotten Tree.
+
+```gdscript
+api.planet({"id": "ice", "boss": "frost_queen"})
+```
 
 ```gdscript
 api.enemy_attack({"id": "frost_ring", "shape": "circle", "radius": 10.0, "height": 0.8, "damage": 25.0,
@@ -1232,6 +1242,10 @@ api.enemy({"id": "frost_queen", "health": 2500.0, "radius": 1.5, "height": 4.0, 
 		"health_per_difficulty": 0.5,  # and per point of difficulty above 1
 		"arrival": "frost_ring",       # the blow it arrives with; its windup is the arrival time
 		"director_rate": 0.25,         # the director's pace during the fight
+		"drops": {"frost_crown": 1},   # what every living player is thrown when it falls (since API 1.11)
+		"roar": "boss_roar",           # the sound of its arrival and of a new phase
+		"line_key": "FROST_LINE",      # a line of its story, told as it arrives
+		"music": "boss",               # the music track of the fight
 		"finale": "evacuation",        # "victory" (the default): the run is won at once
 		"evacuation": {"time": 120.0}, # changes to the rules evacuation_*
 	}})
@@ -1240,6 +1254,14 @@ api.enemy({"id": "frost_queen", "health": 2500.0, "radius": 1.5, "height": 4.0, 
 **Phases are items.** Under `below` (share of health left) the boss gains that phase's items: their stats apply
 and their `enemy_attacks` join its attacks. Any enemy given such an item attacks the same way, so a mod can put
 a boss's attack on a golem (`--test-enemy-item=treant_limbs` to try).
+
+**A boss and the sea** (since API 1.11). On a planet with a [tide](#game-modes-and-levels) a phase may call the sea:
+`"tide": {"above": 0.45, "seconds": 7.0}` under it brings it that many metres over the ground at the boss point,
+`{"height": -0.2}` to a height as the planet's tide counts it, `{"low": true}` out to the planet's low water. The boss's
+`arrival_tide` does the same while it arrives. When the boss dies, or the run is reset, the sea goes back to its own
+clock. A level without a tide ignores all of it, so such a boss works anywhere. In code, on the server:
+`world.call_tide(height, seconds)` and `world.release_tide(seconds)`. `"tide_proof": true` on an enemy: water does not
+slow it.
 
 **Attacks** are telegraphed in the danger colour, warn with `warn_sound` and land `windup` seconds later; the
 server decides who is still inside. `shape`:
@@ -1256,9 +1278,18 @@ server decides who is still inside. `shape`:
 
 **Knockback.** `knock` and `knock_up` (m/s, along the ground and up) fling the players an attack of any shape hits. With
 `"shove": true` it flings the other enemies in it too, without hurting them; wide ones and those with `control_resist` fly
-less far, bosses stand. What a player dodges does not fling him. A hook sees and may change it as `tags.knock` in
+less far, bosses stand. A negative `knock` drags towards the middle of the attack instead (since API 1.11). What a
+player dodges does not fling him. A hook sees and may change it as `tags.knock` in
 `damage.before` and `damage.after`; the dial `knockback` scales it all. In code: `player.knock(push)`,
 `world.enemies.toss(slot, push)` and `world.enemies.throw_at(slot, position, seconds)`.
+
+**Currents, dry places and looks** (since API 1.11).
+
+- `"current": 1.8, "current_radius": 22.0` on an attack: while it is under way, whoever stands that near its first point
+  is carried towards it, m/s. The server moves them and the client predicts it (`world.current_at(feet)`).
+- A telegraph's `safe`, `[[position, radius], ...]`, are circles the blow passes by: they are cut out of the red and
+  ringed in a warm colour. A shape of your own sets them in `aim` (`t.safe = [...]`).
+- `"strike_view": func(world, telegraph)`: what the clients see at the moment the blow lands.
 
 **Shapes of your own.** `outline` gives the area on the ground round each point of the attack, in metres: x to the right
 of the enemy, y ahead of it. The server hits who stands in it and the clients draw it, so the mod has to be `both`.
@@ -1276,7 +1307,9 @@ func _cross(telegraph: Dictionary) -> Array:
 
 Optional: `aim(world, telegraph)` moves its `points` or `yaw` before it is shown, `strike(world, telegraph, enemy)` adds
 to the blow (projectiles, effects), `draw(telegraph, node)` adds to what the clients see. `at`, `count` and `height`
-work as for `circle`.
+work as for `circle`. `aim` may also leave `values` for its own `outline` (the Keeper's anchor aims its lanes this
+way), and `outline` and `aim` get the telegraph the clients get, so whatever is chosen there is what everybody sees.
+`mods/core/keeper.gd` has four such shapes.
 
 **Animations.** `"anim": "slam"` on an attack plays the caster's own clips of that name: `slam` (windup and
 recovery, a socket marking the strike), for beams, waves and vines also `slam_loop` and `slam_end`. It works for any enemy
@@ -1504,6 +1537,7 @@ api.mode({"id": "expedition", "planet": "ice"})
 | `generator` | `func(run_seed, pieces, rules) -> LevelGenerator.Layout` instead of the game's |
 | `shape` | `func(layout, pieces, rules, run_seed)`: reshapes the ground once the layout is made (the game's or a generator's), same rules as a generator: pure data, it may run on a worker thread |
 | `tide` | A sea that comes and goes: see below |
+| `boss` | The boss that waits on it, or an array of them: see [Bosses and finales](#bosses-and-finales) |
 
 A generator runs on the server and on every client and must make the same of the same arguments: take random numbers
 from a `RandomNumberGenerator` with that seed only. `LevelGenerator.blank(map_blocks, ring_blocks)` is flat ground to
