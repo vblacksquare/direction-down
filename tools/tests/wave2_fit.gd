@@ -51,6 +51,7 @@ func _physics_process(_delta: float) -> void:
 	_check_planet()
 	_check_built()
 	_check_sea()
+	_check_floods()
 	print("[test] wave2_fit: %s" % ("ok" if _failed == 0 else "%d failed" % _failed))
 	get_tree().quit(1 if _failed > 0 else 0)
 
@@ -130,6 +131,30 @@ func _check_sea() -> void:
 	_check("... and its boss", BossFight.bosses(PLANET), ["drowned_keeper"] as Array[String])
 	_check("... a stone of the ancients", _world.objects.list.values().filter(
 		func(o: Dictionary) -> bool: return o.kind == "record_stone").size(), 1)
+
+
+## What a client may hammer at: chat lines, marks, claims of what it has earned.
+func _check_floods() -> void:
+	var nested := "[".repeat(600) + "b]".repeat(600)
+	var started := Time.get_ticks_msec()
+	var left := Chat.clean("a " + nested + " z")
+	_check("a line of tags within tags comes out without them, and soon", [left.contains("["),
+		Time.get_ticks_msec() - started < 200], [false, true])
+	_check("an honest bracket stays", Chat.clean("[b]go[/b] [2]"), "go [2]")
+	Net.accepted_peers[1] = "p1"
+	var through := 0
+	for i in 40:
+		through += int(_chat.say(1, "line %d" % i))
+	_check("a flood of lines stops at the burst", through >= 1 and through <= 6, true)
+	Net.accepted_peers.erase(1)
+	var from := _p.position + Vector3(0.0, 1.6, 0.0)
+	_check("a ray of no sensible length marks nothing", _world.pings.press(1, from, Vector3(1e30, 0.0, 0.0)), 0)
+	var claim := func(data: Variant) -> void:
+		_world.unlocks._on_claim({"world": _world, "player": {"kind": "player", "id": 1}, "data": data})
+	for i in 40:
+		claim.call({"open": {}, "loadout": {}})
+	claim.call({"open": {"item": ["vow_blood"]}, "loadout": {}})
+	_check("claims past the limit are not looked at", _world.unlocks.allows_item("vow_blood"), false)
 
 
 func _facts() -> Dictionary:
