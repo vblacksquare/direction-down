@@ -98,7 +98,7 @@ func _check_stats() -> void:
 	_check("an implant gives one back instead of a jump in the air", [stats.jump_height, stats.extra_jumps], [jump, 1.0])
 	RunOptions.select({"modifiers": ["bloodthirst"]})
 	_check("thirst: a hero does not heal by itself", StatBlock.compute({}, jumper).health_regen, 0.0)
-	_check("... an enemy still does", StatBlock.compute({"health_regen": 2.0}, {}).health_regen, 2.0)
+	_check("... an enemy still does", StatBlock.compute({"health_regen": 2.0}, {}, true).health_regen, 2.0)
 	RunOptions.select({})
 	stats = StatBlock.compute({}, jumper)
 	_check("ordinary again", [stats.jump_height, stats.health_regen], [jump, 1.0])

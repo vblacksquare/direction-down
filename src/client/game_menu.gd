@@ -34,14 +34,21 @@ func _ready() -> void:
 	add_child(slab)
 	slab.set_anchors_and_offsets_preset(Control.PRESET_LEFT_WIDE)
 	slab.offset_right = 560
+	# The entries stand in the middle of the slab; on a canvas too low for them they scroll, following the focus.
+	var scroll := ScrollContainer.new()
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	scroll.follow_focus = true
+	add_child(scroll)
+	scroll.set_anchors_and_offsets_preset(Control.PRESET_LEFT_WIDE)
+	scroll.offset_left = 72
+	scroll.offset_right = 72 + 356
+	scroll.offset_top = 8
+	scroll.offset_bottom = -8
 	var box := VBoxContainer.new()
 	box.custom_minimum_size = Vector2(340, 0)
+	box.size_flags_vertical = Control.SIZE_EXPAND | Control.SIZE_SHRINK_CENTER
 	box.add_theme_constant_override("separation", 4)
-	box.set_anchors_preset(Control.PRESET_CENTER_LEFT)
-	box.grow_vertical = Control.GROW_DIRECTION_BOTH
-	box.offset_left = 72
-	box.offset_right = 72 + 340
-	add_child(box)
+	scroll.add_child(box)
 	# A low canvas (a large interface) has no room for the big title.
 	box.add_child(UiTheme.heading(tr("GAME_MENU_TITLE"), 64 if get_viewport_rect().size.y >= 560.0 else 40))
 	box.add_child(UiTheme.rule())

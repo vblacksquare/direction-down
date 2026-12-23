@@ -2504,7 +2504,7 @@ during a run unless a handler lowers it.
 | `item.picked` | `world, player, item, count`: a player got a new item; one from a chest counts when it is taken off the ground |
 | `ability.used` | `world, caster, ability` (id), `stacks`; after its `use`, aim: `world.ref_aim(caster)` |
 | `action.pressed` | `world, player, action` (id): a player pressed a key of a `both` mod (`api.action`, not a `hold` one) |
-| `stats.compute` | `stats` (mutable), `base`, `items` |
+| `stats.compute` | `stats` (mutable), `base`, `items`, `enemy` (false for a player) |
 | `difficulty.compute` | `world, time, players, value` |
 | `director.rate` | `world, rate` |
 | `server.load` | `level, spawn_scale, far, lod_every` (the last three mutable): the server's ticks run over budget (or no longer do) and it changes how much it eases off (see LoadControl.LEVELS) |

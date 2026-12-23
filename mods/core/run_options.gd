@@ -103,9 +103,9 @@ func _forget_bursts(_ctx: Dictionary) -> void:
 	_bursts.clear()
 
 
-## Of players only: they are computed with no base of their own.
+## Of players only.
 func _no_regen(ctx: Dictionary) -> void:
-	if (ctx.base as Dictionary).is_empty():
+	if not ctx.enemy:
 		ctx.stats["health_regen"] = 0.0
 
 

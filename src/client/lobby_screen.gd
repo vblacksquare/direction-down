@@ -223,12 +223,14 @@ func _build_players() -> void:
 	column.name = "Players"
 	column.add_theme_constant_override("separation", 8)
 	_page.add_child(column)
+	# A low canvas (a large interface) keeps its height for the list of players.
+	var low := get_viewport_rect().size.y < 560.0
 	column.set_anchors_preset(Control.PRESET_LEFT_WIDE)
 	column.offset_left = MARGIN
 	column.offset_right = MARGIN + LIST_WIDTH
-	column.offset_top = MARGIN
-	column.offset_bottom = -MARGIN
-	column.add_child(UiTheme.heading(tr("LOBBY_TITLE"), 46))
+	column.offset_top = MARGIN * (0.3 if low else 1.0)
+	column.offset_bottom = -MARGIN * (0.3 if low else 1.0)
+	column.add_child(UiTheme.heading(tr("LOBBY_TITLE"), 30 if low else 46))
 	column.add_child(UiTheme.rule())
 	var scroll := ScrollContainer.new()
 	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -241,7 +243,7 @@ func _build_players() -> void:
 	var address := _text("", 15, UiStyle.text_dim)
 	address.text = tr("LOBBY_ADDRESS") if not addresses.is_empty() else tr("LOBBY_NO_ADDRESS")
 	column.add_child(address)
-	for line in addresses.slice(0, 3):
+	for line in addresses.slice(0, 1 if low else 3):
 		# A read-only field: the address can be selected and copied.
 		var field := LineEdit.new()
 		field.editable = false
