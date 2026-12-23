@@ -517,7 +517,7 @@ api.effect({"id": "frostbite", "color": Color(0.6, 0.9, 1.0), "duration": 4.0, "
 | `buff` | Whether the character sheet counts it as good. By default only what does not hurt, slow, stun or take armor or resistance away. The harmful ones show over enemies, see below |
 
 The bar over an enemy shows its harmful effects as signs in `color`: `icons/effect_<id>.svg` (white, like other icons) in your
-mod's folder, or without one the first letters of the name. The hook `enemy.bars` changes the bars themselves.
+mod's folder, or without one the first letters of the name. The same signs show on the HUD for what the player has. The hook `enemy.bars` changes the bars themselves.
 
 The name is `EFFECT_<ID>_NAME`; `EFFECT_<ID>_DESC` is optional and says what your code adds to the numbers. Apply from a hook on the server:
 
@@ -658,7 +658,7 @@ func _use_leap(world: World, caster: Dictionary, _stacks: int) -> void:
 | `armed` | Refused while the player has a throwing weapon but none in the hand. Default: the same as `attack` |
 | `bind` | Default key: `"mouse_left"`, `"mouse_right"`, `"mouse_middle"` or a key name (`"Q"`) |
 | `reach` | Metres it reaches; 0 = not aimed. The test bot uses it |
-| `movement` | A movement skill (the strafe): the HUD shows it on its own at the bottom centre, with a bar per charge, apart from the ability bar |
+| `movement` | A movement skill (the strafe): on the HUD's ability bar it stands after the weapons, in a box of its own (`movement`, see [Changing the interface](#changing-the-interface)) |
 | `special` | The character's special: last on the ability bar, after the passives |
 | `effects` | Status effects it puts on whoever it hits, `{effect id: stacks}`: its tip describes them. `use` still has to apply them |
 | `color` | HUD frame and use effect |
@@ -1787,7 +1787,7 @@ mods that change different ones work together; of two that replace the same one 
 | Name | |
 | --- | --- |
 | `vitals` | the block bottom left; inside it `health_number`, `health_max`, `health_bar`, `barrier`, `effects`, `mana` |
-| `abilities`, `movement` | ability slots bottom right; movement skills bottom centre |
+| `abilities` | the ability bar bottom right; inside it `movement`, the slots of movement skills |
 | `gold`, `items` | money and the item strip |
 | `timer` | the block top right; inside it `difficulty` and `time` |
 | `minimap`, `team` | the map; the other players |
