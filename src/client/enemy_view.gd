@@ -123,6 +123,10 @@ var burning: Array = []
 var _reaches: PackedFloat32Array = []
 var _frame := 0
 var _jolts: Dictionary = {}  # slot -> [gen, seconds since the blow, direction, power]
+## Types whose animation is not loaded yet, type -> EnemyAnim: the bosses of other planets. It is tens of megabytes a
+## boss, and most matches never see them; until then their materials hold _no_frames.
+var _unloaded: Dictionary = {}
+var _no_frames: ImageTexture
 var _holds: Dictionary = {}  # slot -> seconds its animation still stands (hit stop)
 
 static var _shader: Shader
@@ -137,6 +141,38 @@ func level_changed(level: Level) -> void:
 	_level = level
 	for of_slot: Dictionary in [cur, _gone, _dead, _poses, _effects, _full_health, _flash, _tilts, _jolts]:
 		of_slot.clear()
+	# Behind the loading screen.
+	for type: int in _unloaded.keys():
+		if _boss_of_here(_defs[type]):
+			_load_animation(type)
+
+
+## Whether an enemy may come on the level there is now: anything but a boss that waits on another planet. A planet
+## that names no boss has those no planet names.
+func _boss_of_here(def: EnemyDef) -> bool:
+	if def.boss.is_empty():
+		return true
+	if PlanetDef.current and not PlanetDef.current.bosses.is_empty():
+		return def.id in PlanetDef.current.bosses
+	for planet: PlanetDef in Content.planets.values():
+		if def.id in planet.bosses:
+			return false
+	return true
+
+
+func _load_animation(type: int) -> void:
+	var anim: EnemyAnim = _unloaded[type]
+	_unloaded.erase(type)
+	var texture := Models.vat_texture(anim)
+	if texture == null:
+		return
+	for layer: MultiMeshInstance3D in [_layers[type], _burn_layers[type]]:
+		var materials: Array = [layer.get_meta("ink")]
+		for surface in layer.multimesh.mesh.get_surface_count():
+			materials.append(layer.multimesh.mesh.surface_get_material(surface))
+		for material: Variant in materials:
+			if material is ShaderMaterial and (material as ShaderMaterial).get_shader_parameter("vat_texture") == _no_frames:
+				(material as ShaderMaterial).set_shader_parameter("vat_texture", texture)
 
 
 func setup(with_visuals: bool, level: Level) -> void:
@@ -196,7 +232,12 @@ void fragment() {
 		var mmi := MultiMeshInstance3D.new()
 		var model := Models.mesh(def.model) if not def.model.is_empty() else null
 		var anim := EnemyAnim.of(def.model) if model else null
-		var texture := Models.vat_texture(anim) if anim else null
+		var later := anim != null and not _boss_of_here(def) and FileAccess.file_exists(anim.data_path)
+		if later and _no_frames == null:
+			_no_frames = ImageTexture.create_from_image(Image.create_empty(1, 1, false, Image.FORMAT_RGBAH))
+		var texture: ImageTexture = _no_frames if later else (Models.vat_texture(anim) if anim else null)
+		if later:
+			_unloaded[_layers.size()] = anim
 		if texture == null:
 			anim = null
 		_anims.append(anim)
@@ -655,6 +696,8 @@ func _process(delta: float) -> void:
 			_pass_over(slot, c, t, delta, body)
 			continue
 		var y := lerp_angle(c[6], c[3], a)
+		if _unloaded.has(t):  # a mod brought it where it does not wait
+			_load_animation(t)
 		var mm := _layers[t].multimesh
 		var n := counts[t]
 		if n >= mm.instance_count:
@@ -750,6 +793,8 @@ func _draw_figures(counts: Array[int], burnt_counts: Array[int], delta: float) -
 			casts.figures.erase(figure)
 			continue
 		var t := figure.type
+		if _unloaded.has(t):
+			_load_animation(t)
 		var data := figure.frames
 		if figure.cast.name != "":
 			var anim := _anims[t]
