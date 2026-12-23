@@ -66,6 +66,7 @@ func _named() -> Array:
 	for def: EnemyDef in Content.enemies.values():
 		out.append(def.guard.get("sound", ""))
 		out.append(def.aura.get("sound", ""))
+		out.append(def.boss.get("roar", ""))
 	for def: AbilityDef in Content.abilities.values():
 		if def.weapon:
 			out.append(def.weapon.loop_sound)

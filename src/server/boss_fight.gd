@@ -3,7 +3,8 @@ extends RefCounted
 ## Server: the finale of a run. The boss point stands in the middle of the level's target site; a player
 ## next to it activates it, the boss arrives, fights in phases, and its death ends the run as won, at once or by the
 ## Evacuation, as its "finale" says.
-## Which boss, its phases and its arrival are data (EnemyDef.boss); hooks "boss.activate", "boss.spawned",
+## Which boss waits on a planet (PlanetDef.bosses), its phases, its arrival, the sea it calls and what it leaves
+## behind are data (EnemyDef.boss); hooks "boss.activate", "boss.spawned",
 ## "boss.phase", "boss.killed" and "finale.start" let mods change any of it.
 ##
 ## Test switch (--test-boss or --test-boss=HEALTH_MULT): players appear by the boss point and the fight
@@ -55,13 +56,30 @@ func level_changed() -> void:
 		Net.args["test-spawn"] = "%f,%f" % [p.x + TEST_DISTANCE, p.z]
 
 
-## The bosses a mod set offers; "boss.activate" may still change which one comes.
-static func bosses() -> Array[String]:
-	var out: Array[String] = []
+## The bosses that may wait on the planet `planet_id` ("": the first one): those it names (PlanetDef.bosses), or, for
+## a planet that names none, those no planet names. "boss.activate" may still change which one comes.
+static func bosses(planet_id: String = "") -> Array[String]:
+	var claimed: Array[String] = []
+	for planet: PlanetDef in Content.planets.values():
+		claimed.append_array(planet.bosses)
+	var named: Array[String] = []
+	var planet: PlanetDef = Content.planets.get(planet_id)
+	if planet:
+		named = planet.bosses
+	var free: Array[String] = []
+	var mine: Array[String] = []
+	var all: Array[String] = []
 	for def: EnemyDef in Content.enemies.values():
-		if not def.boss.is_empty():
-			out.append(def.id)
-	return out
+		if def.boss.is_empty():
+			continue
+		all.append(def.id)
+		if def.id in named:
+			mine.append(def.id)
+		elif def.id not in claimed:
+			free.append(def.id)
+	if not mine.is_empty():
+		return mine
+	return free if not free.is_empty() else all
 
 
 ## A player pressed "interact": activates the point if they stand by it.
@@ -78,7 +96,7 @@ func try_activate(p: Player) -> bool:
 func activate(by: Dictionary) -> bool:
 	if stage != "idle" or world.run_over:
 		return false
-	var list := bosses()
+	var list := bosses(str(world.stages.info.get("planet", "")))
 	if list.is_empty():
 		return false
 	var ctx := {"world": world, "player": by, "def_id": list[world.rng.randi() % list.size()],
@@ -92,6 +110,7 @@ func activate(by: Dictionary) -> bool:
 	_wait = arrival.windup if arrival else 0.0
 	if arrival:
 		world.enemy_attacks.cast(arrival, -1, point())
+	_call_tide(_data().get("arrival_tide", {}))
 	print("[server] boss point activated: %s" % def_id)
 	_send(world.ready_peers.keys())
 	return true
@@ -133,8 +152,10 @@ func defeated(p_slot: int) -> void:
 		return
 	stage = "dead"
 	world.enemy_attacks.end_casts()
+	world.release_tide(10.0)
 	_send(world.ready_peers.keys())
 	print("[server] boss %s defeated" % def_id)
+	_drop(p_slot)
 	Hooks.emit("boss.killed", {"world": world, "enemy": p_slot, "def_id": def_id})
 	if world.run_over:
 		return
@@ -155,6 +176,7 @@ func reset() -> void:
 	slot = -1
 	phase = 0
 	world.enemy_attacks.end_casts()
+	world.release_tide(3.0)
 	world.evacuation.reset()
 	_send(world.ready_peers.keys())
 	if test and not world.ready_peers.is_empty():
@@ -179,6 +201,7 @@ func state() -> Dictionary:
 ## A player who joins (or comes back) gets the fight as it stands.
 func send_to(peer: int) -> void:
 	_send([peer])
+	world.send_tide(peer)
 	for t: Dictionary in world.enemy_attacks.telegraphs():
 		world._s_telegraph.rpc_id(peer, t)
 
@@ -187,6 +210,40 @@ func _send(peers: Array) -> void:
 	for rp: int in peers:
 		if world._reachable(rp):
 			world._s_boss.rpc_id(rp, state())
+
+
+## Where a "tide" of a boss sends the sea: {"above": metres over the ground at the boss point}, {"height": as the
+## planet's tide counts it} or {"low": true}, the planet's own low water. NAN for none or no tide here.
+func tide_height(spec: Dictionary) -> float:
+	if spec.is_empty() or world.level.tide == null:
+		return NAN
+	if spec.has("above"):
+		return point().y + float(spec.above)
+	if spec.has("height"):
+		return float(spec.height)
+	return float(world.level.tide.clock.rules.low) if spec.get("low", false) else NAN
+
+
+func _call_tide(spec: Dictionary) -> void:
+	var height := tide_height(spec)
+	if not is_nan(height):
+		world.call_tide(height, float(spec.get("seconds", 6.0)))
+
+
+## What the boss leaves behind: every living player is thrown their own copies, from where it fell.
+func _drop(p_slot: int) -> void:
+	var drops: Dictionary = _data().get("drops", {})
+	if drops.is_empty():
+		return
+	var at := world.enemies.pos[p_slot]
+	at.y = world.level.height_at(at.x, at.z)
+	for p: Player in world.players.values():
+		if not p.alive:
+			continue
+		for id: String in drops:
+			if Content.items.has(id):
+				for k in int(drops[id]):
+					world.pickups.launch(id, at, p)
 
 
 func _data() -> Dictionary:
@@ -218,8 +275,9 @@ func _enter_phase() -> void:
 	var data: Dictionary = (_data().phases as Array)[phase]
 	phase += 1
 	var ctx := {"world": world, "enemy": slot, "def_id": def_id, "phase": phase,
-		"items": (data.get("items", {}) as Dictionary).duplicate()}
+		"items": (data.get("items", {}) as Dictionary).duplicate(), "tide": (data.get("tide", {}) as Dictionary).duplicate()}
 	Hooks.emit("boss.phase", ctx)
 	world.enemies.add_items(slot, ctx.items)
+	_call_tide(ctx.tide)
 	print("[server] boss phase %d at %.0fs" % [phase, world.run_time])
 	_send(world.ready_peers.keys())

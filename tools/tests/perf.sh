@@ -20,5 +20,8 @@ esac
 args=(--enemies="${2:-300}")
 [ -n "${3:-}" ] && args+=(--$count="$3")
 [ "$name" = levelhash ] && { args=(--seeds="${2:-4}"); name=level_hash; }
+work=$(mktemp -d "${TMPDIR:-/tmp}/ddperf.XXXXXX")
+trap 'rm -rf "$work"' EXIT
+use_home "$work/home"
 import_project
 "$godot" --headless --path "$root" --script res://tools/tests/run.gd -- "res://tools/tests/perf/$name.gd" "${args[@]}"

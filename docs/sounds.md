@@ -127,6 +127,10 @@ Positional, with few voices each: with 300 enemies only the nearest few sound at
 | `boss_warning` | before every attack of the boss | two rising alarm notes; plays even when voices are short | 1 |
 | `boss_roar`, `boss_slam`, `boss_death` | arrival and phases; a blow lands; its death | a throat of stone; a huge impact; a long collapse | 3, 3, 1 |
 | `treant_swing`, `treant_vines` | the boss's arm sweeps past; its vines have seized their enemies | creaking wood and a wide rush of air; soil tearing, a wet stretch, wood straining | 3, 2 |
+| `keeper_roar`, `keeper_death` | the second planet's boss arrives and changes phase; it goes down | the harbour's fog horn over groaning iron and surf; the horn running down as the sea closes | 2, 1 |
+| `keeper_swing`, `keeper_chain` | its claw sweeps; its anchor and chain (and the chain it leaves behind) | a heavy rush of water and air; iron links drawn tight | 3, 3 |
+| `keeper_spout`, `keeper_surge` | the sea bursts up under a player; the ninth wave and the maelstrom break | a burst of water on rock; a breaking sea | 3, 1 |
+| `keeper_lamp` | its beams strike | a lever, a crackle of current and a bell over a cold hum | 1 |
 
 ## The way off the planet
 
@@ -214,6 +218,7 @@ levels, the loop seam, lengths and spectrum. Give both a folder to try things ou
 | `music_layer_guitar` | `run` | `run_guitar.ogg` | 120 bpm, 128 s | intensity ≥ 0.4: distorted riffs and the lead guitar |
 | `music_layer_perc` | `run` | `run_perc.ogg` | 120 bpm, 128 s | intensity ≥ 0.65: the drums at full force |
 | `music_boss` | `boss` | `boss.ogg` | 150 bpm, 102 s | while a boss fights |
+| `music_boss_sea` | `boss_sea` | `boss_sea.ogg` | 108 bpm, 142 s | while the Keeper of the Drowned Harbour fights |
 
 The run has four parts of 16 bars: a dark riff over a low E, the theme, a slow wide middle, and the theme again
 with two lead guitars. A layer of a mod stays in step if it is at 120 bpm and 16, 32 or 64 bars long.
@@ -221,7 +226,7 @@ with two lead guitars. A layer of a mod stays in step if it is at 120 bpm and 16
 The stingers `run_won` / `run_lost` are sounds (HUD above), not music tracks.
 
 **Player** (`src/autoload/music.gd`, client only): the layers of a track play through
-`AudioStreamSynchronized`, and menu, run and boss are clips of one `AudioStreamInteractive` with a
+`AudioStreamSynchronized`, and menu, run and the boss tracks are clips of one `AudioStreamInteractive` with a
 four-beat cross-fade; a track starts from its beginning each time it comes in. It plays on the `Music` bus.
 
 - **Intensity** (0..1) = `0.7 × enemies within 25 m / 30` + `0.5 × (difficulty − 1) / 3`, each part capped
@@ -230,7 +235,7 @@ four-beat cross-fade; a track starts from its beginning each time it comes in. I
 - A layer fades in over 2 s. It leaves only after the intensity has stayed 0.08 under its threshold for
   6 s, and then fades out over 5 s, so layers don't flicker.
 - **Pause:** the music goes on, 10 dB quieter. At the end of a run it drops 12 dB under the stinger.
-- **Boss:** `Music.set_boss(true)` / `Music.set_boss(false)`; it also switches off when the run ends or the
+- **Boss:** `Music.set_boss(true, track)` (the boss's `"music"`, `boss` by default) / `Music.set_boss(false)`; it also switches off when the run ends or the
   match is left.
 
 How mods add and replace tracks and layers: docs/modding.md, Music.

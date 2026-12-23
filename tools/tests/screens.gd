@@ -15,6 +15,8 @@ var _path := "user://screens_test_%d.cfg" % OS.get_process_id()
 
 func _ready() -> void:
 	TranslationServer.set_locale("ru")
+	# A file of its own for whatever is saved on the way (key bindings of new abilities).
+	Settings.load_file(_path)
 	UiTheme.install()
 	InputSetup.apply()
 	Mods.load_all("client")

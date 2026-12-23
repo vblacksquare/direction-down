@@ -143,7 +143,7 @@ func _check_migration() -> void:
 	Profile.record_run(_record("m"))
 	var d := _json(_path)
 	_check("... and written as the current version", [int(d.version), int(d.totals.runs)], [Profile.VERSION, 4])
-	_check("unknown keys and unlocks are kept", [d.has("future"), d.unlocks], [true, {"mymod:hat": true}])
+	_check("unknown keys and unlocks are kept", [d.has("future"), d.unlocks.get("mymod:hat")], [true, true])
 
 	_write(_path, JSON.stringify({"version": 1, "totals": {"runs": "many", "kills": -4}, "items_found": "spear",
 		"characters": {"spearman": 3}}))
@@ -260,6 +260,9 @@ func _check_client() -> void:
 	var seen: Array = []
 	var handler := func(ctx: Dictionary) -> void: seen.append(ctx.run.run_id)
 	Hooks.on("profile.recorded", handler)
+	# With nothing left to earn from it (earning records a run at once, see the unlocks test).
+	Profile.data.unlocks = {"first_blood": 1}
+	Profile.save()
 	var client := World.new()
 	add_child(client)
 	client._s_run_record(_record("e"))

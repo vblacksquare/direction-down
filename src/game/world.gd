@@ -77,6 +77,8 @@ var alarm_view: AlarmView
 var camp_view: CampView
 var evacuation_view: EvacuationView
 var enemy_view: EnemyView
+## Client: how blows are felt (flinch, hit stop, thrown bodies).
+var feel: CombatFeel
 var projectile_view: ProjectileView
 var thrown_view: ThrownView
 var beam_view: BeamView
@@ -108,6 +110,8 @@ var spectators: Spectators
 var border_words: BorderWords
 ## Server: players reviving their fallen teammates.
 var revival: Revival
+## Server: what the players of the match have open (RunUnlocks).
+var unlocks: RunUnlocks
 ## Client: whom the local player watches while not alive.
 var spectator: Spectator
 ## The end of the run as sent to clients (RunStats.summary), while run_over.
@@ -266,6 +270,7 @@ func setup_server(p_seed: int) -> void:
 	camps.plan()
 	spectators = Spectators.new(self)
 	revival = Revival.new(self)
+	unlocks = RunUnlocks.new(self)
 	Net.peer_left.connect(_on_peer_left)
 	_dials_sent = Dials.revision
 
@@ -273,6 +278,7 @@ func setup_server(p_seed: int) -> void:
 ## Await it: a client with a picture builds the level over many frames, behind the loading screen. A bot is done on return.
 func setup_client(info: Dictionary, p_bot: bool) -> void:
 	is_bot = p_bot
+	Achievements.start_run()
 	ModMessages.world = self
 	autoplay = Net.has_arg("autoplay")
 	run_seed = int(info.get("seed", 0))
@@ -296,6 +302,7 @@ func setup_client(info: Dictionary, p_bot: bool) -> void:
 	enemy_view.name = "Enemies"
 	add_child(enemy_view)
 	enemy_view.setup(not is_bot, level)
+	feel = null if is_bot else CombatFeel.new(self)
 	if not is_bot:
 		projectile_view = ProjectileView.new()
 		projectile_view.name = "Projectiles"
@@ -1045,10 +1052,12 @@ func set_character(p: Player, character_id: String) -> void:
 	p.items.clear()
 	p.items.merge(Content.innate_items())
 	if def:
-		for item_id: String in def.items:
+		var kit := unlocks.start_items(p, def)
+		for item_id: String in kit:
 			if Content.items.has(item_id):
-				p.items[item_id] = int(p.items.get(item_id, 0)) + int(def.items[item_id])
+				p.items[item_id] = int(p.items.get(item_id, 0)) + int(kit[item_id])
 	p.recompute_stats()
+	unlocks.send_skins()
 
 
 func give_item(p: Player, item_id: String, count: int = 1) -> void:
@@ -1710,8 +1719,10 @@ func _s_run_over(summary: Dictionary) -> void:
 @rpc("authority", "reliable")
 func _s_run_record(record: Dictionary) -> void:
 	run_record = record
-	if record.get("over", false):
+	if record.get("over", false) or Profile.would_earn(record):
 		Profile.record_run(record)
+	if hud:
+		Achievements.toast_fresh(hud)
 
 
 ## Left before the end, or the server is gone: what is known of the run still counts.
@@ -1747,6 +1758,7 @@ func _s_new_run() -> void:
 	if not run_record.is_empty():
 		Profile.record_run(run_record)
 		run_record = {}
+	Achievements.start_run()
 	run_over = false
 	run_summary = {}
 	run_time = 0.0
@@ -1812,6 +1824,8 @@ func _build_next_level() -> void:
 	_building = false
 	_level_info = next
 	enemy_view.level_changed(level)
+	if feel:
+		feel.clear()
 	boss_view.level_changed()
 	evacuation_view.level_changed()
 	if projectile_view:
@@ -1846,6 +1860,51 @@ func _s_evacuation(state: Dictionary) -> void:
 	if state.get("stage", "") == "leaving" and Journey.on():
 		LevelPrep.expect(Stages.after(_level_info))
 	evacuation_view.apply(state)
+
+
+## The currents at `feet`, m/s: whatever the attacks under way carry a body with.
+func current_at(feet: Vector3) -> Vector3:
+	if is_server:
+		return enemy_attacks.current_at(feet)
+	return boss_view.current_at(feet) if boss_view else Vector3.ZERO
+
+
+## Server: the sea of a level with a tide goes to `height` (metres, the flat ground is 0) over `seconds` and stays
+## there until it is called elsewhere or let go. False: this level has no tide.
+func call_tide(height: float, seconds: float = 6.0) -> bool:
+	return _call_sea({"height": height, "seconds": seconds, "release": false})
+
+
+## Server: the called sea goes back to its own clock over `seconds`. False: nobody had called it.
+func release_tide(seconds: float = 8.0) -> bool:
+	if level.tide == null or level.tide.called.is_empty() or level.tide.called.release:
+		return false
+	return _call_sea({"height": 0.0, "seconds": seconds, "release": true})
+
+
+func _call_sea(call: Dictionary) -> bool:
+	if level.tide == null:
+		return false
+	level.tide.advance(run_time)
+	call.from = level.tide.height
+	call.since = run_time
+	level.tide.answer(call)
+	for rp: int in ready_peers:
+		if _reachable(rp):
+			_s_tide.rpc_id(rp, call)
+	return true
+
+
+## A player who joins (or comes back) gets the sea as it was called.
+func send_tide(peer: int) -> void:
+	if level.tide and not level.tide.called.is_empty():
+		_s_tide.rpc_id(peer, level.tide.called)
+
+
+@rpc("authority", "reliable")
+func _s_tide(call: Dictionary) -> void:
+	if level.tide:
+		level.tide.answer(call)
 
 
 ## The boss point and the fight (BossFight.state()); on join and on every change.
@@ -1945,6 +2004,8 @@ func _client_event(e: Array) -> void:
 				if Settings.values.hit_flash:
 					enemy_view.flash(e[5])
 				enemy_view.hurt(e[5])
+				if feel:
+					feel.hurt(e)
 			if not is_bot and (e[4] == me or e[5] < 0) and Settings.values.damage_numbers:
 				Fx.damage_number(_fx_root, e[1], e[2], e[3], e[5] < 0, e[6])
 			if e[6] != "dot":
@@ -1968,6 +2029,7 @@ func _client_event(e: Array) -> void:
 				enemy_view.die(e[4], e[5])
 			if soundscape:
 				soundscape.heard_kill()
+				enemy_view.die(e[4], e[5], feel.killed(e[4], e[3]) if feel else {})
 			# Also a kill by the player's fire or other damage over time.
 			if hud and e.size() > 3 and e[3] == me:
 				hud.hit_marker.show_mark(HitMarker.Kind.KILL)
@@ -1986,6 +2048,7 @@ func _client_event(e: Array) -> void:
 				var way: Vector3 = e[2] if e[2] != Vector3.ZERO else Vector3.FORWARD
 				Fx.show("ghost_splash", _fx_root, {"position": e[1], "dir": way, "power": SPEAR_BOLT_SPLASH})
 			Sfx.play_at("chain_arc", e[1])
+			CombatFeel.quake(self, e[1], 0.5, 18.0)
 		"chain":
 			var points: Array = e[1]
 			for i in range(1, points.size()):
@@ -2211,6 +2274,8 @@ func fx_pellets(p: Player, w: WeaponDef, def: AbilityDef = null) -> void:
 	var origin := PlayerMotor.aim_origin(p.position, p.yaw, p.size_scale())
 	for dir in Weapons.cone(PlayerMotor.aim_dir(p.yaw, p.pitch), w.spread, w.pellets, randf() * TAU):
 		var end := _level_ray_end(origin, dir, w.reach)
+		if feel:
+			feel.shot(origin, end, Impact.NORMAL)
 		Fx.tracer(_fx_root, origin, enemy_view.ray_end(origin, end) if enemy_view else end, EffectLoad.shine(),
 			p.vfx_id("tracer", def))
 
@@ -2235,6 +2300,8 @@ func fx_melee(p: Player, reach: float, half_angle: float, dir: Vector3, power: f
 		var at: Vector3 = hits[slot]
 		var away := Vector3(at.x - origin.x, 0.0, at.z - origin.z).normalized()
 		enemy_view.jolt(slot, (away + dir).normalized(), power)
+		if feel:
+			feel.shown(slot)
 		if Settings.values.hit_flash:
 			enemy_view.flash(slot)
 		if shown < MAX_IMPACTS:  # a crowd: a few show it for all
@@ -2300,6 +2367,8 @@ func _ghost_lightning(p: Player, origin: Vector3, to: Vector3, wide := 0.0) -> b
 			to = hit[0]
 			var dir := origin.direction_to(to)
 			enemy_view.jolt(slot, Vector3(dir.x, 0.0, dir.z).normalized(), BOLT_JOLT)
+			if feel and p.is_local:
+				feel.shown(slot)
 			if Settings.values.hit_flash:
 				enemy_view.flash(slot)
 	Fx.show(p.vfx_id("ghost_lightning"), _fx_root, {"position": to, "from": p.hand_position(origin), "to": to,

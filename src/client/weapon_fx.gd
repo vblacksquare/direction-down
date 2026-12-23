@@ -18,16 +18,24 @@ static func play(p: Player, def: AbilityDef) -> void:
 				tween.tween_interval(release)
 				tween.tween_callback(func() -> void:
 					if p.alive:
-						p.world.fx_throw(p, w.projectile, w.speed_mult(charge), charge))
+						p.world.fx_throw(p, w.projectile, w.speed_mult(charge), charge)
+						# The recoil as it leaves the hand, harder the more it was charged.
+						p.kick_camera(_kick(def, Vector3.ZERO) * (0.6 + 0.6 * charge)))
 		"shotgun":
 			if p.is_local:
 				p.world.fx_pellets(p, w, def)
-			p.kick_camera(Vector3(34.0, randf_range(-8.0, 8.0), randf_range(-6.0, 6.0)))
+			var kick := _kick(def, Vector3(34.0, 8.0, 6.0))
+			p.kick_camera(Vector3(kick.x, randf_range(-kick.y, kick.y), randf_range(-kick.z, kick.z)))
 		"bow":
-			p.kick_camera(Vector3(12.0, 0.0, 0.0) * float(p.drawn.get(def.id, 1.0)))
+			p.kick_camera(_kick(def, Vector3(12.0, 0.0, 0.0)) * float(p.drawn.get(def.id, 1.0)))
 		"beam":
 			if p.is_local and p.world.beam_view:
 				p.world.beam_view.pulse(p, def, p.world.fx_beam_end(p, w.reach))
+
+
+## The camera's recoil of this weapon (AbilityDef.impact "kick"), or `usual`.
+static func _kick(def: AbilityDef, usual: Vector3) -> Vector3:
+	return def.impact.get("kick", usual)
 
 
 ## Seconds (at attack speed 1) until what is thrown leaves the hand. Of another player only the last snapshot is known:

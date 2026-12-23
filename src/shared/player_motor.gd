@@ -106,6 +106,8 @@ static func new_state() -> Dictionary:
 		"aim_mult": 1.0,
 		# The share of its speed the ground leaves (Level.ground_mult: water of a tide). Set before every step as well.
 		"ground_mult": 1.0,
+		# Carried by a current, m/s (World.current_at). Set before every step, so never sent.
+		"drift": Vector3.ZERO,
 		# How fast this body's own time runs (Player.time_rate): `delta` is already that much. Set before every step too.
 		"time_rate": 1.0,
 	}
@@ -318,6 +320,13 @@ static func step(body: CharacterBody3D, frame: Array, stats: Dictionary, state: 
 	body.move_and_slide()
 	if pace != 1.0:
 		body.velocity /= pace
+	# A current of the sea carries the body along, beside what it walks: not part of its velocity, so that it neither
+	# builds up nor outlives the current. A dash holds against it.
+	var drift: Vector3 = state.get("drift", Vector3.ZERO)
+	if drift != Vector3.ZERO and not bursting:
+		var carried := body.move_and_collide(drift * delta * pace)
+		if carried != null:
+			body.move_and_collide(carried.get_remainder().slide(carried.get_normal()))
 	if grounded and body.velocity.y <= 0.0 and not body.is_on_floor():
 		body.apply_floor_snap()
 	# Off the floor and not rising: onto a back the feet came down on (or stay on, within the snap).

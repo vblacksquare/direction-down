@@ -17,6 +17,8 @@ var _failed := 0
 
 func _ready() -> void:
 	TranslationServer.set_locale("ru")
+	# A file of its own for the key bindings saved on the way.
+	Settings.load_file("user://ghost_grasp_test_%d.cfg" % OS.get_process_id())
 	Mods.load_all("server")
 	_world = World.new()
 	add_child(_world)
@@ -42,6 +44,7 @@ func _physics_process(_delta: float) -> void:
 	_check_look()
 	await _check_choice()
 	print("[test] ghost_grasp: %s" % ("ok" if _failed == 0 else "%d failed" % _failed))
+	DirAccess.remove_absolute(Settings.path)
 	get_tree().quit(1 if _failed > 0 else 0)
 
 

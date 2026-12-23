@@ -7,6 +7,16 @@ if [ -z "$godot" ]; then
 	[ -x "$godot" ] || godot=godot
 fi
 
+# Godot's user:// lives under HOME. A check gets a HOME of its own in $1, a folder its caller removes at the end, so it
+# never reads or writes the settings, profile and logs of whoever runs it.
+use_home() {
+	mkdir -p "$1"
+	# The physical path: under a link (macOS's $TMPDIR) Godot fails to open folders of user:// and lists res:// instead.
+	HOME=$(cd "$1" && pwd -P)
+	export HOME
+	unset XDG_DATA_HOME XDG_CONFIG_HOME XDG_CACHE_HOME
+}
+
 import_project() {
 	"$godot" --headless --path "$root" --import >/dev/null 2>&1
 }

@@ -22,6 +22,8 @@ var _server_stage := 0
 
 func _ready() -> void:
 	TranslationServer.set_locale("ru")
+	# A file of its own for the key bindings saved on the way.
+	Settings.load_file("user://journey_net_test_%d.cfg" % OS.get_process_id())
 	InputSetup.apply()
 	Mods.load_all("client")
 	Hooks.on("client.level_changed", _on_arrival)
@@ -65,6 +67,7 @@ func _run() -> void:
 	for pid in _pids:
 		OS.kill(pid)
 	print("[test] journey_net: %s" % ("ok" if _failed == 0 else "%d failed" % _failed))
+	DirAccess.remove_absolute(Settings.path)
 	get_tree().quit(1 if _failed > 0 else 0)
 
 

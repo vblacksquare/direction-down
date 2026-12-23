@@ -130,6 +130,7 @@ func show_summary(summary: Dictionary, local_name: String = "") -> void:
 		var label := _line(line)
 		label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		_team_lines.add_child(label)
+	_team_lines.add_child(UnlockList.new())
 	again_button.disabled = false
 	lobby_button.disabled = false
 	_status.text = ""

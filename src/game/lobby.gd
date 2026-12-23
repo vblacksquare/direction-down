@@ -113,7 +113,7 @@ func change_settings(peer: int, values: Dictionary) -> bool:
 	if not open or not members.has(peer) or not members[peer].host:
 		print("[server] refused a change of settings by peer %d" % peer)
 		return false
-	settings.merge(values)
+	settings.merge(world.unlocks.filter_settings(values, settings.modifiers))
 	apply_settings()
 	_broadcast()
 	return true

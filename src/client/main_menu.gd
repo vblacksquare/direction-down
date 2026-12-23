@@ -126,6 +126,18 @@ func open_stats() -> ProfileScreen:
 	return page
 
 
+func open_achievements() -> AchievementsScreen:
+	var page := AchievementsScreen.new()
+	add_child(page)
+	return page
+
+
+func open_journal() -> JournalScreen:
+	var page := JournalScreen.new()
+	add_child(page)
+	return page
+
+
 func open_items() -> ItemBrowser:
 	var page := ItemBrowser.new()
 	add_child(page)
@@ -274,6 +286,8 @@ func _build_home() -> VBoxContainer:
 	box.add_child(_join_row)
 	box.add_child(_button("MENU_ITEMS", open_items))
 	box.add_child(_button("MENU_STATS", open_stats))
+	box.add_child(_button("MENU_ACHIEVEMENTS", open_achievements))
+	box.add_child(_button("MENU_JOURNAL", open_journal))
 	box.add_child(_button("MENU_MODS", open_mods))
 	box.add_child(_button("MENU_SETTINGS", open_settings))
 	if Content.intro:

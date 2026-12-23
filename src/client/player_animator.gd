@@ -71,6 +71,8 @@ const FORM_AT_ONCE := 0.2
 ## clip ends.
 const DASH_LANDS := 0.3
 const DASH_SINKS := 0.07
+## How fast the clips run during a hit stop: all but standing.
+const STOPPED_PACE := 0.04
 ## The blade's point in the polearm bone's own space (hero_anim.BLADE_TIP).
 const BLADE_TIP := Vector3(0.087, 1.537, 0.002)
 ## The light attack's three blows, one after the other: to the right, back to the left, then the ghost
@@ -134,6 +136,8 @@ var _crouching := false
 var _air_jump_left := 0.0  # seconds the jump in the air plays whatever the speed says
 var _strike_in := -1.0  # a model without the sweeps: seconds until its blow lands, below 0: none
 var _strike_delay := 0.0  # of the last light blow, seconds
+var _stopped := 0.0  # seconds a hit stop still holds him
+var _running_at := -1.0  # the animation player's speed while he is held, < 0 while he is not
 var _own: Dictionary = {}  # state -> the mod's clip that takes its place
 var _own_state: Dictionary = {}  # that clip -> the state
 var _defs: Dictionary = {}  # clip -> the AnimationDef whose speed and blending it takes
@@ -302,6 +306,20 @@ func attack(heavy: bool, speed: float = 1.0, step: int = -1, period: float = 0.0
 func hold(seconds: float) -> void:
 	if _swing:
 		_swing.hold(seconds)
+
+
+## Hit stop (CombatFeel): the body and the weapon stand still this long. A swing bites as with hold() and makes it
+## up; anything else stops and goes on. Only the animation: where he goes is not its business.
+func stop(seconds: float) -> void:
+	if _swing and _swing.swinging():
+		_swing.hold(seconds)
+	else:
+		_stopped = maxf(_stopped, seconds)
+
+
+## Whether a hit stop holds the body now.
+func stopped() -> bool:
+	return _stopped > 0.0
 
 
 ## Throws the polearm with the left hand while the legs go on: thrown fires when it leaves the hand. After that
@@ -558,6 +576,16 @@ func shows_death() -> bool:
 ## feet), "crouch", "fly" (in the air it flies instead of falling), or "stunned".
 func update(delta: float, pos: Vector3, forward: Vector3, grounded: bool, burst: String = "",
 		crouching: bool = false, stance: String = "") -> void:
+	if _stopped > 0.0 and not _dead:
+		_stopped -= delta
+		if _running_at < 0.0:
+			_running_at = player.speed_scale
+		player.speed_scale = _running_at * STOPPED_PACE
+		_last_pos = pos
+		return
+	if _running_at >= 0.0:
+		player.speed_scale = _running_at
+		_running_at = -1.0
 	_crouching = (crouching or stance == "crouch") and grounded
 	if _last_pos != Vector3.INF and delta > 0.0:
 		var moved := (pos - _last_pos) / delta
