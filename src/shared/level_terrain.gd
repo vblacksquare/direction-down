@@ -484,7 +484,7 @@ static func _river(layout: LevelGenerator.Layout, rules: Dictionary, run_seed: i
 			layout.river_points = best
 			layout.river_half = hw
 			layout.river_y = surface
-		_rasterize_river(layout, best, hw, surface, rd, rhw, ry, bank)
+		_rasterize_river(layout, best, hw, surface, rd, rhw, ry, bank, parallel)
 		_mark_taken(taken, best, half, float(rules.river_spacing))
 	if layout.rivers.is_empty():
 		return
@@ -510,38 +510,73 @@ static func _river(layout: LevelGenerator.Layout, rules: Dictionary, run_seed: i
 			water[k] = yw
 
 
-## Distance to the river's centre line, half width and surface height at every sample near it.
+## Distance to the river's centre line, half width and surface height at every sample near it. Row by row: each row
+## takes the segments that reach it in their order along the line, so the rows can be shared out.
 static func _rasterize_river(layout: LevelGenerator.Layout, pts: PackedVector2Array, halves: PackedFloat32Array,
 		surface: PackedFloat32Array, rd: PackedFloat32Array, rhw: PackedFloat32Array, ry: PackedFloat32Array,
-		bank: float) -> void:
+		bank: float, parallel: bool) -> void:
 	var n := layout.samples()
 	var half := layout.outer_half()
+	# The segments that reach each row, and the columns each of them covers.
+	var reaching: Array = []
+	reaching.resize(n)
+	var first := PackedInt32Array()
+	var last := PackedInt32Array()
+	first.resize(pts.size())
+	last.resize(pts.size())
 	for k in pts.size() - 1:
 		var ax := pts[k].x
 		var az := pts[k].y
 		var abx := pts[k + 1].x - ax
 		var abz := pts[k + 1].y - az
-		var len2 := abx * abx + abz * abz
-		var hw0 := halves[k]
-		var hw1 := halves[k + 1]
-		var reach := maxf(hw0, hw1) + bank + RIVER_FADE + 1.0
-		var i0 := maxi(floori(minf(ax, ax + abx) - reach + half), 0)
-		var i1 := mini(ceili(maxf(ax, ax + abx) + reach + half), n - 1)
+		var reach := maxf(halves[k], halves[k + 1]) + bank + RIVER_FADE + 1.0
+		first[k] = maxi(floori(minf(ax, ax + abx) - reach + half), 0)
+		last[k] = mini(ceili(maxf(ax, ax + abx) + reach + half), n - 1)
 		var j0 := maxi(floori(minf(az, az + abz) - reach + half), 0)
 		var j1 := mini(ceili(maxf(az, az + abz) + reach + half), n - 1)
 		for j in range(j0, j1 + 1):
+			if reaching[j] == null:
+				reaching[j] = PackedInt32Array()
+			reaching[j].append(k)
+	var rows: Array = []
+	rows.resize(n)
+	each(n, func(j: int) -> void:
+		if reaching[j] == null:
+			return
+		var near := rd.slice(j * n, (j + 1) * n)
+		var wide := rhw.slice(j * n, (j + 1) * n)
+		var level := ry.slice(j * n, (j + 1) * n)
+		for k: int in reaching[j]:
+			var ax := pts[k].x
+			var az := pts[k].y
+			var abx := pts[k + 1].x - ax
+			var abz := pts[k + 1].y - az
+			var len2 := abx * abx + abz * abz
+			var hw0 := halves[k]
+			var hw1 := halves[k + 1]
 			var pz := -half + j - az
-			for i in range(i0, i1 + 1):
+			for i in range(first[k], last[k] + 1):
 				var px := -half + i - ax
 				var t := clampf((px * abx + pz * abz) / len2, 0.0, 1.0)
 				var dx := px - abx * t
 				var dz := pz - abz * t
 				var d := sqrt(dx * dx + dz * dz)
-				var idx := j * n + i
-				if d < rd[idx]:
-					rd[idx] = d
-					rhw[idx] = hw0 + (hw1 - hw0) * t
-					ry[idx] = surface[k] + (surface[k + 1] - surface[k]) * t
+				if d < near[i]:
+					near[i] = d
+					wide[i] = hw0 + (hw1 - hw0) * t
+					level[i] = surface[k] + (surface[k + 1] - surface[k]) * t
+		rows[j] = [near, wide, level], parallel)
+	for j in n:
+		if rows[j] == null:
+			continue
+		var near: PackedFloat32Array = rows[j][0]
+		var wide: PackedFloat32Array = rows[j][1]
+		var level: PackedFloat32Array = rows[j][2]
+		var at := j * n
+		for i in n:
+			rd[at + i] = near[i]
+			rhw[at + i] = wide[i]
+			ry[at + i] = level[i]
 
 
 ## Side (cells) of the coarse masks used to keep rivers off things and off each other.
