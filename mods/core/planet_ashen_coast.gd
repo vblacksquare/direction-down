@@ -33,9 +33,9 @@ const TIDE := {
 
 ## Narrower ways and more to climb than on the first planet: many harbour works, few craters, no river.
 const RULES := {
-	"structure_min": 14,
-	"structure_max": 18,
-	"structure_spacing": 45.0,
+	"structure_min": 11,
+	"structure_max": 14,
+	"structure_spacing": 48.0,
 	"mega_min": 1,
 	"mega_max": 2,
 	"mega_spacing": 120.0,

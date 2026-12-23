@@ -113,10 +113,11 @@ def column_field(p, cx, cz, r, levels, rings, seed, peak=(0, 0), needles=0, gap=
     return top_of
 
 
-def bollard(p, x, z, base, height=0.75, size=0.55):
-    """A mooring post: a square post with a heavy pale head."""
-    p.solid_box(x, z, size, size, base - 0.05, base + height, "native_stone", bevel=0.06)
-    p.trim(x, z, size + 0.08, size + 0.08, base + height - 0.2, base + height - 0.08, "native_metal")
+def bollard(p, x, z, base, height=0.75, size=0.55, plain=False):
+    """A mooring post: a square post with a heavy pale head. `plain`: of one material and without bevels, for the
+    posts that stand about by the hundred."""
+    p.solid_box(x, z, size, size, base - 0.05, base + height, "native_stone", bevel=0.0 if plain else 0.06)
+    p.trim(x, z, size + 0.08, size + 0.08, base + height - 0.2, base + height - 0.08, "native_stone" if plain else "native_metal")
 
 
 def lamp(p, x, z, base, height=3.2):
@@ -222,12 +223,12 @@ def bollards(seed, axis, offset, count, spacing, chain=True):
             x, z = (u, offset) if axis == "x" else (offset, u)
             h = round(float(rng.uniform(0.85, 1.3)), 2)
             p.structure_pad(x, z, 0.5, 0.5)
-            bollard(p, x, z, 0.0, h, 0.7)
+            bollard(p, x, z, 0.0, h, 0.7, plain=True)
             pts.append((x, h - 0.15, z))
         if chain:
             for i, (a, b) in enumerate(zip(pts[:-1], pts[1:])):
                 if (i + seed) % 3:
-                    lb.cable(p.aerial, a, b, 0.55, 0.07, 7)
+                    lb.cable(p.aerial, a, b, 0.55, 0.07, 4, "native_stone")
         return 0.08 * f.noise(seed, 5.0, 2) * f.window(2.0)
     return build
 
@@ -240,15 +241,13 @@ def pilings(seed, turn):
             spots = [(z, x, h) for x, z, h in spots]
         for x, z, h in spots:
             p.structure_pad(x, z, 0.7, 0.7)
-            p.solid_box(x, z, 1.35, 1.35, -0.05, h, "native_stone", bevel=0.12)
-            if h >= 1.5:
-                p.trim(x, z, 1.42, 1.42, h - 0.34, h - 0.24, "native_metal")
+            p.solid_box(x, z, 1.35, 1.35, -0.05, h, "native_stone", bevel=0.12 if h >= 1.5 else 0.0)
         p.lookouts.append((spots[-1][0], spots[-1][1], spots[-1][2]))
         for x, z, h in ((-1.8, 2.4, 1.3), (2.8, -2.6, 3.4)):
             if turn:
                 x, z = z, x
             p.structure_pad(x, z, 0.5, 0.5)
-            p.solid_box(x, z, 0.9, 0.9, -0.05, h, "native_stone", bevel=0.1, worn=True)
+            p.solid_box(x, z, 0.9, 0.9, -0.05, h, "native_stone", worn=True)
         return 0.09 * f.noise(seed, 5.0, 2) * f.window(2.0)
     return build
 
@@ -715,26 +714,26 @@ def catalogue():
     piece("flats_3x3_a", (3, 3), 0.6, ["terrain"], lb.gentle(2132, 0.18, 11.0, 3, 3.0, 2.6, 120))
     piece("shingle_2x3_a", (2, 3), 0.6, ["terrain"],
           lb.hill(2133, [(-1.0, -2.0, 3.0, 11.0, 14, 1.3, 0.1), (4.0, 8.0, 2.6, 5.0, -30, 0.7, 0.0)]))
-    piece("head_3x3_a", (3, 3), 0.45, ["terrain", "rocks"],
+    piece("head_3x3_a", (3, 3), 0.15, ["terrain", "rocks"],
           lb.hill(2134, [(-1.5, -0.5, 11.0, 10.0, 20, 2.8, 0.15), (6.0, 6.0, 5.0, 4.0, 0, 1.0, 0.0)], noise=0.05, fade=3.0,
                   free_rocks=((-2.0, -1.0, 2.6, 2.2, 1.3), (9.5, -9.0, 3.0, 2.4, 1.6))))
 
     # --- slate and basalt ---
-    piece("slate_1x1_a", (1, 1), 1.0, ["rocks"], slates(2141, ((-1.6, 1.2, 4.2, 2.0, 0.7), (1.8, -1.8, 2.4, 1.4, 1.2))))
-    piece("slate_1x1_b", (1, 1), 1.0, ["rocks"],
+    piece("slate_1x1_a", (1, 1), 0.3, ["rocks"], slates(2141, ((-1.6, 1.2, 4.2, 2.0, 0.7), (1.8, -1.8, 2.4, 1.4, 1.2))))
+    piece("slate_1x1_b", (1, 1), 0.3, ["rocks"],
           slates(2142, ((0.4, -0.3, 3.0, 4.4, 0.55), (-2.4, -2.2, 1.6, 1.4, 1.5), (2.4, 2.4, 1.2, 1.0, 0.45))))
-    piece("slate_1x1_c", (1, 1), 1.0, ["rocks"], slates(2143, ((-0.8, -1.4, 5.0, 1.8, 0.9), (1.4, 1.9, 2.2, 2.0, 0.6))))
-    piece("columns_1x1_a", (1, 1), 0.25, ["rocks"], columns(2151, 0.0, 0.0, 0.85, 3, 2, needles=2, peak=(0, 0)))
-    piece("columns_1x1_b", (1, 1), 0.25, ["rocks"], columns(2152, 0.2, -0.3, 0.9, 3, 2, needles=1, peak=(1, -1)))
-    piece("columns_1x1_c", (1, 1), 0.2, ["rocks"], columns(2153, -0.2, 0.2, 0.72, 4, 2, needles=3, peak=(-1, 0)))
-    piece("columns_2x2_a", (2, 2), 0.3, ["rocks"], columns(2154, 0.0, 0.0, 1.45, 5, 3, needles=4, peak=(1, -1)))
-    piece("columns_2x2_b", (2, 2), 0.25, ["rocks"], columns(2155, 0.5, 0.0, 1.3, 5, 3, needles=6, peak=(-1, 1)))
+    piece("slate_1x1_c", (1, 1), 0.3, ["rocks"], slates(2143, ((-0.8, -1.4, 5.0, 1.8, 0.9), (1.4, 1.9, 2.2, 2.0, 0.6))))
+    piece("columns_1x1_a", (1, 1), 0.15, ["rocks"], columns(2151, 0.0, 0.0, 0.85, 3, 2, needles=2, peak=(0, 0)))
+    piece("columns_1x1_b", (1, 1), 0.15, ["rocks"], columns(2152, 0.2, -0.3, 0.9, 3, 2, needles=1, peak=(1, -1)))
+    piece("columns_1x1_c", (1, 1), 0.12, ["rocks"], columns(2153, -0.2, 0.2, 0.72, 4, 2, needles=3, peak=(-1, 0)))
+    piece("columns_2x2_a", (2, 2), 0.1, ["rocks"], columns(2154, 0.0, 0.0, 1.45, 5, 3, needles=4, peak=(1, -1)))
+    piece("columns_2x2_b", (2, 2), 0.08, ["rocks"], columns(2155, 0.5, 0.0, 1.3, 5, 3, needles=6, peak=(-1, 1)))
 
     # --- what is left on the flats ---
-    piece("bollards_1x1_a", (1, 1), 0.6, ["rocks"], bollards(2161, "x", -0.8, 4, 2.2))
-    piece("bollards_1x1_b", (1, 1), 0.6, ["rocks"], bollards(2162, "z", 1.2, 3, 2.6))
-    piece("pilings_1x1_a", (1, 1), 0.45, ["rocks"], pilings(2163, False))
-    piece("pilings_1x1_b", (1, 1), 0.4, ["rocks"], pilings(2164, True))
+    piece("bollards_1x1_a", (1, 1), 0.2, ["rocks"], bollards(2161, "x", -0.8, 4, 2.2))
+    piece("bollards_1x1_b", (1, 1), 0.25, ["rocks"], bollards(2162, "z", 1.2, 3, 2.6))
+    piece("pilings_1x1_a", (1, 1), 0.2, ["rocks"], pilings(2163, False))
+    piece("pilings_1x1_b", (1, 1), 0.18, ["rocks"], pilings(2164, True))
 
     # --- pools that stay when the sea goes out ---
     piece("pool_1x1_a", (1, 1), 1.0, ["water"],
@@ -980,10 +979,10 @@ def vista_spire():
 VISTA = [
     ("light_great", vista_light, {"min_distance": 800, "max_distance": 2200, "count": [1, 1]}),
     ("spire_drowned", vista_spire, {"min_distance": 1600, "max_distance": 3800, "count": [0, 1]}),
-    ("stacks_a", lambda: vista_stacks(41, 5, 110.0, 120.0, 320.0), {"min_distance": 700, "max_distance": 2200, "count": [3, 4]}),
-    ("stacks_b", lambda: vista_stacks(42, 3, 90.0, 90.0, 210.0), {"min_distance": 620, "max_distance": 1500, "count": [2, 3]}),
-    ("cliffs_a", lambda: lb.vista_mountains(43, 2600.0, 260.0, 420.0), {"min_distance": 1600, "max_distance": 3600, "count": [2, 3]}),
-    ("arches_a", lambda: vista_arches(44, 9, 150.0, 170.0), {"min_distance": 900, "max_distance": 2600, "count": [1, 2]}),
+    ("stacks_a", lambda: vista_stacks(41, 5, 110.0, 120.0, 320.0), {"min_distance": 700, "max_distance": 2200, "count": [2, 2]}),
+    ("stacks_b", lambda: vista_stacks(42, 3, 90.0, 90.0, 210.0), {"min_distance": 620, "max_distance": 1500, "count": [1, 2]}),
+    ("cliffs_a", lambda: lb.vista_mountains(43, 2600.0, 260.0, 420.0), {"min_distance": 1600, "max_distance": 3600, "count": [1, 1]}),
+    ("arches_a", lambda: vista_arches(44, 9, 150.0, 170.0), {"min_distance": 900, "max_distance": 2600, "count": [1, 1]}),
     ("wreck_a", lambda: vista_wreck(45, 420.0, 150.0), {"min_distance": 750, "max_distance": 2000, "count": [1, 1]}),
 ]
 
