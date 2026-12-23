@@ -76,6 +76,12 @@ another enemy after the first one's death: compare `gen` before using one you ke
 | `func current_at(feet: Vector3) -> Vector3` | Metres a second the water and the attacks under way drag whoever stands there |
 | `func item_open(id: String) -> bool` | Server: whether a card may be given: not locked, or somebody in the match has earned it |
 | `func evacuation_state() -> Dictionary` | The evacuation as this side knows it: its stage, landing zone and votes to fly home |
+| `func capture_input(id: String, what: Dictionary) -> void` | Client: takes the input from the game under an id: `{"move", "look", "actions", "cursor"}` |
+| `func release_input(id: String) -> void` | Client: gives it back |
+| `func set_pause(source: String, on: bool, reason_key: String = "") -> bool` | Server: a source holds the match still, or lets it go |
+| `func play_scene(steps: Array, who: Variant = null, options: Dictionary = {}) -> int` | A cutscene or a dialogue; on a client for that client alone |
+| `func stop_scene(id: int = 0) -> void` | Ends one scene, or all |
+| `func host_peer() -> int` | The peer id of the host, 0 on a server that has none |
 | `func run_player_count() -> int` | Players taking part in the run, the dead too |
 | `func pick_enemy_spawn_point() -> Variant` | Server: a place out of the players' sight, or null |
 | `func encode_ref(r: Dictionary) -> int` | A body reference as one number, for an event |
@@ -383,6 +389,7 @@ Client: visual effects by id, see `api.vfx`.
 | `func close() -> void` |  |
 | `func refresh(p_data: Dictionary) -> void` | Builds its body again with new data |
 | `var data: Dictionary` |  |
+| `var kind` | "modal", "panel" or "full" |
 
 ### Abilities
 

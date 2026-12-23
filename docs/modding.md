@@ -993,6 +993,8 @@ func _pull(ctx: Dictionary) -> void:
 | `objective.changed` | `world, id, objective` (the Objectives entry, {} once removed): on the server and on every client |
 | `object.price` | `world, player, object, def_id` and mutable `currency` ("" gold), `price`: what an object costs this player; asked on both sides, so register it in a `both` mod |
 | `mods.reloaded` | `id, world` (or null): a mod was run again from its folder (`reload` in the console); build anew what you keep of it |
+| `scene.choice` | `world, scene` (id), `name` (the `id` option), `step` (index), `choice` (id), `player` (body reference): a watcher of a scene picked an answer; on a client for a scene of its own (since API 1.18) |
+| `scene.ended` | `world, scene, name, skipped, players` (peers who watched it): a scene is over, run through, skipped or stopped (since API 1.18) |
 <!-- move-hooks:end -->
 
 **Keys.** `api.action` adds a key to the settings page: `id`, `bind` (default key, as for abilities; if something has
@@ -2699,7 +2701,6 @@ during a run unless a handler lowers it.
 | `boss.phase` | `world, enemy, def_id, phase` (1 = the first) and mutable `items` (what the phase gives), `tide` (where the phase calls the sea), `immune` (seconds nothing hurts it) and `attacks` (EnemyAttackDef ids that replace what its items give; null: those) |
 | `boss.killed` | `world, enemy, def_id` |
 | `finale.start` | `world, finale` (the boss's, default `victory`), `def_id, cancel`: `victory` wins the run at once, `evacuation` brings the landing zone and the void fog; cancel to stage your own ending, and end the run yourself with `world.finish_run(true)` |
-| `finale.look` | `part, look` (client, mutable): the look of a part of the finale as it is made, `sight` for the gun's sight, `fire` for the burning land: see [the finale's looks](#bosses-and-finales) |
 | `evacuation.start` | `world, position, rules` (mutable: the rules `evacuation_*` and what the boss changed): the boss is dead and the ship aims |
 | `evacuation.open` | `world, position, radius`: the ship has locked on, the landing zone is open |
 | `evacuation.leave` | `world, player, time` (mutable: seconds until departure), `cancel`: a player in the zone wants to leave, the void fog is about to come |
@@ -2717,6 +2718,7 @@ during a run unless a handler lowers it.
 | `run.started` | `world, seed, resumed`: the first tick of a run, its players and map objects are there: drop what you kept of the last run and start your timers (`world.after`). `resumed`: a saved run goes on; give out nothing a run is given once, "run.load" follows |
 | `run.save` | `world, data`: the run is being saved, as everybody has arrived on a planet: put what your mod keeps of the run into `data[api.id]`, plain values only (no objects, text keys) |
 | `run.load` | `world, data`: a saved run goes on: take `data.get(api.id)` back. Numbers come back as floats. After "run.started" |
+| `lobby.changed` | `world, mode, difficulty, options` ("mod.id" -> value, the mode's `options`), `players` (`peer, name, character, ready, host`): in the lobby, whenever one of these has changed (since API 1.18) |
 | `run.tick` | `world, delta, time` (seconds of the run): 60 times a second while the run goes on, not while it is paused, over or in the lobby |
 | `run.ending` | `world, won, cancel`: the run is about to end; cancel and it goes on |
 | `level.choose` | `world, reason, stage, seed, planet, data, mode`: which level comes, for a run (`reason` "run": by default the first one again) or after `world.change_level` ("next"); `stage`, `seed`, `planet` and `data` are mutable, the clients get them too |
@@ -2736,7 +2738,8 @@ mods.
 <!-- client-hooks:begin -->
 | Event | Context |
 | --- | --- |
-| `menu.ready` | `menu, box` (the main menu's column of buttons: add your own) |
+| `menu.ready` | `menu, box` (the main menu's column of buttons: add your own, move or remove the game's, which are its children by name) |
+| `menu.stage` | `menu, stage` (MenuStage), mutable `scene` (a Node3D of the mod's to stand behind the menu instead of the game's sky and pedestal), `hero` (false: without the hero) and `camera` (Transform3D or null): the main menu's background is built, anew each time the menu comes back (since API 1.18) |
 | `hud.ready` | `world, hud` (a CanvasLayer: add your own Controls) |
 | `lobby.ready` | `screen, box` (the column of the lobby's card of server mods: add your own) |
 | `ui.theme` | `theme` (Godot's default theme, in the game's look): change styleboxes, fonts, sizes and icons of all controls; the type `InkPanel` with a stylebox `panel` replaces the slabs of ink. Emitted at start and when UiStyle changes |
@@ -2785,10 +2788,11 @@ mods.
 | `weather.changed` | `world, weather, before` (WeatherDef ids), `seconds` (until the next one): another weather sets in |
 | `weather.strike` | `world, position, seed, cancel`: lightning strikes (looks only; it is the same on every client, and the server can ask `world.level.weather.strikes(after, until)`) |
 | `ground.mark` | `world, mark` (GroundMarkDef id), `position, size` (metres, zero: the mark's own), `yaw`, all mutable, `source` (`step`, `projectile`, `burst`, `attack`, `effect`, `beam`, `remains` or a mod's own), `cancel`: something leaves a mark on the ground; looks only |
-| `camera.update` | `world, player` (the one the camera follows), `camera, distance, fov, delta`: every frame; `distance` (metres behind the shoulder, reached smoothly) and `fov` are mutable |
+| `camera.update` | `world, player` (the one the camera follows), `camera, distance, fov, delta`: every frame; `distance` (metres behind the shoulder, reached smoothly) and `fov` are mutable. Since API 1.18 also mutable `transform` (Transform3D or null: where the camera stands and looks, applied last), `hide_hero`, `aim` (Vector3 point or null), `aim_dir` (Vector3 or null), `aim_cursor` (aim at the ground under the cursor, or where a gamepad's right stick points), `aim_height` (metres above that ground), `move_yaw` (float or null: which way the movement keys call forward), and read-only `at` (the followed hero as drawn), `eye` (where it aims from), `yaw`, `pitch`, `pad`, `stick`, `placing` |
 | `boss.changed` | `world, stage, def_id, phase, phases`: the boss fight moved on, as this computer learns it |
 | `currency.changed` | `world, player, id, amount, before`: what a player has of a mod's currency changed |
-| `hud.update` | `world, player, vitals, abilities, items, effects, boss, hint, center, run_time, difficulty, threat`: every frame, what the HUD shows of the player, for a HUD of a mod's own |
+| `hud.update` | `world, player, vitals, abilities, items, effects, boss, hint, center, run_time, difficulty`: every frame, what the HUD shows of the player, for a HUD of a mod's own |
+| `finale.look` | `part, look` (mutable): the looks of the finale as they are made, `sight` (the gun's sight: `OrbitalSight.LOOK`) or `fire` (the burning land: `Hellfire.LOOK`); change colours, pictures or the model in `look` |
 <!-- client-hooks:end -->
 
 `client.event` gets everything the server shows players, as `kind` and `args`. Events are sent unreliably

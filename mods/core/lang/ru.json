@@ -1659,5 +1659,9 @@
 	"MODS_KIND_ACTION": "клавишу",
 	"MODS_KIND_HINT": "подсказку",
 	"MODS_KIND_COMMAND": "команду",
-	"MODS_KIND_LEVEL_PIECE": "кусок уровня"
+	"MODS_KIND_LEVEL_PIECE": "кусок уровня",
+	"PAUSE_BY_MOD": "Игру приостановил мод",
+	"PAUSE_HOLDS_LIFT": "Держат паузу: %s. %s: снять",
+	"SCENE_NEXT": "Дальше",
+	"SCENE_SKIP": "Пропустить"
 }

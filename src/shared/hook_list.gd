@@ -5,7 +5,8 @@ class_name HookList
 
 static func declare_all() -> void:
 	# On each client, for the visuals, sounds and interface of client and both mods.
-	Hooks.declare("menu.ready", "`menu, box` (the main menu's column of buttons: add your own)", "client")
+	Hooks.declare("menu.ready", "`menu, box` (the main menu's column of buttons: add your own, move or remove the game's, which are its children by name)", "client")
+	Hooks.declare("menu.stage", "`menu, stage` (MenuStage), mutable `scene` (a Node3D of the mod's to stand behind the menu instead of the game's sky and pedestal), `hero` (false: without the hero) and `camera` (Transform3D or null): the main menu's background is built, anew each time the menu comes back (since API 1.18)", "client")
 	Hooks.declare("hud.ready", "`world, hud` (a CanvasLayer: add your own Controls)", "client")
 	Hooks.declare("lobby.ready", "`screen, box` (the column of the lobby's card of server mods: add your own)", "client")
 	# The interface (docs/modding.md, "Changing the interface").
@@ -57,7 +58,7 @@ static func declare_all() -> void:
 	Hooks.declare("weather.changed", "`world, weather, before` (WeatherDef ids), `seconds` (until the next one): another weather sets in", "client")
 	Hooks.declare("weather.strike", "`world, position, seed, cancel`: lightning strikes (looks only; it is the same on every client, and the server can ask `world.level.weather.strikes(after, until)`)", "client")
 	Hooks.declare("ground.mark", "`world, mark` (GroundMarkDef id), `position, size` (metres, zero: the mark's own), `yaw`, all mutable, `source` (`step`, `projectile`, `burst`, `attack`, `effect`, `beam`, `remains` or a mod's own), `cancel`: something leaves a mark on the ground; looks only", "client")
-	Hooks.declare("camera.update", "`world, player` (the one the camera follows), `camera, distance, fov, delta`: every frame; `distance` (metres behind the shoulder, reached smoothly) and `fov` are mutable", "client")
+	Hooks.declare("camera.update", "`world, player` (the one the camera follows), `camera, distance, fov, delta`: every frame; `distance` (metres behind the shoulder, reached smoothly) and `fov` are mutable. Since API 1.18 also mutable `transform` (Transform3D or null: where the camera stands and looks, applied last), `hide_hero`, `aim` (Vector3 point or null), `aim_dir` (Vector3 or null), `aim_cursor` (aim at the ground under the cursor, or where a gamepad's right stick points), `aim_height` (metres above that ground), `move_yaw` (float or null: which way the movement keys call forward), and read-only `at` (the followed hero as drawn), `eye` (where it aims from), `yaw`, `pitch`, `pad`, `stick`, `placing`", "client")
 	# On both: the server and the owning client's prediction run the same steps.
 	Hooks.declare("move.before", "`body` (the Player), `frame, stats, motor, delta, cancel`: a player is about to make one step of movement; change `motor` or `body.velocity`, or set `cancel` and move the body yourself", "both")
 	Hooks.declare("move.velocity", "same without `cancel`, plus `velocity` (mutable): what the game made of the keys, gravity, jumps and slides, right before the body moves by it", "both")
@@ -147,6 +148,9 @@ static func declare_all() -> void:
 	Hooks.declare("run.started", "`world, seed, resumed`: the first tick of a run, its players and map objects are there: drop what you kept of the last run and start your timers (`world.after`). `resumed`: a saved run goes on; give out nothing a run is given once, \"run.load\" follows")
 	Hooks.declare("run.save", "`world, data`: the run is being saved, as everybody has arrived on a planet: put what your mod keeps of the run into `data[api.id]`, plain values only (no objects, text keys)")
 	Hooks.declare("run.load", "`world, data`: a saved run goes on: take `data.get(api.id)` back. Numbers come back as floats. After \"run.started\"")
+	Hooks.declare("lobby.changed", "`world, mode, difficulty, options` (\"mod.id\" -> value, the mode's `options`), `players` (`peer, name, character, ready, host`): in the lobby, whenever one of these has changed (since API 1.18)")
+	Hooks.declare("scene.choice", "`world, scene` (id), `name` (the `id` option), `step` (index), `choice` (id), `player` (body reference): a watcher of a scene picked an answer; on a client for a scene of its own (since API 1.18)", "both")
+	Hooks.declare("scene.ended", "`world, scene, name, skipped, players` (peers who watched it): a scene is over, run through, skipped or stopped (since API 1.18)", "both")
 	Hooks.declare("run.tick", "`world, delta, time` (seconds of the run): 60 times a second while the run goes on, not while it is paused, over or in the lobby")
 	Hooks.declare("run.ending", "`world, won, cancel`: the run is about to end; cancel and it goes on")
 	Hooks.declare("level.choose", "`world, reason, stage, seed, planet, data, mode`: which level comes, for a run (`reason` \"run\": by default the first one again) or after `world.change_level` (\"next\"); `stage`, `seed`, `planet` and `data` are mutable, the clients get them too")

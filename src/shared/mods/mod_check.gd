@@ -157,6 +157,16 @@ static func run(subscriptions: Array) -> Array[String]:
 		for key: String in missing:
 			if String(TranslationServer.translate(key)) == key:
 				out.append("%s: setting %s has no text %s" % [def.mod_id, def.id, key])
+	for def: GameModeDef in Content.modes.values():
+		for key: String in def.options:
+			var option: ModSettingDef = ModSettings.defs.get(key)
+			if option == null:
+				out.append(_unknown(def.mod_id, "mode " + def.id, "setting", key, ModSettings.defs.keys()))
+			elif not option.server or option.type == "key":
+				out.append("%s: mode %s: the option %s has to be a setting with \"server\": true and not a key" % [
+					def.mod_id, def.id, key])
+		if def.friendly_fire != null and not def.friendly_fire is bool:
+			out.append("%s: mode %s: \"friendly_fire\" is true, false or left out" % [def.mod_id, def.id])
 	out.append_array(ModLint.run(subscriptions))
 	return out
 

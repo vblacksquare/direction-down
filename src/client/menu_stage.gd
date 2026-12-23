@@ -37,6 +37,9 @@ var _ring: MeshInstance3D
 var _accent_light: OmniLight3D
 var _sun: DirectionalLight3D
 var _env: Environment
+var _environment: WorldEnvironment
+## A mod's camera for its own scene (menu.stage), else null.
+var _camera_at: Variant = null
 ## Settings.graphics_revision the stage was last dressed for.
 var _graphics_revision := -1
 var _yaw := REST_YAW
@@ -286,6 +289,9 @@ func set_accent(color: Color) -> void:
 
 func _place() -> void:
 	_pivot.rotation.y = _yaw
+	if _camera_at != null:
+		camera.transform = _camera_at
+		return
 	# From afar the whole figure is in the frame; up close the camera rises to the chest and the face.
 	var near := inverse_lerp(DISTANCE, MIN_DISTANCE, minf(_distance, DISTANCE))
 	var look := Vector3(0.0, lerpf(1.02, 1.42, near) + PEDESTAL_HEIGHT * 0.5, 0.0)
@@ -340,11 +346,31 @@ func _build_world() -> void:
 	env.fog_sky_affect = 0.0
 	var we := WorldEnvironment.new()
 	we.environment = env
+	_environment = we
 	add_child(we)
+
+
+## A mod's background (hook "menu.stage"): `scene` stands in place of the game's sky, lights and ground; `hero`: whether
+## the hero stays in it, without the pedestal; `camera`: where it is seen from, null for the usual place.
+func replace_scene(scene: Node3D, hero_stays: bool, camera_at: Variant = null) -> void:
+	for child in get_children():
+		if child is MeshInstance3D or child is Light3D:
+			(child as Node3D).visible = false
+	if _environment:
+		remove_child(_environment)
+		_environment.queue_free()
+		_environment = null
+		_env = null
+	_pivot.visible = hero_stays
+	_camera_at = camera_at if camera_at is Transform3D else null
+	add_child(scene)
+	_place()
 
 
 func _apply_graphics() -> void:
 	_graphics_revision = Settings.graphics_revision
+	if _env == null:
+		return
 	_env.glow_enabled = bool(Settings.values.bloom)
 	Graphics.apply_sun(_sun, 20.0, DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS)
 

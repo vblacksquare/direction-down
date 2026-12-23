@@ -78,6 +78,11 @@ static func rerun(id: String = "") -> Array:
 	ModSettings.forget(id)
 	if ModErrors.instance:
 		ModErrors.instance.forget(id)
+	# A mod that runs again holds nothing from before.
+	InputCapture.clear()
+	if is_instance_valid(ModMessages.world):
+		ModMessages.world.pause_holds.release_all()
+		ModMessages.world.scenes.clear()
 	_retired.append(Mods.replace_instance(id, instance, info))
 	var after := _registered(id)
 	var stale := before.keys().filter(func(key: String) -> bool: return after.get(key) == before[key])

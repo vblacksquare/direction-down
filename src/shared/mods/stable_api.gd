@@ -58,6 +58,12 @@ const LIST := {
 		"current_at": "Metres a second the water and the attacks under way drag whoever stands there",
 		"item_open": "Server: whether a card may be given: not locked, or somebody in the match has earned it",
 		"evacuation_state": "The evacuation as this side knows it: its stage, landing zone and votes to fly home",
+		"capture_input": "Client: takes the input from the game under an id: `{\"move\", \"look\", \"actions\", \"cursor\"}`",
+		"release_input": "Client: gives it back",
+		"set_pause": "Server: a source holds the match still, or lets it go",
+		"play_scene": "A cutscene or a dialogue; on a client for that client alone",
+		"stop_scene": "Ends one scene, or all",
+		"host_peer": "The peer id of the host, 0 on a server that has none",
 		"run_player_count": "Players taking part in the run, the dead too",
 		"pick_enemy_spawn_point": "Server: a place out of the players' sight, or null",
 		"encode_ref": "A body reference as one number, for an event",
@@ -205,6 +211,7 @@ const LIST := {
 	"ModScreen": ["res://src/client/mod_screen.gd", "`ModScreen.open(id)` and the `screen` of its `build`", {
 		"open": "Shows a page registered with `api.screen`", "find": "The open one, or null",
 		"close_screen": "Closes one, or all", "close": "", "refresh": "Builds its body again with new data", "data": "",
+		"kind": "\"modal\", \"panel\" or \"full\"",
 	}],
 	"Abilities": ["res://src/shared/abilities.gd", "static", {
 		"held": "Whether an ability's key is down in an input frame", "index_of": "",

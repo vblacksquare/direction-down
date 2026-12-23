@@ -40,6 +40,11 @@ var planet := ""
 var dials: Dictionary = {}
 ## Rule id -> value while this mode is played (Dials.RULES).
 var rules: Dictionary = {}
+## Settings of mods ("mod.id"; a bare id is this mod's) shown on the lobby's card while this mode is chosen: the host
+## changes them, the others see them. Server settings (ModApi.setting) only.
+var options: Array = []
+## Whether players hurt each other in this mode, whatever the lobby's switch says; null: the switch decides.
+var friendly_fire: Variant = null
 ## Hook -> handler, as for ModApi.on.
 var hooks: Dictionary = {}
 var mod_id := ""
@@ -65,6 +70,9 @@ func _init(d: Dictionary = {}, p_mod_id: String = "") -> void:
 	rules = d.get("rules", {})
 	hooks = d.get("hooks", {})
 	mod_id = p_mod_id
+	friendly_fire = d.get("friendly_fire")
+	for option: Variant in d.get("options", []):
+		options.append(str(option) if "." in str(option) else "%s.%s" % [p_mod_id, option])
 
 
 ## Makes `mode_id` the mode being played; an unknown one is the story.
