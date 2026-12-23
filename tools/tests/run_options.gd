@@ -309,6 +309,9 @@ func _check_world() -> void:
 	_check("... and the summary", _world.stats.summary(true).options, next.options)
 	_world.queue_free()
 	await _frames(3)
+	_check("leaving the match leaves them behind", [RunOptions.state(), Dials.of("enemy_damage"),
+		StatBlock.compute({}, {"skill_jump": 1}).jump_height],
+		[{"difficulty": "normal", "modifiers": []}, 1.0, PlayerMotor.DEFAULT_JUMP_HEIGHT])
 	GameModeDef.select("story")
 
 

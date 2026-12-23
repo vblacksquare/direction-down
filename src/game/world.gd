@@ -1616,6 +1616,7 @@ func _exit_tree() -> void:
 	if ModMessages.world == self:
 		ModMessages.world = null
 		Dials.restore()
+		RunOptions.forget()
 	# Left while the next level was being built: the last one is out of the tree.
 	if level and level.get_parent() == null:
 		level.queue_free()

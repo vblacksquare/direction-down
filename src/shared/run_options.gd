@@ -47,6 +47,13 @@ static func select(options: Dictionary) -> void:
 	Dials.set_all_rules(rules, SOURCE)
 
 
+## The match is over for this process: the menu's numbers are those of an ordinary run. Their dials and rules go with
+## Dials.restore.
+static func forget() -> void:
+	difficulty = NORMAL
+	modifiers = []
+
+
 static func state() -> Dictionary:
 	return {"difficulty": difficulty, "modifiers": modifiers.duplicate()}
 
