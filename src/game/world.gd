@@ -1817,14 +1817,24 @@ func _join_player(peer: int, pname: String, character: String) -> Player:
 	if returning:
 		var before := np.items.duplicate()
 		np.restore_state(saved_players[pname])
-		saved_players.erase(pname)
 		builds.changed(np, before)
+		_came_back(np)
+		saved_players.erase(pname)
 		# The character they left as may not be the one picked now.
 		unlocks.send_skins()
 		print("[server] restored %s: hp=%.0f mana=%.0f gold=%.0f items=%s at %s" % [
 			pname, np.hp, np.mana, np.gold, np.items, np.position])
 	spectators.entered(np, returning)
 	return np
+
+
+## Server: what was on the body a player left with, or belonged to it, is theirs again under the new peer id.
+func _came_back(np: Player) -> void:
+	var left: Dictionary = saved_players[np.player_name]
+	for look_id: String in left.get("looks", []):
+		set_look({"kind": "player", "id": np.peer_id}, look_id)
+	if left.has("peer"):
+		enemies.sides.owner_returned(int(left.peer), np.peer_id)
 
 
 @rpc("any_peer", "reliable")

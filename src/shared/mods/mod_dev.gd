@@ -102,12 +102,17 @@ static func rerun(id: String = "") -> Array:
 			"textures.json", "vista.json"]):
 		lines.append(["MODDEV_LEVELS", id])
 	Mods.apply_changes(true)
+	# The game reads these two once a match; a new effect could not be applied, a changed look would be drawn as before.
+	Effects.build_table()
+	LookView.forget()
 	if Mods.side == "client":
 		InputSetup.apply_mods()
 	Mods.check()
 	var world := ModMessages.world
 	if is_instance_valid(world):
 		for player: Player in world.players.values():
+			# Motor state the mod has only now begun to keep.
+			player.motor.merge(PlayerMotor.new_state())
 			player.recompute_stats()
 	Hooks.emit("mods.reloaded", {"id": id, "world": world})
 	lines.push_front(["MODDEV_RELOADED", id, info.version])

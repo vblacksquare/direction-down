@@ -387,6 +387,20 @@ func _check_hero() -> void:
 	_world.set_look({"kind": "player", "id": 7}, GILDED, false)
 	LookView.dress_player(p)
 	_check("... and comes off", [body[0].material_overlay == null, model.scale.x], [true, size])
+	_world.set_look({"kind": "player", "id": 7}, GILDED)
+	LookView.dress_player(p)
+	var hung: Array = p.visual.get_meta("look")[1]
+	p.recompute_stats()
+	_check("what a look hangs stays as it is while the hero's stats change", p.visual.get_meta("look")[1], hung)
+	# A body freed with an overlay on it has the renderer ask for materials that are gone.
+	var visual := p.visual
+	p.remove_child(visual)
+	_check("a body that leaves takes its look's overlay off first", body[0].material_overlay, null)
+	p.add_child(visual)
+	LookView.dress_player(p)
+	_check("... and is dressed again if it comes back", body[0].material_overlay != null, true)
+	_world.set_look({"kind": "player", "id": 7}, GILDED, false)
+	LookView.dress_player(p)
 
 	var rename := func(ctx: Dictionary) -> void:
 		ctx.text = "TEST %d" % ctx.player

@@ -139,7 +139,9 @@ on whatever the menu says, and stands for a packed one of the same id. In the co
   (`mods.reloaded` tells the mod). A script that does not compile is not taken: the old one runs on. What a reload
   cannot do it says: something no longer registered stays, `side` and `requires` of `mod.json`, level pieces and
   scenery, and `overrides/` of what is already loaded need a restart, and what the mod built on `hud.ready` or
-  `menu.ready` is rebuilt with the next match or menu.
+  `menu.ready` is rebuilt with the next match or menu. What the mod held is let go: its timers, its pause holds and
+  input captures and the scenes on screen. What it put into the world (solids, enemies, looks, modifiers) and the
+  values of its synced tables stay.
 - `mods` lists for every mod its errors (each place once), the problems found in it and the time its hook handlers
   took, here and on the server.
 
@@ -1196,6 +1198,7 @@ first: with something to fight it gets its turn as any enemy does (`turn.target`
 
 **Limits.** At most `ally_max` (a [rule](#rules), 40) allies at once; they do not count against the director's limit
 of enemies, so they never starve a run of them. An ally holds no camp, altar or objective, and goes with its level.
+An owner who reconnects gets their allies back.
 
 **The hook `enemy.target`** (server: `world, enemy`, mutable `target`) sees each choice, about five times a second per
 enemy, and only while somebody listens. Bosses keep to the players, though their attacks hit allies too.
@@ -1655,9 +1658,10 @@ api.on("ability.used", func(ctx: Dictionary) -> void:
 		world.ref_heal(ctx.caster, 5.0 * stacks))
 ```
 
-There is no `ability.before`: the owning client has already moved by the time the server would ask,
-so cancelling there would snap the player back. To block abilities, take the charges or mana away
-(or stun the player) before the frame arrives.
+There is no `ability.before` here: the owning client has already moved by the time the server would ask,
+so cancelling there would snap the player back. To refuse an ability or change its price, use
+`ability.check`, which both sides ask before anything happens (see
+[Whether an ability may be used](#whether-an-ability-may-be-used-and-its-price)).
 
 Weapons aim the same way; for melee there is `world.melee_targets(player, reach, half_angle)`, and
 `world.after(seconds, callable)` runs something later in match time (it waits while paused), e.g. when
@@ -2179,7 +2183,7 @@ that does not face -Z), `corpse` (seconds a dead one lies after its `death` clip
 ### A look on one body: `api.look` and `world.set_look`
 
 A look is registered once and put by the server on any enemy or player; every client draws it, also those who join
-later. A body wears as many as you put on it, and they go with the body.
+later. A body wears as many as you put on it, and they go with the body; a player who reconnects keeps them.
 
 ```gdscript
 func _mod_init() -> void:
@@ -3416,7 +3420,8 @@ A mode with a `planet` of its own begins its journey there. `level.choose` may s
 ### Options on the lobby's card
 
 Since API 1.18. `"options"` names settings of the mod (or `"other_mod.setting"`) that stand on the lobby's card while
-the mode is chosen: the host changes them there, the others see them. They have to be `"server": true` and not keys.
+the mode is chosen: the host changes them there, the others see them. They have to be `"server": true` and not keys,
+and have texts as any setting does (`SETTING_<MOD>_<ID>`, see [Settings of your own](#settings-of-your-own)).
 `"friendly_fire": true` or `false` makes that the mode's own rule, whatever the lobby's switch says.
 
 ```gdscript
@@ -3736,8 +3741,8 @@ during a run unless a handler lowers it.
 | `objective.done` | `world, id, objective`: an objective was marked done |
 | `currency.gain` | `world, player, id, reason` and mutable `amount, cancel`: a player is being paid a mod's currency (world.currencies.add) |
 | `object.pay` | `world, player, object, def_id, currency, price` and mutable `payers` ([{peer, amount}]), `cancel`: an object is being paid for; name others to share the price |
-| `item.before_take` | `world, player, item, reason` ("give": world.give_item, "pickup": off the ground, "pass": from another player, "check": world.take_refusal) and mutable `count, cancel, why` (translation key the player is told when refused): a player is about to get copies of an item. Also asked only to see, so do not count here: use "items.changed" |
-| `items.changed` | `world, player, item, before, after`: what a player has of an item changed, however: found, passed, dropped, taken, a new character |
+| `item.before_take` | `world, player` (body reference), `item, reason` ("give": world.give_item, "pickup": off the ground, "pass": from another player, "check": world.take_refusal) and mutable `count, cancel, why` (translation key the player is told when refused): a player is about to get copies of an item. Also asked only to see, so do not count here: use "items.changed" |
+| `items.changed` | `world, player` (body reference), `item, before, after`: what a player has of an item changed, however: found, passed, dropped, taken, a new character |
 | `item.passed` | `world, from, to, item, count`: one player handed items to another (world.pass_item) |
 | `run.record` | `world, player, over` and mutable `record`: what a player's profile is about to be given; put what your mod keeps under `record.mods[your id]` |
 | `damage.before` | `world, attacker, target, amount, type ("physical"/"magical"/"pure"), proc, tags, crits, cancel` |

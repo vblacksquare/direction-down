@@ -62,6 +62,7 @@ var motor_fields: Array = []
 ## The mods' paths and vehicles of moving platforms (Platforms): id -> func, id -> {"drive", "predict"}.
 var platform_paths: Dictionary = {}
 var platform_drives: Dictionary = {}
+var motor_owners: Dictionary = {} # name -> the mod that added it
 var level_pieces: Dictionary = {} # id -> LevelPieceDef
 var vfx: Dictionary = {}        # id -> VfxDef, the mods' visual effects and changes to the game's (Fx)
 var animations: Dictionary = {} # id -> AnimationDef, the mods' hero animations
@@ -343,8 +344,9 @@ func register_command(def: CommandDef) -> void:
 	commands[def.id] = def
 
 
-func register_motor_field(field: String, value: Variant) -> void:
+func register_motor_field(field: String, value: Variant, mod_id: String = "") -> void:
 	motor_state[field] = value
+	motor_owners[field] = mod_id
 	motor_fields = motor_state.keys()
 	motor_fields.sort()
 
@@ -502,6 +504,7 @@ func clear() -> void:
 	motor_fields.clear()
 	platform_paths.clear()
 	platform_drives.clear()
+	motor_owners.clear()
 	level_pieces.clear()
 	PieceSolid.forget()
 	map_objects.clear()

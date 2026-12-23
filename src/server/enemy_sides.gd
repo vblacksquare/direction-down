@@ -131,6 +131,14 @@ func set_side(i: int, p_side: String, owner_ref: Dictionary = {}) -> bool:
 	return true
 
 
+## A player who reconnects has a new peer id: what was theirs is theirs again.
+func owner_returned(was: int, now: int) -> void:
+	for i in owner.size():
+		if owner[i] == was and i < enemies.size and enemies.alive[i] == 1 and side[i] != HOSTILE:
+			owner[i] = now
+			_tell(i)
+
+
 func side_of(i: int) -> String:
 	return names[side[i]] if i >= 0 and i < enemies.size and enemies.alive[i] == 1 else ""
 

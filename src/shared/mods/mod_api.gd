@@ -356,12 +356,13 @@ func dial(d: Dictionary) -> DialDef:
 ## AbilityDef.predict, stays right after a correction. Belongs in a both-side mod.
 func motor_state(d: Dictionary) -> void:
 	for field: String in d:
-		if PlayerMotor.new_state().has(field):
+		# A mod that is run again declares its own anew.
+		if PlayerMotor.new_state().has(field) and Content.motor_owners.get(field) != mod.id:
 			Mods.report("%s: motor state \"%s\" is taken" % [mod.id, field])
 		elif typeof(d[field]) not in [TYPE_BOOL, TYPE_INT, TYPE_FLOAT, TYPE_VECTOR2, TYPE_VECTOR3]:
 			Mods.report("%s: motor state \"%s\" must be a bool, a number or a vector" % [mod.id, field])
 		else:
-			Content.register_motor_field(field, d[field])
+			Content.register_motor_field(field, d[field], mod.id)
 
 
 ## A way for a moving platform to go, told by time (`world.platforms.add({"path": {"func": id, "args": ...}})`):

@@ -88,22 +88,28 @@ static func hang(def: LookDef, world: Node, info: Dictionary) -> Node3D:
 
 ## Makes the meshes under `root` wear the look (null: nothing), and hangs its models: at a mount point of `points` on
 ## `skeleton`, or else at a place of a body `height` metres tall standing on the origin of `root`. Does nothing while
-## the look stays the same, unless `again`: there are new meshes to dress.
+## the look stays the same, unless `again`: there are new meshes to dress, and the models stay as they hang.
 static func dress(root: Node3D, look: Merged, world: Node, info: Dictionary, height: float,
 		skeleton: Skeleton3D = null, points: MountPoints = null, again: bool = false) -> void:
 	var had: Array = root.get_meta("look", ["", []])
 	var key := look.key if look else ""
-	if had[0] == key and not again:
+	var same: bool = had[0] == key
+	if same and not again:
 		return
-	for node: Node in had[1]:
-		if is_instance_valid(node):
-			node.get_parent().remove_child(node)
-			node.queue_free()
+	var hung: Array = had[1]
+	if not same:
+		for node: Node in hung:
+			if is_instance_valid(node):
+				node.get_parent().remove_child(node)
+				node.queue_free()
+		hung = []
 	var material := overlay(look) if look else null
-	var meshes := root.find_children("*", "MeshInstance3D", true, false)
-	for mi: MeshInstance3D in meshes:
+	for mi: MeshInstance3D in root.find_children("*", "MeshInstance3D", true, false):
 		# Of a hero only the body and what is worn: not its trails and wards.
 		if skeleton and mi.skin == null and not mi.has_meta("worn") and not mi.get_parent() is BoneAttachment3D:
+			continue
+		# What the look itself hangs keeps its own materials.
+		if hung.any(func(node: Node) -> bool: return is_instance_valid(node) and node.is_ancestor_of(mi)):
 			continue
 		if material:
 			if not mi.has_meta("unlooked"):
@@ -112,24 +118,38 @@ static func dress(root: Node3D, look: Merged, world: Node, info: Dictionary, hei
 		elif mi.has_meta("unlooked"):
 			mi.material_overlay = mi.get_meta("unlooked")
 			mi.remove_meta("unlooked")
-	var hung: Array = []
-	for def: LookDef in (look.hung if look else []):
-		var node := hang(def, world, info)
-		if node == null:
-			continue
-		var at: Array = points.named(str(def.point)) if skeleton and points and def.point is String else []
-		if not at.is_empty():
-			var bone := BoneAttachment3D.new()
-			skeleton.add_child(bone)
-			bone.bone_name = at[0].bone
-			node.transform = at[0].transform
-			bone.add_child(node)
-			hung.append(bone)
-		else:
-			node.position = point_offset(def.point, height)
-			root.add_child(node)
-			hung.append(node)
+	if not same:
+		for def: LookDef in (look.hung if look else []):
+			var node := hang(def, world, info)
+			if node == null:
+				continue
+			var at: Array = points.named(str(def.point)) if skeleton and points and def.point is String else []
+			if not at.is_empty():
+				var bone := BoneAttachment3D.new()
+				skeleton.add_child(bone)
+				bone.bone_name = at[0].bone
+				node.transform = at[0].transform
+				bone.add_child(node)
+				hung.append(bone)
+			else:
+				node.position = point_offset(def.point, height)
+				root.add_child(node)
+				hung.append(node)
 	root.set_meta("look", [key, hung])
+	# A body freed while it wears an overlay has the renderer ask for materials that are gone: take it off first.
+	if material and not root.has_meta("look_strips"):
+		root.set_meta("look_strips", true)
+		root.tree_exiting.connect(_strip.bind(root))
+
+
+## Gives the meshes under `root` their own overlay back.
+static func _strip(root: Node3D) -> void:
+	for mi: MeshInstance3D in root.find_children("*", "MeshInstance3D", true, false):
+		if mi.has_meta("unlooked"):
+			mi.material_overlay = mi.get_meta("unlooked")
+			mi.remove_meta("unlooked")
+	# Should it come back, it is dressed anew.
+	root.set_meta("look", ["", root.get_meta("look", ["", []])[1]])
 
 
 ## A hero's looks, as the Looks of its world have them. again: its model or what it wears is new.
