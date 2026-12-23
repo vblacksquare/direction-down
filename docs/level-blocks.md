@@ -159,9 +159,8 @@ slopes no steeper than about 35 degrees, vertical steps no higher than 1 m unles
 
 ## Special structures
 
-- **Cannon target** (`target`): the 3x3-block site where the players deploy the target marker for the
-  ship's incinerating cannon. For now a flat 3x3 square with a placeholder marker, placed by the generator
-  inside the map, away from the spawn.
+- **Cannon target** (`target`): the flat 3x3-block site the ship's incinerating cannon aims at, placed by the generator
+  inside the map, away from the spawn. `OrbitalSight` draws the mark on it.
 
 ## Game side
 

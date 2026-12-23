@@ -169,7 +169,8 @@ func _add_lasting() -> void:
 		_stage.add_child(weapon)
 
 
-## The sight, the shot and the landing zone, a hundredth of their size, and the void fog, which covers nothing yet.
+## The sight, the shot and the landing zone, a hundredth of their size, and the void fog and the fire, which cover
+## nothing yet.
 func _add_finale() -> void:
 	var sight := OrbitalSight.new()
 	sight.scale = Vector3.ONE * 0.01
@@ -182,6 +183,9 @@ func _add_finale() -> void:
 	var fog := VoidFog.new()
 	_stage.add_child(fog)
 	fog.show()
+	var fire := Hellfire.new()
+	_stage.add_child(fire)
+	fire.show()
 
 
 ## What every weather lets fall: it sets in in the middle of a fight. In view: their shaders put them round the camera.

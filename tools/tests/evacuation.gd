@@ -1,6 +1,6 @@
 extends Node
-## The way off the planet after the boss: the ship's shot, the landing zone that waits, the countdown one player starts,
-## the void fog closing in on the zone and poisoning in the last minute, who is saved; and on the client the sight that
+## The way off the planet after the boss: the ship aims and holds, the landing zone waits, the countdown one player starts,
+## the void fog closing in on the zone and poisoning in the last minute, who is saved, the shot that burns the rest; and on the client the sight that
 ## unfolds with the boss's health and the fog where the server has it. Exits with code 1 if a check fails.
 ##
 ## Usage: godot --headless --path . --script res://tools/tests/run.gd -- res://tools/tests/evacuation.gd
@@ -54,7 +54,7 @@ func _check_zone() -> void:
 	_kill_boss()
 	_check("the boss is dead, the run goes on", [_world.run_over, _evac.stage], [false, "charge"])
 	_place(_a, Vector3.ZERO)
-	_check("nobody leaves before the shot", _evac.try_leave(_a), false)
+	_check("nobody leaves before the zone is open", _evac.try_leave(_a), false)
 	_skip(2.9)
 	_check("the ship still aims", _evac.stage, "charge")
 	_skip(0.2)
@@ -162,10 +162,22 @@ func _check_end() -> void:
 	_world.run_time = _evac.ends_at - 0.1
 	_evac.step(DT)
 	_check("not over before the last moment", _world.run_over, false)
+	var beetle := _world.enemies.spawn(_world.enemies.defs[0].id, _at + Vector3(50.0, 0.0, 0.0), {}, 1.0)
 	_skip(0.2)
-	_check("the one in the zone wins the run", [_world.run_over, _ended], [true, [true]])
-	_check("... the other stays behind", [_ends, _a.alive, _b.alive], [[[[1], [2]]], true, false])
+	_check("those in the zone leave, the others stay behind", [_evac.stage, _ends], ["burning", [[[1], [2]]]])
+	_check("the ship has not fired yet", [_world.run_over, _b.alive, _evac.fire_radius(_evac.state(), _world.run_time)],
+		[false, true, 0.0])
+	_check("nothing hurts who has left", [_world.ref_invulnerable({"kind": "player", "id": 1}),
+		_world.ref_invulnerable({"kind": "player", "id": 2})], [true, false])
+	_skip(Evacuation.LIFT)
+	_check("the fire has not reached the other yet", [_b.alive, _world.enemies.alive[beetle]], [true, 1])
+	_skip(float(_evac.rules.burn) * Evacuation.SPREAD)
+	_check("... now it has, and the enemies too", [_b.alive, _world.enemies.alive_count], [false, 0])
+	_check("... not who has left", [_a.alive, _world.run_over], [true, false])
+	_skip(float(_evac.rules.burn))
+	_check("the run is won when the sector has burned", [_world.run_over, _ended], [true, [true]])
 	_world._reset_run()
+	_check("they can be hurt again", _world.ref_invulnerable({"kind": "player", "id": 1}), false)
 	_check("a new run knows nothing of it", _evac.stage, "none")
 
 
@@ -176,7 +188,9 @@ func _check_nobody() -> void:
 		_place(p, Vector3(40.0, 0.0, 0.0))
 	_world.run_time = _evac.ends_at - 0.01
 	_skip(0.1)
-	_check("nobody in the zone: lost", _ended, [false])
+	_check("nobody in the zone: the ship fires all the same", _evac.stage, "burning")
+	_skip(Evacuation.LIFT + float(_evac.rules.burn))
+	_check("... and it is lost", _ended, [false])
 	_world._reset_run()
 
 
@@ -196,7 +210,7 @@ func _check_view() -> void:
 	var view := client.evacuation_view
 	view.set_process(false)
 	view._process(0.1)
-	_check("no sight before the fight", view.deploy, 0.0)
+	_check("only the mark before the fight", [view.deploy, view.sight._mark.visible, _shown(view.sight._rings)], [0.0, true, 0])
 	var boss: Dictionary = client.boss_view.state
 	boss.merge({"stage": "fight", "hp": 100.0, "max_hp": 100.0}, true)
 	_watch(view, 6.0)
@@ -215,14 +229,12 @@ func _check_view() -> void:
 
 	_leave()
 	var s := _evac.state()
-	client.run_time = s.fires_at + 0.5
+	client.run_time = s.opens_at + 10.0
 	view.apply(s.merged({"stage": "charge"}, true))
 	view.apply(s.merged({"stage": "open"}, true))
-	_watch(view, 0.1)
-	_check("the shot stands", view.sight._shot[0].visible, true)
-	client.run_time = s.fires_at + 10.0
 	_watch(view, 4.0)
-	_check("... and is over, the zone stays", [view.sight._shot[0].visible, view.sight._wall.visible], [false, true])
+	_check("the gun is held on the zone, there is no shot", [view.sight._mark.visible, view.sight._shot[0].visible,
+		view.sight._wall.visible, view.fire.visible], [true, false, true, false])
 	_check("no fog yet", view.fog.visible, false)
 	client.run_time = s.ends_at - 90.0
 	view.apply(s)
@@ -234,10 +246,26 @@ func _check_view() -> void:
 	_check("... and everywhere when the zone is far", _area(Minimap.fog_shapes(Vector2(500, 0), 20.0, 90.0)),
 		PI * 90.0 * 90.0, 200.0)
 	_check("minutes and seconds", [EvacuationView.time_text(180.0), EvacuationView.time_text(59.2)], ["3:00", "1:00"])
+	client.run_time = s.ends_at + 1.0
+	view.apply(s.merged({"stage": "burning", "saved": [1]}, true))
+	_watch(view, 0.1)
+	_check("who was in the zone is gone, the others are not", [view.took(_a), view.took(_b)], [true, false])
+	_check("no shot before that", [view.sight._shot[0].visible, view.fire.visible], [false, false])
+	client.run_time = s.ends_at + Evacuation.LIFT + 1.0
+	_watch(view, 0.1)
+	_check("then it falls and the sector burns", [view.sight._shot[0].visible, view.fire.visible, view.fog.visible],
+		[true, true, false])
+	_check("the sight and the zone are gone", [view.sight._mark.visible, view.sight._wall.visible], [false, false])
+	var own := Transform3D(Basis.IDENTITY, _at + Vector3.UP)
+	client.run_time = s.ends_at + Evacuation.LIFT * 2.0
+	_watch(view, 0.1)
+	_check("the camera of who left has risen", view.camera_from(own, _a).origin.y - _at.y, EvacuationView.VIEW_UP, 0.1)
+	_check("... of who stayed has not", view.camera_from(own, _b), own)
 	view.apply(s.merged({"stage": "none"}, true))
 	boss.stage = "idle"
 	_watch(view, 3.0)
-	_check("a new run: all gone", [view.deploy, view.fog.visible, view.sight._wall.visible], [0.0, false, false])
+	_check("a new run: all gone", [view.deploy, view.fog.visible, view.fire.visible, view.sight._wall.visible],
+		[0.0, false, false, false])
 	client.free()
 
 
@@ -293,6 +321,10 @@ func _watch(view: EvacuationView, seconds: float) -> void:
 
 func _stacks(p: Player) -> int:
 	return Effects.stacks(_world, {"kind": "player", "id": p.peer_id}, "void_poison")
+
+
+func _shown(parts: Array[MeshInstance3D]) -> int:
+	return parts.filter(func(m: MeshInstance3D) -> bool: return m.visible).size()
 
 
 func _area(shapes: Array[PackedVector2Array]) -> float:

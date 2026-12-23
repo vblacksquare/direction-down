@@ -23,10 +23,7 @@ const HCELL := 0.5
 ## Terrain collision is built in chunks of this many metre squares per side.
 const CHUNK := 20
 
-## The cannon target site: how far in from the sides the marker is drawn, its line, and its beam.
-const TARGET_MARKER_INSET := 2.0
-const TARGET_LINE := 0.5
-const TARGET_BEAM_HEIGHT := 90.0
+## What marks the cannon target site (OrbitalSight draws it).
 const TARGET_COLOR := Color(1.0, 0.72, 0.15)
 
 ## The camera sees this far (the vista stands kilometres away); the haze hides most of it.
@@ -545,7 +542,6 @@ func _build_visuals(pieces: Array[LevelPieceDef], run_seed: int) -> void:
 		add_child(node)
 	for d: Array in layout.drawn_boxes:
 		_draw_box(Vector3(d[0], d[1], d[2]), Vector3(d[3], d[4], d[5]), d[6])
-	_target_marker()
 	_scatter = LevelScatter.new()
 	_scatter.name = "Scatter"
 	add_child(_scatter)
@@ -609,57 +605,6 @@ func _scene_of(piece: LevelPieceDef) -> PackedScene:
 			push_warning("[level] no model %s for piece %s" % [piece.glb, piece.id])
 		_scenes[piece.glb] = scene
 	return _scenes[piece.glb]
-
-
-## Placeholder of the cannon target: a glowing square outline and pad on the ground, and a beam of light.
-func _target_marker() -> void:
-	if target_rect.size == Vector2.ZERO:
-		return
-	var root := Node3D.new()
-	root.name = "TargetMarker"
-	root.position = target_center()
-	add_child(root)
-	var side := target_rect.size.x - TARGET_MARKER_INSET * 2.0
-	var pad := MeshInstance3D.new()
-	var plane := PlaneMesh.new()
-	plane.size = Vector2(side, side)
-	pad.mesh = plane
-	pad.material_override = _glass(Color(TARGET_COLOR, 0.12))
-	pad.position.y = 0.08
-	pad.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	root.add_child(pad)
-	var edge := Palette.glow(TARGET_COLOR, 3.0)
-	for dir in [Vector2.UP, Vector2.DOWN, Vector2.LEFT, Vector2.RIGHT]:
-		var strip := MeshInstance3D.new()
-		var bm := BoxMesh.new()
-		var along_x: bool = dir.y != 0.0
-		bm.size = Vector3(side if along_x else TARGET_LINE, 0.12, TARGET_LINE if along_x else side)
-		strip.mesh = bm
-		strip.material_override = edge
-		strip.position = Vector3(dir.x, 0.0, dir.y) * (side - TARGET_LINE) * 0.5 + Vector3(0.0, 0.1, 0.0)
-		strip.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		root.add_child(strip)
-	var beam := MeshInstance3D.new()
-	var cyl := CylinderMesh.new()
-	cyl.top_radius = 0.9
-	cyl.bottom_radius = 0.9
-	cyl.height = TARGET_BEAM_HEIGHT
-	cyl.radial_segments = 12
-	cyl.rings = 1
-	beam.mesh = cyl
-	beam.material_override = _glass(Color(TARGET_COLOR, 0.35))
-	beam.position.y = TARGET_BEAM_HEIGHT * 0.5
-	beam.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	root.add_child(beam)
-
-
-func _glass(color: Color) -> StandardMaterial3D:
-	var m := StandardMaterial3D.new()
-	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	m.cull_mode = BaseMaterial3D.CULL_DISABLED
-	m.albedo_color = color
-	return m
 
 
 ## The air of the planet. The first one: a pale hazy overcast sky with a world hanging in it, a low cold sun, depth haze, muted colour

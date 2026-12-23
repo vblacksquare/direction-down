@@ -776,7 +776,8 @@ func ref_invulnerable(r: Dictionary) -> bool:
 	if r.kind != "player":
 		return false
 	var p: Player = players.get(r.id)
-	return p != null and (p.god or float(p.motor["invuln_time"]) > 0.0)
+	return p != null and (p.god or float(p.motor["invuln_time"]) > 0.0
+		or (evacuation != null and evacuation.saved.has(r.id)))
 
 
 ## Armor added (or removed) by status effects.
