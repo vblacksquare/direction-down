@@ -2,13 +2,15 @@ class_name HudWidgets
 ## Small drawn parts of the HUD, in brush strokes and slabs of ink (see Ink).
 
 
-## Health: a thick stroke, the barrier after the health, and a trail of health just lost that catches up
+## Health: a stroke cut into quarters, the barrier after the health, and a trail of health just lost that catches up
 ## after a moment.
 class VitalBar:
 	extends Control
 
 	const TRAIL_DELAY := 0.45
 	const TRAIL_SPEED := 1.6  # of max health per second
+	const HEIGHT := 12.0
+	const PARTS := 4
 
 	var max_value := 100.0
 	var value := 100.0
@@ -19,7 +21,7 @@ class VitalBar:
 
 	func _init() -> void:
 		mouse_filter = Control.MOUSE_FILTER_IGNORE
-		custom_minimum_size = Vector2(0, 18)
+		custom_minimum_size = Vector2(0, HEIGHT)
 		resized.connect(queue_redraw)
 
 	func set_values(v: float, max_v: float, b: float, delta: float) -> void:
@@ -47,6 +49,7 @@ class VitalBar:
 		var r := Rect2(Vector2.ZERO, size)
 		var f := clampf(value / max_value, 0.0, 1.0)
 		var t := clampf(trail / max_value, 0.0, 1.0)
+		HudWidgets.paint_backing(item, r)
 		Ink.paint_stroke(item, r, UiStyle.track)
 		Ink.paint_stroke(item, r, UiStyle.hp_trail, f, t)
 		Ink.paint_stroke(item, r, UiStyle.blood if is_low() else UiStyle.hp, 0.0, f)
@@ -55,6 +58,97 @@ class VitalBar:
 			var b := clampf(barrier / max_value, 0.0, 1.0)
 			var start := minf(maxf(f, t), 1.0 - b)
 			Ink.paint_stroke(item, r, UiStyle.barrier, start, start + b)
+		for i in range(1, PARTS):
+			HudWidgets.paint_notch(self, r, float(i) / PARTS)
+
+
+## Mana: a thin stroke with a notch every 10 points, or every 20, 40... when there are too many of them.
+class ManaBar:
+	extends Control
+
+	const HEIGHT := 6.0
+	const STEP := 10.0
+	const MAX_PARTS := 10.0
+
+	var _value := 0.0
+	var _max := 1.0
+
+	func _init() -> void:
+		mouse_filter = Control.MOUSE_FILTER_IGNORE
+		custom_minimum_size = Vector2(0, HEIGHT)
+		resized.connect(queue_redraw)
+
+	func set_values(v: float, max_v: float) -> void:
+		max_v = maxf(max_v, 1.0)
+		if not is_equal_approx(v, _value) or not is_equal_approx(max_v, _max):
+			_value = v
+			_max = max_v
+			queue_redraw()
+
+	func _draw() -> void:
+		var item := get_canvas_item()
+		var r := Rect2(Vector2.ZERO, size)
+		HudWidgets.paint_backing(item, r)
+		Ink.paint_stroke(item, r, UiStyle.track, 0.0, 1.0, false, 1)
+		Ink.paint_stroke(item, r, UiStyle.mana, 0.0, clampf(_value / _max, 0.0, 1.0), false, 1)
+		var step := STEP
+		while _max / step > MAX_PARTS:
+			step *= 2.0
+		var at := step
+		while at < _max - 0.5:
+			HudWidgets.paint_notch(self, r, at / _max)
+			at += step
+
+
+## The status effects on the player: a scrap of ink each with the effect's sign and stacks, the seconds left beside it
+## and a stroke that runs out with them.
+class EffectRow:
+	extends Control
+
+	const CHIP := Vector2(48, 24)
+	## From one effect to the next: the seconds stand between them.
+	const STEP := Vector2(82, 28)
+	const COLUMNS := 4
+	const SIGN := 17.0
+
+	## Player.effects: effect number -> [seconds left, stacks, ...].
+	var _effects: Dictionary = {}
+
+	func _init() -> void:
+		mouse_filter = Control.MOUSE_FILTER_IGNORE
+		texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+
+	func update(effects: Dictionary) -> void:
+		if effects.is_empty() and _effects.is_empty():
+			return
+		_effects = effects.duplicate()
+		custom_minimum_size = Vector2(0.0, ceilf(float(effects.size()) / COLUMNS) * STEP.y)
+		queue_redraw()
+
+	func _draw() -> void:
+		var defs := Effects.defs()
+		var font := HudStyle.display()
+		var i := 0
+		for e: int in _effects:
+			var def := defs[e]
+			var left := float(_effects[e][0])
+			var stacks := int(_effects[e][1])
+			var color := def.color.lightened(0.25)
+			@warning_ignore("integer_division")
+			var at := Vector2(i % COLUMNS, i / COLUMNS) * STEP
+			i += 1
+			Ink.paint_slab(get_canvas_item(), Rect2(at, CHIP), UiStyle.ink, Vector2(3, 3), 1.5, e)
+			var box := Rect2(at + Vector2(4.0, 2.0), Vector2.ONE * SIGN)
+			var tex := HudStyle.icon(def.mod_id, "effect_" + def.id)
+			if tex:
+				draw_texture_rect(tex, box, false, Color.WHITE if HudStyle.is_picture(tex) else color)
+			else:
+				HudWidgets.centered(self, box, HudStyle.monogram(Describe.label(def.name_key, def.id)), 14, color)
+			if stacks > 1:
+				draw_string(font, at + Vector2(23.0, 16.0), "×%d" % stacks, HORIZONTAL_ALIGNMENT_LEFT, -1, 15, color)
+			Ink.paint_stroke(get_canvas_item(), Rect2(at + Vector2(2.0, CHIP.y - 4.0), Vector2(CHIP.x - 6.0, 4.0)), color,
+				0.0, clampf(left / maxf(def.duration, 0.01), 0.0, 1.0), false, e)
+			HudWidgets.outlined(self, at + Vector2(CHIP.x + 3.0, 17.0), HudWidgets.seconds(left), 17, UiStyle.bone)
 
 
 ## A thin stroke that runs dry to the right.
@@ -210,19 +304,75 @@ static func centered(on: Control, r: Rect2, text: String, font_size: int, color:
 		HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, color)
 
 
-## An ability: its icon on a slab of ink, the key under it. A ghostly stroke along the bottom means ready;
-## while it recharges the stroke grows back and the seconds left stand over the dimmed icon.
-class AbilitySlot:
-	extends VBoxContainer
+## A line of text with an edge of ink, readable over anything. `at`: the start of its base line, or its end when
+## `from_right`.
+static func outlined(on: Control, at: Vector2, text: String, font_size: int, color: Color, from_right := false) -> void:
+	var font := HudStyle.display()
+	if from_right:
+		at.x -= font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x
+	on.draw_string_outline(font, at, text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, 5, Color(UiStyle.ink, color.a))
+	on.draw_string(font, at, text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, color)
 
-	const SIZE := 68.0
+
+## Ink under a bar, so it is readable over bright ground.
+static func paint_backing(item: RID, r: Rect2) -> void:
+	Ink.paint_stroke(item, r.grow(3.0), Color(UiStyle.ink, 0.8), 0.0, 1.0, false, 3)
+
+
+## A cut through a bar at this share of its length, leaning like the stroke.
+static func paint_notch(on: Control, r: Rect2, share: float) -> void:
+	var x := r.position.x + r.size.x * share
+	on.draw_line(Vector2(x + r.size.y * 0.3, r.position.y), Vector2(x, r.end.y), UiStyle.ink, 2.0)
+
+
+## Darkens the part of a square that is still to come, clockwise from the top; `done`: 0 to 1.
+static func paint_sweep(on: Control, r: Rect2, done: float, color: Color) -> void:
+	var from := clampf(done, 0.0, 1.0) * TAU
+	var center := r.get_center()
+	# Every eighth of a turn is a corner or the middle of a side: between them the edge is straight.
+	for i in range(floori(from / (TAU / 8.0)), 8):
+		var a := maxf(from, i * TAU / 8.0)
+		var b := (i + 1) * TAU / 8.0
+		if b - a > 0.01:
+			on.draw_colored_polygon(PackedVector2Array([center, _on_square(r, a), _on_square(r, b)]), color)
+
+
+static func _on_square(r: Rect2, angle: float) -> Vector2:
+	var way := Vector2(sin(angle), -cos(angle))
+	return r.get_center() + way / maxf(absf(way.x), absf(way.y)) * r.size * 0.5
+
+
+## Seconds left: tenths only when they matter.
+static func seconds(t: float) -> String:
+	return "%.1f" % t if t < 10.0 else str(ceili(t))
+
+
+## The level of a skill in the corner of its icon: bright once it has been raised.
+static func paint_level(on: Control, level: int, text: String) -> void:
+	outlined(on, Vector2(2.0, 11.0), text, 13, UiStyle.bone if level > 1 else Color(UiStyle.bone, 0.7))
+
+
+## An ability: its icon on a slab of ink with the level and the mana cost in the corners, the key on a tag under it.
+## A ghostly stroke along the bottom means ready, one piece of it for each charge. With no charge left the icon is dark,
+## clears clockwise and shows the seconds left; without the mana for it, it says so.
+class AbilitySlot:
+	extends Control
+
+	const SIZE := 52.0
+	const TAG := 18.0
+	const TAG_GAP := 3.0
+	## With more charges than this the stroke is in one piece and a number counts them.
+	const MAX_PIECES := 6
+	## Seconds. A shorter cooldown would only flicker.
+	const BRIEF := 1.0
 
 	var def: AbilityDef
 	var _box: Control
-	var _key: Label
+	var _key := ""
 	var _tex: Texture2D
 	var _mono := ""
 	var _level := ""
+	var _level_number := 1
 	var _charges := 0
 	var _max_charges := 1
 	var _cd := 0.0
@@ -234,101 +384,156 @@ class AbilitySlot:
 	func _init(p_def: AbilityDef, key_text: String, level: int = 1) -> void:
 		def = p_def
 		_level = Describe.level(level)
+		_level_number = level
+		_key = key_text.to_upper()
 		mouse_filter = Control.MOUSE_FILTER_IGNORE
-		alignment = BoxContainer.ALIGNMENT_CENTER
-		add_theme_constant_override("separation", 4)
+		custom_minimum_size = Vector2(SIZE, SIZE + TAG_GAP + TAG)
 		_box = Control.new()
 		_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		_box.custom_minimum_size = Vector2(SIZE, SIZE)
+		_box.size = custom_minimum_size
 		_box.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 		_box.draw.connect(_draw_box)
 		add_child(_box)
-		_key = HudStyle.caption(19)
-		_key.text = key_text.to_upper()
-		_key.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		add_child(_key)
 		_tex = HudStyle.icon(def.mod_id, def.id)
 		_mono = HudStyle.monogram(Describe.label(def.name_key, def.id))
 
 	## state: [charges, seconds to the next charge, max charges], of a weapon more (WeaponDef).
 	## blocked: needs the weapon that is not in the hand (AbilityDef.armed).
 	func update(state: Array, mana: float, delta: float, blocked: bool = false) -> void:
-		var was_empty := _charges == 0
+		var had := _charges
 		_blocked = blocked
 		_charges = int(state[0])
 		_cd = float(state[1])
 		_max_charges = int(state[2])
 		_gauge = float(state[WeaponDef.GAUGE]) if def.weapon else 0.0
 		_no_mana = mana < def.mana_cost
-		if was_empty and _charges > 0 and is_inside_tree():
+		if _charges > had and is_inside_tree():
 			_flash = 1.0
 		_flash = maxf(_flash - delta * 2.2, 0.0)
 		_box.queue_redraw()
 
 	func _draw_box() -> void:
 		var r := Rect2(0, 0, SIZE, SIZE)
-		var item := _box.get_canvas_item()
-		# A weapon's swing-to-swing time would only flicker.
+		# A weapon's swing-to-swing time would only flicker, and so would a very short cooldown.
 		var w := def.weapon
-		var recharging := _charges < _max_charges and _cd > 0.0 and (w != null or not def.attack)
-		var brief := def.attack and w == null
+		var brief := w == null and (def.attack or def.cooldown < BRIEF)
+		var recharging := _charges < _max_charges and _cd > 0.0 and not brief
 		var usable := (_charges > 0 or brief) and not _no_mana and not _blocked
-		var icon_color := Color(UiStyle.bone, 1.0 if usable else 0.25)
+		var waiting := recharging and _charges == 0
+		var whole := def.cooldown
+		if w:
+			whole = w.cool_time if w.heat_time > 0.0 else w.reload_time
+		var done := 1.0 - clampf(_cd / maxf(whole, 0.01), 0.0, 1.0)
+		var icon_color := Color(UiStyle.bone, 1.0 if usable else (0.75 if waiting else 0.3))
 		if _flash > 0.0 and usable and not brief:
 			icon_color = UiStyle.bone.lerp(UiStyle.spirit, _flash)
-		HudWidgets.paint_icon(_box, r, _tex, _mono, icon_color, 36.0, def.id.length())
-		var line := Rect2(3.0, SIZE - 6.0, SIZE - 8.0, 7.0)
-		if recharging:
-			var whole := def.cooldown
-			if w:
-				whole = w.cool_time if w.heat_time > 0.0 else w.reload_time
-			Ink.paint_stroke(item, line, UiStyle.dim, 0.0,
-				1.0 - clampf(_cd / maxf(whole, 0.01), 0.0, 1.0), false, 2)
-			if _charges == 0:
-				HudWidgets.centered(_box, r, "%.1f" % _cd, 36, UiStyle.bone)
-		elif _gauge > 0.0:
+		HudWidgets.paint_icon(_box, r, _tex, _mono, icon_color, 28.0, def.id.length())
+		if waiting:
+			HudWidgets.paint_sweep(_box, r.grow(-3.0), done, Color(UiStyle.ink, 0.78))
+		_draw_stroke(Rect2(3.0, SIZE - 6.0, SIZE - 8.0, 6.0), usable, brief, done if recharging else 0.0)
+		if waiting:
+			_middle(HudWidgets.seconds(_cd), 25, UiStyle.bone)
+		elif _no_mana:
+			_middle(tr("HUD_NO_MANA").to_upper(), 16, UiStyle.mana)
+		HudWidgets.paint_level(_box, _level_number, _level)
+		if def.mana_cost > 0.0:
+			HudWidgets.outlined(_box, Vector2(SIZE - 3.0, 12.0), str(roundi(def.mana_cost)), 14, UiStyle.mana, true)
+		_draw_key(usable)
+
+	func _draw_stroke(line: Rect2, usable: bool, brief: bool, done: float) -> void:
+		var item := _box.get_canvas_item()
+		if _gauge > 0.0 and done <= 0.0:
 			# A bow being drawn, or the heat of a beam.
-			var hot := w.heat_time > 0.0 and _gauge > 0.75
+			var hot := def.weapon.heat_time > 0.0 and _gauge > 0.75
 			Ink.paint_stroke(item, line, UiStyle.dim, 0.0, 1.0, false, 2)
 			Ink.paint_stroke(item, line, UiStyle.blood if hot else UiStyle.spirit, 0.0, _gauge, false, 2)
-		elif usable:
-			var grow := _flash * 5.0 if not brief else 0.0
-			Ink.paint_stroke(item, line.grow_individual(0.0, grow * 0.5, 0.0, grow * 0.5), UiStyle.spirit, 0.0, 1.0, false, 2)
+			return
+		var pieces := _max_charges if _max_charges <= MAX_PIECES else 1
+		var full := _charges if pieces > 1 else int(_charges > 0 or brief)
+		var gap := 4.0 if pieces < 4 else 2.0
+		var width := (line.size.x - (pieces - 1) * gap) / pieces
+		for i in pieces:
+			var piece := Rect2(line.position + Vector2(i * (width + gap), 0.0), Vector2(width, line.size.y))
+			Ink.paint_stroke(item, piece, UiStyle.track, 0.0, 1.0, false, i + 2)
+			if i < full:
+				# The charge that has just come back swells.
+				var grow := _flash * 2.5 if i == full - 1 and usable and not brief else 0.0
+				Ink.paint_stroke(item, piece.grow_individual(0.0, grow, 0.0, grow),
+					UiStyle.spirit if usable else UiStyle.dim, 0.0, 1.0, false, i + 2)
+			elif i == full:
+				Ink.paint_stroke(item, piece, UiStyle.dim, 0.0, done, false, i + 2)
+		if _max_charges > MAX_PIECES:
+			HudWidgets.outlined(_box, Vector2(SIZE - 4.0, SIZE - 8.0), str(_charges), 16, UiStyle.spirit, true)
+
+	func _middle(text: String, font_size: int, color: Color) -> void:
+		var w := HudStyle.display().get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x
+		HudWidgets.outlined(_box, Vector2((SIZE - w) * 0.5, SIZE * 0.5 + font_size * 0.35), text, font_size, color)
+
+	func _draw_key(usable: bool) -> void:
 		var font := HudStyle.display()
-		_box.draw_string_outline(font, Vector2(4.0, 15.0), _level, HORIZONTAL_ALIGNMENT_LEFT, -1, 14, 5, UiStyle.ink)
-		_box.draw_string(font, Vector2(4.0, 15.0), _level, HORIZONTAL_ALIGNMENT_LEFT, -1, 14, UiStyle.dim)
-		if _max_charges > 1:
-			HudWidgets.centered(_box, Rect2(SIZE - 22.0, 2.0, 18.0, 20.0), str(_charges), 18, UiStyle.spirit)
+		var font_size := 15
+		# A long name of a key gets smaller letters: the tag must not reach the next slot.
+		while font_size > 9 and font.get_string_size(_key, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x > SIZE - 6.0:
+			font_size -= 1
+		var w := maxf(font.get_string_size(_key, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x + 10.0, TAG)
+		var tag := Rect2((SIZE - w) * 0.5, SIZE + TAG_GAP, w, TAG)
+		Ink.paint_slab(_box.get_canvas_item(), tag, UiStyle.bone if usable else UiStyle.bone.lerp(UiStyle.ink, 0.42),
+			Vector2(2, 2), 1.2, _key.length())
+		HudWidgets.centered(_box, tag, _key, font_size, UiStyle.ink)
 
 
-## An inborn skill that works by itself: a smaller icon without a key or a stroke, for there is nothing to press.
+## An inborn skill that works by itself: a smaller icon with its level and without a key, for there is nothing to press.
+## One that follows the mana (ItemDef.mana_stats) shows what it gives right now, a penalty in blood.
 class PassiveIcon:
 	extends Control
 
 	## Two of them, one over the other, are as tall as an AbilitySlot with its key.
-	const SIDE := 44.0
-	const GAP := 6
+	const SIDE := 35.0
+	const GAP := 3
 	const MAX_COLUMNS := 5
 
+	var _def: ItemDef
 	var _tex: Texture2D
 	var _mono := ""
 	var _level := ""
-	var _seed := 0
+	var _level_number := 1
+	## What the first of its mana_stats gives now, "" for a passive that has none.
+	var _bonus := ""
+	var _share := 0.0
 
 	func _init(def: ItemDef, level: int) -> void:
 		mouse_filter = Control.MOUSE_FILTER_IGNORE
 		custom_minimum_size = Vector2(SIDE, SIDE)
 		texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+		_def = def
 		_tex = HudStyle.icon(def.mod_id, def.id)
 		_mono = HudStyle.monogram(Describe.label(def.name_key, def.id))
-		_level = str(level) if level > 1 else ""
-		_seed = def.id.length()
+		_level = Describe.level(level)
+		_level_number = level
+
+	## `full`: the share of his mana the player has.
+	func update(full: float) -> void:
+		if _def.mana_stats.is_empty():
+			return
+		var stat_id: String = _def.mana_stats.keys()[0]
+		var stat: StatDef = Content.stats.get(stat_id)
+		var share := _def.mana_share(full)
+		if stat == null or (is_equal_approx(share, _share) and _bonus != ""):
+			return
+		_share = share
+		_bonus = Describe.amount(roundf(float(_def.mana_stats[stat_id]) * _level_number * share), stat.unit, true)
+		queue_redraw()
 
 	func _draw() -> void:
-		HudWidgets.paint_icon(self, Rect2(0, 0, SIDE, SIDE), _tex, _mono, Color(UiStyle.bone, 0.8), 26.0, _seed)
-		var font := HudStyle.display()
-		draw_string_outline(font, Vector2(3.0, 13.0), _level, HORIZONTAL_ALIGNMENT_LEFT, -1, 14, 5, UiStyle.ink)
-		draw_string(font, Vector2(3.0, 13.0), _level, HORIZONTAL_ALIGNMENT_LEFT, -1, 14, UiStyle.dim)
+		HudWidgets.paint_icon(self, Rect2(0, 0, SIDE, SIDE), _tex, _mono, Color(UiStyle.bone, 0.85), 21.0, _def.id.length())
+		if _bonus != "":
+			var color := UiStyle.spirit if _share >= 0.0 else UiStyle.blood
+			var line := Rect2(2.0, SIDE - 5.0, SIDE - 6.0, 5.0)
+			Ink.paint_stroke(get_canvas_item(), line, UiStyle.track, 0.0, 1.0, false, 2)
+			Ink.paint_stroke(get_canvas_item(), line, color, 0.0, minf(absf(_share), 1.0), false, 2)
+			var w := HudStyle.display().get_string_size(_bonus, HORIZONTAL_ALIGNMENT_LEFT, -1, 14).x
+			HudWidgets.outlined(self, Vector2((SIDE - w) * 0.5, SIDE - 7.0), _bonus, 14, color)
+		HudWidgets.paint_level(self, _level_number, _level)
 
 
 ## The charge of a throw round the crosshair: an arc on either side that grows from below; full, both flare up and
@@ -366,81 +571,6 @@ class ChargeArc:
 			draw_arc(Vector2.ZERO, radius, from, from + way * HALF_ARC * 2.0, 24, Color(UiStyle.ink, 0.55), 6.0, true)
 			draw_arc(Vector2.ZERO, radius, from, from + way * HALF_ARC * 2.0 * _charge, 24,
 				UiStyle.spirit if full else Color(UiStyle.bone, 0.85), 5.0 if full else 3.0, true)
-
-
-## A movement skill (AbilityDef.movement: the strafe), apart from the ability bar: a stroke per charge that is
-## ghostly when the charge is ready and grows while it comes back, with the key and the level under them.
-class MovementGauge:
-	extends Control
-
-	const PIP := Vector2(42, 8)
-	const GAP := 6.0
-	const HEIGHT := 34.0
-	const KEY_FONT := 19
-	const LEVEL_FONT := 14
-	const LEVEL_GAP := 8.0
-
-	var def: AbilityDef
-	var _key := ""
-	var _level := ""
-	var _charges := 0
-	var _max_charges := 1
-	var _cd := 0.0
-	var _no_mana := false
-	var _flash := 0.0
-
-	func _init(p_def: AbilityDef, key_text: String, level: int = 1) -> void:
-		def = p_def
-		mouse_filter = Control.MOUSE_FILTER_IGNORE
-		_key = key_text.to_upper()
-		_level = Describe.level(level)
-		_resize()
-
-	## state: [charges, seconds to the next charge, max charges] (the same as AbilitySlot.update).
-	func update(state: Array, mana: float, delta: float) -> void:
-		var had := _charges
-		_charges = int(state[0])
-		_cd = float(state[1])
-		if int(state[2]) != _max_charges:
-			_max_charges = int(state[2])
-			_resize()
-		_no_mana = mana < def.mana_cost
-		if _charges > had and is_inside_tree():
-			_flash = 1.0
-		_flash = maxf(_flash - delta * 2.5, 0.0)
-		queue_redraw()
-
-	func _resize() -> void:
-		custom_minimum_size = Vector2(maxf(_pips_width(), _width(_key, KEY_FONT) + LEVEL_GAP + _width(_level, LEVEL_FONT)), HEIGHT)
-
-	func _width(text: String, font_size: int) -> float:
-		return HudStyle.display().get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x
-
-	func _pips_width() -> float:
-		return _max_charges * PIP.x + (_max_charges - 1) * GAP
-
-	func _draw() -> void:
-		var item := get_canvas_item()
-		var x := (size.x - _pips_width()) / 2.0
-		for i in _max_charges:
-			var r := Rect2(x + i * (PIP.x + GAP), 0.0, PIP.x, PIP.y)
-			# Ink under the stroke keeps it readable over bright ground.
-			Ink.paint_stroke(item, r.grow(2.5), Color(UiStyle.ink, 0.7), 0.0, 1.0, false, i)
-			if i < _charges:
-				var grow := _flash * 4.0 if i == _charges - 1 else 0.0
-				Ink.paint_stroke(item, r.grow_individual(0.0, grow * 0.5, 0.0, grow * 0.5),
-					UiStyle.dim if _no_mana else UiStyle.spirit, 0.0, 1.0, false, i)
-			elif i == _charges and _cd > 0.0:
-				Ink.paint_stroke(item, r, UiStyle.dim, 0.0,
-					1.0 - clampf(_cd / maxf(def.cooldown, 0.01), 0.0, 1.0), false, i)
-		var font := HudStyle.display()
-		var w := _width(_key, KEY_FONT) + LEVEL_GAP
-		var p := Vector2((size.x - w - _width(_level, LEVEL_FONT)) / 2.0, HEIGHT - 5.0)
-		draw_string_outline(font, p, _key, HORIZONTAL_ALIGNMENT_LEFT, -1, KEY_FONT, 5, Color(UiStyle.ink, 0.7))
-		draw_string(font, p, _key, HORIZONTAL_ALIGNMENT_LEFT, -1, KEY_FONT, UiStyle.bone)
-		p.x += w
-		draw_string_outline(font, p, _level, HORIZONTAL_ALIGNMENT_LEFT, -1, LEVEL_FONT, 5, Color(UiStyle.ink, 0.7))
-		draw_string(font, p, _level, HORIZONTAL_ALIGNMENT_LEFT, -1, LEVEL_FONT, UiStyle.dim)
 
 
 ## A torn slash of blood round the middle of the screen, on the side a hit came from. Fades out.

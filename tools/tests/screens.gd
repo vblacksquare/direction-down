@@ -153,7 +153,7 @@ func _check_hover() -> void:
 		_check_text(tip)
 	var screen := hud.get_viewport().get_visible_rect()
 	var parts: Array[Control] = sheet._panels.duplicate()
-	parts.append_array([hud._abilities, hud._movement, hud._own[0]])
+	parts.append_array([hud._abilities, hud._own[0]])
 	for i in parts.size():
 		_check("part %d is on the screen" % i, screen.grow(1.0).encloses(parts[i].get_global_rect()), true)
 		for j in i:
@@ -257,9 +257,22 @@ func _check_cursor_key() -> void:
 	hud._process(0.016)
 	for i in 3:
 		await get_tree().process_frame
-	_check("the bar: weapons, passives, the special", hud._abilities.get_children(),
-		[hud._slots["spear_throw"], hud._slots["hand_bolt"], hud._passives, hud._slots["ghost_grasp"]])
-	_check("... all in one row", hud._slots["ghost_grasp"].position.y, hud._slots["spear_throw"].position.y)
+	_check("the bar: weapons, the strafe, passives, the special", hud._abilities.get_children(),
+		[hud._slots["spear_throw"], hud._slots["hand_bolt"], hud._movement, hud._passives, hud._slots["ghost_grasp"]])
+	_check("... all in one row", [hud._slots["ghost_grasp"].position.y, hud._movement.position.y],
+		[hud._slots["spear_throw"].position.y, hud._slots["spear_throw"].position.y])
+	hud.refresh_items()
+	for i in 2:
+		await get_tree().process_frame
+	_check("... in the same order when made anew", hud._abilities.get_children(),
+		[hud._slots["spear_throw"], hud._slots["hand_bolt"], hud._movement, hud._passives, hud._slots["ghost_grasp"]])
+	_check_passive_bonus(hud, me)
+	_check_effect_row(hud, me)
+	hud._process(0.016)
+	await get_tree().process_frame
+	var vitals := hud._own[0].get_global_rect()
+	_check("the health takes a quarter of the screen's width at most", vitals.size.x <= 288.0 and vitals.size.y <= 130.0, true)
+	_check("... and stays on it", hud.get_viewport().get_visible_rect().encloses(vitals), true)
 	_check("... with every inborn skill without a key", hud._passives.get_child_count(), 5)
 	_check("... and it stands no taller for them", hud._passives.get_combined_minimum_size().y
 		<= hud._slots["spear_throw"].get_combined_minimum_size().y + 1.0, true)
@@ -286,6 +299,33 @@ func _check_cursor_key() -> void:
 	_check("let go: the mouse is the hero's again", me.sheet_open, false)
 	remove_child(hud)
 	hud.queue_free()
+
+
+## Every passive tells its level; the one that follows the mana, what it gives now.
+func _check_passive_bonus(hud: Hud, me: Player) -> void:
+	var icons: Dictionary = {}
+	for icon: HudWidgets.PassiveIcon in hud._passives.get_children():
+		icons[icon._def.id] = icon
+		_check("%s: its level" % icon._def.id, icon._level, "Ур. 1")
+	var seen: Array[String] = []
+	for share: float in [1.0, 0.46, 0.3, 0.1]:
+		me.mana = me.stats["max_mana"] * share
+		hud._process(0.016)
+		seen.append(icons["ghost_tide"]._bonus)
+	_check("the tide follows the mana", seen, ["+25%", "+6%", "0%", "-7%"])
+	_check("the others have no number", icons["ghostliness"]._bonus, "")
+	me.mana = me.stats["max_mana"]
+
+
+## More effects than fit in a row go on in the next.
+func _check_effect_row(hud: Hud, me: Player) -> void:
+	hud._process(0.016)
+	_check("no effects: no room taken", hud._effects.custom_minimum_size.y, 0.0)
+	for e in 5:
+		me.effects[e] = [2.1, 2, 1.0]
+	hud._process(0.016)
+	_check("five effects: two rows", hud._effects.custom_minimum_size.y, 2.0 * HudWidgets.EffectRow.STEP.y)
+	me.effects.clear()
 
 
 ## A run that starts, or a server that goes away, takes the settings page with it: what was changed stays.
@@ -437,8 +477,7 @@ func _check_full_bars() -> void:
 	var abilities := hud._abilities.get_global_rect()
 	_check("a full item bar stays clear of the boss's health", items.intersects(hud._boss_bar.get_global_rect()), false)
 	_check("many abilities stay on screen", view.encloses(abilities), true)
-	_check("... clear of the movement skills and the health", [abilities.intersects(hud._movement.get_global_rect()),
-		abilities.intersects(hud._own[0].get_global_rect())], [false, false])
+	_check("... clear of the health", abilities.intersects(hud._own[0].get_global_rect()), false)
 	remove_child(hud)
 	hud.queue_free()
 

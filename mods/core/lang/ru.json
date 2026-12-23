@@ -351,6 +351,7 @@
 	"DESC_FULL_MANA": "%s %s при полной мане",
 	"DESC_PER_LEVEL": "(%s за уровень)",
 	"HUD_LEVEL": "Ур. %d",
+	"HUD_NO_MANA": "Мана",
 	"SHEET_EFFECTS": "Бафы и дебафы",
 	"SHEET_NO_EFFECTS": "Сейчас ничего не действует.",
 	"TIP_KEY": "Способность · [%s]",

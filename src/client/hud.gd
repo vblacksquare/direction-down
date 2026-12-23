@@ -14,6 +14,8 @@ const COMBAT_DIM := 0.38
 const HIT_RANGE := 12.0
 ## Size of the boss's health between the panels of the open sheet.
 const BOSS_BAR_SHRUNK := 0.62
+## Between the slots of the ability bar, pixels.
+const SLOT_GAP := 8
 
 var world: World
 var _gold_label: Label
@@ -33,18 +35,20 @@ var _team: Dictionary = {}
 var _hp_label: Label
 var _hp_max_label: Label
 var _barrier_label: Label
-var _effects_label: RichTextLabel
+var _effects: HudWidgets.EffectRow
 var _hp_bar: HudWidgets.VitalBar
-var _mana_bar: HudWidgets.ThinBar
+var _mana_bar: HudWidgets.ManaBar
 var _mana_label: Label
 var _abilities: HFlowContainer
 var _charge: HudWidgets.ChargeArc
-## Movement skills (the strafe), apart from the ability bar.
+## Movement skills (the strafe), on the ability bar after the weapons.
 var _movement: HBoxContainer
-## ability id -> AbilitySlot, or MovementGauge for a movement skill
+## ability id -> AbilitySlot
 var _slots: Dictionary = {}
 ## Inborn skills that work by themselves, on the ability bar before the special.
 var _passives: GridContainer
+## What _refresh_abilities has put on the bar, to be made anew; the movement skills' box stays.
+var _bar_entries: Array[Control] = []
 ## What of the HUD can be pointed at -> func() -> Dictionary, its tip (HoverTip).
 var _tips: Dictionary = {}
 var _toasts: VBoxContainer
@@ -159,73 +163,61 @@ func _ready() -> void:
 
 	_covered.assign([gold, _items_box, timer_strip, _team_box])
 
-	# Bottom left: health, barrier, effects, mana.
-	var vitals := InkPanel.make(Vector4(28, 4, 64, 8), Vector2(0, 56), 3, Vector4(40, 0, 0, 0))
-	vitals.custom_minimum_size = Vector2(440, 0)
-	_pin(vitals, Control.PRESET_BOTTOM_LEFT, Vector2(0, -24), Control.GROW_DIRECTION_END, Control.GROW_DIRECTION_BEGIN)
+	# Bottom left: effects, health, barrier, mana. No slab under them: they carry their own edge of ink.
+	var vitals := VBoxContainer.new()
+	# The lines of the display face are taller than its digits: the rows may overlap a little.
+	vitals.add_theme_constant_override("separation", -2)
+	vitals.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	vitals.custom_minimum_size = Vector2(224, 0)
+	_pin(vitals, Control.PRESET_BOTTOM_LEFT, Vector2(26, -16), Control.GROW_DIRECTION_END, Control.GROW_DIRECTION_BEGIN)
 	root.add_child(vitals)
-	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", 12)
-	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	vitals.add_child(row)
-	_hp_label = HudStyle.caption(72)
-	row.add_child(_hp_label)
-	var vbox := VBoxContainer.new()
-	vbox.alignment = BoxContainer.ALIGNMENT_CENTER
-	vbox.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	vbox.add_theme_constant_override("separation", 4)
-	vbox.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	row.add_child(vbox)
-	var facts := HBoxContainer.new()
-	facts.add_theme_constant_override("separation", 10)
-	facts.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	vbox.add_child(facts)
-	_hp_max_label = HudStyle.caption(18, UiStyle.dim)
-	facts.add_child(_hp_max_label)
-	_barrier_label = HudStyle.caption(18, UiStyle.barrier)
-	facts.add_child(_barrier_label)
-	_effects_label = RichTextLabel.new()
-	_effects_label.bbcode_enabled = true
-	_effects_label.fit_content = true
-	_effects_label.scroll_active = false
-	_effects_label.autowrap_mode = TextServer.AUTOWRAP_OFF
-	_effects_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_effects_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_effects_label.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	_effects_label.add_theme_font_override("normal_font", HudStyle.display())
-	_effects_label.add_theme_font_size_override("normal_font_size", 17)
-	facts.add_child(_effects_label)
-	_covered.append(_effects_label)
+	_effects = HudWidgets.EffectRow.new()
+	vitals.add_child(_effects)
+	_covered.append(_effects)
+	var numbers := HBoxContainer.new()
+	numbers.add_theme_constant_override("separation", 6)
+	numbers.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	vitals.add_child(numbers)
+	_hp_label = _edged(42)
+	numbers.add_child(_hp_label)
+	_hp_max_label = _edged(18, Color(UiStyle.bone, 0.8))
+	numbers.add_child(_hp_max_label)
+	_barrier_label = _edged(18, UiStyle.barrier)
+	numbers.add_child(_barrier_label)
+	# On the base line of the big number.
+	var face := HudStyle.display()
+	for l: Label in [_hp_max_label, _barrier_label]:
+		l.size_flags_vertical = Control.SIZE_SHRINK_END
+		l.custom_minimum_size.y = face.get_height(18) + face.get_descent(42) - face.get_descent(18)
 	_hp_bar = HudWidgets.VitalBar.new()
-	vbox.add_child(_hp_bar)
+	vitals.add_child(_hp_bar)
 	var mana_row := HBoxContainer.new()
-	mana_row.add_theme_constant_override("separation", 8)
+	mana_row.add_theme_constant_override("separation", 10)
 	mana_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	vbox.add_child(mana_row)
-	_mana_bar = HudWidgets.ThinBar.new(UiStyle.mana, 9)
+	vitals.add_child(mana_row)
+	_mana_bar = HudWidgets.ManaBar.new()
 	_mana_bar.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_mana_bar.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	mana_row.add_child(_mana_bar)
-	_mana_label = HudStyle.caption(18, UiStyle.mana)
+	_mana_label = _edged(17, UiStyle.mana)
 	mana_row.add_child(_mana_label)
 
-	# Bottom right: abilities, five to a row, further rows above (a mod may add any number).
+	# Bottom right: abilities, seven to a row, further rows above (a mod may add any number).
 	_abilities = HFlowContainer.new()
-	_abilities.custom_minimum_size = Vector2(5 * HudWidgets.AbilitySlot.SIZE + 4 * 10, 0)
+	_abilities.custom_minimum_size = Vector2(7 * HudWidgets.AbilitySlot.SIZE + 6 * SLOT_GAP, 0)
 	_abilities.alignment = FlowContainer.ALIGNMENT_END
 	_abilities.reverse_fill = true
-	_abilities.add_theme_constant_override("h_separation", 10)
-	_abilities.add_theme_constant_override("v_separation", 10)
+	_abilities.add_theme_constant_override("h_separation", SLOT_GAP)
+	_abilities.add_theme_constant_override("v_separation", SLOT_GAP)
 	_abilities.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_pin(_abilities, Control.PRESET_BOTTOM_RIGHT, Vector2(-24, -22), Control.GROW_DIRECTION_BEGIN, Control.GROW_DIRECTION_BEGIN)
+	_pin(_abilities, Control.PRESET_BOTTOM_RIGHT, Vector2(-26, -10), Control.GROW_DIRECTION_BEGIN, Control.GROW_DIRECTION_BEGIN)
 	root.add_child(_abilities)
 
-	# Bottom centre: the movement skills (the strafe), on their own.
+	# Among them the movement skills (the strafe): a box of their own, so a mod can take them elsewhere.
 	_movement = HBoxContainer.new()
-	_movement.add_theme_constant_override("separation", 18)
+	_movement.add_theme_constant_override("separation", SLOT_GAP)
 	_movement.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_pin(_movement, Control.PRESET_CENTER_BOTTOM, Vector2(0, -26), Control.GROW_DIRECTION_BOTH, Control.GROW_DIRECTION_BEGIN)
-	root.add_child(_movement)
+	_abilities.add_child(_movement)
 
 	# Bottom centre, above: the item just picked up.
 	_pickup = InkPanel.make(Vector4(34, 8, 42, 8), Vector2(14, 14), 4)
@@ -311,7 +303,7 @@ func _ready() -> void:
 	spectator_panel = SpectatorPanel.new()
 	_pin(spectator_panel, Control.PRESET_CENTER_BOTTOM, Vector2(0, -24), Control.GROW_DIRECTION_BOTH, Control.GROW_DIRECTION_BEGIN)
 	root.add_child(spectator_panel)
-	_own.assign([vitals, _abilities, _movement, crosshair])
+	_own.assign([vitals, _abilities, crosshair])
 
 	_sheet = StatSheet.new()
 	_sheet.drop_requested.connect(func(item_id: String) -> void: world.request_drop(item_id))
@@ -338,11 +330,11 @@ func _ready() -> void:
 	_part("health_number", _hp_label, "vitals")
 	_part("health_max", _hp_max_label, "vitals")
 	_part("barrier", _barrier_label, "vitals")
-	_part("effects", _effects_label, "vitals")
+	_part("effects", _effects, "vitals")
 	_part("health_bar", _hp_bar, "vitals")
 	_part("mana", mana_row, "vitals")
 	_part("abilities", _abilities)
-	_part("movement", _movement)
+	_part("movement", _movement, "abilities")
 	_part("pickup", _pickup)
 	_part("boss_bar", _boss_bar)
 	_part("evacuation_bar", _evacuation_bar)
@@ -409,11 +401,11 @@ func _update(delta: float) -> void:
 	_hp_max_label.text = "/ %d" % roundi(max_hp)
 	_barrier_label.visible = barrier >= 1.0
 	_barrier_label.text = "+%d" % roundi(barrier)
-	_mana_bar.set_ratio(p.mana / maxf(p.stats["max_mana"], 1.0))
+	_mana_bar.set_values(p.mana, p.stats["max_mana"])
 	_mana_label.text = str(floori(p.mana))
 	_gold_label.text = tr("HUD_GOLD") % int(p.gold)
 	_update_abilities(p, delta)
-	_update_effects(p)
+	_effects.update(p.effects)
 	_update_combat(p, barrier, delta)
 	_update_sheet(p)
 	if world.evacuation_view:
@@ -579,28 +571,33 @@ func pickup(def: ItemDef) -> void:
 	_pickup_tween.tween_callback(func() -> void: _pickup.visible = false)
 
 
-## The bar in order: what is pressed, what works by itself, the special.
+## The bar in order: weapons and other abilities, movement skills, what works by itself, the special.
 func _refresh_abilities(p: Player) -> void:
-	for c in _abilities.get_children() + _movement.get_children():
+	for c in _bar_entries:
 		c.queue_free()
+	_bar_entries.clear()
 	_slots.clear()
+	# The movement skills' box, or what a mod has put in its place.
+	var kept := _abilities.get_children().filter(func(c: Node) -> bool: return not c.is_queued_for_deletion())
 	var levels := Abilities.owned(p.items)
 	var specials: Array[Control] = []
+	var has_movement := false
 	for id: String in p.ability_state:
 		var def: AbilityDef = Content.abilities[id]
-		var slot: Control
-		var level := int(levels.get(id, 1))
+		var slot := HudWidgets.AbilitySlot.new(def, AbilityBinds.key_text(id), int(levels.get(id, 1)))
+		_bar_entries.append(slot)
 		if def.movement:
-			slot = HudWidgets.MovementGauge.new(def, AbilityBinds.key_text(id), level)
 			_movement.add_child(slot)
+			has_movement = true
+		elif def.special:
+			specials.append(slot)
 		else:
-			slot = HudWidgets.AbilitySlot.new(def, AbilityBinds.key_text(id), level)
-			if def.special:
-				specials.append(slot)
-			else:
-				_abilities.add_child(slot)
+			_abilities.add_child(slot)
 		_slots[id] = slot
 		_tips[slot] = func() -> Dictionary: return HoverTip.of_ability(def, p.items)
+	_movement.visible = has_movement
+	for c: Node in kept:
+		_abilities.move_child(c, -1)
 	_add_passives(p)
 	for slot in specials:
 		_abilities.add_child(slot)
@@ -615,6 +612,7 @@ func _add_passives(p: Player) -> void:
 	_passives.add_theme_constant_override("v_separation", HudWidgets.PassiveIcon.GAP)
 	_passives.visible = not passives.is_empty()
 	_abilities.add_child(_passives)
+	_bar_entries.append(_passives)
 	for item_id: String in passives:
 		var def: ItemDef = Content.items[item_id]
 		var level := int(passives[item_id])
@@ -636,24 +634,11 @@ func _update_abilities(p: Player, delta: float) -> void:
 		var s: Variant = p.ability_state.get(id)
 		if s == null:
 			continue
-		if _slots[id] is HudWidgets.AbilitySlot:
-			var def: AbilityDef = Content.abilities[id]
-			_slots[id].update(s, p.mana, delta, def.armed and (out or winding and def.weapon == null))
-		else:
-			_slots[id].update(s, p.mana, delta)
-
-
-func _update_effects(p: Player) -> void:
-	var parts: Array[String] = []
-	var defs := Effects.defs()
-	for e: int in p.effects:
-		var def := defs[e]
-		var stacks := int(p.effects[e][1])
-		parts.append("[color=#%s]%s%s[/color]" % [def.color.lightened(0.25).to_html(false), tr(def.name_key).to_upper(),
-			" ×%d" % stacks if stacks > 1 else ""])
-	var text := "[right]%s[/right]" % "   ".join(parts) if not parts.is_empty() else ""
-	if _effects_label.text != text:
-		_effects_label.text = text
+		var def: AbilityDef = Content.abilities[id]
+		_slots[id].update(s, p.mana, delta, def.armed and (out or winding and def.weapon == null))
+	if _passives:
+		for icon: HudWidgets.PassiveIcon in _passives.get_children():
+			icon.update(p.mana / maxf(p.stats["max_mana"], 1.0))
 
 
 ## The other players: name and a health stroke; dim when dead.
@@ -728,6 +713,14 @@ func hide_run_summary() -> void:
 	run_screen.visible = false
 	if not menu_open and not console_open and not OS.has_feature("movie"):
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+
+
+## A number with an edge of ink, for what stands on no slab.
+static func _edged(size: int, color: Color = UiStyle.bone) -> Label:
+	var l := HudStyle.caption(size, color)
+	l.add_theme_color_override("font_outline_color", UiStyle.ink)
+	l.add_theme_constant_override("outline_size", 6)
+	return l
 
 
 ## Pins `c` at `offset` from an anchor point; it grows from there in the given directions.
