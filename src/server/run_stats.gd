@@ -58,6 +58,18 @@ func clear() -> void:
 	_new_id()
 
 
+## Everybody's records, for a saved run.
+func state() -> Dictionary:
+	return _players.duplicate(true)
+
+
+## The records of a saved run, under its id: a profile credits a run once however often it is gone on with.
+func restore(id: String, players: Dictionary) -> void:
+	run_id = id
+	_players = players.duplicate(true)
+	_names.clear()
+
+
 func _new_id() -> void:
 	run_id = Crypto.new().generate_random_bytes(8).hex_encode()
 

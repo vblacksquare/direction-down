@@ -571,8 +571,8 @@ static func _time(ctx: Dictionary) -> Array:
 	world.run_time = maxf(Commands.amount(ctx.args.seconds, world.run_time), 0.0)
 	if world.run_time < before:
 		# What waits for a moment of the run would wait for it to come round again.
-		world._difficulty_floor = 1.0
-		world._growth_ahead = 0.0
+		world.difficulty_floor = 1.0
+		world.growth_ahead = 0.0
 		world.pickups._last_drop.clear()
 		for entry: Dictionary in world.pickups.list.values():
 			entry.erase("lands_at")

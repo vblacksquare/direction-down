@@ -113,6 +113,8 @@ func change_settings(peer: int, values: Dictionary) -> bool:
 	if not open or not members.has(peer) or not members[peer].host:
 		print("[server] refused a change of settings by peer %d" % peer)
 		return false
+	if _resumed():
+		return false
 	settings.merge(world.unlocks.filter_settings(values, settings.modifiers))
 	apply_settings()
 	_broadcast()
@@ -122,6 +124,8 @@ func change_settings(peer: int, values: Dictionary) -> bool:
 ## Puts the settings, after the mods' say, into effect.
 func apply_settings() -> void:
 	settings.apply_hooks()
+	if _resumed():
+		settings.merge(world.keeper.run_settings())
 	world.apply_settings(settings)
 	Net.player_limit = settings.max_players
 
@@ -132,7 +136,8 @@ func start() -> void:
 	countdown = 0.0
 	world.awaiting_players = true
 	print("[server] lobby: the run starts")
-	var next := world.stages.choose("run")
+	# A saved run goes on from the level it was saved on.
+	var next := world.stages.info if _resumed() else world.stages.choose("run")
 	var other := not world.stages.is_current(next)
 	if other:
 		world.stages.info = next
@@ -178,7 +183,12 @@ func current_state() -> Dictionary:
 		var m: Dictionary = members[peer]
 		list.append([peer, Net.accepted_peers.get(peer, "?"), m.character, m.ready, m.host])
 	return {"open": open, "countdown": countdown, "settings": settings.to_dict(),
-		"host_known": host_secret != "", "members": list}
+		"host_known": host_secret != "", "members": list, "resumed": _resumed()}
+
+
+## A saved run waits in the lobby or is being played: its settings are not to be changed.
+func _resumed() -> bool:
+	return world.keeper != null and world.keeper.resuming
 
 
 func _known_character(id: String) -> String:

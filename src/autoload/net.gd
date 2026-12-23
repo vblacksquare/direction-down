@@ -143,7 +143,7 @@ func find_free_port() -> int:
 
 ## Starts the dedicated server as a separate headless process of the same executable.
 ## It keeps running if this client crashes; it exits by itself once nobody is connected.
-func launch_local_server(port: int) -> bool:
+func launch_local_server(port: int, more: PackedStringArray = []) -> bool:
 	var exe := OS.get_executable_path()
 	var a := PackedStringArray()
 	if OS.has_feature("editor"):
@@ -152,9 +152,10 @@ func launch_local_server(port: int) -> bool:
 	a.append("--invulnerable")  # TEMP: players don't die in local games while enemies are being tuned.
 	for key in ["mods-dir", "mods-cfg", "mod-set", ModSet.BROKEN_ARG, "config", "no-lobby", "lobby-countdown", "max-players",
 			"max-enemies", "friendly-fire", "mode", "difficulty", "modifiers", "server-name", "no-announce", "mod-dev",
-			"mod-setting"]:
+			"mod-setting", "run-save", "continue"]:
 		if has_arg(key):
 			a.append("--%s=%s" % [key, arg(key)])
+	a.append_array(more)
 	_local_secret = Crypto.new().generate_random_bytes(16).hex_encode()
 	_local_server_port = port
 	OS.set_environment(HOST_SECRET_ENV, _local_secret)
@@ -182,6 +183,15 @@ func host_secret_for(address: String, info: Dictionary = {}) -> String:
 	_local_secret = record.secret
 	_record_local_server()
 	return _local_secret
+
+
+## Whether the local server this game started is still there.
+func local_server_running() -> bool:
+	return local_server_pid > 0 and OS.is_process_running(local_server_pid)
+
+
+func local_address() -> String:
+	return "127.0.0.1:%d" % _local_server_port
 
 
 func stop_local_server() -> void:
@@ -279,6 +289,8 @@ func _c_hello(protocol: int, p_name: String, mod_signature: Array) -> void:
 	var details := {}
 	if protocol != protocol_id():
 		reason = "REJECT_PROTOCOL"
+	elif server_info.has("refuse"):
+		reason = server_info.refuse
 	elif player_limit > 0 and accepted_peers.size() >= player_limit:
 		reason = "REJECT_FULL"
 	else:

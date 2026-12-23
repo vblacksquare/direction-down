@@ -33,6 +33,10 @@ var _in_lobby := false
 var _info: Dictionary = {}
 ## Port of the server left by a crashed game that "Play" is trying to join; 0 when not trying.
 var _rejoin_port := 0
+## The local server being started is to go on with the saved run.
+var _go_on := false
+## The host left others playing on its local server.
+var _left_others := false
 
 
 func _ready() -> void:
@@ -107,6 +111,11 @@ func _run_server() -> void:
 	var run_seed := int(Net.arg("seed", str(randi())))
 	var settings := MatchSettings.new()
 	settings.load_from(Modpack.config_path(), Net.args)
+	var going_on := _saved_run(settings)
+	if going_on.is_empty():
+		return  # quitting: the saved run cannot be read
+	if not going_on.save.is_empty():
+		run_seed = int(going_on.save.seed)
 	# More room than any limit, so that one too many is told why.
 	var err := Net.start_server(port, MatchSettings.MAX_PLAYERS + 4)
 	if err != OK:
@@ -116,12 +125,16 @@ func _run_server() -> void:
 	var with_lobby := not Net.has_arg("no-lobby")
 	Net.server_info = {"seed": run_seed, "modpack": modpack.mods, "lobby": with_lobby,
 		"mods": _mod_list(modpack.mods)}
+	if going_on.refuse != "":
+		Net.server_info["refuse"] = going_on.refuse
 	world = World.new()
 	world.name = "World"
 	add_child(world)
 	GameModeDef.select(settings.mode)
 	RunOptions.select(settings.to_dict())
-	world.setup_server(run_seed)
+	world.setup_server(run_seed, going_on.save)
+	# A server that could not go on with the save it was asked for must leave it as it is.
+	world.keeper.path = "" if going_on.refuse != "" else RunSave.server_path(Net.args)
 	world.entered.connect(console.player_entered)
 	world.load_control.set_budget(settings.tick_budget_ms)
 	# Only the game's own local server has a host: the game handed it the secret.
@@ -146,6 +159,35 @@ func _run_server() -> void:
 		if not announcer.start():
 			print("[server] no free port to answer those who look for servers")
 	print("[server] listening on %d, seed %d" % [port, run_seed])
+
+
+## The saved run to go on with (--continue, or "continue" among the settings of server.cfg): {"save": RunSave's, {} for a
+## new run, "refuse": what a local server tells its player who asked for a save that cannot be read}. {}: the server
+## stops, so that nothing takes that save's place.
+func _saved_run(settings: MatchSettings) -> Dictionary:
+	if not settings.continue_run:
+		return {"save": {}, "refuse": ""}
+	var path := RunSave.path_of(Net.args)
+	var found := RunSave.load_file(path)
+	if found.error == "":
+		found.error = RunKeeper.unfit(found.save)
+	if found.error == "":
+		# What is the run's own wins; how many may join is the server's, except where its host chose it.
+		var saved: Dictionary = found.save
+		settings.merge({"mode": saved.level.mode, "difficulty": saved.level.options.difficulty,
+			"modifiers": saved.level.options.modifiers, "friendly_fire": saved.settings.friendly_fire})
+		if Net.has_arg("local"):
+			settings.merge({"max_players": saved.settings.max_players, "max_enemies": saved.settings.max_enemies})
+		return {"save": saved, "refuse": ""}
+	if Net.has_arg("local"):
+		printerr("[server] cannot go on with the saved run %s: %s" % [path, found.error])
+		return {"save": {}, "refuse": RunSave.error_key(found.error)}
+	if found.error == "none":
+		print("[server] no saved run at %s yet: a new one" % path)
+		return {"save": {}, "refuse": ""}
+	printerr("[server] cannot go on with the saved run %s: %s. Move the file away to start a new run." % [path, found.error])
+	get_tree().quit(1)
+	return {}
 
 
 ## The modpack must describe what this server actually runs, or clients cannot match it.
@@ -215,6 +257,7 @@ func _show_menu() -> void:
 		add_child(layer)
 		layer.add_child(menu)
 		menu.play_requested.connect(_on_play)
+		menu.continue_requested.connect(_on_continue)
 		menu.connect_requested.connect(func(pname: String, address: String) -> void:
 			Profile.set_choice(pname, Net.arg("character"))
 			Net.player_name = pname
@@ -233,9 +276,19 @@ func _show_menu() -> void:
 	menu.get_parent().visible = true
 
 
-func _on_play(pname: String) -> void:
+## Go on with the saved run. A local server of this game that still runs it (the host left and others play on) is
+## gone back to instead.
+func _on_continue(pname: String) -> void:
+	_on_play(pname, true)
+
+
+func _on_play(pname: String, go_on: bool = false) -> void:
 	Profile.set_choice(pname, Net.arg("character"))
 	Net.player_name = pname
+	_go_on = go_on
+	if go_on and _left_others and Net.local_server_running():
+		_connect(Net.local_address())
+		return
 	# A game that crashed leaves its server running: its host goes back to it.
 	var port := LocalServerRecord.find_orphan()
 	if port < 0:
@@ -260,10 +313,11 @@ func _give_up_rejoin() -> void:
 
 
 func _start_local_server() -> void:
+	_left_others = false
 	menu.set_status(tr("MENU_STARTING_SERVER"))
 	# A port of our own: on the default one an older game's server may be listening, and we would join it.
 	var port := Net.find_free_port()
-	if port < 0 or not Net.launch_local_server(port):
+	if port < 0 or not Net.launch_local_server(port, ["--continue"] if _go_on else []):
 		menu.set_failure(tr("MENU_CONNECT_FAILED") % "localhost")
 		return
 	await get_tree().create_timer(1.0).timeout
@@ -302,8 +356,8 @@ func _on_connection_failed() -> void:
 	_join_failed(tr("JOIN_FAILED_NO_ANSWER") % _address)
 
 
-## Says why joining did not work and offers to try the same server again.
-func _join_failed(text: String) -> void:
+## Says why joining did not work and, unless it is no use, offers to try the same server again.
+func _join_failed(text: String, retry: bool = true) -> void:
 	var address := _address
 	_deadline = 0
 	_address = ""
@@ -313,7 +367,8 @@ func _join_failed(text: String) -> void:
 		return
 	_show_menu()
 	menu.set_failure(text)
-	menu.open_join_failed(text).retry_requested.connect(_connect.bind(address))
+	if retry:
+		menu.open_join_failed(text).retry_requested.connect(_connect.bind(address))
 
 
 func _on_welcomed(info: Dictionary) -> void:
@@ -461,6 +516,9 @@ func _on_rejected(reason: String, details: Dictionary) -> void:
 	if _rejoin_port > 0 and parts[0] == "REJECT_PROTOCOL":
 		_give_up_rejoin.call_deferred()
 		return
+	# The server this game started cannot read the save: it is of no use.
+	if parts[0].begins_with("REJECT_SAVE"):
+		Net.stop_local_server.call_deferred()
 	_rejoin_port = 0
 	_deadline = 0
 	var text := tr(parts[0])
@@ -472,7 +530,8 @@ func _on_rejected(reason: String, details: Dictionary) -> void:
 	if Net.has_arg("bot"):
 		get_tree().quit(2)
 		return
-	_join_failed(tr("MENU_REJECTED") % text)
+	# A server of ours that cannot read the save has been stopped: there is nothing to try again.
+	_join_failed(tr("MENU_REJECTED") % text, not parts[0].begins_with("REJECT_SAVE"))
 
 
 ## Handles a mod mismatch. Returns false if there is nothing to offer.
@@ -596,6 +655,11 @@ func _close_game_menu(back_to_game: bool = true) -> void:
 ## Leaves the run for the main menu. A server this client started goes on while others play on it.
 func _leave_game() -> void:
 	_close_game_menu(false)
+	if world and Net.local_server_pid > 0 and not world.run_over:
+		_left_others = world.players.size() > 1
+		# Alone, the run stops here: going on with it starts from the save, as the pause menu said.
+		if not _left_others:
+			Net.stop_local_server()
 	Net.server_lost.disconnect(_on_server_lost)
 	Net.disconnect_from_server()
 	Net.server_lost.connect(_on_server_lost)

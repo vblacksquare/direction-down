@@ -3,7 +3,7 @@ extends RefCounted
 ## The server's settings of a match: player limit, friendly fire and enemy limit.
 ##
 ## And the game mode, the difficulty and the modifiers (RunOptions). A dedicated server takes them from the "settings" object of its config file (server.cfg) and from
-## --max-players=N, --max-enemies=N and --friendly-fire[=false], --mode=ID, --difficulty=ID and --modifiers=ID,ID,
+## --max-players=N, --max-enemies=N and --friendly-fire[=false], --mode=ID, --difficulty=ID, --modifiers=ID,ID and --continue,
 ## which win over the file. A local server's host
 ## changes them in the lobby. Mods may change them through the "server.settings" hook.
 
@@ -26,6 +26,9 @@ var tick_budget_ms := LoadControl.DEFAULT_BUDGET_MS
 var server_name := ""
 ## Whether it answers them at all ("announce": false, --no-announce). Both only at the start.
 var announce := true
+## Go on with the saved run if there is one (RunSave): --continue, or "continue" among the settings of the config file.
+## Fixed at the start like the budget.
+var continue_run := false
 
 
 ## Takes over the known keys of `values` that have a fitting type, within their limits; the rest is ignored
@@ -71,10 +74,14 @@ func load_from(config_path: String, args: Dictionary) -> void:
 				server_name = Chat.clean(data.settings.server_name).left(Discovery.MAX_NAME)
 			if data.settings.get("announce") is bool:
 				announce = data.settings.announce
+			if data.settings.get("continue") is bool:
+				continue_run = data.settings.continue
 	if args.has("server-name"):
 		server_name = Chat.clean(str(args["server-name"])).left(Discovery.MAX_NAME)
 	if args.has("no-announce"):
 		announce = false
+	if args.has("continue"):
+		continue_run = str(args.continue) not in ["false", "0", "off"]
 	if args.has("tick-budget"):
 		tick_budget_ms = maxf(float(args["tick-budget"]), 0.0)
 	var values := {}

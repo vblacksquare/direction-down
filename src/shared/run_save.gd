@@ -1,0 +1,360 @@
+class_name RunSave
+## The saved run: one readable JSON file that the server writes as the players arrive on a planet (RunKeeper), and that
+## the main menu reads to offer going on with it. Plain data and the file only; what the game makes of it is the
+## server's.
+##
+## The file may be old, cut short or edited by hand, so nothing of it is used before check() has gone over all of it: a
+## save is taken whole or not at all.
+##
+## Written beside the old file and renamed over it: a crash while writing leaves the old one.
+
+const FORMAT := "direction_down_run"
+const VERSION := 1
+const DEFAULT_PATH := "user://run_save.json"
+## A file this big is no save of ours.
+const MAX_BYTES := 4 * 1024 * 1024
+## The most players a save holds, those who left included.
+const MAX_PLAYERS := 64
+const MAX_NAME := 48
+## The most entries a list or dictionary holds, and how deep a mod's data may go.
+const MAX_ENTRIES := 4096
+const MAX_DEPTH := 16
+## The most values of all mods' data together.
+const MAX_VALUES := 50000
+## Stands for "full health" where the game holds an endless number.
+const FULL_HEALTH := 1.0e9
+
+
+## Collects what is wrong while the values are read: after the first fault the result is thrown away.
+class Reader:
+	var ok := true
+
+	func fail() -> void:
+		ok = false
+
+	func table(v: Variant, most: int = MAX_ENTRIES) -> Dictionary:
+		if v is Dictionary and (v as Dictionary).size() <= most:
+			return v
+		fail()
+		return {}
+
+	func list(v: Variant, most: int = MAX_ENTRIES) -> Array:
+		if v is Array and (v as Array).size() <= most:
+			return v
+		fail()
+		return []
+
+	func text(v: Variant, most: int = 128) -> String:
+		if v is String and (v as String).length() <= most:
+			return v
+		fail()
+		return ""
+
+	func flag(v: Variant) -> bool:
+		if v is bool:
+			return v
+		fail()
+		return false
+
+	func number(v: Variant, least: float = 0.0, most: float = 1.0e12) -> float:
+		if (v is float or v is int) and is_finite(float(v)) and float(v) >= least and float(v) <= most:
+			return float(v)
+		fail()
+		return least
+
+	func whole(v: Variant, least: int = 0, most: int = 1000000000) -> int:
+		var out := number(v, least, most)
+		if out != floorf(out):
+			fail()
+		return int(out)
+
+	## Name -> a whole number.
+	func counts(v: Variant, least: int = 0) -> Dictionary:
+		var out := {}
+		var from := table(v)
+		for key: Variant in from:
+			out[text(key)] = whole(from[key], least)
+		return out
+
+
+## Where the run is saved: --run-save=PATH, else the ordinary file.
+static func path_of(args: Dictionary) -> String:
+	return str(args.get("run-save", DEFAULT_PATH))
+
+
+## Where this server saves, "" for nowhere: a test run (a --test-… switch, --quit-after-sec, --autoplay) must not
+## take the place of a player's saved run unless it names a file of its own.
+static func server_path(args: Dictionary) -> String:
+	if not args.has("run-save") and args.keys().any(func(k: String) -> bool:
+			return k.begins_with("test-") or k == "quit-after-sec" or k == "autoplay"):
+		return ""
+	return path_of(args)
+
+
+## Whether there is anything where the run is saved, readable or not.
+static func exists(path: String) -> bool:
+	return FileAccess.file_exists(path) or FileAccess.file_exists(path + ".tmp")
+
+
+## {"error": "", "save": Dictionary} or {"error": "none", "broken", "version" or "mods"} and an empty save.
+static func load_file(path: String) -> Dictionary:
+	var source := path
+	if not FileAccess.file_exists(source):
+		# Stopped between removing the old file and renaming the new one.
+		source = path + ".tmp"
+		if not FileAccess.file_exists(source):
+			return {"error": "none", "save": {}}
+	var raw: Variant = _read(source)
+	if raw == null:
+		return {"error": "broken", "save": {}}
+	return check(raw)
+
+
+## The id of the run in the file, "" if there is none to be read.
+static func run_of(path: String) -> String:
+	var raw: Variant = _read(path)
+	return str((raw as Dictionary).get("run_id", "")) if raw != null else ""
+
+
+static func _read(path: String) -> Variant:
+	var file := FileAccess.open(path, FileAccess.READ)
+	if file == null or file.get_length() > MAX_BYTES:
+		return null
+	var json := JSON.new()
+	if json.parse(file.get_as_text()) != OK or not json.data is Dictionary:
+		return null
+	return json.data
+
+
+## False if it could not be written. What the reader would refuse is never put over an older save.
+static func write(path: String, save: Dictionary) -> bool:
+	var text := JSON.stringify(save, "\t", false, true)
+	var read_back: Variant = JSON.parse_string(text)
+	if text.to_utf8_buffer().size() > MAX_BYTES or not read_back is Dictionary or check(read_back).error != "":
+		return false
+	var tmp := path + ".tmp"
+	var file := FileAccess.open(tmp, FileAccess.WRITE)
+	if file == null:
+		return false
+	file.store_string(text)
+	file.flush()
+	var ok := file.get_error() == OK
+	file.close()
+	return ok and DirAccess.rename_absolute(tmp, path) == OK
+
+
+static func remove(path: String) -> void:
+	for p: String in [path, path + ".tmp"]:
+		if FileAccess.file_exists(p):
+			DirAccess.remove_absolute(p)
+
+
+## The mods that decide how a run plays: those a server runs.
+static func mods_here() -> Array:
+	var out: Array = []
+	for info: ModInfo in Mods.loaded:
+		if info.side != "client":
+			out.append({"id": info.id, "version": info.version, "side": info.side})
+	return out
+
+
+## Whether this process runs the mods of the save. A client does not load the server's own mods, so it compares only
+## the mods of both sides; the server compares all.
+static func mods_match(saved: Array, mine: Array, server: bool) -> bool:
+	var names := func(mods: Array) -> Array:
+		var out: Array = []
+		for m: Dictionary in mods:
+			if server or m.side == "both":
+				out.append("%s@%s" % [m.id, m.version])
+		out.sort()
+		return out
+	return names.call(saved) == names.call(mine)
+
+
+## The save inside `raw`, with nothing but what is known and of the right kind.
+static func check(raw: Dictionary) -> Dictionary:
+	if str(raw.get("format")) != FORMAT:
+		return {"error": "broken", "save": {}}
+	var version: Variant = raw.get("version")
+	if not (version is float or version is int) or int(version) != VERSION:
+		return {"error": "version", "save": {}}
+	var r := Reader.new()
+	var save := {"format": FORMAT, "version": VERSION, "run_id": r.text(raw.get("run_id"), 32),
+		"saved_at": r.whole(raw.get("saved_at"), 0, 1 << 52), "seed": r.whole(raw.get("seed"), 0, 1 << 52),
+		"objects_rng": r.text(raw.get("objects_rng"), 24), "time": r.number(raw.get("time")),
+		"difficulty": r.number(raw.get("difficulty")), "floor": r.number(raw.get("floor")),
+		"growth": r.number(raw.get("growth"), -1.0e12)}
+	if not str(save.objects_rng).is_valid_int():
+		r.fail()
+
+	var mods: Array = []
+	for entry: Variant in r.list(raw.get("mods")):
+		var mod := r.table(entry)
+		mods.append({"id": r.text(mod.get("id")), "version": r.text(mod.get("version")), "side": r.text(mod.get("side"))})
+	save["mods"] = mods
+
+	var level := r.table(raw.get("level"))
+	var options := r.table(level.get("options"))
+	var modifiers: Array = []
+	for id: Variant in r.list(options.get("modifiers")):
+		modifiers.append(r.text(id))
+	save["level"] = {"seed": r.whole(level.get("seed"), -(1 << 52), 1 << 52), "stage": r.whole(level.get("stage"), 0, 100000),
+		"cleared": r.whole(level.get("cleared"), 0, 100000), "planet": r.text(level.get("planet")),
+		"data": _plain(r, level.get("data"), 0, [MAX_VALUES]), "mode": r.text(level.get("mode")),
+		"options": {"difficulty": r.text(options.get("difficulty")), "modifiers": modifiers}}
+	if not save.level.data is Dictionary:
+		r.fail()
+
+	var settings := r.table(raw.get("settings"))
+	save["settings"] = {"friendly_fire": r.flag(settings.get("friendly_fire")),
+		"max_players": r.whole(settings.get("max_players"), 1), "max_enemies": r.whole(settings.get("max_enemies"))}
+
+	var alarms: Array = []
+	for id: Variant in r.list(raw.get("alarms")):
+		alarms.append(r.text(id))
+	save["alarms"] = alarms
+
+	var players := {}
+	var listed := r.table(raw.get("players"), MAX_PLAYERS)
+	for pname: Variant in listed:
+		players[r.text(pname, MAX_NAME)] = _player(r, r.table(listed[pname]))
+	save["players"] = players
+
+	var stats := {}
+	var recorded := r.table(raw.get("stats"), MAX_PLAYERS * 4)
+	for pname: Variant in recorded:
+		stats[r.text(pname, MAX_NAME)] = _record(r, r.table(recorded[pname]))
+	save["stats"] = stats
+
+	var facts := {}
+	var counted := r.table(raw.get("facts"), MAX_PLAYERS * 4)
+	for pname: Variant in counted:
+		facts[r.text(pname, MAX_NAME)] = r.counts(counted[pname], -1000000000)
+	save["facts"] = facts
+
+	var budget := [MAX_VALUES]
+	var mod_data := {}
+	var kept := r.table(raw.get("mod_data"))
+	for id: Variant in kept:
+		mod_data[r.text(id)] = _plain(r, kept[id], 0, budget)
+	save["mod_data"] = mod_data
+	if players.is_empty():
+		r.fail()
+	return {"error": "", "save": save} if r.ok else {"error": "broken", "save": {}}
+
+
+static func _player(r: Reader, from: Dictionary) -> Dictionary:
+	var out := {"character": r.text(from.get("character")), "items": r.counts(from.get("items"), 0),
+		"gold": r.number(from.get("gold")), "hp": r.number(from.get("hp")), "mana": r.number(from.get("mana")),
+		"alive": r.flag(from.get("alive")), "waiting": r.flag(from.get("waiting")),
+		"own_size": r.number(from.get("own_size"), 0.0, 100.0), "own_time": r.number(from.get("own_time"), 0.0, 100.0)}
+	for key: String in ["barrier", "barrier_time"]:
+		var values: Array[float] = []
+		for v: Variant in r.list(from.get(key), 3):
+			values.append(r.number(v))
+		if values.size() != 3:
+			r.fail()
+		out[key] = values
+	return out
+
+
+## A player's record of the run (RunStats).
+static func _record(r: Reader, from: Dictionary) -> Dictionary:
+	var sources := {}
+	var listed := r.table(from.get("sources"))
+	for id: Variant in listed:
+		sources[r.text(id)] = r.number(listed[id], -1.0e12)
+	var dots := {}
+	var effects := r.table(from.get("dot_items"))
+	for id: Variant in effects:
+		dots[r.text(id)] = r.text(effects[id])
+	var found := {}
+	for id: Variant in r.table(from.get("found")):
+		found[r.text(id)] = true
+	return {"kills": r.whole(from.get("kills")), "damage": r.number(from.get("damage")),
+		"taken": r.number(from.get("taken")), "deaths": r.whole(from.get("deaths")),
+		"picked": r.whole(from.get("picked")), "sources": sources, "dot_items": dots,
+		"last_hit": _foe(r, from.get("last_hit")), "killer": _foe(r, from.get("killer")),
+		"played": r.flag(from.get("played")), "play_time": r.number(from.get("play_time")), "found": found,
+		"enemies_killed": r.counts(from.get("enemies_killed")), "bosses_beaten": r.counts(from.get("bosses_beaten"))}
+
+
+## {} or an enemy that hit a player: {"enemy", "items", ("elite")}.
+static func _foe(r: Reader, v: Variant) -> Dictionary:
+	var from := r.table(v)
+	if from.is_empty():
+		return {}
+	var out := {"enemy": r.text(from.get("enemy")), "items": r.counts(from.get("items"))}
+	if from.has("elite"):
+		out["elite"] = r.text(from.get("elite"))
+	return out
+
+
+## A copy of a value of plain kinds (nothing, yes or no, numbers, text, lists, dictionaries with text keys), no deeper
+## than MAX_DEPTH and of no more than `budget` values. Anything else is a fault.
+static func _plain(r: Reader, v: Variant, depth: int, budget: Array) -> Variant:
+	budget[0] -= 1
+	if depth > MAX_DEPTH or budget[0] < 0:
+		r.fail()
+		return null
+	if v == null or v is bool or v is int:
+		return v
+	if v is float:
+		if not is_finite(v):
+			r.fail()
+		return v
+	if v is String or v is StringName:
+		return r.text(str(v), 65536)
+	if v is Array:
+		var out: Array = []
+		for item: Variant in v:
+			out.append(_plain(r, item, depth + 1, budget))
+		return out
+	if v is Dictionary:
+		var table := {}
+		for key: Variant in v:
+			if not (key is String or key is StringName):
+				r.fail()
+				continue
+			table[str(key)] = _plain(r, (v as Dictionary)[key], depth + 1, budget)
+		return table
+	r.fail()
+	return null
+
+
+## {"ok": false} if `v` is not plain, else {"ok": true, "value": its copy}. `budget`: how many values are left, taken
+## from as they are copied.
+static func plain_copy(v: Variant, budget: Array = [MAX_VALUES]) -> Dictionary:
+	var r := Reader.new()
+	var left := [budget[0]]
+	var out: Variant = _plain(r, v, 0, left)
+	if r.ok:
+		budget[0] = left[0]
+	return {"ok": r.ok, "value": out if r.ok else null}
+
+
+## What the main menu says of a save: where the run stands, how hard it is and who was in it.
+static func summary(save: Dictionary) -> String:
+	var level: Dictionary = save.level
+	var seconds := int(save.time)
+	var planet := PlanetDef.title_of(Content.planets.get(level.planet))
+	var lines: PackedStringArray = [str(TranslationServer.translate("SAVE_WHERE")) % [int(level.stage) + 1,
+		planet if planet != "" else str(level.planet), "%d:%02d" % [seconds / 60, seconds % 60]]]
+	var mode: GameModeDef = Content.modes.get(level.mode)
+	var how: PackedStringArray = []
+	if mode and mode.id != GameModeDef.STORY:
+		how.append(Describe.t(mode.name_key))
+	var options := RunOptions.text_of(level.options)
+	how.append(options if options != "" else str(TranslationServer.translate("SAVE_NORMAL")))
+	lines.append(" · ".join(how))
+	var crew: PackedStringArray = []
+	for pname: String in save.players:
+		var who: CharacterDef = Content.characters.get(save.players[pname].character)
+		crew.append("%s (%s)" % [pname, Describe.t(who.name_key)] if who else pname)
+	lines.append(", ".join(crew))
+	return "\n".join(lines)
+
+
+## The key of the text for why a save cannot be gone on with.
+static func error_key(error: String) -> String:
+	return "REJECT_SAVE_" + error.to_upper()

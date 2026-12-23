@@ -7,6 +7,8 @@ extends Control
 
 signal play_requested(player_name: String)
 signal connect_requested(player_name: String, address: String)
+## Go on with the saved run on a local server.
+signal continue_requested(player_name: String)
 
 const COLUMN := 340.0
 const LEFT := 72.0
@@ -26,6 +28,9 @@ var _address: LineEdit
 var _join_row: Control
 var _play: Button
 var _connect: Button
+## Shown while there is a saved run: the button and what the save holds.
+var _continue: Button
+var _save_text: Label
 var _status: Label
 ## Connect to this address after the lock; "" starts a local server.
 var _join_address := ""
@@ -80,10 +85,62 @@ func show_home() -> void:
 	select.visible = false
 	_home.visible = true
 	_status.text = ""
+	_continue.disabled = false
 	if stage:
 		stage.reset_view()
 		stage.set_shift(SHIFT_HOME)
-	_play.grab_focus()
+	_show_save()
+	pad_focus().grab_focus()
+
+
+## The saved run: where it stands, or why it cannot be gone on with.
+func _show_save() -> void:
+	var path := RunSave.path_of(Net.args)
+	var there := RunSave.exists(path)
+	_continue.visible = there
+	_save_text.visible = there
+	if not there:
+		return
+	var found := RunSave.load_file(path)
+	_save_text.text = RunSave.summary(found.save) if found.error == "" and RunSave.mods_match(found.save.mods, RunSave.mods_here(), false) \
+		else tr(RunSave.error_key(found.error if found.error != "" else "mods"))
+
+
+func _on_continue() -> void:
+	var found := RunSave.load_file(RunSave.path_of(Net.args))
+	var error: String = found.error
+	if error == "" and not RunSave.mods_match(found.save.mods, RunSave.mods_here(), false):
+		error = "mods"
+	if error != "":
+		set_failure(tr(RunSave.error_key(error)))
+		return
+	var pname := _name.text
+	var crew: Dictionary = found.save.players
+	# A run played alone is gone on with as whoever played it, however the name is spelled now.
+	if crew.size() == 1 and not crew.has(pname.strip_edges()):
+		pname = crew.keys()[0]
+	_continue.disabled = true
+	continue_requested.emit(pname)
+
+
+## Play: a new run takes the place of the saved one, so that is asked first.
+func _on_new_run() -> void:
+	var path := RunSave.path_of(Net.args)
+	if not RunSave.exists(path):
+		show_select()
+		return
+	var page := Modal.new()
+	add_child(page)
+	page.build("MENU_NEW_RUN_TITLE", 520.0)
+	page.add_text(tr("MENU_NEW_RUN_TEXT"))
+	page.add_text(_save_text.text, UiStyle.text_dim)
+	var close := func() -> void:
+		page.queue_free()
+		_play.grab_focus()
+	page.add_button("MENU_NEW_RUN_CANCEL", close).grab_focus()
+	page.add_button("MENU_NEW_RUN_OK", func() -> void:
+		page.queue_free()
+		show_select())
 
 
 ## The opening over the stage, instead of the buttons until it ends or is skipped.
@@ -173,6 +230,7 @@ func set_status(text: String) -> void:
 ## The game did not start: says why and lets the player choose again.
 func set_failure(text: String) -> void:
 	select.unlock()
+	_continue.disabled = false
 	_status.text = text
 
 
@@ -187,7 +245,7 @@ func _unhandled_input(event: InputEvent) -> void:
 
 
 func pad_focus() -> Control:
-	return _play
+	return _continue if _continue.visible and not _continue.disabled else _play
 
 
 ## Gamepad B: puts the address line away.
@@ -276,7 +334,16 @@ func _build_home() -> VBoxContainer:
 	box.add_child(name_row)
 	box.add_child(_gap(6))
 
-	_play = _button("MENU_PLAY", show_select)
+	_continue = _button("MENU_CONTINUE", _on_continue)
+	_continue.custom_minimum_size.y = 56
+	UiTheme.primary(_continue)
+	_continue.add_theme_font_size_override("font_size", 32)
+	box.add_child(_continue)
+	_save_text = HudStyle.label(14, 400, UiStyle.text_dim)
+	_save_text.name = "SaveText"
+	_save_text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	box.add_child(_save_text)
+	_play = _button("MENU_PLAY", _on_new_run)
 	_play.custom_minimum_size.y = 56
 	UiTheme.primary(_play)
 	_play.add_theme_font_size_override("font_size", 40)

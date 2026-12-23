@@ -32,6 +32,16 @@ func clear() -> void:
 	_wet.clear()
 
 
+## Everybody's counted facts, for a saved run.
+func state() -> Dictionary:
+	return _players.duplicate(true)
+
+
+func restore(players: Dictionary) -> void:
+	clear()
+	_players = players.duplicate(true)
+
+
 ## Adds to a fact of the player of this peer.
 func add(peer: int, fact: String, amount: int = 1) -> void:
 	var p: Player = world.players.get(peer)

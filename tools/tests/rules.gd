@@ -225,7 +225,7 @@ func _check_game() -> void:
 	# Difficulty: what is changed counts from now on.
 	_world.run_time = 60.0
 	_world.set_rule("difficulty_per_player", 0.0)
-	_world._difficulty_floor = 1.0
+	_world.difficulty_floor = 1.0
 	_check("difficulty as usual", _world._compute_difficulty(), 1.15, 0.001)
 	_world.set_rule("difficulty_per_minute", 0.3)
 	_check("... no jump at the change", _world._compute_difficulty(), 1.15, 0.001)

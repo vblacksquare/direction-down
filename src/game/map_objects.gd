@@ -118,6 +118,7 @@ func _clear() -> void:
 func spawn() -> void:
 	_clear()
 	_spawning = true
+	world.objects_rng = world.rng.state
 	for group_id: String in Content.map_object_groups:
 		var members: Array[MapObjectDef] = []
 		var total := 0.0
