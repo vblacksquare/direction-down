@@ -74,11 +74,12 @@ func _footsteps(pos: Vector3, delta: float, running: bool) -> void:
 		if _air_time > LAND_AIR_TIME:
 			Sfx.play("land")
 			_step_left = STEP_LENGTH * 0.5
-		var moved := Vector2(pos.x - _last_pos.x, pos.z - _last_pos.z).length()
+		var way := pos - _last_pos
+		var moved := way.length() if SurfaceWalk.normal(_player.motor) != Vector3.ZERO else Vector2(way.x, way.z).length()
 		# A teleport or a dash is not walking.
 		if moved < 1.0 and float(_player.motor["burst_time"]) <= 0.0 and _player.motor["slide_vel"] == Vector3.ZERO:
 			_step_left -= moved
-			if _step_left <= 0.0:
+			if _step_left <= 0.0 and _player.rig == null:  # a rig says itself when a foot comes down
 				_step_left += STEP_LENGTH
 				Sfx.play("step")
 		_air_time = 0.0

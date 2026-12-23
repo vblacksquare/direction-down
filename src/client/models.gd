@@ -315,10 +315,8 @@ static func _character(path: String, body: Material, neon: Material) -> Node3D:
 	if meshes.is_empty():
 		root.free()
 		return null
+	dress(root)
 	for mi: MeshInstance3D in meshes:
-		if not mi.mesh.has_meta("toon"):
-			_toon_surfaces(mi.mesh, true)
-			mi.mesh.set_meta("toon", true)
 		if mi.skin and _has_ghostly(mi.mesh):
 			mi.mesh = with_rest_positions(mi.mesh)
 		set_materials(mi, body, neon)
@@ -327,6 +325,17 @@ static func _character(path: String, body: Material, neon: Material) -> Node3D:
 			if part and part.resource_name in GHOSTLY:
 				mi.set_surface_override_material(i, part.duplicate())
 	return root
+
+
+## Cel shades a model of a mod's: a surface with a texture keeps the material it came with.
+static func dress(root: Node) -> void:
+	var meshes := root.find_children("*", "MeshInstance3D", true, false)
+	if root is MeshInstance3D:
+		meshes.append(root)
+	for mi: MeshInstance3D in meshes:
+		if mi.mesh and not mi.mesh.has_meta("toon"):
+			_toon_surfaces(mi.mesh, true)
+			mi.mesh.set_meta("toon", true)
 
 
 static func _has_ghostly(m: Mesh) -> bool:

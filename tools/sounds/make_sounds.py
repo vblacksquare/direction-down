@@ -90,6 +90,74 @@ def ghost_grasp(rng, i):
         (ghost(rng, [E3, B3, E4], 1.9, 0.3), 0.22, 0.2)), 1.5, 40.0)
 
 
+# --- The six-legged machine: steel, a servo under it, nothing ghostly ---------
+
+def servo(rng, seconds, low, high):
+    """A small motor that runs up and stops."""
+    f = glide(seconds, (0, low), (seconds * 0.6, high), (seconds, low * 1.2))
+    return bandpass_noise(rng, seconds, f) * swell(seconds, seconds * 0.55, 1.2, 2.0)
+
+
+def bandpass_noise(rng, seconds, f):
+    return moving(noise(rng, seconds), f, 9.0)
+
+
+@sound("walker", variants=4)
+def walker_shot(rng, i):
+    k = spread(rng, 0.05)
+    snap = band(noise(rng, 0.12), 900, 7000) * decay(0.12, 0.014, 0.0005)
+    ring = struck(rng, 0.22, body(620 * k, [1.0, 2.7, 4.1]), 0.03, 0.4, 0.0005)
+    return finish(layers((snap, 0.9), (thump(0.18, 260 * k, 70, 0.018, 0.045), 1.0), (ring, 0.18)), 1.8, 60.0)
+
+
+@sound("walker", variants=2)
+def walker_rail(rng, i):
+    # The turret comes up for 0.2 s (WalkerRig.SWAP_TIME), then the shot.
+    k = spread(rng, 0.03)
+    crack = band(noise(rng, 0.5), 500, 9000) * decay(0.5, 0.05, 0.0005)
+    air = moving(noise(rng, 0.9), glide(0.9, (0, 3800), (0.9, 500)), 1.2) * decay(0.9, 0.22, 0.004)
+    ring = struck(rng, 0.9, body(330 * k, [1.0, 1.51, 2.76, 4.3]), 0.2, 0.4, 0.0005)
+    return finish(layers((servo(rng, 0.2, 500, 2600), 0.5), (crack, 0.9, 0.2), (thump(0.6, 190 * k, 42, 0.04, 0.16), 1.2, 0.2),
+        (air, 0.45, 0.2), (ring, 0.16, 0.2)), 1.7, 40.0)
+
+
+@sound("walker", variants=2)
+def walker_mortar(rng, i):
+    k = spread(rng, 0.04)
+    puff = lowpass(noise(rng, 0.5), 1400) * decay(0.5, 0.09, 0.003)
+    tube = struck(rng, 0.6, body(150 * k, [1.0, 2.1, 3.4]), 0.12, 0.4, 0.001)
+    return finish(layers((servo(rng, 0.2, 380, 1500), 0.5), (thump(0.7, 150 * k, 45, 0.05, 0.2), 1.3, 0.2), (puff, 0.7, 0.2),
+        (tube, 0.35, 0.2)), 1.5, 40.0)
+
+
+@sound("walker", variants=2)
+def walker_leap(rng, i):
+    push = thump(0.25, 170, 60, 0.03, 0.06)
+    air = moving(noise(rng, 0.5), glide(0.5, (0, 500), (0.15, 1900), (0.5, 600)), 1.4) * swell(0.5, 0.1, 1.2, 2.0)
+    return finish(layers((push, 0.9), (servo(rng, 0.16, 700, 2200), 0.4), (air, 0.7, 0.02)), 1.3, 60.0)
+
+
+@sound("walker")
+def walker_overrun(rng, i):
+    # Up on its hind legs, the blow at 0.38 s (WalkerRig.SLAM_AT), the barrels spinning up behind it.
+    crack = band(noise(rng, 0.5), 250, 3200) * decay(0.5, 0.07, 0.001)
+    ring = struck(rng, 1.2, body(110, [1.0, 2.3, 3.9, 5.2]), 0.3, 0.4, 0.001)
+    return finish(layers((servo(rng, 0.38, 260, 1300), 0.7), (thump(1.2, 120, 34, 0.07, 0.35), 1.4, 0.38), (crack, 0.8, 0.38),
+        (ring, 0.3, 0.38), (servo(rng, 1.1, 300, 1700), 0.4, 0.45)), 1.6, 35.0)
+
+
+@sound("walker", variants=6)
+def walker_step(rng, i):
+    # Three steel toes a few milliseconds apart.
+    out = []
+    for n in range(3):
+        k = spread(rng, 0.12)
+        toe = struck(rng, 0.09, body(880 * k, [1.0, 2.4, 3.8]), 0.012, 0.5, 0.0005)
+        out.append((toe, 0.3 * spread(rng, 0.3), n * 0.014 * spread(rng, 0.4)))
+        out.append((thump(0.08, 210 * k, 90, 0.012, 0.02), 0.8, n * 0.014))
+    return finish(layers(*out), 1.1, 70.0)
+
+
 @sound("weapons", loop=True)
 def slide(rng, i):
     # The hero glides on a layer of ghostly liquid: a wet rush, bubbles, a low hum under it.

@@ -390,7 +390,7 @@ func _drop_text(item_id: String) -> String:
 ## Stat id -> what the innate items (ItemDef.innate) add to it.
 func _innate_stats() -> Dictionary:
 	var out: Dictionary = {}
-	for item_id: String in Content.innate_items():
+	for item_id: String in Content.innate_items(_player.character):
 		var def: ItemDef = Content.items[item_id]
 		for stat_id: String in def.stats:
 			out[stat_id] = float(out.get(stat_id, 0.0)) + float(def.stats[stat_id])

@@ -117,6 +117,8 @@ static func new_state() -> Dictionary:
 		"drift": Vector3.ZERO,
 		# How fast this body's own time runs (Player.time_rate): `delta` is already that much. Set before every step too.
 		"time_rate": 1.0,
+		# What a body that runs on walls holds on to, and its leap (SurfaceWalk); empty for all others.
+		"grip": [],
 	}
 	state.merge(Content.motor_state)
 	return state
@@ -124,7 +126,8 @@ static func new_state() -> Dictionary:
 
 const _REPLICATED := ["grounded", "air_jumps", "coyote_time", "jump_buffer", "stun_time", "slow_mult",
 	"slow_time", "burst_time", "burst_vel", "burst_hover", "burst_wait", "invuln_time", "cap_speed", "cap_time",
-	"slide_vel", "slide_push", "slide_rest", "slide_time", "hop_time", "carry", "crouching", "combo", "run_time"]
+	"slide_vel", "slide_push", "slide_rest", "slide_time", "hop_time", "carry", "crouching", "combo", "run_time",
+	"grip"]
 
 
 ## The names of everything replicated: the game's, then what mods added (ModApi.motor_state), by name, so the order the
@@ -253,6 +256,12 @@ static func step(body: CharacterBody3D, frame: Array, stats: Dictionary, state: 
 	# The walking part of it, slowed down alike.
 	walk = minf(walk * float(state["slow_mult"] if float(state["slow_time"]) > 0.0 else 1.0) \
 		* float(state.get("aim_mult", 1.0)), speed)
+	if SurfaceWalk.step(body, frame, wish, speed, buttons, stats, state, delta, hooked):
+		_run_timers(state, delta, false)
+		if hooked:
+			_moved(body, frame, stats, state, delta)
+		return
+	grounded = state["grounded"]  # it may have let go of a wall just now
 
 	var bursting := float(state["burst_time"]) > 0.0
 	var winding := bursting and float(state["burst_wait"]) > 0.0

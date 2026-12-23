@@ -365,11 +365,13 @@ func pack_name(def: ItemDef) -> String:
 	return Describe.label(pack.name_key, pack.id) if pack else ""
 
 
-## Items every character gets from the game (ItemDef.innate): item id -> 1.
-func innate_items() -> Dictionary:
+## Items every character gets from the game (ItemDef.innate): item id -> 1. character_id: without those this one does not
+## get (CharacterDef.without).
+func innate_items(character_id: String = "") -> Dictionary:
 	var out: Dictionary = {}
+	var who: CharacterDef = characters.get(character_id)
 	for def: ItemDef in items.values():
-		if def.innate:
+		if def.innate and not (who and who.without.has(def.id)):
 			out[def.id] = 1
 	return out
 

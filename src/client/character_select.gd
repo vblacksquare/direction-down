@@ -66,7 +66,7 @@ func pick(id: String) -> void:
 	_back.focus_neighbor_top = _back.get_path_to(_cards[id])
 	if stage:
 		stage.set_accent(_chosen.color)
-		stage.show_model(Models.path_of(id))
+		stage.show_model(Models.path_of(id), _chosen.rig)
 		stage.dress(Achievements.skin_of(id))
 		stage.set_thrower(Abilities.owned(_chosen.items).keys().any(func(ability: String) -> bool:
 			var weapon := (Content.abilities[ability] as AbilityDef).weapon
@@ -358,7 +358,7 @@ func _item_row(item: ItemDef, stacks: int) -> Control:
 		show.add_theme_font_size_override("font_size", 16)
 		show.pressed.connect(func() -> void:
 			if stage and not is_locked:
-				stage.preview(ability.preview))
+				stage.preview(ability.preview, ability.id))
 		column.add_child(show)
 	return row
 

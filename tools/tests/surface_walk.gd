@@ -1,0 +1,263 @@
+extends Node
+## Running on walls and ceilings (SurfaceWalk): up a wall, over its top, along a ceiling, round inner and outer edges, off
+## it by a jump, by crouch, by a blow and by death, the leap, and that the server and a client that starts over after a
+## correction agree on all of it. Exits with code 1 if a check fails.
+##
+## Usage: godot --headless --path . --script res://tools/tests/run.gd -- res://tools/tests/surface_walk.gd
+
+const DT := NetConst.PHYS_DT
+const FORWARD := Vector2(0.0, -1.0)
+## A block in front (-Z) with a roof that sticks out of its top towards the start, and a tall free-standing pillar.
+const WALL_Z := -4.0
+const WALL_TOP := 5.0
+const ROOF_Z := 14.0
+const ROOF_Y := 4.0
+const PILLAR := Vector3(30.0, 0.0, 0.0)
+
+var _body: CharacterBody3D
+var _state := {}
+var _stats := {}
+var _seq := 0
+var _frames := 0
+var _failed := 0
+
+
+func _ready() -> void:
+	Mods.load_all("server")
+	var level := Node3D.new()
+	add_child(level)
+	_box(level, Vector3(0.0, -0.5, 0.0), Vector3(200.0, 1.0, 200.0))
+	_box(level, Vector3(0.0, WALL_TOP * 0.5, WALL_Z - 3.0), Vector3(8.0, WALL_TOP, 6.0))
+	# A room open to -Z: a wall at its far end (+Z) with a ceiling over it.
+	_box(level, Vector3(0.0, 3.0, ROOF_Z + 0.5), Vector3(12.0, 6.0, 1.0))
+	_box(level, Vector3(0.0, ROOF_Y + 0.5, ROOF_Z - 4.0), Vector3(12.0, 1.0, 8.0))
+	_box(level, PILLAR + Vector3(0.0, 5.0, 0.0), Vector3(2.0, 10.0, 2.0))
+	_body = CharacterBody3D.new()
+	_body.collision_layer = 2
+	_body.collision_mask = 1
+	var shape := CollisionShape3D.new()
+	var capsule := CapsuleShape3D.new()
+	capsule.radius = 0.4
+	capsule.height = SurfaceWalk.BODY_HEIGHT
+	shape.shape = capsule
+	shape.position.y = SurfaceWalk.RIDE
+	_body.add_child(shape)
+	add_child(_body)
+
+
+func _physics_process(_delta: float) -> void:
+	_frames += 1
+	if _frames != 3:
+		return
+	_check_wall()
+	_check_ceiling()
+	_check_pillar()
+	_check_letting_go()
+	_check_leap()
+	_check_replay()
+	print("[test] surface_walk: %s" % ("ok" if _failed == 0 else "%d failed" % _failed))
+	get_tree().quit(1 if _failed > 0 else 0)
+
+
+func _check_wall() -> void:
+	_reset(Vector3(0.0, 0.0, 0.0))
+	_stats["surface_walk"] = 0.0
+	_steps(90, FORWARD)
+	_check("without the stat a wall stops it", [_body.position.y < 0.1, _state.grip], [true, []])
+
+	_reset(Vector3(0.0, 0.0, 0.0))
+	var highest := 0.0
+	var biggest := 0.0
+	var held := false
+	for i in 150:
+		var before := _body.position
+		_steps(1, FORWARD)
+		biggest = maxf(biggest, before.distance_to(_body.position))
+		held = held or SurfaceWalk.normal(_state).is_equal_approx(Vector3.BACK)
+		highest = maxf(highest, _body.position.y)
+	_check("it runs up the wall", held, true)
+	_check("... over the top, and on along it", [_body.position.y > WALL_TOP - 0.1, _body.position.y < WALL_TOP + 0.1,
+		_body.position.z < WALL_Z - 1.0], [true, true, true])
+	_check("... where it goes the ordinary way", [SurfaceWalk.normal(_state), _state.grounded], [Vector3.ZERO, true])
+	_check("... without a hop over the edge", highest < WALL_TOP + 0.15, true)
+	_check("... and without a jump of its place (longest step, m)", biggest < 0.3, true)
+
+	_reset(Vector3(0.0, 0.0, 0.0))
+	_steps(75, FORWARD)
+	var y := _body.position.y
+	_check("on the wall", SurfaceWalk.normal(_state).is_equal_approx(Vector3.BACK), true)
+	_check("at its own pace", is_equal_approx(_body.velocity.length(), float(_stats.move_speed)), true)
+	_steps(20, Vector2.ZERO)
+	var rest := _body.position
+	_steps(120, Vector2.ZERO)
+	_check("it hangs there without sliding down", _body.position.distance_to(rest) < 0.001 and rest.y >= y, true)
+	_steps(30, Vector2(1.0, 0.0))
+	_check("sideways is sideways", _body.position.x > 1.0 and absf(_body.position.y - rest.y) < 0.05, true)
+	_steps(200, Vector2(0.0, 1.0))
+	_check("back is down, and off onto the ground", [_body.position.y < 0.05, SurfaceWalk.normal(_state)], [true, Vector3.ZERO])
+
+
+func _check_ceiling() -> void:
+	# Facing +Z: up the wall at the end of the room, then on along the ceiling, back over his head.
+	_reset(Vector3(0.0, 0.0, ROOF_Z - 4.0), PI)
+	var ceiling := false
+	var lowest := INF
+	for i in 170:
+		_steps(1, FORWARD)
+		if SurfaceWalk.normal(_state).y < -0.9:
+			ceiling = true
+			lowest = minf(lowest, _body.position.y)
+	_check("up the wall and on along the ceiling with the same key held", ceiling, true)
+	_check("... hanging RIDE under it", absf(lowest - (ROOF_Y - 2.0 * SurfaceWalk.RIDE)) < 0.05, true)
+	_check("... away from the wall", _body.position.z < ROOF_Z - 2.0, true)
+	var z := _body.position.z
+	_steps(5, Vector2.ZERO)
+	_steps(20, FORWARD)
+	_check("let go and pressed again, the key leads where the view points", _body.position.z > z, true)
+	var out := SurfaceWalk.eye(_body.position, PI, 1.0, _state)
+	_check("the shoulder hangs under the ceiling too", out.y < _body.position.y, true)
+
+	_reset(Vector3(0.0, 0.0, ROOF_Z - 4.0))
+	_stats["jump_height"] = 3.5
+	_steps(1, Vector2.ZERO, NetConst.BTN_JUMP)
+	_steps(40, Vector2.ZERO)
+	_check("a jump up to a ceiling holds on to it", SurfaceWalk.normal(_state).y < -0.9, true)
+
+
+## Round a pillar's four sides and back to the first: outer edges only.
+func _check_pillar() -> void:
+	_reset(PILLAR + Vector3(0.0, 0.0, 4.0))
+	_steps(75, FORWARD)
+	var y := _body.position.y
+	var sides := {}
+	for i in 200:
+		_steps(1, Vector2(1.0, 0.0))
+		var n := SurfaceWalk.normal(_state)
+		if n.length() > 0.5 and maxf(absf(n.x), absf(n.z)) > 0.99:
+			sides[Vector3(n.round())] = true
+	_check("round the pillar with one key", sides.size(), 4)
+	_check("... at one height", absf(_body.position.y - y) < 0.3, true)
+
+
+func _check_letting_go() -> void:
+	_hang()
+	var y := _body.position.y
+	_steps(1, Vector2.ZERO, NetConst.BTN_JUMP)
+	_check("a jump pushes off", [SurfaceWalk.normal(_state), _body.velocity.z > 4.0, _body.velocity.y > 2.0, _state.grounded],
+		[Vector3.ZERO, true, true, false])
+	_steps(120, Vector2.ZERO)
+	_check("... and it lands", [_body.position.y < 0.05, _state.grounded, y > 1.0], [true, true, true])
+
+	_hang()
+	_steps(60, FORWARD, NetConst.BTN_CROUCH)
+	_check("crouch lets go", [_body.position.y < 0.5, SurfaceWalk.normal(_state)], [true, Vector3.ZERO])
+
+	_hang()
+	SurfaceWalk.let_go(_state)
+	_state.grounded = false
+	_steps(10, FORWARD)
+	_check("knocked off, it does not take hold at once", SurfaceWalk.normal(_state), Vector3.ZERO)
+
+	_hang()
+	_state.stun_time = 0.5
+	var rest := _body.position
+	_steps(20, FORWARD)
+	_check("stunned it hangs still", _body.position.distance_to(rest) < 0.5 and SurfaceWalk.normal(_state) != Vector3.ZERO, true)
+
+
+func _check_leap() -> void:
+	_reset(Vector3(0.0, 0.0, 10.0))
+	SurfaceWalk.leap(_state, Vector3(0.0, 0.25, -1.0).normalized(), 30.0, 0.5)
+	_steps(60, Vector2.ZERO)
+	_check("a leap at a wall ends on it", SurfaceWalk.normal(_state).is_equal_approx(Vector3.BACK), true)
+	_check("... and stays there", _state.grounded and _body.position.y > 1.0, true)
+	_reset(Vector3(-40.0, 0.0, 0.0))
+	SurfaceWalk.leap(_state, Vector3.LEFT, 30.0, 0.4)
+	_steps(3, Vector2.ZERO)
+	_check("from the ground it rises", _body.position.y > 0.2 and not _state.grounded, true)
+	_steps(90, Vector2.ZERO)
+	_check("one that meets nothing comes down", [_state.grounded, _body.position.y < 0.05, _body.position.x < -50.0],
+		[true, true, true])
+
+
+## The same frames from a state that went through the network give the same way, wherever the client starts over.
+func _check_replay() -> void:
+	_reset(Vector3(0.0, 0.0, ROOF_Z - 4.0), PI)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 3
+	var frames: Array = []
+	var saved: Array = []
+	var places: Array = []
+	var move := FORWARD
+	var yaw := PI
+	var walls := 0
+	for i in 900:
+		if rng.randf() < 0.04:
+			move = Vector2(rng.randf_range(-1.0, 1.0), rng.randf_range(-1.0, 0.3)).normalized()
+		yaw = wrapf(yaw + rng.randf_range(-0.05, 0.05), -PI, PI)
+		var frame := [i, move.x, move.y, yaw, 0.0, NetConst.BTN_JUMP if rng.randf() < 0.01 else 0, [], 0]
+		if rng.randf() < 0.01:
+			SurfaceWalk.leap(_state, PlayerMotor.aim_dir(yaw, 0.4), 30.0, 0.45)
+		saved.append([_body.position, _body.velocity, bytes_to_var(var_to_bytes(PlayerMotor.pack_state(_state)))])
+		frames.append(frame)
+		PlayerMotor.step(_body, frame, _stats, _state, DT)
+		places.append(_body.position)
+		walls += 1 if SurfaceWalk.normal(_state) != Vector3.ZERO else 0
+	var worst := 0.0
+	for start in range(0, 880, 11):
+		_body.position = saved[start][0]
+		_body.velocity = saved[start][1]
+		_state = PlayerMotor.new_state()
+		PlayerMotor.unpack_state(_state, saved[start][2])
+		for i in range(start, start + 12):
+			# The leaps came from outside the frames: take them from what was sent.
+			_state.grip = saved[i][2][PlayerMotor._fields().find("grip")]
+			PlayerMotor.step(_body, frames[i], _stats, _state, DT)
+			worst = maxf(worst, _body.position.distance_to(places[i]))
+	_check("some of it was on walls (steps)", walls > 100, true)
+	_check("a client that starts over goes the same way (worst, m: %.5f)" % worst, worst < 0.02, true)
+
+
+## Half way up the wall, at rest.
+func _hang() -> void:
+	_reset(Vector3.ZERO)
+	_steps(70, FORWARD)
+	_steps(15, Vector2.ZERO)
+
+
+var _yaw := 0.0
+
+
+func _reset(at: Vector3, yaw: float = 0.0) -> void:
+	_yaw = yaw
+	_body.position = at
+	_body.velocity = Vector3.ZERO
+	_state = PlayerMotor.new_state()
+	_stats = StatBlock.compute({}, Content.innate_items())
+	_stats["surface_walk"] = 1.0
+	_steps(3, Vector2.ZERO)
+
+
+func _steps(count: int, move: Vector2, buttons: int = 0) -> void:
+	for i in count:
+		_seq += 1
+		PlayerMotor.step(_body, [_seq, move.x, move.y, _yaw, 0.0, buttons, [], 0], _stats, _state, DT)
+
+
+func _box(parent: Node, center: Vector3, size: Vector3) -> void:
+	var body := StaticBody3D.new()
+	body.position = center
+	body.collision_layer = 1
+	var shape := CollisionShape3D.new()
+	var box := BoxShape3D.new()
+	box.size = size
+	shape.shape = box
+	body.add_child(shape)
+	parent.add_child(body)
+
+
+func _check(what: String, got: Variant, want: Variant) -> void:
+	var ok: bool = got == want
+	print("%s %s (got %s, want %s)" % ["  ok  " if ok else "FAILED", what, got, want])
+	if not ok:
+		_failed += 1

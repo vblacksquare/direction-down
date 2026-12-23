@@ -94,7 +94,7 @@ another enemy after the first one's death: compare `gen` before using one you ke
 | `func melee_targets(p: Player, reach: float, half_angle: float) -> Array` | Enemies in front of a player; also breaks objects there |
 | `func melee_bodies(p: Player, reach: float, half_angle: float) -> Array[Dictionary]` | The same as body references, players too with friendly fire |
 | `func view_player() -> Player` | Client: the player the camera follows |
-| `func fx_shot(p: Player, reach: float) -> void` | Client: a shot from the crosshair |
+| `func fx_shot(p: Player, reach: float, look: String = "") -> void` | Client: a shot from the crosshair |
 | `func fx_bolt(p: Player, reach: float, wide := 0.0) -> void` | Client: the ghost hand's bolt |
 | `func fx_melee(p: Player, reach: float, half_angle: float, dir: Vector3, power: float, sound: String) -> int` | Client: a blow and what it hits |
 | `func fx_throw(p: Player, projectile_id: String, speed_mult: float = 1.0, charge: float = 0.0) -> void` | Client: throws a projectile's model |
@@ -151,6 +151,11 @@ Client: visual effects by id, see `api.vfx`.
 | `func play_throw(throw_time: float = ThrowLayer.RELEASE) -> void` |  |
 | `func play_cast() -> bool` |  |
 | `func play_animation(id: String) -> bool` | Client: a mod's animation by id, see `api.animation` |
+| `func eye(at: Vector3 = position, toward: float = yaw) -> Vector3` | Where it aims from: the shoulder the camera turns round, on a wall too |
+| `func middle() -> Vector3` | The middle of its body |
+| `var rig: WalkerRig` | Client: the WalkerRig that moves a model with legs, or null |
+| `func fire_turret(ability: String, power: float = 1.0, delay: float = 0.0) -> void` | Client: fires a turret of the rig |
+| `func muzzle(fallback: Vector3) -> Vector3` | Client: where a shot leaves the rig's turret |
 | `func hand_position(fallback: Vector3) -> Vector3` | Client: where its hand is |
 | `func kick_camera(speed: Vector3) -> void` | Client: jolts the owner's camera |
 
@@ -512,6 +517,30 @@ Client; given to the `build` of `api.intro`.
 | `var time` | Seconds gone |
 | `var length` | Seconds it lasts |
 | `func finish() -> void` | Ends it now |
+
+### SurfaceWalk
+
+Static, on both sides; for a body with the stat `surface_walk`.
+
+| Member | |
+| --- | --- |
+| `static func normal(motor: Dictionary) -> Vector3` | Of the wall or ceiling it holds on to, or zero |
+| `static func up(motor: Dictionary) -> Vector3` | Which way is up for the body |
+| `static func leap(motor: Dictionary, direction: Vector3, speed: float, time: float) -> void` | Flies it straight on and onto what it meets, for `AbilityDef.predict` |
+| `static func leaping(motor: Dictionary) -> bool` | Whether it does |
+| `static func let_go(motor: Dictionary) -> void` | Lets go of the surface |
+
+### WalkerRig
+
+`player.rig`, on clients.
+
+| Member | |
+| --- | --- |
+| `func fire(ability: String, power: float = 1.0, delay: float = 0.0) -> void` | Fires a turret, which takes the place of the one that is up |
+| `func muzzle(fallback: Vector3) -> Vector3` | Where the next shot leaves it |
+| `func slam(ability: String = "") -> void` | Rears up and brings the front legs down |
+| `func jolt(way: Vector3, power: float) -> void` | Shakes the body |
+| `var spin_for` | Seconds the barrels go on turning |
 
 ### PlayerMotor
 

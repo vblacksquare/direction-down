@@ -106,10 +106,15 @@ var _teleports_seen := -1
 
 # Remote client: [time, position, yaw, pitch]
 var snaps: Array = []
+var _stepped_at := 0
+## Where another player is seen to aim.
+var _seen_aim := Vector3.FORWARD
 
 var visual: Node3D
 ## Plays the model's animations (client only; null without the model).
 var animator: PlayerAnimator
+## Moves a model that has legs but no clips (client only; null without: CharacterDef.rig).
+var rig: WalkerRig
 ## Client: how the body carries itself, for PlayerAnimator.update(): "" or, set by a mod, "fly" (in the air it takes
 ## off, climbs, sinks and hovers instead of jumping and falling). Looks only.
 var stance := ""
@@ -139,6 +144,7 @@ var _figure: Node3D
 var _capsule: CapsuleShape3D
 var _capsule_node: CollisionShape3D
 var _fitted := 1.0
+var _fitted_low := false  # as low as whoever runs on walls has to be
 ## The items it carries, shown on the model.
 var accessories: Accessories
 ## Presence of the ghostly parts last set on the model (it follows the mana, see _show_mana_on_ghost).
@@ -233,6 +239,19 @@ func size_scale() -> float:
 	return EnemyCodec.fit(maxf(1.0 + float(stats.get("size_pct", 0.0)) / 100.0, 0.0) * own_size) * Dials.of("player_size")
 
 
+## Where it aims from: the shoulder the camera turns round. It leaves a wall or ceiling the body runs on. at, toward: of
+## the body and the view, where they are drawn; by default where they are.
+func eye(at: Vector3 = position, toward: float = yaw) -> Vector3:
+	return SurfaceWalk.eye(at, toward, size_scale(), motor)
+
+
+## The middle of the body.
+func middle() -> Vector3:
+	var hangs := SurfaceWalk.normal(motor)
+	return position + (Vector3(0.0, 1.2, 0.0) if hangs == Vector3.ZERO \
+		else Vector3.UP * SurfaceWalk.RIDE + hangs * 0.3) * size_scale()
+
+
 ## How fast its own time runs next to the match's: its moves, abilities, effects and animations.
 func time_rate() -> float:
 	return EnemyCodec.fit(maxf(1.0 + float(stats.get("time_pct", 0.0)) / 100.0, 0.0) * own_time) * Dials.of("player_time")
@@ -241,12 +260,15 @@ func time_rate() -> float:
 ## Makes the body what it collides with as big as it is.
 func _fit_body() -> void:
 	var size := size_scale()
-	if size == _fitted or _capsule == null:
+	var low := SurfaceWalk.can(stats)
+	if size == _fitted and low == _fitted_low or _capsule == null:
 		return
 	_fitted = size
+	_fitted_low = low
+	var height := SurfaceWalk.BODY_HEIGHT if low else 1.8
 	_capsule.radius = 0.4 * size
-	_capsule.height = 1.8 * size
-	_capsule_node.position.y = 0.9 * size
+	_capsule.height = height * size
+	_capsule_node.position.y = height * 0.5 * size
 
 
 ## Brings the stats that depend on the mana (ItemDef.mana_stats) up to date with it. The server and the predicting
@@ -368,7 +390,7 @@ func server_tick(delta: float) -> void:
 		var frame := _next_frame()
 		if alive:
 			_apply_frame(frame, delta)
-	if not alive and not waiting and not bool(motor["grounded"]):
+	if not alive and not waiting and (not bool(motor["grounded"]) or SurfaceWalk.normal(motor) != Vector3.ZERO):
 		_fall(delta)
 	if alive:
 		hp = minf(hp + float(stats["health_regen"]) * regen_from_effects() * own, stats["max_health"])
@@ -493,6 +515,7 @@ func knock(push: Vector3) -> void:
 	if not alive or push.is_zero_approx():
 		return
 	velocity = push
+	SurfaceWalk.let_go(motor)
 	motor["grounded"] = false
 	motor["carry"] = true
 	for timer: String in ["coyote_time", "jump_buffer", "burst_time", "burst_wait", "cap_time", "hop_time"]:
@@ -873,7 +896,7 @@ func _bot_input(delta: float) -> Array:
 			buttons |= NetConst.BTN_INTERACT
 			_bot_interact_cd = 0.5
 	elif target != null:
-		var aim_from := PlayerMotor.aim_origin(position, yaw, size_scale())
+		var aim_from := eye()
 		var aim_at: Vector3 = target + Vector3(0.0, 0.3, 0.0)
 		b_yaw = PlayerMotor.yaw_to(aim_from, aim_at)
 		var d := aim_at - aim_from
@@ -974,7 +997,14 @@ func _process(delta: float) -> void:
 	# The body stays for teammates to revive; one who joined late has none.
 	visual.visible = (not _arriving if alive else not waiting) \
 		and not (world.evacuation_view and world.evacuation_view.took(self))
-	_figure.scale = Vector3.ONE * size_scale()
+	if rig:
+		if _arriving and alive and _can_arrive(delta):
+			_arriving = false
+			rig.arrive()
+			if is_local:
+				Sfx.play("player_revived")
+	else:
+		_figure.scale = Vector3.ONE * size_scale()  # a rig draws itself as big as it is
 	if _tag:
 		TeammateInfo.show_tag(_tag, self)
 	_show_mana_on_ghost()
@@ -989,7 +1019,7 @@ func _process(delta: float) -> void:
 			_return_orbit(real_delta)
 			var cam_yaw := yaw + orbit.x
 			var own := Transform3D(Basis.from_euler(Vector3(pitch + orbit.y, cam_yaw, 0.0)),
-				PlayerMotor.aim_origin(p, cam_yaw, size_scale()))
+				eye(p, cam_yaw))
 			if world.spectator:
 				world.spectator.place(camera_rig, own, real_delta)
 			else:
@@ -1010,7 +1040,7 @@ func _process(delta: float) -> void:
 ## Client: he enters the world, or a new run begins: he comes into being out of a cloud (PlayerAnimator.appear) as soon
 ## as he is alive and known where.
 func arrive() -> void:
-	if animator:
+	if animator or rig:
 		_arriving = true
 		_arriving_for = 0.0
 
@@ -1024,7 +1054,7 @@ func _can_arrive(delta: float) -> bool:
 ## A dead body lies the way it fell, wherever its owner looks now; the server says where, and brings one that died in
 ## the air down to the ground. A model with no death to play is laid on its back. The tag comes down over the body.
 func _lie(delta: float) -> void:
-	var flat := not alive and not (animator != null and animator.shows_death())
+	var flat := not alive and rig == null and not (animator != null and animator.shows_death())
 	if _tag:
 		var height := move_toward(_tag.position.length(), (TAG_HEIGHT if alive else LYING_TAG_HEIGHT) * size_scale(),
 			delta * 1.5 * size_scale())
@@ -1095,6 +1125,8 @@ func _pose(delta: float = get_process_delta_time()) -> void:
 		_dash_trail.advance(delta, _dashing(), way, bool(motor["grounded"]))
 	if _ward:
 		_ward.advance(delta, alive and float(motor["invuln_time"]) > 0.0)
+	if rig:
+		_move_rig(delta)
 	if animator:
 		var t := visual.global_transform
 		animator.set_empty(world.thrown_view != null and Abilities.hand_empty(ability_state))
@@ -1107,6 +1139,42 @@ func _pose(delta: float = get_process_delta_time()) -> void:
 		if air_jumps > _air_jumps_shown:
 			animator.air_jump()
 		_air_jumps_shown = air_jumps
+
+
+func _move_rig(delta: float) -> void:
+	var hangs := SurfaceWalk.normal(motor)
+	rig.alive = alive
+	rig.stunned = alive and float(motor["stun_time"]) > 0.0
+	rig.weak = _is_weak(rig.weak)
+	rig.update(delta * time_rate(), visual.global_position + Vector3.UP * SurfaceWalk.RIDE * size_scale(),
+		hangs if hangs != Vector3.ZERO else Vector3.UP, PlayerMotor.aim_dir(yaw, pitch) if is_local else _seen_aim,
+		bool(motor["grounded"]), size_scale(), SurfaceWalk.leaping(motor))
+
+
+## Fires the turret this ability has on the player's rig (CharacterDef.rig), if there is one; it comes up first if another
+## is. delay: seconds until the shot. Clients only: for AbilityDef.play.
+func fire_turret(ability: String, power: float = 1.0, delay: float = 0.0) -> void:
+	if rig:
+		rig.fire(ability, power, delay)
+
+
+## Where a shot leaves the gun the player is drawn with, or `fallback` without a rig.
+func muzzle(fallback: Vector3) -> Vector3:
+	return rig.muzzle(fallback) if rig else fallback
+
+
+func _on_stepped(at: Vector3, strength: float) -> void:
+	if not alive or world.is_bot:
+		return
+	# Three feet come down nearly together: one sound for them.
+	var now := Time.get_ticks_msec()
+	if now - _stepped_at < 60:
+		return
+	_stepped_at = now
+	if is_local:
+		Sfx.play(rig.step_sound, linear_to_db(strength))
+	else:
+		Sfx.play_at(rig.step_sound, at, linear_to_db(strength))
 
 
 ## A weapon held back for a throw: the arm is drawn back and the charge gathers on the shaft.
@@ -1266,6 +1334,9 @@ func _on_struck() -> void:
 
 ## Took a hit of this much damage: the body is jolted, the harder the more of its health that is.
 func play_hurt(damage: float = INF) -> void:
+	if rig:
+		rig.jolt(Vector3(randf_range(-1.0, 1.0), -0.3, randf_range(-1.0, 1.0)),
+			clampf(0.5 + 3.0 * damage / maxf(float(stats.get("max_health", 100.0)), 1.0), 0.5, 1.5))
 	if animator:
 		animator.hurt(clampf(0.5 + 3.0 * damage / maxf(float(stats.get("max_health", 100.0)), 1.0), 0.5, 1.25))
 
@@ -1312,6 +1383,7 @@ func _interpolate_remote() -> void:
 	var t := Time.get_ticks_msec() / 1000.0 - NetConst.INTERP_DELAY
 	var p: Vector3 = snaps[-1][1]
 	var y: float = snaps[-1][2]
+	var tilt: float = snaps[-1][3]
 	for i in range(snaps.size() - 1, 0, -1):
 		var a: Array = snaps[i - 1]
 		var b: Array = snaps[i]
@@ -1319,8 +1391,10 @@ func _interpolate_remote() -> void:
 			var k: float = (t - float(a[0])) / maxf(float(b[0]) - float(a[0]), 0.0001)
 			p = (a[1] as Vector3).lerp(b[1], k)
 			y = lerp_angle(a[2], b[2], k)
+			tilt = lerpf(a[3], b[3], k)
 			break
 	visual.global_transform = Transform3D(Basis(Vector3.UP, y), p)
+	_seen_aim = PlayerMotor.aim_dir(y, tilt)
 
 
 ## Client: the bones of the drawn model, null without any.
@@ -1353,6 +1427,10 @@ func _build_visual() -> void:
 		if anim:
 			animator = PlayerAnimator.new(anim, character)
 			animator.struck.connect(_on_struck)
+		var def: CharacterDef = Content.characters.get(character)
+		rig = WalkerRig.make(model, def.rig) if def else null
+		if rig:
+			rig.stepped.connect(_on_stepped)
 	else:
 		_build_plain_body()
 	_ward = SlideWard.new()
@@ -1398,6 +1476,8 @@ func _rebuild_visual() -> void:
 	_dash_trail = null
 	_charge = null
 	animator = null
+	rig = null
+	_figure = null
 	_tag = null
 	_blow = {}
 	_ghost_shown = -1.0

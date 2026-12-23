@@ -74,7 +74,7 @@ func place(rig: Node3D, own: Transform3D, delta: float) -> void:
 	if watched:
 		var at := watched.visual.global_position if watched.visual else watched.position
 		want = Transform3D(Basis.from_euler(Vector3(pitch, yaw, 0.0)), 
-			PlayerMotor.aim_origin(at, yaw, watched.size_scale()))
+			watched.eye(at, yaw))
 	_blend = minf(_blend + delta / BLEND_TIME, 1.0)
 	rig.global_transform = want if _blend >= 1.0 else _from.interpolate_with(want, smoothstep(0.0, 1.0, _blend))
 

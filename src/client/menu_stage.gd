@@ -29,6 +29,8 @@ var hero: Node3D
 var skin: SkinDef
 var _model_path := ""
 var animator: PlayerAnimator
+var rig: WalkerRig
+var _rig_spec: Dictionary = {}  # CharacterDef.rig of the one that stands there
 var camera: Camera3D
 var _pivot: Node3D
 var _ring: MeshInstance3D
@@ -72,14 +74,15 @@ func dress(wear: SkinDef) -> void:
 	var path := _model_path
 	_model_path = ""
 	if path != "":
-		show_model(path)
+		show_model(path, _rig_spec)
 
 
-## Puts the character with this model (Models.path_of) on the pedestal.
-func show_model(path: String) -> void:
+## Puts the character with this model (Models.path_of) on the pedestal. p_rig: its CharacterDef.rig.
+func show_model(path: String, p_rig: Dictionary = {}) -> void:
 	if path == _model_path:
 		return
 	_model_path = path
+	_rig_spec = p_rig
 	if _thrown:
 		_thrown.kill()
 	_drop_spear()
@@ -88,6 +91,7 @@ func show_model(path: String) -> void:
 	if hero:
 		hero.queue_free()
 	animator = null
+	rig = null
 	hero = Models.player(Palette.solid(Palette.PLAYER_BODY), Skins.neon(skin), path)
 	if hero == null:
 		return
@@ -101,6 +105,11 @@ func show_model(path: String) -> void:
 	var anim := Models.animation_player(hero)
 	if anim:
 		animator = PlayerAnimator.new(anim)
+	rig = WalkerRig.make(hero, p_rig)
+	if rig:
+		rig.idles = true
+		rig.probe = _pedestal_under
+		rig.arrive()
 
 
 func _process(delta: float) -> void:
@@ -122,6 +131,9 @@ func _process(delta: float) -> void:
 	_place()
 	if animator:
 		animator.update(delta, _pivot.global_position, -_pivot.global_basis.z, true)
+	if rig:
+		var up := _pivot.global_basis.y
+		rig.update(delta, _pivot.global_position + up * SurfaceWalk.RIDE, up, -_pivot.global_basis.z, true)
 	if is_instance_valid(_return) and not _return.is_queued_for_deletion() and _return.advance(delta):
 		_return.queue_free()
 
@@ -174,8 +186,24 @@ func set_shift(metres: float, at_once: bool = false) -> void:
 		_shift = metres
 
 
-## Plays an attack: "attack", "heavy", "throw" or "cast" (AbilityDef.preview).
-func preview(what: String) -> void:
+## What a rig's feet feel here: the flat of the pedestal.
+func _pedestal_under(from: Vector3, to: Vector3) -> Dictionary:
+	var top := _pivot.global_position.y
+	if from.y < top or to.y > top or is_equal_approx(from.y, to.y):
+		return {}
+	return {"position": from.lerp(to, (from.y - top) / (from.y - to.y)), "normal": Vector3.UP}
+
+
+## Plays an attack: "attack", "heavy", "throw" or "cast" (AbilityDef.preview). ability: the one shown off, for a character
+## with a rig.
+func preview(what: String, ability: String = "") -> void:
+	if rig:
+		if what == "heavy":
+			rig.slam(ability)
+			rig.spin_for = 1.4 if ability != "" else 0.0
+		else:
+			rig.fire(ability, 1.6 if what == "cast" else 1.0, WalkerRig.SWAP_TIME)
+		return
 	if animator == null:
 		return
 	match what:

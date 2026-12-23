@@ -6,7 +6,8 @@ extends Node
 ## Usage: godot --headless --path . --script res://tools/tests/run.gd -- res://tools/tests/item_browser.gd
 
 const SIZES: Array[Vector2i] = [Vector2i(1152, 648), Vector2i(1536, 648), Vector2i(1152, 864)]
-const INBORN := ["skill_sprint", "skill_jump", "skill_slide", "skill_dash", "spear", "ghost_hand", "ghost_grasp", "ghost_tide", "ghostliness", "shotgun", "bow", "heat_ray"]
+const INBORN := ["skill_sprint", "skill_jump", "skill_slide", "skill_dash", "spear", "ghost_hand", "ghost_grasp", "ghost_tide", "ghostliness", "shotgun", "bow", "heat_ray",
+	"walker_guns", "walker_rail", "walker_mortar", "walker_leap", "surface_grip", "hot_swap", "walker_overrun"]
 
 var _failed := 0
 
