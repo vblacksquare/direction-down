@@ -275,6 +275,18 @@ static func label(key: String, fallback: String) -> String:
 	return fallback if text == key else text
 
 
+## An enemy's name, an elite's with its epithet in front: "Трусливый Мерзкий шкрябун". `elite` may be null.
+## An epithet may have a form for each gender, "masculine|feminine|neuter"; the text <enemy's name key>_GENDER
+## ("m", "f" or "n", masculine without one) says which the enemy takes.
+static func enemy_name(enemy: EnemyDef, elite: EliteDef) -> String:
+	var name := label(enemy.name_key, enemy.id)
+	if elite == null:
+		return name
+	var forms := label(elite.name_key, elite.id).split("|")
+	var form := maxi(["m", "f", "n"].find(t(enemy.name_key + "_GENDER")), 0)
+	return "%s %s" % [forms[form] if form < forms.size() else forms[0], name]
+
+
 ## tr() for static code: TranslationServer.translate() gives a StringName.
 static func t(key: String) -> String:
 	return String(TranslationServer.translate(key))

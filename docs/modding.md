@@ -1177,8 +1177,12 @@ api.item({"id": "thorn_hide", "rarity": "yellow", "chest_allowed": false, "enemy
 api.elite({"id": "armored", "items": {"thorn_hide": 1}, "color": Color(0.7, 0.45, 1.0),
 	"cost_mult": 2.5, "weight": 1.0, "min_difficulty": 2.0, "health_mult": 2.0, "gold_mult": 2.5,
 	"control_resist": 30.0, "scale": 1.2})
-# lang/ru.json: "ELITE_ARMORED_NAME": "Панцирник"
+# lang/ru.json: "ELITE_ARMORED_NAME": "Ржавый|Ржавая|Ржавое"
 ```
+
+The name is an epithet put in front of the enemy's: «Ржавый Мерзкий шкрябун». In a language with genders give its
+masculine, feminine and neuter forms with `|` between them; one form alone suits every enemy. An enemy whose name is
+not masculine says so in the text `ENEMY_<ID>_GENDER`: `"f"` or `"n"`.
 
 | Key | Meaning |
 | --- | --- |

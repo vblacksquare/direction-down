@@ -1,6 +1,6 @@
 class_name EliteTag
 extends Label
-## HUD: the name and modifier of the elite the player aims at, in the modifier's colour, unless
+## HUD: the name of the elite the player aims at, in the modifier's colour, unless
 ## the bar over it says so (EnemyBars).
 
 ## How far an elite can be named, metres.
@@ -36,6 +36,5 @@ func update(world: World, bars: EnemyBars) -> void:
 		return
 	var enemy: EnemyDef = world.enemy_view.types()[found.type]
 	var elite := _defs[found.elite - 1]
-	text = "%s · %s" % [Describe.label(enemy.name_key, enemy.id).to_upper(),
-		Describe.label(elite.name_key, elite.id).to_upper()]
+	text = Describe.enemy_name(enemy, elite).to_upper()
 	add_theme_color_override("font_color", elite.color)
