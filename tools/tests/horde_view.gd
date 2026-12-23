@@ -45,6 +45,7 @@ func _physics_process(_delta: float) -> void:
 	_check_who_draws_them()
 	_check_placed_where_drawn()
 	_check_woken()
+	_check_shadows()
 	_check_questions()
 	_check_bars()
 	_check_carried_on()
@@ -139,6 +140,34 @@ func _check_woken() -> void:
 	_world.enemies.attack_count[attacking] = (_world.enemies.attack_count[attacking] + 1) & 0xFF
 	_run(2, false)
 	_check("one that attacks is animated here", horde.has(attacking), false)
+
+
+## Only those near the camera cast shadows, and which those are goes with the camera.
+func _check_shadows() -> void:
+	_check("near the camera they cast shadows, far off they do not (%d wrong)" % _shadowed_wrong(), _shadowed_wrong(), 0)
+	var at := _camera.position
+	_camera.position = at + Vector3(45.0, 0.0, 0.0)
+	OS.delay_msec(300)
+	_view._process(1.0 / 60.0)
+	_check("... and after it has moved on (%d wrong)" % _shadowed_wrong(), _shadowed_wrong(), 0)
+	_camera.position = at
+	OS.delay_msec(300)
+	_view._process(1.0 / 60.0)
+
+
+func _shadowed_wrong() -> int:
+	var horde := _view._horde
+	var wrong := 0
+	for slot: int in _view.cur:
+		if not horde.has(slot):
+			continue
+		var at: Vector3 = (horde._placed[slot] as Transform3D).origin
+		var away := Vector2(at.x - _camera.position.x, at.z - _camera.position.z).length()
+		var casts: bool = (horde._chunk_of[slot] as EnemyHordeView.Chunk).node.cast_shadow \
+			== GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+		wrong += int((away < EnemyHordeView.SHADOW_WITHIN - 1.0 and not casts)
+			or (away > EnemyHordeView.SHADOW_WITHIN + EnemyHordeView.SHADOW_SLACK + 1.0 and casts))
+	return wrong
 
 
 func _check_questions() -> void:

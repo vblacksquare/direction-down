@@ -37,6 +37,9 @@ class FakeEnemies extends RefCounted:
 	func is_ally(_slot: int) -> bool:
 		return false
 
+	func around(_point: Vector3, _radius: float) -> Dictionary:
+		return cur
+
 
 class FakeState extends RefCounted:
 	var state: Dictionary

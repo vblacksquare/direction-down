@@ -37,6 +37,9 @@ class FakeEnemies extends RefCounted:
 	func radius_of(_slot: int) -> float:
 		return 0.5
 
+	func crowded() -> bool:
+		return false
+
 
 ## The kills of the run are counted by the soundscape.
 class FakeScape extends RefCounted:

@@ -2,14 +2,19 @@ class_name EnemyHordeView
 extends Node3D
 ## Draws the enemies of a horde that have nothing going on (EnemyView): the graphics card moves each from where it was
 ## to where it was last heard of and plays its stride (crowd vertex code in vat.gdshaderinc), so that one costs script
-## time only when a snapshot tells of it. One MultiMesh per type and square of ground, which the engine culls whole. An
-## instance holds where it goes to and its slot; the rest of its motion is in a texture, by slot:
+## time only when a snapshot tells of it. One MultiMesh per type and square of ground, which the engine culls whole.
+## Only those near the camera cast shadows (they are in squares' MultiMeshes of their own): every body of a horde in
+## every shadow cascade costs the graphics card more than drawing it. An instance holds where it goes to and its slot; the rest of its motion is in a texture, by slot:
 ## (way back to where it comes from, turn back), (when it set out, for how long, clip * 8 + rate, phase).
 
 ## Metres a side of a square of ground with its own MultiMeshes.
-const CHUNK := 32.0
-## A body may be drawn this far out of its square: the way back to where it comes from (one carried on goes far).
-const MARGIN := 18.0
+const CHUNK := 16.0
+## A body may be drawn this far out of its square: the way back to where it comes from.
+const MARGIN := 8.0
+## Those this near the camera (metres, over the ground) cast shadows; farther than this plus SHADOW_SLACK they stop.
+const SHADOW_WITHIN := 30.0
+const SHADOW_SLACK := 6.0
+const LOOK_TIME := 0.25
 const SLOTS_A_ROW := 256
 const FLOATS := 8  # a slot: two texels
 const FIRST_INSTANCES := 64
@@ -19,6 +24,8 @@ class Chunk:
 	var node: MultiMeshInstance3D
 	var type := 0
 	var key := 0
+	var near := false
+	var square := Vector2i.ZERO
 	var slots := PackedInt32Array()  # by instance
 
 
@@ -45,6 +52,9 @@ var _colors: Dictionary = {}  # slot -> Color
 ## Seconds of Time.get_ticks_msec() / 1000 that the shader's clock counts from, so that a float keeps its precision.
 var base := 0.0
 var _outlined := true
+## The camera's place, for the shadows; told by the view each frame.
+var eye := Vector3.ZERO
+var _look_at := 0.0
 
 
 func _init() -> void:
@@ -131,22 +141,30 @@ func put(slot: int, type: int, placed: Transform3D, color: Color, back: Vector3,
 	_data[k + 7] = phase
 	_dirty = true
 	var chunk: Chunk = _chunk_of.get(slot)
+	var away := _flat_sq(placed.origin)
+	var within := SHADOW_WITHIN + (SHADOW_SLACK if chunk and chunk.near else 0.0)
+	_settle(slot, type, placed, color, away < within * within)
+
+
+## Puts its instance into the MultiMesh of its type, square and nearness.
+func _settle(slot: int, type: int, placed: Transform3D, color: Color, near: bool) -> void:
 	var x := floori(placed.origin.x / CHUNK)
 	var z := floori(placed.origin.z / CHUNK)
-	var key := type * 0x100000 + (x + 512) * 1024 + z + 512
+	var key := type * 0x200000 + int(near) * 0x100000 + (x + 512) * 1024 + z + 512
+	var chunk: Chunk = _chunk_of.get(slot)
 	if chunk and chunk.key != key:
 		_take_out(slot, chunk)
 		chunk = null
 	_placed[slot] = placed
 	_colors[slot] = color
 	if chunk:
-		var n: int = _index[slot]
-		chunk.node.multimesh.set_instance_transform(n, placed)
-		chunk.node.multimesh.set_instance_color(n, color)
+		var at: int = _index[slot]
+		chunk.node.multimesh.set_instance_transform(at, placed)
+		chunk.node.multimesh.set_instance_color(at, color)
 		return
 	chunk = _chunks.get(key)
 	if chunk == null:
-		chunk = _chunk(type, key, x, z)
+		chunk = _chunk(type, key, Vector2i(x, z), near)
 	var mm := chunk.node.multimesh
 	var n := chunk.slots.size()
 	chunk.slots.append(slot)
@@ -160,6 +178,27 @@ func put(slot: int, type: int, placed: Transform3D, color: Color, back: Vector3,
 	else:
 		_write(mm, n, slot)
 	mm.visible_instance_count = chunk.slots.size()
+
+
+func _flat_sq(at: Vector3) -> float:
+	return Vector2(at.x - eye.x, at.z - eye.z).length_squared()
+
+
+## The camera has moved: those it came up to start casting shadows, those it left behind stop.
+func _look() -> void:
+	var moving: Array = []
+	for chunk: Chunk in _chunks.values():
+		var from := Vector2(chunk.square) * CHUNK
+		var closest := Vector2(eye.x, eye.z).clamp(from, from + Vector2(CHUNK, CHUNK))
+		var square_near := closest.distance_squared_to(Vector2(eye.x, eye.z)) < SHADOW_WITHIN * SHADOW_WITHIN
+		if not chunk.near and not square_near:
+			continue
+		var within := SHADOW_WITHIN + (SHADOW_SLACK if chunk.near else 0.0)
+		for slot in chunk.slots:
+			if (_flat_sq((_placed[slot] as Transform3D).origin) < within * within) != chunk.near:
+				moving.append([slot, chunk.type, not chunk.near])
+	for m: Array in moving:
+		_settle(m[0], m[1], _placed[m[0]], _colors[m[0]], m[2])
 
 
 func _write(mm: MultiMesh, n: int, slot: int) -> void:
@@ -196,7 +235,7 @@ func _take_out(slot: int, chunk: Chunk) -> void:
 		_spare.get_or_add(chunk.type, []).append(chunk)
 
 
-func _chunk(type: int, key: int, x: int, z: int) -> Chunk:
+func _chunk(type: int, key: int, square: Vector2i, near: bool) -> Chunk:
 	var kind: Kind = _kinds[type]
 	var spare: Array = _spare.get_or_add(type, [])
 	var chunk: Chunk
@@ -217,9 +256,13 @@ func _chunk(type: int, key: int, x: int, z: int) -> Chunk:
 		chunk.node.material_overlay = kind.ink if _outlined else null
 		add_child(chunk.node)
 	chunk.key = key
+	chunk.near = near
+	chunk.square = square
+	chunk.node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if near \
+		else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	chunk.node.visible = true
 	# Told the engine, which would else measure the whole MultiMesh again at every word of an enemy.
-	chunk.node.multimesh.custom_aabb = AABB(Vector3(x * CHUNK - MARGIN, -100.0, z * CHUNK - MARGIN),
+	chunk.node.multimesh.custom_aabb = AABB(Vector3(square.x * CHUNK - MARGIN, -100.0, square.y * CHUNK - MARGIN),
 		Vector3(CHUNK + MARGIN * 2.0, 300.0, CHUNK + MARGIN * 2.0))
 	_chunks[key] = chunk
 	return chunk
@@ -240,6 +283,9 @@ func _grow(rows: int) -> void:
 func flush(now: float) -> void:
 	if _chunk_of.is_empty():
 		return
+	if now >= _look_at:
+		_look_at = now + LOOK_TIME
+		_look()
 	if _dirty:
 		_dirty = false
 		_image.set_data(SLOTS_A_ROW * 2, _rows, false, Image.FORMAT_RGBAF, _data.to_byte_array())

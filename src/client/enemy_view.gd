@@ -1068,6 +1068,8 @@ func _process(delta: float) -> void:
 	if _worn:
 		_worn.begin()
 	_eye = eye
+	if _horde:
+		_horde.eye = eye
 	# Who is drawn here: everyone, or of a horde those with something going on. Not where the ground moves (_level.movers):
 	# the horde's instances would not ride with it.
 	var horde := _crowded and _level.movers == null
