@@ -1863,6 +1863,11 @@ func current_at(feet: Vector3) -> Vector3:
 	return boss_view.current_at(feet) if boss_view else Vector3.ZERO
 
 
+## The evacuation as this side knows it (Evacuation.state), stage "none" while there is none.
+func evacuation_state() -> Dictionary:
+	return evacuation.state() if is_server else evacuation_view.state
+
+
 ## Server: the sea of a level with a tide goes to `height` (metres, the flat ground is 0) over `seconds` and stays
 ## there until it is called elsewhere or let go. False: this level has no tide.
 func call_tide(height: float, seconds: float = 6.0) -> bool:

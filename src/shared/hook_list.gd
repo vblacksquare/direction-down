@@ -116,6 +116,7 @@ static func declare_all() -> void:
 	Hooks.declare("evacuation.start", "`world, position, rules` (mutable: the rules `evacuation_*` and what the boss changed): the boss is dead and the ship aims")
 	Hooks.declare("evacuation.open", "`world, position, radius`: the ship has locked on, the landing zone is open")
 	Hooks.declare("evacuation.leave", "`world, player, time` (mutable: seconds until departure), `cancel`: a player in the zone wants to leave, the void fog is about to come")
+	Hooks.declare("evacuation.vote", "`world, player, home`: on a journey, a player in the zone gave their vote to fly home (`home` true) or took it back", "server")
 	Hooks.declare("evacuation.end", "`world, saved, lost` (peer ids of the living in the zone and outside): the countdown is over, those in the zone are gone; the ship burns the sector, then the run ends or, on a journey, goes on. `home` (mutable, a journey only): true ends the run as won, false flies to the next planet")
 	Hooks.declare("enemy.telegraph", "`world, enemy` (slot, -1 for none), `attack` (id), `telegraph` (mutable: what the players are shown and what will be hit), `cancel`")
 	Hooks.declare("enemy.guard", "`world, enemy` (the shield bearer's slot), `target` (slot), `attacker, reduction` (mutable), `cancel`: a shield weakens a hit (EnemyDef.guard)")

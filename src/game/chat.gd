@@ -39,6 +39,7 @@ var mutes_path := MUTES_PATH
 var _ears: Dictionary = {}
 var _limit := RateLimit.new(5.0, 0.8, 0.3)
 var _warn_limit := RateLimit.new(1.0, 0.5)
+var _vote_limit := RateLimit.new(3.0, 0.2)
 
 static var _tag_re: RegEx
 
@@ -109,6 +110,10 @@ func setup_server(p_world: World) -> void:
 	Hooks.on("player.died", _on_died, 1000)
 	Hooks.on("player.revived", _on_revived, 1000)
 	Hooks.on("item.picked", _on_item, 1000)
+	Hooks.on("boss.killed", _on_boss, 1000)
+	Hooks.on("camp.cleared", _on_camp, 1000)
+	Hooks.on("planet.cleared", _on_planet, 1000)
+	Hooks.on("evacuation.vote", _on_vote, 1000)
 
 
 ## A player says something. False if it goes nowhere.
@@ -184,6 +189,7 @@ func _on_left(peer: int, player_name: String) -> void:
 	_ears.erase(peer)
 	_limit.forget(peer)
 	_warn_limit.forget(peer)
+	_vote_limit.forget(peer)
 	_send_people()
 	system("CHAT_LEFT" if Net.left_on_purpose else "CHAT_LOST", [clean(player_name)])
 
@@ -217,6 +223,33 @@ func _on_item(ctx: Dictionary) -> void:
 	var rarity: RarityDef = Content.rarities.get(def.rarity)
 	if rarity and rarity.announce:
 		system("CHAT_TOOK", [_name_of(ctx.player), {"tr": rarity.name_key}, {"tr": def.name_key}])
+
+
+func _on_boss(ctx: Dictionary) -> void:
+	if ctx.world != world:
+		return
+	var def: EnemyDef = Content.enemies.get(ctx.def_id)
+	if def:
+		system("CHAT_BOSS_DOWN", [{"tr": def.name_key}])
+
+
+func _on_camp(ctx: Dictionary) -> void:
+	if ctx.world != world:
+		return
+	var def: CampDef = Content.camps.get(ctx.camp)
+	if def:
+		system("CHAT_CAMP_CLEARED", [{"tr": def.name_key}])
+
+
+func _on_planet(ctx: Dictionary) -> void:
+	if ctx.world == world:
+		system("CHAT_PLANET_CLEARED", [world.journey.cleared])
+
+
+## A vote is a key held down by one player: it is told a few times, then not.
+func _on_vote(ctx: Dictionary) -> void:
+	if ctx.world == world and _vote_limit.allow(ctx.player.id):
+		system("CHAT_VOTE_HOME" if ctx.home else "CHAT_VOTE_ON", [_name_of(ctx.player)])
 
 
 @rpc("any_peer", "reliable")

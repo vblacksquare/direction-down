@@ -91,5 +91,7 @@ func _places() -> void:
 	_place("altar_blood", "object:altar_blood")
 	_place("altar_chance", "object:altar_chance")
 	_place("altar_challenge", "object:altar_challenge")
+	_place("terminal", "object:terminal")
+	_place("exchanger", "object:exchanger")
 	_place("nest", "camp:nest", {"needs": {"camps": ["nest"]}})
 	_place("outpost", "camp:outpost", {"needs": {"camps": ["outpost"]}})

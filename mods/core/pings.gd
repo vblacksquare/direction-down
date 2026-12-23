@@ -29,6 +29,8 @@ static func register(api: ModApi) -> void:
 	for row: Array in [["chest", "square"], ["terminal", "square"]]:
 		api.ping_kind({"id": row[0], "order": 31, "icon": row[1], "where": _object_where, "label": _object_label,
 			"seconds": 25.0})
+	api.ping_kind({"id": "evacuation", "order": 35, "icon": "ring", "seconds": 25.0, "find": _evacuation,
+		"where": _evacuation_where, "label": _evacuation_label})
 	api.ping_kind({"id": "boss_point", "order": 40, "icon": "ring", "seconds": 25.0, "find": _boss_point,
 		"where": _boss_point_where})
 	api.ping_kind({"id": "place", "order": Pings.FALLBACK_ORDER, "icon": "diamond", "find": _place})
@@ -154,6 +156,36 @@ static func _boss_point(world: World, _p: Player, origin: Vector3, dir: Vector3,
 
 static func _boss_point_where(world: World, m: Dictionary) -> Variant:
 	return m.position if world.pings.boss_waits() else null
+
+
+## The landing zone as this side knows it, empty while there is none.
+static func _zone(world: World) -> Dictionary:
+	var state := world.evacuation_state()
+	return state if state.stage in ["open", "leaving"] else {}
+
+
+static func _evacuation(world: World, _p: Player, origin: Vector3, dir: Vector3, _reach: float) -> Dictionary:
+	var zone := _zone(world)
+	if zone.is_empty():
+		return {}
+	var center: Vector3 = zone.center
+	var t := Pings.along(origin, dir, center + Vector3(0.0, 1.0, 0.0), 2.5)
+	if t <= 0.0:
+		return {}
+	return {"ref": "zone", "position": center + Vector3(0.0, OVER_POINT, 0.0), "distance": t, "radius": 2.5}
+
+
+static func _evacuation_where(world: World, m: Dictionary) -> Variant:
+	return null if _zone(world).is_empty() else m.position
+
+
+## With the votes to fly home, if there are any.
+static func _evacuation_label(world: World, _m: Dictionary) -> String:
+	var text := Describe.t("PING_EVACUATION")
+	var votes: int = _zone(world).get("home", []).size()
+	if votes > 0:
+		text += " · " + Describe.t("PING_EVACUATION_HOME") % votes
+	return text
 
 
 static func _place(world: World, p: Player, origin: Vector3, dir: Vector3, reach: float) -> Dictionary:
