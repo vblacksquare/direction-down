@@ -248,6 +248,12 @@ func _check_window(view: ChatView, chat: Chat) -> void:
 	_check("Enter opens it", view.is_open(), true)
 	view.submit("")
 	_check("... and an empty line closes it", view.is_open(), false)
+	var over := Modal.new()
+	add_child(over)
+	over.build("SETTINGS_TITLE")
+	TestPad.key(KEY_ENTER)
+	_check("... but not under a page that is open", view.is_open(), false)
+	over.free()
 
 
 func _check_wheel(view: ChatView, chat: Chat) -> void:
