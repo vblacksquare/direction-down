@@ -246,6 +246,8 @@ Client: visual effects by id, see `api.vfx`.
 | `func hold(i: int, at: Vector3, seconds: float, pull: float = 0.0) -> bool` | Lifts it to a place in the air and holds it there for a time; false for a boss or one still appearing |
 | `var appearing` | Seconds until it has come into the world, 0: it is there (since 1.19) |
 | `func settle(i: int) -> void` | It is there at once, without appearing (since 1.19) |
+| `func wake(i: int) -> void` | Looks at it again at the next step, however deep in a horde it is: after writing its `pos` or `vel` (since 1.19) |
+| `func horde_after(peer: int) -> bool` | Whether so many are after this player that they are a horde (since 1.19) |
 | `func nearest(p: Vector3, radius: float, count: int, exclude: Array = [], with_allies := false) -> Array[int]` | Slots round a point, nearest first; allies of the players only with friendly fire or if asked |
 | `func set_side(i: int, side: String, owner_ref: Dictionary = {}) -> bool` | Says whom it fights for: "", "players" or a faction, and whose it is |
 | `func side_of(i: int) -> String` | Whom it fights for |
