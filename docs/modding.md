@@ -227,7 +227,8 @@ never checked. Private repositories are not supported.
 | `api.rarity({...})` | Rarity: `id` (its name is `RARITY_<ID>` in `lang/ru.json`), `color`, `weight` (how often enemies get its items; chests have their own weights), `pickup_sound`, `mark` and `blind_colors` (see [Accessibility](#accessibility)) |
 | `api.pack({...})` | Pack of cards: `id`, `weight` (its chance against the other packs in a chest, default 100; 0: never), `color` (its accent in the item browser); its name is `PACK_<ID>` in `lang/ru.json`, a description `PACK_<ID>_DESC` is optional. Core has `base`, the cards that only raise stats (`mods/core/base_pack.gd`), `harvest`, on hit and on kill (`mods/core/harvest_pack.gd`), `brink`, risk, movement and abilities (`mods/core/brink_pack.gd`), and `innate`, what characters start with (`mods/core/innate_pack.gd`). Every pack with items gets a page in the item browser (hook `items.page`) |
 | `api.item({...})` | Item (a card): `id`, `pack` (id of the pack it belongs to; without one neither chests nor the director give it, which is right only for the own items of elites and bosses, made `hidden`), `rarity`, `stats` (value per copy), `mana_stats` and `mana_neutral` (see [Stats and item texts](#stats-and-item-texts)), `values` (numbers of its behaviour), `triggers` (what it does, see [Items that act](#items-that-act)), `enemy_allowed`, `chest_allowed`, `droppable` (see Passing items), `ability` (id of the ability it grants), `enemy_attacks` (attacks an enemy carrying it uses, see Bosses), `hidden`, `innate` (see Movement), `mounts`, `particles`, `particle_color` (see [Accessories](#accessories)) |
-| `api.enemy({...})` | Enemy: `id`, `health`, `speed`, `damage`, `attack_range`, `attack_cooldown`, `radius`, `height`, `cost`, `gold`, `min_difficulty`, `weight`, `color`, `control_resist`, `mass` (how hard it is to push, see [Weight of blows](#weight-of-blows)), `model` (.glb; an animated one times the attack, see `tools/blender/ANIMATION.md`); ranged: `projectile`, `preferred_range`, `spread` (degrees); flying: `fly_height`; climbing walls of any height and over other enemies (a pressing horde piles up, riders move with what they stand on): `climbs`; how far such a melee climber leaps at a player hanging within it, or down onto one below: `pounce` (metres, 0: never); leaping onto ledges and onto enemies in the way, then running over their backs: `jump_height` (metres); a short scramble over a body in its way, for one that does not leap: `hop` (metres, see [Enemy movement](#enemy-movement)); sounds: `attack_sound`, `death_sound`; how it comes into the world: `appear`, see [Coming into the world](#coming-into-the-world); marks on the ground: `tracks`, `remains`; how its body goes: `death`, `death_view`, see [Enemy deaths](#enemy-deaths); how it holds itself when worn down: `bearings`, see [Worn down and hit hard](#worn-down-and-hit-hard); a boss: `boss`, see Bosses; its own mind: `behavior`, see [Enemy behaviour](#enemy-behaviour) |
+| `api.enemy({...})` | Enemy: `id`, `health`, `speed`, `damage`, `attack_range`, `attack_cooldown`, `radius`, `height`, `cost`, `gold`, `min_difficulty`, `weight`, `color`, `control_resist`, `mass` (how hard it is to push, see [Weight of blows](#weight-of-blows)), `model` (.glb; an animated one times the attack, see `tools/blender/ANIMATION.md`); ranged: `projectile`, `preferred_range`, `spread` (degrees); flying: `fly_height`; climbing walls of any height and over other enemies (a pressing horde piles up, riders move with what they stand on): `climbs`; how far such a melee climber leaps at a player hanging within it, or down onto one below: `pounce` (metres, 0: never); leaping onto ledges and onto enemies in the way, then running over their backs: `jump_height` (metres); a short scramble over a body in its way, for one that does not leap: `hop` (metres, see [Enemy movement](#enemy-movement)); sounds: `attack_sound`, `death_sound`; how it comes into the world: `appear`, see [Coming into the world](#coming-into-the-world); marks on the ground: `tracks`, `remains`; how its body goes: `death`, `death_view`, see [Enemy deaths](#enemy-deaths); how it holds itself when worn down: `bearings`, see [Worn down and hit hard](#worn-down-and-hit-hard); a boss: `boss`, see Bosses; its own mind: `behavior`, see [Enemy behaviour](#enemy-behaviour); how it comes at players, alone and in a crowd: `tactics`, see [Moods and swarms](#moods-and-swarms) |
+| `api.mood({...})` | A way for a lone enemy to act for a few seconds, see [Moods and swarms](#moods-and-swarms) |
 | `api.enemy_attack({...})` | Telegraphed attack of an enemy, see Bosses |
 | `api.fauna(planet_id, {id: weight})` | Who lives on a planet, see [Who lives where](#who-lives-where) |
 | `api.attack_shape({...})` | A new shape for them: `id`, `outline`, `aim`, `strike`, `draw`, see Bosses |
@@ -611,7 +612,8 @@ at once calls `world.enemies.settle(slot)`; `world.enemies.appearing[slot]` is t
 
 ### Enemy behaviour
 
-By default an enemy closes in and strikes, or keeps its distance and shoots. `behavior` decides instead, on the server,
+By default an enemy closes in and strikes, or keeps its distance and shoots, in the manner of its
+[moods and swarm](#moods-and-swarms). `behavior` decides instead, on the server,
 each time the enemy is updated while a player lives:
 
 ```gdscript
@@ -644,6 +646,68 @@ every such enemy, up to hundreds, 30 times a second: keep it short. An enemy of 
 nearest player within that distance. `use` then gets `{"kind": "enemy", ...}` as the caster: `world.ref_aim(caster)`
 points at the target, and `world.shot_ray(caster, origin, dir, range).body` is the player it hits. `play`, `predict` and
 mana are for players only; clients see the enemy's attack animation and hear the ability's `sound`.
+
+### Moods and swarms
+
+An enemy does not walk straight at a player. Alone or in small numbers, each is in a **mood** for a few seconds and then
+picks another, each on its own clock: it presses on, circles, follows without striking, hangs back for an angle, a ranged
+one moves between its shots, a flyer drifts and swoops. A player who runs straight at one may send it off for a moment.
+From `enemy_swarm_from` (8) enemies round one player they go by one plan instead: some press, some go round the sides and
+back, some hold off; waves of attack take turns with short lulls in which all draw back and circle the same way, and each
+change spreads from one of them to the rest. All of it is decided on the server; clients see only where enemies are.
+
+`tactics` of an enemy changes any of it, every field optional:
+
+```gdscript
+api.enemy({"id": "stalker", "tactics": {
+	"moods": {"press": 2.0, "angle": 3.0, "my_pounce": 1.0},  # mood id -> weight, instead of the moods' own weights
+	"time": 1.5,     # its moods last this many times as long (0: none)
+	"flee": 0.0,     # chance to run off when charged, instead of the "enemy_flee_chance" rule
+	"swarm": 0.5,    # share of them that join a swarm's plan; the rest keep to their moods
+	"roles": {"press": 0.2, "flank": 0.8},  # how a swarm of them splits: "press", "flank", "hold"
+	"bend": 2.0,     # how crooked its paths are; 0: straight
+}})
+api.enemy({"id": "drone", "tactics": "none"})  # straight at its target
+Content.enemies["spider"].tactics = {"roles": {"flank": 1.0}}  # an enemy of the game
+```
+
+Bosses have none. An enemy with a `behavior` has none while the behaviour takes the update (returns `true`), and none is
+in a swarm's count. They are also left alone while they find their way round something, climb a wall, hunt a player up
+high, or guard a camp that sleeps.
+
+**A mood of your own.** `steer` is called on the server a few times a second while the mood lasts. It gets the same
+`EnemyTurn` as a [behaviour](#enemy-behaviour), with `direction` already holding where the game would go by itself:
+
+```gdscript
+api.mood({"id": "my_pounce", "seconds": [1.0, 2.0], "strikes": true, "haste": 1.2, "steer": _pounce,
+	"weights": {"melee": 1.0}})
+
+# Sideways, then straight in.
+static func _pounce(turn: EnemyTurn) -> void:
+	var to := turn.to_target()
+	turn.direction = to.cross(Vector3.UP) * turn.side if turn.mood_time < 0.6 else to
+	turn.facing = to
+```
+
+| Field | Default | |
+|---|---|---|
+| `id` | | The game's: `press`, `circle`, `follow`, `angle`, `flee`, `reposition`, `drift`, `swoop`; the same id replaces one |
+| `steer` | | `func(turn: EnemyTurn) -> void`. It must outlive the registration: a `static func`, or a method of an object your mod keeps |
+| `seconds` | [2, 4] | Least and most it lasts (times `enemy_mood_time` and the enemy's `time`) |
+| `weights` | {} | Kind of body (`melee`, `ranged`, `flyer`) -> weight, for enemies that name no `moods` |
+| `strikes` | true | Whether the basic attack is started. One that does not never follows another such, and ends when the enemy is hurt |
+| `haste` | 1 | A melee enemy's basic attack comes round this many times as fast in it |
+| `on_charge` | false | Taken only when a player runs straight at the enemy |
+
+Beside what a behaviour has, a mood's `turn` holds `side` (-1 or 1: the way round it goes; set it to turn round),
+`reach`, `keep` (the range a ranged one likes, 0 for melee), `mood_time` (seconds in the mood) and `lift` (set it to
+bring a flyer lower or higher, metres). `attack()` is not for a mood: the game starts the basic attack. A striking mood
+that keeps a melee enemy from its bite for a few seconds is overruled and the enemy goes in.
+
+`world.enemies.tactics` tells and changes: `mood_of(slot)`, `set_mood(slot, id, seconds)`, `role_of(slot)` (in a swarm),
+`plans` (peer -> the swarm's plan). The hooks `enemy.mood` and `enemy.swarm` see and change each mood taken up and each
+wave and lull. The rules `enemy_mood_time`, `enemy_flee_chance`, `enemy_swarm_from`, `enemy_wave_time` and
+`enemy_lull_time` set the common numbers (see [Dials](#dials)).
 
 ### Enemy deaths
 
@@ -2149,6 +2213,8 @@ one hanging under a ceiling or an overhang they leap at, one above them they cli
 drops onto a player below. Not the whole pack goes: the `enemy_climb_share` rule says how many, the rest wait at
 the foot.
 
+On the way there and round their target, enemies go by their [moods and swarm](#moods-and-swarms).
+
 Every living enemy, flyers and bosses too, is floor for heroes: they land and stand on it, are carried along and
 jump off again; one that walks on its legs (`surface_walk`) goes over small ones and climbs big ones. It takes no
 mod: the back is the enemy's `radius` (plus 0.3 m) and `height`.
@@ -2268,6 +2334,11 @@ console's stay. A value outside the limits is kept within them.
 | `enemy_beam_rehit` | 0.8 | 0.1-30 | Seconds before a beam hits the same player again |
 | `enemy_overlap` | 0.1 | 0-1 | Share of their two radii living enemies may sink into each other; 1: they are not pushed apart |
 | `enemy_stall_time` | 2 | 0-30 | Seconds a melee enemy may get no closer to its target before it tries another way; 0: never |
+| `enemy_mood_time` | 1 | 0-10 | Moods of a lone enemy last this many times as long; 0: no moods, see [Moods and swarms](#moods-and-swarms) |
+| `enemy_flee_chance` | 0.12 | 0-1 | Chance that a lone enemy runs off when a player charges it |
+| `enemy_swarm_from` | 8 | 0-1000 | So many enemies round one player act by one plan; 0: never |
+| `enemy_wave_time` | 6 | 1-60 | Seconds of a swarm's wave of attack |
+| `enemy_lull_time` | 1.4 | 0-30 | Seconds of the lull between two waves; 0: none |
 | `enemy_climb_share` | 0.6 | 0-1 | Share of melee climbers that go up after a player on a wall or a height; the rest wait below |
 | `enemy_spire_over` | 16 | 0-1000 | A climber goes round, not over, a spire that rises more than this above its target (metres) |
 | `kill_gold_exponent` | 1 | 0-3 | A kill pays the enemy's gold × difficulty to this power; 0: the same all run |
@@ -2733,6 +2804,8 @@ during a run unless a handler lowers it.
 | `damage.after` | same, plus `killed`, `evaded`, `absorbed` (taken by barriers); `amount` is final, barriers' part included |
 | `enemy.push` | `world, enemy (slot), attacker, dir, push, lift` (m/s, before the body's mass), `force` (0-2), `interrupt, tags, cancel`: a direct hit is about to push and interrupt an enemy; change or cancel it |
 | `enemy.spawned` | `world, enemy (slot), def_id, items, elite` (id, empty for an ordinary one) |
+| `enemy.mood` | `world, enemy` (slot), `was` (mood id, empty for none), `mood` (mutable id), `seconds` (mutable): a lone enemy takes up a mood (EnemyTactics) |
+| `enemy.swarm` | `world, peer, count, lull` (mutable), `seconds` (mutable): the swarm round a player changes its mind: a wave of attack or a lull (also when it forms) |
 | `enemy.killed` | `world, attacker, enemy, def_id, tags, position, elite` (id or empty) |
 | `player.joined` | `world, player, name, returning` (true: gets back what they left with): a player entered the match, its client is ready for `api.send_to_client(ctx.player.id, ...)` |
 | `player.left` | `world, player, name, on_purpose` (false: the connection was lost): a player is about to go, its body is still there |
@@ -2778,7 +2851,6 @@ during a run unless a handler lowers it.
 | `boss.phase` | `world, enemy, def_id, phase` (1 = the first) and mutable `items` (what the phase gives), `tide` (where the phase calls the sea), `immune` (seconds nothing hurts it) and `attacks` (EnemyAttackDef ids that replace what its items give; null: those) |
 | `boss.killed` | `world, enemy, def_id` |
 | `finale.start` | `world, finale` (the boss's, default `victory`), `def_id, cancel`: `victory` wins the run at once, `evacuation` brings the landing zone and the void fog; cancel to stage your own ending, and end the run yourself with `world.finish_run(true)` |
-| `finale.look` | `part, look` (client, mutable): the look of a part of the finale as it is made, `sight` for the gun's sight, `fire` for the burning land: see [the finale's looks](#bosses-and-finales) |
 | `evacuation.start` | `world, position, rules` (mutable: the rules `evacuation_*` and what the boss changed): the boss is dead and the ship aims |
 | `evacuation.open` | `world, position, radius`: the ship has locked on, the landing zone is open |
 | `evacuation.leave` | `world, player, time` (mutable: seconds until departure), `cancel`: a player in the zone wants to leave, the void fog is about to come |
@@ -2867,7 +2939,8 @@ mods.
 | `camera.update` | `world, player` (the one the camera follows), `camera, distance, fov, delta`: every frame; `distance` (metres behind the shoulder, reached smoothly) and `fov` are mutable |
 | `boss.changed` | `world, stage, def_id, phase, phases`: the boss fight moved on, as this computer learns it |
 | `currency.changed` | `world, player, id, amount, before`: what a player has of a mod's currency changed |
-| `hud.update` | `world, player, vitals, abilities, items, effects, boss, hint, center, run_time, difficulty, threat`: every frame, what the HUD shows of the player, for a HUD of a mod's own |
+| `hud.update` | `world, player, vitals, abilities, items, effects, boss, hint, center, run_time, difficulty`: every frame, what the HUD shows of the player, for a HUD of a mod's own |
+| `finale.look` | `part, look` (mutable): the looks of the finale as they are made, `sight` (the gun's sight: `OrbitalSight.LOOK`) or `fire` (the burning land: `Hellfire.LOOK`); change colours, pictures or the model in `look` |
 <!-- client-hooks:end -->
 
 `client.event` gets everything the server shows players, as `kind` and `args`. Events are sent unreliably

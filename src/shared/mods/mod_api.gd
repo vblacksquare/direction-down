@@ -65,6 +65,8 @@ func mood(d: Dictionary) -> MoodDef:
 	var def := MoodDef.new(d, mod.id)
 	_check_fields("mood", def, d)
 	_check_values("mood %s: weights" % def.id, def.weights, MoodDef.KINDS)
+	if not def.steer.is_valid():
+		Mods.report("%s: mood %s: no steer (a static func, or a method of an object you keep)" % [mod.id, def.id])
 	Content.register_mood(def)
 	return def
 
