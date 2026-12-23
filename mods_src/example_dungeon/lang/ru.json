@@ -1,0 +1,9 @@
+{
+	"OBJECT_DUNGEON_LEVER_NAME": "Рычаг",
+	"OBJECT_DUNGEON_MERCHANT_NAME": "Бродячий торговец",
+	"DUNGEON_LEVER_OPEN": "Открыть дверь",
+	"DUNGEON_LEVER_CLOSE": "Закрыть дверь",
+	"DUNGEON_WINCH_RAISE": "Поднять мост",
+	"DUNGEON_WINCH_LOWER": "Опустить мост",
+	"DUNGEON_MERCHANT": "Торговать"
+}

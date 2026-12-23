@@ -139,6 +139,7 @@ func _add_pickup() -> void:
 
 func _add_pickup_view(items: Array[ItemDef]) -> void:
 	var pickup := PickupView.new()
+	pickup.set_meta("warmup", true)  # not a drop: mods are not told of it
 	pickup.setup(_world, items[0])
 	pickup.set_process(false)
 	_stage.add_child(pickup)
@@ -230,7 +231,7 @@ func _add_finale() -> void:
 	_todo.append(func() -> void:
 		var fire := Hellfire.new()
 		_stage.add_child(fire)
-		fire.show())
+		fire.warm())
 
 
 func _add_sight() -> void:

@@ -6,6 +6,7 @@ class_name AimAssist
 
 ## Enemies farther than this are not helped with, metres.
 const RANGE := 45.0
+const PLAYER_RADIUS := 0.4
 ## How much of the turning speed is taken away at full strength, with the crosshair on an enemy.
 const SLOW := 0.55
 ## The pull at full strength, rad/s.
@@ -24,7 +25,14 @@ static func for_player(player: Player, moving: bool, delta: float) -> Dictionary
 		return out
 	var from := player.eye()
 	var space := player.get_world_3d().direct_space_state if player.is_inside_tree() else null
-	var target := pick(from, player.yaw, player.pitch, world.enemy_view.aim_targets(from, RANGE, world.boss_view), space)
+	var targets: Array = world.enemy_view.aim_targets(from, RANGE, world.boss_view)
+	# Players of other teams are aimed at like enemies.
+	if world.teams.active:
+		var mine := world.teams.team_of(player.peer_id)
+		for other: Player in world.players.values():
+			if other.alive and Teams.apart(mine, world.teams.team_of(other.peer_id)):
+				targets = targets + [[other.middle(), PLAYER_RADIUS * other.size_scale()]]
+	var target := pick(from, player.yaw, player.pitch, targets, space)
 	if target.is_empty():
 		return out
 	out = assist(from, player.yaw, player.pitch, target, strength, moving, delta)

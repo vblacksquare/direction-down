@@ -66,9 +66,9 @@ func step(dt: float) -> void:
 	Hooks.emit("director.rate", ctx)
 	credits += dt * float(ctx.rate)
 	if bench_enemies > 0:
-		credits = INF if world.enemies.alive_count < bench_enemies else 0.0
+		credits = INF if world.enemies.hostile_count() < bench_enemies else 0.0
 	for attempt in (40 if bench_enemies > 0 else int(Dials.of("spawn_burst"))):
-		if world.enemies.alive_count >= max_enemies:
+		if world.enemies.hostile_count() >= max_enemies:
 			break
 		# Picked anew also when the difficulty no longer allows it (a new run).
 		if _next == null or _next.min_difficulty > world.difficulty or not alarms.allows(_next) \
@@ -86,14 +86,14 @@ func step(dt: float) -> void:
 			break
 		credits -= price
 		_next = null
-		if bench_enemies > 0 and world.enemies.alive_count >= bench_enemies:
+		if bench_enemies > 0 and world.enemies.hostile_count() >= bench_enemies:
 			break
 		_spawn(def, mod, spawn_pos)
 
 
 ## Buys one enemy at once, whatever it has saved: the credits go below zero and are earned back.
 func buy(def: EnemyDef) -> void:
-	if world.enemies.alive_count >= max_enemies:
+	if world.enemies.hostile_count() >= max_enemies:
 		return
 	var at: Variant = world.pick_enemy_spawn_point()
 	if at != null:
@@ -104,7 +104,7 @@ func buy(def: EnemyDef) -> void:
 ## Spawns an enemy at a place of the caller's choice, as if it were bought now but for free (camp guards). Returns its
 ## slot, -1 if the map is full or a hook refused it.
 func put(id: String, at: Vector3) -> int:
-	if world.enemies.alive_count >= max_enemies or not Content.enemies.has(id):
+	if world.enemies.hostile_count() >= max_enemies or not Content.enemies.has(id):
 		return -1
 	return _spawn(Content.enemies[id], null, at)
 
@@ -132,6 +132,9 @@ func _spawn(def: EnemyDef, mod: EliteDef, at: Vector3) -> int:
 
 ## The weight of an enemy on the level being played, 0 where it does not live (Fauna, hook "level.fauna").
 func weight(def: EnemyDef) -> float:
+	# One that fights for the players is never bought against them.
+	if def.side == EnemySides.PLAYERS_NAME:
+		return 0.0
 	var planet := PlanetDef.current.id if PlanetDef.current else ""
 	var key := [planet, int(world.stages.info.get("n", 0))]
 	if key != _fauna_of:
@@ -152,7 +155,7 @@ func _pick() -> EnemyDef:
 	var weights := PackedFloat32Array()
 	for def: EnemyDef in Content.enemies.values():
 		var lives := weight(def)
-		if def.min_difficulty <= world.difficulty and lives > 0.0 and def.boss.is_empty() and alarms.allows(def):
+		if def.min_difficulty <= world.difficulty and lives > 0.0 and def.bought() and alarms.allows(def):
 			options.append(def)
 			weights.append(lives * alarms.weight(def))
 			total += weights[-1]

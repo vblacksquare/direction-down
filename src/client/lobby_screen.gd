@@ -7,6 +7,7 @@ extends Control
 signal ready_toggled(ready: bool)
 signal character_chosen(character: String)
 signal settings_changed(values: Dictionary)
+signal team_chosen(team: String)
 signal leave_requested
 signal chat_requested
 
@@ -39,6 +40,8 @@ var friendly_fire: CheckButton
 var tab_cards: Dictionary = {}
 ## GameModeDef id -> its card; only those of the tab shown are visible.
 var mode_cards: Dictionary = {}
+## "mod.setting" -> func(value) that shows it, of the rows of the chosen mode's options.
+var option_rows: Dictionary = {}
 ## DifficultyDef id -> its card; empty if there is only one.
 var difficulty_cards: Dictionary = {}
 ## Opens the picker of run modifiers; hidden in a mode that takes none.
@@ -59,6 +62,11 @@ var _last_mode: Dictionary = {}
 ## The modifiers' button and the names of those chosen, hidden in a mode that takes none.
 var _modifiers: VBoxContainer
 var _modifier_names: Label
+## The options of the chosen mode, under the mode cards; what they were built for, and the settings they show.
+var _options: VBoxContainer
+var _teams: VBoxContainer
+var _options_for := ""
+var _options_revision := -1
 var _own_ready := false
 var _own_character := ""
 var _countdown := 0.0
@@ -158,9 +166,14 @@ func show_state(state: Dictionary, own_peer: int) -> void:
 	var resumed: bool = state.get("resumed", false)
 	var edits := host and not resumed
 	_edits = edits
-	friendly_fire.set_pressed_no_signal(_settings.friendly_fire)
-	friendly_fire.disabled = not edits
+	var mode: GameModeDef = Content.modes.get(_settings.get("mode"))
+	# A mode that says itself whether players hurt each other: the switch shows its word.
+	var said: Variant = mode.friendly_fire if mode else null
+	friendly_fire.set_pressed_no_signal(_settings.friendly_fire if said == null else bool(said))
+	friendly_fire.disabled = not edits or said != null
 	_show_modes(edits)
+	_show_teams(state.members, own_peer)
+	_show_mode_options(edits)
 	_show_options(edits)
 	for key: String in steppers:
 		(steppers[key][1] as Label).text = str(_settings[key])
@@ -184,6 +197,10 @@ func _exit_tree() -> void:
 
 
 func _process(delta: float) -> void:
+	if _options_revision != ModSettings.revision:
+		_options_revision = ModSettings.revision
+		for key: String in option_rows:
+			(option_rows[key] as Callable).call(ModSettings.value(key))
 	if _countdown > 0.0:
 		_countdown = maxf(_countdown - delta, 0.01)
 		_show_status()
@@ -338,6 +355,14 @@ func _build_server() -> void:
 	_host_note = _text("", 14, UiStyle.text_dim)
 	box.add_child(_host_note)
 	_build_modes(box)
+	_teams = VBoxContainer.new()
+	_teams.name = "Teams"
+	_teams.visible = false
+	box.add_child(_teams)
+	_options = VBoxContainer.new()
+	_options.name = "Options"
+	_options.add_theme_constant_override("separation", 6)
+	box.add_child(_options)
 	_build_difficulty(box)
 	_build_modifiers(box)
 	box.add_child(UiTheme.rule())
@@ -430,6 +455,46 @@ func _show_modes(host: bool) -> void:
 		card.disabled = not host
 	if _modifiers:
 		_modifiers.visible = mode == null or mode.run_modifiers
+
+
+## The settings the chosen mode puts on the card: the host changes them, the others see them.
+func _show_mode_options(edits: bool) -> void:
+	var mode: GameModeDef = Content.modes.get(_settings.get("mode"))
+	var keys: Array = mode.options if mode else []
+	var defs: Array = keys.map(func(key: String) -> ModSettingDef: return ModSettings.defs.get(key)).filter(
+		func(def: ModSettingDef) -> bool: return def != null and def.server and def.type != "key")
+	# Built anew only when it shows something else: a row under the player's hand stays.
+	var wanted := str([defs.map(func(def: ModSettingDef) -> String: return def.key()), edits, ModSettings.hosting])
+	_options.visible = not defs.is_empty()
+	if wanted == _options_for:
+		return
+	_options_for = wanted
+	Modal.clear(_options)
+	option_rows.clear()
+	for def: ModSettingDef in defs:
+		var row := VBoxContainer.new()
+		row.name = "Mod_%s_%s" % [def.mod_id, def.id]
+		row.set_meta("wide", 0)
+		row.set_meta("figure", 0)
+		var title := _text(tr(def.name_key), 16, UiStyle.text)
+		row.add_child(title)
+		var line := HBoxContainer.new()
+		line.name = "Line"
+		line.set_meta("wide", 150)
+		line.set_meta("figure", 44)
+		row.add_child(line)
+		var about := tr(def.desc_key)
+		if about != def.desc_key:
+			title.mouse_filter = Control.MOUSE_FILTER_STOP
+			title.tooltip_text = about
+		var key := def.key()
+		option_rows[key] = ModSettingsRows.add_control(line, def, ModSettings.value(key),
+			edits and ModSettings.may_change(def), func(v: Variant) -> void:
+				ModSettings.set_value(key, v)
+				Settings.save())
+		var control := line.get_node("Value") as Control
+		control.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		_options.add_child(row)
 
 
 ## A card for every difficulty, in its colour, with its sign and what it changes.
@@ -612,11 +677,48 @@ func _player_row(row: Array, own: bool) -> Control:
 	sub.text = facts
 	sub.clip_text = true
 	column.add_child(sub)
+	var team: TeamDef = Content.teams.get(row[5]) if row.size() > 5 else null
+	if team:
+		var of_team := HudStyle.label(14, 700, TeamLook.color_of(team))
+		of_team.name = "Team"
+		of_team.text = "%s %s" % [TeamLook.sign_of(team), tr(team.name_key)]
+		of_team.clip_text = true
+		column.add_child(of_team)
 	var mark := HudStyle.caption(18, UiStyle.spirit if row[3] else Color(UiStyle.bone, 0.4))
 	mark.text = tr("LOBBY_IS_READY" if row[3] else "LOBBY_NOT_READY").to_upper()
 	mark.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	line.add_child(mark)
 	return panel
+
+
+## In a mode with teams: who deals them, or a button for each to pick one's own.
+func _show_teams(list: Array, own_peer: int) -> void:
+	Modal.clear(_teams)
+	var mode: GameModeDef = Content.modes.get(_settings.get("mode"))
+	var ids: Array = mode.teams.filter(func(id: Variant) -> bool: return Content.teams.has(id)) if mode else []
+	_teams.visible = not ids.is_empty()
+	if ids.is_empty():
+		return
+	var pick := mode.team_choice == "pick"
+	_teams.add_child(_text(tr("LOBBY_TEAM_PICK" if pick else "LOBBY_TEAM_AUTO"), 14, UiStyle.text_dim))
+	if not pick:
+		return
+	var own := ""
+	for row: Array in list:
+		if row[0] == own_peer and row.size() > 5:
+			own = row[5]
+	var buttons := HFlowContainer.new()
+	_teams.add_child(buttons)
+	for id: String in ids:
+		var team: TeamDef = Content.teams[id]
+		var button := Button.new()
+		button.name = "Team_" + id
+		button.text = "%s %s" % [TeamLook.sign_of(team), tr(team.name_key)]
+		button.toggle_mode = true
+		button.button_pressed = id == own
+		button.add_theme_color_override("font_color", TeamLook.color_of(team))
+		button.pressed.connect(func() -> void: team_chosen.emit(id))
+		buttons.add_child(button)
 
 
 ## A mod of the server, and whether this game has it.

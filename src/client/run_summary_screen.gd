@@ -114,6 +114,11 @@ func show_summary(summary: Dictionary, local_name: String = "") -> void:
 	var title := str(summary.get("title", ""))
 	_title.text = tr(title if title != "" else ("RUN_WON" if summary.won else "RUN_LOST")).to_upper()
 	_title.add_theme_color_override("font_color", UiStyle.spirit if summary.won else UiStyle.blood)
+	# One team of several has won: everybody reads which.
+	var winner: TeamDef = Content.teams.get(summary.get("winner_team", ""))
+	if winner and title == "":
+		_title.text = (tr("RUN_TEAM_WON") % tr(winner.name_key)).to_upper()
+		_title.add_theme_color_override("font_color", TeamLook.color_of(winner))
 	var t := int(summary.time)
 	var facts: PackedStringArray = [tr("RUN_TIME") % ("%02d:%02d" % [t / 60, t % 60]),
 		tr("HUD_DIFFICULTY") % summary.difficulty]
@@ -204,6 +209,13 @@ func _card(entry: Dictionary, own: bool) -> Control:
 	name_label.text = str(entry.name).to_upper()
 	name_label.clip_text = true
 	box.add_child(name_label)
+	var team: TeamDef = Content.teams.get(entry.get("team", ""))
+	if team:
+		var of_team := HudStyle.caption(19, TeamLook.color_of(team))
+		of_team.name = "Team"
+		of_team.text = ("%s %s" % [TeamLook.sign_of(team), tr(team.name_key)]).to_upper()
+		of_team.clip_text = true
+		box.add_child(of_team)
 
 	var grid := GridContainer.new()
 	grid.columns = 2

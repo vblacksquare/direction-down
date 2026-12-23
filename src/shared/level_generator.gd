@@ -176,14 +176,18 @@ class Layout:
 	## Ground under this height is washed by a tide (Level sets it): TerrainView draws it wet and bare.
 	var wet_below := WATER_NONE
 	## Of a generator of a mod: models without collision, {"path", "transform"}, and the boxes drawn as they are,
-	## [cx, cy, cz, sx, sy, sz, Color] (see add_box).
+	## [cx, cy, cz, sx, sy, sz, Color, walkable] (see add_box).
 	var models: Array[Dictionary] = []
 	var drawn_boxes: Array = []
 
-	## A solid box at `center`, metres: collision, a floor for everybody, and drawn in `color`.
-	func add_box(center: Vector3, size: Vector3, color: Color = Color(0.36, 0.37, 0.4)) -> void:
-		boxes.append([center.x, center.y, center.z, size.x, size.y, size.z])
-		drawn_boxes.append(boxes[-1] + [color])
+	## A solid box at `center`, metres: collision, a floor for everybody, and drawn in `color`. With `walkable` false it
+	## is overhead (a roof, a lintel): it collides and is drawn, but is not the ground: enemies walk under it and nothing
+	## appears on top of it.
+	func add_box(center: Vector3, size: Vector3, color: Color = Color(0.36, 0.37, 0.4), walkable: bool = true) -> void:
+		var box := [center.x, center.y, center.z, size.x, size.y, size.z]
+		if walkable:
+			boxes.append(box)
+		drawn_boxes.append(box + [color, walkable])
 
 	## Sets the ground: height(x, z) in metres, asked for every metre.
 	func shape(height: Callable) -> void:

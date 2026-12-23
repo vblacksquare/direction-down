@@ -1,14 +1,18 @@
 extends Node
 ## Mounts the mods' packs before any other script of the game is loaded, so that a mod can replace every one of them
-## (overrides/, see docs/modding.md), autoloads and classes included. It has to stay the first autoload: Godot creates
-## them in order, and loading a script also loads every class it names.
-## Only Boot itself and the few scripts ModSet needs cannot be replaced.
+## (overrides/, see docs/modding.md), autoloads and classes included, and patch their methods (ModPatches). It has to
+## stay the first autoload: Godot creates them in order, and loading a script also loads every class it names.
+## Only Boot itself and the few scripts it needs for this cannot be replaced or patched (ModPatches.CLOSED).
 
 const MAIN := "res://src/main.gd"
+## Switches that make the game a tool for mod authors (ModToolRun) instead of a game.
+const TOOLS := ["check-mod", "pack-mod", "new-mod", "make-stubs"]
 
 var _args: Dictionary = {}
 ## What was found and mounted, until Mods takes it.
 var _found: ModSet
+## Mods whose patches do not compile.
+var _bad_patches := PackedStringArray()
 
 
 func _init() -> void:
@@ -16,12 +20,26 @@ func _init() -> void:
 	if Engine.is_editor_hint() or "--script" in OS.get_cmdline_args() or "-s" in OS.get_cmdline_args():
 		return
 	_args = parse_args(OS.get_cmdline_user_args())
+	if TOOLS.any(func(tool_name: String) -> bool: return _args.has(tool_name)):
+		if not _args.has("check-mod"):
+			return  # no mod has to run for it
+		_args = check_args(_args)
 	_found = ModSet.find(_args, "server" if _args.has("server") else "client")
 	_found.running = _found.running.filter(ModSet.mount)
+	ModResourceLoader.start(_found)
+	# Before anything uses the scripts they change. With a broken override the game starts again without that mod.
+	if _broken_overrides().is_empty():
+		_bad_patches = ModPatches.apply(_found)
 
 
 func _ready() -> void:
 	if _found == null:
+		return
+	if _args.has("check-mod"):
+		# The checker says what is wrong itself, but it cannot run if the game does not start.
+		if not _compiles(MAIN):
+			printerr("[check] the game does not compile with this mod's overrides and patches (see SCRIPT ERROR above)")
+			get_tree().quit(1)
 		return
 	var broken := _broken_mods()
 	if not broken.is_empty():
@@ -39,6 +57,22 @@ static func parse_args(list: PackedStringArray) -> Dictionary:
 	return out
 
 
+## The arguments of a game that runs only the folders named by --check-mod, and none of the player's own mods.
+static func check_args(args: Dictionary) -> Dictionary:
+	var folders := PackedStringArray()
+	for part: String in str(args.get("check-mod", "")).split(",", false):
+		folders.append(ModSet.absolute(part))
+	var out := args.duplicate()
+	out["mod-dev"] = ",".join(folders)
+	out["mods-dir"] = "user://check_mods_none"
+	out["mods-cfg"] = "user://check_mods.cfg"
+	var json := folders[0].path_join("mod.json") if not folders.is_empty() else ""
+	var info: Variant = JSON.parse_string(FileAccess.get_file_as_string(json)) if FileAccess.file_exists(json) else null
+	if info is Dictionary and str(info.get("side", "")) == "server":
+		out["server"] = "true"
+	return out
+
+
 ## The mods already mounted for `side`, once; null if there are none and Mods has to look for them itself.
 func take(side: String) -> ModSet:
 	var out := _found if _found and _found.side == side else null
@@ -46,21 +80,28 @@ func take(side: String) -> ModSet:
 	return out
 
 
-## The mods that replace scripts, if one of those does not compile. The game would not start at all, so there would be
-## no menu to switch the mod off in.
+## The mods that replace or patch scripts, if one of those does not compile. The game would not start at all, so there
+## would be no menu to switch the mod off in.
 func _broken_mods() -> PackedStringArray:
-	var out := PackedStringArray()
-	var replacing := PackedStringArray()
+	var out := _broken_overrides()
+	for id in _bad_patches:
+		if id not in out:
+			out.append(id)
+	var changing := PackedStringArray()
 	for info in _found.running:
-		var scripts := _found.replaced_scripts(info)
-		if scripts.is_empty():
-			continue
-		replacing.append(info.id)
-		if scripts.any(func(path: String) -> bool: return not _compiles(path)):
-			out.append(info.id)
+		if not _found.replaced_scripts(info).is_empty() or not info.patches.is_empty():
+			changing.append(info.id)
 	# Each compiles, but something that uses them does not: any of them may be at fault.
-	if out.is_empty() and not replacing.is_empty() and not _compiles(MAIN):
-		return replacing
+	if out.is_empty() and not changing.is_empty() and not _compiles(MAIN):
+		return changing
+	return out
+
+
+func _broken_overrides() -> PackedStringArray:
+	var out := PackedStringArray()
+	for info in _found.running:
+		if _found.replaced_scripts(info).any(func(path: String) -> bool: return not _compiles(path)):
+			out.append(info.id)
 	return out
 
 
@@ -73,7 +114,8 @@ func _compiles(path: String) -> bool:
 ## starts again without them; the menu of mods then says why they don't run.
 func _start_without(broken: PackedStringArray) -> void:
 	var ids := ",".join(broken)
-	printerr("[mods] scripts replaced by %s do not work with this game" % ids)
+	printerr("[mods] scripts replaced%s by %s do not work with this game"
+		% ["" if _bad_patches.is_empty() else " or patched", ids])
 	if _args.has("server"):
 		get_tree().quit(1)
 		return

@@ -47,7 +47,7 @@ static func _enemy(world: World, p: Player, origin: Vector3, dir: Vector3, reach
 	var found := {"ref": "%d.%d" % [slot, enemies.gen[slot]],
 		"position": enemies.pos[slot] + Vector3(0.0, height + OVER_HEAD, 0.0), "distance": hit.distance, "radius": 2.0,
 		"data": {"slot": slot, "gen": enemies.gen[slot], "type": enemies.defs[enemies.etype[slot]].id, "height": height}}
-	if world.boss_fight.stage == "fight" and world.boss_fight.slot == slot:
+	if world.boss_fight.is_boss(slot):
 		found["kind"] = "boss"
 	return found
 

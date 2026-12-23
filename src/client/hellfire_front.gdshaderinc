@@ -34,3 +34,17 @@ float reached() {
 	float late = max(since - 2.0, 0.0);
 	return front * 1.06 + 1100.0 * late * late;
 }
+
+// How far the burning has taken hold of the whole land, 0 to 1: at its worst before the run is over (the
+// "evacuation_burn" dial, five seconds).
+float surge() {
+	return smoothstep(1.5, 3.8, since);
+}
+
+// Flames lean and smoke drifts this way.
+const vec2 WIND = vec2(0.82, 0.57);
+
+// The second after the shot the fire seen got `there` metres from the centre (reached() turned round).
+float taken_at(float there) {
+	return min(there / (speed * 1.06), 2.0 + sqrt(max(there - front * 1.06, 0.0) / 1100.0));
+}

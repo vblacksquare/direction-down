@@ -162,6 +162,12 @@ Positional, with few voices each: with 300 enemies only the nearest few sound at
 | `tide_horn` | the sea is coming back (the coast) | two long low horn calls, very far off | 1 |
 | `boss_roar`, `boss_slam`, `boss_death` | arrival and phases; a blow lands; its death | a throat of stone; a huge impact; a long collapse | 3, 3, 1 |
 | `treant_swing`, `treant_vines` | the boss's arm sweeps past; its vines have seized their enemies | creaking wood and a wide rush of air; soil tearing, a wet stretch, wood straining | 3, 2 |
+| `treant_step` | the Tree's footfall | a deep thud of the ground, grit, a short creak of wood | 3 |
+| `treant_creak` | it draws back to strike | old wood groaning in slow jerks over a low swell that rises to the end, 1 s | 3 |
+| `treant_rumble` | the ground before it comes up | a rumble that grows for 3.6 s, stones cracking, roots tearing; ends at full strength | 2 |
+| `treant_erupt` | the earth bursts open | a heavy blow, splintering wood, clods and stones raining down | 3 |
+| `treant_ridge` | a ridge of earth and roots runs off | rolling, tearing bursts that grow duller and weaker, 1.5 s | 2 |
+| `treant_roar`, `treant_roar_wounded` | its roar; badly hurt | breath through a hollow trunk, shuddering wood, a deep sub and splinters; wounded: higher strung, the voice catching, the trunk cracking | 3, 2 |
 | `keeper_roar`, `keeper_death` | the second planet's boss arrives and changes phase; it goes down | the harbour's fog horn over groaning iron and surf; the horn running down as the sea closes | 2, 1 |
 | `keeper_swing`, `keeper_chain` | its claw sweeps; its anchor and chain (and the chain it leaves behind) | a heavy rush of water and air; iron links drawn tight | 3, 3 |
 | `keeper_spout`, `keeper_surge` | the sea bursts up under a player; the ninth wave and the maelstrom break | a burst of water on rock; a breaking sea | 3, 1 |

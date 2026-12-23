@@ -1,0 +1,8 @@
+{
+	"MODE_EXAMPLE_ARENA": "Арена",
+	"MODE_EXAMPLE_ARENA_DESC": "Две команды, возвращение через пять секунд, победа по счёту",
+	"TEAM_EXAMPLE_ARENA_RED": "Красные",
+	"TEAM_EXAMPLE_ARENA_BLUE": "Синие",
+	"SETTING_EXAMPLE_ARENA_SCORE_TO_WIN": "Счёт для победы",
+	"EXAMPLE_ARENA_SCORE": "Красные {0} : {1} Синие (до {2})"
+}

@@ -42,6 +42,9 @@ var _left_others := false
 func _ready() -> void:
 	TranslationServer.set_locale("ru")
 	add_child(console)
+	if ModToolRun.wanted(Net.args):
+		add_child(ModToolRun.new())
+		return
 	Perf.enabled = Net.has_arg("perf")
 	Abilities.no_cooldowns = Net.has_arg("no-cooldowns")
 	Abilities.infinite_mana = Net.has_arg("infinite-mana")
@@ -443,6 +446,7 @@ func _open_lobby_screen() -> void:
 	_lobby_screen.character_chosen.connect(_lobby.send_character)
 	_lobby_screen.character_chosen.connect(func(id: String) -> void: Profile.set_choice("", id))
 	_lobby_screen.settings_changed.connect(_lobby.send_settings)
+	_lobby_screen.team_chosen.connect(_lobby.send_team)
 	_lobby_screen.leave_requested.connect(_leave_game, CONNECT_DEFERRED)
 	if chat_view:
 		chat_view.set_lobby(true)

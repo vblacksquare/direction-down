@@ -4,6 +4,8 @@ extends RefCounted
 ## behaviour (on-hit effects etc.) is added by the owning mod through hooks.
 ## The same items work on players and on enemies.
 
+## No limit on the copies a player takes (room).
+const NO_LIMIT := 1 << 30
 const TRIGGERS: Array[String] = ["damage_bonus", "hit", "kill", "ability", "land", "tick", "dying"]
 
 var id := ""
@@ -49,6 +51,11 @@ var hidden := false
 var innate := false
 ## Whether a player can drop a copy for others (Pickups.can_drop also keeps back starting weapons).
 var droppable := true
+## The most copies a player can hold, 0 for no limit. Chests, pickups, gifts and World.give_item keep to it; enemies
+## and a character's starting items do not.
+var max_copies := 0
+## CharacterDef ids of the only characters that may take it; empty for anyone. The same ways as max_copies.
+var characters: Array = []
 ## Where a player wears it (MountPoints): point names, the first free one is taken; "knee" means both knees.
 ## An item without any, or whose places are all taken, is not shown on him.
 var mounts: Array = []
@@ -56,6 +63,9 @@ var mounts: Array = []
 ## their colour (transparent: the rarity's).
 var particles: Array = []
 var particle_color := Color(0, 0, 0, 0)
+## func(world: World, info: Dictionary) -> Node3D. Clients, looks only: drawn as this node where it lies and where it
+## is worn (`mounts`), in place of the picture and the placeholders (docs/modding.md, "A node of your own").
+var view := Callable()
 var mod_id := ""
 
 
@@ -80,11 +90,21 @@ func _init(d: Dictionary = {}, p_mod_id: String = "") -> void:
 	hit_effects = d.get("hit_effects", {})
 	triggers = d.get("triggers", {})
 	ability = str(d.get("ability", ""))
+	max_copies = maxi(int(d.get("max_copies", 0)), 0)
+	characters = d.get("characters", [])
 	mounts = d.get("mounts", [])
 	particles = d.get("particles", [])
 	particle_color = d.get("particle_color", particle_color)
+	view = d.get("view", view)
 	enemy_attacks = d.get("enemy_attacks", [])
 	mod_id = p_mod_id
+
+
+## How many more copies a player of `character` that holds `have` of them may take (characters, max_copies).
+func room(character: String, have: int) -> int:
+	if not characters.is_empty() and character not in characters:
+		return 0
+	return maxi(max_copies - have, 0) if max_copies > 0 else NO_LIMIT
 
 
 ## What part of `mana_stats` the owner gets with this share of his mana left: 1 when full, below 0 under `mana_neutral`.

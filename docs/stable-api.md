@@ -18,7 +18,33 @@ longer matches them.
 Only the server decides: change the state of the match there, not on a client. A slot of `EnemyWorld` is taken by
 another enemy after the first one's death: compare `gen` before using one you kept.
 
+The members below are also the safe ones to [patch](modding.md#patching-methods): a patch of any other method
+works, but an update may rename or change it.
+
 <!-- api:begin -->
+
+### SyncedState
+
+`api.synced(name)`, on server and clients.
+
+| Member | |
+| --- | --- |
+| `signal changed(key: String, value: Variant, player: int)` | A value changed (`null`: the key is gone), on the server and as it arrives on a client |
+| `func value(key: String, fallback: Variant = null, player: int = 0) -> Variant` | A copy of a value, `fallback` if there is none; `player` 0: the shared ones |
+| `func values(player: int = 0) -> Dictionary` | A copy of a whole table |
+| `func players() -> Array` | Peer ids with a table of their own |
+| `func set_value(key: String, v: Variant, player: int = 0) -> bool` | Server: sets a value; false if it may not be or is too much |
+| `func erase(key: String, player: int = 0) -> void` | Server: takes a key away |
+| `func clear(player: int = 0) -> void` | Server: takes a whole table away |
+
+### ModTimer
+
+What `api.after` returns.
+
+| Member | |
+| --- | --- |
+| `func cancel() -> void` | Stops it |
+| `func is_active() -> bool` | Whether it will still be called |
 
 ### World
 
@@ -45,6 +71,9 @@ another enemy after the first one's death: compare `gen` before using one you ke
 | `var projectiles: ProjectileWorld` | Server: ProjectileWorld |
 | `var thrown: ThrownWeapons` | Server: ThrownWeapons |
 | `var objects: MapObjects` | MapObjects |
+| `var solids: Solids` | Solids: walls, doors, roofs put up during the run |
+| `var platforms: Platforms` | Platforms: moving platforms and vehicles |
+| `var entities: Entities` | Entities: turrets, payloads, totems and the like of mods |
 | `var pickups: Pickups` | Pickups |
 | `var pings: Pings` | Pings: the marks of the group |
 | `var chat: Chat` | Chat, or null in a world without one |
@@ -58,17 +87,29 @@ another enemy after the first one's death: compare `gen` before using one you ke
 | `func reset_rule(id: String, source: String = "mod") -> bool` | Server: takes a source's value of a rule back |
 | `func set_body(r: Dictionary, body: Dictionary) -> bool` | Server: the size and the pace of time of one body, as multipliers: `{"size": 2.0, "time": 0.5}` |
 | `func size_of_player(peer: int) -> float` | How many times as big as usual a player's body is |
+| `func set_look(ref: Dictionary, look_id: String, on: bool = true) -> bool` | Server: puts a look (`api.look`) on an enemy or a player, or takes it off (since 1.18) |
+| `func looks_of(ref: Dictionary) -> PackedStringArray` | The ids of the looks a body wears (since 1.18) |
 | `func after(seconds: float, fn: Callable) -> void` | Server: calls `fn` later in match time |
 | `func push_event(e: Array) -> void` | Server: an effect for every client; may be lost |
-| `func finish_run(won: bool) -> void` | Server: ends the run |
+| `func finish_run(won: bool, winners: Variant = null) -> void` | Server: ends the run; since 1.18 `winners` (a team id or peers) when only some have won |
+| `func hostile(a: Dictionary, b: Dictionary) -> bool` | Since 1.18: whether the attacks of one body go for another and reach it |
+| `func team_of(peer: int) -> String` | Since 1.18: the team of a player, "" for none |
+| `func team_members(id: String) -> Array[int]` | Since 1.18: the peers of a team |
+| `func set_team(peer: int, team_id: String) -> bool` | Server, since 1.18: puts a player into a team, "" into none |
+| `func respawn(target: Dictionary, options: Dictionary = {}) -> bool` | Server, since 1.18: brings a dead player back after a countdown: `{"delay", "position", "health"}` |
+| `func chain_bodies(shooter: Dictionary, from: Vector3, reach: float, jumps: int, skip: Array = []) -> Array[Dictionary]` | Server, since 1.18: `chain_targets` as body references, through hostile players too |
 | `func change_level(wanted: Dictionary = {}) -> void` | Server: goes on to another level |
 | `func revive_player(target: Dictionary, by: Dictionary = {"kind": "none"}, health_fraction := -1.0, in_place := false) -> bool` | Server: brings a dead player back |
 | `var currencies: Currencies` | Currencies |
 | `var objectives: Objectives` | Objectives |
 | `func pass_item(from: Player, to: Player, item_id: String, count: int = 1) -> bool` | Server: hands items from one player to another; not a find |
-| `func give_item(p: Player, item_id: String, count: int = 1) -> void` | Server: gives a player an item |
+| `func give_item(p: Player, item_id: String, count: int = 1) -> int` | Server: gives a player an item; since API 1.18 returns how many it took |
+| `func take_refusal(p: Player, item_id: String, count: int = 1) -> String` | Server, since API 1.18: why a player could not be given an item now (translation key), or "" |
+| `func spawn_ally(def_id: String, position: Vector3, owner: Dictionary = {}, options: Dictionary = {}) -> int` | Server: a new enemy that fights for the players, of an owner; its slot, or -1 |
+| `func set_targeting(target: Dictionary, data: Dictionary, source: String) -> bool` | Server: hides a body from the enemies, or has it draw them more (stealth, taunt, decoy) |
 | `func take_item(p: Player, item_id: String, count: int = 1) -> bool` | Server: takes copies of an item away from a player; false if they do not have so many |
-| `func set_character(p: Player, character_id: String) -> void` | Server: makes a player another character, with its starting items only |
+| `func set_character(p: Player, character_id: String, keep_items := false) -> void` | Server: makes a player another character and tells every client; `keep_items` (since API 1.18): what it collected stays |
+| `func set_modifier(ref: Dictionary, source: String, stats: Dictionary) -> bool` | Server, since API 1.18: stats a source adds to a player or enemy on top of its items |
 | `func alive_player_count() -> int` | Players alive |
 | `func alive_player_targets() -> Array` | Server: `[peer, position]` of every living player |
 | `func call_tide(height: float, seconds: float = 6.0) -> bool` | Server: calls the sea to a height over some seconds; false on a level without a tide |
@@ -76,6 +117,12 @@ another enemy after the first one's death: compare `gen` before using one you ke
 | `func current_at(feet: Vector3) -> Vector3` | Metres a second the water and the attacks under way drag whoever stands there |
 | `func item_open(id: String) -> bool` | Server: whether a card may be given: not locked, or somebody in the match has earned it |
 | `func evacuation_state() -> Dictionary` | The evacuation as this side knows it: its stage, landing zone and votes to fly home |
+| `func capture_input(id: String, what: Dictionary) -> void` | Client: takes the input from the game under an id: `{"move", "look", "actions", "cursor"}` |
+| `func release_input(id: String) -> void` | Client: gives it back |
+| `func set_pause(source: String, on: bool, reason_key: String = "") -> bool` | Server: a source holds the match still, or lets it go |
+| `func play_scene(steps: Array, who: Variant = null, options: Dictionary = {}) -> int` | A cutscene or a dialogue; on a client for that client alone |
+| `func stop_scene(id: int = 0) -> void` | Ends one scene, or all |
+| `func host_peer() -> int` | The peer id of the host, 0 on a server that has none |
 | `func run_player_count() -> int` | Players taking part in the run, the dead too |
 | `func pick_enemy_spawn_point() -> Variant` | Server: a place out of the players' sight, or null |
 | `func encode_ref(r: Dictionary) -> int` | A body reference as one number, for an event |
@@ -85,8 +132,8 @@ another enemy after the first one's death: compare `gen` before using one you ke
 | `func ref_stacks(r: Dictionary, item_id: String) -> int` | ... how many of an item it has |
 | `func ref_pos(r: Dictionary) -> Vector3` | ... where its middle is |
 | `func ref_aim(r: Dictionary) -> Dictionary` | ... from where and in what direction it aims |
-| `func ref_heal(r: Dictionary, amount: float) -> void` | ... heals it |
-| `func restore_mana(r: Dictionary, amount: float) -> void` | ... gives it mana |
+| `func ref_heal(r: Dictionary, amount: float, source: Dictionary = {}, reason := "heal") -> void` | ... heals it ("heal.before"; `source` and `reason` since API 1.18) |
+| `func restore_mana(r: Dictionary, amount: float, source: Dictionary = {}, reason := "restore") -> void` | ... gives it mana ("mana.before"; `source` and `reason` since API 1.18) |
 | `func zone_point(r: Dictionary, reach: float) -> Vector3` | The ground an ability with a `zone` goes off on |
 | `func aim_ray(origin: Vector3, dir: Vector3, max_range: float, shooter: Dictionary = {}, wide := 0.0) -> Dictionary` | The first thing along a ray, level or enemy |
 | `func shot_ray(shooter: Dictionary, origin: Vector3, dir: Vector3, max_range: float, wide := 0.0) -> Dictionary` | The first thing a caster's shot hits |
@@ -134,6 +181,7 @@ Client: visual effects by id, see `api.vfx`.
 | `var gold` |  |
 | `var items: Dictionary` | Item id -> count; change it with `world.give_item` |
 | `var stats: Dictionary` | Stat id -> value, computed |
+| `var modifiers: Dictionary` | Since API 1.18: source -> {stat: value}, what `world.set_modifier` added; change it with that |
 | `var motor` | State of the movement, see Movement |
 | `var ability_state: Dictionary` | Ability id -> its charges and cooldown |
 | `var yaw` | Where it looks, radians |
@@ -192,9 +240,14 @@ Client: visual effects by id, see `api.vfx`.
 | `func toss(i: int, push: Vector3) -> bool` | Flings it through the air, m/s, without hurting it; false for a boss or one still appearing |
 | `func throw_at(i: int, at: Vector3, seconds: float) -> bool` | Throws it to a place, where it lands after so many seconds; false for a boss or one still appearing |
 | `func hold(i: int, at: Vector3, seconds: float, pull: float = 0.0) -> bool` | Lifts it to a place in the air and holds it there for a time; false for a boss or one still appearing |
-| `var appearing` | Seconds until it has come into the world, 0: it is there |
-| `func settle(i: int) -> void` | It is there at once, without appearing |
-| `func nearest(p: Vector3, radius: float, count: int, exclude: Array = []) -> Array[int]` | Slots round a point, nearest first |
+| `var appearing` | Seconds until it has come into the world, 0: it is there (since 1.19) |
+| `func settle(i: int) -> void` | It is there at once, without appearing (since 1.19) |
+| `func nearest(p: Vector3, radius: float, count: int, exclude: Array = [], with_allies := false) -> Array[int]` | Slots round a point, nearest first; allies of the players only with friendly fire or if asked |
+| `func set_side(i: int, side: String, owner_ref: Dictionary = {}) -> bool` | Says whom it fights for: "", "players" or a faction, and whose it is |
+| `func side_of(i: int) -> String` | Whom it fights for |
+| `func owner_of(i: int) -> Dictionary` | The body it belongs to |
+| `func spared(i: int) -> bool` | Whether the players' attacks pass over it |
+| `func hostile_count() -> int` | Living enemies that are not allies of the players |
 
 ### Alarms
 
@@ -246,6 +299,8 @@ Client: visual effects by id, see `api.vfx`.
 | `func clamp_inside(p: Vector3, margin: float = 3.0) -> Vector3` |  |
 | `func distance_outside(p: Vector3) -> float` | Metres past the border |
 | `var weather: WeatherClock` | WeatherClock |
+| `func in_roof(p: Vector3) -> bool` | Whether a point is inside something overhead: a roof or another box that is not walkable |
+| `func ceiling(x: float, z: float, tall: float) -> float` | Where the roof over (x, z) begins for a body so tall to stay under; `INF` with none |
 
 ### Hud
 
@@ -296,7 +351,7 @@ Client: visual effects by id, see `api.vfx`.
 | Member | |
 | --- | --- |
 | `var list: Dictionary` | Id -> {id, pos, kind, used} |
-| `func add(kind: String, pos: Vector3) -> int` | Server: places one; before the players arrive, or in `level.changed` |
+| `func add(kind: String, pos: Vector3) -> int` | Server: places one, at any time |
 | `func nearest(pos: Vector3, max_dist: float = RANGE) -> Dictionary` | The nearest unused one, or {} |
 | `func cost_of(object: Dictionary) -> int` |  |
 | `func strike_ray(p: Player, from: Vector3, to: Vector3) -> void` | Server: a player's hit breaks what is on the line |
@@ -307,7 +362,8 @@ Client: visual effects by id, see `api.vfx`.
 | `func tell(peer: int, object: Dictionary, key: String, values: Array = []) -> void` | Server: a short line on one player's screen, or everyone's |
 | `func remove(id: int) -> void` | Server: takes one off the map |
 | `func price_of(p: Player, object: Dictionary) -> Dictionary` | `{currency, price}` for a player ("object.price") |
-| `func roll_item(tier: String, weights: Dictionary, without: Array = []) -> String` | Server: draws an item as a chest would |
+| `func roll_item(tier: String, weights: Dictionary, without: Array = [], player: Player = null) -> String` | Server: draws an item as a chest would |
+| `func move(id: int, to: Vector3, seconds: float) -> void` | Server: moves one to a place over some seconds |
 
 ### Pings
 
@@ -334,8 +390,8 @@ Client: visual effects by id, see `api.vfx`.
 | --- | --- |
 | `func system(key: String, values: Array = [], but: int = 0) -> void` | Server: a notice to everyone, a translation key and what fills its "%s" |
 | `func tell(peer: int, key: String, values: Array = []) -> void` | ... to one player |
-| `func say(peer: int, text: String) -> bool` | Server: a line as if the player had typed it |
-| `func say_phrase(peer: int, id: String) -> bool` | Server: ... a quick phrase |
+| `func say(peer: int, text: String, team_only: bool = false) -> bool` | Server: a line as if the player had typed it (since 1.18 optionally for their team only) |
+| `func say_phrase(peer: int, id: String, team_only: bool = false) -> bool` | Server: ... a quick phrase |
 | `func note(text: String, failed: bool = false) -> void` | Client: a line only this computer sees |
 | `var lines: Array[Dictionary]` | Client: what is in the chat, oldest first |
 | `func is_muted(player_name: String) -> bool` | Client: whether this computer mutes a player |
@@ -351,6 +407,58 @@ Client: visual effects by id, see `api.vfx`.
 | `func nearest(pos: Vector3, max_dist: float = MapObjects.RANGE) -> Dictionary` |  |
 | `func launch(item_id: String, from: Vector3, opener: Player) -> void` | Server: throws an item out of something for `opener` |
 | `static func can_drop(character_id: String, item_id: String) -> bool` | Whether an item may be dropped or handed over |
+| `func place(item_id: String, at: Vector3) -> int` | Server: puts an item on the ground, without a player; returns its id, -1 if there is no such item |
+| `func remove(id: int) -> void` | Server: takes one away |
+
+### Solids
+
+`world.solids`, on server and clients.
+
+| Member | |
+| --- | --- |
+| `var list: Dictionary` | Id -> {id, center, size, yaw, color, model, walkable, players, open, data} |
+| `func add(d: Dictionary) -> int` | Server: puts a box into the level; returns its id |
+| `func remove(id: int) -> void` | Server: takes it away |
+| `func open(id: int, is_open_now: bool = true) -> void` | Server: a door: opens it, or shuts it again |
+| `func is_open(id: int) -> bool` |  |
+
+### Platforms
+
+`world.platforms`, on server and clients.
+
+| Member | |
+| --- | --- |
+| `var list: Dictionary` | Id -> {id, size, shape, color, model, data, seats, exit_jump, turn_view, drive, driver, state} |
+| `func add(d: Dictionary) -> int` | Server: puts a moving platform into the level; returns its id |
+| `func remove(id: int) -> void` | Server: takes it away |
+| `func set_path(id: int, path: Variant, options: Dictionary = {}) -> bool` | Server: another way to go |
+| `func stop(id: int, at: float = -1.0) -> bool` | Server: stops it |
+| `func pose(id: int, time: float = -1.0) -> Transform3D` | Where it is at a time of the run |
+| `func velocity_at(id: int, at: Vector3, time: float = -1.0) -> Vector3` | How fast a point of it moves |
+| `func under(at: Vector3, slack: float = 0.25, beyond: float = 0.3, time: float = -1.0) -> int` | The platform whose top is at a point, -1 for none |
+| `func sit(id: int, who: Variant, seat: int = -1) -> bool` | Server: seats a player |
+| `func drive(id: int, who: Variant) -> bool` | Server: gives a player the wheel of a vehicle; 0: nobody |
+| `func leave(who: Variant) -> void` | Server: gets a player off their seat |
+| `func driver_of(id: int) -> int` | Peer id of the driver, 0 for none |
+
+### Entities
+
+`world.entities`, on server and clients (since API 1.18).
+
+| Member | |
+| --- | --- |
+| `var list: Dictionary` | Id -> {id, def, position, yaw, side, team, owner, health, max_health, state, memory, left, keep, moving} |
+| `func spawn(def_id: String, position: Vector3, options: Dictionary = {}) -> int` | Server: a new one; returns its id, -1 for none |
+| `func remove(id: int, reason: String = "removed") -> bool` | Server: takes it away |
+| `func info(id: int) -> Dictionary` | The entity, {} for none |
+| `func near(position: Vector3, reach: float, filter: Callable = Callable()) -> Array[int]` | Ids within reach of a point, the nearest first |
+| `func move(id: int, to: Vector3, seconds: float = -1.0) -> bool` | Server: takes it somewhere over a time |
+| `func turn(id: int, yaw: float) -> bool` | Server: faces it |
+| `func set_state(id: int, state: Dictionary) -> bool` | Server: replaces its state, which the clients get |
+| `func hurt(id: int, amount: float, attacker: Dictionary = {}, type: String = "pure") -> float` | Server: damages it; the health it took |
+| `func count() -> int` | How many there are |
+| `static func ref(id: int) -> Dictionary` | Its body reference |
+| `static func def_of(entity: Dictionary) -> EntityDef` | Its EntityDef |
 
 ### Currencies
 
@@ -386,6 +494,7 @@ Client: visual effects by id, see `api.vfx`.
 | `func close() -> void` |  |
 | `func refresh(p_data: Dictionary) -> void` | Builds its body again with new data |
 | `var data: Dictionary` |  |
+| `var kind` | "modal", "panel" or "full" |
 
 ### Abilities
 
@@ -395,6 +504,9 @@ Static.
 | --- | --- |
 | `static func held(frame: Array, id: String) -> bool` | Whether an ability's key is down in an input frame |
 | `static func index_of(id: String) -> int` |  |
+| `static func cost_of(def: AbilityDef, stats: Dictionary) -> float` | Since API 1.18: the mana a use costs a body with these stats |
+| `static func cooldown_of(def: AbilityDef, stats: Dictionary) -> float` | Since API 1.18: the seconds a charge takes to come back to it |
+| `static func recharge_length(s: Array, def: AbilityDef) -> float` | Since API 1.18: how long the recharge of an entry of `ability_state` takes |
 
 ### ProjectileWorld
 
@@ -420,10 +532,16 @@ Static.
 
 | Member | |
 | --- | --- |
-| `var stage` | `idle`, `arriving`, `fight` or `dead` |
-| `func point() -> Vector3` | Where the boss arrives |
-| `func activate(by: Dictionary) -> bool` | Calls the boss |
-| `func is_boss(p_slot: int) -> bool` | Whether a slot is the boss |
+| `var stage: String` | The main fight: `idle`, `arriving`, `fight` or `dead` |
+| `func point() -> Vector3` | Where its boss arrives |
+| `func activate(by: Dictionary) -> bool` | Calls the boss of the boss point |
+| `func rearm() -> bool` | Makes the boss point usable again once its fight is over |
+| `func call_boss(p_def_id: String, at: Vector3, options: Dictionary = {}) -> int` | Starts one more fight anywhere; its id, or -1 |
+| `func fights() -> Array[int]` | The ids of the fights that are on |
+| `func fight(p_id: int) -> Dictionary` | One fight as it stands, {} once it is over |
+| `func fight_of(p_slot: int) -> int` | The id of the fight whose boss is in a slot |
+| `func end_fight(p_id: int) -> bool` | Takes a fight's boss away with no reward |
+| `func is_boss(p_slot: int) -> bool` | Whether a slot holds a boss of any fight |
 
 ### Evacuation
 
@@ -544,6 +662,14 @@ Static, on both sides; for a body with the stat `surface_walk`.
 | `func slam(ability: String = "") -> void` | Rears up and brings the front legs down |
 | `func jolt(way: Vector3, power: float) -> void` | Shakes the body |
 | `var spin_for` | Seconds the barrels go on turning |
+
+### ModPatches
+
+Static, on both sides; the method patches of mods.
+
+| Member | |
+| --- | --- |
+| `static func of(path: String, method: String) -> PackedStringArray` | Which mods patch a method of a script, in load order |
 
 ### PlayerMotor
 

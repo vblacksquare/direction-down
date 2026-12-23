@@ -46,7 +46,13 @@ static func progress(def: AchievementDef, d: Dictionary) -> float:
 		"characters_won":
 			return float(d.characters.values().filter(func(c: Dictionary) -> bool: return int(c.get("wins", 0)) > 0).size())
 		"bosses":
-			return float(d.bosses_beaten.values().reduce(func(sum: int, n: Variant) -> int: return sum + int(n), 0))
+			# A mini-boss counts by its own name ("boss:<id>") only.
+			var total := 0
+			for boss_id: String in d.bosses_beaten:
+				var beaten: EnemyDef = Content.enemies.get(boss_id)
+				if beaten == null or not beaten.is_mini():
+					total += int(d.bosses_beaten[boss_id])
+			return float(total)
 	var what := fact.get_slice(":", 0)
 	var id := fact.substr(what.length() + 1)
 	match what:

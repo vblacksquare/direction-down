@@ -30,6 +30,9 @@ var armor := 0.0
 ## Physical resistance added per stack, percentage points on top of what armor blocks (negative: the body takes
 ## that much more physical damage, even without any armor). Scaled by the applier's "power".
 var physical_resist := 0.0
+## Stat id -> value added per stack to whoever has it, on top of its items: the body's stats are computed anew when the
+## effect comes and goes.
+var stats: Dictionary = {}
 ## The target cannot move, attack or use abilities.
 var stuns := false
 ## Little flames in `color` play on the body (a fire; see Flames).
@@ -60,12 +63,13 @@ func _init(d: Dictionary = {}, p_mod_id: String = "") -> void:
 	health_regen_pct = float(d.get("health_regen_pct", health_regen_pct))
 	armor = float(d.get("armor", armor))
 	physical_resist = float(d.get("physical_resist", physical_resist))
+	stats = d.get("stats", {})
 	stuns = bool(d.get("stuns", stuns))
 	flames = bool(d.get("flames", flames))
 	sound = str(d.get("sound", sound))
 	mark = str(d.get("mark", mark))
 	buff = bool(d.get("buff", not (stuns or hurts()
-			or [move_speed_pct, attack_speed_pct, health_regen_pct, armor, physical_resist].min() < 0.0)))
+			or ([move_speed_pct, attack_speed_pct, health_regen_pct, armor, physical_resist] + stats.values()).min() < 0.0)))
 	mod_id = p_mod_id
 
 

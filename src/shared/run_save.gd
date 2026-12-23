@@ -154,21 +154,48 @@ static func mods_here() -> Array:
 	var out: Array = []
 	for info: ModInfo in Mods.loaded:
 		if info.side != "client":
-			out.append({"id": info.id, "version": info.version, "side": info.side})
+			var entry := {"id": info.id, "version": info.version, "side": info.side}
+			if info.save_from != "":
+				entry["save_from"] = info.save_from
+			out.append(entry)
 	return out
 
 
 ## Whether this process runs the mods of the save. A client does not load the server's own mods, so it compares only
-## the mods of both sides; the server compares all.
+## the mods of both sides; the server compares all. A mod may be newer than the one of the save, if its "save_from"
+## (mod.json) goes back that far.
 static func mods_match(saved: Array, mine: Array, server: bool) -> bool:
-	var names := func(mods: Array) -> Array:
-		var out: Array = []
+	var names := func(mods: Array) -> Dictionary:
+		var out := {}
 		for m: Dictionary in mods:
 			if server or m.side == "both":
-				out.append("%s@%s" % [m.id, m.version])
-		out.sort()
+				out[m.id] = m
 		return out
-	return names.call(saved) == names.call(mine)
+	var then: Dictionary = names.call(saved)
+	var now: Dictionary = names.call(mine)
+	if then.size() != now.size():
+		return false
+	return then.keys().all(func(id: String) -> bool:
+		if not now.has(id):
+			return false
+		var old := str(then[id].version)
+		if old == str(now[id].version):
+			return true
+		var from := str(now[id].get("save_from", ""))
+		return from != "" and ModRequirements.compare(old, from) >= 0 \
+			and ModRequirements.compare(old, str(now[id].version)) <= 0)
+
+
+## The mods whose version is not the save's: [[id, version of the save, version here]], in the order they are loaded.
+static func migrations(saved: Array, mine: Array) -> Array:
+	var then := {}
+	for m: Dictionary in saved:
+		then[m.id] = str(m.version)
+	var out: Array = []
+	for m: Dictionary in mine:
+		if then.has(m.id) and then[m.id] != str(m.version):
+			out.append([m.id, then[m.id], str(m.version)])
+	return out
 
 
 ## The save inside `raw`, with nothing but what is known and of the right kind.

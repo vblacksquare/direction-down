@@ -82,9 +82,16 @@ func place(rig: Node3D, own: Transform3D, delta: float) -> void:
 ## The living teammate `step` places from `from` in peer id order, 0 if there is none.
 func _neighbour(from: int, step: int) -> int:
 	var ids: Array = []
+	var team := world.teams.team_of(world.local_player.peer_id) if world.local_player else ""
+	var own: Array = []
 	for p: Player in world.players.values():
 		if p.alive and p != world.local_player:
 			ids.append(p.peer_id)
+			if team != "" and world.teams.team_of(p.peer_id) == team:
+				own.append(p.peer_id)
+	# Teammates first: another team is watched only with nobody of one's own left.
+	if not own.is_empty():
+		ids = own
 	if ids.is_empty():
 		return 0
 	ids.sort()

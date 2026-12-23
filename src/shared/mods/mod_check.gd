@@ -9,6 +9,9 @@ class_name ModCheck
 const DAMAGE_TYPES := ["physical", "magical", "pure"]
 ## A name is suggested when it is at least this similar (String.similarity) to the wrong one.
 const SUGGEST := 0.5
+## The keys of EnemyDef.boss the game reads. A mod may keep its own there: only what looks like a typo is told.
+const BOSS_KEYS := ["phases", "health_per_player", "health_per_difficulty", "arrival", "director_rate", "finale",
+	"evacuation", "line_key", "arrival_tide", "drops", "planets", "roar", "music", "mini"]
 
 
 ## subscriptions: [mod id, event] of every api.on().
@@ -41,6 +44,9 @@ static func run(subscriptions: Array) -> Array[String]:
 				out.append(_unknown(def.mod_id, what, "stat", stat, Content.stats.keys()))
 		if def.ability != "" and not Content.abilities.has(def.ability):
 			out.append(_unknown(def.mod_id, what, "ability", def.ability, Content.abilities.keys()))
+		for character: Variant in def.characters:
+			if not Content.characters.has(character):
+				out.append(_unknown(def.mod_id, what, "character", str(character), Content.characters.keys()))
 		for trigger: Variant in def.triggers:
 			if str(trigger) not in ItemDef.TRIGGERS:
 				out.append(_unknown(def.mod_id, what, "trigger", str(trigger), ItemDef.TRIGGERS))
@@ -60,6 +66,9 @@ static func run(subscriptions: Array) -> Array[String]:
 		for item_id: String in def.items:
 			if not Content.items.has(item_id):
 				out.append(_unknown(def.mod_id, "character " + def.id, "item", item_id, Content.items.keys()))
+			elif (Content.items[item_id] as ItemDef).room(def.id, 0) < int(def.items[item_id]):
+				out.append("%s: character %s starts with more of %s than its max_copies or characters allow" % [def.mod_id,
+					def.id, item_id])
 		for stat: String in def.stats:
 			if not Content.stats.has(stat):
 				out.append(_unknown(def.mod_id, "character " + def.id, "stat", stat, Content.stats.keys()))
@@ -79,6 +88,9 @@ static func run(subscriptions: Array) -> Array[String]:
 	for def: EffectDef in Content.effects.values():
 		if def.damage_type not in types:
 			out.append(_unknown(def.mod_id, "effect " + def.id, "damage type", def.damage_type, types))
+		for stat: String in def.stats:
+			if not Content.stats.has(stat):
+				out.append(_unknown(def.mod_id, "effect " + def.id, "stat", stat, Content.stats.keys()))
 	for def: AbilityDef in Content.abilities.values():
 		if def.weapon == null:
 			continue
@@ -131,17 +143,27 @@ static func run(subscriptions: Array) -> Array[String]:
 			for id: Variant in named:
 				if not Content.moods.has(str(id)):
 					out.append(_unknown(def.mod_id, "enemy " + def.id, "mood", str(id), Content.moods.keys()))
+		for key: Variant in def.boss:
+			var meant := "" if str(key) in BOSS_KEYS else hint(str(key), BOSS_KEYS)
+			if meant != "":
+				out.append("%s: enemy %s: unknown boss key \"%s\"%s" % [def.mod_id, def.id, key, meant])
+		if def.boss.has("mini") and not def.boss.mini is bool:
+			out.append("%s: enemy %s: \"mini\" of a boss is true or false" % [def.mod_id, def.id])
 	for def: EnemyDef in Content.enemies.values():
 		var wet := str(def.water.get("effect", ""))
 		if wet != "" and not Content.effects.has(wet):
 			out.append(_unknown(def.mod_id, "enemy " + def.id, "effect", wet, Content.effects.keys()))
+		# Any name is a faction of its own: these are surely meant to be something else.
+		if def.side.to_lower() in ["player", "ally", "allies", "hostile", "enemy"] or def.side == "Players":
+			out.append("%s: enemy %s: side \"%s\" is a faction of its own; \"players\" fights with them, \"\" against"
+				% [def.mod_id, def.id, def.side])
 	for def: PlanetDef in Content.planets.values():
 		for id: String in def.fauna:
 			if not Content.enemies.has(id):
 				out.append(_unknown(def.mod_id, "planet " + def.id, "enemy", id, Content.enemies.keys()))
 	for planet: String in Content.fauna:
 		for id: String in Content.fauna[planet]:
-			if not Content.enemies.has(id):
+			if not Content.enemies.has(id) and not ContentPatches.is_gone("enemy", id):
 				out.append("fauna of planet \"%s\": unknown enemy \"%s\"%s" % [planet, id, hint(id, Content.enemies.keys())])
 	for def: AbilityDef in Content.abilities.values():
 		var what := "ability " + def.id
@@ -159,7 +181,8 @@ static func run(subscriptions: Array) -> Array[String]:
 	# The names the game shows; descriptions may be left out.
 	for group: Array in [["pack", Content.packs], ["item", Content.items], ["ability", Content.abilities],
 			["effect", Content.effects], ["damage type", Content.damage_types], ["currency", Content.currencies],
-			["character", Content.characters], ["map object", Content.map_objects], ["elite", Content.elites]]:
+			["character", Content.characters], ["map object", Content.map_objects], ["elite", Content.elites],
+			["entity", Content.entities]]:
 		for def in (group[1] as Dictionary).values():
 			if String(TranslationServer.translate(def.name_key)) == def.name_key:
 				out.append("%s: %s %s has no text %s" % [def.mod_id, group[0], def.id, def.name_key])
@@ -169,8 +192,33 @@ static func run(subscriptions: Array) -> Array[String]:
 		for key: String in missing:
 			if String(TranslationServer.translate(key)) == key:
 				out.append("%s: setting %s has no text %s" % [def.mod_id, def.id, key])
+	for def: GameModeDef in Content.modes.values():
+		for key: String in def.options:
+			var option: ModSettingDef = ModSettings.defs.get(key)
+			if option == null:
+				out.append(_unknown(def.mod_id, "mode " + def.id, "setting", key, ModSettings.defs.keys()))
+			elif not option.server or option.type == "key":
+				out.append("%s: mode %s: the option %s has to be a setting with \"server\": true and not a key" % [
+					def.mod_id, def.id, key])
+		if def.friendly_fire != null and not def.friendly_fire is bool:
+			out.append("%s: mode %s: \"friendly_fire\" is true, false or left out" % [def.mod_id, def.id])
+		for team: Variant in def.teams:
+			if not Content.teams.has(str(team)):
+				out.append(_unknown(def.mod_id, "mode " + def.id, "team", str(team), Content.teams.keys()))
+		if def.team_choice not in ["auto", "pick"]:
+			out.append("%s: mode %s: \"team_choice\" is \"auto\" or \"pick\"" % [def.mod_id, def.id])
+	for def: TeamDef in Content.teams.values():
+		if def.mark != "" and def.mark not in Access.MARKS:
+			out.append(_unknown(def.mod_id, "team " + def.id, "mark", def.mark, Array(Access.MARKS)))
+	for def: LookDef in Content.looks.values():
+		# Where a model hangs: a place of any body, or a mount point of the hero's.
+		var points := MountPoints.of(Models.PLAYER)
+		if def.point is String and def.point not in ["head", "center", "feet"] and points.named(def.point).is_empty():
+			out.append(_unknown(def.mod_id, "look " + def.id, "point", def.point,
+				["head", "center", "feet"] + points.points.keys()))
 	out.append_array(ModLint.run(subscriptions))
-	return out
+	# A name of something a mod removed is no typo.
+	return out.filter(func(line: String) -> bool: return line != "")
 
 
 ## ` (did you mean "x"?)` with the name most similar to the wrong one, or "" if none is close.
@@ -196,4 +244,6 @@ static func _looks(mod_id: String, what: String, named: Dictionary) -> Array[Str
 
 
 static func _unknown(mod_id: String, what: String, kind: String, id: String, names: Array) -> String:
-	return "%s: %s: unknown %s \"%s\"%s" % [mod_id, what, kind, id, hint(id, names)]
+	if ContentPatches.is_gone("enemy" if kind == "boss" else kind, id):
+		return ""
+	return "%s: %s: unknown %s \"%s\"%s%s" % [mod_id, what, kind, id, hint(id, names), ContentPatches.blame(what)]

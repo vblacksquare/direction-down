@@ -280,6 +280,8 @@ func _plan(targets: Array) -> void:
 	var rng := _world.rng
 	for t: Array in targets:
 		found[t[0]] = [0, Vector2.ZERO, t[1], 0]
+	# Where enemies pick their own targets (EnemySides), only those that picked a player are after one.
+	var picking := e.sides.active
 	var stride := maxi(ceili(e.size / float(SAMPLE)), 1)
 	_looked += 1
 	for i in range(_looked % stride, e.size, stride):
@@ -290,7 +292,14 @@ func _plan(targets: Array) -> void:
 		var best_d2 := AWARE * AWARE
 		var from := Vector2.ZERO
 		var height := 0.0
+		var picked := 0
+		if picking:
+			picked = e.sides.pick[i]
+			if picked <= 0 or e.sides.side[i] == EnemySides.PLAYERS:
+				continue
 		for t: Array in targets:
+			if picked != 0 and t[0] != picked:
+				continue
 			var at: Vector3 = t[1]
 			var off := Vector2(p.x - at.x, p.z - at.z)
 			var d2 := off.length_squared()
@@ -402,6 +411,16 @@ func think(i: int, def: EnemyDef, p: Vector3, peer: int, target_pos: Vector3, di
 		wave[i] = -1
 		return
 	think_at[i] = e._step_count + THINK
+	# One that fights for the players does as it is told, not as the mood takes it.
+	if e.sides.side[i] == EnemySides.PLAYERS:
+		quiet[i] = 0.0
+		haste[i] = 1.0
+		use[i] = 0
+		lunge[i] = 0.0
+		lift[i] = 0.0
+		mood[i] = -1
+		wave[i] = -1
+		return
 	var setup: Dictionary = _setups[e.etype[i]]
 	use[i] = 0
 	lunge[i] = 0.0
@@ -486,7 +505,7 @@ func think(i: int, def: EnemyDef, p: Vector3, peer: int, target_pos: Vector3, di
 func _steer(i: int, def: EnemyDef, setup: Dictionary, p: Vector3, target_pos: Vector3, dist: float, way: Vector2,
 		faces: bool) -> void:
 	var e := _enemies
-	var toward := Vector2(target_pos.x - p.x, target_pos.z - p.z) / dist
+	var toward := Vector2(target_pos.x - p.x, target_pos.z - p.z).normalized()
 	var aside := Vector2(-toward.y, toward.x)
 	var m := Vector2(way.dot(toward), way.dot(aside))
 	var reach := e.attack_range_of(i) if def.projectile == "" else 3.0

@@ -239,12 +239,14 @@ func _show_fire() -> void:
 	if before < Evacuation.LIFT and _since >= Evacuation.LIFT and before > -INF:
 		_strike()
 	if state.stage not in ["burning", "over"]:
-		fire.hide()
+		fire.show_fire(state.center, 0.0, -1.0, 1.0)
+		world.level.show_burning(fire.air())
 		return
 	var share := Evacuation.fire_share(state, clock + _after)
 	# The server's own circle, and how fast it widens: the fire seen runs about it, and on past the map.
 	var spread := maxf(float(state.burn) * Evacuation.SPREAD, 0.01)
 	fire.show_fire(state.center, state.fog_from * share, _since - Evacuation.LIFT, state.fog_from / spread)
+	world.level.show_burning(fire.air())
 
 
 ## How much of the sight should be unfolded now. It never folds back while the boss lives, even if that heals.

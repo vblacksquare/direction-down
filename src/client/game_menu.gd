@@ -92,7 +92,17 @@ func _show_pause() -> void:
 	var paused := _pause.visible and world.paused
 	var stands := paused and world.resume_in <= 0.0
 	_pause.text = tr("GAME_MENU_UNPAUSE" if stands else "GAME_MENU_PAUSE").to_upper()
-	if stands:
+	# Held by a mod alone: its reason, and only the host (anyone without one) may lift it.
+	var held := ""
+	_pause.disabled = false
+	if stands and world.pause_by == "":
+		var host := world.host_peer()
+		var may := host == 0 or host == multiplayer.get_unique_id()
+		held = world.pause_holds.note(may)
+		_pause.disabled = held != "" and not may
+	if held != "":
+		_note.text = held
+	elif stands:
 		_note.text = tr("HUD_PAUSED_DISCONNECT" if world.pause_disconnect else "HUD_PAUSED_BY") % world.pause_by
 	elif paused:
 		_note.text = tr("HUD_RESUMING") % [ceili(world.resume_in), world.pause_by]

@@ -5,7 +5,7 @@ extends RefCounted
 const SIDES := ["server", "client", "both"]
 ## What mod.json may hold.
 const KEYS := ["id", "name", "version", "author", "side", "entry", "languages", "api", "requires", "load_after",
-	"description", "picture", "repo"]
+	"optional", "conflicts", "save_from", "description", "picture", "repo", "patches"]
 
 var id := ""
 var name := ""
@@ -22,6 +22,12 @@ var api := ""
 var requires: Dictionary = {}
 ## Ids of mods it has to come after, if they are there.
 var load_after: Array = []
+## Mods it works with if they are there, loaded before it: id -> the versions it takes (ModRequirements.satisfies).
+var optional: Dictionary = {}
+## Mods it cannot run beside: id -> versions of them, "" for any.
+var conflicts: Dictionary = {}
+## The oldest of its own versions whose saved runs this one still goes on with, "" for its own only.
+var save_from := ""
 ## res:// folder of the mod, always res://mods/<id>.
 var dir := ""
 var builtin := false
@@ -35,6 +41,8 @@ var source := ""
 var description: Variant = ""
 var picture := ""
 var repo := ""
+## Method patches: script of the game -> patch script of the mod (ModPatches).
+var patches: Dictionary = {}
 ## Keys of mod.json the game does not know.
 var unknown: Array = []
 ## Why it was not started although it is switched on: [translation key, values...] (ModRequirements), or [].
@@ -67,11 +75,18 @@ static func from_json(text: String, path: String) -> ModInfo:
 	m.description = data.get("description", "")
 	m.picture = str(data.get("picture", ""))
 	m.repo = str(data.get("repo", ""))
+	if typeof(data.get("patches", {})) == TYPE_DICTIONARY:
+		m.patches = data.get("patches", {})
+	else:
+		push_error("[mods] %s: \"patches\" must be {\"res://script.gd\": \"patch.gd\"}" % m.id)
 	m.unknown = data.keys().filter(func(k: Variant) -> bool: return str(k) not in KEYS)
 	if typeof(data.get("requires", {})) == TYPE_DICTIONARY:
 		m.requires = data.get("requires", {})
 	else:
 		push_error("[mods] %s: \"requires\" must be {\"mod id\": \"least version\"}" % m.id)
+	m.optional = _ids_with_ranges(data, "optional", m.id)
+	m.conflicts = _ids_with_ranges(data, "conflicts", m.id)
+	m.save_from = str(data.get("save_from", ""))
 	if typeof(data.get("load_after", [])) == TYPE_ARRAY:
 		m.load_after = data.get("load_after", [])
 	else:
@@ -80,6 +95,21 @@ static func from_json(text: String, path: String) -> ModInfo:
 		push_error("[mods] %s: id must match its folder name '%s'" % [m.id, m.dir.get_file()])
 		return null
 	return m
+
+
+## `data[key]`: {"mod id": "versions"}, or a list of ids for any version.
+static func _ids_with_ranges(data: Dictionary, key: String, mod_id: String) -> Dictionary:
+	var value: Variant = data.get(key, {})
+	var out := {}
+	if value is Array:
+		for id: Variant in value:
+			out[str(id)] = ""
+	elif value is Dictionary:
+		for id: Variant in value:
+			out[str(id)] = str(value[id])
+	else:
+		push_error("[mods] %s: \"%s\" must be {\"mod id\": \"versions\"} or a list of mod ids" % [mod_id, key])
+	return out
 
 
 func signature() -> String:

@@ -1,15 +1,15 @@
 class_name Combat
 ## Damage pipeline, the same for players and enemies (server only).
 ##
-## A reference to a body is {"kind": "player" | "enemy", "id": int}
-## (peer id for players, slot index for enemies). The attacker may also be {"kind": "none"}
+## A reference to a body is {"kind": "player" | "enemy" | "entity", "id": int}
+## (peer id for players, slot index for enemies, Entities' id). The attacker may also be {"kind": "none"}
 ## (damage left behind by a body that no longer exists).
 ##
 ## proc > 0 marks a real attack: it can crit, be evaded and trigger on-hit items.
 ## Item effects deal their extra damage with proc = 0 so they don't trigger each other endlessly.
 ##
-## Order: damage_pct and crits, "damage.before", evasion (physical attacks only), armor or magic
-## resist (pure ignores both), barriers, health, lifesteal ("lifesteal" for attacks, "spell_lifesteal"
+## Order: damage_pct and crits ("damage.crit" sets their chance), "damage.before", evasion (physical attacks only), armor
+## or magic resist (pure ignores both), "damage.apply", barriers, health, lifesteal ("lifesteal" for attacks, "spell_lifesteal"
 ## for the rest: abilities, item effects, damage over time), "damage.after".
 
 
@@ -18,25 +18,40 @@ static func deal(world: World, attacker: Dictionary, target: Dictionary, amount:
 	if not world.ref_alive(target) or world.ref_invulnerable(target) \
 			or (world.boss_fight and world.boss_fight.shielded(target)):
 		return {}
+	var sides := world.enemies.sides
+	# One's own: teammates, allies, entities.
+	var entity: bool = target.kind == "entity" or attacker.get("kind") == "entity"
+	if (sides.allies > 0 or entity or world.teams.active) and world.teams.spares(attacker, target):
+		return {}
 	var a_stats: Dictionary = world.ref_stats(attacker)
 	var t_stats: Dictionary = world.ref_stats(target)
 	var ctx := {
 		"world": world, "attacker": attacker, "target": target,
-		"amount": amount * (1.0 + float(a_stats.get("damage_pct", 0.0)) / 100.0) * _dial(attacker.get("kind", "none")),
+		"amount": amount * (1.0 + float(a_stats.get("damage_pct", 0.0)) / 100.0)
+			* _dial("player" if (sides.allies > 0 or entity) and sides.fights_for_players(attacker)
+				else attacker.get("kind", "none")),
 		"type": dtype, "proc": proc, "tags": tags,
 		"crits": 0, "evaded": false, "absorbed": 0.0, "killed": false, "cancel": false,
 	}
 	if proc > 0.0:
 		var chance := float(a_stats.get("crit_chance", 0.0)) / 100.0
+		var mult := float(a_stats.get("crit_mult", 2.0))
+		if Hooks.has_handlers("damage.crit"):
+			var rolled := {"world": world, "attacker": attacker, "target": target, "amount": ctx.amount, "type": dtype,
+				"proc": proc, "tags": tags, "chance": chance, "mult": mult, "cancel": false}
+			Hooks.emit("damage.crit", rolled)
+			chance = 0.0 if rolled.cancel else maxf(float(rolled.chance), 0.0)
+			mult = float(rolled.mult)
 		var crits := int(floor(chance))
 		if roll(world, attacker, chance - floor(chance)):
 			crits += 1
 		if crits > 0:
 			ctx.crits = crits
-			ctx.amount *= 1.0 + (float(a_stats.get("crit_mult", 2.0)) - 1.0) * crits
+			ctx.amount *= 1.0 + (mult - 1.0) * crits
 
 	# A shield bearer's cover: only against what a player strikes with.
-	if proc > 0.0 and attacker.get("kind") == "player" and target.kind == "enemy" and not tags.get("dot", false):
+	if proc > 0.0 and target.kind == "enemy" and not tags.get("dot", false) and (attacker.get("kind") == "player"
+			or (sides.sided > 0 and attacker.get("kind") == "enemy" and sides.opposed(attacker.id, target.id))):
 		world.enemy_roles.guard(ctx)
 	Hooks.emit("damage.before", ctx)
 	if ctx.cancel:
@@ -60,6 +75,10 @@ static func deal(world: World, attacker: Dictionary, target: Dictionary, amount:
 	if own and own.resist_stat != "":
 		ctx.amount *= 1.0 - minf(float(t_stats.get(own.resist_stat, 0.0)), 100.0) / 100.0
 	ctx.amount = maxf(ctx.amount, 0.0)
+	Hooks.emit("damage.apply", ctx)
+	if ctx.cancel:
+		return ctx
+	ctx.amount = maxf(float(ctx.amount), 0.0)
 	# Barriers take their share first; `amount` stays the whole hit, `absorbed` is the barriers' part.
 	ctx.absorbed = Barriers.absorb(world, target, ctx.type, ctx.amount)
 	# A boss does not go past a phase that waits to be seen (EnemyDef.boss "gate").
@@ -78,8 +97,9 @@ static func deal(world: World, attacker: Dictionary, target: Dictionary, amount:
 	# "quiet": no damage number for this one (items in a horde show only a few).
 	if not ctx.tags.get("quiet", false) and (not dot or world.take_dot_number()):
 		var event := ["dmg", world.ref_pos(target), ctx.amount, ctx.crits, attacker_peer,
-			# A mod's type keeps its colour over time as well.
-			target.id if target.kind == "enemy" else -1, "dot" if dot and not Content.damage_types.has(ctx.type) else ctx.type,
+			# A mod's type keeps its colour over time as well. -1: a player was hit, -2: an entity.
+			target.id if target.kind == "enemy" else (-2 if target.kind == "entity" else -1),
+			"dot" if dot and not Content.damage_types.has(ctx.type) else ctx.type,
 			target.id if target.kind == "player" else 0]
 		if blow != 0:
 			event.append(blow)
@@ -87,9 +107,11 @@ static func deal(world: World, attacker: Dictionary, target: Dictionary, amount:
 
 	var lifesteal := float(a_stats.get("lifesteal" if proc > 0.0 else "spell_lifesteal", 0.0))
 	if lifesteal > 0.0 and world.ref_alive(attacker):
-		world.ref_heal(attacker, ctx.amount * lifesteal / 100.0)
+		world.ref_heal(attacker, ctx.amount * lifesteal / 100.0, attacker, "lifesteal")
 
 	Hooks.emit("damage.after", ctx)
+	if target.kind == "entity":
+		world.entities.struck(target.id, ctx)
 	if ctx.killed:
 		world.on_killed(attacker, target, ctx)
 	return ctx

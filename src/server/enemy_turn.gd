@@ -9,7 +9,9 @@ var world: World
 var enemy := -1
 ## Seconds since its last update: longer than a tick for an enemy far from every player.
 var delta := 0.0
-## The nearest living player: peer id, where they stand, and how far that is, level, metres.
+## Whom it goes for: the nearest living player, unless sides or targeting say otherwise (EnemyWorld.set_side,
+## World.set_targeting). `target` is a peer id, or below 0 for another enemy or an entity (target_body()); then where it stands and
+## how far that is, level, metres.
 var target := 0
 var target_position := Vector3.ZERO
 var distance := 0.0
@@ -30,6 +32,11 @@ var direction := Vector3.ZERO
 var facing := Vector3.ZERO
 
 var _targets: Array = []
+
+
+## The target as a body: {"kind": "player" or "enemy", "id"}.
+func target_body() -> Dictionary:
+	return world.enemies.sides.body(target)
 
 
 ## The way to the target: straight, or round what is in the way.
@@ -65,5 +72,5 @@ func use_ability(ability_id: String) -> bool:
 	if def == null or not def.use.is_valid() or not world.enemies.ready_for(enemy, "ability " + ability_id):
 		return false
 	world.enemies.cool_down(enemy, "ability " + ability_id, def.cooldown)
-	world.enemy_attacks.use_ability(def, enemy, target_position, world.size_of_player(target))
+	world.enemy_attacks.use_ability(def, enemy, target_position, world.enemies.sides.size_of(target))
 	return true
