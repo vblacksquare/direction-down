@@ -58,6 +58,9 @@ var rule_base: Dictionary = {} # mod id -> {rule id: value}, the same for rules;
 ## What mods add to the predicted movement state: name -> its value at first, and the names, sorted.
 var motor_state: Dictionary = {}
 var motor_fields: Array = []
+## The mods' paths and vehicles of moving platforms (Platforms): id -> func, id -> {"drive", "predict"}.
+var platform_paths: Dictionary = {}
+var platform_drives: Dictionary = {}
 var level_pieces: Dictionary = {} # id -> LevelPieceDef
 var vfx: Dictionary = {}        # id -> VfxDef, the mods' visual effects and changes to the game's (Fx)
 var animations: Dictionary = {} # id -> AnimationDef, the mods' hero animations
@@ -484,6 +487,8 @@ func clear() -> void:
 	Dials.refresh()
 	motor_state.clear()
 	motor_fields.clear()
+	platform_paths.clear()
+	platform_drives.clear()
 	level_pieces.clear()
 	PieceSolid.forget()
 	map_objects.clear()

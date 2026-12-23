@@ -786,6 +786,8 @@ func _process(delta: float) -> void:
 		var body := (float(c[13]) if c.size() > 13 else 1.0) * size_dial  # _size(c)
 		var a := _progress(c, now)
 		var p: Vector3 = (c[5] as Vector3).lerp(c[2], a)
+		if _level.movers:
+			p = _level.movers.shown(p)
 		var far := eye.distance_squared_to(p) if camera else 0.0
 		if far > KEEP_NEAR * KEEP_NEAR and not in_sight(sides, p, far, KEEP_MARGIN + _reaches[t] * body * _elite_scale(c[12])):
 			_pass_over(slot, c, t, delta, body)

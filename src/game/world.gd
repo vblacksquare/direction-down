@@ -90,6 +90,8 @@ var objects: MapObjects
 var pickups: Pickups
 ## Walls, doors, roofs and bridges put into the level during the run.
 var solids: Solids
+## Moving platforms and vehicles, on server and clients.
+var platforms: Platforms
 var pings: Pings
 ## Cutscenes and dialogues of mods (play_scene).
 var scenes: Scenes
@@ -248,6 +250,8 @@ func _ready() -> void:
 	add_child(level)
 	solids = Solids.new(self)
 	add_child(solids)
+	platforms = Platforms.new(self)
+	add_child(platforms)
 	currencies = Currencies.new(self)
 	add_child(currencies)
 	objectives = Objectives.new(self)
@@ -465,6 +469,7 @@ func _physics_process(delta: float) -> void:
 		if local_player:
 			local_player.client_tick(delta)
 			spectator.update()
+		platforms.client_tick()
 
 
 # === Server ================================================================
@@ -490,6 +495,7 @@ func _server_tick(delta: float) -> void:
 		# The clients go on predicting, so their input has to go on being run.
 		for p: Player in players.values():
 			p.end_screen_tick(delta)
+		platforms.server_tick(delta)
 		if restart_vote.step(delta, ready_peers.keys()):
 			# Somebody wants the lobby, or nobody is left: then the next players find it.
 			if lobby and lobby.enabled and (restart_vote.wants_lobby() or ready_peers.is_empty()):
@@ -518,6 +524,7 @@ func _server_tick(delta: float) -> void:
 		var t := Perf.begin()
 		for p: Player in players.values():
 			p.server_tick(delta)
+		platforms.server_tick(delta)
 		revival.step(delta)
 		_run_delayed(delta)
 		Perf.end("players", t)
@@ -1476,6 +1483,7 @@ func _clear_level() -> void:
 	currencies.clear(false)
 	pickups.clear()
 	solids.clear()
+	platforms.clear()
 	_delayed.clear()
 	revival.clear()
 	director.credits = 0.0
@@ -1521,6 +1529,7 @@ func _replace_level(info: Dictionary, prep: LevelPrep = null, spread: bool = fal
 func send_level_state(peer: int) -> void:
 	limit_timeout(peer)
 	solids.send_to(peer)
+	platforms.send_to(peer)
 	_s_objects.rpc_id(peer, objects.pack())
 	_s_pickups.rpc_id(peer, pickups.pack())
 	boss_fight.send_to(peer)
@@ -1583,6 +1592,7 @@ func _reset_run(choose: bool = true) -> void:
 			continue
 		_s_new_run.rpc_id(rp)
 		solids.send_to(rp)
+		platforms.send_to(rp)
 		_s_objects.rpc_id(rp, objects.pack())
 		_s_pickups.rpc_id(rp, pickups.pack())
 		_s_camps.rpc_id(rp, camps.pack())
@@ -1607,6 +1617,7 @@ func _c_look(n: int) -> void:
 	if Net.accepted_peers.has(peer) and not players.has(peer) and n == int(stages.info.n) and not stages.preparing():
 		_s_dials.rpc_id(peer, Dials.state())
 		solids.send_to(peer)
+		platforms.send_to(peer)
 		_s_objects.rpc_id(peer, objects.pack())
 		_s_pickups.rpc_id(peer, pickups.pack())
 
@@ -1642,6 +1653,7 @@ func _ready_from(peer: int, character: String, n: int) -> void:
 	for p: Player in players.values():
 		_s_spawn_player.rpc_id(peer, p.peer_id, p.player_name, p.items, p.position, p.yaw, p.pitch, p.character)
 	solids.send_to(peer)
+	platforms.send_to(peer)
 	_s_objects.rpc_id(peer, objects.pack())
 	_s_pickups.rpc_id(peer, pickups.pack())
 	boss_fight.send_to(peer)
@@ -2084,6 +2096,7 @@ func _uncover() -> void:
 
 func _build_next_level() -> void:
 	scenes.clear()
+	platforms.clear()
 	InputCapture.clear()
 	_building = true
 	_set_stopped(true)
