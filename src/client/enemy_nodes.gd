@@ -14,6 +14,8 @@ const RUN_OVER := 1.25
 const ONE_SHOT := 0.5
 ## A telegraphed attack is shown this long past its strike.
 const CAST_TAIL := 0.5
+## An enemy the snapshots dropped keeps its node this long: the word that it died may come after them.
+const LOST := 0.5
 
 
 class Entry:
@@ -26,6 +28,7 @@ class Entry:
 	var effects := PackedByteArray()
 	var rate := 1.0
 	var frame := 0
+	var lost := 0.0  # seconds it has been out of the snapshots
 
 
 var _defs: Dictionary = {}  # type index -> EnemyDef
@@ -73,10 +76,16 @@ func begin(cur: Dictionary, camera: Camera3D, delta: float) -> void:
 		_rerank(cur)
 
 
-## The nodes of enemies that were not drawn this frame are gone.
-func end() -> void:
+## The nodes of enemies that were not drawn this frame are gone. `dropped`: EnemyView._gone.
+func end(dropped: Dictionary, delta: float) -> void:
 	for slot: int in _entries.keys():
-		if (_entries[slot] as Entry).frame != _frame:
+		var e: Entry = _entries[slot]
+		if e.frame == _frame:
+			continue
+		var last: Variant = dropped.get(slot)
+		if last != null and last[0] == e.gen and e.lost < LOST:
+			e.lost += delta
+		else:
 			_free(slot)
 
 
@@ -99,6 +108,7 @@ func draw(world: Node, slot: int, c: Array, at: Transform3D, size: float, elite:
 		if e == null:
 			return false
 	e.frame = _frame
+	e.lost = 0.0
 	var holder := e.holder
 	holder.visible = true
 	holder.transform = Transform3D(at.basis.scaled(Vector3.ONE * size), at.origin)

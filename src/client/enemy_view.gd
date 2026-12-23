@@ -164,6 +164,7 @@ func level_changed(level: Level) -> void:
 		_own.clear()
 	if _worn:
 		_worn.clear()
+	LookView.forget()
 	# Behind the loading screen.
 	for type: int in _unloaded.keys():
 		if comes_to(_defs[type], PlanetDef.current):
@@ -212,6 +213,7 @@ func setup(with_visuals: bool, level: Level) -> void:
 	_visuals = with_visuals
 	_defs = EnemyWorld.type_table()
 	_elites = EliteDef.table()
+	LookView.forget()  # another match may come with other looks
 	for def in _defs:
 		_climbs.append(def.climbs)
 	if not _visuals:
@@ -843,7 +845,7 @@ func _process(delta: float) -> void:
 		_layers[t].multimesh.visible_instance_count = counts[t]
 		_burn_layers[t].multimesh.visible_instance_count = burnt_counts[t]
 	if _own:
-		_own.end()
+		_own.end(_gone, delta)
 	if _worn:
 		_worn.end()
 	Perf.end("enemy_render", t0)
@@ -852,7 +854,14 @@ func _process(delta: float) -> void:
 ## What the enemy of this generation in a slot wears, null for nothing.
 func _look_of(slot: int, gen: int) -> LookView.Merged:
 	var entry: Variant = looks.enemies.get(slot) if looks else null
-	return LookView.merged(entry[1]) if entry != null and entry[0] == gen else null
+	if entry == null:
+		return null
+	if entry[0] == gen:
+		return LookView.merged(entry[1])
+	# Of a body long gone from the slot (a newer one than what is drawn has not arrived yet: that one is kept).
+	if posmod(gen - int(entry[0]), 256) < 128:
+		looks.enemies.erase(slot)
+	return null
 
 
 ## The planes of the camera's four sides, for in_sight().

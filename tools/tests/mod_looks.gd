@@ -179,6 +179,17 @@ func _check_enemy_nodes() -> void:
 	_check("... a blow", node.told.back(), "attack")
 	_view.hurt(slots[0])
 	_check("... that it is hit", node.told.back(), "hit")
+	# The snapshot without it comes before the word that it died.
+	var kept: Array = _view.cur[slots[1]]
+	_view.cur.erase(slots[1])
+	_view._gone[slots[1]] = kept
+	_run(0.1)
+	_check("... a node outlives the snapshot that dropped its enemy", _view._own.has(slots[1]), true)
+	_run(1.0)
+	_check("... but not for long", _view._own.has(slots[1]), false)
+	_view.cur[slots[1]] = kept
+	_view._gone.erase(slots[1])
+	_run(0.6)
 	# The camera goes to the far end of the row: the nodes change hands.
 	_camera.position = Vector3(0.0, 2.0, -20.0)
 	_camera.rotation.y = PI
