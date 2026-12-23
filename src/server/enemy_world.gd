@@ -151,6 +151,10 @@ var size_code := PackedByteArray()
 var time_code := PackedByteArray()
 var body_scale := PackedFloat32Array()
 var body_time := PackedFloat32Array()
+## Per type: the definition's radius and height, read anew each step (a mod may change them), so that the
+## neighbour search does not go through the definition for every pair.
+var _type_radius := PackedFloat64Array()
+var _type_height := PackedFloat64Array()
 ## The health multiplier each was spawned with, to recompute its stats when it gains items.
 var hp_mults := PackedFloat32Array()
 ## Elite modifiers (EliteDef.table()) and, per enemy, its index in that list + 1 (0: an ordinary enemy).
@@ -187,6 +191,9 @@ var _next := PackedInt32Array()
 var _step_count := 0
 ## Radius of the widest body grown past its type's, 0 for none: neighbours are looked for as far as it reaches.
 var _widest := 0.0
+## No living enemy's radius is above this: what a search by distance may skip without looking at the body.
+## Exact after a step, raised at once by a new or grown one.
+var max_radius := 0.0
 ## Per type: how long after its start an attack strikes, and the attack socket in the enemy's own space
 ## (scaled; facing -Z), or a NAN x for none: then a projectile leaves from the enemy's centre.
 var _strike_delay := PackedFloat32Array()
@@ -224,6 +231,8 @@ func _init(p_world: World) -> void:
 		_strike_delay.append(delay)
 		_strike_offset.append(offset)
 	_fx_n = Effects.defs().size()
+	_type_radius.resize(defs.size())
+	_type_height.resize(defs.size())
 	level_changed()
 
 
@@ -409,6 +418,7 @@ func _refresh_body(i: int) -> void:
 	time_code[i] = EnemyCodec.code(maxf(1.0 + float(s.get("time_pct", 0.0)) / 100.0, 0.0) * own_time[i])
 	body_scale[i] = EnemyCodec.decode_code(size_code[i]) * Dials.of("enemy_size")
 	body_time[i] = EnemyCodec.decode_code(time_code[i]) * Dials.of("enemy_time")
+	max_radius = maxf(max_radius, radius_of(i))
 
 
 ## Sets one enemy's own multipliers (World.set_body).
@@ -1435,11 +1445,17 @@ func _rebuild_grid() -> void:
 	if _next.size() < size:
 		_next.resize(size)
 	_widest = 0.0
+	max_radius = 0.0
+	for t in defs.size():
+		_type_radius[t] = defs[t].radius
+		_type_height[t] = defs[t].height
 	for i in size:
 		if alive[i] == 0:
 			continue
+		var radius := _type_radius[etype[i]] * body_scale[i]
+		max_radius = maxf(max_radius, radius)
 		if body_scale[i] > 1.0:
-			_widest = maxf(_widest, radius_of(i))
+			_widest = maxf(_widest, radius)
 		var c := _cell(pos[i])
 		_next[i] = _head[c]
 		_head[c] = i
@@ -1469,11 +1485,11 @@ func _separation(i: int, p: Vector3, radius: float, height: float) -> Vector3:
 			var j := _head[z * _grid_w + x]
 			while j >= 0:
 				var q := pos[j]
-				if j != i and q.y < p.y + height - 0.05 and p.y < q.y + defs[etype[j]].height * body_scale[j] - 0.05:
+				if j != i and q.y < p.y + height - 0.05 and p.y < q.y + _type_height[etype[j]] * body_scale[j] - 0.05:
 					var d := p - q
 					d.y = 0.0
 					var l2 := d.length_squared()
-					var min_d := radius + defs[etype[j]].radius * body_scale[j]
+					var min_d := radius + _type_radius[etype[j]] * body_scale[j]
 					if l2 < min_d * min_d and l2 > 0.0001:
 						var l := sqrt(l2)
 						push += d / l * (min_d - l) / min_d

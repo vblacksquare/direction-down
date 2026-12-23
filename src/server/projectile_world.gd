@@ -252,16 +252,22 @@ func _body_at(i: int, p: Vector3, r: float, targets: Array) -> Dictionary:
 				if not world.ref_invulnerable(body) and not _has_met(i, body):
 					return body
 		return {}
-	for body in FriendlyFire.around(world, world.decode_ref(owner[i]), p, r):
-		if not world.ref_invulnerable(body) and not _has_met(i, body):
-			return body
-	# Linear scan over enemies: fine while players fire few projectiles. Against each body's own size: the
-	# boss's centre is metres above its feet.
+	if world.friendly_fire:
+		for body in FriendlyFire.around(world, world.decode_ref(owner[i]), p, r):
+			if not world.ref_invulnerable(body) and not _has_met(i, body):
+				return body
+	# Linear scan over enemies, against each body's own size: the boss's centre is metres above its feet.
+	# Every projectile runs it twice a tick, so whoever is too far along x or z for even the widest body is
+	# passed over first.
 	var enemies := world.enemies
 	var best := -1
 	var best_gap := 0.0
+	var far := r + enemies.max_radius * 1.2 + 0.01
 	for e in enemies.size:
 		if enemies.alive[e] == 0:
+			continue
+		var q := enemies.pos[e]
+		if absf(q.x - p.x) > far or absf(q.z - p.z) > far:
 			continue
 		var gap := enemies.center_of(e).distance_to(p) - r - enemies.radius_of(e) * 1.2
 		if gap <= best_gap and not _has_met(i, {"kind": "enemy", "id": e}):

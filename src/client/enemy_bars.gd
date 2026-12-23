@@ -34,7 +34,10 @@ var _look_in := 0.0
 var _state: Dictionary = {}
 ## Bars ready to draw: [bar, screen position, scale, alpha].
 var _placed: Array = []
-var _widths: Dictionary = {}
+var _widths: Dictionary = {}  # font size -> {text: width}
+## type * 256 + elite -> the name over one enemy, in the language _titles_locale.
+var _titles: Dictionary = {}
+var _titles_locale := ""
 
 
 func _init() -> void:
@@ -72,6 +75,10 @@ func names(slot: int) -> bool:
 ## The bars for a camera at `from`. regroup: also look again at who stands with whom.
 func build(from: Vector3, regroup: bool) -> Array:
 	var view := world.enemy_view
+	var locale := TranslationServer.get_locale()
+	if locale != _titles_locale:
+		_titles_locale = locale
+		_titles.clear()
 	var bodies := view.living(from, REACH)
 	# The boss has its bar at the top of the screen.
 	if world.boss_view and world.boss_view.state.stage == "fight":
@@ -94,10 +101,14 @@ func build(from: Vector3, regroup: bool) -> Array:
 
 func _single_bar(slot: int, b: Array) -> Dictionary:
 	var view := world.enemy_view
-	var def: EnemyDef = view.types()[b[1]]
+	# Kept: translating and uppercasing a name for every bar costs more than the rest of the bar.
+	var kind: int = b[1] * 256 + b[5]
+	var title: String = _titles.get(kind, "")
 	var elite: EliteDef = view.elites()[b[5] - 1] if b[5] > 0 and b[5] <= view.elites().size() else null
-	var title := Describe.enemy_name(def, elite).to_upper()
 	var color := elite.color if elite else UiStyle.bone
+	if title == "":
+		title = Describe.enemy_name(view.types()[b[1]], elite).to_upper()
+		_titles[kind] = title
 	return {"key": "%d/%d" % [slot, b[0]], "slots": [slot], "count": 1, "name": title, "color": color,
 		"share": b[3], "text": "", "effects": _sorted(view.debuffs_of(slot)),
 		"position": (b[2] as Vector3) + Vector3(0.0, view.height_of(b[1], b[5], b[6]) + ABOVE, 0.0), "wide": false}
@@ -126,6 +137,8 @@ func _crowd_bar(crowd: EnemyCrowds.Crowd, bodies: Dictionary) -> Dictionary:
 
 ## [effect index, number] each, the most important effect first.
 static func _sorted(effects: Dictionary) -> Array:
+	if effects.is_empty():
+		return []
 	var defs := Effects.defs()
 	var order := effects.keys()
 	order.sort_custom(func(a: int, b: int) -> bool:
@@ -216,12 +229,14 @@ static func _font_size(wide: bool) -> int:
 
 ## Text widths are asked for every frame.
 func _width(text: String, size: int) -> float:
-	var key := "%d%s" % [size, text]
-	if not _widths.has(key):
-		if _widths.size() > 256:
-			_widths.clear()
-		_widths[key] = HudStyle.display().get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x
-	return _widths[key]
+	var of_size: Dictionary = _widths.get_or_add(size, {})
+	var width: float = of_size.get(text, -1.0)
+	if width < 0.0:
+		if of_size.size() > 256:
+			of_size.clear()
+		width = HudStyle.display().get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x
+		of_size[text] = width
+	return width
 
 
 func _draw() -> void:
