@@ -150,14 +150,14 @@ This changed the enemy packet format: a server and a client of different builds 
 
 ### The client with a horde
 
-The client's scripts a frame, ms, spiders after the player (`perf.sh horde_client`, best of three runs):
+The client's scripts a frame, ms, spiders after the player (`perf.sh horde_client`, best of three or four runs):
 
 | Spiders | 300 | 1,000 | 2,500 | 3,000 | 10,000 |
 |---|---:|---:|---:|---:|---:|
-| Before | 2.4 | 3.8 | 7.5 | 9.2 | 28.5 |
-| After | 2.1 | 2.6 | 3.3 | 3.6 | 5.9 |
+| Before | 2.6 | 3.8 | 7.5 | 9.1 | 29.3 |
+| After | 2.7 | 2.6 | 3.4 | 3.7 | 6.1 |
 
-At 10,000 the drawing and animating went from 15.4 to 2.1 ms, the health bars from 8.8 to 0.4, decoding snapshots from
+At 10,000 the drawing and animating went from 15.7 to 2.2 ms, the health bars from 9.1 to 0.6, decoding snapshots from
 0.3 to 0.9 (an enemy drawn by the graphics card costs its script time there).
 
 Above 600 enemies (until fewer than 450, `EnemyView.HORDE_FROM`):
