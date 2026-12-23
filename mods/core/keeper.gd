@@ -64,6 +64,9 @@ func _sounds() -> void:
 		"max_voices": 2, "priority": 1, "max_distance": 120.0})
 	api.sound({"id": "keeper_death", "files": take.call("keeper_death", 1), "volume_db": 0.0, "pitch_random": 0.0,
 		"priority": 1, "max_distance": 180.0})
+	# Its own variation of the boss music (tools/music/compose.py, with the same tempo and length).
+	api.music({"id": "music_boss_sea", "track": "boss_sea", "file": "sounds/music/boss_sea.ogg", "bpm": 108.0,
+		"beats": 256, "volume_db": -6.0})
 
 
 ## Shapes of its own. `aim` runs on the server before the telegraph is shown: it chooses where the blow falls.

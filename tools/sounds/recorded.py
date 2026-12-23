@@ -55,6 +55,14 @@ LEVER = "industrial_lever_switch_014"
 LEVER_B = "industrial_lever_switch_039"
 STEAM = "Steam Release Short 03"
 PERCUSSION = "impact_percussion_009"
+SURF = "Ocean Hydrophone In Sand Large Near"
+ROCKS_SURF = "Ocean Medium to Large Rocks 02"
+WAVE_HIT = "designed_water_impact_006"
+WAVE_RUSH = "designed_water_transition_impact_017"
+SLOSH = "WaterRockMovement04"
+HAUNTED_METAL = "Haunted Metal Vol 3_14"
+HORN = "Cinematic Horn_MWSFX_CF 05"
+BELL = "Metallic Bell_ 22"
 BOOM = "modern_cinematic_impact_boom_003"
 HAUNTED = "Boom, Trailer, Sub_JF_Haunted Metal Vol 1_78"
 RIP = "CottonRips74"
@@ -506,6 +514,90 @@ def boss_death(rng, i):
         (cut(STONE, 0.31, 1.0, -9, 0.3), 0.7, 1.9),
         (cut(STONE_B, 0.11, 1.0, -7, 0.3), 0.6, 2.7),
         (cut(CANNON, 0.06, 2.5, -8, 0.7), 1.0, 3.3)), size=2.0, wet=0.22)
+
+
+# --- The second boss: the Keeper of the Drowned Harbour -----------------------
+
+def foghorn(seconds, note, fall=0.0):
+    """A harbour's horn heard from far: two saws a semitone apart, sagging by `fall` semitones towards the end."""
+    pitch = glide(seconds, (0, note), (seconds * 0.55, note), (seconds, note * 2.0 ** (-fall / 12.0)))
+    x = saw(pitch, seconds) + 0.7 * saw(pitch * 1.0595, seconds) + 0.5 * sine(pitch * 0.5, seconds)
+    return lowpass(drive(x, 1.4), 520) * points(seconds, (0, 0), (0.18, 1), (seconds * 0.7, 0.85), (seconds, 0))
+
+
+@sound("keeper", 2)
+def keeper_roar(rng, i):
+    j = take(i, 0.0, -1.5)
+    return mix(rng, 2.0, *even(
+        (foghorn(3.0, 61.0 * 2.0 ** (j / 12.0), 1.5), 0.8),
+        (part(CREATURE, 0.1, 2.6, j - 14, 0.08), 0.8, 0.25),
+        (part(HAUNTED_METAL, 6.0, 3.0, j - 5, 0.1), 0.55),
+        (part(SURF, 16.0, 3.0, -4, 0.4), 0.35)), size=2.0, wet=0.24)
+
+
+@sound("keeper", 3)
+def keeper_swing(rng, i):
+    j = rng.uniform(-1.0, 1.0)
+    return mix(rng, 2.0, *even(
+        (whoosh(FAST, 0.9, 0.3, j - 9, fall=0.18), 0.9),
+        (cut(SHIELD, 0.0, 0.8, j - 9, 0.2), 0.5, 0.28),
+        (cut(STONE, 0.31, 0.8, j - 7, 0.2), 0.8, 0.28),
+        (cut(WAVE_HIT, 0.0, 1.1, j - 3, 0.3), 0.6, 0.28),
+        (thump(0.5, 120, 40, 0.05, 0.14), 0.8, 0.28)), size=0.9, wet=0.15)
+
+
+@sound("keeper", 3)
+def keeper_chain(rng, i):
+    j = rng.uniform(-1.0, 1.0)
+    clank = lambda at, semi: cut(IRON, at, 0.45, j + semi, 0.1, hp=200)
+    return mix(rng, 1.7, *even(
+        (cut(SCRAP, 0.0, 0.7, j - 4), 0.8),
+        (clank(1.8, -3), 0.7, 0.04), (clank(3.55, 0), 0.5, 0.16), (clank(5.35, -5), 0.6, 0.27),
+        (cut(SCRAP, 0.0, 0.7, j - 7), 0.6, 0.33),
+        (clank(7.0, -7), 0.8, 0.52)), size=0.9, wet=0.16)
+
+
+@sound("keeper", 3)
+def keeper_spout(rng, i):
+    j = rng.uniform(-1.2, 1.2)
+    return mix(rng, 1.8, *even(
+        (cut(WAVE_HIT, 0.0, 1.6, j + 2, 0.4), 1.0),
+        (part(SPLASH, 0.25, 1.2, j - 2, 0.02, 0.4), 0.7),
+        (whoosh(GUST, 1.0, 0.2, j + 3, 300, 0.25), 0.5),
+        (part(SLOSH, 0.1, 1.2, j - 3, 0.02, 0.5), 0.45, 0.35)), size=0.8, wet=0.15)
+
+
+@sound("keeper")
+def keeper_surge(rng, i):
+    return mix(rng, 2.0, *even(
+        (part(WAVE_RUSH, 0.6, 3.0, -2, 0.1), 1.0),
+        (cut(WAVE_HIT, 0.0, 2.8, -6, 0.8), 0.9, 0.05),
+        (part(ROCKS_SURF, 2.4, 3.2, -3, 0.15), 0.6),
+        (part(COLLAPSE, 0.2, 2.4, -2, 0.05, 0.7), 0.45),
+        (cut(BOOM, 0.05, 2.0, -3, 0.6), 0.7)), size=2.0, wet=0.2)
+
+
+@sound("keeper")
+def keeper_lamp(rng, i):
+    hum = lowpass(saw(E3, 1.8) + saw(E3 * 1.006, 1.8), 900) * swell(1.8, 1.3, 2.2, 1.6)
+    return mix(rng, 1.8, *even(
+        (cut(LEVER, 0.25, 0.8, -7, 0.2), 0.8),
+        (part(ARC, 0.1, 1.6, -5, 0.05), 0.5, 0.08),
+        (hum, 0.45),
+        (cut(BELL, 0.05, 3.0, -9, 1.1), 0.9, 0.1),
+        (bell(rng, E4, 2.4, 0.8, 0.6), 0.3, 0.12)), size=1.8, wet=0.24)
+
+
+@sound("keeper")
+def keeper_death(rng, i):
+    return mix(rng, 2.0, *even(
+        (foghorn(4.2, 61.0, 8.0), 0.8),
+        (part(CREATURE, 0.1, 2.8, -16, 0.1), 0.7, 0.2),
+        (part(HAUNTED_METAL, 5.0, 4.5, -7, 0.1), 0.7),
+        (cut(CRASH, 0.0, 2.0, -7), 0.6, 1.2),
+        (cut(WAVE_HIT, 0.0, 3.0, -8, 1.0), 0.9, 2.2),
+        (part(SURF, 16.5, 4.0, -3, 0.6), 0.5, 2.4),
+        (cut(BELL, 0.05, 4.0, -12, 1.8), 0.6, 3.6)), size=2.2, wet=0.26)
 
 
 # --- World -------------------------------------------------------------------
