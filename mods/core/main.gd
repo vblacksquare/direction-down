@@ -47,6 +47,7 @@ const LEVEL_DIR := "level/planet1"
 const BossContent := preload("boss.gd")
 const EliteContent := preload("elites.gd")
 const ArmyContent := preload("army.gd")
+const CampContent := preload("camps.gd")
 const BasePack := preload("base_pack.gd")
 const InnatePack := preload("innate_pack.gd")
 const Weather := preload("weather.gd")
@@ -55,6 +56,7 @@ const GroundMarkKinds := preload("ground_marks.gd")
 ## Kept: its hook handlers live only as long as it does.
 var _elite_content: EliteContent
 var _army_content: ArmyContent
+var _camp_content: CampContent
 
 
 func _mod_init() -> void:
@@ -72,6 +74,8 @@ func _mod_init() -> void:
 	_register_enemies()
 	_army_content = ArmyContent.new(api)
 	_army_content.register()
+	_camp_content = CampContent.new(api)
+	_camp_content.register()
 	BossContent.new(api).register()
 	_elite_content = EliteContent.new(api)
 	_elite_content.register()

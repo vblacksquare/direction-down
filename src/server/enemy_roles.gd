@@ -62,7 +62,8 @@ func step(dt: float) -> void:
 			auras.erase(slot)
 			continue
 		_wait[slot] -= dt * e.time_of(slot) * e.fx_attack[slot]
-		if _wait[slot] > 0.0 or e.fx_stun[slot] == 1 or e.hold_time[slot] > 0.0 or e.tossed[slot] != 0:
+		# A guard of a sleeping camp keeps quiet too.
+		if _wait[slot] > 0.0 or e.fx_stun[slot] == 1 or e.hold_time[slot] > 0.0 or e.tossed[slot] != 0 or e.posts.has(slot):
 			continue
 		var aura := e.defs[e.etype[slot]].aura
 		_wait[slot] = float(aura.get("every", 4.0))

@@ -243,6 +243,11 @@ func _draw_icons() -> void:
 			_draw_chest(at)
 		else:
 			_draw_mark(at, def.glow, 5.0 if def.mark == "altar" else 2.5)
+	if world.camp_view:
+		for camp: Dictionary in world.camp_view.marks():
+			var spot := to_map(Vector2(camp.pos.x, camp.pos.z), _center, _yaw)
+			if spot.length() < SIDE * 0.5 - 9.0:
+				_draw_camp(spot, camp.color, camp.mark, camp.cleared)
 	for entry: Dictionary in world.pickups.list.values():
 		var at := to_map(Vector2(entry.pos.x, entry.pos.z), _center, _yaw)
 		var item: ItemDef = Content.items.get(entry.item)
@@ -262,6 +267,18 @@ func _draw_icons() -> void:
 			_draw_player(at, UiStyle.bone if p == world.local_player else UiStyle.spirit, p.alive)
 	# The local player, or the one it watches, is always in the middle, looking up.
 	_draw_player(Vector2.ZERO, UiStyle.bone if view == world.local_player else UiStyle.spirit, view.alive)
+
+
+## A camp: a ring round a nest's three dots or an outpost's square; dim once cleared.
+func _draw_camp(at: Vector2, color: Color, mark: String, cleared: bool) -> void:
+	var c := Color(UiStyle.bone, 0.4) if cleared else color
+	_icons.draw_circle(at, 8.5, Color(MARK_EDGE, MARK_EDGE.a * 0.6), true, -1.0, true)
+	_icons.draw_arc(at, 8.0, 0.0, TAU, 24, c, 1.5, true)
+	if mark == "outpost":
+		_icons.draw_rect(Rect2(at - Vector2(3.0, 3.0), Vector2(6.0, 6.0)), c)
+	else:
+		for k in 3:
+			_icons.draw_circle(at + Vector2.from_angle(TAU * k / 3.0 - PI * 0.5) * 3.2, 1.8, c, true, -1.0, true)
 
 
 func _target_color() -> Color:

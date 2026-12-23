@@ -96,14 +96,33 @@ func buy(def: EnemyDef) -> void:
 		_spawn(def, null, at)
 
 
-func _spawn(def: EnemyDef, mod: EliteDef, at: Vector3) -> void:
+## Spawns an enemy at a place of the caller's choice, as if it were bought now but for free (camp guards). Returns its
+## slot, -1 if the map is full or a hook refused it.
+func put(id: String, at: Vector3) -> int:
+	if world.enemies.alive_count >= max_enemies or not Content.enemies.has(id):
+		return -1
+	return _spawn(Content.enemies[id], null, at)
+
+
+## Brings an enemy that has waited on the map up to the present difficulty: its health and its items.
+func catch_up(i: int) -> void:
+	var e := world.enemies
+	var mult := 1.0 + (world.difficulty - 1.0) * Dials.of("enemy_health_per_difficulty")
+	if mult <= e.hp_mults[i]:
+		return
+	e.hp_mults[i] = mult
+	e.add_items(i, _roll_items())
+
+
+func _spawn(def: EnemyDef, mod: EliteDef, at: Vector3) -> int:
 	var spawn := {
 		"world": world, "enemy": def.id, "elite": mod.id if mod else "", "position": at, "items": _roll_items(),
 		"hp_mult": 1.0 + (world.difficulty - 1.0) * Dials.of("enemy_health_per_difficulty"), "cancel": false,
 	}
 	Hooks.emit("director.spawn", spawn)
-	if not spawn.cancel:
-		world.enemies.spawn(spawn.enemy, spawn.position, spawn.items, spawn.hp_mult, spawn.elite)
+	if spawn.cancel:
+		return -1
+	return world.enemies.spawn(spawn.enemy, spawn.position, spawn.items, spawn.hp_mult, spawn.elite)
 
 
 ## A random enemy type allowed at the current difficulty, by weight.

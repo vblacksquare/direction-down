@@ -16,6 +16,7 @@ var sounds: Dictionary = {}    # id -> SoundDef
 var enemy_attacks: Dictionary = {} # id -> EnemyAttackDef
 var attack_shapes: Dictionary = {} # id -> AttackShapeDef
 var alarms: Dictionary = {}    # id -> AlarmDef
+var camps: Dictionary = {}  # id -> CampDef
 var elites: Dictionary = {}    # id -> EliteDef
 var music: Dictionary = {}     # id -> MusicDef, a layer of a track
 var planets: Dictionary = {}   # id -> PlanetDef
@@ -82,6 +83,11 @@ func register_enemy_attack(def: EnemyAttackDef) -> void:
 func register_attack_shape(def: AttackShapeDef) -> void:
 	_note_replaced("attack shape", attack_shapes.get(def.id), def)
 	attack_shapes[def.id] = def
+
+
+func register_camp(def: CampDef) -> void:
+	_note_replaced("camp", camps.get(def.id), def)
+	camps[def.id] = def
 
 
 func register_alarm(def: AlarmDef) -> void:
@@ -326,6 +332,7 @@ func clear() -> void:
 	enemy_attacks.clear()
 	attack_shapes.clear()
 	alarms.clear()
+	camps.clear()
 	elites.clear()
 	music.clear()
 	actions.clear()

@@ -356,6 +356,11 @@ func scatter_count() -> int:
 	return _scatter.instance_count() if _scatter else 0
 
 
+## Whether something can stand on the ground at p: dry, level enough, clear of props and of the target site.
+func open_ground(p: Vector3) -> bool:
+	return _chest_spot_ok(p)
+
+
 func _chest_spot_ok(p: Vector3) -> bool:
 	if target_rect.grow(3.0).has_point(Vector2(p.x, p.z)):
 		return false

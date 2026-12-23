@@ -54,6 +54,23 @@ func enemy(d: Dictionary) -> EnemyDef:
 	return def
 
 
+## A camp on the map (CampDef): guards, a core that calls more of them, a cache that opens when all are dead.
+func camp(d: Dictionary) -> CampDef:
+	var def := CampDef.new(d, mod.id)
+	_check_fields("camp", def, d)
+	var named: Array = def.guards.keys() + (def.reinforce.get("squad", {}) as Dictionary).keys()
+	if def.core != "":
+		named.append(def.core)
+	for id: String in named:
+		if not Content.enemies.has(id):
+			Mods.report("%s: camp %s: unknown enemy \"%s\"%s" % [mod.id, def.id, id, ModCheck.hint(id, Content.enemies.keys())])
+	if def.cache != "" and not Content.map_objects.has(def.cache):
+		Mods.report("%s: camp %s: unknown map object \"%s\"%s" % [mod.id, def.id, def.cache,
+			ModCheck.hint(def.cache, Content.map_objects.keys())])
+	Content.register_camp(def)
+	return def
+
+
 ## An alarm the planet raises at a difficulty (AlarmDef): from then on the director buys the factions it wakes.
 func alarm(d: Dictionary) -> AlarmDef:
 	var def := AlarmDef.new(d, mod.id)

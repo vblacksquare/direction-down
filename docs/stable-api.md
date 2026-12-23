@@ -41,6 +41,7 @@ another enemy after the first one's death: compare `gen` before using one you ke
 | `var enemies: EnemyWorld` | Server: EnemyWorld |
 | `var director: Director` | Server: Director |
 | `var enemy_roles: EnemyRoles` | Server: EnemyRoles, the shields and auras of enemies |
+| `var camps: Camps` | Server: Camps |
 | `var projectiles: ProjectileWorld` | Server: ProjectileWorld |
 | `var thrown: ThrownWeapons` | Server: ThrownWeapons |
 | `var objects: MapObjects` | MapObjects |
@@ -200,6 +201,15 @@ Client: visual effects by id, see `api.vfx`.
 | --- | --- |
 | `func guard_near(p: Vector3, reach: float, but: int = -1) -> int` | The nearest living shield bearer within a distance, -1 for none |
 | `func covers(slot: int, shield: Dictionary, from: Vector3, at: Vector3, own: bool) -> bool` | Whether a shield bearer's shield stands between a hit and an enemy |
+
+### Camps
+
+`world.camps`.
+
+| Member | |
+| --- | --- |
+| `var list: Array[Dictionary]` | The camps of the level |
+| `func add(kind: String, center: Vector3) -> int` | Puts one more camp, from a camp.place handler |
 
 ### Level
 

@@ -160,6 +160,8 @@ var hp_mults := PackedFloat32Array()
 ## Elite modifiers (EliteDef.table()) and, per enemy, its index in that list + 1 (0: an ordinary enemy).
 var elite_defs: Array[EliteDef] = []
 var elite := PackedByteArray()
+## slot -> where a guard that may not fight now goes and stands (Camps). It neither picks a target nor attacks.
+var posts: Dictionary = {}
 var stats: Array[Dictionary] = []
 var items: Array[Dictionary] = []
 ## Status effects. fx_mask has bit e set while effect e is active on the enemy; the per-effect
@@ -469,6 +471,7 @@ func kill(i: int) -> void:
 	if alive[i] == 0:
 		return
 	alive[i] = 0
+	posts.erase(i)
 	_clear_effects(i)
 	_clear_barriers(i)
 	alive_count -= 1
@@ -557,6 +560,15 @@ func step(dt: float) -> void:
 					_strike(i, def, targets)
 					if alive[i] == 0:
 						continue
+		var post: Variant = posts.get(i) if not posts.is_empty() else null
+		if post != null:
+			best_peer = -1
+			if not stunned and not still:
+				var home: Vector3 = post - p
+				home.y = 0.0
+				if home.length_squared() > 1.0:
+					desired = home.normalized()
+
 		if best_peer >= 0 and not stunned and not still:
 			var to := target_pos - p
 			to.y = 0.0

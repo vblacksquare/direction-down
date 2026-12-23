@@ -132,6 +132,9 @@ func _step_world(projectile: String) -> void:
 	t = Time.get_ticks_usec()
 	_world.director.step(DT)
 	_time("director.step", t)
+	t = Time.get_ticks_usec()
+	_world.camps.step(DT)
+	_time("camps.step", t)
 
 
 ## What a snapshot of this tick sends, as World._broadcast_snapshot does: {peer: [enemy packets]} and the events.

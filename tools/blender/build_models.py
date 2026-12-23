@@ -1005,6 +1005,22 @@ def _army(name):
     return build
 
 
+def _camp(name):
+    """What stands in a camp: see tools/blender/camps.py."""
+    def build():
+        tools = os.path.dirname(os.path.abspath(__file__))
+        if tools not in sys.path:
+            sys.path.insert(0, tools)
+        import army
+        import camps
+
+        MATERIALS.update(army.MATERIALS)
+        m = Model(name)
+        getattr(camps, name)(m)
+        return m
+    return build
+
+
 MODELS = {
     "player": player,
     "wisp": wisp,
@@ -1015,6 +1031,8 @@ MODELS = {
     "army_mortar": _army("mortar"),
     "army_herald": _army("herald"),
     "army_stinger": _army("stinger"),
+    "army_beacon": _camp("army_beacon"),
+    "nest_heart": _camp("nest_heart"),
 }
 
 # ---------------------------------------------------------------- export

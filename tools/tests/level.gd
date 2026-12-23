@@ -154,7 +154,7 @@ func _check_enemies_and_water() -> void:
 		_check("river %d: the test banks are dry" % r, not level.is_water(a.x, a.y) and not level.is_water(b.x, b.y), true)
 		var target := _player(3, Vector3.ZERO)
 		for def: EnemyDef in _world.enemies.defs:
-			if def.fly_height > 0.0:
+			if def.fly_height > 0.0 or def.speed <= 0.0:
 				continue
 			# A ranged enemy stops short of its target, so that stands further off.
 			var c := b + nrm * def.preferred_range

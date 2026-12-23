@@ -444,6 +444,44 @@ An enemy without a faction, or of one no alarm wakes, is never held back. The ga
 On the server `world.director.alarms.raise(id)` raises one now; hooks `alarm.raise` (change the `squad`, or cancel)
 and `alarm.raised`. Hooks `enemy.guard` and `enemy.aura` see each blocked hit and each pulse.
 
+## Camps
+
+A camp stands on a level from its start: guards that stay round it, a core that calls more of them while the camp is
+fighting, and a locked cache that opens once all are dead. The game's nests and outposts are in `mods/core/camps.gd`
+(since API 1.8).
+
+```gdscript
+api.enemy({"id": "totem", "health": 400.0, "speed": 0.0, "weight": 0.0,  # weight 0: the director never buys it
+	"control_resist": 100.0, "behavior": func(_turn: EnemyTurn) -> bool: return true})  # it stands and does nothing
+api.map_object({"id": "totem_cache", "model": "models/chest.glb", "mark": "", "cost": 0.0, "per_player": true,
+	"rarities": {"green": 80.0, "red": 20.0},
+	"can_use": func(_w: World, _p: Player, o: Dictionary) -> String:
+		return "" if o.state.get("open", false) else "HUD_CAMP_LOCKED"})
+api.camp({"id": "grove", "count": 2, "core": "totem", "guards": {"spider": 8}, "cache": "totem_cache", "gold": 40.0,
+	"reinforce": {"every": 10.0, "squad": {"wisp": 2}, "max": 4, "waves": 3, "sound": "army_rally"},
+	"color": Color(0.3, 0.9, 1.0), "mark": "nest", "cleared_key": "CAMP_GROVE_CLEARED"})
+```
+
+| Field | Default | What it is |
+|---|---|---|
+| `count` | 1 | How many a level gets (times the rule `camp_count_scale`) |
+| `min_from_start`, `spacing` | 35, 35 | Metres from the middle of the map and from another camp |
+| `guards`, `per_player` | {}, 0.5 | Enemy id -> how many; that share more for every player after the first |
+| `core` | "" | The thing in the middle, an enemy; the camp is cleared when it and every guard are dead |
+| `radius`, `wake`, `leash` | 6, 22, 32 | Ring they stand on; how near a player wakes them (so does hurting one); how far they go |
+| `cache`, `gold` | "", 0 | MapObjectDef of the reward; currency at difficulty 1 shared as the camp is cleared |
+| `reinforce` | {} | `every`, `first`, `squad` (id -> count), `max` alive at once, `waves` in all, `sound`, `vfx`, `look` |
+| `color`, `mark` | orange, "nest" | Its minimap mark ("nest" or "outpost"), shown once a player has come within 45 m |
+| `name_key`, `cleared_key` | `CAMP_<ID>`, `CAMP_<ID>_CLEARED` | Translation keys |
+| `placement` | — | `func(level, rng) -> Variant`: where its middle goes, null to leave it out |
+
+To change the game's camps: `Content.camps["outpost"].count = 4`. Camps appear only in modes with a director, and
+together put at most a third of the server's enemy limit on the map (one that does not fit waits). A
+guard waits at the strength of the run's start and is brought up to the present difficulty (health and items) as
+its camp first wakes. On the server, `world.camps.list` holds the camps of the level and
+`world.camps.add(id, position)` puts one more, from a `camp.place` handler. Hooks: `camp.place` (move, change or
+cancel), `camp.call` (change the `squad` the core calls), `camp.cleared`.
+
 ## Level pieces
 
 The level is assembled from pieces, and a mod adds its own with `api.level_piece` or, for a folder with a
@@ -1465,6 +1503,7 @@ console's stay. A value outside the limits is kept within them.
 | `enemy_item_chance_max` | 0.8 | 0-1 | ... at most |
 | `enemy_item_rolls_per_difficulty` | 1 | 0-5 | Item rolls of an enemy for each point of difficulty |
 | `alarm_difficulty_scale` | 1 | 0.1-100 | Alarms go up at their difficulty times this |
+| `camp_count_scale` | 1 | 0-5 | Nests and outposts on a level: their counts times this |
 | `enemy_attack_pause` | 1.2 | 0-30 | Seconds between two attacks of one enemy |
 | `enemy_attack_first_delay` | 1 | 0-30 | ... and before its first |
 | `enemy_beam_rehit` | 0.8 | 0.1-30 | Seconds before a beam hits the same player again |
@@ -1695,6 +1734,9 @@ during a run unless a handler lowers it.
 | `enemy.guard` | `world, enemy` (the shield bearer's slot), `target` (slot), `attacker, reduction` (mutable), `cancel`: a shield weakens a hit (EnemyDef.guard) |
 | `enemy.aura` | `world, enemy` (slot), `targets` (mutable: the slots it reaches), `cancel`: an aura pulses (EnemyDef.aura) |
 | `alarm.raise` | `world, alarm` (id), `squad` (mutable: enemy id -> how many come at once), `cancel`: the planet is about to raise an alarm (AlarmDef) |
+| `camp.place` | `world, camp` (id, mutable), `position` (mutable), `cancel`: a camp is about to be put on a new level (CampDef) |
+| `camp.call` | `world, id, camp`, `squad` (mutable: enemy id -> how many), `cancel`: a camp's core is about to call reinforcements |
+| `camp.cleared` | `world, id, camp, position`: every guard and the core of a camp are dead, its cache is open |
 | `alarm.raised` | `world, alarm` (id): the alarm is up, the director buys what it woke |
 | `enemy.strike` | `world, enemy, attack, telegraph, cancel`: a telegraphed attack lands |
 | `run.started` | `world, seed`: the first tick of a run, its players and map objects are there: drop what you kept of the last run and start your timers (`world.after`) |

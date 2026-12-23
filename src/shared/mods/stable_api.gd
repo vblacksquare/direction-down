@@ -24,6 +24,7 @@ const LIST := {
 		"enemies": "Server: EnemyWorld",
 		"director": "Server: Director",
 		"enemy_roles": "Server: EnemyRoles, the shields and auras of enemies",
+		"camps": "Server: Camps",
 		"projectiles": "Server: ProjectileWorld",
 		"thrown": "Server: ThrownWeapons",
 		"objects": "MapObjects",
@@ -119,6 +120,10 @@ const LIST := {
 	"EnemyRoles": ["res://src/server/enemy_roles.gd", "`world.enemy_roles`", {
 		"guard_near": "The nearest living shield bearer within a distance, -1 for none",
 		"covers": "Whether a shield bearer's shield stands between a hit and an enemy",
+	}],
+	"Camps": ["res://src/server/camps.gd", "`world.camps`", {
+		"list": "The camps of the level",
+		"add": "Puts one more camp, from a camp.place handler",
 	}],
 	"Level": ["res://src/game/level.gd", "`world.level`, on server and clients", {
 		"rules": "What it was built by", "layout": "LevelGenerator.Layout",
