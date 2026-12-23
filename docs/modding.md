@@ -1975,6 +1975,10 @@ one hanging under a ceiling or an overhang they leap at, one above them they cli
 drops onto a player below. Not the whole pack goes: the `enemy_climb_share` rule says how many, the rest wait at
 the foot.
 
+Every living enemy, flyers and bosses too, is floor for heroes: they land and stand on it, are carried along and
+jump off again; one that walks on its legs (`surface_walk`) goes over small ones and climbs big ones. It takes no
+mod: the back is the enemy's `radius` (plus 0.3 m) and `height`.
+
 Living enemies do not stand in each other: after they move they are pushed apart, down to the rule
 `enemy_overlap` (0.1 of their two radii; 1 turns it off). The heavier one (`mass`, or its size) gives way less;
 a boss and what is rooted (`control_resist` 100) not at all. One held up by a slower or standing enemy gets

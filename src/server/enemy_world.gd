@@ -75,6 +75,12 @@ const FLY_MAX_SINK := 4.0
 const MELEE_SLACK := 0.5
 ## A melee enemy reaches a target no more than this far above or below its feet.
 const MELEE_REACH_Y := 2.0
+## How far round a player backs are gathered for him, metres past their radius: his step, and how far an enemy may
+## have come since he saw it. Wider than BACK_WIDE, they are kept in a list of their own.
+const BACK_MARGIN := 3.0
+const BACK_WIDE := 1.5
+## A target this far under the top of an enemy, or higher, and over it, stands on its back.
+const BACK_UNDER := 0.35
 ## Bodies as ground (climbers and jumpers). An enemy's back higher than BODY_STEP above the feet is climbed
 ## or leapt onto, not stepped on. Only enemies within AHEAD_COS of where it heads stand in its way, and only
 ## while the crowd presses it back (its separation push against where it heads exceeds PRESSED), and only
@@ -281,6 +287,9 @@ var _foot := -1
 var _block := -1
 ## Backs as a floor for players, rebuilt at most once a step, when first asked for (backs()).
 var _backs := BackField.new()
+## The same round one player (backs_near), and the enemies too wide to be found in the grid near him.
+var _near := BackField.new()
+var _giants := PackedInt32Array()
 var _backs_step := -1
 ## For behaviours of mods (EnemyDef.behavior): each enemy's notes, and when it may use an attack or ability again (id ->
 ## _clock).
@@ -319,6 +328,7 @@ func level_changed() -> void:
 	_half = world.level.outer_half
 	_grid_w = int(_half * 2.0 / CELL) + 1
 	_head.resize(_grid_w * _grid_w)
+	_head.fill(-1)
 	nav = SwarmNav.new(world.level, defs)
 
 
@@ -739,6 +749,10 @@ func step(dt: float) -> void:
 					max_top = -INF  # nor over the others
 					if hunt.stays(p, desired, dist):
 						desired = Vector3.ZERO
+			# It does not walk after one that stands on its own back.
+			if not own and dist < radius_of(i) + BackField.MERGE and target_pos.y > p.y + height_of(i) - BACK_UNDER \
+					and target_pos.y < p.y + height_of(i) + BACK_UNDER:
+				desired = Vector3.ZERO
 
 		if hunt.flight[i] > 0.0:  # in the air on its own way
 			carrier[i] = -1
@@ -1551,18 +1565,52 @@ func health_events() -> Array:
 	return out
 
 
-## Enemies' backs as one floor for players to stand on (BackField), built once a step when first asked for:
-## nothing is spent on it while no player is off the ground.
+## Enemies' backs as one floor (BackField), where the enemies are now: built once a step when first asked for.
+## Players stand on backs_near.
 func backs() -> BackField:
 	if _backs_step != _step_count:
 		_backs_step = _step_count
 		_backs.clear()
 		for i in size:
 			if alive[i] == 1:
-				var def := defs[etype[i]]
-				if def.fly_height <= 0.0:
-					_backs.add(pos[i], radius_of(i), height_of(i))
+				_backs.add(pos[i], radius_of(i), height_of(i), vel[i])
 	return _backs
+
+
+## The backs round a player at `at`, each where `peer`'s player sees it and moving as he sees it move, so that what
+## he lands on in his own picture is there. Gathered anew at each call, from the grid: only what is near.
+func backs_near(at: Vector3, peer: int) -> BackField:
+	_near.clear()
+	var seen: bool = world.lag_comp != null and world.lag_comp.look(peer)
+	var span := ceili((BACK_MARGIN + BACK_WIDE) / CELL)
+	var cx := clampi(floori((at.x + _half) / CELL), 0, _grid_w - 1)
+	var cz := clampi(floori((at.z + _half) / CELL), 0, _grid_w - 1)
+	for z in range(maxi(cz - span, 0), mini(cz + span + 1, _grid_w)):
+		for x in range(maxi(cx - span, 0), mini(cx + span + 1, _grid_w)):
+			var j := _head[z * _grid_w + x]
+			while j >= 0:  # as of this step's start: one gone since is passed over in _add_near
+				if _radius[j] <= BACK_WIDE:
+					_add_near(j, at, seen)
+				j = _next[j]
+	for j in _giants:
+		_add_near(j, at, seen)
+	return _near
+
+
+func _add_near(j: int, at: Vector3, seen: bool) -> void:
+	if alive[j] == 0:
+		return
+	var reach := _radius[j] + BACK_MARGIN
+	var p := pos[j]
+	if Vector2(p.x - at.x, p.z - at.z).length_squared() > reach * reach:
+		return
+	var v := vel[j]
+	if seen:
+		p = world.lag_comp.seen_at(j)
+		if p == LagCompensation.UNSEEN:
+			return
+		v = world.lag_comp.seen_velocity(j)
+	_near.add(p, radius_of(j), height_of(j), v)
 
 
 func center_of(i: int) -> Vector3:
@@ -1770,6 +1818,7 @@ func _rebuild_grid() -> void:
 		_next.resize(size)
 	_widest = 0.0
 	max_radius = 0.0
+	_giants.clear()
 	for t in defs.size():
 		_leaps[t] = 1 if defs[t].jump_height > 0.0 or defs[t].hop > 0.0 else 0
 	var side := _grid_w
@@ -1782,6 +1831,8 @@ func _rebuild_grid() -> void:
 		else:
 			_weight[i] = UNMOVABLE if rooted[i] > 0.0 else _mass[i]
 		max_radius = maxf(max_radius, radius)
+		if radius > BACK_WIDE:
+			_giants.append(i)
 		if body_scale[i] > 1.0:
 			_widest = maxf(_widest, radius)
 		var p := pos[i]  # _cell, written out: a call for every enemy every step adds up

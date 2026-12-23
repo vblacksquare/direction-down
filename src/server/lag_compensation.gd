@@ -20,6 +20,8 @@ extends RefCounted
 
 ## The most anything is rewound: 250 ms.
 const MAX_REWIND_TICKS := 15
+## What seen_velocity is measured over, ticks.
+const VELOCITY_TICKS := 4
 ## One sample per enemy step (30 per second): enough to reach MAX_REWIND_TICKS back and a little more.
 const SAMPLES := 10
 ## On top of the measured round trip: client and server frame steps, the spacing of snapshots and jitter.
@@ -45,6 +47,10 @@ var _ticks := PackedInt32Array()  # per sample: the server tick it was taken at
 var _newest := -1
 var _count := 0
 var _seen := PackedVector3Array()
+## What is looked from: the view tick, the present tick and how often each enemy is sent to that client.
+var _view := 0
+var _now := 0
+var _intervals := PackedByteArray()
 ## Per age in ticks (0..MAX_REWIND_TICKS), for one rewind: the sample at or before that time (-1: none), the
 ## one after it (-1: none) and how far between them it lies.
 var _before := PackedInt32Array()
@@ -85,15 +91,33 @@ func record(tick: int) -> void:
 ## Where `peer`'s player sees each enemy slot now (feet), for EnemyWorld.raycast and in_cone. Empty when
 ## there is nothing to compensate: the present positions count. The array is reused by the next call.
 func seen_by(peer: int) -> PackedVector3Array:
+	var view := _trusted_view(peer)
+	if view < 0:
+		return PackedVector3Array()
+	return rewind(view, world.tick, world.replicator.intervals(peer))
+
+
+## Looks at the enemies as `peer`'s player does now, for seen_at() to be asked slot by slot. False: there is nothing
+## to compensate, the present positions count.
+func look(peer: int) -> bool:
+	var view := _trusted_view(peer)
+	if view < 0:
+		return false
+	_look_from(view, world.tick, world.replicator.intervals(peer))
+	return true
+
+
+## The view tick `peer`'s player is at, as far as it is believed; -1: nothing to compensate.
+func _trusted_view(peer: int) -> int:
 	var p: Player = world.players.get(peer)
 	if not enabled or p == null or p.view_tick <= 0 or _count == 0:
-		return PackedVector3Array()
+		return -1
 	var claimed := maxi(world.tick - p.view_tick, 0)
 	var lag := mini(claimed, plausible_lag(peer, p.input_queue.size()))
 	# --perf: how old the views are, and the share of them cut short.
 	Perf.value("view_age_ms", claimed / TICKS_PER_MS)
 	Perf.value("view_clamped", float(claimed > lag))
-	return rewind(world.tick - lag, world.tick, world.replicator.intervals(peer))
+	return world.tick - lag
 
 
 ## The most ticks a view tick from `peer` may lie behind the present.
@@ -113,26 +137,47 @@ func rewind(view: int, now: int, intervals: PackedByteArray) -> PackedVector3Arr
 	var e := world.enemies
 	if _seen.size() < e.size:
 		_seen.resize(e.size)
+	_look_from(view, now, intervals)
+	for i in e.size:
+		_seen[i] = seen_at(i)
+	return _seen
+
+
+func _look_from(view: int, now: int, intervals: PackedByteArray) -> void:
+	_view = view
+	_now = now
+	_intervals = intervals
 	for age in MAX_REWIND_TICKS + 1:
 		_find(age, now - age)
-	for i in e.size:
-		if e.alive[i] == 0:
-			_seen[i] = UNSEEN
-			continue
-		var interval := int(intervals[i]) if i < intervals.size() else NetConst.SNAPSHOT_EVERY
-		var age := clampi(now - view + interval, 0, MAX_REWIND_TICKS)
-		var base := i * SAMPLES
-		var g := e.gen[i] + 1
-		var a := _before[age]
-		# A slot added since the last sample holds nothing yet.
-		if i >= _slots:
-			_seen[i] = UNSEEN
-		elif a >= 0 and _gen[base + a] == g:
-			var b := _after[age]
-			_seen[i] = _pos[base + a] if b < 0 or _gen[base + b] != g else _pos[base + a].lerp(_pos[base + b], _between[age])
-		else:
-			_seen[i] = _first_seen(base, g, now - age, view)
-	return _seen
+
+
+## Where the enemy in slot `i` was drawn at the view looked from (look, rewind), `back` ticks before that.
+func seen_at(i: int, back: int = 0) -> Vector3:
+	var e := world.enemies
+	if e.alive[i] == 0:
+		return UNSEEN
+	var interval := int(_intervals[i]) if i < _intervals.size() else NetConst.SNAPSHOT_EVERY
+	var age := clampi(_now - _view + interval + back, 0, MAX_REWIND_TICKS)
+	var base := i * SAMPLES
+	var g := e.gen[i] + 1
+	var a := _before[age]
+	# A slot added since the last sample holds nothing yet.
+	if i >= _slots:
+		return UNSEEN
+	if a >= 0 and _gen[base + a] == g:
+		var b := _after[age]
+		return _pos[base + a] if b < 0 or _gen[base + b] != g else _pos[base + a].lerp(_pos[base + b], _between[age])
+	return _first_seen(base, g, _now - age, _view)
+
+
+## How the enemy in slot `i` moves as seen there (m/s), over VELOCITY_TICKS; zero when it was not seen for so long.
+func seen_velocity(i: int) -> Vector3:
+	var interval := int(_intervals[i]) if i < _intervals.size() else NetConst.SNAPSHOT_EVERY
+	# Where the view is as old as the history goes, the same span a little later is taken.
+	var back := mini(0, MAX_REWIND_TICKS - VELOCITY_TICKS - (_now - _view + interval))
+	var a := seen_at(i, back)
+	var b := seen_at(i, back + VELOCITY_TICKS)
+	return Vector3.ZERO if a == UNSEEN or b == UNSEEN else (a - b) / (VELOCITY_TICKS * NetConst.PHYS_DT)
 
 
 ## Fills _before, _after and _between for the time `at`.

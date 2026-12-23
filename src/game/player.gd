@@ -89,6 +89,11 @@ var last_processed_seq := 0
 var last_frame: Array = [0, 0.0, 0.0, 0.0, 0.0, 0, [], 0]
 ## The server tick of the enemies its client was drawing at the last frame run (LagCompensation), 0: unknown.
 var view_tick := 0
+## The frame being simulated, and on the predicting client the backs round the body at each (see _backs).
+var _frame_seq := 0
+var _backs_then := {}  # seq -> BackField
+## How far round the body those are kept, metres past a back's reach.
+const BACKS_KEPT := 2.0
 
 # Owning client.
 var seq := 0
@@ -493,9 +498,25 @@ func _simulate(frame: Array, delta: float) -> Array[String]:
 	motor["aim_mult"] = Abilities.move_mult(ability_state)
 	motor["ground_mult"] = world.level.ground_mult(position)
 	motor["drift"] = world.current_at(position)
-	PlayerMotor.step(self, frame, stats, motor, delta, world.enemy_backs, world.level.map_half, world.level.fog_depth())
+	_frame_seq = int(frame[0])
+	PlayerMotor.step(self, frame, stats, motor, delta, _backs, world.level.map_half, world.level.fog_depth())
 	mana = minf(mana + float(stats["mana_regen"]) * delta, stats["max_mana"])
 	return used
+
+
+## The enemies' backs round this body, for its step. The server takes them where its player sees them. The predicting
+## client keeps what it took at each frame not yet answered for: a replay stands on what the first run stood on.
+func _backs() -> BackField:
+	if world.enemies:
+		return world.enemies.backs_near(position, peer_id)
+	var kept: BackField = _backs_then.get(_frame_seq)
+	if kept == null:
+		var field := world.enemy_backs()
+		if field == null:
+			return null
+		kept = field.near(position.x, position.z, BACKS_KEPT)
+		_backs_then[_frame_seq] = kept
+	return kept
 
 
 func snapshot() -> Array:
@@ -677,6 +698,7 @@ func on_snapshot(s: Array, now: float) -> void:
 ## Owning client: forget unacknowledged input, the server is not going to run it.
 func stop_prediction() -> void:
 	history.clear()
+	_backs_then.clear()
 	render_prev = position
 	render_cur = position
 
@@ -717,6 +739,9 @@ func _reconcile(s: Array) -> void:
 	_teleports_seen = s[15]
 	while not history.is_empty() and int(history[0][0]) <= acked:
 		history.pop_front()
+	for old: int in _backs_then.keys():
+		if old <= acked:
+			_backs_then.erase(old)
 	var predicted := position
 	position = s[1]
 	velocity = s[2]
