@@ -13,6 +13,15 @@ A mod for Direction Down. The API and the list of hooks are in the game's `docs/
 
 ## Try it locally
 
+With the game's repository at hand, run the mod straight from this folder and check it:
+
+```bash
+godot --path <game> -- --mod-dev="$PWD"   # `reload` in the console after a change
+<game>/tools/check_mod.sh "$PWD"
+```
+
+Or pack it:
+
 ```bash
 godot --headless --script tools/pack_mod.gd -- "$PWD" "$PWD/build"
 ```

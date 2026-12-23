@@ -36,6 +36,8 @@ var hints: Dictionary = {}     # id -> HintDef, hints for a newcomer (FirstHints
 var actions: Dictionary = {}   # id -> ActionDef, keys of mods
 var damage_types: Dictionary = {}  # id -> DamageTypeDef, the mods' beside physical, magical and pure
 var currencies: Dictionary = {}  # id -> CurrencyDef, the mods' beside gold
+## [kind, id, mod it was of, mod that replaced it] of every definition one mod took from another.
+var replaced: Array = []
 var screens: Dictionary = {}     # id -> {"title_key", "build", "width", "mod_id"}, pages of mods (ModScreen)
 ## Ids of the actions that travel in the input frame, sorted (ActionDef.bit).
 var shared_actions: Array[String] = []
@@ -136,6 +138,7 @@ func character(id: String) -> CharacterDef:
 ## which explains a lot when two mods disagree.
 func _note_replaced(kind: String, old: Variant, def: Variant) -> void:
 	if old != null and old.mod_id != def.mod_id:
+		replaced.append([kind, def.id, old.mod_id, def.mod_id])
 		print("[content] %s %s from %s replaced by %s" % [kind, def.id, old.mod_id, def.mod_id])
 func register_map_object(def: MapObjectDef) -> void:
 	_note_replaced("map object", map_objects.get(def.id), def)
@@ -369,6 +372,8 @@ func rarity_color(rarity: String) -> Color:
 
 
 func clear() -> void:
+	ModSettings.clear()
+	replaced.clear()
 	damage_types.clear()
 	currencies.clear()
 	screens.clear()

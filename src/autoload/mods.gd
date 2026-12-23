@@ -40,6 +40,7 @@ func external_dir() -> String:
 ## p_side: "server" or "client".
 func load_all(p_side: String) -> void:
 	side = p_side
+	ModErrors.install()
 	discovered.clear()
 	packs.clear()
 	problems.clear()
@@ -63,6 +64,11 @@ func load_all(p_side: String) -> void:
 	for info: ModInfo in found.running:
 		_activate(info)
 	_fill_main_language()
+	ModSettings.start(Net.args, Modpack.config_path() if p_side == "server" else "")
+	ModDev.start()
+	for info: ModInfo in loaded:
+		for key: Variant in info.unknown:
+			report("%s: mod.json: unknown field \"%s\"%s" % [info.id, key, ModCheck.hint(str(key), ModInfo.KEYS)])
 	check()
 	print("[mods] side=%s loaded: %s" % [side, ", ".join(loaded.map(func(m: ModInfo) -> String: return m.signature()))])
 	if not problems.is_empty():
@@ -78,6 +84,9 @@ func check() -> Array[String]:
 
 ## Records a problem of a mod and warns about it, once.
 func report(text: String) -> void:
+	var info := find(text.get_slice(":", 0))
+	if info and " error at " not in text:
+		text += ModLint.locate(text, info.dir)
 	if text in problems:
 		return
 	problems.append(text)
@@ -176,6 +185,20 @@ func _activate(info: ModInfo) -> void:
 	_instances.append(mod)
 	loaded.append(info)
 	mod._mod_init()
+
+
+## ModDev: `instance` now stands for the mod `id` and runs; the one before is returned, to be kept.
+func replace_instance(id: String, instance: ModBase, info: ModInfo) -> ModBase:
+	var old: ModBase
+	for i in _instances.size():
+		if _instances[i].info.id == id:
+			old = _instances[i]
+			instance.info = info
+			instance.api = ModApi.new(info)
+			_instances[i] = instance
+			instance._mod_init()
+			break
+	return old
 
 
 ## lang/<locale>.json: {"KEY": "text"}. Loaded into Godot's TranslationServer, so tr("KEY") works.

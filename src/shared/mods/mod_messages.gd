@@ -52,6 +52,14 @@ static func from_server(mod_id: String, name: String, data: Variant) -> void:
 	_deliver("client", mod_id, name, {"world": world, "data": data})
 
 
+## Client: whether there is a server to send to.
+static func client_connected() -> bool:
+	var line := Net.multiplayer.multiplayer_peer
+	return line != null and not line is OfflineMultiplayerPeer and not Net.multiplayer.is_server() \
+		and line.get_connection_status() == MultiplayerPeer.CONNECTION_CONNECTED
+
+
+
 static func forget(peer: int) -> void:
 	_counts.erase(peer)
 

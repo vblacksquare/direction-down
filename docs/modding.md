@@ -3,6 +3,35 @@
 A mod is a folder `res://mods/<id>/` with a `mod.json` and an entry script. The base game is the mod
 `mods/core` and works exactly the same way, so it is the best example.
 
+## Making a mod
+
+```bash
+tools/new_mod.sh my_mod                     # a new mod from templates/mod-template, in mods_src/my_mod
+godot --path . -- --mod-dev=mods_src/my_mod  # play it straight from its folder
+tools/check_mod.sh mods_src/my_mod          # what is wrong with it
+```
+
+`--mod-dev=folder,folder` runs mods from their source folders, on the client and on the server it starts; such a mod is
+on whatever the menu says, and stands for a packed one of the same id. In the console:
+
+- `reload` (or `reload my_mod`) reads the folder again and runs the mod anew, here and on your server: its
+  definitions are registered over the old ones, its hooks subscribed again, its texts and files read again
+  (`mods.reloaded` tells the mod). A script that does not compile is not taken: the old one runs on. What a reload
+  cannot do it says: something no longer registered stays, `side` and `requires` of `mod.json`, level pieces and
+  scenery, and `overrides/` of what is already loaded need a restart, and what the mod built on `hud.ready` or
+  `menu.ready` is rebuilt with the next match or menu.
+- `mods` lists for every mod its errors (each place once), the problems found in it and the time its hook handlers
+  took, here and on the server.
+
+The server answers these two for its host only (or anybody on a `--cheats` server).
+
+**The checker** loads the mod as the game would and lists, with file, line and what was probably meant: unknown keys
+of `mod.json` and fields of definitions, unknown hooks, handlers that take the wrong number of arguments, ids used
+twice, names without texts, files that are not there, and scripts that don't compile. Give it the folders of the mods
+yours requires after its own. The game runs the same checks as it loads mods and writes them to the log.
+
+An error in a mod's code is reported once, with the mod's name; the other mods and the game go on.
+
 ## Files
 
 ```
@@ -110,7 +139,7 @@ works for the game's sounds, music, textures, icons and models too, except the h
 
 Replacing a script is the way to change what no definition or hook reaches. Packs are mounted before the game's scripts
 are loaded, so every one of them can be replaced, autoloads too, but for the few that find the mods (`boot.gd`,
-`mod_set.gd`, `mod_info.gd`, `mod_requirements.gd`, `pck_reader.gd`). Mind the price: of two mods that replace the same script only one
+`mod_set.gd`, `mod_info.gd`, `mod_requirements.gd`, `pck_reader.gd`, `mod_packer.gd`). Mind the price: of two mods that replace the same script only one
 works, and an update of the game may break yours, so prefer a hook where there is one. Start from the script of the very
 version of the game you write for, and make the mod `both` if the server and the clients run it. If a replaced script does not
 compile, a server stops with the reason, and a client starts without the mod and says so in the "Моды" menu. Pack such a mod
@@ -860,6 +889,7 @@ func _pull(ctx: Dictionary) -> void:
 | `weather.choose` | `seed, stage, planet, data, n` (how many came before it), `time` (of the run, when it sets in), `before`, `weather` (id, mutable), `seconds` (mutable; `INF`: it stays): which weather comes next; go only by what is in here, or the players will have different weather |
 | `objective.changed` | `world, id, objective` (the Objectives entry, {} once removed): on the server and on every client |
 | `object.price` | `world, player, object, def_id` and mutable `currency` ("" gold), `price`: what an object costs this player; asked on both sides, so register it in a `both` mod |
+| `mods.reloaded` | `id, world` (or null): a mod was run again from its folder (`reload` in the console); build anew what you keep of it |
 <!-- move-hooks:end -->
 
 **Keys.** `api.action` adds a key to the settings page: `id`, `bind` (default key, as for abilities; if something has
@@ -2513,6 +2543,33 @@ api.hint({
 `text` (`func(world, p) -> String`) instead of `text_key` words it anew every frame. `state` is the hint's own
 dictionary through a match. The hook `hint.show` changes or cancels any hint. For the conditions there are
 `FirstHints.enemy_near(world, p, metres)`, `boss_waiting(world)`, `boss_woken(world)` and `boss_distance(world, p)`.
+
+## Settings of your own
+
+A mod declares a setting in one call (since API 1.14); it is listed on the settings page under the mod's name, kept
+with the player's settings and reached by gamepad like the game's own.
+
+```gdscript
+func _mod_init() -> void:
+	api.setting({"id": "shout", "type": "switch", "default": true})
+	api.setting({"id": "hold_time", "type": "number", "default": 20.0, "min": 5.0, "max": 60.0, "step": 5.0,
+		"server": true})
+	api.setting({"id": "style", "type": "choice", "choices": ["calm", "wild"]})
+	api.setting({"id": "call", "type": "key", "bind": "K", "pad": "dpad_up"})
+
+# anywhere later
+if api.setting_value("shout") and Input.is_action_just_pressed(api.setting_value("call")):
+```
+
+| Field | Meaning |
+| --- | --- |
+| `type` | `switch` (bool), `number` (float), `choice` (one of `choices`), `key` (a rebindable key; its value is the input action's name) |
+| `server` | The server's: the host's value counts for everybody and reaches the server as they join or change it. A dedicated server takes it from `"mod_settings": {"my_mod": {"hold_time": 30}}` in its config, or `--mod-setting=my_mod.hold_time=30` |
+| `changed` | `func(value)`, when what counts changes |
+| `shared` | A key the server has to know is down, like `"shared"` of `api.action` (a `both` mod) |
+
+The texts are `SETTING_<MOD>_<ID>`, for a choice `SETTING_<MOD>_<ID>_<CHOICE>` too, and `SETTING_<MOD>_<ID>_DESC` as an
+optional tooltip.
 
 ## Player settings
 

@@ -10,6 +10,8 @@ const VERSION := ModRequirements.API_VERSION
 const PIECE_KEYS := ["id", "size", "weight", "tags", "glb", "heights", "boxes", "water_level", "planets"]
 
 var mod: ModInfo
+## "kind id" of what this mod registered, to tell an id used twice.
+var _registered: Dictionary = {}
 
 
 func _init(p_mod: ModInfo) -> void:
@@ -357,6 +359,28 @@ func journey(planet_ids: Array) -> void:
 	Content.journey_route = route
 
 
+## A setting of the mod's own on the settings page (ModSettingDef): "id", "type" ("switch", "number", "choice",
+## "key"), "default", "min", "max", "step", "choices", "server", "changed": func(value). Read it with setting_value.
+func setting(d: Dictionary) -> ModSettingDef:
+	var def := ModSettingDef.new(d, mod.id)
+	_check_fields("setting", def, d)
+	if def.type not in ModSettingDef.TYPES:
+		Mods.report("%s: setting %s: unknown type \"%s\"%s" % [mod.id, def.id, def.type,
+			ModCheck.hint(def.type, ModSettingDef.TYPES)])
+	if def.type == "choice" and def.choices.is_empty():
+		Mods.report("%s: setting %s: a choice without \"choices\"" % [mod.id, def.id])
+	ModSettings.add(def)
+	if def.type == "key":
+		action({"id": "%s_%s" % [mod.id, def.id], "name_key": def.name_key, "bind": def.bind, "pad": def.pad,
+			"hold": def.hold, "shared": def.shared})
+	return def
+
+
+## What counts now of the mod's setting `id`: a bool, a float, the chosen id, or a key setting's input action.
+func setting_value(id: String) -> Variant:
+	return ModSettings.value("%s.%s" % [mod.id, id])
+
+
 ## A kind of weather (WeatherDef). Belongs in a both-side mod; which one comes is worked out from the level's seed.
 ## A kind of damage beside "physical", "magical" and "pure" (DamageTypeDef): "id", "color", "defence" ("armor", "magic"
 ## or "none"), "resist_stat", "evadable", "barrier". Its name is DAMAGE_TYPE_<ID>.
@@ -699,8 +723,8 @@ func ui_theme(d: Dictionary) -> void:
 
 ## Subscribes to a game hook. See docs/modding.md for the list of hooks and their context keys.
 func on(event: String, handler: Callable, priority: int = 0) -> void:
-	Mods.subscriptions.append([mod.id, event])
-	Hooks.on(event, handler, priority)
+	Mods.subscriptions.append([mod.id, event, handler])
+	Hooks.on(event, handler, priority, mod.id)
 
 
 ## Unsubscribes a handler given to on().
@@ -767,8 +791,12 @@ func log(text: String) -> void:
 ## A field the definition doesn't have would be silently ignored and its default used: report it.
 ## aliases: dictionary keys that differ from the definition's variable names.
 func _check_fields(kind: String, def: Object, d: Dictionary, aliases: Array = []) -> void:
-	if str(d.get("id", "")) == "":
+	var id := str(d.get("id", ""))
+	if id == "":
 		Mods.report("%s: %s without an id" % [mod.id, kind])
+	elif _registered.has(kind + " " + id):
+		Mods.report("%s: %s %s: the id \"%s\" is registered twice, the second replaces the first" % [mod.id, kind, id, id])
+	_registered[kind + " " + id] = true
 	var known: Array = aliases.duplicate()
 	for p: Dictionary in def.get_property_list():
 		if p.usage & PROPERTY_USAGE_SCRIPT_VARIABLE and p.name != "mod_id":

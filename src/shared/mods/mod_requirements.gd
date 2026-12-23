@@ -5,7 +5,7 @@ class_name ModRequirements
 
 ## ModApi.VERSION, which says when it changes. It stands here because this is read before the game's classes are loaded
 ## (ModSet), and naming ModApi would load them.
-const API_VERSION := "1.13"
+const API_VERSION := "1.14"
 
 
 ## `ids` with every mod after the ones it requires or loads after, otherwise in the same order.

@@ -11,6 +11,14 @@ static var _textures: Dictionary = {}
 static var _scenes: Dictionary = {}
 
 
+## Forgets what was read from files under `folder`: ModDev, when a mod's files have changed.
+static func forget(folder: String) -> void:
+	for kept: Dictionary in [_audio, _textures, _scenes]:
+		for path: String in kept.keys():
+			if path.begins_with(folder + "/"):
+				kept.erase(path)
+
+
 ## True when there is something at `path`; whether it can be read shows when it is loaded.
 static func exists(path: String) -> bool:
 	return FileAccess.file_exists(path) or ResourceLoader.exists(path)

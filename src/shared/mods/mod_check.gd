@@ -133,6 +133,13 @@ static func run(subscriptions: Array) -> Array[String]:
 		for def in (group[1] as Dictionary).values():
 			if String(TranslationServer.translate(def.name_key)) == def.name_key:
 				out.append("%s: %s %s has no text %s" % [def.mod_id, group[0], def.id, def.name_key])
+	for def: ModSettingDef in ModSettings.defs.values():
+		var missing: Array = [def.name_key] + def.choices.map(func(c: Variant) -> String:
+			return "%s_%s" % [def.name_key, str(c).to_upper()])
+		for key: String in missing:
+			if String(TranslationServer.translate(key)) == key:
+				out.append("%s: setting %s has no text %s" % [def.mod_id, def.id, key])
+	out.append_array(ModLint.run(subscriptions))
 	return out
 
 

@@ -11,12 +11,19 @@ static func list() -> Array[CommandDef]:
 		["set", "setting:setting value?:word", _setting],
 		["hud", "on?:toggle", _hud],
 		["fps", "", _fps],
+		["mods", "", func(ctx: Dictionary) -> String: return _lines(ModDev.command(ctx.console, "mods", ""))],
+		["reload", "mod?:word", func(ctx: Dictionary) -> String:
+			return _lines(ModDev.command(ctx.console, "reload", "" if ctx.args.mod == null else str(ctx.args.mod)))],
 		["connect", "address:word", func(ctx: Dictionary) -> void: ctx.console.connect_requested.emit(ctx.args.address)],
 		["disconnect", "", func(ctx: Dictionary) -> void: ctx.console.leave_requested.emit()],
 		["quit", "", func(ctx: Dictionary) -> void: ctx.console.quit_requested.emit()],
 	]:
 		out.append(CommandDef.new({"id": row[0], "args": row[1], "run": row[2], "side": "client"}))
 	return out
+
+
+static func _lines(lines: Array) -> String:
+	return "\n".join(lines.map(Commands.text_of))
 
 
 static func _help(ctx: Dictionary) -> String:

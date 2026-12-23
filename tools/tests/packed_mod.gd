@@ -47,9 +47,14 @@ func _run() -> void:
 	get_tree().quit(1 if _failed > 0 else 0)
 
 
+## A problem that starts so: where in the scripts it is may follow.
+func _reported(start: String) -> bool:
+	return Mods.problems.any(func(p: String) -> bool: return p.begins_with(start))
+
+
 func _check_sounds() -> void:
-	_check("a missing sound is reported",
-		Mods.problems.has("packed: sound packed_missing: no file %ssounds/nothing.wav" % DIR), true)
+	_check("a missing sound is reported, with where it is named",
+		_reported("packed: sound packed_missing: no file %ssounds/nothing.wav (main.gd:" % DIR), true)
 	Sfx.enabled = true
 	var beep := Sfx.play("packed_beep")
 	_check("a packed .wav plays", beep != null, true)
@@ -85,7 +90,7 @@ func _check_sounds() -> void:
 
 func _check_music() -> void:
 	_check("missing music is reported",
-		Mods.problems.has("packed: music packed_no_music: no file %smusic/nothing.ogg" % DIR), true)
+		_reported("packed: music packed_no_music: no file %smusic/nothing.ogg" % DIR), true)
 	Music.enabled = true
 	var started := Time.get_ticks_usec()
 	Music.step(0.05)

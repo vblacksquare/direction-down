@@ -238,6 +238,7 @@ func _c_set_settings(values: Dictionary) -> void:
 
 func send_join(character: String, secret: String) -> void:
 	_c_join.rpc_id(1, character, secret)
+	ModSettings.send()  # after the join, on the same channel: the server knows by then whether this is its host
 
 
 func send_ready(ready: bool) -> void:

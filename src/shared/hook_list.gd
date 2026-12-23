@@ -68,6 +68,7 @@ static func declare_all() -> void:
 	Hooks.declare("item.passed", '`world, from, to, item, count`: one player handed items to another (world.pass_item)')
 	Hooks.declare("run.record", '`world, player, over` and mutable `record`: what a player\'s profile is about to be given; put what your mod keeps under `record.mods[your id]`')
 	Hooks.declare("hud.update", '`world, player, vitals, abilities, items, effects, boss, hint, center, run_time, difficulty`: every frame, what the HUD shows of the player, for a HUD of a mod\'s own', "client")
+	Hooks.declare("mods.reloaded", '`id, world` (or null): a mod was run again from its folder (`reload` in the console); build anew what you keep of it', "both")
 	Hooks.declare("damage.before", '`world, attacker, target, amount, type ("physical"/"magical"/"pure"), proc, tags, crits, cancel`')
 	Hooks.declare("damage.after", "same, plus `killed`, `evaded`, `absorbed` (taken by barriers); `amount` is final, barriers' part included")
 	Hooks.declare("enemy.spawned", "`world, enemy (slot), def_id, items, elite` (id, empty for an ordinary one)")
