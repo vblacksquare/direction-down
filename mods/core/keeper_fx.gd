@@ -203,12 +203,11 @@ static func _chain(world: World, from: Vector3, to: Vector3) -> void:
 		mi.position = from + way * k + Vector3(0.0, -sin(PI * k) * 1.2, 0.0)
 		mi.basis = basis * Basis(Vector3.FORWARD, PI * 0.5 * (i % 2))
 		mi.basis = mi.basis * Basis(Vector3.RIGHT, PI * 0.5)
-	var tween := chain.create_tween()
-	tween.tween_interval(0.45)
-	tween.tween_property(chain, "scale", Vector3(1.0, 1.0, 1.0), 0.01)
+	# It holds for a moment, then the links go one by one.
+	var tween := chain.create_tween().set_parallel()
 	for mi: MeshInstance3D in chain.get_children():
-		tween.parallel().tween_property(mi, "scale", Vector3.ZERO, 0.3).set_delay(0.1 + 0.25 * randf())
-	tween.tween_callback(chain.queue_free)
+		tween.tween_property(mi, "scale", Vector3.ZERO, 0.3).set_delay(0.55 + 0.25 * randf())
+	tween.chain().tween_callback(chain.queue_free)
 
 
 ## AttackShapeDef.draw of the maelstrom: the water turning, wider than the blow, as far as it carries.
