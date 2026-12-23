@@ -274,6 +274,14 @@ func choose(p: Player, id: int, key: Variant) -> String:
 	# A little past the reach of the interact key: the player may have moved while the choice was on its way.
 	if not def.choose.is_valid() or p.position.distance_to(object.pos) > RANGE + TradePanel.LEASH:
 		return "HUD_TRADE_GONE"
+	# The panel was opened past these, but a choice can be sent without it: asked again.
+	var refusal := "HUD_OBJECT_BUSY" if object.get("busy", false) else ""
+	if refusal == "" and def.can_use.is_valid():
+		refusal = str(def.can_use.call(world, p, object))
+	if refusal != "":
+		if p.peer_id in world.ready_peers:
+			world.push_event(["msg", p.peer_id, refusal])
+		return refusal
 	var ctx := {"world": world, "player": {"kind": "player", "id": p.peer_id}, "id": id, "def_id": def.id,
 		"position": object.pos, "key": key, "cancel": false}
 	if Hooks.emit("object.choose", ctx).cancel or object.used:

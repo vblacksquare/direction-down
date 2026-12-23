@@ -90,6 +90,15 @@ func _check_terminal() -> void:
 	Hooks.on("object.choose", stop)
 	_check("object.choose can stop it", _world.objects.choose(b, object.id, 2), "HUD_TRADE_GONE")
 	Hooks.off("object.choose", stop)
+	var shut := Content.map_objects.terminal as MapObjectDef
+	var open := shut.can_use
+	shut.can_use = func(_w: World, _p: Player, _o: Dictionary) -> String: return "HUD_NO_MANA"
+	_check("what may not be used may not be chosen from either",
+		[_world.objects.choose(b, object.id, 2), object.used], ["HUD_NO_MANA", false])
+	shut.can_use = open
+	object["busy"] = true
+	_check("... nor what is busy", _world.objects.choose(b, object.id, 2), "HUD_OBJECT_BUSY")
+	object.erase("busy")
 	_check("still open with one card left", object.used, false)
 	_world.objects.choose(b, object.id, 2)
 	_check("sold out, it is spent", [object.used, _world.objects.choose(a, object.id, 2)], [true, "HUD_TRADE_GONE"])
