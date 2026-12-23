@@ -1,4 +1,7 @@
 {
+	"STATS_FRAMES": "%d FPS · кадр %.1f мс (худший %.1f)",
+	"STATS_NET": "тик %.1f мс · пинг %d мс · сеть ↓%.0f ↑%.0f КБ/с",
+	"STATS_SCENE": "врагов %d · вызовов отрисовки %d · треугольников %.2f млн · видеопамять %d МБ",
 	"LANGUAGE_NAME": "Русский",
 	"SETTING_LANGUAGE": "Язык",
 	"SETTING_LANGUAGE_SYSTEM": "Как в системе",

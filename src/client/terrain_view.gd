@@ -8,7 +8,7 @@ extends Node3D
 ## made of those same layers (terrain.gdshader); without them the vertex colours are the whole look.
 ## Colours, weights and meshes are computed on the worker threads (pure functions of the layout).
 
-const CHUNK := 20
+const CHUNK := 40
 ## Width of the sand beach round the water, metres.
 const SHORE := 2.5
 
@@ -70,6 +70,7 @@ var _group := -1
 ## Smooth surface normal of every sample (soft lighting instead of one flat tone per triangle).
 var _normals := PackedVector3Array()
 var _chunks: Array = []
+var _water: Array = []
 var _chunks_per_side := 0
 var _terrain_material: Material
 var _water_material: Material
@@ -113,6 +114,7 @@ func build(layout: LevelGenerator.Layout, sites: Array[Vector3] = [], rest: Call
 		_add_chunk(idx)
 		await _take_rest()
 	_chunks.clear()
+	await _run_parallel(_water_arrays, 1)
 	_add_water()
 
 
@@ -447,7 +449,8 @@ func _add_chunk(idx: int) -> void:
 ## The water: every metre square that has water on all four corners and ground below the surface on at least
 ## one, flat at the surface height of its corners. Vertex colour: the flow (x, z in red and green, 0.5 is
 ## still) and how fast it runs (blue).
-func _add_water() -> void:
+## The water's triangles (vertices, flow colours, normals), empty without water. Arithmetic alone: on a worker thread.
+func _water_arrays(_index: int = 0) -> void:
 	var n := _n
 	var half := _layout.outer_half()
 	var w := _layout.water
@@ -477,6 +480,7 @@ func _add_water() -> void:
 			var ce := _flow_colour(k + n + 1)
 			cols.append_array(PackedColorArray([ca, cb, ce, ca, ce, cc]))
 	if verts.is_empty():
+		_water = []
 		return
 	var normals := PackedVector3Array()
 	normals.resize(verts.size())
@@ -486,6 +490,14 @@ func _add_water() -> void:
 	arrays[Mesh.ARRAY_VERTEX] = verts
 	arrays[Mesh.ARRAY_NORMAL] = normals
 	arrays[Mesh.ARRAY_COLOR] = cols
+	_water = arrays
+
+
+func _add_water() -> void:
+	if _water.is_empty():
+		return
+	var arrays := _water
+	_water = []
 	var mesh := ArrayMesh.new()
 	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
 	var mi := MeshInstance3D.new()

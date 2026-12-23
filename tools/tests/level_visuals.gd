@@ -35,7 +35,8 @@ func _run(level: Level) -> void:
 				water_meshes += 1
 			elif c is MeshInstance3D:
 				terrain_chunks += 1
-	_check("terrain chunks cover the world", terrain_chunks >= 25 * 25, true)
+	var side := ceili(level.layout.outer_half() * 2.0 / TerrainView.CHUNK)
+	_check("terrain chunks cover the world", [terrain_chunks, side >= 12], [side * side, true])
 	var textures := LevelTextures.terrain()
 	_check("the terrain textures were packed (the core mod brings them)", textures.is_empty(), false)
 	if not textures.is_empty():

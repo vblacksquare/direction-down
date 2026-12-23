@@ -637,8 +637,11 @@ func on_snapshot(s: Array, now: float) -> void:
 	else:
 		mana = s[9]
 		_follow_mana()
-		_take_abilities(s[6])
-		PlayerMotor.unpack_state(motor, s[5])
+		# Another's motor and abilities come with some snapshots only (PlayerFeed).
+		if s[6] != null:
+			_take_abilities(s[6])
+		if s[5] != null:
+			PlayerMotor.unpack_state(motor, s[5])
 		position = s[1]
 		snaps.append([now, s[1], s[3], s[4]])
 		if snaps.size() > 30:

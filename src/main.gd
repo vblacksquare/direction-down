@@ -61,6 +61,7 @@ func _ready() -> void:
 	AbilityBinds.load_saved()
 	Gamepad.ensure_added(self).lost.connect(_on_pad_lost)
 	_open_console()
+	add_child(StatsOverlay.new(func() -> World: return world))
 	Net.welcomed.connect(_on_welcomed)
 	Net.rejected.connect(_on_rejected)
 	Net.connection_failed.connect(_on_connection_failed)

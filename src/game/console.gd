@@ -99,7 +99,7 @@ func command(line: String, peer: int) -> Variant:
 	if def == null or def.side != "server":
 		return Commands.error("CONSOLE_UNKNOWN", [given[0][0]])
 	var world := ModMessages.world
-	if world == null or (world.lobby and world.lobby.holds_run()) or not world.stages.loading.is_empty():
+	if world == null or (world.lobby and world.lobby.holds_run()) or world.stages.busy():
 		return Commands.error("CONSOLE_NOT_IN_MATCH")
 	print("[server] console, %s: %s" % [Net.accepted_peers.get(peer, "?"), line])
 	return run(def, line, peer)

@@ -16,10 +16,14 @@ func _run() -> void:
 	var state_hash := 0
 	var bytes := {"enemies": 0, "events": 0}
 	var memory := 0
+	var kinds := {}  # event -> bytes and how many, --kinds=1 prints them
+	var counts := {}
 	for n in warmup + ticks:
 		_counted = n >= warmup
 		if n == warmup:
 			memory = OS.get_static_memory_usage()
+		if _world.level.tide:
+			_world.level.tide.advance(_world.run_time)
 		_step_world(projectile)
 		var sent := _snapshot()
 		var e := _world.enemies
@@ -29,11 +33,15 @@ func _run() -> void:
 				state_hash = hash([state_hash, packet])
 				if _counted:
 					bytes.enemies += packet.size()
+		if _counted:
+			for event: Array in sent[1].reduce(func(a: Array, part: Array) -> Array: return a + part, []):
+				kinds[event[0]] = int(kinds.get(event[0], 0)) + var_to_bytes(event).size()
+				counts[event[0]] = int(counts.get(event[0], 0)) + 1
 		for part: Array in sent[1]:
 			state_hash = hash([state_hash, var_to_bytes(part)])
 			if _counted:
 				bytes.events += var_to_bytes(part).size()
-	print("[profile server] enemies=%d alive=%d ticks=%d" % [enemies, _world.enemies.alive_count, ticks])
+	print("[profile server] enemies=%d alive=%d ticks=%d players=%d" % [enemies, _world.enemies.alive_count, ticks, PEERS.size()])
 	var total := 0.0
 	for section: String in _times:
 		var ms: float = _times[section] / 1000.0 / ticks
@@ -42,6 +50,11 @@ func _run() -> void:
 	print("  %-26s %7.3f ms/tick" % ["TOTAL", total])
 	print("  bytes per client per second: enemies %.0f, events %.0f" % [
 		bytes.enemies / float(ticks * PEERS.size()) * 30.0, bytes.events / float(ticks) * 30.0])
+	if arg("kinds", 0) > 0:
+		var names := kinds.keys()
+		names.sort_custom(func(a: Variant, b: Variant) -> bool: return kinds[a] > kinds[b])
+		for name: Variant in names:
+			print("    %-14s %7.0f B/s %7.1f events/s" % [name, kinds[name] / float(ticks) * 30.0, counts[name] / float(ticks) * 30.0])
 	print("  static memory: %.1f MB, grown %.2f MB over the run" % [OS.get_static_memory_usage() / 1e6,
 		(OS.get_static_memory_usage() - memory) / 1e6])
 	print("  checksum: %d" % state_hash)

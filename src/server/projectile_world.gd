@@ -21,6 +21,11 @@ const PLAYER_HIGH := 1.4
 ## A returning projectile is caught this near its shooter's middle, metres, and given up after this many seconds.
 const CATCH_RADIUS := 0.6
 const RETURN_TIME := 10.0
+## With this many players' projectiles in the air the enemies are sorted into squares of this side (metres) once a tick,
+## so that each looks only round itself; with fewer, looking at them all is cheaper.
+const INDEX_FROM := 4
+const INDEX_CELL := 4.0
+const INDEX_ROW := 8192
 
 var world: World
 var defs: Array[ProjectileDef] = []
@@ -48,6 +53,9 @@ var data: Array[Dictionary] = []
 ## World.encode_ref of the bodies each has hit: it goes through them if it flies on.
 var met: Array[Dictionary] = []
 var _next_id := 0
+## Square -> the living enemies in it, and EnemyWorld.born when they were sorted (-1: not this tick).
+var _near: Dictionary = {}
+var _indexed := -1
 
 
 func _init(p_world: World) -> void:
@@ -122,6 +130,7 @@ func step(dt: float) -> void:
 		return
 	var targets := world.alive_player_targets()
 	var steered := Hooks.has_handlers("projectile.fly")
+	_indexed = -1
 	var i := 0
 	while i < count:
 		if _fly(i, dt, targets, steered):
@@ -257,24 +266,56 @@ func _body_at(i: int, p: Vector3, r: float, targets: Array) -> Dictionary:
 		for body in FriendlyFire.around(world, world.decode_ref(owner[i]), p, r):
 			if not world.ref_invulnerable(body) and not _has_met(i, body):
 				return body
-	# Linear scan over enemies, against each body's own size: the boss's centre is metres above its feet.
-	# Every projectile runs it twice a tick, so whoever is too far along x or z for even the widest body is
-	# passed over first.
+	# Against each body's own size: the boss's centre is metres above its feet. Every projectile asks twice a tick or
+	# more, so whoever is too far along x or z for even the widest body is passed over first. Of equally deep bodies
+	# the one in the highest slot is hit.
 	var enemies := world.enemies
 	var best := -1
 	var best_gap := 0.0
 	var far := r + enemies.max_radius * 1.2 + 0.01
+	if count < INDEX_FROM:
+		for e in enemies.size:
+			if enemies.alive[e] == 0:
+				continue
+			var q := enemies.pos[e]
+			if absf(q.x - p.x) > far or absf(q.z - p.z) > far:
+				continue
+			var gap := enemies.center_of(e).distance_to(p) - r - enemies.radius_of(e) * 1.2
+			if gap <= best_gap and not _has_met(i, {"kind": "enemy", "id": e}):
+				best = e
+				best_gap = gap
+	else:
+		if _indexed != enemies.born:
+			_index()
+		for cz in range(floori((p.z - far) / INDEX_CELL), floori((p.z + far) / INDEX_CELL) + 1):
+			for cx in range(floori((p.x - far) / INDEX_CELL), floori((p.x + far) / INDEX_CELL) + 1):
+				for e: int in _near.get(cz * INDEX_ROW + cx, []):
+					if enemies.alive[e] == 0:
+						continue
+					var q := enemies.pos[e]
+					if absf(q.x - p.x) > far or absf(q.z - p.z) > far:
+						continue
+					var gap := enemies.center_of(e).distance_to(p) - r - enemies.radius_of(e) * 1.2
+					if (gap < best_gap or (gap == best_gap and e > best)) and not _has_met(i, {"kind": "enemy", "id": e}):
+						best = e
+						best_gap = gap
+	return {} if best < 0 else {"kind": "enemy", "id": best}
+
+
+func _index() -> void:
+	var enemies := world.enemies
+	_indexed = enemies.born
+	_near.clear()
 	for e in enemies.size:
 		if enemies.alive[e] == 0:
 			continue
 		var q := enemies.pos[e]
-		if absf(q.x - p.x) > far or absf(q.z - p.z) > far:
-			continue
-		var gap := enemies.center_of(e).distance_to(p) - r - enemies.radius_of(e) * 1.2
-		if gap <= best_gap and not _has_met(i, {"kind": "enemy", "id": e}):
-			best = e
-			best_gap = gap
-	return {} if best < 0 else {"kind": "enemy", "id": best}
+		var key := floori(q.z / INDEX_CELL) * INDEX_ROW + floori(q.x / INDEX_CELL)
+		var list: Variant = _near.get(key)
+		if list == null:
+			_near[key] = [e]
+		else:
+			(list as Array).append(e)
 
 
 ## Whether it goes on through the body it has just hit: `data.pierce` counts the bodies left to go through.

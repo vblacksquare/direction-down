@@ -73,6 +73,7 @@ func start_server(port: int, max_players: int) -> Error:
 	# Clients only talk to the server. With the relay on, Godot also tells every client about
 	# the others, and fails to send that to one that left in the same network poll.
 	(multiplayer as SceneMultiplayer).server_relay = false
+	_compress(peer)
 	multiplayer.multiplayer_peer = peer
 	return OK
 
@@ -82,8 +83,14 @@ func connect_to(host: String, port: int) -> Error:
 	var err := peer.create_client(host, port)
 	if err != OK:
 		return err
+	_compress(peer)
 	multiplayer.multiplayer_peer = peer
 	return OK
+
+
+## Both ends of a connection have to agree on this, or neither understands the other.
+func _compress(peer: ENetMultiplayerPeer) -> void:
+	peer.host.compress(ENetConnection.COMPRESS_RANGE_CODER)
 
 
 func disconnect_from_server() -> void:

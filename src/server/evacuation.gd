@@ -121,6 +121,9 @@ func try_leave(p: Player) -> bool:
 	ends_at = world.run_time + float(rules.time)
 	stage = "leaving"
 	_waits.clear()
+	# The next planet is made ready while the zone is held (only when somebody is there to be kept waiting).
+	if Journey.on() and not world.ready_peers.is_empty():
+		LevelPrep.expect(Stages.after(world.stages.info))
 	print("[server] evacuation: %s wants to leave, %.0fs left" % [p.player_name, rules.time])
 	_send(world.ready_peers.keys())
 	return true
