@@ -164,6 +164,8 @@ const LIST := {
 		"hold": "Lifts it to a place in the air and holds it there for a time; false for a boss or one still appearing",
 		"appearing": "Seconds until it has come into the world, 0: it is there (since 1.19)",
 		"settle": "It is there at once, without appearing (since 1.19)",
+		"wake": "Looks at it again at the next step, however deep in a horde it is: after writing its `pos` or `vel` (since 1.19)",
+		"horde_after": "Whether so many are after this player that they are a horde (since 1.19)",
 		"nearest": "Slots round a point, nearest first; allies of the players only with friendly fire or if asked",
 		"set_side": "Says whom it fights for: \"\", \"players\" or a faction, and whose it is",
 		"side_of": "Whom it fights for", "owner_of": "The body it belongs to",
