@@ -954,13 +954,14 @@ func _update_abilities(p: Player, delta: float) -> void:
 		if w and w.winding(p.ability_state[id]):
 			charge = w.charge_of(float(p.ability_state[id][WeaponDef.GAUGE]))
 	_charge.show_charge(charge, delta)
+	var levels := Abilities.owned(p.items)
 	for id: String in _slots:
 		var s: Variant = p.ability_state.get(id)
 		if s == null:
 			continue
 		var def: AbilityDef = Content.abilities[id]
 		# What a mod holds back looks like what lacks its weapon, and costs what it would cost now.
-		var terms := Abilities.check(p, def, int(Abilities.owned(p.items).get(id, 1)))
+		var terms := Abilities.check(p, def, int(levels.get(id, 1)))
 		_slots[id].update(s, p.mana, delta, def.armed and (out or winding and def.weapon == null) or terms.cancel,
 			terms.mana)
 	if _passives:
