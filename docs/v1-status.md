@@ -210,6 +210,7 @@ Merged on 2026-12-23. All † (headless only), and no balance of any of it has b
 | Nests and outposts: a core, guards, reinforcements and a locked cache | `camps.gd`, `t/camps` |
 | A terminal that sells cards and an exchanger that swaps them | `trade.gd`, `t/trade`, `t/trade_net` |
 | Two card packs, harvest and brink (15 cards each), and triggers items act by | `harvest_pack.gd`, `brink_pack.gd`, `item_triggers.gd`, `t/effect_packs` |
+| Saving a run on each arrival and going on with it: "Продолжить" in the menu, `--continue` for a dedicated server, one save that goes when the run ends | `run_save.gd`, `run_keeper.gd`, `t/run_save`, `t/run_save_net` |
 
 ### Known weak spots
 

@@ -3,7 +3,7 @@ extends RefCounted
 ## The server's settings of a match: player limit, friendly fire and enemy limit.
 ##
 ## And the game mode, the difficulty and the modifiers (RunOptions). A dedicated server takes them from the "settings" object of its config file (server.cfg) and from
-## --max-players=N, --max-enemies=N and --friendly-fire[=false], --mode=ID, --difficulty=ID and --modifiers=ID,ID,
+## --max-players=N, --max-enemies=N and --friendly-fire[=false], --mode=ID, --difficulty=ID, --modifiers=ID,ID and --continue,
 ## which win over the file. A local server's host
 ## changes them in the lobby. Mods may change them through the "server.settings" hook.
 
@@ -22,6 +22,9 @@ var modifiers: Array[String] = []
 ## Milliseconds a server tick may take before the server eases off (LoadControl); 0: never. Fixed at the start:
 ## the lobby does not show or change it.
 var tick_budget_ms := LoadControl.DEFAULT_BUDGET_MS
+## Go on with the saved run if there is one (RunSave): --continue, or "continue" among the settings of the config file.
+## Fixed at the start like the budget.
+var continue_run := false
 
 
 ## Takes over the known keys of `values` that have a fitting type, within their limits; the rest is ignored
@@ -63,6 +66,10 @@ func load_from(config_path: String, args: Dictionary) -> void:
 			var budget: Variant = data.settings.get("tick_budget_ms")
 			if budget is int or budget is float:
 				tick_budget_ms = maxf(float(budget), 0.0)
+			if data.settings.get("continue") is bool:
+				continue_run = data.settings.continue
+	if args.has("continue"):
+		continue_run = str(args.continue) not in ["false", "0", "off"]
 	if args.has("tick-budget"):
 		tick_budget_ms = maxf(float(args["tick-budget"]), 0.0)
 	var values := {}

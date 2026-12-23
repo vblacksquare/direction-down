@@ -89,7 +89,7 @@ var pickups: Pickups
 var run_time := 0.0
 var difficulty := 1.0
 ## Server: the highest difficulty of this run before the mods' say: it never falls, whoever leaves.
-var _difficulty_floor := 1.0
+var difficulty_floor := 1.0
 ## Server: the difficulty stays at this, above 0 (the console's "difficulty").
 var fixed_difficulty := 0.0
 ## Server: enemies only stand there (the console's "freeze").
@@ -125,7 +125,7 @@ var paused := false
 ## Dials.revision the bodies here and the clients were last told of.
 var _dials_sent := -1
 ## Seconds the difficulty has grown for beyond the run's time (the dial "difficulty_growth").
-var _growth_ahead := 0.0
+var growth_ahead := 0.0
 ## Name of who paused (or is unpausing), and whether it was a disconnect.
 var pause_by := ""
 var pause_disconnect := false
@@ -179,6 +179,10 @@ var _bot_drop_in := 0.0
 var stages: Stages
 ## Server: the way from planet to planet.
 var journey: Journey
+## Server: the run on disk, to go on with later.
+var keeper: RunKeeper
+## Server: `rng` as it stood when the objects of this level were placed, so that a saved run places them again.
+var objects_rng := 0
 ## Client: Stages.info of the level it has built.
 var _level_info: Dictionary = {}
 ## Client: the match stands still because somebody is still building the new level.
@@ -229,7 +233,8 @@ func enemy_backs() -> BackField:
 	return enemy_view.backs() if enemy_view else null
 
 
-func setup_server(p_seed: int) -> void:
+## `save`: a saved run to go on with (RunSave, fit as RunKeeper.unfit says), with its mode and options selected.
+func setup_server(p_seed: int, save: Dictionary = {}) -> void:
 	is_server = true
 	ModMessages.world = self
 	invulnerable = Net.has_arg("invulnerable")
@@ -240,7 +245,7 @@ func setup_server(p_seed: int) -> void:
 	rng.seed = p_seed
 	journey = Journey.new(self)
 	stages = Stages.new(self)
-	stages.info = stages.choose("run")
+	stages.info = stages.choose("run") if save.is_empty() else RunKeeper.level_info(save)
 	level.build(stages.info.seed, false, stages.info)
 	_test_effects = Net.has_arg("test-effects")
 	_revive_after = float(Net.arg("revive-after", "0"))
@@ -261,11 +266,16 @@ func setup_server(p_seed: int) -> void:
 	boss_fight = BossFight.new(self)
 	barrier_pulse = BarrierPulse.new(self)
 	load_control = LoadControl.new(self)
+	if not save.is_empty():
+		rng.state = str(save.objects_rng).to_int()
 	objects.spawn()
 	camps = Camps.new(self)
 	camps.plan()
 	spectators = Spectators.new(self)
 	revival = Revival.new(self)
+	keeper = RunKeeper.new(self)
+	if not save.is_empty():
+		keeper.restore(save)
 	Net.peer_left.connect(_on_peer_left)
 	_dials_sent = Dials.revision
 
@@ -421,11 +431,11 @@ func _server_tick(delta: float) -> void:
 		# An empty server stands still: no clock, no growing difficulty, until a player is there.
 		if not _run_begun:
 			_run_begun = true
-			Hooks.emit("run.started", {"world": self, "seed": run_seed})
+			Hooks.emit("run.started", {"world": self, "seed": run_seed, "resumed": keeper.resuming})
 		run_time += delta
 		# What differs from the usual pace of growth counts from now on, not for the time already played.
 		var growth := Dials.of("difficulty_growth") * Dials.of("difficulty_per_minute") / DIFFICULTY_PER_MINUTE
-		_growth_ahead += delta * (growth - 1.0)
+		growth_ahead += delta * (growth - 1.0)
 		difficulty = _compute_difficulty()
 		if Hooks.has_handlers("run.tick"):
 			Hooks.emit("run.tick", {"world": self, "delta": delta, "time": run_time})
@@ -588,9 +598,9 @@ func _compute_difficulty() -> float:
 	if fixed_difficulty > 0.0:
 		return fixed_difficulty
 	var n := maxi(run_player_count(), 1)
-	_difficulty_floor = maxf(_difficulty_floor, 1.0 + (run_time + _growth_ahead) / 60.0 * DIFFICULTY_PER_MINUTE
+	difficulty_floor = maxf(difficulty_floor, 1.0 + (run_time + growth_ahead) / 60.0 * DIFFICULTY_PER_MINUTE
 		* (1.0 + Dials.of("difficulty_per_player") * (n - 1)))
-	var value := _difficulty_floor
+	var value := difficulty_floor
 	if Journey.on():
 		value *= 1.0 + Dials.of("difficulty_per_stage") * int(stages.info.stage)
 	var ctx := {"world": self, "time": run_time, "players": n, "value": value}
@@ -1190,6 +1200,7 @@ func _end_run(won: bool) -> void:
 	if run_over or Hooks.emit("run.ending", {"world": self, "won": won, "cancel": false}).cancel:
 		return
 	run_over = true
+	keeper.remove()
 	if won:
 		journey.clear_planet()
 	# A boss may die while the match is paused: the end screen is no place for a pause.
@@ -1335,12 +1346,13 @@ func _reset_run(choose: bool = true) -> void:
 	_run_begun = false
 	run_time = 0.0
 	difficulty = 1.0
-	_difficulty_floor = 1.0
-	_growth_ahead = 0.0
+	difficulty_floor = 1.0
+	growth_ahead = 0.0
 	Dials.new_run()
 	_clear_level()
 	stages.forget_request()
 	journey.reset()
+	keeper.forget_run()
 	# State saved from the previous run must not come back into this one.
 	saved_players.clear()
 	stats.clear()

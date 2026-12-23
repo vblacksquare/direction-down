@@ -2017,7 +2017,9 @@ during a run unless a handler lowers it.
 | `camp.cleared` | `world, id, camp, position`: every guard and the core of a camp are dead, its cache is open |
 | `alarm.raised` | `world, alarm` (id): the alarm is up, the director buys what it woke |
 | `enemy.strike` | `world, enemy, attack, telegraph, cancel`: a telegraphed attack lands |
-| `run.started` | `world, seed`: the first tick of a run, its players and map objects are there: drop what you kept of the last run and start your timers (`world.after`) |
+| `run.started` | `world, seed, resumed`: the first tick of a run, its players and map objects are there: drop what you kept of the last run and start your timers (`world.after`). `resumed`: a saved run goes on; give out nothing a run is given once, "run.load" follows |
+| `run.save` | `world, data`: the run is being saved, as everybody has arrived on a planet: put what your mod keeps of the run into `data[api.id]`, plain values only (no objects, text keys) |
+| `run.load` | `world, data`: a saved run goes on: take `data.get(api.id)` back. Numbers come back as floats. After "run.started" |
 | `run.tick` | `world, delta, time` (seconds of the run): 60 times a second while the run goes on, not while it is paused, over or in the lobby |
 | `run.ending` | `world, won, cancel`: the run is about to end; cancel and it goes on |
 | `level.choose` | `world, reason, stage, seed, planet, data, mode`: which level comes, for a run (`reason` "run": by default the first one again) or after `world.change_level` ("next"); `stage`, `seed`, `planet` and `data` are mutable, the clients get them too |
@@ -2256,6 +2258,31 @@ func _rain(world: World) -> void:
 ```
 
 `run.tick` runs 60 times a second: keep it cheap, and prefer `world.after` for anything rarer.
+
+### Keeping it with a saved run
+
+A run is saved as everybody arrives on a planet, and may be gone on with after the game was closed. Put what your mod
+keeps of the run into `run.save` and take it back in `run.load` (since API 1.12):
+
+```gdscript
+func _mod_init() -> void:
+	api.on("run.save", func(ctx: Dictionary) -> void:
+		ctx.data[api.id] = {"kills": _kills})
+	api.on("run.load", func(ctx: Dictionary) -> void:
+		var kept: Dictionary = ctx.data.get(api.id, {})
+		var kills: Dictionary = kept.get("kills", {})
+		for name: String in kills:
+			_kills[name] = int(kills[name]))
+```
+
+Plain values only: nothing, yes or no, numbers, text, arrays and dictionaries with text keys. Hand over anything else
+and nothing of your mod is saved (the log says so). The file is JSON: numbers come back as floats, a whole number
+too, and the file may have been edited by hand, so check what you read. Keep players by name, not by peer id.
+
+Going on, `run.started` comes first, with `resumed` true: reset and start your timers as ever, but give out nothing
+a run is given once, the players have it already. `run.load` follows. A rule or dial your mod turned during the run
+(`world.set_rule`, `world.set_dial`) is turned again there. The save names the mods of the server with their versions,
+and is refused with others: raise your mod's `version` when what you keep changes its shape.
 
 ## Messages between server and clients
 

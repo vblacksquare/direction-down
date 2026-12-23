@@ -160,8 +160,30 @@ A dedicated server has no host: it takes them from `server.cfg` and its argument
 average. Over it, the server eases off a level at a time: the director spawns less often and far enemies think
 less often; with room again, both come back. Only the server's start sets it, not the lobby.
 
+### Saving a run
+
+The server saves the run as everybody arrives on a planet, the first one included. "Продолжить" in the main menu
+shows where that run stands (stage, planet, time, difficulty, who was in it) and starts its planet over: quitting
+in the middle of a planet loses what was done on it, and the pause menu says so to the host before they leave. The
+save holds the seed, stage, planet, mode, difficulty, modifiers, clock, difficulty's growth, raised alarms, every
+player's character, items, gold, health, mana and record of the run, what mods keep, and the mods with their
+versions. Not saved: enemies, the boss, loot on the ground, used chests and camps (the planet starts over, with its
+objects where they were), cooldowns and effects (an arrival resets them), dials turned from the console.
+
+There is one save, `user://run_save.json`. It goes when the run ends in death or victory, so it cannot undo a lost
+run. Everybody gets their own back by name, as after a lost connection; those who are missing can come later, and
+somebody new is let in by the rules for late joiners. A new run replaces the save (the menu asks first; the old file
+is kept once as `run_save.json.old`). A file that is broken, of another version or made with other mods is refused
+with a message and left as it is.
+
+A dedicated server goes on with its save with `--continue`, or `"continue": true` among the settings of
+`server.cfg`; without it a new run is played and takes the save's place. `--run-save=PATH` names another file. A
+server started with a test switch (`--test-…`, `--quit-after-sec`, `--autoplay`) saves only to a file named so.
+Mode, difficulty, modifiers and friendly fire stay the saved run's; the player and enemy limits are the server's.
+
 The local server listens on every network interface, so friends in the same network connect to the address the
-lobby shows (the system firewall may ask once). It exits after 30 s with nobody connected, or after 10 minutes
+lobby shows (the system firewall may ask once). A host who leaves a run alone stops it at once; with others still
+playing it goes on, and "Продолжить" goes back to it. It exits after 30 s with nobody connected, or after 10 minutes
 if the last player of a run was lost without a goodbye (a crash, a dead connection) and may come back.
 
 A server with nobody in the match stands still: the run clock and difficulty wait for a player. A player who

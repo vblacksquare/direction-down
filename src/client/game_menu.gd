@@ -10,6 +10,8 @@ signal leave_requested
 var world: World
 var _pause: Button
 var _note: Label
+## Said to the host of a saved run before they leave.
+var _save_note: Label
 
 
 func _init() -> void:
@@ -51,6 +53,13 @@ func _ready() -> void:
 	box.add_child(_button("GAME_MENU_ITEMS", open_items))
 	box.add_child(_button("GAME_MENU_SETTINGS", open_settings))
 	box.add_child(_button("GAME_MENU_LEAVE", leave_requested.emit))
+	_save_note = Label.new()
+	_save_note.name = "SaveNote"
+	_save_note.text = tr("GAME_MENU_SAVE_NOTE")
+	_save_note.add_theme_color_override("font_color", UiStyle.text_dim)
+	_save_note.add_theme_font_size_override("font_size", 15)
+	_save_note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	box.add_child(_save_note)
 	_note = Label.new()
 	_note.add_theme_color_override("font_color", UiStyle.text_dim)
 	_note.add_theme_font_size_override("font_size", 15)
@@ -67,6 +76,9 @@ func _process(_delta: float) -> void:
 ## Another player may pause or go on while the menu is open.
 func _show_pause() -> void:
 	_pause.visible = world != null and world.local_player != null and not world.run_over and not world.loading_level
+	# Only the host's leaving can end the server, and only its own local server is known to save the run.
+	# With others still playing the run goes on without them.
+	_save_note.visible = world != null and not world.run_over and Net.local_server_pid > 0 and world.players.size() <= 1
 	var paused := _pause.visible and world.paused
 	var stands := paused and world.resume_in <= 0.0
 	_pause.text = tr("GAME_MENU_UNPAUSE" if stands else "GAME_MENU_PAUSE").to_upper()

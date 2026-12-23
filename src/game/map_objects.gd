@@ -114,6 +114,7 @@ func _clear() -> void:
 ## Fills the map anew: first the groups in the order of their registration, then the rest.
 func spawn() -> void:
 	_clear()
+	world.objects_rng = world.rng.state
 	for group_id: String in Content.map_object_groups:
 		var members: Array[MapObjectDef] = []
 		var total := 0.0

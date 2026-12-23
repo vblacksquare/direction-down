@@ -120,20 +120,24 @@ func show_state(state: Dictionary, own_peer: int) -> void:
 	ready_button.text = tr("LOBBY_UNREADY" if _own_ready else "LOBBY_READY").to_upper()
 	ready_button.disabled = false
 	_settings = state.settings
+	# A saved run keeps the settings it was begun with.
+	var resumed: bool = state.get("resumed", false)
+	var edits := host and not resumed
 	friendly_fire.set_pressed_no_signal(_settings.friendly_fire)
-	friendly_fire.disabled = not host
+	friendly_fire.disabled = not edits
 	if mode_button:
 		var modes := Content.modes.keys()
 		mode_button.select(modes.find(_settings.get("mode", GameModeDef.STORY)))
-		mode_button.disabled = not host
+		mode_button.disabled = not edits
 		var mode: GameModeDef = Content.modes.get(_settings.get("mode"))
 		mode_button.tooltip_text = tr(mode.desc_key) if mode and tr(mode.desc_key) != mode.desc_key else ""
-	_show_options(host)
+	_show_options(edits)
 	for key: String in steppers:
 		(steppers[key][1] as Label).text = str(_settings[key])
-		(steppers[key][0] as Button).disabled = not host
-		(steppers[key][2] as Button).disabled = not host
-	_host_note.text = tr("LOBBY_YOU_HOST" if host else "LOBBY_HOST_ONLY" if state.host_known else "LOBBY_SERVER_SET")
+		(steppers[key][0] as Button).disabled = not edits
+		(steppers[key][2] as Button).disabled = not edits
+	_host_note.text = tr("LOBBY_RESUMED" if resumed else "LOBBY_YOU_HOST" if host else "LOBBY_HOST_ONLY" if state.host_known
+		else "LOBBY_SERVER_SET")
 	_countdown = state.countdown
 	_waiting = tr("LOBBY_WAITING") % [ready_count, state.members.size()]
 	_show_status()
