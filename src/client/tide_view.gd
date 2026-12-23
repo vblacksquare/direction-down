@@ -11,9 +11,13 @@ const REACH := 6000.0
 const CELLS := 8
 ## Seconds the words stay once the sea has turned.
 const STAY := 5.0
+## The ground the sea has left stays wet for a while: the mark it wets to comes down this fast, metres a second.
+const DRYING := 0.03
 
 var _tide: LevelTide
 var _sheet: MeshInstance3D
+var _ground: ShaderMaterial
+var _mark := -1000.0
 var _shown := ""
 var _layer: CanvasLayer
 var _box: VBoxContainer
@@ -22,9 +26,11 @@ var _line: Label
 var _since := 0.0
 
 
-func setup(tide: LevelTide, water: Material) -> void:
+## ground: the terrain's material, which the sea wets.
+func setup(tide: LevelTide, water: Material, ground: Material = null) -> void:
 	name = "Tide"
 	_tide = tide
+	_ground = ground as ShaderMaterial
 	# A level joined while the sea is on its way still says so.
 	_shown = "" if tide.phase == TideClock.WARNING else tide.phase
 	_sheet = MeshInstance3D.new()
@@ -53,6 +59,9 @@ func setup(tide: LevelTide, water: Material) -> void:
 ## Once a frame (Level.update_local), after the tide itself has been advanced.
 func advance(delta: float) -> void:
 	_sheet.position.y = _tide.height
+	_mark = maxf(_tide.height, _mark - delta * DRYING)
+	if _ground:
+		_ground.set_shader_parameter("sea_mark", _mark)
 	if _tide.phase != _shown:
 		_shown = _tide.phase
 		_announce(_shown)
@@ -97,11 +106,11 @@ func _say(key: String, line: String) -> void:
 	_box.visible = true
 
 
-## A flat grid; the vertex colour of the water shader says that nothing flows.
+## A flat grid; the vertex colour of the water shader says that nothing flows and, by its alpha, that this is the sea.
 static func _make_sheet() -> ArrayMesh:
 	var verts := PackedVector3Array()
 	var cols := PackedColorArray()
-	var still := Color(0.5, 0.5, 0.0)
+	var still := Color(0.5, 0.5, 0.0, 0.0)
 	var step := REACH * 2.0 / CELLS
 	for j in CELLS:
 		for i in CELLS:

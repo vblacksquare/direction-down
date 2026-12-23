@@ -11,6 +11,12 @@ extends Node3D
 const CHUNK := 40
 ## Width of the sand beach round the water, metres.
 const SHORE := 2.5
+## The water's mesh is carried this many samples past the water the server knows, under the banks, so that the shader
+## alone decides where the water ends; a square takes part when some corner of it is less than BANK_LIP over the water.
+const BANK_REACH := 3
+const BANK_LIP := 0.12
+## The flow of a river is given to the samples this far past its half width (the mesh under the banks too).
+const FLOW_REACH := 4.0
 
 const GRASS_DARK := Color(0.2, 0.26, 0.15)
 const GRASS_MID := Color(0.31, 0.38, 0.2)
@@ -55,8 +61,12 @@ var paving := PackedFloat32Array()
 ## relic), 8 bit.
 var splat_a := PackedByteArray()
 var splat_b := PackedByteArray()
-## Flow of the water per sample (x, z), a unit vector along a river towards its mouth, zero on still water.
+## Flow of the water per sample (x, z), a unit vector along a river towards its mouth, zero on still water; shorter
+## towards the banks, where it runs slower.
 var flow := PackedVector2Array()
+## Where a sample lies along its river (metres downstream from where it enters the map) and across it (metres from the
+## middle, signed): the water mesh's UV, which the streaks on a river are drawn in. Zero on still water.
+var _course := PackedVector2Array()
 
 var _layout: LevelGenerator.Layout
 var _textured := false
@@ -71,6 +81,12 @@ var _group := -1
 var _normals := PackedVector3Array()
 var _chunks: Array = []
 var _water: Array = []
+## What the water and the wet ground read per sample (RGBA half: ground height, slope of the ground, height of the water
+## or far below, unused), and the texture of it.
+var _shore_image: Image
+var _shore_tex: ImageTexture
+## The air of the level as show_water was last told it.
+var _air: Dictionary = {}
 var _chunks_per_side := 0
 var _terrain_material: Material
 var _water_material: Material
@@ -446,19 +462,24 @@ func _add_chunk(idx: int) -> void:
 	add_child(mi)
 
 
-## The water: every metre square that has water on all four corners and ground below the surface on at least
-## one, flat at the surface height of its corners. Vertex colour: the flow (x, z in red and green, 0.5 is
-## still) and how fast it runs (blue).
-## The water's triangles (vertices, flow colours, normals), empty without water. Arithmetic alone: on a worker thread.
+## The water. The server's water (Layout.water) is carried BANK_REACH samples further under the banks, and every metre
+## square near the waterline gets two triangles at the height of its corners: where the water ends is decided by the
+## water shader, from the height of the ground under each pixel. Vertex colour: the flow (x, z in red and green, 0.5
+## is still), how fast it runs (blue) and alpha 1 (inland; the sea of TideView has 0). UV: `_course`.
+## The water's triangles, empty without water, and the shore map. Arithmetic alone: on a worker thread.
 func _water_arrays(_index: int = 0) -> void:
 	var n := _n
 	var half := _layout.outer_half()
-	var w := _layout.water
 	var t := _layout.terrain
-	var verts := PackedVector3Array()
-	var cols := PackedColorArray()
 	var none := LevelGenerator.WATER_NONE
 	_flow_field()
+	var spread := _spread_water()
+	var w: PackedFloat32Array = spread[0]
+	var levels: PackedFloat32Array = spread[1]
+	_make_shore_image(levels)
+	var verts := PackedVector3Array()
+	var cols := PackedColorArray()
+	var uvs := PackedVector2Array()
 	for j in n - 1:
 		for i in n - 1:
 			var k := j * n + i
@@ -468,17 +489,24 @@ func _water_arrays(_index: int = 0) -> void:
 			var we := w[k + n + 1]
 			if wa <= none or wb <= none or wc <= none or we <= none:
 				continue
-			if t[k] >= wa and t[k + 1] >= wb and t[k + n] >= wc and t[k + n + 1] >= we:
+			if minf(minf(t[k] - wa, t[k + 1] - wb), minf(t[k + n] - wc, t[k + n + 1] - we)) >= BANK_LIP:
 				continue
 			var x := -half + i
 			var z := -half + j
-			verts.append_array(PackedVector3Array([Vector3(x, wa, z), Vector3(x + 1, wb, z), Vector3(x + 1, we, z + 1),
-				Vector3(x, wa, z), Vector3(x + 1, we, z + 1), Vector3(x, wc, z + 1)]))
+			# A corner over a dip the server has dry goes under the ground, so that no water shows there.
+			var ya := wa if levels[k] > none or t[k] >= wa else t[k] - 0.2
+			var yb := wb if levels[k + 1] > none or t[k + 1] >= wb else t[k + 1] - 0.2
+			var yc := wc if levels[k + n] > none or t[k + n] >= wc else t[k + n] - 0.2
+			var ye := we if levels[k + n + 1] > none or t[k + n + 1] >= we else t[k + n + 1] - 0.2
+			verts.append_array(PackedVector3Array([Vector3(x, ya, z), Vector3(x + 1, yb, z), Vector3(x + 1, ye, z + 1),
+				Vector3(x, ya, z), Vector3(x + 1, ye, z + 1), Vector3(x, yc, z + 1)]))
 			var ca := _flow_colour(k)
 			var cb := _flow_colour(k + 1)
 			var cc := _flow_colour(k + n)
 			var ce := _flow_colour(k + n + 1)
 			cols.append_array(PackedColorArray([ca, cb, ce, ca, ce, cc]))
+			uvs.append_array(PackedVector2Array([_course[k], _course[k + 1], _course[k + n + 1], _course[k],
+				_course[k + n + 1], _course[k + n]]))
 	if verts.is_empty():
 		_water = []
 		return
@@ -490,10 +518,79 @@ func _water_arrays(_index: int = 0) -> void:
 	arrays[Mesh.ARRAY_VERTEX] = verts
 	arrays[Mesh.ARRAY_NORMAL] = normals
 	arrays[Mesh.ARRAY_COLOR] = cols
+	arrays[Mesh.ARRAY_TEX_UV] = uvs
 	_water = arrays
 
 
+## [the water carried BANK_REACH samples past its edge, at the height of its neighbours; the same, but far below where
+## that would put water over ground the server has dry].
+func _spread_water() -> Array:
+	var n := _n
+	var t := _layout.terrain
+	var none := LevelGenerator.WATER_NONE
+	var out := _layout.water.duplicate()
+	var front := PackedInt32Array()
+	for k in n * n:
+		if out[k] > none:
+			front.append(k)
+	var added := PackedInt32Array()
+	var around := [-n - 1, -n, -n + 1, -1, 1, n - 1, n, n + 1]
+	for step in BANK_REACH:
+		var next := {}
+		for k in front:
+			for d: int in around:
+				var o := k + d
+				if o >= 0 and o < n * n and out[o] <= none and absi((o % n) - (k % n)) <= 1:
+					next[o] = true
+		var heights := PackedFloat32Array()
+		var found := PackedInt32Array()
+		for o: int in next:
+			var sum := 0.0
+			var count := 0
+			for d: int in around:
+				var q := o + d
+				if q >= 0 and q < n * n and out[q] > none and absi((q % n) - (o % n)) <= 1:
+					sum += out[q]
+					count += 1
+			found.append(o)
+			heights.append(sum / count)
+		for i in found.size():
+			out[found[i]] = heights[i]
+		added.append_array(found)
+		front = found
+	var levels := out.duplicate()
+	for k in added:
+		if t[k] < out[k] - 0.02:
+			levels[k] = none
+	return [out, levels]
+
+
+## The shore map: ground height, its slope (rise per metre, over 4 m, so that the foam's lines run evenly) and the
+## water's height, one texel per sample.
+func _make_shore_image(levels: PackedFloat32Array) -> void:
+	var n := _n
+	var t := _layout.terrain
+	var data := PackedFloat32Array()
+	data.resize(n * n * 4)
+	for j in n:
+		var north := maxi(j - 2, 0) * n
+		var south := mini(j + 2, n - 1) * n
+		for i in n:
+			var k := j * n + i
+			var gx := (t[j * n + mini(i + 2, n - 1)] - t[j * n + maxi(i - 2, 0)]) * 0.25
+			var gz := (t[south + i] - t[north + i]) * 0.25
+			data[k * 4] = t[k]
+			data[k * 4 + 1] = sqrt(gx * gx + gz * gz)
+			data[k * 4 + 2] = levels[k]
+	_shore_image = Image.create_from_data(n, n, false, Image.FORMAT_RGBAF, data.to_byte_array())
+	_shore_image.convert(Image.FORMAT_RGBAH)
+
+
 func _add_water() -> void:
+	_shore_tex = ImageTexture.create_from_image(_shore_image)
+	_shore_image = null
+	_give_shore(_terrain_material)
+	_give_shore(_water_material)
 	if _water.is_empty():
 		return
 	var arrays := _water
@@ -508,15 +605,24 @@ func _add_water() -> void:
 	add_child(mi)
 
 
+func _give_shore(material: Material) -> void:
+	if material is ShaderMaterial and _shore_tex != null:
+		(material as ShaderMaterial).set_shader_parameter("shore_tex", _shore_tex)
+		(material as ShaderMaterial).set_shader_parameter("shore_half", _layout.outer_half())
+
+
 func _flow_colour(k: int) -> Color:
 	var f := flow[k]
 	return Color(f.x * 0.5 + 0.5, f.y * 0.5 + 0.5, minf(f.length(), 1.0), 1.0)
 
 
-## Fills `flow`: along each river, towards its low end, over the water and its banks; fades towards the edges.
+## Fills `flow` and `_course`: along each river, towards its low end, over the water and its banks; full speed in the
+## middle, a quarter of it at the water's edge.
 func _flow_field() -> void:
 	flow.resize(_n * _n)
 	flow.fill(Vector2.ZERO)
+	_course.resize(_n * _n)
+	_course.fill(Vector2.ZERO)
 	var best := PackedFloat32Array()
 	best.resize(_n * _n)
 	best.fill(1.0e9)
@@ -528,22 +634,41 @@ func _flow_field() -> void:
 		if pts.size() < 3:
 			continue
 		# Downstream is the way the water surface falls.
-		var sign_ := 1.0 if ys[0] >= ys[ys.size() - 1] else -1.0
-		for k in pts.size() - 1:
-			var dir := (pts[k + 1] - pts[k]).normalized() * sign_
-			var reach := hw[k] + 2.5
-			var i0 := maxi(floori(pts[k].x - reach + half), 0)
-			var i1 := mini(ceili(pts[k].x + reach + half), _n - 1)
-			var j0 := maxi(floori(pts[k].y - reach + half), 0)
-			var j1 := mini(ceili(pts[k].y + reach + half), _n - 1)
+		var down := ys[0] >= ys[ys.size() - 1]
+		if not down:
+			pts = pts.duplicate()
+			pts.reverse()
+			hw = hw.duplicate()
+			hw.reverse()
+		var last := pts.size() - 1
+		# The direction at every point, between the two pieces that meet there: it turns smoothly round the bends.
+		var turn := PackedVector2Array()
+		turn.resize(pts.size())
+		for k in pts.size():
+			turn[k] = (pts[mini(k + 1, last)] - pts[maxi(k - 1, 0)]).normalized()
+		var gone := 0.0
+		for k in last:
+			var a := pts[k]
+			var ab := pts[k + 1] - a
+			var length := ab.length()
+			var reach := maxf(hw[k], hw[k + 1]) + FLOW_REACH
+			var i0 := maxi(floori(minf(a.x, a.x + ab.x) - reach + half), 0)
+			var i1 := mini(ceili(maxf(a.x, a.x + ab.x) + reach + half), _n - 1)
+			var j0 := maxi(floori(minf(a.y, a.y + ab.y) - reach + half), 0)
+			var j1 := mini(ceili(maxf(a.y, a.y + ab.y) + reach + half), _n - 1)
 			for j in range(j0, j1 + 1):
 				for i in range(i0, i1 + 1):
-					var d := Vector2(-half + i, -half + j).distance_to(pts[k])
+					var p := Vector2(-half + i, -half + j)
+					var u := clampf((p - a).dot(ab) / (length * length), 0.0, 1.0)
+					var d := p.distance_to(a + ab * u)
 					var idx := j * _n + i
 					if d < reach and d < best[idx]:
 						best[idx] = d
-						# Slower at the banks, full speed in the middle.
-						flow[idx] = dir * (1.0 - LevelNoise.smooth(0.5, 1.0, d / reach) * 0.7)
+						var dir := turn[k].lerp(turn[k + 1], u).normalized()
+						var wide := lerpf(hw[k], hw[k + 1], u)
+						flow[idx] = dir * (1.0 - LevelNoise.smooth(0.25, 1.05, d / wide) * 0.75)
+						_course[idx] = Vector2(gone + u * length, d * signf(dir.cross(p - a)))
+			gone += length
 
 
 ## The terrain material: the texture-blending shader when the mods bring textures, else plain lit vertex colours
@@ -582,6 +707,7 @@ func _textured_material() -> Material:
 	m.set_shader_parameter("splat_origin", _layout.outer_half() + 0.5)
 	m.set_shader_parameter("splat_size", side)
 	GroundColors.apply(m)
+	_give_shore(m)
 	return m
 
 
@@ -602,6 +728,11 @@ func grass_texture() -> ImageTexture:
 ## The water of this level, for what draws more of it (TideView).
 func water_material() -> Material:
 	return _water_mat()
+
+
+## The ground of this level, for what wets more of it (TideView).
+func terrain_material() -> Material:
+	return _terrain_mat()
 
 
 ## One water material for the whole level (see water.gdshader).
@@ -628,15 +759,34 @@ func _water_mat() -> Material:
 					m.set_shader_parameter(key, tex[key])
 			m.set_shader_parameter("use_foam_map", tex.has("foam"))
 			m.set_shader_parameter("flip_green", 1.0 if bool(PlanetDef.dress("textures").get("flip_green", false)) else -1.0)
+			# The swell of the sea comes in from the side of the world it lies on.
+			if _layout.sea != Vector2.ZERO:
+				m.set_shader_parameter("swell_dir", -_layout.sea.normalized())
 			_water_material = m
+			_give_shore(m)
+			_paint_water()
 		_water_material.render_priority = Level.WATER_PRIORITY
 	return _water_material
 
 
-## The colour of the murk the surface mirrors from below.
-func show_water(color: Color) -> void:
-	if _water_material is ShaderMaterial:
-		(_water_material as ShaderMaterial).set_shader_parameter("under_color", color)
+## The air of the level (LevelAtmosphere) on the water: its colour, the sky it mirrors and how lively it is.
+func show_water(air: Dictionary) -> void:
+	_air = air
+	_paint_water()
+
+
+func _paint_water() -> void:
+	var m := _water_material as ShaderMaterial
+	if m == null or _air.is_empty():
+		return
+	var murk: Color = _air.water_color
+	m.set_shader_parameter("under_color", murk)
+	m.set_shader_parameter("shallow_color", Color(murk.r * 0.7, murk.g * 0.56, murk.b * 0.5))
+	m.set_shader_parameter("deep_color", Color(murk.r * 0.15, murk.g * 0.14, murk.b * 0.15))
+	m.set_shader_parameter("sky_color", _air.sky_horizon)
+	m.set_shader_parameter("waves", _air.water_waves)
+	m.set_shader_parameter("foam_amount", _air.water_foam)
+	m.set_shader_parameter("flow_rate", _air.water_flow)
 
 
 ## True when the shader compiled. Without a renderer (headless) nothing is compiled and it counts as fine; a

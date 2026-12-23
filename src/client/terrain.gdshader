@@ -37,6 +37,7 @@ uniform float normal_fade_end = 120.0;
 #include "res://src/client/meadow.gdshaderinc"
 #include "res://src/client/weather_surface.gdshaderinc"
 #include "res://src/client/painted_light.gdshaderinc"
+#include "res://src/client/shore_wet.gdshaderinc"
 
 varying vec3 world_pos;
 varying vec3 world_nrm;
@@ -217,8 +218,11 @@ void fragment() {
 	n = normalize(mix(n, vec3(rings.x, 1.0, rings.y), puddle));
 	NORMAL = normalize((VIEW_MATRIX * vec4(n, 0.0)).xyz);
 	damp = max(damp, weather_wet * (0.25 + 0.6 * bare));
+	// The strip the water has just left, darker and glossier than the damp of the land.
+	float soaked = shore_wetness(pos);
+	damp = max(damp, soaked);
 	float ash = settled(pos, nrm.y);
-	ALBEDO = weathered(col * COLOR.rgb * 1.5 * (1.0 - 0.2 * damp), pos, nrm.y) * (1.0 - 0.55 * puddle);
+	ALBEDO = weathered(col * COLOR.rgb * 1.5 * (1.0 - 0.2 * damp) * (1.0 - 0.24 * soaked), pos, nrm.y) * (1.0 - 0.55 * puddle);
 	ROUGHNESS = mix(mix(1.0, 0.6, damp), 0.06, puddle);
 	SPECULAR = mix(0.25 * damp * (1.0 - ash), 0.7, puddle);
 	AO = mix(1.0, clamp(occl, 0.0, 1.0), 0.5);

@@ -183,7 +183,7 @@ func build(run_seed: int, with_visuals: bool, info: Dictionary = {}, spread: boo
 		add_child(_weather_view)
 		if tide:
 			_tide_view = TideView.new()
-			_tide_view.setup(tide, _view.water_material())
+			_tide_view.setup(tide, _view.water_material(), _view.terrain_material())
 			add_child(_tide_view)
 
 
@@ -776,7 +776,7 @@ func show_air(p_air: Dictionary, with_sky: bool = true) -> void:
 		_ramp.gradient.set_color(1, air.tint)
 	_env.volumetric_fog_albedo = air.mist_color
 	if _view:
-		_view.show_water(air.water_color)
+		_view.show_water(air)
 	if _mist_mat:
 		_mist_mat.density = air.mist_density
 		_mist_mat.albedo = air.mist_color

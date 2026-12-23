@@ -307,7 +307,7 @@ The shader maps everything from world coordinates (the chunks leave no seams) an
   its relief. Grass, moss and straw take the colour of the meadow instead (`meadow_color` in `meadow.gdshaderinc`:
   broad withered patches with painted edges), the same the blades on them have; between the islands of grass lie a
   few bare spots of soil. Rock has a sample 5.3 times larger as light and shade, against visible repeats;
-* only damp stretches of bare ground have a faint sheen, nothing else shines;
+* only damp stretches of bare ground and the wet strip by the water have a faint sheen, nothing else shines;
 * the vertex colour is a near-neutral tone variation (x1.5) giving the large-scale patchiness.
 
 Per fragment: at most the sets that have weight (usually 2-3) at 6 fetches each close up, 3 far away; rock
@@ -316,21 +316,42 @@ carry the old vertex colours in a plain material.
 
 #### Water (`water.gdshader`)
 
-One material for every pond and river. Waves are two scrolling normal maps (`normal_large` 24 m swell,
-`normal_small` 5 m ripples), or sine waves without them. On a river they run with the current: the water mesh
-carries a flow vector per vertex (`TerrainView.flow`, along the river towards its low end, slower at the banks)
-and the maps are advected in two half-cycle phases cross-faded, so the scroll never stretches. The bed is read
-from the screen texture and bent by the waves (never to something standing in front of the water), and tinted by
-the depth the view ray crosses with a per-channel absorption (red first: murky green-grey); a fresnel reflection of
-the sky; foam on the shore from the depth buffer and on fast water from `foam` (or stripes). No SSR (too
-costly for the target hardware); the sky radiance gives the reflection.
+One material for every pond, the river and the sea of a planet with a tide. The mesh does not decide where the water
+ends: `TerrainView` carries the server's water three samples further under the banks (`BANK_REACH`; over a dip the
+server has dry it goes under the ground, so nothing shows wet that is not) and writes a **shore map**, one texel per
+metre: the height of the ground, its slope and the height of the water. The shader takes the depth under every pixel
+from it, so what is wet or deep for the game is exactly what it was.
+
+* **The edge**: thin and clear, the ground seen through it and darkening in three calm tones (to about 0.2 m, 0.45 m
+  and beyond), their borders broken by noise. The waterline wobbles by a few centimetres and laps up the bank and back:
+  the sea the most (the mesh is drawn 8 cm over the water for that), a river a little, a pond hardly.
+* **Foam**: soft lines that run towards the bank and fade out, of no even width (strong on the sea, faint on a river and
+  a pond), froth at the lapping edge, and a ring round whatever stands in the water, found from the depth buffer (little
+  water between it and the eye where the bed is well below).
+* **Current**: per vertex, the flow (`TerrainView.flow`, along the river towards its low end, turning smoothly round
+  the bends, a quarter of the speed at the water's edge) and where the sample lies along and across the course
+  (the mesh's UV). Two normal maps (`normal_large` 24 m, `normal_small` 5 m; sine waves without
+  them) are carried by the flow in two half-cycle phases, shifted from place to place so the river never pulses as one,
+  and pale streaks are drawn in the course's own coordinates, so they follow the bends and never slide over the bank.
+* **The sea** (vertex alpha 0, the sheet of `TideView`) has slow swells coming in from its open side. The ground the
+  tide leaves stays dark and wet, drying at 3 cm of height a second.
+* **The surface**: the sky at a low angle, sparse glints of the sun, calmer and rougher with distance against moire,
+  rain rings, a rougher face in the wind.
+* **The wet strip**: the terrain reads the same shore map (`shore_wet.gdshaderinc`) and is dark and faintly glossy just
+  over the water.
+
+The bed is read from the screen texture and bent by the waves (never to something standing in front of the water): one
+screen and two depth reads a pixel, as before, and it is the same on every graphics preset. No SSR (too costly for the
+target hardware); the sky radiance gives the reflection.
 
 Seen from below the surface is a rippling mirror of the murk, with the world above showing through the steeper one
 looks up. `UnderwaterView` (child of the player's camera) draws the rest once the lens touches the water: two passes over
 the screen take the red out and add the murk by the metres each view ray runs through water (`underwater_dim`,
 `underwater_haze`), so the waterline crosses the picture as the eye goes under; the bed gets a moving net of light; and
 `underwater_lens` makes the finished picture sway under the HUD (held still when camera shake is off in the settings).
-The colour and the clarity are `water_color` and `water_clarity` of `LevelAtmosphere`: a planet or a weather can change them.
+The colour and the clarity are `water_color` and `water_clarity` of `LevelAtmosphere`; the surface takes its tones from
+`water_color` too, and `water_waves`, `water_foam` and `water_flow` say how much it moves, how much foam it throws and how
+fast a river is seen to run: a planet, a weather or a mod's `level.atmosphere` can change them.
 
 #### Structures (`relic.gdshader`, `RelicMaterials`)
 
