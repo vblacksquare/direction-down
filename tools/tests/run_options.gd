@@ -276,6 +276,21 @@ func _check_world() -> void:
 	used.def_id = "barrel"
 	Hooks.emit("object.used", used)
 	_check("... a barrel is not", _world.enemies.alive_count, 4)
+	used.def_id = chest
+	# Strong enough for soldiers, with the alarm not yet raised.
+	var difficulty := _world.difficulty
+	_world.difficulty = 3.0
+	for i in 25:
+		Hooks.emit("object.used", used)
+	_check("the army does not come through a chest before its alarm", _soldiers(), 0)
+	for alarm: AlarmDef in Content.alarms.values():
+		_world.director.alarms.raised.append(alarm.id)
+	_world.enemies.clear()
+	for i in 25:
+		Hooks.emit("object.used", used)
+	_check("... and does once it is raised", _soldiers() > 0, true)
+	_world.director.alarms.reset()
+	_world.difficulty = difficulty
 
 	# The hunt: an elite every 45 seconds.
 	_world.enemies.clear()
@@ -334,6 +349,15 @@ func _check_mod() -> void:
 
 
 # --- Helpers -------------------------------------------------------------------
+
+## Soldiers of the army on the map.
+func _soldiers() -> int:
+	var found := 0
+	for i in _world.enemies.size:
+		if _world.enemies.alive[i] and _world.enemies.defs[_world.enemies.etype[i]].faction == "army":
+			found += 1
+	return found
+
 
 func _join(peer: int) -> Player:
 	var p := _world._create_player(peer, "T%d" % peer, false, Vector3(0.0, 0.1, 0.0))

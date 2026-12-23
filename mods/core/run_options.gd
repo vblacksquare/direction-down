@@ -162,8 +162,10 @@ func _reset_hunt(_ctx: Dictionary) -> void:
 func _spawn(world: World, at: Vector3, elite: String) -> void:
 	if world.enemies.alive_count >= world.director.max_enemies:
 		return
+	# Not the factions an alarm has yet to wake: the army does not come early through a chest.
 	var kinds: Array = Content.enemies.values().filter(func(e: EnemyDef) -> bool:
-		return e.min_difficulty <= world.difficulty and e.weight > 0.0 and e.boss.is_empty())
+		return e.min_difficulty <= world.difficulty and e.weight > 0.0 and e.boss.is_empty() \
+			and world.director.alarms.allows(e))
 	if kinds.is_empty():
 		return
 	var kind: EnemyDef = kinds[world.rng.randi() % kinds.size()]
