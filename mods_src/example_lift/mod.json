@@ -1,0 +1,11 @@
+{
+	"id": "example_lift",
+	"name": "Example: Lift, ferry and sled (moving platforms)",
+	"version": "1.0.0",
+	"author": "Direction Down",
+	"api": "1.18",
+	"side": "both",
+	"entry": "main.gd",
+	"languages": ["ru"],
+	"description": "Пример: лифт, поворачивающийся паром и ховер-сани, за руль которых можно сесть."
+}
