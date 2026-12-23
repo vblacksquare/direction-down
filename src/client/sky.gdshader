@@ -51,10 +51,14 @@ void sky() {
 	vec3 sd = normalize(sun_dir);
 	vec3 pd = normalize(planet_dir);
 	float ang = acos(clamp(dot(d, pd), -1.0, 1.0));
-	float halo = (1.0 - smoothstep(planet_radius, planet_radius * 1.5, ang)) * 0.28;
-	col += atmosphere_color * halo * smoothstep(-0.05, 0.15, h);
+	// planet_radius 0: no world in the sky (and no smoothstep between two equal edges).
+	if (planet_radius > 0.0) {
+		float halo = (1.0 - smoothstep(planet_radius, planet_radius * 1.5, ang)) * 0.28;
+		col += atmosphere_color * halo * smoothstep(-0.05, 0.15, h);
+	}
 	if (ang < planet_radius) {
-		vec3 right = normalize(cross(pd, vec3(0.0, 1.0, 0.0)));
+		// The small shift keeps a world straight overhead from being a normalize() of nothing.
+		vec3 right = normalize(cross(pd, vec3(0.0, 1.0, 0.0)) + vec3(0.00001, 0.0, 0.0));
 		vec3 up = cross(right, pd);
 		vec2 q = vec2(dot(d, right), dot(d, up)) / sin(planet_radius);
 		float z = sqrt(max(1.0 - dot(q, q), 0.0));
@@ -65,7 +69,7 @@ void sky() {
 		vec3 surf = mix(planet_light, planet_land, land * 0.8);
 		surf = mix(surf, planet_light * 0.8, bands * 0.4);
 		vec3 pc = mix(planet_dark, surf, lit);
-		pc += atmosphere_color * pow(1.0 - z, 3.0) * (0.25 + 0.75 * lit);
+		pc += atmosphere_color * pow(max(1.0 - z, 0.0), 3.0) * (0.25 + 0.75 * lit);
 		float edge = 1.0 - smoothstep(planet_radius * 0.985, planet_radius, ang);
 		col = mix(col, pc, edge * 0.92);
 	}
