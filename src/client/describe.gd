@@ -86,6 +86,14 @@ static func effect(def: EffectDef, stacks: int) -> PackedStringArray:
 	return lines
 
 
+## {rule_id} in a text: what that rule stands at now.
+static func _rule_numbers() -> Dictionary:
+	var out := {}
+	for id: String in Dials.rules():
+		out[id] = number(Dials.of(id))
+	return out
+
+
 ## Full item description (BBCode): stat bonuses for `stacks` copies, the behaviour text with its
 ## numbers, the lore in italics (unless `with_lore` is off). Parts without a translation are left out.
 static func item(def: ItemDef, stacks: int, with_lore: bool = true) -> String:
@@ -106,7 +114,7 @@ static func item(def: ItemDef, stacks: int, with_lore: bool = true) -> String:
 				amount(float(def.mana_stats[stat_id]) * stacks, stat.unit, true)])
 	var desc := t(def.desc_key)
 	if desc != def.desc_key:
-		lines.append(desc.format(_numbers(def, stacks)))
+		lines.append(desc.format(_numbers(def, stacks)).format(_rule_numbers()))
 	var lore := t(def.lore_key)
 	if with_lore and lore != def.lore_key:
 		lines.append("[i]%s[/i]" % lore)

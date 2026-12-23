@@ -92,10 +92,10 @@ func _check_death() -> void:
 
 func _check_late_join() -> void:
 	_world._reset_run()
-	_world.run_time = Spectators.LATE_JOIN_GRACE
+	_world.run_time = Dials.of("late_join_grace")
 	var early := _join(4, "Early")
 	_check("within the grace: spawns alive", [early.alive, early.waiting], [true, false])
-	_world.run_time = Spectators.LATE_JOIN_GRACE + 1.0
+	_world.run_time = Dials.of("late_join_grace") + 1.0
 	_spectating.clear()
 	var living := _world.alive_player_count()
 	var harder := _world._compute_difficulty()
@@ -109,7 +109,7 @@ func _check_late_join() -> void:
 
 	_world.spectators.late_join_grace = 1000.0
 	_check("the grace can be changed", _join(6, "Slow").alive, true)
-	_world.spectators.late_join_grace = Spectators.LATE_JOIN_GRACE
+	_world.spectators.late_join_grace = -1.0  # the rule again
 	for id in [4, 5, 6]:
 		_leave(id)
 

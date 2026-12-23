@@ -9,8 +9,6 @@ extends RefCounted
 ## Test switch (--test-boss or --test-boss=HEALTH_MULT): players appear by the boss point and the fight
 ## starts when the first one joins, also in every new run.
 
-## How close to the point a player activates it, metres.
-const ACTIVATE_RANGE := 4.0
 ## Where --test-boss puts the players, metres from the point.
 const TEST_DISTANCE := 3.0
 ## Seconds between health updates to the clients.
@@ -63,7 +61,8 @@ func try_activate(p: Player) -> bool:
 	if stage != "idle" or world.run_over or not p.alive or not GameModeDef.now().boss:
 		return false
 	var at := point()
-	if Vector2(p.position.x - at.x, p.position.z - at.z).length() > ACTIVATE_RANGE or absf(p.position.y - at.y) > 3.0:
+	if Vector2(p.position.x - at.x, p.position.z - at.z).length() > Dials.of("boss_activate_range") \
+			or absf(p.position.y - at.y) > 3.0:
 		return false
 	return activate({"kind": "player", "id": p.peer_id})
 

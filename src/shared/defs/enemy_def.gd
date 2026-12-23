@@ -58,7 +58,7 @@ var jump_height := 0.0
 ## "health_per_player", "health_per_difficulty": extra health per further player / point of difficulty,
 ## "arrival": EnemyAttackDef id of the blow it arrives with, "director_rate": the director's pace meanwhile,
 ## "finale": what its death leads to, "victory" or "evacuation" (hook "finale.start"), "evacuation": changes to
-## Evacuation.DEFAULTS}
+## Evacuation.defaults}
 var boss: Dictionary = {}
 ## func(turn: EnemyTurn) -> bool. Server only: decides where the enemy goes and what it does, at every update of it
 ## while a player lives. False leaves this update to the game's own behaviour.

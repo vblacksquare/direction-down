@@ -21,6 +21,8 @@ var director := true
 var planet := ""
 ## Dial id -> value while this mode is played (Dials).
 var dials: Dictionary = {}
+## Rule id -> value while this mode is played (Dials.RULES).
+var rules: Dictionary = {}
 ## Hook -> handler, as for ModApi.on.
 var hooks: Dictionary = {}
 var mod_id := ""
@@ -35,6 +37,7 @@ func _init(d: Dictionary = {}, p_mod_id: String = "") -> void:
 	director = bool(d.get("director", true))
 	planet = str(d.get("planet", ""))
 	dials = d.get("dials", {})
+	rules = d.get("rules", {})
 	hooks = d.get("hooks", {})
 	mod_id = p_mod_id
 
@@ -50,6 +53,12 @@ static func select(mode_id: String) -> void:
 		if known.has(id):
 			own[id] = float(current.dials[id])
 	Dials.set_all(own, "mode")
+	var known_rules := Dials.rules()
+	var ruled := {}
+	for id: String in current.rules:
+		if known_rules.has(id):
+			ruled[id] = float(current.rules[id])
+	Dials.set_all_rules(ruled, "mode")
 
 
 static func now() -> GameModeDef:

@@ -27,4 +27,5 @@ static func compute(base: Dictionary, items: Dictionary) -> Dictionary:
 
 ## Fraction of physical damage blocked by armor (Dota 2 formula; negative armor amplifies).
 static func armor_reduction(armor: float) -> float:
-	return (0.06 * armor) / (1.0 + 0.06 * absf(armor))
+	var strength := Dials.of("armor_strength")
+	return (strength * armor) / (1.0 + strength * absf(armor))

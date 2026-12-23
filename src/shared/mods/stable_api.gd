@@ -31,6 +31,8 @@ const LIST := {
 		"stages": "Server: Stages",
 		"hud": "Client: the HUD, or null",
 		"set_dial": "Server: turns a dial (Dials) for one source until the run ends; 1 takes it back",
+		"set_rule": "Server: sets a rule (Dials) for one source until the run ends",
+		"reset_rule": "Server: takes a source's value of a rule back",
 		"set_body": "Server: the size and the pace of time of one body, as multipliers: `{\"size\": 2.0, \"time\": 0.5}`",
 		"size_of_player": "How many times as big as usual a player is",
 		"after": "Server: calls `fn` later in match time",
@@ -143,6 +145,8 @@ const LIST := {
 	"Dials": ["res://src/shared/dials.gd", "static, on both sides; the server turns them", {
 		"of": "What a dial stands at: the product of all who turn it, 1 by default",
 		"set_value": "Turns one for one source; `world.set_dial` is the same", "limits": "Every dial -> [least, most]",
+		"set_rule": "`world.set_rule` is the same", "reset_rule": "`world.reset_rule` is the same",
+		"rules": "Every rule -> [default, least, most]",
 	}],
 	"PlayerMotor": ["res://src/shared/player_motor.gd", "static, on both sides", {
 		"tuned": "One of `TUNING` for these stats", "burst": "A dash", "limit_speed": "Holds the speed down for a time",

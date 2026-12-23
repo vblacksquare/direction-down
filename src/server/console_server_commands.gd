@@ -70,6 +70,8 @@ static func list() -> Array[CommandDef]:
 		["speed", "factor:float=1", _speed],
 		["dial", "dial:dial value?:word", _dial],
 		["dials", "", _dials],
+		["rule", "rule:rule value?:word", _rule],
+		["rules", "", _rules],
 		["weather", "weather?:weather", _weather],
 		["pause", "", _pause],
 		["resume", "", _resume],
@@ -607,6 +609,30 @@ static func _dials(_ctx: Dictionary) -> String:
 	var range := Dials.limits()
 	for id: String in range:
 		lines.append("%s %s  (%s-%s)" % [id, _num(Dials.of(id)), _num(range[id][0]), _num(range[id][1])])
+	return "\n".join(lines)
+
+
+## Without a value: what it stands at. "reset": without what the console set.
+static func _rule(ctx: Dictionary) -> Variant:
+	var id: String = ctx.args.rule
+	var text: Variant = ctx.args.value
+	if text != null:
+		if text == "reset":
+			Dials.reset_rule(id, "console")
+		elif str(text).is_valid_float() and is_finite(float(text)):
+			var limits: Array = Dials.rules()[id]
+			Dials.set_rule(id, clampf(float(text), limits[1], limits[2]), "console")
+		else:
+			return Commands.error("CONSOLE_NOT_NUMBER", [text])
+	return _value(id, _num(Dials.of(id)))
+
+
+static func _rules(_ctx: Dictionary) -> String:
+	var lines := PackedStringArray()
+	var all := Dials.rules()
+	for id: String in all:
+		lines.append("%s %s  (%s; %s-%s)  %s" % [id, _num(Dials.of(id)), _num(all[id][0]), _num(all[id][1]),
+			_num(all[id][2]), TranslationServer.translate(Dials.rule_desc_key(id))])
 	return "\n".join(lines)
 
 

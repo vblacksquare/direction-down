@@ -4,19 +4,17 @@ extends RefCounted
 ## or it joined a run that was already under way (Player.waiting: it has no body). Either way it is no
 ## target and counts for nothing, and World.revive_player or the next run brings it back.
 
-## A new player joining this far into the run or earlier spawns alive, so that friends who load slowly are
-## not punished, seconds of run time. --late-join-grace=SEC changes it.
-const LATE_JOIN_GRACE := 60.0
-
 var world: World
-var late_join_grace := LATE_JOIN_GRACE
+## A new player joining this far into the run or earlier spawns alive, so that friends who load slowly are
+## not punished, seconds of run time: the rule "late_join_grace", unless --late-join-grace=SEC fixes it (>= 0).
+var late_join_grace := -1.0
 ## Run time at which the run's first player entered; negative while nobody has played this run.
 var _run_started_at := -1.0
 
 
 func _init(p_world: World) -> void:
 	world = p_world
-	late_join_grace = float(Net.arg("late-join-grace", str(LATE_JOIN_GRACE)))
+	late_join_grace = float(Net.arg("late-join-grace", "-1"))
 
 
 ## For a new run.
@@ -32,7 +30,8 @@ func entered(p: Player, returning: bool) -> void:
 		_run_started_at = world.run_time
 	if world.run_over:
 		return
-	if not returning and world.run_time - _run_started_at > late_join_grace:
+	var grace := late_join_grace if late_join_grace >= 0.0 else Dials.of("late_join_grace")
+	if not returning and world.run_time - _run_started_at > grace:
 		p.alive = false
 		p.waiting = true
 		p.hp = 0.0

@@ -165,12 +165,12 @@ func _check_shielded() -> void:
 	var hp := e.hp[i]
 	Combat.deal(_world, {"kind": "none", "id": 0}, body, 10.0, "pure", 0.0)
 	_check("... which soaks up damage", e.hp[i], hp)
-	for t in int(BarrierPulse.DURATION / DT) + 2:
+	for t in int(Dials.of("barrier_pulse_time") / DT) + 2:
 		e._step_barriers(i, DT)
 	_check("... runs out", Barriers.amount(_world, body), 0.0)
-	_pulse(BarrierPulse.PERIOD - BarrierPulse.DURATION)
+	_pulse(Dials.of("barrier_pulse_period") - Dials.of("barrier_pulse_time"))
 	_check("... and is not back before the period", Barriers.amount(_world, body), 0.0)
-	_pulse(BarrierPulse.DURATION + 1.0)
+	_pulse(Dials.of("barrier_pulse_time") + 1.0)
 	_check("... comes back after it", Barriers.amount(_world, body) > 0.0, true)
 	_reset()
 

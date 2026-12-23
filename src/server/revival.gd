@@ -2,13 +2,8 @@ class_name Revival
 extends RefCounted
 ## Server: living players bring fallen teammates back by standing next to the body and holding the interact
 ## key. How far that has come is Player.revive_progress of the fallen one, which clients get with its snapshot.
-
-## Seconds the key has to be held.
-const TIME := 4.0
-## How close to the body the reviver has to stay, metres.
-const RANGE := MapObjects.RANGE
-## Share of its health the fallen player gets back.
-const HEALTH := 0.5
+## The rules "revive_time", "revive_range" and "revive_health" (Dials) say how long, how near and with how much health;
+## the hook "revive.compute" says it body by body.
 
 var world: World
 ## Reviver's peer id -> the fallen player's: a reviver between two bodies stays with the one it began with.
@@ -27,8 +22,9 @@ func clear() -> void:
 
 ## Whether `fallen` left a body that `p` can reach. One who joined late (Player.waiting) has none.
 static func in_reach(p: Player, fallen: Player) -> bool:
+	var reach := Dials.of("revive_range")
 	return p.alive and not fallen.alive and not fallen.waiting \
-		and p.position.distance_squared_to(fallen.position) <= RANGE * RANGE
+		and p.position.distance_squared_to(fallen.position) <= reach * reach
 
 
 ## The nearest fallen player `p` could revive from where it stands, or null. Clients ask too, for the hint.
@@ -61,7 +57,12 @@ func step(delta: float) -> void:
 		if not helped.has(p.peer_id):
 			p.revive_progress = 0.0
 			continue
-		p.revive_progress = minf(p.revive_progress + delta / TIME, 1.0)
+		var by := {"kind": "player", "id": helped[p.peer_id]}
+		var target := {"kind": "player", "id": p.peer_id}
+		var ctx := {"world": world, "player": by, "target": target, "time": Dials.of("revive_time"),
+			"health": Dials.of("revive_health")}
+		if Hooks.has_handlers("revive.compute"):
+			Hooks.emit("revive.compute", ctx)
+		p.revive_progress = minf(p.revive_progress + delta / maxf(float(ctx.time), 0.01), 1.0)
 		if p.revive_progress >= 1.0:
-			world.revive_player({"kind": "player", "id": p.peer_id},
-				{"kind": "player", "id": helped[p.peer_id]}, HEALTH, true)
+			world.revive_player(target, by, clampf(float(ctx.health), 0.0, 1.0), true)
