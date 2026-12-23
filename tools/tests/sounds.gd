@@ -58,10 +58,14 @@ func _named() -> Array:
 	var out: Array = ["boss_roar", "item_drop"]
 	for group: Array in [[Content.abilities, ["sound"]], [Content.enemies, ["attack_sound", "death_sound"]],
 			[Content.projectiles, ["hit_sound"]], [Content.rarities, ["pickup_sound"]], [Content.map_objects, ["sound"]],
-			[Content.effects, ["sound"]], [Content.weathers, ["sound", "thunder_sound"]], [Content.enemy_attacks, ["warn_sound", "hit_sound"]]]:
+			[Content.effects, ["sound"]], [Content.weathers, ["sound", "thunder_sound"]], [Content.enemy_attacks, ["warn_sound", "hit_sound"]],
+			[Content.alarms, ["sound"]]]:
 		for def: Variant in (group[0] as Dictionary).values():
 			for field: String in group[1]:
 				out.append(def.get(field))
+	for def: EnemyDef in Content.enemies.values():
+		out.append(def.guard.get("sound", ""))
+		out.append(def.aura.get("sound", ""))
 	for def: AbilityDef in Content.abilities.values():
 		if def.weapon:
 			out.append(def.weapon.loop_sound)

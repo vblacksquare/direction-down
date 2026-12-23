@@ -332,8 +332,9 @@ api.on("profile.recorded", func(ctx: Dictionary) -> void:
 
 ## Enemies
 
-An enemy is a definition; the director starts buying it once `min_difficulty` is reached. It needs no code, and
-the name is `ENEMY_<ID>` in `lang/ru.json`. It can carry any item (see [Elites](#elites) and Bosses).
+An enemy is a definition; the director starts buying it once `min_difficulty` is reached (and, for a faction an
+[alarm](#factions-shields-auras-and-alarms) wakes, once that alarm is up). It needs no code, and
+the name is `ENEMY_<ID>` in `lang/ru.json`; `ENEMY_<ID>_LORE` adds a line shown in the player's statistics. It can carry any item (see [Elites](#elites) and Bosses).
 
 ```gdscript
 api.enemy({"id": "spiker", "health": 40.0, "speed": 6.0, "damage": 8.0, "attack_range": 1.8, "attack_cooldown": 1.2,
@@ -400,6 +401,88 @@ func _pop(world: World, death: Dictionary) -> bool:
 ```
 
 For an enemy of the game: `Content.enemies["spider"].death = "none"`, also from a `client` mod.
+
+### Factions, shields, auras and alarms
+
+The natives' army of the game is made of these; it is all in `mods/core/army.gd`, a good file to copy from
+(since API 1.8).
+
+**A shield.** `guard` on an enemy makes it cover itself and those behind it: a direct hit of a player coming from its
+front loses `reduction` of its damage. The shield turns with the enemy, so turn it slowly in a `behavior` and players
+get round it. Damage over time goes through, and a stunned or flung bearer covers nobody.
+
+```gdscript
+api.enemy({"id": "wall", "guard": {"angle": 65.0,  # half angle of the front, for hits on the bearer itself, degrees
+	"width": 3.2, "reach": 5.0,  # of the shield, and how far behind it others are covered, metres
+	"reduction": 0.75, "sound": "army_block",
+	"vfx": "burst", "look": {"color": Color(0.3, 0.9, 1.0), "size": 0.7}}})  # an effect and what it is told
+```
+
+**An aura** is a pulse every few seconds that heals and strengthens the enemies round its owner (bosses and other aura
+bearers are left out):
+
+```gdscript
+api.enemy({"id": "drummer", "aura": {"every": 4.0, "radius": 9.0, "count": 12,
+	"heal": 0.08,  # share of each one's full health
+	"effect": "rallied", "duration": 4.5,  # an EffectDef
+	"sound": "army_rally", "vfx": "shockwave", "look": {"duration": 1.6},
+	"rooted": 0.6}})  # seconds the bearer stands for it
+```
+
+**Alarms.** `faction` names an enemy's side. An alarm goes up once a run, when difficulty reaches it: from then on the
+director buys the factions it wakes, and picks others more or less often. Players hear its `sound` over the whole map,
+see `message_key` on the HUD, flares rising and a mark by the difficulty.
+
+```gdscript
+api.alarm({"id": "machines", "difficulty": 3.0, "factions": ["machine"], "weights": {"fauna": 0.5},
+	"squad": {"spider_bot": 2}, "per_player": 0.5,  # come at once as it goes up, paid out of the director's credits
+	"message_key": "ALARM_MACHINES", "sound": "alarm_horn", "color": Color(0.3, 0.9, 1.0), "flares": 6})
+api.enemy({"id": "spider_bot", "faction": "machine"})  # not bought before the alarm
+```
+
+An enemy without a faction, or of one no alarm wakes, is never held back. The game's alarm is `natives`
+(`Content.alarms["natives"].difficulty = 1.5` brings the army sooner; its enemies still have their own
+`min_difficulty`), the factions are `fauna` and `army`, and the rule `alarm_difficulty_scale` moves every alarm.
+On the server `world.director.alarms.raise(id)` raises one now; hooks `alarm.raise` (change the `squad`, or cancel)
+and `alarm.raised`. Hooks `enemy.guard` and `enemy.aura` see each blocked hit and each pulse.
+
+## Camps
+
+A camp stands on a level from its start: guards that stay round it, a core that calls more of them while the camp is
+fighting, and a locked cache that opens once all are dead. The game's nests and outposts are in `mods/core/camps.gd`
+(since API 1.8).
+
+```gdscript
+api.enemy({"id": "totem", "health": 400.0, "speed": 0.0, "weight": 0.0,  # weight 0: the director never buys it
+	"control_resist": 100.0, "behavior": func(_turn: EnemyTurn) -> bool: return true})  # it stands and does nothing
+api.map_object({"id": "totem_cache", "model": "models/chest.glb", "mark": "", "cost": 0.0, "per_player": true,
+	"rarities": {"green": 80.0, "red": 20.0},
+	"can_use": func(_w: World, _p: Player, o: Dictionary) -> String:
+		return "" if o.state.get("open", false) else "HUD_CAMP_LOCKED"})
+api.camp({"id": "grove", "count": 2, "core": "totem", "guards": {"spider": 8}, "cache": "totem_cache", "gold": 40.0,
+	"reinforce": {"every": 10.0, "squad": {"wisp": 2}, "max": 4, "waves": 3, "sound": "army_rally"},
+	"color": Color(0.3, 0.9, 1.0), "mark": "nest", "cleared_key": "CAMP_GROVE_CLEARED"})
+```
+
+| Field | Default | What it is |
+|---|---|---|
+| `count` | 1 | How many a level gets (times the rule `camp_count_scale`) |
+| `min_from_start`, `spacing` | 35, 35 | Metres from the middle of the map and from another camp |
+| `guards`, `per_player` | {}, 0.5 | Enemy id -> how many; that share more for every player after the first |
+| `core` | "" | The thing in the middle, an enemy; the camp is cleared when it and every guard are dead |
+| `radius`, `wake`, `leash` | 6, 22, 32 | Ring they stand on; how near a player wakes them (so does hurting one); how far they go |
+| `cache`, `gold` | "", 0 | MapObjectDef of the reward; currency at difficulty 1 shared as the camp is cleared |
+| `reinforce` | {} | `every`, `first`, `squad` (id -> count), `max` alive at once, `waves` in all, `sound`, `vfx`, `look` |
+| `color`, `mark` | orange, "nest" | Its minimap mark ("nest" or "outpost"), shown once a player has come within 45 m |
+| `name_key`, `cleared_key` | `CAMP_<ID>`, `CAMP_<ID>_CLEARED` | Translation keys |
+| `placement` | — | `func(level, rng) -> Variant`: where its middle goes, null to leave it out |
+
+To change the game's camps: `Content.camps["outpost"].count = 4`. Camps appear only in modes with a director, and
+together put at most a third of the server's enemy limit on the map (one that does not fit waits). A
+guard waits at the strength of the run's start and is brought up to the present difficulty (health and items) as
+its camp first wakes. On the server, `world.camps.list` holds the camps of the level and
+`world.camps.add(id, position)` puts one more, from a `camp.place` handler. Hooks: `camp.place` (move, change or
+cancel), `camp.call` (change the `squad` the core calls), `camp.cleared`.
 
 ## Level pieces
 
@@ -1248,13 +1331,17 @@ server decides who is still inside. `shape`:
 
 | Shape | What it does | Keys besides `damage`, `damage_type`, `windup`, `cooldown`, `recover`, `min_range`, `max_range` |
 | --- | --- | --- |
-| `circle` | Round the enemy, or under each player with `"at": "players"` (up to `count`) | `radius`, `height` (> 0: can be jumped over), `at`, `count` |
+| `circle` | Round the enemy, under each player with `"at": "players"` (up to `count`), or under the nearest one with `"at": "target"` | `radius`, `height` (> 0: can be jumped over), `at`, `count` |
 | `cone` | In front, towards the nearest player | `reach`, `angle` (half angle) |
 | `leap` | A circle where the nearest player stands; the enemy jumps there | `radius` |
+| `dive` | A circle where the nearest player stands; in the last `duration` seconds of the windup the enemy swoops down into it, and stays low while it recovers (flyers) | `radius`, `duration` (of the swoop), `recover` |
 | `beams` | Beams turning round the enemy for `duration` seconds, to be jumped over | `count`, `length`, `width`, `spin` (°/s), `beam_height`, `duration` |
 | `summon` | Enemies appear round it | `summon` (id → number for one player), `per_player` |
 | `wave` | A blow on the ground ahead, then a ring running out from it over the ground (not up cliffs), to be jumped over | `reach` (how far ahead), `radius` (of the blow), `length`, `width`, `duration` (of the ring), `height`, `wave_damage` (of the ring; left out: `damage`) |
 | `vines` | Seizes the nearest enemies, holds them up and throws them at the players in turn; bosses are never taken | `radius` (how far it reaches), `count`, `per_player`, `duration` (of all `count` throws), `summon` (whom it pulls out of the ground when too few are near), `throws` (id of the `circle` attack a thrown enemy comes down as) |
+
+**A lobbed shell.** `"lob": "<projectile id>"` shows that projectile arcing from the caster into the first circle over
+the windup. It is only a picture: the circle is what hits.
 
 **Knockback.** `knock` and `knock_up` (m/s, along the ground and up) fling the players an attack of any shape hits. With
 `"shove": true` it flings the other enemies in it too, without hurting them; wide ones and those with `control_resist` fly
@@ -1423,6 +1510,8 @@ console's stay. A value outside the limits is kept within them.
 | `enemy_item_chance_per_difficulty` | 0.15 | 0-1 | Chance of one item roll, for each point of difficulty above 1 |
 | `enemy_item_chance_max` | 0.8 | 0-1 | ... at most |
 | `enemy_item_rolls_per_difficulty` | 1 | 0-5 | Item rolls of an enemy for each point of difficulty |
+| `alarm_difficulty_scale` | 1 | 0.1-100 | Alarms go up at their difficulty times this |
+| `camp_count_scale` | 1 | 0-5 | Nests and outposts on a level: their counts times this |
 | `enemy_attack_pause` | 1.2 | 0-30 | Seconds between two attacks of one enemy |
 | `enemy_attack_first_delay` | 1 | 0-30 | ... and before its first |
 | `enemy_beam_rehit` | 0.8 | 0.1-30 | Seconds before a beam hits the same player again |
@@ -1726,6 +1815,13 @@ during a run unless a handler lowers it.
 | `evacuation.leave` | `world, player, time` (mutable: seconds until departure), `cancel`: a player in the zone wants to leave, the void fog is about to come |
 | `evacuation.end` | `world, saved, lost` (peer ids of the living in the zone and outside): the countdown is over, those in the zone are gone; the ship burns the sector, then the run ends or, on a journey, goes on. `home` (mutable, a journey only): true ends the run as won, false flies to the next planet |
 | `enemy.telegraph` | `world, enemy` (slot, -1 for none), `attack` (id), `telegraph` (mutable: what the players are shown and what will be hit), `cancel` |
+| `enemy.guard` | `world, enemy` (the shield bearer's slot), `target` (slot), `attacker, reduction` (mutable), `cancel`: a shield weakens a hit (EnemyDef.guard) |
+| `enemy.aura` | `world, enemy` (slot), `targets` (mutable: the slots it reaches), `cancel`: an aura pulses (EnemyDef.aura) |
+| `alarm.raise` | `world, alarm` (id), `squad` (mutable: enemy id -> how many come at once), `cancel`: the planet is about to raise an alarm (AlarmDef) |
+| `camp.place` | `world, camp` (id, mutable), `position` (mutable), `cancel`: a camp is about to be put on a new level (CampDef) |
+| `camp.call` | `world, id, camp`, `squad` (mutable: enemy id -> how many), `cancel`: a camp's core is about to call reinforcements |
+| `camp.cleared` | `world, id, camp, position`: every guard and the core of a camp are dead, its cache is open |
+| `alarm.raised` | `world, alarm` (id): the alarm is up, the director buys what it woke |
 | `enemy.strike` | `world, enemy, attack, telegraph, cancel`: a telegraphed attack lands |
 | `run.started` | `world, seed`: the first tick of a run, its players and map objects are there: drop what you kept of the last run and start your timers (`world.after`) |
 | `run.tick` | `world, delta, time` (seconds of the run): 60 times a second while the run goes on, not while it is paused, over or in the lobby |

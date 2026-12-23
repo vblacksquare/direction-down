@@ -39,6 +39,9 @@ another enemy after the first one's death: compare `gen` before using one you ke
 | `var local_player: Player` | Client: this computer's Player, or null |
 | `var level: Level` | The Level; another node after a change of level |
 | `var enemies: EnemyWorld` | Server: EnemyWorld |
+| `var director: Director` | Server: Director |
+| `var enemy_roles: EnemyRoles` | Server: EnemyRoles, the shields and auras of enemies |
+| `var camps: Camps` | Server: Camps |
 | `var projectiles: ProjectileWorld` | Server: ProjectileWorld |
 | `var thrown: ThrownWeapons` | Server: ThrownWeapons |
 | `var objects: MapObjects` | MapObjects |
@@ -173,6 +176,42 @@ Client: visual effects by id, see `api.vfx`.
 | `func throw_at(i: int, at: Vector3, seconds: float) -> bool` | Throws it to a place, where it lands after so many seconds; false for a boss |
 | `func hold(i: int, at: Vector3, seconds: float, pull: float = 0.0) -> bool` | Lifts it to a place in the air and holds it there for a time; false for a boss |
 | `func nearest(p: Vector3, radius: float, count: int, exclude: Array = []) -> Array[int]` | Slots round a point, nearest first |
+
+### Director
+
+`world.director`.
+
+| Member | |
+| --- | --- |
+| `var alarms: Alarms` | Its Alarms |
+
+### Alarms
+
+`world.director.alarms`.
+
+| Member | |
+| --- | --- |
+| `var raised: Array[String]` | Ids of the alarms that are up |
+| `func raise(id: String) -> bool` | Raises an alarm now, whatever the difficulty |
+| `func allows(def: EnemyDef) -> bool` | Whether the director may buy an enemy |
+
+### EnemyRoles
+
+`world.enemy_roles`.
+
+| Member | |
+| --- | --- |
+| `func guard_near(p: Vector3, reach: float, but: int = -1) -> int` | The nearest living shield bearer within a distance, -1 for none |
+| `func covers(slot: int, shield: Dictionary, from: Vector3, at: Vector3, own: bool) -> bool` | Whether a shield bearer's shield stands between a hit and an enemy |
+
+### Camps
+
+`world.camps`.
+
+| Member | |
+| --- | --- |
+| `var list: Array[Dictionary]` | The camps of the level |
+| `func add(kind: String, center: Vector3) -> int` | Puts one more camp, from a camp.place handler |
 
 ### Level
 

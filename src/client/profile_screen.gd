@@ -114,7 +114,12 @@ func _counts(title: String, counts: Dictionary) -> void:
 	ids.sort_custom(func(a: String, b: String) -> bool: return counts[a] > counts[b])
 	for id: String in ids:
 		var def: EnemyDef = Content.enemies.get(id)
-		_row(grid, Describe.label(def.name_key, id) if def else id, str(counts[id]))
+		var row := _row(grid, Describe.label(def.name_key, id) if def else id, str(counts[id]))
+		# A line about it, where the game or a mod has one.
+		var lore := def.name_key + "_LORE" if def else ""
+		if def and tr(lore) != lore:
+			row.tooltip_text = tr(lore)
+			row.mouse_filter = Control.MOUSE_FILTER_PASS
 
 
 func _section(text: String) -> Label:
@@ -130,7 +135,8 @@ func _grid(parent: Control) -> GridContainer:
 	return grid
 
 
-func _row(grid: GridContainer, key: String, value: String) -> void:
+## Returns the label of the key.
+func _row(grid: GridContainer, key: String, value: String) -> Label:
 	var name_label := HudStyle.label(16, 400, UiStyle.dim)
 	name_label.text = key
 	name_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -139,6 +145,7 @@ func _row(grid: GridContainer, key: String, value: String) -> void:
 	value_label.text = value
 	value_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	grid.add_child(value_label)
+	return name_label
 
 
 ## 75 -> "01:15", 3700 -> "1:01:40".

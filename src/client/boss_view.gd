@@ -129,6 +129,7 @@ func add_telegraph(data: Dictionary) -> void:
 	add_child(node)
 	node.add_child(fill)
 	entry.node = node
+	_add_lob(data, node)
 	var own: AttackShapeDef = Content.attack_shapes.get(data.shape)
 	match data.shape if own == null else "own":
 		"own":
@@ -177,6 +178,17 @@ func add_telegraph(data: Dictionary) -> void:
 				fill.add_child(growing)
 	entry.fill = fill
 	_animate_attack(data)
+
+
+## The shell of an announced shot, seen flying into its circle.
+func _add_lob(data: Dictionary, node: Node3D) -> void:
+	var def: EnemyAttackDef = Content.enemy_attacks.get(data.get("attack", ""))
+	var shot: ProjectileDef = Content.projectiles.get(def.lob) if def else null
+	if shot == null or not data.has("muzzle"):
+		return
+	var lob := LobView.new()
+	node.add_child(lob)
+	lob.setup(data.muzzle, data.points[0], data.windup, shot)
 
 
 ## A mod's shape: its outline round every point, and the same growing to it.

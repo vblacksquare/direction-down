@@ -181,7 +181,7 @@ func step(dt: float) -> void:
 ## How many times farther an attack reaches for the size of enemy `slot`: one struck out of its own body does, one
 ## that comes down on the players does not.
 func _grown(def: EnemyAttackDef, slot: int) -> float:
-	if slot < 0 or def.shape in ["leap", "summon", "vines"] or def.at == "players":
+	if slot < 0 or def.shape in ["leap", "dive", "summon", "vines"] or def.at != "self":
 		return 1.0
 	return world.enemies.scale_of(slot)
 
@@ -215,7 +215,11 @@ func cast(def: EnemyAttackDef, slot: int, from: Vector3) -> bool:
 				if points.is_empty():
 					return false
 				t.points = points
-		"leap":
+			elif def.at == "target":
+				if targets.is_empty():
+					return false
+				t.points = [_on_ground(nearest)]
+		"leap", "dive":
 			t.points = [_on_ground(nearest)]
 		"beams":
 			t.active = def.duration
@@ -240,6 +244,8 @@ func cast(def: EnemyAttackDef, slot: int, from: Vector3) -> bool:
 			if n == 0 or slot < 0 or thrown == null or thrown.shape != "circle":
 				return false
 			t.active = def.duration * n / maxi(def.count, 1)
+	if def.lob != "" and slot >= 0:
+		t.muzzle = world.enemies.center_of(slot) + Vector3(0.0, world.enemies.height_of(slot) * 0.5, 0.0)
 	if own and own.aim.is_valid():
 		own.aim.call(world, t)
 	var ctx := {"world": world, "enemy": slot, "attack": def.id, "telegraph": t, "cancel": false}
@@ -268,7 +274,8 @@ func _begin(def: EnemyAttackDef, slot: int, t: Dictionary, flown: bool = false) 
 		e.strike_wait[slot] = -1.0
 		e.attack_cd[slot] = maxf(e.attack_cd[slot], busy)
 		if not flown:
-			if Content.attack_shapes.has(def.shape) or def.shape in ["cone", "leap", "wave", "vines"]:
+			if Content.attack_shapes.has(def.shape) or def.at == "target" \
+						or def.shape in ["cone", "leap", "dive", "wave", "vines"]:
 				e.yaw[slot] = t.yaw
 			# Clients play the attack animation.
 			e.attack_count[slot] = (e.attack_count[slot] + 1) % 256
@@ -318,6 +325,8 @@ func _step_casts(dt: float) -> void:
 		var own_dt := dt * _rate(c.slot)
 		if c.time > 0.0:
 			c.time -= own_dt
+			if c.def.shape == "dive" and c.slot >= 0 and c.time <= c.def.duration and not c.has("swooped"):
+				_swoop(c)
 			if c.time <= 0.0:
 				finished = not _strike(c) or c.def.shape not in ["beams", "wave", "vines"]
 		else:
@@ -348,6 +357,13 @@ func _end(ids: Array) -> void:
 	for rp: int in world.ready_peers:
 		if world._reachable(rp):
 			world._s_telegraph_end.rpc_id(rp, ids)
+
+
+## A diving enemy leaves its height: it comes down into the circle as it strikes, and stays there while it recovers.
+func _swoop(c: Dictionary) -> void:
+	c.swooped = true
+	var seconds := maxf(float(c.time), 0.05)
+	world.enemies.hold(c.slot, c.telegraph.points[0], seconds + (c.def as EnemyAttackDef).recover, seconds)
 
 
 ## The moment a telegraphed attack lands. False if a hook cancelled it.

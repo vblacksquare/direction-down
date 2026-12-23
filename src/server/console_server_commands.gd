@@ -531,6 +531,7 @@ static func _object(ctx: Dictionary) -> Variant:
 
 static func _refill(ctx: Dictionary) -> Array:
 	ctx.world.objects.spawn()
+	ctx.world.camps.stock()
 	_send_objects(ctx.world)
 	return ["CONSOLE_PLACED", "refill", ctx.world.objects.list.size()]
 

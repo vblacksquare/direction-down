@@ -67,9 +67,13 @@ var director: Director
 var boss_fight: BossFight
 var evacuation: Evacuation
 var enemy_attacks: EnemyAttacks
+var enemy_roles: EnemyRoles
+var camps: Camps
 var barrier_pulse: BarrierPulse
 ## Client: the boss point, the telegraphs and what the HUD shows of the fight.
 var boss_view: BossView
+var alarm_view: AlarmView
+var camp_view: CampView
 var evacuation_view: EvacuationView
 var enemy_view: EnemyView
 var projectile_view: ProjectileView
@@ -240,6 +244,7 @@ func setup_server(p_seed: int) -> void:
 	stats = RunStats.new(self)
 	Effects.build_table()
 	enemy_attacks = EnemyAttacks.new(self)
+	enemy_roles = EnemyRoles.new(self)
 	enemies = EnemyWorld.new(self)
 	lag_comp = LagCompensation.new(self)
 	projectiles = ProjectileWorld.new(self)
@@ -251,6 +256,8 @@ func setup_server(p_seed: int) -> void:
 	barrier_pulse = BarrierPulse.new(self)
 	load_control = LoadControl.new(self)
 	objects.spawn()
+	camps = Camps.new(self)
+	camps.plan()
 	spectators = Spectators.new(self)
 	revival = Revival.new(self)
 	Net.peer_left.connect(_on_peer_left)
@@ -313,6 +320,15 @@ func setup_client(info: Dictionary, p_bot: bool) -> void:
 	boss_view.name = "Boss"
 	add_child(boss_view)
 	boss_view.setup(self)
+	if not is_bot:
+		alarm_view = AlarmView.new()
+		alarm_view.name = "Alarm"
+		add_child(alarm_view)
+		alarm_view.setup(self)
+		camp_view = CampView.new()
+		camp_view.name = "Camps"
+		add_child(camp_view)
+		camp_view.setup(self)
 	evacuation_view = EvacuationView.new()
 	evacuation_view.name = "Evacuation"
 	add_child(evacuation_view)
@@ -424,6 +440,7 @@ func _server_tick(delta: float) -> void:
 			evacuation.step(dt)
 			if not enemies_frozen:
 				enemy_attacks.step(dt)
+				enemy_roles.step(dt)
 			barrier_pulse.step(dt)
 			Perf.end("enemies", t)
 			t = Perf.begin()
@@ -435,6 +452,7 @@ func _server_tick(delta: float) -> void:
 			Perf.end("projectiles", t)
 			t = Perf.begin()
 			director.step(dt)
+			camps.step(dt)
 			Perf.end("director", t)
 		stats.tick(delta)
 		_record_wait -= delta
@@ -1190,8 +1208,12 @@ func restart_requested(peer: int, to_lobby: bool = false) -> void:
 ## Server settings from the lobby or the server's configuration.
 func apply_settings(settings: MatchSettings) -> void:
 	friendly_fire = settings.friendly_fire
+	var had_camps := GameModeDef.now().director
 	GameModeDef.select(settings.mode)
 	RunOptions.select(settings.to_dict())
+	if is_server and had_camps != GameModeDef.now().director:
+		objects.spawn()
+		camps.plan()
 	director.max_enemies = maxi(settings.max_enemies, director.bench_enemies)
 
 
@@ -1217,6 +1239,9 @@ func _clear_level() -> void:
 	thrown.clear()
 	barrier_pulse.clear()
 	enemy_attacks.clear()
+	enemy_roles.clear()
+	if camps:
+		camps.clear()
 	boss_fight.reset()
 	pickups.clear()
 	_delayed.clear()
@@ -1231,6 +1256,7 @@ func enter_level(info: Dictionary) -> void:
 	enemies.level_changed()
 	boss_fight.level_changed()
 	objects.spawn()
+	camps.plan()
 	for p: Player in players.values():
 		# Also gives back what lies about in the old level: a thrown spear.
 		p.reset_status()
@@ -1264,6 +1290,8 @@ func send_level_state(peer: int) -> void:
 	_s_pickups.rpc_id(peer, pickups.pack())
 	boss_fight.send_to(peer)
 	evacuation.send_to(peer)
+	_s_alarms.rpc_id(peer, director.alarms.raised)
+	_s_camps.rpc_id(peer, camps.pack())
 
 
 ## Server: everybody has built the level.
@@ -1292,7 +1320,10 @@ func _reset_run(choose: bool = true) -> void:
 	stats.clear()
 	run_summary = {}
 	_record_wait = RECORD_EVERY
+	director.alarms.reset()
 	objects.spawn()
+	if is_server:
+		camps.plan()
 	for p: Player in players.values():
 		p.reset_status()
 		p.own_size = 1.0
@@ -1311,6 +1342,7 @@ func _reset_run(choose: bool = true) -> void:
 		_s_new_run.rpc_id(rp)
 		_s_objects.rpc_id(rp, objects.pack())
 		_s_pickups.rpc_id(rp, pickups.pack())
+		_s_camps.rpc_id(rp, camps.pack())
 		for p: Player in players.values():
 			_s_player_items.rpc_id(rp, p.peer_id, p.items)
 	print("[server] new run")
@@ -1362,6 +1394,8 @@ func _c_ready(character: String, n: int) -> void:
 	_s_pickups.rpc_id(peer, pickups.pack())
 	boss_fight.send_to(peer)
 	evacuation.send_to(peer)
+	_s_alarms.rpc_id(peer, director.alarms.raised)
+	_s_camps.rpc_id(peer, camps.pack())
 	ready_peers[peer] = true
 	var returning := saved_players.has(pname)
 	var np := _join_player(peer, pname, character)
@@ -1546,6 +1580,21 @@ func _s_objects(list: Array) -> void:
 	objects.apply(list, not is_bot)
 
 
+## The camps of the level (Camps.pack).
+@rpc("authority", "reliable")
+func _s_camps(entries: Array) -> void:
+	if camp_view:
+		camp_view.set_all(entries)
+
+
+## The alarms up already, for one who joins or comes to a new level.
+@rpc("authority", "reliable")
+func _s_alarms(ids: Array) -> void:
+	if alarm_view:
+		for id: String in ids:
+			alarm_view.raise(id, true)
+
+
 @rpc("authority", "reliable")
 func _s_object_used(id: int) -> void:
 	objects.mark_used(id)
@@ -1653,6 +1702,10 @@ func _s_new_run() -> void:
 		p.arrive()
 	if hud:
 		hud.hide_run_summary()
+	if alarm_view:
+		alarm_view.reset()
+	if camp_view:
+		camp_view.reset()
 	Hooks.emit("client.run_started", {"world": self, "joined": false})
 
 
@@ -1817,6 +1870,12 @@ func _client_event(e: Array) -> void:
 			return
 	var me := multiplayer.get_unique_id()
 	match e[0]:
+		"camp":
+			if camp_view:
+				camp_view.cleared(e[1])
+		"alarm":
+			if alarm_view:
+				alarm_view.raise(e[1], e[2])
 		"bosshp":
 			boss_view.set_health(e[1], e[2])
 		"bosssfx":

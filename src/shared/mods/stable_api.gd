@@ -22,6 +22,9 @@ const LIST := {
 		"local_player": "Client: this computer's Player, or null",
 		"level": "The Level; another node after a change of level",
 		"enemies": "Server: EnemyWorld",
+		"director": "Server: Director",
+		"enemy_roles": "Server: EnemyRoles, the shields and auras of enemies",
+		"camps": "Server: Camps",
 		"projectiles": "Server: ProjectileWorld",
 		"thrown": "Server: ThrownWeapons",
 		"objects": "MapObjects",
@@ -108,6 +111,20 @@ const LIST := {
 		"throw_at": "Throws it to a place, where it lands after so many seconds; false for a boss",
 		"hold": "Lifts it to a place in the air and holds it there for a time; false for a boss",
 		"nearest": "Slots round a point, nearest first",
+	}],
+	"Director": ["res://src/server/director.gd", "`world.director`", {"alarms": "Its Alarms"}],
+	"Alarms": ["res://src/server/alarms.gd", "`world.director.alarms`", {
+		"raised": "Ids of the alarms that are up",
+		"raise": "Raises an alarm now, whatever the difficulty",
+		"allows": "Whether the director may buy an enemy",
+	}],
+	"EnemyRoles": ["res://src/server/enemy_roles.gd", "`world.enemy_roles`", {
+		"guard_near": "The nearest living shield bearer within a distance, -1 for none",
+		"covers": "Whether a shield bearer's shield stands between a hit and an enemy",
+	}],
+	"Camps": ["res://src/server/camps.gd", "`world.camps`", {
+		"list": "The camps of the level",
+		"add": "Puts one more camp, from a camp.place handler",
 	}],
 	"Level": ["res://src/game/level.gd", "`world.level`, on server and clients", {
 		"rules": "What it was built by", "layout": "LevelGenerator.Layout",

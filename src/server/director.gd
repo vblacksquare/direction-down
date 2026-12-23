@@ -6,12 +6,14 @@ extends RefCounted
 ##
 ## As difficulty grows some of them are elites (EliteDef), which cost more.
 ##
-## How much it earns, how hard enemies get and how many are elites are rules (Dials.RULES).
+## How much it earns, how hard enemies get and how many are elites are rules (Dials.RULES). Which factions it may
+## buy, and how often, the alarms of the run say (Alarms).
 ##
 ## Hooks: "director.rate" (ctx.rate), "director.spawn" (ctx.enemy, ctx.elite, ctx.position, ctx.items,
 ## ctx.hp_mult, ctx.cancel).
 
 var world: World
+var alarms: Alarms
 var credits := 0.0
 var max_enemies := 300
 ## False: it buys nothing (the console's "director").
@@ -31,6 +33,7 @@ var _next_elite: EliteDef
 
 func _init(p_world: World) -> void:
 	world = p_world
+	alarms = Alarms.new(p_world)
 	max_enemies = int(Net.arg("max-enemies", "300"))
 	forced_item = Net.arg("test-enemy-item", "")
 	bench_enemies = int(Net.arg("bench-enemies", "0"))
@@ -51,6 +54,7 @@ func step(dt: float) -> void:
 	var n_players := world.alive_player_count()
 	if n_players == 0 or not enabled or not GameModeDef.now().director:
 		return
+	alarms.step(dt)
 	var rate := Dials.of("director_rate_base") + world.difficulty * Dials.of("director_rate_per_difficulty")
 	var ctx := {"world": world, "rate": rate * (1.0 + Dials.of("director_rate_per_player") * (n_players - 1))}
 	ctx.rate = float(ctx.rate) * world.boss_fight.director_scale() * world.load_control.spawn_scale \
@@ -63,7 +67,7 @@ func step(dt: float) -> void:
 		if world.enemies.alive_count >= max_enemies:
 			break
 		# Picked anew also when the difficulty no longer allows it (a new run).
-		if _next == null or _next.min_difficulty > world.difficulty \
+		if _next == null or _next.min_difficulty > world.difficulty or not alarms.allows(_next) \
 				or (_next_elite and forced_elite == "" and _next_elite.min_difficulty > world.difficulty):
 			_next = _pick()
 			_next_elite = _pick_elite()
@@ -79,14 +83,46 @@ func step(dt: float) -> void:
 		_next = null
 		if bench_enemies > 0 and world.enemies.alive_count >= bench_enemies:
 			break
-		var spawn := {
-			"world": world, "enemy": def.id, "elite": mod.id if mod else "", "position": spawn_pos, "items": _roll_items(),
-			"hp_mult": 1.0 + (world.difficulty - 1.0) * Dials.of("enemy_health_per_difficulty"), "cancel": false,
-		}
-		Hooks.emit("director.spawn", spawn)
-		if spawn.cancel:
-			continue
-		world.enemies.spawn(spawn.enemy, spawn.position, spawn.items, spawn.hp_mult, spawn.elite)
+		_spawn(def, mod, spawn_pos)
+
+
+## Buys one enemy at once, whatever it has saved: the credits go below zero and are earned back.
+func buy(def: EnemyDef) -> void:
+	if world.enemies.alive_count >= max_enemies:
+		return
+	var at: Variant = world.pick_enemy_spawn_point()
+	if at != null:
+		credits -= def.cost
+		_spawn(def, null, at)
+
+
+## Spawns an enemy at a place of the caller's choice, as if it were bought now but for free (camp guards). Returns its
+## slot, -1 if the map is full or a hook refused it.
+func put(id: String, at: Vector3) -> int:
+	if world.enemies.alive_count >= max_enemies or not Content.enemies.has(id):
+		return -1
+	return _spawn(Content.enemies[id], null, at)
+
+
+## Brings an enemy that has waited on the map up to the present difficulty: its health and its items.
+func catch_up(i: int) -> void:
+	var e := world.enemies
+	var mult := 1.0 + (world.difficulty - 1.0) * Dials.of("enemy_health_per_difficulty")
+	if mult <= e.hp_mults[i]:
+		return
+	e.hp_mults[i] = mult
+	e.add_items(i, _roll_items())
+
+
+func _spawn(def: EnemyDef, mod: EliteDef, at: Vector3) -> int:
+	var spawn := {
+		"world": world, "enemy": def.id, "elite": mod.id if mod else "", "position": at, "items": _roll_items(),
+		"hp_mult": 1.0 + (world.difficulty - 1.0) * Dials.of("enemy_health_per_difficulty"), "cancel": false,
+	}
+	Hooks.emit("director.spawn", spawn)
+	if spawn.cancel:
+		return -1
+	return world.enemies.spawn(spawn.enemy, spawn.position, spawn.items, spawn.hp_mult, spawn.elite)
 
 
 ## A random enemy type allowed at the current difficulty, by weight.
@@ -95,15 +131,18 @@ func _pick() -> EnemyDef:
 		return Content.enemies[forced_enemies[world.rng.randi() % forced_enemies.size()]]
 	var total := 0.0
 	var options: Array[EnemyDef] = []
+	var weights := PackedFloat32Array()
 	for def: EnemyDef in Content.enemies.values():
-		if def.min_difficulty <= world.difficulty and def.weight > 0.0 and def.boss.is_empty():
+		if def.min_difficulty <= world.difficulty and def.weight > 0.0 and def.boss.is_empty() and alarms.allows(def):
 			options.append(def)
-			total += def.weight
+			weights.append(def.weight * alarms.weight(def))
+			total += weights[-1]
 	if options.is_empty():
 		return null
 	var roll := world.rng.randf() * total
-	for def in options:
-		roll -= def.weight
+	for k in options.size():
+		var def := options[k]
+		roll -= weights[k]
 		if roll <= 0.0:
 			return def
 	return options[-1]

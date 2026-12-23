@@ -229,6 +229,21 @@ def void_fog(rng, i):
     return blend((wind, 1.0), (hollow, 0.4), (drone, 0.35), (sparks, 0.3))
 
 
+# --- The planet's alarm ------------------------------------------------------
+
+@sound("world")
+def alarm_horn(rng, i):
+    # A war horn somewhere huge: three long calls, each a step higher, answered by the valleys.
+    s = 1.15
+    def call(f):
+        x = drive(saw(f, s) + saw(f * 1.008, s) + 0.7 * saw(f * 1.5, s) + saw(f * 0.5, s), 2.4)
+        return moving(x, glide(s, (0, 250), (0.25, 1700), (s, 500)), 1.2, "low") * points(s, (0, 0), (0.09, 1), (0.85, 0.9), (s, 0))
+    calls = layers((call(E2), 0.9), (call(E3 * 0.75), 1.0, 0.95), (call(B3 * 0.5), 1.0, 1.9))
+    drum = layers((thump(0.8, 110, 40, 0.07, 0.25), 1.0), (thump(0.8, 110, 40, 0.07, 0.25), 0.8, 0.95),
+        (thump(0.8, 110, 40, 0.07, 0.25), 0.9, 1.9))
+    return finish(room(rng, layers((calls, 1.0), (drum, 0.5)), 2.6, 0.45), 1.7, 40.0)
+
+
 # --- World and items ---------------------------------------------------------
 
 @sound("world")
