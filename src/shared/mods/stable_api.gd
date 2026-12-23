@@ -54,6 +54,7 @@ const LIST := {
 		"call_tide": "Server: calls the sea to a height over some seconds; false on a level without a tide",
 		"release_tide": "Server: gives a called sea back to its clock",
 		"current_at": "Metres a second the water and the attacks under way drag whoever stands there",
+		"item_open": "Server: whether a card may be given: not locked, or somebody in the match has earned it",
 		"evacuation_state": "The evacuation as this side knows it: its stage, landing zone and votes to fly home",
 		"run_player_count": "Players taking part in the run, the dead too",
 		"pick_enemy_spawn_point": "Server: a place out of the players' sight, or null",
