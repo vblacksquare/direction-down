@@ -68,6 +68,11 @@ static func image(path: String) -> Image:
 	return img if err == OK and not img.is_empty() else null
 
 
+## Whether load() reads the file (Godot's import of it), so that ResourceLoader may fetch it on a thread.
+static func is_imported(path: String) -> bool:
+	return not _as_is(path)
+
+
 ## True when the file is to be read as it is: a mod's pack carries the file itself (also when it replaces an
 ## imported file of the game, or has a .import left by the editor without what was imported), or Godot has no
 ## import of it.

@@ -169,7 +169,12 @@ func build(run_seed: int, with_visuals: bool, info: Dictionary = {}, spread: boo
 			"stage": info.get("stage", 0), "planet": planet.id if planet else "", "data": info.get("data", {})}).air)
 		LevelTextures.follow_planet()
 		GroundColors.use(air)
+		# Held until the views are made of them, so that they are not loaded twice.
+		var textures: Array[Resource] = []
+		if _spread:
+			textures = await _fetch(LevelTextures.files())
 		await _build_visuals(pieces, run_seed)
+		textures.clear()
 		await _begin_step(1.0)
 		_environment()
 		apply_graphics()
@@ -180,6 +185,22 @@ func build(run_seed: int, with_visuals: bool, info: Dictionary = {}, spread: boo
 			_tide_view = TideView.new()
 			_tide_view.setup(tide, _view.water_material())
 			add_child(_tide_view)
+
+
+## Loads these on Godot's loader threads while frames go on, and returns them: reading the textures of a planet takes
+## hundreds of milliseconds, which would otherwise be one frame.
+func _fetch(paths: PackedStringArray) -> Array[Resource]:
+	var out: Array[Resource] = []
+	for path in paths:
+		ResourceLoader.load_threaded_request(path)
+	for path in paths:
+		while ResourceLoader.load_threaded_get_status(path) == ResourceLoader.THREAD_LOAD_IN_PROGRESS:
+			await get_tree().process_frame
+		var got := ResourceLoader.load_threaded_get(path)
+		if got:
+			out.append(got)
+	_rested_at = Time.get_ticks_msec()
+	return out
 
 
 ## Tells how far the work that begins now goes, and lets that be drawn.

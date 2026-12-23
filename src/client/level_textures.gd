@@ -43,6 +43,24 @@ static func water() -> Dictionary:
 	return _water
 
 
+## The files of the current planet's textures that Godot loads itself (a mod's pack carries its own as they are), for a
+## loader that fetches them aside before terrain() and water() ask.
+static func files() -> PackedStringArray:
+	var out := PackedStringArray()
+	if _tried and _tried_water:
+		return out
+	var dress: Dictionary = PlanetDef.dress("textures")
+	var paths: Array = []
+	for entry: Dictionary in (dress.get("terrain", {}) as Dictionary).values():
+		paths.append_array([entry.albedo, entry.get("normal", ""), entry.get("orm", "")])
+	for entry: Dictionary in (dress.get("water", {}) as Dictionary).values():
+		paths.append(entry.file)
+	for path: String in paths:
+		if path != "" and not out.has(path) and ModFiles.is_imported(path):
+			out.append(path)
+	return out
+
+
 ## The level lies on PlanetDef.current: textures of another planet are of no use to it.
 static func follow_planet() -> void:
 	var id := PlanetDef.current.id if PlanetDef.current else ""
