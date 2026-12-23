@@ -246,8 +246,9 @@ func send_to(peer: int) -> void:
 
 ## Whether the damage killed it.
 func apply_damage(id: int, amount: float) -> bool:
-	var e: Dictionary = list[id]
-	if e.max_health <= 0.0:
+	# A "damage.before" handler may have taken it away.
+	var e: Dictionary = list.get(id, {})
+	if e.is_empty() or e.max_health <= 0.0:
 		return false
 	e.health -= amount
 	_changed[id] = true
