@@ -21,6 +21,13 @@ extends RefCounted
 ## Before that, moods and swarms (EnemyTactics) may turn it off the straight way, or hold its attack back for a while.
 ## While the straight way to its target is blocked, a ground enemy follows the swarm's shared path field
 ## (SwarmNav) instead, and an enemy with no shot closes in; checked every LOOK_EVERY steps.
+##
+## A horde: with "horde_from" enemies after one player, the plain ones among them (an ordinary melee walker or climber with
+## nothing happening to it) have no tactics, and the further back in the crowd one is, the less it is simulated: by its
+## rank in distance it takes the full step every step, the full step every few steps, or a cheap one (_horde_step) that
+## follows the path field over plain ground and keeps off cells that are full. How many steps of each kind a tick takes is
+## bounded (horde_full, horde_near, horde_deep), so a crowd of thousands costs little more than one of hundreds. Whatever
+## happens to one (hit, pushed, set on fire, held) wakes it at once, and it takes the full step from then on.
 
 ## Neighbour grid cell, metres.
 const CELL := 1.0
@@ -101,6 +108,22 @@ const HOLDING_UP := 0.6
 const PILE_MAX := 2.6
 const BODY_CELLS := 2
 const BODY_NEIGHBORS := 16
+## Enemies this near the player they are after (metres, flat) count towards making them a horde.
+const HORDE_RANGE := 30.0
+## The full step every step for the front of a horde reaches this far at least, and no further than HORDE_NEAR (metres,
+## flat): there bodies are kept apart and climb over what is in the way; beyond it a horde takes the cheap step.
+const HORDE_FRONT := 4.0
+const HORDE_NEAR := 15.0
+## The most steps between two of one's own in the near part of a horde, and in the deep part (clients move an enemy over
+## the time between two updates, up to EnemyView.MAX_STEP_TIME).
+const HORDE_NEAR_EVERY := 3
+const HORDE_DEEP_EVERY := 6
+## Cheap step: bodies a square metre takes before it is full, how hard a crowded one pushes to a freer side, how much the
+## ground may rise or fall under it before it is not plain, and the longest a full step moves a body in one go.
+const HORDE_CELL_CAP := 2
+const HORDE_SPREAD := 0.3
+const HORDE_FLAT := 0.35
+const HORDE_STRIDE := 0.45
 ## Feet under this much of the tide stand in water (EnemyDef.water), metres.
 const WET_DEPTH := 0.12
 ## Jumpers clear the top they leap for by this much, rest this long between leaps, and leap at no more
@@ -175,6 +198,31 @@ var look_at := PackedInt32Array()
 ## the one and raises the other while the server is over its tick budget).
 var far := FAR
 var lod_every := LOD_EVERY
+## A crowd of this many after one player is a horde (0: never).
+var horde_from := 40
+## How many plain enemies of a horde take the full step every step, how many full steps a step those behind them share,
+## and how many cheap steps a step the deepest share. Smaller is cheaper and coarser (LoadControl halves them at its worst).
+var horde_full := 600
+var horde_near := 600
+var horde_deep := 500
+## Per slot: the step a member of a horde is looked at again, the metres to its target it is counted at in _ranks (255:
+## not counted) and the peer it counts towards in _after (0: none).
+var _next_step := PackedInt32Array()
+var _rank := PackedByteArray()
+var _aim := PackedInt32Array()
+## peer -> enemies after them within HORDE_RANGE, and per metre of distance the horde members that far from their target.
+var _after: Dictionary = {}
+var _ranks := PackedInt32Array()
+## Bodies per grid cell (those in nobody's way left out), for the cheap step.
+var _crowd := PackedInt32Array()
+## Per type: whether it may be a plain member of a horde, read anew each step (a mod may change it).
+var _plain := PackedByteArray()
+## This step's shape of a horde: nearer than these (squared) it takes the full step every step, the full step every
+## _near_every steps, and beyond the cheap one every _deep_every.
+var _front_sq := 0.0
+var _near_sq := 0.0
+var _near_every := 1
+var _deep_every := 1
 var nav: SwarmNav
 var moved := PackedVector3Array()
 ## Seconds until a jumper may leap again.
@@ -337,6 +385,8 @@ func _init(p_world: World) -> void:
 		_type_appear.append(EnemyAppear.time_of(defs[i], anim))
 	_fx_n = Effects.defs().size()
 	_leaps.resize(defs.size())
+	_plain.resize(defs.size())
+	_ranks.resize(64)
 	level_changed()
 
 
@@ -346,6 +396,7 @@ func level_changed() -> void:
 	_grid_w = int(_half * 2.0 / CELL) + 1
 	_head.resize(_grid_w * _grid_w)
 	_head.fill(-1)
+	_crowd.resize(_grid_w * _grid_w)
 	nav = SwarmNav.new(world.level, defs)
 
 
@@ -386,6 +437,9 @@ func spawn(def_id: String, at: Vector3, item_stacks: Dictionary, hp_mult: float,
 		regen.append(0.0)
 		lod_dt.append(0.0)
 		carrier.append(-1)
+		_next_step.append(0)
+		_rank.append(255)
+		_aim.append(0)
 		_radius.append(0.0)
 		_height.append(0.0)
 		_weight.append(1.0)
@@ -479,6 +533,7 @@ func spawn(def_id: String, at: Vector3, item_stacks: Dictionary, hp_mult: float,
 	_told_health[i] = 0.0
 	lod_dt[i] = 0.0
 	carrier[i] = -1
+	_next_step[i] = 0
 	follow[i] = 0
 	look_at[i] = 0
 	moved[i] = Vector3.ZERO
@@ -563,6 +618,42 @@ func _refresh_body(i: int) -> void:
 		_mass[i] = UNMOVABLE
 	_weight[i] = _mass[i]
 	born += 1
+	wake(i)
+
+
+## Enemy i is looked at again at the next step, however deep in a horde it is: something has happened to it. What it
+## slept through is let go, or the step that wakes it would take it all at once and walk the shove or the flight away.
+func wake(i: int) -> void:
+	if _next_step[i] > _step_count:
+		lod_dt[i] = 0.0
+	_next_step[i] = 0
+
+
+## Whether there is a horde after `peer`.
+func horde_after(peer: int) -> bool:
+	return horde_from > 0 and int(_after.get(peer, 0)) >= horde_from
+
+
+## Moves enemy i's count to the player it is after now (0: none).
+func _recount(i: int, peer: int) -> void:
+	var was := _aim[i]
+	if was != 0:
+		_after[was] -= 1
+		if _after[was] <= 0:
+			_after.erase(was)
+	if peer != 0:
+		_after[peer] = int(_after.get(peer, 0)) + 1
+	_aim[i] = peer
+
+
+## Counts enemy i, a member of a horde, at `metres` from its target (255: not one).
+func _rerank(i: int, metres: int) -> void:
+	var was := _rank[i]
+	if was != 255:
+		_ranks[was] -= 1
+	if metres != 255:
+		_ranks[metres] += 1
+	_rank[i] = metres
 
 
 ## Sets one enemy's own multipliers (World.set_body).
@@ -613,6 +704,8 @@ func kill(i: int) -> void:
 		return
 	alive[i] = 0
 	appearing[i] = 0.0
+	_recount(i, 0)
+	_rerank(i, 255)
 	posts.erase(i)
 	_clear_effects(i)
 	_clear_barriers(i)
@@ -654,6 +747,7 @@ func step(dt: float) -> void:
 	_stall_time = Dials.of("enemy_stall_time")
 	_spire_over = Dials.of("enemy_spire_over")
 	_rebuild_grid()
+	_shape_horde()
 	var targets := [] if world.enemies_frozen else world.alive_player_targets()
 	nav.step(targets)
 	hunt.look(targets)
@@ -662,6 +756,10 @@ func step(dt: float) -> void:
 	var far2 := far * far
 	for i in size:
 		if alive[i] == 0:
+			continue
+		if _step_count < _next_step[i]:  # deep in a horde: not its turn
+			lod_dt[i] += dt
+			moved[i] = Vector3.ZERO
 			continue
 		var p := pos[i]
 
@@ -675,9 +773,27 @@ func step(dt: float) -> void:
 				best_peer = t[0]
 				target_pos = t[1]
 
+		# A plain member of a horde goes by its rank in the crowd (_shape_horde).
+		var flat_sq := Vector2(target_pos.x - p.x, target_pos.z - p.z).length_squared() if best_peer >= 0 else INF
+		var aim := best_peer if flat_sq < HORDE_RANGE * HORDE_RANGE else 0
+		if aim != _aim[i]:
+			_recount(i, aim)
+		var member := best_peer >= 0 and _plain[etype[i]] == 1 and horde_from > 0 and int(_after.get(best_peer, 0)) >= horde_from \
+				and fx_mask[i] == 0 and elite[i] == 0 and has_barrier[i] == 0 and tossed[i] == 0 and hold_time[i] <= 0.0 \
+				and shoved[i] <= 0.0 and rooted[i] <= 0.0 and appearing[i] <= 0.0 and strike_wait[i] < 0.0 and hunt.flight[i] <= 0.0 \
+				and (posts.is_empty() or not posts.has(i)) and not world.enemy_attacks.carriers.has(i) \
+				and not world.enemy_roles.auras.has(i)
+		var metres := mini(int(sqrt(flat_sq)), 63) if member else 255
+		if metres != _rank[i]:
+			_rerank(i, metres)
+		var every := 1
+		if member and flat_sq >= _front_sq and flat_sq >= 4.0 * attack_range_of(i) * attack_range_of(i):
+			every = _near_every if flat_sq < _near_sq else _deep_every
+			if every > 1:
+				_next_step[i] = _step_count + 1 + posmod(-(_step_count + 1 + i), every)  # each its own phase
 		# Level of detail: far enemies update every LOD_EVERY ticks with the accumulated time
 		# (riders every tick, so they keep up with what carries them).
-		if best_d2 > far2 and carrier[i] < 0 and tossed[i] == 0 and (i + _step_count) % lod_every != 0:
+		if not member and best_d2 > far2 and carrier[i] < 0 and tossed[i] == 0 and (i + _step_count) % lod_every != 0:
 			lod_dt[i] += dt
 			moved[i] = Vector3.ZERO
 			continue
@@ -687,6 +803,8 @@ func step(dt: float) -> void:
 		if edt <= 0.0:
 			moved[i] = Vector3.ZERO
 			continue  # its time stands still
+		if every > 1 and flat_sq >= _near_sq and _horde_step(i, defs[etype[i]], p, edt, best_peer, target_pos):
+			continue
 
 		if fx_mask[i] != 0:
 			_step_effects(i, edt)
@@ -722,7 +840,7 @@ func step(dt: float) -> void:
 		var max_top := INF
 		var drop := false
 		var way_up := EnemyHunt.Way.GO  # a climber after one up high: clinging beside it, or waiting below
-		attack_cd[i] -= edt * fx_attack[i] * tactics.haste[i]
+		attack_cd[i] -= edt * fx_attack[i] * (1.0 if member else tactics.haste[i])
 		# The attack under way strikes when its animation does; a stun interrupts it.
 		if strike_wait[i] >= 0.0:
 			if stunned:
@@ -769,7 +887,7 @@ func step(dt: float) -> void:
 					max_top = target_pos.y + reach_y
 					drop = dist <= reach and p.y - target_pos.y >= reach_y
 				if dist <= reach and absf(target_pos.y - p.y) < reach_y and attack_cd[i] <= 0.0 \
-						and strike_wait[i] < 0.0 and tactics.quiet[i] <= _clock:
+						and strike_wait[i] < 0.0 and (member or tactics.quiet[i] <= _clock):
 					attack_cd[i] = def.attack_cooldown
 					_begin_attack(i, def, best_peer, target_pos, targets)
 					facing = to
@@ -785,7 +903,7 @@ func step(dt: float) -> void:
 					if strike_wait[i] < 0.0:
 						facing = Vector3.ZERO
 			# How it comes at them (EnemyTactics), unless it is finding its way round something.
-			if not own and tactics.on[i] == 1 and follow[i] == 0 and _tries[i] != 2:
+			if not own and not member and tactics.on[i] == 1 and follow[i] == 0 and _tries[i] != 2:
 				if _step_count >= tactics.think_at[i]:
 					var life := gen[i]
 					tactics.think(i, def, p, best_peer, target_pos, dist, desired)
@@ -853,7 +971,8 @@ func step(dt: float) -> void:
 		var leaping := _leaps[etype[i]] == 1 and v.y != 0.0
 		if not leaping and (_weight[i] < UNMOVABLE or _radius[i] > BIG_RADIUS):
 			# Away from every player it is every other step too, however it stands.
-			if (_calm[i] == 0 and best_d2 < CLOSE_SQ) or (i + _step_count) & 1 == 0:
+			# One of a horde that steps only every few steps looks every time it does.
+			if every > 1 or (_calm[i] == 0 and best_d2 < CLOSE_SQ) or (i + _step_count) & 1 == 0:
 				sep = _separation(i, c, ahead, _radius[i], _height[i], desired)
 				_calm[i] = 1 if absf(_shift_x) + absf(_shift_z) < SHUFFLE else 0
 				_sep[i] = sep
@@ -891,7 +1010,7 @@ func step(dt: float) -> void:
 			var out := Vector2(_shift_x, _shift_z)
 			var far_out := out.length()
 			out /= far_out
-			var short := out.dot(Vector2(ahead.x - np.x, ahead.z - np.z)) + minf(far_out, SET_BACK)
+			var short := out.dot(Vector2(ahead.x - np.x, ahead.z - np.z)) + minf(far_out, SET_BACK * every)
 			if short > 0.0:
 				np = _set_back(def, p, np, out * short)
 				# What it is set back from it does not go on pressing into: a jammed crowd would be squeezed together.
@@ -912,23 +1031,162 @@ func step(dt: float) -> void:
 				var heading := Vector3(desired.x, 0.0, desired.z).normalized()
 				_scan_bodies(i, def, p, np, heading, ground, c, max_top)
 		var faced := yaw[i]
-		if def.fly_height > 0.0:
-			_fly(i, def, p, np, hv, edt)
-			if facing != Vector3.ZERO:
-				yaw[i] = atan2(-facing.x, -facing.z)
-		elif way_up == EnemyHunt.Way.CLING:
-			hunt.cling(i, p, target_pos, speed[i] * fx_speed[i], edt)
-		elif def.climbs:
-			if not hunt.walk_under(i, p, np, hv):
-				_climb(i, p, np, hv, speed[i] * fx_speed[i] * pace_at(def, p) * (0.0 if stunned else 1.0), edt, facing,
-					target_pos if best_peer >= 0 else p, best_peer)
-		else:
-			_walk(i, def, p, np, hv, v, edt, facing, stunned)
+		# Several steps' worth of time is walked in short stretches, so that no wall is stepped over.
+		var parts := 1
+		if every > 1:
+			parts = clampi(ceili(hv.length() * edt / HORDE_STRIDE), 1, HORDE_DEEP_EVERY)
+			if parts > 1:
+				edt /= parts
+				np = Vector3(p.x + (np.x - p.x) / parts, p.y, p.z + (np.z - p.z) / parts)
+		for part in parts:
+			if part > 0:
+				p = pos[i]
+				v = vel[i]
+				hv = Vector2(v.x, v.z)
+				np = Vector3(p.x + hv.x * edt, p.y, p.z + hv.y * edt)
+				_foot = -1
+				_block = -1
+				_shift_x = 0.0
+				_shift_z = 0.0
+			if def.fly_height > 0.0:
+				_fly(i, def, p, np, hv, edt)
+				if facing != Vector3.ZERO:
+					yaw[i] = atan2(-facing.x, -facing.z)
+			elif way_up == EnemyHunt.Way.CLING:
+				hunt.cling(i, p, target_pos, speed[i] * fx_speed[i], edt)
+			elif def.climbs:
+				if not hunt.walk_under(i, p, np, hv):
+					_climb(i, p, np, hv, speed[i] * fx_speed[i] * pace_at(def, p) * (0.0 if stunned else 1.0), edt, facing,
+						target_pos if best_peer >= 0 else p, best_peer)
+			else:
+				_walk(i, def, p, np, hv, v, edt, facing, stunned)
 		if shoved[i] > 0.0:
 			shoved[i] -= edt
 			if facing == Vector3.ZERO:
 				yaw[i] = faced
 		moved[i] = pos[i] - start
+
+
+## The shape of the hordes this step, from how far their members stood from their targets: the nearest horde_full take
+## the full step every step, those behind them out to HORDE_NEAR share horde_near full steps a step, and the rest share
+## horde_deep cheap ones. A small crowd is all front: it steps as any.
+func _shape_horde() -> void:
+	# LoadControl lowers the detail while the server is over its budget.
+	var share := float(LOD_EVERY) / maxf(lod_every, LOD_EVERY)
+	var full := maxi(int(horde_full * share), 1)
+	var near := maxi(int(horde_near * share), 1)
+	var deep := maxi(int(horde_deep * share), 1)
+	var total := 0
+	for n in _ranks:
+		total += n
+	var front := 0
+	var in_front := 0
+	while front < int(HORDE_NEAR) and (front < int(HORDE_FRONT) or in_front + _ranks[front] <= full):
+		in_front += _ranks[front]
+		front += 1
+	var edge := front
+	var between := 0
+	while edge < int(HORDE_NEAR) and between + _ranks[edge] <= near * HORDE_NEAR_EVERY:
+		between += _ranks[edge]
+		edge += 1
+	_front_sq = float(front * front)
+	_near_sq = float(edge * edge)
+	_near_every = clampi(ceili(between / float(near)), 1, HORDE_NEAR_EVERY)
+	_deep_every = clampi(ceili((total - in_front - between) / float(deep)), 1, HORDE_DEEP_EVERY)
+
+
+## The step of one deep in a horde: it presses straight on, or along the path field while the straight way is blocked,
+## leans towards the freer side of the crowd and waits rather than walk into a full square metre. No bodies are looked at
+## one by one. False, with nothing changed, where the ground under or ahead of it is not plain (a wall, a step, a box, or
+## it is up on something): then it takes the full step.
+func _horde_step(i: int, def: EnemyDef, p: Vector3, edt: float, peer: int, target_pos: Vector3) -> bool:
+	var level := world.level
+	if carrier[i] >= 0 or absf(p.y - level.height_at(p.x, p.z)) > 0.05:
+		return false
+	var to := Vector2(target_pos.x - p.x, target_pos.z - p.z)
+	var dist := maxf(to.length(), 0.001)
+	var way := to / dist
+	if _step_count >= look_at[i]:
+		look_at[i] = _step_count + LOOK_EVERY * 3
+		follow[i] = 1 if nav.blocked(def, p, target_pos) else 0
+	if follow[i] == 1:
+		var round_it := nav.direction(etype[i], p, peer)
+		if round_it != Vector3.ZERO:
+			way = Vector2(round_it.x, round_it.z)
+	var w := _grid_w
+	var cx := clampi(floori((p.x + _half) / CELL), 1, w - 2)
+	var cz := clampi(floori((p.z + _half) / CELL), 1, w - 2)
+	var c := cz * w + cx
+	var here := _crowd[c]
+	var lean := Vector2(_crowd[c - 1] - _crowd[c + 1], _crowd[c - w] - _crowd[c + w]) * HORDE_SPREAD
+	if here > HORDE_CELL_CAP + 1:
+		lean += Vector2.from_angle(i * 2.4)  # packed in: each its own way out
+	var v := vel[i]
+	var blend := clampf(edt * 8.0, 0.0, 1.0)
+	var steer := (way + lean).limit_length(1.0) * speed[i] * pace_at(def, p)
+	var hv := Vector2(v.x, v.z).lerp(steer, blend)
+	var np := Vector3(p.x + hv.x * edt, p.y, p.z + hv.y * edt)
+	var to_cell := clampi(floori((np.z + _half) / CELL), 1, w - 2) * w + clampi(floori((np.x + _half) / CELL), 1, w - 2)
+	if to_cell != c and _crowd[to_cell] >= HORDE_CELL_CAP and _crowd[to_cell] >= here - 1:
+		# Full ahead: along the one axis that is not, else it waits its turn.
+		var cell_x := c + (to_cell % w - cx)
+		var cell_z := c + (to_cell / w - cz) * w
+		if cell_x != c and _crowd[cell_x] < HORDE_CELL_CAP:
+			np.z = p.z
+			hv.y = 0.0
+			to_cell = cell_x
+		elif cell_z != c and _crowd[cell_z] < HORDE_CELL_CAP:
+			np.x = p.x
+			hv.x = 0.0
+			to_cell = cell_z
+		else:
+			np = p
+			hv = Vector2.ZERO
+			to_cell = c
+	# Out of the bodies it would sink into: not all of them are looked at, only the first two of the square it goes to (four
+	# where that one is packed) and the first of the two beside it that it is nearest.
+	var fx := np.x + _half
+	var fz := np.z + _half
+	var beside_x := to_cell + (1 if fx - floorf(fx) > 0.5 else -1)
+	var beside_z := to_cell + (w if fz - floorf(fz) > 0.5 else -w)
+	for square in 3:
+		var j := _head[to_cell if square == 0 else (beside_x if square == 1 else beside_z)]
+		var looks := 1 if square > 0 else (4 if _crowd[to_cell] > HORDE_CELL_CAP else 2)
+		while j >= 0 and looks > 0:
+			if j != i:
+				looks -= 1
+				var q := pos[j]
+				var dx := np.x - q.x
+				var dz := np.z - q.z
+				var min_d := (_radius[i] + _radius[j]) * (1.0 - _overlap)
+				var l2 := dx * dx + dz * dz
+				if l2 < min_d * min_d:
+					if l2 < 0.0001:  # on the very same spot: each its own way out
+						dx = cos(i * 2.4) * 0.01
+						dz = sin(i * 2.4) * 0.01
+						l2 = 0.0001
+					var l := sqrt(l2)
+					var deep := minf((min_d - l) * 0.5, SET_BACK) / l
+					np.x += dx * deep
+					np.z += dz * deep
+			j = _next[j]
+	to_cell = clampi(floori((np.z + _half) / CELL), 1, w - 2) * w + clampi(floori((np.x + _half) / CELL), 1, w - 2)
+	var h := level.height_at(np.x, np.z)
+	if absf(h - p.y) > HORDE_FLAT or absf(level.height_at((p.x + np.x) * 0.5, (p.z + np.z) * 0.5) - p.y) > HORDE_FLAT:
+		return false
+	if to_cell != c:
+		_crowd[c] -= 1
+		_crowd[to_cell] += 1
+	np.y = h
+	pos[i] = np
+	vel[i] = Vector3(hv.x, 0.0, hv.y)
+	moved[i] = np - p
+	attack_cd[i] -= edt
+	if regen[i] != 0.0:
+		hp[i] = minf(hp[i] + regen[i] * edt, max_hp[i])
+	if hv.length_squared() > 0.01:
+		yaw[i] = atan2(-hv.x, -hv.y)
+	return true
 
 
 ## Whether the player stands on an enemy's back, not on a ledge that happens to be as high.
@@ -1443,6 +1701,7 @@ func _fly(i: int, def: EnemyDef, p: Vector3, np: Vector3, hv: Vector2, dt: float
 
 
 func add_effect(i: int, e: int, time: float, stacks: int, power: float, source: int) -> void:
+	wake(i)
 	var def := Effects.defs()[e]
 	var k := i * _fx_n + e
 	var bit := 1 << e
@@ -1534,6 +1793,7 @@ func add_barrier(i: int, k: int, amount: float, duration: float) -> void:
 	barrier[i * 3 + k] += amount
 	barrier_time[i * 3 + k] = maxf(barrier_time[i * 3 + k], duration)
 	has_barrier[i] = 1
+	wake(i)
 
 
 ## Takes `amount` out of enemy i's pools in `order`; returns how much they soaked up.
@@ -1773,6 +2033,7 @@ func knock(i: int, push: Vector3) -> void:
 		return
 	shoved[i] = SHOVED_TIME
 	vel[i] += Vector3(push.x, 0.0, push.z) * share
+	wake(i)
 
 
 ## EnemyShoves': a blow lifts enemy i off its feet with this velocity.
@@ -1810,6 +2071,7 @@ func pull_out(i: int, at: Vector3, seconds: float, pull: float = 0.0) -> bool:
 	carrier[i] = -1
 	shoved[i] = 0.0
 	vel[i] = Vector3.ZERO
+	wake(i)
 	return true
 
 
@@ -1848,6 +2110,7 @@ func throw_at(i: int, at: Vector3, seconds: float) -> bool:
 
 
 func _launch(i: int, v: Vector3, how: int) -> void:
+	wake(i)
 	tossed[i] = how
 	hunt.flight[i] = 0.0
 	vel[i] = v
@@ -1938,13 +2201,17 @@ func nearest(p: Vector3, radius: float, count: int, exclude: Array = []) -> Arra
 
 func _rebuild_grid() -> void:
 	_head.fill(-1)
+	_crowd.fill(0)
 	if _next.size() < size:
 		_next.resize(size)
 	_widest = 0.0
 	max_radius = 0.0
 	_giants.clear()
 	for t in defs.size():
-		_leaps[t] = 1 if defs[t].jump_height > 0.0 or defs[t].hop > 0.0 else 0
+		var def := defs[t]
+		_leaps[t] = 1 if def.jump_height > 0.0 or def.hop > 0.0 else 0
+		_plain[t] = 1 if def.projectile == "" and def.fly_height <= 0.0 and def.boss.is_empty() and not def.behavior.is_valid() \
+				else 0
 	var side := _grid_w
 	for i in size:
 		if alive[i] == 0:
@@ -1963,6 +2230,8 @@ func _rebuild_grid() -> void:
 		var c := clampi(floori((p.z + _half) / CELL), 0, side - 1) * side + clampi(floori((p.x + _half) / CELL), 0, side - 1)
 		_next[i] = _head[c]
 		_head[c] = i
+		if _weight[i] >= 0.0:
+			_crowd[c] += 1
 
 
 func _cell(p: Vector3) -> int:

@@ -146,6 +146,7 @@ func push(i: int, dir: Vector3, along: float, up: float, peer: int = 0) -> bool:
 		return true
 	enemies.shoved[i] = EnemyWorld.SHOVED_TIME
 	enemies.vel[i] = Vector3(flat.x, enemies.vel[i].y, flat.y)
+	enemies.wake(i)
 	# Against a wall: a slide is short, so it is judged at once.
 	if def.fly_height <= 0.0 and not def.climbs and flat.length() >= WALL_SPEED \
 			and level.height_at(end.x, end.z) - p.y > EnemyWorld.STEP_UP and enemies.clock() >= float(state.launch_at):
