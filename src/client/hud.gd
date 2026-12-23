@@ -293,7 +293,7 @@ func _ready() -> void:
 	hint_box.add_child(_hint_bar)
 	_hint.visible = false
 
-	# Big messages (death, pause): a slab of ink across the middle.
+	# Big messages (death, the end of a pause): a slab of ink across the middle.
 	_center_band = InkPanel.make(Vector4(80, 12, 80, 16), Vector2(40, 40), 6)
 	_pin(_center_band, Control.PRESET_CENTER, Vector2(0, -110), Control.GROW_DIRECTION_BOTH, Control.GROW_DIRECTION_BOTH)
 	root.add_child(_center_band)
@@ -383,7 +383,8 @@ func _update(delta: float) -> void:
 	_minimap.world = world
 	var t := int(world.run_time)
 	_timer_label.text = "%02d:%02d" % [t / 60, t % 60]
-	_difficulty_label.text = (tr("HUD_DIFFICULTY") % world.difficulty).to_upper()
+	var stands := world.paused and not world.loading_level
+	_difficulty_label.text = (tr("HUD_PAUSED") if stands else tr("HUD_DIFFICULTY") % world.difficulty).to_upper()
 	_difficulty_bar.set_difficulty(world.difficulty)
 	for o: Dictionary in world.objects.list.values():
 		if o.has("node"):
@@ -433,13 +434,9 @@ func _update(delta: float) -> void:
 		_hint.visible = true
 		_hint_label.text = (tr("HUD_ZONE_HINT") % [Binds.text(Binds.event_of(ZoneAim.CONFIRM)),
 			Binds.text(Binds.event_of(ZoneAim.CANCEL))]).to_upper()
-	if world.paused and not world.loading_level:
-		if world.resume_in > 0.0:
-			_center.text = tr("HUD_RESUMING") % [ceili(world.resume_in), world.pause_by]
-		else:
-			var key := "HUD_PAUSED_DISCONNECT" if world.pause_disconnect else "HUD_PAUSED_BY"
-			_center.text = "%s\n%s" % [tr(key) % world.pause_by,
-				tr("HUD_PAUSE_HINT") % Binds.text(Binds.event_of("pause"))]
+	# A pause itself is told by the timer and the in-game menu, not across the middle; only its end is counted there.
+	if world.paused and not world.loading_level and world.resume_in > 0.0:
+		_center.text = tr("HUD_RESUMING") % [ceili(world.resume_in), world.pause_by]
 	elif _center.text != "":
 		_center.text = ""
 	_center.text = _center.text.to_upper()

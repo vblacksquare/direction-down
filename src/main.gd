@@ -487,6 +487,7 @@ func _open_game_menu() -> GameMenu:
 	layer.layer = 10
 	add_child(layer)
 	_game_menu = GameMenu.new()
+	_game_menu.world = world
 	layer.add_child(_game_menu)
 	_game_menu.resume_requested.connect(_close_game_menu)
 	_game_menu.leave_requested.connect(_leave_game)
