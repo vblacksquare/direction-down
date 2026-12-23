@@ -3,18 +3,18 @@
 	"vertices": 1534,
 	"ids_per_row": 1534,
 	"rows_per_frame": 1,
-	"frames": 205,
+	"frames": 242,
 	"data": "golem.vat",
 	"bounds": {
 		"position": [
-			-2.0259,
-			-0.1009,
+			-2.2997,
+			-1.7752,
 			-2.3207
 		],
 		"size": [
-			4.0708,
-			4.01,
-			3.8814
+			4.5743,
+			5.6843,
+			4.7701
 		]
 	},
 	"height": 2.4988,
@@ -37,6 +37,13 @@
 			"start": 138,
 			"frames": 67,
 			"fps": 29.999999999999996,
+			"loop": false,
+			"speed": 0.0
+		},
+		"appear": {
+			"start": 205,
+			"frames": 37,
+			"fps": 30.0,
 			"loop": false,
 			"speed": 0.0
 		}

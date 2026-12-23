@@ -24,6 +24,8 @@ var _failed := 0
 func _ready() -> void:
 	TranslationServer.set_locale("ru")
 	Mods.load_all("server")
+	# The checks act on what they spawn at once: nothing here waits for it to come into the world (enemy_appear.gd).
+	Hooks.on("enemy.spawned", func(ctx: Dictionary) -> void: ctx.world.enemies.settle(ctx.enemy))
 	# A jumper only for these checks; registered before the world, which fixes the enemy type table.
 	Content.register_enemy(EnemyDef.new({"id": "test_jumper", "speed": 5.0, "radius": 0.4, "height": 0.8,
 		"jump_height": 4.5}, "test"))

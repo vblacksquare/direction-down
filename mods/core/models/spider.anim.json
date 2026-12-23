@@ -3,17 +3,17 @@
 	"vertices": 2871,
 	"ids_per_row": 2048,
 	"rows_per_frame": 2,
-	"frames": 126,
+	"frames": 154,
 	"data": "spider.vat",
 	"bounds": {
 		"position": [
-			-0.979,
-			-0.0098,
+			-1.0173,
+			-1.2777,
 			-1.2428
 		],
 		"size": [
-			1.9755,
-			1.1689,
+			2.0346,
+			2.4368,
 			2.225
 		]
 	},
@@ -36,6 +36,13 @@
 		"attack": {
 			"start": 100,
 			"frames": 26,
+			"fps": 30.0,
+			"loop": false,
+			"speed": 0.0
+		},
+		"appear": {
+			"start": 126,
+			"frames": 28,
 			"fps": 30.0,
 			"loop": false,
 			"speed": 0.0

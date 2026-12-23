@@ -245,6 +245,9 @@ func _recruit(camp: Dictionary, id: String, at: Vector3, extra: Dictionary) -> v
 	var slot := world.director.put(id, at)
 	if slot < 0:
 		return
+	# A garrison has been waiting here; only those called into a fight come into being before the players.
+	if not extra.get("called", false):
+		world.enemies.settle(slot)
 	var member := {"slot": slot, "gen": world.enemies.gen[slot], "home": at, "core": false, "called": false,
 		"back": true, "stuck": 0.0, "woken": false}
 	member.merge(extra, true)

@@ -102,6 +102,12 @@ static func run(subscriptions: Array) -> Array[String]:
 				var sound := str(def.get(field))
 				if sound != "" and not Content.sounds.has(sound):
 					out.append(_unknown(def.mod_id, "%s %s" % [group[0], def.id], "sound", sound, Content.sounds.keys()))
+	for def: EnemyDef in Content.enemies.values():
+		var sound := str(def.appear.get("sound", ""))
+		if sound != "" and not Content.sounds.has(sound):
+			out.append(_unknown(def.mod_id, "enemy " + def.id, "sound", sound, Content.sounds.keys()))
+		if str(def.appear.get("effect", "")) != "":
+			out.append_array(_looks(def.mod_id, "enemy " + def.id, {"appear": def.appear.effect}))
 	for group: Array in [["projectile", Content.projectiles, ["mark"]], ["enemy", Content.enemies, ["tracks", "remains"]],
 			["enemy attack", Content.enemy_attacks, ["mark"]], ["effect", Content.effects, ["mark"]]]:
 		for def in (group[1] as Dictionary).values():

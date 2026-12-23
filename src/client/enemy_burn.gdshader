@@ -16,8 +16,11 @@ uniform vec4 emission : source_color = vec4(0.0, 0.0, 0.0, 1.0);
 uniform float emission_energy = 0.0;
 uniform bool emission_use_color = false;
 
-const vec3 EMBER = vec3(1.0, 0.27, 0.03);
-const vec3 EMBER_CORE = vec3(1.0, 0.72, 0.28);
+// The fire of the edges and how much of what is near them it blackens. A condensing body has a cold light there and
+// no char (EnemyAppearView).
+uniform vec3 ember = vec3(1.0, 0.27, 0.03);
+uniform vec3 ember_core = vec3(1.0, 0.72, 0.28);
+uniform float char_share = 1.0;
 
 void vertex() {
 	if (use_vat) {
@@ -47,8 +50,8 @@ void fragment() {
 		e *= COLOR.rgb;
 	}
 	// Bands with clear edges, like the rest of the picture: white-hot, ember, char.
-	float charred = 1.0 - smoothstep(0.09, 0.15, left);
-	float ember = 1.0 - smoothstep(0.045, 0.06, left);
+	float charred = (1.0 - smoothstep(0.09, 0.15, left)) * char_share;
+	float edge = 1.0 - smoothstep(0.045, 0.06, left);
 	float core = 1.0 - smoothstep(0.014, 0.022, left);
 	c = mix(c, vec3(0.012, 0.01, 0.01), charred);
 	if (!FRONT_FACING) {
@@ -56,7 +59,7 @@ void fragment() {
 		e *= 0.2;
 	}
 	ALBEDO = c;
-	EMISSION = mix(e * (1.0 - charred), mix(EMBER * 1.6, EMBER_CORE * 2.6, core), ember);
+	EMISSION = mix(e * (1.0 - charred), mix(ember * 1.6, ember_core * 2.6, core), edge);
 	ROUGHNESS = 1.0;
 	SPECULAR = 0.0;
 }

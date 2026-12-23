@@ -95,6 +95,7 @@ func _register_attacks() -> void:
 func _register_enemies() -> void:
 	api.enemy({
 		"id": "army_bulwark",
+		"appear": {"after": 0.3},  # it drops in from above: the ground gives when it lands
 		"faction": FACTION,
 		"health": 140.0,
 		"speed": 2.7,
@@ -121,6 +122,7 @@ func _register_enemies() -> void:
 	})
 	api.enemy({
 		"id": "army_mortar",
+		"appear": {"after": 0.3},  # it drops in from above: the ground gives when it lands
 		"faction": FACTION,
 		"health": 65.0,
 		"speed": 3.0,
@@ -143,6 +145,7 @@ func _register_enemies() -> void:
 	})
 	api.enemy({
 		"id": "army_herald",
+		"appear": {"after": 0.3},  # it drops in from above: the ground gives when it lands
 		"faction": FACTION,
 		"health": 90.0,
 		"speed": 3.4,

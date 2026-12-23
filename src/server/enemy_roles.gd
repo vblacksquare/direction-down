@@ -79,7 +79,8 @@ func step(dt: float) -> void:
 			continue
 		_wait[slot] -= dt * e.time_of(slot) * e.fx_attack[slot]
 		# A guard of a sleeping camp keeps quiet too.
-		if _wait[slot] > 0.0 or e.fx_stun[slot] == 1 or e.hold_time[slot] > 0.0 or e.tossed[slot] != 0 or e.posts.has(slot):
+		if _wait[slot] > 0.0 or e.fx_stun[slot] == 1 or e.appearing[slot] > 0.0 or e.hold_time[slot] > 0.0 or e.tossed[slot] != 0 \
+				or e.posts.has(slot):
 			continue
 		var aura := e.defs[e.etype[slot]].aura
 		_wait[slot] = float(aura.get("every", 4.0))
@@ -146,7 +147,7 @@ func guard(ctx: Dictionary) -> void:
 			guards.erase(slot)
 			continue
 		var shield := e.defs[e.etype[slot]].guard
-		if e.fx_stun[slot] == 1 or e.tossed[slot] != 0 or e.hold_time[slot] > 0.0 \
+		if e.fx_stun[slot] == 1 or e.appearing[slot] > 0.0 or e.tossed[slot] != 0 or e.hold_time[slot] > 0.0 \
 				or not covers(slot, shield, from, at, target == slot):
 			continue
 		var stop := {"world": world, "enemy": slot, "target": target, "attacker": ctx.attacker,

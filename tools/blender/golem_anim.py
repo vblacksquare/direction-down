@@ -7,7 +7,7 @@ belly. Blender space: front +Y, up +Z, the golem's right is +X.
 
 import math
 
-from mathutils import Euler, Matrix, Vector
+from mathutils import Euler, Matrix, Quaternion, Vector
 
 import vat
 
@@ -18,6 +18,9 @@ STRIDE = 1.1  # metres a planted limb travels under the body
 DUTY = 0.62  # share of the cycle a limb is planted
 ATTACK_TIME = 2.2
 RELEASE_TIME = 1.3  # the boulder leaves the hands
+# A heap of stones that rolls together and stands up; its length is how long the golem takes to come into the
+# world (src/shared/enemy_appear.gd).
+APPEAR_TIME = 1.2
 
 SIDES = {"r": 1.0, "l": -1.0}
 HIPS = Vector((0.0, 0.0, 0.75))  # the torso turns about this point
@@ -107,13 +110,14 @@ def _elbow(shoulder, fist, s):
     return (shoulder + fist) / 2 + pole * min(bend, 0.45), pole
 
 
-def _apply(armature, pose):
+def _apply(armature, pose, put=None):
+    put = put or (lambda bone, motion: vat.set_bone(armature, bone, motion))
     torso = Matrix.Translation(pose["offset"]) @ _about(
         HIPS, Euler((pose["pitch"], pose["roll"], pose["yaw"])).to_matrix())
     turn = torso.to_3x3()
-    vat.set_bone(armature, "torso", torso)
-    vat.set_bone(armature, "belly", torso @ _about(BELLY, Matrix.Scale(pose["belly"], 3)))
-    vat.set_bone(armature, "head", torso @ _about(NECK, Euler((pose["head_pitch"], 0.0, pose["head_yaw"])).to_matrix()))
+    put("torso", torso)
+    put("belly", torso @ _about(BELLY, Matrix.Scale(pose["belly"], 3)))
+    put("head", torso @ _about(NECK, Euler((pose["head_pitch"], 0.0, pose["head_yaw"])).to_matrix()))
 
     for side, s in SIDES.items():
         rest_s, rest_e, rest_f = (_mirror(v, s) for v in (SHOULDER, ELBOW, FIST))
@@ -123,20 +127,20 @@ def _apply(armature, pose):
         rest_pole = _elbow(rest_s, rest_f, s)[1]
         upper = _basis(elbow - shoulder, pole) @ _basis(rest_e - rest_s, rest_pole).transposed()
         lower = _basis(fist - elbow, pole) @ _basis(rest_f - rest_e, rest_pole).transposed()
-        vat.set_bone(armature, "arm_" + side,
+        put("arm_" + side,
                      _place((shoulder + elbow) / 2, upper, (rest_s + rest_e) / 2))
-        vat.set_bone(armature, "fore_" + side,
+        put("fore_" + side,
                      _place((elbow + fist) / 2, lower, (rest_e + rest_f) / 2))
         # The shoulder rock rides the torso and leans a little after the arm.
         lean = turn.to_quaternion().slerp(upper.to_quaternion(), 0.2).to_matrix()
-        vat.set_bone(armature, "shoulder_" + side, _place(shoulder, lean, rest_s))
+        put("shoulder_" + side, _place(shoulder, lean, rest_s))
         hand = Euler((pose["fist_pitch_" + side], -s * pose["fist_turn_" + side], 0.0)).to_matrix()
-        vat.set_bone(armature, "fist_" + side, _place(fist, hand, rest_f))
+        put("fist_" + side, _place(fist, hand, rest_f))
 
         step = pose["foot_" + side]
         hip = _mirror(LEG, s)
-        vat.set_bone(armature, "foot_" + side, Matrix.Translation(step))
-        vat.set_bone(armature, "leg_" + side, Matrix.Translation((torso @ hip - hip) * 0.5 + step * 0.6))
+        put("foot_" + side, Matrix.Translation(step))
+        put("leg_" + side, Matrix.Translation((torso @ hip - hip) * 0.5 + step * 0.6))
 
 
 # ---------------------------------------------------------------- clips
@@ -237,6 +241,70 @@ def _attack(t):
     return keys[-1][1]
 
 
+def _ss(a, b, x):
+    t = max(0.0, min(1.0, (x - a) / (b - a)))
+    return t * t * (3 - 2 * t)
+
+
+# The order in which the stones take their places: from the ground up.
+BUILD_ORDER = ("foot_r", "foot_l", "leg_r", "leg_l", "belly", "fist_r", "fist_l", "torso", "fore_r", "fore_l",
+               "arm_r", "arm_l", "shoulder_r", "shoulder_l", "head")
+
+
+def _centres():
+    """bone -> the middle of its rocks in the rest pose."""
+    at = {}
+    for p, bone in _anchors():
+        at.setdefault(bone, []).append(p)
+    return {bone: sum(points, Vector()) / len(points) for bone, points in at.items()}
+
+
+def _appear(armature, t):
+    """Loose stones work up out of the ground all round, roll in to a heap and build themselves into the golem from
+    the feet up, which sags under its own weight and settles into idle's first frame. Below z = 0 is under ground."""
+    k = t / APPEAR_TIME
+    target = {}
+    _apply(armature, _idle(0.0), lambda bone, motion: target.__setitem__(bone, motion))
+    centres = _centres()
+    # The weight settling on it at the end.
+    sag = -0.16 * math.sin(math.pi * _ss(0.8, 1.0, k)) * (1.0 - _ss(0.8, 1.0, k) * 0.5)
+    for order, bone in enumerate(BUILD_ORDER):
+        if k >= 1.0:
+            vat.set_bone(armature, bone, target[bone])
+            continue
+        rest = centres[bone]
+        goal = target[bone] @ rest
+        goal_turn = target[bone].to_quaternion()
+        # Where it starts and where it lies in the heap: scattered by its place in the order, the golden angle apart.
+        angle = order * 2.39996 + 0.7
+        way = Vector((math.cos(angle), math.sin(angle), 0.0))
+        far = way * (1.55 + 0.55 * ((order * 5) % 7) / 6.0) + Vector((0.0, 0.0, -0.75))
+        low = 0.26 + 0.55 * (order / (len(BUILD_ORDER) - 1.0))
+        heap = way * (0.62 - 0.4 * order / len(BUILD_ORDER)) + Vector((0.0, 0.0, low))
+        roll_axis = Vector((-way.y, way.x, 0.0))
+
+        born = 0.012 * order
+        surface = _ss(born, born + 0.2, k)
+        gather = _ss(born + 0.06, 0.44 + 0.008 * order, k)
+        stand = _ss(0.42 + 0.022 * order, 0.62 + 0.022 * order, k)
+
+        # Up through the ground, then rolling in along it, bouncing a little.
+        start = Vector((far.x, far.y, far.z + (0.3 - far.z) * surface))
+        at = start.lerp(heap, gather)
+        at.z += 0.2 * abs(math.sin(math.pi * 2.0 * gather)) * (1.0 - gather) * surface
+        rolled = Quaternion(roll_axis, -(1.0 - gather) * 6.5) @ Quaternion((0.3, 0.5, 0.8), order * 1.9)
+        # The jostle of the heap before it rises.
+        jostle = _ss(0.3, 0.42, k) * (1.0 - stand)
+        at += way * (0.035 * math.sin(40.0 * k + order)) * jostle
+
+        turn = rolled.slerp(goal_turn, stand)
+        at = at.lerp(goal, stand)
+        at.z += 0.28 * math.sin(math.pi * stand)
+        if not bone.startswith("foot_"):
+            at.z += sag
+        vat.set_bone(armature, bone, Matrix.Translation(at) @ turn.to_matrix().to_4x4() @ Matrix.Translation(-rest))
+
+
 def animate(obj, out_dir):
     armature = vat.rig(obj, _weights(obj.data))
 
@@ -251,4 +319,5 @@ def animate(obj, out_dir):
         vat.Clip("idle", IDLE_TIME, clip(_idle)),
         vat.Clip("move", MOVE_TIME, clip(_move), speed=round(STRIDE / (DUTY * MOVE_TIME), 3)),
         vat.Clip("attack", ATTACK_TIME, clip(_attack), loop=False),
+        vat.Clip("appear", APPEAR_TIME, lambda t: _appear(armature, t), loop=False),
     ], out_dir, sockets=[vat.Socket("throw", "attack", RELEASE_TIME, hands)])

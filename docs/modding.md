@@ -227,7 +227,7 @@ never checked. Private repositories are not supported.
 | `api.rarity({...})` | Rarity: `id` (its name is `RARITY_<ID>` in `lang/ru.json`), `color`, `weight` (how often enemies get its items; chests have their own weights), `pickup_sound`, `mark` and `blind_colors` (see [Accessibility](#accessibility)) |
 | `api.pack({...})` | Pack of cards: `id`, `weight` (its chance against the other packs in a chest, default 100; 0: never), `color` (its accent in the item browser); its name is `PACK_<ID>` in `lang/ru.json`, a description `PACK_<ID>_DESC` is optional. Core has `base`, the cards that only raise stats (`mods/core/base_pack.gd`), `harvest`, on hit and on kill (`mods/core/harvest_pack.gd`), `brink`, risk, movement and abilities (`mods/core/brink_pack.gd`), and `innate`, what characters start with (`mods/core/innate_pack.gd`). Every pack with items gets a page in the item browser (hook `items.page`) |
 | `api.item({...})` | Item (a card): `id`, `pack` (id of the pack it belongs to; without one neither chests nor the director give it, which is right only for the own items of elites and bosses, made `hidden`), `rarity`, `stats` (value per copy), `mana_stats` and `mana_neutral` (see [Stats and item texts](#stats-and-item-texts)), `values` (numbers of its behaviour), `triggers` (what it does, see [Items that act](#items-that-act)), `enemy_allowed`, `chest_allowed`, `droppable` (see Passing items), `ability` (id of the ability it grants), `enemy_attacks` (attacks an enemy carrying it uses, see Bosses), `hidden`, `innate` (see Movement), `mounts`, `particles`, `particle_color` (see [Accessories](#accessories)) |
-| `api.enemy({...})` | Enemy: `id`, `health`, `speed`, `damage`, `attack_range`, `attack_cooldown`, `radius`, `height`, `cost`, `gold`, `min_difficulty`, `weight`, `color`, `control_resist`, `mass` (how hard it is to push, see [Weight of blows](#weight-of-blows)), `model` (.glb; an animated one times the attack, see `tools/blender/ANIMATION.md`); ranged: `projectile`, `preferred_range`, `spread` (degrees); flying: `fly_height`; climbing walls of any height and over other enemies (a pressing horde piles up, riders move with what they stand on): `climbs`; how far such a melee climber leaps at a player hanging within it, or down onto one below: `pounce` (metres, 0: never); leaping onto ledges and onto enemies in the way, then running over their backs: `jump_height` (metres); a short scramble over a body in its way, for one that does not leap: `hop` (metres, see [Enemy movement](#enemy-movement)); sounds: `attack_sound`, `death_sound`; marks on the ground: `tracks`, `remains`; how its body goes: `death`, `death_view`, see [Enemy deaths](#enemy-deaths); how it holds itself when worn down: `bearings`, see [Worn down and hit hard](#worn-down-and-hit-hard); a boss: `boss`, see Bosses; its own mind: `behavior`, see [Enemy behaviour](#enemy-behaviour) |
+| `api.enemy({...})` | Enemy: `id`, `health`, `speed`, `damage`, `attack_range`, `attack_cooldown`, `radius`, `height`, `cost`, `gold`, `min_difficulty`, `weight`, `color`, `control_resist`, `mass` (how hard it is to push, see [Weight of blows](#weight-of-blows)), `model` (.glb; an animated one times the attack, see `tools/blender/ANIMATION.md`); ranged: `projectile`, `preferred_range`, `spread` (degrees); flying: `fly_height`; climbing walls of any height and over other enemies (a pressing horde piles up, riders move with what they stand on): `climbs`; how far such a melee climber leaps at a player hanging within it, or down onto one below: `pounce` (metres, 0: never); leaping onto ledges and onto enemies in the way, then running over their backs: `jump_height` (metres); a short scramble over a body in its way, for one that does not leap: `hop` (metres, see [Enemy movement](#enemy-movement)); sounds: `attack_sound`, `death_sound`; how it comes into the world: `appear`, see [Coming into the world](#coming-into-the-world); marks on the ground: `tracks`, `remains`; how its body goes: `death`, `death_view`, see [Enemy deaths](#enemy-deaths); how it holds itself when worn down: `bearings`, see [Worn down and hit hard](#worn-down-and-hit-hard); a boss: `boss`, see Bosses; its own mind: `behavior`, see [Enemy behaviour](#enemy-behaviour) |
 | `api.enemy_attack({...})` | Telegraphed attack of an enemy, see Bosses |
 | `api.fauna(planet_id, {id: weight})` | Who lives on a planet, see [Who lives where](#who-lives-where) |
 | `api.attack_shape({...})` | A new shape for them: `id`, `outline`, `aim`, `strike`, `draw`, see Bosses |
@@ -573,6 +573,41 @@ api.enemy({"id": "spiker", "health": 40.0, "speed": 6.0, "damage": 8.0, "attack_
 ```
 
 Without a `model` it is drawn as a plain shape of its `radius`, `height` and `color`.
+
+### Coming into the world
+
+A newly spawned enemy takes about a second to come into the world. Meanwhile it stands where it is, attacks and harms
+nobody and cannot be shoved or thrown, but it can be hit and killed. The game does it for every enemy, a mod's too:
+
+- A walker comes up out of the ground: the ground cracks with a cold light, earth is thrown up, the body pushes up and
+  shakes itself off (the effect and the sound `enemy_rise`).
+- A flyer (`fly_height`) condenses out of mist and sparks (`enemy_condense`).
+- A model with a one-shot VAT clip named exactly `appear` plays it instead of being moved by the game, and takes its
+  length; the effect and sound still go with it. Start the clip with nothing to see (under the ground for a walker:
+  below the model's origin is hidden) and end it in the first pose of `idle`. 0.6 to 1.2 s reads best.
+
+Without a clip the time grows with `height`, from 0.7 to 1.2 s. `appear` of an enemy changes any of it; every field may
+be left out:
+
+```gdscript
+api.enemy({"id": "lurker", "appear": {"time": 1.6, "effect": "my_portal", "sound": "my_hum"}})
+api.enemy({"id": "mine", "appear": "none"})  # simply there
+```
+
+| Field | Meaning |
+| --- | --- |
+| `time` | Seconds, 0.1 to 5; 0: simply there. A model's `appear` clip is stretched to it |
+| `effect` | An id of [an effect](#effects) drawn at its feet, `""` for none. It gets `position`, `radius`, `height`, `seconds`, `flies`, `def_id` and `flat` (it stands on a rock or a ruin, not on the terrain) |
+| `sound` | An id of [a sound](#sounds), `""` for none |
+| `after` | Seconds into the appearance when the effect and the sound begin: for a clip in which the body drops in from above and lands later |
+
+For an enemy of the game: `Content.enemies["spider"].appear = {"time": 0.0}` (on the server and the clients alike, as
+for anything both sides work out). To redraw the way of all enemies at once, register `enemy_rise` or `enemy_condense`
+again with `api.vfx` or `api.sound`.
+
+Who does not play it: a [camp](#camps)'s garrison, which has been there all along (those it calls into a fight do),
+bosses, and enemies a player hears of only later, by joining or coming near. Code that spawns one which should be there
+at once calls `world.enemies.settle(slot)`; `world.enemies.appearing[slot]` is the time left.
 
 ### Enemy behaviour
 
@@ -1265,6 +1300,7 @@ again replaces that sound everywhere:
 | `player_died`, `ally_died`, `player_revived` | The local player / another player dies; a player comes back |
 | `hud_message` | A message for the local player (not enough gold) |
 | `chain_arc` | Lightning between enemies |
+| `enemy_rise`, `enemy_condense` | An enemy comes into the world, a walker or a flyer (`EnemyDef.appear`) |
 | `chest_open` | A chest opens, where it stands (the core chests' `sound`) |
 | `item_drop` | An item is dropped or thrown out of a chest, where it lands |
 | `run_won`, `run_lost`, `pause` | End of the run; the match pauses or resumes |
@@ -1442,7 +1478,8 @@ full example):
 - `use`: deal the damage in `world.after(SwingLayer.hit_delay(step, cooldown, p.attack_speed()), ...)`, the moment
   the blade is seen to land, not at the click. `world.enemies.knock(slot, push)` shoves an enemy (m/s);
   `world.enemies.hold(slot, feet, seconds, pull)` lifts one to a place in the air and holds it there, then lets it fall
-  (the ghost grasp in `mods/core/main.gd`; not for bosses). How hard the blow itself pushes is the ability's `impact`,
+  (the ghost grasp in `mods/core/main.gd`; not for bosses, nor for one still [coming into the
+  world](#coming-into-the-world)). How hard the blow itself pushes is the ability's `impact`,
   see [Weight of blows](#weight-of-blows).
 
 A dash is `PlayerMotor.burst(motor, direction, speed, time, true, windup)` in `predict`: the hero plays `dash` by himself.
@@ -1637,6 +1674,7 @@ same lookup, so a change reaches every use of them:
 | `shockwave` | The ring of a stamp on the ground | `radius` |
 | `ability` | The ring where an ability was used | |
 | `treasure` | A container falling open | |
+| `enemy_rise`, `enemy_condense` | An enemy coming into the world, a walker or a flyer (see [Coming into the world](#coming-into-the-world)); `color` is that of its cold light | `radius, height, seconds, flat` |
 | `gain` | Money just paid: coins burst out of what paid and fly to the player, "+$25" over the spot (payments close by add up) | `amount, currency` ("" gold), `player` |
 | `ghost_lightning` | The bolt of the ghost hand and its chain | `from, to, hand, skin, power` |
 | `ghost_splash` | Ghostly liquid splashing off a body | `dir, power` |

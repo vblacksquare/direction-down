@@ -15,6 +15,8 @@ Clips (30 fps):
 - idle: breathing abdomen, weight shifts, leg twitches, tapping feelers; loops.
 - move: alternating tetrapod gait (L1 R2 L3 R4 against R1 L2 R3 L4), loops; the feet on the ground slide
   backwards at exactly MOVE_SPEED m/s (model units).
+- appear: scrabbles out of the soil, legs first, hauls the body up and shakes it off; plays once, and its length
+  is how long the spider takes to come into the world (src/shared/enemy_appear.gd).
 - attack: rears up, lunges and bites at frame ATTACK_HIT (the "bite" socket), settles back; plays once.
 
 Rig space is build_models.py's: the spider faces +Y, up is +Z, +X is its right (".R" bones).
@@ -47,6 +49,8 @@ RIPPLE = {1: 0, 2: 1, 3: 0, 4: 1}
 IDLE_FRAMES = 90
 ATTACK_FRAMES = 26
 ATTACK_HIT = 13  # the frame the fangs reach furthest
+APPEAR_FRAMES = 28
+APPEAR_DEPTH = 1.15  # how far under the ground the body starts, model units
 
 BODY_PIVOT = Vector((0.0, 0.1, 0.3))
 WAIST = Vector((0.0, -0.13, 0.35))
@@ -440,6 +444,53 @@ def attack_pose(frame, legs):
     return p
 
 
+def appear_pose(frame, legs):
+    """Out of the soil: the legs break through first, pair after pair, and claw for the ground round the hole; the
+    body is hauled up after them, shakes itself and settles into idle's first frame. Below z = 0 is under ground."""
+    k = frame / (APPEAR_FRAMES - 1)
+    p = idle_pose(0, legs)
+    rest = idle_pose(0, legs)
+    offset, pitch, roll, yaw = rest.body
+    rise = _keys(k, [(0.0, -APPEAR_DEPTH), (0.24, -1.0), (0.42, -0.62), (0.52, -0.66), (0.72, 0.09), (0.84, -0.04), (1.0, 0.0)])
+    # Nose first out of the hole, then level.
+    nose = math.radians(_keys(k, [(0.0, 8.0), (0.4, 26.0), (0.6, 21.0), (0.75, -7.0), (0.88, 3.0), (1.0, 0.0)]))
+    # Shaking the soil off: a fast wag that dies down.
+    shake = _ss(0.66, 0.73, k) * (1.0 - _ss(0.82, 0.98, k))
+    wag = math.sin(2 * math.pi * frame / 4.2)
+    heave = math.sin(2 * math.pi * frame / 7.0) * _ss(0.2, 0.35, k) * (1.0 - _ss(0.6, 0.72, k))
+    p.body = (offset + Vector((0.035 * heave, 0.0, rise)), pitch + nose,
+              roll + math.radians(11.0 * heave + 15.0 * shake * wag), yaw + math.radians(5.0 * shake * wag))
+    a_pitch, a_yaw, a_scale = rest.abdomen
+    p.abdomen = (a_pitch + math.radians(_keys(k, [(0.0, -20.0), (0.55, -14.0), (0.75, 24.0), (0.9, -4.0), (1.0, 0.0)])),
+                 a_yaw - math.radians(14.0 * shake * math.sin(2 * math.pi * frame / 4.2 - 1.1)), a_scale)
+
+    for (side, n), leg in legs.items():
+        s = 1.0 if side == "R" else -1.0
+        ground, curl = rest.feet[(side, n)]
+        # Front legs first, the hind ones last; the two sides not quite together.
+        start = 0.02 + 0.085 * (n - 1) + (0.04 if side == ("L" if n % 2 else "R") else 0.0)
+        buried = Vector((ground.x * 0.3, ground.y * 0.3, -1.1))
+        reach = Vector((ground.x * 0.62, ground.y * 0.62, 0.62 - 0.05 * n))
+        bite = Vector((ground.x * 1.06, ground.y * 1.06, ground.z))
+        up = _ss(start, start + 0.14, k)
+        down = _ss(start + 0.14, start + 0.27, k)
+        foot = buried.lerp(reach, up).lerp(bite, down)
+        # A clawing tremble while the body is still in the hole.
+        foot.z += 0.07 * abs(math.sin(2 * math.pi * frame / 6.0 + n * 1.7 + s)) * down * (1.0 - _ss(0.5, 0.65, k))
+        # The last steps: from where it clawed in, to its stance.
+        step = _ss(0.74 + 0.02 * n, 0.9 + 0.02 * n, k)
+        foot = foot.lerp(ground, step)
+        foot.z += 0.09 * math.sin(math.pi * step)
+        p.feet[(side, n)] = (foot, curl + 0.9 * up * (1.0 - down))
+
+    for side, s in (("L", -1), ("R", 1)):
+        flex = _ss(0.6, 0.72, k) * (1.0 - _ss(0.82, 1.0, k))
+        p.chelicera[side] = rest.chelicera[side] + 0.6 * flex
+        p.fang[side] = rest.fang[side] + 0.85 * flex
+        p.palp[side] = rest.palp[side] + 0.3 * shake * math.sin(2 * math.pi * frame / 4.2 + s)
+    return p
+
+
 # ---------------------------------------------------------------- baking
 
 
@@ -451,13 +502,14 @@ def clips(obj):
     armature = vat.rig(obj, weights_of(obj, parts, vertices, legs))
     motions = {}
 
-    def pose(fn, loop_frames=None):
+    # reach: false for a clip in which a leg may be out of reach for a moment (under the ground).
+    def pose(fn, loop_frames=None, reach=True):
         def at(t):
             frame = t * FPS
             if loop_frames:
                 frame %= loop_frames
             solved, miss = solve(fn(frame, legs), legs, pivots)
-            assert miss < 0.004, "%s at %.2f s: a leg cannot reach (%.3f m)" % (fn.__name__, t, miss)
+            assert not reach or miss < 0.004, "%s at %.2f s: a leg cannot reach (%.3f m)" % (fn.__name__, t, miss)
             motions.clear()
             motions.update(solved)
             for name, motion in solved.items():
@@ -472,6 +524,7 @@ def clips(obj):
         vat.Clip("idle", IDLE_FRAMES / FPS, pose(idle_pose, IDLE_FRAMES)),
         vat.Clip("move", MOVE_FRAMES / FPS, pose(move_pose, MOVE_FRAMES), speed=round(MOVE_SPEED, 3)),
         vat.Clip("attack", (ATTACK_FRAMES - 1) / FPS, pose(attack_pose), loop=False),
+        vat.Clip("appear", (APPEAR_FRAMES - 1) / FPS, pose(appear_pose, reach=False), loop=False),
     ], [vat.Socket("bite", "attack", ATTACK_HIT / FPS, bite)], legs)
 
 

@@ -141,6 +141,8 @@ var _jolts: Dictionary = {}  # slot -> [gen, seconds since the blow, direction, 
 var _unloaded: Dictionary = {}
 var _no_frames: ImageTexture
 var _holds: Dictionary = {}  # slot -> seconds its animation still stands (hit stop)
+## The enemies coming into the world now (EnemyAppear), and how their bodies are drawn meanwhile.
+var appearances := EnemyAppearView.new()
 
 static var _shader: Shader
 
@@ -154,6 +156,7 @@ func level_changed(level: Level) -> void:
 	_level = level
 	for of_slot: Dictionary in [cur, _gone, _dead, _poses, _effects, _full_health, _flash, _tilts, _jolts]:
 		of_slot.clear()
+	appearances.reset()
 	# Behind the loading screen.
 	for type: int in _unloaded.keys():
 		if comes_to(_defs[type], PlanetDef.current):
@@ -301,6 +304,9 @@ void fragment() {
 		burn.set_meta("ink", burn.material_overlay)
 		add_child(burn)
 		_burn_layers.append(burn)
+		var forming := appearances.add_layer(_layers.size() - 1, def, anim, mmi)
+		if forming:
+			add_child(forming)
 
 
 ## The ink outline round every enemy, as the graphics settings have it; or, for who needs them told from the
@@ -309,7 +315,9 @@ func apply_graphics() -> void:
 	_graphics_revision = Settings.graphics_revision
 	_marked = _mark()
 	var bright: bool = Settings.values.enemy_outline
-	for layer: MultiMeshInstance3D in _layers + _burn_layers:
+	var forming: Array[MultiMeshInstance3D] = []
+	forming.assign(appearances.layers.values())
+	for layer: MultiMeshInstance3D in _layers + _burn_layers + forming:
 		var ink := layer.get_meta("ink") as ShaderMaterial
 		if layer in _layers and ink:
 			ink.set_shader_parameter("color", Palette.DANGER if bright else OUTLINE_INK)
@@ -396,6 +404,7 @@ func elite_at(from: Vector3, to: Vector3) -> Dictionary:
 func push(b: PackedByteArray, tick: int, now: float) -> void:
 	var t := Perf.begin()
 	var packet := EnemyCodec.decode(_level, b)
+	appearances.heard(now)
 	if tick > _newest_tick:
 		_newest_tick = tick
 		_newest_at = now
@@ -414,11 +423,13 @@ func push(b: PackedByteArray, tick: int, now: float) -> void:
 			if tick >= _mask_tick:
 				_tilts.erase(slot)
 				cur[slot] = [r[1], r[2], r[3], r[4], r[5], r[3], r[4], now, 1.0 / 30.0, tick, r[6], 0.0, r[7], r[8], r[9]]
+				_fresh(r, now)
 		elif tick > old[9]:
 			if old[0] != r[1]:
 				_gone[slot] = old
 				_dead.erase(slot)
 				cur[slot] = [r[1], r[2], r[3], r[4], r[5], r[3], r[4], now, 1.0 / 30.0, tick, r[6], 0.0, r[7], r[8], r[9]]
+				_fresh(r, now)
 				continue
 			var a := _progress(old, now)
 			var from: Vector3 = (old[5] as Vector3).lerp(old[2], a)
@@ -434,6 +445,19 @@ func push(b: PackedByteArray, tick: int, now: float) -> void:
 			var speed := lerpf(old[11], step / elapsed, 1.0 - exp(-elapsed / SPEED_SMOOTHING))
 			cur[slot] = [r[1], r[2], r[3], r[4], r[5], from, from_yaw, now, duration, tick, r[6], speed, r[7], r[8], r[9]]
 	Perf.end("enemy_decode", t)
+
+
+## A record heard of for the first time: if the server says it has only just spawned, it comes into the world here.
+func _fresh(r: Array, now: float) -> void:
+	var type: int = r[2]
+	if not r[10] or not _visuals or type >= _anims.size():
+		return
+	var at: Vector3 = r[3]
+	var parent := get_parent()
+	var root: Node3D = (parent as World).fx_root() if parent is World and (parent as World).fx_root() else self
+	appearances.begin(r[0], r[1], type, _defs[type], _anims[type], at,
+		_elite_scale(r[7]) * r[8] * Dials.of("enemy_size"), root, now,
+		_level != null and _level.layout != null and absf(at.y - _level.layout.terrain_at(at.x, at.z)) > 0.25)
 
 
 ## The view tick: the newest server tick heard of, moved on by the time since (0: nothing yet). Sent with
@@ -726,6 +750,8 @@ func _process(delta: float) -> void:
 	var effect_defs := Effects.defs()
 	var pulse_time := MatchClock.now() * 12.0
 	_frame += 1
+	appearances.step(0.0 if _paused else delta, cur, time_dial)
+	var forming_counts: Dictionary = {}  # type -> bodies on its forming layer
 	var camera := get_viewport().get_camera_3d() if is_inside_tree() else null
 	var eye := camera.global_position if camera else Vector3.ZERO
 	var sides: Array[Plane] = []
@@ -765,8 +791,20 @@ func _process(delta: float) -> void:
 			if _holds[slot] <= 0.0:
 				_holds.erase(slot)
 		var size := _elite_scale(c[12]) * body  # _drawn_scale(c)
+		var shape := Vector3.ONE
+		var born: EnemyAppearView.Appearance = appearances.of(slot, c[0]) if not appearances.active.is_empty() else null
+		if born:
+			var moved_off := EnemyAppearView.body(born, slot)
+			p += moved_off[0]
+			basis = basis * (moved_off[1] as Basis)
+			shape = moved_off[2]
+			if born.forming() and appearances.layers.has(t):
+				mm = (appearances.layers[t] as MultiMeshInstance3D).multimesh
+				n = forming_counts.get(t, 0)
+				if n >= mm.instance_count:
+					mm.instance_count = mm.instance_count * 2
 		var upright := basis  # before scaling
-		basis = basis.scaled(Vector3.ONE * _scales[t] * size)
+		basis = basis.scaled_local(shape * (_scales[t] * size))
 		mm.set_instance_transform(n, Transform3D(basis, p + Vector3(0.0, _lifts[t] * size, 0.0)))
 		var color := _base_colors[t]
 		var fx: Variant = _effects.get(slot)
@@ -788,8 +826,12 @@ func _process(delta: float) -> void:
 				data = _animate(slot, c, _anims[t], _scales[t] * size, _defs[t].fly_height > 0.0, step * 2.0 if slow else step)
 				(_poses[slot] as Pose).data = data
 		data.a = c[12]
+		if born and born.forming() and appearances.layers.has(t):
+			data.a = EnemyBurn.data(c[12], EnemyAppearView.missing(born))
+			forming_counts[t] = n + 1
+		else:
+			counts[t] = n + 1
 		mm.set_instance_custom_data(n, data)
-		counts[t] = n + 1
 	casts.step(0.0 if _paused else delta, func(slot: int) -> float:
 		return _time_rate(cur[slot]) if cur.has(slot) else Dials.of("enemy_time"))
 	var burnt_counts: Array[int] = []
@@ -798,6 +840,8 @@ func _process(delta: float) -> void:
 	for t in _layers.size():
 		_layers[t].multimesh.visible_instance_count = counts[t]
 		_burn_layers[t].multimesh.visible_instance_count = burnt_counts[t]
+	for t: int in appearances.layers:
+		(appearances.layers[t] as MultiMeshInstance3D).multimesh.visible_instance_count = forming_counts.get(t, 0)
 	Perf.end("enemy_render", t0)
 
 
@@ -912,7 +956,7 @@ func backs() -> BackField:
 		for slot: int in cur:
 			var c: Array = cur[slot]
 			var t: int = c[1]
-			if t < _defs.size():
+			if t < _defs.size() and appearances.of(slot, c[0]) == null:
 				var a := _progress(c, now)
 				var moving: Vector3 = (c[2] - c[5]) / float(c[8]) if a < MAX_OVERSHOOT and not _paused else Vector3.ZERO
 				_backs.add((c[5] as Vector3).lerp(c[2], a), _defs[t].radius * _size(c), _defs[t].height * _size(c), moving)
@@ -1011,6 +1055,9 @@ func die(slot: int, gen: int = -1, blow: Dictionary = {}) -> void:
 	figure.size = _size(c)
 	casts.casts.erase(slot)
 	_holds.erase(slot)
+	var born := appearances.of(slot, c[0])
+	if born:
+		appearances.active.erase(slot)
 	if def.death_view.is_valid() and def.death_view.call(get_parent(), {"def_id": def.id, "position": figure.at,
 			"yaw": figure.yaw, "scale": _drawn_scale(c),
 			"elite": _elites[figure.elite - 1].id if figure.elite in range(1, _elites.size() + 1) else "",
@@ -1018,7 +1065,8 @@ func die(slot: int, gen: int = -1, blow: Dictionary = {}) -> void:
 		return
 	if def.death == "none":
 		return
-	var clip := _death_clip(def, _anims[t], slot)
+	# Killed half way into the world, it burns as it was: no death of its own, nothing thrown.
+	var clip := "" if born else _death_clip(def, _anims[t], slot)
 	figure.cast = EnemyCasts.make(clip, 0.0)
 	figure.burn_time = EnemyBurn.duration(def.height * figure.size)
 	if clip != "":
@@ -1028,8 +1076,10 @@ func die(slot: int, gen: int = -1, blow: Dictionary = {}) -> void:
 		var p: Pose = _poses.get(slot)
 		if _anims[t]:
 			figure.frames = _instance_data(p) if p and p.gen == c[0] else _still(_anims[t])
+	if born:
+		figure.at += EnemyAppearView.body(born, slot)[0]
 	var rests := figure.at
-	if not blow.is_empty() and def.boss.is_empty() and _may_throw(figure.at):
+	if not born and not blow.is_empty() and def.boss.is_empty() and _may_throw(figure.at):
 		figure.flight = BodyThrow.make(_level, figure.at, blow.dir, blow.force, _mass(def, figure.size),
 			def.radius * _drawn_scale(c), def.height * _drawn_scale(c), clip == "", blow.get("power", 1.0))
 		figure.flight.delay = blow.get("stop", 0.0)
@@ -1128,6 +1178,16 @@ func _animate(slot: int, c: Array, anim: EnemyAnim, size: float, flies: bool, de
 			p.wanted = "roar"
 			p.wanted_time = REACT_WAIT
 		p.bearing = bearing
+	var born: EnemyAppearView.Appearance = appearances.of(slot, c[0]) if not appearances.active.is_empty() else null
+	if born:
+		# Nothing else plays while it comes into the world: its own clip, or it stands.
+		p.attack = c[10]
+		p.hurt = false
+		if born.clip:
+			p.clip = born.clip
+			p.time = born.clip.duration() * born.share()
+			p.fade = 1.0
+			return _instance_data(p)
 	var speed: float = c[11]
 	p.wanted_time -= delta
 	p.stagger_rest -= delta

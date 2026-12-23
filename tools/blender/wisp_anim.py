@@ -1,4 +1,4 @@
-"""Animations of the wisp (wisp() in build_models.py): "idle", "move" and "attack", baked into a vertex
+"""Animations of the wisp (wisp() in build_models.py): "idle", "move", "attack" and "appear", baked into a vertex
 animation texture (see ANIMATION.md). build_models.py calls animate() when it builds the wisp.
 
 The wisp is one lumpy glowing ball, so it is deformed by a light armature: a body bone that bobs, leans and
@@ -20,7 +20,8 @@ import vat
 FPS = 30
 # clip -> (frames, loops). A looping clip of N frames repeats after frame N - 1; a one-shot clip starts and
 # ends in the pose of idle's first frame.
-CLIPS = {"idle": (48, True), "move": (24, True), "attack": (30, False)}
+# "appear": a spark that flares into its flame; its length is how long the wisp takes to come into the world.
+CLIPS = {"idle": (48, True), "move": (24, True), "attack": (30, False), "appear": (27, False)}
 # The frame of "attack" on which the fireball leaves the mouth.
 RELEASE_FRAME = 12
 
@@ -411,6 +412,58 @@ def attack(t):
 
 
 
+def appear(t):
+    """A spark in the air: it wavers, flares up past its size, the flames licking high, and draws together into the
+    wisp, which opens its eyes. t = 1 is the pose of idle(0)."""
+    def c(*keys):
+        return _curve(keys, t)
+
+    p = idle(0.0)
+    base_body = p.size["body"]
+    p.turn, p.size = {"body": p.turn["body"]}, {}
+    flare = c((0.0, 0.25), (0.45, 2.0), (0.7, 1.5), (1.0, 1.0))
+    _flicker(p, t, 3, 5, bend=flare, lick=flare)
+    _tail(p, t, 2, 14.0)
+    _sparks(p, t, 0.1, 0.03, 0.025)
+
+    clot = c((0.0, 0.07), (0.1, 0.17), (0.17, 0.1), (0.26, 0.22), (0.34, 0.17), (0.56, 1.24), (0.72, 0.9),
+             (0.86, 1.05), (1.0, 1.0))
+    # Tall as it flares, then squat as it draws itself together.
+    tall = c((0.0, 1.0), (0.34, 1.0), (0.52, 1.35), (0.72, 0.9), (0.88, 1.04), (1.0, 1.0))
+    p.size["body"] = (base_body[0] * clot / math.sqrt(tall), base_body[1] * clot / math.sqrt(tall),
+                      base_body[2] * clot * tall)
+    p.move["body"] = p.move["body"] + Vector((0.02 * math.sin(33.0 * t) * (1.0 - _ss(0.3, 0.55, t)), 0.0,
+                                              c((0.0, -0.06), (0.34, -0.08), (0.58, 0.09), (0.8, -0.025), (1.0, 0.0))))
+    # The flames' outer joints do not inherit the body's size: theirs grows and shrinks of its own.
+    flame = c((0.0, 0.0), (0.3, 0.1), (0.55, 1.3), (0.72, 1.05), (1.0, 1.0))
+    lick = c((0.0, 1.0), (0.4, 1.0), (0.56, 1.7), (0.75, 0.85), (1.0, 1.0))
+    for name in FLICKER:
+        for j in range(len(CHAINS[name]) - 1):
+            bone = "%s_%d" % (name, j)
+            own = flame if j else 1.0
+            across, along = p.size.get(bone, (1.0, 1.0))
+            p.size[bone] = (across * own, along * own * (lick if j else 1.0 + (lick - 1.0) * 0.5))
+    for j in (1, 2):
+        p.size["tail_%d" % j] = (flame, flame)
+    shown = _ss(0.45, 0.7, t)
+    for side in ("r", "l"):
+        across, along = p.size["tip_" + side]
+        p.size["tip_" + side] = (across * shown, along * shown)
+    # The loose sparks fly out of the flare and take their places.
+    out = _ss(0.36, 0.6, t)
+    thrown = 1.0 + 1.4 * math.sin(math.pi * _ss(0.4, 0.95, t))
+    for i in range(5):
+        across, along = p.size["spark_%d" % i]
+        p.size["spark_%d" % i] = (across * out, along * out)
+    for i in (3, 4):
+        side = 1.0 if i == 3 else -1.0
+        p.move["spark_%d" % i] = p.move["spark_%d" % i] * thrown \
+            + Vector((side * 0.16, -0.03, 0.1 * (i - 3))) * (thrown - 1.0)
+    p.mouth = c((0.0, -0.6), (0.6, -0.8), (0.74, 0.7), (0.86, 0.3), (1.0, idle(0.0).mouth))
+    p.blink = c((0.0, 1.0), (0.62, 1.0), (0.72, -0.25), (0.82, 0.0), (1.0, 0.0))
+    return p
+
+
 def apply(rig, obj, p):
     """Poses the rig and sets the face's shape keys."""
     for bone in rig.pose.bones:
@@ -459,5 +512,6 @@ def animate(obj, out_dir):
         centre = sum((posed.vertices[i].co for i in parts["mouth"]), Vector()) / len(parts["mouth"])
         return centre + Vector((0.0, 0.06, 0.0))
 
-    vat.bake_vat(obj, [clip("idle", idle), clip("move", move), clip("attack", attack)], out_dir,
+    vat.bake_vat(obj, [clip("idle", idle), clip("move", move), clip("attack", attack),
+                       clip("appear", appear)], out_dir,
                  sockets=[vat.Socket("mouth", "attack", RELEASE_FRAME / FPS, mouth)], fps=FPS)
