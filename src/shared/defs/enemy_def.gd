@@ -71,7 +71,10 @@ var jump_height := 0.0
 ## "arrival": EnemyAttackDef id of the blow it arrives with, "director_rate": the director's pace meanwhile,
 ## "finale": what its death leads to, "victory" or "evacuation" (hook "finale.start"), "evacuation": changes to
 ## Evacuation.defaults, "line_key": the line shown as it arrives, "arrival_tide" and a phase's "tide": where it calls
-## the sea (BossFight.tide_height), "drops": {item id: copies each living player gets when it dies}}
+## the sea (BossFight.tide_height), "drops": {item id: copies each living player gets when it dies},
+## "mini": true for a mini-boss}
+## A mini-boss is bought by the director and guards camps like any enemy; wherever it appears it begins a fight of its
+## own (BossFight) with its phases and a small bar, without boss point, announcement, music or finale.
 var boss: Dictionary = {}
 ## Whose side it fights on, for the alarm (AlarmDef): the director buys a faction an alarm wakes only after that alarm.
 ## "" is never held back.
@@ -96,6 +99,16 @@ var aura: Dictionary = {}
 ## while a player lives. False leaves this update to the game's own behaviour.
 var behavior := Callable()
 var mod_id := ""
+
+
+## Whether it is a mini-boss (`boss` "mini").
+func is_mini() -> bool:
+	return bool(boss.get("mini", false))
+
+
+## Whether the director may buy it: anything but a boss that waits for its boss point or a call.
+func bought() -> bool:
+	return boss.is_empty() or is_mini()
 
 
 func _init(d: Dictionary = {}, p_mod_id: String = "") -> void:

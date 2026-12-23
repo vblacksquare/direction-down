@@ -392,8 +392,12 @@ func spawn(def_id: String, at: Vector3, item_stacks: Dictionary, hp_mult: float,
 	sides.reset(i, def)
 	world.enemy_attacks.watch(i)
 	world.enemy_roles.watch(i)
+	# Asked before the hook: a mini-boss that a handler spawns meanwhile begins a fight of its own.
+	var called := world.boss_fight != null and world.boss_fight.take_spawn()
 	Hooks.emit("enemy.spawned", {"world": world, "enemy": i, "def_id": def_id, "items": item_stacks,
 		"elite": elite_id if mod > 0 else ""})
+	if def.is_mini() and not called and alive[i] == 1 and world.boss_fight:
+		world.boss_fight.adopt(i)
 	return i
 
 

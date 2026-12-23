@@ -155,7 +155,7 @@ func _pick() -> EnemyDef:
 	var weights := PackedFloat32Array()
 	for def: EnemyDef in Content.enemies.values():
 		var lives := weight(def)
-		if def.min_difficulty <= world.difficulty and lives > 0.0 and def.boss.is_empty() and alarms.allows(def):
+		if def.min_difficulty <= world.difficulty and lives > 0.0 and def.bought() and alarms.allows(def):
 			options.append(def)
 			weights.append(lives * alarms.weight(def))
 			total += weights[-1]
