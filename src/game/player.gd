@@ -309,6 +309,7 @@ func teleport(pos: Vector3) -> void:
 	snaps.clear()
 	teleports += 1
 	SurfaceWalk.let_go(motor)  # a wall it held on to, or a leap, stays where it was
+	motor["on_back"] = false  # and so does an enemy it rode
 
 
 # --- Server ----------------------------------------------------------------
@@ -718,7 +719,7 @@ func client_tick(delta: float) -> void:
 	pitch = frame[4]
 	history.append(frame)
 	if history.size() > 120:
-		history.pop_front()
+		_backs_then.erase(int(history.pop_front()[0]))
 	world.send_input(history.slice(maxi(0, history.size() - SEND_REDUNDANCY)))
 	if alive:
 		# Only this first run of the frame shows anything: replays after a correction stay silent.
