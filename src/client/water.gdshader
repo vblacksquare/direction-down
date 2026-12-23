@@ -208,7 +208,7 @@ void fragment() {
 
 		// The sky lies on it, the more the lower one looks.
 		float ndv = clamp(dot(NORMAL, VIEW), 0.0, 1.0);
-		float fresnel = pow(1.0 - ndv, 4.0);
+		float fresnel = pow(clamp(1.0 - ndv, 0.0, 1.0), 4.0);
 		float mirrored = clamp(0.02 + fresnel * 0.42, 0.0, 0.34) * smoothstep(0.05, 0.45, toned);
 		body = mix(body, sky_color * (0.45 + 0.25 * gusts), mirrored);
 
