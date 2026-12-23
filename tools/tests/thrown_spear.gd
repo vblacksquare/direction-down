@@ -43,6 +43,7 @@ func _physics_process(_delta: float) -> void:
 	_check_view()
 	_check_liquid()
 	_check_poses()
+	_check_loose_rope()
 	print("[test] thrown_spear: %s" % ("ok" if _failed == 0 else "%d failed" % _failed))
 	get_tree().quit(1 if _failed > 0 else 0)
 
@@ -408,6 +409,31 @@ func _check_different(what: String, paths: Array) -> void:
 			for i in paths[a].size():
 				most = maxf(most, (paths[a][i] as Vector3).distance_to(paths[b][i]))
 			_check("%s %d and %d differ (%.2f m)" % [what, b, a, most], most > 0.1, true)
+
+
+## With nothing in the bundle its rope hangs down, trails behind a runner and stays off the leg; with something in it
+## it is tied round that.
+func _check_loose_rope() -> void:
+	for speed: float in [0.0, 6.0]:
+		var stage := Stage.new(self, speed)
+		if stage.model == null:
+			return
+		var bundle: WeaponBundle = stage.animator._throw._bundle
+		stage.animator.set_stock(1)
+		stage.frame()
+		_check("tied round a spear", [bundle._rope.visible, bundle._loose.visible], [true, false])
+		stage.animator.set_stock(0)
+		for i in 180:
+			stage.model.position = stage._at
+			stage.frame()
+		_check("an empty bundle is a loose rope", [bundle.visible, bundle._rope.visible, bundle._loose.visible],
+			[true, false, true])
+		var down := -bundle._loose.global_basis.y.normalized()
+		_check("at %.0f m/s it hangs (%s)" % [speed, down], down.y < (-0.98 if speed == 0.0 else -0.8), true)
+		_check("at %.0f m/s it stays off the leg" % speed, down.x < 0.01, true)
+		if speed > 0.0:
+			_check("it trails behind him", down.z > 0.05, true)
+		stage.free_all()
 
 
 ## The left hand's path through one of the throws.
