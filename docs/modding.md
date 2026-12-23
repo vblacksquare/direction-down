@@ -1267,6 +1267,7 @@ func _pull(ctx: Dictionary) -> void:
 | `move.after` | `body, frame, stats, motor, delta`: the step is made; `motor.grounded` is this step's |
 | `dials.changed` | `world`: a dial or a rule has been changed (`Dials.of(id)`), on the server and then on every client |
 | `weather.choose` | `seed, stage, planet, data, n` (how many came before it), `time` (of the run, when it sets in), `before`, `weather` (id, mutable), `seconds` (mutable; `INF`: it stays): which weather comes next; go only by what is in here, or the players will have different weather |
+| `interact.find` | `world, player` (a Player), `candidates` (mutable): the interact key and its hint ask what of a mod's is in reach; append `{position, reach` (metres, 2.5), `hint` (text or translation key), `key` (any value of yours), `use}`, with `use.call(world, player, candidate)` run by the server for the nearest one in reach |
 | `objective.changed` | `world, id, objective` (the Objectives entry, {} once removed): on the server and on every client |
 | `object.price` | `world, player, object, def_id` and mutable `currency` ("" gold), `price`: what an object costs this player; asked on both sides, so register it in a `both` mod |
 | `mods.reloaded` | `id, world` (or null): a mod was run again from its folder (`reload` in the console); build anew what you keep of it |
@@ -2002,12 +2003,14 @@ api.map_object({"id": "my_chest", "group": "chest", "weight": 10.0, "cost": 60.0
 | `on_use` | `func(world, player, object)`, server only, for anything else it does |
 | `breakable`, `hit_radius` | Also used by hitting it: any blow through `world.melee_targets`, or `world.objects.strike_ray(player, from, to)` |
 | `body_size` | The solid box players and shots run into, `Vector3` in metres before `scale` (default 1.2 x 0.7 x 0.8); `Vector3.ZERO` to walk through it |
+| `obstacle` | Since API 1.18. `true`: the body is part of the ground too, so enemies go round it (or over it, up to 0.7 m high) and projectiles stop on it. Without it they pass through |
 | `remove_on_use` | Gone once used; otherwise it stays, open and with its glow off |
 | `model`, `scale`, `color`, `rarity`, `glow` | A .glb with `body` and `neon` surfaces; `color` paints the body, the neon takes the colour of `rarity`, or `glow` without one. Without a model: a box |
 | `trim` | Colour of the surfaces named `plate` (plinths, cornices) |
 | surface `weeds` | Grass round the foot of the model: takes the colour of the ground it stands on. On open ground an object leans with the slope and stands 5 cm deep in worn earth, so let the model reach a little below y = 0 |
 | `lid_turn`, `lid_move` | A mesh node named `lid` in the .glb opens: from where it stood it turns by `lid_turn` (degrees, `Vector3`, about its own origin: put that on the hinge; default `(112, 0, 0)`, back over the rear edge) and moves by `lid_move` (metres). Light and sparks come by themselves |
 | `look` | `func(def) -> Node3D`, a look of your own (client) |
+| `update` | Since API 1.18. `func(node, object)`, client: called when the object appears (also for one who joins) and on every change of `tries`, `wins`, `state`, `used` or `moving`. `node` is the object's node, what `look` made is its child `"Look"` |
 | `mark` | On the minimap: `"chest"`, `"altar"` (a bigger diamond), `"dot"` (default) or `""` |
 | `ping` | The kind of mark a ping on it makes, see [Pings](#pings); `""` (default): `chest`, `terminal` or `object` by what it is; `"-"`: it cannot be marked |
 | `sound` | Played where it is used |
@@ -2100,6 +2103,91 @@ pack is then drawn as in a chest) and `prices` (by rarity, at difficulty 1; they
 sells, `object.choose` sees or stops a choice, `chest.roll` sees each card drawn (`tier` "terminal" or "exchanger").
 `world.take_item(player, id, count)` takes copies away, `world.objects.roll_item(tier, rarity weights, without)` draws a
 card as a chest does.
+
+## Building during a run
+
+Since API 1.18. `world.solids` puts boxes into the level while the run goes on: walls, doors, roofs, bridges. The
+server calls it, everybody is told, late joiners too.
+
+```gdscript
+var wall := world.solids.add({"center": Vector3(0, 2, 10), "size": Vector3(8, 4, 1), "yaw": 0.3})
+var door := world.solids.add({"center": Vector3(6, 2, 10), "size": Vector3(3, 4, 1), "color": Color.SADDLE_BROWN})
+world.solids.open(door)          # sinks away; open(door, false) stands it up again
+world.solids.remove(wall)        # the ground under it is as it was
+```
+
+| Field of `add` | Meaning |
+| --- | --- |
+| `center`, `size` | `Vector3`, the middle of the box and its sides, each above 0 and at most 200 |
+| `yaw` | Turned round the vertical, radians |
+| `walkable` | `true` (default): its top is the ground. Enemies walk round it or climb on it, their paths are searched anew, projectiles stop on it, things and enemies are put on top of it. `false`: it is overhead, see [Roofs](#roofs) |
+| `players` | `true` (default): a body that players, hitscan shots and the camera stop at. `false`: they pass |
+| `open` | `true`: not there yet, until `open(id, false)` |
+| `color` or `model` | The look: a box of this colour, or a .glb of your mod (`api.mod.dir + "/models/gate.glb"`) whose origin is the middle of the box's floor |
+| `data` | Plain values of yours; the clients see them in `world.solids.list[id].data` |
+
+Whoever stands inside a new solid (or a door that shuts) is moved: up onto it if its top is within a step of their
+feet, else out of its nearest free side. `"solid.draw"` lets a mod draw a solid its own way, `"solid.changed"` see it
+open and close.
+
+Solids are not part of a saved run, and another level or run starts without them: build yours on `run.started`
+(also when `resumed`) and `level.changed`, and take what your mod's state says is open from [`run.save`](#keeping-it-with-a-saved-run).
+
+Things to know:
+
+- The ground is a grid of 0.5 m cells. A wall thinner than 0.72 m stops enemies as if it were that thick; make walls
+  about 1 m thick.
+- A client hears of a change a moment after the server. A player running into a wall that just appeared may be set
+  back once; on a link that loses packets, a few times.
+- Rain and snow fall through roofs and through what was put up during a run. Map objects inside a new solid stay: remove them.
+- Platforms that carry players are not supported; a solid does not move.
+
+### Roofs
+
+A box with `walkable: false` collides and is drawn but is not the ground: players, enemies and items are on the floor
+under it, projectiles and enemies' lines of sight stop at it, flyers duck under it, and enemies are spawned under it.
+It makes a building or a cave of one storey. Two floors above each other, to walk on both, are not possible: enemies
+and paths know one height of the ground at every spot.
+
+```gdscript
+world.solids.add({"center": Vector3(0, 4.2, 0), "size": Vector3(10, 0.4, 10), "walkable": false})
+# In a generator or a planet's `shape`:
+layout.add_box(Vector3(0, 4.2, 0), Vector3(10, 0.4, 10), Color(0.3, 0.3, 0.35), false)
+```
+
+A [level piece](level-blocks.md) says it with a seventh element of a box: `[cx, cy, cz, sx, sy, sz, false]`.
+
+### Things to use with the interact key
+
+A lever, a person to talk to, a vehicle to get into: the hook `interact.find` offers them to the interact key and to
+its hint. It is asked on both sides, so use a `both` mod; `use` runs on the server, which checks the reach itself.
+
+```gdscript
+const LEVER := Vector3(4, 0, 2)
+
+func _mod_init() -> void:
+	api.on("interact.find", func(ctx: Dictionary) -> void:
+		ctx.candidates.append({"position": LEVER, "reach": 2.0, "hint": "MY_LEVER", "use": _pull}))
+
+func _pull(world: World, player: Player, candidate: Dictionary) -> void:
+	world.chat.system("MY_LEVER_PULLED", [player.player_name])
+```
+
+The nearest thing in reach wins: a mod's candidate, a map object or an item lying there. What the client needs to know
+to find it (where the lever is, if the server decides that) can travel in a solid's `data`.
+
+### Map objects and items during a run
+
+`world.objects.add` and `remove` work at any time. `world.objects.move(id, position, seconds)` carries one there in a
+straight line (following the ground, if it starts and ends on it), for a walking merchant or a payload: the server
+sends the move once and everybody plays it. While it moves, `object.moving` is the direction it goes, `update` is
+called as it sets out and as it arrives, and an `obstacle` is off the ground until it stops.
+
+`world.pickups.place(item_id, position)` lays an item on the ground without a player (returns its id), and
+`world.pickups.remove(id)` takes it away.
+
+`mods_src/example_dungeon` puts these together: a roofed vault with a lever to its door, a winch that raises a
+bridge, and a merchant who walks.
 
 ## Passing items
 
@@ -2580,7 +2668,7 @@ A generator runs on the server and on every client and must make the same of the
 from a `RandomNumberGenerator` with that seed only. `LevelGenerator.blank(map_blocks, ring_blocks)` is flat ground to
 start from, with the spawn in the middle and the boss's site near the border (`spawn_rect`, `target_rect`; keep both
 level). `layout.shape(func(x, z) -> height)` makes the ground, `layout.add_box(center, size, color)` a solid thing to
-climb on, `layout.models` (`{"path", "transform"}`) what is only seen, `layout.water` the height of water. A map made by hand is a
+climb on (with a fourth argument `false`, since API 1.18, a [roof](#roofs) instead), `layout.models` (`{"path", "transform"}`) what is only seen, `layout.water` the height of water. A map made by hand is a
 generator that ignores the seed. It may also call `LevelGenerator.generate` and change the result. One that returns
 something incomplete is reported, and the game's generator steps in.
 
@@ -3094,6 +3182,8 @@ mods.
 | `weather.strike` | `world, position, seed, cancel`: lightning strikes (looks only; it is the same on every client, and the server can ask `world.level.weather.strikes(after, until)`) |
 | `ground.mark` | `world, mark` (GroundMarkDef id), `position, size` (metres, zero: the mark's own), `yaw`, all mutable, `source` (`step`, `projectile`, `burst`, `attack`, `effect`, `beam`, `remains` or a mod's own), `cancel`: something leaves a mark on the ground; looks only |
 | `camera.update` | `world, player` (the one the camera follows), `camera, distance, fov, delta`: every frame; `distance` (metres behind the shoulder, reached smoothly) and `fov` are mutable. Since API 1.18 also mutable `transform` (Transform3D or null: where the camera stands and looks, applied last), `hide_hero`, `aim` (Vector3 point or null), `aim_dir` (Vector3 or null), `aim_cursor` (aim at the ground under the cursor, or where a gamepad's right stick points), `aim_height` (metres above that ground), `move_yaw` (float or null: which way the movement keys call forward), and read-only `at` (the followed hero as drawn), `eye` (where it aims from), `yaw`, `pitch`, `pad`, `stick`, `placing` |
+| `solid.draw` | `world, solid` (the Solids entry), `node` (at the middle of the box, turned), `cancel`: a runtime solid appears; add your own meshes to `node` and set `cancel` to leave out the box or model |
+| `solid.changed` | `world, solid, node, open, cancel`: a door has opened or closed; `cancel` leaves out the sinking or rising |
 | `boss.changed` | `world, stage, def_id, phase, phases`: the boss fight moved on, as this computer learns it |
 | `currency.changed` | `world, player, id, amount, before`: what a player has of a mod's currency changed |
 | `hud.update` | `world, player, vitals, abilities, items, effects, boss, hint, center, run_time, difficulty, threat`: every frame, what the HUD shows of the player, for a HUD of a mod's own |

@@ -72,6 +72,8 @@ func _find_tops(boxes: Array, faces: PackedVector3Array) -> void:
 	tops.fill(NO_TOP)
 	var limit := tops.duplicate()
 	for b: Array in boxes:
+		if b.size() > 6 and not bool(b[6]):
+			continue  # overhead: not the ground
 		var r := _cells(b[0] - b[3] * 0.5, b[0] + b[3] * 0.5, b[2] - b[5] * 0.5, b[2] + b[5] * 0.5)
 		for j in range(r.position.y, r.end.y):
 			for i in range(r.position.x, r.end.x):

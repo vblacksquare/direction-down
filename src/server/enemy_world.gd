@@ -261,6 +261,14 @@ func level_changed() -> void:
 	_grid_w = int(_half * 2.0 / CELL) + 1
 	_head.resize(_grid_w * _grid_w)
 	nav = SwarmNav.new(world.level, defs)
+	world.level.heights_changed.connect(_on_heights_changed)
+
+
+## A wall was put up or taken down (LevelStamps): the paths round that square are searched anew, and everybody looks again
+## at the straight way.
+func _on_heights_changed(area: Rect2) -> void:
+	nav.invalidate(area)
+	look_at.fill(0)
 
 
 ## Enemy types in a stable order, identical wherever the same mods are loaded.
@@ -342,6 +350,7 @@ func spawn(def_id: String, at: Vector3, item_stacks: Dictionary, hp_mult: float,
 	gen[i] = (gen[i] + 1) % 256
 	etype[i] = t
 	at.y = world.level.height_at(at.x, at.z) + def.fly_height
+	at = world.level.under_roof(at, def.height)
 	pos[i] = at
 	vel[i] = Vector3.ZERO
 	yaw[i] = 0.0
@@ -937,7 +946,7 @@ func _line_clear(a: Vector3, b: Vector3) -> bool:
 	var level := world.level
 	for k in range(1, n):
 		var q := a.lerp(b, float(k) / n)
-		if level.height_at(q.x, q.z) > q.y:
+		if level.height_at(q.x, q.z) > q.y or (not level.roofs.is_empty() and level.in_roof(q)):
 			return false
 	return true
 
@@ -1106,7 +1115,18 @@ func _fly(i: int, def: EnemyDef, p: Vector3, np: Vector3, hv: Vector2, dt: float
 		np.x = p.x
 		np.z = p.z
 		hv = Vector2.ZERO
-	var vy := clampf((ground + def.fly_height - p.y) * FLY_CLIMB_RATE, -FLY_MAX_SINK, FLY_MAX_CLIMB)
+	var aim := ground + def.fly_height
+	# A flyer ducks under a roof at its edge; one already on top of it stays there.
+	if not level.roofs.is_empty() and not level.over_roof(p):
+		var tall := def.height * body_scale[i]
+		var roof := level.ceiling(np.x, np.z, tall)
+		if roof < INF:
+			aim = minf(aim, roof - tall - 0.2)
+			if p.y + tall > roof:
+				np.x = p.x
+				np.z = p.z
+				hv = Vector2.ZERO
+	var vy := clampf((aim - p.y) * FLY_CLIMB_RATE, -FLY_MAX_SINK, FLY_MAX_CLIMB)
 	np.y = p.y + vy * dt
 	pos[i] = np
 	vel[i] = Vector3(hv.x, vy, hv.y)

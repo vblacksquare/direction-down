@@ -38,6 +38,7 @@ const LIST := {
 		"projectiles": "Server: ProjectileWorld",
 		"thrown": "Server: ThrownWeapons",
 		"objects": "MapObjects",
+		"solids": "Solids: walls, doors, roofs put up during the run",
 		"pickups": "Pickups",
 		"pings": "Pings: the marks of the group",
 		"chat": "Chat, or null in a world without one",
@@ -170,6 +171,8 @@ const LIST := {
 		"high_points": "Tops that can be reached by jumping", "player_spawn_point": "",
 		"clamp_inside": "", "distance_outside": "Metres past the border",
 		"weather": "WeatherClock",
+		"in_roof": "Whether a point is inside something overhead: a roof or another box that is not walkable",
+		"ceiling": "Where the roof over (x, z) begins for a body so tall to stay under; `INF` with none",
 	}],
 	"Hud": ["res://src/client/hud.gd", "`world.hud` and `ctx.hud` of \"hud.ready\", on clients", {
 		"part": "A named part (HudPart), to hide, move, restyle or replace",
@@ -189,13 +192,14 @@ const LIST := {
 		"strikes": "The lightning between two times: `time`, `position`, `seed`",
 	}],
 	"MapObjects": ["res://src/game/map_objects.gd", "`world.objects`", {
-		"list": "Id -> {id, pos, kind, used}", "add": "Server: places one; before the players arrive, or in `level.changed`",
+		"list": "Id -> {id, pos, kind, used}", "add": "Server: places one, at any time",
 		"nearest": "The nearest unused one, or {}", "cost_of": "", "strike_ray": "Server: a player's hit breaks what is on the line",
 		"health_share": "The share of current health the next try asks", "health_price": "... and the points of it",
 		"complete": "Server: hands out the reward of a deferred deal", "refresh": "Server: sends an object's `state` to the clients",
 		"tell": "Server: a short line on one player's screen, or everyone's",
 		"remove": "Server: takes one off the map", "price_of": "`{currency, price}` for a player (\"object.price\")",
 		"roll_item": "Server: draws an item as a chest would",
+		"move": "Server: moves one to a place over some seconds",
 	}],
 	"Pings": ["res://src/game/pings.gd", "`world.pings`, on server and clients", {
 		"list": "Id -> {id, owner, name, color, kind, ref, position, data, claims, until}",
@@ -215,6 +219,13 @@ const LIST := {
 	"Pickups": ["res://src/game/pickups.gd", "`world.pickups`", {
 		"list": "Id -> {id, item, pos}", "nearest": "", "launch": "Server: throws an item out of something for `opener`",
 		"can_drop": "Whether an item may be dropped or handed over",
+		"place": "Server: puts an item on the ground, without a player; returns its id, -1 if there is no such item",
+		"remove": "Server: takes one away",
+	}],
+	"Solids": ["res://src/game/solids.gd", "`world.solids`, on server and clients", {
+		"list": "Id -> {id, center, size, yaw, color, model, walkable, players, open, data}",
+		"add": "Server: puts a box into the level; returns its id", "remove": "Server: takes it away",
+		"open": "Server: a door: opens it, or shuts it again", "is_open": "",
 	}],
 	"Currencies": ["res://src/game/currencies.gd", "`world.currencies`", {
 		"of": "What a player has", "add": "Server: pays a player (\"currency.gain\")",

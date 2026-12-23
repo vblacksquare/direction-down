@@ -88,6 +88,12 @@ var rarity := ""
 var glow := Color(1.0, 0.75, 0.3)
 ## func(def: MapObjectDef) -> Node3D: a look of the mod's own, instead of the model.
 var look: Callable
+## Client: func(node: Node3D, object: Dictionary), when the object appears (also for one who joins), and on every change of
+## its state (tries, wins, state, used, moving), so that the look follows it.
+var update: Callable
+## Its body is also part of the ground (LevelStamps): enemies go round it, or over it if it is low, and projectiles stop
+## on it. Without it they pass through.
+var obstacle := false
 ## Mark on the minimap: "chest", "altar", "dot" or "" (none).
 var mark := "dot"
 ## The kind of mark (PingDef) a player pointing at it puts on it: "" picks "chest", "terminal" or "object",
@@ -141,6 +147,8 @@ func _init(d: Dictionary = {}, p_mod_id: String = "") -> void:
 	rarity = str(d.get("rarity", ""))
 	glow = d.get("glow", glow)
 	look = d.get("look", Callable())
+	update = d.get("update", Callable())
+	obstacle = bool(d.get("obstacle", false))
 	mark = str(d.get("mark", "dot"))
 	ping = str(d.get("ping", ""))
 	sound = str(d.get("sound", ""))
