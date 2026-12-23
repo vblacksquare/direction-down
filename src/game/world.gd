@@ -2031,10 +2031,9 @@ func _client_event(e: Array) -> void:
 			if killed and killed.death_sound != "":
 				Sfx.play_at(killed.death_sound, e[1])
 			if enemy_view and e.size() > 5:
-				enemy_view.die(e[4], e[5])
+				enemy_view.die(e[4], e[5], feel.killed(e[4], e[3]) if feel else {})
 			if soundscape:
 				soundscape.heard_kill()
-				enemy_view.die(e[4], e[5], feel.killed(e[4], e[3]) if feel else {})
 			# Also a kill by the player's fire or other damage over time.
 			if hud and e.size() > 3 and e[3] == me:
 				hud.hit_marker.show_mark(HitMarker.Kind.KILL)

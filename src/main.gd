@@ -530,6 +530,9 @@ func _apply_mods(plan: Dictionary, dialog: JoinModsDialog) -> void:
 
 
 func _on_server_lost() -> void:
+	# Also before the welcome: nothing is waited for any more.
+	_deadline = 0
+	_address = ""
 	_leave_world()
 	_remove_lobby()
 	print("[client] server lost")

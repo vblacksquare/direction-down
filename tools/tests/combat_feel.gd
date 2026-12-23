@@ -46,6 +46,7 @@ func _physics_process(_delta: float) -> void:
 	_check_view()
 	_check_bodies()
 	_check_hit_stop()
+	_check_kill_event()
 	_check_camera()
 	print("[test] combat_feel: %s" % ("ok" if _failed == 0 else "%d failed" % _failed))
 	get_tree().quit(1 if _failed > 0 else 0)
@@ -355,6 +356,23 @@ func _check_hit_stop() -> void:
 	hit.call("spear_throw")
 	_check("a mod sees the blow and can take the flinch away", [seen, _view._jolts.has(8)], [["spear_throw"], false])
 	Hooks.off("blow.felt", softer)
+	_view.cur.clear()
+
+
+## The server's "kill" as a client takes it: the body goes the way of the blow that the client saw before it.
+func _check_kill_event() -> void:
+	var at: Vector3 = _world.players[1].position + Vector3(3.0, 0.0, 0.0)
+	_view.casts.clear()
+	_show(9, "spider", at)
+	# Stepped by hand within one frame: what the view noted of the bodies of this frame is of the last check.
+	_view._bodies_frame = -1
+	_run(DT)
+	var profile := Impact.of({"source": "spear_throw"})
+	_world.feel.hurt(["dmg", at, 500.0, 0, 1, 9, "physical", 0, Impact.code(profile)])
+	_world._client_event(["kill", at, "spider", 1, 9, _view.cur[9][0]])
+	_check("the kill's event throws the body", _view.casts.figures.size() > 0 and _view.casts.figures[-1].flight != null,
+		true)
+	_view.casts.clear()
 	_view.cur.clear()
 
 
