@@ -135,7 +135,9 @@ on whatever the menu says, and stands for a packed one of the same id. In the co
   (`mods.reloaded` tells the mod). A script that does not compile is not taken: the old one runs on. What a reload
   cannot do it says: something no longer registered stays, `side` and `requires` of `mod.json`, level pieces and
   scenery, and `overrides/` of what is already loaded need a restart, and what the mod built on `hud.ready` or
-  `menu.ready` is rebuilt with the next match or menu.
+  `menu.ready` is rebuilt with the next match or menu. What the mod held is let go: its timers, its pause holds and
+  input captures and the scenes on screen. What it put into the world (solids, enemies, looks, modifiers) and the
+  values of its synced tables stay.
 - `mods` lists for every mod its errors (each place once), the problems found in it and the time its hook handlers
   took, here and on the server.
 
