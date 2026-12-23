@@ -11,6 +11,7 @@ func _run() -> void:
 	_in_the_air()
 	_under_an_overhang()
 	_from_above()
+	_just_below_a_ledge()
 	_on_a_perch()
 	_share_of_the_pack()
 	_finish("enemy_hunting")
@@ -116,6 +117,28 @@ func _from_above() -> void:
 	_check("a spider above a player drops onto it (bites after %.1f s)" % first, first >= 0.0 and first < 1.2, true)
 	_check("... leaping off the top (up to %.2f m from 4)" % highest, highest > 4.1, true)
 	_check("... and lands", e.pos[i].y < 0.3, true)
+
+
+## One hanging just under a player on a ledge, as far below as its own back is high, does not take him for a rider and
+## hold still.
+func _just_below_a_ledge() -> void:
+	_clear()
+	_world.set_rule("enemy_climb_share", 1.0, "test")
+	var e := _world.enemies
+	var i := e.spawn("spider", Vector3(0.0, 0.0, 8.0), {}, 1.0)
+	var up := 4.0 + e.height_of(i) + 0.3
+	_block(up)
+	var p := _player(Vector3(0.0, up, 22.15))
+	e.pos[i] = Vector3(0.0, 4.0, 21.75)
+	var bites := 0
+	for step in int(8.0 / DT):
+		p.hp = p.stats.max_health
+		e.step(DT)
+		if p.hp < p.stats.max_health:
+			bites += 1
+	_check("one just below a player on a ledge goes up to him and stays (bites: %d, at %.1f m of %.1f)" % [bites, e.pos[i].y, up],
+		bites >= 4 and e.pos[i].y > up - e._reach_y(i), true)
+	_world.reset_rule("enemy_climb_share", "test")
 
 
 func _on_a_perch() -> void:

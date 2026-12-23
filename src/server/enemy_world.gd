@@ -757,7 +757,7 @@ func step(dt: float) -> void:
 						desired = Vector3.ZERO
 			# It does not walk after one that stands on its own back.
 			if not own and dist < radius_of(i) + BackField.MERGE and target_pos.y > p.y + height_of(i) - BACK_UNDER \
-					and target_pos.y < p.y + height_of(i) + BACK_UNDER:
+					and target_pos.y < p.y + height_of(i) + BACK_UNDER and _on_a_back(best_peer):
 				desired = Vector3.ZERO
 
 		if hunt.flight[i] > 0.0:  # in the air on its own way
@@ -870,6 +870,12 @@ func step(dt: float) -> void:
 			if facing == Vector3.ZERO:
 				yaw[i] = faced
 		moved[i] = pos[i] - start
+
+
+## Whether the player stands on an enemy's back, not on a ledge that happens to be as high.
+func _on_a_back(peer: int) -> bool:
+	var rider: Player = world.players.get(peer)
+	return rider != null and bool(rider.motor.get("on_back", false))
 
 
 ## Whether feet at `p` are in water: the tide over them, or a pool or river.
