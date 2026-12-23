@@ -82,6 +82,12 @@ var current := 0.0
 var current_radius := 20.0
 ## func(world: World, telegraph: Dictionary) -> void. Clients, looks only: the strike lands.
 var strike_view := Callable()
+## func(world: World, telegraph: Dictionary, node: Node3D) -> void. Clients, looks only: the telegraph appears. What is
+## added under `node` shows the blow coming and goes with the telegraph.
+var warn_view := Callable()
+## Wave: func(world: World, telegraph: Dictionary) -> GroundWave. Clients, looks only: draws the running ring in place of
+## the plain one; it has setup() and run(seconds) like GroundWave.
+var wave_view := Callable()
 ## Numbers of its own for a mod's shape: the telegraph carries them. Only what an RPC can send.
 var values: Dictionary = {}
 var mod_id := ""
@@ -125,5 +131,7 @@ func _init(d: Dictionary = {}, p_mod_id: String = "") -> void:
 	current = float(d.get("current", current))
 	current_radius = float(d.get("current_radius", current_radius))
 	strike_view = d.get("strike_view", strike_view)
+	warn_view = d.get("warn_view", warn_view)
+	wave_view = d.get("wave_view", wave_view)
 	values = d.get("values", {})
 	mod_id = p_mod_id

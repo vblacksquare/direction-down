@@ -55,6 +55,9 @@ const TURN_MARGIN := 0.12
 const SLOW_FROM := 35.0
 ## Camera3D.get_frustum(): the planes of its left, top, right and bottom sides.
 const SIDE_PLANES: Array[int] = [2, 3, 4, 5]
+## EnemyDef.charge: how long the light takes to sink after a blow, and to go out in one that has died, seconds.
+const CHARGE_FADE := 0.7
+const CHARGE_DIES := 4.0
 
 
 ## Playback state of one animated enemy.
@@ -936,7 +939,8 @@ func _process(delta: float) -> void:
 			continue
 		var placed := Transform3D(basis.scaled_local(shape * (_scales[t] * size)), p + Vector3(0.0, _lifts[t] * size, 0.0))
 		mm.set_instance_transform(n, placed)
-		mm.set_instance_color(n, Color(4.0, 4.0, 4.0) if _flash.has(slot) else color)
+		if _flash.has(slot):
+			color = Color(4.0, 4.0, 4.0)
 		var data := Color(0.0, 0.0, 0.0, 0.0)
 		if _anims[t]:
 			var pose: Pose = _poses.get(slot)
@@ -947,6 +951,9 @@ func _process(delta: float) -> void:
 				var step := 0.0 if _paused or frozen else delta * (float(c[14]) if c.size() > 14 else 1.0) * time_dial
 				data = _animate(slot, c, _anims[t], _scales[t] * size, _defs[t].fly_height > 0.0, step * 2.0 if slow else step)
 				(_poses[slot] as Pose).data = data
+		if not _defs[t].charge.is_empty():
+			color.a = _charge(t, _bearing_of(t, c[4]), casts.casts.get(slot), _poses.get(slot), slot)
+		mm.set_instance_color(n, color)
 		data.a = c[12]
 		if born and born.forming() and appearances.layers.has(t):
 			data.a = EnemyBurn.data(c[12], EnemyAppearView.missing(born))
@@ -1065,7 +1072,10 @@ func _draw_figures(counts: Array[int], burnt_counts: Array[int], delta: float) -
 		mm.set_instance_transform(n, placed)
 		var color := _base_colors[t] * (look.tint if look else Color.WHITE)
 		# The blow that killed it still flashes.
-		mm.set_instance_color(n, Color(4.0, 4.0, 4.0) if figure.corpse and _flash.has(figure.slot) else color)
+		color = Color(4.0, 4.0, 4.0) if figure.corpse and _flash.has(figure.slot) else color
+		if not _defs[t].charge.is_empty():
+			color.a = _charge_of_figure(figure)
+		mm.set_instance_color(n, color)
 		mm.set_instance_custom_data(n, data)
 		if look and not burns:
 			_worn.glow(t, look, _layers[t], placed, data)
@@ -1073,6 +1083,36 @@ func _draw_figures(counts: Array[int], burnt_counts: Array[int], delta: float) -
 			burnt_counts[t] = n + 1
 		else:
 			counts[t] = n + 1
+
+
+## How bright the "charge*" materials of an enemy are now (EnemyDef.charge): its rest for how worn it is, rising to the
+## peak while it winds up a telegraphed attack (and held while the attack lasts) or roars, then sinking again.
+func _charge(type: int, bearing: int, cast: EnemyCasts.Cast, pose: Pose, slot: int) -> float:
+	var charge := _defs[type].charge
+	var rests: Array = charge.get("rest", [1.0])
+	var rest := float(rests[clampi(bearing - 1, 0, rests.size() - 1)])
+	var up := 0.0
+	if cast:
+		var after := cast.time - cast.windup - cast.active
+		if cast.time < cast.windup:
+			up = pow(cast.time / maxf(cast.windup, 0.01), 2.0)
+		else:
+			up = clampf(1.0 - after / CHARGE_FADE, 0.0, 1.0)
+	elif pose and _anims[type] and _anims[type].has_own("roar") and pose.clip == _anims[type].clips.get("roar"):
+		up = sin(PI * clampf(pose.time / maxf(pose.clip.duration(), 0.01), 0.0, 1.0))
+	var breath := 1.0 + 0.14 * sin(MatchClock.now() * (1.3 + 0.8 * bearing) + slot)
+	return lerpf(rest * breath, float(charge.get("peak", rest)), up)
+
+
+## The same for one arriving (rising with it) or dead (guttering out).
+func _charge_of_figure(figure: EnemyCasts.Figure) -> float:
+	var def := _defs[figure.type]
+	var rests: Array = def.charge.get("rest", [1.0])
+	if not figure.corpse:
+		return _charge(figure.type, 1, figure.cast, null, 0)
+	var left := clampf(1.0 - figure.cast.time / CHARGE_DIES, 0.0, 1.0)
+	var flicker := 1.0 if sin(figure.cast.time * 23.0) + sin(figure.cast.time * 9.7) > -0.6 else 0.25
+	return float(rests.back()) * left * flicker
 
 
 ## What a blow does to an enemy's body now: [offset, turn, whether its animation stands still].

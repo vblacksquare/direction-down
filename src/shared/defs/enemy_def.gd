@@ -56,6 +56,10 @@ var death := ""
 ## the model lacks falls back to a lower bearing, then to "<state>". Each change for the worse plays its "roar", if it
 ## has one. Looks only.
 var bearings: Array = []
+## A light inside it that rises before its blows: how bright the "charge*" materials of its model are, as a share of
+## the colour they are made with. {"rest": [0.35, 0.8, 1.3], "peak": 2.6}: at rest by bearing (the last stands for all
+## further), and at the top of a telegraphed attack's windup or a roar. Empty: the materials are as made. Looks only.
+var charge: Dictionary = {}
 ## func(world: World, death: Dictionary) -> bool. Clients, looks only: draws the death itself. True: nothing else is
 ## shown of the body. `death` holds "def_id", "position" (the feet), "yaw", "scale" and "elite" (id or empty).
 var death_view := Callable()
@@ -162,6 +166,7 @@ func _init(d: Dictionary = {}, p_mod_id: String = "") -> void:
 	view_limit = maxi(int(d.get("view_limit", view_limit)), 0)
 	view_range = float(d.get("view_range", view_range))
 	bearings = d.get("bearings", bearings)
+	charge = d.get("charge", charge)
 	climbs = bool(d.get("climbs", climbs))
 	jump_height = float(d.get("jump_height", jump_height))
 	hop = maxf(float(d.get("hop", hop)), 0.0)

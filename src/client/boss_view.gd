@@ -290,7 +290,8 @@ func add_telegraph(data: Dictionary) -> void:
 			(entry.vines as GrabVines).setup(world, data)
 		_:
 			if data.shape == "wave":
-				entry.wave = GroundWave.new()
+				var def: EnemyAttackDef = Content.enemy_attacks.get(data.get("attack", ""))
+				entry.wave = def.wave_view.call(world, data) if def and def.wave_view.is_valid() else GroundWave.new()
 				node.add_child(entry.wave)
 				(entry.wave as GroundWave).setup(world.level, data)
 			var half := deg_to_rad(data.angle) if data.shape == "cone" else PI
@@ -321,6 +322,9 @@ func add_telegraph(data: Dictionary) -> void:
 	if Hooks.has_handlers("telegraph.draw"):
 		_restyle(id, data, node, Palette.PLAYER_NEON if friendly else Palette.DANGER)
 	_animate_attack(data)
+	var shown: EnemyAttackDef = Content.enemy_attacks.get(data.get("attack", ""))
+	if shown and shown.warn_view.is_valid():
+		shown.warn_view.call(world, data, node)
 
 
 static func _tint(node: Node, color: Color) -> void:
@@ -614,7 +618,8 @@ func _announce(before: Dictionary, now: Dictionary) -> void:
 	if stage == "arriving" and warns:
 		var line := tr(str(warning)) if warning is String else tr("HUD_BOSS_ARRIVES")
 		world.hud.toast(line % boss_name if line.contains("%s") else line, Palette.DANGER)
-		Sfx.play(roar)
+		# One that bellows only once it stands may be announced by another sound ("call").
+		Sfx.play(str(def.boss.get("call", roar)) if def else roar)
 		Rumble.play("roar")
 		if def and def.boss.has("line_key"):
 			world.hud.toast(tr(def.boss.line_key))

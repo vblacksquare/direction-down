@@ -159,6 +159,7 @@ static func animated(m: Mesh, anim: EnemyAnim, texture: Texture2D, body: ShaderM
 				continue
 			mat = own.duplicate() as ShaderMaterial
 			mat.shader = TOON_VAT
+			mat.set_shader_parameter("charged", own.resource_name.begins_with("charge"))
 		set_vat(mat, anim, texture)
 		copy.surface_set_material(i, mat)
 	copy.custom_aabb = anim.bounds
