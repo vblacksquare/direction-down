@@ -204,6 +204,10 @@ static func check(raw: Dictionary) -> Dictionary:
 		"options": {"difficulty": r.text(options.get("difficulty")), "modifiers": modifiers}}
 	if not save.level.data is Dictionary:
 		r.fail()
+	# Saved with modifiers in a mode that takes none (the story before the trials): it goes on as the trial it was.
+	if not modifiers.is_empty() and Content.modes.has(save.level.mode) and not GameModeDef.takes_modifiers(save.level.mode) \
+			and Content.modes.has(GameModeDef.TRIAL):
+		save.level.mode = GameModeDef.TRIAL
 
 	var settings := r.table(raw.get("settings"))
 	save["settings"] = {"friendly_fire": r.flag(settings.get("friendly_fire")),

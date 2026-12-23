@@ -115,7 +115,12 @@ func change_settings(peer: int, values: Dictionary) -> bool:
 		return false
 	if _resumed():
 		return false
-	settings.merge(world.unlocks.filter_settings(values, settings.modifiers))
+	var asked := world.unlocks.filter_settings(values, settings.modifiers)
+	# The story takes no modifiers: a change of them there is dropped, those chosen for a trial wait.
+	var mode: Variant = asked.get("mode")
+	if not GameModeDef.takes_modifiers(mode if mode is String and Content.modes.has(mode) else settings.mode):
+		asked.erase("modifiers")
+	settings.merge(asked)
 	apply_settings()
 	_broadcast()
 	return true
@@ -182,7 +187,9 @@ func current_state() -> Dictionary:
 	for peer: int in members:
 		var m: Dictionary = members[peer]
 		list.append([peer, Net.accepted_peers.get(peer, "?"), m.character, m.ready, m.host])
-	return {"open": open, "countdown": countdown, "settings": settings.to_dict(),
+	var shown := settings.to_dict()
+	shown.modifiers = settings.run_options().modifiers
+	return {"open": open, "countdown": countdown, "settings": shown,
 		"host_known": host_secret != "", "members": list, "resumed": _resumed()}
 
 

@@ -9,6 +9,10 @@ var name_key := ""
 var desc_key := ""
 ## Where it stands in the list, easiest first.
 var order := 100
+## The colour of its card in the lobby.
+var color := Color("#7aa7e8")
+## The sign on its card: "wave", "diamond", "chevrons", "skull", or the name of an icon in its mod's icons folder.
+var symbol := "diamond"
 ## Dial id -> value (Dials).
 var dials: Dictionary = {}
 ## Rule id -> value (Dials.RULES).
@@ -21,6 +25,8 @@ func _init(d: Dictionary = {}, p_mod_id: String = "") -> void:
 	name_key = str(d.get("name_key", "DIFFICULTY_" + id.to_upper()))
 	desc_key = str(d.get("desc_key", name_key + "_DESC"))
 	order = int(d.get("order", order))
+	color = d.get("color", color)
+	symbol = str(d.get("symbol", symbol))
 	dials = d.get("dials", {})
 	rules = d.get("rules", {})
 	mod_id = p_mod_id

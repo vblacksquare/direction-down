@@ -56,6 +56,13 @@ func to_dict() -> Dictionary:
 		"mode": mode, "difficulty": difficulty, "modifiers": modifiers.duplicate()}
 
 
+## What the run is played with (RunOptions.select): a mode that takes no modifiers, such as a chapter of the story, has
+## none, whatever was chosen. The choice itself stays for the next trial.
+func run_options() -> Dictionary:
+	return {"difficulty": difficulty,
+		"modifiers": modifiers.duplicate() if GameModeDef.takes_modifiers(mode) else []}
+
+
 ## Lets mods have their say ("server.settings").
 func apply_hooks() -> void:
 	merge(Hooks.emit("server.settings", to_dict()))
@@ -105,3 +112,6 @@ func load_from(config_path: String, args: Dictionary) -> void:
 			if not Content.modifiers.has(id):
 				printerr("[server] unknown modifier '%s'" % id)
 	merge(values)
+	if not modifiers.is_empty() and not GameModeDef.takes_modifiers(mode):
+		print("[server] the mode '%s' takes no modifiers: %s are left out (--mode=%s plays them)" % [
+			mode, ",".join(modifiers), GameModeDef.TRIAL])

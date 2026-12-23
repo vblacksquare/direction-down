@@ -28,10 +28,12 @@ var ready_button: Button
 var character_button: Button
 var leave_button: Button
 var friendly_fire: CheckButton
-## The game mode; there only if there is more than one.
-var mode_button: OptionButton
-## The difficulty; there only if there is more than one.
-var difficulty_button: OptionButton
+## Tab (GameModeDef.TABS) -> its card; empty unless both tabs have a mode.
+var tab_cards: Dictionary = {}
+## GameModeDef id -> its card; only those of the tab shown are visible.
+var mode_cards: Dictionary = {}
+## DifficultyDef id -> its card; empty if there is only one.
+var difficulty_cards: Dictionary = {}
 ## Modifier id -> its CheckButton.
 var modifier_buttons: Dictionary = {}
 ## "max_players" / "max_enemies" -> [minus, value label, plus].
@@ -43,7 +45,10 @@ var _mods: VBoxContainer
 var _host_note: Label
 var _status: Label
 var _settings: Dictionary = {}
-var _difficulty_note: Label
+## Tab -> the mode last shown on it: going back to a tab goes back to it.
+var _last_mode: Dictionary = {}
+## The modifiers, hidden in a mode that takes none.
+var _modifiers: VBoxContainer
 var _own_ready := false
 var _own_character := ""
 var _countdown := 0.0
@@ -61,6 +66,17 @@ func _init() -> void:
 
 func pad_focus() -> Control:
 	return ready_button
+
+
+## Gamepad LB and RB: the host's other tab.
+func pad_tab(step: int) -> void:
+	if select or not _edits or tab_cards.is_empty():
+		return
+	var tabs: Array = tab_cards.keys()
+	var mode: GameModeDef = Content.modes.get(_settings.get("mode"))
+	var next: String = tabs[posmod(tabs.find(mode.tab if mode else GameModeDef.STORY) + step, tabs.size())]
+	_open_tab(next)
+	(tab_cards[next] as Button).grab_focus()
 
 
 ## Gamepad B: to "Leave", and only from there out of the lobby.
@@ -129,12 +145,7 @@ func show_state(state: Dictionary, own_peer: int) -> void:
 	_edits = edits
 	friendly_fire.set_pressed_no_signal(_settings.friendly_fire)
 	friendly_fire.disabled = not edits
-	if mode_button:
-		var modes := Content.modes.keys()
-		mode_button.select(modes.find(_settings.get("mode", GameModeDef.STORY)))
-		mode_button.disabled = not edits
-		var mode: GameModeDef = Content.modes.get(_settings.get("mode"))
-		mode_button.tooltip_text = tr(mode.desc_key) if mode and tr(mode.desc_key) != mode.desc_key else ""
+	_show_modes(edits)
 	_show_options(edits)
 	for key: String in steppers:
 		(steppers[key][1] as Label).text = str(_settings[key])
@@ -281,15 +292,7 @@ func _build_server() -> void:
 	box.add_child(UiTheme.rule())
 	_host_note = _text("", 14, UiStyle.text_dim)
 	box.add_child(_host_note)
-	if Content.modes.size() > 1:
-		mode_button = OptionButton.new()
-		mode_button.name = "Mode"
-		for mode: GameModeDef in Content.modes.values():
-			mode_button.add_item(tr(mode.name_key))
-		mode_button.item_selected.connect(func(i: int) -> void: settings_changed.emit({"mode": Content.modes.keys()[i]}))
-		mode_button.disabled = true
-		box.add_child(_text(tr("LOBBY_MODE"), 16, UiStyle.text))
-		box.add_child(mode_button)
+	_build_modes(box)
 	_build_difficulty(box)
 	box.add_child(_stepper("max_players", "LOBBY_MAX_PLAYERS", PLAYER_STEP,
 		MatchSettings.MIN_PLAYERS, MatchSettings.MAX_PLAYERS))
@@ -313,26 +316,110 @@ func _build_server() -> void:
 		_mods.add_child(_mod_row(mod))
 
 
+## The tabs "story" and "trials" and, under them, a card for every mode of the tab.
+func _build_modes(box: VBoxContainer) -> void:
+	var tabs: Array = Array(GameModeDef.TABS).filter(func(tab: String) -> bool: return not GameModeDef.of_tab(tab).is_empty())
+	if tabs.size() > 1:
+		var row := HBoxContainer.new()
+		row.name = "Tabs"
+		row.add_theme_constant_override("separation", 8)
+		box.add_child(row)
+		for tab: String in tabs:
+			var card := ChoiceCard.make(tr("LOBBY_TAB_" + tab.to_upper()), "", UiStyle.spirit, "", "", true)
+			card.name = "Tab_" + tab
+			card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			card.disabled = true
+			card.pressed.connect(_open_tab.bind(tab))
+			row.add_child(card)
+			tab_cards[tab] = card
+	for tab: String in tabs:
+		for mode: GameModeDef in GameModeDef.of_tab(tab):
+			var desc := tr(mode.desc_key)
+			var card := ChoiceCard.make(Describe.label(mode.name_key, mode.id), desc if desc != mode.desc_key else "",
+				UiStyle.spirit)
+			card.name = "Mode_" + mode.id
+			card.disabled = true
+			card.visible = tab == GameModeDef.STORY
+			card.pressed.connect(func() -> void: settings_changed.emit({"mode": mode.id}))
+			box.add_child(card)
+			mode_cards[mode.id] = card
+
+
+func _open_tab(tab: String) -> void:
+	var mode: GameModeDef = Content.modes.get(_settings.get("mode"))
+	if mode == null or mode.tab == tab:
+		return
+	var last: String = _last_mode.get(tab, (GameModeDef.of_tab(tab)[0] as GameModeDef).id)
+	settings_changed.emit({"mode": last})
+
+
+func _show_modes(host: bool) -> void:
+	var id: String = _settings.get("mode", GameModeDef.STORY)
+	var mode: GameModeDef = Content.modes.get(id)
+	var tab := mode.tab if mode else GameModeDef.STORY
+	_last_mode[tab] = id
+	for other: String in tab_cards:
+		var card: ChoiceCard = tab_cards[other]
+		card.chosen = other == tab
+		card.disabled = not host
+	for other: String in mode_cards:
+		var card: ChoiceCard = mode_cards[other]
+		card.visible = (Content.modes[other] as GameModeDef).tab == tab
+		card.chosen = other == id
+		card.disabled = not host
+	if _modifiers:
+		_modifiers.visible = mode == null or mode.run_modifiers
+
+
+## A card for every difficulty, in its colour, with its sign and what it changes.
 func _build_difficulty(box: VBoxContainer) -> void:
 	var tiers := RunOptions.difficulties()
 	if tiers.size() < 2:
 		return
 	box.add_child(_text(tr("LOBBY_DIFFICULTY"), 16, UiStyle.text))
-	difficulty_button = OptionButton.new()
-	difficulty_button.name = "Difficulty"
 	for def: DifficultyDef in tiers:
-		difficulty_button.add_item(tr(def.name_key))
-	difficulty_button.item_selected.connect(func(i: int) -> void: settings_changed.emit({"difficulty": tiers[i].id}))
-	difficulty_button.disabled = true
-	box.add_child(difficulty_button)
-	_difficulty_note = _text("", 14, UiStyle.text_dim)
-	box.add_child(_difficulty_note)
+		var card := ChoiceCard.make(tr(def.name_key), tier_line(def), def.color, def.symbol, def.mod_id)
+		card.name = "Difficulty_" + def.id
+		var desc := tr(def.desc_key)
+		card.tooltip_text = desc if desc != def.desc_key else ""
+		card.disabled = true
+		card.pressed.connect(func() -> void: settings_changed.emit({"difficulty": def.id}))
+		box.add_child(card)
+		difficulty_cards[def.id] = card
+
+
+## What a difficulty changes, short, out of its own numbers: "урон врагов +50% · рост угрозы +70%". A dial's words are
+## TIER_<ID>, a rule's TIER_RULE_<ID>; with one of them missing the definition's description speaks for it.
+static func tier_line(def: DifficultyDef) -> String:
+	if def.dials.is_empty() and def.rules.is_empty():
+		return Describe.t("TIER_NONE")
+	var parts: PackedStringArray = []
+	for id: String in def.dials:
+		var by := roundi((float(def.dials[id]) - 1.0) * 100.0)
+		parts.append(_tier_part("TIER_" + id.to_upper(), ("+%d%%" % by) if by >= 0 else "−%d%%" % -by))
+	for id: String in def.rules:
+		var value := float(def.rules[id])
+		# A rule between 0 and 1 is a share: written as a percentage.
+		parts.append(_tier_part("TIER_RULE_" + id.to_upper(),
+			"%d%%" % roundi(value * 100.0) if value > 0.0 and value < 1.0 else Describe.number(value)))
+	return Describe.t(def.desc_key) if "" in parts else " · ".join(parts)
+
+
+static func _tier_part(key: String, value: String) -> String:
+	var text := Describe.t(key)
+	return "" if text == key or "%s" not in text else text % value
 
 
 ## Everybody sees what is on and what it does; the host switches.
 func _build_modifiers(box: VBoxContainer) -> void:
 	if Content.modifiers.is_empty():
 		return
+	_modifiers = VBoxContainer.new()
+	_modifiers.name = "Modifiers"
+	_modifiers.add_theme_constant_override("separation", 8)
+	_modifiers.visible = false
+	box.add_child(_modifiers)
+	box = _modifiers
 	box.add_child(UiTheme.rule())
 	box.add_child(UiTheme.heading(tr("LOBBY_MODIFIERS"), 24))
 	for def: ModifierDef in Content.modifiers.values():
@@ -366,13 +453,10 @@ func _toggle_modifier(on: bool, id: String) -> void:
 
 
 func _show_options(host: bool) -> void:
-	if difficulty_button:
-		var tiers := RunOptions.difficulties()
-		var ids: Array = tiers.map(func(d: DifficultyDef) -> String: return d.id)
-		var at := ids.find(_settings.get("difficulty", RunOptions.NORMAL))
-		difficulty_button.select(at)
-		difficulty_button.disabled = not host
-		_difficulty_note.text = tr(tiers[at].desc_key) if at >= 0 else ""
+	for id: String in difficulty_cards:
+		var card: ChoiceCard = difficulty_cards[id]
+		card.chosen = id == _settings.get("difficulty", RunOptions.NORMAL)
+		card.disabled = not host
 	for id: String in modifier_buttons:
 		var check: CheckButton = modifier_buttons[id]
 		var on: bool = id in _settings.get("modifiers", [])
