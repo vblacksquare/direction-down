@@ -35,6 +35,10 @@ const GRASP_SHOWN := 16
 ## The enemies in its fist are packed this close round its middle, metres: a spear through it meets nearly all.
 const GRASP_PACK := 0.75
 
+## How the blows that are not a weapon's own feel (Impact): the lightning running on, and the knives' last one.
+const CHAIN_IMPACT := {"push": 0.0, "lift": 0.0, "force": "normal", "stop": 0.0}
+const KNIFE_FINISHER := {"push": 6.0, "lift": 3.5, "force": "heavy"}
+
 ## A hit has to deal more than this to leave a stack of ghostliness.
 const GHOSTLY_MIN_DAMAGE := 1.0
 
@@ -321,36 +325,47 @@ func _register_abilities() -> void:
 	api.ability({"id": "spear_throw", "swing": true, "bind": "mouse_left", "reach": 25.0,
 		"color": Color(0.95, 0.75, 0.3), "preview": "throw", "sound": "spear_swing",
 		"charges_per_extra_copy": 1,
-		"weapon": {"class": "throwing", "projectile": "spear", "damage": 60.0, "knock": 8.0, "magazine": 1, "proc": 2.0,
+		# The heaviest blow a hero has: it lifts what it does not kill.
+		"impact": {"force": "heavy", "stop": 0.06, "kick": Vector3(-22.0, -7.0, -9.0)},
+		"weapon": {"class": "throwing", "projectile": "spear", "damage": 60.0, "knock": 8.0, "lift": 4.5, "magazine": 1, "proc": 2.0,
 			"draw_time": 0.8, "throw_time": SPEAR_THROW_TIME, "reload_time": 3.0, "on_hit": _on_spear_hit,
 			"charge_time": SPEAR_THROW_TIME * SPEAR_CHARGE, "charge_speed": SPEAR_CHARGE_SPEED,
 			"charged_sound": "spear_charged"}})
 	api.ability({"id": "shotgun_blast", "bind": "mouse_left", "reach": 12.0, "color": Color(1.0, 0.55, 0.25),
 		"preview": "", "sound": "shotgun_shot",
-		"weapon": {"class": "shotgun", "damage": 9.0, "pellets": 10, "spread": 6.0, "reach": 30.0, "knock": 9.0,
+		# Push and lift go by the pellets that met the body: up close it throws, far off it only nudges.
+		"impact": {"force": "heavy", "stop": 0.045, "kick": Vector3(34.0, 8.0, 6.0)},
+		"weapon": {"class": "shotgun", "damage": 9.0, "pellets": 10, "spread": 6.0, "reach": 30.0, "knock": 9.0, "lift": 4.5,
 			"recoil": 5.0, "magazine": 4, "interval": 0.8, "reload_time": 0.45}})
 	api.ability({"id": "bow_shot", "bind": "mouse_left", "reach": 40.0, "color": Color(0.55, 0.9, 0.7),
 		"preview": "", "sound": "bow_shot",
-		"weapon": {"class": "bow", "projectile": "arrow", "damage": 75.0, "charge_time": 0.9, "min_power": 0.25, "proc": 1.5,
+		# By how far the bow was drawn.
+		"impact": {"force": "heavy", "stop": 0.045, "kick": Vector3(15.0, 0.0, 0.0)},
+		"weapon": {"class": "bow", "projectile": "arrow", "damage": 75.0, "knock": 7.0, "lift": 3.5, "charge_time": 0.9, "min_power": 0.25, "proc": 1.5,
 			"pierce": 3, "charge_move": 0.6, "interval": 0.25}})
 	api.ability({"id": "heat_beam", "bind": "mouse_right", "reach": 25.0, "color": Color(1.0, 0.35, 0.2),
 		"preview": "",
+		# A stream: it never stops anything.
+		"impact": {"force": "light", "stop": 0.0},
 		"weapon": {"class": "beam", "damage": 4.0, "damage_type": "magical", "proc": 0.25, "reach": 28.0,
 			"interval": 0.1, "ramp_time": 2.0, "ramp_damage": 3.0, "heat_time": 4.0, "cool_time": 2.0,
 			"loop_sound": "beam", "mark": "singe"}})
 	api.ability({"id": "hand_bolt", "armed": true, "hold": true, "bind": "mouse_right", "mana_cost": BOLT_MANA,
 		"cooldown": BOLT_COOLDOWN, "reach": BOLT_RANGE, "color": Color(0.2, 0.95, 1.0),
-		"use": _use_bolt, "play": _play_bolt, "preview": "cast", "sound": "bolt_cast"})
+		"use": _use_bolt, "play": _play_bolt, "preview": "cast", "sound": "bolt_cast",
+		"impact": {"push": 4.0, "force": "normal"}})
 	api.ability({"id": "ghost_grasp", "bind": "F", "mana_cost": GRASP_MANA, "cooldown": GRASP_COOLDOWN,
 		"reach": GRASP_REACH, "zone": InnatePack.GRASP_RADIUS, "color": Color(0.35, 0.85, 1.0), "special": true,
 		"effects": {"grasped": 1, "ghostly": InnatePack.GHOSTLY_STACKS},
 		"use": _use_grasp, "play": _play_grasp, "preview": "cast"})
 	api.ability({"id": "pistol_shot", "attack": true, "hold": true, "bind": "mouse_left",
 		"cooldown": PISTOL_COOLDOWN, "reach": PISTOL_RANGE, "color": Color(0.2, 0.95, 1.0),
-		"use": _use_pistol, "play": _play_pistol, "preview": "", "sound": "pistol_shot"})
+		"use": _use_pistol, "play": _play_pistol, "preview": "", "sound": "pistol_shot",
+		"impact": {"push": 1.5, "force": "light", "kick": Vector3(5.0, 0.0, 0.0)}})
 	api.ability({"id": "knife_combo", "attack": true, "swing": true, "hold": true, "bind": "mouse_right",
 		"cooldown": KNIFE_COOLDOWN, "reach": KNIFE_REACH, "color": Color(0.2, 0.95, 1.0),
-		"use": _use_knives, "play": _play_knives, "predict": _predict_knives, "sound": "knife_swing"})
+		"use": _use_knives, "play": _play_knives, "predict": _predict_knives, "sound": "knife_swing",
+		"impact": {"push": 3.0, "force": "normal"}})
 	# The strafe: every character has it (skill_dash), each more copy of an item with it adds a charge.
 	api.ability({"id": "dash", "mana_cost": 10.0, "cooldown": 3.0, "charges_per_extra_copy": 1, "bind": "Q",
 		"movement": true, "color": Color(0.2, 0.95, 1.0), "predict": _predict_dash,
@@ -495,6 +510,7 @@ func _register_enemies() -> void:
 		"min_difficulty": 2.0,
 		"weight": 0.35,
 		"control_resist": 50.0,
+		"mass": 6.0,
 		"color": Color(0.95, 0.6, 0.2),
 		"model": "models/golem.glb",
 		"attack_sound": "golem_throw",
@@ -541,15 +557,19 @@ func _strike_spear(world: World, caster: Dictionary, body: Dictionary, at: Vecto
 		[body.id] if body.kind == "enemy" else [])
 	world.push_event(["spear_bolt", at, way.normalized()])
 	if world.ref_alive(body):
-		Combat.deal(world, caster, body, BOLT_DAMAGE, "magical", 1.0, {"source": "spear_throw", "charged": true})
+		# The spear has done the pushing; this is the lightning in the body.
+		Combat.deal(world, caster, body, BOLT_DAMAGE, "magical", 1.0,
+			{"source": "spear_throw", "charged": true, "impact": CHAIN_IMPACT})
 	_chain_bolt(world, caster, at, chain, "spear_throw")
 
 
 func _use_knives(world: World, caster: Dictionary, _stacks: int) -> void:
-	_when_blade_lands(world, caster, KNIFE_COOLDOWN, func(p: Player, _step: int) -> void:
+	_when_blade_lands(world, caster, KNIFE_COOLDOWN, func(p: Player, step: int) -> void:
 		for body in world.melee_bodies(p, KNIFE_REACH, KNIFE_ANGLE):
-			Combat.deal(world, caster, body, KNIFE_DAMAGE, "physical", 1.0,
-				{"melee": true, "knife": true, "source": "arm_knives"}))
+			var tags := {"melee": true, "knife": true, "source": "arm_knives", "ability": "knife_combo"}
+			if step == 2:
+				tags["impact"] = KNIFE_FINISHER
+			Combat.deal(world, caster, body, KNIFE_DAMAGE, "physical", 1.0, tags))
 
 
 ## Runs blow(player, combo step) at the moment the blade is seen to land, unless the player has died or been
@@ -576,7 +596,7 @@ func _use_pistol(world: World, caster: Dictionary, _stacks: int) -> void:
 	world.push_event(["shot", caster.id, aim.origin, hit.position])
 	if hit.body.kind != "none":
 		Combat.deal(world, caster, hit.body, PISTOL_DAMAGE, "physical", 1.0,
-			{"source": "pistol"})
+			{"source": "pistol", "ability": "pistol_shot"})
 
 
 ## Ghost lightning: it leaves the hand at the cast's release, aimed where the player looks at that moment, and runs on
@@ -596,7 +616,8 @@ func _use_bolt(world: World, caster: Dictionary, _stacks: int) -> void:
 			return
 		var chain := world.chain_targets(struck, InnatePack.CHAIN_REACH, InnatePack.CHAIN_JUMPS,
 			[hit.enemy] if hit.enemy >= 0 else [])
-		Combat.deal(world, caster, hit.body, BOLT_DAMAGE, "magical", 1.0, {"source": "ghost_hand"})
+		Combat.deal(world, caster, hit.body, BOLT_DAMAGE, "magical", 1.0,
+			{"source": "ghost_hand", "ability": "hand_bolt"})
 		_chain_bolt(world, caster, struck, chain))
 
 
@@ -610,7 +631,7 @@ func _chain_bolt(world: World, caster: Dictionary, from: Vector3, slots: Array[i
 	world.push_event(["chain", points])
 	for k in slots.size():
 		Combat.deal(world, caster, {"kind": "enemy", "id": slots[k]}, BOLT_DAMAGE * InnatePack.CHAIN_DAMAGE, "magical", 1.0,
-			{"source": source, "chain": k + 1,
+			{"source": source, "chain": k + 1, "impact": CHAIN_IMPACT,
 				"effect_power": lerpf(1.0, InnatePack.CHAIN_EFFECT, float(k + 1) / InnatePack.CHAIN_JUMPS)})
 
 

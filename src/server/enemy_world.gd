@@ -74,6 +74,8 @@ const SHOVED_TIME := 0.3
 ## `tossed`: flung by a blow, a wall stops it; or thrown at a place, which it reaches whatever is in the way.
 const TOSSED := 1
 const THROWN := 2
+## Lifted by a weapon's blow (EnemyShoves): like TOSSED, but up again sooner, and it may hurt to come down.
+const BLOWN := 3
 ## A body this wide flies as far as the blow sends it; a wider one less.
 const TOSS_RADIUS := 0.8
 ## Seconds a flung enemy takes to get up, and how much of its speed it slides on with.
@@ -140,7 +142,7 @@ var rooted := PackedFloat32Array()
 var hold_time := PackedFloat32Array()
 var hold_at := PackedVector3Array()
 var hold_pull := PackedFloat32Array()
-## An enemy flung through the air (toss(), throw_at()): 0 for none, or TOSSED, THROWN. Of one thrown hold_at is where its
+## An enemy flung through the air (toss(), throw_at(), a blow): 0 for none, or TOSSED, THROWN, BLOWN. Of one thrown hold_at is where its
 ## feet come down and hold_pull the seconds until then.
 var tossed := PackedByteArray()
 ## Multipliers of each one's size and of how fast its own time runs, set by World.set_body, on top of its stats
@@ -162,6 +164,8 @@ var elite_defs: Array[EliteDef] = []
 var elite := PackedByteArray()
 ## slot -> where a guard that may not fight now goes and stands (Camps). It neither picks a target nor attacks.
 var posts: Dictionary = {}
+## What blows do to them besides damage: pushes, lifts, interrupted attacks.
+var shoves: EnemyShoves
 var stats: Array[Dictionary] = []
 var items: Array[Dictionary] = []
 ## Status effects. fx_mask has bit e set while effect e is active on the enemy; the per-effect
@@ -221,6 +225,7 @@ func _init(p_world: World) -> void:
 	for i in defs.size():
 		type_of[defs[i].id] = i
 	elite_defs = EliteDef.table()
+	shoves = EnemyShoves.new(self)
 	for i in defs.size():
 		var delay := 0.0
 		var offset := Vector3(NAN, 0.0, 0.0)
@@ -351,6 +356,7 @@ func spawn(def_id: String, at: Vector3, item_stacks: Dictionary, hp_mult: float,
 	rooted[i] = 0.0
 	hold_time[i] = 0.0
 	tossed[i] = 0
+	shoves.forget(i)
 	_set_items(i, item_stacks)
 	hp[i] = max_hp[i]
 	_told_health[i] = 0.0
@@ -537,6 +543,8 @@ func step(dt: float) -> void:
 			moved[i] = Vector3.ZERO  # nobody rides along
 			continue
 		if tossed[i] != 0:
+			if tossed[i] == BLOWN:
+				attack_cd[i] -= edt * fx_attack[i]  # it may strike as soon as it is up again
 			_sail(i, def, edt)
 			moved[i] = Vector3.ZERO
 			continue
@@ -1315,14 +1323,25 @@ func _raycast(origin: Vector3, dir: Vector3, max_dist: float, seen: PackedVector
 
 
 ## Shoves an enemy (m/s): it slides about an eighth of that in metres before its own steering has it back.
-## Big bodies hardly budge, and what resists control resists this too.
+## Heavy bodies hardly budge (EnemyShoves.mass_of), bosses not at all, and what resists control resists this too.
 func knock(i: int, push: Vector3) -> void:
 	if alive[i] == 0:
 		return
-	push *= Dials.of("knockback")
-	var light := minf(1.0, KNOCK_RADIUS / maxf(radius_of(i), 0.1))
+	var share := shoves.give(i)
+	if share <= 0.0:
+		return
 	shoved[i] = SHOVED_TIME
-	vel[i] += Vector3(push.x, 0.0, push.z) * light * light * (1.0 - clampf(float(stats[i]["control_resist"]) / 100.0, 0.0, 1.0))
+	vel[i] += Vector3(push.x, 0.0, push.z) * share
+
+
+## EnemyShoves': a blow lifts enemy i off its feet with this velocity.
+func launch_blown(i: int, v: Vector3) -> void:
+	_launch(i, v, BLOWN)
+
+
+## The clock of the enemies' cooldowns, seconds.
+func clock() -> float:
+	return _clock
 
 
 ## Lifts an enemy off the ground and holds it there for so many seconds: its feet are drawn to `at` within the first
@@ -1394,7 +1413,11 @@ func _sail(i: int, def: EnemyDef, dt: float) -> void:
 	np.x = clampf(np.x, -_half + 1.0, _half - 1.0)
 	np.z = clampf(np.z, -_half + 1.0, _half - 1.0)
 	var ground := level.height_at(np.x, np.z)
-	if tossed[i] == TOSSED and ground > maxf(np.y, p.y) + STEP_UP:
+	if tossed[i] != THROWN and ground > maxf(np.y, p.y) + STEP_UP:
+		if tossed[i] == BLOWN:
+			shoves.walled(i, Vector2(v.x, v.z).length())
+			if alive[i] == 0:
+				return
 		np.x = p.x
 		np.z = p.z
 		v.x = 0.0
@@ -1408,13 +1431,18 @@ func _sail(i: int, def: EnemyDef, dt: float) -> void:
 			np = hold_at[i]
 	elif landed:
 		np.y = ground + def.fly_height
+	var blown := tossed[i] == BLOWN
 	if landed:
 		v = Vector3(v.x, 0.0, v.z) * TOSS_SLIDE
 		tossed[i] = 0
 		shoved[i] = SHOVED_TIME
-		rooted[i] = maxf(rooted[i], TOSS_STAGGER)
+		rooted[i] = maxf(rooted[i], EnemyShoves.LAND_STAGGER if blown else TOSS_STAGGER)
 	pos[i] = np
 	vel[i] = v
+	if blown:
+		shoves.flying(i, np)
+		if landed:
+			shoves.landed(i, np)
 
 
 ## seen: as in raycast().

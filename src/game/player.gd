@@ -1051,7 +1051,7 @@ func _update_camera(delta: float) -> void:
 ## Throws the camera off: degrees per second of pitch, yaw and roll; it swings back by itself.
 func kick_camera(speed: Vector3) -> void:
 	if is_local and Settings.values.camera_shake:
-		_kick_speed += speed
+		_kick_speed += speed * float(Settings.values.camera_kick)
 
 
 ## Animates the model from how it moves. In a dash or a slide it faces where it is carried.
@@ -1143,6 +1143,9 @@ func _is_weak(was: bool) -> bool:
 ## The look of an ability that was used: its `play`, the "use" effect and the animation it names. Clients only.
 ## Without a `play` the ring (or the "use" effect in its place) is drawn by the world.
 func show_ability(def: AbilityDef) -> void:
+	# A weapon's recoil goes with the weapon (WeaponFx); of anything else it comes as it is used.
+	if def.weapon == null and def.impact.has("kick"):
+		kick_camera(def.impact.kick)
 	if def.play.is_valid():
 		def.play.call(self)
 		if def.vfx.has("use") and not world.is_bot and world.fx_root():
@@ -1232,7 +1235,7 @@ func _on_struck() -> void:
 	# The weight of the swing itself pulls the view a little; meeting a body jars it.
 	kick_camera(Vector3(-8.0, 14.0 * way, 16.0 * way) * power)
 	if hits > 0:
-		animator.hold(0.11 if finisher else 0.065)
+		animator.hold((0.11 if finisher else 0.065) * float(Settings.values.hit_stop))
 		kick_camera(Vector3(-26.0, 22.0 * way, 30.0 * way) * power)
 		shake = maxf(shake, 0.55 if finisher else 0.35)
 		if finisher:

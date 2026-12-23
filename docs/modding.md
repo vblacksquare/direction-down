@@ -164,7 +164,7 @@ never checked. Private repositories are not supported.
 | `api.rarity({...})` | Rarity: `id` (its name is `RARITY_<ID>` in `lang/ru.json`), `color`, `weight` (how often enemies get its items; chests have their own weights), `pickup_sound` |
 | `api.pack({...})` | Pack of cards: `id`, `weight` (its chance against the other packs in a chest, default 100; 0: never), `color` (its accent in the item browser); its name is `PACK_<ID>` in `lang/ru.json`, a description `PACK_<ID>_DESC` is optional. Core has `base`, the cards that only raise stats (`mods/core/base_pack.gd`), `harvest`, on hit and on kill (`mods/core/harvest_pack.gd`), `brink`, risk, movement and abilities (`mods/core/brink_pack.gd`), and `innate`, what characters start with (`mods/core/innate_pack.gd`). Every pack with items gets a page in the item browser (hook `items.page`) |
 | `api.item({...})` | Item (a card): `id`, `pack` (id of the pack it belongs to; without one neither chests nor the director give it, which is right only for the own items of elites and bosses, made `hidden`), `rarity`, `stats` (value per copy), `mana_stats` and `mana_neutral` (see [Stats and item texts](#stats-and-item-texts)), `values` (numbers of its behaviour), `triggers` (what it does, see [Items that act](#items-that-act)), `enemy_allowed`, `chest_allowed`, `droppable` (see Passing items), `ability` (id of the ability it grants), `enemy_attacks` (attacks an enemy carrying it uses, see Bosses), `hidden`, `innate` (see Movement), `mounts`, `particles`, `particle_color` (see [Accessories](#accessories)) |
-| `api.enemy({...})` | Enemy: `id`, `health`, `speed`, `damage`, `attack_range`, `attack_cooldown`, `radius`, `height`, `cost`, `gold`, `min_difficulty`, `weight`, `color`, `control_resist`, `model` (.glb; an animated one times the attack, see `tools/blender/ANIMATION.md`); ranged: `projectile`, `preferred_range`, `spread` (degrees); flying: `fly_height`; climbing walls of any height and over other enemies (a pressing horde piles up, riders move with what they stand on): `climbs`; leaping onto ledges and onto enemies in the way, then running over their backs: `jump_height` (metres); sounds: `attack_sound`, `death_sound`; marks on the ground: `tracks`, `remains`; how its body goes: `death`, `death_view`, see [Enemy deaths](#enemy-deaths); a boss: `boss`, see Bosses; its own mind: `behavior`, see [Enemy behaviour](#enemy-behaviour) |
+| `api.enemy({...})` | Enemy: `id`, `health`, `speed`, `damage`, `attack_range`, `attack_cooldown`, `radius`, `height`, `cost`, `gold`, `min_difficulty`, `weight`, `color`, `control_resist`, `mass` (how hard it is to push, see [Weight of blows](#weight-of-blows)), `model` (.glb; an animated one times the attack, see `tools/blender/ANIMATION.md`); ranged: `projectile`, `preferred_range`, `spread` (degrees); flying: `fly_height`; climbing walls of any height and over other enemies (a pressing horde piles up, riders move with what they stand on): `climbs`; leaping onto ledges and onto enemies in the way, then running over their backs: `jump_height` (metres); sounds: `attack_sound`, `death_sound`; marks on the ground: `tracks`, `remains`; how its body goes: `death`, `death_view`, see [Enemy deaths](#enemy-deaths); a boss: `boss`, see Bosses; its own mind: `behavior`, see [Enemy behaviour](#enemy-behaviour) |
 | `api.enemy_attack({...})` | Telegraphed attack of an enemy, see Bosses |
 | `api.attack_shape({...})` | A new shape for them: `id`, `outline`, `aim`, `strike`, `draw`, see Bosses |
 | `api.elite({...})` | Elite modifier, see [Elites](#elites) |
@@ -449,8 +449,11 @@ with a `death` clip of its own plays that instead, lies there for a while and on
 - the name of a clip of the model: plays that one;
 - `"none"`: is gone at once.
 
-`death_view` draws a death in code instead, on the clients. It gets `def_id`, `position` (the feet), `yaw`, `scale` and
-`elite` (id or empty); return `true` when the game should show nothing of its own, `false` to add to it:
+Unless it is a boss, the body is thrown by the blow that killed it: it tumbles, lies where it lands and then
+burns (`src/client/body_throw.gd`, since API 1.11). A model with a `death` clip slides instead of tumbling.
+
+`death_view` draws a death in code instead, on the clients. It gets `def_id`, `position` (the feet), `yaw`, `scale`,
+`elite` (id or empty), `blow` (the way the killing blow went, zero if unknown) and `force` (0 light to 2 heavy); return `true` when the game should show nothing of its own, `false` to add to it:
 
 ```gdscript
 api.enemy({"id": "bomber", "death_view": _pop})
@@ -903,6 +906,67 @@ for a mod to do:
 Only the choice of who was hit looks into the past: damage, death and effects apply to the enemy as it is
 now, and `ref_pos`, `enemies.nearest` (chain lightning, splashes) and projectiles use present positions.
 
+## Weight of blows
+
+A direct hit does more than damage (since API 1.11): it pushes the body, a heavy one lifts it and breaks off its
+attack, the body flinches, a heavy blow holds for a moment, and what dies is thrown. The server decides what moves
+(`src/server/enemy_shoves.gd`); the rest is looks only (`src/client/combat_feel.gd`).
+
+An ability says how heavy its blows are in `impact` (`src/shared/impact.gd`); every key is optional:
+
+```gdscript
+api.ability({"id": "hammer", "reach": 3.0, "swing": true, "use": _use_hammer,
+	"impact": {"push": 8.0, "lift": 4.0, "force": "heavy", "stop": 0.05, "kick": Vector3(30.0, 6.0, 4.0)}})
+```
+
+| Key | Meaning |
+| --- | --- |
+| `push`, `lift` | m/s along the ground and upwards, before the body's mass. A weapon's `knock` and `lift` are these two |
+| `force` | `"light"` (the default), `"normal"` or `"heavy"`: how hard the body flinches; only a heavy one interrupts |
+| `interrupt` | Breaks off the attack of a light enemy; by default for `force: "heavy"` |
+| `stop` | Seconds of hit stop, 0 for never. Without it a heavy blow and a crit hold for about 0.04 s, a melee kill for 0.06 s, and a held attack that repeats faster than every 0.3 s never does |
+| `kick` | `Vector3(pitch, yaw, roll)`, degrees per second: the camera's recoil when the attack lets go |
+
+Damage dealt in `use` takes the profile of the ability named by its `source` tag, or by `ability` where the source
+is something else. These tags of `Combat.deal` change it:
+
+- `impact`: a profile for this hit, over the ability's (`{"impact": {"push": 6.0, "force": "heavy"}}`);
+- `dir`: the way the blow goes (default: from the attacker to the body);
+- `push_share` (0 to 1): the part of the weapon that met this body, as pellets and a half-drawn bow do;
+- `charge` (0 to 1): a charged attack pushes up to 40% harder;
+- `melee`: a kill with it holds for a moment.
+
+Damage over time pushes nothing. `ability.impact` of an ability of the game may be changed the same way:
+`Content.abilities["pistol_shot"].impact.push = 4.0`.
+
+**Weight against weight.** A push is divided by the enemy's `mass`; without one it goes by size
+(`(radius / 0.55)²`, at least 1, so a spider weighs 1). `control_resist` takes its share too, the dial `knockback`
+scales it all, and bosses are never moved. Enemies of mass 2.5 and less are light: a heavy blow lifts them
+(no more often than every 2.5 s) and, unless they are elites, breaks off their attack (every 3 s), so a crowd
+cannot be held in the air. A body thrown against a wall loses 5% of its health, one that falls more than 2 m loses
+5% for every further metre, 25% at most (`pure` damage with the tag `slam`, credited to whoever pushed). Nothing is
+pushed further into the fog past the border.
+
+```gdscript
+api.enemy({"id": "statue", "radius": 0.5, "mass": 8.0})  # small and very heavy
+world.enemies.shoves.push(slot, direction, 9.0, 4.0, peer_id)  # a push of your own: along the ground, up
+world.enemies.shoves.interrupt(slot)
+```
+
+The server hook `enemy.push` sees each direct hit before it pushes: change `push`, `lift`, `dir` or `interrupt`, or
+cancel it. The client hook `blow.felt` sees each blow about to be shown: change `flinch`, `hit_stop` and `throw`
+(how hard a killed one is flung), 0 for none.
+
+```gdscript
+api.on("blow.felt", func(ctx: Dictionary) -> void:
+	if ctx.killed and ctx.ability and ctx.ability.id == "hammer":
+		ctx.throw = 1.6)
+```
+
+**What players can turn down.** Settings `camera_kick` and `hit_stop` (0 to 1) scale the recoil and the pause,
+`thrown_bodies` (0 to 1, 0 in the low graphics preset) how many of the dead are flung. A mod's own effects should
+follow them.
+
 ## Sounds
 
 A sound is one or more files; each time it plays, one of them is picked at random, with a little random
@@ -1105,7 +1169,8 @@ full example):
 - `use`: deal the damage in `world.after(SwingLayer.hit_delay(step, cooldown, p.attack_speed()), ...)`, the moment
   the blade is seen to land, not at the click. `world.enemies.knock(slot, push)` shoves an enemy (m/s);
   `world.enemies.hold(slot, feet, seconds, pull)` lifts one to a place in the air and holds it there, then lets it fall
-  (the ghost grasp in `mods/core/main.gd`; not for bosses).
+  (the ghost grasp in `mods/core/main.gd`; not for bosses). How hard the blow itself pushes is the ability's `impact`,
+  see [Weight of blows](#weight-of-blows).
 
 A dash is `PlayerMotor.burst(motor, direction, speed, time, true, windup)` in `predict`: the hero plays `dash` by himself.
 `p.play_dash(color)` in `play` gives it the trail of the game's own dash (images of the hero, streaks, liquid kicked
@@ -1132,7 +1197,7 @@ api.ability({"id": "axe_throw", "bind": "mouse_left", "reach": 20.0, "swing": tr
 
 All of them: `damage`, `damage_type`, `proc` (as in `Combat.deal`, and the weight of on-hit chances of items, see
 [Items that act](#items-that-act); give what hits many times a second less, what hits seldom more),
-`knock` (m/s) and `on_hit`: `func(world, caster, body, hit)`, server only, after a hit that was not evaded (not for
+`knock` and `lift` (m/s along the ground and up, see [Weight of blows](#weight-of-blows)) and `on_hit`: `func(world, caster, body, hit)`, server only, after a hit that was not evaded (not for
 the bow: its arrow is a projectile, use `projectile.hit`).
 
 - Times are at attack speed 1; attack speed shortens every one of them, the reload and the cooling too.
@@ -1996,6 +2061,7 @@ during a run unless a handler lowers it.
 | `server.settings` | `max_players, friendly_fire, max_enemies` (all mutable): at the server's start and after every change by the host |
 | `damage.before` | `world, attacker, target, amount, type ("physical"/"magical"/"pure"), proc, tags, crits, cancel` |
 | `damage.after` | same, plus `killed`, `evaded`, `absorbed` (taken by barriers); `amount` is final, barriers' part included |
+| `enemy.push` | `world, enemy (slot), attacker, dir, push, lift` (m/s, before the body's mass), `force` (0-2), `interrupt, tags, cancel`: a direct hit is about to push and interrupt an enemy; change or cancel it |
 | `enemy.spawned` | `world, enemy (slot), def_id, items, elite` (id, empty for an ordinary one) |
 | `enemy.killed` | `world, attacker, enemy, def_id, tags, position, elite` (id or empty) |
 | `player.joined` | `world, player, name, returning` (true: gets back what they left with): a player entered the match, its client is ready for `api.send_to_client(ctx.player.id, ...)` |
@@ -2090,6 +2156,7 @@ mods.
 | `ambience.update` | `world, places` (name -> 0..1, see AmbienceDef.PLACES), `toll` (0..1, how much of the planet is spent), `fight` (0..1), `volume` (AmbienceDef id -> a factor, empty: fill it in), `planet, own, weather, difficulty`, all mutable: a few times a second, before the sound of the place is mixed |
 | `ambient_life.update` | `world, places, toll` (as in ambience.update), `share` (LifeDef id -> a factor of its number, empty: fill it in), `planet, own, weather, difficulty`, all mutable: a few times a second, before the life round the player is counted out |
 | `ambience.call` | `world, id` (AmbienceDef), `sound, position` (both mutable), `cancel`: a call is about to be heard from far away |
+| `blow.felt` | `world, slot, ability` (AbilityDef or null), `force` (0 light, 1 normal, 2 heavy), `dir, crit, killed, melee, mine` (the watched player's own), `flinch` (how hard the body flinches), `hit_stop` (seconds), `throw` (of a killed one: how hard it is thrown): a blow is about to be felt; change the last three, 0 for none |
 | `music.update` | `world` (null in the menu), `track, intensity` (0..1): both may be changed; every frame |
 | `profile.recorded` | `profile` (a copy), `run` (the record just credited): the local profile changed at a run's end or on leaving one |
 | `profile.page` | `screen, box, profile` (a copy): the statistics page; add your own Controls to `box` |
@@ -2116,7 +2183,7 @@ and may be lost, so use them for effects, not for game state.
 
 | `kind` | `args` |
 | --- | --- |
-| `dmg` | position, amount, crits, attacker's peer id (0: not a player), enemy slot (-1: a player was hit), damage type or `"dot"`, peer id of the player hit (0: an enemy) |
+| `dmg` | position, amount, crits, attacker's peer id (0: not a player), enemy slot (-1: a player was hit), damage type or `"dot"`, peer id of the player hit (0: an enemy), then for a blow with weight its code (`Impact.force_of`, `Impact.ability_of`, flags `INTERRUPTED`, `LAUNCHED`, `MELEE`) |
 | `evade` | position |
 | `kill` | position of the enemy, enemy id, killer's peer id (0: not a player), its slot, its generation (tells it from others that had the slot); cancelled, the enemy just disappears |
 | `died` | player name |
@@ -2425,7 +2492,7 @@ dictionary through a match. The hook `hint.show` changes or cancels any hint. Fo
 ## Player settings
 
 Client code can follow the player's settings in `Settings.values`: `damage_numbers`, `hit_marker`,
-`hit_flash` and `camera_shake` are booleans, `effects_intensity` goes from 0 to 1 (skip a decorative effect when
+`hit_flash` and `camera_shake` are booleans, `camera_kick`, `hit_stop`, `thrown_bodies` and `effects_intensity` go from 0 to 1 (skip a decorative effect when
 `randf() >= intensity`). Play sounds through `Sfx` (see Sounds): they go to the `SFX` or `Music` bus, so the
 volume sliders reach them.
 
