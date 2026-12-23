@@ -38,6 +38,13 @@ const ORBIT_RETURN_TIME := 0.5
 const TAG_HEIGHT := 2.2
 const LYING_HEIGHT := 0.25
 const LYING_TAG_HEIGHT := 0.9
+## Server: the ticks kept of where it was (_past), and over how many a carrier's speed is measured.
+const PAST := 32
+const VELOCITY_TICKS := 4
+## How see-through one who holds on to the body the camera is behind is drawn.
+const RIDER_FADE := 0.65
+## How thick a body that walks on its legs is to one that holds on to it, metres at its full size.
+const LEGS_RADIUS := 0.7
 
 var peer_id := 0
 var player_name := ""
@@ -95,6 +102,9 @@ var view_tick := 0
 ## The frame being simulated, and on the predicting client the backs round the body at each (see _backs).
 var _frame_seq := 0
 var _backs_then := {}  # seq -> BackField
+var _mates_then := {}  # seq -> {peer: mate()}
+var _past: Array = []  # server: [tick, position, yaw]
+var _held_at := 0  # server: the carrier's teleports when it was taken hold of
 ## How far round the body those are kept, metres past a back's reach.
 const BACKS_KEPT := 2.0
 
@@ -117,6 +127,9 @@ var snaps: Array = []
 var _stepped_at := 0
 ## Where another player is seen to aim.
 var _seen_aim := Vector3.FORWARD
+var _mount := {}  # client: the drawn body of the teammate held on to (mate()), {} on nobody
+var _mount_normal := Vector3.UP  # and which way is up where it sits on them
+var _faded := false
 
 var visual: Node3D
 ## Plays the model's animations (client only; null without the model).
@@ -324,6 +337,7 @@ func teleport(pos: Vector3) -> void:
 	render_cur = pos
 	snaps.clear()
 	teleports += 1
+	_past.clear()
 	SurfaceWalk.let_go(motor)  # a wall it held on to, or a leap, stays where it was
 	motor["on_back"] = false  # and so does an enemy it rode
 
@@ -413,10 +427,12 @@ func server_tick(delta: float) -> void:
 		var frame := _next_frame()
 		if alive:
 			_apply_frame(frame, delta)
-	if not alive and not waiting and (not bool(motor["grounded"]) or SurfaceWalk.normal(motor) != Vector3.ZERO):
+	if not alive and not waiting and (not bool(motor["grounded"]) or SurfaceWalk.normal(motor) != Vector3.ZERO \
+			or TeammateHold.holding(motor)):
 		_fall(delta)
 	if alive:
 		hp = minf(hp + float(stats["health_regen"]) * regen_from_effects() * own, stats["max_health"])
+	_keep_past()
 
 
 ## A body killed in the air comes down, or nobody could reach it to revive it.
@@ -442,6 +458,70 @@ func end_screen_tick(delta: float) -> void:
 		var frame := _next_frame()
 		if alive:
 			_simulate(frame, delta)
+	_keep_past()
+
+
+## Server: where it was at the last ticks, for those who hold on to it (mate).
+func _keep_past() -> void:
+	_past.append([world.tick, position, yaw])
+	if _past.size() > PAST:
+		_past.pop_front()
+
+
+## The teammates this body could take hold of (TeammateHold).
+func mates() -> Array:
+	var out: Array = []
+	for peer: int in world.players:
+		if peer != peer_id and world.players[peer].alive and not world.players[peer].waiting:
+			out.append(peer)
+	return out
+
+
+## The body of the teammate `peer` as this one finds it, or {} (TeammateHold). The server takes it where this player
+## sees it: where it was at the view tick of the frame under way, as long ago as this link can explain. The predicting
+## client takes the one it draws, and keeps what it took at each frame not yet answered for.
+func mate(peer: int) -> Dictionary:
+	var other: Player = world.players.get(peer)
+	if other == null or other == self or not other.alive or other.waiting \
+			or TeammateHold.rides(world.players, peer, peer_id):
+		return {}
+	if world.is_server:
+		# One who was moved to another place since it was taken hold of is let go.
+		if TeammateHold.carrier(motor) != peer:
+			_held_at = other.teleports
+		elif _held_at != other.teleports:
+			return {}
+		var age := 0
+		if view_tick > 0:
+			age = mini(maxi(world.tick - view_tick, 0), world.lag_comp.plausible_lag(peer_id, input_queue.size())) \
+				+ roundi(NetConst.INTERP_DELAY / NetConst.PHYS_DT)
+		var now := other._past_at(world.tick - age)
+		var before := other._past_at(world.tick - age - VELOCITY_TICKS)
+		return other._body(now[0], now[1], (now[0] - before[0]) / (VELOCITY_TICKS * NetConst.PHYS_DT))
+	var kept: Dictionary = _mates_then.get_or_add(_frame_seq, {})
+	if not kept.has(peer):
+		var t := Time.get_ticks_msec() / 1000.0 - NetConst.INTERP_DELAY
+		var now := other._seen_at(t)
+		var before := other._seen_at(t - VELOCITY_TICKS * NetConst.PHYS_DT)
+		kept[peer] = other._body(now[0], now[1], (now[0] - before[0]) / (VELOCITY_TICKS * NetConst.PHYS_DT))
+	return kept[peer]
+
+
+## Its body at a place, as TeammateHold takes it.
+func _body(at: Vector3, facing: float, speed: Vector3) -> Dictionary:
+	var size := size_scale()
+	var low := SurfaceWalk.can(stats)
+	# A body on legs is wider than what it collides with: it is held by its legs as well.
+	return {"position": at, "yaw": facing, "velocity": speed, "radius": (LEGS_RADIUS if low else 0.4) * size,
+		"height": (SurfaceWalk.BODY_HEIGHT if low else 1.8) * size}
+
+
+## Server: [position, yaw] at `tick`, the nearest kept.
+func _past_at(tick: int) -> Array:
+	for i in range(_past.size() - 1, -1, -1):
+		if _past[i][0] <= tick:
+			return [_past[i][1], _past[i][2]]
+	return [position, yaw] if _past.is_empty() else [_past[0][1], _past[0][2]]
 
 
 ## Input frames to run this tick: more than one to catch up when input piles up (jitter, clock drift).
@@ -716,6 +796,7 @@ func on_snapshot(s: Array, now: float) -> void:
 func stop_prediction() -> void:
 	history.clear()
 	_backs_then.clear()
+	_mates_then.clear()
 	render_prev = position
 	render_cur = position
 
@@ -735,7 +816,9 @@ func client_tick(delta: float) -> void:
 	pitch = frame[4]
 	history.append(frame)
 	if history.size() > 120:
-		_backs_then.erase(int(history.pop_front()[0]))
+		var old := int(history.pop_front()[0])
+		_backs_then.erase(old)
+		_mates_then.erase(old)
 	world.send_input(history.slice(maxi(0, history.size() - SEND_REDUNDANCY)))
 	if alive:
 		# Only this first run of the frame shows anything: replays after a correction stay silent.
@@ -756,9 +839,10 @@ func _reconcile(s: Array) -> void:
 	_teleports_seen = s[15]
 	while not history.is_empty() and int(history[0][0]) <= acked:
 		history.pop_front()
-	for old: int in _backs_then.keys():
-		if old <= acked:
-			_backs_then.erase(old)
+	for kept: Dictionary in [_backs_then, _mates_then]:
+		for old: int in kept.keys():
+			if old <= acked:
+				kept.erase(old)
 	var predicted := position
 	position = s[1]
 	velocity = s[2]
@@ -1053,8 +1137,9 @@ func _process(delta: float) -> void:
 	_show_mana_on_ghost()
 	if is_local:
 		# Draw between the last two physics positions so motion is smooth at any frame rate.
-		var p := render_prev.lerp(render_cur, Engine.get_physics_interpolation_fraction())
+		var p: Vector3 = drawn_place()[0]
 		visual.global_transform = Transform3D(Basis(Vector3.UP, yaw), p)
+		_follow_mount()
 		_pose()
 		_sounds.advance(p, delta)
 		if camera_rig:
@@ -1076,6 +1161,7 @@ func _process(delta: float) -> void:
 		zone_aim.follow(world, peer_id, p - position)
 	else:
 		_interpolate_remote()
+		_follow_mount()
 		_pose()
 	_lie(delta)
 
@@ -1188,7 +1274,7 @@ func _pose(delta: float = get_process_delta_time()) -> void:
 
 
 func _move_rig(delta: float) -> void:
-	var hangs := SurfaceWalk.normal(motor)
+	var hangs := SurfaceWalk.normal(motor) if _mount.is_empty() else _mount_normal
 	rig.alive = alive
 	rig.stunned = alive and float(motor["stun_time"]) > 0.0
 	rig.weak = _is_weak(rig.weak)
@@ -1426,21 +1512,75 @@ func hand_position(fallback: Vector3) -> Vector3:
 func _interpolate_remote() -> void:
 	if snaps.is_empty():
 		return
-	var t := Time.get_ticks_msec() / 1000.0 - NetConst.INTERP_DELAY
-	var p: Vector3 = snaps[-1][1]
-	var y: float = snaps[-1][2]
-	var tilt: float = snaps[-1][3]
+	var seen := _seen_at(Time.get_ticks_msec() / 1000.0 - NetConst.INTERP_DELAY)
+	var p: Vector3 = seen[0]
+	if TeammateHold.carrier(motor) != 0 and alive:
+		p = drawn_place()[0]
+	visual.global_transform = Transform3D(Basis(Vector3.UP, seen[1]), p)
+	_seen_aim = PlayerMotor.aim_dir(seen[1], seen[2])
+
+
+## Client: [position, yaw, pitch] of another's body at the time `t`, from its snapshots.
+func _seen_at(t: float) -> Array:
+	if snaps.is_empty():
+		return [position, yaw, 0.0]
 	for i in range(snaps.size() - 1, 0, -1):
 		var a: Array = snaps[i - 1]
 		var b: Array = snaps[i]
 		if a[0] <= t and t <= b[0]:
 			var k: float = (t - float(a[0])) / maxf(float(b[0]) - float(a[0]), 0.0001)
-			p = (a[1] as Vector3).lerp(b[1], k)
-			y = lerp_angle(a[2], b[2], k)
-			tilt = lerpf(a[3], b[3], k)
-			break
-	visual.global_transform = Transform3D(Basis(Vector3.UP, y), p)
-	_seen_aim = PlayerMotor.aim_dir(y, tilt)
+			return [(a[1] as Vector3).lerp(b[1], k), lerp_angle(a[2], b[2], k), lerpf(a[3], b[3], k)]
+	return [snaps[-1][1], snaps[-1][2], snaps[-1][3]]
+
+
+## Client: [position, yaw] the body is drawn at this frame. One that holds on to a teammate is drawn on them as they are
+## drawn, not where its own snapshots put it.
+func drawn_place(depth: int = 0) -> Array:
+	var own: Array = [render_prev.lerp(render_cur, Engine.get_physics_interpolation_fraction()), yaw] if is_local \
+		else _seen_at(Time.get_ticks_msec() / 1000.0 - NetConst.INTERP_DELAY)
+	var on := TeammateHold.carrier(motor) if alive else 0
+	var under: Player = world.players.get(on) if on != 0 else null
+	if under == null or depth >= world.players.size():
+		return own
+	var at := under.drawn_place(depth + 1)
+	var spot := TeammateHold.spot(under._body(at[0], at[1], Vector3.ZERO), motor["grip"][TeammateHold.HOLD],
+		SurfaceWalk.RIDE * size_scale())
+	return [spot.position, own[1]]
+
+
+## Client, every frame: a rig on a teammate goes along with them and feels them under its feet, and one who holds on to
+## the body the camera is behind is drawn see-through, so as not to fill the screen.
+func _follow_mount() -> void:
+	var on := TeammateHold.carrier(motor) if alive else 0
+	var under: Player = world.players.get(on) if on != 0 else null
+	var was := _mount
+	_mount = {}
+	if under:
+		var at := under.drawn_place()
+		_mount = under._body(at[0], at[1], Vector3.ZERO)
+		_mount_normal = TeammateHold.spot(_mount, motor["grip"][TeammateHold.HOLD], 0.0).normal
+	if rig:
+		if _mount.is_empty():
+			if not was.is_empty():
+				rig.probe = Callable()
+		else:
+			rig.probe = _feel_mount
+			if not was.is_empty():
+				rig.carried(Transform3D(Basis(Vector3.UP, _mount.yaw), _mount.position)
+					* Transform3D(Basis(Vector3.UP, was.yaw), was.position).affine_inverse())
+	var seen_through: Player = world.view_player()
+	var fade := under != null and seen_through != null and seen_through != self \
+		and TeammateHold.rides(world.players, peer_id, seen_through.peer_id)
+	if fade != _faded:
+		_faded = fade
+		for mesh: GeometryInstance3D in visual.find_children("*", "GeometryInstance3D", true, false):
+			mesh.transparency = RIDER_FADE if fade else 0.0
+	if _tag and fade:
+		_tag.visible = false
+
+
+func _feel_mount(from: Vector3, to: Vector3) -> Dictionary:
+	return TeammateHold.ray(_mount, from, to)
 
 
 ## Client: the bones of the drawn model, null without any.
@@ -1528,6 +1668,8 @@ func _rebuild_visual() -> void:
 	_blow = {}
 	_ghost_shown = -1.0
 	_lying = false
+	_mount = {}
+	_faded = false
 	_build_visual()
 
 

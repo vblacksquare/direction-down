@@ -14,7 +14,8 @@ static func _others(world: World, shooter: Dictionary) -> Array[Player]:
 	if not world.friendly_fire or shooter.get("kind") != "player":
 		return out
 	for p: Player in world.players.values():
-		if p.alive and p.peer_id != shooter.id:
+		# Not the one who holds on to the shooter (TeammateHold): their aim goes through them.
+		if p.alive and p.peer_id != shooter.id and not TeammateHold.rides(world.players, p.peer_id, shooter.id):
 			out.append(p)
 	return out
 
