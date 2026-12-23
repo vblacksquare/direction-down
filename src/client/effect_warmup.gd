@@ -179,8 +179,9 @@ func _add_finale() -> void:
 	sight.show_sight(1.0, 0.0, 1.0)
 	sight.show_shot(OrbitalSight.SHOT_HOLD)
 	sight.show_zone(1.0, OrbitalSight.SHOT_RADIUS)
-	# It would light up the player's world too.
-	sight.find_children("*", "OmniLight3D", true, false)[0].hide()
+	# Its lights would light up the player's world too.
+	for light: Node3D in sight.find_children("*", "OmniLight3D", true, false):
+		light.hide()
 	var fog := VoidFog.new()
 	_stage.add_child(fog)
 	fog.show()
