@@ -71,6 +71,9 @@ static func rerun(id: String = "") -> Array:
 	for field: String in ["name", "version", "author", "entry", "languages", "api", "unknown"]:
 		info.set(field, fresh.get(field))
 	Mods._load_translations(info)
+	# The patches of every mod come off, so that none is applied twice and none is lost with what is registered anew.
+	ContentPatches.undo()
+	ContentPatches.drop(id)
 	var before := _registered(id)
 	Hooks.drop(id)
 	Mods.subscriptions = Mods.subscriptions.filter(func(s: Array) -> bool: return s[0] != id)
@@ -88,6 +91,7 @@ static func rerun(id: String = "") -> Array:
 	if Array(files).any(func(rel: String) -> bool: return rel.get_file() in ["pieces.json", "scatter.json",
 			"textures.json", "vista.json"]):
 		lines.append(["MODDEV_LEVELS", id])
+	Mods.apply_changes(true)
 	if Mods.side == "client":
 		InputSetup.apply_mods()
 	Mods.check()

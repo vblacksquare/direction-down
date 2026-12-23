@@ -129,7 +129,7 @@ static func run(subscriptions: Array) -> Array[String]:
 				out.append(_unknown(def.mod_id, "planet " + def.id, "enemy", id, Content.enemies.keys()))
 	for planet: String in Content.fauna:
 		for id: String in Content.fauna[planet]:
-			if not Content.enemies.has(id):
+			if not Content.enemies.has(id) and not ContentPatches.is_gone("enemy", id):
 				out.append("fauna of planet \"%s\": unknown enemy \"%s\"%s" % [planet, id, hint(id, Content.enemies.keys())])
 	for def: AbilityDef in Content.abilities.values():
 		var what := "ability " + def.id
@@ -158,7 +158,8 @@ static func run(subscriptions: Array) -> Array[String]:
 			if String(TranslationServer.translate(key)) == key:
 				out.append("%s: setting %s has no text %s" % [def.mod_id, def.id, key])
 	out.append_array(ModLint.run(subscriptions))
-	return out
+	# A name of something a mod removed is no typo.
+	return out.filter(func(line: String) -> bool: return line != "")
 
 
 ## ` (did you mean "x"?)` with the name most similar to the wrong one, or "" if none is close.
@@ -184,4 +185,6 @@ static func _looks(mod_id: String, what: String, named: Dictionary) -> Array[Str
 
 
 static func _unknown(mod_id: String, what: String, kind: String, id: String, names: Array) -> String:
-	return "%s: %s: unknown %s \"%s\"%s" % [mod_id, what, kind, id, hint(id, names)]
+	if ContentPatches.is_gone("enemy" if kind == "boss" else kind, id):
+		return ""
+	return "%s: %s: unknown %s \"%s\"%s%s" % [mod_id, what, kind, id, hint(id, names), ContentPatches.blame(what)]

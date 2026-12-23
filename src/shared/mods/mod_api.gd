@@ -874,6 +874,18 @@ func receive_on_client(name: String, handler: Callable) -> void:
 	ModMessages.receive("client", mod.id, name, handler)
 
 
+## Changes definitions that are already there, the game's or another mod's (ContentPatches): `target` is an id, "*" for
+## all of the kind, or func(def) -> bool that picks them; `fn` is func(def) and changes the definition in place. Applied
+## once every mod has registered, in load order, on the side the mod runs on. Call it from _mod_init.
+func patch(kind: String, target: Variant, fn: Callable) -> void:
+	ContentPatches.queue(mod, "patch", kind, target, fn)
+
+
+## Takes a definition away (ContentPatches.REMOVABLE), applied with the patches and in their order.
+func remove(kind: String, target: Variant) -> void:
+	ContentPatches.queue(mod, "remove", kind, target)
+
+
 ## Client: a reliable message to this mod on the server; `data` is any value without objects, at most
 ## ModMessages.MAX_BYTES. Returns false if it could not be sent.
 func send_to_server(name: String, data: Variant = null) -> bool:

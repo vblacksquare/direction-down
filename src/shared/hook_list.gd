@@ -5,6 +5,7 @@ class_name HookList
 
 static func declare_all() -> void:
 	# On each client, for the visuals, sounds and interface of client and both mods.
+	Hooks.declare("content.ready", "`side` (\"server\" or \"client\"), `reload` (a mod was run again from its folder): every mod has registered, patches and removals are applied (`api.patch`, `api.remove`): read `Content` here, or build what depends on all of it", "both")
 	Hooks.declare("menu.ready", "`menu, box` (the main menu's column of buttons: add your own)", "client")
 	Hooks.declare("hud.ready", "`world, hud` (a CanvasLayer: add your own Controls)", "client")
 	Hooks.declare("lobby.ready", "`screen, box` (the column of the lobby's card of server mods: add your own)", "client")

@@ -1126,6 +1126,9 @@ func set_character(p: Player, character_id: String) -> void:
 
 
 func give_item(p: Player, item_id: String, count: int = 1) -> void:
+	if not Content.items.has(item_id):
+		push_warning("[items] no item '%s' to give: a mod may have removed it" % item_id)
+		return
 	p.items[item_id] = int(p.items.get(item_id, 0)) + count
 	p.recompute_stats()
 	Hooks.emit("item.picked", {"world": self, "player": {"kind": "player", "id": p.peer_id}, "item": item_id, "count": count})

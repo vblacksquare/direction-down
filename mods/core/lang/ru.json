@@ -1594,6 +1594,9 @@
 	"MODS_NEED_OFF": "Нужен мод %s %s: он выключен (%s)",
 	"MODS_REPLACES_FILES": "Заменяет файлы игры: %s",
 	"MODS_REPLACES": "Заменяет: %s «%s» из мода «%s»",
+	"MODS_PATCHES": "Меняет: %s «%s» из мода «%s» (%s)",
+	"MODS_REMOVES": "Убирает: %s «%s» из мода «%s»",
+	"MODS_CHANGES_MORE": "И ещё изменений: %d",
 	"MODS_FROM_FOLDER": "Запущен из папки %s",
 	"MODS_INSTALL_HINT": "автор/репозиторий на GitHub",
 	"MODS_INSTALL": "Установить",
@@ -1659,5 +1662,13 @@
 	"MODS_KIND_ACTION": "клавишу",
 	"MODS_KIND_HINT": "подсказку",
 	"MODS_KIND_COMMAND": "команду",
-	"MODS_KIND_LEVEL_PIECE": "кусок уровня"
+	"MODS_KIND_LEVEL_PIECE": "кусок уровня",
+	"MODS_KIND_ACHIEVEMENT": "достижение",
+	"MODS_KIND_KIT": "стартовый набор",
+	"MODS_KIND_SKIN": "расцветку",
+	"MODS_KIND_RECORD": "запись",
+	"MODS_KIND_PLACE": "место",
+	"MODS_KIND_THREAT_STAGE": "стадию угрозы",
+	"MODS_KIND_PING_KIND": "метку",
+	"MODS_KIND_PHRASE": "фразу"
 }

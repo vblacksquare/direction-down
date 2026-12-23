@@ -114,6 +114,9 @@ func drop(p: Player, item_id: String) -> bool:
 
 ## A container standing at `from` throws an item out in a random direction, for whoever takes it first.
 func launch(item_id: String, from: Vector3, opener: Player) -> void:
+	if not Content.items.has(item_id):
+		push_warning("[items] no item '%s' to throw: a mod may have removed it" % item_id)
+		return
 	var entry := {"id": _next_id, "item": item_id, "pos": _throw_spot(from, opener), "fresh": true,
 		"lands_at": world.run_time + LAUNCH_DELAY + FLIGHT}
 	_next_id += 1

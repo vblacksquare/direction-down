@@ -45,6 +45,8 @@ func load_all(p_side: String) -> void:
 	packs.clear()
 	problems.clear()
 	subscriptions.clear()
+	ContentPatches.undo()
+	ContentPatches.clear()
 	UiStyle.reset()
 	for t: Translation in _texts.values():
 		TranslationServer.remove_translation(t)
@@ -66,6 +68,7 @@ func load_all(p_side: String) -> void:
 	_fill_main_language()
 	ModSettings.start(Net.args, Modpack.config_path() if p_side == "server" else "")
 	ModDev.start()
+	apply_changes(false)
 	for info: ModInfo in loaded:
 		for key: Variant in info.unknown:
 			report("%s: mod.json: unknown field \"%s\"%s" % [info.id, key, ModCheck.hint(str(key), ModInfo.KEYS)])
@@ -73,6 +76,12 @@ func load_all(p_side: String) -> void:
 	print("[mods] side=%s loaded: %s" % [side, ", ".join(loaded.map(func(m: ModInfo) -> String: return m.signature()))])
 	if not problems.is_empty():
 		print("[mods] %d problem(s) in mods, see the warnings" % problems.size())
+
+
+## Every mod has registered: their patches and removals are applied, and "content.ready" says the content is whole.
+func apply_changes(reload: bool) -> void:
+	ContentPatches.apply(loaded.map(func(m: ModInfo) -> String: return m.id))
+	Hooks.emit("content.ready", {"side": side, "reload": reload})
 
 
 ## Checks everything the loaded mods registered (ModCheck); returns `problems`.

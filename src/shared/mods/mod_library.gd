@@ -96,6 +96,18 @@ static func replaced_definitions(id: String) -> Array[Dictionary]:
 	return out
 
 
+## What the loaded mod `id` changed or removed in others' definitions (ContentPatches):
+## [{"kind", "id", "name", "from", "fields" ("" when removed)}].
+static func changed_definitions(id: String) -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	for change: Array in ContentPatches.changes:
+		if change[3] != id or change[2] == id:
+			continue
+		out.append({"kind": change[0], "id": change[1], "name": _name_of(change[0], change[1]), "from": change[2],
+			"fields": change[4]})
+	return out
+
+
 static func _name_of(kind: String, id: String) -> String:
 	var key := "%s_%s_NAME" % [kind.to_upper().replace(" ", "_"), id.to_upper()]
 	var text := String(TranslationServer.translate(key))

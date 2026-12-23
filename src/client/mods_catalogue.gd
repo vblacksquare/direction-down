@@ -4,6 +4,8 @@ extends RefCounted
 ## description, what it needs, what it replaces). ModsMenu calls it as it builds the page; one per page.
 
 const PICTURE := 96.0
+## The most changes to other mods' definitions the details list one by one.
+const MOST_CHANGES := 20
 
 var menu: ModsMenu
 ## Mod id -> its details are open.
@@ -100,6 +102,16 @@ func details(info: ModInfo) -> Array:
 		out.append([menu.tr("MODS_REPLACES_FILES") % ", ".join(files.slice(0, 8).map(_short)), UiStyle.gold])
 	for taken in ModLibrary.replaced_definitions(info.id):
 		out.append([menu.tr("MODS_REPLACES") % [_kind(taken.kind), taken.name, _mod_name(taken.from)], UiStyle.gold])
+	# A patch of "*" may change hundreds: the first ones are named, the rest are counted.
+	var changed := ModLibrary.changed_definitions(info.id)
+	for change: Dictionary in changed.slice(0, MOST_CHANGES):
+		var text := "MODS_REMOVES" if change.fields == "" else "MODS_PATCHES"
+		var values: Array = [_kind(change.kind), change.name, _mod_name(change.from)]
+		if change.fields != "":
+			values.append(change.fields)
+		out.append([menu.tr(text) % values, UiStyle.gold])
+	if changed.size() > MOST_CHANGES:
+		out.append([menu.tr("MODS_CHANGES_MORE") % (changed.size() - MOST_CHANGES), UiStyle.gold])
 	var source := ModLibrary.source_of(info)
 	if source != "":
 		out.append(["github.com/" + source.get_slice("@", 0), UiStyle.text_dim])
