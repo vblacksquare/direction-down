@@ -96,7 +96,7 @@ func _enemy(def: EnemyDef, planet: PlanetDef) -> void:
 
 
 func _enemy_model(path: String, still: bool) -> void:
-	var model := Models.mesh(path)
+	var model := Models.mesh(path, true)
 	# A still model gets its outline's normals here, where there is time for it: in a step of their own.
 	if model and still:
 		_job([], _outline.bind(model))
