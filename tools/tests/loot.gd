@@ -197,8 +197,11 @@ func _check_packs() -> void:
 	mod.item({"id": "test_hidden_away", "pack": "test_never", "rarity": "white"})
 	var small: Dictionary = Content.map_objects.chest_small.rarities
 	var got := _draws(small)
-	_check("small chest: base pack", got.packs.get("base", 0.0), 100.0 / 150.0, 0.015)
-	_check("... a second pack by its weight", got.packs.get("test_pack", 0.0), 50.0 / 150.0, 0.015)
+	var total := 0.0
+	for weight: float in Content.pack_weights().values():
+		total += weight
+	_check("small chest: base pack", got.packs.get("base", 0.0), 100.0 / total, 0.015)
+	_check("... a second pack by its weight", got.packs.get("test_pack", 0.0), 50.0 / total, 0.015)
 	_check("... items in no pack never", got.packs.has(""), false)
 	_check("... a pack of weight 0 never", got.packs.has("test_never"), false)
 	_check("... rarities inside the base pack", got.base_green, 0.18, 0.015)

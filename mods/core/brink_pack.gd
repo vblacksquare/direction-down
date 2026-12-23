@@ -1,0 +1,176 @@
+extends RefCounted
+## The brink pack: power for living on the edge. Stronger while hurt, sliding or in the air; charges and cooldowns
+## given back; a spell that goes off again; a price paid for strength. Every number is per copy or said to be fixed,
+## and grows linearly. Made with the same calls a mod has (docs/modding.md, "Items that do things").
+
+const PACK := "brink"
+const COLOR := Color(0.72, 0.48, 1.0)
+## Its chance against the other packs when a chest gives an item (the base pack: 100).
+const WEIGHT := 35.0
+
+## One stack of the two buffs, percent: what a card adds is so many stacks.
+const STEP := 5.0
+
+const BLOOD := Color(0.8, 0.06, 0.16)
+const WARD := Color(0.35, 0.7, 1.0)
+
+
+static func register(api: ModApi) -> void:
+	api.pack({"id": PACK, "weight": WEIGHT, "color": COLOR})
+	api.effect({"id": "fervor", "color": Color(1.0, 0.35, 0.4), "priority": 2, "duration": 1.0, "max_stacks": 200,
+		"attack_speed_pct": STEP})
+	api.effect({"id": "haste", "color": Color(0.55, 1.0, 0.85), "priority": 1, "duration": 3.0, "max_stacks": 200,
+		"move_speed_pct": STEP})
+	# --- White ---
+	_card(api, "last_breath", "white", {"damage_bonus": _last_breath},
+		{"bonus": [20.0, 20.0, "%"], "health": [50.0, 0.0, "%"]})
+	_card(api, "fever_valve", "white", {"tick": _fever}, {"speed": [15.0, 15.0, "%"], "health": [50.0, 0.0, "%"]})
+	_card(api, "hunter_step", "white", {"kill": _hunter},
+		{"speed": [10.0, 10.0, "%"], "time": [3.0, 0.0, "UNIT_SECONDS"]}, {"enemy_allowed": false})
+	_card(api, "belly_blade", "white", {"damage_bonus": _sliding}, {"bonus": [30.0, 30.0, "%"]},
+		{"enemy_allowed": false})
+	_card(api, "skyline_sight", "white", {"damage_bonus": _airborne}, {"bonus": [20.0, 20.0, "%"]},
+		{"enemy_allowed": false})
+	_card(api, "dash_ward", "white", {"ability": _dash_ward},
+		{"barrier": [15.0, 15.0], "time": [3.0, 0.0, "UNIT_SECONDS"]}, {"enemy_allowed": false})
+	_card(api, "mana_siphon", "white", {"kill": _siphon}, {"mana": [2.0, 2.0]}, {"enemy_allowed": false})
+	# --- Green ---
+	_card(api, "return_spring", "green", {"kill": _spring}, {"cut": [0.4, 0.4, "UNIT_SECONDS"]},
+		{"enemy_allowed": false})
+	_card(api, "landing_shock", "green", {"land": _landing},
+		{"damage": [40.0, 40.0], "radius": [4.0, 0.0, "UNIT_METRES"]}, {"enemy_allowed": false})
+	_card(api, "flywheel", "green", {"damage_bonus": _flywheel}, {"bonus": [20.0, 20.0, "%"]},
+		{"enemy_allowed": false})
+	# A price for power, all in its stats.
+	api.item({"id": "overload_pact", "pack": PACK, "rarity": "green", "enemy_allowed": false,
+		"stats": {"damage_pct": 35.0, "max_health": -15.0}})
+	_card(api, "blood_price", "green", {"ability": _blood_price},
+		{"damage": [35.0, 35.0], "radius": [6.0, 0.0, "UNIT_METRES"], "cost": [4.0, 0.0, "%"]}, {"enemy_allowed": false})
+	# --- Red ---
+	_card(api, "echo_coil", "red", {"ability": _echo},
+		{"chance": [30.0, 30.0, "%"], "most": [3.0, 0.0], "wait": [0.3, 0.0, "UNIT_SECONDS"]}, {"enemy_allowed": false})
+	_card(api, "berserk_core", "red", {"damage_bonus": _berserk}, {"bonus": [8.0, 8.0, "%"], "step": [10.0, 0.0, "%"]})
+	_card(api, "last_stand", "red", {"dying": _last_stand},
+		{"health": [25.0, 25.0], "safe": [1.5, 0.0, "UNIT_SECONDS"], "wait": [60.0, 0.0, "UNIT_SECONDS"]},
+		{"enemy_allowed": false})
+
+
+static func _card(api: ModApi, id: String, rarity: String, triggers: Dictionary, values: Dictionary,
+		extra: Dictionary = {}) -> void:
+	var d := {"id": id, "pack": PACK, "rarity": rarity, "triggers": triggers, "values": values}
+	d.merge(extra)
+	api.item(d)
+
+
+static func _hurt(t: ItemTriggers.Trigger) -> bool:
+	return t.health_share() < t.value("health") / 100.0
+
+
+static func _last_breath(t: ItemTriggers.Trigger) -> float:
+	return t.value("bonus") / 100.0 if _hurt(t) else 0.0
+
+
+static func _fever(t: ItemTriggers.Trigger) -> void:
+	if _hurt(t):
+		t.buff("fervor", roundi(t.value("speed") / STEP), ItemTriggers.TICK * 3.0)
+
+
+static func _hunter(t: ItemTriggers.Trigger) -> void:
+	t.buff("haste", roundi(t.value("speed") / STEP), t.value("time"))
+
+
+static func _sliding(t: ItemTriggers.Trigger) -> float:
+	return t.value("bonus") / 100.0 if t.sliding() else 0.0
+
+
+static func _airborne(t: ItemTriggers.Trigger) -> float:
+	return t.value("bonus") / 100.0 if t.airborne() else 0.0
+
+
+static func _flywheel(t: ItemTriggers.Trigger) -> float:
+	return t.value("bonus") / 100.0 if t.moving_fast() else 0.0
+
+
+static func _dash_ward(t: ItemTriggers.Trigger) -> void:
+	var def: AbilityDef = Content.abilities.get(t.ability)
+	if def == null or not def.movement:
+		return
+	t.barrier(t.value("barrier"), t.value("time"), t.value("barrier"))
+	t.show("burst", t.world.ref_pos(t.owner), {"color": WARD})
+
+
+static func _siphon(t: ItemTriggers.Trigger) -> void:
+	t.world.restore_mana(t.owner, t.value("mana"))
+
+
+## Takes time off every ability that is coming back (weapons reload by themselves).
+static func _spring(t: ItemTriggers.Trigger) -> void:
+	var p: Player = t.world.players.get(t.owner.id)
+	if p == null:
+		return
+	for id: String in p.ability_state:
+		var def: AbilityDef = Content.abilities[id]
+		var s: Array = p.ability_state[id]
+		if def.weapon or int(s[0]) >= int(s[2]):
+			continue
+		s[1] = float(s[1]) - t.value("cut")
+		if s[1] <= 0.0:
+			s[0] = int(s[0]) + 1
+			s[1] = def.cooldown if s[0] < s[2] else 0.0
+
+
+static func _landing(t: ItemTriggers.Trigger) -> void:
+	var p: Player = t.world.players[t.owner.id]
+	t.show("shockwave", p.position, {"radius": t.value("radius"), "color": COLOR})
+	for body in t.area(p.position, t.value("radius"), t.value("damage"), "physical"):
+		if body.kind == "enemy" and t.world.ref_alive(body):
+			t.world.enemies.knock(body.id, (t.world.ref_pos(body) - p.position).normalized() * 8.0)
+
+
+## A spell, not a swing: whatever costs mana. The dash does.
+static func _blood_price(t: ItemTriggers.Trigger) -> void:
+	var def: AbilityDef = Content.abilities.get(t.ability)
+	if def == null or def.mana_cost <= 0.0 or def.weapon:
+		return
+	var p: Player = t.world.players[t.owner.id]
+	# Never the last point: it is a price, not a death.
+	p.hp = maxf(p.hp - p.hp * t.value("cost") / 100.0, 1.0)
+	var at := t.world.ref_pos(t.owner)
+	t.show("shockwave", at, {"radius": t.value("radius"), "color": BLOOD})
+	t.area(at, t.value("radius"), t.value("damage"), "magical", 24)
+
+
+## The ability goes off again by itself, free. Not a dash (it is the client's own movement) and not a thrown weapon
+## (there is one spear to throw).
+static func _echo(t: ItemTriggers.Trigger) -> void:
+	var def: AbilityDef = Content.abilities.get(t.ability)
+	if def == null or def.movement or not def.use.is_valid() or (def.weapon and def.weapon.kind == "throwing"):
+		return
+	var n := mini(t.times(t.value("chance") / 100.0), int(t.value("most")))
+	if n == 0:
+		return
+	var world := t.world
+	var owner := t.owner
+	var copies := int(Abilities.owned(world.players[owner.id].items).get(def.id, 1))
+	for k in n:
+		world.after(t.value("wait") * (k + 1), func() -> void:
+			if world.ref_alive(owner):
+				def.use.call(world, owner, copies))
+	# A beam pulses ten times a second: its echoes need no sign of their own.
+	if def.weapon == null or def.weapon.kind != "beam":
+		t.show("burst", world.ref_pos(owner), {"color": COLOR})
+
+
+static func _berserk(t: ItemTriggers.Trigger) -> float:
+	var missing := floorf((1.0 - t.health_share()) * 100.0 / t.value("step"))
+	return t.value("bonus") / 100.0 * maxf(missing, 0.0)
+
+
+static func _last_stand(t: ItemTriggers.Trigger) -> bool:
+	if not t.triggers.ready(t, t.value("wait")):
+		return false
+	var p: Player = t.world.players[t.owner.id]
+	t.hp = t.value("health")
+	p.motor["invuln_time"] = maxf(float(p.motor["invuln_time"]), t.value("safe"))
+	t.show("shockwave", p.position, {"radius": 4.0, "color": BLOOD, "duration": 2.0})
+	return true

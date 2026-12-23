@@ -47,6 +47,8 @@ const LEVEL_DIR := "level/planet1"
 const BossContent := preload("boss.gd")
 const EliteContent := preload("elites.gd")
 const BasePack := preload("base_pack.gd")
+const HarvestPack := preload("harvest_pack.gd")
+const BrinkPack := preload("brink_pack.gd")
 const InnatePack := preload("innate_pack.gd")
 const Weather := preload("weather.gd")
 const Altars := preload("altars.gd")
@@ -299,7 +301,7 @@ func _register_abilities() -> void:
 	api.ability({"id": "spear_throw", "swing": true, "bind": "mouse_left", "reach": 25.0,
 		"color": Color(0.95, 0.75, 0.3), "preview": "throw", "sound": "spear_swing",
 		"charges_per_extra_copy": 1,
-		"weapon": {"class": "throwing", "projectile": "spear", "damage": 60.0, "knock": 8.0, "magazine": 1,
+		"weapon": {"class": "throwing", "projectile": "spear", "damage": 60.0, "knock": 8.0, "magazine": 1, "proc": 2.0,
 			"draw_time": 0.8, "throw_time": SPEAR_THROW_TIME, "reload_time": 3.0, "on_hit": _on_spear_hit,
 			"charge_time": SPEAR_THROW_TIME * SPEAR_CHARGE, "charge_speed": SPEAR_CHARGE_SPEED,
 			"charged_sound": "spear_charged"}})
@@ -309,7 +311,7 @@ func _register_abilities() -> void:
 			"recoil": 5.0, "magazine": 4, "interval": 0.8, "reload_time": 0.45}})
 	api.ability({"id": "bow_shot", "bind": "mouse_left", "reach": 40.0, "color": Color(0.55, 0.9, 0.7),
 		"preview": "", "sound": "bow_shot",
-		"weapon": {"class": "bow", "projectile": "arrow", "damage": 75.0, "charge_time": 0.9, "min_power": 0.25,
+		"weapon": {"class": "bow", "projectile": "arrow", "damage": 75.0, "charge_time": 0.9, "min_power": 0.25, "proc": 1.5,
 			"pierce": 3, "charge_move": 0.6, "interval": 0.25}})
 	api.ability({"id": "heat_beam", "bind": "mouse_right", "reach": 25.0, "color": Color(1.0, 0.35, 0.2),
 		"preview": "",
@@ -348,6 +350,8 @@ func _register_rarities() -> void:
 func _register_items() -> void:
 	BasePack.new(api).register()
 	InnatePack.new(api).register(DASH_SPEED * DASH_TIME)
+	HarvestPack.register(api)
+	BrinkPack.register(api)
 
 
 ## The first one is the default.

@@ -80,7 +80,7 @@ static func _loose(world: World, caster: Dictionary, def: AbilityDef) -> void:
 	world.counters.shots += 1
 	world.projectiles.spawn(w.projectile, caster, aim.origin,
 		ThrownWeapons.launch_velocity(aim.origin, target, arrow, arrow.speed * power), w.damage * power,
-		{"pierce": w.pierce if drawn >= 1.0 else 0, "tags": {"source": def.id, "weapon": w.kind}})
+		{"pierce": w.pierce if drawn >= 1.0 else 0, "proc": w.proc, "tags": {"source": def.id, "weapon": w.kind}})
 
 
 ## One pulse of the beam.

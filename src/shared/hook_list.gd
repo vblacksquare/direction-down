@@ -71,6 +71,7 @@ static func declare_all() -> void:
 	Hooks.declare("object.spawn", "`world, def_id, position, cancel`: a map object is about to be placed; change `def_id` or `position`")
 	Hooks.declare("object.use", "`world, player, id, def_id, position, cancel` and mutable `cost, gold, rarities, health` (share of health), `chance, item_chance`: a player uses a map object")
 	Hooks.declare("object.used", "same, plus `won` (false: a paid try that gave nothing) and `item` (the id it threw out, may be empty; whoever takes it fires `item.picked`); for a deferred object, when it is completed")
+	Hooks.declare("item.trigger", "`world, owner, item, trigger, stacks, cancel`: an item's behaviour is about to act (ItemDef.triggers); cancel to stop it")
 	Hooks.declare("item.drop", "`world, player, item, cancel`: a player is about to drop one copy")
 	Hooks.declare("item.dropped", "`world, player, item, position`")
 	Hooks.declare("item.taken", "`world, player, item`: a dropped item was picked up (not `item.picked`, which is for new items)")

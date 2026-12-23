@@ -4,6 +4,8 @@ extends RefCounted
 ## behaviour (on-hit effects etc.) is added by the owning mod through hooks.
 ## The same items work on players and on enemies.
 
+const TRIGGERS: Array[String] = ["damage_bonus", "hit", "kill", "ability", "land", "tick", "dying"]
+
 var id := ""
 var name_key := ""
 ## A short phrase shown when the item is picked up (the full description is on the character sheet).
@@ -27,6 +29,9 @@ var values: Dictionary = {}
 ## Status effects the owner's damage leaves on enemies: effect id -> stacks. Only described, in the tips of this item
 ## and of the owner's abilities that reach enemies (AbilityDef.reach); the mod's code applies them.
 var hit_effects: Dictionary = {}
+## What the item does, by what sets it off: trigger name -> func(t: ItemTriggers.Trigger). Server only; the names are
+## TRIGGERS and the class ItemTriggers says when each is called.
+var triggers: Dictionary = {}
 ## Id of the active ability this item grants, or "".
 var ability := ""
 ## Ids of the telegraphed attacks (EnemyAttackDef) an enemy carrying this item uses; players get nothing from it.
@@ -73,6 +78,7 @@ func _init(d: Dictionary = {}, p_mod_id: String = "") -> void:
 	enemy_allowed = bool(d.get("enemy_allowed", not hidden))
 	chest_allowed = bool(d.get("chest_allowed", not hidden))
 	hit_effects = d.get("hit_effects", {})
+	triggers = d.get("triggers", {})
 	ability = str(d.get("ability", ""))
 	mounts = d.get("mounts", [])
 	particles = d.get("particles", [])

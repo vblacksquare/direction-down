@@ -162,8 +162,8 @@ never checked. Private repositories are not supported.
 | --- | --- |
 | `api.stat({...})` | Stat: `id`, `default`, `min`, `max`, `percent`, `unit`, `flag`, `group`, `headline` |
 | `api.rarity({...})` | Rarity: `id` (its name is `RARITY_<ID>` in `lang/ru.json`), `color`, `weight` (how often enemies get its items; chests have their own weights), `pickup_sound` |
-| `api.pack({...})` | Pack of cards: `id`, `weight` (its chance against the other packs in a chest, default 100; 0: never), `color` (its accent in the item browser); its name is `PACK_<ID>` in `lang/ru.json`, a description `PACK_<ID>_DESC` is optional. Core has `base`, the cards that only raise stats (`mods/core/base_pack.gd`), and `innate`, what characters start with (`mods/core/innate_pack.gd`). Every pack with items gets a page in the item browser (hook `items.page`) |
-| `api.item({...})` | Item (a card): `id`, `pack` (id of the pack it belongs to; without one neither chests nor the director give it, which is right only for the own items of elites and bosses, made `hidden`), `rarity`, `stats` (value per copy), `mana_stats` and `mana_neutral` (see [Stats and item texts](#stats-and-item-texts)), `values` (numbers of its behaviour), `enemy_allowed`, `chest_allowed`, `droppable` (see Passing items), `ability` (id of the ability it grants), `enemy_attacks` (attacks an enemy carrying it uses, see Bosses), `hidden`, `innate` (see Movement), `mounts`, `particles`, `particle_color` (see [Accessories](#accessories)) |
+| `api.pack({...})` | Pack of cards: `id`, `weight` (its chance against the other packs in a chest, default 100; 0: never), `color` (its accent in the item browser); its name is `PACK_<ID>` in `lang/ru.json`, a description `PACK_<ID>_DESC` is optional. Core has `base`, the cards that only raise stats (`mods/core/base_pack.gd`), `harvest`, on hit and on kill (`mods/core/harvest_pack.gd`), `brink`, risk, movement and abilities (`mods/core/brink_pack.gd`), and `innate`, what characters start with (`mods/core/innate_pack.gd`). Every pack with items gets a page in the item browser (hook `items.page`) |
+| `api.item({...})` | Item (a card): `id`, `pack` (id of the pack it belongs to; without one neither chests nor the director give it, which is right only for the own items of elites and bosses, made `hidden`), `rarity`, `stats` (value per copy), `mana_stats` and `mana_neutral` (see [Stats and item texts](#stats-and-item-texts)), `values` (numbers of its behaviour), `triggers` (what it does, see [Items that act](#items-that-act)), `enemy_allowed`, `chest_allowed`, `droppable` (see Passing items), `ability` (id of the ability it grants), `enemy_attacks` (attacks an enemy carrying it uses, see Bosses), `hidden`, `innate` (see Movement), `mounts`, `particles`, `particle_color` (see [Accessories](#accessories)) |
 | `api.enemy({...})` | Enemy: `id`, `health`, `speed`, `damage`, `attack_range`, `attack_cooldown`, `radius`, `height`, `cost`, `gold`, `min_difficulty`, `weight`, `color`, `control_resist`, `model` (.glb; an animated one times the attack, see `tools/blender/ANIMATION.md`); ranged: `projectile`, `preferred_range`, `spread` (degrees); flying: `fly_height`; climbing walls of any height and over other enemies (a pressing horde piles up, riders move with what they stand on): `climbs`; leaping onto ledges and onto enemies in the way, then running over their backs: `jump_height` (metres); sounds: `attack_sound`, `death_sound`; marks on the ground: `tracks`, `remains`; how its body goes: `death`, `death_view`, see [Enemy deaths](#enemy-deaths); a boss: `boss`, see Bosses; its own mind: `behavior`, see [Enemy behaviour](#enemy-behaviour) |
 | `api.enemy_attack({...})` | Telegraphed attack of an enemy, see Bosses |
 | `api.attack_shape({...})` | A new shape for them: `id`, `outline`, `aim`, `strike`, `draw`, see Bosses |
@@ -259,6 +259,64 @@ func _on_damage_after(ctx: Dictionary) -> void:
 	if stacks > 0 and Combat.roll(world, ctx.attacker, def.value("chance", stacks) / 100.0):
 		Combat.deal(world, ctx.attacker, ctx.target, def.value("damage", stacks), "physical", 0.0)
 ```
+
+## Items that act
+
+An item that does something names what it reacts to in `triggers`. The game listens to its own hooks once and calls
+the triggers of the items a body carries, players and enemies alike, so a card is a table of numbers and one function.
+`mods/core/harvest_pack.gd` and `mods/core/brink_pack.gd` are thirty examples.
+
+```gdscript
+api.item({"id": "my_leech", "pack": "harvest", "rarity": "green", "values": {"heal": [2.0, 2.0]}, "enemy_allowed": false,
+	"triggers": {"kill": func(t: ItemTriggers.Trigger) -> void: t.heal(t.value("heal"))}})
+# lang/ru.json: "ITEM_MY_LEECH_DESC": "Убийство возвращает {heal} здоровья."
+```
+
+| Trigger | When | Carriers |
+| --- | --- | --- |
+| `damage_bonus` | `func(t) -> float`: more damage for this hit, as a share (0.2 is +20%). The shares of all items add up and multiply the hit once; the end screen credits each item its part | all |
+| `hit` | An attack (`proc` above 0) has hurt somebody | all |
+| `kill` | An enemy was killed. Runs on the next tick, never inside the blow | players |
+| `ability` | An ability was used | players |
+| `land` | Came down after at least 0.4 s off the ground | players |
+| `tick` | Every 0.25 s | all |
+| `dying` | `func(t) -> bool`: about to die; true keeps them alive with `t.hp` | players |
+
+Give a card with only player triggers `enemy_allowed: false`, or enemies are dealt cards that do nothing for them.
+
+`t` (`ItemTriggers.Trigger`) carries `world`, `owner`, `stacks`, `item` and what the trigger is about: `target`,
+`amount`, `type`, `crits`, `coef`, `killed` (hit); `position`, `victim_health`, `victim_effects`, `elite` (kill);
+`ability`; `air_time` (land); `chain`. Its calls:
+
+| Call | What it does |
+| --- | --- |
+| `value(name)` | The item's number for these copies (`values`) |
+| `times(chance)` | How many times a chance comes true: over 100% is certain once and tried for more; luck helps. Multiply an on-hit chance by `t.coef` |
+| `deal(body, amount, type)` | Damage of the item's own: it crits and sets off nothing, and counts for the item on the end screen |
+| `deal_share(body, share)` | A share of the hit that set it off, without its bonuses counting twice |
+| `foes(at, radius, most, skip)`, `area(at, radius, amount, type, most, skip)` | Who the owner fights round a point; damaging them |
+| `apply(body, effect, power, stacks, duration)` | A status effect of the item's, credited to it. `power` multiplies damage over time |
+| `buff(effect, stacks, duration)` | Keeps a status on the owner at so many stacks (core's `fervor`, +5% attack speed a stack, and `haste`, +5% speed) |
+| `barrier(amount, duration, cap)`, `heal(amount)` | A barrier that items do not pile up past `cap`; health |
+| `show(vfx, at, args)`, `arcs(from, bodies)` | An effect of `Fx` on every client, lightning to bodies; only a few a tick are drawn |
+| `is_player()`, `health_share()`, `health_share_of(body)`, `sliding()`, `airborne()`, `moving_fast()` | About the owner. The last three still hold for 0.6 s after |
+
+`t.triggers.ready(t, seconds)` is a cooldown of the item's for this owner, `t.triggers.count(t)` a number it keeps
+between calls.
+
+Rules the game keeps for every such card:
+
+- **Linear stacking.** Make `[first, each further]` the same. Damage over time grows in `power`, not in stacks, so
+  that an effect's `max_stacks` does not swallow the later copies.
+- **No endless loops.** What an item deals has proc 0, so it sets off no `hit`. Damage that began with a kill carries how
+  many kills led to it (`chain`), and so do the effects `apply` puts on others after a kill; each link leaves 0.6 of the
+  item's strength, and after the third nothing more is dealt or passed on.
+- **Fast weapons.** A hit counts for its attack's `proc`: a chance is multiplied by `t.coef`, the `proc` of the weapon
+  (spear 2, bow 1.5, heat beam 0.25, others 1) times the tag `effect_power` of a weakened hit.
+- **Enemies** hit with their items at the rule `item_proc_enemy_share` (0.35) of the strength.
+- **Load.** Kills are handled 12 a tick, at most 8 effects and 6 damage numbers of items are shown a tick.
+
+The hook `item.trigger` (`world, owner, item, trigger, stacks, cancel`) comes before each of them: watch or stop one.
 
 ## Damage and barriers
 
@@ -440,7 +498,8 @@ Items and mods can fire their own from the server; a projectile fired by a playe
 
 ```gdscript
 world.projectiles.spawn("acid", {"kind": "player", "id": peer_id}, from, velocity, damage)
-# A last argument {"pierce": 2, "tags": {"source": "my_item"}} lets it through two bodies and adds tags for Combat.deal.
+# A last argument {"pierce": 2, "tags": {"source": "my_item"}} lets it through two bodies and adds tags for Combat.deal;
+# "proc" is what its hit counts for in Combat.deal (1 by default, 0: no attack).
 # ProjectileMotion.aim(from, to, speed, gravity) gives the launch velocity, Vector3.ZERO if out of reach.
 ```
 
@@ -892,7 +951,8 @@ api.ability({"id": "axe_throw", "bind": "mouse_left", "reach": 20.0, "swing": tr
 | `bow` | Drawn while held, shoots when let go. Crouching, a stun or a pause lets it down | `projectile`, `charge_time`, `min_power` (share of damage and speed of the weakest shot), `pierce` (bodies a full draw goes through), `charge_move` (share of the walking speed while drawn), `interval` |
 | `beam` | Pulses while held, stronger the longer it stays on one body; overheats and then has to cool down fully | `reach`, `interval` (between pulses), `ramp_time`, `ramp_damage` (how many times the first pulse), `heat_time`, `cool_time`, `loop_sound`, `mark` (what its end leaves on the ground) |
 
-All of them: `damage`, `damage_type`, `proc` (as in `Combat.deal`; give what hits many times a second less),
+All of them: `damage`, `damage_type`, `proc` (as in `Combat.deal`, and the weight of on-hit chances of items, see
+[Items that act](#items-that-act); give what hits many times a second less, what hits seldom more),
 `knock` (m/s) and `on_hit`: `func(world, caster, body, hit)`, server only, after a hit that was not evaded (not for
 the bow: its arrow is a projectile, use `projectile.hit`).
 
@@ -1415,6 +1475,7 @@ console's stay. A value outside the limits is kept within them.
 | `enemy_item_chance_per_difficulty` | 0.15 | 0-1 | Chance of one item roll, for each point of difficulty above 1 |
 | `enemy_item_chance_max` | 0.8 | 0-1 | ... at most |
 | `enemy_item_rolls_per_difficulty` | 1 | 0-5 | Item rolls of an enemy for each point of difficulty |
+| `item_proc_enemy_share` | 0.35 | 0-10 | Strength of what enemies' items deal and put on players (see [Items that act](#items-that-act)) |
 | `enemy_attack_pause` | 1.2 | 0-30 | Seconds between two attacks of one enemy |
 | `enemy_attack_first_delay` | 1 | 0-30 | ... and before its first |
 | `enemy_beam_rehit` | 0.8 | 0.1-30 | Seconds before a beam hits the same player again |
@@ -1618,6 +1679,7 @@ during a run unless a handler lowers it.
 | `object.spawn` | `world, def_id, position, cancel`: a map object is about to be placed; change `def_id` or `position` |
 | `object.use` | `world, player, id, def_id, position, cancel` and mutable `cost, gold, rarities, health` (share of health), `chance, item_chance`: a player uses a map object |
 | `object.used` | same, plus `won` (false: a paid try that gave nothing) and `item` (the id it threw out, may be empty; whoever takes it fires `item.picked`); for a deferred object, when it is completed |
+| `item.trigger` | `world, owner, item, trigger, stacks, cancel`: an item's behaviour is about to act (ItemDef.triggers); cancel to stop it |
 | `item.drop` | `world, player, item, cancel`: a player is about to drop one copy |
 | `item.dropped` | `world, player, item, position` |
 | `item.taken` | `world, player, item`: a dropped item was picked up (not `item.picked`, which is for new items) |
@@ -1682,9 +1744,9 @@ mods.
 | `music.update` | `world` (null in the menu), `track, intensity` (0..1): both may be changed; every frame |
 | `profile.recorded` | `profile` (a copy), `run` (the record just credited): the local profile changed at a run's end or on leaving one |
 | `profile.page` | `screen, box, profile` (a copy): the statistics page; add your own Controls to `box` |
-| `sheet.tip` | `player, tip`: the character sheet (Tab) or the HUD (Alt) tells about what the cursor is on. Change `tip`: `title`, `color`, `level`, `icon` (a texture), `badge` (a text in the level's place), `kind` (the line under the title), `time` (`[seconds left, of how many]`), `about` (BBCode), `stats` (lines of numbers), `effects` (what it puts on enemies: `{title, color, icon, text}` each), `upgrades` (lines), `cost` (mana), `cooldown` (seconds), `lore`, `foot` |
+| `sheet.tip` | `player, tip`: the character sheet (Tab) tells about what the cursor is on. Change `tip`: `title`, `color`, `level`, `kind` (the line under the title), `about` (BBCode), `upgrades` (lines), `foot` |
 | `items.page` | `screen, item` (its ItemDef), `known` (false: not found yet, don't give it away), `box`: the item browser shows an item; add your own Controls to `box` |
-| `enemy.bars` | `world, bars`: every frame, before the health bars over enemies are drawn. Change, add or remove entries of `bars`: `key` (tells one bar from the others), `slots` (one enemy, or a crowd of one type), `count, name, color, share` (0..1), `text` (on the bar), `effects` ([effect index, number] each), `position` (above the head), `wide` |
+| `enemy.bars` | `world, bars`: every frame, before the health bars over enemies are drawn. Change, add or remove entries of `bars`: `key` (tells one bar from the others), `slots` (one enemy, or a crowd), `count, name, color, share` (0..1), `text` (on the bar), `effects` ([effect index, number] each), `position` (above the head), `wide` |
 | `projectile.draw` | `world` (the client's), `projectile` (its type), `thrown, owner, data, returning, age, dt, position, velocity` (the last two mutable): every frame of a drawn flight, looks only; to show what `projectile.fly` does on the server, register the same handler for both in a `both` mod |
 | `client.loading` | `world, screen, stage, planet, data`: a level starts to load behind `screen` (LoadingScreen, a CanvasLayer): add your own Controls, or change its `caption` or `plan` |
 | `planet.title` | `world, planet` (id), `title, line, cancel`: a level begins and the name of its planet is about to show, with a line under it; change them, or cancel to show your own |
