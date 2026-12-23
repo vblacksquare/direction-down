@@ -76,6 +76,9 @@ var boss: Dictionary = {}
 ## Whose side it fights on, for the alarm (AlarmDef): the director buys a faction an alarm wakes only after that alarm.
 ## "" is never held back.
 var faction := ""
+## Whom it fights for as it spawns (EnemyWorld.set_side): "" against the players, "players" with them, anything else
+## a faction of its own, hostile to all the rest. Not `faction`, which only the alarms read. A boss takes no side.
+var side := ""
 ## Not empty: water matters to it. {"speed": share of its speed kept standing in water or the tide, instead of what the
 ## tide leaves everyone, "dry": share kept on dry ground, "effect": EffectDef id it is under while it stands in water,
 ## "tide": also under it wherever it is while the sea is coming or in}
@@ -131,6 +134,7 @@ func _init(d: Dictionary = {}, p_mod_id: String = "") -> void:
 	boss = d.get("boss", boss)
 	behavior = d.get("behavior", behavior)
 	faction = str(d.get("faction", faction))
+	side = str(d.get("side", side))
 	water = d.get("water", water)
 	guard = d.get("guard", guard)
 	aura = d.get("aura", aura)

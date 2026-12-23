@@ -18,11 +18,15 @@ static func deal(world: World, attacker: Dictionary, target: Dictionary, amount:
 	if not world.ref_alive(target) or world.ref_invulnerable(target) \
 			or (world.boss_fight and world.boss_fight.shielded(target)):
 		return {}
+	var sides := world.enemies.sides
+	if sides.allies > 0 and sides.blocks(attacker, target):
+		return {}
 	var a_stats: Dictionary = world.ref_stats(attacker)
 	var t_stats: Dictionary = world.ref_stats(target)
 	var ctx := {
 		"world": world, "attacker": attacker, "target": target,
-		"amount": amount * (1.0 + float(a_stats.get("damage_pct", 0.0)) / 100.0) * _dial(attacker.get("kind", "none")),
+		"amount": amount * (1.0 + float(a_stats.get("damage_pct", 0.0)) / 100.0)
+			* _dial("player" if sides.allies > 0 and sides.fights_for_players(attacker) else attacker.get("kind", "none")),
 		"type": dtype, "proc": proc, "tags": tags,
 		"crits": 0, "evaded": false, "absorbed": 0.0, "killed": false, "cancel": false,
 	}
@@ -36,7 +40,8 @@ static func deal(world: World, attacker: Dictionary, target: Dictionary, amount:
 			ctx.amount *= 1.0 + (float(a_stats.get("crit_mult", 2.0)) - 1.0) * crits
 
 	# A shield bearer's cover: only against what a player strikes with.
-	if proc > 0.0 and attacker.get("kind") == "player" and target.kind == "enemy" and not tags.get("dot", false):
+	if proc > 0.0 and target.kind == "enemy" and not tags.get("dot", false) and (attacker.get("kind") == "player"
+			or (sides.sided > 0 and attacker.get("kind") == "enemy" and sides.opposed(attacker.id, target.id))):
 		world.enemy_roles.guard(ctx)
 	Hooks.emit("damage.before", ctx)
 	if ctx.cancel:

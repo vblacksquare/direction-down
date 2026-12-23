@@ -128,7 +128,7 @@ func clear() -> void:
 func _size_at(feet: Vector3, targets: Array) -> float:
 	for t: Array in targets:
 		if t[1] == feet:
-			return world.size_of_player(t[0])
+			return world.enemies.sides.size_of(t[0])
 	return 1.0
 
 
@@ -160,8 +160,14 @@ func step(dt: float) -> void:
 		if c.busy > 0.0 or c.wait > 0.0 or e.fx_stun[slot] == 1 or e.hold_time[slot] > 0.0 or e.tossed[slot] != 0 \
 				or targets.is_empty() or own_dt <= 0.0:
 			continue
-		var nearest := _nearest(e.pos[slot], targets)
+		# Whom this one may go for: the players, or what its side says.
+		var foes := e.sides.aimed(slot, targets)
+		if foes.is_empty():
+			continue
+		var nearest: Vector3 = foes[0][1] if e.sides.active else _nearest(e.pos[slot], foes)
 		var dist := Vector2(nearest.x - e.pos[slot].x, nearest.z - e.pos[slot].z).length()
+		if e.sides.active:
+			dist = maxf(dist - e.sides.extra_reach(foes[0][0]), 0.0)
 		var ready: Array[String] = []
 		for id: String in c.cooldowns:
 			var def: EnemyAttackDef = Content.enemy_attacks[id]
@@ -180,7 +186,7 @@ func step(dt: float) -> void:
 			var ability: AbilityDef = Content.abilities[pick]
 			c.abilities[pick] = ability.cooldown
 			c.wait = Dials.of("enemy_attack_pause")
-			use_ability(ability, slot, nearest, _size_at(nearest, targets))
+			use_ability(ability, slot, nearest, _size_at(nearest, foes))
 			continue
 		var def: EnemyAttackDef = Content.enemy_attacks[pick]
 		c.cooldowns[pick] = def.cooldown
@@ -203,8 +209,11 @@ func _rate(slot: int) -> float:
 ## Starts an attack of enemy `slot` (-1: nobody's) standing at `from`: shows the telegraph now and strikes
 ## after the windup. Returns false if a hook cancelled it.
 func cast(def: EnemyAttackDef, slot: int, from: Vector3) -> bool:
-	var targets := world.alive_player_targets()
-	var nearest := _nearest(from, targets) if not targets.is_empty() else from + Vector3.FORWARD
+	var sides := world.enemies.sides
+	var targets := sides.aimed(slot, world.alive_player_targets())
+	var nearest := from + Vector3.FORWARD
+	if not targets.is_empty():
+		nearest = targets[0][1] if sides.active else _nearest(from, targets)
 	var to := nearest - from
 	var yaw := atan2(-to.x, -to.z) if Vector2(to.x, to.z).length_squared() > 0.0001 else 0.0
 	var big := world.enemies.scale_of(slot) if slot >= 0 else 1.0
@@ -213,6 +222,9 @@ func cast(def: EnemyAttackDef, slot: int, from: Vector3) -> bool:
 		"yaw": yaw, "radius": def.radius * big, "reach": def.reach * big, "angle": def.angle, "count": def.count,
 		"length": def.length * big, "width": def.width * big, "spin": deg_to_rad(def.spin), "beam_height": def.beam_height, "values": def.values.duplicate(true),
 		"windup": def.windup, "active": 0.0, "sound": def.warn_sound}
+	# An ally's attack hurts no player: clients show it as theirs.
+	if slot >= 0 and sides.is_ally(slot):
+		t.friendly = true
 	if def.current > 0.0:
 		t.current = [def.current, def.current_radius]
 	var pulled: Array = []  # [enemy id, point] of those vines pull out of the ground
@@ -404,8 +416,9 @@ func _strike(c: Dictionary) -> bool:
 		world.push_event(["bosssfx", def.hit_sound, t.points[0]])
 	if def.shape == "summon":
 		return true
-	for target: Array in world.alive_player_targets():
-		if _inside(def, t, target[1], PLAYER_RADIUS * world.size_of_player(target[0])):
+	var sides := world.enemies.sides
+	for target: Array in sides.victims(c.slot, world.alive_player_targets()):
+		if _inside(def, t, target[1], sides.width_of(target[0])):
 			_hit(c, target[0])
 			c.hits[target[0]] = INF  # a wave that follows passes it by
 	if def.shove:
@@ -451,9 +464,10 @@ func _burn(c: Dictionary, dt: float) -> void:
 	var turned := float(t.yaw) + float(t.spin) * (float(t.active) - float(c.left))
 	var origin: Vector3 = t.points[0]
 	var beam_y := origin.y + float(t.beam_height)
-	for target: Array in world.alive_player_targets():
+	var sides := world.enemies.sides
+	for target: Array in sides.victims(c.slot, world.alive_player_targets()):
 		var feet: Vector3 = target[1]
-		var body := world.size_of_player(target[0])
+		var body := sides.size_of(target[0])
 		if c.hits.has(target[0]) or feet.y > beam_y + 0.2 or feet.y + PLAYER_HEIGHT * body < beam_y:
 			continue
 		var d := Vector2(feet.x - origin.x, feet.z - origin.z)
@@ -461,7 +475,7 @@ func _burn(c: Dictionary, dt: float) -> void:
 			var a := turned + TAU * k / int(t.count)
 			var dir := Vector2(-sin(a), -cos(a))
 			var along := d.dot(dir)
-			if along >= 0.0 and along <= float(t.length) and absf(d.cross(dir)) <= float(t.width) * 0.5 + PLAYER_RADIUS * body:
+			if along >= 0.0 and along <= float(t.length) and absf(d.cross(dir)) <= float(t.width) * 0.5 + sides.width_of(target[0]):
 				c.hits[target[0]] = Dials.of("enemy_beam_rehit")
 				_hit(c, target[0])
 				break
@@ -504,7 +518,8 @@ static func is_safe(t: Dictionary, feet: Vector3) -> bool:
 ## Where the current of one telegraph carries whoever has its feet at `feet`, m/s. Server and clients.
 static func current_of(t: Dictionary, feet: Vector3) -> Vector3:
 	var current: Array = t.get("current", [])
-	if current.is_empty():
+	# An ally's attack drags no player.
+	if current.is_empty() or t.get("friendly", false):
 		return Vector3.ZERO
 	var to: Vector3 = (t.points[0] as Vector3) - feet
 	var flat := Vector3(to.x, 0.0, to.z)
@@ -548,8 +563,8 @@ func _roll(c: Dictionary, dt: float) -> void:
 			return false
 		var ground := world.level.height_at(feet.x, feet.z)
 		return wave_reaches(t, ground) and (def.height <= 0.0 or feet.y - ground <= def.height)
-	for target: Array in world.alive_player_targets():
-		if not c.hits.has(target[0]) and meets.call(target[1], PLAYER_RADIUS * world.size_of_player(target[0])):
+	for target: Array in world.enemies.sides.victims(c.slot, world.alive_player_targets()):
+		if not c.hits.has(target[0]) and meets.call(target[1], world.enemies.sides.width_of(target[0])):
 			c.hits[target[0]] = INF
 			_hit(c, target[0], def.damage if def.wave_damage < 0.0 else def.wave_damage)
 	if not def.shove:
@@ -570,9 +585,11 @@ func _throws_of(def: EnemyAttackDef) -> int:
 func _seize(def: EnemyAttackDef, slot: int, from: Vector3, radius: float) -> Array:
 	var e := world.enemies
 	var out: Array = []
-	for i in e.nearest(from, radius, e.size, [slot]):
+	for i in e.nearest(from, radius, e.size, [slot], true):
 		if out.size() >= _throws_of(def):
 			break
+		if e.sides.opposed(i, slot):
+			continue
 		if e.defs[e.etype[i]].boss.is_empty() and e.hold_time[i] <= 0.0 and e.tossed[i] == 0:
 			out.append([i, e.gen[i]])
 	return out
@@ -584,6 +601,7 @@ func _lift(t: Dictionary, slot: int, pulled: Array) -> void:
 	for s: Array in pulled:
 		var i := e.spawn(s[0], s[1], {}, _summoned_health())
 		if i >= 0:
+			e.sides.inherit(i, slot)
 			t.held.append([i, e.gen[i]])
 	var middle := e.pos[slot]
 	var out := e.radius_of(slot) + VINE_SIDE * e.scale_of(slot)
@@ -611,7 +629,7 @@ func _throw(c: Dictionary) -> void:
 			and float(c.telegraph.active) - float(c.left) >= (int(c.thrown) + THROW_AT) * each:
 		var h: Array = held[c.thrown]
 		c.thrown += 1
-		var targets := world.alive_player_targets()
+		var targets := world.enemies.sides.aimed(c.slot, world.alive_player_targets())
 		if targets.is_empty() or not _has(h):
 			continue
 		_throw_one(Content.enemy_attacks[c.def.throws], h[0], (targets[(int(c.thrown) - 1) % targets.size()] as Array)[1])
@@ -650,21 +668,21 @@ func _hit(c: Dictionary, peer: int, damage: float = -1.0) -> void:
 		else {"kind": "none", "id": 0}
 	var p: Player = world.players.get(peer)
 	var push := _push(c, p.position) if p and (c.def.knock != 0.0 or c.def.knock_up != 0.0) else Vector3.ZERO
-	var hit := Combat.deal(world, attacker, {"kind": "player", "id": peer}, c.def.damage if damage < 0.0 else damage,
+	var body := world.enemies.sides.body(peer)
+	var hit := Combat.deal(world, attacker, body, c.def.damage if damage < 0.0 else damage,
 		c.def.damage_type, 1.0, {"enemy_attack": c.def.id, "knock": push})
 	# What is dodged, or stopped by invulnerability, does not fling either.
 	if p and not hit.is_empty() and not hit.cancel and not hit.evaded and not hit.killed:
 		p.knock(hit.tags.get("knock", Vector3.ZERO))
-		if c.def.effect != "":
-			Effects.apply(world, attacker, {"kind": "player", "id": peer}, c.def.effect,
-				c.def.effect_time if c.def.effect_time > 0.0 else -1.0)
+	if c.def.effect != "" and not hit.is_empty() and not hit.cancel and not hit.evaded and not hit.killed:
+		Effects.apply(world, attacker, body, c.def.effect, c.def.effect_time if c.def.effect_time > 0.0 else -1.0)
 
 
 ## [[enemy id, point], ...]: who will appear where, in a ring round the caster. Fixed at the telegraph.
 func _summon_list(def: EnemyAttackDef, from: Vector3) -> Array:
 	var out: Array = []
 	var players := maxi(world.run_player_count(), 1)
-	var room := world.director.max_enemies - world.enemies.alive_count
+	var room := world.director.max_enemies - world.enemies.hostile_count()
 	for enemy_id: String in def.summon:
 		if not Content.enemies.has(enemy_id):
 			continue
@@ -678,10 +696,15 @@ func _summon_list(def: EnemyAttackDef, from: Vector3) -> Array:
 
 
 func _summon(t: Dictionary) -> void:
+	var e := world.enemies
+	var parent: int = t.enemy
+	var ally := parent >= 0 and e.sides.is_ally(parent)
 	for s: Array in t.summon:
-		if world.enemies.alive_count >= world.director.max_enemies:
+		if (not e.sides.has_room()) if ally else e.hostile_count() >= world.director.max_enemies:
 			return
-		world.enemies.spawn(s[0], s[1], {}, _summoned_health())
+		var i := e.spawn(s[0], s[1], {}, _summoned_health())
+		if i >= 0:
+			e.sides.inherit(i, parent)
 
 
 func _summoned_health() -> float:

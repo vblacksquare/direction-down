@@ -861,7 +861,7 @@ func _draw_overrun_burst(parent: Node3D, args: Dictionary) -> Node:
 	var shown := 0
 	for slot: int in world.enemy_view.living(at, radius + 1.0):
 		var middle: Variant = world.enemy_view.centre_of(slot)
-		if middle == null:
+		if middle == null or world.enemy_view.spared(slot):
 			continue
 		var away := Vector3((middle as Vector3).x - at.x, 0.0, (middle as Vector3).z - at.z).normalized()
 		world.enemy_view.jolt(slot, away, 2.4)

@@ -34,6 +34,9 @@ class FakeWorld extends Node:
 class FakeEnemies extends RefCounted:
 	var cur: Dictionary = {}
 
+	func is_ally(_slot: int) -> bool:
+		return false
+
 
 class FakeState extends RefCounted:
 	var state: Dictionary

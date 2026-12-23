@@ -123,6 +123,10 @@ static func run(subscriptions: Array) -> Array[String]:
 		var wet := str(def.water.get("effect", ""))
 		if wet != "" and not Content.effects.has(wet):
 			out.append(_unknown(def.mod_id, "enemy " + def.id, "effect", wet, Content.effects.keys()))
+		# Any name is a faction of its own: these are surely meant to be something else.
+		if def.side.to_lower() in ["player", "ally", "allies", "hostile", "enemy"] or def.side == "Players":
+			out.append("%s: enemy %s: side \"%s\" is a faction of its own; \"players\" fights with them, \"\" against"
+				% [def.mod_id, def.id, def.side])
 	for def: PlanetDef in Content.planets.values():
 		for id: String in def.fauna:
 			if not Content.enemies.has(id):

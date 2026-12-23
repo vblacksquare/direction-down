@@ -932,6 +932,65 @@ An enemy without a faction, or of one no alarm wakes, is never held back. The ga
 On the server `world.director.alarms.raise(id)` raises one now; hooks `alarm.raise` (change the `squad`, or cancel)
 and `alarm.raised`. Hooks `enemy.guard` and `enemy.aura` see each blocked hit and each pulse.
 
+## Sides and allies
+
+Every combatant is on a side (since API 1.18). `""` is hostile, as all of the game's enemies are; `"players"` fights
+with the players; any other string is a faction of its own, hostile to all the rest. It is set by `side` of an enemy
+definition, or on the server:
+
+```gdscript
+var slot := world.spawn_ally("spider_bot", at, ctx.player)  # -1: no room
+world.enemies.set_side(slot, "rats", {})                    # false: no such enemy, a boss, or no room
+world.enemies.side_of(slot)                                 # "", "players" or the faction
+world.enemies.owner_of(slot)                                # {"kind": "none"} for none
+```
+
+(`faction` is something else: the side an [alarm](#factions-shields-auras-and-alarms) reads. A boss takes no side.)
+
+**What it changes.** Enemies go for the nearest of the players and of the other sides' enemies (those within 25 m).
+Melee, rays, chains, projectiles, blasts and telegraphed attacks hit the other sides and pass their own; auras, vines
+and shields work for their own side. The players' attacks, aim assist and hit markers pass over allies, and damage
+and harmful effects do not reach them, unless friendly fire is on. Allies never hurt players.
+
+**Kills.** A kill by an ally counts for its `owner`: `enemy.killed` names the player as the `attacker` (and
+`tags.ally` the slot), gold is shared and the run's numbers count it. Enemies killing each other pay nobody. An ally
+that falls is no kill and pays nothing: the hook is `ally.died` (`world, attacker, enemy, def_id, position, owner`),
+not `enemy.killed`. To end one yourself, deal it damage from `{"kind": "none", "id": 0}`.
+
+**What an ally does** with an owner: it follows, fights what comes within 18 m (and no further than 25 m from the
+owner), and appears beside them when left 40 m behind or stuck. While the owner is down it keeps by the nearest
+living player; without an owner it holds its ground. A sleeping camp is left alone. A `behavior` still decides
+first: with something to fight it gets its turn as any enemy does (`turn.target` is below 0 when it is an enemy,
+`turn.target_body()` names it).
+
+**Limits.** At most `ally_max` (a [rule](#rules), 40) allies at once; they do not count against the director's limit
+of enemies, so they never starve a run of them. An ally holds no camp, altar or objective, and goes with its level.
+
+**The hook `enemy.target`** (server: `world, enemy`, mutable `target`) sees each choice, about five times a second per
+enemy, and only while somebody listens. Bosses keep to the players, though their attacks hit allies too.
+
+```gdscript
+api.on("enemy.target", func(ctx: Dictionary) -> void:
+	if ctx.world.enemies.side_of(ctx.enemy) == "players":
+		return
+	if ctx.world.ref_stacks(ctx.target, "my_scary_mask") > 0:
+		ctx.target = {"kind": "none", "id": 0})
+```
+
+**Stealth, taunts, decoys.** `world.set_targeting(body, data, source)` changes how enemies see a player or an enemy.
+`hidden`: nobody goes for it. `weight`: how much more it draws than others (2: from twice as far). `{}` takes back
+what `source` said; sources add up. All of it is cleared with the level and a new run.
+
+```gdscript
+world.set_targeting(ctx.player, {"hidden": true}, "my_mod:cloak")
+world.after(6.0, func() -> void: world.set_targeting(ctx.player, {}, "my_mod:cloak"))
+world.set_targeting({"kind": "enemy", "id": doll}, {"weight": 4.0}, "my_mod:decoy")
+```
+
+Clients are told of every side, late joiners included: an ally wears the players' neon, its bar says so and carries a
+sign (and stays with enemy bars off), the minimap draws it as a square of its own. `mods_src/example_necromancer`
+raises the dead and charms the living.
+
 ## Camps
 
 A camp stands on a level from its start: guards that stay round it, a core that calls more of them while the camp is
@@ -2416,6 +2475,7 @@ console's stay. A value outside the limits is kept within them.
 | `barrier_pulse_period` | 8 | 0.5-120 | Seconds between the barriers of the stat `barrier_pulse_pct` |
 | `barrier_pulse_time` | 4 | 0.1-120 | ... how long each lasts |
 | `boss_activate_range` | 4 | 1-50 | Metres from which a player activates the boss point |
+| `ally_max` | 40 | 0-500 | The most allies of the players alive at once (since API 1.18, see [sides](#sides-and-allies)) |
 | `evacuation_charge` | 3 | 0-60 | Seconds from the boss's death until the landing zone opens |
 | `evacuation_radius` | 9 | 1-100 | Metres of the landing zone |
 | `evacuation_height` | 12 | 1-200 | Metres above or below the zone's ground that still count as in it |
@@ -2899,6 +2959,8 @@ during a run unless a handler lowers it.
 | `enemy.push` | `world, enemy (slot), attacker, dir, push, lift` (m/s, before the body's mass), `force` (0-2), `interrupt, tags, cancel`: a direct hit is about to push and interrupt an enemy; change or cancel it |
 | `enemy.spawned` | `world, enemy (slot), def_id, items, elite` (id, empty for an ordinary one) |
 | `enemy.killed` | `world, attacker, enemy, def_id, tags, position, elite` (id or empty) |
+| `enemy.target` | `world, enemy (slot)` and mutable `target` (body reference, kind "none" for nobody): an enemy picks whom to go for, about five times a second, only while somebody listens |
+| `ally.died` | `world, attacker, enemy (slot), def_id, position, owner` (body reference): an ally of the players fell; no gold, no kill, no `enemy.killed` |
 | `player.joined` | `world, player, name, returning` (true: gets back what they left with): a player entered the match, its client is ready for `api.send_to_client(ctx.player.id, ...)` |
 | `player.left` | `world, player, name, on_purpose` (false: the connection was lost): a player is about to go, its body is still there |
 | `player.dying` | `world, player, attacker, hp, cancel`: a player has run out of health; cancel and he lives on with `hp` (1) |
@@ -3034,7 +3096,7 @@ mods.
 | `camera.update` | `world, player` (the one the camera follows), `camera, distance, fov, delta`: every frame; `distance` (metres behind the shoulder, reached smoothly) and `fov` are mutable. Since API 1.18 also mutable `transform` (Transform3D or null: where the camera stands and looks, applied last), `hide_hero`, `aim` (Vector3 point or null), `aim_dir` (Vector3 or null), `aim_cursor` (aim at the ground under the cursor, or where a gamepad's right stick points), `aim_height` (metres above that ground), `move_yaw` (float or null: which way the movement keys call forward), and read-only `at` (the followed hero as drawn), `eye` (where it aims from), `yaw`, `pitch`, `pad`, `stick`, `placing` |
 | `boss.changed` | `world, stage, def_id, phase, phases`: the boss fight moved on, as this computer learns it |
 | `currency.changed` | `world, player, id, amount, before`: what a player has of a mod's currency changed |
-| `hud.update` | `world, player, vitals, abilities, items, effects, boss, hint, center, run_time, difficulty`: every frame, what the HUD shows of the player, for a HUD of a mod's own |
+| `hud.update` | `world, player, vitals, abilities, items, effects, boss, hint, center, run_time, difficulty, threat`: every frame, what the HUD shows of the player, for a HUD of a mod's own |
 | `finale.look` | `part, look` (mutable): the looks of the finale as they are made, `sight` (the gun's sight: `OrbitalSight.LOOK`) or `fire` (the burning land: `Hellfire.LOOK`); change colours, pictures or the model in `look` |
 <!-- client-hooks:end -->
 

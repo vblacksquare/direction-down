@@ -173,6 +173,8 @@ var elite := PackedByteArray()
 var posts: Dictionary = {}
 ## What blows do to them besides damage: pushes, lifts, interrupted attacks.
 var shoves: EnemyShoves
+## Who each one fights for, and whom it goes for.
+var sides: EnemySides
 var stats: Array[Dictionary] = []
 var items: Array[Dictionary] = []
 ## Status effects. fx_mask has bit e set while effect e is active on the enemy; the per-effect
@@ -235,6 +237,7 @@ func _init(p_world: World) -> void:
 		type_of[defs[i].id] = i
 	elite_defs = EliteDef.table()
 	shoves = EnemyShoves.new(self)
+	sides = EnemySides.new(self)
 	for i in defs.size():
 		var delay := 0.0
 		var offset := Vector3(NAN, 0.0, 0.0)
@@ -377,6 +380,7 @@ func spawn(def_id: String, at: Vector3, item_stacks: Dictionary, hp_mult: float,
 	jump_cd[i] = 0.0
 	shoved[i] = 0.0
 	alive_count += 1
+	sides.reset(i, def)
 	world.enemy_attacks.watch(i)
 	world.enemy_roles.watch(i)
 	Hooks.emit("enemy.spawned", {"world": world, "enemy": i, "def_id": def_id, "items": item_stacks,
@@ -491,6 +495,7 @@ func kill(i: int) -> void:
 	_clear_effects(i)
 	_clear_barriers(i)
 	alive_count -= 1
+	sides.forget(i)
 	_free.append(i)
 
 
@@ -506,6 +511,8 @@ func step(dt: float) -> void:
 	_rebuild_grid()
 	var targets := [] if world.enemies_frozen else world.alive_player_targets()
 	nav.step(targets)
+	# Sides, hidden players or a hook: each one asks whom to go for, else it is the nearest player.
+	var picking := sides.begin_step(targets, dt)
 	var level := world.level
 	var far2 := far * far
 	for i in size:
@@ -513,7 +520,7 @@ func step(dt: float) -> void:
 			continue
 		var p := pos[i]
 
-		var best_peer := -1
+		var best_peer := 0
 		var best_d2 := INF
 		var target_pos := Vector3.ZERO
 		for t: Array in targets:
@@ -579,18 +586,29 @@ func step(dt: float) -> void:
 					if alive[i] == 0:
 						continue
 		var post: Variant = posts.get(i) if not posts.is_empty() else null
+		if picking and post == null:
+			best_peer = sides.target_of(i)
+			if best_peer != 0:
+				target_pos = sides.target_position
+			elif not stunned and not still and sides.side[i] == EnemySides.PLAYERS:
+				desired = sides.follow(i, def, p)
 		if post != null:
-			best_peer = -1
+			best_peer = 0
 			if not stunned and not still:
 				var home: Vector3 = post - p
 				home.y = 0.0
 				if home.length_squared() > 1.0:
 					desired = home.normalized()
 
-		if best_peer >= 0 and not stunned and not still:
+		if best_peer != 0 and not stunned and not still:
 			var to := target_pos - p
 			to.y = 0.0
 			var dist := to.length()
+			# An enemy as the target is reached at its skin, not at a player's width from its middle.
+			if best_peer < 0:
+				var short := maxf(dist - sides.extra_reach(best_peer), 0.0)
+				to *= short / maxf(dist, 0.001)
+				dist = short
 			var own := false
 			if def.behavior.is_valid():
 				var life := gen[i]
@@ -728,7 +746,7 @@ func try_attack(i: int, peer: int, target_pos: Vector3, dist: float, targets: Ar
 		var t: int = world.projectiles.type_of.get(def.projectile, -1)
 		if t < 0:
 			return false
-		if _shot(center_of(i), target_pos, world.projectiles.defs[t], world.size_of_player(peer)) == Vector3.ZERO:
+		if _shot(center_of(i), target_pos, world.projectiles.defs[t], sides.size_of(peer)) == Vector3.ZERO:
 			attack_cd[i] = NO_SHOT_RETRY
 			return false
 	attack_cd[i] = def.attack_cooldown
@@ -756,7 +774,7 @@ func _look(i: int, def: EnemyDef, p: Vector3, target_pos: Vector3, peer: int) ->
 ## ground enemy cannot walk the straight way there.
 func _in_the_way(i: int, def: EnemyDef, p: Vector3, target_pos: Vector3, peer: int) -> bool:
 	if def.projectile != "" and Vector2(target_pos.x - p.x, target_pos.z - p.z).length() <= def.attack_range:
-		return not _line_clear(center_of(i), target_pos + Vector3(0.0, 1.1 * world.size_of_player(peer), 0.0))
+		return not _line_clear(center_of(i), target_pos + Vector3(0.0, 1.1 * sides.size_of(peer), 0.0))
 	return def.fly_height <= 0.0 and nav.blocked(def, p, target_pos)
 
 
@@ -841,7 +859,7 @@ func _ranged(i: int, def: EnemyDef, to: Vector3, dist: float, peer: int, target_
 	if t < 0:
 		return desired
 	# Checked from the centre: where the shot will leave from is only known once the enemy faces the target.
-	if _shot(center_of(i), target_pos, world.projectiles.defs[t], world.size_of_player(peer)) == Vector3.ZERO:
+	if _shot(center_of(i), target_pos, world.projectiles.defs[t], sides.size_of(peer)) == Vector3.ZERO:
 		# No shot from here: look again soon and close in.
 		attack_cd[i] = NO_SHOT_RETRY
 		return dir + desired * 0.5
@@ -885,18 +903,22 @@ func _strike(i: int, def: EnemyDef, targets: Array) -> void:
 			break
 	var p := pos[i]
 	var me := {"kind": "enemy", "id": i}
+	# A target that is an enemy is not among the players' places.
+	if peer < 0 and sides.slot_of(peer) >= 0:
+		target_pos = pos[sides.slot_of(peer)]
+		found = true
 	if def.projectile == "":
 		var flat := Vector2(target_pos.x - p.x, target_pos.z - p.z)
-		if found and flat.length() <= attack_range_of(i) + MELEE_SLACK \
+		if found and flat.length() <= attack_range_of(i) + MELEE_SLACK + sides.extra_reach(peer) \
 				and absf(target_pos.y - p.y) < _reach_y(i):
-			Combat.deal(world, me, {"kind": "player", "id": peer}, def.damage, "physical")
+			Combat.deal(world, me, sides.body(peer), def.damage, "physical")
 		return
 	var t: int = world.projectiles.type_of.get(def.projectile, -1)
 	if t < 0:
 		return
 	var offset := _strike_offset[etype[i]]
 	var muzzle := center_of(i) if is_nan(offset.x) else p + Basis(Vector3.UP, yaw[i]) * offset * body_scale[i]
-	var v := _shot(muzzle, target_pos, world.projectiles.defs[t], world.size_of_player(peer))
+	var v := _shot(muzzle, target_pos, world.projectiles.defs[t], sides.size_of(peer))
 	if v == Vector3.ZERO:
 		return
 	if def.spread > 0.0:
@@ -1355,6 +1377,7 @@ func center_of(i: int) -> Vector3:
 ## Nearest enemy hit by a ray: [index, distance] or [].
 ## seen: where a player sees each slot (LagCompensation.seen_by), empty for where the enemies are.
 ## wide: with nobody right on the ray, one it passes this close to (metres from the body) is hit too.
+## Like in_cone() and nearest(), it passes over the allies of the players unless friendly fire is on.
 func raycast(origin: Vector3, dir: Vector3, max_dist: float, seen := PackedVector3Array(), wide := 0.0) -> Array:
 	var direct := _raycast(origin, dir, max_dist, seen, 0.0)
 	return direct if wide <= 0.0 or not direct.is_empty() else _raycast(origin, dir, max_dist, seen, wide)
@@ -1363,8 +1386,9 @@ func raycast(origin: Vector3, dir: Vector3, max_dist: float, seen := PackedVecto
 func _raycast(origin: Vector3, dir: Vector3, max_dist: float, seen: PackedVector3Array, wide: float) -> Array:
 	var best := -1
 	var best_t := max_dist
+	var spare := sides.allies > 0 and not world.friendly_fire
 	for i in size:
-		if alive[i] == 0:
+		if alive[i] == 0 or (spare and sides.side[i] == EnemySides.PLAYERS):
 			continue
 		var r := radius_of(i) * 1.2 + wide
 		if not seen.is_empty() and seen[i] == LagCompensation.UNSEEN:
@@ -1377,6 +1401,32 @@ func _raycast(origin: Vector3, dir: Vector3, max_dist: float, seen: PackedVector
 			best = i
 			best_t = t
 	return [] if best < 0 else [best, best_t]
+
+
+## Who enemy i fights for: "" against the players, "players" with them, anything else a faction of its own that is
+## hostile to all the rest. owner_ref: the body it belongs to, {} for none; an ally with an owner follows it, and its
+## kills count for the owner. False: no such enemy, a boss, or no room for one more ally (rule "ally_max").
+func set_side(i: int, side: String, owner_ref: Dictionary = {}) -> bool:
+	return sides.set_side(i, side, owner_ref)
+
+
+func side_of(i: int) -> String:
+	return sides.side_of(i)
+
+
+## The body enemy i belongs to, {"kind": "none"} for none.
+func owner_of(i: int) -> Dictionary:
+	return sides.owner_of(i)
+
+
+## Whether the players' attacks pass over enemy i: an ally, with friendly fire off.
+func spared(i: int) -> bool:
+	return sides.spared(i)
+
+
+## Living enemies that are not allies of the players: what the director's limit counts.
+func hostile_count() -> int:
+	return alive_count - sides.allies
 
 
 ## Shoves an enemy (m/s): it slides about an eighth of that in metres before its own steering has it back.
@@ -1513,8 +1563,9 @@ func in_cone(origin: Vector3, forward: Vector3, reach: float, cos_half_angle: fl
 		seen := PackedVector3Array()) -> Array[int]:
 	var out: Array[int] = []
 	var flat := Vector3(forward.x, 0.0, forward.z).normalized()
+	var spare := sides.allies > 0 and not world.friendly_fire
 	for i in size:
-		if alive[i] == 0:
+		if alive[i] == 0 or (spare and sides.side[i] == EnemySides.PLAYERS):
 			continue
 		if not seen.is_empty() and seen[i] == LagCompensation.UNSEEN:
 			continue
@@ -1529,11 +1580,13 @@ func in_cone(origin: Vector3, forward: Vector3, reach: float, cos_half_angle: fl
 	return out
 
 
-## Up to `count` living enemies nearest to `p` within `radius`, excluding `exclude`.
-func nearest(p: Vector3, radius: float, count: int, exclude: Array = []) -> Array[int]:
+## Up to `count` living enemies nearest to `p` within `radius`, excluding `exclude`. The allies of the players are
+## left out unless friendly fire is on or `with_allies` asks for them.
+func nearest(p: Vector3, radius: float, count: int, exclude: Array = [], with_allies := false) -> Array[int]:
 	var found: Array = []
+	var spare := not with_allies and sides.allies > 0 and not world.friendly_fire
 	for i in size:
-		if alive[i] == 0 or i in exclude:
+		if alive[i] == 0 or i in exclude or (spare and sides.side[i] == EnemySides.PLAYERS):
 			continue
 		var d2 := pos[i].distance_squared_to(p)
 		if d2 <= radius * radius:

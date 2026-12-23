@@ -269,7 +269,8 @@ func _step_camp(camp: Dictionary, dt: float, targets: Array) -> void:
 	var lost := false
 	for k in range(camp.members.size() - 1, -1, -1):
 		var m: Dictionary = camp.members[k]
-		if e.alive[m.slot] == 0 or e.gen[m.slot] != m.gen:
+		# One that went over to the players guards nothing any more.
+		if e.alive[m.slot] == 0 or e.gen[m.slot] != m.gen or e.sides.is_ally(m.slot):
 			camp.members.remove_at(k)
 			lost = true
 	if camp.members.is_empty():

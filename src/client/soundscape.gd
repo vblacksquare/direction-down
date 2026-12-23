@@ -85,8 +85,9 @@ func _look(player: Node3D) -> Dictionary:
 	var near := 0
 	if world.enemy_view:
 		var reach := AmbienceMix.FIGHT_RADIUS * AmbienceMix.FIGHT_RADIUS
-		for record: Array in world.enemy_view.cur.values():
-			if at.distance_squared_to(record[2]) <= reach:
+		for slot: int in world.enemy_view.cur:
+			var record: Array = world.enemy_view.cur[slot]
+			if at.distance_squared_to(record[2]) <= reach and not world.enemy_view.is_ally(slot):
 				near += 1
 	var fighting := AmbienceMix.fight(near, Music.level)
 	if _boss_stage in ["arriving", "fight"] or (world.evacuation_view and world.evacuation_view.state.stage == "leaving"):
