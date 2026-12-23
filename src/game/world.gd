@@ -1293,7 +1293,7 @@ func apply_settings(settings: MatchSettings) -> void:
 	friendly_fire = settings.friendly_fire
 	var had_camps := GameModeDef.now().director
 	GameModeDef.select(settings.mode)
-	RunOptions.select(settings.to_dict())
+	RunOptions.select(settings.run_options())
 	if is_server and had_camps != GameModeDef.now().director:
 		objects.spawn()
 		camps.plan()

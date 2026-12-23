@@ -2,8 +2,15 @@ class_name GameModeDef
 extends RefCounted
 ## A set of rules a match is played by, chosen in the lobby or with --mode=<id>. The fields switch parts of the ordinary
 ## run off; what the mode does instead are its handlers (`hooks`), which run only while it is played.
+##
+## The lobby sorts modes into two tabs: the chapters of the story and the trials. Only a trial takes run modifiers
+## (ModifierDef), unless a mode says otherwise.
 
 const STORY := "story"
+## The base game's trial: the ordinary run with a difficulty and run modifiers.
+const TRIAL := "trial"
+## The tabs of the lobby, in their order.
+const TABS: PackedStringArray = [STORY, TRIAL]
 
 ## The mode of this process's match; both sides know it before they build the level.
 static var current: GameModeDef
@@ -11,6 +18,12 @@ static var current: GameModeDef
 var id := ""
 var name_key := ""
 var desc_key := ""
+## The lobby's tab it is offered on (TABS): "story" shows it as a chapter.
+var tab := TRIAL
+## Where its card stands on that tab, lowest first.
+var order := 100
+## Whether it is played with the run modifiers chosen; without, they are kept for the next mode that takes them.
+var run_modifiers := true
 ## The run is lost once nobody is alive.
 var lose_when_all_dead := true
 ## The boss point stands on the target site.
@@ -36,6 +49,12 @@ func _init(d: Dictionary = {}, p_mod_id: String = "") -> void:
 	id = str(d.get("id", STORY))
 	name_key = str(d.get("name_key", "MODE_" + id.to_upper()))
 	desc_key = str(d.get("desc_key", name_key + "_DESC"))
+	# The story stays a chapter when a mod registers it anew.
+	tab = str(d.get("tab", STORY if id == STORY else TRIAL))
+	if tab not in TABS:
+		tab = TRIAL
+	order = int(d.get("order", order))
+	run_modifiers = bool(d.get("run_modifiers", tab != STORY))
 	lose_when_all_dead = bool(d.get("lose_when_all_dead", true))
 	boss = bool(d.get("boss", true))
 	records = bool(d.get("records", true))
@@ -65,6 +84,20 @@ static func select(mode_id: String) -> void:
 		if known_rules.has(id):
 			ruled[id] = float(current.rules[id])
 	Dials.set_all_rules(ruled, "mode")
+
+
+## Whether a run of `mode_id` is played with run modifiers; an unknown one is the story.
+static func takes_modifiers(mode_id: String) -> bool:
+	var def: GameModeDef = Content.modes.get(mode_id, Content.modes.get(STORY))
+	return def == null or def.run_modifiers
+
+
+## The modes of one tab of the lobby, in the order of their cards.
+static func of_tab(wanted: String) -> Array:
+	var out: Array = Content.modes.values().filter(func(def: GameModeDef) -> bool: return def.tab == wanted)
+	out.sort_custom(func(a: GameModeDef, b: GameModeDef) -> bool:
+		return a.order < b.order if a.order != b.order else a.id < b.id)
+	return out
 
 
 static func now() -> GameModeDef:

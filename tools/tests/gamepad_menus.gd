@@ -190,6 +190,11 @@ func _check_lobby() -> void:
 	await _frames(3)
 	TestPad.tap(JOY_BUTTON_DPAD_UP)
 	await _walk("lobby", screen)
+	var asked: Array = []
+	screen.settings_changed.connect(func(v: Dictionary) -> void: asked.append(v))
+	TestPad.tap(JOY_BUTTON_RIGHT_SHOULDER)
+	await _frames(2)
+	_check("the bumpers go to the other tab", [asked, _focused()], [[{"mode": "trial"}], screen.tab_cards.trial])
 	var left := [0]
 	screen.leave_requested.connect(func() -> void: left[0] += 1)
 	screen.ready_button.grab_focus()

@@ -40,7 +40,7 @@ Lobby and server settings: `--no-lobby` (server or menu game: joining players en
 for `--write-movie` recordings with `--connect`; `--autoplay` and bots get ready by themselves),
 `--lobby-countdown=SEC` (3), `--friendly-fire[=false]`, `--max-players=N` (8), `--max-enemies=N` (300),
 `--bot-to-lobby` (test bots ask for the lobby on the end screen instead of the next run),
-`--difficulty=calm|normal|hard|merciless` and `--modifiers=ID,ID` (below), `--intro` (client: show the opening again).
+`--mode=story|trial`, `--difficulty=calm|normal|hard|merciless` and `--modifiers=ID,ID` (a trial only, below), `--intro` (client: show the opening again).
 
 `--show-mounts`, `--show-armor`, `--show-areas=blade_edge,leg.L` (client) show the heroes' accessory points (blue: body,
 orange: weapon), armour slots and particle areas, in the menu and in a match; `--test-items` shows how given items
@@ -141,14 +141,18 @@ the starting weapons). All of it is data mods can add to ([docs/modding.md](docs
 
 ## The lobby
 
-Players who join wait in the lobby: the list of players with their characters and "Готов" marks, the address
-and port to give to friends, the server's mods (with a mark for one this game lacks) and its settings. The run
+Players who join wait in the lobby: on the left the list of players with their characters and "Готов" marks and
+the address and port to give to friends, on the right a card of the lobby's settings and a card of the server's mods
+(with a mark for one this game lacks). The run
 starts when everyone is ready, after a 3 s countdown that a player cancels by taking the ready back; a newcomer
 cancels it too. "Персонаж" opens the character selection again.
 
-The settings are the difficulty (Затишье, Обычная, Тяжёлая, Беспощадная), any number of run modifiers (no jump,
-bursting bodies, no health regeneration, ambushes at chests, melting gold, a hunting elite, one life; each says its
-numbers), the player limit, friendly fire (players' weapons, projectiles and chain lightning hurt other
+The host first picks what to play on one of two tabs. «Сюжет» shows the chapters, so far one, «Начало»: only the
+difficulty is chosen for it. «Испытания» is the same run with any number of run modifiers on top (no jump, bursting
+bodies, no health regeneration, ambushes at chests, melting gold, a hunting elite, one life; each says its numbers).
+They are picked on a page that «Модификаторы» opens: what each does, what opens a closed one and how many are on.
+The other settings are the difficulty (Затишье, Обычная, Тяжёлая, Беспощадная, each a card with what it changes), the
+player limit, friendly fire (players' weapons, projectiles and chain lightning hurt other
 players, through the usual damage pipeline; off by default) and the enemy limit. Only the host changes them:
 the player whose game started the local server, proven by a secret the game hands to that process (an
 environment variable), not by name or order of joining. A host whose game crashes is the host again: the game

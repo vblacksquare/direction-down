@@ -2133,16 +2133,22 @@ In the console: `rules`, `rule revive_time 2`, `rule revive_time reset`; `reset`
 
 ## Game modes and levels
 
-A match is played by a mode. The game has the story (`story`); a mod adds its own, and with more than one the host
-chooses in the lobby (a dedicated server: `"mode"` in `settings` of its config file, or `--mode=<id>`).
+A match is played by a mode. The lobby sorts the modes into two tabs, the story's chapters and the trials, and shows
+each as a card; the host chooses (a dedicated server: `"mode"` in `settings` of its config file, or `--mode=<id>`). The
+game has one chapter, «Начало» (`story`, the default), and one trial (`trial`): the same journey, with run modifiers.
+A mod adds its own of either kind.
 
 ```gdscript
 api.mode({"id": "journey", "hooks": {"finale.start": _go_on, "level.changed": _arrive}})
+api.mode({"id": "chapter_two", "tab": "story", "order": 1, "planet": "ice", "journey": true})  # a chapter
 ```
 
 | Field | Meaning |
 | --- | --- |
 | `id`, `name_key`, `desc_key` | The texts are `MODE_<ID>` and `MODE_<ID>_DESC` unless given |
+| `tab` | `"trial"`: the lobby's tab it is offered on; `"story"` makes it a chapter |
+| `order` | Where its card stands on the tab, lowest first (100); equal ones by id |
+| `run_modifiers` | Whether it is played with the [run modifiers](#difficulty-and-run-modifiers); `true` for a trial, `false` for a chapter |
 | `lose_when_all_dead` | `true`: the run is lost once nobody is alive |
 | `journey` | `false`: after an evacuation the run goes on to the next planet ([the journey](#the-journey)) |
 | `boss` | `true`: the boss point stands on the target site |
@@ -2252,14 +2258,15 @@ A mode with a `planet` of its own begins its journey there. `level.choose` may s
 
 ## Difficulty and run modifiers
 
-The host picks a difficulty in the lobby and may switch on any number of modifiers (since API 1.11). A dedicated server
-takes them from `server.cfg` or the command line:
+The host picks a difficulty in the lobby (since API 1.11) and, in a trial, may switch on any number of modifiers. A
+chapter of the story takes none: the server plays it without them however they are asked for, and keeps the choice for
+the next trial. A dedicated server takes them from `server.cfg` or the command line:
 
 ```json
-{"settings": {"difficulty": "hard", "modifiers": ["no_jump", "volatile"]}}
+{"settings": {"mode": "trial", "difficulty": "hard", "modifiers": ["no_jump", "volatile"]}}
 ```
 
-`--difficulty=hard --modifiers=no_jump,volatile`
+`--mode=trial --difficulty=hard --modifiers=no_jump,volatile`
 
 The difficulties of the game are `calm`, `normal` (the game as it is), `hard` and `merciless`; the modifiers `no_jump`,
 `volatile`, `bloodthirst`, `ambush`, `melting_gold`, `hunted` and `last_life` (all in `mods/core/run_options.gd`). The
@@ -2269,11 +2276,19 @@ army early. A mod adds its own in a both-side mod:
 
 ```gdscript
 # "order" places it in the list: calm 0, normal 1, hard 2, merciless 3.
-api.difficulty({"id": "nightmare", "order": 4, "dials": {"enemy_damage": 2.0}, "rules": {"elite_chance_max": 0.6}})
+api.difficulty({"id": "nightmare", "order": 4, "color": Color(0.6, 0.45, 0.85), "symbol": "skull",
+    "dials": {"enemy_damage": 2.0}, "rules": {"elite_chance_max": 0.6}})
 
 api.modifier({"id": "moon", "dials": {"gravity": 0.4},
     "hooks": {"run.started": func(ctx: Dictionary) -> void: print("low gravity")}})
 ```
+
+The lobby shows each difficulty as a card. `color` is its colour, `symbol` its sign: `"wave"`, `"diamond"` (the
+default), `"chevrons"`, `"skull"`, or the name of a picture in the mod's `icons` folder. The line on the card is made of
+the numbers themselves, «урон врагов +50% · рост угрозы +70%»: a dial's words are the text `TIER_<ID>` with `%s` for the
+change, a rule's `TIER_RULE_<ID>` with `%s` for the value (one between 0 and 1 is written as a percentage). The game has
+words for `enemy_damage`, `enemy_health`, `difficulty_growth` and `revive_health`; when one of a difficulty's dials or
+rules has none, its card shows the description instead.
 
 Their names are `DIFFICULTY_<ID>` and `MODIFIER_<ID>`, their descriptions the same with `_DESC` (say what changes, with
 the numbers). `dials` and `rules` are as for a mode; several that turn one dial are multiplied, of one rule the last by
@@ -2626,7 +2641,7 @@ mods.
 | --- | --- |
 | `menu.ready` | `menu, box` (the main menu's column of buttons: add your own) |
 | `hud.ready` | `world, hud` (a CanvasLayer: add your own Controls) |
-| `lobby.ready` | `screen, box` (the lobby's column of server settings and mods: add your own) |
+| `lobby.ready` | `screen, box` (the column of the lobby's card of server mods: add your own) |
 | `ui.theme` | `theme` (Godot's default theme, in the game's look): change styleboxes, fonts, sizes and icons of all controls; the type `InkPanel` with a stylebox `panel` replaces the slabs of ink. Emitted at start and when UiStyle changes |
 | `hud.toast` | `world, hud, text, color, cancel`: a message is about to show at the top; change it or cancel it to show your own |
 | `hud.pickup` | `world, hud, item` (ItemDef), `cancel`: the band about an item just picked up is about to show |

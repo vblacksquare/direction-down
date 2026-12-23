@@ -27,6 +27,7 @@ func _ready() -> void:
 func _run() -> void:
 	_check_definitions()
 	_check_settings()
+	_check_story()
 	_check_numbers()
 	_check_stats()
 	_check_screens()
@@ -70,6 +71,49 @@ func _check_settings() -> void:
 	_check("from the command line", [from_args.difficulty, from_args.modifiers], ["calm", ["ambush", "hunted"]])
 
 
+## The story takes a difficulty and no modifiers, however they come: the server's settings, its arguments, a client.
+func _check_story() -> void:
+	_check("a chapter and a trial", [GameModeDef.of_tab("story").map(func(m: GameModeDef) -> String: return m.id),
+		GameModeDef.of_tab("trial").map(func(m: GameModeDef) -> String: return m.id)], [["story"], ["trial"]])
+	_check("only the trial takes modifiers", [GameModeDef.takes_modifiers("story"), GameModeDef.takes_modifiers("trial"),
+		GameModeDef.takes_modifiers("nothing")], [false, true, false])
+	var from_args := MatchSettings.new()
+	from_args.load_from("res://nothing.cfg", {"difficulty": "hard", "modifiers": "hunted"})
+	_check("--modifiers in the story play nothing", from_args.run_options(), {"difficulty": "hard", "modifiers": []})
+	from_args = MatchSettings.new()
+	from_args.load_from("res://nothing.cfg", {"mode": "trial", "modifiers": "hunted"})
+	_check("... and in a trial they play", from_args.run_options().modifiers, ["hunted"])
+
+	var world := World.new()
+	add_child(world)
+	world.setup_server(1)
+	world.set_physics_process(false)
+	var lobby := Lobby.new()
+	add_child(lobby)
+	lobby.setup_server(world, MatchSettings.new(), true, "secret")
+	lobby.members[9] = {"character": "", "ready": false, "host": true}
+	lobby.change_settings(9, {"modifiers": ["hunted"]})
+	_check("a client's modifiers are dropped in the story", [lobby.settings.modifiers, RunOptions.modifiers], [[], []])
+	lobby.change_settings(9, {"mode": "trial", "modifiers": ["hunted", "ambush"]})
+	_check("in a trial they are played", RunOptions.modifiers, ["ambush", "hunted"])
+	lobby.change_settings(9, {"mode": "story"})
+	_check("back in the story they are neither played nor shown", [RunOptions.modifiers,
+		lobby.current_state().settings.modifiers], [[], []])
+	_check("... the difficulty stays", [lobby.change_settings(9, {"difficulty": "hard"}), RunOptions.difficulty],
+		[true, "hard"])
+	lobby.change_settings(9, {"mode": "trial"})
+	_check("... and they wait for the next trial", [RunOptions.modifiers, lobby.current_state().settings.modifiers],
+		[["ambush", "hunted"], ["ambush", "hunted"]])
+	remove_child(lobby)
+	lobby.free()
+	remove_child(world)
+	world.free()
+	Net.player_limit = 0
+	GameModeDef.select("story")
+	RunOptions.select({})
+	Dials.restore()
+
+
 func _check_numbers() -> void:
 	RunOptions.select({"difficulty": "hard"})
 	_check("hard turns the dials", [Dials.of("enemy_damage"), Dials.of("enemy_health"), Dials.of("difficulty_growth")],
@@ -110,19 +154,31 @@ func _check_screens() -> void:
 	var sent: Array = []
 	lobby.settings_changed.connect(func(values: Dictionary) -> void: sent.append(values))
 	var settings := MatchSettings.new()
-	settings.merge({"difficulty": "hard", "modifiers": ["volatile"]})
+	settings.merge({"mode": "trial", "difficulty": "hard", "modifiers": ["volatile"]})
 	var state := {"open": true, "countdown": 0.0, "settings": settings.to_dict(), "host_known": true,
 		"members": [[1, "Host", "", false, true], [2, "Guest", "", false, false]]}
 	lobby.show_state(state, 2)
-	var volatile: CheckButton = lobby.modifier_buttons.volatile
-	_check("a guest sees what is chosen", [lobby.difficulty_button.get_item_text(lobby.difficulty_button.selected),
-		volatile.button_pressed, lobby.modifier_buttons.no_jump.button_pressed], [tr("DIFFICULTY_HARD"), true, false])
-	_check("... and cannot change it", [lobby.difficulty_button.disabled, volatile.disabled], [true, true])
+	lobby.modifiers_button.pressed.emit()
+	var picker: ModifierPicker = lobby.modifier_picker
+	var volatile: CheckButton = picker.checks.volatile
+	var chosen := func() -> Array:
+		return lobby.difficulty_cards.values().filter(func(c: ChoiceCard) -> bool: return c.chosen)
+	var hard: ChoiceCard = lobby.difficulty_cards.hard
+	_check("a guest sees what is chosen", [chosen.call(), volatile.button_pressed,
+		picker.checks.no_jump.button_pressed], [[hard], true, false])
+	_check("... and how many are on", [picker._count.text, lobby.modifiers_button.text],
+		[(tr("LOBBY_MODIFIERS_ON") % [1, MODIFIERS.size()]).to_upper(), tr("LOBBY_MODIFIERS_BUTTON").to_upper() + " · 1"])
+	_check("... and cannot change it", [hard.disabled, volatile.disabled], [true, true])
 	lobby.show_state(state, 1)
-	_check("the host can", [lobby.difficulty_button.disabled, volatile.disabled], [false, false])
-	(lobby.modifier_buttons.no_jump as CheckButton).button_pressed = true
-	lobby.difficulty_button.item_selected.emit(0)
+	_check("the host can", [hard.disabled, volatile.disabled], [false, false])
+	(picker.checks.no_jump as CheckButton).button_pressed = true
+	(lobby.difficulty_cards.calm as ChoiceCard).pressed.emit()
 	_check("... and says so to the server", sent, [{"modifiers": ["volatile", "no_jump"]}, {"difficulty": "calm"}])
+	state.settings.mode = "story"
+	state.settings.modifiers = []
+	lobby.show_state(state, 1)
+	_check("a chapter has no modifiers: the button and the picker go", [lobby.modifiers_button.is_visible_in_tree(),
+		lobby.modifier_picker], [false, null])
 	lobby.queue_free()
 
 	var label := RunOptions.text_of({"difficulty": "hard", "modifiers": ["volatile"]})
@@ -215,7 +271,7 @@ func _check_world() -> void:
 	Hooks.on("level.rules", func(ctx: Dictionary) -> void:
 		ctx.rules.merge({"map_blocks": 15, "ring_blocks": 2, "target_min_distance": 40.0}, true))
 	var settings := MatchSettings.new()
-	settings.merge({"difficulty": "hard", "modifiers": MODIFIERS})
+	settings.merge({"mode": "trial", "difficulty": "hard", "modifiers": MODIFIERS})
 	RunOptions.select({})
 	_world = World.new()
 	add_child(_world)

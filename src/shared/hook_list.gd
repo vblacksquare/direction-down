@@ -7,7 +7,7 @@ static func declare_all() -> void:
 	# On each client, for the visuals, sounds and interface of client and both mods.
 	Hooks.declare("menu.ready", "`menu, box` (the main menu's column of buttons: add your own)", "client")
 	Hooks.declare("hud.ready", "`world, hud` (a CanvasLayer: add your own Controls)", "client")
-	Hooks.declare("lobby.ready", "`screen, box` (the lobby's column of server settings and mods: add your own)", "client")
+	Hooks.declare("lobby.ready", "`screen, box` (the column of the lobby's card of server mods: add your own)", "client")
 	# The interface (docs/modding.md, "Changing the interface").
 	Hooks.declare("ui.theme", "`theme` (Godot's default theme, in the game's look): change styleboxes, fonts, sizes and icons of all controls; the type `InkPanel` with a stylebox `panel` replaces the slabs of ink. Emitted at start and when UiStyle changes", "client")
 	Hooks.declare("hud.toast", "`world, hud, text, color, cancel`: a message is about to show at the top; change it or cancel it to show your own", "client")
