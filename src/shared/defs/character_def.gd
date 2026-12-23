@@ -20,6 +20,12 @@ var animations: Dictionary = {}
 ## Effects of its own, the game's effect id -> the one drawn for this character: {"dash_trail": "my_trail"}. For
 ## what a player of it does: "tracer", "impact", "shockwave", "ghost_lightning", "dash_trail".
 var vfx: Dictionary = {}
+## Innate items (ItemDef.innate) it does not get: ["skill_slide"].
+var without: Array = []
+## Moves a model without clips by its parts (WalkerRig): legs that find the ground by themselves and a turret on top.
+## {"turrets": {ability id: .glb of the turret it fires, relative to the mod's folder}, "first": the ability whose turret is
+## up when nothing is fired, "step_sound": id of a sound}. Empty: the model plays its clips.
+var rig: Dictionary = {}
 var mod_id := ""
 
 
@@ -33,4 +39,6 @@ func _init(d: Dictionary = {}, p_mod_id: String = "") -> void:
 	model = str(d.get("model", model))
 	animations = d.get("animations", animations)
 	vfx = d.get("vfx", vfx)
+	without = d.get("without", without)
+	rig = (d.get("rig", rig) as Dictionary).duplicate(true)
 	mod_id = p_mod_id

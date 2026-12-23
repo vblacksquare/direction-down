@@ -1004,7 +1004,7 @@ func set_character(p: Player, character_id: String) -> void:
 	var def := Content.character(character_id)
 	p.character = def.id if def else ""
 	p.items.clear()
-	p.items.merge(Content.innate_items())
+	p.items.merge(Content.innate_items(p.character))
 	if def:
 		for item_id: String in def.items:
 			if Content.items.has(item_id):
@@ -1827,7 +1827,10 @@ func _client_event(e: Array) -> void:
 				Sfx.play("kill")
 		"shot":
 			if e[1] != me and not is_bot and _fx_roll([e[3]]):
-				Fx.tracer(_fx_root, e[2], e[3], EffectLoad.shine([e[3]]), _vfx_id(e[1], "tracer"))
+				# From the gun he is drawn with, if it has a muzzle; the last one may name an effect of its own.
+				var shooter: Player = players.get(e[1])
+				Fx.tracer(_fx_root, shooter.muzzle(e[2]) if shooter else e[2], e[3], EffectLoad.shine([e[3]]),
+					e[4] if e.size() > 4 else _vfx_id(e[1], "tracer"))
 		"bolt":
 			# The owner drew its own when its hand let go (see the hand bolt in mods/core).
 			if e[1] != me and not is_bot and players.has(e[1]) and _fx_roll([e[3]]):
@@ -2051,10 +2054,11 @@ func _level_ray_end(origin: Vector3, dir: Vector3, reach: float) -> Vector3:
 
 
 ## Client: the local player's shot, drawn at once, before the server confirms.
-func fx_shot(p: Player, reach: float) -> void:
+## look: the effect drawn (Content.vfx) in place of the tracer.
+func fx_shot(p: Player, reach: float, look: String = "") -> void:
 	if not is_bot:
-		Fx.tracer(_fx_root, p.eye(), fx_aim_end(p, reach), EffectLoad.shine(),
-			p.vfx_id("tracer"))
+		Fx.tracer(_fx_root, p.muzzle(p.eye()), fx_aim_end(p, reach), EffectLoad.shine(),
+			look if look != "" else p.vfx_id("tracer"))
 
 
 ## Client: the local player's pellets, drawn at once. The server scatters its own: these only look alike.

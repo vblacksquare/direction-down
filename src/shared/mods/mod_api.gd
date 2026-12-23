@@ -112,6 +112,13 @@ func character(d: Dictionary) -> CharacterDef:
 		if not ModFiles.exists(def.model):
 			Mods.report("%s: character %s: no file %s" % [mod.id, def.id, def.model])
 			def.model = ""
+	var turrets: Dictionary = def.rig.get("turrets", {})
+	for ability: String in turrets.keys():
+		if not str(turrets[ability]).begins_with("res://"):
+			turrets[ability] = mod.dir.path_join(turrets[ability])
+		if not ModFiles.exists(turrets[ability]):
+			Mods.report("%s: character %s: no file %s" % [mod.id, def.id, turrets[ability]])
+			turrets.erase(ability)
 	Content.register_character(def)
 	return def
 
