@@ -72,6 +72,7 @@ What `api.after` returns.
 | `var thrown: ThrownWeapons` | Server: ThrownWeapons |
 | `var objects: MapObjects` | MapObjects |
 | `var solids: Solids` | Solids: walls, doors, roofs put up during the run |
+| `var platforms: Platforms` | Platforms: moving platforms and vehicles |
 | `var pickups: Pickups` | Pickups |
 | `var pings: Pings` | Pings: the marks of the group |
 | `var chat: Chat` | Chat, or null in a world without one |
@@ -405,6 +406,25 @@ Client: visual effects by id, see `api.vfx`.
 | `func remove(id: int) -> void` | Server: takes it away |
 | `func open(id: int, is_open_now: bool = true) -> void` | Server: a door: opens it, or shuts it again |
 | `func is_open(id: int) -> bool` |  |
+
+### Platforms
+
+`world.platforms`, on server and clients.
+
+| Member | |
+| --- | --- |
+| `var list: Dictionary` | Id -> {id, size, shape, color, model, data, seats, exit_jump, turn_view, drive, driver, state} |
+| `func add(d: Dictionary) -> int` | Server: puts a moving platform into the level; returns its id |
+| `func remove(id: int) -> void` | Server: takes it away |
+| `func set_path(id: int, path: Variant, options: Dictionary = {}) -> bool` | Server: another way to go |
+| `func stop(id: int, at: float = -1.0) -> bool` | Server: stops it |
+| `func pose(id: int, time: float = -1.0) -> Transform3D` | Where it is at a time of the run |
+| `func velocity_at(id: int, at: Vector3, time: float = -1.0) -> Vector3` | How fast a point of it moves |
+| `func under(at: Vector3, slack: float = 0.25, beyond: float = 0.3, time: float = -1.0) -> int` | The platform whose top is at a point, -1 for none |
+| `func sit(id: int, who: Variant, seat: int = -1) -> bool` | Server: seats a player |
+| `func drive(id: int, who: Variant) -> bool` | Server: gives a player the wheel of a vehicle; 0: nobody |
+| `func leave(who: Variant) -> void` | Server: gets a player off their seat |
+| `func driver_of(id: int) -> int` | Peer id of the driver, 0 for none |
 
 ### Currencies
 

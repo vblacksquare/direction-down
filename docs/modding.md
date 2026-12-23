@@ -69,6 +69,7 @@ A mod is a folder `res://mods/<id>/` with a `mod.json` and an entry script. The 
   - [Roofs](#roofs)
   - [Things to use with the interact key](#things-to-use-with-the-interact-key)
   - [Map objects and items during a run](#map-objects-and-items-during-a-run)
+- [Moving platforms and vehicles](#moving-platforms-and-vehicles)
 - [Passing items](#passing-items)
 - [Elites](#elites)
 - [Bosses and finales](#bosses-and-finales)
@@ -489,6 +490,7 @@ never checked. Private repositories are not supported.
 | `api.after(seconds, func, repeat)` | A timer by the run's clock, see [State and timers of a mod](#state-and-timers-of-a-mod) (since API 1.18) |
 | `api.server_data()`, `api.set_server_data(data)` | What the server keeps between runs, see [Kept on the server](#kept-on-the-server) (since API 1.18) |
 | `api.synced(name, defaults)` | A dictionary the server writes and clients read, see [Synced state](#synced-state) (since API 1.18) |
+| `api.platform_path(id, func)`, `api.platform_drive(id, func, predict)` | A path of a moving platform told by time, what a driver does to a vehicle, see [Moving platforms and vehicles](#moving-platforms-and-vehicles) (since API 1.18) |
 | `api.on(event, callable, priority)` | Hook handler; lower priority runs first |
 | `api.off(event, callable)` | Removes a handler |
 | `api.declare(event, description)` | A hook of your own for other mods to subscribe to; emit it with `Hooks.emit(event, ctx)` |
@@ -1463,13 +1465,16 @@ func _pull(ctx: Dictionary) -> void:
 `stance = "fly"` on a `Player` makes the hero's model fly instead of falling. Draw the rope in `client.tick`, from
 `motor`, which clients have for every player. `mods_src/example_hook` is this mod in full.
 
+`time` in the context of the `move.` hooks (since API 1.18) is the server's clock at that input: the same on both sides
+and in a replay. Use it, not `world.run_time`, for a move that goes by the clock (a swinging rope, a pull that pulses).
+
 <!-- move-hooks:begin -->
 | Event | Context |
 | --- | --- |
 | `content.ready` | `side` ("server" or "client"), `reload` (a mod was run again from its folder): every mod has registered, patches and removals are applied (`api.patch`, `api.remove`): read `Content` here, or build what depends on all of it |
 | `level.tide` | `level, tide, seed, stage, planet, data`: the tide of a level of a planet that has one (`tide`, mutable: TideClock.DEFAULTS keys; empty it for none); go only by what is in here, or the players will have different seas |
 | `tide.changed` | `level, phase, height, time, n`: the sea of the level turned: `low`, `warning`, `rising`, `high` or `falling` |
-| `move.before` | `body` (the Player), `frame, stats, motor, delta, cancel`: a player is about to make one step of movement; change `motor` or `body.velocity`, or set `cancel` and move the body yourself |
+| `move.before` | `body` (the Player), `frame, stats, motor, delta, cancel`: a player is about to make one step of movement; change `motor` or `body.velocity`, or set `cancel` and move the body yourself. `time`: the server's clock at this input, the same in a replay |
 | `move.velocity` | same without `cancel`, plus `velocity` (mutable): what the game made of the keys, gravity, jumps and slides, right before the body moves by it |
 | `move.after` | `body, frame, stats, motor, delta`: the step is made; `motor.grounded` is this step's |
 | `dials.changed` | `world`: a dial or a rule has been changed (`Dials.of(id)`), on the server and then on every client |
@@ -2347,7 +2352,7 @@ Things to know:
 - A client hears of a change a moment after the server. A player running into a wall that just appeared may be set
   back once; on a link that loses packets, a few times.
 - Rain and snow fall through roofs and through what was put up during a run. Map objects inside a new solid stay: remove them.
-- Platforms that carry players are not supported; a solid does not move.
+- A solid does not move. For a lift, a ferry or a vehicle use [Moving platforms](#moving-platforms-and-vehicles).
 
 ### Roofs
 
@@ -2395,6 +2400,95 @@ called as it sets out and as it arrives, and an `obstacle` is off the ground unt
 
 `mods_src/example_dungeon` puts these together: a roofed vault with a lever to its door, a winch that raises a
 bridge, and a merchant who walks.
+
+## Moving platforms and vehicles
+
+Since API 1.18. `world.platforms` puts up boxes and discs that move and carry whoever stands on them: lifts, ferries,
+turntables, vehicles. The server adds them and everybody is told, late joiners too. A platform and its path are sent
+once, so both sides know where it is at any time of the run; a player's prediction runs each input with the platforms
+posed at that input's time, and riding one costs no more corrections than walking on the ground.
+
+```gdscript
+var lift := world.platforms.add({"size": Vector3(4, 0.4, 4), "loop": "pingpong", "time": 4.0, "wait": 2.0,
+	"ease": "smooth", "path": [Vector3(8, 0.2, 0), Vector3(8, 7, 0)]})
+# A ferry that turns round on the way: a point may say its yaw, its leg's seconds and its pause.
+world.platforms.add({"size": Vector3(4, 0.3, 6), "loop": "pingpong", "time": 8.0, "path": [
+	{"center": Vector3(-8, 0.2, 0), "yaw": 0.0}, {"center": Vector3(-8, 0.2, -18), "yaw": PI, "wait": 3.0}]})
+world.platforms.stop(lift)
+```
+
+| Field of `add` | Meaning |
+| --- | --- |
+| `size` | `Vector3`, the sides, each above 0 and at most 40; of a cylinder `x` is its diameter and `y` its height |
+| `shape` | `"box"` (default) or `"cylinder"` |
+| `center`, `yaw` | Where the middle is and how it is turned, when there is no `path` |
+| `path` | Points (`Vector3`, or `{center, yaw, time, wait}`) or a function of time `{"func": id, "args": value}` |
+| `loop` | `"loop"` (default: from the last point on to the first), `"pingpong"` (there and back), `"once"` |
+| `time`, `wait`, `ease` | Seconds of a leg (4), of the pause at each point (0), `"linear"` or `"smooth"` |
+| `start` | The run's time (`world.run_time`) it sets off, now by default |
+| `color` or `model` | The look: a colour of the plain shape, or a .glb whose origin is the middle of the floor |
+| `data` | Plain values of yours; both sides see them in `world.platforms.list[id].data` |
+| `seats`, `exit_jump`, `turn_view` | Places to sit (`Vector3` from the middle; one on top by default), a jump gets up (true), riders' views turn with it (true) |
+| `drive` | The id of an `api.platform_drive`: a vehicle, which goes where its driver takes it instead of along a path |
+
+On the server: `add(d)` returns the id, `remove(id)`, `set_path(id, path, {start, loop, time, wait, ease})`,
+`stop(id, at)`. A change of a running platform takes effect a quarter of a second later (`start`, `at`), so that the
+clients hear of it before they get there; a shorter notice costs a rider on a slow link a correction. On both sides:
+`pose(id, time)`, `velocity_at(id, point, time)`, `under(point)` (the platform whose top is there), `driver_of(id)`,
+`list`. `"platform.draw"` draws one your own way.
+
+A path function says where the platform is so many seconds after it set off, and must give the same everywhere: no
+random numbers, nothing of the match. Register it on both sides:
+
+```gdscript
+api.platform_path("my_mod:circle", func(t: float, args: Dictionary) -> Variant:
+	return [args.middle + Vector3(cos(t * 0.5), 0.0, sin(t * 0.5)) * 6.0, -t * 0.5])  # [center, yaw]
+world.platforms.add({"size": Vector3(3, 0.4, 3), "path": {"func": "my_mod:circle", "args": {"middle": Vector3(0, 1, 0)}}})
+```
+
+**What it does to what is there.** A player on top is carried and turned; off its edge or jumping they keep its speed
+until they land, so a jump on a moving platform comes down where it took off. A side pushes; caught between it and a wall,
+a player is put beside or on it, never into the ground. A low top (0.4 m) is stepped onto. Enemies stand on platforms
+and ride them (a low one they walk under they go up onto) and are pushed aside by tall ones; their paths do not know of
+them. Shots, projectiles and the camera stop at them; items lying on one go with it. The state of the ride is in
+`player.motor.ride`.
+
+**Seats and vehicles.** `sit(id, player, seat)` seats a player (or a peer id; `-1`: any free seat), `drive(id, player)`
+gives the wheel (seat 0), `drive(id, 0)` and `leave(player)` take them off; a jump gets off too. A seated player is not
+moved by the keys; their weapons and abilities work. Offer the seat to the interact key with
+[`interact.find`](#things-to-use-with-the-interact-key).
+
+A vehicle's drive is a function of the driver's input that changes the platform's state; the game then moves it by the
+velocity and stops it at the level:
+
+```gdscript
+func _mod_init() -> void:  # both sides
+	api.platform_drive("my_mod:hover", func(input: Dictionary, state: Dictionary, delta: float) -> void:
+		var move: Vector2 = input.move  # zero without a driver
+		var wish := Basis(Vector3.UP, input.yaw) * Vector3(move.x, 0.0, move.y) * 10.0
+		var flat := Vector3(state.velocity.x, 0.0, state.velocity.z).move_toward(wish, 12.0 * delta)
+		state.velocity = Vector3(flat.x, (input.ground + 0.9 - state.center.y) * 6.0, flat.z))
+
+# Server:
+var sled := world.platforms.add({"size": Vector3(2, 0.4, 3), "center": Vector3(0, 1, 0), "drive": "my_mod:hover"})
+world.platforms.drive(sled, player)
+```
+
+`input`: `move` (the movement keys), `yaw`, `pitch`, `buttons` (`NetConst.BTN_*`), `driven`, `time`, `ground` (the
+level's height under it), `frame`, `world`, `platform`. `state`: `center`, `yaw`, `velocity`, `data` (plain values of
+yours, sent along). It runs on the server, and in the driver's own client, so that the vehicle answers at once; the
+client goes by `input`, `state` and the level alone, and is set right by the server. A drive that needs more than that
+takes `api.platform_drive(id, func, false)`: then only the server runs it, and the driver sees it a round trip late.
+
+The example mod `mods_src/example_lift` has a lift, a ferry that turns and a hover sled for two.
+
+Things to know:
+
+- Platforms are not part of the ground: enemies' paths, `level.height_at` and map objects do not see them.
+- They are not part of a saved run, and another level or run starts without them: add yours on `run.started` and
+  `level.changed`.
+- A vehicle stops at the level and at solids, not at enemies or players: it pushes them.
+- A passenger standing (not seated) on a vehicle another drives may be set back a little when it turns sharply.
 
 ## Passing items
 
@@ -3389,6 +3483,7 @@ mods.
 | `weather.strike` | `world, position, seed, cancel`: lightning strikes (looks only; it is the same on every client, and the server can ask `world.level.weather.strikes(after, until)`) |
 | `ground.mark` | `world, mark` (GroundMarkDef id), `position, size` (metres, zero: the mark's own), `yaw`, all mutable, `source` (`step`, `projectile`, `burst`, `attack`, `effect`, `beam`, `remains` or a mod's own), `cancel`: something leaves a mark on the ground; looks only |
 | `camera.update` | `world, player` (the one the camera follows), `camera, distance, fov, delta`: every frame; `distance` (metres behind the shoulder, reached smoothly) and `fov` are mutable. Since API 1.18 also mutable `transform` (Transform3D or null: where the camera stands and looks, applied last), `hide_hero`, `aim` (Vector3 point or null), `aim_dir` (Vector3 or null), `aim_cursor` (aim at the ground under the cursor, or where a gamepad's right stick points), `aim_height` (metres above that ground), `move_yaw` (float or null: which way the movement keys call forward), and read-only `at` (the followed hero as drawn), `eye` (where it aims from), `yaw`, `pitch`, `pad`, `stick`, `placing` |
+| `platform.draw` | `world, platform` (the Platforms entry), `node` (at the middle of the platform, moves with it), `cancel`: a moving platform appears; add your own meshes to `node` and set `cancel` to leave out the box or model |
 | `solid.draw` | `world, solid` (the Solids entry), `node` (at the middle of the box, turned), `cancel`: a runtime solid appears; add your own meshes to `node` and set `cancel` to leave out the box or model |
 | `solid.changed` | `world, solid, node, open, cancel`: a door has opened or closed; `cancel` leaves out the sinking or rising |
 | `boss.changed` | `world, stage, def_id, phase, phases`: the boss fight moved on, as this computer learns it |

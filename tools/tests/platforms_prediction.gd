@@ -128,6 +128,7 @@ func _run() -> void:
 	await _play(60)
 
 	await _drive(ground)
+	await _check_again(ground, level_count)
 
 	DirAccess.remove_absolute(Settings.path)
 	print("[test] platforms_prediction: %s" % ("ok" if _failed == 0 else "%d failed" % _failed))
@@ -163,6 +164,24 @@ func _drive(ground: float) -> void:
 	_check("a jump gets him off, without a correction to speak of", [_server.motor.ride.size() != 4,
 		_client.corrections - before <= 1], [true, true])
 	_check("... and nobody drives", _world.platforms.driver_of(sled), 0)
+
+
+## Platforms put up again after a while without any: the client's clock starts over instead of going on from the past.
+func _check_again(ground: float, level_count: int) -> void:
+	for id: int in _world.platforms.list.keys():
+		_remove(id)
+	await _place(Vector3(0.0, ground + 0.2, 6.0))
+	await _play(80)  # less than the two seconds beyond which the clock would be set anyway
+	var again := _add({"size": Vector3(8.0, 0.4, 8.0), "loop": "pingpong", "time": 1.5,
+		"path": [Vector3(0.0, ground + 0.2, 0.0), Vector3(0.0, ground + 0.2, -10.0)]})
+	await _play(LATENCY + 2)
+	var behind := _world.run_time - float(_client.history[-1][NetConst.F_TIME])
+	_check("a platform put up again: the clock is not the old one (%.2f s behind)" % behind, absf(behind) < 0.3, true)
+	await _play(30)
+	await _put_on(again)
+	var count := await _walk_about("on it again")
+	_check("... and no more corrections on it than on the level", count <= level_count, true)
+	_remove(again)
 
 
 ## Walks, turns and jumps for a while, staying near the middle; returns the corrections it took.

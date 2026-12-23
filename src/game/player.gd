@@ -338,6 +338,7 @@ func restore_state(state: Dictionary) -> void:
 	yaw = state.yaw
 	pitch = state.pitch
 	motor = state.motor.duplicate()
+	motor["ride"] = []  # what they stood or sat on has gone on
 	own_size = state.get("own_size", 1.0)
 	own_time = state.get("own_time", 1.0)
 	barrier = state.barrier.duplicate()

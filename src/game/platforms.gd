@@ -10,6 +10,8 @@ extends Node
 ## Hooks (client): "platform.draw" {world, platform, node, cancel}.
 
 const SHAPES: Array[String] = ["box", "cylinder"]
+const FIELDS: Array[String] = ["size", "shape", "center", "yaw", "path", "loop", "ease", "time", "wait", "start", "color",
+	"model", "data", "seats", "exit_jump", "turn_view", "drive"]
 const MAX_SIZE := 40.0
 const MAX_PLATFORMS := 64
 ## A change of a running path starts this much later by default, so that clients hear of it before their inputs reach it.
@@ -53,6 +55,9 @@ func _init(p_world: World) -> void:
 func add(d: Dictionary) -> int:
 	if not world.is_server:
 		return -1
+	for key: Variant in d:
+		if key not in FIELDS:
+			push_warning("[platforms] unknown field '%s' (fields: %s)" % [key, ", ".join(FIELDS)])
 	var size: Variant = d.get("size")
 	var center: Variant = d.get("center", Vector3.ZERO)
 	var shape := str(d.get("shape", "box"))
@@ -323,6 +328,7 @@ func _take_in(s: Dictionary) -> void:
 ## at, the view turns with the platform underfoot, and the wheel is turned.
 func client_frame(p: Player, frame: Array) -> void:
 	if list.is_empty() and not _timed_hooks():
+		_clock = -1.0  # nothing keeps it while frames carry no time: it starts over
 		return
 	_advance()
 	var ride: Array = p.motor.ride
