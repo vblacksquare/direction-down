@@ -24,6 +24,8 @@ const PLAN_EVERY := 15
 ## Farther than this from its target an enemy simply closes in, and one as far above or below it too, metres.
 const AWARE := 32.0
 const LEVEL_DY := 1.5
+## Faster than this a player did not move there, m/s.
+const TELEPORT := 40.0
 ## A player moving at one faster than this (m/s) from this near charges it; no enemy is scared again this soon (s).
 const CHARGE_SPEED := 3.5
 const CHARGE_NEAR := 7.0
@@ -33,9 +35,10 @@ const SWARM_RANGE := 22.0
 const SWARM_KEEP := 0.7
 ## A change of the swarm's plan spreads at this speed, m/s.
 const RIPPLE := 14.0
-## A melee enemy whose bite has been ready this long (s) in a mood that strikes, this near, goes straight in.
-const HUNGRY := 2.5
-const HUNGRY_NEAR := 6.0
+## A melee enemy whose bite is ready goes straight in from within this many times its reach: on its own in a mood that
+## strikes, and pressing or going round in a swarm's wave. (In a lull only from within its reach.)
+const LUNGE := 2.5
+const WAVE_LUNGE := 1.7
 ## In a wave the bites of a melee one come round this many times as fast: it makes up for the lulls.
 const WAVE_HASTE := 1.75
 ## In a lull a melee enemy draws back to its reach and this, metres.
@@ -60,12 +63,14 @@ const FIELDS: Array[String] = ["moods", "flee", "swarm", "roles", "bend", "time"
 ## Per slot, read by EnemyWorld.step. on: 1 if tactics apply to it at all. think_at: the step to decide anew at. use: 0
 ## it goes its own way, 1 by `mix`, 2 by `mix` looking at its target. mix: how much of its way is towards the target and
 ## how much to its side. near: closer than this it does not press forward. haste: of its basic attack. quiet: it starts no
-## basic attack until this (EnemyWorld.clock). lift: metres a flyer is over or under its height.
+## basic attack until this (EnemyWorld.clock). lunge: nearer than this, with its attack ready, it goes its own way, straight
+## in. lift: metres a flyer is over or under its height.
 var on := PackedByteArray()
 var think_at := PackedInt32Array()
 var use := PackedByteArray()
 var mix := PackedVector2Array()
 var near := PackedFloat32Array()
+var lunge := PackedFloat32Array()
 var haste := PackedFloat32Array()
 var quiet := PackedFloat64Array()
 var lift := PackedFloat32Array()
@@ -160,6 +165,7 @@ func add_slot() -> void:
 	use.append(0)
 	mix.append(Vector2.ZERO)
 	near.append(0.0)
+	lunge.append(0.0)
 	haste.append(1.0)
 	quiet.append(0.0)
 	lift.append(0.0)
@@ -180,6 +186,7 @@ func reset(i: int) -> void:
 	# Not all of them decide in the same step.
 	think_at[i] = _enemies._step_count + 1 + i % THINK
 	use[i] = 0
+	lunge[i] = 0.0
 	haste[i] = 1.0
 	quiet[i] = 0.0
 	lift[i] = 0.0
@@ -230,10 +237,13 @@ func step(targets: Array, dt: float) -> void:
 	_swarm_from = Dials.of("enemy_swarm_from")
 	var moving := {}
 	for t: Array in targets:
-		var was: Variant = _moving.get(t[0])
+		var was: Variant = _moving.get(t[0])  # [position, velocity]
 		var v := Vector3.ZERO
 		if was != null:
-			v = (was[1] as Vector3).lerp(((t[1] as Vector3) - (was[0] as Vector3)) / maxf(dt, 0.001), 0.3)
+			var moved: Vector3 = ((t[1] as Vector3) - (was[0] as Vector3)) / maxf(dt, 0.001)
+			# Put somewhere else (revived, carried off) is not running there.
+			if moved.length_squared() < TELEPORT * TELEPORT:
+				v = (was[1] as Vector3).lerp(moved, 0.3)
 		moving[t[0]] = [t[1], v]
 	_moving = moving
 	_wait -= 1
@@ -331,6 +341,7 @@ func think(i: int, def: EnemyDef, p: Vector3, peer: int, target_pos: Vector3, di
 	think_at[i] = e._step_count + THINK
 	var setup: Dictionary = _setups[e.etype[i]]
 	use[i] = 0
+	lunge[i] = 0.0
 	haste[i] = 1.0
 	lift[i] = 0.0
 	var hurt := e.hp[i] < _hp[i]
@@ -375,10 +386,8 @@ func think(i: int, def: EnemyDef, p: Vector3, peer: int, target_pos: Vector3, di
 					break
 		_enter(i, pick, seconds)
 	var def_mood := moods[mood[i]]
-	# Whatever a mood that strikes does, it is not to keep a melee enemy from ever getting its bite in.
-	if def_mood.strikes and def.projectile == "" and e.attack_cd[i] < -HUNGRY and dist < HUNGRY_NEAR:
-		haste[i] = def_mood.haste
-		return
+	if def_mood.strikes and def.projectile == "":
+		lunge[i] = e.attack_range_of(i) * LUNGE
 	# Only bites come round faster: a shot more is a shot more at any range.
 	haste[i] = def_mood.haste if def.projectile == "" else 1.0
 	_turn.world = _world
@@ -453,9 +462,10 @@ func _scared(i: int, setup: Dictionary, p: Vector3, peer: int, target_pos: Vecto
 		_enter(i, pick, _lasting(i, pick))
 
 
-## The next mood of enemy i, -1 for none: by weight, and never two in a row in which it does not strike.
+## The next mood of enemy i, -1 for none: by weight. It comes at its player striking first, and never takes two moods in a
+## row in which it does not.
 func _pick(i: int, setup: Dictionary) -> int:
-	return _weighted(setup, false, mood[i] >= 0 and not moods[mood[i]].strikes)
+	return _weighted(setup, false, mood[i] < 0 or not moods[mood[i]].strikes)
 
 
 func _weighted(setup: Dictionary, charged: bool, must_strike: bool) -> int:
@@ -519,6 +529,8 @@ func _swarm(i: int, def: EnemyDef, setup: Dictionary, plan: Dictionary, p: Vecto
 	var sideways := 0.0
 	var faces := ranged
 	haste[i] = 1.0 if lull or ranged else WAVE_HASTE
+	if not ranged:
+		lunge[i] = reach if lull else 0.0 if role[i] == 2 else reach * WAVE_LUNGE
 	if lull:
 		var ring := keep if ranged else reach + LULL_BACK
 		forward = clampf((dist - ring) * 0.7, -1.0, 1.0)

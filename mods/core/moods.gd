@@ -38,12 +38,9 @@ static func _press(turn: EnemyTurn) -> void:
 ## Round its prey: a melee one within its bite, so it snaps as it goes.
 static func _circle(turn: EnemyTurn) -> void:
 	var to := turn.to_target()
-	var ring := turn.keep if turn.keep > 0.0 else turn.reach * 0.95
+	var ring := turn.keep if turn.keep > 0.0 else turn.reach * 0.9
 	turn.direction = (to.cross(Vector3.UP) * turn.side + to * clampf((turn.distance - ring) * 0.6, -0.7, 1.0)).limit_length(1.0)
 	turn.facing = to
-	# Its bite is ready: in it goes (going round would take it out of reach).
-	if turn.keep <= 0.0 and turn.world.enemies.attack_cd[turn.enemy] <= 0.3:
-		turn.direction = (to + to.cross(Vector3.UP) * turn.side * 0.35).normalized()
 
 
 ## Walks after its prey and does not strike; it shifts about rather than stand.

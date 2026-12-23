@@ -794,7 +794,8 @@ func step(dt: float) -> void:
 					tactics.think(i, def, p, best_peer, target_pos, dist, desired)
 					if alive[i] == 0 or gen[i] != life:
 						continue
-				if tactics.use[i] != 0:
+				# With its bite ready and its prey this near, it goes straight in, whatever it was doing.
+				if tactics.use[i] != 0 and (attack_cd[i] > 0.0 or dist >= tactics.lunge[i]):
 					var m := tactics.mix[i]
 					if m.x > 0.0 and dist < tactics.near[i]:
 						m.x = 0.0

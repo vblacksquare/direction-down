@@ -31,6 +31,8 @@ func _ready() -> void:
 	_world.setup_server(SEED)
 	_world.set_physics_process(false)
 	_world.set_process(false)
+	# About the coast and its water: no moods taking a creature round first (tools/tests/enemy_tactics.gd).
+	_world.set_rule("enemy_mood_time", 0.0, "test")
 
 
 func _physics_process(_delta: float) -> void:

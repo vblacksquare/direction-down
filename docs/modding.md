@@ -701,8 +701,8 @@ static func _pounce(turn: EnemyTurn) -> void:
 
 Beside what a behaviour has, a mood's `turn` holds `side` (-1 or 1: the way round it goes; set it to turn round),
 `reach`, `keep` (the range a ranged one likes, 0 for melee), `mood_time` (seconds in the mood) and `lift` (set it to
-bring a flyer lower or higher, metres). `attack()` is not for a mood: the game starts the basic attack. A striking mood
-that keeps a melee enemy from its bite for a few seconds is overruled and the enemy goes in.
+bring a flyer lower or higher, metres). `attack()` is not for a mood: the game starts the basic attack. In a mood that
+strikes, a melee enemy whose bite is ready goes straight in from within 2.5 times its reach, whatever `steer` said.
 
 `world.enemies.tactics` tells and changes: `mood_of(slot)`, `set_mood(slot, id, seconds)`, `role_of(slot)` (in a swarm),
 `plans` (peer -> the swarm's plan). The hooks `enemy.mood` and `enemy.swarm` see and change each mood taken up and each
