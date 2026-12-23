@@ -17,6 +17,8 @@ var _port := 0
 
 func _ready() -> void:
 	TranslationServer.set_locale("ru")
+	# A file of its own for the key bindings saved on the way.
+	Settings.load_file("user://trade_net_test_%d.cfg" % OS.get_process_id())
 	Mods.load_all("client")
 	# The RPCs need the same paths as in the game.
 	_main = Node.new()
@@ -82,6 +84,7 @@ func _run() -> void:
 	_console.left_match()
 	Net.stop_local_server()
 	print("[test] trade_net: %s" % ("ok" if _failed == 0 else "%d failed" % _failed))
+	DirAccess.remove_absolute(Settings.path)
 	get_tree().quit(1 if _failed > 0 else 0)
 
 
