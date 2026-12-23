@@ -215,7 +215,7 @@ Merged on 2026-12-23. All † (headless only), and no balance of any of it has b
 | Weight of blows: pushes, heavy blows that break a swing off or lift a body, deaths that fall or fly apart | `impact.gd`, `t/combat_feel`, `t/heavy_blows`, `t/enemy_deaths` |
 | Achievements with what they open, and a journal of creatures, cards, places and records | `unlocks.gd`, `journal.gd`, `t/unlocks`, `t/journal` |
 | Marks, quick phrases, typed chat, and a list of servers with what answers in the local network | `pings.gd`, `chat.gd`, `announcer.gd`, `t/pings`, `t/chat`, `t/server_list` |
-| Two card packs, harvest and brink (15 cards each), and triggers items act by | `harvest_pack.gd`, `brink_pack.gd`, `item_triggers.gd`, `t/effect_packs` |
+| Two card packs, harvest and brink (15 and 16 cards), and triggers items act by | `harvest_pack.gd`, `brink_pack.gd`, `item_triggers.gd`, `t/effect_packs` |
 | Saving a run on each arrival and going on with it: "Продолжить" in the menu, `--continue` for a dedicated server, one save that goes when the run ends | `run_save.gd`, `run_keeper.gd`, `t/run_save`, `t/run_save_net` |
 | The Walker, a playable six-legged machine that runs on walls and ceilings, with legs moved by code and four weapons of its own | `walker.gd`, `surface_walk.gd`, `walker_rig.gd`, `t/surface_walk`, `t/walker_kit`, `t/walker_rig` |
 | Deeper mods: currencies, goals, screens, damage types, settings and held keys of a mod's own, a catalogue of published mods, a new-mod script, a checker and hot reload | `docs/modding.md`, `t/mod_gaps`, `t/mod_tools`, `t/mod_catalogue` |

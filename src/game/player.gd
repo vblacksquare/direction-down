@@ -85,6 +85,8 @@ var pitch := 0.0
 var motor := PlayerMotor.new_state()
 ## Ability id -> [charges, recharge time left, max charges], of a weapon two more (WeaponDef). See Abilities.
 var ability_state: Dictionary = {}
+## Clients: AbilityDef.play is called for an attack that goes off again by itself ("extra_rounds"), not for a new one.
+var repeating := false
 ## Ability id -> how far its bow was drawn for the last shot, 0 to 1.
 var drawn: Dictionary = {}
 ## Server: what this player's beam is on: World.encode_ref of the body, pulses on it so far, World.run_time of the last.
@@ -270,7 +272,7 @@ func recompute_stats() -> void:
 			for stat_id: String in def.mana_stats:
 				_mana_free[stat_id] = float(stats.get(stat_id, 0.0))
 	_follow_mana()
-	Abilities.sync(ability_state, items)
+	Abilities.sync(ability_state, items, int(stats.get("extra_rounds", 0.0)))
 	if accessories:
 		accessories.show_items(items)
 		PlayerDress.items_changed(self)
@@ -607,6 +609,8 @@ func _apply_frame(frame: Array, delta: float) -> void:
 		var stacks := int(Abilities.owned(items).get(id, 1))
 		if def.use.is_valid():
 			def.use.call(world, me, stacks)
+			for wait in Abilities.repeats(def, stats, attack_speed()):
+				world.after(wait, _use_again.bind(def, stacks))
 		world.counters.abilities[id] = int(world.counters.abilities.get(id, 0)) + 1
 		world.push_event(["ability", peer_id, Abilities.index_of(id), position,
 			int(motor["combo"])])
@@ -618,6 +622,12 @@ func _apply_frame(frame: Array, delta: float) -> void:
 	world.lag_comp.shooter = 0
 	if not stunned and int(frame[5]) & NetConst.BTN_INTERACT:
 		world.player_interact(self)
+
+
+## Server: the ability goes off again by itself, weaker and free ("extra_rounds").
+func _use_again(def: AbilityDef, stacks: int) -> void:
+	if alive and float(motor["stun_time"]) <= 0.0:
+		def.use.call(world, {"kind": "player", "id": peer_id, "share": Abilities.REPEAT_SHARE}, stacks)
 
 
 ## Test report: time spent crouched and the weapon attacks pressed meanwhile (Abilities.activate refuses them).
@@ -1393,7 +1403,7 @@ func _move_rig(delta: float) -> void:
 ## is. delay: seconds until the shot. Clients only: for AbilityDef.play.
 func fire_turret(ability: String, power: float = 1.0, delay: float = 0.0) -> void:
 	if rig:
-		rig.fire(ability, power, delay)
+		rig.fire(ability, power, delay, repeating)
 
 
 ## Where a shot leaves the gun the player is drawn with, or `fallback` without a rig.
@@ -1476,11 +1486,33 @@ func show_ability(def: AbilityDef) -> void:
 		kick_camera(def.impact.kick)
 	if def.play.is_valid():
 		def.play.call(self)
+		for wait in Abilities.repeats(def, stats, attack_speed()):
+			_show_again(def, wait)
 		if def.vfx.has("use") and not world.is_bot and world.fx_root():
 			var at := position + Vector3(0.0, 0.9 * size_scale(), 0.0)
 			Fx.play(def.vfx.use, world.fx_root(), {"position": at, "color": def.color, "player": self, "important": is_local})
 	if def.animation != "":
 		play_animation(def.animation)
+
+
+## The look and sound of an attack that goes off again by itself (Abilities.repeats).
+func _show_again(def: AbilityDef, wait: float) -> void:
+	# A tween of the player's own, not a timer: it goes with the player when the world is left.
+	var again := create_tween()
+	again.tween_interval(wait)
+	again.tween_callback(func() -> void:
+		if not alive or float(motor["stun_time"]) > 0.0:
+			return
+		# A blow of the whole body is under way already: it can't begin anew.
+		if not def.swing:
+			repeating = true
+			def.play.call(self)
+			repeating = false
+		if def.sound != "":
+			if is_local:
+				Sfx.play(def.sound)
+			else:
+				Sfx.play_at(def.sound, middle()))
 
 
 ## Plays a mod's animation (AnimationDef id) once over the whole body. Clients only, looks only.

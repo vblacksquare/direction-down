@@ -45,7 +45,7 @@ func _check_cards() -> void:
 	for pack: String in ["harvest", "brink"]:
 		var cards := Content.items.values().filter(func(d: ItemDef) -> bool: return d.pack == pack)
 		var rarities := {}
-		_check("%s: 12 to 15 cards" % pack, cards.size() >= 12 and cards.size() <= 15, true)
+		_check("%s: 12 to 16 cards" % pack, cards.size() >= 12 and cards.size() <= 16, true)
 		for def: ItemDef in cards:
 			rarities[def.rarity] = true
 			var wrong: Array = []

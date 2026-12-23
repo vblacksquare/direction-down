@@ -244,11 +244,13 @@ static func _damage(v: float, mult: float) -> String:
 
 
 ## The numbers of an ability for `stacks` copies, a line each. Its mana and its cooldown are told apart from them.
-## mult: see damage_mult.
-static func ability_stats(def: AbilityDef, stacks: int, mult: float = 1.0) -> PackedStringArray:
+## mult: see damage_mult. rounds: the hero's stat "extra_rounds".
+static func ability_stats(def: AbilityDef, stacks: int, mult: float = 1.0, rounds: int = 0) -> PackedStringArray:
 	var lines: PackedStringArray = []
-	var parts := weapon_parts(def, stacks, mult) if def.weapon else PackedStringArray()
+	var parts := weapon_parts(def, stacks, mult, rounds) if def.weapon else PackedStringArray()
 	parts.append_array(fact_parts(def, mult))
+	if rounds > 0 and def.extra_round() == "repeat":
+		parts.append(t("WEAPON_REPEATS") % [mini(rounds, Abilities.MAX_REPEATS), amount(Abilities.REPEAT_SHARE * 100.0, "%")])
 	for part in parts:
 		lines.append(part[0].to_upper() + part.substr(1))
 	if def.weapon == null and def.max_charges(stacks) > 1:
@@ -283,7 +285,7 @@ static func weapon(def: AbilityDef, stacks: int) -> String:
 	return " · ".join(parts)
 
 
-static func weapon_parts(def: AbilityDef, stacks: int, mult: float = 1.0) -> PackedStringArray:
+static func weapon_parts(def: AbilityDef, stacks: int, mult: float = 1.0, rounds: int = 0) -> PackedStringArray:
 	var w := def.weapon
 	var sec := func(v: float) -> String: return amount(v, "UNIT_SECONDS")
 	var parts: PackedStringArray = [t("WEAPON_CLASS_" + w.kind.to_upper())]
@@ -299,7 +301,7 @@ static func weapon_parts(def: AbilityDef, stacks: int, mult: float = 1.0) -> Pac
 		_:
 			parts.append(t("WEAPON_DAMAGE") % _damage(w.damage, mult))
 	if w.magazine > 0:
-		parts.append(t("WEAPON_MAGAZINE") % def.max_charges(stacks))
+		parts.append(t("WEAPON_MAGAZINE") % def.max_charges(stacks, rounds))
 	match w.kind:
 		"throwing":
 			parts.append(t("WEAPON_DRAW") % sec.call(w.draw_time))

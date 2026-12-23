@@ -44,6 +44,9 @@ static func register(api: ModApi) -> void:
 		"stats": {"damage_pct": 35.0, "max_health": -15.0}})
 	_card(api, "blood_price", "green", {"ability": _blood_price},
 		{"damage": [35.0, 35.0], "radius": [6.0, 0.0, "UNIT_METRES"], "cost": [4.0, 0.0, "%"]}, {"enemy_allowed": false})
+	# The same card for every primary attack: a spear more to throw, or a weaker shot that follows by itself.
+	api.item({"id": "spare_round", "pack": PACK, "rarity": "green", "enemy_allowed": false,
+		"stats": {"extra_rounds": 1.0}, "values": {"share": [Abilities.REPEAT_SHARE * 100.0, 0.0, "%"]}})
 	# --- Red ---
 	_card(api, "echo_coil", "red", {"ability": _echo},
 		{"chance": [30.0, 30.0, "%"], "most": [3.0, 0.0], "wait": [0.3, 0.0, "UNIT_SECONDS"]}, {"enemy_allowed": false})

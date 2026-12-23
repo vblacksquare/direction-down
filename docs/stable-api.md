@@ -663,7 +663,7 @@ Static, on both sides; for a body with the stat `surface_walk`.
 
 | Member | |
 | --- | --- |
-| `func fire(ability: String, power: float = 1.0, delay: float = 0.0) -> void` | Fires a turret, which takes the place of the one that is up |
+| `func fire(ability: String, power: float = 1.0, delay: float = 0.0, any: bool = false) -> void` | Fires a turret, which takes the place of the one that is up |
 | `func muzzle(fallback: Vector3) -> Vector3` | Where the next shot leaves it |
 | `func slam(ability: String = "") -> void` | Rears up and brings the front legs down |
 | `func jolt(way: Vector3, power: float) -> void` | Shakes the body |

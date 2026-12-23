@@ -6,6 +6,11 @@ class_name Abilities
 
 ## Most activations accepted from one input frame.
 const MAX_PER_FRAME := 8
+## The primary attack that goes off again by itself (repeats): seconds between them, the share of its damage and proc
+## each deals, and the most of them.
+const REPEAT_DELAY := 0.1
+const REPEAT_SHARE := 0.4
+const MAX_REPEATS := 10
 
 ## Test switches, on the server and on the client alike so prediction agrees.
 ## --no-cooldowns: abilities never use up a charge, except weapon attacks and held abilities, whose cooldown
@@ -70,21 +75,34 @@ static func check(p: Player, def: AbilityDef, stacks: int) -> Dictionary:
 
 ## Brings `state` (ability id -> [charges, recharge time left, max charges], of a weapon two more: see
 ## WeaponDef) in line with the items.
-## New abilities and new charges arrive ready to use.
-static func sync(state: Dictionary, items: Dictionary) -> void:
+## New abilities and new charges arrive ready to use. rounds: the owner's stat "extra_rounds".
+static func sync(state: Dictionary, items: Dictionary, rounds: int = 0) -> void:
 	var have := owned(items)
 	for id in state.keys():
 		if not have.has(id):
 			state.erase(id)
 	for id in have:
 		var def: AbilityDef = Content.abilities[id]
-		var top := def.max_charges(have[id])
+		var top := def.max_charges(have[id], rounds)
 		if not state.has(id):
 			state[id] = def.new_state(top)
 			continue
 		var s: Array = state[id]
 		s[0] = clampi(int(s[0]) + top - int(s[2]), 0, top)
 		s[2] = top
+
+
+## Seconds after each use of the ability at which it goes off again by itself, for a body with these stats: once for every
+## one of "extra_rounds" (AbilityDef.extra_round). All of them are over before the next attack can come.
+static func repeats(def: AbilityDef, stats: Dictionary, attack_speed: float = 1.0) -> Array[float]:
+	var out: Array[float] = []
+	if def.extra_round() != "repeat":
+		return out
+	var n := mini(int(stats.get("extra_rounds", 0.0)), MAX_REPEATS)
+	var period := cooldown_of(def, stats) / (maxf(attack_speed, 0.01) if def.attack else 1.0)
+	for k in n:
+		out.append(minf(REPEAT_DELAY, period / (n + 1)) * (k + 1))
+	return out
 
 
 ## Whether the hand has nothing to strike with: a throwing weapon is being thrown, taken or reloaded.

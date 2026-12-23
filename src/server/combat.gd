@@ -18,6 +18,11 @@ static func deal(world: World, attacker: Dictionary, target: Dictionary, amount:
 	if not world.ref_alive(target) or world.ref_invulnerable(target) \
 			or (world.boss_fight and world.boss_fight.shielded(target)):
 		return {}
+	# An attack that went off again by itself (Abilities.repeats): what it sets off is its owner's like any other.
+	if attacker.has("share"):
+		amount *= float(attacker.share)
+		proc *= float(attacker.share)
+		attacker = {"kind": attacker.kind, "id": attacker.id}
 	var sides := world.enemies.sides
 	# One's own: teammates, allies, entities.
 	var entity: bool = target.kind == "entity" or attacker.get("kind") == "entity"
