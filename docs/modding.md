@@ -491,7 +491,9 @@ api.enemy({"id": "drummer", "aura": {"every": 4.0, "radius": 9.0, "count": 12,
 
 **Alarms.** `faction` names an enemy's side. An alarm goes up once a run, when difficulty reaches it: from then on the
 director buys the factions it wakes, and picks others more or less often. Players hear its `sound` over the whole map,
-see `message_key` on the HUD, flares rising and a mark by the difficulty.
+see `message_key` on the HUD, flares rising and a mark by the difficulty. It stays up until the run ends: on the
+[planets after](#the-journey) the director buys what it woke from the first moment, the planet being warned (its `squad`
+and message come only as it goes up).
 
 ```gdscript
 api.alarm({"id": "machines", "difficulty": 3.0, "factions": ["machine"], "weights": {"fauna": 0.5},
@@ -1825,7 +1827,9 @@ slower), `TIDE_FALLING`, `TIDE_FALLING_LINE`; the horn is the sound `tide_horn`.
 
 In the story (and every mode with `"journey": true`) the evacuation after a boss does not end the run: the ship takes
 those in the landing zone on to the next planet. Items, gold and health stay with them, the fallen and those who only
-watched come back, the clock goes on, and every stage is harder (rule `difficulty_per_stage`). While the countdown runs,
+watched come back, the clock goes on, every stage is harder (rule `difficulty_per_stage`), and a raised
+[alarm](#factions-shields-auras-and-alarms) stays up. Everything else starts over with the level: enemies, shots, loot,
+camps, map objects, the sea, and what items counted or had cooling down. While the countdown runs,
 "interact" in the zone is a vote to go home instead; if more than half of those the ship takes have voted so, the run
 ends there, won. A boss with the finale `"victory"` still wins at once.
 
@@ -1854,7 +1858,9 @@ takes them from `server.cfg` or the command line:
 
 The difficulties of the game are `calm`, `normal` (the game as it is), `hard` and `merciless`; the modifiers `no_jump`,
 `volatile`, `bloodthirst`, `ambush`, `melting_gold`, `hunted` and `last_life` (all in `mods/core/run_options.gd`). The
-end screen shows them and the profile counts runs and wins by each. A mod adds its own in a both-side mod:
+end screen shows them and the profile counts runs and wins by each. What `ambush` and `hunted` call in is picked from
+the enemies the difficulty and the [alarms](#factions-shields-auras-and-alarms) allow by then, so neither brings the
+army early. A mod adds its own in a both-side mod:
 
 ```gdscript
 # "order" places it in the list: calm 0, normal 1, hard 2, merciless 3.
