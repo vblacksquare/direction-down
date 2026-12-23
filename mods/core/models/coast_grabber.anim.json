@@ -1,41 +1,48 @@
 {
 	"version": 1,
-	"vertices": 2036,
-	"ids_per_row": 2036,
+	"vertices": 1823,
+	"ids_per_row": 1823,
 	"rows_per_frame": 1,
-	"frames": 121,
+	"frames": 127,
 	"data": "coast_grabber.vat",
 	"bounds": {
 		"position": [
-			-1.2172,
-			-1.2259,
-			-1.3279
+			-1.2897,
+			-2.9256,
+			-1.501
 		],
 		"size": [
-			2.4345,
-			3.7886,
-			2.6817
+			2.5624,
+			5.5199,
+			3.0376
 		]
 	},
-	"height": 2.0876,
+	"height": 2.1108,
 	"clips": {
 		"idle": {
 			"start": 0,
-			"frames": 64,
-			"fps": 20.0,
+			"frames": 45,
+			"fps": 14.0625,
 			"loop": true,
 			"speed": 0.0
 		},
 		"move": {
-			"start": 64,
+			"start": 45,
 			"frames": 18,
 			"fps": 20.0,
 			"loop": true,
 			"speed": 1.6
 		},
 		"attack": {
-			"start": 82,
+			"start": 63,
 			"frames": 39,
+			"fps": 20.0,
+			"loop": false,
+			"speed": 0.0
+		},
+		"appear": {
+			"start": 102,
+			"frames": 25,
 			"fps": 20.0,
 			"loop": false,
 			"speed": 0.0
@@ -47,8 +54,8 @@
 			"time": 1.0,
 			"position": [
 				0.0,
-				0.5,
-				-1.0
+				0.5056,
+				-1.0111
 			]
 		}
 	}

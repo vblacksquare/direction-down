@@ -1015,6 +1015,7 @@ def _camp(name):
         import camps
 
         MATERIALS.update(army.MATERIALS)
+        MATERIALS.update(camps.MATERIALS)
         m = Model(name)
         getattr(camps, name)(m)
         return m

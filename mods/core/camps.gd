@@ -59,7 +59,7 @@ func _register_camps() -> void:
 	api.camp({"id": "outpost", "count": 1, "min_from_start": 70.0, "spacing": 80.0, "radius": 7.0, "wake": 26.0,
 		"leash": 40.0, "core": "army_beacon",
 		"guards": {"army_bulwark": 2, "army_mortar": 1, "army_herald": 1, "army_stinger": 2}, "per_player": 0.34,
-		"cache": "outpost_cache", "gold": 70.0, "mark": "outpost", "color": Color(1.0, 0.12, 0.55),
+		"cache": "outpost_cache", "gold": 70.0, "mark": "outpost", "color": Color(1.0, 0.28, 0.08),
 		"reinforce": {"first": 5.0, "every": 14.0, "squad": {"army_bulwark": 1, "army_stinger": 2}, "max": 6,
 			"waves": 4, "sound": "army_rally", "vfx": "shockwave", "look": {"color": Color(1.0, 0.2, 0.05), "duration": 1.6}}})
 

@@ -26,7 +26,8 @@ const DIVE_FAR := 14.0
 const SHELTER_REACH := 14.0
 const SHELTER_BEHIND := 3.0
 const WARM := Color(1.0, 0.5, 0.12)
-const HOT := Color(1.0, 0.18, 0.66)
+## The army's ember: its shells, rally and marks glow like the fire in its eyes and kilns.
+const HOT := Color(1.0, 0.32, 0.06)
 
 var api: ModApi
 
