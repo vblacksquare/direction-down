@@ -247,6 +247,8 @@ var _shift_x := 0.0
 var _shift_z := 0.0
 ## ... and how far it gives way to the one it sinks deepest into the way it presses: 1 it stops pressing on, 0 not at all.
 var _give := 0.0
+## ... and how that one moves: it may be followed as fast as it leaves.
+var _flee := Vector3.ZERO
 var _held_by := -1
 var _step_count := 0
 ## Radius of the widest body grown past its type's, 0 for none: neighbours are looked for as far as it reaches.
@@ -724,6 +726,7 @@ func step(dt: float) -> void:
 		_shift_x = 0.0
 		_shift_z = 0.0
 		_give = 0.0
+		_flee = Vector3.ZERO
 		_held_by = -1
 		# Not for one that gives way to nobody and has no smaller to hand a share to, nor for a jumper on its way over.
 		var leaping := _leaps[etype[i]] == 1 and v.y != 0.0
@@ -770,7 +773,8 @@ func step(dt: float) -> void:
 			if short > 0.0:
 				np = _set_back(def, p, np, out * short)
 				# What it is set back from it does not go on pressing into: a jammed crowd would be squeezed together.
-				hv -= out * minf(hv.dot(out), 0.0) * _give
+				# Relative to the other: one walking off is followed at its own pace, not stopped behind.
+				hv -= out * minf(hv.dot(out) - minf(_flee.x * out.x + _flee.z * out.y, 0.0), 0.0) * _give
 				# Jammed, it stands rather than shifting about by a finger's breadth.
 				if (np.x - p.x) * (np.x - p.x) + (np.z - p.z) * (np.z - p.z) < SHUFFLE * SHUFFLE:
 					np.x = p.x
@@ -1756,6 +1760,7 @@ func _separation(i: int, on: int, p: Vector3, radius: float, height: float, desi
 		z0 = floori((p.z - reach + _half) / CELL)
 		z1 = floori((p.z + reach + _half) / CELL) + 1
 	var checked := 0
+	var deepest := 0.0
 	for z in range(maxi(z0, 0), mini(z1, _grid_w)):
 		for x in range(maxi(x0, 0), mini(x1, _grid_w)):
 			var j := _head[z * _grid_w + x]
@@ -1793,6 +1798,9 @@ func _separation(i: int, on: int, p: Vector3, radius: float, height: float, desi
 						var mine := minf(share * OVERSHOOT, 1.0)
 						if not shoves_it:
 							_give = maxf(_give, minf(share * 2.0, 1.0))
+							if deep > deepest:
+								deepest = deep
+								_flee = vel[j]
 						_shift_x += dx * deep * mine
 						_shift_z += dz * deep * mine
 					if big and other < radius and theirs < UNMOVABLE:
