@@ -14,6 +14,8 @@ uniform float front = 1000.0;
 uniform float charge : hint_range(0.0, 1.0) = 1.0;
 // 0 to 1: it thins and breaks into drops.
 uniform float dry : hint_range(0.0, 1.0) = 0.0;
+// 0: a bolt, lumpy and torn; 1: an even thread (ThrowCharge).
+uniform float even : hint_range(0.0, 1.0) = 0.0;
 // How far the hand has moved since the strike: the near end stays on it.
 uniform vec3 pull = vec3(0.0);
 
@@ -59,7 +61,7 @@ void fragment() {
 	// Lumps of liquid race along it; drying, it thins between them and only drops are left.
 	float lumps = ripple(along * 3.2 - clock * 14.0, clock * 2.0 + 7.0);
 	float edge = ripple(along * 9.0 - clock * 20.0, a * 0.8);
-	float radius = 0.55 + 0.75 * lumps + 0.36 * (edge - 0.5);
+	float radius = mix(0.55 + 0.75 * lumps + 0.36 * (edge - 0.5), 0.85 + 0.2 * lumps, even);
 	radius *= sqrt(clamp(left / 0.4, 0.0, 1.0));
 	radius -= dry * (0.35 + 1.7 * ripple(along * 4.5, 3.0));
 	float inside = radius - abs(a);

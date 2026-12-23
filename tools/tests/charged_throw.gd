@@ -249,7 +249,12 @@ func _check_look() -> void:
 		told += int(glow.advance(DT, pole, minf(i / 40.0, 1.0), true))
 	_check("it says once that it is full", told, 1)
 	_check("the liquid is all the way to the blade", float(glow._look.get_shader_parameter("front")) > 100.0, true)
-	_check("... and lightning runs in it", float(glow._look.get_shader_parameter("charge")) > 0.5, true)
+	_check("... and a light runs in it", float(glow._look.get_shader_parameter("charge")) > 0.2, true)
+	var before := glow._strands.basis.orthonormalized()
+	for i in 60:
+		glow.advance(DT, pole, 1.0, true)
+	var turned := before.get_rotation_quaternion().angle_to(glow._strands.basis.orthonormalized().get_rotation_quaternion())
+	_check("the threads turn slowly round the shaft (%.2f rad/s)" % turned, turned > 0.3 and turned < 1.5, true)
 	for i in 20:
 		glow.advance(DT, pole, 0.0, false)
 	_check("thrown, it is gone", glow.visible, false)
