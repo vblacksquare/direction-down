@@ -13,6 +13,8 @@ signal leave_requested
 signal connect_requested(address: String)
 signal quit_requested
 
+## Commands for everyone (CommandDef.everyone) from those who may not command the server.
+var _limit := RateLimit.new(3.0, 0.5, 0.5)
 ## Server: what the commands changed for everybody, and whether there is anything to tell the players who come.
 var cheats: Cheats
 var _changed := false
@@ -92,6 +94,8 @@ func command(line: String, peer: int) -> Variant:
 	if not allowed(peer, def):
 		print("[server] refused the console to peer %d" % peer)
 		return Commands.error("CONSOLE_DENIED")
+	if def and def.everyone and not allowed(peer, null) and not _limit.allow(peer):
+		return Commands.error("CHAT_SLOW")
 	if def == null or def.side != "server":
 		return Commands.error("CONSOLE_UNKNOWN", [given[0][0]])
 	var world := ModMessages.world
@@ -102,9 +106,12 @@ func command(line: String, peer: int) -> Variant:
 
 
 ## The host of a local server; on a server started with --cheats everybody, but for commands that are the host's alone.
+## A command for everyone is anybody's.
 func allowed(peer: int, def: CommandDef) -> bool:
 	var world := ModMessages.world
 	if world and world.lobby and world.lobby.members.get(peer, {}).get("host", false):
+		return true
+	if def and def.everyone and not def.host_only:
 		return true
 	return Net.has_arg("cheats") and not (def and def.host_only)
 

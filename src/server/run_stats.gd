@@ -30,6 +30,10 @@ var _players: Dictionary = {}
 var _names: Dictionary = {}
 ## Tells one run from another in the players' profiles.
 var run_id := ""
+## What achievements count beyond the numbers here.
+var facts: RunFacts
+## What the players come across, for their journals.
+var journal: RunJournal
 
 
 func _init(p_world: World) -> void:
@@ -41,12 +45,16 @@ func _init(p_world: World) -> void:
 	Hooks.on("item.taken", _on_item_taken, EARLY)
 	Hooks.on("boss.killed", _on_boss_killed, EARLY)
 	Hooks.on("effect.apply", _on_effect, LATE)
+	facts = RunFacts.new(world)
+	journal = RunJournal.new(world)
 	_new_id()
 
 
 func clear() -> void:
 	_players.clear()
 	_names.clear()
+	facts.clear()
+	journal.clear()
 	_new_id()
 
 
@@ -56,6 +64,7 @@ func _new_id() -> void:
 
 ## Time in the run, for everybody who has been more than a late joiner watching.
 func tick(delta: float) -> void:
+	journal.tick(delta)
 	for p: Player in world.players.values():
 		if p.waiting:
 			continue
@@ -84,7 +93,8 @@ func record_for(peer: int, over: bool, won: bool) -> Dictionary:
 		"enemies_killed": _bounded(rec.enemies_killed), "bosses_beaten": _bounded(rec.bosses_beaten),
 		# Counted by the profile like the two above: this run, and its win, by difficulty and by modifier.
 		"difficulty_runs": {RunOptions.difficulty: 1}, "difficulty_wins": {RunOptions.difficulty: 1} if won else {},
-		"modifier_runs": _once(RunOptions.modifiers), "modifier_wins": _once(RunOptions.modifiers) if won else {}}
+		"modifier_runs": _once(RunOptions.modifiers), "modifier_wins": _once(RunOptions.modifiers) if won else {},
+		"facts": facts.record(p, rec, won)}
 	# A mode that does not count (GameModeDef.records) leaves the player's totals alone.
 	if not GameModeDef.now().records:
 		return {}

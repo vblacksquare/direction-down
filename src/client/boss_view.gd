@@ -8,6 +8,9 @@ extends Node3D
 const LIFT := 0.15
 const POINT_COLOR := Color(1.0, 0.72, 0.15)
 const RING_WIDTH := 0.35
+## The rim of a safe circle: warm, as the lamps of the planet's own are; the danger colour is for danger alone.
+const SAFE_COLOR := Color(1.0, 0.68, 0.24)
+const SAFE_SHADER := preload("res://src/client/telegraph_safe.gdshader")
 const SEGMENTS := 48
 ## How much a blow that flings people shakes the view next to it, and how many metres past its rim it is felt.
 const JOLT := 0.8
@@ -74,7 +77,8 @@ func apply(p_state: Dictionary) -> void:
 		_animate(before)
 		Hooks.emit("boss.changed", {"world": world, "stage": stage, "def_id": state.def_id, "phase": state.phase,
 			"phases": state.phases})
-	Music.set_boss(stage in ["arriving", "fight"])
+	var boss: EnemyDef = Content.enemies.get(state.def_id)
+	Music.set_boss(stage in ["arriving", "fight"], str(boss.boss.get("music", Music.BOSS)) if boss else Music.BOSS)
 	if stage in ["idle", "dead"]:
 		end_telegraphs(telegraphs.keys())
 
@@ -92,7 +96,21 @@ func prompt(p: Player) -> String:
 	if Vector2(p.position.x - at.x, p.position.z - at.z).length() > Dials.of("boss_activate_range") \
 			or absf(p.position.y - at.y) > 3.0:
 		return ""
-	return tr("HUD_BOSS_ACTIVATE") % Binds.hint("interact")
+	var key := Binds.hint("interact")
+	# The planet names who waits here, unless several may.
+	var waiting := BossFight.bosses(PlanetDef.current.id if PlanetDef.current else "")
+	if waiting.size() == 1:
+		var def: EnemyDef = Content.enemies.get(waiting[0])
+		return tr("HUD_BOSS_ACTIVATE_NAMED") % [key, tr(def.name_key)]
+	return tr("HUD_BOSS_ACTIVATE") % key
+
+
+## The currents of the attacks under way at `feet`, m/s: what the server carries a body with (EnemyAttacks).
+func current_at(feet: Vector3) -> Vector3:
+	var out := Vector3.ZERO
+	for entry: Dictionary in telegraphs.values():
+		out += EnemyAttacks.current_of(entry.data, feet)
+	return out
 
 
 ## Where the boss is drawn now, or null.
@@ -180,6 +198,8 @@ func add_telegraph(data: Dictionary) -> void:
 				growing.scale = Vector3(0.01, 1.0, 0.01)
 				fill.add_child(growing)
 	entry.fill = fill
+	if not (data.get("safe", []) as Array).is_empty():
+		_cut_safe(data.safe, node)
 	_animate_attack(data)
 
 
@@ -202,6 +222,33 @@ func _warn_hands(data: Dictionary) -> void:
 	var reach := float(data.reach if data.shape == "cone" else data.radius) + 3.0
 	if (data.points as Array).any(func(at: Vector3) -> bool: return p.position.distance_to(at) <= reach):
 		Rumble.play("warning")
+
+
+## Leaves the safe circles of a telegraph out of its red, and rims each with the warm of a lamp.
+func _cut_safe(safe: Array, node: Node3D) -> void:
+	var circles := PackedVector3Array()
+	for s: Array in safe.slice(0, 24):
+		circles.append(Vector3((s[0] as Vector3).x, (s[0] as Vector3).z, float(s[1])))
+	while circles.size() < 24:
+		circles.append(Vector3.ZERO)
+	for mi: MeshInstance3D in node.find_children("*", "MeshInstance3D", true, false):
+		var red := mi.material_override if mi.material_override else (mi.mesh.surface_get_material(0) if mi.mesh else null)
+		if red is StandardMaterial3D:
+			var cut := ShaderMaterial.new()
+			cut.shader = SAFE_SHADER
+			cut.set_shader_parameter("color", (red as StandardMaterial3D).albedo_color)
+			cut.set_shader_parameter("safe", circles)
+			mi.material_override = cut
+	for s: Array in safe:
+		var at: Vector3 = s[0]
+		var rim := sector(float(s[1]) - RING_WIDTH, float(s[1]), PI, 0.9)
+		(rim.mesh.surface_get_material(0) as StandardMaterial3D).albedo_color = Color(SAFE_COLOR, 0.9)
+		rim.position = at + Vector3(0.0, LIFT + 0.05, 0.0)
+		node.add_child(rim)
+		var light := sector(0.0, float(s[1]), PI, 0.16)
+		(light.mesh.surface_get_material(0) as StandardMaterial3D).albedo_color = Color(SAFE_COLOR, 0.16)
+		light.position = at + Vector3(0.0, LIFT + 0.03, 0.0)
+		node.add_child(light)
 
 
 ## A mod's shape: its outline round every point, and the same growing to it.
@@ -283,9 +330,14 @@ func _process(delta: float) -> void:
 			if def:
 				world.tracks.blow(def, entry.data)
 				_jolt(def, entry.data)
+				if def.strike_view.is_valid():
+					def.strike_view.call(world, entry.data)
 		if entry.node == null:
 			continue
 		var data: Dictionary = entry.data
+		# A sea over the ground the attack lies on: its marks float on it. A beam keeps the height it burns at.
+		if world.level.tide and entry.beams == null:
+			(entry.node as Node3D).position.y = maxf(world.level.tide.height - (data.points[0] as Vector3).y, 0.0)
 		if entry.vines:
 			(entry.vines as GrabVines).draw(entry.time)
 		if entry.wave and entry.time >= data.windup:
@@ -305,7 +357,7 @@ func _process(delta: float) -> void:
 
 ## A blow that flings people shakes the ground: the view of a player near it, and a ring of dust where it fell.
 func _jolt(def: EnemyAttackDef, data: Dictionary) -> void:
-	if world.is_bot or def.knock <= 0.0 or data.shape == "vines":
+	if world.is_bot or def.knock == 0.0 or data.shape == "vines":
 		return
 	var p: Player = world.local_player
 	for at: Vector3 in data.points:
@@ -377,11 +429,13 @@ func _announce(before: Dictionary) -> void:
 	var boss_name := tr(def.name_key) if def else ""
 	if stage == "arriving":
 		world.hud.toast(tr("HUD_BOSS_ARRIVES") % boss_name, Palette.DANGER)
-		Sfx.play("boss_roar")
+		Sfx.play(str(def.boss.get("roar", "boss_roar")) if def else "boss_roar")
 		Rumble.play("roar")
+		if def and def.boss.has("line_key"):
+			world.hud.toast(tr(def.boss.line_key))
 	elif stage == "fight" and state.phase > 1 and state.phase != before.phase:
 		world.hud.toast(tr("HUD_BOSS_PHASE_UP") % boss_name, Palette.DANGER)
-		Sfx.play("boss_roar")
+		Sfx.play(str(def.boss.get("roar", "boss_roar")) if def else "boss_roar")
 		Rumble.play("roar")
 	elif stage == "dead":
 		world.hud.toast(tr("HUD_BOSS_DEFEATED") % boss_name)

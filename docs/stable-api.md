@@ -46,6 +46,8 @@ another enemy after the first one's death: compare `gen` before using one you ke
 | `var thrown: ThrownWeapons` | Server: ThrownWeapons |
 | `var objects: MapObjects` | MapObjects |
 | `var pickups: Pickups` | Pickups |
+| `var pings: Pings` | Pings: the marks of the group |
+| `var chat: Chat` | Chat, or null in a world without one |
 | `var boss_fight: BossFight` | Server: BossFight |
 | `var enemy_attacks: EnemyAttacks` | Server: EnemyAttacks |
 | `var evacuation: Evacuation` | Server: Evacuation |
@@ -68,6 +70,11 @@ another enemy after the first one's death: compare `gen` before using one you ke
 | `func take_item(p: Player, item_id: String, count: int = 1) -> bool` | Server: takes copies of an item away from a player; false if they do not have so many |
 | `func set_character(p: Player, character_id: String) -> void` | Server: makes a player another character, with its starting items only |
 | `func alive_player_count() -> int` | Players alive |
+| `func alive_player_targets() -> Array` | Server: `[peer, position]` of every living player |
+| `func call_tide(height: float, seconds: float = 6.0) -> bool` | Server: calls the sea to a height over some seconds; false on a level without a tide |
+| `func release_tide(seconds: float = 8.0) -> bool` | Server: gives a called sea back to its clock |
+| `func current_at(feet: Vector3) -> Vector3` | Metres a second the water and the attacks under way drag whoever stands there |
+| `func evacuation_state() -> Dictionary` | The evacuation as this side knows it: its stage, landing zone and votes to fly home |
 | `func run_player_count() -> int` | Players taking part in the run, the dead too |
 | `func pick_enemy_spawn_point() -> Variant` | Server: a place out of the players' sight, or null |
 | `func encode_ref(r: Dictionary) -> int` | A body reference as one number, for an event |
@@ -292,6 +299,38 @@ Client: visual effects by id, see `api.vfx`.
 | `func remove(id: int) -> void` | Server: takes one off the map |
 | `func price_of(p: Player, object: Dictionary) -> Dictionary` | `{currency, price}` for a player ("object.price") |
 | `func roll_item(tier: String, weights: Dictionary, without: Array = []) -> String` | Server: draws an item as a chest would |
+
+### Pings
+
+`world.pings`, on server and clients.
+
+| Member | |
+| --- | --- |
+| `var list: Dictionary` | Id -> {id, owner, name, color, kind, ref, position, data, claims, until} |
+| `func mark(kind: String, position: Vector3, ref: String = "", data: Dictionary = {}, by: String = "", seconds: float = -1.0) -> int` | Server: a mark of the game's or a mod's own, seen by everyone; returns its id |
+| `func remove(id: int) -> void` | Server: takes one away |
+| `func press(peer: int, origin: Vector3, dir: Vector3) -> int` | Server: what a player's press of the key does |
+| `func position_of(mark: Dictionary) -> Vector3` | Where a mark is now |
+| `func label_of(mark: Dictionary) -> String` | Its words, on a client |
+| `static func color_of(mark: Dictionary) -> Color` | The colour it is drawn with |
+| `static func along(origin: Vector3, dir: Vector3, center: Vector3, radius: float) -> float` | For a kind's `find`: how far along the ray a point lies, -1 if the ray passes it by |
+| `func enemy_spot(slot: int, gen: int) -> Variant` | Where the feet of an enemy are, or null once it is gone |
+| `func boss_waits() -> bool` | Whether the boss has not been called yet |
+
+### Chat
+
+`world.chat`, on server and clients.
+
+| Member | |
+| --- | --- |
+| `func system(key: String, values: Array = [], but: int = 0) -> void` | Server: a notice to everyone, a translation key and what fills its "%s" |
+| `func tell(peer: int, key: String, values: Array = []) -> void` | ... to one player |
+| `func say(peer: int, text: String) -> bool` | Server: a line as if the player had typed it |
+| `func say_phrase(peer: int, id: String) -> bool` | Server: ... a quick phrase |
+| `func note(text: String, failed: bool = false) -> void` | Client: a line only this computer sees |
+| `var lines: Array[Dictionary]` | Client: what is in the chat, oldest first |
+| `func is_muted(player_name: String) -> bool` | Client: whether this computer mutes a player |
+| `static func clean(text: String) -> String` | A text without control and formatting characters |
 
 ### Pickups
 

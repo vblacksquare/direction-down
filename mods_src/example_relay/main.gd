@@ -19,7 +19,7 @@ var _round := 0
 
 func _mod_init() -> void:
 	# No bosses: the planet has no boss point at all.
-	api.planet({"id": PLANET, "journey_order": 120, "bosses": []})
+	api.planet({"id": PLANET, "journey_order": 120, "boss": []})
 	# Placed on its planet only.
 	api.map_object({"id": BEACON, "count": COUNT, "planets": [PLANET], "placement": _spot, "mark": "altar", "glow": COLOR,
 		"body_size": Vector3(0.8, 2.4, 0.8), "bot": false, "can_use": _refuse, "hint": _hint})

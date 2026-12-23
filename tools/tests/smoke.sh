@@ -12,6 +12,7 @@ work=$(mktemp -d "${TMPDIR:-/tmp}/ddsmoke.XXXXXX")
 logs=${TEST_LOGS:-$work}
 mkdir -p "$logs"
 trap 'stop_match; rm -rf "$work"' EXIT
+use_home "$work/home"
 
 fail() {
 	echo "smoke: FAILED: $1"

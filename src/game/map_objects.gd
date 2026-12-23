@@ -479,7 +479,8 @@ func roll_item(tier: String, weights: Dictionary, without: Array = []) -> String
 		return ctx.item
 	var cards := {}  # pack -> rarity -> [ItemDef]
 	for def: ItemDef in Content.items.values():
-		if def.chest_allowed and def.id not in without and float(ctx.packs.get(def.pack, 0.0)) > 0.0 and float(ctx.rarities.get(def.rarity, 0.0)) > 0.0:
+		if def.chest_allowed and def.id not in without and float(ctx.packs.get(def.pack, 0.0)) > 0.0 \
+				and float(ctx.rarities.get(def.rarity, 0.0)) > 0.0 and world.unlocks.allows_item(def.id):
 			var of_pack: Dictionary = cards.get_or_add(def.pack, {})
 			(of_pack.get_or_add(def.rarity, []) as Array).append(def)
 	if cards.is_empty():

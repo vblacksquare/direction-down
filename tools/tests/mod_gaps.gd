@@ -117,7 +117,7 @@ func _check_damage_type() -> void:
 
 func _check_boss() -> void:
 	var fight := _world.boss_fight
-	_check("a planet may have no boss point", [PlanetDef.current.id, BossFight.bosses(), BossFight.has_point()],
+	_check("a planet may have no boss point", [PlanetDef.current.id, BossFight.bosses(PlanetDef.current.id), BossFight.has_point()],
 		["example_relay", [] as Array[String], false])
 	var relay := PlanetDef.current
 	PlanetDef.current = null

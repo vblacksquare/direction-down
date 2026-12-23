@@ -49,7 +49,8 @@ look on them.
 Tests: `tools/tests/run_all.sh` runs every headless check in `tools/tests/` in parallel (some of them:
 `tools/tests/run_all.sh movement level`); `tools/tests/smoke.sh` plays a match with two bots,
 `tools/tests/bench.sh` times the server with 300 enemies, and `tools/test_mod_download.sh` checks the modpack
-download and join, against a local mock of GitHub. CI, releases and exports: [docs/building.md](docs/building.md).
+download and join, against a local mock of GitHub. All of them run the game in a temporary `HOME`, so none reads or
+writes your settings and profile. CI, releases and exports: [docs/building.md](docs/building.md).
 
 What of the first version's spec is in, and what nobody has seen yet: [docs/v1-status.md](docs/v1-status.md).
 
@@ -160,6 +161,15 @@ A dedicated server has no host: it takes them from `server.cfg` and its argument
 average. Over it, the server eases off a level at a time: the director spawns less often and far enemies think
 less often; with room again, both come back. Only the server's start sets it, not the lobby.
 
+**Finding servers.** "Серверы" in the main menu lists the favourites (with names of your own), the servers joined
+lately and those of the local network, each with its state and ping; a new one is added by address there too. The
+list of this computer is in `user://servers.cfg` (`--servers=PATH`). A server answers the question "who is there"
+on the first free UDP port of 26990–26999: its name (`"server_name"` in `"settings"`, or `--server-name=NAME`), how
+many play, the mode, level, difficulty, version and mods. `"announce": false` or `--no-announce` turns that off; a
+server on the internet needs these ports open as well for those who saved it to see its state (joining needs only
+the game port). The client asks the local network by broadcast, and beyond it only the servers the player saved.
+When joining fails the game says why and offers to try again.
+
 The local server listens on every network interface, so friends in the same network connect to the address the
 lobby shows (the system firewall may ask once). It exits after 30 s with nobody connected, or after 10 minutes
 if the last player of a run was lost without a goodbye (a crash, a dead connection) and may come back.
@@ -216,7 +226,7 @@ takes a copy of a card and gives another of the same rarity. Cards come in three
 Ground enemies head straight for their player while the way is clear. When a wall, a drop they can't climb or a
 platform is in the way, they follow a path field shared by the whole swarm: one search for each group of nearby
 players and kind of body, not one per enemy. Spiders climb walls (and walk round very tall ones), golems and the
-boss keep to gaps wide enough for them, wisps fly over. `godot --headless --path . --script
+boss keep to gaps wide enough for them, wisps fly over. `HOME=$(mktemp -d) godot --headless --path . --script
 res://tools/tests/run.gd -- res://tools/measure_reach.gd` measures how many enemies reach a player in awkward
 places on real levels.
 
@@ -281,8 +291,7 @@ Main menu → Статистика shows the player's local profile: totals (run
 played), best results (longest run, highest difficulty, fastest win), runs and wins per character, the items
 ever found (others as silhouettes), enemies killed by type and bosses beaten. It also keeps the last chosen
 name and character, which the menu starts with, and counts runs and wins by difficulty and modifier and the planets
-cleared. Nothing in it affects play: there are no unlocks, only an empty
-`unlocks` section reserved for them, keyed by `<mod id>:<name>`.
+cleared.
 
 It is `user://profile.json`, readable JSON with a `version` for migrations (`src/client/profile.gd`). Writes go
 to a temporary file that is renamed over the profile, the state before stays in `profile.json.bak`, and a file
@@ -292,6 +301,31 @@ version of the game is shown and never overwritten.
 The server sends every player its own record of the run every 5 s and at its end, so a run left early still
 counts (up to the last record; a run left in its first 5 s does not). A run is counted once, also after leaving
 and coming back to it. A player who only watched (joined too late) gets nothing.
+
+## Achievements and unlocks
+
+Only unlocks last between runs: there is no permanent growth of power. Main menu → Достижения (also in the pause menu)
+lists what there is to earn, the progress and what each one opens; secret ones are only counted until earned. What
+opens: trade-off cards that then may come out of chests («Пак обетов»), other starting kits and colours for the three
+characters (in the character selection), and run modifiers (in the lobby). The characters, their usual kits and the
+other cards are open from the start.
+
+Unlocks belong to the player's profile. In co-op a closed card or modifier is in the match if at least one player
+has it open; kits and skins are each player's own. The server does not try to prove what a client says it has earned.
+The console command `unlocks open|close|reset|list` opens or closes everything for testing without touching the
+profile. Definitions: `mods/core/unlocks.gd`; for mods see "Achievements and unlocks" in `docs/modding.md`.
+
+## Journal
+
+Main menu → Журнал (also in the pause menu) keeps what the player has come across, between runs: the creatures met,
+with a few lines about each, how many were killed and what they were seen carrying; the cards (the item browser); the
+planets and places visited; and the records that tell the story, 23 of them in the base game. What has not been met
+is a blank line, and a whole page is walked with the keys or a gamepad.
+
+Records are found by what happens (a first landing, a planet cleared, a boss beaten, an altar used, a fall, a
+revival) and at the stone of the ancients: one stands on every level far from the landing, and each reading gives the
+next record. Content: `mods/core/journal.gd`, texts in `mods/core/lang/ru.json`, the stone's model is built by
+`tools/blender/build_journal.py`.
 
 ## Spectating
 

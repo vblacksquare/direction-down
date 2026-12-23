@@ -25,6 +25,8 @@ var _throws := false
 var _spear: Node3D  # on its way back
 var _return: GhostReturn
 var hero: Node3D
+## The colours the hero wears.
+var skin: SkinDef
 var _model_path := ""
 var animator: PlayerAnimator
 var camera: Camera3D
@@ -62,6 +64,17 @@ func _ready() -> void:
 	_place()
 
 
+## The hero in other colours, null for the usual ones.
+func dress(wear: SkinDef) -> void:
+	if wear == skin:
+		return
+	skin = wear
+	var path := _model_path
+	_model_path = ""
+	if path != "":
+		show_model(path)
+
+
 ## Puts the character with this model (Models.path_of) on the pedestal.
 func show_model(path: String) -> void:
 	if path == _model_path:
@@ -75,9 +88,10 @@ func show_model(path: String) -> void:
 	if hero:
 		hero.queue_free()
 	animator = null
-	hero = Models.player(Palette.solid(Palette.PLAYER_BODY), Palette.glow(Palette.PLAYER_NEON, 2.5), path)
+	hero = Models.player(Palette.solid(Palette.PLAYER_BODY), Skins.neon(skin), path)
 	if hero == null:
 		return
+	Skins.paint(hero, skin)
 	_pivot.add_child(hero)
 	Models.set_ghost_presence(hero, 1.0)
 	if Accessories.showing_all():

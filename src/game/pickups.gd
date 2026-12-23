@@ -40,8 +40,13 @@ static func can_drop(character_id: String, item_id: String) -> bool:
 	var def: ItemDef = Content.items.get(item_id)
 	if def == null or def.hidden or def.innate or not def.droppable:
 		return false
+	if def.ability == "":
+		return true
+	for kit: KitDef in Content.kits.values():
+		if kit.character == character_id and kit.items.has(item_id):
+			return false
 	var character := Content.character(character_id)
-	return not (character and character.items.has(item_id) and def.ability != "")
+	return not (character and character.items.has(item_id))
 
 
 ## The nearest pickup within max_dist that has landed, or {}.

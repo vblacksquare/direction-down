@@ -109,6 +109,7 @@ static func register(api: ModApi) -> void:
 	api.planet({"id": ID, "atmosphere": AIR, "rules": RULES, "common_pieces": false, "blocks": DIR,
 		"textures": DIR + "/textures", "scatter": DIR + "/scatter", "vista": DIR + "/vista", "tide": TIDE,
 		"ambience": AMBIENCE, "ambient_life": LIFE,
+		"boss": "drowned_keeper",
 		"weather": {"clear": 2.0, "rain": 4.0, "storm": 2.5}, "shape": shape})
 	_surroundings(api)
 

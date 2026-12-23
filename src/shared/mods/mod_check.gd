@@ -53,9 +53,9 @@ static func run(subscriptions: Array) -> Array[String]:
 		if def.currency != "" and not Content.currencies.has(def.currency):
 			out.append(_unknown(def.mod_id, "map object " + def.id, "currency", def.currency, Content.currencies.keys()))
 	for def: PlanetDef in Content.planets.values():
-		for boss: Variant in (def.bosses if def.bosses != null else []):
-			if not Content.enemies.has(str(boss)):
-				out.append(_unknown(def.mod_id, "planet " + def.id, "boss", str(boss), Content.enemies.keys()))
+		for boss: String in def.bosses:
+			if not Content.enemies.has(boss):
+				out.append(_unknown(def.mod_id, "planet " + def.id, "boss", boss, Content.enemies.keys()))
 	for def: CharacterDef in Content.characters.values():
 		for item_id: String in def.items:
 			if not Content.items.has(item_id):

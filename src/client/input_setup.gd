@@ -14,7 +14,8 @@ static var pad_defaults: Dictionary = {}
 ## The gamepad defaults (Binds.pad_named; the movement is the left stick). The console needs a keyboard and the
 ## free cursor a mouse (the character sheet does its job), so they have none.
 const PAD := {"jump": "a", "crouch": "b", "interact": "x", "sprint": "l3", "reload": "r3", "stat_sheet": "view",
-	"drop_item": "x", "pause": "dpad_up", "zone_confirm": "rt", "zone_cancel": "lt", "pad_wheel": "lb"}
+	"drop_item": "x", "pause": "dpad_up", "ping": "dpad_right",
+	"phrase_wheel": "dpad_left", "zone_confirm": "rt", "zone_cancel": "lt", "pad_wheel": "lb"}
 const MOVES := {"move_forward": [JOY_AXIS_LEFT_Y, -1.0], "move_back": [JOY_AXIS_LEFT_Y, 1.0],
 	"move_left": [JOY_AXIS_LEFT_X, -1.0], "move_right": [JOY_AXIS_LEFT_X, 1.0]}
 
@@ -34,7 +35,10 @@ static func apply() -> void:
 	_key("drop_item", KEY_G)
 	_key("pause", KEY_P)
 	_key("console", KEY_QUOTELEFT)
+	_key(ChatView.ACTION, KEY_ENTER)
+	_key(PhraseWheel.ACTION, KEY_T)
 	_key("toggle_mouse", KEY_ESCAPE)
+	_mouse(Pings.ACTION, "mouse_middle")
 	_mouse(ZoneAim.CONFIRM, "mouse_left")
 	_mouse(ZoneAim.CANCEL, "mouse_right")
 	_ensure(PadWheel.ACTION)
@@ -88,7 +92,7 @@ static func apply_mods() -> void:
 		Binds.set_event(a, Binds.decode(Settings.bindings[a]) if Settings.bindings.has(a) else defaults[a])
 		# A button of its own if it asks for a free one, else one of the d-pad's; without one it is on the wheel.
 		var pad: InputEvent = null
-		for name: String in [def.pad, "dpad_left", "dpad_right"]:
+		for name: String in [def.pad, "dpad_down", "dpad_left", "dpad_right"]:
 			var candidate := Binds.pad_named(name)
 			if candidate and Binds.pad_with(candidate) in ["", a]:
 				pad = candidate

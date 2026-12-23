@@ -6,15 +6,15 @@ class_name Graphics
 ## The settings a preset sets. "high" is the look the game always had, and the default.
 const PRESET_KEYS: Array[String] = ["grass_density", "scatter_density", "detail_distance", "far_scenery",
 	"shadows", "ssao", "volumetric_fog", "bloom", "render_scale", "antialiasing",
-	"outlines", "particle_amount", "ambient_life"]
+	"outlines", "particle_amount", "ambient_life", "thrown_bodies"]
 const PRESET_ORDER: Array[String] = ["low", "medium", "high"]
 const PRESETS := {
 	"low": {"grass_density": 0.3, "scatter_density": 0.35, "detail_distance": 0.5, "far_scenery": false,
 		"shadows": 0, "ssao": false, "volumetric_fog": false, "bloom": false, "render_scale": 0.7, "antialiasing": 0,
-		"outlines": false, "particle_amount": 0.35, "ambient_life": false},
+		"outlines": false, "particle_amount": 0.35, "ambient_life": false, "thrown_bodies": 0.0},
 	"medium": {"grass_density": 0.6, "scatter_density": 0.7, "detail_distance": 0.75, "far_scenery": true,
 		"shadows": 1, "ssao": false, "volumetric_fog": false, "bloom": true, "render_scale": 0.85, "antialiasing": 1,
-		"outlines": true, "particle_amount": 0.7, "ambient_life": true},
+		"outlines": true, "particle_amount": 0.7, "ambient_life": true, "thrown_bodies": 0.5},
 	"high": {},  # the defaults of Settings.SCHEMA
 }
 const CUSTOM := "custom"

@@ -14,6 +14,7 @@ static func list() -> Array[CommandDef]:
 		["mods", "", func(ctx: Dictionary) -> String: return _lines(ModDev.command(ctx.console, "mods", ""))],
 		["reload", "mod?:word", func(ctx: Dictionary) -> String:
 			return _lines(ModDev.command(ctx.console, "reload", "" if ctx.args.mod == null else str(ctx.args.mod)))],
+		["unlocks", "what?:open|close|reset|list", _unlocks],
 		["connect", "address:word", func(ctx: Dictionary) -> void: ctx.console.connect_requested.emit(ctx.args.address)],
 		["disconnect", "", func(ctx: Dictionary) -> void: ctx.console.leave_requested.emit()],
 		["quit", "", func(ctx: Dictionary) -> void: ctx.console.quit_requested.emit()],
@@ -24,6 +25,23 @@ static func list() -> Array[CommandDef]:
 
 static func _lines(lines: Array) -> String:
 	return "\n".join(lines.map(Commands.text_of))
+## For testing: everything open or everything closed for as long as the game runs, without touching the profile.
+static func _unlocks(ctx: Dictionary) -> String:
+	var what := str(ctx.args.what) if ctx.args.what != null else "list"
+	if what != "list":
+		# [the override, what to say]
+		var switch: Array = {"open": ["open", "CONSOLE_UNLOCKS_OPEN"], "close": ["closed", "CONSOLE_UNLOCKS_CLOSE"],
+			"reset": ["", "CONSOLE_UNLOCKS_RESET"]}[what]
+		Achievements.override = switch[0]
+		Achievements.send_claim()
+		Hooks.emit("unlocks.changed", {})
+		return String(TranslationServer.translate(switch[1]))
+	var lines := PackedStringArray()
+	for def: AchievementDef in Achievements.all():
+		lines.append("%s %s %d/%d — %s" % ["+" if Achievements.earned(def.id) else "-", def.id,
+			mini(int(Achievements.progress(def, Profile.data)), int(def.goal)), int(def.goal),
+			Describe.label(def.name_key, def.id)])
+	return "\n".join(lines) if not lines.is_empty() else "—"
 
 
 static func _help(ctx: Dictionary) -> String:

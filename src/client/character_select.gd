@@ -62,9 +62,12 @@ func pick(id: String) -> void:
 	for card_id: String in _cards:
 		(_cards[card_id] as Button).set_pressed_no_signal(card_id == id)
 		(_cards[card_id].get_node("Mark") as Control).visible = card_id == id
+	# The pickers and buttons on the right lie nearer than the list: the pad's way to it is up from "back".
+	_back.focus_neighbor_top = _back.get_path_to(_cards[id])
 	if stage:
 		stage.set_accent(_chosen.color)
 		stage.show_model(Models.path_of(id))
+		stage.dress(Achievements.skin_of(id))
 		stage.set_thrower(Abilities.owned(_chosen.items).keys().any(func(ability: String) -> bool:
 			var weapon := (Content.abilities[ability] as AbilityDef).weapon
 			return weapon != null and weapon.kind == "throwing"))
@@ -264,7 +267,7 @@ func _card(def: CharacterDef) -> Button:
 	icons.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	icons.add_theme_constant_override("separation", 8)
 	box.add_child(icons)
-	for item: ItemDef in _shown_items(def):
+	for item: ItemDef in _shown_items(def.items):
 		icons.add_child(_icon(item.mod_id, item.id, Describe.label(item.name_key, item.id), 24.0, UiStyle.text_dim))
 	return card
 
@@ -293,10 +296,23 @@ func _fill_info() -> void:
 	var desc := tr(_chosen.desc_key)
 	if desc != _chosen.desc_key:
 		_info.add_child(_text(desc, 16, UiStyle.text))
+	# Above the abilities: the panel is long, and the choice changes what is listed under it.
+	var rows := VBoxContainer.new()
+	rows.name = "Items"
+	rows.add_theme_constant_override("separation", 10)
+	LoadoutPicker.add_to(_info, _chosen.id, stage, _fill_items.bind(rows, _chosen))
 	_info.add_child(UiTheme.rule())
-	for item: ItemDef in _shown_items(_chosen):
-		_info.add_child(_item_row(item, int(_chosen.items[item.id])))
+	_info.add_child(rows)
+	_fill_items(rows, _chosen)
 	Hooks.emit("select.picked", {"screen": self, "character": _chosen, "box": _info})
+
+
+## The abilities and cards the character starts with, those of its chosen kit if it has one.
+func _fill_items(rows: VBoxContainer, def: CharacterDef) -> void:
+	Modal.clear(rows)
+	var items := LoadoutPicker.start_items(def)
+	for item: ItemDef in _shown_items(items):
+		rows.add_child(_item_row(item, int(items[item.id])))
 
 
 ## A starting item: icon, name, key and text. A click on one whose attack can be seen makes the hero do it.
@@ -384,9 +400,9 @@ func _build_bottom() -> void:
 
 
 ## The items the character starts with that the player is told about: its weapons and passives too, though hidden elsewhere.
-func _shown_items(def: CharacterDef) -> Array[ItemDef]:
+func _shown_items(items: Dictionary) -> Array[ItemDef]:
 	var out: Array[ItemDef] = []
-	for id: String in def.items:
+	for id: String in items:
 		var item: ItemDef = Content.items.get(id)
 		if item and (not item.hidden or item.ability != "" or item.pack != ""):
 			out.append(item)

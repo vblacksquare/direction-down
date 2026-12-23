@@ -4,8 +4,8 @@ extends Modal
 ## Letters of the game's two languages, digits and what an address or a name needs.
 
 const ROWS := {
-	"en": ["1234567890", "qwertyuiop", "asdfghjkl", "zxcvbnm.-_:"],
-	"ru": ["1234567890", "йцукенгшщзхъ", "фывапролджэ", "ячсмитьбю.-_:"],
+	"en": ["1234567890", "qwertyuiop", "asdfghjkl", "zxcvbnm.-_:,?!"],
+	"ru": ["1234567890", "йцукенгшщзхъ", "фывапролджэ", "ячсмитьбю.-_:,?!"],
 }
 
 var field: LineEdit

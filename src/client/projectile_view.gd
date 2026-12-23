@@ -99,6 +99,9 @@ func hit(id: int, at: Vector3, splash: float, velocity: Vector3) -> void:
 		if def.mark != "" and world and world.tracks:
 			world.tracks.shot_hit(def, at, splash)
 	_impact(at, color, splash)
+	# A burst that lands near shakes the view.
+	if splash > 0.0:
+		CombatFeel.quake(world, at, 0.35, splash * 5.0)
 
 
 ## It turned back at `at`, to whoever fired it.

@@ -6,6 +6,8 @@
 # Usage: tools/tests/run_all.sh [-j N] [test name...]     (no names: every test)
 # Run from anywhere. GODOT=path overrides Godot, JOBS=N the number of processes (default 4),
 # TEST_LOGS=dir keeps every test's full output in that folder.
+# Every test gets a HOME of its own, so a user:// of its own. One that leaves a settings.cfg or a profile.json at
+# the default path fails: it has to name a file of its own, or it would write the owner's when run by hand.
 set -uo pipefail
 root=$(cd "$(dirname "$0")/../.." && pwd)
 source "$root/tools/tests/lib/common.sh"
@@ -42,15 +44,24 @@ pool=
 trap 'rm -rf "$work"' EXIT
 trap '[ -n "$pool" ] && kill_tree "$pool"; exit 130' INT TERM
 
+use_home "$work/home"
+
 # One import before the processes start: they must not import at the same time.
 import_project
 
 # Runs one test and leaves its report in $work/<name>.result (renamed there once complete).
 run_test() {
-	"$godot" --headless --path "$root" --script res://tools/tests/run.gd -- "res://tools/tests/$1.gd" >"$logs/$1.log" 2>&1
+	local own="$HOME/$1"
+	HOME="$own" "$godot" --headless --path "$root" --script res://tools/tests/run.gd \
+		-- "res://tools/tests/$1.gd" >"$logs/$1.log" 2>&1
 	local code=$?
+	local left
+	left=$(find "$own" 2>/dev/null | grep -E '/app_userdata/[^/]+/(settings\.cfg|profile\.json)$' | head -n 1)
 	{
-		if [ $code -eq 0 ] && ! grep -q "SCRIPT ERROR" "$logs/$1.log"; then
+		if [ -n "$left" ]; then
+			touch "$work/failed"
+			echo "$1: FAILED (wrote ${left##*/} at the default path: give the test a file of its own)"
+		elif [ $code -eq 0 ] && ! grep -q "SCRIPT ERROR" "$logs/$1.log"; then
 			echo "$1: ok"
 		else
 			touch "$work/failed"

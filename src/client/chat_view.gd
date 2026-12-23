@@ -1,0 +1,356 @@
+class_name ChatView
+extends CanvasLayer
+## The chat on screen. Closed, the last lines lie over the game for a while and fade. Its key (action "chat",
+## Enter) opens the window: the lines to scroll back through, the field to type in, the quick phrases and the
+## players to mute; Enter sends, Esc closes. The match goes on meanwhile and the hero stands still, as for the
+## console: the mouse is free, so no key moves them. It also holds the wheel of quick phrases (PhraseWheel).
+## The setting "chat" hides all of it.
+
+const ACTION := "chat"
+## Seconds a line lies on screen before it fades, and how long the fading takes.
+const STAYS := 8.0
+const FADES := 2.0
+## Lines on screen while the window is closed.
+const SHOWN := 7
+const WIDTH := 430.0
+## An answer to a command typed here is shown here too for this long.
+const ANSWERS_FOR := 3000
+
+var console: Console
+var chat: Chat
+var wheel: PhraseWheel
+## Above the lobby: the closed lines stand at the top, away from its buttons.
+var in_lobby := false
+var _feed: VBoxContainer
+var _page: Page
+var _log: RichTextLabel
+var _line: LineEdit
+var _phrases: HFlowContainer
+var _people: HFlowContainer
+## [{"label": Label, "at": msec}], oldest first.
+var _shown: Array[Dictionary] = []
+var _recapture := false
+var _answers_until := 0
+
+
+func _init(p_console: Console = null) -> void:
+	console = p_console
+	name = "ChatView"
+	layer = 9
+
+
+func _ready() -> void:
+	process_mode = Node.PROCESS_MODE_ALWAYS
+	_feed = VBoxContainer.new()
+	_feed.name = "Feed"
+	_feed.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_feed.alignment = BoxContainer.ALIGNMENT_END
+	_feed.add_theme_constant_override("separation", 2)
+	add_child(_feed)
+	_place_feed()
+	_build_page()
+	wheel = PhraseWheel.new()
+	wheel.view = self
+	add_child(wheel)
+	if console:
+		console.answered.connect(_on_answer)
+
+
+## The chat of the server this computer is on, or null when it is on none.
+func set_chat(p_chat: Chat) -> void:
+	close()
+	chat = p_chat
+	for row in _shown:
+		row.label.queue_free()
+	_shown.clear()
+	_log.clear()
+	if chat:
+		chat.added.connect(_on_line)
+		chat.people_changed.connect(_fill_people)
+
+
+func set_lobby(on: bool) -> void:
+	if in_lobby != on:
+		in_lobby = on
+		_place_feed()
+
+
+static func enabled() -> bool:
+	return bool(Settings.values.get("chat", true))
+
+
+func is_open() -> bool:
+	return _page.visible
+
+
+func open() -> void:
+	if chat == null or not enabled() or is_open():
+		return
+	wheel.close()
+	_page.visible = true
+	_recapture = Input.mouse_mode == Input.MOUSE_MODE_CAPTURED
+	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	_set_hud(true)
+	_fill_phrases()
+	_fill_people()
+	_line.grab_focus()
+	_log.scroll_to_line(maxi(_log.get_line_count() - 1, 0))
+
+
+func close() -> void:
+	if _page == null or not is_open():
+		return
+	_page.visible = false
+	_line.release_focus()
+	_line.clear()
+	_set_hud(false)
+	var world := ModMessages.world
+	if _recapture and world and not world.run_over and not (world.hud and world.hud.menu_open):
+		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+	_recapture = false
+
+
+## Sends what is typed and closes; a line that starts with "/" is a command of the console.
+func submit(text: String) -> void:
+	var line := text.strip_edges()
+	if line.begins_with("/") and line.length() > 1 and console:
+		_answers_until = Time.get_ticks_msec() + ANSWERS_FOR
+		chat.note(line)
+		console.submit(line.substr(1))
+	elif line != "":
+		chat.send(line)
+	close()
+
+
+func say_phrase(id: String) -> void:
+	if chat and enabled():
+		chat.send_phrase(id)
+
+
+## The lines as they are on screen now, for tests.
+func feed_lines() -> PackedStringArray:
+	var out: PackedStringArray = []
+	for row in _shown:
+		if row.label.visible:
+			out.append(row.label.text)
+	return out
+
+
+static func colour_of(line: Dictionary) -> Color:
+	match line.kind:
+		"system":
+			return UiStyle.text_dim
+		"error":
+			return UiStyle.blood.lightened(0.25)
+		"note":
+			return UiStyle.spirit
+		_:
+			return UiStyle.bone
+
+
+static func written(line: Dictionary) -> String:
+	var words := Chat.text_of(line)
+	return "%s: %s" % [line.name, words] if line.kind in ["say", "phrase"] else words
+
+
+func _on_line(line: Dictionary) -> void:
+	var colour := colour_of(line)
+	_log.push_color(colour)
+	_log.add_text(written(line) + "\n")
+	_log.pop()
+	var label := Label.new()
+	label.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
+	label.text = written(line)
+	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	label.custom_minimum_size.x = WIDTH
+	label.add_theme_font_size_override("font_size", 15)
+	label.add_theme_color_override("font_color", colour)
+	label.add_theme_color_override("font_outline_color", UiStyle.ink)
+	label.add_theme_constant_override("outline_size", 5)
+	_feed.add_child(label)
+	_shown.append({"label": label, "at": line.at})
+	while _shown.size() > SHOWN:
+		_shown.pop_front().label.queue_free()
+
+
+func _on_answer(text: String, failed: bool) -> void:
+	if chat and Time.get_ticks_msec() < _answers_until:
+		chat.note(text, failed)
+
+
+func _process(_delta: float) -> void:
+	var on := chat != null and enabled()
+	_feed.visible = on and not is_open()
+	if not on:
+		close()
+		return
+	var now := Time.get_ticks_msec()
+	for row in _shown:
+		var age := (now - int(row.at)) / 1000.0
+		row.label.modulate.a = clampf((STAYS + FADES - age) / FADES, 0.0, 1.0)
+		row.label.visible = age < STAYS + FADES
+	if not is_open():
+		return
+	# A run that begins meanwhile takes the mouse, and with it the keys.
+	if Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
+		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+		_recapture = true
+	_set_hud(true)
+
+
+func _input(event: InputEvent) -> void:
+	var key := event as InputEventKey
+	if is_open():
+		if key and key.pressed and key.keycode == KEY_ESCAPE:
+			get_viewport().set_input_as_handled()
+			close()
+		elif key and key.pressed and key.keycode in [KEY_PAGEUP, KEY_PAGEDOWN]:
+			get_viewport().set_input_as_handled()
+			_scroll((-1.0 if key.keycode == KEY_PAGEUP else 1.0) * _log.size.y * 0.8)
+	elif chat and enabled() and InputMap.has_action(ACTION) and event.is_action_pressed(ACTION) and _free_to_open():
+		get_viewport().set_input_as_handled()
+		open()
+
+
+## Not while something else is being typed, nor with the in-game menu, a trade panel or a page over the screen: there
+## the key is theirs.
+func _free_to_open() -> bool:
+	if get_viewport().gui_get_focus_owner() is LineEdit:
+		return false
+	return not get_tree().get_nodes_in_group(PadNav.GROUP).any(func(screen: Node) -> bool:
+		return (screen is Modal or screen is GameMenu or screen is TradePanel) and (screen as Control).is_visible_in_tree())
+
+
+func _scroll(by: float) -> void:
+	_log.get_v_scroll_bar().value += by
+
+
+func _set_hud(on: bool) -> void:
+	var world := ModMessages.world
+	if world and world.hud:
+		world.hud.console_open = on
+
+
+func _place_feed() -> void:
+	if in_lobby:
+		_feed.set_anchors_preset(Control.PRESET_CENTER_TOP)
+		_feed.offset_left = -WIDTH * 0.5
+		_feed.offset_right = WIDTH * 0.5
+		_feed.offset_top = 16.0
+		_feed.offset_bottom = 16.0
+		_feed.grow_vertical = Control.GROW_DIRECTION_END
+	else:
+		_feed.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
+		_feed.offset_left = 24.0
+		_feed.offset_right = 24.0 + WIDTH
+		_feed.offset_top = -190.0
+		_feed.offset_bottom = -190.0
+		_feed.grow_vertical = Control.GROW_DIRECTION_BEGIN
+
+
+func _build_page() -> void:
+	_page = Page.new()
+	_page.view = self
+	_page.name = "Page"
+	_page.add_to_group(PadNav.GROUP)
+	_page.mouse_filter = Control.MOUSE_FILTER_STOP  # a click must not reach the game, which would take the mouse
+	add_child(_page)
+	_page.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	var slab := InkPanel.make(Vector4(18, 14, 18, 14), Vector2(0, 12), 37, Vector4(14, 14, 14, 14))
+	slab.color = Color(UiStyle.ink, 0.94)
+	_page.add_child(slab)
+	slab.set_anchors_preset(Control.PRESET_LEFT_WIDE)
+	slab.offset_left = 20.0
+	slab.offset_right = 20.0 + WIDTH + 90.0
+	slab.offset_top = 60.0
+	slab.offset_bottom = -24.0
+	var box := VBoxContainer.new()
+	box.add_theme_constant_override("separation", 6)
+	slab.add_child(box)
+	_log = RichTextLabel.new()
+	_log.name = "Log"
+	_log.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
+	_log.scroll_following = true
+	_log.selection_enabled = true
+	_log.focus_mode = Control.FOCUS_CLICK
+	_log.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_log.add_theme_font_size_override("normal_font_size", 15)
+	box.add_child(_log)
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 8)
+	box.add_child(row)
+	_line = LineEdit.new()
+	_line.name = "Line"
+	_line.placeholder_text = "CHAT_PLACEHOLDER"
+	_line.max_length = Chat.MAX_TEXT
+	_line.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_line.text_submitted.connect(submit)
+	row.add_child(_line)
+	var send := _button("CHAT_SEND", func() -> void: submit(_line.text))
+	send.name = "Send"
+	row.add_child(send)
+	_phrases = HFlowContainer.new()
+	_phrases.name = "Phrases"
+	box.add_child(_phrases)
+	_people = HFlowContainer.new()
+	_people.name = "People"
+	box.add_child(_people)
+	var close_button := _button("CHAT_CLOSE", close)
+	close_button.name = "Close"
+	close_button.set_meta(Sfx.CLICK_META, "ui_back")
+	close_button.size_flags_horizontal = Control.SIZE_SHRINK_END
+	box.add_child(close_button)
+	_page.visible = false
+
+
+static func _button(key: String, action: Callable) -> Button:
+	var b := Button.new()
+	b.text = key
+	b.add_theme_font_size_override("font_size", 14)
+	b.pressed.connect(action)
+	return b
+
+
+func _fill_phrases() -> void:
+	Modal.clear(_phrases)
+	for def in PhraseWheel.phrases():
+		_phrases.add_child(_button(def.text_key, func() -> void:
+			say_phrase(def.id)
+			close()))
+
+
+func _fill_people() -> void:
+	if not is_open():
+		return
+	var focused := get_viewport().gui_get_focus_owner()
+	var at := str(focused.get_meta("who")) if focused and focused.has_meta("who") else ""
+	Modal.clear(_people)
+	var others: Array = Array(chat.people).filter(func(n: String) -> bool: return n != Net.player_name)
+	# Somebody muted who has left can still be heard again.
+	for who: String in chat.muted:
+		if who not in others:
+			others.append(who)
+	for who: String in others:
+		var b := _button("", func() -> void: chat.mute(who, not chat.is_muted(who)))
+		b.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
+		b.text = tr("CHAT_UNMUTE" if chat.is_muted(who) else "CHAT_MUTE") % who
+		b.set_meta("who", who)
+		_people.add_child(b)
+		if who == at:
+			b.grab_focus()
+
+
+## The window as a gamepad sees it.
+class Page extends Control:
+	var view: ChatView
+
+	func pad_focus() -> Control:
+		return view._line
+
+	func pad_back() -> void:
+		view.close()
+
+	## The right stick goes back through the lines.
+	func pad_look(stick: Vector2, _zoom: float, delta: float) -> void:
+		view._scroll(stick.y * PadNav.SCROLL_SPEED * delta)
