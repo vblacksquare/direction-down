@@ -22,7 +22,7 @@ const LIST := {
 		"local_player": "Client: this computer's Player, or null",
 		"level": "The Level; another node after a change of level",
 		"enemies": "Server: EnemyWorld",
-		"director": "Server: Director",
+		"director": "Server: Director, which spawns the enemies",
 		"enemy_roles": "Server: EnemyRoles, the shields and auras of enemies",
 		"camps": "Server: Camps",
 		"projectiles": "Server: ProjectileWorld",
@@ -30,7 +30,7 @@ const LIST := {
 		"objects": "MapObjects",
 		"pickups": "Pickups",
 		"boss_fight": "Server: BossFight",
-		"enemy_attacks": "Server: EnemyAttacks", "director": "Server: Director, which spawns the enemies",
+		"enemy_attacks": "Server: EnemyAttacks",
 		"evacuation": "Server: Evacuation",
 		"stages": "Server: Stages",
 		"hud": "Client: the HUD, or null",
@@ -112,7 +112,6 @@ const LIST := {
 		"hold": "Lifts it to a place in the air and holds it there for a time; false for a boss",
 		"nearest": "Slots round a point, nearest first",
 	}],
-	"Director": ["res://src/server/director.gd", "`world.director`", {"alarms": "Its Alarms"}],
 	"Alarms": ["res://src/server/alarms.gd", "`world.director.alarms`", {
 		"raised": "Ids of the alarms that are up",
 		"raise": "Raises an alarm now, whatever the difficulty",
@@ -189,6 +188,7 @@ const LIST := {
 	}],
 	"Director": ["res://src/server/director.gd", "`world.director`", {
 		"max_enemies": "The most enemies alive at once", "credits": "What it has to spend",
+		"alarms": "Its Alarms",
 	}],
 	"Dials": ["res://src/shared/dials.gd", "static, on both sides; the server turns them", {
 		"of": "What a dial stands at: the product of all who turn it, 1 by default",
