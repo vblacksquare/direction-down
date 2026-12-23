@@ -321,8 +321,9 @@ mod. On a server they are empty.
 - Hook `profile.recorded` (`profile, run`): the profile has been credited with more of a run.
 - Hook `profile.page` (`screen, box, profile`): the statistics page is open, add your Controls to `box`.
 
-The `unlocks` section is reserved: its keys are to be namespaced ids, `"<mod id>:<name>"`. The game has no
-unlock logic, and nothing in the profile may give power in a run.
+`unlocks` holds what has been earned and `loadout` the chosen kits and skins (see "Achievements and unlocks"): a
+mod adds achievements with `api.achievement` and does not write there itself. Nothing in the profile may give power
+in a run.
 
 ```gdscript
 api.on("profile.recorded", func(ctx: Dictionary) -> void:

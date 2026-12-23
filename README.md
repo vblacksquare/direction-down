@@ -247,6 +247,15 @@ played), best results (longest run, highest difficulty, fastest win), runs and w
 ever found (others as silhouettes), enemies killed by type and bosses beaten. It also keeps the last chosen
 name and character, which the menu starts with.
 
+It is `user://profile.json`, readable JSON with a `version` for migrations (`src/client/profile.gd`). Writes go
+to a temporary file that is renamed over the profile, the state before stays in `profile.json.bak`, and a file
+that cannot be read is put aside as `profile.json.broken-<time>` in favour of the backup. A file from a newer
+version of the game is shown and never overwritten.
+
+The server sends every player its own record of the run every 5 s and at its end, so a run left early still
+counts (up to the last record; a run left in its first 5 s does not). A run is counted once, also after leaving
+and coming back to it. A player who only watched (joined too late) gets nothing.
+
 ## Achievements and unlocks
 
 Only unlocks last between runs: there is no permanent growth of power. Main menu → Достижения (also in the pause menu)
@@ -259,15 +268,6 @@ Unlocks belong to the player's profile. In co-op a closed card or modifier is in
 has it open; kits and skins are each player's own. The server does not try to prove what a client says it has earned.
 The console command `unlocks open|close|reset|list` opens or closes everything for testing without touching the
 profile. Definitions: `mods/core/unlocks.gd`; for mods see "Achievements and unlocks" in `docs/modding.md`.
-
-It is `user://profile.json`, readable JSON with a `version` for migrations (`src/client/profile.gd`). Writes go
-to a temporary file that is renamed over the profile, the state before stays in `profile.json.bak`, and a file
-that cannot be read is put aside as `profile.json.broken-<time>` in favour of the backup. A file from a newer
-version of the game is shown and never overwritten.
-
-The server sends every player its own record of the run every 5 s and at its end, so a run left early still
-counts (up to the last record; a run left in its first 5 s does not). A run is counted once, also after leaving
-and coming back to it. A player who only watched (joined too late) gets nothing.
 
 ## Spectating
 
