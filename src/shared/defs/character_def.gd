@@ -37,7 +37,14 @@ var swings: Array = []
 ## How a body that floats leans into the way it goes, in degrees: {"forward": 35.0, "back": 15.0, "side": 20.0, "bank": 14.0}
 ## and more (FlightLean.DEFAULTS). Empty: it does not lean. Not on the hero's skeleton.
 var lean: Dictionary = {}
+## Its textured surfaces in the game's cel shading instead of the material they came with, by the material's name:
+## {"steel": {"shine": 1.0, "glow": 4.0, "pulse": 1.0}, "cloak": {"embers": 1.0}}. The keys are SURFACE_KEYS, uniforms of
+## toon_textured.gdshader.
+var surfaces: Dictionary = {}
 var mod_id := ""
+
+const SURFACE_KEYS := ["albedo", "tone", "brightness", "occlusion", "relief", "shine", "glow", "pulse", "glow_from", "glow_low",
+	"glow_mid", "glow_high", "embers", "embers_top", "hand", "half_band", "rim_strength", "rim_light"]
 
 
 func _init(d: Dictionary = {}, p_mod_id: String = "") -> void:
@@ -55,4 +62,5 @@ func _init(d: Dictionary = {}, p_mod_id: String = "") -> void:
 	rig = (d.get("rig", rig) as Dictionary).duplicate(true)
 	swings = d.get("swings", swings)
 	lean = d.get("lean", lean)
+	surfaces = d.get("surfaces", surfaces)
 	mod_id = p_mod_id

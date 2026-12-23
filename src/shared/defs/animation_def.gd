@@ -29,6 +29,8 @@ var loop: Variant = null
 var upper := false
 ## With `upper`: the torso and the arms follow the look up and down.
 var aim := false
+## How far the light on the body flares while it plays, 0 to 1: the glow of CharacterDef.surfaces, hottest in the hand.
+var flare := 0.0
 var mod_id := ""
 
 
@@ -43,6 +45,7 @@ func _init(d: Dictionary = {}, p_mod_id: String = "") -> void:
 	loop = d.get("loop", loop)
 	upper = bool(d.get("upper", upper))
 	aim = bool(d.get("aim", aim))
+	flare = clampf(float(d.get("flare", flare)), 0.0, 1.0)
 	if file != "" and clip == "":
 		clip = id
 	mod_id = p_mod_id

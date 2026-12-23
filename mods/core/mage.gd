@@ -56,6 +56,13 @@ const UNION := 30.0
 
 ## How she is carried in the air (CharacterDef.lean) and how her cloak hangs (CharacterDef.swings).
 const LEAN := {"forward": 34.0, "back": 16.0, "side": 20.0, "bank": 14.0, "climb": 10.0, "speed": 5.0, "ground": 0.45, "look": 0.5}
+## Her metal and her cloak in the game's cel shading (CharacterDef.surfaces): dark steel with a hard glint and blood that
+## beats through its tubes and runes, cloth whose torn hem smoulders.
+const LOOK := {
+	"mage_steel": {"tone": Color(0.293, 0.301, 0.328, 0.25), "brightness": 0.52, "occlusion": 0.6, "shine": 0.6, "glow": 4.1,
+		"pulse": 1.0},
+	"mage_cloth": {"tone": Color(0.248, 0.233, 0.276, 0.3), "brightness": 1.16, "relief": 0.5, "embers": 1.25},
+}
 const CLOAK := {"chains": ["cloak_in_0.R", "cloak_out_0.R", "cloak_in_0.L", "cloak_out_0.L"], "stiffness": 1.4, "drag": 0.22,
 	"gravity": 0.9, "radius": 0.02, "tip": 0.16, "floor": 0.07, "behind": {"hips": 0.03},
 	"off": {"hips": 0.11, "thigh.R": 0.085, "thigh.L": 0.085, "shin.R": 0.06, "shin.L": 0.06}}
@@ -78,14 +85,15 @@ func register() -> void:
 	api.vfx({"id": "mage_burst", "play": MageFx.burst})
 	# The spells of one hand are cast from the waist up while she flies on; the burst takes all of her.
 	for clip: String in ["cast", "lance", "call"]:
-		api.animation({"id": "mage_" + clip, "clip": clip, "blend": 0.1, "upper": true, "aim": true})
-	api.animation({"id": "mage_burst", "clip": "burst", "blend": 0.08})
+		api.animation({"id": "mage_" + clip, "clip": clip, "blend": 0.1, "upper": true, "aim": true, "flare": 1.0})
+	api.animation({"id": "mage_burst", "clip": "burst", "blend": 0.08, "flare": 1.0})
 	api.animation({"id": "mage_hurt", "clip": "hurt", "upper": true})
 	_register_abilities()
 	_register_items()
 	api.character({"id": "mage", "color": FIRE, "model": "models/mage.glb",
 		"without": ["skill_sprint", "skill_slide", "skill_dash"],
 		"animations": {"hurt": "mage_hurt", "cast": "mage_cast", "attack_heavy": "mage_burst"}, "lean": LEAN, "swings": [CLOAK],
+		"surfaces": LOOK,
 		"items": {"mage_orb": 1, "mage_lance": 1, "mage_pillar": 1, "mage_levitation": 1, "mage_union": 1, "mage_burst": 1}})
 	api.on("damage.before", _on_damage_before)
 

@@ -25,6 +25,7 @@ static var _cache: Dictionary = {}
 
 const TOON := preload("res://src/client/toon.gdshader")
 const TOON_FORMING := preload("res://src/client/toon_forming.gdshader")
+const TOON_TEXTURED := preload("res://src/client/toon_textured.gdshader")
 const GHOST := preload("res://src/client/ghost.gdshader")
 const VESSEL := preload("res://src/client/vessel.gdshader")
 const BLADE := preload("res://src/client/blade.gdshader")
@@ -44,6 +45,22 @@ static func toon(color: Color, vertex_color: bool = false) -> ShaderMaterial:
 	m.shader = TOON
 	m.set_shader_parameter("albedo", color)
 	m.set_shader_parameter("use_vertex_color", vertex_color)
+	return m
+
+
+## The same shading with the pictures of the material a model came with (see toon_textured.gdshader); look: its uniforms
+## (CharacterDef.surfaces).
+static func toon_textured(from: BaseMaterial3D, look: Dictionary) -> ShaderMaterial:
+	var m := ShaderMaterial.new()
+	m.shader = TOON_TEXTURED
+	m.resource_name = from.resource_name
+	m.set_shader_parameter("albedo", from.albedo_color)
+	m.set_shader_parameter("albedo_texture", from.albedo_texture)
+	m.set_shader_parameter("normal_texture", from.normal_texture)
+	m.set_shader_parameter("orm_texture", from.orm_texture if from is ORMMaterial3D else from.metallic_texture)
+	m.set_shader_parameter("glow_texture", from.emission_texture)
+	for key: String in look:
+		m.set_shader_parameter(key, look[key])
 	return m
 
 

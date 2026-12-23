@@ -1453,6 +1453,34 @@ child. The clips still pose it: the springs pull it back to that pose.
 `FlightLean.DEFAULTS`. It needs the bone `hips` and takes `chest`, `neck`, `head`, `thigh.L` and `thigh.R` where there are
 any; a model on the hero's skeleton does not lean.
 
+### Textured models
+
+A surface with a texture keeps the material it came with, lit like in any other game, so it stands out among the flat bands of
+light here. `surfaces` (since API 1.16) puts it into the game's cel shading with its own pictures: colour, normals,
+occlusion and metal (the glTF material's), glow. The names are the materials'; `mods/core/mage.gd` is the full example:
+
+```gdscript
+api.character({"id": "witch", "model": "models/witch.glb", "items": {"broom": 1},
+	"surfaces": {"armour": {"shine": 0.6, "glow": 4.0, "pulse": 1.0}, "cloak": {"embers": 1.0}}})
+api.animation({"id": "witch_cast", "clip": "cast", "upper": true, "flare": 1.0})
+```
+
+| Key of a surface | Meaning |
+| --- | --- |
+| `albedo`, `brightness` | A tint (white) and a factor (1) for the colour picture |
+| `tone` | A colour the picture is drawn towards, as far as its alpha says |
+| `occlusion`, `relief` | How dark the crevices are (0.5), how much of the normals the bands of light follow (0.65); less is calmer |
+| `shine` | The hard glint of steel (0). It is there from every side and takes the colour of the light |
+| `glow` | How bright the glow picture is (0) |
+| `pulse`, `glow_from` | How far the glow beats (0), and the point the beat runs out from, in the rest pose, metres |
+| `glow_low`, `glow_mid`, `glow_high` | Colours of the glow from dim to hot: dark red, orange, pale yellow |
+| `embers`, `embers_top` | The glow is a smouldering edge instead (0), and the height up to which the cloth over it is charred (0.62 m) |
+| `hand` | Where the flare of a spell is hottest, rest pose; the right hand if there is a bone `hand.R` |
+| `half_band`, `rim_strength`, `rim_light` | The light itself: the half-lit band (0.45), the rim in the surface's colour (0.6) and in the light's (0) |
+
+`flare` of an animation, 0 to 1, is how far all that light blazes up while it plays. In death the light goes out by itself.
+`Models.set_flare(player.visual, flare, left)` sets it from code. A surface drawn this way is one-sided.
+
 ### Weapon classes
 
 A weapon that is not swung is an ability with a `weapon`. Its class brings the magazine, the timing, the damage, the

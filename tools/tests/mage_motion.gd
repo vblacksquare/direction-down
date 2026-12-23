@@ -53,6 +53,7 @@ var _yaw := 0.0
 var _grounded := true
 var _frames: Array = []
 var _parts: Array = []  # [name, first frame]
+var _lights: Array[Vector2] = []  # of every frame: how far she flares, how much of her light is left
 
 
 func _ready() -> void:
@@ -267,6 +268,40 @@ func _keep() -> void:
 	for bone in _sk.get_bone_count():
 		pose.append(_sk.get_bone_global_pose(bone))
 	_frames.append([_model.global_transform, pose])
+	_lights.append(_light())
+
+
+func _light() -> Vector2:
+	for mi: MeshInstance3D in _model.find_children("*", "MeshInstance3D", true, false):
+		if mi.has_meta("painted"):
+			var flare: Variant = mi.get_instance_shader_parameter("flare")
+			var left: Variant = mi.get_instance_shader_parameter("glow_left")
+			return Vector2(flare if flare != null else 0.0, left if left != null else 1.0)
+	return Vector2(-1.0, -1.0)
+
+
+## Her surfaces are in the game's cel shading with her own pictures; her light flares up with a spell and goes out with her.
+func _check_light() -> void:
+	var known: Array = Palette.TOON_TEXTURED.get_shader_uniform_list().map(func(u: Dictionary) -> String: return u.name)
+	_check("what a character may set are uniforms", CharacterDef.SURFACE_KEYS.filter(func(k: String) -> bool: return k not in known), [])
+	var seen := {}
+	for mi: MeshInstance3D in _model.find_children("*", "MeshInstance3D", true, false):
+		for i in mi.mesh.get_surface_count():
+			var mat := mi.get_active_material(i) as ShaderMaterial
+			if mat and mat.shader == Palette.TOON_TEXTURED:
+				seen[mat.resource_name] = ["albedo_texture", "normal_texture", "orm_texture", "glow_texture"].all(
+					func(key: String) -> bool: return mat.get_shader_parameter(key) is Texture2D)
+				var hand: Vector3 = mat.get_shader_parameter("hand")
+				_check("the flare is hottest in her hand", hand.distance_to(_sk.get_bone_global_rest(_sk.find_bone("hand.R")).origin) < 0.2,
+						true, hand)
+				_check("the shader knows where a point of her is at rest", (mi.mesh.surface_get_format(i) & Mesh.ARRAY_FORMAT_CUSTOM0) != 0, true)
+	_check("steel and cloth are cel shaded with their pictures", seen, {"mage_steel": true, "mage_cloth": true})
+	for spell: String in ["mage_cast", "mage_call", "mage_lance", "mage_burst"]:
+		var at := _first(_index(spell)) + 12
+		_check("she flares up for " + spell, _lights[at], Vector2.ONE)
+	_check("... and it dies down", [_lights[_end("fly")].x, _lights[_end("stop")].x], [0.0, 0.0])
+	_check("her light goes out in death and comes back", [_lights[_end("death")], _lights[_end("revive")]],
+			[Vector2.ZERO, Vector2(0.0, 1.0)])
 
 
 ## In the menu she shows her own spells, and what an item lets her throw leaves her own hand.
@@ -300,6 +335,7 @@ func _finish() -> void:
 	_check_spells()
 	_check_cloak()
 	_check_body()
+	_check_light()
 	_check_menu()
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--dump="):

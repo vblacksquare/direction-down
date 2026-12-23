@@ -149,6 +149,11 @@ func character(d: Dictionary) -> CharacterDef:
 		if not ModFiles.exists(turrets[ability]):
 			Mods.report("%s: character %s: no file %s" % [mod.id, def.id, turrets[ability]])
 			turrets.erase(ability)
+	for surface: String in def.surfaces:
+		for key: String in def.surfaces[surface]:
+			if key not in CharacterDef.SURFACE_KEYS:
+				Mods.report("%s: character %s: surface %s: unknown field \"%s\"%s" % [mod.id, def.id, surface, key,
+					ModCheck.hint(key, CharacterDef.SURFACE_KEYS)])
 	Content.register_character(def)
 	return def
 

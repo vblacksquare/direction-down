@@ -305,7 +305,8 @@ static func is_hero(sk: Skeleton3D) -> bool:
 
 
 ## A mod's character. Its "body" and "neon" surfaces take the given materials, a surface with a texture keeps the
-## material it came with, the others are cel shaded in their colour. Null when there is nothing to show.
+## material it came with unless CharacterDef.surfaces says otherwise, the others are cel shaded in their colour. Null when
+## there is nothing to show.
 static func _character(path: String, body: Material, neon: Material) -> Node3D:
 	var scene := ModFiles.scene(path)
 	var root := scene.instantiate() as Node3D if scene else null
@@ -327,11 +328,52 @@ static func _character(path: String, body: Material, neon: Material) -> Node3D:
 			var part := mi.mesh.surface_get_material(i) as ShaderMaterial
 			if part and part.resource_name in GHOSTLY:
 				mi.set_surface_override_material(i, part.duplicate())
+	var painted := false
+	var hung := false
 	for def: CharacterDef in Content.characters.values():
-		if def.model == path and not def.swings.is_empty():
+		if def.model != path:
+			continue
+		if not painted and not def.surfaces.is_empty():
+			painted = true
+			_paint(root, meshes, def.surfaces)
+		if not hung and not def.swings.is_empty():
+			hung = true
 			_hang(root, def.swings)
-			break
 	return root
+
+
+## Puts the cel shading with pictures (toon_textured.gdshader) on the surfaces named in CharacterDef.surfaces.
+static func _paint(root: Node, meshes: Array, surfaces: Dictionary) -> void:
+	var skeletons := root.find_children("*", "Skeleton3D", true, false)
+	var sk := skeletons[0] as Skeleton3D if not skeletons.is_empty() else null
+	var bone := sk.find_bone("hand.R") if sk else -1
+	var left := surfaces.keys()
+	for mi: MeshInstance3D in meshes:
+		for i in mi.mesh.get_surface_count():
+			var name := _surface_name(mi.mesh, i)
+			var from := mi.mesh.surface_get_material(i) as BaseMaterial3D
+			if from == null or not surfaces.has(name):
+				continue
+			left.erase(name)
+			if not mi.has_meta("painted"):
+				mi.set_meta("painted", true)
+				mi.mesh = with_rest_positions(mi.mesh)
+			var look: Dictionary = surfaces[name]
+			if bone >= 0 and not look.has("hand"):
+				var hand := sk.get_bone_global_rest(bone)
+				look = look.merged({"hand": hand.origin + hand.basis.y.normalized() * CastLayer.PALM})
+			mi.set_surface_override_material(i, Palette.toon_textured(from, look))
+	if not left.is_empty():
+		push_warning("[models] no textured surface named %s" % ", ".join(left))
+
+
+## The light on a body with CharacterDef.surfaces: flare, 0 to 1, is how far it blazes up for a spell; left, 0 to 1, how
+## much of it is there at all.
+static func set_flare(hero: Node, flare: float, left: float = 1.0) -> void:
+	for mi in _drawn_under(hero):
+		if mi.has_meta("painted"):
+			mi.set_instance_shader_parameter("flare", clampf(flare, 0.0, 1.0))
+			mi.set_instance_shader_parameter("glow_left", clampf(left, 0.0, 1.0))
 
 
 ## Lets the chains of CharacterDef.swings swing, each entry on a simulator of its own.

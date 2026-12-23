@@ -22,6 +22,11 @@ const WALK_SPEED := 1.0
 const RUN_SPEED := 5.0
 ## The same for the crouched walk (hero_anim.CROUCH_WALK_SPEED).
 const CROUCH_WALK_SPEED := 2.5
+## Seconds the light on the body takes to flare up for a spell, to die down after it, and to go out in death
+## (CharacterDef.surfaces).
+const FLARE_UP := 0.1
+const FLARE_DOWN := 0.45
+const GLOW_OUT := 1.6
 ## Below this the hero stands; above RUN_FROM it runs.
 const MOVE_FROM := 0.3
 const RUN_FROM := 2.0
@@ -109,6 +114,11 @@ var _flinch: FlinchLayer
 var _throw: ThrowLayer  # the throw, the empty hands, the next one drawn
 var _over: ClipLayer  # a clip from the waist up, over the movement (AnimationDef.upper)
 var _takes: Dictionary = {}  # action -> which of its clips it played last
+var _painted := false  # the body has a light of its own (CharacterDef.surfaces)
+var _flaring: AnimationDef  # the clip it flares up for (AnimationDef.flare)
+var _flare_for := 0.0  # seconds left of it
+var _flare := 0.0
+var _glow_left := 1.0
 var _drift: FlightLean  # how a floating body leans (CharacterDef.lean)
 var _floors: Dictionary = {}  # the ground under what hangs on the model (CharacterDef.swings) -> its height
 var _combo := 0  # which sweep comes next
@@ -184,6 +194,8 @@ func play_action(id: String) -> bool:
 ## Starts a definition's clip: from the waist up, over the movement (AnimationDef.upper), or over the whole body.
 func _perform(def: AnimationDef, clip: String, speed: float = 1.0) -> void:
 	clip = _another_take(def, clip)
+	_flaring = def
+	_flare_for = player.get_animation(clip).length / (def.speed * speed) - FLARE_DOWN
 	if def.upper and _over:
 		_stop_getting_up()
 		_over.start(player.get_animation(clip), def.speed * speed, def.blend if def.blend >= 0.0 else BLEND, def.aim)
@@ -656,6 +668,8 @@ func update(delta: float, pos: Vector3, forward: Vector3, grounded: bool, burst:
 	if _over:
 		_over.aim = look
 		_over.advance(delta)
+	if _painted:
+		_burn(delta)
 	if _drift:
 		# A body that no longer carries itself hangs as it falls.
 		var way := Basis.looking_at(forward).inverse() * _velocity if not _dead and stance != "stunned" else Vector3.ZERO
@@ -921,6 +935,19 @@ func _add_skeleton_layers() -> void:
 	_add_flinch_layer(sk)
 
 
+## The light on the body flares up for a spell and goes out with the life.
+func _burn(delta: float) -> void:
+	_flare_for -= delta
+	var goal := _flaring.flare if _flaring and _flare_for > 0.0 and not _dead else 0.0
+	var flare := move_toward(_flare, goal, delta / (FLARE_UP if goal > _flare else FLARE_DOWN))
+	var left := move_toward(_glow_left, 0.0 if _dead else 1.0, delta / GLOW_OUT)
+	if flare == _flare and left == _glow_left:
+		return
+	_flare = flare
+	_glow_left = left
+	Models.set_flare(player.get_node_or_null(player.root_node), flare, left)
+
+
 ## What a character's own definitions ask for: clips from the waist up, a lean, a jolt laid over the pose. On the hero's
 ## skeleton his own layers do all that.
 func _add_character_layers(character: String) -> void:
@@ -935,6 +962,7 @@ func _add_character_layers(character: String) -> void:
 	if _fade:
 		return
 	var own: CharacterDef = Content.characters.get(character)
+	_painted = own != null and not own.surfaces.is_empty()
 	var layers: Array[SkeletonModifier3D] = []
 	if own and not own.lean.is_empty() and FlightLean.fits(sk):
 		_drift = FlightLean.new()
