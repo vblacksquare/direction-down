@@ -145,5 +145,6 @@ static func dress_player(p: Player, again: bool = false) -> void:
 	if not model.has_meta("unlooked_scale"):
 		model.set_meta("unlooked_scale", model.scale)
 	model.scale = (model.get_meta("unlooked_scale") as Vector3) * (look.scale if look else 1.0)
-	dress(p.visual, look, p.world, {"player": p.peer_id}, 1.8, p.skeleton(),
+	# A point above the feet rises with the body; a mount point rides its bone anyway.
+	dress(p.visual, look, p.world, {"player": p.peer_id}, 1.8 * (look.scale if look else 1.0), p.skeleton(),
 		MountPoints.of(Models.path_of(p.character)), again)
