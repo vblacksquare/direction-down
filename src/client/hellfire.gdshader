@@ -23,7 +23,6 @@ uniform vec3 ash_color : source_color = vec3(0.39, 0.31, 0.31);
 uniform vec3 ember_color : source_color = vec3(1.0, 0.55, 0.16);
 uniform vec3 ember_deep : source_color = vec3(0.56, 0.09, 0.02);
 uniform vec3 flame_core : source_color = vec3(1.0, 0.56, 0.07);
-uniform vec3 flame_color : source_color = vec3(0.93, 0.27, 0.025);
 
 void vertex() {
 	POSITION = vec4(VERTEX.xy, 1.0, 1.0);
@@ -66,7 +65,9 @@ vec3 land(vec3 p, vec3 n, float far, float inside, float pixel) {
 	// Where the ground is still hot: everywhere at first, then in wide stretches.
 	float hot = smoothstep(0.45, 0.72, textureLod(noise_tex, q / 130.0 + 0.81, 0.0).g);
 	hot = max(hot * (0.6 + 0.4 * exp(-burning_for * 0.25)), exp(-burning_for * 1.3));
-	col += ember_deep * hot * hot * 0.14;
+	// Later the cracks open again everywhere.
+	hot = mix(hot, max(hot, 0.62 + 0.38 * smoothstep(0.35, 0.65, patches.r)), surge());
+	col += ember_deep * hot * hot * (0.14 + 0.22 * surge());
 
 	// Dark seams between the small plates, deep cracks between the wide ones; hot, both glow.
 	float seam = crisp(0.56, small.g, 0.05 + small_lod * 0.03) * detail;
@@ -91,7 +92,7 @@ vec3 land(vec3 p, vec3 n, float far, float inside, float pixel) {
 	// The standing fires throw their light on the ground about them.
 	float lit = textureLod(glow_tex, q / (glow_half * 2.0) + 0.5, 0.0).r;
 	float flicker = 0.86 + 0.14 * sin(TIME * 7.0 + patches.r * 40.0);
-	col += flame_color * lit * (0.1 + 0.26 * lit) * flicker * (0.4 + 0.9 * facing);
+	col += flame_color * lit * (0.3 + 0.45 * lit) * flicker * (0.4 + 0.9 * facing) * (1.0 + 1.4 * surge());
 	return col;
 }
 
@@ -159,6 +160,9 @@ void fragment() {
 		if (burnt > 0.0) {
 			col = land(s, n, far, inside, pixel) * burnt;
 			alpha = burnt;
+			// The wall of flame lights the ground it stands on.
+			col += flame_color * exp(-abs(inside - 9.0) / 9.0) * 0.55 * (1.0 - smoothstep(360.0, 600.0, dist))
+					* smoothstep(0.05, 0.4, since) * burnt;
 			// White-hot at the very edge, then orange, then deep red, then char: flat bands, as a sheet of paper burns.
 			float edge_on = (1.0 - smoothstep(2.6, 4.4, since)) * burnt;
 			col = mix(col, ember_deep * 1.5, (1.0 - crisp(wide * 7.0, inside, wide * 0.3)) * edge_on);
@@ -191,7 +195,7 @@ void fragment() {
 		// Far off, on the open land, it is seen to smoulder in thin ragged lines.
 		if (far > 300.0 && inside > 0.0 && (plain || n.y > 0.8)) {
 			float ridge = textureLod(noise_tex, s.xz / 420.0 + 0.6, clamp(log2(far * pixel / 0.82), 0.0, 4.0)).b;
-			float fires = crisp(0.9, ridge, 0.012 + far * 0.000008) * smoothstep(300.0, 520.0, far)
+			float fires = crisp(0.9 - 0.08 * surge(), ridge, 0.012 + far * 0.000008) * smoothstep(300.0, 520.0, far)
 					* crisp(0.55, textureLod(noise_tex, s.xz / 130.0, 0.0).g, 0.08);
 			fires *= (1.0 - smoothstep(900.0, 2200.0, far)) * turned;
 			col = mix(col, mix(ember_color, ember_deep * 1.5, 0.4 + 0.6 * haze), fires * 0.85);

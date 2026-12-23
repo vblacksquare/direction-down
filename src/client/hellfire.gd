@@ -2,7 +2,7 @@ class_name Hellfire
 extends Node3D
 ## Client, looks only: the planet burning after the ship's shot (Evacuation, EvacuationView). Made of things with a
 ## shape: a quad over the screen that chars the land and fills the sky with smoke (hellfire.gdshader), a wall of flame
-## tongues that runs with the front and the fires it leaves (hellfire_flames), columns of smoke (hellfire_smoke), the
+## tongues that runs with the front and the fires it leaves (hellfire_flames), columns of smoke over some of them, the
 ## ring of dust the shot throws out and the smoke at its foot (hellfire_soft), sparks and ash in the air
 ## (hellfire_embers). The level's own fog and light turn with it (Level.show_burning, air()). The colours and pictures
 ## are LOOK, which a mod changes with the hook "finale.look".
@@ -15,9 +15,11 @@ const SOFT_PRIORITY := PRIORITY + 3
 ## Clumps of flame in each row of the wall at the front, the usual way and with the volumetric fog switched off in the
 ## settings; the second number of every pair below is for that too.
 const WALL := [340, 190]
-const WALL_ROWS := [2, 1]
+const WALL_ROWS := [3, 1]
 ## Patches of standing fire, each of a few clumps.
 const PATCHES := [430, 190]
+## Patches that flare up only later, when the whole land takes hold.
+const LATE := [380, 120]
 ## Columns of smoke, and the puffs of each.
 const COLUMNS := [22, 11]
 const PUFFS := [32, 18]
@@ -33,7 +35,7 @@ const PATCHES_TO := 560.0
 const COLUMNS_FROM := 95.0
 const COLUMNS_TO := 470.0
 ## Great fires far out over the land past the map, a shape against the glow wherever one looks.
-const BEYOND := [150, 80]
+const BEYOND := [230, 100]
 const BEYOND_FROM := 420.0
 const BEYOND_TO := 950.0
 ## Past this, metres from the centre, a clump is drawn with fewer triangles and no outline.
@@ -109,11 +111,10 @@ func _init() -> void:
 	_wall_material = _material(flames, SHAPES_PRIORITY, {"moving": true}, _material(outline, SHAPES_PRIORITY, {"moving": true}))
 	_fires_material = _material(flames, SHAPES_PRIORITY, {}, _material(outline, SHAPES_PRIORITY))
 	_far_material = _material(flames, SHAPES_PRIORITY)
-	var smoke := preload("res://src/client/hellfire_smoke.gdshader")
 	var soft := preload("res://src/client/hellfire_soft.gdshader")
-	_smoke_material = _material(smoke, SHAPES_PRIORITY)
-	_wave_material = _material(soft, SOFT_PRIORITY, {"wave": true})
-	_foot_material = _material(soft, SOFT_PRIORITY)
+	_smoke_material = _material(soft, SHAPES_PRIORITY, {"kind": 2})
+	_wave_material = _material(soft, SOFT_PRIORITY, {"kind": 1})
+	_foot_material = _material(soft, SOFT_PRIORITY, {"kind": 0})
 	_air = _material(preload("res://src/client/hellfire_embers.gdshader"), SHAPES_PRIORITY)
 
 	var quad := QuadMesh.new()
@@ -129,7 +130,8 @@ func _init() -> void:
 	for far in 2:
 		for i in WEDGES:
 			_fires.append(_crowd(_clump(4, 2) if far else _clump(5, 3), _far_material if far else _fires_material, true))
-	var puff := _puff()
+	var puff := QuadMesh.new()
+	puff.size = Vector2.ONE * 2.0
 	_columns = _crowd(puff, _smoke_material, true)
 	_wave = _crowd(puff, _wave_material, true)
 	_foot = _crowd(puff, _foot_material, true)
@@ -251,8 +253,8 @@ func _place(center: Vector3, speed: float, low: bool) -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = hash(Vector2i(roundi(center.x), roundi(center.z)))
 	_place_wall(WALL[way], WALL_ROWS[way], rng)
-	_place_fires(center, PATCHES[way], BEYOND[way], rng)
-	_place_columns(center, speed, COLUMNS[way], PUFFS[way], rng)
+	var feet := _place_columns(center, speed, COLUMNS[way], PUFFS[way], rng)
+	_place_fires(center, PATCHES[way], LATE[way], BEYOND[way], feet, rng)
 	_place_wave(WAVE[way], rng)
 	_place_foot(FOOT[way], rng)
 
@@ -270,7 +272,8 @@ func _place_wall(count: int, rows: int, rng: RandomNumberGenerator) -> void:
 				row, rng.randf(), 0.0))
 
 
-func _place_fires(center: Vector3, count: int, beyond: int, rng: RandomNumberGenerator) -> void:
+func _place_fires(center: Vector3, count: int, late: int, beyond: int, feet: PackedVector3Array,
+		rng: RandomNumberGenerator) -> void:
 	var lists: Array = []
 	for i in _fires.size():
 		lists.append([])
@@ -285,7 +288,7 @@ func _place_fires(center: Vector3, count: int, beyond: int, rng: RandomNumberGen
 		if maxf(absf(at.x), absf(at.y)) > _half - 3.0:
 			continue
 		# Now and then a great fire, taller than the rest.
-		var great := rng.randf() < 0.11 and dist > 40.0
+		var great := rng.randf() < 0.2 and dist > 40.0
 		var clumps := rng.randi_range(5, 9) if great else rng.randi_range(2, 6)
 		var reach := rng.randf_range(2.0, 6.0) * (2.0 if great else 1.0)
 		var list: Array = lists[(WEDGES if dist > FAR_FROM else 0)
@@ -297,7 +300,7 @@ func _place_fires(center: Vector3, count: int, beyond: int, rng: RandomNumberGen
 			var tall := wide * rng.randf_range(2.0, 3.3)
 			var y := float(_height.call(p.x, p.y)) if _height.is_valid() else center.y
 			list.append([Transform3D(Basis.from_scale(Vector3(wide, tall, wide)), Vector3(p.x, y - 0.15, p.y)),
-				Color(rng.randf(), rng.randf_range(0.25, 1.0) if j > 0 else rng.randf_range(0.7, 1.0), 0.0, 0.0)])
+				Color(rng.randf(), rng.randf_range(0.7, 1.0), 0.0, 0.0)])
 			strength += wide * tall
 		_light_up(glow, at - Vector2(center.x, center.z), reach * 2.4 + 7.0, clampf(strength / 90.0, 0.3, 1.0))
 	for i in beyond:
@@ -310,9 +313,39 @@ func _place_fires(center: Vector3, count: int, beyond: int, rng: RandomNumberGen
 		var list: Array = lists[WEDGES + int(fposmod(angle, TAU) / TAU * WEDGES) % WEDGES]
 		for j in rng.randi_range(2, 4):
 			var p := at + Vector2.from_angle(rng.randf() * TAU) * 11.0 * sqrt(rng.randf())
-			var wide := rng.randf_range(6.0, 13.0)
+			var wide := rng.randf_range(8.0, 19.0)
 			list.append([Transform3D(Basis.from_scale(Vector3(wide, wide * rng.randf_range(1.6, 3.0), wide)),
 				Vector3(p.x, y - 0.5, p.y)), Color(rng.randf(), rng.randf_range(0.6, 1.0), 0.0, 0.0)])
+	# The late ones, each with the second after the shot it flares up at.
+	for i in late:
+		var dist := lerpf(PATCHES_FROM + 8.0, PATCHES_TO, pow((i + rng.randf()) / late, 0.8))
+		var angle := turn + 1.3 + i * 2.39996 + rng.randf_range(-0.4, 0.4)
+		var at := Vector2(center.x, center.z) + Vector2.from_angle(angle) * dist
+		if maxf(absf(at.x), absf(at.y)) > _half - 3.0:
+			continue
+		var list: Array = lists[(WEDGES if dist > FAR_FROM else 0)
+			+ int(fposmod(angle, TAU) / TAU * WEDGES) % WEDGES]
+		var starts := rng.randf_range(2.2, 4.8)
+		for j in rng.randi_range(2, 5):
+			var p := at + Vector2.from_angle(rng.randf() * TAU) * 6.0 * sqrt(rng.randf())
+			var wide := rng.randf_range(2.4, 5.0)
+			var y := float(_height.call(p.x, p.y)) if _height.is_valid() else center.y
+			list.append([Transform3D(Basis.from_scale(Vector3(wide, wide * rng.randf_range(1.9, 3.2), wide)),
+				Vector3(p.x, y - 0.2, p.y)), Color(rng.randf(), rng.randf_range(0.8, 1.0), starts, 0.0)])
+		_light_up(glow, at - Vector2(center.x, center.z), 22.0, 0.7)
+	# A great fire where each column of smoke stands.
+	for foot: Vector3 in feet:
+		var from := Vector2(foot.x - center.x, foot.z - center.z)
+		var list: Array = lists[(WEDGES if from.length() > FAR_FROM else 0)
+			+ int(fposmod(from.angle(), TAU) / TAU * WEDGES) % WEDGES]
+		for j in rng.randi_range(5, 8):
+			var p := Vector2(foot.x, foot.z) + Vector2.from_angle(rng.randf() * TAU) * 7.0 * sqrt(rng.randf())
+			var wide := rng.randf_range(3.5, 7.0)
+			var y := float(_height.call(p.x, p.y)) if _height.is_valid() \
+				and maxf(absf(p.x), absf(p.y)) <= _half - 3.0 else foot.y
+			list.append([Transform3D(Basis.from_scale(Vector3(wide, wide * rng.randf_range(2.0, 3.0), wide)),
+				Vector3(p.x, y - 0.3, p.y)), Color(rng.randf(), rng.randf_range(0.8, 1.0), 0.0, 0.0)])
+		_light_up(glow, from, 34.0, 1.0)
 	for i in _fires.size():
 		var list: Array = lists[i]
 		var mm := _fires[i].multimesh
@@ -339,7 +372,9 @@ func _light_up(glow: PackedFloat32Array, at: Vector2, radius: float, strength: f
 
 
 ## Columns of smoke at places of their own round `center`, each starting as the fire gets there.
-func _place_columns(center: Vector3, speed: float, count: int, puffs: int, rng: RandomNumberGenerator) -> void:
+func _place_columns(center: Vector3, speed: float, count: int, puffs: int,
+		rng: RandomNumberGenerator) -> PackedVector3Array:
+	var feet := PackedVector3Array()
 	var mm := _columns.multimesh
 	mm.instance_count = count * puffs
 	var turn := rng.randf() * TAU
@@ -351,13 +386,15 @@ func _place_columns(center: Vector3, speed: float, count: int, puffs: int, rng: 
 		var z := center.z + sin(angle) * dist
 		var inside := maxf(absf(x), absf(z)) < _half - 1.0
 		var y := float(_height.call(x, z)) if _height.is_valid() and inside else center.y
-		var thick := rng.randf_range(3.6, 7.0) + dist * 0.012
+		var thick := rng.randf_range(4.5, 8.5) + dist * 0.016
 		var top := rng.randf_range(80.0, 150.0)
 		var starts := dist / speed + rng.randf_range(0.15, 0.7)
+		feet.append(Vector3(x, y, z))
 		for k in puffs:
 			var n := i * puffs + k
 			mm.set_instance_transform(n, Transform3D(Basis.IDENTITY, Vector3(x, y, z)))
 			mm.set_instance_custom_data(n, Color((k + rng.randf_range(-0.25, 0.25)) / puffs, top, thick, starts))
+	return feet
 
 
 func _place_wave(count: int, rng: RandomNumberGenerator) -> void:
@@ -383,11 +420,13 @@ func _place_foot(count: int, rng: RandomNumberGenerator) -> void:
 ## to the tip of each tongue, UV2.x numbers them.
 static func _clump(sides: int, detail: int) -> ArrayMesh:
 	# [height, radius] along a tongue, the root first.
-	var shape: Array = [[0.0, 0.5], [0.12, 0.92], [0.27, 1.0], [0.45, 0.7], [0.64, 0.4], [0.82, 0.18], [1.0, 0.0]] if detail >= 3 \
+	var shape: Array = [[0.0, 0.4], [0.14, 0.72], [0.3, 0.82], [0.48, 0.62], [0.66, 0.38], [0.83, 0.17], [1.0, 0.0]] if detail >= 3 \
 		else [[0.0, 0.65], [0.25, 1.0], [0.6, 0.45], [1.0, 0.0]]
 	# [where, height, radius, lean outwards]
-	var tongues: Array = [[Vector2(0.0, 0.0), 1.0, 0.36, 0.0], [Vector2(0.37, 0.1), 0.66, 0.26, 0.2],
-		[Vector2(-0.29, -0.22), 0.55, 0.25, 0.18]]
+	var tongues: Array = [[Vector2(0.0, 0.0), 1.0, 0.31, 0.0], [Vector2(0.37, 0.1), 0.68, 0.23, 0.22],
+		[Vector2(-0.29, -0.22), 0.56, 0.23, 0.2]]
+	if detail >= 3:
+		tongues.append_array([[Vector2(-0.22, 0.34), 0.83, 0.2, 0.14], [Vector2(0.17, -0.37), 0.4, 0.24, 0.26]])
 	var vertices := PackedVector3Array()
 	var normals := PackedVector3Array()
 	var uvs := PackedVector2Array()
@@ -427,70 +466,6 @@ static func _clump(sides: int, detail: int) -> ArrayMesh:
 	arrays[Mesh.ARRAY_NORMAL] = normals
 	arrays[Mesh.ARRAY_TEX_UV] = uvs
 	arrays[Mesh.ARRAY_TEX_UV2] = numbers
-	arrays[Mesh.ARRAY_INDEX] = indices
-	var mesh := ArrayMesh.new()
-	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
-	return mesh
-
-
-## A lump of smoke one metre in radius: a ball swollen into round billows, smooth over, so that the bands of its
-## shading run in clean curves.
-static func _puff() -> ArrayMesh:
-	var g := (1.0 + sqrt(5.0)) * 0.5
-	var corners: Array[Vector3] = []
-	for c: Vector3 in [Vector3(-1, g, 0), Vector3(1, g, 0), Vector3(-1, -g, 0), Vector3(1, -g, 0), Vector3(0, -1, g),
-			Vector3(0, 1, g), Vector3(0, -1, -g), Vector3(0, 1, -g), Vector3(g, 0, -1), Vector3(g, 0, 1),
-			Vector3(-g, 0, -1), Vector3(-g, 0, 1)]:
-		corners.append(c.normalized())
-	var faces: Array = [[0, 11, 5], [0, 5, 1], [0, 1, 7], [0, 7, 10], [0, 10, 11], [1, 5, 9], [5, 11, 4], [11, 10, 2],
-		[10, 7, 6], [7, 1, 8], [3, 9, 4], [3, 4, 2], [3, 2, 6], [3, 6, 8], [3, 8, 9], [4, 9, 5], [2, 4, 11],
-		[6, 2, 10], [8, 6, 7], [9, 8, 1]]
-	var tris: Array = []
-	for f: Array in faces:
-		tris.append([corners[f[0]], corners[f[1]], corners[f[2]]])
-	for cut in 2:
-		var finer: Array = []
-		for t: Array in tris:
-			var ab: Vector3 = (t[0] + t[1]).normalized()
-			var bc: Vector3 = (t[1] + t[2]).normalized()
-			var ca: Vector3 = (t[2] + t[0]).normalized()
-			finer.append_array([[t[0], ab, ca], [t[1], bc, ab], [t[2], ca, bc], [ab, bc, ca]])
-		tris = finer
-	# The billows stand out about the corners of the ball, some more than others.
-	var swell := func(p: Vector3) -> Vector3:
-		var out := 0.0
-		for i in corners.size():
-			var toward := maxf(p.dot(corners[i]), 0.0)
-			out = maxf(out, pow(toward, 7.0) * (0.22 + 0.26 * fposmod(i * 0.618, 1.0)))
-		return p * (0.82 + out)
-	var vertices := PackedVector3Array()
-	var normals: Array[Vector3] = []
-	var indices := PackedInt32Array()
-	var numbered := {}
-	for t: Array in tris:
-		var ids: Array[int] = []
-		for p: Vector3 in t:
-			var key := Vector3i((p * 1000.0).round())
-			if not numbered.has(key):
-				numbered[key] = vertices.size()
-				vertices.append(swell.call(p))
-				normals.append(Vector3.ZERO)
-			ids.append(numbered[key])
-		var normal := (vertices[ids[1]] - vertices[ids[0]]).cross(vertices[ids[2]] - vertices[ids[0]])
-		if normal.dot(t[0]) < 0.0:
-			normal = -normal
-		for id in ids:
-			normals[id] += normal
-		# Godot winds its front faces clockwise.
-		var clockwise := (vertices[ids[1]] - vertices[ids[0]]).cross(vertices[ids[2]] - vertices[ids[0]]).dot(t[0]) < 0.0
-		indices.append_array(PackedInt32Array([ids[0], ids[1], ids[2]] if clockwise else [ids[0], ids[2], ids[1]]))
-	var smooth := PackedVector3Array()
-	for n: Vector3 in normals:
-		smooth.append(n.normalized())
-	var arrays: Array = []
-	arrays.resize(Mesh.ARRAY_MAX)
-	arrays[Mesh.ARRAY_VERTEX] = vertices
-	arrays[Mesh.ARRAY_NORMAL] = smooth
 	arrays[Mesh.ARRAY_INDEX] = indices
 	var mesh := ArrayMesh.new()
 	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)

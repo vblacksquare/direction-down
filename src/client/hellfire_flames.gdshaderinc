@@ -12,7 +12,6 @@ uniform bool moving = false;
 // Clumps in one row of the wall, for their width.
 uniform float ring_count = 320.0;
 uniform vec3 flame_core : source_color = vec3(1.0, 0.56, 0.07);
-uniform vec3 flame_color : source_color = vec3(0.93, 0.27, 0.025);
 uniform vec3 flame_edge : source_color = vec3(0.5, 0.045, 0.035);
 uniform vec3 outline_color : source_color = vec3(0.1, 0.012, 0.02);
 
@@ -30,7 +29,7 @@ void vertex() {
 		// INSTANCE_CUSTOM: the angle from the centre, the row (0 leads), a number of its own.
 		seed = INSTANCE_CUSTOM.z;
 		vec2 d = vec2(cos(INSTANCE_CUSTOM.x), sin(INSTANCE_CUSTOM.x));
-		float run = reached() - INSTANCE_CUSTOM.y * 13.0 - 3.0 - seed * 5.0;
+		float run = reached() - INSTANCE_CUSTOM.y * 7.0 - 3.0 - seed * 5.0;
 		// Where the ragged front is along this way: found by going towards it a few times.
 		float r = max(run, 0.0);
 		for (int i = 0; i < 3; i++) {
@@ -40,24 +39,29 @@ void vertex() {
 		vec2 at = center.xz + d * r;
 		base = vec3(at.x, ground_at(at) - 0.3, at.y);
 		float spread = textureLod(noise_tex, vec2(INSTANCE_CUSTOM.x / TAU * 7.0, INSTANCE_CUSTOM.y * 0.31), 0.0).g;
-		width = clamp(r * TAU / ring_count * 1.5, 3.2, 17.0) * (0.75 + 0.5 * fract(seed * 7.3));
-		tall = mix(8.5, 5.0, step(0.5, INSTANCE_CUSTOM.y)) * (0.35 + 2.0 * spread * spread) * (1.0 + r * 0.0022);
+		width = clamp(r * TAU / ring_count * 2.1, 3.6, 17.0) * (0.75 + 0.5 * fract(seed * 7.3));
+		// The row that leads stands tallest, those behind it fill the gaps with lower tongues.
+		tall = (8.5 - 2.4 * INSTANCE_CUSTOM.y) * (0.5 + 1.8 * spread * spread) * (1.0 + r * 0.0022);
+		// Never squat: a low wide clump is a dome, not a flame.
+		tall = max(tall, width * 0.85);
 		// While the ring is small its clumps stand on one another: only some of them show.
 		if (since > 0.0 && seed <= clamp(r * TAU / ring_count / 2.4, 0.3, 1.0)) {
 			alive = smoothstep(5.0, 16.0, r) * (1.0 - smoothstep(360.0, 600.0, r)) * smoothstep(0.03, 0.3, since);
 		}
 	} else {
-		// INSTANCE_CUSTOM: a number of its own, how much of it is left once it has burnt down.
+		// INSTANCE_CUSTOM: a number of its own, how much of it is left once it has burnt down and, for a late one, the
+		// second after the shot it flares up at.
 		seed = INSTANCE_CUSTOM.x;
 		base = MODEL_MATRIX[3].xyz;
 		width = length(MODEL_MATRIX[0].xyz);
 		tall = length(MODEL_MATRIX[1].xyz);
 		float there = arrival(base.xz - center.xz, base.y - center.y);
-		if (since >= 0.0 && reached() > there) {
-			float age = max(since - taken_at(there), 0.0);
+		if (since >= 0.0 && reached() > there && since > INSTANCE_CUSTOM.z) {
+			float age = max(since - max(taken_at(there), INSTANCE_CUSTOM.z), 0.0);
 			// It flares up as the front takes it, then settles, and many die down.
+			// Later the whole land takes hold and burns harder than ever.
 			alive = smoothstep(0.0, 0.22, age) * (1.0 + 1.1 * exp(-age * 2.0))
-					* mix(1.0, INSTANCE_CUSTOM.y, smoothstep(1.2, 6.0, age));
+					* mix(1.0, INSTANCE_CUSTOM.y, smoothstep(1.2, 6.0, age)) * (1.0 + 1.3 * surge());
 		}
 	}
 	// Nothing tall right in one's face: the wider the clump, the further off it gives way.
@@ -77,9 +81,11 @@ void vertex() {
 	v.xz = spin * v.xz;
 	vec3 normal = NORMAL;
 	normal.xz = spin * normal.xz;
-	float shrink = sqrt(clamp(alive, 0.0, 1.0));
-	vec3 world = base + v * vec3(width * shrink, tall * alive, width * shrink);
-	world.xz += WIND * up * up * tall * alive * 0.11;
+	// A young or fading one is small all over; a great one grows taller more than wider.
+	float shrink = alive < 1.0 ? max(alive, 0.0) : min(sqrt(alive), 1.35);
+	float high = tall * min(alive, 1.9);
+	vec3 world = base + v * vec3(width * shrink, high, width * shrink);
+	world.xz += WIND * up * up * high * 0.11;
 	normal = normalize(normal / vec3(width, tall, width));
 
 	off = distance(world, CAMERA_POSITION_WORLD);
@@ -99,6 +105,8 @@ void fragment() {
 	float haze = haze_share(off);
 #ifdef OUTLINE
 	ALBEDO = mix(outline_color, horizon_glow(way), haze);
+	// No line round the foot.
+	ALPHA = smoothstep(0.16, 0.4, up);
 #else
 	// How near the side of the tongue, as seen: from left to right only, so that from above it looks the same.
 	float side = abs(normalize(NORMAL).x);
@@ -108,7 +116,9 @@ void fragment() {
 	vec3 col = flame_core * 1.35;
 	col = mix(col, flame_color * 1.3, smoothstep(0.44 - soft, 0.44 + soft, band));
 	col = mix(col, flame_edge * 1.15, smoothstep(0.86 - soft, 0.86 + soft, band));
+	// The foot is the colour of the ground's glow and melts into it.
+	col = mix(flame_color, col, smoothstep(0.02, 0.26, up));
 	ALBEDO = mix(col, horizon_glow(way), haze);
+	ALPHA = smoothstep(0.0, 0.22, up);
 #endif
-	ALPHA = 1.0;
 }
