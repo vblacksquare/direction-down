@@ -518,6 +518,9 @@ func _fit_cards() -> void:
 	var count := cards.get_child_count()
 	var page := (size.x if size.x > 0.0 else get_viewport_rect().size.x) - MARGIN * 2 - SCROLL_ROOM
 	var wide := floorf(minf((page - GAP * (count - 1)) / maxi(count, 1), ONE_WIDE if count == 1 else TWO_WIDE))
+	# Too narrow for the numbers and the damage side by side (large text, a small window): one card under the other.
+	if count == 2 and wide < ABOUT_WIDE + DAMAGE_WIDE + GAP * 2 + CARD_PADDING * 2:
+		wide = floorf(minf(page, ONE_WIDE))
 	for card: Control in cards.get_children():
 		card.custom_minimum_size.x = wide
 
