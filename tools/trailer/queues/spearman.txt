@@ -1,0 +1,8 @@
+1 ash_close
+2 dawn
+3 ash_close
+4 ash_run
+5 ash_bolt
+6 grasp
+7 spear
+8 quit

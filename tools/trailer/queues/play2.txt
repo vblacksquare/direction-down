@@ -1,0 +1,4 @@
+1 kora_legs
+2 play_kora
+3 finale
+4 quit

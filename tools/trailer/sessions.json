@@ -1,0 +1,5 @@
+{
+	"spearman": {"seed": 15, "cast": [["ASH", "spearman"], ["KORA", "walker"], ["VOLT", "spearman"], ["MIRA", "walker"]]},
+	"walker": {"seed": 15, "cast": [["KORA", "walker"], ["ASH", "spearman"], ["VOLT", "spearman"], ["MIRA", "walker"]]},
+	"squad": {"seed": 15, "cast": [["ASH", "spearman"], ["KORA", "walker"], ["VOLT", "spearman"], ["MIRA", "walker"]]}
+}
