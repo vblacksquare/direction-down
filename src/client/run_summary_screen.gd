@@ -4,7 +4,9 @@ extends Control
 ## did, and the choice between another run and the menu. Shows what RunStats.summary sends; all numbers and
 ## the countdown come from the server.
 ##
-## Cards sit side by side (four fit the smallest canvas, 1152 x 648), more wrap and the page scrolls.
+## Cards sit side by side (four fit the smallest canvas, 1152 x 648), more wrap and the page scrolls. With one or two
+## players each card takes the room there is (RunStats.FEW_PLAYERS): the numbers, what did the damage and every item,
+## each with its tip.
 
 signal restart_pressed
 signal lobby_pressed
@@ -22,6 +24,15 @@ const NARROW := 900.0
 const STATUS_SIZE := 22
 const STATUS_TWO_SIZE := 17
 const ICON_GAP := 5
+## The widest a card of one or two players gets, and the least widths of its three parts: they wrap when short of room.
+const ONE_WIDE := 1100.0
+const TWO_WIDE := 620.0
+const ABOUT_WIDE := 230.0
+const DAMAGE_WIDE := 264.0
+const ITEMS_WIDE := 290.0
+const SOURCE_ICON := 30.0
+## Kept free beside the cards for the scroll bar.
+const SCROLL_ROOM := 14.0
 ## Seconds before a gamepad can press a button here: the hero died with a thumb on A.
 const PAD_ARM := 1.0
 ## The screen opens in order: the result, the facts, then the cards one after another while their numbers count up.
@@ -34,6 +45,9 @@ const COUNT_TIME := 1.1
 const RACED: Array[String] = ["kills", "damage", "picked"]
 ## More players than one row of cards holds get smaller numbers, so that the next row shows more of itself.
 const ROOMY_CARDS := 4
+
+## Which of the profile's bests this run has set (Profile.records_of), for the marks of one or two players.
+var records: Array[String] = []
 
 var again_button: Button
 var menu_button: Button
@@ -62,6 +76,13 @@ var _revealing := false
 ## Stat -> the most any player has of it; empty with one player.
 var _most: Dictionary = {}
 var _crowded := false
+## One or two players: see _wide_card.
+var _few := false
+## [bar, share]: the bars of damage, which grow as the numbers count.
+var _bars: Array = []
+var _marked: HFlowContainer
+var _tip: HoverTip
+var _icons_to_point: Array[Control] = []
 
 
 func _init() -> void:
@@ -91,9 +112,16 @@ func _ready() -> void:
 	_facts = HudStyle.caption(20, UiStyle.dim)
 	_facts.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	column.add_child(_facts)
+	# The same facts piece by piece, when one of them is a record to mark.
+	_marked = HFlowContainer.new()
+	_marked.alignment = FlowContainer.ALIGNMENT_CENTER
+	_marked.add_theme_constant_override("h_separation", 18)
+	_marked.visible = false
+	column.add_child(_marked)
 	column.add_child(UiTheme.rule())
 
 	_scroll = ScrollContainer.new()
+	_scroll.follow_focus = true
 	_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	column.add_child(_scroll)
@@ -139,7 +167,11 @@ func _ready() -> void:
 	menu_button = _button("RUN_MENU", menu_pressed.emit)
 	menu_button.name = "Menu"
 	footer.add_child(menu_button)
+	_tip = HoverTip.new()
+	add_child(_tip)
+	_scroll.get_v_scroll_bar().value_changed.connect(func(_v: float) -> void: _tip.point({}, Rect2()))
 	resized.connect(_fit_buttons)
+	resized.connect(_fit_cards)
 	_fit_buttons()
 	Relang.watch(self, _retext)
 
@@ -187,8 +219,12 @@ func show_summary(summary: Dictionary, local_name: String = "") -> void:
 	var t := int(summary.time)
 	var facts: PackedStringArray = [tr("RUN_TIME") % ("%02d:%02d" % [t / 60, t % 60]),
 		tr("HUD_DIFFICULTY") % summary.difficulty]
+	# Which of them the profile counts as bests: index in `facts` -> true.
+	var marks := {0: "longest_run" in records or (summary.won and "fastest_win" in records),
+		1: "highest_difficulty" in records}
 	if Journey.on():
 		facts.append(tr("RUN_STAGE") % (int(summary.get("stage", 0)) + 1))
+		marks[facts.size()] = "most_planets" in records
 		facts.append(tr("RUN_PLANETS") % int(summary.get("planets", 0)))
 	var options := RunOptions.text_of(summary.get("options", {}))
 	if options != "":
@@ -198,15 +234,21 @@ func show_summary(summary: Dictionary, local_name: String = "") -> void:
 		facts.append(said.text)
 		said.free()
 	_facts.text = " · ".join(facts).to_upper()
+	_few = (summary.players as Array).size() <= RunStats.FEW_PLAYERS and not (summary.players as Array).is_empty()
+	_mark_records(facts, marks)
+	_tip.point({}, Rect2())
+	_icons_to_point.clear()
 	Modal.clear(cards)
 	_counting.clear()
+	_bars.clear()
 	_most.clear()
 	_crowded = (summary.players as Array).size() > ROOMY_CARDS
 	if (summary.players as Array).size() > 1:
 		for stat: String in RACED:
 			_most[stat] = (summary.players as Array).map(func(e: Dictionary) -> int: return int(e[stat])).max()
 	for entry: Dictionary in summary.players:
-		cards.add_child(_card(entry, entry.name == local_name))
+		cards.add_child(_wide_card(entry, entry.name == local_name) if _few else _card(entry, entry.name == local_name))
+	_fit_cards()
 	Modal.clear(_team_lines)
 	for line: Variant in summary.lines:
 		var label := _line(line)
@@ -245,6 +287,8 @@ func _process(delta: float) -> void:
 		var mode := Control.FOCUS_ALL if Gamepad.active and _shown_for >= PAD_ARM else Control.FOCUS_NONE
 		for b: Button in [again_button, lobby_button, menu_button]:
 			b.focus_mode = mode
+		for icon: Control in _icons_to_point:
+			icon.focus_mode = mode
 		if _revealing:
 			_reveal()
 	if visible and _total > 0:
@@ -258,12 +302,15 @@ func _reveal() -> void:
 	var at := INF if still else _shown_for
 	_title.modulate.a = clampf(at / FADE, 0.0, 1.0)
 	_facts.modulate.a = clampf((at - 0.15) / FADE, 0.0, 1.0)
+	_marked.modulate.a = _facts.modulate.a
 	var shown := cards.get_children()
 	for i in shown.size():
 		(shown[i] as Control).modulate.a = clampf((at - CARDS_FROM - i * CARD_STEP) / FADE, 0.0, 1.0)
 	var counted := ease(clampf((at - CARDS_FROM) / COUNT_TIME, 0.0, 1.0), 0.4)
 	for pair: Array in _counting:
 		(pair[0] as Label).text = str(roundi(int(pair[1]) * counted))
+	for pair: Array in _bars:
+		(pair[0] as HudWidgets.ThinBar).set_ratio(float(pair[1]) * counted)
 	_team_lines.modulate.a = clampf((at - CARDS_FROM - shown.size() * CARD_STEP) / FADE, 0.0, 1.0)
 	_revealing = at < CARDS_FROM + COUNT_TIME + shown.size() * CARD_STEP + FADE
 
@@ -298,43 +345,11 @@ func _button(key: String, action: Callable) -> Button:
 
 
 func _card(entry: Dictionary, own: bool) -> Control:
-	var card := PanelContainer.new()
-	card.custom_minimum_size = Vector2(CARD_WIDTH, 0)
-	card.add_theme_stylebox_override("panel",
-		InkBox.make(UiStyle.raised, Vector2(CARD_PADDING, CARD_PADDING), Vector2(6, 6), cards.get_child_count() + 31))
+	var card := _slab_for(CARD_WIDTH)
 	var box := VBoxContainer.new()
 	box.add_theme_constant_override("separation", 2)
 	card.add_child(box)
-
-	var name_label := HudStyle.caption(26, UiStyle.spirit if own else UiStyle.bone)
-	name_label.text = str(entry.name).to_upper()
-	name_label.clip_text = true
-	box.add_child(name_label)
-	var team: TeamDef = Content.teams.get(entry.get("team", ""))
-	if team:
-		var of_team := HudStyle.caption(19, TeamLook.color_of(team))
-		of_team.name = "Team"
-		of_team.text = ("%s %s" % [TeamLook.sign_of(team), tr(team.name_key)]).to_upper()
-		of_team.clip_text = true
-		box.add_child(of_team)
-
-	var grid := GridContainer.new()
-	grid.columns = 2
-	grid.add_theme_constant_override("v_separation", -5 if _crowded else -6)
-	box.add_child(grid)
-	for row: Array in [["RUN_KILLS", "kills"], ["RUN_DAMAGE", "damage"], ["RUN_TAKEN", "taken"],
-			["RUN_DEATHS", "deaths"], ["RUN_PICKED", "picked"]]:
-		var key := HudStyle.label(15, 400, UiStyle.dim)
-		key.text = tr(row[0])
-		key.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		grid.add_child(key)
-		var best_of_all: bool = row[1] in _most and int(entry[row[1]]) == _most[row[1]] and _most[row[1]] > 0
-		var value := HudStyle.caption(18 if _crowded else 23, UiStyle.gold if best_of_all else UiStyle.bone)
-		value.text = str(entry[row[1]])
-		value.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-		grid.add_child(value)
-		_counting.append([value, int(entry[row[1]])])
-
+	_add_name_and_numbers(box, entry, own)
 	var best: Array = entry.best
 	if not best.is_empty() and Content.items.has(best[0]):
 		var def: ItemDef = Content.items[best[0]]
@@ -358,7 +373,227 @@ func _card(entry: Dictionary, own: bool) -> Control:
 	var items: Array = entry["items"]
 	if not items.is_empty():
 		box.add_child(_icons(items, entry.more_items))
+	_add_end_of(box, entry, CARD_WIDTH - CARD_PADDING * 2)
+	return card
 
+
+## The card of one or two players: who they were and their numbers, what did the damage, every item.
+func _wide_card(entry: Dictionary, own: bool) -> Control:
+	var card := _slab_for(ABOUT_WIDE)
+	var parts := HFlowContainer.new()
+	parts.add_theme_constant_override("h_separation", GAP * 2)
+	parts.add_theme_constant_override("v_separation", GAP)
+	card.add_child(parts)
+
+	var about := VBoxContainer.new()
+	about.name = "About"
+	about.add_theme_constant_override("separation", 2)
+	about.custom_minimum_size.x = ABOUT_WIDE
+	parts.add_child(about)
+	_add_name_and_numbers(about, entry, own)
+	_add_end_of(about, entry, ABOUT_WIDE)
+
+	var sources: Array = entry.get("sources", [])
+	if not sources.is_empty():
+		var damage := VBoxContainer.new()
+		damage.name = "Damage"
+		damage.add_theme_constant_override("separation", 4)
+		damage.custom_minimum_size.x = DAMAGE_WIDE
+		damage.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		parts.add_child(damage)
+		damage.add_child(_section("RUN_SOURCES"))
+		for source: Array in sources:
+			damage.add_child(_source_row(source, float(entry.damage), entry["items"]))
+
+	var items: Array = entry["items"]
+	if not items.is_empty():
+		var held := VBoxContainer.new()
+		held.name = "Items"
+		held.add_theme_constant_override("separation", 4)
+		held.custom_minimum_size.x = ITEMS_WIDE
+		held.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		held.size_flags_stretch_ratio = 1.5
+		parts.add_child(held)
+		var copies := 0
+		for item: Array in items:
+			copies += int(item[1])
+		var title := _section("SHEET_ITEMS")
+		title.text += " · %d" % copies
+		held.add_child(title)
+		var flow := HFlowContainer.new()
+		flow.add_theme_constant_override("h_separation", ICON_GAP)
+		flow.add_theme_constant_override("v_separation", ICON_GAP)
+		held.add_child(flow)
+		var side := HudWidgets.ItemIcon.SIDE if _summary.players.size() == 1 else HudWidgets.ItemIcon.SMALL
+		for item: Array in _by_rarity(items):
+			var def: ItemDef = Content.items.get(item[0])
+			var icon := HudWidgets.ItemIcon.new(def, item[1], side)
+			flow.add_child(icon)
+			if def:
+				_point_at(icon, func() -> Dictionary: return HoverTip.of_item(def, int(item[1])))
+		if int(entry.more_items) > 0:
+			var rest := HudStyle.caption(20, UiStyle.dim)
+			rest.text = "+%d" % entry.more_items
+			flow.add_child(rest)
+	return card
+
+
+## One source of damage: its icon, name and share, and a bar of the share. A hero's own attack or skill is told as the
+## ability it is.
+func _source_row(source: Array, total: float, items: Array) -> Control:
+	var def: ItemDef = Content.items.get(source[0])
+	var ability: AbilityDef = Content.abilities.get(def.ability) if def and def.hidden else null
+	var share := clampf(float(source[1]) / maxf(total, 1.0), 0.0, 1.0)
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 8)
+	var icon := HudWidgets.ItemIcon.new(def, 1, SOURCE_ICON)
+	var called := Describe.label(def.name_key, def.id) if def else str(source[0])
+	var color := Content.rarity_color(def.rarity) if def else UiStyle.bone
+	if ability:
+		icon.tex = HudStyle.icon(ability.mod_id, ability.id)
+		icon.color = UiStyle.spirit
+		icon.mark = ""
+		called = Describe.label(ability.name_key, ability.id)
+		color = UiStyle.bone
+	row.add_child(icon)
+	var held := 1
+	for item: Array in items:
+		if item[0] == source[0]:
+			held = int(item[1])
+	if ability:
+		_point_at(icon, func() -> Dictionary: return HoverTip.of_ability(ability, {source[0]: 1}))
+	elif def:
+		_point_at(icon, func() -> Dictionary: return HoverTip.of_item(def, held))
+	var text := VBoxContainer.new()
+	text.add_theme_constant_override("separation", -2)
+	text.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	text.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	row.add_child(text)
+	var line := HBoxContainer.new()
+	text.add_child(line)
+	var name_label := HudStyle.caption(17, color)
+	name_label.text = called.to_upper()
+	name_label.clip_text = true
+	name_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	name_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	line.add_child(name_label)
+	var percent := HudStyle.caption(17)
+	percent.text = "%d%%" % roundi(share * 100.0) if share >= 0.01 else "<1%"
+	line.add_child(percent)
+	var bar := HudWidgets.ThinBar.new(color if not ability else UiStyle.spirit, 6)
+	text.add_child(bar)
+	_bars.append([bar, share])
+	return row
+
+
+## [[item id, count]] the rarest first, as the character sheet lists them.
+func _by_rarity(items: Array) -> Array:
+	var out: Array = []
+	var rarities := Content.rarities.keys()
+	rarities.reverse()
+	for rarity: String in rarities:
+		out.append_array(items.filter(func(item: Array) -> bool:
+			return Content.items.has(item[0]) and Content.items[item[0]].rarity == rarity))
+	out.append_array(items.filter(func(item: Array) -> bool: return item not in out))
+	return out
+
+
+## Tells of `on` under the cursor, and while a gamepad stands on it.
+func _point_at(on: Control, tip: Callable) -> void:
+	on.mouse_filter = Control.MOUSE_FILTER_PASS
+	on.mouse_entered.connect(func() -> void: _tip.point(tip.call(), on.get_global_rect()))
+	on.mouse_exited.connect(func() -> void: _tip.point({}, Rect2()))
+	on.set_meta(PadNav.TIP, tip)
+	_icons_to_point.append(on)
+
+
+func _slab_for(width: float) -> PanelContainer:
+	var card := PanelContainer.new()
+	card.custom_minimum_size = Vector2(width, 0)
+	card.add_theme_stylebox_override("panel",
+		InkBox.make(UiStyle.raised, Vector2(CARD_PADDING, CARD_PADDING), Vector2(6, 6), cards.get_child_count() + 31))
+	return card
+
+
+## The cards of one or two players share the width of the page.
+func _fit_cards() -> void:
+	if not _few or cards == null:
+		return
+	var count := cards.get_child_count()
+	var page := (size.x if size.x > 0.0 else get_viewport_rect().size.x) - MARGIN * 2 - SCROLL_ROOM
+	var wide := floorf(minf((page - GAP * (count - 1)) / maxi(count, 1), ONE_WIDE if count == 1 else TWO_WIDE))
+	for card: Control in cards.get_children():
+		card.custom_minimum_size.x = wide
+
+
+## The facts piece by piece, with a small word at those that are records; the plain line when none is.
+func _mark_records(facts: PackedStringArray, marks: Dictionary) -> void:
+	Modal.clear(_marked)
+	var any := _few and ("best_run" in records or true in marks.values())
+	_marked.visible = any
+	_facts.visible = not any
+	if not any:
+		return
+	for i in facts.size():
+		var one := HBoxContainer.new()
+		one.add_theme_constant_override("separation", 6)
+		var best: bool = marks.get(i, false)
+		var said := HudStyle.caption(20, UiStyle.gold if best else UiStyle.dim)
+		said.text = facts[i].to_upper()
+		one.add_child(said)
+		if best:
+			var word := HudStyle.caption(14, UiStyle.gold)
+			word.text = tr("RUN_RECORD")
+			word.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+			one.add_child(word)
+		_marked.add_child(one)
+	if "best_run" in records:
+		var word := HudStyle.caption(20, UiStyle.gold)
+		word.text = tr("RUN_BEST_RUN")
+		_marked.add_child(word)
+
+
+func _add_name_and_numbers(box: VBoxContainer, entry: Dictionary, own: bool) -> void:
+	var name_label := HudStyle.caption(26, UiStyle.spirit if own else UiStyle.bone)
+	name_label.text = str(entry.name).to_upper()
+	name_label.clip_text = true
+	box.add_child(name_label)
+	var team: TeamDef = Content.teams.get(entry.get("team", ""))
+	if team:
+		var of_team := HudStyle.caption(19, TeamLook.color_of(team))
+		of_team.name = "Team"
+		of_team.text = ("%s %s" % [TeamLook.sign_of(team), tr(team.name_key)]).to_upper()
+		of_team.clip_text = true
+		box.add_child(of_team)
+
+	var hero: CharacterDef = Content.characters.get(entry.get("character", ""))
+	if hero:
+		var of_hero := HudStyle.caption(19, hero.color)
+		of_hero.name = "Hero"
+		of_hero.text = Describe.label(hero.name_key, hero.id).to_upper()
+		of_hero.clip_text = true
+		box.add_child(of_hero)
+
+	var grid := GridContainer.new()
+	grid.columns = 2
+	grid.add_theme_constant_override("v_separation", -5 if _crowded else -6)
+	box.add_child(grid)
+	for row: Array in [["RUN_KILLS", "kills"], ["RUN_DAMAGE", "damage"], ["RUN_TAKEN", "taken"],
+			["RUN_DEATHS", "deaths"], ["RUN_PICKED", "picked"]]:
+		var key := HudStyle.label(15, 400, UiStyle.dim)
+		key.text = tr(row[0])
+		key.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		grid.add_child(key)
+		var best_of_all: bool = row[1] in _most and int(entry[row[1]]) == _most[row[1]] and _most[row[1]] > 0
+		var value := HudStyle.caption(18 if _crowded else 23, UiStyle.gold if best_of_all else UiStyle.bone)
+		value.text = str(entry[row[1]])
+		value.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+		grid.add_child(value)
+		_counting.append([value, int(entry[row[1]])])
+
+
+## What ends a card: who killed, what was carried out, the lines of mods. `width`: the card's, inside its padding.
+func _add_end_of(box: VBoxContainer, entry: Dictionary, width: float) -> void:
 	var killer: Array = entry.killer
 	if not killer.is_empty():
 		var enemy: EnemyDef = Content.enemies.get(killer[0])
@@ -375,19 +610,18 @@ func _card(entry: Dictionary, own: bool) -> Control:
 		if not killer[1].is_empty():
 			box.add_child(_icons(killer[1], 0))
 		if elite:
-			box.add_child(_line(_item_names(killer[1])))
+			box.add_child(_line(_item_names(killer[1]), width))
 
 	var money: Dictionary = entry.get("currencies", {})
 	for id: String in money:
 		var currency: CurrencyDef = Content.currencies.get(id)
 		if currency:
-			var label := _line(["RUN_CURRENCY", tr(currency.name_key), int(money[id])])
+			var label := _line(["RUN_CURRENCY", tr(currency.name_key), int(money[id])], width)
 			label.add_theme_color_override("font_color", currency.color)
 			box.add_child(label)
 
 	for line: Variant in entry.lines:
-		box.add_child(_line(line))
-	return card
+		box.add_child(_line(line, width))
 
 
 ## "Ember heart, Armor plate ×2": an elite killer's items spelled out.
@@ -423,10 +657,10 @@ func _icons(items: Array, more: int) -> HFlowContainer:
 
 
 ## A mod's line: a text or translation key, or [key, values...].
-func _line(line: Variant) -> Label:
+func _line(line: Variant, width: float = CARD_WIDTH - CARD_PADDING * 2) -> Label:
 	var text := tr(line) if line is String else tr(line[0]).format(line.slice(1))
 	var l := HudStyle.label(14, 400, UiStyle.bone)
 	l.text = text
 	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	l.custom_minimum_size.x = CARD_WIDTH - CARD_PADDING * 2
+	l.custom_minimum_size.x = width
 	return l

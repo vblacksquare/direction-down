@@ -10,6 +10,10 @@ extends RefCounted
 ## may let in, those in the run before those who left it.
 const MAX_PLAYERS := MatchSettings.MAX_PLAYERS
 const MAX_ITEMS := 24
+## A run of so few players is told in full (RunSummaryScreen): every kind of item held, and what did the damage.
+const FEW_PLAYERS := 2
+const MAX_ITEMS_FEW := 96
+const MAX_SOURCES := 6
 const MAX_KILLER_ITEMS := 8
 const MAX_PLAYER_LINES := 4
 const MAX_TEAM_LINES := 6
@@ -281,6 +285,7 @@ func _on_effect(ctx: Dictionary) -> void:
 ## The summary of the run as it stands, ready to send:
 ## {won, time, difficulty, lines, players: [{name, kills, damage, taken, deaths, picked, items: [[id, n]],
 ##  more_items, best: [item id, damage] or [], killer: [enemy id, [[item id, n]], (elite id)] or [], lines}]}.
+## With FEW_PLAYERS or fewer each also has character (CharacterDef id) and sources: [[item id, damage]], the most first.
 ## Mods add lines through "run.summary".
 func summary(won: bool) -> Dictionary:
 	# name -> items, players in the run first, then those who left it.
@@ -300,9 +305,13 @@ func summary(won: bool) -> Dictionary:
 		ctx.players.append({"name": pname, "peer_id": int(peers.get(pname, 0)), "lines": []})
 	Hooks.emit("run.summary", ctx)
 
+	var few := names.size() <= FEW_PLAYERS
 	var out: Array = []
 	for pname: String in names:
-		out.append(_entry(pname, bodies[pname], _lines_of(ctx.players, pname)))
+		var entry := _entry(pname, bodies[pname], _lines_of(ctx.players, pname), MAX_ITEMS_FEW if few else MAX_ITEMS)
+		if few:
+			entry.merge({"sources": _sources_of(pname), "character": _character_of(pname)})
+		out.append(entry)
 	return {"won": won, "time": world.run_time, "difficulty": world.difficulty, "players": out,
 		"stage": int(world.stages.info.stage), "planets": world.journey.cleared, "options": RunOptions.state(),
 		"mode": GameModeDef.now().id, "title": str(ctx.title), "facts": _clean_lines(ctx.facts, MAX_TEAM_LINES),
@@ -355,9 +364,27 @@ func boards() -> Array:
 	return out
 
 
-func _entry(pname: String, held: Dictionary, lines: Array) -> Dictionary:
+## What did a player's damage: the items and abilities that did the most, each with how much.
+func _sources_of(pname: String) -> Array:
+	var sources: Dictionary = _players.get(pname, {}).get("sources", {})
+	var out: Array = []
+	for id: String in sources:
+		if Content.items.has(id) and roundi(sources[id]) > 0:
+			out.append([id, roundi(sources[id])])
+	out.sort_custom(func(a: Array, b: Array) -> bool: return a[1] > b[1] or (a[1] == b[1] and a[0] < b[0]))
+	return out.slice(0, MAX_SOURCES)
+
+
+func _character_of(pname: String) -> String:
+	for p: Player in world.players.values():
+		if p.player_name == pname:
+			return p.character
+	return str(world.saved_players.get(pname, {}).get("character", ""))
+
+
+func _entry(pname: String, held: Dictionary, lines: Array, most_items: int = MAX_ITEMS) -> Dictionary:
 	var rec: Dictionary = _players.get(pname, {})
-	var items := _item_list(held, MAX_ITEMS)
+	var items := _item_list(held, most_items)
 	var best: Array = []
 	var sources: Dictionary = rec.get("sources", {})
 	for id: String in sources:
