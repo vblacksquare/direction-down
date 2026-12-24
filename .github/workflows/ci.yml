@@ -29,7 +29,8 @@ jobs:
 
   tests:
     runs-on: ubuntu-24.04
-    timeout-minutes: 20
+    # Over two hundred tests, a match, the benchmark and the client's tests: a release waits for all of them.
+    timeout-minutes: 90
     steps:
       - uses: actions/checkout@v4
       - uses: actions/cache@v4
