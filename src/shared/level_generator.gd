@@ -74,6 +74,12 @@ const DEFAULT_RULES := {
 	## thing seen is not an empty field.
 	"scene_welcome": 5,
 	"scene_welcome_reach": 55.0,
+	## Vistas (tag "vista", two blocks by two): big subjects seen from far off, placed like scenes and before them: how
+	## many the whole world has at most (the first four round the arrival), how far apart, and how far from the middle
+	## of ponds, structures and giants, metres.
+	"vista_count": 12,
+	"vista_spacing": 75.0,
+	"vista_clear": 18.0,
 	## Relief that is continuous over the whole world: peak height (m) and wavelength (m) of the first layer.
 	"macro_amplitude": 4.0,
 	"macro_wavelength": 150.0,
@@ -341,6 +347,8 @@ class _Run:
 	var megas: Array = []
 	var giants_list: Array = []
 	var scenes: Array = []
+	var vistas: Array = []
+	var _vista_centers: Array[Vector2] = []
 	## Placement index covering each cell, -1 when free.
 	var occupant := PackedInt32Array()
 	var total := 0
@@ -375,6 +383,7 @@ class _Run:
 			float(rules.structure_spacing))
 		_place_large()
 		_fill_small()
+		_place_vistas(run_seed)
 		_place_scenes(run_seed)
 		if planned.is_valid():
 			planned.call(layout.placements.duplicate(true))
@@ -403,7 +412,9 @@ class _Run:
 			pieces_by_id[p.id] = p
 			if p.weight <= 0.0:
 				continue
-			if p.has_tag(LevelPieceDef.TAG_SCENE) and p.area() == 1:
+			if p.has_tag(LevelPieceDef.TAG_VISTA) and p.size == Vector2i(2, 2):
+				vistas.append(p)
+			elif p.has_tag(LevelPieceDef.TAG_SCENE) and p.area() == 1:
 				scenes.append(p)
 			elif p.has_water() or p.has_tag(LevelPieceDef.TAG_WATER):
 				waters.append(p)
@@ -644,15 +655,118 @@ class _Run:
 
 	## Scenes replace plain filler blocks, with a random stream of their own, so that nothing else in the world moves
 	## for them. Every scene is used once before any comes again.
+	## Where the first vistas stand (x, z, metres) and how they are turned to face the arrival: one for each way one
+	## can look from it, off the middle of that view.
+	const VISTA_WELCOME := [[Vector2(-20, -40), 0], [Vector2(40, -20), 1], [Vector2(20, 40), 2], [Vector2(-40, 20), 3]]
+	## Tried in turn when a spot is taken.
+	const VISTA_SHIFTS: Array[Vector2] = [Vector2.ZERO, Vector2(10, 0), Vector2(-10, 0), Vector2(0, 10),
+		Vector2(0, -10), Vector2(10, 10), Vector2(-10, -10), Vector2(10, -10), Vector2(-10, 10), Vector2(20, 0),
+		Vector2(-20, 0), Vector2(0, 20), Vector2(0, -20), Vector2(20, 10), Vector2(-20, -10), Vector2(10, 20),
+		Vector2(-10, -20), Vector2(20, -10), Vector2(-20, 10), Vector2(10, -20), Vector2(-10, 20)]
+	## How high or deep low filler may be and still make way for a vista round the arrival, metres.
+	const VISTA_LOW := 1.8
+
+	func _place_vistas(run_seed: int) -> void:
+		var count := int(rules.vista_count)
+		if vistas.is_empty() or count <= 0:
+			return
+		var own := RandomNumberGenerator.new()
+		own.seed = run_seed ^ 0x56535441
+		var gone := {}
+		var deck: Array = []
+		var deal := func() -> LevelPieceDef:
+			if deck.is_empty():
+				deck.assign(vistas)
+				_shuffle(deck, own)
+			return deck.pop_back()
+		var half := total * 0.5
+		for spot: Array in VISTA_WELCOME:
+			if _vista_centers.size() >= count:
+				break
+			for shift: Vector2 in VISTA_SHIFTS:
+				var at: Vector2 = spot[0] + shift
+				if _put_vista(roundi(at.x / LevelPieceDef.BLOCK + half - 1.0),
+						roundi(at.y / LevelPieceDef.BLOCK + half - 1.0), spot[1], deal, gone, 0.0, true):
+					break
+		var cells := range(total * total)
+		_shuffle(cells, own)
+		for i: int in cells:
+			if _vista_centers.size() >= count:
+				break
+			_put_vista(i % total, i / total, own.randi() % 4, deal, gone, float(rules.vista_spacing))
+		var kept: Array[Dictionary] = []
+		for k in layout.placements.size():
+			if not gone.has(k):
+				kept.append(layout.placements[k])
+		layout.placements = kept
+
+	## A vista on the two by two cells from (cx, cz), if only plain ground lies there: it takes the first placement
+	## that lies there, the others go into `gone`. Round the arrival (`welcome`) low filler makes way too, and what
+	## of it sticks out is left flat.
+	func _put_vista(cx: int, cz: int, rot: int, deal: Callable, gone: Dictionary, spacing: float,
+			welcome: bool = false) -> bool:
+		if cx < 0 or cz < 0 or cx + 2 > total or cz + 2 > total or _near_reserved(cx, cz, 2, 2, 0):
+			return false
+		var half := total * 0.5
+		var c := Vector2((cx + 1 - half) * LevelPieceDef.BLOCK, (cz + 1 - half) * LevelPieceDef.BLOCK)
+		if _vista_centers.any(func(o: Vector2) -> bool: return o.distance_to(c) < spacing):
+			return false
+		if _centers.keys().any(func(kind: String) -> bool: return _too_close(c, kind, float(rules.vista_clear))):
+			return false
+		var rect := Rect2i(cx, cz, 2, 2)
+		var under := {}
+		for z in range(cz, cz + 2):
+			for x in range(cx, cx + 2):
+				var k := occupant[z * total + x]
+				if k < 0 or gone.has(k) or not (_plain_ground(k) or (welcome and _low_filler(k))):
+					return false
+				if not welcome and not rect.encloses(Rect2i(layout.placements[k].cell, layout.placements[k].size)):
+					return false
+				under[k] = true
+		var taken: Array = under.keys()
+		var spare: Array[Vector2i] = []
+		for k: int in taken:
+			var was := Rect2i(layout.placements[k].cell, layout.placements[k].size)
+			for z in range(was.position.y, was.end.y):
+				for x in range(was.position.x, was.end.x):
+					if not rect.has_point(Vector2i(x, z)):
+						spare.append(Vector2i(x, z))
+		var pl: Dictionary = layout.placements[taken[0]]
+		pl.id = (deal.call() as LevelPieceDef).id
+		pl.rot = rot
+		pl.cell = rect.position
+		pl.size = rect.size
+		pl.center = Vector3(c.x, 0.0, c.y)
+		for k: int in taken.slice(1):
+			gone[k] = true
+		_reserved.append(rect)
+		_vista_centers.append(c)
+		for cell in spare:
+			_add(flat, cell.x, cell.y, 0, "piece")
+		return true
+
+	## True for a placement of low terrain or loose rocks, however many blocks, that may make way for a vista.
+	func _low_filler(k: int) -> bool:
+		var pl: Dictionary = layout.placements[k]
+		if pl.kind != "piece" or _vista_centers.has(Vector2(pl.center.x, pl.center.z)):
+			return false
+		var piece: LevelPieceDef = pieces_by_id[pl.id]
+		if piece.has_water() or piece.is_structure() or _is_giant(piece):
+			return false
+		for h in piece.heights:
+			if absf(h) > VISTA_LOW:
+				return false
+		return true
+
 	func _place_scenes(run_seed: int) -> void:
 		if scenes.is_empty() or int(rules.scene_count) <= 0:
 			return
 		var own := RandomNumberGenerator.new()
 		own.seed = run_seed ^ 0x5343454E
-		var order := range(layout.placements.size()).filter(_plain_ground)
+		var order := range(layout.placements.size()).filter(func(k: int) -> bool: return layout.placements[k].size == Vector2i.ONE and _plain_ground(k))
 		_shuffle(order, own)
 		var deck: Array = []
-		var placed: Array[Vector2] = []
+		var placed: Array[Vector2] = _vista_centers.duplicate()
 		var spacing := float(rules.scene_spacing)
 		var clear := float(rules.scene_clear)
 		# Round the arrival first, then everywhere (the second time round the same plot is looked at again).
@@ -663,9 +777,9 @@ class _Run:
 		var first := mini(int(rules.scene_welcome), int(rules.scene_count))
 		var all := near + order
 		for at in all.size():
-			if placed.size() >= int(rules.scene_count):
+			if placed.size() - _vista_centers.size() >= int(rules.scene_count):
 				break
-			if at < near.size() and placed.size() >= first:
+			if at < near.size() and placed.size() - _vista_centers.size() >= first:
 				continue
 			var pl: Dictionary = layout.placements[all[at]]
 			var c := Vector2(pl.center.x, pl.center.z)
@@ -685,7 +799,7 @@ class _Run:
 	## True for a placement of one block of low ground with nothing on it.
 	func _plain_ground(k: int) -> bool:
 		var pl: Dictionary = layout.placements[k]
-		if pl.kind != "piece" or pl.size != Vector2i.ONE:
+		if pl.kind != "piece" or _vista_centers.has(Vector2(pl.center.x, pl.center.z)):
 			return false
 		var piece: LevelPieceDef = pieces_by_id[pl.id]
 		if not piece.boxes.is_empty() or piece.has_water() or piece.is_structure():

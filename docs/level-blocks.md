@@ -246,7 +246,12 @@ by id first.
    cells is covered. Each size gets an equal share of the budget and passes on what it does not use.
 6. Every cell left gets a 1x1 piece. No piece is put next to one with the same id (8 re-picks, then the first
    1x1 piece that fits). Every placement is turned by a random multiple of 90 degrees. Weighted by `weight`.
-7. Scenes (tag `scene`, one block): compositions that fill the middle distance (standing stones, a fallen column, an
+7. Vistas (tag `vista`, two blocks by two): one big subject each, seen from far off (a dead grove, a broken gate
+   with its arch, a ridge of rock, great ribs). After all the above they take plain ground, so the rest of the world
+   is the same without them: four round the arrival first, one for each way one can look from it, then up to
+   `vista_count` (12) in all, `vista_spacing` (75 m) apart and `vista_clear` (18 m) from the middle of ponds,
+   structures, megastructures and giants. Their long side faces the arrival when their subject lies along x.
+8. Scenes (tag `scene`, one block): compositions that fill the middle distance (standing stones, a fallen column, an
    outcrop, a dead tree; `tools/blender/scene_blocks.py` builds the base game's into `level/<planet>/scenes`). They
    never take part in the steps above. Afterwards they replace low, empty 1x1 pieces, with a random stream of their
    own, so the rest of the world is the same with or without them: at most `scene_count` (140) in the whole world,

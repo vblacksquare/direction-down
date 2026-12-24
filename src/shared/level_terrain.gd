@@ -292,13 +292,20 @@ static func _plan_pads(layout: LevelGenerator.Layout, pieces_by_id: Dictionary, 
 		if pl.kind != "piece":
 			continue
 		var piece: LevelPieceDef = pieces_by_id[pl.id]
-		if piece.is_structure() or piece.has_water() or (piece.needs_flat_offset() and _is_giant(piece, rules)):
+		# A vista is too wide to find level ground by itself and would lose its models on any slope.
+		if piece.is_structure() or piece.has_water() or piece.has_tag(LevelPieceDef.TAG_VISTA) \
+				or (piece.needs_flat_offset() and _is_giant(piece, rules)):
 			big.append(k)
 		elif piece.needs_flat_offset():
 			out.small.append(k)
 	big.sort_custom(func(a: int, b: int) -> bool:
 		var area_a: int = layout.placements[a].size.x * layout.placements[a].size.y
 		var area_b: int = layout.placements[b].size.x * layout.placements[b].size.y
+		# Vistas come last: each pad yields to those before it, and nothing else may move because a vista stands.
+		var late_a: bool = pieces_by_id[layout.placements[a].id].has_tag(LevelPieceDef.TAG_VISTA)
+		var late_b: bool = pieces_by_id[layout.placements[b].id].has_tag(LevelPieceDef.TAG_VISTA)
+		if late_a != late_b:
+			return late_b
 		return area_a > area_b if area_a != area_b else a < b)
 
 	out.rects.append(layout.spawn_rect)

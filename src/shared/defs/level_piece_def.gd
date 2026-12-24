@@ -27,6 +27,9 @@ const TAG_ROCKS := "rocks"
 ## A scene: a composition of one block that fills the middle distance (standing stones, a fallen column). Never a
 ## filler: the generator puts them in the place of plain ground after everything else (`scene_count`).
 const TAG_SCENE := "scene"
+## A vista: a composition of two blocks by two, one big subject seen from far off (a dead grove, a broken gate, a
+## ridge). Placed as scenes are, before them, the first four round the arrival (`vista_count`).
+const TAG_VISTA := "vista"
 ## The bottom of a pond is at most this far below its surface.
 const MAX_WADE := 1.5
 

@@ -78,7 +78,7 @@ const DEFAULTS := {
 	"cloud_depth": 1.0,
 	# The ancients' paving: what its own stone is multiplied by, how far it takes the colour of the land round it
 	# (0 none, 1 wholly), and how much of its joints is drawn.
-	"paving_stone": Vector3(0.71, 0.77, 0.87),
+	"paving_stone": Color(0.71, 0.77, 0.87),
 	"paving_dust": 0.0,
 	"paving_joints": 0.75,
 }
