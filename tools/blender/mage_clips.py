@@ -540,11 +540,24 @@ UNFOLDS = {**twist(0, 14), "neck": (4, 0, 0), "head": (8, 0, 0), "root": (0, 0, 
 appear = act(idle, (0.0, WRAPPED), (0.45, {**WRAPPED, "root": (0, 0, 0.18)}), (0.92, UNFOLDS), (1.24, {**OUT_TWO, "root": (0, 0, 0.06)}), (1.42, HOME_TWO),
              (1.60, {}), lead=0.8)
 
+def ready(t):
+    """Ready for the run: she has called her fire and holds it, hanging there and breathing, her face turning a little."""
+    def w(part, period=4.0, ahead=0.0):
+        return wave(t, period, part, ahead)
+
+    out, late = w("hips", 8.0), w("hand")
+    return {**hover(0.0), **PRESS, **twist(1.5 * out, -7 + 1.8 * w("chest")),
+            "head": (-6 - 1.2 * w("head"), 1.5 * out, 4 * w("head", 8.0)), "root": (0.010 * out, 0, 0.13 + 0.022 * w("hips")),
+            **both((0.48, 0.12, 1.01 + 0.016 * late), (0.7, -1, 0.2), (0.82, 0.32, 0.18), (0, -0.1, -1), -10 + 4 * w("fingers"), -12),
+            "thigh.L": (34 + 1.5 * w("thigh"), -1, 0), "shin.L": (-72 - 2.5 * w("shin"), 0, 0), "shin.R": (-6 - 1.5 * w("shin"), 0, 0),
+            **pair("foot", -36 - 2 * w("foot")), **cloak(t, 4.0, 9, 5.0)}
+
+
 # name -> (seconds, pose at t); the looping ones end where they begin.
 CLIPS = {
     "idle": (8.0, idle), "weak_idle": (4.0, weak_idle), "walk": (4.8, lambda t: along(t, 4.8, 0.35)), "run": (4.0, lambda t: along(t, 4.0, 0.65)),
     "hover": (8.0, hover), "fly": (3.6, lambda t: along(t, 3.6, 1.0)), "fly_up": (3.2, fly_up), "fly_down": (3.2, fly_down),
-    "takeoff": (0.50, takeoff), "land": (0.80, land), "stunned": (4.0, stunned), "hurt": (0.34, hurt), "death": (2.0, death),
+    "takeoff": (0.50, takeoff), "land": (0.80, land), "stunned": (4.0, stunned), "ready": (8.0, ready), "hurt": (0.34, hurt), "death": (2.0, death),
     "revive": (1.55, revive), "appear": (1.60, appear),
     "cast": (0.90, cast), "cast_2": (0.90, cast_2), "channel": (3 * BEAT, channel), "call": (1.20, call), "call_2": (1.20, call_2), "burst": (1.70, burst),
 }

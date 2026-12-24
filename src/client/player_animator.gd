@@ -34,6 +34,8 @@ const RUN_FROM := 2.0
 const RISE_FROM := 0.5
 ## How far below a body in the air the floor of what hangs on it is put, metres: out of its way.
 const NO_FLOOR := -20.0
+## Seconds from the clip that leads into a held stance to the one that plays on in it.
+const POSE_BLEND := 0.4
 ## A body this far from where it was a frame ago (metres), and faster than this (m/s), was teleported.
 const JUMPED := 3.0
 const FASTEST := 60.0
@@ -119,6 +121,7 @@ var _over: ClipLayer  # a clip from the waist up, over the movement (AnimationDe
 var _takes: Dictionary = {}  # action -> which of its clips it played last
 var _pose := ""  # a clip stood in (hold_pose)
 var _pose_at := -1.0
+var _pose_then := ""  # the clip that takes over at _pose_at and plays on, "": that frame is held
 var _painted := false  # the body has a light of its own (CharacterDef.surfaces)
 var _flaring: AnimationDef  # the clip it flares up for (AnimationDef.flare)
 var _flare_for := 0.0  # seconds left of it
@@ -624,23 +627,32 @@ func _stop_getting_up() -> void:
 
 
 ## Stands in this clip until told "": the lobby's ready stance. `at` >= 0: the clip is held at that second.
-func hold_pose(clip: String, at: float = -1.0) -> void:
+func hold_pose(clip: String, at: float = -1.0, then: String = "") -> void:
 	var next := _clip(clip) if clip != "" else ""
 	if next == "" and _pose != "":
 		player.speed_scale = 1.0  # it may have been held still
 	_pose = next
 	_pose_at = at
+	_pose_then = _clip(then) if next != "" and then != "" else ""
+	var on := _pose_then if _pose_then != "" else next
+	if on != "" and (_pose_then != "" or at < 0.0):
+		player.get_animation(on).loop_mode = Animation.LOOP_LINEAR
 
 
 ## Keeps the held clip on; false with none.
 func _posed() -> bool:
 	if _pose == "":
 		return false
+	if _pose_then != "" and player.assigned_animation == _pose_then:
+		return true
 	if player.assigned_animation != _pose:
 		player.speed_scale = 1.0
 		_play(_pose)
 	elif _pose_at >= 0.0 and player.current_animation_position >= _pose_at:
-		player.speed_scale = 0.0
+		if _pose_then != "":
+			player.play(_pose_then, POSE_BLEND)
+		else:
+			player.speed_scale = 0.0
 	return true
 
 

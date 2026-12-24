@@ -406,6 +406,15 @@ func _check_menu() -> void:
 	stage.show_model(Models.path_of("mage"), {}, "mage")
 	stage.preview("heavy")
 	_check("she takes the choice with a burst", stage.animator.player.current_animation, "mod/mage_burst")
+	stage.show_model(Models.PLAYER)
+	stage.show_model(Models.path_of("mage"), {}, "mage")
+	stage.stance(true)
+	for i in 90:
+		stage.animator.update(STEP, Vector3.ZERO, Vector3.FORWARD, true)
+		stage.animator.player.advance(STEP)
+		stage.stance(true)  # as the lobby says it again with every change
+	var player := stage.animator.player
+	_check("ready, she breathes on instead of freezing", [str(player.current_animation), player.speed_scale], ["ready", 1.0])
 	stage.free()
 
 

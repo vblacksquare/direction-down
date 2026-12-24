@@ -130,7 +130,7 @@ func register() -> void:
 	api.character({"id": "mage", "color": FIRE, "model": "models/mage.glb", "stats": BODY,
 		"without": ["skill_sprint", "skill_slide", "skill_dash"],
 		"animations": {"hurt": "mage_hurt", "cast": "mage_cast", "attack_heavy": "mage_burst"}, "lean": LEAN, "swings": [CLOAK],
-		"surfaces": LOOK, "aura": "mage_wake", "stance": {"clip": "call", "at": 0.5},
+		"surfaces": LOOK, "aura": "mage_wake", "stance": {"clip": "call", "at": 0.5, "then": "ready"},
 		"items": {"mage_fire": 1, "mage_beam": 1, "mage_levitation": 1, "mage_defilement": 1, "mage_hoard": 1, "mage_sea": 1}})
 	api.on("damage.after", _on_damage_after)
 	api.on("effect.apply", _on_effect, 100)
