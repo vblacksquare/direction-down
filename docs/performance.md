@@ -358,6 +358,10 @@ a loaded machine).
 budget). The only events that could be dropped for a far client without anything popping in are damage numbers and hit
 flashes, 3-8 KB/s before compression, and only while the party is split. Projectiles fly into view from outside it.
 
+With 16 players and 500 enemies the events are about 45 KB/s a client before compression (effects 15, damage 13, kills
+5), nearly all from within 100 m, and the whole map is in view (the fog ends 1.5-1.7 km out). Culling by distance
+would change what players see, so it is not built: how far a player should see is the owner's call.
+
 ## A soak of hours
 
 `tools/playtest/soak.py OUT --minutes 180` starts a dedicated server and up to eight bot clients over the network and
