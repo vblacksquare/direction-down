@@ -9,7 +9,7 @@ sed -i '' 's#^Showcase="\*res://tools/showcase/showcase.gd"#Trailer="*res://tool
 sed -i '' 's/if Net.has_arg("showcase"):/if Net.has_arg("trailer"):/; s/return Showcase.input(self, delta)/return Trailer.input(self, delta)/' \
 	"$copy/src/game/player.gd"
 # Plants, rain and the fog of the border go by the camera, not by the hero.
-sed -i '' 's/level.update_local(view_player().position, delta, run_time)/level.update_local(Trailer.eye(view_player().position), delta, run_time)/' "$copy/src/game/world.gd"
+sed -i '' 's/level.update_local(view_player().position, delta, run_time/level.update_local(Trailer.eye(view_player().position), delta, run_time/' "$copy/src/game/world.gd"
 grep -q 'Trailer.eye' "$copy/src/game/world.gd"
 rm -rf "$copy/tools/showcase/showcase.gd" "$copy/tools/showcase/film.gd"
 grep -q 'Trailer.input' "$copy/src/game/player.gd"
