@@ -5,6 +5,8 @@ extends Page
 ## The narrowest a card of the catalogue gets; they share the width of the list.
 const CARD_WIDTH := 196.0
 
+## The frames of the game already cut into covers, by name.
+var _covers: Dictionary = {}
 var _card_size := Vector2(CARD_WIDTH, CARD_WIDTH)
 var _grid_width := 0.0
 
@@ -304,17 +306,33 @@ func _picture(entry: Dictionary, name: String) -> Control:
 	return frame
 
 
+## A mod without a picture gets a cover of its own: a piece of a frame of the game, always the same for its name,
+## sunk into ink, with its first letters.
 func _draw_blank(frame: TextureRect, name: String) -> void:
 	if frame.texture:
 		return
-	Ink.paint_slab(frame.get_canvas_item(), Rect2(Vector2.ZERO, frame.size), UiStyle.ink, Vector2(6, 6), 2.0,
-		name.hash() % 64)
+	# Which frame, how close and where: bytes of the name's sum, so that names alike do not get covers alike.
+	var sum := name.md5_buffer()
+	var which: String = LiveBackground.FRAMES[sum[0] % LiveBackground.FRAMES.size()]
+	# Held on to: what is drawn does not keep its texture alive.
+	if not _covers.has(which):
+		_covers[which] = load("res://art/%s.jpg" % which)
+	var art: Texture2D = _covers[which]
+	var whole := art.get_size()
+	var width_part := whole.x * (0.45 + 0.3 * sum[1] / 255.0)
+	var part := Vector2(width_part, width_part * frame.size.y / maxf(frame.size.x, 1.0))
+	# Towards the middle and low: the top of most frames is bare sky.
+	var at := (whole - part) * Vector2(0.15 + 0.7 * sum[2] / 255.0, 0.55 + 0.4 * sum[3] / 255.0)
+	frame.draw_texture_rect_region(art, Rect2(Vector2.ZERO, frame.size), Rect2(at, part), Color(0.5, 0.62, 0.74))
 	var letters := HudStyle.monogram(name)
 	var font := HudStyle.display()
-	var height := int(frame.size.y * 0.5)
+	var height := int(frame.size.y * 0.46)
+	var baseline := Vector2(frame.size.x * 0.06, frame.size.y * 0.86)
 	var width := font.get_string_size(letters, HORIZONTAL_ALIGNMENT_LEFT, -1, height).x
-	frame.draw_string(font, Vector2((frame.size.x - width) * 0.5, frame.size.y * 0.68), letters,
-		HORIZONTAL_ALIGNMENT_LEFT, -1, height, Color(UiStyle.spirit, 0.55))
+	Ink.paint_slab(frame.get_canvas_item(), Rect2(Vector2(baseline.x, baseline.y + 4), Vector2(width, 4)),
+		Color(UiStyle.spirit, 0.9), Vector2(3, 1), 1.0, sum[4] % 64)
+	frame.draw_string_outline(font, baseline, letters, HORIZONTAL_ALIGNMENT_LEFT, -1, height, 10, Color(UiStyle.ink, 0.8))
+	frame.draw_string(font, baseline, letters, HORIZONTAL_ALIGNMENT_LEFT, -1, height, UiStyle.bone)
 
 
 func _fetch_picture(entry: Dictionary, url: String) -> void:

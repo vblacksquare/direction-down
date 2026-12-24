@@ -4,7 +4,7 @@ extends VBoxContainer
 
 const LIFE := 6.0
 const BAD_LIFE := 11.0
-const MOST := 4
+const MOST := 3
 
 
 func _init() -> void:
