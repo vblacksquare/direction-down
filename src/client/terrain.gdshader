@@ -31,6 +31,8 @@ uniform float detail = 0.28;
 uniform float slab_detail = 0.38;
 // How far the slabs take the colour of the land round them: old stone under dust, not a dark floor.
 uniform float slab_ground = 0.5;
+// The line a tide leaves on the shore.
+uniform vec3 wrack_color : source_color = vec3(0.5, 0.5, 0.52);
 uniform vec3 soil_color : source_color = vec3(0.2, 0.19, 0.175);
 uniform float near_end = 55.0;
 uniform float normal_fade_start = 40.0;
@@ -226,7 +228,19 @@ void fragment() {
 	NORMAL = normalize((VIEW_MATRIX * vec4(relief_normal(n), 0.0)).xyz);
 	damp = max(damp, weather_wet * (0.25 + 0.6 * bare));
 	// The strip the water has just left, darker and glossier than the damp of the land.
-	float soaked = shore_wetness(pos);
+	float above = shore_above(pos);
+	float soaked = 1.0 - smoothstep(0.05, 0.15, above);
+	// The shore of a sea with a tide: a broad band of sand still dark from the last high water, and along its top a
+	// ragged line of salt and dried foam.
+	// Only on a beach that slopes: on the flats a band of height would spread into blotches.
+	float beach = smoothstep(0.05, 0.12, length(nrm.xz));
+	if (sea_mark > -999.0 && above < 0.7 && beach > 0.0) {
+		float reach = above + (vnoise(xz * 0.21 + 31.0) - 0.5) * 0.14;
+		soaked = max(soaked, (1.0 - smoothstep(0.24, 0.3, reach)) * 0.55 * beach);
+		float wrack = smoothstep(0.27, 0.31, reach) * (1.0 - smoothstep(0.33, 0.42, reach));
+		wrack *= smoothstep(0.28, 0.62, vnoise(xz * 0.8 + 7.0) * 0.6 + vnoise(xz * 3.1) * 0.4);
+		col = mix(col, wrack_color, wrack * beach * 0.7 * (1.0 - rock));
+	}
 	damp = max(damp, soaked);
 	float ash = settled(pos, nrm.y);
 	ALBEDO = weathered(col * COLOR.rgb * 1.5 * (1.0 - 0.2 * damp) * (1.0 - 0.24 * soaked), pos, nrm.y) * (1.0 - 0.55 * puddle);
