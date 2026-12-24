@@ -6,7 +6,8 @@ extends Node
 ## Usage: tools/tests/perf.sh first_times [out.md] [switches]   (it starts the client with --embedded and a dummy debugger)
 ##        --only=a,b       only these parts: screens, heroes, enemies, objects, packs, alarms, weather, foreign, boss,
 ##                         escape, planet2, summary (default: all; planet2 without escape goes by the "level" command),
-##                         and crab: nothing but the second planet's boss, on its planet (only when named)
+##                         and, only when named: appear (the heroes come, without their abilities) and crab (nothing but
+##                         the second planet's boss, on its planet)
 ##        --again          does abilities, enemies and objects twice, so that what a thing costs anyway is told from
 ##                         what its first time costs
 ##        --out=file.md    where the table goes (default user://first_times.md)
@@ -379,7 +380,9 @@ func _run() -> void:
 	if _wants("screens"):
 		await _screens()
 	if _wants("heroes"):
-		await _heroes()
+		await _heroes(true)
+	elif "appear" in _only:
+		await _heroes(false)
 	if _wants("enemies"):
 		await _enemies(planets[0], "planet 1")
 	if _wants("objects"):
@@ -470,13 +473,15 @@ func _screens() -> void:
 
 
 ## Every hero's abilities at a few tough enemies.
-func _heroes() -> void:
+func _heroes(casting: bool) -> void:
 	for character: CharacterDef in Content.characters.values():
 		if not character.selectable:
 			continue
 		_still()
 		await _clear()
 		await _first("hero %s appears" % character.id, _cmd.bind("character %s" % character.id), 2.5)
+		if not casting:
+			continue
 		_take_hero()
 		_cmd("undying on")
 		_cmd("infinitemana on")
