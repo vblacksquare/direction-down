@@ -272,6 +272,9 @@ func _register_sounds() -> void:
 	s.call("ui_back", "ui", 1, -7.5, {"pitch_random": 0.0, "priority": 1})
 	s.call("ui_slider", "ui", 1, -11.0, {"pitch_random": 0.0, "min_interval": 0.06, "priority": 1})
 	s.call("ui_error", "ui", 1, -6.5, {"pitch_random": 0.0, "priority": 1})
+	s.call("ui_start", "ui", 1, -8.0, {"pitch_random": 0.0, "priority": 1})
+	s.call("ui_tick", "ui", 1, -10.0, {"pitch_random": 0.0, "priority": 1})
+	s.call("ui_open", "ui", 1, -19.0, {"pitch_random": 0.04, "min_interval": 0.1, "priority": 1})
 	s.call("thunder", "world", 4, -1.0, {"max_voices": 3, "priority": 1, "pitch_random": 0.12, "bus": "Ambience"})
 
 

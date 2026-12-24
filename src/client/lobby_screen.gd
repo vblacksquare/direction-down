@@ -12,7 +12,7 @@ signal leave_requested
 signal chat_requested
 
 const MARGIN := 40.0
-const LIST_WIDTH := 290.0
+const LIST_WIDTH := 310.0
 const INFO_WIDTH := 330.0
 const READY_WIDTH := 300.0
 ## A canvas narrower than this (a small window, a large interface) has smaller margins and a narrower right side, so
@@ -22,6 +22,8 @@ const NARROW := 1000.0
 const TIGHT := 860.0
 ## The least height of a canvas with room for the large title and every address.
 const LOW := 560.0
+## More players than this are listed on a line each.
+const ROOMY := 4
 const PLAYER_STEP := 1
 const ENEMY_STEP := 25
 
@@ -82,6 +84,16 @@ var _slab: InkPanel
 var _column: VBoxContainer
 var _side: ScrollContainer
 var _bottom: VBoxContainer
+var _heading: Label
+var _address_label: Label
+var _grid: GridContainer
+## What the chosen difficulty changes, under the cards of all of them.
+var _tier_line: Label
+## Pages open over the lobby.
+var _covers := 0
+## The peers already listed: only one who comes is shown coming.
+var _listed: Array = []
+var _ticked := 0
 ## The last state the server sent, and which row is this player's.
 var _state: Dictionary = {}
 var _own_peer := 0
@@ -120,8 +132,10 @@ func _ready() -> void:
 	resized.connect(_arrange)
 	_arrange()
 	Hooks.on("unlocks.changed", _on_unlocks_changed)
+	UiMotion.ensure_added(self)
 	Relang.watch(self, _retext)
 	Hooks.emit("lobby.ready", {"screen": self, "box": _mods.get_parent()})
+	_enter.call_deferred()
 
 
 ## The language changed: both cards and the buttons are built anew and filled with the last state ("lobby.ready").
@@ -143,6 +157,7 @@ func _retext() -> void:
 	modifiers_button = null
 	packs_button = null
 	_modifiers = null
+	_listed.clear()  # the rows are written anew: nobody has just come
 	_build_players()
 	_build_server()
 	_build_bottom()
@@ -152,7 +167,34 @@ func _retext() -> void:
 		show_state(_state, _own_peer)
 		_countdown = countdown
 		_show_status()
+	# A covered lobby stays covered.
+	if _covers > 0:
+		_covers -= 1
+		cover(true)
 	Hooks.emit("lobby.ready", {"screen": self, "box": _mods.get_parent()})
+
+
+## The sides slide in from the edges, the ready button from below.
+func _enter() -> void:
+	if not _page.visible or _covers > 0:
+		return
+	UiMotion.appear(_slab, Vector2(-60, 0), 0.0, 0.2)
+	UiMotion.appear(_column, Vector2(-40, 0), 0.03, 0.2)
+	UiMotion.appear(_side, Vector2(40, 0), 0.03, 0.2)
+	UiMotion.appear(_bottom, Vector2(0, 24), 0.08)
+
+
+## The lobby steps back while a page is over it (Modal), and comes in again after.
+func cover(on: bool) -> void:
+	_covers = maxi(_covers + (1 if on else -1), 0)
+	for part: Control in [_page, select]:
+		if part:
+			UiMotion.stop(part)
+			part.modulate.a = 0.0 if _covers > 0 else 1.0
+	if _covers == 0:
+		UiMotion.appear(_page)
+		if select:
+			UiMotion.appear(select)
 
 
 ## The addresses to give to friends: where this client connected, or, if that is this very computer, its
@@ -180,6 +222,10 @@ func show_state(state: Dictionary, own_peer: int) -> void:
 	var host := false
 	var ready_count := 0
 	Modal.clear(_players)
+	var compact: bool = state.members.size() > ROOMY or (size.y > 0.0 and size.y < LOW)
+	TextScale.set_size(_heading, 30 if compact else 46)
+	_players.add_theme_constant_override("separation", 3 if compact else 6)
+	var peers: Array = []
 	for row: Array in state.members:
 		var own: bool = row[0] == own_peer
 		if own:
@@ -188,9 +234,15 @@ func show_state(state: Dictionary, own_peer: int) -> void:
 			_own_character = row[2]
 		if row[3]:
 			ready_count += 1
-		_players.add_child(_player_row(row, own))
+		var line := _player_row(row, own, compact)
+		_players.add_child(line)
+		peers.append(row[0])
+		if not _listed.is_empty() and not _listed.has(row[0]):
+			UiMotion.appear(line, Vector2.ZERO, 0.0, 0.25)
+	_listed = peers
 	ready_button.text = tr("LOBBY_UNREADY" if _own_ready else "LOBBY_READY").to_upper()
 	ready_button.disabled = false
+	_dress_ready()
 	_settings = state.settings
 	# A saved run keeps the settings it was begun with.
 	var resumed: bool = state.get("resumed", false)
@@ -237,7 +289,27 @@ func _process(delta: float) -> void:
 
 
 func _show_status() -> void:
-	_status.text = (tr("LOBBY_STARTING") % ceili(_countdown) if _countdown > 0.0 else _waiting).to_upper()
+	var counting := _countdown > 0.0
+	_status.text = (tr("LOBBY_STARTING") % ceili(_countdown) if counting else _waiting).to_upper()
+	_status.add_theme_color_override("font_color", UiStyle.spirit if counting else UiStyle.bone)
+	TextScale.set_size(_status, 30 if counting else 20)
+	var second := ceili(_countdown) if counting else 0
+	if second != _ticked:
+		_ticked = second
+		if second > 0:
+			Sfx.play("ui_tick")
+
+
+## The button that says "ready" leads; once pressed it steps back and offers to take it back.
+func _dress_ready() -> void:
+	ready_button.set_meta(Sfx.CLICK_META, "ui_back" if _own_ready else "ui_start")
+	if not _own_ready:
+		UiTheme.primary(ready_button)
+		return
+	for state: String in ["normal", "hover", "pressed", "disabled", "font_color", "font_hover_color",
+			"font_pressed_color", "font_hover_pressed_color", "font_focus_color", "font_disabled_color"]:
+		ready_button.remove_theme_stylebox_override(state)
+		ready_button.remove_theme_color_override(state)
 
 
 # --- Character ---------------------------------------------------------------
@@ -253,6 +325,7 @@ func open_select() -> void:
 	select.stage = stage
 	add_child(select)
 	stage.set_shift(MainMenu.SHIFT_SELECT)
+	select.enter()
 	select.locked.connect(_close_select.bind(true))
 	select.back_requested.connect(_close_select.bind(false))
 	select.focus_first()
@@ -288,7 +361,7 @@ func _arrange() -> void:
 	var low := size.y > 0.0 and size.y < LOW
 	var tight := size.x > 0.0 and size.x < TIGHT
 	var margin := MARGIN * (0.6 if narrow else 1.0)
-	var list_width := LIST_WIDTH - (60.0 if tight else 0.0)
+	var list_width := LIST_WIDTH - (80.0 if tight else 0.0)
 	var info_width := INFO_WIDTH - (50.0 if tight else 40.0 if narrow else 0.0)
 	# The players' card is as wide on the right of its column as on the left of it.
 	_slab.offset_right = margin * 2.0 + list_width
@@ -309,9 +382,16 @@ func _arrange() -> void:
 	var centre := clampf(size.x * 0.5, left + 8.0 + wide * 0.5, maxf(left + 8.0 + wide * 0.5, right - 8.0 - wide * 0.5))
 	_bottom.offset_left = centre - size.x * 0.5 - wide * 0.5
 	_bottom.offset_right = centre - size.x * 0.5 + wide * 0.5
-	_bottom.offset_top = -margin
-	_bottom.offset_bottom = -margin
+	_bottom.offset_top = -margin * (0.5 if low else 1.0)
+	_bottom.offset_bottom = _bottom.offset_top
 	_status.custom_minimum_size.x = wide
+	# A low canvas keeps its height for the players; a narrow card has no room for two difficulties in a row.
+	_address_label.visible = not low
+	_column.add_theme_constant_override("separation", 4 if low else 8)
+	if _grid:
+		_grid.columns = 1 if tight else 2
+	_side.offset_top = margin * 0.4
+	_side.offset_bottom = -margin * 0.4
 
 
 func _build_players() -> void:
@@ -328,7 +408,8 @@ func _build_players() -> void:
 	# A low canvas (a large interface) keeps its height for the list of players.
 	var low := get_viewport_rect().size.y < LOW
 	column.set_anchors_preset(Control.PRESET_LEFT_WIDE)
-	column.add_child(UiTheme.heading(tr("LOBBY_TITLE"), 30 if low else 46))
+	_heading = UiTheme.heading(tr("LOBBY_TITLE"), 30 if low else 46)
+	column.add_child(_heading)
 	column.add_child(UiTheme.rule())
 	var scroll := ScrollContainer.new()
 	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -338,18 +419,23 @@ func _build_players() -> void:
 	_players.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_players.add_theme_constant_override("separation", 6)
 	scroll.add_child(_players)
-	var address := _text("", 15, UiStyle.text_dim)
+	var address := _text("", 14, UiStyle.text_dim)
+	_address_label = address
 	address.text = tr("LOBBY_ADDRESS") if not addresses.is_empty() else tr("LOBBY_NO_ADDRESS")
 	column.add_child(address)
-	for line in addresses.slice(0, 1 if low else 3):
+	for line in addresses.slice(0, 1 if low else 2):
 		# A read-only field: the address can be selected and copied.
 		var field := LineEdit.new()
 		field.editable = false
 		field.text = line
+		field.add_theme_font_size_override("font_size", 15)
+		var tag := InkBox.make(UiStyle.raised, Vector2(10, 2), Vector2.ZERO, 6)
+		field.add_theme_stylebox_override("normal", tag)
+		field.add_theme_stylebox_override("read_only", tag)
 		column.add_child(field)
 	var row := HFlowContainer.new()  # one under the other where the column has no room for both
-	row.add_theme_constant_override("h_separation", 8)
-	row.add_theme_constant_override("v_separation", 8)
+	row.add_theme_constant_override("h_separation", 6)
+	row.add_theme_constant_override("v_separation", 6)
 	column.add_child(row)
 	leave_button = _button("RUN_MENU", leave_requested.emit)
 	leave_button.name = "Leave"
@@ -360,10 +446,11 @@ func _build_players() -> void:
 	var talk := _button("LOBBY_CHAT", chat_requested.emit)
 	talk.name = "Chat"
 	talk.visible = ChatView.enabled()
-	# A low canvas has no height to spare for a line of its own.
-	(row if low else column).add_child(talk)
-	if low:
-		row.move_child(talk, 1)
+	row.add_child(talk)
+	row.move_child(talk, 1)
+	for button: Button in [leave_button, settings, talk]:
+		button.custom_minimum_size.y = 34
+		button.add_theme_font_size_override("font_size", 16)
 
 
 ## The right side: the card of the lobby's settings and under it the card of the server's mods, scrolled together.
@@ -382,9 +469,9 @@ func _build_server() -> void:
 	gap.add_theme_constant_override("margin_left", 4)
 	_side.add_child(gap)
 	var cards := VBoxContainer.new()
-	cards.add_theme_constant_override("separation", 14)
+	cards.add_theme_constant_override("separation", 6)
 	gap.add_child(cards)
-	var box := _card(cards, "Settings", "LOBBY_SETTINGS", 30)
+	var box := _card(cards, "Settings", "LOBBY_SETTINGS", 24)
 	_host_note = _text("", 14, UiStyle.text_dim)
 	box.add_child(_host_note)
 	_build_modes(box)
@@ -404,7 +491,7 @@ func _build_server() -> void:
 		MatchSettings.MIN_PLAYERS, MatchSettings.MAX_PLAYERS))
 	box.add_child(_stepper("max_enemies", "LOBBY_MAX_ENEMIES", ENEMY_STEP, ENEMY_STEP, MatchSettings.MAX_ENEMIES))
 	var fire := HBoxContainer.new()
-	var fire_label := _text(tr("LOBBY_FRIENDLY_FIRE"), 16, UiStyle.text)
+	var fire_label := _text(tr("LOBBY_FRIENDLY_FIRE"), 15, UiStyle.text)
 	fire_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	fire.add_child(fire_label)
 	friendly_fire = CheckButton.new()
@@ -412,7 +499,7 @@ func _build_server() -> void:
 	friendly_fire.toggled.connect(func(on: bool) -> void: settings_changed.emit({"friendly_fire": on}))
 	fire.add_child(friendly_fire)
 	box.add_child(fire)
-	var mods_box := _card(cards, "Mods", "LOBBY_MODS", 22)
+	var mods_box := _card(cards, "Mods", "LOBBY_MODS", 20)
 	_mods = VBoxContainer.new()
 	_mods.add_theme_constant_override("separation", 4)
 	mods_box.add_child(_mods)
@@ -424,10 +511,10 @@ func _build_server() -> void:
 func _card(cards: VBoxContainer, id: String, title: String, size_px: int) -> VBoxContainer:
 	var panel := PanelContainer.new()
 	panel.name = id
-	panel.add_theme_stylebox_override("panel", InkBox.make(UiStyle.ink, Vector2(18, 16), Vector2.ZERO, 4))
+	panel.add_theme_stylebox_override("panel", InkBox.make(UiStyle.ink, Vector2(16, 8), Vector2.ZERO, 4))
 	cards.add_child(panel)
 	var box := VBoxContainer.new()
-	box.add_theme_constant_override("separation", 8)
+	box.add_theme_constant_override("separation", 4)
 	panel.add_child(box)
 	var heading := UiTheme.heading(tr(title), size_px)
 	heading.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -519,16 +606,28 @@ func _build_difficulty(box: VBoxContainer) -> void:
 	var tiers := RunOptions.difficulties()
 	if tiers.size() < 2:
 		return
-	box.add_child(_text(tr("LOBBY_DIFFICULTY"), 16, UiStyle.text))
+	box.add_child(_text(tr("LOBBY_DIFFICULTY"), 15, UiStyle.text))
+	# Two side by side; what the chosen one changes is said once, under them.
+	var grid := GridContainer.new()
+	grid.name = "Difficulties"
+	_grid = grid
+	grid.columns = 2
+	grid.add_theme_constant_override("h_separation", 6)
+	grid.add_theme_constant_override("v_separation", 6)
+	box.add_child(grid)
 	for def: DifficultyDef in tiers:
 		var card := ChoiceCard.make(tr(def.name_key), tier_line(def), def.color, def.symbol, def.mod_id)
 		card.name = "Difficulty_" + def.id
 		var desc := tr(def.desc_key)
-		card.tooltip_text = desc if desc != def.desc_key else ""
+		card.tooltip_text = tier_line(def) + ("\n" + desc if desc != def.desc_key else "")
 		card.disabled = true
 		card.pressed.connect(func() -> void: settings_changed.emit({"difficulty": def.id}))
-		box.add_child(card)
+		card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		card.hush()
+		grid.add_child(card)
 		difficulty_cards[def.id] = card
+	_tier_line = _text("", 13, UiStyle.text_dim)
+	box.add_child(_tier_line)
 
 
 ## What a difficulty changes, short, out of its own numbers: "урон врагов +50% · рост угрозы +70%". A dial's words are
@@ -565,7 +664,8 @@ func _build_modifiers(box: VBoxContainer) -> void:
 	modifiers_button = _button("LOBBY_MODIFIERS_BUTTON", open_modifiers)
 	modifiers_button.name = "OpenModifiers"
 	# A long word on a narrow card.
-	modifiers_button.add_theme_font_size_override("font_size", 18)
+	modifiers_button.add_theme_font_size_override("font_size", 17)
+	modifiers_button.custom_minimum_size.y = 34
 	_modifiers.add_child(modifiers_button)
 	_modifier_names = _text("", 13, UiStyle.text_dim)
 	_modifiers.add_child(_modifier_names)
@@ -599,7 +699,8 @@ func _build_packs(box: VBoxContainer) -> void:
 	box.add_child(column)
 	packs_button = _button("LOBBY_PACKS_BUTTON", open_packs)
 	packs_button.name = "OpenPacks"
-	packs_button.add_theme_font_size_override("font_size", 18)
+	packs_button.add_theme_font_size_override("font_size", 17)
+	packs_button.custom_minimum_size.y = 34
 	column.add_child(packs_button)
 	_pack_names = _text("", 13, UiStyle.text_dim)
 	column.add_child(_pack_names)
@@ -641,6 +742,8 @@ func _show_options(host: bool) -> void:
 		var card: ChoiceCard = difficulty_cards[id]
 		card.chosen = id == _settings.get("difficulty", RunOptions.NORMAL)
 		card.disabled = not host
+		if card.chosen and _tier_line:
+			_tier_line.text = card.words()[1]
 	if _modifiers == null:
 		return
 	var chosen: Array = _settings.get("modifiers", [])
@@ -674,9 +777,10 @@ func _build_bottom() -> void:
 	box.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
 	box.grow_horizontal = Control.GROW_DIRECTION_BOTH
 	box.grow_vertical = Control.GROW_DIRECTION_BEGIN
-	_status = HudStyle.caption(22)
+	_status = HudStyle.caption(20)
 	_status.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_status.add_theme_stylebox_override("normal", InkBox.make(Color(UiStyle.ink, 0.85), Vector2(14, 4), Vector2(8, 8), 17))
 	box.add_child(_status)
 	character_button = _button("LOBBY_CHARACTER", open_select)
 	character_button.name = "Character"
@@ -695,7 +799,7 @@ func _build_bottom() -> void:
 func _stepper(key: String, title: String, step: int, low: int, high: int) -> Control:
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 6)
-	var label := _text(tr(title), 16, UiStyle.text)
+	var label := _text(tr(title), 15, UiStyle.text)
 	label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	row.add_child(label)
 	var value := HudStyle.caption(24)
@@ -707,6 +811,7 @@ func _stepper(key: String, title: String, step: int, low: int, high: int) -> Con
 		var b: Button = pair[0]
 		b.text = pair[1]
 		b.disabled = true
+		b.custom_minimum_size = Vector2(36, 30)
 		var by: int = pair[2]
 		b.pressed.connect(func() -> void:
 			if not _settings.is_empty():
@@ -718,38 +823,50 @@ func _stepper(key: String, title: String, step: int, low: int, high: int) -> Con
 	return row
 
 
-## A player: name, character, host, ready or not.
-func _player_row(row: Array, own: bool) -> Control:
+## A player: name, character, host, ready or not. `compact`: all of it on one line, so a full lobby is seen at once.
+func _player_row(row: Array, own: bool, compact: bool) -> Control:
+	var ready: bool = row[3]
 	var panel := PanelContainer.new()
-	panel.add_theme_stylebox_override("panel", InkBox.make(UiStyle.raised, Vector2(12, 6), Vector2(6, 6), 31))
+	var slab := InkBox.make(UiStyle.raised.lerp(UiStyle.spirit, 0.14) if ready else UiStyle.raised,
+		Vector2(12, 2 if compact else 6), Vector2(6, 6), 31)
+	slab.rough = 1.5
+	panel.add_theme_stylebox_override("panel", slab)
 	var line := HBoxContainer.new()
 	line.add_theme_constant_override("separation", 8)
 	panel.add_child(line)
-	var column := VBoxContainer.new()
+	var column := BoxContainer.new()
+	column.vertical = not compact
 	column.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	column.add_theme_constant_override("separation", -4)
+	column.add_theme_constant_override("separation", 8 if compact else -4)
 	line.add_child(column)
-	var title := HudStyle.caption(24, UiStyle.spirit if own else UiStyle.bone)
+	var title := HudStyle.caption(20 if compact else 24, UiStyle.spirit if own else UiStyle.bone)
 	title.text = str(row[1]).to_upper()
 	title.clip_text = true
+	title.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	title.size_flags_stretch_ratio = 1.6
 	column.add_child(title)
 	var def := Content.character(row[2])
 	var facts := Describe.label(def.name_key, def.id) if def else str(row[2])
 	if row[4]:
 		facts += " · " + tr("LOBBY_HOST")
-	var sub := HudStyle.label(14, 400, UiStyle.text_dim)
+	var sub := HudStyle.label(13 if compact else 14, 400, UiStyle.text_dim)
 	sub.text = facts
 	sub.clip_text = true
+	sub.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	sub.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	sub.size_flags_vertical = Control.SIZE_FILL
+	sub.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	column.add_child(sub)
 	var team: TeamDef = Content.teams.get(row[5]) if row.size() > 5 else null
 	if team:
 		var of_team := HudStyle.label(14, 700, TeamLook.color_of(team))
 		of_team.name = "Team"
-		of_team.text = "%s %s" % [TeamLook.sign_of(team), tr(team.name_key)]
-		of_team.clip_text = true
+		of_team.text = TeamLook.sign_of(team) if compact else "%s %s" % [TeamLook.sign_of(team), tr(team.name_key)]
+		of_team.clip_text = not compact
 		column.add_child(of_team)
-	var mark := HudStyle.caption(18, UiStyle.spirit if row[3] else Color(UiStyle.bone, 0.4))
-	mark.text = tr("LOBBY_IS_READY" if row[3] else "LOBBY_NOT_READY").to_upper()
+	var mark := HudStyle.caption(15 if compact else 18, UiStyle.spirit if ready else Color(UiStyle.bone, 0.4))
+	mark.text = tr("LOBBY_IS_READY" if ready else "LOBBY_NOT_READY").to_upper()
 	mark.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	line.add_child(mark)
 	return panel
@@ -793,6 +910,7 @@ func _mod_row(mod: Dictionary) -> Control:
 	label.text = "%s %s" % [mod.name, mod.version]
 	label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	label.clip_text = true
+	label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	row.add_child(label)
 	var info := Mods.find(mod.id)
 	var have: bool = info != null and Mods.is_loaded(mod.id) and info.version == mod.version

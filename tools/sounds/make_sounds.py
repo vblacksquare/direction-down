@@ -542,6 +542,28 @@ def ui_back(rng, i):
 
 
 @sound("ui")
+def ui_start(rng, i):
+    """A character locked in, a player ready, a saved run taken up: a low blow and the hero's matter breathing in."""
+    x = layers((click(rng, 0.012, 2000), 0.35), (thump(0.35, 180, 52, 0.02, 0.09), 1.0),
+               (ghost(rng, [E3, B3, E4], 0.75, 0.16), 0.11), (bell(rng, B5, 0.5, 0.11, 0.5), 0.3, 0.02))
+    return finish(room(rng, x, 0.35, 0.22), 1.2, 60.0)
+
+
+@sound("ui")
+def ui_tick(rng, i):
+    """A second of the lobby's countdown."""
+    x = layers((click(rng, 0.008, 1800), 0.4), (thump(0.12, 300, 140, 0.008, 0.03), 1.0), (bell(rng, E5, 0.3, 0.06, 0.45), 0.4))
+    return finish(room(rng, x, 0.18, 0.18), 1.2, 90.0)
+
+
+@sound("ui")
+def ui_open(rng, i):
+    """A page coming in: a dry brush over paper."""
+    x = band(noise(rng, 0.2), 900, 4200) * points(0.2, (0, 0), (0.05, 1), (0.09, 0.45), (0.2, 0))
+    return finish(room(rng, x, 0.08, 0.08), 1.0, 200.0)
+
+
+@sound("ui")
 def ui_slider(rng, i):
     return finish(layers((click(rng, 0.01, 3500, 0.001), 0.5), (sine(E6, 0.03) * decay(0.03, 0.005, 0.0008), 0.8)), 1.0, 300.0)
 

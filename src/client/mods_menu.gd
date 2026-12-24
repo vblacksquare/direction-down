@@ -8,10 +8,11 @@ var _refresh_pending := false
 
 
 func _ready() -> void:
-	build("MODS_TITLE")
+	build("MODS_TITLE", 880.0)
 	add_button("MODS_OPEN_FOLDER", _open_folder)
 	add_button("MODS_BACK", queue_free)
 	_refresh()
+	UiMotion.cascade(body)
 
 
 func _refresh() -> void:
@@ -69,7 +70,21 @@ func _row(i: int) -> Control:
 	# core always stays first.
 	row.add_child(_move_button("MODS_UP", i, -1, fixed or i <= 1))
 	row.add_child(_move_button("MODS_DOWN", i, 1, fixed or i >= Mods.discovered.size() - 1))
-	return row
+	# A mod on a slab of its own, with a stripe that says whether it is on.
+	var slab := PanelContainer.new()
+	var back := InkBox.make(UiStyle.raised, Vector2(10, 5), Vector2.ZERO, 35)
+	back.rough = 1.5
+	slab.add_theme_stylebox_override("panel", back)
+	var stripe := Panel.new()
+	stripe.custom_minimum_size.x = 5.0
+	var paint := InkBox.make(UiStyle.spirit if info.enabled else UiStyle.dim, Vector2.ZERO, Vector2(2, 4), 36)
+	paint.rough = 1.0
+	stripe.add_theme_stylebox_override("panel", paint)
+	row.add_child(stripe)
+	row.move_child(stripe, 0)
+	slab.add_child(row)
+	label.modulate.a = 1.0 if info.enabled else 0.6
+	return slab
 
 
 func _move_button(key: String, i: int, step: int, disabled: bool) -> Button:

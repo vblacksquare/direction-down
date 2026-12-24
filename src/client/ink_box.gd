@@ -3,11 +3,14 @@ extends StyleBox
 ## A slab of ink (see Ink) as a style box, for buttons, panels and fields; or, with `underline`, only a brush
 ## stroke along the bottom.
 
-var color := UiStyle.ink
-var cut := Vector2.ZERO
-var rough := 2.5
-var seed := 0
-var underline := false
+# Exported, so that duplicate() keeps them.
+@export var color := UiStyle.ink
+@export var cut := Vector2.ZERO
+@export var rough := 2.5
+@export var seed := 0
+@export var underline := false
+## The slab is drawn this far in from the left: a gap that still belongs to the control (a scroll bar's).
+@export var inset := 0.0
 
 
 static func make(p_color: Color, margins: Vector2, p_cut: Vector2 = Vector2.ZERO, p_seed: int = 0) -> InkBox:
@@ -29,6 +32,7 @@ static func line(p_color: Color, margins: Vector2) -> InkBox:
 
 
 func _draw(to_canvas_item: RID, rect: Rect2) -> void:
+	rect = rect.grow_side(SIDE_LEFT, -inset)
 	if underline:
 		Ink.paint_stroke(to_canvas_item, Rect2(rect.position + Vector2(4.0, rect.size.y - 4.0),
 			Vector2(rect.size.x - 8.0, 5.0)), color, 0.0, 1.0, true, seed)

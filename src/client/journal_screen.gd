@@ -97,7 +97,30 @@ func show_tab(id: String) -> void:
 			_count(defs.filter(func(d: RecordDef) -> bool: return Journal.has_record(d.id)).size(), defs.size())
 			for def in defs:
 				_entry(def.id, tr(def.title_key) if Journal.has_record(def.id) else "", _record.bind(def))
+	_show_first()
 	Hooks.emit("journal.page", {"screen": self, "tab": id, "list": _list, "details": _details})
+	UiMotion.cascade(_list)
+
+
+## The page is not half empty before the player picks a line: the first one already met is shown.
+func _show_first() -> void:
+	for child in _list.get_children():
+		if child is Button and (child as Button).text != BLANK:
+			(child as Button).pressed.emit()
+			return
+
+
+## The line whose pages are on the right is lit.
+func _mark(chosen: Button) -> void:
+	for child in _list.get_children():
+		if not child is Button:
+			continue
+		if child == chosen:
+			var lit := InkBox.make(UiStyle.raised.lerp(UiStyle.spirit, 0.28), Vector2(14, 6), Vector2(4, 4), 5)
+			lit.rough = 1.5
+			(child as Button).add_theme_stylebox_override("normal", lit)
+		else:
+			(child as Button).remove_theme_stylebox_override("normal")
 
 
 func _count(found: int, of: int) -> void:
@@ -116,6 +139,7 @@ func _entry(id: String, title: String, show: Callable) -> void:
 	if title == "":
 		b.add_theme_color_override("font_color", UiStyle.text_dim)
 	var open := func() -> void:
+		_mark(b)
 		Modal.clear(_details)
 		if title == "":
 			_line(tr("JOURNAL_UNKNOWN"), 16, UiStyle.text_dim)

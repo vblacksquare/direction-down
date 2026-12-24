@@ -8,9 +8,11 @@ var reason := ""
 
 
 func _ready() -> void:
-	build("JOIN_FAILED_TITLE")
+	build("JOIN_FAILED_TITLE", 600.0, true, true)
 	add_text(reason)
-	add_button("JOIN_FAILED_RETRY", func() -> void:
+	var retry := add_button("JOIN_FAILED_RETRY", func() -> void:
 		retry_requested.emit()
-		queue_free()).name = "Retry"
+		queue_free())
+	retry.name = "Retry"
+	UiTheme.primary(retry)
 	add_button("JOIN_FAILED_CLOSE", queue_free).name = "Close"

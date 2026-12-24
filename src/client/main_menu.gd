@@ -12,8 +12,18 @@ signal continue_requested(player_name: String)
 
 const COLUMN := 340.0
 const LEFT := 72.0
-## Where the title ends and the column of buttons starts, pixels from the top.
-const TITLE_BOTTOM := 252.0
+## Margin above the title and under the last button.
+const EDGE := 12.0
+## How tightly the home column is set, roomiest first: the first one that fits the canvas without scrolling is taken.
+## title: its size; lines: whether a word takes a line each (else one line over the stage, out of the column);
+## play, big, small: [height, font size] of Play, of the two ways into a game and of the rest; gap: between groups.
+const DENSITIES := [
+	{"title": 116, "lines": true, "play": [56, 40], "big": [40, 30], "small": [33, 24], "gap": 12},
+	{"title": 96, "lines": true, "play": [52, 36], "big": [36, 28], "small": [30, 23], "gap": 8},
+	{"title": 72, "lines": true, "play": [46, 32], "big": [31, 24], "small": [27, 21], "gap": 6},
+	{"title": 46, "lines": false, "play": [40, 28], "big": [28, 22], "small": [25, 19], "gap": 3},
+	{"title": 40, "lines": false, "play": [35, 25], "big": [26, 20], "small": [22, 17], "gap": 0},
+]
 ## Where the hero stands, metres right of the screen's centre: beside the buttons, or between the panels.
 const SHIFT_HOME := 0.95
 const SHIFT_SELECT := -0.1
@@ -23,6 +33,17 @@ var select: CharacterSelect
 ## The opening while it plays.
 var intro: IntroScreen
 var _home: Control
+var _slab: InkPanel
+var _title: BoxContainer
+var _stroke: InkRule
+var _column: ScrollContainer
+var _box: VBoxContainer
+var _gaps: Array[Control] = []
+## The buttons of the column by size: "big" and "small" of DENSITIES.
+var _sized := {"big": [], "small": []}
+var _play_leads := true
+## Pages open over the menu.
+var _covers := 0
 var _name: LineEdit
 var _address: LineEdit
 var _join_row: Control
@@ -49,6 +70,7 @@ func _ready() -> void:
 	add_child(_home)
 	_home.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	var box := _build_home()
+	UiMotion.ensure_added(self)
 
 	select = CharacterSelect.new()
 	select.name = "Select"
@@ -61,16 +83,13 @@ func _ready() -> void:
 	_status.name = "Status"
 	_status.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_status.vertical_alignment = VERTICAL_ALIGNMENT_BOTTOM
+	_status.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_status.add_theme_stylebox_override("normal", InkBox.make(UiStyle.ink, Vector2(18, 8), Vector2(6, 6), 12))
+	_status.visible = false
 	add_child(_status)
-	_status.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
-	_status.offset_left = 200.0
-	_status.offset_right = -200.0
-	_status.offset_top = -30.0
-	_status.offset_bottom = -8.0
-	_status.grow_vertical = Control.GROW_DIRECTION_BEGIN
 
 	visibility_changed.connect(_sync_stage)
+	resized.connect(_fit_home)
 	# A match that starts meanwhile (the console) ends the opening.
 	visibility_changed.connect(func() -> void:
 		if intro and not is_visible_in_tree():
@@ -79,6 +98,8 @@ func _ready() -> void:
 	show_home()
 	Relang.watch(self, _retext)
 	Hooks.emit("menu.ready", {"menu": self, "box": box})
+	_fit_home()
+	_enter_home.call_deferred()
 	# A mod may have moved or removed what had the focus.
 	var focus := pad_focus()
 	if focus:
@@ -102,22 +123,146 @@ func _retext() -> void:
 	_status.text = ""
 	_show_save()
 	Hooks.emit("menu.ready", {"menu": self, "box": box})
+	_fit_home()
 
 
 func show_home() -> void:
+	var back := select.visible
 	select.unlock()
 	select.visible = false
 	_home.visible = true
-	_status.text = ""
+	_say("")
 	if _there(_continue):
 		_continue.disabled = false
 	if stage:
 		stage.reset_view()
 		stage.set_shift(SHIFT_HOME)
 	_show_save()
+	_fit_home()
 	var focus := pad_focus()
 	if focus:
 		focus.grab_focus()
+	if back:
+		_enter_home()
+
+
+## The menu steps back while a page is over it (Modal), and comes in again after.
+func cover(on: bool) -> void:
+	_covers = maxi(_covers + (1 if on else -1), 0)
+	# The parts of the home page may still be coming in, each by itself.
+	for part: Control in [_home, _slab, _title, select] + _box.get_children():
+		if part is Control:
+			UiMotion.stop(part)
+	for part: Control in [_home, select]:
+		part.modulate.a = 0.0 if _covers > 0 else 1.0
+	if _covers == 0:
+		UiMotion.appear(_home, Vector2.ZERO)
+		UiMotion.appear(select, Vector2.ZERO)
+
+
+## The slab slides in from the left, then the title and the buttons one after another.
+func _enter_home() -> void:
+	if not is_visible_in_tree() or not _home.visible or intro or _covers > 0:
+		return
+	UiMotion.appear(_slab, Vector2(-60, 0), 0.0, 0.2)
+	UiMotion.appear(_title, Vector2(-30, 0), 0.04, 0.2)
+	UiMotion.cascade(_box, 0.05)
+
+
+func _say(text: String) -> void:
+	_status.text = text
+	_status.visible = text != ""
+	_place_status()
+
+
+## Under the hero on the home page; at the top over the character selection, whose foot is full.
+func _place_status() -> void:
+	var top := select.visible
+	_status.set_anchors_preset(Control.PRESET_CENTER_TOP if top else Control.PRESET_BOTTOM_RIGHT)
+	var wide := clampf(size.x * 0.44, 260.0, 520.0)
+	_status.grow_vertical = Control.GROW_DIRECTION_END if top else Control.GROW_DIRECTION_BEGIN
+	_status.offset_left = -wide * 0.5 if top else -wide - 20.0
+	_status.offset_right = wide * 0.5 if top else -20.0
+	_status.offset_top = 14.0 if top else -16.0
+	_status.offset_bottom = _status.offset_top
+
+
+## Sets the title and the column as large as the canvas lets them be without a scroll bar.
+func _fit_home() -> void:
+	if not is_inside_tree() or size.y <= 0.0:
+		return
+	for density: Dictionary in DENSITIES:
+		_set_density(density)
+		var used := _box.get_combined_minimum_size().y + EDGE * 2.0
+		if density.lines:
+			used += _title.get_combined_minimum_size().y + 8.0
+		if used <= size.y:
+			break
+	_place_status()
+
+
+func _set_density(density: Dictionary) -> void:
+	_title.vertical = density.lines
+	_title.add_theme_constant_override("separation", -int(density.title * 0.43) if density.lines else 14)
+	for line: Label in _title.get_children():
+		TextScale.set_size(line, density.title)
+	_title.size = Vector2.ZERO
+	# A wrapped label is as high as its present width makes it: give it the column's before the column is measured.
+	if _there(_save_text):
+		_save_text.size.x = COLUMN
+	# A line of large text has room of its own over the letters: the title starts that much higher.
+	var top := maxf(EDGE - density.title * 0.14, 0.0) if density.lines else EDGE
+	var tall := _title.get_combined_minimum_size().y + top - EDGE if density.lines else 0.0
+	if not density.lines:
+		_shrink_title(size.x - LEFT - COLUMN - 40.0)
+	# No room over the column: the title stands over the stage, in the corner, and grows leftwards from there.
+	var side := 0.0 if density.lines else 1.0
+	_title.anchor_left = side
+	_title.anchor_right = side
+	_title.grow_horizontal = Control.GROW_DIRECTION_END if density.lines else Control.GROW_DIRECTION_BEGIN
+	_title.offset_left = LEFT - 6.0 if density.lines else -24.0
+	_title.offset_right = _title.offset_left
+	_title.offset_top = top
+	_title.offset_bottom = top
+	_stroke.visible = density.lines
+	_stroke.position = Vector2(6.0, density.title * 1.06)
+	_stroke.size = Vector2(COLUMN * 0.8, 6.0)
+	_column.offset_top = EDGE + tall + (8.0 if density.lines else 0.0)
+	for gap in _gaps:
+		gap.custom_minimum_size.y = density.gap
+	for button: Variant in [_play, _continue]:
+		if _there(button):
+			var size_of: Array = density.play if button == _continue or _play_leads else density.big
+			(button as Button).custom_minimum_size.y = size_of[0]
+			TextScale.set_size(button, size_of[1])
+	for kind: String in _sized:
+		for button: Variant in _sized[kind]:
+			if _there(button):
+				(button as Button).custom_minimum_size.y = density[kind][0]
+				TextScale.set_size(button, density[kind][1])
+
+
+## The title in one line no wider than `room`, however large the text is set.
+func _shrink_title(room: float) -> void:
+	var font_size := (_title.get_child(0) as Label).get_theme_font_size("font_size")
+	var wide := (_title.get_child_count() - 1) * float(_title.get_theme_constant("separation"))
+	for line: Label in _title.get_children():
+		wide += line.get_theme_font("font").get_string_size(line.text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x
+	if wide > room and room > 0.0:
+		for line: Label in _title.get_children():
+			TextScale.set_size(line, maxf(font_size * room / wide / TextScale.factor(), 14.0))
+
+
+## One button leads: "Continue" while there is a saved run, else "Play".
+func _lead_with_play(leads: bool) -> void:
+	if leads == _play_leads or not _there(_play):
+		return
+	_play_leads = leads
+	UiTheme.unentry(_play)
+	if leads:
+		UiTheme.primary(_play)
+	else:
+		UiTheme.entry(_play)
 
 
 ## The saved run: where it stands, or why it cannot be gone on with.
@@ -126,6 +271,7 @@ func _show_save() -> void:
 	var there := RunSave.exists(path)
 	if _there(_continue):
 		_continue.visible = there
+	_lead_with_play(not there)
 	if not _there(_save_text):
 		return
 	_save_text.visible = there
@@ -162,7 +308,7 @@ func _on_new_run() -> void:
 		return
 	var page := Modal.new()
 	add_child(page)
-	page.build("MENU_NEW_RUN_TITLE", 520.0)
+	page.build("MENU_NEW_RUN_TITLE", 520.0, true, true)
 	page.add_text(tr("MENU_NEW_RUN_TEXT"))
 	if _there(_save_text):
 		page.add_text(_save_text.text, UiStyle.text_dim)
@@ -171,9 +317,9 @@ func _on_new_run() -> void:
 		if _there(_play):
 			_play.grab_focus()
 	page.add_button("MENU_NEW_RUN_CANCEL", close).grab_focus()
-	page.add_button("MENU_NEW_RUN_OK", func() -> void:
+	UiTheme.primary(page.add_button("MENU_NEW_RUN_OK", func() -> void:
 		page.queue_free()
-		show_select())
+		show_select()))
 
 
 ## The opening over the stage, instead of the buttons until it ends or is skipped.
@@ -182,6 +328,7 @@ func play_intro() -> void:
 		return
 	show_home()
 	_home.visible = false
+	_say("")
 	intro = IntroScreen.new(Content.intro, stage)
 	intro.finished.connect(func() -> void:
 		intro = null
@@ -195,11 +342,12 @@ func show_select(address: String = "") -> void:
 	_home.visible = false
 	select.visible = true
 	select.unlock()
+	select.enter()
 	# The choice may have been made elsewhere meanwhile (the lobby).
 	var chosen := Content.character(Net.arg("character"))
 	if chosen:
 		select.pick(chosen.id)
-	_status.text = ""
+	_say("")
 	if stage:
 		stage.set_shift(SHIFT_SELECT)
 	select.focus_first()
@@ -261,7 +409,7 @@ func open_join_dialog(plan: Dictionary) -> JoinModsDialog:
 
 
 func set_status(text: String) -> void:
-	_status.text = text
+	_say(text)
 
 
 ## The game did not start: says why and lets the player choose again.
@@ -269,7 +417,7 @@ func set_failure(text: String) -> void:
 	select.unlock()
 	if _there(_continue):
 		_continue.disabled = false
-	_status.text = text
+	_say(text)
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -347,77 +495,105 @@ func _on_join() -> void:
 
 ## Title, name and the column of buttons on the left. Returns the column, which mods add buttons to.
 func _build_home() -> VBoxContainer:
+	# The column may be built anew: what was measured and dressed before is gone.
+	_gaps.clear()
+	for list: Array in _sized.values():
+		list.clear()
+	_play_leads = true
 	# A slab of ink under the text leaves the stage clear on the right; the title's end sticks out of it.
 	var slab := InkPanel.make(Vector4.ZERO, Vector2(0, 160), 20, Vector4(40, 30, 0, 30))
 	slab.name = "Slab"
 	slab.rough = 6.0
+	_slab = slab
 	_home.add_child(slab)
 	slab.set_anchors_and_offsets_preset(Control.PRESET_LEFT_WIDE)
-	slab.offset_right = 540.0
+	slab.offset_right = 520.0
 
-	var title := VBoxContainer.new()
+	var title := BoxContainer.new()
 	title.name = "Title"
+	title.vertical = true
 	title.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	title.add_theme_constant_override("separation", -54)
+	_title = title
 	_home.add_child(title)
-	title.position = Vector2(LEFT - 6.0, 6.0)
 	# One word a line, large: the words of the title are short.
 	for word in tr("MENU_TITLE").split(" ", false):
-		var line := HudStyle.caption(124)
+		var line := HudStyle.caption(116)
 		line.text = word
 		title.add_child(line)
+	# Under the last word, part of it: not a block of the page of its own.
+	_stroke = UiTheme.rule()
+	_stroke.name = "Stroke"
+	_stroke.color = UiStyle.spirit
+	title.get_child(title.get_child_count() - 1).add_child(_stroke)
 
 	var scroll := ScrollContainer.new()  # mods may add more buttons than fit
 	scroll.name = "Column"
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	scroll.follow_focus = true
+	_column = scroll
 	_home.add_child(scroll)
 	scroll.set_anchors_preset(Control.PRESET_LEFT_WIDE)
-	scroll.offset_left = LEFT
+	scroll.offset_left = LEFT - 10.0
 	scroll.offset_right = LEFT + COLUMN
-	scroll.offset_top = TITLE_BOTTOM
-	scroll.offset_bottom = -30.0
+	scroll.offset_bottom = -EDGE
+	# Room round the buttons for them to grow into.
+	var room := MarginContainer.new()
+	room.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	room.add_theme_constant_override("margin_left", 10)
+	room.add_theme_constant_override("margin_right", 14)
+	scroll.add_child(room)
 	var box := VBoxContainer.new()
-	box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	box.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	box.add_theme_constant_override("separation", 2)
-	scroll.add_child(box)
+	box.add_theme_constant_override("separation", 1)
+	room.add_child(box)
+	_box = box
 
 	box.name = "Buttons"
 	var name_row := HBoxContainer.new()
 	name_row.name = "NameRow"
 	name_row.add_theme_constant_override("separation", 12)
-	var name_label := HudStyle.label(16, 400, UiStyle.text_dim)
+	var name_label := HudStyle.label(15, 400, UiStyle.text_dim)
 	name_label.text = tr("MENU_NAME")
 	name_row.add_child(name_label)
 	_name = LineEdit.new()
 	_name.placeholder_text = tr("MENU_NAME")
 	_name.text = Net.player_name
+	_name.add_theme_font_size_override("font_size", 15)
+	var field := InkBox.make(UiStyle.raised, Vector2(12, 2), Vector2.ZERO, 2)
+	_name.add_theme_stylebox_override("normal", field)
+	_name.add_theme_stylebox_override("focus", InkBox.line(UiStyle.spirit, Vector2(12, 2)))
 	_name.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	name_row.add_child(_name)
 	box.add_child(name_row)
-	var gap := _gap(6)
+	var gap := _gap()
 	gap.name = "Gap"
 	box.add_child(gap)
 
 	_continue = _button("MENU_CONTINUE", _on_continue)
-	_continue.custom_minimum_size.y = 56
+	UiTheme.unentry(_continue)
 	UiTheme.primary(_continue)
-	_continue.add_theme_font_size_override("font_size", 32)
+	_continue.set_meta(Sfx.CLICK_META, "ui_start")
 	box.add_child(_continue)
 	_save_text = HudStyle.label(14, 400, UiStyle.text_dim)
 	_save_text.name = "SaveText"
 	_save_text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	# Clear of the slab of "Continue" above it.
+	var indent := StyleBoxEmpty.new()
+	indent.content_margin_left = 20.0
+	indent.content_margin_top = 3.0
+	indent.content_margin_bottom = 5.0
+	_save_text.add_theme_stylebox_override("normal", indent)
 	box.add_child(_save_text)
 	_play = _button("MENU_PLAY", _on_new_run)
-	_play.custom_minimum_size.y = 56
+	UiTheme.unentry(_play)
 	UiTheme.primary(_play)
-	_play.add_theme_font_size_override("font_size", 40)
 	box.add_child(_play)
 	_connect = _button("MENU_CONNECT", func() -> void:
 		_join_row.visible = not _join_row.visible
 		if _join_row.visible:
-			_address.grab_focus())
-	box.add_child(_connect)
+			_address.grab_focus()
+			UiMotion.appear(_join_row)
+		_fit_home())
+	box.add_child(_sized_as("big", _connect))
 	_join_row = HBoxContainer.new()
 	_join_row.name = "JoinRow"
 	_join_row.visible = false
@@ -432,22 +608,33 @@ func _build_home() -> VBoxContainer:
 	next.pressed.connect(_on_join)
 	_join_row.add_child(next)
 	box.add_child(_join_row)
-	box.add_child(_button("MENU_SERVERS", open_servers))
-	box.add_child(_button("MENU_ITEMS", open_items))
-	box.add_child(_button("MENU_STATS", open_stats))
-	box.add_child(_button("MENU_ACHIEVEMENTS", open_achievements))
-	box.add_child(_button("MENU_JOURNAL", open_journal))
-	box.add_child(_button("MENU_MODS", open_mods))
-	box.add_child(_button("MENU_SETTINGS", open_settings))
+	box.add_child(_sized_as("big", _button("MENU_SERVERS", open_servers)))
+	box.add_child(_gap())
+	# What the player has gathered, then the game's own affairs.
+	box.add_child(_sized_as("small", _button("MENU_ITEMS", open_items)))
+	box.add_child(_sized_as("small", _button("MENU_STATS", open_stats)))
+	box.add_child(_sized_as("small", _button("MENU_ACHIEVEMENTS", open_achievements)))
+	box.add_child(_sized_as("small", _button("MENU_JOURNAL", open_journal)))
+	box.add_child(_gap())
+	box.add_child(_sized_as("small", _button("MENU_MODS", open_mods)))
+	box.add_child(_sized_as("small", _button("MENU_SETTINGS", open_settings)))
 	if Content.intro:
-		box.add_child(_button("MENU_INTRO", play_intro))
-	box.add_child(_button("MENU_QUIT", func() -> void: get_tree().quit()))
+		box.add_child(_sized_as("small", _button("MENU_INTRO", play_intro)))
+	var quit := _button("MENU_QUIT", func() -> void: get_tree().quit())
+	quit.set_meta(Sfx.CLICK_META, "ui_back")
+	box.add_child(_sized_as("small", quit))
 	return box
 
 
-func _gap(height: float) -> Control:
+func _sized_as(kind: String, button: Button) -> Button:
+	_sized[kind].append(button)
+	return button
+
+
+func _gap() -> Control:
 	var gap := Control.new()
-	gap.custom_minimum_size = Vector2(0, height)
+	gap.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_gaps.append(gap)
 	return gap
 
 
@@ -455,7 +642,6 @@ func _button(key: String, action: Callable) -> Button:
 	var b := Button.new()
 	b.text = tr(key).to_upper()
 	UiTheme.entry(b)
-	b.custom_minimum_size = Vector2(0, 42)
 	b.pressed.connect(action)
 	b.name = key.trim_prefix("MENU_").to_pascal_case()
 	return b

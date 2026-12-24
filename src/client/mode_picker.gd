@@ -9,6 +9,9 @@ signal closed
 
 ## Narrower than this the cards stand in one column.
 const TWO_COLUMNS := 560.0
+## What of the canvas is not a card's picture: the page's title and buttons, the tabs, the card's words.
+const AROUND_PICTURE := 430.0
+const LEAST_PICTURE := 80.0
 
 ## Tab (GameModeDef.TABS) -> its card; empty unless more than one tab has a mode.
 var tab_cards: Dictionary = {}
@@ -126,6 +129,10 @@ func close() -> void:
 func _arrange() -> void:
 	var shown := mode_cards.values().filter(func(c: ModeCard) -> bool: return c.visible).size()
 	_grid.columns = 2 if shown > 1 and size.x - 80.0 >= TWO_COLUMNS else 1
+	# The whole card is seen at once: a single one would otherwise be a picture without its name.
+	var rows := ceili(float(maxi(shown, 1)) / _grid.columns)
+	for card: ModeCard in mode_cards.values():
+		card.picture_cap = maxf((size.y - AROUND_PICTURE) / (1.0 if rows < 2 else 1.6), LEAST_PICTURE)
 
 
 func _choose(id: String) -> void:
