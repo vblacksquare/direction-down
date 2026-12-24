@@ -197,6 +197,8 @@ func local_address() -> String:
 func stop_local_server() -> void:
 	if local_server_pid > 0:
 		OS.kill(local_server_pid)
+		# Stopped on purpose: if it was still starting its mods, that is no start that hung (ModStart).
+		ModStart.forget_local_server(local_server_pid)
 		local_server_pid = -1
 		LocalServerRecord.remove(_local_server_port)
 
