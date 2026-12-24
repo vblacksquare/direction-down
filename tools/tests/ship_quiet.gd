@@ -1,6 +1,6 @@
 extends Node
-## Aboard the ship the planet left behind is not heard: in a storm no thunder is started and what is rolling dies
-## away, the tide's horn does not blow, on a flight and on the way home, and all of it runs again once the party is
+## Aboard the ship the planet left behind is not heard: in a storm the weather's loop and what thunder is rolling die
+## away and no thunder is started, the tide's horn does not blow, on a flight and on the way home, and all of it runs again once the party is
 ## on a planet. The place's own layers are checked in tools/tests/soundscape.gd. Exits with code 1 if a check fails.
 ##
 ## Usage: godot --headless --path . --script res://tools/tests/run.gd -- res://tools/tests/ship_quiet.gd
@@ -37,6 +37,9 @@ func _run() -> void:
 	_check("on a planet it is heard", _world.planet_left(), false)
 	_pass(60.0)
 	_check("... at full, with strokes", [_view.heard, _strokes > 0], [1.0, true])
+	var fall: WeatherFall = _view._falls["storm"]
+	_check("... its loop from all round, not from a point", fall._sound != null, true)
+	_check("... at full", is_equal_approx(fall._sound.volume_linear, fall._loud), true)
 	_view._clap("thunder", 0.0)
 	_check("... and thunder", _view._claps.size() > 0, true)
 
@@ -48,7 +51,7 @@ func _run() -> void:
 	_pass(0.5)
 	_check("... it is dying away, not cut", [_view.heard > 0.0, _view.heard < 1.0], [true, true])
 	_pass(60.0)
-	_check("... gone in a second or so", _view.heard, 0.0)
+	_check("... gone in a second or so", [_view.heard, fall._sound.volume_linear], [0.0, 0.0])
 	_check("... no stroke is made", _strokes, struck)
 	_check("... no thunder is started, none is waiting", [_view._claps.size() <= rolling, _view._thunder.size()],
 		[true, 0])
@@ -65,6 +68,7 @@ func _run() -> void:
 	struck = _strokes
 	_pass(60.0)
 	_check("... at full, with strokes", [_view.heard, _strokes > struck], [1.0, true])
+	_check("... and the loop", is_equal_approx(fall._sound.volume_linear, fall._loud), true)
 
 	_world.loading_level = true
 	_check("while the next planet is being built it is not", _world.planet_left(), true)
