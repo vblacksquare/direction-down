@@ -9,6 +9,8 @@ extends Node
 ##        --planet=N      only the Nth planet of the journey (1, 2, 3), with what follows it: the escape and the ship, or
 ##                        after the third the way home and the results; default: all of it
 ##        --planets=N     the journey's first N planets (a game without the third one)
+##        --loading       only the loadings: the first start, the hero appearing, and the next planet at once
+##        --bots=N        bots beside the client (default 2; 0 with --loading)
 ##        --seed=N        the seed of the match (default 21)
 ##        --roam=S --fight=S --boss=S   seconds of each stage of a planet (default 50, 30, 75)
 ## PORT=... picks the server's port. It uses nothing of the game that was not there on 24 December 2026 (6e616333),
@@ -21,6 +23,11 @@ const STEPS_OF := [33.0, 50.0, 100.0]
 const ORDERS := "user://journey_orders"
 const STALLS := "user://journey_server_stalls"
 const BOTS := 2
+const PIPELINES := [RenderingServer.RENDERING_INFO_PIPELINE_COMPILATIONS_CANVAS,
+	RenderingServer.RENDERING_INFO_PIPELINE_COMPILATIONS_MESH,
+	RenderingServer.RENDERING_INFO_PIPELINE_COMPILATIONS_SURFACE,
+	RenderingServer.RENDERING_INFO_PIPELINE_COMPILATIONS_DRAW,
+	RenderingServer.RENDERING_INFO_PIPELINE_COMPILATIONS_SPECIALIZATION]
 const TIME_LIMIT := 1500.0
 
 var _main: Node
@@ -32,7 +39,7 @@ var _last := 0
 var _began := 0
 var _on := false
 var _going := ""  # the step under way as the frame began
-var _pipes_before := 0
+var _pipes_before := [0, 0, 0, 0, 0]
 var _resources_before := 0.0
 var _added: Dictionary = {}  # kind -> nodes of it added since the last frame
 var _frames: Dictionary = {}  # part -> Array of ms, outside loading screens
@@ -44,7 +51,8 @@ var _scripted := 0
 var _drawing := 0
 var _drawn := 0
 var _physics := 0
-var _was_loading := true
+var _had_hero := false
+var _load_before := ""
 
 
 func _ready() -> void:
@@ -62,6 +70,7 @@ func _ready() -> void:
 func _run() -> void:
 	var tree := get_tree()
 	_heart.start()
+	_load_before = _load()
 	tree.process_frame.connect(_frame)
 	tree.node_added.connect(_on_node_added)
 	# Who runs after every other node says when the scripts were done.
@@ -97,11 +106,15 @@ func _run() -> void:
 		printerr("[journey] never got into the match")
 		_finish(1)
 		return
-	_start_bots(port)
-	_world().autoplay = true
+	_start_bots(port, int(Net.arg("bots", "0" if Net.has_arg("loading") else str(BOTS))))
+	_world().autoplay = not Net.has_arg("loading")
 	_cmd("undying on")
 	_cmd("gold 3000")
 	await _wait(8.0)
+	if Net.has_arg("loading"):
+		await _jump(Journey.planet_at(1))
+		_finish(0)
+		return
 	var planets: Array[String] = []
 	for i in int(Net.arg("planets", "3")):
 		var id := Journey.planet_at(i)
@@ -219,8 +232,8 @@ func _start_server(port: int) -> bool:
 	return true
 
 
-func _start_bots(port: int) -> void:
-	for i in BOTS:
+func _start_bots(port: int, count: int) -> void:
+	for i in count:
 		_bots.append(OS.create_process(OS.get_executable_path(), ["--headless", "--path",
 			ProjectSettings.globalize_path("res://"), "--", "--connect=127.0.0.1:%d" % port, "--bot", "--name=Bot%d" % i,
 			"--settings=user://journey_bot%d.cfg" % i, "--profile=user://journey_bot%d.json" % i]))
@@ -255,6 +268,12 @@ func _until(done: Callable, seconds: float) -> bool:
 
 # --- The frames ----------------------------------------------------------------------
 
+static func _load() -> String:
+	var out: Array = []
+	OS.execute("uptime", [], out)
+	return "?" if out.is_empty() else str(out[0]).get_slice("average", 1).get_slice(":", 1).strip_edges()
+
+
 func _on_node_added(node: Node) -> void:
 	var script: Script = node.get_script()
 	var kind: String = script.resource_path.get_file() if script else node.get_class()
@@ -272,18 +291,22 @@ func _frame() -> void:
 	var waiting := maxf(ms - scripts - deferred - draw - physics, 0.0)
 	_physics = 0
 	_last = now
-	# Loading lasts while the screen is there, fading included, and the frame that ends it is its own.
+	# What the player sees: the loading screen, the world by itself before the hero is in it, or the game.
 	var world := _world()
 	var covered := world != null and world.get_children().any(func(n: Node) -> bool: return n is LoadingScreen)
-	var loading := world == null or world.local_player == null or world.loading_screen != null \
-		or world.get_node_or_null("EffectWarmup") != null or covered
-	var ending := _was_loading and not loading
-	_was_loading = loading
+	var up := world == null or world.loading_screen != null
+	var hero := world != null and world.local_player != null
+	var appears := hero and not _had_hero
+	_had_hero = hero
+	var screen := "up" if up else "fading" if covered else "gone, no hero" if not hero \
+		else "gone, the hero appears" if appears else "gone"
+	var loading := up or covered
+	var entrance := not loading and (not hero or appears)
 	# What ran in it: the step under way as it began and every one begun since.
 	var steps: Dictionary = {}
 	var read_backs := 0
 	# A step of the loading may last many frames; one of the play is over with its frame.
-	if _going != "" and (loading or ending):
+	if _going != "" and (loading or entrance):
 		steps[_going] = true
 	for step: Array in Perf.steps:
 		var name: String = step[1]
@@ -292,13 +315,13 @@ func _frame() -> void:
 			read_backs += int(name.begins_with("read back"))
 		_going = name
 	Perf.steps.clear()
-	var pipes := 0
-	for what: int in [RenderingServer.RENDERING_INFO_PIPELINE_COMPILATIONS_CANVAS,
-			RenderingServer.RENDERING_INFO_PIPELINE_COMPILATIONS_MESH,
-			RenderingServer.RENDERING_INFO_PIPELINE_COMPILATIONS_SURFACE,
-			RenderingServer.RENDERING_INFO_PIPELINE_COMPILATIONS_DRAW,
-			RenderingServer.RENDERING_INFO_PIPELINE_COMPILATIONS_SPECIALIZATION]:
-		pipes += RenderingServer.get_rendering_info(what)
+	var pipes: Array = []
+	var built := ""
+	for i in PIPELINES.size():
+		pipes.append(RenderingServer.get_rendering_info(PIPELINES[i]))
+		var more: int = pipes[i] - _pipes_before[i]
+		if more > 0:
+			built += "%s%d " % ["cmsdx"[i], more]
 	var resources := Performance.get_monitor(Performance.OBJECT_RESOURCE_COUNT)
 	var added := _added
 	_added = {}
@@ -306,7 +329,7 @@ func _frame() -> void:
 	var gpu := RenderingServer.viewport_get_measured_render_time_gpu(rid)
 	_stalls.append_array(_heart.take())
 	if _on:
-		var part := "loading" if loading or ending else _part
+		var part := "loading" if loading else "entrance" if entrance else _part
 		(_frames.get_or_add(part, []) as Array).append(ms)
 		if ms > LONG:
 			var kinds: Array = added.keys()
@@ -314,9 +337,9 @@ func _frame() -> void:
 			var nodes := 0
 			for kind: String in added:
 				nodes += added[kind]
-			_long.append({"part": part, "stage": "loading screen" if loading or ending else _stage, "ms": ms,
+			_long.append({"part": part, "stage": part if loading or entrance else _stage, "screen": screen, "ms": ms,
 				"t": (now - _began) / 1e6, "end": Time.get_unix_time_from_system(), "steps": steps.keys(),
-				"pipes": pipes - _pipes_before, "read_backs": read_backs, "nodes": nodes,
+				"pipes": built.strip_edges(), "read_backs": read_backs, "nodes": nodes,
 				"made": ", ".join(kinds.slice(0, 3).map(func(k: String) -> String: return "%s x%d" % [k, added[k]])),
 				"resources": int(resources - _resources_before), "scripts": scripts, "deferred": deferred, "draw": draw,
 				"physics": physics, "waiting": waiting, "gpu": gpu})
@@ -371,16 +394,20 @@ func _finish(code: int) -> void:
 	out.append("Of a frame's time: the scripts' processing, what they put off (deletions, tweens), drawing on the CPU,"
 		+ " physics, and waiting (for the card, the screen or a processor). GPU is the card's work on the picture.")
 	out.append("")
+	out.append("Pipelines built: c canvas, m mesh, s surface, d at draw time (these hold the frame), x in the background.")
+	out.append("Load of the machine as it began and ended: %s; %s. Shader cache: %s." % [_load_before, _load(),
+		"the machine's" if OS.get_environment("COLD") == "0" else "empty at the start"])
+	out.append("")
 	out.append("| Stage | At, s | ms | Scripts | Put off | Draw | Physics | Waiting | GPU | The machine's (stalled ms) |"
-		+ " Pipelines built | Read back | Nodes made | Resources made | Steps | Most made |")
-	out.append("|---|---:|---:|---:|---:|---:|---:|---:|---:|---|---:|---:|---:|---:|---|---|")
+		+ " Screen | Pipelines built | Read back | Nodes made | Resources made | Steps | Most made |")
+	out.append("|---|---:|---:|---:|---:|---:|---:|---:|---:|---|---|---|---:|---:|---:|---|---|")
 	var sorted := _long.duplicate()
 	sorted.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a.ms > b.ms)
 	for r: Dictionary in sorted.slice(0, 300):
 		var times: Array = [r.ms, r.scripts, r.deferred, r.draw, r.physics, r.waiting, r.gpu].map(func(v: float) -> String:
 			return "%.0f" % v)
-		out.append("| %s | %.1f | %s | %s | %d | %d | %d | %d | %s | %s |" % [r.stage, r.t, " | ".join(times), r.machine,
-			r.pipes, r.read_backs, r.nodes, r.resources, "; ".join(r.steps.slice(0, 4)), r.made])
+		out.append("| %s | %.1f | %s | %s | %s | %s | %d | %d | %d | %s | %s |" % [r.stage, r.t, " | ".join(times),
+			r.machine, r.screen, r.pipes, r.read_backs, r.nodes, r.resources, "; ".join(r.steps.slice(0, 4)), r.made])
 	var path := Net.arg("out", "user://journey.md")
 	var file := FileAccess.open(path, FileAccess.WRITE)
 	if file:

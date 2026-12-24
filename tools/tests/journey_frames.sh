@@ -7,5 +7,5 @@
 export PROFILE=res://tools/tests/perf/journey.gd
 # A script error leaves the game running: one planet is given up on in time to free a lock it may hold.
 limit=1500
-case " $* " in *" --planet="*) limit=560 ;; esac
+case " $* " in *" --planet="* | *" --loading "*) limit=560 ;; esac
 exec "$(dirname "$0")/first_times.sh" "$@" --timeout=$limit

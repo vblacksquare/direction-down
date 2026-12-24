@@ -41,7 +41,7 @@ run new "$root" 3
 			name=$([ "$build" = old ] && echo "$old" || git -C "$root" rev-parse --short HEAD)
 			# Loading screens are listed under the planet whose run they were part of.
 			awk -F' *[|] *' -v name="$name" -v planet="$planet" 'BEGIN { OFS = " | " }
-				/^\|/ && ($2 ~ /^(planet|ship|loading|way home)/) && NF >= 10 && $3 ~ /^[0-9]+$/ {
+				/^\|/ && ($2 ~ /^(planet|ship|loading|entrance|way home)/) && NF >= 10 && $3 ~ /^[0-9]+$/ {
 					part = $2 == "loading" ? "loading before planet " planet : $2
 					print "| " part, name, $3, $4, $5, $6, $7, $8, $9 " |"
 				}' "$runs/${build}_$planet.md"
