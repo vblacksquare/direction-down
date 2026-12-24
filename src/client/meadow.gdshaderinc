@@ -69,7 +69,7 @@ vec3 cloud_light(vec3 at, vec3 eye, float time) {
 	// The picture is composed round whoever looks: the ground at the feet leans into shade, the middle into light.
 	float far = distance(at.xz, eye.xz);
 	n += mix(-0.07, 0.06, smoothstep(9.0, 30.0, far));
-	vec3 shaded = mix(vec3(0.5, 0.62, 0.72), vec3(1.6, 1.74, 1.95), smoothstep(0.45, 0.55, n));
+	vec3 shaded = mix(vec3(0.55, 0.68, 0.79), vec3(1.6, 1.74, 1.95), smoothstep(0.45, 0.55, n));
 	shaded *= mix(0.9, 1.0, smoothstep(5.0, 16.0, far));
 	return mix(vec3(1.0), shaded, cloud_shade);
 }

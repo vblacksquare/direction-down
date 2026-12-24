@@ -331,6 +331,8 @@ func _download(out: FileAccess, url: String, end: int, size: int) -> String:
 			return ""
 		if answer.error == "write":
 			return "ERR_DISK_FULL"
+		if answer.error == "refused":
+			return _error_of(answer, url)
 		if answer.error == "http" and int(answer.status) < 500:
 			return _error_of(answer, url)
 		attempts = 1 if out.get_position() > before else attempts + 1
@@ -348,6 +350,8 @@ static func _error_of(answer: Dictionary, url: String) -> String:
 			return "ERR_OFFLINE"
 		"interrupted":
 			return "ERR_INTERRUPTED"
+		"refused":
+			return "ERR_ADDRESS"
 		"cancelled":
 			return "cancelled"
 		"write":
@@ -363,8 +367,13 @@ func _put_in_place(section: Dictionary, records: Array) -> String:
 		"core_version": str(manifest.get("core_version", "")), "platform": platform, "run": str(section.run),
 		"files": records}, true)
 	record["installed"] = int(Time.get_unix_time_from_system())
-	if not Files.is_safe_relative(record.run) or not FileAccess.file_exists(staging.path_join(record.run)):
+	if not Files.is_safe_relative(record.run) or not records.any(func(f: Dictionary) -> bool: return f.path == record.run):
 		return "ERR_MANIFEST"
+	# Each was checked when it was made; they are looked for once more, so that nothing that took one meanwhile can
+	# put an incomplete folder where a whole one is.
+	for file: Dictionary in records:
+		if Files.length(staging.path_join(file.path)) != int(file.size):
+			return "ERR_STAGING|" + str(file.path).get_file()
 	if JsonFile.write(staging.path_join(RECORD), record) != OK:
 		return "ERR_WRITE|" + staging
 	for file: Dictionary in records:

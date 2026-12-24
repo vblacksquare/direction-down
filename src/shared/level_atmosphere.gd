@@ -99,6 +99,10 @@ const DEFAULTS := {
 	"paving_stone": Color(0.71, 0.77, 0.87),
 	"paving_dust": 0.0,
 	"paving_joints": 0.75,
+	# The stone pulled toward grey (0 to 1), and the metres from the eye by which the paving has sunk into the grass,
+	# keeping to flat ground (0: it shows everywhere).
+	"paving_grey": 0.8,
+	"paving_reach": 60.0,
 }
 
 ## Shader parameter of the sky -> its field above.

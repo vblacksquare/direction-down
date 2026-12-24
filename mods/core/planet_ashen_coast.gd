@@ -103,6 +103,8 @@ const AIR := {
 	"paving_stone": Color(1.08, 1.08, 1.08),
 	"paving_dust": 0.5,
 	"paving_joints": 0.38,
+	"paving_grey": 0.0,
+	"paving_reach": 0.0,
 }
 
 
