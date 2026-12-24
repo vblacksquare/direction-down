@@ -15,6 +15,9 @@ const PICTURE := 136.0
 ## more than one of each is seen at once.
 const LOW_CANVAS := 560.0
 
+## The packs this player has no cards from, for the chances shown: a match's menu gives those the server holds for its
+## player, anywhere else they are those the profile keeps.
+var left_out: Variant = null
 var _pack := ""
 var _item := ""
 var _small := false
@@ -64,7 +67,7 @@ func _fill() -> void:
 		var items := items_of(pack.id)
 		if items.is_empty():
 			continue
-		var card := PackCard.new(pack, items, _small)
+		var card := PackCard.new(pack, items, _small, chance(pack.id, _left_out()))
 		card.set_meta(Sfx.CLICK_META, "ui_card")
 		card.pressed.connect(show_pack.bind(pack.id))
 		_pack_cards[pack.id] = card
@@ -88,6 +91,10 @@ func pad_tab(step: int) -> void:
 	if card:
 		card.grab_focus()
 		_cards_scroll.ensure_control_visible.call_deferred(card)
+
+
+func _left_out() -> Array:
+	return left_out if left_out != null else Profile.data.packs_off
 
 
 ## The cards of a pack the player may see (not the archived ones), the rarities in the order they were registered in.
@@ -154,13 +161,13 @@ func show_item(id: String) -> void:
 	if ability:
 		_details.add_child(_text(Describe.ability(ability, 1), UiStyle.text_dim))
 	_details.add_child(_rich(Describe.item(def, 1)))
-	for line in sources(def):
+	for line in sources(def, _left_out()):
 		_details.add_child(_text(line, UiStyle.text_dim))
 	Hooks.emit("items.page", {"screen": self, "item": def, "known": true, "box": _details})
 
 
 ## Where the item comes from, a line for each way.
-static func sources(def: ItemDef) -> PackedStringArray:
+static func sources(def: ItemDef, without: Array = []) -> PackedStringArray:
 	var out: PackedStringArray = []
 	if def.innate:
 		out.append(Describe.t("ITEMS_FROM_EVERYONE"))
@@ -171,7 +178,7 @@ static func sources(def: ItemDef) -> PackedStringArray:
 				names.append(Describe.label(c.name_key, c.id))
 		if not names.is_empty():
 			out.append(Describe.t("ITEMS_FROM_CHARACTERS").format([", ".join(names)]))
-	if def.chest_allowed and Achievements.is_open("item", def.id) and chance(def.pack) > 0.0:
+	if def.chest_allowed and Achievements.is_open("item", def.id) and chance(def.pack, without) > 0.0:
 		out.append(Describe.t("ITEMS_FROM_CHESTS"))
 	for giver: AchievementDef in Unlocks.givers("item", def.id):
 		if not Achievements.earned(giver.id):
@@ -181,9 +188,9 @@ static func sources(def: ItemDef) -> PackedStringArray:
 	return out
 
 
-## How often a chest gives an item of this pack, percent.
-static func chance(pack_id: String) -> float:
-	var weights := Content.pack_weights()
+## How often a chest gives an item of this pack, percent, to a player who leaves out the packs `without`.
+static func chance(pack_id: String, without: Array = []) -> float:
+	var weights := Content.pack_weights(without)
 	# A pack none of whose cards is open yet weighs nothing.
 	for id: String in weights:
 		var cards := items_of(id)
@@ -277,7 +284,8 @@ class PackCard:
 	var pack: PackDef
 	var _chosen := false
 
-	func _init(p_pack: PackDef, items: Array, small: bool = false) -> void:
+	## `share`: its chance in a chest, percent.
+	func _init(p_pack: PackDef, items: Array, small: bool = false, share: float = 0.0) -> void:
 		pack = p_pack
 		UiTheme.card(self)
 		custom_minimum_size = Vector2(0, SMALL_HEIGHT if small else HEIGHT)
@@ -306,7 +314,6 @@ class PackCard:
 		box.add_child(count)
 		var odds := HudStyle.label(14, 400, UiStyle.dim)
 		odds.visible = not small
-		var share := ItemBrowser.chance(pack.id)
 		odds.text = Describe.t("ITEMS_PACK_CHANCE").format([Describe.number(snappedf(share, 0.1))]) if share > 0.0 \
 			else Describe.t("ITEMS_PACK_NEVER")
 		box.add_child(odds)

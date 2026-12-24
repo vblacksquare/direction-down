@@ -2,8 +2,10 @@ class_name RunOptions
 ## What the players chose about the run of this process: the difficulty (DifficultyDef) and the modifiers (ModifierDef).
 ## Both sides know it before they build the level (Stages.info "options"). Their dials and rules are one source of
 ## Dials, "options": a client gets the server's numbers like any other dials.
-## And the packs of cards left out (PackDef): nobody finds a card of theirs, neither in a chest nor on an enemy. It is
-## what is left out that is kept, so that the pack of a mod added later is in.
+## And the packs of cards this server leaves out for everybody (PackDef): nobody finds a card of theirs, neither in a
+## chest nor on an enemy. It is settled as the server starts (MatchSettings); each player also leaves out packs for
+## themself (Player.packs_off), which is not the run's and is not kept here. It is what is left out that is kept, so
+## that the pack of a mod added later is in.
 
 const NORMAL := "normal"
 const SOURCE := "options"
@@ -75,7 +77,7 @@ static func has(modifier: String) -> bool:
 	return modifier in modifiers
 
 
-## Whether the cards of a pack can be found in this run.
+## Whether this server has a pack in the run at all; a player may still leave it out (Player.packs_off).
 static func has_pack(pack: String) -> bool:
 	return pack not in packs_off
 

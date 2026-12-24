@@ -592,8 +592,9 @@ func _reward_item(def: MapObjectDef, rarities: Dictionary, object: Dictionary, p
 	var item_id := ""
 	for taker: Player in takers:
 		item_id = roll_item(def.roll_tier, rarities, [], taker)
+		# Every taker draws from packs of their own: nothing for one says nothing of the others.
 		if item_id == "":
-			break
+			continue
 		var item: ItemDef = Content.items.get(item_id)
 		# A hidden item is never seen as a pickup: the player gets it at once.
 		if item == null or item.hidden:
@@ -606,11 +607,14 @@ func _reward_item(def: MapObjectDef, rarities: Dictionary, object: Dictionary, p
 ## First the pack, by the chance of each (PackDef.weight), then an item inside it: its rarity by the weights of the
 ## object, then any item of that rarity. Packs and rarities that have nothing to give are left out of the draw;
 ## items in no pack never come out.
-## player: whom it is for, where there is one; "chest.roll" is told. An item nobody here may take any more of is not drawn.
+## player: whom it is for, where there is one; "chest.roll" is told. The packs are that player's, or, without one,
+## those at least one player of the run has on (World.shared_packs_off). An item nobody here may take any more of is not
+## drawn.
 func roll_item(tier: String, weights: Dictionary, without: Array = [], player: Player = null) -> String:
 	var whom := {"kind": "player", "id": player.peer_id} if player else {"kind": "none", "id": 0}
-	var ctx := {"world": world, "tier": tier, "packs": Content.pack_weights(), "rarities": weights.duplicate(), "item": "",
-		"player": whom}
+	var left_out: Array = player.packs_off if player else world.shared_packs_off()
+	var ctx := {"world": world, "tier": tier, "packs": Content.pack_weights(left_out), "rarities": weights.duplicate(),
+		"item": "", "player": whom}
 	Hooks.emit("chest.roll", ctx)
 	if ctx.item != "" and ctx.item not in without:
 		return ctx.item

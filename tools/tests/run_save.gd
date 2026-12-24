@@ -72,6 +72,8 @@ func _check_saving_and_going_on() -> void:
 	# A planet is played: loot, gold, wounds, a death, one who drops out.
 	_world.give_item(anna, "skill_sprint", 2)
 	anna.gold = 123.0
+	anna.packs_off = ["vows"]
+	boris.packs_off = ["brink"]
 	boris.hp = 41.0
 	_world.stats.record_of("Anna").kills = 12
 	_world.stats.facts.add(anna.peer_id, "elites", 3)
@@ -128,6 +130,17 @@ func _check_saving_and_going_on() -> void:
 	lobby.members[9] = {"character": "", "ready": false, "host": true}
 	_check("its settings are not to be changed in the lobby", [lobby.change_settings(9, {"difficulty": "normal"}),
 		RunOptions.difficulty, lobby.current_state().resumed], [false, "hard", true])
+	# Who comes back has the packs of the run, whatever their game has chosen since; a newcomer has their own.
+	Net.accepted_peers[4] = "Anna"
+	Net.accepted_peers[8] = "Zoe"
+	lobby.join(4, "", "", ["harvest"])
+	lobby.join(8, "", "", ["harvest"])
+	lobby.set_packs(4, [])
+	_check("in the lobby of a saved run one's packs are those of the run", [lobby.packs_of(4), lobby.packs_of(8),
+		lobby.current_state().packs, lobby.current_state().held_packs],
+		[["vows"], ["harvest"], {4: ["vows"], 8: ["harvest"]}, [4]])
+	Net.accepted_peers.erase(4)
+	Net.accepted_peers.erase(8)
 	lobby.members.clear()
 	lobby.start()
 	_check("the lobby starts it on the saved level", [_world.stages.info.stage, _world.stages.info.seed],
@@ -141,6 +154,8 @@ func _check_saving_and_going_on() -> void:
 	var again := _join(4, "Anna", "archer")
 	var dead := _join(5, "Clara", "archer")
 	_check("Anna gets her own back, character and all", _entry(again), save.players.Anna)
+	_check("... her packs of cards too", [save.players.Anna.packs_off, again.packs_off, save.players.Boris.packs_off,
+		save.players.Clara.packs_off], [["vows"], ["vows"], ["brink"], []])
 	_check("... with her mod's currency", _world.currencies.of(again, "t_coin"), 7.0)
 	_check("... and stands on the ground of the planet", absf(again.position.y - _world.level.height_at(again.position.x, again.position.z)) < 2.0, true)
 	_check("Clara, who was dead, still is", [dead.alive, _entry(dead)], [false, save.players.Clara])
@@ -235,6 +250,8 @@ func _check_files() -> void:
 	# [what, path into the save, the value put there]
 	for bad: Array in [["a negative gold", ["players", "Anna", "gold"], -1], ["a text for health", ["players", "Anna", "hp"], "full"],
 			["half an item", ["players", "Anna", "items"], {"skill_sprint": 1.5}], ["a list for a player", ["players", "Anna"], []],
+			["a text for packs", ["players", "Anna", "packs_off"], "vows"],
+			["a number for a pack", ["players", "Anna", "packs_off"], [1]],
 			["no players", ["players"], {}], ["a stage below zero", ["level", "stage"], -1], ["no level", ["level"], null],
 			["two barriers", ["players", "Anna", "barrier"], [0.0, 0.0]], ["a long name", ["players"], {"x".repeat(200): {}}],
 			["a count of kills that is text", ["stats", "Anna", "kills"], "many"], ["an rng that is none", ["objects_rng"], "abc"],
@@ -253,6 +270,17 @@ func _check_files() -> void:
 	old.level.options.packs_off = ["vows"]
 	_check("... and those left out are kept", _load(old).save.level.options.packs_off, ["vows"])
 	_check("... one without stays the story", _load(old).save.level.mode, "story")
+	var older := good.duplicate(true)
+	for pname: String in older.players:
+		older.players[pname].erase("packs_off")
+	var loaded := _load(older)
+	_check("a save from before players had packs of their own loads, with every pack for each", [loaded.error,
+		RunKeeper.unfit(loaded.save), loaded.save.players.Anna.packs_off], ["", "", []])
+	var gone := good.duplicate(true)
+	gone.players.Anna.packs_off = ["vows", "gone", "base"]
+	var kept: Dictionary = _load(gone).save
+	SaveContent.clean_players(kept, false)
+	_check("a player's pack that is gone is forgotten, not the run", kept.players.Anna.packs_off, ["vows"])
 	var deep: Variant = 1
 	for i in RunSave.MAX_DEPTH + 2:
 		deep = [deep]

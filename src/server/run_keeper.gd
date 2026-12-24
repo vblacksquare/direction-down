@@ -133,7 +133,9 @@ static func player_entry(state: Dictionary) -> Dictionary:
 		# A revival that waits for the next planet holds "all of it".
 		"hp": clampf(state.hp, 0.0, RunSave.FULL_HEALTH), "mana": clampf(state.mana, 0.0, RunSave.FULL_HEALTH),
 		"alive": state.alive, "waiting": state.waiting, "own_size": state.get("own_size", 1.0),
-		"own_time": state.get("own_time", 1.0), "barrier": state.barrier.map(above), "barrier_time": state.barrier_time.map(above)}
+		"own_time": state.get("own_time", 1.0), "barrier": state.barrier.map(above),
+		"barrier_time": state.barrier_time.map(above),
+		"packs_off": state.get("packs_off", []).duplicate()}
 
 
 ## What the mods want kept, mod by mod: one that hands over something else than plain values loses its own only.

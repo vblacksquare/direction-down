@@ -129,6 +129,7 @@ func _run_server() -> void:
 	var run_seed := int(Net.arg("seed", str(randi())))
 	var settings := MatchSettings.new()
 	settings.load_from(Modpack.config_path(), Net.args)
+	var own_packs_off := settings.packs_off.duplicate()
 	var going_on := _saved_run(settings)
 	if going_on.is_empty():
 		return  # quitting: the saved run cannot be read
@@ -166,6 +167,7 @@ func _run_server() -> void:
 	add_child(lobby)
 	lobby.countdown_length = float(Net.arg("lobby-countdown", str(Lobby.COUNTDOWN)))
 	lobby.setup_server(world, settings, with_lobby, secret)
+	lobby.server_packs_off = own_packs_off
 	chat = Chat.new()
 	add_child(chat)
 	chat.setup_server(world)
@@ -451,7 +453,7 @@ func _on_welcomed(info: Dictionary) -> void:
 	Unlocks.forget()
 	Achievements.send_claim()
 	Journal.listen()
-	_lobby.send_join(Net.arg("character"), secret)
+	_lobby.send_join(Net.arg("character"), secret, Profile.data.packs_off)
 
 
 func _on_lobby_state(state: Dictionary) -> void:
@@ -486,6 +488,9 @@ func _open_lobby_screen() -> void:
 	_lobby_screen.character_chosen.connect(_lobby.send_character)
 	_lobby_screen.character_chosen.connect(func(id: String) -> void: Profile.set_choice("", id))
 	_lobby_screen.settings_changed.connect(_lobby.send_settings)
+	_lobby_screen.packs_changed.connect(func(off: Array) -> void:
+		Profile.set_packs_off(off)
+		_lobby.send_packs(Profile.data.packs_off))
 	_lobby_screen.team_chosen.connect(_lobby.send_team)
 	_lobby_screen.leave_requested.connect(_leave_game, CONNECT_DEFERRED)
 	if chat_view:

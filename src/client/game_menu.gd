@@ -143,14 +143,21 @@ func open_achievements() -> AchievementsScreen:
 
 func open_journal() -> JournalScreen:
 	var page := JournalScreen.new()
+	page.left_out = _own_packs_off()
 	add_child(page)
 	return page
 
 
 func open_items() -> ItemBrowser:
 	var page := ItemBrowser.new()
+	page.left_out = _own_packs_off()
 	add_child(page)
 	return page
+
+
+## The packs this player plays the run with (ItemBrowser.left_out), null before they are in it.
+func _own_packs_off() -> Variant:
+	return world.local_player.packs_off if world and world.local_player else null
 
 
 func _button(key: String, action: Callable) -> Button:

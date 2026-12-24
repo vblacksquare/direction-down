@@ -42,12 +42,22 @@ func _run() -> void:
 	_check("a stranger connects", await _connect(), true)
 	_check("... to a server with a lobby", _welcomed.back().get("lobby"), true)
 	_check("... and its mods", _welcomed.back().get("mods", []).size() >= 1, true)
-	_lobby.send_join("", "a guess")
+	_lobby.send_join("", "a guess", ["vows", "base", "gone", 7])
 	await _until(func() -> bool: return not _lobby.own_row().is_empty())
 	_check("... is not the host", _lobby.own_row().slice(4), [false])
+	_check("... and has the packs it joined with, those that may go", _own_packs(), ["vows"])
+	_lobby.send_packs(["harvest"])
+	await _until(func() -> bool: return _own_packs() == ["harvest"])
+	_check("... and may choose them though it is a guest", _own_packs(), ["harvest"])
+	# What the game never sends.
+	_lobby._c_set_packs.rpc_id(1, {"vows": true})
+	await _until(func() -> bool: return _own_packs().is_empty())
+	_check("... junk leaves every pack in, and the server goes on", _own_packs(), [])
+	_lobby.send_settings({"packs_off": ["vows"]})
 	_lobby.send_settings({"friendly_fire": true})
 	await get_tree().create_timer(0.5).timeout
-	_check("... and the server refuses their settings", _lobby.state.settings.friendly_fire, false)
+	_check("... and the server refuses their settings", [_lobby.state.settings.friendly_fire,
+		_lobby.state.settings.packs_off], [false, []])
 	Net.disconnect_from_server()
 	await get_tree().create_timer(0.5).timeout
 
@@ -69,6 +79,9 @@ func _run() -> void:
 	await _until(func() -> bool: return _lobby.state.settings.friendly_fire)
 	_check("... whose settings the server takes",
 		[_lobby.state.settings.friendly_fire, int(_lobby.state.settings.max_enemies)], [true, 75])
+	_lobby.send_settings({"packs_off": ["vows"]})
+	await get_tree().create_timer(0.5).timeout
+	_check("not even the host leaves a pack out for everybody", _lobby.state.settings.packs_off, [])
 	_lobby.send_ready(true)
 	await _until(func() -> bool: return _lobby.state.countdown > 0.0 or not _starts.is_empty())
 	_lobby.send_ready(false)
@@ -82,6 +95,11 @@ func _run() -> void:
 	Net.stop_local_server()
 	print("[test] lobby_net: %s" % ("ok" if _failed == 0 else "%d failed" % _failed))
 	get_tree().quit(1 if _failed > 0 else 0)
+
+
+func _own_packs() -> Array:
+	var row := _lobby.own_row()
+	return _lobby.state.get("packs", {}).get(row[0], []) if not row.is_empty() else []
 
 
 func _connect() -> bool:

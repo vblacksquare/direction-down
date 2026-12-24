@@ -27,6 +27,7 @@ const LIST := {
 		"paused": "The match stands still",
 		"difficulty": "Grows from 1 (`difficulty.compute`)",
 		"friendly_fire": "Players hurt each other",
+		"shared_packs_off": "Server, since 1.24: the card packs every player of the run leaves out; what they all share is drawn without them",
 		"counters": "Totals of the run, by name",
 		"players": "Peer id -> Player, on clients too",
 		"local_player": "Client: this computer's Player, or null",
@@ -130,6 +131,7 @@ const LIST := {
 		"peer_id": "Its id in `world.players`", "player_name": "", "character": "CharacterDef id",
 		"alive": "", "hp": "", "mana": "", "gold": "",
 		"items": "Item id -> count; change it with `world.give_item`",
+		"packs_off": "Since API 1.24: the card packs this player leaves out for themself (ids); a client has its own player's only",
 		"stats": "Stat id -> value, computed",
 		"modifiers": "Since API 1.18: source -> {stat: value}, what `world.set_modifier` added; change it with that",
 		"motor": "State of the movement, see Movement",
@@ -225,7 +227,7 @@ const LIST := {
 		"complete": "Server: hands out the reward of a deferred deal", "refresh": "Server: sends an object's `state` to the clients",
 		"tell": "Server: a short line on one player's screen, or everyone's",
 		"remove": "Server: takes one off the map", "price_of": "`{currency, price}` for a player (\"object.price\")",
-		"roll_item": "Server: draws an item as a chest would",
+		"roll_item": "Server: draws an item as a chest would: from the packs of `player`, without one from those anybody has on",
 		"move": "Server: moves one to a place over some seconds",
 	}],
 	"Pings": ["res://src/game/pings.gd", "`world.pings`, on server and clients", {
@@ -330,8 +332,8 @@ const LIST := {
 		"rules": "Every rule -> [default, least, most]",
 	}],
 	"RunOptions": ["res://src/shared/run_options.gd", "static, on both sides; the difficulty, modifiers and packs of the run", {
-		"has": "Whether a modifier is on", "state": "`{difficulty, modifiers, packs_off}`: what was chosen",
-		"has_pack": "Whether the cards of a pack can be found in this run (since 1.20)",
+		"has": "Whether a modifier is on", "state": "`{difficulty, modifiers, packs_off}`: what was chosen; `packs_off`: the packs the server leaves out for everybody",
+		"has_pack": "Whether this server has a pack in the run at all (since 1.20); a player may still leave it out",
 	}],
 	"IntroScreen": ["res://src/client/intro_screen.gd", "client; given to the `build` of `api.intro`", {
 		"time": "Seconds gone", "length": "Seconds it lasts", "finish": "Ends it now",
