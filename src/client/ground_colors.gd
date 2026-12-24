@@ -13,6 +13,8 @@ static var _colors: Dictionary = {}
 static var grass_amount := 1.0
 ## How deep the cloud shadows are on the level shown.
 static var cloud_depth := 1.0
+## How much the near ground of the level shown stands in clumps.
+static var clump_depth := 1.0
 
 
 ## The level about to be dressed has this air.
@@ -22,6 +24,7 @@ static func use(air: Dictionary) -> void:
 		next[p] = air[PARAMS[p]]
 	grass_amount = float(air.grass_amount)
 	cloud_depth = float(air.cloud_depth)
+	clump_depth = float(air.clump_depth)
 	shade()
 	if next != _colors:
 		_colors = next
@@ -31,6 +34,12 @@ static func use(air: Dictionary) -> void:
 ## The cloud shadows of the world shaders: as deep as the land has them, or none with the setting off.
 static func shade() -> void:
 	RenderingServer.global_shader_parameter_set("cloud_shade", cloud_depth if Settings.values.cloud_shadows else 0.0)
+	RenderingServer.global_shader_parameter_set("ground_clumps", clumps())
+
+
+## The depth of the clumps of the near ground, 0 with the setting off.
+static func clumps() -> float:
+	return clump_depth if Settings.values.ground_clumps else 0.0
 
 
 static func apply(m: ShaderMaterial) -> void:

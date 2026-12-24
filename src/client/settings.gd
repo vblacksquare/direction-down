@@ -79,6 +79,8 @@ const SCHEMA := {
 	"ssao": ["graphics", true],
 	# Broad shadows of passing clouds over the land (the world shaders).
 	"cloud_shadows": ["graphics", true],
+	# Tussocks, moss, bare earth, stones and drifts of flowers in the near ground.
+	"ground_clumps": ["graphics", true],
 	"volumetric_fog": ["graphics", true],
 	"bloom": ["graphics", true],
 	"render_scale": ["graphics", 1.0, 0.5, 1.0, 0.05],

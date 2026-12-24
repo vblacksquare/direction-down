@@ -48,11 +48,13 @@ uniform float normal_fade_end = 120.0;
 varying vec3 world_pos;
 varying vec3 world_nrm;
 varying vec3 cloud_tint;
+varying vec3 clump;
 
 void vertex() {
 	world_pos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	world_nrm = normalize((MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz);
 	cloud_tint = cloud_light(world_pos, CAMERA_POSITION_WORLD, TIME);
+	clump = meadow_clumps(world_pos.xz, CAMERA_POSITION_WORLD);
 }
 
 // What a surface of this height weighs where sets meet.
@@ -200,7 +202,7 @@ void fragment() {
 	float occl = 0.0;
 	float total = 0.0001;
 	float lift = b.a * 2.0 - 1.0;
-	vec3 meadow = meadow_relief(meadow_color(xz, a.g, a.b), lift);
+	vec3 meadow = clump_color(meadow_relief(meadow_color(xz, a.g, a.b), lift), clump);
 	for (int i = 0; i < 8; i++) {
 		// The slabs are laid once: a second, turned layer of them would be nonsense.
 		add_flat(i, w[i] * k, xz, gx, gy, i == 7 ? 0.0 : second, mask, meadow, col, pert, occl, total);
@@ -219,6 +221,7 @@ void fragment() {
 	// Bare spots in the meadow, a few painted strokes of soil.
 	float spot = smoothstep(0.71, 0.78, vnoise(xz * vec2(0.42, 0.55) + 61.0) * 0.8 + vnoise(xz * 2.1) * 0.2);
 	col = mix(col, soil_color, spot * 0.4 * (1.0 - bare) * (1.0 - meadow_islands(xz)));
+	col = mix(col, soil_color * 1.15, clump.z * 0.7 * (1.0 - bare));
 
 	float nfade = 1.0 - smoothstep(normal_fade_start, normal_fade_end, dist);
 	vec3 n = normalize(nrm + pert * normal_strength * nfade);

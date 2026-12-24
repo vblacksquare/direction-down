@@ -65,6 +65,10 @@ cloud_shade={
 "type": "float",
 "value": 1.0
 }
+ground_clumps={
+"type": "float",
+"value": 1.0
+}
 weather_wet={
 "type": "float",
 "value": 0.0

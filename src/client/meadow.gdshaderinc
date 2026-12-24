@@ -73,3 +73,21 @@ vec3 cloud_light(vec3 at, vec3 eye, float time) {
 	shaded *= mix(0.9, 1.0, smoothstep(5.0, 16.0, far));
 	return mix(vec3(1.0), shaded, cloud_shade);
 }
+
+// The near ground in clumps (graphics setting "ground_clumps", LevelAtmosphere clump_depth): 1 full, 0 none.
+global uniform float ground_clumps;
+
+// How much of a spot is (tall pale tussock, low dark moss, bare earth), each 0..1: clumps a few metres wide.
+vec3 meadow_clumps(vec2 xz, vec3 eye) {
+	float bare = smoothstep(0.69, 0.76, vnoise(xz * 0.13 + 33.0) * 0.8 + vnoise(xz * 0.8 + 5.0) * 0.2);
+	float low = smoothstep(0.57, 0.66, vnoise(xz * 0.17 + 57.0) * 0.8 + vnoise(xz * 0.7) * 0.2) * (1.0 - bare);
+	float tall = smoothstep(0.6, 0.68, vnoise(xz * 0.29 + 91.0) * 0.78 + vnoise(xz * 0.95 + 13.0) * 0.22);
+	// Near only: from afar clumps would turn the calm land into a patchwork.
+	return vec3(tall * (1.0 - bare) * (1.0 - low), low, bare) * ground_clumps * (1.0 - smoothstep(20.0, 42.0, distance(xz, eye.xz)));
+}
+
+// The colour `c` of the meadow with these clumps.
+vec3 clump_color(vec3 c, vec3 k) {
+	c = mix(c, dry_color * 1.3, k.x * 0.75);
+	return mix(c, moss_color * 0.6, k.y * 0.75);
+}

@@ -76,6 +76,8 @@ const DEFAULTS := {
 	"grass_amount": 1.0,
 	# How deep the shadows of passing clouds are on this land (0 none, 1 full).
 	"cloud_depth": 1.0,
+	# How much the near ground stands in clumps: tussocks, moss, bare earth, stones, flowers in drifts (0 to 1).
+	"clump_depth": 1.0,
 	# The ancients' paving: what its own stone is multiplied by, how far it takes the colour of the land round it
 	# (0 none, 1 wholly), and how much of its joints is drawn.
 	"paving_stone": Color(0.71, 0.77, 0.87),
