@@ -22,6 +22,7 @@ var _failed := 0
 func _ready() -> void:
 	Mods.load_all("client")
 	_check_looks()
+	_check_sign()
 	for run_seed: int in SEEDS:
 		await _check_places(run_seed)
 	print("[test] structures: %s" % ("ok" if _failed == 0 else "%d failed" % _failed))
@@ -76,6 +77,35 @@ func _check_looks() -> void:
 		node.free()
 	_check("five colours, and the stone has none", hues.size(), KINDS.size() - 1)
 	eye.free()
+
+
+## A structure of a mod with a sign over it (the node "emblem" of its model).
+func _check_sign() -> void:
+	var path := "user://test_sign.scn"
+	var root := Node3D.new()
+	for part: Array in [["body", Vector3(1.0, 6.0, 1.0), Vector3(0.0, 3.0, 0.0)], ["emblem", Vector3.ONE, Vector3(0.0, 8.0, 0.0)]]:
+		var box := BoxMesh.new()
+		box.size = part[1]
+		var mi := MeshInstance3D.new()
+		mi.name = part[0]
+		mi.mesh = ArrayMesh.new()
+		(mi.mesh as ArrayMesh).add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, box.get_mesh_arrays())
+		mi.position = part[2]
+		root.add_child(mi)
+		mi.owner = root
+	var scene := PackedScene.new()
+	scene.pack(root)
+	root.free()
+	ResourceSaver.save(scene, path)
+	var def := MapObjectDef.new({"id": "test_sign", "model": path}, "test")
+	_check("a mod's sign: not in the body as well", Models.mesh(path).get_aabb().end.y, 6.0)
+	var node := MapObjectView.make(def)
+	add_child(node)
+	_check("a mod's sign: over it", (node.get_node("Model/Emblem") as Node3D).position, Vector3(0.0, 8.0, 0.0))
+	MapObjectView.set_used(node, def)
+	_check("a mod's sign: gone once it is spent", (node.get_node("Model/Emblem") as Node3D).visible, false)
+	node.free()
+	DirAccess.remove_absolute(path)
 
 
 func _check_places(run_seed: int) -> void:

@@ -24,6 +24,9 @@ const SWINGS := {"stiffness": 1.5, "drag": 0.4, "gravity": 0.6, "radius": 0.02, 
 	"behind": {}, "floor": 0.0, "fall": 0.0}
 const TOON_VAT := preload("res://src/client/toon_vat.gdshader")
 
+## Nodes of a map object's model that move by themselves (MapObjectView), by part().
+const PARTS: Array[String] = ["lid", "emblem"]
+
 static var _meshes: Dictionary = {}
 static var _parts: Dictionary = {}
 ## Animation textures made ahead (MatchPrep), by data path; each is taken once.
@@ -32,7 +35,7 @@ static var prepared_vat: Dictionary = {}
 
 ## The model as one mesh: every mesh of the file where it stands in it, the surfaces of one material drawn
 ## together, textured surfaces with their own materials. Null when the file is missing or holds no mesh.
-## A node called "lid" is left out unless `whole`: a map object swings it by itself (part()).
+## The nodes named in PARTS are left out unless `whole`.
 static func mesh(path: String, whole: bool = false) -> Mesh:
 	var key := path + "*" if whole else path
 	if _meshes.has(key):
@@ -41,7 +44,7 @@ static func mesh(path: String, whole: bool = false) -> Mesh:
 	var scene := ModFiles.scene(path)
 	if scene:
 		var root := scene.instantiate()
-		found = _joined(root, "" if whole else "lid")
+		found = _joined(root, [] if whole else PARTS)
 		if found:
 			# A model with baked animation has its vertex ids where the texture's UVs were.
 			_toon_surfaces(found, EnemyAnim.of(path) == null)
@@ -52,13 +55,13 @@ static func mesh(path: String, whole: bool = false) -> Mesh:
 	return found
 
 
-## The meshes under `root` as one, but for the node called `skip`. A file of one mesh that stands at the origin gives
-## that mesh, with its levels of detail.
-static func _joined(root: Node, skip: String) -> Mesh:
+## The meshes under `root` as one, but for the nodes called as in `skip`. A file of one mesh that stands at the origin
+## gives that mesh, with its levels of detail.
+static func _joined(root: Node, skip: Array) -> Mesh:
 	var found := root.find_children("*", "MeshInstance3D", true, false)
 	if root is MeshInstance3D:
 		found.push_front(root)
-	found = found.filter(func(mi: MeshInstance3D) -> bool: return mi.mesh is ArrayMesh and String(mi.name) != skip)
+	found = found.filter(func(mi: MeshInstance3D) -> bool: return mi.mesh is ArrayMesh and String(mi.name) not in skip)
 	if found.is_empty():
 		return null
 	var first: MeshInstance3D = found[0]
