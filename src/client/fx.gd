@@ -191,8 +191,9 @@ static func _damage_number(parent: Node3D, pos: Vector3, amount: float, crits: i
 	label.fixed_size = true
 	label.pixel_size = 0.0012 * size
 	label.font = HudStyle.display()
-	label.font_size = 40 if crits == 0 else 56
-	label.outline_size = 7
+	# Small hits of a swarm are quieter than real blows; what hurts the player is the loudest of the plain ones.
+	label.font_size = 66 if crits > 0 else (54 if on_player else (40 if amount < 8.0 and text == "" else 48))
+	label.outline_size = 12
 	label.outline_modulate = Color(Ink.INK, 0.9)
 	if color != null:
 		label.modulate = color
@@ -214,8 +215,8 @@ static func _damage_number(parent: Node3D, pos: Vector3, amount: float, crits: i
 	tw.set_parallel(true)
 	tw.tween_property(label, "position", label.position + Vector3(0.0, 1.0, 0.0), 0.7 * time)
 	tw.tween_property(label, "modulate:a", 0.0, 0.7 * time).set_delay(0.25 * time)
-	if crits > 0:
-		# Crits pop: start larger and settle.
+	# Crits pop: start larger and settle. So does a blow taken, unless the player wants less motion.
+	if crits > 0 or on_player and Settings.values.menu_motion:
 		label.scale = Vector3.ONE * 1.4
 		tw.tween_property(label, "scale", Vector3.ONE, 0.18 * time)
 	tw.chain().tween_callback(label.queue_free)

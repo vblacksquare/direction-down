@@ -74,6 +74,14 @@ func _process(_delta: float) -> void:
 	_at = now
 
 
+## Where the words stand on the screen, for what is drawn over them to keep clear of.
+func area() -> Rect2:
+	var wide := title.get_theme_font("font").get_string_size(title.text, HORIZONTAL_ALIGNMENT_LEFT, -1,
+		title.get_theme_font_size("font_size")).x
+	var box := _box.get_global_rect()
+	return Rect2(box.get_center().x - wide * 0.5, box.position.y, wide, box.size.y)
+
+
 ## Moves everything on by `delta` real seconds.
 func advance(delta: float) -> void:
 	_time += delta

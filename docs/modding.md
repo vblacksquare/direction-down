@@ -4442,6 +4442,7 @@ mods that change different ones work together; of two that replace the same one 
 | `minimap`, `team` | the map; the other players |
 | `boss_bar`, `evacuation_bar`, `flight_bar`, `elite_tag`, `enemy_bars` | the boss's health; the way off the planet; the flight to the next one; the aimed elite's name; bars over enemies |
 | `crosshair`, `charge`, `hit_marker`, `damage_indicator` | the crosshair's lines, the charge round it, the mark of a hit, the side a hit came from |
+| `danger_vignette` | the red edges of the screen while the health is low or a heavy hit lands |
 | `pickup`, `toasts`, `hint`, `center` | the picked up item's band; messages on top; the interact prompt; big messages |
 | `spectator` | the panel of a dead player |
 | `first_hints` | the newcomer's hint at the bottom |
