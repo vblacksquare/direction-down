@@ -241,8 +241,10 @@ Merged on 2026-12-23. All † (headless only), and no balance of any of it has b
 
 ### Known weak spots
 
-- What a whole run over several planets feels like is unknown: nobody has played one. Bots are too weak to kill a boss,
-  so the long runs used one with 2% of its health.
+- Nobody has played a whole run over several planets by hand, so how it feels is unknown. Bots have now played them with
+  bosses at full health ([balance.md](balance.md), "Whole journeys"): a run is decided in its first ten minutes, groups
+  of four die early and weak groups mostly on the first planet, past the third planet a hero is hardly hurt, bosses last
+  seconds and gold piles up with nothing to buy. No balance number was changed: the proposals wait for the owner.
 - From about 6 players the guards of all nests and outposts add up to more than the third of the enemy limit they may
   take, and every camp gets the same share of them: with 16 players a camp is about as strong as with 7. With a very
   low enemy limit some camps still wait until others are cleared, and guards who come late may appear next to players.
