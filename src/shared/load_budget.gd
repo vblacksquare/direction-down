@@ -12,6 +12,16 @@ static var _began := 0
 static var _watched := false
 
 
+## How many worker threads one piece of a level's arithmetic may take (WorkerThreadPool's tasks_needed; -1: all).
+## A client and the server the game started for it build the same level at the same moment, and each has a main
+## thread that must not wait for a core: the plan on the loading screen stands still when it does. GDScript on many
+## threads mostly waits for its own locks, so half of them is no slower. A dedicated server takes them all.
+static func workers() -> int:
+	if Net.has_arg("server") and not Net.has_arg("local"):
+		return -1
+	return maxi(1, OS.get_processor_count() / 2 - 1)
+
+
 ## True once this frame has been worked on long enough, with `limit` milliseconds of it (work_ms by default).
 static func spent(limit: float = -1.0) -> bool:
 	if not _watched:

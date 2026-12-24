@@ -141,8 +141,8 @@ func get_n() -> int:
 
 ## Runs `fn(index)` for index in 0 until count on the worker threads, and waits for all of it.
 func _run_parallel(fn: Callable, count: int) -> void:
-	# Over many frames: two cores stay free, or the frames of the loading screen wait for one.
-	var threads := maxi(1, OS.get_processor_count() - 2) if _rest.is_valid() else -1
+	# Over many frames: cores stay free, or the frames of the loading screen wait for one.
+	var threads := LoadBudget.workers() if _rest.is_valid() else -1
 	_group = WorkerThreadPool.add_group_task(fn, count, threads, true, "level terrain")
 	while _rest.is_valid() and not WorkerThreadPool.is_group_task_completed(_group):
 		Perf.step()

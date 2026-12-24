@@ -22,7 +22,7 @@ var _jobs: Array[Array] = []
 var _held := 0
 ## The hero built for the sake of what it leaves with its model.
 var _spare: Node3D
-## Pictures being made on worker threads (animations being unpacked among them): key -> {"task", "out": [Image]}.
+## What is being made on worker threads (animation textures among them): key -> {"task", "out": [result]}.
 var _unpacking: Dictionary = {}
 
 
@@ -127,17 +127,21 @@ func _weapon() -> void:
 	_spare = null
 
 
-## Unpacked on a worker thread, then made a texture of on the main thread (Models.prepared_vat).
+## Unpacked and made a texture of on a worker thread (Models.prepared_vat): the upload of one of these takes more
+## than a frame. The renderer takes textures from any thread (on one that does not, this one waits for the main thread).
 func _animation(anim: EnemyAnim) -> void:
 	var path := anim.data_path
 	if _unpacking.has(path) or Models.prepared_vat.has(path):
 		return
-	_on_thread(path, Models.vat_image.bind(anim), func(image: Image) -> void:
-		if image:
-			Models.prepared_vat[path] = ImageTexture.create_from_image(image))
+	var make := func() -> ImageTexture:
+		var image := Models.vat_image(anim)
+		return ImageTexture.create_from_image(image) if image else null
+	_on_thread(path, make, func(texture: ImageTexture) -> void:
+		if texture:
+			Models.prepared_vat[path] = texture)
 
 
-## `make` runs on a worker thread and returns a picture; `then` gets it on the main thread.
+## `make` runs on a worker thread; `then` gets what it returns on the main thread.
 func _on_thread(key: String, make: Callable, then: Callable) -> void:
 	var out: Array = [null]
 	var task := WorkerThreadPool.add_task(func() -> void: out[0] = make.call(), false, "match prep")

@@ -281,7 +281,9 @@ func _load_animation(type: int) -> void:
 				(material as ShaderMaterial).set_shader_parameter("vat_texture", texture)
 
 
-func setup(with_visuals: bool, level: Level) -> void:
+## `rest`, if given, is awaited between one type's layers and the next's and may let a frame be drawn: then this has
+## to be awaited too (a level loading behind the screen).
+func setup(with_visuals: bool, level: Level, rest: Callable = Callable()) -> void:
 	_level = level
 	_visuals = with_visuals
 	_defs = EnemyWorld.type_table()
@@ -341,6 +343,8 @@ void fragment() {
 	var neon := _material(0.3, 1.0)
 	var plain := _material(0.25, 0.35)
 	for def in _defs:
+		if rest.is_valid():
+			await rest.call()
 		var mm := MultiMesh.new()
 		mm.transform_format = MultiMesh.TRANSFORM_3D
 		mm.use_colors = true
@@ -406,6 +410,8 @@ void fragment() {
 		_steadies.append(anim != null and def.fly_height <= 0.0 and def.bearings.is_empty() and def.charge.is_empty()
 			and not def.view.is_valid())
 		_run_clips.append(anim.clip("run") if anim and anim.has_own("run") else null)
+	if rest.is_valid():
+		await rest.call()
 	_horde = EnemyHordeView.new()
 	add_child(_horde)
 

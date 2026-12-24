@@ -37,6 +37,30 @@ var _time := 0.0  # in this phase
 var _steady := 0
 
 
+## Looks at the first level while it is still being built, from above where the heroes will appear, turning: behind
+## the loading screen. What is built is so drawn as it comes, and the renderer makes what it needs for that a few things
+## at a time, not for a whole level in the first frame of the way in. Freed once that has its camera.
+class Eye:
+	extends Node3D
+	const AT := Vector3(0.0, 30.0, 24.0)
+	const DOWN := -0.6
+	## Seconds it takes to turn once round.
+	const ROUND := 1.5
+
+	func _ready() -> void:
+		name = "LoadingEye"
+		var camera := Camera3D.new()
+		camera.fov = RunEntrance.FOV
+		camera.far = Level.CAMERA_FAR
+		camera.position = AT
+		camera.rotation.x = DOWN
+		add_child(camera)
+		camera.current = true
+
+	func _process(delta: float) -> void:
+		rotation.y += TAU / ROUND * minf(delta, RunEntrance.LONGEST)
+
+
 ## warmup: what is being prepared; it frees itself when it is done.
 func setup(world: World, warmup: EffectWarmup) -> void:
 	name = "RunEntrance"
