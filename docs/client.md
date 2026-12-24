@@ -148,6 +148,10 @@ repositories are installed from the client's "My mods" tab by `owner/repo`.
 `~/.local/share/DirectionDownClient` on Linux: `versions/`, `downloads/` (unfinished), `mods/` and `mods.cfg`
 (shared by all versions), `client/` (newer clients), `logs/`, `backups/`, `client.cfg`.
 
+The client opens in the language chosen in it, else in the one the game's settings name, else in the system's. Settings
+saved before the game spoke English (`version` below 3) mean Russian, in the game as well: an update switches nobody's
+language.
+
 Saves, profile and settings are the game's own and shared by all versions. When a version older than the one played
 last is started, they are copied to `backups/` first. Eight copies are kept; the latest one taken from the newest
 version is never rotated away.

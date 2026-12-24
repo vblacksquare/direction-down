@@ -37,10 +37,10 @@ static func offered() -> Dictionary:
 	return out
 
 
-## The chosen language, else the system's, else English where the system's is neither.
+## The chosen language, else the one the game is played in, else the system's, else English where that is neither.
 static func choose(chosen: String) -> String:
 	var have := offered()
-	for locale: String in [chosen, OS.get_locale_language()]:
+	for locale: String in [chosen, Saves.game_language(), OS.get_locale_language()]:
 		if have.has(locale):
 			return locale
 	return MAIN if OS.get_locale_language() in ["ru", "uk", "be", "kk", ""] else "en"
