@@ -40,7 +40,7 @@ Lobby and server settings: `--no-lobby` (server or menu game: joining players en
 for `--write-movie` recordings with `--connect`; `--autoplay` and bots get ready by themselves),
 `--lobby-countdown=SEC` (3), `--friendly-fire[=false]`, `--max-players=N` (8), `--max-enemies=N` (300),
 `--bot-to-lobby` (test bots ask for the lobby on the end screen instead of the next run),
-`--mode=story|trial`, `--difficulty=calm|normal|hard|merciless` and `--modifiers=ID,ID` (a trial only, below), `--intro` (client: show the opening again).
+`--mode=story|trial`, `--difficulty=calm|normal|hard|merciless` and `--modifiers=ID,ID` (a trial only, below), `--packs-off=ID,ID` (packs of cards nobody finds), `--intro` (client: show the opening again).
 
 `--show-mounts`, `--show-armor`, `--show-areas=blade_edge,leg.L` (client) show the heroes' accessory points (blue: body,
 orange: weapon), armour slots and particle areas, in the menu and in a match; `--test-items` shows how given items

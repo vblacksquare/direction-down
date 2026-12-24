@@ -198,7 +198,8 @@ func _roll_items() -> Dictionary:
 	var out: Dictionary = {}
 	if forced_item != "" and Content.items.has(forced_item):
 		out[forced_item] = 1
-	var pool: Array = Content.items.values().filter(func(d: ItemDef) -> bool: return d.enemy_allowed and d.pack != "" and world.unlocks.allows_item(d.id))
+	var pool: Array = Content.items.values().filter(func(d: ItemDef) -> bool: 
+		return d.enemy_allowed and d.pack != "" and RunOptions.has_pack(d.pack) and world.unlocks.allows_item(d.id))
 	if pool.is_empty():
 		return out
 	var chance := clampf((world.difficulty - 1.0) * Dials.of("enemy_item_chance_per_difficulty"), 0.0,

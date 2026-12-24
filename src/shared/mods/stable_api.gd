@@ -325,8 +325,9 @@ const LIST := {
 		"set_rule": "`world.set_rule` is the same", "reset_rule": "`world.reset_rule` is the same",
 		"rules": "Every rule -> [default, least, most]",
 	}],
-	"RunOptions": ["res://src/shared/run_options.gd", "static, on both sides; the difficulty and modifiers of the run", {
-		"has": "Whether a modifier is on", "state": "`{difficulty, modifiers}`: what was chosen",
+	"RunOptions": ["res://src/shared/run_options.gd", "static, on both sides; the difficulty, modifiers and packs of the run", {
+		"has": "Whether a modifier is on", "state": "`{difficulty, modifiers, packs_off}`: what was chosen",
+		"has_pack": "Whether the cards of a pack can be found in this run (since 1.20)",
 	}],
 	"IntroScreen": ["res://src/client/intro_screen.gd", "client; given to the `build` of `api.intro`", {
 		"time": "Seconds gone", "length": "Seconds it lasts", "finish": "Ends it now",

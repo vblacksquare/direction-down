@@ -48,6 +48,10 @@ var difficulty_cards: Dictionary = {}
 var modifiers_button: Button
 ## The picker, while it is open.
 var modifier_picker: ModifierPicker
+## Opens the picker of the packs of cards; null where there is nothing to choose.
+var packs_button: Button
+## The picker, while it is open.
+var pack_picker: PackPicker
 ## "max_players" / "max_enemies" -> [minus, value label, plus].
 var steppers: Dictionary = {}
 
@@ -62,6 +66,8 @@ var _last_mode: Dictionary = {}
 ## The modifiers' button and the names of those chosen, hidden in a mode that takes none.
 var _modifiers: VBoxContainer
 var _modifier_names: Label
+## The packs left out of the run.
+var _pack_names: Label
 ## The options of the chosen mode, under the mode cards; what they were built for, and the settings they show.
 var _options: VBoxContainer
 var _teams: VBoxContainer
@@ -365,6 +371,7 @@ func _build_server() -> void:
 	box.add_child(_options)
 	_build_difficulty(box)
 	_build_modifiers(box)
+	_build_packs(box)
 	box.add_child(UiTheme.rule())
 	box.add_child(_stepper("max_players", "LOBBY_MAX_PLAYERS", PLAYER_STEP,
 		MatchSettings.MIN_PLAYERS, MatchSettings.MAX_PLAYERS))
@@ -572,7 +579,54 @@ func _on_picker_closed() -> void:
 		modifiers_button.grab_focus()
 
 
+## The button that opens the packs of cards, and which are left out: in every mode.
+func _build_packs(box: VBoxContainer) -> void:
+	if not PackPicker.shown().any(func(p: PackDef) -> bool: return p.optional()):
+		return
+	var column := VBoxContainer.new()
+	column.name = "Packs"
+	column.add_theme_constant_override("separation", 4)
+	box.add_child(column)
+	packs_button = _button("LOBBY_PACKS_BUTTON", open_packs)
+	packs_button.name = "OpenPacks"
+	packs_button.add_theme_font_size_override("font_size", 18)
+	column.add_child(packs_button)
+	_pack_names = _text("", 13, UiStyle.text_dim)
+	column.add_child(_pack_names)
+
+
+func open_packs() -> void:
+	if pack_picker or _settings.is_empty():
+		return
+	pack_picker = PackPicker.new()
+	pack_picker.name = "PackPicker"
+	add_child(pack_picker)
+	pack_picker.changed.connect(func(off: Array) -> void: settings_changed.emit({"packs_off": off}))
+	pack_picker.closed.connect(func() -> void:
+		pack_picker = null
+		packs_button.grab_focus())
+	pack_picker.show_settings(_settings.get("packs_off", []), _edits)
+	pack_picker.focus_first()
+
+
+func _show_packs(host: bool) -> void:
+	if packs_button == null:
+		return
+	var off: Array = _settings.get("packs_off", [])
+	var names: PackedStringArray = []
+	var total := 0
+	for def: PackDef in PackPicker.shown():
+		total += 1
+		if def.id in off:
+			names.append(Describe.label(def.name_key, def.id))
+	packs_button.text = "%s · %d/%d" % [tr("LOBBY_PACKS_BUTTON").to_upper(), total - names.size(), total]
+	_pack_names.text = tr("LOBBY_PACKS_ALL") if names.is_empty() else tr("LOBBY_PACKS_OFF") % ", ".join(names)
+	if pack_picker:
+		pack_picker.show_settings(off, host)
+
+
 func _show_options(host: bool) -> void:
+	_show_packs(host)
 	for id: String in difficulty_cards:
 		var card: ChoiceCard = difficulty_cards[id]
 		card.chosen = id == _settings.get("difficulty", RunOptions.NORMAL)

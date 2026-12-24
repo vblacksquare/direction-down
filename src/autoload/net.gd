@@ -151,7 +151,7 @@ func launch_local_server(port: int, more: PackedStringArray = []) -> bool:
 	a.append_array(["--headless", "--", "--server", "--local", "--port=%d" % port])
 	a.append("--invulnerable")  # TEMP: players don't die in local games while enemies are being tuned.
 	for key in ["mods-dir", "mods-cfg", "mod-set", ModSet.BROKEN_ARG, "config", "no-lobby", "lobby-countdown", "max-players",
-			"max-enemies", "friendly-fire", "mode", "difficulty", "modifiers", "server-name", "no-announce", "mod-dev",
+			"max-enemies", "friendly-fire", "mode", "difficulty", "modifiers", "packs-off", "server-name", "no-announce", "mod-dev",
 			"mod-setting", "run-save", "continue"]:
 		if has_arg(key):
 			a.append("--%s=%s" % [key, arg(key)])

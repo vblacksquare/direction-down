@@ -23,6 +23,8 @@ static func clean_level(save: Dictionary, lenient: bool) -> void:
 		_say("difficulty", options.difficulty)
 		options.difficulty = RunOptions.NORMAL
 	options.modifiers = options.modifiers.filter(func(id: String) -> bool: return not dropped("modifier", id, lenient))
+	# A pack that is gone, or that cannot be left out any more, is no reason to refuse the run.
+	options.packs_off = RunOptions.clean(options).packs_off
 	save.alarms = save.alarms.filter(func(id: String) -> bool: return not dropped("alarm", id, lenient))
 
 

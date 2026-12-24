@@ -2,8 +2,8 @@ class_name MatchSettings
 extends RefCounted
 ## The server's settings of a match: player limit, friendly fire and enemy limit.
 ##
-## And the game mode, the difficulty and the modifiers (RunOptions). A dedicated server takes them from the "settings" object of its config file (server.cfg) and from
-## --max-players=N, --max-enemies=N and --friendly-fire[=false], --mode=ID, --difficulty=ID, --modifiers=ID,ID and --continue,
+## And the game mode, the difficulty, the modifiers and the packs of cards left out (RunOptions). A dedicated server takes them from the "settings" object of its config file (server.cfg) and from
+## --max-players=N, --max-enemies=N and --friendly-fire[=false], --mode=ID, --difficulty=ID, --modifiers=ID,ID, --packs-off=ID,ID and --continue,
 ## which win over the file. A local server's host
 ## changes them in the lobby. Mods may change them through the "server.settings" hook.
 
@@ -19,6 +19,8 @@ var mode := GameModeDef.STORY
 ## DifficultyDef id and ModifierDef ids.
 var difficulty := RunOptions.NORMAL
 var modifiers: Array[String] = []
+## PackDef ids whose cards nobody finds, in every mode.
+var packs_off: Array[String] = []
 ## Milliseconds a server tick may take before the server eases off (LoadControl); 0: never. Fixed at the start:
 ## the lobby does not show or change it.
 var tick_budget_ms := LoadControl.DEFAULT_BUDGET_MS
@@ -49,17 +51,20 @@ func merge(values: Dictionary) -> void:
 		difficulty = values.difficulty
 	if values.get("modifiers") is Array:
 		modifiers = RunOptions.clean(values).modifiers
+	if values.get("packs_off") is Array:
+		packs_off = RunOptions.clean(values).packs_off
 
 
 func to_dict() -> Dictionary:
 	return {"max_players": max_players, "friendly_fire": friendly_fire, "max_enemies": max_enemies,
-		"mode": mode, "difficulty": difficulty, "modifiers": modifiers.duplicate()}
+		"mode": mode, "difficulty": difficulty, "modifiers": modifiers.duplicate(),
+		"packs_off": packs_off.duplicate()}
 
 
 ## What the run is played with (RunOptions.select): a mode that takes no modifiers, such as a chapter of the story, has
 ## none, whatever was chosen. The choice itself stays for the next trial.
 func run_options() -> Dictionary:
-	return {"difficulty": difficulty,
+	return {"difficulty": difficulty, "packs_off": packs_off.duplicate(),
 		"modifiers": modifiers.duplicate() if GameModeDef.takes_modifiers(mode) else []}
 
 
@@ -111,6 +116,13 @@ func load_from(config_path: String, args: Dictionary) -> void:
 		for id: String in values.modifiers:
 			if not Content.modifiers.has(id):
 				printerr("[server] unknown modifier '%s'" % id)
+	if args.has("packs-off"):
+		values["packs_off"] = Array(str(args["packs-off"]).split(",", false))
+		for id: String in values.packs_off:
+			if not Content.packs.has(id):
+				printerr("[server] unknown pack of cards '%s'" % id)
+			elif not (Content.packs[id] as PackDef).optional():
+				printerr("[server] the pack of cards '%s' cannot be left out" % id)
 	merge(values)
 	if not modifiers.is_empty() and not GameModeDef.takes_modifiers(mode):
 		print("[server] the mode '%s' takes no modifiers: %s are left out (--mode=%s plays them)" % [

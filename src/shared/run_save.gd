@@ -225,10 +225,15 @@ static func check(raw: Dictionary) -> Dictionary:
 	var modifiers: Array = []
 	for id: Variant in r.list(options.get("modifiers")):
 		modifiers.append(r.text(id))
+	# A save from before packs could be left out has none.
+	var packs_off: Array = []
+	for id: Variant in r.list(options.get("packs_off", [])):
+		packs_off.append(r.text(id))
 	save["level"] = {"seed": r.whole(level.get("seed"), -(1 << 52), 1 << 52), "stage": r.whole(level.get("stage"), 0, 100000),
 		"cleared": r.whole(level.get("cleared"), 0, 100000), "planet": r.text(level.get("planet")),
 		"data": _plain(r, level.get("data"), 0, [MAX_VALUES]), "mode": r.text(level.get("mode")),
-		"options": {"difficulty": r.text(options.get("difficulty")), "modifiers": modifiers}}
+		"options": {"difficulty": r.text(options.get("difficulty")), "modifiers": modifiers,
+			"packs_off": packs_off}}
 	if not save.level.data is Dictionary:
 		r.fail()
 	# Saved with modifiers in a mode that takes none (the story before the trials): it goes on as the trial it was.

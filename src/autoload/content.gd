@@ -386,11 +386,11 @@ func items_of_rarity(rarity: String) -> Array:
 	return out
 
 
-## The chance of every pack against the others in a chest: pack id -> weight.
+## The chance of every pack against the others in a chest: pack id -> weight, 0 for one left out of this run.
 func pack_weights() -> Dictionary:
 	var out := {}
 	for def: PackDef in packs.values():
-		out[def.id] = def.weight
+		out[def.id] = def.weight if RunOptions.has_pack(def.id) else 0.0
 	return out
 
 

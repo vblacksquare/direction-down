@@ -52,21 +52,21 @@ func _check_settings() -> void:
 	settings.merge({"max_players": 1000, "max_enemies": "many", "friendly_fire": "yes", "other": 1})
 	_check("values are kept in bounds, wrong types ignored", settings.to_dict(),
 		{"max_players": MatchSettings.MAX_PLAYERS, "friendly_fire": false, "max_enemies": 300, "mode": "story",
-			"difficulty": "normal", "modifiers": []})
+			"difficulty": "normal", "modifiers": [], "packs_off": []})
 	var path := "user://lobby_test_%d.cfg" % OS.get_process_id()
 	FileAccess.open(path, FileAccess.WRITE).store_string(
 		JSON.stringify({"version": 1, "modpack": [], "settings": {"max_players": 3, "friendly_fire": true,
 		"max_enemies": 40, "mode": "story",
-			"difficulty": "normal", "modifiers": []}}))
+			"difficulty": "normal", "modifiers": [], "packs_off": []}}))
 	settings = MatchSettings.new()
 	settings.load_from(path, {})
 	_check("a config file sets them", settings.to_dict(),
 		{"max_players": 3, "friendly_fire": true, "max_enemies": 40, "mode": "story",
-			"difficulty": "normal", "modifiers": []})
+			"difficulty": "normal", "modifiers": [], "packs_off": []})
 	settings.load_from(path, {"max-players": "5", "friendly-fire": "false", "max-enemies": "70"})
 	_check("... and arguments win over it", settings.to_dict(),
 		{"max_players": 5, "friendly_fire": false, "max_enemies": 70, "mode": "story",
-			"difficulty": "normal", "modifiers": []})
+			"difficulty": "normal", "modifiers": [], "packs_off": []})
 	DirAccess.remove_absolute(path)
 
 
@@ -293,7 +293,7 @@ func _check_screen() -> void:
 	await _check_hero(layer)
 	var state := {"open": true, "countdown": 0.0, "host_known": true, "members": members,
 		"settings": {"max_players": 8, "friendly_fire": false, "max_enemies": 300, "mode": "story",
-			"difficulty": "normal", "modifiers": []}}
+			"difficulty": "normal", "modifiers": [], "packs_off": []}}
 	screen.show_state(state, 1)
 	_check("the host may use the settings", [screen.friendly_fire.disabled,
 		(screen.steppers.max_players[2] as Button).disabled], [false, false])
@@ -369,7 +369,7 @@ func _check_hero(layer: CanvasLayer) -> void:
 	_check("the lobby shows the chosen character", _hero(screen), [Models.path_of("walker"), true])
 	var state := {"open": true, "countdown": 0.0, "host_known": true, "members": [[1, "Me", "walker", false, true]],
 		"settings": {"max_players": 8, "friendly_fire": false, "max_enemies": 300, "mode": "story",
-			"difficulty": "normal", "modifiers": []}}
+			"difficulty": "normal", "modifiers": [], "packs_off": []}}
 	screen.show_state(state, 1)
 	_check("... and still does with the server's list", _hero(screen), [Models.path_of("walker"), true])
 	state.members[0][2] = "spearman"
