@@ -57,7 +57,6 @@ func _check_registry() -> void:
 		PlanetDef.pieces_of(null).any(func(p: LevelPieceDef) -> bool: return p.id.begins_with("nc_")), false)
 
 
-## One seed: what the plan puts down, and that all of it can be walked to.
 ## The plan is worked out on the level's worker thread, ahead of a journey's arrival, and is the same there.
 func _check_made_ahead() -> void:
 	var rules := LevelGenerator.planet_rules(_planet)
@@ -72,6 +71,7 @@ func _check_made_ahead() -> void:
 		[true, now.placements.size()])
 
 
+## One seed: what the plan puts down, and that all of it can be walked to.
 func _check_seed(s: int) -> void:
 	var tag := "seed %d: " % s
 	var level := Level.new()
