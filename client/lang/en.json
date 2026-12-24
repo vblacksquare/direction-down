@@ -212,5 +212,7 @@
 	"NOTE_MOD_WAITS": "%s: downloaded, takes its place when the game closes",
 	"CL_WAITS_SHORT": "waits for the game",
 	"CL_WAITS": "Downloaded: it takes its place when the game closes.",
-	"CL_WAITING": "Waiting for the game to close: %s"
+	"CL_WAITING": "Waiting for the game to close: %s",
+	"NOTE_NO_BACKUP": "The saves could not be copied before starting the older version",
+	"CL_CHECK_FAILED": "The check of the files did not go through: %s. The version is in place and can be played."
 }

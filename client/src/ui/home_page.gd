@@ -159,20 +159,25 @@ func _fill_cluster() -> void:
 	var under := ""
 	var bad := false
 	var running := app.launcher.is_running()
+	# What failed around an installed version does not take its button away, while its files are all there.
+	var whole: bool = installed and Library.missing_file(entry.record) == ""
 	if app.downloading(version):
 		action = Kit.word("CL_PAUSE")
 		act = app.pause
 		_progress_strip = Kit.strip(progress_line(app.progress()), 16, UiStyle.spirit)
 		_bar = InkBar.new()
 		_bar.custom_minimum_size = Vector2(0, 16)
-	elif app.failures.has(version):
-		action = Kit.word("CL_RETRY")
-		act = func() -> void: app.install(version, installed and str(app.failures[version]).begins_with("ERR_BROKEN"))
+	elif app.failures.has(version) and not whole:
+		action = Kit.word("CL_REPAIR" if installed else "CL_RETRY")
+		act = func() -> void: app.install(version, installed)
 		under = Kit.error_text(app.failures[version])
 		bad = true
 	elif installed:
 		action = Kit.word("CL_RUNNING") if running else Kit.word("CL_PLAY")
 		act = _start.bind(version)
+		if app.failures.has(version):
+			under = Kit.word("CL_CHECK_FAILED") % Kit.error_text(app.failures[version])
+			bad = true
 	elif Library.has_part(version):
 		action = Kit.word("CL_RESUME")
 		act = func() -> void: app.install(version)

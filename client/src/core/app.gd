@@ -317,6 +317,8 @@ func play(version: String) -> String:
 		notice.emit(parts[0], Array(parts.slice(1)), "bad")
 		return error
 	_was_running = true
+	if Saves.failed:
+		notice.emit("NOTE_NO_BACKUP", [], "bad")
 	game_state.emit(true)
 	changed.emit()
 	return ""
