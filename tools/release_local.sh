@@ -1,0 +1,81 @@
+#!/usr/bin/env bash
+# Builds releases the client understands from exports of the game on this machine, laid out as GitHub serves them,
+# and says how much updating from each to the next downloads. With --serve the folder is served on this machine for
+# the client to try them.
+#
+# Usage: tools/release_local.sh OUT VERSION=BUILD [VERSION=BUILD ...] [--serve[=PORT]]
+#   BUILD: an exported game: its folder (Windows, Linux or macOS), or the macOS .zip. Oldest version first.
+# Example, two neighbouring builds:
+#   tools/release_local.sh build/try 0.1.0=build/export/windows-old 0.2.0=build/export/windows --serve
+set -euo pipefail
+root=$(cd "$(dirname "$0")/.." && pwd)
+source "$root/tools/tests/lib/common.sh"
+client="$root/client"
+usage="usage: tools/release_local.sh OUT VERSION=BUILD [VERSION=BUILD ...] [--serve[=PORT]]"
+
+serve=
+builds=()
+out=${1:?$usage}
+shift
+for arg in "$@"; do
+	case "$arg" in
+		--serve) serve=28200 ;;
+		--serve=*) serve=${arg#*=} ;;
+		*=*) builds+=("$arg") ;;
+		*) echo "$usage" >&2; exit 2 ;;
+	esac
+done
+[ ${#builds[@]} -gt 0 ] || { echo "$usage" >&2; exit 2; }
+
+mkdir -p "$out"
+out=$(cd "$out" && pwd -P)
+repo="$out/local/direction-down"
+
+platform_of() { # platform_of <build>
+	case "$1" in *.zip) echo macos; return ;; esac
+	if compgen -G "$1/*.exe" >/dev/null; then
+		echo windows
+	elif compgen -G "$1/*.x86_64" >/dev/null || compgen -G "$1/*.arm64" >/dev/null; then
+		echo linux
+	elif compgen -G "$1/*.app" >/dev/null; then
+		echo macos
+	else
+		echo "release_local: no exported game in $1" >&2
+		return 1
+	fi
+}
+
+"$client/sync.sh"
+"$godot" --headless --path "$client" --import >/dev/null 2>&1
+tool() { # tool <script of client/tools> <its arguments>
+	local script=$1
+	shift
+	"$godot" --headless --path "$client" --script "res://tools/$script.gd" -- "$@"
+}
+
+previous=
+for pair in "${builds[@]}"; do
+	version=${pair%%=*}
+	build=${pair#*=}
+	build=$(cd "$(dirname "$build")" && pwd -P)/$(basename "$build")
+	platform=$(platform_of "$build")
+	tool make_release --version="$version" --out="$repo/v$version" --index="$repo/index" "--$platform=$build"
+	if [ -n "$previous" ]; then
+		tool measure_update --old="$repo/v$previous" --new="$repo/v$version" | grep measure_update
+	fi
+	previous=$version
+done
+
+# The mod catalogue of the example mods, so that the client's mod page has something to show.
+packs="$out/.packs"
+mkdir -p "$packs"
+for mod in "$root"/mods_src/*/; do
+	"$godot" --headless --path "$root" --script res://tools/pack_mod.gd -- "${mod%/}" "$packs" >/dev/null
+done
+tool make_catalogue --packs="$packs" --out="$repo/index" --meta="$root/mods_src/catalogue.json" | grep make_catalogue
+
+if [ -n "$serve" ]; then
+	echo "Serving $out on port $serve (Ctrl+C stops). Try it with:"
+	echo "  $godot --path $client -- --github-web=http://127.0.0.1:$serve --github-api=http://127.0.0.1:$serve --repo=local/direction-down --data-dir=$out/client-data"
+	exec python3 "$client/tests/mock_github.py" "$out" "$serve"
+fi

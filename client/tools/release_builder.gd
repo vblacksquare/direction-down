@@ -75,8 +75,10 @@ func _platform(platform: String, from: String, out: String, platforms: Dictionar
 	var total := 0
 	for path: String in list:
 		var file := from.path_join(path)
-		# Flat names, one release holds the files of every system.
-		var asset := "%s-%s-%s--%s" % [name, version, platform, path.replace("/", "--").replace(" ", "_")]
+		# Flat names, one release holds the files of every system. GitHub renames other characters.
+		var asset := _asset_name("%s-%s-%s--%s" % [name, version, platform, path.replace("/", "--")])
+		if FileAccess.file_exists(out.path_join(asset)) and files.any(func(f: Dictionary) -> bool: return f.asset == asset):
+			return "two files of %s would both be %s" % [platform, asset]
 		var table := Chunks.table(file)
 		if table.is_empty():
 			return "cannot read " + file
@@ -95,6 +97,10 @@ func _platform(platform: String, from: String, out: String, platforms: Dictionar
 	sizes[platform] = total
 	Files.remove(out.path_join(".unzipped-" + platform))
 	return ""
+
+
+static func _asset_name(text: String) -> String:
+	return RegEx.create_from_string("[^0-9A-Za-z._-]").sub(text, "_", true)
 
 
 func _add_to_index(manifest: Dictionary, sizes: Dictionary) -> String:

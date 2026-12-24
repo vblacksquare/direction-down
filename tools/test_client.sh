@@ -3,6 +3,8 @@
 # Usage: tools/test_client.sh [test name...]     PORT: the first port used (28200). TEST_LOGS=dir keeps the logs.
 # SHOTS=dir tools/test_client.sh screens draws the client without a window and saves a picture of every screen
 # there (SIZE=1280x720 for another size; macOS).
+# REAL_BUILD=<exported game of this system> tools/test_client.sh real: installs and starts the real game (needs the
+# game project imported).
 set -uo pipefail
 root=$(cd "$(dirname "$0")/.." && pwd)
 source "$root/tools/tests/lib/common.sh"
@@ -51,7 +53,9 @@ for name in "${names[@]}"; do
 	"$godot" "${draw[@]}" --path "$client" --script res://tests/run.gd -- \
 		${SHOTS:+--shots="$SHOTS" --size="${SIZE:-1920x1080}"} --test="$name" --mock-root="$mock" --work="$work/$name/tmp" --data-dir="$work/$name/data" --platform=linux \
 		--repo=owner/repo --github-web="http://127.0.0.1:$port" --github-api="http://127.0.0.1:$port" \
-		--mods-api="http://127.0.0.1:$port" --game-user-dir="$work/$name/game-user" >"$logs/$name.log" 2>&1
+		--mods-api="http://127.0.0.1:$port" --game-user-dir="$work/$name/game-user" \
+		${REAL_BUILD:+--real-build="$REAL_BUILD" --godot="$godot" --game-root="$root" --game-port="$((port + 60))"} \
+		>"$logs/$name.log" 2>&1
 	code=$?
 	[ -n "$sink" ] && kill "$sink" 2>/dev/null && wait "$sink" 2>/dev/null
 	sink=
