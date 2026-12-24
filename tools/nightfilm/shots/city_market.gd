@@ -21,5 +21,5 @@ func input(p: Player, t: float, delta: float) -> Array:
 
 
 func film(w: World, t: float, _delta: float) -> void:
-	dolly(t, [Vector3(27.0, 4.6, -18.5), Vector3(41.0, 0.8, -34.0), 58.0],
-		[Vector3(33.0, 3.4, -19.5), Vector3(43.0, 0.9, -36.0), 54.0])
+	dolly(t, [Vector3(33.0, 3.6, -19.0), Vector3(43.0, 0.8, -34.0), 52.0],
+		[Vector3(37.5, 2.9, -20.5), Vector3(45.0, 0.9, -35.0), 48.0])

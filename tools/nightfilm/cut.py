@@ -41,20 +41,20 @@ FILM = [
     ("plains", RUN, [
         ("lobby", "landed", 0.1, 4, None, 1.0),
         ("plains", "sun_walk", 0.3, 8, None, 1.0),
-        ("mist", "mist_giant", 0.2, 9, ("sky", 0.5, 3.6), 1.0),
+        ("mist", "mist_giant", 0.8, 9, ("sky", 0.5, 3.6), 1.0),
         ("plains", "sun_structs", 1.0, 6, None, 1.0),
-        ("fight", "fight", 2.2, 22, None, 1.1),
+        ("fight", "fight", 1.0, 18, None, 1.1),
     ]),
     ("ruda", RUN, [
         ("plains", "ruda_side", 0.2, 7, ("ruda", 0.4, 2.8), 0.9),
         ("plains", "ruda_back", 0.6, 6, None, 0.9),
-        ("plains", "ruda_beam", 0.4, 7, None, 1.0),
+        ("plains", "ruda_beam", 1.0, 6, None, 1.0),
         ("plains", "ruda_sea", 0.6, 12, None, 1.0),
     ]),
     ("coast", SEA, [
         ("coast", "coast_storm", 0.4, 6, ("coast", 0.4, 2.8), 1.1),
         ("coast", "crab_arrival", 0.6, 13, ("keeper", 4.4, 6.6), 1.2),
-        ("coast", "crab_fight", 1.6, 6, None, 1.0),
+        ("coast", "crab_fight", 0.1, 6, None, 1.0),
     ]),
     ("escape", RUN, [
         ("escape", "escape", 2.0, 9, None, 1.0),
@@ -71,7 +71,7 @@ FILM = [
         ("city", "city_fight", 1.0, 8, None, 1.0),
     ]),
     ("home", MENU, [
-        ("ending", "ending", 11.8, 20, None, 0.5),
+        ("ending", "ending", 11.8, 19, None, 0.5),
     ]),
 ]
 # The name comes over the end of the last shot: seconds before the end.
@@ -115,11 +115,13 @@ def seconds(path):
 
 def clip(i):
     part, mark, begin, at, frames, card, _ = CUTS[i]
+    # The black storm keeps its black, but what stands in it has to be found on a small screen.
+    lift = ",eq=gamma=1.12" if part == "coast" else ""
     source = ["-ss", f"{begin:.4f}", "-i", raw / f"{part}.avi"]
     target = cut / f"{i:02d}.mp4"
     tail = ["-frames:v", frames, "-an", *CODE, target]
     length = frames / FPS
-    base = f"[0:v]{COLOR},fps={FPS}"
+    base = f"[0:v]{COLOR}{lift},fps={FPS}"
     if i == 0:
         base += ",fade=in:0:45"
     if i == len(CUTS) - 1:

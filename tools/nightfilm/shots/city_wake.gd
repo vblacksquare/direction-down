@@ -40,8 +40,8 @@ func input(p: Player, t: float, delta: float) -> Array:
 
 func film(w: World, t: float, _delta: float) -> void:
 	var c := w.boss_view.point()
-	var eye: Vector3 = curve([[0.0, c + Vector3(-10.0, 1.7, 27.0)], [3.0, c + Vector3(-11.0, 1.9, 29.0)],
-		[7.0, c + Vector3(-13.0, 2.4, 33.0)], [length, c + Vector3(-15.0, 2.6, 34.0)]], t)
+	var eye: Vector3 = curve([[0.0, c + Vector3(-8.0, 1.7, 21.0)], [3.0, c + Vector3(-9.0, 1.8, 23.0)],
+		[7.0, c + Vector3(-10.0, 2.0, 26.0)], [length, c + Vector3(-11.0, 2.2, 27.0)]], t)
 	var look: Vector3 = curve([[0.0, c + Vector3(0.0, 3.5, 0.0)], [3.0, c + Vector3(0.0, 5.0, 0.0)],
 		[7.0, c + Vector3(0.0, 8.5, 0.0)], [length, c + Vector3(0.0, 8.5, 0.0)]], t)
 	aim(eye, look, curve([[0.0, 52.0], [3.0, 55.0], [7.0, 58.0], [length, 58.0]], t))

@@ -15,7 +15,7 @@ func begin(w: World) -> void:
 	var c := w.boss_fight.point()
 	w.director.enabled = false
 	w.boss_fight.activate({"kind": "none", "id": 0}, "guardian")
-	place(w, NAVIJ, Vector2(c.x - 3.0, c.z + 9.0))
+	place(w, NAVIJ, Vector2(c.x - 6.5, c.z + 13.0))
 	place(w, HEX, Vector2(c.x + 4.0, c.z + 9.0))
 	place(w, RUDA, Vector2(c.x + 7.0, c.z + 11.0))
 	place(w, SPARE, Vector2(c.x - 9.0, c.z + 8.0))
@@ -43,6 +43,12 @@ func input(p: Player, t: float, delta: float) -> Array:
 			buttons |= NetConst.BTN_JUMP
 		var see := turn(p, foe + Vector3.UP * 3.0, delta)
 		return frame(p, Vector2.ZERO, see.x, see.y, buttons, [ability("artery")] if t > 0.5 else [])
+	if p.player_name == NAVIJ and foe != Vector3.INF:
+		# The one the film looks past: he holds his ground in front of the lens and throws.
+		var aim_at := turn(p, foe + Vector3.UP * 3.0, delta)
+		var thrown: Array = [ability("spear_throw")] if t > -0.5 and fmod(t + 1.0, 2.2) < 0.6 else []
+		var reload := NetConst.BTN_RELOAD if fmod(t + 1.0, 2.2) > 1.2 and fmod(t + 1.0, 2.2) < 1.25 else 0
+		return frame(p, Vector2.ZERO, aim_at.x, aim_at.y, reload, thrown)
 	return fight(p, t + 1.0, delta)
 
 
@@ -51,7 +57,7 @@ func film(w: World, t: float, delta: float) -> void:
 	var c: Vector3 = at if at != null else w.boss_view.point()
 	var home := w.boss_view.point()
 	# Under it: the camera stands by the square, low, and only its eyes follow the Guardian.
-	var eye := home + Vector3(-12.0, 1.7, 23.0).lerp(Vector3(-8.0, 2.1, 19.0), along(t))
+	var eye := home + Vector3(-11.0, 1.9, 21.0).lerp(Vector3(-9.5, 2.2, 18.5), along(t))
 	eye.y = maxf(w.level.height_at(eye.x, eye.z) + 1.5, eye.y)
 	aim(eye, ease_to("look", c.lerp(home, 0.25) + Vector3.UP * 4.0, delta, 2.5), 62.0)
 	sway(t, 0.007)
