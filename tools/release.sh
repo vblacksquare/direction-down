@@ -77,6 +77,8 @@ make_it() {
 # The files the client downloads one by one, and the list of versions with this one in it: "$out/index" holds the list
 # as it is published now, or nothing.
 files_for_client() {
+	# Classes the client got since it was last opened are unknown to its scripts until it is imported.
+	"$godot" --headless --path "$client" --import >/dev/null 2>&1 || true
 	"$godot" --headless --path "$client" --script res://tools/make_release.gd -- \
 		--version="$version" --tag="$tag" --out="$out/files" --index="$out/index" \
 		--notes="$out/notes.md" --title="$(cat "$out/title.txt")" \
