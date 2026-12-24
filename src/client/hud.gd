@@ -403,7 +403,7 @@ func _ready() -> void:
 	root.add_child(_first_hints)
 
 	_captions = Captions.new()
-	_pin(_captions, Control.PRESET_CENTER_BOTTOM, Vector2(0, -200), Control.GROW_DIRECTION_BOTH, Control.GROW_DIRECTION_BEGIN)
+	_pin(_captions, Control.PRESET_CENTER_BOTTOM, Vector2(0, -132), Control.GROW_DIRECTION_BOTH, Control.GROW_DIRECTION_BEGIN)
 	root.add_child(_captions)
 
 	_sheet = StatSheet.new()
@@ -609,7 +609,7 @@ func _arrange_bottom(vitals: Control) -> void:
 			pick_top = _pickup.position.y - canvas.y - 8.0
 	if not (_parts["captions"] as HudPart).moved():
 		# Over the picked up card's band; on a small canvas over the hint, clear of the crosshair.
-		var low := -200.0
+		var low := -132.0  # under the hero's feet, not across their body
 		if canvas.y < SMALL_CANVAS:
 			low = -(maxf(vitals.size.y, _abilities.size.y) + 30.0)
 			if _first_hints.visible:
