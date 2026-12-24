@@ -479,7 +479,7 @@ func setup_client(info: Dictionary, p_bot: bool) -> void:
 	else:
 		# All of the match is there. The views get a first frame to themselves, then comes the hero.
 		Perf.step()
-		await get_tree().process_frame
+		await _next_frame()
 		_enter()
 
 
@@ -2388,7 +2388,7 @@ func _say_loading(key: String) -> void:
 func _breathe() -> void:
 	if LoadBudget.spent():
 		Perf.step()
-		await get_tree().process_frame
+		await _next_frame()
 
 
 ## Client, while the views are made: as _breathe, and those made so far (the children from `first` on) hold still
@@ -2398,14 +2398,22 @@ func _between_views(first: int) -> void:
 		for view: Node in get_children().slice(first):
 			view.process_mode = Node.PROCESS_MODE_DISABLED
 		Perf.step()
-		await get_tree().process_frame
+		await _next_frame()
 
 
 ## Client: until what the views are made of is there.
 func _views_ready() -> void:
 	while _prep_views and not _prep_views.done:
 		Perf.step()
-		await get_tree().process_frame
+		await _next_frame()
+
+
+## Client: a frame goes by. A match left while it loads is about to be freed, and nothing of it may go on (Level).
+func _next_frame() -> void:
+	var tree := Engine.get_main_loop() as SceneTree
+	await tree.process_frame
+	while not is_inside_tree():
+		await tree.process_frame
 
 
 ## Client: the level is there to be seen: the loading screen goes, and the planet is named.

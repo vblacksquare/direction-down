@@ -171,7 +171,7 @@ func build(run_seed: int, with_visuals: bool, info: Dictionary = {}, spread: boo
 	_prep = prep
 	while _spread and not prep.done():
 		Perf.step()
-		await get_tree().process_frame
+		await _next_frame()
 	Perf.step("level: layout ready")
 	prep.finish()
 	_prep = null
@@ -236,7 +236,7 @@ func _fetch(paths: PackedStringArray) -> Array[Resource]:
 	for path in paths:
 		while ResourceLoader.load_threaded_get_status(path) == ResourceLoader.THREAD_LOAD_IN_PROGRESS:
 			Perf.step()
-			await get_tree().process_frame
+			await _next_frame()
 		var got := ResourceLoader.load_threaded_get(path)
 		if got:
 			out.append(got)
@@ -249,7 +249,7 @@ func _begin_step(share: float) -> void:
 	step_begun.emit(share)
 	if _spread:
 		Perf.step()
-		await get_tree().process_frame
+		await _next_frame()
 		_rested_at = Time.get_ticks_msec()
 
 
@@ -258,9 +258,18 @@ func _rest() -> void:
 	if _spread and (LoadBudget.spent() if _visuals else Time.get_ticks_msec() - _rested_at >= FRAME_WORK_MS):
 		var doing: String = Perf.steps[-1][1] if Perf.tracing and not Perf.steps.is_empty() else ""
 		Perf.step()
-		await get_tree().process_frame
+		await _next_frame()
 		Perf.step(doing)
 		_rested_at = Time.get_ticks_msec()
+
+
+## A frame goes by. A level taken off the screen while it is built (the server is gone, the match is over) is about to
+## be freed, and nothing of it may go on: it waits for frames until it is gone.
+func _next_frame() -> void:
+	var tree := Engine.get_main_loop() as SceneTree
+	await tree.process_frame
+	while not is_inside_tree():
+		await tree.process_frame
 
 
 ## Left while it was being built: the thread is waited for.
