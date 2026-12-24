@@ -377,10 +377,10 @@ func _check_ledge() -> void:
 
 ## Every secret spot is reached by a search of its own: from the spawn over the whole height map.
 func _check_secrets() -> void:
-	for seed_: int in SEEDS:
+	for seed_value: int in SEEDS:
 		var level := Level.new()
 		add_child(level)
-		level.build(seed_, false)
+		level.build(seed_value, false)
 		var spots := level.high_points()
 		var seen := _flood(level)
 		var side := int(level.outer_half * 2.0 / Level.HCELL)
@@ -390,8 +390,8 @@ func _check_secrets() -> void:
 			var z := floori((s.z + level.outer_half) / Level.HCELL)
 			if seen[z * side + x] == 0:
 				lost += 1
-		_check("seed %d: secret spots (%d) out of reach from the spawn" % [seed_, spots.size()], lost, 0)
-		_check("seed %d: there are secret spots" % seed_, spots.size() > 5, true)
+		_check("seed %d: secret spots (%d) out of reach from the spawn" % [seed_value, spots.size()], lost, 0)
+		_check("seed %d: there are secret spots" % seed_value, spots.size() > 5, true)
 		level.queue_free()
 		await get_tree().process_frame
 
@@ -469,9 +469,9 @@ func _check_late_join() -> void:
 
 
 ## A World with a multiplayer of its own, at the same path under its root as the real one.
-func _side(name_: String) -> Dictionary:
+func _side(side_name: String) -> Dictionary:
 	var root := Node.new()
-	root.name = name_
+	root.name = side_name
 	get_tree().root.add_child(root)
 	var api := SceneMultiplayer.new()
 	get_tree().set_multiplayer(api, root.get_path())

@@ -47,13 +47,13 @@ func _run() -> void:
 			var total := 0.0
 			for section: String in _times:
 				total += _times[section] / 1000.0
-			print("TICK,%d,%d,%d,%.3f,%.3f,%.3f" % [PEERS.size(), n, m, total, _times["enemies.step"] / 1000.0,
+			print("TICK,%d,%d,%d,%.3f,%.3f,%.3f" % [peers.size(), n, m, total, _times["enemies.step"] / 1000.0,
 				(_times["replicator.prepare"] + _times["replicator.packets_for"]) / 1000.0])
 			for peer: int in sent[0]:
 				for packet: PackedByteArray in sent[0][peer]:
 					bytes += packet.size()
 			for part: Array in sent[1]:
-				bytes += var_to_bytes(part).size() * PEERS.size()
+				bytes += var_to_bytes(part).size() * peers.size()
 			var e := _world.enemies
 			for i in before.size():
 				if e.alive[i] == 1 and e.attack_count[i] != before[i]:
@@ -64,8 +64,8 @@ func _run() -> void:
 		contact = crowd[0]
 		heap = crowd[1]
 		sunk = crowd[2]
-		print("SIZE,%d,%d,%d,%.1f,%.1f,%d,%d,%.3f,%d" % [PEERS.size(), n, _world.enemies.alive_count,
-			bytes / float(ticks * PEERS.size()) * 30.0 / 1024.0, bites * 30.0 / ticks / PEERS.size(), contact, heap, sunk, checksum])
+		print("SIZE,%d,%d,%d,%.1f,%.1f,%d,%d,%.3f,%d" % [peers.size(), n, _world.enemies.alive_count,
+			bytes / float(ticks * peers.size()) * 30.0 / 1024.0, bites * 30.0 / ticks / peers.size(), contact, heap, sunk, checksum])
 	var path := Net.arg("picture", "")
 	if path != "":
 		Pack.picture(self, path)
@@ -85,7 +85,7 @@ func _crowd() -> Array:
 		var p := e.pos[i]
 		var key := Vector3i(floori(p.x), floori(p.y), floori(p.z))
 		cells[key] = int(cells.get(key, 0)) + 1
-		for peer: int in PEERS:
+		for peer: int in peers:
 			var at: Vector3 = (_world.players[peer] as Player).position
 			var d2 := Vector2(p.x - at.x, p.z - at.z).length_squared()
 			if d2 < CONTACT * CONTACT and absf(p.y - at.y) < 2.0:

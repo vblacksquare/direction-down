@@ -188,10 +188,10 @@ func _up_the_last_of_a_face() -> void:
 ## Lone climbers from random places round and on the piece to players at random places round and on it.
 func _on(id: String) -> void:
 	var missed := []
-	for seed_ in SEEDS:
-		_place(id, seed_)
+	for seed_value in SEEDS:
+		_place(id, seed_value)
 		var rng := RandomNumberGenerator.new()
-		rng.seed = 7919 * (seed_ + 1) + id.length()
+		rng.seed = 7919 * (seed_value + 1) + id.length()
 		var level := _world.level
 		var spots: Array[Vector3] = []
 		var high: Array[Vector3] = []
@@ -214,5 +214,5 @@ func _on(id: String) -> void:
 			if t % 2 == 0 and not high.is_empty():
 				goal = high[rng.randi() % high.size()]
 			if not _gets("spider", start, goal, SECONDS):
-				missed.append("turned %d: %s -> %s" % [seed_, start, goal])
+				missed.append("turned %d: %s -> %s" % [seed_value, start, goal])
 	_check("%s: spiders get from anywhere to anywhere (missed: %s)" % [id, missed.slice(0, 3)], missed.size(), 0)

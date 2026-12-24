@@ -222,7 +222,6 @@ func _check_client_common() -> void:
 	var walker := e.spawn("test_bare", _at + Vector3(4.0, 0.0, 0.0), {}, 1.0)
 	var flyer := e.spawn("test_bare_flyer", _at + Vector3(-4.0, 5.0, 0.0), {}, 1.0)
 	_snapshot()
-	var type: int = e.etype[walker]
 	var air: int = e.etype[flyer]
 	_check("models without a clip appear too", _view.appearances.active.size(), 2)
 	_run(DT)

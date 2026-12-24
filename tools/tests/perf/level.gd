@@ -125,7 +125,7 @@ func _client_build(info: Dictionary) -> void:
 
 func _first_ticks(projectile: String) -> void:
 	_starts.clear()
-	for peer: int in PEERS:
+	for peer: int in peers:
 		_starts.append((_world.players[peer] as Player).position)
 	var times: Array[float] = []
 	var worst := {}

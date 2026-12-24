@@ -110,7 +110,6 @@ func _run() -> void:
 	var seconds := 0.0
 	var phases: Array = []
 	var phase := 1
-	var carried := 0.0
 	while fight.stage == "fight" and seconds < LIMIT:
 		for i in _count:
 			_think(i, NetConst.PHYS_DT)
