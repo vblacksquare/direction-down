@@ -389,6 +389,9 @@ func _finish(code: int) -> void:
 		out.append(row)
 		print("[journey] row %s" % row)
 	out.append("")
+	out.append("The loadings took %.1f s together." % ((_frames.get("loading", []) as Array).reduce(
+		func(sum: float, ms: float) -> float: return sum + ms, 0.0) / 1000.0))
+	out.append("")
 	out.append("Frames over %d ms (at most 300, the longest first):" % int(LONG))
 	out.append("")
 	out.append("Of a frame's time: the scripts' processing, what they put off (deletions, tweens), drawing on the CPU,"
