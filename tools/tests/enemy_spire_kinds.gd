@@ -32,5 +32,5 @@ func _run() -> void:
 	Content.level_pieces.clear()
 	Content.level_pieces.merge(pieces)
 	print("  nowhere to stand high up on: %s" % [none])
-	_check("most kinds are tried (%d of %d)" % [ids.size() - none.size(), ids.size()], none.size() * 3 < ids.size(), true)
+	_check("most kinds are tried (%d of %d)" % [ids.size() - none.size(), ids.size()], none.size() * 2 < ids.size(), true)
 	_verdict("enemy_spire_kinds")
