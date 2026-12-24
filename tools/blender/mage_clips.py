@@ -255,8 +255,9 @@ def folded(rise=0.0, late=0.0):
     """Both hands behind her at the small of the back, the left one round the right wrist: that is how she is carried through
     the air. rise and late: her breath, and the same later: the arms go with it, barely."""
     return {**pair("shoulder", 0, -1.5 + 1.2 * rise, -13),
-            **hand(".L", (-0.070, -0.200 - 0.003 * rise, 1.082 + 0.006 * late), (-0.42, -1, 0.05), (1, -0.10, -0.20), (-0.05, 1, -0.05),
-                   26 + 3 * late, 16, held=True),
+            # The fingers go out behind the wrist they hold, not down: curled, they sank into her as she leant.
+            **hand(".L", (-0.070, -0.212 - 0.003 * rise, 1.082 + 0.006 * late), (-0.42, -1, 0.05), (1, -0.30, -0.20), (-0.05, 1, -0.05),
+                   12 + 3 * late, 16, held=True),
             **hand(".R", (0.028, -0.160 - 0.003 * rise, 1.078 + 0.006 * late), (0.42, -1, 0.05), (-0.42, -0.04, -0.91), (0.2, -1, -0.05),
                    18 + 3 * late, -20, held=True)}
 
