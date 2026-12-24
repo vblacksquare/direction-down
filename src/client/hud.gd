@@ -624,6 +624,7 @@ func _arrange_bottom(vitals: Control) -> void:
 		if _pickup.visible:
 			pick_top = _pickup.position.y - canvas.y - 8.0
 	if not (_parts["captions"] as HudPart).moved():
+		_captions.most = 2 if canvas.y < SMALL_CANVAS else Captions.MOST  # four would pile into the notices
 		# Over the picked up card's band; on a small canvas over the hint, clear of the crosshair.
 		var low := -132.0  # under the hero's feet, not across their body
 		if canvas.y < SMALL_CANVAS:
@@ -1329,11 +1330,12 @@ func _fade_toast(label: Label) -> void:
 	label.set_meta("tween", tw)
 
 
-## News wait while the planet's name is across the sky, and the enemies' names keep clear of it.
+## News wait while the planet's name is across the sky or the character sheet lies over their place, and the
+## enemies' names keep clear of the planet's.
 func _update_under_title() -> void:
 	var title := world.get_node_or_null("PlanetTitle") as PlanetTitle
 	enemy_bars.keep_clear = title.area() if title else Rect2()
-	var wait := title != null
+	var wait := title != null or _sheet.visible
 	_toasts.modulate.a = 0.0 if wait else 1.0
 	for c: Node in _toasts.get_children():
 		var tw: Tween = c.get_meta("tween", null)
