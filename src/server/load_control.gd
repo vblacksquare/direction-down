@@ -1,7 +1,8 @@
 class_name LoadControl
 extends RefCounted
-## Server: eases off while its ticks run over budget. The director spawns less often and far enemies think
-## less often, a level at a time; both come back once there is room again. The budget is the server setting
+## Server: eases off while its ticks run over budget. First the swarm mind takes more enemies and its members think less
+## often (SwarmMind.COARSE); then the director spawns less often and far enemies think less often, a level at a time;
+## all of it comes back once there is room again. The budget is the server setting
 ## "tick_budget_ms" (server.cfg, or --tick-budget=MS; 0 turns this off).
 ##
 ## Hook "server.load" (ctx.level, spawn_scale, far, lod_every) on every change of level: mods may change
@@ -9,12 +10,13 @@ extends RefCounted
 
 const DEFAULT_BUDGET_MS := 12.0
 ## What each level does, from no load shedding to the most: the director's pace, how far from every player
-## an enemy counts as far (metres), and every how many steps a far one thinks.
+## an enemy counts as far (metres), every how many steps a far one thinks, and how coarse the swarm mind is.
 const LEVELS: Array[Dictionary] = [
-	{"spawn_scale": 1.0, "far": 45.0, "lod_every": 3},
-	{"spawn_scale": 0.7, "far": 35.0, "lod_every": 4},
-	{"spawn_scale": 0.45, "far": 28.0, "lod_every": 5},
-	{"spawn_scale": 0.25, "far": 22.0, "lod_every": 6},
+	{"spawn_scale": 1.0, "far": 45.0, "lod_every": 3, "flock": 0},
+	{"spawn_scale": 1.0, "far": 45.0, "lod_every": 3, "flock": 1},
+	{"spawn_scale": 0.7, "far": 35.0, "lod_every": 4, "flock": 1},
+	{"spawn_scale": 0.45, "far": 28.0, "lod_every": 5, "flock": 2},
+	{"spawn_scale": 0.25, "far": 22.0, "lod_every": 6, "flock": 2},
 ]
 ## Ticks averaged per decision (one second).
 const WINDOW := 60
@@ -76,5 +78,6 @@ func _set_level(value: int) -> void:
 	spawn_scale = float(ctx.spawn_scale)
 	world.enemies.far = float(ctx.far)
 	world.enemies.lod_every = maxi(int(ctx.lod_every), 1)
-	print("[server] load level %d: spawns x%.2f, far enemies from %.0f m every %d steps" % [level, spawn_scale,
-		world.enemies.far, world.enemies.lod_every])
+	world.enemies.mind.coarse = clampi(int(ctx.flock), 0, SwarmMind.COARSE.size() - 1)
+	print("[server] load level %d: spawns x%.2f, far enemies from %.0f m every %d steps, swarm mind %d" % [level,
+		spawn_scale, world.enemies.far, world.enemies.lod_every, world.enemies.mind.coarse])

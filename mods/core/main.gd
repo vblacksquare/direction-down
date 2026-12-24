@@ -595,6 +595,7 @@ func _register_enemies() -> void:
 		"pounce": 3.5,
 		# The swarm of swarms: most press, many go round.
 		"tactics": {"roles": {"press": 0.55, "flank": 0.4, "hold": 0.05}, "bend": 1.2},
+		"flock": true,  # a pack of them has one mind (SwarmMind)
 		"attack_sound": "spider_attack",
 		"death_sound": "spider_death",
 		"tracks": "spider_track",

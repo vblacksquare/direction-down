@@ -18,7 +18,8 @@ extends RefCounted
 ## Living bodies on one level do not sink into each other past the "enemy_overlap" rule: whoever moves is set back out of
 ## those it would end up in, its share by weight (a heavy one shoves the small aside, a boss and what is rooted give no
 ## way). Where an enemy wants to go is decided first; how its body gets there and past others is apart from it.
-## Before that, moods and swarms (EnemyTactics) may turn it off the straight way, or hold its attack back for a while.
+## Before that, moods and swarms (EnemyTactics) may turn it off the straight way, or hold its attack back for a while;
+## enemies of a swarming kind near each other are steered by one mind instead (SwarmMind).
 ## While the straight way to its target is blocked, a ground enemy follows the swarm's shared path field
 ## (SwarmNav) instead, and an enemy with no shot closes in; checked every LOOK_EVERY steps.
 ##
@@ -27,7 +28,8 @@ extends RefCounted
 ## rank in distance it takes the full step every step, the full step every few steps, or a cheap one (_horde_step) that
 ## follows the path field over plain ground and keeps off cells that are full. How many steps of each kind a tick takes is
 ## bounded (horde_full, horde_near, horde_deep), and with no more than horde_live enemies in all everyone takes the full
-## step every step, so a crowd of thousands costs little more than one of hundreds. Whatever
+## step every step, so a crowd of thousands costs little more than one of hundreds. (A member of a swarm with one mind,
+## SwarmMind, takes the cheap step too beyond a few metres of its player, however few there are.) Whatever
 ## happens to one (hit, pushed, set on fire, held) wakes it at once, and it takes the full step from then on.
 
 ## Neighbour grid cell, metres.
@@ -48,6 +50,8 @@ const LOST := 6.0
 const MAX_NEIGHBORS := 8
 ## Nearer than this to a player (metres, squared) a jostled body looks for its neighbours every step.
 const CLOSE_SQ := 100.0
+## ... and a member of a swarm (SwarmMind) only when it is at its player.
+const MEMBER_CLOSE_SQ := 6.0
 ## Round giants neighbours are looked for this many grid cells away at most.
 const MAX_SPAN := 5
 ## A body wider than this may be touching one that does not see it in its one-cell search: it searches as far as it
@@ -267,6 +271,8 @@ var shoves: EnemyShoves
 var hunt: EnemyHunt
 ## Moods and swarms: how they come at a player (EnemyDef.tactics).
 var tactics: EnemyTactics
+## Server: one mind for the swarming kinds near each other.
+var mind: SwarmMind
 ## Who each one fights for, and whom it goes for.
 var sides: EnemySides
 var stats: Array[Dictionary] = []
@@ -379,6 +385,7 @@ func _init(p_world: World) -> void:
 	shoves = EnemyShoves.new(self)
 	hunt = EnemyHunt.new(p_world, self)
 	tactics = EnemyTactics.new(p_world, self)
+	mind = SwarmMind.new(p_world, self)
 	sides = EnemySides.new(self)
 	for i in defs.size():
 		var delay := 0.0
@@ -478,6 +485,7 @@ func spawn(def_id: String, at: Vector3, item_stacks: Dictionary = {}, hp_mult: f
 		_due_x.append(0.0)
 		hunt.add_slot()
 		tactics.add_slot()
+		mind.add_slot()
 		_due_z.append(0.0)
 		follow.append(0)
 		look_at.append(0)
@@ -574,6 +582,7 @@ func spawn(def_id: String, at: Vector3, item_stacks: Dictionary = {}, hp_mult: f
 	_due_z[i] = 0.0
 	hunt.reset(i)
 	tactics.reset(i)
+	mind.reset(i)
 	alive_count += 1
 	sides.reset(i, def)
 	world.enemy_attacks.watch(i)
@@ -799,6 +808,7 @@ func step(dt: float, share: int = -1) -> void:
 		# Sides, hidden players or a hook: each one asks whom to go for, else it is the nearest player.
 		_picking = sides.begin_step(targets, dt)
 		tactics.step(targets, dt)
+		mind.step(targets)
 	var picking := _picking
 	var level := world.level
 	# With no tide nothing slows an enemy that water does not matter to: not worth two calls for each of them.
@@ -849,9 +859,28 @@ func step(dt: float, share: int = -1) -> void:
 				every = _near_every if flat_sq < _near_sq else _deep_every
 				if every > 1:
 					_next_step[i] = _step_count + 1 + posmod(-(_step_count + 1 + i), every)  # each its own phase
+		# One of a swarm with one mind (SwarmMind): beyond arm's reach of its player, the cheap step while nothing is
+		# happening to it, and further off not every time.
+		var swarm: SwarmMind.Swarm = null
+		var cheap := false
+		if not member and mind.of[i] >= 0:
+			swarm = mind.swarms.get(mind.of[i])
+		if swarm != null:
+			if picking:
+				goal = sides.target_of(i)
+				if goal > 0:
+					goal_pos = sides.target_position
+			flat_sq = (goal_pos.x - p.x) * (goal_pos.x - p.x) + (goal_pos.z - p.z) * (goal_pos.z - p.z)
+			cheap = goal > 0 and flat_sq >= mind.front_sq and fx_stun[i] == 0 and carrier[i] < 0 \
+					and tossed[i] == 0 and hold_time[i] <= 0.0 and shoved[i] <= 0.0 and rooted[i] <= 0.0 and appearing[i] <= 0.0 \
+					and strike_wait[i] < 0.0 and hunt.flight[i] <= 0.0 and not hunt.off_ground.has(goal)
+			if cheap and flat_sq >= mind.tail_sq:
+				every = mind.tail_every
+				# By pairs of slots: the two shares of a step (odd and even slots) both thin out evenly.
+				_next_step[i] = _step_count + 1 + posmod(-(_step_count + 1 + (i >> 1)), every)
 		# Level of detail: far enemies update every LOD_EVERY ticks with the accumulated time
 		# (riders every tick, so they keep up with what carries them).
-		if not member and best_d2 > far2 and carrier[i] < 0 and tossed[i] == 0 and (i + _step_count) % lod_every != 0:
+		if not member and not cheap and best_d2 > far2 and carrier[i] < 0 and tossed[i] == 0 and (i + _step_count) % lod_every != 0:
 			lod_dt[i] += dt
 			moved[i] = Vector3.ZERO
 			continue
@@ -861,14 +890,26 @@ func step(dt: float, share: int = -1) -> void:
 		if edt <= 0.0:
 			moved[i] = Vector3.ZERO
 			continue  # its time stands still
-		if every > 1 and flat_sq >= _near_sq and _horde_step(i, defs[etype[i]], p, edt, goal, goal_pos):
+		var aged := false  # its effects and barriers have had this step
+		if cheap:
+			aged = true
+			# What lies on it wears off on the way all the same.
+			if fx_mask[i] != 0:
+				_step_effects(i, edt)
+				if alive[i] == 0:
+					continue
+			if has_barrier[i] == 1:
+				_step_barriers(i, edt)
+			if _horde_step(i, defs[etype[i]], p, edt, goal, goal_pos, swarm):
+				continue
+		elif every > 1 and flat_sq >= _near_sq and _horde_step(i, defs[etype[i]], p, edt, goal, goal_pos):
 			continue
 
-		if fx_mask[i] != 0:
+		if fx_mask[i] != 0 and not aged:
 			_step_effects(i, edt)
 			if alive[i] == 0:
 				continue
-		if has_barrier[i] == 1:
+		if has_barrier[i] == 1 and not aged:
 			_step_barriers(i, edt)
 		var stunned := fx_stun[i] == 1
 
@@ -976,8 +1017,23 @@ func step(dt: float, share: int = -1) -> void:
 					desired = way
 					if strike_wait[i] < 0.0:
 						facing = Vector3.ZERO
+			# One of a swarm goes as its mind says; its bite, once ready and near enough, is its own.
+			if swarm != null and not own:
+				if follow[i] == 1:
+					desired = mind.lane(i, desired)
+				elif swarm.decision < SwarmMind.CIRCLE and attack_cd[i] > 0.0 and dist <= attack_range_of(i) * 1.3:
+					# Between bites it gives way and sidles, as one that presses on its own does (EnemyTactics).
+					desired = mind.bide(swarm, to, dist)
+				elif _tries[i] != 2 and (attack_cd[i] > 0.0 or dist >= tactics.lunge[i]) \
+						and (dist > attack_range_of(i) * 1.2 or swarm.decision >= SwarmMind.CIRCLE):
+					desired = mind.way_of(swarm, i, p, to, dist)
+					if SwarmMind.faces(swarm) and strike_wait[i] < 0.0:
+						facing = to
+					# Not getting closer because it was told to: that is not being lost (_stalled).
+					if desired.dot(to) < 0.7 * dist:
+						_since[i] = _clock
 			# How it comes at them (EnemyTactics), unless it is finding its way round something.
-			if not own and not member and tactics.on[i] == 1 and follow[i] == 0 and _tries[i] != 2:
+			elif not own and not member and tactics.on[i] == 1 and follow[i] == 0 and _tries[i] != 2:
 				if _step_count >= tactics.think_at[i]:
 					var life := gen[i]
 					tactics.think(i, def, p, best_peer, target_pos, dist, desired)
@@ -1047,7 +1103,8 @@ func step(dt: float, share: int = -1) -> void:
 		if not leaping and (_weight[i] < UNMOVABLE or _radius[i] > BIG_RADIUS):
 			# Away from every player it is every other step too, however it stands.
 			# One of a horde that steps only every few steps looks every time it does.
-			if every > 1 or (_calm[i] == 0 and best_d2 < CLOSE_SQ) or (i + _step_count) & 1 == 0:
+			if every > 1 or (_calm[i] == 0 and best_d2 < (CLOSE_SQ if swarm == null else MEMBER_CLOSE_SQ)) \
+					or (i + _step_count) & 1 == 0:
 				sep = _separation(i, c, ahead, _radius[i], _height[i], desired)
 				_calm[i] = 1 if absf(_shift_x) + absf(_shift_z) < SHUFFLE else 0
 				_sep[i] = sep
@@ -1175,7 +1232,8 @@ func _shape_horde() -> void:
 ## leans towards the freer side of the crowd and waits rather than walk into a full square metre. No bodies are looked at
 ## one by one. False, with nothing changed, where the ground under or ahead of it is not plain (a wall, a step, a box, or
 ## it is up on something): then it takes the full step.
-func _horde_step(i: int, def: EnemyDef, p: Vector3, edt: float, peer: int, target_pos: Vector3) -> bool:
+func _horde_step(i: int, def: EnemyDef, p: Vector3, edt: float, peer: int, target_pos: Vector3,
+		swarm: SwarmMind.Swarm = null) -> bool:
 	var level := world.level
 	if carrier[i] >= 0 or absf(p.y - level.height_at(p.x, p.z)) > 0.05:
 		return false
@@ -1183,12 +1241,17 @@ func _horde_step(i: int, def: EnemyDef, p: Vector3, edt: float, peer: int, targe
 	var dist := maxf(to.length(), 0.001)
 	var way := to / dist
 	if _step_count >= look_at[i]:
-		look_at[i] = _step_count + LOOK_EVERY * 3
+		look_at[i] = _step_count + (LOOK_EVERY if swarm != null and swarm.blocked else LOOK_EVERY * 3)
 		follow[i] = 1 if nav.blocked(def, p, target_pos) else 0
 	if follow[i] == 1:
 		var round_it := nav.direction(etype[i], p, peer)
 		if round_it != Vector3.ZERO:
+			if swarm != null:
+				round_it = mind.lane(i, round_it)
 			way = Vector2(round_it.x, round_it.z)
+	elif swarm != null:
+		var own := mind.way_of(swarm, i, p, Vector3(to.x, 0.0, to.y), dist)
+		way = Vector2(own.x, own.z)
 	var w := _grid_w
 	var cx := clampi(floori((p.x + _half) / CELL), 1, w - 2)
 	var cz := clampi(floori((p.z + _half) / CELL), 1, w - 2)
@@ -1200,7 +1263,7 @@ func _horde_step(i: int, def: EnemyDef, p: Vector3, edt: float, peer: int, targe
 	var v := vel[i]
 	var blend := clampf(edt * 8.0, 0.0, 1.0)
 	var ground_pace := 1.0 if level.tide == null and def.water.is_empty() else pace_at(def, p)
-	var steer := (way + lean).limit_length(1.0) * speed[i] * ground_pace
+	var steer := (way + lean).limit_length(1.0) * speed[i] * fx_speed[i] * ground_pace
 	var hv := Vector2(v.x, v.z).lerp(steer, blend)
 	var np := Vector3(p.x + hv.x * edt, p.y, p.z + hv.y * edt)
 	var to_cell := clampi(floori((np.z + _half) / CELL), 1, w - 2) * w + clampi(floori((np.x + _half) / CELL), 1, w - 2)
@@ -1258,14 +1321,16 @@ func _horde_step(i: int, def: EnemyDef, p: Vector3, edt: float, peer: int, targe
 	pos[i] = np
 	vel[i] = Vector3(hv.x, 0.0, hv.y)
 	moved[i] = np - p
-	attack_cd[i] -= edt
+	attack_cd[i] -= edt * fx_attack[i] * tactics.haste[i]
 	if regen[i] != 0.0:
 		if Hooks.has_handlers("heal.before"):
 			var me := {"kind": "enemy", "id": i}
 			world.ref_heal(me, regen[i] * edt, me, "regen")
 		else:
 			hp[i] = minf(hp[i] + regen[i] * edt, max_hp[i])
-	if hv.length_squared() > 0.01:
+	if swarm != null and SwarmMind.faces(swarm):
+		yaw[i] = atan2(-to.x, -to.y)
+	elif hv.length_squared() > 0.01:
 		yaw[i] = atan2(-hv.x, -hv.y)
 	return true
 
@@ -1349,7 +1414,9 @@ func cool_down(i: int, what: String, seconds: float) -> void:
 ## Whether the straight way to the target is blocked, looked at anew every LOOK_EVERY steps.
 func _look(i: int, def: EnemyDef, p: Vector3, target_pos: Vector3, peer: int) -> bool:
 	if _step_count >= look_at[i]:
-		look_at[i] = _step_count + LOOK_EVERY
+		# One of a swarm looks a third as often while none of it has found anything in the way.
+		var swarm: SwarmMind.Swarm = mind.swarms.get(mind.of[i]) if mind.of[i] >= 0 else null
+		look_at[i] = _step_count + (LOOK_EVERY * 3 if swarm != null and not swarm.blocked else LOOK_EVERY)
 		# A climber on a wall keeps the way that took it there until it is off it: what is in the way of one at the foot
 		# is not in the way of one half up, and going by each in turn it would climb up and down for ever.
 		if not def.climbs or carrier[i] >= 0 or p.y <= world.level.height_at(p.x, p.z) + STEP_UP:
@@ -2357,7 +2424,9 @@ func nearest(p: Vector3, radius: float, count: int, exclude: Array = [], with_al
 
 func _rebuild_grid() -> void:
 	_head.fill(-1)
-	if _coarse:
+	# The cheap step (hordes, swarms) goes by how full each square is.
+	var crowds := _coarse or not mind.swarms.is_empty()
+	if crowds:
 		_crowd.fill(0)
 	if _next.size() < size:
 		_next.resize(size)
@@ -2387,7 +2456,7 @@ func _rebuild_grid() -> void:
 		var c := clampi(floori((p.z + _half) / CELL), 0, side - 1) * side + clampi(floori((p.x + _half) / CELL), 0, side - 1)
 		_next[i] = _head[c]
 		_head[c] = i
-		if _coarse and _weight[i] >= 0.0:
+		if crowds and _weight[i] >= 0.0:
 			_crowd[c] += 1
 
 

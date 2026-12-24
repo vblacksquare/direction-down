@@ -193,7 +193,8 @@ func _check_load_control() -> void:
 			load_control.record(int(ms * 1000.0))
 	run.call(8.0, 5)
 	_check("ticks within budget change nothing", load_control.level, 0)
-	run.call(14.0, 1)
+	# The first level only takes more under the swarm mind (tools/tests/swarm_mind.gd); the next spawns fewer.
+	run.call(14.0, 2)
 	_check("ticks over budget slow the director", load_control.spawn_scale < 1.0, true)
 	_check("... and far enemies think less often", _world.enemies.lod_every > EnemyWorld.LOD_EVERY
 		and _world.enemies.far < EnemyWorld.FAR, true)

@@ -49,6 +49,8 @@ func _physics_process(_delta: float) -> void:
 func _check_switching() -> void:
 	var p := _start(true)
 	var e := _world.enemies
+	# What a swarm's one mind does with the same spiders is its own matter (tools/tests/swarm_mind.gd).
+	_world.set_rule("enemy_flock_from", 0.0, "test")
 	_crowd(30, 6.0, 30.0)
 	_steps(30)
 	_check("thirty spiders are no horde", e.horde_after(PEER), false)
@@ -67,6 +69,7 @@ func _check_switching() -> void:
 	_check("with the rule at 0 there is no horde", e.horde_after(PEER), false)
 	_check("... and everybody steps every step", _waiting(0.0, 100.0), 0)
 	_world.reset_rule("enemy_horde_from", "test")
+	_world.reset_rule("enemy_flock_from", "test")
 	_end(p)
 
 
