@@ -15,6 +15,10 @@ const PRICE_HEIGHT := 2.1
 ## The sign over a structure (the node "emblem" of its model): how it hovers, metres and radians a second.
 const EMBLEM_SWAY := 0.12
 const EMBLEM_PACE := 1.3
+## The light that burns in a structure (MapObjectDef.lamp): how bright, at its flash too, and from how far it is lit, metres.
+const LAMP_ENERGY := 0.4
+const LAMP_FLASH := 2.5
+const LAMP_FAR := 45.0
 
 static var _soil_texture: ImageTexture
 
@@ -66,6 +70,8 @@ static func make(def: MapObjectDef) -> Node3D:
 			root.add_child(strip)
 			top = 0.7 * def.scale
 	root.add_child(_soil(def.scale))
+	if def.lamp != Vector3.ZERO:
+		root.add_child(_lamp(def))
 	if def.cost > 0.0:
 		var label := _price_label(top, def)
 		label.name = "Cost"
@@ -78,6 +84,19 @@ static func make(def: MapObjectDef) -> Node3D:
 		price.text = Describe.t("OBJECT_HEALTH_PRICE") % roundi(def.health_cost * 100.0)
 		root.add_child(price)
 	return root
+
+
+static func _lamp(def: MapObjectDef) -> OmniLight3D:
+	var lamp := OmniLight3D.new()
+	lamp.name = "Lamp"
+	lamp.position = def.lamp * def.scale
+	lamp.light_color = _glow_color(def)
+	lamp.light_energy = LAMP_ENERGY
+	lamp.omni_range = def.lamp_reach
+	lamp.distance_fade_enabled = true
+	lamp.distance_fade_begin = LAMP_FAR
+	lamp.distance_fade_length = LAMP_FAR * 0.3
+	return lamp
 
 
 static func _price_label(top: float, def: MapObjectDef) -> Label3D:
@@ -115,6 +134,9 @@ static func show_state(node: Node3D, def: MapObjectDef, object: Dictionary) -> v
 	var glow := Palette.glow(Palette.DANGER, BURST_ENERGY * 0.6) if awake else Palette.glow(_glow_color(def), NEON_ENERGY)
 	for mi in _meshes(node):
 		_set_neon(mi, glow)
+	var lamp := node.get_node_or_null("Lamp") as OmniLight3D
+	if lamp:
+		lamp.light_color = Palette.DANGER if awake else _glow_color(def)
 
 
 ## A try: the stone shudders and sparks burst out.
@@ -139,11 +161,13 @@ static func set_used(node: Node3D, def: MapObjectDef) -> void:
 	for label: String in ["Cost", "Price"]:
 		if node.has_node(label):
 			node.get_node(label).visible = false
-	if node.has_node("Strip"):
-		node.get_node("Strip").visible = false
+	for lit: String in ["Strip", "Lamp"]:
+		if node.has_node(lit):
+			node.get_node(lit).visible = false
 	var dark := _spent(def)
 	for mi in _meshes(node):
 		_set_neon(mi, dark)
+		_drain(mi, def)
 	var emblem := node.get_node_or_null("Model/Emblem") as Node3D
 	if emblem:
 		emblem.visible = false
@@ -167,6 +191,7 @@ static func open(node: Node3D, def: MapObjectDef) -> void:
 	var neon := Palette.glow(color, NEON_ENERGY).duplicate() as ShaderMaterial
 	for mi in _meshes(node):
 		_set_neon(mi, neon)
+		_drain(mi, def, WINDUP + FADE)
 	var full := Vector3.ONE * def.scale
 	var shudder := model.create_tween()
 	for k in 3:
@@ -190,6 +215,13 @@ static func open(node: Node3D, def: MapObjectDef) -> void:
 		gone.tween_property(emblem, "scale", Vector3.ONE * 1.25, 0.15)
 		gone.tween_property(emblem, "scale", Vector3.ONE * 0.01, FADE).set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_CUBIC)
 		gone.tween_callback(emblem.hide)
+	var lamp := node.get_node_or_null("Lamp") as OmniLight3D
+	if lamp:
+		var dying := lamp.create_tween()
+		dying.tween_interval(WINDUP)
+		dying.tween_property(lamp, "light_energy", LAMP_FLASH, 0.15)
+		dying.tween_property(lamp, "light_energy", 0.0, FADE)
+		dying.tween_callback(lamp.hide)
 	var fade := node.create_tween()
 	fade.tween_interval(WINDUP)
 	fade.tween_callback(func() -> void:
@@ -203,10 +235,13 @@ static func open(node: Node3D, def: MapObjectDef) -> void:
 			_set_neon(mi, _spent(def)))
 
 
-## Where the light bursts out: from the sign over it, where that is seen from afar too.
+## Where the light bursts out: from the sign over it, where that is seen from afar too, or from where its light burns.
 static func _burst_at(node: Node3D, otherwise: Vector3) -> Vector3:
 	var emblem := node.get_node_or_null("Model/Emblem") as Node3D
-	return emblem.position * (node.get_node("Model") as Node3D).scale if emblem else otherwise
+	if emblem:
+		return emblem.position * (node.get_node("Model") as Node3D).scale
+	var lamp := node.get_node_or_null("Lamp") as Node3D
+	return lamp.position if lamp else otherwise
 
 
 static func update_cost(node: Node3D, cost: int, currency: CurrencyDef = null) -> void:
@@ -283,7 +318,8 @@ static func _dress(mi: MeshInstance3D, mesh: Mesh, def: MapObjectDef, neon: Mate
 			"weeds":
 				mi.set_surface_override_material(i, Palette.weeds())
 			var other when def.paints.has(other):
-				mi.set_surface_override_material(i, Palette.vessel(def.paints[other], height, moss))
+				var paint: Color = def.paints[other]
+				mi.set_surface_override_material(i, Palette.still(paint) if paint.a < 1.0 else Palette.vessel(paint, height, moss))
 
 
 static func _surface(mi: MeshInstance3D, i: int) -> String:
@@ -295,6 +331,21 @@ static func _set_neon(mi: MeshInstance3D, material: Material) -> void:
 	for i in mi.mesh.get_surface_count():
 		if _surface(mi, i) == "neon":
 			mi.set_surface_override_material(i, material)
+
+
+## The water that stands in it (a paint with an alpha below 1) runs out: at once, or in so many seconds.
+static func _drain(mi: MeshInstance3D, def: MapObjectDef, seconds := 0.0) -> void:
+	for i in mi.mesh.get_surface_count():
+		var paint: Color = def.paints.get(_surface(mi, i), Color.WHITE)
+		if paint.a == 1.0:
+			continue
+		var none := Color(paint, 0.0)
+		if seconds == 0.0:
+			mi.set_surface_override_material(i, Palette.still(none))
+			continue
+		var left := Palette.still(paint).duplicate() as ShaderMaterial
+		mi.set_surface_override_material(i, left)
+		mi.create_tween().tween_property(left, "shader_parameter/albedo", none, seconds)
 
 
 static func _meshes(node: Node3D) -> Array[MeshInstance3D]:

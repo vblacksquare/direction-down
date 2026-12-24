@@ -1,16 +1,14 @@
 extends Node
 ## The structures of the base game (altars, terminal, exchanger, the statue with the records): big, each with an outline
-## and a colour of its own, straight on level ground with nothing else in them, used from any side, with their items thrown out
-## clear of them and their sign gone once they are spent.
+## and a light of its own that dies once they are spent, straight on level ground with nothing else in them, used from any
+## side, with their items thrown out clear of them. A mod may hang a sign over its own.
 ## Usage: godot --headless --path . --script res://tools/tests/run.gd -- res://tools/tests/structures.gd
 
 const KINDS := ["altar_blood", "altar_chance", "altar_challenge", "terminal", "exchanger", "record_stone"]
-## Plain stone: no light, no sign.
+## Plain stone: no light.
 const STATUE := "record_stone"
-## Known by their shape alone: no sign over them.
-const FIGURES := ["record_stone", "altar_blood"]
 const SEEDS := [1, 7, 23]
-## Metres: the least height with the sign, and what the ground may differ under a corner (the foundation is 1 m deep before `scale`).
+## Metres: the least height, and what the ground may differ under a corner (the foundation is 1 m deep before `scale`).
 const TALL := 1.9
 const FOUNDATION := 0.95
 ## The least distance between two colours of light on the wheel.
@@ -22,6 +20,7 @@ var _failed := 0
 func _ready() -> void:
 	Mods.load_all("client")
 	_check_looks()
+	_check_sign()
 	for run_seed: int in SEEDS:
 		await _check_places(run_seed)
 	print("[test] structures: %s" % ("ok" if _failed == 0 else "%d failed" % _failed))
@@ -36,13 +35,11 @@ func _check_looks() -> void:
 	eye.make_current()
 	for id: String in KINDS:
 		var def: MapObjectDef = Content.map_objects[id]
-		var sign := Models.part(def.model, "emblem")
-		_check(id + ": has a sign, but for the figures", sign.is_empty(), id in FIGURES)
-		var box := Models.mesh(def.model).get_aabb()
-		var top := box.end.y
-		if not sign.is_empty():
-			top = maxf(top, sign.origin.y + (sign.mesh as Mesh).get_aabb().end.y)
-		_check("%s: seen from afar (%.1f m)" % [id, top * def.scale], top * def.scale >= TALL, true)
+		_check(id + ": known by its shape, no sign over it", Models.part(def.model, "emblem").is_empty(), true)
+		var mesh := Models.mesh(def.model)
+		var box := mesh.get_aabb()
+		_check("%s: seen from afar (%.1f m)" % [id, box.end.y * def.scale], box.end.y * def.scale >= TALL, true)
+		_check(id + ": its stone faces outwards", _outwards(mesh), [] as Array[String])
 		_check(id + ": founded deep enough for a slope", box.position.y <= -FOUNDATION, true)
 		_check(id + ": the body fits the model", def.body_size.x <= box.size.x and def.body_size.z <= box.size.z
 			and def.body_size.y <= box.end.y, true)
@@ -60,22 +57,77 @@ func _check_looks() -> void:
 			elif id == STATUE and MapObjectView._surface(node.get_node("Model"), surface) == "neon":
 				bare.append("light in a stone")
 		_check(id + ": every surface has its colour", bare, [] as Array[String])
-		if id in FIGURES:
-			node.free()
-			continue
-		var emblem := node.get_node("Model/Emblem") as Node3D
-		emblem._process(0.1)
-		_check(id + ": the sign faces the camera", emblem.global_basis.z.normalized().dot(Vector3.RIGHT) > 0.99, true)
 		MapObjectView.face_prices(node, eye.global_position)
 		for path: String in ["Cost", "Price"]:
 			if node.has_node(path):
 				var at := (node.get_node(path) as Node3D).position
 				_check(id + ": the price is before the viewer's eyes", [at.y < 2.5, at.x > def.body_size.x * def.scale * 0.5], [true, true])
-		MapObjectView.set_used(node, def)
-		_check(id + ": spent, the sign is gone", emblem.visible, false)
+		_check_light(id, def, node)
 		node.free()
 	_check("five colours, and the stone has none", hues.size(), KINDS.size() - 1)
 	eye.free()
+
+
+## The light that burns in it, and the water that stands in it, are gone once it is spent.
+func _check_light(id: String, def: MapObjectDef, node: Node3D) -> void:
+	var lamp := node.get_node_or_null("Lamp") as OmniLight3D
+	_check(id + ": a lamp in its colour, but for the statue and the one that bleeds",
+		lamp.light_color if lamp else null, null if id in [STATUE, "altar_blood"] else def.glow)
+	var clear := def.paints.keys().filter(func(surface: String) -> bool: return def.paints[surface].a < 1.0)
+	_check(id + ": water in the ring alone", clear, ["glass"] if id == "exchanger" else [])
+	var model := node.get_node("Model") as MeshInstance3D
+	MapObjectView.set_used(node, def)
+	if lamp:
+		_check(id + ": spent, its lamp is out", lamp.visible, false)
+	for surface in model.mesh.get_surface_count():
+		if MapObjectView._surface(model, surface) in clear:
+			var left := model.get_surface_override_material(surface) as ShaderMaterial
+			_check(id + ": spent, its water is gone", (left.get_shader_parameter("albedo") as Color).a, 0.0)
+
+
+## The closed surfaces of the mesh that are inside out: Blender shows them all the same, the game shows what is behind.
+func _outwards(mesh: Mesh) -> Array[String]:
+	var out: Array[String] = []
+	for surface in mesh.get_surface_count():
+		var arrays := mesh.surface_get_arrays(surface)
+		var points: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+		var corners: PackedInt32Array = arrays[Mesh.ARRAY_INDEX]
+		var volume := 0.0
+		for i in range(0, corners.size(), 3):
+			# Clockwise seen from outside.
+			volume += points[corners[i]].dot(points[corners[i + 2]].cross(points[corners[i + 1]])) / 6.0
+		if volume <= 0.0:
+			out.append("%s (%.2f)" % [mesh.surface_get_material(surface).resource_name, volume])
+	return out
+
+
+## A structure of a mod with a sign over it (the node "emblem" of its model).
+func _check_sign() -> void:
+	var path := "user://test_sign.scn"
+	var root := Node3D.new()
+	for part: Array in [["body", Vector3(1.0, 6.0, 1.0), Vector3(0.0, 3.0, 0.0)], ["emblem", Vector3.ONE, Vector3(0.0, 8.0, 0.0)]]:
+		var box := BoxMesh.new()
+		box.size = part[1]
+		var mi := MeshInstance3D.new()
+		mi.name = part[0]
+		mi.mesh = ArrayMesh.new()
+		(mi.mesh as ArrayMesh).add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, box.get_mesh_arrays())
+		mi.position = part[2]
+		root.add_child(mi)
+		mi.owner = root
+	var scene := PackedScene.new()
+	scene.pack(root)
+	root.free()
+	ResourceSaver.save(scene, path)
+	var def := MapObjectDef.new({"id": "test_sign", "model": path}, "test")
+	_check("a mod's sign: not in the body as well", Models.mesh(path).get_aabb().end.y, 6.0)
+	var node := MapObjectView.make(def)
+	add_child(node)
+	_check("a mod's sign: over it", (node.get_node("Model/Emblem") as Node3D).position, Vector3(0.0, 8.0, 0.0))
+	MapObjectView.set_used(node, def)
+	_check("a mod's sign: gone once it is spent", (node.get_node("Model/Emblem") as Node3D).visible, false)
+	node.free()
+	DirAccess.remove_absolute(path)
 
 
 func _check_places(run_seed: int) -> void:

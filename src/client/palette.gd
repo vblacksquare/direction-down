@@ -28,6 +28,7 @@ const TOON_FORMING := preload("res://src/client/toon_forming.gdshader")
 const TOON_TEXTURED := preload("res://src/client/toon_textured.gdshader")
 const GHOST := preload("res://src/client/ghost.gdshader")
 const VESSEL := preload("res://src/client/vessel.gdshader")
+const STILL_WATER := preload("res://src/client/still_water.gdshader")
 const BLADE := preload("res://src/client/blade.gdshader")
 const OUTLINE := preload("res://src/client/outline.gdshader")
 const HAIR := preload("res://src/client/hair.gdshader")
@@ -148,6 +149,17 @@ static func vessel(color: Color, height: float, moss: float = 1.0) -> Material:
 		m.set_shader_parameter("albedo", color)
 		m.set_shader_parameter("height", height)
 		m.set_shader_parameter("moss", moss)
+		_cache[key] = m
+	return _cache[key]
+
+
+## Water standing in an object (see still_water.gdshader). color: its alpha is how thick it is, 0 is none left.
+static func still(color: Color) -> Material:
+	var key := "t" + color.to_html()
+	if not _cache.has(key):
+		var m := ShaderMaterial.new()
+		m.shader = STILL_WATER
+		m.set_shader_parameter("albedo", color)
 		_cache[key] = m
 	return _cache[key]
 

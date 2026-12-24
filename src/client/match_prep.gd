@@ -41,7 +41,7 @@ func for_match(info: Dictionary, character: String) -> void:
 		if def.model != "" and not def.look.is_valid():
 			_job([def.model], Models.mesh.bind(def.model))
 			# A step each: the body and two parts cut out of it do not fit one frame together.
-			for part: String in ["lid", "emblem"]:
+			for part in Models.PARTS:
 				_job([def.model], Models.part.bind(def.model, part))
 	# The small life round the players, which comes and goes with the weather.
 	for def: LifeDef in Content.ambient_life.values():
