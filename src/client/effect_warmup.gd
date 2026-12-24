@@ -313,6 +313,8 @@ func _add_heroes() -> void:
 			Models.set_formed(body, 0.5)
 			DashTrail.sample(_stage, body)
 			_bodies.append(body))
+		# A teammate's too: the first other weapon taken into its hand would have the mesh read back mid-match.
+		_todo.append(func() -> bool: return made.is_empty() or Models.unarmed_step(made[0]))
 
 
 ## The sight, the shot and the landing zone, a hundredth of their size, and the void fog and the fire, which cover
