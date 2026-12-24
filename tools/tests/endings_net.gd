@@ -97,7 +97,8 @@ func _lost() -> void:
 	_check("... the camera on its own", ending.picture is EndingWorld
 		and (ending.picture as EndingWorld).camera.current, true)
 	_check("... the fight's sound under an effect", _effects(), effects + 1)
-	await _until(func() -> bool: return _world.hud.run_screen.visible, 12.0)
+	# (About six seconds, but a frame moves an ending on by a tenth of a second at most, and a busy machine has few.)
+	await _until(func() -> bool: return _world.hud.run_screen.visible, 60.0)
 	_check("it ends by itself and the results come", _world.hud.run_screen.visible, true)
 	_check("... with the sound as it was", _effects(), effects)
 	# The same news as the server gives one who was not there as the run ended.
