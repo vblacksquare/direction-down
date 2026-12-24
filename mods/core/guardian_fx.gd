@@ -6,6 +6,8 @@ extends RefCounted
 ## VfxDefs, so a mod can redraw them.
 
 const Treant := preload("treant_fx.gd")
+## This script, so the inner classes reach its constants and static functions.
+const Me := preload("guardian_fx.gd")
 
 ## The natives' warm light; values under 1, or the air turns it cream.
 const GLOW := Color(0.95, 0.5, 0.1)
@@ -748,7 +750,7 @@ class Aura extends Node3D:
 
 	func _ready() -> void:
 		for light: OmniLight3D in [_light, _back]:
-			light.light_color = preload("guardian_fx.gd").EMBER
+			light.light_color = Me.EMBER
 			light.light_energy = 0.0
 			light.omni_range = 16.0
 			add_child(light)
@@ -761,7 +763,6 @@ class Aura extends Node3D:
 			_light.light_energy = 0.0
 			return
 		_time += delta
-		var Me := preload("guardian_fx.gd")
 		var def: EnemyDef = Content.enemies[c.def_id]
 		var caster: Array = [c.position, float(c.yaw), float(c.size)]
 		var at: Vector3 = c.position
@@ -800,7 +801,6 @@ class Aura extends Node3D:
 
 	## The furnace has taken it: flames stand on its back and arms, so that the last phase is seen from anywhere.
 	func _burn(motes: FxMotes, caster: Array, delta: float) -> void:
-		var Me := preload("guardian_fx.gd")
 		_flames += delta * 100.0
 		while _flames >= 1.0:
 			_flames -= 1.0
@@ -813,7 +813,6 @@ class Aura extends Node3D:
 		_back.light_energy = (3.0 + 0.8 * sin(_time * 11.0)) * Access.flash()
 
 	func _footfall(at: Vector3) -> void:
-		var Me := preload("guardian_fx.gd")
 		var p: Vector3 = Me._floor(world, at)
 		var motes := FxMotes.of(world.fx_root())
 		for i in FxMotes.some(10.0, p):
@@ -821,10 +820,10 @@ class Aura extends Node3D:
 			var out := Vector3(sin(a), 0.0, cos(a))
 			motes.puff(p + out * 0.8 + Vector3(0.0, 0.2, 0.0), out * randf_range(1.8, 4.0) + Vector3(0.0, 0.4, 0.0), Me.DUST,
 				randf_range(0.8, 1.3), 0.6, randf_range(1.6, 2.6), 3.0, 0.15)
-		var clods: Variant = preload("treant_fx.gd").Clods.of(world.fx_root())
+		var clods: Variant = Treant.Clods.of(world.fx_root())
 		for i in FxMotes.some(8.0, p):
 			clods.fling(p + Vector3(0.0, 0.15, 0.0), Vector3(randf_range(-3.0, 3.0), randf_range(2.0, 5.5),
-				randf_range(-3.0, 3.0)), Me.PAVING, preload("treant_fx.gd")._chunk(randf_range(0.1, 0.24)), 1.4, p.y)
+				randf_range(-3.0, 3.0)), Me.PAVING, Treant._chunk(randf_range(0.1, 0.24)), 1.4, p.y)
 		GroundMarks.press(p, 2.2)
 		Sfx.play_at("guardian_slam", p, -9.0)
 		Me._shake(world, p, 0.6, 34.0)
@@ -840,7 +839,7 @@ class Gather extends Node3D:
 	var _owed := 0.0
 
 	func _ready() -> void:
-		_light.light_color = preload("guardian_fx.gd").GLOW
+		_light.light_color = Me.GLOW
 		_light.light_energy = 0.0
 		_light.omni_range = 16.0
 		add_child(_light)
@@ -849,7 +848,6 @@ class Gather extends Node3D:
 		if world.paused:
 			return
 		_time += delta
-		var Me := preload("guardian_fx.gd")
 		var k := clampf(_time / maxf(float(data.windup), 0.01), 0.0, 1.0)
 		var caster: Array = Me._caster(world, data)
 		var at: Vector3 = caster[0]
@@ -859,7 +857,7 @@ class Gather extends Node3D:
 		if struck:
 			return
 		_owed += delta * (8.0 + 40.0 * k * k) * strength
-		var clods: Variant = preload("treant_fx.gd").Clods.of(world.fx_root())
+		var clods: Variant = Treant.Clods.of(world.fx_root())
 		var motes := FxMotes.of(world.fx_root())
 		while _owed >= 1.0:
 			_owed -= 1.0
@@ -867,7 +865,7 @@ class Gather extends Node3D:
 			var p: Vector3 = Me._floor(world, at + Vector3(sin(a), 0.0, cos(a)) * randf_range(3.0, 9.0))
 			if randf() < 0.5:
 				clods.fling(p, Vector3(0.0, randf_range(1.5, 3.5 + 3.0 * k), 0.0), Me.STONE,
-					preload("treant_fx.gd")._chunk(randf_range(0.07, 0.16)), 1.0, p.y)
+					Treant._chunk(randf_range(0.07, 0.16)), 1.0, p.y)
 			else:
 				motes.spark(p, Vector3(0.0, randf_range(1.0, 4.0), 0.0), Me.EMBER, randf_range(0.4, 0.9), 0.05, 0.06, -1.0)
 		Me._shake(world, at, 0.15 + 0.3 * k * strength, 30.0)
@@ -883,7 +881,7 @@ class Coming extends Node3D:
 	var _light := OmniLight3D.new()
 
 	func _ready() -> void:
-		_light.light_color = preload("guardian_fx.gd").GLOW
+		_light.light_color = Me.GLOW
 		_light.light_energy = 0.0
 		_light.omni_range = 24.0
 		add_child(_light)
@@ -893,7 +891,6 @@ class Coming extends Node3D:
 		if world.paused:
 			return
 		_time += delta
-		var Me := preload("guardian_fx.gd")
 		var at: Vector3 = data.points[0]
 		var k := clampf(_time / maxf(float(data.windup), 0.01), 0.0, 1.0)
 		if _time >= float(data.windup):
@@ -905,7 +902,7 @@ class Coming extends Node3D:
 			_pressed = 0.7
 			GroundMarks.press(at, 13.0)
 		var motes := FxMotes.of(world.fx_root())
-		var clods: Variant = preload("treant_fx.gd").Clods.of(world.fx_root())
+		var clods: Variant = Treant.Clods.of(world.fx_root())
 		_owed += delta * (20.0 + 70.0 * k)
 		while _owed >= 1.0:
 			_owed -= 1.0
@@ -914,7 +911,7 @@ class Coming extends Node3D:
 			var p: Vector3 = Me._floor(world, at + out * randf_range(1.0, 5.0 + 10.0 * k))
 			if randf() < 0.55:
 				clods.fling(p, out * randf_range(0.2, 2.0) + Vector3(0.0, randf_range(2.0, 4.0 + 8.0 * k), 0.0),
-					Me.STONE if randf() < 0.5 else Me.PAVING, preload("treant_fx.gd")._chunk(randf_range(0.08, 0.3)), 1.6, p.y)
+					Me.STONE if randf() < 0.5 else Me.PAVING, Treant._chunk(randf_range(0.08, 0.3)), 1.6, p.y)
 			else:
 				motes.puff(p + Vector3(0.0, 0.3, 0.0), Vector3(0.0, randf_range(0.6, 3.0 + 4.0 * k), 0.0), Me.DUST,
 					randf_range(1.2, 2.4), 0.8, randf_range(2.0, 4.0), 1.6, 0.2)
@@ -933,7 +930,7 @@ class Glow extends Node3D:
 	func _ready() -> void:
 		for i in parts.size():
 			var light := OmniLight3D.new()
-			light.light_color = preload("guardian_fx.gd").EMBER
+			light.light_color = Me.EMBER
 			light.omni_range = 14.0
 			light.light_energy = 0.0
 			add_child(light)
@@ -943,7 +940,6 @@ class Glow extends Node3D:
 		if world.paused:
 			return
 		_time += delta
-		var Me := preload("guardian_fx.gd")
 		var k := clampf(_time / maxf(float(data.windup), 0.01), 0.0, 1.0)
 		var caster: Array = Me._caster(world, data)
 		var motes := FxMotes.of(world.fx_root())
@@ -971,7 +967,6 @@ class Beams extends Node3D:
 	var _owed := 0.0
 
 	func _ready() -> void:
-		var Me := preload("guardian_fx.gd")
 		var thick: float = float(data.width) * 0.5
 		for i in int(data.count):
 			var pair: Array = []
@@ -1017,9 +1012,9 @@ class Beams extends Node3D:
 			var end := origin + way * reach
 			for k in spit:
 				motes.spark(end, -way * randf_range(2.0, 8.0) + Vector3(randf_range(-4.0, 4.0), randf_range(0.0, 6.0),
-					randf_range(-4.0, 4.0)), preload("guardian_fx.gd").EMBER, randf_range(0.25, 0.6), 0.07, 0.09)
+					randf_range(-4.0, 4.0)), Me.EMBER, randf_range(0.25, 0.6), 0.07, 0.09)
 				var along := origin + way * randf_range(4.0, maxf(reach, 4.5))
-				motes.puff(along, Vector3(0.0, randf_range(0.4, 1.4), 0.0), preload("guardian_fx.gd").SMOKE,
+				motes.puff(along, Vector3(0.0, randf_range(0.4, 1.4), 0.0), Me.SMOKE,
 					randf_range(0.7, 1.4), 0.4, 1.5, 1.0, 0.5)
 
 
@@ -1039,7 +1034,7 @@ class Block extends Node3D:
 		_seconds = seconds
 		var rng := RandomNumberGenerator.new()
 		rng.seed = index * 977 + int(to.x * 31.0)
-		_stone.mesh = preload("guardian_fx.gd")._slab()
+		_stone.mesh = Me._slab()
 		_stone.material_override = Palette.toon(Color(0.13, 0.12, 0.11), true)
 		_stone.scale = Vector3(rng.randf_range(0.65, 0.85), rng.randf_range(0.5, 0.7), rng.randf_range(0.6, 0.8)) * radius
 		_spin = Vector3(rng.randf_range(-2.0, 2.0), rng.randf_range(-2.0, 2.0), rng.randf_range(-2.0, 2.0))
@@ -1059,7 +1054,7 @@ class Block extends Node3D:
 		_time += delta
 		_place(_time / _seconds)
 		if _stone.visible and randf() < delta * 14.0:
-			FxMotes.of(world.fx_root()).puff(_stone.position, Vector3(0.0, 2.0, 0.0), preload("guardian_fx.gd").DUST, 0.9, 0.8,
+			FxMotes.of(world.fx_root()).puff(_stone.position, Vector3(0.0, 2.0, 0.0), Me.DUST, 0.9, 0.8,
 				2.4, 1.0, 0.2)
 
 
@@ -1073,7 +1068,7 @@ class Heave extends MultiMeshInstance3D:
 		var mm := MultiMesh.new()
 		mm.transform_format = MultiMesh.TRANSFORM_3D
 		mm.use_colors = true
-		mm.mesh = preload("guardian_fx.gd")._slab()
+		mm.mesh = Me._slab()
 		mm.instance_count = ROOM
 		mm.visible_instance_count = 0
 		multimesh = mm
@@ -1140,8 +1135,8 @@ class Ring extends MeshInstance3D:
 		_to = to
 		_seconds = seconds
 		_time = -wait
-		mesh = preload("guardian_fx.gd")._ring()
-		_look = preload("guardian_fx.gd")._material("ring")
+		mesh = Me._ring()
+		_look = Me._material("ring")
 		material_override = _look
 		cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		custom_aabb = AABB(Vector3(-1.2, -0.3, -1.2), Vector3(2.4, 0.6, 2.4))
@@ -1193,7 +1188,6 @@ class Paving extends GroundWave:
 	var _next := -1.0
 
 	func run(seconds: float) -> void:
-		var Me := preload("guardian_fx.gd")
 		var r := EnemyAttacks.wave_radius(_data, seconds)
 		var half := float(_data.width) * 0.5
 		var tall: float = _data.height if float(_data.height) > 0.0 else 1.0

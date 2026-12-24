@@ -58,6 +58,8 @@ const ROAD_HALF := 4.0
 const FOOT_REACH := 2.2
 ## The render layer (besides the first) of the terrain alone, for decals that must not mark what stands on it.
 const DECAL_LAYER := 1 << 11
+const TERRAIN_SHADER := preload("res://src/client/terrain.gdshader")
+const WATER_SHADER := preload("res://src/client/water.gdshader")
 
 ## Colour of every terrain sample, and how thickly grass may grow there (0..1; nothing on rock, in water,
 ## in craters, on the target site and under props). The scatter reads these.
@@ -759,12 +761,11 @@ func _plain_material() -> StandardMaterial3D:
 
 func _textured_material() -> Material:
 	var tex := LevelTextures.terrain()
-	var shader := preload("res://src/client/terrain.gdshader")
-	if not _shader_ok(shader):
+	if not _shader_ok(TERRAIN_SHADER):
 		push_error("[level] terrain.gdshader does not compile, the terrain keeps its vertex colours")
 		return _plain_material()
 	var m := ShaderMaterial.new()
-	m.shader = shader
+	m.shader = TERRAIN_SHADER
 	m.set_shader_parameter("albedo_tex", tex.albedo)
 	m.set_shader_parameter("normal_tex", tex.normal)
 	m.set_shader_parameter("orm_tex", tex.orm)
@@ -812,8 +813,7 @@ func terrain_material() -> Material:
 ## One water material for the whole level (see water.gdshader).
 func _water_mat() -> Material:
 	if _water_material == null:
-		var shader := preload("res://src/client/water.gdshader")
-		if not _shader_ok(shader):
+		if not _shader_ok(WATER_SHADER):
 			push_error("[level] water.gdshader does not compile, the water is a plain blue surface")
 			var plain := StandardMaterial3D.new()
 			plain.albedo_color = Color(0.05, 0.09, 0.11, 0.8)
@@ -822,7 +822,7 @@ func _water_mat() -> Material:
 			_water_material = plain
 		else:
 			var m := ShaderMaterial.new()
-			m.shader = shader
+			m.shader = WATER_SHADER
 			var tex := LevelTextures.water()
 			m.set_shader_parameter("use_maps", tex.has("normal_large") and tex.has("normal_small"))
 			for key: String in ["normal_large", "normal_small", "foam"]:
