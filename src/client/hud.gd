@@ -1146,6 +1146,9 @@ func pickup(def: ItemDef) -> void:
 		_pickup_text.get_theme_font_size("font_size")).x > PICKUP_TEXT
 	_pickup_text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART if long else TextServer.AUTOWRAP_OFF
 	_pickup_text.custom_minimum_size.x = PICKUP_TEXT if long else 0.0
+	# A wrapped label's height is that of the width it has now: left at none, the first long text makes a tower.
+	_pickup_text.size.x = _pickup_text.custom_minimum_size.x
+	_pickup_text.update_minimum_size()
 	_pickup.visible = true
 	_pickup.modulate.a = 1.0
 	_pickup.reset_size()
