@@ -2334,6 +2334,7 @@ func _exit_tree() -> void:
 		ending.dismiss()
 	InputCapture.clear()
 	LevelPrep.drop_all()
+	LevelTextures.finish_ahead()
 	if ModMessages.world == self:
 		ModMessages.world = null
 		Dials.restore()
