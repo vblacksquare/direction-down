@@ -1,7 +1,8 @@
 class_name EnemyAnim
 extends RefCounted
 ## Metadata of a model animated by tools/blender/vat.py (format: tools/blender/ANIMATION.md): the clips and
-## the layout of its vertex animation texture, read by the client, and the sockets, for server and client.
+## the layout of its animation texture (of vertices, or of bones), read by the client, and the sockets, for server
+## and client.
 
 
 class Clip:
@@ -24,7 +25,9 @@ class Clip:
 
 
 var ids_per_row := 1
-var rows_per_frame := 1
+var rows_per_frame := 1  # of a texture of bones: minus the rows of the table above the frames, as the shader takes it
+## Bones of a texture of bones, 0 for one of vertices.
+var bones := 0
 var frames := 0
 var data_path := ""
 ## Holds every vertex at every frame.
@@ -60,11 +63,17 @@ static func of(model_path: String) -> EnemyAnim:
 
 static func _parse(path: String) -> EnemyAnim:
 	var d: Variant = JSON.parse_string(FileAccess.get_file_as_string(path))
-	if typeof(d) != TYPE_DICTIONARY or int(d.get("version", 0)) != 1:
+	if typeof(d) != TYPE_DICTIONARY or int(d.get("version", 0)) not in [1, 2]:
 		return null
 	var anim := EnemyAnim.new()
 	anim.ids_per_row = int(d.ids_per_row)
-	anim.rows_per_frame = int(d.rows_per_frame)
+	if int(d.version) == 1:
+		anim.rows_per_frame = int(d.rows_per_frame)
+	else:
+		anim.bones = int(d.bones)
+		anim.rows_per_frame = -int(d.table_rows)
+		if anim.bones < 1 or anim.bones > anim.ids_per_row or anim.rows_per_frame >= 0:
+			return null
 	anim.frames = int(d.frames)
 	anim.data_path = path.get_base_dir().path_join(str(d.data))
 	anim.bounds = AABB(_vector(d.bounds.position), _vector(d.bounds.size))
