@@ -171,6 +171,25 @@ func burst(at: Vector3, radius: float, color: Color, look: String = "") -> void:
 		world.tracks.burst(at, radius)
 
 
+## The burst of a shell that only flew to be seen (EnemyAttackDef.lob), where the blow it stood for lands. The blow
+## leaves its own mark on the ground.
+func shell_burst(def: ProjectileDef, at: Vector3, radius: float) -> void:
+	if def.impact_vfx != "":
+		Fx.show(def.impact_vfx, self, {"position": at, "color": def.color, "radius": radius, "dir": Vector3.DOWN,
+			"shine": EffectLoad.shine([at])})
+	else:
+		_impact(at, def.color, radius)
+	# A shell of fire flashes and throws sparks over the dust; a rock only breaks.
+	if def.glow > 0.0:
+		var motes := FxMotes.of(self)
+		var above := at + Vector3(0.0, 0.5, 0.0)
+		motes.star(above, Color(def.color, 0.8 * Access.flash()), radius * 0.8, 0.13)
+		for n in FxMotes.some(16.0, at):
+			var way := Vector3(randf_range(-1.0, 1.0), randf_range(0.15, 1.0), randf_range(-1.0, 1.0)).normalized()
+			motes.spark(above, way * randf_range(5.0, 11.0), def.color, randf_range(0.25, 0.55), 0.035)
+	CombatFeel.quake(world, at, 0.35, radius * 5.0)
+
+
 ## What "projectile.draw" gets, for shots and thrown weapons (ThrownView): the same keys as "projectile.fly" on the
 ## server, so one handler can bend both.
 static func draw_context(p_world: World, def: ProjectileDef, shooter: Dictionary, data: Dictionary) -> Dictionary:
@@ -283,25 +302,6 @@ func _stretch(v: Vector3) -> Basis:
 ## The impacts on screen now.
 func impact_count() -> int:
 	return get_child_count() - _layers.size() - (1 if has_node(FxMotes.NAME) else 0) - (1 if _own else 0)
-
-
-## The burst of a shell that only flew to be seen (EnemyAttackDef.lob), where the blow it stood for lands. The blow
-## leaves its own mark on the ground.
-func shell_burst(def: ProjectileDef, at: Vector3, radius: float) -> void:
-	if def.impact_vfx != "":
-		Fx.show(def.impact_vfx, self, {"position": at, "color": def.color, "radius": radius, "dir": Vector3.DOWN,
-			"shine": EffectLoad.shine([at])})
-	else:
-		_impact(at, def.color, radius)
-	# A shell of fire flashes and throws sparks over the dust; a rock only breaks.
-	if def.glow > 0.0:
-		var motes := FxMotes.of(self)
-		var above := at + Vector3(0.0, 0.5, 0.0)
-		motes.star(above, Color(def.color, 0.8 * Access.flash()), radius * 0.8, 0.13)
-		for n in FxMotes.some(16.0, at):
-			var way := Vector3(randf_range(-1.0, 1.0), randf_range(0.15, 1.0), randf_range(-1.0, 1.0)).normalized()
-			motes.spark(above, way * randf_range(5.0, 11.0), def.color, randf_range(0.25, 0.55), 0.035)
-	CombatFeel.quake(world, at, 0.35, radius * 5.0)
 
 
 ## A flash where it hit; for area shots a wave of dust as wide as the splash.
