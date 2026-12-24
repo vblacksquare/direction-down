@@ -154,11 +154,15 @@ func _measure_steps(planet: String, entry: Array) -> void:
 	var after := PackedFloat32Array()
 	var settled := PackedFloat32Array()
 	var worst := 0.0
+	# The upscaler at the smaller scales: at the whole size there is none.
+	var upscaler := 0
 	await _measure()
 	for rep in _reps:
 		for scale: float in way:
 			_graphics.held_scale = scale
 			_graphics.apply_scale(_port)
+			if scale < 0.99:
+				upscaler = _port.scaling_3d_mode
 			var longest := 0.0
 			var last := Time.get_ticks_usec()
 			for i in 8:
@@ -179,7 +183,7 @@ func _measure_steps(planet: String, entry: Array) -> void:
 	after.sort()
 	settled.sort()
 	print("[cost] steps %s %s upscaler %d: longest frame after a step %.2f ms (middle of %d steps %.2f), " % [planet,
-		entry[0], _port.scaling_3d_mode, worst, after.size(), after[after.size() / 2]]
+		entry[0], upscaler, worst, after.size(), after[after.size() / 2]]
 		+ "longest frame while still %.2f ms (middle %.2f)" % [settled[settled.size() - 1], settled[settled.size() / 2]])
 
 

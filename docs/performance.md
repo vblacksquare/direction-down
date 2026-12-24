@@ -474,7 +474,9 @@ is not proven either.
 (60). Half a second of frames is judged at a time: two that miss with a busy card step the 3D scale down (0.86, 0.75,
 0.67, 0.6, never lower), four seconds with time to spare step it back, and a step up that did not fit is not tried
 again for two minutes. The interface is always drawn at the window's size. `src/client/dynamic_resolution.gd`,
-`tools/tests/dynamic_resolution.gd`; `cost_ab.sh steps` says whether a step is a hitch (**not measured**).
+`tools/tests/dynamic_resolution.gd`. With MetalFX, over 24 steps on a loaded machine (`cost_ab.sh steps`) the
+middle longest frame after a step was 19 ms against 18.5 ms with no step: no sign of a hitch, to be confirmed on a
+quiet machine and with FSR.
 
 ### The preset at the first start
 
