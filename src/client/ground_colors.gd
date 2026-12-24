@@ -6,7 +6,8 @@ extends RefCounted
 
 ## Shader parameter -> LevelAtmosphere field.
 const PARAMS := {"green_color": "meadow_green", "moss_color": "meadow_moss", "dry_color": "meadow_dry", "soil_color": "soil_color",
-	"slab_stone": "paving_stone", "slab_ground": "paving_dust", "slab_detail": "paving_joints"}
+	"slab_stone": "paving_stone", "slab_ground": "paving_dust", "slab_detail": "paving_joints",
+	"slab_grey": "paving_grey", "slab_reach": "paving_reach"}
 
 static var _colors: Dictionary = {}
 ## Share of the grass of the first planet that grows here.
