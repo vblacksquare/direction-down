@@ -33,6 +33,13 @@ const DEFAULTS := {
 	"sun_color": Color(0.78, 0.86, 1.0),
 	"sun_energy": 1.6,
 	"ambient_energy": 1.8,
+	# Shade that is never black, for a night or a narrow street. shadow_opacity below 1 lets some of the sun into its own
+	# shadows (the cel light of the world shows none of them under 0.3); fill_energy above 0 adds a second light from the
+	# other side of the sky, without shadows.
+	"shadow_opacity": 1.0,
+	"fill_energy": 0.0,
+	"fill_color": Color(0.5, 0.6, 0.9),
+	"fill_pitch": -55.0,
 	# The picture as a whole; tint is what white becomes.
 	"exposure": 1.0,
 	"saturation": 0.9,

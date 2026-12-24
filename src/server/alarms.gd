@@ -33,8 +33,8 @@ func step(dt: float) -> void:
 			raise(def.id)
 
 
-## Raises alarm `id` now, whatever the difficulty. False: it is up already, unknown, or a hook kept it down.
-func raise(id: String) -> bool:
+## Raises alarm `id` now, whatever the difficulty; `quiet`: its mark alone goes up, without horn, word or flares. False: it is up already, unknown, or a hook kept it down.
+func raise(id: String, quiet: bool = false) -> bool:
 	var def: AlarmDef = Content.alarms.get(id)
 	if def == null or id in raised:
 		return false
@@ -44,7 +44,7 @@ func raise(id: String) -> bool:
 		_retry = RETRY
 		return false
 	raised.append(id)
-	world.push_event(["alarm", id, false])
+	world.push_event(["alarm", id, quiet])
 	var players := maxi(world.alive_player_count(), 1)
 	for enemy_id: String in ctx.squad:
 		var enemy: EnemyDef = Content.enemies.get(enemy_id)

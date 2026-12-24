@@ -77,6 +77,7 @@ const GroundMarkKinds := preload("ground_marks.gd")
 const RunOptionsContent := preload("run_options.gd")
 const Threats := preload("threats.gd")
 const AshenCoast := preload("planet_ashen_coast.gd")
+const NativeCity := preload("planet_native_city.gd")
 const Hints := preload("hints.gd")
 const KeeperContent := preload("keeper.gd")
 const UnlockContent := preload("unlocks.gd")
@@ -130,6 +131,7 @@ func _mod_init() -> void:
 	Ambience.register(api)
 	Life.register(api)
 	AshenCoast.register(api)  # after them: it is made of their sounds
+	NativeCity.register(api)
 	GroundMarkKinds.register(api)
 	Hints.register(api)
 	# After the other map objects: the stone takes its place once theirs are taken.

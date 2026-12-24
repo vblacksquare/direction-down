@@ -172,6 +172,25 @@ Keep the cost at the first planet's: the rocks among the flats are drawn by the 
 draw call each) and as few triangles as their silhouette allows. `tools/dump_level.gd` (`--planet=ashen_coast`,
 `--tide=HEIGHT`) and `tools/blender/preview_level.py` show a level with its air and its sea without opening the game.
 
+## The last city, the third planet
+
+Its pieces (`nc_` prefix) come from `tools/blender/city_blocks.py` into `mods/core/level/native_city/`, and
+`mods/core/city_plan.gd` lays them out as streets, blocks of houses, canals, terraces and one great square, picking
+pieces by tag (`city_house`, `city_yard`, `city_watch`, ...), so a mod's piece with the same tag and planet is built in
+too.
+
+```bash
+/Applications/Blender.app/Contents/MacOS/Blender --background --factory-startup --python tools/blender/city_blocks.py -- --out mods/core/level/native_city
+```
+
+Two material names mean something here (`mods/core/city_lights.gd`), in pieces and in the far scenery alike:
+
+- `nc_window`: a pane or a lamp's glass. The red of its vertex colour is its place in the queue to go dark: the city's
+  windows go out one after another as the run goes on. At 0.35 and under it is one of the last.
+- `nc_glow`: a soft card of the light a window or a lamp throws on the wall, the ground and the air round it, added
+  over the picture (no real light). Red as its window's, so both go out together; green is its brightness, 1 in the
+  middle and 0 at the rim. It goes into the piece's `_decor` mesh, without collision.
+
 ## Walkability
 
 The hero can jump; the generator relies on every piece being crossable on foot:

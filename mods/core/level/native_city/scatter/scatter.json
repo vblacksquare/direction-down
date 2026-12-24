@@ -1,0 +1,18 @@
+{
+  "flower": [
+    "moss_pale.glb",
+    "weed_grey.glb"
+  ],
+  "bush": [
+    "dry_a.glb"
+  ],
+  "pebble": [
+    "chips_a.glb",
+    "chips_b.glb"
+  ],
+  "debris": [
+    "jar_a.glb",
+    "jar_b.glb",
+    "plate.glb"
+  ]
+}
