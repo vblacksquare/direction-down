@@ -610,6 +610,10 @@ func _keep_sleeper(delta: float) -> void:
 			_sleeper = null
 		return
 	_sleeper_lost = 0.0
+	# The planet played again: its point lies elsewhere, and the sleeper with it.
+	if _sleeper and _sleeper.at != at:
+		view.casts.figures.erase(_sleeper)
+		_sleeper = null
 	var def: EnemyDef = Content.enemies.get(id)
 	if def == null:
 		return

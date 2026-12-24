@@ -41,6 +41,7 @@ func _physics_process(_delta: float) -> void:
 	_set_up()
 	_check_who()
 	_check_sleeper()
+	_check_sleeper_moves()
 	_check_bodies()
 	_check_dead_boss()
 	print("[test] giant_clearing: %s" % ("ok" if _failed == 0 else "%d failed" % _failed))
@@ -131,6 +132,23 @@ func _check_sleeper() -> void:
 	_run(2)
 	_check("a sleeper round the camera stays whole", _drawn("guardian"), [1, 0])
 	_view.casts.figures.erase(figure)
+
+
+## The same planet played again (a new seed): its point lies elsewhere, and the sleeper with it.
+func _check_sleeper_moves() -> void:
+	var bosses := BossView.new()
+	bosses.setup(_world)
+	for at: Vector3 in [Vector3(40.0, 0.0, 0.0), Vector3(-40.0, 0.0, 0.0)]:
+		_world.solids.clear()
+		_world.solids.add({"center": at, "size": Vector3.ONE, "yaw": 0.0, "walkable": false,
+			"data": {"sleeper": "guardian", "at": at}})
+		bosses._keep_sleeper(0.016)
+		var lying: Array = _view.casts.figures.filter(func(f: EnemyCasts.Figure) -> bool: return f.dormant)
+		_check("the guardian lies at its point, once", lying.map(func(f: EnemyCasts.Figure) -> Vector3:
+			return f.at), [at])
+	_world.solids.clear()
+	_view.casts.clear()
+	bosses.free()
 
 
 func _check_dead_boss() -> void:
