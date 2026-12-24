@@ -140,6 +140,7 @@ func clear() -> void:
 
 func _exit_tree() -> void:
 	PlantBend.set_bodies(PackedVector4Array())
+	EnemyVeil.look_at(null)
 
 
 ## How many of a kind are out, motes and flakes too.

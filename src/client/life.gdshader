@@ -61,7 +61,7 @@ void vertex() {
 }
 
 void fragment() {
-	if (in_clearing(VERTEX, FRAGCOORD.xy)) {
+	if (in_clearing(VERTEX, FRAGCOORD.xy, VIEW_MATRIX, IN_SHADOW_PASS)) {
 		discard;
 	}
 	ALBEDO = COLOR.rgb * tint.rgb;

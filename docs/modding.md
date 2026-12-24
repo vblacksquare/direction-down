@@ -839,7 +839,7 @@ Besides `distance` and `fov`, the hook `camera.update` takes:
 | --- | --- |
 | `transform` | A `Transform3D`: where the camera stands and looks. It is applied after everything the game does with the camera (walls, shake, the pause orbit) |
 | `hide_hero` | `true`: the followed hero is not drawn (first person) |
-| `see_through` | `true` (since 1.19): enemies between the camera and the hero are drawn see-through; `false` draws them whole. In first person and in cutscenes they always are |
+| `see_through` | `true` (since 1.19): enemies, grass and plants between the camera and the hero are drawn see-through; `false` draws them whole. In first person and in cutscenes they always are |
 | `aim` | A point the hero aims at, instead of the look of the mouse |
 | `aim_dir` | A direction to aim in |
 | `aim_cursor` | `true`: aim at the ground under the cursor; on a gamepad where the right stick points, else where the left stick walks |

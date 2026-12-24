@@ -81,3 +81,11 @@ weather_wind={
 "type": "float",
 "value": 1.0
 }
+view_hero={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+view_hero_zone={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}

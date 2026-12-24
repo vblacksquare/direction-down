@@ -33,7 +33,7 @@ void vertex() {
 }
 
 void fragment() {
-	if (in_clearing(VERTEX, FRAGCOORD.xy)) {
+	if (in_clearing(VERTEX, FRAGCOORD.xy, VIEW_MATRIX, IN_SHADOW_PASS)) {
 		discard;
 	}
 	// Vertex colours are linear (glTF). Both faces are lit like the ground under them (up-facing normal): the back

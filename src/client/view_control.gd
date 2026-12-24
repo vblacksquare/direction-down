@@ -1,8 +1,8 @@
 class_name ViewControl
 ## Client: what a mod's "camera.update" may take over besides distance and field of view: the camera's whole transform,
-## hiding the followed hero, enemies in the way of him, and aiming that suits such a camera. The aim is still the yaw
-## and pitch of the input frame, so the server learns it the way it always does. Applied last, over the camera's arm,
-## the spectator camera and the evacuation's. A cutscene's camera (Scenes) goes over the mod's.
+## hiding the followed hero, seeing through what stands in his way, and aiming that suits such a camera. The aim is
+## still the yaw and pitch of the input frame, so the server learns it the way it always does. Applied last, over the
+## camera's arm, the spectator camera and the evacuation's. A cutscene's camera (Scenes) goes over the mod's.
 
 ## Metres above the ground under the cursor that shots fly at, unless "aim_height" says otherwise.
 const CURSOR_HEIGHT := 1.0
@@ -42,10 +42,13 @@ static func apply(local: Player, followed: Player, ctx: Dictionary) -> void:
 		var wanted: Transform3D = transform
 		camera.global_transform = Transform3D(wanted.basis.orthonormalized(), wanted.origin)
 	local.hide_for_camera(followed if hide else null)
+	var clears := not hide and scene.is_empty() and bool(ctx.get("see_through", true))
+	var at := followed.visual.global_position if followed.visual else followed.position
+	var above := followed.middle() - followed.position
+	var middle: Variant = at + above if clears else null
+	EnemyVeil.look_at(middle, followed.size_scale(), above.length())
 	if local.world.enemy_view:
-		var clears := not hide and scene.is_empty() and bool(ctx.get("see_through", true))
-		var at := followed.visual.global_position if followed.visual else followed.position
-		local.world.enemy_view.watch(at + followed.middle() - followed.position if clears else null, followed.size_scale())
+		local.world.enemy_view.watch(middle, followed.size_scale())
 	var point: Variant = null
 	local.move_yaw = NAN
 	if followed == local and local.alive and not local.world.paused and scene.is_empty():
