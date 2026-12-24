@@ -2143,7 +2143,7 @@ api.character({"id": "berserker", "items": {"axe": 1, "armor_plate": 2}})
 `stats` gives the character's body values of its own instead of the stats' defaults (`"stats": {"move_speed": 4.5,
 "speed_up_time": 0.3}`: slower than the rest and gathering speed, as the spearman does); items add to them (since API 1.16, as are `speed_up_time` and a character's `rig` and `without`).
 
-`size` is how big the character's body is next to an ordinary one, 1 by default (since API 1.19; the Walker is 0.7):
+`size` is how big the character's body is next to an ordinary one, 1 by default (since API 1.19; the Walker is 0.595):
 it is drawn, collided with, hit and climbing at this size, and the camera comes a little closer to a small one. Its
 strength is not touched: its attacks reach as far as anyone's, and speed, jumps and health are its stats. The stat
 `size_pct`, `world.set_body` and the `player_size` dial multiply on top, and these grow the reach of attacks as they

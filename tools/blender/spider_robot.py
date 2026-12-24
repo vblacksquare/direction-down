@@ -48,9 +48,10 @@ FACE_TONE = 0.60  # tone of a flat face; the chamfers are lighter, as if the pai
 EDGE_TONE = 0.80
 
 HIP_Z = 0.80
-KNEE = Vector((0.0, 0.40, 0.23))  # from the hip, in the plane of the leg (Y outward)
-ANKLE = Vector((0.0, 0.20, -0.45))  # from the knee
-GROUND = Vector((0.0, 0.05, -(HIP_Z + 0.23 - 0.45)))  # from the ankle
+# Long for the body: 1.87 m of leg, so that it walks over what comes up to its hull. The game draws it at 0.595.
+KNEE = Vector((0.0, 0.53, 0.33))  # from the hip, in the plane of the leg (Y outward)
+ANKLE = Vector((0.0, 0.365, -0.557))  # from the knee
+GROUND = Vector((0.0, 0.07, -(HIP_Z + KNEE.z + ANKLE.z)))  # from the ankle
 LEGS = {"1": 42.0, "2": 90.0, "3": 138.0}  # degrees from the front
 
 MOUNT_Z = 1.22

@@ -24,7 +24,7 @@ const HEAD_ON := 0.35
 const BLOCKED := 1.0
 ## How much farther than RIDE the wall ahead may be, and how far a surface may fall away before the body loses it, metres.
 const GRAB := 0.15
-const REACH := 0.35
+const REACH := 0.45
 ## Seconds after letting go in which it takes hold of nothing.
 const REST := 0.25
 ## How fast the direction the camera's shoulder goes by follows the surface, radians a second.
@@ -40,12 +40,12 @@ const SHOULDER_SIDE := 0.6
 const LEAP_LEFT := 0.45
 
 ## What the legs step over on the ground: this much higher than where they stand, and this much lower, metres.
-const STEP_UP := 1.0
-const STEP_DOWN := 0.8
+const STEP_UP := 1.35
+const STEP_DOWN := 1.1
 ## The ground is felt along the way at these distances, metres, and beside it at SIDES. A bump counts for less the farther
 ## it is: by BEND times the square of the distance, so the body goes over an edge in an arc.
-const FEELERS := [-0.9, -0.6, -0.3, 0.0, 0.3, 0.6, 0.9, 1.2]
-const SIDES := [-0.45, 0.45]
+const FEELERS := [-1.05, -0.7, -0.35, 0.0, 0.35, 0.7, 1.05, 1.4]
+const SIDES := [-0.55, 0.55]
 const BEND := 0.6
 ## An enemy too big to step over is climbed once it is this near ahead (m), rising at CLIMB_SPEED m/s and going on at
 ## CLIMB_PACE of its speed meanwhile.
@@ -349,8 +349,14 @@ static func _height(space: PhysicsDirectSpaceState3D, c: Vector3, lead: Vector3,
 ## is in between.
 static func _ground(space: PhysicsDirectSpaceState3D, c: Vector3, at: Vector3, ride: float) -> float:
 	var size := ride / RIDE
-	var over := Vector3(at.x, c.y + (STEP_UP - RIDE + 0.1) * size, at.z)
-	if not over.is_equal_approx(c) and not _ray(space, c + Vector3.UP * (STEP_UP - RIDE) * size, over).is_empty():
+	# Under a low ceiling the legs reach no higher than that.
+	var up := (STEP_UP - RIDE + 0.1) * size
+	var roof := _ray(space, c, c + Vector3.UP * up)
+	if not roof.is_empty():
+		up = maxf((roof.position as Vector3).y - c.y - 0.05 * size, 0.0)
+	var over := Vector3(at.x, c.y + up, at.z)
+	var from := c + Vector3.UP * up
+	if not over.is_equal_approx(from) and not _ray(space, from, over).is_empty():
 		return NAN
 	var hit := _ray(space, over, Vector3(at.x, c.y - ride - STEP_DOWN * size, at.z))
 	return (hit.position as Vector3).y if not hit.is_empty() and (hit.normal as Vector3).y > 0.05 else NAN
