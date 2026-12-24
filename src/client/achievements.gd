@@ -75,7 +75,7 @@ static func progress(def: AchievementDef, d: Dictionary) -> float:
 				if least and played and played.order >= least.order:
 					wins += int(d.difficulty_wins[other])
 			return float(wins)
-	return float(d.facts.get(fact, 0))
+	return float(d.facts.get(fact, 0))  # gdlint: ignore=max-returns
 
 
 ## Marks in `d` what it has earned and not marked yet; returns those ids.

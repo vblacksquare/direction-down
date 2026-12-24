@@ -137,7 +137,7 @@ static func draw_builtin(id: String, parent: Node3D, args: Dictionary) -> Node:
 		"slide_ward", "slide_slick", "slide_cut", "blade_trail":
 			return null  # they stay on the hero: only their colour is a mod's (color_of)
 	push_warning("[fx] no effect \"%s\"" % id)
-	return null
+	return null  # gdlint: ignore=max-returns
 
 
 static func _or(color: Variant, normal: Color) -> Color:

@@ -380,7 +380,7 @@ func _wanted_goal() -> Dictionary:
 		return loot
 	if leader and leader != p:
 		return _goal("friend", leader.position, "friend%d" % leader.peer_id)
-	return _wander()
+	return _wander()  # gdlint: ignore=max-returns
 
 
 func _cards() -> int:

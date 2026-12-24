@@ -1,3 +1,4 @@
+# gdlint: disable=max-public-methods
 class_name ModApi
 extends RefCounted
 ## What a mod uses to plug into the game. Thin and stable on purpose:

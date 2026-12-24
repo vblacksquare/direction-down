@@ -3,6 +3,8 @@ class_name HookList
 ##   godot --headless --path . --script res://tools/gen_hook_docs.gd
 
 
+# One literal a hook, however long: tools/gen_hook_docs.gd reads the declarations from this file as text.
+# gdlint: disable=max-line-length
 static func declare_all() -> void:
 	# On each client, for the visuals, sounds and interface of client and both mods.
 	Hooks.declare("menu.ready", "`menu, box` (the main menu's column of buttons: add your own, move or remove the game's, which are its children by name)", "client")

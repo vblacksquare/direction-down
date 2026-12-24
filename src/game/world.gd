@@ -1,3 +1,4 @@
+# gdlint: disable=max-file-lines, max-public-methods
 class_name World
 extends Node3D
 ## One running match. It sits at the same path on the server and on clients (/root/Main/World),

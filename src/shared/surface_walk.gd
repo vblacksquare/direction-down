@@ -259,7 +259,7 @@ static func _set_down(body: CharacterBody3D, space: PhysicsDirectSpaceState3D, c
 
 
 ## One step over the ground on its legs. False: it is in the air, or jumps, and the ordinary step is to be made.
-static func _glide(body: CharacterBody3D, space: PhysicsDirectSpaceState3D, c: Vector3, ride: float, frame: Array,
+static func _glide(body: CharacterBody3D, space: PhysicsDirectSpaceState3D, c: Vector3, ride: float, frame: Array,  # gdlint: ignore=function-arguments-number
 		wish: Vector3, speed: float, buttons: int, stats: Dictionary, state: Dictionary, g: Array, delta: float,
 		hooked: bool, backs: Callable) -> bool:
 	if not state["grounded"] or buttons & NetConst.BTN_JUMP or float(state["jump_buffer"]) > 0.0:
@@ -449,7 +449,7 @@ static func _top_ahead(space: PhysicsDirectSpaceState3D, c: Vector3, wish: Vecto
 
 
 ## One step along the surface with the normal `n`.
-static func _walk(body: CharacterBody3D, space: PhysicsDirectSpaceState3D, c: Vector3, n: Vector3, ride: float, frame: Array,
+static func _walk(body: CharacterBody3D, space: PhysicsDirectSpaceState3D, c: Vector3, n: Vector3, ride: float, frame: Array,  # gdlint: ignore=function-arguments-number
 		wish: Vector3, speed: float, buttons: int, stats: Dictionary, state: Dictionary, g: Array, delta: float,
 		hooked: bool) -> void:
 	var way := _follow_keys(g, n, wish, float(frame[3]))

@@ -87,7 +87,7 @@ func hostile(a: Dictionary, b: Dictionary) -> bool:
 		return world.enemy_view == null or not world.enemy_view.spared(b.id)
 	if to == "player":
 		return sides == null or not sides.fights_for_players(a)
-	return sides == null or sides.opposed(a.id, b.id)
+	return sides == null or sides.opposed(a.id, b.id)  # gdlint: ignore=max-returns
 
 
 ## The side (EnemySides) of a body, on a client as far as it knows.

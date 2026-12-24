@@ -192,7 +192,7 @@ static func _not_negative(expr: String, before: String, depth: int) -> bool:
 	var changed := RegEx.create_from_string("\\b%s\\s*[-+*/]?=[^=]" % expr)
 	if changed.search(before, last.get_end()):
 		return false
-	return _not_negative(last.get_string(1).strip_edges(), before.substr(0, last.get_start()), depth + 1)
+	return _not_negative(last.get_string(1).strip_edges(), before.substr(0, last.get_start()), depth + 1)  # gdlint: ignore=max-returns
 
 
 static func _within_one(expr: String) -> bool:
