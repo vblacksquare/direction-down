@@ -1297,9 +1297,11 @@ comes at its player from two sides. A swarm has at most 40; a bigger crowd is se
 | `gather` | after that: it draws together, then comes again |
 | `rush` | in a horde: straight at the player, with no tactics, as above |
 
-A member costs the server less than a single enemy: beyond a few metres of its player it takes the cheap step of a horde,
-further off only every other one, and it thinks of its way five times a second rather than at every step. While the server is loaded (`server.load`, `ctx.flock`) the mind takes more of them: any plain
-melee kind, smaller groups, members that think less often; fewer spawn only after that. Elites, bosses, enemies with a
+Up against its player a member gives way and sidles while its bite is not ready. It costs the server less than a single
+enemy: beyond a few metres of its player it takes the cheap step of a horde, further off only every other one, and it
+thinks of its way five times a second rather than at every step. While the server is loaded (`server.load`,
+`ctx.flock`) the mind takes more of them: any plain melee kind, smaller groups, members that think less often; fewer
+spawn only after that. Elites, bosses, enemies with a
 `behavior` (the natives' army), guards of camps, those on another [side](#sides-and-allies) and those with `tactics`
 "none" never join. Nothing more goes over the network.
 
