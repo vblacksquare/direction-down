@@ -41,6 +41,9 @@ void fragment() {
 }
 
 static var _shaders: Dictionary = {}
+## One of each for all the match: a look that is let go has to be built again at its next use.
+static var _drop: SphereMesh
+static var _link: TorusMesh
 
 
 static func _material(name: String) -> ShaderMaterial:
@@ -66,18 +69,8 @@ static func _surface(world: World, at: Vector3) -> Vector3:
 static func spout(world: World, at: Vector3, radius: float, height: float) -> void:
 	var root := world.fx_root()
 	at = _surface(world, at)
-	var column := MeshInstance3D.new()
-	var mesh := CylinderMesh.new()
-	mesh.top_radius = radius * 0.22
-	mesh.bottom_radius = radius * 0.62
-	mesh.height = 1.0
-	mesh.radial_segments = 12
-	mesh.cap_top = false
-	mesh.cap_bottom = false
-	column.mesh = mesh
-	var material := _material("column")
-	column.material_override = material
-	column.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var column := _column(radius)
+	var material := column.material_override as ShaderMaterial
 	root.add_child(column)
 	column.position = at
 	column.scale = Vector3(0.6, 0.1, 0.6)
@@ -92,18 +85,73 @@ static func spout(world: World, at: Vector3, radius: float, height: float) -> vo
 	Fx.shockwave(root, at, radius * 1.4, EffectLoad.shine([at]))
 
 
+static func _column(radius: float) -> MeshInstance3D:
+	var column := MeshInstance3D.new()
+	var mesh := CylinderMesh.new()
+	mesh.top_radius = radius * 0.22
+	mesh.bottom_radius = radius * 0.62
+	mesh.height = 1.0
+	mesh.radial_segments = 12
+	mesh.cap_top = false
+	mesh.cap_bottom = false
+	column.mesh = mesh
+	column.material_override = _material("column")
+	column.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	return column
+
+
+static func _drop_mesh() -> SphereMesh:
+	if _drop == null:
+		_drop = SphereMesh.new()
+		_drop.radius = 0.09
+		_drop.height = 0.18
+		_drop.radial_segments = 4
+		_drop.rings = 2
+		var look := StandardMaterial3D.new()
+		look.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		look.albedo_color = FOAM
+		_drop.material = look
+	return _drop
+
+
+static func _link_mesh() -> TorusMesh:
+	if _link == null:
+		_link = TorusMesh.new()
+		_link.inner_radius = 0.13
+		_link.outer_radius = 0.27
+		_link.rings = 8
+		_link.ring_segments = 5
+		var look := StandardMaterial3D.new()
+		look.albedo_color = IRON
+		look.metallic = 0.7
+		look.roughness = 0.45
+		_link.material = look
+	return _link
+
+
+## VfxDef of its own, drawn only by the warm-up of a match (args.warmup): one of everything here, so that the sea's
+## first bursting up in the fight does not wait for the renderer to build it.
+static func warm(parent: Node3D, args: Dictionary) -> Node:
+	var root := Node3D.new()
+	root.position = args.position
+	parent.add_child(root)
+	root.add_child(_column(1.0))
+	var link := MeshInstance3D.new()
+	link.mesh = _link_mesh()
+	link.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	root.add_child(link)
+	var plane := MeshInstance3D.new()
+	plane.mesh = PlaneMesh.new()
+	plane.material_override = _material("swirl")
+	plane.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	root.add_child(plane)
+	_drops(root, Vector3.ZERO, 1.0, 1.0)
+	return root
+
+
 static func _drops(root: Node3D, at: Vector3, radius: float, height: float) -> void:
 	var p := CPUParticles3D.new()
-	var dot := SphereMesh.new()
-	dot.radius = 0.09
-	dot.height = 0.18
-	dot.radial_segments = 4
-	dot.rings = 2
-	var look := StandardMaterial3D.new()
-	look.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	look.albedo_color = FOAM
-	dot.material = look
-	p.mesh = dot
+	p.mesh = _drop_mesh()
 	p.one_shot = true
 	p.emitting = false
 	p.explosiveness = 0.9
@@ -179,16 +227,7 @@ static func dragged(world: World, telegraph: Dictionary) -> void:
 static func _chain(world: World, from: Vector3, to: Vector3) -> void:
 	var chain := Node3D.new()
 	world.fx_root().add_child(chain)
-	var link := TorusMesh.new()
-	link.inner_radius = 0.13
-	link.outer_radius = 0.27
-	link.rings = 8
-	link.ring_segments = 5
-	var look := StandardMaterial3D.new()
-	look.albedo_color = IRON
-	look.metallic = 0.7
-	look.roughness = 0.45
-	link.material = look
+	var link := _link_mesh()
 	var way := to - from
 	var count := int(way.length() / 0.42)
 	var along := way.normalized()
@@ -227,10 +266,12 @@ static func swirl(telegraph: Dictionary, node: Node3D) -> void:
 ## EnemyDef.death_view: the sea closes over it, in bursts, as its own death clip lets it down.
 static func sinking(world: World, death: Dictionary) -> bool:
 	var at: Vector3 = death.position
-	var tree := world.get_tree()
 	for i in 9:
-		tree.create_timer(0.35 * i + 0.4, false).timeout.connect(func() -> void:
-			if not is_instance_valid(world) or world.fx_root() == null:
+		# The world's own tween: it goes with the match, where a timer of the tree would outlive it.
+		var wait := world.create_tween()
+		wait.tween_interval(0.35 * i + 0.4)
+		wait.tween_callback(func() -> void:
+			if world.fx_root() == null:
 				return
 			var a := TAU * i * 0.382
 			spout(world, at + Vector3(sin(a), 0.0, cos(a)) * (1.5 + 0.3 * i), 2.2 + 0.25 * i, 3.0 + 0.35 * i))

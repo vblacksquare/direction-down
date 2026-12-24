@@ -103,6 +103,8 @@ var _view: TerrainView
 var _scatter: LevelScatter
 var _vista: LevelVista
 var _sun: DirectionalLight3D
+## The second light of an air that asks for one (fill_energy), null until then.
+var _fill: DirectionalLight3D
 var _sky_mat: ShaderMaterial
 ## The volumetric fog's volumes, once built.
 var _mist: Array[Node] = []
@@ -156,10 +158,11 @@ func build(run_seed: int, with_visuals: bool, info: Dictionary = {}, spread: boo
 	var told := false
 	if prep == null:
 		prep = LevelPrep.new(run_seed, str(info.get("planet", "")), rules)
-		var own := own_layout(planet, run_seed, pieces, rules)
+		var threaded := planet != null and planet.generator_threaded
+		var own: LevelGenerator.Layout = null if threaded else own_layout(planet, run_seed, pieces, rules)
 		var shape := planet.shape if planet else Callable()
 		if _spread:
-			told = own == null
+			told = own == null and not threaded
 			var total := int(rules.map_blocks) + 2 * int(rules.ring_blocks)
 			var ring := int(rules.ring_blocks)
 			prep.start(pieces, shape, true, func(placements: Array[Dictionary]) -> void:
@@ -169,7 +172,7 @@ func build(run_seed: int, with_visuals: bool, info: Dictionary = {}, spread: boo
 	_prep = prep
 	while _spread and not prep.done():
 		Perf.step()
-		await get_tree().process_frame
+		await _next_frame()
 	Perf.step("level: layout ready")
 	prep.finish()
 	_prep = null
@@ -193,9 +196,11 @@ func build(run_seed: int, with_visuals: bool, info: Dictionary = {}, spread: boo
 	if _visuals:
 		await _begin_step(0.9)
 		_run_seed = run_seed
-		air = LevelAtmosphere.complete(planet.atmosphere if planet else {})
+		var mood := str(info.get("mood", ""))
+		air = LevelAtmosphere.complete(PlanetMoodDef.air_of(planet, mood))
 		air = LevelAtmosphere.complete(Hooks.emit("level.atmosphere", {"level": self, "air": air, "seed": run_seed,
-			"stage": info.get("stage", 0), "planet": planet.id if planet else "", "data": info.get("data", {})}).air)
+			"stage": info.get("stage", 0), "planet": planet.id if planet else "", "mood": mood,
+			"data": info.get("data", {})}).air)
 		Perf.step("level: air and ground colours")
 		LevelTextures.follow_planet()
 		GroundColors.use(air)
@@ -234,7 +239,7 @@ func _fetch(paths: PackedStringArray) -> Array[Resource]:
 	for path in paths:
 		while ResourceLoader.load_threaded_get_status(path) == ResourceLoader.THREAD_LOAD_IN_PROGRESS:
 			Perf.step()
-			await get_tree().process_frame
+			await _next_frame()
 		var got := ResourceLoader.load_threaded_get(path)
 		if got:
 			out.append(got)
@@ -247,7 +252,7 @@ func _begin_step(share: float) -> void:
 	step_begun.emit(share)
 	if _spread:
 		Perf.step()
-		await get_tree().process_frame
+		await _next_frame()
 		_rested_at = Time.get_ticks_msec()
 
 
@@ -256,9 +261,18 @@ func _rest() -> void:
 	if _spread and (LoadBudget.spent() if _visuals else Time.get_ticks_msec() - _rested_at >= FRAME_WORK_MS):
 		var doing: String = Perf.steps[-1][1] if Perf.tracing and not Perf.steps.is_empty() else ""
 		Perf.step()
-		await get_tree().process_frame
+		await _next_frame()
 		Perf.step(doing)
 		_rested_at = Time.get_ticks_msec()
+
+
+## A frame goes by. A level taken off the screen while it is built (the server is gone, the match is over) is about to
+## be freed, and nothing of it may go on: it waits for frames until it is gone.
+func _next_frame() -> void:
+	var tree := Engine.get_main_loop() as SceneTree
+	await tree.process_frame
+	while not is_inside_tree():
+		await tree.process_frame
 
 
 ## Left while it was being built: the thread is waited for.
@@ -471,7 +485,8 @@ func apply_graphics() -> void:
 	_env.glow_enabled = bool(Settings.values.bloom)
 	Graphics.apply_sun(_sun, SUN_SHADOW_DISTANCE, DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS)
 	if _sky_mat:  # null: a mod's sky is not a shader
-		_sky_mat.set_shader_parameter("planet_radius", air.planet_radius if _far_scenery() else 0.0)
+		_sky_mat.set_shader_parameter("planet_radius",
+			air.planet_radius if _far_scenery() or air.planet_ring.a > 0.0 else 0.0)
 	if _far_scenery() and _vista == null:
 		Perf.step("level: vista")
 		_vista = LevelVista.new()
@@ -527,6 +542,8 @@ func _turn_air() -> void:
 	_env.ambient_light_color = haze.lerp(light, 0.25)
 	_env.ambient_light_sky_contribution = 1.0 - turned
 	_env.ambient_light_energy = air.ambient_energy * lerpf(1.0, 0.7, turned)
+	if _fill:
+		_fill.light_energy = air.fill_energy * lerpf(1.0, 0.55, turned)
 	var fog: Color = air.fog_color.lerp(air.fog_color_lost, _fog_amount)
 	_env.fog_light_color = fog.lerp(haze, turned)
 	_env.volumetric_fog_albedo = air.mist_color.lerp(haze, turned)
@@ -883,12 +900,18 @@ func _build_visuals(pieces: Array[LevelPieceDef], run_seed: int) -> void:
 	land.build(layout)
 	add_child(land)
 	Perf.step("level: piece visuals")
+	var stood: Array[Node3D] = []
 	for pl: Dictionary in layout.placements:
 		if pl.kind != "piece":
 			continue
 		var piece: LevelPieceDef = by_id.get(pl.id, LevelBuiltinPieces.flat())
-		_piece_visual(piece, pl)
+		var node := _piece_visual(piece, pl)
+		if node:
+			stood.append(node)
 		await _rest()
+	if PlanetDef.current and PlanetDef.current.merge_pieces:
+		Perf.step("level: merge pieces")
+		await LevelMerge.merge(self, stood, _rest if _spread else Callable())
 	Perf.step("level: layout models and boxes")
 	for m: Dictionary in layout.models:
 		var scene := ModFiles.scene(str(m.path))
@@ -919,7 +942,7 @@ func _structure_sites(by_id: Dictionary) -> Array[Vector3]:
 ## What stands on a piece: its model, turned and lifted onto the relief (a `terrain` node in it is ignored);
 ## without a model, its props drawn as plain boxes. When the river or a crater took the piece's props
 ## (`props` false, and its boxes are gone) its props model is left out, so what is seen is what collides.
-func _piece_visual(piece: LevelPieceDef, pl: Dictionary) -> void:
+func _piece_visual(piece: LevelPieceDef, pl: Dictionary) -> Node3D:
 	var center: Vector3 = pl.center
 	var lift := Vector3(0.0, pl.lift, 0.0)
 	var scene := _scene_of(piece)
@@ -936,12 +959,13 @@ func _piece_visual(piece: LevelPieceDef, pl: Dictionary) -> void:
 			for child in node.get_children():
 				if not String(child.name).ends_with("_decor"):
 					child.free()
-		return
+		return node
 	if not pl.props:
-		return
+		return null
 	var color: Color = air.structure_color if piece.has_tag(LevelPieceDef.TAG_STRUCTURE) else air.rock_color
 	for b: Array in piece.rotated_boxes(pl.rot):
 		_draw_box(center + lift + Vector3(b[0], b[1], b[2]), Vector3(b[3], b[4], b[5]), color)
+	return null
 
 
 func _draw_box(at: Vector3, size: Vector3, color: Color) -> void:
@@ -978,6 +1002,9 @@ func _environment() -> void:
 	# The world in the sky stands opposite the sun's azimuth, a good way up, half lit.
 	var planet_dir := Vector3(-to_sun.z, 0.0, to_sun.x).normalized() * 0.86 + Vector3(0.0, 0.5, 0.0)
 	_sky_mat.set_shader_parameter("planet_dir", planet_dir.normalized())
+	# Where a storm comes from and a strip of light lies: the side of the sea, else the sun's.
+	var side := Vector3(layout.sea.x, 0.0, layout.sea.y) if layout.sea != Vector2.ZERO else Vector3(to_sun.x, 0.0, to_sun.z)
+	_sky_mat.set_shader_parameter("side", side.normalized())
 	var sky := Sky.new()
 	sky.sky_material = _sky_mat
 	sky.radiance_size = Sky.RADIANCE_SIZE_64
@@ -1020,6 +1047,23 @@ func _environment() -> void:
 	add_child(_sun)
 
 
+## Client: the light of the shaded side (LevelAtmosphere.fill_energy), from across the sun.
+func _show_fill() -> void:
+	if _fill == null:
+		if air.fill_energy <= 0.0:
+			return
+		_fill = DirectionalLight3D.new()
+		_fill.name = "Fill"
+		_fill.light_specular = 0.0
+		# The sky draws one sun.
+		_fill.sky_mode = DirectionalLight3D.SKY_MODE_LIGHT_ONLY
+		add_child(_fill)
+	_fill.rotation = Vector3(deg_to_rad(air.fill_pitch), deg_to_rad(air.sun_yaw + 180.0), 0.0)
+	_fill.light_color = air.fill_color
+	_fill.light_energy = air.fill_energy
+	_fill.visible = air.fill_energy > 0.0
+
+
 ## Client: from now on the air is this (LevelAtmosphere fields; the weather changes it). The haze follows in
 ## update_outside. The sun stays where it is. `with_sky` false leaves the sky as it was: painting it lights the scene anew.
 func show_air(p_air: Dictionary, with_sky: bool = true) -> void:
@@ -1028,6 +1072,8 @@ func show_air(p_air: Dictionary, with_sky: bool = true) -> void:
 		return
 	_sun.light_color = air.sun_color
 	_sun.light_energy = air.sun_energy
+	_sun.shadow_opacity = air.shadow_opacity
+	_show_fill()
 	_env.ambient_light_energy = air.ambient_energy
 	_env.tonemap_exposure = air.exposure
 	_env.adjustment_saturation = air.saturation
@@ -1045,6 +1091,7 @@ func show_air(p_air: Dictionary, with_sky: bool = true) -> void:
 	if with_sky and _sky_mat:
 		for p: String in LevelAtmosphere.SKY:
 			_sky_mat.set_shader_parameter(p, air[LevelAtmosphere.SKY[p]])
+	GroundColors.mist(air)
 	_turn_air()
 
 

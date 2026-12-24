@@ -19,6 +19,8 @@ func _refresh() -> void:
 	Modal.clear(body)
 	add_text(tr("MODS_HINT"))
 	add_text(tr("MODS_TRUST"), UiStyle.gold)
+	if Net.has_arg(ModStart.SKIP_ARG):
+		add_text(tr("MODS_SKIPPED"), UiStyle.gold)
 	catalogue.add_tools()
 	var problems := Mods.requirement_problems()
 	for i in Mods.discovered.size():
@@ -29,9 +31,16 @@ func _refresh() -> void:
 		var reason: Array = problems.get(Mods.discovered[i].id, [])
 		if not reason.is_empty():
 			add_text(tr("MODS_REFUSED") % [Mods.discovered[i].name, tr(reason[0]) % reason.slice(1)], UiStyle.gold)
+		# What went wrong in it, the checker's words: file and line are for its author.
+		for line: String in Mods.problems_of(Mods.discovered[i].id).slice(0, 3):
+			add_text(tr("MODS_PROBLEM") % line, UiStyle.gold)
+	if Mods.discovered.all(func(info: ModInfo) -> bool: return info.id == Mods.CORE_ID):
+		add_text(tr("MODS_NONE_YET"), UiStyle.text_dim).name = "NoMods"
 	var conflicts := Mods.file_conflicts()
 	for path: String in conflicts:
 		add_text(catalogue.conflict(path, conflicts[path]), UiStyle.gold)
+	for clash: Array in Mods.definition_conflicts():
+		add_text(tr("MODS_BOTH_CHANGE") % [", ".join(PackedStringArray(clash[2])), clash[0], clash[1]], UiStyle.gold)
 	Hooks.emit("mods.page", {"screen": self, "box": body, "buttons": buttons})
 
 

@@ -170,6 +170,8 @@ var _jolts: Dictionary = {}  # slot -> [gen, seconds since the blow, direction, 
 ## boss, and most matches never see them; until then their materials hold _no_frames.
 var _unloaded: Dictionary = {}
 var _no_frames: ImageTexture
+## Of those, the ones being unpacked on a worker thread, type -> {"task", "out": [Image]}.
+var _loading: Dictionary = {}
 var _holds: Dictionary = {}  # slot -> seconds its animation still stands (hit stop)
 ## A horde (HORDE_FROM): who draws those with nothing going on (null without visuals), whether there is one, the slots
 ## drawn here all the same, where everyone is, and a bit per slot with an entry in cur.
@@ -238,10 +240,14 @@ func level_changed(level: Level) -> void:
 
 
 ## Whether an enemy may come on a level of `planet`: anything but a boss that waits on another planet (a mini-boss comes
-## like the rest). A planet that names no boss has those no planet names.
+## like the rest). A planet that names no boss has those no planet names; a boss that names its planets ("planets") comes
+## to those alone.
 static func comes_to(def: EnemyDef, planet: PlanetDef) -> bool:
 	if def.bought():
 		return true
+	var only: Array = def.boss.get("planets", [])
+	if not only.is_empty():
+		return planet != null and (planet.id in only or def.id in planet.bosses)
 	if planet and not planet.bosses.is_empty():
 		return def.id in planet.bosses
 	for other: PlanetDef in Content.planets.values():
@@ -259,16 +265,40 @@ func waiting_for(planet: PlanetDef) -> Array[EnemyAnim]:
 	return out
 
 
-## Loads at once the animation of an enemy the level did not expect: a boss called from another planet.
+## Loads the animation of an enemy the level did not expect: a boss called from another planet. It is unpacked on a
+## worker thread and put to use a moment later (_process); till then that enemy is not drawn. Its arrival takes longer.
 func need(def_id: String) -> void:
 	for type: int in _unloaded.keys():
 		if _defs[type].id == def_id:
+			_load_later(type)
+
+
+func _load_later(type: int) -> void:
+	if _loading.has(type):
+		return
+	var anim: EnemyAnim = _unloaded[type]
+	var out: Array = [null]
+	_loading[type] = {"out": out, "task": WorkerThreadPool.add_task(func() -> void: out[0] = Models.vat_image(anim),
+		false, "boss animation")}
+
+
+## What the worker threads have unpacked, made a texture of and put into the materials.
+func _take_loaded() -> void:
+	for type: int in _loading.keys():
+		if WorkerThreadPool.is_task_completed(_loading[type].task):
 			_load_animation(type)
 
 
+## Now, waiting for the thread if one is at it: behind a loading screen.
 func _load_animation(type: int) -> void:
 	var anim: EnemyAnim = _unloaded[type]
 	_unloaded.erase(type)
+	if _loading.has(type):
+		var work: Dictionary = _loading[type]
+		_loading.erase(type)
+		WorkerThreadPool.wait_for_task_completion(work.task)
+		if work.out[0]:
+			Models.prepared_vat[anim.data_path] = ImageTexture.create_from_image(work.out[0])
 	var texture := Models.vat_texture(anim)
 	if texture == null:
 		return
@@ -281,16 +311,15 @@ func _load_animation(type: int) -> void:
 				(material as ShaderMaterial).set_shader_parameter("vat_texture", texture)
 
 
-func setup(with_visuals: bool, level: Level) -> void:
-	_level = level
-	_visuals = with_visuals
-	_defs = EnemyWorld.type_table()
-	_elites = EliteDef.table()
-	LookView.forget()  # another match may come with other looks
-	for def in _defs:
-		_climbs.append(def.climbs)
-	if not _visuals:
-		return
+## Left while at work: the threads are waited for.
+func _exit_tree() -> void:
+	for work: Dictionary in _loading.values():
+		WorkerThreadPool.wait_for_task_completion(work.task)
+	_loading.clear()
+
+
+## The shader of the bodies, made once.
+static func _body_shader() -> Shader:
 	if _shader == null:
 		_shader = Shader.new()
 		_shader.code = """
@@ -336,11 +365,39 @@ void fragment() {
 	SPECULAR = 0.0;
 }
 """
+	return _shader
+
+
+## A body or neon material as the enemies are drawn with, for whoever shows one outside a match (the journal).
+static func body_material(albedo: float, glow: float) -> ShaderMaterial:
+	var mat := ShaderMaterial.new()
+	mat.shader = _body_shader()
+	mat.set_shader_parameter("albedo", albedo)
+	mat.set_shader_parameter("glow", glow)
+	mat.set_shader_parameter("rim_light", 0.35)
+	return mat
+
+
+## `rest`, if given, is awaited between one type's layers and the next's and may let a frame be drawn: then this has
+## to be awaited too (a level loading behind the screen).
+func setup(with_visuals: bool, level: Level, rest: Callable = Callable()) -> void:
+	_level = level
+	_visuals = with_visuals
+	_defs = EnemyWorld.type_table()
+	_elites = EliteDef.table()
+	LookView.forget()  # another match may come with other looks
+	for def in _defs:
+		_climbs.append(def.climbs)
+	if not _visuals:
+		return
+	_body_shader()
 	# Models: dark body that only hints at the type colour, and bright "neon" parts.
 	var body := _material(0.06, 0.03)
 	var neon := _material(0.3, 1.0)
 	var plain := _material(0.25, 0.35)
 	for def in _defs:
+		if rest.is_valid():
+			await rest.call()
 		var mm := MultiMesh.new()
 		mm.transform_format = MultiMesh.TRANSFORM_3D
 		mm.use_colors = true
@@ -406,6 +463,8 @@ void fragment() {
 		_steadies.append(anim != null and def.fly_height <= 0.0 and def.bearings.is_empty() and def.charge.is_empty()
 			and not def.view.is_valid())
 		_run_clips.append(anim.clip("run") if anim and anim.has_own("run") else null)
+	if rest.is_valid():
+		await rest.call()
 	_horde = EnemyHordeView.new()
 	add_child(_horde)
 
@@ -435,11 +494,7 @@ func _mark() -> Array:
 
 
 func _material(albedo: float, glow: float) -> ShaderMaterial:
-	var mat := ShaderMaterial.new()
-	mat.shader = _shader
-	mat.set_shader_parameter("albedo", albedo)
-	mat.set_shader_parameter("glow", glow)
-	mat.set_shader_parameter("rim_light", 0.35)
+	var mat := body_material(albedo, glow)
 	_set_elite_colors(mat)
 	return mat
 
@@ -1067,6 +1122,8 @@ func _process(delta: float) -> void:
 		apply_graphics()
 	if not _visuals:
 		return
+	if not _loading.is_empty():
+		_take_loaded()
 	var t0 := Perf.begin()
 	burning.clear()
 	coiled.clear()
@@ -1148,7 +1205,8 @@ func _process(delta: float) -> void:
 			continue
 		var y := lerp_angle(c[6], c[3], a)
 		if _unloaded.has(t):  # a mod brought it where it does not wait
-			_load_animation(t)
+			_load_later(t)
+			continue
 		var mm := _layers[t].multimesh
 		var n := counts[t]
 		if n >= mm.instance_count:
@@ -1520,11 +1578,24 @@ func _draw_figures(counts: Array[int], burnt_counts: Array[int], delta: float) -
 			continue
 		var t := figure.type
 		if _unloaded.has(t):
-			_load_animation(t)
+			_load_later(t)
+			continue
 		var data := figure.frames
+		var yaw := figure.yaw
 		if figure.cast.name != "":
 			var anim := _anims[t]
+			# (a boss's animation may still be unpacking when the fight's state names it)
+			if anim == null or not anim.clips.has(figure.cast.name):
+				continue
 			var pose := CastAnim.at(anim, figure.cast.name, figure.cast.windup, 0.0, figure.cast.time)
+			if figure.prelude != "":
+				var first: EnemyAnim.Clip = anim.clips[figure.prelude]
+				if figure.cast.time < first.duration():
+					pose = [first, figure.cast.time]
+				if not is_nan(figure.turn_from):
+					# It turns to whoever woke it once it is up off the ground.
+					yaw = lerp_angle(figure.turn_from, figure.yaw, smoothstep(first.duration() * 0.8,
+						first.duration() * 1.5, figure.cast.time))
 			if pose.is_empty():  # over: it holds its last pose
 				var clip: EnemyAnim.Clip = anim.clips[figure.cast.name]
 				pose = [clip, clip.duration()]
@@ -1533,7 +1604,7 @@ func _draw_figures(counts: Array[int], burnt_counts: Array[int], delta: float) -
 		var look := _look_of(figure.slot, figure.gen) if _worn else null
 		var size := _elite_scale(figure.elite) * figure.size * (look.scale if look else 1.0)
 		var shown := EnemyVeil.shown(_eye, _watched, _watched_size, figure.at, _defs[t].radius * size,
-			_defs[t].height * size) if _veil_reach > 0.0 else 1.0
+			_defs[t].height * size) if _veil_reach > 0.0 and not figure.dormant and figure.prelude == "" else 1.0
 		var burnt := figure.burnt()
 		var burns := burnt > 0.0 or shown < 1.0
 		data.a = EnemyBurn.data(figure.elite, burnt) if burns else float(figure.elite)
@@ -1542,7 +1613,7 @@ func _draw_figures(counts: Array[int], burnt_counts: Array[int], delta: float) -
 		if n >= mm.instance_count:
 			mm.instance_count = mm.instance_count * 2
 		var at := figure.at
-		var upright := Basis(Vector3.UP, figure.yaw) * Basis(Vector3.RIGHT, figure.tilt)
+		var upright := Basis(Vector3.UP, yaw) * Basis(Vector3.RIGHT, figure.tilt)
 		if figure.corpse and _jolts.has(figure.slot) and _jolts[figure.slot][0] == figure.gen:
 			var jolt := _jolted(figure.slot, figure.gen, t, delta, figure.size)
 			at += jolt[0]
@@ -1831,17 +1902,47 @@ func _still(anim: EnemyAnim) -> Color:
 
 
 ## An enemy of type `def_id` is on its way to `at`, there in `windup` seconds: shows it coming, if its model
-## has a clip `anim_name` for that. land() hands the animation on to the enemy.
-func arrive(def_id: String, anim_name: String, at: Vector3, yaw: float, windup: float) -> void:
+## has a clip `anim_name` for that. land() hands the animation on to the enemy. `prelude`: a clip it starts with,
+## getting up from where it slept (lie), facing `lay` until then; the figure that lay there is the one that gets up.
+func arrive(def_id: String, anim_name: String, at: Vector3, yaw: float, windup: float, prelude: String = "",
+		lay: float = NAN) -> void:
 	for t in _anims.size():
 		if _defs[t].id == def_id and _anims[t] and _anims[t].clips.has(anim_name):
-			var figure := EnemyCasts.Figure.new()
+			var figure: EnemyCasts.Figure
+			for other in casts.figures:
+				if other.dormant and other.type == t and other.at.distance_to(at) < 2.0:
+					figure = other
+			if figure == null:
+				figure = EnemyCasts.Figure.new()
+				casts.figures.append(figure)
+			figure.dormant = false
 			figure.type = t
 			figure.at = at
 			figure.yaw = yaw
+			figure.turn_from = lay
+			figure.prelude = prelude if _anims[t].clips.has(prelude) else ""
 			figure.size = Dials.of("enemy_size")
 			figure.cast = EnemyCasts.make(anim_name, windup)
-			casts.figures.append(figure)
+
+
+## A boss asleep where it will arrive, holding the last frame of its clip `anim_name` (which plays again whenever the
+## figure's cast time is set back to 0). Returns the figure, for arrive() to wake; null without such a clip.
+func lie(def_id: String, anim_name: String, at: Vector3, yaw: float) -> EnemyCasts.Figure:
+	need(def_id)
+	# (_anims is filled a type a frame while a match loads: it is asked again on the next one.)
+	for t in _anims.size():
+		if _defs[t].id != def_id or not _anims[t]:
+			continue
+		var figure := EnemyCasts.Figure.new()
+		figure.type = t
+		figure.at = at
+		figure.yaw = yaw
+		figure.size = Dials.of("enemy_size")
+		figure.dormant = true
+		figure.cast = EnemyCasts.make(anim_name, 1e9, 0.0, 1e6)
+		casts.figures.append(figure)
+		return figure
+	return null
 
 
 ## The arriving figure nearest to `at` (null: every one) is the enemy in `slot`.

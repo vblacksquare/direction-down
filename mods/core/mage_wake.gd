@@ -49,6 +49,13 @@ static func play(parent: Node3D, args: Dictionary) -> Node:
 	var wake := new()
 	wake._player = args.get("player")
 	parent.add_child(wake)
+	if args.has("warmup"):
+		# Nobody to follow: the ribbons and the embers are only drawn, so that the renderer makes ready for them.
+		wake._ribbons.visible = true
+		for embers: Node3D in wake.find_children("*", "MultiMeshInstance3D", false, false):
+			embers.top_level = false  # drawn where the warm-up looks
+			embers.position = Vector3.ZERO
+		wake.set_process(false)
 	return wake
 
 

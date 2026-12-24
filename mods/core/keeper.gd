@@ -36,6 +36,7 @@ func _init(p_api: ModApi) -> void:
 
 func register() -> void:
 	_sounds()
+	api.vfx({"id": "keeper_warm", "play": KeeperFx.warm})
 	_shapes()
 	_attacks()
 	_items()

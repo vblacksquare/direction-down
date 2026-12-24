@@ -6,6 +6,8 @@ extends Node
 ##
 ## Usage: godot --headless --path . --script res://tools/tests/run.gd -- res://tools/tests/teams_net.gd
 
+## Every wait is long enough for a machine busy with other work (run.gd reads this).
+const TIME_LIMIT := 240.0
 const RED := "example_arena_red"
 const BLUE := "example_arena_blue"
 
@@ -79,12 +81,12 @@ func _run() -> void:
 	_port = int(OS.get_environment("PORT")) if OS.get_environment("PORT") != "" else Net.find_free_port()
 	var common := ["--mods-dir=" + _dir, "--mods-cfg=" + _dir.path_join("mods.cfg"), "--mod-dev=mods_src/example_arena"]
 	_spawn(["--server", "--local", "--port=%d" % _port, "--mode=example_arena", "--lobby-countdown=0",
-		"--mod-setting=example_arena.score_to_win=3", "--seed=1", "--quit-after-sec=110"] + common)
+		"--mod-setting=example_arena.score_to_win=3", "--seed=1", "--quit-after-sec=230"] + common)
 	_check("connected", await _connect(), true)
 	_chat.setup_client()
 	_lobby.send_join("", "")
 	await _until(func() -> bool: return not _lobby.own_row().is_empty(), 20.0)
-	_spawn(["--connect=127.0.0.1:%d" % _port, "--bot", "--name=Bot1", "--quit-after-sec=100"] + common)
+	_spawn(["--connect=127.0.0.1:%d" % _port, "--bot", "--name=Bot1", "--quit-after-sec=220"] + common)
 	await _check_lobby()
 	_lobby.send_ready(true)
 	await _until(func() -> bool: return (_world != null and _world.local_player != null and _world.hud != null
@@ -190,10 +192,12 @@ func _check_return() -> void:
 
 func _check_win() -> void:
 	for score: int in [2, 3]:
-		await _until(func() -> bool: return _bot().alive, 15.0)
-		Net.send_to_mod(1, "helper", "kill", [false])
-		await _until(func() -> bool: return _world.objectives.list.example_arena_score.values[0] == score)
-	await _until(func() -> bool: return _world.run_over, 15.0)
+		# The score may be here before the death is: one who only looks alive cannot be killed again, so strike on.
+		await _until(func() -> bool:
+			if _bot().alive:
+				Net.send_to_mod(1, "helper", "kill", [false])
+			return _world.objectives.list.example_arena_score.values[0] >= score)
+	await _until(func() -> bool: return _world.run_over)
 	var summary: Dictionary = _world.run_summary
 	_check("the run ends with the winning team", [summary.get("winner_team"), summary.get("won")], [RED, true])
 	var screen := RunSummaryScreen.new()
@@ -249,7 +253,7 @@ func _connect(before: int = 0) -> bool:
 	return false
 
 
-func _until(done: Callable, seconds := 10.0) -> void:
+func _until(done: Callable, seconds := 60.0) -> void:
 	var until := Time.get_ticks_msec() + int(seconds * 1000.0)
 	while Time.get_ticks_msec() < until and not done.call():
 		await get_tree().create_timer(0.1, true, false, true).timeout

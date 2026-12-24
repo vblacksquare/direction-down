@@ -26,8 +26,9 @@ import level_blocks as lb  # noqa: E402
 
 PLANET1_OUT = "mods/core/level/planet1/scenes"
 COAST_OUT = "mods/core/level/ashen_coast/scenes"
-# Scenes are seen from afar against dark ground: their stone is a little lighter than the towers'.
-LIGHTER = 1.22
+# Scenes are seen from afar against dark ground and pale haze: their stone is lighter than the towers', or it reads
+# as a black cut-out.
+LIGHTER = 1.45
 
 
 # ---------------------------------------------------------------------------------------------------------
@@ -89,7 +90,7 @@ def stele(p, cx, cz, wx, wz, height, lean=(0.0, 0.0), yaw=0.0, taper=0.72, seed=
     if band and height > 2.4:
         # A collar of pale stone that stands out from the shaft and catches the light.
         collar = [at(0.74, 1.14), at(0.82, 1.14)]
-        _storey(p, collar[0], collar[1], mat, rng, lb.TONE_EDGE, lb.TONE_EDGE)
+        _storey(p, collar[0], collar[1], mat, rng, lb.TONE_EDGE * 1.6, lb.TONE_EDGE)
         _box_round(p, collar)
 
 
@@ -382,11 +383,87 @@ def basalt_low(seed):
     return build
 
 
+# ---------------------------------------------------------------------------------------------------------
+# Vistas: two blocks by two, one big subject seen from far off (tag "vista")
+# ---------------------------------------------------------------------------------------------------------
+
+def vista_grove(seed):
+    """A dead grove: trees of very different heights standing close, their fallen ones among them."""
+    def build(f, p):
+        trees = ((-1.0, -1.5, 13.0), (2.8, 0.6, 9.5), (-4.6, 1.2, 8.0), (0.6, 4.2, 6.0), (5.6, -3.4, 7.2),
+                 (-6.2, -4.0, 5.0), (6.4, 4.6, 4.4), (-3.0, 6.0, 3.8))
+        for i, (x, z, h) in enumerate(trees):
+            dead_tree(p, x, z, h, seed + i, tint=0.95)
+        fallen(p, 1.6, -5.6, 0.2, [3.6, 1.8], 0.9, seed=seed + 20, mat="rock_brown")
+        p.rock(-6.6, 4.6, 2.2, 2.0, 1.1)
+        p.rock(3.0, 6.8, 1.6, 1.4, 0.7)
+        stalks(p, -2.0, -5.0, 26, 3.4, 2.1, seed + 21)
+        stalks(p, 3.8, 3.4, 22, 3.0, 1.7, seed + 22)
+        return mound(f, seed, r=8.5, height=0.3)
+    return build
+
+
+def vista_wall(seed):
+    """What is left of a gate of the ancients: two high posts, the arch between them, chains, the wall running on."""
+    def build(f, p):
+        stele(p, -5.2, 0.0, 2.2, 1.6, 11.5, taper=0.82, seed=seed, slant=(0.5, 0.2))
+        stele(p, 1.2, 0.0, 2.2, 1.6, 9.0, taper=0.84, seed=seed + 1, slant=(-1.2, 0.3))
+        arch = [(-4.6, 9.8, 0.0), (-3.6, 11.5, 0.0), (-2.0, 12.3, 0.0), (-0.3, 11.6, 0.0), (0.6, 9.9, 0.0)]
+        lb.sweep(p.aerial, arch, [0.75, 0.66, 0.6, 0.5, 0.34], 4, "native_stone", tint=1.5)
+        lb.cable(p.aerial, (-3.6, 10.9, 0.0), (-0.4, 11.0, 0.0), 3.4, 0.12, 9, "native_metal")
+        lb.cable(p.aerial, (-4.4, 9.0, 0.45), (-7.8, 2.6, 2.6), 1.8, 0.1, 7, "native_metal")
+        lb.sweep(p.aerial, [(-2.0, 7.7, 0.0), (-1.9, 5.6, 0.0), (-2.05, 3.9, 0.0)], [0.09, 0.09, 0.09], 4, "native_metal")
+        lb.box_part(p.aerial, [-2.05, 3.55, 0.0, 0.55, 0.7, 0.55], "native_metal", 0.1, p.rng)
+        p.structure_pad(5.8, 0.0, 3.4, 1.1)
+        lb.wall_run(p, "x", 0.0, 2.6, 8.8, 1.0, [(1.3, 5.6), (1.1, 3.9), (1.3, 4.6), (1.1, 2.2), (1.4, 1.1)], glow_above=99.0)
+        fallen(p, -1.4, 4.6, -0.3, [2.8, 1.8, 1.0], 1.2, seed=seed + 2)
+        lb.rubble(p, 2.4, -4.0, 4, 2.6, 1.4, 0.6, 1.4, 0.9, avoid=[(2.0, 0.0, 17.0, 2.2)])
+        stalks(p, -6.0, -3.6, 18, 2.2, 1.8, seed + 3)
+        return mound(f, seed, r=9.0, height=0.2)
+    return build
+
+
+def vista_ridge(seed):
+    """A ridge of rock that hides what is behind it: leaning blades from waist to thirteen metres high."""
+    def build(f, p):
+        blades = ((-6.0, 1.8, 3.6, 2.2, 6.0), (-3.0, 0.8, 4.2, 2.4, 10.0), (0.2, -0.2, 4.6, 2.6, 13.5),
+                  (3.4, -0.6, 4.0, 2.2, 9.0), (6.0, -1.8, 3.4, 2.0, 5.4), (-1.0, -2.6, 2.6, 1.8, 6.4))
+        for i, (x, z, wx, wz, h) in enumerate(blades):
+            stele(p, x, z, wx, wz, h, lean=(1.0 + 0.1 * i, 0.2), yaw=-0.25 + 0.06 * i, taper=0.4, seed=seed + i,
+                  mat="rock", slant=(1.6, 0.4), band=False)
+        for x, z, sx, sz, sy in ((-7.6, 4.0, 2.6, 2.2, 1.6), (2.2, 3.4, 3.0, 2.4, 2.0), (6.8, 2.0, 2.0, 1.8, 1.1),
+                                 (-4.6, -3.8, 2.4, 2.0, 1.3), (4.4, -5.0, 1.8, 1.6, 0.9)):
+            p.rock(x, z, sx, sz, sy)
+        stalks(p, -2.0, 5.4, 22, 3.0, 1.4, seed + 10)
+        return mound(f, seed, r=9.0, height=0.45)
+    return build
+
+
+def vista_ribs(seed):
+    """The ribs of something huge, half sunk in the plain."""
+    def build(f, p):
+        p.structure_pad(0.0, 0.0, 7.8, 1.0)
+        p.solid_box(0.0, 0.0, 14.0, 0.9, -0.05, 0.6, "bone", bevel=0.2)
+        coast.ribs(p.aerial, -6.6, 6.6, 7, 4.6, 9.0, seed, keel_y=0.5, mat="bone", thick=0.42, broken=0.3)
+        for i in range(7):
+            x = -6.6 + i * 2.2
+            for z in (-3.6, 3.6):
+                p.solid_box(x, z, 0.7, 0.9, -0.05, 1.1, "bone", bevel=0.2)
+        stele(p, 7.3, 0.4, 1.6, 1.6, 3.2, lean=(0.5, 0.0), taper=0.7, seed=seed + 1, mat="bone", band=False)
+        stalks(p, -4.0, 6.4, 22, 2.8, 1.6, seed + 2)
+        stalks(p, 3.0, -6.6, 18, 2.4, 1.4, seed + 3)
+        return mound(f, seed, r=9.0, height=0.25)
+    return build
+
+
 PLANET1 = (("scene_stones_a", stones_three(3101)), ("scene_stones_b", stone_broad(3102)),
            ("scene_column_a", column_fallen(3103)), ("scene_gate_a", gate_posts(3104)),
            ("scene_wall_a", wall_window(3105)), ("scene_paving_a", paving_torn(3106)),
            ("scene_outcrop_a", outcrop_blade(3107)), ("scene_outcrop_b", outcrop_tree(3108)),
            ("scene_trees_a", tree_pair(3109)), ("scene_stair_a", broken_stair(3110)))
+
+VISTAS = (("vista_grove", vista_grove(3301)), ("vista_wall", vista_wall(3302)),
+          ("vista_ridge", vista_ridge(3303)), ("vista_ribs", vista_ribs(3304)))
 
 COAST = (("ac_scene_posts_a", mooring_posts(3201)), ("ac_scene_boat_a", boat_bones(3202)),
          ("ac_scene_basalt_a", basalt_cluster(3203)), ("ac_scene_drift_a", driftwood_tree(3204)),
@@ -402,12 +479,14 @@ def dim_salt(m, ground, seed, moss=0.5):
         m.col = [(r * 0.56, g * 0.57, b * 0.6) for r, g, b in m.col]
 
 
-def build_set(out, scenes, weather):
+def build_set(out, scenes, weather, vistas=()):
     lb.SPECS.clear()
 
     def catalogue():
         for pid, build in scenes:
             lb.add(pid, (1, 1), 1.0, ["terrain", "scene"], build)
+        for pid, build in vistas:
+            lb.add(pid, (2, 2), 1.0, ["terrain", "vista"], build)
 
     lb.catalogue = catalogue
     lb.weather = weather
@@ -416,8 +495,10 @@ def build_set(out, scenes, weather):
 
 
 def main():
+    global LIGHTER
     plain = lb.weather
-    build_set(PLANET1_OUT, PLANET1, plain)
+    build_set(PLANET1_OUT, PLANET1, plain, VISTAS)
+    LIGHTER = 1.22  # the coast's pale ground needs no lifting
     build_set(COAST_OUT, COAST, dim_salt)
 
 

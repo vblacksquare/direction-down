@@ -20,6 +20,9 @@ static var fixed := NONE
 var _seed := 0
 var _info: Dictionary = {}
 var _rng := RandomNumberGenerator.new()
+## The weather the server has called over the clock's own (World.set_weather): {"weather" ("" let go), "before", "since"},
+## empty when nobody has.
+var called: Dictionary = {}
 ## The spell of weather the clock stands in, and the one before it: {"n", "weather", "from", "to"}.
 var _now: Dictionary = {}
 var _before: Dictionary = {}
@@ -45,6 +48,14 @@ func at(time: float) -> Dictionary:
 		_now = _next(_now, _now.to)
 	if Content.weathers.has(fixed):
 		return {"weather": fixed, "before": fixed, "blend": 1.0, "from": _now.from, "to": _now.to, "n": _now.n}
+	if not called.is_empty():
+		var share := smoothstep(0.0, CHANGE, time - float(called.since))
+		if Content.weathers.has(called.weather):
+			return {"weather": called.weather, "before": called.before, "blend": share, "from": called.since, "to": INF,
+				"n": _now.n}
+		if share < 1.0 and Content.weathers.has(called.before):
+			return {"weather": _now.weather, "before": called.before, "blend": share, "from": _now.from, "to": _now.to,
+				"n": _now.n}
 	var first := _before.is_empty()
 	return {"weather": _now.weather, "before": _now.weather if first else _before.weather,
 		"blend": 1.0 if first else smoothstep(0.0, CHANGE, time - _now.from), "from": _now.from, "to": _now.to, "n": _now.n}
@@ -71,21 +82,22 @@ func strikes(after: float, until: float) -> Array[Dictionary]:
 	return out
 
 
-## The chances of every weather on a planet: id -> weight.
-static func chances(planet: PlanetDef) -> Dictionary:
+## The chances of every weather on a planet, under one of its moods or none: id -> weight.
+static func chances(planet: PlanetDef, mood: PlanetMoodDef = null) -> Dictionary:
 	var out := {}
 	for def: WeatherDef in Content.weathers.values():
 		out[def.id] = def.weight
-	if planet and not planet.weather.is_empty():
+	var own: Dictionary = mood.weather if mood and not mood.weather.is_empty() else (planet.weather if planet else {})
+	if not own.is_empty():
 		for id: String in out:
-			out[id] = float(planet.weather.get(id, 0.0))
+			out[id] = float(own.get(id, 0.0))
 	return out
 
 
 func _next(last: Dictionary, from: float) -> Dictionary:
 	var n := int(last.get("n", -1)) + 1
 	var planet: PlanetDef = Content.planets.get(_info.get("planet", ""))
-	var odds := chances(planet)
+	var odds := chances(planet, PlanetMoodDef.named(str(_info.get("planet", "")), str(_info.get("mood", ""))))
 	# Not the same one twice running, if there is another.
 	var others := odds.duplicate()
 	others.erase(last.get("weather", NONE))
@@ -96,7 +108,7 @@ func _next(last: Dictionary, from: float) -> Dictionary:
 	var changes := _rng.randf() < (planet.weather_change if planet else CHANGE_CHANCE)
 	var seconds := _rng.randf_range(def.min_time, def.max_time) if def and n == 0 and changes else INF
 	var ctx := {"seed": _seed, "stage": _info.get("stage", 0), "planet": _info.get("planet", ""), "data": _info.get("data", {}),
-		"n": n, "time": from, "before": last.get("weather", NONE), "weather": picked, "seconds": seconds}
+		"mood": _info.get("mood", ""), "n": n, "time": from, "before": last.get("weather", NONE), "weather": picked, "seconds": seconds}
 	Hooks.emit("weather.choose", ctx)
 	# Test switch (--weather=ID): this one all the time.
 	if Net.has_arg("weather"):

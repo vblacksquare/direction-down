@@ -97,6 +97,14 @@ const AIR := {
 	"meadow_dry": Color(0.41, 0.42, 0.45),
 	"soil_color": Color(0.17, 0.17, 0.19),
 	"grass_amount": 0.42,
+	# Ash and salt, or wet streets: no cloud shadows to read as frost, and the stone as dusty as the ground.
+	"cloud_depth": 0.0,
+	"clump_depth": 0.0,
+	"paving_stone": Color(1.08, 1.08, 1.08),
+	"paving_dust": 0.5,
+	"paving_joints": 0.38,
+	"paving_grey": 0.0,
+	"paving_reach": 0.0,
 }
 
 
@@ -115,6 +123,7 @@ static func register(api: ModApi) -> void:
 	api.sound({"id": "tide_horn", "subtitle": "CAPTION_TIDE_HORN", "files": ["sounds/world/tide_horn_01.wav"], "volume_db": -6.5, "priority": 1,
 		"pitch_random": 0.0, "volume_random_db": 0.0})
 	api.planet({"id": ID, "atmosphere": AIR, "rules": RULES, "common_pieces": false, "blocks": DIR,
+		"picture": "pictures/ashen_coast.webp",
 		"textures": DIR + "/textures", "scatter": DIR + "/scatter", "vista": DIR + "/vista", "tide": TIDE,
 		"ambience": AMBIENCE, "ambient_life": LIFE, "fauna": FAUNA,
 		"boss": "drowned_keeper",

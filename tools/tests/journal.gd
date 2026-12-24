@@ -165,19 +165,90 @@ func _check_screen() -> void:
 	_entry(page, "spider").pressed.emit()
 	_check("... with its lines and what it carries", [_said(page, "рыхлил"), _said(page, "Бронепластина")],
 		[true, true])
+	await _stood(page)
+	_check("... and itself on the stage, moving", [page._stage.shown, page._stage.is_standing(), _moves(page._stage)],
+		["enemy:spider", true, true])
+	_check_turning(page)
 	_entry(page, "golem").pressed.emit()
 	_check("... nothing of the unmet", [_said(page, "Камень"), _said(page, Describe.t("JOURNAL_UNKNOWN"))],
 		[false, true])
+	await _stood(page)
+	_check("... but its dark shape", [page._stage.shown, page._stage.is_standing(), page._stage._known],
+		["enemy:golem", true, false])
 	page.show_tab("records")
 	_entry(page, "briefing").pressed.emit()
 	_check("records are read", _said(page, "Объект не разумен"), true)
+	_check("... with no stage", page._stage.visible, false)
 	_check("... an unfound one is blank", _entry(page, "return").text, JournalScreen.BLANK)
 	page.show_tab("places")
 	_check("places: planets by themselves", [_entry(page, "planet_first").text, _entry(page, "altar_blood").text],
 		["Тихие Равнины", JournalScreen.BLANK])
+	_entry(page, "altar_blood").pressed.emit()
+	await _stood(page)
+	_check("a place raises its structure", [page._stage.shown, page._stage.is_standing()],
+		["object:altar_blood", true])
 	var cards := page.open_cards()
 	_check("cards are the item browser", cards is ItemBrowser, true)
 	page.queue_free()
+
+
+## The right stick and the triggers, a drag and the wheel.
+func _check_turning(page: JournalScreen) -> void:
+	await _check_landscapes(page._stage)
+	var stage := page._stage
+	var yaw := stage._yaw
+	page.pad_look(Vector2(1, 0), 0.0, 0.1)
+	_check("the right stick turns it", stage._yaw > yaw, true)
+	var near := stage._zoom
+	page.pad_look(Vector2.ZERO, 1.0, 0.1)
+	_check("... a trigger brings it closer", stage._zoom < near, true)
+	yaw = stage._yaw
+	var press := InputEventMouseButton.new()
+	press.button_index = MOUSE_BUTTON_LEFT
+	press.pressed = true
+	stage._gui_input(press)
+	var drag := InputEventMouseMotion.new()
+	drag.relative = Vector2(40, 0)
+	stage._gui_input(drag)
+	_check("a drag turns it", stage._yaw > yaw, true)
+	press.pressed = false
+	stage._gui_input(press)
+	yaw = stage._yaw
+	stage._gui_input(drag)
+	_check("... and lets go with the button", stage._yaw == yaw, true)
+
+
+## The stage reads off the main thread: a few seconds at most.
+func _stood(page: JournalScreen) -> void:
+	var until := Time.get_ticks_msec() + 5000
+	while not page._stage.is_standing() and Time.get_ticks_msec() < until:
+		await get_tree().process_frame
+
+
+## The baked animation plays: the frames the shown creature is drawn at change.
+## Every planet of the game is a landscape on the stage, not a globe; one without a picture still has its globe.
+func _check_landscapes(stage: JournalStage) -> void:
+	var drawn: Array = []
+	for id: String in ["first", "ashen_coast", "native_city"]:
+		stage.show_planet(Content.planets.get(id), id, true)
+		drawn.append(stage.is_standing() and stage._picture.visible)
+	_check("each planet of the game is its landscape", drawn, [true, true, true])
+	var bare := PlanetDef.new({"id": "bare"}, "test")
+	stage.show_planet(bare, "bare", true)
+	await _stands(stage)
+	_check("one without a picture is a globe", [stage.is_standing(), stage._picture.visible], [true, false])
+
+
+func _stands(stage: JournalStage) -> void:
+	var until := Time.get_ticks_msec() + 20000
+	while not stage.is_standing() and Time.get_ticks_msec() < until:
+		await get_tree().process_frame
+
+
+func _moves(stage: JournalStage) -> bool:
+	var made: Dictionary = stage._made.get(stage.shown, {})
+	var anim: EnemyAnim = made.get("anim")
+	return anim != null and anim.idle.frames_at(0.0) != anim.idle.frames_at(0.5)
 
 
 func _entry(page: JournalScreen, id: String) -> Button:

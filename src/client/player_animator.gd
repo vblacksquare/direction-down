@@ -114,6 +114,8 @@ var _flinch: FlinchLayer
 var _throw: ThrowLayer  # the throw, the empty hands, the next one drawn
 var _over: ClipLayer  # a clip from the waist up, over the movement (AnimationDef.upper)
 var _takes: Dictionary = {}  # action -> which of its clips it played last
+var _pose := ""  # a clip stood in (hold_pose)
+var _pose_at := -1.0
 var _painted := false  # the body has a light of its own (CharacterDef.surfaces)
 var _flaring: AnimationDef  # the clip it flares up for (AnimationDef.flare)
 var _flare_for := 0.0  # seconds left of it
@@ -553,8 +555,8 @@ func revive() -> void:
 
 
 ## He comes into being: a cloud of ghostly gas gathers, he forms in it (the "appear" clip, if the model has one) and
-## drops to the ground. Whatever he does cuts it short.
-func appear() -> void:
+## drops to the ground. Whatever he does cuts it short. small: the lesser cloud, where neighbours stand close (lobby).
+func appear(small: bool = false) -> void:
 	if _dead:
 		return
 	var clip := _clip("appear")
@@ -568,10 +570,10 @@ func appear() -> void:
 	player.speed_scale = 1.0
 	player.play(clip, 0.0, _speed(clip))
 	player.seek(0.0, true)
-	_form("appear")
+	_form("appear", small)
 
 
-func _form(how: String) -> void:
+func _form(how: String, small: bool = false) -> void:
 	if _fade == null:
 		return
 	var sk := _fade.get_skeleton()
@@ -581,7 +583,7 @@ func _form(how: String) -> void:
 	if is_instance_valid(_gas):
 		_gas.burst()
 	_gas = GhostGas.gather(sk, func() -> Variant: return sk.global_transform * sk.get_bone_global_pose(sk.find_bone("spine")).origin,
-		(FORMS[how] as Vector2).y, how == "revive")
+		(FORMS[how] as Vector2).y, small or how == "revive")
 
 
 func _advance_forming(delta: float) -> void:
@@ -614,6 +616,27 @@ func _stop_getting_up() -> void:
 	if _getting_up:
 		_getting_up = false
 		_attack = ""
+
+
+## Stands in this clip until told "": the lobby's ready stance. `at` >= 0: the clip is held at that second.
+func hold_pose(clip: String, at: float = -1.0) -> void:
+	var next := _clip(clip) if clip != "" else ""
+	if next == "" and _pose != "":
+		player.speed_scale = 1.0  # it may have been held still
+	_pose = next
+	_pose_at = at
+
+
+## Keeps the held clip on; false with none.
+func _posed() -> bool:
+	if _pose == "":
+		return false
+	if player.assigned_animation != _pose:
+		player.speed_scale = 1.0
+		_play(_pose)
+	elif _pose_at >= 0.0 and player.current_animation_position >= _pose_at:
+		player.speed_scale = 0.0
+	return true
 
 
 ## A jump off nothing, in the air.
@@ -730,7 +753,7 @@ func update(delta: float, pos: Vector3, forward: Vector3, grounded: bool, burst:
 	if _getting_up and player.current_animation_position > GET_UP_HOLDS \
 			and (_raw_speed >= MOVE_FROM or not grounded or _crouching):
 		_stop_getting_up()
-	if _attack != "":
+	if _attack != "" or _posed():
 		return
 	if not grounded:
 		var state := "jump" if _velocity.y > RISE_FROM else "fall"

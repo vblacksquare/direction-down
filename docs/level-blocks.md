@@ -172,6 +172,47 @@ Keep the cost at the first planet's: the rocks among the flats are drawn by the 
 draw call each) and as few triangles as their silhouette allows. `tools/dump_level.gd` (`--planet=ashen_coast`,
 `--tide=HEIGHT`) and `tools/blender/preview_level.py` show a level with its air and its sea without opening the game.
 
+## The last city, the third planet
+
+Its pieces (`nc_` prefix) come from `tools/blender/city_blocks.py` into `mods/core/level/native_city/`, and
+`mods/core/city_plan.gd` lays them out as streets, blocks of houses, canals, terraces and one great square, picking
+pieces by tag (`city_house`, `city_yard`, `city_watch`, ...), so a mod's piece with the same tag and planet is built in
+too.
+
+```bash
+/Applications/Blender.app/Contents/MacOS/Blender --background --factory-startup --python tools/blender/city_blocks.py -- --out mods/core/level/native_city
+```
+
+Five material names mean something here (`mods/core/city_lights.gd`), in pieces and in the far scenery alike:
+
+- `nc_window`: a pane or a lamp's glass. The red of its vertex colour is its place in the queue to go dark: the city's
+  windows go out one after another as the run goes on. At 0.35 and under it is one of the last.
+- `nc_glow`: a soft card of the light a window or a lamp throws on the wall, the ground and the air round it, added
+  over the picture (no real light). Red as its window's, so both go out together; green is its brightness, 1 in the
+  middle and 0 at the rim. It goes into the piece's `_decor` mesh, without collision.
+- `nc_goods`: everything somebody left behind (washing, jugs, baskets, carts, market goods), all with one material.
+  Red of the vertex colour picks a colour of the shader's palette (index / 16), green shades it, blue is how much it
+  sways. It thins away just in front of the camera, so a washing line is never a wall before the eyes.
+- `nc_smoke`: cards of smoke over a roof; the smoke ends as the windows go dark.
+- `nc_puddle`: a wet patch on the paving holding the sky and, green of its vertex colour, a window's light.
+
+The small things are modelled in `tools/blender/city_life.py`, the tall landmarks in `city_marks.py`; none of the
+small things collide. A landmark is one of a kind (`city_belfry`, `city_temple`, `city_granary`, `city_gate`, one per
+quarter) and `city_aqueduct` crosses the map along one street. Street pieces carry `city_line` (washing across),
+`city_kerb` (things along a side), `city_paving`, `city_way` (the carved lines to the great square) and
+`city_landing`.
+
+The planet asks for `merge_pieces`: after the pieces are placed, the client joins their meshes into one per material
+and 80 m square (`src/client/level_merge.gd`), which holds the draw calls down. A shader that needs to know which
+house a vertex came from reads the piece's origin from `CUSTOM0` (`house_of` in `city_turn.gdshaderinc`). Joined
+meshes have no coarser copies for the distance, so keep the small things low-poly.
+
+A piece's `<id>_near_decor` mesh holds its small things (litter, jugs, flat stones, seams, carts): it is joined in
+20 m squares of its own, casts no shadow and is not drawn beyond 35 m and the square's own radius, so nothing of it
+nearer than 35 m is ever hidden. In `city_life.py` a function marked `@near` puts what it builds there.
+
+The city asks for no grass (`grass_amount` 0): the carpet is drawn blade by blade whether a blade grows or not.
+
 ## Walkability
 
 The hero can jump; the generator relies on every piece being crossable on foot:
@@ -227,7 +268,12 @@ by id first.
    cells is covered. Each size gets an equal share of the budget and passes on what it does not use.
 6. Every cell left gets a 1x1 piece. No piece is put next to one with the same id (8 re-picks, then the first
    1x1 piece that fits). Every placement is turned by a random multiple of 90 degrees. Weighted by `weight`.
-7. Scenes (tag `scene`, one block): compositions that fill the middle distance (standing stones, a fallen column, an
+7. Vistas (tag `vista`, two blocks by two): one big subject each, seen from far off (a dead grove, a broken gate
+   with its arch, a ridge of rock, great ribs). After all the above they take plain ground, so the rest of the world
+   is the same without them: four round the arrival first, one for each way one can look from it, then up to
+   `vista_count` (12) in all, `vista_spacing` (75 m) apart and `vista_clear` (18 m) from the middle of ponds,
+   structures, megastructures and giants. Their long side faces the arrival when their subject lies along x.
+8. Scenes (tag `scene`, one block): compositions that fill the middle distance (standing stones, a fallen column, an
    outcrop, a dead tree; `tools/blender/scene_blocks.py` builds the base game's into `level/<planet>/scenes`). They
    never take part in the steps above. Afterwards they replace low, empty 1x1 pieces, with a random stream of their
    own, so the rest of the world is the same with or without them: at most `scene_count` (140) in the whole world,

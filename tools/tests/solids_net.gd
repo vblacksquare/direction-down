@@ -9,6 +9,9 @@ extends Node
 ## Round trip, ms.
 const LAG := 200
 
+## Every wait is long enough for a machine busy with other work (run.gd reads this).
+const TIME_LIMIT := 240.0
+
 var _failed := 0
 var _welcomed: Array = []
 var _said: Array = []

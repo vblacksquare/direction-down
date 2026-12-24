@@ -1,0 +1,15 @@
+{
+	"CHARACTER_SHAPESHIFTER_NAME": "Shapeshifter",
+	"CHARACTER_SHAPESHIFTER_DESC": "Gathers essence by dealing damage and spends it to turn into a war machine.",
+	"CHARACTER_SHIFTED_MACHINE_NAME": "The Shifted",
+	"CHARACTER_SHIFTED_MACHINE_DESC": "The Shapeshifter's second form.",
+	"ITEM_SHIFT_ITEM_NAME": "Shift",
+	"ITEM_SHIFT_ITEM_DESC": "Turn into a war machine.",
+	"ITEM_SHIFT_BACK_ITEM_NAME": "Return",
+	"ITEM_SHIFT_BACK_ITEM_DESC": "Go back into a human body.",
+	"ABILITY_SHIFT_NAME": "Shift",
+	"ABILITY_SHIFT_DESC": "Spends 50 essence: you become a war machine and gain attack speed and speed for 8 seconds.",
+	"ABILITY_SHIFT_BACK_NAME": "Return",
+	"ABILITY_SHIFT_BACK_DESC": "Go back into a human body. The cards you gathered stay.",
+	"EFFECT_SHIFT_RUSH_NAME": "Shift surge"
+}

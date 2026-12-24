@@ -19,14 +19,17 @@ var shell: Shell
 var shots := ""
 var view: SubViewport
 var _base: PackedByteArray
+## The language of the tour (--lang=ru or en); one part of it is shown in the other.
+var _lang := "ru"
 
 
 func run() -> void:
 	var net := root.get_node("Net")
 	shots = str(net.args.get("shots", ""))
 	view = _viewport(str(net.args.get("size", "1920x1080")))
+	_lang = str(net.args.get("lang", "ru"))
 	_publish_all()
-	Prefs.set_value("language", "ru")
+	Prefs.set_value("language", _lang)
 	Lang.load_all()
 	Prefs.set_value("on_launch", "stay")
 	app = App.new()
@@ -175,19 +178,42 @@ func run() -> void:
 	check(app.offline(), "offline: " + str(app.index.error))
 	eq(app.versions().size(), 4, "the saved list stays")
 	await shot("21_home_offline")
+	shell.open("versions")
+	await settle(0.5)
+	await shot("21b_versions_offline")
+	shell.open("mods")
+	await settle(0.5)
+	await shot("21c_mods_offline")
+	# Offline with no list kept, and a list with nothing in it: the first run has to say why it is empty.
+	var kept := app.index
+	var records := app.records
+	app.records = []
+	app.index = {"versions": [], "client": {}, "source": "none", "error": "ERR_OFFLINE"}
+	shell.rebuild("home")
+	await settle(0.5)
+	await shot("21d_first_run_offline")
+	app.index = {"versions": [], "client": {}, "source": "index", "error": ""}
+	app.changed.emit()
+	await settle(0.5)
+	await shot("21e_nothing_released")
+	app.index = kept
+	app.records = records
+	shell.rebuild("home")
 	ClientConfig.web = web
 	ClientConfig.api = api
 	app.refresh()
 	await until(func() -> bool: return not app.refreshing and not app.fetching_mods, 20.0, "back")
 
-	Lang.set_language("en")
+	await _trouble_shots()
+
+	Lang.set_language("en" if _lang == "ru" else "ru")
 	shell.rebuild()
 	await settle(0.6)
 	await shot("22_home_english")
 	shell.open("mods")
 	await settle(0.8)
 	await shot("23_mods_english")
-	Lang.set_language("ru")
+	Lang.set_language(_lang)
 	Prefs.set_value("text_scale", 1.3)
 	shell.rebuild("versions")
 	await settle(0.6)
@@ -232,6 +258,78 @@ func run() -> void:
 	shell.open("home")
 	await settle(0.5)
 	await shot("31_no_address_first_run")
+
+
+## What goes wrong, and what waits: a download that arrives broken, one that breaks off, a check of an installed
+## version that fails, a mod downloaded under a running game, and a second copy of the client.
+func _trouble_shots() -> void:
+	app.select("0.9.0")
+	shell.open("home")
+	set_faults({"corrupt": {"direction-down-0.9.0-linux--direction-down.pck": {}}})
+	app.install("0.9.0")
+	await until(func() -> bool: return not app.busy(), 60.0, "a broken download")
+	await settle(0.6)
+	check(app.failures.has("0.9.0"), "it failed: %s" % [app.failures])
+	await shot("32_home_broken_download")
+	shell.open("versions")
+	(shell.page as VersionsPage)._show("0.9.0")
+	await settle(0.6)
+	await shot("33_versions_broken_download")
+	set_faults({})
+	app.discard("0.9.0")
+
+	app.select("0.11.0")
+	shell.open("home")
+	set_faults({"status": {"manifest.json": 500}})
+	app.install("0.11.0", true)
+	await until(func() -> bool: return not app.busy(), 60.0, "a check that fails")
+	set_faults({})
+	await settle(0.6)
+	check(app.failures.has("0.11.0"), "the check failed")
+	await shot("34_home_check_failed")
+	app.failures.clear()
+
+	# A game an earlier client started runs on.
+	app.launcher.pid = OS.create_process("/bin/sleep", ["120"])
+	app.launcher.adopted = true
+	app.launcher.version = "0.11.0"
+	app.launcher._program = "sleep"
+	app.launcher._alive = true
+	app._was_running = true
+	app.changed.emit()
+	await settle(0.6)
+	await shot("35_home_game_running")
+	shell.open("mods")
+	var mods := shell.page as ModsPage
+	await settle(0.4)
+	app.install_mod("example_dungeon")
+	await until(func() -> bool: return app.mod_busy == "", 30.0, "downloaded under the game")
+	mods._show("example_dungeon")
+	await settle(0.8)
+	await shot("36_mods_waiting")
+	mods._tab = "installed"
+	mods._shown = ""
+	mods.refresh()
+	await settle(0.6)
+	await shot("37_mods_mine_game_running")
+	shell.open("versions")
+	(shell.page as VersionsPage)._show("0.11.0")
+	await settle(0.6)
+	await shot("38_versions_game_running")
+	app.remove_version("0.11.0")
+	await settle(0.4)
+	await shot("39_delete_while_running")
+	OS.kill(app.launcher.pid)
+	await until(func() -> bool: return not app._was_running, 20.0, "that game ends")
+	await settle(0.5)
+	eq(ModStore.waiting(), [], "what waited is in place")
+
+	var second := AlreadyOpen.new()
+	view.add_child(second)
+	await settle(0.6)
+	await shot("40_already_open")
+	view.remove_child(second)
+	second.queue_free()
 
 
 func _press(button: JoyButton) -> void:

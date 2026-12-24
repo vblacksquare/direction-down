@@ -53,6 +53,7 @@ func _ready() -> void:
 	var shaders := {}
 	var crowds := {}
 	var out_of_view := {}
+	var drawn := {}
 	while is_instance_valid(warmup) and warmup._frames <= warmup._groups.size() + EffectWarmup.PLAYS:
 		for node: GeometryInstance3D in warmup.find_children("*", "GeometryInstance3D", true, false):
 			if node is Label3D and not node.visible:
@@ -61,16 +62,19 @@ func _ready() -> void:
 				continue  # a trail with nothing in it yet
 			var middle := node.global_transform * node.get_aabb().get_center()
 			if not node.is_visible_in_tree() or not camera.is_position_in_frustum(middle):
-				if not (node is GPUParticles3D or node is CPUParticles3D):
-					out_of_view["%s %s" % [node.get_class(), node.name]] = node.get_instance_id()
+				if not (node is GPUParticles3D or node is CPUParticles3D) and not drawn.has(node.get_instance_id()):
+					out_of_view[node.get_instance_id()] = "%s %s" % [node.get_class(), node.name]
 				continue
+			# Once is enough: a hero is half there first, with some parts not yet shown.
+			drawn[node.get_instance_id()] = true
+			out_of_view.erase(node.get_instance_id())
 			if node is MultiMeshInstance3D:
 				crowds[node.get_instance_id()] = true
 			for m in _materials(node):
 				if m is ShaderMaterial:
 					shaders[m.shader.resource_path.get_file().get_basename()] = true
 		await get_tree().process_frame
-	for what: String in out_of_view:
+	for what: String in out_of_view.values():
 		_check("%s in view" % what, false)
 	for name: String in SHADERS:
 		_check("shader %s is drawn" % name, shaders.has(name))

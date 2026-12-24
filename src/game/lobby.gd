@@ -197,6 +197,12 @@ func reopen() -> void:
 	_broadcast()
 
 
+## Tells everybody the state again: something in it changed past the lobby (what somebody wears).
+func refresh() -> void:
+	if open:
+		_broadcast()
+
+
 ## Starts or cancels the countdown as readiness demands, and tells everybody.
 func _evaluate() -> void:
 	var all_ready := not members.is_empty() and members.values().all(func(m: Dictionary) -> bool: return m.ready)
@@ -221,8 +227,18 @@ func current_state() -> Dictionary:
 		list.append(row)
 	var shown := settings.to_dict()
 	shown.modifiers = settings.run_options().modifiers
-	return {"open": open, "countdown": countdown, "settings": shown,
+	var out := {"open": open, "countdown": countdown, "settings": shown,
 		"host_known": host_secret != "", "members": list, "resumed": _resumed()}
+	# Only those who wear something of their own: everybody else is in the usual colours.
+	var skins := {}
+	if world.unlocks != null:
+		for peer: int in members:
+			var skin := world.unlocks.skin_for(peer, members[peer].character)
+			if skin != "":
+				skins[peer] = skin
+	if not skins.is_empty():
+		out.skins = skins
+	return out
 
 
 ## A saved run waits in the lobby or is being played: its settings are not to be changed.
@@ -244,9 +260,12 @@ func _known_character(id: String) -> String:
 	return def.id if def else ""
 
 
-## False for a peer that is gone (and in tests without a network).
+## False for a peer that is gone (and in tests without a network). When several drop at once, ENet has let go of the
+## others before Godot has said so: sending to one of those is an engine error.
 func _connected(peer: int) -> bool:
-	return multiplayer.multiplayer_peer != null and peer in multiplayer.get_peers()
+	var enet := multiplayer.multiplayer_peer as ENetMultiplayerPeer
+	return enet != null and peer in multiplayer.get_peers() \
+		and enet.get_peer(peer).get_state() == ENetPacketPeer.STATE_CONNECTED
 
 
 func _broadcast() -> void:

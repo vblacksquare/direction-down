@@ -10,7 +10,7 @@ extends Node
 ##   --no-lobby --lobby-countdown=3 --friendly-fire[=false] --bot-to-lobby --server-name=NAME --no-announce
 ##   --servers=/path/servers.cfg
 
-const PROTOCOL := 16
+const PROTOCOL := 17
 const DEFAULT_PORT := 27015
 ## Range scanned for a free UDP port when the menu starts its own server.
 const LOCAL_PORT_FIRST := 27100
@@ -152,7 +152,7 @@ func launch_local_server(port: int, more: PackedStringArray = []) -> bool:
 	a.append("--invulnerable")  # TEMP: players don't die in local games while enemies are being tuned.
 	for key in ["mods-dir", "mods-cfg", "mod-set", ModSet.BROKEN_ARG, "config", "no-lobby", "lobby-countdown", "max-players",
 			"max-enemies", "friendly-fire", "mode", "difficulty", "modifiers", "packs-off", "server-name", "no-announce", "mod-dev",
-			"mod-setting", "run-save", "continue"]:
+			"mod-setting", "run-save", "continue", ModStart.SKIP_ARG]:
 		if has_arg(key):
 			a.append("--%s=%s" % [key, arg(key)])
 	a.append_array(more)

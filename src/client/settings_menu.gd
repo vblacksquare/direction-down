@@ -153,7 +153,7 @@ func _refresh() -> void:
 		if section == "graphics":
 			body.add_child(_preset_row())
 		if section == "access":
-			AccessOffer.preset_rows(body, _after_preset)
+			AccessOffer.preset_rows(body, _after_preset, true)
 		for name: String in Settings.SCHEMA:
 			if name == "language" and Mods.languages().size() < 2:
 				continue  # nothing to choose from

@@ -74,15 +74,19 @@ func advance(delta: float) -> bool:
 		return gone >= 1.0
 	var catch := _catch_pose()
 	var pole := catch
+	# Whoever drew the weapon may take it away a moment before the hand is done with it: the hand goes on.
+	var there := is_instance_valid(_weapon)
 	if t < CAUGHT:
 		var k := t / CAUGHT
-		_weapon.global_transform = _flying(catch, k)
+		if there:
+			_weapon.global_transform = _flying(catch, k)
 		# The hand comes up a little lower and reaches for it.
 		pole.origin += Vector3.DOWN * 0.2 * (1.0 - smoothstep(0.0, THERE, t)) \
 			+ _toward(catch) * 0.12 * smoothstep(0.4, 0.9, k) * (1.0 - smoothstep(0.93, 1.0, k))
 	else:
 		pole = _carried(catch, (t - CAUGHT) / (1.0 - CAUGHT))
-		_weapon.global_transform = pole
+		if there:
+			_weapon.global_transform = pole
 	hand.hold(pole, HELD_AT)
 	# Half closed, it opens wide for the weapon and snaps shut on it.
 	var shut := smoothstep(CAUGHT - 0.05, CAUGHT + 0.02, t)

@@ -77,15 +77,20 @@ const GroundMarkKinds := preload("ground_marks.gd")
 const RunOptionsContent := preload("run_options.gd")
 const Threats := preload("threats.gd")
 const AshenCoast := preload("planet_ashen_coast.gd")
+const NativeCity := preload("planet_native_city.gd")
+const PlanetMoods := preload("planet_moods.gd")
 const Hints := preload("hints.gd")
 const KeeperContent := preload("keeper.gd")
+const GuardianContent := preload("guardian.gd")
 const UnlockContent := preload("unlocks.gd")
 const JournalContent := preload("journal.gd")
 const PingKinds := preload("pings.gd")
 const Phrases := preload("phrases.gd")
+const Endings := preload("endings.gd")
 ## Kept: its hook handlers live only as long as it does.
 var _elite_content: EliteContent
 var _keeper_content: KeeperContent
+var _guardian_content: GuardianContent
 var _run_options_content: RunOptionsContent
 var _army_content: ArmyContent
 var _camp_content: CampContent
@@ -96,6 +101,7 @@ var _mage: Mage
 
 func _mod_init() -> void:
 	api.intro({"lines": [["INTRO_LINE_ALIVE", 4.0], ["INTRO_LINE_ORDERS", 4.5], ["INTRO_LINE_DOWN", 3.5]]})
+	Endings.register(api)
 	_register_sounds()
 	_register_music()
 	_register_stats()
@@ -123,6 +129,8 @@ func _mod_init() -> void:
 	BossContent.new(api).register()
 	_keeper_content = KeeperContent.new(api)
 	_keeper_content.register()
+	_guardian_content = GuardianContent.new(api)
+	_guardian_content.register()
 	_elite_content = EliteContent.new(api)
 	_elite_content.register()
 	_register_level()
@@ -130,6 +138,8 @@ func _mod_init() -> void:
 	Ambience.register(api)
 	Life.register(api)
 	AshenCoast.register(api)  # after them: it is made of their sounds
+	NativeCity.register(api)
+	PlanetMoods.register(api)
 	GroundMarkKinds.register(api)
 	Hints.register(api)
 	# After the other map objects: the stone takes its place once theirs are taken.
@@ -276,6 +286,23 @@ func _register_sounds() -> void:
 	s.call("ui_tick", "ui", 1, -10.0, {"pitch_random": 0.0, "priority": 1})
 	s.call("ui_open", "ui", 1, -19.0, {"pitch_random": 0.04, "min_interval": 0.1, "priority": 1})
 	s.call("thunder", "world", 4, -1.0, {"max_voices": 3, "priority": 1, "pitch_random": 0.12, "bus": "Ambience"})
+	# An ability ready again, and Blood Debt giving life back (PlayerSounds); a charge set on the ground (seekers.gd).
+	s.call("ability_ready", "hud", 1, -10.0, {"pitch_random": 0.0, "volume_random_db": 0.0, "min_interval": 1.5})
+	s.call("blood_debt", "hits", 2, -13.5, {"max_voices": 1, "min_interval": 3.0})
+	s.call("mine_lay", "weapons", 2, -4.5, {"max_voices": 3, "min_interval": 0.15, "max_distance": 30.0})
+	# The ship takes them off (EvacuationView).
+	s.call("ship_strike", "evacuation", 2, 0.5, {"pitch_random": 0.02, "priority": 1, "subtitle": "CAPTION_SHIP_STRIKE"})
+	s.call("ship_liftoff", "evacuation", 1, 0.0, {"pitch_random": 0.0, "priority": 1, "subtitle": "CAPTION_SHIP_LIFTOFF"})
+	# The card pages (ItemBrowser) and the lobby.
+	s.call("ui_card", "ui", 2, -11.5, {"pitch_random": 0.05, "priority": 1})
+	s.call("lobby_join", "ui", 1, -10.0, {"pitch_random": 0.0, "min_interval": 0.3, "priority": 1})
+	s.call("lobby_leave", "ui", 1, -11.5, {"pitch_random": 0.0, "min_interval": 0.3, "priority": 1})
+	s.call("lobby_ready", "ui", 1, -8.5, {"pitch_random": 0.0, "min_interval": 0.15, "priority": 1})
+	# The voices of the ancients' structures (MapObjectDef.voice): loops heard within a dozen metres.
+	for voice: Array in [["voice_blood", -6.0], ["voice_chance", -6.5], ["voice_trial", -9.0], ["voice_terminal", -4.5],
+			["voice_exchanger", -6.0], ["voice_stone", -9.0]]:
+		api.sound({"id": voice[0], "files": ["sounds/world/%s_loop.ogg" % voice[0]], "volume_db": voice[1], "loop": true,
+			"pitch_random": 0.0, "volume_random_db": 0.0, "max_distance": 14.0})
 
 
 ## The pieces of the first planet: the ones built by tools/blender/level_blocks.py (level/planet1/blocks.json),

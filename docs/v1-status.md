@@ -205,12 +205,14 @@ Merged on 2026-12-23. All † (headless only), and no balance of any of it has b
 | What | Proof |
 |---|---|
 | The Ashen Coast, a second planet: its own pieces, scatter, weather odds, a tide that comes and goes by the run's clock and slows who stands in it, its own sound and life | `planet_ashen_coast.gd`, `t/ashen_coast`, `t/planets` |
+| The last city, a third planet where the natives still live: terraces, stairs, canals and bridges, windows that go dark as the run goes on, watchtowers whose beams draw shells or a patrol, the army from the first minute | `planet_native_city.gd`, `city_plan.gd`, `city_watch.gd`, `city_lights.gd`, `t/native_city` |
 | The journey: the ship takes the party on to the next planet, or home with the run won if most of those aboard vote for it; items and gold stay, the fallen come back (not under "one life"), every stage is harder, a raised alarm stays up | `journey.gd`, `t/journey`, `t/journey_net` |
 | Four difficulties and seven run modifiers, chosen in the lobby, runs and wins by each counted in the profile | `run_options.gd`, `t/run_options` |
 | The natives' army: four units with shields, mortars, auras and dives, and the planet's alarm that wakes them | `army.gd`, `alarms.gd`, `t/native_army` |
 | Nests and outposts: a core, guards, reinforcements and a locked cache | `camps.gd`, `t/camps` |
 | The coast's own fauna: a swarm that is quick in water, one that lies buried under the tide and seizes, one that climbs and lobs brine; a nest of theirs; which creatures live on a planet is data | `coast_fauna.gd`, `src/shared/fauna.gd`, `t/coast_fauna` |
 | A terminal that sells cards and an exchanger that swaps them | `trade.gd`, `t/trade`, `t/trade_net` |
+| The Guardian of the Planet, the last city's own boss: an old beast chained under the great square for so long that the city grew over it; three phases (on the chain, the alarm, the furnace) that change its body, beams that slabs of the paving shield from, a theme of its own and a yellow card it leaves | `guardian.gd`, `guardian_fx.gd`, `t/guardian`, `t/guardian_model` |
 | The Keeper of the Drowned Harbour, the coast's own boss: three phases on the planet's tide, and a yellow card it leaves | `keeper.gd`, `t/keeper`, `t/keeper_model` |
 | Weight of blows: pushes, heavy blows that break a swing off or lift a body, deaths that fall or fly apart | `impact.gd`, `t/combat_feel`, `t/heavy_blows`, `t/enemy_deaths` |
 | Achievements with what they open, and a journal of creatures, cards, places and records | `unlocks.gd`, `journal.gd`, `t/unlocks`, `t/journal` |
@@ -223,6 +225,7 @@ Merged on 2026-12-23. All † (headless only), and no balance of any of it has b
 | The mage of fire and blood, a playable character who flies and has spells instead of a basic attack: fire round her, a held beam of blood paid for with mana, defilement, and a sea of blood where one fire lights all; flight is a stat any item can give | `mage.gd`, `mage_fx.gd`, `player_motor.gd`, `t/mage_kit`, `t/prediction` |
 | Deeper mods: currencies, goals, screens, damage types, settings and held keys of a mod's own, a catalogue of published mods, a new-mod script, a checker and hot reload | `docs/modding.md`, `t/mod_gaps`, `t/mod_tools`, `t/mod_catalogue` |
 | Mods without closed doors (mod API 1.18): sides of combatants with minions, charm and factions, entities of a mod's own, walls, doors and roofs during a run, moving platforms and vehicles, several boss fights, teams, stats from effects, ability and item gates, looks and models of anything, the camera, cutscenes, the lobby's options, patches of definitions and of the game's methods, data kept on the server, tools and a tutorial for authors without the sources | `docs/modding.md`, `docs/modding-tutorial.md`, `mods_src/example_*`, `t/sides`, `t/entities`, `t/runtime_solids`, `t/platforms`, `t/boss_fights`, `t/mod_builds`, `t/mod_looks`, `t/mod_camera`, `t/mod_scenes`, `t/mod_patches`, `t/method_patches`, `t/mod_assets`, `t/mod_tooling` |
+| Mods tried by three big ones and made calm to live with (mod API 1.21): a broken mod is named and the game goes on, a start that hung or crashed is followed by one without mods, F3 and `modcost` show what each mod costs, fuller API stubs, weather on command | `mods_src/example_defense`, `example_bellringer`, `example_saltflat`, `mod_start.gd`, `mod_profiler.gd`, `t/mod_broken`, `t/mod_cost` |
 | Enemies with a life of their own: they come into the world with an animation, keep out of each other, climb spires and hunt a player up a wall; a few have moods, a pack surrounds and comes in waves, and forty or more after one player are a horde that just runs, simulated coarsely enough for thousands; the Rotten Tree is a towering, erupting boss; players and the Walker stand on enemies, the Walker on teammates too | `enemy_appear.gd`, `enemy_hunt.gd`, `enemy_tactics.gd`, `enemy_world.gd`, `teammate_hold.gd`, `treant_fx.gd`, `docs/performance.md`, `t/enemy_appear`, `t/enemy_overlap`, `t/enemy_hunting`, `t/enemy_tactics`, `t/horde`, `t/stand_on_enemies`, `t/climb_teammates`, `t/treant` |
 | Cheaper journeys and networking: levels prepared off the main thread, compressed packets, other players sent less often, an overlay with the numbers | `docs/performance.md`, `level_prep.gd`, `player_feed.gd`, `t/level_prep`, `t/player_feed` |
 | Bots that play a run to measure the balance, and what they found (nothing changed in the numbers yet) | `tools/playtest/`, `docs/balance.md`, `t/playtest_bot` |
@@ -242,5 +245,7 @@ Merged on 2026-12-23. All † (headless only), and no balance of any of it has b
 - The mage's numbers are first guesses, some of them set by the owner after a first try. Staying 36 m up costs nothing,
   which may be too safe against enemies that only bite, but from up there her beam, 30 m long, no longer reaches the ground.
   Her looks and spells have been filmed in the running game, not judged in a long fight.
-- The Walker has no achievement, kit or skin of its own, and nobody has played it together with the rest: how it
-  moves for another player (its wall is sent 10 times a second) is only checked by a headless test.
+- Nobody has played the Walker together with the rest: how it moves for another player (its wall is sent 10 times a
+  second) is only checked by a headless test.
+- The second kits of the Walker and the mage and what their deeds ask (75 kills from a wall, 4 on one rail, 12 lit in
+  the sea, 40 mana in a run) are first guesses that nobody has played by hand.

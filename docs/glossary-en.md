@@ -20,6 +20,15 @@ Spelling: "armor", "honor" (US); "colour", "harbour", "favourite" (UK) — as th
 | Тихие Равнины | Still Plains |
 | Пепельное Взморье | Ashen Coast |
 
+## Kits and skins
+
+| Russian | English |
+| --- | --- |
+| Ловчий, Жажда (наборы Hex и Ruda) | Trapper, Thirst |
+| Выбеленный, Лишайник (облики Hex) | Bleached, Lichen |
+| Саван, Стылое пламя (облики Ruda) | Shroud, Cold Fire |
+| Траур (облик на всех) | Mourning |
+
 ## Enemies
 
 | Russian | English |
@@ -46,6 +55,7 @@ Spelling: "armor", "honor" (US); "colour", "harbour", "favourite" (UK) — as th
 | карта, предмет | card, item |
 | сундук, алтарь крови / случая / испытания | chest, blood altar / altar of chance / altar of trial |
 | уровень (планеты по счёту) | stage |
+| концовка (конец забега до таблицы итогов) | ending |
 | точка высадки, отлёт | drop zone, departure |
 | пустотный туман | void fog |
 | тайник, кладка | cache, clutch |

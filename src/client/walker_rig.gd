@@ -149,6 +149,8 @@ class Turret:
 ## func(from: Vector3, to: Vector3) -> {"position", "normal"} or {}: what the feet feel. The level, by default.
 var probe := Callable()
 ## What the owner sees of the player's health and trouble.
+## 0..1: crouched over its legs, ready to spring (the lobby).
+var braced := 0.0
 var weak := false
 var stunned := false
 var alive := true
@@ -156,6 +158,8 @@ var alive := true
 var spin_for := 0.0
 ## Stands about on a pedestal: it looks round now and then.
 var idles := false
+## Lies down to rest, its legs folded this far (0 to 1), its turret hanging; its lights stay on.
+var rest := 0.0
 ## Sound of a foot coming down (ModApi.sound).
 var step_sound := "step"
 ## Running over its usual pace (overdrive): its lights burn harder and the seams of its hull glow.
@@ -335,6 +339,7 @@ func _add_turret(ability: String, path: String) -> void:
 		push_warning("[walker] no turret in %s" % path)
 		return
 	Models.dress(node)
+	Skins.paint(node, Skins.of(_model))  # before its glow takes materials of its own
 	_mount.add_child(node)
 	node.visible = false
 	var t := Turret.new()
@@ -636,7 +641,7 @@ func _step_state(delta: float) -> void:
 	# Death: it goes down under its own weight; getting up it pushes itself over the mark and settles.
 	if alive:
 		_fold_speed = 0.0
-		_fold = move_toward(_fold, 0.0, delta / UNFOLD_TIME)
+		_fold = move_toward(_fold, rest, delta / UNFOLD_TIME)
 	else:
 		_fold_speed += delta * 2.4 / FOLD_TIME
 		_fold = minf(_fold + _fold_speed * delta / FOLD_TIME * 1.6, 1.0)
@@ -689,6 +694,7 @@ func _body_place(delta: float) -> Transform3D:
 		height += -0.09 + sin(_clock * 23.0) * 0.006
 	if stunned:
 		height -= 0.16
+	height -= 0.24 * braced
 	if alive and _fold > 0.0:  # up past the mark, then down to it
 		height += sin(rise * PI) * 0.16 * smoothstep(0.4, 1.0, rise)
 	height -= 0.6 * (1.0 - rise)
@@ -1083,7 +1089,7 @@ func _turn_turret(delta: float) -> void:
 	if _mount == null:
 		return
 	var aim := _mount.global_basis.orthonormalized().inverse() * _aim
-	var droop := _fold if not alive else 0.0
+	var droop := _fold if not alive else rest
 	var turn := _turn
 	if Vector2(aim.x, aim.z).length() > 0.12:  # straight up or down it stays as it is turned
 		turn = atan2(-aim.x, -aim.z)

@@ -12,6 +12,8 @@ static func list() -> Array[CommandDef]:
 		["hud", "on?:toggle", _hud],
 		["fps", "", _fps],
 		["mods", "", func(ctx: Dictionary) -> String: return _lines(ModDev.command(ctx.console, "mods", ""))],
+		["modcost", "what?:on|off", func(ctx: Dictionary) -> String:
+			return _lines(ModDev.command(ctx.console, "modcost", "" if ctx.args.what == null else str(ctx.args.what)))],
 		["reload", "mod?:word", func(ctx: Dictionary) -> String:
 			return _lines(ModDev.command(ctx.console, "reload", "" if ctx.args.mod == null else str(ctx.args.mod)))],
 		["unlocks", "what?:open|close|reset|list", _unlocks],

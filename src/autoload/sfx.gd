@@ -184,7 +184,8 @@ static func _looping(s: AudioStream) -> AudioStream:
 		var w: AudioStreamWAV = s.duplicate()
 		w.loop_mode = AudioStreamWAV.LOOP_FORWARD
 		w.loop_begin = 0
-		w.loop_end = int(w.get_length() * w.mix_rate)
+		# The last sample there is: one further is read from beyond the data, a click at every turn.
+		w.loop_end = int(w.get_length() * w.mix_rate) - 1
 		return w
 	if s is AudioStreamOggVorbis or s is AudioStreamMP3:
 		var o: AudioStream = s.duplicate()

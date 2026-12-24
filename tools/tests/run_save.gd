@@ -172,7 +172,7 @@ func _check_saving_and_going_on() -> void:
 		third.players.Boris.hp, third.players.Boris["items"]], [2, true, 41.0, save.players.Boris["items"]])
 	var text := RunSave.summary(third)
 	_check("the menu's words name the stage, the planet, the difficulty and the players", ["Этап 3" in text,
-		"Тихие Равнины" in text, "Anna" in text and "Boris" in text, RunOptions.text_of(third.level.options) in text],
+		"Последний Город" in text, "Anna" in text and "Boris" in text, RunOptions.text_of(third.level.options) in text],
 		[true, true, true, true])
 
 	# The run ends: nothing to go back to.

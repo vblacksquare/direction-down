@@ -5,11 +5,19 @@ extends RefCounted
 ## that draws the ground, or grass on it, calls `apply` on it.
 
 ## Shader parameter -> LevelAtmosphere field.
-const PARAMS := {"green_color": "meadow_green", "moss_color": "meadow_moss", "dry_color": "meadow_dry", "soil_color": "soil_color"}
+const PARAMS := {"green_color": "meadow_green", "moss_color": "meadow_moss", "dry_color": "meadow_dry", "soil_color": "soil_color",
+	"slab_stone": "paving_stone", "slab_ground": "paving_dust", "slab_detail": "paving_joints",
+	"slab_grey": "paving_grey", "slab_reach": "paving_reach"}
 
 static var _colors: Dictionary = {}
 ## Share of the grass of the first planet that grows here.
 static var grass_amount := 1.0
+## How deep the cloud shadows are on the level shown.
+static var cloud_depth := 1.0
+## How much the near ground of the level shown stands in clumps.
+static var clump_depth := 1.0
+## How hard it rains (0 to 1): a closed sky throws no passing shadows.
+static var _rain := 0.0
 
 
 ## The level about to be dressed has this air.
@@ -18,9 +26,38 @@ static func use(air: Dictionary) -> void:
 	for p: String in PARAMS:
 		next[p] = air[PARAMS[p]]
 	grass_amount = float(air.grass_amount)
+	cloud_depth = float(air.cloud_depth)
+	clump_depth = float(air.clump_depth)
+	shade()
 	if next != _colors:
 		_colors = next
 		RelicMaterials.reset()
+
+
+## The cloud shadows of the world shaders: as deep as the land has them, or none with the setting off.
+static func shade() -> void:
+	var depth := cloud_depth * (1.0 - 0.7 * _rain)
+	RenderingServer.global_shader_parameter_set("cloud_shade", depth if Settings.values.cloud_shadows else 0.0)
+	RenderingServer.global_shader_parameter_set("ground_clumps", clumps())
+
+
+## The mist lying low, as the air of the moment has it (the weather darkens it with the rest).
+static func mist(air: Dictionary) -> void:
+	var color: Color = air.low_mist_color
+	color.a = air.low_mist
+	RenderingServer.global_shader_parameter_set("low_mist", color)
+	RenderingServer.global_shader_parameter_set("low_mist_top", float(air.low_mist_top))
+
+
+static func rain(amount: float) -> void:
+	if amount != _rain:
+		_rain = amount
+		shade()
+
+
+## The depth of the clumps of the near ground, 0 with the setting off.
+static func clumps() -> float:
+	return clump_depth if Settings.values.ground_clumps else 0.0
 
 
 static func apply(m: ShaderMaterial) -> void:

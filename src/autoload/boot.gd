@@ -24,6 +24,8 @@ func _init() -> void:
 		if not _args.has("check-mod"):
 			return  # no mod has to run for it
 		_args = check_args(_args)
+	else:
+		_look_for_unfinished()
 	_found = ModSet.find(_args, "server" if _args.has("server") else "client")
 	_found.running = _found.running.filter(ModSet.mount)
 	ModResourceLoader.start(_found)
@@ -44,6 +46,26 @@ func _ready() -> void:
 	var broken := _broken_mods()
 	if not broken.is_empty():
 		_start_without(broken)
+
+
+## The last start that hung or crashed: the player's game then goes without mods, so that there is a menu to switch
+## the culprit off in. A server of its own only says so: without a mod it is meant to have it would confuse its players.
+## Bots have nobody to tell.
+func _look_for_unfinished() -> void:
+	if _args.has("bot") or _args.has("autoplay") or _args.has("local"):
+		return
+	var server := _args.has("server")
+	var stopped := ModStart.take(["server"] if server else ["client", "local"])
+	if stopped.is_empty():
+		return
+	var mod := str(stopped.get("mod", ""))
+	print("[mods] the last start did not finish%s" % (", it stopped in the mod %s" % mod if mod != "" else ""))
+	if server:
+		print("[mods] starting with mods all the same; --%s starts without them" % ModStart.SKIP_ARG)
+		return
+	print("[mods] starting without mods")
+	ModStart.stopped = stopped
+	_args[ModStart.SKIP_ARG] = "true"
 
 
 ## --key=value or --flag, which reads as "true".

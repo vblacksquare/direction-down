@@ -27,10 +27,16 @@ func _init(p_seed: int, p_planet: String, p_rules: Dictionary) -> void:
 	rules = p_rules
 
 
-## Here and now. `own`: the layout a mod's generator has already made.
+## Here and now. `own`: the layout a mod's generator has already made; a threaded one (PlanetDef.generator_threaded)
+## runs here.
 func make(pieces: Array[LevelPieceDef], shape: Callable, parallel: bool, planned: Callable = Callable(),
 		own: LevelGenerator.Layout = null) -> void:
-	layout = own if own else LevelGenerator.generate(run_seed, pieces, rules, planned, parallel)
+	layout = own
+	var planet: PlanetDef = Content.planets.get(planet_id)
+	if layout == null and planet and planet.generator_threaded:
+		layout = Level.own_layout(planet, run_seed, pieces, rules)
+	if layout == null:
+		layout = LevelGenerator.generate(run_seed, pieces, rules, planned, parallel)
 	if shape.is_valid():
 		shape.call(layout, pieces, rules, run_seed)
 	heights = Level.terrain_heights(layout, parallel)
@@ -65,17 +71,19 @@ static func of_level(info: Dictionary) -> LevelPrep:
 		return prep
 	prep = LevelPrep.new(run_seed, str(info.get("planet", "")), rules)
 	var pieces := PlanetDef.pieces_of(planet)
-	var own := Level.own_layout(planet, run_seed, pieces, rules)
+	var own: LevelGenerator.Layout = null
+	if planet == null or not planet.generator_threaded:
+		own = Level.own_layout(planet, run_seed, pieces, rules)
 	prep.start(pieces, planet.shape if planet else Callable(), true, Callable(), own)
 	return prep
 
 
 ## Begins the level that will probably come next, on one thread, low in priority: the match goes on. If another one
-## comes after all, it is thrown away. A planet with a generator of a mod's own is not made ahead: that runs on the main
-## thread.
+## comes after all, it is thrown away. A planet with a generator of its own is made ahead only if that is threaded:
+## any other runs on the main thread.
 static func expect(info: Dictionary) -> void:
 	var planet: PlanetDef = Content.planets.get(info.get("planet", ""))
-	if planet and planet.generator.is_valid():
+	if planet and planet.generator.is_valid() and not planet.generator_threaded:
 		return
 	var run_seed := int(info.get("seed", 0))
 	var rules := LevelGenerator.planet_rules(planet)

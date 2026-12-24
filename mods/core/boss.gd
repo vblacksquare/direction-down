@@ -123,6 +123,8 @@ func _treant() -> void:
 		"bearings": [0.66, 0.33],
 		"charge": {"rest": [0.4, 1.2, 2.2], "peak": 3.2},
 		"boss": {
+			# It stays the first planet's, though the last city borrows it.
+			"default": true,
 			"phases": [{"below": 1.0, "items": {"treant_limbs": 1, "treant_vines": 1}}],
 			"health_per_player": 0.8,
 			"health_per_difficulty": 0.5,

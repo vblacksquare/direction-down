@@ -89,6 +89,12 @@ func point() -> Vector3:
 	return c
 
 
+## Which way a boss that sleeps under its point (EnemyDef.boss "sleeps") lies: towards the middle of the map, where
+## the ship set down. Both sides work it out from the point.
+static func lair_yaw(at: Vector3) -> float:
+	return atan2(at.x, at.z) if Vector2(at.x, at.z).length_squared() > 1.0 else 0.0
+
+
 ## Another level has its boss point elsewhere: the test players appear by that one.
 func level_changed() -> void:
 	if _test_spawn:
@@ -97,7 +103,8 @@ func level_changed() -> void:
 
 
 ## The bosses that may wait on the planet `planet_id` ("": the first one): those it names (PlanetDef.bosses) and those
-## that name it (EnemyDef.boss "planets"), or, when there are none, those that name no planet and none names. None on a
+## that name it (EnemyDef.boss "planets"), or, when there are none, those that name no planet and none names; a boss that
+## is the "default" one stays among these even when a planet names it too. None on a
 ## planet without a boss point. A mini-boss waits at the point only where a planet names it. "boss.activate" may still
 ## change which one comes.
 static func bosses(planet_id: String = "") -> Array[String]:
@@ -122,7 +129,7 @@ static func bosses(planet_id: String = "") -> Array[String]:
 		if not only.is_empty():
 			continue
 		all.append(def.id)
-		if def.id not in claimed:
+		if def.id not in claimed or def.boss.get("default", false):
 			free.append(def.id)
 	if not mine.is_empty():
 		return mine
@@ -257,10 +264,15 @@ func try_activate(p: Player) -> bool:
 	return activate({"kind": "player", "id": p.peer_id})
 
 
-func activate(by: Dictionary) -> bool:
+## `who`: the boss to call instead of one that waits here (the console's "boss start <id>"; "--test-boss=<id>").
+func activate(by: Dictionary, who: String = "") -> bool:
 	if stage != "idle" or world.run_over or world.flight.on():
 		return false
+	if who == "" and test:
+		who = Net.arg("test-boss")
 	var list := bosses(str(world.stages.info.get("planet", "")))
+	if Content.enemies.has(who) and not (Content.enemies[who] as EnemyDef).boss.is_empty():
+		list = [who]
 	if list.is_empty():
 		return false
 	var ctx := {"world": world, "player": by, "def_id": list[world.rng.randi() % list.size()],

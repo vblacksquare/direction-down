@@ -204,6 +204,21 @@ static func carried(state: Dictionary) -> bool:
 	return float(state["burst_time"]) > 0.0 or state["slide_vel"] != Vector3.ZERO
 
 
+## The keys down() knows, by name.
+const KEYS := {"jump": NetConst.BTN_JUMP_HELD, "jump_pressed": NetConst.BTN_JUMP, "sprint": NetConst.BTN_SPRINT,
+	"crouch": NetConst.BTN_CROUCH, "reload": NetConst.BTN_RELOAD, "interact": NetConst.BTN_INTERACT_HELD,
+	"interact_pressed": NetConst.BTN_INTERACT}
+
+
+## Whether a key of the game's is down in an input frame: "jump", "sprint", "crouch", "reload", "interact";
+## "jump_pressed" and "interact_pressed" only in the frame of the press. A mod's own key: ActionDef.pressed().
+static func down(frame: Array, key: String) -> bool:
+	if not KEYS.has(key):
+		push_error("PlayerMotor.down: no key \"%s\", there are %s" % [key, ", ".join(KEYS.keys())])
+		return false
+	return int(frame[NetConst.F_BUTTONS]) & int(KEYS[key]) != 0
+
+
 ## Where the frame's movement keys point, or forward when none are pressed.
 static func move_direction(frame: Array) -> Vector3:
 	var move := Vector2(float(frame[1]), float(frame[2]))

@@ -50,6 +50,7 @@ const LIST := {
 		"flight": "Server: ShipFlight, the time aboard the ship between two planets (since 1.19)",
 		"in_flight": "Whether the players are aboard the ship between two planets (since 1.19)",
 		"stages": "Server: Stages",
+		"level_info": "Since 1.21: the level being played, on both sides: `{\"planet\", \"stage\", \"cleared\", \"seed\", \"time\", \"mode\", ...}`, `time` being the second of the run at which it began",
 		"hud": "Client: the HUD, or null",
 		"set_dial": "Server: turns a dial (Dials) for one source until the run ends; 1 takes it back",
 		"set_rule": "Server: sets a rule (Dials) for one source until the run ends",
@@ -82,6 +83,7 @@ const LIST := {
 		"alive_player_targets": "Server: `[peer, position]` of every living player",
 		"call_tide": "Server: calls the sea to a height over some seconds; false on a level without a tide",
 		"release_tide": "Server: gives a called sea back to its clock",
+		"set_weather": "Server, since API 1.21: brings a weather over the level and keeps it; \"\" gives the level its own back",
 		"current_at": "Metres a second the water and the attacks under way drag whoever stands there",
 		"item_open": "Server: whether a card may be given: not locked, or somebody in the match has earned it",
 		"evacuation_state": "The evacuation as this side knows it: its stage, landing zone and votes to fly home",
@@ -334,6 +336,10 @@ const LIST := {
 	"IntroScreen": ["res://src/client/intro_screen.gd", "client; given to the `build` of `api.intro`", {
 		"time": "Seconds gone", "length": "Seconds it lasts", "finish": "Ends it now",
 	}],
+	"EndingScreen": ["res://src/client/ending_screen.gd", "client; given to the `build` of `api.ending`, since API 1.22", {
+		"time": "Seconds gone", "length": "Seconds it lasts", "finish": "Ends it now: the results come",
+		"facts": "What happened in the run, as the `when` of `api.ending` is asked about",
+	}],
 	"SurfaceWalk": ["res://src/shared/surface_walk.gd", "static, on both sides; for a body with the stat `surface_walk`", {
 		"normal": "Of the wall or ceiling it holds on to, or zero", "up": "Which way is up for the body",
 		"leap": "Flies it straight on and onto what it meets, for `AbilityDef.predict`", "leaping": "Whether it does",
@@ -349,7 +355,8 @@ const LIST := {
 	"PlayerMotor": ["res://src/shared/player_motor.gd", "static, on both sides", {
 		"tuned": "One of `TUNING` for these stats", "burst": "A dash", "limit_speed": "Holds the speed down for a time",
 		"next_blow": "The next blow of a combo", "carried": "Whether speed of a slide or jump carries the body",
-		"move_direction": "Where the keys of a frame lead", "aim_origin": "The eye of the crosshair", "aim_dir": "Its direction",
+		"move_direction": "Where the keys of a frame lead",
+		"down": "Since API 1.21: whether a key of the game's (\"jump\", \"crouch\", \"sprint\"...) is down in a frame", "aim_origin": "The eye of the crosshair", "aim_dir": "Its direction",
 	}],
 }
 

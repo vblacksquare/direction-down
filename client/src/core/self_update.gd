@@ -20,13 +20,19 @@ static func pending(restart: bool = false) -> Dictionary:
 	if Net.has_arg("no-redirect") or (Net.has_arg("from-client") and not restart):
 		return {}
 	var current := JsonFile.read(ClientConfig.client_dir().path_join(CURRENT))
-	var version := str(current.get("version", ""))
-	if version == "" or not VersionOrder.newer(version, own_version()):
+	var record := _usable(str(current.get("version", "")))
+	if not record.is_empty() and int(current.get("tries", 0)) < MOST_TRIES:
+		return record
+	# Given up, or gone: the last one that worked, if it is newer than this one.
+	return _usable(str(current.get("previous", "")))
+
+
+## The record of an installed client newer than this one, whole, else {}.
+static func _usable(version: String) -> Dictionary:
+	if not ReleaseIndex.is_version(version) or not VersionOrder.newer(version, own_version()):
 		return {}
 	var record := Library.read(installed_folder(version))
-	if record.is_empty() or Library.missing_file(record) != "" or int(current.get("tries", 0)) >= MOST_TRIES:
-		return {}
-	return record
+	return {} if record.is_empty() or Library.missing_file(record) != "" else record
 
 
 ## Starts the pending client. True if this one should quit.
@@ -36,7 +42,11 @@ static func redirect(restart: bool = false) -> bool:
 		return false
 	var path := ClientConfig.client_dir().path_join(CURRENT)
 	var current := JsonFile.read(path)
-	current["tries"] = int(current.get("tries", 0)) + 1
+	if str(record.version) == str(current.get("version", "")):
+		current["tries"] = int(current.get("tries", 0)) + 1
+	else:
+		# Back to the one before: the one given up is remembered, so that it is not offered again.
+		current = {"version": str(record.version), "tries": 1, "failed": str(current.get("version", ""))}
 	JsonFile.write(path, current)
 	var args := PackedStringArray()
 	args.append_array(Net.arg("client-engine-args", "").split(" ", false))
@@ -44,7 +54,12 @@ static func redirect(restart: bool = false) -> bool:
 	for key: String in Net.args:
 		if key not in ["data-dir", "client-version", "from-client"]:
 			args.append("--%s=%s" % [key, Net.args[key]])
-	return OS.create_process(Library.executable(record), args) > 0
+	# The new one takes the folder of data over.
+	ClientLock.release()
+	if OS.create_process(Library.executable(record), args) > 0:
+		return true
+	ClientLock.take()
+	return false
 
 
 ## This client came up: it may be started again.
@@ -62,6 +77,8 @@ static func offered(entry: Dictionary) -> bool:
 	if version == "" or not VersionOrder.newer(version, own_version()):
 		return false
 	var current := JsonFile.read(ClientConfig.client_dir().path_join(CURRENT))
+	if current.get("failed") == version:
+		return false
 	return current.get("version") != version or Library.read(installed_folder(version)).is_empty()
 
 
@@ -80,7 +97,9 @@ static func job(entry: Dictionary, manifest: Dictionary) -> InstallJob:
 
 
 static func use(version: String) -> void:
-	JsonFile.write(ClientConfig.client_dir().path_join(CURRENT), {"version": version, "tries": 0})
+	# The one running now works: it is what is gone back to if the new one never comes up.
+	JsonFile.write(ClientConfig.client_dir().path_join(CURRENT),
+		{"version": version, "tries": 0, "previous": own_version()})
 	# Older downloads of the client are of no more use; the running one stays.
 	var dir := DirAccess.open(ClientConfig.client_dir())
 	if dir:

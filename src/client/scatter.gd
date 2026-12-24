@@ -45,6 +45,7 @@ const TUFT_PULL := 0.35
 const FLOWER_CELL := 4.5
 const BUSH_CELL := 9.0
 const PEBBLE_CELL := 3.0
+const DRIFT_CELL := 2.5
 ## Pale, sickly flower colours (fallback flowers only; models bring their own).
 const FLOWER_COLORS: Array[Color] = [Color(0.78, 0.78, 0.7), Color(0.68, 0.62, 0.34), Color(0.6, 0.48, 0.56), Color(0.48, 0.52, 0.66)]
 const KINDS := ["flower", "bush", "pebble", "debris"]
@@ -72,6 +73,7 @@ var _other_share := 1.0
 var _reach := 1.0
 ## Where the player was when the layers in range were last told.
 var _detail_at := Vector3.INF
+var _clumps := 0.0
 
 
 func setup(layout: LevelGenerator.Layout, view: TerrainView, run_seed: int) -> void:
@@ -86,7 +88,7 @@ func setup(layout: LevelGenerator.Layout, view: TerrainView, run_seed: int) -> v
 
 ## Takes the graphics settings; if they changed, drops everything, to be built again over the next frames.
 func configure() -> void:
-	if [_grass_share, _other_share, _reach] == _wanted():
+	if [_grass_share, _other_share, _reach, _clumps] == _wanted():
 		return
 	# Workers read the shares: none may run while they change.
 	_finish_jobs()
@@ -101,7 +103,7 @@ func configure() -> void:
 
 func _wanted() -> Array:
 	return [float(Settings.values.grass_density), float(Settings.values.scatter_density),
-		float(Settings.values.detail_distance)]
+		float(Settings.values.detail_distance), GroundColors.clumps()]
 
 
 func _read_settings() -> void:
@@ -109,6 +111,7 @@ func _read_settings() -> void:
 	_grass_share = wanted[0]
 	_other_share = wanted[1]
 	_reach = wanted[2]
+	_clumps = wanted[3]
 
 
 func _radius() -> float:
@@ -276,6 +279,7 @@ func _compute_chunk(key: Vector2i) -> Dictionary:
 	var groups := {}
 	_scatter_grass(x0, z0, groups)
 	_scatter_flowers(x0, z0, groups)
+	_scatter_drifts(x0, z0, groups)
 	_scatter_bushes(x0, z0, groups)
 	_scatter_pebbles(x0, z0, groups)
 	_scatter_debris(x0, z0, groups)
@@ -455,6 +459,48 @@ func _scatter_flowers(x0: float, z0: float, groups: Dictionary) -> void:
 					0.8 + 0.5 * _rand(ci, cj, 90 + k), 0.8 + 0.5 * _rand(ci, cj, 110 + k), Color.WHITE)
 
 
+## Small cold flowers in drifts: here and there a few metres of meadow are sown thick with one pale kind.
+func _scatter_drifts(x0: float, z0: float, groups: Dictionary) -> void:
+	if _clumps <= 0.0:
+		return
+	var cells := roundi(CHUNK / DRIFT_CELL)
+	var variants: Array = _meshes["flower"]
+	for j in cells:
+		for i in cells:
+			var x := x0 + (i + _rand(i + int(x0), j + int(z0), 231)) * DRIFT_CELL
+			var z := z0 + (j + _rand(i + int(x0), j + int(z0), 232)) * DRIFT_CELL
+			var drift := _vnoise(Vector2(x, z) * 0.075 + Vector2(19.0, 19.0))
+			if drift < 0.73 or _density(x, z) < 0.3 or _blocked(x, z):
+				continue
+			# One kind to a drift: the pale or the ash-blue.
+			var variant := 0 if _vnoise(Vector2(x, z) * 0.03) < 0.5 else variants.size() - 1
+			var count := int((drift - 0.7) * 40.0)
+			for k in count:
+				var fx := x + (_rand(i + int(x0), j + int(z0), 240 + k) - 0.5) * DRIFT_CELL * 1.3
+				var fz := z + (_rand(i + int(x0), j + int(z0), 260 + k) - 0.5) * DRIFT_CELL * 1.3
+				if _blocked(fx, fz):
+					continue
+				_put(groups, "flower%d" % variant, variants[variant], "flower", _point(fx, fz),
+					_rand(k, i + j, 280) * TAU, 0.55 + 0.35 * _rand(k, i, 281), 0.6 + 0.3 * _rand(k, j, 282), Color.WHITE)
+
+
+## The value noise of meadow.gdshaderinc, so that what is placed here lies on the patches the shaders draw.
+static func _vnoise(p: Vector2) -> float:
+	var i := p.floor()
+	var f := p - i
+	f = f * f * (Vector2(3.0, 3.0) - 2.0 * f)
+	return lerpf(lerpf(_hash12(i), _hash12(i + Vector2(1, 0)), f.x),
+		lerpf(_hash12(i + Vector2(0, 1)), _hash12(i + Vector2(1, 1)), f.x), f.y)
+
+
+static func _hash12(p: Vector2) -> float:
+	var p3 := Vector3(p.x, p.y, p.x) * 0.1031
+	p3 -= p3.floor()
+	var d := p3.dot(Vector3(p3.y, p3.z, p3.x) + Vector3(33.33, 33.33, 33.33))
+	p3 += Vector3(d, d, d)
+	return fposmod((p3.x + p3.y) * p3.z, 1.0)
+
+
 func _scatter_bushes(x0: float, z0: float, groups: Dictionary) -> void:
 	var cells := int(CHUNK / BUSH_CELL) + 1
 	var gi := floori(x0 / BUSH_CELL)
@@ -493,6 +539,10 @@ func _scatter_pebbles(x0: float, z0: float, groups: Dictionary) -> void:
 				continue
 			# More where the grass is thin (bare patches, slopes, shores).
 			var chance := 0.18 + 0.5 * (1.0 - _density(x, z))
+			# Bare patches (meadow_clumps in the shaders) are strewn with bigger stones.
+			var bare := smoothstep(0.69, 0.76, _vnoise(Vector2(x, z) * 0.13 + Vector2(33, 33)) * 0.8
+				+ _vnoise(Vector2(x, z) * 0.8 + Vector2(5, 5)) * 0.2) * _clumps
+			chance += bare
 			if _rand(ci, cj, 143) > chance:
 				continue
 			var count := 1 + int(_rand(ci, cj, 144) * 4.0)
@@ -502,7 +552,7 @@ func _scatter_pebbles(x0: float, z0: float, groups: Dictionary) -> void:
 				if _blocked(px, pz):
 					continue
 				var variant := int(_rand(ci, cj, 170 + k) * variants.size())
-				var s := 0.08 + 0.2 * _rand(ci, cj, 180 + k) * _rand(ci, cj, 181 + k)
+				var s := (0.08 + 0.2 * _rand(ci, cj, 180 + k) * _rand(ci, cj, 181 + k)) * (1.0 + 1.2 * bare)
 				var shade := 0.7 + 0.5 * _rand(ci, cj, 190 + k)
 				_put(groups, "pebble%d" % variant, variants[variant], "pebble", _point(px, pz) - Vector3(0.0, s * 0.3, 0.0),
 					_rand(ci, cj, 200 + k) * TAU, s, s * 0.7, Color(shade, shade, shade))

@@ -122,6 +122,11 @@ var ambient_life: AmbientLife
 ## Server: what players did this run, and who wants the next one.
 var stats: RunStats
 var restart_vote := RestartVote.new()
+## Server: the enemies walking off after a lost run.
+var _enemies_leaving: EnemyLeaving
+## Client: the ending shown before the results (RunEnding), null between runs.
+var ending: RunEnding
+var ending_ahead: Node3D  # the way home, built before the run ends (RunEnding.foresee)
 ## Server: players who watch instead of playing.
 var spectators: Spectators
 ## Client: what the fog past the border of the map says.
@@ -164,6 +169,9 @@ var last_gain: Array = []
 var replicator: EnemyReplicator
 ## Server: eases off while ticks run over budget.
 var load_control: LoadControl
+## Server: --long-ticks=MS, 0 for none, and when the last tick began (_report_long_tick).
+var _long_tick_ms := 0.0
+var _last_tick_at := 0
 ## Client: test latency and loss (--sim-lag, --sim-loss).
 var net_sim: NetSim
 var ready_peers: Dictionary = {}
@@ -224,6 +232,8 @@ var _building := false
 var _ready_after_build := false
 ## Client: covers the picture while a level loads; null otherwise.
 var loading_screen: LoadingScreen
+## Client: what the first level is looked at with while it loads (RunEntrance.Eye).
+var _eye: RunEntrance.Eye
 ## Client: makes ready, while a level loads, what the views need (MatchPrep); null for bots.
 var _prep_views: MatchPrep
 ## Teams of players and who is hostile to whom, both sides.
@@ -300,6 +310,7 @@ func setup_server(p_seed: int, save: Dictionary = {}) -> void:
 	ModMessages.world = self
 	looks = Looks.attach(self)
 	invulnerable = Net.has_arg("invulnerable")
+	_long_tick_ms = float(Net.arg("long-ticks", "0"))
 	if Net.has_arg("test-barrier"):
 		Hooks.on("enemy.spawned", func(ctx: Dictionary) -> void:
 			_give_test_barrier({"kind": "enemy", "id": ctx.enemy}))
@@ -364,7 +375,10 @@ func setup_client(info: Dictionary, p_bot: bool) -> void:
 		set_process(false)
 		set_physics_process(false)
 		_show_loading(first)
+		_eye = RunEntrance.Eye.new()
+		add_child(_eye)
 	await level.build(int(first.get("seed", run_seed)), not is_bot, first, not is_bot)
+	_say_loading("LOADING_ENEMIES")
 	await _views_ready()
 	# The views are made over a few frames (_between_views): from here on the world's children are those.
 	var first_view := get_child_count()
@@ -376,8 +390,10 @@ func setup_client(info: Dictionary, p_bot: bool) -> void:
 	enemy_view.name = "Enemies"
 	enemy_view.looks = looks
 	add_child(enemy_view)
-	enemy_view.setup(not is_bot, level)
-	if not is_bot:
+	if is_bot:
+		enemy_view.setup(false, level)
+	else:
+		await enemy_view.setup(true, level, _between_views.bind(first_view))
 		await _between_views(first_view)
 	Perf.step("client: combat feel")
 	feel = null if is_bot else CombatFeel.new(self)
@@ -434,7 +450,11 @@ func setup_client(info: Dictionary, p_bot: bool) -> void:
 	evacuation_view = EvacuationView.new()
 	evacuation_view.name = "Evacuation"
 	add_child(evacuation_view)
-	evacuation_view.setup(self)
+	if is_bot:
+		evacuation_view.setup(self)
+	else:
+		await evacuation_view.setup(self, _between_views.bind(first_view))
+		await _between_views(first_view)
 	flight_view = FlightView.new()
 	flight_view.name = "Flight"
 	add_child(flight_view)
@@ -464,13 +484,14 @@ func setup_client(info: Dictionary, p_bot: bool) -> void:
 	else:
 		# All of the match is there. The views get a first frame to themselves, then comes the hero.
 		Perf.step()
-		await get_tree().process_frame
+		await _next_frame()
 		_enter()
 
 
 ## Client: everything is loaded and the world left to itself for a moment before the server is asked for the hero.
 func _enter() -> void:
 	hud.visible = false
+	_say_loading("LOADING_LAST")
 	Perf.step("client: hero model")
 	var path := Models.path_of(Net.arg("character"))
 	var model := Models.player(Palette.solid(Palette.PLAYER_BODY), Palette.glow(Palette.PLAYER_NEON, 2.5), path)
@@ -478,6 +499,8 @@ func _enter() -> void:
 	_entrance = RunEntrance.new()
 	_entrance.setup(self, _warm_up(model))
 	add_child(_entrance)
+	_eye.queue_free()
+	_eye = null
 	_entrance.loaded.connect(_uncover)
 	_entrance.finished.connect(func() -> void: _c_ready.rpc_id(1, Net.arg("character"), _level_n))
 	# What the server answers with is put into the world in a later frame.
@@ -490,6 +513,8 @@ func _physics_process(delta: float) -> void:
 		var started := Time.get_ticks_usec()
 		_server_tick(delta)
 		load_control.record(Time.get_ticks_usec() - started)
+		if _long_tick_ms > 0.0:
+			_report_long_tick(started)
 	else:
 		net_sim.pump()
 		if not paused:
@@ -508,6 +533,18 @@ func _physics_process(delta: float) -> void:
 
 
 # === Server ================================================================
+
+## A profile (tools/tests/perf/first_times.gd, --long-ticks=MS) asks which ticks ran long: in their own work, or
+## because something else held the server up since the one before.
+func _report_long_tick(started: int) -> void:
+	var now := Time.get_ticks_usec()
+	var work := (now - started) / 1000.0
+	var gap := (started - _last_tick_at) / 1000.0 if _last_tick_at > 0 else 0.0
+	var due := 1000.0 / Engine.physics_ticks_per_second
+	_last_tick_at = started
+	if work > _long_tick_ms or gap > due + _long_tick_ms:
+		print("[server] long tick %d: %.1f ms of work, %.1f ms after the one before, %d enemies, boss %s %d" % [tick,
+			work, gap, enemies.alive_count, boss_fight.stage, boss_fight.phase])
 
 func _server_tick(delta: float) -> void:
 	_send_dials()
@@ -531,6 +568,8 @@ func _server_tick(delta: float) -> void:
 		for p: Player in players.values():
 			p.end_screen_tick(delta)
 		platforms.server_tick(delta)
+		if _enemies_leaving:
+			_enemies_leaving.step(delta)
 		if restart_vote.step(delta, ready_peers.keys()):
 			# Somebody wants the lobby, or nobody is left: then the next players find it.
 			if lobby and lobby.enabled and (restart_vote.wants_lobby() or ready_peers.is_empty()):
@@ -586,11 +625,13 @@ func _server_tick(delta: float) -> void:
 			projectiles.step(dt)
 			thrown.step(dt)
 			Perf.end("projectiles", t)
-			t = Perf.begin()
-			if not flight.on():
-				director.step(dt)
-				camps.step(dt)
-			Perf.end("director", t)
+		# The director and the camps have the tick between two enemy ticks, which has nothing else to do: a burst of
+		# spawns on top of an enemy step and its snapshot is what a long tick was made of.
+		if tick % NetConst.ENEMY_TICK_EVERY == NetConst.ENEMY_TICK_EVERY - 1 and not flight.on():
+			var t_spawn := Perf.begin()
+			director.step(delta * NetConst.ENEMY_TICK_EVERY)
+			camps.step(delta * NetConst.ENEMY_TICK_EVERY)
+			Perf.end("director", t_spawn)
 		entities.step(delta)
 		stats.tick(delta)
 		_record_wait -= delta
@@ -752,7 +793,15 @@ func _broadcast_snapshot() -> void:
 	var pl: Array = []
 	for p: Player in players.values():
 		pl.append(p.snapshot())
-	var seen := PlayerFeed.of_others(pl, tick)
+	# Packed once each, whole for its own client and as the others are told it, then put together per client.
+	var slim := PlayerFeed.of_others(pl, tick)
+	var ids := pl.map(func(s: Array) -> int: return s[0])
+	var whole: Array = []
+	var seen: Array = []
+	for k in pl.size():
+		var both := PlayerFeed.pack_both(pl[k], slim[k])
+		whole.append(both[0])
+		seen.append(both[1])
 	replicator.prepare()
 	var bytes := 0
 	# The effects and the full health of enemies travel as events, 10 times a second.
@@ -764,8 +813,8 @@ func _broadcast_snapshot() -> void:
 	for peer in ready_peers:
 		if not _reachable(peer):
 			continue
-		for part in PacketSplit.by_size(PlayerFeed.for_peer(pl, seen, peer), PLAYERS_PER_PACKET):
-			_s_snapshot.rpc_id(peer, tick, run_time, difficulty, part)
+		for part in PacketSplit.by_size(PlayerFeed.for_peer(ids, whole, seen, peer), PLAYERS_PER_PACKET):
+			_s_snapshot.rpc_id(peer, tick, run_time, difficulty, PlayerFeed.join(part))
 		for packet in replicator.packets_for(peer, spectators.viewpoint(players[peer]), tick):
 			_s_enemies.rpc_id(peer, tick, packet)
 			bytes += packet.size()
@@ -778,9 +827,9 @@ func _broadcast_snapshot() -> void:
 
 ## Bytes ENet really sent (protocol overhead included, UDP/IP headers not), per client.
 func _measure_wire() -> void:
-	if not Perf.enabled:
-		return
 	var peer := multiplayer.multiplayer_peer as ENetMultiplayerPeer
+	if not Perf.enabled or peer == null:  # a profile may have no network (tools/tests/perf/spikes.gd)
+		return
 	var sent := peer.host.pop_statistic(ENetConnection.HOST_TOTAL_SENT_DATA)
 	Perf.value("wire_kB_per_s_per_client", sent / 1000.0 / ready_peers.size() * 60.0 / NetConst.SNAPSHOT_EVERY)
 
@@ -1557,9 +1606,12 @@ func _run_delayed(delta: float) -> void:
 			due.push_front(_delayed[i])
 			_delayed.remove_at(i)
 	for entry in due:
+		var fn: Callable = entry[1]
+		if not fn.is_valid():
+			continue  # whose it was is gone: an ability about to go off again, its player left
 		# A blow that lands later is still checked against what its player sees by then.
 		lag_comp.shooter = entry[2]
-		(entry[1] as Callable).call()
+		fn.call()
 	lag_comp.shooter = 0
 
 
@@ -1621,6 +1673,9 @@ func _end_run(won: bool, won_by: Dictionary = {}) -> void:
 	run_summary = teams.sum_up(stats.summary(won), won_by)
 	restart_vote.begin(_restart_timeout)
 	print("[server] run over (won=%s) at %.0fs" % [won, run_time])
+	# Lost to nobody: the enemies turn away (with winners among the players the fight was theirs, not the enemies').
+	if not won and not won_by.has("peers"):
+		_enemies_leaving = EnemyLeaving.new(self)
 	_send_run_records(true, won)
 	for rp in ready_peers:
 		if _reachable(rp):
@@ -1768,6 +1823,7 @@ func send_level_state(peer: int) -> void:
 	evacuation.send_to(peer)
 	flight.send_to(peer)
 	objectives.send_to(peer)
+	send_weather(peer)
 	currencies.send_to(peer)
 	enemies.sides.send_to(peer)
 	_s_alarms.rpc_id(peer, director.alarms.raised)
@@ -1796,6 +1852,8 @@ func _reset_run(choose: bool = true) -> void:
 	difficulty_floor = 1.0
 	growth_ahead = 0.0
 	Dials.new_run()
+	if level and level.weather:
+		level.weather.called = {}
 	_clear_level()
 	if looks:
 		looks.clear()
@@ -1808,6 +1866,7 @@ func _reset_run(choose: bool = true) -> void:
 	currencies.clear(true)
 	stats.clear()
 	run_summary = {}
+	_enemies_leaving = null
 	_record_wait = RECORD_EVERY
 	director.alarms.reset()
 	objects.spawn()
@@ -1919,6 +1978,7 @@ func _ready_from(peer: int, character: String, n: int) -> void:
 	currencies.send_to(peer)
 	looks.send_to(peer)
 	respawns.send_to(peer)
+	send_weather(peer)
 	entered.emit()
 	print("[server] %s entered the world (%d players)" % [pname, players.size()])
 	# Test switch (--test-items=id:count,id): starting items.
@@ -1931,7 +1991,8 @@ func _ready_from(peer: int, character: String, n: int) -> void:
 	Hooks.emit("player.joined", {"world": self, "player": {"kind": "player", "id": np.peer_id}, "name": pname,
 		"returning": returning})
 	if run_over:
-		_s_run_over.rpc_id(peer, _summary_for(peer))
+		# Who was not here as it ended gets the results at once.
+		_s_run_over.rpc_id(peer, _summary_for(peer).merged({"late": true}))
 		_send_restart_votes()
 	elif paused:
 		_send_pause([peer])
@@ -2232,13 +2293,15 @@ func _s_run_over(summary: Dictionary) -> void:
 		print("[client] summary %s: kills=%d damage=%d taken=%d deaths=%d items=%s best=%s killer=%s" % [entry.name,
 			entry.kills, entry.damage, entry.taken, entry.deaths, entry["items"], entry.best, entry.killer])
 	if hud:
-		hud.show_run_summary(summary)
+		RunEnding.present(self, summary)
 	if is_bot:
 		if Net.has_arg("bot-to-lobby"):
 			request_lobby()
 		else:
 			request_restart()
-	Sfx.play("run_won" if summary.won else "run_lost")
+	# With an ending the sound of the result comes with the results (RunEnding).
+	if ending == null:
+		Sfx.play("run_won" if summary.won else "run_lost")
 
 
 ## This player's own record of the run (RunStats.record_for).
@@ -2247,12 +2310,15 @@ func _s_run_record(record: Dictionary) -> void:
 	run_record = record
 	if record.get("over", false) or Profile.would_earn(record):
 		Profile.record_run(record)
-	if hud:
+	# A toast now would be spent under the ending that is about to start: RunEnding tells of it with the results.
+	if hud and not record.get("over", false):
 		Achievements.toast_fresh(hud)
 
 
 ## Left before the end, or the server is gone: what is known of the run still counts.
 func _exit_tree() -> void:
+	if ending:
+		ending.dismiss()
 	InputCapture.clear()
 	LevelPrep.drop_all()
 	if ModMessages.world == self:
@@ -2293,7 +2359,11 @@ func _s_new_run() -> void:
 	run_time = 0.0
 	if looks:
 		looks.clear()
+	if level and level.weather:
+		level.weather.called = {}
 	print("[client] new run")
+	if ending:
+		ending.dismiss()
 	for p: Player in players.values():
 		p.arrive()
 	if hud:
@@ -2341,11 +2411,17 @@ func _show_loading(info: Dictionary) -> void:
 		_prep_views.for_level(info, enemy_view)
 
 
+## Client: what the loading screen, if there is one, says is being done.
+func _say_loading(key: String) -> void:
+	if loading_screen:
+		loading_screen.say(key)
+
+
 ## Client, behind the loading screen: lets a frame be drawn if this one has worked long enough.
 func _breathe() -> void:
 	if LoadBudget.spent():
 		Perf.step()
-		await get_tree().process_frame
+		await _next_frame()
 
 
 ## Client, while the views are made: as _breathe, and those made so far (the children from `first` on) hold still
@@ -2355,19 +2431,28 @@ func _between_views(first: int) -> void:
 		for view: Node in get_children().slice(first):
 			view.process_mode = Node.PROCESS_MODE_DISABLED
 		Perf.step()
-		await get_tree().process_frame
+		await _next_frame()
 
 
 ## Client: until what the views are made of is there.
 func _views_ready() -> void:
 	while _prep_views and not _prep_views.done:
 		Perf.step()
-		await get_tree().process_frame
+		await _next_frame()
+
+
+## Client: a frame goes by. A match left while it loads is about to be freed, and nothing of it may go on (Level).
+func _next_frame() -> void:
+	var tree := Engine.get_main_loop() as SceneTree
+	await tree.process_frame
+	while not is_inside_tree():
+		await tree.process_frame
 
 
 ## Client: the level is there to be seen: the loading screen goes, and the planet is named.
 func _uncover() -> void:
 	if loading_screen and not loading_level:
+		Perf.step("client: uncover")
 		loading_screen.finish()
 		loading_screen = null
 		PlanetTitle.announce(self)
@@ -2390,6 +2475,7 @@ func _build_next_level() -> void:
 	RunOptions.select(next.get("options", {}))
 	_level_n = next.n
 	await _replace_level(next)
+	_say_loading("LOADING_ENEMIES")
 	await _views_ready()
 	_building = false
 	_level_info = next
@@ -2414,6 +2500,8 @@ func _build_next_level() -> void:
 	_c_ready.rpc_id(1, Net.arg("character"), _level_n)
 	if _ready_after_build:
 		_s_level_ready()
+	else:
+		_say_loading("LOADING_WAIT")
 
 
 @rpc("authority", "reliable")
@@ -2435,6 +2523,7 @@ func _s_evacuation(state: Dictionary) -> void:
 	if state.get("stage", "") == "leaving" and Journey.on():
 		LevelPrep.expect(Stages.after(_level_info))
 	evacuation_view.apply(state)
+	RunEnding.foresee(self, evacuation_view.state)
 
 
 ## The flight to the next planet (ShipFlight.state()); on join and on every change.
@@ -2459,6 +2548,38 @@ func item_open(id: String) -> bool:
 ## The evacuation as this side knows it (Evacuation.state), stage "none" while there is none.
 func evacuation_state() -> Dictionary:
 	return evacuation.state() if is_server else evacuation_view.state
+
+
+## Server: brings the weather `id` (WeatherDef) over the level, turning into it over WeatherClock.CHANGE seconds, and
+## keeps it until another call, the next level or the next run. "" gives the level back its own weather. False: there is
+## no such weather, or nothing to let go.
+func set_weather(id: String) -> bool:
+	if not is_server or level == null or level.weather == null:
+		return false
+	if id != "" and not Content.weathers.has(id):
+		return false
+	if id == "" and str(level.weather.called.get("weather", "")) == "":
+		return false
+	if id != "" and str(level.weather.called.get("weather", "")) == id:
+		return true
+	var call := {"weather": id, "before": level.weather.at(run_time).weather, "since": run_time}
+	level.weather.called = call
+	for rp: int in ready_peers:
+		if _reachable(rp):
+			_s_weather.rpc_id(rp, call)
+	return true
+
+
+## A player who joins (or comes back) gets the weather as it was called.
+func send_weather(peer: int) -> void:
+	if level.weather and not level.weather.called.is_empty():
+		_s_weather.rpc_id(peer, level.weather.called)
+
+
+@rpc("authority", "reliable")
+func _s_weather(call: Dictionary) -> void:
+	if level.weather:
+		level.weather.called = call
 
 
 ## Server: the sea of a level with a tide goes to `height` (metres, the flat ground is 0) over `seconds` and stays
@@ -2543,8 +2664,8 @@ func _set_stopped(stopped: bool) -> void:
 
 
 @rpc("authority", "unreliable_ordered")
-func _s_snapshot(_tick: int, p_run_time: float, p_difficulty: float, pl: Array) -> void:
-	net_sim.send(_apply_snapshot.bind(p_run_time, p_difficulty, pl))
+func _s_snapshot(_tick: int, p_run_time: float, p_difficulty: float, pl: PackedByteArray) -> void:
+	net_sim.send(_apply_snapshot.bind(p_run_time, p_difficulty, PlayerFeed.unpack(pl)))
 
 
 ## Unordered: EnemyView sorts out late packets itself, slot by slot.

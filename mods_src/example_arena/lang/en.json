@@ -1,0 +1,8 @@
+{
+	"MODE_EXAMPLE_ARENA": "Arena",
+	"MODE_EXAMPLE_ARENA_DESC": "Two teams, back after five seconds, won by score",
+	"TEAM_EXAMPLE_ARENA_RED": "Red",
+	"TEAM_EXAMPLE_ARENA_BLUE": "Blue",
+	"SETTING_EXAMPLE_ARENA_SCORE_TO_WIN": "Score to win",
+	"EXAMPLE_ARENA_SCORE": "Red {0} : {1} Blue (to {2})"
+}

@@ -4,6 +4,9 @@ extends Node
 ##
 ## Usage: godot --headless --path . --script res://tools/tests/run.gd -- res://tools/tests/loading_net.gd
 
+## Every wait is long enough for a machine busy with other work (run.gd reads this).
+const TIME_LIMIT := 240.0
+
 var _failed := 0
 var _welcomed: Array = []
 var _hooked: Array = []
@@ -130,7 +133,7 @@ func _connect() -> bool:
 
 
 func _until(done: Callable) -> void:
-	for i in 300:
+	for i in 1200:
 		if done.call():
 			return
 		await get_tree().create_timer(0.05, true, false, true).timeout

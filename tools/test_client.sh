@@ -2,7 +2,7 @@
 # The client's tests (client/tests/*.gd), each against its own local stand-in for GitHub. Needs python3.
 # Usage: tools/test_client.sh [test name...]     PORT: the first port used (28200). TEST_LOGS=dir keeps the logs.
 # SHOTS=dir tools/test_client.sh screens draws the client without a window and saves a picture of every screen
-# there (SIZE=1280x720 for another size; macOS).
+# there (SIZE=1280x720 for another size, SHOT_LANG=en for English; macOS).
 # REAL_BUILD=<exported game of this system> tools/test_client.sh real: installs and starts the real game (needs the
 # game project imported).
 set -uo pipefail
@@ -47,11 +47,16 @@ for name in "${names[@]}"; do
 		port=$((port + 1))
 		HOME="$owner_home" python3 "$root/tools/showcase/sink.py" "$port" >"$logs/$name.sink.log" 2>&1 &
 		sink=$!
+		# The game connects at once and gives up at once: not before the sink listens.
+		for _ in $(seq 100); do
+			nc -z 127.0.0.1 "$port" 2>/dev/null && break
+			sleep 0.1
+		done
 		draw=(--embedded --wid 1 --editor-pid $$ --remote-debug "tcp://127.0.0.1:$port" --fixed-fps 60)
 		port=$((port - 1))
 	fi
 	"$godot" "${draw[@]}" --path "$client" --script res://tests/run.gd -- \
-		${SHOTS:+--shots="$SHOTS" --size="${SIZE:-1920x1080}"} --test="$name" --mock-root="$mock" --work="$work/$name/tmp" --data-dir="$work/$name/data" --platform=linux \
+		${SHOTS:+--shots="$SHOTS" --size="${SIZE:-1920x1080}"} ${SHOT_LANG:+--lang="$SHOT_LANG"} --test="$name" --mock-root="$mock" --work="$work/$name/tmp" --data-dir="$work/$name/data" --platform=linux \
 		--repo=owner/repo --github-web="http://127.0.0.1:$port" --github-api="http://127.0.0.1:$port" \
 		--mods-api="http://127.0.0.1:$port" --game-user-dir="$work/$name/game-user" \
 		${REAL_BUILD:+--real-build="$REAL_BUILD" --godot="$godot" --game-root="$root" --game-port="$((port + 60))"} \

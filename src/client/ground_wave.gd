@@ -15,13 +15,29 @@ var _mesh := ImmediateMesh.new()
 var _look := StandardMaterial3D.new()
 
 
+## A scrap of what a wave is drawn with (BossView.sample).
+static func sample() -> ImmediateMesh:
+	var mesh := ImmediateMesh.new()
+	mesh.surface_begin(Mesh.PRIMITIVE_TRIANGLES, _dress(StandardMaterial3D.new()))
+	for p: Vector3 in [Vector3.ZERO, Vector3.RIGHT, Vector3.UP]:
+		mesh.surface_set_color(Palette.DANGER)
+		mesh.surface_add_vertex(p)
+	mesh.surface_end()
+	return mesh
+
+
+static func _dress(look: StandardMaterial3D) -> StandardMaterial3D:
+	look.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	look.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	look.cull_mode = BaseMaterial3D.CULL_DISABLED
+	look.vertex_color_use_as_albedo = true
+	return look
+
+
 func setup(level: Level, data: Dictionary) -> void:
 	_level = level
 	_data = data
-	_look.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	_look.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	_look.cull_mode = BaseMaterial3D.CULL_DISABLED
-	_look.vertex_color_use_as_albedo = true
+	_dress(_look)
 	var mi := MeshInstance3D.new()
 	mi.mesh = _mesh
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF

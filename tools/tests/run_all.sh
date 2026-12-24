@@ -49,9 +49,10 @@ use_home "$work/home"
 # One import before the processes start: they must not import at the same time.
 import_project
 
-# Runs one test and leaves its report in $work/<name>.result (renamed there once complete).
+# Runs one test with a port of its own and leaves its report in $work/<name>.result (renamed there once complete).
 run_test() {
 	local own="$HOME/$1"
+	if [ "$2" = - ]; then unset PORT; else export PORT="$2"; fi
 	HOME="$own" "$godot" --headless --path "$root" --script res://tools/tests/run.gd \
 		-- "res://tools/tests/$1.gd" >"$logs/$1.log" 2>&1
 	local code=$?
@@ -74,7 +75,19 @@ run_test() {
 export -f run_test
 export godot root work logs
 
-printf '%s\n' "${names[@]}" | xargs -P "$jobs" -n 1 bash -c 'run_test "$0"' &
+# "<name> <port>" for every test. PORT=... is the first of the ports: each test that takes its port from there gets the
+# next one, or two of them side by side would meet on one server.
+with_ports() {
+	local name next=${PORT:--}
+	for name in "${names[@]}"; do
+		echo "$name $next"
+		if [ -n "${PORT:-}" ] && grep -q 'environment("PORT")' "$root/tools/tests/$name.gd"; then
+			next=$((next + 1))
+		fi
+	done
+}
+
+with_ports | xargs -P "$jobs" -n 2 bash -c 'run_test "$0" "$1"' &
 pool=$!
 # Print in the order of the names, each as soon as it and those before it are done.
 for name in "${names[@]}"; do

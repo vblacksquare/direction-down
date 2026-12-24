@@ -44,7 +44,9 @@ static func progress(def: AchievementDef, d: Dictionary) -> float:
 		"kinds_killed":
 			return float(d.enemies_killed.size())
 		"characters_won":
-			return float(d.characters.values().filter(func(c: Dictionary) -> bool: return int(c.get("wins", 0)) > 0).size())
+			# Of those that can be picked today: a win with one since taken away does not stand in for another.
+			return float(d.characters.keys().filter(func(id: String) -> bool:
+				return int(d.characters[id].get("wins", 0)) > 0 and Unlocks.met({"characters": [id]})).size())
 		"bosses":
 			# A mini-boss counts by its own name ("boss:<id>") only.
 			var total := 0

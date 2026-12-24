@@ -33,6 +33,9 @@ var server_mods: Array = []
 var addresses: PackedStringArray = []
 
 var stage: MenuStage
+## The whole party on the stage, and the layer their names are written on.
+var party: LobbyParty
+var _names: Control
 var select: CharacterSelect
 var ready_button: Button
 var character_button: Button
@@ -93,6 +96,8 @@ var _tier_line: Label
 var _covers := 0
 ## The peers already listed: only one who comes is shown coming.
 var _listed: Array = []
+## Peer id -> whether they were ready, as last shown.
+var _ready_seen: Dictionary = {}
 var _ticked := 0
 ## The last state the server sent, and which row is this player's.
 var _state: Dictionary = {}
@@ -121,6 +126,15 @@ func _ready() -> void:
 	stage = MenuStage.new()
 	add_child(stage)
 	stage.set_shift(0.0, true)
+	_names = Control.new()
+	_names.name = "Names"
+	_names.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(_names)
+	_names.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	party = LobbyParty.new()
+	party.stage = stage
+	party.names = _names
+	stage.add_child(party)
 	_page = Control.new()
 	_page.name = "Page"
 	_page.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -187,6 +201,7 @@ func _enter() -> void:
 ## The lobby steps back while a page is over it (Modal), and comes in again after.
 func cover(on: bool) -> void:
 	_covers = maxi(_covers + (1 if on else -1), 0)
+	_names.modulate.a = 0.0 if _covers > 0 else 1.0
 	for part: Control in [_page, select]:
 		if part:
 			UiMotion.stop(part)
@@ -239,6 +254,7 @@ func show_state(state: Dictionary, own_peer: int) -> void:
 		peers.append(row[0])
 		if not _listed.is_empty() and not _listed.has(row[0]):
 			UiMotion.appear(line, Vector2.ZERO, 0.0, 0.25)
+	_tell_of(state.members, own_peer)
 	_listed = peers
 	ready_button.text = tr("LOBBY_UNREADY" if _own_ready else "LOBBY_READY").to_upper()
 	ready_button.disabled = false
@@ -269,6 +285,8 @@ func show_state(state: Dictionary, own_peer: int) -> void:
 	# The server's list says who this player will play (a saved run gives everybody their own back).
 	if select == null:
 		stage.show_character(_own_character)
+	party.countdown = _countdown
+	party.sync(state.members, own_peer, state.get("skins", {}))
 
 
 ## The run may start while the selection is open: only a locked-in choice counts.
@@ -286,6 +304,33 @@ func _process(delta: float) -> void:
 	if _countdown > 0.0:
 		_countdown = maxf(_countdown - delta, 0.01)
 		_show_status()
+	party.countdown = _countdown
+	_free_room()
+
+
+## Tells the party which part of the screen the panels and buttons leave it.
+func _free_room() -> void:
+	if size.x <= 0.0 or size.y <= 0.0 or not _page.visible:
+		return
+	var left := _slab.offset_right / size.x
+	var right := (size.x + _side.offset_left) / size.x
+	var bottom := clampf((_bottom.global_position.y - global_position.y) / size.y, 0.45, 0.92)
+	party.free = Rect2(left, 0.07, maxf(right - left, 0.15), bottom - 0.07)
+
+
+## Somebody came, went or got ready, by ear. Nothing for the list a player first sees, nor for their own row.
+func _tell_of(members: Array, own_peer: int) -> void:
+	var ready := {}
+	for row: Array in members:
+		ready[row[0]] = bool(row[3])
+	if not _listed.is_empty():
+		if ready.keys().any(func(id: int) -> bool: return id not in _listed):
+			Sfx.play("lobby_join")
+		if _listed.any(func(id: int) -> bool: return not ready.has(id)):
+			Sfx.play("lobby_leave")
+		if ready.keys().any(func(id: int) -> bool: return id != own_peer and ready[id] and _ready_seen.get(id) == false):
+			Sfx.play("lobby_ready")
+	_ready_seen = ready
 
 
 func _show_status() -> void:
@@ -320,6 +365,13 @@ func open_select() -> void:
 		return
 	_before = Net.arg("character")
 	_page.visible = false
+	party.aside = true
+	party.visible = false
+	_names.visible = false
+	stage.unframe()
+	stage.pedestal_width(1.0)
+	stage.light_ring(1.0)
+	stage.stance(false)
 	select = CharacterSelect.new()
 	select.name = "Select"
 	select.stage = stage
@@ -337,6 +389,7 @@ func _close_select(chosen: bool) -> void:
 	select.queue_free()
 	select = null
 	_page.visible = true
+	party.aside = false
 	stage.set_shift(0.0)
 	stage.face_camera(false)
 	if chosen:

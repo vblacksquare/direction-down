@@ -212,6 +212,11 @@ func _check_once() -> void:
 	for i in Profile.RECENT_RUNS + 3:
 		Profile.record_run(_record("r%d" % i))
 	_check("only the last runs are remembered", Profile.data.recent_runs.size(), Profile.RECENT_RUNS)
+	_check("... but the best one stays: the quickest win came first", [Profile.data.best_run.id,
+		Profile.data.best_run.won, Profile.data.best_run.kills], ["a", true, 8])
+	Profile.load_file(_path)
+	_check("... also after a restart", [Profile.data.best_run.id, Profile.data.best_run.won,
+		Profile.data.best_run.kills], ["a", true, 8])
 
 
 func _check_server_record() -> void:

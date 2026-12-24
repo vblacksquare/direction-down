@@ -12,9 +12,12 @@ static func due() -> bool:
 
 
 ## A switch for every preset (Access.presets, mods' too) into `box`. `changed` runs after one has set its values.
-static func preset_rows(box: VBoxContainer, changed: Callable) -> void:
+## `settings_below`: the settings themselves follow, so a preset that is one of them under the same name is left out.
+static func preset_rows(box: VBoxContainer, changed: Callable, settings_below: bool = false) -> void:
 	var all := Access.presets()
 	for id: String in all:
+		if settings_below and _is_a_setting(all[id], id):
+			continue
 		var check := CheckButton.new()
 		check.name = "preset_" + id
 		check.set_meta("preset", id)
@@ -25,6 +28,14 @@ static func preset_rows(box: VBoxContainer, changed: Callable) -> void:
 			Access.set_preset(id, on)
 			changed.call())
 		box.add_child(check)
+
+
+static func _is_a_setting(preset: Dictionary, id: String) -> bool:
+	var values: Dictionary = preset.values
+	if values.size() != 1 or not Settings.SCHEMA.has(values.keys()[0]):
+		return false
+	var setting: String = values.keys()[0]
+	return Describe.label(preset.name_key, id) == str(TranslationServer.translate("SETTING_" + setting.to_upper()))
 
 
 func _ready() -> void:

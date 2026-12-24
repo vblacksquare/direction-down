@@ -28,6 +28,8 @@ var world: World
 var _players: Dictionary = {}
 ## Peer id -> name: damage over time goes on after its caster has left.
 var _names: Dictionary = {}
+## Who died last: over them the camera of a lost run rises (EndingWorld).
+var _last_fallen := ""
 ## Tells one run from another in the players' profiles.
 var run_id := ""
 ## What achievements count beyond the numbers here.
@@ -53,6 +55,7 @@ func _init(p_world: World) -> void:
 func clear() -> void:
 	_players.clear()
 	_names.clear()
+	_last_fallen = ""
 	facts.clear()
 	journal.clear()
 	_new_id()
@@ -227,6 +230,7 @@ func _on_died(ctx: Dictionary) -> void:
 	if rec.is_empty():
 		return
 	rec.deaths += 1
+	_last_fallen = str(world.players[ctx.player.id].player_name)
 	var attacker: Dictionary = ctx.attacker
 	# An enemy that is gone by now (its fire still burning): whoever hit last.
 	rec.killer = _enemy_info(attacker.id) if attacker.kind == "enemy" else rec.last_hit
@@ -302,7 +306,28 @@ func summary(won: bool) -> Dictionary:
 	return {"won": won, "time": world.run_time, "difficulty": world.difficulty, "players": out,
 		"stage": int(world.stages.info.stage), "planets": world.journey.cleared, "options": RunOptions.state(),
 		"mode": GameModeDef.now().id, "title": str(ctx.title), "facts": _clean_lines(ctx.facts, MAX_TEAM_LINES),
-		"lines": _clean_lines(ctx.lines, MAX_TEAM_LINES)}
+		"lines": _clean_lines(ctx.lines, MAX_TEAM_LINES), "ending": _ending_facts()}
+
+
+## What the end of the run is told by (EndingDef's facts, beside what the summary already says): the planet it ended
+## on, those burned, who did not come back and how many set out.
+func _ending_facts() -> Dictionary:
+	var lost: Array = []
+	var party := 0
+	var away: Array = world.evacuation.saved if world.evacuation.stage == "over" else []
+	for p: Player in world.players.values():
+		if p.waiting:
+			continue
+		party += 1
+		if not p.alive or (not away.is_empty() and p.peer_id not in away):
+			lost.append(p.player_name)
+	for pname: String in world.saved_players:
+		var state: Dictionary = world.saved_players[pname]
+		if not state.waiting and not state.alive and _players.get(pname, {}).get("played", false):
+			party += 1
+			lost.append(pname)
+	return {"planet": str(world.stages.info.get("planet", "")), "burned": world.journey.all_burned(),
+		"lost": lost.slice(0, MAX_PLAYERS), "players": party, "last": _last_fallen}
 
 
 ## What the walls of the ship show of those in the match (ShipFlight): the entries of a summary's "players", the one with

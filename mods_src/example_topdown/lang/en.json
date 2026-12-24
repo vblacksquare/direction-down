@@ -1,0 +1,10 @@
+{
+	"MODE_EXAMPLE_TOPDOWN": "Seen from above",
+	"MODE_EXAMPLE_TOPDOWN_DESC": "The camera hangs over the hero, the aim follows the cursor along the ground",
+	"SETTING_EXAMPLE_TOPDOWN_HEIGHT": "Camera height",
+	"EXAMPLE_TOPDOWN_GUIDE": "Watcher",
+	"EXAMPLE_TOPDOWN_LINE": "From here you see all that crawls toward you.",
+	"EXAMPLE_TOPDOWN_ASK": "Where to look from?",
+	"EXAMPLE_TOPDOWN_NEAR": "Closer to the ground",
+	"EXAMPLE_TOPDOWN_FAR": "From on high"
+}

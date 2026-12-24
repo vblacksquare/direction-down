@@ -93,6 +93,7 @@
 	"CL_NEWS": "What is new",
 	"CL_NO_NOTES": "No release notes for this version.",
 	"CL_NO_VERSIONS": "No versions yet",
+	"CL_NO_VERSIONS_HINT": "Nothing has been released yet. Look in again later.",
 	"CL_OFFLINE_SHORT": "Offline — everything downloaded still works",
 	"CL_SHOWING_SAVED": "showing the last list that was loaded",
 	"CL_CHECKED": "Checked %s",
@@ -202,7 +203,17 @@
 	"ERR_MOD_NO_VERSION": "\"%s\" has no version for the selected game",
 	"ERR_MOD_BAD_PACK": "The pack of \"%s\" is not right",
 	"CL_NO_ADDRESS_HEAD": "Nowhere to get the game from",
-	"CL_NO_ADDRESS": "Put a GitHub repository (owner/name) into repo in client/github.json, or start the client with “-- --repo=owner/name”. Installed versions start without it.",
+	"CL_NO_ADDRESS": "This copy of the client was not told where to get the game from: ask whoever gave it to you for a new one. Installed versions still start. For the owner: the repo field of client/github.json, or “-- --repo=owner/name”.",
 	"CL_NOT_SET": "no repository set",
-	"ERR_NO_ADDRESS": "No repository set: repo in client/github.json, or --repo="
+	"ERR_NO_ADDRESS": "No repository set: repo in client/github.json, or --repo=",
+	"CL_ALREADY_HEAD": "The client is already open",
+	"CL_ALREADY": "A second one does not start, so that two clients never change the same files. Find the open window, or close it and start the client again.",
+	"ERR_STAGING": "The downloaded file %s was gone or changed before it was put in place. Try again.",
+	"ERR_ADDRESS": "The link leads outside GitHub: the client does not go there.",
+	"NOTE_MOD_WAITS": "%s: downloaded, takes its place when the game closes",
+	"CL_WAITS_SHORT": "waits for the game",
+	"CL_WAITS": "Downloaded: it takes its place when the game closes.",
+	"CL_WAITING": "Waiting for the game to close: %s",
+	"NOTE_NO_BACKUP": "The saves could not be copied before starting the older version",
+	"CL_CHECK_FAILED": "The check of the files did not go through: %s. The version is in place and can be played."
 }

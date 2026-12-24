@@ -6,5 +6,5 @@
 	"api": "1.4",
 	"side": "both",
 	"entry": "main.gd",
-	"languages": ["ru"]
+	"languages": ["ru", "en"]
 }

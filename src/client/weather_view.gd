@@ -147,6 +147,7 @@ func _tell(p_rain: float, wind: float) -> void:
 	RenderingServer.global_shader_parameter_set("weather_cover_color", _cover_color)
 	RenderingServer.global_shader_parameter_set("weather_rain", p_rain)
 	RenderingServer.global_shader_parameter_set("weather_wind", wind)
+	GroundColors.rain(clampf(p_rain, 0.0, 1.0) if there else 0.0)
 
 
 func _strike(s: Dictionary, def: WeatherDef, eye: Vector3) -> void:

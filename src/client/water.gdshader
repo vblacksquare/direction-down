@@ -251,8 +251,13 @@ void fragment() {
 		ALBEDO = foam_color * foam;
 		EMISSION = body * (1.0 - foam);
 		ALPHA = alpha;
-		ROUGHNESS = mix(mix(0.1, 0.28, far), 0.65, foam);
+		// Far off the sun's reflection is spread and dimmed: on a calm, near mirror it burns a white blot with a hard edge.
+		ROUGHNESS = mix(mix(mix(0.16, 0.55, far), 0.75, sea * far), 0.65, foam);
 		METALLIC = 0.0;
-		SPECULAR = 0.28 * smoothstep(0.03, 0.25, toned);
+		SPECULAR = 0.28 * smoothstep(0.03, 0.25, toned) * mix(mix(0.7, 0.45, sea), 0.2, far);
+		float mist = low_mist_at(world_pos, CAMERA_POSITION_WORLD);
+		ALBEDO *= 1.0 - mist;
+		EMISSION = mix(EMISSION, low_mist.rgb, mist);
+		SPECULAR *= 1.0 - mist;
 	}
 }

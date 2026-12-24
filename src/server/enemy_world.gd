@@ -423,8 +423,14 @@ static func type_table() -> Array[EnemyDef]:
 	return out
 
 
+## What stands in a slot: the definition of the enemy there.
+func def_of(slot: int) -> EnemyDef:
+	return defs[etype[slot]]
+
+
 ## elite_id: an elite modifier (EliteDef) on top; bosses are never elite.
-func spawn(def_id: String, at: Vector3, item_stacks: Dictionary, hp_mult: float, elite_id: String = "") -> int:
+func spawn(def_id: String, at: Vector3, item_stacks: Dictionary = {}, hp_mult: float = 1.0,
+		elite_id: String = "") -> int:
 	var t: int = type_of.get(def_id, -1)
 	if t < 0:
 		push_error("[enemies] unknown enemy '%s'" % def_id)
@@ -2329,7 +2335,7 @@ func nearest(p: Vector3, radius: float, count: int, exclude: Array = [], with_al
 		var d2 := pos[i].distance_squared_to(p)
 		if d2 <= radius * radius:
 			found.append([d2, i])
-	found.sort_custom(func(a: Array, b: Array) -> bool: return a[0] < b[0])
+	found.sort()  # by distance, then by slot: no script call for every pair, which a horde paid for
 	var out: Array[int] = []
 	for k in mini(count, found.size()):
 		out.append(found[k][1])

@@ -7,6 +7,8 @@ extends Node
 
 const STAGES := 3
 const BOTS := 2
+## For run.gd: longer than the servers and bots are given.
+const TIME_LIMIT := 300.0
 
 var _failed := 0
 var _welcomed: Array = []
@@ -46,17 +48,19 @@ func _run() -> void:
 	_lobby.start_requested.connect(_enter)
 	Net.args["autoplay"] = "true"
 	_port = Net.find_free_port()
+	# One planet with its boss, the way off and the flight takes about 31 seconds on a quiet machine: the limits here
+	# leave twice that, for one that runs other tests besides.
 	# Long enough for every bot to get aboard, through the Keeper's flood too: this client's own press in the zone is a
 	# vote to fly home, and left alone aboard it would end the run.
 	_spawn(["--server", "--local", "--no-lobby", "--port=%d" % _port, "--test-boss=0.02", "--test-evacuation=7",
-		"--invulnerable", "--max-enemies=15", "--tick-budget=0", "--seed=1", "--quit-after-sec=150"])
+		"--invulnerable", "--max-enemies=15", "--tick-budget=0", "--seed=1", "--quit-after-sec=260"])
 	_check("connected", await _connect(), true)
 	for i in BOTS:
-		_spawn(["--connect=127.0.0.1:%d" % _port, "--bot", "--name=Bot%d" % (i + 1), "--quit-after-sec=145"])
+		_spawn(["--connect=127.0.0.1:%d" % _port, "--bot", "--name=Bot%d" % (i + 1), "--quit-after-sec=255"])
 	_lobby.send_join("", "")
 	await _until(func() -> bool: return _world != null and _world.local_player != null, 30.0)
 	_check("in the first planet", _world.level_info().get("stage"), 0)
-	await _until(func() -> bool: return _arrivals.size() >= STAGES, 125.0)
+	await _until(func() -> bool: return _arrivals.size() >= STAGES, 230.0)
 	_check("three planets on", _arrivals.size(), STAGES)
 	_check("... each by way of the ship", _flights >= STAGES, true)
 	for i in _arrivals.size():

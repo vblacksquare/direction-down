@@ -434,6 +434,20 @@ func planet(d: Dictionary) -> PlanetDef:
 	return def
 
 
+## One of the ways a planet may look in a run (PlanetMoodDef): light, fog, sky, ground tint and the odds of its weather,
+## over the planet's own. The level's seed picks one; "level.choose" or World.change_level may name one ("mood").
+## Belongs in a both-side mod.
+func planet_mood(d: Dictionary) -> PlanetMoodDef:
+	var def := PlanetMoodDef.new(d, mod.id)
+	_check_fields("planet mood", def, d)
+	_check_values("planet mood %s: air" % def.id, def.air, LevelAtmosphere.DEFAULTS.keys())
+	for key: String in def.air:
+		if LevelAtmosphere.DEFAULTS.has(key) and not LevelAtmosphere.fits(key, def.air[key]):
+			Mods.report("%s: planet mood %s: air: %s has the wrong type" % [mod.id, def.id, key])
+	Content.register_planet_mood(def)
+	return def
+
+
 ## Creatures of a planet ("" is the first one): enemy id -> weight, added to what it has or in place of it; 0 takes one
 ## away. A planet's own list is its "fauna" (PlanetDef). Belongs in a both-side mod.
 func fauna(planet_id: String, weights: Dictionary) -> void:
@@ -652,7 +666,8 @@ func kit(d: Dictionary) -> KitDef:
 
 
 ## Other colours for a character's model (SkinDef): "id", "character" ("" every one), "colors" (surface name ->
-## Color), "neon". Open from the start unless an achievement names it. Belongs in a both-side mod.
+## Color), "surfaces" (surface name -> shader parameters), "neon". Open from the start unless an achievement names it.
+## Belongs in a both-side mod.
 func skin(d: Dictionary) -> SkinDef:
 	var def := SkinDef.new(d, mod.id)
 	_check_fields("skin", def, d)
@@ -707,6 +722,24 @@ func intro(d: Dictionary) -> IntroDef:
 			def.lines = []
 			break
 	Content.register_intro(def)
+	return def
+
+
+## How a run ends before the table of results (EndingDef): "id", "won", "lines", "when", "priority", "picture",
+## "build", "length". One of the game's ids ("home", "lost") replaces the game's. A client's matter.
+func ending(d: Dictionary) -> EndingDef:
+	var def := EndingDef.new(d, mod.id)
+	_check_values("ending %s" % def.id, d, ["id", "won", "lines", "when", "priority", "picture", "build", "length"])
+	if def.id == "":
+		Mods.report("%s: ending: no id" % mod.id)
+		return def
+	var problems := def.problems()
+	for text in problems:
+		Mods.report("%s: ending %s: %s" % [mod.id, def.id, text])
+	if not problems.is_empty():
+		def.lines = []
+		def.when = {}
+	Content.register_ending(def)
 	return def
 
 

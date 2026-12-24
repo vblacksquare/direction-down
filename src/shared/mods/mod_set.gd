@@ -21,6 +21,8 @@ var discovered: Array[ModInfo] = []
 var packs: Dictionary = {}
 ## Those that are to run, refused ones included, and those that do, both in load order.
 var wanted: Array[ModInfo] = []
+## Folders and packs that are no mod, one line each, starting with the id they would have.
+var bad: Array[String] = []
 var running: Array[ModInfo] = []
 
 
@@ -105,6 +107,8 @@ func _find() -> void:
 
 
 func _should_run(info: ModInfo) -> bool:
+	if args.has(ModStart.SKIP_ARG) and info.id != CORE_ID:
+		return false
 	if info.side != "both" and info.side != side:
 		return false
 	if info.side == "both" and info.id != CORE_ID and args.has("mod-set"):
@@ -149,6 +153,7 @@ func _discover_packs() -> Array[ModInfo]:
 			continue
 		var info := reader.mod_info(id)
 		if info == null:
+			bad.append("%s: not started: %s is not a mod's pack: it has no readable res://mods/%s/mod.json" % [id, f, id])
 			push_error("[mods] %s has no valid res://mods/%s/mod.json (pack file name must be <mod id>.pck)" % [f, id])
 			continue
 		info.pack_path = pack_path
@@ -162,6 +167,9 @@ func _discover_dev() -> Array[ModInfo]:
 	var out: Array[ModInfo] = []
 	for part: String in str(args.get("mod-dev", "")).split(",", false):
 		var folder := absolute(part)
+		var broken := _bad_json(folder.path_join("mod.json"))
+		if broken != "":
+			bad.append("%s: not started: %s" % [folder.get_file(), broken])
 		var pack_path := ModPacker.pack(folder)
 		if pack_path == "":
 			continue
@@ -176,6 +184,16 @@ func _discover_dev() -> Array[ModInfo]:
 		packs[info.id] = reader
 		out.append(info)
 	return out
+
+
+## Why the mod.json at `path` cannot be read, "" if it can.
+static func _bad_json(path: String) -> String:
+	if not FileAccess.file_exists(path):
+		return "there is no %s" % path
+	var json := JSON.new()
+	if json.parse(FileAccess.get_file_as_string(path)) == OK:
+		return ""
+	return "mod.json is not valid JSON, line %d: %s" % [json.get_error_line() + 1, json.get_error_message()]
 
 
 ## An update of a mod that was loaded waits beside its pack as <id>.pck.new (ModDownloader) and takes its place

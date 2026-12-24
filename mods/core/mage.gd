@@ -70,6 +70,8 @@ const SEA_COOLDOWN := 45.0
 const SEA_BURN := 1
 ## Seconds between two waves of fire drawn over the same blood.
 const SEA_WAVE := 0.5
+## One fire in the sea that lights this many is a deed (the achievement "mage_pyre").
+const PYRE := 12
 ## Fire runs outward: it gets to the bodies in so many steps, on time with the front that is seen (MageFx.wave).
 const FRONT_STEPS := 7
 
@@ -112,7 +114,7 @@ func register() -> void:
 	api.vfx({"id": "mage_wave", "play": MageFx.wave})
 	api.vfx({"id": "mage_beam", "play": MageBeam.play})
 	api.vfx({"id": "mage_sea", "play": MageSea.play})
-	api.vfx({"id": "mage_wake", "play": MageWake.play, "warmup": false})
+	api.vfx({"id": "mage_wake", "play": MageWake.play})
 	api.vfx({"id": "mage_lift", "play": MageWake.lift})
 	api.vfx({"id": "mage_hoard", "play": MageHoard.play})
 	api.vfx({"id": "mage_hoarded", "play": _tell_hoarded, "warmup": false})
@@ -128,7 +130,7 @@ func register() -> void:
 	api.character({"id": "mage", "color": FIRE, "model": "models/mage.glb", "stats": BODY,
 		"without": ["skill_sprint", "skill_slide", "skill_dash"],
 		"animations": {"hurt": "mage_hurt", "cast": "mage_cast", "attack_heavy": "mage_burst"}, "lean": LEAN, "swings": [CLOAK],
-		"surfaces": LOOK, "aura": "mage_wake",
+		"surfaces": LOOK, "aura": "mage_wake", "stance": {"clip": "call", "at": 0.5},
 		"items": {"mage_fire": 1, "mage_beam": 1, "mage_levitation": 1, "mage_defilement": 1, "mage_hoard": 1, "mage_sea": 1}})
 	api.on("damage.after", _on_damage_after)
 	api.on("effect.apply", _on_effect, 100)
@@ -310,6 +312,7 @@ func _on_kill(ctx: Dictionary) -> void:
 			var p: Player = world.players.get(peer)
 			if p and won > 0 and int(p.items.get("mage_hoard", 0)) > 0:
 				world.give_item(p, "mage_hoarded", won)
+				api.count(peer, "core:mage_hoard", won)
 				world.push_event(["vfx", "mage_hoarded", p.middle(), {"peer": peer, "mana": won * HOARD, "important": true}]))
 
 
@@ -370,8 +373,11 @@ func _seas_of(world: World) -> Array[Dictionary]:
 ## it was one body that caught fire. lit: those who did, by their index.
 func _run_fire(world: World, sea: Dictionary, source: Dictionary, lit: Dictionary, from: Vector3) -> void:
 	var gets := func(body: Dictionary) -> bool: return lit.size() > 1 or not lit.has(body.id)
-	if not _around(world, sea.at, SEA_RADIUS).any(gets):
+	var around := _around(world, sea.at, SEA_RADIUS)
+	if not around.any(gets):
 		return
+	if around.size() >= PYRE:  # all who stand in the blood burn by it, the one that set it off too
+		api.count(source.id, "core:mage_pyre")
 	_spread(world, sea.at, SEA_RADIUS, from, func(body: Dictionary) -> void:
 		if gets.call(body):
 			Effects.apply(world, source, body, "burn", -1.0, 1.0, SEA_BURN, "mage_sea"))

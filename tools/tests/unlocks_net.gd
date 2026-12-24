@@ -6,6 +6,9 @@ extends Node
 ##
 ## Usage: godot --headless --path . --script res://tools/tests/run.gd -- res://tools/tests/unlocks_net.gd
 
+## Every wait is long enough for a machine busy with other work (run.gd reads this).
+const TIME_LIMIT := 240.0
+
 var _dir := "user://test_unlocks_net_%d" % OS.get_process_id()
 var _failed := 0
 var _welcomed: Array = []

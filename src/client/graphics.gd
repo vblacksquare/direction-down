@@ -6,7 +6,8 @@ class_name Graphics
 ## The settings a preset sets. "high" is the look the game always had, and the default.
 const PRESET_KEYS: Array[String] = ["grass_density", "scatter_density", "detail_distance", "far_scenery",
 	"shadows", "ssao", "volumetric_fog", "bloom", "render_scale", "antialiasing",
-	"outlines", "particle_amount", "ambient_life", "thrown_bodies", "dynamic_resolution"]
+	"outlines", "particle_amount", "ambient_life", "thrown_bodies",
+	"cloud_shadows", "ground_clumps", "dynamic_resolution"]
 ## Preset settings that are no part of the look: changing them alone does not make the preset "custom", so a file
 ## saved before they existed still shows its preset.
 const BESIDE_THE_LOOK: Array[String] = ["dynamic_resolution"]
@@ -14,8 +15,8 @@ const PRESET_ORDER: Array[String] = ["low", "medium", "high"]
 const PRESETS := {
 	"low": {"grass_density": 0.3, "scatter_density": 0.35, "detail_distance": 0.5, "far_scenery": false,
 		"shadows": 0, "ssao": false, "volumetric_fog": false, "bloom": false, "render_scale": 0.7, "antialiasing": 0,
-		"outlines": true, "particle_amount": 0.35, "ambient_life": false, "thrown_bodies": 0.0,
-		"dynamic_resolution": true},
+		"outlines": true, "particle_amount": 0.35, "ambient_life": false, "thrown_bodies": 0.0, "cloud_shadows": false,
+		"ground_clumps": false, "dynamic_resolution": true},
 	"medium": {"grass_density": 0.6, "scatter_density": 0.7, "detail_distance": 0.75, "far_scenery": true,
 		"shadows": 1, "ssao": false, "volumetric_fog": false, "bloom": true, "render_scale": 0.85, "antialiasing": 1,
 		"outlines": true, "particle_amount": 0.7, "ambient_life": true, "thrown_bodies": 0.5,
@@ -77,6 +78,7 @@ static func particles(count: int) -> int:
 
 ## Render scale, antialiasing and the size of the sun's shadow map: what belongs to the window, not to a scene.
 static func apply_global() -> void:
+	GroundColors.shade()
 	var tree := Engine.get_main_loop() as SceneTree
 	if tree and tree.root:
 		apply_scale(tree.root)

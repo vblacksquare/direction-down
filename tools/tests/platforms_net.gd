@@ -11,6 +11,8 @@ const LAG := 120
 ## Corrections a busy machine may add to a stretch of walking.
 const SLACK := 4
 
+## Every wait is long enough for a machine busy with other work (run.gd reads this).
+const TIME_LIMIT := 240.0
 const Kit := preload("res://tools/tests/lib/mod_kit.gd")
 
 var _kit := Kit.new()

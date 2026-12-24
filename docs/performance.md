@@ -22,7 +22,9 @@ been measured**: run `tools/fps.sh` for that.
 | `tools/tests/perf.sh levelhash [seeds]` | checksums of the worlds made of some seeds, to prove a change did not alter them |
 | `tools/tests/perf.sh render` | draw calls, triangles, materials and lights in front of a camera on both planets |
 | `tools/tests/perf.sh overload [enemies] [ms]` | what gives way when the server falls behind, and whether it returns |
-| `tools/tests/wire.sh [players]` | what the host uploads with that many players |
+| `tools/tests/perf.sh spikes [enemies] [players]` | the long ticks of a full match: 8 players with 60 cards each, a wave, a mass death, chests, cards, the boss ([long ticks](#long-ticks)) |
+| `tools/tests/wire.sh [players]` | what the host uploads with that many players (`CARDS=60` gives the bots full hands, `ENEMIES=500`) |
+| `python3 tools/playtest/soak.py OUT [--minutes 180]` | hours of real runs on a dedicated server with bots, its errors, memory and tick times ([a soak of hours](#a-soak-of-hours)) |
 | `tools/tests/run_all.sh loading_gaps` | the longest gaps between frames while the loading screen is up, and the step that made each ([the loading screen](#the-loading-screen)) |
 
 Timings move with what else the machine does (by 10-30%, with rare spikes of 50-180 ms under a heavy load): compare
@@ -58,6 +60,42 @@ two versions by several alternating runs.
 The enemies' own step is 1.7-2.0 ms of it at 300 and 3.7-3.9 ms at 600; the server has 33 ms between enemy ticks and
 starts to ease off at an average of 12 ms (`LoadControl`). Camps, auras, the tide and what items set off add about
 1 ms together at worst.
+
+## Long ticks
+
+A player feels the single long tick, not the average. `perf.sh spikes` ticks a full match by hand: 8 players with 60
+cards each and 500 enemies (a smaller match: `perf.sh spikes 300 4`), then a wave of 250, the death of everything near at
+once, chests, ten more cards each, and the arrival of the boss. The same seed does the same work, so
+`spikes_best.py` takes the fastest of several `--out` files tick by tick: what is above that is the machine.
+
+What made a tick long, and what was done (the same rules and hooks):
+
+- A burst of spawns on top of an enemy step: the director and the camps now run on the physics tick between two enemy
+  ticks, which had nothing to do. A spawn reaches the clients up to one snapshot later.
+- Each spawn and each chest asked every card whether it was locked, each time through every achievement. The locked ids
+  are gathered once per list: choosing the cards of a spawned enemy takes a fifth of what it did.
+- Smaller loops lost some overhead: the stats that follow the mana, summed every input frame (`Player._follow_mana`),
+  the nearest-enemy sort (`EnemyWorld.nearest`) and the per-client packet loop (`EnemyReplicator`).
+
+Server tick, ms, before (6e616333) and after, the fastest of 3 runs tick by tick, on the M5 Max while other work kept it
+at a load of 35-50 on 18 cores. A tick has 16.7 ms.
+
+| | 4 players, 300 enemies | | 8 players, 500 enemies | |
+|---|---|---|---|---|
+| | before | after | before | after |
+| Fight: mean | 5.0 | 3.7 | 8.8 | 7.5 |
+| Fight: 99th percentile | 15.2 | 9.5 | 27.2 | 17.9 |
+| Fight: worst | 36 | 11 | 45 | 29 |
+| Wave of 250 arrives: worst | 13 | 8 | 61 | 21 |
+| Chests opened: worst | 11 | 5 | 28 | 11 |
+| Ten more cards each: worst | 14 | 6 | 26 | 14 |
+| Boss arrives: worst | 8 | 6 | 15 | 14 |
+| Everything near dies in one tick: that tick | 65 | 64 | 126 | 124 |
+
+- The target of a 12 ms 99th percentile is met with 4 players and 300 enemies, not with 8 full hands and 500.
+- The last row is the harness killing several hundred enemies with one call, hooks and on-kill cards included (about
+  0.25 ms a kill). Nothing in the game does that in one tick; a large chain of blasts is spread by `World.after`.
+- A single run on a busy machine is far worse than the table: the fastest of three takes the preemption out.
 
 ## A horde of thousands
 
@@ -201,7 +239,8 @@ Above 600 enemies (until fewer than 450, `EnemyView.HORDE_FROM`):
 - **Projectiles** look for bodies only round themselves once several are in the air.
 - **Traffic**: packets are compressed (both ends must agree: an older build cannot join), enemy effects are sent when
   they change, and of the players a client does not control it gets motor state and abilities 10 times a second.
-- **Memory**: the animation of another planet's boss is not loaded until that boss shows up.
+- **Memory**: the animation of another planet's boss is not loaded until that boss shows up; it is then unpacked on a
+  worker thread ([first times](#first-times)).
 - **Ground**: pieces of 40 m instead of 20.
 
 ## The loading screen
@@ -210,39 +249,86 @@ Nothing may hold the main thread while the loading screen is up, or the plan on 
 gets `LoadBudget.work_ms` (6 ms; a mod changes it in `client.loading`) of every frame: the level, the terrain
 textures, the models, sounds and icons, and the effect warm-up all ask the same budget. What can run elsewhere does:
 files on Godot's loader threads, picture and animation data on worker threads. What the level does not decide is made
-while the first level loads (`MatchPrep`). Two cores stay free while the ground is made, so that the main thread
-is not left waiting for one.
+while the first level loads (`MatchPrep`).
 
-A new piece of loading work belongs behind the budget, with a `Perf.step("name")` before it: the measurement then
-names it. `loading_gaps` plays the game as a player does, headless at 60 frames a second (first start from the menu,
-next planet, rejoin), and fails if one step takes 90 ms in a frame. From the other planet:
+- **Cores.** A client and its local server build the same level at once. Each takes `LoadBudget.workers()` threads,
+  half the cores but one (a dedicated server takes all). GDScript on many threads mostly waits for its own locks, so
+  half as many are no slower.
+- **One call that is too long** is cut where the data is cut: the hero's mesh goes a surface at a time (`MatchPrep`
+  calls a job again that returns `false`), the enemy view a type at a time.
+- **The plan** is drawn once, in bands of 48 pieces, and only while pieces arrive; the ripple over it is a shader.
+  Drawn whole every frame it cost 3 to 5 ms.
+- **Pipelines** of the first level come while it is built: a camera turns over it behind the screen
+  (`RunEntrance.Eye`).
+- **The warm-up** is cut the same way: a hero's body and what the rig puts on it are two steps, the heroes become whole
+  one a frame, the damage numbers' letters and the mods' drawings come a few a group, and the stage is taken down over
+  several frames (at once it cost 200 ms).
+- **Freeing** a material waits for the pipelines still being built for it. `EffectWarmup` therefore keeps what it has
+  drawn, and the lobby's screen goes with the match, not as it starts (with an empty shader cache: 500 ms).
+- **An empty shader cache** (the first start, a new Godot, a changed shader) makes some single frames of 0.5 to 1.5 s:
+  the renderer turns a shader into a Metal library in the call that first needs it, and nothing in a script can cut
+  that. The cache is kept in `user://shader_cache`, so it is paid once. Not tried: Godot's shader baker
+  (`shader_baker/enabled` in `export_presets.cfg`) puts compiled shaders into the exported game.
+
+A new piece of loading work belongs behind the budget, with a `Perf.step("name")` before it: the measurements then
+name it.
+
+### Measuring it
 
 ```bash
-godot --headless --path . --script res://tools/tests/run.gd -- res://tools/tests/loading_gaps.gd --planet=ashen_coast
+tools/tests/perf.sh loading        # a calm machine
+tools/tests/perf.sh loading 18     # with 18 busy loops beside it
 ```
 
-`--steps` lists the longest each step took, `--fps=0` does not pace the frames.
+It draws the client without a window (the real renderer, 1920x1080) beside a local server and writes down every frame
+of five loadings: the first start, the next planet at once and through the ship, a return to the run, and a saved run
+continued. `--only=ship` takes one, `--csv=FILE` keeps every frame, `--shots=DIR` takes pictures (they slow the frames
+down), `COLD=1` empties the shader cache first, `SETTINGS="[section]\nkey=value"` tries an engine setting. Each long
+frame is told apart: physics, taking in what the server sent, scripts, deferred calls, the draw.
 
-Measured on 23 December 2026 against the code before this, four alternating runs each, medians, with the machine
-under a load of 13 to 22 from other work (quieter runs stay near 25-35 ms):
+`loading_gaps` is the check that runs with the tests: headless, it plays as a player does and fails if one step takes
+90 ms in a frame. It sees nothing of the renderer. A step that asks the graphics card for something back
+(`surface_get_arrays` of a mesh that is already uploaded) costs next to nothing headless and milliseconds for real.
 
-| Loading | Longest gap before | after | All of it before | after | What made the longest gap before |
-|---|---|---|---|---|---|
-| First start, first planet | 658 ms | 41 ms | 4.5 s | 3.8 s | enemy animations 190 ms, sounds 105, map objects 45, warm-up all in one frame |
-| Next planet, to the ashen coast | 211 ms | 40 ms | 3.1 s | 2.6 s | enemy animations of the new planet 165 ms |
-| Rejoin, ashen coast | 317 ms | 46 ms | 3.8 s | 3.6 s | enemy animations 210 ms, hero 27 |
-| First start, ashen coast | 728 ms | 61 ms | 4.7 s | 4.3 s | enemy animations 245 ms, sounds 100 |
-| Next planet, to the first one | 158 ms | 56 ms | 3.5 s | 3.5 s | enemy animations of the planet arrived at, 90 ms |
-| Rejoin, first planet | 308 ms | 45 ms | 4.2 s | 4.3 s | enemy animations |
+@@NUMBERS@@
+**Pipelines.** The renderer builds one at the first frame that draws a new kind of thing, so `EffectWarmup` draws every
+effect behind the loading screen, at most three new pieces a frame and one group of effects after the other. Forward+
+and Mobile also precompile pipelines as meshes load and nodes are added (ubershaders, Godot 4.4 and later);
+Compatibility does not and needs that first draw, so the warm-up keeps everything in view of its camera.
 
-What is still over 33 ms under that load: frames that only wait while worker threads hold every core (the level's
-arithmetic, `level_prep.gd`), a row of props or of collision, and the first frame of the views and of the warm-up.
+## First times
 
-**The graphics card** is not measured: without a window nothing is drawn. The renderer builds a pipeline at the first
-frame that draws a new kind of thing, so `EffectWarmup` draws every effect behind the loading screen, at most three
-new pieces a frame and one group of effects after the other. Forward+ and Mobile also precompile pipelines as meshes
-load and nodes are added (ubershaders, Godot 4.4 and later); Compatibility does not and needs that first draw, so the
-warm-up keeps everything in view of its camera.
+What a match shows for the first time must not stop the picture: nothing read from disk on the main thread, no
+pipeline built by the renderer, no heap of nodes made in one frame. So it is made ready before:
+
+- `MatchPrep` reads, while the loading screen is up, the icons of everything a player may meet (abilities, effects,
+  packs, items), what a character's rig puts on the body (the walker's turrets) and the ship's compartment.
+- `EffectWarmup` also draws every hero's body with its turrets, the pieces a telegraph is made of
+  (`BossView.sample`), the ship's compartment (`ShipBayView.sample`) and each mod effect, and keeps their materials for
+  the match: a built-in material's shader and pipelines go with the last material that uses them.
+- The animation of an enemy that comes up mid-match (another planet's boss) is unpacked on a worker thread
+  (`EnemyView`); the boss is drawn once it is there.
+
+`tools/tests/first_times.sh` measures it: a match with a real renderer (without a window, `--embedded`) against its own
+server, with a shader cache that has seen nothing, through every first in turn, and a table of the longest frame of
+each, what was read on the main thread and how many pipelines were built (`--again` does things twice, so that what a
+thing costs anyway is told from what its first time costs; `--long-ticks=MS` makes the server name its long ticks).
+`tools/tests/boss_no_reads.gd` fails if a boss brings a read from disk on the main thread, on any of the three
+planets.
+
+What it gave (M5 Max under other work, load 20 to 100; the longest frame, milliseconds):
+
+| First time | without the above | with it |
+|---|---:|---:|
+| the mage appears | 2248 | 17 |
+| the drowned keeper lands on his planet | 951 | 24 |
+| his blows at 30 % and 62 % of health | 766, 625 | 70, 38 |
+| aboard the ship after the escape | 562 | 44 |
+
+The third planet (`--only=city`: its watchtowers, its windows, the Guardian with every attack cast twice) builds no
+pipeline and reads nothing on the main thread. Frames of 33 to 90 ms turn up in it under such load, in a second cast as
+often as in a first. The server's ticks for the Guardian stay under 3 ms of work (each tick's best of several runs,
+so that a process put aside by the system is not counted).
 
 ## What the host uploads
 
@@ -256,9 +342,37 @@ With 300 enemies, bots playing, UDP/IP headers added by hand (about 2 KB/s a cli
 
 The host's own client is reached over localhost, so a real upload is one client less than the row says.
 
+The rows above are with bots that hold few cards. **With full hands** (`CARDS=60 tools/tests/wire.sh`) the player records
+were the largest part, more than half; they now go as packed bytes (`PlayerFeed.pack_both`, protocol 17), every value as
+it was:
+
+| 60 cards each, KB/s to each client | before | after |
+|---|---|---|
+| 4 players, 300 enemies | 31 | 26 |
+| 8 players, 500 enemies | 58 | 45 |
+
+It costs the server about 0.4 ms a snapshot with 8 players, and a client about as much to unpack on average (measured on
+a loaded machine).
+
 **Nothing is culled by distance** beyond what enemies already had (far ones are told of less often, within a fixed
 budget). The only events that could be dropped for a far client without anything popping in are damage numbers and hit
 flashes, 3-8 KB/s before compression, and only while the party is split. Projectiles fly into view from outside it.
+
+With 16 players and 500 enemies the events are about 45 KB/s a client before compression (effects 15, damage 13, kills
+5), nearly all from within 100 m, and the whole map is in view (the fog ends 1.5-1.7 km out). Culling by distance
+would change what players see, so it is not built: how far a player should see is the owner's call.
+
+## A soak of hours
+
+`tools/playtest/soak.py OUT --minutes 180` starts a dedicated server and up to eight bot clients over the network and
+keeps runs going one after another. The server has a director beside it (`soak_director.gd`) that hands the bots keys
+and pushes the run on when they are stuck: both planets, both bosses, the way off and the ship, all three heroes, the
+packs, difficulties and modifiers, 1, 4 and 8 players, players who join, leave and are lost mid-run, and once a
+restart of the server on a saved run. `OUT/summary.md` has the script errors, the director's findings (a run stuck on
+a stage), memory and object counts over time, and the tick's mean, 99th percentile and worst with what the worst did.
+The exit code is 1 on any script error or finding. Run it from a copy of the project if the sources may change under it.
+
+The bots are weak: the director kills what they cannot and moves them on, so it says nothing about balance.
 
 ## Overload
 

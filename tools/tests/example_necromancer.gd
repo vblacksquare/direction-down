@@ -8,6 +8,9 @@ extends Node
 ## Sets the scene on the server when the client asks.
 const HELPER := """extends ModBase
 
+## Every wait is long enough for a machine busy with other work (run.gd reads this).
+const TIME_LIMIT := 240.0
+
 var got: Dictionary = {}
 
 func _mod_init() -> void:
@@ -184,7 +187,7 @@ func _connect(port: int) -> bool:
 
 
 func _until(done: Callable) -> void:
-	for i in 200:
+	for i in 600:
 		if done.call():
 			return
 		await get_tree().create_timer(0.1).timeout

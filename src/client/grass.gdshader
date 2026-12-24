@@ -38,6 +38,7 @@ uniform float tip_light = 1.4;
 
 varying vec3 blade_color;
 varying vec3 ground_normal;
+varying float mist;
 
 void vertex() {
 	vec3 root = vec3(UV.x, 0.0, UV.y);
@@ -63,7 +64,10 @@ void vertex() {
 	burnt *= step(distance(at.xz, CAMERA_POSITION_WORLD.xz), burn_span * 0.45);
 	size *= 1.0 - 0.75 * burnt;
 
-	vec3 v = root + (VERTEX - root) * vec3(size, size, size);
+	// Tussocks stand tall, moss lies low, and hardly anything grows on bare earth.
+	vec3 clump = meadow_clumps(at.xz, CAMERA_POSITION_WORLD);
+	size *= 1.0 - 0.8 * clump.z;
+	vec3 v = root + (VERTEX - root) * vec3(size, size * (1.0 + 1.1 * clump.x - 0.6 * clump.y), size);
 	// Neighbours lie the same way, in swirls of a metre or two, as rain and wind left them.
 	float swirl = vnoise(at.xz * 0.45 + 7.0) * 12.566;
 	v.xz += vec2(cos(swirl), sin(swirl)) * 0.12 * t * t * size;
@@ -80,10 +84,11 @@ void vertex() {
 	}
 	VERTEX = v;
 
-	blade_color = meadow_relief(meadow_color(at.xz, ground.g, ground.b), lift) * mix(root_light, tip_light + 0.25 * (COLOR.r - 0.5), t);
+	blade_color = clump_color(meadow_relief(meadow_color(at.xz, ground.g, ground.b), lift), clump) * mix(root_light, tip_light + 0.25 * (COLOR.r - 0.5), t);
 	// Ash gathers on the tips.
 	blade_color = mix(weathered(blade_color, at, 0.0), weather_cover_color.rgb, settled(at, 1.0) * (0.25 + 0.5 * t));
-	blade_color *= 1.0 - 0.8 * burnt;
+	blade_color *= (1.0 - 0.8 * burnt) * cloud_light(at, CAMERA_POSITION_WORLD, TIME);
+	mist = low_mist_at(at, CAMERA_POSITION_WORLD);
 	// The patch is sheared along the slope: its axes lie on the ground.
 	ground_normal = relief_normal(normalize(cross(MODEL_MATRIX[2].xyz, MODEL_MATRIX[0].xyz)));
 }
@@ -96,4 +101,6 @@ void fragment() {
 	// Lit exactly as the ground it stands on, on both faces.
 	NORMAL = normalize((VIEW_MATRIX * vec4(ground_normal, 0.0)).xyz);
 	ROUGHNESS = 1.0;
+	ALBEDO *= 1.0 - mist;
+	EMISSION = low_mist.rgb * mist;
 }

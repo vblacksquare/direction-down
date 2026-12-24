@@ -38,6 +38,12 @@ var has_boss := true
 ## func(run_seed: int, pieces: Array[LevelPieceDef], rules: Dictionary) -> LevelGenerator.Layout, instead of
 ## LevelGenerator.generate. The server and every client call it: the same arguments must give the same layout.
 var generator := Callable()
+## The generator touches nothing but its arguments: it may run on the level's worker thread, so the loading screen does
+## not stand still for it and a journey makes the level ahead.
+var generator_threaded := false
+## Clients join the meshes of the pieces that share a material, square by square (LevelMerge): for a level of
+## hundreds of small pieces. A shader of such a piece reads its place from CUSTOM0.xyz, not from MODEL_MATRIX.
+var merge_pieces := false
 ## func(layout: LevelGenerator.Layout, pieces: Array[LevelPieceDef], rules: Dictionary, run_seed: int) -> void: reshapes
 ## the ground of a layout once it is made (also one of `generator`). The server and every client call it, maybe on a
 ## worker thread: pure data, the same arguments must give the same ground.
@@ -77,6 +83,8 @@ func _init(d: Dictionary = {}, p_mod_id: String = "") -> void:
 		for id: Variant in (waiting if waiting is Array else [waiting]):
 			bosses.append(str(id))
 	generator = d.get("generator", Callable())
+	generator_threaded = bool(d.get("generator_threaded", false))
+	merge_pieces = bool(d.get("merge_pieces", false))
 	shape = d.get("shape", Callable())
 	tide = d.get("tide", {})
 	weather = d.get("weather", {})

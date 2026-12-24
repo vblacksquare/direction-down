@@ -8,11 +8,16 @@ var shell: Shell
 func _ready() -> void:
 	ClientConfig.load_all(Net.args)
 	Prefs.load_file()
+	get_window().min_size = Vector2i(960, 540)
+	if not ClientLock.take():
+		Lang.load_all()
+		add_child(AlreadyOpen.new())
+		return
+	Library.recover()
 	if SelfUpdate.redirect():
 		get_tree().quit()
 		return
 	Engine.max_fps = 60
-	get_window().min_size = Vector2i(960, 540)
 	app = App.new()
 	add_child(app)
 	shell = Shell.new()
@@ -22,3 +27,7 @@ func _ready() -> void:
 	# Come this far, this client may be started again.
 	await get_tree().process_frame
 	SelfUpdate.mark_healthy()
+
+
+func _exit_tree() -> void:
+	ClientLock.release()

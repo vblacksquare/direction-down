@@ -191,6 +191,7 @@ static func vat_image(anim: EnemyAnim) -> Image:
 	var width := anim.ids_per_row * 2
 	var height := anim.frames * anim.rows_per_frame
 	var size := width * height * 8  # RGBA half floats
+	Perf.read(anim.data_path)
 	var packed := FileAccess.get_file_as_bytes(anim.data_path)
 	var data := packed.decompress(size, FileAccess.COMPRESSION_GZIP) if not packed.is_empty() else packed
 	if data.size() != size:
@@ -239,10 +240,19 @@ static func with_outline_normals(m: Mesh) -> ArrayMesh:
 ## A copy of a skinned mesh carrying each vertex's rest position in CUSTOM0: shaders get VERTEX already posed,
 ## and what they draw at a place of the body has to stay there. Keeps the levels of detail. Cached per mesh.
 static func with_rest_positions(m: Mesh) -> Mesh:
+	while not _rest_positions_step(m):
+		pass
+	return m.get_meta("rest_positions")
+
+
+## One surface of with_rest_positions, which of the hero's mesh takes several frames: true when there is no more.
+static func _rest_positions_step(m: Mesh) -> bool:
 	if m.has_meta("rest_positions"):
-		return m.get_meta("rest_positions")
-	var out := ArrayMesh.new()
-	for i in m.get_surface_count():
+		return true
+	var out: ArrayMesh = m.get_meta("rest_building") if m.has_meta("rest_building") else ArrayMesh.new()
+	m.set_meta("rest_building", out)
+	var i := out.get_surface_count()
+	if i < m.get_surface_count():
 		var arrays := m.surface_get_arrays(i)
 		var verts: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
 		arrays[Mesh.ARRAY_CUSTOM0] = verts.to_byte_array().to_float32_array()
@@ -252,8 +262,12 @@ static func with_rest_positions(m: Mesh) -> Mesh:
 		out.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays, [], _lods(m, i, verts.size()), flags)
 		out.surface_set_material(i, m.surface_get_material(i))
 		out.surface_set_name(i, (m as ArrayMesh).surface_get_name(i))
+		# A surface the engine refuses would be asked for again and again.
+		if out.get_surface_count() > i and i + 1 < m.get_surface_count():
+			return false
 	m.set_meta("rest_positions", out)
-	return out
+	m.remove_meta("rest_building")
+	return true
 
 
 ## The levels of detail of a surface, as add_surface_from_arrays takes them: edge length -> indices.
@@ -304,20 +318,58 @@ static func _surface_name(m: Mesh, surface: int) -> String:
 	return name
 
 
-## What player() makes of the hero's mesh once and keeps with it, in two steps that each fit a frame: MatchPrep does
-## them ahead of the first hero. A mod's own character is dressed as it is built.
+## What player() makes of a hero's mesh once and keeps with it, in steps MatchPrep takes ahead of the first hero:
+## one that returns false has more to do and is to be called again. A mod's own character needs them for the surfaces
+## that are painted or ghostly (_character): read back from the graphics card all at once, they are a long frame.
 static func player_steps(path: String) -> Array[Callable]:
-	if (path != PLAYER and path != "") or not ResourceLoader.exists(PLAYER):
+	var own := path != PLAYER and path != ""
+	if not own and not ResourceLoader.exists(PLAYER):
 		return []
-	var each := func(work: Callable) -> void:
-		var scene := load(PLAYER) as PackedScene
+	# Held from one call to the next: what is half done is kept with the meshes.
+	var held: Array[PackedScene] = []
+	var each := func(work: Callable) -> bool:
+		if held.is_empty():
+			held.append(ModFiles.scene(path) if own else load(PLAYER) as PackedScene)
+		var scene := held[0]
 		if scene == null:
-			return
+			return true
 		var root := scene.instantiate()
-		for mi: MeshInstance3D in root.find_children("*", "MeshInstance3D", true, false):
-			work.call(mi.mesh)
+		var meshes := root.find_children("*", "MeshInstance3D", true, false)
+		if root is MeshInstance3D:
+			meshes.append(root)
+		var done := true
+		for mi: MeshInstance3D in meshes:
+			if mi.mesh == null:
+				continue
+			var got: Variant = work.call(mi)
+			if got is bool and not got:
+				done = false
+				break
 		root.free()
-	return [each.bind(_dress_hero), each.bind(with_rest_positions)]
+		return done
+	if own:
+		return [
+			each.bind(func(mi: MeshInstance3D) -> void: _dress_own(mi.mesh)),
+			each.bind(func(mi: MeshInstance3D) -> bool:
+				return not _wants_rest(mi, path) or _rest_positions_step(mi.mesh)),
+		]
+	return [
+		each.bind(func(mi: MeshInstance3D) -> void: _dress_hero(mi.mesh)),
+		each.bind(func(mi: MeshInstance3D) -> bool: return _rest_positions_step(mi.mesh)),
+	]
+
+
+## Whether _character gives this mesh of the character at `path` its rest positions: ghostly or painted (_paint).
+static func _wants_rest(mi: MeshInstance3D, path: String) -> bool:
+	if mi.skin and _has_ghostly(mi.mesh):
+		return true
+	for def: CharacterDef in Content.characters.values():
+		if def.model == path and not def.surfaces.is_empty():
+			for i in mi.mesh.get_surface_count():
+				if mi.mesh.surface_get_material(i) is BaseMaterial3D and def.surfaces.has(_surface_name(mi.mesh, i)):
+					return true
+			return false
+	return false
 
 
 static func _dress_hero(m: Mesh) -> void:
@@ -524,9 +576,14 @@ static func dress(root: Node) -> void:
 	if root is MeshInstance3D:
 		meshes.append(root)
 	for mi: MeshInstance3D in meshes:
-		if mi.mesh and not mi.mesh.has_meta("toon"):
-			_toon_surfaces(mi.mesh, true)
-			mi.mesh.set_meta("toon", true)
+		if mi.mesh:
+			_dress_own(mi.mesh)
+
+
+static func _dress_own(m: Mesh) -> void:
+	if not m.has_meta("toon"):
+		_toon_surfaces(m, true)
+		m.set_meta("toon", true)
 
 
 static func _has_ghostly(m: Mesh) -> bool:
@@ -664,6 +721,8 @@ static func set_leg_surge(hero: Node, surge: float) -> void:
 ## the "polearm" bone, in that bone's space (the shaft along Y toward the blade). hero is what player() returned,
 ## or a parent of it. Null when there is none.
 static func polearm(hero: Node) -> Node3D:
+	while not polearm_step(hero):
+		pass
 	for mi in _drawn_under(hero):
 		if mi.skin == null:
 			continue
@@ -671,8 +730,6 @@ static func polearm(hero: Node) -> Node3D:
 		if bind < 0:
 			continue
 		var whole: Mesh = mi.get_meta("whole", mi.mesh)
-		if not whole.has_meta("polearm"):
-			whole.set_meta("polearm", _part_on(mi, whole, bind))
 		var part: ArrayMesh = whole.get_meta("polearm")
 		if part.get_surface_count() == 0:
 			continue
@@ -683,6 +740,30 @@ static func polearm(hero: Node) -> Node3D:
 		root.add_child(own)
 		return root
 	return null
+
+
+## Cuts the polearm out of the hero's mesh, one surface a call (a loading screen takes them over several frames):
+## true when there is no more to cut.
+static func polearm_step(hero: Node) -> bool:
+	for mi in _drawn_under(hero):
+		if mi.skin == null:
+			continue
+		var bind := _bind_of(mi, "polearm")
+		if bind < 0:
+			continue
+		var whole: Mesh = mi.get_meta("whole", mi.mesh)
+		if whole.has_meta("polearm"):
+			continue
+		var work: Array = whole.get_meta("polearm_building") if whole.has_meta("polearm_building") else [ArrayMesh.new(), 0]
+		whole.set_meta("polearm_building", work)
+		if work[1] < whole.get_surface_count():
+			_part_surface(work[0], mi, whole, bind, work[1])
+			work[1] += 1
+		if work[1] < whole.get_surface_count():
+			return false
+		whole.set_meta("polearm", work[0])
+		whole.remove_meta("polearm_building")
+	return true
 
 
 ## The bind of a skinned mesh's skin for a bone, -1 without one.
@@ -762,53 +843,50 @@ static func _without(m: ArrayMesh, bind: int) -> ArrayMesh:
 
 ## The triangles of a skinned mesh that go with one bind of its skin, unskinned, with the materials shown now. The
 ## ghost hand that rides the polearm is left out.
-static func _part_on(mi: MeshInstance3D, mesh_of: Mesh, bind: int) -> ArrayMesh:
-	var out := ArrayMesh.new()
-	for s in mesh_of.get_surface_count():
-		var mat := mi.get_active_material(s)
-		var arrays := mesh_of.surface_get_arrays(s)
-		if arrays.is_empty() or arrays[Mesh.ARRAY_BONES] == null or (mat and mat.resource_name == "ghost_hand"):
+static func _part_surface(out: ArrayMesh, mi: MeshInstance3D, mesh_of: Mesh, bind: int, s: int) -> void:
+	var mat := mi.get_active_material(s)
+	var arrays := mesh_of.surface_get_arrays(s)
+	if arrays.is_empty() or arrays[Mesh.ARRAY_BONES] == null or (mat and mat.resource_name == "ghost_hand"):
+		return
+	var count: int = arrays[Mesh.ARRAY_VERTEX].size()
+	var bones: PackedInt32Array = arrays[Mesh.ARRAY_BONES]
+	var weights: PackedFloat32Array = arrays[Mesh.ARRAY_WEIGHTS]
+	var per := bones.size() / count
+	var place := PackedInt32Array()  # old vertex -> new, -1: not on the bone
+	place.resize(count)
+	var kept := PackedInt32Array()
+	for v in count:
+		place[v] = -1
+		for j in range(v * per, (v + 1) * per):
+			if bones[j] == bind and weights[j] > 0.5:
+				place[v] = kept.size()
+				kept.append(v)
+				break
+	if kept.is_empty():
+		return
+	var index := PackedInt32Array()
+	var old: PackedInt32Array = arrays[Mesh.ARRAY_INDEX]
+	for t in range(0, old.size(), 3):
+		if place[old[t]] >= 0 and place[old[t + 1]] >= 0 and place[old[t + 2]] >= 0:
+			index.append_array([place[old[t]], place[old[t + 1]], place[old[t + 2]]])
+	var part: Array = []
+	part.resize(Mesh.ARRAY_MAX)
+	for kind in Mesh.ARRAY_MAX:
+		if arrays[kind] == null or kind in [Mesh.ARRAY_BONES, Mesh.ARRAY_WEIGHTS, Mesh.ARRAY_INDEX]:
 			continue
-		var count: int = arrays[Mesh.ARRAY_VERTEX].size()
-		var bones: PackedInt32Array = arrays[Mesh.ARRAY_BONES]
-		var weights: PackedFloat32Array = arrays[Mesh.ARRAY_WEIGHTS]
-		var per := bones.size() / count
-		var place := PackedInt32Array()  # old vertex -> new, -1: not on the bone
-		place.resize(count)
-		var kept := PackedInt32Array()
-		for v in count:
-			place[v] = -1
-			for j in range(v * per, (v + 1) * per):
-				if bones[j] == bind and weights[j] > 0.5:
-					place[v] = kept.size()
-					kept.append(v)
-					break
-		if kept.is_empty():
-			continue
-		var index := PackedInt32Array()
-		var old: PackedInt32Array = arrays[Mesh.ARRAY_INDEX]
-		for t in range(0, old.size(), 3):
-			if place[old[t]] >= 0 and place[old[t + 1]] >= 0 and place[old[t + 2]] >= 0:
-				index.append_array([place[old[t]], place[old[t + 1]], place[old[t + 2]]])
-		var part: Array = []
-		part.resize(Mesh.ARRAY_MAX)
-		for kind in Mesh.ARRAY_MAX:
-			if arrays[kind] == null or kind in [Mesh.ARRAY_BONES, Mesh.ARRAY_WEIGHTS, Mesh.ARRAY_INDEX]:
-				continue
-			var stride: int = arrays[kind].size() / count
-			var data: Variant = arrays[kind].duplicate()
-			data.resize(kept.size() * stride)
-			for v in kept.size():
-				for j in stride:
-					data[v * stride + j] = arrays[kind][kept[v] * stride + j]
-			part[kind] = data
-		part[Mesh.ARRAY_INDEX] = index
-		var custom := 0
-		for i in 4:
-			custom |= (mesh_of as ArrayMesh).surface_get_format(s) & (Mesh.ARRAY_FORMAT_CUSTOM_MASK << (Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT + i * Mesh.ARRAY_FORMAT_CUSTOM_BITS))
-		out.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, part, [], {}, custom)
-		out.surface_set_material(out.get_surface_count() - 1, mat)
-	return out
+		var stride: int = arrays[kind].size() / count
+		var data: Variant = arrays[kind].duplicate()
+		data.resize(kept.size() * stride)
+		for v in kept.size():
+			for j in stride:
+				data[v * stride + j] = arrays[kind][kept[v] * stride + j]
+		part[kind] = data
+	part[Mesh.ARRAY_INDEX] = index
+	var custom := 0
+	for i in 4:
+		custom |= (mesh_of as ArrayMesh).surface_get_format(s) & (Mesh.ARRAY_FORMAT_CUSTOM_MASK << (Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT + i * Mesh.ARRAY_FORMAT_CUSTOM_BITS))
+	out.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, part, [], {}, custom)
+	out.surface_set_material(out.get_surface_count() - 1, mat)
 
 
 ## The hero's AnimationPlayer, or null; one without an idle, which stands in for every clip a model lacks, is of no

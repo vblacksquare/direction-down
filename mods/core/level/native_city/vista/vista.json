@@ -1,0 +1,40 @@
+{
+  "models": [
+    {
+      "file": "quarter_a.glb",
+      "min_distance": 560,
+      "max_distance": 900,
+      "count": [
+        3,
+        3
+      ]
+    },
+    {
+      "file": "quarter_b.glb",
+      "min_distance": 900,
+      "max_distance": 1700,
+      "count": [
+        3,
+        4
+      ]
+    },
+    {
+      "file": "spire_far.glb",
+      "min_distance": 1700,
+      "max_distance": 3200,
+      "count": [
+        1,
+        2
+      ]
+    },
+    {
+      "file": "hills.glb",
+      "min_distance": 2200,
+      "max_distance": 3800,
+      "count": [
+        2,
+        2
+      ]
+    }
+  ]
+}

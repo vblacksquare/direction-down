@@ -46,6 +46,7 @@ var boards: Array[FlightBoard] = []
 var _look: Dictionary
 var _pane: ShaderMaterial
 var _hatch_glow: StandardMaterial3D
+var _seams: StandardMaterial3D
 var _doors: Array[Node3D] = []
 ## What a board hangs in; each has its own copy.
 var _frame: MeshInstance3D
@@ -72,8 +73,23 @@ func setup(level: Level, state: Dictionary, own: String) -> void:
 	_put_lights()
 	_entries = state.boards
 	_own = own
-	_hang_boards()
+	_hang_boards(true)
 	advance(0.0, -1.0, 0.0)
+
+
+## For EffectWarmup, in place of setup(): the room with its window and lamps and one empty board, so that the flight
+## does not begin by building them.
+func sample() -> void:
+	_look = LOOK.duplicate()
+	if Hooks.has_handlers("flight.look"):
+		_look = Hooks.emit("flight.look", {"look": _look}).look
+	_put_up(str(_look.model))
+	_put_window(0)
+	_put_lights()
+	_entries = [{}]
+	_hang_boards(false)
+	if _frame:
+		_frame.show()  # hidden in the room, where only its copies hang
 
 
 ## The hatch slides open.
@@ -103,6 +119,20 @@ func advance(age: float, left: float, delta: float) -> void:
 	if _entries.size() > PLACES.size() and int(_time / PAGE_TIME) != _page:
 		_page = int(_time / PAGE_TIME)
 		_fill_boards()
+
+
+## On the way home (EndingShip): the burned planet goes out and falls behind, and its light in the room with it.
+## `gone`: 0 burning, 1 dark; `away`: 0 as near as in a flight, 1 far behind. Call after advance().
+func die_out(gone: float, away: float) -> void:
+	_pane.set_shader_parameter("burnt", lerpf(0.55, 1.0, smoothstep(0.0, 0.7, gone)))
+	_pane.set_shader_parameter("dying", gone)
+	_pane.set_shader_parameter("planet_dir", Vector3(0.15, 0.085, -1.0))
+	_pane.set_shader_parameter("planet_radius", lerpf(0.165, 0.092, away))
+	_fire.light_energy *= lerpf(1.0, 0.05, gone)
+	# The lamps in the seams burn low: nobody has asked for more light.
+	for glow: StandardMaterial3D in [_seams, _hatch_glow]:
+		if glow:
+			glow.emission_energy_multiplier = lerpf(0.35, 0.07, gone)
 
 
 ## The colours of the planet from space, out of the air it had from the ground.
@@ -136,14 +166,14 @@ func _put_up(path: String) -> void:
 	var model := scene.instantiate()
 	add_child(model)
 	RelicMaterials.dress(model)
-	var seams := _glow(_look.light_color, 1.6)
+	_seams = _glow(_look.light_color, 1.6)
 	_hatch_glow = _glow(_look.light_color, 1.6)
 	for mi: MeshInstance3D in model.find_children("*", "MeshInstance3D", true, false):
 		for i in mi.mesh.get_surface_count():
 			var src := mi.mesh.surface_get_material(i)
 			match src.resource_name if src else "":
 				"ship_glow":
-					mi.set_surface_override_material(i, seams)
+					mi.set_surface_override_material(i, _seams)
 				"hatch_glow":
 					mi.set_surface_override_material(i, _hatch_glow)
 	for id: String in ["door_l", "door_r"]:
@@ -195,7 +225,7 @@ func _put_lights() -> void:
 	_fire.basis = Basis.looking_at(Vector3(-0.18, -0.32, 1.0))
 
 
-func _hang_boards() -> void:
+func _hang_boards(filled: bool) -> void:
 	for i in mini(_entries.size(), PLACES.size()):
 		var board := FlightBoard.new()
 		board.position = Vector3(PLACES[i].x, BOARD_HEIGHT, PLACES[i].y)
@@ -208,7 +238,8 @@ func _hang_boards() -> void:
 			for k in _frame.get_surface_override_material_count():
 				frame.set_surface_override_material(k, _frame.get_surface_override_material(k))
 			board.add_child(frame)
-	_fill_boards()
+	if filled:
+		_fill_boards()
 
 
 ## Shows the page of players it is time for.

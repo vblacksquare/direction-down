@@ -58,7 +58,7 @@ static func list() -> Array[CommandDef]:
 		["director", "on?:toggle", _director],
 		["maxenemies", "count:int", _max_enemies],
 		["enemies", "", _enemies],
-		["boss", "what:start|kill|reset=start", _boss],
+		["boss", "what:start|kill|reset=start who?:enemy", _boss],
 		# The map
 		["object", "object:object count:int=1", _object],
 		["refill", "", _refill],
@@ -505,7 +505,7 @@ static func _boss(ctx: Dictionary) -> Variant:
 	var fight: BossFight = ctx.world.boss_fight
 	match ctx.args.what:
 		"start":
-			if not fight.activate(_ref(ctx.player) if ctx.player else NOBODY):
+			if not fight.activate(_ref(ctx.player) if ctx.player else NOBODY, str(ctx.args.get("who", ""))):
 				return Commands.error("CONSOLE_BOSS", [fight.stage])
 		"kill":
 			if fight.stage != "fight":

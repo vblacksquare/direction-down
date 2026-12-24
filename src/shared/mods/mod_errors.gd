@@ -18,7 +18,7 @@ static func install() -> void:
 
 ## The mod whose folder holds `path`, "" for the game's own files.
 static func owner_of(path: String) -> String:
-	for info: ModInfo in Mods.loaded:
+	for info: ModInfo in Mods.loaded + ([Mods.loading] if Mods.loading else []):
 		if info.id != ModSet.CORE_ID and (path.begins_with(info.dir + "/")
 				or (info.source != "" and path.begins_with(info.source + "/"))):
 			return info.id

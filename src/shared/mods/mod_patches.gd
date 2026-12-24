@@ -14,7 +14,7 @@ const CLOSED := ["res://src/autoload/boot.gd", "res://src/shared/mods/mod_set.gd
 	"res://src/shared/mods/mod_requirements.gd", "res://src/shared/mods/pck_reader.gd",
 	"res://src/shared/mods/mod_packer.gd", "res://src/shared/mods/mod_source.gd",
 	"res://src/shared/mods/mod_patches.gd", "res://src/shared/mods/mod_patch_run.gd",
-	"res://src/shared/mods/mod_resource_loader.gd"]
+	"res://src/shared/mods/mod_resource_loader.gd", "res://src/shared/mods/mod_start.gd"]
 ## A name is suggested when it is at least this similar (String.similarity) to the wrong one.
 const SUGGEST := 0.5
 
