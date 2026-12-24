@@ -172,6 +172,25 @@ Keep the cost at the first planet's: the rocks among the flats are drawn by the 
 draw call each) and as few triangles as their silhouette allows. `tools/dump_level.gd` (`--planet=ashen_coast`,
 `--tide=HEIGHT`) and `tools/blender/preview_level.py` show a level with its air and its sea without opening the game.
 
+## The last city, the third planet
+
+Its pieces (`nc_` prefix) come from `tools/blender/city_blocks.py` into `mods/core/level/native_city/`, and
+`mods/core/city_plan.gd` lays them out as streets, blocks of houses, canals, terraces and one great square, picking
+pieces by tag (`city_house`, `city_yard`, `city_watch`, ...), so a mod's piece with the same tag and planet is built in
+too.
+
+```bash
+/Applications/Blender.app/Contents/MacOS/Blender --background --factory-startup --python tools/blender/city_blocks.py -- --out mods/core/level/native_city
+```
+
+Two material names mean something here (`mods/core/city_lights.gd`), in pieces and in the far scenery alike:
+
+- `nc_window`: a pane or a lamp's glass. The red of its vertex colour is its place in the queue to go dark: the city's
+  windows go out one after another as the run goes on. At 0.35 and under it is one of the last.
+- `nc_glow`: a soft card of the light a window or a lamp throws on the wall, the ground and the air round it, added
+  over the picture (no real light). Red as its window's, so both go out together; green is its brightness, 1 in the
+  middle and 0 at the rim. It goes into the piece's `_decor` mesh, without collision.
+
 ## Walkability
 
 The hero can jump; the generator relies on every piece being crossable on foot:
@@ -227,6 +246,15 @@ by id first.
    cells is covered. Each size gets an equal share of the budget and passes on what it does not use.
 6. Every cell left gets a 1x1 piece. No piece is put next to one with the same id (8 re-picks, then the first
    1x1 piece that fits). Every placement is turned by a random multiple of 90 degrees. Weighted by `weight`.
+7. Scenes (tag `scene`, one block): compositions that fill the middle distance (standing stones, a fallen column, an
+   outcrop, a dead tree; `tools/blender/scene_blocks.py` builds the base game's into `level/<planet>/scenes`). They
+   never take part in the steps above. Afterwards they replace low, empty 1x1 pieces, with a random stream of their
+   own, so the rest of the world is the same with or without them: at most `scene_count` (140) in the whole world,
+   `scene_spacing` (28 m) apart, `scene_clear` (20 m) from the middle of ponds, structures, megastructures and giants,
+   and `scene_welcome` (5) of them first within `scene_welcome_reach` (55 m) of the arrival. Every variant is used
+   once before any comes again; `weight` only says whether it is used at all (0: never). A mod adds scenes of its
+   own by registering 1x1 pieces with the tag, or changes the numbers in `level.rules`. As with other small pieces,
+   a river or a crater that reaches a scene takes its props.
 
 The rules (`LevelGenerator.DEFAULT_RULES`) can be changed by a `both` mod in the `level.rules` hook before the
 level is built. A rotation by `k` quarter turns is a turn about Y by `k * 90` degrees, the way the model node is

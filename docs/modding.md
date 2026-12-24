@@ -993,7 +993,7 @@ its lights and environment), `hero` to false to leave the hero out, and `camera`
 elsewhere. It runs each time the menu comes back, so build a new node every time.
 
 `menu.ready` may move and remove the game's own parts of `box`. They are its children by name: `NameRow`, `Gap`,
-`Continue`, `SaveText`, `Play`, `Connect`, `JoinRow`, `Servers`, `Items`, `Stats`, `Achievements`, `Journal`, `Mods`,
+`Continue`, `SaveText`, `Play`, `Connect`, `JoinRow`, `Servers`, `LastRun`, `Items`, `Stats`, `Achievements`, `Journal`, `Mods`,
 `Settings`, `Intro`, `Quit` (some are there only when the game has what they show: ask with `box.has_node`).
 
 ```gdscript
@@ -3753,7 +3753,7 @@ api.mode({"id": "expedition", "planet": "ice"})
 | Field | Meaning |
 | --- | --- |
 | `name_key`, `desc_key` | Its name and a line about it, shown as a level begins: `PLANET_<ID>` and `PLANET_<ID>_DESC` unless given. Without a name nothing is shown; the client hook `planet.title` changes it. `<name_key>_BORDER`, if translated, is what the fog past the border of its map says instead of `BORDER_WORDS` (hook `border.words`) |
-| `atmosphere` | Air, light, sky and colours: the keys of `LevelAtmosphere.DEFAULTS`, the ground's own too (`meadow_green`, `meadow_moss`, `meadow_dry`, `soil_color`, `grass_amount` 0 to 1) and the water's: `water_color`, `water_clarity`, `water_waves`, `water_foam`, `water_flow` (1 as made, 0 none; looks only, nothing changes what is wet or deep). The client hook `level.atmosphere` changes them level by level |
+| `atmosphere` | Air, light, sky and colours: the keys of `LevelAtmosphere.DEFAULTS`, the ground's own too (`meadow_green`, `meadow_moss`, `meadow_dry`, `soil_color`, `grass_amount` 0 to 1) and the water's: `water_color`, `water_clarity`, `water_waves`, `water_foam`, `water_flow` (1 as made, 0 none; looks only, nothing changes what is wet or deep). For a night or narrow streets, `shadow_opacity` below 1 and a second light on the shaded side (`fill_energy`, `fill_color`, `fill_pitch`) keep the shade from being black. The client hook `level.atmosphere` changes them level by level |
 | `rules` | The keys of `LevelGenerator.DEFAULT_RULES`, before `level.rules`. A planet of its own has no [relief](level-blocks.md#relief-levelrelief) unless these say `"relief": true` |
 | `blocks`, `textures`, `scatter`, `vista` | Folders as for `api.level_blocks` and the others, for this planet only. What it lacks comes from the first planet |
 | `common_pieces` | `true`: it is also built of the pieces made for no planet in particular. A piece names its own in `planets` |
@@ -3797,7 +3797,9 @@ The words are `TIDE_WARNING`, `TIDE_WARNING_LINE` (`%d`: seconds), `TIDE_RISING`
 slower), `TIDE_FALLING`, `TIDE_FALLING_LINE`; the horn is the sound `tide_horn`.
 
 `mods_src/example_ice_planet` is a planet with all of this but `shape` and `tide`. The base game's second planet,
-`ashen_coast` (`mods/core/planet_ashen_coast.gd`), has those too.
+`ashen_coast` (`mods/core/planet_ashen_coast.gd`), has those too. The third, `native_city`
+(`mods/core/planet_native_city.gd`), has a generator of its own (`city_plan.gd`), [windows that go out](level-blocks.md#the-last-city-the-third-planet)
+and watchtowers whose beams follow the run's clock (`city_watch.gd`): all of it through the same calls a mod has.
 
 `mods_src/example_journey` is a mode of three levels in a row.
 
@@ -4006,6 +4008,10 @@ with `<name_key>_LORE` as its lines when the mod has that translation; every car
 api.record({"id": "drowned_bell", "order": 100, "found_by": "object:mymod_bell"})
 api.place({"id": "bell_tower", "order": 100, "found_by": "object:mymod_bell"})
 ```
+
+The chosen line is shown on a small stage, with no code of the mod's: a creature's `model` in its `idle`, or its
+`view`, which is then called with `world` null; for a place found by `object:<id>` that map object, by `camp:<id>`
+the camp's `core`, by `planet:<id>` a globe in the planet's `fog_color`. What has not been met stands as a dark shape.
 
 Names are `RECORD_<ID>_TITLE` and `_TEXT`, `PLACE_<ID>_NAME` and `_DESC`. `"needs"` works as for achievements: while
 the content is missing the entry is not listed.

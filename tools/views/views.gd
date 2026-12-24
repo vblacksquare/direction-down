@@ -1,0 +1,315 @@
+extends Node
+## Pictures of the world from fixed points (tools/views/shoot.sh): each planet is built from a fixed seed and seen by
+## the game's own camera over a standing hero, in clear weather, rain and storm; three wider views per planet besides.
+## The pictures of one planet and weather are also laid out on one sheet. Nothing here is part of the game.
+##
+## --map shoots the map from straight above, to choose points by. --perf prints what the graphics card takes per view.
+## --fight stands enemies and pickups before the hero, to see that they still read against the world.
+## --at=x,z,tx,tz,pitch[;...] shoots views of one's own instead of the set.
+
+## Planet id -> [seed, the stage it is built as].
+const PLANETS := {"planet1": [7, 1], "ashen_coast": [11, 2]}
+## Points a player could stand on: [name, x, z, looked at x, looked at z, pitch (degrees)].
+const VIEWS := {"planet1": [
+	["spawn_north", 0, 0, -5, -55, -6], ["spawn_east", 0, 0, 80, 10, -6], ["spawn_south", 0, 0, -10, 80, -6],
+	["spawn_west", 0, 0, -75, 10, -6], ["pond", -12, 78, -15, 105, -10], ["lake", -22, 122, -55, 165, -7],
+	["spire", 70, 92, 130, 150, -2], ["arch", 8, -118, 30, -190, -1], ["hills", 48, 58, 95, 20, -5],
+	["field", -95, 62, -120, 130, -8], ["cliff", -40, 22, -80, 8, -4], ["rocks", 112, -42, 180, -50, -6],
+], "ashen_coast": [
+	["spawn_north", 0, 0, -5, -60, -7], ["spawn_east", 0, 0, 80, 5, -7], ["spawn_south", 0, 0, -5, 80, -7],
+	["spawn_west", 0, 0, -75, 5, -7], ["hall", -72, 42, -112, 30, -5], ["seawall", 8, 58, 40, 98, -4],
+	["crane", -55, -28, -88, -48, -5], ["watch", 78, -88, 108, -118, -4], ["wreck", 168, 38, 210, 52, -6],
+	["causeway", -12, -18, 0, -55, -8], ["light", -68, 148, -92, 192, -2], ["gate", 122, -148, 148, -178, -5],
+]}
+## Views from the air: [name, x, metres above the ground there, z, looked at x, metres above the ground there, z].
+const WIDE := {"planet1": [
+	["wide_spawn", 55, 34, 70, -15, 0, -30], ["wide_water", -110, 30, 90, -30, 0, 160], ["wide_north", 80, 42, -40, 0, 4, -150],
+], "ashen_coast": [
+	["wide_spawn", 55, 34, 60, -30, 0, -20], ["wide_harbour", -40, 30, -10, -120, 0, 40], ["wide_sea", 120, 40, -20, 200, 0, 70],
+]}
+## The times of the run at which each weather is shot: far enough apart that the ground changes at once, early
+## enough that the sea is still out.
+const TIMES := {"clear": 4.0, "rain": 16.0, "storm": 28.0}
+const SETTLE_FRAMES := 45
+## Who stands before the hero with --fight: [enemy, metres ahead, metres to the right].
+const FOES := {"planet1": [["spider", 7.0, -3.0], ["army_stinger", 12.0, 4.0], ["golem", 17.0, -6.0],
+	["army_bulwark", 24.0, 7.0], ["spider", 34.0, 2.0], ["wisp", 10.0, -7.0]],
+	"ashen_coast": [["coast_hopper", 7.0, -3.0], ["coast_spitter", 12.0, 4.0], ["coast_grabber", 17.0, -6.0],
+	["coast_hopper", 24.0, 7.0], ["coast_hopper", 34.0, 2.0]]}
+
+var _out := ""
+var _size := Vector2i(1600, 900)
+var _port: SubViewport
+var _camera: Camera3D
+var _arm: CameraArm
+var _level: Level
+var _hero: Node3D
+var _animator: PlayerAnimator
+var _label: Label
+var _foes: EnemyView
+
+
+func _ready() -> void:
+	_out = Net.arg("out")
+	if Net.has_arg("size"):
+		var wanted := Net.arg("size").split("x")
+		_size = Vector2i(int(wanted[0]), int(wanted[1]))
+	if Net.has_arg("preset"):
+		var preset := Graphics.preset_values(Net.arg("preset"))
+		for key: String in preset:
+			Settings.values[key] = preset[key]
+	Mods.load_all("client")
+	_stage_set()
+	_run()
+
+
+func _stage_set() -> void:
+	_port = SubViewport.new()
+	_port.size = _size
+	_port.own_world_3d = true
+	_port.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	_port.msaa_3d = Graphics.MSAA[int(Settings.values.antialiasing)]
+	_port.scaling_3d_scale = float(Settings.values.render_scale)
+	_port.anisotropic_filtering_level = Viewport.ANISOTROPY_8X
+	add_child(_port)
+	Graphics.apply_global()
+	_camera = Camera3D.new()
+	_camera.fov = 80.0
+	_camera.far = Level.CAMERA_FAR
+	_arm = CameraArm.new(_camera, Player.CAMERA_DISTANCE, [])
+	_port.add_child(_arm)
+	_camera.make_current()
+	_label = Label.new()
+	_label.position = Vector2(12, 8)
+	_label.add_theme_font_size_override("font_size", 26)
+	_label.add_theme_color_override("font_outline_color", Color.BLACK)
+	_label.add_theme_constant_override("outline_size", 6)
+	_port.add_child(_label)
+
+
+func _run() -> void:
+	var planets: Array = PLANETS.keys()
+	if Net.has_arg("planet"):
+		planets = [Net.arg("planet")]
+	var weathers := Net.arg("weather", "clear").split(",")
+	for planet: String in planets:
+		await _build(planet)
+		if Net.has_arg("map"):
+			await _map(planet)
+		elif Net.has_arg("perf"):
+			await _perf(planet)
+		else:
+			for weather: String in weathers:
+				await _shoot(planet, weather)
+		_level.queue_free()
+		_hero = null
+		_foes = null
+		await get_tree().process_frame
+	get_tree().quit(0)
+
+
+func _build(planet: String) -> void:
+	var seed_of: int = PLANETS[planet][0]
+	PlanetDef.current = Content.planets.get(planet)
+	_level = Level.new()
+	_port.add_child(_level)
+	_level.build(seed_of, true, {"planet": planet, "stage": PLANETS[planet][1], "seed": seed_of, "time": 0.0})
+	var def := Content.character("")
+	_hero = Models.player(Palette.solid(Palette.PLAYER_BODY), Skins.neon(null), Models.path_of(def.id))
+	_level.add_child(_hero)
+	Models.set_ghost_presence(_hero, 1.0)
+	_hero.scale *= def.size
+	var player := Models.animation_player(_hero)
+	_animator = PlayerAnimator.new(player, def.id) if player else null
+	for i in 4:
+		await get_tree().physics_frame
+
+
+## Stands the hero and the camera behind them at this view.
+func _stand(view: Array) -> Vector3:
+	var x: float = view[1]
+	var z: float = view[2]
+	var yaw := atan2(float(x - view[3]), float(z - view[4]))
+	var feet := Vector3(x, _level.height_at(x, z), z)
+	_hero.visible = true
+	_hero.global_transform = Transform3D(Basis(Vector3.UP, yaw).scaled(_hero.scale), feet)
+	_arm.global_transform = Transform3D(Basis.from_euler(Vector3(deg_to_rad(view[5]), yaw, 0.0)),
+		PlayerMotor.aim_origin(feet, yaw))
+	_camera.fov = 80.0
+	_camera.transform = Transform3D(Basis.IDENTITY, Vector3(0.0, 0.0, Player.CAMERA_DISTANCE))
+	_arm.update(_level.layout, 10.0)
+	return feet
+
+
+## Enemies of the planet and one item of every rarity, before the hero who stands at `feet` looking along `ahead`.
+func _fight(planet: String, feet: Vector3, ahead: Vector3) -> void:
+	if _foes == null:
+		_foes = EnemyView.new()
+		_level.add_child(_foes)
+		_foes.setup(true, _level)
+		var seen: Array = []
+		for item: ItemDef in Content.items.values():
+			if not item.rarity in seen:
+				seen.append(item.rarity)
+				var pickup := PickupView.new()
+				pickup.set_meta("spot", seen.size() - 1)
+				_level.add_child(pickup)
+				pickup.setup(null, item)
+				# Its own process looks for the local player of a match, and there is none.
+				pickup.set_process(false)
+	var right := ahead.cross(Vector3.UP)
+	for pickup: Node in _level.get_children():
+		if pickup is PickupView:
+			var spot: int = pickup.get_meta("spot")
+			var at := feet + ahead * (5.0 + 2.5 * (spot % 2)) + right * (1.8 * spot - 2.0)
+			pickup.global_position = Vector3(at.x, _level.height_at(at.x, at.z), at.z)
+	var types := EnemyWorld.type_table()
+	var now := Time.get_ticks_msec() / 1000.0
+	_foes.cur.clear()
+	var slot := 0
+	for foe: Array in FOES[planet]:
+		for t in types.size():
+			if types[t].id != foe[0]:
+				continue
+			var at := feet + ahead * float(foe[1]) + right * float(foe[2])
+			at.y = _level.height_at(at.x, at.z)
+			var yaw := atan2(ahead.x, ahead.z)
+			_foes.cur[slot] = [1, t, at, yaw, 1.0, at, yaw, now, 1.0 / 30.0, 1, 0, 0.0, 0, 1.0, 1.0]
+			slot += 1
+
+
+func _fly(view: Array) -> Vector3:
+	var from := Vector3(view[1], _level.height_at(view[1], view[3]) + float(view[2]), view[3])
+	var at := Vector3(view[4], view[5], view[6])
+	at.y += _level.height_at(at.x, at.z)
+	_hero.visible = false
+	_arm.global_transform = Transform3D(Basis.looking_at(at - from), from)
+	_camera.fov = 70.0
+	_camera.transform = Transform3D.IDENTITY
+	return Vector3(from.x, _level.height_at(from.x, from.z), from.z)
+
+
+## Lets the scene settle: the grass laid out, the rain falling, the fog's history filled.
+func _settle(at: Vector3, time: float, frames: int) -> void:
+	_level.update_local(at, 10.0, time)
+	_level.fill_scatter(at)
+	for i in frames:
+		var delta := 1.0 / 60.0
+		if _animator and _hero.visible:
+			_animator.update(delta, _hero.global_position, -_hero.global_basis.z.normalized(), true)
+		_level.update_local(at, delta, time + i * delta)
+		await get_tree().process_frame
+
+
+func _list(planet: String) -> Array:
+	var out: Array = []
+	for view: Array in VIEWS[planet]:
+		out.append([view[0], view, false])
+	for view: Array in WIDE[planet]:
+		out.append([view[0], view, true])
+	if Net.has_arg("only"):
+		var only := Net.arg("only").split(",")
+		out = out.filter(func(v: Array) -> bool: return str(v[0]) in only)
+	if Net.has_arg("at"):
+		# A view of one's own instead of the set: x,z,looked-at x,looked-at z,pitch; several with ";".
+		out = []
+		for spec: String in Net.arg("at").split(";"):
+			var v := spec.split_floats(",")
+			out.append(["at_%d" % out.size(), ["at_%d" % out.size(), v[0], v[1], v[2], v[3], v[4]], false])
+	return out
+
+
+func _place_view(entry: Array) -> Vector3:
+	return _fly(entry[1]) if entry[2] else _stand(entry[1])
+
+
+func _shoot(planet: String, weather: String) -> void:
+	WeatherClock.fixed = weather
+	var shots: Array[Image] = []
+	for entry: Array in _list(planet):
+		var at := _place_view(entry)
+		if Net.has_arg("fight") and not entry[2]:
+			_fight(planet, at, -_hero.global_basis.z.normalized())
+		_label.text = "%s  %s" % [entry[0], weather]
+		await _settle(at, TIMES[weather], SETTLE_FRAMES if weather == "clear" else SETTLE_FRAMES * 2)
+		# The arm measures against the bodies of the level, which are there by now.
+		if not entry[2]:
+			_stand(entry[1])
+			await get_tree().process_frame
+		await RenderingServer.frame_post_draw
+		var image := _port.get_texture().get_image()
+		image.convert(Image.FORMAT_RGB8)
+		image.save_png("%s/%s_%s_%s.png" % [_out, planet, weather, entry[0]])
+		shots.append(image)
+	_sheet(shots, "%s/sheet_%s_%s.jpg" % [_out, planet, weather])
+	print("[views] %s %s: %d views" % [planet, weather, shots.size()])
+
+
+func _sheet(shots: Array[Image], path: String) -> void:
+	if shots.is_empty():
+		return
+	var cell := Vector2i(640, 360)
+	var cols := 3
+	var sheet := Image.create(cell.x * cols, cell.y * ceili(shots.size() / float(cols)), false, Image.FORMAT_RGB8)
+	for i in shots.size():
+		var small: Image = shots[i].duplicate()
+		small.resize(cell.x, cell.y, Image.INTERPOLATE_LANCZOS)
+		sheet.blit_rect(small, Rect2i(Vector2i.ZERO, cell), Vector2i(i % cols, i / cols) * cell)
+	sheet.save_jpg(path, 0.92)
+
+
+## What the card takes to draw each view, the mean of many frames.
+func _perf(planet: String) -> void:
+	var weather := Net.arg("weather", "clear")
+	WeatherClock.fixed = weather
+	var rid := _port.get_viewport_rid()
+	RenderingServer.viewport_set_measure_render_time(rid, true)
+	_label.text = ""
+	var total := 0.0
+	var count := 0
+	for entry: Array in _list(planet):
+		var at := _place_view(entry)
+		await _settle(at, TIMES[weather], 60)
+		var sum := 0.0
+		for i in 120:
+			await get_tree().process_frame
+			sum += RenderingServer.viewport_get_measured_render_time_gpu(rid)
+		print("[views] perf %s %s %.2f ms" % [planet, entry[0], sum / 120.0])
+		total += sum / 120.0
+		count += 1
+	print("[views] perf %s MEAN %.3f ms over %d views (%s, %s)" % [planet, total / maxi(count, 1), count,
+		weather, Net.arg("preset", "high")])
+
+
+## The whole map from above, a line every 50 metres.
+func _map(planet: String) -> void:
+	_port.size = Vector2i(1600, 1600)
+	_hero.visible = false
+	var half := _level.map_half + 20.0
+	_arm.global_transform = Transform3D(Basis(Vector3.RIGHT, -PI * 0.5), Vector3(0.0, 400.0, 0.0))
+	_camera.projection = Camera3D.PROJECTION_ORTHOGONAL
+	_camera.size = half * 2.0
+	_camera.transform = Transform3D.IDENTITY
+	_level.surroundings().fog_enabled = false
+	for i in 30:
+		await get_tree().process_frame
+	await RenderingServer.frame_post_draw
+	var image := _port.get_texture().get_image()
+	image.convert(Image.FORMAT_RGB8)
+	var scale := 1600.0 / (half * 2.0)
+	var line := -floorf(half / 50.0) * 50.0
+	while line < half:
+		var p := int((line + half) * scale)
+		var color := Color(1, 0.3, 0.3) if is_zero_approx(line) else Color(1, 1, 1)
+		image.fill_rect(Rect2i(p, 0, 1, 1600), color)
+		image.fill_rect(Rect2i(0, p, 1600, 1), color)
+		line += 50.0
+	image.save_png("%s/map_%s.png" % [_out, planet])
+	print("[views] map %s: half %.0f m, a line every 50 m, +x right, +z down" % [planet, half])
+	for pl: Dictionary in _level.layout.placements:
+		if pl.kind != "piece" or absf(pl.center.x) > _level.map_half or absf(pl.center.z) > _level.map_half:
+			continue
+		print("[views] piece %s %.0f %.0f %.1f %s" % [pl.id, pl.center.x, pl.center.z, pl.center.y,
+			"" if pl.props else "no props"])
+	_camera.projection = Camera3D.PROJECTION_PERSPECTIVE
+	_port.size = _size

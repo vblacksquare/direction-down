@@ -15,6 +15,9 @@ const SEA_BED := -1.6
 ## The land is left as it was this far round anything that stands on it (metres), and comes down over FADE more.
 const KEEP := 5.0
 const FADE := 9.0
+## A scene keeps only a small islet of the land under itself, so that the flats stay flats.
+const SCENE_KEEP := 1.0
+const SCENE_FADE := 6.0
 ## Spacing of the grid the shaping is worked out on, metres.
 const COARSE := 4
 
@@ -46,6 +49,8 @@ const RULES := {
 	"giant_min": 2,
 	"giant_max": 3,
 	"giant_spacing": 90.0,
+	"scene_count": 90,
+	"scene_spacing": 34.0,
 	"macro_amplitude": 0.3,
 	"river": false,
 	"crater_min": 5,
@@ -114,6 +119,7 @@ static func register(api: ModApi) -> void:
 		"ambience": AMBIENCE, "ambient_life": LIFE, "fauna": FAUNA,
 		"boss": "drowned_keeper",
 		"weather": {"clear": 2.0, "rain": 4.0, "storm": 2.5}, "shape": shape})
+	api.level_blocks(DIR + "/scenes", ID)
 	_surroundings(api)
 
 
@@ -195,13 +201,23 @@ static func _kept(layout: LevelGenerator.Layout, pieces: Array[LevelPieceDef], c
 		if piece.is_structure() or piece.has_water() or piece.is_mega():
 			var size := Vector2(pl.size) * LevelPieceDef.BLOCK
 			rects.append(Rect2(Vector2(pl.center.x, pl.center.z) - size * 0.5, size))
+	var scenes: Array[Rect2] = []
+	for pl: Dictionary in layout.placements:
+		if pl.kind == "piece" and pl.props and (by_id[pl.id] as LevelPieceDef).has_tag(LevelPieceDef.TAG_SCENE):
+			scenes.append(Rect2(pl.center.x - 4.0, pl.center.z - 4.0, 8.0, 8.0))
 	for b: Array in layout.boxes:
-		rects.append(Rect2(b[0] - b[3] * 0.5, b[2] - b[5] * 0.5, b[3], b[5]))
+		var at := Vector2(b[0], b[2])
+		if not scenes.any(func(r: Rect2) -> bool: return r.grow(1.0).has_point(at)):
+			rects.append(Rect2(b[0] - b[3] * 0.5, b[2] - b[5] * 0.5, b[3], b[5]))
 	var out := PackedFloat32Array()
 	out.resize(cn * cn)
 	var half := layout.outer_half()
-	var reach := KEEP + FADE
-	for r: Rect2 in rects:
+	var all: Array = rects.map(func(r: Rect2) -> Array: return [r, KEEP, FADE])
+	all.append_array(scenes.map(func(r: Rect2) -> Array: return [r, SCENE_KEEP, SCENE_FADE]))
+	for entry: Array in all:
+		var r: Rect2 = entry[0]
+		var near: float = entry[1]
+		var reach: float = near + float(entry[2])
 		if r.size == Vector2.ZERO:
 			continue
 		var i0 := maxi(floori((r.position.x - reach + half) / COARSE), 0)
@@ -215,5 +231,5 @@ static func _kept(layout: LevelGenerator.Layout, pieces: Array[LevelPieceDef], c
 				var x := -half + i * COARSE
 				var dx := maxf(maxf(r.position.x - x, x - r.end.x), 0.0)
 				var k := j * cn + i
-				out[k] = maxf(out[k], 1.0 - LevelNoise.smooth(KEEP, reach, sqrt(dx * dx + dz * dz)))
+				out[k] = maxf(out[k], 1.0 - LevelNoise.smooth(near, reach, sqrt(dx * dx + dz * dz)))
 	return out

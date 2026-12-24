@@ -281,16 +281,8 @@ func _load_animation(type: int) -> void:
 				(material as ShaderMaterial).set_shader_parameter("vat_texture", texture)
 
 
-func setup(with_visuals: bool, level: Level) -> void:
-	_level = level
-	_visuals = with_visuals
-	_defs = EnemyWorld.type_table()
-	_elites = EliteDef.table()
-	LookView.forget()  # another match may come with other looks
-	for def in _defs:
-		_climbs.append(def.climbs)
-	if not _visuals:
-		return
+## The shader of the bodies, made once.
+static func _body_shader() -> Shader:
 	if _shader == null:
 		_shader = Shader.new()
 		_shader.code = """
@@ -336,6 +328,30 @@ void fragment() {
 	SPECULAR = 0.0;
 }
 """
+	return _shader
+
+
+## A body or neon material as the enemies are drawn with, for whoever shows one outside a match (the journal).
+static func body_material(albedo: float, glow: float) -> ShaderMaterial:
+	var mat := ShaderMaterial.new()
+	mat.shader = _body_shader()
+	mat.set_shader_parameter("albedo", albedo)
+	mat.set_shader_parameter("glow", glow)
+	mat.set_shader_parameter("rim_light", 0.35)
+	return mat
+
+
+func setup(with_visuals: bool, level: Level) -> void:
+	_level = level
+	_visuals = with_visuals
+	_defs = EnemyWorld.type_table()
+	_elites = EliteDef.table()
+	LookView.forget()  # another match may come with other looks
+	for def in _defs:
+		_climbs.append(def.climbs)
+	if not _visuals:
+		return
+	_body_shader()
 	# Models: dark body that only hints at the type colour, and bright "neon" parts.
 	var body := _material(0.06, 0.03)
 	var neon := _material(0.3, 1.0)
@@ -435,11 +451,7 @@ func _mark() -> Array:
 
 
 func _material(albedo: float, glow: float) -> ShaderMaterial:
-	var mat := ShaderMaterial.new()
-	mat.shader = _shader
-	mat.set_shader_parameter("albedo", albedo)
-	mat.set_shader_parameter("glow", glow)
-	mat.set_shader_parameter("rim_light", 0.35)
+	var mat := body_material(albedo, glow)
 	_set_elite_colors(mat)
 	return mat
 

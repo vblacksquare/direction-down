@@ -12,7 +12,7 @@ const GONE := {
 	"enemy": ["spider", "golem", "rotten_treant"],
 	"map object": ["crate", "chest_small", "nest_cache"],
 	"elite": ["fiery"],
-	"planet": ["ashen_coast"],
+	"planet": ["ashen_coast", "native_city"],
 	"character": ["cyborg"],
 	"camp": ["outpost"],
 	"alarm": ["natives"],

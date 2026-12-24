@@ -233,12 +233,13 @@ void fragment() {
 		line *= smoothstep(0.05, 0.3, to_shore) * (1.0 - smoothstep(0.7, 3.4, to_shore)) * (1.0 - smoothstep(0.35, 0.8, depth));
 		line *= smoothstep(0.2, 0.62, vnoise(p * 0.33 + TIME * vec2(0.05, 0.03)));
 		// The froth of the lapping edge, in patches.
-		float froth = (1.0 - smoothstep(0.01, 0.055, edge_depth)) * smoothstep(0.3, 0.85, vnoise(p * 1.7 + lap * 0.35));
+		// The sea's is broader than a pond's.
+		float froth = (1.0 - smoothstep(0.01, mix(0.055, 0.11, sea), edge_depth)) * smoothstep(0.3, 0.85, vnoise(p * 1.7 + lap * 0.35));
 		froth *= mix(0.6, 1.0, smoothstep(-0.2, 0.9, lap));
 		// Round what stands in the water: little water between it and the eye, though the bed is well below.
 		float round_it = (1.0 - smoothstep(0.03, 0.24, thickness)) * smoothstep(0.14, 0.34, depth);
 		round_it *= smoothstep(0.3, 0.65, vnoise(p * 2.4 + TIME * vec2(0.33, -0.21)));
-		float foam = clamp(line * shore_foam * 0.62 + froth * shore_foam * 0.4 + round_it * 0.6, 0.0, 1.0);
+		float foam = clamp(line * shore_foam * mix(0.62, 0.8, sea) + froth * shore_foam * mix(0.4, 0.6, sea) + round_it * 0.6, 0.0, 1.0);
 		foam *= foam_amount * (1.0 - smoothstep(70.0, 190.0, dist));
 		if (use_foam_map && foam > 0.001) {
 			float speck = texture(tex_foam, (p - vel * 0.4) / tile_foam).r;
