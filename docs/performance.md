@@ -4,8 +4,9 @@ Targets: 300 and more enemies, 30 enemy ticks a second, 60 FPS on an i5-8400 wit
 144 FPS on mid hardware, 8 to 16 players hosted from a home connection.
 
 All figures below were measured on an Apple M5 Max (18 cores) without a window, with the editor binary (a debug
-build) and other work running on the machine. They are CPU and traffic figures. **No frame rate and no GPU time has
-been measured**: run `tools/fps.sh` for that.
+build) and other work running on the machine. **No frame rate has been measured**, and the graphics card's time only
+on that machine ([the graphics card's frame](#the-graphics-cards-frame)): run `tools/fps.sh` on the hardware asked
+about.
 
 ## How to measure
 
@@ -21,6 +22,9 @@ been measured**: run `tools/fps.sh` for that.
 | `tools/tests/perf.sh level [enemies] [stages]` | a change of level: how long each part takes and the longest frame |
 | `tools/tests/perf.sh levelhash [seeds]` | checksums of the worlds made of some seeds, to prove a change did not alter them |
 | `tools/tests/perf.sh render` | draw calls, triangles, materials and lights in front of a camera on both planets |
+| `tools/views/cost.sh --mode=scan\|parts\|presets\|steps` | the graphics card's ms, draw calls and triangles of the fixed views, drawn with no window; `parts` takes one thing at a time out of the frame |
+| `tools/views/match.sh [enemies] [frames]` | what each script of a real match costs the processor, and the frame with and without the interface |
+| `tools/views/cost_ab.sh 1080\|1440\|match\|steps\|counts [ref]` | the game now against an older copy of it, by turns |
 | `tools/tests/perf.sh overload [enemies] [ms]` | what gives way when the server falls behind, and whether it returns |
 | `tools/tests/perf.sh spikes [enemies] [players]` | the long ticks of a full match: 8 players with 60 cards each, a wave, a mass death, chests, cards, the boss ([long ticks](#long-ticks)) |
 | `tools/tests/wire.sh [players]` | what the host uploads with that many players (`CARDS=60` gives the bots full hands, `ENEMIES=500`) |
@@ -400,9 +404,90 @@ By the usual rule of thumb a GTX 1050 Ti takes that at 1080p; geometry is not wh
 see is the cost per pixel: overlapping grass, ambient occlusion, the volumetric mist, bloom and 4x MSAA, all on in the
 default "high" preset. If `tools/fps.sh` on such a card falls short of 60, try the "medium" preset first.
 
+## The graphics card's frame
+
+The part costs below were measured on 24 December 2026 (M5 Max, 1920x1080, "high", clear weather, the game as it was
+before the changes of this section) with `cost.sh --mode=parts`: each part is taken out and put back three times. The
+machine was rendering other things too, so **a figure is good to about ±1.5 ms**, and one that shows in one column only
+is noise. "~0": the three turns did not agree that taking it out saves time. "Dearest" and "quiet" are the views a
+scan found so; "fight" is the dearest with 300 enemies and four heroes.
+
+| Taken out, ms saved | P1 quiet | P1 dearest | P1 fight | Coast quiet | Coast dearest | Coast fight |
+|---|---:|---:|---:|---:|---:|---:|
+| whole frame | 5.0 | 7.2 | 6.8 | 5.0 | 5.9 | 6.6 |
+| the terrain's textures (flat colour instead) | 1.0 | 4.6 | 1.1 | ~0 | 2.9 | 2.8 |
+| the terrain | 0.6 | 2.4 | 1.6 | 1.1 | 2.3 | 2.0 |
+| ambient occlusion | ~0 | 2.6 | 0.7 | 0.7 | 1.5 | 1.3 |
+| 4x MSAA (off) | 1.1 | 2.5 | 1.7 | ~0 | 1.1 | 0.9 |
+| grass | ~0 | 1.2 | 1.9 | 0.4 | ~0 | 2.4 |
+| the grass shader (flat colour instead) | ~0 | 2.5 | 0.7 | ~0 | 2.3 | 1.4 |
+| anisotropic filtering 4x instead of 8x | ~0 | 0.5 | ~0 | ~0 | 0.6 | 1.6 |
+| volumetric mist | 2.6 | ~0 | 0.2 | ~0 | 0.3 | ~0 |
+| sun shadows | ~0 | ~0 | 0.8 | ~0 | 0.4 | ~0 |
+| water | ~0 | ~0 | 0.9 | ~0 | ~0 | 0.5 |
+| outlines | 0.7 | ~0 | 0.7 | ~0 | ~0 | ~0 |
+
+The sky's shader, scatter, far scenery, the border fog, bloom, the colour grade, rain, the enemies and the heroes
+saved under 0.7 ms wherever anything showed; structures 1.7 ms in one column only.
+
+In short: the ground under the grass is the dearest thing on screen, then what is done for every pixel (occlusion,
+antialiasing) and the grass. 300 enemies cost the processor far more than the graphics card.
+
+### What was made cheaper
+
+| Change | Picture | What it saves |
+|---|---|---|
+| The near grass is cut into 10 m tiles, shown only while their blades can be in reach (16 m) | the same, pixel for pixel | triangles of a view -12% on average and up to -28% (1.84 to 1.62 M); 25 more draw calls |
+| The border fog reads no noise for steps that are clear anyway | the same | two texture reads a step, over most of the sky inside the map |
+| Low and medium end the ground's second texture sample at 13 and 34 m instead of 55 | low and medium only | half of the ground's texture reads further out |
+| Low and medium: dynamic resolution (below) | | holds the frame rate on a weak card |
+| A smaller 3D picture is brought up by MetalFX or FSR 1 instead of bilinear | sharper | costs a little, not measured |
+| The low preset keeps the ink outlines | enemies and shots read | draw calls only (about +15, +34 in a fight) |
+
+"The same" was checked on the 30 fixed views of the two planets (`tools/views/shoot.sh`): before and after differ
+no more than two runs of the old game do (mean difference under 0.03 of 255). The sky at half resolution was tried and
+taken back: Godot lays the fog on both passes, and the sky came out washed out.
+
+Counts of the "high" preset (no window needed, `cost_ab.sh counts`), mean of the 30 views, before the merge with the
+new ground of the plains:
+
+| | before | after |
+|---|---:|---:|
+| Draw calls | 411 | 436 |
+| Shadow draws | 119 | 119 |
+| Triangles | 1.84 M | 1.62 M |
+| Shadow triangles | 0.16 M | 0.16 M |
+| Scene tree nodes | 4490 | 5010 |
+
+On the processor, telling the layers of grass in range takes 0.44 ms once per half a metre the player moves (before:
+0.12 ms every frame): about the same on average, nothing while standing.
+
+**Not measured**: the gain of these changes in milliseconds. The machine was too busy for a comparison of old and new
+(load over 200 on 18 cores); `tools/views/cost_ab.sh 1080`, `1440`, `match` and `steps` do it on a quiet one. The
+aim of a "high" preset 30% cheaper with no visible difference is very unlikely to be met by these: the dear parts are
+the ground's textures, occlusion and antialiasing, and each shows if turned down. Whether "low" is a third of "high"
+is not proven either.
+
+### Dynamic resolution
+
+"Adjust resolution to hold the frame rate" (graphics; on in low and medium, off in high) and "Frame rate to hold"
+(60). Half a second of frames is judged at a time: two that miss with a busy card step the 3D scale down (0.86, 0.75,
+0.67, 0.6, never lower), four seconds with time to spare step it back, and a step up that did not fit is not tried
+again for two minutes. The interface is always drawn at the window's size. `src/client/dynamic_resolution.gd`,
+`tools/tests/dynamic_resolution.gd`; `cost_ab.sh steps` says whether a step is a hitch (**not measured**).
+
+### The preset at the first start
+
+A machine with no settings file starts on the preset that suits its graphics adapter (`src/client/machine_preset.gd`):
+a processor's own or virtual adapter and the Compatibility renderer "low", a known fast card "high", known weak ones
+"low", Apple chips "high" from Pro up and "medium" below, an unknown integrated one "low" and anything else "medium".
+Nothing is timed at the start; dynamic resolution does that in play. A settings file is never changed by this.
+
 ## What stays slow, and what is unproven
 
 - A match still takes 2.2 s to load, and a change of level 1.7 s behind the loading screen.
+- In a real match with 300 enemies (`match.sh`, a loaded machine) the scripts took 15 ms a frame: the enemy view 6.4,
+  the interface 3.2, the players 1.5, the world 2.2, the minimap 0.4.
 - A frame of the client's scripts with 300 enemies is 3.4 ms here. An i5-8400 has perhaps a third of this machine's
   single-thread speed (an estimate): about 10 ms, plus the engine's own work of drawing. 60 FPS there is plausible but
   not proven; 144 FPS with 300 enemies on mid hardware is doubtful.
