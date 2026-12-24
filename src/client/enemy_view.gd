@@ -1624,7 +1624,8 @@ func _draw_figures(counts: Array[int], burnt_counts: Array[int], delta: float) -
 			_defs[t].height * size) if _veil_reach > 0.0 and _giants[t] <= 0.0 and not figure.dormant \
 			and figure.prelude == "" else 1.0
 		var burnt := figure.burnt()
-		var burns := burnt > 0.0 or shown < 1.0 or (_giants[t] > 0.0 and _opens(t, figure.at, size))
+		# A sleeper is part of the ground, walked on: it does not open.
+		var burns := burnt > 0.0 or shown < 1.0 or (_giants[t] > 0.0 and not figure.dormant and _opens(t, figure.at, size))
 		data.a = EnemyBurn.data(figure.elite, burnt) if burns else float(figure.elite)
 		var mm := (_burn_layers if burns else _layers)[t].multimesh
 		var n := burnt_counts[t] if burns else counts[t]

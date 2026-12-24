@@ -40,6 +40,7 @@ func _physics_process(_delta: float) -> void:
 	set_physics_process(false)
 	_set_up()
 	_check_who()
+	_check_sleeper()
 	_check_bodies()
 	_check_dead_boss()
 	print("[test] giant_clearing: %s" % ("ok" if _failed == 0 else "%d failed" % _failed))
@@ -121,6 +122,15 @@ func _check_bodies() -> void:
 	_check("... a spider beside the hero is not", _drawn("spider"), [1, 0])
 	var layer := _view._burn_layers[_type("guardian")].multimesh
 	_check("... and none of it is faded as a whole", fmod(layer.get_instance_color(0).a, 2.0), 1.0)
+
+
+## The guardian asleep under its square is walked on: a camera over it opens nothing.
+func _check_sleeper() -> void:
+	_view.watch(HERO)
+	var figure := _view.lie("guardian", "sleep", Vector3(0.0, 0.0, 3.0), 0.0)
+	_run(2)
+	_check("a sleeper round the camera stays whole", _drawn("guardian"), [1, 0])
+	_view.casts.figures.erase(figure)
 
 
 func _check_dead_boss() -> void:
