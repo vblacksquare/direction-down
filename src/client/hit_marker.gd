@@ -1,8 +1,8 @@
 class_name HitMarker
 extends Control
 ## The mark round the crosshair when the local player's hit lands, in strokes of ink: four short bone ones
-## for a hit, longer and thicker gold ones that snap in for a crit, long red ones closed by a diamond for a
-## kill. A stronger mark is not replaced by a weaker one while it shows. Switched by the "hit_marker" setting.
+## for a hit, longer and thicker gold ones that snap in for a crit, long ghostly ones closed by a diamond for a
+## kill (red is for danger to the player). A stronger mark is not replaced by a weaker one while it shows. Switched by the "hit_marker" setting.
 
 ## In order of strength.
 enum Kind { NONE, HIT, CRIT, KILL }
@@ -10,9 +10,9 @@ enum Kind { NONE, HIT, CRIT, KILL }
 ## Seconds each kind stays.
 const TIME := [0.0, 0.16, 0.28, 0.45]
 ## Per kind: how far from the middle a stroke starts and ends, and its width at the far end, pixels.
-const SHAPE := [[0.0, 0.0, 0.0], [8.0, 16.0, 3.0], [9.0, 23.0, 5.5], [10.0, 28.0, 6.0]]
+const SHAPE := [[0.0, 0.0, 0.0], [8.0, 16.0, 3.0], [9.0, 22.0, 5.5], [9.0, 24.0, 5.5]]
 ## Half the diagonal of a kill's diamond, pixels.
-const DIAMOND := 22.0
+const DIAMOND := 17.0
 
 var kind := Kind.NONE
 var _left := 0.0
@@ -43,7 +43,7 @@ func _draw() -> void:
 	if kind == Kind.NONE:
 		return
 	var age: float = 1.0 - _left / TIME[kind]
-	var color: Color = [UiStyle.bone, UiStyle.bone, UiStyle.gold, UiStyle.blood][kind]
+	var color: Color = [UiStyle.bone, UiStyle.bone, UiStyle.gold, UiStyle.spirit][kind]
 	color.a = clampf((1.0 - age) / 0.4, 0.0, 1.0)
 	var ink := Color(UiStyle.ink, color.a * 0.8)
 	# Crits and kills start larger and settle.

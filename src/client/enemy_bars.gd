@@ -2,7 +2,8 @@ class_name EnemyBars
 extends Control
 ## HUD: a bar over every enemy in sight with its name, health and the harmful effects on it. Three or more ordinary
 ## ones standing together (EnemyCrowds) share one, which says how many they are and their health in all; an elite among
-## them keeps its own. Every bar stays over its enemies, also where it covers another.
+## them keeps its own. Every bar stays over its enemies and none is moved aside; where they would lie over one another,
+## the less important say less (_declutter): its stroke alone, or nothing.
 ## In a horde (EnemyView.crowded) only the nearest HORDE_BARS in the picture, the elites, the allies, the one aimed at
 ## and those struck lately are looked at, who they are every LOOK_TIME; the bar of a crowd counts the others about it
 ## as well (_count_rest).
@@ -20,12 +21,20 @@ const BAR_REACH := 6.0
 ## Metres between a head and its bar.
 const ABOVE := 0.35
 ## Pixels at full size: health of one enemy and of a crowd, how much the strokes lean, the sign of an effect.
-const ONE := Vector2(74.0, 6.0)
-const CROWD := Vector2(170.0, 11.0)
+const ONE := Vector2(62.0, 5.0)
+const CROWD := Vector2(128.0, 9.0)
 const LEAN := 0.35
-const SIGN := 19.0
-const CROWD_SIGN := 23.0
+const SIGN := 17.0
+const CROWD_SIGN := 20.0
 const SIGN_GAP := 4.0
+## How much a bar says: nothing, its stroke of health, all of it (name, effects).
+enum Says { NOTHING, STROKE, ALL }
+## Bars that say all at once, and bars at all: more cover the fight and nobody reads them.
+const MOST_NAMED := 8
+const MOST_BARS := 22
+## The enemy aimed at: its bar is this near above the crosshair, pixels.
+const AIM_UNDER := 50.0
+const AIM_NEAR := 90.0
 ## Full size up to NEAR metres, FAR_SCALE of it at REACH.
 const NEAR := 12.0
 const FAR_SCALE := 0.62
@@ -38,15 +47,18 @@ const MIXED := -1
 static var ALLY_COLOR := Palette.PLAYER_NEON.lightened(0.4)
 
 var world: World
+## A part of the screen something else is written in (the planet's name): bars there say nothing for that long.
+var keep_clear := Rect2()
 var crowds := EnemyCrowds.new()
 ## What was drawn last, see the hook.
 var bars: Array = []
 var _look_in := 0.0
 ## In a horde, the slots the bars are of, as of the last look.
 var _picked: Array = []
-## Bar key -> {"alpha", "seen" (not behind a wall), "at", "slots" (of the frame before), "slide" (metres left to glide)}
+## Bar key -> {"alpha", "seen" (not behind a wall), "at", "slots" (of the frame before), "slide" (metres left to glide),
+## "says" (Says), "words" and "stroke" (how much of the name and of the stroke shows, 0..1), "aimed"}
 var _state: Dictionary = {}
-## Bars ready to draw: [bar, screen position, scale, alpha].
+## Bars ready to draw: [bar, screen position, scale, alpha, metres away, words, stroke, aimed].
 var _placed: Array = []
 var _widths: Dictionary = {}  # font size -> {text: width}
 ## type * 256 + elite -> the name over one enemy, MIXED -> over a crowd of several types; in the language _titles_locale.
@@ -279,7 +291,8 @@ func _place(camera: Camera3D, look: bool, delta: float) -> void:
 		var s: Dictionary = _state.get(bar.key, {})
 		var fresh := s.is_empty()
 		if fresh:
-			s = {"alpha": 0.0, "seen": false, "at": at, "slots": bar.slots, "slide": Vector3.ZERO}
+			s = {"alpha": 0.0, "seen": false, "at": at, "slots": bar.slots, "slide": Vector3.ZERO,
+				"says": Says.STROKE, "words": 0.0, "stroke": 0.0, "aimed": false}
 		kept[bar.key] = s
 		if bar.wide:
 			# The middle of a crowd jumps as they come and go: glide there. Else the bar goes exactly as they do.
@@ -305,6 +318,89 @@ func _place(camera: Camera3D, look: bool, delta: float) -> void:
 	# Those of one enemy over those of crowds, the nearest over the others.
 	_placed.sort_custom(func(a: Array, b: Array) -> bool:
 		return a[4] > b[4] if a[0].wide == b[0].wide else a[0].wide)
+	# Who says what is settled a few times a second; it fades from one to the other.
+	if look:
+		_declutter(get_viewport_rect().size * 0.5)
+	for p: Array in _placed:
+		var s: Dictionary = _state[p[0].key]
+		s.words = move_toward(s.words, 1.0 if s.says == Says.ALL else 0.0, delta * FADE_RATE)
+		s.stroke = move_toward(s.stroke, 1.0 if s.says > Says.NOTHING else 0.0, delta * FADE_RATE)
+		p.append_array([s.words, s.stroke, s.aimed])
+
+
+## Gives out the screen: allies and the enemy aimed at first, then elites, then crowds by their number, then the
+## nearest. Who would lie over one already placed says less.
+func _declutter(middle: Vector2) -> void:
+	var aimed := -1
+	var near := AIM_NEAR
+	for i in _placed.size():
+		var away := ((_placed[i][1] as Vector2) - middle + Vector2(0.0, AIM_UNDER)).length()
+		if away < near:
+			near = away
+			aimed = i
+	var order: Array = []
+	for i in _placed.size():
+		var bar: Dictionary = _placed[i][0]
+		var s: Dictionary = _state[bar.key]
+		s.aimed = i == aimed
+		var rank := 0.0
+		if bar.get("ally", false):
+			rank = 8000.0
+		elif i == aimed:
+			rank = 6000.0
+		elif not bar.wide and bar.color != UiStyle.bone:
+			rank = 4000.0
+		elif bar.wide:
+			rank = 2000.0 + minf(bar.count, 500.0)
+		# What spoke a moment ago keeps its word, so the names don't swap back and forth.
+		rank += 40.0 * s.says - 4.0 * float(_placed[i][4])
+		order.append([-rank, i])
+	order.sort()
+	var taken: Array[Rect2] = []
+	if keep_clear.has_area():
+		taken.append(keep_clear)
+	var named := 0
+	var shown := 0
+	for entry: Array in order:
+		var p: Array = _placed[entry[1]]
+		var bar: Dictionary = p[0]
+		var s: Dictionary = _state[bar.key]
+		var must: bool = bar.get("ally", false) or s.aimed
+		var whole := _room_of(bar, p[1], p[2], true)
+		if must or (named < MOST_NAMED and shown < MOST_BARS and _free(taken, whole)):
+			s.says = Says.ALL
+			named += 1
+			shown += 1
+			taken.append(whole)
+			continue
+		var stroke := _room_of(bar, p[1], p[2], false)
+		if shown < MOST_BARS and _free(taken, stroke):
+			s.says = Says.STROKE
+			shown += 1
+			taken.append(stroke)
+		else:
+			s.says = Says.NOTHING
+
+
+static func _free(taken: Array[Rect2], r: Rect2) -> bool:
+	for other in taken:
+		if other.intersects(r):
+			return false
+	return true
+
+
+## The room a bar takes on the screen, with its name or the stroke alone.
+func _room_of(bar: Dictionary, at: Vector2, scale: float, words: bool) -> Rect2:
+	var size := CROWD if bar.wide else ONE
+	var wide := size.x
+	var high := size.y + 2.0
+	if words:
+		var font_size := _font_size(bar.wide)
+		wide = maxf(wide, _width(bar.name, font_size))
+		high += font_size + 1.0
+		if not bar.effects.is_empty():
+			high += CROWD_SIGN if bar.wide else SIGN
+	return Rect2(at.x - wide * 0.5 * scale, at.y - high * scale, wide * scale, high * scale)
 
 
 ## Whether nothing of the level hides the bar, or for a crowd some of its enemies.
@@ -321,7 +417,7 @@ func _in_sight(from: Vector3, bar: Dictionary) -> bool:
 
 
 static func _font_size(wide: bool) -> int:
-	return TextScale.px(21 if wide else 16)
+	return TextScale.px(18 if wide else 15)
 
 
 ## Text widths are asked for every frame.
@@ -337,13 +433,20 @@ func _width(text: String, size: int) -> float:
 
 
 func _draw() -> void:
-	for p: Array in _placed:
-		draw_set_transform(p[1], 0.0, Vector2.ONE * float(p[2]))
-		_draw_bar(p[0], p[3])
+	# The strokes that are all a bar says go under, so that none crosses a name.
+	for named: bool in [false, true]:
+		for p: Array in _placed:
+			var words: float = p[5] if p.size() > 5 else 1.0
+			var stroke: float = p[6] if p.size() > 6 else 1.0
+			if (words > 0.0) != named or stroke <= 0.01:
+				continue
+			draw_set_transform(p[1], 0.0, Vector2.ONE * float(p[2]))
+			_draw_bar(p[0], p[3] * stroke, words, p[7] if p.size() > 7 else true)
 	draw_set_transform(Vector2.ZERO)
 
 
-func _draw_bar(bar: Dictionary, alpha: float) -> void:
+## words: how much of the name and the effects shows; numbers: a crowd's health in figures, for the one aimed at.
+func _draw_bar(bar: Dictionary, alpha: float, words: float, numbers: bool) -> void:
 	var size := CROWD if bar.wide else ONE
 	var share := clampf(bar.share, 0.0, 1.0)
 	_stroke(Rect2(-size.x * 0.5 - 1.5, -size.y - 1.5, size.x + 3.0, size.y + 3.0), Color(UiStyle.ink, TRACK_ALPHA * alpha))
@@ -351,14 +454,17 @@ func _draw_bar(bar: Dictionary, alpha: float) -> void:
 	if share > 0.0:
 		_stroke(Rect2(-size.x * 0.5, -size.y, maxf(size.x * share, 2.0), size.y),
 			Color(ALLY_COLOR if ally else UiStyle.blood, alpha))
-	if bar.text != "":
-		_text(bar.text, -1.0, 14, UiStyle.bone, alpha)
+	var said := alpha * words
+	if said <= 0.01:
+		return
+	if numbers and bar.text != "":
+		_text(bar.text, 11.0, 13, UiStyle.bone, said)
 	var font_size := _font_size(bar.wide)
-	_text(bar.name, -size.y - 5.0, font_size, bar.color, alpha)
+	_text(bar.name, -size.y - 5.0, font_size, bar.color, said)
 	if ally:
-		_ally_sign(Vector2(-_width(bar.name, font_size) * 0.5 - SIGN * 0.6, -size.y - 5.0 - font_size * 0.35), alpha)
+		_ally_sign(Vector2(-_width(bar.name, font_size) * 0.5 - SIGN * 0.6, -size.y - 5.0 - font_size * 0.35), said)
 	var side := CROWD_SIGN if bar.wide else SIGN
-	paint_effects(self, Vector2(0.0, -size.y - font_size - 6.0 - side * 0.5), bar.effects, side, alpha)
+	paint_effects(self, Vector2(0.0, -size.y - font_size - 6.0 - side * 0.5), bar.effects, side, said)
 
 
 ## The sign before an ally's name, a shape no enemy has: a hollow diamond with a dot in it.
