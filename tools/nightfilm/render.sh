@@ -1,7 +1,8 @@
 #!/bin/bash
 # render.sh <work dir> [part ...]: renders the film's footage into <work dir>/raw, one part at a time under the shared
 # lock of heavy work. Parts: menu lobby plains mist fight coast city escape ending (all by default). The work dir is
-# the one prepare.sh made. Each part is a real match filmed without a window.
+# the one prepare.sh made. Each part is a real match filmed without a window. "guardian" is the two shots at the
+# Guardian alone, which "city" films too: the cut takes them from here.
 set -uo pipefail
 W="$(cd "$(dirname "$0")" && pwd)"
 S="$(cd "$1" && pwd)"
@@ -9,7 +10,7 @@ shift
 export HOME="$S/home"
 mkdir -p "$S/raw" "$S/logs"
 parts=("$@")
-[ ${#parts[@]} -eq 0 ] && parts=(menu lobby plains mist fight coast city escape ending)
+[ ${#parts[@]} -eq 0 ] && parts=(menu lobby plains mist fight coast city guardian escape ending)
 locked() { lockf -k /private/tmp/dd-heavy.lock "$@"; }
 # The lock is held for ten minutes at most.
 export PLAY_TIMEOUT=590
@@ -33,6 +34,7 @@ for part in "${parts[@]}"; do
 		fight) match fight fight fight 28650 ;;
 		coast) match coast coast coast 28665 ;;
 		city) match city city city 28660 ;;
+		guardian) match guardian city guardian 28660 ;;
 		escape) match escape sun escape 28650 ;;
 		ending) match ending city ending 28660 ;;
 	esac

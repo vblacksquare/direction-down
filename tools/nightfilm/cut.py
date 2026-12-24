@@ -67,8 +67,8 @@ FILM = [
         ("city", "city_hump", 0.2, 6, None, 1.0),
     ]),
     ("guardian", GUARD, [
-        ("city", "city_wake", 1.4, 10, ("guardian", 4.6, 6.5), 1.2),
-        ("city", "city_fight", 1.0, 8, None, 1.0),
+        ("guardian", "city_wake", 1.4, 10, ("guardian", 4.6, 6.5), 1.2),
+        ("guardian", "city_fight", 1.0, 8, None, 1.0),
     ]),
     ("home", MENU, [
         ("ending", "ending", 12.2, 24, None, 0.5),
@@ -231,7 +231,7 @@ for c in CUTS:
     over = c[2] + c[4] / FPS - seconds(raw / f"{c[0]}.avi")
     assert c[2] >= 0 and (over <= 0.05 or c is CUTS[-1]), f"{c[1]} runs past its footage"
 print(f"{LENGTH:.1f} s")
-with concurrent.futures.ThreadPoolExecutor(4) as pool:
+with concurrent.futures.ThreadPoolExecutor(2) as pool:
     voice = pool.submit(sound)
     list(pool.map(clip, range(len(CUTS))))
     voice.result()
