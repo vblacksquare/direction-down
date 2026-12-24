@@ -34,6 +34,9 @@ const RUN_FROM := 2.0
 const RISE_FROM := 0.5
 ## How far below a body in the air the floor of what hangs on it is put, metres: out of its way.
 const NO_FLOOR := -20.0
+## A body this far from where it was a frame ago (metres), and faster than this (m/s), was teleported.
+const JUMPED := 3.0
+const FASTEST := 60.0
 const BLEND := 0.15
 ## A change of movement must hold this long (seconds) before the clip changes, so a stop does not flicker
 ## through the walk.
@@ -124,6 +127,8 @@ var _flare := 0.0
 var _glow_left := 1.0
 var _drift: FlightLean  # how a floating body leans (CharacterDef.lean)
 var _floors: Dictionary = {}  # the ground under what hangs on the model (CharacterDef.swings) -> its height
+var _trails: Dictionary = {}  # what the chains that do not feel all of a fall are simulated round -> the fall they feel, m/s
+var _trailed_from := Vector3.INF  # where the body was when they were last taken along
 var _combo := 0  # which sweep comes next
 var _last_pos := Vector3.INF
 var _velocity := Vector3.ZERO
@@ -660,6 +665,8 @@ func shows_death() -> bool:
 ## feet), "crouch", "fly" (in the air it flies instead of falling), or "stunned".
 func update(delta: float, pos: Vector3, forward: Vector3, grounded: bool, burst: String = "",
 		crouching: bool = false, stance: String = "") -> void:
+	if not _trails.is_empty():
+		_trail_cloth(delta, pos)
 	if _stopped > 0.0 and not _dead:
 		_stopped -= delta
 		if _running_at < 0.0:
@@ -1007,6 +1014,9 @@ func _add_character_layers(character: String) -> void:
 	for ground: SpringBoneCollisionPlane3D in sk.find_children("*", "SpringBoneCollisionPlane3D", true, false):
 		if ground.bone_name == "":  # the others go with a bone
 			_floors[ground] = ground.position.y
+	for centre: Node3D in sk.find_children("*", "Node3D", false, false):
+		if centre.has_meta("fall"):
+			_trails[centre] = float(centre.get_meta("fall"))
 	if _fade:
 		return
 	var own: CharacterDef = Content.characters.get(character)
@@ -1030,6 +1040,21 @@ func _add_character_layers(character: String) -> void:
 		_over.setup(sk)
 	if _flinch:
 		_flinch.setup(sk, [player.get_animation(_own.hurt)])
+
+
+## The chains of CharacterDef.swings with a "fall" feel only that much of the speed the body drops with, and nothing of a
+## teleport: their centre goes along with the rest.
+func _trail_cloth(delta: float, pos: Vector3) -> void:
+	var moved := pos - _trailed_from
+	var known := _trailed_from != Vector3.INF
+	_trailed_from = pos
+	if not known:
+		return
+	var jumped := moved.length() > maxf(JUMPED, FASTEST * delta)
+	for centre: Node3D in _trails:
+		var felt := Vector3.ZERO if jumped else moved
+		felt.y = maxf(felt.y, -float(_trails[centre]) * delta)
+		centre.global_position += moved - felt
 
 
 func _add_flinch_layer(sk: Skeleton3D) -> void:

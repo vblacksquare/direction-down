@@ -21,7 +21,7 @@ const HERO_BONES: Array[String] = ["hips", "spine", "chest", "neck", "head", "po
 		"thigh.L", "shin.L", "foot.L", "toe.L", "thigh.R", "shin.R", "foot.R", "toe.R"]
 ## What a chain of CharacterDef.swings does if it does not say: a light cloth.
 const SWINGS := {"stiffness": 1.5, "drag": 0.4, "gravity": 0.6, "radius": 0.02, "tip": 0.1, "centre": "", "off": {},
-	"behind": {}, "floor": 0.0}
+	"behind": {}, "floor": 0.0, "fall": 0.0}
 const TOON_VAT := preload("res://src/client/toon_vat.gdshader")
 
 static var _meshes: Dictionary = {}
@@ -568,6 +568,15 @@ static func _hang(root: Node, swings: Array) -> void:
 			ground.position.y = spec.floor
 			sim.add_child(ground)
 		sk.add_child(sim)
+		if spec.fall > 0.0 and spec.centre == "":
+			# The chains are simulated round this; PlayerAnimator takes it down with a body that drops fast.
+			var centre := Node3D.new()
+			centre.top_level = true
+			centre.set_meta("fall", float(spec.fall))
+			sk.add_child(centre)
+			for i in first.size():
+				sim.set_center_from(i, SpringBoneSimulator3D.CENTER_FROM_NODE)
+				sim.set_center_node(i, sim.get_path_to(centre))
 
 
 ## Cel shades a model of a mod's: a surface with a texture keeps the material it came with.

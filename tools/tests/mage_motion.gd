@@ -35,6 +35,11 @@ const FLIGHT := [
 	[0.7, Vector3.ZERO, 2.4, "rest"],
 	[2.4, Vector3.ZERO, 2.4, "death"],
 	[1.6, Vector3.ZERO, 2.4, "revive"],
+	[1.6, Vector3(0, 18, 0), 2.4, "soar"],
+	[0.8, Vector3.ZERO, 2.4, "poise"],
+	[1.1, Vector3(0, -30, 0), 2.4, "plunge"],  # as a stun drops her from high up
+	[0.6, Vector3.ZERO, 2.4, "poise"],
+	[0.5, Vector3.ZERO, 2.4, "teleport"],
 ]
 const HARD := 30.0  # metres a second she gains in a second, as PlayerMotor has it
 const MageDef := preload("res://mods/core/mage.gd")
@@ -125,6 +130,8 @@ func _begin(what: String) -> void:
 		_animator.die()
 	elif what == "revive":
 		_animator.revive()
+	elif what == "teleport":
+		_model.position += Vector3(25, 0, -10)
 
 
 ## She leans the way she goes, her legs trail behind, and she comes back to upright.
@@ -219,6 +226,22 @@ func _check_cloak() -> void:
 		inside += 1 if gap < -0.02 else 0
 	_check("the cloak stays out of her", inside < _frames.size() / 50, true, "%d frames, %.3f m deep" % [inside, deepest])
 	_check("the cloak stays out of the ground", lowest > -0.02, true, lowest)
+
+
+## However fast she drops, the cloak stays behind her shoulders, never over the hood; a teleport does not fling it.
+func _check_drop() -> void:
+	var tips := ["cloak_in_3.R", "cloak_in_3.L", "cloak_out_3.R", "cloak_out_3.L"]
+	var highest := -INF
+	for i in range(_first(_index("plunge")), _last(_index("plunge") + 1)):
+		for tip: String in tips:
+			highest = maxf(highest, _at(i, tip).y - _at(i, "chest").y)
+	_check("the cloak does not fly over her head in a drop", highest < 0.0, true, highest)
+	var at := _first(_index("teleport"))
+	var flung := 0.0
+	for i in range(at, at + 6):
+		for tip: String in tips:
+			flung = maxf(flung, _at(i, tip).distance_to(_at(at - 1, tip)))
+	_check("a teleport does not fling the cloak", flung < 0.25, true, flung)
 
 
 ## Nothing jumps, nothing sinks, and she lies when she is dead.
@@ -374,6 +397,7 @@ func _finish() -> void:
 	_check_carriage()
 	_check_spells()
 	_check_cloak()
+	_check_drop()
 	_check_body()
 	_check_tracks()
 	_check_light()
