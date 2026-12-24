@@ -607,6 +607,26 @@ func _packs() -> void:
 	for def: ItemDef in Content.items.values():
 		if def.pack != "" and not def.hidden and def.chest_allowed:
 			(packs.get_or_add(def.pack, []) as Array).append(def.id)
+	# The first blows of the match with no card at all, one thing at a time: what is compiled then is not a card's.
+	await _clear()
+	_cmd("clearitems")
+	await _aim_ground(6.0)
+	_cmd("spawn spider 30 - 4")
+	_cmd("spawn golem 3 fiery 6")
+	await _wait(1.0)
+	for id: String in _hero().ability_state.keys():
+		await _first("no cards: %s" % id, func() -> void:
+			var target: Variant = _nearest()
+			_look_at = target if target != null else _ahead(6.0)
+			_press = [id]
+			await _wait(0.55)
+			_press = []
+			, 1.5)
+	await _first("no cards: jumped", func() -> void:
+		_buttons = NetConst.BTN_JUMP | NetConst.BTN_JUMP_HELD
+		await _wait(0.5)
+		_buttons = 0
+		, 1.0)
 	for pack: String in packs:
 		await _clear()
 		_cmd("clearitems")
