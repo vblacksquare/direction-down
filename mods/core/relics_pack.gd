@@ -58,6 +58,8 @@ static func _card(api: ModApi, id: String, rarity: String, triggers: Dictionary,
 
 ## A chest for every key anybody carries, as a level begins. Found on the way, a key opens nothing before the next one.
 static func _hide_caches(ctx: Dictionary) -> void:
+	if not is_instance_valid(ctx.world):
+		return
 	var world: World = ctx.world
 	if world.level == null or world.objects.list.values().any(func(o: Dictionary) -> bool: return o.kind == CACHE):
 		return

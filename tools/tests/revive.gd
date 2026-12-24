@@ -130,7 +130,7 @@ func _check_by_hand(a: Player, b: Player) -> void:
 	_check("one who joined late has no body to revive", b.revive_progress, 0.0)
 	b.waiting = false
 	_world.objects.list.clear()
-	var chest := _world.objects.add(Content.map_objects.keys()[0], a.position)
+	var chest := _world.objects.add("chest_small", a.position)
 	a.gold = 100000.0
 	_world.player_interact(a)
 	_check("at a body the key opens nothing", _world.objects.list[chest].used, false)
