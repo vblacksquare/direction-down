@@ -38,10 +38,13 @@ var _added: Dictionary = {}  # kind -> nodes of it added since the last frame
 var _frames: Dictionary = {}  # part -> Array of ms, outside loading screens
 var _long: Array[Dictionary] = []
 var _stalls: Array = []  # of this process, [unix end, ms]
-## Where the frame under way has spent its time so far, ms: the scripts' processing and physics, and when each began.
-var _scripts := 0.0
-var _process_from := 0
-var _physics_from := 0
+## When, in the frame under way, the scripts were done, the drawing began and ended, and the next physics step began
+## (usec, 0 if it has not).
+var _scripted := 0
+var _drawing := 0
+var _drawn := 0
+var _physics := 0
+var _was_loading := true
 
 
 func _ready() -> void:
@@ -64,11 +67,14 @@ func _run() -> void:
 	# Who runs after every other node says when the scripts were done.
 	var tail := Tail.new()
 	tail.process_priority = 1000000
-	tail.process_physics_priority = 1000000
 	tail.process_mode = Node.PROCESS_MODE_ALWAYS
-	tail.done = _scripts_done
+	tail.done = func() -> void: _scripted = Time.get_ticks_usec()
 	add_child(tail)
-	tree.physics_frame.connect(func() -> void: _physics_from = Time.get_ticks_usec())
+	RenderingServer.frame_pre_draw.connect(func() -> void: _drawing = Time.get_ticks_usec())
+	RenderingServer.frame_post_draw.connect(func() -> void: _drawn = Time.get_ticks_usec())
+	tree.physics_frame.connect(func() -> void:
+		if _physics == 0:
+			_physics = Time.get_ticks_usec())
 	RenderingServer.viewport_set_measure_render_time(get_viewport().get_viewport_rid(), true)
 	_began = Time.get_ticks_usec()
 	_last = _began
@@ -255,23 +261,29 @@ func _on_node_added(node: Node) -> void:
 	_added[kind] = _added.get(kind, 0) + 1
 
 
-func _scripts_done(physics: bool) -> void:
-	var from := _physics_from if physics else _process_from
-	if from > 0:
-		_scripts += (Time.get_ticks_usec() - from) / 1000.0
-
-
 func _frame() -> void:
 	var now := Time.get_ticks_usec()
-	_process_from = now
-	var scripts := _scripts
-	_scripts = 0.0
 	var ms := (now - _last) / 1000.0
+	# Where the frame's time went, the parts in the order they come.
+	var scripts := maxf((_scripted - _last) / 1000.0, 0.0)
+	var deferred := maxf((_drawing - _scripted) / 1000.0, 0.0) if _scripted > _last and _drawing > _scripted else 0.0
+	var draw := maxf((_drawn - _drawing) / 1000.0, 0.0) if _drawing > _last else 0.0
+	var physics := (now - _physics) / 1000.0 if _physics > 0 else 0.0
+	var waiting := maxf(ms - scripts - deferred - draw - physics, 0.0)
+	_physics = 0
 	_last = now
+	# Loading lasts while the screen is there, fading included, and the frame that ends it is its own.
+	var world := _world()
+	var covered := world != null and world.get_children().any(func(n: Node) -> bool: return n is LoadingScreen)
+	var loading := world == null or world.local_player == null or world.loading_screen != null \
+		or world.get_node_or_null("EffectWarmup") != null or covered
+	var ending := _was_loading and not loading
+	_was_loading = loading
 	# What ran in it: the step under way as it began and every one begun since.
 	var steps: Dictionary = {}
 	var read_backs := 0
-	if _going != "":
+	# A step of the loading may last many frames; one of the play is over with its frame.
+	if _going != "" and (loading or ending):
 		steps[_going] = true
 	for step: Array in Perf.steps:
 		var name: String = step[1]
@@ -291,14 +303,10 @@ func _frame() -> void:
 	var added := _added
 	_added = {}
 	var rid := get_viewport().get_viewport_rid()
-	var draw := RenderingServer.viewport_get_measured_render_time_cpu(rid) + RenderingServer.get_frame_setup_time_cpu()
 	var gpu := RenderingServer.viewport_get_measured_render_time_gpu(rid)
 	_stalls.append_array(_heart.take())
 	if _on:
-		var world := _world()
-		var loading := world == null or world.local_player == null or world.loading_screen != null \
-			or world.get_node_or_null("EffectWarmup") != null
-		var part := "loading" if loading else _part
+		var part := "loading" if loading or ending else _part
 		(_frames.get_or_add(part, []) as Array).append(ms)
 		if ms > LONG:
 			var kinds: Array = added.keys()
@@ -306,11 +314,12 @@ func _frame() -> void:
 			var nodes := 0
 			for kind: String in added:
 				nodes += added[kind]
-			_long.append({"part": part, "stage": "loading screen" if loading else _stage, "ms": ms,
+			_long.append({"part": part, "stage": "loading screen" if loading or ending else _stage, "ms": ms,
 				"t": (now - _began) / 1e6, "end": Time.get_unix_time_from_system(), "steps": steps.keys(),
 				"pipes": pipes - _pipes_before, "read_backs": read_backs, "nodes": nodes,
 				"made": ", ".join(kinds.slice(0, 3).map(func(k: String) -> String: return "%s x%d" % [k, added[k]])),
-				"resources": int(resources - _resources_before), "scripts": scripts, "draw": draw, "gpu": gpu})
+				"resources": int(resources - _resources_before), "scripts": scripts, "deferred": deferred, "draw": draw,
+				"physics": physics, "waiting": waiting, "gpu": gpu})
 	_pipes_before = pipes
 	_resources_before = resources
 
@@ -359,15 +368,19 @@ func _finish(code: int) -> void:
 	out.append("")
 	out.append("Frames over %d ms (at most 300, the longest first):" % int(LONG))
 	out.append("")
-	out.append("| Stage | At, s | ms | Scripts, ms | Drawing on the CPU, ms | GPU, ms | The machine's (stalled ms) |"
+	out.append("Of a frame's time: the scripts' processing, what they put off (deletions, tweens), drawing on the CPU,"
+		+ " physics, and waiting (for the card, the screen or a processor). GPU is the card's work on the picture.")
+	out.append("")
+	out.append("| Stage | At, s | ms | Scripts | Put off | Draw | Physics | Waiting | GPU | The machine's (stalled ms) |"
 		+ " Pipelines built | Read back | Nodes made | Resources made | Steps | Most made |")
-	out.append("|---|---:|---:|---:|---:|---:|---|---:|---:|---:|---:|---|---|")
+	out.append("|---|---:|---:|---:|---:|---:|---:|---:|---:|---|---:|---:|---:|---:|---|---|")
 	var sorted := _long.duplicate()
 	sorted.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a.ms > b.ms)
 	for r: Dictionary in sorted.slice(0, 300):
-		out.append("| %s | %.1f | %.0f | %.0f | %.0f | %.0f | %s | %d | %d | %d | %d | %s | %s |" % [r.stage, r.t, r.ms,
-			r.scripts, r.draw, r.gpu, r.machine, r.pipes, r.read_backs, r.nodes, r.resources, "; ".join(r.steps.slice(0, 4)),
-			r.made])
+		var times: Array = [r.ms, r.scripts, r.deferred, r.draw, r.physics, r.waiting, r.gpu].map(func(v: float) -> String:
+			return "%.0f" % v)
+		out.append("| %s | %.1f | %s | %s | %d | %d | %d | %d | %s | %s |" % [r.stage, r.t, " | ".join(times), r.machine,
+			r.pipes, r.read_backs, r.nodes, r.resources, "; ".join(r.steps.slice(0, 4)), r.made])
 	var path := Net.arg("out", "user://journey.md")
 	var file := FileAccess.open(path, FileAccess.WRITE)
 	if file:
@@ -379,12 +392,9 @@ func _finish(code: int) -> void:
 	get_tree().quit(code)
 
 
-## Runs last of all nodes, in both kinds of frame.
+## Runs last of all nodes.
 class Tail extends Node:
 	var done: Callable
 
 	func _process(_delta: float) -> void:
-		done.call(false)
-
-	func _physics_process(_delta: float) -> void:
-		done.call(true)
+		done.call()
