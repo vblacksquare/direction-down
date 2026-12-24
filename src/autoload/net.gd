@@ -213,6 +213,11 @@ func _record_local_server() -> void:
 ## Starts a new client process with the same arguments plus `overrides`; the caller then quits.
 ## Needed because mounted mod packs cannot be unmounted or reloaded.
 func restart_client(overrides: Dictionary) -> bool:
+	return OS.create_process(OS.get_executable_path(), restart_args(overrides)) > 0
+
+
+## The command line restart_client starts with.
+func restart_args(overrides: Dictionary) -> PackedStringArray:
 	var a := PackedStringArray()
 	if OS.has_feature("editor"):
 		a.append_array(["--path", ProjectSettings.globalize_path("res://")])
@@ -221,9 +226,12 @@ func restart_client(overrides: Dictionary) -> bool:
 	a.append("--")
 	var merged := args.duplicate()
 	merged.merge(overrides, true)
+	# Restarting into a server's mods: a start without mods (ModStart) ends here, or none of them would run.
+	if overrides.has("mod-set"):
+		merged.erase(ModStart.SKIP_ARG)
 	for key: String in merged:
 		a.append("--%s=%s" % [key, merged[key]])
-	return OS.create_process(OS.get_executable_path(), a) > 0
+	return a
 
 
 # --- Handshake -------------------------------------------------------------
