@@ -47,7 +47,10 @@ func over(level: Level) -> void:
 
 func _ready() -> void:
 	if _heard and def.sound != "":
-		_sound = Sfx.loop(def.sound, self) as AudioStreamPlayer
+		# Under a plain Node it is heard from all round; under this Node3D it would sound from the middle of the map.
+		var everywhere := Node.new()
+		add_child(everywhere)
+		_sound = Sfx.loop(def.sound, everywhere) as AudioStreamPlayer
 		if _sound:
 			_loud = _sound.volume_linear
 			_sound.volume_linear = 0.0
