@@ -42,13 +42,19 @@ void vat_sample_bones(int id, vec4 frames, out vec3 position, out vec3 normal, o
 	vec4 normals = texelFetch(vat_texture, entry + ivec2(2, 0), 0);
 	int a = int(frames.x + 0.5) - vat_rows_per_frame;
 	int b = int(frames.y + 0.5) - vat_rows_per_frame;
-	mat4 m = vat_bone(int(rest.w + 0.5), a, b, frames.z);
+	mat4 own = vat_bone(int(rest.w + 0.5), a, b, frames.z);
+	mat4 m = own;
 	if (second.y > 0.0) {
 		mat4 other = vat_bone(int(second.x + 0.5), a, b, frames.z);
 		m = mat4(mix(m[0], other[0], second.y), mix(m[1], other[1], second.y), mix(m[2], other[2], second.y), m[3]);
 	}
 	// (the point on the left: the columns of m are the rows of the bone's matrix)
 	position = (vec4(rest.xyz, 1.0) * m).xyz;
+	if (second.w > 0.0) {
+		// What hangs (the tree's moss) lies on the ground: no lower than 3 cm, or than where it hangs from, which is
+		// second.z above it at rest.
+		position.y = max(position.y, min(dot(vec4(rest.xyz, 1.0), own[1]) + second.z, 0.03));
+	}
 	// Bones turn, move and scale evenly, so a normal turns with them; the sliver keeps a hidden one a number.
 	normal = normalize((vec4(vat_decode_normal(normals.xy), 0.0) * m).xyz + vec3(0.0, 1e-9, 0.0));
 	outline_normal = normalize((vec4(vat_decode_normal(normals.zw), 0.0) * m).xyz + vec3(0.0, 1e-9, 0.0));

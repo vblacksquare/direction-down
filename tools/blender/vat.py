@@ -236,9 +236,54 @@ def _sockets(clips, sockets):
 # ---------------------------------------------------------------- bones
 
 
+class _Armature:
+    """What bake_bones asks of a model, read from an armature (rig)."""
+
+    def __init__(self, obj, armature, name):
+        if armature.matrix_world != Matrix.Identity(4):
+            raise ValueError("%s: apply the transforms before baking" % name)
+        self.armature = armature
+        self.bones = [b.name for b in armature.data.bones]
+        group_bone = {g.index: self.bones.index(g.name) for g in obj.vertex_groups if g.name in self.bones}
+        vertices = obj.data.vertices
+        self.first = np.zeros(len(vertices), dtype=np.int64)
+        self.second = np.zeros(len(vertices), dtype=np.int64)
+        self.share = np.zeros(len(vertices))
+        self.hangs = np.zeros(len(vertices))
+        self.depth = np.zeros(len(vertices))
+        loose = []
+        for i, v in enumerate(vertices):
+            held = sorted(((g.weight, group_bone[g.group]) for g in v.groups
+                           if g.group in group_bone and g.weight > 0.0), reverse=True)
+            if len(held) > 2:
+                raise ValueError("%s: vertex %d follows %d bones, two at most" % (name, i, len(held)))
+            if not held:
+                loose.append(i)
+                continue
+            self.first[i] = self.second[i] = held[0][1]
+            if len(held) == 2:
+                self.second[i] = held[1][1]
+                self.share[i] = held[1][0] / (held[0][0] + held[1][0])
+        if loose:  # what no bone holds stays where it is: a bone of its own that never moves
+            self.bones.append("")
+            self.first[loose] = self.second[loose] = len(self.bones) - 1
+
+    def matrices(self):
+        """The bones as posed now, rest -> posed, in mesh space: (bones, 4, 4)."""
+        bpy.context.view_layer.update()
+        posed = self.armature.evaluated_get(bpy.context.evaluated_depsgraph_get()).pose.bones
+        rest = self.armature.data.bones
+        return np.array([np.array(posed[b].matrix @ rest[b].matrix_local.inverted()) if b else np.eye(4)
+                         for b in self.bones])
+
+
 def bake_bones(obj, armature, clips, out_dir, name=None, sockets=(), fps=FPS, quick=(0.15, 60.0)):
     """As bake_vat, for a model posed by the bones of `armature` alone (rig), one or two a vertex: the .vat holds the
-    rest pose with its bones and weights, and every frame a 3x4 matrix per bone. The data is small, so every clip is
+    rest pose with its bones and weights, and every frame a 3x4 matrix per bone. In place of an armature, a model that
+    poses itself may give a skin: `bones` (their names); for every vertex `first`, `second`, `share` (of the second),
+    `hangs` (1 for what hangs and so lies on the ground, never below 3 cm or below where it hangs from) and `depth` (how
+    far below that it is at rest); and `matrices()`, the bones as posed now, (bones, 3 or 4, 4) in mesh space.
+    The data is small, so every clip is
     baked at `fps` whatever its own says (a higher one of a clip's is kept).
     quick: (metres, fps): a clip whose blend of two frames strays further than that from the pose half way between
     them is baked again at this higher rate.
@@ -248,7 +293,7 @@ def bake_bones(obj, armature, clips, out_dir, name=None, sockets=(), fps=FPS, qu
     missing = [c for c in REQUIRED_CLIPS if c not in [clip.name for clip in clips]]
     if missing:
         raise ValueError("%s: missing clips %s" % (name, ", ".join(missing)))
-    if obj.matrix_world != Matrix.Identity(4) or armature.matrix_world != Matrix.Identity(4):
+    if obj.matrix_world != Matrix.Identity(4):
         raise ValueError("%s: apply the transforms before baking" % name)
     vert_count, loop_count, id_vert, rep_loop = _number(obj)
     count = len(rep_loop)
@@ -256,54 +301,31 @@ def bake_bones(obj, armature, clips, out_dir, name=None, sockets=(), fps=FPS, qu
     mesh = obj.data
     rest_top = float(_read(mesh.vertices, "co", vert_count)[:, 2].max())
 
-    bones = [b.name for b in armature.data.bones]
-    group_bone = {g.index: bones.index(g.name) for g in obj.vertex_groups if g.name in bones}
-    first = np.zeros(vert_count, dtype=np.int64)
-    second = np.zeros(vert_count, dtype=np.int64)
-    share = np.zeros(vert_count)
-    loose = []
-    for i, v in enumerate(mesh.vertices):
-        held = sorted(((g.weight, group_bone[g.group]) for g in v.groups if g.group in group_bone and g.weight > 0.0),
-                      reverse=True)
-        if len(held) > 2:
-            raise ValueError("%s: vertex %d follows %d bones, two at most" % (name, i, len(held)))
-        if not held:
-            loose.append(i)
-            continue
-        first[i] = second[i] = held[0][1]
-        if len(held) == 2:
-            second[i] = held[1][1]
-            share[i] = held[1][0] / (held[0][0] + held[1][0])
-    if loose:  # what no bone holds stays where it is: a bone of its own that never moves
-        bones.append("")
-        first[loose] = second[loose] = len(bones) - 1
-    nb = len(bones)
-
+    skin = armature if hasattr(armature, "matrices") else _Armature(obj, armature, name)
+    nb = len(skin.bones)
     rest = _godot(_read(mesh.vertices, "co", vert_count))[id_vert]
     normals = _godot(_read(mesh.corner_normals, "vector", loop_count))[rep_loop]
     outline = _godot(_read(mesh.vertex_normals, "vector", vert_count))[id_vert]
-    a_of, b_of, w_of = first[id_vert], second[id_vert], share[id_vert]
+    a_of, b_of, w_of = skin.first[id_vert], skin.second[id_vert], skin.share[id_vert]
+    hangs, depth = skin.hangs[id_vert], skin.depth[id_vert]
     homogeneous = np.column_stack((rest, np.ones(count)))
 
     def matrices():
         """The bones as posed now, rest -> posed, in Godot's space: (bones, 3, 4)."""
-        bpy.context.view_layer.update()
-        posed = armature.evaluated_get(bpy.context.evaluated_depsgraph_get()).pose.bones
+        m = skin.matrices()
         out = np.zeros((nb, 3, 4))
         swap = np.array(((1.0, 0.0, 0.0), (0.0, 0.0, 1.0), (0.0, -1.0, 0.0)))  # _godot
-        for i, bone in enumerate(bones):
-            if not bone:
-                out[i, :, :3] = np.eye(3)
-                continue
-            m = np.array(posed[bone].matrix @ armature.data.bones[bone].matrix_local.inverted())
-            out[i, :, :3] = swap @ m[:3, :3] @ swap.T
-            out[i, :, 3] = swap @ m[:3, 3]
+        out[:, :, :3] = swap @ m[:, :3, :3] @ swap.T
+        out[:, :, 3] = m[:, :3, 3] @ swap.T
         return out
 
     def skinned(m):
         one = np.einsum("nij,nj->ni", m[a_of], homogeneous)
         two = np.einsum("nij,nj->ni", m[b_of], homogeneous)
-        return one + (two - one) * w_of[:, None]
+        out = one + (two - one) * w_of[:, None]
+        down = np.minimum(one[:, 1] + depth, 0.03)
+        out[:, 1] = np.where(hangs > 0.0, np.maximum(out[:, 1], down), out[:, 1])
+        return out
 
     def truth():
         return _godot(_read(_evaluated(obj).vertices, "co", vert_count))[id_vert]
@@ -372,6 +394,8 @@ def bake_bones(obj, armature, clips, out_dir, name=None, sockets=(), fps=FPS, qu
     table[:count, 0, 3] = a_of
     table[:count, 1, 0] = b_of
     table[:count, 1, 1] = w_of
+    table[:count, 1, 2] = depth
+    table[:count, 1, 3] = hangs
     table[:count, 2, :2] = _octahedral(normals)
     table[:count, 2, 2:] = _octahedral(outline)
     data[:table_rows] = table.reshape(table_rows, ids_per_row * 3, 4)

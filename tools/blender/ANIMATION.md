@@ -82,7 +82,10 @@ above, to check the reach of a swing) and `--times`. The options are at the top 
 
 ## Baking by bones
 
-`bake_bones` takes the armature of `rig` (or one like it: unparented bones, vertex groups of the same names). It ignores a
+`bake_bones` takes the armature of `rig` (or one like it: unparented bones, vertex groups of the same names). A model
+that poses itself passes a skin instead (the fields are in `bake_bones`'s own comment): the Rotten Tree does
+(`treant_anim.py`), with two bones for every strand of moss, one turning it about where it hangs from and one beside it
+moved by what it trails and sways, so that a vertex's share of the second says how far down it hangs. It ignores a
 clip's `fps` below its own 30: the data is so small that nothing has to be saved. A clip whose blend of two neighbouring
 frames strays more than `quick[0]` metres from the pose half way between them (a quick blow) is baked at `quick[1]`.
 
@@ -219,8 +222,9 @@ The same three files. **`<model>.glb`** as above. **`<model>.vat`** is gzip of r
 (`Image.FORMAT_RGBAF`), `ids_per_row * 3` wide and `table_rows + frames` high:
 
 - the first `table_rows` rows, the table of the vertices: id `i` has three texels at `x = (i % ids_per_row) * 3`,
-  `y = i / ids_per_row`: (rest position, first bone), (second bone, its share, 0, 0), (normal and outline normal of the
-  rest pose, octahedral);
+  `y = i / ids_per_row`: (rest position, first bone), (second bone, its share, depth, hangs), (normal and outline
+  normal of the rest pose, octahedral). A vertex that hangs (`hangs` 1) lies on the ground: the shader keeps it no lower
+  than 3 cm, or than where it hangs from, `depth` above it at rest;
 - every row after them, a frame: bone `b` has three texels at `x = b * 3`, the rows of the matrix that takes its
   vertices from the rest pose to the posed one, in Godot mesh space. A bone scaled to nothing is hidden.
 
