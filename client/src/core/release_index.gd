@@ -11,6 +11,8 @@ const API_PAGE := 40
 ## "error": "" or "ERR_...|values"}. An entry: {"version", "channel" ("stable"/"test"), "date", "title", "notes",
 ## "manifest" (whole address), "mod_api", "sizes" ({platform: bytes})}.
 static func fetch(cancelled: Callable = Callable()) -> Dictionary:
+	if not ClientConfig.has_repo():
+		return cached()
 	var http := Http.new()
 	http.cancelled = cancelled
 	var out := _from_index(http)
@@ -29,7 +31,7 @@ static func fetch(cancelled: Callable = Callable()) -> Dictionary:
 ## What was last read, without asking anyone.
 static func cached() -> Dictionary:
 	var data := JsonFile.read(ClientConfig.cache_dir().path_join(CACHE))
-	if not data.get("versions") is Array or data.get("repo") != ClientConfig.repo:
+	if not ClientConfig.has_repo() or not data.get("versions") is Array or data.get("repo") != ClientConfig.repo:
 		return {"versions": [], "client": {}, "source": "none", "error": "", "fetched": 0}
 	return {"versions": _clean(data.versions, ""), "client": data.get("client", {}), "source": "cache",
 		"error": "", "fetched": int(data.get("fetched", 0))}

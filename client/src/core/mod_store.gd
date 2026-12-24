@@ -9,6 +9,8 @@ const PICTURE_MOST := 4 * 1024 * 1024
 
 ## {"mods": [entries], "error", "source"}. Blocking.
 static func fetch(cancelled: Callable = Callable()) -> Dictionary:
+	if not ClientConfig.has_repo():
+		return cached()
 	var http := Http.new()
 	http.cancelled = cancelled
 	var url := ClientConfig.index_url("mods.json")
@@ -31,7 +33,7 @@ static func fetch(cancelled: Callable = Callable()) -> Dictionary:
 
 static func cached() -> Dictionary:
 	var data := JsonFile.read(ClientConfig.cache_dir().path_join(CACHE))
-	if not data.get("mods") is Array:
+	if not ClientConfig.has_repo() or not data.get("mods") is Array:
 		return {"mods": [], "error": "", "source": "none"}
 	return {"mods": clean(data.mods, str(data.get("base", ""))), "error": "", "source": "cache"}
 

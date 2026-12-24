@@ -5,7 +5,7 @@ extends Page
 const FILTERS := ["all", "stable", "test"]
 
 var _head: HBoxContainer
-var _status: Label
+var _status: InkPanel
 var _list: VBoxContainer
 var _list_scroll: ScrollContainer
 var _detail: VBoxContainer
@@ -25,7 +25,7 @@ func build() -> void:
 	column.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_head = Kit.row(10)
 	column.add_child(_head)
-	_status = Kit.text("", 15, UiStyle.text_dim)
+	_status = Kit.strip("", 15, Color(UiStyle.bone, 0.9), 900.0)
 	column.add_child(_status)
 
 	var body := Kit.row(18)
@@ -101,14 +101,16 @@ func _fill_head() -> void:
 		chip.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		_head.add_child(key(chip, "filter_" + id))
 	var reload := Kit.button(Kit.word("CL_CHECK"), app.refresh, 20)
-	reload.disabled = app.refreshing
+	reload.disabled = app.refreshing or not ClientConfig.has_repo()
 	reload.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	_head.add_child(key(reload, "reload"))
 
 
 func _fill_status() -> void:
 	var parts := PackedStringArray()
-	if app.refreshing:
+	if not ClientConfig.has_repo():
+		parts.append(Kit.word("CL_NO_ADDRESS"))
+	elif app.refreshing:
 		parts.append(Kit.word("CL_CHECKING"))
 	elif app.index.error != "":
 		parts.append(Kit.error_text(app.index.error))
@@ -120,9 +122,8 @@ func _fill_status() -> void:
 		taken += _size_of(record.version)
 	if taken > 0:
 		parts.append(Kit.word("CL_TAKEN") % Kit.bytes(taken))
-	_status.text = "  ·  ".join(parts)
-	_status.add_theme_color_override("font_color",
-		UiStyle.gold if app.index.error != "" and not app.refreshing else UiStyle.text_dim)
+	var warn: bool = not ClientConfig.has_repo() or (app.index.error != "" and not app.refreshing)
+	Kit.restrip(_status, "  ·  ".join(parts), UiStyle.gold if warn else Color(UiStyle.bone, 0.9))
 
 
 static func ago(when: int) -> String:
@@ -150,7 +151,7 @@ func _size_of(version: String) -> int:
 func _fill_list(all: Array) -> void:
 	_rows = {}
 	if all.is_empty():
-		_list.add_child(Kit.wrapped(Kit.word("CL_NO_VERSIONS"), 17, UiStyle.text_dim))
+		_list.add_child(Kit.strip(Kit.word("CL_NO_VERSIONS"), 17))
 		return
 	for entry: Dictionary in all:
 		var row := _row(entry)

@@ -143,7 +143,8 @@ func _fill_disk() -> void:
 	_right.add_child(Kit.gap(6))
 	_right.add_child(UiTheme.rule())
 	_right.add_child(Kit.caption(Kit.word("CL_SOURCE"), 22))
-	_right.add_child(Kit.wrapped("%s/%s" % [ClientConfig.web, ClientConfig.repo], 15, UiStyle.text_dim))
+	var source := "%s/%s" % [ClientConfig.web, ClientConfig.repo] if ClientConfig.has_repo() else Kit.word("CL_NOT_SET")
+	_right.add_child(Kit.wrapped(source, 15, UiStyle.text_dim))
 	_right.add_child(Kit.wrapped("%s %s" % [Kit.word("CL_CLIENT"), SelfUpdate.own_version()], 17))
 	var check := Kit.button(Kit.word("CL_CHECK_UPDATES"), app.refresh, 20)
 	check.disabled = app.refreshing

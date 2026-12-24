@@ -29,6 +29,12 @@ static func load_all(args: Dictionary) -> void:
 		platform = {"Windows": "windows", "macOS": "macos"}.get(OS.get_name(), "linux")
 
 
+## Whether an address is set, as "owner/name". Without one the client asks nobody for anything: it is shipped empty,
+## so that no name we do not own is ever trusted with a player's computer.
+static func has_repo() -> bool:
+	return RegEx.create_from_string("^[A-Za-z0-9._-]+/[A-Za-z0-9._-]+$").search(repo) != null
+
+
 ## Where the files of releases are: relative addresses of the index are from here.
 static func releases_url() -> String:
 	return "%s/%s/releases/download/" % [web, repo]

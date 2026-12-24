@@ -200,5 +200,9 @@
 	"ERR_MOD_NEEDS_GAME": "This mod needs game version %s",
 	"ERR_MOD_NEEDS_UNKNOWN": "It needs the mod \"%s\", which is not in the catalogue",
 	"ERR_MOD_NO_VERSION": "\"%s\" has no version for the selected game",
-	"ERR_MOD_BAD_PACK": "The pack of \"%s\" is not right"
+	"ERR_MOD_BAD_PACK": "The pack of \"%s\" is not right",
+	"CL_NO_ADDRESS_HEAD": "Nowhere to get the game from",
+	"CL_NO_ADDRESS": "Put a GitHub repository (owner/name) into repo in client/github.json, or start the client with “-- --repo=owner/name”. Installed versions start without it.",
+	"CL_NOT_SET": "no repository set",
+	"ERR_NO_ADDRESS": "No repository set: repo in client/github.json, or --repo="
 }
