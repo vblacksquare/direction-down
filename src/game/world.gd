@@ -736,11 +736,21 @@ func _tick_paused(delta: float) -> void:
 func _pause(by: String, disconnect: bool) -> void:
 	paused = true
 	pause_holds.player_paused = true
+	if not disconnect:
+		pause_holds.awaited.clear()  # asked for: it stays, whoever comes back
 	pause_by = by
 	pause_disconnect = disconnect
 	resume_in = 0.0
 	_send_pause(ready_peers.keys())
 	print("[server] paused (%s%s)" % [by, " disconnected" if disconnect else ""])
+
+
+## The pause ends in RESUME_COUNTDOWN seconds; `by`: whose doing that is.
+func _count_down(by: String) -> void:
+	pause_holds.awaited.clear()
+	resume_in = RESUME_COUNTDOWN
+	pause_by = by
+	_send_pause(ready_peers.keys())
 
 
 func _send_pause(peers: Array) -> void:
@@ -868,6 +878,7 @@ func _on_peer_left(peer_id: int, pname: String) -> void:
 			_send_restart_votes()
 		elif not p.waiting:
 			# Someone who only watched is missed by nobody: the others go on.
+			pause_holds.cut(pname)
 			_pause(pname, true)
 	if players.is_empty():
 		pause_holds.release_all()
@@ -1837,6 +1848,7 @@ func _reset_run(choose: bool = true) -> void:
 	_run_begun = false
 	pause_holds.release_all()
 	pause_holds.player_paused = false
+	pause_holds.awaited.clear()
 	run_time = 0.0
 	difficulty = 1.0
 	difficulty_floor = 1.0
@@ -2025,6 +2037,9 @@ func _join_player(peer: int, pname: String, character: String) -> Player:
 	spectators.entered(np, returning)
 	if np.alive:
 		_place_new(np, "joined" if _run_begun else "start", np.position)
+	if pause_holds.came_back(pname) and paused and resume_in <= 0.0 and not run_over:
+		print("[server] everyone cut off is back, resuming in %ds" % RESUME_COUNTDOWN)
+		_count_down(pname)
 	return np
 
 
@@ -2075,9 +2090,7 @@ func _c_pause(want_paused: bool) -> void:
 		pause_holds.lift(p.peer_id)
 		if held or not paused:
 			return
-		resume_in = RESUME_COUNTDOWN
-		pause_by = p.player_name
-		_send_pause(ready_peers.keys())
+		_count_down(p.player_name)
 		print("[server] %s unpaused, resuming in %ds" % [p.player_name, RESUME_COUNTDOWN])
 
 
