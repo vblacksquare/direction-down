@@ -38,6 +38,7 @@ const FORGETS := Vector2(0.5, 0.28)
 const BLOW_FORGOTTEN := 0.25
 const SWUNG_MORE := 1.7
 const BLOW_MORE := 3.0
+const BLOW_LATE := 0.8
 const TURN_SHARE := 1.0
 ## Faster than this she was put somewhere else, m/s.
 const TELEPORT := 40.0
@@ -159,7 +160,8 @@ func _step(turned: float) -> void:
 		spring["swung_speed"] += push * STEP
 		spring["swung"] += spring["swung_speed"] * STEP
 		var blow := _blow if spring["struck"] else 0.0
-		spring["blow_speed"] += ((blow - spring["blow"]) * rate * rate * 2.2 - spring["blow_speed"] * rate) * STEP
+		var slow := rate * BLOW_LATE  # the limbs come after the torso, which flinches at once
+		spring["blow_speed"] += ((blow - spring["blow"]) * slow * slow - spring["blow_speed"] * slow) * STEP
 		spring["blow"] += spring["blow_speed"] * STEP
 		rate = float(spring["turn"]) * TAU
 		spring["turning_speed"] += ((_turning - spring["turning"]) * rate * rate

@@ -60,6 +60,8 @@ var _grounded := true
 var _frames: Array = []
 var _parts: Array = []  # [name, first frame]
 var _lights: Array[Vector2] = []  # of every frame: how far she flares, how much of her light is left
+var _leans: Array[Vector2] = []  # of every frame: what the lean holds of her, radians
+var _flinching: Array[bool] = []
 
 
 func _ready() -> void:
@@ -147,8 +149,10 @@ func _check_carriage() -> void:
 	_check("she leans back when she backs off", back.y < -10.0, true, back)
 	var bank := _lean(_end("bank")) - level
 	_check("she banks into a right turn", bank.x > 5.0, true, bank)
+	# The lean itself: her torso arches back as she stops, and each clip holds it in a way of its own.
 	for part: String in ["stop", "land", "rest", "revive"]:
-		_check("she is upright again after: " + part, (_lean(_end(part)) - level).length() < 5.0, true, _lean(_end(part)) - level)
+		var left := rad_to_deg(_leans[_end(part)].length())
+		_check("she is upright again after: " + part, left < 4.0, true, left)
 
 
 ## The hand is where the spell leaves it when it leaves it, and the legs fly on.
@@ -160,25 +164,35 @@ func _check_spells() -> void:
 			var i := _first(part) + roundi(float(before[what]) * 60.0)
 			var ahead := maxf(-(_at(i, "hand.L") - _at(i, "chest")).z, -(_at(i, "hand.R") - _at(i, "chest")).z)
 			_check("%s (%d): a hand is thrown forward as the spell leaves" % [what, part], ahead > 0.3, true, ahead)
-	# She has two ways to call the fire, by turns: a hand tears it up out of the ground, or both come down on it.
+	# She has two ways to call the fire, by turns, and both throw her wide open: one of them a hand over the hood.
 	var ways: Array[String] = []
 	for part in _parts.size():
 		if _parts[part][0] == "mage_call":
 			var i := _first(part) + roundi(MageDef.FIRE_AT * 60.0)
-			var high := maxf(_at(i, "hand.L").y, _at(i, "hand.R").y) - _at(i, "neck").y
-			ways.append("up" if high > 0.15 else "down" if high < -0.3 else "%.2f" % high)
+			var wide := _at(i, "hand.L").distance_to(_at(i, "hand.R"))
+			_check("her arms are thrown wide as the fire goes out (%d)" % part, wide > 0.85, true, wide)
+			ways.append("over" if maxf(_at(i, "hand.L").y, _at(i, "hand.R").y) - _at(i, "neck").y > 0.15 else "wide")
 	ways.sort()
-	_check("a hand is up as the fire rises, or both are down", ways, ["down", "up"])
-	var open := _first(_index("mage_burst")) + roundi(MageDef.BURST_AT * 60.0) + 3
-	var least := minf(_at(open, "hand.L").y, _at(open, "hand.R").y) - _at(open, "neck").y
-	_check("both arms are thrown open in the burst", least > 0.1, true, least)
+	_check("... by turns with a hand over her head and without", ways, ["over", "wide"])
+	# The sea: both arms dragged up, held, and thrown down and wide with all of her as it opens.
+	var burst := _first(_index("mage_burst"))
+	var up := burst + roundi((MageDef.BURST_AT - 0.06) * 60.0)
+	var high := minf(_at(up, "hand.L").y, _at(up, "hand.R").y) - _at(up, "neck").y
+	_check("both arms are up before the sea opens", high > 0.0, true, high)
+	var open := burst + roundi((MageDef.BURST_AT + 0.08) * 60.0)
+	var down := maxf(_at(open, "hand.L").y, _at(open, "hand.R").y) - _at(open, "neck").y
+	var apart := _at(open, "hand.L").distance_to(_at(open, "hand.R"))
+	_check("... and thrown down and wide as it does", down < -0.2 and apart > 0.85, true, Vector2(down, apart))
 	var held := _index("mage_channel")
 	var drift := 0.0
 	for i in range(_first(held) + 20, _last(held)):
 		drift = maxf(drift, (_at(i, "hand.R") - _at(i, "chest")).distance_to(_at(i - 1, "hand.R") - _at(i - 1, "chest")))
 	_check("held, the beam's hand stays out and does not start over", drift < 0.05, true, drift)
-	var drawn := (_at(_end("mage_channel"), "hand.L") - _at(_end("mage_channel"), "chest")).z
-	_check("the left hand is drawn back from the beam", drawn > 0.1, true, drawn)
+	var bow := _end("mage_channel")
+	var apart_ahead := (_at(bow, "hand.L") - _at(bow, "hand.R")).z
+	_check("the left hand is drawn back from the beam, to her hood",
+			apart_ahead > 0.3 and _at(bow, "hand.L").distance_to(_at(bow, "head")) < 0.4, true,
+			Vector2(apart_ahead, _at(bow, "hand.L").distance_to(_at(bow, "head"))))
 	var most_drawn := 0.0
 	for i in range(_first(_index("mage_call", _end("land"))), _last(_index("mage_call", _end("land")))):
 		most_drawn = maxf(most_drawn, absf(_knee(i, "L") - _knee(_end("land"), "L")))
@@ -215,7 +229,8 @@ func _check_cloak() -> void:
 		var gap := INF
 		for bone in _sk.get_bone_count():
 			var bone_name := _sk.get_bone_name(bone)
-			if not bone_name.begins_with("cloak") or "_0." in bone_name:
+			# (The first two bones of a chain are where it hangs on her: her back takes them where it goes.)
+			if not bone_name.begins_with("cloak") or "_0." in bone_name or "_1." in bone_name:
 				continue
 			var at := _at(i, bone_name)
 			lowest = minf(lowest, (_frames[i][0] as Transform3D * at).y)
@@ -228,19 +243,24 @@ func _check_cloak() -> void:
 	_check("the cloak stays out of the ground", lowest > -0.02, true, lowest)
 
 
-## A blow turns her face and her shoulders from it, briefly, and her hands stay where they are.
+## A blow turns her face and her shoulders from it, briefly, and her arms follow late.
 func _check_flinch() -> void:
 	var from := _first(_index("hurt")) - 1
 	var turned := 0.0
-	var moved := 0.0
-	for i in range(from + 1, from + 22):
-		turned = maxf(turned, rad_to_deg(_turn_of(i, "head").angle_to(_turn_of(from, "head"))))
+	var early := 0.0
+	var later := 0.0
+	for i in range(from + 1, from + 30):
+		if i < from + 22:
+			turned = maxf(turned, rad_to_deg(_turn_of(i, "head").angle_to(_turn_of(from, "head"))))
 		for side: String in [".R", ".L"]:
-			moved = maxf(moved, _at(i, "hand" + side).distance_to(_at(from, "hand" + side)))
+			var moved := (_at(i, "hand" + side) - _at(i, "chest")).distance_to(_at(from, "hand" + side) - _at(from, "chest"))
+			if i < from + 4:
+				early = maxf(early, moved)
+			else:
+				later = maxf(later, moved)
 	_check("a blow turns her head", turned > 25.0, true, turned)
-	_check("... and leaves her hands where they are", moved < 0.04, true, moved)
-	var after := rad_to_deg(_turn_of(from + 30, "head").angle_to(_turn_of(from, "head")))
-	_check("... and is over in a third of a second", after < 6.0, true, after)
+	_check("... and her arms follow it late", later > 0.1 and early < later * 0.6, true, Vector2(early, later))
+	_check("... and the flinch is over in a third of a second", _flinching[from + 30], false)
 
 
 func _turn_of(i: int, bone_name: String) -> Quaternion:
@@ -351,6 +371,8 @@ func _keep() -> void:
 		pose.append(_sk.get_bone_global_pose(bone))
 	_frames.append([_model.global_transform, pose])
 	_lights.append(_light())
+	_leans.append(_animator._drift.leaning())
+	_flinching.append(_animator._flinch.playing())
 
 
 func _light() -> Vector2:
@@ -419,7 +441,7 @@ func _check_menu() -> void:
 	_check_way_home()
 
 
-## Aboard at the end of a run the second of her kind hangs clear of the deck, her hands still clasped behind her.
+## Aboard at the end of a run the second of her kind hangs clear of the deck, at rest.
 func _check_way_home() -> void:
 	var deck := Node3D.new()
 	add_child(deck)
@@ -431,12 +453,10 @@ func _check_way_home() -> void:
 	sk.force_update_all_bone_transforms()
 	var at := func(bone: String) -> Vector3:
 		return deck.to_local(sk.global_transform * sk.get_bone_global_pose(sk.find_bone(bone)).origin)
-	var chest: Vector3 = at.call("chest")
 	for side: String in [".L", ".R"]:
 		var hand: Vector3 = at.call("hand" + side)
 		var elbow: Vector3 = at.call("forearm" + side)
-		_check("on the way home her %s hand is behind her, low" % side, hand.z > chest.z + 0.08 and hand.y < chest.y - 0.1,
-				true, [hand, chest])
+		_check("on the way home her %s hand is under the hood" % side, hand.y < (at.call("head") as Vector3).y - 0.1, true, hand)
 		_check("... and its elbow under the shoulder", elbow.y < at.call("upper_arm" + side).y - 0.08, true, elbow)
 		_check("... and that foot clear of the deck", at.call("foot" + side).y > 0.15, true, at.call("foot" + side))
 	deck.free()
