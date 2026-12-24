@@ -80,6 +80,8 @@ What `api.after` returns.
 | `var boss_fight: BossFight` | Server: BossFight |
 | `var enemy_attacks: EnemyAttacks` | Server: EnemyAttacks |
 | `var evacuation: Evacuation` | Server: Evacuation |
+| `var flight` | Server: ShipFlight, the time aboard the ship between two planets (since 1.19) |
+| `func in_flight() -> bool` | Whether the players are aboard the ship between two planets (since 1.19) |
 | `var stages: Stages` | Server: Stages |
 | `var hud: Hud` | Client: the HUD, or null |
 | `func set_dial(id: String, value: float, source: String = "mod") -> bool` | Server: turns a dial (Dials) for one source until the run ends; 1 takes it back |

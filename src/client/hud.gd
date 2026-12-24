@@ -30,6 +30,7 @@ var _options_label: OptionsLabel
 var _minimap: Minimap
 var _boss_bar: BossBars
 var _evacuation_bar: EvacuationBar
+var _flight_bar: FlightBar
 var _elite_tag: EliteTag
 ## Under all of the HUD.
 var enemy_bars: EnemyBars
@@ -292,6 +293,10 @@ func _ready() -> void:
 	_evacuation_bar = EvacuationBar.new()
 	_pin(_evacuation_bar, Control.PRESET_CENTER_TOP, Vector2(0, 12), Control.GROW_DIRECTION_BOTH)
 	root.add_child(_evacuation_bar)
+	# In its place aboard the ship.
+	_flight_bar = FlightBar.new()
+	_pin(_flight_bar, Control.PRESET_CENTER_TOP, Vector2(0, 12), Control.GROW_DIRECTION_BOTH)
+	root.add_child(_flight_bar)
 
 	# Top centre: other messages.
 	_toasts = VBoxContainer.new()
@@ -396,6 +401,7 @@ func _ready() -> void:
 	_part("first_hints", _first_hints)
 	_part("captions", _captions)
 	_part("evacuation_bar", _evacuation_bar)
+	_part("flight_bar", _flight_bar)
 	_part("toasts", _toasts)
 	_part("crosshair", lines, "", crosshair)
 	_part("charge", _charge, "", crosshair)
@@ -585,6 +591,9 @@ func _update(delta: float) -> void:
 	if world.evacuation_view:
 		_evacuation_bar.update(world.evacuation_view, world.view_player())
 		_evacuation_bar.visible = _evacuation_bar.visible and not _sheet.visible
+	if world.flight_view:
+		_flight_bar.update(world.flight_view, world.view_player())
+		_flight_bar.visible = _flight_bar.visible and not _sheet.visible
 	spectator_panel.update(world)
 	_first_hints.update(world, p, _sheet.visible or world.run_over, delta)
 	for c in _own:
@@ -730,7 +739,8 @@ func _update_sheet(p: Player) -> void:
 		c.visible = not sheet
 	enemy_bars.visible = not sheet
 	# It shows itself every frame, whoever hides it.
-	_minimap.modulate.a = 0.0 if sheet else 1.0
+	# Aboard the ship there is no land to show.
+	_minimap.modulate.a = 0.0 if sheet or world.in_flight() else 1.0
 	# Between the panels.
 	_boss_bar.pivot_offset = Vector2(_boss_bar.size.x * 0.5, 0.0)
 	_boss_bar.scale = Vector2.ONE * (BOSS_BAR_SHRUNK if sheet else 1.0)

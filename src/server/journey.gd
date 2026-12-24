@@ -5,6 +5,8 @@ extends RefCounted
 ## (GameModeDef.journey); which planets come in which order is data: PlanetDef.journey_order, or the route a mod sets
 ## with ModApi.journey. The route goes round without end; every further stage is harder (rule "difficulty_per_stage").
 ##
+## Between two planets the players are aboard the ship (ShipFlight).
+##
 ## The object is the server's (World.journey); the static functions serve both sides.
 
 var world: World
@@ -78,17 +80,29 @@ func depart(home: bool) -> void:
 	if home:
 		world.finish_run(true)
 		return
+	go_on()
+
+
+## On to the next planet: by way of the ship's compartment (ShipFlight), if there is one.
+func go_on() -> void:
 	_flying = true
 	var stage := int(world.stages.info.stage) + 1
 	print("[server] the journey goes on: stage %d, %d cleared" % [stage + 1, cleared])
-	world.change_level({"stage": stage, "planet": planet_at(stage)})
+	var wanted := {"stage": stage, "planet": planet_at(stage)}
+	if not world.flight.start(wanted):
+		world.change_level(world.flight.wanted)
 
 
-## Everybody has built the next planet: the fallen come back, those who only watched enter play.
+## Everybody has built the next planet.
 func arrived() -> void:
 	if not _flying:
 		return
 	_flying = false
+	bring_back()
+
+
+## The fallen come back, those who only watched enter play: aboard the ship and on the next planet.
+func bring_back() -> void:
 	# Without revival (the rule "revival_allowed") the dead stay dead; those who joined late still come in.
 	var revives := Dials.of("revival_allowed") > 0.5
 	# Those who are gone for the moment come back alive too.

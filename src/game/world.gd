@@ -76,6 +76,8 @@ var boss_view: BossView
 var alarm_view: AlarmView
 var camp_view: CampView
 var evacuation_view: EvacuationView
+## Client: the ship's compartment between two planets.
+var flight_view: FlightView
 var enemy_view: EnemyView
 ## The looks bodies wear (set_look), on both sides.
 var looks: Looks
@@ -203,6 +205,8 @@ var _bot_drop_in := 0.0
 var stages: Stages
 ## Server: the way from planet to planet.
 var journey: Journey
+## Server: the time aboard the ship between two planets.
+var flight: ShipFlight
 ## Server: the run on disk, to go on with later.
 var keeper: RunKeeper
 ## Server: `rng` as it stood when the objects of this level were placed, so that a saved run places them again.
@@ -302,6 +306,7 @@ func setup_server(p_seed: int, save: Dictionary = {}) -> void:
 	run_seed = p_seed
 	rng.seed = p_seed
 	journey = Journey.new(self)
+	flight = ShipFlight.new(self)
 	stages = Stages.new(self)
 	stages.info = stages.choose("run") if save.is_empty() else RunKeeper.level_info(save)
 	level.build(stages.info.seed, false, stages.info)
@@ -426,6 +431,10 @@ func setup_client(info: Dictionary, p_bot: bool) -> void:
 	evacuation_view.name = "Evacuation"
 	add_child(evacuation_view)
 	evacuation_view.setup(self)
+	flight_view = FlightView.new()
+	flight_view.name = "Flight"
+	add_child(flight_view)
+	flight_view.setup(self)
 	if not is_bot:
 		Perf.step("client: soundscape, life and music")
 		soundscape = Soundscape.new(self)
@@ -533,7 +542,8 @@ func _server_tick(delta: float) -> void:
 		objects.tick(delta)
 		# What differs from the usual pace of growth counts from now on, not for the time already played.
 		var growth := Dials.of("difficulty_growth") * Dials.of("difficulty_per_minute") / DIFFICULTY_PER_MINUTE
-		growth_ahead += delta * (growth - 1.0)
+		# Aboard the ship nothing gets harder.
+		growth_ahead += delta * (-1.0 if flight.on() else growth - 1.0)
 		difficulty = _compute_difficulty()
 		if Hooks.has_handlers("run.tick"):
 			Hooks.emit("run.tick", {"world": self, "delta": delta, "time": run_time})
@@ -555,8 +565,11 @@ func _server_tick(delta: float) -> void:
 			var dt := delta * NetConst.ENEMY_TICK_EVERY
 			t = Perf.begin()
 			enemies.step(dt)
-			boss_fight.step(dt)
-			evacuation.step(dt)
+			if flight.on():
+				flight.step()
+			else:
+				boss_fight.step(dt)
+				evacuation.step(dt)
 			if not enemies_frozen:
 				enemy_attacks.step(dt)
 				enemy_roles.step(dt)
@@ -570,8 +583,9 @@ func _server_tick(delta: float) -> void:
 			thrown.step(dt)
 			Perf.end("projectiles", t)
 			t = Perf.begin()
-			director.step(dt)
-			camps.step(dt)
+			if not flight.on():
+				director.step(dt)
+				camps.step(dt)
 			Perf.end("director", t)
 		entities.step(delta)
 		stats.tick(delta)
@@ -1230,7 +1244,7 @@ func revive_player(target: Dictionary, by: Dictionary = {"kind": "none"}, health
 		# A step to the side that stops at walls.
 		p.move_and_collide(Basis(Vector3.UP, reviver.yaw) * Vector3.RIGHT * REVIVE_DISTANCE)
 	else:
-		respawns.place(p, "respawn", level.player_spawn_point(rng))
+		_place_new(p, "respawn", level.player_spawn_point(rng))
 	respawns.revived(p)
 	Hooks.emit("player.revived", {"world": self, "player": target, "by": by})
 	push_event(["revived", p.player_name])
@@ -1553,7 +1567,7 @@ func player_interact(p: Player) -> void:
 		pickups.take(p, pickup)
 	elif not object.is_empty():
 		objects.use(p, object)
-	else:
+	elif not flight.on():
 		evacuation.try_leave(p)
 
 
@@ -1672,6 +1686,7 @@ func remove_players() -> void:
 ## Everything of this level that does not belong in the next one, or in the next run.
 func _clear_level() -> void:
 	scenes.clear()
+	flight.reset()
 	enemies.clear()
 	projectiles.clear()
 	thrown.clear()
@@ -1740,6 +1755,7 @@ func send_level_state(peer: int) -> void:
 	_s_pickups.rpc_id(peer, pickups.pack())
 	boss_fight.send_to(peer)
 	evacuation.send_to(peer)
+	flight.send_to(peer)
 	objectives.send_to(peer)
 	currencies.send_to(peer)
 	enemies.sides.send_to(peer)
@@ -1875,6 +1891,7 @@ func _ready_from(peer: int, character: String, n: int) -> void:
 	_s_pickups.rpc_id(peer, pickups.pack())
 	boss_fight.send_to(peer)
 	evacuation.send_to(peer)
+	flight.send_to(peer)
 	enemies.sides.send_to(peer)
 	_s_alarms.rpc_id(peer, director.alarms.raised)
 	_s_camps.rpc_id(peer, camps.pack())
@@ -1947,8 +1964,21 @@ func _join_player(peer: int, pname: String, character: String) -> Player:
 	teams.entered(peer, pname)
 	spectators.entered(np, returning)
 	if np.alive:
-		respawns.place(np, "joined" if _run_begun else "start", np.position)
+		_place_new(np, "joined" if _run_begun else "start", np.position)
 	return np
+
+
+## Server: a player appears at `position`, or, between two planets, aboard the ship.
+func _place_new(p: Player, reason: String, position: Vector3) -> void:
+	if flight.on():
+		flight.board(p, reason)
+	else:
+		respawns.place(p, reason, position)
+
+
+## Whether the players are aboard the ship between two planets, on both sides.
+func in_flight() -> bool:
+	return flight.on() if is_server else flight_view != null and flight_view.on()
 
 
 ## Server: what was on the body a player left with, or belonged to it, is theirs again under the new peer id.
@@ -2360,6 +2390,7 @@ func _build_next_level() -> void:
 	if feel:
 		feel.clear()
 	evacuation_view.level_changed()
+	flight_view.level_changed()
 	if projectile_view:
 		projectile_view.level_changed(level)
 		thrown_view.level_changed()
@@ -2393,6 +2424,12 @@ func _s_evacuation(state: Dictionary) -> void:
 	if state.get("stage", "") == "leaving" and Journey.on():
 		LevelPrep.expect(Stages.after(_level_info))
 	evacuation_view.apply(state)
+
+
+## The flight to the next planet (ShipFlight.state()); on join and on every change.
+@rpc("authority", "reliable")
+func _s_flight(state: Dictionary) -> void:
+	flight_view.apply(state)
 
 
 ## The currents at `feet`, m/s: whatever the attacks under way carry a body with.

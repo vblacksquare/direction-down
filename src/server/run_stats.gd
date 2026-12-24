@@ -297,33 +297,61 @@ func summary(won: bool) -> Dictionary:
 	Hooks.emit("run.summary", ctx)
 
 	var out: Array = []
-	for i in names.size():
-		var pname: String = names[i]
-		var rec: Dictionary = _players.get(pname, {})
-		var items := _item_list(bodies[pname], MAX_ITEMS)
-		var best: Array = []
-		var sources: Dictionary = rec.get("sources", {})
-		for id: String in sources:
-			var def: ItemDef = Content.items.get(id)
-			if (def == null or not def.hidden) and (best.is_empty() or sources[id] > best[1]):
-				best = [id, sources[id]]
-		if not best.is_empty():
-			best[1] = roundi(best[1])
-		var killer: Array = []
-		var by: Dictionary = rec.get("killer", {})
-		if not by.is_empty():
-			killer = [by.enemy, _item_list(by["items"], MAX_KILLER_ITEMS)[0]]
-			if by.has("elite"):
-				killer.append(by.elite)
-		out.append({"name": pname, "kills": int(rec.get("kills", 0)), "damage": roundi(rec.get("damage", 0.0)),
-			"taken": roundi(rec.get("taken", 0.0)), "deaths": int(rec.get("deaths", 0)),
-			"picked": int(rec.get("picked", 0)), "items": items[0], "more_items": items[1], "best": best,
-			"killer": killer, "lines": _clean_lines(_lines_of(ctx.players, pname), MAX_PLAYER_LINES),
-			"currencies": _currencies_of(pname)})
+	for pname: String in names:
+		out.append(_entry(pname, bodies[pname], _lines_of(ctx.players, pname)))
 	return {"won": won, "time": world.run_time, "difficulty": world.difficulty, "players": out,
 		"stage": int(world.stages.info.stage), "planets": world.journey.cleared, "options": RunOptions.state(),
 		"mode": GameModeDef.now().id, "title": str(ctx.title), "facts": _clean_lines(ctx.facts, MAX_TEAM_LINES),
 		"lines": _clean_lines(ctx.lines, MAX_TEAM_LINES)}
+
+
+## What the walls of the ship show of those in the match (ShipFlight): the entries of a summary's "players", the one with
+## the most damage first, with "peer_id", "character" (CharacterDef id) and "share" (of all the damage dealt, 0 to 1).
+## Mods add lines through "flight.boards".
+func boards() -> Array:
+	var ctx := {"world": world, "players": []}
+	for p: Player in world.players.values().slice(0, MAX_PLAYERS):
+		_record(p.peer_id)
+		ctx.players.append({"name": p.player_name, "peer_id": p.peer_id, "lines": []})
+	var about: Array = ctx.players.duplicate()
+	Hooks.emit("flight.boards", ctx)
+	var out: Array = []
+	var total := 0.0
+	for who: Dictionary in about:
+		var p: Player = world.players[who.peer_id]
+		var entry := _entry(p.player_name, p.items, _lines_of(ctx.players, p.player_name))
+		entry.merge({"peer_id": p.peer_id, "character": p.character})
+		total += float(entry.damage)
+		out.append(entry)
+	for entry: Dictionary in out:
+		entry.share = float(entry.damage) / maxf(total, 1.0)
+	out.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
+		return a.damage > b.damage or (a.damage == b.damage and a.peer_id < b.peer_id))
+	return out
+
+
+func _entry(pname: String, held: Dictionary, lines: Array) -> Dictionary:
+	var rec: Dictionary = _players.get(pname, {})
+	var items := _item_list(held, MAX_ITEMS)
+	var best: Array = []
+	var sources: Dictionary = rec.get("sources", {})
+	for id: String in sources:
+		var def: ItemDef = Content.items.get(id)
+		if (def == null or not def.hidden) and (best.is_empty() or sources[id] > best[1]):
+			best = [id, sources[id]]
+	if not best.is_empty():
+		best[1] = roundi(best[1])
+	var killer: Array = []
+	var by: Dictionary = rec.get("killer", {})
+	if not by.is_empty():
+		killer = [by.enemy, _item_list(by["items"], MAX_KILLER_ITEMS)[0]]
+		if by.has("elite"):
+			killer.append(by.elite)
+	return {"name": pname, "kills": int(rec.get("kills", 0)), "damage": roundi(rec.get("damage", 0.0)),
+		"taken": roundi(rec.get("taken", 0.0)), "deaths": int(rec.get("deaths", 0)),
+		"picked": int(rec.get("picked", 0)), "items": items[0], "more_items": items[1], "best": best,
+		"killer": killer, "lines": _clean_lines(lines, MAX_PLAYER_LINES),
+		"currencies": _currencies_of(pname)}
 
 
 func _currencies_of(pname: String) -> Dictionary:

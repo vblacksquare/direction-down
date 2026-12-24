@@ -258,7 +258,7 @@ func try_activate(p: Player) -> bool:
 
 
 func activate(by: Dictionary) -> bool:
-	if stage != "idle" or world.run_over:
+	if stage != "idle" or world.run_over or world.flight.on():
 		return false
 	var list := bosses(str(world.stages.info.get("planet", "")))
 	if list.is_empty():

@@ -186,6 +186,8 @@ Positional, with few voices each: with 300 enemies only the nearest few sound at
 | `orbital_strike` | the shot that burns the sector | a crack, a blow, a column of fire | 1 |
 | `evacuation_alarm` | the void fog starts, and starts to kill | two horn calls falling a fifth | 1 |
 | `void_fog` | near the fog and in it | a hollow wind with faint crackles | loop |
+| `ship_hum` | aboard the ship between two planets | a deep engine under the floor, air in the vents | loop |
+| `hatch_open` | the hatch of the ship opens: the jump | a heavy latch, two leaves sliding apart, the air rushing out | 1 |
 
 ## World, HUD, menus, ambience
 

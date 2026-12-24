@@ -82,6 +82,10 @@ func drop(p: Player, item_id: String) -> bool:
 		return false
 	if int(p.items.get(item_id, 0)) < 1 or not can_drop(p.character, item_id):
 		return false
+	if world.in_flight():
+		# It would stay behind at the jump.
+		world.push_event(["msg", p.peer_id, "HUD_FLIGHT_NO_DROP"])
+		return false
 	if world.run_time - float(_last_drop.get(p.peer_id, -DROP_COOLDOWN)) < DROP_COOLDOWN:
 		return false
 	if _dropped_count() >= MAX_COUNT:

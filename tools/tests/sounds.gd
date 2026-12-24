@@ -11,7 +11,7 @@ const GAME_SOUNDS := ["hit", "hit_crit", "hurt", "player_died", "ally_died", "pl
 	"chain_arc", "ghost_grasp", "chest_open", "run_won", "run_lost", "pause", "step", "land", "water_splash", "amb_planet",
 	"amb_pillar", "ui_hover", "ui_click", "ui_slider", "ui_back", "ui_error", "kill", "ability_denied", "countdown_tick", "gold",
 	"jump", "jump_double", "slide", "low_health", "barrier_gain", "barrier_hit", "barrier_break",
-	"sight_part", "orbital_charge", "orbital_strike", "evacuation_alarm", "void_fog", "tide_horn", "toast",
+	"sight_part", "orbital_charge", "orbital_strike", "evacuation_alarm", "void_fog", "ship_hum", "hatch_open", "tide_horn", "toast",
 	"ping_claim", "chat_line", "enemy_rise", "enemy_condense"]
 ## Registered, but only for mods (every sound of the base game is played by it).
 const SPARE_SOUNDS := []
