@@ -7,8 +7,9 @@ extends Node
 ## It judges half a second of frames at once, by their middle values, so a single long frame changes nothing. A step
 ## down needs a frame longer than the target allows and a graphics card that was busy for most of it: when the
 ## processor is what is slow, fewer pixels would not help. A step up is taken when the card's time says the larger
-## picture fits, and is tried now and then anyway, because a card with little to do slows its clock and then takes
-## longer per pixel than it would in a hurry. A step up that has to be taken back doubles the wait before the next try.
+## picture fits. It is also tried after a while of frames on time whatever the card's time says, because a card with
+## little to do slows its clock and then takes longer per pixel than it would in a hurry. A step up that had to be
+## taken back is not tried again until the card's time falls, or much later.
 
 ## The scales it steps through, each about three quarters of the pixels of the one before. The first is the setting's
 ## own render scale; none of the others is above it, and it never goes below the last.
@@ -22,10 +23,11 @@ const DOWN_WINDOWS := 2
 const FAR_OVER := 1.5
 ## Seconds of time to spare before a step up.
 const UP_AFTER := 4.0
-## Seconds of meeting the target before a step up is tried whatever the card's time says, and the longest that wait
-## grows to.
+## Seconds of frames on time before a step up is tried whatever the card's time says.
 const PROBE_AFTER := 20.0
-const PROBE_MAX := 320.0
+## The wait after a step up that did not fit, if the card's time does not fall; it doubles each time, up to the longest.
+const RETRY_AFTER := 120.0
+const RETRY_MAX := 960.0
 ## A frame longer than this many budgets is a miss.
 const OVER := 1.06
 ## The card is what made it long if it took at least this share of the budget.
@@ -63,8 +65,10 @@ func _process(_delta: float) -> void:
 		_measuring = on
 		RenderingServer.viewport_set_measure_render_time(rid, on)
 		_controller.restart()
+	if not on:
 		_hold(1.0)
-	if not on or frame_ms <= 0.0:
+		return
+	if frame_ms <= 0.0:
 		return
 	_controller.base = float(Settings.values.render_scale)
 	_controller.sample(frame_ms, RenderingServer.viewport_get_measured_render_time_gpu(rid), budget_ms())
@@ -105,13 +109,17 @@ class Controller:
 	var _misses := 0
 	var _spare := 0.0
 	var _met := 0.0
-	var _probe_wait := PROBE_AFTER
+	## The card's time under which the step up that did not fit is worth another try, and else how long to wait.
+	var _failed_under := INF
+	var _retry := RETRY_AFTER * 0.5
+	var _card_before_up := 0.0
 	var _since_up := INF
 
 
 	func restart() -> void:
 		level = 0
-		_probe_wait = PROBE_AFTER
+		_failed_under = INF
+		_retry = RETRY_AFTER * 0.5
 		_since_up = INF
 		_settle_again()
 
@@ -162,7 +170,9 @@ class Controller:
 			if level < list.size() - 1 and (_misses >= DOWN_WINDOWS or frame > budget * FAR_OVER):
 				level += 1
 				if _since_up < WATCH:
-					_probe_wait = minf(_probe_wait * 2.0, PROBE_MAX)
+					_failed_under = _card_before_up * 0.9
+					_retry = minf(_retry * 2.0, RETRY_MAX)
+					_since_up = INF
 				_settle_again()
 			return
 		_misses = 0
@@ -172,9 +182,11 @@ class Controller:
 		_met += seconds
 		var larger := card * pow(list[level - 1] / list[level], 2.0)
 		_spare = _spare + seconds if card > 0.0 and larger < budget * SPARE else 0.0
-		if _spare >= UP_AFTER or _met >= _probe_wait:
+		var wait := PROBE_AFTER if card < _failed_under else _retry
+		if _spare >= UP_AFTER or _met >= wait:
 			level -= 1
 			_since_up = 0.0
+			_card_before_up = card
 			_settle_again()
 
 
