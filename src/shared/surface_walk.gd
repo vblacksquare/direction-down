@@ -241,7 +241,8 @@ static func _glide(body: CharacterBody3D, space: PhysicsDirectSpaceState3D, c: V
 		var ahead := c + wish.normalized() * ENEMY_AHEAD * size
 		var feet := c.y - ride
 		var top := field.top_at(ahead.x, ahead.z, INF, feet + STEP_UP * size)
-		if top > feet + STEP_UP * size:
+		# On its way up it climbs on until the rest is a small step, or it would cut through the top of a narrow one.
+		if top > feet + STEP_UP * size * (0.5 if g[CARRIED] and rise > CLIMB_SPEED * 0.9 else 1.0):
 			climb = top
 	var thing := climb == -INF
 	if thing:
