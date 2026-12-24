@@ -48,6 +48,29 @@ func run() -> void:
 	eq(Chunks.to_download(whole), int(after.size), "with nothing at hand it is all downloaded")
 	eq(whole.size(), 1, "in one piece")
 
+	# The same packs inside a program, as the game's own exports of Windows and Linux carry them.
+	var program := noise(3 << 20, 11)
+	var old_exe := work.path_join("old.exe")
+	var new_exe := work.path_join("new.exe")
+	_embed(old_exe, program, old)
+	_embed(new_exe, program, new)
+	eq(PckReader.embedded_start(new_exe), program.size(), "the pack inside is found")
+	eq(PckReader.embedded_start(new), 0, "a pack on its own has none inside")
+	eq(PckReader.open(new_exe, program.size()).files.size(), PckReader.open(new).files.size(), "and is read")
+	var exe := Chunks.plan(Chunks.table(new_exe), [{"path": old_exe, "chunks": Chunks.table(old_exe).chunks}])
+	print("chunks of a program: %d of %d bytes to download" % [Chunks.to_download(exe), Files.length(new_exe)])
+	check(Chunks.to_download(exe) < download + 4096, "an embedded pack updates like a pack on its own")
+
+
+## A program with a pack at its end, laid out as Godot's "embed_pck" does: the pack, its size, "GDPC".
+func _embed(path: String, program: PackedByteArray, pack: String) -> void:
+	var data := FileAccess.get_file_as_bytes(pack)
+	var f := FileAccess.open(path, FileAccess.WRITE)
+	f.store_buffer(program)
+	f.store_buffer(data)
+	f.store_64(data.size())
+	f.store_32(PckReader.MAGIC)
+
 
 func _scripts(folder: String) -> Array:
 	var out: Array = []

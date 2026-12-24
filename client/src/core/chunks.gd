@@ -1,7 +1,7 @@
 class_name Chunks
 ## Updating a large file by parts. A release carries, for each large file, a table of its chunks in order: length and
-## hash. A .pck is cut along its own file table, so a file of the game that did not change is one chunk that stays the
-## same wherever it moved; other files are cut into blocks. The new file is then put together from the chunks of an
+## hash. A .pck, also one embedded in the program, is cut along its own file table, so a file of the game that did not
+## change is one chunk that stays the same wherever it moved; everything else is cut into blocks. The new file is then put together from the chunks of an
 ## installed version that match and the parts of the release's file that do not (asked for with Range).
 ##
 ## The release script (tools/make_release.gd) and the client both use this, so they always agree on the format.
@@ -96,8 +96,10 @@ static func _join(ops: Array, op: Dictionary) -> void:
 ## Where the chunks end, rising, the last one at `size`.
 static func _cuts(path: String, size: int) -> Array:
 	var marks: Dictionary = {size: true}
-	var pack := PckReader.open(path)
+	var start := PckReader.embedded_start(path)
+	var pack := PckReader.open(path, start)
 	if pack:
+		marks[start] = true
 		for name: String in pack.files:
 			var from: int = pack.files[name][0]
 			marks[clampi(from, 0, size)] = true

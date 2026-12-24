@@ -12,10 +12,14 @@ var path := ""
 var files: Dictionary = {}
 
 
-## Returns null if the file is not a readable pack.
-static func open(p_path: String) -> PckReader:
+## Returns null if the file is not a readable pack. `start`: where the pack begins, for one embedded in a program
+## (embedded_start); its offsets count from there.
+static func open(p_path: String, start: int = 0) -> PckReader:
 	var f := FileAccess.open(p_path, FileAccess.READ)
-	if f == null or f.get_length() < 100 or f.get_32() != MAGIC:
+	if f == null or f.get_length() < start + 100:
+		return null
+	f.seek(start)
+	if f.get_32() != MAGIC:
 		return null
 	var format := f.get_32()
 	if format < 2 or format > 4:
@@ -24,9 +28,9 @@ static func open(p_path: String) -> PckReader:
 	var flags := f.get_32()
 	if flags & DIR_ENCRYPTED:
 		return null
-	var base := f.get_64()
+	var base := f.get_64() + start
 	if format >= 3:
-		f.seek(f.get_64())  # file table offset
+		f.seek(start + f.get_64())  # file table offset
 	else:
 		f.seek(f.get_position() + 64)  # reserved
 	var reader := PckReader.new()
@@ -45,6 +49,21 @@ static func open(p_path: String) -> PckReader:
 			file_path = "res://" + file_path
 		reader.files[file_path] = [base + offset, size]
 	return reader
+
+
+## Where the pack embedded at the end of a program begins (the export's "embed_pck": pack, its size, the magic), 0 if
+## there is none.
+static func embedded_start(p_path: String) -> int:
+	var f := FileAccess.open(p_path, FileAccess.READ)
+	if f == null or f.get_length() < 112:
+		return 0
+	var end := f.get_length()
+	f.seek(end - 4)
+	if f.get_32() != MAGIC:
+		return 0
+	f.seek(end - 12)
+	var start := end - 12 - f.get_64()
+	return start if start > 0 else 0
 
 
 func read_text(file_path: String) -> String:
