@@ -23,7 +23,7 @@ for bot in BotA BotB BotC; do
 done
 "$godot" --embedded --remote-debug "tcp://127.0.0.1:$((port + 1))" --wid 1 --editor-pid $$ --audio-driver Dummy \
 	--path "$root" --fixed-fps 60 --script res://tools/views/match_run.gd -- --connect="127.0.0.1:$port" --autoplay \
-	--name=LOOK --frames="${2:-600}" ${PRESET:+--preset="$PRESET"} >"$work/client.log" 2>&1
+	--name=LOOK --frames="${2:-600}" ${SETTLE:+--settle="$SETTLE"} ${PRESET:+--preset="$PRESET"} >"$work/client.log" 2>&1
 code=$?
 grep -E -A3 "SCRIPT ERROR|SHADER ERROR|^ERROR|Parse Error" "$work/client.log" | head -30
 grep "^\[match\]" "$work/client.log"

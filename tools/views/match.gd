@@ -14,14 +14,12 @@ var _taken: Array = []  # [node, path]
 var _taken_physics: Array = []
 var _spent: Dictionary = {}  # path -> usec
 var _drawn: Dictionary = {}  # path -> draw signals
-var _sums := {"process": 0.0, "cpu": 0.0, "gpu": 0.0, "frame": 0.0, "draws": 0.0, "enemies": 0.0}
+var _sums := {"cpu": 0.0, "gpu": 0.0, "frame": 0.0, "draws": 0.0, "enemies": 0.0}
 var _state := 0  # 0: waiting, 1: scripts, 2: interface on and off
 var _last_usec := 0
 var _turn := 0
 var _turns: Array = [[], []]
-var _turns_cpu: Array = [[], []]
 var _block: Array = []
-var _block_cpu: Array = []
 
 
 func _ready() -> void:
@@ -147,7 +145,6 @@ func _watch_one(node: Variant) -> void:
 
 func _measure_frame(world: World) -> void:
 	var rid := get_viewport().get_viewport_rid()
-	_sums.process += Performance.get_monitor(Performance.TIME_PROCESS) * 1000.0
 	_sums.cpu += RenderingServer.viewport_get_measured_render_time_cpu(rid) + RenderingServer.get_frame_setup_time_cpu()
 	_sums.gpu += RenderingServer.viewport_get_measured_render_time_gpu(rid)
 	_sums.draws += Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME)
@@ -160,8 +157,8 @@ func _measure_frame(world: World) -> void:
 
 func _report() -> void:
 	var n := float(_count)
-	print("[match] frames=%d enemies=%.0f frame %.2f ms, process %.2f, render cpu %.2f, gpu %.2f, draws %.0f" % [
-		_count, _sums.enemies / n, _sums.frame / n, _sums.process / n, _sums.cpu / n, _sums.gpu / n, _sums.draws / n])
+	print("[match] frames=%d enemies=%.0f frame %.2f ms, render cpu %.2f, gpu %.2f, draws %.0f" % [
+		_count, _sums.enemies / n, _sums.frame / n, _sums.cpu / n, _sums.gpu / n, _sums.draws / n])
 	var keys := _spent.keys()
 	keys.sort_custom(func(a: String, b: String) -> bool: return _spent[a] > _spent[b])
 	var total := 0.0
@@ -180,7 +177,6 @@ func _report() -> void:
 
 ## The whole frame with the interface shown and hidden, in blocks that take turns.
 func _alternate(world: World) -> void:
-	var rid := get_viewport().get_viewport_rid()
 	_count += 1
 	var at := _count % 90
 	if at == 1:
@@ -191,22 +187,15 @@ func _alternate(world: World) -> void:
 		var now := Time.get_ticks_usec()
 		if _last_usec > 0:
 			_block.append((now - _last_usec) / 1000.0)
-		_block_cpu.append(Performance.get_monitor(Performance.TIME_PROCESS) * 1000.0
-			+ RenderingServer.viewport_get_measured_render_time_cpu(rid))
 	if at == 0 or at > 20:
 		_last_usec = Time.get_ticks_usec()
 	if at == 0 and not _block.is_empty():
 		_block.sort()
-		_block_cpu.sort()
 		_turns[_turn].append(_block[_block.size() / 2])
-		_turns_cpu[_turn].append(_block_cpu[_block_cpu.size() / 2])
 		_block = []
-		_block_cpu = []
 	if _count >= 90 * 12:
 		for i in 2:
 			_turns[i].sort()
-			_turns_cpu[i].sort()
-		print("[match] interface shown: frame %.2f ms, cpu %.2f; hidden: frame %.2f ms, cpu %.2f (middle of %d blocks)" % [
-			_turns[0][_turns[0].size() / 2], _turns_cpu[0][_turns_cpu[0].size() / 2],
-			_turns[1][_turns[1].size() / 2], _turns_cpu[1][_turns_cpu[1].size() / 2], _turns[0].size()])
+		print("[match] interface shown: frame %.2f ms; hidden: frame %.2f ms (middle of %d blocks)" % [
+			_turns[0][_turns[0].size() / 2], _turns[1][_turns[1].size() / 2], _turns[0].size()])
 		get_tree().quit(0)
