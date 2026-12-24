@@ -123,8 +123,8 @@ Once, in this order. `you` is your GitHub account.
    ```
 
    Push one tag at a time, and the next one only when its `Release` run has ended. When it has, the client's
-   repository has a release *v0.1.0* with the game for Windows, Linux, macOS and the Linux server, and the version and
-   the mod catalogue in *Versions and mods*.
+   repository has a release *v0.1.0* with the game for Windows, Linux, macOS and the Linux server, and the version in
+   *Versions and mods*.
 8. As a player would: download the client of your system from *Client 1.0.0* and unpack it. On macOS run
    `xattr -dr com.apple.quarantine "Direction Down Client.app"`; on Windows, SmartScreen: **More info**, **Run
    anyway**.
@@ -154,12 +154,13 @@ with:
 | `…-linux-server.tar.gz` | Linux x86_64 dedicated server |
 | `manifest.json`, `…--<file>`, `…chunks.json` | The same game file by file, for the [client](#the-client) |
 
-It then adds the version to `versions.json` and the example mods (`mods_src/`) to `mods.json` in the release
-tagged `index` there. To put a mod into the catalogue, add it to `mods_src/` and describe it in
-`mods_src/catalogue.json` (tags, description by language, optionally a picture beside that file). These files are made
-by the client's own tools, from the client released as `CLIENT_TAG` in the workflow: raise it when the client changes
-what it reads. One release workflow runs at a time: push tags one by one, as GitHub drops all but the newest of those
-waiting.
+It then adds the version to `versions.json` in the release tagged `index` there. These files are made by the
+client's own tools, from the client released as `CLIENT_TAG` in the workflow: raise it when the client changes what it
+reads. One release workflow runs at a time: push tags one by one, as GitHub drops all but the newest of those waiting.
+
+The list of mods, `mods.json` in the same release, is not the game's: the client's repository writes it from the public
+repositories of mods ([modding.md](modding.md#publish-your-mod-so-that-players-find-it)). The example mods are among
+them: `tools/mod_repos.py` makes their repositories from `mods_src/`, and each is released by a tag of its own.
 
 Every archive also holds `docs/` with `modding.md`, `modding-tutorial.md` and `stable-api.md`: a mod author needs
 nothing but the game (`--new-mod`, `--check-mod`, `--pack-mod`, [modding.md](modding.md#tools)).
