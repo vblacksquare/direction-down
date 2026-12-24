@@ -90,6 +90,9 @@ func lines(world: World) -> Array:
 		tr("STATS_SCENE") % [enemies, Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME),
 			Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME) / 1e6,
 			Performance.get_monitor(Performance.RENDER_VIDEO_MEM_USED) / 1e6]]
+	var scale := get_viewport().scaling_3d_scale
+	if scale < 0.99:
+		out.append(tr("STATS_SCALE") % roundi(scale * 100.0))
 	if world and Hooks.has_handlers("client.stats"):
 		Hooks.emit("client.stats", {"world": world, "lines": out})
 	return out

@@ -70,6 +70,7 @@ func _ready() -> void:
 	Gamepad.ensure_added(self).lost.connect(_on_pad_lost)
 	_open_console()
 	add_child(StatsOverlay.new(func() -> World: return world))
+	add_child(DynamicResolution.new(_in_match))
 	Net.welcomed.connect(_on_welcomed)
 	Net.rejected.connect(_on_rejected)
 	Net.connection_failed.connect(_on_connection_failed)
@@ -82,6 +83,11 @@ func _ready() -> void:
 		_connect(Net.arg("connect"))
 	else:
 		_show_menu()
+
+
+## A match is on screen, not behind the loading screen: DynamicResolution may hold its frame rate.
+func _in_match() -> bool:
+	return world != null and world.local_player != null and world.loading_screen == null and not world.loading_level
 
 
 func _notification(what: int) -> void:

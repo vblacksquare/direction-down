@@ -333,6 +333,8 @@ func _format(name: String, v: Variant) -> String:
 			return "%d°" % int(v)
 		"max_fps":
 			return tr("SETTING_NO_LIMIT") if int(v) == 0 else str(int(v))
+		"target_fps":
+			return str(int(v))
 		"mouse_sensitivity":
 			return "%.2f×" % float(v)
 	return "%d%%" % roundi(float(v) * 100.0)

@@ -6,7 +6,10 @@ class_name Graphics
 ## The settings a preset sets. "high" is the look the game always had, and the default.
 const PRESET_KEYS: Array[String] = ["grass_density", "scatter_density", "detail_distance", "far_scenery",
 	"shadows", "ssao", "volumetric_fog", "bloom", "render_scale", "antialiasing",
-	"outlines", "particle_amount", "ambient_life", "thrown_bodies"]
+	"outlines", "particle_amount", "ambient_life", "thrown_bodies", "dynamic_resolution"]
+## Preset settings that are no part of the look: changing them alone does not make the preset "custom", so a file
+## saved before they existed still shows its preset.
+const BESIDE_THE_LOOK: Array[String] = ["dynamic_resolution"]
 const PRESET_ORDER: Array[String] = ["low", "medium", "high"]
 const PRESETS := {
 	"low": {"grass_density": 0.3, "scatter_density": 0.35, "detail_distance": 0.5, "far_scenery": false,
@@ -35,6 +38,8 @@ const DEFAULT_OVERRIDE := "user://override.cfg"
 static var override_path := DEFAULT_OVERRIDE
 ## Tests set this to see the effects a headless run has no renderer for.
 static var force_renderer := false
+## The most of the window's resolution the 3D picture is drawn at now (DynamicResolution); 1: as the setting says.
+static var held_scale := 1.0
 
 
 static func preset_values(id: String) -> Dictionary:
@@ -48,7 +53,8 @@ static func preset_values(id: String) -> Dictionary:
 static func preset_of(values: Dictionary) -> String:
 	for id in PRESET_ORDER:
 		var preset := preset_values(id)
-		if PRESET_KEYS.all(func(name: String) -> bool: return is_equal_approx(float(values[name]), float(preset[name]))):
+		if PRESET_KEYS.all(func(name: String) -> bool:
+				return name in BESIDE_THE_LOOK or is_equal_approx(float(values[name]), float(preset[name]))):
 			return id
 	return CUSTOM
 
@@ -71,12 +77,31 @@ static func particles(count: int) -> int:
 static func apply_global() -> void:
 	var tree := Engine.get_main_loop() as SceneTree
 	if tree and tree.root:
-		tree.root.scaling_3d_scale = float(Settings.values.render_scale)
+		apply_scale(tree.root)
 		tree.root.msaa_3d = MSAA[int(Settings.values.antialiasing)]
 	var size: int = ProjectSettings.get_setting("rendering/lights_and_shadows/directional_shadow/size", 4096)
 	if int(Settings.values.shadows) == SHADOWS_LOW:
 		size /= 2
 	RenderingServer.directional_shadow_atlas_set_size(size, true)
+
+
+## The resolution of the 3D picture: the setting's, or less while DynamicResolution holds it down. The interface is
+## always drawn at the window's own.
+static func apply_scale(viewport: Viewport) -> void:
+	var scale := minf(float(Settings.values.render_scale), held_scale)
+	viewport.scaling_3d_mode = upscaler(scale)
+	viewport.scaling_3d_scale = scale
+
+
+## What brings a smaller 3D picture up to the window's size: the sharpest upscaler that costs little, MetalFX where the
+## card has it, else FSR 1. The Compatibility renderer has neither.
+static func upscaler(scale: float) -> Viewport.Scaling3DMode:
+	if scale > 0.99 or not has_renderer() or RenderingServer.get_current_rendering_method() == "gl_compatibility":
+		return Viewport.SCALING_3D_MODE_BILINEAR
+	var device := RenderingServer.get_rendering_device()
+	if device != null and device.has_feature(RenderingDevice.SUPPORTS_METALFX_SPATIAL):
+		return Viewport.SCALING_3D_MODE_METALFX_SPATIAL
+	return Viewport.SCALING_3D_MODE_FSR
 
 
 ## The "shadows" setting on a sun whose full-quality shadows reach `distance` metres with `mode`.

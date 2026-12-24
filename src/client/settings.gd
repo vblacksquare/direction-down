@@ -80,6 +80,9 @@ const SCHEMA := {
 	"volumetric_fog": ["graphics", true],
 	"bloom": ["graphics", true],
 	"render_scale": ["graphics", 1.0, 0.5, 1.0, 0.05],
+	# DynamicResolution: the 3D scale goes down from render_scale while the card cannot hold target_fps.
+	"dynamic_resolution": ["graphics", false],
+	"target_fps": ["graphics", 60, 30, 240, 6],
 	# Graphics.MSAA: off, 2x, 4x.
 	"antialiasing": ["graphics", 2, 0, 2, 1],
 	"outlines": ["graphics", true],
