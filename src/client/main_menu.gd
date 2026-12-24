@@ -10,19 +10,26 @@ signal connect_requested(player_name: String, address: String)
 ## Go on with the saved run on a local server.
 signal continue_requested(player_name: String)
 
-const COLUMN := 340.0
-const LEFT := 72.0
+const COLUMN := 400.0
+const LEFT := 52.0
 ## Margin above the title and under the last button.
 const EDGE := 12.0
 ## How tightly the home column is set, roomiest first: the first one that fits the canvas without scrolling is taken.
 ## title: its size; lines: whether a word takes a line each (else one line over the stage, out of the column);
-## play, big, small: [height, font size] of Play, of the two ways into a game and of the rest; gap: between groups.
+## play, big: [height, font size] of the button that leads and of the other ways into a game; tile:
+## [picture, name, fact, margin] of the rest; gap: between groups.
 const DENSITIES := [
-	{"title": 116, "lines": true, "play": [56, 40], "big": [40, 30], "small": [33, 24], "gap": 12},
-	{"title": 96, "lines": true, "play": [52, 36], "big": [36, 28], "small": [30, 23], "gap": 8},
-	{"title": 72, "lines": true, "play": [46, 32], "big": [31, 24], "small": [27, 21], "gap": 6},
-	{"title": 46, "lines": false, "play": [40, 28], "big": [28, 22], "small": [25, 19], "gap": 3},
-	{"title": 40, "lines": false, "play": [35, 25], "big": [26, 20], "small": [22, 17], "gap": 0},
+	{"title": 134, "lines": true, "play": [96, 66], "big": [66, 48], "tile": [46, 17, 14, 16], "gap": 24},
+	{"title": 116, "lines": true, "play": [84, 58], "big": [58, 42], "tile": [40, 16, 13, 11], "gap": 20},
+	{"title": 116, "lines": true, "play": [68, 50], "big": [48, 36], "tile": [32, 17, 14, 8], "gap": 14},
+	{"title": 116, "lines": true, "play": [58, 42], "big": [40, 30], "tile": [26, 16, 13, 4], "gap": 6},
+	{"title": 100, "lines": true, "play": [52, 38], "big": [36, 28], "tile": [24, 15, 12, 3], "gap": 4},
+	{"title": 84, "lines": true, "play": [46, 34], "big": [33, 25], "tile": [22, 15, 12, 2], "gap": 3},
+	{"title": 68, "lines": true, "play": [40, 29], "big": [29, 22], "tile": [20, 14, 11, 1], "gap": 2},
+	{"title": 60, "lines": true, "play": [36, 26], "big": [27, 20], "tile": [16, 13, 10, 0], "gap": 0},
+	{"title": 52, "lines": false, "play": [36, 26], "big": [27, 20], "tile": [16, 13, 10, 0], "gap": 0},
+	{"title": 46, "lines": false, "corner": true, "play": [38, 27], "big": [28, 21], "tile": [18, 14, 11, 1], "gap": 2},
+	{"title": 40, "lines": false, "corner": true, "play": [34, 24], "big": [25, 19], "tile": [16, 13, 10, 0], "gap": 0},
 ]
 ## Where the hero stands, metres right of the screen's centre: beside the buttons, or between the panels.
 const SHIFT_HOME := 0.95
@@ -37,10 +44,13 @@ var _slab: InkPanel
 var _title: BoxContainer
 var _stroke: InkRule
 var _column: ScrollContainer
-var _box: VBoxContainer
+var _box: MenuColumn
 var _gaps: Array[Control] = []
-## The buttons of the column by size: "big" and "small" of DENSITIES.
-var _sized := {"big": [], "small": []}
+## The other ways into a game, beside the button that leads.
+var _big: Array[Button] = []
+## The faces of the quiet buttons.
+var _tiles: Array[MenuTile] = []
+var _last_run: Label
 var _play_leads := true
 ## Pages open over the menu.
 var _covers := 0
@@ -132,6 +142,7 @@ func show_home() -> void:
 	select.visible = false
 	_home.visible = true
 	_say("")
+	_tell_facts()
 	if _there(_continue):
 		_continue.disabled = false
 	if stage:
@@ -156,6 +167,8 @@ func cover(on: bool) -> void:
 	for part: Control in [_home, select]:
 		part.modulate.a = 0.0 if _covers > 0 else 1.0
 	if _covers == 0:
+		# What a page changed (a mod switched off, say) is told anew.
+		_tell_facts()
 		UiMotion.appear(_home, Vector2.ZERO)
 		UiMotion.appear(select, Vector2.ZERO)
 
@@ -179,7 +192,8 @@ func _say(text: String) -> void:
 func _place_status() -> void:
 	var top := select.visible
 	_status.set_anchors_preset(Control.PRESET_CENTER_TOP if top else Control.PRESET_BOTTOM_RIGHT)
-	var wide := clampf(size.x * 0.44, 260.0, 520.0)
+	# On the home page it keeps off the column.
+	var wide := clampf(size.x * 0.44 if top else size.x - LEFT - COLUMN - 50.0, 240.0, 520.0)
 	_status.grow_vertical = Control.GROW_DIRECTION_END if top else Control.GROW_DIRECTION_BEGIN
 	_status.offset_left = -wide * 0.5 if top else -wide - 20.0
 	_status.offset_right = wide * 0.5 if top else -20.0
@@ -193,8 +207,8 @@ func _fit_home() -> void:
 		return
 	for density: Dictionary in DENSITIES:
 		_set_density(density)
-		var used := _box.get_combined_minimum_size().y + EDGE * 2.0
-		if density.lines:
+		var used := _box.measure(COLUMN) + EDGE * 2.0
+		if not density.has("corner"):
 			used += _title.get_combined_minimum_size().y + 8.0
 		if used <= size.y:
 			break
@@ -210,24 +224,31 @@ func _set_density(density: Dictionary) -> void:
 	# A wrapped label is as high as its present width makes it: give it the column's before the column is measured.
 	if _there(_save_text):
 		_save_text.size.x = COLUMN
+	var corner: bool = density.has("corner")
 	# A line of large text has room of its own over the letters: the title starts that much higher.
-	var top := maxf(EDGE - density.title * 0.14, 0.0) if density.lines else EDGE
-	var tall := _title.get_combined_minimum_size().y + top - EDGE if density.lines else 0.0
+	var top := EDGE if corner else maxf(EDGE - density.title * 0.14, 0.0)
 	if not density.lines:
-		_shrink_title(size.x - LEFT - COLUMN - 40.0)
+		_shrink_title(size.x - LEFT - COLUMN - 40.0 if corner else COLUMN)
+	var tall := 0.0 if corner else _title.get_combined_minimum_size().y + top - EDGE
 	# No room over the column: the title stands over the stage, in the corner, and grows leftwards from there.
-	var side := 0.0 if density.lines else 1.0
+	var side := 1.0 if corner else 0.0
 	_title.anchor_left = side
 	_title.anchor_right = side
-	_title.grow_horizontal = Control.GROW_DIRECTION_END if density.lines else Control.GROW_DIRECTION_BEGIN
-	_title.offset_left = LEFT - 6.0 if density.lines else -24.0
+	_title.grow_horizontal = Control.GROW_DIRECTION_BEGIN if corner else Control.GROW_DIRECTION_END
+	_title.offset_left = -24.0 if corner else LEFT - 6.0
 	_title.offset_right = _title.offset_left
 	_title.offset_top = top
 	_title.offset_bottom = top
-	_stroke.visible = density.lines
-	_stroke.position = Vector2(6.0, density.title * 1.06)
+	# The stroke is part of the last word; with the words in one line it starts back under the first one.
+	var back := 0.0
+	if not density.lines:
+		for i in _title.get_child_count() - 1:
+			back += (_title.get_child(i) as Label).get_combined_minimum_size().x + 14.0
+	var drawn := (_title.get_child(0) as Label).get_theme_font_size("font_size") / TextScale.factor()
+	_stroke.visible = not corner
+	_stroke.position = Vector2(6.0 - back, drawn * (1.06 if density.lines else 1.2))
 	_stroke.size = Vector2(COLUMN * 0.8, 6.0)
-	_column.offset_top = EDGE + tall + (8.0 if density.lines else 0.0)
+	_column.offset_top = EDGE + tall + (0.0 if corner else 8.0)
 	for gap in _gaps:
 		gap.custom_minimum_size.y = density.gap
 	for button: Variant in [_play, _continue]:
@@ -235,11 +256,11 @@ func _set_density(density: Dictionary) -> void:
 			var size_of: Array = density.play if button == _continue or _play_leads else density.big
 			(button as Button).custom_minimum_size.y = size_of[0]
 			TextScale.set_size(button, size_of[1])
-	for kind: String in _sized:
-		for button: Variant in _sized[kind]:
-			if _there(button):
-				(button as Button).custom_minimum_size.y = density[kind][0]
-				TextScale.set_size(button, density[kind][1])
+	for button: Variant in _big:
+		if _there(button):
+			(button as Button).custom_minimum_size.y = density.big[0]
+			TextScale.set_size(button, density.big[1])
+	_box.tile_sizes = density.tile
 
 
 ## The title in one line no wider than `room`, however large the text is set.
@@ -497,8 +518,8 @@ func _on_join() -> void:
 func _build_home() -> VBoxContainer:
 	# The column may be built anew: what was measured and dressed before is gone.
 	_gaps.clear()
-	for list: Array in _sized.values():
-		list.clear()
+	_big.clear()
+	_tiles.clear()
 	_play_leads = true
 	# A slab of ink under the text leaves the stage clear on the right; the title's end sticks out of it.
 	var slab := InkPanel.make(Vector4.ZERO, Vector2(0, 160), 20, Vector4(40, 30, 0, 30))
@@ -534,16 +555,17 @@ func _build_home() -> VBoxContainer:
 	_home.add_child(scroll)
 	scroll.set_anchors_preset(Control.PRESET_LEFT_WIDE)
 	scroll.offset_left = LEFT - 10.0
-	scroll.offset_right = LEFT + COLUMN
+	scroll.offset_right = LEFT + COLUMN + 14.0
 	scroll.offset_bottom = -EDGE
 	# Room round the buttons for them to grow into.
 	var room := MarginContainer.new()
 	room.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	room.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	room.add_theme_constant_override("margin_left", 10)
 	room.add_theme_constant_override("margin_right", 14)
 	scroll.add_child(room)
-	var box := VBoxContainer.new()
-	box.add_theme_constant_override("separation", 1)
+	var box := MenuColumn.new()
+	box.add_theme_constant_override("separation", 3)
 	room.add_child(box)
 	_box = box
 
@@ -593,7 +615,7 @@ func _build_home() -> VBoxContainer:
 			_address.grab_focus()
 			UiMotion.appear(_join_row)
 		_fit_home())
-	box.add_child(_sized_as("big", _connect))
+	box.add_child(_way_in(_connect))
 	_join_row = HBoxContainer.new()
 	_join_row.name = "JoinRow"
 	_join_row.visible = false
@@ -608,34 +630,82 @@ func _build_home() -> VBoxContainer:
 	next.pressed.connect(_on_join)
 	_join_row.add_child(next)
 	box.add_child(_join_row)
-	box.add_child(_sized_as("big", _button("MENU_SERVERS", open_servers)))
-	box.add_child(_gap())
+	box.add_child(_way_in(_button("MENU_SERVERS", open_servers)))
+	# What was done last, at the foot of the slab with the tiles under it.
+	_last_run = HudStyle.label(14, 400, UiStyle.text_dim)
+	_last_run.name = "LastRun"
+	_last_run.set_meta("foot", true)
+	_last_run.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_last_run.size.x = COLUMN
+	box.add_child(_last_run)
 	# What the player has gathered, then the game's own affairs.
-	box.add_child(_sized_as("small", _button("MENU_ITEMS", open_items)))
-	box.add_child(_sized_as("small", _button("MENU_STATS", open_stats)))
-	box.add_child(_sized_as("small", _button("MENU_ACHIEVEMENTS", open_achievements)))
-	box.add_child(_sized_as("small", _button("MENU_JOURNAL", open_journal)))
-	box.add_child(_gap())
-	box.add_child(_sized_as("small", _button("MENU_MODS", open_mods)))
-	box.add_child(_sized_as("small", _button("MENU_SETTINGS", open_settings)))
+	_tile(box, "MENU_ITEMS", open_items)
+	_tile(box, "MENU_STATS", open_stats)
+	_tile(box, "MENU_ACHIEVEMENTS", open_achievements)
+	_tile(box, "MENU_JOURNAL", open_journal)
+	_tile(box, "MENU_MODS", open_mods)
+	_tile(box, "MENU_SETTINGS", open_settings)
 	if Content.intro:
-		box.add_child(_sized_as("small", _button("MENU_INTRO", play_intro)))
-	var quit := _button("MENU_QUIT", func() -> void: get_tree().quit())
-	quit.set_meta(Sfx.CLICK_META, "ui_back")
-	box.add_child(_sized_as("small", quit))
+		_tile(box, "MENU_INTRO", play_intro)
+	_tile(box, "MENU_QUIT", func() -> void: get_tree().quit()).set_meta(Sfx.CLICK_META, "ui_back")
+	_tell_facts()
 	return box
 
 
-func _sized_as(kind: String, button: Button) -> Button:
-	_sized[kind].append(button)
+## One of the ways into a game: large.
+func _way_in(button: Button) -> Button:
+	_big.append(button)
 	return button
 
 
+## Room between two groups of the column.
 func _gap() -> Control:
 	var gap := Control.new()
 	gap.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_gaps.append(gap)
 	return gap
+
+
+## A quiet button: a tile with a picture and what the game knows about it.
+func _tile(box: Control, key: String, action: Callable) -> Button:
+	var b := _button(key, action)
+	box.add_child(b)
+	_tiles.append(MenuTile.dress(b))
+	return b
+
+
+## What the tiles and the line over them say: how far the player has got.
+func _tell_facts() -> void:
+	var d: Dictionary = Profile.data
+	var items: Array = Content.items.values().filter(func(i: ItemDef) -> bool: return not i.hidden and not i.archived)
+	var earned := Achievements.all()
+	var mods := Mods.discovered.filter(func(m: ModInfo) -> bool: return m.enabled and m.id != Mods.CORE_ID).size()
+	var facts := {
+		"Items": _share(items.filter(func(i: ItemDef) -> bool: return i.id in d.items_found).size(), items.size()),
+		"Achievements": _share(earned.filter(func(a: AchievementDef) -> bool: return d.unlocks.has(a.id)).size(), earned.size()),
+		"Journal": _share(Journal.found().x, Journal.found().y),
+		"Stats": [tr("HOME_RUNS") % d.totals.runs if d.totals.runs > 0 else ""],
+		"Mods": [tr("HOME_MODS_ON") % mods if mods > 0 else ""],
+	}
+	for face: Variant in _tiles:
+		if not _there(face):
+			continue
+		var fact: Array = facts.get(String((face as MenuTile).button.name), [""])
+		(face as MenuTile).tell(fact[0], fact[1] if fact.size() > 1 else -1.0)
+	if not _there(_last_run):
+		return
+	var last: Dictionary = d.recent_runs.back() if not d.recent_runs.is_empty() else {}
+	_last_run.visible = not last.is_empty()
+	if last.is_empty():
+		return
+	var who: CharacterDef = Content.characters.get(str(last.get("character", "")))
+	var line := tr("HOME_LAST_WIN" if bool(last.get("won", false)) else "HOME_LAST_RUN")
+	_last_run.text = line % [Describe.label(who.name_key, who.id) if who else str(last.get("character", "")),
+		int(last.get("planets", 0)), ProfileScreen.time_text(float(last.get("play_time", 0.0)))]
+
+
+static func _share(done: int, of: int) -> Array:
+	return ["%d / %d" % [done, of], float(done) / maxi(of, 1)]
 
 
 func _button(key: String, action: Callable) -> Button:

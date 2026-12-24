@@ -29,6 +29,8 @@ func _refresh() -> void:
 		var reason: Array = problems.get(Mods.discovered[i].id, [])
 		if not reason.is_empty():
 			add_text(tr("MODS_REFUSED") % [Mods.discovered[i].name, tr(reason[0]) % reason.slice(1)], UiStyle.gold)
+	if Mods.discovered.all(func(info: ModInfo) -> bool: return info.id == Mods.CORE_ID):
+		add_text(tr("MODS_NONE_YET"), UiStyle.text_dim).name = "NoMods"
 	var conflicts := Mods.file_conflicts()
 	for path: String in conflicts:
 		add_text(catalogue.conflict(path, conflicts[path]), UiStyle.gold)

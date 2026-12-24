@@ -47,6 +47,20 @@ static func _sorted(defs: Dictionary) -> Array:
 	return sorted.map(func(entry: Array) -> Object: return entry[2])
 
 
+## How much of the journal the player has met, of all there is: creatures, places and records.
+static func found() -> Vector2i:
+	var out := Vector2i.ZERO
+	for def: EnemyDef in Content.enemies.values():
+		out += Vector2i(int(seen(def.id)), 1)
+	for planet: Array in planets():
+		out += Vector2i(int(did(planet[0])), 1)
+	for def: PlaceDef in places():
+		out += Vector2i(int(did(def.found_by)), 1)
+	for def: RecordDef in records():
+		out += Vector2i(int(has_record(def.id)), 1)
+	return out
+
+
 static func did(deed: String) -> bool:
 	return Profile.data.journal.deeds.has(deed)
 

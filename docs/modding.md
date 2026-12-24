@@ -993,7 +993,7 @@ its lights and environment), `hero` to false to leave the hero out, and `camera`
 elsewhere. It runs each time the menu comes back, so build a new node every time.
 
 `menu.ready` may move and remove the game's own parts of `box`. They are its children by name: `NameRow`, `Gap`,
-`Continue`, `SaveText`, `Play`, `Connect`, `JoinRow`, `Servers`, `Items`, `Stats`, `Achievements`, `Journal`, `Mods`,
+`Continue`, `SaveText`, `Play`, `Connect`, `JoinRow`, `Servers`, `LastRun`, `Items`, `Stats`, `Achievements`, `Journal`, `Mods`,
 `Settings`, `Intro`, `Quit` (some are there only when the game has what they show: ask with `box.has_node`).
 
 ```gdscript
@@ -4004,6 +4004,10 @@ with `<name_key>_LORE` as its lines when the mod has that translation; every car
 api.record({"id": "drowned_bell", "order": 100, "found_by": "object:mymod_bell"})
 api.place({"id": "bell_tower", "order": 100, "found_by": "object:mymod_bell"})
 ```
+
+The chosen line is shown on a small stage, with no code of the mod's: a creature's `model` in its `idle`, or its
+`view`, which is then called with `world` null; for a place found by `object:<id>` that map object, by `camp:<id>`
+the camp's `core`, by `planet:<id>` a globe in the planet's `fog_color`. What has not been met stands as a dark shape.
 
 Names are `RECORD_<ID>_TITLE` and `_TEXT`, `PLACE_<ID>_NAME` and `_DESC`. `"needs"` works as for achievements: while
 the content is missing the entry is not listed.
