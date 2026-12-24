@@ -62,6 +62,8 @@ static func empty() -> Dictionary:
 		"journal": {"deeds": {}, "records": {}},
 		"mods": {},  # mod id -> the mod's own data
 		"recent_runs": [],
+		# The best run there has been (better()): character, won, planets, kills, damage, time, difficulty.
+		"best_run": {},
 	}
 
 
@@ -208,6 +210,9 @@ static func migrate(raw: Dictionary) -> Dictionary:
 	for run: Variant in _array(d.get("recent_runs")):
 		if run is Dictionary and run.get("id") is String:
 			out.recent_runs.append(run)
+	var best_run := _dict(d.get("best_run"))
+	if best_run.get("id") is String:
+		out.best_run = _best_run_of(best_run)
 	return out
 
 
@@ -309,6 +314,35 @@ static func _credit(record: Dictionary) -> void:
 		_character(str(run.get("character", ""))).wins += 1
 		if data.best.fastest_win <= 0.0 or time < data.best.fastest_win:
 			data.best.fastest_win = time
+	_keep_best(run, record)
+
+
+## Writes the run down as the best one if it is, or brings it up to date if it already was.
+static func _keep_best(run: Dictionary, record: Dictionary) -> void:
+	var whole := run.duplicate()
+	whole.merge({"time": record.get("time"), "difficulty": record.get("difficulty")}, true)
+	var kept := _best_run_of(whole)
+	if data.best_run.get("id") == kept.id or better(kept, data.best_run):
+		data.best_run = kept
+
+
+## A kept best run with every value of its type, as it is written and as it comes back from the file.
+static func _best_run_of(d: Dictionary) -> Dictionary:
+	return {"id": str(d.get("id", "")), "character": str(d.get("character", "")), "won": bool(d.get("won", false)),
+		"planets": _int(d.get("planets")), "kills": _int(d.get("kills")), "damage": _int(d.get("damage")),
+		"time": _number(d.get("time"), true), "difficulty": _number(d.get("difficulty"), true)}
+
+
+## Whether run `a` went better than run `b`: a win over a loss, then more planets, then more killed.
+static func better(a: Dictionary, b: Dictionary) -> bool:
+	if b.is_empty():
+		return true
+	for key: String in ["won", "planets", "kills"]:
+		var mine := int(a.get(key, 0))
+		var theirs := int(b.get(key, 0))
+		if mine != theirs:
+			return mine > theirs
+	return false
 
 
 static func _character(id: String) -> Dictionary:
