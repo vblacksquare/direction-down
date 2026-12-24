@@ -61,7 +61,9 @@ var _wind: AudioStreamPlayer
 var _wind_loud := 1.0
 
 
-func setup(p_world: World) -> void:
+## `rest`, if given, is awaited between the parts and may let a frame be drawn behind the loading screen: then this
+## has to be awaited too.
+func setup(p_world: World, rest := Callable()) -> void:
 	world = p_world
 	if world.is_bot:
 		return
@@ -69,6 +71,8 @@ func setup(p_world: World) -> void:
 	add_child(sight)
 	fog = VoidFog.new()
 	add_child(fog)
+	if rest.is_valid():
+		await rest.call()
 	fire = Hellfire.new()
 	add_child(fire)
 	var heard := Node.new()  # not a Node3D: it is heard from all round

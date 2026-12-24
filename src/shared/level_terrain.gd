@@ -166,7 +166,7 @@ static func compose(layout: LevelGenerator.Layout, pieces_by_id: Dictionary, rul
 ## result is the same bit for bit however many threads there are.
 static func each(count: int, fn: Callable, parallel: bool) -> void:
 	if parallel and OS.get_processor_count() > 1:
-		WorkerThreadPool.wait_for_group_task_completion(WorkerThreadPool.add_group_task(fn, count, -1, true, "level"))
+		WorkerThreadPool.wait_for_group_task_completion(WorkerThreadPool.add_group_task(fn, count, LoadBudget.workers(), true, "level"))
 		return
 	for i in count:
 		fn.call(i)

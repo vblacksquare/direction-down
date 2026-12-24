@@ -91,6 +91,20 @@ func let_go(slot: int) -> void:
 			v.freed = _time
 
 
+## A scrap of what the vines are made of (BossView.sample).
+static func sample() -> ArrayMesh:
+	var arrays := []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = PackedVector3Array([Vector3.ZERO, Vector3.RIGHT, Vector3.UP])
+	arrays[Mesh.ARRAY_NORMAL] = PackedVector3Array([Vector3.BACK, Vector3.BACK, Vector3.BACK])
+	arrays[Mesh.ARRAY_INDEX] = PackedInt32Array([0, 1, 2])
+	var mesh := ArrayMesh.new()
+	for color: Color in [COLOR, THORN]:
+		mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+		mesh.surface_set_material(mesh.get_surface_count() - 1, Palette.solid(color))
+	return mesh
+
+
 func draw(time: float) -> void:
 	_time = time
 	_mesh.clear_surfaces()

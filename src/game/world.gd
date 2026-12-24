@@ -164,6 +164,9 @@ var last_gain: Array = []
 var replicator: EnemyReplicator
 ## Server: eases off while ticks run over budget.
 var load_control: LoadControl
+## Server: --long-ticks=MS, 0 for none, and when the last tick began (_report_long_tick).
+var _long_tick_ms := 0.0
+var _last_tick_at := 0
 ## Client: test latency and loss (--sim-lag, --sim-loss).
 var net_sim: NetSim
 var ready_peers: Dictionary = {}
@@ -224,6 +227,8 @@ var _building := false
 var _ready_after_build := false
 ## Client: covers the picture while a level loads; null otherwise.
 var loading_screen: LoadingScreen
+## Client: what the first level is looked at with while it loads (RunEntrance.Eye).
+var _eye: RunEntrance.Eye
 ## Client: makes ready, while a level loads, what the views need (MatchPrep); null for bots.
 var _prep_views: MatchPrep
 ## Teams of players and who is hostile to whom, both sides.
@@ -300,6 +305,7 @@ func setup_server(p_seed: int, save: Dictionary = {}) -> void:
 	ModMessages.world = self
 	looks = Looks.attach(self)
 	invulnerable = Net.has_arg("invulnerable")
+	_long_tick_ms = float(Net.arg("long-ticks", "0"))
 	if Net.has_arg("test-barrier"):
 		Hooks.on("enemy.spawned", func(ctx: Dictionary) -> void:
 			_give_test_barrier({"kind": "enemy", "id": ctx.enemy}))
@@ -364,7 +370,10 @@ func setup_client(info: Dictionary, p_bot: bool) -> void:
 		set_process(false)
 		set_physics_process(false)
 		_show_loading(first)
+		_eye = RunEntrance.Eye.new()
+		add_child(_eye)
 	await level.build(int(first.get("seed", run_seed)), not is_bot, first, not is_bot)
+	_say_loading("LOADING_ENEMIES")
 	await _views_ready()
 	# The views are made over a few frames (_between_views): from here on the world's children are those.
 	var first_view := get_child_count()
@@ -376,8 +385,10 @@ func setup_client(info: Dictionary, p_bot: bool) -> void:
 	enemy_view.name = "Enemies"
 	enemy_view.looks = looks
 	add_child(enemy_view)
-	enemy_view.setup(not is_bot, level)
-	if not is_bot:
+	if is_bot:
+		enemy_view.setup(false, level)
+	else:
+		await enemy_view.setup(true, level, _between_views.bind(first_view))
 		await _between_views(first_view)
 	Perf.step("client: combat feel")
 	feel = null if is_bot else CombatFeel.new(self)
@@ -434,7 +445,11 @@ func setup_client(info: Dictionary, p_bot: bool) -> void:
 	evacuation_view = EvacuationView.new()
 	evacuation_view.name = "Evacuation"
 	add_child(evacuation_view)
-	evacuation_view.setup(self)
+	if is_bot:
+		evacuation_view.setup(self)
+	else:
+		await evacuation_view.setup(self, _between_views.bind(first_view))
+		await _between_views(first_view)
 	flight_view = FlightView.new()
 	flight_view.name = "Flight"
 	add_child(flight_view)
@@ -471,6 +486,7 @@ func setup_client(info: Dictionary, p_bot: bool) -> void:
 ## Client: everything is loaded and the world left to itself for a moment before the server is asked for the hero.
 func _enter() -> void:
 	hud.visible = false
+	_say_loading("LOADING_LAST")
 	Perf.step("client: hero model")
 	var path := Models.path_of(Net.arg("character"))
 	var model := Models.player(Palette.solid(Palette.PLAYER_BODY), Palette.glow(Palette.PLAYER_NEON, 2.5), path)
@@ -478,6 +494,8 @@ func _enter() -> void:
 	_entrance = RunEntrance.new()
 	_entrance.setup(self, _warm_up(model))
 	add_child(_entrance)
+	_eye.queue_free()
+	_eye = null
 	_entrance.loaded.connect(_uncover)
 	_entrance.finished.connect(func() -> void: _c_ready.rpc_id(1, Net.arg("character"), _level_n))
 	# What the server answers with is put into the world in a later frame.
@@ -490,6 +508,8 @@ func _physics_process(delta: float) -> void:
 		var started := Time.get_ticks_usec()
 		_server_tick(delta)
 		load_control.record(Time.get_ticks_usec() - started)
+		if _long_tick_ms > 0.0:
+			_report_long_tick(started)
 	else:
 		net_sim.pump()
 		if not paused:
@@ -508,6 +528,18 @@ func _physics_process(delta: float) -> void:
 
 
 # === Server ================================================================
+
+## A profile (tools/tests/perf/first_times.gd, --long-ticks=MS) asks which ticks ran long: in their own work, or
+## because something else held the server up since the one before.
+func _report_long_tick(started: int) -> void:
+	var now := Time.get_ticks_usec()
+	var work := (now - started) / 1000.0
+	var gap := (started - _last_tick_at) / 1000.0 if _last_tick_at > 0 else 0.0
+	var due := 1000.0 / Engine.physics_ticks_per_second
+	_last_tick_at = started
+	if work > _long_tick_ms or gap > due + _long_tick_ms:
+		print("[server] long tick %d: %.1f ms of work, %.1f ms after the one before, %d enemies, boss %s %d" % [tick,
+			work, gap, enemies.alive_count, boss_fight.stage, boss_fight.phase])
 
 func _server_tick(delta: float) -> void:
 	_send_dials()
@@ -2346,6 +2378,12 @@ func _show_loading(info: Dictionary) -> void:
 		_prep_views.for_level(info, enemy_view)
 
 
+## Client: what the loading screen, if there is one, says is being done.
+func _say_loading(key: String) -> void:
+	if loading_screen:
+		loading_screen.say(key)
+
+
 ## Client, behind the loading screen: lets a frame be drawn if this one has worked long enough.
 func _breathe() -> void:
 	if LoadBudget.spent():
@@ -2373,6 +2411,7 @@ func _views_ready() -> void:
 ## Client: the level is there to be seen: the loading screen goes, and the planet is named.
 func _uncover() -> void:
 	if loading_screen and not loading_level:
+		Perf.step("client: uncover")
 		loading_screen.finish()
 		loading_screen = null
 		PlanetTitle.announce(self)
@@ -2395,6 +2434,7 @@ func _build_next_level() -> void:
 	RunOptions.select(next.get("options", {}))
 	_level_n = next.n
 	await _replace_level(next)
+	_say_loading("LOADING_ENEMIES")
 	await _views_ready()
 	_building = false
 	_level_info = next
@@ -2419,6 +2459,8 @@ func _build_next_level() -> void:
 	_c_ready.rpc_id(1, Net.arg("character"), _level_n)
 	if _ready_after_build:
 		_s_level_ready()
+	else:
+		_say_loading("LOADING_WAIT")
 
 
 @rpc("authority", "reliable")

@@ -2390,8 +2390,8 @@ api.animation({"id": "witch_cast", "clip": "cast", "upper": true, "flare": 1.0})
 
 `"aura": "my_effect"` (an id of `api.vfx`, since API 1.20) is an effect that stays with the character's figure in a match: its
 `play` runs once as the figure is built, with the figure's node as the parent and the player in `args.player`, and goes with
-it. `mods/core/mage_wake.gd`, the embers and ribbons behind the mage in flight, is an example. Give it `"warmup": false` if it
-can do nothing without a player.
+it. `mods/core/mage_wake.gd`, the embers and ribbons behind the mage in flight, is an example. In the warm-up of a match
+(`args.warmup`) there is no player: show what the effect is made of and stand still.
 
 ### Weapon classes
 
@@ -2701,7 +2701,11 @@ what it names.
   draws without that, for when you have decided already.
 - On the server, `world.push_event(["vfx", "my_nova", position, {"size": 2.0}])` plays one for every client.
 - Each mod effect is drawn once, out of sight, as a match loads, so its first use does not freeze the game
-  (`args.warmup` is true then and `args.player` is null: play no sounds). `"warmup": false` leaves it out.
+  (`args.warmup` is true then and `args.player` is null: play no sounds). `"warmup": false` leaves it out. What it drew
+  keeps its materials while the match lasts, so the renderer does not let them go. What your content builds in code and
+  draws otherwise (a boss's `strike_view`, a mark on a surface a shot hit) has no such first draw: register an effect
+  that draws one of each, as `keeper_warm` in `mods/core/keeper.gd` does, and make a `Shader` once (a static), not one
+  an effect.
 - The client hook `vfx.play` sees every effect before it is drawn and may change its `id` or `args`, or cancel it.
 - A character swaps effects for its own players: `"vfx": {"tracer": "my_tracer", "dash_trail": "my_trail"}`, for
   `tracer`, `impact`, `shockwave`, `ghost_lightning` and `dash_trail`. An ability has `"vfx": {"use": id}` (where it is

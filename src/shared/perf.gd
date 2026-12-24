@@ -17,11 +17,31 @@ static var _last_report := 0.0
 static var tracing := false
 ## [usec, the work that begins then; "" when the main thread lets a frame go]
 static var steps: Array = []
+## While tracing: the files read since take_reads, [path, whether on the main thread].
+static var _reads: Array = []
+static var _reads_lock := Mutex.new()
 
 
 static func step(name: String = "") -> void:
 	if tracing:
 		steps.append([Time.get_ticks_usec(), name])
+
+
+## A file is about to be read from disk: said by who reads one that load() does not, and by tools/tests/lib/load_spy.gd.
+static func read(path: String) -> void:
+	if not tracing:
+		return
+	_reads_lock.lock()
+	_reads.append([path, OS.get_thread_caller_id() == OS.get_main_thread_id()])
+	_reads_lock.unlock()
+
+
+static func take_reads() -> Array:
+	_reads_lock.lock()
+	var out := _reads
+	_reads = []
+	_reads_lock.unlock()
+	return out
 
 
 static func begin() -> int:
