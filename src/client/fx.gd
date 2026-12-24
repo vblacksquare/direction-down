@@ -9,6 +9,9 @@ const BUILTIN := ["damage_number", "tracer", "burst", "arcs", "impact", "shockwa
 	"slide_cut", "blade_trail", "gain", "enemy_rise", "enemy_condense", "water_splash"]
 
 const MAX_NUMBERS := 60
+const TREASURE_BEAM: Shader = preload("res://src/client/treasure_beam.gdshader")
+## How bright the light out of an opened container stands at its root.
+const TREASURE_STRENGTH := 1.0
 
 static var _numbers := 0
 
@@ -400,19 +403,18 @@ static func _treasure(parent: Node3D, pos: Vector3, color: Color, size: float, t
 	cone.cap_top = false
 	cone.cap_bottom = false
 	beam.mesh = cone
-	var glow := StandardMaterial3D.new()
-	glow.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	glow.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	glow.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
-	glow.cull_mode = BaseMaterial3D.CULL_DISABLED
-	glow.albedo_color = Color(color, 0.35 * shine)
+	var glow := ShaderMaterial.new()
+	glow.shader = TREASURE_BEAM
+	glow.set_shader_parameter("color", color)
+	glow.set_shader_parameter("strength", TREASURE_STRENGTH * shine)
+	glow.set_shader_parameter("height", cone.height)
 	beam.material_override = glow
 	beam.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	parent.add_child(beam)
 	beam.position = pos + Vector3(0.0, 0.9 * size, 0.0)
 	var tw := beam.create_tween().set_parallel()
 	tw.tween_property(beam, "scale", Vector3(1.3, 1.2, 1.3), 0.5 * time).from(Vector3(0.5, 0.2, 0.5)).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_CUBIC)
-	tw.tween_property(glow, "albedo_color:a", 0.0, 0.5 * time)
+	tw.tween_property(glow, "shader_parameter/strength", 0.0, 0.5 * time)
 	tw.chain().tween_callback(beam.queue_free)
 
 	var p := CPUParticles3D.new()
