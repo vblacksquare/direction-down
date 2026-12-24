@@ -176,7 +176,8 @@ average. Over it, the server eases off a level at a time: the director spawns le
 less often; with room again, both come back. Only the server's start sets it, not the lobby.
 
 **Finding servers.** "Серверы" in the main menu lists the favourites (with names of your own), the servers joined
-lately and those of the local network, each with its state and ping; a new one is added by address there too. The
+lately and those of the local network, each with its state and ping; a new one is added by address there too (a link such
+as `https://10.0.0.5:27015/`, which messengers make of an address, is understood). The
 list of this computer is in `user://servers.cfg` (`--servers=PATH`). A server answers the question "who is there"
 on the first free UDP port of 26990–26999: its name (`"server_name"` in `"settings"`, or `--server-name=NAME`), how
 many play, the mode, level, difficulty, version and mods. `"announce": false` or `--no-announce` turns that off; a

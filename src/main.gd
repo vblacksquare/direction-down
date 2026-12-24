@@ -355,20 +355,20 @@ func _start_local_server() -> void:
 	_connect("127.0.0.1:%d" % port)
 
 
-func _connect(address: String) -> void:
+func _connect(typed: String) -> void:
+	var address := ServerBook.normalize(typed)
+	if address == "":
+		_address = typed
+		_join_failed(tr("SERVERS_BAD_ADDRESS"), false)
+		return
 	if address != _address:
 		_attempts = 0
 		var local := address.begins_with("127.0.0.1") or address.begins_with("localhost")
 		_deadline = Time.get_ticks_msec() + int((LOCAL_CONNECT_DEADLINE if local else CONNECT_DEADLINE) * 1000.0)
 	_address = address
-	var host := address
-	var port := Net.DEFAULT_PORT
-	if ":" in address:
-		host = address.get_slice(":", 0)
-		port = int(address.get_slice(":", 1))
 	if menu:
 		menu.set_status(tr("MENU_CONNECTING") % address)
-	var err := Net.connect_to(host, port)
+	var err := Net.connect_to(address.get_slice(":", 0), int(address.get_slice(":", 1)))
 	if err != OK:
 		_on_connection_failed()
 

@@ -36,9 +36,10 @@ static func save() -> void:
 	cfg.save(path)
 
 
-## "host:port" of what somebody typed, "" if it is no address. Without a port: the usual one.
+## "host:port" of what somebody typed, "" if it is no address. Without a port: the usual one. Messengers and browsers
+## make a link of an address, "https://10.0.0.5:27015/": what they add is dropped.
 static func normalize(text: String) -> String:
-	var at := text.strip_edges()
+	var at := RegEx.create_from_string("^[A-Za-z][A-Za-z0-9+.-]*://").sub(text.strip_edges(), "").get_slice("/", 0)
 	var host := at.get_slice(":", 0)
 	var port := Net.DEFAULT_PORT
 	if ":" in at:

@@ -506,9 +506,15 @@ func _on_locked() -> void:
 
 
 func _on_join() -> void:
-	var address := _address.text.strip_edges()
-	if address != "":
-		show_select(address)
+	if _address.text.strip_edges() == "":
+		return
+	var address := ServerBook.normalize(_address.text)
+	if address == "":
+		set_failure(tr("SERVERS_BAD_ADDRESS"))
+		Sfx.play("ui_error")
+		return
+	_address.text = address
+	show_select(address)
 
 
 ## Title, name and the column of buttons on the left. Returns the column, which mods add buttons to.
