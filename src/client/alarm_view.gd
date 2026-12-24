@@ -13,14 +13,14 @@ const FLARE_WIDTH := 0.7
 const FLARE_NEAR := 30.0
 const FLARE_FAR := 90.0
 
-const VIGNETTE := "shader_type canvas_item;
+const VIGNETTE := """shader_type canvas_item;
 uniform vec3 tint : source_color;
 uniform float strength = 0.0;
 void fragment() {
 	vec2 p = (UV - 0.5) * 2.0;
 	float edge = smoothstep(0.55, 1.35, length(p));
 	COLOR = vec4(tint, edge * strength);
-}"
+}"""
 
 var world: World
 var _layer: CanvasLayer
