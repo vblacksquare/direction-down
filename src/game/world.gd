@@ -755,8 +755,13 @@ func _broadcast_snapshot() -> void:
 	for p: Player in players.values():
 		pl.append(p.snapshot())
 	# Packed once each, whole for its own client and as the others are told it, then put together per client.
-	var whole := pl.map(PlayerFeed.pack)
-	var seen := PlayerFeed.of_others(pl, tick).map(PlayerFeed.pack)
+	var slim := PlayerFeed.of_others(pl, tick)
+	var whole: Array = []
+	var seen: Array = []
+	for k in pl.size():
+		var both := PlayerFeed.pack_both(pl[k], slim[k])
+		whole.append(both[0])
+		seen.append(both[1])
 	replicator.prepare()
 	var bytes := 0
 	# The effects and the full health of enemies travel as events, 10 times a second.

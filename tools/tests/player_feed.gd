@@ -48,6 +48,10 @@ func _ready() -> void:
 	for record: Array in [own.snapshot(), PlayerFeed.of_others(all, full_tick + NetConst.SNAPSHOT_EVERY)[1], odd]:
 		var back: Array = PlayerFeed.unpack(PlayerFeed.join([PlayerFeed.pack(record)]))[0]
 		_check("a packed record comes out as it went in", var_to_str(back), var_to_str(record))
+	var shorter: Array = PlayerFeed.of_others(all, full_tick + NetConst.SNAPSHOT_EVERY)[0]
+	var both := PlayerFeed.pack_both(all[0], shorter)
+	_check("packed together, both are as packed alone", [both[0], both[1]],
+		[PlayerFeed.pack(all[0]), PlayerFeed.pack(shorter)])
 	_check("a list of records keeps its order",
 		PlayerFeed.unpack(PlayerFeed.join([PlayerFeed.pack([1]), PlayerFeed.pack([2])])), [[1], [2]])
 	_check("nothing is nothing", PlayerFeed.unpack(PackedByteArray()), [])

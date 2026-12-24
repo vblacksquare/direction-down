@@ -52,11 +52,28 @@ const _DOUBLE := 10
 const _SMALL_INT := 128
 
 
-## One record as bytes. Packed once a snapshot, whoever it goes to.
+## One record as bytes.
 static func pack(record: Array) -> PackedByteArray:
 	var out := PackedByteArray()
 	_put(record, out)
 	return out
+
+
+## A record whole and as the others are told it (`slim`, of_others: the same with some values nothing), as bytes:
+## [whole, slim]. Each value is packed once, which is what a snapshot of eight costs the server.
+static func pack_both(record: Array, slim: Array) -> Array[PackedByteArray]:
+	var whole := PackedByteArray([_ARRAY, record.size()])
+	var short := whole.duplicate()
+	var part := PackedByteArray()
+	for at in record.size():
+		part.clear()
+		_put(record[at], part)
+		whole.append_array(part)
+		if typeof(slim[at]) == TYPE_NIL:
+			short.append(_NIL)
+		else:
+			short.append_array(part)
+	return [whole, short]
 
 
 ## Packed records as one list.
@@ -127,8 +144,17 @@ static func _put(v: Variant, out: PackedByteArray) -> void:
 				return
 			out.append(_ARRAY)
 			out.append(list.size())
+			# What most of a record is (flags, idle timers, small counts) is written here, without a call each.
 			for x: Variant in list:
-				_put(x, out)
+				var kind := typeof(x)
+				if kind == TYPE_BOOL:
+					out.append(_TRUE if x else _FALSE)
+				elif kind == TYPE_FLOAT and x == 0.0:
+					out.append(_ZERO)
+				elif kind == TYPE_INT and x >= 0 and x < 128:
+					out.append(_SMALL_INT + x)
+				else:
+					_put(x, out)
 		_:
 			_put_other(v, out)
 
@@ -175,14 +201,35 @@ static func _take(b: PackedByteArray, at: Array[int]) -> Variant:
 			at[0] = o + 13
 			return Vector3(b.decode_float(o + 1), b.decode_float(o + 5), b.decode_float(o + 9))
 		_ARRAY:
-			var list: Array = []
-			var n := b[o + 1]
-			at[0] = o + 2
-			for i in n:
-				list.append(_take(b, at))
-			return list
+			return _take_list(b, at)
 		_OTHER:
 			var size := b.decode_u32(o + 1)
 			at[0] = o + 5 + size
 			return bytes_to_var(b.slice(o + 5, o + 5 + size))
 	return null
+
+
+## The array whose length is at at[0]; what _put writes without a call is read without one.
+static func _take_list(b: PackedByteArray, at: Array[int]) -> Array:
+	var list: Array = []
+	var o := at[0]
+	if o >= b.size():
+		return list
+	list.resize(b[o])
+	o += 1
+	for i in list.size():
+		var tag := b[o] if o < b.size() else _NIL
+		if tag >= _SMALL_INT:
+			list[i] = tag - _SMALL_INT
+		elif tag == _ZERO:
+			list[i] = 0.0
+		elif tag == _FALSE or tag == _TRUE:
+			list[i] = tag == _TRUE
+		else:
+			at[0] = o
+			list[i] = _take(b, at)
+			o = at[0]
+			continue
+		o += 1
+	at[0] = o
+	return list
