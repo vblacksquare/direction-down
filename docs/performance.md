@@ -271,10 +271,11 @@ at 2,000. Above `horde_live` alive the horde's own ranks are in charge and no sw
   new is sent.
 
 In the bot's runs (`tools/playtest`, one spearman, one planet of 8 minutes, the same 80 seeds before and after) a swarm
-is no harder than a crowd of singles: blows taken 45.4 and 40.4 a minute (standard error of the difference 2.5), spider
-strikes 11.9 and 13.0 (1.4), seconds to kill an enemy 6.8 and 6.8, kills 26.4 and 26.5 a minute, runs ended by death
-68% and 47%. A flock keeps up with whoever runs from it, so members give way between bites and bite less often in a
-wave (`enemy_flock_bite`) than an enemy on its own; without both, spider strikes were up by 40%.
+is no harder than a crowd of singles: blows taken 45.4 and 44.3 a minute (standard error of the difference 2.5), spider
+strikes 11.9 and 13.8 (1.5), seconds to kill an enemy 6.8 and 6.8, kills 26.4 and 26.3 a minute, runs ended by death
+68% and 55% (8). A flock keeps up with whoever runs from it, so members give way between bites, and bite less often in
+a wave after a player on the move (`enemy_flock_bite`) than an enemy on its own; without both, spider strikes were up by
+40%. Against one who stands they bite as singles do.
 
 **Bodies are not merged** (one tougher body in place of several) even under the heaviest load. A far member already
 costs little more than half of what a single enemy costs (6.6 against 11 µs a step); what merging would save besides is
