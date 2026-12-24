@@ -190,7 +190,7 @@ that part round bodies; client only, off in the low preset): `src/client/ambient
 | Godot 4, GDScript; client, server and shared code apart | done | Godot 4.8, `src/client`, `src/server`, `src/shared` |
 | Rust for heavy modules | missing | no Rust; GDScript with packed arrays so far |
 | Forward+ with a low-end renderer | done † | Mobile and presets, `t/graphics` |
-| 60 FPS on minimum hardware, 144+ on mid | missing | never measured; only `--perf` in a window can |
+| 60 FPS on minimum hardware, 144+ on mid | missing | never measured on such hardware; GPU time only on an M5 Max (`docs/performance.md`); dynamic resolution and a preset by the machine at the first start, `t/dynamic_resolution`, `t/machine_preset` |
 | Prediction, lag compensation, interpolation; playable at 200 ms | done † | `t/prediction`, `t/lag_compensation`; feel at latency untested by hand |
 | Tick rate 30, configurable on a dedicated server | changed | physics 60 Hz, enemies and snapshots 30 Hz, fixed (`net_const.gd`) |
 | Profile and settings as versioned readable files; server config file | done † | `t/profile`, `t/settings`, `server.cfg` |
