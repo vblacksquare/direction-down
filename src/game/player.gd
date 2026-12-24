@@ -55,6 +55,9 @@ var _skin_id := ""
 var world: World
 var is_local := false
 var items: Dictionary = {}
+## What owned_abilities() was last asked about, and what it answered.
+var _owned_from := {}
+var _owned := {}
 var stats: Dictionary = {}
 var hp := 100.0
 var mana := 50.0
@@ -254,6 +257,15 @@ func setup(p_world: World, p_peer_id: int, p_name: String, p_local: bool, with_v
 			_build_camera()
 			_sounds = PlayerSounds.new(self)
 			add_child(_sounds)
+
+
+## Abilities granted by the items now held (Abilities.owned): asked for every tick a button is down, so kept until the
+## items differ. Not to be written to.
+func owned_abilities() -> Dictionary:
+	if _owned_from != items:
+		_owned_from = items.duplicate()
+		_owned = Abilities.owned(items)
+	return _owned
 
 
 func recompute_stats() -> void:

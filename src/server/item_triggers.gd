@@ -546,10 +546,12 @@ func _on_kill(ctx: Dictionary) -> void:
 		chain = maxi(chain, link[1])
 		_marked.erase(slot)
 	var effects := {}
-	for def in Effects.defs():
-		var n := Effects.stacks(world, {"kind": "enemy", "id": slot}, def.id)
-		if n > 0:
-			effects[def.id] = n
+	# Most die carrying none: not worth asking about every effect there is, with hundreds dead at once.
+	if world.enemies.fx_mask[slot] != 0:
+		for def in Effects.defs():
+			var n := Effects.stacks(world, {"kind": "enemy", "id": slot}, def.id)
+			if n > 0:
+				effects[def.id] = n
 	_kills.append([chain, ctx.attacker.id, ctx.position,
 		world.enemies.max_hp[slot], effects, str(ctx.elite), str(ctx.def_id)])
 

@@ -193,7 +193,7 @@ static func activate(p: Player, frame: Array) -> Array[String]:
 	if wanted.is_empty() or stunned:
 		return used
 	var defs := table()
-	var have := owned(p.items)
+	var have := p.owned_abilities()
 	for index: Variant in wanted:
 		if typeof(index) != TYPE_INT or index < 0 or index >= defs.size():
 			continue
@@ -258,7 +258,7 @@ static func _tend_weapons(p: Player, frame: Array, quiet: bool, used: Array[Stri
 				s[WeaponDef.GAUGE] = minf(drawn + NetConst.PHYS_DT * MatchClock.speed() * p.time_rate() * p.attack_speed() / w.charge_time, 1.0)
 		elif drawn > 0.0:
 			s[WeaponDef.GAUGE] = 0.0
-			var terms := check(p, def, int(owned(p.items).get(id, 1)))
+			var terms := check(p, def, int(p.owned_abilities().get(id, 1)))
 			if terms.cancel:
 				continue
 			w.spend(s, drawn)
@@ -269,7 +269,7 @@ static func _tend_weapons(p: Player, frame: Array, quiet: bool, used: Array[Stri
 
 
 static func _may_draw(p: Player, def: AbilityDef) -> bool:
-	var terms := check(p, def, int(owned(p.items).get(def.id, 1)))
+	var terms := check(p, def, int(p.owned_abilities().get(def.id, 1)))
 	return not terms.cancel and (infinite_mana or p.mana >= terms.mana)
 
 
