@@ -46,8 +46,8 @@ static func register(api: ModApi, planet: String) -> void:
 	var view: GDScript = load("res://mods/core/city_watch_view.gd")
 	for i in SHELLS.size():
 		api.enemy_attack({"id": SHELLS[i], "shape": "circle", "at": "self", "radius": 2.6, "damage": 14.0,
-			"windup": 1.25 + 0.35 * i, "cooldown": 1.0, "recover": 0.0, "warn_sound": "mortar_launch",
-			"hit_sound": "mortar_blast", "knock": 3.0, "knock_up": 3.0})
+			"windup": 1.25 + 0.35 * i, "cooldown": 1.0, "recover": 0.0, "warn_sound": "army_lob",
+			"hit_sound": "army_shell_hit", "knock": 3.0, "knock_up": 3.0})
 	_sounds(api)
 	api.entity({"id": LAMP, "health": HEALTH, "radius": 1.1, "height": HALF * 2.0, "side": "army", "mark": "dot",
 		"color": COLD,
@@ -74,7 +74,12 @@ static func _sounds(api: ModApi) -> void:
 	api.sound({"id": "watch_break", "files": ["sounds/world/watch_break_01.wav", "sounds/world/watch_break_02.wav"],
 		"volume_db": 0.0, "priority": 1, "max_distance": 90.0, "subtitle": "CAPTION_WATCH_BREAK"})
 	api.sound({"id": "watch_sweep", "files": ["sounds/world/watch_sweep_01.wav"], "volume_db": -8.0,
-		"pitch_random": 0.02, "volume_random_db": 0.0})
+		"pitch_random": 0.02, "volume_random_db": 0.0, "subtitle": "CAPTION_WATCH_SWEEP"})
+	# While the light stays on somebody, and as it loses them (city_watch_view.gd).
+	api.sound({"id": "watch_hold", "files": ["sounds/world/watch_hold_loop.ogg"], "volume_db": -4.0, "loop": true,
+		"pitch_random": 0.0, "volume_random_db": 0.0})
+	api.sound({"id": "watch_lose", "files": ["sounds/world/watch_lose_01.wav"], "volume_db": -10.0,
+		"pitch_random": 0.03, "min_interval": 1.0, "subtitle": "CAPTION_WATCH_LOSE"})
 
 
 # --- Where the light is -------------------------------------------------------------------------------------------

@@ -2118,13 +2118,19 @@ again replaces that sound everywhere:
 | `barrier_gain`, `barrier_hit`, `barrier_break` | The local player's barrier grows, shrinks, is gone |
 | `gold` | The local player's gold grows |
 | `ability_denied` | A press of an ability with no mana or no charge |
+| `ability_ready` | An ability with a cooldown of 4 s or more (not a primary attack or a weapon) has a charge again |
+| `blood_debt` | "Blood Debt" (`vow_blood`) has given some health back to the local player |
+| `mine_lay` | A charge of a card is set on the ground (`seeker_charge` with no body) |
 | `countdown_tick` | Every second before a pause ends |
 | `toast` | A player joins or leaves |
+| `ship_strike`, `ship_liftoff` | Everybody is aboard: a strike of the ship's machinery each of the last three seconds, then the take-off |
 | `sight_part`, `orbital_charge`, `orbital_strike`, `evacuation_alarm`, `void_fog` | The way off the planet: the sight, the shot that burns the sector, the fog (`void_fog` loops) |
 | `ship_hum`, `hatch_open` | Aboard the ship between two planets: its engine (loops), the hatch at the jump |
 | `amb_pillar` | An ambience loop for a glowing crystal |
 | `ui_hover`, `ui_click`, `ui_slider` | Every button and slider in menus and the HUD |
 | `ui_back`, `ui_error` | Back, close and cancel buttons; a failed mod download |
+| `ui_card` | A pack or a card picked in the card pages |
+| `lobby_join`, `lobby_leave`, `lobby_ready` | In the lobby: somebody joins, leaves, another player gets ready |
 
 Client code plays sounds through `Sfx` (it does nothing on a server or a headless client):
 
@@ -2795,6 +2801,7 @@ player now, `{currency, price}`: prices grow with the difficulty.
 | `gold` | Currency it gives at difficulty 1, growing the same way, shared between the living players |
 | `rarities`, `roll_tier` | Rarity weights of the item it gives, and the `tier` that `chest.roll` handlers see (default: the id; core chests: `small`, `large`, `rare`) |
 | `on_use` | `func(world, player, object)`, server only, for anything else it does |
+| `sound`, `voice` | Ids of [sounds](#sounds): `sound` when it is used; `voice`, a looping one, heard round it until it is used up, so that it is found by ear (its `max_distance` says from how far; the core structures: 14 m). `""` for silence |
 | `breakable`, `hit_radius` | Also used by hitting it: any blow through `world.melee_targets`, or `world.objects.strike_ray(player, from, to)` |
 | `body_size` | The solid box players and shots run into, `Vector3` in metres before `scale` (default 1.2 x 0.7 x 0.8); `Vector3.ZERO` to walk through it |
 | `obstacle` | Since API 1.18. `true`: the body is part of the ground too, so enemies go round it (or over it, up to 0.7 m high) and projectiles stop on it. Without it they pass through |

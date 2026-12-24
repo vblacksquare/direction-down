@@ -13,6 +13,9 @@
   `amb_height` (Soft Wind Howling, with synthesis), `call_bird` (Red Kite Call), `call_stone` (Screeching Metal Rub,
   stone impacts), `call_collapse` (rock_collapse_earthquake, Large Tree Heavy Fall), `call_metal` (Haunted Metal
   Vol 2 and 3).
+- **From recordings, the later cues** (`tools/sounds/cues.py`), same bundle and licence: `voice_terminal`,
+  `voice_exchanger`, `voice_stone`, `ship_strike`, `ship_liftoff`, `watch_hold`, `watch_lose`, `call_window`,
+  `mine_lay`, `blood_debt`. Which recording is in which: the names at the top of `cues.py`.
 - **Own work, CC0** (public domain, no credit required): `amb_ruins`, `amb_border`, `amb_insects`, `call_beast`,
   `call_water`, `call_howl`, and all other effects, synthesized by
   `tools/sounds/make_sounds.py`.

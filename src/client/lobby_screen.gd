@@ -93,6 +93,8 @@ var _tier_line: Label
 var _covers := 0
 ## The peers already listed: only one who comes is shown coming.
 var _listed: Array = []
+## Peer id -> whether they were ready, as last shown.
+var _ready_seen: Dictionary = {}
 var _ticked := 0
 ## The last state the server sent, and which row is this player's.
 var _state: Dictionary = {}
@@ -239,6 +241,7 @@ func show_state(state: Dictionary, own_peer: int) -> void:
 		peers.append(row[0])
 		if not _listed.is_empty() and not _listed.has(row[0]):
 			UiMotion.appear(line, Vector2.ZERO, 0.0, 0.25)
+	_tell_of(state.members, own_peer)
 	_listed = peers
 	ready_button.text = tr("LOBBY_UNREADY" if _own_ready else "LOBBY_READY").to_upper()
 	ready_button.disabled = false
@@ -286,6 +289,21 @@ func _process(delta: float) -> void:
 	if _countdown > 0.0:
 		_countdown = maxf(_countdown - delta, 0.01)
 		_show_status()
+
+
+## Somebody came, went or got ready, by ear. Nothing for the list a player first sees, nor for their own row.
+func _tell_of(members: Array, own_peer: int) -> void:
+	var ready := {}
+	for row: Array in members:
+		ready[row[0]] = bool(row[3])
+	if not _listed.is_empty():
+		if ready.keys().any(func(id: int) -> bool: return id not in _listed):
+			Sfx.play("lobby_join")
+		if _listed.any(func(id: int) -> bool: return not ready.has(id)):
+			Sfx.play("lobby_leave")
+		if ready.keys().any(func(id: int) -> bool: return id != own_peer and ready[id] and _ready_seen.get(id) == false):
+			Sfx.play("lobby_ready")
+	_ready_seen = ready
 
 
 func _show_status() -> void:

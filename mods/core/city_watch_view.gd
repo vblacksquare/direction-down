@@ -166,9 +166,17 @@ class Broken:
 ## The word on the screen of a hero in the light: how close the tower is to seeing them.
 class Warning:
 	extends RefCounted
+	## Seconds out of the light before the player is lost, and how far the tower had to get to be worth telling.
+	const LOST_AFTER := 0.35
+	const HEARD := 0.3
 	var _box: VBoxContainer
 	var _bar: ProgressBar
 	var _seen := 0.0
+	## The hum of the lamp that holds the player, its loudness at full, and the seconds since the light was last on them.
+	var _hum: AudioStreamPlayer
+	var _loud := 1.0
+	var _away := 0.0
+	var _held := false
 
 	func attach(hud: Node) -> void:
 		_box = VBoxContainer.new()
@@ -218,6 +226,27 @@ class Warning:
 		if lit and _seen <= 0.0:
 			Sfx.play_at("watch_sweep", p.position)
 		_seen = minf(_seen + delta / Watch.NOTICE, 1.0) if lit else maxf(_seen - delta * Watch.CALM / Watch.NOTICE, 0.0)
+		_hear(p, lit or caught, delta)
 		_box.visible = _seen > 0.0
 		_bar.value = 1.0 if caught else _seen
 		_box.modulate = Watch.RED if caught or _seen >= 1.0 else Watch.COLD
+
+	## The hum grows while the light is on the player; only one that had them a while says that it lost them, and not
+	## for a step over the rim of the beam.
+	func _hear(p: Player, held: bool, delta: float) -> void:
+		var alive := p != null and p.alive
+		_away = 0.0 if held else _away + delta
+		_held = alive and (_held or _seen >= HEARD)
+		if _held and _away >= LOST_AFTER:
+			_held = false
+			Sfx.play("watch_lose")
+		var on := alive and _away < LOST_AFTER
+		if on and not is_instance_valid(_hum):
+			_hum = Sfx.loop("watch_hold", _box) as AudioStreamPlayer
+			if _hum:
+				_loud = _hum.volume_linear
+		elif not on and is_instance_valid(_hum):
+			_hum.queue_free()
+			_hum = null
+		if is_instance_valid(_hum):
+			_hum.volume_linear = _loud * clampf(_seen, 0.2, 1.0) * clampf(1.0 - _away / LOST_AFTER, 0.0, 1.0)

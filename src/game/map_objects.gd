@@ -716,6 +716,10 @@ func _take_in(e: Array, visuals: bool) -> void:
 			MapObjectView.set_used(o.node, def)
 		elif def.health_cost > 0.0 or o.state.get("awake", false):
 			MapObjectView.show_state(o.node, def, o)
+		if def.voice != "" and not o.used:
+			var voice := Sfx.loop(def.voice, o.node)
+			if voice:
+				voice.name = "Voice"
 	if not (o.used and def.remove_on_use):
 		_make_solid(o)
 	if e.size() > 7:
@@ -775,6 +779,10 @@ func mark_used(id: int) -> void:
 	_drop_body(o, def)
 	if o.has("node"):
 		MapObjectView.open(o.node, def)
+		# Spent: it has nothing left to say.
+		var voice: Node = o.node.get_node_or_null("Voice")
+		if voice:
+			voice.queue_free()
 	_update(o)
 	if def.sound != "":
 		Sfx.play_at(def.sound, o.pos)
