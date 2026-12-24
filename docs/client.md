@@ -125,14 +125,16 @@ Between neighbouring builds of the game this is 1.3–4 MB of 270. The download 
 
 ## Releasing
 
-Tag and push; [building.md](building.md#release) says what the workflow does.
+The first time, follow the ten steps of [building.md](building.md#the-first-release). After that, tag and push;
+[building.md](building.md#release) says what the workflow does.
 
 * The game: a tag `v0.2.0`; `v0.2.0-test1` is a test version, shown to players who ask for them.
 * The client: raise `config/version` in `client/project.godot`, then a tag `client-v1.1.0`. A running client
   downloads it beside its data and starts it from the next launch on; if the new one fails to reach its first
   screen twice, the client that offered it is started again.
 
-An annotated tag's message is what players read: the first line is the title, the rest (Markdown) the notes.
+An annotated tag's message is what players read: the first line is the title, the rest (Markdown) the notes. Tag
+with `--cleanup=verbatim`, or git drops the headings (lines that start with `#`).
 
 ```bash
 git tag -a v0.2.0 -m "Ice caves" -m "- a new planet" && git push origin v0.2.0
