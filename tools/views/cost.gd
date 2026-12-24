@@ -214,41 +214,43 @@ func _list_parts() -> void:
 	var sun: DirectionalLight3D = _level._sun
 	_saved = {}
 	_parts = {
-		"grass": _hide.bind("grass", func() -> Array: return _scatter_nodes(true)),
-		"scatter": _hide.bind("scatter", func() -> Array: return _scatter_nodes(false)),
-		"structures": _hide.bind("structures", func() -> Array: return _structures()),
-		"terrain": _hide.bind("terrain", func() -> Array: return _by_shader("terrain.gdshader")),
+		"grass": _hide.bind("grass", _scatter_nodes.bind(true)),
+		"scatter": _hide.bind("scatter", _scatter_nodes.bind(false)),
+		"structures": _hide.bind("structures", _structures),
+		"terrain": _hide.bind("terrain", _by_shader.bind("terrain.gdshader")),
 		"terrain_shader": _flatten.bind("terrain_shader", "terrain.gdshader"),
 		"grass_shader": _flatten.bind("grass_shader", "grass.gdshader"),
-		"water": _hide.bind("water", func() -> Array: return _by_shader("water.gdshader")),
-		"far_scenery": _hide.bind("far_scenery", func() -> Array: return _by_class()),
-		"sky_shader": _set.bind(env, "background_mode", Environment.BG_COLOR, "sky_shader"),
-		"volumetric_fog": _set.bind(env, "volumetric_fog_enabled", false, "volumetric_fog"),
-		"border_fog": _hide.bind("border_fog", func() -> Array: return [_level.get_node("BorderFog")]),
-		"depth_fog": _set.bind(env, "fog_enabled", false, "depth_fog"),
-		"ssao": _set.bind(env, "ssao_enabled", false, "ssao"),
-		"bloom": _set.bind(env, "glow_enabled", false, "bloom"),
-		"colour_grade": _set.bind(env, "adjustment_enabled", false, "colour_grade"),
-		"msaa": _set.bind(_port, "msaa_3d", Viewport.MSAA_DISABLED, "msaa"),
-		"msaa_4_over_2": _set.bind(_port, "msaa_3d", Viewport.MSAA_2X, "msaa_4_over_2"),
-		"shadows": _set.bind(sun, "shadow_enabled", false, "shadows"),
-		"shadow_split": _set.bind(sun, "directional_shadow_mode", DirectionalLight3D.SHADOW_ORTHOGONAL,
+		"water": _hide.bind("water", _by_shader.bind("water.gdshader")),
+		"far_scenery": _hide.bind("far_scenery", _by_class),
+		"sky_shader": _swap.bind(env, "background_mode", Environment.BG_COLOR, "sky_shader"),
+		"volumetric_fog": _swap.bind(env, "volumetric_fog_enabled", false, "volumetric_fog"),
+		"border_fog": _hide.bind("border_fog", _border_fog_node),
+		"depth_fog": _swap.bind(env, "fog_enabled", false, "depth_fog"),
+		"ssao": _swap.bind(env, "ssao_enabled", false, "ssao"),
+		"bloom": _swap.bind(env, "glow_enabled", false, "bloom"),
+		"colour_grade": _swap.bind(env, "adjustment_enabled", false, "colour_grade"),
+		"msaa": _swap.bind(_port, "msaa_3d", Viewport.MSAA_DISABLED, "msaa"),
+		"msaa_4_over_2": _swap.bind(_port, "msaa_3d", Viewport.MSAA_2X, "msaa_4_over_2"),
+		"aniso_4x": _swap.bind(_port, "anisotropic_filtering_level", Viewport.ANISOTROPY_4X, "aniso_4x"),
+		"ssao_quality": _ssao_quality,
+		"fog_froxels": _fog_froxels,
+		"soft_shadow": _soft_shadow,
+		"shadows": _swap.bind(sun, "shadow_enabled", false, "shadows"),
+		"shadow_split": _swap.bind(sun, "directional_shadow_mode", DirectionalLight3D.SHADOW_ORTHOGONAL,
 			"shadow_split"),
-		"shadow_reach": _set.bind(sun, "directional_shadow_max_distance",
+		"shadow_reach": _swap.bind(sun, "directional_shadow_max_distance",
 			sun.directional_shadow_max_distance * 0.6, "shadow_reach"),
 		"shadow_size": _shadow_size,
 		"outlines": _outlines,
-		"enemies": _hide.bind("enemies", func() -> Array: return [_foes] if _foes else []),
-		"heroes": _hide.bind("heroes", func() -> Array: return _heroes()),
-		"rain": _hide.bind("rain", func() -> Array: return _by_shader("precipitation.gdshader")
-			+ _by_shader("rain_splash.gdshader")),
-		"scale_75": _set.bind(_port, "scaling_3d_scale", 0.75, "scale_75"),
-		"everything": _hide.bind("everything", func() -> Array: return _level.get_children().filter(
-			func(n: Node) -> bool: return n is Node3D and not n is DirectionalLight3D)),
+		"enemies": _hide.bind("enemies", _enemy_nodes),
+		"heroes": _hide.bind("heroes", _heroes),
+		"rain": _hide.bind("rain", _rain_nodes),
+		"scale_75": _swap.bind(_port, "scaling_3d_scale", 0.75, "scale_75"),
+		"everything": _hide.bind("everything", _all_nodes),
 	}
 
 
-func _set(present: bool, object: Object, property: String, without: Variant, key: String) -> void:
+func _swap(present: bool, object: Object, property: String, without: Variant, key: String) -> void:
 	if present:
 		object.set(property, _saved[key])
 	else:
@@ -296,6 +298,26 @@ func _by_shader(file: String) -> Array:
 		return material != null and material.shader != null and material.shader.resource_path.ends_with(file))
 
 
+func _border_fog_node() -> Array:
+	return [_level.get_node("BorderFog")]
+
+
+func _enemy_nodes() -> Array:
+	return [_foes] if _foes else []
+
+
+func _rain_nodes() -> Array:
+	return _by_shader("precipitation.gdshader") + _by_shader("rain_splash.gdshader")
+
+
+func _all_nodes() -> Array:
+	return _level.get_children().filter(_is_drawn)
+
+
+static func _is_drawn(n: Node) -> bool:
+	return n is Node3D and not n is DirectionalLight3D
+
+
 func _by_class() -> Array:
 	return _level.get_children().filter(func(n: Node) -> bool: return n is FarGround or n is LevelVista)
 
@@ -318,6 +340,29 @@ func _structures() -> Array:
 func _heroes() -> Array:
 	return _level.get_children().filter(func(n: Node) -> bool:
 		return n is Node3D and n.find_child("*", true, false) is Skeleton3D)
+
+
+## What a cheaper quality of the engine's own effects would save: the project's settings put back after.
+func _ssao_quality(present: bool) -> void:
+	var was := func(name: String) -> Variant:
+		return ProjectSettings.get_setting("rendering/environment/ssao/" + name)
+	RenderingServer.environment_set_ssao_quality(
+		was.call("quality") if present else RenderingServer.ENV_SSAO_QUALITY_LOW,
+		was.call("half_size"), was.call("adaptive_target"), was.call("blur_passes") if present else 1,
+		was.call("fadeout_from"), was.call("fadeout_to"))
+
+
+func _fog_froxels(present: bool) -> void:
+	var size: int = ProjectSettings.get_setting("rendering/environment/volumetric_fog/volume_size")
+	var depth: int = ProjectSettings.get_setting("rendering/environment/volumetric_fog/volume_depth")
+	RenderingServer.environment_set_volumetric_fog_volume_size(size if present else 48, depth if present else 48)
+
+
+func _soft_shadow(present: bool) -> void:
+	var quality: int = ProjectSettings.get_setting(
+		"rendering/lights_and_shadows/directional_shadow/soft_shadow_filter_quality")
+	RenderingServer.directional_soft_shadow_filter_set_quality(
+		quality if present else RenderingServer.SHADOW_QUALITY_SOFT_VERY_LOW)
 
 
 func _shadow_size(present: bool) -> void:
