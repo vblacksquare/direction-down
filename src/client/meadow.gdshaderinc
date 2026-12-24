@@ -31,8 +31,8 @@ vec3 meadow_color(vec2 xz, float mossy, float straw) {
 vec3 meadow_relief(vec3 c, float form) {
 	float up = max(form, 0.0);
 	float down = max(-form, 0.0);
-	c = mix(mix(c, dry_color * 1.12, up * 0.8), moss_color, down * 0.55);
-	return c * (1.0 + 0.34 * up - 0.16 * down);
+	c = mix(mix(c, dry_color * 1.08, up * 0.72), moss_color, down * 0.55);
+	return c * (1.0 + 0.24 * up - 0.16 * down);
 }
 
 // The normal the land is lit by: gentle slopes are told more steeply than they are, so that the low sun finds the

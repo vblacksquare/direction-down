@@ -4,6 +4,7 @@ extends Node
 ## The pictures of one planet and weather are also laid out on one sheet. Nothing here is part of the game.
 ##
 ## --map shoots the map from straight above, to choose points by. --perf prints what the graphics card takes per view.
+## --at=x,z,tx,tz,pitch[;...] shoots views of one's own instead of the set.
 
 ## Planet id -> [seed, the stage it is built as].
 const PLANETS := {"planet1": [7, 1], "ashen_coast": [11, 2]}
@@ -164,6 +165,12 @@ func _list(planet: String) -> Array:
 	if Net.has_arg("only"):
 		var only := Net.arg("only").split(",")
 		out = out.filter(func(v: Array) -> bool: return str(v[0]) in only)
+	if Net.has_arg("at"):
+		# A view of one's own instead of the set: x,z,looked-at x,looked-at z,pitch; several with ";".
+		out = []
+		for spec: String in Net.arg("at").split(";"):
+			var v := spec.split_floats(",")
+			out.append(["at_%d" % out.size(), ["at_%d" % out.size(), v[0], v[1], v[2], v[3], v[4]], false])
 	return out
 
 
@@ -255,6 +262,7 @@ func _map(planet: String) -> void:
 	for pl: Dictionary in _level.layout.placements:
 		if pl.kind != "piece" or absf(pl.center.x) > _level.map_half or absf(pl.center.z) > _level.map_half:
 			continue
-		print("[views] piece %s %.0f %.0f %.1f" % [pl.id, pl.center.x, pl.center.z, pl.center.y])
+		print("[views] piece %s %.0f %.0f %.1f %s" % [pl.id, pl.center.x, pl.center.z, pl.center.y,
+			"" if pl.props else "no props"])
 	_camera.projection = Camera3D.PROJECTION_PERSPECTIVE
 	_port.size = _size
