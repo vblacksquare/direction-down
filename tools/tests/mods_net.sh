@@ -3,7 +3,7 @@
 # Fails on a script error, a bot that did not join or a missing [report] line.
 #
 # Usage: tools/tests/mods_net.sh <mod folder name> <seconds> [server arguments...]
-#        PORT (28600), TEST_LOGS=dir keeps the logs.
+#        PORT (28600), TEST_LOGS=dir keeps the logs, BOT_ARGS adds arguments to the bots (--character=<id>).
 set -uo pipefail
 root=$(cd "$(dirname "$0")/../.." && pwd)
 source "$root/tools/tests/lib/common.sh"
@@ -34,7 +34,7 @@ start_server "$port" "$logs/${mod}_server.log" --mod-dev="$folder" --seed=1 --qu
 	|| fail "the server did not start"
 for bot in BotA BotB; do
 	"$godot" --headless --path "$root" -- --connect="127.0.0.1:$port" --bot --name="$bot" --mod-dev="$folder" \
-		--quit-after-sec="$duration" >"$logs/${mod}_$bot.log" 2>&1 &
+		--quit-after-sec="$duration" ${BOT_ARGS:-} >"$logs/${mod}_$bot.log" 2>&1 &
 	match_pids+=("$!")
 done
 wait_match $((duration + 90)) || fail "the match did not end in time"

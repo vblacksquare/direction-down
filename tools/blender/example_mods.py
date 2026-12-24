@@ -23,7 +23,7 @@ STONE = (0.16, 0.17, 0.2)
 STONE_DARK = (0.075, 0.08, 0.1)
 IRON = (0.05, 0.055, 0.065)
 WOOD = (0.12, 0.08, 0.05)
-BRONZE = (0.3, 0.19, 0.08)
+BRONZE = (0.46, 0.22, 0.05)
 CLOTH = (0.07, 0.085, 0.13)
 SKIN = (0.32, 0.22, 0.18)
 SALT = (0.56, 0.54, 0.52)
@@ -33,7 +33,7 @@ COLD = (0.35, 0.75, 1.0)
 
 
 def clear():
-    for block in (bpy.data.objects, bpy.data.meshes, bpy.data.materials, bpy.data.actions):
+    for block in (bpy.data.objects, bpy.data.meshes, bpy.data.armatures, bpy.data.materials, bpy.data.actions):
         for item in list(block):
             block.remove(item)
 
@@ -96,7 +96,7 @@ class Part:
         self._rough(made["verts"], rough)
         self._paint(made["verts"], mat)
 
-    def build(self, parent=None):
+    def build(self):
         mesh = bpy.data.meshes.new(self.name)
         bmesh.ops.recalc_face_normals(self.bm, faces=self.bm.faces[:])
         self.bm.to_mesh(mesh)
@@ -105,11 +105,7 @@ class Part:
             mesh.materials.append(mat)
         obj = bpy.data.objects.new(self.name, mesh)
         bpy.context.scene.collection.objects.link(obj)
-        if parent:
-            obj.parent = parent
-            obj.location = self.origin - parent.get("origin_world", Vector((0, 0, 0))) if False else self.origin
-        else:
-            obj.location = self.origin
+        obj.location = self.origin
         return obj
 
 
@@ -117,7 +113,7 @@ def export(mod, name, animations=False):
     path = os.path.join(ROOT, "mods_src", mod, "models", name + ".glb")
     os.makedirs(os.path.dirname(path), exist_ok=True)
     bpy.ops.export_scene.gltf(filepath=path, export_format="GLB", export_yup=True,
-                              export_animations=animations, export_animation_mode="ACTIONS",
+                              export_animations=animations, export_animation_mode="NLA_TRACKS",
                               export_apply=False)
     print("wrote", path)
 
@@ -201,7 +197,190 @@ def defense():
     frost()
 
 
-BUILDERS = {"defense": defense}
+# --- example_bellringer: the hero, his skeleton and his clips ---------------------------------------
+
+# Bone: (head, tail, parent). The front faces +Y, so his right hand is at +X.
+BELL_BONES = {
+    "root": ((0, 0, 0), (0, 0, 0.2), ""),
+    "hips": ((0, 0, 0.82), (0, 0, 1.0), "root"),
+    "chest": ((0, 0, 1.0), (0, 0, 1.38), "hips"),
+    "head": ((0, 0, 1.4), (0, 0, 1.75), "chest"),
+    "arm.R": ((0.36, 0, 1.34), (0.44, 0, 0.72), "chest"),
+    "arm.L": ((-0.36, 0, 1.34), (-0.44, 0, 0.72), "chest"),
+    "leg.R": ((0.16, 0, 0.82), (0.16, 0, 0.05), "hips"),
+    "leg.L": ((-0.16, 0, 0.82), (-0.16, 0, 0.05), "hips"),
+    "bell": ((0, -0.3, 1.5), (0, -0.34, 0.85), "chest"),
+}
+
+
+def bell_parts():
+    """The body as one mesh per bone, in the rest pose."""
+    cloth, dark = material("cloth", CLOTH), material("stone_dark", STONE_DARK)
+    iron, skin = material("iron", IRON), material("skin", SKIN)
+    bronze, wood = material("bronze", BRONZE), material("wood", WOOD)
+    eyes = material("eyes", WARM, 2.0)
+    parts = {}
+
+    def part(bone):
+        parts[bone] = Part(bone)
+        return parts[bone]
+
+    p = part("hips")
+    p.drum(0.44, 0.3, 0.55, (0, 0, 0.45), cloth, sides=9, rough=0.02)
+    p.drum(0.33, 0.33, 0.12, (0, 0, 0.94), wood, sides=9)
+    p.box((0.12, 0.06, 0.12), (0, 0.31, 1.0), bronze)
+    p = part("chest")
+    p.drum(0.3, 0.38, 0.4, (0, 0, 1.02), cloth, sides=9, rough=0.02)
+    p.ball((0.86, 0.56, 0.34), (0, 0, 1.36), dark, detail=2, rough=0.02)
+    # The straps and the yoke the bell hangs from.
+    for side in (-0.2, 0.2):
+        p.box((0.08, 0.08, 0.62), (side, 0.27, 1.24), wood, tilt=0.14)
+    p.box((0.7, 0.1, 0.1), (0, -0.3, 1.52), wood)
+    p = part("head")
+    p.ball((0.5, 0.52, 0.52), (0, -0.03, 1.64), cloth, detail=2, rough=0.025)
+    p.drum(0.24, 0.03, 0.3, (0, -0.1, 1.77), cloth, sides=7, tilt=0.55)
+    p.ball((0.32, 0.22, 0.34), (0, 0.16, 1.6), dark, detail=2)
+    p.ball((0.22, 0.14, 0.16), (0, 0.22, 1.54), skin, detail=1)
+    for side in (-0.07, 0.07):
+        p.ball((0.05, 0.04, 0.035), (side, 0.27, 1.63), eyes, detail=1)
+    for side, bone in ((1.0, "arm.R"), (-1.0, "arm.L")):
+        p = part(bone)
+        p.ball((0.28, 0.3, 0.26), (side * 0.38, 0, 1.33), dark, detail=1, rough=0.02)
+        p.drum(0.14, 0.1, 0.46, (side * 0.42, 0, 0.86), cloth, sides=7, rough=0.01)
+        p.ball((0.17, 0.19, 0.2), (side * 0.44, 0.01, 0.8), wood, detail=1)
+    # The tuning rod in the right hand: a short grip and a fork.
+    p = parts["arm.R"]
+    p.drum(0.035, 0.035, 0.34, (0.45, 0.04, 0.8), iron, sides=6, tilt=-math.pi / 2)
+    p.box((0.18, 0.05, 0.05), (0.45, 0.39, 0.8), bronze)
+    for side in (-0.07, 0.07):
+        p.box((0.045, 0.34, 0.045), (0.45 + side, 0.55, 0.8), bronze)
+    for side, bone in ((1.0, "leg.R"), (-1.0, "leg.L")):
+        p = part(bone)
+        p.drum(0.12, 0.13, 0.62, (side * 0.16, 0, 0.18), dark, sides=7)
+        p.box((0.22, 0.34, 0.2), (side * 0.16, 0.04, 0.1), wood, rough=0.015)
+    # The bell on his back: crown, waist, flaring lip and the clapper.
+    p = part("bell")
+    p.drum(0.07, 0.07, 0.14, (0, -0.42, 1.42), iron, sides=6)
+    p.ball((0.52, 0.52, 0.34), (0, -0.44, 1.32), bronze, detail=2)
+    p.drum(0.3, 0.26, 0.4, (0, -0.44, 0.94), bronze, sides=12)
+    p.drum(0.4, 0.3, 0.14, (0, -0.44, 0.82), bronze, sides=12)
+    p.drum(0.41, 0.41, 0.045, (0, -0.44, 0.8), iron, sides=12)
+    p.ball((0.14, 0.14, 0.16), (0, -0.44, 0.76), iron, detail=1)
+    return parts
+
+
+def skeleton(bones):
+    data = bpy.data.armatures.new("skeleton")
+    rig = bpy.data.objects.new("skeleton", data)
+    bpy.context.scene.collection.objects.link(rig)
+    bpy.context.view_layer.objects.active = rig
+    bpy.ops.object.mode_set(mode="EDIT")
+    for name, (head, tail, parent) in bones.items():
+        bone = data.edit_bones.new(name)
+        bone.head, bone.tail = head, tail
+        if parent:
+            bone.parent = data.edit_bones[parent]
+    bpy.ops.object.mode_set(mode="OBJECT")
+    return rig
+
+
+def skin(rig, parts):
+    """Every part moves with its own bone, rigidly: a puppet of solid pieces."""
+    for bone, part in parts.items():
+        obj = part.build()
+        group = obj.vertex_groups.new(name=bone)
+        group.add([v.index for v in obj.data.vertices], 1.0, "REPLACE")
+        obj.parent = rig
+        obj.modifiers.new("skeleton", "ARMATURE").object = rig
+
+
+def clip(rig, name, poses):
+    """`poses`: seconds -> {bone: (x, y, z) degrees about the model's axes, "lift": metres of the hips}."""
+    action = bpy.data.actions.new(name)
+    rig.animation_data_create()
+    rig.animation_data.action = action
+    moved = sorted({bone for pose in poses.values() for bone in pose if bone != "lift"})
+    for seconds, pose in sorted(poses.items()):
+        frame = 1 + round(seconds * 30)
+        for bone in moved:
+            posed = rig.pose.bones[bone]
+            rest = posed.bone.matrix_local.to_3x3()
+            x, y, z = (math.radians(a) for a in pose.get(bone, (0, 0, 0)))
+            turn = Matrix.Rotation(z, 3, "Z") @ Matrix.Rotation(y, 3, "Y") @ Matrix.Rotation(x, 3, "X")
+            posed.rotation_mode = "QUATERNION"
+            posed.rotation_quaternion = (rest.inverted() @ turn @ rest).to_quaternion()
+            posed.keyframe_insert("rotation_quaternion", frame=frame)
+        hips = rig.pose.bones["hips"]
+        hips.location = hips.bone.matrix_local.to_3x3().inverted() @ Vector((0, 0, pose.get("lift", 0.0)))
+        hips.keyframe_insert("location", frame=frame)
+    track = rig.animation_data.nla_tracks.new()
+    track.name = name
+    track.strips.new(name, 1, action)
+    rig.animation_data.action = None
+    for posed in rig.pose.bones:
+        posed.location = (0, 0, 0)
+        posed.rotation_quaternion = (1, 0, 0, 0)
+
+
+def stride(seconds, legs, arms, lean, bob, sway):
+    """A looping walk or run: a turn about X swings a hanging limb forward (+) or back (-)."""
+    poses = {}
+    for k in range(5):
+        phase = k * math.pi / 2
+        swing = math.sin(phase)
+        poses[seconds * k / 4] = {"leg.R": (legs * swing, 0, 0), "leg.L": (-legs * swing, 0, 0),
+                                  "arm.R": (arms * 0.3, 0, 0), "arm.L": (-arms * swing, 0, 0),
+                                  "chest": (-lean, 0, 4 * swing), "head": (lean * 0.6, 0, -3 * swing),
+                                  "bell": (lean + sway * math.cos(phase * 2), sway * swing, 0),
+                                  "lift": bob * abs(math.cos(phase))}
+    return poses
+
+
+def bellringer_clips(rig):
+    clip(rig, "idle", {
+        0.0: {"chest": (0, 0, 0), "bell": (0, 0, 0), "arm.R": (8, 0, 0), "arm.L": (0, 0, 0), "lift": 0.0},
+        1.5: {"chest": (-2.5, 0, 0), "bell": (4, 3, 0), "arm.R": (12, 0, 0), "arm.L": (3, -3, 0), "lift": -0.018},
+        3.0: {"chest": (0, 0, 0), "bell": (0, 0, 0), "arm.R": (8, 0, 0), "arm.L": (0, 0, 0), "lift": 0.0}})
+    clip(rig, "walk", stride(1.1, 24, 18, 5, 0.04, 5))
+    clip(rig, "run", stride(0.62, 46, 40, 14, 0.09, 11))
+    crouched = {"leg.R": (38, 0, 0), "leg.L": (38, 0, 0), "chest": (-26, 0, 0), "head": (18, 0, 0),
+                "arm.R": (30, 0, 0), "arm.L": (30, 0, 0), "bell": (26, 0, 0), "lift": -0.2}
+    air = {"leg.R": (26, 0, 0), "leg.L": (-10, 0, 0), "arm.R": (20, 18, 0), "arm.L": (10, -30, 0),
+           "chest": (-6, 0, 0), "bell": (-18, 0, 0), "head": (0, 0, 0), "lift": 0.0}
+    clip(rig, "jump", {0.0: {"leg.R": (20, 0, 0), "chest": (-14, 0, 0), "lift": -0.1}, 0.25: air})
+    clip(rig, "fall", {0.0: air, 0.4: {**air, "bell": (-30, 0, 0), "arm.L": (10, -46, 0)}, 0.8: air})
+    clip(rig, "land", {0.0: crouched, 0.35: {"bell": (-6, 0, 0), "lift": 0.0}})
+    clip(rig, "dash", {0.0: {"chest": (-30, 0, 0), "head": (24, 0, 0), "leg.R": (42, 0, 0), "leg.L": (-34, 0, 0),
+                             "bell": (38, 0, 0), "arm.L": (-30, 0, 0), "lift": -0.08},
+                       0.3: {"chest": (-10, 0, 0), "bell": (10, 0, 0), "lift": 0.0}})
+    clip(rig, "draw", {0.0: {"arm.R": (8, 0, 0), "chest": (0, 0, 0)},
+                       0.45: {"arm.R": (96, 0, 0), "arm.L": (70, 30, 0), "chest": (6, 0, -10), "bell": (-6, 0, 0)}})
+    clip(rig, "attack", {0.0: {"arm.R": (100, 0, 0), "chest": (6, 0, -10), "bell": (0, 0, 0)},
+                         0.1: {"arm.R": (74, 0, 0), "chest": (-12, 0, 8), "bell": (16, 6, 0)},
+                         0.45: {"arm.R": (8, 0, 0), "chest": (0, 0, 0), "bell": (-6, -3, 0)}})
+    clip(rig, "attack_heavy", {0.0: {"arm.R": (8, 0, 0), "arm.L": (0, 0, 0), "chest": (0, 0, 0)},
+                               0.3: {"arm.R": (160, 0, 0), "arm.L": (160, 0, 0), "chest": (16, 0, 0),
+                                     "bell": (-24, 0, 0), "lift": 0.03},
+                               0.55: {"arm.R": (20, 0, 0), "arm.L": (20, 0, 0), "chest": (-30, 0, 0),
+                                      "bell": (34, 10, 0), "lift": -0.14},
+                               1.0: {"arm.R": (8, 0, 0), "arm.L": (0, 0, 0), "chest": (0, 0, 0), "bell": (0, 0, 0)}})
+    clip(rig, "death", {0.0: {"chest": (0, 0, 0), "lift": 0.0},
+                        0.5: {**crouched, "head": (-16, 0, 0)},
+                        1.1: {"hips": (78, 0, 0), "chest": (10, 0, 0), "leg.R": (-60, 0, 0), "leg.L": (-72, 0, 0),
+                              "arm.R": (30, 40, 0), "arm.L": (20, -50, 0), "head": (-10, 0, 20),
+                              "bell": (-20, 0, 0), "lift": -0.55}})
+
+
+def bellringer():
+    clear()
+    bpy.context.scene.render.fps = 30
+    rig = skeleton(BELL_BONES)
+    skin(rig, bell_parts())
+    bellringer_clips(rig)
+    export("example_bellringer", "bellringer", animations=True)
+
+
+BUILDERS = {"defense": defense, "bellringer": bellringer}
 
 wanted = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else list(BUILDERS)
 for name in wanted:
