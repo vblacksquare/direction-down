@@ -2075,6 +2075,7 @@ func _came_back(np: Player) -> void:
 		set_look({"kind": "player", "id": np.peer_id}, look_id)
 	if left.has("peer"):
 		enemies.sides.owner_returned(int(left.peer), np.peer_id)
+		evacuation.came_back(int(left.peer), np.peer_id)
 
 
 @rpc("any_peer", "reliable")
