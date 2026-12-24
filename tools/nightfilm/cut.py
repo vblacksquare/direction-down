@@ -71,11 +71,11 @@ FILM = [
         ("city", "city_fight", 1.0, 8, None, 1.0),
     ]),
     ("home", MENU, [
-        ("ending", "ending", 11.8, 19, None, 0.5),
+        ("ending", "ending", 12.2, 24, None, 0.5),
     ]),
 ]
-# The name comes over the end of the last shot: seconds before the end.
-NAME = 4.4
+# The last shot is held on its last frame where its footage ends, and the name comes over it: seconds before the end.
+NAME = 3.7
 
 # By way of RGB: from one YUV to another ffmpeg keeps the old matrix, and the cold blue turns green.
 COLOR = ("scale=in_color_matrix=bt601:in_range=full,format=gbrp,scale=out_color_matrix=bt709:out_range=tv,format=yuv444p,"
@@ -127,6 +127,7 @@ def clip(i):
     if i == len(CUTS) - 1:
         # The picture goes dim and soft as the name comes.
         come = length - NAME
+        base += ",tpad=stop_mode=clone:stop_duration=8"
         run(*source, "-loop", 1, "-framerate", FPS, "-i", cut / "cards/title.png", "-filter_complex",
             f"{base},split[a][s];[s]gblur=10,eq=brightness=-0.22,format=yuva444p,fade=in:st={come}:d=1.2:alpha=1[d];"
             f"[1:v]fade=in:st={come + 0.7}:d=0.8:alpha=1[c];[a][d]overlay=format=auto[b];"
@@ -227,7 +228,8 @@ def loudness():
 subprocess.run([sys.executable, str(pathlib.Path(__file__).parent / "cards.py"), str(repo), str(cut / "cards")], check=True)
 for c in CUTS:
     print(f"{c[3]:6.1f}  {c[4] / FPS:5.2f}  {c[1]:14s} {c[0]} from {c[2]:.2f}")
-    assert c[2] >= 0 and c[2] + c[4] / FPS <= seconds(raw / f"{c[0]}.avi") + 0.05, f"{c[1]} runs past its footage"
+    over = c[2] + c[4] / FPS - seconds(raw / f"{c[0]}.avi")
+    assert c[2] >= 0 and (over <= 0.05 or c is CUTS[-1]), f"{c[1]} runs past its footage"
 print(f"{LENGTH:.1f} s")
 with concurrent.futures.ThreadPoolExecutor(4) as pool:
     voice = pool.submit(sound)
