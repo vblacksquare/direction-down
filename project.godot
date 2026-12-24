@@ -61,6 +61,10 @@ textures/default_filters/anisotropic_filtering_level=3
 
 [shader_globals]
 
+cloud_shade={
+"type": "float",
+"value": 1.0
+}
 weather_wet={
 "type": "float",
 "value": 0.0

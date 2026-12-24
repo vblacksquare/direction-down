@@ -31,10 +31,13 @@ uniform float indoors = 0.0;
 
 varying vec3 world_pos;
 varying vec3 world_nrm;
+varying vec3 cloud_tint;
 
 void vertex() {
 	world_pos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	world_nrm = normalize((MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz);
+	// No clouds pass over what is indoors.
+	cloud_tint = mix(cloud_light(world_pos, CAMERA_POSITION_WORLD, TIME), vec3(1.0), indoors);
 }
 
 float hash13(vec3 p) {
@@ -93,7 +96,7 @@ void fragment() {
 	col = meet_ground(col, world_pos, 0.38, 1.0);
 
 	float wet = weather_wet * (1.0 - indoors);
-	ALBEDO = mix(weathered(col, world_pos, nrm.y), col, indoors);
+	ALBEDO = mix(weathered(col, world_pos, nrm.y), col, indoors) * cloud_tint;
 	ROUGHNESS = mix(mix(0.8, 0.6, metallic), 0.45, wet);
 	METALLIC = 0.0;
 	SPECULAR = max(0.25 * metallic, 0.3 * wet) * (1.0 - lie);

@@ -15,8 +15,11 @@ uniform float fade_end = 75.0;
 #include "res://src/client/view_clearing.gdshaderinc"
 #include "res://src/client/bend.gdshaderinc"
 
+varying vec3 cloud_tint;
+
 void vertex() {
 	vec3 base = MODEL_MATRIX[3].xyz;
+	cloud_tint = cloud_light(base, CAMERA_POSITION_WORLD, TIME);
 	float fade = 1.0 - smoothstep(fade_start, fade_end, distance(base, CAMERA_POSITION_WORLD));
 	float h = max(VERTEX.y, 0.0);
 	float phase = base.x * 0.35 + base.z * 0.27;
@@ -38,7 +41,7 @@ void fragment() {
 	}
 	// Vertex colours are linear (glTF). Both faces are lit like the ground under them (up-facing normal): the back
 	// would otherwise be lit from below and come out nearly black.
-	ALBEDO = mix(COLOR.rgb * (1.0 - 0.3 * weather_wet), weather_cover_color.rgb, weather_cover * 0.55);
+	ALBEDO = mix(COLOR.rgb * (1.0 - 0.3 * weather_wet), weather_cover_color.rgb, weather_cover * 0.55) * cloud_tint;
 	NORMAL = normalize((VIEW_MATRIX * vec4(0.0, 1.0, 0.0, 0.0)).xyz);
 	ROUGHNESS = 1.0;
 }

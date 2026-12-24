@@ -97,6 +97,11 @@ const AIR := {
 	"meadow_dry": Color(0.41, 0.42, 0.45),
 	"soil_color": Color(0.17, 0.17, 0.19),
 	"grass_amount": 0.42,
+	# Ash and salt, or wet streets: no cloud shadows to read as frost, and the stone as dusty as the ground.
+	"cloud_depth": 0.0,
+	"paving_stone": Vector3(1.08, 1.08, 1.08),
+	"paving_dust": 0.5,
+	"paving_joints": 0.38,
 }
 
 

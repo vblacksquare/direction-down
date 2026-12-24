@@ -28,9 +28,11 @@ uniform float flip_green = -1.0;
 uniform float normal_strength = 0.4;
 // The share of the drawing of the textures that shows over their mean colour; more on the slabs, whose joints matter.
 uniform float detail = 0.28;
-uniform float slab_detail = 0.38;
-// How far the slabs take the colour of the land round them: old stone under dust, not a dark floor.
-uniform float slab_ground = 0.5;
+uniform float slab_detail = 0.75;
+// The ancients' paving: dark blue-grey stone against the pale meadow, the one drawn shape in the land. A planet
+// may dust it with the colour of its ground instead (LevelAtmosphere paving_stone, paving_dust, paving_joints).
+uniform vec3 slab_stone = vec3(0.71, 0.77, 0.87);
+uniform float slab_ground = 0.0;
 // The line a tide leaves on the shore.
 uniform vec3 wrack_color : source_color = vec3(0.5, 0.5, 0.52);
 uniform vec3 soil_color : source_color = vec3(0.2, 0.19, 0.175);
@@ -45,10 +47,12 @@ uniform float normal_fade_end = 120.0;
 
 varying vec3 world_pos;
 varying vec3 world_nrm;
+varying vec3 cloud_tint;
 
 void vertex() {
 	world_pos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	world_nrm = normalize((MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz);
+	cloud_tint = cloud_light(world_pos, CAMERA_POSITION_WORLD, TIME);
 }
 
 // What a surface of this height weighs where sets meet.
@@ -93,7 +97,7 @@ void add_flat(int idx, float w, vec2 xz, vec2 gx, vec2 gy, float second, float m
 		orm = mix(orm, orm2, m);
 	}
 	vec3 mean = textureLod(albedo_tex, vec3(uv, l), 10.0).rgb;
-	vec3 base = idx < 3 ? meadow : (idx == 7 ? mix(mean, meadow, slab_ground) * 1.08 : mean);
+	vec3 base = idx < 3 ? meadow : (idx == 7 ? mix(mean * slab_stone, meadow * 1.08, slab_ground) : mean);
 	alb.rgb = calm(alb.rgb, mean, base, idx == 7 ? slab_detail : detail);
 	w *= on_top(alb.a);
 	total += w;
@@ -210,7 +214,7 @@ void fragment() {
 	float bare = clamp(rock + (w[3] + w[4] + w[6] + w[7]) * k, 0.0, 1.0);
 
 	// Slabs, sand and rock take the tone of their form too.
-	col *= 1.0 + 0.16 * lift * bare;
+	col *= 1.0 + 0.16 * lift * max(bare - w[7] * k, 0.0);
 
 	// Bare spots in the meadow, a few painted strokes of soil.
 	float spot = smoothstep(0.71, 0.78, vnoise(xz * vec2(0.42, 0.55) + 61.0) * 0.8 + vnoise(xz * 2.1) * 0.2);
@@ -243,7 +247,7 @@ void fragment() {
 	}
 	damp = max(damp, soaked);
 	float ash = settled(pos, nrm.y);
-	ALBEDO = weathered(col * COLOR.rgb * 1.5 * (1.0 - 0.2 * damp) * (1.0 - 0.24 * soaked), pos, nrm.y) * (1.0 - 0.55 * puddle);
+	ALBEDO = weathered(col * COLOR.rgb * 1.5 * (1.0 - 0.2 * damp) * (1.0 - 0.24 * soaked), pos, nrm.y) * (1.0 - 0.55 * puddle) * cloud_tint;
 	ROUGHNESS = mix(mix(1.0, 0.6, damp), 0.06, puddle);
 	SPECULAR = mix(0.25 * damp * (1.0 - ash), 0.7, puddle);
 	AO = mix(1.0, clamp(occl, 0.0, 1.0), 0.5);

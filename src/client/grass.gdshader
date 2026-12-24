@@ -83,7 +83,7 @@ void vertex() {
 	blade_color = meadow_relief(meadow_color(at.xz, ground.g, ground.b), lift) * mix(root_light, tip_light + 0.25 * (COLOR.r - 0.5), t);
 	// Ash gathers on the tips.
 	blade_color = mix(weathered(blade_color, at, 0.0), weather_cover_color.rgb, settled(at, 1.0) * (0.25 + 0.5 * t));
-	blade_color *= 1.0 - 0.8 * burnt;
+	blade_color *= (1.0 - 0.8 * burnt) * cloud_light(at, CAMERA_POSITION_WORLD, TIME);
 	// The patch is sheared along the slope: its axes lie on the ground.
 	ground_normal = relief_normal(normalize(cross(MODEL_MATRIX[2].xyz, MODEL_MATRIX[0].xyz)));
 }
