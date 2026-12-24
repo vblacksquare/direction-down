@@ -11,6 +11,8 @@ const WalkerFx := preload("res://src/client/walker_fx.gd")
 const PACE := 40.0
 ## More damage while it hangs on a wall or a ceiling, percent.
 const HIGH_GROUND := 25.0
+## A rail shot through this many is a deed (the achievement "walker_line").
+const LINE := 4
 
 const GUN_DAMAGE := 9.0
 const GUN_REACH := 90.0
@@ -80,6 +82,7 @@ func register() -> void:
 			"rail_shot": MODEL + "_turret_rail.glb", "mortar_shot": MODEL + "_turret_mortar.glb",
 			"overrun": MODEL + "_turret_rotary.glb"}}})
 	api.on("damage.before", _on_damage_before)
+	api.on("enemy.killed", _on_kill, RunFacts.EARLY)  # before a handler that may end the run
 
 
 func _register_abilities() -> void:
@@ -132,12 +135,22 @@ func _item(id: String, d: Dictionary) -> void:
 # --- Passives ----------------------------------------------------------------
 
 func _on_damage_before(ctx: Dictionary) -> void:
-	if ctx.attacker.kind != "player":
-		return
-	var world: World = ctx.world
-	var p: Player = world.players.get(ctx.attacker.id)
-	if p and SurfaceWalk.normal(p.motor) != Vector3.ZERO and world.ref_stacks(ctx.attacker, "surface_grip") > 0:
+	if _hanging(ctx.world, ctx.attacker):
 		ctx.amount *= 1.0 + HIGH_GROUND / 100.0
+
+
+## Server: whether it is the machine, on a wall or a ceiling.
+func _hanging(world: World, ref: Dictionary) -> bool:
+	if ref.get("kind") != "player":
+		return false
+	var p: Player = world.players.get(ref.id)
+	return p != null and SurfaceWalk.normal(p.motor) != Vector3.ZERO and world.ref_stacks(ref, "surface_grip") > 0
+
+
+## What it kills from up there counts for the achievement "walker_heights".
+func _on_kill(ctx: Dictionary) -> void:
+	if _hanging(ctx.world, ctx.attacker):
+		api.count(ctx.attacker.id, "core:walker_high_kills")
 
 
 ## A heavy turret has fired: the guns come back faster.
@@ -237,6 +250,8 @@ func _use_rail(world: World, caster: Dictionary, _stacks: int) -> void:
 				if other.alive and body != first.body and world.team_of(other.peer_id) not in ["", team] and along > 0.0 \
 						and along < far and (to - way * along).length() < FriendlyFire.RADIUS * other.size_scale() + RAIL_WIDE:
 					hits.append(body)
+		if hits.size() >= LINE:
+			api.count(caster.id, "core:walker_rail_line")
 		for body in hits:
 			Combat.deal(world, caster, body, RAIL_DAMAGE, "physical", 1.0, {"source": "walker_rail"})
 		_swapped(world, caster))

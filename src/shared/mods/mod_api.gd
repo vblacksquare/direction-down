@@ -652,7 +652,8 @@ func kit(d: Dictionary) -> KitDef:
 
 
 ## Other colours for a character's model (SkinDef): "id", "character" ("" every one), "colors" (surface name ->
-## Color), "neon". Open from the start unless an achievement names it. Belongs in a both-side mod.
+## Color), "surfaces" (surface name -> shader parameters), "neon". Open from the start unless an achievement names it.
+## Belongs in a both-side mod.
 func skin(d: Dictionary) -> SkinDef:
 	var def := SkinDef.new(d, mod.id)
 	_check_fields("skin", def, d)

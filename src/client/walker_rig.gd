@@ -335,6 +335,7 @@ func _add_turret(ability: String, path: String) -> void:
 		push_warning("[walker] no turret in %s" % path)
 		return
 	Models.dress(node)
+	Skins.paint(node, Skins.of(_model))  # before its glow takes materials of its own
 	_mount.add_child(node)
 	node.visible = false
 	var t := Turret.new()

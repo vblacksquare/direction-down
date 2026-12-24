@@ -28,7 +28,8 @@ func _physics_process(_delta: float) -> void:
 	if _frames != 3:
 		return
 	for check: Callable in [_check_character, _check_guns, _check_rail, _check_mortar, _check_leap, _check_ultimate,
-			_check_look, _check_menu]:
+			_check_deeds, _check_trapper, _check_look,
+			_check_menu]:
 		check.call()
 		_world.enemies.clear()
 		_world.projectiles.clear()
@@ -144,6 +145,52 @@ func _check_ultimate() -> void:
 	_check("it goes down again", Effects.stacks(_world, _ref(p), "rotary"), 0)
 
 
+## What the achievements of its own count: kills from a wall or a ceiling, and four on one rail.
+func _check_deeds() -> void:
+	var p := _player()
+	var fact := func(id: String) -> int:
+		return _fact(p, id)
+	var kill := func() -> void:
+		var slot := _enemy(p, 6.0)
+		_world.enemies.hp[slot] = 1.0
+		Combat.deal(_world, _ref(p), {"kind": "enemy", "id": slot}, 50.0, "pure", 0.0, {})
+	kill.call()
+	_check("a kill from the ground is not one from above", fact.call("core:walker_high_kills"), 0)
+	var grip := SurfaceWalk.fresh()
+	grip[SurfaceWalk.NORMAL] = Vector3.DOWN
+	p.motor.grip = grip
+	kill.call()
+	kill.call()
+	_check("from a ceiling it is", fact.call("core:walker_high_kills"), 2)
+	p.motor.grip = SurfaceWalk.fresh()
+	_world.enemies.clear()
+	for dist: float in [8.0, 14.0, 20.0]:
+		_enemy(p, dist)
+	_tick(p, ["rail_shot"])
+	_run(p, 2.0)
+	_check("a rail through three is no deed", fact.call("core:walker_rail_line"), 0)
+	_enemy(p, 26.0)
+	p.mana = float(p.stats.max_mana)
+	_tick(p, ["rail_shot"])
+	_run(p, 0.3)
+	_check("through four it is", fact.call("core:walker_rail_line"), 1)
+
+
+## Its second starting kit (unlocks.gd): two leaps in a row, and each leaves a mine where it was from.
+func _check_trapper() -> void:
+	var p := _player()
+	_world.unlocks.set_claim(p.peer_id, {"open": {"kit": ["walker_trapper"]},
+		"loadout": {"walker": {"kit": "walker_trapper"}}})
+	_world.set_character(p, "walker")
+	p.stats["crit_chance"] = 0.0
+	var near := _enemy(p, 2.0)
+	_step(p, ["wall_leap"])
+	_check("a second leap is ready", int(p.ability_state.wall_leap[0]), 1)
+	for i in 70:
+		_step(p, [])
+	_check("the mine it left goes off (%.0f)" % _lost(near), _lost(near) >= 35.0, true)
+
+
 ## On a client: the model has its rig, every ability's play runs, the shots leave the muzzles.
 func _check_look() -> void:
 	var p := _player()
@@ -205,6 +252,12 @@ func _player() -> Player:
 	p.stats["crit_chance"] = 0.0
 	p.mana = float(p.stats.max_mana)
 	return p
+
+
+## What the run has counted for the player's profile.
+func _fact(p: Player, id: String) -> int:
+	_world.stats.tick(DT)  # it has played
+	return int(_world.stats.record_for(p.peer_id, false, false).facts.get(id, 0))
 
 
 func _ref(p: Player) -> Dictionary:
