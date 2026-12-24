@@ -19,7 +19,8 @@ mkdir -p "$logs"
 names=("$@")
 if [ ${#names[@]} -eq 0 ]; then
 	for file in "$client"/tests/*.gd; do
-		names+=("$(basename "$file" .gd)")
+		name=$(basename "$file" .gd)
+		[ "$name" = run ] || names+=("$name")
 	done
 fi
 port=${PORT:-28200}
@@ -34,8 +35,8 @@ for name in "${names[@]}"; do
 		grep -q "mock GitHub on" "$logs/$name.mock.log" 2>/dev/null && break
 		sleep 0.1
 	done
-	"$godot" --headless --path "$client" --script "res://tests/$name.gd" -- \
-		--mock-root="$mock" --work="$work/$name/tmp" --data-dir="$work/$name/data" --platform=linux \
+	"$godot" --headless --path "$client" --script res://tests/run.gd -- \
+		--test="$name" --mock-root="$mock" --work="$work/$name/tmp" --data-dir="$work/$name/data" --platform=linux \
 		--repo=owner/repo --github-web="http://127.0.0.1:$port" --github-api="http://127.0.0.1:$port" \
 		--mods-api="http://127.0.0.1:$port" --game-user-dir="$work/$name/game-user" >"$logs/$name.log" 2>&1
 	code=$?

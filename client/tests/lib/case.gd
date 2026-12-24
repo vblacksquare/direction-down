@@ -1,18 +1,16 @@
-extends SceneTree
+extends Node
 ## What a test of the client uses: checks, and releases made into the folder of the mock GitHub (--mock-root). A test
 ## is tests/<name>.gd, extends this and fills in run(); tools/test_client.sh starts the mock and runs it.
 
 var failures := 0
 var mock := ""
 var work := ""
+var root: Window
 
 
-func _initialize() -> void:
-	_start.call_deferred()
-
-
-func _start() -> void:
-	await process_frame
+## Called by run.gd; the number of failed checks.
+func start() -> int:
+	root = get_tree().root
 	var net := root.get_node("Net")
 	ClientConfig.load_all(net.args)
 	mock = str(net.args.get("mock-root", ""))
@@ -23,11 +21,15 @@ func _start() -> void:
 	await run()
 	if failures == 0:
 		print("all checks passed")
-	quit(0 if failures == 0 else 1)
+	return failures
 
 
 func run() -> void:
 	pass
+
+
+func pause_for(seconds: float) -> void:
+	await get_tree().create_timer(seconds).timeout
 
 
 func check(condition: bool, what: String) -> bool:
@@ -48,7 +50,7 @@ func until(condition: Callable, seconds: float, what: String) -> bool:
 		if Time.get_ticks_msec() > end:
 			check(false, "timed out: " + what)
 			return false
-		await process_frame
+		await get_tree().process_frame
 	return true
 
 
