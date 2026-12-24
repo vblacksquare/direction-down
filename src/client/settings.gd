@@ -174,6 +174,8 @@ static func load_file(p: String = "") -> void:
 	if read_only:
 		return
 	var cfg := ConfigFile.new()
+	if not FileAccess.file_exists(path):
+		_start_for_machine()
 	if cfg.load(path) != OK:
 		return
 	# Version 2 added the graphics settings; what a version 1 file lacks keeps its default, today's look.
@@ -195,6 +197,19 @@ static func load_file(p: String = "") -> void:
 			pad_bindings[action] = str(cfg.get_value("pad_keys", action))
 	offered = bool(cfg.get_value("meta", "access_offered", false))
 	_apply_calm()
+
+
+## With no settings saved yet the graphics start with the preset that suits the machine (MachinePreset). Nothing a
+## player has chosen is ever changed: a file that is there, whatever it holds, is taken as it is.
+static func _start_for_machine() -> void:
+	# Recordings keep the default look on every machine.
+	if not Graphics.has_renderer() or Net.has_arg("autoplay"):
+		return
+	var id := MachinePreset.detect()
+	var preset := Graphics.preset_values(id)
+	for name: String in preset:
+		values[name] = preset[name]
+	print("[client] first start: the %s graphics preset for %s" % [id, RenderingServer.get_video_adapter_name()])
 
 
 static func save() -> void:
