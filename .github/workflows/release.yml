@@ -1,19 +1,21 @@
 name: Release
 
-# A tag v1.2.3 publishes the game, a tag client-v1.2.3 the client. Both also update the `index` release, which the
-# client reads (docs/building.md, "Release").
+# A tag v1.2.3 publishes the game in the client's repository, which is public, and updates the lists the client reads in
+# its `index` release (docs/building.md, "Release"). The client is released by that repository itself.
 on:
   push:
-    tags: ["v*", "client-v*"]
+    tags: ["v*"]
 
 permissions:
   contents: read
 
 env:
   GODOT_VERSION: 4.8-stable
-  # Where releases are published (`gh` reads it by itself): here, or in the repository the variable RELEASES_REPO
-  # names, so that this one can stay private (docs/building.md, "The first release").
-  GH_REPO: ${{ vars.RELEASES_REPO || github.repository }}
+  # The client's repository, where releases are published (`gh` reads it by itself): the variable RELEASES_REPO, so that
+  # this one can stay private (docs/building.md, "The first release").
+  GH_REPO: ${{ vars.RELEASES_REPO }}
+  # The client whose tools make the files it reads. Raise it when they change.
+  CLIENT_TAG: client-v1.0.0
 
 # One release at a time: each reads the index, adds itself and puts it back.
 concurrency:
@@ -28,30 +30,35 @@ jobs:
     env:
       GH_TOKEN: ${{ secrets.RELEASES_TOKEN }}
     steps:
-      - name: The other repository can be written to
-        if: ${{ vars.RELEASES_REPO }}
+      - name: The client's repository can be written to
         run: |
           set -euo pipefail
+          [ -n "$GH_REPO" ] || { echo "set the variable RELEASES_REPO to the client's repository" >&2; exit 1; }
           [ -n "$GH_TOKEN" ] || { echo "RELEASES_REPO is $GH_REPO: add the secret RELEASES_TOKEN" >&2; exit 1; }
           [ "$(gh api "repos/$GH_REPO" --jq .permissions.push)" != false ] \
             || { echo "RELEASES_TOKEN may not write to $GH_REPO" >&2; exit 1; }
-          # A release stands on a commit.
-          gh api "repos/$GH_REPO/commits?per_page=1" >/dev/null \
-            || { echo "$GH_REPO is empty: create a README in it" >&2; exit 1; }
+          gh api "repos/$GH_REPO/commits/$CLIENT_TAG" >/dev/null \
+            || { echo "$GH_REPO has no $CLIENT_TAG: release the client first, or change CLIENT_TAG" >&2; exit 1; }
 
   checks:
     needs: where
     uses: ./.github/workflows/ci.yml
 
   game:
-    if: ${{ !startsWith(github.ref_name, 'client-v') }}
     needs: checks
     runs-on: ubuntu-24.04
     timeout-minutes: 45
-    permissions:
-      contents: write
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          repository: ${{ env.GH_REPO }}
+          ref: ${{ env.CLIENT_TAG }}
+          path: build/client
+      - name: The client knows the same rules of mods
+        run: |
+          GAME="$PWD" build/client/tools/sync.sh --check HEAD \
+            || echo "::warning::$CLIENT_TAG has other copies of the game's files than this version (the list is in the log). If the rules of mods are among them, release a client with the new ones."
       - uses: actions/cache@v4
         with:
           path: |
@@ -93,14 +100,14 @@ jobs:
           tar -C build/export/server -czf "$out/direction-down-$GITHUB_REF_NAME-linux-server.tar.gz" .
       - name: Files for the client
         env:
-          GH_TOKEN: ${{ vars.RELEASES_REPO && secrets.RELEASES_TOKEN || github.token }}
+          GH_TOKEN: ${{ secrets.RELEASES_TOKEN }}
         run: |
           set -euo pipefail
-          tools/ci/release_notes.sh
-          client/sync.sh
-          "$GODOT" --headless --path client --import
-          tools/ci/release_index.sh fetch build/index
-          tool() { "$GODOT" --headless --path client --script "res://tools/$1.gd" -- "${@:2}"; }
+          client="$PWD/build/client"
+          "$client/tools/ci/release_notes.sh"
+          "$GODOT" --headless --path "$client" --import
+          "$client/tools/ci/release_index.sh" fetch build/index versions.json mods.json
+          tool() { "$GODOT" --headless --path "$client" --script "res://tools/$1.gd" -- "${@:2}"; }
           tool make_release --version="${GITHUB_REF_NAME#v}" --tag="$GITHUB_REF_NAME" --out="$PWD/build/release" \
             --index="$PWD/build/index" --notes="$PWD/build/notes.md" \
             --title="$(cat build/title.txt)" \
@@ -117,73 +124,15 @@ jobs:
           test -s build/index/mods.json
       - name: Publish the GitHub release
         env:
-          GH_TOKEN: ${{ vars.RELEASES_REPO && secrets.RELEASES_TOKEN || github.token }}
+          GH_TOKEN: ${{ secrets.RELEASES_TOKEN }}
         run: |
           set -euo pipefail
           kind=()
           case "$GITHUB_REF_NAME" in *-*) kind+=(--prerelease) ;; esac
-          notes=(--generate-notes)
+          # (GitHub's own notes would be of the client's commits.)
+          notes=(--notes "Direction Down ${GITHUB_REF_NAME#v}")
           if [ -s build/notes.md ]; then notes=(--notes-file build/notes.md); fi
           title=$(cat build/title.txt)
           gh release create "$GITHUB_REF_NAME" build/release/* --title "${title:-$GITHUB_REF_NAME}" "${notes[@]}" \
             ${kind[@]+"${kind[@]}"}
-          tools/ci/release_index.sh publish build/index
-
-  client:
-    if: ${{ startsWith(github.ref_name, 'client-v') }}
-    needs: checks
-    runs-on: ubuntu-24.04
-    timeout-minutes: 30
-    permissions:
-      contents: write
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/cache@v4
-        with:
-          path: |
-            ~/godot-download/*.zip
-            ~/godot-download/*.tpz
-          key: godot-export-${{ env.GODOT_VERSION }}
-      - run: tools/ci/setup_godot.sh "$HOME/godot-download" templates
-      - name: Export
-        run: |
-          set -euo pipefail
-          version=${GITHUB_REF_NAME#client-v}
-          # The client compares the index with its own version: they must be the same, or it updates for ever.
-          grep -qxF "config/version=\"$version\"" client/project.godot \
-            || { echo "client/project.godot does not say version $version" >&2; exit 1; }
-          # A released client reads the repository its releases are in.
-          jq --arg repo "$GH_REPO" '.repo = $repo' client/github.json >build-github.json
-          mv build-github.json client/github.json
-          client/sync.sh
-          "$GODOT" --headless --path client --import
-          export_preset() { # export_preset <preset> <output file>
-            mkdir -p "client/build/$(dirname "$2")"
-            "$GODOT" --headless --path client --export-release "$1" "build/$2"
-            test -s "client/build/$2"
-          }
-          export_preset "Windows" windows/direction-down-client.exe
-          export_preset "Linux" linux/direction-down-client.x86_64
-          export_preset "macOS" macos/direction-down-client.zip
-      - name: Publish the GitHub release
-        env:
-          GH_TOKEN: ${{ vars.RELEASES_REPO && secrets.RELEASES_TOKEN || github.token }}
-        run: |
-          set -euo pipefail
-          tools/ci/release_notes.sh
-          version=${GITHUB_REF_NAME#client-v}
-          mkdir -p build/release
-          tools/ci/release_index.sh fetch build/index
-          "$GODOT" --headless --path client --script res://tools/make_release.gd -- --client \
-            --version="$version" --tag="$GITHUB_REF_NAME" --out="$PWD/build/release" --index="$PWD/build/index" \
-            --notes="$PWD/build/notes.md" --title="$(cat build/title.txt)" \
-            --windows="$PWD/client/build/windows" --linux="$PWD/client/build/linux" \
-            --macos="$PWD/client/build/macos/direction-down-client.zip"
-          test -s build/release/manifest.json
-          # What a new player downloads by hand.
-          (cd client/build/windows && zip -qr "$OLDPWD/build/release/direction-down-client-$version-windows.zip" .)
-          tar -C client/build/linux -czf "build/release/direction-down-client-$version-linux.tar.gz" .
-          cp client/build/macos/direction-down-client.zip "build/release/direction-down-client-$version-macos.zip"
-          gh release create "$GITHUB_REF_NAME" build/release/* --latest=false \
-            --title "Client $version" --notes-file build/notes.md
-          tools/ci/release_index.sh publish build/index
+          build/client/tools/ci/release_index.sh publish build/index
