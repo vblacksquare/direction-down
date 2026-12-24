@@ -2,8 +2,8 @@ class_name SwayLayer
 extends SkeletonModifier3D
 ## A body that hangs in the air answers what moves it (CharacterDef.sway): it goes into a pose for the way it flies, is
 ## thrown the other way by what it gains or loses of that speed, leads a turn with the shoulders and is yanked by a blow.
-## The poses are clips of the model, each a pose held, named "sway_" and one of POSES; they are blended over whatever
-## plays, and every part of the body follows on a spring of its own, so that hips, chest, head, arms, legs and fingers
+## The poses are clips of the model, named "sway_" and one of POSES: a pose held, or a loop played round, so that a way
+## of going keeps moving for as long as it lasts. They are blended over whatever plays, and every part of the body follows on a spring of its own, so that hips, chest, head, arms, legs and fingers
 ## do not move together. Time runs through advance(), driven by PlayerAnimator, in equal steps at any frame rate.
 
 ## The poses a model may bring: going somewhere, having just started or stopped, turning, a blow taken. "swung_ahead" is
@@ -43,6 +43,8 @@ const UNDER_WAY := 0.55
 const BLOW_MORE := 3.0
 const BLOW_LATE := 0.8
 const TURN_SHARE := 1.0
+## A clip of a pose longer than this, seconds, is a loop to play; a shorter one is a pose held.
+const HELD := 0.2
 ## Faster than this she was put somewhere else, m/s; and for so many seconds after it the speed she is told is not
 ## believed: it is still coming down from the jump.
 const TELEPORT := 40.0
@@ -57,6 +59,9 @@ var grounded := false
 var free := true
 var _set := DEFAULTS.duplicate()
 var _tables: Array[Dictionary] = []  # of POSES: bone -> the turn the pose has it in, or empty
+var _loops: Dictionary = {}  # index in POSES -> [Animation, bone -> its track]: the poses that move
+var _rests: Dictionary = {}  # bone -> its turn at rest
+var _time := 0.0  # of the loops
 var _bones: Array[PackedInt32Array] = []  # of PARTS, a right and a left (or middle) one: the bones
 var _springs: Array[Dictionary] = []  # of _bones: where the springs are and how fast
 var _weights: Array[PackedFloat32Array] = []  # of _bones: how much of each of POSES
@@ -85,16 +90,24 @@ func setup(sk: Skeleton3D, clips: AnimationPlayer, data: Dictionary) -> void:
 	_set.merge(data, true)
 	var named: Dictionary = _set["clips"]
 	_tables.clear()
+	_loops.clear()
 	for pose in POSES:
 		var table := {}
 		var clip := str(named.get(pose, "sway_" + pose))
 		if clips.has_animation(clip):
 			var anim := clips.get_animation(clip)
+			var tracks := {}
 			for i in anim.get_track_count():
 				var bone := sk.find_bone(anim.track_get_path(i).get_concatenated_subnames())
 				if bone >= 0 and anim.track_get_type(i) == Animation.TYPE_ROTATION_3D:
 					table[bone] = anim.rotation_track_interpolate(i, 0.0)
+					tracks[bone] = i
+			if anim.length > HELD:
+				_loops[_tables.size()] = [anim, tracks]
 		_tables.append(table)
+	_rests.clear()
+	for i in sk.get_bone_count():
+		_rests[i] = sk.get_bone_rest(i).basis.get_rotation_quaternion()
 	_bones.clear()
 	_springs.clear()
 	_weights.clear()
@@ -123,7 +136,7 @@ func setup(sk: Skeleton3D, clips: AnimationPlayer, data: Dictionary) -> void:
 		for part in _bones:
 			for bone in part:
 				if not table.has(bone):
-					table[bone] = sk.get_bone_rest(bone).basis.get_rotation_quaternion()
+					table[bone] = _rests[bone]
 
 
 ## A blow taken; strength 1 as the pose has it.
@@ -147,6 +160,20 @@ func advance(delta: float) -> void:
 		_step(turned)
 	for i in _springs.size():
 		_weigh(_springs[i], _weights[i])
+	_time += delta
+	for pose: int in _loops:
+		_play(pose)
+
+
+## A pose that moves, as it is by now; nothing to do while no part of the body has any of it.
+func _play(pose: int) -> void:
+	if not _weights.any(func(weights: PackedFloat32Array) -> bool: return weights[pose] > 0.002):
+		return
+	var anim: Animation = _loops[pose][0]
+	var tracks: Dictionary = _loops[pose][1]
+	var at := fposmod(_time, anim.length)
+	for bone: int in tracks:
+		_tables[pose][bone] = anim.rotation_track_interpolate(tracks[bone], at)
 
 
 func _step(turned: float) -> void:
@@ -204,6 +231,8 @@ func _weigh(spring: Dictionary, into: PackedFloat32Array) -> void:
 
 
 ## Each of LAYERS lies over the ones before it, so that a thrown limb is all the way thrown however fast she still is.
+## Every turn is taken on the rest's side and blended in a straight line: an arm on its way from a pose ahead of her to one
+## behind passes by her side as it hangs, where the shortest way would now and then flip over her head in one frame.
 func _process_modification() -> void:
 	var sk := get_skeleton()
 	if sk == null:
@@ -219,10 +248,13 @@ func _process_modification() -> void:
 					total += weights[pose]
 			if used.is_empty():
 				continue
+			var much := minf(total, 1.0)
 			for bone in _bones[part]:
+				var rest: Quaternion = _rests[bone]
 				var now := sk.get_bone_pose_rotation(bone)
-				var sum := Quaternion(0.0, 0.0, 0.0, 0.0)
+				var sum := now * ((1.0 - much) if now.dot(rest) >= 0.0 else (much - 1.0))
 				for pose in used:
 					var to: Quaternion = _tables[pose][bone]
-					sum += to * (weights[pose] if to.dot(now) >= 0.0 else -weights[pose])
-				sk.set_bone_pose_rotation(bone, now.slerp(sum.normalized(), minf(total, 1.0)))
+					var share := weights[pose] * much / total
+					sum += to * (share if to.dot(rest) >= 0.0 else -share)
+				sk.set_bone_pose_rotation(bone, sum.normalized())

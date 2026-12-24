@@ -2378,7 +2378,8 @@ other way as it starts and stops, leads a turn with its shoulders and is yanked 
 "sway": {"speed": 6.0, "climb": 5.0, "turn": 3.5, "ground": 0.45}
 ```
 
-The poses are clips of the model, each a pose held, any length. Only those the model has are used:
+The poses are clips of the model. One of up to 0.2 s is a pose held; a longer one is a loop, played round for as long as
+she has any of it, so that a long flight keeps moving. Only those the model has are used:
 
 | Clip | When she is all the way in it |
 | --- | --- |

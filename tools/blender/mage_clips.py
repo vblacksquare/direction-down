@@ -362,8 +362,9 @@ def queen_keys():
 def drift_poses():
     """A pose for each way of going and for each way she is thrown by a change of it: src/client/sway_layer.gd blends
     them over whatever plays, by her speed and by what that loses and gains, each part on its own spring."""
-    reaching = {**body((0.0, 0.0, 0.03), (-18, 8, -10), (10, -6, 5), (30, -9, 14), (-6, 2, -3), (-18, 6, -10), (0, -4, -10)),
-                **legs((8, 38, 44), (-30, 10, 46), (-4, 0)),
+    # The hips stay square to the way she goes, or the trailing legs swing out sideways: the twist is all above them.
+    reaching = {**body((0.0, 0.0, 0.03), (-18, 0, 0), (10, 2, -5), (30, -9, 14), (-6, 2, -3), (-18, 6, -10), (0, -4, -10)),
+                **legs((-4, 34, 44), (-26, 8, 46), (-3, -3)),
                 # Never a pair: one hand is out ahead of her and over the shoulder, the other far back by the hip.
                 **aloft(".R", (0.50, 0.38, 1.66), (0.9, -0.2, -0.5), (0.3, 0.95, 0.1), (-0.3, 0.1, -1), -12, 12),
                 **aloft(".L", (-0.27, -0.42, 0.92), (-0.9, -0.2, 0.3), (-0.05, -0.5, -0.86), (0.4, -0.3, 0.87), -10, 40)}
@@ -439,14 +440,34 @@ def going(pose, others, period, size=1.0, **cloth):
     return alive(loop(period, keys, 0.6), period, 3, size, **cloth)
 
 
+# Seconds of a long flight before it comes round: the legs go through it twice and the arms once, so they keep no time.
+FLY = 5.4
+
+
 def fly_clip(period, back, flutter):
+    """Flying on: a lazy scissor of the trailing legs, the long one and the folded one half trading places, while the
+    reaching hand drifts and the other sways behind."""
     p = drift_poses()["ahead"]
-    return going(p, [(0.27, {**aloft(".R", (0.27, 0.48, 1.59), (0.9, -0.2, -0.5), (0.0, 0.99, 0.1), (-0.3, 0.1, -1), -18, 4),
-                             "head": (-11, 4, -14), "root": (0.0, 0.0, 0.045)}),
-                     (0.55, {**aloft(".L", (-0.38, -0.34, 1.14), (-0.9, -0.2, 0.3), (-0.2, -0.6, -0.77), (0.4, -0.3, 0.87), 6, 52),
-                             **legs((8, 34, 40), (-24, 8, 46), (1, 3)), "chest": (24, -6, 11)}),
-                     (0.78, {**aloft(".R", (0.33, 0.44, 1.50), (0.9, -0.2, -0.5), (0.15, 0.95, -0.1), (-0.3, 0.1, -1), 0, 24),
-                             "head": (-16, 7, -4), "root": (0.0, 0.0, 0.015)})],
+
+    def reach(wrist, point, curl, tips):
+        return aloft(".R", wrist, (0.9, -0.2, -0.5), point, (-0.3, 0.1, -1), curl, tips)
+
+    def trail(wrist, curl, tips):
+        return aloft(".L", wrist, (-0.9, -0.2, 0.3), (-0.1, -0.55, -0.82), (0.4, -0.3, 0.87), curl, tips)
+
+    # One leg straightens while the other folds, far enough to be seen from behind; both stay under her hips.
+    def kick(right, left):
+        return legs(right, left, (-3, -3))
+
+    return going(p, [(0.24, {**kick((-30, 6, 46), (4, 76, 40)), **reach((0.58, 0.40, 1.50), (0.4, 0.9, -0.16), -18, 0),
+                             **trail((-0.36, -0.40, 1.04), 2, 40), "chest": (31, -2, 15), "head": (-11, 4, -16),
+                             "root": (0.0, 0.0, 0.06)}),
+                     (0.50, {**kick((6, 78, 40), (-30, 8, 46)), **reach((0.40, 0.40, 1.82), (0.15, 0.93, 0.33), -4, 34),
+                             **trail((-0.23, -0.44, 0.88), 8, 54), "chest": (25, -13, 11), "head": (-19, 8, -8),
+                             "root": (0.0, 0.0, 0.015)}),
+                     (0.74, {**kick((-28, 10, 46), (0, 66, 42)), **reach((0.56, 0.32, 1.72), (0.5, 0.85, 0.12), 8, 20),
+                             **trail((-0.38, -0.36, 0.94), -14, 28), "chest": (29, -4, 12), "head": (-16, 7, -4),
+                             "root": (0.0, 0.0, 0.045)})],
                  period, 0.8, back=back, flutter=flutter, beats=3)
 
 
@@ -782,7 +803,7 @@ def clips():
         "weak_idle": (4.0, alive(loop(4.0, weak_keys(), 0.5), 4.0, 2, 0.7, back=5.0, flutter=3.0)),
         "stunned": (4.0, alive(loop(4.0, stunned_keys()), 4.0, 2, 0.6, back=6.0, flutter=3.0)),
         "walk": (4.8, going(water(), [(0.3, {"head": (-8, 4, -6)}), (0.6, {"head": (-12, 12, 20)})], 4.8, 0.8, back=12.0, flutter=6.0, beats=2)),
-        "run": (4.0, fly_clip(4.0, 12.0, 16.0)), "fly": (6.0, fly_clip(6.0, 14.0, 22.0)),
+        "run": (FLY, fly_clip(FLY, 12.0, 16.0)), "fly": (FLY, fly_clip(FLY, 14.0, 22.0)),
         "fly_up": (4.0, going(up, [(0.4, {"head": (18, 4, 6), "root": (0.0, 0.0, 0.07)})], 4.0, 1.0, back=4.0, flutter=12.0, beats=4)),
         "fly_down": (4.0, going(down, [(0.45, {"head": (-12, -10, -6), "root": (0.0, 0.0, 0.065)})], 4.0, 1.0, back=36.0, flutter=12.0,
                                spread=10.0, beats=4)),
@@ -799,6 +820,8 @@ def clips():
     }
     for name in drift_poses():
         out["sway_" + name] = (0.1, held_pose(name))
+    # Forward is where she is most of the time, so that one is not held: the game plays it round while she flies on.
+    out["sway_ahead"] = out["fly"]
     return out
 
 

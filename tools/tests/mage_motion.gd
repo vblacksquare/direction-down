@@ -15,7 +15,7 @@ const FLIGHT := [
 	[0.7, Vector3(0, 6, 0), 0.0, "up"],
 	[0.9, Vector3.ZERO, 0.0, "hover"],
 	[0.7, Vector3.ZERO, 0.0, "mage_cast"],
-	[1.4, Vector3(0, 0, -6), 0.0, "fly"],
+	[6.6, Vector3(0, 0, -6), 0.0, "fly"],
 	[0.7, Vector3(0, 0, -6), 0.0, "mage_cast"],
 	[1.1, Vector3(0, 0, -6), 0.0, "mage_call"],
 	[0.9, Vector3.ZERO, 0.0, "stop"],
@@ -41,6 +41,10 @@ const FLIGHT := [
 	[0.6, Vector3.ZERO, 2.4, "poise"],
 	[0.5, Vector3.ZERO, 2.4, "teleport"],
 ]
+## Steady flight: how far a knee or a foot may be from the middle of her hips as seen from behind, and how much each foot
+## and the reaching hand move against the chest in any second of it at the least, metres.
+const SIDEWAYS := 0.15
+const ALIVE := 0.03
 const HARD := 30.0  # metres a second she gains in a second, as PlayerMotor has it
 const MageDef := preload("res://mods/core/mage.gd")
 ## What the cloak stays out of: from a bone to a bone, and how thick she is there (mage.gd CLOAK).
@@ -142,17 +146,43 @@ func _check_carriage() -> void:
 	var fly := _lean(_end("fly")) - level
 	_check("she leans into the flight", fly.y > 25.0, true, fly)
 	_check("her legs trail behind", _legs_back(_end("fly")) > 30.0, true, _legs_back(_end("fly")))
+	_check_long_flight()
 	for side: Array in [["right", 1.0], ["left", -1.0]]:
 		var way := _lean(_end(side[0])) - level
 		_check("she leans to the " + str(side[0]), way.x * float(side[1]) > 14.0, true, way)
 	var back := _lean(_end("back")) - level
 	_check("she leans back when she backs off", back.y < -10.0, true, back)
-	var bank := _lean(_end("bank")) - level
+	# Over the turn itself: at any one frame of it the long flight's own sway is as big as the bank.
+	var bank := Vector2.ZERO
+	var turning := _index("bank")
+	for i in range(_first(turning) + 20, _first(turning) + 60):
+		bank += (_lean(i) - level) / 40.0
 	_check("she banks into a right turn", bank.x > 5.0, true, bank)
 	# The lean itself: her torso arches back as she stops, and each clip holds it in a way of its own.
 	for part: String in ["stop", "land", "rest", "revive"]:
 		var left := rad_to_deg(_leans[_end(part)].length())
 		_check("she is upright again after: " + part, left < 4.0, true, left)
+
+
+## Flying on, which the camera behind her shows most of the time: the legs trail along the way she goes, neither knee nor
+## foot stuck out to a side, and in no second of it does she hang frozen.
+func _check_long_flight() -> void:
+	var fly := _index("fly")
+	var from := _first(fly) + 60  # by then the springs are where the flight holds them
+	var aside := 0.0
+	for i in range(from, _last(fly) + 1):
+		for limb: String in ["shin.R", "foot.R", "shin.L", "foot.L"]:
+			aside = maxf(aside, absf(_at(i, limb).x - _at(i, "hips").x))
+	_check("from behind her legs stay under her hips", aside < SIDEWAYS, true, aside)
+	var least := {"foot.R": INF, "foot.L": INF, "hand.R": INF}
+	for start in range(from, _last(fly) - 58, 15):
+		for limb: String in least:
+			var moved := 0.0
+			for i in range(start + 1, start + 60):
+				moved = maxf(moved, (_at(i, limb) - _at(i, "chest")).distance_to(_at(start, limb) - _at(start, "chest")))
+			least[limb] = minf(least[limb], moved)
+	for limb: String in least:
+		_check("a long flight moves every second: " + limb, float(least[limb]) > ALIVE, true, least[limb])
 
 
 ## The hand is where the spell leaves it when it leaves it, and the legs fly on.
@@ -197,13 +227,16 @@ func _check_spells() -> void:
 	for i in range(_first(_index("mage_call", _end("land"))), _last(_index("mage_call", _end("land")))):
 		most_drawn = maxf(most_drawn, absf(_knee(i, "L") - _knee(_end("land"), "L")))
 	_check("where she stays, her legs join in", most_drawn > 30.0, true, most_drawn)
-	var stretched := _knee(_end("fly"))
+	# Flying on, her knee folds and straightens of itself: a cast may not take it out of that range.
+	var folds := Vector2(INF, -INF)
+	for i in range(_first(_index("fly")) + 60, _end("fly") + 1):
+		folds = Vector2(minf(folds.x, _knee(i)), maxf(folds.y, _knee(i)))
 	for part in [_index("fly") + 1, _index("mage_call")]:  # the casts in the middle of the flight
 		var least_back := INF
 		var most_bent := 0.0
 		for i in range(_first(part), _last(part)):
 			least_back = minf(least_back, _legs_back(i))
-			most_bent = maxf(most_bent, absf(_knee(i) - stretched))
+			most_bent = maxf(most_bent, maxf(folds.x - _knee(i), _knee(i) - folds.y))
 		_check("%s in flight leaves her legs flying" % _parts[part][0], least_back > 18.0 and most_bent < 12.0, true,
 				Vector2(least_back, most_bent))
 
