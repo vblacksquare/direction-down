@@ -33,12 +33,81 @@ Lint: `gdlint src mods mods_src templates tools addons client/src client/tests c
 mod download check, the client's tests, on Ubuntu with Godot 4.8 downloaded from its official release
 (`tools/ci/setup_godot.sh`). The lint job does not block yet. Logs of a failed run are kept as an artifact.
 
+## The first release
+
+Once, in this order.
+
+1. Turn on two-factor sign-in for your GitHub account: whoever can publish there can run programs on your
+   players' computers ([client.md](client.md#what-the-hashes-protect-from-and-what-they-do-not)).
+2. Decide where the sources live. The client downloads without signing in, so the repository with the **releases** has
+   to be public; the one with the sources need not be.
+
+   * **Two repositories** (recommended). A private one for the sources, say `you/direction-down`, left empty: no
+     README, licence or `.gitignore`. A public one for the releases, say `you/direction-down-game`, created **with** a
+     README (a release has to stand on a commit). Then in the private one, *Settings*, *Secrets and variables*,
+     *Actions*: a variable `RELEASES_REPO` with the value `you/direction-down-game`, and a secret `RELEASES_TOKEN`: a
+     fine-grained personal access token for that one repository with *Contents: Read and write* and nothing else. It
+     expires, a year from now at the latest: make a new one then. GitHub gives a private repository 2,000 free
+     minutes of Actions a month, and one run of the checks may take an hour.
+   * **One public repository**, `you/direction-down`, left empty. No token is needed. Everything committed becomes
+     public with it: the sources, `docs/`, `CLAUDE.md`, and the name and email address of the author of every commit.
+     So do the sound files, and those made from the Sonniss recordings may be used in a game but not passed on as
+     sounds ([LICENSES.md](../mods/core/sounds/LICENSES.md)): they would have to be taken out of the history first.
+3. Put the name of the repository with the releases into `client/github.json` (`"repo": "you/direction-down-game"`) and
+   commit. A client built by the release gets the name by itself; this is for running the client from the
+   sources.
+4. Add the repository of the sources and push `main` only (every pushed branch runs the checks):
+
+   ```bash
+   git remote add origin git@github.com:you/direction-down.git
+   git push -u origin main
+   ```
+
+   The first push is about 600 MB of history.
+
+5. On the repository's **Actions** tab, wait for the `CI` run to turn green. It runs every test, so it is long. A
+   check that measures time can fail on a slow runner: **Re-run failed jobs**. A release runs the same checks
+   and stops if they fail.
+6. Publish the client. Its version is `config/version` in `client/project.godot` (now `1.0.0`), and the tag must
+   say the same:
+
+   ```bash
+   git tag -a client-v1.0.0 -m "The first client"
+   git push origin client-v1.0.0
+   ```
+
+   When the `Release` run is done, the **Releases** page of the repository with the releases has *Client 1.0.0*
+   (`direction-down-client-1.0.0-windows.zip`, `-linux.tar.gz`, `-macos.zip`, and the files the client updates
+   itself from) and *Versions and mods* (the tag `index`, the lists the client reads). Never delete or rename
+   the second one.
+7. Write what players will read about the game into a file outside the repository, say `~/notes.md`: the title
+   on the first line, an empty line, then Markdown. Tag with the file as it is (without
+   `--cleanup=verbatim` git drops every line that starts with `#`, the headings):
+
+   ```bash
+   git tag -a v0.1.0 --cleanup=verbatim -F ~/notes.md
+   git push origin v0.1.0
+   ```
+
+   Push one tag at a time, and the next one only when its `Release` run has ended. When it has: a release
+   *v0.1.0* with the game for Windows, Linux, macOS and the Linux server, and the version and the mod catalogue
+   in *Versions and mods*.
+8. As a player would: download the client of your system from *Client 1.0.0* and unpack it. On macOS run
+   `xattr -dr com.apple.quarantine "Direction Down Client.app"`; on Windows, SmartScreen: **More info**, **Run
+   anyway**.
+9. Start it: it lists 0.1.0. Press **Install**, then **Play**. On the **Mods** tab install a mod and play again.
+10. Send your friends the link to the client's release,
+    `https://github.com/you/direction-down-game/releases/tag/client-v1.0.0`. From then on a new game is a tag
+    `v0.1.1` (a test version: `v0.2.0-test1`), and the client offers it. A new client is a raised
+    `config/version` and a tag `client-v1.1.0`, and the client updates itself.
+
 ## Release
 
 Push a tag:
 
 ```bash
-git tag v0.1.0 && git push origin v0.1.0
+git tag -a v0.1.0 --cleanup=verbatim -F ~/notes.md
+git push origin v0.1.0
 ```
 
 `.github/workflows/release.yml` runs the CI checks, exports the four presets of `export_presets.cfg` and

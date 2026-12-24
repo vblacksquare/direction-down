@@ -13,12 +13,10 @@ global uniform vec4 view_hero;
 // metres nearer than the hero a plant is when it is as see-through as it gets.
 global uniform vec4 view_hero_zone;
 
-// True for a pixel to discard. `view_pos`: VERTEX in fragment(), the camera is at its origin; `view`: VIEW_MATRIX.
-bool in_clearing(vec3 view_pos, vec2 pixel, mat4 view, bool in_shadow_pass) {
-	if (in_shadow_pass) {
-		return false;
-	}
-	float shown = smoothstep(clear_radius, clear_edge, length(view_pos));
+// How much (0..1) of what lies at `view_pos` shows: the ball round the camera, from `from` to `to` metres of it, and
+// what hides the hero. `view_pos`: VERTEX in fragment(), the camera is at its origin; `view`: VIEW_MATRIX.
+float clearing_shown(vec3 view_pos, mat4 view, float from, float to) {
+	float shown = smoothstep(from, to, length(view_pos));
 	if (view_hero.w > 0.0) {
 		// To the point of him that this pixel would hide: where the line through it passes his upright axis.
 		vec3 middle = (view * vec4(view_hero.xyz, 1.0)).xyz;
@@ -35,5 +33,10 @@ bool in_clearing(vec3 view_pos, vec2 pixel, mat4 view, bool in_shadow_pass) {
 			* smoothstep(0.0, view_hero_zone.w, far - along);
 		shown = min(shown, 1.0 - hides * (1.0 - view_hero_zone.z));
 	}
-	return shown <= dither(pixel);
+	return shown;
+}
+
+// True for a pixel to discard.
+bool in_clearing(vec3 view_pos, vec2 pixel, mat4 view, bool in_shadow_pass) {
+	return !in_shadow_pass && clearing_shown(view_pos, view, clear_radius, clear_edge) <= dither(pixel);
 }

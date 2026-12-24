@@ -148,10 +148,10 @@ func _hero(path: String) -> void:
 		_job([], _weapon)
 
 
-## The weapon on its own, as the warm-up and a throw take it: then the hero that was built for this goes. Cut out of
-## the hero a surface a call: false while there is more.
+## The weapon on its own, as the warm-up and a throw take it, and the hero without it, as with another weapon in hand:
+## then the hero that was built for this goes. A surface a call: false while there is more.
 func _weapon() -> bool:
-	if not Models.polearm_step(_spare):
+	if not Models.polearm_step(_spare) or not Models.unarmed_step(_spare):
 		return false
 	var weapon := Models.polearm(_spare)
 	if weapon:

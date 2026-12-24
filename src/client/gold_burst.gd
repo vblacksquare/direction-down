@@ -19,6 +19,8 @@ const GRAVITY := 11.0
 ## The number stands this high over the spot.
 const LABEL_HEIGHT := 1.6
 
+static var _coin: CylinderMesh
+
 ## CurrencyDef id, "" for gold.
 var currency := ""
 var total := 0.0
@@ -110,13 +112,14 @@ func _add(amount: float, at: Vector3, color: Color) -> void:
 
 
 static func _coin_mesh() -> Mesh:
-	var coin := CylinderMesh.new()
-	coin.top_radius = 0.075
-	coin.bottom_radius = 0.075
-	coin.height = 0.022
-	coin.radial_segments = 8
-	coin.rings = 1
-	return coin
+	if _coin == null:
+		_coin = CylinderMesh.new()
+		_coin.top_radius = 0.075
+		_coin.bottom_radius = 0.075
+		_coin.height = 0.022
+		_coin.radial_segments = 8
+		_coin.rings = 1
+	return _coin
 
 
 func _process(delta: float) -> void:

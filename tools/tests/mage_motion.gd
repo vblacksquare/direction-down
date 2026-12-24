@@ -35,6 +35,11 @@ const FLIGHT := [
 	[0.7, Vector3.ZERO, 2.4, "rest"],
 	[2.4, Vector3.ZERO, 2.4, "death"],
 	[1.6, Vector3.ZERO, 2.4, "revive"],
+	[1.6, Vector3(0, 18, 0), 2.4, "soar"],
+	[0.8, Vector3.ZERO, 2.4, "poise"],
+	[1.1, Vector3(0, -30, 0), 2.4, "plunge"],  # as a stun drops her from high up
+	[0.6, Vector3.ZERO, 2.4, "poise"],
+	[0.5, Vector3.ZERO, 2.4, "teleport"],
 ]
 const HARD := 30.0  # metres a second she gains in a second, as PlayerMotor has it
 const MageDef := preload("res://mods/core/mage.gd")
@@ -125,6 +130,8 @@ func _begin(what: String) -> void:
 		_animator.die()
 	elif what == "revive":
 		_animator.revive()
+	elif what == "teleport":
+		_model.position += Vector3(25, 0, -10)
 
 
 ## She leans the way she goes, her legs trail behind, and she comes back to upright.
@@ -219,6 +226,41 @@ func _check_cloak() -> void:
 		inside += 1 if gap < -0.02 else 0
 	_check("the cloak stays out of her", inside < _frames.size() / 50, true, "%d frames, %.3f m deep" % [inside, deepest])
 	_check("the cloak stays out of the ground", lowest > -0.02, true, lowest)
+
+
+## A blow turns her face and her shoulders from it, briefly, and her hands stay where they are.
+func _check_flinch() -> void:
+	var from := _first(_index("hurt")) - 1
+	var turned := 0.0
+	var moved := 0.0
+	for i in range(from + 1, from + 22):
+		turned = maxf(turned, rad_to_deg(_turn_of(i, "head").angle_to(_turn_of(from, "head"))))
+		for side: String in [".R", ".L"]:
+			moved = maxf(moved, _at(i, "hand" + side).distance_to(_at(from, "hand" + side)))
+	_check("a blow turns her head", turned > 25.0, true, turned)
+	_check("... and leaves her hands where they are", moved < 0.04, true, moved)
+	var after := rad_to_deg(_turn_of(from + 30, "head").angle_to(_turn_of(from, "head")))
+	_check("... and is over in a third of a second", after < 6.0, true, after)
+
+
+func _turn_of(i: int, bone_name: String) -> Quaternion:
+	return (_frames[i][1][_sk.find_bone(bone_name)] as Transform3D).basis.get_rotation_quaternion()
+
+
+## However fast she drops, the cloak stays behind her shoulders, never over the hood; a teleport does not fling it.
+func _check_drop() -> void:
+	var tips := ["cloak_in_3.R", "cloak_in_3.L", "cloak_out_3.R", "cloak_out_3.L"]
+	var highest := -INF
+	for i in range(_first(_index("plunge")), _last(_index("plunge") + 1)):
+		for tip: String in tips:
+			highest = maxf(highest, _at(i, tip).y - _at(i, "chest").y)
+	_check("the cloak does not fly over her head in a drop", highest < 0.0, true, highest)
+	var at := _first(_index("teleport"))
+	var flung := 0.0
+	for i in range(at, at + 6):
+		for tip: String in tips:
+			flung = maxf(flung, _at(i, tip).distance_to(_at(at - 1, tip)))
+	_check("a teleport does not fling the cloak", flung < 0.25, true, flung)
 
 
 ## Nothing jumps, nothing sinks, and she lies when she is dead.
@@ -364,7 +406,40 @@ func _check_menu() -> void:
 	stage.show_model(Models.path_of("mage"), {}, "mage")
 	stage.preview("heavy")
 	_check("she takes the choice with a burst", stage.animator.player.current_animation, "mod/mage_burst")
+	stage.show_model(Models.PLAYER)
+	stage.show_model(Models.path_of("mage"), {}, "mage")
+	stage.stance(true)
+	for i in 90:
+		stage.animator.update(STEP, Vector3.ZERO, Vector3.FORWARD, true)
+		stage.animator.player.advance(STEP)
+		stage.stance(true)  # as the lobby says it again with every change
+	var player := stage.animator.player
+	_check("ready, she breathes on instead of freezing", [str(player.current_animation), player.speed_scale], ["ready", 1.0])
 	stage.free()
+	_check_way_home()
+
+
+## Aboard at the end of a run the second of her kind hangs clear of the deck, her hands still clasped behind her.
+func _check_way_home() -> void:
+	var deck := Node3D.new()
+	add_child(deck)
+	var model := Models.player(Palette.solid(Palette.PLAYER_BODY), Palette.glow(Color.WHITE), Models.path_of("mage"))
+	deck.add_child(model)
+	var rest := HeroRest.new(model, {}, 1)
+	rest.advance(0.0, STEP)
+	var sk: Skeleton3D = model.find_children("*", "Skeleton3D", true, false)[0]
+	sk.force_update_all_bone_transforms()
+	var at := func(bone: String) -> Vector3:
+		return deck.to_local(sk.global_transform * sk.get_bone_global_pose(sk.find_bone(bone)).origin)
+	var chest: Vector3 = at.call("chest")
+	for side: String in [".L", ".R"]:
+		var hand: Vector3 = at.call("hand" + side)
+		var elbow: Vector3 = at.call("forearm" + side)
+		_check("on the way home her %s hand is behind her, low" % side, hand.z > chest.z + 0.08 and hand.y < chest.y - 0.1,
+				true, [hand, chest])
+		_check("... and its elbow under the shoulder", elbow.y < at.call("upper_arm" + side).y - 0.08, true, elbow)
+		_check("... and that foot clear of the deck", at.call("foot" + side).y > 0.15, true, at.call("foot" + side))
+	deck.free()
 
 
 func _finish() -> void:
@@ -374,6 +449,8 @@ func _finish() -> void:
 	_check_carriage()
 	_check_spells()
 	_check_cloak()
+	_check_drop()
+	_check_flinch()
 	_check_body()
 	_check_tracks()
 	_check_light()

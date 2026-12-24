@@ -88,6 +88,42 @@ func _check_disconnect() -> void:
 	_leave(1)
 	_check("... and so does a living one", [_world.paused, _world.pause_by], [true, "A"])
 	_world.paused = false
+	_join(1, "A")
+	_check_return()
+
+
+## The pause a disconnect set ends by itself once everybody who was cut off is back; one somebody asked for stays.
+func _check_return() -> void:
+	_world.pause_holds.awaited.clear()
+	_world.paused = false
+	_leave(1)
+	_leave(2)
+	_join(2, "B")
+	_check("one of two cut off is back: still paused", [_world.paused, _world.resume_in], [true, 0.0])
+	_join(1, "A")
+	_check("... both: counted down", [_world.paused, _world.resume_in], [true, World.RESUME_COUNTDOWN])
+	_world._tick_paused(World.RESUME_COUNTDOWN + 0.1)
+	_check("... and on it goes", _world.paused, false)
+
+	_leave(1)
+	_leave(2)
+	_join(1, "A")
+	_join(2, "B")
+	_world._tick_paused(World.RESUME_COUNTDOWN + 0.1)
+	_check("a lone player who went and came back finds it going", _world.paused, false)
+
+	_world._pause("B", false)
+	_leave(1)
+	_join(1, "A")
+	_check("a pause asked for before the disconnect stays", [_world.paused, _world.resume_in], [true, 0.0])
+
+	_world._count_down("B")
+	_leave(1)
+	_world._pause("B", false)  # asked during the wait
+	_join(1, "A")
+	_check("... and one asked for during the wait", [_world.paused, _world.resume_in], [true, 0.0])
+	_world.paused = false
+	_world.pause_holds.player_paused = false
 
 
 func _check_empty_server() -> void:

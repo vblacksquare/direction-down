@@ -164,6 +164,10 @@ func _check_animator() -> void:
 	var hero := _hero()
 	var clips := Models.animation_player(hero)
 	var animator := PlayerAnimator.new(clips)
+	# By the test's own clock: a frame of a busy machine is longer than what is looked for (the blow, 60 ms).
+	var sk := hero.find_children("*", "Skeleton3D", true, false)[0] as Skeleton3D
+	sk.modifier_callback_mode_process = Skeleton3D.MODIFIER_CALLBACK_MODE_PROCESS_MANUAL
+	clips.callback_mode_process = AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL
 	var seen: Array[String] = []
 	var time := 0.0
 	var yaw := 0.0
@@ -171,15 +175,16 @@ func _check_animator() -> void:
 	var cut_in_way_in := false
 	var worst := 0.0
 	while time < 2.4:
-		await get_tree().process_frame
-		var delta := get_process_delta_time()
-		time += delta
+		time += DT
 		var sliding := time > 0.4 and time < 2.0
 		if time > 1.2 and time < 2.0:
-			yaw -= PlayerMotor.SLIDE_TURN * delta
+			yaw -= PlayerMotor.SLIDE_TURN * DT
 		var way := Basis(Vector3.UP, yaw) * Vector3.FORWARD
-		hero.global_transform = Transform3D(Basis(Vector3.UP, yaw), hero.global_position + way * SPEED * delta)
-		animator.update(delta, hero.global_position, way, true, "slide" if sliding else "")
+		hero.global_transform = Transform3D(Basis(Vector3.UP, yaw), hero.global_position + way * SPEED * DT)
+		animator.update(DT, hero.global_position, way, true, "slide" if sliding else "")
+		clips.advance(DT)
+		sk.advance(DT)
+		sk.notification(Skeleton3D.NOTIFICATION_UPDATE_SKELETON)
 		var now := String(clips.current_animation)
 		if seen.is_empty() or seen[-1] != now:
 			seen.append(now)

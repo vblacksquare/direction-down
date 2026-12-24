@@ -202,6 +202,10 @@ func _check_home() -> void:
 	for p: Player in crew:
 		_place(p)
 	_world.evacuation.try_leave(crew[0])
+	for p: Player in crew:
+		_world.evacuation.try_leave(p)
+	_check("who presses with the first one votes for nothing", _world.evacuation.homeward.size(), 0)
+	_skip(Evacuation.SAME_WISH + 0.1)
 	for p: Player in [crew[0], crew[1]]:
 		_world.evacuation.try_leave(p)
 	_check("two votes of four", _world.evacuation.homeward.size(), 2)
@@ -219,6 +223,7 @@ func _check_home() -> void:
 	for p: Player in crew:
 		_place(p)
 	_world.evacuation.try_leave(crew[0])
+	_skip(Evacuation.SAME_WISH + 0.1)
 	for p: Player in [crew[0], crew[1], crew[2]]:
 		_world.evacuation.try_leave(p)
 	_world.run_time = _world.evacuation.ends_at - 0.01
@@ -253,6 +258,7 @@ func _check_alone() -> void:
 	_skip(3.1)
 	_place(a)
 	_world.player_interact(a)
+	_skip(Evacuation.SAME_WISH + 0.1)
 	_world.player_interact(a)
 	_world.run_time = _world.evacuation.ends_at - 0.01
 	_skip(Evacuation.LIFT + float(_world.evacuation.rules.burn) + 0.3)

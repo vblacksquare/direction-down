@@ -19,7 +19,7 @@ const STEPS_A_FRAME := 3
 const FRAMES := 8
 const SECONDS := 1.0
 ## The effects _play() draws itself; a mod's change to one of them is drawn by that. "dash_trail" needs a hero who
-## runs, so it is not drawn at all.
+## runs: the trail itself is drawn over each hero's body (_add_heroes).
 const DRAWN := ["damage_number", "tracer", "burst", "arcs", "impact", "shockwave", "ability", "treasure",
 	"ghost_lightning", "dash_trail", "gain", "enemy_rise", "enemy_condense", "water_splash", "projectile_impact"]
 
@@ -311,7 +311,10 @@ func _add_heroes() -> void:
 			for turret: Node3D in mount.get_children() if mount else []:
 				turret.show()  # hidden until its ability is taken
 			Models.set_formed(body, 0.5)
+			DashTrail.sample(_stage, body)
 			_bodies.append(body))
+		# A teammate's too: the first other weapon taken into its hand would have the mesh read back mid-match.
+		_todo.append(func() -> bool: return made.is_empty() or Models.unarmed_step(made[0]))
 
 
 ## The sight, the shot and the landing zone, a hundredth of their size, and the void fog and the fire, which cover

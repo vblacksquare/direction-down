@@ -62,5 +62,6 @@ func _say(title: String, about: String) -> void:
 func _line(font_size: int, color: Color) -> Label:
 	var label := HudStyle.caption(font_size, color)
 	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART  # the HUD narrows the bar between the corners
 	add_child(label)
 	return label

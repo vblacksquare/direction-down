@@ -5,6 +5,14 @@ extends Node3D
 
 const COLOR := Color(0.3, 0.88, 1.0)
 
+## The process material of an emitter as _puffs() first makes it, held for as long as the game runs. The engine wants
+## its shader as soon as it is assigned, before the caller shapes it further, and lets a shader go with the last
+## material that has it: without this one, the first emitter of a frame has it written and compiled anew, milliseconds.
+static var _base: ParticleProcessMaterial
+
+## Puff size -> its quad, the same for every emitter of that size.
+static var _quads: Dictionary = {}
+
 var _light: OmniLight3D
 var _age := 0.0
 var _lasts := 0.0
@@ -209,10 +217,16 @@ static func _puffs(count: int, life: float, size: float) -> GPUParticles3D:
 	var fade_tex := GradientTexture1D.new()
 	fade_tex.gradient = fade
 	process.color_ramp = fade_tex
+	if _base == null:
+		_base = process.duplicate()
+		_base.get_rid()
 	out.process_material = process
-	var quad := QuadMesh.new()
-	quad.size = Vector2(size, size)
-	quad.material = Palette.ghost_gas()
+	var quad: QuadMesh = _quads.get(size)
+	if quad == null:
+		quad = QuadMesh.new()
+		quad.size = Vector2(size, size)
+		quad.material = Palette.ghost_gas()
+		_quads[size] = quad
 	out.draw_pass_1 = quad
 	return out
 

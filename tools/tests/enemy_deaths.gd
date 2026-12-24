@@ -64,7 +64,7 @@ func _check_burning() -> void:
 		for i in burn.mesh.get_surface_count():
 			var mat := burn.mesh.surface_get_material(i) as ShaderMaterial
 			_check("... surface %d can burn and moves with the model" % i,
-				[mat.shader == EnemyBurn.SHADER, mat.get_shader_parameter("use_vat"),
+				[mat.shader in [EnemyBurn.SHADER, GiantClearing._body], mat.get_shader_parameter("use_vat"),
 				mat.get_shader_parameter("vat_texture") != null], [true, true, true])
 		_check("... without flames on it: it only falls to pieces", _view.burning.size(), 0)
 		_world._client_event(["kill", Vector3.ZERO, id, 0, 4, 1])

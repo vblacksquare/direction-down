@@ -33,6 +33,9 @@ godot --headless --path . --export-release "macOS" build/try/0.2.0.zip
 
 Other builds can be named instead: `tools/try_client.sh 0.1.0=path 0.2.0=path`.
 
+A text beside a build with the ending `.md` (`build/try/0.2.0.md`) is what the client shows as new in it: the title on
+the first line, an empty line, then Markdown (headings, lists, bold), as in the message of a release's tag.
+
 ```bash
 tools/try_client.sh --prepare
 ```
@@ -98,7 +101,7 @@ test, `web` and `api`. The command line overrides it: `-- --repo=owner/name`, `-
 `repo` is committed **empty**, and must stay so until the repository exists: a made-up name could be registered by
 anybody, and the client would run what they publish. With no address the client says so on Play, Versions and
 Mods, makes no request and still starts what is installed. A client built by the release workflow gets the
-repository that built it. A client run from the sources takes it from the file or the command line.
+repository its releases go to. A client run from the sources takes it from the file or the command line.
 
 ## What the client reads
 
@@ -121,18 +124,21 @@ A version's release holds `manifest.json`, the game's files under flat names
 A chunk table cuts a `.pck`, also one inside the program, along its file table, and everything else into 1 MiB
 blocks. The client builds a new version from the chunks an installed one already has and asks only for the rest
 with `Range` requests; the whole file's SHA-256 is checked, and a file that does not add up is downloaded whole.
-Between neighbouring builds of the game this is 1.3–4 MB of 270. The download is resumed where it stopped.
+Between builds that differ only in code this is 1.3–4 MB of 270; new models, textures and music are downloaded
+as they are (69 MB of 408 MB installed, from the build of December 23 to the next one, which brought a boss). The download is resumed where it stopped.
 
 ## Releasing
 
-Tag and push; [building.md](building.md#release) says what the workflow does.
+The first time, follow the ten steps of [building.md](building.md#the-first-release). After that, tag and push;
+[building.md](building.md#release) says what the workflow does.
 
 * The game: a tag `v0.2.0`; `v0.2.0-test1` is a test version, shown to players who ask for them.
 * The client: raise `config/version` in `client/project.godot`, then a tag `client-v1.1.0`. A running client
   downloads it beside its data and starts it from the next launch on; if the new one fails to reach its first
   screen twice, the client that offered it is started again.
 
-An annotated tag's message is what players read: the first line is the title, the rest (Markdown) the notes.
+An annotated tag's message is what players read: the first line is the title, the rest (Markdown) the notes. Tag
+with `--cleanup=verbatim`, or git drops the headings (lines that start with `#`).
 
 ```bash
 git tag -a v0.2.0 -m "Ice caves" -m "- a new planet" && git push origin v0.2.0
@@ -147,6 +153,10 @@ repositories are installed from the client's "My mods" tab by `owner/repo`.
 `%APPDATA%\DirectionDownClient` on Windows, `~/Library/Application Support/DirectionDownClient` on macOS,
 `~/.local/share/DirectionDownClient` on Linux: `versions/`, `downloads/` (unfinished), `mods/` and `mods.cfg`
 (shared by all versions), `client/` (newer clients), `logs/`, `backups/`, `client.cfg`.
+
+The client opens in the language chosen in it, else in the one the game's settings name, else in the system's. Settings
+saved before the game spoke English (`version` below 3) mean Russian, in the game as well: an update switches nobody's
+language.
 
 Saves, profile and settings are the game's own and shared by all versions. When a version older than the one played
 last is started, they are copied to `backups/` first. Eight copies are kept; the latest one taken from the newest

@@ -1,9 +1,10 @@
 """Builds the ship's compartment the players stand in between two planets (src/client/ship_bay_view.gd) and exports it
-as one .glb of four mesh nodes, in the measures of src/shared/ship_bay.gd:
+as one .glb of five mesh nodes, in the measures of src/shared/ship_bay.gd:
 
     "bay"     the room: floor, walls with ribs, the window's frame, the sealed door in the back, ceiling and the shaft
     "door_l"  the left half of the hatch in the floor, "door_r" the right one; they slide apart
     "frame"   what a player's board on the wall hangs in: its middle is the origin, it looks at Godot +Z
+    "table"   the chart table on whose top the game raises the land of the next planet (chart_table.gd)
 
     /Applications/Blender.app/Contents/MacOS/Blender --background --factory-startup \
         --python tools/blender/ship_bay.py -- --out mods/core/models [--render picture.png]
@@ -33,6 +34,8 @@ DEEP = 0.5
 HX, HY, H = 8.0, 7.5, 6.5
 HATCH_Y, HATCH = 1.0, 2.2
 SHAFT = 26.0
+# The chart table: where it stands (x, y), half its side, the inner half side of its rim, and the floor of its top.
+TABLE_X, TABLE_Y, TABLE, BED, TOP = 5.1, 2.7, 1.45, 1.27, 0.92
 # The window's opening.
 WX, W0, W1 = 5.7, 0.95, 5.35
 # Ribs stand between the boards.
@@ -226,6 +229,38 @@ def frame():
     return m
 
 
+def table():
+    """A heavy stone table of the room's make: a stepped foot, a waisted stem, leaning legs at the corners as the ribs
+    lean, and a broad top with a pale rim and cut corner blocks, a thread of light under it. Its origin is the floor
+    under its middle."""
+    m = Part("table")
+    box(m, -1.05, 1.05, -1.05, 1.05, 0.0, 0.14, tone=DARK, bevel=0.05)
+    box(m, -0.9, 0.9, -0.9, 0.9, 0.14, 0.24, tone=FACE, bevel=0.04)
+    rings = [[(-h, -h, z), (h, -h, z), (h, h, z), (-h, h, z)] for h, z in ((0.72, 0.22), (0.5, 0.52), (0.92, 0.77))]
+    m.solid(rings[:2], STONE, DARK, 0.04)
+    m.solid(rings[1:], STONE, DARK, 0.04)
+    for sx in (-1, 1):
+        for sy in (-1, 1):
+            low = [(sx * x, sy * y, 0.0) for x, y in ((1.02, 1.02), (1.32, 1.02), (1.32, 1.32), (1.02, 1.32))]
+            high = [(sx * x, sy * y, 0.78) for x, y in ((1.12, 1.12), (1.36, 1.12), (1.36, 1.36), (1.12, 1.36))]
+            m.solid([low, high], STONE, FACE, 0.045)
+    box(m, -1.42, 1.42, -1.42, 1.42, 0.77, 0.9, tone=FACE, bevel=0.035)
+    box(m, -BED - 0.02, BED + 0.02, -BED - 0.02, BED + 0.02, 0.88, TOP, METAL, DEEP, 0)
+    for side in (-1, 1):
+        # The rim: a pale bar on each side, stopping short of the corners.
+        side_box(m, side, BED, TABLE, -1.0, 1.0, 0.88, 1.0, tone=EDGE, bevel=0.03)
+        y = sorted((side * BED, side * TABLE))
+        box(m, -1.0, 1.0, y[0], y[1], 0.88, 1.0, tone=EDGE, bevel=0.03)
+        side_box(m, side, 1.33, 1.37, -1.02, 1.02, 0.72, 0.76, mat=GLOW, bevel=0)
+        y = sorted((side * 1.33, side * 1.37))
+        box(m, -1.02, 1.02, y[0], y[1], 0.72, 0.76, GLOW, bevel=0)
+        for end in (-1, 1):
+            # A corner block, its outer corner cut as the ancients' gates are.
+            c = [(1.04, 1.04), (1.5, 1.04), (1.5, 1.34), (1.34, 1.5), (1.04, 1.5)]
+            m.slab([(x * side, yy * end) for x, yy in c], 0.86, 1.04, STONE, FACE, 0.035)
+    return m
+
+
 def render(path):
     """The room as from behind a player on arrival, with stand-ins for the game's lights, boards and window."""
     def flat(name, color, strength):
@@ -242,6 +277,7 @@ def render(path):
         bpy.context.object.data.materials.append(mat)
 
     scene = bpy.context.scene
+    bpy.data.objects["table"].location = (TABLE_X, TABLE_Y, 0.0)
     template = bpy.data.objects["frame"]
     template.hide_render = True
     board = flat("board", (0.02, 0.022, 0.03), 1.0)
@@ -298,7 +334,8 @@ def main():
     os.makedirs(out_dir, exist_ok=True)
     for obj in list(bpy.data.objects):
         bpy.data.objects.remove(obj, do_unlink=True)
-    objects = [part.make() for part in (bay(), door(-1), door(1), frame())]
+    objects = [part.make() for part in (bay(), door(-1), door(1), frame(), table())]
+    objects[-1].location = (TABLE_X, TABLE_Y, 0.0)
     for o in bpy.context.scene.objects:
         o.select_set(o in objects)
     path = os.path.join(out_dir, "ship_bay.glb")

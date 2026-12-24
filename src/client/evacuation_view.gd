@@ -144,6 +144,9 @@ func prompt(p: Player) -> String:
 		return ""
 	var key := Binds.hint("interact")
 	if Journey.on() and state.stage == "leaving" and p.alive and Evacuation.in_zone(state, p.position):
+		# Nothing is offered while a press would not count as a vote yet.
+		if world.run_time - float(state.leaves_at) < Evacuation.SAME_WISH:
+			return ""
 		return Describe.t("HUD_EVACUATION_VOTE_ON" if (state.get("home", []) as Array).has(p.peer_id)
 			else "HUD_EVACUATION_VOTE_HOME") % key
 	if not Evacuation.can_leave(state, p):

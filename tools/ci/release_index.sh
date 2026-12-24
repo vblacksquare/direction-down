@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# CI only (needs gh and GH_TOKEN): the `index` release holds versions.json, mods.json and the mod packs the client
+# CI only (needs gh, GH_TOKEN and GH_REPO, where releases go): the `index` release holds versions.json, mods.json and the mod packs the client
 # reads.
 #   release_index.sh fetch <dir>     brings the two lists into <dir>; nothing if there is no index yet
 #   release_index.sh publish <dir>   creates the index release if there is none and uploads <dir>, the lists last

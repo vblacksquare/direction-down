@@ -4,7 +4,7 @@ class_name ModScaffold
 
 const TEMPLATE := "res://templates/mod-template"
 ## Files of the template that name the mod.
-const NAMED := ["mod.json", "main.gd", "lang/ru.json", "README.md"]
+const NAMED := ["mod.json", "main.gd", "lang/ru.json", "lang/en.json", "README.md"]
 
 
 ## "" when made, else why not.

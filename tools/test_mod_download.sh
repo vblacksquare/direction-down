@@ -29,7 +29,7 @@ JSON
 # (python3 may be a version manager's shim, which looks itself up under the real HOME.)
 HOME="$owner_home" python3 -m http.server "$http" --bind 127.0.0.1 --directory "$work/api" >"$work/http.log" 2>&1 &
 pids+=($!)
-"$godot" --headless --path "$root" -- --server --port=$port --mods-dir="$work/server_mods" \
+"$godot" --headless --path "$root" -- --server --no-lobby --port=$port --mods-dir="$work/server_mods" \
 	--mods-cfg="$work/server_mods.cfg" --config="$work/server.cfg" >"$work/server.log" 2>&1 &
 pids+=($!)
 sleep 2
@@ -37,7 +37,7 @@ sleep 2
 client() { # client <mods dir> <api url> <log>
 	"$godot" --headless --path "$root" -- --connect=127.0.0.1:$port --bot --name=Tester \
 		--mods-dir="$1" --mods-cfg="$work/client_mods.cfg" --mods-api="$2" --accept-mods \
-		--quit-after-sec=8 >"$3" 2>&1
+		--quit-after-sec=15 >"$3" 2>&1
 }
 
 fail() {

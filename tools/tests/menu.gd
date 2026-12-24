@@ -108,8 +108,27 @@ func _run() -> void:
 	await _frames(2)
 	_check("the stage is back with the menu", menu.stage != null and menu.select.stage == menu.stage, true)
 	_check("... with the chosen character on it", _on_stage(menu.stage), ["walker", true])
+	await _check_vista(menu.stage)
 	print("[test] menu: %s" % ("ok" if _failed == 0 else "%d failed" % _failed))
 	get_tree().quit(1 if _failed > 0 else 0)
+
+
+## The far pieces come once they are read, stand still with motion in menus off, and give way to a mod's own scene.
+func _check_vista(stage: MenuStage) -> void:
+	var vista := stage._vista
+	for i in 600:
+		if vista.settled():
+			break
+		await get_tree().process_frame
+	_check("the far pieces stand behind the menu", [vista.settled(), vista.get_node_or_null("Window") != null], [true, true])
+	Settings.values.menu_motion = false
+	await _frames(2)
+	var at := vista._drift
+	await _frames(5)
+	_check("... and nothing creeps with motion in menus off", vista._drift, at)
+	Settings.values.menu_motion = true
+	stage.replace_scene(Node3D.new(), true)
+	_check("a mod's scene takes their place", vista.is_visible_in_tree(), false)
 
 
 ## The throw shown off runs on two clocks: its own and that of the hand bringing the spear back. After a long frame the

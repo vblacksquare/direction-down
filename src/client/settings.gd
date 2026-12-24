@@ -6,7 +6,7 @@ class_name Settings
 ## Test switch: --settings=PATH reads and writes another file. Bots and --write-movie recordings
 ## without it use the defaults and save nothing, so tests don't depend on the user's settings.
 
-const VERSION := 2
+const VERSION := 3
 const DEFAULT_PATH := "user://settings.cfg"
 ## name -> [section, default, min, max, step]; min, max and step only for numbers.
 ## The order is the order of the settings menu. The "graphics" ones are what Graphics presets set (the
@@ -84,6 +84,9 @@ const SCHEMA := {
 	"volumetric_fog": ["graphics", true],
 	"bloom": ["graphics", true],
 	"render_scale": ["graphics", 1.0, 0.5, 1.0, 0.05],
+	# DynamicResolution: the 3D scale goes down from render_scale while the card cannot hold target_fps.
+	"dynamic_resolution": ["graphics", false],
+	"target_fps": ["graphics", 60, 30, 240, 6],
 	# Graphics.MSAA: off, 2x, 4x.
 	"antialiasing": ["graphics", 2, 0, 2, 1],
 	"outlines": ["graphics", true],
@@ -175,6 +178,8 @@ static func load_file(p: String = "") -> void:
 	if read_only:
 		return
 	var cfg := ConfigFile.new()
+	if not FileAccess.file_exists(path):
+		_start_for_machine()
 	if cfg.load(path) != OK:
 		return
 	# Version 2 added the graphics settings; what a version 1 file lacks keeps its default, today's look.
@@ -194,8 +199,24 @@ static func load_file(p: String = "") -> void:
 	if cfg.has_section("pad_keys"):
 		for action in cfg.get_section_keys("pad_keys"):
 			pad_bindings[action] = str(cfg.get_value("pad_keys", action))
+	# Before version 3 the game spoke Russian only: whoever has played it so is not switched to the system's language.
+	if version < 3 and values.language == "":
+		values.language = Mods.MAIN_LANGUAGE
 	offered = bool(cfg.get_value("meta", "access_offered", false))
 	_apply_calm()
+
+
+## With no settings saved yet the graphics start with the preset that suits the machine (MachinePreset). Nothing a
+## player has chosen is ever changed: a file that is there, whatever it holds, is taken as it is.
+static func _start_for_machine() -> void:
+	# Recordings keep the default look on every machine.
+	if not Graphics.has_renderer() or Net.has_arg("autoplay"):
+		return
+	var id := MachinePreset.detect()
+	var preset := Graphics.preset_values(id)
+	for name: String in preset:
+		values[name] = preset[name]
+	print("[client] first start: the %s graphics preset for %s" % [id, RenderingServer.get_video_adapter_name()])
 
 
 static func save() -> void:

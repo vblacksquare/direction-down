@@ -5,6 +5,8 @@
 #
 # Usage: tools/release_local.sh OUT VERSION=BUILD [VERSION=BUILD ...] [--serve[=PORT]]
 #   BUILD: an exported game: its folder (Windows, Linux or macOS), or the macOS .zip. Oldest version first.
+#   What the client shows as new in it: a file beside it with the ending .md, laid out as the message of a tag (the
+#   title on the first line, an empty line, Markdown).
 # Example, two neighbouring builds:
 #   tools/release_local.sh build/try 0.1.0=build/export/windows-old 0.2.0=build/export/windows --serve
 set -euo pipefail
@@ -59,7 +61,13 @@ for pair in "${builds[@]}"; do
 	build=${pair#*=}
 	build=$(cd "$(dirname "$build")" && pwd -P)/$(basename "$build")
 	platform=$(platform_of "$build")
-	tool make_release --version="$version" --out="$repo/v$version" --index="$repo/index" "--$platform=$build"
+	words=()
+	if [ -s "${build%.zip}.md" ]; then
+		sed 1d "${build%.zip}.md" >"$out/.notes.md"
+		words=(--title="$(head -n 1 "${build%.zip}.md")" --notes="$out/.notes.md")
+	fi
+	tool make_release --version="$version" --out="$repo/v$version" --index="$repo/index" "--$platform=$build" \
+		${words[@]+"${words[@]}"}
 	if [ -n "$previous" ]; then
 		tool measure_update --old="$repo/v$previous" --new="$repo/v$version" | grep measure_update
 	fi

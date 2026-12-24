@@ -178,7 +178,9 @@ func _bar_parts(view: EnemyView, bars: EnemyBars, camera: Camera3D) -> void:
 	_part("build()", func() -> void: bars.build(from, false))
 	_part("build() with regroup", func() -> void: bars.build(from, true))
 	bars.bars = bars.build(from, false)
-	_part("_place()", func() -> void: bars._place(camera, false, 1.0 / 60.0))
+	_part("_place()", func() -> void:
+		bars._placed.clear()
+		bars._place(camera, false, 1.0 / 60.0))
 
 
 func _part(name: String, work: Callable) -> void:

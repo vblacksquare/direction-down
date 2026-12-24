@@ -11,6 +11,9 @@ permissions:
 
 env:
   GODOT_VERSION: 4.8-stable
+  # Where releases are published (`gh` reads it by itself): here, or in the repository the variable RELEASES_REPO
+  # names, so that this one can stay private (docs/building.md, "The first release").
+  GH_REPO: ${{ vars.RELEASES_REPO || github.repository }}
 
 # One release at a time: each reads the index, adds itself and puts it back.
 concurrency:
@@ -18,7 +21,26 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  # Said at once, not after an hour of tests.
+  where:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    env:
+      GH_TOKEN: ${{ secrets.RELEASES_TOKEN }}
+    steps:
+      - name: The other repository can be written to
+        if: ${{ vars.RELEASES_REPO }}
+        run: |
+          set -euo pipefail
+          [ -n "$GH_TOKEN" ] || { echo "RELEASES_REPO is $GH_REPO: add the secret RELEASES_TOKEN" >&2; exit 1; }
+          [ "$(gh api "repos/$GH_REPO" --jq .permissions.push)" != false ] \
+            || { echo "RELEASES_TOKEN may not write to $GH_REPO" >&2; exit 1; }
+          # A release stands on a commit.
+          gh api "repos/$GH_REPO/commits?per_page=1" >/dev/null \
+            || { echo "$GH_REPO is empty: create a README in it" >&2; exit 1; }
+
   checks:
+    needs: where
     uses: ./.github/workflows/ci.yml
 
   game:
@@ -71,7 +93,7 @@ jobs:
           tar -C build/export/server -czf "$out/direction-down-$GITHUB_REF_NAME-linux-server.tar.gz" .
       - name: Files for the client
         env:
-          GH_TOKEN: ${{ github.token }}
+          GH_TOKEN: ${{ vars.RELEASES_REPO && secrets.RELEASES_TOKEN || github.token }}
         run: |
           set -euo pipefail
           tools/ci/release_notes.sh
@@ -95,7 +117,7 @@ jobs:
           test -s build/index/mods.json
       - name: Publish the GitHub release
         env:
-          GH_TOKEN: ${{ github.token }}
+          GH_TOKEN: ${{ vars.RELEASES_REPO && secrets.RELEASES_TOKEN || github.token }}
         run: |
           set -euo pipefail
           kind=()
@@ -130,8 +152,8 @@ jobs:
           # The client compares the index with its own version: they must be the same, or it updates for ever.
           grep -qxF "config/version=\"$version\"" client/project.godot \
             || { echo "client/project.godot does not say version $version" >&2; exit 1; }
-          # A released client reads the repository that released it.
-          jq --arg repo "$GITHUB_REPOSITORY" '.repo = $repo' client/github.json >build-github.json
+          # A released client reads the repository its releases are in.
+          jq --arg repo "$GH_REPO" '.repo = $repo' client/github.json >build-github.json
           mv build-github.json client/github.json
           client/sync.sh
           "$GODOT" --headless --path client --import
@@ -145,7 +167,7 @@ jobs:
           export_preset "macOS" macos/direction-down-client.zip
       - name: Publish the GitHub release
         env:
-          GH_TOKEN: ${{ github.token }}
+          GH_TOKEN: ${{ vars.RELEASES_REPO && secrets.RELEASES_TOKEN || github.token }}
         run: |
           set -euo pipefail
           tools/ci/release_notes.sh

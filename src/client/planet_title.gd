@@ -8,6 +8,8 @@ extends CanvasLayer
 const LAYER := 0
 ## Where the name stands, as a share of the screen's height.
 const TOP := 0.19
+## On a low canvas, higher: the captions of sounds and the newcomer's lines come up from below.
+const TOP_LOW := 0.12
 ## Seconds: when the name begins to come, when the line under it does, how long either takes, when all of it begins to
 ## go and how long that takes. The loading screen is gone after about 0.75.
 const NAME_AT := 0.7
@@ -17,6 +19,10 @@ const GO_AT := 6.2
 const GO := 1.3
 ## The stroke between them, pixels.
 const STROKE := Vector2(300.0, 5.0)
+## The name is no wider than the screen less this on either side, where the HUD's corners are; never smaller than
+## SMALLEST.
+const CORNER := 210.0
+const SMALLEST := 48
 
 var stage_line: Label
 var title: Label
@@ -25,6 +31,7 @@ var _box: VBoxContainer
 var _rule: InkRule
 var _at := 0
 var _time := 0.0
+var _size := 0
 
 
 ## Announces the planet of the level just built. Null if it has no name, or a mod does it its own way.
@@ -85,6 +92,7 @@ func area() -> Rect2:
 ## Moves everything on by `delta` real seconds.
 func advance(delta: float) -> void:
 	_time += delta
+	_fit()
 	stage_line.modulate.a = _come(NAME_AT)
 	title.modulate.a = _come(NAME_AT)
 	_rule.modulate.a = _come((NAME_AT + LINE_AT) * 0.5)
@@ -92,6 +100,22 @@ func advance(delta: float) -> void:
 	_box.modulate.a = 1.0 - smoothstep(GO_AT, GO_AT + GO, _time)
 	if _time >= GO_AT + GO:
 		queue_free()
+
+
+## A long name on a small screen is set smaller, so that no corner of the HUD lies over it.
+func _fit() -> void:
+	if not title.is_inside_tree():
+		return
+	if _size == 0:
+		_size = title.get_theme_font_size("font_size")
+	var wide := title.get_theme_font("font").get_string_size(title.text, HORIZONTAL_ALIGNMENT_LEFT, -1, _size).x
+	var screen := title.get_viewport_rect().size
+	_box.anchor_top = TOP_LOW if screen.y < 560.0 else TOP
+	_box.anchor_bottom = _box.anchor_top
+	var room := screen.x - 2.0 * CORNER
+	var size := _size if wide <= room else maxi(SMALLEST, int(_size * room / wide))
+	if size != title.get_theme_font_size("font_size"):
+		title.add_theme_font_size_override("font_size", size)
 
 
 func _come(from: float) -> float:

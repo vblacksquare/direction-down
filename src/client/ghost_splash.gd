@@ -11,6 +11,9 @@ const DRY := 0.24
 const SIZE := 1.4
 const DROPS := 26
 
+## The corners of the quad, the same for every splash.
+static var _quad: ImmediateMesh
+
 var _look: ShaderMaterial
 var _time := 0.0
 
@@ -39,14 +42,15 @@ func _build(dir: Vector3, power: float) -> void:
 	_look.set_shader_parameter("seed", randf() * 20.0)
 	material_override = _look
 	cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	# The shader turns it to the camera: all it needs is the corners.
-	var im := ImmediateMesh.new()
-	im.surface_begin(Mesh.PRIMITIVE_TRIANGLES)
-	for corner: Vector2 in [Vector2(-1, -1), Vector2(1, -1), Vector2(1, 1), Vector2(-1, -1), Vector2(1, 1), Vector2(-1, 1)]:
-		im.surface_set_uv(corner)
-		im.surface_add_vertex(Vector3(corner.x, corner.y, 0.0) * size)
-	im.surface_end()
-	mesh = im
+	# The shader turns it to the camera and gives it its size: all it needs is the corners.
+	if _quad == null:
+		_quad = ImmediateMesh.new()
+		_quad.surface_begin(Mesh.PRIMITIVE_TRIANGLES)
+		for corner: Vector2 in [Vector2(-1, -1), Vector2(1, -1), Vector2(1, 1), Vector2(-1, -1), Vector2(1, 1), Vector2(-1, 1)]:
+			_quad.surface_set_uv(corner)
+			_quad.surface_add_vertex(Vector3(corner.x, corner.y, 0.0) * SIZE)
+		_quad.surface_end()
+	mesh = _quad
 	custom_aabb = AABB(Vector3.ONE * -1.5 * size, Vector3.ONE * 3.0 * size)
 	var drops := GhostLightning.drop_burst(self, roundi(DROPS * power), Vector3.UP * 0.5 - dir, 75.0,
 		Vector2(2.0, 6.5) * power)

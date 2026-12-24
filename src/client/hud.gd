@@ -35,6 +35,7 @@ const SMALL_CANVAS := 560.0
 const PICKUP_TEXT := 300.0
 ## Toasts on screen at once: the older ones make way.
 const TOASTS_MOST := 3
+const TOASTS_WIDE := 600.0
 
 var world: World
 var _gold_label: Label
@@ -348,7 +349,7 @@ func _ready() -> void:
 	_toasts = VBoxContainer.new()
 	_toasts.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_pin(_toasts, Control.PRESET_CENTER_TOP, Vector2(-300, 96))
-	_toasts.custom_minimum_size = Vector2(600, 0)
+	_toasts.custom_minimum_size = Vector2(TOASTS_WIDE, 0)
 	root.add_child(_toasts)
 
 	var crosshair := Control.new()
@@ -407,7 +408,7 @@ func _ready() -> void:
 	root.add_child(_first_hints)
 
 	_captions = Captions.new()
-	_pin(_captions, Control.PRESET_CENTER_BOTTOM, Vector2(0, -200), Control.GROW_DIRECTION_BOTH, Control.GROW_DIRECTION_BEGIN)
+	_pin(_captions, Control.PRESET_CENTER_BOTTOM, Vector2(0, -132), Control.GROW_DIRECTION_BOTH, Control.GROW_DIRECTION_BEGIN)
 	root.add_child(_captions)
 
 	_sheet = StatSheet.new()
@@ -559,8 +560,19 @@ func _arrange_items(top: float, vitals: Control) -> float:
 	return top + high * _items_box.scale.y
 
 
-## Under the bars at the top centre: the messages.
+## Under the bars at the top centre: the messages. The way off and the flight keep to the room between the corners,
+## as the boss's health does, and take a second line rather than run under the clock.
 func _arrange_top() -> void:
+	var timer: Control = (_parts["timer"] as HudPart).control
+	var corner := _root.size.x - minf(_minimap.position.x, timer.position.x)
+	var room := clampf(_root.size.x - 2.0 * corner - 16.0, 200.0, EvacuationBar.WIDTH)
+	for bar: Control in [_evacuation_bar, _flight_bar]:
+		if bar.visible and bar.custom_minimum_size.x != room:
+			bar.custom_minimum_size.x = room
+			bar.offset_left = 0.0
+			bar.offset_right = 0.0
+		if bar.visible:
+			bar.offset_bottom = bar.offset_top  # as tall as its lines, however many they are now
 	var below := 96.0
 	for c: Control in [_boss_bar, _evacuation_bar, _flight_bar]:
 		if c.visible:
@@ -571,12 +583,20 @@ func _arrange_top() -> void:
 		below = sea.under(below)
 	if not (_parts["toasts"] as HudPart).moved():
 		_drop_to(_toasts, below)
+		# Between the team and the minimap, not under them.
+		var wide := clampf(_root.size.x - 2.0 * (Minimap.SIDE + 40.0), 300.0, TOASTS_WIDE)
+		_toasts.custom_minimum_size.x = wide
+		_toasts.offset_left = -wide * 0.5
+		_toasts.offset_right = wide * 0.5
 
 
 ## Over the bottom middle, from below: the newcomer's hint, the picked up card, the captions of sounds.
 func _arrange_bottom(vitals: Control) -> void:
 	var canvas := _root.size
 	var pick_top := 0.0
+	# A small screen has no room for both what to press now and a lesson: the lesson steps aside.
+	var lesson := _first_hints.visible and not (canvas.y < SMALL_CANVAS and _hint.visible)
+	_first_hints.modulate.a = 1.0 if lesson or not _first_hints.visible else 0.0
 	if not (_parts["pickup"] as HudPart).moved():
 		# A small canvas has no room for the whole band: only the name and the rarity, over the abilities.
 		var cramped := canvas.y < SMALL_CANVAS
@@ -588,26 +608,31 @@ func _arrange_bottom(vitals: Control) -> void:
 		var wide := _pickup.get_combined_minimum_size().x
 		if cramped:
 			# Beside the health, under the crosshair.
-			_lift(_pickup, -(_abilities.size.y + 18.0))
+			var low := -(_abilities.size.y + 18.0)
+			if lesson:
+				low = minf(low, _first_hints.position.y - canvas.y - 4.0)
+			_lift(_pickup, low)
 			_slide(_pickup, roundf(gap.x + wide * 0.5 - canvas.x * 0.5))
 		else:
 			# Out of the fight: between the corners if it fits, else over them.
 			var fits := wide <= gap.y - gap.x
 			var low := -20.0 if fits else -(maxf(vitals.size.y, _abilities.size.y) + 16.0)
-			if _first_hints.visible:
+			if lesson:
 				low = minf(low, _first_hints.position.y - canvas.y - 16.0)
 			_lift(_pickup, low)
 			_slide(_pickup, _into(gap, wide) if fits else 0.0)
 		if _pickup.visible:
 			pick_top = _pickup.position.y - canvas.y - 8.0
 	if not (_parts["captions"] as HudPart).moved():
+		_captions.most = 2 if canvas.y < SMALL_CANVAS else Captions.MOST  # four would pile into the notices
 		# Over the picked up card's band; on a small canvas over the hint, clear of the crosshair.
-		var low := -200.0
+		var low := -132.0  # under the hero's feet, not across their body
 		if canvas.y < SMALL_CANVAS:
-			low = -(maxf(vitals.size.y, _abilities.size.y) + 30.0)
-			if _first_hints.visible:
+			# The key prompt stands under the crosshair: with one up the captions lie low, clear of it.
+			low = -(maxf(vitals.size.y, _abilities.size.y) + (4.0 if _hint.visible else 30.0))
+			if lesson:
 				low = _first_hints.position.y - canvas.y - 4.0
-		_lift(_captions, minf(low, pick_top) if canvas.y >= SMALL_CANVAS else low)
+		_lift(_captions, minf(low, pick_top))
 
 
 ## The bar is as wide as what is on it, up to seven slots, where it wraps: what is left of the bottom is free.
@@ -1121,6 +1146,9 @@ func pickup(def: ItemDef) -> void:
 		_pickup_text.get_theme_font_size("font_size")).x > PICKUP_TEXT
 	_pickup_text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART if long else TextServer.AUTOWRAP_OFF
 	_pickup_text.custom_minimum_size.x = PICKUP_TEXT if long else 0.0
+	# A wrapped label's height is that of the width it has now: left at none, the first long text makes a tower.
+	_pickup_text.size.x = _pickup_text.custom_minimum_size.x
+	_pickup_text.update_minimum_size()
 	_pickup.visible = true
 	_pickup.modulate.a = 1.0
 	_pickup.reset_size()
@@ -1287,6 +1315,7 @@ func toast(text: String, color: Color = UiStyle.bone) -> void:
 	label.add_theme_constant_override("outline_size", 5)
 	label.text = words
 	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART  # the column narrows on a small screen
 	label.set_meta("words", words)
 	label.set_meta("times", 1)
 	_toasts.add_child(label)
@@ -1304,11 +1333,16 @@ func _fade_toast(label: Label) -> void:
 	label.set_meta("tween", tw)
 
 
-## News wait while the planet's name is across the sky, and the enemies' names keep clear of it.
+## News wait while the planet's name is across the sky or the character sheet lies over their place, and the
+## enemies' names keep clear of the planet's.
 func _update_under_title() -> void:
 	var title := world.get_node_or_null("PlanetTitle") as PlanetTitle
 	enemy_bars.keep_clear = title.area() if title else Rect2()
-	var wait := title != null
+	# A trader's panel stands where the bars of the top and the strip of items are.
+	var trading := has_node("TradePanel")
+	for bar: Control in [_boss_bar, _evacuation_bar, _flight_bar, _items_box]:
+		bar.modulate.a = 0.0 if trading else 1.0
+	var wait := title != null or _sheet.visible or trading
 	_toasts.modulate.a = 0.0 if wait else 1.0
 	for c: Node in _toasts.get_children():
 		var tw: Tween = c.get_meta("tween", null)
@@ -1333,6 +1367,11 @@ func add_ending(screen: EndingScreen) -> void:
 	screen.held = func() -> bool: return menu_open or console_open
 	_root.add_child(screen)
 	_root.move_child(screen, run_screen.get_index())
+
+
+## Whether a run's ending plays over the picture, before its results.
+func film_playing() -> bool:
+	return _ending and not run_screen.visible
 
 
 func end_ending() -> void:

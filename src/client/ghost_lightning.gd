@@ -39,6 +39,10 @@ const MAX_PULL := 2.5
 const COLOR := Color(0.3, 0.85, 1.0)  # of the drops
 const SHADER := preload("res://src/client/ghost_lightning.gdshader")
 
+## The same for every burst of drops: made once, not at every hit.
+static var _drop: SphereMesh
+static var _shrink: Curve
+
 var _look: ShaderMaterial
 var _color: Variant = null  # a mod's, or null
 var _hand: Callable  # () -> Vector3, where the hand is now; may be invalid
@@ -240,17 +244,18 @@ static func drop_burst(parent: Node3D, count: int, dir: Vector3, spread: float, 
 	p.gravity = Vector3(0.0, -14.0, 0.0)
 	p.scale_amount_min = 0.5
 	p.scale_amount_max = 1.4
-	var shrink := Curve.new()
-	shrink.add_point(Vector2(0.0, 1.0))
-	shrink.add_point(Vector2(1.0, 0.0))
-	p.scale_amount_curve = shrink
-	var drop := SphereMesh.new()
-	drop.radius = 0.03
-	drop.height = 0.06
-	drop.radial_segments = 8
-	drop.rings = 4
-	drop.material = Palette.unshaded(COLOR)
-	p.mesh = drop
+	if _drop == null:
+		_shrink = Curve.new()
+		_shrink.add_point(Vector2(0.0, 1.0))
+		_shrink.add_point(Vector2(1.0, 0.0))
+		_drop = SphereMesh.new()
+		_drop.radius = 0.03
+		_drop.height = 0.06
+		_drop.radial_segments = 8
+		_drop.rings = 4
+		_drop.material = Palette.unshaded(COLOR)
+	p.scale_amount_curve = _shrink
+	p.mesh = _drop
 	p.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	parent.add_child(p)
 	return p

@@ -180,6 +180,12 @@ func _check_screen() -> void:
 	_check("records are read", _said(page, "Объект не разумен"), true)
 	_check("... with no stage", page._stage.visible, false)
 	_check("... an unfound one is blank", _entry(page, "return").text, JournalScreen.BLANK)
+	page.show_tab("creatures")
+	page.pad_tab(-1)
+	_check("the shoulder buttons go round the tabs, past the cards", page.tab, "records")
+	page.pad_tab(1)
+	_check("... and back, the tab lit and focused", [page.tab, page.get_viewport().gui_get_focus_owner().text],
+		["creatures", (page._tabs.creatures as Button).text])
 	page.show_tab("places")
 	_check("places: planets by themselves", [_entry(page, "planet_first").text, _entry(page, "altar_blood").text],
 		["Тихие Равнины", JournalScreen.BLANK])

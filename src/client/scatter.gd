@@ -25,12 +25,18 @@ const MAX_JOBS := 6
 ## Side of a patch of grass, metres (a whole number of them fits a chunk).
 const PATCH := 1.25
 ## The layers of the carpet, from the far one to the near one: blades per square metre, blade width (m), segments of
-## a blade, and the distances between which its blades end.
+## a blade, and the distances between which its blades end. "tile": the layer of a chunk is cut into squares of this
+## side (m), each shown only while some of its blades can be: the near layer's blades end at 16 m, and drawn by whole
+## chunks most of its vertices would belong to blades that have ended.
 const GRASS := [
 	{"blades": 16.0, "width": 0.075, "segments": 1, "from": 38.0, "to": 82.0},
 	{"blades": 44.0, "width": 0.045, "segments": 2, "from": 16.0, "to": 40.0},
-	{"blades": 90.0, "width": 0.03, "segments": 3, "from": 7.0, "to": 16.0},
+	{"blades": 90.0, "width": 0.03, "segments": 3, "from": 7.0, "to": 16.0, "tile": 10.0},
 ]
+## Metres by which the camera may be nearer to a tile of grass than the player the tiles are chosen round.
+const CAMERA_SLACK := 4.0
+## Metres the player moves before the layers in range are told anew.
+const DETAIL_STEP := 0.5
 ## Different patches of every layer, so the same blades do not repeat side by side.
 const PATCH_VARIANTS := 3
 ## Tufts along the side of a patch, and how far its blades are pulled to the middle of their tuft (0..1).
@@ -65,6 +71,8 @@ var _half := 0.0
 var _grass_share := 1.0
 var _other_share := 1.0
 var _reach := 1.0
+## Where the player was when the layers in range were last told.
+var _detail_at := Vector3.INF
 var _clumps := 0.0
 
 
@@ -138,7 +146,8 @@ func follow(p: Vector3) -> void:
 		if _chunk_centre(key).distance_to(Vector2(p.x, p.z)) <= _keep_radius():
 			_instantiate(key, job.out[0])
 			built += 1
-	_update_detail(p)
+	if built > 0 or p.distance_squared_to(_detail_at) > DETAIL_STEP * DETAIL_STEP:
+		_update_detail(p)
 
 
 ## Builds everything round `p` at once (tests; on the calling thread).
@@ -165,7 +174,7 @@ func visible_count(p: Vector3) -> int:
 	for key: Vector2i in _chunks:
 		var dist := _chunk_centre(key).distance_to(Vector2(p.x, p.z))
 		for entry: Array in _chunks[key]:
-			if dist - CHUNK * 0.7 < float(entry[1]):
+			if _shown(entry, dist, p):
 				total += (entry[0] as MultiMeshInstance3D).multimesh.instance_count
 	return total
 
@@ -215,12 +224,27 @@ func _start_job(key: Vector2i) -> void:
 	_pending[key] = {"task": task, "out": out}
 
 
-## Hides the detail layers (and whole chunks) that are out of range of the player.
+## Hides the detail layers (and whole chunks and tiles) that are out of range of the player.
 func _update_detail(p: Vector3) -> void:
+	_detail_at = p
 	for key: Vector2i in _chunks:
 		var dist := _chunk_centre(key).distance_to(Vector2(p.x, p.z))
 		for entry: Array in _chunks[key]:
-			(entry[0] as MultiMeshInstance3D).visible = dist - CHUNK * 0.7 < float(entry[1])
+			(entry[0] as MultiMeshInstance3D).visible = _shown(entry, dist, p)
+
+
+## Whether an entry of _chunks, of a chunk whose middle is `far` from the player at `p`, has anything in range.
+func _shown(entry: Array, far: float, p: Vector3) -> bool:
+	var reach := float(entry[1])
+	if entry.size() < 3:
+		return far - CHUNK * 0.7 < reach
+	reach += CAMERA_SLACK
+	# No tile of a chunk this far can be in range (half its diagonal is under 0.71 of its side).
+	if far - CHUNK * 0.71 >= reach:
+		return false
+	var tile: Rect2 = entry[2]
+	var at := Vector2(p.x, p.z)
+	return at.distance_squared_to(at.clamp(tile.position, tile.end)) < reach * reach
 
 
 # --- Streaming ---------------------------------------------------------------
@@ -255,7 +279,7 @@ func _chunk_centre(key: Vector2i) -> Vector2:
 
 
 ## The instance data of one chunk (a pure function of the layout and the seed; runs on a worker thread):
-## group name -> [mesh, floats (16 per instance), material key, range in metres].
+## group name -> [mesh, floats (16 per instance), material key, range in metres, and for a tile of grass its square].
 func _compute_chunk(key: Vector2i) -> Dictionary:
 	var x0 := -_half + key.x * CHUNK
 	var z0 := -_half + key.y * CHUNK
@@ -298,12 +322,17 @@ func _instantiate(key: Vector2i, groups: Dictionary) -> void:
 		var data: Array = groups[g]
 		if data[1].is_empty():
 			continue
-		made.append([_instance_node(data[0], data[1], data[2], x0, z0), data[3]])
+		if data.size() > 4:
+			var tile: Rect2 = data[4]
+			made.append([_instance_node(data[0], data[1], data[2], tile), data[3], tile])
+		else:
+			made.append([_instance_node(data[0], data[1], data[2], Rect2(x0, z0, CHUNK, CHUNK)), data[3]])
 	_chunks[key] = made
 
 
-## The MultiMeshInstance3D of one group of instances: `buf` holds 16 floats each (transform and colour).
-func _instance_node(mesh: Mesh, buf: PackedFloat32Array, kind: String, x0: float, z0: float) -> MultiMeshInstance3D:
+## The MultiMeshInstance3D of one group of instances in the square `area`: `buf` holds 16 floats each (transform
+## and colour).
+func _instance_node(mesh: Mesh, buf: PackedFloat32Array, kind: String, area: Rect2) -> MultiMeshInstance3D:
 	var mm := MultiMesh.new()
 	mm.transform_format = MultiMesh.TRANSFORM_3D
 	mm.use_colors = true
@@ -314,7 +343,8 @@ func _instance_node(mesh: Mesh, buf: PackedFloat32Array, kind: String, x0: float
 	mmi.multimesh = mm
 	mmi.material_override = _materials[kind]
 	mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	mmi.custom_aabb = AABB(Vector3(x0 - 2.0, -10.0, z0 - 2.0), Vector3(CHUNK + 4.0, 60.0, CHUNK + 4.0))
+	mmi.custom_aabb = AABB(Vector3(area.position.x - 2.0, -10.0, area.position.y - 2.0),
+		Vector3(area.size.x + 4.0, 60.0, area.size.y + 4.0))
 	add_child(mmi)
 	return mmi
 
@@ -386,8 +416,15 @@ func _scatter_grass(x0: float, z0: float, groups: Dictionary) -> void:
 			var variant := int(_rand(ci, cj, 11) * PATCH_VARIANTS)
 			for l in GRASS.size():
 				var group := "grass%d_%d" % [l, variant]
+				var tile: float = GRASS[l].get("tile", 0.0)
+				var square := Vector2i.ZERO
+				if tile > 0.0:
+					square = Vector2i(floori((x - x0) / tile), floori((z - z0) / tile))
+					group += "_%d_%d" % [square.x, square.y]
 				if not groups.has(group):
 					groups[group] = [_meshes["grass%d" % l][variant], PackedFloat32Array(), "grass%d" % l, float(GRASS[l].to) * _reach]
+					if tile > 0.0:
+						groups[group].append(Rect2(Vector2(x0, z0) + Vector2(square) * tile, Vector2(tile, tile)))
 				var buf: PackedFloat32Array = groups[group][1]
 				buf.append_array(PackedFloat32Array([c, 0.0, s, x, gx * c - gz * s, 1.0, gx * s + gz * c, y, -s, 0.0, c, z,
 					1.0, 1.0, 1.0, 1.0]))
