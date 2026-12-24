@@ -24,12 +24,15 @@ static func warning() -> RefCounted:
 
 class Lamp:
 	extends Node3D
+	## How bright the disc under the beam is.
+	const POOL_ENERGY := 0.22
 	var entity: Dictionary
 	var _world: World
 	var _head: Node3D
 	var _light: SpotLight3D
 	var _cone: MeshInstance3D
 	var _beam: ShaderMaterial
+	var _pool: Decal
 	var _lens: StandardMaterial3D
 	var _called := -1.0e9
 	var _color := Watch.COLD
@@ -72,7 +75,39 @@ class Lamp:
 		_cone.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		_cone.top_level = true
 		add_child(_cone)
+		# Where the beam stands: a soft disc laid over whatever is there (ground, stairs, a roof), so that its edge is
+		# read from the street and one can step out of it.
+		_pool = Decal.new()
+		_pool.size = Vector3(Watch.RADIUS * 2.3, 7.0, Watch.RADIUS * 2.3)
+		_pool.texture_albedo = _disc(false)
+		_pool.texture_emission = _disc(true)
+		_pool.albedo_mix = 0.0
+		_pool.emission_energy = POOL_ENERGY
+		_pool.distance_fade_enabled = true
+		_pool.distance_fade_begin = 110.0
+		_pool.distance_fade_length = 30.0
+		_pool.top_level = true
+		add_child(_pool)
 		_called = float(entity.get("state", {}).get("lock_at", -1.0e9))
+
+	## The beam's footprint: nearly even, a little brighter before the rim, and gone softly just past it. As a mask
+	## its alpha carries the shape, as a light its grey does.
+	static func _disc(light: bool) -> GradientTexture2D:
+		var ramp := Gradient.new()
+		ramp.offsets = PackedFloat32Array([0.0, 0.66, 0.82, 1.0])
+		var levels := [0.5, 0.62, 0.8, 0.0]
+		var colors := PackedColorArray()
+		for v: float in levels:
+			colors.append(Color(v, v, v, 1.0) if light else Color(1, 1, 1, v))
+		ramp.colors = colors
+		var out := GradientTexture2D.new()
+		out.gradient = ramp
+		out.width = 128
+		out.height = 128
+		out.fill = GradientTexture2D.FILL_RADIAL
+		out.fill_from = Vector2(0.5, 0.5)
+		out.fill_to = Vector2(1.0, 0.5)
+		return out
 
 	func _process(delta: float) -> void:
 		if _world == null or _world.level == null or _world.level.layout == null:
@@ -96,9 +131,11 @@ class Lamp:
 		var side := dir.cross(Vector3.UP).normalized()
 		var shape := Basis(side * across, -dir * length, side.cross(-dir).normalized() * across)
 		_cone.global_transform = Transform3D(shape, from + dir * (length * 0.5))
+		_pool.global_position = at
 		var want := Watch.RED if Watch.locked(state, time) else Watch.COLD
 		_color = _color.lerp(want, minf(delta * 8.0, 1.0))
 		_light.light_color = _color
+		_pool.modulate = _color
 		_lens.albedo_color = _color * 2.2
 		_beam.set_shader_parameter("color", _color)
 		var called := float(state.get("lock_at", -1.0e9))
