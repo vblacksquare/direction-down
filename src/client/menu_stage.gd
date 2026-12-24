@@ -28,6 +28,7 @@ var _throws := false
 var _spear: Node3D  # on its way back
 var _return: GhostReturn
 var hero: Node3D
+var _scenes: Dictionary = {}  # path -> the scene of a hero it has shown
 var _base: MeshInstance3D
 var _offset := Vector2.ZERO
 var _target_offset := Vector2.ZERO
@@ -131,6 +132,10 @@ func show_model(path: String, p_rig: Dictionary = {}, character: String = "", p_
 		hero.queue_free()
 	animator = null
 	rig = null
+	# Held: what is made of a model's mesh is kept with it, so the next hero of this model (the lobby's teammates)
+	# does not pay for it again.
+	if not _scenes.has(path) and ResourceLoader.exists(path):
+		_scenes[path] = load(path)
 	var made := make_hero(path, p_rig, character, _size, skin)
 	if made.is_empty():
 		hero = null
