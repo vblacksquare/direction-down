@@ -28,8 +28,9 @@ void fragment() {
 	float ripple = sin(world_pos.x * 7.0 + TIME * 0.9) * sin(world_pos.z * 5.0 - TIME * 0.7);
 	float low = 1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0);
 	ALBEDO = water;
-	ROUGHNESS = 0.2;
-	SPECULAR = 0.5;
+	// Wet, but dull to the moon: a sharper shine lit a whole puddle white, a lamp lying in the street.
+	ROUGHNESS = 0.35;
+	SPECULAR = 0.12;
 	EMISSION = sky * (0.05 + 0.28 * pow(low, 4.0) + 0.015 * ripple)
 			+ warm * lit * pow(max(streak, 0.0), 1.3) * (0.8 + 0.3 * ripple);
 	ALPHA = smoothstep(0.0, 0.3, deep) * 0.9;
