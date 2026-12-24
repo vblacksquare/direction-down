@@ -30,11 +30,23 @@ Lint: `gdlint src mods mods_src templates tools addons` (settings in `gdlintrc`,
 mod download check, on Ubuntu with Godot 4.8 downloaded from its official release
 (`tools/ci/setup_godot.sh`). The lint job does not block yet. Logs of a failed run are kept as an artifact.
 
+## The repositories
+
+The work goes on in a private repository, `direction-down-dev`: the history, all the sounds, the checks and the
+releases. `direction-down` is its public copy, without the history and the workflows, and with silence in the
+place of the sounds cut from recordings. This brings a folder with the copy up to date; look at it, commit and push there:
+
+```bash
+tools/public_copy.py ../direction-down-public
+```
+
+The example mods have public repositories too, one each, made from `mods_src/` by `tools/mod_repos.py`.
+
 ## The client
 
 The program that installs versions of the game and mods from GitHub is a repository of its own,
 `direction-down-client`, kept beside this one: its README says how it works, how to try it with exports of the game
-(`tools/try.sh` there) and how it is released. It is public; this repository is private.
+(`tools/try.sh` there) and how it is released.
 
 Some files of the game are copied there: the look of the menus (`src/client/ink*.gd`, `ui_style.gd`, `ui_theme.gd`,
 `hud_style.gd`, `mod_downloader.gd`), the rules of mods (in `src/shared/mods/`: `mod_info.gd`, `mod_requirements.gd`,
@@ -57,11 +69,13 @@ Once, in this order. `you` is your GitHub account.
 
 1. Turn on two-factor sign-in for your GitHub account: whoever can publish there can run programs on your
    players' computers (the client's README, "What the hashes protect from").
-2. Create two repositories, both left empty: no README, licence or `.gitignore`.
+2. Create three repositories, all left empty: no README, licence or `.gitignore`.
 
-   * `you/direction-down`, **private**: this one. Public it must not be: the sound files made from the Sonniss
-     recordings may be used in a game but not passed on as sounds
+   * `you/direction-down-dev`, **private**: this one, with the history. Public it must not be: the sound files made
+     from the Sonniss recordings may be used in a game but not passed on as sounds
      ([LICENSES.md](../mods/core/sounds/LICENSES.md)), and every commit carries its author's name and address.
+   * `you/direction-down`, **public**: a copy of the sources with silence for those sounds and without the history, made by
+     `tools/public_copy.py`. Nothing is built from it.
    * `you/direction-down-client`, **public**: the client's sources and the releases of both, the client and the game.
      Players download without signing in.
 3. In the private one, *Settings*, *Secrets and variables*, *Actions*: a variable `RELEASES_REPO` with the value
@@ -92,7 +106,7 @@ Once, in this order. `you` is your GitHub account.
 6. In the folder of the game, push `main` only (every pushed branch runs the checks):
 
    ```bash
-   git remote add origin git@github.com:you/direction-down.git
+   git remote add origin git@github.com:you/direction-down-dev.git
    git push -u origin main
    ```
 

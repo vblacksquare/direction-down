@@ -29,7 +29,8 @@ a file can shift.
 
 They come from the Sonniss GDC 2024 bundle (https://sonniss.com/gameaudiogdc, about 28 GB unpacked) and are
 **not in the repository**: the licence allows edited sounds inside a game, but not passing them on as sounds.
-Think of that before making the repository public, too. To rebuild a recorded sound, unpack the bundle into
+For the same reason the public copy of the sources has silence in the place of the sounds made from them
+(`tools/public_copy.py`). To rebuild a recorded sound, unpack the bundle into
 folders named `Sonniss…` in `~/Downloads`, or set `DD_SOUND_LIBRARY` to the folder that holds them; ffmpeg is
 needed too. Without them `make_sounds.py` makes only the synthesized sounds and leaves the rest alone.
 
