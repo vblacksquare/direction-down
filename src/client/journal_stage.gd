@@ -33,28 +33,6 @@ void fragment() {
 	COLOR = c;
 }
 """
-const GLOBE_SHADER := """
-shader_type spatial;
-uniform vec4 land : source_color;
-uniform vec4 sea : source_color;
-float noise(vec3 p) {
-	return sin(p.x * 3.1 + sin(p.z * 4.3)) * sin(p.y * 3.7 + sin(p.x * 2.9)) * sin(p.z * 3.3 + sin(p.y * 4.9));
-}
-varying vec3 at;
-void vertex() {
-	at = VERTEX;
-}
-void fragment() {
-	float n = noise(at * 2.1) + noise(at * 5.3) * 0.5;
-	vec3 color = mix(sea.rgb, land.rgb, smoothstep(-0.02, 0.05, n));
-	ALBEDO = color;
-	float edge = 1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0);
-	EMISSION = land.rgb * edge * edge * 0.6;
-	ROUGHNESS = 1.0;
-	SPECULAR = 0.0;
-}
-"""
-
 ## Key of what should stand on the stage, "" for nothing.
 var shown := ""
 
@@ -71,8 +49,6 @@ var _zoom := 1.0
 var _held := false
 var _time := 0.0
 var _age := 0
-
-static var _globe_shader: Shader
 
 
 func _ready() -> void:
@@ -326,24 +302,33 @@ func _object(_image: Variant, def: MapObjectDef) -> Dictionary:
 	return {"node": node, "bounds": _bounds(node), "anim": null, "mm": null}
 
 
+## Land and sea are painted on the ball's vertices and lit by the game's own cel shader, which the menu has compiled
+## already: a shader of the globe's own held the page for seconds on the first start.
 func _globe(_image: Variant, haze: Color, seed_of: int) -> Dictionary:
 	var sphere := SphereMesh.new()
 	sphere.radius = 1.0
 	sphere.height = 2.0
-	sphere.radial_segments = 48
-	sphere.rings = 24
-	if _globe_shader == null:
-		_globe_shader = Shader.new()
-		_globe_shader.code = GLOBE_SHADER
-	var material := ShaderMaterial.new()
-	material.shader = _globe_shader
-	material.set_shader_parameter("land", haze.lightened(0.15))
-	material.set_shader_parameter("sea", haze.darkened(0.55))
+	sphere.radial_segments = 96
+	sphere.rings = 48
+	var arrays := sphere.get_mesh_arrays()
+	var land := haze.lightened(0.15).srgb_to_linear()
+	var sea := haze.darkened(0.55).srgb_to_linear()
+	var colors := PackedColorArray()
+	for at: Vector3 in arrays[Mesh.ARRAY_VERTEX]:
+		var n := _noise(at * 2.1) + _noise(at * 5.3) * 0.5
+		colors.append(sea.lerp(land, smoothstep(-0.08, 0.1, n)))
+	arrays[Mesh.ARRAY_COLOR] = colors
+	var mesh := ArrayMesh.new()
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
 	var globe := Node3D.new()
-	var ball := _mesh(sphere, material, Vector3(0.0, 1.0, 0.0))
+	var ball := _mesh(mesh, Palette.toon(Color.WHITE, true), Vector3(0.0, 1.0, 0.0))
 	ball.rotation = Vector3(0.3, float(seed_of % 628) * 0.01, 0.2)
 	globe.add_child(ball)
 	return {"node": globe, "bounds": AABB(Vector3(-1, 0, -1), Vector3(2, 2, 2)), "anim": null, "mm": null}
+
+
+static func _noise(p: Vector3) -> float:
+	return sin(p.x * 3.1 + sin(p.z * 4.3)) * sin(p.y * 3.7 + sin(p.x * 2.9)) * sin(p.z * 3.3 + sin(p.y * 4.9))
 
 
 ## Everything seen under `root`, in its space.
