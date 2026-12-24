@@ -24,8 +24,10 @@ class FakeWorld extends Node:
 	var boss_view := FakeState.new("idle")
 	var evacuation_view := FakeState.new("none")
 
-	func in_flight() -> bool:
-		return false
+	var away := false
+
+	func planet_left() -> bool:
+		return away
 
 	func _init() -> void:
 		add_child(player)
@@ -301,6 +303,17 @@ func _check_node() -> void:
 	var bus := AudioServer.get_bus_index("Ambience")
 	var quiet: AudioEffectAmplify = AudioServer.get_bus_effect(bus, Soundscape._effect_index(bus, "AudioEffectAmplify"))
 	_check("... of the weather too", quiet.volume_db < -50.0, true)
+	var bed: AudioStreamPlayer = scape._loops["planet"].player
+	bed.volume_linear = scape._loops["planet"].loud
+	world.away = true
+	frames.call(0.5)
+	_check("the planet is left: the place dies away, not cut", [bed.volume_linear > 0.0,
+		bed.volume_linear < scape._loops["planet"].loud], [true, true])
+	frames.call(1.0)
+	_check("... and is gone", [scape._loops.size(), scape._calls.size()], [0, 0])
+	world.away = false
+	frames.call(10.0)
+	_check("on the next planet it sounds again", scape._loops.has("planet"), true)
 	world.run_time = 1.0
 	scape.step(STEP)
 	_check("a new run forgets it all", [scape.kills, scape.mix.silence], [0, 0.0])

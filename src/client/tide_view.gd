@@ -24,6 +24,9 @@ var _box: VBoxContainer
 var _title: Label
 var _line: Label
 var _since := 0.0
+## The planet is left: no words and no horn.
+var _away := false
+var _horn: AudioStreamPlayer
 
 
 ## ground: the terrain's material, which the sea wets.
@@ -57,7 +60,12 @@ func setup(tide: LevelTide, water: Material, ground: Material = null) -> void:
 
 
 ## Once a frame (Level.update_local), after the tide itself has been advanced.
-func advance(delta: float) -> void:
+## away: the planet is left (World.planet_left).
+func advance(delta: float, away: bool = false) -> void:
+	_away = away
+	_layer.visible = not away
+	if away and is_instance_valid(_horn):
+		_horn.volume_linear = move_toward(_horn.volume_linear, 0.0, MatchClock.real_delta(delta))
 	_sheet.position.y = _tide.height
 	_mark = maxf(_tide.height, _mark - delta * DRYING)
 	if _ground:
@@ -78,13 +86,13 @@ func advance(delta: float) -> void:
 
 ## The words on screen now, "" for none.
 func words() -> String:
-	return _title.text if _box.visible else ""
+	return _title.text if _box.visible and not _away else ""
 
 
 ## Keeps the words, while there are any, no higher than `top` (screen units) and says where what comes after them in
 ## the column at the top of the screen may begin: the HUD's bars stand above them, its messages under them.
 func under(top: float) -> float:
-	if not _box.visible:
+	if not _box.visible or _away:
 		return top
 	var usual := _box.anchor_top * _box.get_viewport_rect().size.y
 	var down := maxf(top - usual, 0.0)
@@ -99,17 +107,22 @@ func _announce(phase: String) -> void:
 	match phase:
 		TideClock.WARNING:
 			_say("TIDE_WARNING", tr("TIDE_WARNING_LINE") % ceili(_tide.left))
-			Sfx.play("tide_horn")
+			_sound_horn()
 		TideClock.RISING:
 			_say("TIDE_RISING", tr("TIDE_RISING_LINE") % roundi((1.0 - float(_tide.clock.rules.slow)) * 100.0))
 			# A sea that was called comes without a warning: the horn is its only one.
 			if not _tide.called.is_empty():
-				Sfx.play("tide_horn")
+				_sound_horn()
 		TideClock.FALLING:
 			_say("TIDE_FALLING", tr("TIDE_FALLING_LINE"))
 		_:
 			if phase == TideClock.LOW:
 				_box.visible = false
+
+
+func _sound_horn() -> void:
+	if not _away:
+		_horn = Sfx.play("tide_horn")
 
 
 func _say(key: String, line: String) -> void:
