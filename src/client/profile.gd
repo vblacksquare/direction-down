@@ -31,6 +31,8 @@ const COUNTERS := ["enemies_killed", "bosses_beaten", "difficulty_runs", "diffic
 	"modifier_wins", "facts"]
 
 static var data: Dictionary = empty()
+## Run id -> the bests as they were before it (records_of).
+static var _before: Dictionary = {}
 static var path := DEFAULT_PATH
 ## Stays true until load_file: code that never loads the profile (server, tests) cannot write it.
 static var read_only := true
@@ -234,6 +236,9 @@ static func record_run(record: Dictionary) -> bool:
 		return false
 	_reload()
 	var before := JSON.stringify(data)
+	# What the bests were when this run was first written down, for the marks on the end screen.
+	if not _before.has(id):
+		_before[id] = {"best": data.best.duplicate(), "best_run": str(data.best_run.get("id", ""))}
 	_credit(record)
 	var earned := Achievements.earn(data)
 	if JSON.stringify(data) == before:
@@ -242,6 +247,24 @@ static func record_run(record: Dictionary) -> bool:
 	Achievements.announce(earned)
 	Hooks.emit("profile.recorded", {"profile": snapshot(), "run": record.duplicate(true)})
 	return true
+
+
+## Which of the bests (`best`'s keys, and "best_run") run `id` has set since it was first recorded here. A first
+## run sets none: there was nothing to be better than.
+static func records_of(id: String) -> Array[String]:
+	var out: Array[String] = []
+	if not _before.has(id):
+		return out
+	var was: Dictionary = _before[id].best
+	for key: String in was:
+		var old := float(was[key])
+		var now := float(data.best.get(key, 0.0))
+		if old > 0.0 and (now < old if key == "fastest_win" else now > old):
+			out.append(key)
+	var best_run: String = _before[id].best_run
+	if best_run != "" and best_run != id and str(data.best_run.get("id", "")) == id:
+		out.append("best_run")
+	return out
 
 
 ## Whether crediting `record` now would earn something: the game records a run at once then, without waiting for

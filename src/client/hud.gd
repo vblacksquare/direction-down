@@ -1390,6 +1390,7 @@ func show_run_summary(summary: Dictionary, over: float = 0.0) -> void:
 	_pickup.visible = false
 	run_screen.lobby_button.visible = world.lobby_available
 	run_screen.over_picture(over)
+	run_screen.records = Profile.records_of(str(world.run_record.get("run_id", "")))
 	run_screen.show_summary(summary, world.local_player.player_name if world.local_player else "")
 	if not _votes.is_empty():
 		var since := (Time.get_ticks_msec() - int(_votes[3])) / 1000.0
