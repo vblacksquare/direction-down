@@ -38,7 +38,10 @@ func _run() -> void:
 func _check_addresses() -> void:
 	_check("an address without a port gets the usual one", ServerBook.normalize(" example.org "), "example.org:27015")
 	_check("... with one keeps it", ServerBook.normalize("192.168.0.7:27200"), "192.168.0.7:27200")
-	_check("what is none", ["", "a b", "host:0", "host:70000", "host:x", "http://x", "host:1:2"].map(ServerBook.normalize),
+	_check("a link a messenger made of it", ServerBook.normalize(" https://10.118.50.28:27709/ "), "10.118.50.28:27709")
+	_check("... without a port", ServerBook.normalize("http://example.org"), "example.org:27015")
+	_check("... of nothing", ServerBook.normalize("https://"), "")
+	_check("what is none", ["", "a b", "host:0", "host:70000", "host:x", "http://a b", "host:1:2"].map(ServerBook.normalize),
 		["", "", "", "", "", "", ""])
 	_check("the local network is asked by broadcast, private ones only",
 		ServerFinder.broadcast_addresses(PackedStringArray(["127.0.0.1", "192.168.1.20", "8.8.4.4", "fe80::1"])),
