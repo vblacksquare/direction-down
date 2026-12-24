@@ -3312,8 +3312,9 @@ point brings one of the bosses of the planet the level is on (`boss.activate` ca
 
 **Which boss waits where** (since API 1.12) is data of the planet: `"boss"` is one enemy id or an array of them, and the
 point then names the boss before anybody calls it. A planet that names none gets one of the bosses no planet names, so
-a mod that only adds a boss still sees it on the first planet. The base game's second planet, the Ashen Coast, names
-`drowned_keeper`; the first keeps the Rotten Tree.
+a mod that only adds a boss still sees it on the first planet. A boss with `"default": true` stays among those even
+when a planet names it too: the Rotten Tree does, so the first planet keeps it while the last city borrows it. The base
+game's second planet, the Ashen Coast, names `drowned_keeper`.
 
 ```gdscript
 api.planet({"id": "ice", "boss": "frost_queen"})
